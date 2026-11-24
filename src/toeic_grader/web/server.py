@@ -1,0 +1,48 @@
+"""FastAPI application factory and server runner."""
+
+from __future__ import annotations
+
+from importlib import resources
+from pathlib import Path
+
+import uvicorn
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+
+from toeic_grader import __version__
+from toeic_grader.config import AppConfig
+from toeic_grader.sessions import SessionStore
+from toeic_grader.web.api import router
+from toeic_grader.web.security import LocalOnlyMiddleware
+
+
+def static_dir() -> Path:
+    return Path(str(resources.files("toeic_grader.web") / "static"))
+
+
+def create_app(config: AppConfig) -> FastAPI:
+    app = FastAPI(
+        title="TOEIC Speaking Grader",
+        version=__version__,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+    app.state.config = config
+    app.state.store = SessionStore(config)
+    app.include_router(router)
+    app.mount("/", StaticFiles(directory=static_dir(), html=True), name="static")
+    app.add_middleware(LocalOnlyMiddleware, port=config.server.port)
+    return app
+
+
+def run(config: AppConfig) -> None:
+    # host comes from validated config and can only be 127.0.0.1.
+    uvicorn.run(
+        create_app(config),
+        host=config.server.host,
+        port=config.server.port,
+        log_level="warning",
+        access_log=False,
+        proxy_headers=False,
+    )

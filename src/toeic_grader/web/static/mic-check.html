@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiểm tra mic</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<header class="top"><a href="/">← Trang chủ</a><h1>Kiểm tra mic</h1></header>
+<main>
+  <section class="card">
+    <p>Nói thử vài câu ở âm lượng bình thường, cách mic khoảng 20–30 cm. Thanh mức âm cần nhảy lên khi bạn nói.</p>
+    <div class="meter"><div id="level"></div></div>
+    <p class="muted" id="rate"></p>
+    <p><button id="enable" class="primary">Bật mic</button>
+       <button id="record" disabled>Ghi thử 5 giây</button></p>
+    <div id="result"></div>
+    <audio id="playback" controls hidden></audio>
+    <p><a id="next" hidden><button class="primary">Tiếp tục vào bài thi</button></a></p>
+  </section>
+  <section class="card muted">
+    <p>Nên dùng tai nghe có mic. Tắt các tính năng "giảm ồn" của phần mềm khác nếu có.
+    App tắt khử nhiễu và tự chỉnh âm lượng của trình duyệt để đo phát âm chính xác hơn.</p>
+  </section>
+</main>
+<script type="module" src="/js/mic-check.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://toeic-grader.local/schemas/timing.schema.json",
+  "title": "Free-video timing sidecar (SPEC 6.2, extended to skip sample answers and teacher review)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["video", "items"],
+  "properties": {
+    "video": {"type": "string", "minLength": 1, "pattern": "^[^/\\\\]+$"},
+    "title": {"type": "string"},
+    "custom_timing": {"type": "boolean"},
+    "items": {
+      "type": "array",
+      "minItems": 11,
+      "maxItems": 11,
+      "items": {"$ref": "#/$defs/item"}
+    }
+  },
+  "$defs": {
+    "segment": {
+      "type": "array",
+      "prefixItems": [{"type": "number", "minimum": 0}, {"type": "number", "minimum": 0}],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "segments": {"type": "array", "items": {"$ref": "#/$defs/segment"}},
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["q", "task", "play", "prep_s", "resp_s"],
+      "properties": {
+        "q": {"type": "integer", "minimum": 1, "maximum": 11},
+        "task": {"enum": ["read_aloud", "describe_picture", "respond_questions",
+                          "respond_info", "express_opinion"]},
+        "play": {"allOf": [{"$ref": "#/$defs/segments"}, {"minItems": 1}]},
+        "prep_s": {"type": "number", "minimum": 0, "maximum": 120},
+        "resp_s": {"type": "number", "exclusiveMinimum": 0, "maximum": 120},
+        "sample_answer": {"$ref": "#/$defs/segments"},
+        "teacher_review": {"$ref": "#/$defs/segments"},
+        "text": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "reference_text": {"type": "string"},
+            "question_text": {"type": "string"},
+            "context": {"type": "string"},
+            "document_text": {"type": "string"}
+          }
+        }
+      }
+    }
+  }
+}

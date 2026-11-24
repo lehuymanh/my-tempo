@@ -1,0 +1,198 @@
+"""`toeic-app`: local web app and management commands.
+
+Phase 0 ships only the management commands; the web UI arrives in Phase 1.
+"""
+
+from __future__ import annotations
+
+import shutil
+import webbrowser
+from importlib import resources
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from toeic_grader import __version__
+from toeic_grader.cli import ensure_utf8_stdio
+from toeic_grader.config import AppConfig, ConfigError, load_config
+from toeic_grader.db import connect, current_version, migrate
+from toeic_grader.exams.common import ValidationReport
+from toeic_grader.exams.manifest import MANIFEST_NAME, validate_pack
+from toeic_grader.exams.timing import TIMING_SUFFIX, validate_timing_file
+from toeic_grader.paths import db_path, sessions_dir
+
+app = typer.Typer(
+    name="toeic-app",
+    help="Ứng dụng luyện thi TOEIC Speaking (chạy cục bộ, không cần GPU).",
+    no_args_is_help=True,
+    add_completion=False,
+)
+config_app = typer.Typer(help="Xem cấu hình.", no_args_is_help=True)
+app.add_typer(config_app, name="config")
+
+ConfigOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--config", "-c", help="Đường dẫn config.toml (mặc định: thư mục cấu hình của OS)."
+    ),
+]
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        typer.echo(f"toeic-app {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def _root(
+    version: Annotated[
+        bool,
+        typer.Option("--version", callback=_version_callback, is_eager=True, help="In phiên bản."),
+    ] = False,
+) -> None:
+    """Ứng dụng luyện thi TOEIC Speaking (chạy cục bộ, không cần GPU)."""
+
+
+def _load(config: Path | None) -> AppConfig:
+    try:
+        return load_config(config)
+    except ConfigError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+
+
+@app.command()
+def init(config: ConfigOption = None) -> None:
+    """Tạo thư mục dữ liệu và cơ sở dữ liệu (chạy lại nhiều lần vẫn an toàn)."""
+    cfg = _load(config)
+    data_dir = cfg.paths.data_dir
+    sessions_dir(data_dir).mkdir(parents=True, exist_ok=True)
+    conn = connect(db_path(data_dir))
+    try:
+        applied = migrate(conn)
+        version = current_version(conn)
+    finally:
+        conn.close()
+    typer.echo(f"Thư mục dữ liệu: {data_dir}")
+    if applied:
+        typer.echo(f"Đã áp dụng migration: {', '.join(applied)}")
+    else:
+        typer.echo("Cơ sở dữ liệu đã ở phiên bản mới nhất.")
+    typer.echo(f"Phiên bản lược đồ: {version}")
+    copied = _install_sample_exams(cfg.paths.resolved_exams_dir)
+    typer.echo(f"Thư mục đề: {cfg.paths.resolved_exams_dir}")
+    for name in copied:
+        typer.echo(f"Đã chép đề mẫu: {name}")
+
+
+def _install_sample_exams(exams_dir: Path) -> list[str]:
+    """Copy bundled sample packs into the exams dir, never overwriting existing folders."""
+    exams_dir.mkdir(parents=True, exist_ok=True)
+    source = resources.files("toeic_grader") / "sample_exams"
+    copied: list[str] = []
+    for entry in source.iterdir():
+        target = exams_dir / entry.name
+        if not entry.is_dir() or target.exists():
+            continue
+        with resources.as_file(entry) as src_path:
+            shutil.copytree(src_path, target)
+        copied.append(entry.name)
+    return copied
+
+
+@app.command()
+def serve(
+    config: ConfigOption = None,
+    no_browser: Annotated[
+        bool, typer.Option("--no-browser", help="Không tự mở trình duyệt.")
+    ] = False,
+) -> None:
+    """Chạy giao diện thi trên http://127.0.0.1 (chỉ máy này truy cập được)."""
+    from toeic_grader.web.server import run
+
+    cfg = _load(config)
+    _install_sample_exams(cfg.paths.resolved_exams_dir)
+    url = f"http://{cfg.server.host}:{cfg.server.port}/"
+    typer.echo(f"Mở {url} bằng Chrome hoặc Edge. Bấm Ctrl+C để dừng.")
+    if not no_browser:
+        webbrowser.open(url)
+    run(cfg)
+
+
+def _print_report(label: str, report: ValidationReport) -> None:
+    status = "HỢP LỆ" if report.ok else "KHÔNG HỢP LỆ"
+    typer.echo(f"{label}: {status}")
+    for err in report.errors:
+        typer.echo(f"  LỖI  {err}")
+    for warn in report.warnings:
+        typer.echo(f"  CHÚ Ý {warn}")
+
+
+@app.command("validate-test")
+def validate_test(
+    path: Annotated[
+        Path,
+        typer.Argument(
+            help="Thư mục gói đề (có manifest.json), file <video>.timing.json, "
+            "hoặc thư mục chứa các file timing."
+        ),
+    ],
+) -> None:
+    """Kiểm tra gói đề hoặc file mốc thời gian của video."""
+    targets: list[tuple[str, ValidationReport]] = []
+    if path.is_file() and path.name.endswith(TIMING_SUFFIX):
+        targets.append((path.name, validate_timing_file(path)[0]))
+    elif path.is_dir():
+        if (path / MANIFEST_NAME).is_file():
+            targets.append((f"{path.name}/{MANIFEST_NAME}", validate_pack(path)[0]))
+        for timing in sorted(path.glob(f"*{TIMING_SUFFIX}")):
+            targets.append((timing.name, validate_timing_file(timing)[0]))
+    if not targets:
+        typer.echo(f"Không tìm thấy manifest.json hay *{TIMING_SUFFIX} ở {path}", err=True)
+        raise typer.Exit(code=1)
+    for label, report in targets:
+        _print_report(label, report)
+    if not all(report.ok for _, report in targets):
+        raise typer.Exit(code=1)
+
+
+@app.command("session-info")
+def session_info(
+    session_id: Annotated[str, typer.Argument(help="Mã session (xem ở trang chủ của app).")],
+    config: ConfigOption = None,
+) -> None:
+    """In thời lượng từng file ghi âm so với cửa sổ trả lời."""
+    from toeic_grader.sessions import SessionNotFound, SessionStore
+
+    cfg = _load(config)
+    try:
+        info = SessionStore(cfg).get(session_id)
+    except SessionNotFound as exc:
+        typer.echo(f"Không tìm thấy session {session_id}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Session {info['id']}: {info['exam_title']} ({info['mode']})")
+    typer.echo(f"{'Câu':>3}  {'Cửa sổ':>7}  {'File':>7}  {'Lệch':>6}  {'Quá giờ':>7}  Cờ")
+    for item in info["items"]:
+        if item["duration_s"] is None:
+            typer.echo(f"{item['q']:>3}  {item['expected_resp_s']:>6.1f}s  {'—':>7}")
+            continue
+        diff = item["duration_s"] - item["expected_resp_s"]
+        overrun = item["overrun_s"] or 0.0
+        typer.echo(
+            f"{item['q']:>3}  {item['expected_resp_s']:>6.1f}s  {item['duration_s']:>6.2f}s  "
+            f"{diff:>+5.2f}s  {overrun:>6.1f}s  {', '.join(item['flags']) or '-'}"
+        )
+
+
+@config_app.command("show")
+def config_show(config: ConfigOption = None) -> None:
+    """In cấu hình đang dùng (đã gộp giá trị mặc định)."""
+    cfg = _load(config)
+    typer.echo(cfg.model_dump_json(indent=2))
+
+
+def main() -> None:
+    ensure_utf8_stdio()
+    app()

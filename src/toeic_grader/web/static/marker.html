@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đánh dấu mốc video</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<header class="top"><a href="/">← Trang chủ</a><h1 id="title">Đánh dấu mốc</h1></header>
+<main style="max-width:1300px">
+  <div class="marker-layout">
+    <div>
+      <video id="video" controls preload="auto"></video>
+      <p><strong id="clock">0:00.0</strong> · đang đánh dấu <strong id="current-q">câu 1</strong>
+         <span id="pending" class="warn"></span></p>
+      <section class="card keys">
+        <h2>Phím tắt</h2>
+        <p><kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> (câu 10), <kbd>-</kbd> (câu 11): chọn câu ·
+           <kbd>Space</kbd> phát/dừng · <kbd>←</kbd>/<kbd>→</kbd> tua 1 s · <kbd>,</kbd>/<kbd>.</kbd> tua 0,1 s</p>
+        <p><kbd>[</kbd> bắt đầu / <kbd>]</kbd> kết thúc <strong>đoạn đề</strong> (được phát khi thi; một câu có thể có nhiều đoạn).</p>
+        <p><kbd>A</kbd> bắt đầu / <kbd>Shift</kbd>+<kbd>A</kbd> kết thúc <strong>trả lời mẫu</strong> ·
+           <kbd>T</kbd> bắt đầu / <kbd>Shift</kbd>+<kbd>T</kbd> kết thúc <strong>giáo viên chữa</strong>
+           (bị bỏ qua khi thi, chỉ để xem lại sau khi nộp bài).</p>
+        <p class="muted">Phần nào không phải đoạn đề đều bị bỏ qua khi thi, kể cả khi bạn không đánh dấu A/T.</p>
+      </section>
+    </div>
+    <div>
+      <section class="card">
+        <div id="qtabs"></div>
+        <div id="editor"></div>
+      </section>
+      <section class="card">
+        <label><input type="checkbox" id="custom"> Đề luyện thời gian tùy chỉnh (không đúng chuẩn TOEIC)</label>
+        <p><input id="exam-title" placeholder="Tên đề" style="width:100%;font:inherit"></p>
+        <p><button id="save" class="primary">Lưu file mốc</button>
+           <a id="preview" hidden><button>Xem thử bản đã cắt</button></a></p>
+        <div id="messages"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<script type="module" src="/js/marker.js"></script>
+</body>
+</html>

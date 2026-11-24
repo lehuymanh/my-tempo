@@ -1,0 +1,59 @@
+[project]
+name = "toeic-grader"
+version = "0.2.0"
+description = "TOEIC Speaking practice grader: CPU-only evidence pipeline, graded by Claude via MCP or API"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "typer>=0.29.2",
+    "pydantic>=2.14.4",
+    "platformdirs>=4.14.8",
+    "fastapi>=0.165.0",
+    "uvicorn>=0.54.0",
+    "python-multipart>=0.0.34",
+    "jsonschema>=4.26.0",
+]
+
+[project.scripts]
+toeic-app = "toeic_grader.cli.app:main"
+toeic-mcp = "toeic_grader.cli.mcp:main"
+toeic-grade = "toeic_grader.cli.grade:main"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+    "pytest>=9.2.0",
+    "playwright>=1.65.2",
+    "pillow>=13.0.0",
+    "httpx2>=2.16.2",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/toeic_grader"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "ANN", "RUF"]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # Vietnamese text contains look-alike unicode chars
+    "ANN401",  # parsed JSON is legitimately Any
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -m \"not slow\""
+markers = [
+    "e2e: end-to-end tests in Chromium with a fake microphone (skipped if Chromium is missing)",
+    "slow: real-time runs (about 20 minutes); run with -m slow",
+]

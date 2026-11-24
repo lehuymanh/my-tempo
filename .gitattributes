@@ -1,0 +1,5 @@
+# Keep LF line endings in the repo and the working tree on every OS.
+* text=auto eol=lf
+*.png binary
+*.wav binary
+*.mp3 binary

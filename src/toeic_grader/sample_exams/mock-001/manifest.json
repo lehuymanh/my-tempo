@@ -1,0 +1,110 @@
+{
+  "test_id": "mock-001",
+  "title": "Đề luyện số 1 (đề mẫu tự soạn)",
+  "items": [
+    {
+      "q": 1, "task": "read_aloud",
+      "reference_text": "Welcome to Riverside Community Library. Whether you are here to study, borrow books, or attend one of our free workshops, our staff are happy to help. Please note that the second floor will be closed for repairs this weekend. However, the reading room and the children's area will remain open as usual.",
+      "annotations": {
+        "list_items": ["study", "borrow books", "attend one of our free workshops"],
+        "question_sentences": [],
+        "phrase_breaks": [5, 11, 13, 20, 26, 39, 40]
+      },
+      "prep_s": 45, "resp_s": 45
+    },
+    {
+      "q": 2, "task": "read_aloud",
+      "reference_text": "Thank you for calling Greenfield Electronics. If you would like to check an order, speak with technical support, or return a product, please stay on the line. Our team is available from eight in the morning until six in the evening. Alternatively, you can visit our website, where most questions are answered within one business day.",
+      "annotations": {
+        "list_items": ["check an order", "speak with technical support", "return a product"],
+        "question_sentences": [],
+        "phrase_breaks": [6, 14, 18, 22, 27, 41, 42, 47]
+      },
+      "prep_s": 45, "resp_s": 45
+    },
+    {
+      "q": 3, "task": "describe_picture", "image": "q3_market.png",
+      "scene_notes": {
+        "main_features": ["an outdoor fruit and vegetable market", "a vendor standing behind a stall", "a customer holding a shopping bag", "a striped awning above the stall"],
+        "plausible_details": ["boxes of fruit on the table", "a price sign", "a tree in the background", "a sunny day"],
+        "must_not_claim": ["it is raining", "the market is indoors", "there are many cars"]
+      },
+      "prep_s": 45, "resp_s": 30
+    },
+    {
+      "q": 4, "task": "describe_picture", "image": "q4_office.png",
+      "scene_notes": {
+        "main_features": ["an office meeting room", "three people sitting around a table", "a presentation screen showing a chart", "laptops on the table"],
+        "plausible_details": ["a window", "a plant in the corner", "a person pointing at the screen", "coffee cups"],
+        "must_not_claim": ["the room is empty", "people are eating lunch outdoors"]
+      },
+      "prep_s": 45, "resp_s": 30
+    },
+    {
+      "q": 5, "task": "respond_questions",
+      "context": "Imagine that a marketing firm is doing research in your country. You have agreed to participate in a telephone interview about public transportation.",
+      "question_text": "How often do you use public transportation, and what type do you usually take?",
+      "prep_s": 3, "resp_s": 15
+    },
+    {
+      "q": 6, "task": "respond_questions",
+      "context": "Imagine that a marketing firm is doing research in your country. You have agreed to participate in a telephone interview about public transportation.",
+      "question_text": "How long does it usually take you to get to work or school?",
+      "prep_s": 3, "resp_s": 15
+    },
+    {
+      "q": 7, "task": "respond_questions",
+      "context": "Imagine that a marketing firm is doing research in your country. You have agreed to participate in a telephone interview about public transportation.",
+      "question_text": "What is one change that would make public transportation in your city more convenient? Why?",
+      "prep_s": 3, "resp_s": 30
+    },
+    {
+      "q": 8, "task": "respond_info", "document_image": "q8_agenda.png",
+      "document_data": {
+        "title": "Small Business Growth Workshop",
+        "date": "Saturday, March 14",
+        "location": "Harbor Hotel, Conference Room B",
+        "registration_fee": "$40 (includes lunch)",
+        "schedule": [
+          {"time": "9:00", "session": "Registration and coffee"},
+          {"time": "9:30", "session": "Keynote: Finding Your First Customers (Laura Chen)"},
+          {"time": "11:00", "session": "Workshop: Social Media on a Budget (Omar Diaz)"},
+          {"time": "12:30", "session": "Lunch"},
+          {"time": "1:30", "session": "Panel: Managing Cash Flow"},
+          {"time": "3:00", "session": "Workshop: Hiring Your First Employee (Laura Chen)"}
+        ]
+      },
+      "question_text": "Hi, I'm interested in the workshop. Can you tell me where it will be held and what time it starts?",
+      "expected_facts": [
+        {"label": "location", "values": ["Harbor Hotel", "Conference Room B"]},
+        {"label": "start time", "values": ["9:00", "nine o'clock", "nine a.m.", "9 a.m."]}
+      ],
+      "false_premise": false,
+      "prep_s": 3, "resp_s": 15
+    },
+    {
+      "q": 9, "task": "respond_info",
+      "question_text": "I heard that lunch costs extra and I need to pay for it separately. Is that right?",
+      "expected_facts": [
+        {"label": "lunch included", "values": ["included", "forty dollars", "$40"]}
+      ],
+      "false_premise": true,
+      "prep_s": 3, "resp_s": 15
+    },
+    {
+      "q": 10, "task": "respond_info",
+      "question_text": "I'm especially interested in the sessions led by Laura Chen. Could you give me all the details about the sessions she is leading?",
+      "expected_facts": [
+        {"label": "keynote", "values": ["Finding Your First Customers", "9:30", "nine thirty"]},
+        {"label": "workshop", "values": ["Hiring Your First Employee", "3:00", "three o'clock", "3 p.m."]}
+      ],
+      "false_premise": false,
+      "prep_s": 3, "resp_s": 30
+    },
+    {
+      "q": 11, "task": "express_opinion",
+      "question_text": "Some people prefer to work for a large company, while others prefer to work for a small company. Which do you prefer and why? Use specific reasons and examples to support your opinion.",
+      "prep_s": 45, "resp_s": 60
+    }
+  ]
+}

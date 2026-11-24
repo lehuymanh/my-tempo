@@ -1,0 +1,38 @@
+# Cấu hình mẫu cho TOEIC Speaking Grader.
+# Chép file này thành config.toml (hoặc đặt biến môi trường TOEIC_CONFIG trỏ tới nó).
+# Mọi mục đều có giá trị mặc định; chỉ cần ghi những gì muốn đổi.
+# KHÔNG ghi API key vào đây. Key được lưu trong keyring của hệ điều hành (từ Giai đoạn 4).
+
+[paths]
+# Thư mục chứa cơ sở dữ liệu và bản ghi âm. Mặc định: thư mục dữ liệu người dùng của OS.
+# data_dir = "~/toeic-data"
+# Thư mục chứa gói đề và video đề. Mặc định: <data_dir>/exams.
+# exams_dir = "~/toeic-data/exams"
+
+[server]
+# Chỉ được phép là 127.0.0.1: app không bao giờ mở ra mạng ngoài.
+host = "127.0.0.1"
+port = 8765
+
+[asr]
+# Giá trị giữ chỗ. Chọn "small" hay "small.en" sẽ quyết định ở Giai đoạn 2 sau khi đo WER.
+model = "small"
+compute_type = "int8"
+
+[fluency]
+# Ngưỡng tạm, chưa hiệu chỉnh (giây).
+run_pause_s = 0.25
+long_pause_s = 1.0
+
+[grading]
+# "mcp": chấm qua Claude Desktop (mặc định). "api": app gọi Claude Messages API.
+mode = "mcp"
+model = "claude-sonnet-5-5"
+max_parallel_requests = 3
+
+[recording]
+# Sau khi hết giờ trả lời, app ghi thêm grace_s giây vào một file riêng để phát hiện nói quá giờ.
+# File chính vẫn dừng đúng lúc hết giờ như thi thật. Phần ghi thêm không được chấm.
+grace_s = 2.0
+# Nói quá giờ ngắn hơn mức này thì bỏ qua (ước lượng thô theo năng lượng, chưa phải VAD).
+overrun_min_s = 0.3
