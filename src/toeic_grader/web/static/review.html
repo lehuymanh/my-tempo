@@ -8,12 +8,12 @@
 <body>
 <header class="top"><a href="/">← Trang chủ</a><h1 id="title">Xem lại bài</h1></header>
 <main>
-  <section class="card" id="summary"></section>
+  <section class="card" id="summary"><p class="empty">Đang tải…</p></section>
   <section class="card" id="player-card" hidden>
     <h2 id="player-title"></h2>
-    <video id="player" controls playsinline style="width:100%;max-height:50vh;background:#000"></video>
+    <div class="video-wrap"><video id="player" controls playsinline></video></div>
   </section>
-  <section class="card"><div id="items"></div></section>
+  <section class="card"><h2>Từng câu</h2><div id="items" class="items"></div></section>
 </main>
 <script type="module" src="/js/review.js"></script>
 </body>

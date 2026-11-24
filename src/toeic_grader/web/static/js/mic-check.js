@@ -1,5 +1,5 @@
 import { encodeWav, levelStats, Recorder } from "./recorder.js";
-import { $, el, storageSet } from "./ui.js";
+import { $, el, fmtNum, storageSet } from "./ui.js";
 
 const params = new URLSearchParams(location.search);
 const next = params.get("next");
@@ -17,7 +17,9 @@ $("#enable").addEventListener("click", async () => {
   recorder.setMic(true);
   recorder.onLevel = (rms) => {
     const db = rms > 0 ? 20 * Math.log10(rms) : -120;
-    $("#level").style.width = `${Math.max(0, Math.min(100, ((db + 60) / 60) * 100))}%`;
+    const pct = Math.max(0, Math.min(100, ((db + 60) / 60) * 100));
+    $("#level").style.width = `${pct}%`;
+    $(".meter").setAttribute("aria-valuenow", String(Math.round(pct)));
   };
   $("#rate").textContent = `Tần số lấy mẫu: ${recorder.rate} Hz${recorder.rate === 16000 ? "" : " (app sẽ tự chuyển về 16 kHz)"}`;
   $("#enable").disabled = true;
@@ -37,7 +39,7 @@ $("#record").addEventListener("click", async () => {
   const playback = $("#playback");
   playback.src = URL.createObjectURL(encodeWav(samples));
   playback.hidden = false;
-  const summary = `Mức trung bình ${stats.rmsDbfs.toFixed(1)} dBFS, đỉnh ${(stats.peak * 100).toFixed(0)}%.`;
+  const summary = `Mức trung bình ${fmtNum(stats.rmsDbfs, 1)} dBFS, đỉnh ${fmtNum(stats.peak * 100, 0)}%.`;
   if (problems.length) {
     $("#result").replaceChildren(el("p", { class: "warn" }, summary), ...problems.map((p) => el("p", { class: "error" }, p)));
     window.__micCheck.state = "failed";
@@ -47,8 +49,11 @@ $("#record").addEventListener("click", async () => {
     window.__micCheck.state = "passed";
     if (next && next.startsWith("/")) {
       $("#next").href = next;
-      $("#next").hidden = false;
+    } else {
+      $("#next").href = "/";
+      $("#next").textContent = "Về trang chủ để chọn đề";
     }
+    $("#next").hidden = false;
   }
   $("#record").disabled = false;
 });

@@ -39,6 +39,23 @@ export function formatSeconds(s) {
   return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
+/** Number with a Vietnamese decimal comma, e.g. fmtNum(45, 1) -> "45,0". */
+export function fmtNum(value, digits = 1) {
+  return Number(value).toLocaleString("vi-VN", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+/** ISO timestamp (UTC from the server) shown in the computer's local time. */
+export function fmtDateTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 /** Display a countdown in `timerEl` for `seconds`; resolves when it reaches zero. */
 export async function countdown(seconds, timerEl, signal) {
   const end = performance.now() + seconds * 1000;
@@ -149,7 +166,7 @@ export function speak(text, signal) {
 export function bindMicIndicator(recorder, indicator) {
   recorder.onMicChange = (on) => {
     indicator.classList.toggle("on", on);
-    indicator.textContent = on ? "● Mic đang ghi" : "○ Mic tắt";
+    indicator.textContent = on ? "Mic đang ghi" : "Mic tắt";
   };
   recorder.onMicChange(recorder.micOn);
 }

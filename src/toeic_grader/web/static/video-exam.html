@@ -6,17 +6,17 @@
 <link rel="stylesheet" href="/css/app.css">
 </head>
 <body data-phase="idle">
-<header class="top"><a href="/">← Thoát</a><h1 id="title">Đang tải…</h1><span id="mic">○ Mic tắt</span></header>
+<header class="top"><a href="/">← Thoát</a><h1 id="title">Đang tải…</h1><span id="mic" role="status">Mic tắt</span></header>
 <main>
-  <div class="exam-bar"><span id="qnum"></span><span id="phase"></span><span id="timer"></span></div>
-  <p id="note"></p>
+  <div class="exam-bar"><span id="qnum"></span><span id="phase" aria-live="polite"></span><span id="timer" role="timer"></span></div>
+  <p id="note" aria-live="polite"></p>
   <div class="video-wrap"><video id="video" playsinline preload="auto"></video></div>
   <div id="text-panel" hidden></div>
-  <p>
+  <div class="exam-actions">
     <button id="start" class="primary" hidden>Bắt đầu</button>
     <button id="pause" hidden>Tạm dừng khẩn cấp (làm lại câu này)</button>
     <button id="resume" class="primary" hidden>Tiếp tục</button>
-  </p>
+  </div>
 </main>
 <script type="module" src="/js/video-runner.js"></script>
 </body>

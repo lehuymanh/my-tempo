@@ -29,6 +29,19 @@
 - Thêm test: CLI chạy được khi output không phải UTF-8; phím tắt màn hình đánh dấu mốc với Caps Lock và
   bộ gõ tiếng Việt.
 
+### Hoàn thiện giao diện (24/11/2026)
+- Giữ phong cách cũ (nền trắng ngà, xanh dương làm màu chính, đỏ = đang ghi, vàng đất = chuẩn bị), làm rõ
+  thứ bậc chữ, thêm trạng thái hover/focus cho mọi nút, màu bôi đen chữ và vòng focus theo bảng màu.
+- Trang chủ: danh sách đề và bài đã làm co giãn được trên điện thoại; bài đã làm hiện ngày giờ, chip
+  trạng thái và mã bài; bỏ lồng `<a><button>` (mỗi nút một điểm dừng Tab).
+- Màn hình thi: cả thanh trạng thái đổi màu khi "Chuẩn bị"/"Trả lời"; đèn mic thành viên đỏ nhấp nháy
+  khi đang ghi; màn hình bắt đầu ghi rõ luật thi.
+- Kiểm tra mic: chia 3 bước; kiểm tra xong luôn có nút đi tiếp (trước đây mở từ trang chủ thì không có).
+- Xem lại: phần tóm tắt (số câu đã ghi, thời gian trả lời, số câu nói quá giờ); trình phát hiện thời
+  lượng (trước đây `0:00 / 0:00`); phần ghi thêm sau giờ chỉ hiện ở câu bị nói quá giờ.
+- Đánh dấu mốc: đồng hồ lớn dưới video, 11 nút chọn câu trên một hàng, nhắc tắt bộ gõ tiếng Việt.
+- Số thập phân dùng dấu phẩy (`45,0 s`); thêm thuộc tính hỗ trợ trình đọc màn hình (`aria-live`, tab).
+
 ### Thay đổi so với SPEC / kế hoạch
 - JSON schema nằm trong package (`src/toeic_grader/schemas/`) thay vì `schemas/` ở gốc repo, để app
   đọc được khi cài đặt. Đề mẫu nằm ở `src/toeic_grader/sample_exams/` và được `init` chép vào thư mục đề.

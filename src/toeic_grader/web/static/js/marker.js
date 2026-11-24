@@ -80,7 +80,13 @@ function render() {
   const tabs = [];
   for (let q = 1; q <= 11; q++) {
     const cls = ["qtab", q === currentQ ? "active" : "", items[q].play.length ? "done" : ""].join(" ");
-    tabs.push(el("button", { class: cls, onclick: () => selectQ(q) }, String(q)));
+    tabs.push(el("button", {
+      class: cls,
+      role: "tab",
+      "aria-selected": String(q === currentQ),
+      "aria-label": `Câu ${q}${items[q].play.length ? " (đã có đoạn đề)" : ""}`,
+      onclick: () => selectQ(q),
+    }, String(q)));
   }
   $("#qtabs").replaceChildren(...tabs);
   $("#current-q").textContent = `câu ${currentQ}`;

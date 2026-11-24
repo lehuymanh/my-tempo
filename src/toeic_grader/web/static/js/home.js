@@ -1,61 +1,79 @@
 import { api } from "./api.js";
-import { $, el } from "./ui.js";
+import { $, el, fmtDateTime } from "./ui.js";
+
+const KIND_LABELS = { pack: "Gói đề", video: "Video" };
+
+function link(href, label, cls = "button") {
+  return el("a", { class: cls, href }, label);
+}
+
+function examRow(e) {
+  const id = encodeURIComponent(e.id);
+  let actions;
+  if (e.kind === "pack") {
+    actions = e.ready ? [link(`/exam.html?exam=${id}`, "Làm bài", "button primary")] : [];
+  } else {
+    const mark = link(`/marker.html?exam=${id}`, "Đánh dấu mốc");
+    actions = e.ready
+      ? [
+          link(`/video-exam.html?exam=${id}`, "Làm bài", "button primary"),
+          link(`/video-exam.html?exam=${id}&preview=1`, "Xem thử"),
+          mark,
+        ]
+      : [mark];
+  }
+  const status = e.ready ? null : el("span", { class: "chip warn" }, e.kind === "pack" ? "Đề lỗi" : "Chưa sẵn sàng");
+  const problems = e.problems.length
+    ? el("div", { class: e.ready ? "problems muted" : "problems warn" }, e.problems.slice(0, 3).join("; "))
+    : null;
+  return el("li", {},
+    el("div", { class: "what" },
+      el("div", { class: "title" }, e.title),
+      el("div", { class: "meta" }, el("span", { class: "chip" }, KIND_LABELS[e.kind] || e.kind), status),
+      problems),
+    el("div", { class: "actions" }, ...actions));
+}
 
 async function renderExams() {
   const exams = await api.exams();
   if (!exams.length) {
-    $("#exams").replaceChildren(el("p", { class: "muted" }, "Chưa có đề. Chép gói đề hoặc video vào thư mục đề rồi tải lại trang."));
+    $("#exams").replaceChildren(el("p", { class: "empty" },
+      "Chưa có đề. Chép gói đề hoặc video vào thư mục đề (xem bằng lệnh toeic-app config show) rồi tải lại trang."));
     return;
   }
-  const rows = exams.map((e) => {
-    const kind = e.kind === "pack" ? "Gói đề" : "Video";
-    let actions;
-    if (e.kind === "pack") {
-      actions = e.ready
-        ? el("a", { href: `/exam.html?exam=${encodeURIComponent(e.id)}` }, el("button", { class: "primary" }, "Làm bài"))
-        : el("span", { class: "error" }, "Đề lỗi");
-    } else {
-      const markBtn = el("a", { href: `/marker.html?exam=${encodeURIComponent(e.id)}` }, el("button", {}, "Đánh dấu mốc"));
-      actions = e.ready
-        ? el("span", {},
-            el("a", { href: `/video-exam.html?exam=${encodeURIComponent(e.id)}` }, el("button", { class: "primary" }, "Làm bài")),
-            " ",
-            el("a", { href: `/video-exam.html?exam=${encodeURIComponent(e.id)}&preview=1` }, el("button", {}, "Xem thử")),
-            " ",
-            markBtn)
-        : markBtn;
-    }
-    const problems = e.problems.length
-      ? el("div", { class: e.ready ? "muted" : "warn" }, e.problems.slice(0, 3).join("; "))
-      : null;
-    return el("tr", {}, el("td", {}, el("strong", {}, e.title), problems), el("td", {}, kind), el("td", {}, actions));
-  });
-  $("#exams").replaceChildren(el("table", {}, el("tr", {}, el("th", {}, "Đề"), el("th", {}, "Loại"), el("th", {}, "")), rows));
+  $("#exams").replaceChildren(el("ul", { class: "list" }, exams.map(examRow)));
+}
+
+function sessionRow(s) {
+  const del = el("button", {
+    class: "danger quiet",
+    onclick: async () => {
+      if (!window.confirm(`Xóa bài ${s.id}? Bản ghi âm sẽ bị xóa vĩnh viễn.`)) return;
+      await api.deleteSession(s.id);
+      renderSessions();
+    },
+  }, "Xóa");
+  const state = s.completed_at
+    ? el("span", { class: "chip ok" }, "Đã nộp")
+    : el("span", { class: "chip warn" }, `Đang làm ${s.recorded_count}/11`);
+  const href = `/review.html?session=${encodeURIComponent(s.id)}`;
+  return el("li", {},
+    el("div", { class: "what" },
+      el("div", { class: "title" }, el("a", { href }, s.exam_title || s.test_id)),
+      el("div", { class: "meta" },
+        state,
+        el("span", { class: "num" }, fmtDateTime(s.created_at)),
+        el("span", { class: "num", title: "Mã bài, dùng cho lệnh toeic-app session-info" }, `Mã ${s.id}`))),
+    el("div", { class: "actions" }, link(href, "Xem lại"), del));
 }
 
 async function renderSessions() {
   const sessions = await api.sessions();
   if (!sessions.length) {
-    $("#sessions").replaceChildren(el("p", { class: "muted" }, "Chưa có bài nào."));
+    $("#sessions").replaceChildren(el("p", { class: "empty" }, "Chưa có bài nào. Chọn một đề ở trên để bắt đầu."));
     return;
   }
-  const rows = sessions.map((s) => {
-    const del = el("button", {
-      class: "danger",
-      onclick: async () => {
-        if (!window.confirm(`Xóa bài ${s.id}? Bản ghi âm sẽ bị xóa vĩnh viễn.`)) return;
-        await api.deleteSession(s.id);
-        renderSessions();
-      },
-    }, "Xóa");
-    const state = s.completed_at ? "đã nộp" : `đang làm (${s.recorded_count}/11)`;
-    return el("tr", {},
-      el("td", {}, el("a", { href: `/review.html?session=${encodeURIComponent(s.id)}` }, s.id)),
-      el("td", {}, s.exam_title || s.test_id),
-      el("td", {}, state),
-      el("td", {}, del));
-  });
-  $("#sessions").replaceChildren(el("table", {}, el("tr", {}, el("th", {}, "Mã"), el("th", {}, "Đề"), el("th", {}, "Trạng thái"), el("th", {}, "")), rows));
+  $("#sessions").replaceChildren(el("ul", { class: "list" }, sessions.map(sessionRow)));
 }
 
 renderExams().catch((e) => $("#exams").replaceChildren(el("p", { class: "error" }, e.message)));

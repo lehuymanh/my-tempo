@@ -56,8 +56,14 @@ async function main() {
 
   view.setPhase("Sẵn sàng", "idle");
   content.replaceChildren(
-    el("p", {}, "Bài thi gồm 11 câu, chạy liên tục như thi thật. Mic chỉ bật trong lúc trả lời."),
-    el("button", { id: "start", class: "primary" }, "Bắt đầu"),
+    el("div", { class: "intro" },
+      el("h2", {}, "Trước khi bắt đầu"),
+      el("ul", {},
+        el("li", {}, "Bài thi gồm 11 câu, chạy liên tục như thi thật; giữa các câu không cần bấm gì."),
+        el("li", {}, "Nghe tiếng bíp thì bắt đầu nói. Mic chỉ bật trong lúc trả lời."),
+        el("li", {}, "Như thi thật, những gì nói sau khi hết giờ không được tính."),
+        el("li", {}, "Đừng đóng hay tải lại trang khi đang thi.")),
+      el("button", { id: "start", class: "primary" }, "Bắt đầu")),
   );
   window.__examState = "ready";
   await new Promise((resolve) => $("#start").addEventListener("click", resolve, { once: true }));
@@ -126,7 +132,6 @@ async function main() {
   }
   await api.finish(sessionId);
   recorder.close();
-  window.__examState = "done";
   window.__examState = "done";
   // noredirect=1 keeps the page (and its phase log) open; used by end-to-end tests.
   if (params.get("noredirect") !== "1") {
