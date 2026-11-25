@@ -29,8 +29,13 @@ def create_app(
     transcriber: Transcriber | None = None,
     *,
     ydl_factory: YdlFactory | None = None,
+    config_file: Path | None = None,
 ) -> FastAPI:
-    """`ydl_factory` replaces yt-dlp in tests so that no test touches the network."""
+    """`ydl_factory` replaces yt-dlp in tests so that no test touches the network.
+
+    `config_file` is the --config the app was started with; the "connect Claude Desktop" button
+    passes it on to the MCP server.
+    """
     app = FastAPI(
         title="TOEIC Speaking Grader",
         version=__version__,
@@ -39,6 +44,7 @@ def create_app(
         openapi_url=None,
     )
     app.state.config = config
+    app.state.config_file = config_file
     app.state.store = SessionStore(config)
     # The ASR model is only loaded when the first answer is analysed.
     app.state.analysis = AnalysisQueue(
@@ -50,6 +56,7 @@ def create_app(
         exams_dir,
         max_minutes=config.import_.max_minutes,
         enabled=config.import_.youtube_enabled,
+        auto_marks=config.import_.auto_marks,
         ydl_factory=ydl_factory,
     )
     app.state.splits = SplitJobs()
@@ -59,10 +66,10 @@ def create_app(
     return app
 
 
-def run(config: AppConfig) -> None:
+def run(config: AppConfig, config_file: Path | None = None) -> None:
     # host comes from validated config and can only be 127.0.0.1.
     uvicorn.run(
-        create_app(config),
+        create_app(config, config_file=config_file),
         host=config.server.host,
         port=config.server.port,
         log_level="warning",

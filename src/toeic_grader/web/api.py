@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import uuid
 from typing import Annotated, Any, Literal
@@ -12,17 +13,20 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from toeic_grader import __version__, claude_desktop
 from toeic_grader.config import AppConfig
 from toeic_grader.exams import importer, registry
 from toeic_grader.exams.common import ExamError, ValidationReport
 from toeic_grader.exams.manifest import TestPack
 from toeic_grader.exams.timing import VideoExam, timing_path_for, validate_timing_data
 from toeic_grader.exams.timings import as_public_dict
+from toeic_grader.launcher import APP_ID
 from toeic_grader.pipeline.runner import AnalysisQueue
 from toeic_grader.sessions import SessionError, SessionNotFound, SessionStore
 
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # 60 s of 16 kHz 16-bit mono is ~1.9 MB
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
 
 
@@ -54,6 +58,67 @@ def _loaded(entry: registry.ExamEntry) -> TestPack | VideoExam:
     except ExamError as exc:
         detail = {"message": str(exc), "errors": exc.report.errors if exc.report else []}
         raise HTTPException(422, detail) from exc
+
+
+@router.get("/health")
+def health() -> dict[str, str]:
+    """Lets a second `toeic-app serve` recognise this app on a busy port (launcher.py)."""
+    return {"app": APP_ID, "version": __version__}
+
+
+def _claude_entry(request: Request) -> dict[str, Any]:
+    return claude_desktop.server_entry(request.app.state.config_file)
+
+
+@router.get("/claude-desktop")
+def claude_desktop_status(request: Request) -> dict[str, Any]:
+    """Which Claude Desktop config files would be touched by the connect button."""
+    entry = _claude_entry(request)
+    targets = claude_desktop.find_targets(entry)
+    return {
+        "found": bool(targets),
+        "connected": bool(targets) and all(t.configured for t in targets),
+        "targets": [
+            {
+                "path": str(t.path),
+                "exists": t.exists,
+                "configured": bool(t.configured),
+                "other_command": (
+                    " ".join([str(t.current.get("command", "")), *t.current.get("args", [])])
+                    if t.current
+                    else None
+                ),
+            }
+            for t in targets
+        ],
+        "command": " ".join([entry["command"], *entry["args"]]),
+    }
+
+
+@router.post("/claude-desktop/connect")
+def claude_desktop_connect(request: Request) -> dict[str, Any]:
+    entry = _claude_entry(request)
+    targets = claude_desktop.find_targets(entry)
+    if not targets:
+        raise HTTPException(404, "Không thấy Claude Desktop trên máy này")
+    results: list[dict[str, Any]] = []
+    errors: list[str] = []
+    for t in targets:
+        try:
+            res = claude_desktop.connect(t.path, entry)
+        except claude_desktop.ClaudeConfigError as exc:
+            errors.append(str(exc))
+            continue
+        results.append(
+            {
+                "path": str(res.path),
+                "status": res.status,
+                "backup": str(res.backup) if res.backup else None,
+            }
+        )
+    if errors and not results:
+        raise HTTPException(409, {"message": "Không sửa được file cấu hình", "errors": errors})
+    return {"results": results, "errors": errors}
 
 
 @router.get("/config")
@@ -309,6 +374,37 @@ def get_session(request: Request, session_id: str) -> dict[str, Any]:
         raise HTTPException(404, "Không tìm thấy session") from exc
 
 
+@router.get("/sessions/{session_id}/grades")
+def get_grades(request: Request, session_id: str) -> dict[str, Any]:
+    """Grades saved by Claude (MCP now, API mode later) and the app-computed range."""
+    from toeic_grader.grading.store import GradeStore
+
+    store = GradeStore(_config(request))
+    try:
+        grades = store.grades(session_id)
+        summary = store.summary(session_id)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy session") from exc
+    return {
+        "grades": [
+            {
+                "q": q,
+                "scores": g["grade"]["scores"],
+                "confidence": g["grade"]["confidence"],
+                "feedback_vi": g["grade"]["feedback_vi"],
+                "improved_answer_en": g["grade"]["improved_answer_en"],
+                "limitations": g["grade"]["limitations"],
+                "needs_review": g["needs_review"],
+                "grader": g["grader"],
+                "model": g["model"],
+                "graded_at": g["graded_at"],
+            }
+            for q, g in sorted(grades.items())
+        ],
+        "summary": summary,
+    }
+
+
 @router.get("/sessions/{session_id}/exam")
 def get_session_exam(request: Request, session_id: str) -> dict[str, Any]:
     try:
@@ -551,6 +647,14 @@ async def upload_video(request: Request, filename: Annotated[str, Query()]) -> d
     finally:
         part.unlink(missing_ok=True)
     probe = result.probe
+    marks = None
+    if cfg.import_.auto_marks:
+        from toeic_grader.exams.auto_apply import auto_mark
+
+        try:
+            marks = (await run_in_threadpool(auto_mark, result.video, title=result.title)).as_dict()
+        except Exception as exc:  # a failed draft must not lose the imported video
+            log.warning("auto marks failed: %s", type(exc).__name__)
     return {
         "exam_id": result.exam_id,
         "title": result.title,
@@ -560,6 +664,7 @@ async def upload_video(request: Request, filename: Annotated[str, Query()]) -> d
         "width": probe.width,
         "height": probe.height,
         "warnings": list(result.warnings),
+        "auto_marks": marks,
     }
 
 

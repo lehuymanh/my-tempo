@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { $, el, fmtDateTime } from "./ui.js";
+import { mountClaudeConnect } from "./claude-connect.js";
 import { mountVideoImport } from "./video-import.js";
 
 const KIND_LABELS = { pack: "Gói đề", video: "Video" };
@@ -54,9 +55,10 @@ function sessionRow(s) {
       renderSessions();
     },
   }, "Xóa");
-  const state = s.completed_at
-    ? el("span", { class: "chip ok" }, "Đã nộp")
-    : el("span", { class: "chip warn" }, `Đang làm ${s.recorded_count}/11`);
+  let state;
+  if (s.status === "graded") state = el("span", { class: "chip ok" }, "Đã chấm");
+  else if (s.completed_at) state = el("span", { class: "chip ok" }, "Đã nộp");
+  else state = el("span", { class: "chip warn" }, `Đang làm ${s.recorded_count}/11`);
   const href = `/review.html?session=${encodeURIComponent(s.id)}`;
   return el("li", {},
     el("div", { class: "what" },
@@ -77,6 +79,7 @@ async function renderSessions() {
   $("#sessions").replaceChildren(el("ul", { class: "list" }, sessions.map(sessionRow)));
 }
 
+mountClaudeConnect($("#claude-connect"));
 mountVideoImport($("#video-import"), { onImported: () => renderExams().catch(() => {}) });
 renderExams().catch((e) => $("#exams").replaceChildren(el("p", { class: "error" }, e.message)));
 renderSessions().catch((e) => $("#sessions").replaceChildren(el("p", { class: "error" }, e.message)));

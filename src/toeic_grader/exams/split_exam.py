@@ -65,8 +65,9 @@ def encode_png(rgb: np.ndarray) -> bytes:
     )
 
 
-def grab_frame(video: Path, t: float) -> np.ndarray:
-    """The first video frame at or after `t` seconds, as RGB (PyAV)."""
+def grab_frame(video: Path, t: float, max_width: int | None = None) -> np.ndarray:
+    """The first video frame at or after `t` seconds, as RGB (PyAV), optionally scaled down so
+    it is at most `max_width` pixels wide (aspect ratio kept)."""
     import av  # bundled with faster-whisper (FFmpeg; see LICENSES.md)
 
     with av.open(str(video)) as container:
@@ -81,6 +82,9 @@ def grab_frame(video: Path, t: float) -> np.ndarray:
                 break
         if last is None:
             raise ExamError(f"không lấy được khung hình ở giây {t:.1f}")
+        if max_width is not None and last.width > max_width:
+            height = max(2, round(last.height * max_width / last.width / 2) * 2)
+            last = last.reformat(width=max_width, height=height)
         rgb: np.ndarray = last.to_ndarray(format="rgb24")
         return rgb
 

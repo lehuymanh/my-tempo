@@ -422,7 +422,10 @@ def test_youtube_import_job_flow(vclient: TestClient):
         "exam_id",
         "title",
         "warnings",
+        "auto_marks",
     }
+    # The test clip's soundtrack is one long tone: marking ran and found no beeps.
+    assert done["auto_marks"]["status"] == "no_beeps"
     assert len(done["warnings"]) == 2  # the test clip is short and low-resolution
     assert done["exam_id"] in {e["id"] for e in vclient.get("/api/exams").json()}
     factory = vclient.factory  # type: ignore[attr-defined]
@@ -474,6 +477,8 @@ def test_suggest_marks_on_an_imported_video(vclient: TestClient):
     has no beeps, so the draft is empty with a message, and nothing is saved."""
     res = _post_video(vclient, "khong co bip.webm", video_gen.webm_clip().read_bytes())
     exam_id = res.json()["exam_id"]
+    # Marking already ran during the upload; with no beeps the user goes to the marker page.
+    assert res.json()["auto_marks"]["status"] == "no_beeps"
     draft = vclient.post("/api/exam/suggest-marks", params={"id": exam_id})
     assert draft.status_code == 200, draft.text
     body = draft.json()

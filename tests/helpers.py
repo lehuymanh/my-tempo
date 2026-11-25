@@ -259,3 +259,80 @@ def fake_transcriber(
         )
 
     return run
+
+
+def analyzed_session(config: Any, text: str = "I think the answer is yes because it helps.") -> str:
+    """A finished session of the sample pack with all 11 answers analyzed (real pipeline, fake ASR).
+
+    Each answer is a short voice-like signal, so the whole thing runs in a few seconds.
+    """
+    import numpy as np
+
+    from audio_synth import silence, to_wav_bytes, voice_like
+    from toeic_grader.exams import registry
+    from toeic_grader.pipeline.runner import Analyzer
+    from toeic_grader.sessions import SessionStore
+
+    exams_dir = config.paths.resolved_exams_dir
+    if not (exams_dir / "mock-001").is_dir():
+        copy_sample_pack(exams_dir)
+    entry = registry.find(exams_dir, "pack:mock-001")
+    store = SessionStore(config)
+    sid = store.create(entry, registry.load(entry))
+    analyzer = Analyzer(config, fake_transcriber(text))
+    for item in registry.load(entry).data["items"]:
+        q, resp = int(item["q"]), float(item["resp_s"])
+        wav = to_wav_bytes(
+            np.concatenate([silence(0.8), voice_like(resp - 1.6, seed=q), silence(0.8)])
+        )
+        store.save_item(sid, q, wav, None, {})
+        analyzer.analyze(sid, q)
+    store.finish(sid)
+    return sid
+
+
+def valid_grade(q: int, score: int = 2) -> dict[str, Any]:
+    """A grade that passes SPEC 11 for question q."""
+    from toeic_grader.exams.timings import STANDARD
+
+    task = STANDARD[q].task
+    scores = (
+        [
+            {"criterion": "pronunciation", "score": score},
+            {"criterion": "intonation_stress", "score": score},
+        ]
+        if task == "read_aloud"
+        else [{"criterion": "holistic", "score": score}]
+    )
+    return {
+        "q": q,
+        "task": task,
+        "scores": scores,
+        "rationale": {"task_appropriateness": "ok", "delivery": "ok", "language_use": "ok"},
+        "evidence_used": ["asr.transcript"],
+        "confidence": "medium",
+        "limitations": [],
+        "feedback_vi": {
+            "strengths": ["Nói rõ ý chính"],
+            "issues": [
+                {
+                    "timestamp_s": 1.2,
+                    "quote": "answer",
+                    "problem": "Ngập ngừng",
+                    "fix": "Chuẩn bị câu mở đầu",
+                }
+            ],
+            "practice": ["Luyện nói 15 giây mỗi ngày"],
+        },
+        "improved_answer_en": None if task == "read_aloud" else "I think it is useful because...",
+    }
+
+
+def valid_summary(review: list[int] | None = None) -> dict[str, Any]:
+    return {
+        "overall_strengths": ["Trả lời đúng ý"],
+        "top_priorities": ["Giảm ngập ngừng", "Nói đủ giờ"],
+        "study_plan_7_days": ["Ngày 1: luyện câu 1-2"],
+        "confidence_note": "Bằng chứng phát âm còn yếu.",
+        "items_needing_human_review": review or [],
+    }

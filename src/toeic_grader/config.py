@@ -125,6 +125,8 @@ class ImportConfig(_Section):
     max_upload_mb: int = Field(default=4096, ge=1, le=65536)
     max_minutes: float = Field(default=60.0, ge=1, le=600)
     youtube_enabled: bool = True
+    # Draft the marks from the video's beeps right after adding it; save when all 11 are found.
+    auto_marks: bool = True
 
 
 class AppConfig(_Section):

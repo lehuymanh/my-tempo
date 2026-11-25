@@ -572,6 +572,8 @@ async function main() {
   render();
   renderMask();
   window.__markerReady = true;
+  // Arriving from the import card with a partial draft: apply it straight away (nothing saved yet).
+  if (new URLSearchParams(location.search).get("suggest") === "1" && !existing.exists) suggestMarks();
 }
 
 main().catch((err) => message(err.message, "error"));

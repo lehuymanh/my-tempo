@@ -16,9 +16,9 @@ from typing import Any
 
 from toeic_grader.config import AppConfig
 from toeic_grader.db import connect, migrate
-from toeic_grader.paths import db_path, sessions_dir
+from toeic_grader.paths import bundle_root, db_path, sessions_dir
 from toeic_grader.pipeline import PIPELINE_VERSION
-from toeic_grader.pipeline.asr import AsrEngine
+from toeic_grader.pipeline.asr import MODEL_REPOS, AsrEngine
 from toeic_grader.pipeline.evidence import (
     StageTimer,
     Transcriber,
@@ -36,8 +36,26 @@ def _now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def models_dir(cfg: AppConfig) -> Path:
+def user_models_dir(cfg: AppConfig) -> Path:
+    """Where models are downloaded: [asr] models_dir, default <data_dir>/models."""
     return cfg.asr.models_dir or cfg.paths.data_dir / "models"
+
+
+def models_dir(cfg: AppConfig) -> Path:
+    """Model folder to load from.
+
+    The installer ships the default model in <install>/models. It is used unless the user set
+    [asr] models_dir or already has the configured model in the data folder.
+    """
+    user_dir = user_models_dir(cfg)
+    root = bundle_root()
+    if cfg.asr.models_dir is not None or root is None:
+        return user_dir
+    cache_name = "models--" + MODEL_REPOS[cfg.asr.model].replace("/", "--")
+    bundled = root / "models"
+    if not (user_dir / cache_name).is_dir() and (bundled / cache_name).is_dir():
+        return bundled
+    return user_dir
 
 
 def lower_process_priority() -> None:

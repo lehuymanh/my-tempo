@@ -9,6 +9,7 @@ const JOB_LABELS = {
   queued: "Đang chờ…",
   merging: "Đang ghép hình và tiếng…",
   checking: "Đang kiểm tra video…",
+  marking: "Đang tự đánh dấu mốc từ tiếng bíp…",
 };
 
 const mb = (bytes) => (bytes / 1048576).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
@@ -23,6 +24,7 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
   const bar = el("progress", { class: "vi-bar", max: "1", value: "0", "aria-label": "Tiến độ nhập video", hidden: "" });
   const cancelBtn = el("button", { type: "button", class: "danger", hidden: "" }, "Hủy");
   const warnings = el("ul", { class: "vi-warnings small warn", hidden: "" });
+  const ready = el("div", { class: "vi-ready", hidden: "" });
 
   const fileInput = el("input", { type: "file", id: "vi-file", class: "vi-file", accept: ACCEPT });
   const pickLabel = el("label", { class: "button primary vi-pick", for: "vi-file" }, "Chọn file video");
@@ -67,11 +69,11 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
 
   root.replaceChildren(
     el("h2", { id: "vi-title" }, "Thêm đề video"),
-    el("p", { class: "small muted" }, "Thêm video đề thi, rồi app mở màn hình đánh dấu mốc cho video đó."),
+    el("p", { class: "small muted" }, "Thêm video đề thi. App tự tìm tiếng bíp để đánh dấu mốc; tìm đủ 11 câu là thi được ngay, thiếu câu nào thì mở màn hình đánh dấu cho câu đó."),
     el("fieldset", { class: "vi-upload" }, el("legend", {}, "Từ máy tính"), drop),
     ytFieldset,
     el("div", { class: "vi-progress" },
-      status, el("div", { class: "vi-barrow" }, bar, cancelBtn), warnings));
+      status, el("div", { class: "vi-barrow" }, bar, cancelBtn), warnings, ready));
 
   // ---- state helpers ----
   const startControls = () => [fileInput, ytButton, urlInput, fast, best, cookies];
@@ -105,20 +107,49 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
   function succeed(data) {
     const examId = data.exam_id;
     const warns = data.warnings || [];
+    const marks = data.auto_marks || null;
     hideBar();
     cancelBtn.hidden = true;
-    say(`Đã thêm "${data.title || examId}". Đang mở màn hình đánh dấu mốc…`, "ok");
     warnings.replaceChildren(...warns.map((w) => el("li", {}, w)));
     warnings.hidden = !warns.length;
     onImported();
-    const go = () => { location.href = `/marker.html?exam=${encodeURIComponent(examId)}`; };
+    if (marks && marks.status === "saved") {
+      say(`Đã thêm "${data.title || examId}". ${marks.message}`, "ok");
+      showReady(examId, marks);
+      setBusy(false);
+      return;
+    }
+    // A draft that needs a hand: the marker applies it on load and points at what is missing.
+    const draft = marks && (marks.status === "draft" || marks.status === "invalid");
+    const next = draft ? "Đang mở màn hình đánh dấu với mốc gợi ý…" : "Đang mở màn hình đánh dấu mốc…";
+    say(`Đã thêm "${data.title || examId}". ${marks && marks.message ? `${marks.message} ` : ""}${next}`, "ok");
+    const go = () => {
+      location.href = `/marker.html?exam=${encodeURIComponent(examId)}${draft ? "&suggest=1" : ""}`;
+    };
     // Give people a moment to read warnings before leaving the page.
-    if (warns.length) setTimeout(go, 3500);
+    if (warns.length || (marks && marks.message)) setTimeout(go, 3500);
     else go();
+  }
+  function showReady(examId, marks) {
+    const id = encodeURIComponent(examId);
+    const adj = marks.adjustments || [];
+    ready.replaceChildren(
+      adj.length
+        ? el("div", {},
+          el("p", { class: "small" }, "Thời gian trong video khác chuẩn ETS, app tự căn chỉnh khi thi:"),
+          el("ul", { class: "small" }, ...adj.map((a) => el("li", {}, a.text))))
+        : el("p", { class: "small" }, "Thời gian chuẩn bị trong video khớp chuẩn ETS."),
+      el("div", { class: "actions" },
+        el("a", { class: "button primary", href: `/video-exam.html?exam=${id}` }, "Thi ngay"),
+        el("a", { class: "button", href: `/video-exam.html?exam=${id}&preview=1` }, "Xem thử"),
+        el("a", { class: "button", href: `/marker.html?exam=${id}` }, "Kiểm tra mốc")));
+    ready.hidden = false;
   }
   function begin() {
     warnings.hidden = true;
     warnings.replaceChildren();
+    ready.hidden = true;
+    ready.replaceChildren();
     setBusy(true);
   }
 
@@ -146,7 +177,7 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
       onSent: () => {
         showBar(null);
         cancelBtn.hidden = false;
-        say("Đang kiểm tra video…");
+        say("Đang kiểm tra video và tự đánh dấu mốc…");
       },
     });
     cancelCurrent = () => up.abort();

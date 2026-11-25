@@ -96,11 +96,29 @@ Quy tắc (SPEC mục 5, 14.3): không đưa vào thành phần GPL hoặc NC n�
 thẻ và ảnh bìa vào file, app không cần. Các gói còn lại của nhóm đó được liệt kê riêng trong
 `pyproject.toml`.
 
+### Thêm ở Giai đoạn 3 (MCP server `toeic-mcp`)
+
+| Gói | Phiên bản | Giấy phép | Ghi chú |
+|---|---|---|---|
+| mcp | 2.3.0 | MIT | MCP Python SDK (`MCPServer`), bạn duyệt ngày 25/11/2026 |
+| mcp-types | 2.3.0 | MIT | mcp |
+| sse-starlette | 3.7.1 | BSD-3-Clause | mcp (transport HTTP, app chỉ dùng stdio) |
+| PyJWT | 2.15.1 | MIT | mcp (xác thực transport HTTP, app không dùng) |
+| cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | PyJWT; wheel kèm OpenSSL (Apache-2.0) |
+| pywin32 | 312 | PSF-2.0 | mcp, chỉ trên Windows |
+| anyio, starlette, httpx2, pydantic, jsonschema, uvicorn, python-multipart, opentelemetry-api | (đã có) | (xem trên) | mcp |
+
+Công cụ chỉ dùng khi đóng gói và thử, không phát hành kèm app: `@anthropic-ai/mcpb` (npm, MIT) để tạo file
+`.mcpb`, và MCP Inspector (chạy qua `npx`) để gọi thử tool.
+
 ### Thành phần LGPL/GPL đã được duyệt (PLAN_PHASE_2 mục 6 và 11)
 
 - **soxr, libsndfile (LGPL-2.1+)**: bạn duyệt ngày 24/11/2026 (quyết định b). Là thư viện liên kết
   động, thay thế được. Nếu phát hành thương mại: giữ dạng file riêng, kèm giấy phép và cách thay thế.
-- **FFmpeg trong PyAV: trạng thái "chờ quyết định"** (quyết định c, duyệt tạm để dùng cá nhân).
+- **FFmpeg trong PyAV: đã quyết định A1 (25/11/2026, PLAN_PACKAGING mục 10).** Bộ cài Windows chỉ cài
+  cho bạn và người quen, miễn phí; kèm FFmpeg như hiện tại theo GPL v3. Bộ cài có
+  `licenses\FFMPEG-NOTICE.txt` (thành phần, đường dẫn mã nguồn tương ứng) và `licenses\GPL-3.0.txt`.
+  Phát hành công khai hay thương mại thì phải quyết lại (A2/A3). Ghi chú cũ (quyết định c):
   - `av.library_meta` báo libavcodec "LGPL version 3 or later", nhưng script build chính thức
     (`PyAV-Org/pyav-ffmpeg`) bật `--enable-version3`, `--enable-libx264`, `--enable-libx265`. x264/x265
     là GPL, nên bản đóng kèm thực chất chứa thành phần GPL.
@@ -110,10 +128,28 @@ thẻ và ảnh bìa vào file, app không cần. Các gói còn lại của nh�
   - Giai đoạn 2b xác nhận thêm: FFmpeg trong PyAV 19.0.2 có bộ mã hóa `libx264` và `libx265` (GPL).
     App **không** dùng bộ mã hóa nào: nhập video chỉ đóng gói lại (stream copy), codec không phát được
     thì từ chối. Chỉ một test dùng `libx264` để tạo file `.mkv` mẫu (test tự bỏ qua nếu thiếu).
-  - Cần quyết lại khi đóng gói ở Giai đoạn 5. Phương án thay thế đã ghi ở PLAN_PHASE_2 mục 6.
+  - Phương án thay thế (bản FFmpeg chỉ LGPL) đã ghi ở PLAN_PHASE_2 mục 6.
 - File model Silero VAD (`faster_whisper/assets/silero_vad_v6.onnx`) có sẵn trong wheel faster-whisper
-  nhưng **không bao giờ được nạp** (`vad_filter=False`). LICENSE ghi MIT nhưng README ghi CC BY-NC 4.0;
-  sẽ loại khỏi bản đóng gói ở Giai đoạn 5.
+  nhưng **không bao giờ được nạp** (`vad_filter=False`). LICENSE ghi MIT nhưng README ghi CC BY-NC 4.0.
+  **Bộ cài Windows không chứa file này:** `scripts/build_windows.py` xóa nó và dừng lại nếu còn sót.
+
+### Bộ cài Windows (Giai đoạn 5, PLAN_PACKAGING đã duyệt ngày 25/11/2026)
+
+Bộ cài chứa đúng các gói lúc chạy ở trên (gồm nhóm `youtube`), không chứa nhóm dev, cộng thêm:
+
+| Thành phần | Phiên bản | Giấy phép | Ghi chú |
+|---|---|---|---|
+| CPython (bản python-build-standalone mà uv dùng) | 3.12.14 | PSF-2.0; phần build: MIT | Bỏ Tcl/Tk, IDLE, bộ test. Văn bản: `licenses\python-LICENSE.txt` |
+| Microsoft Visual C++ Redistributable (x64) | 14.52 | Giấy phép Microsoft, cho phép phân phối lại bộ cài này | Chỉ chạy khi máy thiếu runtime 14.44+ (ctranslate2, numba, soxr cần `msvcp140.dll`). Tải từ `aka.ms/vs/18/release/vc_redist.x64.exe`, kiểm tra chữ ký Microsoft lúc dựng; không nằm trong repo |
+| Model `Systran/faster-whisper-small` | | MIT | Đi kèm sẵn trong `models\` |
+
+Mỗi gói Python có thư mục giấy phép riêng trong `licenses\` của bản cài (chép từ `*.dist-info`).
+
+Công cụ chỉ dùng lúc dựng, không vào bộ cài:
+- **Inno Setup 6.7** (Inno Setup License; miễn phí cả khi dùng thương mại, từ bản 6.5 tác giả đề nghị
+  người dùng thương mại mua license). Phần trình cài và trình gỡ do Inno Setup tạo nằm trong file setup
+  theo giấy phép đó. Bản dịch tiếng Việt `scripts/installer/Vietnamese.isl` do dự án viết.
+- Pillow (đã có trong nhóm dev) để vẽ biểu tượng app.
 
 Giao diện web không dùng thư viện JavaScript nào; mọi file trong `src/toeic_grader/web/static/` do dự án viết.
 
@@ -157,7 +193,8 @@ Không dùng: Praat/parselmouth (GPL), `num2words` (LGPL; app tự viết bộ �
 ## Kết luận
 
 - Thành phần LGPL trong app: soxr, libsndfile (đã duyệt).
-- FFmpeg trong PyAV có thành phần GPL: duyệt tạm để dùng cá nhân, **chờ quyết định** ở Giai đoạn 5.
-- Không có thành phần NC nào được nạp.
+- FFmpeg trong PyAV có thành phần GPL: kèm theo GPL v3 trong bộ cài, phạm vi phát hành A1 (chỉ bạn và
+  người quen, miễn phí).
+- Không có thành phần NC nào được nạp; file Silero VAD (NC) bị loại khỏi bộ cài.
 
 Giấy phép của chính dự án chưa chọn, vì còn chờ quyết định có phát hành thương mại hay không (SPEC 14.1).

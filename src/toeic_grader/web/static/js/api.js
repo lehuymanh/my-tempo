@@ -61,6 +61,7 @@ export const api = {
   audioUrl: (sid, qn, tail = false) =>
     `/api/sessions/${encodeURIComponent(sid)}/audio/${qn}${tail ? "?tail=true" : ""}`,
   analysis: (sid) => request("GET", `/api/sessions/${encodeURIComponent(sid)}/analysis`),
+  grades: (sid) => request("GET", `/api/sessions/${encodeURIComponent(sid)}/grades`),
   analyze: (sid, qn) =>
     request("POST", `/api/sessions/${encodeURIComponent(sid)}/analyze${qn ? `?q=${qn}` : ""}`),
   deleteSession: (sid) => request("DELETE", `/api/sessions/${encodeURIComponent(sid)}`),
@@ -70,6 +71,9 @@ export const api = {
     request("POST", "/api/videos/import-youtube", { url, quality, cookies_from_browser: cookiesFromBrowser || null }),
   videoJob: (jobId) => request("GET", `/api/videos/jobs/${encodeURIComponent(jobId)}`),
   cancelVideoJob: (jobId) => request("DELETE", `/api/videos/jobs/${encodeURIComponent(jobId)}`),
+  // Packaging: register the MCP server in Claude Desktop
+  claudeDesktop: () => request("GET", "/api/claude-desktop"),
+  connectClaudeDesktop: () => request("POST", "/api/claude-desktop/connect"),
 };
 
 /**

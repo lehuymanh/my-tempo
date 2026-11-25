@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "session_summary.schema.json",
+  "title": "SessionSummary",
+  "description": "Overall feedback for a graded session (SPEC 11). The scaled score range is computed by the app, never by the model. Limits that structured outputs cannot express (at most 3 strengths / priorities) are checked in code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["overall_strengths", "top_priorities", "study_plan_7_days", "confidence_note",
+               "items_needing_human_review"],
+  "properties": {
+    "overall_strengths": {"type": "array", "items": {"type": "string"}},
+    "top_priorities": {"type": "array", "items": {"type": "string"}},
+    "study_plan_7_days": {"type": "array", "items": {"type": "string"}},
+    "confidence_note": {"type": "string"},
+    "items_needing_human_review": {
+      "type": "array",
+      "items": {"type": "integer", "enum": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}
+    }
+  }
+}

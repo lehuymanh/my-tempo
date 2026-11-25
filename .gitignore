@@ -14,3 +14,7 @@ config.toml
 # Claude Code per-machine state
 .claude/autoharness/
 .claude/settings.local.json
+# MCP bundle build output (scripts/build_mcpb.py)
+build/
+dist/
+scripts/installer/vc_redist.x64.exe

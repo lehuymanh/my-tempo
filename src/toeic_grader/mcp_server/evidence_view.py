@@ -1,0 +1,119 @@
+"""What Claude sees for one answer: compact evidence plus the prompt materials (PLAN_PHASE_3 §3).
+
+The stored evidence keeps everything for reproducibility (tool versions, config, timings of each
+stage). Claude does not need those, and SPEC 8 asks for well under ~8,000 tokens per question, so:
+- `tools`, `config`, `stage_seconds` and per-segment ASR statistics are dropped;
+- `metric_definitions` is sent once with the session overview instead of with every answer;
+- word lists become compact [word, start_s, probability] triples (every word is kept);
+- pauses become [start_s, duration_s] pairs.
+Measurements, flags and `measurement_limits` are kept unchanged.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from toeic_grader.exams.common import safe_child
+
+DROP_TOP = {"tools", "config", "stage_seconds", "metric_definitions", "session_id"}
+PROMPT_TEXT_FIELDS = (
+    "reference_text",
+    "question_text",
+    "context",
+    "document_text",
+    "document_data",
+    "scene_notes",
+    "expected_facts",
+    "false_premise",
+)
+DOCUMENT_QUESTIONS = (8, 9, 10)  # share the document shown with Q8
+
+
+def _pairs(rows: Any, a: str, b: str) -> Any:
+    if not isinstance(rows, list):
+        return rows
+    return [[r.get(a), r.get(b)] for r in rows if isinstance(r, dict)]
+
+
+def compact_evidence(ev: dict[str, Any], low_conf_p: float | None = None) -> dict[str, Any]:
+    out: dict[str, Any] = {k: v for k, v in ev.items() if k not in DROP_TOP}
+    asr = dict(out.get("asr") or {})
+    if "words" in asr:
+        asr["words"] = [
+            [w.get("w"), w.get("start"), w.get("p")] for w in asr["words"] if isinstance(w, dict)
+        ]
+        asr["words_format"] = "[word, start_s, probability]"
+    asr.pop("segments", None)
+    if low_conf_p is not None:
+        asr["low_confidence_threshold"] = low_conf_p
+    if asr:
+        out["asr"] = asr
+    fluency = dict(out.get("fluency") or {})
+    if "pauses" in fluency:
+        fluency["pauses"] = _pairs(fluency["pauses"], "start", "dur")
+        fluency["pauses_format"] = "[start_s, duration_s]"
+    if fluency:
+        out["fluency"] = fluency
+    timing = dict(out.get("timing") or {})
+    timing.pop("silences", None)  # the same gaps are in fluency.pauses
+    if timing:
+        out["timing"] = timing
+    return out
+
+
+def _item(snapshot: dict[str, Any], q: int) -> dict[str, Any]:
+    for item in snapshot["data"]["items"]:
+        if int(item["q"]) == q:
+            return dict(item)
+    raise KeyError(q)
+
+
+def prompt_materials(snapshot: dict[str, Any], q: int) -> dict[str, Any]:
+    """The task text for question q, from a pack manifest or a video timing file."""
+    item = _item(snapshot, q)
+    source = dict(item.get("text") or {}) if snapshot.get("kind") == "video" else item
+    out: dict[str, Any] = {
+        "q": q,
+        "task": item["task"],
+        "prep_s": item.get("prep_s"),
+        "resp_s": item.get("resp_s"),
+    }
+    for key in PROMPT_TEXT_FIELDS:
+        if key in source and source[key] not in (None, "", [], {}):
+            out[key] = source[key]
+    if q in DOCUMENT_QUESTIONS and q != 8:
+        doc = _item(snapshot, 8)
+        doc_src = dict(doc.get("text") or {}) if snapshot.get("kind") == "video" else doc
+        for key in ("document_text", "document_data"):
+            if key in doc_src and key not in out:
+                out[key] = doc_src[key]
+    if snapshot.get("kind") == "video":
+        out["mode_note"] = (
+            "Video exam: prompt text was typed or transcribed from the video and may be incomplete."
+        )
+    return out
+
+
+def image_files(
+    snapshot: dict[str, Any], q: int, exam_folder: Path | None
+) -> list[tuple[str, Path]]:
+    """(label, path) of the images to show with question q; missing files are skipped."""
+    if exam_folder is None:
+        return []
+    kind = snapshot.get("kind")
+    wanted: list[tuple[str, str]] = []
+    item = _item(snapshot, q)
+    if item["task"] == "describe_picture" and item.get("image"):
+        wanted.append(("picture", item["image"]))
+    if q in DOCUMENT_QUESTIONS:
+        doc = _item(snapshot, 8)
+        name = doc.get("document_image") if kind == "pack" else doc.get("image")
+        if name:
+            wanted.append(("document", name))
+    out = []
+    for label, name in wanted:
+        path = safe_child(exam_folder, str(name))
+        if path is not None and path.is_file():
+            out.append((label, path))
+    return out

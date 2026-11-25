@@ -103,3 +103,76 @@ def test_marker_applies_a_draft_and_keeps_manual_text(live_server, page):
     )
     assert timing["data"] is None  # a draft is not saved until the user presses Lưu
     assert page.js_errors == []  # type: ignore[attr-defined]
+
+
+def test_fully_marked_upload_offers_the_exam(live_server, page):
+    """When the server saved all 11 marks during the upload, the card offers the exam right away
+    and lists the countdowns the app will complete (no trip to the marker page)."""
+    import json
+
+    body = {
+        "exam_id": "video:de/de.mp4",
+        "title": "Đề có bíp",
+        "warnings": [],
+        "auto_marks": {
+            "status": "saved",
+            "found": 11,
+            "missing": [],
+            "message": "Đã tự đánh dấu đủ 11/11 câu và lưu file mốc. Có thể thi ngay.",
+            "adjustments": [
+                {
+                    "q": 11,
+                    "text": "Câu 11: video cho chuẩn bị 30 s, app tự đếm thêm 15 s cho đủ 45 s.",
+                }
+            ],
+            "notes": {},
+            "errors": [],
+            "warnings": [],
+        },
+    }
+    page.route(
+        "**/api/videos/upload**",
+        lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps(body)
+        ),
+    )
+    page.goto(f"{live_server.url}/")
+    page.wait_for_selector("#video-import h2")
+    page.set_input_files("#vi-file", str(video_gen.webm_clip()))
+    ready = page.locator(".vi-ready")
+    ready.get_by_text("app tự đếm thêm 15 s").wait_for(timeout=15000)
+    start = ready.get_by_role("link", name="Thi ngay")
+    assert start.get_attribute("href") == "/video-exam.html?exam=video%3Ade%2Fde.mp4"
+    page.wait_for_timeout(500)
+    assert "marker.html" not in page.url
+    assert page.js_errors == []  # type: ignore[attr-defined]
+
+
+def test_marker_applies_a_partial_draft_on_arrival(live_server, page):
+    import json
+    import shutil
+
+    folder = live_server.config.paths.resolved_exams_dir / "partial"
+    folder.mkdir()
+    shutil.copy(video_gen.webm_clip(), folder / "partial.webm")
+    draft = {
+        "items": [
+            {"q": 1, "task": "read_aloud", "play": [[0.5, 5.0]], "prep_s": 45, "resp_s": 45},
+        ],
+        "beep_hz": 1000,
+        "beeps_found": 4,
+        "notes": {"1": []},
+        "missing": list(range(2, 12)),
+        "message": "Gợi ý được 1/11 câu.",
+    }
+    page.route(
+        "**/api/exam/suggest-marks**",
+        lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps(draft)
+        ),
+    )
+    page.goto(f"{live_server.url}/marker.html?exam=video:partial/partial.webm&suggest=1")
+    page.wait_for_function("window.__markerReady === true", timeout=10000)
+    page.locator("#suggest-notes").get_by_text("Đã điền mốc cho 1/11 câu").wait_for()
+    assert page.locator(".qtab.done").count() == 1
+    assert page.js_errors == []  # type: ignore[attr-defined]

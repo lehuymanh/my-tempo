@@ -3,6 +3,59 @@
 ## Chưa phát hành
 
 ### Thêm
+- Tự đánh dấu mốc ngay khi thêm video (upload hoặc YouTube), `exams/auto_apply.py`:
+  - Tìm đủ 11 câu và mốc hợp lệ thì tự lưu file mốc; thẻ "Thêm đề video" hiện "Thi ngay" cùng danh sách
+    câu có đồng hồ trong video khác chuẩn và cách app bù hoặc cắt (MOCK TEST 4 và 5: câu 11 video chỉ
+    cho chuẩn bị 30 s, app đếm thêm 15 s).
+  - Thiếu câu thì mở màn hình đánh dấu với bản nháp đã điền (`marker.html?...&suggest=1`), chưa lưu.
+  - Không bao giờ ghi đè file mốc có sẵn. Tắt bằng `[import] auto_marks = false`. Tác vụ YouTube có
+    thêm bước `marking`; kết quả nằm ở trường `auto_marks` của API upload và tác vụ.
+- MCP: tool `suggest_video_marks` (chỉ đọc) và `save_video_marks` (lưu đủ 11 câu, `replace=true` mới thay
+  mốc cũ, giữ chữ đề, ảnh, phần chữa). `get_video_frame` với `at_s` chạy được khi video chưa có mốc.
+- Bộ cài Windows (Giai đoạn 5, `docs/PLAN_PACKAGING.md`, quyết định A1):
+  - `scripts/build_windows.py` dựng `dist\TOEIC-Speaking-Setup-<phiên bản>.exe` (khoảng 650 MB) bằng
+    Inno Setup. Bộ cài gồm Python 3.12 dựng sẵn, đúng các gói trong `uv.lock` (gồm nhóm `youtube`),
+    model Whisper `small` và giấy phép của từng gói.
+  - Cài theo người dùng, không cần quyền quản trị. Trình cài bằng tiếng Việt; có lối tắt Start menu và
+    màn hình. Gỡ app thì dữ liệu bài thi vẫn giữ.
+  - Chạy bộ cài VC++ Runtime chính thức của Microsoft khi máy thiếu bản 14.44+. Ngưỡng này lấy từ phiên
+    bản trình biên dịch ghi trong các DLL cần nó.
+  - Không kèm file Silero VAD (giấy phép NC), có kiểm tra lúc dựng.
+  - `scripts/smoke_windows.py` cài thử vào đường dẫn có dấu tiếng Việt trong môi trường không có
+    uv/Python, rồi lần lượt mở app hai lần, phân tích hai câu đọc bằng TTS của Windows, gọi MCP qua
+    stdio, thử `connect-claude`, gỡ ra và kiểm tra dữ liệu còn nguyên.
+- Kết nối Claude Desktop một cú bấm: thẻ "Chấm bằng Claude" ở trang chủ, lệnh `toeic-app connect-claude`,
+  API `/api/claude-desktop`.
+  - Tìm `claude_desktop_config.json` ở mọi chỗ đã biết: `%APPDATA%\Claude`, thư mục MSIX
+    `Packages\...\LocalCache\Roaming\Claude`, `%LOCALAPPDATA%\Claude-Data\...`, và thư mục của macOS.
+  - Sao lưu file, chỉ thêm mục `toeic-speaking`, giữ nguyên các mục khác. File JSON hỏng thì từ chối sửa.
+- `toeic-app serve`:
+  - Tự tạo dữ liệu ở lần chạy đầu.
+  - Mở lần hai khi app đang chạy thì chỉ mở lại trình duyệt. Nhận ra app qua API `/api/health`.
+  - Cổng 8765 bị chương trình khác chiếm thì tự chọn cổng trống kế tiếp.
+  - Mở trình duyệt khi server đã sẵn sàng, không mở trước.
+- Bản cài dùng model đi kèm trong `<thư mục cài>\models`, trừ khi bạn đã đặt `[asr] models_dir` hoặc đã
+  tải model vào thư mục dữ liệu. `toeic-app models download` vẫn tải vào thư mục dữ liệu.
+- Giai đoạn 3: MCP server `toeic-speaking` (lệnh `toeic-mcp`, MCP Python SDK `mcp` 2.3.0, stdio). Bạn
+  nhắn Claude "chấm bài thi gần nhất": Claude lấy bằng chứng, chấm theo rubric và lưu điểm vào app.
+  - 7 tool chấm bài theo SPEC 8: `list_sessions`, `get_session_overview`, `get_item_evidence` (bằng
+    chứng rút gọn còn khoảng một nửa, kèm ảnh câu 3–4 và 8–10), `get_rubric`, `submit_item_grade`,
+    `submit_session_summary`, `get_learner_history`. Tool chỉ đọc có `readOnlyHint`.
+  - 4 tool tách đề video: `list_video_exams`, `get_video_exam_draft`, `get_video_frame`,
+    `save_exam_texts`.
+  - Resource `toeic://rubric/{task}`, `toeic://sessions/{id}/report` (báo cáo Markdown); prompt
+    `grade_session` gồm prompt chấm, quy trình và các quy tắc ưu tiên hơn skill `toeic-coach`.
+- Phần chấm điểm dùng chung với chế độ API sau này (`grading/`): schema `item_grade` và
+  `session_summary` (SPEC 11), kiểm tra thang điểm theo dạng câu bằng code với lời báo lỗi chỉ đúng
+  trường sai, lưu điểm, lịch sử chấm lại (`grade_history`, migration `0004_grading.sql`).
+- Quy đổi tạm sang 0–200 (`grading/scale.py`, câu A đã duyệt): tuyến tính, hiện dạng khoảng ±15 làm
+  tròn ra bội số 10, nới thêm ±10 khi từ 3 câu trở lên không chắc; cấp độ theo bảng 8 cấp Speaking của
+  ETS (Score Descriptors, 10/2024).
+- Prompt chấm `prompts/grader_system.md` (SPEC 10) và rubric 5 dạng câu do app tự diễn đạt lại.
+- Trang xem lại hiện điểm từng câu, độ tin cậy, nhận xét (bấm mốc thời gian để nghe lại), bài mẫu gợi
+  ý, khoảng điểm và ưu tiên luyện tập; trang chủ ghi "Đã chấm". API `/api/sessions/{id}/grades`.
+- `scripts/build_mcpb.py` đóng gói `dist/toeic-speaking.mcpb` (`server.type = "uv"`, chỉ chứa phần MCP và
+  6 gói cần thiết); README hướng dẫn kết nối Claude Desktop, `.mcpb` và Claude Code.
 - Giai đoạn 2b: thẻ "Thêm đề video" ở trang chủ. Upload file video (có thanh tiến độ, giới hạn
   `[import] max_upload_mb`) hoặc dán link YouTube (yt-dlp, chất lượng "Nhanh" 360p hoặc "Nét" ghép hình
   và tiếng bằng PyAV, có thể dùng cookie trình duyệt, hủy giữa chừng). App kiểm tra codec (không chuyển
@@ -21,13 +74,14 @@
   lời đọc mẫu làm đoạn văn câu 1–2; không ghi đè ô đã điền. Màn hình đánh dấu có thẻ "Tách đề tự
   động" với bảng 11 câu. Kế hoạch: `docs/PLAN_SPLIT_EXAM.md`.
 
+- Trang xem lại tô vàng các từ máy nghe không chắc (độ tin cậy dưới `[asr] low_conf_p`), ghi số từ
+  không chắc của mỗi câu; bấm vào một từ để nghe lại đoạn quanh từ đó. API `/analysis` trả thêm
+  `words` (từ, mốc thời gian, độ tin cậy), `low_conf_p` và `low_conf_count`.
+
 ### Sửa
 - Gợi ý mốc với video MOCK TEST 4 (hai tiếng bíp): trước chỉ đúng câu 4–7 và 9, câu 1–3, 8, 10, 11
   bị lệch một nhịp; nay đúng cả 11 câu.
 - Màn hình đánh dấu không còn hiện chữ "null" lạc chỗ sau khi gợi ý mốc.
-- Trang xem lại tô vàng các từ máy nghe không chắc (độ tin cậy dưới `[asr] low_conf_p`), ghi số từ
-  không chắc của mỗi câu; bấm vào một từ để nghe lại đoạn quanh từ đó. API `/analysis` trả thêm
-  `words` (từ, mốc thời gian, độ tin cậy), `low_conf_p` và `low_conf_count`.
 
 ### Thay đổi
 - Hoàn thiện giao diện lần 2 (impeccable):

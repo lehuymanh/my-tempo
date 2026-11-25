@@ -46,6 +46,13 @@ const ANALYSIS_LABELS = {
   failed: "Phân tích lỗi",
 };
 
+const CRITERION_LABELS = { pronunciation: "Phát âm", intonation_stress: "Ngữ điệu", holistic: "Điểm" };
+const CONFIDENCE_LABELS = { low: "thấp", medium: "trung bình", high: "cao" };
+const MAX_SCORE = { read_aloud: 3, express_opinion: 5 };
+
+let grades = {}; // q -> grade saved by Claude
+let gradeSummary = null;
+
 function minutesSeconds(total) {
   const s = Math.round(total);
   const m = Math.floor(s / 60);
@@ -74,7 +81,8 @@ function renderSummary(session) {
   }
   $("#summary").replaceChildren(
     el("div", { class: "summary-head" },
-      el("span", { class: done ? "chip ok" : "chip warn" }, done ? "Đã nộp" : "Chưa nộp đủ 11 câu"),
+      el("span", { class: done ? "chip ok" : "chip warn" },
+        gradeSummary ? "Đã chấm" : done ? "Đã nộp" : "Chưa nộp đủ 11 câu"),
       el("span", { class: "muted num" }, fmtDateTime(session.created_at)),
       el("span", { class: "muted num small", title: "Dùng cho lệnh toeic-app session-info" }, `Mã ${session.id}`)),
     el("p", { class: "stats" },
@@ -82,8 +90,70 @@ function renderSummary(session) {
       el("span", { class: "num" }, `Thời gian trả lời ${minutesSeconds(spoken)}`),
       el("span", { class: "num" }, overruns ? `Nói quá giờ ở ${overruns} câu` : "Không câu nào nói quá giờ"),
       ...extra),
-    el("p", { class: "notice" }, "Chưa chấm điểm. Máy đã (hoặc đang) đo các chỉ số bên dưới; bước chấm bằng Claude sẽ có ở các giai đoạn sau."),
+    scoreBlock(),
   );
+}
+
+function scoreBlock() {
+  const graded = Object.keys(grades).length;
+  if (!gradeSummary) {
+    const text = graded
+      ? `Claude đã chấm ${graded}/11 câu, chưa có tổng kết.`
+      : "Chưa chấm điểm. Mở Claude (Claude Desktop hoặc Claude Code đã kết nối app) và nhắn “chấm bài thi gần nhất”. Cách kết nối: xem README.";
+    return el("p", { class: "notice" }, text);
+  }
+  const sc = gradeSummary.score;
+  const s = gradeSummary.summary;
+  const [lo, hi] = sc.scaled_range;
+  const [l1, l2] = sc.ets_levels;
+  return el("div", { class: "score-block" },
+    el("div", { class: "score-range" },
+      el("span", { class: "num big" }, `${lo}–${hi}`),
+      el("span", { class: "muted" }, l1 === l2 ? `cấp ${l1} ETS` : `cấp ${l1}–${l2} ETS`),
+      el("span", { class: "muted num small" }, `tổng thô ${sc.raw_total}/${sc.raw_max}`)),
+    el("p", { class: "small warn" }, sc.label),
+    s.top_priorities.length ? el("div", {}, el("strong", {}, "Ưu tiên luyện tập"),
+      el("ul", {}, ...s.top_priorities.map((p) => el("li", {}, p)))) : null,
+    s.overall_strengths.length ? el("div", {}, el("strong", {}, "Điểm mạnh"),
+      el("ul", {}, ...s.overall_strengths.map((p) => el("li", {}, p)))) : null,
+    s.study_plan_7_days.length ? el("details", {}, el("summary", {}, "Kế hoạch 7 ngày"),
+      el("ul", {}, ...s.study_plan_7_days.map((p) => el("li", {}, p)))) : null,
+    s.items_needing_human_review.length
+      ? el("p", { class: "small" }, `Câu cần giáo viên xem lại: ${s.items_needing_human_review.join(", ")}.`) : null,
+    s.confidence_note ? el("p", { class: "small muted" }, s.confidence_note) : null);
+}
+
+function seekAudio(audio, t) {
+  if (!audio || t === null || t === undefined) return;
+  audio.currentTime = Math.max(0, t - 0.5);
+  audio.play();
+}
+
+function gradeView(item, audio) {
+  const g = grades[item.q];
+  if (!g) return null;
+  const top = MAX_SCORE[item.task] || 3;
+  const chips = g.scores.map((s) =>
+    el("span", { class: "badge score" }, `${CRITERION_LABELS[s.criterion] || s.criterion} ${s.score}/${top}`));
+  const fb = g.feedback_vi;
+  const issues = fb.issues.map((i) => el("li", {},
+    i.timestamp_s !== null
+      ? el("button", { class: "linklike num", title: "Nghe lại đoạn này", onclick: () => seekAudio(audio, i.timestamp_s) }, `${fmtNum(i.timestamp_s, 1)} s`)
+      : null,
+    i.timestamp_s !== null ? " " : null,
+    i.quote ? el("q", {}, i.quote) : null,
+    i.quote ? " " : null,
+    `${i.problem}. `, el("span", { class: "fix" }, `Cách sửa: ${i.fix}`)));
+  return el("div", { class: "grade" },
+    el("div", { class: "facts" }, ...chips,
+      el("span", { class: "muted small" }, `Độ tin cậy ${CONFIDENCE_LABELS[g.confidence] || g.confidence}`),
+      g.needs_review ? el("span", { class: "badge warn" }, "Cần giáo viên xem lại") : null),
+    el("details", { class: "feedback", open: "" }, el("summary", {}, "Nhận xét"),
+      fb.strengths.length ? el("p", { class: "small" }, el("strong", {}, "Điểm tốt: "), fb.strengths.join("; ")) : null,
+      issues.length ? el("ul", { class: "small" }, ...issues) : null,
+      fb.practice.length ? el("p", { class: "small" }, el("strong", {}, "Luyện tập: "), fb.practice.join("; ")) : null,
+      g.improved_answer_en ? el("details", {}, el("summary", {}, "Bài mẫu gợi ý"), el("p", { class: "sample-text", lang: "en" }, g.improved_answer_en)) : null,
+      g.limitations.length ? el("p", { class: "muted small" }, `Giới hạn của bằng chứng: ${g.limitations.join("; ")}`) : null));
 }
 
 let analysis = {};
@@ -159,8 +229,10 @@ let ctx = null;
 let pollTimer = null;
 
 async function refresh() {
-  const [session, an] = await Promise.all([api.session(sessionId), api.analysis(sessionId)]);
+  const [session, an, gr] = await Promise.all([api.session(sessionId), api.analysis(sessionId), api.grades(sessionId)]);
   analysis = Object.fromEntries(an.items.map((i) => [i.q, i]));
+  grades = Object.fromEntries(gr.grades.map((g) => [g.q, g]));
+  gradeSummary = gr.summary;
   queue = an.queue;
   renderSummary(session);
   $("#items").replaceChildren(...session.items.map((item) => renderItem(item, ctx)));
@@ -198,6 +270,8 @@ function renderItem(item, { isVideo, done, timing }) {
     }
   }
   if (facts.length) body.push(el("div", { class: "facts" }, ...facts));
+  const gv = gradeView(item, audio);
+  if (gv) body.push(gv);
   const a = analysis[item.q];
   if (a && a.summary) body.push(renderAnalysis(a.summary, audio));
   if (a && a.status === "failed") {

@@ -42,8 +42,13 @@ def test_fresh_database_reaches_latest_version(tmp_path: Path):
     conn = connect(tmp_path / "x.sqlite3")
     assert current_version(conn) == 0
     applied = migrate(conn)
-    assert applied == ["0001_initial.sql", "0002_recording.sql", "0003_analysis.sql"]
-    assert current_version(conn) == latest_version() == 3
+    assert applied == [
+        "0001_initial.sql",
+        "0002_recording.sql",
+        "0003_analysis.sql",
+        "0004_grading.sql",
+    ]
+    assert current_version(conn) == latest_version() == 4
     assert _tables(conn) >= EXPECTED_TABLES
     assert conn.execute("SELECT id FROM learners").fetchone()[0] == "default"
 

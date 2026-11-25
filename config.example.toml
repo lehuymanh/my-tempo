@@ -86,3 +86,6 @@ max_minutes = 60
 # false = tắt nhập từ YouTube (upload file vẫn dùng được).
 # Cần cài thêm: uv sync --extra youtube (yt-dlp + deno). Xem điều khoản YouTube trước khi dùng.
 youtube_enabled = true
+# Tự đánh dấu mốc từ tiếng bíp ngay sau khi thêm video; tìm đủ 11 câu thì tự lưu file mốc.
+# false = luôn mở màn hình đánh dấu để làm tay.
+auto_marks = true

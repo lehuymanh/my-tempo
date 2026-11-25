@@ -77,7 +77,7 @@ def test_entry_points_survive_non_utf8_pipe():
     bin_dir = Path(sys.executable).parent
     env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
     env.pop("PYTHONUTF8", None)
-    for name, args in (("toeic-app", ["--help"]), ("toeic-mcp", []), ("toeic-grade", [])):
+    for name, args in (("toeic-app", ["--help"]), ("toeic-mcp", ["--help"]), ("toeic-grade", [])):
         exe = next(bin_dir.glob(f"{name}*"))
         completed = subprocess.run(
             [str(exe), *args], capture_output=True, timeout=60, check=False, env=env

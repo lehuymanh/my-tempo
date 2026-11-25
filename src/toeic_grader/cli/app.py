@@ -69,6 +69,20 @@ def _load(config: Path | None) -> AppConfig:
 def init(config: ConfigOption = None) -> None:
     """Tạo thư mục dữ liệu và cơ sở dữ liệu (chạy lại nhiều lần vẫn an toàn)."""
     cfg = _load(config)
+    applied, version, copied = init_data(cfg)
+    typer.echo(f"Thư mục dữ liệu: {cfg.paths.data_dir}")
+    if applied:
+        typer.echo(f"Đã áp dụng migration: {', '.join(applied)}")
+    else:
+        typer.echo("Cơ sở dữ liệu đã ở phiên bản mới nhất.")
+    typer.echo(f"Phiên bản lược đồ: {version}")
+    typer.echo(f"Thư mục đề: {cfg.paths.resolved_exams_dir}")
+    for name in copied:
+        typer.echo(f"Đã chép đề mẫu: {name}")
+
+
+def init_data(cfg: AppConfig) -> tuple[list[str], int, list[str]]:
+    """Data folder, database and sample exams; safe to run on every start."""
     data_dir = cfg.paths.data_dir
     sessions_dir(data_dir).mkdir(parents=True, exist_ok=True)
     conn = connect(db_path(data_dir))
@@ -77,16 +91,7 @@ def init(config: ConfigOption = None) -> None:
         version = current_version(conn)
     finally:
         conn.close()
-    typer.echo(f"Thư mục dữ liệu: {data_dir}")
-    if applied:
-        typer.echo(f"Đã áp dụng migration: {', '.join(applied)}")
-    else:
-        typer.echo("Cơ sở dữ liệu đã ở phiên bản mới nhất.")
-    typer.echo(f"Phiên bản lược đồ: {version}")
-    copied = _install_sample_exams(cfg.paths.resolved_exams_dir)
-    typer.echo(f"Thư mục đề: {cfg.paths.resolved_exams_dir}")
-    for name in copied:
-        typer.echo(f"Đã chép đề mẫu: {name}")
+    return applied, version, _install_sample_exams(cfg.paths.resolved_exams_dir)
 
 
 def _install_sample_exams(exams_dir: Path) -> list[str]:
@@ -112,15 +117,36 @@ def serve(
     ] = False,
 ) -> None:
     """Chạy giao diện thi trên http://127.0.0.1 (chỉ máy này truy cập được)."""
-    from toeic_grader.web.server import run
+    from toeic_grader import launcher
 
     cfg = _load(config)
-    _install_sample_exams(cfg.paths.resolved_exams_dir)
-    url = f"http://{cfg.server.host}:{cfg.server.port}/"
-    typer.echo(f"Mở {url} bằng Chrome hoặc Edge. Bấm Ctrl+C để dừng.")
+    host, port = cfg.server.host, cfg.server.port
+    state = launcher.port_state(host, port)
+    if state == "ours":
+        url = f"http://{host}:{port}/"
+        typer.echo(f"App đã đang chạy ở {url}, mở lại trình duyệt.")
+        if not no_browser:
+            webbrowser.open(url)
+        return
+    if state == "other":
+        try:
+            new_port = launcher.find_free_port(host, port + 1)
+        except OSError as exc:
+            typer.echo(f"Cổng {port} đang bận và không tìm được cổng trống: {exc}", err=True)
+            raise typer.Exit(code=1) from exc
+        typer.echo(f"Cổng {port} đang bị chương trình khác dùng, chuyển sang cổng {new_port}.")
+        port = new_port
+        cfg = cfg.model_copy(update={"server": cfg.server.model_copy(update={"port": port})})
+
+    from toeic_grader.web.server import run
+
+    init_data(cfg)
+    url = f"http://{host}:{port}/"
+    typer.echo(f"App đang chạy ở {url} (mở bằng Chrome hoặc Edge).")
+    typer.echo("Đóng cửa sổ này hoặc bấm Ctrl+C để tắt app.")
     if not no_browser:
-        webbrowser.open(url)
-    run(cfg)
+        launcher.open_browser_when_ready(url, host, port)
+    run(cfg, config)
 
 
 def _print_report(label: str, report: ValidationReport) -> None:
@@ -239,14 +265,14 @@ def models_download(
 ) -> None:
     """Tải trước model Whisper về thư mục dữ liệu (chỉ tải model, không gửi dữ liệu của bạn)."""
     from toeic_grader.pipeline.asr import MODEL_REPOS, AsrEngine
-    from toeic_grader.pipeline.runner import models_dir
+    from toeic_grader.pipeline.runner import user_models_dir
 
     cfg = _load(config)
     name = model or cfg.asr.model
     if name not in MODEL_REPOS:
         typer.echo(f"Model không hợp lệ: {name}. Chọn một trong {', '.join(MODEL_REPOS)}", err=True)
         raise typer.Exit(code=2)
-    target = models_dir(cfg)
+    target = user_models_dir(cfg)
     typer.echo(f"Đang tải {MODEL_REPOS[name]} về {target} ...")
     engine = AsrEngine(cfg.asr.model_copy(update={"model": name}), target, 0)
     engine.download()
@@ -309,6 +335,56 @@ def asr_eval(
                 )
 
 
+@app.command("connect-claude")
+def connect_claude(
+    config: ConfigOption = None,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Không hỏi lại trước khi ghi.")] = False,
+) -> None:
+    """Khai báo MCP server toeic-speaking trong Claude Desktop (có sao lưu file cấu hình)."""
+    from toeic_grader import claude_desktop as cd
+
+    _load(config)  # refuse to register a config file that does not load
+    entry = cd.server_entry(config)
+    targets = cd.find_targets(entry)
+    if not targets:
+        typer.echo(
+            "Không thấy Claude Desktop trên máy này. Cài và mở Claude Desktop một lần rồi chạy "
+            "lại lệnh này.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    if all(t.configured for t in targets):
+        typer.echo("Claude Desktop đã có server toeic-speaking, không cần làm gì thêm:")
+        for t in targets:
+            typer.echo(f"  {t.path}")
+        return
+    typer.echo("Sẽ thêm server toeic-speaking vào:")
+    for t in targets:
+        typer.echo(f"  {t.path}" + ("" if t.exists else "  (tạo mới)"))
+        if t.current:
+            typer.echo(f"    (thay mục đang trỏ tới: {t.current.get('command', '?')})")
+    typer.echo(f"Lệnh chạy server: {entry['command']} {' '.join(entry['args'])}")
+    if not yes and not typer.confirm("Tiếp tục?", default=True):
+        raise typer.Exit(code=1)
+    failed = False
+    for t in targets:
+        try:
+            res = cd.connect(t.path, entry)
+        except cd.ClaudeConfigError as exc:
+            failed = True
+            typer.echo(f"LỖI  {exc}", err=True)
+            continue
+        label = {"added": "đã thêm", "updated": "đã cập nhật", "unchanged": "đã có sẵn"}
+        typer.echo(f"{label[res.status]}: {res.path}")
+        if res.backup:
+            typer.echo(f"  bản sao lưu: {res.backup}")
+    typer.echo(
+        "Thoát hẳn Claude Desktop (chuột phải biểu tượng ở khay hệ thống → Quit) rồi mở lại."
+    )
+    if failed:
+        raise typer.Exit(code=1)
+
+
 @config_app.command("show")
 def config_show(config: ConfigOption = None) -> None:
     """In cấu hình đang dùng (đã gộp giá trị mặc định)."""
@@ -319,3 +395,7 @@ def config_show(config: ConfigOption = None) -> None:
 def main() -> None:
     ensure_utf8_stdio()
     app()
+
+
+if __name__ == "__main__":  # the installed app starts with `python -m toeic_grader.cli.app`
+    main()

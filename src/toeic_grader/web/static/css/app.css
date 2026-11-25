@@ -310,6 +310,8 @@ table.results th, table.results td { text-align: left; padding: 6px 8px; border-
 .vi-barrow { display: flex; align-items: center; gap: 12px; }
 .vi-barrow progress { flex: 1; min-width: 0; height: 10px; accent-color: var(--accent); }
 .vi-warnings { margin: 8px 0 0; padding-left: 20px; }
+.vi-ready { margin-top: 8px; }
+.vi-ready ul { margin: 4px 0 8px; padding-left: 20px; }
 @media (max-width: 480px) {
   #video-import fieldset { padding: 10px 12px 12px; }
   .vi-barrow { flex-wrap: wrap; }
@@ -340,6 +342,20 @@ table.split-table tr.current { background: var(--accent-soft); }
   #video-import > fieldset { margin-bottom: 0; }
 }
 .vi-status:empty { min-height: 0; margin: 0; }
-#video-import .vi-progress:has(.vi-status:empty):has(progress[hidden]):has(.vi-warnings[hidden]) { display: none; }
+#video-import .vi-progress:has(.vi-status:empty):has(progress[hidden]):has(.vi-warnings[hidden]):has(.vi-ready[hidden]) { display: none; }
 #results tr.empty-row:not(:only-child) { display: none; }
 #results tr.empty-row td { color: var(--muted); padding: 14px 8px; }
+
+/* Phase 3: grades saved by Claude on the review page */
+.score-block { display: grid; gap: 8px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--accent-soft); }
+.score-range { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.score-range .big { font-size: 28px; font-weight: 700; }
+.score-block ul { margin: 4px 0 0; padding-left: 20px; }
+.grade { margin-top: 8px; }
+.badge.score { font-weight: 600; }
+.feedback ul { margin: 6px 0; padding-left: 20px; }
+.feedback .fix { color: var(--ok, inherit); }
+
+/* home: connect Claude Desktop */
+.cc-list { margin: 12px 0; padding-left: 20px; font-size: 14px; overflow-wrap: anywhere; }
+#claude-connect .page-note { margin: 0; }

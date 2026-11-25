@@ -376,11 +376,15 @@ class YoutubeStatus:
 
 
 def find_js_runtime() -> str | None:
-    """Path of a `deno` executable: next to this Python (pip `deno` package) or on PATH."""
+    """Path of a `deno` executable: next to this Python (pip `deno` package) or on PATH.
+
+    In a venv the binary sits beside python.exe (Scripts/). In the installed app Python is a
+    plain interpreter folder, so the pip package puts it in <prefix>/Scripts instead.
+    """
     name = "deno.exe" if sys.platform == "win32" else "deno"
-    beside = Path(sys.executable).parent / name
-    if beside.is_file():
-        return str(beside)
+    for folder in (Path(sys.executable).parent, Path(sys.prefix) / "Scripts"):
+        if (folder / name).is_file():
+            return str(folder / name)
     return shutil.which("deno")
 
 
@@ -610,8 +614,17 @@ def _raise_cancelled() -> None:
 
 # --- background jobs ------------------------------------------------------------------------
 
-JOB_STATES = ("queued", "downloading", "merging", "checking", "done", "error", "cancelled")
-ACTIVE_STATES = frozenset({"queued", "downloading", "merging", "checking"})
+JOB_STATES = (
+    "queued",
+    "downloading",
+    "merging",
+    "checking",
+    "marking",
+    "done",
+    "error",
+    "cancelled",
+)
+ACTIVE_STATES = frozenset({"queued", "downloading", "merging", "checking", "marking"})
 
 
 @dataclass
@@ -628,6 +641,7 @@ class JobInfo:
     exam_id: str | None = None
     title: str | None = None
     warnings: list[str] = field(default_factory=list)
+    auto_marks: dict[str, Any] | None = None
     cancel: threading.Event = field(default_factory=threading.Event)
 
     def public(self) -> dict[str, Any]:
@@ -641,6 +655,7 @@ class JobInfo:
             "exam_id": self.exam_id,
             "title": self.title,
             "warnings": list(self.warnings),
+            "auto_marks": self.auto_marks,
         }
 
 
@@ -653,11 +668,13 @@ class ImportJobs:
         *,
         max_minutes: float = 60.0,
         enabled: bool = True,
+        auto_marks: bool = True,
         ydl_factory: YdlFactory | None = None,
     ) -> None:
         self.exams_dir = exams_dir
         self.max_minutes = max_minutes
         self.enabled = enabled
+        self.auto_marks = auto_marks
         self.ydl_factory = ydl_factory
         self._jobs: dict[str, JobInfo] = {}
         self._lock = threading.Lock()
@@ -786,6 +803,15 @@ class ImportJobs:
         finally:
             shutil.rmtree(work, ignore_errors=True)
         warnings = result.warnings + list(done.warnings)
+        marks = None
+        if self.auto_marks:
+            from toeic_grader.exams.auto_apply import auto_mark
+
+            self._update(job, state="marking", message="Đang tự đánh dấu mốc từ tiếng bíp")
+            try:
+                marks = auto_mark(done.video, title=done.title).as_dict()
+            except Exception as exc:  # a failed draft must not lose the imported video
+                log.warning("auto marks failed: %s", type(exc).__name__)
         self._update(
             job,
             state="done",
@@ -793,5 +819,6 @@ class ImportJobs:
             warnings=warnings,
             exam_id=done.exam_id,
             title=done.title,
+            auto_marks=marks,
             progress=1.0,
         )

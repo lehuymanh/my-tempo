@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "item_grade.schema.json",
+  "title": "ItemGrade",
+  "description": "One graded response (SPEC 11). Also used as the structured-output schema in API mode, so it only uses keywords structured outputs accept; score ranges per task are checked in code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["q", "task", "scores", "rationale", "evidence_used", "confidence",
+               "limitations", "feedback_vi", "improved_answer_en"],
+  "properties": {
+    "q": {"type": "integer", "enum": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]},
+    "task": {"type": "string", "enum": ["read_aloud", "describe_picture", "respond_questions",
+                                        "respond_info", "express_opinion"]},
+    "scores": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["criterion", "score"],
+        "properties": {
+          "criterion": {"type": "string", "enum": ["pronunciation", "intonation_stress", "holistic"]},
+          "score": {"type": "integer", "enum": [0, 1, 2, 3, 4, 5]}
+        }
+      }
+    },
+    "rationale": {
+      "type": "object", "additionalProperties": false,
+      "required": ["task_appropriateness", "delivery", "language_use"],
+      "properties": {
+        "task_appropriateness": {"type": "string"},
+        "delivery": {"type": "string"},
+        "language_use": {"type": "string"}
+      }
+    },
+    "evidence_used": {"type": "array", "items": {"type": "string"}},
+    "confidence": {"type": "string", "enum": ["low", "medium", "high"]},
+    "limitations": {"type": "array", "items": {"type": "string"}},
+    "feedback_vi": {
+      "type": "object", "additionalProperties": false,
+      "required": ["strengths", "issues", "practice"],
+      "properties": {
+        "strengths": {"type": "array", "items": {"type": "string"}},
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["timestamp_s", "quote", "problem", "fix"],
+            "properties": {
+              "timestamp_s": {"type": ["number", "null"]},
+              "quote": {"type": "string"},
+              "problem": {"type": "string"},
+              "fix": {"type": "string"}
+            }
+          }
+        },
+        "practice": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "improved_answer_en": {"type": ["string", "null"]}
+  }
+}

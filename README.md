@@ -14,11 +14,66 @@
 | 1 | Thi và ghi âm | xong (bạn nghiệm thu với mic thật ngày 24/11/2026) |
 | 2 | Pipeline bằng chứng | xong phần code và test; chờ bạn nghiệm thu, đo WER để chốt model |
 | 2b | Nhập video đề (upload, YouTube, gợi ý mốc) | xong phần code và test; chờ bạn thử với video và link YouTube thật |
-| 3 | MCP server | chưa làm |
+| 3 | MCP server (Claude chấm bài) | xong phần code và test; chờ bạn thử chấm trong Claude Desktop |
 | 4 | Chế độ API và báo cáo | chưa làm |
-| 5 | Tùy chọn | chưa làm |
+| 5 | Tùy chọn: bộ cài Windows | xong bộ cài và smoke test trên máy bạn; chờ bạn thử trên một máy khác |
+| 5 | Tùy chọn còn lại (Azure, MCP App, hiệu chỉnh, phát âm local) | chưa làm |
 
-## Cài đặt và chạy
+## Cài bằng bộ cài Windows (cho người dùng)
+
+File `TOEIC-Speaking-Setup-<phiên bản>.exe` (khoảng 650 MB) chứa sẵn mọi thứ: Python, các thư viện, model
+Whisper `small` và đề mẫu. Máy không cần cài Python, uv hay ffmpeg, và chạy được không có mạng (trừ
+nhập YouTube).
+
+- **Máy cần:** Windows 10/11 64-bit, khoảng 1,5 GB trống, Chrome hoặc Edge (Edge có sẵn trong Windows).
+- **Cài:** chạy file setup.
+  - App cài vào `%LOCALAPPDATA%\Programs\TOEIC Speaking`, không cần quyền quản trị.
+  - Nếu máy chưa có Microsoft Visual C++ Runtime 14.44 trở lên, trình cài chạy bộ cài chính thức của
+    Microsoft (có sẵn trong file setup). Chỉ bước này hỏi quyền quản trị.
+- **Cảnh báo SmartScreen:** file chưa ký số nên Windows có thể hiện "Windows protected your PC". Bấm
+  **More info → Run anyway**.
+- **Mở app:** bấm lối tắt **TOEIC Speaking** (Start menu hoặc màn hình). Một cửa sổ dòng lệnh thu nhỏ chạy
+  ngầm và trình duyệt tự mở. Muốn tắt app thì đóng cửa sổ đó.
+  - Bấm lối tắt lần nữa khi app đang chạy thì chỉ mở lại trình duyệt.
+  - Nếu cổng 8765 bị chương trình khác chiếm, app tự chọn cổng khác.
+- **Chấm bằng Claude:** ở trang chủ, bấm **Kết nối Claude Desktop** trong thẻ "Chấm bằng Claude".
+  - App tìm file cấu hình của Claude Desktop (mọi bản cài đã biết), sao lưu rồi thêm server
+    `toeic-speaking`.
+  - Sau đó thoát hẳn Claude Desktop rồi mở lại.
+  - Tương đương bằng dòng lệnh: `toeic-app connect-claude`.
+- **Gỡ:** Settings → Apps → TOEIC Speaking → Uninstall. Bài thi, bản ghi âm và điểm (trong
+  `%LOCALAPPDATA%\toeic-grader`) vẫn được giữ; muốn xóa thì xóa thư mục đó.
+- **Cài bản mới:** chạy file setup mới đè lên; dữ liệu giữ nguyên.
+- **Chưa thử:** CPU rất cũ không có AVX2 và Windows 10 bản cũ (bộ cài chỉ mới được thử trên máy dựng).
+
+### Dựng bộ cài (cho người phát triển)
+
+Cần: Inno Setup 6 (`winget install JRSoftware.InnoSetup`), model đã tải (`uv run toeic-app models
+download`), và môi trường dev (`uv sync --extra youtube`).
+
+```powershell
+uv run python scripts/build_windows.py           # dựng dist\TOEIC-Speaking-Setup-<phiên bản>.exe
+uv run python scripts/build_windows.py --smoke   # dựng rồi cài thử, chạy thử, gỡ ra
+```
+
+- **Bước dựng:**
+  1. Chép bản Python 3.12 mà uv đang dùng (python-build-standalone).
+  2. Cài đúng các gói trong `uv.lock`, gồm cả nhóm `youtube`, không cài nhóm dev.
+  3. Chép model và giấy phép của từng gói vào `licenses\`.
+  4. Kiểm tra import trong môi trường sạch.
+  5. Tự tải bộ cài VC++ Runtime chính thức của Microsoft (lần đầu, có kiểm tra chữ ký số), rồi gọi
+     Inno Setup.
+- **Thời gian:** dựng mất khoảng 10 phút, phần lớn là nén.
+- **Chạy thử bộ cài** (`scripts/smoke_windows.py`):
+  - Cài im lặng vào một thư mục có dấu cách và dấu tiếng Việt.
+  - Dùng môi trường không có uv/Python trên PATH, thư mục dữ liệu và thư mục Claude giả nằm trong
+    thư mục thử.
+  - Mở app hai lần, ghi hai câu bằng giọng đọc TTS của Windows, phân tích bằng model đi kèm.
+  - Gọi MCP server qua stdio, thử `connect-claude`, rồi gỡ ra.
+  - Script này không đụng tới dữ liệu và cấu hình Claude thật của bạn. Nó từ chối chạy nếu app đang được
+    cài cho tài khoản Windows này.
+
+## Chạy từ mã nguồn (cho người phát triển)
 
 Cần [uv](https://docs.astral.sh/uv/) (uv tự tải Python 3.12 nếu máy chưa có) và Chrome hoặc Edge.
 
@@ -112,6 +167,106 @@ Bài `20261124-113420-54e548` (11 câu, đúng 330 s audio), `scripts/bench_pipe
 Phân tích một câu xong trong vài giây sau khi ghi, nên khi nộp bài thì gần như cả 11 câu đã có kết quả.
 Tiến trình phân tích chạy ở mức ưu tiên thấp và dùng số nhân trừ 2.
 
+## Chấm bằng Claude qua MCP (Giai đoạn 3)
+
+App có một MCP server tên `toeic-speaking` (lệnh `toeic-mcp`). Khi đã kết nối, bạn mở Claude và nhắn
+**"chấm bài thi gần nhất"**. Claude tự lấy bằng chứng từng câu, chấm theo rubric, lưu điểm vào app, rồi
+trình bày kết quả bằng tiếng Việt. Chế độ này dùng gói Claude sẵn có của bạn, không tốn phí API.
+
+- **Model:** bạn chọn ở ô chọn model của Claude (ví dụ Sonnet 5.5 hoặc Haiku 5.5), không phải trong app.
+- **Dữ liệu gửi cho Claude:** chỉ chữ và số đo được (transcript, chỉ số), cùng ảnh đề câu 3–4 và 8–10.
+  Bản ghi âm không rời khỏi máy; Claude không nghe được giọng.
+- **Khoảng điểm 0–200 do app tính**, không phải Claude. Đây là ước tính luyện tập, không phải điểm ETS.
+- Bài phải phân tích xong cả 11 câu mới chấm được. Claude trên web và điện thoại không kết nối được
+  server chạy trên máy.
+- Xem điểm: trang **Xem lại** của bài đó hiện điểm từng câu, nhận xét, bài mẫu gợi ý và khoảng điểm.
+  Trang chủ ghi "Đã chấm". Claude cũng đọc được báo cáo Markdown ở resource
+  `toeic://sessions/<mã bài>/report`.
+
+### Kết nối (chọn một cách)
+
+Trước tiên, tắt server web (`Ctrl+C`) rồi chạy một lần để cài gói `mcp` mới thêm:
+
+```powershell
+uv sync --extra youtube
+```
+
+**1. Claude Desktop, khai báo tay** (dùng luôn môi trường Python của dự án):
+
+1. Trong Claude Desktop, mở Settings → Developer → Edit Config. App sẽ mở đúng file
+   `claude_desktop_config.json`. Máy bạn có hai bản Claude Desktop, nên đừng tự đoán đường dẫn.
+2. Thêm mục `toeic-speaking` vào `mcpServers` (giữ nguyên các server đang có, ví dụ `nhip`):
+
+   ```json
+   {
+     "mcpServers": {
+       "toeic-speaking": {
+         "command": "uv",
+         "args": ["--directory", "E:\\TOEIC_GRADER", "run", "--no-sync", "toeic-mcp"]
+       }
+     }
+   }
+   ```
+3. Thoát hẳn Claude Desktop rồi mở lại. Trong khung chat, biểu tượng công cụ sẽ có `toeic-speaking`.
+
+**2. File `.mcpb`** (cài một cú nhấp, Claude Desktop tự cài Python và các gói cần thiết):
+
+```powershell
+uv run python scripts/build_mcpb.py
+```
+
+Lệnh này tạo `dist\toeic-speaking.mcpb` (cần Node.js để đóng gói). Mở file đó bằng Claude Desktop rồi bấm
+cài. Ô "Thư mục dữ liệu của app" để trống nếu bạn dùng thư mục mặc định. Bundle chỉ chứa phần MCP
+(khoảng 85 KB) và chỉ cài `mcp`, `pydantic`, `jsonschema`, `platformdirs`, `numpy`, `av`, không cài
+faster-whisper hay librosa.
+
+**3. Claude Code:**
+
+```powershell
+claude mcp add toeic-speaking -- uv --directory E:\TOEIC_GRADER run --no-sync toeic-mcp
+```
+
+Mỗi cách chỉ cần làm một lần. `--no-sync` để uv không cài lại gì mỗi lần Claude khởi động server; nếu
+không có nó, uv có thể gặp `os error 32` khi server web đang chạy (xem mục YouTube bên dưới). Sau mỗi lần
+cập nhật code có thêm thư viện, chạy lại `uv sync --extra youtube` như trên.
+
+### Prompt, rubric và tool
+
+- Prompt `grade_session`: chọn trong Claude để chấm một bài (bỏ trống mã bài thì chấm bài mới nhất).
+  Nó nạp prompt chấm (`src/toeic_grader/prompts/grader_system.md`), quy trình và các quy tắc ưu tiên
+  hơn skill `toeic-coach` nếu bạn bật cả skill đó (khoảng điểm luôn lấy từ app, không hạ điểm chỉ vì
+  phân vân, không áp luật "lặp đề thì 1 điểm" cho câu 5–10).
+- Rubric 5 dạng câu ở `src/toeic_grader/prompts/rubrics/`, do app tự diễn đạt lại theo hướng dẫn chấm
+  của ETS (không chép nguyên văn).
+- Tool chấm bài: `list_sessions`, `get_session_overview`, `get_item_evidence`, `get_rubric`,
+  `submit_item_grade`, `submit_session_summary`, `get_learner_history`.
+- Tool tách đề video: `list_video_exams`, `get_video_exam_draft`, `get_video_frame` (khung hình lúc đề
+  hiện trên màn hình), `save_exam_texts` (ghi chữ đề). Bạn có thể nhắn "điền chữ đề cho đề video còn
+  thiếu": Claude đọc chữ trên khung hình rồi ghi vào file mốc.
+- Tool đánh dấu mốc video: `suggest_video_marks` (bản nháp từ tiếng bíp, chưa lưu; kèm danh sách đồng hồ
+  trong video ngắn hay dài hơn chuẩn) và `save_video_marks` (lưu đủ 11 câu, kiểm tra như nút Lưu; video
+  đã có mốc chỉ bị thay khi gọi với `replace=true`, vẫn giữ chữ đề, ảnh và phần giáo viên chữa). Dùng khi
+  video thiếu hoặc không có tiếng bíp: nhắn "đánh dấu mốc cho đề video ...", Claude xem khung hình
+  (`get_video_frame` với `at_s`, chạy được cả khi video chưa có mốc), đọc đồng hồ trên màn hình để đặt
+  mốc rồi lưu. Thời gian chuẩn bị và trả lời luôn theo chuẩn ETS; app tự bù hoặc cắt đồng hồ của video.
+- Điểm sai quy định (ví dụ 4 điểm cho câu 5, thiếu điểm ngữ điệu ở câu 1) bị từ chối, kèm lời báo chỉ
+  đúng trường sai để Claude sửa. Chấm lại một câu thì điểm cũ được giữ trong bảng `grade_history`, và
+  tổng kết cũ bị xóa cho tới khi Claude gửi tổng kết mới.
+
+### Quy đổi điểm (tạm thời)
+
+Tổng điểm thô tối đa 41 (câu 1–2 mỗi câu hai điểm 0–3, câu 3–10 mỗi câu 0–3, câu 11 0–5). App quy đổi
+tuyến tính sang 0–200 rồi hiện dạng khoảng ±15, làm tròn ra bội số 10. Khoảng nới thêm ±10 khi từ 3 câu
+trở lên có độ tin cậy thấp hoặc cần giáo viên xem lại. Cấp độ ETS lấy theo bảng 8 cấp Speaking trong
+"TOEIC Speaking and Writing Score Descriptors" (ETS, 10/2024). Hàm nằm ở
+`src/toeic_grader/grading/scale.py`, sẽ thay bằng hiệu chỉnh khi có điểm thi thật.
+
+### Thử bằng MCP Inspector
+
+```powershell
+npx @modelcontextprotocol/inspector uv --directory E:\TOEIC_GRADER run --no-sync toeic-mcp
+```
+
 ## Thư mục đề
 
 Mặc định là `<thư mục dữ liệu>/exams` (đổi bằng `[paths] exams_dir`). Lệnh `toeic-app config show`
@@ -152,7 +307,15 @@ Trang chủ → thẻ **Thêm đề video**:
 
 App kiểm tra video (có hình và tiếng, dài 10 giây đến `[import] max_minutes` phút, codec trình duyệt phát
 được: H.264, VP9, AV1; HEVC bị từ chối vì app không chuyển mã), lưu vào `exams/<tên>/<tên>.mp4` kèm
-`source.json` (nguồn, ngày thêm, phiên bản công cụ), rồi mở thẳng màn hình đánh dấu mốc.
+`source.json` (nguồn, ngày thêm, phiên bản công cụ), rồi **tự đánh dấu mốc** từ tiếng bíp (vài giây với
+video 20 phút):
+- Tìm đủ 11 câu và mốc hợp lệ: app tự lưu file mốc, thẻ hiện "Thi ngay", "Xem thử", "Kiểm tra mốc", kèm
+  danh sách câu có đồng hồ trong video khác chuẩn ETS và cách app căn chỉnh (ví dụ "Câu 11: video cho
+  chuẩn bị 30 s, app tự đếm thêm 15 s cho đủ 45 s").
+- Thiếu câu: app mở màn hình đánh dấu với mốc gợi ý đã điền sẵn (chưa lưu); bạn chỉ đánh dấu tay các câu
+  còn thiếu rồi bấm Lưu.
+- Không có tiếng bíp: mở màn hình đánh dấu trống như trước.
+- Video đã có file mốc thì không bao giờ bị ghi đè. Tắt cả bước này bằng `[import] auto_marks = false`.
 
 ### Video đề có lẫn trả lời mẫu và phần chữa bài
 
@@ -261,6 +424,8 @@ uv run pytest -m asr          # chạy model Whisper thật (tải model nếu c
 uv run pytest -m slow -s      # thi trọn mock-001 theo thời gian thật trong Chromium (~11 phút)
 uv run python scripts/bench_pipeline.py <mã bài>   # đo thời gian từng bước và RAM đỉnh
 uv run python scripts/make_sample_assets.py   # vẽ lại ảnh đề mẫu (cần Pillow, dev)
+uv run python scripts/build_mcpb.py   # đóng gói dist/toeic-speaking.mcpb (cần Node.js)
+uv run python scripts/build_windows.py   # dựng bộ cài Windows (cần Inno Setup 6), xem mục bộ cài
 ```
 
 Test e2e tìm Chromium ở `/opt/pw-browsers/chromium` hoặc biến `TOEIC_E2E_CHROMIUM`; không có thì bỏ qua.
@@ -280,12 +445,20 @@ src/toeic_grader/
   pipeline/                 phân tích: audio_io, signal, vad, asr, text, syllables, fluency,
                             intonation, align, pronunciation, content, evidence, runner, asr_eval
   exams/video_tools.py      chụp khung hình, tách tiếng video, xuất gói đề từ video
+  exams/split_exam.py       tách đề tự động từ video (ảnh, lời đề, trả lời mẫu)
   sessions.py               tạo bài, lưu bản ghi, xóa bài
+  launcher.py               khởi động: cổng bận, mở trình duyệt khi server sẵn sàng
+  claude_desktop.py         khai báo MCP server trong file cấu hình Claude Desktop
+  grading/                  kiểm tra điểm (SPEC 11), lưu điểm, quy đổi 0–200, báo cáo Markdown
+  mcp_server/               MCP server toeic-speaking: tool, resource, prompt, bằng chứng gọn
+  prompts/                  prompt chấm, quy trình grade_session, rubric 5 dạng câu
   web/                      FastAPI (api.py, security.py) + giao diện HTML/JS thuần (static/)
-  schemas/                  JSON schema (manifest, timing, evidence)
+  schemas/                  JSON schema (manifest, timing, evidence, item_grade, session_summary)
   sample_exams/mock-001     đề mẫu tự soạn
-  cli/                      toeic-app, toeic-mcp (GĐ 3), toeic-grade (GĐ 4)
+  cli/                      toeic-app, toeic-mcp, toeic-grade (GĐ 4)
 tests/                      pytest; tests/e2e chạy Chromium với mic giả
+scripts/build_windows.py    dựng bộ cài Windows; scripts/installer/ chứa bản dịch tiếng Việt
+scripts/smoke_windows.py    cài thử, chạy thử, gỡ bộ cài trong môi trường sạch
 ```
 
 ## Giấy phép

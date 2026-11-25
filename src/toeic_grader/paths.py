@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 from platformdirs import user_config_path, user_data_path
@@ -11,6 +12,16 @@ APP_NAME = "toeic-grader"
 
 DATA_DIR_ENV = "TOEIC_DATA_DIR"
 CONFIG_FILE_ENV = "TOEIC_CONFIG"
+
+# The Windows installer lays the app out as <root>/python/python.exe plus <root>/models and
+# drops this marker file in <root> (scripts/build_windows.py).
+BUNDLE_MARKER = "toeic-bundle.json"
+
+
+def bundle_root() -> Path | None:
+    """Install folder of the packaged app, or None when running from a dev checkout."""
+    root = Path(sys.prefix).parent
+    return root if (root / BUNDLE_MARKER).is_file() else None
 
 
 def default_data_dir() -> Path:
