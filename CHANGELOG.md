@@ -1,5 +1,12 @@
 # Changelog
 
+## Chưa phát hành
+
+### Thêm
+- Trang xem lại tô vàng các từ máy nghe không chắc (độ tin cậy dưới `[asr] low_conf_p`), ghi số từ
+  không chắc của mỗi câu; bấm vào một từ để nghe lại đoạn quanh từ đó. API `/analysis` trả thêm
+  `words` (từ, mốc thời gian, độ tin cậy), `low_conf_p` và `low_conf_count`.
+
 ## 0.3.0 – Giai đoạn 2: pipeline bằng chứng (25/11/2026)
 
 ### Thêm

@@ -33,6 +33,10 @@ Trong app:
 2. **Làm bài**: 11 câu chạy liên tục theo đúng thời gian thi thật (SPEC mục 3).
 3. **Xem lại**: nghe lại từng câu, xem transcript máy nghe được và vài chỉ số (thời gian bắt đầu nói,
    tốc độ nói, số lần ngừng dài, từ đệm, độ khớp đề ở câu 1–2, số thông tin đúng ở câu 8–10).
+   Từ tô vàng là từ máy nghe không chắc (độ tin cậy dưới `[asr] low_conf_p`, mặc định 0,5), thường do
+   phát âm chưa rõ, nói nhỏ hoặc ồn. Máy không được xem đề khi chép lời, nên transcript là những gì máy
+   nghe thấy, không bị sửa theo đề; nhưng một từ phát âm lệch vẫn được viết thành từ tiếng Anh gần nhất.
+   Bấm vào một từ để nghe lại đúng chỗ đó.
 
 Bản ghi nằm ở `<thư mục dữ liệu>/sessions/<mã bài>/audio/`. Nút "Xóa" ở trang chủ xóa cả bản ghi lẫn
 dữ liệu trong cơ sở dữ liệu.

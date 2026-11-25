@@ -223,13 +223,23 @@ def standard_timing(video_name: str) -> dict[str, Any]:
     return copy.deepcopy(data)
 
 
-def fake_transcriber(text: str = "I think the answer is yes.") -> Any:
-    """Stand-in for faster-whisper: one word every 0.4 s from t = 0.5 s."""
+def fake_transcriber(
+    text: str = "I think the answer is yes.", unsure: frozenset[str] = frozenset()
+) -> Any:
+    """Stand-in for faster-whisper: one word every 0.4 s from t = 0.5 s.
+
+    Words listed in `unsure` get probability 0.2, the others 0.9.
+    """
     from toeic_grader.pipeline.asr import AsrResult
 
     def run(audio: Any) -> AsrResult:
         words = [
-            {"w": w, "start": 0.5 + 0.4 * i, "end": 0.85 + 0.4 * i, "p": 0.9}
+            {
+                "w": w,
+                "start": 0.5 + 0.4 * i,
+                "end": 0.85 + 0.4 * i,
+                "p": 0.2 if w in unsure else 0.9,
+            }
             for i, w in enumerate(text.split())
         ]
         return AsrResult(

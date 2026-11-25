@@ -247,7 +247,16 @@ audio { display: block; width: 100%; max-width: 420px; height: 40px; }
 
 /* Phase 2: analysis summary on the review page */
 .item details.analysis summary { color: var(--fg); }
-.item .transcript { font-size: 15px; line-height: 1.5; margin: 0 0 8px; }
+.item .transcript { font-size: 15px; line-height: 1.7; margin: 0 0 8px; }
+.transcript .word { cursor: pointer; border-radius: 3px; }
+.transcript .word:hover { background: var(--accent-soft); }
+.transcript button.word.low, .word-key {
+  display: inline; min-height: 0; padding: 0 2px; font: inherit; line-height: inherit; white-space: normal;
+  color: var(--fg); background: var(--prep-soft); border: 0; border-bottom: 2px dotted var(--prep);
+  border-radius: 3px;
+}
+.transcript button.word.low:hover { background: #ffe9a8; }
+.low-note { color: var(--muted); margin: 0 0 8px; }
 #note.warn-note { color: var(--rec); font-weight: 600; }
 .card.redo { border-left: 4px solid var(--rec); }
 .form-row { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 12px 0; }

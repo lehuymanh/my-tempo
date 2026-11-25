@@ -77,7 +77,47 @@ function metric(label, value) {
   return value === null || value === undefined ? null : el("span", { class: "num" }, `${label} ${value}`);
 }
 
-function renderAnalysis(s) {
+let wordStop = null;
+
+// Play a short clip around one word so the user can hear what the recogniser heard.
+function playWord(audio, w) {
+  clearTimeout(wordStop);
+  audio.currentTime = Math.max(0, w.start - 0.3);
+  audio.play();
+  wordStop = setTimeout(() => audio.pause(), (w.end - w.start + 0.7) * 1000);
+}
+
+function transcriptView(s, audio) {
+  if (!s.words || !s.words.length) return el("p", { class: "transcript" }, s.transcript);
+  const nodes = [];
+  s.words.forEach((w, i) => {
+    if (i) nodes.push(" ");
+    const pct = Math.round(w.p * 100);
+    if (w.p < s.low_conf_p) {
+      nodes.push(el("button", {
+        type: "button",
+        class: "word low",
+        title: `Máy nghe không chắc (độ tin cậy ${pct}%). Bấm để nghe lại chỗ này.`,
+        "aria-label": `${w.w}, máy nghe không chắc, độ tin cậy ${pct}%. Nghe lại`,
+        onclick: () => audio && playWord(audio, w),
+      }, w.w));
+    } else {
+      nodes.push(el("span", {
+        class: "word",
+        title: `Độ tin cậy ${pct}%. Bấm để nghe lại.`,
+        onclick: () => audio && playWord(audio, w),
+      }, w.w));
+    }
+  });
+  return el("p", { class: "transcript" }, ...nodes);
+}
+
+function renderAnalysis(s, audio) {
+  const lowNote = s.low_conf_count
+    ? el("p", { class: "small low-note" },
+      el("span", { class: "word-key" }, "Từ tô vàng"),
+      ` (${s.low_conf_count}/${s.words.length} từ): máy nghe không chắc. Có thể do phát âm chưa rõ, nói nhỏ hoặc có tiếng ồn; máy vẫn viết ra từ tiếng Anh gần nhất nó nghe được. Bấm vào một từ để nghe lại chỗ đó.`)
+    : null;
   const parts = [
     metric("Bắt đầu nói sau", s.response_latency_s !== null ? `${fmtNum(s.response_latency_s, 1)} s` : null),
     metric("Tốc độ", s.speech_rate_wpm !== null ? `${Math.round(s.speech_rate_wpm)} từ/phút` : null),
@@ -88,7 +128,8 @@ function renderAnalysis(s) {
   ].filter(Boolean);
   return el("details", { class: "analysis" },
     el("summary", {}, s.transcript ? `Máy nghe được: “${s.transcript.slice(0, 90)}${s.transcript.length > 90 ? "…" : ""}”` : "Chỉ số đo được"),
-    s.transcript ? el("p", { class: "transcript" }, s.transcript) : null,
+    s.transcript ? transcriptView(s, audio) : null,
+    lowNote,
     el("div", { class: "facts" }, ...parts),
     el("p", { class: "muted small" }, "Các ngưỡng là tạm thời, chưa hiệu chỉnh với điểm giám khảo. Transcript do máy nghe nên có thể sai."));
 }
@@ -114,8 +155,10 @@ async function refresh() {
 
 function renderItem(item, { isVideo, done, timing }) {
   const body = [];
+  let audio = null;
   if (item.has_audio) {
-    body.push(el("audio", { controls: "", preload: "metadata", src: api.audioUrl(sessionId, item.q), "aria-label": `Bản ghi câu ${item.q}` }));
+    audio = el("audio", { controls: "", preload: "metadata", src: api.audioUrl(sessionId, item.q), "aria-label": `Bản ghi câu ${item.q}` });
+    body.push(audio);
   } else {
     body.push(el("span", { class: "muted" }, "Chưa ghi"));
   }
@@ -137,7 +180,7 @@ function renderItem(item, { isVideo, done, timing }) {
   }
   if (facts.length) body.push(el("div", { class: "facts" }, ...facts));
   const a = analysis[item.q];
-  if (a && a.summary) body.push(renderAnalysis(a.summary));
+  if (a && a.summary) body.push(renderAnalysis(a.summary, audio));
   if (a && a.status === "failed") {
     body.push(el("p", { class: "error small" }, a.error || "Lỗi không rõ"),
       el("div", { class: "actions" }, el("button", { onclick: () => rerun(item.q) }, "Phân tích lại")));

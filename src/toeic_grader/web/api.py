@@ -331,14 +331,25 @@ def analyze_session(
     return {"queued": targets}
 
 
-def _evidence_summary(ev: dict[str, Any]) -> dict[str, Any]:
+def _evidence_summary(ev: dict[str, Any], default_low_conf_p: float) -> dict[str, Any]:
     asr = ev.get("asr") or {}
     flu = ev.get("fluency") or {}
     pron = ev.get("pronunciation") or {}
     content = ev.get("content") or {}
+    # Use the threshold the evidence was made with, so the page matches low_confidence_share.
+    low_p = ((ev.get("config") or {}).get("asr") or {}).get("low_conf_p", default_low_conf_p)
+    words = [
+        {"w": str(w["w"]), "start": w["start"], "end": w["end"], "p": w["p"]}
+        for w in asr.get("words") or []
+        if str(w.get("w", "")).strip()
+    ]
     return {
         "status": ev.get("status"),
         "transcript": asr.get("text"),
+        # Word-level confidence: the page marks words the recogniser was unsure of.
+        "words": words,
+        "low_conf_p": low_p,
+        "low_conf_count": sum(1 for w in words if float(w["p"]) < low_p),
         "flags": ev.get("flags", []),
         "response_latency_s": ev.get("timing", {}).get("response_latency_s"),
         "used_ratio": ev.get("timing", {}).get("used_ratio"),
@@ -373,7 +384,7 @@ def get_analysis(request: Request, session_id: str) -> dict[str, Any]:
         if item["has_evidence"]:
             try:
                 ev = store.evidence(session_id, item["q"])
-                entry["summary"] = _evidence_summary(ev)
+                entry["summary"] = _evidence_summary(ev, _config(request).asr.low_conf_p)
             except (OSError, ValueError):
                 entry["error"] = "không đọc được file evidence"
         items.append(entry)

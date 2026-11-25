@@ -217,6 +217,23 @@ def test_upload_triggers_background_analysis(client: TestClient, config: AppConf
     assert client.post(f"/api/sessions/{sid}/analyze", params={"q": 6}).status_code == 400
 
 
+def test_analysis_summary_marks_unsure_words(config: AppConfig):
+    transcriber = fake_transcriber("I think the answer is yes.", frozenset({"answer"}))
+    client = TestClient(create_app(config, transcriber), base_url=BASE, headers=ORIGIN)
+    sid = _session(client)
+    files = {"main": ("main.wav", _voice_wav(15), "audio/wav")}
+    client.post(f"/api/sessions/{sid}/items/5", files=files)
+    assert client.app.state.analysis.wait_idle(30)
+    items = client.get(f"/api/sessions/{sid}/analysis").json()["items"]
+    summary = next(i for i in items if i["q"] == 5)["summary"]
+    assert summary["low_conf_p"] == config.asr.low_conf_p
+    assert summary["low_conf_count"] == 1
+    assert [w["w"] for w in summary["words"]] == ["I", "think", "the", "answer", "is", "yes."]
+    unsure = [w for w in summary["words"] if w["p"] < summary["low_conf_p"]]
+    assert [w["w"] for w in unsure] == ["answer"]
+    assert 0 <= unsure[0]["start"] < unsure[0]["end"]
+
+
 def test_failed_analysis_is_reported(config: AppConfig):
     def broken(audio):
         raise RuntimeError("boom")
