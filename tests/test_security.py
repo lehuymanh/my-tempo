@@ -40,3 +40,15 @@ def test_dns_rebinding_host_blocked(app):
     assert client.get("/api/exams").status_code == 403
     wrong_port = TestClient(app, base_url="http://127.0.0.1:9999")
     assert wrong_port.get("/api/exams").status_code == 403
+
+
+def test_video_import_routes_require_origin(app):
+    client = TestClient(app, base_url="http://127.0.0.1:8765")
+    assert client.post("/api/videos/upload?filename=a.mp4", content=b"x").status_code == 403
+    body = {"url": "https://www.youtube.com/watch?v=abcdefghijk"}
+    assert client.post("/api/videos/import-youtube", json=body).status_code == 403
+    assert client.delete("/api/videos/jobs/abc").status_code == 403
+    evil = {"Origin": "https://evil.example"}
+    res = client.post("/api/videos/upload?filename=a.mp4", content=b"x", headers=evil)
+    assert res.status_code == 403
+    assert client.get("/api/videos/capabilities").status_code == 200

@@ -43,6 +43,7 @@ export const api = {
   frameUrl: (id, qn) => `/api/exam/frame?${q({ id, q: qn })}&t=${Date.now()}`,
   transcribe: (id, segments) => request("POST", `/api/exam/transcribe?${q({ id })}`, { segments }),
   exportPack: (id) => request("POST", `/api/exam/export?${q({ id })}`),
+  suggestMarks: (id) => request("POST", `/api/exam/suggest-marks?${q({ id })}`),
   sessions: () => request("GET", "/api/sessions"),
   session: (sid) => request("GET", `/api/sessions/${encodeURIComponent(sid)}`),
   sessionExam: (sid) => request("GET", `/api/sessions/${encodeURIComponent(sid)}/exam`),
@@ -61,4 +62,51 @@ export const api = {
   analyze: (sid, qn) =>
     request("POST", `/api/sessions/${encodeURIComponent(sid)}/analyze${qn ? `?q=${qn}` : ""}`),
   deleteSession: (sid) => request("DELETE", `/api/sessions/${encodeURIComponent(sid)}`),
+  // Phase 2b: video import
+  videoCapabilities: () => request("GET", "/api/videos/capabilities"),
+  importYoutube: (url, quality, cookiesFromBrowser) =>
+    request("POST", "/api/videos/import-youtube", { url, quality, cookies_from_browser: cookiesFromBrowser || null }),
+  videoJob: (jobId) => request("GET", `/api/videos/jobs/${encodeURIComponent(jobId)}`),
+  cancelVideoJob: (jobId) => request("DELETE", `/api/videos/jobs/${encodeURIComponent(jobId)}`),
 };
+
+/**
+ * Upload a video file as a raw body with progress (XMLHttpRequest: fetch cannot report upload
+ * progress). Returns { promise, abort }. The promise rejects with Error (err.aborted = true when
+ * the user cancelled). `onProgress(loaded, total)` fires while bytes are sent; `onSent()` fires
+ * once the whole body is sent and the server is still checking the video.
+ */
+export function uploadVideo(file, { onProgress, onSent } = {}) {
+  const xhr = new XMLHttpRequest();
+  const promise = new Promise((resolve, reject) => {
+    xhr.open("POST", `/api/videos/upload?filename=${encodeURIComponent(file.name)}`);
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.upload.onprogress = (e) => {
+      if (onProgress && e.lengthComputable) onProgress(e.loaded, e.total);
+    };
+    xhr.upload.onload = () => {
+      if (onSent) onSent();
+    };
+    xhr.onload = () => {
+      let data = null;
+      try {
+        data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        data = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && data) return resolve(data);
+      const detail = data && data.detail;
+      const err = new Error(typeof detail === "string" ? detail : `Máy chủ trả lỗi (HTTP ${xhr.status}).`);
+      err.status = xhr.status;
+      reject(err);
+    };
+    xhr.onerror = () => reject(new Error("Không gửi được file lên app. Kiểm tra app còn đang chạy rồi thử lại."));
+    xhr.onabort = () => {
+      const err = new Error("Đã hủy.");
+      err.aborted = true;
+      reject(err);
+    };
+    xhr.send(file);
+  });
+  return { promise, abort: () => xhr.abort() };
+}

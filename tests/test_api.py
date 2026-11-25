@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import json
+import sys
+import threading
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+import video_gen
 from helpers import copy_sample_pack, fake_transcriber, standard_timing, wav_bytes
-from toeic_grader.config import AppConfig, PathsConfig
+from toeic_grader.config import AppConfig, ImportConfig, PathsConfig
 from toeic_grader.web.server import create_app
 
 BASE = "http://127.0.0.1:8765"
@@ -257,3 +260,226 @@ def test_client_diagnostics_become_flags(client: TestClient):
     meta = {"shortfall_s": 0.05, "hidden_ms": 0}
     res = client.post(f"/api/sessions/{sid}/items/6", files=files, data={"meta": json.dumps(meta)})
     assert res.json()["flags"] == []
+
+
+# --- video import (Phase 2b) --------------------------------------------------------------
+
+WATCH_URL = "https://www.youtube.com/watch?v=abcdefghijk"
+
+
+def _post_video(client: TestClient, name: str, data, **kw):
+    return client.post(
+        "/api/videos/upload",
+        params={"filename": name},
+        content=data,
+        headers={**ORIGIN, "Content-Type": "application/octet-stream"},
+        **kw,
+    )
+
+
+def _incoming(config: AppConfig) -> list[Path]:
+    inc = config.paths.resolved_exams_dir / ".incoming"
+    return [p for p in inc.rglob("*") if p.is_file()] if inc.is_dir() else []
+
+
+@pytest.fixture
+def vclient(config: AppConfig) -> TestClient:
+    factory = video_gen.FakeYdlFactory()
+    app = create_app(config, fake_transcriber(), ydl_factory=factory)
+    c = TestClient(app, base_url=BASE, headers=ORIGIN)
+    c.factory = factory  # type: ignore[attr-defined]
+    return c
+
+
+def _wait_job(client: TestClient, job_id: str, state: str) -> dict:
+    stop = threading.Event()
+    info: dict = {}
+    for _ in range(1000):
+        info = client.get(f"/api/videos/jobs/{job_id}").json()
+        if info["state"] == state:
+            return info
+        stop.wait(0.02)
+    raise AssertionError(info)
+
+
+def test_upload_valid_video_is_listed(vclient: TestClient, config: AppConfig):
+    res = _post_video(vclient, "Đề mẫu 1.webm", video_gen.webm_clip().read_bytes())
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["exam_id"] == "video:de-mau-1/de-mau-1.webm"
+    assert body["title"] == "Đề mẫu 1"
+    assert body["video_codec"] == "vp9" and body["audio_codec"] == "opus"
+    assert body["width"] == 320 and body["height"] == 180
+    assert 11 < body["duration_s"] < 13
+    assert any("180p" in w for w in body["warnings"])
+    listed = {e["id"]: e for e in vclient.get("/api/exams").json()}
+    assert listed[body["exam_id"]]["ready"] is False
+    assert _incoming(config) == []
+    source = config.paths.resolved_exams_dir / "de-mau-1" / "source.json"
+    assert json.loads(source.read_text("utf-8"))["original_name"] == "Đề mẫu 1.webm"
+    assert vclient.get("/api/exam/video", params={"id": body["exam_id"]}).status_code == 200
+
+
+def test_upload_name_collision_gets_suffix(vclient: TestClient):
+    data = video_gen.webm_clip().read_bytes()
+    first = _post_video(vclient, "same.webm", data).json()["exam_id"]
+    second = _post_video(vclient, "same.webm", data).json()["exam_id"]
+    assert first == "video:same/same.webm" and second == "video:same-2/same-2.webm"
+
+
+def test_upload_sanitises_filename(vclient: TestClient, config: AppConfig, tmp_path: Path):
+    data = video_gen.webm_clip().read_bytes()
+    for name in ("../../evil name.webm", "..\\..\\evil2.webm", "/etc/passwd.webm"):
+        res = _post_video(vclient, name, data)
+        assert res.status_code == 200, res.text
+    exams = config.paths.resolved_exams_dir
+    folders = {p.name for p in exams.iterdir() if p.is_dir() and not p.name.startswith(".")}
+    assert {"evil-name", "evil2", "passwd"} <= folders
+    # nothing was written outside the exams folder
+    assert {p.name for p in tmp_path.iterdir()} <= {"data", "exams"}
+    assert not (tmp_path.parent / "evil name.webm").exists()
+
+
+def test_upload_rejects_text_named_mp4(vclient: TestClient, config: AppConfig):
+    res = _post_video(vclient, "fake.mp4", b"hello, I am not a video\n" * 500)
+    assert res.status_code == 400
+    assert "video" in res.json()["detail"]
+    assert _incoming(config) == []
+    assert not (config.paths.resolved_exams_dir / "fake").exists()
+
+
+def test_upload_rejects_unknown_extension_and_empty_body(vclient: TestClient):
+    assert _post_video(vclient, "x.exe", b"abc").status_code == 400
+    assert _post_video(vclient, "x.mp4", b"").status_code == 400
+
+
+def test_upload_over_limit_is_413_and_cleans_part(tmp_path: Path):
+    cfg = AppConfig(
+        paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"),
+        import_=ImportConfig(max_upload_mb=1),
+    )
+    client = TestClient(create_app(cfg, fake_transcriber()), base_url=BASE, headers=ORIGIN)
+    blob = b"\0" * (1024 * 1024 + 10)
+    # Declared Content-Length is checked up front...
+    assert _post_video(client, "big.mp4", blob).status_code == 413
+    assert _incoming(cfg) == []
+
+    # ...and a chunked body (no Content-Length) is cut off while streaming.
+    def chunks():
+        for _ in range(3):
+            yield blob[: 600 * 1024]
+
+    res = _post_video(client, "big.mp4", chunks())
+    assert res.status_code == 413
+    assert _incoming(cfg) == []
+    assert not (tmp_path / "exams" / "big").exists()
+
+
+def test_capabilities_with_injected_downloader(vclient: TestClient):
+    caps = vclient.get("/api/videos/capabilities").json()
+    assert caps["upload"] is True and caps["max_upload_mb"] == 4096
+    assert caps["youtube"]["available"] is True and caps["youtube"]["message"] is None
+
+
+def test_capabilities_without_yt_dlp(config: AppConfig, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setitem(sys.modules, "yt_dlp", None)
+    client = TestClient(create_app(config, fake_transcriber()), base_url=BASE, headers=ORIGIN)
+    yt = client.get("/api/videos/capabilities").json()["youtube"]
+    assert yt["available"] is False and yt["yt_dlp_version"] is None
+    assert "uv sync --extra youtube" in yt["message"]
+    res = client.post("/api/videos/import-youtube", json={"url": WATCH_URL})
+    assert res.status_code == 503 and "yt-dlp" in res.json()["detail"]
+
+
+def test_youtube_disabled_in_config(tmp_path: Path):
+    cfg = AppConfig(
+        paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"),
+        import_=ImportConfig(youtube_enabled=False),
+    )
+    factory = video_gen.FakeYdlFactory()
+    client = TestClient(
+        create_app(cfg, fake_transcriber(), ydl_factory=factory), base_url=BASE, headers=ORIGIN
+    )
+    assert client.get("/api/videos/capabilities").json()["youtube"]["available"] is False
+    assert client.post("/api/videos/import-youtube", json={"url": WATCH_URL}).status_code == 503
+
+
+def test_youtube_import_job_flow(vclient: TestClient):
+    res = vclient.post(
+        "/api/videos/import-youtube",
+        json={"url": WATCH_URL + "&list=PLxyz", "quality": "fast", "cookies_from_browser": None},
+    )
+    assert res.status_code == 200, res.text
+    job_id = res.json()["job_id"]
+    done = _wait_job(vclient, job_id, "done")
+    assert set(done) == {
+        "job_id",
+        "state",
+        "progress",
+        "downloaded_mb",
+        "total_mb",
+        "message",
+        "exam_id",
+        "title",
+        "warnings",
+    }
+    assert len(done["warnings"]) == 2  # the test clip is short and low-resolution
+    assert done["exam_id"] in {e["id"] for e in vclient.get("/api/exams").json()}
+    factory = vclient.factory  # type: ignore[attr-defined]
+    assert factory.urls == [WATCH_URL]  # playlist parameter dropped
+    assert all(call["noplaylist"] is True for call in factory.calls)
+
+
+def test_youtube_rejects_other_hosts(vclient: TestClient):
+    for url in (
+        "https://vimeo.com/123456",
+        "https://youtube.com.evil.example/watch?v=abcdefghijk",
+        "https://www.youtube.com/playlist?list=PLabcdefghijk",
+    ):
+        res = vclient.post("/api/videos/import-youtube", json={"url": url})
+        assert res.status_code == 400, url
+    bad = vclient.post("/api/videos/import-youtube", json={"url": WATCH_URL, "quality": "x"})
+    assert bad.status_code == 422
+    bad = vclient.post(
+        "/api/videos/import-youtube", json={"url": WATCH_URL, "cookies_from_browser": "safari"}
+    )
+    assert bad.status_code == 422
+
+
+def test_youtube_cancel_via_api(vclient: TestClient, config: AppConfig):
+    factory = vclient.factory  # type: ignore[attr-defined]
+    factory.gate = threading.Event()
+    job_id = vclient.post("/api/videos/import-youtube", json={"url": WATCH_URL}).json()["job_id"]
+    assert factory.started.wait(10)
+    res = vclient.delete(f"/api/videos/jobs/{job_id}")
+    assert res.status_code == 200 and res.json() == {"cancelled": True}
+    factory.gate.set()
+    _wait_job(vclient, job_id, "cancelled")
+    assert _incoming(config) == []
+    assert [e["id"] for e in vclient.get("/api/exams").json()] == ["pack:mock-001"]
+    assert vclient.get("/api/videos/jobs/nope").status_code == 404
+    assert vclient.delete("/api/videos/jobs/nope").status_code == 404
+
+
+def test_startup_cleans_stale_part_files(config: AppConfig):
+    inc = config.paths.resolved_exams_dir / ".incoming"
+    inc.mkdir(parents=True)
+    (inc / "old.part").write_bytes(b"x")
+    create_app(config, fake_transcriber())
+    assert list(inc.iterdir()) == []
+
+
+def test_suggest_marks_on_an_imported_video(vclient: TestClient):
+    """Wiring only (the beep fitting is tested in test_auto_marks): a clip with one long tone
+    has no beeps, so the draft is empty with a message, and nothing is saved."""
+    res = _post_video(vclient, "khong co bip.webm", video_gen.webm_clip().read_bytes())
+    exam_id = res.json()["exam_id"]
+    draft = vclient.post("/api/exam/suggest-marks", params={"id": exam_id})
+    assert draft.status_code == 200, draft.text
+    body = draft.json()
+    assert body["items"] == [] and len(body["missing"]) == 11
+    assert "tiếng bíp" in body["message"]
+    assert vclient.get("/api/exam/timing", params={"id": exam_id}).json()["data"] is None
+    assert (
+        vclient.post("/api/exam/suggest-marks", params={"id": "pack:mock-001"}).status_code == 404
+    )

@@ -120,7 +120,17 @@ class GradingConfig(_Section):
     max_parallel_requests: int = Field(default=3, ge=1, le=3)
 
 
+class ImportConfig(_Section):
+    # Phase 2b: adding sample videos (upload or YouTube).
+    max_upload_mb: int = Field(default=4096, ge=1, le=65536)
+    max_minutes: float = Field(default=60.0, ge=1, le=600)
+    youtube_enabled: bool = True
+
+
 class AppConfig(_Section):
+    # `import` is a Python keyword, so the field is import_ (TOML key stays [import]).
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
     paths: PathsConfig = Field(default_factory=PathsConfig)
     server: ServerConfig = Field(default_factory=ServerConfig)
     asr: AsrConfig = Field(default_factory=AsrConfig)
@@ -131,6 +141,7 @@ class AppConfig(_Section):
     pipeline: PipelineConfig = Field(default_factory=PipelineConfig)
     recording: RecordingConfig = Field(default_factory=RecordingConfig)
     grading: GradingConfig = Field(default_factory=GradingConfig)
+    import_: ImportConfig = Field(default_factory=ImportConfig, alias="import")
 
 
 class ConfigError(Exception):

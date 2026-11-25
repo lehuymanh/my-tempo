@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { $, el, fmtDateTime } from "./ui.js";
+import { mountVideoImport } from "./video-import.js";
 
 const KIND_LABELS = { pack: "Gói đề", video: "Video" };
 
@@ -38,7 +39,7 @@ async function renderExams() {
   const exams = await api.exams();
   if (!exams.length) {
     $("#exams").replaceChildren(el("p", { class: "empty" },
-      "Chưa có đề. Chép gói đề hoặc video vào thư mục đề (xem bằng lệnh toeic-app config show) rồi tải lại trang."));
+      "Chưa có đề. Hãy thêm video ở thẻ \"Thêm đề video\" bên dưới. (Chép gói đề hoặc video vào thư mục đề rồi tải lại trang vẫn dùng được; xem đường dẫn bằng lệnh toeic-app config show.)"));
     return;
   }
   $("#exams").replaceChildren(el("ul", { class: "list" }, exams.map(examRow)));
@@ -76,5 +77,6 @@ async function renderSessions() {
   $("#sessions").replaceChildren(el("ul", { class: "list" }, sessions.map(sessionRow)));
 }
 
+mountVideoImport($("#video-import"), { onImported: () => renderExams().catch(() => {}) });
 renderExams().catch((e) => $("#exams").replaceChildren(el("p", { class: "error" }, e.message)));
 renderSessions().catch((e) => $("#sessions").replaceChildren(el("p", { class: "error" }, e.message)));

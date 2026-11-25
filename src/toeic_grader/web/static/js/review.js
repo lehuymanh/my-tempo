@@ -57,6 +57,21 @@ function renderSummary(session) {
   const recorded = session.items.filter((i) => i.has_audio);
   const spoken = recorded.reduce((sum, i) => sum + (i.duration_s || 0), 0);
   const overruns = session.items.filter((i) => i.flags.includes("overrun")).length;
+  // Facts that hold for (almost) every question are stated once here instead of on each row.
+  const analyzed = recorded.filter((i) => (analysis[i.q] || {}).status === "analyzed").length;
+  const trimmed = session.items.filter((i) => i.flags.includes("beep_tail_trimmed")).length;
+  const extra = [];
+  if (recorded.length && Object.keys(analysis).length) {
+    extra.push(el("span", { class: "num" }, analyzed === recorded.length
+      ? "Đã phân tích đủ"
+      : `Đã phân tích ${analyzed}/${recorded.length} câu`));
+  }
+  if (trimmed) {
+    extra.push(el("span", {
+      class: "num",
+      title: "Đầu bản ghi có lọt tiếng bíp từ loa; app đã bỏ đoạn đó trước khi đo.",
+    }, `Đã bỏ đuôi tiếng bíp ở ${trimmed} câu`));
+  }
   $("#summary").replaceChildren(
     el("div", { class: "summary-head" },
       el("span", { class: done ? "chip ok" : "chip warn" }, done ? "Đã nộp" : "Chưa nộp đủ 11 câu"),
@@ -65,7 +80,8 @@ function renderSummary(session) {
     el("p", { class: "stats" },
       el("span", { class: "num" }, `Đã ghi ${recorded.length}/11 câu`),
       el("span", { class: "num" }, `Thời gian trả lời ${minutesSeconds(spoken)}`),
-      el("span", { class: "num" }, overruns ? `Nói quá giờ ở ${overruns} câu` : "Không câu nào nói quá giờ")),
+      el("span", { class: "num" }, overruns ? `Nói quá giờ ở ${overruns} câu` : "Không câu nào nói quá giờ"),
+      ...extra),
     el("p", { class: "notice" }, "Chưa chấm điểm. Máy đã (hoặc đang) đo các chỉ số bên dưới; bước chấm bằng Claude sẽ có ở các giai đoạn sau."),
   );
 }
@@ -166,17 +182,20 @@ function renderItem(item, { isVideo, done, timing }) {
   if (item.duration_s !== null) {
     facts.push(el("span", { class: "num" }, `${fmtNum(item.duration_s, 1)} s / ${item.expected_resp_s} s`));
   }
+  // Per row: only flags worth acting on. Information flags are summarised at the top.
   for (const f of item.flags) {
+    if (INFO_FLAGS.has(f)) continue;
     const label = FLAG_LABELS[f] || f;
     const text = f === "overrun" && item.overrun_s ? `${label} khoảng ${fmtNum(item.overrun_s, 1)} s` : label;
-    const cls = f === "overrun" ? "badge rec" : INFO_FLAGS.has(f) ? "badge" : "badge warn";
-    facts.push(el("span", { class: cls }, text));
+    facts.push(el("span", { class: f === "overrun" ? "badge rec" : "badge warn" }, text));
   }
   if (item.has_audio) {
     const a = analysis[item.q] || {};
-    const queued = queue.running === item.q ? "Đang phân tích…" : null;
-    facts.push(el("span", { class: a.status === "failed" ? "badge rec" : "badge" },
-      queued || ANALYSIS_LABELS[a.status] || a.status || ""));
+    const running = queue.running === item.q;
+    if (running || a.status !== "analyzed") {
+      facts.push(el("span", { class: a.status === "failed" ? "badge rec" : "badge accent" },
+        running ? "Đang phân tích…" : ANALYSIS_LABELS[a.status] || a.status || ""));
+    }
   }
   if (facts.length) body.push(el("div", { class: "facts" }, ...facts));
   const a = analysis[item.q];

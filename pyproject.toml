@@ -19,6 +19,22 @@ dependencies = [
     "scipy>=1.14",
 ]
 
+[project.optional-dependencies]
+# Phase 2b: YouTube import (uv sync --extra youtube). Needs a JS runtime, hence deno.
+youtube = [
+    # Not "yt-dlp[default]": that extra adds mutagen (GPL-2.0+), which we never need
+    # (no tag/thumbnail embedding). The rest of [default] is listed explicitly.
+    "yt-dlp>=2026.11.23",
+    "yt-dlp-ejs==0.8.0",
+    "brotli>=1.2.1",
+    "pycryptodomex>=3.24.2",
+    "requests>=2.32.2,<3",
+    "urllib3>=2.0.2,<3",
+    "websockets>=13.0",
+    "certifi>=2026.10.19",
+    "deno>=2.9.8",
+]
+
 [project.scripts]
 toeic-app = "toeic_grader.cli.app:main"
 toeic-mcp = "toeic_grader.cli.mcp:main"

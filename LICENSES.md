@@ -1,6 +1,6 @@
 # Giấy phép của các thành phần bên thứ ba
 
-Cập nhật: 25/11/2026 (Giai đoạn 2). Lấy từ metadata của các gói đã cài theo `uv.lock`, có kiểm tra tay.
+Cập nhật: 25/11/2026 (Giai đoạn 2b). Lấy từ metadata của các gói đã cài theo `uv.lock`, có kiểm tra tay.
 Quy tắc (SPEC mục 5, 14.3): không đưa vào thành phần GPL hoặc NC nếu chưa được duyệt.
 
 ## Phụ thuộc lúc chạy
@@ -80,6 +80,22 @@ Quy tắc (SPEC mục 5, 14.3): không đưa vào thành phần GPL hoặc NC n�
 | pycparser | 3.12 | BSD-3-Clause | cffi |
 | **soxr** | 1.1.0 | **LGPL-2.1-or-later** | librosa |
 
+### Thêm ở Giai đoạn 2b: nhóm tùy chọn `youtube` (`uv sync --extra youtube`)
+
+| Gói | Phiên bản | Giấy phép | Ghi chú |
+|---|---|---|---|
+| yt-dlp | 2026.11.23 | Unlicense | Gói PyPI chỉ có code Unlicense. Bản `.exe` đóng gói sẵn của yt-dlp có kèm GPL, app không dùng |
+| yt-dlp-ejs | 0.8.0 | Unlicense AND MIT AND ISC | Bộ giải thử thách JavaScript của YouTube |
+| deno | 2.9.8 | MIT | Bản Deno chính thức đóng gói cho pip; trình chạy JavaScript yt-dlp cần cho YouTube |
+| brotli | 1.2.1 | MIT | yt-dlp |
+| pycryptodomex | 3.24.2 | BSD-2-Clause, Public Domain | yt-dlp |
+| websockets | 17.4 | BSD-3-Clause | yt-dlp |
+| requests, urllib3, certifi | (đã có) | Apache-2.0, MIT, MPL-2.0 | yt-dlp |
+
+**Không** dùng `yt-dlp[default]`, vì nhóm đó kéo theo **mutagen (GPL-2.0-or-later)**, chỉ dùng để ghi
+thẻ và ảnh bìa vào file, app không cần. Các gói còn lại của nhóm đó được liệt kê riêng trong
+`pyproject.toml`.
+
 ### Thành phần LGPL/GPL đã được duyệt (PLAN_PHASE_2 mục 6 và 11)
 
 - **soxr, libsndfile (LGPL-2.1+)**: bạn duyệt ngày 24/11/2026 (quyết định b). Là thư viện liên kết
@@ -91,6 +107,9 @@ Quy tắc (SPEC mục 5, 14.3): không đưa vào thành phần GPL hoặc NC n�
   - App dùng PyAV ở hai chỗ: faster-whisper luôn import `av` (app tự đọc WAV, không dùng PyAV để giải
     mã bản ghi), và công cụ tạo đề từ video dùng PyAV để tách tiếng của video. Test dùng PyAV để tạo
     video thử.
+  - Giai đoạn 2b xác nhận thêm: FFmpeg trong PyAV 19.0.2 có bộ mã hóa `libx264` và `libx265` (GPL).
+    App **không** dùng bộ mã hóa nào: nhập video chỉ đóng gói lại (stream copy), codec không phát được
+    thì từ chối. Chỉ một test dùng `libx264` để tạo file `.mkv` mẫu (test tự bỏ qua nếu thiếu).
   - Cần quyết lại khi đóng gói ở Giai đoạn 5. Phương án thay thế đã ghi ở PLAN_PHASE_2 mục 6.
 - File model Silero VAD (`faster_whisper/assets/silero_vad_v6.onnx`) có sẵn trong wheel faster-whisper
   nhưng **không bao giờ được nạp** (`vad_filter=False`). LICENSE ghi MIT nhưng README ghi CC BY-NC 4.0;

@@ -1,0 +1,797 @@
+"""Import sample-exam videos: upload or YouTube (PLAN_NEXT_PHASES §1).
+
+Everything lands in the user's exams folder as `<exams_dir>/<slug>/<slug>.<ext>` plus a
+`source.json`; nothing goes into the repository. PyAV (bundled with faster-whisper) is used to
+probe the file and to copy streams between containers. Streams are never re-encoded: the only
+encoder the app could use for that (libx264) is GPL, so unsupported codecs are rejected instead.
+
+yt-dlp is optional (`uv sync --extra youtube`) and imported lazily. Option names below were
+checked against the installed yt-dlp 2026.11.23 (`yt_dlp/YoutubeDL.py` docstring):
+  format, outtmpl, paths['home'], progress_hooks (dict: status, downloaded_bytes, total_bytes,
+  total_bytes_estimate), noplaylist, playlist_items, cookiesfrombrowser=(browser,),
+  js_runtimes={"deno": {"path": ...}} (EJS challenge solver; yt-dlp-ejs is installed with the
+  extra, so no remote_components are needed), logger, quiet, noprogress, retries,
+  socket_timeout, overwrites, restrictfilenames; cancel by raising
+  `yt_dlp.utils.DownloadCancelled` from a progress hook.
+"""
+
+from __future__ import annotations
+
+import heapq
+import importlib.metadata
+import importlib.util
+import json
+import logging
+import os
+import queue
+import re
+import shutil
+import sys
+import threading
+import unicodedata
+import uuid
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+from toeic_grader.exams.timing import VIDEO_SUFFIXES
+
+log = logging.getLogger(__name__)
+
+INCOMING_DIR = ".incoming"
+SOURCE_NAME = "source.json"
+MIN_DURATION_S = 10.0
+SHORT_WARN_S = 300.0
+LOW_HEIGHT = 480
+# Browsers (Chrome/Edge) play these; HEVC is unreliable and cannot be transcoded without GPL code.
+BROWSER_VIDEO_CODECS = frozenset({"h264", "vp8", "vp9", "av1"})
+BROWSER_AUDIO_CODECS = frozenset({"aac", "mp3", "opus", "vorbis"})
+# Containers kept as they are, and containers that are remuxed to .mp4 (stream copy).
+KEEP_SUFFIXES = frozenset(VIDEO_SUFFIXES)
+REMUX_SUFFIXES = frozenset({".mov", ".mkv"})
+UPLOAD_SUFFIXES = KEEP_SUFFIXES | REMUX_SUFFIXES
+REMUX_VIDEO = frozenset({"h264"})
+REMUX_AUDIO = frozenset({"aac", "mp3"})
+YOUTUBE_HOSTS = frozenset({"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"})
+YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
+WINDOWS_RESERVED = frozenset(
+    {
+        "con",
+        "prn",
+        "aux",
+        "nul",
+        *(f"com{i}" for i in range(1, 10)),
+        *(f"lpt{i}" for i in range(1, 10)),
+    }
+)
+UPDATE_HINT = "uv sync --extra youtube --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs"
+# "fast": one progressive file that already has picture and sound (no merging needed).
+FORMAT_FAST = "b[ext=mp4][vcodec^=avc1][acodec!=none]/b[ext=mp4][acodec!=none]"
+# "best": H.264 picture only (<= 1080p) and AAC sound only, merged by remux_av (stream copy).
+FORMAT_VIDEO = "bv[ext=mp4][vcodec^=avc1][height<=1080]"
+FORMAT_AUDIO = "ba[ext=m4a]"
+MAX_JOBS_KEPT = 50
+
+
+class ImportRejected(Exception):
+    """The video cannot be imported; the message is Vietnamese and safe to show."""
+
+
+@dataclass(frozen=True)
+class ProbeInfo:
+    duration_s: float
+    video_codec: str
+    audio_codec: str | None
+    width: int
+    height: int
+    warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ImportResult:
+    exam_id: str
+    title: str
+    folder: Path
+    video: Path
+    probe: ProbeInfo
+    warnings: tuple[str, ...] = ()
+
+
+# --- naming ---------------------------------------------------------------------------------
+
+
+def safe_slug(title: str, max_len: int = 60) -> str:
+    """ASCII lowercase [a-z0-9-] slug; Vietnamese diacritics are stripped."""
+    text = title.replace("đ", "d").replace("Đ", "D")
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:max_len].strip("-")
+    if not slug:
+        return "video"
+    return f"{slug}-video" if slug in WINDOWS_RESERVED else slug
+
+
+def unique_folder(exams_dir: Path, slug: str) -> Path:
+    """Create and return `<exams_dir>/<slug>`, or `<slug>-2`, `-3`... when taken."""
+    exams_dir.mkdir(parents=True, exist_ok=True)
+    n = 1
+    while True:
+        folder = exams_dir / (slug if n == 1 else f"{slug}-{n}")
+        try:
+            folder.mkdir()  # atomic: fails when it exists
+        except FileExistsError:
+            n += 1
+            continue
+        return folder
+
+
+def clean_upload_name(filename: str) -> tuple[str, str]:
+    """(title, suffix) from a client-supplied name: path parts, control characters and
+    unsupported extensions are dropped. Raises ImportRejected for an unsupported extension."""
+    base = filename.replace("\\", "/").rsplit("/", 1)[-1]
+    base = "".join(ch for ch in base if ch.isprintable()).strip()
+    stem, dot, ext = base.rpartition(".")
+    suffix = f".{ext.lower()}" if dot else ""
+    if suffix not in UPLOAD_SUFFIXES:
+        raise ImportRejected("Chỉ nhận file video .mp4, .m4v, .webm, .mov hoặc .mkv")
+    title = re.sub(r"\s+", " ", stem).strip(" .")[:100] or "video"
+    return title, suffix
+
+
+# --- probing and stream copy ----------------------------------------------------------------
+
+
+_CODEC_ALIASES = {
+    "libvpx": "vp8",
+    "libvpx-vp9": "vp9",
+    "libdav1d": "av1",
+    "libaom-av1": "av1",
+    "av1_cuvid": "av1",
+    "libopus": "opus",
+    "libvorbis": "vorbis",
+    "mp3float": "mp3",
+    "libmp3lame": "mp3",
+    "hevc": "hevc",
+}
+
+
+def _codec_name(stream: Any) -> str:
+    name = str(stream.codec_context.name)
+    return _CODEC_ALIASES.get(name, name)
+
+
+def probe_video(path: Path, max_minutes: float = 60.0) -> ProbeInfo:
+    """Check that `path` is a playable video with sound. Raises ImportRejected otherwise."""
+    import av
+
+    try:
+        with av.open(str(path)) as container:
+            if not container.streams.video:
+                raise ImportRejected("File không có hình ảnh, không phải video")
+            if not container.streams.audio:
+                raise ImportRejected("Video không có tiếng, không dùng được để luyện nói")
+            vs = container.streams.video[0]
+            aus = container.streams.audio[0]
+            duration: float | None = None
+            if container.duration:
+                duration = container.duration / av.time_base
+            elif vs.duration and vs.time_base:
+                duration = float(vs.duration * vs.time_base)
+            vcodec, acodec = _codec_name(vs), _codec_name(aus)
+            width, height = int(vs.codec_context.width), int(vs.codec_context.height)
+    except ImportRejected:
+        raise
+    except Exception as exc:
+        raise ImportRejected("File này không phải video hợp lệ hoặc bị hỏng") from exc
+
+    if duration is None or duration <= 0:
+        raise ImportRejected("Không đọc được độ dài của video")
+    if duration < MIN_DURATION_S:
+        raise ImportRejected(f"Video quá ngắn ({duration:.0f} giây), cần ít nhất 10 giây")
+    if duration > max_minutes * 60:
+        raise ImportRejected(
+            f"Video dài {duration / 60:.0f} phút, vượt giới hạn {max_minutes:g} phút "
+            "(đổi [import] max_minutes trong config.toml nếu cần)"
+        )
+    if vcodec not in BROWSER_VIDEO_CODECS:
+        raise ImportRejected(
+            f"Video dùng codec hình {vcodec.upper()}, trình duyệt không phát ổn định. "
+            "Hãy dùng bản H.264, VP9 hoặc AV1 (app không chuyển mã để tránh phần mềm GPL)"
+        )
+    if acodec not in BROWSER_AUDIO_CODECS:
+        raise ImportRejected(
+            f"Video dùng codec tiếng {acodec.upper()}, trình duyệt không phát ổn định. "
+            "Hãy dùng bản AAC, MP3, Opus hoặc Vorbis"
+        )
+    warnings: list[str] = []
+    if duration < SHORT_WARN_S:
+        warnings.append(
+            f"Video chỉ dài {duration / 60:.1f} phút, ngắn hơn một đề đầy đủ (khoảng 20 phút)"
+        )
+    if height < LOW_HEIGHT:
+        warnings.append(f"Độ phân giải thấp ({height}p): chữ tài liệu câu 8 có thể khó đọc")
+    return ProbeInfo(duration, vcodec, acodec, width, height, tuple(warnings))
+
+
+def _timed_packets(container: Any, stream: Any, index: int) -> Iterator[tuple[float, int, Any]]:
+    for packet in container.demux(stream):
+        if packet.dts is None or packet.size == 0:
+            continue
+        yield float(packet.dts * stream.time_base), index, packet
+
+
+def _copy_streams(sources: list[tuple[Path, str]], out_path: Path) -> None:
+    """Stream-copy one stream of each kind ("video"/"audio"/"both") into an mp4."""
+    import av
+
+    containers = [av.open(str(path)) for path, _ in sources]
+    try:
+        with av.open(str(out_path), "w", format="mp4", options={"movflags": "+faststart"}) as out:
+            feeds = []
+            for container, (_, kinds) in zip(containers, sources, strict=True):
+                for kind in ("video", "audio"):
+                    if kinds not in (kind, "both"):
+                        continue
+                    streams = getattr(container.streams, kind)
+                    if not streams:
+                        raise ImportRejected(f"Thiếu luồng {kind} để ghép")
+                    src = streams[0]
+                    dst = out.add_stream_from_template(src)
+                    feeds.append((container, src, dst))
+            merged = heapq.merge(
+                *(_timed_packets(c, s, i) for i, (c, s, _) in enumerate(feeds)),
+                key=lambda item: (item[0], item[1]),
+            )
+            for _, index, packet in merged:
+                packet.stream = feeds[index][2]
+                out.mux(packet)
+    finally:
+        for container in containers:
+            container.close()
+
+
+def remux_av(video_path: Path, audio_path: Path, out_path: Path) -> None:
+    """Merge a video-only and an audio-only file into one mp4 without re-encoding."""
+    _copy_streams([(video_path, "video"), (audio_path, "audio")], out_path)
+
+
+def remux_to_mp4(src: Path, out_path: Path) -> None:
+    """Rewrap .mov/.mkv as .mp4 without re-encoding."""
+    _copy_streams([(src, "both")], out_path)
+
+
+# --- storing the video ----------------------------------------------------------------------
+
+
+def _now_iso() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _pkg_version(name: str) -> str | None:
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def tool_versions() -> dict[str, str]:
+    import av
+
+    versions = {"pyav": str(av.__version__)}
+    for pkg in ("yt-dlp", "yt-dlp-ejs", "deno"):
+        found = _pkg_version(pkg)
+        if found:
+            versions[pkg] = found
+    return versions
+
+
+def finalize_video(
+    exams_dir: Path,
+    src: Path,
+    *,
+    title: str,
+    suffix: str,
+    source: dict[str, Any],
+    max_minutes: float,
+) -> ImportResult:
+    """Validate `src`, move it to `<exams_dir>/<slug>/<slug>.<ext>` and write source.json.
+
+    Consumes `src` (it is removed on success and on rejection). `suffix` is the container the
+    client claimed (".mp4", ".mkv", ...); the content is what gets checked.
+    """
+    remuxed: Path | None = None
+    folder: Path | None = None
+    try:
+        probe = probe_video(src, max_minutes)
+        final_suffix = suffix
+        move_from = src
+        if suffix in REMUX_SUFFIXES:
+            if probe.video_codec not in REMUX_VIDEO or probe.audio_codec not in REMUX_AUDIO:
+                raise ImportRejected(
+                    f"File {suffix} dùng codec {probe.video_codec.upper()} + "
+                    f"{str(probe.audio_codec).upper()}; chỉ ghép lại được khi là H.264 + AAC/MP3. "
+                    "Hãy xuất sang .mp4 trước khi thêm"
+                )
+            remuxed = src.with_name(src.name + ".mp4.part")
+            remux_to_mp4(src, remuxed)
+            move_from, final_suffix = remuxed, ".mp4"
+        elif suffix not in KEEP_SUFFIXES:
+            raise ImportRejected("Định dạng file không được hỗ trợ")
+        slug = safe_slug(title)
+        folder = unique_folder(exams_dir, slug)
+        target = folder / f"{folder.name}{final_suffix}"
+        os.replace(move_from, target)
+        (folder / SOURCE_NAME).write_text(
+            json.dumps(
+                {**source, "imported_at": _now_iso(), "tool_versions": tool_versions()},
+                ensure_ascii=False,
+                indent=2,
+            ),
+            "utf-8",
+        )
+        return ImportResult(
+            f"video:{folder.name}/{target.name}",
+            title,
+            folder,
+            target,
+            probe,
+            probe.warnings,
+        )
+    except BaseException:
+        if folder is not None:
+            shutil.rmtree(folder, ignore_errors=True)
+        raise
+    finally:
+        for leftover in (src, remuxed):
+            if leftover is not None:
+                leftover.unlink(missing_ok=True)
+
+
+def clean_incoming(exams_dir: Path) -> None:
+    """Remove stale partial uploads/downloads (called at startup)."""
+    incoming = exams_dir / INCOMING_DIR
+    if not incoming.is_dir():
+        return
+    for item in incoming.iterdir():
+        try:
+            if item.is_dir():
+                shutil.rmtree(item, ignore_errors=True)
+            else:
+                item.unlink()
+        except OSError:  # pragma: no cover - best effort
+            log.warning("could not remove stale file %s", item.name)
+
+
+# --- YouTube --------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class YoutubeStatus:
+    available: bool
+    yt_dlp_version: str | None
+    js_runtime: str | None
+    message: str | None
+
+
+def find_js_runtime() -> str | None:
+    """Path of a `deno` executable: next to this Python (pip `deno` package) or on PATH."""
+    name = "deno.exe" if sys.platform == "win32" else "deno"
+    beside = Path(sys.executable).parent / name
+    if beside.is_file():
+        return str(beside)
+    return shutil.which("deno")
+
+
+def youtube_status(enabled: bool = True) -> YoutubeStatus:
+    if not enabled:
+        return YoutubeStatus(
+            False, None, None, "Nhập từ YouTube đã bị tắt (youtube_enabled = false trong [import])"
+        )
+    try:
+        has_module = importlib.util.find_spec("yt_dlp") is not None
+    except (ImportError, ValueError):
+        has_module = False
+    if not has_module:
+        return YoutubeStatus(
+            False, None, None, "Chưa cài yt-dlp. Chạy: uv sync --extra youtube rồi mở lại app"
+        )
+    version = _pkg_version("yt-dlp")
+    runtime = find_js_runtime()
+    if runtime is None:
+        return YoutubeStatus(
+            False,
+            version,
+            None,
+            "Không tìm thấy trình chạy JavaScript (deno) mà YouTube yêu cầu. "
+            "Chạy: uv sync --extra youtube",
+        )
+    return YoutubeStatus(True, version, runtime, None)
+
+
+def parse_youtube_url(url: str) -> str:
+    """Return a canonical single-video URL, dropping playlist parameters.
+
+    Raises ImportRejected unless the host is YouTube and the link points at one video.
+    """
+    try:
+        parts = urlparse(url.strip())
+        host = (parts.hostname or "").lower()
+    except ValueError as exc:
+        raise ImportRejected("Link không hợp lệ") from exc
+    if parts.scheme not in ("http", "https") or host not in YOUTUBE_HOSTS:
+        raise ImportRejected("Chỉ nhận link YouTube (youtube.com hoặc youtu.be)")
+    segments = [s for s in parts.path.split("/") if s]
+    video_id: str | None = None
+    if host == "youtu.be":
+        video_id = segments[0] if segments else None
+    elif segments[:1] == ["watch"]:
+        video_id = (parse_qs(parts.query).get("v") or [None])[0]
+    elif segments[:1] in (["shorts"], ["live"], ["embed"]) and len(segments) > 1:
+        video_id = segments[1]
+    if not video_id or not YOUTUBE_ID.match(video_id):
+        raise ImportRejected("Link phải trỏ tới một video cụ thể (không nhận playlist hay kênh)")
+    return f"https://www.youtube.com/watch?v={video_id}"
+
+
+ProgressFn = Callable[[str, float | None, int | None, int | None], None]
+
+
+class JobCancelled(Exception):
+    pass
+
+
+@dataclass
+class DownloadResult:
+    path: Path
+    title: str
+    video_id: str | None
+    warnings: list[str] = field(default_factory=list)
+
+
+def explain_youtube_error(message: str) -> str:
+    """Vietnamese explanation of a yt-dlp error; never echoes the raw text with secrets."""
+    low = message.lower()
+    if "confirm your age" in low or "age-restricted" in low or "age restricted" in low:
+        return (
+            "Video giới hạn độ tuổi: cần đăng nhập. Hãy chọn trình duyệt đã đăng nhập YouTube "
+            "ở mục cookie rồi thử lại"
+        )
+    if "not a bot" in low or "sign in" in low:
+        return (
+            "YouTube yêu cầu đăng nhập để xác nhận không phải bot. Hãy chọn trình duyệt đã "
+            "đăng nhập YouTube ở mục cookie rồi thử lại"
+        )
+    if "private video" in low or "members-only" in low or "members only" in low:
+        return "Video riêng tư hoặc chỉ dành cho hội viên: cần cookie đăng nhập có quyền xem"
+    if "not available in your country" in low or "geo" in low:
+        return "Video bị chặn theo vùng, không có cách tải về"
+    if "unavailable" in low or "removed" in low or "does not exist" in low:
+        return "Video không còn khả năng xem được (đã xóa hoặc không công khai)"
+    if "http error 429" in low or "too many requests" in low:
+        return "YouTube đang giới hạn tốc độ truy cập, hãy đợi vài phút rồi thử lại"
+    if "requested format" in low or "format is not available" in low:
+        return "YouTube không cấp định dạng phù hợp. Thử chất lượng khác"
+    if "cookie" in low and ("browser" in low or "database" in low or "decrypt" in low):
+        return "Không đọc được cookie từ trình duyệt đã chọn (hãy đóng trình duyệt đó rồi thử lại)"
+    return f"Tải từ YouTube không được. Có thể yt-dlp đã cũ, thử cập nhật: {UPDATE_HINT}"
+
+
+def _quiet_logger() -> Any:
+    class _Quiet:
+        def debug(self, msg: str) -> None:
+            pass
+
+        def warning(self, msg: str) -> None:
+            pass
+
+        def error(self, msg: str) -> None:
+            log.warning("yt-dlp error (details hidden)")
+
+    return _Quiet()
+
+
+def _real_factory(params: dict[str, Any]) -> Any:
+    import yt_dlp
+
+    return yt_dlp.YoutubeDL(params)
+
+
+YdlFactory = Callable[[dict[str, Any]], Any]
+
+
+def download_youtube(
+    url: str,
+    dest_dir: Path,
+    quality: str,
+    on_progress: ProgressFn,
+    cancel_event: threading.Event,
+    cookies_from_browser: str | None = None,
+    ydl_factory: YdlFactory | None = None,
+) -> DownloadResult:
+    """Download one video into `dest_dir`; "best" falls back to "fast" with a warning.
+
+    `ydl_factory(params)` must return a context manager with `extract_info(url, download=True)`;
+    the default builds a `yt_dlp.YoutubeDL`. Cookies are only passed to yt-dlp, never logged.
+    """
+    url = parse_youtube_url(url)
+    factory = ydl_factory or _real_factory
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    warnings: list[str] = []
+
+    def run(fmt: str, stem: str, lo: float, hi: float) -> tuple[Path, str, str | None]:
+        def hook(d: dict[str, Any]) -> None:
+            if cancel_event.is_set():
+                _raise_cancelled()
+            if d.get("status") != "downloading":
+                return
+            done = d.get("downloaded_bytes")
+            total = d.get("total_bytes") or d.get("total_bytes_estimate")
+            frac: float | None = None
+            if done is not None and total:
+                frac = lo + (hi - lo) * min(1.0, done / total)
+            on_progress("downloading", frac, done, total)
+
+        params: dict[str, Any] = {
+            "format": fmt,
+            "outtmpl": {"default": f"{stem}.%(ext)s"},
+            "paths": {"home": str(dest_dir)},
+            "progress_hooks": [hook],
+            "noplaylist": True,
+            "playlist_items": "1",
+            "quiet": True,
+            "no_warnings": True,
+            "noprogress": True,
+            "logger": _quiet_logger(),
+            "retries": 3,
+            "socket_timeout": 30,
+            "overwrites": True,
+            "restrictfilenames": True,
+        }
+        runtime = find_js_runtime()
+        if runtime:
+            params["js_runtimes"] = {"deno": {"path": runtime}}
+        if cookies_from_browser:
+            params["cookiesfrombrowser"] = (cookies_from_browser,)
+        try:
+            with factory(params) as ydl:
+                info = ydl.extract_info(url, download=True)
+        except BaseException as exc:
+            if cancel_event.is_set():
+                raise JobCancelled from exc
+            raise
+        if cancel_event.is_set():
+            raise JobCancelled
+        downloads = (info or {}).get("requested_downloads") or []
+        path = Path(downloads[0]["filepath"]) if downloads else None
+        if path is None or not path.is_file():
+            matches = sorted(dest_dir.glob(f"{stem}.*"))
+            path = matches[0] if matches else None
+        if path is None:
+            raise RuntimeError("yt-dlp finished without a file")
+        return path, str((info or {}).get("title") or ""), (info or {}).get("id")
+
+    final: Path
+    title: str
+    video_id: str | None
+    if quality == "best":
+        try:
+            vpath, title, video_id = run(FORMAT_VIDEO, "video", 0.0, 0.9)
+            apath, _, _ = run(FORMAT_AUDIO, "audio", 0.9, 1.0)
+            on_progress("merging", None, None, None)
+            final = dest_dir / "merged.mp4"
+            remux_av(vpath, apath, final)
+            vpath.unlink(missing_ok=True)
+            apath.unlink(missing_ok=True)
+            return DownloadResult(final, title, video_id, warnings)
+        except JobCancelled:
+            raise
+        except Exception as exc:
+            if cancel_event.is_set():
+                raise JobCancelled from exc
+            log.info("best quality failed (%s), falling back to fast", type(exc).__name__)
+            for leftover in dest_dir.iterdir():
+                leftover.unlink(missing_ok=True)
+            warnings.append(
+                "Không tải được chất lượng cao, đã dùng bản nhanh (360p), chữ tài liệu khó đọc"
+            )
+    final, title, video_id = run(FORMAT_FAST, "fast", 0.0, 1.0)
+    return DownloadResult(final, title, video_id, warnings)
+
+
+def _raise_cancelled() -> None:
+    try:
+        from yt_dlp.utils import DownloadCancelled
+    except ImportError:  # only reachable with an injected factory
+        raise JobCancelled from None
+    raise DownloadCancelled("cancelled by user")
+
+
+# --- background jobs ------------------------------------------------------------------------
+
+JOB_STATES = ("queued", "downloading", "merging", "checking", "done", "error", "cancelled")
+ACTIVE_STATES = frozenset({"queued", "downloading", "merging", "checking"})
+
+
+@dataclass
+class JobInfo:
+    job_id: str
+    url: str
+    quality: str
+    cookies_from_browser: str | None
+    state: str = "queued"
+    progress: float | None = None
+    downloaded_mb: float | None = None
+    total_mb: float | None = None
+    message: str | None = None
+    exam_id: str | None = None
+    title: str | None = None
+    warnings: list[str] = field(default_factory=list)
+    cancel: threading.Event = field(default_factory=threading.Event)
+
+    def public(self) -> dict[str, Any]:
+        return {
+            "job_id": self.job_id,
+            "state": self.state,
+            "progress": self.progress,
+            "downloaded_mb": self.downloaded_mb,
+            "total_mb": self.total_mb,
+            "message": self.message,
+            "exam_id": self.exam_id,
+            "title": self.title,
+            "warnings": list(self.warnings),
+        }
+
+
+class ImportJobs:
+    """In-memory YouTube import jobs processed in order by one daemon worker thread."""
+
+    def __init__(
+        self,
+        exams_dir: Path,
+        *,
+        max_minutes: float = 60.0,
+        enabled: bool = True,
+        ydl_factory: YdlFactory | None = None,
+    ) -> None:
+        self.exams_dir = exams_dir
+        self.max_minutes = max_minutes
+        self.enabled = enabled
+        self.ydl_factory = ydl_factory
+        self._jobs: dict[str, JobInfo] = {}
+        self._lock = threading.Lock()
+        self._queue: queue.Queue[str] = queue.Queue()
+        self._worker: threading.Thread | None = None
+
+    def status(self) -> YoutubeStatus:
+        if self.ydl_factory is not None and self.enabled:
+            return YoutubeStatus(True, _pkg_version("yt-dlp"), find_js_runtime(), None)
+        return youtube_status(self.enabled)
+
+    def submit(self, url: str, quality: str, cookies_from_browser: str | None) -> str:
+        """Queue a download; raises ImportRejected for a bad URL."""
+        canonical = parse_youtube_url(url)
+        job = JobInfo(uuid.uuid4().hex, canonical, quality, cookies_from_browser)
+        with self._lock:
+            self._jobs[job.job_id] = job
+            self._prune()
+            if self._worker is None or not self._worker.is_alive():
+                self._worker = threading.Thread(target=self._run, name="import-worker", daemon=True)
+                self._worker.start()
+        self._queue.put(job.job_id)
+        return job.job_id
+
+    def get(self, job_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            return job.public() if job else None
+
+    def cancel(self, job_id: str) -> bool | None:
+        """True when an active job was cancelled, False when it had already finished,
+        None for an unknown id."""
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None:
+                return None
+            if job.state not in ACTIVE_STATES:
+                return False
+            job.cancel.set()
+            if job.state == "queued":
+                job.state, job.message = "cancelled", "Đã hủy"
+            return True
+
+    def wait_idle(self, timeout: float = 10.0) -> bool:
+        """Block until no job is active (used by tests)."""
+        pause = threading.Event()
+        waited = 0.0
+        while waited < timeout:
+            with self._lock:
+                if not any(j.state in ACTIVE_STATES for j in self._jobs.values()):
+                    return True
+            pause.wait(0.02)
+            waited += 0.02
+        return False
+
+    def _prune(self) -> None:
+        finished = [j for j in self._jobs.values() if j.state not in ACTIVE_STATES]
+        for job in finished[: max(0, len(self._jobs) - MAX_JOBS_KEPT)]:
+            self._jobs.pop(job.job_id, None)
+
+    def _update(self, job: JobInfo, **fields: Any) -> None:
+        with self._lock:
+            for key, value in fields.items():
+                setattr(job, key, value)
+
+    def _run(self) -> None:
+        while True:
+            job_id = self._queue.get()
+            with self._lock:
+                job = self._jobs.get(job_id)
+            if job is None or job.state != "queued":
+                continue
+            try:
+                self._process(job)
+            except JobCancelled:
+                self._update(job, state="cancelled", message="Đã hủy", progress=None)
+            except ImportRejected as exc:
+                self._update(job, state="error", message=str(exc), progress=None)
+            except Exception as exc:
+                log.warning("import job failed: %s", type(exc).__name__)
+                self._update(
+                    job, state="error", message=explain_youtube_error(str(exc)), progress=None
+                )
+
+    def _process(self, job: JobInfo) -> None:
+        work = self.exams_dir / INCOMING_DIR / job.job_id
+        self._update(job, state="downloading", message="Đang tải video")
+
+        def on_progress(
+            state: str, frac: float | None, done: int | None, total: int | None
+        ) -> None:
+            fields: dict[str, Any] = {"state": state}
+            if frac is not None:
+                fields["progress"] = round(frac, 4)
+            if done is not None:
+                fields["downloaded_mb"] = round(done / 1_048_576, 1)
+            if total:
+                fields["total_mb"] = round(total / 1_048_576, 1)
+            if state == "merging":
+                fields["message"] = "Đang ghép hình và tiếng"
+            self._update(job, **fields)
+
+        try:
+            result = download_youtube(
+                job.url,
+                work,
+                job.quality,
+                on_progress,
+                job.cancel,
+                job.cookies_from_browser,
+                self.ydl_factory,
+            )
+            if job.cancel.is_set():
+                raise JobCancelled
+            self._update(job, state="checking", message="Đang kiểm tra video", progress=1.0)
+            title = result.title or result.video_id or "video"
+            source = {"source": "youtube", "url": job.url, "title": title}
+            done = finalize_video(
+                self.exams_dir,
+                result.path,
+                title=title,
+                suffix=result.path.suffix.lower(),
+                source=source,
+                max_minutes=self.max_minutes,
+            )
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        warnings = result.warnings + list(done.warnings)
+        self._update(
+            job,
+            state="done",
+            message=" ".join(warnings) or "Xong",
+            warnings=warnings,
+            exam_id=done.exam_id,
+            title=done.title,
+            progress=1.0,
+        )

@@ -13,6 +13,7 @@
 | 0 | Khung dự án | xong |
 | 1 | Thi và ghi âm | xong (bạn nghiệm thu với mic thật ngày 24/11/2026) |
 | 2 | Pipeline bằng chứng | xong phần code và test; chờ bạn nghiệm thu, đo WER để chốt model |
+| 2b | Nhập video đề (upload, YouTube, gợi ý mốc) | xong phần code và test; chờ bạn thử với video và link YouTube thật |
 | 3 | MCP server | chưa làm |
 | 4 | Chế độ API và báo cáo | chưa làm |
 | 5 | Tùy chọn | chưa làm |
@@ -27,6 +28,9 @@ uv run toeic-app init     # tạo thư mục dữ liệu, cơ sở dữ liệu v
 uv run toeic-app models download   # tải trước model Whisper small (~486 MB), chỉ cần một lần
 uv run toeic-app serve    # mở http://127.0.0.1:8765 trong trình duyệt
 ```
+
+Muốn dán link YouTube để thêm video đề thì cài thêm nhóm tùy chọn (yt-dlp và trình chạy JavaScript deno):
+`uv sync --extra youtube` (tắt server trước, vì Windows khóa file `toeic-app.exe` khi đang chạy).
 
 Trong app:
 1. **Kiểm tra mic** (bắt buộc trước lần thi đầu của mỗi phiên trình duyệt).
@@ -124,6 +128,25 @@ Theo SPEC 6.1. Schema: `src/toeic_grader/schemas/manifest.schema.json`. Một v�
 - `prep_s`/`resp_s` phải đúng bảng chuẩn. Đề luyện muốn đổi thời gian thì thêm `"custom_timing": true`
   (và có thể thêm `"info_reading_s"` cho thời gian đọc tài liệu trước câu 8).
 
+### Thêm video đề (upload hoặc YouTube)
+
+Trang chủ → thẻ **Thêm đề video**:
+- **Từ máy tính:** chọn hoặc kéo thả file `.mp4`, `.m4v`, `.webm`, `.mov`, `.mkv` (tối đa
+  `[import] max_upload_mb`, mặc định 4096 MB). File `.mov`/`.mkv` được đóng gói lại thành `.mp4` mà không
+  chuyển mã, nên chỉ nhận khi là H.264 + AAC/MP3.
+- **Từ YouTube:** dán link một video (không nhận playlist hay kênh). "Nhanh" lấy bản 360p có sẵn hình và
+  tiếng; "Nét" tải hình (tối đa 1080p) và tiếng riêng rồi ghép trên máy, lỗi thì tự quay về 360p. Video
+  giới hạn tuổi hoặc bị YouTube hỏi "không phải bot" thì chọn trình duyệt đã đăng nhập ở "Tùy chọn nâng
+  cao" (nên thử Firefox; Chrome/Edge trên Windows thường không đọc được cookie). Cookie chỉ đưa cho
+  yt-dlp, không được lưu hay ghi log. **Điều khoản YouTube không cho phép tải video về** nếu YouTube
+  không cho phép rõ ràng hoặc chủ video không đồng ý; chỉ tải video bạn có quyền dùng, để luyện riêng.
+- yt-dlp hỏng theo YouTube vài tuần một lần. Tải lỗi thì cập nhật bằng
+  `uv sync --extra youtube --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs` (tắt server trước).
+
+App kiểm tra video (có hình và tiếng, dài 10 giây đến `[import] max_minutes` phút, codec trình duyệt phát
+được: H.264, VP9, AV1; HEVC bị từ chối vì app không chuyển mã), lưu vào `exams/<tên>/<tên>.mp4` kèm
+`source.json` (nguồn, ngày thêm, phiên bản công cụ), rồi mở thẳng màn hình đánh dấu mốc.
+
 ### Video đề có lẫn trả lời mẫu và phần chữa bài
 
 Khi thi, app **chỉ phát các đoạn đề** đã đánh dấu. Mỗi câu: phát đoạn đề → (đếm giờ chuẩn bị nếu
@@ -149,6 +172,14 @@ hồ chuẩn bị trong video bắt đầu. Khi thi, app hiện đồng hồ c�
 hình và app đếm tiếp phần còn thiếu, nên luôn đủ giờ chuẩn (45 s hoặc 3 s). Màn hình đánh dấu hiện ví
 dụ "Video có 20,0 s chuẩn bị (chuẩn 45 s) → app bù 25,0 s". Video dài hơn chuẩn thì app dừng video sớm.
 Câu không có `P` thì app đếm đủ giờ chuẩn bị sau đoạn đề. File mốc cũ có `prep_s = 0` vẫn chạy như trước.
+
+**Gợi ý mốc tự động:** nút "Gợi ý mốc từ tiếng bíp" trên màn hình đánh dấu nghe toàn bộ tiếng video,
+tìm tiếng bíp dùng nhiều nhất (bíp báo bắt đầu trả lời, và bíp bắt đầu chuẩn bị nếu có), rồi khớp với
+lịch 11 câu chuẩn để điền đoạn đề, mốc `P`/`R` và trả lời mẫu. Đây chỉ là bản nháp, chưa lưu: xem "Ghi
+chú từng câu", kiểm tra lại từng câu rồi mới bấm Lưu. Câu không thấy tiếng bíp được để trống để đánh
+dấu tay; app không đoán. Hai câu cùng thời gian trả lời (ví dụ câu 5 và 6) mà mất một tiếng bíp thì có
+thể bị lệch một câu, nên app nhắc kiểm tra các câu bên cạnh. Phần text, ảnh và giáo viên chữa bạn đã
+làm tay được giữ nguyên.
 
 **Che đồng hồ của video:** bấm "Vẽ khung che đồng hồ video" rồi kéo chuột lên chỗ đồng hồ in trong
 video. Khi thi, app phủ đồng hồ của chính nó lên đúng chỗ đó.
@@ -178,7 +209,7 @@ Video nên là `.mp4` (H.264/AAC) hoặc `.webm`; Chrome và Edge phát được
 - Tắt phụ đề (CC): phụ đề che đề và hiện luôn lời trả lời mẫu.
 - Dán đoạn văn câu 1–2 và câu hỏi vào ô "Text đề" khi đánh dấu: app hiện chữ to bên dưới video, và
   Giai đoạn 2 dùng text này để đối chiếu nội dung.
-- Video chỉ để luyện riêng trên máy bạn; app không tải hay chia sẻ video đi đâu.
+- Video chỉ để luyện riêng trên máy bạn; app không chia sẻ video đi đâu.
 
 ## Thử nghiệm trên Windows (tiêu chí nghiệm thu Giai đoạn 1)
 

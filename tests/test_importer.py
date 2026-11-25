@@ -1,0 +1,354 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+import shutil
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+import video_gen
+from toeic_grader.exams import importer
+from toeic_grader.exams.importer import ImportJobs, ImportRejected
+
+WATCH = "https://www.youtube.com/watch?v=abcdefghijk"
+
+
+def _duration(path: Path) -> float:
+    import av
+
+    with av.open(str(path)) as c:
+        assert c.duration is not None
+        return c.duration / av.time_base
+
+
+def test_available_encoders_reported():
+    # Informational: which encoders the PyAV build in this environment offers.
+    enc = video_gen.available_encoders()
+    assert enc["libvpx-vp9"] and enc["libopus"]
+
+
+def test_safe_slug():
+    assert importer.safe_slug("Đề thi TOEIC Speaking số 1!") == "de-thi-toeic-speaking-so-1"
+    assert importer.safe_slug("") == "video"
+    assert importer.safe_slug("日本語") == "video"
+    assert importer.safe_slug("CON") == "con-video"
+    assert len(importer.safe_slug("a" * 200)) <= 60
+    assert importer.safe_slug("../../etc/passwd") == "etc-passwd"
+
+
+def test_unique_folder(tmp_path: Path):
+    a = importer.unique_folder(tmp_path, "x")
+    b = importer.unique_folder(tmp_path, "x")
+    c = importer.unique_folder(tmp_path, "x")
+    assert [p.name for p in (a, b, c)] == ["x", "x-2", "x-3"]
+
+
+def test_clean_upload_name():
+    assert importer.clean_upload_name("..\\..\\evil/My Test.MP4") == ("My Test", ".mp4")
+    assert importer.clean_upload_name("a.mkv")[1] == ".mkv"
+    for bad in ("noext", "a.exe", "a.mp4.txt", ".mp4x"):
+        with pytest.raises(ImportRejected):
+            importer.clean_upload_name(bad)
+
+
+def test_probe_valid_webm_warns_about_size():
+    info = importer.probe_video(video_gen.webm_clip())
+    assert (info.video_codec, info.audio_codec) == ("vp9", "opus")
+    assert info.height == 180 and 11.5 < info.duration_s < 12.5
+    text = " ".join(info.warnings)
+    assert "180p" in text and "ngắn hơn" in text
+
+
+def test_probe_rejects(tmp_path: Path):
+    junk = tmp_path / "a.mp4"
+    junk.write_text("this is not a video " * 100)
+    with pytest.raises(ImportRejected, match="không phải video"):
+        importer.probe_video(junk)
+    with pytest.raises(ImportRejected, match="không có tiếng"):
+        importer.probe_video(video_gen.vp9_video_only())
+    with pytest.raises(ImportRejected, match="không có hình"):
+        importer.probe_video(video_gen.opus_audio_only())
+    with pytest.raises(ImportRejected, match="vượt giới hạn"):
+        importer.probe_video(video_gen.webm_clip(), max_minutes=0.1)
+    short = tmp_path / "short.webm"
+    video_gen.write_clip(short, fmt="webm", vcodec="libvpx-vp9", acodec="libopus", seconds=4)
+    with pytest.raises(ImportRejected, match="quá ngắn"):
+        importer.probe_video(short)
+
+
+def test_probe_rejects_hevc(tmp_path: Path):
+    if not video_gen.available_encoders()["libx265"]:
+        pytest.skip("this PyAV build has no libx265 encoder")
+    path = tmp_path / "hevc.mp4"
+    try:
+        video_gen.write_clip(path, fmt="mp4", vcodec="libx265", acodec="libopus")
+    except Exception:
+        pytest.skip("could not encode a HEVC clip here")
+    with pytest.raises(ImportRejected, match="HEVC"):
+        importer.probe_video(path)
+
+
+def test_remux_av_keeps_duration(tmp_path: Path):
+    out = tmp_path / "merged.mp4"
+    importer.remux_av(video_gen.vp9_video_only(), video_gen.opus_audio_only(), out)
+    info = importer.probe_video(out)
+    assert (info.video_codec, info.audio_codec) == ("vp9", "opus")
+    assert abs(_duration(out) - _duration(video_gen.vp9_video_only())) <= 0.1
+
+
+def test_mkv_h264_aac_is_remuxed_to_mp4(tmp_path: Path):
+    mkv = video_gen.h264_mkv()
+    if mkv is None:
+        pytest.skip("this PyAV build cannot encode H.264 + AAC")
+    work = tmp_path / "in.mkv"
+    shutil.copyfile(mkv, work)
+    result = importer.finalize_video(
+        tmp_path / "exams",
+        work,
+        title="Từ MKV",
+        suffix=".mkv",
+        source={"source": "upload", "original_name": "x.mkv"},
+        max_minutes=60,
+    )
+    assert result.video.suffix == ".mp4" and result.video.is_file()
+    assert result.exam_id == "video:tu-mkv/tu-mkv.mp4"
+    assert (result.probe.video_codec, result.probe.audio_codec) == ("h264", "aac")
+    assert not work.exists()
+
+
+def test_mkv_other_codecs_rejected(tmp_path: Path):
+    work = tmp_path / "in.mkv"
+    shutil.copyfile(video_gen.vp9_mkv(), work)
+    exams = tmp_path / "exams"
+    with pytest.raises(ImportRejected, match=r"H\.264"):
+        importer.finalize_video(exams, work, title="x", suffix=".mkv", source={}, max_minutes=60)
+    assert not work.exists()
+    assert not list(exams.glob("*"))
+
+
+def test_finalize_writes_source_json(tmp_path: Path):
+    work = tmp_path / "a.part"
+    shutil.copyfile(video_gen.webm_clip(), work)
+    result = importer.finalize_video(
+        tmp_path / "exams",
+        work,
+        title="Mẫu",
+        suffix=".webm",
+        source={"source": "upload", "original_name": "Mẫu.webm"},
+        max_minutes=60,
+    )
+    meta = json.loads((result.folder / "source.json").read_text("utf-8"))
+    assert meta["source"] == "upload" and meta["original_name"] == "Mẫu.webm"
+    assert meta["imported_at"].endswith("Z") and "pyav" in meta["tool_versions"]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com/watch?v=abcdefghijk",
+        "https://youtube.com.evil.example/watch?v=abcdefghijk",
+        "ftp://www.youtube.com/watch?v=abcdefghijk",
+        "https://www.youtube.com/playlist?list=PLabcdefghijk",
+        "https://www.youtube.com/@channel",
+        "https://www.youtube.com/watch",
+        "not a url",
+    ],
+)
+def test_parse_youtube_url_rejects(url: str):
+    with pytest.raises(ImportRejected):
+        importer.parse_youtube_url(url)
+
+
+def test_parse_youtube_url_drops_playlist_params():
+    for url in (
+        "https://www.youtube.com/watch?v=abcdefghijk&list=PLxyz&index=3",
+        "https://youtu.be/abcdefghijk?list=PLxyz",
+        "https://m.youtube.com/watch?v=abcdefghijk",
+    ):
+        assert importer.parse_youtube_url(url) == WATCH
+
+
+def test_status_without_yt_dlp(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setitem(sys.modules, "yt_dlp", None)
+    status = importer.youtube_status()
+    assert not status.available and "uv sync --extra youtube" in (status.message or "")
+    off = importer.youtube_status(enabled=False)
+    assert not off.available and "youtube_enabled" in (off.message or "")
+
+
+def test_status_without_js_runtime(monkeypatch: pytest.MonkeyPatch):
+    if importlib.util.find_spec("yt_dlp") is None:
+        pytest.skip("yt-dlp is not installed")
+    monkeypatch.setattr(importer, "find_js_runtime", lambda: None)
+    status = importer.youtube_status()
+    assert not status.available and "JavaScript" in (status.message or "")
+
+
+# --- jobs (fake downloader, no network) -----------------------------------------------------
+
+
+@pytest.fixture
+def jobs(tmp_path: Path):
+    factory = video_gen.FakeYdlFactory()
+    return ImportJobs(tmp_path / "exams", ydl_factory=factory), factory
+
+
+def _wait_for(jobs: ImportJobs, job_id: str, state: str, timeout: float = 20.0) -> dict:
+    pause = threading.Event()
+    waited = 0.0
+    while waited < timeout:
+        info = jobs.get(job_id)
+        assert info is not None
+        if info["state"] == state:
+            return info
+        pause.wait(0.02)
+        waited += 0.02
+    raise AssertionError(f"job stayed in {jobs.get(job_id)}")
+
+
+def test_job_runs_through_states(jobs, monkeypatch: pytest.MonkeyPatch):
+    mgr, factory = jobs
+    seen: list[str] = []
+    original = ImportJobs._update
+
+    def spy(self, job, **fields):
+        if "state" in fields:
+            seen.append(fields["state"])
+        original(self, job, **fields)
+
+    monkeypatch.setattr(ImportJobs, "_update", spy)
+    job_id = mgr.submit(WATCH + "&list=PL123", "fast", None)
+    done = _wait_for(mgr, job_id, "done")
+    assert done["exam_id"] == "video:mau-de-so-1-doc-to/mau-de-so-1-doc-to.webm"
+    assert done["title"].startswith("Mẫu đề số 1")
+    assert seen[0] == "downloading" and seen[-1] == "done"
+    assert seen.index("downloading") < seen.index("checking") < seen.index("done")
+    assert factory.urls == [WATCH]  # playlist parameters dropped
+    assert all(p["noplaylist"] is True for p in factory.calls)
+    assert not (mgr.exams_dir / ".incoming" / job_id).exists()
+    meta = json.loads((mgr.exams_dir / "mau-de-so-1-doc-to" / "source.json").read_text("utf-8"))
+    assert meta["source"] == "youtube" and meta["url"] == WATCH
+
+
+def test_job_queued_then_second_job_waits(jobs):
+    mgr, factory = jobs
+    factory.gate = threading.Event()
+    first = mgr.submit(WATCH, "fast", None)
+    assert factory.started.wait(10)
+    second = mgr.submit(WATCH, "fast", None)
+    assert mgr.get(first)["state"] == "downloading"
+    assert mgr.get(second)["state"] == "queued"
+    factory.gate.set()
+    _wait_for(mgr, second, "done")
+    assert mgr.get(first)["state"] == "done"
+    assert mgr.get(second)["exam_id"].endswith("-2.webm")
+
+
+def test_progress_is_reported(jobs):
+    mgr, factory = jobs
+    factory.gate = threading.Event()
+    job_id = mgr.submit(WATCH, "fast", None)
+    assert factory.started.wait(10)
+    pause = threading.Event()
+    for _ in range(500):  # the first hook call happens just after `started`
+        info = mgr.get(job_id)
+        if info["progress"] is not None:
+            break
+        pause.wait(0.01)
+    assert info["state"] == "downloading"
+    assert info["progress"] == pytest.approx(1 / 3, abs=0.01)
+    assert info["total_mb"] == pytest.approx(2.9, abs=0.1)
+    factory.gate.set()
+    _wait_for(mgr, job_id, "done")
+
+
+def test_cookies_option_is_passed_but_not_stored(jobs):
+    mgr, factory = jobs
+    job_id = mgr.submit(WATCH, "fast", "firefox")
+    _wait_for(mgr, job_id, "done")
+    assert factory.calls[0]["cookiesfrombrowser"] == ("firefox",)
+    assert "firefox" not in json.dumps(mgr.get(job_id))
+    meta = next(mgr.exams_dir.glob("*/source.json")).read_text("utf-8")
+    assert "firefox" not in meta
+
+
+def test_best_quality_merges_video_and_audio(jobs):
+    mgr, factory = jobs
+    job_id = mgr.submit(WATCH, "best", None)
+    done = _wait_for(mgr, job_id, "done")
+    formats = [c["format"] for c in factory.calls]
+    assert formats == [importer.FORMAT_VIDEO, importer.FORMAT_AUDIO]
+    assert "+" not in "".join(formats)  # nothing that needs ffmpeg to merge
+    video = mgr.exams_dir / done["exam_id"].split(":", 1)[1]
+    assert video.suffix == ".mp4"
+    info = importer.probe_video(video)
+    assert info.audio_codec == "opus" and info.video_codec == "vp9"
+
+
+def test_best_falls_back_to_fast_with_warning(tmp_path: Path):
+    factory = video_gen.FakeYdlFactory(fail_formats=(importer.FORMAT_VIDEO,))
+    mgr = ImportJobs(tmp_path / "exams", ydl_factory=factory)
+    job_id = mgr.submit(WATCH, "best", None)
+    done = _wait_for(mgr, job_id, "done")
+    assert [c["format"] for c in factory.calls] == [importer.FORMAT_VIDEO, importer.FORMAT_FAST]
+    assert "bản nhanh" in done["message"]
+
+
+def test_cancel_leaves_no_files(jobs):
+    mgr, factory = jobs
+    factory.gate = threading.Event()
+    job_id = mgr.submit(WATCH, "fast", None)
+    assert factory.started.wait(10)
+    assert mgr.cancel(job_id) is True
+    factory.gate.set()
+    _wait_for(mgr, job_id, "cancelled")
+    assert mgr.wait_idle()
+    assert [p for p in mgr.exams_dir.rglob("*") if p.is_file()] == []
+    assert not [p for p in mgr.exams_dir.iterdir() if not p.name.startswith(".")]
+    assert mgr.cancel(job_id) is False
+    assert mgr.cancel("nope") is None
+
+
+def test_cancel_queued_job(jobs):
+    mgr, factory = jobs
+    factory.gate = threading.Event()
+    first = mgr.submit(WATCH, "fast", None)
+    assert factory.started.wait(10)
+    second = mgr.submit(WATCH, "fast", None)
+    assert mgr.cancel(second) is True
+    assert mgr.get(second)["state"] == "cancelled"
+    factory.gate.set()
+    _wait_for(mgr, first, "done")
+    assert mgr.wait_idle()
+    assert len([p for p in mgr.exams_dir.iterdir() if not p.name.startswith(".")]) == 1
+
+
+def test_download_error_is_explained_in_vietnamese(tmp_path: Path):
+    def boom(params: dict):
+        raise RuntimeError("ERROR: Sign in to confirm you're not a bot")
+
+    mgr = ImportJobs(tmp_path / "exams", ydl_factory=boom)
+    job_id = mgr.submit(WATCH, "fast", None)
+    info = _wait_for(mgr, job_id, "error")
+    assert "cookie" in info["message"].lower() and "bot" in info["message"]
+    assert not (tmp_path / "exams" / ".incoming" / job_id).exists()
+
+
+def test_rejected_download_becomes_error(tmp_path: Path):
+    mgr = ImportJobs(tmp_path / "exams", max_minutes=0.1, ydl_factory=video_gen.FakeYdlFactory())
+    job_id = mgr.submit(WATCH, "fast", None)
+    info = _wait_for(mgr, job_id, "error")
+    assert "vượt giới hạn" in info["message"]
+    assert not [p for p in (tmp_path / "exams").iterdir() if not p.name.startswith(".")]
+
+
+def test_clean_incoming(tmp_path: Path):
+    inc = tmp_path / ".incoming"
+    (inc / "job").mkdir(parents=True)
+    (inc / "job" / "x.mp4").write_bytes(b"x")
+    (inc / "a.part").write_bytes(b"x")
+    importer.clean_incoming(tmp_path)
+    assert list(inc.iterdir()) == []

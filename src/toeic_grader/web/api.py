@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import json
-from typing import Annotated, Any
+import os
+import uuid
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from toeic_grader.config import AppConfig
-from toeic_grader.exams import registry
+from toeic_grader.exams import importer, registry
 from toeic_grader.exams.common import ExamError, ValidationReport
 from toeic_grader.exams.manifest import TestPack
 from toeic_grader.exams.timing import VideoExam, timing_path_for, validate_timing_data
@@ -223,6 +226,24 @@ def export_video_pack(request: Request, id: Annotated[str, Query()]) -> dict[str
     return {"pack_id": f"pack:{target.name}", "warnings": report.warnings}
 
 
+@router.post("/exam/suggest-marks")
+def suggest_video_marks(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    """Draft timing marks from the beeps in the video's soundtrack (nothing is saved).
+
+    A sync endpoint: decoding a 20-minute soundtrack takes seconds, so it runs in a worker thread.
+    """
+    from toeic_grader.exams.auto_marks import suggest_marks
+    from toeic_grader.exams.video_tools import extract_audio
+
+    entry = _video_entry(request, id)
+    try:
+        # The whole soundtrack (decoding stops at the end of the stream).
+        audio = extract_audio(entry.video, 0.0, float("inf"))  # type: ignore[arg-type]
+    except ExamError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return suggest_marks(audio).as_dict()
+
+
 # --- sessions ---------------------------------------------------------------------------
 
 
@@ -424,3 +445,120 @@ def delete_session(request: Request, session_id: str) -> dict[str, bool]:
     except SessionNotFound as exc:
         raise HTTPException(404, "Không tìm thấy session") from exc
     return {"deleted": True}
+
+
+# --- adding sample videos: upload and YouTube (PLAN_NEXT_PHASES §1) -----------------------------
+
+UPLOAD_CHUNK_BYTES = 1024 * 1024
+
+
+def _imports(request: Request) -> importer.ImportJobs:
+    jobs: importer.ImportJobs = request.app.state.imports
+    return jobs
+
+
+@router.get("/videos/capabilities")
+def video_capabilities(request: Request) -> dict[str, Any]:
+    status = _imports(request).status()
+    return {
+        "upload": True,
+        "max_upload_mb": _config(request).import_.max_upload_mb,
+        "youtube": {
+            "available": status.available,
+            "yt_dlp_version": status.yt_dlp_version,
+            "js_runtime": status.js_runtime,
+            "message": status.message,
+        },
+    }
+
+
+@router.post("/videos/upload")
+async def upload_video(request: Request, filename: Annotated[str, Query()]) -> dict[str, Any]:
+    cfg = _config(request)
+    exams_dir = cfg.paths.resolved_exams_dir
+    limit = cfg.import_.max_upload_mb * 1024 * 1024
+    too_big = HTTPException(413, f"File lớn hơn giới hạn {cfg.import_.max_upload_mb} MB")
+    try:
+        title, suffix = importer.clean_upload_name(filename)
+    except importer.ImportRejected as exc:
+        raise HTTPException(400, str(exc)) from exc
+    declared = request.headers.get("content-length")
+    if declared is not None and declared.isdigit() and int(declared) > limit:
+        raise too_big
+
+    incoming = exams_dir / importer.INCOMING_DIR
+    incoming.mkdir(parents=True, exist_ok=True)
+    part = incoming / f"{uuid.uuid4().hex}.part"
+    try:
+        size = 0
+        with part.open("wb") as fh:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > limit:
+                    raise too_big
+                fh.write(chunk)
+        if size == 0:
+            raise HTTPException(400, "File rỗng")
+        result = await run_in_threadpool(
+            importer.finalize_video,
+            exams_dir,
+            part,
+            title=title,
+            suffix=suffix,
+            source={"source": "upload", "original_name": os.path.basename(filename.strip())[:200]},
+            max_minutes=cfg.import_.max_minutes,
+        )
+    except importer.ImportRejected as exc:
+        raise HTTPException(400, str(exc)) from exc
+    finally:
+        part.unlink(missing_ok=True)
+    probe = result.probe
+    return {
+        "exam_id": result.exam_id,
+        "title": result.title,
+        "duration_s": round(probe.duration_s, 2),
+        "video_codec": probe.video_codec,
+        "audio_codec": probe.audio_codec,
+        "width": probe.width,
+        "height": probe.height,
+        "warnings": list(result.warnings),
+    }
+
+
+class YoutubeImportBody(BaseModel):
+    url: str = Field(min_length=1, max_length=2000)
+    quality: Literal["fast", "best"] = "fast"
+    cookies_from_browser: Literal["firefox", "edge", "chrome"] | None = None
+
+
+@router.post("/videos/import-youtube")
+def import_youtube(request: Request, body: YoutubeImportBody) -> dict[str, str]:
+    jobs = _imports(request)
+    try:
+        importer.parse_youtube_url(body.url)  # 400 for other hosts, before any capability check
+    except importer.ImportRejected as exc:
+        raise HTTPException(400, str(exc)) from exc
+    status = jobs.status()
+    if not status.available:
+        raise HTTPException(503, status.message or "Nhập từ YouTube chưa dùng được")
+    try:
+        job_id = jobs.submit(body.url, body.quality, body.cookies_from_browser)
+    except importer.ImportRejected as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"job_id": job_id}
+
+
+@router.get("/videos/jobs/{job_id}")
+def video_job(request: Request, job_id: str) -> dict[str, Any]:
+    job = _imports(request).get(job_id)
+    if job is None:
+        raise HTTPException(404, "Không tìm thấy tác vụ")
+    return job
+
+
+@router.delete("/videos/jobs/{job_id}")
+def cancel_video_job(request: Request, job_id: str) -> dict[str, bool]:
+    cancelled = _imports(request).cancel(job_id)
+    if cancelled is None:
+        raise HTTPException(404, "Không tìm thấy tác vụ")
+    return {"cancelled": cancelled}

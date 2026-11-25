@@ -76,3 +76,13 @@ grace_s = 2.0
 # Nói quá giờ ngắn hơn mức này thì bỏ qua. Lúc upload là ước lượng thô theo năng lượng;
 # bước phân tích tính lại bằng VAD.
 overrun_min_s = 0.3
+
+[import]
+# Thêm đề video: upload file hoặc dán link YouTube.
+# Dung lượng file upload tối đa (MB). Vượt mức này app từ chối và xóa file dở.
+max_upload_mb = 4096
+# Video dài hơn số phút này bị từ chối (một đề đầy đủ khoảng 20 phút).
+max_minutes = 60
+# false = tắt nhập từ YouTube (upload file vẫn dùng được).
+# Cần cài thêm: uv sync --extra youtube (yt-dlp + deno). Xem điều khoản YouTube trước khi dùng.
+youtube_enabled = true

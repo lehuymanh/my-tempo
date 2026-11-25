@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from toeic_grader import __version__
 from toeic_grader.config import AppConfig
+from toeic_grader.exams.importer import ImportJobs, YdlFactory, clean_incoming
 from toeic_grader.pipeline.evidence import Transcriber
 from toeic_grader.pipeline.runner import AnalysisQueue, Analyzer
 from toeic_grader.sessions import SessionStore
@@ -22,7 +23,13 @@ def static_dir() -> Path:
     return Path(str(resources.files("toeic_grader.web") / "static"))
 
 
-def create_app(config: AppConfig, transcriber: Transcriber | None = None) -> FastAPI:
+def create_app(
+    config: AppConfig,
+    transcriber: Transcriber | None = None,
+    *,
+    ydl_factory: YdlFactory | None = None,
+) -> FastAPI:
+    """`ydl_factory` replaces yt-dlp in tests so that no test touches the network."""
     app = FastAPI(
         title="TOEIC Speaking Grader",
         version=__version__,
@@ -35,6 +42,14 @@ def create_app(config: AppConfig, transcriber: Transcriber | None = None) -> Fas
     # The ASR model is only loaded when the first answer is analysed.
     app.state.analysis = AnalysisQueue(
         Analyzer(config, transcriber), low_priority=config.pipeline.low_priority
+    )
+    exams_dir = config.paths.resolved_exams_dir
+    clean_incoming(exams_dir)  # leftovers of an interrupted upload or download
+    app.state.imports = ImportJobs(
+        exams_dir,
+        max_minutes=config.import_.max_minutes,
+        enabled=config.import_.youtube_enabled,
+        ydl_factory=ydl_factory,
     )
     app.include_router(router)
     app.mount("/", StaticFiles(directory=static_dir(), html=True), name="static")

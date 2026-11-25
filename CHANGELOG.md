@@ -3,9 +3,26 @@
 ## Chưa phát hành
 
 ### Thêm
+- Giai đoạn 2b: thẻ "Thêm đề video" ở trang chủ. Upload file video (có thanh tiến độ, giới hạn
+  `[import] max_upload_mb`) hoặc dán link YouTube (yt-dlp, chất lượng "Nhanh" 360p hoặc "Nét" ghép hình
+  và tiếng bằng PyAV, có thể dùng cookie trình duyệt, hủy giữa chừng). App kiểm tra codec (không chuyển
+  mã, HEVC bị từ chối), đóng gói lại `.mov`/`.mkv` thành `.mp4`, lưu kèm `source.json` rồi mở màn hình
+  đánh dấu. Endpoint `/api/videos/capabilities`, `/upload`, `/import-youtube`, `/jobs/{id}`; mục cấu
+  hình `[import]`; nhóm cài thêm `youtube` (`uv sync --extra youtube`).
+- Gợi ý mốc tự động trên màn hình đánh dấu (`exams/auto_marks.py`, `POST /api/exam/suggest-marks`): tìm
+  tiếng bíp trong tiếng video, khớp với lịch 11 câu (quy hoạch động) để điền đoạn đề, `P`, `R` và trả
+  lời mẫu; chỉ là bản nháp, có ghi chú từng câu, câu thiếu tiếng bíp để trống.
 - Trang xem lại tô vàng các từ máy nghe không chắc (độ tin cậy dưới `[asr] low_conf_p`), ghi số từ
   không chắc của mỗi câu; bấm vào một từ để nghe lại đoạn quanh từ đó. API `/analysis` trả thêm
   `words` (từ, mốc thời gian, độ tin cậy), `low_conf_p` và `low_conf_count`.
+
+### Thay đổi
+- Hoàn thiện giao diện lần 2 (impeccable):
+  - Xem lại: "Đã cắt đuôi tiếng bíp" và "Đã phân tích" (đúng ở hầu hết các câu) chuyển lên phần tóm
+    tắt; mỗi câu chỉ còn các cờ cần chú ý, và chip trạng thái khi chưa phân tích xong hoặc phân tích lỗi.
+  - Trang chủ: "Bài đã làm" đứng trước thẻ "Thêm đề video"; thẻ này chia hai cột trên màn hình rộng;
+    trên điện thoại tên app nằm một dòng, các link xuống dòng dưới.
+  - Ô chọn (`select`) dùng chung kiểu với ô nhập; trang thử độ ổn định có dòng "Chưa có lượt thử nào".
 
 ## 0.3.0 – Giai đoạn 2: pipeline bằng chứng (25/11/2026)
 

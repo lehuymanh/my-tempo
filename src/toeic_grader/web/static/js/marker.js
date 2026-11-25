@@ -231,6 +231,58 @@ function materialTools(item) {
   return el("div", { class: "actions material" }, ...tools);
 }
 
+// --- draft marks from the video's beeps (PLAN_NEXT_PHASES §1.2) ---------------------------
+
+function applySuggestion(draft) {
+  for (const d of draft.items) {
+    const old = items[d.q];
+    // Keep what the user made by hand that the draft does not cover: text, picture, teacher review.
+    const next = { ...blankItem(d.q), text: old.text, teacher_review: old.teacher_review, sample_answer: d.sample_answer || [] };
+    if (old.image) next.image = old.image;
+    next.play = d.play;
+    next.prep_s = d.prep_s;
+    next.resp_s = d.resp_s;
+    if (d.prep_video_start !== undefined) next.prep_video_start = d.prep_video_start;
+    if (d.reading_video_start !== undefined) next.reading_video_start = d.reading_video_start;
+    items[d.q] = next;
+  }
+}
+
+function suggestionNotes(draft) {
+  const lines = Object.entries(draft.notes)
+    .filter(([, notes]) => notes.length)
+    .map(([q, notes]) => el("li", {}, el("button", { class: "linklike", onclick: () => selectQ(Number(q)) }, `Câu ${q}`), `: ${notes.join("; ")}`));
+  const head = draft.beep_hz
+    ? `Tìm thấy ${draft.beeps_found} tiếng bíp (khoảng ${draft.beep_hz} Hz). Đã điền mốc cho ${draft.items.length}/11 câu.`
+    : "";
+  return [
+    head ? el("p", { class: "small" }, head) : null,
+    draft.message ? el("p", { class: draft.items.length ? "warn small" : "small" }, draft.message) : null,
+    lines.length ? el("details", {}, el("summary", {}, "Ghi chú từng câu"), el("ul", { class: "small" }, ...lines)) : null,
+  ];
+}
+
+async function suggestMarks() {
+  const already = Object.values(items).filter((i) => i.play.length).length;
+  if (already && !confirm(`${already} câu đã có đoạn đề. Thay bằng mốc gợi ý cho những câu tìm được tiếng bíp?`)) return;
+  const btn = $("#suggest");
+  btn.disabled = true;
+  $("#suggest-notes").replaceChildren(el("p", { class: "small" }, "Đang nghe tiếng video để tìm tiếng bíp (video dài có thể mất 10–30 giây)…"));
+  try {
+    const draft = await api.suggestMarks(examId);
+    applySuggestion(draft);
+    $("#suggest-notes").replaceChildren(...suggestionNotes(draft));
+    if (draft.items.length) {
+      selectQ(draft.items[0].q);
+      message("Đã điền mốc gợi ý. Xem lại từng câu (bấm vào đoạn để tua tới), sửa nếu cần, rồi bấm Lưu.", "ok");
+    }
+  } catch (err) {
+    $("#suggest-notes").replaceChildren(el("p", { class: "error small" }, err.message));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 function message(text, cls = "") {
   $("#messages").replaceChildren(el("p", { class: cls }, text));
 }
@@ -410,6 +462,7 @@ async function main() {
   $("#save").addEventListener("click", save);
   $("#mask-draw-btn").addEventListener("click", startMaskDrawing);
   $("#export").addEventListener("click", exportPack);
+  $("#suggest").addEventListener("click", suggestMarks);
   $("#mask-clear").addEventListener("click", () => { timerMask = null; renderMask(); });
   video.addEventListener("loadedmetadata", renderMask);
   window.addEventListener("resize", renderMask);
