@@ -30,7 +30,13 @@ uv run toeic-app serve    # mở http://127.0.0.1:8765 trong trình duyệt
 ```
 
 Muốn dán link YouTube để thêm video đề thì cài thêm nhóm tùy chọn (yt-dlp và trình chạy JavaScript deno):
-`uv sync --extra youtube` (tắt server trước, vì Windows khóa file `toeic-app.exe` khi đang chạy).
+`uv sync --extra youtube`. Lưu ý:
+
+- Từ đó trở đi, **mỗi lần chạy `uv sync` đều phải kèm `--extra youtube`**. `uv sync` không kèm nó sẽ gỡ
+  yt-dlp và deno ra, nút "Tải từ YouTube" báo chưa cài. (`uv run ...` không gỡ gì nên vẫn dùng bình thường.)
+- Tắt server trước khi chạy `uv sync`. Gặp lỗi `failed to remove file ... toeic-app.exe ... (os error 32)`
+  nghĩa là đang có một server khác chạy (ở cửa sổ khác hoặc do một phiên Claude mở): mở thẳng
+  `http://127.0.0.1:8765` để dùng server đó, hoặc bấm Ctrl+C ở cửa sổ đang chạy nó rồi chạy lại lệnh.
 
 Trong app:
 1. **Kiểm tra mic** (bắt buộc trước lần thi đầu của mỗi phiên trình duyệt).
@@ -141,7 +147,8 @@ Trang chủ → thẻ **Thêm đề video**:
   yt-dlp, không được lưu hay ghi log. **Điều khoản YouTube không cho phép tải video về** nếu YouTube
   không cho phép rõ ràng hoặc chủ video không đồng ý; chỉ tải video bạn có quyền dùng, để luyện riêng.
 - yt-dlp hỏng theo YouTube vài tuần một lần. Tải lỗi thì cập nhật bằng
-  `uv sync --extra youtube --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs` (tắt server trước).
+  `uv sync --extra youtube --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs` (tắt server trước;
+  giữ nguyên `--extra youtube`, thiếu nó thì lệnh sẽ gỡ yt-dlp thay vì cập nhật).
 
 App kiểm tra video (có hình và tiếng, dài 10 giây đến `[import] max_minutes` phút, codec trình duyệt phát
 được: H.264, VP9, AV1; HEVC bị từ chối vì app không chuyển mã), lưu vào `exams/<tên>/<tên>.mp4` kèm
@@ -180,6 +187,20 @@ chú từng câu", kiểm tra lại từng câu rồi mới bấm Lưu. Câu kh�
 dấu tay; app không đoán. Hai câu cùng thời gian trả lời (ví dụ câu 5 và 6) mà mất một tiếng bíp thì có
 thể bị lệch một câu, nên app nhắc kiểm tra các câu bên cạnh. Phần text, ảnh và giáo viên chữa bạn đã
 làm tay được giữ nguyên.
+
+Có video (thường là video quay từ phần mềm thi thử) dùng hai tiếng bíp hơi khác nhau: một tiếng khi
+đồng hồ bắt đầu chạy, một tiếng khi hết giờ. App nhận ra kiểu này, ghép từng cặp thành một khoảng giờ
+(chuẩn bị, đọc tài liệu, trả lời) rồi khớp với lịch theo độ dài từng khoảng. Dòng đầu phần gợi ý khi đó
+ghi cả hai tần số.
+
+**Tách đề tự động:** khi đã có mốc, nút "Tách đề" làm một lượt cho cả 11 câu:
+- chụp ảnh tranh câu 3–4 (giữa giờ chuẩn bị) và ảnh tài liệu câu 8 (giữa giờ đọc tài liệu);
+- chép lời câu hỏi câu 5–11 (bỏ câu nhắc "Begin preparing now");
+- chép lời trả lời mẫu; với câu 1–2, lời giáo viên đọc mẫu cũng được dùng làm đoạn văn.
+
+Ô nào bạn đã điền thì giữ nguyên. App không đọc chữ trên ảnh (không dùng OCR), nên video không có giáo
+viên đọc mẫu thì đoạn văn câu 1–2 phải gõ tay. Bảng tách đề cho xem nhanh từng câu; bấm "Câu n" để sửa,
+rồi bấm Lưu. Chữ do máy nghe nên là bản nháp, cần đọc lại.
 
 **Che đồng hồ của video:** bấm "Vẽ khung che đồng hồ video" rồi kéo chuột lên chỗ đồng hồ in trong
 video. Khi thi, app phủ đồng hồ của chính nó lên đúng chỗ đó.

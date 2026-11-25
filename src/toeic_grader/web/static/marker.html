@@ -38,10 +38,22 @@
     <div>
       <section class="card" id="suggest-card">
         <h2>Gợi ý mốc tự động</h2>
-        <p class="small muted">App nghe tiếng của video, tìm các tiếng bíp báo bắt đầu trả lời (và bắt đầu chuẩn bị),
+        <p class="small muted">App nghe tiếng của video, tìm các tiếng bíp báo bắt đầu (và hết) giờ chuẩn bị, giờ trả lời,
            rồi đề xuất đoạn đề cho 11 câu. Đây chỉ là bản nháp: kiểm tra từng câu, sửa nếu cần, rồi bấm Lưu.</p>
         <div class="actions"><button id="suggest">Gợi ý mốc từ tiếng bíp</button></div>
         <div id="suggest-notes" aria-live="polite"></div>
+      </section>
+      <section class="card" id="split-card" aria-labelledby="split-title">
+        <h2 id="split-title">Tách đề tự động</h2>
+        <p class="small muted">Khi đã có mốc, app tách từng câu thành ảnh (tranh câu 3–4, tài liệu câu 8–10),
+           lời câu hỏi và lời trả lời mẫu. Đoạn văn câu 1–2 lấy từ lời giáo viên đọc mẫu. Chữ do máy nghe nên là bản nháp;
+           ô nào bạn đã điền thì giữ nguyên.</p>
+        <div class="actions"><button id="split">Tách đề</button></div>
+        <div id="split-progress" class="split-progress" hidden aria-live="polite">
+          <p id="split-step" class="small"></p>
+          <progress id="split-bar" max="1" value="0"></progress>
+        </div>
+        <div id="split-table"></div>
       </section>
       <section class="card">
         <div id="qtabs" role="tablist" aria-label="Chọn câu"></div>

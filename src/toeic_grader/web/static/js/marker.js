@@ -252,14 +252,115 @@ function suggestionNotes(draft) {
   const lines = Object.entries(draft.notes)
     .filter(([, notes]) => notes.length)
     .map(([q, notes]) => el("li", {}, el("button", { class: "linklike", onclick: () => selectQ(Number(q)) }, `Câu ${q}`), `: ${notes.join("; ")}`));
+  const tones = draft.end_beep_hz
+    ? `bíp bắt đầu khoảng ${draft.beep_hz} Hz, bíp hết giờ khoảng ${draft.end_beep_hz} Hz`
+    : `khoảng ${draft.beep_hz} Hz`;
   const head = draft.beep_hz
-    ? `Tìm thấy ${draft.beeps_found} tiếng bíp (khoảng ${draft.beep_hz} Hz). Đã điền mốc cho ${draft.items.length}/11 câu.`
+    ? `Tìm thấy ${draft.beeps_found} tiếng bíp (${tones}). Đã điền mốc cho ${draft.items.length}/11 câu.`
     : "";
   return [
     head ? el("p", { class: "small" }, head) : null,
     draft.message ? el("p", { class: draft.items.length ? "warn small" : "small" }, draft.message) : null,
     lines.length ? el("details", {}, el("summary", {}, "Ghi chú từng câu"), el("ul", { class: "small" }, ...lines)) : null,
-  ];
+  ].filter(Boolean); // replaceChildren() would print a null as the text "null"
+}
+
+// --- split the marked video into pictures, questions and sample answers (PLAN_SPLIT_EXAM) --
+
+// Which text field holds the prompt of each task (picture questions have none).
+const PROMPT_KEY = { read_aloud: "reference_text", describe_picture: null };
+
+function snippet(text, n = 70) {
+  if (!text) return null;
+  return text.length > n ? `${text.slice(0, n)}…` : text;
+}
+
+function splitCell(value, emptyText) {
+  return value ? el("td", {}, value) : el("td", { class: "muted" }, emptyText);
+}
+
+function imageCell(item) {
+  if (FRAME_QS.includes(item.q)) {
+    return item.image
+      ? el("td", {}, el("img", { class: "split-thumb", src: api.frameUrl(examId, item.q), alt: `Ảnh câu ${item.q}` }))
+      : el("td", { class: "muted" }, "chưa có");
+  }
+  return el("td", { class: "muted" }, item.q === 9 || item.q === 10 ? "dùng ảnh câu 8" : "–");
+}
+
+function renderSplitTable() {
+  const marked = Object.values(items).filter((i) => i.play.length);
+  $("#split").disabled = splitRunning || !marked.length;
+  if (!marked.length) {
+    $("#split-table").replaceChildren(el("p", { class: "small muted" }, "Chưa có câu nào có đoạn đề. Đánh dấu hoặc gợi ý mốc trước."));
+    return;
+  }
+  const rows = Object.values(items).map((item) => {
+    const key = item.task in PROMPT_KEY ? PROMPT_KEY[item.task] : "question_text";
+    const prompt = key ? snippet(item.text[key]) : "(xem ảnh)";
+    const open = () => { selectQ(item.q); $("#editor").scrollIntoView({ behavior: "smooth", block: "start" }); };
+    return el("tr", { class: item.q === currentQ ? "current" : "" },
+      el("th", { scope: "row" }, el("button", { class: "linklike", onclick: open }, `Câu ${item.q}`)),
+      imageCell(item),
+      splitCell(prompt, item.play.length ? "chưa có" : "chưa có mốc"),
+      splitCell(snippet(item.text.sample_answer_text), item.sample_answer.length ? "chưa chép" : "không có"));
+  });
+  $("#split-table").replaceChildren(
+    el("div", { class: "split-scroll" },
+      el("table", { class: "results split-table" },
+        el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Câu"), el("th", { scope: "col" }, "Ảnh"),
+          el("th", { scope: "col" }, "Đề"), el("th", { scope: "col" }, "Trả lời mẫu"))),
+        el("tbody", {}, ...rows))));
+}
+
+/** Fill only what is still empty: the user's own edits always win. */
+function mergeSplit(job) {
+  let filled = 0;
+  for (const r of job.items) {
+    const item = items[r.q];
+    if (!item) continue;
+    if (r.image && !item.image) { item.image = r.image; filled++; }
+    for (const [key, value] of Object.entries(r.text || {})) {
+      if (value && !(item.text[key] || "").trim()) { item.text[key] = value; filled++; }
+    }
+  }
+  return filled;
+}
+
+let splitRunning = false;
+
+async function splitExam() {
+  splitRunning = true;
+  $("#split").disabled = true;
+  const box = $("#split-progress");
+  box.hidden = false;
+  $("#split-step").textContent = "Đang bắt đầu… (lần đầu có thể mất vài giây để nạp model chép lời)";
+  $("#split-bar").value = 0;
+  try {
+    let job = await api.splitExam(examId, buildTiming().items.filter((i) => i.play.length));
+    while (job.state === "running") {
+      $("#split-step").textContent = `${job.step || "Đang chuẩn bị"} (${job.done}/${job.total})`;
+      $("#split-bar").max = Math.max(1, job.total);
+      $("#split-bar").value = job.done;
+      await new Promise((r) => setTimeout(r, 1000));
+      job = await api.splitJob(job.job_id);
+    }
+    if (job.state === "failed") throw new Error(job.error || "Tách đề lỗi");
+    const filled = mergeSplit(job);
+    if (job.total === 0) {
+      message("Không còn gì để tách: các câu đã có ảnh và chữ.", "ok");
+    } else {
+      const problems = job.problems.length ? ` Chưa làm được: ${job.problems.join("; ")}.` : "";
+      message(`Đã tách đề, điền thêm ${filled} mục. Đây là bản nháp do máy nghe: xem bảng tách đề, sửa ở từng câu, rồi bấm Lưu.${problems}`,
+        job.problems.length ? "warn" : "ok");
+    }
+  } catch (err) {
+    message(err.message, "error");
+  } finally {
+    splitRunning = false;
+    box.hidden = true;
+    render();
+  }
 }
 
 async function suggestMarks() {
@@ -349,6 +450,7 @@ function render() {
     materialTools(item),
     el("details", { open: Object.keys(item.text).length ? "" : undefined }, el("summary", {}, "Text đề (không bắt buộc, giúp chấm nội dung tốt hơn)"), ...textFields),
   );
+  renderSplitTable();
 }
 
 function buildTiming() {
@@ -463,6 +565,7 @@ async function main() {
   $("#mask-draw-btn").addEventListener("click", startMaskDrawing);
   $("#export").addEventListener("click", exportPack);
   $("#suggest").addEventListener("click", suggestMarks);
+  $("#split").addEventListener("click", splitExam);
   $("#mask-clear").addEventListener("click", () => { timerMask = null; renderMask(); });
   video.addEventListener("loadedmetadata", renderMask);
   window.addEventListener("resize", renderMask);

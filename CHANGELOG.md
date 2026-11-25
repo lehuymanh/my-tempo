@@ -12,6 +12,19 @@
 - Gợi ý mốc tự động trên màn hình đánh dấu (`exams/auto_marks.py`, `POST /api/exam/suggest-marks`): tìm
   tiếng bíp trong tiếng video, khớp với lịch 11 câu (quy hoạch động) để điền đoạn đề, `P`, `R` và trả
   lời mẫu; chỉ là bản nháp, có ghi chú từng câu, câu thiếu tiếng bíp để trống.
+- Gợi ý mốc nhận ra video dùng hai tiếng bíp (bắt đầu và hết giờ): ghép thành từng khoảng giờ, khớp
+  lịch theo độ dài khoảng (gồm cả 3 s chuẩn bị của câu 5–10), cắt đoạn đề ở tiếng hết giờ chuẩn bị, lấy
+  trả lời mẫu đúng bằng khoảng trả lời trong video và ghi chú khi khoảng này ngắn hơn chuẩn. Kết quả có
+  thêm `end_beep_hz`.
+- Tách đề tự động (`exams/split_exam.py`, `POST /api/exam/split`, `GET /api/exam/split/{id}`): chạy
+  nền, có thanh tiến độ; chụp ảnh câu 3, 4, 8 từ video, chép lời câu hỏi câu 5–11 và trả lời mẫu, lấy
+  lời đọc mẫu làm đoạn văn câu 1–2; không ghi đè ô đã điền. Màn hình đánh dấu có thẻ "Tách đề tự
+  động" với bảng 11 câu. Kế hoạch: `docs/PLAN_SPLIT_EXAM.md`.
+
+### Sửa
+- Gợi ý mốc với video MOCK TEST 4 (hai tiếng bíp): trước chỉ đúng câu 4–7 và 9, câu 1–3, 8, 10, 11
+  bị lệch một nhịp; nay đúng cả 11 câu.
+- Màn hình đánh dấu không còn hiện chữ "null" lạc chỗ sau khi gợi ý mốc.
 - Trang xem lại tô vàng các từ máy nghe không chắc (độ tin cậy dưới `[asr] low_conf_p`), ghi số từ
   không chắc của mỗi câu; bấm vào một từ để nghe lại đoạn quanh từ đó. API `/analysis` trả thêm
   `words` (từ, mốc thời gian, độ tin cậy), `low_conf_p` và `low_conf_count`.

@@ -8,6 +8,12 @@ frequency, and fits the official 11-question schedule to them with a small dynam
 - an optional "preparation" beep before it for the 45-second-preparation questions (Q1-4, Q11),
 - an optional "document reading" beep before Q8.
 
+Some videos (e.g. the ones recorded from a test simulator) mark both ends of every timed period
+with two slightly different tones: one when a countdown starts (preparation, reading or answer)
+and another when it runs out. When the beeps split into two alternating tones, the module pairs
+them into periods and aligns the full schedule (with the 3-second preparations of Q5-10) to the
+periods by their measured lengths instead (`fit_periods`).
+
 The result is a *draft* in the timing-file format; nothing is saved until the user reviews it on
 the marker page. Every number here is a heuristic and is reported with a per-question note.
 """
@@ -15,6 +21,7 @@ the marker page. Every number here is a heuristic and is reported with a per-que
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Any
 
 import numpy as np
@@ -40,6 +47,12 @@ CUE_MATCH = 1.0
 SKIP_EVENT = -0.3
 MISSING_RESPONSE = -2.5
 BAD_GAP = -3.0
+PERIOD_MATCH = 1.0
+SPEECH_HINT = 0.3  # answers often hold a sample answer, countdowns are quiet
+
+# Two-tone videos: the second tone must be common and must alternate with the first.
+TWO_TONE_MIN_SHARE = 0.25
+TWO_TONE_MIN_ALTERNATION = 0.8
 
 
 @dataclass(frozen=True)
@@ -60,6 +73,7 @@ class MarkSuggestion:
 
     items: list[dict[str, Any]] = field(default_factory=list)
     beep_hz: float | None = None
+    end_beep_hz: float | None = None  # set when the video also beeps when a countdown ends
     beeps_found: int = 0
     notes: dict[int, list[str]] = field(default_factory=dict)
     missing: list[int] = field(default_factory=list)
@@ -69,6 +83,7 @@ class MarkSuggestion:
         return {
             "items": self.items,
             "beep_hz": self.beep_hz,
+            "end_beep_hz": self.end_beep_hz,
             "beeps_found": self.beeps_found,
             "notes": {str(q): n for q, n in sorted(self.notes.items())},
             "missing": self.missing,
@@ -298,6 +313,134 @@ def fit_schedule(
     return out
 
 
+def split_start_end(
+    beeps: list[ToneEvent], sr: int = SAMPLE_RATE
+) -> tuple[list[ToneEvent], list[ToneEvent]] | None:
+    """(start tones, end tones) when the beeps are two alternating tones, else None.
+
+    The two most common FFT bins among the beeps are the candidates. The second must be common
+    (a quarter of the beeps) and the two must alternate in time (start, end, start, end ...), so
+    a single tone that flickers between two bins (about 50 % alternation) is not split. The tone
+    heard first is taken as the start tone. Beeps on any other bin are dropped as noise.
+    """
+    bin_hz = sr / FRAME
+    groups: dict[int, list[ToneEvent]] = {}
+    for b in beeps:
+        groups.setdefault(round(b.freq_hz / bin_hz), []).append(b)
+    if len(groups) < 2:
+        return None
+    first, second = sorted(groups.values(), key=len, reverse=True)[:2]
+    if len(second) < max(MIN_CLUSTER_EVENTS, TWO_TONE_MIN_SHARE * len(beeps)):
+        return None
+    seq = sorted(first + second, key=lambda e: e.start)
+    in_first = {id(e) for e in first}
+    switches = sum((id(a) in in_first) != (id(b) in in_first) for a, b in pairwise(seq))
+    if switches < TWO_TONE_MIN_ALTERNATION * (len(seq) - 1):
+        return None
+    starts, ends = (first, second) if id(seq[0]) in in_first else (second, first)
+    return sorted(starts, key=lambda e: e.start), sorted(ends, key=lambda e: e.start)
+
+
+@dataclass(frozen=True)
+class Period:
+    """A countdown in the video: its start tone and, when heard, its end tone."""
+
+    start: ToneEvent
+    end: ToneEvent | None
+
+    @property
+    def length(self) -> float | None:
+        return None if self.end is None else self.end.start - self.start.end
+
+
+def make_periods(starts: list[ToneEvent], ends: list[ToneEvent]) -> list[Period]:
+    """Pair each start tone with the first end tone before the next start tone."""
+    out: list[Period] = []
+    for k, s in enumerate(starts):
+        limit = starts[k + 1].start if k + 1 < len(starts) else float("inf")
+        end = next((e for e in ends if s.end < e.start < limit), None)
+        out.append(Period(s, end))
+    return out
+
+
+def _period_labels() -> list[_Label]:
+    """Every countdown of the test in order, including the 3 s preparations of Q5-10."""
+    out: list[_Label] = []
+    for q in QUESTIONS:
+        if q == 8:
+            out.append(_Label("read", q))
+        if STANDARD[q].prep_s > 0:
+            out.append(_Label("prep", q))
+        out.append(_Label("resp", q))
+    return out
+
+
+def _expected_s(label: _Label) -> float:
+    if label.kind == "read":
+        return float(INFO_READING_S)
+    spec = STANDARD[label.q]
+    return float(spec.prep_s if label.kind == "prep" else spec.resp_s)
+
+
+def _length_fit(length: float | None, expected: float) -> float:
+    """1.0 for the expected length, falling to 0 at +-50 % (at least +-3 s); 0 if unknown."""
+    if length is None:
+        return 0.0
+    return max(0.0, 1.0 - abs(length - expected) / max(3.0, 0.5 * expected))
+
+
+def fit_periods(periods: list[Period], speech: list[float] | None = None) -> dict[_Label, Period]:
+    """Align the ordered countdown labels to the ordered periods (edit-distance DP).
+
+    Matching scores PERIOD_MATCH plus how well the period's length fits the label (and a small
+    hint from speech: answer windows often hold a sample answer, countdowns are quiet). Skipping
+    a period costs SKIP_EVENT, skipping a response costs MISSING_RESPONSE, and skipping a
+    preparation or reading label is free (many videos have no tone for them).
+    """
+    labels = _period_labels()
+    n_l, n_p = len(labels), len(periods)
+    neg = -1e18
+    best = [[neg] * (n_p + 1) for _ in range(n_l + 1)]
+    back: list[list[str | None]] = [[None] * (n_p + 1) for _ in range(n_l + 1)]
+    best[0][0] = 0.0
+
+    def match(j: int, i: int) -> float:
+        label = labels[j]
+        score = PERIOD_MATCH + _length_fit(periods[i].length, _expected_s(label))
+        if speech is not None:
+            share = speech[i]
+            score += SPEECH_HINT * (share if label.kind == "resp" else 1.0 - share)
+        return score
+
+    for j in range(n_l + 1):
+        for i in range(n_p + 1):
+            cur = best[j][i]
+            if cur <= neg:
+                continue
+            if j < n_l:
+                cost = MISSING_RESPONSE if labels[j].kind == "resp" else 0.0
+                if cur + cost > best[j + 1][i]:
+                    best[j + 1][i], back[j + 1][i] = cur + cost, "skip_label"
+            if i < n_p and cur + SKIP_EVENT > best[j][i + 1]:
+                best[j][i + 1], back[j][i + 1] = cur + SKIP_EVENT, "skip_period"
+            if j < n_l and i < n_p:
+                score = cur + match(j, i)
+                if score > best[j + 1][i + 1]:
+                    best[j + 1][i + 1], back[j + 1][i + 1] = score, "match"
+    out: dict[_Label, Period] = {}
+    j, i = n_l, n_p
+    while j > 0 or i > 0:
+        step = back[j][i]
+        if step == "match":
+            out[labels[j - 1]] = periods[i - 1]
+            j, i = j - 1, i - 1
+        elif step == "skip_label":
+            j -= 1
+        else:
+            i -= 1
+    return out
+
+
 def _speech_share(level: np.ndarray, start: float, end: float, threshold_db: float) -> float:
     a, b = int(start * 100), int(end * 100)
     seg = level[a:b]
@@ -325,12 +468,32 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
         result.missing = list(QUESTIONS)
         return result
 
-    assigned = fit_schedule(beeps, [_activity_run_after(b, smooth) for b in beeps])
-    by_q: dict[int, dict[str, ToneEvent]] = {}
-    for label, ev in assigned.items():
-        by_q.setdefault(label.q, {})[label.kind] = ev
-
     duration = len(audio) / sr
+    by_q: dict[int, dict[str, Period]] = {}
+    # A second tone close to the main one (within 12 %) may be the "time is up" tone.
+    near = [e for e in events if abs(e.freq_hz - beep_hz) <= 0.12 * beep_hz]
+    two_tone = split_start_end(near, sr)
+    if two_tone is not None:
+        starts, ends = two_tone
+        result.beep_hz = round(float(np.median([e.freq_hz for e in starts])))
+        result.end_beep_hz = round(float(np.median([e.freq_hz for e in ends])))
+        periods = make_periods(starts, ends)
+        speech = [
+            _speech_share(
+                level,
+                p.start.end,
+                p.end.start if p.end is not None else p.start.end + 3.0,
+                speech_db,
+            )
+            for p in periods
+        ]
+        for label, period in fit_periods(periods, speech).items():
+            by_q.setdefault(label.q, {})[label.kind] = period
+    else:
+        assigned = fit_schedule(beeps, [_activity_run_after(b, smooth) for b in beeps])
+        for label, ev in assigned.items():
+            by_q.setdefault(label.q, {})[label.kind] = Period(ev, None)
+
     prompt_start = 0.0
     for q in QUESTIONS:
         spec = STANDARD[q]
@@ -341,7 +504,7 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
             result.missing.append(q)
             notes.append("không thấy tiếng bíp bắt đầu trả lời; đánh dấu tay")
             continue
-        play_end = round(max(prompt_start + 0.5, resp.start - EDGE_S), 2)
+        play_end = round(max(prompt_start + 0.5, resp.start.start - EDGE_S), 2)
         item: dict[str, Any] = {
             "q": q,
             "task": spec.task,
@@ -351,30 +514,46 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
         }
         prep = found.get("prep")
         if prep is not None:
-            item["prep_video_start"] = round(prep.end + EDGE_S, 2)
-            notes.append(f"đồng hồ chuẩn bị trong video: {resp.start - prep.end:.0f} s")
+            item["prep_video_start"] = round(prep.start.end + EDGE_S, 2)
+            if prep.end is not None:
+                # Stop the prompt at the "time is up" tone: the few quiet seconds before the
+                # answer beep are not preparation (the app plays its own beep there).
+                play_end = round(min(play_end, max(prompt_start + 0.5, prep.end.end + EDGE_S)), 2)
+                item["play"] = [[round(prompt_start, 2), play_end]]
+            shown = prep.length if prep.length is not None else resp.start.start - prep.start.end
+            notes.append(f"đồng hồ chuẩn bị trong video: {shown:.0f} s")
         elif spec.prep_s >= LONG_PREP_S:
             notes.append(
                 "không thấy tiếng bíp bắt đầu chuẩn bị; nếu video có đồng hồ chuẩn bị, bấm P"
             )
         read = found.get("read")
         if read is not None:
-            mark = round(read.end + EDGE_S, 2)
+            mark = round(read.start.end + EDGE_S, 2)
+            read_end = round(read.end.start, 2) if read.end is not None else mark + INFO_READING_S
             # The reading countdown and the preparation countdown must be in different segments.
             item["play"] = [
-                [round(prompt_start, 2), mark + INFO_READING_S],
-                [mark + INFO_READING_S, play_end],
+                [round(prompt_start, 2), read_end],
+                [read_end, play_end],
             ]
             if item["play"][0][1] >= play_end - 0.5:
                 item["play"] = [[round(prompt_start, 2), play_end]]
             item["reading_video_start"] = mark
             notes.append("đã thấy tiếng bíp bắt đầu đọc tài liệu")
-        answer_end = min(duration, resp.end + spec.resp_s)
-        if _speech_share(level, resp.end, answer_end, speech_db) > 0.3:
-            item["sample_answer"] = [[round(resp.end, 2), round(answer_end, 2)]]
+        if resp.end is not None:
+            # The video says when its answer window ends: the next prompt starts after that tone.
+            answer_end, next_start = resp.end.start, resp.end.end
+            if abs(resp.length - spec.resp_s) > 2.0:
+                notes.append(
+                    f"cửa sổ trả lời trong video dài {resp.length:.0f} s (chuẩn {spec.resp_s} s)"
+                )
+        else:
+            answer_end = next_start = resp.start.end + spec.resp_s
+        answer_end, next_start = min(duration, answer_end), min(duration, next_start)
+        if _speech_share(level, resp.start.end, answer_end, speech_db) > 0.3:
+            item["sample_answer"] = [[round(resp.start.end, 2), round(answer_end, 2)]]
             notes.append("cửa sổ trả lời trong video có tiếng nói, đánh dấu là trả lời mẫu")
         result.items.append(item)
-        prompt_start = answer_end
+        prompt_start = next_start
     for q in result.missing:
         # With a beep missing, a neighbour may have taken its place (e.g. Q5 and Q6 both answer
         # for 15 s, so their beeps look alike).

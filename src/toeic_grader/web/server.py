@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from toeic_grader import __version__
 from toeic_grader.config import AppConfig
 from toeic_grader.exams.importer import ImportJobs, YdlFactory, clean_incoming
+from toeic_grader.exams.split_exam import SplitJobs
 from toeic_grader.pipeline.evidence import Transcriber
 from toeic_grader.pipeline.runner import AnalysisQueue, Analyzer
 from toeic_grader.sessions import SessionStore
@@ -51,6 +52,7 @@ def create_app(
         enabled=config.import_.youtube_enabled,
         ydl_factory=ydl_factory,
     )
+    app.state.splits = SplitJobs()
     app.include_router(router)
     app.mount("/", StaticFiles(directory=static_dir(), html=True), name="static")
     app.add_middleware(LocalOnlyMiddleware, port=config.server.port)

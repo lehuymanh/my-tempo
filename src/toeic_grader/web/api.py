@@ -226,6 +226,44 @@ def export_video_pack(request: Request, id: Annotated[str, Query()]) -> dict[str
     return {"pack_id": f"pack:{target.name}", "warnings": report.warnings}
 
 
+class SplitBody(BaseModel):
+    # The page's current (possibly unsaved) marks; only the fields used here are read.
+    items: list[dict[str, Any]] = Field(min_length=1, max_length=11)
+
+
+@router.post("/exam/split")
+def split_video_exam(
+    request: Request, id: Annotated[str, Query()], body: SplitBody
+) -> dict[str, Any]:
+    """Start drafting pictures, questions and sample answers from the marks (PLAN_SPLIT_EXAM)."""
+    from toeic_grader.exams.split_exam import SplitJobs
+
+    entry = _video_entry(request, id)
+    items = []
+    for raw in body.items:
+        q = raw.get("q")
+        if not isinstance(q, int) or not 1 <= q <= 11:
+            raise HTTPException(400, "mỗi câu phải có q từ 1 đến 11")
+        items.append(raw)
+    jobs: SplitJobs = request.app.state.splits
+    analyzer = _analysis(request).analyzer
+    try:
+        job_id = jobs.submit(entry.video, items, lambda audio: analyzer.transcribe(audio).text)  # type: ignore[arg-type]
+    except ExamError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    job = jobs.get(job_id)
+    assert job is not None
+    return job
+
+
+@router.get("/exam/split/{job_id}")
+def split_job(request: Request, job_id: str) -> dict[str, Any]:
+    job = request.app.state.splits.get(job_id)
+    if job is None:
+        raise HTTPException(404, "Không tìm thấy tác vụ")
+    return job  # type: ignore[no-any-return]
+
+
 @router.post("/exam/suggest-marks")
 def suggest_video_marks(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
     """Draft timing marks from the beeps in the video's soundtrack (nothing is saved).

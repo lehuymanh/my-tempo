@@ -133,3 +133,189 @@ def test_no_beeps_gives_a_clear_message():
     result = suggest_marks(np.concatenate([voice_like(5.0), silence(3.0), voice_like(5.0)]))
     assert result.items == [] and len(result.missing) == 11
     assert "tiếng bíp" in result.message
+
+
+# --- Two-tone videos: one tone starts each countdown, another (one FFT bin higher) ends it ---
+
+START_HZ = 1000.0
+END_HZ = 1031.25  # one 31.25 Hz FFT bin above START_HZ, like the 438/469 Hz pair seen in the wild
+
+
+def _build_two_tone(sample_answers: bool, short_q1: bool = False) -> tuple[np.ndarray, dict]:
+    """Every countdown (reading, preparation incl. the 3 s ones, answer) is framed by two tones."""
+    parts: list[np.ndarray] = []
+    truth: dict[int, dict[str, float]] = {}
+    t = 0.0
+
+    def add(x: np.ndarray) -> None:
+        nonlocal t
+        parts.append(x)
+        t += len(x) / SR
+
+    def countdown(length: float, talk: bool, seed: int) -> tuple[float, float]:
+        add(tone(START_HZ, 0.16))
+        begin = t
+        add(voice_like(length - 0.5, seed=seed) if talk else silence(length - 0.5))
+        add(silence(0.5))
+        end = t
+        add(tone(END_HZ, 0.12))
+        return begin, end
+
+    add(silence(2.0))
+    for q, spec in STANDARD.items():
+        info: dict[str, float] = {}
+        add(voice_like(6.0, seed=q))
+        if q == 8:
+            info["read_end"], _ = countdown(INFO_READING_S, False, 0)
+            add(voice_like(5.0, seed=80))
+        info["prep_end"], prep_tone = countdown(spec.prep_s, False, 0)
+        info["prompt_end"] = prep_tone + 0.12  # the prompt stops after the "time is up" tone
+        add(silence(3.0))
+        info["resp_onset"] = t
+        resp_s = 30.0 if (short_q1 and q == 1) else spec.resp_s
+        info["answer_start"], info["answer_end"] = countdown(resp_s, sample_answers, 100 + q)
+        truth[q] = info
+        add(silence(1.5))
+    return np.concatenate(parts).astype(np.float32), truth
+
+
+@pytest.mark.parametrize(
+    ("sample_answers", "short_q1"), [(True, False), (False, False), (True, True)]
+)
+def test_two_tone_video_is_split_into_countdowns(sample_answers: bool, short_q1: bool):
+    audio, truth = _build_two_tone(sample_answers, short_q1)
+    result = suggest_marks(audio)
+    assert result.missing == [], result.as_dict()
+    assert result.end_beep_hz is not None and result.end_beep_hz > result.beep_hz
+    items = {i["q"]: i for i in result.items}
+    for q, info in truth.items():
+        item = items[q]
+        assert abs(item["play"][-1][1] - info["prompt_end"]) < 0.3, (q, item, info)
+        assert item["play"][-1][1] < info["resp_onset"]
+        assert abs(item["prep_video_start"] - info["prep_end"]) < 0.3, (q, item, info)
+        if "read_end" in info:
+            assert abs(item["reading_video_start"] - info["read_end"]) < 0.3, item
+        if sample_answers:
+            ((a, b),) = item["sample_answer"]
+            assert abs(a - info["answer_start"]) < 0.3 and abs(b - info["answer_end"]) < 0.3
+        else:
+            assert "sample_answer" not in item
+    if short_q1:
+        assert any("30 s" in n for n in result.notes[1])
+    starts = [items[q]["play"][0][0] for q in sorted(items)]
+    assert starts == sorted(starts)
+
+
+def test_two_tone_draft_is_a_valid_timing_file(tmp_path):
+    from toeic_grader.exams.common import ValidationReport
+    from toeic_grader.exams.timing import validate_timing_data
+
+    audio, _ = _build_two_tone(sample_answers=True)
+    result = suggest_marks(audio)
+    (tmp_path / "v.mp4").write_bytes(b"x")
+    report = ValidationReport()
+    validate_timing_data({"video": "v.mp4", "items": result.items}, tmp_path, report, probe=False)
+    assert report.ok, report.errors
+
+
+# Beeps measured in a real two-tone sample-exam video (start s, frequency Hz, tonality), including
+# two weaker 406 Hz tones that are not exam beeps. Only times and frequencies, no video content.
+REAL_TWO_TONE = [
+    (12.1, 438, 0.95),
+    (57.1, 469, 0.96),
+    (60.4, 438, 0.95),
+    (90.9, 469, 0.96),
+    (94.8, 438, 0.96),
+    (139.8, 469, 0.96),
+    (142.6, 438, 0.96),
+    (176.8, 469, 0.97),
+    (194.1, 438, 0.96),
+    (239.1, 469, 0.96),
+    (241.9, 438, 0.96),
+    (271.9, 469, 0.95),
+    (275.7, 438, 0.94),
+    (320.7, 469, 0.96),
+    (323.5, 438, 0.96),
+    (353.5, 469, 0.98),
+    (382.5, 438, 0.96),
+    (385.6, 469, 0.95),
+    (388.7, 438, 0.97),
+    (395.9, 406, 0.76),
+    (403.8, 469, 0.97),
+    (411.1, 438, 0.96),
+    (414.1, 469, 0.98),
+    (416.9, 438, 0.96),
+    (431.9, 469, 0.95),
+    (440.9, 438, 0.96),
+    (443.9, 469, 0.96),
+    (446.7, 438, 0.96),
+    (476.7, 469, 0.98),
+    (501.9, 438, 0.96),
+    (546.9, 469, 0.96),
+    (553.3, 438, 0.96),
+    (556.4, 469, 0.95),
+    (559.1, 438, 0.96),
+    (574.1, 469, 0.97),
+    (586.4, 438, 0.95),
+    (589.4, 469, 0.96),
+    (592.1, 438, 0.96),
+    (607.1, 469, 0.97),
+    (623.2, 438, 0.96),
+    (626.2, 469, 0.95),
+    (629.0, 438, 0.96),
+    (659.0, 469, 0.97),
+    (689.7, 438, 0.96),
+    (719.7, 469, 0.98),
+    (722.7, 438, 0.96),
+    (770.8, 406, 0.76),
+    (780.7, 469, 0.94),
+]
+
+
+def test_real_two_tone_beeps_fit_the_schedule():
+    from toeic_grader.exams.auto_marks import (
+        ToneEvent,
+        fit_periods,
+        make_periods,
+        split_start_end,
+    )
+
+    beeps = [
+        ToneEvent(t, t + (0.16 if hz == 438 else 0.12), float(hz), ton)
+        for t, hz, ton in REAL_TWO_TONE
+    ]
+    split = split_start_end(beeps)
+    assert split is not None
+    starts, ends = split
+    assert {e.freq_hz for e in starts} == {438.0} and {e.freq_hz for e in ends} == {469.0}
+    fitted = {
+        (lab.kind, lab.q): p.start.start
+        for lab, p in fit_periods(make_periods(starts, ends)).items()
+    }
+    expected_resp = {
+        1: 60.4,
+        2: 142.6,
+        3: 241.9,
+        4: 323.5,
+        5: 388.7,
+        6: 416.9,
+        7: 446.7,
+        8: 559.1,
+        9: 592.1,
+        10: 629.0,
+        11: 722.7,
+    }
+    assert {q: fitted[("resp", q)] for q in expected_resp} == expected_resp
+    assert fitted[("read", 8)] == 501.9
+    assert fitted[("prep", 1)] == 12.1 and fitted[("prep", 11)] == 689.7
+
+
+def test_single_tone_flickering_between_bins_is_not_split():
+    from toeic_grader.exams.auto_marks import ToneEvent, split_start_end
+
+    rng = np.random.default_rng(3)
+    beeps = [
+        ToneEvent(10.0 * k, 10.0 * k + 0.3, float(rng.choice([437.5, 468.75])), 0.95)
+        for k in range(30)
+    ]
+    assert split_start_end(beeps) is None

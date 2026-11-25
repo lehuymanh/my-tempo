@@ -323,6 +323,16 @@ button.linklike {
 button.linklike:hover { background: none; color: var(--accent-hover); }
 #suggest-notes ul { margin: 6px 0 0; padding-left: 18px; }
 
+/* Automatic split of a marked video (marker page) */
+.split-progress { margin: 8px 0 0; }
+.split-progress progress { width: 100%; height: 10px; accent-color: var(--accent); }
+.split-scroll { overflow-x: auto; margin-top: 12px; }
+table.split-table th, table.split-table td { vertical-align: top; }
+table.split-table td { overflow-wrap: anywhere; }
+table.split-table tbody th { white-space: nowrap; font-weight: 600; }
+table.split-table tr.current { background: var(--accent-soft); }
+.split-thumb { display: block; width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+
 /* Polish pass 2: home import card in two columns on wide screens, quiet empty states */
 @media (min-width: 900px) {
   #video-import { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); column-gap: 16px; align-items: start; }
