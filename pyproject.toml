@@ -1,6 +1,6 @@
 [project]
 name = "toeic-grader"
-version = "0.2.0"
+version = "0.3.0"
 description = "TOEIC Speaking practice grader: CPU-only evidence pipeline, graded by Claude via MCP or API"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -12,6 +12,11 @@ dependencies = [
     "uvicorn>=0.54.0",
     "python-multipart>=0.0.34",
     "jsonschema>=4.26.0",
+    "faster-whisper>=1.2.1",
+    "librosa>=1.0.1",
+    "webrtcvad-wheels>=2.0.14.post1",
+    "numpy>=2.1",
+    "scipy>=1.14",
 ]
 
 [project.scripts]
@@ -26,6 +31,8 @@ dev = [
     "playwright>=1.65.2",
     "pillow>=13.0.0",
     "httpx2>=2.16.2",
+    "jiwer>=4.0.0",
+    "psutil>=7.2.2",
 ]
 
 [build-system]
@@ -52,8 +59,9 @@ ignore = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra -m \"not slow\""
+addopts = "-ra -m \"not slow and not asr\""
 markers = [
     "e2e: end-to-end tests in Chromium with a fake microphone (skipped if Chromium is missing)",
     "slow: real-time runs (about 20 minutes); run with -m slow",
+    "asr: loads the real Whisper model (downloads it on first run); run with -m asr",
 ]

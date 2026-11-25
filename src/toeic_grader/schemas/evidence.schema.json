@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://toeic-grader.local/schemas/evidence.schema.json",
+  "title": "Evidence for one answer (PLAN_PHASE_2 §3)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "session_id", "q", "task", "mode", "audio", "tools", "config",
+               "signal", "flags", "timing", "asr", "fluency", "intonation", "pronunciation",
+               "content", "metric_definitions", "measurement_limits", "status", "errors"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "session_id": {"type": "string", "minLength": 1},
+    "q": {"type": "integer", "minimum": 1, "maximum": 11},
+    "task": {"enum": ["read_aloud", "describe_picture", "respond_questions", "respond_info",
+                      "express_opinion"]},
+    "mode": {"enum": ["pack", "video"]},
+    "audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "sha256", "duration_s", "beep_tail_s"],
+      "properties": {
+        "file": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "duration_s": {"type": "number", "minimum": 0},
+        "beep_tail_s": {"type": "number", "minimum": 0}
+      }
+    },
+    "tools": {
+      "type": "object",
+      "required": ["toeic_grader", "pipeline", "asr_model", "compute_type", "device"],
+      "properties": {"device": {"const": "cpu"}}
+    },
+    "config": {"type": "object"},
+    "signal": {
+      "type": "object",
+      "required": ["duration_s", "rms_dbfs", "speech_level_dbfs", "noise_floor_dbfs",
+                   "snr_est_db", "clipping_ratio", "speech_ratio", "capture_glitches"],
+      "properties": {
+        "duration_s": {"type": "number"},
+        "rms_dbfs": {"type": ["number", "null"]},
+        "speech_level_dbfs": {"type": ["number", "null"]},
+        "noise_floor_dbfs": {"type": ["number", "null"]},
+        "snr_est_db": {"type": ["number", "null"]},
+        "clipping_ratio": {"type": "number", "minimum": 0, "maximum": 1},
+        "speech_ratio": {"type": "number", "minimum": 0},
+        "capture_glitches": {"type": "integer", "minimum": 0}
+      }
+    },
+    "flags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"enum": ["no_speech", "too_quiet", "clipping", "noisy", "capture_glitch",
+                         "overrun", "beep_tail_trimmed", "non_english_suspected",
+                         "possible_monotone", "timer_lag", "tab_hidden"]}
+    },
+    "timing": {
+      "type": "object",
+      "required": ["response_latency_s", "used_ratio", "silences", "overrun_s"],
+      "properties": {
+        "response_latency_s": {"type": ["number", "null"], "minimum": 0},
+        "used_ratio": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "overrun_s": {"type": "number", "minimum": 0},
+        "silences": {"type": "array", "items": {"$ref": "#/$defs/span"}}
+      }
+    },
+    "asr": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "required": ["language", "language_probability", "text", "words", "segments",
+                       "mean_word_probability", "low_confidence_words"],
+          "properties": {
+            "language": {"type": ["string", "null"]},
+            "language_probability": {"type": ["number", "null"]},
+            "language_probabilities": {"type": ["object", "null"]},
+            "text": {"type": "string"},
+            "words": {"type": "array", "items": {"$ref": "#/$defs/word"}},
+            "segments": {"type": "array", "items": {"type": "object",
+              "required": ["start", "end", "avg_logprob", "no_speech_prob", "compression_ratio"]}},
+            "mean_word_probability": {"type": ["number", "null"]},
+            "low_confidence_words": {"type": "array"}
+          }
+        }
+      ]
+    },
+    "fluency": {"type": "object"},
+    "intonation": {"type": "object"},
+    "pronunciation": {"type": "object"},
+    "content": {"type": "object"},
+    "metric_definitions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object", "required": ["unit", "method"],
+        "properties": {"unit": {"type": "string"}, "method": {"type": "string"}}
+      }
+    },
+    "measurement_limits": {"type": "array", "items": {"type": "string"}},
+    "status": {"enum": ["ok", "no_speech"]},
+    "errors": {"type": "array", "items": {"type": "string"}},
+    "stage_seconds": {"type": "object", "additionalProperties": {"type": "number"}}
+  },
+  "$defs": {
+    "span": {
+      "type": "object",
+      "required": ["start", "end", "dur"],
+      "properties": {"start": {"type": "number"}, "end": {"type": "number"},
+                     "dur": {"type": "number", "minimum": 0}}
+    },
+    "word": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["w", "start", "end", "p"],
+      "properties": {"w": {"type": "string"}, "start": {"type": "number"},
+                     "end": {"type": "number"}, "p": {"type": "number", "minimum": 0, "maximum": 1}}
+    }
+  }
+}

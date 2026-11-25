@@ -1,0 +1,159 @@
+"""Fluency evidence from word timestamps and VAD silences (SPEC §7.4, PLAN_PHASE_2 §2.4)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from toeic_grader.config import FluencyConfig
+from toeic_grader.pipeline.syllables import count_syllables
+from toeic_grader.pipeline.text import CLAUSE_STARTERS, ends_clause
+from toeic_grader.pipeline.words import Token, content_tokens
+
+CORRECTION_MARKERS = (("i", "mean"), ("sorry",), ("no", "i"), ("i", "meant"))
+
+
+def place_pauses(
+    tokens: list[Token], silences: list[dict[str, float]], min_pause_s: float
+) -> list[dict[str, Any]]:
+    """VAD silences inside the speech span, each placed at the closest word boundary.
+
+    Whisper word timestamps often stretch a word into the following pause, so the boundary
+    (midpoint between a word's end and the next word's start) nearest to the silence is used
+    rather than "the last word that starts before the silence".
+    """
+    if len(tokens) < 2:
+        return []
+    first, last = tokens[0].start, tokens[-1].end
+    # Boundaries only between different ASR words ("nine thirty" from "9:30" is one word).
+    bounds = [
+        (i, (tokens[i].end + tokens[i + 1].start) / 2)
+        for i in range(len(tokens) - 1)
+        if tokens[i + 1].word_index != tokens[i].word_index
+    ]
+    if not bounds:
+        return []
+    out = []
+    used: set[int] = set()
+    for s in silences:
+        if s["dur"] < min_pause_s or s["end"] <= first or s["start"] >= last:
+            continue
+        lo, hi = s["start"], s["end"]
+        mid = (lo + hi) / 2
+
+        def distance(
+            b: tuple[int, float], lo: float = lo, hi: float = hi, mid: float = mid
+        ) -> tuple[float, float]:
+            t = b[1]
+            return max(0.0, lo - t, t - hi), abs(t - mid)
+
+        i, _ = min(bounds, key=distance)
+        if i in used:
+            continue
+        used.add(i)
+        out.append({"start": lo, "end": hi, "dur": s["dur"], "after_token": i})
+    return out
+
+
+def _repetitions(toks: list[Token]) -> list[dict[str, Any]]:
+    words = [t.text for t in toks]
+    found: list[dict[str, Any]] = []
+    i = 0
+    while i < len(words):
+        hit = 0
+        for n in (3, 2, 1):
+            if i + 2 * n <= len(words) and words[i : i + n] == words[i + n : i + 2 * n]:
+                hit = n
+                break
+        if hit:
+            found.append({"phrase": " ".join(words[i : i + hit]), "start": toks[i].start})
+            i += 2 * hit
+        else:
+            i += 1
+    return found
+
+
+def _self_corrections(toks: list[Token], raw_words: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    words = [t.text for t in toks]
+    for i in range(1, len(words)):
+        for marker in CORRECTION_MARKERS:
+            if tuple(words[i : i + len(marker)]) == marker:
+                out.append({"type": "marker", "text": " ".join(marker), "start": toks[i].start})
+    for w in raw_words:
+        raw = str(w["w"]).strip()
+        if raw.endswith("-") and len(raw) > 1:
+            out.append({"type": "cut_off_word", "text": raw, "start": float(w["start"])})
+    return out
+
+
+def fluency_evidence(
+    tokens: list[Token],
+    raw_words: list[dict[str, Any]],
+    silences: list[dict[str, float]],
+    cfg: FluencyConfig,
+) -> dict[str, Any]:
+    content = content_tokens(tokens)
+    fillers = [t for t in tokens if t.is_filler]
+    if not content:
+        return {
+            "word_count": 0,
+            "filled_pause_count_lower_bound": len(fillers),
+            "speech_rate_wpm": None,
+            "articulation_rate_sps": None,
+        }
+    pauses = place_pauses(tokens, silences, cfg.run_pause_s)
+    span = max(1e-6, tokens[-1].end - tokens[0].start)
+    pause_total = sum(p["dur"] for p in pauses)
+    phonation = max(1e-6, span - pause_total)
+    syl, dict_cov = count_syllables([t.text for t in content])
+
+    # Runs: content words between pauses >= run_pause_s.
+    breaks = {p["after_token"] for p in pauses}
+    runs, cur = [], 0
+    for i, t in enumerate(tokens):
+        if not t.is_filler:
+            cur += 1
+        if i in breaks:
+            runs.append(cur)
+            cur = 0
+    runs.append(cur)
+    runs = [r for r in runs if r > 0]
+
+    mid_clause = []
+    for p in pauses:
+        prev, nxt = tokens[p["after_token"]], tokens[p["after_token"] + 1]
+        prev_raw = str(raw_words[prev.word_index]["w"])
+        last_token_of_word = (
+            p["after_token"] + 1 >= len(tokens)
+            or tokens[p["after_token"] + 1].word_index != prev.word_index
+        )
+        if (
+            last_token_of_word
+            and not ends_clause(prev_raw)
+            and nxt.text not in CLAUSE_STARTERS
+            and not nxt.is_filler
+        ):
+            mid_clause.append(
+                {"start": p["start"], "dur": p["dur"], "between": [prev.text, nxt.text]}
+            )
+
+    long_pauses = [p for p in pauses if p["dur"] >= cfg.long_pause_s]
+    return {
+        "word_count": len(content),
+        "syllable_count": syl,
+        "syllable_dictionary_coverage": round(dict_cov, 3),
+        "speaking_span_s": round(span, 3),
+        "speech_rate_wpm": round(len(content) / span * 60, 1),
+        "articulation_rate_sps": round(syl / phonation, 2),
+        "mean_length_of_run_words": round(sum(runs) / len(runs), 2) if runs else None,
+        "pause_count": len(pauses),
+        "long_pause_count": len(long_pauses),
+        "pause_ratio": round(pause_total / span, 3),
+        "longest_pause_s": round(max((p["dur"] for p in pauses), default=0.0), 3),
+        "pauses": [{k: p[k] for k in ("start", "end", "dur")} for p in pauses],
+        "mid_clause_pauses": mid_clause,
+        "filled_pause_count_lower_bound": len(fillers),
+        "filled_pauses": [{"w": t.text, "start": t.start} for t in fillers],
+        "repetitions": _repetitions(content),
+        "self_corrections_lower_bound": _self_corrections(content, raw_words),
+    }

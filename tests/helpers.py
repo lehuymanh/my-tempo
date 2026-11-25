@@ -94,10 +94,60 @@ def ffmpeg_available() -> bool:
 # Video layout per question: prompt (blue, 440 Hz), sample answer (red, 880 Hz),
 # teacher review (green, 660 Hz); each SEG_S long.
 SEG_S = 1.0
+COLOURS = (((0, 0, 255), 440), ((255, 0, 0), 880), ((0, 128, 0), 660))
+
+
+def _make_test_video_pyav(path: Path) -> None:
+    """Same layout as the ffmpeg version: 11 x (blue 440 Hz, red 880 Hz, green 660 Hz)."""
+    import av
+    import numpy as np
+
+    fps, rate, size = 30, 48000, (320, 180)
+    with av.open(str(path), "w", format="webm") as out:
+        vs = out.add_stream("libvpx-vp9", rate=fps)
+        vs.width, vs.height, vs.pix_fmt = size[0], size[1], "yuv420p"
+        vs.options = {"deadline": "realtime", "cpu-used": "8", "g": "15"}
+        aus = out.add_stream("libopus", rate=rate)
+        aus.layout = "mono"
+        frame_i = 0
+        sample_i = 0
+        for _ in range(11):
+            for rgb, freq in COLOURS:
+                img = np.zeros((size[1], size[0], 3), dtype=np.uint8)
+                img[:, :] = rgb
+                for _ in range(int(SEG_S * fps)):
+                    vf = av.VideoFrame.from_ndarray(img, format="rgb24")
+                    vf.pts = frame_i
+                    frame_i += 1
+                    for pkt in vs.encode(vf):
+                        out.mux(pkt)
+                n = int(SEG_S * rate)
+                t = (sample_i + np.arange(n)) / rate
+                tone = (0.3 * np.sin(2 * np.pi * freq * t)).astype(np.float32)
+                for off in range(0, n, 960):
+                    chunk = tone[off : off + 960]
+                    af = av.AudioFrame.from_ndarray(
+                        chunk.reshape(1, -1), format="flt", layout="mono"
+                    )
+                    af.sample_rate = rate
+                    af.pts = sample_i + off
+                    for pkt in aus.encode(af):
+                        out.mux(pkt)
+                sample_i += n
+        for pkt in vs.encode(None):
+            out.mux(pkt)
+        for pkt in aus.encode(None):
+            out.mux(pkt)
 
 
 def make_test_video(path: Path) -> None:
-    """WebM (VP9/Opus): Playwright's Chromium has no H.264, real Chrome/Edge play both."""
+    """WebM (VP9/Opus): Playwright's Chromium has no H.264, real Chrome/Edge play both.
+
+    Uses the ffmpeg command when installed, otherwise PyAV (bundled with faster-whisper).
+    """
+    if shutil.which("ffmpeg") is None:
+        _make_test_video_pyav(path)
+        return
     parts = []
     for colour, freq in (("blue", 440), ("red", 880), ("green", 660)):
         parts.append((colour, freq))
@@ -171,3 +221,31 @@ def standard_timing(video_name: str) -> dict[str, Any]:
         item["resp_s"] = STANDARD[item["q"]].resp_s
         item["prep_s"] = 0
     return copy.deepcopy(data)
+
+
+def fake_transcriber(text: str = "I think the answer is yes.") -> Any:
+    """Stand-in for faster-whisper: one word every 0.4 s from t = 0.5 s."""
+    from toeic_grader.pipeline.asr import AsrResult
+
+    def run(audio: Any) -> AsrResult:
+        words = [
+            {"w": w, "start": 0.5 + 0.4 * i, "end": 0.85 + 0.4 * i, "p": 0.9}
+            for i, w in enumerate(text.split())
+        ]
+        return AsrResult(
+            "en",
+            0.99,
+            text,
+            words,
+            [
+                {
+                    "start": 0.5,
+                    "end": words[-1]["end"],
+                    "avg_logprob": -0.2,
+                    "no_speech_prob": 0.01,
+                    "compression_ratio": 1.2,
+                }
+            ],
+        )
+
+    return run

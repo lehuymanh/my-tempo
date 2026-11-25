@@ -1,5 +1,69 @@
 # Changelog
 
+## 0.3.0 – Giai đoạn 2: pipeline bằng chứng (25/11/2026)
+
+### Thêm
+- Pipeline chạy trên CPU (`src/toeic_grader/pipeline/`), biến mỗi `q<n>.wav` thành
+  `evidence/q<n>.json`:
+  - đọc WAV, lọc thông cao 80 Hz, phát hiện và bỏ đuôi tiếng bíp lọt vào đầu file;
+  - chất lượng tín hiệu: mức tiếng, nền nhiễu, SNR, rè, tỉ lệ có tiếng; cờ `too_quiet`, `clipping`,
+    `noisy`, `no_speech`;
+  - VAD (webrtcvad): thời gian bắt đầu nói, phần cửa sổ đã dùng, các khoảng lặng; tính lại `overrun_s`
+    bằng VAD trên file ghi thêm;
+  - ASR faster-whisper `small` INT8 (chỉ CPU), mốc thời gian từng từ, độ tin cậy, nhận diện ngôn ngữ;
+  - độ trôi chảy: tốc độ nói, tốc độ phát âm (âm tiết theo từ điển CMU), độ dài chuỗi nói, các lần
+    ngừng, ngừng giữa mệnh đề, từ đệm (cận dưới), lặp từ, tự sửa;
+  - ngữ điệu (librosa pyin): dải cao độ, đường cuối câu, cờ `possible_monotone`; câu 1–2 thêm chỗ ngắt
+    (precision/recall so với `phrase_breaks` và dấu câu) và ngữ điệu danh sách ba mục;
+  - phát âm: căn từ với đoạn văn câu 1–2 (`match_rate`, từ đọc sai/bỏ sót/thêm), gợi ý lỗi hay gặp của
+    người Việt khi có cặp từ làm bằng chứng;
+  - nội dung câu 8–10: đối chiếu `expected_facts` (chuẩn hóa số, giờ, a.m./p.m., chính tả Anh–Mỹ),
+    `possibly_wrong` khi nói sai giờ, tín hiệu đính chính khi đề có tiền đề sai.
+- Evidence có `metric_definitions` (đơn vị, cách tính), `tools` (phiên bản), `measurement_limits`;
+  kiểm tra bằng `schemas/evidence.schema.json`.
+- Hàng đợi phân tích nền: phân tích ngay sau khi ghi từng câu (hoặc sau khi nộp, `[pipeline] run`),
+  một luồng, ưu tiên thấp, tự giải phóng model khi rảnh. Session chuyển `analyzed` khi đủ 11 câu.
+- Lệnh `analyze`, `models download`, `asr-eval` (đo WER, khoảng tin cậy bootstrap, nhận diện ngôn ngữ).
+- API `POST /api/sessions/{id}/analyze`, `GET /api/sessions/{id}/analysis`, `GET .../evidence/{q}`.
+- Trang xem lại: trạng thái phân tích, transcript, vài chỉ số chính, nút "Phân tích lại".
+- Script `scripts/bench_pipeline.py` (thời gian từng bước, RAM đỉnh), `scripts/build_cmu_syllables.py`.
+- Migration `0003_analysis.sql`.
+- Xóa một bài đang được phân tích: app hủy các câu đang chờ của bài đó và đợi câu đang chạy xong rồi
+  mới xóa (Windows không xóa được file đang mở).
+
+### Sửa phần ghi âm (PLAN_PHASE_2 mục 7 và 13)
+- Chặn tiếng bíp ngay lúc ghi: worklet chỉ mở cửa sổ trả lời khi mic hết nghe tiếng 1 kHz (tối đa 0,6 s).
+- Đồng hồ "Trả lời" chạy theo số mẫu đã thu, nên luôn khớp với file; nhịp đồng hồ các pha khác được
+  đánh thức bằng tin nhắn của AudioWorklet, không bị trình duyệt làm chậm khi tab bị ẩn.
+- Giữ màn hình sáng (Wake Lock); cảnh báo đỏ khi cửa sổ thi bị ẩn.
+- Gửi số liệu chẩn đoán theo từng câu (lệch đồng hồ âm thanh, số giây thu thiếu, nhịp trễ nhất, thời
+  gian tab bị ẩn, long task); server gắn cờ `timer_lag`, `tab_hidden`; pipeline dò chỗ gãy theo chu kỳ
+  10 ms và gắn cờ `capture_glitch`.
+- Đề nghị làm lại câu khi bản ghi bị thu thiếu quá 0,2 s hoặc bị giật nhiều.
+- Trang "Thử độ ổn định ghi âm" so ba cách ghi; chọn cách dùng khi thi. Thêm cách ghi ở tần số gốc với
+  bộ lọc chống răng cưa của app.
+- Giọng đọc câu hỏi: chờ danh sách giọng, ưu tiên giọng cài trên máy, đọc từng câu, thử lại khi không
+  bắt đầu được, rồi hiện chữ câu hỏi nếu vẫn lỗi.
+
+### Video đề
+- Video bị cắt bớt phần đếm giờ: phím `P` (và `R` cho thời gian đọc tài liệu câu 8) đánh dấu lúc đồng
+  hồ trong video bắt đầu; app tự bù cho đủ giờ chuẩn, hoặc dừng video sớm nếu video dài hơn chuẩn.
+  Màn hình đánh dấu hiện số giây video có và số giây app bù.
+- Khung che đồng hồ in trong video (`timer_mask`); khi thi, app hiện đồng hồ của mình ở đúng chỗ đó.
+- Công cụ tạo đề từ video: chụp khung hình làm ảnh câu 3–4 và tài liệu câu 8, chép lời đoạn đề và trả
+  lời mẫu bằng Whisper trên máy (bản nháp để sửa), xuất thành gói đề (`manifest.json`, ảnh, file tiếng
+  câu hỏi cắt từ video). Trang xem lại hiện lời trả lời mẫu.
+- Test video không còn cần `ffmpeg`: video thử được tạo bằng PyAV.
+
+### Thay đổi so với kế hoạch
+- Cờ `non_english_suspected` chỉ bật khi xác suất tiếng Việt ≥ 0,5 và lớn hơn tiếng Anh, hoặc hơn 60%
+  số từ có `p < 0,3`. Trên bài nghiệm thu, Whisper nhận nhầm tiếng Anh giọng Việt là tiếng Mã Lai
+  ("ms", p 0,4–0,74), nên quy tắc "ngôn ngữ khác en với p ≥ 0,5" của kế hoạch báo sai ở 7/11 câu.
+- Nền nhiễu tính bằng trung vị (không phải trung bình) công suất các khung lặng.
+- Chỗ ngừng được gán vào ranh giới từ gần khoảng lặng nhất, vì mốc thời gian từng từ của Whisper hay
+  lấn sang khoảng lặng phía sau.
+- File model Silero VAD có sẵn trong faster-whisper không được nạp (`vad_filter=False`).
+
 ## 0.2.0 – Giai đoạn 1: thi và ghi âm (24/11/2026)
 
 ### Thêm

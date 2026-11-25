@@ -1,14 +1,23 @@
 // One response window: beep, record resp_s (+ grace tail), upload. Shared by both exam modes.
 import { api } from "./api.js";
 import { beep } from "./beep.js";
-import { encodeWav, TARGET_RATE } from "./recorder.js";
-import { countdown, logPhase } from "./ui.js";
+import { countCaptureGlitches, encodeWav, pageDiagnostics, TARGET_RATE } from "./recorder.js";
+import { formatSeconds, logPhase } from "./ui.js";
+
+// Offer to redo a question when its recording looks damaged (PLAN_PHASE_2 §13.3.4).
+const MAX_SHORTFALL_S = 0.2;
+const MAX_GLITCHES = 5;
 
 /**
  * Runs beep -> response window -> grace tail. The main file stops exactly at resp_s like the
  * real test; the grace tail goes into a separate file used only to flag speaking overtime.
- * Resolves once recording ends with `{ upload }`, so the next question can start while the
- * upload finishes in the background.
+ *
+ * The "Trả lời" clock is driven by the number of samples the worklet has recorded, so the
+ * clock and the file always agree: if the audio stream stalls, the clock slows down with it
+ * instead of reaching zero and freezing on "Hết giờ" (PLAN_PHASE_2 §13.3.1).
+ *
+ * Resolves once recording ends with `{ upload, problem }`; the upload finishes in the
+ * background. `problem` is a Vietnamese description when the recording looks damaged.
  */
 export async function runResponse({ recorder, q, respS, graceS, sessionId, view, signal }) {
   recorder.setMic(true);
@@ -16,31 +25,78 @@ export async function runResponse({ recorder, q, respS, graceS, sessionId, view,
   await beep(recorder.ctx);
   const beepEnd = performance.now();
   view.setPhase("Trả lời", "response");
-  logPhase("response", q, recorder);
-  const recording = recorder.record(respS + graceS, signal);
-  recording.catch(() => {}); // handled by the await below; avoids an unhandled rejection on abort
-  await countdown(respS, view.timer, signal);
-  if (graceS > 0) {
-    view.setPhase("Hết giờ", "timeup");
-    view.note(`Đang ghi thêm ${graceS} giây để kiểm tra nói quá giờ (phần này không được chấm).`);
-    logPhase("grace", q, recorder);
-  }
-  const samples = await recording;
+  view.timer.textContent = formatSeconds(respS);
+  let timeUp = false;
+  const recording = recorder.recordWindow(respS + graceS, {
+    signal,
+    guard: true,
+    marks: [respS],
+    onOpen: () => logPhase("response", q, recorder),
+    onProgress: (recorded) => {
+      if (!timeUp) view.timer.textContent = formatSeconds(respS - recorded);
+    },
+    onMark: () => {
+      timeUp = true;
+      view.timer.textContent = formatSeconds(0);
+      if (graceS > 0) {
+        view.setPhase("Hết giờ", "timeup");
+        view.note(`Đang ghi thêm ${graceS} giây để kiểm tra nói quá giờ (phần này không được chấm).`);
+        logPhase("grace", q, recorder);
+      }
+    },
+  });
+  const { samples, diag } = await recording;
   recorder.setMic(false);
-  logPhase("closed", q, recorder);
+  logPhase("closed", q, recorder, { diag });
   view.note("");
   const split = Math.round(respS * TARGET_RATE);
-  const main = encodeWav(samples.subarray(0, split));
+  const mainSamples = samples.subarray(0, split);
+  const glitches = countCaptureGlitches(mainSamples);
+  const main = encodeWav(mainSamples);
   const tail = graceS > 0 ? encodeWav(samples.subarray(split)) : null;
-  if (!sessionId) return { upload: Promise.resolve(null) };
+  const page = pageDiagnostics();
   const meta = {
     resp_s: respS,
     grace_s: graceS,
-    context_rate: recorder.rate,
     beep_end_ms: beepEnd,
     user_agent: navigator.userAgent,
+    ...diag,
+    capture_glitches_client: glitches,
+    page_hidden_total_ms: Math.round(page.hiddenMs),
+    page_long_task_total_ms: Math.round(page.longTaskMs),
   };
-  return { upload: uploadWithRetry(() => api.uploadItem(sessionId, q, main, tail, meta)) };
+  let problem = null;
+  if (diag.shortfall_s !== null && diag.shortfall_s > MAX_SHORTFALL_S) {
+    problem = `trình duyệt thu thiếu khoảng ${diag.shortfall_s.toFixed(1)} giây âm thanh (máy đang bận)`;
+  } else if (glitches >= MAX_GLITCHES) {
+    problem = `bản ghi bị giật ${glitches} chỗ (trình duyệt rớt âm thanh)`;
+  }
+  if (!sessionId) return { upload: Promise.resolve(null), problem, meta };
+  return { upload: uploadWithRetry(() => api.uploadItem(sessionId, q, main, tail, meta)), problem, meta };
+}
+
+/** Ask whether to redo a damaged question. Resolves true to redo. */
+export function askRedo(content, q, problem) {
+  return new Promise((resolve) => {
+    const box = document.createElement("div");
+    box.className = "card redo";
+    box.setAttribute("role", "alertdialog");
+    const p = document.createElement("p");
+    p.textContent = `Câu ${q} ghi âm bị lỗi: ${problem}. Làm lại câu này không?`;
+    const redo = document.createElement("button");
+    redo.className = "primary";
+    redo.textContent = "Làm lại câu này";
+    const keep = document.createElement("button");
+    keep.textContent = "Giữ bản ghi, làm tiếp";
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    actions.append(redo, keep);
+    box.append(p, actions);
+    content.replaceChildren(box);
+    redo.addEventListener("click", () => resolve(true), { once: true });
+    keep.addEventListener("click", () => resolve(false), { once: true });
+    redo.focus();
+  });
 }
 
 async function uploadWithRetry(fn, attempts = 3) {
@@ -74,6 +130,11 @@ export function examView() {
     },
     note(text) {
       noteEl.textContent = text;
+      noteEl.classList.remove("warn-note");
+    },
+    warn(text) {
+      noteEl.textContent = text;
+      noteEl.classList.add("warn-note");
     },
   };
 }

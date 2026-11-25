@@ -1,17 +1,19 @@
 // Test-pack exam: follows the official sequence of SPEC §3.
 import { api } from "./api.js";
 import { Recorder } from "./recorder.js";
-import { examView, runResponse } from "./response.js";
+import { askRedo, examView, runResponse } from "./response.js";
 import {
   $,
   bindMicIndicator,
   countdown,
   el,
+  examGuard,
   logPhase,
   playAudio,
   requireMicCheck,
   speak,
   TASK_LABELS,
+  waitForVoices,
 } from "./ui.js";
 
 const params = new URLSearchParams(location.search);
@@ -34,7 +36,13 @@ function renderDocument(items) {
 
 async function playQuestion(item, signal) {
   if (item.question_audio) return playAudio(api.mediaUrl(examId, item.question_audio), signal);
-  if (item.question_text) return speak(item.question_text, signal);
+  if (item.question_text) {
+    // If the voice fails, show the question so the learner can still read it.
+    return speak(item.question_text, signal, (text) => {
+      if (!content.querySelector(".question")) content.append(el("p", { class: "question" }, text));
+      view.note("Không phát được giọng đọc câu hỏi; hãy đọc câu hỏi trên màn hình.");
+    });
+  }
   return undefined;
 }
 
@@ -68,13 +76,15 @@ async function main() {
   window.__examState = "ready";
   await new Promise((resolve) => $("#start").addEventListener("click", resolve, { once: true }));
   await recorder.resume();
+  await waitForVoices();
+  const releaseGuard = examGuard(view, recorder);
   window.__examState = "running";
 
   const { session_id: sessionId } = await api.createSession(examId);
   window.__sessionId = sessionId;
   const uploads = [];
 
-  for (let q = 1; q <= 11; q++) {
+  const runQuestion = async (q, { skipReading = false } = {}) => {
     const item = byQ[q];
     view.setQuestion(q, TASK_LABELS[item.task]);
     content.replaceChildren();
@@ -88,10 +98,10 @@ async function main() {
       content.append(el("p", { class: "context" }, context), el("p", { class: "question" }, item.question_text));
     } else if (item.task === "respond_info") {
       content.append(renderDocument([byQ[8], byQ[9], byQ[10]]));
-      if (q === 8) {
+      if (q === 8 && !skipReading) {
         view.setPhase("Đọc tài liệu", "prep");
         logPhase("reading", q, recorder);
-        await countdown(readingS, view.timer);
+        await countdown(readingS, view.timer, null, recorder);
       }
     } else if (item.task === "express_opinion") {
       content.append(el("p", { class: "question" }, item.question_text));
@@ -109,12 +119,25 @@ async function main() {
     if (item.prep_s > 0) {
       view.setPhase("Chuẩn bị", "prep");
       logPhase("prep", q, recorder);
-      await countdown(item.prep_s, view.timer);
+      await countdown(item.prep_s, view.timer, null, recorder);
     }
+    return runResponse({ recorder, q, respS: item.resp_s, graceS, sessionId, view });
+  };
 
-    const { upload } = await runResponse({ recorder, q, respS: item.resp_s, graceS, sessionId, view });
+  for (let q = 1; q <= 11; q++) {
+    let result = await runQuestion(q);
+    // A damaged recording (audio stall, dropped frames) can be redone once or more.
+    while (result.problem && params.get("noredo") !== "1") {
+      const pending = result.upload;
+      pending.catch(() => {});
+      logPhase("redo_offer", q, recorder, { problem: result.problem });
+      if (!(await askRedo(content, q, result.problem))) break;
+      await pending.catch(() => {}); // the redo must overwrite, not race, the first upload
+      logPhase("redo", q, recorder);
+      result = await runQuestion(q, { skipReading: true });
+    }
     uploads.push(
-      upload.catch((err) => {
+      result.upload.catch((err) => {
         view.note(`Lỗi lưu câu ${q}: ${err.message}`);
         throw err;
       }),
@@ -131,6 +154,7 @@ async function main() {
     return;
   }
   await api.finish(sessionId);
+  releaseGuard();
   recorder.close();
   window.__examState = "done";
   // noredirect=1 keeps the page (and its phase log) open; used by end-to-end tests.

@@ -1,6 +1,7 @@
 // Marker screen: build <video>.timing.json with keyboard shortcuts.
 import { api } from "./api.js";
-import { $, el, TASK_LABELS } from "./ui.js";
+import { $, el, fmtNum, TASK_LABELS } from "./ui.js";
+import { contentRect, countdownPlan, placeOverVideo } from "./video-tools.js";
 
 const examId = new URLSearchParams(location.search).get("exam");
 const video = $("#video");
@@ -13,6 +14,7 @@ const KINDS = {
 
 let structure;
 let currentQ = 1;
+let timerMask = null;
 const pending = {}; // kind -> start time
 const items = {};
 
@@ -64,6 +66,171 @@ function mark(kind, isEnd) {
   render();
 }
 
+/** P / R: the countdown printed in the video starts here (PLAN_PHASE_2 §12). */
+function markCountdown(kind) {
+  const t = round(video.currentTime);
+  const item = items[currentQ];
+  if (kind === "reading_video_start" && currentQ !== 8) {
+    message("Phím R chỉ dùng cho câu 8 (thời gian đọc tài liệu).", "warn");
+    return;
+  }
+  item[kind] = t;
+  if (kind === "prep_video_start" && item.prep_s === 0) {
+    item.prep_s = structure.questions[String(currentQ)].prep_s; // old files: switch to top-up
+  }
+  render();
+}
+
+function countdownInfo(item, kind, targetS, label) {
+  const mark = item[kind];
+  if (mark === undefined) return null;
+  const play = kind === "prep_video_start" ? item.play.slice(-1) : item.play;
+  const plan = countdownPlan(play, mark, targetS);
+  const remove = el("button", { title: "Xóa mốc", onclick: () => { delete item[kind]; render(); } }, "✕");
+  if (!plan) {
+    const where = kind === "prep_video_start" ? "đoạn đề cuối" : "một đoạn đề";
+    return el("p", { class: "warn prep-info" }, `${label} bắt đầu ở ${fmt(mark)} nhưng mốc này không nằm trong ${where}. `, remove);
+  }
+  let text;
+  if (plan.cutAt !== null) {
+    text = `Video có hơn ${fmtNum(targetS, 0)} s ${label.toLowerCase()} → app dừng video ở ${fmt(plan.cutAt)}. Kiểm tra lại mốc.`;
+  } else if (plan.topupS > 0.05) {
+    text = `Video có ${fmtNum(plan.shownS, 1)} s ${label.toLowerCase()} (chuẩn ${fmtNum(targetS, 0)} s) → app bù ${fmtNum(plan.topupS, 1)} s.`;
+  } else {
+    text = `Video có đủ ${fmtNum(targetS, 0)} s ${label.toLowerCase()} → app không bù.`;
+  }
+  return el("p", { class: plan.cutAt !== null ? "warn prep-info" : "prep-info" },
+    `${label} bắt đầu ở ${fmt(mark)}. ${text} `, remove);
+}
+
+// --- timer mask drawing -------------------------------------------------------------------
+
+function renderMask() {
+  const rect = $("#mask-rect");
+  rect.hidden = !timerMask;
+  if (timerMask) placeOverVideo(rect, video, timerMask);
+  $("#mask-status").textContent = timerMask ? "Đã có khung che đồng hồ video." : "Chưa che đồng hồ video.";
+  $("#mask-clear").hidden = !timerMask;
+}
+
+function startMaskDrawing() {
+  const layer = $("#mask-draw");
+  layer.hidden = false;
+  message("Kéo chuột vẽ khung lên chỗ đồng hồ in trong video. Bấm Esc để hủy.");
+  let origin = null;
+  const toUnit = (ev) => {
+    const box = video.getBoundingClientRect();
+    const r = contentRect(video);
+    return {
+      x: Math.min(1, Math.max(0, (ev.clientX - box.left - r.left) / r.width)),
+      y: Math.min(1, Math.max(0, (ev.clientY - box.top - r.top) / r.height)),
+    };
+  };
+  const finish = () => {
+    layer.hidden = true;
+    layer.onpointerdown = layer.onpointermove = layer.onpointerup = null;
+    document.removeEventListener("keydown", onEsc, true);
+  };
+  const onEsc = (ev) => {
+    if (ev.key === "Escape") { finish(); renderMask(); ev.stopPropagation(); }
+  };
+  document.addEventListener("keydown", onEsc, true);
+  layer.onpointerdown = (ev) => { origin = toUnit(ev); layer.setPointerCapture(ev.pointerId); };
+  layer.onpointermove = (ev) => {
+    if (!origin) return;
+    const p = toUnit(ev);
+    timerMask = { x: Math.min(origin.x, p.x), y: Math.min(origin.y, p.y), w: Math.abs(p.x - origin.x), h: Math.abs(p.y - origin.y) };
+    renderMask();
+  };
+  layer.onpointerup = () => {
+    if (timerMask && (timerMask.w < 0.01 || timerMask.h < 0.01)) timerMask = null;
+    if (timerMask) {
+      for (const k of ["x", "y", "w", "h"]) timerMask[k] = Math.round(timerMask[k] * 1000) / 1000;
+    }
+    finish();
+    renderMask();
+    message(timerMask ? "Đã vẽ khung che. Nhớ bấm Lưu." : "Khung quá nhỏ, chưa lưu.");
+  };
+}
+
+// --- video -> practice material (PLAN_PHASE_2 §10) ----------------------------------------
+
+const FRAME_QS = [3, 4, 8];
+
+async function captureFrame() {
+  if (!video.videoWidth) return message("Video chưa sẵn sàng.", "warn");
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext("2d").drawImage(video, 0, 0);
+  const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+  try {
+    const { image } = await api.saveFrame(examId, currentQ, blob);
+    items[currentQ].image = image;
+    message(`Đã chụp ảnh cho câu ${currentQ}. Nhớ bấm Lưu.`, "ok");
+    render();
+  } catch (err) {
+    message(err.message, "error");
+  }
+}
+
+/** Prompt segments holding the spoken question (same rule as exams/video_tools.py). */
+function questionSegments(item) {
+  let play = item.play.map((s) => s.slice());
+  if (item.reading_video_start !== undefined) {
+    const idx = play.findIndex(([s, e]) => s <= item.reading_video_start && item.reading_video_start < e);
+    if (idx >= 0) play = play.slice(idx + 1);
+  }
+  const last = play[play.length - 1];
+  if (item.prep_video_start !== undefined && last && last[0] <= item.prep_video_start && item.prep_video_start < last[1]) {
+    last[1] = item.prep_video_start;
+  }
+  return play.filter(([s, e]) => e - s > 0.05);
+}
+
+async function draftTranscript(kind) {
+  const item = items[currentQ];
+  const segments = kind === "sample" ? item.sample_answer : questionSegments(item);
+  if (!segments.length) return message(kind === "sample" ? "Chưa đánh dấu trả lời mẫu." : "Chưa đánh dấu đoạn đề.", "warn");
+  const key = kind === "sample" ? "sample_answer_text" : item.task === "read_aloud" ? "reference_text" : "question_text";
+  message("Đang chép lời bằng Whisper trên máy (lần đầu có thể mất vài giây để nạp model)…");
+  try {
+    const { text } = await api.transcribe(examId, segments);
+    item.text[key] = text;
+    message(`Đã chép lời vào ô ${key}. Đây là bản nháp do máy nghe: hãy đọc và sửa lại.`, "ok");
+    render();
+  } catch (err) {
+    message(err.message, "error");
+  }
+}
+
+async function exportPack() {
+  try {
+    await api.saveTiming(examId, buildTiming());
+    const res = await api.exportPack(examId);
+    message(`Đã xuất gói đề ${res.pack_id}. Gói đề có trong danh sách đề ở trang chủ.`, "ok");
+  } catch (err) {
+    $("#messages").replaceChildren(el("p", { class: "error" }, err.message), ...(err.errors || []).map((e) => el("p", { class: "error" }, `• ${e}`)));
+  }
+}
+
+function materialTools(item) {
+  const tools = [];
+  if (FRAME_QS.includes(item.q)) {
+    const what = item.q === 8 ? "ảnh tài liệu (dùng cho câu 8–10)" : "ảnh tranh";
+    tools.push(el("p", {},
+      el("button", { onclick: captureFrame }, `Chụp khung hình đang xem làm ${what}`),
+      item.image ? el("img", { class: "frame-thumb", src: api.frameUrl(examId, item.q), alt: `Ảnh câu ${item.q}` }) : null));
+  }
+  if (![3, 4].includes(item.q)) {
+    tools.push(el("button", { onclick: () => draftTranscript("prompt") }, "Chép lời đoạn đề (nháp)"));
+  }
+  if (item.sample_answer.length) {
+    tools.push(el("button", { onclick: () => draftTranscript("sample") }, "Chép lời trả lời mẫu"));
+  }
+  return el("div", { class: "actions material" }, ...tools);
+}
+
 function message(text, cls = "") {
   $("#messages").replaceChildren(el("p", { class: cls }, text));
 }
@@ -94,15 +261,25 @@ function render() {
 
   const item = items[currentQ];
   const spec = structure.questions[String(currentQ)];
-  const prepIncluded = el("input", { type: "checkbox", id: "prep-included" });
-  prepIncluded.checked = item.prep_s === 0;
-  prepIncluded.addEventListener("change", () => {
-    item.prep_s = prepIncluded.checked ? 0 : spec.prep_s;
-    render();
-  });
+  const prepLines = [];
+  if (item.prep_s === 0) {
+    prepLines.push(el("p", { class: "prep-info" },
+      "File cũ: video đã có sẵn thời gian chuẩn bị, app không đếm thêm. Bấm ",
+      el("kbd", {}, "P"), " ở lúc đồng hồ chuẩn bị trong video bắt đầu để app tự bù cho đủ giờ chuẩn."));
+  } else if (item.prep_s > 0) {
+    prepLines.push(countdownInfo(item, "prep_video_start", item.prep_s, "Chuẩn bị") ||
+      el("p", { class: "muted prep-info" },
+        `Chuẩn bị: app đếm ${spec.prep_s} s sau đoạn đề. Nếu video có đồng hồ chuẩn bị, bấm `, el("kbd", {}, "P"),
+        " ở lúc nó bắt đầu chạy."));
+  }
+  if (currentQ === 8) {
+    prepLines.push(countdownInfo(item, "reading_video_start", structure.info_reading_s, "Đọc tài liệu") ||
+      el("p", { class: "muted prep-info" }, "Đọc tài liệu (45 s): nếu video có đoạn này, bấm ", el("kbd", {}, "R"),
+        " ở lúc đồng hồ đọc tài liệu bắt đầu; đoạn đọc và đoạn câu hỏi nên là hai đoạn đề riêng."));
+  }
   const resp = el("input", { type: "number", min: "1", step: "1", value: item.resp_s });
   resp.addEventListener("change", () => { item.resp_s = Number(resp.value); });
-  const textFields = ["question_text", "reference_text", "context", "document_text"].map((key) => {
+  const textFields = ["question_text", "reference_text", "context", "document_text", "sample_answer_text"].map((key) => {
     const area = el("textarea", { rows: "2", placeholder: key });
     area.value = item.text[key] || "";
     area.addEventListener("input", () => {
@@ -115,9 +292,10 @@ function render() {
     el("h2", {}, `Câu ${currentQ}: ${TASK_LABELS[item.task]}`),
     ...Object.keys(KINDS).map((kind) => el("p", {}, el("strong", {}, `${KINDS[kind].label}: `), ...segmentChips(kind),
       item[kind].length ? null : el("span", { class: "muted" }, kind === "play" ? "chưa có (bắt buộc)" : "không có"))),
-    el("p", {}, el("label", {}, prepIncluded, ` Video đã có sẵn thời gian chuẩn bị (app không đếm thêm; chuẩn: ${spec.prep_s} s)`)),
+    ...prepLines,
     el("p", {}, "Thời gian trả lời: ", resp, ` giây (chuẩn: ${spec.resp_s} s)`),
-    el("details", {}, el("summary", {}, "Text đề (không bắt buộc, giúp chấm nội dung tốt hơn)"), ...textFields),
+    materialTools(item),
+    el("details", { open: Object.keys(item.text).length ? "" : undefined }, el("summary", {}, "Text đề (không bắt buộc, giúp chấm nội dung tốt hơn)"), ...textFields),
   );
 }
 
@@ -126,8 +304,12 @@ function buildTiming() {
     video: "",
     title: $("#exam-title").value.trim() || undefined,
     custom_timing: $("#custom").checked || undefined,
+    timer_mask: timerMask || undefined,
     items: Object.values(items).map((i) => {
       const out = { q: i.q, task: i.task, play: i.play, prep_s: i.prep_s, resp_s: i.resp_s };
+      if (i.prep_video_start !== undefined && i.prep_s > 0) out.prep_video_start = i.prep_video_start;
+      if (i.reading_video_start !== undefined && i.q === 8) out.reading_video_start = i.reading_video_start;
+      if (i.image) out.image = i.image;
       if (i.sample_answer.length) out.sample_answer = i.sample_answer;
       if (i.teacher_review.length) out.teacher_review = i.teacher_review;
       if (Object.keys(i.text).length) out.text = i.text;
@@ -181,6 +363,8 @@ function keyAction(ev) {
   if (code === "BracketRight" || PLAY_END.has(key)) return () => mark("play", true);
   if (code === "KeyA" || lower === "a") return () => mark("sample_answer", shiftKey);
   if (code === "KeyT" || lower === "t") return () => mark("teacher_review", shiftKey);
+  if (code === "KeyP" || lower === "p") return () => markCountdown("prep_video_start");
+  if (code === "KeyR" || lower === "r") return () => markCountdown("reading_video_start");
   if (code === "Space" || key === " ") return () => (video.paused ? video.play() : video.pause());
   if (key === "ArrowLeft") return () => { video.currentTime = Math.max(0, video.currentTime - 1); };
   if (key === "ArrowRight") return () => { video.currentTime += 1; };
@@ -216,6 +400,7 @@ async function main() {
     }
     $("#exam-title").value = existing.data.title || "";
     $("#custom").checked = Boolean(existing.data.custom_timing);
+    timerMask = existing.data.timer_mask || null;
     $("#preview").href = `/video-exam.html?exam=${encodeURIComponent(examId)}&preview=1`;
     $("#preview").hidden = false;
   }
@@ -223,7 +408,13 @@ async function main() {
   video.addEventListener("timeupdate", () => { $("#clock").textContent = fmt(video.currentTime); });
   document.addEventListener("keydown", onKey);
   $("#save").addEventListener("click", save);
+  $("#mask-draw-btn").addEventListener("click", startMaskDrawing);
+  $("#export").addEventListener("click", exportPack);
+  $("#mask-clear").addEventListener("click", () => { timerMask = null; renderMask(); });
+  video.addEventListener("loadedmetadata", renderMask);
+  window.addEventListener("resize", renderMask);
   render();
+  renderMask();
   window.__markerReady = true;
 }
 

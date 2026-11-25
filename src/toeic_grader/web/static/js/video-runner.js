@@ -3,8 +3,19 @@
 // during the exam. With ?preview=1 it runs the same flow without recording (marker check).
 import { api } from "./api.js";
 import { Recorder } from "./recorder.js";
-import { examView, runResponse } from "./response.js";
-import { $, bindMicIndicator, countdown, el, logPhase, requireMicCheck, TASK_LABELS } from "./ui.js";
+import { askRedo, examView, runResponse } from "./response.js";
+import { countdownPlan, placeOverVideo } from "./video-tools.js";
+import {
+  $,
+  bindMicIndicator,
+  countdown,
+  el,
+  examGuard,
+  formatSeconds,
+  logPhase,
+  requireMicCheck,
+  TASK_LABELS,
+} from "./ui.js";
 
 const params = new URLSearchParams(location.search);
 const examId = params.get("exam");
@@ -33,8 +44,8 @@ function seek(time) {
   });
 }
 
-/** Play [start, end] and pause at `end` (within about one frame). */
-async function playSegment(start, end, signal) {
+/** Play [start, end] and pause at `end` (within about one frame). `onTime(t)` sees playback. */
+async function playSegment(start, end, signal, onTime = null) {
   await seek(start);
   await video.play();
   await new Promise((resolve, reject) => {
@@ -43,10 +54,11 @@ async function playSegment(start, end, signal) {
       if (finished) return;
       finished = true;
       video.pause();
-      video.removeEventListener("timeupdate", onTime);
+      video.removeEventListener("timeupdate", onTimeUpdate);
       resolve();
     };
-    const onTime = () => {
+    const onTimeUpdate = () => {
+      if (onTime) onTime(video.currentTime);
       if (video.currentTime >= end - 0.02 || video.ended) stop();
     };
     const onFrame = (_now, meta) => {
@@ -66,13 +78,27 @@ async function playSegment(start, end, signal) {
         () => {
           finished = true;
           video.pause();
-          video.removeEventListener("timeupdate", onTime);
+          video.removeEventListener("timeupdate", onTimeUpdate);
           reject(new DOMException("aborted", "AbortError"));
         },
         { once: true },
       );
     }
   });
+}
+
+/** Cover the timer printed in the video with the app's own clock (PLAN_PHASE_2 §12). */
+function setupTimerMask(mask) {
+  const box = $("#timer-mask");
+  if (!mask || !box) return;
+  const place = () => placeOverVideo(box, video, mask);
+  box.hidden = false;
+  video.addEventListener("loadedmetadata", place);
+  window.addEventListener("resize", place);
+  place();
+  // Mirror the exam clock into the mask.
+  new MutationObserver(() => { box.textContent = view.timer.textContent; })
+    .observe(view.timer, { childList: true, characterData: true, subtree: true });
 }
 
 function showText(item) {
@@ -84,6 +110,31 @@ function showText(item) {
   textPanel.hidden = parts.length === 0;
 }
 
+/**
+ * Play a prompt segment whose countdown starts inside the video at `mark`, then complete the
+ * countdown to `targetS` with the video frozen (PLAN_PHASE_2 §12). The app's clock takes over
+ * from the mark, so the learner always gets the standard time even if the video was cut.
+ */
+async function playWithCountdown(seg, mark, targetS, phase, ctx) {
+  const { recorder, signal, q } = ctx;
+  const plan = countdownPlan([seg], mark, targetS);
+  const [start, end] = seg;
+  let started = false;
+  const begin = () => {
+    started = true;
+    view.setPhase(phase.label, phase.kind);
+    logPhase(phase.log, q, recorder, { from_video: true, plan });
+  };
+  await playSegment(start, plan.cutAt ?? end, signal, (t) => {
+    if (t < mark) return;
+    if (!started) begin();
+    view.timer.textContent = formatSeconds(targetS - (t - mark));
+  });
+  if (!started) begin();
+  logPhase(`${phase.log}_topup`, q, recorder, { topup_s: plan.topupS });
+  if (plan.topupS > 0) await countdown(plan.topupS, view.timer, signal, recorder);
+}
+
 async function runItem(item, ctx) {
   const { recorder, graceS, sessionId, signal } = ctx;
   const q = item.q;
@@ -92,13 +143,28 @@ async function runItem(item, ctx) {
   view.setPhase("Xem đề", "prompt");
   view.timer.textContent = "";
   logPhase("prompt", q, recorder);
-  for (const [start, end] of item.play) {
-    await playSegment(start, end, signal);
+  const last = item.play.length - 1;
+  let prepDone = false;
+  for (let i = 0; i <= last; i++) {
+    const seg = item.play[i];
+    const inSeg = (m) => m !== undefined && m >= seg[0] - 1e-6 && m < seg[1];
+    if (q === 8 && inSeg(item.reading_video_start)) {
+      await playWithCountdown(seg, item.reading_video_start, ctx.readingS,
+        { label: "Đọc tài liệu", kind: "prep", log: "reading" }, { recorder, signal, q });
+      view.setPhase("Xem đề", "prompt");
+      view.timer.textContent = "";
+    } else if (i === last && item.prep_s > 0 && inSeg(item.prep_video_start)) {
+      await playWithCountdown(seg, item.prep_video_start, item.prep_s,
+        { label: "Chuẩn bị", kind: "prep", log: "prep" }, { recorder, signal, q });
+      prepDone = true;
+    } else {
+      await playSegment(seg[0], seg[1], signal);
+    }
   }
-  if (item.prep_s > 0) {
+  if (item.prep_s > 0 && !prepDone) {
     view.setPhase("Chuẩn bị", "prep");
     logPhase("prep", q, recorder);
-    await countdown(item.prep_s, view.timer, signal);
+    await countdown(item.prep_s, view.timer, signal, recorder);
   }
   if (preview) {
     view.setPhase("Trả lời (xem thử, không ghi âm)", "response");
@@ -119,6 +185,8 @@ async function main() {
   video.controls = false;
   trackFrames();
   const graceS = cfg.recording.grace_s;
+  const readingS = cfg.structure.info_reading_s;
+  setupTimerMask(exam.data.timer_mask);
 
   let recorder = null;
   if (!preview) {
@@ -136,6 +204,7 @@ async function main() {
   await new Promise((resolve) => $("#start").addEventListener("click", resolve, { once: true }));
   $("#start").hidden = true;
   if (recorder) await recorder.resume();
+  const releaseGuard = preview ? () => {} : examGuard(view, recorder);
   window.__examState = "running";
 
   const sessionId = preview ? null : (await api.createSession(examId)).session_id;
@@ -150,9 +219,19 @@ async function main() {
       const onPause = () => controller.abort();
       pauseBtn.addEventListener("click", onPause, { once: true });
       try {
-        const { upload } = await runItem(item, { recorder, graceS, sessionId, signal: controller.signal });
-        uploads.push(upload);
+        const { upload, problem } = await runItem(item, { recorder, graceS, readingS, sessionId, signal: controller.signal });
         pauseBtn.removeEventListener("click", onPause);
+        if (problem && params.get("noredo") !== "1") {
+          upload.catch(() => {});
+          logPhase("redo_offer", item.q, recorder, { problem });
+          textPanel.hidden = false;
+          if (await askRedo(textPanel, item.q, problem)) {
+            await upload.catch(() => {}); // the redo overwrites the first upload
+            logPhase("redo", item.q, recorder);
+            continue;
+          }
+        }
+        uploads.push(upload);
         break;
       } catch (err) {
         pauseBtn.removeEventListener("click", onPause);
@@ -185,6 +264,7 @@ async function main() {
     return;
   }
   await api.finish(sessionId);
+  releaseGuard();
   recorder.close();
   window.__examState = "done";
   // noredirect=1 keeps the page (and its phase log) open; used by end-to-end tests.

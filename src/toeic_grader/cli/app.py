@@ -30,6 +30,8 @@ app = typer.Typer(
 )
 config_app = typer.Typer(help="Xem cấu hình.", no_args_is_help=True)
 app.add_typer(config_app, name="config")
+models_app = typer.Typer(help="Quản lý model nhận dạng giọng nói.", no_args_is_help=True)
+app.add_typer(models_app, name="models")
 
 ConfigOption = Annotated[
     Path | None,
@@ -184,6 +186,127 @@ def session_info(
             f"{item['q']:>3}  {item['expected_resp_s']:>6.1f}s  {item['duration_s']:>6.2f}s  "
             f"{diff:>+5.2f}s  {overrun:>6.1f}s  {', '.join(item['flags']) or '-'}"
         )
+
+
+@app.command()
+def analyze(
+    session_id: Annotated[str, typer.Argument(help="Mã session.")],
+    q: Annotated[int | None, typer.Option("--q", help="Chỉ phân tích một câu.")] = None,
+    config: ConfigOption = None,
+) -> None:
+    """Phân tích lại bài làm (tạo evidence/q<n>.json) và in thời gian từng bước."""
+    from toeic_grader.pipeline.evidence import StageTimer
+    from toeic_grader.pipeline.runner import AnalysisError, Analyzer
+
+    cfg = _load(config)
+    analyzer = Analyzer(cfg)
+    questions = [q] if q is not None else analyzer.recorded_questions(session_id)
+    if not questions:
+        typer.echo(f"Session {session_id} chưa có bản ghi nào (hoặc không tồn tại).", err=True)
+        raise typer.Exit(code=1)
+    totals = StageTimer()
+    failed = 0
+    typer.echo(f"Model {cfg.asr.model} ({cfg.asr.compute_type}, CPU)")
+    for qn in questions:
+        timer = StageTimer()
+        try:
+            ev = analyzer.analyze(session_id, qn, timer)
+        except (AnalysisError, Exception) as exc:  # report and continue with the next answer
+            failed += 1
+            typer.echo(f"Câu {qn:>2}: LỖI {exc}")
+            continue
+        for k, v in timer.times.items():
+            totals.times[k] = round(totals.times.get(k, 0.0) + v, 3)
+        flu = ev.get("fluency") or {}
+        steps = ", ".join(f"{k} {v:.2f}s" for k, v in timer.times.items())
+        typer.echo(
+            f"Câu {qn:>2}: {ev['status']}, {flu.get('word_count', 0)} từ, "
+            f"cờ: {', '.join(ev['flags']) or '-'} | {steps}"
+        )
+    total = sum(totals.times.values())
+    typer.echo("Tổng theo bước: " + ", ".join(f"{k} {v:.1f}s" for k, v in totals.times.items()))
+    typer.echo(f"Tổng: {total:.1f}s")
+    if failed:
+        raise typer.Exit(code=1)
+
+
+@models_app.command("download")
+def models_download(
+    model: Annotated[
+        str | None, typer.Option("--model", help="small, small.en, base hoặc base.en.")
+    ] = None,
+    config: ConfigOption = None,
+) -> None:
+    """Tải trước model Whisper về thư mục dữ liệu (chỉ tải model, không gửi dữ liệu của bạn)."""
+    from toeic_grader.pipeline.asr import MODEL_REPOS, AsrEngine
+    from toeic_grader.pipeline.runner import models_dir
+
+    cfg = _load(config)
+    name = model or cfg.asr.model
+    if name not in MODEL_REPOS:
+        typer.echo(f"Model không hợp lệ: {name}. Chọn một trong {', '.join(MODEL_REPOS)}", err=True)
+        raise typer.Exit(code=2)
+    target = models_dir(cfg)
+    typer.echo(f"Đang tải {MODEL_REPOS[name]} về {target} ...")
+    engine = AsrEngine(cfg.asr.model_copy(update={"model": name}), target, 0)
+    engine.download()
+    engine.unload()
+    size = sum(p.stat().st_size for p in target.rglob("*") if p.is_file())
+    typer.echo(f"Xong. Thư mục model hiện chiếm {size / 1e6:.0f} MB.")
+
+
+@app.command("asr-eval")
+def asr_eval(
+    folder: Annotated[Path, typer.Argument(help="Thư mục chứa các cặp x.wav + x.txt.")],
+    models: Annotated[
+        str, typer.Option("--models", help="Danh sách model, cách nhau bằng dấu phẩy.")
+    ] = "small,small.en",
+    config: ConfigOption = None,
+) -> None:
+    """Đo WER trên giọng của bạn để chọn model (PLAN_PHASE_2 mục 8)."""
+    from toeic_grader.pipeline.asr_eval import (
+        bootstrap_ci,
+        corpus_wer,
+        evaluate_model,
+        find_utterances,
+    )
+    from toeic_grader.pipeline.runner import models_dir
+
+    cfg = _load(config)
+    utts = find_utterances(folder)
+    if not utts:
+        typer.echo(f"Không có cặp .wav + .txt nào trong {folder}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(
+        f"{len(utts)} đoạn: "
+        + ", ".join(
+            f"phần {p}: {sum(u.part == p for u in utts)}" for p in sorted({u.part for u in utts})
+        )
+    )
+
+    def pct(v: float | None) -> str:
+        return "—" if v is None else f"{v * 100:.1f}%"
+
+    for name in [m.strip() for m in models.split(",") if m.strip()]:
+        rep = evaluate_model(cfg, name, utts, models_dir(cfg))
+        scored = [r for r in rep.results if r.part != "C"]
+        ci = bootstrap_ci(scored)
+        ci_txt = f" (95% CI {pct(ci[0])}–{pct(ci[1])})" if ci else ""
+        typer.echo("")
+        typer.echo(f"== {name}: nạp {rep.load_s:.1f}s, hệ số thời gian thực {rep.rtf:.2f}")
+        typer.echo(f"WER tổng (trừ phần C): {pct(corpus_wer(scored))}{ci_txt}")
+        for part in sorted({r.part for r in scored}):
+            typer.echo(f"  phần {part}: {pct(corpus_wer([r for r in scored if r.part == part]))}")
+        ref_f = sum(r.ref_fillers for r in scored)
+        if ref_f:
+            kept = min(ref_f, sum(r.hyp_fillers for r in scored))
+            typer.echo(f"  giữ được từ đệm: {kept}/{ref_f}")
+        for r in rep.results:
+            if r.part == "C":
+                typer.echo(
+                    f"  {r.name}: ngôn ngữ {r.language or '?'} ({r.language_probability}), "
+                    f"cờ non_english_suspected = {r.non_english}"
+                )
 
 
 @config_app.command("show")

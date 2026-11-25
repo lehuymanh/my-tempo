@@ -25,6 +25,25 @@ function playSegments(title, segments) {
 const FLAG_LABELS = {
   duration_mismatch: "Thời lượng lệch quá 0,2 s",
   overrun: "Nói quá giờ",
+  no_speech: "Không nghe thấy tiếng nói",
+  too_quiet: "Tiếng quá nhỏ",
+  clipping: "Tiếng bị rè (quá to)",
+  noisy: "Nhiều tiếng ồn",
+  capture_glitch: "Bản ghi bị giật (trình duyệt rớt âm thanh)",
+  beep_tail_trimmed: "Đã cắt đuôi tiếng bíp",
+  non_english_suspected: "Có thể không nói tiếng Anh",
+  possible_monotone: "Giọng có thể đều đều",
+  timer_lag: "Trình duyệt thu thiếu âm thanh (máy bận)",
+  tab_hidden: "Cửa sổ thi bị ẩn khi đang ghi",
+};
+// Shown as information, not as a warning.
+const INFO_FLAGS = new Set(["beep_tail_trimmed"]);
+
+const ANALYSIS_LABELS = {
+  pending: "Chưa ghi",
+  recorded: "Đang chờ phân tích",
+  analyzed: "Đã phân tích",
+  failed: "Phân tích lỗi",
 };
 
 function minutesSeconds(total) {
@@ -47,8 +66,50 @@ function renderSummary(session) {
       el("span", { class: "num" }, `Đã ghi ${recorded.length}/11 câu`),
       el("span", { class: "num" }, `Thời gian trả lời ${minutesSeconds(spoken)}`),
       el("span", { class: "num" }, overruns ? `Nói quá giờ ở ${overruns} câu` : "Không câu nào nói quá giờ")),
-    el("p", { class: "notice" }, "Chưa chấm điểm. Bước chấm sẽ có ở các giai đoạn sau; bản ghi âm được giữ lại để chấm khi đó."),
+    el("p", { class: "notice" }, "Chưa chấm điểm. Máy đã (hoặc đang) đo các chỉ số bên dưới; bước chấm bằng Claude sẽ có ở các giai đoạn sau."),
   );
+}
+
+let analysis = {};
+let queue = { queued: [], running: null };
+
+function metric(label, value) {
+  return value === null || value === undefined ? null : el("span", { class: "num" }, `${label} ${value}`);
+}
+
+function renderAnalysis(s) {
+  const parts = [
+    metric("Bắt đầu nói sau", s.response_latency_s !== null ? `${fmtNum(s.response_latency_s, 1)} s` : null),
+    metric("Tốc độ", s.speech_rate_wpm !== null ? `${Math.round(s.speech_rate_wpm)} từ/phút` : null),
+    metric("Ngừng ≥ 1 s:", s.long_pause_count),
+    metric("Từ đệm (ít nhất):", s.filled_pauses),
+    metric("Khớp đề", s.match_rate !== null && s.match_rate !== undefined ? `${Math.round(s.match_rate * 100)}%` : null),
+    metric("Thông tin đúng", s.facts_total ? `${s.facts_found}/${s.facts_total}` : null),
+  ].filter(Boolean);
+  return el("details", { class: "analysis" },
+    el("summary", {}, s.transcript ? `Máy nghe được: “${s.transcript.slice(0, 90)}${s.transcript.length > 90 ? "…" : ""}”` : "Chỉ số đo được"),
+    s.transcript ? el("p", { class: "transcript" }, s.transcript) : null,
+    el("div", { class: "facts" }, ...parts),
+    el("p", { class: "muted small" }, "Các ngưỡng là tạm thời, chưa hiệu chỉnh với điểm giám khảo. Transcript do máy nghe nên có thể sai."));
+}
+
+async function rerun(qn) {
+  await api.analyze(sessionId, qn);
+  refresh();
+}
+
+let ctx = null;
+let pollTimer = null;
+
+async function refresh() {
+  const [session, an] = await Promise.all([api.session(sessionId), api.analysis(sessionId)]);
+  analysis = Object.fromEntries(an.items.map((i) => [i.q, i]));
+  queue = an.queue;
+  renderSummary(session);
+  $("#items").replaceChildren(...session.items.map((item) => renderItem(item, ctx)));
+  const busy = queue.running !== null || queue.queued.length > 0;
+  clearTimeout(pollTimer);
+  if (busy) pollTimer = setTimeout(refresh, 3000);
 }
 
 function renderItem(item, { isVideo, done, timing }) {
@@ -65,9 +126,22 @@ function renderItem(item, { isVideo, done, timing }) {
   for (const f of item.flags) {
     const label = FLAG_LABELS[f] || f;
     const text = f === "overrun" && item.overrun_s ? `${label} khoảng ${fmtNum(item.overrun_s, 1)} s` : label;
-    facts.push(el("span", { class: f === "overrun" ? "badge rec" : "badge warn" }, text));
+    const cls = f === "overrun" ? "badge rec" : INFO_FLAGS.has(f) ? "badge" : "badge warn";
+    facts.push(el("span", { class: cls }, text));
+  }
+  if (item.has_audio) {
+    const a = analysis[item.q] || {};
+    const queued = queue.running === item.q ? "Đang phân tích…" : null;
+    facts.push(el("span", { class: a.status === "failed" ? "badge rec" : "badge" },
+      queued || ANALYSIS_LABELS[a.status] || a.status || ""));
   }
   if (facts.length) body.push(el("div", { class: "facts" }, ...facts));
+  const a = analysis[item.q];
+  if (a && a.summary) body.push(renderAnalysis(a.summary));
+  if (a && a.status === "failed") {
+    body.push(el("p", { class: "error small" }, a.error || "Lỗi không rõ"),
+      el("div", { class: "actions" }, el("button", { onclick: () => rerun(item.q) }, "Phân tích lại")));
+  }
   if (item.has_tail && item.flags.includes("overrun")) {
     body.push(el("details", {},
       el("summary", {}, "Nghe phần nói sau khi hết giờ (không chấm)"),
@@ -75,6 +149,10 @@ function renderItem(item, { isVideo, done, timing }) {
   }
   if (isVideo && done) {
     const t = timing[item.q] || {};
+    if (t.text && t.text.sample_answer_text) {
+      body.push(el("details", {}, el("summary", {}, "Lời trả lời mẫu (bản chép lời)"),
+        el("p", { class: "sample-text" }, t.text.sample_answer_text)));
+    }
     const buttons = [];
     if (t.sample_answer && t.sample_answer.length) {
       buttons.push(el("button", { onclick: () => playSegments(`Câu ${item.q}: trả lời mẫu`, t.sample_answer) }, "Xem trả lời mẫu"));
@@ -96,8 +174,8 @@ async function main() {
   const isVideo = snapshot.kind === "video";
   if (isVideo) player.src = api.videoUrl(snapshot.exam_id);
   const timing = isVideo ? Object.fromEntries(snapshot.data.items.map((i) => [i.q, i])) : {};
-  const ctx = { isVideo, done: Boolean(session.completed_at), timing };
-  $("#items").replaceChildren(...session.items.map((item) => renderItem(item, ctx)));
+  ctx = { isVideo, done: Boolean(session.completed_at), timing };
+  await refresh();
 }
 
 main().catch((err) => $("#summary").replaceChildren(el("p", { class: "error" }, err.message)));

@@ -34,6 +34,15 @@ export const api = {
   videoUrl: (id) => `/api/exam/video?${q({ id })}`,
   timing: (id) => request("GET", `/api/exam/timing?${q({ id })}`),
   saveTiming: (id, data) => request("PUT", `/api/exam/timing?${q({ id })}`, data),
+  saveFrame: async (id, qn, blob) => {
+    const res = await fetch(`/api/exam/frame?${q({ id, q: qn })}`, { method: "POST", body: blob, headers: { "Content-Type": "image/png" } });
+    const data = await res.json();
+    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${res.status}`);
+    return data;
+  },
+  frameUrl: (id, qn) => `/api/exam/frame?${q({ id, q: qn })}&t=${Date.now()}`,
+  transcribe: (id, segments) => request("POST", `/api/exam/transcribe?${q({ id })}`, { segments }),
+  exportPack: (id) => request("POST", `/api/exam/export?${q({ id })}`),
   sessions: () => request("GET", "/api/sessions"),
   session: (sid) => request("GET", `/api/sessions/${encodeURIComponent(sid)}`),
   sessionExam: (sid) => request("GET", `/api/sessions/${encodeURIComponent(sid)}/exam`),
@@ -48,5 +57,8 @@ export const api = {
   finish: (sid) => request("POST", `/api/sessions/${encodeURIComponent(sid)}/finish`),
   audioUrl: (sid, qn, tail = false) =>
     `/api/sessions/${encodeURIComponent(sid)}/audio/${qn}${tail ? "?tail=true" : ""}`,
+  analysis: (sid) => request("GET", `/api/sessions/${encodeURIComponent(sid)}/analysis`),
+  analyze: (sid, qn) =>
+    request("POST", `/api/sessions/${encodeURIComponent(sid)}/analyze${qn ? `?q=${qn}` : ""}`),
   deleteSession: (sid) => request("DELETE", `/api/sessions/${encodeURIComponent(sid)}`),
 };

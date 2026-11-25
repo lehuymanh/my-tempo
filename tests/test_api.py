@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from helpers import copy_sample_pack, standard_timing, wav_bytes
+from helpers import copy_sample_pack, fake_transcriber, standard_timing, wav_bytes
 from toeic_grader.config import AppConfig, PathsConfig
 from toeic_grader.web.server import create_app
 
@@ -23,7 +23,7 @@ def config(tmp_path: Path) -> AppConfig:
 
 @pytest.fixture
 def client(config: AppConfig) -> TestClient:
-    return TestClient(create_app(config), base_url=BASE, headers=ORIGIN)
+    return TestClient(create_app(config, fake_transcriber()), base_url=BASE, headers=ORIGIN)
 
 
 def _session(client: TestClient) -> str:
@@ -79,7 +79,8 @@ def test_full_session_flow(client: TestClient, config: AppConfig):
         assert res.json()["flags"] == []
     detail = client.get(f"/api/sessions/{sid}").json()
     assert detail["mode"] == "pack" and detail["status"] == "recorded"
-    assert all(i["status"] == "recorded" for i in detail["items"])
+    # Analysis runs in the background, so the status may already be "analyzed".
+    assert all(i["has_audio"] for i in detail["items"])
     assert client.post(f"/api/sessions/{sid}/finish").json() == {"finished": True}
     audio = client.get(f"/api/sessions/{sid}/audio/3")
     assert audio.status_code == 200 and audio.content[:4] == b"RIFF"
@@ -144,6 +145,8 @@ def test_delete_session_removes_files(client: TestClient, config: AppConfig):
     assert folder.is_dir()
     assert client.delete(f"/api/sessions/{sid}").json() == {"deleted": True}
     assert not folder.exists()
+    assert client.app.state.analysis.wait_idle(30)
+    assert not folder.exists(), "analysis must not recreate a deleted session"
     assert client.get(f"/api/sessions/{sid}").status_code == 404
     assert client.delete(f"/api/sessions/{sid}").status_code == 404
 
@@ -183,3 +186,57 @@ def test_video_range_requests(client: TestClient, config: AppConfig):
     )
     assert res.status_code == 206
     assert res.content == bytes(range(10))
+
+
+def _voice_wav(seconds: float) -> bytes:
+    import numpy as np
+
+    from audio_synth import silence, to_wav_bytes, voice_like
+
+    return to_wav_bytes(np.concatenate([silence(1.0), voice_like(seconds - 2.0), silence(1.0)]))
+
+
+def test_upload_triggers_background_analysis(client: TestClient, config: AppConfig):
+    sid = _session(client)
+    files = {"main": ("main.wav", _voice_wav(15), "audio/wav")}
+    assert client.post(f"/api/sessions/{sid}/items/5", files=files).status_code == 200
+    assert client.app.state.analysis.wait_idle(30)
+    body = client.get(f"/api/sessions/{sid}/analysis").json()
+    q5 = next(i for i in body["items"] if i["q"] == 5)
+    assert q5["status"] == "analyzed", q5
+    assert q5["summary"]["transcript"] == "I think the answer is yes."
+    assert q5["summary"]["speech_rate_wpm"] > 0
+    ev = client.get(f"/api/sessions/{sid}/evidence/5").json()
+    assert ev["q"] == 5 and ev["tools"]["device"] == "cpu"
+    assert (config.paths.data_dir / "sessions" / sid / "evidence" / "q5.json").is_file()
+    # Re-run on request
+    assert client.post(f"/api/sessions/{sid}/analyze", params={"q": 5}).json() == {"queued": [5]}
+    assert client.app.state.analysis.wait_idle(30)
+    # Nothing recorded for q6 yet
+    assert client.get(f"/api/sessions/{sid}/evidence/6").status_code == 404
+    assert client.post(f"/api/sessions/{sid}/analyze", params={"q": 6}).status_code == 400
+
+
+def test_failed_analysis_is_reported(config: AppConfig):
+    def broken(audio):
+        raise RuntimeError("boom")
+
+    client = TestClient(create_app(config, broken), base_url=BASE, headers=ORIGIN)
+    sid = _session(client)
+    files = {"main": ("main.wav", _voice_wav(15), "audio/wav")}
+    client.post(f"/api/sessions/{sid}/items/6", files=files)
+    assert client.app.state.analysis.wait_idle(30)
+    q6 = next(i for i in client.get(f"/api/sessions/{sid}/analysis").json()["items"] if i["q"] == 6)
+    assert q6["status"] == "failed" and "boom" in q6["error"]
+
+
+def test_client_diagnostics_become_flags(client: TestClient):
+    sid = _session(client)
+    files = {"main": ("main.wav", wav_bytes(15, noise=0.002), "audio/wav")}
+    meta = {"shortfall_s": 0.6, "hidden_ms": 1200}
+    res = client.post(f"/api/sessions/{sid}/items/5", files=files, data={"meta": json.dumps(meta)})
+    assert set(res.json()["flags"]) == {"timer_lag", "tab_hidden"}
+    files = {"main": ("main.wav", wav_bytes(15, noise=0.002), "audio/wav")}
+    meta = {"shortfall_s": 0.05, "hidden_ms": 0}
+    res = client.post(f"/api/sessions/{sid}/items/6", files=files, data={"meta": json.dumps(meta)})
+    assert res.json()["flags"] == []

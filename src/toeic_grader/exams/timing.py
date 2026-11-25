@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from toeic_grader.exams.common import ExamError, ValidationReport, read_json, schema_errors
-from toeic_grader.exams.timings import QUESTIONS, STANDARD
+from toeic_grader.exams.timings import INFO_READING_S, QUESTIONS, STANDARD
 
 TIMING_SUFFIX = ".timing.json"
 VIDEO_SUFFIXES = (".mp4", ".webm", ".m4v")
@@ -42,6 +42,32 @@ class VideoExam:
             if item["q"] == q:
                 return dict(item)
         raise KeyError(q)
+
+
+@dataclass(frozen=True)
+class CountdownPlan:
+    """How a countdown that starts inside the video is completed (PLAN_PHASE_2 §12).
+
+    The video shows `shown_s` seconds of countdown (from the mark to the end of its segment).
+    If that is shorter than the standard, the app freezes the video and counts `topup_s` more;
+    if longer, the segment is cut at `cut_at` so the total is exactly the standard.
+    """
+
+    segment: int
+    shown_s: float
+    topup_s: float
+    cut_at: float | None
+
+
+def countdown_plan(play: list[list[float]], mark: float, target_s: float) -> CountdownPlan | None:
+    """None if `mark` lies in no prompt segment."""
+    for idx, (start, end) in enumerate(play):
+        if start - 1e-6 <= mark < end:
+            shown = end - mark
+            if shown > target_s:
+                return CountdownPlan(idx, round(target_s, 3), 0.0, round(mark + target_s, 3))
+            return CountdownPlan(idx, round(shown, 3), round(target_s - shown, 3), None)
+    return None
 
 
 def timing_path_for(video: Path) -> Path:
@@ -102,6 +128,12 @@ def validate_timing_data(
             message = f"resp_s = {item['resp_s']} khác chuẩn TOEIC ({spec.resp_s} s)"
             _custom_or_error(report, where, message, custom)
 
+        _check_countdown_marks(item, spec.prep_s, report, where)
+        if "image" in item:
+            image = video_dir / item["image"]
+            if not image.resolve().is_relative_to(video_dir.resolve()) or not image.is_file():
+                report.error(where, f"không tìm thấy ảnh {item['image']}")
+
         for kind in ("play", "sample_answer", "teacher_review"):
             for seg_idx, (start, end) in enumerate(item.get(kind, [])):
                 seg_where = f"{where}/{kind}[{seg_idx}]"
@@ -128,6 +160,41 @@ def validate_timing_data(
         for skip_where, (ss, se) in skip_segments:
             if ps < se - 1e-6 and ss < pe - 1e-6:
                 report.error(play_where, f"chồng lên {skip_where}; đoạn đề không được chứa đáp án")
+
+
+def _check_countdown_marks(
+    item: dict[str, Any], standard_prep_s: float, report: ValidationReport, where: str
+) -> None:
+    play = item["play"]
+    if "prep_video_start" in item:
+        mark = item["prep_video_start"]
+        if item["prep_s"] == 0:
+            report.error(
+                where, "có prep_video_start thì prep_s phải là thời gian chuẩn, không phải 0"
+            )
+        plan = countdown_plan(play, mark, item["prep_s"] or standard_prep_s)
+        if plan is None or plan.segment != len(play) - 1:
+            report.error(where, f"prep_video_start ({mark}) phải nằm trong đoạn đề cuối của câu")
+        elif plan.cut_at is not None:
+            report.warn(
+                where,
+                f"đồng hồ chuẩn bị trong video dài hơn chuẩn; app sẽ dừng video ở {plan.cut_at} s",
+            )
+    if "reading_video_start" in item:
+        mark = item["reading_video_start"]
+        if item["q"] != 8:
+            report.error(where, "reading_video_start chỉ dùng cho câu 8 (thời gian đọc tài liệu)")
+            return
+        plan = countdown_plan(play, mark, INFO_READING_S)
+        if plan is None:
+            report.error(where, f"reading_video_start ({mark}) phải nằm trong một đoạn đề")
+        elif "prep_video_start" in item and plan.segment == len(play) - 1:
+            report.error(where, "đọc tài liệu và chuẩn bị phải nằm ở hai đoạn đề khác nhau")
+        elif plan.cut_at is not None:
+            report.warn(
+                where,
+                f"thời gian đọc tài liệu trong video dài hơn 45 s; app sẽ dừng ở {plan.cut_at} s",
+            )
 
 
 def _custom_or_error(report: ValidationReport, where: str, message: str, custom: bool) -> None:

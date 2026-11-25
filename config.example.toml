@@ -15,9 +15,48 @@ host = "127.0.0.1"
 port = 8765
 
 [asr]
-# Giá trị giữ chỗ. Chọn "small" hay "small.en" sẽ quyết định ở Giai đoạn 2 sau khi đo WER.
+# "small" (đa ngôn ngữ, mặc định) hoặc "small.en". Sẽ chốt sau khi đo WER trên giọng bạn
+# (uv run toeic-app asr-eval <thư mục>). Chỉ chạy trên CPU, INT8.
 model = "small"
 compute_type = "int8"
+# 0 = số nhân CPU trừ 2 (chừa chỗ cho trình duyệt đang ghi âm).
+cpu_threads = 0
+beam_size = 5
+# Từ có xác suất dưới mức này được liệt kê là "nghe kém tin cậy".
+low_conf_p = 0.5
+# Thư mục model. Mặc định: <data_dir>/models.
+# models_dir = "~/toeic-data/models"
+
+[pipeline]
+# "immediate": phân tích từng câu ngay sau khi ghi xong (mặc định).
+# "after_submit": chỉ phân tích sau khi nộp bài (máy yếu, hoặc quạt kêu to khi đang thi).
+run = "immediate"
+# Giải phóng model ASR khỏi RAM sau từng này giây không dùng.
+unload_after_idle_s = 300
+# Chạy ở mức ưu tiên thấp để không giành CPU của trình duyệt.
+low_priority = true
+
+[signal]
+# Ngưỡng tạm, chưa hiệu chỉnh.
+too_quiet_dbfs = -45.0
+clipping_ratio = 0.001
+noisy_snr_db = 15.0
+min_speech_s = 1.0
+highpass_hz = 80.0
+beep_search_s = 0.5
+
+[vad]
+aggressiveness = 2   # 0-3, càng cao càng "gắt"
+frame_ms = 30
+min_speech_ms = 120
+min_silence_ms = 150
+
+[intonation]
+fmin_hz = 65.0
+fmax_hz = 400.0
+monotone_range_st = 3.0
+slope_level_st_per_s = 2.0
+read_aloud_break_s = 0.15
 
 [fluency]
 # Ngưỡng tạm, chưa hiệu chỉnh (giây).
@@ -34,5 +73,6 @@ max_parallel_requests = 3
 # Sau khi hết giờ trả lời, app ghi thêm grace_s giây vào một file riêng để phát hiện nói quá giờ.
 # File chính vẫn dừng đúng lúc hết giờ như thi thật. Phần ghi thêm không được chấm.
 grace_s = 2.0
-# Nói quá giờ ngắn hơn mức này thì bỏ qua (ước lượng thô theo năng lượng, chưa phải VAD).
+# Nói quá giờ ngắn hơn mức này thì bỏ qua. Lúc upload là ước lượng thô theo năng lượng;
+# bước phân tích tính lại bằng VAD.
 overrun_min_s = 0.3

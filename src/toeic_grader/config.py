@@ -49,15 +49,61 @@ class ServerConfig(_Section):
 
 
 class AsrConfig(_Section):
-    # Placeholder. Choosing small vs small.en is a SPEC §14.1 decision taken in Phase 2.
-    model: str = "small"
+    # "small" for now; small vs small.en is decided after the WER check (PLAN_PHASE_2 §8).
+    model: Literal["small", "small.en", "base", "base.en"] = "small"
     compute_type: Literal["int8"] = "int8"
+    # CPU only (SPEC §13 Phase 2): any other device is rejected by the Literal.
+    device: Literal["cpu"] = "cpu"
+    # 0 = number of cores minus 2 (leave room for the browser that is recording).
+    cpu_threads: int = Field(default=0, ge=0, le=64)
+    beam_size: int = Field(default=5, ge=1, le=10)
+    low_conf_p: float = Field(default=0.5, gt=0, lt=1)
+    initial_prompt: str = "Um, uh, er, hmm... I mean, like, you know."
+    # Model files: default <data_dir>/models.
+    models_dir: Path | None = None
 
 
 class FluencyConfig(_Section):
     # Provisional, uncalibrated thresholds (SPEC §7.4).
     run_pause_s: float = Field(default=0.25, gt=0)
     long_pause_s: float = Field(default=1.0, gt=0)
+
+
+class SignalConfig(_Section):
+    # Provisional, uncalibrated thresholds (SPEC §7.1).
+    too_quiet_dbfs: float = -45.0
+    clipping_ratio: float = Field(default=0.001, ge=0, le=1)
+    noisy_snr_db: float = 15.0
+    min_speech_s: float = Field(default=1.0, ge=0)
+    highpass_hz: float = Field(default=80.0, ge=0, le=300)
+    # Look for a leaked beep tail in the first beep_search_s seconds (PLAN_PHASE_2 §2.0).
+    beep_search_s: float = Field(default=0.5, ge=0, le=2)
+
+
+class VadConfig(_Section):
+    aggressiveness: int = Field(default=2, ge=0, le=3)
+    frame_ms: Literal[10, 20, 30] = 30
+    min_speech_ms: int = Field(default=120, ge=0)
+    min_silence_ms: int = Field(default=150, ge=0)
+
+
+class IntonationConfig(_Section):
+    fmin_hz: float = Field(default=65.0, gt=20)
+    fmax_hz: float = Field(default=400.0, gt=50)
+    hop_ms: float = Field(default=10.0, gt=1)
+    resolution: float = Field(default=0.1, gt=0, le=1)
+    final_window_ms: float = Field(default=300.0, gt=50)
+    monotone_range_st: float = Field(default=3.0, gt=0)
+    slope_level_st_per_s: float = Field(default=2.0, gt=0)
+    read_aloud_break_s: float = Field(default=0.15, gt=0)
+
+
+class PipelineConfig(_Section):
+    # "immediate": analyse each answer right after upload (SPEC §4 default).
+    # "after_submit": wait until the exam is submitted (slow machines, noisy fans).
+    run: Literal["immediate", "after_submit"] = "immediate"
+    unload_after_idle_s: float = Field(default=300.0, ge=0)
+    low_priority: bool = True
 
 
 class RecordingConfig(_Section):
@@ -79,6 +125,10 @@ class AppConfig(_Section):
     server: ServerConfig = Field(default_factory=ServerConfig)
     asr: AsrConfig = Field(default_factory=AsrConfig)
     fluency: FluencyConfig = Field(default_factory=FluencyConfig)
+    signal: SignalConfig = Field(default_factory=SignalConfig)
+    vad: VadConfig = Field(default_factory=VadConfig)
+    intonation: IntonationConfig = Field(default_factory=IntonationConfig)
+    pipeline: PipelineConfig = Field(default_factory=PipelineConfig)
     recording: RecordingConfig = Field(default_factory=RecordingConfig)
     grading: GradingConfig = Field(default_factory=GradingConfig)
 

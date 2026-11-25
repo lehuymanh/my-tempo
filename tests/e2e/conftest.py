@@ -123,4 +123,12 @@ def page(browser):
 
 
 def ffmpeg_ok() -> bool:
-    return shutil.which("ffmpeg") is not None
+    """The test video can be built with the ffmpeg command or with PyAV."""
+    if shutil.which("ffmpeg") is not None:
+        return True
+    try:
+        import av
+
+        return "libvpx-vp9" in av.codecs_available
+    except ImportError:
+        return False

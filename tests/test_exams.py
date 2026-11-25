@@ -230,3 +230,54 @@ def test_registry_discovers_packs_and_videos(tmp_path: Path):
     assert entries["video:videos/b.mp4"].ready
     with pytest.raises(KeyError):
         registry.find(exams, "pack:../etc")
+
+
+# --- countdown top-up for truncated sample videos (PLAN_PHASE_2 §12) -------------------
+
+
+def test_countdown_plan_topup_exact_cut_none():
+    from toeic_grader.exams.timing import countdown_plan
+
+    play = [[10.0, 20.0], [30.0, 50.0]]
+    short = countdown_plan(play, 30.0, 45)  # video shows 20 s of a 45 s countdown
+    assert (short.segment, short.shown_s, short.topup_s, short.cut_at) == (1, 20.0, 25.0, None)
+    exact = countdown_plan(play, 5.0 + 0, 45)
+    assert exact is None  # not inside any prompt segment
+    full = countdown_plan([[0.0, 45.0]], 0.0, 45)
+    assert (full.topup_s, full.cut_at) == (0.0, None)
+    long = countdown_plan([[0.0, 60.0]], 5.0, 45)
+    assert (long.shown_s, long.topup_s, long.cut_at) == (45, 0.0, 50.0)
+
+
+def test_prep_video_start_validation(video_dir: Path):
+    data = standard_timing("de.mp4")
+    item = data["items"][2]  # q3, play [[x, x+SEG]]
+    start, end = item["play"][0]
+    item["prep_s"] = 45
+    item["prep_video_start"] = (start + end) / 2
+    assert _timing_report(video_dir, data).ok
+    item["prep_video_start"] = end + 0.5
+    assert any("prep_video_start" in e for e in _timing_report(video_dir, data).errors)
+    item["prep_video_start"] = start
+    item["prep_s"] = 0
+    assert any("prep_s" in e for e in _timing_report(video_dir, data).errors)
+
+
+def test_reading_video_start_only_for_q8(video_dir: Path):
+    data = standard_timing("de.mp4")
+    q8 = data["items"][7]
+    s8, e8 = q8["play"][0]
+    q8["play"] = [[s8, s8 + 0.5], [s8 + 0.6, e8]]
+    q8["reading_video_start"] = s8 + 0.1
+    assert _timing_report(video_dir, data).ok
+    q5 = data["items"][4]
+    q5["reading_video_start"] = q5["play"][0][0]
+    assert any("câu 8" in e for e in _timing_report(video_dir, data).errors)
+
+
+def test_timer_mask_schema(video_dir: Path):
+    data = standard_timing("de.mp4")
+    data["timer_mask"] = {"x": 0.8, "y": 0.02, "w": 0.15, "h": 0.08}
+    assert _timing_report(video_dir, data).ok
+    data["timer_mask"]["w"] = 1.5
+    assert not _timing_report(video_dir, data).ok

@@ -10,7 +10,11 @@
 <main style="max-width:1300px">
   <div class="marker-layout">
     <div>
-      <video id="video" controls preload="auto"></video>
+      <div class="marker-video">
+        <video id="video" controls preload="auto"></video>
+        <div id="mask-draw" class="mask-draw" hidden></div>
+        <div id="mask-rect" class="mask-rect" hidden></div>
+      </div>
       <div class="toolbar">
         <span class="clock" id="clock">0:00.0</span>
         <span>Đang đánh dấu <strong id="current-q">câu 1</strong></span>
@@ -24,6 +28,9 @@
         <p><kbd>A</kbd> bắt đầu, <kbd>Shift</kbd>+<kbd>A</kbd> kết thúc <strong>trả lời mẫu</strong> ·
            <kbd>T</kbd> bắt đầu, <kbd>Shift</kbd>+<kbd>T</kbd> kết thúc <strong>giáo viên chữa</strong>.
            Hai phần này bị bỏ qua khi thi, chỉ để xem lại sau khi nộp bài.</p>
+        <p><kbd>P</kbd>: lúc <strong>đồng hồ chuẩn bị</strong> trong video bắt đầu chạy (nằm trong đoạn đề cuối) ·
+           <kbd>R</kbd> (câu 8): lúc <strong>đồng hồ đọc tài liệu</strong> bắt đầu. Video bị cắt bớt thời gian thì
+           app tự bù cho đủ giờ chuẩn.</p>
         <p class="muted">Phần nào không phải đoạn đề đều bị bỏ qua khi thi, kể cả khi bạn không đánh dấu A/T.
            Nên tắt bộ gõ tiếng Việt (Unikey/EVKey: chữ E) khi dùng phím tắt.</p>
       </section>
@@ -36,9 +43,13 @@
       <section class="card">
         <p><label><input type="checkbox" id="custom">Đề luyện thời gian tùy chỉnh (không đúng chuẩn TOEIC)</label></p>
         <p><input id="exam-title" placeholder="Tên đề" aria-label="Tên đề" style="width:100%"></p>
+        <p class="small"><span id="mask-status" class="muted"></span>
+          <button id="mask-draw-btn">Vẽ khung che đồng hồ video</button>
+          <button id="mask-clear" hidden>Xóa khung</button></p>
         <div class="actions">
           <button id="save" class="primary">Lưu file mốc</button>
           <a id="preview" class="button" hidden>Xem thử bản đã cắt</a>
+          <button id="export" title="Tạo gói đề (manifest.json, ảnh, file tiếng câu hỏi) để luyện lại không cần video">Xuất thành gói đề</button>
         </div>
         <div id="messages" aria-live="polite"></div>
       </section>

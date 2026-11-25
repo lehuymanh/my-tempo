@@ -18,6 +18,18 @@ def isolated_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return data_dir
 
 
+@pytest.fixture(autouse=True)
+def no_model_download(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unit tests never load or download Whisper; only tests marked `asr` may."""
+    if request.node.get_closest_marker("asr"):
+        return
+
+    def refuse(self: object, local_only: bool = False) -> None:
+        raise RuntimeError("loading the ASR model is disabled in unit tests")
+
+    monkeypatch.setattr("toeic_grader.pipeline.asr.AsrEngine._load", refuse)
+
+
 @pytest.fixture
 def db(tmp_path: Path) -> Iterator[sqlite3.Connection]:
     conn = connect(tmp_path / "test.sqlite3")

@@ -7,6 +7,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 
 from toeic_grader.config import AppConfig
 from toeic_grader.exams import registry
@@ -14,6 +15,7 @@ from toeic_grader.exams.common import ExamError, ValidationReport
 from toeic_grader.exams.manifest import TestPack
 from toeic_grader.exams.timing import VideoExam, timing_path_for, validate_timing_data
 from toeic_grader.exams.timings import as_public_dict
+from toeic_grader.pipeline.runner import AnalysisQueue
 from toeic_grader.sessions import SessionError, SessionNotFound, SessionStore
 
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # 60 s of 16 kHz 16-bit mono is ~1.9 MB
@@ -29,6 +31,11 @@ def _config(request: Request) -> AppConfig:
 def _store(request: Request) -> SessionStore:
     store: SessionStore = request.app.state.store
     return store
+
+
+def _analysis(request: Request) -> AnalysisQueue:
+    analysis: AnalysisQueue = request.app.state.analysis
+    return analysis
 
 
 def _entry(request: Request, exam_id: str) -> registry.ExamEntry:
@@ -138,6 +145,84 @@ async def save_timing(request: Request, id: Annotated[str, Query()]) -> dict[str
     return {"saved": True, "warnings": report.warnings}
 
 
+# --- video -> practice material (PLAN_PHASE_2 §10) ------------------------------------------
+
+
+def _video_entry(request: Request, exam_id: str) -> registry.ExamEntry:
+    entry = _entry(request, exam_id)
+    if entry.video is None:
+        raise HTTPException(404, "Không phải đề video")
+    return entry
+
+
+@router.post("/exam/frame")
+async def save_frame(
+    request: Request, id: Annotated[str, Query()], q: Annotated[int, Query()]
+) -> dict[str, str]:
+    from toeic_grader.exams.video_tools import MAX_FRAME_BYTES, save_frame
+
+    entry = _video_entry(request, id)
+    body = await request.body()
+    if len(body) > MAX_FRAME_BYTES:
+        raise HTTPException(413, "Ảnh quá lớn")
+    try:
+        rel = save_frame(entry.video, q, body)  # type: ignore[arg-type]
+    except ExamError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"image": rel}
+
+
+@router.get("/exam/frame")
+def get_frame(
+    request: Request, id: Annotated[str, Query()], q: Annotated[int, Query()]
+) -> FileResponse:
+    from toeic_grader.exams.video_tools import assets_dir
+
+    entry = _video_entry(request, id)
+    path = assets_dir(entry.video) / f"q{q}.png"  # type: ignore[arg-type]
+    if not path.is_file():
+        raise HTTPException(404, "Chưa chụp ảnh")
+    return FileResponse(path, media_type="image/png")
+
+
+class TranscribeBody(BaseModel):
+    segments: list[tuple[float, float]] = Field(min_length=1, max_length=20)
+
+
+@router.post("/exam/transcribe")
+def transcribe_segments(
+    request: Request, id: Annotated[str, Query()], body: TranscribeBody
+) -> dict[str, Any]:
+    """Draft transcript of marked video segments with the app's Whisper model.
+
+    A sync endpoint: FastAPI runs it in a worker thread, so the server stays responsive.
+    """
+    from toeic_grader.exams.video_tools import SAMPLE_RATE, segments_audio
+
+    entry = _video_entry(request, id)
+    segs = [[s, e] for s, e in body.segments]
+    if any(e <= s or e - s > 180 for s, e in segs):
+        raise HTTPException(400, "mỗi đoạn phải dài 0–180 giây")
+    audio = segments_audio(entry.video, segs)  # type: ignore[arg-type]
+    if len(audio) < SAMPLE_RATE // 2:
+        raise HTTPException(400, "đoạn đã đánh dấu không có tiếng")
+    result = _analysis(request).analyzer.transcribe(audio)
+    return {"text": result.text}
+
+
+@router.post("/exam/export")
+def export_video_pack(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    from toeic_grader.exams.video_tools import export_pack
+
+    entry = _video_entry(request, id)
+    try:
+        target, report = export_pack(entry.video, _config(request).paths.resolved_exams_dir)  # type: ignore[arg-type]
+    except ExamError as exc:
+        detail = {"message": str(exc), "errors": exc.report.errors if exc.report else []}
+        raise HTTPException(422, detail) from exc
+    return {"pack_id": f"pack:{target.name}", "warnings": report.warnings}
+
+
 # --- sessions ---------------------------------------------------------------------------
 
 
@@ -204,6 +289,8 @@ async def upload_item(
         raise HTTPException(404, "Không tìm thấy session hoặc câu") from exc
     except SessionError as exc:
         raise HTTPException(400, str(exc)) from exc
+    if _config(request).pipeline.run == "immediate":
+        _analysis(request).enqueue(session_id, q)
     return {
         "q": result.q,
         "duration_s": result.duration_s,
@@ -221,7 +308,88 @@ def finish_session(request: Request, session_id: str) -> dict[str, bool]:
         raise HTTPException(404, "Không tìm thấy session") from exc
     except SessionError as exc:
         raise HTTPException(400, str(exc)) from exc
+    # Covers run = "after_submit" and answers whose immediate analysis failed.
+    for item in _store(request).get(session_id)["items"]:
+        if item["status"] in ("recorded", "failed"):
+            _analysis(request).enqueue(session_id, item["q"])
     return {"finished": True}
+
+
+@router.post("/sessions/{session_id}/analyze")
+def analyze_session(
+    request: Request, session_id: str, q: Annotated[int | None, Query()] = None
+) -> dict[str, Any]:
+    try:
+        info = _store(request).get(session_id)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy session") from exc
+    targets = [i["q"] for i in info["items"] if i["has_audio"] and (q is None or i["q"] == q)]
+    if not targets:
+        raise HTTPException(400, "Chưa có bản ghi để phân tích")
+    for target in targets:
+        _analysis(request).enqueue(session_id, target)
+    return {"queued": targets}
+
+
+def _evidence_summary(ev: dict[str, Any]) -> dict[str, Any]:
+    asr = ev.get("asr") or {}
+    flu = ev.get("fluency") or {}
+    pron = ev.get("pronunciation") or {}
+    content = ev.get("content") or {}
+    return {
+        "status": ev.get("status"),
+        "transcript": asr.get("text"),
+        "flags": ev.get("flags", []),
+        "response_latency_s": ev.get("timing", {}).get("response_latency_s"),
+        "used_ratio": ev.get("timing", {}).get("used_ratio"),
+        "speech_rate_wpm": flu.get("speech_rate_wpm"),
+        "pause_count": flu.get("pause_count"),
+        "long_pause_count": flu.get("long_pause_count"),
+        "filled_pauses": flu.get("filled_pause_count_lower_bound"),
+        "mean_word_probability": asr.get("mean_word_probability"),
+        "match_rate": pron.get("match_rate"),
+        "facts_found": content.get("facts_found"),
+        "facts_total": content.get("facts_total"),
+        "pitch_range_st": (ev.get("intonation") or {}).get("pitch_range_st_p10_p90"),
+        "stage_seconds": ev.get("stage_seconds", {}),
+    }
+
+
+@router.get("/sessions/{session_id}/analysis")
+def get_analysis(request: Request, session_id: str) -> dict[str, Any]:
+    store = _store(request)
+    try:
+        info = store.get(session_id)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy session") from exc
+    items = []
+    for item in info["items"]:
+        entry: dict[str, Any] = {
+            "q": item["q"],
+            "status": item["status"],
+            "error": item["analysis_error"],
+            "summary": None,
+        }
+        if item["has_evidence"]:
+            try:
+                ev = store.evidence(session_id, item["q"])
+                entry["summary"] = _evidence_summary(ev)
+            except (OSError, ValueError):
+                entry["error"] = "không đọc được file evidence"
+        items.append(entry)
+    return {
+        "session_status": info["status"],
+        "queue": _analysis(request).state(session_id),
+        "items": items,
+    }
+
+
+@router.get("/sessions/{session_id}/evidence/{q}")
+def get_evidence(request: Request, session_id: str, q: int) -> dict[str, Any]:
+    try:
+        return _store(request).evidence(session_id, q)
+    except (SessionNotFound, OSError) as exc:
+        raise HTTPException(404, "Chưa có evidence") from exc
 
 
 @router.get("/sessions/{session_id}/audio/{q}")
@@ -237,6 +405,9 @@ def session_audio(
 
 @router.delete("/sessions/{session_id}")
 def delete_session(request: Request, session_id: str) -> dict[str, bool]:
+    # Stop analysing this session first: Windows cannot delete files the worker has open.
+    if not _analysis(request).forget(session_id):
+        raise HTTPException(409, "Bài đang được phân tích, thử xóa lại sau ít giây")
     try:
         _store(request).delete(session_id)
     except SessionNotFound as exc:

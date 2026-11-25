@@ -2,6 +2,7 @@
 
 Disk layout: <data_dir>/sessions/<session_id>/
     exam.json          snapshot of the manifest or timing file used
+    evidence/q<n>.json pipeline output (Phase 2)
     audio/q<n>.wav     response window, cut exactly at resp_s like the real test
     audio/q<n>_tail.wav  grace period after the window (overrun check only, never graded)
 """
@@ -45,6 +46,23 @@ class UploadResult:
     expected_resp_s: float
     flags: list[str]
     overrun_s: float
+
+
+# Browser diagnostics (PLAN_PHASE_2 §13.2) that turn into flags.
+MAX_SHORTFALL_S = 0.2
+
+
+def client_flags(meta: dict[str, Any]) -> list[str]:
+    """`timer_lag`: the audio clock delivered noticeably fewer samples than real time.
+    `tab_hidden`: the exam tab was hidden while this answer was being recorded."""
+    flags = []
+    shortfall = meta.get("shortfall_s")
+    if isinstance(shortfall, (int, float)) and shortfall > MAX_SHORTFALL_S:
+        flags.append("timer_lag")
+    hidden = meta.get("hidden_ms")
+    if isinstance(hidden, (int, float)) and hidden > 0:
+        flags.append("tab_hidden")
+    return flags
 
 
 def _now() -> str:
@@ -138,6 +156,7 @@ class SessionStore:
             flags: list[str] = []
             if abs(info.duration_s - expected) > DURATION_TOLERANCE_S:
                 flags.append("duration_mismatch")
+            flags += client_flags(client_meta or {})
 
             tail_rel: str | None = None
             tail_duration: float | None = None
@@ -162,7 +181,8 @@ class SessionStore:
                 conn.execute(
                     "UPDATE items SET audio_path = ?, duration_s = ?, quality_flags_json = ?, "
                     "tail_path = ?, tail_duration_s = ?, overrun_s = ?, client_meta_json = ?, "
-                    "recorded_at = ?, status = 'recorded' WHERE session_id = ? AND q = ?",
+                    "recorded_at = ?, status = 'recorded', evidence_path = NULL, "
+                    "analyzed_at = NULL, analysis_error = NULL WHERE session_id = ? AND q = ?",
                     (
                         main_rel,
                         round(info.duration_s, 4),
@@ -177,7 +197,9 @@ class SessionStore:
                     ),
                 )
                 conn.execute(
-                    "UPDATE sessions SET updated_at = ? WHERE id = ?", (_now(), session_id)
+                    "UPDATE sessions SET updated_at = ?, status = 'recorded', analyzed_at = NULL "
+                    "WHERE id = ?",
+                    (_now(), session_id),
                 )
         finally:
             conn.close()
@@ -189,7 +211,7 @@ class SessionStore:
             missing = [
                 r["q"]
                 for r in conn.execute(
-                    "SELECT q FROM items WHERE session_id = ? AND status != 'recorded' ORDER BY q",
+                    "SELECT q FROM items WHERE session_id = ? AND audio_path IS NULL ORDER BY q",
                     (session_id,),
                 )
             ]
@@ -217,7 +239,9 @@ class SessionStore:
             rows = conn.execute(
                 "SELECT s.id, s.test_id, s.exam_title, s.mode, s.status, s.created_at, "
                 "s.completed_at, (SELECT COUNT(*) FROM items i WHERE i.session_id = s.id "
-                "AND i.status = 'recorded') AS recorded_count "
+                "AND i.audio_path IS NOT NULL) AS recorded_count, "
+                "(SELECT COUNT(*) FROM items i WHERE i.session_id = s.id "
+                "AND i.status = 'analyzed') AS analyzed_count "
                 "FROM sessions s ORDER BY s.created_at DESC, s.id DESC LIMIT ?",
                 (limit,),
             ).fetchall()
@@ -234,7 +258,8 @@ class SessionStore:
                 raise SessionNotFound(session_id)
             items = conn.execute(
                 "SELECT q, task, status, duration_s, expected_resp_s, quality_flags_json, "
-                "overrun_s, tail_duration_s, audio_path, tail_path FROM items "
+                "overrun_s, tail_duration_s, audio_path, tail_path, evidence_path, "
+                "analysis_error, analyzed_at FROM items "
                 "WHERE session_id = ? ORDER BY q",
                 (session_id,),
             ).fetchall()
@@ -255,6 +280,9 @@ class SessionStore:
                 "tail_duration_s": i["tail_duration_s"],
                 "has_audio": i["audio_path"] is not None,
                 "has_tail": i["tail_path"] is not None,
+                "has_evidence": i["evidence_path"] is not None,
+                "analysis_error": i["analysis_error"],
+                "analyzed_at": i["analyzed_at"],
             }
             for i in items
         ]
@@ -275,6 +303,15 @@ class SessionStore:
         if not path.is_file():
             raise SessionNotFound(session_id)
         return path
+
+    def evidence(self, session_id: str, q: int) -> dict[str, Any]:
+        if q not in QUESTIONS:
+            raise SessionNotFound(session_id)
+        path = self._dir(session_id) / "evidence" / f"q{q}.json"
+        if not path.is_file():
+            raise SessionNotFound(session_id)
+        data: dict[str, Any] = json.loads(path.read_text("utf-8"))
+        return data
 
     # --- delete -------------------------------------------------------------------------
 

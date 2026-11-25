@@ -56,15 +56,82 @@ export function fmtDateTime(iso) {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** Display a countdown in `timerEl` for `seconds`; resolves when it reaches zero. */
-export async function countdown(seconds, timerEl, signal) {
+/**
+ * Wait up to `ms`, waking early on the next audio heartbeat of `ticker` (a Recorder).
+ * Browsers throttle setTimeout in hidden tabs (once per second, later once per minute);
+ * AudioWorklet messages keep arriving, so phase changes stay on time.
+ */
+function nap(ms, signal, ticker) {
+  if (!ticker) return sleep(ms, signal);
+  return new Promise((resolve, reject) => {
+    let off = null;
+    const finish = () => {
+      clearTimeout(id);
+      if (off) off();
+      resolve();
+    };
+    const id = setTimeout(finish, ms);
+    off = ticker.onTick(finish);
+    if (signal) {
+      signal.addEventListener(
+        "abort",
+        () => {
+          clearTimeout(id);
+          if (off) off();
+          reject(new DOMException("aborted", "AbortError"));
+        },
+        { once: true },
+      );
+    }
+  });
+}
+
+/**
+ * Display a countdown in `timerEl` for `seconds` of wall-clock time; resolves at zero.
+ * Pass the recorder as `ticker` so the countdown keeps running when timers are throttled.
+ */
+export async function countdown(seconds, timerEl, signal, ticker = null) {
   const end = performance.now() + seconds * 1000;
   while (true) {
     const left = (end - performance.now()) / 1000;
     if (timerEl) timerEl.textContent = formatSeconds(left);
     if (left <= 0) return;
-    await sleep(Math.min(200, left * 1000), signal);
+    await nap(Math.min(200, left * 1000), signal, ticker);
   }
+}
+
+/**
+ * Keep the screen awake during the exam and warn when the tab was hidden
+ * (PLAN_PHASE_2 §13.3.2). Returns a function that releases the guard.
+ */
+export function examGuard(view, recorder) {
+  let lock = null;
+  let hiddenAt = null;
+  const request = async () => {
+    try {
+      if ("wakeLock" in navigator && !document.hidden) lock = await navigator.wakeLock.request("screen");
+    } catch {
+      lock = null; // e.g. battery saver refuses the lock; the exam still works
+    }
+  };
+  const onVisibility = () => {
+    if (document.hidden) {
+      hiddenAt = performance.now();
+      logPhase("tab_hidden", null, recorder);
+    } else {
+      const secs = hiddenAt !== null ? (performance.now() - hiddenAt) / 1000 : 0;
+      hiddenAt = null;
+      logPhase("tab_visible", null, recorder, { hidden_s: secs });
+      view.warn(`Cửa sổ thi đã bị ẩn ${fmtNum(secs, 1)} giây. Đừng chuyển tab hay thu nhỏ trình duyệt khi đang thi: trình duyệt có thể làm chậm đồng hồ và ghi âm.`);
+      request();
+    }
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+  request();
+  return () => {
+    document.removeEventListener("visibilitychange", onVisibility);
+    if (lock) lock.release().catch(() => {});
+  };
 }
 
 /** Phase log, read by end-to-end tests to prove the mic is closed while prompts play. */
@@ -116,50 +183,110 @@ export function playAudio(url, signal) {
   });
 }
 
+let voicesReady = null;
+
+/** Resolve once the browser has loaded its voice list (or after `timeoutMs`). */
+export function waitForVoices(timeoutMs = 2000) {
+  if (!window.speechSynthesis) return Promise.resolve([]);
+  if (voicesReady) return voicesReady;
+  voicesReady = new Promise((resolve) => {
+    const have = window.speechSynthesis.getVoices();
+    if (have.length) return resolve(have);
+    const done = () => resolve(window.speechSynthesis.getVoices());
+    window.speechSynthesis.addEventListener("voiceschanged", done, { once: true });
+    setTimeout(done, timeoutMs);
+  });
+  return voicesReady;
+}
+
 function englishVoice() {
   const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+  // Prefer voices installed on this computer: Edge's "Online (Natural)" voices send the text
+  // to Microsoft's servers and depend on the network.
   return (
     voices.find((v) => v.lang === "en-US" && v.localService) ||
+    voices.find((v) => v.lang && v.lang.startsWith("en") && v.localService) ||
     voices.find((v) => v.lang === "en-US") ||
     voices.find((v) => v.lang && v.lang.startsWith("en")) ||
     null
   );
 }
 
-/**
- * Read `text` with the system's en-US voice (Web Speech API). Falls back to waiting the
- * estimated reading time when no English voice exists, so the exam never hangs.
- */
-export function speak(text, signal) {
-  const estimateMs = Math.max(1500, (text.split(/\s+/).length / 2.5) * 1000);
-  const voice = englishVoice();
-  if (!window.speechSynthesis || !voice) return sleep(estimateMs, signal);
+function splitSentences(text) {
+  const parts = text.match(/[^.!?]+[.!?]*\s*/g) || [text];
+  return parts.map((p) => p.trim()).filter(Boolean);
+}
+
+function estimateMs(text) {
+  return Math.max(1200, (text.split(/\s+/).length / 2.5) * 1000);
+}
+
+/** Speak one sentence; resolves "ok", or "nostart" if speech did not begin within 2 s. */
+function speakOnce(text, voice, signal) {
   return new Promise((resolve, reject) => {
+    const synth = window.speechSynthesis;
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.rate = 0.95;
-    const guard = setTimeout(done, estimateMs * 2 + 3000);
-    function done() {
-      clearTimeout(guard);
-      resolve();
+    let started = false;
+    const startGuard = setTimeout(() => {
+      if (!started) finish("nostart");
+    }, 2000);
+    const endGuard = setTimeout(() => finish("ok"), estimateMs(text) * 2 + 3000);
+    function finish(result) {
+      clearTimeout(startGuard);
+      clearTimeout(endGuard);
+      if (result === "nostart" && (synth.speaking || synth.pending)) synth.cancel();
+      resolve(result);
     }
-    utterance.onend = done;
-    utterance.onerror = done;
+    utterance.onstart = () => {
+      started = true;
+    };
+    utterance.onend = () => finish("ok");
+    utterance.onerror = () => finish(started ? "ok" : "nostart");
     if (signal) {
       signal.addEventListener(
         "abort",
         () => {
-          clearTimeout(guard);
-          window.speechSynthesis.cancel();
+          clearTimeout(startGuard);
+          clearTimeout(endGuard);
+          synth.cancel();
           reject(new DOMException("aborted", "AbortError"));
         },
         { once: true },
       );
     }
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
+    // Only cancel when something is still queued: cancel() right before speak() can
+    // swallow the new utterance in some browsers.
+    if (synth.speaking || synth.pending) synth.cancel();
+    synth.speak(utterance);
   });
+}
+
+/**
+ * Read `text` with the computer's English voice (Web Speech API), sentence by sentence.
+ * If speech does not start, retry once, then fall back to showing the text and waiting the
+ * estimated reading time, so the exam never hangs (PLAN_PHASE_2 §13.3.6).
+ * `onFallback(text)` lets the caller display the text.
+ */
+export async function speak(text, signal, onFallback = null) {
+  await waitForVoices();
+  const voice = englishVoice();
+  if (!window.speechSynthesis || !voice) {
+    if (onFallback) onFallback(text);
+    return sleep(estimateMs(text), signal);
+  }
+  for (const sentence of splitSentences(text)) {
+    let result = await speakOnce(sentence, voice, signal);
+    if (result === "nostart") result = await speakOnce(sentence, voice, signal);
+    if (result === "nostart") {
+      if (onFallback) onFallback(text);
+      logPhase("tts_fallback", null, null);
+      return sleep(estimateMs(text), signal);
+    }
+  }
+  return undefined;
 }
 
 /** Keep the on-screen mic indicator in sync with the real track state. */
