@@ -245,7 +245,8 @@ Công cụ ngoài, không phải dependency Python:
 | Thành phần | Giấy phép | Ghi chú |
 |---|---|---|
 | `Systran/faster-whisper-small` (mặc định), `-small.en`, `-base`, `-base.en` | MIT | Bản chuyển đổi CTranslate2 của Whisper (OpenAI, code và weights MIT). Tải từ Hugging Face về `<thư mục dữ liệu>/models` khi chạy lần đầu hoặc bằng `toeic-app models download`; không nằm trong repo. Bản `small` chiếm 486 MB trên đĩa. |
-| CMU Pronouncing Dictionary (`cmusphinx/cmudict`, `cmudict.dict`) | BSD-2-Clause | Chỉ giữ số âm tiết của mỗi từ, lưu ở `src/toeic_grader/pipeline/resources/cmudict_syllables.tsv.gz`, kèm `CMUDICT_LICENSE`. Không dùng gói `cmudict` trên PyPI (GPL-3.0). |
+| CMU Pronouncing Dictionary (`cmusphinx/cmudict`, `cmudict.dict`, commit `74790861`) | BSD-2-Clause | Số âm tiết của mỗi từ (`cmudict_syllables.tsv.gz`) và mọi cách đọc theo ARPAbet có dấu nhấn (`cmudict_phones.tsv.gz`, Giai đoạn 5-PA), cả hai ở `src/toeic_grader/pipeline/resources/`, kèm `CMUDICT_LICENSE`. Không dùng gói `cmudict` trên PyPI (GPL-3.0). |
+| Bảng ký hiệu của model `facebook/wav2vec2-xlsr-53-espeak-cv-ft` (`vocab.json`) | Apache-2.0 | Chép vào `src/toeic_grader/pronunciation/resources/xlsr53_espeak_vocab.json` để đối chiếu bảng ánh xạ ARPAbet → IPA mà không cần tải model. Bảng ánh xạ do app tự viết; app không chạy espeak-ng (GPL-3.0). |
 
 Không dùng: Praat/parselmouth (GPL), `num2words` (LGPL; app tự viết bộ đọc số), Silero VAD.
 

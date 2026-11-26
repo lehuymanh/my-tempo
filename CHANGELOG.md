@@ -8,6 +8,13 @@
   - Nhóm thư viện `pa` chỉ dùng khi phát triển: torch, torchaudio, transformers, onnx.
   - Đo hai model wav2vec2 âm vị và ZIPA-CR small, mỗi model bản fp32 và INT8, trên speechocean762 và bài thi
     của bạn: tốc độ, RAM, độ lệch âm vị, và độ khớp của 4 cách tính GOP với điểm chuyên gia.
+  - Kết quả (`docs/PLAN_PHASE_5PA.md` mục 6b): chọn wav2vec2-xlsr-53 INT8 với GOP theo xác suất; bỏ ZIPA.
+- Giai đoạn 5-PA, bước PA1: phiên âm chuẩn (`src/toeic_grader/pronunciation/`, chưa nối vào phân tích).
+  - `lexicon`: mọi cách đọc của từ trong từ điển CMU (126.052 từ), dựng bằng `scripts/build_cmu_phones.py`.
+  - Không đoán: số viết bằng chữ số, từ không có trong từ điển và từ đệm được ghi lý do "không đo".
+  - Trên bài thi của bạn: tra được 98,3 % số từ.
+  - `phoneset`: bảng 39 âm ARPAbet → ký hiệu IPA của model, mỗi âm đúng một ký hiệu; có kiểm tra model
+    tải về có khớp bảng này không.
 
 ## 0.4.0 – Nhập video, chấm bằng Claude qua MCP, bộ cài, giao diện mới (26/11/2026)
 

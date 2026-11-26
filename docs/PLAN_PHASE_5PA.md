@@ -50,9 +50,10 @@ App **không** hiện một con số "điểm phát âm" (độ tương quan v�
   - PCC mức âm vị của 3 cách GOP (MaxLogit, margin, thống kê logit).
 - *Đạt khi:* có bảng số đo thật. Nếu INT8 lệch nhiều so với fp32, ghi lại và hỏi bạn.
 
-**PA1. Âm vị chuẩn:**
-- `pronunciation/lexicon.py`: từ điển CMU (ARPAbet, đã có ở Giai đoạn 2), bảng ánh xạ ARPAbet sang ký hiệu của
-  model, viết tay và có test.
+**PA1. Âm vị chuẩn** (xong 26/11/2026: `pronunciation/lexicon.py`, `phoneset.py`, tra được 98,3 % số từ trong
+bài thi của bạn; phần không tra được chỉ là chữ số và từ lạ như "vlog"):
+- `pronunciation/lexicon.py`: từ điển CMU (ARPAbet, lấy lại bản đầy đủ từ cùng nguồn của Giai đoạn 2, vì
+  bản cũ chỉ lưu số âm tiết). Bảng ánh xạ ARPAbet sang ký hiệu của model nằm ở `phoneset.py`, viết tay và có test.
 - Từ không có trong từ điển thì ghi "không đo", không đoán (đúng quy tắc không đoán của bạn).
 
 **PA2. Căn âm và GOP** (`pronunciation/gop.py`, numpy):
