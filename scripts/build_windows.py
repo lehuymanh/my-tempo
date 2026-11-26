@@ -170,6 +170,47 @@ def copy_model(dest: Path) -> None:
     shutil.copytree(
         src, dest / MODEL_CACHE, ignore=shutil.ignore_patterns(".locks", "*.lock", "*.incomplete")
     )
+    copy_phone_model(dest)
+
+
+def copy_phone_model(dest: Path) -> None:
+    """The calibrated phone model (Phase 5-PA), checked against the calibration table."""
+    from toeic_grader.config import load_config
+    from toeic_grader.pronunciation import gop
+    from toeic_grader.pronunciation.engine import (
+        MODEL_DIR_NAME,
+        MODEL_FILE,
+        sha256_file,
+        user_model_dir,
+    )
+
+    src = user_model_dir(load_config()) / MODEL_FILE
+    if not src.is_file():
+        raise SystemExit(
+            f"Phone model not found at {src}. Install it with: uv run toeic-app models phone "
+            "--from <calibrated model.int8.onnx> (README, Phát âm theo âm)"
+        )
+    if sha256_file(src) != gop.load_calibration()["model_sha256"]:
+        raise SystemExit(f"{src} is not the calibrated phone model (SHA-256 differs)")
+    log(f"copy phone model from {src}")
+    (dest / MODEL_DIR_NAME).mkdir(parents=True)
+    shutil.copy2(src, dest / MODEL_DIR_NAME / MODEL_FILE)
+    (dest / MODEL_DIR_NAME / "NOTICE-model.txt").write_text(PHONE_MODEL_NOTICE, encoding="utf-8")
+    shutil.copy2(INSTALLER_SRC / "LICENSE-Apache-2.0.txt", dest / MODEL_DIR_NAME / "LICENSE.txt")
+
+
+PHONE_MODEL_NOTICE = """models/phone-xlsr53-int8/model.int8.onnx
+
+INT8 ONNX export (dynamic quantisation of the matrix multiplications) of
+facebook/wav2vec2-xlsr-53-espeak-cv-ft, Copyright Meta Platforms, Inc. and affiliates,
+licensed under the Apache License, Version 2.0: http://www.apache.org/licenses/LICENSE-2.0
+Model card: https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft
+Paper: Q. Xu, A. Baevski, M. Auli, "Simple and Effective Zero-shot Cross-lingual Phoneme
+Recognition", 2021 (arXiv:2109.11680).
+
+Changes: converted to ONNX and quantised to INT8 by this project (scripts/pa0_export.py).
+The full Apache-2.0 text is in LICENSE.txt next to this file.
+"""
 
 
 LICENSE_NAME = re.compile(r"^(licen[cs]e|copying|notice|authors)", re.I)

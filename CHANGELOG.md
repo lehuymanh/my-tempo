@@ -1,8 +1,10 @@
 # Changelog
 
-## Chưa phát hành
+## 0.5.0 – Phát âm theo âm, chạy trên máy (26/11/2026)
 
 ### Thêm
+- Bộ cài kèm model âm vị (`models/phone-xlsr53-int8`, 356 MB, Apache-2.0); bộ cài kiểm tra mã SHA-256 trước
+  khi đóng gói, và lần chạy thử bộ cài kiểm tra cả phần phát âm theo âm.
 - Giai đoạn 5-PA, bước PA0 (đo thử, chưa vào app):
   - `scripts/pa0_download.py`, `pa0_export.py`, `pa0_measure.py` và `pa0_run.ps1`.
   - Nhóm thư viện `pa` chỉ dùng khi phát triển: torch, torchaudio, transformers, onnx.
@@ -22,6 +24,17 @@
   - Biến thể bình thường của tiếng Anh nói liền không bị tính là lỗi.
   - Ngưỡng hiệu chỉnh trên tập train của speechocean762. Trên tập test, 56,9 % số âm bị báo là lỗi thật (đoán
     ngẫu nhiên: 5 %). Chi tiết ở `docs/PLAN_PHASE_5PA.md` mục 6c.
+  - /r/ sau nguyên âm không bắt buộc (giọng Anh–Anh không bị báo); độ chính xác trên test lên 59,1 %.
+- Giai đoạn 5-PA, bước PA3: phát âm theo âm có trong phân tích.
+  - Evidence có thêm `pronunciation.phone_level`: tối đa 3 âm "có thể chưa chuẩn" mỗi câu, kèm âm nghe được
+    thay thế, xác suất lỗi và độ phủ của từ điển.
+  - Prompt chấm hướng dẫn Claude dùng các âm này như bằng chứng phụ.
+  - Model âm vị (`pronunciation/engine.py`) chỉ dùng khi đúng file đã hiệu chỉnh (SHA-256), nạp khi cần, tự
+    giải phóng.
+  - Cấu hình `[pronunciation]`. Lệnh mới `toeic-app models phone --from <file>`.
+  - Phiên bản pipeline 1.1.
+  - Cả pipeline trên 330 s audio: 76 s, RAM đỉnh 1,88 GB.
+  - `scripts/bench_pipeline.py` nhận `--config`, để đo trên bản sao dữ liệu.
 
 ## 0.4.0 – Nhập video, chấm bằng Claude qua MCP, bộ cài, giao diện mới (26/11/2026)
 

@@ -17,7 +17,8 @@
 | 3 | MCP server (Claude chấm bài) | xong phần code và test; chờ bạn thử chấm trong Claude Desktop |
 | 4 | Chế độ API và báo cáo | chưa làm |
 | 5 | Tùy chọn: bộ cài Windows | xong bộ cài và smoke test trên máy bạn; chờ bạn thử trên một máy khác |
-| 5 | Tùy chọn còn lại (Azure, MCP App, hiệu chỉnh, phát âm local) | chưa làm |
+| 5-PA | Phát âm theo âm (model âm vị chạy trên máy) | PA0–PA3 xong: đã có trong phân tích và trong evidence gửi Claude; PA4 (hiển thị) chưa làm |
+| 5 | Tùy chọn còn lại (MCP App, hiệu chỉnh bằng điểm thật) | chưa làm |
 
 ## Cài bằng bộ cài Windows (cho người dùng)
 
@@ -49,8 +50,11 @@ nhập YouTube).
 
 ### Dựng bộ cài (cho người phát triển)
 
-Cần: Inno Setup 6 (`winget install JRSoftware.InnoSetup`), model đã tải (`uv run toeic-app models
-download`), và môi trường dev (`uv sync --extra youtube`).
+Cần:
+- Inno Setup 6 (`winget install JRSoftware.InnoSetup`).
+- Model Whisper đã tải (`uv run toeic-app models download`).
+- Model âm vị đã cài (`uv run toeic-app models phone --from <file đã hiệu chỉnh>`, xem mục Phát âm theo âm).
+- Môi trường dev (`uv sync --extra youtube`).
 
 ```powershell
 uv run python scripts/build_windows.py           # dựng dist\TOEIC-Speaking-Setup-<phiên bản>.exe
@@ -187,6 +191,37 @@ Bài `20261124-113420-54e548` (11 câu, đúng 330 s audio), `scripts/bench_pipe
 
 Phân tích một câu xong trong vài giây sau khi ghi, nên khi nộp bài thì gần như cả 11 câu đã có kết quả.
 Tiến trình phân tích chạy ở mức ưu tiên thấp và dùng số nhân trừ 2.
+
+Đo lại ngày 26/11/2026, sau khi thêm phát âm theo âm (cùng bài, cùng máy, ASR mất 46,2 s):
+- **Model âm vị:** 15,2 s cho 11 câu.
+- **Tổng:** 76,1 s, tức 0,23 lần thời lượng audio.
+- **Từng câu:** 3,9 s đến 10,8 s.
+- **RAM đỉnh:** 1.877 MB, vẫn dưới mức 2,5 GB của SPEC.
+
+### Phát âm theo âm (Giai đoạn 5-PA)
+
+Sau Whisper, app chạy model âm vị wav2vec2-xlsr-53-espeak (ONNX INT8, 356 MB, chạy trên máy, không gửi giọng
+đi đâu).
+- **Căn âm:** từng âm của các từ máy nghe được được căn vào đúng đoạn trong bản ghi. Phiên âm chuẩn lấy từ từ
+  điển CMU. Không đoán: chữ số, từ lạ và từ đệm ghi là "không đo".
+- **Âm có thể chưa chuẩn:** mỗi câu có tối đa 3 âm, kèm âm nghe được thay thế nếu rõ (ví dụ /ð/ nghe thành /z/)
+  và xác suất là lỗi thật. Kết quả nằm ở `pronunciation.phone_level` trong evidence, nên Claude dùng được khi
+  chấm.
+- **Độ tin cậy** (đo trên speechocean762, người lớn đọc to, dữ liệu chưa dùng để hiệu chỉnh): khoảng 59 % số
+  âm bị báo là lỗi thật, và máy bắt được khoảng 1/4 số lỗi. Vì vậy chỉ ghi "có thể", không có điểm phát âm
+  riêng.
+- **Không tính là lỗi:** các biến thể bình thường của tiếng Anh nói liền (/t/ lướt, nguyên âm đọc lướt…) và
+  việc bỏ /r/ sau nguyên âm (giọng Anh–Anh).
+- **Bản cài Windows (từ 0.5.0) có sẵn model**, không cần làm gì thêm.
+- **Cài model khi chạy từ mã nguồn:**
+  1. Chạy `scripts\pa0_run.ps1` để xuất model.
+  2. Chạy `uv run toeic-app models phone --from "%LOCALAPPDATA%	oeic-grader\dev-cache\onnx\wav2vec2-xlsr-53-espeak-cv-ft\model.int8.onnx"`.
+
+  App chỉ nhận đúng file đã hiệu chỉnh (so mã SHA-256). Nếu xuất lại ra file khác, phải chạy lại
+  `scripts/pa2_calibrate.py`.
+- **Khi không có model:** evidence ghi `phone_level.status = "unavailable"` kèm lý do, mọi phần khác chạy như
+  cũ.
+- **Tắt:** đặt `[pronunciation] enabled = false`.
 
 ## Chấm bằng Claude qua MCP (Giai đoạn 3)
 
