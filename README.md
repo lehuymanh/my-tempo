@@ -17,7 +17,7 @@
 | 3 | MCP server (Claude chấm bài) | xong phần code và test; chờ bạn thử chấm trong Claude Desktop |
 | 4 | Chế độ API và báo cáo | chưa làm |
 | 5 | Tùy chọn: bộ cài Windows | xong bộ cài và smoke test trên máy bạn; chờ bạn thử trên một máy khác |
-| 5-PA | Phát âm theo âm (model âm vị chạy trên máy) | PA0–PA3 xong: đã có trong phân tích và trong evidence gửi Claude; PA4 (hiển thị) chưa làm |
+| 5-PA | Phát âm theo âm (model âm vị chạy trên máy) | PA0–PA4 xong: có trong phân tích, evidence gửi Claude và trang Xem lại; PA5 (hiệu chỉnh bằng bộ câu người Việt) chờ dữ liệu |
 | 5 | Tùy chọn còn lại (MCP App, hiệu chỉnh bằng điểm thật) | chưa làm |
 
 ## Cài bằng bộ cài Windows (cho người dùng)
@@ -212,6 +212,13 @@ Sau Whisper, app chạy model âm vị wav2vec2-xlsr-53-espeak (ONNX INT8, 356 M
   riêng.
 - **Không tính là lỗi:** các biến thể bình thường của tiếng Anh nói liền (/t/ lướt, nguyên âm đọc lướt…) và
   việc bỏ /r/ sau nguyên âm (giọng Anh–Anh).
+- **Ở trang Xem lại:**
+  - Từ có âm nghi sai được gạch chân bằng nét lượn sóng trong transcript.
+  - Dòng của câu có nhãn "N âm nên nghe lại".
+  - Mục **Âm có thể chưa chuẩn** ghi âm đúng, âm máy nghe giống, và một gợi ý cách sửa ngắn.
+  - Nút **Nghe** phát đúng đoạn có âm đó.
+  - Nút **Âm này đúng** ghi lại chỗ máy báo sai (bấm nhầm thì Hoàn tác). Các đánh dấu này lưu trong bảng
+    `phone_feedback`, dùng để chỉnh ngưỡng cho giọng người Việt sau này.
 - **Bản cài Windows (từ 0.5.0) có sẵn model**, không cần làm gì thêm.
 - **Cài model khi chạy từ mã nguồn:**
   1. Chạy `scripts\pa0_run.ps1` để xuất model.

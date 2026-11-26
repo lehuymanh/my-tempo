@@ -67,6 +67,11 @@ export const api = {
     `/api/sessions/${encodeURIComponent(sid)}/audio/${qn}${tail ? "?tail=true" : ""}`,
   analysis: (sid) => request("GET", `/api/sessions/${encodeURIComponent(sid)}/analysis`),
   grades: (sid) => request("GET", `/api/sessions/${encodeURIComponent(sid)}/grades`),
+  phoneFeedback: (sid) => request("GET", `/api/sessions/${encodeURIComponent(sid)}/phone-feedback`),
+  markPhoneCorrect: (sid, body) =>
+    request("PUT", `/api/sessions/${encodeURIComponent(sid)}/phone-feedback`, body),
+  unmarkPhone: (sid, qn, start, phone) =>
+    request("DELETE", `/api/sessions/${encodeURIComponent(sid)}/phone-feedback?${q({ q: qn, start, phone })}`),
   analyze: (sid, qn) =>
     request("POST", `/api/sessions/${encodeURIComponent(sid)}/analyze${qn ? `?q=${qn}` : ""}`),
   deleteSession: (sid, { keepalive = false } = {}) =>

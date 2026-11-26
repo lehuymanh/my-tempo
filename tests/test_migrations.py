@@ -47,8 +47,9 @@ def test_fresh_database_reaches_latest_version(tmp_path: Path):
         "0002_recording.sql",
         "0003_analysis.sql",
         "0004_grading.sql",
+        "0005_phone_feedback.sql",
     ]
-    assert current_version(conn) == latest_version() == 4
+    assert current_version(conn) == latest_version() == 5
     assert _tables(conn) >= EXPECTED_TABLES
     assert conn.execute("SELECT id FROM learners").fetchone()[0] == "default"
 

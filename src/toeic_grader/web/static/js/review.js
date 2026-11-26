@@ -225,11 +225,26 @@ async function playWord(q, w) {
 
 function transcriptView(s, q) {
   if (!s.words || !s.words.length) return el("p", { class: "transcript" }, s.transcript);
+  const flagged = new Map();
+  for (const f of activeFlags(s, q)) {
+    if (f.word_pos !== null && f.word_pos !== undefined) {
+      flagged.set(f.word_pos, [...(flagged.get(f.word_pos) || []), `/${f.ipa}/`]);
+    }
+  }
   const nodes = [];
   s.words.forEach((w, i) => {
     if (i) nodes.push(" ");
     const pct = Math.round(w.p * 100);
-    if (w.p < s.low_conf_p) {
+    const phones = flagged.get(i);
+    if (phones) {
+      nodes.push(el("button", {
+        type: "button",
+        class: w.p < s.low_conf_p ? "word low phone" : "word phone",
+        title: `Có âm có thể chưa chuẩn: ${phones.join(", ")}. Bấm để nghe lại.`,
+        "aria-label": `${w.w}, có âm có thể chưa chuẩn ${phones.join(", ")}. Nghe lại`,
+        onclick: () => playWord(q, w),
+      }, w.w));
+    } else if (w.p < s.low_conf_p) {
       nodes.push(el("button", {
         type: "button",
         class: "word low",
@@ -246,6 +261,103 @@ function transcriptView(s, q) {
     }
   });
   return el("p", { class: "transcript" }, ...nodes);
+}
+
+// Short fixes for the sounds the phone model flags most for Vietnamese learners (SPEC 7.6: shown
+// only next to a flag on that very sound).
+const PHONE_TIPS = {
+  TH: "Đặt đầu lưỡi giữa hai hàm răng rồi thổi hơi ra; đừng chặn hơi thành /t/.",
+  DH: "Như /θ/ nhưng rung dây thanh: đầu lưỡi giữa hai hàm răng, không đọc thành /d/ hay /z/.",
+  S: "Giữ tiếng xì /s/ rõ, nhất là ở cuối từ.",
+  Z: "Xì hơi và rung dây thanh; ở cuối từ đừng đọc thành /s/ hay bỏ đi.",
+  SH: "Tròn môi, lưỡi lùi về sau hơn /s/.",
+  CH: "Bắt đầu như /t/ rồi bật ra /ʃ/, môi hơi tròn.",
+  JH: "Như /tʃ/ nhưng rung dây thanh; không đọc thành /z/.",
+  K: "Bật /k/ rõ bằng cuống lưỡi, nhất là ở cuối từ; đừng thay bằng /t/ hay nuốt mất.",
+  T: "Đầu lưỡi chạm lợi trên rồi bật ra; ở cuối từ đừng nuốt mất.",
+  D: "Đầu lưỡi chạm lợi trên, rung dây thanh; ở cuối từ đừng bỏ.",
+  NG: "Cuống lưỡi chạm vòm mềm; không đổi thành /n/.",
+  L: "Đầu lưỡi chạm lợi trên; /l/ cuối từ đừng nuốt hay đọc thành /n/.",
+  R: "Cong lưỡi lên, không chạm vòm miệng; đừng đọc thành /z/ hay /l/.",
+  V: "Răng trên chạm nhẹ môi dưới, rung dây thanh; không đọc thành /b/ hay /j/.",
+};
+
+let markedCorrect = new Set();
+const flagKey = (q, f) => `${q}|${Number(f.start).toFixed(2)}|${f.phone}`;
+const activeFlags = (s, q) =>
+  ((s.phone_level && s.phone_level.flags) || []).filter((f) => !markedCorrect.has(flagKey(q, f)));
+
+function phoneFlagsView(s, q) {
+  const level = s.phone_level || {};
+  if (level.status === "absent" || !level.status) return null;
+  if (level.status !== "ok") {
+    return level.reason
+      ? el("p", { class: "muted small" }, `Chưa xét phát âm theo từng âm: ${level.reason}.`)
+      : null;
+  }
+  const flags = level.flags || [];
+  if (!flags.length) {
+    return el("p", { class: "muted small" },
+      "Máy không nghi âm nào trong câu này. Điều đó chưa có nghĩa là phát âm đã chuẩn: máy chỉ bắt được khoảng 1/4 số lỗi.");
+  }
+  const precision = level.precision ? Math.round(level.precision * 10) : 6;
+  const items = flags.map((f) => {
+    const marked = markedCorrect.has(flagKey(q, f));
+    const heard = f.heard_ipa ? el("span", {}, ` nghe giống /${f.heard_ipa}/`) : null;
+    const listen = el("button", {
+      type: "button",
+      class: "quiet",
+      "aria-label": `Nghe lại âm /${f.ipa}/ trong từ ${f.word}`,
+      onclick: () => playWord(q, { start: f.start, end: f.end }),
+    }, icon("play", { size: 16 }), "Nghe");
+    const mark = el("button", {
+      type: "button",
+      class: "quiet",
+      "aria-pressed": marked ? "true" : "false",
+      onclick: () => (marked ? unmarkCorrect(q, f) : markCorrect(q, f)),
+    }, marked ? "Bỏ đánh dấu" : "Âm này đúng");
+    const tip = PHONE_TIPS[f.phone] && !marked ? el("p", { class: "small phone-tip" }, `Gợi ý: ${PHONE_TIPS[f.phone]}`) : null;
+    return el("li", { class: marked ? "marked" : "" },
+      el("div", { class: "phone-line" },
+        el("span", {},
+          el("strong", { lang: "en" }, f.word), " ",
+          el("span", { class: "ipa", lang: "en" }, `/${f.ipa}/`),
+          marked ? el("span", { class: "muted" }, " · bạn đã đánh dấu là đúng") : heard,
+          " ", el("span", { class: "muted num small" }, `${fmtNum(f.start, 1)} s`)),
+        el("span", { class: "actions" }, listen, mark)),
+      tip);
+  });
+  return el("div", { class: "phone-flags" },
+    el("h4", {}, "Âm có thể chưa chuẩn"),
+    el("p", { class: "muted small" },
+      `Máy chỉ ra chỗ đáng nghi: khoảng ${precision}/10 lần là lỗi thật. Bấm Nghe để tự kiểm tra; nếu âm đó ổn, bấm "Âm này đúng" để sau này chỉnh ngưỡng cho giọng của bạn.`),
+    el("ul", {}, ...items));
+}
+
+async function markCorrect(q, f) {
+  try {
+    await api.markPhoneCorrect(sessionId, { q, start: f.start, phone: f.phone, word: f.word, heard: f.heard || null, p_error: f.p_error });
+  } catch (err) {
+    toast(`Không lưu được: ${err.message}`, { iconName: "circle-x" });
+    return;
+  }
+  markedCorrect.add(flagKey(q, f));
+  refresh();
+  toast(`Đã ghi: âm /${f.ipa}/ trong "${f.word}" là đúng.`, {
+    iconName: "circle-check",
+    undo: () => unmarkCorrect(q, f),
+  });
+}
+
+async function unmarkCorrect(q, f) {
+  try {
+    await api.unmarkPhone(sessionId, q, f.start, f.phone);
+  } catch (err) {
+    toast(`Không bỏ được: ${err.message}`, { iconName: "circle-x" });
+    return;
+  }
+  markedCorrect.delete(flagKey(q, f));
+  refresh();
 }
 
 function renderAnalysis(s, q) {
@@ -266,6 +378,7 @@ function renderAnalysis(s, q) {
     el("h3", {}, s.transcript ? "Máy nghe được" : "Chỉ số đo được"),
     s.transcript ? transcriptView(s, q) : null,
     lowNote,
+    phoneFlagsView(s, q),
     el("div", { class: "facts" }, ...parts),
     el("p", { class: "muted small" }, "Các ngưỡng là tạm thời, chưa hiệu chỉnh với điểm giám khảo. Transcript do máy nghe nên có thể sai."));
 }
@@ -279,7 +392,11 @@ let ctx = null;
 let pollTimer = null;
 
 async function refresh() {
-  const [session, an, gr] = await Promise.all([api.session(sessionId), api.analysis(sessionId), api.grades(sessionId)]);
+  const [session, an, gr, fb] = await Promise.all([
+    api.session(sessionId), api.analysis(sessionId), api.grades(sessionId),
+    api.phoneFeedback(sessionId).catch(() => ({ correct: [] })),
+  ]);
+  markedCorrect = new Set(fb.correct.map((c) => flagKey(c.q, c)));
   analysis = Object.fromEntries(an.items.map((i) => [i.q, i]));
   grades = Object.fromEntries(gr.grades.map((g) => [g.q, g]));
   gradeSummary = gr.summary;
@@ -318,6 +435,8 @@ function rowChips(item) {
       running ? "Đang phân tích…" : ANALYSIS_LABELS[a.status] || a.status));
   }
   if (grades[item.q] && grades[item.q].needs_review && chips.length < 2) chips.push(el("span", { class: "badge warn" }, "Cần giáo viên xem lại"));
+  const n = a.summary ? activeFlags(a.summary, item.q).length : 0;
+  if (n && chips.length < 2) chips.push(el("span", { class: "badge" }, `${n} âm nên nghe lại`));
   return chips;
 }
 

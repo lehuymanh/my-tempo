@@ -68,7 +68,7 @@ bài thi của bạn; phần không tra được chỉ là chữ số và từ l
   như bằng chứng có độ tin cậy, không thay giám khảo.
 - Model tải về lần đầu vào `<data_dir>/models` như Whisper, có báo tiến độ.
 
-**PA4. Hiển thị:**
+**PA4. Hiển thị** (xong 26/11/2026):
 - Trang Xem lại tô âm nghi sai trong từ, chữ "có thể", âm đúng / âm nghe được, bấm để nghe đúng đoạn.
 - Nút **"Âm này đúng"** lưu lại chỗ máy báo sai, dùng để chỉnh ngưỡng sau này.
 

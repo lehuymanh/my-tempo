@@ -16,12 +16,14 @@ from starlette.concurrency import run_in_threadpool
 
 from toeic_grader import __version__, claude_desktop
 from toeic_grader.config import AppConfig
+from toeic_grader.db import connect
 from toeic_grader.exams import importer, manage, registry
 from toeic_grader.exams.common import ExamError, ValidationReport
 from toeic_grader.exams.manifest import TestPack
 from toeic_grader.exams.timing import VideoExam, timing_path_for, validate_timing_data
 from toeic_grader.exams.timings import as_public_dict
 from toeic_grader.launcher import APP_ID
+from toeic_grader.paths import db_path
 from toeic_grader.pipeline.runner import AnalysisQueue
 from toeic_grader.sessions import SessionError, SessionNotFound, SessionStore
 
@@ -583,7 +585,33 @@ def _evidence_summary(ev: dict[str, Any], default_low_conf_p: float) -> dict[str
         "facts_found": content.get("facts_found"),
         "facts_total": content.get("facts_total"),
         "pitch_range_st": (ev.get("intonation") or {}).get("pitch_range_st_p10_p90"),
+        "phone_level": _phone_summary(pron.get("phone_level"), asr.get("words") or []),
         "stage_seconds": ev.get("stage_seconds", {}),
+    }
+
+
+def _phone_summary(level: dict[str, Any] | None, raw_words: list[dict[str, Any]]) -> dict[str, Any]:
+    """Phone flags for the review page; `word` points into the page's word list."""
+    if not level:
+        return {"status": "absent", "flags": []}
+    from toeic_grader.pronunciation import phoneset
+
+    kept = [i for i, w in enumerate(raw_words) if str(w.get("w", "")).strip()]
+    position = {orig: pos for pos, orig in enumerate(kept)}
+    flags = []
+    for f in level.get("flags") or []:
+        heard = f.get("heard")
+        try:
+            heard_ipa = phoneset.ipa(heard) if heard else None
+        except KeyError:
+            heard_ipa = heard  # already an IPA symbol (no single ARPAbet phone)
+        flags.append({**f, "heard_ipa": heard_ipa, "word_pos": position.get(f.get("word_index"))})
+    return {
+        "status": level.get("status"),
+        "reason": level.get("reason"),
+        "coverage": level.get("coverage"),
+        "precision": (level.get("calibration") or {}).get("flag_precision"),
+        "flags": flags,
     }
 
 
@@ -622,6 +650,79 @@ def get_evidence(request: Request, session_id: str, q: int) -> dict[str, Any]:
         return _store(request).evidence(session_id, q)
     except (SessionNotFound, OSError) as exc:
         raise HTTPException(404, "Chưa có evidence") from exc
+
+
+class PhoneFeedbackBody(BaseModel):
+    q: int = Field(ge=1, le=11)
+    start: float = Field(ge=0, le=3600)
+    phone: str = Field(min_length=1, max_length=4, pattern=r"^[A-Z]{1,2}$")
+    word: str = Field(min_length=1, max_length=64)
+    heard: str | None = Field(default=None, max_length=8)
+    p_error: float | None = Field(default=None, ge=0, le=1)
+
+
+@router.get("/sessions/{session_id}/phone-feedback")
+def list_phone_feedback(request: Request, session_id: str) -> dict[str, Any]:
+    conn = connect(db_path(_config(request).paths.data_dir))
+    try:
+        rows = conn.execute(
+            "SELECT q, start_s, phone FROM phone_feedback WHERE session_id = ?", (session_id,)
+        ).fetchall()
+    finally:
+        conn.close()
+    return {"correct": [{"q": r["q"], "start": r["start_s"], "phone": r["phone"]} for r in rows]}
+
+
+@router.put("/sessions/{session_id}/phone-feedback")
+def mark_phone_correct(
+    request: Request, session_id: str, body: PhoneFeedbackBody
+) -> dict[str, bool]:
+    """The learner says a flagged phone was fine ("Âm này đúng")."""
+    try:
+        _store(request).get(session_id)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy session") from exc
+    conn = connect(db_path(_config(request).paths.data_dir))
+    try:
+        with conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO phone_feedback "
+                "(session_id, q, start_s, phone, word, heard, p_error, verdict) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, 'correct')",
+                (
+                    session_id,
+                    body.q,
+                    round(body.start, 2),
+                    body.phone,
+                    body.word,
+                    body.heard,
+                    body.p_error,
+                ),
+            )
+    finally:
+        conn.close()
+    return {"saved": True}
+
+
+@router.delete("/sessions/{session_id}/phone-feedback")
+def unmark_phone_correct(
+    request: Request,
+    session_id: str,
+    q: Annotated[int, Query(ge=1, le=11)],
+    start: Annotated[float, Query()],
+    phone: Annotated[str, Query(max_length=4)],
+) -> dict[str, bool]:
+    conn = connect(db_path(_config(request).paths.data_dir))
+    try:
+        with conn:
+            conn.execute(
+                "DELETE FROM phone_feedback WHERE session_id = ? AND q = ? AND start_s = ? "
+                "AND phone = ?",
+                (session_id, q, round(start, 2), phone),
+            )
+    finally:
+        conn.close()
+    return {"deleted": True}
 
 
 @router.get("/sessions/{session_id}/audio/{q}")

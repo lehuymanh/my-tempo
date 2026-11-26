@@ -1,5 +1,20 @@
 # Changelog
 
+## Chưa phát hành
+
+### Thêm
+- Giai đoạn 5-PA, bước PA4: trang **Xem lại** hiện âm có thể chưa chuẩn.
+  - Trong transcript, từ có âm nghi sai được gạch chân bằng nét lượn sóng; dòng của câu có nhãn "N âm nên
+    nghe lại".
+  - Mục "Âm có thể chưa chuẩn" ghi âm đúng, âm máy nghe giống và gợi ý cách sửa; nút **Nghe** phát đúng đoạn.
+  - Nút **Âm này đúng** (có Hoàn tác) lưu vào bảng mới `phone_feedback` (migration 0005), dùng để chỉnh
+    ngưỡng sau này. API mới: `GET/PUT/DELETE /api/sessions/{id}/phone-feedback`; tóm tắt phân tích có thêm
+    `phone_level`.
+
+### Sửa
+- Trang Xem lại (từ R5) mất khoảng cách giữa các chỉ số và cỡ chữ của transcript, vì CSS vẫn nhắm vào class
+  cũ `.item`.
+
 ## 0.5.0 – Phát âm theo âm, chạy trên máy (26/11/2026)
 
 ### Thêm

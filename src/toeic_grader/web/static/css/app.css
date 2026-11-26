@@ -304,9 +304,9 @@ audio { display: block; width: 100%; max-width: 420px; height: 40px; }
 .item:last-child { padding-bottom: 0; }
 .item .label strong { display: block; }
 .item .body { display: grid; gap: 8px; min-width: 0; }
-.item .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; color: var(--color-text-muted); }
-.item details summary { cursor: pointer; font-size: 14px; color: var(--color-text-muted); }
-.item details[open] summary { margin-bottom: 8px; }
+.item .facts, .qrow-body .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; color: var(--color-text-muted); }
+.item details summary, .qrow-body details summary { cursor: pointer; font-size: 14px; color: var(--color-text-muted); }
+.item details[open] summary, .qrow-body details[open] summary { margin-bottom: 8px; }
 
 /* marker */
 .marker-layout { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; align-items: start; }
@@ -372,7 +372,7 @@ audio { display: block; width: 100%; max-width: 420px; height: 40px; }
 
 /* Phase 2: analysis summary on the review page */
 .item details.analysis summary { color: var(--color-text); }
-.item .transcript { font-size: 15px; line-height: 1.7; margin: 0 0 8px; }
+.item .transcript, .qrow-body .transcript { font-size: 15px; line-height: 1.7; margin: 0 0 8px; }
 .transcript .word { cursor: pointer; border-radius: 3px; }
 .transcript .word:hover { background: var(--color-primary-soft); }
 .transcript button.word.low, .word-key {
@@ -709,3 +709,22 @@ table.results { display: block; overflow-x: auto; }
 .rename-form input { flex: 1 1 220px; min-width: 0; }
 .rename-form .error { flex-basis: 100%; margin: 0; }
 .rename-form .error:empty { display: none; }
+
+/* Phase 5-PA PA4: sounds the phone model flags, on the review page */
+.transcript button.word.phone {
+  display: inline; min-height: 0; padding: 0 2px; font: inherit; line-height: inherit; white-space: normal;
+  color: var(--color-text); background: none; border: 0; border-radius: 3px;
+  text-decoration: underline wavy var(--color-danger); text-decoration-thickness: 1.5px; text-underline-offset: 4px;
+}
+.transcript button.word.low.phone { background: var(--color-warning-soft); border-bottom: 0; }
+.transcript button.word.phone:hover { background: var(--color-danger-soft); }
+.phone-flags { margin: 12px 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.phone-flags h4 { margin: 0 0 4px; font-size: 15px; }
+.phone-flags > p { margin: 0 0 8px; }
+.phone-flags ul { list-style: none; margin: 0; padding: 0; }
+.phone-flags li { padding: 8px 0; border-top: 1px solid var(--color-border); }
+.phone-flags li:first-child { border-top: 0; }
+.phone-flags li.marked { opacity: 0.75; }
+.phone-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.phone-line .actions { display: flex; gap: 4px; margin: 0; }
+.phone-tip { margin: 4px 0 0; color: var(--color-text-muted); }

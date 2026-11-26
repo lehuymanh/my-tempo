@@ -67,3 +67,41 @@ def test_skip_link_moves_focus_to_main(live_server, page):
     assert skip.is_visible()  # shown while focused
     page.keyboard.press("Enter")
     assert page.evaluate("document.activeElement.id") == "main"
+
+
+def test_flagged_sounds_listen_and_mark_correct(live_server, page):
+    from test_phone_feedback import inject_flags
+
+    sid = analyzed_session(live_server.config)
+    inject_flags(live_server.config, sid)
+    page.goto(f"{live_server.url}/review.html?session={sid}")
+    row = page.locator(".qrow[data-q='1']")
+    row.wait_for()
+    assert "1 âm nên nghe lại" in row.locator("> summary").inner_text()
+    row.locator("> summary").click()
+
+    box = row.locator(".phone-flags")
+    assert box.get_by_role("heading", name="Âm có thể chưa chuẩn").is_visible()
+    assert "think" in box.inner_text() and "/θ/" in box.inner_text() and "/t/" in box.inner_text()
+    assert "Gợi ý:" in box.inner_text()
+    # The word is marked in the transcript (wavy underline), not by colour alone: it is a button
+    # whose name says why.
+    word = row.get_by_role("button", name="think, có âm có thể chưa chuẩn /θ/. Nghe lại")
+    assert word.is_visible()
+
+    box.get_by_role("button", name="Nghe lại âm /θ/ trong từ think").click()
+    page.locator("#answer-bar").wait_for()
+
+    box.get_by_role("button", name="Âm này đúng").click()
+    toast = page.locator(".toast:not(.leaving)")
+    toast.wait_for()
+    row.get_by_text("bạn đã đánh dấu là đúng").wait_for()
+    assert word.count() == 0  # no longer marked in the transcript
+    page.reload()
+    row = page.locator(".qrow[data-q='1']")
+    row.locator("> summary").click()
+    row.get_by_text("bạn đã đánh dấu là đúng").wait_for()  # saved on the server
+
+    row.get_by_role("button", name="Bỏ đánh dấu").click()
+    row.get_by_role("button", name="Âm này đúng").wait_for()
+    assert not page.js_errors
