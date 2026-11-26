@@ -98,3 +98,63 @@ def missing_symbols(vocab: dict[str, int]) -> list[str]:
 
 def token_id(phone: str, vocab: dict[str, int] | None = None) -> int:
     return (vocab or model_vocab())[ipa(phone)]
+
+
+# Normal variants of a phone in connected American English, which must not count as errors:
+# flapped and glottal /t/, aspiration, reduced vowels, length differences, the cot-caught merger,
+# dark and syllabic /l/. Deliberately absent: anything a learner error looks like (/t/ for /θ/,
+# /d/ for /ð/, /s/ for /z/...), so those still show up.
+ALLOPHONES: dict[str, tuple[str, ...]] = {
+    "T": ("ɾ", "ʔ", "tʰ"),
+    "D": ("ɾ",),
+    "P": ("pʰ",),
+    "K": ("kʰ",),
+    "AH": ("ɐ", "ə"),
+    "AH0": ("ɐ", "ʌ", "ᵻ", "ɪ"),
+    "IH": ("ᵻ",),
+    "IY": ("i",),
+    "UW": ("u",),
+    "AA": ("ɑ", "ɒ"),
+    "AO": ("ɔ", "ɑː", "ɑ", "ɒ"),
+    "ER": ("ɜ", "ɚ"),
+    "ER0": ("ɜː", "ɜ"),
+    "OW": ("o", "oː", "əʊ"),
+    "EY": ("e",),
+    "L": ("ɫ", "l̩"),
+    "N": ("n̩",),
+}
+# Unstressed IH0, IY0 and UW0 are reduced too.
+_UNSTRESSED = {"IH": ("ᵻ", "ə", "i"), "IY": ("i", "ɪ"), "UW": ("u", "ʊ", "ə")}
+
+# espeak writes some phone pairs as one symbol ("car" k + ɑːɹ). Either phone of the pair accepts it.
+MERGED: dict[tuple[str, str], str] = {
+    ("AA", "R"): "ɑːɹ",
+    ("AO", "R"): "ɔːɹ",
+    ("EH", "R"): "ɛɹ",
+    ("IH", "R"): "ɪɹ",
+    ("IY", "R"): "ɪɹ",
+    ("UH", "R"): "ʊɹ",
+    ("UW", "R"): "ʊɹ",
+    ("AY", "ER0"): "aɪɚ",
+    ("AH0", "L"): "əl",
+}
+
+
+def accepted_ids(
+    phone: str, prev: str | None, nxt: str | None, vocab: dict[str, int] | None = None
+) -> list[int]:
+    """Token ids that count as this phone here: its own symbol first, then normal variants."""
+    vocab = vocab or model_vocab()
+    k = key(phone)
+    symbols = [ipa(phone), *ALLOPHONES.get(k, ())]
+    if phone.endswith("0") and base(phone) in _UNSTRESSED:
+        symbols += _UNSTRESSED[base(phone)]
+    if nxt is not None and (k, key(nxt)) in MERGED:
+        symbols.append(MERGED[(k, key(nxt))])
+    if prev is not None and (key(prev), k) in MERGED:
+        symbols.append(MERGED[(key(prev), k)])
+    out: list[int] = []
+    for s in symbols:
+        if s in vocab and vocab[s] not in out:
+            out.append(vocab[s])
+    return out

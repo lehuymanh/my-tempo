@@ -247,6 +247,7 @@ Công cụ ngoài, không phải dependency Python:
 | `Systran/faster-whisper-small` (mặc định), `-small.en`, `-base`, `-base.en` | MIT | Bản chuyển đổi CTranslate2 của Whisper (OpenAI, code và weights MIT). Tải từ Hugging Face về `<thư mục dữ liệu>/models` khi chạy lần đầu hoặc bằng `toeic-app models download`; không nằm trong repo. Bản `small` chiếm 486 MB trên đĩa. |
 | CMU Pronouncing Dictionary (`cmusphinx/cmudict`, `cmudict.dict`, commit `74790861`) | BSD-2-Clause | Số âm tiết của mỗi từ (`cmudict_syllables.tsv.gz`) và mọi cách đọc theo ARPAbet có dấu nhấn (`cmudict_phones.tsv.gz`, Giai đoạn 5-PA), cả hai ở `src/toeic_grader/pipeline/resources/`, kèm `CMUDICT_LICENSE`. Không dùng gói `cmudict` trên PyPI (GPL-3.0). |
 | Bảng ký hiệu của model `facebook/wav2vec2-xlsr-53-espeak-cv-ft` (`vocab.json`) | Apache-2.0 | Chép vào `src/toeic_grader/pronunciation/resources/xlsr53_espeak_vocab.json` để đối chiếu bảng ánh xạ ARPAbet → IPA mà không cần tải model. Bảng ánh xạ do app tự viết; app không chạy espeak-ng (GPL-3.0). |
+| Bảng hiệu chỉnh `src/toeic_grader/pronunciation/resources/gop_calibration.json` | Số liệu rút ra từ speechocean762 (CC BY 4.0; J. Zhang và cộng sự, "speechocean762: An Open-Source Non-native English Speech Corpus for Pronunciation Assessment", Interspeech 2021) | Chỉ chứa ngưỡng và tỉ lệ lỗi theo khoảng điểm, không chứa âm thanh hay câu chữ của bộ dữ liệu. Dựng bằng `scripts/pa2_calibrate.py`. |
 
 Không dùng: Praat/parselmouth (GPL), `num2words` (LGPL; app tự viết bộ đọc số), Silero VAD.
 

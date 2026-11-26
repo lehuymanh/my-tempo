@@ -56,7 +56,7 @@ bài thi của bạn; phần không tra được chỉ là chữ số và từ l
   bản cũ chỉ lưu số âm tiết). Bảng ánh xạ ARPAbet sang ký hiệu của model nằm ở `phoneset.py`, viết tay và có test.
 - Từ không có trong từ điển thì ghi "không đo", không đoán (đúng quy tắc không đoán của bạn).
 
-**PA2. Căn âm và GOP** (`pronunciation/gop.py`, numpy):
+**PA2. Căn âm và GOP** (xong 26/11/2026, kết quả ở mục 6c; `pronunciation/gop.py`, numpy):
 - Căn Viterbi trên logit CTC theo chuỗi âm chuẩn của **transcript Whisper** (câu 1–2 thì so thêm với đoạn văn
   của đề).
 - Tính GOP cho từng âm và âm nghe được thay thế (ví dụ "/θ/ có thể nghe thành /t/").
@@ -167,6 +167,40 @@ Thêm một câu:
 3. Ngưỡng mặc định ở mức báo khoảng 2–3 % số âm (khoảng 1 âm trên 40), **tối đa 3 âm mỗi câu**. Ngưỡng sẽ
    chỉnh lại khi có bộ câu của người Việt do giáo viên đánh dấu (E5). Bộ đó cần thiết vì speechocean762 là
    giọng người Trung Quốc.
+
+## 6c. Kết quả PA2 (26/11/2026)
+
+**Code mới:**
+- `pronunciation/gop.py`: căn âm CTC Viterbi; từ "không đo" thành một ô nhận mọi âm; chọn cách đọc khớp
+  nhất cho từ có nhiều cách đọc; GOP theo posterior; ghi âm nghe được thay thế.
+- `pronunciation/acoustic.py`: chạy model ONNX, cắt đoạn dài tối đa 15 giây ở chỗ im nhất.
+- `phoneset.py`: thêm các biến thể bình thường của tiếng Anh nói liền và ký hiệu gộp của espeak.
+  - Biến thể bình thường: /t/ lướt hoặc nuốt (ɾ, ʔ), bật hơi, nguyên âm rút gọn, độ dài nguyên âm, cot–caught,
+    /l/ tối.
+  - Ký hiệu gộp của espeak: ɑːɹ, ɛɹ, ɪɹ, əl…
+  - Cố ý **không** cho /t/ thay /θ/, /d/ thay /ð/, /s/ thay /z/, vì đó là lỗi cần chỉ ra.
+- **Ngưỡng hiệu chỉnh:** trên 600 câu tập train của speechocean762 (người lớn), kiểm tra độc lập trên 300
+  câu tập test (`scripts/pa2_calibrate.py`, `resources/gop_calibration.json`). Mỗi câu báo tối đa 3 âm.
+
+**Kết quả** (mỗi cách báo khoảng 2,2 % số âm):
+
+| Cách chấm | Đúng là lỗi (test) | Bắt được bao nhiêu lỗi (test) |
+|---|---|---|
+| GOP, chỉ ký hiệu chuẩn | 52,4 % | 23 % |
+| **GOP + biến thể (chọn)** | **56,9 %** | **24 %** |
+| So mỗi âm với chính nó (z) + biến thể | 54,8 % (train 64,6 %: khớp quá sát) | 25 % |
+
+**Trên bài thi của bạn** (11 câu, 330 s):
+- Chạy hết trong 14 s.
+- Báo 32 trên 1.586 âm (2,0 %).
+- Hay gặp nhất:
+  - /ð/ nghe thành /z/ hoặc /t/ ("the", "that", "these");
+  - âm cuối /k/, /ŋ/ nghe thành /t/ ("like", "pointing");
+  - và **/r/ sau nguyên âm** (12/32: "start", "our", "more", "where", "harbor").
+
+**Câu hỏi mới (P1):** bỏ /r/ sau nguyên âm là giọng Anh–Anh, và ETS chấm phát âm theo mức dễ hiểu, không bắt
+một giọng. Đề xuất: coi /r/ sau nguyên âm là **không bắt buộc** (căn âm được phép bỏ qua nó), để không báo
+lỗi ở giọng Anh. Cần hiệu chỉnh lại sau khi đổi.
 
 ## 7. Sau 5-PA: Giai đoạn 4 (khung, theo SPEC 9 và 12)
 

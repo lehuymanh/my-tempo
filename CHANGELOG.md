@@ -15,6 +15,13 @@
   - Trên bài thi của bạn: tra được 98,3 % số từ.
   - `phoneset`: bảng 39 âm ARPAbet → ký hiệu IPA của model, mỗi âm đúng một ký hiệu; có kiểm tra model
     tải về có khớp bảng này không.
+- Giai đoạn 5-PA, bước PA2: căn âm và GOP (chưa nối vào phân tích).
+  - `pronunciation/gop.py`: căn âm CTC, từ "không đo" thành ô nhận mọi âm, chọn cách đọc khớp nhất, GOP
+    theo posterior, âm nghe được thay thế, tối đa 3 âm nghi sai mỗi câu.
+  - `pronunciation/acoustic.py`: chạy model ONNX, cắt đoạn dài 15 s.
+  - Biến thể bình thường của tiếng Anh nói liền không bị tính là lỗi.
+  - Ngưỡng hiệu chỉnh trên tập train của speechocean762. Trên tập test, 56,9 % số âm bị báo là lỗi thật (đoán
+    ngẫu nhiên: 5 %). Chi tiết ở `docs/PLAN_PHASE_5PA.md` mục 6c.
 
 ## 0.4.0 – Nhập video, chấm bằng Claude qua MCP, bộ cài, giao diện mới (26/11/2026)
 

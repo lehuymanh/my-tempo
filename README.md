@@ -519,7 +519,8 @@ src/toeic_grader/
   pipeline/                 phân tích: audio_io, signal, vad, asr, text, syllables, fluency,
                             intonation, align, pronunciation, content, evidence, runner, asr_eval
   pronunciation/            Giai đoạn 5-PA: lexicon (phiên âm chuẩn từ từ điển CMU, không đoán),
-                            phoneset (ARPAbet -> ký hiệu IPA của model âm vị)
+                            phoneset (ARPAbet -> ký hiệu IPA của model, biến thể bình thường),
+                            acoustic (chạy model ONNX), gop (căn âm, GOP, chọn âm nghi sai)
   exams/video_tools.py      chụp khung hình, tách tiếng video, xuất gói đề từ video
   exams/split_exam.py       tách đề tự động từ video (ảnh, lời đề, trả lời mẫu)
   sessions.py               tạo bài, lưu bản ghi, xóa bài
