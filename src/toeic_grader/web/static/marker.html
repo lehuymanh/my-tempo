@@ -2,77 +2,93 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Đánh dấu mốc video</title>
+<title>Xem &amp; sửa đề</title>
 <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
 <header class="top"><a class="brand" href="/"><i data-icon="mic" data-size="22"></i>Luyện TOEIC Speaking</a><nav class="main-nav" aria-label="Trang chính"><a href="/"><i data-icon="house"></i>Luyện thi</a><a href="/#exams" aria-current="page"><i data-icon="list-video"></i>Đề thi</a><a href="/#sessions"><i data-icon="history"></i>Bài đã làm</a><a href="/settings.html"><i data-icon="settings"></i>Cài đặt</a></nav></header>
-<main style="max-width:1300px">
-  <h1 class="page-title" id="title">Đánh dấu mốc</h1>
+<main class="marker-main">
+  <div class="marker-head">
+    <h1 class="page-title" id="title">Xem &amp; sửa đề</h1>
+    <div class="marker-tools">
+      <span id="save-status" class="save-status" role="status" aria-live="polite"></span>
+      <button id="undo" class="quiet" type="button" title="Hoàn tác (Ctrl+Z)"><i data-icon="undo-2" data-size="18"></i>Hoàn tác</button>
+      <button id="redo" class="quiet" type="button" title="Làm lại (Ctrl+Y)"><i data-icon="redo-2" data-size="18"></i>Làm lại</button>
+      <button id="help" class="quiet icon-only" type="button" aria-expanded="false" aria-controls="keys" aria-label="Phím tắt (?)" title="Phím tắt (?)"><i data-icon="circle-help"></i></button>
+      <a id="preview" class="button" hidden>Xem thử</a>
+      <a id="take" class="button primary" hidden><i data-icon="play" data-size="18"></i>Thi ngay</a>
+    </div>
+  </div>
+  <div id="save-errors" class="save-errors" hidden></div>
+
   <div class="marker-layout">
-    <div>
+    <div class="marker-left">
       <div class="marker-video">
         <video id="video" controls preload="auto"></video>
         <div id="mask-draw" class="mask-draw" hidden></div>
         <div id="mask-rect" class="mask-rect" hidden></div>
       </div>
-      <div class="toolbar">
+      <div class="transport" role="group" aria-label="Điều khiển video">
+        <button id="back1" type="button" class="quiet" title="Lùi 1 giây (←)">−1 s</button>
+        <button id="back01" type="button" class="quiet" title="Lùi 0,1 giây (,)">−0,1 s</button>
+        <button id="playpause" type="button" title="Phát / dừng (Space)"><i data-icon="play" data-size="18"></i>Phát</button>
+        <button id="fwd01" type="button" class="quiet" title="Tới 0,1 giây (.)">+0,1 s</button>
+        <button id="fwd1" type="button" class="quiet" title="Tới 1 giây (→)">+1 s</button>
         <span class="clock" id="clock">0:00.0</span>
-        <span>Đang đánh dấu <strong id="current-q">câu 1</strong></span>
+        <span class="small muted">Đang sửa <strong id="current-q">câu 1</strong></span>
         <span id="pending" class="warn small" aria-live="polite"></span>
       </div>
-      <section class="card keys">
-        <h2>Phím tắt</h2>
+      <div class="timeline-wrap">
+        <p class="tl-caption small muted">Cả đề: bấm vào trục để tua, bấm vào một đoạn để chọn câu đó.</p>
+        <div id="tl-overview" class="tl tl-overview" role="presentation"></div>
+        <p class="tl-caption small muted" id="tl-detail-caption">Câu đang chọn (phóng to): kéo hai đầu đoạn để chỉnh.</p>
+        <div id="tl-detail" class="tl tl-detail" role="presentation"></div>
+        <p class="tl-legend small muted"><span class="lg play"></span>Đoạn đề (phát khi thi) <span class="lg sample"></span>Trả lời mẫu <span class="lg teacher"></span>Giáo viên chữa <span class="lg flag"></span>Đồng hồ trong video bắt đầu</p>
+      </div>
+      <section class="card keys" id="keys" hidden>
+        <h2>Phím tắt (không bắt buộc)</h2>
         <p><kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> (câu 10), <kbd>-</kbd> (câu 11): chọn câu ·
            <kbd>Space</kbd> phát/dừng · <kbd>←</kbd> <kbd>→</kbd> tua 1 s · <kbd>,</kbd> <kbd>.</kbd> tua 0,1 s</p>
-        <p><kbd>[</kbd> bắt đầu, <kbd>]</kbd> kết thúc <strong>đoạn đề</strong>: phần được phát khi thi; một câu có thể có nhiều đoạn.</p>
-        <p><kbd>A</kbd> bắt đầu, <kbd>Shift</kbd>+<kbd>A</kbd> kết thúc <strong>trả lời mẫu</strong> ·
-           <kbd>T</kbd> bắt đầu, <kbd>Shift</kbd>+<kbd>T</kbd> kết thúc <strong>giáo viên chữa</strong>.
-           Hai phần này bị bỏ qua khi thi, chỉ để xem lại sau khi nộp bài.</p>
-        <p><kbd>P</kbd>: lúc <strong>đồng hồ chuẩn bị</strong> trong video bắt đầu chạy (nằm trong đoạn đề cuối) ·
-           <kbd>R</kbd> (câu 8): lúc <strong>đồng hồ đọc tài liệu</strong> bắt đầu. Video bị cắt bớt thời gian thì
-           app tự bù cho đủ giờ chuẩn.</p>
-        <p class="muted">Phần nào không phải đoạn đề đều bị bỏ qua khi thi, kể cả khi bạn không đánh dấu A/T.
+        <p><kbd>[</kbd> bắt đầu, <kbd>]</kbd> kết thúc <strong>đoạn đề</strong> ·
+           <kbd>A</kbd> / <kbd>Shift</kbd>+<kbd>A</kbd> <strong>trả lời mẫu</strong> ·
+           <kbd>T</kbd> / <kbd>Shift</kbd>+<kbd>T</kbd> <strong>giáo viên chữa</strong> ·
+           <kbd>P</kbd> đồng hồ chuẩn bị · <kbd>R</kbd> (câu 8) đồng hồ đọc tài liệu</p>
+        <p><kbd>Ctrl</kbd>+<kbd>Z</kbd> hoàn tác · <kbd>Ctrl</kbd>+<kbd>Y</kbd> làm lại · <kbd>?</kbd> bật/tắt bảng này.
            Nên tắt bộ gõ tiếng Việt (Unikey/EVKey: chữ E) khi dùng phím tắt.</p>
       </section>
     </div>
-    <div>
-      <section class="card" id="suggest-card">
-        <h2>Gợi ý mốc tự động</h2>
-        <p class="small muted">App nghe tiếng của video, tìm các tiếng bíp báo bắt đầu (và hết) giờ chuẩn bị, giờ trả lời,
-           rồi đề xuất đoạn đề cho 11 câu. Đây chỉ là bản nháp: kiểm tra từng câu, sửa nếu cần, rồi bấm Lưu.</p>
-        <div class="actions"><button id="suggest">Gợi ý mốc từ tiếng bíp</button></div>
-        <div id="suggest-notes" aria-live="polite"></div>
+
+    <div class="marker-right">
+      <section class="card">
+        <div id="qtabs" role="tablist" aria-label="Chọn câu"></div>
+        <div id="editor"></div>
+        <div id="messages" aria-live="polite"></div>
       </section>
-      <section class="card" id="split-card" aria-labelledby="split-title">
-        <h2 id="split-title">Tách đề tự động</h2>
-        <p class="small muted">Khi đã có mốc, app tách từng câu thành ảnh (tranh câu 3–4, tài liệu câu 8–10),
-           lời câu hỏi và lời trả lời mẫu. Đoạn văn câu 1–2 lấy từ lời giáo viên đọc mẫu. Chữ do máy nghe nên là bản nháp;
-           ô nào bạn đã điền thì giữ nguyên.</p>
-        <div class="actions"><button id="split">Tách đề</button></div>
+      <section class="card" id="auto-card">
+        <h2>Tự động</h2>
+        <div class="actions">
+          <button id="suggest" type="button">Gợi ý mốc từ tiếng bíp</button>
+          <button id="split" type="button">Tách đề (ảnh và chữ)</button>
+        </div>
+        <p class="small muted">Gợi ý mốc: nghe tiếng bíp và điền đoạn đề cho 11 câu. Tách đề: chụp ảnh câu 3–4, 8 và
+          chép lời câu hỏi, trả lời mẫu bằng Whisper; ô bạn đã điền thì giữ nguyên. Cả hai đều hoàn tác được.</p>
+        <div id="suggest-notes" aria-live="polite"></div>
         <div id="split-progress" class="split-progress" hidden aria-live="polite">
           <p id="split-step" class="small"></p>
           <progress id="split-bar" max="1" value="0"></progress>
         </div>
-        <div id="split-table"></div>
       </section>
-      <section class="card">
-        <div id="qtabs" role="tablist" aria-label="Chọn câu"></div>
-        <div id="editor"></div>
-      </section>
-      <section class="card">
+      <details class="card advanced" id="advanced">
+        <summary>Nâng cao</summary>
+        <p class="vi-field"><label for="exam-title">Tên đề (hiện ở trang chủ)</label><input id="exam-title" placeholder="Tên đề" style="width:100%"></p>
         <p><label><input type="checkbox" id="custom">Đề luyện thời gian tùy chỉnh (không đúng chuẩn TOEIC)</label></p>
-        <p><input id="exam-title" placeholder="Tên đề" aria-label="Tên đề" style="width:100%"></p>
         <p class="small"><span id="mask-status" class="muted"></span>
-          <button id="mask-draw-btn">Vẽ khung che đồng hồ video</button>
-          <button id="mask-clear" hidden>Xóa khung</button></p>
+          <button id="mask-draw-btn" type="button">Vẽ khung che đồng hồ video</button>
+          <button id="mask-clear" type="button" hidden>Xóa khung</button></p>
         <div class="actions">
-          <button id="save" class="primary">Lưu file mốc</button>
-          <a id="preview" class="button" hidden>Xem thử bản đã cắt</a>
-          <button id="export" title="Tạo gói đề (manifest.json, ảnh, file tiếng câu hỏi) để luyện lại không cần video">Xuất thành gói đề</button>
+          <button id="export" type="button" title="Tạo gói đề (manifest.json, ảnh, file tiếng câu hỏi) để luyện lại không cần video">Xuất thành gói đề</button>
         </div>
-        <div id="messages" aria-live="polite"></div>
-      </section>
+      </details>
     </div>
   </div>
 </main>

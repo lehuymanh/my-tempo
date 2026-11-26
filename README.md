@@ -290,7 +290,7 @@ in ra đường dẫn thật. Mỗi đề nằm trong một thư mục con:
 exams/
   mock-001/manifest.json, q3_market.png, ...     # gói đề (SPEC 6.1)
   video-cua-toi/de-03.mp4                         # video đề
-  video-cua-toi/de-03.timing.json                 # file mốc, tạo bằng màn hình "Đánh dấu mốc"
+  video-cua-toi/de-03.timing.json                 # file mốc, tạo bằng màn hình "Xem & sửa đề"
 ```
 
 Kiểm tra đề: `uv run toeic-app validate-test <thư mục đề hoặc file .timing.json>`.
@@ -335,9 +335,9 @@ video 20 phút):
 - **Bảng 11 ô** (trên thẻ thêm video và mục "Xem 11 câu" của mỗi đề ở trang chủ): xanh là ổn, vàng là
   nên xem (kèm lý do như "chưa có chữ câu hỏi", "chưa có ảnh tranh"), đỏ là thiếu mốc, xanh dương là đang
   tách. Bấm một ô để mở màn hình sửa đề đúng câu đó.
-- Thiếu câu: app mở màn hình đánh dấu với mốc gợi ý đã điền sẵn (chưa lưu); bạn chỉ đánh dấu tay các câu
-  còn thiếu rồi bấm Lưu.
-- Không có tiếng bíp: mở màn hình đánh dấu trống như trước.
+- Thiếu câu: app mở màn hình **Xem & sửa đề** với mốc gợi ý đã điền sẵn; bạn chỉ đánh dấu các câu còn
+  thiếu. File được tự lưu khi đủ 11 câu và hợp lệ.
+- Không có tiếng bíp: mở màn hình sửa đề trống như trước.
 - Video đã có file mốc thì không bao giờ bị ghi đè. Tắt cả bước này bằng `[import] auto_marks = false`.
 
 ### Video đề có lẫn trả lời mẫu và phần chữa bài
@@ -347,7 +347,20 @@ video chưa có) → bíp, dừng video, hiện đồng hồ đếm ngược, gh
 mẫu và phần giáo viên chữa không bao giờ được phát khi thi; sau khi nộp bài, trang xem lại có nút
 "Xem trả lời mẫu" và "Xem giáo viên chữa" cho từng câu.
 
-Tạo file mốc (một lần cho mỗi video) ở màn hình **Đánh dấu mốc**:
+Tạo hoặc sửa file mốc ở màn hình **Xem & sửa đề** (trang chủ → "Xem & sửa đề", hoặc bấm một ô của bảng
+11 câu):
+- **Bên trái:** video, nút tua (−1 s, −0,1 s, Phát, +0,1 s, +1 s) và hai trục thời gian. Trục "Cả đề"
+  hiện đoạn của cả 11 câu: bấm để tua, bấm vào một đoạn để chọn câu. Trục dưới phóng to câu đang chọn:
+  kéo hai đầu đoạn (hoặc cờ P/R của đồng hồ) để chỉnh, video tua theo.
+- **Bên phải:** 11 câu (dấu tích là đã có đoạn đề). Mỗi mốc có nút **−0,5 s**, **+0,5 s**, **Đặt ở đây**
+  (lấy vị trí đang phát); thêm đoạn bằng "Bắt đầu đoạn đề ở đây" rồi "Kết thúc ở đây". **Nghe thử câu
+  này** phát đúng phần sẽ phát khi thi rồi nói app sẽ đếm bù bao nhiêu giây.
+- **Tự lưu:** không có nút Lưu. Mỗi lần sửa, app lưu khi cả file hợp lệ ("Đã tự lưu lúc …"); chưa hợp lệ
+  thì báo lý do ngay dưới tiêu đề và giữ nguyên bản đang sửa. **Hoàn tác / Làm lại** (Ctrl+Z / Ctrl+Y)
+  áp dụng cho mọi thay đổi, kể cả Gợi ý mốc và Tách đề.
+- **Nâng cao** (đóng sẵn): tên đề, thời gian tùy chỉnh, khung che đồng hồ, xuất gói đề.
+
+Phím tắt vẫn dùng được (bấm nút **?** hoặc phím `?` để xem):
 
 | Phím | Việc |
 |---|---|
@@ -368,8 +381,8 @@ Câu không có `P` thì app đếm đủ giờ chuẩn bị sau đoạn đề. 
 
 **Gợi ý mốc tự động:** nút "Gợi ý mốc từ tiếng bíp" trên màn hình đánh dấu nghe toàn bộ tiếng video,
 tìm tiếng bíp dùng nhiều nhất (bíp báo bắt đầu trả lời, và bíp bắt đầu chuẩn bị nếu có), rồi khớp với
-lịch 11 câu chuẩn để điền đoạn đề, mốc `P`/`R` và trả lời mẫu. Đây chỉ là bản nháp, chưa lưu: xem "Ghi
-chú từng câu", kiểm tra lại từng câu rồi mới bấm Lưu. Câu không thấy tiếng bíp được để trống để đánh
+lịch 11 câu chuẩn để điền đoạn đề, mốc `P`/`R` và trả lời mẫu. Đây là bản nháp: xem "Ghi chú từng câu"
+và nghe thử từng câu; không ổn thì bấm Hoàn tác. Câu không thấy tiếng bíp được để trống để đánh
 dấu tay; app không đoán. Hai câu cùng thời gian trả lời (ví dụ câu 5 và 6) mà mất một tiếng bíp thì có
 thể bị lệch một câu, nên app nhắc kiểm tra các câu bên cạnh. Phần text, ảnh và giáo viên chữa bạn đã
 làm tay được giữ nguyên.
@@ -385,8 +398,9 @@ ghi cả hai tần số.
 - chép lời trả lời mẫu; với câu 1–2, lời giáo viên đọc mẫu cũng được dùng làm đoạn văn.
 
 Ô nào bạn đã điền thì giữ nguyên. App không đọc chữ trên ảnh (không dùng OCR), nên video không có giáo
-viên đọc mẫu thì đoạn văn câu 1–2 phải gõ tay. Bảng tách đề cho xem nhanh từng câu; bấm "Câu n" để sửa,
-rồi bấm Lưu. Chữ do máy nghe nên là bản nháp, cần đọc lại.
+viên đọc mẫu thì đoạn văn câu 1–2 phải gõ tay. Kết quả hiện ở phần "Ảnh và chữ của đề" của từng câu; nút
+**Tách lại câu này** xóa bản nháp của câu đó rồi tách lại (hoàn tác được). Chữ do máy nghe nên là bản
+nháp, cần đọc lại.
 
 **Che đồng hồ của video:** bấm "Vẽ khung che đồng hồ video" rồi kéo chuột lên chỗ đồng hồ in trong
 video. Khi thi, app phủ đồng hồ của chính nó lên đúng chỗ đó.

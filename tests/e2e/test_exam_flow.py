@@ -8,6 +8,7 @@ sample answer / teacher review are never played.
 from __future__ import annotations
 
 import json
+import time
 import wave
 from pathlib import Path
 
@@ -157,11 +158,18 @@ def test_marker_builds_timing_file(live_server, page):
         page.keyboard.press("t")
         at(base + 3 * SEG_S - 0.1)
         page.keyboard.press("Shift+T")
+    page.locator("#advanced summary").click()
     page.check("#custom")
     page.fill("#exam-title", "Đề có chữa bài")
-    page.click("#save")
-    page.wait_for_selector("#messages .ok", timeout=10_000)
-    saved = json.loads((folder / "raw.timing.json").read_text("utf-8"))
+    # No save button: the file is written on its own once it is valid.
+    timing_file = folder / "raw.timing.json"
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        if timing_file.exists() and '"Đề có chữa bài"' in timing_file.read_text("utf-8"):
+            break
+        time.sleep(0.2)
+    page.locator("#save-status.ok").wait_for(timeout=10_000)
+    saved = json.loads(timing_file.read_text("utf-8"))
     assert saved["title"] == "Đề có chữa bài"
     assert saved["items"][10]["play"] == [[30.0, 31.0]]
     assert saved["items"][0]["sample_answer"] == [[1.0, 2.0]]
@@ -189,6 +197,7 @@ def test_marker_shortcuts_survive_caps_lock_and_vietnamese_ime(live_server, page
     pending = "document.getElementById('pending').textContent"
     messages = "document.getElementById('messages').textContent"
 
+    page.locator("#advanced summary").click()
     page.focus("#custom")  # a static checkbox keeps focus; shortcuts must still work
     key("5", "Digit5")
     assert page.text_content("#current-q") == "câu 5"

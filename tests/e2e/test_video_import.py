@@ -85,8 +85,8 @@ def test_marker_applies_a_draft_and_keeps_manual_text(live_server, page):
     )
     page.goto(f"{live_server.url}/marker.html?exam=video:draft/draft.webm")
     page.wait_for_function("window.__markerReady === true", timeout=10000)
-    page.locator("#editor details summary").click()
-    page.fill("#editor textarea[placeholder=reference_text]", "My own reference text.")
+    page.locator("#editor details.content summary").click()
+    page.fill("#editor textarea[data-key=reference_text]", "My own reference text.")
 
     page.click("#suggest")
     page.locator("#suggest-notes").get_by_text("Đã điền mốc cho 2/11 câu").wait_for()
@@ -94,9 +94,7 @@ def test_marker_applies_a_draft_and_keeps_manual_text(live_server, page):
     editor = page.locator("#editor")
     assert "0:00.5 → 0:05.0" in editor.inner_text()
     assert "Chuẩn bị bắt đầu ở 0:03.0" in editor.inner_text()
-    assert (
-        page.input_value("#editor textarea[placeholder=reference_text]") == "My own reference text."
-    )
+    assert page.input_value("#editor textarea[data-key=reference_text]") == "My own reference text."
     timing = page.evaluate(
         "fetch('/api/exam/timing?id=' + encodeURIComponent('video:draft/draft.webm'))"
         ".then((r) => r.json())"

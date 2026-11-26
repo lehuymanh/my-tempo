@@ -3,6 +3,17 @@
 ## Chưa phát hành
 
 ### Thay đổi
+- Thiết kế lại giao diện, bước R4: màn hình **Xem & sửa đề** thay cho "Đánh dấu mốc"
+  (`docs/PLAN_UI_REDESIGN.md` §4.4):
+  - Hai trục thời gian: cả đề (bấm để tua và chọn câu) và câu đang chọn phóng to (kéo hai đầu đoạn, cờ
+    P/R để chỉnh). Nút tua −1 s / −0,1 s / Phát / +0,1 s / +1 s.
+  - Mỗi mốc có −0,5 s, +0,5 s, Đặt ở đây; mốc sai (kết thúc trước bắt đầu) bị từ chối ngay tại chỗ.
+    **Nghe thử câu này** phát đúng các đoạn đề như khi thi.
+  - **Tự lưu** khi file hợp lệ, báo lý do khi chưa; **Hoàn tác / Làm lại** (Ctrl+Z / Ctrl+Y) cho mọi thay
+    đổi, kể cả Gợi ý mốc (bỏ hộp xác nhận) và Tách đề. Bỏ nút "Lưu file mốc".
+  - Ô chữ có nhãn theo dạng câu; **Tách lại câu này**; nút Thi ngay / Xem thử sau khi lưu.
+  - Phím tắt gom vào nút "?"; tên đề, thời gian tùy chỉnh, khung che đồng hồ, xuất gói đề vào mục
+    "Nâng cao" đóng sẵn. Bảng tách đề cũ bỏ (bảng 11 ô ở trang chủ thay thế).
 - Thiết kế lại giao diện, bước R3: trang chủ mới và tách đề tự chạy (`docs/PLAN_UI_REDESIGN.md` §4.2–4.3):
   - Trang chủ mở đầu bằng **Thi tiếp** (đề chưa làm, một nút Làm bài) và **Bài vừa làm**. Mỗi đề có chip
     trạng thái (Sẵn sàng / Đang tách đề 3/12 / Cần xem N câu / Chưa có đủ mốc) và một nút chính. Thẻ

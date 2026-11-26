@@ -41,6 +41,9 @@ TEXT_PAIRS = [
     ("color-text-muted", "color-bg"),
     ("color-text-muted", "color-surface"),
     ("color-text-muted", "color-surface-muted"),
+    ("color-text-muted", "color-primary-soft"),  # mark rows in segment blocks
+    ("color-text-muted", "color-danger-soft"),
+    ("color-text-muted", "color-success-soft"),
     ("color-primary", "color-surface"),
     ("color-primary", "color-bg"),
     ("color-primary", "color-primary-soft"),
