@@ -685,3 +685,27 @@ table.results { display: block; overflow-x: auto; }
   .ets-bar #mic { font-size: 12px; padding: 4px 8px; max-width: 34vw; white-space: normal; text-align: center; }
   .ets-bar { gap: var(--space-1); }
 }
+
+/* "⋯" menu (home exam rows) and the inline rename form */
+.menu { position: relative; }
+.menu-list {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 180px; max-width: calc(100vw - 16px);
+  display: flex; flex-direction: column; padding: var(--space-1);
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-raised);
+}
+.menu-list[hidden] { display: none; }
+.menu-list.align-start { right: auto; left: 0; }
+.menu-item {
+  display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2);
+  min-height: var(--target); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: none;
+  color: var(--color-text); font: inherit; text-align: left; text-decoration: none; cursor: pointer;
+}
+.menu-item:hover, .menu-item:focus-visible { background: var(--color-surface-muted); color: var(--color-text); }
+.menu-item:focus-visible { outline: none; box-shadow: var(--focus); }
+.menu-item.danger, .menu-item.danger:hover { color: var(--color-danger); }
+.menu-item .icon { flex: none; }
+.rename-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.rename-form input { flex: 1 1 220px; min-width: 0; }
+.rename-form .error { flex-basis: 100%; margin: 0; }
+.rename-form .error:empty { display: none; }

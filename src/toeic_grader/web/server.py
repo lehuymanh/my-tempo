@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from importlib import resources
 from pathlib import Path
 
@@ -13,12 +14,15 @@ from toeic_grader import __version__
 from toeic_grader.config import AppConfig
 from toeic_grader.exams.auto_split import AutoSplitter
 from toeic_grader.exams.importer import ImportJobs, YdlFactory, clean_incoming
+from toeic_grader.exams.manage import purge_trash
 from toeic_grader.exams.split_exam import SplitJobs
 from toeic_grader.pipeline.evidence import Transcriber
 from toeic_grader.pipeline.runner import AnalysisQueue, Analyzer
 from toeic_grader.sessions import SessionStore
 from toeic_grader.web.api import router
 from toeic_grader.web.security import LocalOnlyMiddleware
+
+log = logging.getLogger(__name__)
 
 
 def static_dir() -> Path:
@@ -53,6 +57,10 @@ def create_app(
     )
     exams_dir = config.paths.resolved_exams_dir
     clean_incoming(exams_dir)  # leftovers of an interrupted upload or download
+    try:
+        purge_trash(exams_dir)  # exams deleted more than TRASH_DAYS ago
+    except OSError as exc:
+        log.warning("could not empty the exam trash: %s", type(exc).__name__)
     app.state.splits = SplitJobs()
     # Whisper comes from the analysis worker's engine, loaded on first use.
     app.state.auto_split = AutoSplitter(

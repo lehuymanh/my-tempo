@@ -129,7 +129,8 @@ dùng logo, tên thương hiệu hay màu riêng của ETS hoặc của thầy/c
 | R4 | "Xem & sửa đề": trục thời gian, Đặt ở đây, ±0,5 s, Nghe thử câu, tự lưu + hoàn tác | e2e: sửa mốc bằng nút, hoàn tác, tải lại vẫn còn |
 | R5 | Xem lại bài gọn; rà soát truy cập (bàn phím, focus, màn 375 px), ảnh chụp trước/sau | e2e review; danh sách kiểm tra của skill |
 
-Ghi chú R3 (26/11): menu "⋯" với Đổi tên / Xóa đề chưa làm vì cần API mới (xóa đề là xóa video của bạn,
+Cập nhật 26/11: menu "⋯" đã làm (Xem thử, Đổi tên, Xóa đề vào thùng rác `exams/.trash/` với Hoàn tác
+thật trên server, dọn sau 7 ngày). Ghi chú R3 cũ: menu "⋯" với Đổi tên / Xóa đề chưa làm vì cần API mới (xóa đề là xóa video của bạn,
 nên phải có Hoàn tác thật trên server); mỗi đề hiện dùng nút Làm bài, Xem & sửa đề, Xem thử. Tên đề video
 mới vẫn lấy theo tiêu đề video lúc thêm (không đổi).
 

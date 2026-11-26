@@ -16,7 +16,7 @@ from starlette.concurrency import run_in_threadpool
 
 from toeic_grader import __version__, claude_desktop
 from toeic_grader.config import AppConfig
-from toeic_grader.exams import importer, registry
+from toeic_grader.exams import importer, manage, registry
 from toeic_grader.exams.common import ExamError, ValidationReport
 from toeic_grader.exams.manifest import TestPack
 from toeic_grader.exams.timing import VideoExam, timing_path_for, validate_timing_data
@@ -149,6 +149,10 @@ def list_exams(request: Request) -> list[dict[str, Any]]:
             "ready": e.ready,
             "problems": list(e.problems),
             "video": e.video.name if e.video else None,
+            "builtin": manage.is_builtin(e),
+            # Videos keep their title in the timing file, so they need marks first.
+            "renamable": e.kind == "pack"
+            or (e.video is not None and timing_path_for(e.video).is_file()),
         }
         if e.kind == "video" and e.video is not None:
             board = _board(request, e.video)
@@ -156,6 +160,49 @@ def list_exams(request: Request) -> list[dict[str, Any]]:
             row["split"] = board["split"]
         out.append(row)
     return out
+
+
+class RenameBody(BaseModel):
+    title: str = Field(max_length=1000)
+
+
+class RestoreBody(BaseModel):
+    token: str = Field(min_length=1, max_length=64)
+
+
+def _manage_error(exc: manage.ManageRejected) -> HTTPException:
+    return HTTPException(exc.status, str(exc))
+
+
+@router.post("/exam/rename")
+def rename_exam(request: Request, id: Annotated[str, Query()], body: RenameBody) -> dict[str, str]:
+    entry = _entry(request, id)
+    try:
+        title = manage.rename(entry, body.title)
+    except manage.ManageRejected as exc:
+        raise _manage_error(exc) from exc
+    return {"id": entry.id, "title": title}
+
+
+@router.delete("/exam")
+def delete_exam(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    """Move the exam to the trash; POST /exam/restore with the returned token undoes it.
+    Finished tests of this exam are kept."""
+    entry = _entry(request, id)
+    if request.app.state.splits.busy():
+        raise HTTPException(409, "App đang tách đề, đợi xong rồi xóa")
+    try:
+        return manage.move_to_trash(_config(request).paths.resolved_exams_dir, entry)
+    except manage.ManageRejected as exc:
+        raise _manage_error(exc) from exc
+
+
+@router.post("/exam/restore")
+def restore_exam(request: Request, body: RestoreBody) -> dict[str, Any]:
+    try:
+        return manage.restore(_config(request).paths.resolved_exams_dir, body.token)
+    except manage.ManageRejected as exc:
+        raise _manage_error(exc) from exc
 
 
 @router.get("/exam/board")

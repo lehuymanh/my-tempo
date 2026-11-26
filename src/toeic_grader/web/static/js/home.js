@@ -2,6 +2,7 @@
 // last test, add a video, then the lists of exams and finished tests.
 import { api } from "./api.js";
 import { boardChip, renderBoard } from "./board.js";
+import { actionMenu } from "./menu.js";
 import { mountVideoImport } from "./video-import.js";
 import { $, el, fmtDateTime, icon, toast } from "./ui.js";
 
@@ -67,8 +68,7 @@ function examRow(e, open) {
     chip = boardChip(e.counts, e.split, e.ready);
     const edit = link(`/marker.html?exam=${id}`, "Xem & sửa đề", e.ready ? "button" : "button primary", "pencil");
     if (e.ready) {
-      actions.push(link(examUrl(e), "Làm bài", "button primary", "play"), edit,
-        link(`${examUrl(e)}&preview=1`, "Xem thử", "button quiet"));
+      actions.push(link(examUrl(e), "Làm bài", "button primary", "play"), edit);
     } else {
       actions.push(edit);
     }
@@ -86,13 +86,88 @@ function examRow(e, open) {
   const problems = e.problems.length && !e.ready
     ? el("div", { class: "problems warn" }, e.problems.slice(0, 3).join("; "))
     : null;
-  return el("li", {},
+  const menu = examMenu(e);
+  if (menu) actions.push(menu);
+  return el("li", { "data-exam": e.id },
     el("div", { class: "what" },
       el("div", { class: "title" }, e.title),
       el("div", { class: "meta" }, chip, el("span", { class: "chip" }, KIND_LABELS[e.kind] || e.kind)),
       problems),
     el("div", { class: "actions" }, ...actions),
     board);
+}
+
+// ---- "⋯" menu: preview, rename, delete (to the trash, with Undo) ----
+
+function examMenu(e) {
+  const items = [];
+  if (e.kind === "video" && e.ready) {
+    items.push({ label: "Xem thử (không ghi âm)", iconName: "play", href: `${examUrl(e)}&preview=1` });
+  }
+  if (e.renamable) items.push({ label: "Đổi tên", iconName: "pencil", onSelect: () => startRename(e) });
+  if (!e.builtin) items.push({ label: "Xóa đề", iconName: "trash-2", danger: true, onSelect: () => deleteExam(e) });
+  return items.length ? actionMenu(`Thao tác khác với đề ${e.title}`, items) : null;
+}
+
+const rowOf = (id) => [...document.querySelectorAll("#exams li[data-exam]")].find((li) => li.dataset.exam === id);
+
+function startRename(e) {
+  const row = rowOf(e.id);
+  if (!row) return;
+  const title = row.querySelector(".title");
+  const input = el("input", { type: "text", value: e.title, maxlength: "120", "aria-label": "Tên đề mới", required: "" });
+  const error = el("p", { class: "error small", "aria-live": "polite" });
+  const cancel = () => {
+    form.replaceWith(title);
+    row.querySelector(".menu-button").focus();
+  };
+  const form = el("form", { class: "rename-form" },
+    input,
+    el("div", { class: "actions" },
+      el("button", { type: "submit", class: "primary" }, "Lưu tên"),
+      el("button", { type: "button", onclick: cancel }, "Hủy")),
+    error);
+  form.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") { ev.preventDefault(); cancel(); }
+  });
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const next = input.value.trim();
+    if (next === e.title) { cancel(); return; }
+    try {
+      const res = await api.renameExam(e.id, next);
+      form.replaceWith(title); // lets refresh() redraw the list
+      await refresh();
+      const again = rowOf(e.id);
+      if (again) again.querySelector(".menu-button").focus();
+      toast(`Đã đổi tên thành “${res.title}”.`, {
+        iconName: "circle-check",
+        undo: () => api.renameExam(e.id, e.title).then(refresh).catch((err) => toast(`Không hoàn tác được: ${err.message}`, { iconName: "circle-x" })),
+      });
+    } catch (err) {
+      error.textContent = err.message;
+      input.focus();
+    }
+  });
+  title.replaceWith(form);
+  input.focus();
+  input.select();
+}
+
+async function deleteExam(e) {
+  let res;
+  try {
+    res = await api.deleteExam(e.id);
+  } catch (err) {
+    toast(`Không xóa được đề: ${err.message}`, { iconName: "circle-x", timeout: 10000 });
+    return;
+  }
+  await refresh();
+  toast(`Đã xóa đề “${e.title}”. Các bài đã làm vẫn giữ.`, {
+    iconName: "trash-2",
+    timeout: 10000,
+    undo: () => api.restoreExam(res.token).then(refresh).catch((err) => toast(`Không khôi phục được: ${err.message}`, { iconName: "circle-x" })),
+  });
 }
 
 async function loadBoard(details, examId) {
@@ -114,7 +189,8 @@ async function renderExams() {
     return exams;
   }
   const open = new Set([...document.querySelectorAll("details.exam-board[open]")].map((d) => d.dataset.exam));
-  $("#exams").replaceChildren(el("ul", { class: "list" }, exams.map((e) => examRow(e, open))));
+  const editing = document.querySelector("#exams .rename-form, #exams .menu-list:not([hidden])");
+  if (!editing) $("#exams").replaceChildren(el("ul", { class: "list" }, exams.map((e) => examRow(e, open))));
   // Refresh while a background split is running, so the chip and the cells follow it.
   clearTimeout(pollTimer);
   if (exams.some((e) => e.split && e.split.state === "running")) {

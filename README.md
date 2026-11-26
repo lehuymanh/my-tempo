@@ -302,6 +302,19 @@ exams/
 
 Kiểm tra đề: `uv run toeic-app validate-test <thư mục đề hoặc file .timing.json>`.
 
+**Đổi tên, xóa đề:** nút **⋯** cạnh mỗi đề ở trang chủ có "Xem thử (không ghi âm)" (đề video), "Đổi tên" và
+"Xóa đề".
+- Đổi tên sửa `title` trong `manifest.json` (gói đề) hoặc trong file mốc (đề video). Video chưa có file mốc
+  thì chưa đổi tên được.
+- Xóa đề chuyển các file của đề vào `exams/.trash/<mã>/`, không xóa ngay. Bấm **Hoàn tác** trên thông báo
+  để lấy lại. File trong thùng rác bị xóa thật khi mở app sau 7 ngày; trước đó có thể chép tay trở lại
+  (xem `trash.json` trong thư mục đó để biết chỗ cũ).
+- Các bài đã làm với đề đó vẫn giữ, nhưng nút xem trả lời mẫu của video ở trang xem lại sẽ không phát
+  được nữa.
+- Đề mẫu có sẵn của app (`mock-001`) không có nút Xóa, vì mở lại app sẽ cài lại.
+- Đang tách đề thì app chưa cho xóa. Video đang mở ở trang khác có thể khiến Windows khóa file; khi đó app
+  báo lỗi và không đụng vào file nào.
+
 ### Gói đề (`manifest.json`)
 
 Theo SPEC 6.1. Schema: `src/toeic_grader/schemas/manifest.schema.json`. Một vài quy ước:

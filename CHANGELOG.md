@@ -3,6 +3,12 @@
 ## Chưa phát hành
 
 ### Thay đổi
+- Menu **⋯** cạnh mỗi đề ở trang chủ: **Xem thử** (đề video, chuyển từ hàng nút vào menu), **Đổi tên**,
+  **Xóa đề**. Dùng được bằng bàn phím (Enter, mũi tên, Esc).
+  - Đổi tên sửa `title` trong manifest hoặc file mốc (`POST /api/exam/rename`), có Hoàn tác.
+  - Xóa đề chuyển file vào `exams/.trash/` (`DELETE /api/exam`); Hoàn tác khôi phục thật trên server
+    (`POST /api/exam/restore`). Thùng rác quá 7 ngày được dọn khi mở app. Không xóa được đề mẫu có sẵn,
+    và không xóa khi đang tách đề. `GET /api/exams` có thêm `builtin` và `renamable`.
 - Thiết kế lại giao diện, bước R5: trang **Xem lại** gọn và rà soát truy cập (`docs/PLAN_UI_REDESIGN.md`
   §4.6):
   - Đầu trang: khoảng điểm, cấp ETS và **3 việc nên luyện nhất**; chưa chấm thì có nút **Chấm bằng
