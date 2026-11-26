@@ -485,6 +485,23 @@ uv run python scripts/build_mcpb.py   # đóng gói dist/toeic-speaking.mcpb (c�
 uv run python scripts/build_windows.py   # dựng bộ cài Windows (cần Inno Setup 6), xem mục bộ cài
 ```
 
+**Đo thử model phát âm (Giai đoạn 5-PA, bước PA0; chỉ dùng khi phát triển, không có trong bản cài):**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\pa0_run.ps1        # cả 6 bản model, 300 câu
+powershell -ExecutionPolicy Bypass -File scripts\pa0_run.ps1 -N 100 -Variants "zipa:int8,zipa:fp32"
+```
+
+- **Các bước:**
+  1. Cài nhóm thư viện `pa` (torch, torchaudio, transformers, onnx). Nhóm này không nằm trong nhóm dev, nên
+     `uv sync` thường không kéo torch về.
+  2. Tải khoảng 3,7 GB (hai model wav2vec2, ZIPA, speechocean762) vào
+     `%LOCALAPPDATA%	oeic-grader\dev-cache`, không vào repo.
+  3. Xuất wav2vec2 sang ONNX và INT8.
+  4. Đo tốc độ, RAM đỉnh, độ lệch âm vị, và độ khớp GOP với điểm chuyên gia.
+- **Kết quả:** ghi ở `dev-cache\pa0\summary.json`.
+- **Chạy lại:** dừng giữa chừng thì chạy lại script; bước nào đã xong sẽ được bỏ qua.
+
 Test e2e tìm Chromium ở `/opt/pw-browsers/chromium` hoặc biến `TOEIC_E2E_CHROMIUM`; không có thì bỏ qua.
 Trên Windows có thể dùng luôn Chrome đã cài (PowerShell):
 `$env:TOEIC_E2E_CHROMIUM = "C:\Program Files\Google\Chrome\Application\chrome.exe"`.

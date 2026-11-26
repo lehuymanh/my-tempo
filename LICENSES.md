@@ -111,6 +111,19 @@ thẻ và ảnh bìa vào file, app không cần. Các gói còn lại của nh�
 Công cụ chỉ dùng khi đóng gói và thử, không phát hành kèm app: `@anthropic-ai/mcpb` (npm, MIT) để tạo file
 `.mcpb`, và MCP Inspector (chạy qua `npx`) để gọi thử tool.
 
+Chỉ dùng để đo thử ở Giai đoạn 5-PA (nhóm `pa` và `scripts/pa0_*`). Không có trong bộ cài, không chép vào repo:
+
+| Thành phần | Giấy phép | Ghi chú |
+|---|---|---|
+| torch, torchaudio | BSD-3-Clause, BSD-2-Clause | Xuất model sang ONNX, tính fbank cho ZIPA khi đo |
+| transformers | Apache-2.0 | Nạp model wav2vec2 để xuất |
+| onnx | Apache-2.0 | Lượng tử INT8 (qua onnxruntime) |
+| `facebook/wav2vec2-xlsr-53-espeak-cv-ft`, `facebook/wav2vec2-lv-60-espeak-cv-ft` | Apache-2.0 | Model âm vị được đo |
+| `anyspeech/zipa-small-crctc-500k` (ZIPA, Zhu và cộng sự, ACL 2025) | CC BY 4.0 (code MIT) | Model âm vị thứ hai; không dùng các bản `ns` (CC BY-NC-SA) |
+| speechocean762 (openslr.org/101) | CC BY 4.0 | Câu đọc có điểm chuyên gia theo từng âm, chỉ dùng để đo |
+
+Model nào được đưa vào app ở các bước sau sẽ được ghi vào bảng phát hành, kèm ghi công theo CC BY.
+
 ### Thành phần LGPL/GPL đã được duyệt (PLAN_PHASE_2 mục 6 và 11)
 
 - **soxr, libsndfile (LGPL-2.1+)**: bạn duyệt ngày 24/11/2026 (quyết định b). Là thư viện liên kết

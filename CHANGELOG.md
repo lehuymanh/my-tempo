@@ -2,6 +2,15 @@
 
 ## Chưa phát hành
 
+### Thêm
+- Giai đoạn 5-PA, bước PA0 (đo thử, chưa vào app):
+  - `scripts/pa0_download.py`, `pa0_export.py`, `pa0_measure.py` và `pa0_run.ps1`.
+  - Nhóm thư viện `pa` chỉ dùng khi phát triển: torch, torchaudio, transformers, onnx.
+  - Đo hai model wav2vec2 âm vị và ZIPA-CR small, mỗi model bản fp32 và INT8, trên speechocean762 và bài thi
+    của bạn: tốc độ, RAM, độ lệch âm vị, và độ khớp của 4 cách tính GOP với điểm chuyên gia.
+
+## 0.4.0 – Nhập video, chấm bằng Claude qua MCP, bộ cài, giao diện mới (26/11/2026)
+
 ### Thay đổi
 - Menu **⋯** cạnh mỗi đề ở trang chủ: **Xem thử** (đề video, chuyển từ hàng nút vào menu), **Đổi tên**,
   **Xóa đề**. Dùng được bằng bàn phím (Enter, mũi tên, Esc).

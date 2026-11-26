@@ -1,6 +1,6 @@
 [project]
 name = "toeic-grader"
-version = "0.3.0"
+version = "0.4.0"
 description = "TOEIC Speaking practice grader: CPU-only evidence pipeline, graded by Claude via MCP or API"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -50,6 +50,14 @@ dev = [
     "httpx2>=2.16.2",
     "jiwer>=4.0.0",
     "psutil>=7.2.2",
+]
+# Phase 5-PA measurements only (export to ONNX, compare models). Never needed to run the app:
+# `uv sync --group pa --inexact --no-install-project`.
+pa = [
+    "torch>=2.6",
+    "torchaudio>=2.6",
+    "transformers>=4.50",
+    "onnx>=1.17",
 ]
 
 [build-system]
