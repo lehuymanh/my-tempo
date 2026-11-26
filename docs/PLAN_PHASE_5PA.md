@@ -1,4 +1,4 @@
-# Kế hoạch Giai đoạn 5-PA: chấm phát âm local (bản nháp, chờ duyệt)
+# Kế hoạch Giai đoạn 5-PA: chấm phát âm local
 
 Ngày 26/11/2026. Theo thứ tự bạn chọn ngày 25/11 (`PLAN_NEXT_PHASES.md` mục 7.1, câu A): 2b → 3 → **5-PA** → 4.
 Giai đoạn 2b, 3 và thiết kế lại giao diện (R1–R5, menu ⋯) đã xong phần code. Tài liệu này dựa trên
@@ -30,7 +30,11 @@ App **không** hiện một con số "điểm phát âm" (độ tương quan v�
   độ chồng lấn tăng, kết quả dao động hơn. Nghĩa là: chưa có con số đáng tin cho giọng người lớn; phải tự đo.
 - Hai hướng mới đáng thử khi đo (không thêm thư viện): thống kê nhiều mặt trên logit (ROCLING 2025) và GOP
   không cần căn đoạn (segmentation-free, 2025). Cả hai viết được bằng numpy.
-- **ZIPA:** bài báo (ACL 2025) hứa phát hành model với giấy phép thoáng. Bản ONNX INT8 tìm thấy trên Hugging
+- **ZIPA (xác nhận 26/11):** README của repo gốc `lingjzhu/zipa` (code MIT) ghi weights các bản `zipa-*-crctc-*`
+  là CC BY 4.0; chỉ các bản `ns` là CC BY-NC-SA. Bản dùng: `anyspeech/zipa-small-crctc-500k` (64M tham số, có
+  sẵn `model.int8.onnx` 71 MB). Ghi công tác giả trong LICENSES theo CC BY. Đoạn dưới là ghi chú trước khi
+  xác nhận.
+- ZIPA (ghi chú cũ): bài báo (ACL 2025) hứa phát hành model với giấy phép thoáng. Bản ONNX INT8 tìm thấy trên Hugging
   Face là bản sao, **thẻ model không ghi giấy phép**. Phải đọc file LICENSE trong repo gốc `lingjzhu/zipa` và
   chỉ dùng bản có giấy phép rõ ràng (tránh các bản `ns`, CC BY-NC-SA). Chưa rõ thì không dùng.
 
@@ -81,7 +85,18 @@ App **không** hiện một con số "điểm phát âm" (độ tương quan v�
   PA0.
 - README có bảng số đo thật (PCC, tốc độ, RAM).
 
-## 6. Cần bạn trả lời trước khi code
+## 6. Quyết định
+
+**Đã duyệt theo đề xuất ngày 26/11/2026:**
+- **E1:** wav2vec2 là model chính. Chỉ thêm ZIPA khi xác nhận được giấy phép.
+- **E2:** không dùng L2-ARCTIC.
+- **E3:** torch chỉ dùng lúc phát triển.
+- **E4:** ưu tiên ít báo sai.
+- **E5:** bạn ghi bộ câu, giáo viên đánh dấu lỗi.
+- **E6:** giữ thứ tự 5-PA rồi mới đến Giai đoạn 4.
+
+Bảng dưới là câu hỏi và đề xuất lúc trình duyệt.
+
 
 Các câu E1–E5 hỏi ngày 25/11 chưa có trả lời:
 
