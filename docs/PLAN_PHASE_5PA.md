@@ -62,7 +62,7 @@ bài thi của bạn; phần không tra được chỉ là chữ số và từ l
 - Tính GOP cho từng âm và âm nghe được thay thế (ví dụ "/θ/ có thể nghe thành /t/").
 - Ngưỡng chọn theo hướng **ít báo sai**: tối đa 3–5 âm mỗi câu, xếp theo độ chắc.
 
-**PA3. Nối vào pipeline:**
+**PA3. Nối vào pipeline** (xong 26/11/2026, kết quả ở mục 6d):
 - Chạy sau Whisper. Model âm vị được nạp khi cần và giải phóng sau đó; mục tiêu RAM đỉnh vẫn dưới 2,5 GB.
 - Evidence có thêm `pronunciation.phone_level` (sửa `evidence.schema.json` và prompt chấm). Claude chỉ được dùng
   như bằng chứng có độ tin cậy, không thay giám khảo.
@@ -198,9 +198,38 @@ Thêm một câu:
   - âm cuối /k/, /ŋ/ nghe thành /t/ ("like", "pointing");
   - và **/r/ sau nguyên âm** (12/32: "start", "our", "more", "where", "harbor").
 
-**Câu hỏi mới (P1):** bỏ /r/ sau nguyên âm là giọng Anh–Anh, và ETS chấm phát âm theo mức dễ hiểu, không bắt
+**P1 (bạn đã duyệt ngày 26/11):** /r/ sau nguyên âm thành không bắt buộc. Đã hiệu chỉnh lại; độ chính xác trên
+tập test tăng từ 56,9 % lên 59,1 %, bắt được 25 % số lỗi. Câu hỏi lúc đó: bỏ /r/ sau nguyên âm là giọng Anh–Anh, và ETS chấm phát âm theo mức dễ hiểu, không bắt
 một giọng. Đề xuất: coi /r/ sau nguyên âm là **không bắt buộc** (căn âm được phép bỏ qua nó), để không báo
 lỗi ở giọng Anh. Cần hiệu chỉnh lại sau khi đổi.
+
+## 6d. Kết quả PA3 (26/11/2026)
+
+**Đã nối vào app:**
+- `pronunciation/engine.py`: tìm model, kiểm tra SHA-256 khớp bảng hiệu chỉnh, nạp khi cần, tự giải phóng
+  khi rảnh.
+- `pipeline/evidence.py`: chạy model sau Whisper; có thêm `pronunciation.phone_level` và giới hạn đo tương
+  ứng. Model lỗi hay thiếu không làm hỏng phân tích.
+- **Cấu hình:** `[pronunciation] enabled`, `model_dir`. Lệnh `toeic-app models phone --from <file>`.
+- **Prompt chấm:** dùng âm bị báo như bằng chứng "có thể", không hạ điểm vì một âm, không suy ra phát âm tốt
+  khi không có âm nào bị báo.
+
+**Đo trên bài thi của bạn** (11 câu, 330 s; cả pipeline chạy trên bản sao dữ liệu):
+
+| Mục | Số đo |
+|---|---|
+| Model âm vị | 15,2 s |
+| Tổng cả pipeline | 76,1 s, tức 0,23 lần thời lượng (trước đây 55,5 s) |
+| RAM đỉnh | 1.877 MB, dưới 2,5 GB |
+| Âm bị báo | 28 trên 1.590 âm. /ð/ 8 lần, /s/ 4, /r/ 3 (trước khi /r/ thành không bắt buộc: 12) |
+
+**P2 (bạn chọn ngày 26/11: "đóng gói lại"):** đóng gói kèm bộ cài từ bản 0.5.0. Câu hỏi lúc đó: phát hành file
+model thế nào?
+- Không có nguồn tải chính thức cho đúng file INT8 đã hiệu chỉnh. Các bản ONNX trên Hugging Face do người khác
+  tải lên, không rõ nguồn, và không phải file đã hiệu chỉnh.
+- Đề xuất: **đóng gói kèm bộ cài** giống model Whisper. Bộ cài nặng thêm khoảng 330 MB, thành khoảng 1 GB.
+- Cách khác: bạn tải file lên một repo Hugging Face của bạn, app tải về lần đầu. Cách này cần tài khoản của
+  bạn và là việc công khai.
 
 ## 7. Sau 5-PA: Giai đoạn 4 (khung, theo SPEC 9 và 12)
 

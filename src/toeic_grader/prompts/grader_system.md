@@ -11,6 +11,14 @@ What you can and cannot know:
   base the delivery judgement on what is measured (pausing, pace, ASR intelligibility proxies).
 - ASR mistakes are possible, especially for Vietnamese speakers. Low-confidence words are possibly
   mispronounced OR possibly mis-recognised; describe them as "có thể".
+- `pronunciation.phone_level` (when `status` is "ok") lists at most three phones per answer that an
+  acoustic phone model rated least like the expected sound, each with `p_error` (calibrated share
+  of real errors) and sometimes `heard` (a clearly stronger other sound). About 4 in 10 flags are
+  false alarms and most real errors are not flagged, so: treat a flag as "có thể" and cite it with
+  its word and timestamp; give it more weight when it agrees with other evidence (a low-confidence
+  word, a misread word in Q1–2); never lower a score because of a single flag; never conclude that
+  pronunciation is good because nothing was flagged. Post-vowel /r/ dropped (British style) is not
+  flagged and is not an error.
 
 How to score:
 - Scores are integers on the ETS scale for this task: Q1–2 give two scores (pronunciation 0–3,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import time
 from collections.abc import Callable
 from importlib import metadata
@@ -30,6 +31,16 @@ from toeic_grader.pipeline.vad import overrun_from_tail, run_vad, timing_evidenc
 from toeic_grader.pipeline.words import content_tokens, reference_words, to_tokens
 
 SCHEMA_VERSION = "1.0"
+log = logging.getLogger(__name__)
+
+NO_PHONE_LEVEL = (
+    "Pronunciation evidence is indirect (ASR confidence and word matching); "
+    "no phoneme-level scoring."
+)
+PHONE_LEVEL_BASE = (
+    "Pronunciation evidence: ASR confidence, word matching, and phone-level flags "
+    "(pronunciation.phone_level)."
+)
 EVIDENCE_SCHEMA = "evidence.schema.json"
 
 Transcriber = Callable[[np.ndarray], AsrResult]
@@ -162,9 +173,34 @@ BASE_LIMITS = [
     "Punctuation is guessed by ASR, so mid_clause_pauses is an estimate.",
     "Pitch measures are coarse indicators; pyin can make octave errors; "
     "word stress is not measured.",
-    "Pronunciation evidence is indirect (ASR confidence and word matching); "
-    "no phoneme-level scoring.",
+    NO_PHONE_LEVEL,
 ]
+
+
+def _phone_level(
+    phones: Any,
+    cfg: AppConfig,
+    audio: np.ndarray,
+    words: list[dict[str, Any]],
+    offset: float,
+    timer: StageTimer,
+) -> dict[str, Any]:
+    """pronunciation.phone_level; never makes the analysis fail."""
+    from toeic_grader.pronunciation import engine
+
+    if not cfg.pronunciation.enabled:
+        return engine.unavailable("tắt trong cấu hình ([pronunciation] enabled = false)")
+    if phones is None:
+        return engine.unavailable("không có model âm vị")
+    if not phones.available():
+        return engine.unavailable(phones.problem or "không có model âm vị")
+    try:
+        return timer.run(
+            "phones", lambda: engine.phone_evidence(phones.logits, audio, words, offset)
+        )
+    except Exception as exc:  # phone evidence is optional: keep the rest of the analysis
+        log.warning("phone-level evidence failed: %s", type(exc).__name__)
+        return {"status": "error", "reason": type(exc).__name__, "flags": []}
 
 
 def _version(dist: str) -> str | None:
@@ -216,7 +252,9 @@ def analyze_answer(
     transcribe: Transcriber,
     timer: StageTimer | None = None,
     upload_flags: list[str] | None = None,
+    phones: Any = None,
 ) -> dict[str, Any]:
+    """`phones`: a pronunciation.engine.PhoneEngine (None when phone-level evidence is off)."""
     timer = timer or StageTimer()
     q = int(item["q"])
     resp_s = float(item["resp_s"])
@@ -344,6 +382,13 @@ def analyze_answer(
             st,
             cfg.intonation,
         )
+    pron["phone_level"] = _phone_level(phones, cfg, raw[start:], asr["words"], offset, timer)
+    if pron["phone_level"]["status"] == "ok":
+        from toeic_grader.pronunciation.engine import LIMIT, MODEL_LABEL
+
+        limits[:] = [PHONE_LEVEL_BASE if lim == NO_PHONE_LEVEL else lim for lim in limits]
+        limits.append(LIMIT)
+        ev["tools"]["phone_model"] = MODEL_LABEL
     ev["pronunciation"] = pron
     ev["content"] = content_evidence(item, asr["text"], mode)
     if ev["content"].get("content_evidence") == "weak":

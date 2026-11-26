@@ -143,7 +143,10 @@ def _units(
         if variants:
             prev = seq[i - 1][2] if i > 0 else None
             nxt = seq[i + 1][2] if i + 1 < len(seq) else None
-            units.append((_TOKEN, phoneset.accepted_ids(ph, prev, nxt, vocab)))
+            prev_w = prev if i > 0 and seq[i - 1][0] == wi else None
+            next_w = nxt if i + 1 < len(seq) and seq[i + 1][0] == wi else None
+            optional = phoneset.optional_r(ph, prev_w, next_w)
+            units.append((_TOKEN, phoneset.accepted_ids(ph, prev, nxt, vocab, optional)))
         else:
             units.append((_TOKEN, [phoneset.token_id(ph, vocab)]))
     return units, owner

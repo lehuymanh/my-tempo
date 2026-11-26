@@ -281,6 +281,40 @@ def models_download(
     typer.echo(f"Xong. Thư mục model hiện chiếm {size / 1e6:.0f} MB.")
 
 
+@models_app.command("phone")
+def models_phone(
+    source: Annotated[
+        Path, typer.Option("--from", help="File model.int8.onnx đã hiệu chỉnh (Giai đoạn 5-PA).")
+    ],
+    config: ConfigOption = None,
+) -> None:
+    """Cài model âm vị (chấm phát âm theo từng âm) từ một file trên máy.
+
+    Chỉ nhận đúng file đã dùng để hiệu chỉnh ngưỡng (so mã SHA-256); file khác bị từ chối.
+    """
+
+    from toeic_grader.pronunciation import gop
+    from toeic_grader.pronunciation.engine import MODEL_FILE, sha256_file, user_model_dir
+
+    cfg = _load(config)
+    cal = gop.load_calibration()
+    if not source.is_file():
+        typer.echo(f"Không thấy file {source}", err=True)
+        raise typer.Exit(code=2)
+    if sha256_file(source) != cal["model_sha256"]:
+        typer.echo(
+            "File này khác bản model đã hiệu chỉnh (mã SHA-256 không khớp), nên không cài.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    target = user_model_dir(cfg)
+    target.mkdir(parents=True, exist_ok=True)
+    part = target / (MODEL_FILE + ".part")
+    shutil.copyfile(source, part)
+    part.replace(target / MODEL_FILE)
+    typer.echo(f"Đã cài model âm vị vào {target} ({source.stat().st_size / 1e6:.0f} MB).")
+
+
 @app.command("asr-eval")
 def asr_eval(
     folder: Annotated[Path, typer.Argument(help="Thư mục chứa các cặp x.wav + x.txt.")],

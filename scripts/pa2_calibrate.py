@@ -31,6 +31,7 @@ from pa0_measure import read_wav
 
 from toeic_grader.pronunciation import gop, phoneset
 from toeic_grader.pronunciation.acoustic import PhoneModel
+from toeic_grader.pronunciation.engine import sha256_file
 from toeic_grader.pronunciation.lexicon import WordPhones
 
 OUT = Path(__file__).resolve().parents[1] / "src/toeic_grader/pronunciation/resources"
@@ -139,7 +140,8 @@ def main() -> None:
     ap.add_argument("--max-per-utt", type=int, default=3)
     ap.add_argument("--value", choices=["gop", "z"], default="gop")
     args = ap.parse_args()
-    model = PhoneModel(args.cache / "onnx" / MODEL / "model.int8.onnx")
+    model_path = args.cache / "onnx" / MODEL / "model.int8.onnx"
+    model = PhoneModel(model_path)
     root = args.cache / "speechocean762"
     t = time.perf_counter()
     train_modes = run(model, utterances(root, "train", args.n_train))
@@ -193,6 +195,8 @@ def main() -> None:
     calibration = {
         "model": MODEL,
         "model_file": "model.int8.onnx",
+        "model_sha256": sha256_file(model_path),
+        "model_bytes": model_path.stat().st_size,
         "data": "speechocean762 (CC BY 4.0), adult speakers; train split for calibration",
         "value": best,
         "variants": best_variants,

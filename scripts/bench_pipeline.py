@@ -1,6 +1,6 @@
 """Measure pipeline time per stage and peak RAM on one recorded session (PLAN_PHASE_2 §0).
 
-    uv run python scripts/bench_pipeline.py <session_id> [--model small]
+    uv run python scripts/bench_pipeline.py <session_id> [--model small] [--config copy.toml]
 
 Writes evidence like `toeic-app analyze`. Needs the dev dependency psutil.
 """
@@ -12,6 +12,7 @@ import os
 import platform
 import threading
 import time
+from pathlib import Path
 
 import psutil
 
@@ -39,8 +40,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("session_id")
     ap.add_argument("--model", default=None)
+    ap.add_argument("--config", default=None, help="config.toml (e.g. one pointing at a copy)")
     args = ap.parse_args()
-    cfg = load_config()
+    cfg = load_config(Path(args.config) if args.config else None)
     if args.model:
         cfg = cfg.model_copy(update={"asr": cfg.asr.model_copy(update={"model": args.model})})
     proc = psutil.Process(os.getpid())

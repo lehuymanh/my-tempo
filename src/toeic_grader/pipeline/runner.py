@@ -80,8 +80,21 @@ class AnalysisError(Exception):
 class Analyzer:
     """Synchronous analysis of stored answers. Used by the worker and by the CLI."""
 
-    def __init__(self, cfg: AppConfig, transcriber: Transcriber | None = None) -> None:
+    def __init__(
+        self, cfg: AppConfig, transcriber: Transcriber | None = None, phones: Any = "auto"
+    ) -> None:
+        """`phones`: a PhoneEngine, None for no phone-level evidence, "auto" to use the
+        configured model folder."""
         self.cfg = cfg
+        if phones == "auto":
+            from toeic_grader.pronunciation.engine import PhoneEngine, model_dir
+
+            phones = (
+                PhoneEngine(model_dir(cfg), cfg.pipeline.unload_after_idle_s)
+                if cfg.pronunciation.enabled
+                else None
+            )
+        self.phones = phones
         self.root = sessions_dir(cfg.paths.data_dir)
         self.engine: AsrEngine | None = None
         if transcriber is None:
@@ -122,6 +135,7 @@ class Analyzer:
                 cfg=self.cfg,
                 transcribe=self.transcribe,
                 timer=timer,
+                phones=self.phones,
             )
             errors = validate_evidence(ev)
             if errors:

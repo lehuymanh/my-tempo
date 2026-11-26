@@ -36,6 +36,12 @@ unload_after_idle_s = 300
 # Chạy ở mức ưu tiên thấp để không giành CPU của trình duyệt.
 low_priority = true
 
+[pronunciation]
+# Giai đoạn 5-PA: chỉ ra âm có thể chưa chuẩn bằng model âm vị chạy trên máy (không gửi giọng đi đâu).
+# Tắt bằng false nếu máy yếu. Cần file model INT8 đã hiệu chỉnh, xem README mục "Phát âm theo âm".
+enabled = true
+# model_dir = "D:/models/phone-xlsr53-int8"
+
 [signal]
 # Ngưỡng tạm, chưa hiệu chỉnh.
 too_quiet_dbfs = -45.0

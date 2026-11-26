@@ -125,3 +125,21 @@ def test_split_points_cut_long_audio_at_quiet_places():
     pieces = [b - a for a, b in itertools.pairwise(bounds)]
     assert max(pieces) <= 16 * SAMPLE_RATE and min(pieces) >= SAMPLE_RATE
     assert split_points(audio[: 10 * SAMPLE_RATE]) == []
+
+
+def test_post_vocalic_r_may_be_left_out():
+    # "car" said without r (British): the R is not scored as an error.
+    scored = gop.score(fake_logits([("k", 2), ("ɑː", 4)]), words("car"))
+    assert [p.phone for p in scored[0].phones] == ["K", "AA1", "R"]
+    assert all(ok for _, _, ok in phones_of(scored))
+    assert gop.flag(scored) == []
+    # Without the variant tables (no optional r) the missing r scores low.
+    plain = gop.score(fake_logits([("k", 2), ("ɑː", 4)]), words("car"), variants=False)
+    assert plain[0].phones[2].gop < -5
+
+
+def test_r_between_vowels_is_still_required():
+    assert phoneset.optional_r("R", "EH1", "IY0") is False  # "very"
+    assert phoneset.optional_r("R", None, "EH1") is False  # "red"
+    assert phoneset.optional_r("R", "AA1", "T") is True  # "start"
+    assert phoneset.optional_r("R", "AA1", None) is True  # "car"

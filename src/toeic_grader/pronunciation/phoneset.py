@@ -117,7 +117,7 @@ ALLOPHONES: dict[str, tuple[str, ...]] = {
     "AA": ("ɑ", "ɒ"),
     "AO": ("ɔ", "ɑː", "ɑ", "ɒ"),
     "ER": ("ɜ", "ɚ"),
-    "ER0": ("ɜː", "ɜ"),
+    "ER0": ("ɜː", "ɜ", "ə"),  # ə: the non-rhotic (British) form
     "OW": ("o", "oː", "əʊ"),
     "EY": ("e",),
     "L": ("ɫ", "l̩"),
@@ -140,10 +140,24 @@ MERGED: dict[tuple[str, str], str] = {
 }
 
 
+def optional_r(phone: str, prev_in_word: str | None, next_in_word: str | None) -> bool:
+    """/r/ after a vowel and before a consonant or the end of the word ("car", "start"): British
+    and other non-rhotic accents leave it out, and ETS judges intelligibility, not one accent."""
+    if base(phone) != "R" or prev_in_word is None or base(prev_in_word) not in VOWELS:
+        return False
+    return next_in_word is None or base(next_in_word) not in VOWELS
+
+
 def accepted_ids(
-    phone: str, prev: str | None, nxt: str | None, vocab: dict[str, int] | None = None
+    phone: str,
+    prev: str | None,
+    nxt: str | None,
+    vocab: dict[str, int] | None = None,
+    optional: bool = False,
 ) -> list[int]:
-    """Token ids that count as this phone here: its own symbol first, then normal variants."""
+    """Token ids that count as this phone here: its own symbol first, then normal variants.
+
+    An `optional` phone also accepts the CTC blank, so leaving it out costs nothing."""
     vocab = vocab or model_vocab()
     k = key(phone)
     symbols = [ipa(phone), *ALLOPHONES.get(k, ())]
@@ -153,6 +167,8 @@ def accepted_ids(
         symbols.append(MERGED[(k, key(nxt))])
     if prev is not None and (key(prev), k) in MERGED:
         symbols.append(MERGED[(key(prev), k)])
+    if optional:
+        symbols.append("<pad>")
     out: list[int] = []
     for s in symbols:
         if s in vocab and vocab[s] not in out:

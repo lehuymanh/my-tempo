@@ -131,6 +131,13 @@ class ImportConfig(_Section):
     auto_split: bool = True
 
 
+class PronunciationConfig(_Section):
+    # Phase 5-PA: phone-level evidence from the calibrated phone model (docs/PLAN_PHASE_5PA.md).
+    enabled: bool = True
+    # Folder holding model.int8.onnx; default <models>/phone-xlsr53-int8 (or the installed copy).
+    model_dir: Path | None = None
+
+
 class AppConfig(_Section):
     # `import` is a Python keyword, so the field is import_ (TOML key stays [import]).
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -145,6 +152,7 @@ class AppConfig(_Section):
     pipeline: PipelineConfig = Field(default_factory=PipelineConfig)
     recording: RecordingConfig = Field(default_factory=RecordingConfig)
     grading: GradingConfig = Field(default_factory=GradingConfig)
+    pronunciation: PronunciationConfig = Field(default_factory=PronunciationConfig)
     import_: ImportConfig = Field(default_factory=ImportConfig, alias="import")
 
 
