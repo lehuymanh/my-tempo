@@ -113,6 +113,60 @@ Thêm một câu:
   "Chấm" ngay trong app mà không cần Claude Desktop (có phí API, khoảng 0,10–0,15 USD một bài với Sonnet 5.5
   theo ước tính trong SPEC).
 
+## 6b. Kết quả PA0 (26/11/2026)
+
+**Cách đo:**
+- **Máy:** Intel Core Ultra 7 255H, RAM 31,4 GB, chỉ dùng CPU, onnxruntime 1.32.
+- **Dữ liệu:** 300 câu đọc của người lớn (từ 16 tuổi) trong tập test speechocean762, chọn đều. Có 6.446 âm
+  có điểm chuyên gia; 5 % trong số đó là lỗi rõ (điểm dưới 1 trên thang 0–2).
+- **Đo thêm tốc độ** trên câu 11 (60 giây) của bạn.
+- **Script và số liệu:** `scripts/pa0_measure.py`; số liệu thô ở `dev-cache/pa0/`.
+
+| Model | Kích thước | 60 s xử lý mất | RAM đỉnh (60 s một lần) | GOP tốt nhất: PCC | Độ chính xác khi báo 5 % số âm |
+|---|---|---|---|---|---|
+| wav2vec2-xlsr-53 fp32 | 1.264 MB | 5,0 s | 3,5 GB | 0,494 (posterior) | 0,44 |
+| **wav2vec2-xlsr-53 INT8** | **356 MB** | **3,2 s** | 2,2 GB | **0,486** (posterior) | **0,42** |
+| wav2vec2-lv-60 fp32 | 1.264 MB | 4,9 s | 3,5 GB | 0,465 | 0,42 |
+| wav2vec2-lv-60 INT8 | 356 MB | 3,4 s | 2,2 GB | 0,470 | 0,42 |
+| ZIPA-CR small fp32 | 260 MB | 1,2 s | 1,9 GB | 0,407 (maxlogit) | 0,28 |
+| ZIPA-CR small INT8 | 71 MB | 1,0 s | 1,8 GB | 0,398 (maxlogit) | 0,27 |
+
+**Nhận xét:**
+- **INT8 gần như không mất gì.** Điểm GOP của bản INT8 tương quan 0,99 với bản fp32, PCC chỉ giảm khoảng 0,01.
+  File nhỏ còn khoảng 1/4 và chạy nhanh gấp 1,5 lần.
+- **GOP theo xác suất (posterior) tốt hơn MaxLogit** với cả hai model wav2vec2 (0,49 so với 0,45). Kết quả
+  này khớp với chỗ đã sửa ở mục 3: con số MaxLogit trước đây đo trên giọng trẻ em. Hai cách "margin" kém hơn
+  (0,40).
+- **ZIPA làm ý kiến thứ hai không giúp gì.** Ở cùng một tỉ lệ báo, quy tắc "chỉ báo khi wav2vec2 và ZIPA
+  cùng cho là lệch" chính xác ngang việc chỉ siết ngưỡng của wav2vec2:
+  - báo 1,6 % số âm: 0,56 so với 0,55;
+  - báo 4,5 % số âm: 0,44 so với khoảng 0,43.
+
+  Gộp hai model wav2vec2 tăng thêm khoảng 0,02–0,05 nhưng gấp đôi dung lượng và thời gian.
+- **Mức tin cậy của các âm được báo:**
+
+  | Báo bao nhiêu % số âm | Đúng là lỗi | Bắt được bao nhiêu % lỗi |
+  |---|---|---|
+  | 2 % | 55 % | 22 % |
+  | 5 % | 42 % | 42 % |
+  | 10 % | 33 % | 65 % |
+
+  Đoán ngẫu nhiên chỉ đúng 5 %. Như vậy máy chỉ ra được chỗ đáng nghi, nhưng khoảng một nửa số âm bị báo vẫn
+  là âm đúng. Đây là lý do app chỉ ghi "có thể" và báo ít.
+- **RAM:** nạp nguyên 60 giây một lần thì RAM đỉnh lên 2,2 GB (lớp attention tốn bộ nhớ theo bình phương độ
+  dài). Cắt thành đoạn 15 giây thì còn **1,09 GB**, và 60 giây xử lý mất 2,7 giây.
+- **Độ lệch âm vị** (giải mã tự do so với phiên âm chuẩn) khoảng 43–47 % ở cả 6 bản. Lý do: mỗi model có
+  quy ước IPA riêng (ví dụ ɐ/ʌ, nguyên âm dài), và người học có lỗi thật. Vì vậy app không dùng con số này
+  để chấm, chỉ dùng GOP sau khi căn âm.
+
+**Đề xuất cho các bước sau** (chờ bạn duyệt):
+1. Chỉ dùng **wav2vec2-xlsr-53 INT8** (356 MB, tải lần đầu như model Whisper), tính GOP theo posterior.
+   **Bỏ ZIPA** vì nó không làm giảm báo sai. Vẫn ghi lại kết quả ở đây để sau này xem lại.
+2. Cắt câu trả lời dài thành đoạn tối đa khoảng 15 giây, theo chỗ ngừng do VAD tìm ra.
+3. Ngưỡng mặc định ở mức báo khoảng 2–3 % số âm (khoảng 1 âm trên 40), **tối đa 3 âm mỗi câu**. Ngưỡng sẽ
+   chỉnh lại khi có bộ câu của người Việt do giáo viên đánh dấu (E5). Bộ đó cần thiết vì speechocean762 là
+   giọng người Trung Quốc.
+
 ## 7. Sau 5-PA: Giai đoạn 4 (khung, theo SPEC 9 và 12)
 
 Nút "Chấm" trong app gọi Messages API:
