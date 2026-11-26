@@ -1,6 +1,6 @@
 # Kế hoạch thiết kế lại giao diện: tự động trước, sửa nhanh sau
 
-Trạng thái: **đã duyệt theo đề xuất A–F** (26/11/2026). R1–R4 xong.
+Trạng thái: **đã duyệt theo đề xuất A–F** (26/11/2026). R1–R5 xong (26/11/2026).
 
 ## 1. Mục tiêu
 
@@ -132,6 +132,10 @@ dùng logo, tên thương hiệu hay màu riêng của ETS hoặc của thầy/c
 Ghi chú R3 (26/11): menu "⋯" với Đổi tên / Xóa đề chưa làm vì cần API mới (xóa đề là xóa video của bạn,
 nên phải có Hoàn tác thật trên server); mỗi đề hiện dùng nút Làm bài, Xem & sửa đề, Xem thử. Tên đề video
 mới vẫn lấy theo tiêu đề video lúc thêm (không đổi).
+
+Ghi chú R5 (26/11): rà soát bằng script Playwright (chỉ đọc) trên 8 trang ở 375 px và 1280 px: vùng bấm
+≥ 44 px, có tên cho mọi nút, viền focus, không tràn ngang; thêm liên kết "Tới nội dung chính" và
+`lang="en"` cho phần đề tiếng Anh. Kéo trên trục thời gian phóng to vẫn chưa thử bằng tay.
 
 ## 7. Tiêu chí nghiệm thu
 

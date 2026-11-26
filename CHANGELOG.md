@@ -3,6 +3,15 @@
 ## Chưa phát hành
 
 ### Thay đổi
+- Thiết kế lại giao diện, bước R5: trang **Xem lại** gọn và rà soát truy cập (`docs/PLAN_UI_REDESIGN.md`
+  §4.6):
+  - Đầu trang: khoảng điểm, cấp ETS và **3 việc nên luyện nhất**; chưa chấm thì có nút **Chấm bằng
+    Claude** chép sẵn lời nhắn (hoặc chỉ sang Cài đặt khi Claude Desktop chưa kết nối).
+  - 11 dòng gọn (điểm, tối đa hai nhãn, nút **Nghe**), bấm để mở chi tiết; "Mở tất cả / Đóng tất cả";
+    dòng đang mở giữ nguyên khi trang làm mới. Bản ghi phát ở thanh cố định cuối màn hình.
+  - Truy cập: liên kết "Tới nội dung chính" trên mọi trang, vùng bấm tối thiểu 44 px (cả tiêu đề mục mở
+    rộng và ô nhập), sửa tràn ngang ở 375 px (trang ổn định ghi âm, xem lại, thi video), `lang="en"` cho
+    chữ đề tiếng Anh để trình đọc màn hình đọc đúng giọng.
 - Thiết kế lại giao diện, bước R4: màn hình **Xem & sửa đề** thay cho "Đánh dấu mốc"
   (`docs/PLAN_UI_REDESIGN.md` §4.4):
   - Hai trục thời gian: cả đề (bấm để tua và chọn câu) và câu đang chọn phóng to (kéo hai đầu đoạn, cờ

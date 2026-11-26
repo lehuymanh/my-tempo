@@ -142,7 +142,7 @@ export function startGate(host, { title, bullets, recorder = null, startLabel = 
 export function endScreen(host) {
   host.replaceChildren(
     el("section", { class: "ets-end" },
-      el("p", { class: "ets-end-title" }, "End of the Speaking Test"),
+      el("p", { class: "ets-end-title", lang: "en" }, "End of the Speaking Test"),
       el("p", { class: "muted" }, "Đang lưu bài và mở trang xem lại…")),
   );
 }

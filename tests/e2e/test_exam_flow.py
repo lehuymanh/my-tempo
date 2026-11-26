@@ -106,6 +106,7 @@ def test_video_exam_skips_sample_answer_and_review(live_server, page):
 
     # After submission the review page offers the sample answer and stops at its end.
     page.goto(f"{live_server.url}/review.html?session={session_id}")
+    page.locator(".qrow[data-q='1'] > summary").click()
     page.locator("[data-q='1'] button", has_text="Xem trả lời mẫu").click()
     page.wait_for_function("document.getElementById('player').paused === false", timeout=10_000)
     page.wait_for_function("document.getElementById('player').paused === true", timeout=10_000)

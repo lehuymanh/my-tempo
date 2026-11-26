@@ -6,16 +6,26 @@
 <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
+<a class="skip-link" href="#main">Tới nội dung chính</a>
 <header class="top"><a class="brand" href="/"><i data-icon="mic" data-size="22"></i>Luyện TOEIC Speaking</a><nav class="main-nav" aria-label="Trang chính"><a href="/"><i data-icon="house"></i>Luyện thi</a><a href="/#exams"><i data-icon="list-video"></i>Đề thi</a><a href="/#sessions" aria-current="page"><i data-icon="history"></i>Bài đã làm</a><a href="/settings.html"><i data-icon="settings"></i>Cài đặt</a></nav></header>
-<main>
+<main id="main" tabindex="-1">
   <h1 class="page-title" id="title">Xem lại bài</h1>
   <section class="card" id="summary"><p class="empty">Đang tải…</p></section>
   <section class="card" id="player-card" hidden>
     <h2 id="player-title"></h2>
     <div class="video-wrap"><video id="player" controls playsinline></video></div>
   </section>
-  <section class="card"><h2>Từng câu</h2><div id="items" class="items"></div></section>
+  <section class="card">
+    <div class="items-head"><h2>Từng câu</h2>
+      <button id="toggle-all" type="button" class="quiet">Mở tất cả</button></div>
+    <div id="items" class="qrows"></div>
+  </section>
 </main>
+<div class="answer-bar" id="answer-bar" hidden>
+  <span id="answer-title" class="answer-title"></span>
+  <audio id="answer" controls preload="none" aria-label="Bản ghi của bạn"></audio>
+  <button id="answer-close" type="button" class="quiet icon-only" aria-label="Đóng trình nghe"><i data-icon="x" data-size="18"></i></button>
+</div>
 <script type="module" src="/js/review.js"></script>
 </body>
 </html>

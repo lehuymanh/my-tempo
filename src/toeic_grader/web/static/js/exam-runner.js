@@ -72,7 +72,7 @@ async function showDirections(task, items, readingS, recorder) {
   view.setPhase("Hướng dẫn", "directions");
   logPhase("directions", items[0].q, recorder, { task });
   content.replaceChildren(
-    el("section", { class: "directions" },
+    el("section", { class: "directions", lang: "en" },
       el("h2", {}, title),
       el("p", {}, el("strong", {}, "Directions: "), text)),
   );
@@ -86,7 +86,7 @@ async function playQuestion(item, signal) {
   if (item.question_text) {
     // If the voice fails, show the question so the learner can still read it.
     return speak(item.question_text, signal, (text) => {
-      if (!content.querySelector(".question")) content.append(el("p", { class: "question" }, text));
+      if (!content.querySelector(".question")) content.append(el("p", { class: "question", lang: "en" }, text));
       view.note("Không phát được giọng đọc câu hỏi; hãy đọc câu hỏi trên màn hình.");
     });
   }
@@ -139,19 +139,19 @@ async function main() {
     content.replaceChildren();
 
     if (item.task === "read_aloud") {
-      content.append(el("div", { class: "passage" }, item.reference_text));
+      content.append(el("div", { class: "passage", lang: "en" }, item.reference_text));
     } else if (item.task === "describe_picture") {
       content.append(el("img", { class: "picture", src: api.mediaUrl(examId, item.image), alt: "Tranh" }));
     } else if (item.task === "respond_questions") {
       const context = item.context || (byQ[5] && byQ[5].context) || "";
-      content.append(el("p", { class: "context" }, context));
+      content.append(el("p", { class: "context", lang: "en" }, context));
       // The narrator reads the situation once, before the first of the three questions.
       if (q === 5 && context && !item.intro_media && !skipReading) {
         view.setPhase("Nghe tình huống", "prompt");
         logPhase("context", q, recorder);
         await speak(context);
       }
-      content.append(el("p", { class: "question" }, item.question_text));
+      content.append(el("p", { class: "question", lang: "en" }, item.question_text));
     } else if (item.task === "respond_info") {
       content.append(renderDocument([byQ[8], byQ[9], byQ[10]]));
       if (q === 8 && !skipReading) {
@@ -160,7 +160,7 @@ async function main() {
         await countdown(readingS, view.timer, null, recorder);
       }
     } else if (item.task === "express_opinion") {
-      content.append(el("p", { class: "question" }, item.question_text));
+      content.append(el("p", { class: "question", lang: "en" }, item.question_text));
     }
 
     view.setPhase("Nghe đề", "prompt");

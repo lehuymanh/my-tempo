@@ -109,12 +109,19 @@ mic, thử độ ổn định ghi âm và kết nối Claude Desktop.
    - Đề video: video tự có màn hướng dẫn. App phủ ô đồng hồ của mình lên chỗ video in đồng hồ (giữa,
      phía dưới, như các video kiểu ETS) từ lúc đếm ngược, nên khi video cho ít giờ hơn chuẩn (ví dụ câu
      11 chỉ 30 s) đồng hồ vẫn chạy liền đủ 45 s. Đề có "che đồng hồ" (timer mask) thì dùng vùng đó.
-3. **Xem lại**: nghe lại từng câu, xem transcript máy nghe được và vài chỉ số (thời gian bắt đầu nói,
-   tốc độ nói, số lần ngừng dài, từ đệm, độ khớp đề ở câu 1–2, số thông tin đúng ở câu 8–10).
+3. **Xem lại**: đầu trang là điểm (khi đã chấm) và **3 việc nên luyện nhất**; chưa chấm thì có nút
+   **Chấm bằng Claude** (chép sẵn lời nhắn "Chấm bài thi <mã bài>" để dán vào Claude Desktop, hoặc chỉ
+   đường sang Cài đặt nếu chưa kết nối). Dưới là 11 dòng gọn, mỗi dòng có điểm, tối đa hai nhãn cần chú ý
+   và nút **Nghe**: bản ghi phát ở thanh cố định cuối màn hình, không cần mở dòng. Bấm dòng (hoặc Enter)
+   để xem transcript máy nghe được và vài chỉ số (thời gian bắt đầu nói, tốc độ nói, số lần ngừng dài,
+   từ đệm, độ khớp đề ở câu 1–2, số thông tin đúng ở câu 8–10); "Mở tất cả" mở cả 11 câu.
    Từ tô vàng là từ máy nghe không chắc (độ tin cậy dưới `[asr] low_conf_p`, mặc định 0,5), thường do
    phát âm chưa rõ, nói nhỏ hoặc ồn. Máy không được xem đề khi chép lời, nên transcript là những gì máy
    nghe thấy, không bị sửa theo đề; nhưng một từ phát âm lệch vẫn được viết thành từ tiếng Anh gần nhất.
    Bấm vào một từ để nghe lại đúng chỗ đó.
+
+Mọi trang dùng được bằng bàn phím: phím Tab đầu tiên hiện liên kết "Tới nội dung chính", ô đang chọn
+luôn có viền, nút và ô bấm cao ít nhất 44 px, và trang không bị tràn ngang trên màn hình rộng 375 px.
 
 Bản ghi nằm ở `<thư mục dữ liệu>/sessions/<mã bài>/audio/`. Nút "Xóa" ở trang chủ xóa cả bản ghi lẫn
 dữ liệu trong cơ sở dữ liệu. Bài biến mất ngay và có 6 giây để bấm **Hoàn tác** trên thông báo ở cuối

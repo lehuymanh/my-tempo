@@ -1,5 +1,8 @@
+// Review page (PLAN_UI_REDESIGN §4.6): the score and the three things to practise first at the
+// top, then one compact row per question that opens on demand. Answers play in a player that
+// stays at the bottom of the screen.
 import { api } from "./api.js";
-import { $, el, fmtDateTime, fmtNum, TASK_LABELS } from "./ui.js";
+import { $, el, fmtDateTime, fmtNum, icon, TASK_LABELS, toast } from "./ui.js";
 
 const sessionId = new URLSearchParams(location.search).get("session");
 const player = $("#player");
@@ -10,6 +13,31 @@ player.addEventListener("timeupdate", () => {
     stopAt = null;
   }
 });
+
+const answer = $("#answer");
+
+/** The shared player at the bottom, loaded with question `q` (waits for its metadata). */
+async function answerFor(q) {
+  const bar = $("#answer-bar");
+  bar.hidden = false;
+  document.body.classList.add("with-answer-bar");
+  $("#answer-title").textContent = `Câu ${q}: bản ghi của bạn`;
+  if (answer.dataset.q !== String(q)) {
+    answer.dataset.q = String(q);
+    answer.src = api.audioUrl(sessionId, q);
+    await new Promise((resolve) => {
+      answer.addEventListener("loadedmetadata", resolve, { once: true });
+      answer.addEventListener("error", resolve, { once: true });
+    });
+  }
+  return answer;
+}
+
+async function playAnswer(q, from = 0) {
+  const audio = await answerFor(q);
+  audio.currentTime = Math.max(0, from);
+  audio.play();
+}
 
 function playSegments(title, segments) {
   // Plays the first segment; the marker usually needs only one per question.
@@ -90,31 +118,53 @@ function renderSummary(session) {
       el("span", { class: "num" }, `Thời gian trả lời ${minutesSeconds(spoken)}`),
       el("span", { class: "num" }, overruns ? `Nói quá giờ ở ${overruns} câu` : "Không câu nào nói quá giờ"),
       ...extra),
-    scoreBlock(),
+    scoreBlock(session),
   );
 }
 
-function scoreBlock() {
+let claudeConnected = null;
+
+/** No grade yet: one line on how to get one, with the exact message to send Claude. */
+function gradeInvite(session) {
   const graded = Object.keys(grades).length;
-  if (!gradeSummary) {
-    const text = graded
-      ? `Claude đã chấm ${graded}/11 câu, chưa có tổng kết.`
-      : "Chưa chấm điểm. Mở Claude (Claude Desktop hoặc Claude Code đã kết nối app) và nhắn “chấm bài thi gần nhất”. Cách kết nối: xem README.";
-    return el("p", { class: "notice" }, text);
-  }
+  const ask = `Chấm bài thi ${session.id}`;
+  const copy = el("button", {
+    type: "button",
+    class: "primary",
+    onclick: async () => {
+      try {
+        await navigator.clipboard.writeText(ask);
+        toast(`Đã chép “${ask}”. Dán vào Claude Desktop để chấm.`, { iconName: "circle-check" });
+      } catch {
+        toast(`Hãy nhắn Claude: “${ask}”`, { iconName: "info", timeout: 10000 });
+      }
+    },
+  }, "Chấm bằng Claude");
+  const how = claudeConnected === false
+    ? el("p", { class: "small" }, "Claude Desktop chưa kết nối với app. ", el("a", { href: "/settings.html" }, "Kết nối trong Cài đặt"), " rồi bấm lại.")
+    : el("p", { class: "small muted" }, `Bấm để chép lời nhắn “${ask}”, rồi dán vào Claude Desktop. Claude chỉ nhận chữ và số đo, bản ghi âm không rời khỏi máy.`);
+  return el("div", { class: "grade-invite" },
+    el("p", { class: "grade-invite-title" }, graded ? `Claude đã chấm ${graded}/11 câu, chưa có tổng kết.` : "Chưa chấm điểm"),
+    how,
+    el("div", { class: "actions" }, copy));
+}
+
+function scoreBlock(session) {
+  if (!gradeSummary) return gradeInvite(session);
   const sc = gradeSummary.score;
   const s = gradeSummary.summary;
   const [lo, hi] = sc.scaled_range;
   const [l1, l2] = sc.ets_levels;
+  const top = s.top_priorities.slice(0, 3);
   return el("div", { class: "score-block" },
     el("div", { class: "score-range" },
       el("span", { class: "num big" }, `${lo}–${hi}`),
       el("span", { class: "muted" }, l1 === l2 ? `cấp ${l1} ETS` : `cấp ${l1}–${l2} ETS`),
       el("span", { class: "muted num small" }, `tổng thô ${sc.raw_total}/${sc.raw_max}`)),
     el("p", { class: "small warn" }, sc.label),
-    s.top_priorities.length ? el("div", {}, el("strong", {}, "Ưu tiên luyện tập"),
-      el("ul", {}, ...s.top_priorities.map((p) => el("li", {}, p)))) : null,
-    s.overall_strengths.length ? el("div", {}, el("strong", {}, "Điểm mạnh"),
+    top.length ? el("div", { class: "priorities" }, el("h3", {}, "3 việc nên luyện nhất"),
+      el("ol", {}, ...top.map((p) => el("li", {}, p)))) : null,
+    s.overall_strengths.length ? el("details", {}, el("summary", {}, "Điểm mạnh"),
       el("ul", {}, ...s.overall_strengths.map((p) => el("li", {}, p)))) : null,
     s.study_plan_7_days.length ? el("details", {}, el("summary", {}, "Kế hoạch 7 ngày"),
       el("ul", {}, ...s.study_plan_7_days.map((p) => el("li", {}, p)))) : null,
@@ -123,13 +173,12 @@ function scoreBlock() {
     s.confidence_note ? el("p", { class: "small muted" }, s.confidence_note) : null);
 }
 
-function seekAudio(audio, t) {
-  if (!audio || t === null || t === undefined) return;
-  audio.currentTime = Math.max(0, t - 0.5);
-  audio.play();
+function seekAudio(q, t) {
+  if (t === null || t === undefined) return;
+  playAnswer(q, t - 0.5);
 }
 
-function gradeView(item, audio) {
+function gradeView(item) {
   const g = grades[item.q];
   if (!g) return null;
   const top = MAX_SCORE[item.task] || 3;
@@ -138,7 +187,7 @@ function gradeView(item, audio) {
   const fb = g.feedback_vi;
   const issues = fb.issues.map((i) => el("li", {},
     i.timestamp_s !== null
-      ? el("button", { class: "linklike num", title: "Nghe lại đoạn này", onclick: () => seekAudio(audio, i.timestamp_s) }, `${fmtNum(i.timestamp_s, 1)} s`)
+      ? el("button", { class: "linklike num", title: "Nghe lại đoạn này", onclick: () => seekAudio(item.q, i.timestamp_s) }, `${fmtNum(i.timestamp_s, 1)} s`)
       : null,
     i.timestamp_s !== null ? " " : null,
     i.quote ? el("q", {}, i.quote) : null,
@@ -166,14 +215,15 @@ function metric(label, value) {
 let wordStop = null;
 
 // Play a short clip around one word so the user can hear what the recogniser heard.
-function playWord(audio, w) {
+async function playWord(q, w) {
   clearTimeout(wordStop);
+  const audio = await answerFor(q);
   audio.currentTime = Math.max(0, w.start - 0.3);
   audio.play();
   wordStop = setTimeout(() => audio.pause(), (w.end - w.start + 0.7) * 1000);
 }
 
-function transcriptView(s, audio) {
+function transcriptView(s, q) {
   if (!s.words || !s.words.length) return el("p", { class: "transcript" }, s.transcript);
   const nodes = [];
   s.words.forEach((w, i) => {
@@ -185,20 +235,20 @@ function transcriptView(s, audio) {
         class: "word low",
         title: `Máy nghe không chắc (độ tin cậy ${pct}%). Bấm để nghe lại chỗ này.`,
         "aria-label": `${w.w}, máy nghe không chắc, độ tin cậy ${pct}%. Nghe lại`,
-        onclick: () => audio && playWord(audio, w),
+        onclick: () => playWord(q, w),
       }, w.w));
     } else {
       nodes.push(el("span", {
         class: "word",
         title: `Độ tin cậy ${pct}%. Bấm để nghe lại.`,
-        onclick: () => audio && playWord(audio, w),
+        onclick: () => playWord(q, w),
       }, w.w));
     }
   });
   return el("p", { class: "transcript" }, ...nodes);
 }
 
-function renderAnalysis(s, audio) {
+function renderAnalysis(s, q) {
   const lowNote = s.low_conf_count
     ? el("p", { class: "small low-note" },
       el("span", { class: "word-key" }, "Từ tô vàng"),
@@ -212,9 +262,9 @@ function renderAnalysis(s, audio) {
     metric("Khớp đề", s.match_rate !== null && s.match_rate !== undefined ? `${Math.round(s.match_rate * 100)}%` : null),
     metric("Thông tin đúng", s.facts_total ? `${s.facts_found}/${s.facts_total}` : null),
   ].filter(Boolean);
-  return el("details", { class: "analysis" },
-    el("summary", {}, s.transcript ? `Máy nghe được: “${s.transcript.slice(0, 90)}${s.transcript.length > 90 ? "…" : ""}”` : "Chỉ số đo được"),
-    s.transcript ? transcriptView(s, audio) : null,
+  return el("div", { class: "analysis" },
+    el("h3", {}, s.transcript ? "Máy nghe được" : "Chỉ số đo được"),
+    s.transcript ? transcriptView(s, q) : null,
     lowNote,
     el("div", { class: "facts" }, ...parts),
     el("p", { class: "muted small" }, "Các ngưỡng là tạm thời, chưa hiệu chỉnh với điểm giám khảo. Transcript do máy nghe nên có thể sai."));
@@ -235,48 +285,62 @@ async function refresh() {
   gradeSummary = gr.summary;
   queue = an.queue;
   renderSummary(session);
-  $("#items").replaceChildren(...session.items.map((item) => renderItem(item, ctx)));
+  // Keep the rows the user opened across the refreshes made while the analysis runs.
+  const open = new Set([...document.querySelectorAll(".qrow[open]")].map((d) => Number(d.dataset.q)));
+  $("#items").replaceChildren(...session.items.map((item) => renderItem(item, ctx, open)));
   const busy = queue.running !== null || queue.queued.length > 0;
   clearTimeout(pollTimer);
   if (busy) pollTimer = setTimeout(refresh, 3000);
 }
 
-function renderItem(item, { isVideo, done, timing }) {
-  const body = [];
-  let audio = null;
-  if (item.has_audio) {
-    audio = el("audio", { controls: "", preload: "metadata", src: api.audioUrl(sessionId, item.q), "aria-label": `Bản ghi câu ${item.q}` });
-    body.push(audio);
-  } else {
-    body.push(el("span", { class: "muted" }, "Chưa ghi"));
+function scoreChip(item) {
+  const g = grades[item.q];
+  if (!g) return null;
+  const top = MAX_SCORE[item.task] || 3;
+  const text = g.scores.map((s) => (s.criterion === "holistic" ? `${s.score}/${top}` : `${CRITERION_LABELS[s.criterion] || s.criterion} ${s.score}/${top}`)).join(" · ");
+  return el("span", { class: "badge score accent" }, text);
+}
+
+/** At most two chips on the closed row: what most needs attention. */
+function rowChips(item) {
+  const chips = [];
+  if (!item.has_audio) return [el("span", { class: "badge" }, "Chưa ghi")];
+  for (const f of item.flags) {
+    if (INFO_FLAGS.has(f) || chips.length >= 2) continue;
+    const label = FLAG_LABELS[f] || f;
+    const text = f === "overrun" && item.overrun_s ? `${label} ${fmtNum(item.overrun_s, 1)} s` : label;
+    chips.push(el("span", { class: f === "overrun" ? "badge rec" : "badge warn" }, text));
   }
+  const a = analysis[item.q] || {};
+  const running = queue.running === item.q;
+  if (chips.length < 2 && (running || (a.status && a.status !== "analyzed"))) {
+    chips.push(el("span", { class: a.status === "failed" ? "badge rec" : "badge accent" },
+      running ? "Đang phân tích…" : ANALYSIS_LABELS[a.status] || a.status));
+  }
+  if (grades[item.q] && grades[item.q].needs_review && chips.length < 2) chips.push(el("span", { class: "badge warn" }, "Cần giáo viên xem lại"));
+  return chips;
+}
+
+function renderItem(item, { isVideo, done, timing }, open) {
+  const body = [];
   const facts = [];
   if (item.duration_s !== null) {
-    facts.push(el("span", { class: "num" }, `${fmtNum(item.duration_s, 1)} s / ${item.expected_resp_s} s`));
+    facts.push(el("span", { class: "num" }, `Đã nói ${fmtNum(item.duration_s, 1)} s / ${item.expected_resp_s} s`));
   }
-  // Per row: only flags worth acting on. Information flags are summarised at the top.
   for (const f of item.flags) {
     if (INFO_FLAGS.has(f)) continue;
     const label = FLAG_LABELS[f] || f;
-    const text = f === "overrun" && item.overrun_s ? `${label} khoảng ${fmtNum(item.overrun_s, 1)} s` : label;
-    facts.push(el("span", { class: f === "overrun" ? "badge rec" : "badge warn" }, text));
-  }
-  if (item.has_audio) {
-    const a = analysis[item.q] || {};
-    const running = queue.running === item.q;
-    if (running || a.status !== "analyzed") {
-      facts.push(el("span", { class: a.status === "failed" ? "badge rec" : "badge accent" },
-        running ? "Đang phân tích…" : ANALYSIS_LABELS[a.status] || a.status || ""));
-    }
+    facts.push(el("span", { class: f === "overrun" ? "badge rec" : "badge warn" },
+      f === "overrun" && item.overrun_s ? `${label} khoảng ${fmtNum(item.overrun_s, 1)} s` : label));
   }
   if (facts.length) body.push(el("div", { class: "facts" }, ...facts));
-  const gv = gradeView(item, audio);
+  const gv = gradeView(item);
   if (gv) body.push(gv);
   const a = analysis[item.q];
-  if (a && a.summary) body.push(renderAnalysis(a.summary, audio));
+  if (a && a.summary) body.push(renderAnalysis(a.summary, item.q));
   if (a && a.status === "failed") {
     body.push(el("p", { class: "error small" }, a.error || "Lỗi không rõ"),
-      el("div", { class: "actions" }, el("button", { onclick: () => rerun(item.q) }, "Phân tích lại")));
+      el("div", { class: "actions" }, el("button", { type: "button", onclick: () => rerun(item.q) }, "Phân tích lại")));
   }
   if (item.has_tail && item.flags.includes("overrun")) {
     body.push(el("details", {},
@@ -286,21 +350,34 @@ function renderItem(item, { isVideo, done, timing }) {
   if (isVideo && done) {
     const t = timing[item.q] || {};
     if (t.text && t.text.sample_answer_text) {
-      body.push(el("details", {}, el("summary", {}, "Lời trả lời mẫu (bản chép lời)"),
-        el("p", { class: "sample-text" }, t.text.sample_answer_text)));
+      body.push(el("details", {}, el("summary", {}, "Lời trả lời mẫu của video (bản chép lời)"),
+        el("p", { class: "sample-text", lang: "en" }, t.text.sample_answer_text)));
     }
     const buttons = [];
     if (t.sample_answer && t.sample_answer.length) {
-      buttons.push(el("button", { onclick: () => playSegments(`Câu ${item.q}: trả lời mẫu`, t.sample_answer) }, "Xem trả lời mẫu"));
+      buttons.push(el("button", { type: "button", onclick: () => playSegments(`Câu ${item.q}: trả lời mẫu`, t.sample_answer) }, "Xem trả lời mẫu"));
     }
     if (t.teacher_review && t.teacher_review.length) {
-      buttons.push(el("button", { onclick: () => playSegments(`Câu ${item.q}: giáo viên chữa`, t.teacher_review) }, "Xem giáo viên chữa"));
+      buttons.push(el("button", { type: "button", onclick: () => playSegments(`Câu ${item.q}: giáo viên chữa`, t.teacher_review) }, "Xem giáo viên chữa"));
     }
     if (buttons.length) body.push(el("div", { class: "actions" }, ...buttons));
   }
-  return el("div", { class: "item", "data-q": item.q },
-    el("div", { class: "label" }, el("strong", {}, `Câu ${item.q}`), el("span", { class: "muted small" }, TASK_LABELS[item.task])),
-    el("div", { class: "body" }, ...body));
+  const listen = item.has_audio
+    ? el("button", {
+      type: "button",
+      class: "listen",
+      "aria-label": `Nghe bản ghi câu ${item.q}`,
+      onclick: (ev) => { ev.preventDefault(); ev.stopPropagation(); playAnswer(item.q); },
+    }, icon("play", { size: 18 }), "Nghe")
+    : null;
+  const row = el("details", { class: "qrow", "data-q": item.q, open: open.has(item.q) ? "" : undefined },
+    el("summary", {},
+      el("span", { class: "qrow-name" }, el("strong", {}, `Câu ${item.q}`), el("span", { class: "muted small" }, TASK_LABELS[item.task])),
+      el("span", { class: "qrow-chips" }, scoreChip(item), ...rowChips(item)),
+      listen,
+      icon("chevron-right", { size: 18, className: "qrow-caret" })),
+    el("div", { class: "qrow-body" }, ...body));
+  return row;
 }
 
 async function main() {
@@ -311,6 +388,21 @@ async function main() {
   if (isVideo) player.src = api.videoUrl(snapshot.exam_id);
   const timing = isVideo ? Object.fromEntries(snapshot.data.items.map((i) => [i.q, i])) : {};
   ctx = { isVideo, done: Boolean(session.completed_at), timing };
+  api.claudeDesktop().then((info) => {
+    claudeConnected = Boolean(info.found && info.connected);
+    if (!gradeSummary) renderSummary(session);
+  }, () => {});
+  $("#answer-close").addEventListener("click", () => {
+    answer.pause();
+    $("#answer-bar").hidden = true;
+    document.body.classList.remove("with-answer-bar");
+  });
+  $("#toggle-all").addEventListener("click", () => {
+    const rows = [...document.querySelectorAll(".qrow")];
+    const openAll = rows.some((r) => !r.open);
+    for (const r of rows) r.open = openAll;
+    $("#toggle-all").textContent = openAll ? "Đóng tất cả" : "Mở tất cả";
+  });
   await refresh();
 }
 
