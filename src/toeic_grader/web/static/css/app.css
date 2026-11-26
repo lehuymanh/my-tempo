@@ -668,7 +668,8 @@ body.with-answer-bar .toast-region { bottom: 84px; }
 
 /* skip link (keyboard users jump past the navigation) */
 .skip-link { position: absolute; left: var(--space-4); top: -60px; z-index: 60; padding: var(--space-2) var(--space-4); background: var(--color-primary); color: var(--color-on-primary); border-radius: var(--radius-sm); }
-.skip-link:focus { top: var(--space-2); color: var(--color-on-primary); }
+.skip-link:focus { top: var(--space-2); }
+.skip-link:hover, .skip-link:focus { color: var(--color-on-primary); }
 
 /* R5 accessibility pass: 44 px targets, no sideways scrolling at 375 px */
 summary { cursor: pointer; min-height: var(--target); padding-block: 10px; box-sizing: border-box; }
