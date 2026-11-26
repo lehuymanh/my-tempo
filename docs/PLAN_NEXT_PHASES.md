@@ -379,6 +379,9 @@ Một trợ lý Sonnet đã khảo sát thêm các dự án mã nguồn mở, mo
 không cần model âm vị, tài nguyên riêng cho người Việt, và cách các app luyện phát âm trình bày phản hồi.
 
 **Điều chỉnh so với mục 3:**
+> Sửa ngày 26/11: con số 0,44–0,46 ở điểm 1 là đo trên bộ giọng trẻ em MPC, không phải speechocean762; giấy
+> phép bản ONNX của ZIPA chưa xác nhận. Xem `PLAN_PHASE_5PA.md` mục 3.
+
 1. **Vẫn chọn wav2vec2 âm vị + ONNX, nhưng dùng GOP theo logit (MaxLogit)** thay cho GOP theo xác suất. Một
    nghiên cứu năm 2025 trên đúng họ model này, đo trên speechocean762, cho PCC mức âm vị 0,44–0,46 với MaxLogit
    so với 0,28–0,30 với cách cũ. Cách này cũng dễ viết bằng numpy hơn.

@@ -1,0 +1,122 @@
+# Kế hoạch Giai đoạn 5-PA: chấm phát âm local (bản nháp, chờ duyệt)
+
+Ngày 26/11/2026. Theo thứ tự bạn chọn ngày 25/11 (`PLAN_NEXT_PHASES.md` mục 7.1, câu A): 2b → 3 → **5-PA** → 4.
+Giai đoạn 2b, 3 và thiết kế lại giao diện (R1–R5, menu ⋯) đã xong phần code. Tài liệu này dựa trên
+`PLAN_NEXT_PHASES.md` mục 3 và 10, đã kiểm tra lại nguồn ngày 26/11.
+
+## 1. Mục tiêu
+
+Chỉ ra **âm nào có thể chưa chuẩn, ở từ nào**, chạy hoàn toàn trên máy (không GPU, không gửi giọng lên mạng),
+để:
+- trang Xem lại tô âm nghi sai trong từ, bấm để nghe đúng đoạn đó;
+- Claude nhận thêm bằng chứng `pronunciation.phone_level` có độ tin cậy, nên chấm câu 1–2 (và phần phát âm của
+  các câu khác) bớt dựa vào đoán.
+
+App **không** hiện một con số "điểm phát âm" (độ tương quan với giám khảo người còn thấp, xem mục 3).
+
+## 2. Việc phải xong trước (cần bạn)
+
+| Việc | Vì sao | Ai làm |
+|---|---|---|
+| Ghi 10–20 câu `x.wav` + `x.txt` (lời thật sự nói), chạy `toeic-app asr-eval` | Chốt `small` hay `small.en`; 5-PA căn âm vị theo transcript nên cần ASR ổn trước | Bạn ghi, tôi chạy và đọc kết quả |
+| Thi thử một bài bằng mic thật trên bản mới (khởi động lại server 8765) | Xác nhận tiếng bíp không lọt vào bản ghi, đồng hồ đúng, giọng đọc Directions | Bạn |
+
+## 3. Kiểm tra lại nguồn (26/11)
+
+- **wav2vec2 âm vị** (`facebook/wav2vec2-xlsr-53-espeak-cv-ft`, `-lv-60-espeak-cv-ft`): giấy phép
+  Apache-2.0 trên trang model. Không cần chạy espeak (GPL) vì app tự tạo âm vị chuẩn từ từ điển CMU.
+- **Sửa một chỗ trong `PLAN_NEXT_PHASES.md` mục 10:** con số PCC 0,44–0,46 của GOP MaxLogit là đo trên bộ
+  giọng trẻ em **MPC**, không phải speechocean762. Trên speechocean762 bài báo ghi MaxLogit tách tốt hơn nhưng
+  độ chồng lấn tăng, kết quả dao động hơn. Nghĩa là: chưa có con số đáng tin cho giọng người lớn; phải tự đo.
+- Hai hướng mới đáng thử khi đo (không thêm thư viện): thống kê nhiều mặt trên logit (ROCLING 2025) và GOP
+  không cần căn đoạn (segmentation-free, 2025). Cả hai viết được bằng numpy.
+- **ZIPA:** bài báo (ACL 2025) hứa phát hành model với giấy phép thoáng. Bản ONNX INT8 tìm thấy trên Hugging
+  Face là bản sao, **thẻ model không ghi giấy phép**. Phải đọc file LICENSE trong repo gốc `lingjzhu/zipa` và
+  chỉ dùng bản có giấy phép rõ ràng (tránh các bản `ns`, CC BY-NC-SA). Chưa rõ thì không dùng.
+
+## 4. Các bước (mỗi bước dừng lại báo kết quả)
+
+**PA0. Đo thử, không đụng vào app** (script trong `scripts/`, nhóm phụ thuộc `dev`):
+- Xuất wav2vec2 sang ONNX bằng torch (chỉ trên máy dev), lượng tử INT8 phần nhân ma trận.
+- Đo trên bài thi thật của bạn và 300–500 câu speechocean762 (CC BY 4.0):
+  - tỉ lệ sai âm vị;
+  - thời gian cho 60 s audio;
+  - RAM đỉnh;
+  - kích thước file;
+  - PCC mức âm vị của 3 cách GOP (MaxLogit, margin, thống kê logit).
+- *Đạt khi:* có bảng số đo thật. Nếu INT8 lệch nhiều so với fp32, ghi lại và hỏi bạn.
+
+**PA1. Âm vị chuẩn:**
+- `pronunciation/lexicon.py`: từ điển CMU (ARPAbet, đã có ở Giai đoạn 2), bảng ánh xạ ARPAbet sang ký hiệu của
+  model, viết tay và có test.
+- Từ không có trong từ điển thì ghi "không đo", không đoán (đúng quy tắc không đoán của bạn).
+
+**PA2. Căn âm và GOP** (`pronunciation/gop.py`, numpy):
+- Căn Viterbi trên logit CTC theo chuỗi âm chuẩn của **transcript Whisper** (câu 1–2 thì so thêm với đoạn văn
+  của đề).
+- Tính GOP cho từng âm và âm nghe được thay thế (ví dụ "/θ/ có thể nghe thành /t/").
+- Ngưỡng chọn theo hướng **ít báo sai**: tối đa 3–5 âm mỗi câu, xếp theo độ chắc.
+
+**PA3. Nối vào pipeline:**
+- Chạy sau Whisper. Model âm vị được nạp khi cần và giải phóng sau đó; mục tiêu RAM đỉnh vẫn dưới 2,5 GB.
+- Evidence có thêm `pronunciation.phone_level` (sửa `evidence.schema.json` và prompt chấm). Claude chỉ được dùng
+  như bằng chứng có độ tin cậy, không thay giám khảo.
+- Model tải về lần đầu vào `<data_dir>/models` như Whisper, có báo tiến độ.
+
+**PA4. Hiển thị:**
+- Trang Xem lại tô âm nghi sai trong từ, chữ "có thể", âm đúng / âm nghe được, bấm để nghe đúng đoạn.
+- Nút **"Âm này đúng"** lưu lại chỗ máy báo sai, dùng để chỉnh ngưỡng sau này.
+
+**PA5. Hiệu chỉnh và tài liệu:**
+- PCC thật đo được ghi vào README.
+- Ngưỡng hiệu chỉnh trên **đúng file INT8** phát hành (SPEC 13).
+- LICENSES ghi model và speechocean762.
+
+## 5. Tiêu chí nghiệm thu đề xuất
+
+- Chạy offline. App chạy thật không cần torch, chỉ onnxruntime + numpy.
+- 60 s audio được xử lý dưới 10 s trên máy bạn (sẽ chỉnh theo số đo PA0). RAM đỉnh cả pipeline dưới 2,5 GB.
+- Evidence qua kiểm tra schema. Từ không có trong từ điển hiện "không đo".
+- Mỗi câu báo tối đa 5 âm. Trên bộ có nhãn, độ chính xác của các âm báo sai (precision) đạt mức bạn chốt sau
+  PA0.
+- README có bảng số đo thật (PCC, tốc độ, RAM).
+
+## 6. Cần bạn trả lời trước khi code
+
+Các câu E1–E5 hỏi ngày 25/11 chưa có trả lời:
+
+| Câu | Nội dung | Đề xuất |
+|---|---|---|
+| E1 | Chọn wav2vec2 + GOP theo logit làm chính, ZIPA làm ý kiến thứ hai? | wav2vec2 làm chính. ZIPA chỉ thêm khi xác nhận được giấy phép (mục 3); chưa rõ thì làm một model trước |
+| E2 | Dùng L2-ARCTIC (NC) chỉ để tự đánh giá nội bộ? | Không dùng, cho chắc về giấy phép; đánh giá bằng speechocean762 và bộ của bạn |
+| E3 | torch chỉ dùng lúc phát triển? | Đồng ý |
+| E4 | Ưu tiên ít báo sai (chấp nhận bỏ sót)? | Đồng ý (bài học: giám khảo bác 54% số từ máy đánh dấu) |
+| E5 | Ai thu bộ 50–100 câu có giáo viên đánh dấu lỗi? | Bạn ghi; giáo viên đánh dấu trên bản in transcript. Không có bộ này thì ngưỡng chỉ dựa vào speechocean762 (giọng Trung Quốc) |
+
+Thêm một câu:
+- **E6.** Muốn giữ thứ tự 5-PA → 4, hay làm **Giai đoạn 4 (chấm bằng API)** trước? Chọn 4 trước nếu bạn muốn bấm
+  "Chấm" ngay trong app mà không cần Claude Desktop (có phí API, khoảng 0,10–0,15 USD một bài với Sonnet 5.5
+  theo ước tính trong SPEC).
+
+## 7. Sau 5-PA: Giai đoạn 4 (khung, theo SPEC 9 và 12)
+
+Nút "Chấm" trong app gọi Messages API:
+- mỗi câu một request, tối đa 3 request song song;
+- prompt chấm và rubric có `cache_control`;
+- kết quả ép theo schema ItemGrade, kiểm tra thêm bằng code;
+- retry khi lỗi 429/5xx;
+- key lưu bằng keyring;
+- log token và chi phí thật;
+- chạy lại được các câu lỗi khi mất mạng;
+- màn hình nhập điểm thi thật (chuẩn bị cho hiệu chỉnh).
+
+Kế hoạch chi tiết làm sau khi 5-PA xong.
+
+## 8. Nguồn (tra ngày 26/11/2026)
+
+- wav2vec2-xlsr-53-espeak-cv-ft: https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft
+- wav2vec2-lv-60-espeak-cv-ft: https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft
+- Logit-based GOP (Interspeech 2025): https://arxiv.org/abs/2506.12067
+- Thống kê logit nhiều mặt (ROCLING 2025): https://aclanthology.org/2025.rocling-main.35
+- Segmentation-free GOP: https://arxiv.org/abs/2507.16838
+- ZIPA (ACL 2025): https://aclanthology.org/2025.acl-long.961 và https://arxiv.org/abs/2505.23170
