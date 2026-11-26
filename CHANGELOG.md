@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 0.5.1 – Âm có thể chưa chuẩn ở trang Xem lại (26/11/2026)
 
 ### Thêm
 - Giai đoạn 5-PA, bước PA4: trang **Xem lại** hiện âm có thể chưa chuẩn.
