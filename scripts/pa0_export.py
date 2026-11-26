@@ -13,7 +13,6 @@ import shutil
 from pathlib import Path
 
 import torch
-from huggingface_hub import snapshot_download
 from onnxruntime.quantization import QuantType, quantize_dynamic
 from pa0_download import WAV2VEC2, default_cache
 from transformers import Wav2Vec2ForCTC
@@ -29,7 +28,9 @@ class _Logits(torch.nn.Module):
 
 
 def export(repo: str, cache: Path) -> None:
-    src = Path(snapshot_download(repo, cache_dir=cache / "hf", local_files_only=True))
+    # The snapshot lacks README/.gitattributes (not downloaded), so find the folder directly.
+    org, name = repo.split("/")
+    src = next((cache / "hf" / f"models--{org}--{name}" / "snapshots").iterdir())
     out = cache / "onnx" / repo.split("/")[1]
     out.mkdir(parents=True, exist_ok=True)
     fp32, int8 = out / "model.onnx", out / "model.int8.onnx"

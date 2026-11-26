@@ -23,7 +23,7 @@ import time
 import unicodedata
 import wave
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 
@@ -117,6 +117,7 @@ class Model:
     vocab: dict[str, int]
     blank: int
     drop_length = False  # ZIPA writes English mostly without the length mark
+    spelling: ClassVar[dict[str, str]] = {}  # model-specific IPA for some ARPAbet keys
 
     def logits(self, audio: np.ndarray) -> np.ndarray:  # [frames, vocab]
         raise NotImplementedError
@@ -147,6 +148,7 @@ class Zipa(Model):
     def __init__(self, files: dict[str, Path], int8: bool) -> None:
         self.name = f"zipa-small-crctc-500k{' INT8' if int8 else ' fp32'}"
         self.drop_length = True
+        self.spelling = {"ER0": "ə˞", "ER": "ɜ˞"}  # ZIPA writes r-coloured vowels with a hook
         self.sess = _session(files["model.int8.onnx" if int8 else "model.onnx"])
         self.vocab = {}
         for line in files["tokens.txt"].read_text("utf-8").splitlines():
@@ -154,25 +156,35 @@ class Zipa(Model):
             if len(parts) == 2:
                 self.vocab[parts[0]] = int(parts[1])
         self.blank = self.vocab.get("<blk>", 0)
-        self.inputs = [i.name for i in self.sess.get_inputs()]
 
     def logits(self, audio: np.ndarray) -> np.ndarray:
         import torch
         import torchaudio
 
+        # As ZIPA's own extractor (lhotse Fbank, 80 bins, snip_edges=False): float samples in
+        # [-1, 1], not int16-scaled; lhotse's default upper mel edge is Nyquist - 400 Hz.
         feats = (
             torchaudio.compliance.kaldi.fbank(
-                torch.from_numpy(audio * 32768.0)[None, :],
+                torch.from_numpy(audio)[None, :],
                 num_mel_bins=80,
                 dither=0.0,
+                snip_edges=False,
+                high_freq=-400.0,
+                energy_floor=1e-10,
                 sample_frequency=16000,
             )
             .numpy()[None]
             .astype(np.float32)
         )
         lens = np.array([feats.shape[1]], dtype=np.int64)
-        out = self.sess.run(None, dict(zip(self.inputs, [feats, lens], strict=True)))
-        return out[0][0][: int(out[1][0])] if len(out) > 1 else out[0][0]
+        out = self.sess.run(None, {"x": feats, "x_lens": lens})
+        logp = out[0][0][: int(out[1][0])].astype(np.float64)
+        # "▁" marks word boundaries; the canonical phones have none, so it counts as blank.
+        sep = self.vocab.get("▁")
+        if sep is not None:
+            logp[:, self.blank] = np.logaddexp(logp[:, self.blank], logp[:, sep])
+            logp[:, sep] = -1e9
+        return logp
 
 
 def load_model(variant: str, cache: Path) -> Model:
@@ -210,11 +222,18 @@ def tokenize_ipa(ipa: str, vocab: dict[str, int]) -> list[int] | None:
     return out
 
 
-def phone_tokens(phone: str, vocab: dict[str, int], drop_length: bool = False) -> list[int] | None:
-    ipa = ARPA_IPA.get(arpa_key(phone))
+def phone_tokens(
+    phone: str,
+    vocab: dict[str, int],
+    drop_length: bool = False,
+    spelling_map: dict[str, str] | None = None,
+) -> list[int] | None:
+    key = arpa_key(phone)
+    ipa = ARPA_IPA.get(key)
     if ipa is None:
         return None
-    for spelling in [ipa, *FALLBACK.get(ipa, [])]:
+    first = (spelling_map or {}).get(key)
+    for spelling in [*([first] if first else []), ipa, *FALLBACK.get(ipa, [])]:
         if drop_length:
             spelling = spelling.replace("ː", "")
         toks = tokenize_ipa(spelling, vocab)
@@ -368,7 +387,7 @@ def run_variant(variant: str, cache: Path, n: int, session_wav: Path | None, out
         seq: list[int] = []
         owner: list[int] = []
         for k, ph in enumerate(u["phones"]):
-            toks = phone_tokens(ph, model.vocab, model.drop_length)
+            toks = phone_tokens(ph, model.vocab, model.drop_length, model.spelling)
             if toks is None:
                 unmapped += 1
                 continue
