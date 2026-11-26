@@ -151,7 +151,57 @@ Công cụ chỉ dùng lúc dựng, không vào bộ cài:
   theo giấy phép đó. Bản dịch tiếng Việt `scripts/installer/Vietnamese.isl` do dự án viết.
 - Pillow (đã có trong nhóm dev) để vẽ biểu tượng app.
 
-Giao diện web không dùng thư viện JavaScript nào; mọi file trong `src/toeic_grader/web/static/` do dự án viết.
+Giao diện web không dùng thư viện JavaScript nào. Mọi file trong `src/toeic_grader/web/static/` do dự án
+viết, trừ phần dữ liệu biểu tượng trong `js/icons.js`:
+
+| Thành phần | Phiên bản | Giấy phép | Ghi chú |
+|---|---|---|---|
+| Lucide icons (`lucide-static`) | 1.80.0 | ISC | 22 biểu tượng SVG chép vào `js/icons.js` (thiết kế lại giao diện R1, 26/11/2026) |
+| Feather icons (qua Lucide) | — | MIT | `chevron-right`, `info`, `log-out`, `trash-2`, `upload`, `x`, `circle-help` (help-circle), `circle-x` (x-circle), `triangle-alert` (alert-triangle) bắt nguồn từ Feather |
+
+Nguyên văn hai thông báo giấy phép, theo yêu cầu của cả hai:
+
+```text
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+```
+
+```text
+The MIT License (MIT) (for the Lucide icons derived from Feather)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## Chỉ dùng khi phát triển, test hoặc tạo đề mẫu (không phát hành kèm app)
 

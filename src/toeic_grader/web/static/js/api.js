@@ -1,6 +1,7 @@
 // Thin wrapper around the local REST API.
-async function request(method, url, body, isForm = false) {
-  const options = { method, headers: {} };
+async function request(method, url, body, isForm = false, extra = {}) {
+  // `extra.keepalive` lets a request finish while the page is being left (deferred deletes).
+  const options = { method, headers: {}, ...extra };
   if (body !== undefined) {
     if (isForm) {
       options.body = body;
@@ -64,7 +65,8 @@ export const api = {
   grades: (sid) => request("GET", `/api/sessions/${encodeURIComponent(sid)}/grades`),
   analyze: (sid, qn) =>
     request("POST", `/api/sessions/${encodeURIComponent(sid)}/analyze${qn ? `?q=${qn}` : ""}`),
-  deleteSession: (sid) => request("DELETE", `/api/sessions/${encodeURIComponent(sid)}`),
+  deleteSession: (sid, { keepalive = false } = {}) =>
+    request("DELETE", `/api/sessions/${encodeURIComponent(sid)}`, undefined, false, { keepalive }),
   // Phase 2b: video import
   videoCapabilities: () => request("GET", "/api/videos/capabilities"),
   importYoutube: (url, quality, cookiesFromBrowser) =>

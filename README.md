@@ -36,7 +36,8 @@ nhập YouTube).
   ngầm và trình duyệt tự mở. Muốn tắt app thì đóng cửa sổ đó.
   - Bấm lối tắt lần nữa khi app đang chạy thì chỉ mở lại trình duyệt.
   - Nếu cổng 8765 bị chương trình khác chiếm, app tự chọn cổng khác.
-- **Chấm bằng Claude:** ở trang chủ, bấm **Kết nối Claude Desktop** trong thẻ "Chấm bằng Claude".
+- **Chấm bằng Claude:** vào **Cài đặt** (hoặc thẻ cuối trang chủ), bấm **Kết nối Claude Desktop** trong
+  thẻ "Chấm bằng Claude".
   - App tìm file cấu hình của Claude Desktop (mọi bản cài đã biết), sao lưu rồi thêm server
     `toeic-speaking`.
   - Sau đó thoát hẳn Claude Desktop rồi mở lại.
@@ -93,7 +94,9 @@ Muốn dán link YouTube để thêm video đề thì cài thêm nhóm tùy ch�
   nghĩa là đang có một server khác chạy (ở cửa sổ khác hoặc do một phiên Claude mở): mở thẳng
   `http://127.0.0.1:8765` để dùng server đó, hoặc bấm Ctrl+C ở cửa sổ đang chạy nó rồi chạy lại lệnh.
 
-Trong app:
+Trong app, thanh trên cùng có **Luyện thi · Đề thi · Bài đã làm · Cài đặt**. Cài đặt gồm kiểm tra
+mic, thử độ ổn định ghi âm và kết nối Claude Desktop.
+
 1. **Kiểm tra mic** (bắt buộc trước lần thi đầu của mỗi phiên trình duyệt).
 2. **Làm bài**: 11 câu chạy liên tục theo đúng thời gian thi thật (SPEC mục 3).
 3. **Xem lại**: nghe lại từng câu, xem transcript máy nghe được và vài chỉ số (thời gian bắt đầu nói,
@@ -104,7 +107,8 @@ Trong app:
    Bấm vào một từ để nghe lại đúng chỗ đó.
 
 Bản ghi nằm ở `<thư mục dữ liệu>/sessions/<mã bài>/audio/`. Nút "Xóa" ở trang chủ xóa cả bản ghi lẫn
-dữ liệu trong cơ sở dữ liệu.
+dữ liệu trong cơ sở dữ liệu. Bài biến mất ngay và có 6 giây để bấm **Hoàn tác** trên thông báo ở cuối
+màn hình; đóng thông báo, hết giờ hoặc rời trang thì mới xóa thật.
 
 ### Ghi âm hoạt động thế nào
 
@@ -126,7 +130,7 @@ dữ liệu trong cơ sở dữ liệu.
 
 ### Thử độ ổn định ghi âm
 
-Trang chủ → **Thử độ ổn định ghi âm**: ghi liên tục 1 hoặc 5 phút rồi đếm số chỗ bị giật và số giây bị
+**Cài đặt** → **Thử độ ổn định**: ghi liên tục 1 hoặc 5 phút rồi đếm số chỗ bị giật và số giây bị
 thu thiếu, để so ba cách ghi trên chính máy bạn. Nên thử trong lúc máy đang chạy nặng. Bấm "Dùng khi
 thi" để chọn cách ghi cho các bài sau.
 

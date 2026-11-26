@@ -1,4 +1,7 @@
-// Shared UI helpers: countdowns, phase log, question audio, safe storage.
+// Shared UI helpers: countdowns, phase log, question audio, safe storage, toasts with Undo.
+import { hydrateIcons, icon } from "./icons.js";
+
+export { icon };
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -312,3 +315,56 @@ export const TASK_LABELS = {
   respond_info: "Trả lời dựa trên thông tin",
   express_opinion: "Nêu quan điểm",
 };
+
+/* Toasts: a short note about what just happened, with Undo when the action can be reversed
+   (PLAN_UI_REDESIGN §1: undo instead of "are you sure?" boxes). */
+
+let toastRegion = null;
+const pendingToasts = new Set();
+
+function region() {
+  if (toastRegion && document.body.contains(toastRegion)) return toastRegion;
+  toastRegion = el("div", { class: "toast-region", role: "status", "aria-live": "polite" });
+  document.body.append(toastRegion);
+  return toastRegion;
+}
+
+/**
+ * Show `message` for `timeout` ms. With `undo`, an "Hoàn tác" button calls it instead of
+ * `onCommit`; otherwise `onCommit` runs when the toast closes (time out, close button, or the
+ * page being left), so a deferred action such as a delete always either happens or is undone.
+ */
+export function toast(message, { undo = null, onCommit = null, timeout = 6000, iconName = null } = {}) {
+  let settled = false;
+  let timer = null;
+  const node = el("div", { class: "toast" });
+  const settle = (undone) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    pendingToasts.delete(handle);
+    node.classList.add("leaving");
+    setTimeout(() => node.remove(), 160);
+    if (undone) undo();
+    else if (onCommit) onCommit();
+  };
+  const handle = { dismiss: () => settle(false), commitNow: () => settle(false), node };
+  if (iconName) node.append(icon(iconName));
+  node.append(el("span", { class: "toast-text" }, message));
+  if (undo) {
+    const undoBtn = el("button", { type: "button", class: "toast-undo", onclick: () => settle(true) }, icon("undo-2", { size: 18 }), "Hoàn tác");
+    node.append(undoBtn);
+  }
+  node.append(el("button", { type: "button", class: "icon-only", "aria-label": "Đóng thông báo", onclick: () => settle(false) }, icon("x", { size: 18 })));
+  region().append(node);
+  pendingToasts.add(handle);
+  if (timeout > 0) timer = setTimeout(() => settle(false), timeout);
+  return handle;
+}
+
+// Leaving the page commits whatever is still waiting for an Undo.
+window.addEventListener("pagehide", () => {
+  for (const handle of [...pendingToasts]) handle.commitNow();
+});
+
+hydrateIcons();

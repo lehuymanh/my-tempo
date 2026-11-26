@@ -2,6 +2,18 @@
 
 ## Chưa phát hành
 
+### Thay đổi
+- Thiết kế lại giao diện, bước R1 (`docs/PLAN_UI_REDESIGN.md`, duyệt 26/11/2026):
+  - Hệ token CSS (`--color-*`, `--space-*`, `--radius-*`, `--dur-*`): chàm cho hành động chính, xanh lá
+    cho đã xong, hổ phách cho cần xem, đỏ cho lỗi và ghi âm. Mọi cặp chữ/nền đạt tương phản ≥ 4,5:1, có
+    test kiểm tra (`tests/test_ui_tokens.py`).
+  - Bộ nút thống nhất (chính, phụ, nhẹ), vùng bấm tối thiểu 44 px, font Segoe UI.
+  - Thanh điều hướng chung **Luyện thi · Đề thi · Bài đã làm · Cài đặt**; trên màn hẹp gọn một hàng.
+    Trang **Cài đặt** mới gom kiểm tra mic, thử độ ổn định ghi âm và kết nối Claude Desktop.
+  - Biểu tượng SVG từ Lucide (ISC) thay cho chữ thuần ở thanh điều hướng và nút.
+  - Thông báo nhỏ cuối màn hình có nút **Hoàn tác** (`toast` trong `ui.js`). Xóa bài ở trang chủ dùng
+    cách này thay cho hộp "Bạn có chắc?": bài biến mất ngay, chỉ xóa thật khi thông báo đóng.
+
 ### Thêm
 - Tự đánh dấu mốc ngay khi thêm video (upload hoặc YouTube), `exams/auto_apply.py`:
   - Tìm đủ 11 câu và mốc hợp lệ thì tự lưu file mốc; thẻ "Thêm đề video" hiện "Thi ngay" cùng danh sách

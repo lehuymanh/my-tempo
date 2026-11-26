@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { $, el, fmtDateTime } from "./ui.js";
+import { $, el, fmtDateTime, icon, toast } from "./ui.js";
 import { mountClaudeConnect } from "./claude-connect.js";
 import { mountVideoImport } from "./video-import.js";
 
@@ -47,14 +47,30 @@ async function renderExams() {
 }
 
 function sessionRow(s) {
+  // Delete with Undo: the row disappears at once and the recordings are removed only when the
+  // toast closes without "Hoàn tác" (or the page is left).
   const del = el("button", {
     class: "danger quiet",
-    onclick: async () => {
-      if (!window.confirm(`Xóa bài ${s.id}? Bản ghi âm sẽ bị xóa vĩnh viễn.`)) return;
-      await api.deleteSession(s.id);
-      renderSessions();
+    onclick: () => {
+      const row = del.closest("li");
+      row.hidden = true;
+      toast(`Đã xóa bài ${s.exam_title || s.test_id}.`, {
+        iconName: "trash-2",
+        undo: () => { row.hidden = false; },
+        onCommit: () => {
+          api.deleteSession(s.id, { keepalive: true })
+            .then(() => {
+              row.remove();
+              if (!$("#sessions li")) renderSessions(); // show the empty state
+            })
+            .catch((err) => {
+              row.hidden = false;
+              toast(`Không xóa được bài: ${err.message}`, { iconName: "circle-x" });
+            });
+        },
+      });
     },
-  }, "Xóa");
+  }, icon("trash-2", { size: 18 }), "Xóa");
   let state;
   if (s.status === "graded") state = el("span", { class: "chip ok" }, "Đã chấm");
   else if (s.completed_at) state = el("span", { class: "chip ok" }, "Đã nộp");
