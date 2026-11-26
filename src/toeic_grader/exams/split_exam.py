@@ -244,7 +244,10 @@ class SplitJobs:
         transcribe: Transcribe,
         *,
         background: bool = True,
+        on_done: Callable[[dict[str, Any]], None] | None = None,
+        low_priority: bool = False,
     ) -> str:
+        """`on_done(job_dict)` runs in the worker once every step finished (not on failure)."""
         steps = plan_steps(items)
         job = SplitJob(uuid.uuid4().hex[:12], total=len(steps))
         with self._lock:
@@ -256,10 +259,12 @@ class SplitJobs:
         by_q = {i["q"]: i for i in items}
         if background:
             threading.Thread(
-                target=self._run, args=(job, video, by_q, steps, transcribe), daemon=True
+                target=self._run,
+                args=(job, video, by_q, steps, transcribe, on_done, low_priority),
+                daemon=True,
             ).start()
         else:
-            self._run(job, video, by_q, steps, transcribe)
+            self._run(job, video, by_q, steps, transcribe, on_done)
         return job.job_id
 
     def _run(
@@ -269,7 +274,13 @@ class SplitJobs:
         by_q: dict[int, dict[str, Any]],
         steps: list[Step],
         transcribe: Transcribe,
+        on_done: Callable[[dict[str, Any]], None] | None = None,
+        low_priority: bool = False,
     ) -> None:
+        if low_priority:
+            from toeic_grader.pipeline.runner import lower_process_priority
+
+            lower_process_priority()
         try:
             for step in steps:
                 with self._lock:
@@ -289,6 +300,9 @@ class SplitJobs:
                     job.done += 1
             with self._lock:
                 job.state, job.step = "done", ""
+                finished = job.as_dict()
+            if on_done is not None:
+                on_done(finished)
         except Exception as exc:  # report any failure to the page
             with self._lock:
                 job.state, job.error = "failed", str(exc) or exc.__class__.__name__

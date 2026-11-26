@@ -1,6 +1,9 @@
-// Home page card "Thêm đề video": import a video exam from a local file or a YouTube link.
+// Home page card "Thêm đề video": one zone takes a dropped or picked file, or a pasted YouTube
+// link (PLAN_UI_REDESIGN §4.3). Then everything runs in one go: upload or download, check, marks
+// from the beeps, split of the exam in the background, ready; the result is the 11-cell board.
 import { api, uploadVideo } from "./api.js";
-import { el } from "./ui.js";
+import { renderBoard } from "./board.js";
+import { el, icon } from "./ui.js";
 
 const POLL_MS = 1000;
 const POLL_FAILS_ALLOWED = 3;
@@ -11,6 +14,9 @@ const JOB_LABELS = {
   checking: "Đang kiểm tra video…",
   marking: "Đang tự đánh dấu mốc từ tiếng bíp…",
 };
+
+const BOARD_POLL_MS = 2000;
+const STEPS = ["Tải lên", "Kiểm tra video", "Đánh dấu mốc", "Tách đề", "Sẵn sàng"];
 
 const mb = (bytes) => (bytes / 1048576).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 
@@ -26,17 +32,16 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
   const warnings = el("ul", { class: "vi-warnings small warn", hidden: "" });
   const ready = el("div", { class: "vi-ready", hidden: "" });
 
+  const stepItems = STEPS.map((label) => el("li", {}, el("span", { class: "step-dot" }), el("span", { class: "step-label" }, label)));
+  const stepper = el("ol", { class: "stepper", hidden: "", "aria-label": "Các bước thêm đề" }, stepItems);
+
   const fileInput = el("input", { type: "file", id: "vi-file", class: "vi-file", accept: ACCEPT });
-  const pickLabel = el("label", { class: "button primary vi-pick", for: "vi-file" }, "Chọn file video");
-  const fileInfo = el("span", { class: "small muted vi-fileinfo" }, "Chưa chọn file.");
-  const drop = el("div", { class: "vi-drop" },
-    el("p", { class: "small muted" },
-      "Kéo thả file video vào đây, hoặc bấm nút bên dưới. Hỗ trợ .mp4, .m4v, .webm, .mov, .mkv."),
-    el("div", { class: "actions" }, pickLabel, fileInput, fileInfo));
+  const pickLabel = el("label", { class: "button primary vi-pick", for: "vi-file" }, icon("upload", { size: 18 }), "Chọn file video");
+  const fileInfo = el("span", { class: "small muted vi-fileinfo" });
 
   const urlInput = el("input", {
     type: "text", id: "vi-url", class: "vi-url", inputmode: "url", autocomplete: "off", spellcheck: "false",
-    placeholder: "https://www.youtube.com/watch?v=…",
+    placeholder: "https://www.youtube.com/watch?v=…", "aria-label": "Link video YouTube",
   });
   const fast = el("input", { type: "radio", name: "vi-quality", value: "fast", id: "vi-q-fast", checked: "" });
   const best = el("input", { type: "radio", name: "vi-quality", value: "best", id: "vi-q-best" });
@@ -45,35 +50,39 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
     el("option", { value: "firefox" }, "Firefox"),
     el("option", { value: "edge" }, "Edge"),
     el("option", { value: "chrome" }, "Chrome"));
-  const ytButton = el("button", { type: "button", class: "primary" }, "Tải từ YouTube");
+  const ytButton = el("button", { type: "button" }, "Tải về");
   const ytNote = el("p", { class: "small muted vi-ytnote", hidden: "" });
   const ytVersion = el("p", { class: "vi-version muted", hidden: "" });
-  const ytFieldset = el("fieldset", { class: "vi-yt" },
-    el("legend", {}, "Từ YouTube"),
-    el("div", { class: "vi-field" }, el("label", { for: "vi-url" }, "Link video YouTube"), urlInput),
-    el("div", { class: "vi-quality" },
-      el("label", {}, fast, "Nhanh (360p)"),
-      el("label", {}, best, "Nét (720p–1080p, ghép hình và tiếng trên máy)")),
+  const ytBox = el("div", { class: "vi-yt" },
+    el("div", { class: "vi-urlrow" }, urlInput, ytButton),
+    el("p", { class: "small muted vi-tos" },
+      "Điều khoản YouTube không cho phép tải video về trừ khi YouTube cho phép rõ ràng hoặc chủ video đồng ý. " +
+      "Chỉ tải video bạn có quyền dùng, và chỉ để luyện tập cá nhân."),
+    ytNote,
     el("details", { class: "vi-adv" },
-      el("summary", {}, "Tùy chọn nâng cao"),
+      el("summary", {}, "Tùy chọn tải YouTube"),
+      el("div", { class: "vi-quality" },
+        el("label", {}, fast, "Nhanh (360p)"),
+        el("label", {}, best, "Nét (720p–1080p, ghép hình và tiếng trên máy)")),
       el("div", { class: "vi-field" },
         el("label", { for: "vi-cookies" }, "Dùng cookie đăng nhập từ trình duyệt"), cookies),
       el("p", { class: "small muted" },
         "Chỉ cần khi video giới hạn tuổi hoặc YouTube báo \"xác nhận không phải bot\". Chrome và Edge có thể không đọc được cookie trên Windows; nên thử Firefox trước.")),
-    el("p", { class: "notice vi-tos" },
-      "Điều khoản YouTube không cho phép tải video về trừ khi YouTube cho phép rõ ràng hoặc chủ video đồng ý. " +
-      "Chỉ tải video bạn có quyền dùng, và chỉ để luyện tập cá nhân."),
-    ytNote,
-    el("div", { class: "actions" }, ytButton),
     ytVersion);
+  const zone = el("div", { class: "vi-zone" },
+    icon("upload", { size: 28, className: "vi-zone-icon" }),
+    el("p", { class: "vi-zone-title" }, "Kéo thả file video vào đây"),
+    el("div", { class: "actions vi-pickrow" }, pickLabel, fileInput, fileInfo),
+    el("p", { class: "small muted" }, "Hỗ trợ .mp4, .m4v, .webm, .mov, .mkv."),
+    el("p", { class: "vi-or small muted" }, "hoặc dán link YouTube"),
+    ytBox);
 
   root.replaceChildren(
     el("h2", { id: "vi-title" }, "Thêm đề video"),
-    el("p", { class: "small muted" }, "Thêm video đề thi. App tự tìm tiếng bíp để đánh dấu mốc; tìm đủ 11 câu là thi được ngay, thiếu câu nào thì mở màn hình đánh dấu cho câu đó."),
-    el("fieldset", { class: "vi-upload" }, el("legend", {}, "Từ máy tính"), drop),
-    ytFieldset,
+    el("p", { class: "small muted" }, "App tự tìm tiếng bíp để đánh dấu mốc, rồi tách ảnh và chữ của đề chạy nền. Tìm đủ 11 câu là thi được ngay; câu nào cần xem thì bấm vào ô của câu đó để sửa."),
+    zone,
     el("div", { class: "vi-progress" },
-      status, el("div", { class: "vi-barrow" }, bar, cancelBtn), warnings, ready));
+      stepper, status, el("div", { class: "vi-barrow" }, bar, cancelBtn), warnings, ready));
 
   // ---- state helpers ----
   const startControls = () => [fileInput, ytButton, urlInput, fast, best, cookies];
@@ -86,6 +95,16 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
     if (!on) cancelCurrent = null;
   }
   const ytUnavailable = () => !capabilities || !capabilities.youtube || !capabilities.youtube.available;
+  /** Mark step `index` as current; earlier steps done. `extra` adds e.g. "3/12" to its label. */
+  function setStep(index, extra = "") {
+    stepper.hidden = false;
+    stepItems.forEach((li, i) => {
+      li.className = i < index ? "done" : i === index ? "current" : "";
+      li.querySelector(".step-label").textContent = STEPS[i] + (i === index && extra ? ` ${extra}` : "");
+      if (i === index) li.setAttribute("aria-current", "step");
+      else li.removeAttribute("aria-current");
+    });
+  }
   function say(text, cls = "") {
     status.className = `vi-status small ${cls}`.trim();
     status.textContent = text;
@@ -114,6 +133,7 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
     warnings.hidden = !warns.length;
     onImported();
     if (marks && marks.status === "saved") {
+      setStep(3);
       say(`Đã thêm "${data.title || examId}". ${marks.message}`, "ok");
       showReady(examId, marks);
       setBusy(false);
@@ -130,22 +150,50 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
     if (warns.length || (marks && marks.message)) setTimeout(go, 3500);
     else go();
   }
+  let boardTimer = null;
   function showReady(examId, marks) {
     const id = encodeURIComponent(examId);
     const adj = marks.adjustments || [];
+    const slot = el("div", { class: "vi-board" });
     ready.replaceChildren(
+      slot,
       adj.length
         ? el("div", {},
           el("p", { class: "small" }, "Thời gian trong video khác chuẩn ETS, app tự căn chỉnh khi thi:"),
           el("ul", { class: "small" }, ...adj.map((a) => el("li", {}, a.text))))
         : el("p", { class: "small" }, "Thời gian chuẩn bị trong video khớp chuẩn ETS."),
       el("div", { class: "actions" },
-        el("a", { class: "button primary", href: `/video-exam.html?exam=${id}` }, "Thi ngay"),
+        el("a", { class: "button primary", href: `/video-exam.html?exam=${id}` }, icon("play", { size: 18 }), "Thi ngay"),
         el("a", { class: "button", href: `/video-exam.html?exam=${id}&preview=1` }, "Xem thử"),
-        el("a", { class: "button", href: `/marker.html?exam=${id}` }, "Kiểm tra mốc")));
+        el("a", { class: "button", href: `/marker.html?exam=${id}` }, icon("pencil", { size: 18 }), "Xem & sửa đề")));
     ready.hidden = false;
+    // Follow the background split: the cells turn from "đang tách" to ready or worth a look.
+    clearTimeout(boardTimer);
+    const follow = async () => {
+      let board;
+      try {
+        board = await api.examBoard(examId);
+      } catch {
+        setStep(4);
+        return; // the exam can still be taken; the board is only a summary
+      }
+      slot.replaceChildren(renderBoard(board, examId));
+      const split = board.split;
+      if (split && split.state === "running") {
+        setStep(3, `${split.done}/${split.total}`);
+        boardTimer = setTimeout(follow, BOARD_POLL_MS);
+        return;
+      }
+      setStep(4);
+      onImported();
+      if (split && split.state === "failed") say(`Tách đề chưa xong: ${split.error}. Có thể bấm "Tách đề" trên màn hình sửa đề.`, "warn");
+    };
+    follow();
   }
-  function begin() {
+  function begin(firstStep) {
+    clearTimeout(boardTimer);
+    STEPS[0] = firstStep;
+    setStep(0);
     warnings.hidden = true;
     warnings.replaceChildren();
     ready.hidden = true;
@@ -166,7 +214,7 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
       say("File này rỗng. Hãy chọn một file video khác.", "error");
       return;
     }
-    begin();
+    begin("Tải lên");
     showBar(0);
     say(`Đang tải lên: 0% (0 / ${mb(file.size)} MB)`);
     const up = uploadVideo(file, {
@@ -175,6 +223,7 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
         say(`Đang tải lên: ${Math.floor((loaded / total) * 100)}% (${mb(loaded)} / ${mb(total)} MB)`);
       },
       onSent: () => {
+        setStep(2);
         showBar(null);
         cancelBtn.hidden = false;
         say("Đang kiểm tra video và tự đánh dấu mốc…");
@@ -212,7 +261,12 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
   root.addEventListener("drop", (e) => {
     e.preventDefault();
     const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (file) startUpload(file);
+    if (file) return startUpload(file);
+    const text = e.dataTransfer && (e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain"));
+    if (text && /^https?:\/\//.test(text.trim()) && !ytUnavailable()) {
+      urlInput.value = text.trim().split(/\s+/)[0];
+      startYoutube();
+    }
   });
 
   // ---- YouTube ----
@@ -224,7 +278,7 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
       urlInput.focus();
       return;
     }
-    begin();
+    begin("Tải về");
     showBar(null);
     say("Đang gửi yêu cầu…");
     const quality = best.checked ? "best" : "fast";
@@ -279,6 +333,7 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
         say(pct === null ? "Đang tải…" : `Đang tải ${pct}%${size}`);
         showBar(typeof job.progress === "number" ? job.progress : null);
       } else {
+        setStep({ merging: 0, checking: 1, marking: 2 }[job.state] ?? 0);
         say(JOB_LABELS[job.state] || "Đang xử lý…");
         showBar(null);
       }
@@ -302,7 +357,7 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
   function applyCapabilities() {
     const yt = (capabilities && capabilities.youtube) || { available: false };
     const off = !yt.available;
-    ytFieldset.classList.toggle("unavailable", off);
+    ytBox.classList.toggle("unavailable", off);
     for (const c of [urlInput, fast, best, cookies, ytButton]) c.disabled = off || busy;
     ytNote.hidden = !(off && yt.message);
     ytNote.textContent = yt.message || "";

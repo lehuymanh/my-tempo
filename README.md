@@ -36,7 +36,7 @@ nhập YouTube).
   ngầm và trình duyệt tự mở. Muốn tắt app thì đóng cửa sổ đó.
   - Bấm lối tắt lần nữa khi app đang chạy thì chỉ mở lại trình duyệt.
   - Nếu cổng 8765 bị chương trình khác chiếm, app tự chọn cổng khác.
-- **Chấm bằng Claude:** vào **Cài đặt** (hoặc thẻ cuối trang chủ), bấm **Kết nối Claude Desktop** trong
+- **Chấm bằng Claude:** vào **Cài đặt**, bấm **Kết nối Claude Desktop** trong
   thẻ "Chấm bằng Claude".
   - App tìm file cấu hình của Claude Desktop (mọi bản cài đã biết), sao lưu rồi thêm server
     `toeic-speaking`.
@@ -305,14 +305,16 @@ Theo SPEC 6.1. Schema: `src/toeic_grader/schemas/manifest.schema.json`. Một v�
 
 ### Thêm video đề (upload hoặc YouTube)
 
-Trang chủ → thẻ **Thêm đề video**:
+Trang chủ có khối **Thi tiếp** (đề chưa làm gần nhất, một nút Làm bài) và **Bài vừa làm**, rồi đến ô
+**Thêm đề video**: kéo thả file, bấm "Chọn file video", hoặc dán link YouTube vào cùng một ô. Thanh các
+bước cho biết đang ở đâu: Tải lên (hoặc Tải về) → Kiểm tra video → Đánh dấu mốc → Tách đề → Sẵn sàng.
 - **Từ máy tính:** chọn hoặc kéo thả file `.mp4`, `.m4v`, `.webm`, `.mov`, `.mkv` (tối đa
   `[import] max_upload_mb`, mặc định 4096 MB). File `.mov`/`.mkv` được đóng gói lại thành `.mp4` mà không
   chuyển mã, nên chỉ nhận khi là H.264 + AAC/MP3.
 - **Từ YouTube:** dán link một video (không nhận playlist hay kênh). "Nhanh" lấy bản 360p có sẵn hình và
   tiếng; "Nét" tải hình (tối đa 1080p) và tiếng riêng rồi ghép trên máy, lỗi thì tự quay về 360p. Video
-  giới hạn tuổi hoặc bị YouTube hỏi "không phải bot" thì chọn trình duyệt đã đăng nhập ở "Tùy chọn nâng
-  cao" (nên thử Firefox; Chrome/Edge trên Windows thường không đọc được cookie). Cookie chỉ đưa cho
+  giới hạn tuổi hoặc bị YouTube hỏi "không phải bot" thì chọn trình duyệt đã đăng nhập ở "Tùy chọn tải
+  YouTube" (nên thử Firefox; Chrome/Edge trên Windows thường không đọc được cookie). Cookie chỉ đưa cho
   yt-dlp, không được lưu hay ghi log. **Điều khoản YouTube không cho phép tải video về** nếu YouTube
   không cho phép rõ ràng hoặc chủ video không đồng ý; chỉ tải video bạn có quyền dùng, để luyện riêng.
 - yt-dlp hỏng theo YouTube vài tuần một lần. Tải lỗi thì cập nhật bằng
@@ -323,9 +325,16 @@ App kiểm tra video (có hình và tiếng, dài 10 giây đến `[import] max_
 được: H.264, VP9, AV1; HEVC bị từ chối vì app không chuyển mã), lưu vào `exams/<tên>/<tên>.mp4` kèm
 `source.json` (nguồn, ngày thêm, phiên bản công cụ), rồi **tự đánh dấu mốc** từ tiếng bíp (vài giây với
 video 20 phút):
-- Tìm đủ 11 câu và mốc hợp lệ: app tự lưu file mốc, thẻ hiện "Thi ngay", "Xem thử", "Kiểm tra mốc", kèm
+- Tìm đủ 11 câu và mốc hợp lệ: app tự lưu file mốc, thẻ hiện "Thi ngay", "Xem thử", "Xem & sửa đề", kèm
   danh sách câu có đồng hồ trong video khác chuẩn ETS và cách app căn chỉnh (ví dụ "Câu 11: video cho
-  chuẩn bị 30 s, app tự đếm thêm 15 s cho đủ 45 s").
+  chuẩn bị 30 s, app tự đếm thêm 15 s cho đủ 45 s"). Thi được ngay.
+- Sau đó app **tự tách đề chạy nền** (`[import] auto_split`, mặc định bật): chụp ảnh câu 3–4 và tài liệu
+  câu 8, chép lời câu hỏi, trả lời mẫu và đoạn văn câu 1–2 bằng Whisper (vài phút; chỉ ảnh hưởng chấm
+  nội dung, không chặn thi). App chỉ điền ô còn trống, không ghi đè chữ bạn đã sửa. Chữ do máy chép có
+  thể sai: hãy xem lại trên màn hình sửa đề.
+- **Bảng 11 ô** (trên thẻ thêm video và mục "Xem 11 câu" của mỗi đề ở trang chủ): xanh là ổn, vàng là
+  nên xem (kèm lý do như "chưa có chữ câu hỏi", "chưa có ảnh tranh"), đỏ là thiếu mốc, xanh dương là đang
+  tách. Bấm một ô để mở màn hình sửa đề đúng câu đó.
 - Thiếu câu: app mở màn hình đánh dấu với mốc gợi ý đã điền sẵn (chưa lưu); bạn chỉ đánh dấu tay các câu
   còn thiếu rồi bấm Lưu.
 - Không có tiếng bíp: mở màn hình đánh dấu trống như trước.

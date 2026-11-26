@@ -30,6 +30,7 @@ const q = (params) => new URLSearchParams(params).toString();
 export const api = {
   config: () => request("GET", "/api/config"),
   exams: () => request("GET", "/api/exams"),
+  examBoard: (id) => request("GET", `/api/exam/board?${q({ id })}`),
   exam: (id) => request("GET", `/api/exam?${q({ id })}`),
   mediaUrl: (id, name) => `/api/exam/media?${q({ id, name })}`,
   videoUrl: (id) => `/api/exam/video?${q({ id })}`,

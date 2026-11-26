@@ -160,6 +160,8 @@ def test_save_timing_for_video(client: TestClient, config: AppConfig):
     (vids / "de.mp4").write_bytes(b"fake")
     exam_id = "video:videos/de.mp4"
     assert client.get("/api/exam/timing", params={"id": exam_id}).json()["exists"] is False
+    board = client.get("/api/exam/board", params={"id": exam_id}).json()
+    assert board["has_marks"] is False and board["counts"]["missing"] == 11
 
     bad = standard_timing("de.mp4")
     bad["items"][0]["play"] = [[0.0, 1.5]]
@@ -174,6 +176,11 @@ def test_save_timing_for_video(client: TestClient, config: AppConfig):
     assert saved["video"] == "de.mp4"  # server pins the video name
     exams = {e["id"]: e for e in client.get("/api/exams").json()}
     assert exams[exam_id]["ready"] is True
+    # The status board: marks for all 11, content still to draft (no auto split here).
+    assert exams[exam_id]["counts"]["missing"] == 0 and exams[exam_id]["split"] is None
+    board = client.get("/api/exam/board", params={"id": exam_id}).json()
+    assert board["has_marks"] and [c["q"] for c in board["cells"]] == list(range(1, 12))
+    assert board["counts"]["missing"] == 0
 
     sid = client.post("/api/sessions", json={"exam_id": exam_id}).json()["session_id"]
     assert client.get(f"/api/sessions/{sid}").json()["mode"] == "video"

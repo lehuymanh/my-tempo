@@ -127,6 +127,8 @@ class ImportConfig(_Section):
     youtube_enabled: bool = True
     # Draft the marks from the video's beeps right after adding it; save when all 11 are found.
     auto_marks: bool = True
+    # After the marks are saved, draft pictures, questions and sample answers in the background.
+    auto_split: bool = True
 
 
 class AppConfig(_Section):

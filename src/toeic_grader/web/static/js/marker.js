@@ -574,6 +574,9 @@ async function main() {
   window.__markerReady = true;
   // Arriving from the import card with a partial draft: apply it straight away (nothing saved yet).
   if (new URLSearchParams(location.search).get("suggest") === "1" && !existing.exists) suggestMarks();
+  // A cell of the status board opens the marker on its question (?q=3).
+  const askedQ = Number(new URLSearchParams(location.search).get("q"));
+  if (Number.isInteger(askedQ) && askedQ >= 1 && askedQ <= 11) selectQ(askedQ);
 }
 
 main().catch((err) => message(err.message, "error"));

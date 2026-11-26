@@ -89,3 +89,6 @@ youtube_enabled = true
 # Tự đánh dấu mốc từ tiếng bíp ngay sau khi thêm video; tìm đủ 11 câu thì tự lưu file mốc.
 # false = luôn mở màn hình đánh dấu để làm tay.
 auto_marks = true
+# Đánh dấu xong thì tự tách đề chạy nền (ảnh câu 3-4, 8; chữ câu hỏi và trả lời mẫu bằng Whisper,
+# vài phút). Chỉ điền ô còn trống, không ghi đè. false = bấm "Tách đề" trên màn hình sửa đề.
+auto_split = true

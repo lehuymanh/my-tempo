@@ -670,12 +670,15 @@ class ImportJobs:
         enabled: bool = True,
         auto_marks: bool = True,
         ydl_factory: YdlFactory | None = None,
+        on_marked: Callable[[Path], object] | None = None,
     ) -> None:
+        """`on_marked(video)` runs after automatic marks were saved (starts the auto split)."""
         self.exams_dir = exams_dir
         self.max_minutes = max_minutes
         self.enabled = enabled
         self.auto_marks = auto_marks
         self.ydl_factory = ydl_factory
+        self.on_marked = on_marked
         self._jobs: dict[str, JobInfo] = {}
         self._lock = threading.Lock()
         self._queue: queue.Queue[str] = queue.Queue()
@@ -810,6 +813,8 @@ class ImportJobs:
             self._update(job, state="marking", message="Đang tự đánh dấu mốc từ tiếng bíp")
             try:
                 marks = auto_mark(done.video, title=done.title).as_dict()
+                if marks["status"] == "saved" and self.on_marked is not None:
+                    self.on_marked(done.video)
             except Exception as exc:  # a failed draft must not lose the imported video
                 log.warning("auto marks failed: %s", type(exc).__name__)
         self._update(

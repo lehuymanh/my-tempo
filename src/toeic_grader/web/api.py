@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import uuid
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
@@ -130,11 +131,18 @@ def public_config(request: Request) -> dict[str, Any]:
     }
 
 
+def _board(request: Request, video: Path) -> dict[str, Any]:
+    from toeic_grader.exams.auto_split import exam_board
+
+    return exam_board(video, request.app.state.auto_split.status(video))
+
+
 @router.get("/exams")
 def list_exams(request: Request) -> list[dict[str, Any]]:
     entries = registry.discover(_config(request).paths.resolved_exams_dir)
-    return [
-        {
+    out = []
+    for e in entries:
+        row: dict[str, Any] = {
             "id": e.id,
             "kind": e.kind,
             "title": e.title,
@@ -142,8 +150,19 @@ def list_exams(request: Request) -> list[dict[str, Any]]:
             "problems": list(e.problems),
             "video": e.video.name if e.video else None,
         }
-        for e in entries
-    ]
+        if e.kind == "video" and e.video is not None:
+            board = _board(request, e.video)
+            row["counts"] = board["counts"]
+            row["split"] = board["split"]
+        out.append(row)
+    return out
+
+
+@router.get("/exam/board")
+def exam_status_board(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    """Eleven status cells of a video exam (green ready, amber worth a look, red no marks)."""
+    entry = _video_entry(request, id)
+    return {"exam_id": entry.id, "title": entry.title, **_board(request, entry.video)}  # type: ignore[arg-type]
 
 
 @router.get("/exam")
@@ -653,6 +672,8 @@ async def upload_video(request: Request, filename: Annotated[str, Query()]) -> d
 
         try:
             marks = (await run_in_threadpool(auto_mark, result.video, title=result.title)).as_dict()
+            if marks["status"] == "saved":
+                request.app.state.auto_split.start(result.video)
         except Exception as exc:  # a failed draft must not lose the imported video
             log.warning("auto marks failed: %s", type(exc).__name__)
     return {

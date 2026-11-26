@@ -1,50 +1,129 @@
+// Home page = "what to do next" (PLAN_UI_REDESIGN §4.2): continue with the next exam, see the
+// last test, add a video, then the lists of exams and finished tests.
 import { api } from "./api.js";
-import { $, el, fmtDateTime, icon, toast } from "./ui.js";
-import { mountClaudeConnect } from "./claude-connect.js";
+import { boardChip, renderBoard } from "./board.js";
 import { mountVideoImport } from "./video-import.js";
+import { $, el, fmtDateTime, icon, toast } from "./ui.js";
 
 const KIND_LABELS = { pack: "Gói đề", video: "Video" };
+const POLL_MS = 3000;
 
-function link(href, label, cls = "button") {
-  return el("a", { class: cls, href }, label);
+function link(href, label, cls = "button", iconName = null) {
+  return el("a", { class: cls, href }, iconName ? icon(iconName, { size: 18 }) : null, label);
 }
 
-function examRow(e) {
-  const id = encodeURIComponent(e.id);
-  let actions;
-  if (e.kind === "pack") {
-    actions = e.ready ? [link(`/exam.html?exam=${id}`, "Làm bài", "button primary")] : [];
+const examUrl = (e) =>
+  `/${e.kind === "pack" ? "exam" : "video-exam"}.html?exam=${encodeURIComponent(e.id)}`;
+const sessionExam = (s, e) => s.test_id === e.id || `pack:${s.test_id}` === e.id;
+
+function sessionState(s) {
+  if (s.status === "graded") return el("span", { class: "chip ok" }, icon("circle-check", { size: 14 }), "Đã chấm");
+  if (s.completed_at) return el("span", { class: "chip ok" }, icon("circle-check", { size: 14 }), "Đã nộp");
+  return el("span", { class: "chip warn" }, `Đang làm ${s.recorded_count}/11`);
+}
+
+// ---- next steps ----
+
+function renderNext(exams, sessions) {
+  const ready = exams.filter((e) => e.ready);
+  const done = new Set(exams.filter((e) => sessions.some((s) => s.completed_at && sessionExam(s, e))).map((e) => e.id));
+  const next = ready.find((e) => !done.has(e.id)) || ready[0];
+  const last = sessions[0];
+  const blocks = [];
+  if (next) {
+    blocks.push(el("div", { class: "next-block" },
+      el("p", { class: "next-kicker" }, done.has(next.id) ? "Thi lại" : "Thi tiếp"),
+      el("p", { class: "next-title" }, next.title),
+      el("div", { class: "actions" }, link(examUrl(next), "Làm bài", "button primary", "play"))));
   } else {
-    const mark = link(`/marker.html?exam=${id}`, "Đánh dấu mốc");
-    actions = e.ready
-      ? [
-          link(`/video-exam.html?exam=${id}`, "Làm bài", "button primary"),
-          link(`/video-exam.html?exam=${id}&preview=1`, "Xem thử"),
-          mark,
-        ]
-      : [mark];
+    blocks.push(el("div", { class: "next-block" },
+      el("p", { class: "next-kicker" }, "Bắt đầu"),
+      el("p", { class: "next-title" }, "Thêm một video đề thi ở ô bên dưới; app tự đánh dấu mốc và tách đề.")));
   }
-  const status = e.ready ? null : el("span", { class: "chip warn" }, e.kind === "pack" ? "Đề lỗi" : "Chưa sẵn sàng");
-  const problems = e.problems.length
-    ? el("div", { class: e.ready ? "problems muted" : "problems warn" }, e.problems.slice(0, 3).join("; "))
+  if (last) {
+    const href = `/review.html?session=${encodeURIComponent(last.id)}`;
+    blocks.push(el("div", { class: "next-block" },
+      el("p", { class: "next-kicker" }, "Bài vừa làm"),
+      el("p", { class: "next-title" }, last.exam_title || last.test_id),
+      el("div", { class: "meta" }, sessionState(last), el("span", { class: "num muted small" }, fmtDateTime(last.created_at))),
+      el("div", { class: "actions" }, link(href, "Xem lại", "button"))));
+  }
+  $("#next").replaceChildren(...blocks);
+}
+
+// ---- exams ----
+
+function examRow(e, open) {
+  const id = encodeURIComponent(e.id);
+  const actions = [];
+  let chip;
+  let board = null;
+  if (e.kind === "pack") {
+    chip = e.ready
+      ? el("span", { class: "chip ok" }, icon("circle-check", { size: 14 }), "Sẵn sàng")
+      : el("span", { class: "chip warn" }, icon("circle-x", { size: 14 }), "Đề lỗi");
+    if (e.ready) actions.push(link(examUrl(e), "Làm bài", "button primary", "play"));
+  } else {
+    chip = boardChip(e.counts, e.split, e.ready);
+    const edit = link(`/marker.html?exam=${id}`, "Xem & sửa đề", e.ready ? "button" : "button primary", "pencil");
+    if (e.ready) {
+      actions.push(link(examUrl(e), "Làm bài", "button primary", "play"), edit,
+        link(`${examUrl(e)}&preview=1`, "Xem thử", "button quiet"));
+    } else {
+      actions.push(edit);
+    }
+    // The 11 cells, opened on demand (and kept open across refreshes).
+    board = el("details", { class: "exam-board", "data-exam": e.id },
+      el("summary", {}, "Xem 11 câu"),
+      el("div", { class: "board-slot" }, el("p", { class: "muted small" }, "Đang tải…")));
+    board.addEventListener("toggle", () => {
+      if (board.open) loadBoard(board, e.id);
+    });
+    if (open.has(e.id)) {
+      board.open = true;
+    }
+  }
+  const problems = e.problems.length && !e.ready
+    ? el("div", { class: "problems warn" }, e.problems.slice(0, 3).join("; "))
     : null;
   return el("li", {},
     el("div", { class: "what" },
       el("div", { class: "title" }, e.title),
-      el("div", { class: "meta" }, el("span", { class: "chip" }, KIND_LABELS[e.kind] || e.kind), status),
+      el("div", { class: "meta" }, chip, el("span", { class: "chip" }, KIND_LABELS[e.kind] || e.kind)),
       problems),
-    el("div", { class: "actions" }, ...actions));
+    el("div", { class: "actions" }, ...actions),
+    board);
 }
+
+async function loadBoard(details, examId) {
+  const slot = details.querySelector(".board-slot");
+  try {
+    slot.replaceChildren(renderBoard(await api.examBoard(examId), examId));
+  } catch (err) {
+    slot.replaceChildren(el("p", { class: "error small" }, err.message));
+  }
+}
+
+let pollTimer = null;
 
 async function renderExams() {
   const exams = await api.exams();
   if (!exams.length) {
     $("#exams").replaceChildren(el("p", { class: "empty" },
-      "Chưa có đề. Hãy thêm video ở thẻ \"Thêm đề video\" bên dưới. (Chép gói đề hoặc video vào thư mục đề rồi tải lại trang vẫn dùng được; xem đường dẫn bằng lệnh toeic-app config show.)"));
-    return;
+      "Chưa có đề. Thêm video ở ô \"Thêm đề video\" phía trên. (Chép gói đề hoặc video vào thư mục đề rồi tải lại trang cũng được; xem đường dẫn bằng lệnh toeic-app config show.)"));
+    return exams;
   }
-  $("#exams").replaceChildren(el("ul", { class: "list" }, exams.map(examRow)));
+  const open = new Set([...document.querySelectorAll("details.exam-board[open]")].map((d) => d.dataset.exam));
+  $("#exams").replaceChildren(el("ul", { class: "list" }, exams.map((e) => examRow(e, open))));
+  // Refresh while a background split is running, so the chip and the cells follow it.
+  clearTimeout(pollTimer);
+  if (exams.some((e) => e.split && e.split.state === "running")) {
+    pollTimer = setTimeout(() => refresh().catch(() => {}), POLL_MS);
+  }
+  return exams;
 }
+
+// ---- sessions ----
 
 function sessionRow(s) {
   // Delete with Undo: the row disappears at once and the recordings are removed only when the
@@ -71,16 +150,12 @@ function sessionRow(s) {
       });
     },
   }, icon("trash-2", { size: 18 }), "Xóa");
-  let state;
-  if (s.status === "graded") state = el("span", { class: "chip ok" }, "Đã chấm");
-  else if (s.completed_at) state = el("span", { class: "chip ok" }, "Đã nộp");
-  else state = el("span", { class: "chip warn" }, `Đang làm ${s.recorded_count}/11`);
   const href = `/review.html?session=${encodeURIComponent(s.id)}`;
   return el("li", {},
     el("div", { class: "what" },
       el("div", { class: "title" }, el("a", { href }, s.exam_title || s.test_id)),
       el("div", { class: "meta" },
-        state,
+        sessionState(s),
         el("span", { class: "num" }, fmtDateTime(s.created_at)),
         el("span", { class: "num", title: "Mã bài, dùng cho lệnh toeic-app session-info" }, `Mã ${s.id}`))),
     el("div", { class: "actions" }, link(href, "Xem lại"), del));
@@ -90,12 +165,23 @@ async function renderSessions() {
   const sessions = await api.sessions();
   if (!sessions.length) {
     $("#sessions").replaceChildren(el("p", { class: "empty" }, "Chưa có bài nào. Chọn một đề ở trên để bắt đầu."));
-    return;
+    return sessions;
   }
   $("#sessions").replaceChildren(el("ul", { class: "list" }, sessions.map(sessionRow)));
+  return sessions;
 }
 
-mountClaudeConnect($("#claude-connect"));
-mountVideoImport($("#video-import"), { onImported: () => renderExams().catch(() => {}) });
-renderExams().catch((e) => $("#exams").replaceChildren(el("p", { class: "error" }, e.message)));
+async function refresh() {
+  const [exams, sessions] = await Promise.all([
+    renderExams().catch((e) => {
+      $("#exams").replaceChildren(el("p", { class: "error" }, e.message));
+      return [];
+    }),
+    api.sessions().catch(() => []),
+  ]);
+  renderNext(exams, sessions);
+}
+
+mountVideoImport($("#video-import"), { onImported: () => refresh().catch(() => {}) });
+refresh().catch(() => {});
 renderSessions().catch((e) => $("#sessions").replaceChildren(el("p", { class: "error" }, e.message)));

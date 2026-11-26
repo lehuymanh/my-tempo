@@ -106,9 +106,18 @@ def test_marker_applies_a_draft_and_keeps_manual_text(live_server, page):
 
 
 def test_fully_marked_upload_offers_the_exam(live_server, page):
-    """When the server saved all 11 marks during the upload, the card offers the exam right away
-    and lists the countdowns the app will complete (no trip to the marker page)."""
+    """When the server saved all 11 marks during the upload, the card shows the 11-cell board,
+    offers the exam right away and lists the countdowns the app will complete (no trip to the
+    marker page). PLAN_UI_REDESIGN R3: add a video -> 11 cells -> "Thi ngay"."""
     import json
+
+    from helpers import standard_timing
+
+    # The exam the mocked upload "created": the board is read from the real API.
+    folder = live_server.config.paths.resolved_exams_dir / "de"
+    folder.mkdir(parents=True)
+    (folder / "de.mp4").write_bytes(b"fake")
+    (folder / "de.timing.json").write_text(json.dumps(standard_timing("de.mp4")), "utf-8")
 
     body = {
         "exam_id": "video:de/de.mp4",
@@ -143,6 +152,14 @@ def test_fully_marked_upload_offers_the_exam(live_server, page):
     ready.get_by_text("app tự đếm thêm 15 s").wait_for(timeout=15000)
     start = ready.get_by_role("link", name="Thi ngay")
     assert start.get_attribute("href") == "/video-exam.html?exam=video%3Ade%2Fde.mp4"
+    cells = ready.locator(".board-cells .cell")
+    cells.first.wait_for()
+    assert cells.count() == 11
+    # Text drafts are missing (no split ran), so content questions are flagged with a reason.
+    assert "chưa có chữ câu hỏi" in ready.locator(".board-notes").inner_text()
+    assert cells.nth(4).get_attribute("href") == "/marker.html?exam=video%3Ade%2Fde.mp4&q=5"
+    page.locator(".stepper li.current").get_by_text("Sẵn sàng").wait_for()
+    assert page.locator(".stepper li.done").count() == 4
     page.wait_for_timeout(500)
     assert "marker.html" not in page.url
     assert page.js_errors == []  # type: ignore[attr-defined]

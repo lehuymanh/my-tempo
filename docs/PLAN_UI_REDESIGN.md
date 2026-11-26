@@ -1,6 +1,6 @@
 # Kế hoạch thiết kế lại giao diện: tự động trước, sửa nhanh sau
 
-Trạng thái: **đã duyệt theo đề xuất A–F** (26/11/2026). R1, R2 xong.
+Trạng thái: **đã duyệt theo đề xuất A–F** (26/11/2026). R1, R2, R3 xong.
 
 ## 1. Mục tiêu
 
@@ -128,6 +128,10 @@ dùng logo, tên thương hiệu hay màu riêng của ETS hoặc của thầy/c
 | R3 | Trang chủ mới + ô thêm video gộp + tách đề tự chạy + bảng 11 ô | e2e: thêm video → bảng 11 ô → Thi ngay |
 | R4 | "Xem & sửa đề": trục thời gian, Đặt ở đây, ±0,5 s, Nghe thử câu, tự lưu + hoàn tác | e2e: sửa mốc bằng nút, hoàn tác, tải lại vẫn còn |
 | R5 | Xem lại bài gọn; rà soát truy cập (bàn phím, focus, màn 375 px), ảnh chụp trước/sau | e2e review; danh sách kiểm tra của skill |
+
+Ghi chú R3 (26/11): menu "⋯" với Đổi tên / Xóa đề chưa làm vì cần API mới (xóa đề là xóa video của bạn,
+nên phải có Hoàn tác thật trên server); mỗi đề hiện dùng nút Làm bài, Xem & sửa đề, Xem thử. Tên đề video
+mới vẫn lấy theo tiêu đề video lúc thêm (không đổi).
 
 ## 7. Tiêu chí nghiệm thu
 

@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from toeic_grader import __version__
 from toeic_grader.config import AppConfig
+from toeic_grader.exams.auto_split import AutoSplitter
 from toeic_grader.exams.importer import ImportJobs, YdlFactory, clean_incoming
 from toeic_grader.exams.split_exam import SplitJobs
 from toeic_grader.pipeline.evidence import Transcriber
@@ -52,14 +53,22 @@ def create_app(
     )
     exams_dir = config.paths.resolved_exams_dir
     clean_incoming(exams_dir)  # leftovers of an interrupted upload or download
+    app.state.splits = SplitJobs()
+    # Whisper comes from the analysis worker's engine, loaded on first use.
+    app.state.auto_split = AutoSplitter(
+        app.state.splits,
+        lambda audio: app.state.analysis.analyzer.transcribe(audio).text,
+        enabled=config.import_.auto_split,
+        low_priority=config.pipeline.low_priority,
+    )
     app.state.imports = ImportJobs(
         exams_dir,
         max_minutes=config.import_.max_minutes,
         enabled=config.import_.youtube_enabled,
         auto_marks=config.import_.auto_marks,
         ydl_factory=ydl_factory,
+        on_marked=app.state.auto_split.start,
     )
-    app.state.splits = SplitJobs()
     app.include_router(router)
     app.mount("/", StaticFiles(directory=static_dir(), html=True), name="static")
     app.add_middleware(LocalOnlyMiddleware, port=config.server.port)

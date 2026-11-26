@@ -9,12 +9,12 @@
 <header class="top"><a class="brand" href="/"><i data-icon="mic" data-size="22"></i>Luyện TOEIC Speaking</a><nav class="main-nav" aria-label="Trang chính"><a href="/" aria-current="page"><i data-icon="house"></i>Luyện thi</a><a href="/#exams"><i data-icon="list-video"></i>Đề thi</a><a href="/#sessions"><i data-icon="history"></i>Bài đã làm</a><a href="/settings.html"><i data-icon="settings"></i>Cài đặt</a></nav></header>
 <main>
   <h1 class="sr-only">Luyện TOEIC Speaking</h1>
-  <p class="page-note">Điểm do app đưa ra là ước tính luyện tập, chưa hiệu chỉnh, không phải điểm ETS.
-  Bản ghi âm chỉ lưu trên máy này.</p>
-  <section class="card"><h2>Đề thi</h2><div id="exams"><p class="empty">Đang tải…</p></div></section>
-  <section class="card"><h2>Bài đã làm</h2><div id="sessions"><p class="empty">Đang tải…</p></div></section>
+  <section class="next" id="next" aria-label="Việc tiếp theo"></section>
   <section class="card" id="video-import" aria-labelledby="vi-title"></section>
-  <section class="card" id="claude-connect" aria-labelledby="cc-title"></section>
+  <section class="card" aria-labelledby="exams-title"><h2 id="exams-title">Đề thi</h2><div id="exams"><p class="empty">Đang tải…</p></div></section>
+  <section class="card" aria-labelledby="sessions-title"><h2 id="sessions-title">Bài đã làm</h2><div id="sessions"><p class="empty">Đang tải…</p></div></section>
+  <p class="page-note">Điểm do app đưa ra là ước tính luyện tập, chưa hiệu chỉnh, không phải điểm ETS.
+  Bản ghi âm chỉ lưu trên máy này. Kết nối Claude để chấm: <a href="/settings.html">Cài đặt</a>.</p>
 </main>
 <script type="module" src="/js/home.js"></script>
 </body>

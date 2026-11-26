@@ -3,6 +3,18 @@
 ## Chưa phát hành
 
 ### Thay đổi
+- Thiết kế lại giao diện, bước R3: trang chủ mới và tách đề tự chạy (`docs/PLAN_UI_REDESIGN.md` §4.2–4.3):
+  - Trang chủ mở đầu bằng **Thi tiếp** (đề chưa làm, một nút Làm bài) và **Bài vừa làm**. Mỗi đề có chip
+    trạng thái (Sẵn sàng / Đang tách đề 3/12 / Cần xem N câu / Chưa có đủ mốc) và một nút chính. Thẻ
+    "Chấm bằng Claude" chuyển hẳn sang Cài đặt.
+  - Ô **Thêm đề video** gộp làm một: kéo thả file, chọn file hoặc dán (thả) link YouTube; thanh các bước
+    Tải lên → Kiểm tra → Đánh dấu mốc → Tách đề → Sẵn sàng.
+  - Đánh dấu mốc xong thì **tự tách đề chạy nền** (`exams/auto_split.py`, `[import] auto_split = true`):
+    ảnh câu 3–4 và 8, chữ câu hỏi, trả lời mẫu, đoạn văn câu 1–2 bằng Whisper; chỉ điền ô còn trống rồi
+    lưu vào file mốc (có kiểm tra hợp lệ). Không đổi định dạng file mốc.
+  - **Bảng 11 ô** (`GET /api/exam/board`, `board.js`): mỗi câu xanh / vàng kèm lý do / đỏ / đang tách;
+    bấm ô mở màn hình đánh dấu đúng câu (`marker.html?...&q=N`). `GET /api/exams` có thêm `counts` và
+    `split` cho đề video.
 - Thiết kế lại giao diện, bước R2: màn thi mô phỏng bài thi thật (`docs/PLAN_UI_REDESIGN.md` §4.5):
   - Khung toàn màn hình: thanh **Question N of 11**, đề ở giữa, ô **PREPARATION TIME / RESPONSE TIME**
     dạng `00:00:45` ở dưới; chấm đỏ khi đang ghi. Trạng thái tiếng Việt vẫn có cho trình đọc màn hình.
