@@ -57,6 +57,8 @@ TEXT_PAIRS = [
     ("color-danger", "color-danger-soft"),
     ("color-on-toast", "color-toast"),
     ("color-on-toast-action", "color-toast"),
+    ("color-on-exam-bar", "color-exam-bar"),
+    ("color-on-primary", "color-text"),  # exam clock label
 ]
 
 

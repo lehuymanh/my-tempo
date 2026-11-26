@@ -3,6 +3,18 @@
 ## Chưa phát hành
 
 ### Thay đổi
+- Thiết kế lại giao diện, bước R2: màn thi mô phỏng bài thi thật (`docs/PLAN_UI_REDESIGN.md` §4.5):
+  - Khung toàn màn hình: thanh **Question N of 11**, đề ở giữa, ô **PREPARATION TIME / RESPONSE TIME**
+    dạng `00:00:45` ở dưới; chấm đỏ khi đang ghi. Trạng thái tiếng Việt vẫn có cho trình đọc màn hình.
+  - Đề gói: màn **Directions** trước mỗi phần, đọc to, nêu đúng thời gian của đề; câu 5 đọc tình huống;
+    câu 8–10 không hiện chữ câu hỏi; màn "End of the Speaking Test".
+  - Đề video: ô đồng hồ của app phủ lên chỗ đồng hồ của video từ lúc đếm ngược đến hết phần trả lời, nên
+    phần app đếm bù (video ngắn hơn chuẩn) nhìn liền mạch.
+  - Màn bắt đầu tự kiểm tra mic 3 giây, nhớ kết quả trong ngày; bỏ việc chuyển sang trang kiểm tra mic.
+    Nút Thoát hỏi lại khi đang thi.
+- Sửa: khi phát một đoạn video, app gắn nhầm hàm theo dõi thời gian, nên hàm của đoạn trước vẫn chạy ở
+  các đoạn sau (đồng hồ có thể nhảy số) và cách dừng dự phòng khi trình duyệt không có
+  `requestVideoFrameCallback` không hoạt động.
 - Thiết kế lại giao diện, bước R1 (`docs/PLAN_UI_REDESIGN.md`, duyệt 26/11/2026):
   - Hệ token CSS (`--color-*`, `--space-*`, `--radius-*`, `--dur-*`): chàm cho hành động chính, xanh lá
     cho đã xong, hổ phách cho cần xem, đỏ cho lỗi và ghi âm. Mọi cặp chữ/nền đạt tương phản ≥ 4,5:1, có

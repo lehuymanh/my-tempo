@@ -81,7 +81,7 @@ def test_worklet_guard_opens_quickly_without_tone(live_server, page):
 
 def test_exam_sends_diagnostics_and_warns_when_hidden(live_server, page):
     short_pack(live_server.config.paths.resolved_exams_dir, resp_s=1.5)
-    page.goto(f"{live_server.url}/exam.html?exam=pack:short&noredirect=1&noredo=1")
+    page.goto(f"{live_server.url}/exam.html?exam=pack:short&noredirect=1&noredo=1&directions=0")
     page.wait_for_function("window.__examState === 'ready'", timeout=20_000)
     page.click("#start")
     page.wait_for_function("window.__phaseLog.some(e => e.phase === 'response')", timeout=60_000)

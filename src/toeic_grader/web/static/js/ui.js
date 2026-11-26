@@ -42,6 +42,19 @@ export function formatSeconds(s) {
   return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
+/** Clock of the exam screen, like the real test: 45 -> "00:00:45". */
+export function formatClock(s) {
+  const total = Math.max(0, Math.ceil(s));
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`;
+}
+
+/** Show `s` seconds in a timer element; `data-format="clock"` elements use the exam clock. */
+export function showTime(timerEl, s) {
+  if (!timerEl) return;
+  timerEl.textContent = timerEl.dataset.format === "clock" ? formatClock(s) : formatSeconds(s);
+}
+
 /** Number with a Vietnamese decimal comma, e.g. fmtNum(45, 1) -> "45,0". */
 export function fmtNum(value, digits = 1) {
   return Number(value).toLocaleString("vi-VN", {
@@ -97,7 +110,7 @@ export async function countdown(seconds, timerEl, signal, ticker = null) {
   const end = performance.now() + seconds * 1000;
   while (true) {
     const left = (end - performance.now()) / 1000;
-    if (timerEl) timerEl.textContent = formatSeconds(left);
+    showTime(timerEl, left);
     if (left <= 0) return;
     await nap(Math.min(200, left * 1000), signal, ticker);
   }
@@ -301,11 +314,39 @@ export function bindMicIndicator(recorder, indicator) {
   recorder.onMicChange(recorder.micOn);
 }
 
-export function requireMicCheck() {
+/* Microphone check. A pass is remembered for the browser session and for the rest of the day
+   (PLAN_UI_REDESIGN §4.5), so the start screen runs the 3-second check at most once a day. */
+
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+export function micCheckedRecently() {
   if (storageGet("micChecked") === "1") return true;
-  const next = encodeURIComponent(location.pathname + location.search);
-  location.replace(`/mic-check.html?next=${next}`);
-  return false;
+  try {
+    return window.localStorage.getItem("micCheckedOn") === today();
+  } catch {
+    return false;
+  }
+}
+
+export function markMicChecked() {
+  storageSet("micChecked", "1");
+  try {
+    window.localStorage.setItem("micCheckedOn", today());
+  } catch {
+    /* storage unavailable: the check simply runs again next time */
+  }
+}
+
+/** Judge a test recording; returns Vietnamese problems (empty when the mic is fine). */
+export function micProblems(stats) {
+  const problems = [];
+  if (stats.peak < 0.001) problems.push("Không thu được tín hiệu. Kiểm tra mic đã cắm và được chọn đúng.");
+  else if (stats.rmsDbfs < -45) problems.push("Tiếng quá nhỏ. Tăng âm lượng mic hoặc ngồi gần hơn.");
+  if (stats.clippedRatio > 0.01) problems.push("Tiếng bị rè (quá to). Giảm âm lượng mic hoặc ngồi xa hơn.");
+  return problems;
 }
 
 export const TASK_LABELS = {

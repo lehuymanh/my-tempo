@@ -53,7 +53,7 @@ def _check_mic_closed_outside_responses(log: list[dict]) -> None:
 
 def test_pack_exam_end_to_end(live_server, page):
     short_pack(live_server.config.paths.resolved_exams_dir, resp_s=RESP_S)
-    page.goto(f"{live_server.url}/exam.html?exam=pack:short&noredirect=1")
+    page.goto(f"{live_server.url}/exam.html?exam=pack:short&noredirect=1&directions=0")
     page.wait_for_function("window.__examState === 'ready'", timeout=20_000)
     page.click("#start")
     page.wait_for_function(

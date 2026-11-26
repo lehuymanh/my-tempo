@@ -5,13 +5,22 @@
 <title>Làm bài</title>
 <link rel="stylesheet" href="/css/app.css">
 </head>
-<body data-phase="idle">
-<header class="top"><a href="/">← Thoát</a><h1 id="title">Đang tải…</h1><span id="mic" role="status">Mic tắt</span></header>
-<main>
-  <div class="exam-bar"><span id="qnum"></span><span id="phase" aria-live="polite"></span><span id="timer" role="timer"></span></div>
-  <p id="note" aria-live="polite"></p>
-  <div id="content"></div>
-</main>
+<body class="exam-page" data-phase="idle">
+<div class="ets">
+  <header class="ets-bar">
+    <a class="ets-exit" href="/" id="exit"><i data-icon="log-out" data-size="18"></i>Thoát</a>
+    <h1 class="ets-title" id="qnum">TOEIC Speaking</h1>
+    <span id="mic" role="status">Mic tắt</span>
+  </header>
+  <main class="ets-body">
+    <p id="note" aria-live="polite"></p>
+    <div id="content"></div>
+  </main>
+  <footer class="ets-foot">
+    <div class="ets-clock" id="clock" hidden><div class="ets-clock-label" id="clock-label">PREPARATION TIME</div><div class="ets-clock-time" id="timer" role="timer" data-format="clock">00:00:00</div></div>
+  </footer>
+  <p id="phase" class="sr-only" aria-live="polite"></p>
+</div>
 <script type="module" src="/js/exam-runner.js"></script>
 </body>
 </html>

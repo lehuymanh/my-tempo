@@ -32,6 +32,8 @@
   --color-danger-soft: #fef2f2;
   --color-danger-border: #fecaca;
   --color-toast: #1e293b;
+  --color-exam-bar: #1e293b;
+  --color-on-exam-bar: #f8fafc;
   --color-on-toast: #f8fafc;
   --color-on-toast-action: #c7d2fe;
   /* spacing, shape, motion */
@@ -194,21 +196,41 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--col
 .list .problems { margin-top: 4px; font-size: 14px; }
 .empty { color: var(--color-text-muted); margin: 0; }
 
-/* exam screens */
-.exam-bar {
-  display: grid; grid-template-columns: 1fr auto auto; gap: 20px; align-items: center;
-  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
-  box-shadow: var(--shadow); padding: 14px 24px; margin-bottom: 16px;
-  transition: background-color 200ms ease-out, border-color 200ms ease-out;
+/* exam screens: the real test's layout (PLAN_UI_REDESIGN §4.5). A dark bar with
+   "Question N of 11", the prompt on white, and the PREPARATION / RESPONSE TIME clock below. */
+body.exam-page { background: var(--color-surface); }
+.ets { min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; }
+.ets-bar {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-4); min-height: 64px;
+  background: var(--color-exam-bar); color: var(--color-on-exam-bar);
 }
-#qnum { font-weight: 600; }
-#phase { font-size: 18px; font-weight: 650; }
-#timer { font: 700 44px/1 var(--mono); font-variant-numeric: tabular-nums; min-width: 128px; text-align: right; }
-body[data-phase="response"] .exam-bar { background: var(--color-danger-soft); border-color: var(--color-danger-border); }
-body[data-phase="response"] #phase, body[data-phase="response"] #timer { color: var(--color-danger); }
-body[data-phase="prep"] .exam-bar { background: var(--color-warning-soft); border-color: var(--color-warning-border); }
-body[data-phase="prep"] #phase, body[data-phase="prep"] #timer { color: var(--color-warning); }
-body[data-phase="timeup"] #phase { color: var(--color-text-muted); }
+.ets-title { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700; text-align: center; letter-spacing: 0.01em; }
+.ets-exit {
+  justify-self: start; display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target);
+  padding: 0 var(--space-3); border-radius: var(--radius-sm); color: var(--color-on-exam-bar);
+  text-decoration: none; font-size: 15px; opacity: 0.85;
+}
+.ets-exit:hover { color: var(--color-on-exam-bar); opacity: 1; background: rgba(248, 250, 252, 0.1); }
+.ets-bar #mic { justify-self: end; }
+.ets-body { width: 100%; max-width: 1100px; margin: 0 auto; padding: var(--space-6) var(--space-8) var(--space-4); }
+.ets-foot {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-8);
+}
+.ets-clock { border: 2px solid var(--color-text); text-align: center; min-width: 280px; background: var(--color-surface); }
+.ets-clock-label {
+  background: var(--color-text); color: var(--color-on-primary); font-size: 19px; font-weight: 700;
+  letter-spacing: 0.04em; padding: 4px var(--space-4);
+}
+.ets-clock-time {
+  font-size: 34px; font-weight: 650; line-height: 1.25; letter-spacing: 0.08em; padding: 2px var(--space-4);
+  font-variant-numeric: tabular-nums; color: var(--color-text);
+}
+body[data-phase="response"] .ets-clock-label::after {
+  content: ""; display: inline-block; width: 10px; height: 10px; margin-left: 10px; border-radius: 50%;
+  background: var(--color-danger-fill); vertical-align: 1px; animation: rec-pulse 1.2s ease-in-out infinite;
+}
 #mic {
   display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px;
   font-size: 14px; font-weight: 500; color: var(--color-text-muted); background: var(--color-surface-muted); white-space: nowrap;
@@ -217,25 +239,42 @@ body[data-phase="timeup"] #phase { color: var(--color-text-muted); }
 #mic.on { color: var(--color-on-primary); background: var(--color-danger); }
 #mic.on::before { background: var(--color-on-primary); animation: rec-pulse 1.2s ease-in-out infinite; }
 @keyframes rec-pulse { 50% { opacity: .35; } }
-#note { min-height: 1.5em; color: var(--color-text-muted); margin-bottom: 12px; }
-#content {
-  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
-  box-shadow: var(--shadow); padding: 28px 32px; min-height: 320px;
-}
-.passage, .question { font-size: 22px; line-height: 1.6; max-width: 62ch; margin: 0 auto 12px; }
-.context { color: var(--color-text-muted); max-width: 62ch; margin: 0 auto 16px; }
-.intro { max-width: 62ch; margin: 0 auto; }
-.intro ul { margin: 0 0 20px; padding-left: 20px; }
-.intro li { margin-bottom: 6px; }
-img.picture, img.doc { max-width: 100%; max-height: 60vh; display: block; margin: 0 auto; border-radius: var(--radius-sm); }
+#note { min-height: 1.5em; color: var(--color-text-muted); margin: 0 0 var(--space-3); font-size: 15px; }
+#content { min-height: 320px; }
+.passage, .question, .context { font-size: 23px; line-height: 1.6; max-width: 64ch; margin: 0 auto var(--space-4); }
+.question { font-weight: 500; }
+.directions { max-width: 64ch; margin: var(--space-8) auto 0; font-size: 21px; line-height: 1.6; }
+.directions h2 { font-size: 26px; text-align: center; margin-bottom: var(--space-4); }
+.directions strong { font-weight: 700; }
+img.picture, img.doc { max-width: 100%; max-height: 58vh; display: block; margin: 0 auto; }
+.doc-table { max-width: 760px; margin: 0 auto; font-size: 17px; }
 .doc-table th { width: 30%; }
-.video-wrap { position: relative; background: #000; border-radius: var(--radius-md); overflow: hidden; }
+.ets-intro { max-width: 62ch; margin: var(--space-6) auto 0; }
+.ets-intro ul { margin: 0 0 var(--space-5); padding-left: 20px; }
+.ets-intro li { margin-bottom: 6px; }
+.ets-intro .mic-line { color: var(--color-text-muted); }
+.ets-intro .meter { max-width: 360px; }
+.ets-end { text-align: center; margin-top: 12vh; }
+.ets-end-title { font-size: 28px; font-weight: 700; margin-bottom: var(--space-3); }
+.video-wrap { position: relative; background: #000; overflow: hidden; }
 .video-wrap video { width: 100%; max-height: 62vh; display: block; }
+.ets-video .video-wrap { background: var(--color-surface); }
+.ets-video .video-wrap video { max-height: calc(100vh - 190px); margin: 0 auto; }
+/* The app's own clock over a frozen video frame, where ETS-style videos print theirs. */
+.ets-clock.over-video {
+  position: absolute; min-width: 0; display: grid; grid-template-rows: 48% 52%; overflow: hidden;
+  border-width: max(1px, 0.035em); font-size: var(--clock-h, 40px);
+}
+.over-video .ets-clock-label, .over-video .ets-clock-time {
+  display: flex; align-items: center; justify-content: center; padding: 0; white-space: nowrap; overflow: hidden;
+}
+.over-video .ets-clock-label { font-size: 0.29em; letter-spacing: 0.01em; }
+.over-video .ets-clock-time { font-size: 0.4em; line-height: 1; letter-spacing: 0.06em; }
+.over-video[hidden] { display: none; }
 #text-panel {
   margin-top: 12px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
   padding: 16px 24px; font-size: 20px; line-height: 1.6;
 }
-.exam-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 
 /* mic check */
 .steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
@@ -315,11 +354,14 @@ audio { display: block; width: 100%; max-width: 420px; height: 40px; }
   }
   main { padding: 16px; }
   section.card { padding: 16px; }
-  .exam-bar { grid-template-columns: 1fr auto; padding: 12px 16px; gap: 4px 12px; }
-  #qnum { grid-column: 1 / -1; font-size: 14px; }
-  #timer { font-size: 36px; min-width: 0; }
-  #content { padding: 20px 16px; }
-  .passage, .question { font-size: 19px; }
+  .ets-bar { grid-template-columns: auto 1fr auto; min-height: 56px; padding: var(--space-1) var(--space-2); }
+  .ets-title { font-size: 19px; }
+  .ets-exit span, .ets-bar #mic { font-size: 13px; }
+  .ets-body { padding: var(--space-4); }
+  .ets-clock { min-width: 220px; }
+  .ets-clock-time { font-size: 28px; }
+  .passage, .question, .context { font-size: 19px; }
+  .directions { font-size: 18px; margin-top: var(--space-4); }
   .item { grid-template-columns: 1fr; }
   #qtabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .qtab { min-height: 44px; }

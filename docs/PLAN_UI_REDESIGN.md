@@ -1,6 +1,6 @@
 # Kế hoạch thiết kế lại giao diện: tự động trước, sửa nhanh sau
 
-Trạng thái: **đã duyệt theo đề xuất A–F** (26/11/2026). R1 xong.
+Trạng thái: **đã duyệt theo đề xuất A–F** (26/11/2026). R1, R2 xong.
 
 ## 1. Mục tiêu
 

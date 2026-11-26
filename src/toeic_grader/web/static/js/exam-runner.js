@@ -1,5 +1,8 @@
-// Test-pack exam: follows the official sequence of SPEC §3.
+// Test-pack exam: follows the official sequence of SPEC §3 on a screen laid out like the real
+// computer-based test (PLAN_UI_REDESIGN §4.5): a Directions screen before each part, read aloud,
+// then each question with its PREPARATION / RESPONSE TIME clock. Nothing to click once started.
 import { api } from "./api.js";
+import { endScreen, guardExit, startGate } from "./exam-shell.js";
 import { Recorder } from "./recorder.js";
 import { askRedo, examView, runResponse } from "./response.js";
 import {
@@ -10,7 +13,6 @@ import {
   examGuard,
   logPhase,
   playAudio,
-  requireMicCheck,
   speak,
   TASK_LABELS,
   waitForVoices,
@@ -34,6 +36,51 @@ function renderDocument(items) {
   return el("table", { class: "doc-table" }, rows);
 }
 
+const PART_TITLES = {
+  read_aloud: "Read a Text Aloud",
+  describe_picture: "Describe a Picture",
+  respond_questions: "Respond to Questions",
+  respond_info: "Respond to Questions Using Information Provided",
+  express_opinion: "Express an Opinion",
+};
+
+const secs = (n) => String(Number(n));
+
+/** Directions of one part, with the times this exam really uses (custom timing included). */
+export function directionsFor(task, items, readingS) {
+  const qs = items.map((i) => i.q);
+  const range = qs.length > 1 ? `Questions ${qs[0]}-${qs[qs.length - 1]}` : `Question ${qs[0]}`;
+  const [a, , c] = items;
+  let text;
+  if (task === "read_aloud") {
+    text = `In this part of the test, you will read aloud the text on the screen. You will have ${secs(a.prep_s)} seconds to prepare. Then you will have ${secs(a.resp_s)} seconds to read the text aloud.`;
+  } else if (task === "describe_picture") {
+    text = `In this part of the test, you will describe the picture on your screen in as much detail as you can. You will have ${secs(a.prep_s)} seconds to prepare your response. Then you will have ${secs(a.resp_s)} seconds to speak about the picture.`;
+  } else if (task === "respond_questions") {
+    text = `In this part of the test, you will answer three questions. You will have ${secs(a.prep_s)} seconds to prepare after you hear each question. You will have ${secs(a.resp_s)} seconds to respond to Questions ${qs[0]} and ${qs[1]}, and ${secs(c.resp_s)} seconds to respond to Question ${qs[2]}.`;
+  } else if (task === "respond_info") {
+    text = `In this part of the test, you will answer three questions based on the information provided. You will have ${secs(readingS)} seconds to read the information before the questions begin. You will have ${secs(a.prep_s)} seconds to prepare and ${secs(a.resp_s)} seconds to respond to Questions ${qs[0]} and ${qs[1]}. You will hear Question ${qs[2]} two times. You will have ${secs(c.prep_s)} seconds to prepare and ${secs(c.resp_s)} seconds to respond to Question ${qs[2]}.`;
+  } else {
+    text = `In this part of the test, you will give your opinion about a specific topic. Be sure to say as much as you can in the time allowed. You will have ${secs(a.prep_s)} seconds to prepare. Then you will have ${secs(a.resp_s)} seconds to speak.`;
+  }
+  return { title: `${range}: ${PART_TITLES[task]}`, text };
+}
+
+async function showDirections(task, items, readingS, recorder) {
+  const { title, text } = directionsFor(task, items, readingS);
+  view.setHeading("Directions");
+  view.setPhase("Hướng dẫn", "directions");
+  logPhase("directions", items[0].q, recorder, { task });
+  content.replaceChildren(
+    el("section", { class: "directions" },
+      el("h2", {}, title),
+      el("p", {}, el("strong", {}, "Directions: "), text)),
+  );
+  // Read aloud like the narrator of the real test; without an English voice the text stays on
+  // screen for about the time it takes to read it.
+  await speak(`${title}. Directions: ${text}`);
+}
+
 async function playQuestion(item, signal) {
   if (item.question_audio) return playAudio(api.mediaUrl(examId, item.question_audio), signal);
   if (item.question_text) {
@@ -47,7 +94,8 @@ async function playQuestion(item, signal) {
 }
 
 async function main() {
-  if (!examId || !requireMicCheck()) return;
+  if (!examId) return;
+  guardExit(() => window.__examState === "running");
   const [exam, cfg] = await Promise.all([api.exam(examId), api.config()]);
   const items = exam.data.items;
   const byQ = Object.fromEntries(items.map((i) => [i.q, i]));
@@ -55,7 +103,7 @@ async function main() {
   const readingS = exam.data.custom_timing && exam.data.info_reading_s !== undefined
     ? exam.data.info_reading_s
     : cfg.structure.info_reading_s;
-  $("#title").textContent = exam.title;
+  document.title = `${exam.title} · Làm bài`;
 
   const recorder = new Recorder();
   await recorder.init();
@@ -63,18 +111,18 @@ async function main() {
   window.__recorder = recorder;
 
   view.setPhase("Sẵn sàng", "idle");
-  content.replaceChildren(
-    el("div", { class: "intro" },
-      el("h2", {}, "Trước khi bắt đầu"),
-      el("ul", {},
-        el("li", {}, "Bài thi gồm 11 câu, chạy liên tục như thi thật; giữa các câu không cần bấm gì."),
-        el("li", {}, "Nghe tiếng bíp thì bắt đầu nói. Mic chỉ bật trong lúc trả lời."),
-        el("li", {}, "Như thi thật, những gì nói sau khi hết giờ không được tính."),
-        el("li", {}, "Đừng đóng hay tải lại trang khi đang thi.")),
-      el("button", { id: "start", class: "primary" }, "Bắt đầu")),
-  );
+  const gate = startGate(content, {
+    title: exam.title,
+    bullets: [
+      "Bài thi gồm 11 câu, chạy liên tục như thi thật; trước mỗi phần có màn hướng dẫn đọc to, giữa các câu không cần bấm gì.",
+      "Nghe tiếng bíp thì bắt đầu nói; đồng hồ chuyển sang RESPONSE TIME. Mic chỉ bật trong lúc trả lời.",
+      "Như thi thật, những gì nói sau khi hết giờ không được tính.",
+      "Đừng đóng hay tải lại trang khi đang thi.",
+    ],
+    recorder,
+  });
   window.__examState = "ready";
-  await new Promise((resolve) => $("#start").addEventListener("click", resolve, { once: true }));
+  await gate;
   await recorder.resume();
   await waitForVoices();
   const releaseGuard = examGuard(view, recorder);
@@ -84,6 +132,7 @@ async function main() {
   window.__sessionId = sessionId;
   const uploads = [];
 
+  const withDirections = params.get("directions") !== "0"; // tests turn the narration off
   const runQuestion = async (q, { skipReading = false } = {}) => {
     const item = byQ[q];
     view.setQuestion(q, TASK_LABELS[item.task]);
@@ -95,7 +144,14 @@ async function main() {
       content.append(el("img", { class: "picture", src: api.mediaUrl(examId, item.image), alt: "Tranh" }));
     } else if (item.task === "respond_questions") {
       const context = item.context || (byQ[5] && byQ[5].context) || "";
-      content.append(el("p", { class: "context" }, context), el("p", { class: "question" }, item.question_text));
+      content.append(el("p", { class: "context" }, context));
+      // The narrator reads the situation once, before the first of the three questions.
+      if (q === 5 && context && !item.intro_media && !skipReading) {
+        view.setPhase("Nghe tình huống", "prompt");
+        logPhase("context", q, recorder);
+        await speak(context);
+      }
+      content.append(el("p", { class: "question" }, item.question_text));
     } else if (item.task === "respond_info") {
       content.append(renderDocument([byQ[8], byQ[9], byQ[10]]));
       if (q === 8 && !skipReading) {
@@ -124,7 +180,13 @@ async function main() {
     return runResponse({ recorder, q, respS: item.resp_s, graceS, sessionId, view });
   };
 
+  let lastTask = null;
   for (let q = 1; q <= 11; q++) {
+    const task = byQ[q].task;
+    if (withDirections && task !== lastTask) {
+      await showDirections(task, items.filter((i) => i.task === task), readingS, recorder);
+    }
+    lastTask = task;
     let result = await runQuestion(q);
     // A damaged recording (audio stall, dropped frames) can be redone once or more.
     while (result.problem && params.get("noredo") !== "1") {
@@ -144,8 +206,9 @@ async function main() {
     );
   }
 
+  view.setHeading("TOEIC Speaking");
   view.setPhase("Đang lưu", "idle");
-  view.timer.textContent = "";
+  endScreen(content);
   const results = await Promise.allSettled(uploads);
   const failed = results.filter((r) => r.status === "rejected");
   if (failed.length) {

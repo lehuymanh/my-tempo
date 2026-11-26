@@ -2,7 +2,9 @@
 import { api } from "./api.js";
 import { beep } from "./beep.js";
 import { countCaptureGlitches, encodeWav, pageDiagnostics, TARGET_RATE } from "./recorder.js";
-import { formatSeconds, logPhase } from "./ui.js";
+import { logPhase, showTime } from "./ui.js";
+
+export { examView } from "./exam-shell.js";
 
 // Offer to redo a question when its recording looks damaged (PLAN_PHASE_2 §13.3.4).
 const MAX_SHORTFALL_S = 0.2;
@@ -25,7 +27,7 @@ export async function runResponse({ recorder, q, respS, graceS, sessionId, view,
   await beep(recorder.ctx);
   const beepEnd = performance.now();
   view.setPhase("Trả lời", "response");
-  view.timer.textContent = formatSeconds(respS);
+  showTime(view.timer, respS);
   let timeUp = false;
   const recording = recorder.recordWindow(respS + graceS, {
     signal,
@@ -33,11 +35,11 @@ export async function runResponse({ recorder, q, respS, graceS, sessionId, view,
     marks: [respS],
     onOpen: () => logPhase("response", q, recorder),
     onProgress: (recorded) => {
-      if (!timeUp) view.timer.textContent = formatSeconds(respS - recorded);
+      if (!timeUp) showTime(view.timer, respS - recorded);
     },
     onMark: () => {
       timeUp = true;
-      view.timer.textContent = formatSeconds(0);
+      showTime(view.timer, 0);
       if (graceS > 0) {
         view.setPhase("Hết giờ", "timeup");
         view.note(`Đang ghi thêm ${graceS} giây để kiểm tra nói quá giờ (phần này không được chấm).`);
@@ -111,30 +113,4 @@ async function uploadWithRetry(fn, attempts = 3) {
     }
   }
   throw lastErr;
-}
-
-/** Small view-model over the exam page's header elements. */
-export function examView() {
-  const phaseEl = document.getElementById("phase");
-  const timer = document.getElementById("timer");
-  const noteEl = document.getElementById("note");
-  const qEl = document.getElementById("qnum");
-  return {
-    timer,
-    setQuestion(q, label) {
-      qEl.textContent = `Câu ${q}/11 · ${label}`;
-    },
-    setPhase(text, kind) {
-      phaseEl.textContent = text;
-      document.body.dataset.phase = kind;
-    },
-    note(text) {
-      noteEl.textContent = text;
-      noteEl.classList.remove("warn-note");
-    },
-    warn(text) {
-      noteEl.textContent = text;
-      noteEl.classList.add("warn-note");
-    },
-  };
 }

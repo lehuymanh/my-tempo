@@ -1,5 +1,5 @@
 import { encodeWav, levelStats, Recorder } from "./recorder.js";
-import { $, el, fmtNum, storageSet } from "./ui.js";
+import { $, el, fmtNum, markMicChecked, micProblems } from "./ui.js";
 
 const params = new URLSearchParams(location.search);
 const next = params.get("next");
@@ -32,10 +32,7 @@ $("#record").addEventListener("click", async () => {
   window.__micCheck.state = "recording";
   const samples = await recorder.record(5);
   const stats = levelStats(samples);
-  const problems = [];
-  if (stats.peak < 0.001) problems.push("Không thu được tín hiệu. Kiểm tra mic đã cắm và được chọn đúng.");
-  else if (stats.rmsDbfs < -45) problems.push("Tiếng quá nhỏ. Tăng âm lượng mic hoặc ngồi gần hơn.");
-  if (stats.clippedRatio > 0.01) problems.push("Tiếng bị rè (quá to). Giảm âm lượng mic hoặc ngồi xa hơn.");
+  const problems = micProblems(stats);
   const playback = $("#playback");
   playback.src = URL.createObjectURL(encodeWav(samples));
   playback.hidden = false;
@@ -45,7 +42,7 @@ $("#record").addEventListener("click", async () => {
     window.__micCheck.state = "failed";
   } else {
     $("#result").replaceChildren(el("p", { class: "ok" }, `Mic ổn. ${summary} Nghe lại để chắc chắn tiếng rõ.`));
-    storageSet("micChecked", "1");
+    markMicChecked();
     window.__micCheck.state = "passed";
     if (next && next.startsWith("/")) {
       $("#next").href = next;

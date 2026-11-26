@@ -97,8 +97,18 @@ Muốn dán link YouTube để thêm video đề thì cài thêm nhóm tùy ch�
 Trong app, thanh trên cùng có **Luyện thi · Đề thi · Bài đã làm · Cài đặt**. Cài đặt gồm kiểm tra
 mic, thử độ ổn định ghi âm và kết nối Claude Desktop.
 
-1. **Kiểm tra mic** (bắt buộc trước lần thi đầu của mỗi phiên trình duyệt).
-2. **Làm bài**: 11 câu chạy liên tục theo đúng thời gian thi thật (SPEC mục 3).
+1. **Bắt đầu thi**: màn bắt đầu tự kiểm tra mic 3 giây khi hôm nay chưa kiểm tra (đạt thì vào thi luôn;
+   chưa đạt thì báo lý do và có nút kiểm tra lại). Trang **Cài đặt → Kiểm tra mic** vẫn có bản đầy đủ
+   (ghi thử 5 giây rồi nghe lại).
+2. **Làm bài**: màn thi trông như bài thi thật trên máy của ETS: thanh **Question N of 11**, đề ở giữa,
+   ô đồng hồ **PREPARATION TIME / RESPONSE TIME 00:00:45** ở dưới. 11 câu chạy liên tục theo đúng kết
+   cấu và thời gian chuẩn (SPEC mục 3; câu 11 chuẩn bị 45 s, trả lời 60 s), không cần bấm gì:
+   - Đề gói: trước mỗi phần (1–2, 3–4, 5–7, 8–10, 11) có màn **Directions** đọc to bằng giọng tiếng Anh
+     của máy. Câu 5 đọc tình huống trước câu hỏi. Câu 8–10 chỉ nghe câu hỏi, không hiện chữ (trừ khi
+     máy không có giọng tiếng Anh); câu 10 nghe hai lần. Hết bài hiện "End of the Speaking Test".
+   - Đề video: video tự có màn hướng dẫn. App phủ ô đồng hồ của mình lên chỗ video in đồng hồ (giữa,
+     phía dưới, như các video kiểu ETS) từ lúc đếm ngược, nên khi video cho ít giờ hơn chuẩn (ví dụ câu
+     11 chỉ 30 s) đồng hồ vẫn chạy liền đủ 45 s. Đề có "che đồng hồ" (timer mask) thì dùng vùng đó.
 3. **Xem lại**: nghe lại từng câu, xem transcript máy nghe được và vài chỉ số (thời gian bắt đầu nói,
    tốc độ nói, số lần ngừng dài, từ đệm, độ khớp đề ở câu 1–2, số thông tin đúng ở câu 8–10).
    Từ tô vàng là từ máy nghe không chắc (độ tin cậy dưới `[asr] low_conf_p`, mặc định 0,5), thường do
