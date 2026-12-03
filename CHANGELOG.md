@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 0.6.0 – Luyện Writing, chấm qua Claude API (03/12/2026)
 
 ### Thêm
 - **Luyện TOEIC Writing** (docs/PLAN_WRITING.md, bước W0–W7):

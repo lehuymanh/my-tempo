@@ -361,6 +361,9 @@ def import_check(python: Path) -> None:
     """Import every heavy module with a clean environment (no PATH, no venv)."""
     code = (
         "import faster_whisper, ctranslate2, av, librosa, numba, scipy, webrtcvad, yt_dlp, mcp;"
+        "import pypdf, anthropic, toeic_grader.grading.api_grader;"
+        # the API key lives in Windows Credential Manager; priority raises if win32ctypes is missing
+        "from keyring.backends.Windows import WinVaultKeyring; WinVaultKeyring.priority;"
         "import toeic_grader.web.server, toeic_grader.mcp_server.server;"
         "from toeic_grader.exams.importer import find_js_runtime; print('deno', find_js_runtime())"
     )
