@@ -86,6 +86,21 @@ def _score_errors(q: int, task: str, scores: list[Any]) -> list[str]:
     return errors
 
 
+def validate_writing_grade(q: int, task: str, max_score: int, grade: Any) -> list[str]:
+    """Problems with a TOEIC Writing grade for question `q` (PLAN_WRITING §3.4)."""
+    errors = _schema_errors("writing_grade.schema.json", grade)
+    if not isinstance(grade, dict):
+        return errors
+    if grade.get("q") != q:
+        errors.append(f"q: the grade says {grade.get('q')!r} but it was submitted for Q{q}")
+    if grade.get("task") != task:
+        errors.append(f"task: Q{q} is '{task}', not {grade.get('task')!r}")
+    score = grade.get("score")
+    if isinstance(score, int) and score > max_score:
+        errors.append(f"score: {score} is above the 0-{max_score} range for Q{q}")
+    return errors
+
+
 def validate_summary(summary: Any) -> list[str]:
     errors = _schema_errors("session_summary.schema.json", summary)
     if not isinstance(summary, dict):

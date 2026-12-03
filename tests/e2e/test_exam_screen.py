@@ -53,8 +53,15 @@ def test_pack_exam_follows_the_real_test_screens(live_server, page):
 
     # Part 1 starts with its Directions screen, read aloud, with the exam's real times.
     page.get_by_role("heading", name="Questions 1-2: Read a Text Aloud").wait_for()
-    assert page.inner_text("#qnum") == "Directions"
+    assert page.inner_text("#qnum") == "TOEIC Speaking"
     assert page.locator("#clock").is_hidden()
+    # Nothing in Vietnamese on the running exam screen: the mic pill is for screen readers only,
+    # and Esc opens the pause menu instead of a button on the screen.
+    assert page.locator("#mic").bounding_box()["width"] <= 1
+    page.keyboard.press("Escape")
+    page.get_by_role("dialog", name="Tạm dừng bài thi?").wait_for()
+    page.get_by_role("button", name="Tiếp tục thi").click()
+    assert page.locator("dialog").count() == 0
     assert "You will have 0.5 seconds to prepare" in page.inner_text(".directions")
 
     _phase_seen(page, "prep", 1)

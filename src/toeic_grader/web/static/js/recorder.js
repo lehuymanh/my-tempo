@@ -45,6 +45,19 @@ export function pageDiagnostics() {
   return { hiddenMs: hiddenMsNow(), longTaskMs: diag.longTaskMs, hiddenEvents: diag.hiddenEvents };
 }
 
+/** getUserMedia's failure as a Vietnamese message that says how to fix it (`err.mic` is true). */
+export function micError(err) {
+  const texts = {
+    NotAllowedError: "Trình duyệt đang chặn mic. Bấm biểu tượng ổ khóa cạnh địa chỉ trang, cho phép Micrô, rồi tải lại trang.",
+    SecurityError: "Trình duyệt đang chặn mic. Bấm biểu tượng ổ khóa cạnh địa chỉ trang, cho phép Micrô, rồi tải lại trang.",
+    NotFoundError: "Không tìm thấy mic. Cắm mic, hoặc chọn đúng mic trong Cài đặt âm thanh của Windows, rồi tải lại trang.",
+    NotReadableError: "Mic đang bị ứng dụng khác dùng (Zoom, Teams…). Tắt ứng dụng đó rồi tải lại trang.",
+  };
+  const out = new Error(texts[err && err.name] || `Không mở được mic (${(err && err.name) || err}).`);
+  out.mic = true;
+  return out;
+}
+
 export class Recorder {
   constructor({ mode = preferredCaptureMode() } = {}) {
     this.mode = mode;
@@ -61,15 +74,19 @@ export class Recorder {
   }
 
   async init() {
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        channelCount: 1,
-        // SPEC 7.1: no processing on the signal used for pronunciation and pitch measures.
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false,
-      },
-    });
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          // SPEC 7.1: no processing on the signal used for pronunciation and pitch measures.
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
+      });
+    } catch (err) {
+      throw micError(err);
+    }
     this.track = this.stream.getAudioTracks()[0];
     if (this.mode === "native") {
       this.ctx = new AudioContext();
@@ -377,7 +394,26 @@ export function levelStats(samples) {
   const rms = Math.sqrt(sum / Math.max(1, samples.length));
   return {
     rmsDbfs: rms > 0 ? 20 * Math.log10(rms) : -120,
+    speechDbfs: speechLevelDbfs(samples),
     peak,
     clippedRatio: clipped / Math.max(1, samples.length),
   };
+}
+
+/**
+ * Level of the voiced part only (null when nothing was said): 20 ms frames more than 10 dB above
+ * the quietest fifth of the recording, as the analysis's speech_level_dbfs uses VAD frames.
+ */
+export function speechLevelDbfs(samples, frame = 320) {
+  const power = [];
+  for (let i = 0; i + frame <= samples.length; i += frame) {
+    let e = 0;
+    for (let j = i; j < i + frame; j++) e += samples[j] * samples[j];
+    power.push(e / frame);
+  }
+  if (!power.length) return null;
+  const floor = [...power].sort((a, b) => a - b)[Math.floor(power.length * 0.2)];
+  const voiced = power.filter((p) => p > floor * 10 && p > 1e-7); // +10 dB, above -70 dBFS
+  if (!voiced.length) return null;
+  return 10 * Math.log10(voiced.reduce((a, b) => a + b, 0) / voiced.length);
 }

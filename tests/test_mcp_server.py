@@ -33,6 +33,15 @@ VIDEO_TOOLS = {
     "suggest_video_marks": True,
     "save_video_marks": False,
 }
+WRITING_TOOLS = {
+    "list_writing_sessions": True,
+    "get_writing_test": True,
+    "submit_writing_grade": False,
+    "submit_writing_summary": False,
+    "list_writing_exams": True,
+    "get_writing_sources": True,
+    "save_writing_exam": False,
+}
 EVIDENCE_JSON_LIMIT = 20_000  # characters (~5-6k tokens), leaving room for images
 
 
@@ -58,8 +67,8 @@ def _text(result) -> str:
 async def test_tools_are_declared_with_hints_and_schemas(config):
     async with Client(build_server(config)) as client:
         tools = {t.name: t for t in (await client.list_tools()).tools}
-    assert set(tools) == set(GRADING_TOOLS) | set(VIDEO_TOOLS)
-    for name, read_only in (GRADING_TOOLS | VIDEO_TOOLS).items():
+    assert set(tools) == set(GRADING_TOOLS) | set(VIDEO_TOOLS) | set(WRITING_TOOLS)
+    for name, read_only in (GRADING_TOOLS | VIDEO_TOOLS | WRITING_TOOLS).items():
         tool = tools[name]
         assert tool.description, name
         assert tool.annotations.read_only_hint is read_only, name
@@ -157,7 +166,7 @@ async def test_item_evidence_is_compact_and_has_images(config, session_id):
 async def test_grade_session_prompt(config, session_id):
     async with Client(build_server(config)) as client:
         prompts = {p.name for p in (await client.list_prompts()).prompts}
-        assert prompts == {"grade_session"}
+        assert prompts == {"grade_session", "grade_writing"}
         got = await client.get_prompt("grade_session", {"session_id": session_id})
         text = got.messages[0].content.text
     assert "You cannot hear audio" in text
@@ -264,3 +273,114 @@ async def test_video_frame_without_marks(config):
             "get_video_frame", {"exam_id": "video:raw/raw.webm", "q": 1, "at_s": 1.0}
         )
         assert not frame.is_error, _text(frame)
+
+
+async def test_writing_grading_flow(config):
+    """PLAN_WRITING W3: Claude reads a submitted Writing test (with the pictures) and grades it."""
+    import shutil
+    from importlib import resources
+
+    from toeic_grader.exams import registry
+    from toeic_grader.writing_sessions import WritingStore
+
+    sample = Path(str(resources.files("toeic_grader") / "sample_exams" / "writing-001"))
+    shutil.copytree(sample, config.paths.resolved_exams_dir / "writing-001")
+    entry = registry.find(config.paths.resolved_exams_dir, "writing:writing-001")
+    store = WritingStore(config)
+    sid = store.create(entry, registry.load(entry))
+    store.save_answer(sid, 1, "A man reads on a bench.", 30)
+    async with Client(build_server(config)) as client:
+        test = await client.call_tool("get_writing_test", {"session_id": sid})
+        data = test.structured_content
+        assert data["submitted"] is False and "submit" in data["next_step"]
+        early = await client.call_tool(
+            "submit_writing_grade", {"session_id": sid, "q": 1, "grade": {}}
+        )
+        assert early.is_error
+        store.finish(sid)
+
+        test = await client.call_tool("get_writing_test", {"session_id": sid})
+        data = test.structured_content
+        assert [i["q"] for i in data["items"]] == list(range(1, 9))
+        given = data["items"][0]["measured"]["given_words"][0]
+        assert given == {"word": "bench", "used_as": "bench"}
+        assert data["items"][7]["max_score"] == 5 and "question" in data["items"][7]["prompt"]
+        assert data["images"] == [f"Q{q} picture" for q in range(1, 6)]
+        assert sum(c.type == "image" for c in test.content) == 5
+
+        rubric = await client.call_tool("get_rubric", {"task": "respond_email"})
+        rubric = rubric.structured_content
+        assert rubric["questions"] == [6, 7] and rubric["max_score"] == 4
+
+        def grade(q: int, score: int) -> dict:
+            task = "write_sentence" if q <= 5 else "respond_email" if q <= 7 else "opinion_essay"
+            return {
+                "q": q, "task": task, "score": score, "rationale": "r", "confidence": "high",
+                "limitations": [], "corrected_en": None, "sample_en": "Sample.",
+                "feedback_vi": {"strengths": [], "issues": [], "practice": []},
+            }
+
+        bad = await client.call_tool(
+            "submit_writing_grade", {"session_id": sid, "q": 6, "grade": grade(6, 5)}
+        )
+        assert bad.is_error and "above the 0-4 range" in _text(bad)
+        for q in range(1, 9):
+            res = await client.call_tool(
+                "submit_writing_grade", {"session_id": sid, "q": q, "grade": grade(q, 2)}
+            )
+            assert not res.is_error, _text(res)
+        summary = await client.call_tool(
+            "submit_writing_summary",
+            {"session_id": sid, "summary": valid_summary() | {"items_needing_human_review": []}},
+        )
+        out = summary.structured_content
+        assert out["raw_total"] == 16 and out["raw_max"] == 28 and "0–200" in out["score_text"]
+        listed = (await client.call_tool("list_writing_sessions", {})).structured_content
+        assert listed["sessions"][0]["graded"] is True
+        got = await client.get_prompt("grade_writing", {"session_id": sid})
+        assert "submit_writing_grade" in got.messages[0].content.text
+
+
+async def test_claude_fills_an_imported_writing_draft(config):
+    """PLAN_WRITING W4: Claude reads the imported files and saves the eight questions."""
+    import json as _json
+    from importlib import resources
+
+    from test_writing_import import TEXT, make_docx
+    from toeic_grader.exams.writing_import import import_files
+
+    png = (Path(str(resources.files("toeic_grader") / "sample_exams" / "writing-001"))
+           / "q1_bench.png").read_bytes()
+    name, report = import_files(
+        config.paths.resolved_exams_dir, [("de.docx", make_docx([*TEXT, png]))], "Đề nhập"
+    )
+    assert not report.ok
+    exam_id = f"writing:{name}"
+    async with Client(build_server(config)) as client:
+        listed = (await client.call_tool("list_writing_exams", {})).structured_content
+        row = next(e for e in listed["exams"] if e["exam_id"] == exam_id)
+        assert row["ready"] is False and row["has_sources"] is True
+
+        src = await client.call_tool("get_writing_sources", {"exam_id": exam_id})
+        data = src.structured_content
+        assert data["images"] == ["sources/img-01.png"] and data["problems"]
+        assert sum(c.type == "image" for c in src.content) == 1
+        items = data["draft"]["items"]
+        for q in range(1, 6):
+            items[q - 1]["image"] = {"source": "sources/img-01.png", "crop": [0, 0, 0.5, 0.5]}
+        saved = await client.call_tool(
+            "save_writing_exam", {"exam_id": exam_id, "title": "Đề nhập", "items": items}
+        )
+        out = saved.structured_content
+        assert out["ready"] is True, out["problems"]
+        assert out["pictures"] == {f"Q{q}": f"q{q}.png" for q in range(1, 6)}
+        pack_file = config.paths.resolved_exams_dir / name / "writing.json"
+        pack = _json.loads(pack_file.read_text("utf-8"))
+        assert pack["items"][0]["image"] == "q1.png" and pack["source"] == "de.docx"
+
+        bad = await client.call_tool(
+            "save_writing_exam",
+            {"exam_id": exam_id, "title": "x",
+             "items": [{"q": 1, "image": {"source": "../x.png", "crop": [0, 0, 1, 1]}}]},
+        )
+        assert bad.is_error and "Nothing saved" in _text(bad)

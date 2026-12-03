@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -22,10 +23,14 @@ from toeic_grader.exams.common import ExamError, ValidationReport
 from toeic_grader.exams.manifest import TestPack
 from toeic_grader.exams.timing import VideoExam, timing_path_for, validate_timing_data
 from toeic_grader.exams.timings import as_public_dict
+from toeic_grader.exams.writing import WritingPack
+from toeic_grader.grading import api_grader
+from toeic_grader.grading.api_grader import ApiGrader, ApiGradingError
 from toeic_grader.launcher import APP_ID
 from toeic_grader.paths import db_path
 from toeic_grader.pipeline.runner import AnalysisQueue
 from toeic_grader.sessions import SessionError, SessionNotFound, SessionStore
+from toeic_grader.writing_sessions import MAX_ANSWER_CHARS, WritingStore
 
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # 60 s of 16 kHz 16-bit mono is ~1.9 MB
 
@@ -43,6 +48,11 @@ def _store(request: Request) -> SessionStore:
     return store
 
 
+def _writing(request: Request) -> WritingStore:
+    writing: WritingStore = request.app.state.writing
+    return writing
+
+
 def _analysis(request: Request) -> AnalysisQueue:
     analysis: AnalysisQueue = request.app.state.analysis
     return analysis
@@ -55,7 +65,7 @@ def _entry(request: Request, exam_id: str) -> registry.ExamEntry:
         raise HTTPException(404, "Không tìm thấy đề") from exc
 
 
-def _loaded(entry: registry.ExamEntry) -> TestPack | VideoExam:
+def _loaded(entry: registry.ExamEntry) -> TestPack | VideoExam | WritingPack:
     try:
         return registry.load(entry)
     except ExamError as exc:
@@ -153,7 +163,7 @@ def list_exams(request: Request) -> list[dict[str, Any]]:
             "video": e.video.name if e.video else None,
             "builtin": manage.is_builtin(e),
             # Videos keep their title in the timing file, so they need marks first.
-            "renamable": e.kind == "pack"
+            "renamable": e.kind in ("pack", "writing")
             or (e.video is not None and timing_path_for(e.video).is_file()),
         }
         if e.kind == "video" and e.video is not None:
@@ -227,7 +237,7 @@ def exam_media(
 ) -> FileResponse:
     entry = _entry(request, id)
     exam = _loaded(entry)
-    if not isinstance(exam, TestPack):
+    if not isinstance(exam, TestPack | WritingPack):
         raise HTTPException(404, "Không có media")
     path = exam.media_path(name)
     if path is None or not path.is_file():
@@ -241,6 +251,23 @@ def exam_video(request: Request, id: Annotated[str, Query()]) -> FileResponse:
     if entry.video is None or not entry.video.is_file():
         raise HTTPException(404, "Không tìm thấy video")
     return FileResponse(entry.video)
+
+
+@router.get("/exam/loudness")
+def exam_loudness(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    """Speech level of a video exam's prompts, so the exam page plays every video equally loud.
+
+    A sync endpoint (decoding a few minutes of sound takes a second or two): FastAPI runs it in
+    a worker thread."""
+    from toeic_grader.exams.video_tools import prompt_level_dbfs
+
+    entry = _video_entry(request, id)
+    exam = _loaded(entry)
+    try:
+        level = prompt_level_dbfs(entry.video, exam.data.get("items") or [])  # type: ignore[arg-type]
+    except ExamError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"prompt_dbfs": level}
 
 
 @router.get("/exam/timing")
@@ -295,7 +322,7 @@ def _video_entry(request: Request, exam_id: str) -> registry.ExamEntry:
 async def save_frame(
     request: Request, id: Annotated[str, Query()], q: Annotated[int, Query()]
 ) -> dict[str, str]:
-    from toeic_grader.exams.video_tools import MAX_FRAME_BYTES, save_frame
+    from toeic_grader.exams.video_tools import MAX_FRAME_BYTES, assets_dir, save_frame
 
     entry = _video_entry(request, id)
     body = await request.body()
@@ -305,17 +332,24 @@ async def save_frame(
         rel = save_frame(entry.video, q, body)  # type: ignore[arg-type]
     except ExamError as exc:
         raise HTTPException(400, str(exc)) from exc
+    # A frame picked by hand replaces an automatic crop, so its uncropped copy goes too.
+    (assets_dir(entry.video) / f"q{q}_full.png").unlink(missing_ok=True)  # type: ignore[arg-type]
     return {"image": rel}
 
 
 @router.get("/exam/frame")
 def get_frame(
-    request: Request, id: Annotated[str, Query()], q: Annotated[int, Query()]
+    request: Request,
+    id: Annotated[str, Query()],
+    q: Annotated[int, Query()],
+    full: Annotated[bool, Query()] = False,
 ) -> FileResponse:
+    """The question's picture; `full=1` the uncropped frame kept next to an automatic crop."""
     from toeic_grader.exams.video_tools import assets_dir
 
     entry = _video_entry(request, id)
-    path = assets_dir(entry.video) / f"q{q}.png"  # type: ignore[arg-type]
+    name = f"q{q}_full.png" if full else f"q{q}.png"
+    path = assets_dir(entry.video) / name  # type: ignore[arg-type]
     if not path.is_file():
         raise HTTPException(404, "Chưa chụp ảnh")
     return FileResponse(path, media_type="image/png")
@@ -403,16 +437,13 @@ def suggest_video_marks(request: Request, id: Annotated[str, Query()]) -> dict[s
 
     A sync endpoint: decoding a 20-minute soundtrack takes seconds, so it runs in a worker thread.
     """
-    from toeic_grader.exams.auto_marks import suggest_marks
-    from toeic_grader.exams.video_tools import extract_audio
+    from toeic_grader.exams.auto_apply import suggest_for_video
 
     entry = _video_entry(request, id)
     try:
-        # The whole soundtrack (decoding stops at the end of the stream).
-        audio = extract_audio(entry.video, 0.0, float("inf"))  # type: ignore[arg-type]
+        return suggest_for_video(entry.video).as_dict()  # type: ignore[arg-type]
     except ExamError as exc:
         raise HTTPException(400, str(exc)) from exc
-    return suggest_marks(audio).as_dict()
 
 
 # --- sessions ---------------------------------------------------------------------------
@@ -431,6 +462,8 @@ async def create_session(request: Request) -> dict[str, str]:
         raise HTTPException(400, "thiếu exam_id")
     entry = _entry(request, exam_id)
     exam = _loaded(entry)
+    if isinstance(exam, WritingPack):
+        raise HTTPException(400, "Đề Writing tạo bài qua /api/writing/sessions")
     return {"session_id": _store(request).create(entry, exam)}
 
 
@@ -577,6 +610,7 @@ def _evidence_summary(ev: dict[str, Any], default_low_conf_p: float) -> dict[str
         "response_latency_s": ev.get("timing", {}).get("response_latency_s"),
         "used_ratio": ev.get("timing", {}).get("used_ratio"),
         "speech_rate_wpm": flu.get("speech_rate_wpm"),
+        "speech_level_dbfs": (ev.get("signal") or {}).get("speech_level_dbfs"),
         "pause_count": flu.get("pause_count"),
         "long_pause_count": flu.get("long_pause_count"),
         "filled_pauses": flu.get("filled_pause_count_lower_bound"),
@@ -841,6 +875,7 @@ class YoutubeImportBody(BaseModel):
     url: str = Field(min_length=1, max_length=2000)
     quality: Literal["fast", "best"] = "fast"
     cookies_from_browser: Literal["firefox", "edge", "chrome"] | None = None
+    writing: bool = False  # a TOEIC Writing video: make a Writing draft of its screens (W7)
 
 
 @router.post("/videos/import-youtube")
@@ -854,7 +889,9 @@ def import_youtube(request: Request, body: YoutubeImportBody) -> dict[str, str]:
     if not status.available:
         raise HTTPException(503, status.message or "Nhập từ YouTube chưa dùng được")
     try:
-        job_id = jobs.submit(body.url, body.quality, body.cookies_from_browser)
+        job_id = jobs.submit(
+            body.url, body.quality, body.cookies_from_browser, writing=body.writing
+        )
     except importer.ImportRejected as exc:
         raise HTTPException(400, str(exc)) from exc
     return {"job_id": job_id}
@@ -874,3 +911,254 @@ def cancel_video_job(request: Request, job_id: str) -> dict[str, bool]:
     if cancelled is None:
         raise HTTPException(404, "Không tìm thấy tác vụ")
     return {"cancelled": cancelled}
+
+
+# --- TOEIC Writing sessions (docs/PLAN_WRITING.md W1) ------------------------------------------
+
+
+class WritingStart(BaseModel):
+    exam_id: str = Field(min_length=1, max_length=300)
+
+
+class WritingAnswer(BaseModel):
+    # Limits come from the store: a longer body is refused before it reaches the database.
+    answer: str = Field(max_length=MAX_ANSWER_CHARS)
+    active_s: float = Field(ge=0, le=4 * 3600)
+
+
+@router.post("/writing/sessions")
+def create_writing_session(request: Request, body: WritingStart) -> dict[str, str]:
+    entry = _entry(request, body.exam_id)
+    exam = _loaded(entry)
+    if not isinstance(exam, WritingPack):
+        raise HTTPException(400, "Đề này không phải đề Writing")
+    return {"session_id": _writing(request).create(entry, exam)}
+
+
+@router.get("/writing/sessions")
+def list_writing_sessions(request: Request) -> list[dict[str, Any]]:
+    return _writing(request).list()
+
+
+@router.get("/writing/sessions/{session_id}")
+def get_writing_session(request: Request, session_id: str) -> dict[str, Any]:
+    try:
+        return _writing(request).get(session_id)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy bài") from exc
+
+
+@router.put("/writing/sessions/{session_id}/answers/{q}")
+def save_writing_answer(
+    request: Request, session_id: str, q: int, body: WritingAnswer
+) -> dict[str, str]:
+    try:
+        saved_at = _writing(request).save_answer(session_id, q, body.answer, body.active_s)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy bài") from exc
+    except SessionError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"saved_at": saved_at}
+
+
+@router.post("/writing/sessions/{session_id}/finish")
+def finish_writing_session(request: Request, session_id: str) -> dict[str, bool]:
+    try:
+        _writing(request).finish(session_id)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy bài") from exc
+    return {"finished": True}
+
+
+@router.get("/writing/sessions/{session_id}/media/{name}")
+def writing_media(request: Request, session_id: str, name: str) -> FileResponse:
+    try:
+        return FileResponse(_writing(request).media_path(session_id, name))
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy ảnh") from exc
+
+
+@router.delete("/writing/sessions/{session_id}")
+def delete_writing_session(request: Request, session_id: str) -> dict[str, bool]:
+    try:
+        _writing(request).delete(session_id)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy bài") from exc
+    return {"deleted": True}
+
+
+# --- adding and editing Writing tests (docs/PLAN_WRITING.md W4-W5) ----------------------------
+
+
+def _writing_folder(request: Request, exam_id: str) -> Path:
+    entry = _entry(request, exam_id)
+    if entry.kind != "writing":
+        raise HTTPException(404, "Đề này không phải đề Writing")
+    return entry.folder
+
+
+@router.post("/writing/import")
+async def import_writing(
+    request: Request,
+    files: Annotated[list[UploadFile], File()],
+    title: Annotated[str | None, Form(max_length=200)] = None,
+) -> dict[str, Any]:
+    """Word, PDF or pictures -> a draft Writing pack; the edit screen completes it."""
+    from toeic_grader.exams import writing_import
+
+    if len(files) > writing_import.MAX_FILES:
+        raise HTTPException(400, f"Tối đa {writing_import.MAX_FILES} file mỗi lần")
+    payload = [
+        (f.filename or "file", await f.read(writing_import.MAX_FILE_BYTES + 1)) for f in files
+    ]
+    exams_dir = _config(request).paths.resolved_exams_dir
+    try:
+        name, report = await run_in_threadpool(
+            writing_import.import_files, exams_dir, payload, title
+        )
+    except ExamError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"exam_id": f"writing:{name}", "ok": report.ok, "errors": report.errors}
+
+
+@router.get("/writing/draft")
+def writing_draft(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    from toeic_grader.exams import writing_import
+    from toeic_grader.exams.writing import validate_writing
+
+    folder = _writing_folder(request, id)
+    try:
+        data = writing_import.raw_pack(folder)
+    except ExamError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {
+        "exam_id": id,
+        "builtin": manage.is_builtin(_entry(request, id)),
+        "data": data,
+        "sources": writing_import.sources(folder),
+        "errors": validate_writing(folder)[0].errors,
+    }
+
+
+@router.put("/writing/draft")
+async def save_writing_draft(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    from toeic_grader.exams import writing_import
+
+    folder = _writing_folder(request, id)
+    try:
+        report = writing_import.save_pack(folder, await request.json())
+    except (ExamError, json.JSONDecodeError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"ok": report.ok, "errors": report.errors}
+
+
+@router.put("/writing/draft/picture")
+async def save_writing_picture(
+    request: Request, id: Annotated[str, Query()], q: Annotated[int, Query()]
+) -> dict[str, str]:
+    """The picture of Q1-5 as cut out on the edit screen (a PNG body)."""
+    from toeic_grader.exams import writing_import
+
+    folder = _writing_folder(request, id)
+    data = await request.body()
+    try:
+        return {"image": writing_import.save_picture(folder, q, data)}
+    except ExamError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.get("/writing/source")
+def writing_source(
+    request: Request, id: Annotated[str, Query()], name: Annotated[str, Query()]
+) -> FileResponse:
+    """A page picture of the imported files, or a picture the pack uses (drafts included)."""
+    from toeic_grader.exams import writing_import
+    from toeic_grader.exams.common import safe_child
+
+    folder = _writing_folder(request, id)
+    allowed = {b["image"] for b in writing_import.sources(folder)["blocks"] if "image" in b}
+    with contextlib.suppress(ExamError, AttributeError, TypeError):  # no usable draft yet
+        allowed |= {i.get("image") for i in writing_import.raw_pack(folder)["items"]}
+    path = safe_child(folder, name) if name in allowed else None
+    if path is None or not path.is_file():
+        raise HTTPException(404, "Không tìm thấy ảnh")
+    return FileResponse(path)
+
+
+# --- grading through the Claude API (SPEC 9, docs/PLAN_WRITING.md W6) --------------------------
+
+
+def _api_grader(request: Request) -> ApiGrader:
+    grader: ApiGrader = request.app.state.api_grader
+    return grader
+
+
+class ApiKeyBody(BaseModel):
+    key: str  # length is checked by set_key, so a 422 never echoes the key back
+
+
+class ApiGradeBody(BaseModel):
+    kind: Literal["writing", "speaking"]
+    session_id: str
+    model: str | None = None
+
+
+@router.get("/claude-api")
+def claude_api_status(request: Request) -> dict[str, Any]:
+    """Whether a key is stored (never the key itself), the default model and the price list."""
+    try:
+        has_key, problem = api_grader.get_key() is not None, None
+    except ApiGradingError as exc:
+        has_key, problem = False, str(exc)
+    default = _config(request).grading.model
+    return {
+        "has_key": has_key,
+        "problem": problem,
+        "model": default if default in api_grader.PRICES else "claude-sonnet-5-5",
+        "models": [
+            {"id": m, "label": api_grader.MODEL_LABELS[m], "usd_in": p[0], "usd_out": p[1]}
+            for m, p in api_grader.PRICES.items()
+        ],
+    }
+
+
+@router.put("/claude-api/key")
+def save_claude_api_key(body: ApiKeyBody) -> dict[str, bool]:
+    try:
+        api_grader.set_key(body.key)
+    except ApiGradingError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"has_key": True}
+
+
+@router.delete("/claude-api/key")
+def delete_claude_api_key() -> dict[str, bool]:
+    try:
+        api_grader.delete_key()
+    except ApiGradingError as exc:
+        raise HTTPException(500, str(exc)) from exc
+    return {"has_key": False}
+
+
+@router.post("/claude-api/grade")
+def claude_api_grade(request: Request, body: ApiGradeBody) -> dict[str, Any]:
+    """Start grading the questions not graded yet, then the summary; poll the job."""
+    grader = _api_grader(request)
+    model = body.model or _config(request).grading.model
+    try:
+        job_id = grader.submit(body.kind, body.session_id, model)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy bài") from exc
+    except ApiGradingError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    job = grader.get(job_id)
+    assert job is not None
+    return job
+
+
+@router.get("/claude-api/jobs/{job_id}")
+def claude_api_job(request: Request, job_id: str) -> dict[str, Any]:
+    job = _api_grader(request).get(job_id)
+    if job is None:
+        raise HTTPException(404, "Không thấy lượt chấm này (app vừa khởi động lại?)")
+    return job

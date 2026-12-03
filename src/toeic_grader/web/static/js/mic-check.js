@@ -1,5 +1,5 @@
 import { encodeWav, levelStats, Recorder } from "./recorder.js";
-import { $, el, fmtNum, markMicChecked, micProblems } from "./ui.js";
+import { $, el, fmtNum, markMicChecked, micHints, micProblems } from "./ui.js";
 
 const params = new URLSearchParams(location.search);
 const next = params.get("next");
@@ -41,7 +41,10 @@ $("#record").addEventListener("click", async () => {
     $("#result").replaceChildren(el("p", { class: "warn" }, summary), ...problems.map((p) => el("p", { class: "error" }, p)));
     window.__micCheck.state = "failed";
   } else {
-    $("#result").replaceChildren(el("p", { class: "ok" }, `Mic ổn. ${summary} Nghe lại để chắc chắn tiếng rõ.`));
+    $("#result").replaceChildren(
+      el("p", { class: "ok" }, `Mic ổn. ${summary} Nghe lại để chắc chắn tiếng rõ.`),
+      ...micHints(stats).map((h) => el("p", { class: "warn" }, h)),
+    );
     markMicChecked();
     window.__micCheck.state = "passed";
     if (next && next.startsWith("/")) {

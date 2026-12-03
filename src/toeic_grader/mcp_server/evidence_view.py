@@ -15,6 +15,9 @@ from pathlib import Path
 from typing import Any
 
 from toeic_grader.exams.common import safe_child
+from toeic_grader.exams.writing import SPEC as WRITING_SPEC
+from toeic_grader.sessions import SessionNotFound
+from toeic_grader.writing_sessions import WritingStore
 
 DROP_TOP = {"tools", "config", "stage_seconds", "metric_definitions", "session_id"}
 PROMPT_TEXT_FIELDS = (
@@ -117,3 +120,33 @@ def image_files(
         if path is not None and path.is_file():
             out.append((label, path))
     return out
+
+
+def writing_items(
+    store: WritingStore, session_id: str
+) -> tuple[dict[str, Any], list[dict[str, Any]], dict[int, Path]]:
+    """A Writing test as Claude grades it (MCP and API mode alike): the session, one row per
+    answer (prompt, answer, measured facts) and the Q1-5 picture paths by question."""
+    w = store.get(session_id)
+    items = {i["q"]: i for i in w["exam"]["items"]}
+    rows: list[dict[str, Any]] = []
+    pics: dict[int, Path] = {}
+    for a in w["answers"]:
+        item = items[a["q"]]
+        prompt = {k: v for k, v in item.items() if k not in ("q", "task", "image")}
+        if "image" in item:
+            try:
+                pics[a["q"]] = store.media_path(session_id, item["image"].split("/")[-1])
+            except SessionNotFound:
+                prompt["image_note"] = "Picture missing: judge relevance with low confidence."
+        rows.append({
+            "q": a["q"],
+            "task": a["task"],
+            "max_score": WRITING_SPEC[a["q"]].max_score,
+            "prompt": prompt,
+            "answer": a["answer"],
+            "measured": a["evidence"],
+            "seconds_on_question": round(a["active_s"]),
+            "graded": a["q"] in w["grades"],
+        })
+    return w, rows, pics

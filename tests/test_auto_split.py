@@ -75,7 +75,7 @@ def test_auto_splitter_runs_after_marks_and_writes_drafts(video, full_soundtrack
     _marked(video)
     seen: list[tuple[int, str]] = []
 
-    def fake_step(_video, item, step, _transcribe):
+    def fake_step(_video, item, step, _transcribe, _items=None):
         seen.append((item["q"], step.kind))
         if step.kind == "question_text":
             return {"text": {"question_text": f"Question {item['q']}?"}}

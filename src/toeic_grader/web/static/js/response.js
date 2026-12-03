@@ -21,10 +21,10 @@ const MAX_GLITCHES = 5;
  * Resolves once recording ends with `{ upload, problem }`; the upload finishes in the
  * background. `problem` is a Vietnamese description when the recording looks damaged.
  */
-export async function runResponse({ recorder, q, respS, graceS, sessionId, view, signal }) {
+export async function runResponse({ recorder, q, respS, graceS, sessionId, view, signal, beepLevel }) {
   recorder.setMic(true);
   logPhase("beep", q, recorder);
-  await beep(recorder.ctx);
+  await beep(recorder.ctx, beepLevel ? { level: beepLevel } : {});
   const beepEnd = performance.now();
   view.setPhase("Trả lời", "response");
   showTime(view.timer, respS);

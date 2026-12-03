@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "writing_grade.schema.json",
+  "title": "WritingGrade",
+  "description": "One graded TOEIC Writing answer (docs/PLAN_WRITING.md §3.4). Also the structured-output schema in API mode, so it only uses keywords structured outputs accept; the score range per task is checked in code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["q", "task", "score", "rationale", "confidence", "limitations", "feedback_vi",
+               "corrected_en", "sample_en"],
+  "properties": {
+    "q": {"type": "integer", "enum": [1, 2, 3, 4, 5, 6, 7, 8]},
+    "task": {"type": "string", "enum": ["write_sentence", "respond_email", "opinion_essay"]},
+    "score": {"type": "integer", "enum": [0, 1, 2, 3, 4, 5]},
+    "rationale": {"type": "string"},
+    "confidence": {"type": "string", "enum": ["low", "medium", "high"]},
+    "limitations": {"type": "array", "items": {"type": "string"}},
+    "feedback_vi": {
+      "type": "object", "additionalProperties": false,
+      "required": ["strengths", "issues", "practice"],
+      "properties": {
+        "strengths": {"type": "array", "items": {"type": "string"}},
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["quote", "problem", "fix"],
+            "properties": {
+              "quote": {"type": "string"},
+              "problem": {"type": "string"},
+              "fix": {"type": "string"}
+            }
+          }
+        },
+        "practice": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "corrected_en": {"type": ["string", "null"]},
+    "sample_en": {"type": ["string", "null"]}
+  }
+}

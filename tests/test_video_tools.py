@@ -135,3 +135,31 @@ def test_api_transcribe_and_frame(video: Path, tmp_path: Path) -> None:
     res = client.post("/api/exam/export", params={"id": exam_id})
     assert res.status_code == 200, res.text
     assert res.json()["pack_id"] == "pack:mock-pack"
+
+
+def test_prompt_level_measures_the_voiced_part(monkeypatch: pytest.MonkeyPatch) -> None:
+    from toeic_grader.exams import video_tools
+
+    sr = video_tools.SAMPLE_RATE
+    t = np.arange(sr) / sr
+    tone = (0.1 * np.sin(2 * np.pi * 300 * t)).astype(np.float32)  # -23 dBFS RMS
+    quiet = np.zeros(2 * sr, dtype=np.float32) + 1e-4
+    monkeypatch.setattr(
+        video_tools, "segments_audio", lambda *_a: np.concatenate([quiet, tone, quiet, tone])
+    )
+    items = [{"q": 1, "play": [[0.0, 3.0]]}, {"q": 2, "play": [[5.0, 8.0]]}]
+    level = video_tools.prompt_level_dbfs(Path("x.mp4"), items)
+    assert level is not None and abs(level - (-23.0)) < 0.3  # the pauses do not pull it down
+    assert video_tools.prompt_level_dbfs(Path("x.mp4"), [{"q": 1, "play": []}]) is None
+
+
+def test_api_loudness(video: Path, tmp_path: Path) -> None:
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=video.parent.parent))
+    (video.parent / "mock.timing.json").write_text(
+        json.dumps(_complete_timing(video)), encoding="utf-8"
+    )
+    client = TestClient(create_app(cfg, fake_transcriber()), base_url="http://127.0.0.1:8765")
+    res = client.get("/api/exam/loudness", params={"id": "video:videos/mock.webm"})
+    assert res.status_code == 200, res.text
+    level = res.json()["prompt_dbfs"]
+    assert level is None or -60 < level < 0

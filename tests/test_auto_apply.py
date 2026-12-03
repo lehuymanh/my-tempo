@@ -9,7 +9,7 @@ import pytest
 
 from test_auto_marks import _build
 from toeic_grader.exams import auto_marks, video_tools
-from toeic_grader.exams.auto_apply import auto_mark, countdown_adjustments
+from toeic_grader.exams.auto_apply import auto_mark, countdown_adjustments, trim_prompt_starts
 from toeic_grader.exams.common import ExamError
 from toeic_grader.exams.timing import timing_path_for
 
@@ -108,3 +108,76 @@ def test_countdown_adjustments_top_up_and_cut():
     )
     assert rows[(1, "prep")]["cut_at"] == 55.0 and "dừng video" in rows[(1, "prep")]["text"]
     assert rows[(8, "reading")]["topup_s"] == 25
+
+
+# --- prompt starts from the picture ---------------------------------------------------------
+
+W, H = 64, 36
+
+
+def _screen(kind: str):
+    """Grey thumbnails: the exam screen (title bar on top), a "stop talking" notice over it, and
+    a sample answer shown in a small frame (no title bar across the top)."""
+    import numpy as np
+
+    img = np.full((H, W), 235.0, dtype=np.float32)
+    if kind in ("exam", "notice", "directions"):
+        img[:5] = 60.0  # dark-red title bar
+    if kind == "notice":
+        img[10:28, 16:48] = 120.0  # blue box in the middle
+    if kind == "directions":
+        img[12:20, 8:56] = 90.0  # a block of text
+    if kind == "pip":
+        img[4:30, 0:40] = 180.0  # the shrunken exam screen
+        img[:, 44:] = 40.0  # the teacher
+    return img
+
+
+def test_steady_start_skips_the_previous_answer_tail():
+    ref = _screen("exam")
+    plan = [("pip", 0.0, 1.0), ("notice", 1.0, 2.5), ("directions", 2.5, 8.0), ("exam", 8.0, 12.0)]
+    samples = [
+        (round(t * 0.1, 1), _screen(kind))
+        for kind, a, b in plan
+        for t in range(int(a * 10), int(b * 10))
+    ]
+    assert auto_marks.steady_start(samples, ref) == 2.5
+    # Only junk before the countdown screen: the last scene (it holds the countdown) wins.
+    short = [s for s in samples if s[0] < 2.5] + [(2.5, ref), (2.6, ref)]
+    assert auto_marks.steady_start(short, ref) == 2.5
+    assert auto_marks.steady_start([], ref) is None
+
+
+def test_trim_prompt_starts_on_a_real_clip(tmp_path: Path):
+    import av
+    import numpy as np
+
+    fps, size = 10, (2 * W, 2 * H)
+    plan = [("pip", 0.0, 1.0), ("notice", 1.0, 2.5), ("exam", 2.5, 12.0)]
+    path = tmp_path / "clip.mp4"
+    with av.open(str(path), "w") as out:
+        vs = out.add_stream("mpeg4", rate=fps)
+        vs.width, vs.height, vs.pix_fmt = size[0], size[1], "yuv420p"
+        i = 0
+        for kind, a, b in plan:
+            big = np.kron(_screen(kind), np.ones((2, 2)))
+            rgb = np.repeat(big[:, :, None], 3, axis=2).astype(np.uint8)
+            for _ in range(int((b - a) * fps)):
+                frame = av.VideoFrame.from_ndarray(rgb, format="rgb24")
+                frame.pts = i
+                i += 1
+                out.mux(vs.encode(frame))
+        out.mux(vs.encode(None))
+
+    items = [
+        {"q": 1, "play": [[0.0, 11.0]], "prep_video_start": 9.0},
+        {"q": 2, "play": [[0.0, 11.0]], "prep_video_start": 9.0},
+    ]
+    cut = trim_prompt_starts(path, items)
+    assert items[0]["play"][0][0] == 0.0  # nothing before Q1 belongs to an earlier answer
+    assert abs(items[1]["play"][0][0] - 2.5) <= 0.15, items[1]
+    assert set(cut) == {2}
+    # A file that is not a video leaves the marks alone.
+    bad = tmp_path / "bad.mp4"
+    bad.write_bytes(b"not a video")
+    assert trim_prompt_starts(bad, [{"q": 2, "play": [[0.0, 11.0]]}]) == {}

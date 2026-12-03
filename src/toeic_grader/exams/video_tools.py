@@ -31,15 +31,16 @@ def assets_dir(video: Path) -> Path:
     return video.parent / f"{video.stem}_assets"
 
 
-def save_frame(video: Path, q: int, png: bytes) -> str:
-    """Store a captured frame; returns its path relative to the video's folder."""
+def save_frame(video: Path, q: int, png: bytes, *, full: bool = False) -> str:
+    """Store a captured frame; returns its path relative to the video's folder. `full` stores
+    the uncropped frame next to an automatic crop (q{n}_full.png)."""
     if q not in FRAME_QUESTIONS:
         raise ExamError("chỉ chụp ảnh cho câu 3, 4 (tranh) và câu 8 (tài liệu)")
     if not png.startswith(PNG_MAGIC) or len(png) > MAX_FRAME_BYTES:
         raise ExamError("ảnh chụp phải là PNG nhỏ hơn 8 MB")
     folder = assets_dir(video)
     folder.mkdir(exist_ok=True)
-    name = f"q{q}.png"
+    name = f"q{q}_full.png" if full else f"q{q}.png"
     (folder / name).write_bytes(png)
     return f"{folder.name}/{name}"
 
@@ -96,6 +97,32 @@ def segments_audio(video: Path, segments: list[list[float]]) -> np.ndarray:
             joined.append(gap)
         joined.append(p)
     return np.concatenate(joined) if joined else np.zeros(0, dtype=np.float32)
+
+
+LOUDNESS_MAX_S = 240.0  # enough prompt speech for a stable level, decoded in a second or two
+
+
+def prompt_level_dbfs(video: Path, items: list[dict[str, Any]]) -> float | None:
+    """Speech level of the prompt segments (dBFS over 20 ms frames more than 10 dB above the
+    quietest fifth), so the exam page can play every video at the same loudness."""
+    segments: list[list[float]] = []
+    total = 0.0
+    for item in sorted(items, key=lambda i: int(i["q"])):
+        for start, end in item.get("play") or []:
+            if total < LOUDNESS_MAX_S and float(end) > float(start):
+                segments.append([float(start), float(end)])
+                total += float(end) - float(start)
+    if not segments:
+        return None
+    x = segments_audio(video, segments)
+    frame = SAMPLE_RATE // 50
+    n = len(x) // frame
+    if n == 0:
+        return None
+    power = np.mean(x[: n * frame].reshape(n, frame).astype(np.float64) ** 2, axis=1)
+    floor = float(np.percentile(power, 20))
+    voiced = power[(power > floor * 10) & (power > 1e-7)]
+    return round(10 * float(np.log10(voiced.mean())), 1) if len(voiced) else None
 
 
 def write_wav(path: Path, x: np.ndarray) -> None:

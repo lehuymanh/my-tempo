@@ -138,14 +138,16 @@ export function examGuard(view, recorder) {
       const secs = hiddenAt !== null ? (performance.now() - hiddenAt) / 1000 : 0;
       hiddenAt = null;
       logPhase("tab_visible", null, recorder, { hidden_s: secs });
-      view.warn(`Cửa sổ thi đã bị ẩn ${fmtNum(secs, 1)} giây. Đừng chuyển tab hay thu nhỏ trình duyệt khi đang thi: trình duyệt có thể làm chậm đồng hồ và ghi âm.`);
+      view.warn(`Cửa sổ thi đã bị ẩn ${fmtNum(secs, 1)} giây. Đừng chuyển tab hay thu nhỏ trình duyệt khi đang thi: trình duyệt có thể làm chậm đồng hồ${recorder ? " và ghi âm" : ""}.`);
       request();
     }
   };
   document.addEventListener("visibilitychange", onVisibility);
   request();
+  document.body.classList.add("running"); // exam screen: hides the mic pill (CSS)
   return () => {
     document.removeEventListener("visibilitychange", onVisibility);
+    document.body.classList.remove("running");
     if (lock) lock.release().catch(() => {});
   };
 }
@@ -341,6 +343,20 @@ export function markMicChecked() {
 }
 
 /** Judge a test recording; returns Vietnamese problems (empty when the mic is fine). */
+// Speech loudness bands (dBFS on voiced frames). Below QUIET the answer is still usable (the
+// recogniser copes down to about -45 dBFS) but quiet; a good level is about -26 to -18.
+export const MIC_QUIET_DBFS = -35;
+export const MIC_LOUD_DBFS = -18;
+
+/** Advice that does not stop the exam (PLAN_VIDEO_FIDELITY §3, V1). */
+export function micHints(stats) {
+  if (stats.speechDbfs === null || stats.speechDbfs === undefined || stats.speechDbfs >= MIC_QUIET_DBFS) return [];
+  return [
+    `Bạn nói hơi nhỏ (khoảng ${fmtNum(stats.speechDbfs, 0)} dBFS). Nói to hơn một chút, hoặc tăng mic trong ` +
+    "Windows: Cài đặt → Hệ thống → Âm thanh → chọn mic → Âm lượng đầu vào.",
+  ];
+}
+
 export function micProblems(stats) {
   const problems = [];
   if (stats.peak < 0.001) problems.push("Không thu được tín hiệu. Kiểm tra mic đã cắm và được chọn đúng.");

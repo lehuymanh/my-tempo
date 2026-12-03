@@ -300,6 +300,26 @@ const FRAME_QS = [3, 4, 8];
 const frameStamp = {};
 const frameSrc = (q) => `/api/exam/frame?${new URLSearchParams({ id: examId, q, v: frameStamp[q] || 0 })}`;
 
+const fullFrameSrc = (q) => `/api/exam/frame?${new URLSearchParams({ id: examId, q, full: 1, v: frameStamp[q] || 0 })}`;
+
+/** "Dùng nguyên khung": shown only when Tách đề cropped the picture and kept the whole frame. */
+function fullFrameButton(q) {
+  const button = el("button", { type: "button", hidden: "" }, "Dùng nguyên khung");
+  fetch(fullFrameSrc(q)).then((r) => { button.hidden = !r.ok; }).catch(() => {});
+  button.addEventListener("click", async () => {
+    try {
+      const blob = await (await fetch(fullFrameSrc(q))).blob();
+      const { image } = await api.saveFrame(examId, q, blob); // the server drops the kept copy
+      frameStamp[q] = Date.now();
+      change(() => { items[q].image = image; });
+      message(`Câu ${q} dùng lại nguyên khung hình.`, "ok");
+    } catch (err) {
+      message(err.message, "error");
+    }
+  });
+  return button;
+}
+
 async function captureFrame() {
   if (!video.videoWidth) return message("Video chưa sẵn sàng.", "warn");
   const canvas = document.createElement("canvas");
@@ -612,7 +632,8 @@ function contentSection(item) {
       item.image
         ? el("img", { class: "frame-thumb", src: frameSrc(item.q), alt: `Ảnh câu ${item.q}` })
         : el("p", { class: "muted small" }, `Chưa có ${what}.`),
-      el("button", { type: "button", onclick: captureFrame }, item.image ? "Chụp lại khung đang xem" : `Chụp khung đang xem làm ${what}`)));
+      el("button", { type: "button", onclick: captureFrame }, item.image ? "Chụp lại khung đang xem" : `Chụp khung đang xem làm ${what}`),
+      item.image ? fullFrameButton(item.q) : null));
   }
   const keys = item.task === "read_aloud" ? ["reference_text", "sample_answer_text"]
     : item.task === "describe_picture" ? ["sample_answer_text"]

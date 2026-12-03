@@ -3,7 +3,7 @@
 // during the exam. With ?preview=1 it runs the same flow without recording (marker check).
 // The page uses the real test's frame (PLAN_UI_REDESIGN §4.5); the video's own screens fill it.
 import { api } from "./api.js";
-import { endScreen, examView, guardExit, startGate } from "./exam-shell.js";
+import { endScreen, examView, guardExit, showFatal, startGate } from "./exam-shell.js";
 import { Recorder } from "./recorder.js";
 import { askRedo, runResponse } from "./response.js";
 import { countdownPlan, placeOverVideo } from "./video-tools.js";
@@ -27,6 +27,25 @@ const view = examView({ autoClock: false });
 // counting the official time, also while the app tops up a short countdown or records.
 const CLOCK_RECT = { x: 0.408, y: 0.819, w: 0.184, h: 0.097 };
 let overlayClock = true;
+let abortItem = null; // cancels the question being played or recorded
+let beepLevel; // undefined: the default beep
+
+// Even loudness across videos (PLAN_VIDEO_FIDELITY §3, V3). The server measures the speech level
+// of the prompts; a louder video is turned down to TARGET (video.volume cannot go above 1, so a
+// quieter one plays as it is), and the beep is set a little above what the learner will hear.
+const TARGET_DBFS = -24;
+async function evenLoudness() {
+  try {
+    const { prompt_dbfs: level } = await api.examLoudness(examId);
+    if (level === null || level === undefined) return;
+    video.volume = Math.min(1, 10 ** ((TARGET_DBFS - level) / 20));
+    const heard = Math.min(level, TARGET_DBFS);
+    beepLevel = Math.max(0.05, Math.min(0.4, Math.SQRT2 * 10 ** ((heard + 3) / 20)));
+    logPhase("loudness", null, null, { level, volume: video.volume, beepLevel });
+  } catch {
+    // keep the video's own volume and the default beep
+  }
+}
 
 function placeClock() {
   placeOverVideo(view.clock, video, CLOCK_RECT);
@@ -186,15 +205,17 @@ async function runItem(item, ctx) {
   }
   logPhase("video-check", q, recorder, { videoPaused: video.paused });
   clockOn(true);
-  return runResponse({ recorder, q, respS: item.resp_s, graceS, sessionId, view, signal });
+  return runResponse({ recorder, q, respS: item.resp_s, graceS, sessionId, view, signal, beepLevel });
 }
 
 async function main() {
   if (!examId) return;
-  guardExit(() => window.__examState === "running" && !preview);
+  // "Thoát" or Esc: pause menu; "Làm lại câu này" cancels the current question (asks to resume).
+  guardExit(() => window.__examState === "running", { onRedo: () => abortItem && abortItem() });
   const [exam, cfg] = await Promise.all([api.exam(examId), api.config()]);
   document.title = `${exam.title}${preview ? " (xem thử)" : ""} · Làm bài`;
   video.src = api.videoUrl(examId);
+  evenLoudness(); // in the background; the start screen does not wait for it
   video.controls = false;
   trackFrames();
   const graceS = cfg.recording.grace_s;
@@ -238,17 +259,14 @@ async function main() {
   const sessionId = preview ? null : (await api.createSession(examId)).session_id;
   window.__sessionId = sessionId;
   const uploads = [];
-  const pauseBtn = $("#pause");
-  pauseBtn.hidden = false;
 
   for (const item of exam.data.items) {
     while (true) {
       const controller = new AbortController();
-      const onPause = () => controller.abort();
-      pauseBtn.addEventListener("click", onPause, { once: true });
+      abortItem = () => controller.abort();
       try {
         const { upload, problem } = await runItem(item, { recorder, graceS, readingS, sessionId, signal: controller.signal });
-        pauseBtn.removeEventListener("click", onPause);
+        abortItem = null;
         if (problem && params.get("noredo") !== "1") {
           upload.catch(() => {});
           logPhase("redo_offer", item.q, recorder, { problem });
@@ -262,7 +280,7 @@ async function main() {
         uploads.push(upload);
         break;
       } catch (err) {
-        pauseBtn.removeEventListener("click", onPause);
+        abortItem = null;
         if (err.name !== "AbortError") throw err;
         if (recorder) recorder.setMic(false);
         video.pause();
@@ -276,7 +294,6 @@ async function main() {
       }
     }
   }
-  pauseBtn.hidden = true;
   view.setPhase("Đang lưu", "idle");
   clockOn(false);
   $("#video-wrap").hidden = true;
@@ -308,5 +325,6 @@ async function main() {
 main().catch((err) => {
   window.__examState = "error";
   window.__examError = String(err);
-  view.note(`Lỗi: ${err.message}`);
+  $("#video-wrap").hidden = true;
+  showFatal($("#intro"), err);
 });

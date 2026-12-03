@@ -1,5 +1,64 @@
 # Changelog
 
+## Chưa phát hành
+
+### Thêm
+- **Luyện TOEIC Writing** (docs/PLAN_WRITING.md, bước W0–W7):
+  - Gói đề Writing (`writing.json` + tranh câu 1–5) có bộ kiểm tra, và đề mẫu tự soạn `writing-001`.
+  - Màn thi Writing trong khung 16:9 giống máy thi: 8 câu, câu 1–5 chung 8 phút đi qua lại bằng Back/Next,
+    câu 6–7 mỗi câu 10 phút, câu 8 30 phút; cảnh báo trước khi rời câu không quay lại được; tự chuyển khi
+    hết giờ; đồng hồ ẩn/hiện được; màn Directions trước mỗi phần.
+  - Ô soạn như đề thật: tắt kiểm tra chính tả, chặn phím tắt và dán từ ngoài, có nút Copy/Cut/Paste/Undo/
+    Redo và số từ. Bài tự lưu 5 giây một lần.
+  - Trang Xem lại bài Writing: đề, bài viết, số từ, số câu, thời gian từng câu, câu 1–5 có dùng đủ hai từ
+    cho sẵn không, câu 8 đủ 300 từ chưa. Bài Writing nằm chung danh sách "Bài đã làm".
+  - Chấm qua Claude Desktop (MCP): tool `get_writing_test` (kèm tranh), `submit_writing_grade`,
+    `submit_writing_summary` và prompt `grade_writing`. Điểm từng câu theo thang ETS, nhận xét tiếng Việt,
+    bài đã sửa và bài mẫu; lỗi được tô trong bài viết. Khoảng 0–200 là ước tính do app tính.
+  - Thêm đề Writing từ file Word (.docx) và ảnh chụp đề (kéo thả, chọn file hoặc dán Ctrl+V). App đoán
+    sẵn 8 câu rồi mở màn **Xem & sửa đề Writing**: mỗi câu một tab, có công cụ khoanh vùng để cắt tranh
+    câu 1–5 khỏi ảnh chụp cả trang. Claude Desktop điền đề qua tool `get_writing_sources` và
+    `save_writing_exam` (tự cắt tranh theo vùng Claude chọn).
+  - Thêm đề Writing từ file PDF: đọc chữ từng trang và ảnh trong file (thư viện mới `pypdf`, BSD-3).
+  - Thêm đề Writing từ video YouTube (bước W7): dán link, app tải video, giữ mỗi màn hình một ảnh
+    (tối đa 30) rồi xóa video; Claude chọn màn có đề, điền chữ và cắt tranh qua `get_writing_sources` /
+    `save_writing_exam` (nay nhận tới 30 ảnh, kèm thời điểm `at_s` trong video).
+- **Chấm qua Claude API** (SPEC 9, bước W6), cho cả bài Speaking và Writing: nút **Chấm ngay qua API** ở
+  trang Xem lại, chọn Haiku 5.5, Sonnet 5.5 hoặc Opus 5.5, màn hình ghi rõ thứ gì được gửi lên Anthropic.
+  Mỗi câu một request (tối đa 3 cùng lúc) với structured output theo schema chấm; kết quả qua bộ kiểm tra
+  của app, sai thì gửi lại một lần; xong thì tổng kết. Chấm lại chỉ làm các câu còn thiếu. API key cất
+  trong Windows Credential Manager (thẻ mới trong **Cài đặt**). Token và chi phí ước tính ghi vào
+  `api_usage` và bảng mới `writing_api_usage` (migration 0007). Thư viện mới: `anthropic` (Apache-2.0),
+  `keyring` (MIT).
+- Màn thi đổi sang một khung 16:9 giữa nền tối, chữ co theo khung, giống máy thi của ETS. Đề video lấp
+  đầy khung, chỉ còn thanh tiêu đề của video. Lúc thi không còn chữ tiếng Việt hay nút trên màn (bỏ ô
+  "Mic đang ghi"; chấm đỏ cạnh RESPONSE TIME cho biết đang ghi). **Thoát** ở góc hoặc phím **Esc** mở menu
+  tạm dừng: Tiếp tục thi, Làm lại câu này (đề video), Thoát bài thi. Thanh tiêu đề màn Directions ghi
+  "TOEIC Speaking".
+- Tách đề tự cắt ảnh câu 3–4 và câu 8: so khung chụp với nền chung của các màn đếm ngược (câu 1, 2, 5,
+  6, 7, 11) để bỏ thanh tiêu đề, logo, đồng hồ. Không chắc thì giữ nguyên khung. Nguyên khung vẫn được
+  lưu, có nút **Dùng nguyên khung** để dùng lại. Đo trên Mock Test 4 (1080p) và 5 (360p): cắt đúng tranh
+  và tài liệu, mất 0,2–1,5 giây.
+- Âm lượng đề video đều hơn: app đo độ to tiếng đề (phần có tiếng nói) và hạ video to xuống khoảng −24
+  dBFS; tiếng bíp nhỏ theo cùng mức thay vì luôn to như cũ.
+- Kiểm tra mic báo khi tiếng nhỏ (dưới −35 dBFS lúc nói), chỉ cách tăng mic trong Windows; màn bắt đầu
+  thi đợi bạn bấm **Vẫn bắt đầu thi**. Trang Xem lại có thêm chỉ số **Mức nói** (nhỏ/vừa/to) từng câu.
+
+### Sửa
+- Nút chính bị tắt (ví dụ **Bắt đầu chấm** khi đang chấm) giữ màu nền, chữ vẫn đọc được.
+- Mic bị chặn hoặc không có mic: màn thi báo rõ bằng tiếng Việt và có nút **Kiểm tra mic**, thay cho
+  thông báo lỗi khó hiểu.
+- Sau khi cập nhật app, trình duyệt không còn giữ CSS/JS cũ làm vỡ giao diện: file giao diện luôn được
+  kiểm tra lại với app.
+- Đề video: đầu mỗi câu (câu 2–11) không còn dính đuôi của câu trước. Trước đây mốc bắt đầu đặt ngay lúc
+  đồng hồ trả lời của video hết, nên khi thi vẫn thấy màn "Stop Talking" và nghe 1–2 giây cô giáo đọc bài
+  mẫu. Giờ app xem thêm hình: bỏ các cảnh không phải màn đề (khung nhỏ có giáo viên) và các thông báo ngắn
+  dưới 2,5 giây, bắt đầu từ màn đề hoặc màn hướng dẫn đầu tiên đứng yên. Áp dụng khi nhập video mới, khi bấm
+  Gợi ý mốc và qua MCP; file mốc đã lưu không bị ghi đè. Đo trên Mock Test 4 và 5: cả 10 câu đều bắt đầu
+  đúng màn đề, mỗi đề mất thêm khoảng 1 giây.
+- Tải từ YouTube mặc định chọn **Nét** (tối đa 1080p) thay cho Nhanh (360p): ở 360p chữ tài liệu câu 8 khó
+  đọc và ảnh câu 3–4, 8 bị mờ. Nếu YouTube không cho tải bản nét, app vẫn tự quay về 360p như trước.
+
 ## 0.5.1 – Âm có thể chưa chuẩn ở trang Xem lại (26/11/2026)
 
 ### Thêm

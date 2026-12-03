@@ -37,6 +37,7 @@ export const api = {
   restoreExam: (token) => request("POST", "/api/exam/restore", { token }),
   mediaUrl: (id, name) => `/api/exam/media?${q({ id, name })}`,
   videoUrl: (id) => `/api/exam/video?${q({ id })}`,
+  examLoudness: (id) => request("GET", `/api/exam/loudness?${q({ id })}`),
   timing: (id) => request("GET", `/api/exam/timing?${q({ id })}`),
   saveTiming: (id, data) => request("PUT", `/api/exam/timing?${q({ id })}`, data),
   saveFrame: async (id, qn, blob) => {
@@ -76,15 +77,41 @@ export const api = {
     request("POST", `/api/sessions/${encodeURIComponent(sid)}/analyze${qn ? `?q=${qn}` : ""}`),
   deleteSession: (sid, { keepalive = false } = {}) =>
     request("DELETE", `/api/sessions/${encodeURIComponent(sid)}`, undefined, false, { keepalive }),
+  // TOEIC Writing (docs/PLAN_WRITING.md)
+  writingSessions: () => request("GET", "/api/writing/sessions"),
+  writingSession: (sid) => request("GET", `/api/writing/sessions/${encodeURIComponent(sid)}`),
+  createWritingSession: (examId) => request("POST", "/api/writing/sessions", { exam_id: examId }),
+  saveWritingAnswer: (sid, qn, answer, activeS, { keepalive = false } = {}) =>
+    request("PUT", `/api/writing/sessions/${encodeURIComponent(sid)}/answers/${qn}`, { answer, active_s: activeS }, false, { keepalive }),
+  finishWriting: (sid) => request("POST", `/api/writing/sessions/${encodeURIComponent(sid)}/finish`),
+  deleteWritingSession: (sid, { keepalive = false } = {}) =>
+    request("DELETE", `/api/writing/sessions/${encodeURIComponent(sid)}`, undefined, false, { keepalive }),
+  importWriting: (form) => request("POST", "/api/writing/import", form, true),
+  writingDraft: (id) => request("GET", `/api/writing/draft?${q({ id })}`),
+  saveWritingDraft: (id, data) => request("PUT", `/api/writing/draft?${q({ id })}`, data),
+  saveWritingPicture: async (id, qn, blob) => {
+    const res = await fetch(`/api/writing/draft/picture?${q({ id, q: qn })}`, { method: "PUT", body: blob, headers: { "Content-Type": "image/png" } });
+    const data = await res.json();
+    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${res.status}`);
+    return data;
+  },
+  writingSourceUrl: (id, name) => `/api/writing/source?${q({ id, name })}`,
+  writingMediaUrl: (sid, name) =>
+    `/api/writing/sessions/${encodeURIComponent(sid)}/media/${encodeURIComponent(name)}`,
   // Phase 2b: video import
   videoCapabilities: () => request("GET", "/api/videos/capabilities"),
-  importYoutube: (url, quality, cookiesFromBrowser) =>
-    request("POST", "/api/videos/import-youtube", { url, quality, cookies_from_browser: cookiesFromBrowser || null }),
+  importYoutube: (url, quality, cookiesFromBrowser, writing = false) =>
+    request("POST", "/api/videos/import-youtube", { url, quality, cookies_from_browser: cookiesFromBrowser || null, writing }),
   videoJob: (jobId) => request("GET", `/api/videos/jobs/${encodeURIComponent(jobId)}`),
   cancelVideoJob: (jobId) => request("DELETE", `/api/videos/jobs/${encodeURIComponent(jobId)}`),
   // Packaging: register the MCP server in Claude Desktop
   claudeDesktop: () => request("GET", "/api/claude-desktop"),
   connectClaudeDesktop: () => request("POST", "/api/claude-desktop/connect"),
+  claudeApi: () => request("GET", "/api/claude-api"),
+  saveClaudeApiKey: (key) => request("PUT", "/api/claude-api/key", { key }),
+  deleteClaudeApiKey: () => request("DELETE", "/api/claude-api/key"),
+  claudeApiGrade: (kind, sid, model) => request("POST", "/api/claude-api/grade", { kind, session_id: sid, model }),
+  claudeApiJob: (jobId) => request("GET", `/api/claude-api/jobs/${encodeURIComponent(jobId)}`),
 };
 
 /**

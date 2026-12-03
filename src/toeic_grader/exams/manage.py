@@ -23,6 +23,7 @@ from toeic_grader.exams.manifest import MANIFEST_NAME
 from toeic_grader.exams.registry import ExamEntry
 from toeic_grader.exams.timing import VIDEO_SUFFIXES, timing_path_for
 from toeic_grader.exams.video_tools import assets_dir
+from toeic_grader.exams.writing import WRITING_NAME
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +67,7 @@ def bundled_sample_names() -> set[str]:
 
 
 def is_builtin(entry: ExamEntry) -> bool:
-    return entry.kind == "pack" and entry.folder.name in bundled_sample_names()
+    return entry.kind in ("pack", "writing") and entry.folder.name in bundled_sample_names()
 
 
 def _write_json(path: Path, data: dict[str, Any]) -> None:
@@ -80,6 +81,8 @@ def rename(entry: ExamEntry, title: str) -> str:
     text = clean_title(title)
     if entry.kind == "pack":
         path = entry.folder / MANIFEST_NAME
+    elif entry.kind == "writing":
+        path = entry.folder / WRITING_NAME
     else:
         assert entry.video is not None
         path = timing_path_for(entry.video)
@@ -102,7 +105,7 @@ def rename(entry: ExamEntry, title: str) -> str:
 
 
 def _paths_to_move(exams_dir: Path, entry: ExamEntry) -> list[Path]:
-    if entry.kind == "pack":
+    if entry.kind in ("pack", "writing"):
         return [entry.folder]
     assert entry.video is not None
     folder = entry.video.parent

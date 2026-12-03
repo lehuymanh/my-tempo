@@ -125,6 +125,25 @@ Chỉ dùng để đo thử ở Giai đoạn 5-PA (nhóm `pa` và `scripts/pa0_*
 Từ bản 0.5.0, bộ cài kèm bản INT8 của `wav2vec2-xlsr-53-espeak-cv-ft` (xem bảng phát hành ở trên). ZIPA và
 wav2vec2-lv-60 chỉ dùng để so sánh, không phát hành.
 
+### Thêm ở Giai đoạn W (TOEIC Writing, docs/PLAN_WRITING.md)
+
+| Gói | Phiên bản | Giấy phép | Ghi chú |
+|---|---|---|---|
+| pypdf | 7.2.0 | BSD-3-Clause | Đọc chữ và ảnh trong file PDF đề Writing (bạn duyệt câu B ngày 2/12/2026); không kéo thêm gói nào |
+| anthropic | 2.16.0 | Apache-2.0 | SDK chính thức gọi Claude Messages API ở chế độ chấm qua API (bạn duyệt câu A ngày 2/12/2026). Kế hoạch ghi MIT, kiểm tra lại thì là Apache-2.0, vẫn là giấy phép thoáng |
+| keyring | 25.7.0 | MIT | Cất API key trong Windows Credential Manager |
+| docstring-parser | 0.18.0 | MIT | anthropic |
+| jiter | 0.19.0 | MIT | anthropic (đọc JSON khi stream) |
+| sniffio | 1.3.1 | MIT OR Apache-2.0 | anthropic |
+| jaraco.classes, jaraco.context, jaraco.functools | 3.4.0, 6.1.2, 4.6.0 | MIT | keyring |
+| more-itertools | 11.2.1 | MIT | keyring |
+| pywin32-ctypes | 0.2.3 | BSD-3-Clause | keyring, chỉ trên Windows |
+| anyio, httpx2, pydantic, opentelemetry-api, typing-extensions | (đã có) | (xem trên) | anthropic |
+
+App không dùng `page.images` của pypdf vì hàm đó cần Pillow (bản wheel trên Windows kèm cả thành phần
+LGPL). App tự lấy ảnh JPEG trong PDF như nguyên bản, và chuyển ảnh RGB/xám nén Flate sang PNG bằng bộ mã
+hóa PNG có sẵn của app. File Word (.docx) đọc bằng thư viện chuẩn của Python (zipfile, xml).
+
 ### Thành phần LGPL/GPL đã được duyệt (PLAN_PHASE_2 mục 6 và 11)
 
 - **soxr, libsndfile (LGPL-2.1+)**: bạn duyệt ngày 24/11/2026 (quyết định b). Là thư viện liên kết
@@ -255,7 +274,9 @@ Không dùng: Praat/parselmouth (GPL), `num2words` (LGPL; app tự viết bộ �
 
 ## Nội dung đề mẫu
 
-`src/toeic_grader/sample_exams/mock-001`: văn bản và hình do dự án tự soạn/vẽ, không lấy từ đề ETS.
+`src/toeic_grader/sample_exams/mock-001` và `writing-001`: văn bản và hình do dự án tự soạn/vẽ, không lấy
+từ đề ETS. Rubric Writing (`prompts/rubrics/write_sentence.md`, `respond_email.md`, `opinion_essay.md`) do
+dự án tự diễn đạt lại theo hướng dẫn chấm của ETS, không chép nguyên văn.
 
 ## Kết luận
 

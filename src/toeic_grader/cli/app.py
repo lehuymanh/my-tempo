@@ -20,6 +20,7 @@ from toeic_grader.db import connect, current_version, migrate
 from toeic_grader.exams.common import ValidationReport
 from toeic_grader.exams.manifest import MANIFEST_NAME, validate_pack
 from toeic_grader.exams.timing import TIMING_SUFFIX, validate_timing_file
+from toeic_grader.exams.writing import WRITING_NAME, validate_writing
 from toeic_grader.paths import db_path, sessions_dir
 
 app = typer.Typer(
@@ -163,7 +164,7 @@ def validate_test(
     path: Annotated[
         Path,
         typer.Argument(
-            help="Thư mục gói đề (có manifest.json), file <video>.timing.json, "
+            help="Thư mục gói đề (có manifest.json hoặc writing.json), file <video>.timing.json, "
             "hoặc thư mục chứa các file timing."
         ),
     ],
@@ -175,10 +176,14 @@ def validate_test(
     elif path.is_dir():
         if (path / MANIFEST_NAME).is_file():
             targets.append((f"{path.name}/{MANIFEST_NAME}", validate_pack(path)[0]))
+        if (path / WRITING_NAME).is_file():
+            targets.append((f"{path.name}/{WRITING_NAME}", validate_writing(path)[0]))
         for timing in sorted(path.glob(f"*{TIMING_SUFFIX}")):
             targets.append((timing.name, validate_timing_file(timing)[0]))
     if not targets:
-        typer.echo(f"Không tìm thấy manifest.json hay *{TIMING_SUFFIX} ở {path}", err=True)
+        typer.echo(
+            f"Không tìm thấy manifest.json, writing.json hay *{TIMING_SUFFIX} ở {path}", err=True
+        )
         raise typer.Exit(code=1)
     for label, report in targets:
         _print_report(label, report)

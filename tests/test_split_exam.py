@@ -17,10 +17,12 @@ from toeic_grader.exams.split_exam import (
     SplitJob,
     SplitJobs,
     clean_question,
+    crop_box,
     encode_png,
     frame_time,
     plan_steps,
 )
+from toeic_grader.exams.video_tools import save_frame
 from toeic_grader.web.server import create_app
 
 av = pytest.importorskip("av")
@@ -135,3 +137,48 @@ def test_api_split_runs_in_the_background(video: Path, tmp_path: Path):
     assert client.get("/api/exam/split/nope").status_code == 404
     bad = client.post("/api/exam/split", params={"id": exam_id}, json={"items": [{"q": 12}]})
     assert bad.status_code == 400
+
+
+# --- cropping the picture / document out of the screen (PLAN_VIDEO_FIDELITY §2) --------------
+
+
+def _screen() -> np.ndarray:
+    """A 160x90 exam screen: red title bar, white page, logo and clock box at the bottom."""
+    bg = np.full((90, 160, 3), 245, dtype=np.uint8)
+    bg[:12] = (150, 20, 30)
+    bg[72:86, 4:24] = (200, 40, 40)  # logo
+    bg[72:86, 64:96] = (20, 20, 20)  # clock box
+    return bg
+
+
+def test_crop_box_finds_the_picture_and_the_document():
+    bg = _screen()
+    background = bg.astype(np.int16)
+    photo = bg.copy()
+    photo[20:65, 40:120] = np.random.default_rng(1).integers(0, 200, (45, 80, 3), dtype=np.uint8)
+    assert crop_box(photo, background, "picture") == (38, 18, 122, 67)
+    doc = bg.copy()
+    for y in range(22, 62, 4):  # lines of dark text, a little shorter at random
+        doc[y : y + 2, 30 : 130 - y % 7] = 10
+    left, top, right, bottom = crop_box(doc, background, "document")
+    assert (left, top, right, bottom) == (28, 20, 132, 62)
+    # Nothing new on the screen, or a whole different screen: keep the frame as it is.
+    assert crop_box(bg, background, "picture") is None
+    assert crop_box(255 - bg, background, "picture") is None
+    assert crop_box(photo[:, :100], background, "picture") is None  # other size
+
+
+def test_full_frame_kept_beside_a_crop_and_dropped_by_a_manual_capture(video: Path, tmp_path: Path):
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=video.parent.parent))
+    client = TestClient(
+        create_app(cfg, fake_transcriber()),
+        base_url="http://127.0.0.1:8765",
+        headers={"Origin": "http://127.0.0.1:8765"},
+    )
+    params = {"id": "video:videos/mock.webm", "q": 4}
+    png = encode_png(np.zeros((4, 4, 3), dtype=np.uint8))
+    assert save_frame(video, 4, png, full=True) == "mock_assets/q4_full.png"
+    assert client.get("/api/exam/frame", params={**params, "full": 1}).status_code == 200
+    assert client.post("/api/exam/frame", params=params, content=png).status_code == 200
+    assert client.get("/api/exam/frame", params={**params, "full": 1}).status_code == 404
+    assert client.get("/api/exam/frame", params=params).status_code == 200

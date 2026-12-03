@@ -2,7 +2,7 @@
 // computer-based test (PLAN_UI_REDESIGN §4.5): a Directions screen before each part, read aloud,
 // then each question with its PREPARATION / RESPONSE TIME clock. Nothing to click once started.
 import { api } from "./api.js";
-import { endScreen, guardExit, startGate } from "./exam-shell.js";
+import { endScreen, guardExit, showFatal, startGate } from "./exam-shell.js";
 import { Recorder } from "./recorder.js";
 import { askRedo, examView, runResponse } from "./response.js";
 import {
@@ -68,7 +68,7 @@ export function directionsFor(task, items, readingS) {
 
 async function showDirections(task, items, readingS, recorder) {
   const { title, text } = directionsFor(task, items, readingS);
-  view.setHeading("Directions");
+  view.setHeading("TOEIC Speaking");
   view.setPhase("Hướng dẫn", "directions");
   logPhase("directions", items[0].q, recorder, { task });
   content.replaceChildren(
@@ -229,5 +229,5 @@ async function main() {
 main().catch((err) => {
   window.__examState = "error";
   window.__examError = String(err);
-  content.replaceChildren(el("p", { class: "error" }, `Lỗi: ${err.message}`));
+  showFatal(content, err);
 });

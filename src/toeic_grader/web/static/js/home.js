@@ -4,23 +4,33 @@ import { api } from "./api.js";
 import { boardChip, renderBoard } from "./board.js";
 import { actionMenu } from "./menu.js";
 import { mountVideoImport } from "./video-import.js";
+import { mountWritingImport } from "./writing-import.js";
 import { $, el, fmtDateTime, icon, toast } from "./ui.js";
 
-const KIND_LABELS = { pack: "Gói đề", video: "Video" };
+const KIND_LABELS = { pack: "Gói đề", video: "Video", writing: "Writing" };
+const EXAM_PAGES = { pack: "exam", video: "video-exam", writing: "writing-exam" };
 const POLL_MS = 3000;
 
 function link(href, label, cls = "button", iconName = null) {
   return el("a", { class: cls, href }, iconName ? icon(iconName, { size: 18 }) : null, label);
 }
 
-const examUrl = (e) =>
-  `/${e.kind === "pack" ? "exam" : "video-exam"}.html?exam=${encodeURIComponent(e.id)}`;
-const sessionExam = (s, e) => s.test_id === e.id || `pack:${s.test_id}` === e.id;
+const examUrl = (e) => `/${EXAM_PAGES[e.kind]}.html?exam=${encodeURIComponent(e.id)}`;
+const sessionExam = (s, e) => s.exam_id === e.id || s.test_id === e.id || `pack:${s.test_id}` === e.id;
+const reviewUrl = (s) =>
+  `/${s.mode === "writing" ? "writing-review" : "review"}.html?session=${encodeURIComponent(s.id)}`;
 
 function sessionState(s) {
-  if (s.status === "graded") return el("span", { class: "chip ok" }, icon("circle-check", { size: 14 }), "Đã chấm");
+  if (s.status === "graded" || s.graded_at) return el("span", { class: "chip ok" }, icon("circle-check", { size: 14 }), "Đã chấm");
   if (s.completed_at) return el("span", { class: "chip ok" }, icon("circle-check", { size: 14 }), "Đã nộp");
-  return el("span", { class: "chip warn" }, `Đang làm ${s.recorded_count}/11`);
+  return el("span", { class: "chip warn" }, s.mode === "writing" ? `Đang làm ${s.answered_count}/8` : `Đang làm ${s.recorded_count}/11`);
+}
+
+/** Speaking and Writing tests in one list, newest first. */
+async function allSessions() {
+  const [speaking, writing] = await Promise.all([api.sessions(), api.writingSessions()]);
+  return [...speaking, ...writing.map((w) => ({ ...w, mode: "writing" }))]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
 }
 
 // ---- next steps ----
@@ -42,7 +52,7 @@ function renderNext(exams, sessions) {
       el("p", { class: "next-title" }, "Thêm một video đề thi ở ô bên dưới; app tự đánh dấu mốc và tách đề.")));
   }
   if (last) {
-    const href = `/review.html?session=${encodeURIComponent(last.id)}`;
+    const href = reviewUrl(last);
     blocks.push(el("div", { class: "next-block" },
       el("p", { class: "next-kicker" }, "Bài vừa làm"),
       el("p", { class: "next-title" }, last.exam_title || last.test_id),
@@ -59,11 +69,14 @@ function examRow(e, open) {
   const actions = [];
   let chip;
   let board = null;
-  if (e.kind === "pack") {
+  if (e.kind === "pack" || e.kind === "writing") {
     chip = e.ready
       ? el("span", { class: "chip ok" }, icon("circle-check", { size: 14 }), "Sẵn sàng")
-      : el("span", { class: "chip warn" }, icon("circle-x", { size: 14 }), "Đề lỗi");
+      : el("span", { class: "chip warn" }, icon("circle-x", { size: 14 }), e.kind === "writing" ? "Chưa đủ 8 câu" : "Đề lỗi");
     if (e.ready) actions.push(link(examUrl(e), "Làm bài", "button primary", "play"));
+    if (e.kind === "writing") {
+      actions.push(link(`/writing-edit.html?exam=${id}`, "Xem & sửa đề", e.ready ? "button" : "button primary", "pencil"));
+    }
   } else {
     chip = boardChip(e.counts, e.split, e.ready);
     const edit = link(`/marker.html?exam=${id}`, "Xem & sửa đề", e.ready ? "button" : "button primary", "pencil");
@@ -213,7 +226,7 @@ function sessionRow(s) {
         iconName: "trash-2",
         undo: () => { row.hidden = false; },
         onCommit: () => {
-          api.deleteSession(s.id, { keepalive: true })
+          (s.mode === "writing" ? api.deleteWritingSession : api.deleteSession)(s.id, { keepalive: true })
             .then(() => {
               row.remove();
               if (!$("#sessions li")) renderSessions(); // show the empty state
@@ -226,7 +239,7 @@ function sessionRow(s) {
       });
     },
   }, icon("trash-2", { size: 18 }), "Xóa");
-  const href = `/review.html?session=${encodeURIComponent(s.id)}`;
+  const href = reviewUrl(s);
   return el("li", {},
     el("div", { class: "what" },
       el("div", { class: "title" }, el("a", { href }, s.exam_title || s.test_id)),
@@ -238,7 +251,7 @@ function sessionRow(s) {
 }
 
 async function renderSessions() {
-  const sessions = await api.sessions();
+  const sessions = await allSessions();
   if (!sessions.length) {
     $("#sessions").replaceChildren(el("p", { class: "empty" }, "Chưa có bài nào. Chọn một đề ở trên để bắt đầu."));
     return sessions;
@@ -253,11 +266,12 @@ async function refresh() {
       $("#exams").replaceChildren(el("p", { class: "error" }, e.message));
       return [];
     }),
-    api.sessions().catch(() => []),
+    allSessions().catch(() => []),
   ]);
   renderNext(exams, sessions);
 }
 
 mountVideoImport($("#video-import"), { onImported: () => refresh().catch(() => {}) });
+mountWritingImport($("#writing-import"));
 refresh().catch(() => {});
 renderSessions().catch((e) => $("#sessions").replaceChildren(el("p", { class: "error" }, e.message)));

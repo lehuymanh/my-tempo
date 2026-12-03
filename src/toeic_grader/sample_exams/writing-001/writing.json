@@ -1,0 +1,42 @@
+{
+  "test_id": "writing-001",
+  "title": "Đề Writing số 1 (đề mẫu tự soạn)",
+  "items": [
+    {"q": 1, "task": "write_sentence", "image": "q1_bench.png", "words": ["bench", "read"],
+     "scene_notes": ["a person sitting on a park bench", "reading a book", "a tree behind the bench"]},
+    {"q": 2, "task": "write_sentence", "image": "q2_bus.png", "words": ["bus", "while"],
+     "scene_notes": ["two people standing at a bus stop", "a yellow bus arriving"]},
+    {"q": 3, "task": "write_sentence", "image": "q3_cart.png", "words": ["box", "push"],
+     "scene_notes": ["a worker in a warehouse", "pushing a cart loaded with boxes", "shelves in the background"]},
+    {"q": 4, "task": "write_sentence", "image": "q4_desk.png", "words": ["laptop", "next to"],
+     "scene_notes": ["a person standing at a long table", "a laptop on the table", "a cup next to the laptop", "a window on the wall"]},
+    {"q": 5, "task": "write_sentence", "image": "q5_rain.png", "words": ["umbrella", "because"],
+     "scene_notes": ["a person holding a red umbrella", "it is raining", "a city street with buildings"]},
+    {
+      "q": 6, "task": "respond_email",
+      "email": {
+        "from": "Linda Park, Harbor View Hotel",
+        "to": "Conference organizer",
+        "subject": "Your booking for the sales conference",
+        "sent": "March 3, 9:15 A.M.",
+        "body": "Thank you for choosing Harbor View Hotel for your company's sales conference on April 18. We have reserved our main meeting room for 60 people. To help us prepare, please let us know if you have any special requirements for the event."
+      },
+      "directions": "Respond to the e-mail as if you are the conference organizer. In your e-mail, ask TWO questions and make ONE request."
+    },
+    {
+      "q": 7, "task": "respond_email",
+      "email": {
+        "from": "Tom Becker",
+        "to": "All staff, Marketing Department",
+        "subject": "Team lunch next Friday",
+        "sent": "May 12, 2:40 P.M.",
+        "body": "Hi everyone, our department finished the spring campaign ahead of schedule, so the manager has agreed to pay for a team lunch next Friday. I am organizing it, but I am not sure where we should go or what time works best. Any ideas are welcome!"
+      },
+      "directions": "Respond to the e-mail as if you work in the Marketing Department. In your e-mail, give TWO suggestions and ask ONE question."
+    },
+    {
+      "q": 8, "task": "opinion_essay",
+      "question": "Some people prefer to work for a large company, while others prefer to work for a small company. Which would you prefer? Give reasons or examples to support your opinion."
+    }
+  ]
+}

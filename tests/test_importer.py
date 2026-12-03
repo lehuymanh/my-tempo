@@ -352,3 +352,17 @@ def test_clean_incoming(tmp_path: Path):
     (inc / "a.part").write_bytes(b"x")
     importer.clean_incoming(tmp_path)
     assert list(inc.iterdir()) == []
+
+
+def test_writing_video_becomes_a_writing_draft(jobs):
+    """PLAN_WRITING W7: a YouTube Writing video is turned into pictures; the video is not kept."""
+    mgr, _ = jobs
+    job_id = mgr.submit(WATCH, "fast", None, writing=True)
+    done = _wait_for(mgr, job_id, "done")
+    assert done["writing"] and done["exam_id"].startswith("writing:")
+    folder = mgr.exams_dir / done["exam_id"].split(":", 1)[1]
+    src = json.loads((folder / "sources" / "sources.json").read_text("utf-8"))
+    assert src["files"] == [WATCH] and src["blocks"] and "at_s" in src["blocks"][0]
+    assert mgr.wait_idle()
+    left = {p.suffix for p in mgr.exams_dir.rglob("*") if p.is_file()}
+    assert left <= {".png", ".json"}

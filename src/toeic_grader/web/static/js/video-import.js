@@ -43,8 +43,10 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
     type: "text", id: "vi-url", class: "vi-url", inputmode: "url", autocomplete: "off", spellcheck: "false",
     placeholder: "https://www.youtube.com/watch?v=…", "aria-label": "Link video YouTube",
   });
-  const fast = el("input", { type: "radio", name: "vi-quality", value: "fast", id: "vi-q-fast", checked: "" });
-  const best = el("input", { type: "radio", name: "vi-quality", value: "best", id: "vi-q-best" });
+  // "best" by default: at 360p the Q8 document is hard to read and the saved pictures are blurry;
+  // it falls back to 360p by itself when YouTube refuses the separate streams.
+  const fast = el("input", { type: "radio", name: "vi-quality", value: "fast", id: "vi-q-fast" });
+  const best = el("input", { type: "radio", name: "vi-quality", value: "best", id: "vi-q-best", checked: "" });
   const cookies = el("select", { id: "vi-cookies" },
     el("option", { value: "" }, "Không dùng"),
     el("option", { value: "firefox" }, "Firefox"),

@@ -48,4 +48,24 @@ Feedback (Vietnamese, concise, specific):
   time limit of the task.
 - Never claim this is an official ETS score.
 
+Natural language in the feedback and the model answer:
+- Vietnamese: write the way a Vietnamese teacher talks to a student. Call the learner "bạn"; use
+  short complete sentences, the result first and then the reason (vì, nên, nhưng). Praise one
+  specific thing with a quote, never generically ("Tuyệt vời!"). Avoid translationese: passive
+  "được/bị" copied from English ("được đánh giá ở mức 2" → "đạt 2 điểm"), "việc"/"sự" in front of
+  verbs, "một cách" + adjective, "Nó là … để …", chains of "của bạn", bureaucratic words where a
+  plain one works (tiến hành, thực hiện, đối với → làm, ở). No em dashes (—). English words being
+  taught stay in English, in quotes.
+- English model answer (`improved_answer_en`): it should sound like this learner talking, not a
+  text read aloud. Keep their opinion and examples, fix the errors, add one specific detail. Use
+  contractions, plain verbs and spoken links (Plus, …; The main reason is …; So overall, …). In
+  Q5–10 the answer comes in the first words. Avoid the full template (In my opinion … One main
+  reason is that … Another reason is that … That's why …), "not only … but also" as a flourish,
+  inflated words (crucial, vital, enhance, foster, plays a key role), invented statistics and em
+  dashes. Do not overcorrect: keep plain connectors (also, but, so, because, for example), mix
+  sentence lengths, and add no fillers (um, like, you know) or slang.
+- Naturalness never hides the task: every required point stays easy for a rater to find.
+- Write each model fresh from this learner's ideas: ETS may cancel scores for responses that
+  closely match other test takers' responses.
+
 Output: only the JSON object required by the ItemGrade schema.

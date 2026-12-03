@@ -430,7 +430,9 @@ def test_youtube_import_job_flow(vclient: TestClient):
         "title",
         "warnings",
         "auto_marks",
+        "writing",
     }
+    assert done["writing"] is False
     # The test clip's soundtrack is one long tone: marking ran and found no beeps.
     assert done["auto_marks"]["status"] == "no_beeps"
     assert len(done["warnings"]) == 2  # the test clip is short and low-resolution

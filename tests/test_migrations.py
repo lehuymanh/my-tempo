@@ -15,6 +15,7 @@ EXPECTED_TABLES = {
     "session_summaries",
     "api_usage",
     "real_scores",
+    "writing_api_usage",
 }
 
 
@@ -48,8 +49,10 @@ def test_fresh_database_reaches_latest_version(tmp_path: Path):
         "0003_analysis.sql",
         "0004_grading.sql",
         "0005_phone_feedback.sql",
+        "0006_writing.sql",
+        "0007_writing_api_usage.sql",
     ]
-    assert current_version(conn) == latest_version() == 5
+    assert current_version(conn) == latest_version() == 7
     assert _tables(conn) >= EXPECTED_TABLES
     assert conn.execute("SELECT id FROM learners").fetchone()[0] == "default"
 

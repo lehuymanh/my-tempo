@@ -7,25 +7,25 @@
 </head>
 <body class="exam-page" data-phase="idle">
 <div class="ets">
-  <header class="ets-bar">
-    <a class="ets-exit" href="/" id="exit"><i data-icon="log-out" data-size="18"></i>Thoát</a>
-    <h1 class="ets-title" id="qnum" lang="en">TOEIC Speaking</h1>
-    <span id="mic" role="status">Mic tắt</span>
-  </header>
-  <main class="ets-body ets-video">
-    <p id="note" aria-live="polite"></p>
-    <div id="intro"></div>
+  <a class="ets-exit" href="/" id="exit" aria-keyshortcuts="Escape"><i data-icon="log-out" data-size="16"></i>Thoát</a>
+  <span id="mic" role="status">Mic tắt</span>
+  <main class="ets-stage ets-video">
+    <header class="ets-bar"><h1 class="ets-title" id="qnum" lang="en">TOEIC Speaking</h1></header>
+    <div class="ets-body">
+      <p id="note" aria-live="polite"></p>
+      <div id="intro"></div>
+      <div id="text-panel" hidden></div>
+    </div>
+    <!-- While the exam runs the video fills the frame; its own screens are the exam screens. -->
     <div class="video-wrap" id="video-wrap" hidden>
       <video id="video" playsinline preload="auto"></video>
       <div id="timer-mask" class="timer-mask" hidden aria-hidden="true"></div>
       <div class="ets-clock over-video" id="clock" lang="en" hidden><div class="ets-clock-label" id="clock-label">PREPARATION TIME</div><div class="ets-clock-time" id="timer" role="timer" data-format="clock">00:00:00</div></div>
     </div>
-    <div id="text-panel" hidden></div>
+    <footer class="ets-foot">
+      <button id="resume" class="primary" hidden>Tiếp tục</button>
+    </footer>
   </main>
-  <footer class="ets-foot">
-    <button id="pause" class="quiet" hidden>Tạm dừng khẩn cấp (làm lại câu này)</button>
-    <button id="resume" class="primary" hidden>Tiếp tục</button>
-  </footer>
   <p id="phase" class="sr-only" aria-live="polite"></p>
 </div>
 <script type="module" src="/js/video-runner.js"></script>

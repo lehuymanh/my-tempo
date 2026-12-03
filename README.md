@@ -15,10 +15,11 @@
 | 2 | Pipeline bằng chứng | xong phần code và test; chờ bạn nghiệm thu, đo WER để chốt model |
 | 2b | Nhập video đề (upload, YouTube, gợi ý mốc) | xong phần code và test; chờ bạn thử với video và link YouTube thật |
 | 3 | MCP server (Claude chấm bài) | xong phần code và test; chờ bạn thử chấm trong Claude Desktop |
-| 4 | Chế độ API và báo cáo | chưa làm |
+| 4 | Chế độ API và báo cáo | chế độ API xong phần code và test (bước W6, cho cả Speaking và Writing); chưa chấm thử với API key thật; báo cáo riêng chưa làm |
 | 5 | Tùy chọn: bộ cài Windows | xong bộ cài và smoke test trên máy bạn; chờ bạn thử trên một máy khác |
 | 5-PA | Phát âm theo âm (model âm vị chạy trên máy) | PA0–PA4 xong: có trong phân tích, evidence gửi Claude và trang Xem lại; PA5 (hiệu chỉnh bằng bộ câu người Việt) chờ dữ liệu |
 | 5 | Tùy chọn còn lại (MCP App, hiệu chỉnh bằng điểm thật) | chưa làm |
+| W | Luyện và chấm TOEIC Writing ([docs/PLAN_WRITING.md](docs/PLAN_WRITING.md)) | W0–W7 xong phần code và test: gói đề, màn thi, trang xem lại, chấm qua MCP và qua API, thêm đề từ Word, PDF, ảnh và video YouTube; chờ bạn thử chấm bằng API key thật và thêm đề từ một video thật |
 
 ## Cài bằng bộ cài Windows (cho người dùng)
 
@@ -102,23 +103,31 @@ Trong app, thanh trên cùng có **Luyện thi · Đề thi · Bài đã làm ·
 mic, thử độ ổn định ghi âm và kết nối Claude Desktop.
 
 1. **Bắt đầu thi**: màn bắt đầu tự kiểm tra mic 3 giây khi hôm nay chưa kiểm tra (đạt thì vào thi luôn;
-   chưa đạt thì báo lý do và có nút kiểm tra lại). Trang **Cài đặt → Kiểm tra mic** vẫn có bản đầy đủ
-   (ghi thử 5 giây rồi nghe lại).
-2. **Làm bài**: màn thi trông như bài thi thật trên máy của ETS: thanh **Question N of 11**, đề ở giữa,
-   ô đồng hồ **PREPARATION TIME / RESPONSE TIME 00:00:45** ở dưới. 11 câu chạy liên tục theo đúng kết
-   cấu và thời gian chuẩn (SPEC mục 3; câu 11 chuẩn bị 45 s, trả lời 60 s), không cần bấm gì:
+   chưa đạt thì báo lý do và có nút kiểm tra lại). Nếu tiếng dùng được nhưng nhỏ (dưới −35 dBFS khi nói)
+   thì app nhắc nói to hơn hoặc tăng mic trong Windows, rồi đợi bạn bấm **Vẫn bắt đầu thi**. Trình duyệt
+   chặn mic hay không tìm thấy mic thì app nói rõ cách sửa và có nút **Kiểm tra mic**. Trang **Cài đặt →
+   Kiểm tra mic** vẫn có bản đầy đủ (ghi thử 5 giây rồi nghe lại).
+2. **Làm bài**: màn thi trông như bài thi thật trên máy của ETS: một khung 16:9 giữa nền tối, thanh
+   **Question N of 11**, đề ở giữa, ô đồng hồ **PREPARATION TIME / RESPONSE TIME 00:00:45** ở dưới; cỡ
+   chữ theo khung nên màn nào trông cũng như nhau. Lúc thi không có chữ tiếng Việt hay nút nào trên màn:
+   khi đang ghi âm có chấm đỏ cạnh RESPONSE TIME. **Thoát** ở góc (hoặc phím **Esc**) mở menu tạm dừng:
+   Tiếp tục thi, Làm lại câu này (đề video) hoặc Thoát bài thi. 11 câu chạy liên tục theo đúng kết cấu
+   và thời gian chuẩn (SPEC mục 3; câu 11 chuẩn bị 45 s, trả lời 60 s), không cần bấm gì:
    - Đề gói: trước mỗi phần (1–2, 3–4, 5–7, 8–10, 11) có màn **Directions** đọc to bằng giọng tiếng Anh
      của máy. Câu 5 đọc tình huống trước câu hỏi. Câu 8–10 chỉ nghe câu hỏi, không hiện chữ (trừ khi
      máy không có giọng tiếng Anh); câu 10 nghe hai lần. Hết bài hiện "End of the Speaking Test".
-   - Đề video: video tự có màn hướng dẫn. App phủ ô đồng hồ của mình lên chỗ video in đồng hồ (giữa,
-     phía dưới, như các video kiểu ETS) từ lúc đếm ngược, nên khi video cho ít giờ hơn chuẩn (ví dụ câu
-     11 chỉ 30 s) đồng hồ vẫn chạy liền đủ 45 s. Đề có "che đồng hồ" (timer mask) thì dùng vùng đó.
+   - Đề video: video lấp đầy khung (thanh tiêu đề là của chính video) và tự có màn hướng dẫn. App phủ ô
+     đồng hồ của mình lên chỗ video in đồng hồ (giữa, phía dưới, như các video kiểu ETS) từ lúc đếm
+     ngược, nên khi video cho ít giờ hơn chuẩn (ví dụ câu 11 chỉ 30 s) đồng hồ vẫn chạy liền đủ 45 s. Đề
+     có "che đồng hồ" (timer mask) thì dùng vùng đó. App đo độ to tiếng đề của mỗi video và hạ âm lượng
+     video to xuống cùng một mức (khoảng −24 dBFS khi nói), tiếng bíp cũng theo mức đó.
 3. **Xem lại**: đầu trang là điểm (khi đã chấm) và **3 việc nên luyện nhất**; chưa chấm thì có nút
    **Chấm bằng Claude** (chép sẵn lời nhắn "Chấm bài thi <mã bài>" để dán vào Claude Desktop, hoặc chỉ
    đường sang Cài đặt nếu chưa kết nối). Dưới là 11 dòng gọn, mỗi dòng có điểm, tối đa hai nhãn cần chú ý
    và nút **Nghe**: bản ghi phát ở thanh cố định cuối màn hình, không cần mở dòng. Bấm dòng (hoặc Enter)
-   để xem transcript máy nghe được và vài chỉ số (thời gian bắt đầu nói, tốc độ nói, số lần ngừng dài,
-   từ đệm, độ khớp đề ở câu 1–2, số thông tin đúng ở câu 8–10); "Mở tất cả" mở cả 11 câu.
+   để xem transcript máy nghe được và vài chỉ số (thời gian bắt đầu nói, tốc độ nói, mức nói nhỏ/vừa/to,
+   số lần ngừng dài, từ đệm, độ khớp đề ở câu 1–2, số thông tin đúng ở câu 8–10); "Mở tất cả" mở cả 11
+   câu.
    Từ tô vàng là từ máy nghe không chắc (độ tin cậy dưới `[asr] low_conf_p`, mặc định 0,5), thường do
    phát âm chưa rõ, nói nhỏ hoặc ồn. Máy không được xem đề khi chép lời, nên transcript là những gì máy
    nghe thấy, không bị sửa theo đề; nhưng một từ phát âm lệch vẫn được viết thành từ tiếng Anh gần nhất.
@@ -330,6 +339,93 @@ trở lên có độ tin cậy thấp hoặc cần giáo viên xem lại. Cấp 
 npx @modelcontextprotocol/inspector uv --directory E:\TOEIC_GRADER run --no-sync toeic-mcp
 ```
 
+## Chấm qua Claude API (tính phí)
+
+Cách này không cần mở Claude Desktop: app tự gọi Claude Messages API rồi hiện điểm ngay trong trang Xem
+lại, cho cả bài Speaking và bài Writing. Cần API key của Anthropic (tạo ở console.anthropic.com);
+Anthropic tính phí theo token vào tài khoản API của bạn. Chấm qua Claude Desktop vẫn giữ nguyên và không
+tốn phí API.
+
+1. Vào **Cài đặt**, thẻ **Chấm qua Claude API**: dán key rồi bấm **Lưu key**. Key được cất trong Windows
+   Credential Manager (thư viện `keyring`), không ghi ra file; bấm **Xóa key** để gỡ.
+2. Ở trang Xem lại của bài chưa chấm, bấm **Chấm ngay qua API**, chọn model, đọc dòng ghi thứ sẽ gửi đi,
+   rồi bấm **Bắt đầu chấm**.
+
+- **Gửi lên Anthropic:** prompt chấm và rubric, đề và ảnh đề, bài viết (Writing) hoặc bằng chứng bài nói
+  dạng chữ và số (Speaking: transcript, chỉ số trôi chảy, ngữ điệu, phát âm). Bản ghi âm không được gửi.
+  App không ghi nội dung bài vào log.
+- **Model:** Haiku 5.5 (rẻ nhất), Sonnet 5.5 (mặc định, theo `[grading] model` trong `config.toml`) hoặc
+  Opus 5.5 (kỹ nhất). Claude tự quyết định nghĩ bao lâu (adaptive thinking, mặc định của các model này).
+- **Cách chấm:** mỗi câu một request, tối đa 3 request cùng lúc (`max_parallel_requests`). Kết quả phải qua
+  đúng bộ kiểm tra như khi chấm bằng MCP; sai thì app gửi lại một lần kèm lỗi. Xong hết các câu thì app
+  xin thêm phần tổng kết; khoảng 0–200 vẫn do app tính.
+- **Lỗi mạng hay một câu bị lỗi:** câu đã chấm được giữ; bấm **Bắt đầu chấm** lần nữa để chấm phần còn
+  thiếu. SDK tự thử lại khi gặp lỗi 429 và 5xx.
+- **Chi phí:** số token và chi phí ước tính của từng request được ghi vào bảng `api_usage` (Speaking) và
+  `writing_api_usage` (Writing) trong cơ sở dữ liệu; tổng chi phí của lượt chấm hiện ra khi xong. Giá dùng
+  để ước tính (USD mỗi triệu token vào / ra): Haiku 5.5 0,10 / 0,50; Sonnet 5.5 2 / 10; Opus 5.5 4 / 20.
+
+## Luyện TOEIC Writing (Giai đoạn W)
+
+Đề Writing nằm chung danh sách đề ở trang chủ, nhãn **Writing**. App có sẵn một đề mẫu tự soạn
+(`writing-001`). Màn thi làm theo cấu trúc trong Examinee Handbook của ETS:
+
+- 8 câu, 58 phút tính giờ: câu 1–5 (viết một câu theo tranh, dùng hai từ cho sẵn) chung 8 phút; câu 6 và
+  câu 7 (trả lời email) mỗi câu 10 phút; câu 8 (bài luận nêu ý kiến, thường từ 300 từ) 30 phút.
+- Câu 1–5 đi qua lại bằng **Back** / **Next**. Bấm **Complete and Go to Next** thì app hỏi lại vì không quay
+  về được nữa; hết giờ thì app tự chuyển phần. Đồng hồ ở góc trên bên phải, bấm **Hide Time** để ẩn.
+- Như đề thật, ô soạn tắt kiểm tra chính tả và chặn phím tắt (Ctrl+C/V/X/Z/A…, chuột phải, kéo thả,
+  dán từ ngoài). Dùng các nút **Copy, Cut, Paste, Undo, Redo**; bộ nhớ Copy của mỗi câu là riêng.
+  Số từ hiện ở góc trên bên phải ô soạn.
+- Bài tự lưu lên app 5 giây một lần, mỗi lần chuyển câu và khi đóng trang. Lỡ đóng trình duyệt thì phần
+  đã viết vẫn còn; trang Xem lại có nút **Nộp bài với phần đã lưu**.
+
+**Trang Xem lại** của bài Writing có đề, bài viết và các số app tự đo: số từ, số câu, thời gian làm
+từng câu; câu 1–5 có dùng đủ hai từ không (nhận cả dạng khác của từ, ví dụ *read* → *reading*, *sit* →
+*sat*) và có đúng một câu không; câu 8 đủ 300 từ chưa. Các số này chỉ để tham khảo: Claude kiểm lại khi chấm.
+
+**Chấm:** bấm **Chấm bằng Claude** để chép lời nhắn `Chấm bài Writing <mã bài>`, rồi dán vào Claude
+Desktop (đã kết nối MCP). Claude nhận đề, tranh câu 1–5 và bài viết, chấm theo thang ETS (câu 1–5 0–3,
+câu 6–7 0–4, câu 8 0–5), viết nhận xét tiếng Việt, bài đã sửa lỗi và bài mẫu. Lỗi Claude trích ra được tô
+đỏ lượn sóng trong bài viết ở trang Xem lại. Có API key thì bấm **Chấm ngay qua API** để chấm ngay trong
+app (tính phí, xem mục Chấm qua Claude API).
+- Tool MCP: `list_writing_sessions`, `get_writing_test`, `get_rubric` (thêm `write_sentence`,
+  `respond_email`, `opinion_essay`), `submit_writing_grade`, `submit_writing_summary`; prompt
+  `grade_writing`.
+- **Khoảng điểm 0–200 do app tính** từ tổng thô tối đa 28, cùng cách ước tính tạm thời như Speaking
+  (tuyến tính, khoảng ±15, nới thêm khi Claude không chắc). ETS không công bố bảng quy đổi; đây là ước tính
+  luyện tập, không phải điểm ETS. App không ghi cấp độ ETS cho Writing.
+- Chấm lại một câu thì tổng kết cũ bị xóa cho tới khi Claude gửi tổng kết mới.
+
+**Thêm đề Writing** (ô "Thêm đề Writing" ở trang chủ): kéo thả, chọn hoặc dán (Ctrl+V) file Word
+(.docx), PDF hoặc ảnh chụp đề, nhiều file một lần. App đọc chữ và ảnh theo thứ tự trong file, đoán sẵn
+8 câu (dòng "từ / từ" của câu 1–5, các dòng From/To/Subject/Sent của email, câu hỏi cuối bài), rồi mở màn
+**Xem & sửa đề Writing**:
+- Mỗi câu một tab, sửa được mọi ô; tab còn thiếu có chấm vàng và danh sách "Đề chưa dùng được" chỉ rõ
+  câu nào thiếu gì. Bên phải là tài liệu gốc để đối chiếu.
+- Câu 1–5: chọn một ảnh của tài liệu, kéo chuột khoanh vùng tranh rồi bấm **Dùng vùng đã khoanh** (hoặc
+  **Dùng cả ảnh**). Tranh cắt ra lưu thành `q1.png`…`q5.png` trong thư mục đề.
+- Bấm **Nhờ Claude điền đề** để chép lời nhắn `Điền đề Writing <mã đề>` rồi dán vào Claude Desktop.
+  Claude đọc chữ và ảnh qua tool `get_writing_sources`, điền đủ 8 câu và tự cắt tranh qua
+  `save_writing_exam` (`list_writing_exams` liệt kê các đề còn thiếu). Đề mẫu có sẵn thì Claude không sửa.
+- Đề chưa đủ hiện "Chưa đủ 8 câu" ở trang chủ, chưa làm bài được; đủ rồi thì có nút **Làm bài**.
+- File gốc nằm trong `sources/` của thư mục đề, kèm `sources.json`. Mỗi file tối đa 25 MB, tối đa 30 file.
+- PDF: app đọc chữ từng trang (tối đa 40 trang) và lấy ảnh JPEG cùng ảnh màu/xám thông thường trong file.
+  Một số kiểu ảnh hiếm (CMYK, JPEG 2000, ảnh bảng màu) bị bỏ qua; khi đó chụp màn hình trang đề rồi dán
+  vào là được. PDF có mật khẩu thì không mở được.
+- Video đề Writing trên YouTube (như các video luyện đề có màn hình giống máy thi): dán link vào ô **Hoặc
+  dán link video đề Writing trên YouTube** rồi bấm **Lấy đề từ video**. App tải video (cần nhóm tùy chọn
+  `youtube`, như khi thêm video đề Speaking), cứ 2 giây xem một khung hình và giữ mỗi màn hình khác nhau
+  một ảnh (tối đa 30 ảnh, đồng hồ đếm ngược nhảy số không tính là màn mới), rồi xóa video. App không đoán
+  câu nào ở màn nào vì các màn đầu là phần hướng dẫn: bấm **Nhờ Claude điền đề** để Claude chọn màn có đề,
+  chép chữ và cắt tranh câu 1–5, hoặc tự làm ở màn Xem & sửa đề. Màn hình hiện ngắn hơn khoảng cách
+  keyframe của video (thường vài giây) có thể bị sót. Chỉ dùng video bạn có quyền dùng, để luyện tập cá
+  nhân.
+
+Gói đề Writing là một thư mục có `writing.json` (schema `src/toeic_grader/schemas/writing.schema.json`)
+và ảnh tranh câu 1–5. Kiểm tra bằng `uv run toeic-app validate-test <thư mục đề>`; đề lỗi cũng hiện
+"Đề lỗi" kèm lý do ở trang chủ.
+
 ## Thư mục đề
 
 Mặc định là `<thư mục dữ liệu>/exams` (đổi bằng `[paths] exams_dir`). Lệnh `toeic-app config show`
@@ -338,6 +434,7 @@ in ra đường dẫn thật. Mỗi đề nằm trong một thư mục con:
 ```
 exams/
   mock-001/manifest.json, q3_market.png, ...     # gói đề (SPEC 6.1)
+  writing-001/writing.json, q1_bench.png, ...     # gói đề Writing
   video-cua-toi/de-03.mp4                         # video đề
   video-cua-toi/de-03.timing.json                 # file mốc, tạo bằng màn hình "Xem & sửa đề"
 ```
@@ -353,7 +450,7 @@ Kiểm tra đề: `uv run toeic-app validate-test <thư mục đề hoặc file 
   (xem `trash.json` trong thư mục đó để biết chỗ cũ).
 - Các bài đã làm với đề đó vẫn giữ, nhưng nút xem trả lời mẫu của video ở trang xem lại sẽ không phát
   được nữa.
-- Đề mẫu có sẵn của app (`mock-001`) không có nút Xóa, vì mở lại app sẽ cài lại.
+- Đề mẫu có sẵn của app (`mock-001`, `writing-001`) không có nút Xóa, vì mở lại app sẽ cài lại.
 - Đang tách đề thì app chưa cho xóa. Video đang mở ở trang khác có thể khiến Windows khóa file; khi đó app
   báo lỗi và không đụng vào file nào.
 
@@ -373,8 +470,9 @@ bước cho biết đang ở đâu: Tải lên (hoặc Tải về) → Kiểm tr
 - **Từ máy tính:** chọn hoặc kéo thả file `.mp4`, `.m4v`, `.webm`, `.mov`, `.mkv` (tối đa
   `[import] max_upload_mb`, mặc định 4096 MB). File `.mov`/`.mkv` được đóng gói lại thành `.mp4` mà không
   chuyển mã, nên chỉ nhận khi là H.264 + AAC/MP3.
-- **Từ YouTube:** dán link một video (không nhận playlist hay kênh). "Nhanh" lấy bản 360p có sẵn hình và
-  tiếng; "Nét" tải hình (tối đa 1080p) và tiếng riêng rồi ghép trên máy, lỗi thì tự quay về 360p. Video
+- **Từ YouTube:** dán link một video (không nhận playlist hay kênh). "Nét" (mặc định) tải hình (tối đa
+  1080p) và tiếng riêng rồi ghép trên máy, lỗi thì tự quay về 360p; "Nhanh" lấy bản 360p có sẵn hình và
+  tiếng (chữ tài liệu câu 8 khó đọc). Video
   giới hạn tuổi hoặc bị YouTube hỏi "không phải bot" thì chọn trình duyệt đã đăng nhập ở "Tùy chọn tải
   YouTube" (nên thử Firefox; Chrome/Edge trên Windows thường không đọc được cookie). Cookie chỉ đưa cho
   yt-dlp, không được lưu hay ghi log. **Điều khoản YouTube không cho phép tải video về** nếu YouTube
@@ -443,7 +541,9 @@ Câu không có `P` thì app đếm đủ giờ chuẩn bị sau đoạn đề. 
 
 **Gợi ý mốc tự động:** nút "Gợi ý mốc từ tiếng bíp" trên màn hình đánh dấu nghe toàn bộ tiếng video,
 tìm tiếng bíp dùng nhiều nhất (bíp báo bắt đầu trả lời, và bíp bắt đầu chuẩn bị nếu có), rồi khớp với
-lịch 11 câu chuẩn để điền đoạn đề, mốc `P`/`R` và trả lời mẫu. Đây là bản nháp: xem "Ghi chú từng câu"
+lịch 11 câu chuẩn để điền đoạn đề, mốc `P`/`R` và trả lời mẫu. Sau đó app xem hình ở đầu mỗi câu (câu
+2–11) và bỏ phần video còn ở cuối câu trước (khung nhỏ có giáo viên đọc trả lời mẫu, thông báo "Stop
+Talking"), để đoạn đề bắt đầu đúng ở màn đề hoặc màn hướng dẫn. Đây là bản nháp: xem "Ghi chú từng câu"
 và nghe thử từng câu; không ổn thì bấm Hoàn tác. Câu không thấy tiếng bíp được để trống để đánh
 dấu tay; app không đoán. Hai câu cùng thời gian trả lời (ví dụ câu 5 và 6) mà mất một tiếng bíp thì có
 thể bị lệch một câu, nên app nhắc kiểm tra các câu bên cạnh. Phần text, ảnh và giáo viên chữa bạn đã
@@ -455,7 +555,10 @@ Có video (thường là video quay từ phần mềm thi thử) dùng hai tiế
 ghi cả hai tần số.
 
 **Tách đề tự động:** khi đã có mốc, nút "Tách đề" làm một lượt cho cả 11 câu:
-- chụp ảnh tranh câu 3–4 (giữa giờ chuẩn bị) và ảnh tài liệu câu 8 (giữa giờ đọc tài liệu);
+- chụp ảnh tranh câu 3–4 (giữa giờ chuẩn bị) và ảnh tài liệu câu 8 (giữa giờ đọc tài liệu), rồi tự
+  cắt bỏ thanh tiêu đề, logo, đồng hồ: app so khung đó với nền chung của các màn đếm ngược trong cùng
+  video và chỉ giữ phần khác. Không chắc chắn thì giữ nguyên khung. Khi đã cắt, app vẫn lưu nguyên khung
+  bên cạnh và có nút **Dùng nguyên khung** nếu bạn thấy cắt chưa đúng;
 - chép lời câu hỏi câu 5–11 (bỏ câu nhắc "Begin preparing now");
 - chép lời trả lời mẫu; với câu 1–2, lời giáo viên đọc mẫu cũng được dùng làm đoạn văn.
 
@@ -468,7 +571,7 @@ nháp, cần đọc lại.
 video. Khi thi, app phủ đồng hồ của chính nó lên đúng chỗ đó.
 
 **Tạo đề từ video** (mọi thứ nằm trong thư mục đề của bạn, không đi đâu khác):
-- "Chụp khung hình": lưu khung đang xem làm ảnh tranh câu 3–4 hoặc ảnh tài liệu câu 8.
+- "Chụp khung đang xem": lưu khung đang xem làm ảnh tranh câu 3–4 hoặc ảnh tài liệu câu 8 (không cắt).
 - "Chép lời đoạn đề (nháp)" và "Chép lời trả lời mẫu": Whisper trên máy chép lời các đoạn đã đánh dấu
   vào ô "Text đề". Đây là bản nháp do máy nghe, cần đọc và sửa lại. Lời trả lời mẫu hiện ở trang xem
   lại.
@@ -501,7 +604,8 @@ Video nên là `.mp4` (H.264/AAC) hoặc `.webm`; Chrome và Edge phát được
    `http://127.0.0.1:8765` bằng Chrome hoặc Edge. Cho phép dùng mic khi trình duyệt hỏi; nếu không thấy
    hỏi, kiểm tra Windows Settings → Privacy & security → Microphone.
 3. Kiểm tra mic, rồi làm trọn đề `mock-001` (khoảng 11 phút), nói thật vào mic ở mọi câu.
-4. Trong lúc thi, để ý chữ "Mic tắt" khi đang đọc đề/chuẩn bị và "Mic đang ghi" khi trả lời.
+4. Trong lúc thi, để ý chấm đỏ cạnh RESPONSE TIME: chỉ hiện khi đang trả lời (mic đang ghi), không hiện
+   khi đọc đề hay chuẩn bị.
 5. Xong bài, lấy mã bài ở trang chủ (mục "Bài đã làm") rồi chạy
    `uv run toeic-app session-info <mã bài>`: cột "Lệch" của cả 11 câu phải trong ±0,20 s.
 

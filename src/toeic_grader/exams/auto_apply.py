@@ -15,15 +15,22 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from toeic_grader.exams.common import ExamError, ValidationReport
 from toeic_grader.exams.timing import countdown_plan, timing_path_for, validate_timing_data
 from toeic_grader.exams.timings import INFO_READING_S, QUESTIONS
 
+if TYPE_CHECKING:
+    from toeic_grader.exams.auto_marks import MarkSuggestion
+
 # How the result is reported to the import screen and to MCP.
 STATUSES = ("saved", "draft", "no_beeps", "kept", "invalid", "error")
 SMALL_GAP_S = 0.5  # differences below this are rounding, not worth a note
+THUMB = (64, 36)  # grey thumbnails for finding where a prompt starts
+THUMB_STEP_S = 0.1
+MAX_SCAN_S = 120.0
+MIN_PROMPT_S = 1.0  # a trimmed prompt keeps at least this much before its countdown
 
 
 @dataclass
@@ -120,17 +127,84 @@ def check_and_save(
     return report, False
 
 
-def auto_mark(video: Path, *, title: str | None = None, save: bool = True) -> AutoMarkResult:
-    """Draft marks for `video`; save them when all 11 questions were found and they check out
-    and the video has no timing file yet."""
+def _countdown_mark(item: dict[str, Any]) -> float:
+    """Where the first countdown of the item's first segment starts (or its last half second)."""
+    start, end = item["play"][0]
+    marks = [item.get("reading_video_start"), item.get("prep_video_start")]
+    inside = [float(m) for m in marks if m is not None and start < float(m) < end]
+    return min(inside) if inside else float(end) - 0.5
+
+
+def trim_prompt_starts(video: Path, items: list[dict[str, Any]]) -> dict[int, float]:
+    """Move the start of each prompt (Q2-11) past what the video still shows of the previous
+    answer window (`auto_marks.steady_start`). Returns {q: seconds cut}; an unreadable picture
+    leaves the items as they are (the beeps alone still give usable marks)."""
+    import av  # bundled with faster-whisper (FFmpeg; see LICENSES.md)
+    import numpy as np
+
+    from toeic_grader.exams.auto_marks import steady_start
+
+    cut: dict[int, float] = {}
+    try:
+        with av.open(str(video)) as container:
+            if not container.streams.video:
+                return cut
+            stream = container.streams.video[0]
+            stream.thread_type = "AUTO"
+
+            def thumbs(t0: float, t1: float) -> list[tuple[float, np.ndarray]]:
+                container.seek(max(0, int((t0 - 1.0) / stream.time_base)), stream=stream)
+                out: list[tuple[float, np.ndarray]] = []
+                want = t0
+                for frame in container.decode(stream):
+                    if frame.time is None or frame.time < want - 0.02:
+                        continue
+                    grey = frame.reformat(width=THUMB[0], height=THUMB[1], format="gray")
+                    out.append((float(frame.time), grey.to_ndarray().astype(np.float32)))
+                    want = frame.time + THUMB_STEP_S
+                    if frame.time >= t1:
+                        break
+                return out
+
+            for item in items:
+                if item["q"] == QUESTIONS[0]:
+                    continue  # nothing of an earlier answer comes before Q1
+                start = float(item["play"][0][0])
+                mark = _countdown_mark(item)
+                if mark - start < MIN_PROMPT_S:
+                    continue
+                ref = thumbs(mark + 0.3, mark + 0.3)
+                if not ref:
+                    continue
+                found = steady_start(thumbs(start, min(mark, start + MAX_SCAN_S)), ref[0][1])
+                if found is not None and found - start >= 0.2 and found <= mark - MIN_PROMPT_S:
+                    item["play"][0][0] = round(found, 2)
+                    cut[int(item["q"])] = round(found - start, 1)
+    except (av.error.FFmpegError, OSError):
+        return {}
+    return cut
+
+
+def suggest_for_video(video: Path) -> MarkSuggestion:
+    """Draft marks from the beeps, then trim each prompt's start by the picture."""
     from toeic_grader.exams.auto_marks import suggest_marks
     from toeic_grader.exams.video_tools import extract_audio
 
+    suggestion = suggest_marks(extract_audio(video, 0.0, float("inf")))
+    for q, seconds in trim_prompt_starts(video, suggestion.items).items():
+        suggestion.notes.setdefault(q, []).append(
+            f"bỏ {seconds:.1f} s đầu: video còn đang ở cuối câu trước (hết giờ, trả lời mẫu)"
+        )
+    return suggestion
+
+
+def auto_mark(video: Path, *, title: str | None = None, save: bool = True) -> AutoMarkResult:
+    """Draft marks for `video`; save them when all 11 questions were found and they check out
+    and the video has no timing file yet."""
     try:
-        audio = extract_audio(video, 0.0, float("inf"))
+        suggestion = suggest_for_video(video)
     except ExamError as exc:
         return AutoMarkResult(status="error", message=str(exc), missing=list(QUESTIONS))
-    suggestion = suggest_marks(audio)
     items = suggestion.items
     result = AutoMarkResult(
         status="draft",

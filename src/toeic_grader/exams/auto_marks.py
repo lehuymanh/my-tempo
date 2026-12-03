@@ -14,6 +14,11 @@ and another when it runs out. When the beeps split into two alternating tones, t
 them into periods and aligns the full schedule (with the 3-second preparations of Q5-10) to the
 periods by their measured lengths instead (`fit_periods`).
 
+The beeps fix where each countdown starts, but not where the next prompt starts: after its own
+answer window a video may still show a "stop talking" notice or the teacher's sample answer in a
+small frame, with her voice. `steady_start` finds the first steady exam screen from thumbnails of
+the picture (read by `auto_apply.trim_prompt_starts`).
+
 The result is a *draft* in the timing-file format; nothing is saved until the user reviews it on
 the marker page. Every number here is a heuristic and is reported with a per-question note.
 """
@@ -53,6 +58,15 @@ SPEECH_HINT = 0.3  # answers often hold a sample answer, countdowns are quiet
 # Two-tone videos: the second tone must be common and must alternate with the first.
 TWO_TONE_MIN_SHARE = 0.25
 TWO_TONE_MIN_ALTERNATION = 0.8
+
+# Prompt starts from the picture (grey thumbnails, 0-255). Measured on two sample-exam videos:
+# cuts between screens change the mean level by 7-64, a "stop talking" notice lasts 0.6-1.8 s,
+# and a sample answer shown in a small frame differs from the exam screen's top band by ~105
+# (the exam's own screens by less than 5).
+SCENE_CUT = 6.0
+LAYOUT_TOL = 20.0
+LAYOUT_BAND = 0.14  # top share of the picture: the exam's title bar
+STEADY_S = 2.5
 
 
 @dataclass(frozen=True)
@@ -439,6 +453,31 @@ def fit_periods(periods: list[Period], speech: list[float] | None = None) -> dic
         else:
             i -= 1
     return out
+
+
+def steady_start(samples: list[tuple[float, np.ndarray]], ref: np.ndarray) -> float | None:
+    """When the prompt really starts: the first scene that has the exam's layout and lasts at
+    least STEADY_S, or the last scene (it runs into the countdown screen `ref`).
+
+    `samples` are (time, grey thumbnail) pairs in time order, from the draft start to the
+    countdown. A scene ends where the picture changes by more than SCENE_CUT; it has the exam's
+    layout when its top band matches `ref` in every sample. None when there are no samples.
+    """
+    band = max(1, round(LAYOUT_BAND * ref.shape[0]))
+    scenes: list[list[Any]] = []  # [start, same_layout]
+    prev: np.ndarray | None = None
+    for t, g in samples:
+        same = float(np.abs(g[:band] - ref[:band]).mean()) <= LAYOUT_TOL
+        if prev is None or float(np.abs(g - prev).mean()) > SCENE_CUT:
+            scenes.append([t, same])
+        else:
+            scenes[-1][1] = scenes[-1][1] and same
+        prev = g
+    for k, (start, same) in enumerate(scenes):
+        last = k == len(scenes) - 1
+        if same and (last or scenes[k + 1][0] - start >= STEADY_S):
+            return float(start)
+    return None
 
 
 def _speech_share(level: np.ndarray, start: float, end: float, threshold_db: float) -> float:

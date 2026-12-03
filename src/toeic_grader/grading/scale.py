@@ -41,11 +41,12 @@ class ScaledEstimate:
     level_low: int
     level_high: int
     widened: bool
+    raw_max: int = RAW_MAX
 
     def as_dict(self) -> dict[str, object]:
         return {
             "raw_total": self.raw_total,
-            "raw_max": RAW_MAX,
+            "raw_max": self.raw_max,
             "scaled_midpoint": self.midpoint,
             "scaled_range": [self.low, self.high],
             "ets_levels": [self.level_low, self.level_high],
@@ -71,10 +72,11 @@ def ets_level(score: int) -> int:
     return level
 
 
-def estimate(raw_total: int, unsure_items: int = 0) -> ScaledEstimate:
-    if not 0 <= raw_total <= RAW_MAX:
-        raise ValueError(f"raw total {raw_total} outside 0-{RAW_MAX}")
-    exact = raw_total / RAW_MAX * 200
+def estimate(raw_total: int, unsure_items: int = 0, raw_max: int = RAW_MAX) -> ScaledEstimate:
+    """`raw_max` 28 gives the Writing range (decision C of PLAN_WRITING: same placeholder)."""
+    if not 0 <= raw_total <= raw_max:
+        raise ValueError(f"raw total {raw_total} outside 0-{raw_max}")
+    exact = raw_total / raw_max * 200
     widened = unsure_items >= UNSURE_ITEMS
     half = HALF_WIDTH + (UNSURE_EXTRA if widened else 0)
     low = max(0, math.floor((exact - half) / 10) * 10)
@@ -88,4 +90,5 @@ def estimate(raw_total: int, unsure_items: int = 0) -> ScaledEstimate:
         level_low=ets_level(low),
         level_high=ets_level(high),
         widened=widened,
+        raw_max=raw_max,
     )

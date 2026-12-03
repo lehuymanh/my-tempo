@@ -23,6 +23,7 @@ import uuid
 import zlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -87,6 +88,68 @@ def grab_frame(video: Path, t: float, max_width: int | None = None) -> np.ndarra
             last = last.reformat(width=max_width, height=height)
         rgb: np.ndarray = last.to_ndarray(format="rgb24")
         return rgb
+
+
+# Cropping the picture (Q3-4) / document (Q8) out of the frame (PLAN_VIDEO_FIDELITY §2). The
+# "screen background" is the per-pixel median of the countdown frames of the text-only questions:
+# the title bar, logo and clock box are the same there, while the text moves. Measured on two
+# sample-exam videos (1080p and 360p): pictures cover 31-37 % of the frame, documents 28-41 %.
+BACKGROUND_QS = (1, 2, 5, 6, 7, 11)
+MIN_BACKGROUND_FRAMES = 3
+PLAIN_LEVEL = 225  # the page's own background (white) in every reference frame
+CHANGED = 40  # per-channel difference that makes a pixel "content"
+LINE_SHARE = {"picture": 0.15, "document": 0.01}  # content share of a row/column to keep it
+CROP_SHARE = (0.08, 0.75)  # a "crop" of nearly the whole frame means another screen
+CROP_ASPECT = (0.5, 3.0)
+
+
+def crop_box(
+    rgb: np.ndarray, background: np.ndarray, kind: str
+) -> tuple[int, int, int, int] | None:
+    """(left, top, right, bottom) of the content of `rgb` that is not part of the screen
+    `background`, or None when the result does not look like one picture/document."""
+    if rgb.shape != background.shape:
+        return None
+    plain = background.min(axis=2) > PLAIN_LEVEL
+    content = (np.abs(rgb.astype(np.int16) - background).max(axis=2) > CHANGED) & plain
+    h, w = content.shape
+    rows = np.flatnonzero(content.mean(axis=1) > LINE_SHARE[kind])
+    cols = np.flatnonzero(content.mean(axis=0) > LINE_SHARE[kind])
+    if not len(rows) or not len(cols):
+        return None
+    pad = max(2, round(0.01 * w))
+    left, top = max(0, int(cols[0]) - pad), max(0, int(rows[0]) - pad)
+    right, bottom = min(w, int(cols[-1]) + 1 + pad), min(h, int(rows[-1]) + 1 + pad)
+    share = (right - left) * (bottom - top) / (w * h)
+    aspect = (right - left) / max(1, bottom - top)
+    if not (CROP_SHARE[0] <= share <= CROP_SHARE[1] and CROP_ASPECT[0] <= aspect <= CROP_ASPECT[1]):
+        return None
+    return left, top, right, bottom
+
+
+@lru_cache(maxsize=2)
+def _background(video: str, times: tuple[float, ...]) -> np.ndarray | None:
+    frames = []
+    for t in times:
+        try:
+            frames.append(grab_frame(Path(video), t))
+        except ExamError:
+            continue
+    if len(frames) < MIN_BACKGROUND_FRAMES or len({f.shape for f in frames}) != 1:
+        return None
+    return np.median(np.stack(frames), axis=0).astype(np.int16)
+
+
+def screen_background(video: Path, items: list[dict[str, Any]]) -> np.ndarray | None:
+    """The exam screen without its content, from the text-only questions' countdowns."""
+    times = []
+    for item in items:
+        mark, play = item.get("prep_video_start"), item.get("play") or []
+        if item.get("q") in BACKGROUND_QS and mark is not None and play:
+            times.append(round(min(float(mark) + 1.0, float(play[-1][1]) - 0.1), 2))
+    if len(times) < MIN_BACKGROUND_FRAMES:
+        return None
+    return _background(str(video), tuple(sorted(times)))
 
 
 def frame_time(item: dict[str, Any]) -> float | None:
@@ -172,14 +235,30 @@ def _transcribe_segments(
 
 
 def run_step(
-    video: Path, item: dict[str, Any], step: Step, transcribe: Transcribe
+    video: Path,
+    item: dict[str, Any],
+    step: Step,
+    transcribe: Transcribe,
+    items: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """One step's result: {"image": rel} or {"text": {key: value}} (may be empty)."""
+    """One step's result: {"image": rel, "cropped": bool} or {"text": {key: value}} (may be
+    empty). With all `items`, a picture/document is cropped out of the screen; the whole frame
+    is kept as q{n}_full.png so the marker page can switch back to it."""
     if step.kind == "image":
         t = frame_time(item)
         if t is None:
             return {}
-        return {"image": save_frame(video, step.q, encode_png(grab_frame(video, t)))}
+        rgb = grab_frame(video, t)
+        background = screen_background(video, items) if items else None
+        box = None
+        if background is not None:
+            box = crop_box(rgb, background, "document" if step.q == 8 else "picture")
+        if box is None:
+            return {"image": save_frame(video, step.q, encode_png(rgb)), "cropped": False}
+        save_frame(video, step.q, encode_png(rgb), full=True)
+        left, top, right, bottom = box
+        crop = np.ascontiguousarray(rgb[top:bottom, left:right])
+        return {"image": save_frame(video, step.q, encode_png(crop)), "cropped": True}
     if step.kind == "question_text":
         text = clean_question(_transcribe_segments(video, question_segments(item), transcribe))
         return {"text": {"question_text": text}} if text else {}
@@ -286,7 +365,7 @@ class SplitJobs:
                 with self._lock:
                     job.step = step.label
                 try:
-                    out = run_step(video, by_q[step.q], step, transcribe)
+                    out = run_step(video, by_q[step.q], step, transcribe, list(by_q.values()))
                 except ExamError as exc:
                     out = {}
                     with self._lock:
@@ -295,6 +374,7 @@ class SplitJobs:
                     res = job.results.setdefault(step.q, {})
                     if "image" in out:
                         res["image"] = out["image"]
+                        res["cropped"] = out.get("cropped", False)
                     if out.get("text"):
                         res.setdefault("text", {}).update(out["text"])
                     job.done += 1

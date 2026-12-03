@@ -2,7 +2,8 @@
 // top, then one compact row per question that opens on demand. Answers play in a player that
 // stays at the bottom of the screen.
 import { api } from "./api.js";
-import { $, el, fmtDateTime, fmtNum, icon, TASK_LABELS, toast } from "./ui.js";
+import { apiGrade } from "./claude-api.js";
+import { $, el, fmtDateTime, fmtNum, icon, MIC_LOUD_DBFS, MIC_QUIET_DBFS, TASK_LABELS, toast } from "./ui.js";
 
 const sessionId = new URLSearchParams(location.search).get("session");
 const player = $("#player");
@@ -143,10 +144,12 @@ function gradeInvite(session) {
   const how = claudeConnected === false
     ? el("p", { class: "small" }, "Claude Desktop chưa kết nối với app. ", el("a", { href: "/settings.html" }, "Kết nối trong Cài đặt"), " rồi bấm lại.")
     : el("p", { class: "small muted" }, `Bấm để chép lời nhắn “${ask}”, rồi dán vào Claude Desktop. Claude chỉ nhận chữ và số đo, bản ghi âm không rời khỏi máy.`);
+  const viaApi = apiGrade({ kind: "speaking", sessionId: session.id, onDone: refresh });
   return el("div", { class: "grade-invite" },
     el("p", { class: "grade-invite-title" }, graded ? `Claude đã chấm ${graded}/11 câu, chưa có tổng kết.` : "Chưa chấm điểm"),
     how,
-    el("div", { class: "actions" }, copy));
+    el("div", { class: "actions" }, copy, viaApi.button),
+    viaApi.panel);
 }
 
 function scoreBlock(session) {
@@ -210,6 +213,13 @@ let queue = { queued: [], running: null };
 
 function metric(label, value) {
   return value === null || value === undefined ? null : el("span", { class: "num" }, `${label} ${value}`);
+}
+
+/** Loudness of the speech in a recording, in words (PLAN_VIDEO_FIDELITY §3, V2). */
+function speechLevel(dbfs) {
+  if (dbfs === null || dbfs === undefined) return null;
+  const word = dbfs < MIC_QUIET_DBFS ? "nhỏ" : dbfs > MIC_LOUD_DBFS ? "to" : "vừa";
+  return `${word} (${fmtNum(dbfs, 0)} dBFS)`;
 }
 
 let wordStop = null;
@@ -369,6 +379,7 @@ function renderAnalysis(s, q) {
   const parts = [
     metric("Bắt đầu nói sau", s.response_latency_s !== null ? `${fmtNum(s.response_latency_s, 1)} s` : null),
     metric("Tốc độ", s.speech_rate_wpm !== null ? `${Math.round(s.speech_rate_wpm)} từ/phút` : null),
+    metric("Mức nói:", speechLevel(s.speech_level_dbfs)),
     metric("Ngừng ≥ 1 s:", s.long_pause_count),
     metric("Từ đệm (ít nhất):", s.filled_pauses),
     metric("Khớp đề", s.match_rate !== null && s.match_rate !== undefined ? `${Math.round(s.match_rate * 100)}%` : null),

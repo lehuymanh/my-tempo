@@ -115,11 +115,117 @@ def agenda() -> Image.Image:
     return img
 
 
+# --- writing-001: the five pictures of Questions 1-5 ------------------------------------------
+
+OUT_W = OUT.parent / "writing-001"
+
+
+def bench() -> Image.Image:
+    img = Image.new("RGB", (W, H), "#cfe8ff")
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 420, W, H], fill="#8bc34a")  # grass
+    d.rectangle([660, 150, 720, 430], fill="#795548")  # tree
+    d.ellipse([560, 20, 820, 260], fill="#43a047")
+    d.rectangle([280, 360, 620, 380], fill="#8d6e63")  # bench seat
+    d.rectangle([280, 300, 620, 320], fill="#8d6e63")  # backrest
+    for x in (300, 590):
+        d.rectangle([x, 380, x + 12, 450], fill="#5d4037")
+    person(d, 430, 250, "#ef6c00")  # sitting reader
+    d.rectangle([395, 330, 465, 370], fill="#1565c0", outline="#333")  # open book
+    d.line([430, 330, 430, 370], fill="#ffffff", width=2)
+    return img
+
+
+def bus_stop() -> Image.Image:
+    img = Image.new("RGB", (W, H), "#e3f2fd")
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 450, W, H], fill="#9e9e9e")  # road
+    d.rectangle([0, 430, W, 450], fill="#bdbdbd")  # kerb
+    d.rectangle([60, 140, 80, 430], fill="#455a64")  # stop pole
+    d.rectangle([20, 110, 120, 160], fill="#1e88e5")
+    d.text((38, 120), "BUS", fill="#ffffff", font=font(28))
+    person(d, 170, 250, "#8e24aa")
+    person(d, 260, 250, "#00897b")
+    d.rectangle([420, 230, 900, 430], fill="#fbc02d", outline="#333", width=3)  # bus arriving
+    for i in range(5):
+        d.rectangle([440 + i * 90, 255, 510 + i * 90, 320], fill="#bbdefb", outline="#333")
+    for x in (480, 820):
+        d.ellipse([x - 35, 400, x + 35, 470], fill="#212121")
+    return img
+
+
+def cart() -> Image.Image:
+    img = Image.new("RGB", (W, H), "#f5f5f5")
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 470, W, H], fill="#bcaaa4")  # floor
+    for i in range(4):  # warehouse shelves
+        d.rectangle([40 + i * 230, 60, 230 + i * 230, 80], fill="#8d6e63")
+        d.rectangle([40 + i * 230, 200, 230 + i * 230, 220], fill="#8d6e63")
+    person(d, 300, 290, "#1e88e5")  # worker
+    d.line([330, 360, 420, 360], fill="#1e88e5", width=12)  # arms to the handle
+    d.rectangle([420, 410, 700, 430], fill="#607d8b")  # cart
+    for x in (450, 670):
+        d.ellipse([x - 18, 430, x + 18, 466], fill="#263238")
+    for i, y in enumerate((330, 250)):
+        for j in range(3 - i):
+            d.rectangle(
+                [440 + j * 85 + i * 40, y, 515 + j * 85 + i * 40, y + 78],
+                fill="#d7a86e",
+                outline="#6d4c41",
+                width=3,
+            )  # boxes
+    return img
+
+
+def desk() -> Image.Image:
+    img = Image.new("RGB", (W, H), "#fff8e1")
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 500, W, H], fill="#a1887f")
+    d.rectangle([600, 60, 860, 260], fill="#b3e5fc", outline="#6d4c41", width=6)  # window
+    d.rectangle([180, 400, 820, 430], fill="#6d4c41")  # desk
+    for x in (200, 790):
+        d.rectangle([x, 430, x + 14, 520], fill="#4e342e")
+    person(d, 360, 240, "#c2185b")  # woman at the desk
+    d.polygon([(430, 330), (590, 330), (610, 400), (450, 400)], fill="#90a4ae", outline="#333")
+    d.rectangle([450, 398, 640, 404], fill="#607d8b")  # laptop
+    d.rectangle([660, 360, 700, 400], fill="#ffffff", outline="#333")  # cup next to it
+    d.arc([695, 368, 715, 388], 270, 90, fill="#333", width=3)
+    return img
+
+
+def rain() -> Image.Image:
+    img = Image.new("RGB", (W, H), "#90a4ae")
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 470, W, H], fill="#546e7a")  # wet street
+    for x in range(0, W, 240):  # buildings
+        d.rectangle([x + 20, 120, x + 200, 470], fill="#78909c", outline="#455a64")
+        for wy in (160, 250, 340):
+            d.rectangle([x + 50, wy, x + 90, wy + 50], fill="#cfd8dc")
+            d.rectangle([x + 130, wy, x + 170, wy + 50], fill="#cfd8dc")
+    for i in range(70):  # rain
+        x, y = (i * 137) % W, (i * 89) % 440
+        d.line([x, y, x - 8, y + 26], fill="#e3f2fd", width=2)
+    person(d, 480, 300, "#ffb300")
+    d.pieslice([380, 190, 580, 330], 180, 360, fill="#d32f2f", outline="#333")  # umbrella
+    d.line([480, 260, 480, 330], fill="#333", width=4)
+    return img
+
+
 def main() -> None:
     market().save(OUT / "q3_market.png", optimize=True)
     office().save(OUT / "q4_office.png", optimize=True)
     agenda().save(OUT / "q8_agenda.png", optimize=True)
-    print(f"Wrote images to {OUT}")
+    scenes = (
+        ("q1_bench", bench),
+        ("q2_bus", bus_stop),
+        ("q3_cart", cart),
+        ("q4_desk", desk),
+        ("q5_rain", rain),
+    )
+    OUT_W.mkdir(exist_ok=True)
+    for name, draw in scenes:
+        draw().save(OUT_W / f"{name}.png", optimize=True)
+    print(f"Wrote images to {OUT} and {OUT_W}")
 
 
 if __name__ == "__main__":

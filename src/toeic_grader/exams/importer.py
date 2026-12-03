@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from toeic_grader.exams.common import ExamError
 from toeic_grader.exams.timing import VIDEO_SUFFIXES
 
 log = logging.getLogger(__name__)
@@ -642,6 +643,7 @@ class JobInfo:
     title: str | None = None
     warnings: list[str] = field(default_factory=list)
     auto_marks: dict[str, Any] | None = None
+    writing: bool = False  # a TOEIC Writing video: becomes a Writing draft (PLAN_WRITING W7)
     cancel: threading.Event = field(default_factory=threading.Event)
 
     def public(self) -> dict[str, Any]:
@@ -656,6 +658,7 @@ class JobInfo:
             "title": self.title,
             "warnings": list(self.warnings),
             "auto_marks": self.auto_marks,
+            "writing": self.writing,
         }
 
 
@@ -689,10 +692,13 @@ class ImportJobs:
             return YoutubeStatus(True, _pkg_version("yt-dlp"), find_js_runtime(), None)
         return youtube_status(self.enabled)
 
-    def submit(self, url: str, quality: str, cookies_from_browser: str | None) -> str:
-        """Queue a download; raises ImportRejected for a bad URL."""
+    def submit(
+        self, url: str, quality: str, cookies_from_browser: str | None, *, writing: bool = False
+    ) -> str:
+        """Queue a download; raises ImportRejected for a bad URL. `writing`: make a TOEIC Writing
+        draft from the video's screens instead of a Speaking video exam."""
         canonical = parse_youtube_url(url)
-        job = JobInfo(uuid.uuid4().hex, canonical, quality, cookies_from_browser)
+        job = JobInfo(uuid.uuid4().hex, canonical, quality, cookies_from_browser, writing=writing)
         with self._lock:
             self._jobs[job.job_id] = job
             self._prune()
@@ -762,6 +768,20 @@ class ImportJobs:
                     job, state="error", message=explain_youtube_error(str(exc)), progress=None
                 )
 
+    def _writing_draft(self, job: JobInfo, video: Path, title: str) -> None:
+        """One picture per screen of the downloaded video, kept as a Writing draft; the video
+        itself is not kept (the caller removes the download folder)."""
+        from toeic_grader.exams import writing_import  # imports this module
+
+        self._update(job, state="checking", message="Đang lấy khung hình từng màn", progress=1.0)
+        try:
+            folder, _ = writing_import.import_video(
+                self.exams_dir, video, title, job.url, self.max_minutes
+            )
+        except ExamError as exc:
+            raise ImportRejected(str(exc)) from exc
+        self._update(job, state="done", message="Xong", exam_id=f"writing:{folder}", title=title)
+
     def _process(self, job: JobInfo) -> None:
         work = self.exams_dir / INCOMING_DIR / job.job_id
         self._update(job, state="downloading", message="Đang tải video")
@@ -792,8 +812,11 @@ class ImportJobs:
             )
             if job.cancel.is_set():
                 raise JobCancelled
-            self._update(job, state="checking", message="Đang kiểm tra video", progress=1.0)
             title = result.title or result.video_id or "video"
+            if job.writing:
+                self._writing_draft(job, result.path, title)
+                return
+            self._update(job, state="checking", message="Đang kiểm tra video", progress=1.0)
             source = {"source": "youtube", "url": job.url, "title": title}
             done = finalize_video(
                 self.exams_dir,

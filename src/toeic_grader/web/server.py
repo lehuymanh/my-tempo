@@ -5,10 +5,12 @@ from __future__ import annotations
 import logging
 from importlib import resources
 from pathlib import Path
+from typing import Any
 
 import uvicorn
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from starlette.responses import Response
 
 from toeic_grader import __version__
 from toeic_grader.config import AppConfig
@@ -16,13 +18,25 @@ from toeic_grader.exams.auto_split import AutoSplitter
 from toeic_grader.exams.importer import ImportJobs, YdlFactory, clean_incoming
 from toeic_grader.exams.manage import purge_trash
 from toeic_grader.exams.split_exam import SplitJobs
+from toeic_grader.grading.api_grader import ApiGrader
 from toeic_grader.pipeline.evidence import Transcriber
 from toeic_grader.pipeline.runner import AnalysisQueue, Analyzer
 from toeic_grader.sessions import SessionStore
 from toeic_grader.web.api import router
 from toeic_grader.web.security import LocalOnlyMiddleware
+from toeic_grader.writing_sessions import WritingStore
 
 log = logging.getLogger(__name__)
+
+
+class RevalidatedStatic(StaticFiles):
+    """Pages, CSS and JS are checked with the server on every load (cheap: ETag, local server), so
+    after an update the browser never mixes a new page with an old cached script or stylesheet."""
+
+    def file_response(self, *args: Any, **kwargs: Any) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 def static_dir() -> Path:
@@ -51,6 +65,7 @@ def create_app(
     app.state.config = config
     app.state.config_file = config_file
     app.state.store = SessionStore(config)
+    app.state.writing = WritingStore(config)
     # The ASR model is only loaded when the first answer is analysed.
     app.state.analysis = AnalysisQueue(
         Analyzer(config, transcriber), low_priority=config.pipeline.low_priority
@@ -62,6 +77,7 @@ def create_app(
     except OSError as exc:
         log.warning("could not empty the exam trash: %s", type(exc).__name__)
     app.state.splits = SplitJobs()
+    app.state.api_grader = ApiGrader(config)
     # Whisper comes from the analysis worker's engine, loaded on first use.
     app.state.auto_split = AutoSplitter(
         app.state.splits,
@@ -78,7 +94,7 @@ def create_app(
         on_marked=app.state.auto_split.start,
     )
     app.include_router(router)
-    app.mount("/", StaticFiles(directory=static_dir(), html=True), name="static")
+    app.mount("/", RevalidatedStatic(directory=static_dir(), html=True), name="static")
     app.add_middleware(LocalOnlyMiddleware, port=config.server.port)
     return app
 

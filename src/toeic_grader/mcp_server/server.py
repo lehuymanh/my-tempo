@@ -22,16 +22,28 @@ from toeic_grader.config import AppConfig
 from toeic_grader.exams import registry
 from toeic_grader.exams.common import ExamError, ValidationReport
 from toeic_grader.exams.timings import QUESTIONS, STANDARD
+from toeic_grader.exams.writing import SPEC as WRITING_SPEC
 from toeic_grader.grading.report import render_report
 from toeic_grader.grading.store import GradeStore, GradingError
 from toeic_grader.grading.validate import criteria_for, validate_item_grade, validate_summary
-from toeic_grader.mcp_server.evidence_view import compact_evidence, image_files, prompt_materials
+from toeic_grader.mcp_server.evidence_view import (
+    compact_evidence,
+    image_files,
+    prompt_materials,
+    writing_items,
+)
 from toeic_grader.sessions import DEFAULT_LEARNER, SessionNotFound, SessionStore
+from toeic_grader.writing_sessions import WritingGradeError, WritingStore
 
 SERVER_NAME = "toeic-speaking"
-TASKS = ("read_aloud", "describe_picture", "respond_questions", "respond_info", "express_opinion")
+WRITING_TASKS = ("write_sentence", "respond_email", "opinion_essay")
+TASKS = (
+    "read_aloud", "describe_picture", "respond_questions", "respond_info", "express_opinion",
+    *WRITING_TASKS,
+)
 TaskName = Literal[
-    "read_aloud", "describe_picture", "respond_questions", "respond_info", "express_opinion"
+    "read_aloud", "describe_picture", "respond_questions", "respond_info", "express_opinion",
+    "write_sentence", "respond_email", "opinion_essay",
 ]
 TEXT_KEYS = ("reference_text", "question_text", "context", "document_text", "sample_answer_text")
 
@@ -48,7 +60,13 @@ INSTRUCTIONS = (
     "To mark a video exam: suggest_video_marks drafts the marks from the video's beeps; for "
     "questions it could not find, look at stills with get_video_frame(at_s=...) (the on-screen "
     "countdown tells where a period starts), then save all 11 items with save_video_marks. Keep "
-    "the official prep_s/resp_s: the app tops up or cuts the video's own countdowns itself."
+    "the official prep_s/resp_s: the app tops up or cuts the video's own countdowns itself. "
+    "To grade a TOEIC Writing test: list_writing_sessions, get_writing_test (prompts, answers, "
+    "measured facts and the Q1-5 pictures), get_rubric for write_sentence / respond_email / "
+    "opinion_essay, submit_writing_grade for Q1-8, then submit_writing_summary. To complete a "
+    "Writing test the learner added from Word, PDF, pictures or a video: list_writing_exams, "
+    "get_writing_sources, then save_writing_exam (cut Q1-5 pictures out of a page with "
+    "{source, crop})."
 )
 
 
@@ -139,6 +157,87 @@ class SummarySaved(BaseModel):
     score_text: str = Field(description="Show this range to the learner as is")
 
 
+class WritingRow(BaseModel):
+    session_id: str
+    exam_title: str
+    taken_at: str
+    submitted: bool
+    answered_questions: int
+    graded: bool
+
+
+class WritingList(BaseModel):
+    sessions: list[WritingRow]
+
+
+class WritingItem(BaseModel):
+    q: int
+    task: str
+    max_score: int
+    prompt: dict[str, Any]
+    answer: str
+    measured: dict[str, Any] = Field(description="Facts the app measured; check them yourself")
+    seconds_on_question: float
+    graded: bool
+
+
+class WritingTest(BaseModel):
+    session_id: str
+    exam_title: str
+    submitted: bool
+    items: list[WritingItem]
+    images: list[str] = Field(description="Labels of the pictures attached as image content")
+    next_step: str
+
+
+class WritingGradeSaved(BaseModel):
+    saved: bool
+    q: int
+    summary_removed: bool
+    graded_questions: list[int]
+    remaining_questions: list[int]
+
+
+class WritingSummarySaved(BaseModel):
+    saved: bool
+    raw_total: int
+    raw_max: int
+    scaled_midpoint: int
+    scaled_range: list[int]
+    widened_for_uncertainty: bool
+    label: str
+    score_text: str = Field(description="Show this range to the learner as is")
+
+
+class WritingExamRow(BaseModel):
+    exam_id: str
+    title: str
+    ready: bool = Field(description="False: the eight questions are not complete yet")
+    problems: list[str]
+    has_sources: bool = Field(description="Made from files the learner added")
+
+
+class WritingExamList(BaseModel):
+    exams: list[WritingExamRow]
+
+
+class WritingSources(BaseModel):
+    exam_id: str
+    title: str
+    files: list[str]
+    blocks: list[dict[str, Any]] = Field(description="Text and pictures in reading order")
+    images: list[str] = Field(description="Pictures attached as image content, in this order")
+    draft: dict[str, Any] = Field(description="The pack as saved now (may be incomplete)")
+    problems: list[str]
+
+
+class WritingExamSaved(BaseModel):
+    saved: bool
+    ready: bool
+    problems: list[str]
+    pictures: dict[str, str] = Field(description="Question -> picture file the app cut")
+
+
 class HistoryRow(BaseModel):
     session_id: str
     exam_title: str
@@ -225,6 +324,7 @@ def _missing_for_video(items: list[dict[str, Any]]) -> list[str]:
 def build_server(config: AppConfig) -> MCPServer:
     sessions = SessionStore(config)
     grades = GradeStore(config)
+    writing = WritingStore(config)
     exams_dir = config.paths.resolved_exams_dir
     mcp = MCPServer(SERVER_NAME, version=__version__, instructions=INSTRUCTIONS)
 
@@ -362,7 +462,18 @@ def build_server(config: AppConfig) -> MCPServer:
     @mcp.tool(title="Rubric for a task type", annotations=READ_ONLY)
     def get_rubric(task: TaskName) -> Rubric:
         """The paraphrased ETS scoring guide for one task type, with the score scale, the
-        capping rules and what to look for. Call once per task type before grading it."""
+        capping rules and what to look for. Call once per task type before grading it. Speaking
+        tasks: read_aloud ... express_opinion; Writing: write_sentence, respond_email,
+        opinion_essay."""
+        if task in WRITING_TASKS:
+            wqs = [q for q, spec in WRITING_SPEC.items() if spec.task == task]
+            return Rubric(
+                task=task,
+                questions=wqs,
+                criteria=["holistic"],
+                max_score=WRITING_SPEC[wqs[0]].max_score,
+                rubric_markdown=prompt_file("rubrics", f"{task}.md"),
+            )
         qs = [q for q, spec in STANDARD.items() if spec.task == task]
         crit = criteria_for(qs[0])
         return Rubric(
@@ -413,6 +524,204 @@ def build_server(config: AppConfig) -> MCPServer:
         except GradingError as exc:
             raise ToolError(str(exc)) from exc
         return SummarySaved(**res)
+
+    # --- TOEIC Writing (docs/PLAN_WRITING.md W3) -------------------------------------------
+
+    def writing_or_error(session_id: str) -> dict[str, Any]:
+        try:
+            return writing.get(session_id)
+        except SessionNotFound as exc:
+            raise ToolError(
+                f"No Writing test '{session_id}'. Call list_writing_sessions to see ids."
+            ) from exc
+
+    @mcp.tool(title="List TOEIC Writing tests", annotations=READ_ONLY)
+    def list_writing_sessions(limit: int = 10) -> WritingList:
+        """Recent TOEIC Writing practice tests, newest first. Only submitted tests can be
+        graded; 'the latest test' means the first submitted one here."""
+        return WritingList(
+            sessions=[
+                WritingRow(
+                    session_id=r["id"],
+                    exam_title=r["exam_title"] or r["test_id"],
+                    taken_at=r["created_at"],
+                    submitted=r["completed_at"] is not None,
+                    answered_questions=r["answered_count"],
+                    graded=r["graded_at"] is not None,
+                )
+                for r in writing.list(limit)
+            ]
+        )
+
+    @mcp.tool(title="A TOEIC Writing test to grade", annotations=READ_ONLY)
+    def get_writing_test(session_id: str) -> Annotated[CallToolResult, WritingTest]:
+        """The eight prompts, the learner's typed answers, the facts the app measured (word and
+        sentence counts, whether the given words appear, essay length) and the five pictures of
+        Questions 1-5 as images, in question order."""
+        writing_or_error(session_id)
+        w, rows, pic_by_q = writing_items(writing, session_id)
+        pics = [(f"Q{q} picture", path) for q, path in pic_by_q.items()]
+        submitted = w["completed_at"] is not None
+        result = WritingTest(
+            session_id=session_id,
+            exam_title=w["exam_title"] or w["test_id"],
+            submitted=submitted,
+            items=[WritingItem(**r) for r in rows],
+            images=[label for label, _ in pics],
+            next_step="Call get_rubric for each Writing task, then submit_writing_grade for Q1-8."
+            if submitted
+            else "Not submitted: ask the learner to submit the test in the app first.",
+        )
+        content: list[TextContent | ImageContent] = [
+            TextContent(type="text", text=result.model_dump_json(indent=1))
+        ]
+        for label, path in pics:
+            fmt = path.suffix.lower().lstrip(".").replace("jpg", "jpeg")
+            content.append(TextContent(type="text", text=label))
+            content.append(Image(data=path.read_bytes(), format=fmt).to_image_content())
+        return CallToolResult(content=content, structured_content=result.model_dump(mode="json"))
+
+    @mcp.tool(title="Save the grade of one Writing answer", annotations=WRITES)
+    def submit_writing_grade(
+        session_id: str, q: int, grade: dict[str, Any], model: str | None = None
+    ) -> WritingGradeSaved:
+        """Validate and store the grade of one Writing answer (WritingGrade schema): q, task,
+        score (Q1-5 0-3, Q6-7 0-4, Q8 0-5), rationale, confidence, limitations, feedback_vi
+        {strengths, issues [{quote, problem, fix}], practice}, corrected_en, sample_en. Each
+        issue's quote must copy the learner's words exactly. On error nothing is saved and
+        every problem is listed: fix them and call again."""
+        writing_or_error(session_id)
+        try:
+            res = writing.save_grade(session_id, q, grade, "mcp", model)
+        except WritingGradeError as exc:
+            raise ToolError(f"Grade for Q{q} rejected, nothing saved. Fix it: {exc}") from exc
+        return WritingGradeSaved(q=q, **res)
+
+    @mcp.tool(title="Save the Writing test summary", annotations=WRITES)
+    def submit_writing_summary(session_id: str, summary: dict[str, Any]) -> WritingSummarySaved:
+        """After all 8 grades: store the overall feedback (SessionSummary schema:
+        overall_strengths and top_priorities at most 3 Vietnamese strings each,
+        study_plan_7_days, confidence_note, items_needing_human_review with question numbers
+        1-8). Returns the raw total out of 28 and the app's provisional 0-200 range; show that
+        range as is."""
+        writing_or_error(session_id)
+        try:
+            res = writing.save_summary(session_id, summary)
+        except WritingGradeError as exc:
+            raise ToolError(f"Summary rejected, nothing saved. Fix and resubmit: {exc}") from exc
+        lo, hi = res["scaled_range"]
+        return WritingSummarySaved(
+            **res, score_text=f"{lo}–{hi} (Writing, thang 0–200). {res['label']}"
+        )
+
+    def writing_exam(exam_id: str) -> registry.ExamEntry:
+        try:
+            entry = registry.find(exams_dir, exam_id)
+        except KeyError as exc:
+            raise ToolError(f"No exam '{exam_id}'. Call list_writing_exams.") from exc
+        if entry.kind != "writing":
+            raise ToolError(f"'{exam_id}' is not a Writing test")
+        return entry
+
+    @mcp.tool(title="List TOEIC Writing tests in the app", annotations=READ_ONLY)
+    def list_writing_exams() -> WritingExamList:
+        """Writing tests the learner can take. ready=false is a draft made from files the
+        learner added (Word, PDF, pictures): complete it with get_writing_sources and
+        save_writing_exam."""
+        from toeic_grader.exams.writing_import import SOURCES
+
+        return WritingExamList(
+            exams=[
+                WritingExamRow(
+                    exam_id=e.id,
+                    title=e.title,
+                    ready=e.ready,
+                    problems=list(e.problems),
+                    has_sources=(e.folder / SOURCES).is_dir(),
+                )
+                for e in registry.discover(exams_dir)
+                if e.kind == "writing"
+            ]
+        )
+
+    @mcp.tool(title="Files a Writing test was made from", annotations=READ_ONLY)
+    def get_writing_sources(exam_id: str) -> Annotated[CallToolResult, WritingSources]:
+        """The text and page pictures read from the learner's Word/PDF/picture files, or one
+        picture per screen of a test video (blocks carry `at_s`, the time in the video), the
+        draft of the eight questions as saved now and what is still wrong with it. Each picture
+        comes as image content after a text line with its name (use that name in
+        save_writing_exam). A video's first screens are usually directions and sample answers
+        may follow the questions: take only the prompts."""
+        from toeic_grader.exams import writing_import
+        from toeic_grader.exams.common import safe_child
+        from toeic_grader.exams.writing import validate_writing
+
+        entry = writing_exam(exam_id)
+        src = writing_import.sources(entry.folder)
+        try:
+            draft = writing_import.raw_pack(entry.folder)
+        except ExamError as exc:
+            raise ToolError(str(exc)) from exc
+        names = [b["image"] for b in src["blocks"] if "image" in b]
+        names = names[: writing_import.MAX_VIDEO_FRAMES]
+        result = WritingSources(
+            exam_id=exam_id,
+            title=entry.title,
+            files=src["files"],
+            blocks=src["blocks"],
+            images=names,
+            draft=draft,
+            problems=validate_writing(entry.folder)[0].errors,
+        )
+        content: list[TextContent | ImageContent] = [
+            TextContent(type="text", text=result.model_dump_json(indent=1))
+        ]
+        for name in names:
+            path = safe_child(entry.folder, name)
+            if path is None or not path.is_file():
+                continue
+            fmt = path.suffix.lower().lstrip(".").replace("jpg", "jpeg")
+            content.append(TextContent(type="text", text=name))
+            content.append(Image(data=path.read_bytes(), format=fmt).to_image_content())
+        return CallToolResult(content=content, structured_content=result.model_dump(mode="json"))
+
+    @mcp.tool(title="Save the questions of a Writing test", annotations=WRITES)
+    def save_writing_exam(
+        exam_id: str, title: str, items: list[dict[str, Any]]
+    ) -> WritingExamSaved:
+        """Store all eight questions (writing.json items): Q1-5 {q, task: "write_sentence",
+        image, words: [two words or phrases]}; Q6-7 {q, task: "respond_email", email: {from, to,
+        subject, sent, body}, directions}; Q8 {q, task: "opinion_essay", question}. A Q1-5
+        `image` is a picture name from get_writing_sources, or {"source": name, "crop": [left,
+        top, right, bottom]} with fractions 0-1 of that picture to cut the question's picture out
+        of a page. Copy the test's English text exactly. Returns what is still wrong (saved
+        anyway); ready=true means the learner can take the test."""
+        from toeic_grader.exams import manage, writing_import  # numpy: keep startup light
+
+        entry = writing_exam(exam_id)
+        if manage.is_builtin(entry):
+            raise ToolError("This is the app's built-in sample test; it cannot be changed.")
+        pictures: dict[str, str] = {}
+        fixed = []
+        try:
+            for item in items:
+                image = item.get("image") if isinstance(item, dict) else None
+                if isinstance(image, dict):
+                    q = int(item.get("q", 0))
+                    crop = [float(v) for v in image.get("crop") or [0, 0, 1, 1]]
+                    name = writing_import.crop_picture(
+                        entry.folder, q, str(image.get("source", "")), crop
+                    )
+                    item = {**item, "image": name}
+                    pictures[f"Q{q}"] = name
+                fixed.append(item)
+            old = writing_import.raw_pack(entry.folder)
+            report = writing_import.save_pack(entry.folder, {**old, "title": title, "items": fixed})
+        except (ExamError, ValueError, TypeError) as exc:
+            raise ToolError(f"Nothing saved: {exc}") from exc
+        return WritingExamSaved(
+            saved=True, ready=report.ok, problems=report.errors, pictures=pictures
+        )
 
     @mcp.tool(title="Learner's past results", annotations=READ_ONLY)
     def get_learner_history(learner_id: str = DEFAULT_LEARNER, limit: int = 10) -> LearnerHistory:
@@ -675,5 +984,17 @@ def build_server(config: AppConfig) -> MCPServer:
         lang = "Vietnamese" if feedback_language == "vi" else feedback_language
         workflow = prompt_file("grade_session.md").replace("{feedback_language}", lang)
         return f"{prompt_file('grader_system.md')}\n\n{workflow}\n\n{target}"
+
+    @mcp.prompt(title="Grade a TOEIC Writing test")
+    def grade_writing(session_id: str = "", feedback_language: str = "vi") -> str:
+        """Grade one Writing practice test end to end (the latest submitted one if no id)."""
+        target = (
+            f"Grade Writing test `{session_id}`."
+            if session_id
+            else "Grade the most recent submitted Writing test (call list_writing_sessions)."
+        )
+        lang = "Vietnamese" if feedback_language == "vi" else feedback_language
+        workflow = prompt_file("grade_writing.md").replace("{feedback_language}", lang)
+        return f"{workflow}\n\n{target}"  # self-contained: grader_system.md is about Speaking
 
     return mcp

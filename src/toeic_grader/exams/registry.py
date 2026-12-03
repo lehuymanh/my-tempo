@@ -1,7 +1,8 @@
 """Discover exams under the exams directory.
 
-Layout: <exams_dir>/<folder>/manifest.json for test packs, and
-<exams_dir>/<folder>/<video>.mp4 (+ optional <video>.timing.json) for free-video exams.
+Layout: <exams_dir>/<folder>/manifest.json for test packs,
+<exams_dir>/<folder>/<video>.mp4 (+ optional <video>.timing.json) for free-video exams, and
+<exams_dir>/<folder>/writing.json for TOEIC Writing packs.
 Clients only ever pass opaque ids; paths are looked up here, never built from client input.
 """
 
@@ -19,8 +20,9 @@ from toeic_grader.exams.timing import (
     load_video_exam,
     timing_path_for,
 )
+from toeic_grader.exams.writing import WRITING_NAME, WritingPack, load_writing
 
-ExamKind = Literal["pack", "video"]
+ExamKind = Literal["pack", "video", "writing"]
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,18 @@ def _folders(exams_dir: Path) -> list[Path]:
 def discover(exams_dir: Path) -> list[ExamEntry]:
     entries: list[ExamEntry] = []
     for folder in _folders(exams_dir):
+        if (folder / WRITING_NAME).is_file():
+            try:
+                wp = load_writing(folder)
+                entries.append(ExamEntry(f"writing:{folder.name}", "writing", wp.title, folder))
+            except ExamError as exc:
+                problems = tuple(exc.report.errors if exc.report else [str(exc)])
+                entries.append(
+                    ExamEntry(
+                        f"writing:{folder.name}", "writing", folder.name, folder, None, False,
+                        problems,
+                    )
+                )
         if (folder / MANIFEST_NAME).is_file():
             try:
                 pack = load_pack(folder)
@@ -90,8 +104,10 @@ def find(exams_dir: Path, exam_id: str) -> ExamEntry:
     raise KeyError(exam_id)
 
 
-def load(entry: ExamEntry) -> TestPack | VideoExam:
+def load(entry: ExamEntry) -> TestPack | VideoExam | WritingPack:
     if entry.kind == "pack":
         return load_pack(entry.folder)
+    if entry.kind == "writing":
+        return load_writing(entry.folder)
     assert entry.video is not None
     return load_video_exam(timing_path_for(entry.video))

@@ -34,6 +34,8 @@
   --color-toast: #1e293b;
   --color-exam-bar: #1e293b;
   --color-on-exam-bar: #f8fafc;
+  --color-exam-surround: #0b1220;
+  --color-on-exam-surround: #cbd5e1;
   --color-on-toast: #f8fafc;
   --color-on-toast-action: #c7d2fe;
   /* spacing, shape, motion */
@@ -132,9 +134,9 @@ button.quiet, .button.quiet { border-color: transparent; background: transparent
 button.quiet:hover, .button.quiet:hover { background: var(--color-surface-muted); }
 button.icon-only, .button.icon-only { min-width: var(--target); padding: 0; }
 button:disabled, button:disabled:hover { opacity: .45; cursor: default; background: var(--color-surface); transform: none; }
-button.primary:disabled:hover { background: var(--color-primary); }
+button.primary:disabled, button.primary:disabled:hover { background: var(--color-primary); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
-input[type="text"], input:not([type]), input[type="number"], textarea, select {
+input[type="text"], input[type="password"], input:not([type]), input[type="number"], textarea, select {
   font: inherit; color: var(--color-text); background: var(--color-surface);
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); padding: 9px 12px;
 }
@@ -196,35 +198,50 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--col
 .list .problems { margin-top: 4px; font-size: 14px; }
 .empty { color: var(--color-text-muted); margin: 0; }
 
-/* exam screens: the real test's layout (PLAN_UI_REDESIGN §4.5). A dark bar with
-   "Question N of 11", the prompt on white, and the PREPARATION / RESPONSE TIME clock below. */
-body.exam-page { background: var(--color-surface); }
-.ets { min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; }
+/* exam screens: the real test's layout (PLAN_UI_REDESIGN §4.5, PLAN_VIDEO_FIDELITY §4). One 16:9
+   frame centred on a dark surround, like the test-centre monitor: a dark bar with "Question N of
+   11", the prompt on white, and the PREPARATION / RESPONSE TIME clock at the bottom. Sizes inside
+   the frame follow its height (cqh), so the screen looks the same on any monitor. A video exam
+   fills the frame with the video, whose own screens are the exam screens. Nothing in Vietnamese
+   shows while the exam runs; "Thoát" (or Esc) opens the pause menu. */
+body.exam-page { background: var(--color-exam-surround); }
+.ets { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 48px 16px 16px; }
+.ets-stage {
+  position: relative; max-width: none; margin: 0; padding: 0;
+  width: min(100%, calc((100dvh - 64px) * 16 / 9)); aspect-ratio: 16 / 9; container-type: size;
+  display: grid; grid-template-rows: auto 1fr auto; overflow: hidden;
+  background: var(--color-surface); box-shadow: var(--shadow-raised);
+}
 .ets-bar {
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-3);
-  padding: var(--space-2) var(--space-4); min-height: 64px;
+  display: flex; align-items: center; justify-content: center; min-height: 8cqh; padding: 0 4cqw;
   background: var(--color-exam-bar); color: var(--color-on-exam-bar);
 }
-.ets-title { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700; text-align: center; letter-spacing: 0.01em; }
+.ets-title { margin: 0; font-size: min(3.6cqh, 4.8cqw); line-height: 1.2; font-weight: 700; letter-spacing: 0.01em; }
 .ets-exit {
-  justify-self: start; display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target);
-  padding: 0 var(--space-3); border-radius: var(--radius-sm); color: var(--color-on-exam-bar);
-  text-decoration: none; font-size: 15px; opacity: 0.85;
+  position: fixed; top: 4px; left: 8px; z-index: 5; display: inline-flex; align-items: center; gap: var(--space-2);
+  min-height: 40px; padding: 0 var(--space-3); border-radius: var(--radius-sm);
+  color: var(--color-on-exam-surround); text-decoration: none; font-size: 14px;
 }
-.ets-exit:hover { color: var(--color-on-exam-bar); opacity: 1; background: rgba(248, 250, 252, 0.1); }
-.ets-bar #mic { justify-self: end; }
-.ets-body { width: 100%; max-width: 1100px; margin: 0 auto; padding: var(--space-6) var(--space-8) var(--space-4); }
+.ets-exit:hover { color: var(--color-on-exam-bar); background: rgba(248, 250, 252, 0.1); }
+.ets-exit:focus-visible { box-shadow: var(--focus); outline: none; }
+.ets > #mic { position: fixed; top: 10px; right: 12px; z-index: 5; }
+body.running .ets > #mic {
+  /* while the exam runs: still announced to screen readers, never shown (the clock's red dot says it) */
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; border: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+.ets-body { min-height: 0; overflow: auto; padding: 4cqh 7cqw 2cqh; }
 .ets-foot {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-3);
-  padding: var(--space-2) var(--space-4) var(--space-8);
+  padding: 1cqh 4cqw 4cqh;
 }
-.ets-clock { border: 2px solid var(--color-text); text-align: center; min-width: 280px; background: var(--color-surface); }
+.ets-clock { border: 2px solid var(--color-text); text-align: center; min-width: 22cqw; background: var(--color-surface); }
 .ets-clock-label {
-  background: var(--color-text); color: var(--color-on-primary); font-size: 19px; font-weight: 700;
-  letter-spacing: 0.04em; padding: 4px var(--space-4);
+  background: var(--color-text); color: var(--color-on-primary); font-size: min(2.5cqh, 3.4cqw); font-weight: 700;
+  letter-spacing: 0.04em; padding: 0.5cqh 2cqw;
 }
 .ets-clock-time {
-  font-size: 34px; font-weight: 650; line-height: 1.25; letter-spacing: 0.08em; padding: 2px var(--space-4);
+  font-size: min(4.6cqh, 6.2cqw); font-weight: 650; line-height: 1.25; letter-spacing: 0.08em; padding: 0.2cqh 2cqw;
   font-variant-numeric: tabular-nums; color: var(--color-text);
 }
 body[data-phase="response"] .ets-clock-label::after {
@@ -239,27 +256,41 @@ body[data-phase="response"] .ets-clock-label::after {
 #mic.on { color: var(--color-on-primary); background: var(--color-danger); }
 #mic.on::before { background: var(--color-on-primary); animation: rec-pulse 1.2s ease-in-out infinite; }
 @keyframes rec-pulse { 50% { opacity: .35; } }
-#note { min-height: 1.5em; color: var(--color-text-muted); margin: 0 0 var(--space-3); font-size: 15px; }
-#content { min-height: 320px; }
-.passage, .question, .context { font-size: 23px; line-height: 1.6; max-width: 64ch; margin: 0 auto var(--space-4); }
+#note { color: var(--color-text-muted); margin: 0 0 var(--space-3); font-size: 15px; }
+#note:empty { display: none; }
+.passage, .question, .context {
+  font-size: min(3.3cqh, 4.6cqw); line-height: 1.55; max-width: 64ch; margin: 0 auto 2.4cqh;
+}
 .question { font-weight: 500; }
-.directions { max-width: 64ch; margin: var(--space-8) auto 0; font-size: 21px; line-height: 1.6; }
-.directions h2 { font-size: 26px; text-align: center; margin-bottom: var(--space-4); }
+.directions { max-width: 64ch; margin: 4cqh auto 0; font-size: min(3cqh, 4.4cqw); line-height: 1.55; }
+.directions h2 { font-size: min(3.8cqh, 5.2cqw); text-align: center; margin-bottom: 2.4cqh; }
 .directions strong { font-weight: 700; }
 img.picture, img.doc { max-width: 100%; max-height: 58vh; display: block; margin: 0 auto; }
-.doc-table { max-width: 760px; margin: 0 auto; font-size: 17px; }
+.ets-stage img.picture, .ets-stage img.doc { max-height: 60cqh; }
+.doc-table { max-width: 760px; margin: 0 auto; font-size: min(2.4cqh, 3.6cqw); }
 .doc-table th { width: 30%; }
 .ets-intro { max-width: 62ch; margin: var(--space-6) auto 0; }
 .ets-intro ul { margin: 0 0 var(--space-5); padding-left: 20px; }
 .ets-intro li { margin-bottom: 6px; }
 .ets-intro .mic-line { color: var(--color-text-muted); }
 .ets-intro .meter { max-width: 360px; }
-.ets-end { text-align: center; margin-top: 12vh; }
+.ets-end { text-align: center; margin-top: 18cqh; }
 .ets-end-title { font-size: 28px; font-weight: 700; margin-bottom: var(--space-3); }
 .video-wrap { position: relative; background: #000; overflow: hidden; }
 .video-wrap video { width: 100%; max-height: 62vh; display: block; }
-.ets-video .video-wrap { background: var(--color-surface); }
-.ets-video .video-wrap video { max-height: calc(100vh - 190px); margin: 0 auto; }
+/* The running video covers the whole frame (bar included: the video shows its own bar). */
+.ets-video .video-wrap { position: absolute; inset: 0; z-index: 1; background: var(--color-exam-surround); }
+.ets-video .video-wrap[hidden] { display: none; }
+.ets-video .video-wrap video { width: 100%; height: 100%; max-height: none; object-fit: contain; }
+/* Notes, the redo question and "Tiếp tục" sit above the frozen video. */
+.ets-video #note { position: absolute; z-index: 2; top: 3cqh; left: 50%; transform: translateX(-50%); width: max-content; max-width: 80%;
+  margin: 0; padding: var(--space-2) var(--space-4); border-radius: var(--radius-sm);
+  background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-raised); }
+.ets-video #note:empty { display: none; }
+.ets-video .ets-foot { position: absolute; z-index: 2; left: 0; right: 0; top: 50%; transform: translateY(-50%); padding: 0; pointer-events: none; }
+.ets-video .ets-foot > * { pointer-events: auto; }
+/* Paused (question cancelled): the frozen picture steps back behind "Tiếp tục". */
+.ets-video:has(#resume:not([hidden])) .video-wrap { filter: brightness(0.45); }
 /* The app's own clock over a frozen video frame, where ETS-style videos print theirs. */
 .ets-clock.over-video {
   position: absolute; min-width: 0; display: grid; grid-template-rows: 48% 52%; overflow: hidden;
@@ -274,6 +305,117 @@ img.picture, img.doc { max-width: 100%; max-height: 58vh; display: block; margin
 #text-panel {
   margin-top: 12px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
   padding: 16px 24px; font-size: 20px; line-height: 1.6;
+}
+.ets-video #text-panel {
+  position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(560px, 86%); margin: 0; box-shadow: var(--shadow-raised);
+}
+.ets-video #text-panel[hidden] { display: none; }
+/* Pause menu ("Thoát" or Esc while the exam runs) */
+dialog.ets-menu {
+  border: 0; border-radius: var(--radius-lg); padding: var(--space-6); width: min(440px, calc(100vw - 32px));
+  background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-raised);
+}
+dialog.ets-menu::backdrop { background: rgba(15, 23, 42, 0.55); }
+.ets-menu h2 { font-size: 20px; margin: 0 0 var(--space-2); }
+.ets-menu p { margin: 0 0 var(--space-5); color: var(--color-text-muted); }
+.ets-menu .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ets-fatal { max-width: 60ch; margin: 6cqh auto 0; }
+.ets-fatal .error { margin-bottom: var(--space-3); }
+
+/* TOEIC Writing (PLAN_WRITING §2): the bar carries "Question N of 8", the clock with Hide Time and
+   the Back / Next / Complete buttons; the prompt sits above (or, for the essay, beside) a plain
+   editor with the test's Copy/Cut/Paste/Undo/Redo bar and its word count. */
+.ets-writing .ets-bar { justify-content: space-between; gap: 2cqw; }
+.w-bar-right { display: flex; align-items: center; gap: 2cqw; }
+.w-time { display: flex; align-items: center; gap: 1cqw; }
+.w-time[hidden] { display: none; }
+#timer { font-size: min(2.8cqh, 3.8cqw); font-weight: 650; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+#timer[hidden] { display: none; }
+.w-nav { display: flex; gap: 0.8cqw; }
+.ets-bar .w-barbtn {
+  min-height: 5.4cqh; padding: 0 1.6cqw; font-size: min(2.3cqh, 3.2cqw); font-weight: 600; border-radius: 4px;
+  background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong);
+}
+.ets-bar .w-barbtn:hover:not(:disabled) { background: var(--color-surface-muted); }
+.ets-bar .w-barbtn:disabled { background: var(--color-surface-pressed); color: var(--color-text-muted); cursor: default; }
+.ets-writing .ets-body { display: flex; flex-direction: column; padding: 2.6cqh 4cqw 3cqh; }
+.ets-writing #content { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.w-q { flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: min(2.5cqh, 3.5cqw); line-height: 1.5; }
+.w-dir { margin: 0 0 1.4cqh; }
+.w-picture { display: block; max-width: 100%; max-height: 36cqh; margin: 0 auto; border: 1px solid var(--color-border); }
+.w-words { text-align: center; font-weight: 700; font-size: min(3cqh, 4.2cqw); margin: 1cqh 0 1.8cqh; }
+.w-email {
+  max-height: 34cqh; overflow: auto; margin: 0 0 1.6cqh; padding: 1.4cqh 1.8cqw;
+  background: var(--color-surface-muted); border: 1px solid var(--color-border);
+}
+.w-email dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.2cqh 1cqw; margin: 0 0 1.2cqh; }
+.w-email dt { font-weight: 700; }
+.w-email dd { margin: 0; }
+.w-email p { margin: 0 0 0.8cqh; }
+.w-split { display: grid; grid-template-columns: 1fr 1.3fr; gap: 3cqw; }
+.w-prompt { overflow: auto; }
+.w-question { font-weight: 600; }
+.w-editor { flex: 1; min-height: 16cqh; display: flex; flex-direction: column; border: 1px solid var(--color-border-strong); }
+.w-tools {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.6cqw; padding: 0.6cqh 0.8cqw;
+  background: var(--color-surface-muted); border-bottom: 1px solid var(--color-border-strong);
+}
+.w-tools button { min-height: 4.6cqh; padding: 0 1.2cqw; font-size: min(2.1cqh, 3cqw); border-radius: 4px; }
+.w-count { margin-left: auto; font-size: min(2.1cqh, 3cqw); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.w-editor textarea {
+  flex: 1; min-height: 0; width: 100%; resize: none; border: 0; border-radius: 0; padding: 1cqh 1.2cqw;
+  font: inherit; font-size: min(2.6cqh, 3.6cqw); line-height: 1.5;
+}
+.w-editor:focus-within { box-shadow: var(--focus); }
+.w-editor textarea:focus-visible { box-shadow: none; }
+.w-directions p { margin: 0 0 1.6cqh; }
+.w-example { margin: 0 0 1.6cqh; padding: 1.2cqh 1.6cqw; border-left: 3px solid var(--color-border-strong); background: var(--color-surface-muted); }
+.w-example p { margin: 0; }
+/* Writing review page */
+.w-review-prompt img { display: block; width: min(100%, 360px); border: 1px solid var(--color-border); border-radius: var(--radius-sm); margin-bottom: var(--space-2); }
+.w-review-prompt p { margin: 0; }
+.qrow-body .w-email { max-height: none; margin: var(--space-2) 0; padding: var(--space-3) var(--space-4); font-size: 14px; border-radius: var(--radius-sm); }
+.w-label { font-size: 15px; margin: 0; }
+.w-answer {
+  white-space: pre-wrap; font-size: 15px; line-height: 1.7; padding: var(--space-3) var(--space-4);
+  background: var(--color-surface-muted); border-radius: var(--radius-sm);
+}
+.w-answer mark.w-err {
+  background: var(--color-danger-soft); color: inherit;
+  text-decoration: underline wavy var(--color-danger); text-decoration-thickness: 1.5px; text-underline-offset: 4px;
+}
+.w-pre { white-space: pre-wrap; }
+/* Writing edit screen: the eight questions beside the imported files */
+.we-main { max-width: 1240px; }
+.we-head .vi-field { max-width: 520px; }
+.we-status ul { margin: var(--space-1) 0 var(--space-3); padding-left: 20px; }
+.we-status p { margin: 0 0 var(--space-2); }
+.we-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-5); align-items: start; }
+.we-tabs { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-bottom: var(--space-4); border-bottom: 1px solid var(--color-border); }
+.we-tab {
+  position: relative; border: 0; border-bottom: 3px solid transparent; border-radius: 0;
+  background: none; color: var(--color-text-muted); padding: var(--space-2) var(--space-3); margin-bottom: -1px;
+}
+.we-tab[aria-selected="true"] { color: var(--color-primary); border-bottom-color: var(--color-primary); font-weight: 600; }
+.we-tab.gap::after { content: ""; position: absolute; top: 8px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--color-warning-border); }
+.we-panel-title { font-size: 17px; margin: 0 0 var(--space-3); }
+.we-picture { display: block; max-width: 100%; max-height: 300px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); margin-bottom: var(--space-3); }
+.we-thumbs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0 var(--space-4); }
+.we-thumb { padding: 2px; min-height: 0; border-radius: var(--radius-sm); }
+.we-thumb img { display: block; width: 120px; height: 90px; object-fit: contain; background: var(--color-surface-muted); }
+.we-words { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.we-form textarea { width: 100%; font: inherit; }
+.we-sources { position: sticky; top: var(--space-4); max-height: calc(100dvh - 2 * var(--space-4)); overflow: auto; }
+.we-text { white-space: pre-wrap; font: 14px/1.6 var(--font); margin: 0 0 var(--space-3); padding: var(--space-3); background: var(--color-surface-muted); border-radius: var(--radius-sm); }
+.we-source-img { display: block; width: 100%; border: 1px solid var(--color-border); border-radius: var(--radius-sm); margin: 0 0 var(--space-3); }
+dialog.we-crop { width: min(920px, calc(100vw - 32px)); }
+.we-crop-stage { display: flex; justify-content: center; margin-bottom: var(--space-4); }
+.we-crop-stage canvas { max-width: 100%; cursor: crosshair; touch-action: none; border-radius: var(--radius-sm); }
+@media (max-width: 900px) {
+  .we-layout { grid-template-columns: 1fr; }
+  .we-sources { position: static; max-height: none; }
+  .we-words { grid-template-columns: 1fr; }
 }
 
 /* mic check */
@@ -354,14 +496,6 @@ audio { display: block; width: 100%; max-width: 420px; height: 40px; }
   }
   main { padding: 16px; }
   section.card { padding: 16px; }
-  .ets-bar { grid-template-columns: auto 1fr auto; min-height: 56px; padding: var(--space-1) var(--space-2); }
-  .ets-title { font-size: 19px; }
-  .ets-exit span, .ets-bar #mic { font-size: 13px; }
-  .ets-body { padding: var(--space-4); }
-  .ets-clock { min-width: 220px; }
-  .ets-clock-time { font-size: 28px; }
-  .passage, .question, .context { font-size: 19px; }
-  .directions { font-size: 18px; margin-top: var(--space-4); }
   .item { grid-template-columns: 1fr; }
   #qtabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .qtab { min-height: 44px; }
@@ -493,7 +627,11 @@ table.split-table tr.current { background: var(--color-primary-soft); }
   padding: var(--space-6); border: 2px dashed var(--color-border-strong); border-radius: var(--radius-lg);
   background: var(--color-bg); transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
 }
-#video-import.dragging .vi-zone { border-color: var(--color-primary); background: var(--color-primary-soft); }
+#video-import.dragging .vi-zone, #writing-import.dragging .vi-zone { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.wi-files { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-1); }
+.wi-files li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-3); background: var(--color-surface-muted); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.wi-name { margin-top: var(--space-4); max-width: 420px; }
+.wi-video { margin-top: var(--space-5); max-width: 640px; }
 .vi-zone-icon { color: var(--color-primary); }
 .vi-zone-title { margin: 0; font-weight: 600; font-size: 17px; }
 .vi-zone p { margin: 0; }
@@ -651,6 +789,10 @@ table.split-table tr.current { background: var(--color-primary-soft); }
 .priorities li { margin-bottom: var(--space-1); }
 .grade-invite { margin-top: var(--space-3); padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-primary-soft); border: 1px solid var(--color-primary-soft-strong); }
 .grade-invite-title { font-weight: 600; margin-bottom: var(--space-1); }
+.api-grade { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-primary-soft-strong); }
+.api-grade ul { margin: var(--space-1) 0; padding-left: 20px; }
+.api-key-form label { display: block; font-weight: 600; margin-bottom: var(--space-1); }
+.api-key-input { flex: 1 1 22rem; min-height: var(--target); }
 .answer-bar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; align-items: center; gap: var(--space-3);
   padding: var(--space-2) var(--space-4); background: var(--color-surface); border-top: 1px solid var(--color-border);
@@ -681,9 +823,15 @@ input[type="text"], input:not([type]), input[type="number"], select { min-height
 .form-row label, .form-row select, .form-row input { max-width: 100%; min-width: 0; }
 .form-row label { flex: 1 1 260px; }
 table.results { display: block; overflow-x: auto; }
-@media (max-width: 640px) {
-  .ets-bar #mic { font-size: 12px; padding: 4px 8px; max-width: 34vw; white-space: normal; text-align: center; }
-  .ets-bar { gap: var(--space-1); }
+/* Phones and short windows: a 16:9 frame would be too small to read, so the frame takes the whole
+   width and grows with its content; container units then fall back to the viewport's. */
+@media (max-width: 720px), (max-height: 460px) {
+  .ets { padding: 48px 0 0; place-items: stretch; }
+  .ets-stage { width: 100%; aspect-ratio: auto; min-height: calc(100dvh - 48px); container-type: normal; }
+  .ets > #mic { font-size: 12px; padding: 4px 8px; }
+  .ets-writing .ets-bar { flex-wrap: wrap; padding: var(--space-2) var(--space-3); }
+  .w-split { grid-template-columns: 1fr; }
+  .w-editor { min-height: 40vh; }
 }
 
 /* "⋯" menu (home exam rows) and the inline rename form */

@@ -2,7 +2,7 @@
 // 11" bar, the prompt in the middle and a PREPARATION / RESPONSE TIME clock at the bottom. The
 // start screen (in Vietnamese) runs a 3-second microphone check at most once a day.
 import { levelStats } from "./recorder.js";
-import { $, el, markMicChecked, micCheckedRecently, micProblems } from "./ui.js";
+import { $, el, markMicChecked, micCheckedRecently, micHints, micProblems } from "./ui.js";
 
 const CLOCK_LABELS = { prep: "PREPARATION TIME", response: "RESPONSE TIME", timeup: "RESPONSE TIME" };
 const MIC_CHECK_S = 3;
@@ -52,15 +52,58 @@ export function examView({ autoClock = true } = {}) {
   };
 }
 
-/** Ask before leaving a running exam: answers already sent stay saved, the test is not finished. */
-export function guardExit(isRunning) {
+/**
+ * Pause menu of a running exam, opened by "Thoát" or Esc (PLAN_VIDEO_FIDELITY §4): nothing else
+ * in Vietnamese sits on the exam screen. "Tiếp tục thi" closes it, "Thoát bài thi" leaves (answers
+ * already sent stay saved), and `onRedo` (video exam) adds "Làm lại câu này".
+ */
+export function guardExit(isRunning, { onRedo = null, message = "Đồng hồ vẫn chạy. Các câu đã ghi vẫn được lưu nhưng bài chưa nộp." } = {}) {
   const exit = $("#exit");
   if (!exit) return;
-  exit.addEventListener("click", (event) => {
-    if (isRunning() && !window.confirm("Thoát bài thi? Các câu đã ghi vẫn được lưu nhưng bài chưa nộp.")) {
-      event.preventDefault();
-    }
+  let menu = null;
+  const open = (event) => {
+    if (!isRunning() || menu) return;
+    event.preventDefault();
+    const keep = el("button", { type: "button", class: "primary" }, "Tiếp tục thi");
+    const leave = el("button", { type: "button", class: "danger" }, "Thoát bài thi");
+    const redo = onRedo && el("button", { type: "button" }, "Làm lại câu này");
+    menu = el("dialog", { class: "ets-menu", "aria-labelledby": "ets-menu-title" },
+      el("h2", { id: "ets-menu-title" }, "Tạm dừng bài thi?"),
+      el("p", {}, message),
+      el("div", { class: "actions" }, keep, redo, leave));
+    const close = () => {
+      menu.close();
+      menu.remove();
+      menu = null;
+    };
+    menu.addEventListener("cancel", close); // Esc inside the menu = keep going
+    keep.addEventListener("click", close);
+    leave.addEventListener("click", () => {
+      close();
+      location.href = exit.href;
+    });
+    if (redo) redo.addEventListener("click", () => {
+      close();
+      onRedo();
+    });
+    document.body.append(menu);
+    menu.showModal();
+    keep.focus();
+  };
+  exit.addEventListener("click", open);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") open(event);
   });
+}
+
+/** A failure that stops the exam, in `host`; a microphone problem links to the full mic check. */
+export function showFatal(host, err) {
+  const next = encodeURIComponent(location.pathname + location.search);
+  host.replaceChildren(
+    el("section", { class: "ets-fatal", role: "alert" },
+      el("p", { class: "error" }, err.mic ? err.message : `Lỗi: ${err.message}`),
+      err.mic ? el("a", { class: "button", href: `/mic-check.html?next=${next}` }, "Kiểm tra mic") : null),
+  );
 }
 
 async function checkMic(recorder, line, meter) {
@@ -81,7 +124,7 @@ async function checkMic(recorder, line, meter) {
     recorder.onLevel = null;
     meter.hidden = true;
   }
-  return micProblems(levelStats(samples));
+  return levelStats(samples);
 }
 
 /**
@@ -89,7 +132,7 @@ async function checkMic(recorder, line, meter) {
  * microphone check when none passed today, then starts the exam; a failed check explains why and
  * offers to try again. Resolves when the exam should start.
  */
-export function startGate(host, { title, bullets, recorder = null, startLabel = "Bắt đầu thi" }) {
+export function startGate(host, { title, bullets, recorder = null, startLabel = "Bắt đầu thi", note = null }) {
   const line = el("p", { class: "mic-line", "aria-live": "polite" });
   const meter = el("div", { class: "meter", hidden: "" }, el("div", {}));
   const start = el("button", { id: "start", class: "primary", type: "button" }, startLabel);
@@ -100,11 +143,11 @@ export function startGate(host, { title, bullets, recorder = null, startLabel = 
     el("div", { class: "actions" }, start));
   host.replaceChildren(box);
   const needCheck = recorder && !micCheckedRecently();
-  line.textContent = !recorder
+  line.textContent = note ?? (!recorder
     ? "Xem thử: không ghi âm."
     : needCheck
       ? `Bấm "${startLabel}": app kiểm tra mic ${MIC_CHECK_S} giây rồi vào thi ngay.`
-      : "Mic đã kiểm tra hôm nay.";
+      : "Mic đã kiểm tra hôm nay.");
   start.focus();
   return new Promise((resolve) => {
     start.addEventListener("click", async function onClick() {
@@ -115,12 +158,23 @@ export function startGate(host, { title, bullets, recorder = null, startLabel = 
       }
       start.disabled = true;
       let problems;
+      let hints = [];
       try {
-        problems = await checkMic(recorder, line, meter);
+        const stats = await checkMic(recorder, line, meter);
+        problems = micProblems(stats);
+        hints = micHints(stats);
       } catch (err) {
         problems = [`Không mở được mic: ${err.message}. Hãy cho phép trình duyệt dùng mic.`];
       }
       start.disabled = false;
+      if (!problems.length && hints.length) {
+        // Usable but quiet: say so once here (never during the exam); the next click starts.
+        markMicChecked();
+        line.replaceChildren(...hints.map((h) => el("span", { class: "warn" }, h)));
+        start.textContent = "Vẫn bắt đầu thi";
+        start.focus();
+        return;
+      }
       if (!problems.length) {
         markMicChecked();
         start.removeEventListener("click", onClick);
@@ -139,10 +193,10 @@ export function startGate(host, { title, bullets, recorder = null, startLabel = 
 }
 
 /** Last screen of the test, shown briefly before the review page opens. */
-export function endScreen(host) {
+export function endScreen(host, title = "End of the Speaking Test") {
   host.replaceChildren(
     el("section", { class: "ets-end" },
-      el("p", { class: "ets-end-title", lang: "en" }, "End of the Speaking Test"),
+      el("p", { class: "ets-end-title", lang: "en" }, title),
       el("p", { class: "muted" }, "Đang lưu bài và mở trang xem lại…")),
   );
 }

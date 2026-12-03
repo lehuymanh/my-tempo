@@ -61,6 +61,7 @@ TEXT_PAIRS = [
     ("color-on-toast", "color-toast"),
     ("color-on-toast-action", "color-toast"),
     ("color-on-exam-bar", "color-exam-bar"),
+    ("color-on-exam-surround", "color-exam-surround"),  # "Thoát" and the mic pill around the frame
     ("color-on-primary", "color-text"),  # exam clock label
 ]
 
