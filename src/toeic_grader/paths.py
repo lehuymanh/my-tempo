@@ -46,3 +46,8 @@ def db_path(data_dir: Path) -> Path:
 
 def sessions_dir(data_dir: Path) -> Path:
     return data_dir / "sessions"
+
+
+def mcp_last_call_path(data_dir: Path) -> Path:
+    """Written by the MCP server on every tool call so Settings can show the link works."""
+    return data_dir / "mcp_last_call.json"

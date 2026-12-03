@@ -2,8 +2,9 @@
 // then one row per question with the prompt, the answer (Claude's corrections highlighted), the
 // facts the app measured, Claude's feedback, a corrected version and a model answer.
 import { api } from "./api.js";
+import { ASK, gradeWays } from "./claude-ask.js";
 import { apiGrade } from "./claude-api.js";
-import { $, el, fmtDateTime, icon, toast } from "./ui.js";
+import { $, el, fmtDateTime, icon } from "./ui.js";
 
 const sessionId = new URLSearchParams(location.search).get("session");
 const TASKS = { write_sentence: "Viết câu theo tranh", respond_email: "Trả lời email", opinion_essay: "Bài luận nêu ý kiến" };
@@ -21,25 +22,12 @@ function minutesSeconds(total) {
 
 function gradeInvite() {
   const graded = Object.keys(session.grades).length;
-  const ask = `Chấm bài Writing ${session.id}`;
-  const copy = el("button", {
-    type: "button",
-    class: "primary",
-    onclick: async () => {
-      try {
-        await navigator.clipboard.writeText(ask);
-        toast(`Đã chép “${ask}”. Dán vào Claude Desktop để chấm.`, { iconName: "circle-check" });
-      } catch {
-        toast(`Hãy nhắn Claude: “${ask}”`, { iconName: "info", timeout: 10000 });
-      }
-    },
-  }, "Chấm bằng Claude");
   const viaApi = apiGrade({ kind: "writing", sessionId: session.id, onDone: load });
-  return el("div", { class: "grade-invite" },
-    el("p", { class: "grade-invite-title" }, graded ? `Claude đã chấm ${graded}/8 câu, chưa có tổng kết.` : "Chưa chấm điểm"),
-    el("p", { class: "small muted" }, `Bấm để chép lời nhắn “${ask}”, rồi dán vào Claude Desktop (dùng gói Claude bạn đang có). Claude nhận đề, tranh và bài viết của bạn để chấm theo thang ETS. Có API key thì chấm ngay trong app (tính phí).`),
-    el("div", { class: "actions" }, copy, viaApi.button),
-    viaApi.panel);
+  return gradeWays(
+    graded ? `Claude đã chấm ${graded}/8 câu, chưa có tổng kết.` : "Chưa chấm điểm",
+    ASK.writing(session.id),
+    "đề, tranh và bài viết của bạn để chấm theo thang ETS",
+    viaApi);
 }
 
 function scoreBlock() {
@@ -124,7 +112,7 @@ function promptView(item) {
     const m = item.email;
     return el("details", { class: "w-review-prompt" }, el("summary", {}, `Email: ${m.subject}`),
       el("div", { class: "w-email", lang: "en" },
-        el("dl", {}, [["From", m.from], ["To", m.to], ["Subject", m.subject], ["Sent", m.sent]]
+        el("dl", {}, [["Subject", m.subject], ["Sent", m.sent]].filter(([, v]) => v)
           .flatMap(([k, v]) => [el("dt", {}, `${k}:`), el("dd", {}, v)])),
         m.body.split(/\n+/).map((p) => el("p", {}, p))),
       el("p", { lang: "en" }, el("strong", {}, "Directions: "), item.directions));

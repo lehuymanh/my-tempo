@@ -16,10 +16,15 @@ CLOCK = re.compile(r"^\d\d:\d\d:\d\d$")
 
 # A stand-in for the Web Speech API: every sentence "ends" after 20 ms, so the directions and
 # questions run fast and the screen never falls back to showing the question text.
+# While `window.__ttsHold` is set, a sentence does not end until `window.__releaseTts()`, so a
+# test can look around a screen that would otherwise last only a few milliseconds.
 FAKE_TTS = """
 (() => {
   const voice = { lang: 'en-US', localService: true, name: 'Fake', voiceURI: 'fake' };
   window.__spoken = [];
+  window.__ttsHold = false;
+  let held = [];
+  window.__releaseTts = () => { window.__ttsHold = false; held.forEach((f) => f()); held = []; };
   class FakeUtterance { constructor(text) { this.text = text; } }
   window.SpeechSynthesisUtterance = FakeUtterance;
   Object.defineProperty(window, 'speechSynthesis', { value: {
@@ -29,7 +34,7 @@ FAKE_TTS = """
     speak(u) {
       window.__spoken.push(u.text);
       const end = () => u.onend && u.onend();
-      setTimeout(() => { u.onstart && u.onstart(); setTimeout(end, 20); }, 5);
+      setTimeout(() => { u.onstart && u.onstart(); window.__ttsHold ? held.push(end) : setTimeout(end, 20); }, 5);
     },
   }});
 })();
@@ -49,6 +54,8 @@ def test_pack_exam_follows_the_real_test_screens(live_server, page):
     page.wait_for_function("window.__examState === 'ready'", timeout=20_000)
     assert page.get_by_role("button", name="Bắt đầu thi").is_visible()
     assert page.get_by_text("Mic đã kiểm tra hôm nay").is_visible()
+    # Hold the narrator on the first Directions screen: the pause menu does not stop the exam.
+    page.evaluate("window.__ttsHold = true")
     page.click("#start")
 
     # Part 1 starts with its Directions screen, read aloud, with the exam's real times.
@@ -63,6 +70,7 @@ def test_pack_exam_follows_the_real_test_screens(live_server, page):
     page.get_by_role("button", name="Tiếp tục thi").click()
     assert page.locator("dialog").count() == 0
     assert "You will have 0.5 seconds to prepare" in page.inner_text(".directions")
+    page.evaluate("window.__releaseTts()")
 
     _phase_seen(page, "prep", 1)
     assert page.inner_text("#qnum") == "Question 1 of 11"

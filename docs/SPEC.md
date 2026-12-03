@@ -439,7 +439,7 @@ Mọi object đều có `additionalProperties: false`.
 ## 12. Quy đổi điểm và cách hiển thị
 
 - ETS không công bố bảng quy đổi. App tính tổng điểm thô (tối đa 41 = 4 × 3 + 8 × 3 + 5) rồi quy đổi tạm sang 0–200 bằng một hàm trong `scoring/scale.py` (bản đầu là tuyến tính, có thể thay).
-- Hiển thị dưới dạng **khoảng**, ví dụ 130–150, với độ rộng tối thiểu ±15 điểm, không bao giờ hẹp hơn sai số chuẩn khoảng 11 điểm của chính bài thi ETS. Kèm cấp độ ETS tương ứng.
+- Hiển thị dưới dạng **khoảng**, ví dụ 130–150, rộng 20 điểm quanh điểm giữa (±10, xấp xỉ sai số chuẩn khoảng 11 điểm của chính bài thi ETS; trước đây là tối thiểu ±15, đổi theo quyết định ngày 03/12/2026). Kèm cấp độ ETS tương ứng.
 - Nhãn trên giao diện: "Ước tính luyện tập, chưa hiệu chỉnh, không phải điểm ETS."
 - Có màn hình "nhập điểm thi thật" để sau này hiệu chỉnh hàm quy đổi bằng hồi quy isotonic, khi đã có đủ dữ liệu (tôi sẽ quyết định ngưỡng).
 - Báo cáo cho người học gồm:

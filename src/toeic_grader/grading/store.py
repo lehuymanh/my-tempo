@@ -97,9 +97,7 @@ class GradeStore:
             conn.close()
         if row is None:
             return None
-        grades = self.grades(session_id)
-        unsure = _unsure_items(grades, json.loads(row["summary_json"]))
-        est = scale.estimate(int(row["raw_total"]), len(unsure))
+        est = scale.estimate(int(row["raw_total"]))
         return {
             "summary": json.loads(row["summary_json"]),
             "score": est.as_dict(),
@@ -252,8 +250,7 @@ class GradeStore:
                 + ", ".join(f"Q{q}" for q in missing)
             )
         raw = total_raw(g["grade"] for g in grades.values())
-        unsure = _unsure_items(grades, summary)
-        est = scale.estimate(raw, len(unsure))
+        est = scale.estimate(raw)
         review = set(summary.get("items_needing_human_review", []))
         now = _now()
         conn = self._connect()
@@ -285,7 +282,3 @@ class GradeStore:
             conn.close()
         return {"saved": True, **est.as_dict(), "score_text": est.text()}
 
-
-def _unsure_items(grades: dict[int, dict[str, Any]], summary: dict[str, Any]) -> set[int]:
-    low = {q for q, g in grades.items() if g["grade"].get("confidence") == "low"}
-    return low | set(summary.get("items_needing_human_review", []))

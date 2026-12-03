@@ -134,7 +134,7 @@ def test_grades_and_summary(client: TestClient):
     saved = store.save_summary(sid, SUMMARY)
     assert saved["raw_total"] == 22 and saved["raw_max"] == 28
     lo, hi = saved["scaled_range"]
-    assert lo <= 157 <= hi and hi - lo >= 30 and "ets_levels" not in saved
+    assert (lo, hi) == (150, 170) and "ets_levels" not in saved
 
     body = client.get(f"/api/writing/sessions/{sid}").json()
     assert body["graded_at"] and body["summary"]["score"]["raw_total"] == 22

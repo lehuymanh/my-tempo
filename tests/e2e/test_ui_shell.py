@@ -38,7 +38,7 @@ def test_navigation_and_icons_on_every_page(live_server, page):
         assert page.locator("i[data-icon]").count() == 0
     page.goto(live_server.url + "/settings.html")
     assert page.get_by_role("link", name="Kiểm tra mic").is_visible()
-    page.get_by_role("heading", name="Chấm bằng Claude").wait_for()
+    page.get_by_role("heading", name="Kết nối Claude Desktop").wait_for()
 
 
 def test_delete_session_with_undo(live_server, page):

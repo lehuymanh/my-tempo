@@ -64,12 +64,11 @@ def test_summary_limits():
 
 def test_scale_is_a_range_with_ets_levels():
     est = scale.estimate(28)  # 136.6 exact
-    assert (est.low, est.high, est.midpoint) == (120, 160, 140)
-    assert (est.level_low, est.level_high) == (5, 7)  # 120 is level 5 in the ETS table
-    assert est.high - est.low >= 30
-    wide = scale.estimate(28, unsure_items=3)
-    assert wide.widened and (wide.low, wide.high) == (110, 170)
-    assert scale.estimate(0).low == 0 and scale.estimate(41).high == 200
+    assert (est.low, est.high, est.midpoint) == (130, 150, 140)
+    assert (est.level_low, est.level_high) == (6, 6)
+    assert (scale.estimate(0).low, scale.estimate(0).high) == (0, 20)  # 20 wide at both ends
+    assert (scale.estimate(41).low, scale.estimate(41).high) == (180, 200)
+    assert (scale.estimate(21, raw_max=28).low, scale.estimate(21, raw_max=28).high) == (140, 160)
     assert scale.ets_level(30) == 1 and scale.ets_level(40) == 2 and scale.ets_level(105) == 4
     assert "không phải điểm ETS" in est.text()
     with pytest.raises(ValueError):
@@ -86,7 +85,7 @@ def test_grading_flow_and_regrade(config):
     assert res["remaining_questions"] == []
     out = store.save_summary(sid, valid_summary([4]))
     assert out["raw_total"] == 2 * 13
-    assert out["scaled_range"] == [110, 150]
+    assert out["scaled_range"] == [120, 140]
     assert SessionStore(config).get(sid)["status"] == "graded"
     grades = store.grades(sid)
     assert grades[4]["needs_review"] and not grades[5]["needs_review"]
@@ -163,7 +162,7 @@ def test_grades_endpoint_for_the_review_page(config):
     data = client.get(f"/api/sessions/{sid}/grades").json()
     assert [g["q"] for g in data["grades"]] == list(range(1, 12))
     assert data["grades"][1]["needs_review"] is True
-    assert data["summary"]["score"]["scaled_range"] == [110, 150]
+    assert data["summary"]["score"]["scaled_range"] == [120, 140]
     assert client.get("/api/sessions/nope/grades").status_code == 404
     listed = client.get("/api/sessions").json()
     assert listed[0]["status"] == "graded"

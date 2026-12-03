@@ -19,11 +19,14 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
+
+from toeic_grader.paths import BUNDLE_MARKER
 
 CONFIG_NAME = "claude_desktop_config.json"
 SERVER_NAME = "toeic-speaking"
@@ -64,6 +67,18 @@ def server_entry(config_file: Path | None = None, python: str | None = None) -> 
     if config_file is not None:
         args += ["--config", str(config_file.resolve())]
     return {"command": str(exe), "args": args}
+
+
+def claude_code_command(entry: dict[str, Any]) -> str:
+    """The `claude mcp add` line that registers the same server in Claude Code (user scope)."""
+    argv = ["claude", "mcp", "add", "--scope", "user", SERVER_NAME, "--", entry["command"]]
+    return subprocess.list2cmdline([*argv, *entry["args"]])
+
+
+def install_kind(command: str) -> Literal["installed", "dev"]:
+    """Whether a server command runs the installed app (its bundle marker) or a dev checkout."""
+    root = Path(command).parent.parent
+    return "installed" if (root / BUNDLE_MARKER).is_file() else "dev"
 
 
 def _claude_dirs(env: dict[str, str] | None = None, home: Path | None = None) -> list[Path]:

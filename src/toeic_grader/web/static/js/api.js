@@ -107,6 +107,8 @@ export const api = {
   // Packaging: register the MCP server in Claude Desktop
   claudeDesktop: () => request("GET", "/api/claude-desktop"),
   connectClaudeDesktop: () => request("POST", "/api/claude-desktop/connect"),
+  setup: () => request("GET", "/api/setup"),
+  openFolder: (key) => request("POST", "/api/setup/open", { key }),
   claudeApi: () => request("GET", "/api/claude-api"),
   saveClaudeApiKey: (key) => request("PUT", "/api/claude-api/key", { key }),
   deleteClaudeApiKey: () => request("DELETE", "/api/claude-api/key"),

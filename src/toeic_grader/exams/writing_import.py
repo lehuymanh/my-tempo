@@ -251,11 +251,18 @@ def guess_items(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not head or head.group(1).lower() != "from":
             i += 1
             continue
-        email = {"from": "", "to": "", "subject": "", "sent": "", "body": ""}
+        email = {"subject": "", "sent": "", "body": ""}  # From/To are left out of the test screen
+        keys, values = [], []
         while i < len(lines) and (head := _HEADER.match(lines[i])):
-            key = head.group(1).lower()
-            email["sent" if key == "date" else key] = head.group(2).strip()
+            keys.append("sent" if head.group(1).lower() == "date" else head.group(1).lower())
+            values.append(head.group(2).strip())
             i += 1
+        if not any(values):  # a Word table read column by column: all labels, then all values
+            values = lines[i : i + len(keys)]
+            i += len(keys)
+        for key, value in zip(keys, values):
+            if key in email:
+                email[key] = value
         body: list[str] = []
         directions = ""
         while i < len(lines):
@@ -287,7 +294,7 @@ def guess_items(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
     for q in (6, 7):
         found = emails[q - 6] if q - 6 < len(emails) else {
-            "email": {"from": "", "to": "", "subject": "", "sent": "", "body": ""},
+            "email": {"subject": "", "sent": "", "body": ""},
             "directions": "",
         }
         items.append({"q": q, "task": "respond_email", **found})

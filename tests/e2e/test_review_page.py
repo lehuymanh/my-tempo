@@ -18,7 +18,7 @@ def test_ungraded_review_rows_and_bottom_player(live_server, page):
     assert rows.count() == 11
     # Rows start closed; the invite to grade is the main action.
     assert page.locator(".qrow[open]").count() == 0
-    assert page.get_by_role("button", name="Chấm bằng Claude").is_visible()
+    assert page.get_by_role("button", name="Chép lời nhắn").is_visible()
     assert page.get_by_text("Chưa chấm điểm").is_visible()
 
     # "Nghe" plays in the bar at the bottom without opening the row.
@@ -51,10 +51,10 @@ def test_graded_review_shows_score_and_priorities(live_server, page):
     store.save_summary(sid, valid_summary([4]))
     page.goto(f"{live_server.url}/review.html?session={sid}")
     page.locator(".score-block").wait_for()
-    assert page.locator(".score-range .big").inner_text() == "110–150"
+    assert page.locator(".score-range .big").inner_text() == "120–140"
     priorities = page.locator(".priorities li")
     assert priorities.all_inner_texts() == ["Giảm ngập ngừng", "Nói đủ giờ"]
-    assert page.get_by_role("button", name="Chấm bằng Claude").count() == 0
+    assert page.get_by_role("button", name="Chép lời nhắn").count() == 0
     assert "Cần giáo viên xem lại" in page.locator(".qrow[data-q='4'] > summary").inner_text()
     assert not page.js_errors
 

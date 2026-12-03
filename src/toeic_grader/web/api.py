@@ -27,8 +27,16 @@ from toeic_grader.exams.writing import WritingPack
 from toeic_grader.grading import api_grader
 from toeic_grader.grading.api_grader import ApiGrader, ApiGradingError
 from toeic_grader.launcher import APP_ID
-from toeic_grader.paths import db_path
-from toeic_grader.pipeline.runner import AnalysisQueue
+from toeic_grader.paths import (
+    CONFIG_FILE_ENV,
+    DATA_DIR_ENV,
+    bundle_root,
+    db_path,
+    default_config_file,
+    mcp_last_call_path,
+    sessions_dir,
+)
+from toeic_grader.pipeline.runner import AnalysisQueue, user_models_dir
 from toeic_grader.sessions import SessionError, SessionNotFound, SessionStore
 from toeic_grader.writing_sessions import MAX_ANSWER_CHARS, WritingStore
 
@@ -101,6 +109,11 @@ def claude_desktop_status(request: Request) -> dict[str, Any]:
                     if t.current
                     else None
                 ),
+                "other_kind": (
+                    claude_desktop.install_kind(str(t.current.get("command", "")))
+                    if t.current
+                    else None
+                ),
             }
             for t in targets
         ],
@@ -132,6 +145,68 @@ def claude_desktop_connect(request: Request) -> dict[str, Any]:
     if errors and not results:
         raise HTTPException(409, {"message": "Không sửa được file cấu hình", "errors": errors})
     return {"results": results, "errors": errors}
+
+
+def _setup_folders(request: Request) -> dict[str, Path]:
+    """Folders the Settings page may open, by key: never a path sent by the browser."""
+    cfg = _config(request)
+    config_file = request.app.state.config_file or default_config_file()
+    folders = {
+        "data": cfg.paths.data_dir,
+        "exams": cfg.paths.resolved_exams_dir,
+        "sessions": sessions_dir(cfg.paths.data_dir),
+        "models": user_models_dir(cfg),
+        "config": Path(config_file).parent,
+    }
+    targets = claude_desktop.find_targets(_claude_entry(request))
+    if targets:
+        folders["claude"] = targets[0].path.parent
+    return folders
+
+
+@router.get("/setup")
+def setup_info(request: Request) -> dict[str, Any]:
+    """Where everything is stored and how Claude is wired, for the Settings page."""
+    cfg = _config(request)
+    config_file = Path(request.app.state.config_file or default_config_file())
+    entry = _claude_entry(request)
+    last_call = None
+    with contextlib.suppress(OSError, ValueError):
+        last_call = json.loads(mcp_last_call_path(cfg.paths.data_dir).read_text("utf-8"))
+    return {
+        "kind": "installed" if bundle_root() else "dev",
+        "data_dir": str(cfg.paths.data_dir),
+        "exams_dir": str(cfg.paths.resolved_exams_dir),
+        "db": str(db_path(cfg.paths.data_dir)),
+        "sessions_dir": str(sessions_dir(cfg.paths.data_dir)),
+        "models_dir": str(user_models_dir(cfg)),
+        "config_file": str(config_file),
+        "config_exists": config_file.is_file(),
+        "env": {k: os.environ[k] for k in (DATA_DIR_ENV, CONFIG_FILE_ENV) if k in os.environ},
+        "mcp_entry": entry,
+        "claude_code_command": claude_desktop.claude_code_command(entry),
+        "keyring": {"service": api_grader.KEYRING_SERVICE, "user": api_grader.KEYRING_USER},
+        "mcp_last_call": last_call,
+        "can_open": os.name == "nt",
+    }
+
+
+class OpenFolderBody(BaseModel):
+    key: str
+
+
+@router.post("/setup/open")
+def setup_open(request: Request, body: OpenFolderBody) -> dict[str, bool]:
+    """Open one of the app's own folders in Explorer (Windows only)."""
+    folder = _setup_folders(request).get(body.key)
+    if folder is None:
+        raise HTTPException(404, "Không có thư mục này")
+    if not folder.is_dir():
+        raise HTTPException(404, f"Thư mục chưa có: {folder}")
+    if os.name != "nt":
+        raise HTTPException(501, "Chỉ mở được thư mục trên Windows")
+    os.startfile(folder)  # type: ignore[attr-defined]
+    return {"opened": True}
 
 
 @router.get("/config")

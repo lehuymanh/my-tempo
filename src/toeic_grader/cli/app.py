@@ -420,6 +420,8 @@ def connect_claude(
     typer.echo(
         "Thoát hẳn Claude Desktop (chuột phải biểu tượng ở khay hệ thống → Quit) rồi mở lại."
     )
+    typer.echo("Dùng với Claude Code: chạy một lần")
+    typer.echo(f"  {cd.claude_code_command(entry)}")
     if failed:
         raise typer.Exit(code=1)
 
@@ -427,7 +429,20 @@ def connect_claude(
 @config_app.command("show")
 def config_show(config: ConfigOption = None) -> None:
     """In cấu hình đang dùng (đã gộp giá trị mặc định)."""
+    from toeic_grader.paths import db_path, default_config_file
+    from toeic_grader.pipeline.runner import user_models_dir
+
     cfg = _load(config)
+    config_file = config or default_config_file()
+    typer.echo("Nằm ở đâu:")
+    missing = "" if config_file.is_file() else " (chưa có: dùng mặc định)"
+    typer.echo(f"  File cấu hình: {config_file}{missing}")
+    typer.echo(f"  Thư mục dữ liệu: {cfg.paths.data_dir}")
+    typer.echo(f"  Đề thi: {cfg.paths.resolved_exams_dir}")
+    typer.echo(f"  Cơ sở dữ liệu: {db_path(cfg.paths.data_dir)}")
+    typer.echo(f"  Mô hình: {user_models_dir(cfg)}")
+    typer.echo("  API key: Windows Credential Manager, mục toeic-grader")
+    typer.echo("Cấu hình đang dùng (đã gộp giá trị mặc định):")
     typer.echo(cfg.model_dump_json(indent=2))
 
 

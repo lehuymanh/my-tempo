@@ -76,7 +76,8 @@ def test_writing_exam_follows_the_real_test(live_server, page):
     assert _answers(live_server.url, sid)[1]["answer"] == "A woman reads on a bench."
     page.get_by_role("button", name="Continue").click()
     expect(page.locator("#qnum")).to_have_text("Question 6 of 8")
-    assert "Linda Park" in page.inner_text(".w-email")
+    email = page.inner_text(".w-email")
+    assert "Your booking for the sales conference" in email and "Linda Park" not in email  # From/To left out
     assert page.get_by_role("button", name="Back").count() == 0
     page.fill("#answer-6", "Dear Ms. Park, thank you.")
     page.get_by_role("button", name="Complete and Go to Next").click()
@@ -103,7 +104,7 @@ def test_writing_exam_follows_the_real_test(live_server, page):
     page.goto(f"{live_server.url}/writing-review.html?session={sid}")
     page.get_by_role("heading", name="Xem lại: Đề Writing số 1 (đề mẫu tự soạn)").wait_for()
     assert "Đã viết 3/8 câu" in page.inner_text("#summary")
-    assert page.get_by_role("button", name="Chấm bằng Claude").is_visible()
+    assert page.get_by_role("button", name="Chép lời nhắn").is_visible()
     page.locator('.qrow[data-q="1"] summary').click()
     row = page.locator('.qrow[data-q="1"]')
     assert "A woman reads on a bench." in row.inner_text()

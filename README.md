@@ -38,12 +38,19 @@ nhập YouTube).
   ngầm và trình duyệt tự mở. Muốn tắt app thì đóng cửa sổ đó.
   - Bấm lối tắt lần nữa khi app đang chạy thì chỉ mở lại trình duyệt.
   - Nếu cổng 8765 bị chương trình khác chiếm, app tự chọn cổng khác.
-- **Chấm bằng Claude:** vào **Cài đặt**, bấm **Kết nối Claude Desktop** trong
-  thẻ "Chấm bằng Claude".
-  - App tìm file cấu hình của Claude Desktop (mọi bản cài đã biết), sao lưu rồi thêm server
-    `toeic-speaking`.
-  - Sau đó thoát hẳn Claude Desktop rồi mở lại.
-  - Tương đương bằng dòng lệnh: `toeic-app connect-claude`.
+- **Chấm bằng Claude:** vào **Cài đặt**, làm theo 4 bước của thẻ **Kết nối Claude Desktop** (mỗi bước
+  có dấu xong/chưa):
+  1. Cài và mở Claude Desktop một lần.
+  2. Bấm **Kết nối**: app tìm file cấu hình của Claude Desktop (mọi bản cài đã biết), sao lưu rồi thêm
+     server `toeic-speaking`.
+  3. Thoát hẳn Claude Desktop (khay hệ thống → Quit) rồi mở lại.
+  4. Bấm **Chép lời nhắn thử**, dán vào Claude. Khi Claude gọi được app, bước 3–4 chuyển sang "xong" và
+     hiện giờ gọi gần nhất.
+  - Thẻ **Dùng với Claude Code** có lệnh `claude mcp add …` điền sẵn đường dẫn để chép.
+  - Thẻ **Dữ liệu và cấu hình nằm ở đâu** liệt kê thư mục dữ liệu, đề, bài đã làm, CSDL, mô hình, file
+    `config.toml`, file cấu hình Claude Desktop và chỗ cất API key, mỗi dòng có nút **Chép** và **Mở thư
+    mục**.
+  - Tương đương bằng dòng lệnh: `toeic-app connect-claude`; `toeic-app config show` in các đường dẫn.
 - **Gỡ:** Settings → Apps → TOEIC Speaking → Uninstall. Bài thi, bản ghi âm và điểm (trong
   `%LOCALAPPDATA%\toeic-grader`) vẫn được giữ; muốn xóa thì xóa thư mục đó.
 - **Cài bản mới:** chạy file setup mới đè lên; dữ liệu giữ nguyên.
@@ -122,8 +129,8 @@ mic, thử độ ổn định ghi âm và kết nối Claude Desktop.
      có "che đồng hồ" (timer mask) thì dùng vùng đó. App đo độ to tiếng đề của mỗi video và hạ âm lượng
      video to xuống cùng một mức (khoảng −24 dBFS khi nói), tiếng bíp cũng theo mức đó.
 3. **Xem lại**: đầu trang là điểm (khi đã chấm) và **3 việc nên luyện nhất**; chưa chấm thì có nút
-   **Chấm bằng Claude** (chép sẵn lời nhắn "Chấm bài thi <mã bài>" để dán vào Claude Desktop, hoặc chỉ
-   đường sang Cài đặt nếu chưa kết nối). Dưới là 11 dòng gọn, mỗi dòng có điểm, tối đa hai nhãn cần chú ý
+   hai cách chấm: **Chép lời nhắn** (lời nhắn đủ bước, ghi rõ server, mã bài và các tool, dán vào Claude
+   Desktop hoặc Claude Code; bấm "Xem lời nhắn" để xem trước) và **Chấm ngay qua API** (tính phí). Dưới là 11 dòng gọn, mỗi dòng có điểm, tối đa hai nhãn cần chú ý
    và nút **Nghe**: bản ghi phát ở thanh cố định cuối màn hình, không cần mở dòng. Bấm dòng (hoặc Enter)
    để xem transcript máy nghe được và vài chỉ số (thời gian bắt đầu nói, tốc độ nói, mức nói nhỏ/vừa/to,
    số lần ngừng dài, từ đệm, độ khớp đề ở câu 1–2, số thông tin đúng ở câu 8–10); "Mở tất cả" mở cả 11
@@ -292,11 +299,14 @@ cài. Ô "Thư mục dữ liệu của app" để trống nếu bạn dùng thư
 (khoảng 85 KB) và chỉ cài `mcp`, `pydantic`, `jsonschema`, `platformdirs`, `numpy`, `av`, không cài
 faster-whisper hay librosa.
 
-**3. Claude Code:**
+**3. Claude Code:** trang **Cài đặt** có sẵn lệnh đúng cho bản đang chạy (nút **Chép lệnh**). Từ mã
+nguồn có thể dùng:
 
 ```powershell
-claude mcp add toeic-speaking -- uv --directory E:\TOEIC_GRADER run --no-sync toeic-mcp
+claude mcp add --scope user toeic-speaking -- uv --directory E:\TOEIC_GRADER run --no-sync toeic-mcp
 ```
+
+Kiểm tra bằng `claude mcp list` (phải thấy `toeic-speaking` … Connected).
 
 Mỗi cách chỉ cần làm một lần. `--no-sync` để uv không cài lại gì mỗi lần Claude khởi động server; nếu
 không có nó, uv có thể gặp `os error 32` khi server web đang chạy (xem mục YouTube bên dưới). Sau mỗi lần
@@ -304,6 +314,12 @@ cập nhật code có thêm thư viện, chạy lại `uv sync --extra youtube` 
 
 ### Prompt, rubric và tool
 
+- Bốn prompt, mỗi việc một prompt có đủ bước: `grade_session` (chấm Speaking), `grade_writing` (chấm
+  Writing), `fill_writing_exam` (điền đề Writing từ tài liệu gốc), `mark_video_exam` (đánh dấu mốc đề
+  video). Khi chọn prompt trong Claude Desktop, ô mã bài/mã đề có gợi ý sẵn các mã thật.
+- Tham số điểm (`grade`, `summary`) khai báo đủ JSON Schema nên Claude biết trước các trường bắt buộc;
+  điểm bị từ chối thì lỗi liệt kê từng dòng. Mỗi lần Claude gọi tool, app ghi giờ và tên tool (không ghi
+  nội dung) vào `mcp_last_call.json` trong thư mục dữ liệu để trang Cài đặt báo kết nối chạy tốt.
 - Prompt `grade_session`: chọn trong Claude để chấm một bài (bỏ trống mã bài thì chấm bài mới nhất).
   Nó nạp prompt chấm (`src/toeic_grader/prompts/grader_system.md`), quy trình và các quy tắc ưu tiên
   hơn skill `toeic-coach` nếu bạn bật cả skill đó (khoảng điểm luôn lấy từ app, không hạ điểm chỉ vì
@@ -328,8 +344,8 @@ cập nhật code có thêm thư viện, chạy lại `uv sync --extra youtube` 
 ### Quy đổi điểm (tạm thời)
 
 Tổng điểm thô tối đa 41 (câu 1–2 mỗi câu hai điểm 0–3, câu 3–10 mỗi câu 0–3, câu 11 0–5). App quy đổi
-tuyến tính sang 0–200 rồi hiện dạng khoảng ±15, làm tròn ra bội số 10. Khoảng nới thêm ±10 khi từ 3 câu
-trở lên có độ tin cậy thấp hoặc cần giáo viên xem lại. Cấp độ ETS lấy theo bảng 8 cấp Speaking trong
+tuyến tính sang 0–200, làm tròn điểm giữa ra bội số 10, rồi hiện dạng khoảng rộng 20 điểm (ví dụ
+130–150). Cấp độ ETS lấy theo bảng 8 cấp Speaking trong
 "TOEIC Speaking and Writing Score Descriptors" (ETS, 10/2024). Hàm nằm ở
 `src/toeic_grader/grading/scale.py`, sẽ thay bằng hiệu chỉnh khi có điểm thi thật.
 
@@ -393,19 +409,20 @@ app (tính phí, xem mục Chấm qua Claude API).
   `respond_email`, `opinion_essay`), `submit_writing_grade`, `submit_writing_summary`; prompt
   `grade_writing`.
 - **Khoảng điểm 0–200 do app tính** từ tổng thô tối đa 28, cùng cách ước tính tạm thời như Speaking
-  (tuyến tính, khoảng ±15, nới thêm khi Claude không chắc). ETS không công bố bảng quy đổi; đây là ước tính
+  (tuyến tính, khoảng rộng 20 điểm). ETS không công bố bảng quy đổi; đây là ước tính
   luyện tập, không phải điểm ETS. App không ghi cấp độ ETS cho Writing.
 - Chấm lại một câu thì tổng kết cũ bị xóa cho tới khi Claude gửi tổng kết mới.
 
 **Thêm đề Writing** (ô "Thêm đề Writing" ở trang chủ): kéo thả, chọn hoặc dán (Ctrl+V) file Word
 (.docx), PDF hoặc ảnh chụp đề, nhiều file một lần. App đọc chữ và ảnh theo thứ tự trong file, đoán sẵn
-8 câu (dòng "từ / từ" của câu 1–5, các dòng From/To/Subject/Sent của email, câu hỏi cuối bài), rồi mở màn
+8 câu (dòng "từ / từ" của câu 1–5, dòng Subject/Sent của email, bỏ From/To, câu hỏi cuối bài), rồi mở màn
 **Xem & sửa đề Writing**:
 - Mỗi câu một tab, sửa được mọi ô; tab còn thiếu có chấm vàng và danh sách "Đề chưa dùng được" chỉ rõ
   câu nào thiếu gì. Bên phải là tài liệu gốc để đối chiếu.
 - Câu 1–5: chọn một ảnh của tài liệu, kéo chuột khoanh vùng tranh rồi bấm **Dùng vùng đã khoanh** (hoặc
   **Dùng cả ảnh**). Tranh cắt ra lưu thành `q1.png`…`q5.png` trong thư mục đề.
-- Bấm **Nhờ Claude điền đề** để chép lời nhắn `Điền đề Writing <mã đề>` rồi dán vào Claude Desktop.
+- Bấm **Nhờ Claude điền đề** để chép lời nhắn (mã đề dạng `writing:<thư mục>`, các bước của prompt
+  `fill_writing_exam`, quy tắc chép nguyên văn và cắt tranh) rồi dán vào Claude Desktop hoặc Claude Code.
   Claude đọc chữ và ảnh qua tool `get_writing_sources`, điền đủ 8 câu và tự cắt tranh qua
   `save_writing_exam` (`list_writing_exams` liệt kê các đề còn thiếu). Đề mẫu có sẵn thì Claude không sửa.
 - Đề chưa đủ hiện "Chưa đủ 8 câu" ở trang chủ, chưa làm bài được; đủ rồi thì có nút **Làm bài**.
@@ -674,7 +691,7 @@ src/toeic_grader/
   claude_desktop.py         khai báo MCP server trong file cấu hình Claude Desktop
   grading/                  kiểm tra điểm (SPEC 11), lưu điểm, quy đổi 0–200, báo cáo Markdown
   mcp_server/               MCP server toeic-speaking: tool, resource, prompt, bằng chứng gọn
-  prompts/                  prompt chấm, quy trình grade_session, rubric 5 dạng câu
+  prompts/                  prompt chấm, quy trình 4 prompt MCP, rubric 8 dạng câu
   web/                      FastAPI (api.py, security.py) + giao diện HTML/JS thuần (static/)
   schemas/                  JSON schema (manifest, timing, evidence, item_grade, session_summary)
   sample_exams/mock-001     đề mẫu tự soạn

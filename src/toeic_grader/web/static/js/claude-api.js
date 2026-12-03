@@ -23,10 +23,14 @@ export function mountClaudeApiKey(root) {
     el("div", { class: "actions" }, input, save, remove));
   root.replaceChildren(
     el("h2", { id: "ca-title" }, "Chấm qua Claude API (tính phí)"),
-    el("p", {}, "Ở trang xem lại bài, bấm “Chấm ngay qua API”: app tự gọi Claude và hiện điểm ngay, không cần mở Claude Desktop. ",
-      "Cần API key tạo ở console.anthropic.com; Anthropic tính phí theo số token vào tài khoản API của bạn."),
+    el("p", {}, "Không cần mở Claude Desktop: ở trang xem lại bài, bấm “Chấm ngay qua API” là app tự gọi Claude và hiện điểm. ",
+      "Anthropic tính phí theo số token vào tài khoản API của bạn (tách riêng với gói Claude Pro/Max)."),
+    el("ol", { class: "plain-steps small" },
+      el("li", {}, "Vào console.anthropic.com, đăng nhập, nạp tiền (Billing) rồi tạo key ở mục API Keys."),
+      el("li", {}, "Dán key vào ô dưới và bấm Lưu key."),
+      el("li", {}, "Ở trang xem lại bài, bấm “Chấm ngay qua API”, chọn model; chi phí ước tính hiện ra khi chấm xong.")),
     el("p", { class: "small muted" }, "Mỗi lần chấm, app gửi lên Anthropic: đề bài, ảnh đề và bài viết (Writing) hoặc bằng chứng bài nói dạng chữ và số (Speaking). ",
-      "Bản ghi âm không rời khỏi máy. Key được cất trong Windows Credential Manager, không ghi ra file."),
+      "Bản ghi âm không rời khỏi máy. Key được cất trong Windows Credential Manager (mục “toeic-grader”), không ghi ra file."),
     status, form);
 
   async function refresh() {

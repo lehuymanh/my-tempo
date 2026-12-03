@@ -219,7 +219,7 @@ function questionScreen(q) {
   }
   if (item.task === "respond_email") {
     const m = item.email;
-    const head = [["From", m.from], ["To", m.to], ["Subject", m.subject], ["Sent", m.sent]];
+    const head = [["Subject", m.subject], ["Sent", m.sent]].filter(([, v]) => v); // From/To left out
     return el("div", { class: "w-q w-mail" },
       directionsLine("Read the e-mail below."),
       el("article", { class: "w-email", "aria-label": "E-mail" },

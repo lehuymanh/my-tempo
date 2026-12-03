@@ -1,5 +1,35 @@
 # Changelog
 
+## Chưa phát hành
+
+### Thêm
+- Trang **Cài đặt** làm lại (docs/PLAN_UX_MCP.md): kết nối Claude Desktop theo 4 bước có dấu xong/chưa và
+  giờ Claude gọi app gần nhất; lệnh `claude mcp add` điền sẵn cho Claude Code; bảng "Dữ liệu và cấu hình
+  nằm ở đâu" (thư mục dữ liệu, đề, CSDL, mô hình, `config.toml`, cấu hình Claude Desktop, API key trong
+  Windows Credential Manager) với nút Chép và Mở thư mục; đoạn cấu hình thủ công để tự dán.
+- MCP: prompt `fill_writing_exam` và `mark_video_exam`; gợi ý mã bài/mã đề khi chọn prompt; tham số điểm
+  khai báo đủ JSON Schema; app ghi giờ và tên tool của lần gọi gần nhất.
+- `toeic-app config show` in các đường dẫn; `connect-claude` in thêm lệnh cho Claude Code.
+
+### Thay đổi
+- Lời nhắn chép sang Claude (chấm Speaking, chấm Writing, điền đề Writing) ghi rõ server, mã chính xác,
+  các tool theo thứ tự và kết quả cần báo lại; dán được vào cả Claude Desktop lẫn Claude Code, xem trước
+  được trước khi chép.
+- Trang Xem lại: hai cách chấm đặt cạnh nhau (Claude Desktop/Claude Code theo gói, Claude API tính phí).
+- MCP: hướng dẫn chung của server ngắn lại, nêu quy ước mã đề `writing:<thư mục>`; lỗi khi điểm Writing bị
+  từ chối liệt kê từng dòng.
+- Tên app trên giao diện đổi thành "Luyện TOEIC" (có cả Writing); tên bộ cài giữ nguyên.
+- Trang chủ thân thiện hơn: tiêu đề "Hôm nay luyện gì?", danh sách đề và bài đã làm lên trước, hai khung
+  thêm đề (video, Writing) gom vào mục "Thêm đề mới" ở cuối, đặt cạnh nhau trên màn rộng.
+- Khoảng điểm quy đổi (Speaking và Writing) hẹp lại còn 20 điểm quanh điểm giữa, ví dụ 140–160 thay cho
+  130–170; bỏ việc nới khoảng khi Claude không chắc. Bài đã chấm cũng hiện theo cách tính mới.
+- Email câu 6–7 của đề Writing bỏ dòng From/To cho gọn; chỉ còn Subject, Sent và nội dung (màn thi, trang
+  Xem lại, màn Xem & sửa đề).
+
+### Sửa lỗi
+- Thêm đề từ Word: phần đầu email nằm trong bảng (nhãn một cột, giá trị một cột) không còn lọt vào nội dung
+  email; Subject và Sent được nhận đúng.
+
 ## 0.6.0 – Luyện Writing, chấm qua Claude API (03/12/2026)
 
 ### Thêm

@@ -7,20 +7,31 @@ PyAV) are imported only inside the video-frame tool, so starting the server stay
 
 from __future__ import annotations
 
+import contextlib
 import json
+from datetime import UTC, datetime
 from importlib import resources
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Image
 from mcp.server.mcpserver.exceptions import ResourceNotFoundError, ToolError
-from mcp.types import CallToolResult, ImageContent, TextContent, ToolAnnotations
-from pydantic import BaseModel, Field
+from mcp.types import (
+    CallToolResult,
+    Completion,
+    CompletionArgument,
+    ImageContent,
+    PromptReference,
+    TextContent,
+    ToolAnnotations,
+)
+from pydantic import BaseModel, Field, WithJsonSchema
 
 from toeic_grader import __version__
 from toeic_grader.config import AppConfig
 from toeic_grader.exams import registry
-from toeic_grader.exams.common import ExamError, ValidationReport
+from toeic_grader.exams.common import ExamError, ValidationReport, load_schema
 from toeic_grader.exams.timings import QUESTIONS, STANDARD
 from toeic_grader.exams.writing import SPEC as WRITING_SPEC
 from toeic_grader.grading.report import render_report
@@ -32,6 +43,7 @@ from toeic_grader.mcp_server.evidence_view import (
     prompt_materials,
     writing_items,
 )
+from toeic_grader.paths import mcp_last_call_path
 from toeic_grader.sessions import DEFAULT_LEARNER, SessionNotFound, SessionStore
 from toeic_grader.writing_sessions import WritingGradeError, WritingStore
 
@@ -53,21 +65,49 @@ WRITES = ToolAnnotations(
 )
 
 INSTRUCTIONS = (
-    "Local TOEIC Speaking practice app. To grade a test: list_sessions (status 'analyzed'), "
-    "get_session_overview, then for each question get_rubric (once per task), get_item_evidence "
-    "and submit_item_grade, and finally submit_session_summary. You cannot hear audio: grade only "
-    "from the measured evidence. The app computes the 0-200 range; never compute it yourself. "
-    "To mark a video exam: suggest_video_marks drafts the marks from the video's beeps; for "
-    "questions it could not find, look at stills with get_video_frame(at_s=...) (the on-screen "
-    "countdown tells where a period starts), then save all 11 items with save_video_marks. Keep "
-    "the official prep_s/resp_s: the app tops up or cuts the video's own countdowns itself. "
-    "To grade a TOEIC Writing test: list_writing_sessions, get_writing_test (prompts, answers, "
-    "measured facts and the Q1-5 pictures), get_rubric for write_sentence / respond_email / "
-    "opinion_essay, submit_writing_grade for Q1-8, then submit_writing_summary. To complete a "
-    "Writing test the learner added from Word, PDF, pictures or a video: list_writing_exams, "
-    "get_writing_sources, then save_writing_exam (cut Q1-5 pictures out of a page with "
-    "{source, crop})."
+    "Local TOEIC practice app (Speaking and Writing) on the learner's computer. Each job has a "
+    "prompt with the exact steps: grade_session (grade a Speaking test), grade_writing (grade a "
+    "Writing test), fill_writing_exam (complete a Writing test added from Word, PDF, pictures or "
+    "a video), mark_video_exam (timing marks of a Speaking exam video). Follow the matching "
+    "prompt even when the learner only pastes a short message. Rules for every job: take ids only "
+    "from list_sessions, list_writing_sessions, list_writing_exams or list_video_exams, or from "
+    "the learner's message, and never invent one; Writing exam ids look like 'writing:<folder>'. "
+    "When a save is rejected nothing is stored: fix exactly the listed problems and call again. "
+    "You cannot hear audio: grade Speaking only from the measured evidence. The 0-200 range "
+    "comes from the app (submit_session_summary / submit_writing_summary); never compute it. "
+    "Talk to the learner in Vietnamese; copy English test text exactly."
 )
+
+
+def _arg_schema(name: str) -> WithJsonSchema:
+    """Show Claude the real JSON Schema of a dict argument (the server still validates it)."""
+    schema = {k: v for k, v in load_schema(f"{name}.schema.json").items() if not k.startswith("$")}
+    return WithJsonSchema(schema)
+
+
+ItemGradeArg = Annotated[dict[str, Any], _arg_schema("item_grade")]
+WritingGradeArg = Annotated[dict[str, Any], _arg_schema("writing_grade")]
+SummaryArg = Annotated[dict[str, Any], _arg_schema("session_summary")]
+
+
+class _Server(MCPServer):
+    """Notes the time and name of each tool call (never its arguments) so the app's Settings page
+    can tell the learner that Claude really reached the app."""
+
+    def __init__(self, *args: Any, last_call: Path, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._last_call = last_call
+
+    async def call_tool(self, name: str, arguments: dict[str, Any], context: Any = None) -> Any:
+        stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with contextlib.suppress(OSError):
+            self._last_call.write_text(json.dumps({"at": stamp, "tool": name}), encoding="utf-8")
+        return await super().call_tool(name, arguments, context)
+
+
+def _lines(exc: Exception) -> str:
+    # shortcut: WritingStore joins its problems with "; "; split them back for one-per-line output.
+    return "\n- " + "\n- ".join(str(exc).split("; "))
 
 
 def prompt_file(*parts: str) -> str:
@@ -152,7 +192,6 @@ class SummarySaved(BaseModel):
     scaled_midpoint: int
     scaled_range: list[int]
     ets_levels: list[int]
-    widened_for_uncertainty: bool
     label: str
     score_text: str = Field(description="Show this range to the learner as is")
 
@@ -204,7 +243,6 @@ class WritingSummarySaved(BaseModel):
     raw_max: int
     scaled_midpoint: int
     scaled_range: list[int]
-    widened_for_uncertainty: bool
     label: str
     score_text: str = Field(description="Show this range to the learner as is")
 
@@ -326,7 +364,12 @@ def build_server(config: AppConfig) -> MCPServer:
     grades = GradeStore(config)
     writing = WritingStore(config)
     exams_dir = config.paths.resolved_exams_dir
-    mcp = MCPServer(SERVER_NAME, version=__version__, instructions=INSTRUCTIONS)
+    mcp = _Server(
+        SERVER_NAME,
+        version=__version__,
+        instructions=INSTRUCTIONS,
+        last_call=mcp_last_call_path(config.paths.data_dir),
+    )
 
     def session_or_error(session_id: str) -> dict[str, Any]:
         try:
@@ -486,7 +529,7 @@ def build_server(config: AppConfig) -> MCPServer:
 
     @mcp.tool(title="Save the grade of one answer", annotations=WRITES)
     def submit_item_grade(
-        session_id: str, q: int, grade: dict[str, Any], model: str | None = None
+        session_id: str, q: int, grade: ItemGradeArg, model: str | None = None
     ) -> GradeSaved:
         """Validate and store the grade of one answer. `grade` must follow the ItemGrade schema
         (SPEC 11): Q1-2 two scores 'pronunciation' and 'intonation_stress' (0-3) and
@@ -508,7 +551,7 @@ def build_server(config: AppConfig) -> MCPServer:
         return GradeSaved(q=q, **res)
 
     @mcp.tool(title="Save the session summary", annotations=WRITES)
-    def submit_session_summary(session_id: str, summary: dict[str, Any]) -> SummarySaved:
+    def submit_session_summary(session_id: str, summary: SummaryArg) -> SummarySaved:
         """After all 11 grades: validate and store the overall feedback (SessionSummary schema:
         overall_strengths and top_priorities at most 3 Vietnamese strings each,
         study_plan_7_days, confidence_note, items_needing_human_review). Returns the raw total
@@ -583,7 +626,7 @@ def build_server(config: AppConfig) -> MCPServer:
 
     @mcp.tool(title="Save the grade of one Writing answer", annotations=WRITES)
     def submit_writing_grade(
-        session_id: str, q: int, grade: dict[str, Any], model: str | None = None
+        session_id: str, q: int, grade: WritingGradeArg, model: str | None = None
     ) -> WritingGradeSaved:
         """Validate and store the grade of one Writing answer (WritingGrade schema): q, task,
         score (Q1-5 0-3, Q6-7 0-4, Q8 0-5), rationale, confidence, limitations, feedback_vi
@@ -594,11 +637,13 @@ def build_server(config: AppConfig) -> MCPServer:
         try:
             res = writing.save_grade(session_id, q, grade, "mcp", model)
         except WritingGradeError as exc:
-            raise ToolError(f"Grade for Q{q} rejected, nothing saved. Fix it: {exc}") from exc
+            raise ToolError(
+                f"Grade for Q{q} rejected, nothing saved. Fix and resubmit:{_lines(exc)}"
+            ) from exc
         return WritingGradeSaved(q=q, **res)
 
     @mcp.tool(title="Save the Writing test summary", annotations=WRITES)
-    def submit_writing_summary(session_id: str, summary: dict[str, Any]) -> WritingSummarySaved:
+    def submit_writing_summary(session_id: str, summary: SummaryArg) -> WritingSummarySaved:
         """After all 8 grades: store the overall feedback (SessionSummary schema:
         overall_strengths and top_priorities at most 3 Vietnamese strings each,
         study_plan_7_days, confidence_note, items_needing_human_review with question numbers
@@ -608,7 +653,9 @@ def build_server(config: AppConfig) -> MCPServer:
         try:
             res = writing.save_summary(session_id, summary)
         except WritingGradeError as exc:
-            raise ToolError(f"Summary rejected, nothing saved. Fix and resubmit: {exc}") from exc
+            raise ToolError(
+                f"Summary rejected, nothing saved. Fix and resubmit:{_lines(exc)}"
+            ) from exc
         lo, hi = res["scaled_range"]
         return WritingSummarySaved(
             **res, score_text=f"{lo}–{hi} (Writing, thang 0–200). {res['label']}"
@@ -690,8 +737,10 @@ def build_server(config: AppConfig) -> MCPServer:
         exam_id: str, title: str, items: list[dict[str, Any]]
     ) -> WritingExamSaved:
         """Store all eight questions (writing.json items): Q1-5 {q, task: "write_sentence",
-        image, words: [two words or phrases]}; Q6-7 {q, task: "respond_email", email: {from, to,
-        subject, sent, body}, directions}; Q8 {q, task: "opinion_essay", question}. A Q1-5
+        image, words: [two words or phrases]}; Q6-7 {q, task: "respond_email", email: {subject,
+        sent, body}, directions} (no from/to: the app leaves them out); Q8 {q, task:
+        "opinion_essay", question}. A picture with the two words printed under it is cropped
+        above that caption. A Q1-5
         `image` is a picture name from get_writing_sources, or {"source": name, "crop": [left,
         top, right, bottom]} with fractions 0-1 of that picture to cut the question's picture out
         of a page. Copy the test's English text exactly. Returns what is still wrong (saved
@@ -996,5 +1045,47 @@ def build_server(config: AppConfig) -> MCPServer:
         lang = "Vietnamese" if feedback_language == "vi" else feedback_language
         workflow = prompt_file("grade_writing.md").replace("{feedback_language}", lang)
         return f"{workflow}\n\n{target}"  # self-contained: grader_system.md is about Speaking
+
+    @mcp.prompt(title="Complete a TOEIC Writing test from its files")
+    def fill_writing_exam(exam_id: str = "") -> str:
+        """Read the files a Writing test was made from and save its eight questions."""
+        target = (
+            f"Complete Writing exam `{exam_id}`."
+            if exam_id
+            else "Complete the Writing exam the learner names; call list_writing_exams and pick "
+            "the one with ready=false if only one is incomplete, otherwise ask which one."
+        )
+        return f"{prompt_file('fill_writing_exam.md')}\n\n{target}"
+
+    @mcp.prompt(title="Mark the timings of a Speaking exam video")
+    def mark_video_exam(exam_id: str = "") -> str:
+        """Draft, check and save the 11 questions' timing marks and prompt texts of a video."""
+        target = (
+            f"Mark video exam `{exam_id}`."
+            if exam_id
+            else "Mark the video exam the learner names (call list_video_exams)."
+        )
+        return f"{prompt_file('mark_video_exam.md')}\n\n{target}"
+
+    @mcp.completion()
+    async def complete_ids(
+        ref: Any, argument: CompletionArgument, context: Any
+    ) -> Completion | None:
+        """Offer real ids for the prompts' session_id / exam_id arguments."""
+        if not isinstance(ref, PromptReference):
+            return None
+        typed = argument.value or ""
+        if argument.name == "session_id" and ref.name == "grade_session":
+            ids = [r["id"] for r in grades.list_sessions(None, "analyzed", 20)]
+        elif argument.name == "session_id" and ref.name == "grade_writing":
+            ids = [r["id"] for r in writing.list(20) if r["completed_at"]]
+        elif argument.name == "exam_id" and ref.name == "fill_writing_exam":
+            ids = [e.id for e in registry.discover(exams_dir) if e.kind == "writing"]
+        elif argument.name == "exam_id" and ref.name == "mark_video_exam":
+            ids = [e.id for e in registry.discover(exams_dir) if e.kind == "video"]
+        else:
+            return None
+        values = [i for i in ids if typed in i][:100]
+        return Completion(values=values, total=len(values), has_more=False)
 
     return mcp

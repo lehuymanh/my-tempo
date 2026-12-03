@@ -2,6 +2,7 @@
 // top, then one compact row per question that opens on demand. Answers play in a player that
 // stays at the bottom of the screen.
 import { api } from "./api.js";
+import { ASK, gradeWays } from "./claude-ask.js";
 import { apiGrade } from "./claude-api.js";
 import { $, el, fmtDateTime, fmtNum, icon, MIC_LOUD_DBFS, MIC_QUIET_DBFS, TASK_LABELS, toast } from "./ui.js";
 
@@ -123,33 +124,15 @@ function renderSummary(session) {
   );
 }
 
-let claudeConnected = null;
-
-/** No grade yet: one line on how to get one, with the exact message to send Claude. */
+/** No grade yet: the two ways to get one, with the exact message to send Claude. */
 function gradeInvite(session) {
   const graded = Object.keys(grades).length;
-  const ask = `Chấm bài thi ${session.id}`;
-  const copy = el("button", {
-    type: "button",
-    class: "primary",
-    onclick: async () => {
-      try {
-        await navigator.clipboard.writeText(ask);
-        toast(`Đã chép “${ask}”. Dán vào Claude Desktop để chấm.`, { iconName: "circle-check" });
-      } catch {
-        toast(`Hãy nhắn Claude: “${ask}”`, { iconName: "info", timeout: 10000 });
-      }
-    },
-  }, "Chấm bằng Claude");
-  const how = claudeConnected === false
-    ? el("p", { class: "small" }, "Claude Desktop chưa kết nối với app. ", el("a", { href: "/settings.html" }, "Kết nối trong Cài đặt"), " rồi bấm lại.")
-    : el("p", { class: "small muted" }, `Bấm để chép lời nhắn “${ask}”, rồi dán vào Claude Desktop. Claude chỉ nhận chữ và số đo, bản ghi âm không rời khỏi máy.`);
   const viaApi = apiGrade({ kind: "speaking", sessionId: session.id, onDone: refresh });
-  return el("div", { class: "grade-invite" },
-    el("p", { class: "grade-invite-title" }, graded ? `Claude đã chấm ${graded}/11 câu, chưa có tổng kết.` : "Chưa chấm điểm"),
-    how,
-    el("div", { class: "actions" }, copy, viaApi.button),
-    viaApi.panel);
+  return gradeWays(
+    graded ? `Claude đã chấm ${graded}/11 câu, chưa có tổng kết.` : "Chưa chấm điểm",
+    ASK.speaking(session.id),
+    "chữ và số đo của bài nói, bản ghi âm không rời khỏi máy",
+    viaApi);
 }
 
 function scoreBlock(session) {
@@ -518,10 +501,6 @@ async function main() {
   if (isVideo) player.src = api.videoUrl(snapshot.exam_id);
   const timing = isVideo ? Object.fromEntries(snapshot.data.items.map((i) => [i.q, i])) : {};
   ctx = { isVideo, done: Boolean(session.completed_at), timing };
-  api.claudeDesktop().then((info) => {
-    claudeConnected = Boolean(info.found && info.connected);
-    if (!gradeSummary) renderSummary(session);
-  }, () => {});
   $("#answer-close").addEventListener("click", () => {
     answer.pause();
     $("#answer-bar").hidden = true;

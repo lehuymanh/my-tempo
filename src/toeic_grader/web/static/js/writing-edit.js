@@ -2,6 +2,7 @@
 // editable, the imported files beside it, and a crop tool to cut a question's picture out of a
 // photographed page. Saving stores the pack even when incomplete; the list says what is missing.
 import { api } from "./api.js";
+import { ASK, askBlock, copyText } from "./claude-ask.js";
 import { $, el, toast } from "./ui.js";
 
 const examId = new URLSearchParams(location.search).get("exam");
@@ -110,9 +111,6 @@ function emailPanel(it) {
   it.email = it.email || {};
   const set = (key) => (v) => { it.email[key] = v; };
   return [
-    el("div", { class: "we-words" },
-      field("From (người gửi)", it.email.from, set("from")),
-      field("To (người nhận)", it.email.to, set("to"))),
     el("div", { class: "we-words" },
       field("Subject (tiêu đề)", it.email.subject, set("subject")),
       field("Sent (lúc gửi)", it.email.sent, set("sent"))),
@@ -245,15 +243,10 @@ async function main() {
   $("#we-title").addEventListener("input", () => { dirty = true; renderStatus([]); });
   $("#we-try").href = `/writing-exam.html?exam=${encodeURIComponent(examId)}`;
   $("#we-save").addEventListener("click", save);
-  $("#we-claude").addEventListener("click", async () => {
-    const ask = `Điền đề Writing ${examId}`;
-    try {
-      await navigator.clipboard.writeText(ask);
-      toast(`Đã chép “${ask}”. Dán vào Claude Desktop: Claude đọc tài liệu gốc, điền 8 câu và cắt tranh.`, { iconName: "circle-check", timeout: 10000 });
-    } catch {
-      toast(`Hãy nhắn Claude: “${ask}”`, { iconName: "info", timeout: 10000 });
-    }
-  });
+  $("#we-claude").addEventListener("click", () =>
+    copyText(ASK.fillWriting(examId), "Đã chép lời nhắn. Dán vào Claude Desktop hoặc Claude Code: Claude đọc tài liệu gốc, điền 8 câu và cắt tranh."));
+  const ask = askBlock(ASK.fillWriting(examId));
+  $("#we-claude").parentElement.after(ask.preview, ask.status);
   addEventListener("beforeunload", (event) => {
     if (dirty) event.preventDefault();
   });

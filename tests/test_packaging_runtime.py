@@ -148,6 +148,39 @@ def test_api_connect_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, windo
     assert bare.post("/api/claude-desktop/connect").status_code == 403
 
 
+def test_setup_info_and_open_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
+    client = TestClient(create_app(cfg, fake_transcriber()), base_url=BASE, headers=ORIGIN)
+    (tmp_path / "data").mkdir(exist_ok=True)
+    (tmp_path / "data" / "mcp_last_call.json").write_text(
+        '{"at": "2026-12-03T10:42:00Z", "tool": "list_sessions"}', encoding="utf-8"
+    )
+    info = client.get("/api/setup").json()
+    assert info["data_dir"] == str(tmp_path / "data")
+    assert info["exams_dir"] == str(tmp_path / "exams")
+    assert info["db"].endswith("toeic.sqlite3")
+    assert info["keyring"] == {"service": "toeic-grader", "user": "anthropic-api-key"}
+    assert info["mcp_last_call"]["tool"] == "list_sessions"
+    cmd = info["claude_code_command"]
+    assert cmd.startswith("claude mcp add --scope user toeic-speaking -- ")
+    assert "toeic_grader.cli.mcp" in cmd
+    # Only the app's own folders, by key, can be opened.
+    opened: list[Path] = []
+    monkeypatch.setattr("os.startfile", opened.append, raising=False)
+    monkeypatch.setattr("os.name", "nt")
+    assert client.post("/api/setup/open", json={"key": "C:/Windows"}).status_code == 404
+    assert client.post("/api/setup/open", json={"key": "data"}).status_code == 200
+    assert opened == [tmp_path / "data"]
+
+
+def test_install_kind(tmp_path: Path):
+    (tmp_path / "python").mkdir()
+    exe = tmp_path / "python" / "python.exe"
+    assert cd.install_kind(str(exe)) == "dev"
+    (tmp_path / "toeic-bundle.json").write_text("{}", encoding="utf-8")
+    assert cd.install_kind(str(exe)) == "installed"
+
+
 # --- start-up ----------------------------------------------------------------------------------
 
 

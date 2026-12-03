@@ -48,7 +48,7 @@ RESP = {1: 45, 2: 45, 3: 30, 4: 30, 5: 15, 6: 15, 7: 30, 8: 15, 9: 15, 10: 30, 1
 
 
 def test_home_page_and_static(client: TestClient):
-    assert "Luyện TOEIC Speaking" in client.get("/").text
+    assert "Luyện TOEIC" in client.get("/").text
     assert client.get("/js/recorder-worklet.js").status_code == 200
 
 

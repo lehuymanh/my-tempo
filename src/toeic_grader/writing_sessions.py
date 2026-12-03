@@ -206,8 +206,7 @@ class WritingStore:
         if row is None:
             return None
         summary = json.loads(row["summary_json"])
-        unsure = _unsure(self.grades(session_id), summary)
-        return {"summary": summary, "score": _score(int(row["raw_total"]), len(unsure))}
+        return {"summary": summary, "score": _score(int(row["raw_total"]))}
 
     def save_grade(
         self, session_id: str, q: int, grade: Any, grader: str, model: str | None
@@ -283,7 +282,7 @@ class WritingStore:
                 + ", ".join(f"Q{q}" for q in missing)
             )
         raw = sum(int(g["score"]) for g in grades.values())
-        score = _score(raw, len(_unsure(grades, summary)))
+        score = _score(raw)
         review = set(summary.get("items_needing_human_review", []))
         now = _now()
         conn = self._connect()
@@ -330,13 +329,8 @@ class WritingStore:
             raise SessionNotFound(session_id)
 
 
-def _unsure(grades: dict[int, dict[str, Any]], summary: dict[str, Any]) -> set[int]:
-    low = {q for q, g in grades.items() if g.get("confidence") == "low"}
-    return low | set(summary.get("items_needing_human_review", []))
-
-
-def _score(raw: int, unsure: int) -> dict[str, Any]:
+def _score(raw: int) -> dict[str, Any]:
     """The 0-200 range, computed by the app (never by the model). ETS levels are left out: the
     Speaking level table does not apply to Writing."""
-    est = scale.estimate(raw, unsure, raw_max=RAW_MAX)
+    est = scale.estimate(raw, raw_max=RAW_MAX)
     return {k: v for k, v in est.as_dict().items() if k != "ets_levels"}

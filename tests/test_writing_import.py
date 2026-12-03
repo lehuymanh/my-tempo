@@ -113,13 +113,26 @@ def test_draft_is_guessed_from_the_text():
     ]
     assert items[0]["image"] == "sources/img-01.png" and items[1]["image"] == ""
     six, seven = items[5], items[6]
-    assert six["email"]["from"] == "Dana Wu" and six["email"]["sent"] == "June 4, 10:12 A.M."
+    assert six["email"] == {
+        "subject": "Library volunteers", "sent": "June 4, 10:12 A.M.", "body": six["email"]["body"],
+    }  # From/To are not kept
     body = six["email"]["body"]
     assert body.startswith("We need volunteers") and "Please reply" in body
     assert six["directions"].startswith("Respond to the e-mail")
     assert seven["email"]["sent"] == "May 2"
     assert seven["directions"] == "Reply and make THREE suggestions."
     assert items[7]["question"].startswith("Do you agree or disagree")
+
+
+def test_email_header_from_a_word_table():
+    """A table read column by column gives the four labels first, then the four values."""
+    text = ["Câu 6.", "FROM:", "TO:", "SUBJECT:", "SENT:", "Piero Caggia",
+            "artlesson@ikedasartstudio.com", "Art lesson", "August 17, 10:30 A.M.", "Hello,",
+            "I saw your advertisement about art lessons.",
+            "Directions: Respond to the e-mail as if you are the art instructor."]
+    email = guess_items([{"text": "\n".join(text)}])[5]["email"]
+    assert email == {"subject": "Art lesson", "sent": "August 17, 10:30 A.M.",
+                     "body": "Hello,\nI saw your advertisement about art lessons."}
 
 
 def test_import_then_complete_the_pack(tmp_path: Path):

@@ -1,8 +1,8 @@
 """Raw total (0-41) -> provisional 0-200 range (SPEC 12, decision A of PLAN_PHASE_3 §7).
 
-ETS publishes no conversion table, so this is a placeholder: linear, shown as a range at least
-+-15 wide (wider than the ETS test's own ~11-point standard error), widened by 10 more when the
-grader was unsure about several questions. Replace `estimate` once real scores allow isotonic
+ETS publishes no conversion table, so this is a placeholder: linear, shown as a range 20 points
+wide around the midpoint (about the ETS test's own ~11-point standard error; the user chose this
+width over SPEC 12's original +-15). Replace `estimate` once real scores allow isotonic
 calibration (SPEC 12). The model never computes this (SPEC 14.3).
 """
 
@@ -12,9 +12,7 @@ import math
 from dataclasses import dataclass
 
 RAW_MAX = 41  # 4 x 3 (Q1-2, two criteria each) + 8 x 3 (Q3-10) + 5 (Q11)
-HALF_WIDTH = 15
-UNSURE_EXTRA = 10
-UNSURE_ITEMS = 3  # low-confidence or needs-review items before the range is widened
+WIDTH = 20
 LABEL = "Ước tính luyện tập, chưa hiệu chỉnh, không phải điểm ETS."
 
 # TOEIC Speaking proficiency levels and their scale-score ranges, from "TOEIC Speaking and
@@ -40,7 +38,6 @@ class ScaledEstimate:
     high: int
     level_low: int
     level_high: int
-    widened: bool
     raw_max: int = RAW_MAX
 
     def as_dict(self) -> dict[str, object]:
@@ -50,7 +47,6 @@ class ScaledEstimate:
             "scaled_midpoint": self.midpoint,
             "scaled_range": [self.low, self.high],
             "ets_levels": [self.level_low, self.level_high],
-            "widened_for_uncertainty": self.widened,
             "label": LABEL,
         }
 
@@ -72,16 +68,14 @@ def ets_level(score: int) -> int:
     return level
 
 
-def estimate(raw_total: int, unsure_items: int = 0, raw_max: int = RAW_MAX) -> ScaledEstimate:
+def estimate(raw_total: int, raw_max: int = RAW_MAX) -> ScaledEstimate:
     """`raw_max` 28 gives the Writing range (decision C of PLAN_WRITING: same placeholder)."""
     if not 0 <= raw_total <= raw_max:
         raise ValueError(f"raw total {raw_total} outside 0-{raw_max}")
     exact = raw_total / raw_max * 200
-    widened = unsure_items >= UNSURE_ITEMS
-    half = HALF_WIDTH + (UNSURE_EXTRA if widened else 0)
-    low = max(0, math.floor((exact - half) / 10) * 10)
-    high = min(200, math.ceil((exact + half) / 10) * 10)
     midpoint = int(round(exact / 10) * 10)
+    low = max(0, min(midpoint - WIDTH // 2, 200 - WIDTH))  # stays 20 wide at both ends
+    high = low + WIDTH
     return ScaledEstimate(
         raw_total=raw_total,
         midpoint=midpoint,
@@ -89,6 +83,5 @@ def estimate(raw_total: int, unsure_items: int = 0, raw_max: int = RAW_MAX) -> S
         high=high,
         level_low=ets_level(low),
         level_high=ets_level(high),
-        widened=widened,
         raw_max=raw_max,
     )

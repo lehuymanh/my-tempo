@@ -77,6 +77,40 @@ async def test_tools_are_declared_with_hints_and_schemas(config):
             assert tool.output_schema, name
 
 
+async def test_grade_arguments_carry_the_real_schema(config):
+    """Claude sees every required field of a grade up front instead of guessing them."""
+    async with Client(build_server(config)) as client:
+        tools = {t.name: t for t in (await client.list_tools()).tools}
+    item = tools["submit_item_grade"].input_schema["properties"]["grade"]
+    assert "feedback_vi" in item["required"] and "scores" in item["properties"]
+    writing = tools["submit_writing_grade"].input_schema["properties"]["grade"]
+    assert {"score", "corrected_en", "sample_en"} <= set(writing["required"])
+    summary = tools["submit_writing_summary"].input_schema["properties"]["summary"]
+    assert "top_priorities" in summary["required"]
+    assert "$schema" not in json.dumps(item)
+
+
+async def test_job_prompts_and_id_completion(config, session_id):
+    from mcp.types import PromptReference
+
+    async with Client(build_server(config)) as client:
+        fill = await client.get_prompt("fill_writing_exam", {"exam_id": "writing:abc"})
+        text = fill.messages[0].content.text
+        assert "get_writing_sources" in text and "save_writing_exam" in text
+        assert "writing:abc" in text and "From" in text
+        mark = await client.get_prompt("mark_video_exam", {})
+        assert "suggest_video_marks" in mark.messages[0].content.text
+        got = await client.complete(
+            PromptReference(type="ref/prompt", name="grade_session"),
+            {"name": "session_id", "value": session_id[:4]},
+        )
+        assert session_id in got.completion.values
+        # Every tool call leaves its time and name (never its arguments) for the Settings page.
+        await client.call_tool("list_sessions", {})
+    last = json.loads((config.paths.data_dir / "mcp_last_call.json").read_text("utf-8"))
+    assert last["tool"] == "list_sessions" and set(last) == {"at", "tool"}
+
+
 async def test_full_grading_flow(config, session_id):
     server = build_server(config)
     async with Client(server) as client:
@@ -126,7 +160,7 @@ async def test_full_grading_flow(config, session_id):
         )
         assert not done.is_error, _text(done)
         assert done.structured_content["raw_total"] == 26
-        assert done.structured_content["scaled_range"] == [110, 150]
+        assert done.structured_content["scaled_range"] == [120, 140]
         assert "không phải điểm ETS" in done.structured_content["score_text"]
 
         history = await client.call_tool("get_learner_history", {})
@@ -166,7 +200,7 @@ async def test_item_evidence_is_compact_and_has_images(config, session_id):
 async def test_grade_session_prompt(config, session_id):
     async with Client(build_server(config)) as client:
         prompts = {p.name for p in (await client.list_prompts()).prompts}
-        assert prompts == {"grade_session", "grade_writing"}
+        assert prompts == {"grade_session", "grade_writing", "fill_writing_exam", "mark_video_exam"}
         got = await client.get_prompt("grade_session", {"session_id": session_id})
         text = got.messages[0].content.text
     assert "You cannot hear audio" in text
@@ -324,6 +358,7 @@ async def test_writing_grading_flow(config):
             "submit_writing_grade", {"session_id": sid, "q": 6, "grade": grade(6, 5)}
         )
         assert bad.is_error and "above the 0-4 range" in _text(bad)
+        assert "Fix and resubmit:\n- " in _text(bad)
         for q in range(1, 9):
             res = await client.call_tool(
                 "submit_writing_grade", {"session_id": sid, "q": q, "grade": grade(q, 2)}
