@@ -52,6 +52,7 @@ def test_practice_run_over_two_tests(live_server, page):
     writing = page.locator("details.practice-exam[data-exam='writing:writing-001']")
     pack.wait_for()
     assert pack.evaluate("d => d.open") and writing.evaluate("d => d.open")  # two tests: both open
+    assert "null" not in page.inner_text("#queue")  # the empty list
     pack.get_by_label("Câu 3").check()
     writing.get_by_label("Câu 2").check()
     queue = page.locator("#queue")

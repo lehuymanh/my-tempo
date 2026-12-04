@@ -151,7 +151,7 @@ function renderQueue() {
     order = order.filter((x) => x !== id);
     render("practice-start");
   };
-  $("#queue").replaceChildren(
+  $("#queue").replaceChildren(...[
     el("h2", { id: "queue-title" }, "Danh sách luyện"),
     steps.length
       ? el("ol", { class: "practice-steps" }, steps.map(({ e, qs }, i) => el("li", {},
@@ -169,7 +169,7 @@ function renderQueue() {
       : null,
     el("div", { class: "actions" }, start),
     el("p", { class: "muted small" }, "Bài luyện chỉ có điểm từng câu; khoảng điểm 0–200 chỉ tính khi làm đủ cả đề."),
-  );
+  ].filter(Boolean)); // replaceChildren would print a null as text
 }
 
 /** Redraw both columns, keeping open tests open and focus on the control that was used. */
