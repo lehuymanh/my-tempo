@@ -24,6 +24,7 @@ def _status(page, session_id: str) -> int:
 def test_navigation_and_icons_on_every_page(live_server, page):
     for path, current in [
         ("/", "Luyện thi"),
+        ("/practice.html", "Luyện câu"),
         ("/settings.html", "Cài đặt"),
         ("/mic-check.html", "Cài đặt"),
         ("/stability.html", "Cài đặt"),
@@ -31,10 +32,10 @@ def test_navigation_and_icons_on_every_page(live_server, page):
         page.goto(live_server.url + path)
         nav = page.get_by_role("navigation", name="Trang chính")
         links = nav.get_by_role("link")
-        assert links.all_inner_texts() == ["Luyện thi", "Đề thi", "Bài đã làm", "Cài đặt"]
+        assert links.all_inner_texts() == ["Luyện thi", "Luyện câu", "Đề thi", "Bài đã làm", "Cài đặt"]
         assert nav.locator("[aria-current=page]").inner_text() == current
         # Placeholders became SVG icons; none are left behind.
-        assert nav.locator("svg.icon").count() == 4
+        assert nav.locator("svg.icon").count() == 5
         assert page.locator("i[data-icon]").count() == 0
     page.goto(live_server.url + "/settings.html")
     assert page.get_by_role("link", name="Kiểm tra mic").is_visible()

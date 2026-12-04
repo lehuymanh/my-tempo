@@ -35,7 +35,9 @@ function pathRow(label, path, { key = null, note = null, canOpen = false } = {})
   }
   return el("tr", {},
     el("th", { scope: "row" }, label),
-    el("td", {}, el("code", { class: "path" }, path), note ? el("p", { class: "small muted" }, note) : null),
+    // Line breaks only after a backslash, never inside a folder name.
+    el("td", {}, el("code", { class: "path" }, ...path.split(/(?<=\\)/).flatMap((part, i) => (i ? [el("wbr"), part] : [part]))),
+      note ? el("p", { class: "small muted" }, note) : null),
     el("td", {}, actions));
 }
 

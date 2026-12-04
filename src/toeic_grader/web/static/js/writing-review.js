@@ -24,7 +24,7 @@ function gradeInvite() {
   const graded = Object.keys(session.grades).length;
   const viaApi = apiGrade({ kind: "writing", sessionId: session.id, onDone: load });
   return gradeWays(
-    graded ? `Claude đã chấm ${graded}/8 câu, chưa có tổng kết.` : "Chưa chấm điểm",
+    graded ? `Claude đã chấm ${graded}/${session.answers.length} câu, chưa có tổng kết.` : "Chưa chấm điểm",
     ASK.writing(session.id),
     "đề, tranh và bài viết của bạn để chấm theo thang ETS",
     viaApi);
@@ -35,13 +35,17 @@ function scoreBlock() {
   if (!sum) return gradeInvite();
   const sc = sum.score;
   const s = sum.summary;
-  const [lo, hi] = sc.scaled_range;
   const list = (title, items, ordered = false) => (items.length
     ? el("details", {}, el("summary", {}, title), el(ordered ? "ol" : "ul", {}, items.map((p) => el("li", {}, p)))) : null);
+  const range = sc.scaled_range
+    ? el("div", { class: "score-range" },
+      el("span", { class: "num big" }, `${sc.scaled_range[0]}–${sc.scaled_range[1]}`),
+      el("span", { class: "muted num small" }, `tổng thô ${sc.raw_total}/${sc.raw_max}`))
+    : el("div", { class: "score-range" }, // practice session: no 0-200 range
+      el("span", { class: "num big" }, `${sc.raw_total}/${sc.raw_max}`),
+      el("span", { class: "muted" }, "điểm thô"));
   return el("div", { class: "score-block" },
-    el("div", { class: "score-range" },
-      el("span", { class: "num big" }, `${lo}–${hi}`),
-      el("span", { class: "muted num small" }, `tổng thô ${sc.raw_total}/${sc.raw_max}`)),
+    range,
     el("p", { class: "small warn" }, sc.label),
     s.top_priorities.length ? el("div", { class: "priorities" }, el("h2", {}, "3 việc nên luyện nhất"),
       el("ol", {}, s.top_priorities.slice(0, 3).map((p) => el("li", {}, p)))) : null,
@@ -67,11 +71,12 @@ function renderSummary() {
   $("#summary").replaceChildren(...[
     el("div", { class: "summary-head" },
       el("span", { class: done ? "chip ok" : "chip warn" }, session.summary ? "Đã chấm" : done ? "Đã nộp" : "Chưa nộp"),
+      session.practice ? el("span", { class: "chip" }, `Bài luyện: câu ${session.questions.join(", ")}`) : null,
       el("span", { class: "muted num" }, fmtDateTime(session.created_at)),
       el("span", { class: "muted num small" }, `Mã ${session.id}`)),
     el("p", { class: "stats" },
-      el("span", { class: "num" }, `Đã viết ${written.length}/8 câu`),
-      el("span", { class: "num" }, `Bài luận ${essay.evidence.words} từ`),
+      el("span", { class: "num" }, `Đã viết ${written.length}/${session.answers.length} câu`),
+      essay ? el("span", { class: "num" }, `Bài luận ${essay.evidence.words} từ`) : null,
       el("span", { class: "num" }, `Thời gian làm ${minutesSeconds(spent)}`)),
     submit,
     scoreBlock(),
