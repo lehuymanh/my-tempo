@@ -166,3 +166,37 @@ def test_grades_endpoint_for_the_review_page(config):
     assert client.get("/api/sessions/nope/grades").status_code == 404
     listed = client.get("/api/sessions").json()
     assert listed[0]["status"] == "graded"
+
+
+def test_practice_session_holds_picked_questions_and_has_no_range(config):
+    sid = analyzed_session(config, questions=[11, 3])
+    sessions, store = SessionStore(config), GradeStore(config)
+    got = sessions.get(sid)
+    assert got["questions"] == [3, 11] and got["practice"]
+    assert next(r for r in sessions.list() if r["id"] == sid)["item_count"] == 2
+    assert sessions.exam_snapshot(sid)["questions"] == [3, 11]
+    with pytest.raises(GradingError, match="not part of this session"):
+        store.save_item_grade(sid, 5, valid_grade(5), "mcp", None)
+    res = store.save_item_grade(sid, 3, valid_grade(3, 2), "mcp", None)
+    assert res["remaining_questions"] == [11]
+    with pytest.raises(GradingError, match="missing: Q11"):
+        store.save_summary(sid, valid_summary())
+    store.save_item_grade(sid, 11, valid_grade(11, 4), "mcp", None)
+    out = store.save_summary(sid, valid_summary())
+    assert (out["raw_total"], out["raw_max"], out["scaled_range"]) == (6, 8, None)
+    assert "không quy đổi" in out["score_text"]
+    assert store.summary(sid)["score"]["scaled_range"] is None
+    assert "## Câu 5" not in render_report(got, store.grades(sid), store.summary(sid))
+
+
+def test_bad_question_picks_are_refused(config):
+    from helpers import copy_sample_pack
+    from toeic_grader.exams import registry
+    from toeic_grader.sessions import SessionError
+
+    copy_sample_pack(config.paths.resolved_exams_dir)
+    entry = registry.find(config.paths.resolved_exams_dir, "pack:mock-001")
+    store = SessionStore(config)
+    for bad, msg in (([], "chưa chọn"), ([3, 3], "hai lần"), ([12], "không có câu")):
+        with pytest.raises(SessionError, match=msg):
+            store.create(entry, registry.load(entry), bad)

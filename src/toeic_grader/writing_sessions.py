@@ -26,6 +26,7 @@ from toeic_grader.sessions import (
     SessionNotFound,
     _new_session_id,
     _now,
+    pick_questions,
 )
 
 MAX_ANSWER_CHARS = 20_000  # ~3,000 words: more than anyone types in 30 minutes
@@ -57,15 +58,19 @@ class WritingStore:
             raise SessionNotFound(session_id)
         return self.root / session_id
 
-    def create(self, entry: ExamEntry, pack: WritingPack) -> str:
+    def create(
+        self, entry: ExamEntry, pack: WritingPack, questions: list[int] | None = None
+    ) -> str:
+        """`questions`: practise only these (PLAN_0_7_PRACTICE); None means the whole test."""
+        qs = pick_questions(list(SPEC), questions)
         session_id = _new_session_id()
         folder = self._dir(session_id)
         (folder / "media").mkdir(parents=True)
-        for item in pack.data["items"]:
+        for item in (i for i in pack.data["items"] if i["q"] in qs):
             src = pack.media_path(item["image"]) if "image" in item else None
             if src is not None:
                 shutil.copy2(src, folder / "media" / src.name)
-        snapshot = {"exam_id": entry.id, "kind": "writing", "data": pack.data}
+        snapshot = {"exam_id": entry.id, "kind": "writing", "data": pack.data, "questions": qs}
         (folder / "exam.json").write_text(
             json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8"
         )
@@ -79,7 +84,7 @@ class WritingStore:
                 )
                 conn.executemany(
                     "INSERT INTO writing_answers (session_id, q, task) VALUES (?, ?, ?)",
-                    [(session_id, q, spec.task) for q, spec in SPEC.items()],
+                    [(session_id, q, SPEC[q].task) for q in qs],
                 )
         finally:
             conn.close()
@@ -103,11 +108,13 @@ class WritingStore:
             if row["completed_at"] is not None:
                 raise SessionError("bài đã nộp, không sửa được")
             with conn:
-                conn.execute(
+                cur = conn.execute(
                     "UPDATE writing_answers SET answer = ?, active_s = ?, saved_at = ? "
                     "WHERE session_id = ? AND q = ?",
                     (answer, min(max(0.0, active_s), MAX_ACTIVE_S), saved_at, session_id, q),
                 )
+                if cur.rowcount == 0:
+                    raise SessionError(f"bài này không có câu {q}")
                 conn.execute(
                     "UPDATE writing_sessions SET updated_at = ? WHERE id = ?",
                     (saved_at, session_id),
@@ -136,7 +143,8 @@ class WritingStore:
             rows = conn.execute(
                 "SELECT s.id, s.exam_id, s.test_id, s.exam_title, s.created_at, s.completed_at, "
                 "s.graded_at, (SELECT COUNT(*) FROM writing_answers a WHERE a.session_id = s.id "
-                "AND TRIM(a.answer) != '') AS answered_count "
+                "AND TRIM(a.answer) != '') AS answered_count, "
+                "(SELECT COUNT(*) FROM writing_answers a WHERE a.session_id = s.id) AS item_count "
                 "FROM writing_sessions s ORDER BY s.created_at DESC, s.id DESC LIMIT ?",
                 (limit,),
             ).fetchall()
@@ -166,6 +174,8 @@ class WritingStore:
         return {
             **dict(row),
             "exam": snapshot["data"],
+            "questions": [a["q"] for a in answers],
+            "practice": len(answers) < len(SPEC),
             "answers": out,
             "grades": self.grades(session_id),
             "summary": self.summary(session_id),
@@ -194,6 +204,18 @@ class WritingStore:
             for r in rows
         }
 
+    def questions(self, session_id: str) -> list[int]:
+        conn = self._connect()
+        try:
+            rows = conn.execute(
+                "SELECT q FROM writing_answers WHERE session_id = ? ORDER BY q", (session_id,)
+            ).fetchall()
+        finally:
+            conn.close()
+        if not rows:  # every session holds at least one question
+            raise SessionNotFound(session_id)
+        return [int(r["q"]) for r in rows]
+
     def summary(self, session_id: str) -> dict[str, Any] | None:
         conn = self._connect()
         try:
@@ -206,7 +228,8 @@ class WritingStore:
         if row is None:
             return None
         summary = json.loads(row["summary_json"])
-        return {"summary": summary, "score": _score(int(row["raw_total"]))}
+        qs = self.questions(session_id)
+        return {"summary": summary, "score": _score(int(row["raw_total"]), qs)}
 
     def save_grade(
         self, session_id: str, q: int, grade: Any, grader: str, model: str | None
@@ -214,6 +237,10 @@ class WritingStore:
         """Store one validated grade (replacing an earlier one, which drops the summary)."""
         if q not in SPEC:
             raise WritingGradeError(f"q: {q} is not a TOEIC Writing question number (1-8)")
+        if q not in self.questions(session_id):
+            raise WritingGradeError(
+                f"Q{q} is not part of this session; it holds {self.questions(session_id)}"
+            )
         errors = validate_writing_grade(q, SPEC[q].task, SPEC[q].max_score, grade)
         if errors:
             raise WritingGradeError("; ".join(errors))
@@ -263,7 +290,7 @@ class WritingStore:
             "saved": True,
             "summary_removed": stale > 0,
             "graded_questions": graded,
-            "remaining_questions": [x for x in SPEC if x not in graded],
+            "remaining_questions": [x for x in self.questions(session_id) if x not in graded],
         }
 
     def save_summary(self, session_id: str, summary: Any) -> dict[str, Any]:
@@ -275,14 +302,16 @@ class WritingStore:
         if errors:
             raise WritingGradeError("; ".join(errors))
         grades = self.grades(session_id)
-        missing = [q for q in SPEC if q not in grades]
+        qs = self.questions(session_id)
+        missing = [q for q in qs if q not in grades]
         if missing:
             raise WritingGradeError(
                 "Grade every question before the summary; missing: "
                 + ", ".join(f"Q{q}" for q in missing)
             )
         raw = sum(int(g["score"]) for g in grades.values())
-        score = _score(raw)
+        score = _score(raw, qs)
+        low, high = score["scaled_range"] or (0, 0)  # practice: no range, columns need a value
         review = set(summary.get("items_needing_human_review", []))
         now = _now()
         conn = self._connect()
@@ -291,8 +320,7 @@ class WritingStore:
                 conn.execute(
                     "INSERT OR REPLACE INTO writing_summaries (session_id, summary_json, "
                     "raw_total, scaled_low, scaled_high, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                    (session_id, json.dumps(summary, ensure_ascii=False), raw,
-                     *score["scaled_range"], now),
+                    (session_id, json.dumps(summary, ensure_ascii=False), raw, low, high, now),
                 )
                 for q, g in grades.items():
                     conn.execute(
@@ -329,8 +357,11 @@ class WritingStore:
             raise SessionNotFound(session_id)
 
 
-def _score(raw: int) -> dict[str, Any]:
-    """The 0-200 range, computed by the app (never by the model). ETS levels are left out: the
-    Speaking level table does not apply to Writing."""
+def _score(raw: int, qs: list[int]) -> dict[str, Any]:
+    """The 0-200 range, computed by the app (never by the model); none for a practice session.
+    ETS levels are left out: the Speaking level table does not apply to Writing."""
+    if len(qs) < len(SPEC):
+        out = scale.practice(raw, sum(SPEC[q].max_score for q in qs))
+        return {k: v for k, v in out.items() if k != "ets_levels"}
     est = scale.estimate(raw, raw_max=RAW_MAX)
     return {k: v for k, v in est.as_dict().items() if k != "ets_levels"}

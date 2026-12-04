@@ -8,12 +8,12 @@ calibration (SPEC 12). The model never computes this (SPEC 14.3).
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 RAW_MAX = 41  # 4 x 3 (Q1-2, two criteria each) + 8 x 3 (Q3-10) + 5 (Q11)
 WIDTH = 20
 LABEL = "Ước tính luyện tập, chưa hiệu chỉnh, không phải điểm ETS."
+PRACTICE_LABEL = "Bài luyện một phần đề: chỉ có điểm từng câu, không quy đổi sang thang 0–200."
 
 # TOEIC Speaking proficiency levels and their scale-score ranges, from "TOEIC Speaking and
 # Writing Score Descriptors" (ETS, 2024-10-01):
@@ -57,6 +57,23 @@ class ScaledEstimate:
             else f"cấp {self.level_low}–{self.level_high}"
         )
         return f"{self.low}–{self.high} ({levels} ETS). {LABEL}"
+
+
+def practice(raw_total: int, raw_max: int) -> dict[str, object]:
+    """Score of a practice session that is not a whole test: a 0-200 range only means something
+    for a whole test (PLAN_0_7_PRACTICE §5.4), so there is none."""
+    return {
+        "raw_total": raw_total,
+        "raw_max": raw_max,
+        "scaled_midpoint": None,
+        "scaled_range": None,
+        "ets_levels": None,
+        "label": PRACTICE_LABEL,
+    }
+
+
+def practice_text(raw_total: int, raw_max: int) -> str:
+    return f"{raw_total}/{raw_max} điểm thô. {PRACTICE_LABEL}"
 
 
 def ets_level(score: int) -> int:

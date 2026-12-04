@@ -189,11 +189,11 @@ class SummarySaved(BaseModel):
     saved: bool
     raw_total: int
     raw_max: int
-    scaled_midpoint: int
-    scaled_range: list[int]
-    ets_levels: list[int]
+    scaled_midpoint: int | None = Field(description="None for a practice session")
+    scaled_range: list[int] | None = Field(description="None for a practice session")
+    ets_levels: list[int] | None
     label: str
-    score_text: str = Field(description="Show this range to the learner as is")
+    score_text: str = Field(description="Show this to the learner as is")
 
 
 class WritingRow(BaseModel):
@@ -241,10 +241,10 @@ class WritingSummarySaved(BaseModel):
     saved: bool
     raw_total: int
     raw_max: int
-    scaled_midpoint: int
-    scaled_range: list[int]
+    scaled_midpoint: int | None = Field(description="None for a practice session")
+    scaled_range: list[int] | None = Field(description="None for a practice session")
     label: str
-    score_text: str = Field(description="Show this range to the learner as is")
+    score_text: str = Field(description="Show this to the learner as is")
 
 
 class WritingExamRow(BaseModel):
@@ -396,7 +396,8 @@ def build_server(config: AppConfig) -> MCPServer:
         limit: int = 10,
     ) -> SessionList:
         """Recent practice tests, newest first: id, date, exam, status (recorded / analyzed /
-        graded) and how many of the 11 answers are analyzed and graded. Only 'analyzed' or
+        graded) and how many answers are analyzed and graded. A whole test has 11 answers; a
+        practice session holds only the questions the learner picked. Only 'analyzed' or
         'graded' sessions can be graded."""
         rows = grades.list_sessions(learner_id, status, limit)
         return SessionList(
@@ -411,12 +412,13 @@ def build_server(config: AppConfig) -> MCPServer:
                 )
                 for r in rows
             ],
-            note="'The latest test' means the first session here with 11 analyzed questions.",
+            note="'The latest test' means the first session here whose answers are all analyzed.",
         )
 
     @mcp.tool(title="Session overview", annotations=READ_ONLY)
     def get_session_overview(session_id: str) -> SessionOverview:
-        """The exam, the 11 questions with status, duration vs. the response window and quality
+        """The exam, the session's questions (11, or fewer in a practice session) with status,
+        duration vs. the response window and quality
         flags, which questions are already graded, and the definitions of every metric used in
         the evidence (sent once here, not with each question)."""
         s = session_or_error(session_id)
@@ -433,7 +435,7 @@ def build_server(config: AppConfig) -> MCPServer:
                 "Tell the learner to wait for the analysis or run `toeic-app analyze` in the app."
             )
         else:
-            todo = [q for q in QUESTIONS if q not in graded]
+            todo = [i["q"] for i in s["items"] if i["q"] not in graded]
             next_step = (
                 f"Grade questions {todo} with get_item_evidence + submit_item_grade, then call "
                 "submit_session_summary."
@@ -552,10 +554,11 @@ def build_server(config: AppConfig) -> MCPServer:
 
     @mcp.tool(title="Save the session summary", annotations=WRITES)
     def submit_session_summary(session_id: str, summary: SummaryArg) -> SummarySaved:
-        """After all 11 grades: validate and store the overall feedback (SessionSummary schema:
-        overall_strengths and top_priorities at most 3 Vietnamese strings each,
-        study_plan_7_days, confidence_note, items_needing_human_review). Returns the raw total
-        and the provisional 0-200 range computed by the app; show that range as is."""
+        """After every question of the session is graded: validate and store the overall
+        feedback (SessionSummary schema: overall_strengths and top_priorities at most 3
+        Vietnamese strings each, study_plan_7_days, confidence_note, items_needing_human_review).
+        Returns the raw total and, for a whole test, the provisional 0-200 range computed by the
+        app; show score_text as is."""
         session_or_error(session_id)
         errors = validate_summary(summary)
         if errors:
@@ -598,9 +601,9 @@ def build_server(config: AppConfig) -> MCPServer:
 
     @mcp.tool(title="A TOEIC Writing test to grade", annotations=READ_ONLY)
     def get_writing_test(session_id: str) -> Annotated[CallToolResult, WritingTest]:
-        """The eight prompts, the learner's typed answers, the facts the app measured (word and
-        sentence counts, whether the given words appear, essay length) and the five pictures of
-        Questions 1-5 as images, in question order."""
+        """The session's prompts (8, or fewer in a practice session), the learner's typed answers,
+        the facts the app measured (word and sentence counts, whether the given words appear,
+        essay length) and the pictures of Questions 1-5 as images, in question order."""
         writing_or_error(session_id)
         w, rows, pic_by_q = writing_items(writing, session_id)
         pics = [(f"Q{q} picture", path) for q, path in pic_by_q.items()]
@@ -611,7 +614,8 @@ def build_server(config: AppConfig) -> MCPServer:
             submitted=submitted,
             items=[WritingItem(**r) for r in rows],
             images=[label for label, _ in pics],
-            next_step="Call get_rubric for each Writing task, then submit_writing_grade for Q1-8."
+            next_step="Call get_rubric for each Writing task in it, then submit_writing_grade "
+            f"for Q{', Q'.join(str(r['q']) for r in rows)}, then submit_writing_summary."
             if submitted
             else "Not submitted: ask the learner to submit the test in the app first.",
         )
@@ -644,11 +648,12 @@ def build_server(config: AppConfig) -> MCPServer:
 
     @mcp.tool(title="Save the Writing test summary", annotations=WRITES)
     def submit_writing_summary(session_id: str, summary: SummaryArg) -> WritingSummarySaved:
-        """After all 8 grades: store the overall feedback (SessionSummary schema:
+        """After every question of the session is graded: store the overall feedback
+        (SessionSummary schema:
         overall_strengths and top_priorities at most 3 Vietnamese strings each,
         study_plan_7_days, confidence_note, items_needing_human_review with question numbers
-        1-8). Returns the raw total out of 28 and the app's provisional 0-200 range; show that
-        range as is."""
+        1-8). Returns the raw total and, for a whole test, the app's provisional 0-200 range;
+        show score_text as is."""
         writing_or_error(session_id)
         try:
             res = writing.save_summary(session_id, summary)
@@ -656,10 +661,12 @@ def build_server(config: AppConfig) -> MCPServer:
             raise ToolError(
                 f"Summary rejected, nothing saved. Fix and resubmit:{_lines(exc)}"
             ) from exc
-        lo, hi = res["scaled_range"]
-        return WritingSummarySaved(
-            **res, score_text=f"{lo}–{hi} (Writing, thang 0–200). {res['label']}"
-        )
+        if res["scaled_range"] is None:
+            text = f"{res['raw_total']}/{res['raw_max']} điểm thô. {res['label']}"
+        else:
+            lo, hi = res["scaled_range"]
+            text = f"{lo}–{hi} (Writing, thang 0–200). {res['label']}"
+        return WritingSummarySaved(**res, score_text=text)
 
     def writing_exam(exam_id: str) -> registry.ExamEntry:
         try:

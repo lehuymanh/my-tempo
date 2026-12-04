@@ -73,6 +73,20 @@ def _new_session_id() -> str:
     return datetime.now(UTC).strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(3)
 
 
+def pick_questions(available: list[int], questions: list[int] | None) -> list[int]:
+    """The questions a session holds, in test order. Refuses unknown or repeated numbers."""
+    if questions is None:
+        return sorted(available)
+    if not questions:
+        raise SessionError("chưa chọn câu nào")
+    if len(set(questions)) != len(questions):
+        raise SessionError("có câu bị chọn hai lần")
+    unknown = sorted(set(questions) - set(available))
+    if unknown:
+        raise SessionError(f"đề không có câu {unknown}")
+    return sorted(questions)
+
+
 class SessionStore:
     def __init__(self, config: AppConfig) -> None:
         self.config = config
@@ -96,11 +110,17 @@ class SessionStore:
 
     # --- create -------------------------------------------------------------------------
 
-    def create(self, entry: ExamEntry, exam: TestPack | VideoExam) -> str:
+    def create(
+        self, entry: ExamEntry, exam: TestPack | VideoExam, questions: list[int] | None = None
+    ) -> str:
+        """`questions`: practise only these (PLAN_0_7_PRACTICE); None means the whole test."""
+        items = exam.data["items"]
+        qs = pick_questions([i["q"] for i in items], questions)
         session_id = _new_session_id()
         folder = self._dir(session_id)
         (folder / "audio").mkdir(parents=True)
-        snapshot = {"exam_id": entry.id, "kind": entry.kind, "data": exam.data}
+        # The whole exam stays in the snapshot: a video needs every mark to seek and play.
+        snapshot = {"exam_id": entry.id, "kind": entry.kind, "data": exam.data, "questions": qs}
         (folder / "exam.json").write_text(
             json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8"
         )
@@ -113,7 +133,7 @@ class SessionStore:
                     "VALUES (?, ?, ?, ?, ?)",
                     (session_id, DEFAULT_LEARNER, test_id, entry.kind, exam.title),
                 )
-                for item in exam.data["items"]:
+                for item in (i for i in items if i["q"] in qs):
                     conn.execute(
                         "INSERT INTO items (session_id, q, task, expected_resp_s) "
                         "VALUES (?, ?, ?, ?)",
@@ -240,6 +260,7 @@ class SessionStore:
                 "SELECT s.id, s.test_id, s.exam_title, s.mode, s.status, s.created_at, "
                 "s.completed_at, (SELECT COUNT(*) FROM items i WHERE i.session_id = s.id "
                 "AND i.audio_path IS NOT NULL) AS recorded_count, "
+                "(SELECT COUNT(*) FROM items i WHERE i.session_id = s.id) AS item_count, "
                 "(SELECT COUNT(*) FROM items i WHERE i.session_id = s.id "
                 "AND i.status = 'analyzed') AS analyzed_count "
                 "FROM sessions s ORDER BY s.created_at DESC, s.id DESC LIMIT ?",
@@ -268,6 +289,8 @@ class SessionStore:
         snapshot = json.loads((folder / "exam.json").read_text("utf-8"))
         result = dict(row)
         result["exam_id"] = snapshot["exam_id"]
+        result["questions"] = [i["q"] for i in items]
+        result["practice"] = len(items) < len(QUESTIONS)
         result["items"] = [
             {
                 "q": i["q"],

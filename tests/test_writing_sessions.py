@@ -142,3 +142,28 @@ def test_grades_and_summary(client: TestClient):
     # Re-grading one answer drops the summary until it is saved again.
     assert store.save_grade(sid, 8, grade_for(8, 5), "mcp", "m")["summary_removed"] is True
     assert client.get(f"/api/writing/sessions/{sid}").json()["summary"] is None
+
+
+def test_practice_writing_session(client: TestClient):
+    from toeic_grader.writing_sessions import WritingGradeError
+
+    store = client.app.state.writing
+    bad = client.post("/api/writing/sessions", json={"exam_id": EXAM, "questions": [9]})
+    assert bad.status_code == 400
+    sid = client.post(
+        "/api/writing/sessions", json={"exam_id": EXAM, "questions": [8, 2]}
+    ).json()["session_id"]
+    body = client.get(f"/api/writing/sessions/{sid}").json()
+    assert body["questions"] == [2, 8] and body["practice"]
+    assert [a["q"] for a in body["answers"]] == [2, 8]
+    off = client.put(f"/api/writing/sessions/{sid}/answers/1", json={"answer": "x", "active_s": 1})
+    assert off.status_code == 409  # same as other refused answers
+    client.post(f"/api/writing/sessions/{sid}/finish")
+    with pytest.raises(WritingGradeError, match="not part of this session"):
+        store.save_grade(sid, 1, grade_for(1, 3), "mcp", None)
+    store.save_grade(sid, 2, grade_for(2, 3), "mcp", None)
+    assert store.save_grade(sid, 8, grade_for(8, 4), "mcp", None)["remaining_questions"] == []
+    saved = store.save_summary(sid, SUMMARY)
+    assert (saved["raw_total"], saved["raw_max"], saved["scaled_range"]) == (7, 8, None)
+    score = client.get(f"/api/writing/sessions/{sid}").json()["summary"]["score"]
+    assert score["scaled_range"] is None
