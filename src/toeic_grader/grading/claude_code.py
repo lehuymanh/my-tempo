@@ -1,0 +1,328 @@
+"""Grading through Claude Code (docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md A3).
+
+The app runs the learner's own `claude` CLI headless (`claude -p`), logged in with their Claude
+plan, against this app's MCP server only: `--strict-mcp-config` loads no other server, only the
+grading tools are allowed and `--permission-mode dontAsk` refuses every other tool instead of
+waiting for an answer. Grades still go through submit_item_grade / submit_writing_grade and their
+checks; progress is read back from the database.
+
+What leaves the machine is what the paste-into-Claude way sends: the grading prompt, the
+transcripts and numbers of a Speaking test (never audio), or the typed answers and pictures of a
+Writing test. Claude Code keeps no transcript of the run (`--no-session-persistence`) and the app
+does not log the stream. ANTHROPIC_API_KEY is removed from the child's environment, so Claude
+Code always uses the plan login, never a billed key.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import threading
+import uuid
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from toeic_grader import claude_desktop
+from toeic_grader.config import AppConfig
+from toeic_grader.grading.store import GradeStore
+from toeic_grader.writing_sessions import WritingStore
+
+SERVER = claude_desktop.SERVER_NAME
+TOOLS = {
+    "speaking": (
+        "get_session_overview",
+        "get_rubric",
+        "get_item_evidence",
+        "get_learner_history",
+        "submit_item_grade",
+        "submit_session_summary",
+    ),
+    "writing": ("get_writing_test", "get_rubric", "submit_writing_grade", "submit_writing_summary"),
+}
+MAX_TURNS = 100  # 11 answers x (evidence + grade + a resend) + rubrics + summary, with room
+TIMEOUT_S = 40 * 60
+MAX_JOBS_KEPT = 5
+UNATTENDED = (
+    "\n\nThe app started you with nobody watching: never ask a question, work to the end, then "
+    "reply with one short line in Vietnamese."
+)
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+Argv = list[str]
+
+
+class ClaudeCodeError(Exception):
+    """A problem the learner can fix (Claude Code missing, not logged in); Vietnamese."""
+
+
+def find_claude() -> Argv | None:
+    """The command that runs `claude`, or None when Claude Code is not installed."""
+    exe = shutil.which("claude")
+    if exe:
+        return [exe]
+    # The native installer puts claude in ~/.local/bin, which may be missing from PATH when the
+    # app starts from its shortcut.
+    for name in ("claude.exe", "claude"):
+        path = Path.home() / ".local" / "bin" / name
+        if path.is_file():
+            return [str(path)]
+    return None
+
+
+def child_env() -> dict[str, str]:
+    env = dict(os.environ)
+    env.pop("ANTHROPIC_API_KEY", None)
+    return env
+
+
+def status(argv: Argv | None) -> dict[str, Any]:
+    """Whether Claude Code is installed and logged in with a Claude plan; never the account."""
+    out: dict[str, Any] = {
+        "installed": argv is not None, "version": None, "logged_in": False, "plan": None,
+        "problem": None,
+    }
+    if argv is None:
+        out["problem"] = "Máy chưa cài Claude Code."
+        return out
+    opts: dict[str, Any] = {
+        "capture_output": True, "text": True, "encoding": "utf-8", "errors": "replace",
+        "timeout": 30, "env": child_env(), "stdin": subprocess.DEVNULL,
+        "creationflags": NO_WINDOW,
+    }
+    try:
+        ver = subprocess.run([*argv, "--version"], **opts)
+        auth = subprocess.run([*argv, "auth", "status", "--json"], **opts)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        out["problem"] = f"Không chạy được Claude Code: {exc}"
+        return out
+    words = ver.stdout.split()
+    out["version"] = words[0] if ver.returncode == 0 and words else None
+    try:
+        info = json.loads(auth.stdout)
+    except ValueError:
+        info = {}
+    info = info if isinstance(info, dict) else {}
+    out["logged_in"] = bool(info.get("loggedIn"))
+    if not out["logged_in"]:
+        out["problem"] = "Claude Code chưa đăng nhập. Mở PowerShell, gõ claude rồi đăng nhập."
+    elif info.get("authMethod") != "claude.ai":
+        out["problem"] = (
+            "Claude Code đang đăng nhập bằng tài khoản API (tính phí), không phải gói Claude. "
+            "Đăng nhập lại bằng tài khoản claude.ai để chấm theo gói."
+        )
+    else:
+        out["plan"] = info.get("subscriptionType")
+    return out
+
+
+def command(argv: Argv, kind: str, mcp_config: Path) -> Argv:
+    allowed = ",".join(f"mcp__{SERVER}__{t}" for t in TOOLS[kind])
+    return [
+        *argv, "-p",
+        "--strict-mcp-config", "--mcp-config", str(mcp_config),
+        "--allowedTools", allowed,
+        "--permission-mode", "dontAsk",
+        "--output-format", "stream-json", "--verbose",
+        "--max-turns", str(MAX_TURNS),
+        "--no-session-persistence",
+        # Only settings of the empty run folder: the learner's own hooks and plugins stay out.
+        "--setting-sources", "project",
+    ]
+
+
+@dataclass
+class CodeJob:
+    job_id: str
+    kind: str
+    session_id: str
+    state: str = "running"  # running / done / failed / stopped
+    step: str = "Đang mở Claude Code"
+    done: int = 0
+    total: int = 0  # questions of the session
+    summary_saved: bool = False
+    error: str | None = None
+    stop_requested: bool = False
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "job_id": self.job_id, "kind": self.kind, "session_id": self.session_id,
+            "state": self.state, "step": self.step, "done": self.done, "total": self.total,
+            "summary_saved": self.summary_saved, "error": self.error,
+        }
+
+
+class ClaudeCodeGrader:
+    """Runs one `claude -p` at a time in a daemon thread; the last few jobs are kept for polling.
+    `find` is swapped for a fake CLI in tests."""
+
+    def __init__(
+        self,
+        config: AppConfig,
+        config_file: Path | None = None,
+        find: Callable[[], Argv | None] = find_claude,
+    ) -> None:
+        self.config = config
+        self.config_file = config_file
+        self.find = find
+        self.grades = GradeStore(config)
+        self.writing = WritingStore(config)
+        self._lock = threading.Lock()
+        self._jobs: dict[str, CodeJob] = {}
+        self._procs: dict[str, subprocess.Popen[str]] = {}
+
+    def status(self) -> dict[str, Any]:
+        return status(self.find())
+
+    def get(self, job_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            return job.as_dict() if job else None
+
+    def submit(self, kind: str, session_id: str, *, background: bool = True) -> str:
+        """Grade the whole session, then its summary. Raises SessionNotFound."""
+        if kind not in TOOLS:
+            raise ClaudeCodeError(f"Không biết loại bài '{kind}'")
+        if kind == "writing":
+            if self.writing.get(session_id)["completed_at"] is None:
+                raise ClaudeCodeError("Bài chưa nộp. Nộp bài trước khi chấm.")
+            total = len(self.writing.questions(session_id))
+        else:
+            if missing := self.grades.unanalyzed(session_id):
+                raise ClaudeCodeError(
+                    "Chưa phân tích xong câu " + ", ".join(map(str, missing))
+                    + ". Đợi phân tích xong."
+                )
+            total = len(self.grades.questions(session_id))
+        argv = self.find()
+        st = status(argv)
+        if st["problem"] or argv is None:
+            raise ClaudeCodeError(st["problem"] or "Máy chưa cài Claude Code.")
+        job = CodeJob(uuid.uuid4().hex[:12], kind, session_id, total=total)
+        with self._lock:
+            if any(j.state == "running" for j in self._jobs.values()):
+                raise ClaudeCodeError("Claude Code đang chấm một bài khác, đợi xong rồi thử lại.")
+            self._jobs[job.job_id] = job
+            for old in [j for j in self._jobs.values() if j.state != "running"][:-MAX_JOBS_KEPT]:
+                del self._jobs[old.job_id]
+        if background:
+            threading.Thread(target=self._run, args=(job, argv), daemon=True).start()
+        else:
+            self._run(job, argv)
+        return job.job_id
+
+    def stop(self, job_id: str) -> bool:
+        """Kill the run (and the MCP server it started). False when nothing is running."""
+        with self._lock:
+            job, proc = self._jobs.get(job_id), self._procs.get(job_id)
+            if job is None or job.state != "running" or proc is None:
+                return False
+            job.stop_requested = True
+        _kill_tree(proc)
+        return True
+
+    def _progress(self, job: CodeJob) -> None:
+        if job.kind == "writing":
+            done = len(self.writing.grades(job.session_id))
+            saved = self.writing.summary(job.session_id) is not None
+        else:
+            done = len(self.grades.grades(job.session_id))
+            saved = self.grades.summary(job.session_id) is not None
+        with self._lock:
+            job.done, job.summary_saved = done, saved
+            if job.state == "running":
+                job.step = (
+                    "Đang viết tổng kết" if done >= job.total else f"Đã chấm {done}/{job.total} câu"
+                )
+
+    def _run(self, job: CodeJob, argv: Argv) -> None:
+        tmp = Path(tempfile.mkdtemp(prefix="toeic-claude-"))
+        result: dict[str, Any] | None = None
+        tail: deque[str] = deque(maxlen=5)  # last non-JSON lines, for an error message
+        try:
+            mcp_config = tmp / "mcp.json"
+            entry = claude_desktop.server_entry(self.config_file)
+            mcp_config.write_text(json.dumps({"mcpServers": {SERVER: entry}}), "utf-8")
+            from toeic_grader.mcp_server.server import grading_prompt  # MCP SDK: only now
+
+            prompt = grading_prompt(job.kind, job.session_id) + UNATTENDED
+            proc = subprocess.Popen(
+                command(argv, job.kind, mcp_config), cwd=tmp, env=child_env(),
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW,
+            )
+            with self._lock:
+                self._procs[job.job_id] = proc
+                job.step = "Claude Code đang đọc bài"
+            timer = threading.Timer(TIMEOUT_S, _kill_tree, args=(proc,))
+            timer.daemon = True
+            timer.start()
+            try:
+                assert proc.stdin is not None and proc.stdout is not None
+                with contextlib.suppress(OSError):  # it may exit before reading the prompt
+                    proc.stdin.write(prompt)
+                    proc.stdin.close()
+                for line in proc.stdout:
+                    try:
+                        event = json.loads(line)
+                    except ValueError:
+                        if line.strip():
+                            tail.append(line.strip())
+                        continue
+                    if not isinstance(event, dict):
+                        continue
+                    if event.get("type") == "result":
+                        result = event
+                    if event.get("type") in ("user", "result"):  # a tool came back
+                        self._progress(job)
+                proc.wait()
+            finally:
+                timer.cancel()
+            self._progress(job)
+            self._finish(job, result, tail)
+        except Exception as exc:
+            with self._lock:
+                job.state, job.error = "failed", f"Không chạy được Claude Code: {exc}"
+        finally:
+            with self._lock:
+                self._procs.pop(job.job_id, None)
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def _finish(self, job: CodeJob, result: dict[str, Any] | None, tail: deque[str]) -> None:
+        with self._lock:
+            if job.stop_requested:
+                job.state, job.step = "stopped", "Đã dừng"
+                job.error = f"Đã dừng. Lưu được {job.done}/{job.total} câu."
+                return
+            if job.summary_saved and job.done >= job.total:
+                job.state, job.step = "done", "Xong"
+                return
+            job.state, job.step = "failed", "Chưa xong"
+            if result is not None and result.get("subtype") == "error_max_turns":
+                error = "Claude Code dừng vì đã dùng hết số lượt cho phép."
+            elif result is not None and isinstance(result.get("result"), str) and result["result"]:
+                error = result["result"][:300]
+            elif tail:
+                error = tail[-1][:300]
+            else:
+                error = "Claude Code dừng giữa chừng."
+            job.error = f"{error} Đã lưu {job.done}/{job.total} câu."
+
+
+def _kill_tree(proc: subprocess.Popen[str]) -> None:
+    """Kill claude and its children (the MCP server); Windows does not do it with kill()."""
+    if proc.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+            capture_output=True, creationflags=NO_WINDOW, check=False,
+        )
+    else:
+        proc.kill()

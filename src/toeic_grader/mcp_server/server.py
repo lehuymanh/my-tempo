@@ -114,6 +114,28 @@ def prompt_file(*parts: str) -> str:
     return (resources.files("toeic_grader") / "prompts").joinpath(*parts).read_text("utf-8")
 
 
+def grading_prompt(kind: str, session_id: str = "", feedback_language: str = "vi") -> str:
+    """The text of the `grade_session` / `grade_writing` prompts; the app also sends it when it
+    runs Claude Code itself (grading/claude_code.py)."""
+    lang = "Vietnamese" if feedback_language == "vi" else feedback_language
+    if kind == "speaking":
+        target = (
+            f"Grade session `{session_id}`."
+            if session_id
+            else "Grade the most recent session that has 11 analyzed answers "
+            "(call list_sessions to find it)."
+        )
+        workflow = prompt_file("grade_session.md").replace("{feedback_language}", lang)
+        return f"{prompt_file('grader_system.md')}\n\n{workflow}\n\n{target}"
+    target = (
+        f"Grade Writing test `{session_id}`."
+        if session_id
+        else "Grade the most recent submitted Writing test (call list_writing_sessions)."
+    )
+    workflow = prompt_file("grade_writing.md").replace("{feedback_language}", lang)
+    return f"{workflow}\n\n{target}"  # self-contained: grader_system.md is about Speaking
+
+
 # --- output models (become each tool's outputSchema) -------------------------------------
 
 
@@ -1031,27 +1053,12 @@ def build_server(config: AppConfig) -> MCPServer:
     @mcp.prompt(title="Grade a TOEIC Speaking test")
     def grade_session(session_id: str = "", feedback_language: str = "vi") -> str:
         """Grade one practice test end to end (the latest analyzed one if no id is given)."""
-        target = (
-            f"Grade session `{session_id}`."
-            if session_id
-            else "Grade the most recent session that has 11 analyzed answers "
-            "(call list_sessions to find it)."
-        )
-        lang = "Vietnamese" if feedback_language == "vi" else feedback_language
-        workflow = prompt_file("grade_session.md").replace("{feedback_language}", lang)
-        return f"{prompt_file('grader_system.md')}\n\n{workflow}\n\n{target}"
+        return grading_prompt("speaking", session_id, feedback_language)
 
     @mcp.prompt(title="Grade a TOEIC Writing test")
     def grade_writing(session_id: str = "", feedback_language: str = "vi") -> str:
         """Grade one Writing practice test end to end (the latest submitted one if no id)."""
-        target = (
-            f"Grade Writing test `{session_id}`."
-            if session_id
-            else "Grade the most recent submitted Writing test (call list_writing_sessions)."
-        )
-        lang = "Vietnamese" if feedback_language == "vi" else feedback_language
-        workflow = prompt_file("grade_writing.md").replace("{feedback_language}", lang)
-        return f"{workflow}\n\n{target}"  # self-contained: grader_system.md is about Speaking
+        return grading_prompt("writing", session_id, feedback_language)
 
     @mcp.prompt(title="Complete a TOEIC Writing test from its files")
     def fill_writing_exam(exam_id: str = "") -> str:

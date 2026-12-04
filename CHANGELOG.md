@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.1 – Chấm tự động qua Claude Code (05/12/2026)
+
+Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D) để cho 0.8.0.
+
+### Thêm
+- **Chấm tự động qua Claude Code, phần backend** (docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md A1): app tự chạy
+  `claude -p` của máy, đăng nhập bằng gói Claude, chấm cả bài rồi viết tổng kết. Chỉ nạp MCP server của
+  app (`--strict-mcp-config`), chỉ cho phép các tool đọc bài và gửi điểm (`--permission-mode dontAsk` từ
+  chối mọi tool khác), không lưu bản ghi phiên (`--no-session-persistence`), bỏ `ANTHROPIC_API_KEY` khỏi
+  môi trường để không bao giờ tính phí API. Tiến độ đọc từ điểm đã lưu; có nút dừng (tắt cả MCP server
+  con) và giới hạn 40 phút. API mới: `GET /api/claude-code`, `POST /api/claude-code/grade`,
+  `GET /api/claude-code/jobs/{id}`, `POST /api/claude-code/jobs/{id}/stop`.
+- **Nút "Chấm tự động" ở trang Xem lại** Speaking và Writing (A2): khối "Chấm tự động (Claude Code)" đứng
+  trên hai cách cũ, nói rõ dùng gói nào và Claude nhận những gì (bản ghi âm không gửi), thanh tiến độ
+  "Đã chấm 4/11 câu", nút Dừng. Khi Claude Code dùng được, đây là nút chính và "Chép lời nhắn" thành nút
+  thường; khi máy chưa cài hoặc chưa đăng nhập, khối chỉ còn một dòng nói cần làm gì, hai cách cũ giữ nguyên.
+
 ## 0.7.0 – Luyện câu lẻ, luyện nối nhiều đề, giao diện mới (05/12/2026)
 
 ### Thêm

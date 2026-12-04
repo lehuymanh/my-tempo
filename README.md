@@ -21,6 +21,7 @@
 | 5 | Tùy chọn còn lại (MCP App, hiệu chỉnh bằng điểm thật) | chưa làm |
 | UI | Giao diện theo GOV.UK Design System ([docs/PLAN_TASTE_UI.md](docs/PLAN_TASTE_UI.md)) | T0–T9 xong: mọi trang trừ màn thi; quy tắc trong [DESIGN.md](DESIGN.md), thư viện component ở `/styleguide.html` |
 | 0.7 | Luyện câu lẻ và luyện nối nhiều đề, cân lại giao diện ([docs/PLAN_0_7_PRACTICE.md](docs/PLAN_0_7_PRACTICE.md)) | P1–P5 xong phần code và test; chờ bạn luyện thử với mic thật |
+| 0.7.1 | Chấm tự động qua Claude Code từ trang Xem lại ([docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md](docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md) phần A) | Xong; đã chấm thật một bài Writing. Giao diện mới (phần D) để cho 0.8.0 |
 | W | Luyện và chấm TOEIC Writing ([docs/PLAN_WRITING.md](docs/PLAN_WRITING.md)) | W0–W7 xong phần code và test: gói đề, màn thi, trang xem lại, chấm qua MCP và qua API, thêm đề từ Word, PDF, ảnh và video YouTube; chờ bạn thử chấm bằng API key thật và thêm đề từ một video thật |
 
 ## Cài bằng bộ cài Windows (cho người dùng)
@@ -130,8 +131,9 @@ mic, thử độ ổn định ghi âm và kết nối Claude Desktop.
      ngược, nên khi video cho ít giờ hơn chuẩn (ví dụ câu 11 chỉ 30 s) đồng hồ vẫn chạy liền đủ 45 s. Đề
      có "che đồng hồ" (timer mask) thì dùng vùng đó. App đo độ to tiếng đề của mỗi video và hạ âm lượng
      video to xuống cùng một mức (khoảng −24 dBFS khi nói), tiếng bíp cũng theo mức đó.
-3. **Xem lại**: đầu trang là điểm (khi đã chấm) và **3 việc nên luyện nhất**; chưa chấm thì có nút
-   hai cách chấm: **Chép lời nhắn** (lời nhắn đủ bước, ghi rõ server, mã bài và các tool, dán vào Claude
+3. **Xem lại**: đầu trang là điểm (khi đã chấm) và **3 việc nên luyện nhất**; chưa chấm thì có
+   **Chấm tự động** (khi máy có Claude Code đã đăng nhập, xem mục Chấm tự động qua Claude Code) và hai cách
+   chấm khác: **Chép lời nhắn** (lời nhắn đủ bước, ghi rõ server, mã bài và các tool, dán vào Claude
    Desktop hoặc Claude Code; bấm "Xem lời nhắn" để xem trước) và **Chấm ngay qua API** (tính phí). Dưới là 11 dòng gọn, mỗi dòng có điểm, tối đa hai nhãn cần chú ý
    và nút **Nghe**: bản ghi phát ở thanh cố định cuối màn hình, không cần mở dòng. Bấm dòng (hoặc Enter)
    để xem transcript máy nghe được và vài chỉ số (thời gian bắt đầu nói, tốc độ nói, mức nói nhỏ/vừa/to,
@@ -359,6 +361,19 @@ Bài luyện chỉ một phần đề (xem "Luyện câu" bên dưới) không c
 ```powershell
 npx @modelcontextprotocol/inspector uv --directory E:\TOEIC_GRADER run --no-sync toeic-mcp
 ```
+
+## Chấm tự động qua Claude Code (0.8)
+
+Máy đã cài Claude Code và đăng nhập bằng gói Claude (Pro/Max) thì ở trang Xem lại bấm **Chấm tự động**:
+app tự chạy `claude -p` ngầm, chấm từng câu, viết tổng kết rồi tải lại trang. Không cần dán lời nhắn, không
+cần API key; mỗi lần chấm tính vào lượt dùng của gói như khi bạn tự dán.
+
+- Claude nhận đúng những gì cách dán lời nhắn gửi: đề và bằng chứng bài nói dạng chữ và số (Speaking, bản
+  ghi âm không gửi) hoặc đề, tranh và bài viết (Writing).
+- App chỉ nạp MCP server của mình, chỉ cho phép các tool đọc bài và gửi điểm, không nạp hook hay plugin của
+  bạn, không lưu bản ghi phiên chấm, và bỏ biến `ANTHROPIC_API_KEY` để không bao giờ tính phí API.
+- Có thanh tiến độ và nút **Dừng**; quá 40 phút app tự dừng. Claude Code chưa cài, chưa đăng nhập hoặc đăng
+  nhập bằng tài khoản API thì khối này chỉ nói cần làm gì, hai cách chấm cũ vẫn dùng được.
 
 ## Chấm qua Claude API (tính phí)
 

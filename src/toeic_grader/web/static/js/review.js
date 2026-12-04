@@ -4,6 +4,7 @@
 import { api } from "./api.js";
 import { ASK, gradeWays } from "./claude-ask.js";
 import { apiGrade } from "./claude-api.js";
+import { autoGrade } from "./claude-code-grade.js";
 import { $, el, fmtDateTime, fmtNum, icon, MIC_LOUD_DBFS, MIC_QUIET_DBFS, TASK_LABELS, toast } from "./ui.js";
 
 const sessionId = new URLSearchParams(location.search).get("session");
@@ -129,11 +130,12 @@ function renderSummary(session) {
 function gradeInvite(session) {
   const graded = Object.keys(grades).length;
   const viaApi = apiGrade({ kind: "speaking", sessionId: session.id, onDone: refresh });
+  const auto = autoGrade({ kind: "speaking", sessionId: session.id, onDone: refresh });
   return gradeWays(
     graded ? `Claude đã chấm ${graded}/${session.items.length} câu, chưa có tổng kết.` : "Chưa chấm điểm",
     ASK.speaking(session.id),
     "chữ và số đo của bài nói, bản ghi âm không rời khỏi máy",
-    viaApi);
+    viaApi, auto);
 }
 
 function scoreBlock(session) {

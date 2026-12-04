@@ -114,6 +114,10 @@ export const api = {
   deleteClaudeApiKey: () => request("DELETE", "/api/claude-api/key"),
   claudeApiGrade: (kind, sid, model) => request("POST", "/api/claude-api/grade", { kind, session_id: sid, model }),
   claudeApiJob: (jobId) => request("GET", `/api/claude-api/jobs/${encodeURIComponent(jobId)}`),
+  claudeCode: () => request("GET", "/api/claude-code"),
+  claudeCodeGrade: (kind, sid) => request("POST", "/api/claude-code/grade", { kind, session_id: sid }),
+  claudeCodeJob: (jobId) => request("GET", `/api/claude-code/jobs/${encodeURIComponent(jobId)}`),
+  claudeCodeStop: (jobId) => request("POST", `/api/claude-code/jobs/${encodeURIComponent(jobId)}/stop`),
 };
 
 /**
