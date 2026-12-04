@@ -131,4 +131,8 @@ Thư viện sống: `/styleguide.html` (T2). Mỗi component đã duyệt đư�
 | Chọn câu (video) | `#qtabs` > `button.qtab(.done, .active)` | ô vuông nền trắng viền 1 px, số đậm màu liên kết, dấu tích khi có đoạn đề; câu đang mở nền `--color-text` chữ trắng |
 | Đoạn (video) | `.seg-block(.sample, .teacher)` | inset: nền trắng, vạch trái 5 px cùng màu trục thời gian (xanh lá đoạn đề, đỏ trả lời mẫu, xanh đậm giáo viên); nút −0,5 s / +0,5 s / Đặt ở đây là nút chữ 16 px |
 | Cột video | `.marker-left` | màn rộng: đứng yên khi cuộn cột sửa bên phải |
+| Hai ô việc tiếp theo (0.7) | `.next` > `.next-block` | cùng khung viền 1 px, vạch trái 5 px (ô "Thi tiếp" vạch `--color-brand`, đầu ô nền xanh), tiêu đề 24 px tối đa 3 dòng, nút luôn ở đáy |
+| Cột nút ở danh sách đề | `.exam-actions` (`.slot-empty`) | lưới 4 cột cố định: Làm bài · Luyện câu · Xem & sửa đề · ⋯; ô trống vẫn giữ chỗ để các hàng thẳng cột |
+| Chọn câu luyện | `.practice-grid` > `details.practice-exam` + `.practice-queue` | trái: mỗi đề một thẻ mở rộng, mỗi phần là `fieldset` có `legend` 19 px đậm, ô đánh dấu 24 px kèm "Luyện ngay"; phải: thẻ "Danh sách luyện" dính khi cuộn, nút xanh duy nhất "Bắt đầu luyện" |
+| Đoạn mở đầu | `p.lead` | 19/25 px, tối đa 68 ký tự |
 | Nút có style riêng | thông báo, menu ⋯, tab, từ trong bản chép lời, công cụ đoạn video | giữ style riêng, không có vệt 2 px |

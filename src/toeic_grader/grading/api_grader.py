@@ -28,8 +28,7 @@ from keyring.errors import KeyringError, PasswordDeleteError
 from toeic_grader.config import AppConfig
 from toeic_grader.db import connect
 from toeic_grader.exams import registry
-from toeic_grader.exams.timings import QUESTIONS, STANDARD
-from toeic_grader.exams.writing import SPEC as WRITING_SPEC
+from toeic_grader.exams.timings import STANDARD
 from toeic_grader.grading.store import GradeStore
 from toeic_grader.grading.validate import criteria_for, validate_item_grade, validate_summary
 from toeic_grader.mcp_server.evidence_view import (
@@ -430,7 +429,7 @@ class ApiGrader:
 
         self._each(job, sorted(todo), grade_one)
         graded = self.writing.grades(sid)
-        if any(q not in graded for q in WRITING_SPEC):
+        if any(q not in graded for q in self.writing.questions(sid)):
             return
         brief = {
             q: {k: v for k, v in g.items() if k not in ("sample_en", "corrected_en")}
@@ -451,7 +450,8 @@ class ApiGrader:
     def _grade_speaking(self, job: GradeJob, client: Any) -> None:
         sid, model = job.session_id, job.model
         done = self.grades.grades(sid)
-        todo = [q for q in QUESTIONS if q not in done]
+        qs = self.grades.questions(sid)
+        todo = [q for q in qs if q not in done]
         with self._lock:
             job.total = len(todo) + 1
         snapshot = self.sessions.exam_snapshot(sid)
@@ -459,7 +459,7 @@ class ApiGrader:
             folder = registry.find(self.config.paths.resolved_exams_dir, snapshot["exam_id"]).folder
         except KeyError:
             folder = None
-        definitions = self.sessions.evidence(sid, 1).get("metric_definitions", {})
+        definitions = self.sessions.evidence(sid, qs[0]).get("metric_definitions", {})
         rules = without_workflow(prompt_file("grade_session.md")).replace(
             "{feedback_language}", "Vietnamese"
         )
@@ -501,7 +501,7 @@ class ApiGrader:
 
         self._each(job, todo, grade_one)
         graded = self.grades.grades(sid)
-        if any(q not in graded for q in QUESTIONS):
+        if any(q not in graded for q in qs):
             return
         brief = {
             q: {k: v for k, v in g["grade"].items() if k != "improved_answer_en"}

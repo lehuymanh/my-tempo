@@ -539,7 +539,15 @@ async def create_session(request: Request) -> dict[str, str]:
     exam = _loaded(entry)
     if isinstance(exam, WritingPack):
         raise HTTPException(400, "Đề Writing tạo bài qua /api/writing/sessions")
-    return {"session_id": _store(request).create(entry, exam)}
+    questions = body.get("questions")  # practise only these (PLAN_0_7_PRACTICE)
+    if questions is not None and not (
+        isinstance(questions, list) and all(type(q) is int for q in questions)
+    ):
+        raise HTTPException(400, "questions phải là danh sách số câu")
+    try:
+        return {"session_id": _store(request).create(entry, exam, questions)}
+    except SessionError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @router.get("/sessions/{session_id}")
@@ -993,6 +1001,7 @@ def cancel_video_job(request: Request, job_id: str) -> dict[str, bool]:
 
 class WritingStart(BaseModel):
     exam_id: str = Field(min_length=1, max_length=300)
+    questions: list[int] | None = Field(default=None, max_length=8)  # practise only these
 
 
 class WritingAnswer(BaseModel):
@@ -1007,7 +1016,10 @@ def create_writing_session(request: Request, body: WritingStart) -> dict[str, st
     exam = _loaded(entry)
     if not isinstance(exam, WritingPack):
         raise HTTPException(400, "Đề này không phải đề Writing")
-    return {"session_id": _writing(request).create(entry, exam)}
+    try:
+        return {"session_id": _writing(request).create(entry, exam, body.questions)}
+    except SessionError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @router.get("/writing/sessions")

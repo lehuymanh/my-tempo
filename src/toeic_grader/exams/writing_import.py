@@ -260,7 +260,7 @@ def guess_items(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not any(values):  # a Word table read column by column: all labels, then all values
             values = lines[i : i + len(keys)]
             i += len(keys)
-        for key, value in zip(keys, values):
+        for key, value in zip(keys, values, strict=False):  # a short table leaves values missing
             if key in email:
                 email[key] = value
         body: list[str] = []

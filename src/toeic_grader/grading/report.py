@@ -42,13 +42,14 @@ def render_report(
         "",
         f"Mã bài {session['id']}, làm ngày {session['created_at']}.",
     ]
+    qs = session.get("questions") or list(QUESTIONS)
     if summary:
         lines += ["", f"**Ước tính:** {summary['score_text']}"]
-        raw = summary["score"]["raw_total"]
-        lines.append(f"Tổng điểm thô {raw}/{scale.RAW_MAX}.")
+        score = summary["score"]
+        lines.append(f"Tổng điểm thô {score['raw_total']}/{score['raw_max']}.")
     else:
-        lines += ["", f"Chưa có tổng kết ({len(grades)}/11 câu đã chấm)."]
-    for q in QUESTIONS:
+        lines += ["", f"Chưa có tổng kết ({len(grades)}/{len(qs)} câu đã chấm)."]
+    for q in qs:
         task = STANDARD[q].task
         lines += ["", f"## Câu {q}: {TASK_LABELS_VI[task]}"]
         entry = grades.get(q)

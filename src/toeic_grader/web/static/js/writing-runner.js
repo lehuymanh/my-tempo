@@ -4,7 +4,7 @@
 // has only the test's Copy / Cut / Paste / Undo / Redo buttons: keyboard shortcuts are blocked,
 // spell checking is off and each question keeps its own clipboard. Answers autosave.
 import { api } from "./api.js";
-import { endScreen, guardExit, showFatal, startGate } from "./exam-shell.js";
+import { endScreen, guardExit, isPractice, nextAfter, pickedQuestions, queueNote, showFatal, startGate } from "./exam-shell.js";
 import { $, countdown, el, examGuard, icon } from "./ui.js";
 
 const params = new URLSearchParams(location.search);
@@ -58,6 +58,7 @@ const timeBox = $("#time-box");
 const timeToggle = $("#time-toggle");
 const noteEl = $("#note");
 let byQ = {};
+let finalQ = 8; // the question that ends the test (the last one picked in a practice run)
 let sessionId = null;
 const state = {}; // q -> { editor, dirty, activeS, shownAt }
 let current = null;
@@ -256,11 +257,29 @@ function showDirections(part) {
   });
 }
 
+/** The sections to run: SECTIONS with only the picked questions. Questions 1-5 keep the real
+ * pace when fewer are practised: 8 minutes for 5 pictures, so 96 seconds each (plan §5.2). */
+function sectionsFor(qs) {
+  return SECTIONS
+    .map((sec) => {
+      const picked = sec.qs.filter((q) => qs.includes(q));
+      return { ...sec, qs: picked, seconds: sec.part === 1 ? (sec.seconds / sec.qs.length) * picked.length : sec.seconds };
+    })
+    .filter((sec) => sec.qs.length);
+}
+
+/** "Questions 1-5", "Questions 2, 4" or "Question 6", as on the test's own warnings. */
+function questionsLabel(qs) {
+  if (qs.length === 1) return `Question ${qs[0]}`;
+  return qs.join(",") === "1,2,3,4,5" ? "Questions 1-5" : `Questions ${qs.join(", ")}`;
+}
+
 /** The warning before leaving for good (English, like the test). Resolves true on Continue. */
-function confirmLeave(lastQ, many) {
-  const text = lastQ === 8
-    ? "Your Writing test will end and you will not be able to return to Question 8."
-    : `You will not be able to return to ${many ? "Questions 1-5" : `Question ${lastQ}`}.`;
+function confirmLeave(secQs) {
+  const end = secQs.includes(finalQ);
+  const text = end
+    ? `Your Writing test will end and you will not be able to return to ${questionsLabel(secQs)}.`
+    : `You will not be able to return to ${questionsLabel(secQs)}.`;
   return new Promise((resolve) => {
     const back = el("button", { type: "button" }, "Return");
     const go = el("button", { type: "button", class: "primary" }, "Continue");
@@ -307,8 +326,8 @@ async function runSection(sec) {
     nav.replaceChildren(...[
       many ? navBtn("Back", () => show(i - 1), i === 0) : null,
       lastQ
-        ? navBtn(q === 8 ? "Complete and End Writing Test" : "Complete and Go to Next", async () => {
-          if (await confirmLeave(q, many)) complete("complete");
+        ? navBtn(q === finalQ ? "Complete and End Writing Test" : "Complete and Go to Next", async () => {
+          if (await confirmLeave(sec.qs)) complete("complete");
         })
         : navBtn("Next", () => show(i + 1)),
     ].filter(Boolean));
@@ -345,25 +364,33 @@ async function main() {
   });
   const exam = await api.exam(examId);
   byQ = Object.fromEntries(exam.data.items.map((i) => [i.q, i]));
+  const allQs = exam.data.items.map((i) => i.q);
+  const qs = pickedQuestions(allQs);
+  const practice = isPractice(qs, allQs);
+  const sections = sectionsFor(qs);
+  finalQ = qs[qs.length - 1];
   document.title = `${exam.title} · Làm bài Writing`;
 
   setPhase("Sẵn sàng", "idle");
   const gate = startGate(content, {
     title: exam.title,
     bullets: [
-      "Bài thi gồm 8 câu trong 58 phút, đúng thứ tự và thời gian của đề thật: câu 1–5 chung 8 phút, câu 6 và câu 7 mỗi câu 10 phút, câu 8 30 phút. Hết giờ app tự chuyển phần.",
+      queueNote(),
+      practice
+        ? `Luyện ${qs.length} câu (câu ${qs.join(", ")}) theo thời gian của đề thật: mỗi câu tả tranh 1 phút 36 giây (8 phút cho 5 câu), câu 6 và câu 7 mỗi câu 10 phút, câu 8 30 phút.`
+        : "Bài thi gồm 8 câu trong 58 phút, đúng thứ tự và thời gian của đề thật: câu 1–5 chung 8 phút, câu 6 và câu 7 mỗi câu 10 phút, câu 8 30 phút. Hết giờ app tự chuyển phần.",
       "Câu 1–5 đi qua lại được bằng Back và Next. Từ câu 6, đã chuyển câu thì không quay lại được.",
       "Như thi thật, phím tắt (Ctrl+C, Ctrl+V, Ctrl+Z…) bị tắt và không có kiểm tra chính tả. Dùng các nút Copy, Cut, Paste, Undo, Redo trên ô soạn.",
       "Đồng hồ ở góc trên bên phải; bấm Hide Time để ẩn.",
-    ],
+    ].filter(Boolean),
     note: "Bài viết tự lưu vài giây một lần.",
   });
   window.__examState = "ready";
   await gate;
 
-  sessionId = (await api.createWritingSession(examId)).session_id;
+  sessionId = (await api.createWritingSession(examId, practice ? qs : null)).session_id;
   window.__sessionId = sessionId;
-  for (const item of exam.data.items) {
+  for (const item of exam.data.items.filter((i) => qs.includes(i.q))) {
     const q = item.q;
     state[q] = { editor: makeEditor(q, () => { state[q].dirty = true; }), dirty: false, activeS: 0, shownAt: null };
   }
@@ -377,7 +404,7 @@ async function main() {
   });
 
   let lastPart = 0;
-  for (const sec of SECTIONS) {
+  for (const sec of sections) {
     if (sec.part !== lastPart && params.get("directions") !== "0") await showDirections(sec.part);
     lastPart = sec.part;
     await runSection(sec);
@@ -399,7 +426,7 @@ async function main() {
   release();
   window.__examState = "done";
   if (params.get("noredirect") !== "1") {
-    location.href = `/writing-review.html?session=${encodeURIComponent(sessionId)}`;
+    location.href = nextAfter(sessionId, "writing", `/writing-review.html?session=${encodeURIComponent(sessionId)}`);
   }
 }
 

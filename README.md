@@ -20,6 +20,7 @@
 | 5-PA | Phát âm theo âm (model âm vị chạy trên máy) | PA0–PA4 xong: có trong phân tích, evidence gửi Claude và trang Xem lại; PA5 (hiệu chỉnh bằng bộ câu người Việt) chờ dữ liệu |
 | 5 | Tùy chọn còn lại (MCP App, hiệu chỉnh bằng điểm thật) | chưa làm |
 | UI | Giao diện theo GOV.UK Design System ([docs/PLAN_TASTE_UI.md](docs/PLAN_TASTE_UI.md)) | T0–T9 xong: mọi trang trừ màn thi; quy tắc trong [DESIGN.md](DESIGN.md), thư viện component ở `/styleguide.html` |
+| 0.7 | Luyện câu lẻ và luyện nối nhiều đề, cân lại giao diện ([docs/PLAN_0_7_PRACTICE.md](docs/PLAN_0_7_PRACTICE.md)) | P1–P5 xong phần code và test; chờ bạn luyện thử với mic thật |
 | W | Luyện và chấm TOEIC Writing ([docs/PLAN_WRITING.md](docs/PLAN_WRITING.md)) | W0–W7 xong phần code và test: gói đề, màn thi, trang xem lại, chấm qua MCP và qua API, thêm đề từ Word, PDF, ảnh và video YouTube; chờ bạn thử chấm bằng API key thật và thêm đề từ một video thật |
 
 ## Cài bằng bộ cài Windows (cho người dùng)
@@ -350,6 +351,9 @@ tuyến tính sang 0–200, làm tròn điểm giữa ra bội số 10, rồi hi
 "TOEIC Speaking and Writing Score Descriptors" (ETS, 10/2024). Hàm nằm ở
 `src/toeic_grader/grading/scale.py`, sẽ thay bằng hiệu chỉnh khi có điểm thi thật.
 
+Bài luyện chỉ một phần đề (xem "Luyện câu" bên dưới) không có khoảng 0–200: chỉ có điểm từng câu và tổng
+điểm thô trên số điểm tối đa của các câu đã làm.
+
 ### Thử bằng MCP Inspector
 
 ```powershell
@@ -381,6 +385,23 @@ tốn phí API.
 - **Chi phí:** số token và chi phí ước tính của từng request được ghi vào bảng `api_usage` (Speaking) và
   `writing_api_usage` (Writing) trong cơ sở dữ liệu; tổng chi phí của lượt chấm hiện ra khi xong. Giá dùng
   để ước tính (USD mỗi triệu token vào / ra): Haiku 5.5 0,10 / 0,50; Sonnet 5.5 2 / 10; Opus 5.5 4 / 20.
+
+## Luyện câu lẻ và luyện nối nhiều đề (0.7)
+
+Mục **Luyện câu** trên thanh điều hướng (hoặc nút "Luyện câu" ở mỗi đề trên trang chủ) mở trang chọn câu:
+
+- Mỗi đề liệt kê câu theo phần (Speaking: Đọc to 1–2, Mô tả tranh 3–4, Trả lời câu hỏi 5–7, Thông tin
+  8–10, Quan điểm 11; Writing: Viết câu theo tranh 1–5, Email 6–7, Bài luận 8). Đánh dấu từng câu hoặc
+  bấm "Chọn cả phần"; "Luyện ngay" thi ngay một câu.
+- Chọn ở nhiều đề thì cột bên phải là **Danh sách luyện**: đổi thứ tự bằng Lên/Xuống, xem tổng thời gian
+  dự kiến, rồi bấm **Bắt đầu luyện**. App chạy lần lượt từng đề; xong hết thì mở trang "Đã luyện xong" có
+  link xem lại từng bài.
+- Màn thi giữ đúng thời gian ETS và màn Directions trước mỗi phần. Luyện câu 6–7 không kèm câu 5 vẫn
+  nghe tình huống; luyện câu 9–10 không kèm câu 8 vẫn có 45 giây đọc tài liệu. Writing câu 1–5 khi luyện
+  lẻ: 1 phút 36 giây mỗi câu.
+- Mỗi đề trong danh sách là một bài riêng. Chấm như bài đủ đề (lời nhắn chép sang Claude, hoặc Claude
+  API); Claude chỉ chấm các câu có trong bài.
+- Địa chỉ trực tiếp: `/exam.html?exam=<mã đề>&q=3,11` (tương tự `video-exam.html`, `writing-exam.html`).
 
 ## Luyện TOEIC Writing (Giai đoạn W)
 

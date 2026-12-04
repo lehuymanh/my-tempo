@@ -112,11 +112,12 @@ function renderSummary(session) {
   $("#summary").replaceChildren(
     el("div", { class: "summary-head" },
       el("span", { class: done ? "chip ok" : "chip warn" },
-        gradeSummary ? "Đã chấm" : done ? "Đã nộp" : "Chưa nộp đủ 11 câu"),
+        gradeSummary ? "Đã chấm" : done ? "Đã nộp" : `Chưa nộp đủ ${session.items.length} câu`),
+      session.practice ? el("span", { class: "chip" }, `Bài luyện: câu ${session.questions.join(", ")}`) : null,
       el("span", { class: "muted num" }, fmtDateTime(session.created_at)),
       el("span", { class: "muted num small", title: "Dùng cho lệnh toeic-app session-info" }, `Mã ${session.id}`)),
     el("p", { class: "stats" },
-      el("span", { class: "num" }, `Đã ghi ${recorded.length}/11 câu`),
+      el("span", { class: "num" }, `Đã ghi ${recorded.length}/${session.items.length} câu`),
       el("span", { class: "num" }, `Thời gian trả lời ${minutesSeconds(spoken)}`),
       el("span", { class: "num" }, overruns ? `Nói quá giờ ở ${overruns} câu` : "Không câu nào nói quá giờ"),
       ...extra),
@@ -129,7 +130,7 @@ function gradeInvite(session) {
   const graded = Object.keys(grades).length;
   const viaApi = apiGrade({ kind: "speaking", sessionId: session.id, onDone: refresh });
   return gradeWays(
-    graded ? `Claude đã chấm ${graded}/11 câu, chưa có tổng kết.` : "Chưa chấm điểm",
+    graded ? `Claude đã chấm ${graded}/${session.items.length} câu, chưa có tổng kết.` : "Chưa chấm điểm",
     ASK.speaking(session.id),
     "chữ và số đo của bài nói, bản ghi âm không rời khỏi máy",
     viaApi);
@@ -139,14 +140,22 @@ function scoreBlock(session) {
   if (!gradeSummary) return gradeInvite(session);
   const sc = gradeSummary.score;
   const s = gradeSummary.summary;
-  const [lo, hi] = sc.scaled_range;
-  const [l1, l2] = sc.ets_levels;
   const top = s.top_priorities.slice(0, 3);
-  return el("div", { class: "score-block" },
-    el("div", { class: "score-range" },
+  let range;
+  if (sc.scaled_range) {
+    const [lo, hi] = sc.scaled_range;
+    const [l1, l2] = sc.ets_levels;
+    range = el("div", { class: "score-range" },
       el("span", { class: "num big" }, `${lo}–${hi}`),
       el("span", { class: "muted" }, l1 === l2 ? `cấp ${l1} ETS` : `cấp ${l1}–${l2} ETS`),
-      el("span", { class: "muted num small" }, `tổng thô ${sc.raw_total}/${sc.raw_max}`)),
+      el("span", { class: "muted num small" }, `tổng thô ${sc.raw_total}/${sc.raw_max}`));
+  } else { // practice session: no 0-200 range
+    range = el("div", { class: "score-range" },
+      el("span", { class: "num big" }, `${sc.raw_total}/${sc.raw_max}`),
+      el("span", { class: "muted" }, "điểm thô"));
+  }
+  return el("div", { class: "score-block" },
+    range,
     el("p", { class: "small warn" }, sc.label),
     top.length ? el("div", { class: "priorities" }, el("h2", {}, "3 việc nên luyện nhất"),
       el("ol", {}, ...top.map((p) => el("li", {}, p)))) : null,

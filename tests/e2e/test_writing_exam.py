@@ -77,7 +77,8 @@ def test_writing_exam_follows_the_real_test(live_server, page):
     page.get_by_role("button", name="Continue").click()
     expect(page.locator("#qnum")).to_have_text("Question 6 of 8")
     email = page.inner_text(".w-email")
-    assert "Your booking for the sales conference" in email and "Linda Park" not in email  # From/To left out
+    # From/To are left out of the e-mail
+    assert "Your booking for the sales conference" in email and "Linda Park" not in email
     assert page.get_by_role("button", name="Back").count() == 0
     page.fill("#answer-6", "Dear Ms. Park, thank you.")
     page.get_by_role("button", name="Complete and Go to Next").click()

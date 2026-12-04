@@ -261,8 +261,13 @@ def fake_transcriber(
     return run
 
 
-def analyzed_session(config: Any, text: str = "I think the answer is yes because it helps.") -> str:
-    """A finished session of the sample pack with all 11 answers analyzed (real pipeline, fake ASR).
+def analyzed_session(
+    config: Any,
+    text: str = "I think the answer is yes because it helps.",
+    questions: list[int] | None = None,
+) -> str:
+    """A finished session of the sample pack with all its answers analyzed (real pipeline, fake
+    ASR): the 11 questions, or only `questions` for a practice session.
 
     Each answer is a short voice-like signal, so the whole thing runs in a few seconds.
     """
@@ -278,9 +283,11 @@ def analyzed_session(config: Any, text: str = "I think the answer is yes because
         copy_sample_pack(exams_dir)
     entry = registry.find(exams_dir, "pack:mock-001")
     store = SessionStore(config)
-    sid = store.create(entry, registry.load(entry))
+    sid = store.create(entry, registry.load(entry), questions)
     analyzer = Analyzer(config, fake_transcriber(text))
     for item in registry.load(entry).data["items"]:
+        if questions is not None and item["q"] not in questions:
+            continue
         q, resp = int(item["q"]), float(item["resp_s"])
         wav = to_wav_bytes(
             np.concatenate([silence(0.8), voice_like(resp - 1.6, seed=q), silence(0.8)])

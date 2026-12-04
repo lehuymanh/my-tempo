@@ -23,7 +23,8 @@ const reviewUrl = (s) =>
 function sessionState(s) {
   if (s.status === "graded" || s.graded_at) return el("span", { class: "chip ok" }, icon("circle-check", { size: 14 }), "Đã chấm");
   if (s.completed_at) return el("span", { class: "chip ok" }, icon("circle-check", { size: 14 }), "Đã nộp");
-  return el("span", { class: "chip warn" }, s.mode === "writing" ? `Đang làm ${s.answered_count}/8` : `Đang làm ${s.recorded_count}/11`);
+  const total = s.item_count ?? (s.mode === "writing" ? 8 : 11);
+  return el("span", { class: "chip warn" }, `Đang làm ${s.mode === "writing" ? s.answered_count : s.recorded_count}/${total}`);
 }
 
 /** Speaking and Writing tests in one list, newest first. */
@@ -66,25 +67,27 @@ function renderNext(exams, sessions) {
 
 function examRow(e, open) {
   const id = encodeURIComponent(e.id);
-  const actions = [];
+  // Fixed slots, so the buttons of every row line up in columns: Làm bài · Luyện câu ·
+  // Xem & sửa đề · ⋯ (an empty slot keeps its place).
+  let run = null;
+  let practise = null;
+  let edit = null;
   let chip;
   let board = null;
+  if (e.ready) {
+    run = link(examUrl(e), "Làm bài");
+    practise = link(`/practice.html?exam=${id}`, "Luyện câu");
+  }
   if (e.kind === "pack" || e.kind === "writing") {
     chip = e.ready
       ? el("span", { class: "chip ok" }, icon("circle-check", { size: 14 }), "Sẵn sàng")
       : el("span", { class: "chip warn" }, icon("circle-x", { size: 14 }), e.kind === "writing" ? "Chưa đủ 8 câu" : "Đề lỗi");
-    if (e.ready) actions.push(link(examUrl(e), "Làm bài"));
     if (e.kind === "writing") {
-      actions.push(link(`/writing-edit.html?exam=${id}`, "Xem & sửa đề", e.ready ? "button" : "button primary"));
+      edit = link(`/writing-edit.html?exam=${id}`, "Xem & sửa đề", e.ready ? "button" : "button primary");
     }
   } else {
     chip = boardChip(e.counts, e.split, e.ready);
-    const edit = link(`/marker.html?exam=${id}`, "Xem & sửa đề", e.ready ? "button" : "button primary");
-    if (e.ready) {
-      actions.push(link(examUrl(e), "Làm bài"), edit);
-    } else {
-      actions.push(edit);
-    }
+    edit = link(`/marker.html?exam=${id}`, "Xem & sửa đề", e.ready ? "button" : "button primary");
     // The 11 cells, opened on demand (and kept open across refreshes).
     board = el("details", { class: "exam-board", "data-exam": e.id },
       el("summary", {}, "Xem 11 câu"),
@@ -99,14 +102,13 @@ function examRow(e, open) {
   const problems = e.problems.length && !e.ready
     ? el("div", { class: "problems warn" }, e.problems.slice(0, 3).join("; "))
     : null;
-  const menu = examMenu(e);
-  if (menu) actions.push(menu);
+  const slot = (node) => node || el("span", { class: "slot-empty", "aria-hidden": "true" });
   return el("li", { "data-exam": e.id },
     el("div", { class: "what" },
       el("div", { class: "title" }, e.title),
       el("div", { class: "meta" }, chip, el("span", { class: "chip" }, KIND_LABELS[e.kind] || e.kind)),
       problems),
-    el("div", { class: "actions" }, ...actions),
+    el("div", { class: "actions exam-actions" }, slot(run), slot(practise), slot(edit), slot(examMenu(e))),
     board);
 }
 
@@ -250,15 +252,37 @@ function sessionRow(s) {
     el("div", { class: "actions" }, link(href, "Xem lại"), del));
 }
 
+// The home page shows the latest few; "Bài đã làm" in the menu (/#sessions) shows them all.
+const RECENT = 3;
+let showAllSessions = location.hash === "#sessions";
+
 async function renderSessions() {
   const sessions = await allSessions();
   if (!sessions.length) {
     $("#sessions").replaceChildren(el("p", { class: "empty" }, "Chưa có bài nào. Chọn một đề ở trên để bắt đầu."));
     return sessions;
   }
-  $("#sessions").replaceChildren(el("ul", { class: "list" }, sessions.map(sessionRow)));
+  const shown = showAllSessions ? sessions : sessions.slice(0, RECENT);
+  const more = sessions.length > shown.length
+    ? el("button", {
+      type: "button",
+      class: "quiet",
+      onclick: () => {
+        showAllSessions = true;
+        renderSessions().then(() => $("#sessions li:nth-child(" + (RECENT + 1) + ") a")?.focus());
+      },
+    }, `Xem tất cả ${sessions.length} bài`)
+    : null;
+  $("#sessions").replaceChildren(...[el("ul", { class: "list" }, shown.map(sessionRow)), more].filter(Boolean));
   return sessions;
 }
+
+addEventListener("hashchange", () => {
+  if (location.hash === "#sessions" && !showAllSessions) {
+    showAllSessions = true;
+    renderSessions().catch(() => {});
+  }
+});
 
 async function refresh() {
   const [exams, sessions] = await Promise.all([

@@ -1,9 +1,9 @@
 ## Workflow (MCP mode)
 
-1. If no session id is given, call `list_sessions` and take the newest session whose 11 answers are
-   analyzed. Call `get_session_overview(session_id)`. If it is not ready to grade, tell the learner
+1. If no session id is given, call `list_sessions` and take the newest session whose answers are
+   all analyzed (a whole test has 11; a practice session only the questions the learner picked). Call `get_session_overview(session_id)`. If it is not ready to grade, tell the learner
    which questions are missing and stop.
-2. For each question 1 to 11:
+2. For each question of the session, in order:
    - call `get_rubric(task)` the first time you meet a task type;
    - call `get_item_evidence(session_id, q)` and read the prompt materials, the images and the
      evidence (with `metric_definitions` from the overview and the item's `measurement_limits`);
@@ -12,8 +12,8 @@
 3. Call `submit_session_summary(session_id, summary)` with the SessionSummary object
    (overall_strengths and top_priorities: at most 3 items each; study_plan_7_days;
    confidence_note; items_needing_human_review).
-4. Answer the learner in {feedback_language}: a short table of the 11 question scores, the range
-   returned by `submit_session_summary` exactly as given (with its label), the three priorities,
+4. Answer the learner in {feedback_language}: a short table of the question scores, the `score_text`
+   returned by `submit_session_summary` exactly as given, the three priorities,
    and which questions need a teacher's review. Optionally call `get_learner_history` first to
    mention progress.
 

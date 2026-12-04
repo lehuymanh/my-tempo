@@ -5,11 +5,12 @@ each typed answer on the ETS scale for its task, using the app's paraphrase of t
 ## Workflow (MCP mode)
 
 1. If no test id is given, call `list_writing_sessions` and take the newest submitted test. Call
-   `get_writing_test(session_id)`: it returns the eight prompts, the learner's answers, the facts
-   the app measured and the pictures of Questions 1–5. If the test is not submitted, tell the
+   `get_writing_test(session_id)`: it returns the session's prompts (eight, or fewer in a practice session), the learner's answers, the facts
+   the app measured and the pictures of Questions 1–5 it holds. If the test is not submitted, tell the
    learner to submit it in the app and stop.
-2. Call `get_rubric` once for each of `write_sentence`, `respond_email` and `opinion_essay`.
-3. For each question 1 to 8 call `submit_writing_grade(session_id, q, grade)` with one WritingGrade
+2. Call `get_rubric` once for each task type in the test (`write_sentence`, `respond_email`,
+   `opinion_essay`).
+3. For each question of the test call `submit_writing_grade(session_id, q, grade)` with one WritingGrade
    object:
    - `score`: Q1–5 0–3, Q6–7 0–4, Q8 0–5; `confidence`: low / medium / high;
    - `rationale`: one or two English sentences tying the score to the rubric;
@@ -24,8 +25,8 @@ each typed answer on the ETS scale for its task, using the app's paraphrase of t
    in `model` if you know it.
 4. Call `submit_writing_summary(session_id, summary)` (overall_strengths and top_priorities: at
    most 3 items each; study_plan_7_days; confidence_note; items_needing_human_review).
-5. Answer the learner in {feedback_language}: a short table of the eight scores, the range returned
-   by `submit_writing_summary` exactly as given (with its label) and the three priorities.
+5. Answer the learner in {feedback_language}: a short table of the scores, the `score_text` returned
+   by `submit_writing_summary` exactly as given and the three priorities.
 
 ## Rules
 

@@ -41,7 +41,7 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
 
   const urlInput = el("input", {
     type: "text", id: "vi-url", class: "vi-url", inputmode: "url", autocomplete: "off", spellcheck: "false",
-    placeholder: "https://www.youtube.com/watch?v=…", "aria-label": "Link video YouTube",
+    placeholder: "https://www.youtube.com/watch?v=…",
   });
   // "best" by default: at 360p the Q8 document is hard to read and the saved pictures are blurry;
   // it falls back to 360p by itself when YouTube refuses the separate streams.
@@ -75,14 +75,15 @@ export function mountVideoImport(root, { onImported = () => {} } = {}) {
     icon("upload", { size: 28, className: "vi-zone-icon" }),
     el("p", { class: "vi-zone-title" }, "Kéo thả file video vào đây"),
     el("div", { class: "actions vi-pickrow" }, pickLabel, fileInput, fileInfo),
-    el("p", { class: "small muted" }, "Hỗ trợ .mp4, .m4v, .webm, .mov, .mkv."),
-    el("p", { class: "vi-or small muted" }, "hoặc dán link YouTube"),
-    ytBox);
+    el("p", { class: "small muted" }, "Hỗ trợ .mp4, .m4v, .webm, .mov, .mkv."));
 
   root.replaceChildren(
     el("h2", { id: "vi-title" }, "Thêm đề video"),
     el("p", { class: "small muted" }, "App tự tìm tiếng bíp để đánh dấu mốc, rồi tách ảnh và chữ của đề chạy nền. Tìm đủ 11 câu là thi được ngay; câu nào cần xem thì bấm vào ô của câu đó để sửa."),
     zone,
+    // Same order as "Thêm đề Writing": the drop zone, then the link box below it.
+    el("div", { class: "vi-field vi-ytfield" },
+      el("label", { for: "vi-url" }, "Hoặc dán link video đề trên YouTube"), ytBox),
     el("div", { class: "vi-progress" },
       stepper, status, el("div", { class: "vi-barrow" }, bar, cancelBtn), warnings, ready));
 

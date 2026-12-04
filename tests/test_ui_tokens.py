@@ -114,12 +114,14 @@ def test_pages_share_the_main_navigation():
         "mic-check.html",
         "stability.html",
         "settings.html",
+        "practice.html",
     ):
         html = (STATIC / name).read_text("utf-8")
         nav = re.search(r'<nav class="main-nav".*?</nav>', html, re.S)
         assert nav, name
         assert [m for m in re.findall(r">([^<>]+)</a>", nav.group(0))] == [
             "Luyện thi",
+            "Luyện câu",
             "Đề thi",
             "Bài đã làm",
             "Cài đặt",

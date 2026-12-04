@@ -3,7 +3,7 @@
 // during the exam. With ?preview=1 it runs the same flow without recording (marker check).
 // The page uses the real test's frame (PLAN_UI_REDESIGN §4.5); the video's own screens fill it.
 import { api } from "./api.js";
-import { endScreen, examView, guardExit, showFatal, startGate } from "./exam-shell.js";
+import { endScreen, examView, guardExit, isPractice, nextAfter, pickedQuestions, queueNote, showFatal, startGate } from "./exam-shell.js";
 import { Recorder } from "./recorder.js";
 import { askRedo, runResponse } from "./response.js";
 import { countdownPlan, placeOverVideo } from "./video-tools.js";
@@ -172,6 +172,16 @@ async function runItem(item, ctx) {
   view.setPhase("Xem đề", "prompt");
   clockOn(false);
   logPhase("prompt", q, recorder);
+  if (ctx.readFirst) {
+    // Practising Q9 or Q10 without Q8: give the reading time Q8 would have given, on the
+    // question's first frame (the document is on screen in ETS-style videos).
+    await seek(item.play[0][0]);
+    view.setPhase("Đọc tài liệu", "prep");
+    clockOn(true);
+    logPhase("reading", q, recorder);
+    await countdown(ctx.readingS, view.timer, signal, recorder);
+    clockOn(false);
+  }
   const last = item.play.length - 1;
   let prepDone = false;
   for (let i = 0; i <= last; i++) {
@@ -220,6 +230,11 @@ async function main() {
   trackFrames();
   const graceS = cfg.recording.grace_s;
   const readingS = cfg.structure.info_reading_s;
+  const allQs = exam.data.items.map((i) => i.q);
+  const qs = pickedQuestions(allQs);
+  const practice = isPractice(qs, allQs);
+  const items = exam.data.items.filter((i) => qs.includes(i.q));
+  const firstInfo = items.find((i) => i.task === "respond_info");
   setupTimerMask(exam.data.timer_mask);
   overlayClock = !exam.data.timer_mask;
   video.addEventListener("loadedmetadata", () => { if (!view.clock.hidden) placeClock(); });
@@ -241,10 +256,12 @@ async function main() {
     bullets: preview
       ? ["Chạy đúng như khi thi nhưng không ghi âm, để kiểm tra mốc và thời gian từng câu."]
       : [
+          queueNote(),
+          practice ? `Luyện ${qs.length} câu (câu ${qs.join(", ")}) với thời gian như thi thật.` : null,
           "Video phát phần đề của từng câu; trả lời mẫu và phần chữa trong video không được phát.",
           "Hết thời gian chuẩn bị app phát tiếng bíp và ghi âm. Đồng hồ trên màn luôn theo thời gian chuẩn ETS; video ngắn hơn thì app đếm bù.",
           "Đừng đóng hay tải lại trang khi đang thi.",
-        ],
+        ].filter(Boolean),
     recorder,
     startLabel: preview ? "Xem thử" : "Bắt đầu thi",
   });
@@ -256,16 +273,17 @@ async function main() {
   const releaseGuard = preview ? () => {} : examGuard(view, recorder);
   window.__examState = "running";
 
-  const sessionId = preview ? null : (await api.createSession(examId)).session_id;
+  const sessionId = preview ? null : (await api.createSession(examId, practice ? qs : null)).session_id;
   window.__sessionId = sessionId;
   const uploads = [];
 
-  for (const item of exam.data.items) {
+  for (const item of items) {
+    const readFirst = item === firstInfo && item.q !== 8;
     while (true) {
       const controller = new AbortController();
       abortItem = () => controller.abort();
       try {
-        const { upload, problem } = await runItem(item, { recorder, graceS, readingS, sessionId, signal: controller.signal });
+        const { upload, problem } = await runItem(item, { recorder, graceS, readingS, sessionId, signal: controller.signal, readFirst });
         abortItem = null;
         if (problem && params.get("noredo") !== "1") {
           upload.catch(() => {});
@@ -318,7 +336,7 @@ async function main() {
   window.__examState = "done";
   // noredirect=1 keeps the page (and its phase log) open; used by end-to-end tests.
   if (params.get("noredirect") !== "1") {
-    location.href = `/review.html?session=${encodeURIComponent(sessionId)}`;
+    location.href = nextAfter(sessionId, "video", `/review.html?session=${encodeURIComponent(sessionId)}`);
   }
 }
 

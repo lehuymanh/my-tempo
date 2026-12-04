@@ -55,7 +55,7 @@ export const api = {
   sessions: () => request("GET", "/api/sessions"),
   session: (sid) => request("GET", `/api/sessions/${encodeURIComponent(sid)}`),
   sessionExam: (sid) => request("GET", `/api/sessions/${encodeURIComponent(sid)}/exam`),
-  createSession: (examId) => request("POST", "/api/sessions", { exam_id: examId }),
+  createSession: (examId, questions = null) => request("POST", "/api/sessions", { exam_id: examId, questions }),
   uploadItem: (sid, qn, mainBlob, tailBlob, meta) => {
     const form = new FormData();
     form.append("main", mainBlob, `q${qn}.wav`);
@@ -80,7 +80,7 @@ export const api = {
   // TOEIC Writing (docs/PLAN_WRITING.md)
   writingSessions: () => request("GET", "/api/writing/sessions"),
   writingSession: (sid) => request("GET", `/api/writing/sessions/${encodeURIComponent(sid)}`),
-  createWritingSession: (examId) => request("POST", "/api/writing/sessions", { exam_id: examId }),
+  createWritingSession: (examId, questions = null) => request("POST", "/api/writing/sessions", { exam_id: examId, questions }),
   saveWritingAnswer: (sid, qn, answer, activeS, { keepalive = false } = {}) =>
     request("PUT", `/api/writing/sessions/${encodeURIComponent(sid)}/answers/${qn}`, { answer, active_s: activeS }, false, { keepalive }),
   finishWriting: (sid) => request("POST", `/api/writing/sessions/${encodeURIComponent(sid)}/finish`),

@@ -1,7 +1,8 @@
 """Store grades and session summaries in SQLite (shared by toeic-mcp, toeic-grade and the web app).
 
 Rules:
-- a session can be graded only when all 11 answers are analyzed (evidence exists);
+- a session can be graded only when all its answers are analyzed (evidence exists); a practice
+  session holds only the questions the learner picked, and gets no 0-200 range;
 - re-grading a question keeps the previous grade in `grade_history`;
 - changing a question after the summary was saved removes the summary (its total would be
   stale), so the session goes back to `analyzed` until a new summary is submitted.
@@ -18,7 +19,7 @@ from toeic_grader.config import AppConfig
 from toeic_grader.db import connect, migrate
 from toeic_grader.exams.timings import QUESTIONS
 from toeic_grader.grading import scale
-from toeic_grader.grading.validate import score_points, total_raw
+from toeic_grader.grading.validate import criteria_for, score_points, total_raw
 from toeic_grader.paths import db_path
 from toeic_grader.sessions import SessionNotFound
 
@@ -50,6 +51,25 @@ class GradeStore:
         if row is None:
             raise SessionNotFound(session_id)
         return row  # type: ignore[no-any-return]
+
+    def questions(self, session_id: str) -> list[int]:
+        conn = self._connect()
+        try:
+            self._session_row(conn, session_id)
+            rows = conn.execute(
+                "SELECT q FROM items WHERE session_id = ? ORDER BY q", (session_id,)
+            ).fetchall()
+        finally:
+            conn.close()
+        return [int(r["q"]) for r in rows]
+
+    def _score(self, session_id: str, raw: int) -> tuple[dict[str, Any], str]:
+        qs = self.questions(session_id)
+        if len(qs) == len(QUESTIONS):
+            est = scale.estimate(raw)
+            return est.as_dict(), est.text()
+        top = sum(points for q in qs for _name, points in criteria_for(q))
+        return scale.practice(raw, top), scale.practice_text(raw, top)
 
     def unanalyzed(self, session_id: str) -> list[int]:
         """Questions whose evidence is missing (not recorded, pending or failed analysis)."""
@@ -97,11 +117,11 @@ class GradeStore:
             conn.close()
         if row is None:
             return None
-        est = scale.estimate(int(row["raw_total"]))
+        score, text = self._score(session_id, int(row["raw_total"]))
         return {
             "summary": json.loads(row["summary_json"]),
-            "score": est.as_dict(),
-            "score_text": est.text(),
+            "score": score,
+            "score_text": text,
             "created_at": row["created_at"],
         }
 
@@ -181,6 +201,9 @@ class GradeStore:
         self, session_id: str, q: int, grade: dict[str, Any], grader: str, model: str | None
     ) -> dict[str, Any]:
         """Store a validated grade. Returns progress: graded questions and what remains."""
+        held = self.questions(session_id)
+        if q not in held:
+            raise GradingError(f"Q{q} is not part of this session; it holds {held}.")
         missing = self.unanalyzed(session_id)
         if missing:
             raise GradingError(
@@ -237,20 +260,21 @@ class GradeStore:
             "replaced_previous_grade": old is not None,
             "summary_removed": stale > 0,
             "graded_questions": graded,
-            "remaining_questions": [x for x in QUESTIONS if x not in graded],
+            "remaining_questions": [x for x in self.questions(session_id) if x not in graded],
             "points": score_points(grade),
         }
 
     def save_summary(self, session_id: str, summary: dict[str, Any]) -> dict[str, Any]:
         grades = self.grades(session_id)
-        missing = [q for q in QUESTIONS if q not in grades]
+        missing = [q for q in self.questions(session_id) if q not in grades]
         if missing:
             raise GradingError(
                 "Grade every question before the summary; missing: "
                 + ", ".join(f"Q{q}" for q in missing)
             )
         raw = total_raw(g["grade"] for g in grades.values())
-        est = scale.estimate(raw)
+        score, text = self._score(session_id, raw)
+        low, high = score["scaled_range"] or (0, 0)  # practice: no range, columns need a value
         review = set(summary.get("items_needing_human_review", []))
         now = _now()
         conn = self._connect()
@@ -263,8 +287,8 @@ class GradeStore:
                         session_id,
                         json.dumps(summary, ensure_ascii=False),
                         raw,
-                        est.low,
-                        est.high,
+                        low,
+                        high,
                         now,
                     ),
                 )
@@ -280,5 +304,5 @@ class GradeStore:
                 )
         finally:
             conn.close()
-        return {"saved": True, **est.as_dict(), "score_text": est.text()}
+        return {"saved": True, **score, "score_text": text}
 
