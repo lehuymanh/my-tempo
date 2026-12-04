@@ -2,7 +2,7 @@
 // computer-based test (PLAN_UI_REDESIGN §4.5): a Directions screen before each part, read aloud,
 // then each question with its PREPARATION / RESPONSE TIME clock. Nothing to click once started.
 import { api } from "./api.js";
-import { endScreen, guardExit, showFatal, startGate } from "./exam-shell.js";
+import { endScreen, guardExit, isPractice, nextAfter, pickedQuestions, queueNote, showFatal, startGate } from "./exam-shell.js";
 import { Recorder } from "./recorder.js";
 import { askRedo, examView, runResponse } from "./response.js";
 import {
@@ -99,6 +99,13 @@ async function main() {
   const [exam, cfg] = await Promise.all([api.exam(examId), api.config()]);
   const items = exam.data.items;
   const byQ = Object.fromEntries(items.map((i) => [i.q, i]));
+  const allQs = items.map((i) => i.q);
+  const qs = pickedQuestions(allQs);
+  const practice = isPractice(qs, allQs);
+  // Context and reading time belong to the first question of a part that is run (Q5 / Q8 in a
+  // whole test), so a practice run of Q6 or Q9 alone still hears the situation / reads the document.
+  const firstOfTask = {};
+  for (const q of qs) firstOfTask[byQ[q].task] ??= q;
   const graceS = cfg.recording.grace_s;
   const readingS = exam.data.custom_timing && exam.data.info_reading_s !== undefined
     ? exam.data.info_reading_s
@@ -114,11 +121,14 @@ async function main() {
   const gate = startGate(content, {
     title: exam.title,
     bullets: [
-      "Bài thi gồm 11 câu, chạy liên tục như thi thật; trước mỗi phần có màn hướng dẫn đọc to, giữa các câu không cần bấm gì.",
+      queueNote(),
+      practice
+        ? `Luyện ${qs.length} câu (câu ${qs.join(", ")}), chạy liên tục với thời gian như thi thật; trước mỗi phần có màn hướng dẫn đọc to.`
+        : "Bài thi gồm 11 câu, chạy liên tục như thi thật; trước mỗi phần có màn hướng dẫn đọc to, giữa các câu không cần bấm gì.",
       "Nghe tiếng bíp thì bắt đầu nói; đồng hồ chuyển sang RESPONSE TIME. Mic chỉ bật trong lúc trả lời.",
       "Như thi thật, những gì nói sau khi hết giờ không được tính.",
       "Đừng đóng hay tải lại trang khi đang thi.",
-    ],
+    ].filter(Boolean),
     recorder,
   });
   window.__examState = "ready";
@@ -128,7 +138,7 @@ async function main() {
   const releaseGuard = examGuard(view, recorder);
   window.__examState = "running";
 
-  const { session_id: sessionId } = await api.createSession(examId);
+  const { session_id: sessionId } = await api.createSession(examId, practice ? qs : null);
   window.__sessionId = sessionId;
   const uploads = [];
 
@@ -146,7 +156,7 @@ async function main() {
       const context = item.context || (byQ[5] && byQ[5].context) || "";
       content.append(el("p", { class: "context", lang: "en" }, context));
       // The narrator reads the situation once, before the first of the three questions.
-      if (q === 5 && context && !item.intro_media && !skipReading) {
+      if (q === firstOfTask.respond_questions && context && !item.intro_media && !skipReading) {
         view.setPhase("Nghe tình huống", "prompt");
         logPhase("context", q, recorder);
         await speak(context);
@@ -154,7 +164,7 @@ async function main() {
       content.append(el("p", { class: "question", lang: "en" }, item.question_text));
     } else if (item.task === "respond_info") {
       content.append(renderDocument([byQ[8], byQ[9], byQ[10]]));
-      if (q === 8 && !skipReading) {
+      if (q === firstOfTask.respond_info && !skipReading) {
         view.setPhase("Đọc tài liệu", "prep");
         logPhase("reading", q, recorder);
         await countdown(readingS, view.timer, null, recorder);
@@ -181,7 +191,7 @@ async function main() {
   };
 
   let lastTask = null;
-  for (let q = 1; q <= 11; q++) {
+  for (const q of qs) {
     const task = byQ[q].task;
     if (withDirections && task !== lastTask) {
       await showDirections(task, items.filter((i) => i.task === task), readingS, recorder);
@@ -222,7 +232,7 @@ async function main() {
   window.__examState = "done";
   // noredirect=1 keeps the page (and its phase log) open; used by end-to-end tests.
   if (params.get("noredirect") !== "1") {
-    location.href = `/review.html?session=${encodeURIComponent(sessionId)}`;
+    location.href = nextAfter(sessionId, "pack", `/review.html?session=${encodeURIComponent(sessionId)}`);
   }
 }
 

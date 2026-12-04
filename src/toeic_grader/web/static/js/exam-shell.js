@@ -3,6 +3,7 @@
 // start screen (in Vietnamese) runs a 3-second microphone check at most once a day.
 import { levelStats } from "./recorder.js";
 import { $, el, markMicChecked, micCheckedRecently, micHints, micProblems } from "./ui.js";
+export { isPractice, nextAfter, pickedQuestions, queueNote } from "./practice-queue.js";
 
 const CLOCK_LABELS = { prep: "PREPARATION TIME", response: "RESPONSE TIME", timeup: "RESPONSE TIME" };
 const MIC_CHECK_S = 3;
