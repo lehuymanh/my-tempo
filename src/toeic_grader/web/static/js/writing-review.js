@@ -4,6 +4,7 @@
 import { api } from "./api.js";
 import { ASK, gradeWays } from "./claude-ask.js";
 import { apiGrade } from "./claude-api.js";
+import { autoGrade } from "./claude-code-grade.js";
 import { $, el, fmtDateTime, icon } from "./ui.js";
 
 const sessionId = new URLSearchParams(location.search).get("session");
@@ -23,11 +24,12 @@ function minutesSeconds(total) {
 function gradeInvite() {
   const graded = Object.keys(session.grades).length;
   const viaApi = apiGrade({ kind: "writing", sessionId: session.id, onDone: load });
+  const auto = autoGrade({ kind: "writing", sessionId: session.id, onDone: load });
   return gradeWays(
     graded ? `Claude đã chấm ${graded}/${session.answers.length} câu, chưa có tổng kết.` : "Chưa chấm điểm",
     ASK.writing(session.id),
     "đề, tranh và bài viết của bạn để chấm theo thang ETS",
-    viaApi);
+    viaApi, auto);
 }
 
 function scoreBlock() {

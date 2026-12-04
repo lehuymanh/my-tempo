@@ -4,7 +4,7 @@
 import { api } from "./api.js";
 import { el, sleep, toast } from "./ui.js";
 
-const SENT = {
+export const SENT = {
   writing: "đề bài, ảnh đề Câu 1–5 và bài viết của bạn",
   speaking: "đề bài, ảnh đề và bằng chứng bài nói dạng chữ và số (bản chép lời, số đo trôi chảy, ngữ điệu, phát âm); bản ghi âm không được gửi",
 };

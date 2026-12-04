@@ -1071,6 +1071,12 @@ table.paths .actions { flex-wrap: nowrap; gap: 0; }
 .grade-way .actions { margin-top: var(--space-2); }
 .ask-status { margin: var(--space-1) 0 0; }
 .grade-invite .api-grade { margin-top: var(--space-3); }
+/* Claude Code run by the app: the main way when it can grade, above the two others (0.8 A2). */
+.auto-grade { margin-top: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--color-border); }
+.auto-grade h3 { font-size: 19px; line-height: 25px; margin: 0 0 var(--space-1); }
+.auto-grade p { max-width: 68ch; text-wrap: pretty; }
+.auto-grade .actions { margin-top: var(--space-2); }
+.auto-grade-progress progress { display: block; width: 100%; max-width: 480px; height: 10px; margin-top: var(--space-2); accent-color: var(--color-primary); }
 section.card > p, .setup-step p, .grade-way p { max-width: 68ch; text-wrap: pretty; }
 .add-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 0 var(--space-5); align-items: start; }
 @media (max-width: 860px) { .add-grid { grid-template-columns: 1fr; } }

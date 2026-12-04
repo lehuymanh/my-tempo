@@ -45,8 +45,9 @@ class LiveServer:
 
         self.config = config
         self.url = f"http://127.0.0.1:{config.server.port}"
+        self.app = create_app(config)
         uv_config = uvicorn.Config(
-            create_app(config), host="127.0.0.1", port=config.server.port, log_level="warning"
+            self.app, host="127.0.0.1", port=config.server.port, log_level="warning"
         )
         self.server = uvicorn.Server(uv_config)
         self.thread = threading.Thread(target=self.server.run, daemon=True)

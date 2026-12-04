@@ -19,6 +19,7 @@ from toeic_grader.exams.importer import ImportJobs, YdlFactory, clean_incoming
 from toeic_grader.exams.manage import purge_trash
 from toeic_grader.exams.split_exam import SplitJobs
 from toeic_grader.grading.api_grader import ApiGrader
+from toeic_grader.grading.claude_code import ClaudeCodeGrader
 from toeic_grader.pipeline.evidence import Transcriber
 from toeic_grader.pipeline.runner import AnalysisQueue, Analyzer
 from toeic_grader.sessions import SessionStore
@@ -78,6 +79,7 @@ def create_app(
         log.warning("could not empty the exam trash: %s", type(exc).__name__)
     app.state.splits = SplitJobs()
     app.state.api_grader = ApiGrader(config)
+    app.state.claude_code = ClaudeCodeGrader(config, config_file)
     # Whisper comes from the analysis worker's engine, loaded on first use.
     app.state.auto_split = AutoSplitter(
         app.state.splits,

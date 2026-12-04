@@ -26,6 +26,7 @@ from toeic_grader.exams.timings import as_public_dict
 from toeic_grader.exams.writing import WritingPack
 from toeic_grader.grading import api_grader
 from toeic_grader.grading.api_grader import ApiGrader, ApiGradingError
+from toeic_grader.grading.claude_code import ClaudeCodeError, ClaudeCodeGrader
 from toeic_grader.launcher import APP_ID
 from toeic_grader.paths import (
     CONFIG_FILE_ENV,
@@ -1249,3 +1250,50 @@ def claude_api_job(request: Request, job_id: str) -> dict[str, Any]:
     if job is None:
         raise HTTPException(404, "Không thấy lượt chấm này (app vừa khởi động lại?)")
     return job
+
+
+# --- grading through the learner's Claude Code (docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md A3) ---------
+
+
+def _claude_code(request: Request) -> ClaudeCodeGrader:
+    grader: ClaudeCodeGrader = request.app.state.claude_code
+    return grader
+
+
+class CodeGradeBody(BaseModel):
+    kind: Literal["writing", "speaking"]
+    session_id: str
+
+
+@router.get("/claude-code")
+def claude_code_status(request: Request) -> dict[str, Any]:
+    """Installed, version, logged in with a Claude plan, and what to fix; never the account."""
+    return _claude_code(request).status()
+
+
+@router.post("/claude-code/grade")
+def claude_code_grade(request: Request, body: CodeGradeBody) -> dict[str, Any]:
+    """Start `claude -p` on the whole session; poll the job."""
+    grader = _claude_code(request)
+    try:
+        job_id = grader.submit(body.kind, body.session_id)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy bài") from exc
+    except ClaudeCodeError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    job = grader.get(job_id)
+    assert job is not None
+    return job
+
+
+@router.get("/claude-code/jobs/{job_id}")
+def claude_code_job(request: Request, job_id: str) -> dict[str, Any]:
+    job = _claude_code(request).get(job_id)
+    if job is None:
+        raise HTTPException(404, "Không thấy lượt chấm này (app vừa khởi động lại?)")
+    return job
+
+
+@router.post("/claude-code/jobs/{job_id}/stop")
+def claude_code_stop(request: Request, job_id: str) -> dict[str, bool]:
+    return {"stopped": _claude_code(request).stop(job_id)}

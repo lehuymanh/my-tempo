@@ -44,12 +44,16 @@ export async function copyText(text, done = "Đã chép.") {
   }
 }
 
-/** The two ways to grade, side by side: paste a message into Claude (the learner's plan) or the
- *  paid API (`viaApi` from apiGrade). `sent` says what leaves the machine (SPEC 14.2). */
-export function gradeWays(title, text, sent, viaApi) {
+/** The ways to grade: Claude Code run by the app (`auto` from autoGrade) on top, then paste a
+ *  message into Claude (the learner's plan) or the paid API (`viaApi` from apiGrade), side by side.
+ *  `sent` says what leaves the machine (SPEC 14.2). Once Claude Code can grade, its button is the
+ *  page's one main action and the copy button steps down. */
+export function gradeWays(title, text, sent, viaApi, auto) {
   const ask = askBlock(text);
+  auto.ready.then((ok) => { if (ok) ask.button.classList.remove("primary"); });
   return el("div", { class: "grade-invite" },
     el("h2", { class: "grade-invite-title" }, title),
+    auto.node,
     el("div", { class: "grade-ways" },
       el("div", { class: "grade-way" },
         el("h3", {}, "Claude Desktop hoặc Claude Code"),
