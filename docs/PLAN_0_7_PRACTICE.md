@@ -1,6 +1,8 @@
 # Kế hoạch 0.7.0: luyện câu lẻ, luyện nối nhiều đề, cân lại giao diện
 
-Trạng thái: đã duyệt theo đề xuất (05/12/2026). P1 xong (bài làm chứa đúng các câu đã chọn; chấm và MCP theo câu của bài; bài luyện không có khoảng 0–200). Chờ duyệt P2.
+Trạng thái: đã duyệt theo đề xuất (05/12/2026). P1–P5 xong (05/12/2026). Lệch so với kế hoạch: lối tắt "Luyện câu này" nằm ở trang Chọn câu luyện
+("Luyện ngay" cạnh mỗi câu) thay vì trong "Xem 11 câu" ở trang chủ; Cài đặt giữ khung 960 px như thanh
+đầu trang, cho chữ phủ hết thẻ.
 
 Yêu cầu: "Giao diện chưa cân đối, ngoài ra tôi muốn cho phép luyện một câu riêng biệt trong 1 đề, cần linh
 hoạt phần này hoặc cho phép luyện nhiều cụm câu nhiều đề liên tiếp, tinh chỉnh và hoàn thiện giao diện,

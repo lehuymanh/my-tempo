@@ -1,8 +1,19 @@
 # Changelog
 
-## Chưa phát hành
+## 0.7.0 – Luyện câu lẻ, luyện nối nhiều đề, giao diện mới (05/12/2026)
 
 ### Thêm
+- **Luyện câu** (docs/PLAN_0_7_PRACTICE.md): trang mới (mục "Luyện câu" trên thanh điều hướng, nút
+  "Luyện câu" ở mỗi đề) để chọn một câu, một phần hay nhiều câu ở nhiều đề, sắp thứ tự rồi luyện liên tiếp;
+  mỗi câu có lối tắt "Luyện ngay".
+  - Màn thi (gói đề, video, Writing) chạy đúng các câu đã chọn, giữ màn Directions trước mỗi phần và thời
+    gian ETS từng câu. Luyện câu 6–7 hoặc 9–10 không kèm câu đầu phần vẫn có phần nghe tình huống / thời
+    gian đọc tài liệu. Writing câu 1–5 khi luyện lẻ: 1 phút 36 giây mỗi câu (8 phút cho 5 câu).
+  - Mỗi đề trong danh sách là một bài riêng; xong đề này app mở đề kế tiếp, cuối cùng là trang "Đã luyện
+    xong" có link xem lại từng bài.
+  - Bài luyện được chấm từng câu như bài đủ đề (Claude Desktop, Claude Code, Claude API) nhưng chỉ có điểm
+    từng câu và tổng điểm thô, **không quy đổi 0–200**. API nhận thêm `questions`; MCP, prompt chấm và báo
+    cáo làm theo các câu của bài thay vì cứng 11/8 câu.
 - `DESIGN.md`: quy tắc giao diện (token đo từ GOV.UK Design System, component, cách dùng) và trang
   `/styleguide.html` bày mọi component ở mọi trạng thái (docs/PLAN_TASTE_UI.md).
 - Trang **Cài đặt** làm lại (docs/PLAN_UX_MCP.md): kết nối Claude Desktop theo 4 bước có dấu xong/chưa và
@@ -14,6 +25,10 @@
 - `toeic-app config show` in các đường dẫn; `connect-claude` in thêm lệnh cho Claude Code.
 
 ### Thay đổi
+- Cân lại giao diện ở màn PC và laptop: hai ô đầu trang chủ cùng khung, nút cùng đáy; nút ở danh sách đề
+  thẳng cột (Làm bài · Luyện câu · Xem & sửa đề · ⋯); trang chủ chỉ hiện 3 bài gần nhất (có "Xem tất cả");
+  hai khung "Thêm đề mới" cùng thứ tự và cao bằng nhau; Cài đặt cho chữ phủ hết khung, đường dẫn chỉ xuống
+  dòng sau dấu `\`; hai cách chấm ở trang Xem lại thẳng hàng.
 - Giao diện mới theo GOV.UK Design System cho mọi trang trừ màn thi: thanh đầu trang xanh và
   điều hướng gạch dưới trang đang mở, chữ 19 px, góc vuông, nút xanh lá có vệt đáy, focus nền vàng, khối
   điểm và lời mời chấm kiểu inset, dòng câu kiểu summary list, mục mở rộng là liên kết có tam giác, các bước
