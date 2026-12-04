@@ -140,13 +140,13 @@ $("#we-tabs").addEventListener("keydown", (event) => {
 
 function renderSources(src) {
   const blocks = src.blocks || [];
-  $("#we-sources").replaceChildren(
+  $("#we-sources").replaceChildren(...[
     src.files && src.files.length ? el("p", { class: "small muted" }, `Từ: ${src.files.join(", ")}`) : null,
     ...(blocks.length ? blocks.map((b) => (b.image
       ? el("img", { class: "we-source-img", src: api.writingSourceUrl(examId, b.image), alt: b.image, loading: "lazy" })
       : el("pre", { class: "we-text", lang: "en" }, b.text)))
       : [el("p", { class: "empty" }, "Đề này không có tài liệu gốc.")]),
-  );
+  ].filter(Boolean)); // replaceChildren() would print a null as the text "null"
 }
 
 // ---- crop ----

@@ -45,7 +45,7 @@ function renderNext(exams, sessions) {
     blocks.push(el("div", { class: "next-block" },
       el("p", { class: "next-kicker" }, done.has(next.id) ? "Thi lại" : "Thi tiếp"),
       el("p", { class: "next-title" }, next.title),
-      el("div", { class: "actions" }, link(examUrl(next), "Làm bài", "button primary", "play"))));
+      el("div", { class: "actions" }, link(examUrl(next), "Làm bài", "button primary start", "chevron-right"))));
   } else {
     blocks.push(el("div", { class: "next-block" },
       el("p", { class: "next-kicker" }, "Bắt đầu"),
@@ -73,15 +73,15 @@ function examRow(e, open) {
     chip = e.ready
       ? el("span", { class: "chip ok" }, icon("circle-check", { size: 14 }), "Sẵn sàng")
       : el("span", { class: "chip warn" }, icon("circle-x", { size: 14 }), e.kind === "writing" ? "Chưa đủ 8 câu" : "Đề lỗi");
-    if (e.ready) actions.push(link(examUrl(e), "Làm bài", "button primary", "play"));
+    if (e.ready) actions.push(link(examUrl(e), "Làm bài"));
     if (e.kind === "writing") {
-      actions.push(link(`/writing-edit.html?exam=${id}`, "Xem & sửa đề", e.ready ? "button" : "button primary", "pencil"));
+      actions.push(link(`/writing-edit.html?exam=${id}`, "Xem & sửa đề", e.ready ? "button" : "button primary"));
     }
   } else {
     chip = boardChip(e.counts, e.split, e.ready);
-    const edit = link(`/marker.html?exam=${id}`, "Xem & sửa đề", e.ready ? "button" : "button primary", "pencil");
+    const edit = link(`/marker.html?exam=${id}`, "Xem & sửa đề", e.ready ? "button" : "button primary");
     if (e.ready) {
-      actions.push(link(examUrl(e), "Làm bài", "button primary", "play"), edit);
+      actions.push(link(examUrl(e), "Làm bài"), edit);
     } else {
       actions.push(edit);
     }

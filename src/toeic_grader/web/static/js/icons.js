@@ -59,7 +59,7 @@ export function icon(name, { size = 20, label = null, className = "" } = {}) {
 export function hydrateIcons(root = document) {
   for (const slot of root.querySelectorAll("i[data-icon]")) {
     const size = Number(slot.dataset.size) || 20;
-    slot.replaceWith(icon(slot.dataset.icon, { size, label: slot.getAttribute("aria-label") }));
+    slot.replaceWith(icon(slot.dataset.icon, { size, label: slot.getAttribute("aria-label"), className: slot.className }));
   }
 }
 

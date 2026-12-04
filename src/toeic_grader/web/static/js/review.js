@@ -148,7 +148,7 @@ function scoreBlock(session) {
       el("span", { class: "muted" }, l1 === l2 ? `cấp ${l1} ETS` : `cấp ${l1}–${l2} ETS`),
       el("span", { class: "muted num small" }, `tổng thô ${sc.raw_total}/${sc.raw_max}`)),
     el("p", { class: "small warn" }, sc.label),
-    top.length ? el("div", { class: "priorities" }, el("h3", {}, "3 việc nên luyện nhất"),
+    top.length ? el("div", { class: "priorities" }, el("h2", {}, "3 việc nên luyện nhất"),
       el("ol", {}, ...top.map((p) => el("li", {}, p)))) : null,
     s.overall_strengths.length ? el("details", {}, el("summary", {}, "Điểm mạnh"),
       el("ul", {}, ...s.overall_strengths.map((p) => el("li", {}, p)))) : null,

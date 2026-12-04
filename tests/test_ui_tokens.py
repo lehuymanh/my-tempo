@@ -63,6 +63,18 @@ TEXT_PAIRS = [
     ("color-on-exam-bar", "color-exam-bar"),
     ("color-on-exam-surround", "color-exam-surround"),  # "Thoát" and the mic pill around the frame
     ("color-on-primary", "color-text"),  # exam clock label
+    # GOV.UK-based tokens (DESIGN.md)
+    ("color-link", "color-surface"),
+    ("color-link", "color-bg"),
+    ("color-link-hover", "color-surface"),
+    ("color-on-brand", "color-brand"),
+    ("color-on-focus", "color-focus"),
+    ("color-info", "color-info-soft"),  # blue tag
+    ("color-text", "color-surface-pressed"),  # grey tag, secondary button hover
+    ("color-on-primary", "color-primary-shadow"),
+    # what exam screens keep (body.exam-page restores these)
+    ("exam-color-text-muted", "exam-color-surface-muted"),
+    ("color-on-primary", "exam-color-danger-fill"),
 ]
 
 

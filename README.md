@@ -19,6 +19,7 @@
 | 5 | Tùy chọn: bộ cài Windows | xong bộ cài và smoke test trên máy bạn; chờ bạn thử trên một máy khác |
 | 5-PA | Phát âm theo âm (model âm vị chạy trên máy) | PA0–PA4 xong: có trong phân tích, evidence gửi Claude và trang Xem lại; PA5 (hiệu chỉnh bằng bộ câu người Việt) chờ dữ liệu |
 | 5 | Tùy chọn còn lại (MCP App, hiệu chỉnh bằng điểm thật) | chưa làm |
+| UI | Giao diện theo GOV.UK Design System ([docs/PLAN_TASTE_UI.md](docs/PLAN_TASTE_UI.md)) | T0–T9 xong: mọi trang trừ màn thi; quy tắc trong [DESIGN.md](DESIGN.md), thư viện component ở `/styleguide.html` |
 | W | Luyện và chấm TOEIC Writing ([docs/PLAN_WRITING.md](docs/PLAN_WRITING.md)) | W0–W7 xong phần code và test: gói đề, màn thi, trang xem lại, chấm qua MCP và qua API, thêm đề từ Word, PDF, ảnh và video YouTube; chờ bạn thử chấm bằng API key thật và thêm đề từ một video thật |
 
 ## Cài bằng bộ cài Windows (cho người dùng)
@@ -647,6 +648,11 @@ uv run python scripts/make_sample_assets.py   # vẽ lại ảnh đề mẫu (c�
 uv run python scripts/build_mcpb.py   # đóng gói dist/toeic-speaking.mcpb (cần Node.js)
 uv run python scripts/build_windows.py   # dựng bộ cài Windows (cần Inno Setup 6), xem mục bộ cài
 ```
+
+**Giao diện:** theo [DESIGN.md](DESIGN.md) (token, component, tham chiếu GOV.UK). Mở `/styleguide.html` khi app
+đang chạy để xem mọi component ở mọi trạng thái; thêm component mới vào cả hai nơi. Màn thi
+(`exam.html`, `video-exam.html`, `writing-exam.html`) giữ giao diện giống đề ETS, không theo DESIGN.md.
+`tests/test_ui_tokens.py` kiểm độ tương phản và chặn mã màu nằm ngoài `:root`.
 
 **Đo thử model phát âm (Giai đoạn 5-PA, bước PA0; chỉ dùng khi phát triển, không có trong bản cài):**
 

@@ -43,7 +43,7 @@ function scoreBlock() {
       el("span", { class: "num big" }, `${lo}–${hi}`),
       el("span", { class: "muted num small" }, `tổng thô ${sc.raw_total}/${sc.raw_max}`)),
     el("p", { class: "small warn" }, sc.label),
-    s.top_priorities.length ? el("div", { class: "priorities" }, el("h3", {}, "3 việc nên luyện nhất"),
+    s.top_priorities.length ? el("div", { class: "priorities" }, el("h2", {}, "3 việc nên luyện nhất"),
       el("ol", {}, s.top_priorities.slice(0, 3).map((p) => el("li", {}, p)))) : null,
     list("Điểm mạnh", s.overall_strengths),
     list("Kế hoạch 7 ngày", s.study_plan_7_days),

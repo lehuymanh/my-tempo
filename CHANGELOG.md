@@ -3,6 +3,8 @@
 ## Chưa phát hành
 
 ### Thêm
+- `DESIGN.md`: quy tắc giao diện (token đo từ GOV.UK Design System, component, cách dùng) và trang
+  `/styleguide.html` bày mọi component ở mọi trạng thái (docs/PLAN_TASTE_UI.md).
 - Trang **Cài đặt** làm lại (docs/PLAN_UX_MCP.md): kết nối Claude Desktop theo 4 bước có dấu xong/chưa và
   giờ Claude gọi app gần nhất; lệnh `claude mcp add` điền sẵn cho Claude Code; bảng "Dữ liệu và cấu hình
   nằm ở đâu" (thư mục dữ liệu, đề, CSDL, mô hình, `config.toml`, cấu hình Claude Desktop, API key trong
@@ -12,6 +14,11 @@
 - `toeic-app config show` in các đường dẫn; `connect-claude` in thêm lệnh cho Claude Code.
 
 ### Thay đổi
+- Giao diện mới theo GOV.UK Design System cho mọi trang trừ màn thi: thanh đầu trang xanh và
+  điều hướng gạch dưới trang đang mở, chữ 19 px, góc vuông, nút xanh lá có vệt đáy, focus nền vàng, khối
+  điểm và lời mời chấm kiểu inset, dòng câu kiểu summary list, mục mở rộng là liên kết có tam giác, các bước
+  có dấu tròn nối vạch dọc, tab câu Writing kiểu tab GOV.UK. Màn thi không đổi. Ảnh trước/sau:
+  docs/design/shots/.
 - Lời nhắn chép sang Claude (chấm Speaking, chấm Writing, điền đề Writing) ghi rõ server, mã chính xác,
   các tool theo thứ tự và kết quả cần báo lại; dán được vào cả Claude Desktop lẫn Claude Code, xem trước
   được trước khi chép.
@@ -27,6 +34,9 @@
   Xem lại, màn Xem & sửa đề).
 
 ### Sửa lỗi
+- Xem & sửa đề Writing: mục "Tài liệu gốc" không còn hiện chữ "null" khi đề không có tên file; ô
+  "Từ thứ hai" không còn tràn khỏi khung.
+- Thử độ ổn định ghi âm: bảng kết quả cuộn ngang trên điện thoại thay vì tràn khỏi khung.
 - Thêm đề từ Word: phần đầu email nằm trong bảng (nhãn một cột, giá trị một cột) không còn lọt vào nội dung
   email; Subject và Sent được nhận đúng.
 
