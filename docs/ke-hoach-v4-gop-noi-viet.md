@@ -23,7 +23,8 @@ lỗi. Tắt máy chủ: đóng stdin, quá 8 giây thì giết. Máy chủ Nh�
 - AGENTS.md có Nói & Viết (vẫn ≤ 110 dòng); quy trình agent `docs/agent/noi-viet.md`.
 - CI `.github/workflows/kiem-tra.yml`: PR vào `main` và chạy tay, máy Windows, Python qua uv.
 - Bản sao eval không chép `engine/` (7,6 GB gồm `.venv`, `build`, `dist`), `du-lieu/`, `dist/`.
-Chờ duyệt G5.
+- Đã merge vào `main` (PR #2, #3); CI lần đầu qua: Nhịp 715/729, engine 422 (phần còn lại bỏ qua có lý do).
+**G5: kế hoạch chi tiết ở [mục 10](#10-g5-chi-tiết-trang-nói--viết-trong-nhịp), chờ duyệt.**
 
 Lệch so với kế hoạch ở G3:
 - Đường trạng thái là `/api/sw-status` (không phải `/api/sw/status`) để không lẫn với API của bộ máy.
@@ -218,3 +219,123 @@ Trong G1–G6, giao diện cũ của Grader vẫn chạy được để không m
 - **Giấy phép:** chỉ phát hành trong phạm vi đã duyệt (A1) cho tới khi bạn quyết khác.
 - **Chuyển động quá tay:** gây mất tập trung (ngược `docs/khoa-hoc-hoc-tap.md:18`). Cách giảm: cài đặt Hiệu ứng ba
   mức, tôn trọng giảm chuyển động của hệ điều hành, chế độ tập trung giữ yên tĩnh.
+
+## 10. G5 chi tiết: trang Nói & Viết trong Nhịp
+
+**Mục tiêu.** Mở Nhịp bằng `Nhip.cmd` là có mục **Nói & Viết** làm được mọi việc của TOEIC Grader 0.7.1, trừ màn thi:
+- xem thư viện đề, thêm đề;
+- xem bài đã làm và xem lại từng câu;
+- chấm tự động.
+
+Màn thi, ghi âm và luyện câu ở G6.
+
+**Hiện trạng (đếm từ mã ở `main`, 2026-12-05).**
+- Giao diện cũ của Grader có 13 trang HTML và 31 tệp JS (6.598 dòng), cộng `app.css` 1.429 dòng.
+- Bộ máy có 65 route API; tất cả đã gọi được qua `/api/sw/*` từ G3.
+- Nhịp đăng ký trang qua `TA.registry.page`. Thanh điều hướng xếp theo `nav.order`: Trang chủ 10, Lịch học 20, Ôn tập 30, Từ vựng 40, Bài tập 50, Lỗi sai 60, Tiến độ 70, Gửi tài liệu 75.
+- `js/core/icons.js` chưa có biểu tượng micro.
+
+**10.1 Trang cũ đi đâu**
+
+| Trang cũ (`engine/src/toeic_grader/web/static/`) | Trong Nhịp | Phase |
+| --- | --- | --- |
+| `index.html` (`home.js`, `video-import.js`, `writing-import.js`, `menu.js`) | `#/sw`: Thư viện đề, Bài đã làm, Thêm đề | G5b, G5c |
+| `writing-edit.html` | `#/sw/writing/:id/edit` | G5b |
+| `review.html` (`review.js`, `claude-ask.js`, `claude-code-grade.js`, `claude-api.js`) | `#/sw/review/:id` | G5c, G5d |
+| `writing-review.html` | `#/sw/writing-review/:id` | G5c, G5d |
+| `settings.html` (`claude-connect.js`, …) | các mục trong trang Cài đặt của Nhịp | G5d |
+| `practice.html`, `practice-queue.js` | `#/sw/practice` | G6, cần màn thi (Q13) |
+| `exam.html`, `video-exam.html`, `writing-exam.html`, `mic-check.html`, `recorder*.js` | phòng thi Nói & Viết | G6 |
+| `marker.html` (1.056 dòng) | `#/sw/marker/:id` | G6 (Q13) |
+| `stability.html`, `styleguide.html` | bỏ (công cụ phát triển) | G9 |
+| Nhập đề từ YouTube | bỏ (Q6) | – |
+
+**10.2 Các bước.** Mỗi bước dừng lại báo cáo và chờ duyệt (Q16).
+
+*G5a: Nền móng (cỡ nhỏ đến vừa).*
+- `js/core/sw.js` → `TA.sw.api`:
+  - `get`, `post`, `put`, `del` tới `/api/sw/*`, cookie cùng nguồn, `X-Nhip: 1` cho lệnh ghi;
+  - lỗi JSON của bộ máy đổi thành câu tiếng Việt;
+  - `TA.sw.status()` đọc `/api/sw-status`;
+  - chỉ bật khi trang có `meta nhip-server`, như `js/core/remote.js`.
+- `js/domain/sw.js`, hàm thuần, test được: khoảng điểm 0–200 và cấp ETS; trạng thái bài làm (đang phân tích, chờ chấm, đã chấm); gom bài theo ngày; tên dạng câu.
+- `js/features/sw.js`: trang `#/sw` "Nói & Viết" (nav `order: 55`, sau Bài tập; Q14) và lệnh trong bảng Ctrl K. Thẻ trạng thái bộ máy theo từng trường hợp:
+  - đang khởi động: tự hỏi lại mỗi 2 giây, tối đa 2 phút;
+  - lỗi: thông điệp lỗi kèm "mở lại Nhịp";
+  - chưa cài: `cd engine; uv sync`;
+  - mở bằng `file://`: "Mở bằng Nhip.cmd để dùng Nói & Viết" (Q5).
+- Thêm biểu tượng micro vào `js/core/icons.js`.
+- `css/sw.css` chỉ dùng token.
+- `index.html`: thêm thẻ script đúng tầng; thêm tệp core và domain vào `FILES` của `tools/test.mjs`.
+- Kiểm tra:
+  - `tools/tests/sw.test.mjs`: client dựng đúng URL và header, xử lý 503/401; các hàm định dạng.
+  - `ui-polish` tự quét `css/sw.css`.
+  - Xem trang ở 1366 và 1920 px, sáng và tối, cả khi bộ máy chạy lẫn khi bộ máy tắt.
+
+*G5b: Thư viện đề và thêm đề (cỡ lớn).*
+- Thư viện: đề Speaking (gói ảnh và âm thanh, video) và đề Writing lấy từ `GET /exams`.
+  - Thẻ đề có tên, loại, đủ 11 hay 8 câu chưa, nguồn.
+  - Lọc theo loại, tìm theo tên; danh sách dài dùng `content-visibility`.
+- Thao tác: đổi tên, xoá vào thùng rác và khôi phục, xuất gói (`/exam/export`), tách đề từ video (`/exam/split`, có tiến độ).
+- Thêm đề:
+  - Tải video lên (`POST /videos/upload`, theo luồng qua máy chủ Nhịp, có thanh tiến độ và nút huỷ); bộ máy tự đánh mốc nếu video có tiếng bíp.
+  - Đề Writing từ Word, PDF hoặc ảnh (`POST /writing/import`), rồi màn sửa đề Writing (`/writing/draft`, `/writing/source`, ảnh).
+  - Không có YouTube.
+- Đề video thiếu mốc: hiện cách nhờ Claude đánh mốc (prompt MCP `mark_video_exam`) cho tới khi màn đánh mốc sang Nhịp ở G6.
+- Kiểm tra: bộ e2e Playwright đầu tiên trên trang Nhịp. Fixture mới chạy `node tools/server.mjs --data <thư-mục-tạm>` với bộ máy thật trong `engine/.venv`. Kịch bản: tải một video tự sinh (`engine/tests/video_gen.py`) và một đề Writing mẫu, thấy hai đề trong thư viện, rồi đổi tên, xoá, khôi phục.
+
+*G5c: Bài đã làm và xem lại (cỡ lớn).*
+- Danh sách bài làm Speaking và Writing (`GET /sessions`, `GET /writing/sessions`): ngày, đề, phần đã làm, trạng thái, khoảng điểm. Xoá thì hỏi xác nhận.
+- Xem lại Speaking, theo từng câu:
+  - nghe lại bản ghi (`/sessions/{id}/audio/{q}`, tua được qua máy chủ);
+  - đề (ảnh, chữ), lời nhận dạng, số đo (tốc độ, ngắt nghỉ, phát âm);
+  - phản hồi âm vị: đánh dấu "đúng rồi" hoặc hoàn tác (`/phone-feedback`);
+  - điểm và nhận xét từng câu; tổng kết, khoảng điểm, cấp ETS;
+  - nút phân tích lại (`/analyze`).
+- Xem lại Writing: câu hỏi, bài viết, số từ, điểm, nhận xét, tổng kết.
+- Kiểm tra: e2e mở bài làm mẫu (dựng sẵn trong thư mục dữ liệu tạm bằng helper của `engine/tests/`); test domain cho cách hiện điểm.
+
+*G5d: Chấm và cài đặt (cỡ vừa).*
+- Khối "Chấm tự động (Claude Code)" ở hai trang xem lại:
+  - trạng thái Claude Code, nói rõ gửi đi những gì (không gửi bản ghi âm);
+  - bắt đầu, tiến độ "Đã chấm 4/11 câu", nút dừng;
+  - chưa dùng được thì chỉ còn một dòng hướng dẫn, cùng cách "Chép lời nhắn" như cũ.
+- Chấm qua Claude API (trả phí) chỉ hiện khi bật trong Cài đặt (Q7).
+- Trang Cài đặt của Nhịp (Q15):
+  - mục "Trợ lý AI" sẵn có thêm phần kết nối `toeic-speaking` với Claude Desktop, cạnh `nhip`;
+  - mục mới "Nói & Viết": nơi lưu dữ liệu, mở thư mục, khoá Claude API (ẩn mặc định; khoá lưu như hiện nay, không bao giờ ở dạng chữ thường);
+  - phần thu âm sang G6.
+- Kiểm tra: e2e chấm tự động trọn vòng từ trang Nhịp với `claude` giả (`engine/tests/fake_claude.py`); test bảo đảm không lộ khoá.
+
+*Cuối G5.*
+- Cập nhật `huong-dan.html` (hướng dẫn người học), bản đồ trong AGENTS.md (`js/features/sw*.js`), README, CHANGELOG.
+- `npm run check` đạt.
+- Ảnh chụp ở 1366 và 1920 px, sáng và tối.
+- PR kèm bảng đối chiếu từng tính năng của các trang cũ, để không sót.
+
+**10.3 Không làm ở G5.**
+- Màn thi, ghi âm, luyện câu, đánh mốc video: G6.
+- Trang chủ và Tiến độ: G7.
+- Hiệu ứng: G8. G5 chỉ dựng sẵn class để G8 gắn vào.
+- Gỡ giao diện cũ: G9.
+
+**10.4 Rủi ro.**
+- Viết lại khoảng 3.000 dòng JS cũ dễ sót tính năng. Cách giảm: bảng đối chiếu ở cuối G5; giao diện cũ vẫn chạy được cho tới G9.
+- Video lớn đi qua proxy trong một yêu cầu, không chia khúc. Với máy cục bộ là đủ; nếu chậm, G6 chuyển sang giao thức tải chia khúc của Nhịp.
+- Dữ liệu thử chưa thật (Q12).
+
+**10.5 Cần bạn quyết (G5)**
+
+| # | Câu hỏi | Đề xuất |
+| --- | --- | --- |
+| Q12 | Dữ liệu để thử G5 | **Dữ liệu giả tự sinh** cho mọi test. Chỉ khi bạn cho phép mới xem thêm một lần bằng bản sao dữ liệu TOEIC Grader cũ (`%LOCALAPPDATA%\toeic-grader`) chép vào `.tmp/` |
+| Q13 | Luyện câu và màn đánh mốc video chuyển sang G6 cùng màn thi? | **Có**: chúng chỉ chạy được khi Nhịp đã có màn thi |
+| Q14 | Vị trí trên thanh điều hướng | **Mục mới "Nói & Viết" sau "Bài tập"** (`order: 55`) |
+| Q15 | Cài đặt Nói & Viết để ở đâu? | **Gộp vào trang Cài đặt của Nhịp** (mục Trợ lý AI và mục Nói & Viết), không làm trang cài đặt riêng |
+| Q16 | Duyệt từng bước G5a–G5d hay cả G5 một lần? | **Từng bước**, mỗi bước dừng báo cáo |
+
+**10.6 Việc còn treo từ G1–G4** (không nằm trong G5, làm khi bạn muốn).
+- Eval với agent thật (S1, S4) sau lần sửa AGENTS.md ở G4.
+- Kiểm xem lượt chấm `claude -p` đang chạy kết thúc ra sao khi bộ máy tắt (G3).
+- Các mục harness ở mục 4 chưa làm: `tools/content.mjs sw …`, hook ruff khi sửa `engine/`, quy tắc deny cho thư mục dữ liệu của bộ máy, eval chấm Nói & Viết với `claude` giả.
+- Cấu hình Claude Desktop của bạn: nếu `toeic-speaking` còn trỏ vào `E:\TOEIC_GRADER`, đổi thành `…\engine`.
