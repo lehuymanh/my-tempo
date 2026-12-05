@@ -1,0 +1,12 @@
+{
+  "name": "dem-tu",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Đếm từ cho bài viết TOEIC Writing (repo nhỏ để chạy thử swarm).",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test",
+    "lint": "node --check src/dem-tu.js && node --check src/app.js"
+  }
+}

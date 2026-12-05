@@ -24,7 +24,8 @@ lỗi. Tắt máy chủ: đóng stdin, quá 8 giây thì giết. Máy chủ Nh�
 - CI `.github/workflows/kiem-tra.yml`: PR vào `main` và chạy tay, máy Windows, Python qua uv.
 - Bản sao eval không chép `engine/` (7,6 GB gồm `.venv`, `build`, `dist`), `du-lieu/`, `dist/`.
 - Đã merge vào `main` (PR #2, #3); CI lần đầu qua: Nhịp 715/729, engine 422 (phần còn lại bỏ qua có lý do).
-**G5: kế hoạch chi tiết ở [mục 10](#10-g5-chi-tiết-trang-nói--viết-trong-nhịp), chờ duyệt.**
+**G5: kế hoạch chi tiết ở [mục 10](#10-g5-chi-tiết-trang-nói--viết-trong-nhịp), chạy bằng swarm Antigravity theo
+[mục 11](#11-chạy-g5-bằng-swarm-antigravity); chờ duyệt.**
 
 Lệch so với kế hoạch ở G3:
 - Đường trạng thái là `/api/sw-status` (không phải `/api/sw/status`) để không lẫn với API của bộ máy.
@@ -339,3 +340,50 @@ Màn thi, ghi âm và luyện câu ở G6.
 - Kiểm xem lượt chấm `claude -p` đang chạy kết thúc ra sao khi bộ máy tắt (G3).
 - Các mục harness ở mục 4 chưa làm: `tools/content.mjs sw …`, hook ruff khi sửa `engine/`, quy tắc deny cho thư mục dữ liệu của bộ máy, eval chấm Nói & Viết với `claude` giả.
 - Cấu hình Claude Desktop của bạn: nếu `toeic-speaking` còn trỏ vào `E:\TOEIC_GRADER`, đổi thành `…\engine`.
+
+## 11. Chạy G5 bằng swarm (Antigravity)
+
+Thêm ngày 2026-12-05: phiên sau dùng Google Antigravity với swarm ba lớp theo PDF "Gemini 4 Neon" (17 trang) bạn gửi.
+
+**Tệp.** Spec `docs/swarm/SPEC.md`; cấu hình từng agent `.agents/agents/*.md`; quy tắc tool `docs/swarm/QUY-TAC-TOOL.md`;
+bộ nhớ chung `docs/swarm/BO-NHO.md`; prompt từng bước `docs/swarm/PROMPT-G5.md`; task mẫu `docs/swarm/thu-nghiem/`.
+
+**Ba lớp.**
+- `@coordinator` (Gemini 4 Carbon, một): chia việc, quyết, tổng hợp; không tự viết mã.
+- Năm sub-agent Gemini 4 Neon: `@code`, `@test`, `@security`, `@docs`, `@ui`.
+- `@exec-<n>` (Gemini 4 Hydrogen): lint, test hẹp, tóm tắt log; chạy lại mọi kiểm tra mà sub-agent báo đạt, nên mỗi
+  kết quả được một model khác kiểm.
+
+**Luật 6–10** (cách thực thi ở `SPEC.md` mục 3): mỗi task một chủ (`OWNS`, `MUST NOT TOUCH` trong brief); tool theo
+`QUY-TAC-TOOL.md`; bằng chứng là lệnh, mã thoát, dòng tóm tắt; mọi agent đọc cùng `AGENTS.md`, spec, bộ nhớ chung; không
+push, merge, tag: `@coordinator` tổng hợp, bạn duyệt và quyết.
+
+**Thứ tự.**
+1. Chạy thử `docs/swarm/thu-nghiem/TASK-000.md` trên repo nhỏ `E:\swarm-thu`, chấm bằng `CHAM-DIEM.md`, ghi quota đã tốn.
+2. G5a → G5b → G5c → G5d, mỗi bước một lần `/swarm`, dừng chờ duyệt (Q16).
+
+**Chia việc trong một bước.** Song song theo tệp, không theo bước nối tiếp: `@code` viết mã trong khi `@test` viết test
+từ spec; `@security`, `@ui`, `@docs` vào khi có diff; `@exec-1` kiểm cuối.
+
+| Lane | G5a | G5b | G5c | G5d |
+| --- | --- | --- | --- | --- |
+| `@code` | `js/core/sw.js`, `js/domain/sw.js`, `js/features/sw.js`, `css/sw.css`, biểu tượng | `sw-library.js`, `sw-writing-edit.js` | `sw-attempts.js`, `sw-review.js`, `sw-writing-review.js` | `sw-grade.js`, phần Nói & Viết của `settings.js` |
+| `@test` | `tools/tests/sw.test.mjs` | e2e thư viện, thêm đề | e2e xem lại | e2e chấm với `claude` giả |
+| `@security` | client `/api/sw` | tải tệp lên, dữ liệu từ bộ máy | lời nhận dạng, nhận xét, âm thanh | khoá Claude API, cờ `claude -p` |
+| `@docs` | bản đồ AGENTS.md, README | `huong-dan.html` | `huong-dan.html` | `huong-dan.html`, README, CHANGELOG |
+| `@ui` | `#/sw` | thư viện, thêm đề | bài làm, xem lại | khối chấm, Cài đặt |
+
+`index.html` và `css/sw.css` mỗi bước chỉ `@code` sửa. Muốn G5b và G5c chạy cùng lúc thì thêm `@code-2` trong working
+copy riêng (`PROMPT-G5.md`, mục cuối); cách này tốn khoảng gấp đôi token của lane mã.
+
+**Chi phí.** Swarm tốn khoảng 4–5 lần một agent đơn (PDF). Giữ thấp bằng cách:
+- brief chỉ ghi đúng tệp cần đọc;
+- báo cáo ≤ 15 dòng, vì token ra đắt gấp 5 lần token vào;
+- log dài giao `@exec` tóm tắt;
+- `npm run check` chỉ chạy một lần cuối bước; pytest engine chỉ chạy khi `engine/` đổi;
+- tối đa 2 vòng sửa mỗi lane;
+- gỡ thành viên đã xong.
+
+**Cần kiểm khi mở Antigravity.** Tên trường frontmatter và tên tool trong `.agents/agents/*.md` lấy theo PDF. Đối chiếu
+với bản Antigravity đang dùng: tên tool sai có thể làm agent treo. Model Neon, Hydrogen không ghim được trong
+frontmatter (chỉ có `inherit`, `flash`, `pro`), nên `@coordinator` ghim lúc chia việc; xem lại ở tab Members.
