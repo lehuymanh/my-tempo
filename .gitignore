@@ -1,20 +1,64 @@
-.venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-.ruff_cache/
-data/
-models/
-*.wav
-config.toml
-# Large local media and archives (exam videos, project zips): never commit
+# Tài liệu lớp là của riêng người học: không đưa vào git, để kho có thể sao lưu
+# hay chia sẻ mã mà không lộ đề, đáp án, tệp của giáo viên (AGENTS.md: không đăng tài liệu lớp).
+# Giữ README của từng thư mục. Muốn lưu lịch sử cả nội dung lớp trong một kho RIÊNG TƯ,
+# xoá các dòng tương ứng dưới đây.
+content/sessions/*
+!content/sessions/README.md
+content/_inbox/*
+!content/_inbox/README.md
+tai-lieu/*
+!tai-lieu/README.md
+# Video chép chính tả (hàng trăm MB đến GB): không bao giờ vào git, kể cả khi xoá dòng tai-lieu/* để lưu tài liệu lớp trong kho riêng
+tai-lieu/**/video/
+
+# Sinh từ content/sessions bằng `npm run build` (chứa nội dung lớp)
+data/content.js
+
+# Thư mục tạm của agent (xoá bằng `node tools/content.mjs clean`)
+.tmp/
+
+# Bộ vàng phiên âm riêng của người học (gõ từ từ điển in, chỉ để kiểm thử: tools/tests/ipa-gold.test.mjs)
+tools/tests/fixtures/*.private.json
+
+# Cài đặt riêng của từng máy
+.claude/settings.local.json
+# .claude/: chỉ giữ phần harness dùng chung (quyền, hook, cấu hình xem trước, skill /them-bai-hoc);
+# bộ đếm autoharness và skill riêng do máy học không vào git (kế hoạch v4, G4)
+.claude/*
+!.claude/settings.json
+!.claude/launch.json
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/them-bai-hoc/
+.claude/skills/them-bai-hoc/.*
+
+# Tệp của hệ điều hành và Office
+Thumbs.db
+desktop.ini
+.DS_Store
+~$*
+*.tmp
+node_modules/
+
+# Dữ liệu học của máy chủ cục bộ (SQLite, tệp đính kèm, sao lưu, mã thông báo): riêng của người học
+du-lieu/
+
+# Gói Windows do `npm run package` tạo ra
+dist/
+
+# Biến môi trường, khoá bí mật (không bao giờ đưa vào git)
+.env
+.env.*
+!.env.example
+*.log
+
+# Worktree của agent Claude Code (tạo tự động khi chia việc song song)
+.claude/worktrees/
+
+# Bộ máy Nói & Viết (engine/, Python): mẫu bỏ qua riêng ở engine/.gitignore.
+# Video thi, bản ghi màn hình, gói zip để ở gốc khi làm việc: không đưa vào git.
 *.mp4
 *.webm
 *.zip
-# Claude Code per-machine state
-.claude/autoharness/
-.claude/settings.local.json
-# MCP bundle build output (scripts/build_mcpb.py)
-build/
-dist/
-scripts/installer/vc_redist.x64.exe
+# Trạng thái công cụ thiết kế cũ (đã ngừng dùng, ADR-006 / kế hoạch v4 mục 5.3)
+.impeccable/

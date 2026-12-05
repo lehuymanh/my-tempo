@@ -1,0 +1,23 @@
+{{-eng-}}
+{{-pron-}}
+* IPA: {{IPA|/ˈrɛk.ɔːd/}}
+
+{{-noun-}}
+'''record''' {{IPA|/ˈrɛk.ɔːd/}}
+# [[hồ sơ|Hồ sơ]], [[biên bản]].
+#: ''to keep a record of'' — ghi lại
+# [[đĩa hát|Đĩa hát]].
+# [[kỷ lục|Kỷ lục]].
+# Một nghĩa thứ tư không lấy.
+
+{{-verb-}}
+'''record''' {{IPA|/rɪˈkɔːd/}}
+# [[ghi|Ghi]], [[ghi chép]].
+# [[thu âm|Thu]], [[ghi âm]].
+
+{{-ref-}}
+* {{R:FVDP}}
+
+{{-fra-}}
+{{-noun-}}
+# bản ghi (tiếng Pháp, không lấy)

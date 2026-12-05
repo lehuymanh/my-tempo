@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+data/
+models/
+*.wav
+config.toml
+# Large local media and archives (exam videos, project zips): never commit
+*.mp4
+*.webm
+*.zip
+# Claude Code per-machine state
+.claude/autoharness/
+.claude/settings.local.json
+# MCP bundle build output (scripts/build_mcpb.py)
+build/
+dist/
+scripts/installer/vc_redist.x64.exe

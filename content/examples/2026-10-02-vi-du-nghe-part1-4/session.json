@@ -1,0 +1,68 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-10-02",
+  "time": "19:00",
+  "title": "Part 1–4: Nghe tranh, hỏi đáp và hội thoại",
+  "parts": [1, 2, 3, 4],
+  "goal": "Đọc trước câu hỏi Part 3 trong 10 giây; làm đúng ≥ 4/5 câu nghe mẫu.",
+  "source": "VÍ DỤ MẪU: câu hỏi tự soạn (không phải đề ETS), âm thanh là tệp im lặng. Buổi thật để tệp trong tai-lieu/<id>/ (lệnh attach).",
+  "resources": [
+    { "label": "Âm thanh hội thoại 1 (tệp gốc)", "url": "content/examples/2026-10-02-vi-du-nghe-part1-4/media/p3-hoi-thoai-1.wav" }
+  ],
+  "vocab": [
+    { "word": "catering", "meaning": "dịch vụ cung cấp đồ ăn (cho sự kiện)", "pos": "n", "example": "Did you get a chance to look at the catering quotes for the client dinner?", "collocations": "catering company · catering service" },
+    { "word": "quote", "meaning": "bảng báo giá", "pos": "n", "example": "The quote from Harbor Kitchen is the lowest.", "note": "Động từ quote = báo giá" }
+  ],
+  "exercises": [
+    {
+      "id": "nghe-part1-3",
+      "title": "Nghe Part 1–3 (5 câu mẫu)",
+      "kind": "class",
+      "scope": "L",
+      "instructions": "Nghe mỗi đoạn **một lần**, chọn đáp án rồi bấm Kiểm tra. Lời thoại chỉ hiện sau khi kiểm tra.",
+      "passages": [
+        { "id": "hoi-thoai-1", "title": "Hội thoại 1 (câu 32–34)", "audio": "content/examples/2026-10-02-vi-du-nghe-part1-4/media/p3-hoi-thoai-1.wav" }
+      ],
+      "questions": [
+        {
+          "id": "q1", "no": 1, "part": "1",
+          "image": "content/examples/2026-10-02-vi-du-nghe-part1-4/media/p1-q1.png",
+          "audio": "content/examples/2026-10-02-vi-du-nghe-part1-4/media/p1-q1.wav",
+          "choices": 4, "answer": "C", "answerSource": "tai-lieu", "errorType": "listening",
+          "explain": "Tranh: một người đàn ông đang tưới các chậu cây. (A) *planting* và (B) *carrying* sai hành động; (D) không có cây chổi trong tranh.",
+          "transcript": "(A) The man is planting a tree.\n(B) The man is carrying some pots.\n(C) The man is watering some plants.\n(D) The man is sweeping the floor."
+        },
+        {
+          "id": "q2", "no": 7, "part": "2",
+          "audio": "content/examples/2026-10-02-vi-du-nghe-part1-4/media/p2-q7.wav",
+          "choices": 3, "answer": null, "errorType": "listening",
+          "transcript": "When will the new printer be delivered?\n(A) On the second floor.\n(B) Sometime next week, I think.\n(C) Yes, it prints in color."
+        },
+        {
+          "id": "q3", "no": 32, "part": "3", "passage": "hoi-thoai-1",
+          "prompt": "What are the speakers mainly discussing?",
+          "options": ["Hiring new staff", "Choosing a catering company", "Planning a weekend trip", "Reviewing a client contract"],
+          "answer": "B", "answerSource": "tai-lieu", "errorType": "listening",
+          "explain": "Cả đoạn nói về hai báo giá (*catering quotes*) và chốt chọn **Green Table** → chọn công ty cung cấp đồ ăn.",
+          "transcript": "**W:** Hi, Daniel. Did you get a chance to look at the catering quotes for the client dinner?\n**M:** I did. The quote from Harbor Kitchen is the lowest, but they can't deliver before six o'clock.\n**W:** That's too late. The guests arrive at five thirty. What about the other company?\n**M:** Green Table can come at five, but they charge extra for weekend orders.\n**W:** The dinner is important, so let's go with Green Table. Could you call them this afternoon to confirm?\n**M:** Sure, I'll do that right after lunch."
+        },
+        {
+          "id": "q4", "no": 33, "part": "3", "passage": "hoi-thoai-1",
+          "prompt": "What problem does the man mention about Harbor Kitchen?",
+          "options": ["Its prices are too high.", "It is closed on weekends.", "It cannot deliver early enough.", "Its menu is limited."],
+          "answer": "C", "answerSource": "tai-lieu", "errorType": "listening",
+          "explain": "*they can't deliver before six o'clock* trong khi khách đến lúc 5:30 → giao không kịp. (A) ngược lại: giá của họ **thấp nhất**.",
+          "transcript": "**W:** Hi, Daniel. Did you get a chance to look at the catering quotes for the client dinner?\n**M:** I did. The quote from Harbor Kitchen is the lowest, but they can't deliver before six o'clock.\n**W:** That's too late. The guests arrive at five thirty. What about the other company?\n**M:** Green Table can come at five, but they charge extra for weekend orders.\n**W:** The dinner is important, so let's go with Green Table. Could you call them this afternoon to confirm?\n**M:** Sure, I'll do that right after lunch."
+        },
+        {
+          "id": "q5", "no": 34, "part": "3", "passage": "hoi-thoai-1",
+          "prompt": "What does the woman ask the man to do?",
+          "options": ["Book a restaurant", "Update a guest list", "Send an invoice", "Call a company"],
+          "answer": "D", "answerSource": "tai-lieu", "errorType": "listening",
+          "explain": "*Could you call them this afternoon to confirm?* (them = Green Table) → gọi cho một công ty. Câu hỏi về yêu cầu thường nằm ở lượt nói cuối.",
+          "transcript": "**W:** Hi, Daniel. Did you get a chance to look at the catering quotes for the client dinner?\n**M:** I did. The quote from Harbor Kitchen is the lowest, but they can't deliver before six o'clock.\n**W:** That's too late. The guests arrive at five thirty. What about the other company?\n**M:** Green Table can come at five, but they charge extra for weekend orders.\n**W:** The dinner is important, so let's go with Green Table. Could you call them this afternoon to confirm?\n**M:** Sure, I'll do that right after lunch."
+        }
+      ]
+    }
+  ]
+}

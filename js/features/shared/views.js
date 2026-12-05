@@ -1,0 +1,245 @@
+/**
+ * Mảnh giao diện dùng lại giữa các trang (chỉ trả về SafeHTML, không gắn sự kiện).
+ */
+(function (TA) {
+  'use strict';
+
+  const { html, raw } = TA.h;
+  const U = TA.util;
+  const T = TA.toeic;
+
+  function partChips(parts = []) {
+    return html`${parts.map((p) => {
+      const part = T.part(p);
+      return part ? html`<span class="part part--${part.sec}" title="Part ${p} · ${part.name}">P${p}</span>` : '';
+    })}`;
+  }
+
+  function scopeChip(scope) {
+    const c = T.scopeChip(scope);
+    return html`<span class="part ${c.cls}" title="${c.title || ''}">${c.text}</span>`;
+  }
+
+  function statusChip(status) {
+    const s = T.sessionStatus(status);
+    return html`<span class="chip ${s.chip}">${s.label}</span>`;
+  }
+
+  function dateBlock(iso, today = U.todayISO()) {
+    const d = U.parseISO(iso);
+    return html`<div class="date-block${iso === today ? ' date-block--today' : ''}" aria-hidden="true">
+      <div class="date-block__dow">${U.dowShort(iso)}</div>
+      <div class="date-block__day">${d.getDate()}</div>
+    </div>`;
+  }
+
+  function empty({ icon = 'inbox', title, text, actions = '', center = false }) {
+    return html`<div class="empty${center ? ' empty--center' : ''}">
+      <div class="empty__icon">${TA.icon(icon)}</div>
+      <div class="empty__title">${title}</div>
+      ${text ? html`<p class="empty__text">${text}</p>` : ''}
+      ${actions ? html`<div class="row-wrap">${actions}</div>` : ''}
+    </div>`;
+  }
+
+  function callout(text, { icon = 'bulb', tone = '' } = {}) {
+    return html`<div class="callout${tone ? ` callout--${tone}` : ''}">${TA.icon(icon)}<div>${text}</div></div>`;
+  }
+
+  function meter(value, max, { tone = '', thin = false, label = '' } = {}) {
+    const pct = max ? U.clamp((value / max) * 100, 0, 100) : 0;
+    return html`<div class="meter${tone ? ` meter--${tone}` : ''}${thin ? ' meter--thin' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}" aria-label="${label}"><span style="width:${pct.toFixed(1)}%"></span></div>`;
+  }
+
+  function encounters(n, target = TA.srs.ENCOUNTER_TARGET) {
+    const on = Math.min(n, target);
+    return html`<span class="encounters" title="Đã gặp ${n}/${target} lần">${Array.from({ length: target }, (_, i) => raw(`<i${i < on ? ' class="on"' : ''}></i>`))}<span style="margin-left:5px">${n}/${target}</span></span>`;
+  }
+
+  function nextReviewText(card, today = U.todayISO()) {
+    if (TA.srs.isNew(card)) return 'Chưa ôn';
+    const n = U.diffDays(today, card.srs.due);
+    if (n <= 0) return 'Đến hạn ôn';
+    if (n === 1) return 'Ôn ngày mai';
+    return `Ôn sau ${n} ngày`;
+  }
+
+  /**
+   * Nút nghe cho một từ: phát âm (tệp ghi âm nếu có, không thì giọng máy) và "Nghe chậm" 0,6×.
+   * Trang gắn sự kiện: ctx.on('click', '[data-action="speak"]', (e, b) => TA.ui.speakFrom(b)).
+   */
+  function speakButtons(card, { size = 'sm' } = {}) {
+    if (!TA.ui.canSpeak()) return '';
+    const sm = size === 'sm' ? ' btn--sm' : '';
+    return html`<span class="speak-group">
+      <button type="button" class="btn btn--ghost btn--icon${sm}" data-action="speak" data-id="${card.id}" aria-label="Phát âm “${card.word}”" title="Phát âm">${TA.icon('volume')}</button>
+      <button type="button" class="btn btn--ghost${sm} speak-slow" data-action="speak" data-id="${card.id}" data-slow="1" aria-label="Nghe chậm 0,6× “${card.word}”" title="Nghe chậm (0,6×)">0,6×</button>
+    </span>`;
+  }
+
+  /** Bảng họ từ (vocab.family; không có thì họ từ của khối tra từ điển): dạng từ và từ loại; từ đang học được đánh dấu. */
+  function familyTable(card) {
+    const fam = TA.vocab.familyFor(card);
+    if (!fam.length) return '';
+    const cur = U.fold(card.word);
+    return html`<table class="family" aria-label="Họ từ của ${card.word}">
+      <caption class="sr-only">Họ từ của ${card.word}</caption>
+      <tbody>${fam.map((f) => {
+        const pos = T.pos(f.pos);
+        return html`<tr${U.fold(f.word) === cur ? raw(' class="is-current"') : ''}><th scope="row" lang="en">${f.word}</th><td>${pos ? pos.full : f.pos}</td></tr>`;
+      })}</tbody>
+    </table>`;
+  }
+
+  /**
+   * Ảnh ở mặt sau thẻ: ảnh người học tự thêm (IndexedDB, hiện qua TA.media.hydrate) trước, rồi ảnh của nội dung
+   * lớp kèm ghi công. Không có ảnh thì rỗng. Ảnh chỉ hiện sau khi đã tự nhớ (mặt sau, chi tiết từ).
+   */
+  function cardImage(card) {
+    if (card.imageFile) {
+      return html`<figure class="card-img"><img data-file="${card.imageFile}" alt="Ảnh bạn thêm cho “${card.word}”" decoding="async"><figcaption>Ảnh của bạn</figcaption></figure>`;
+    }
+    const src = TA.vocab.imageOf(card);
+    if (!src) return '';
+    // Không dùng loading="lazy": trong panel cuộn, ảnh lười có thể không bao giờ tải (và không báo lỗi tệp thiếu)
+    return html`<figure class="card-img"><img data-media src="${src}" alt="Ảnh minh hoạ cho “${card.word}”" decoding="async">${card.imageCredit ? html`<figcaption>${card.imageCredit}</figcaption>` : ''}</figure>`;
+  }
+
+  /** "Khả năng nhớ bây giờ: 87%" (FSRS) cho thẻ đã ôn; thẻ mới thì rỗng. */
+  function recallText(state, card, kind = 'main', today = U.todayISO()) {
+    const r = TA.srs.recall(state, card, kind, today);
+    if (r == null) return '';
+    const pct = Math.round(r * 100);
+    return html`<span class="recall" title="Ước lượng của FSRS: xác suất bạn nhớ được thẻ này vào hôm nay">Khả năng nhớ bây giờ: <b>${pct}%</b></span>`;
+  }
+
+  /** Nhãn cho bài do trợ lý soạn thêm (exercise.origin = 'tro-ly'). */
+  function originChip(ex) {
+    return ex && ex.origin === 'tro-ly'
+      ? html`<span class="chip chip--warn" title="Bài do trợ lý AI soạn thêm (vd. luyện từ lỗi sai), không phải bài của giáo viên">${TA.icon('spark')}Trợ lý soạn</span>`
+      : '';
+  }
+
+  /** Phiên âm của thẻ; phiên âm tự lấy (Wiktionary) có gạch chấm và chú thích nguồn khi rê chuột. */
+  function ipaText(card, cls = 'word__ipa') {
+    if (!card.ipa) return '';
+    const auto = card.ipaSource === 'wiktionary';
+    return auto
+      ? html`<span class="${cls} ipa--auto" lang="en" title="Phiên âm tự lấy từ Wiktionary (CC BY-SA 4.0), không phải của giáo viên">${card.ipa}</span>`
+      : html`<span class="${cls}" lang="en">${card.ipa}</span>`;
+  }
+
+  /**
+   * Mức độ của từ (docs/ke-hoach-v3.md §A1): khối tra từ điển của thẻ (dict.level); chưa có thì lõi từ điển nếu lõi đã nạp
+   * (TA.dict). → { cefr?, gb?, tsl?, ngsl?, bsl?, nawl? } | null.
+   */
+  function levelOf(card) {
+    const d = TA.vocab.dictOf(card);
+    if (d && d.level) return d.level;
+    return TA.dict && TA.dict.isLoaded() && card && card.word ? TA.dict.levelOf(card.word) : null;
+  }
+
+  /** Chữ ngắn của nhãn mức độ: "B1", "B1 · TSL #412", hoặc "#1090" (hạng Google Books) khi không có CEFR, TSL. */
+  function levelText(level) {
+    if (!level) return '';
+    const parts = [level.cefr || '', level.tsl ? `TSL #${level.tsl}` : ''].filter(Boolean);
+    if (!parts.length && level.gb) parts.push(`#${level.gb}`);
+    return parts.join(' · ');
+  }
+
+  /** Lời giải thích đầy đủ của nhãn mức độ (title). */
+  function levelTitle(level) {
+    if (!level) return '';
+    return [
+      level.cefr && `Mức CEFR ${level.cefr} (CEFR-J, Octanove)`,
+      level.tsl && `hạng ${level.tsl} trong TOEIC Service List`,
+      level.bsl && `hạng ${level.bsl} trong Business Service List`,
+      level.ngsl && `hạng ${level.ngsl} trong New General Service List`,
+      level.nawl && `hạng ${level.nawl} trong New Academic Word List`,
+      level.gb && `hạng tần suất ${level.gb} trong tiếng Anh viết (Google Books)`,
+    ].filter(Boolean).join(' · ');
+  }
+
+  /** Nhãn mức độ nhỏ trên thẻ từ (sổ từ vựng, tab Từ vựng của buổi học); không có mức độ thì rỗng. */
+  function levelChip(card) {
+    const level = levelOf(card);
+    const t = levelText(level);
+    return t ? html`<span class="chip chip--outline level-chip" title="${levelTitle(level)}"><span class="sr-only">Mức độ: </span>${t}</span>` : '';
+  }
+
+  function wordCard(card, { actions = true, today = U.todayISO() } = {}) {
+    const st = TA.srs.status(card);
+    const pos = T.pos(card.pos);
+    return html`<article class="word" data-word="${card.id}" data-speak-scope>
+      <div class="word__head">
+        <span class="word__term" lang="en">${card.word}</span>
+        ${ipaText(card)}
+        ${pos ? html`<span class="word__pos" title="${pos.full}">${pos.label}</span>` : ''}
+      </div>
+      <div class="word__meaning">${card.meaning || html`<span class="muted">Chưa có nghĩa</span>`}</div>
+      ${card.example ? html`<div class="word__example" lang="en">${TA.vocab.highlight(card.example, card.word)}</div>` : ''}
+      ${card.collocations ? html`<div class="xs muted"><span>Cụm từ:</span> <span lang="en">${card.collocations}</span></div>` : ''}
+      <div class="word__foot">
+        <span class="chip ${st.chip}">${st.label}</span>
+        ${levelChip(card)}
+        ${encounters(TA.srs.encounters(card))}
+        <span>${nextReviewText(card, today)}</span>
+        ${(card.tags || []).includes('lỗi sai') ? html`<span class="chip chip--warn">${TA.icon('flag')}Lỗi sai</span>` : ''}
+        <span class="speak-note" data-speak-note hidden></span>
+      </div>
+      ${actions ? html`<div class="word__actions">
+        ${speakButtons(card)}
+        <button type="button" class="btn btn--ghost btn--icon btn--sm" data-action="edit-word" data-id="${card.id}" aria-label="Chi tiết và sửa “${card.word}”" title="Chi tiết, sửa">${TA.icon('pen')}</button>
+      </div>` : ''}
+    </article>`;
+  }
+
+  function scoreText(ex) {
+    if (ex.kind === 'mock' && (ex.listening != null || ex.reading != null)) {
+      const total = TA.exercises.mockTotal(ex);
+      // Chỉ có một phần (L hoặc R): không có tổng 10–990, hiện điểm phần đó
+      if (total == null) return html`<b class="num">${ex.listening ?? ex.reading}</b> <span class="muted xs">${ex.listening != null ? 'chỉ Listening' : 'chỉ Reading'}</span>`;
+      return html`<b class="num">${total}</b> <span class="muted xs">L ${ex.listening ?? '–'} · R ${ex.reading ?? '–'}</span>`;
+    }
+    if (ex.status !== 'done') return html`<span class="muted">—</span>`;
+    // correct == null: đã làm nhưng chưa chấm (chưa có đáp án hoặc chưa ghi số câu đúng), không tính là 0
+    if (ex.correct == null || ex.correct === '') {
+      if (ex.total == null && !(ex.questions || []).length) return html`<span class="muted">—</span>`;
+      return html`<span class="muted">${ex.total != null ? `–/${ex.total} · ` : ''}chưa chấm</span>`;
+    }
+    if (ex.total == null) return html`<span class="muted">—</span>`;
+    const p = TA.exercises.accuracy(ex);
+    return html`<b class="num">${ex.correct}/${ex.total}</b> <span class="muted xs">${U.fmtPct(p)}</span>`;
+  }
+
+  function exerciseStatus(ex, today = U.todayISO()) {
+    // Đáp án đổi sau khi làm: điểm đang hiện là điểm cũ cho tới khi chấm lại
+    if (ex.status === 'done' && (ex.questions || []).length && TA.exercises.staleCount(ex)) {
+      return html`<span class="chip chip--warn" title="Mở bài và bấm “Chấm lại theo đáp án mới”">${TA.icon('info')}Có đáp án mới</span>`;
+    }
+    if (ex.status === 'done') return html`<span class="chip chip--accent">${TA.icon('check')}Đã làm</span>`;
+    if (ex.dueDate && ex.dueDate < today) return html`<span class="chip chip--danger">${TA.icon('alert')}Quá hạn</span>`;
+    if (ex.dueDate) return html`<span class="chip chip--outline">Hạn ${U.relativeDay(ex.dueDate, today).toLowerCase()}</span>`;
+    return html`<span class="chip chip--outline">Chưa làm</span>`;
+  }
+
+  /** Thanh ngang theo Part: rows = partStats(). */
+  function partBars(rows) {
+    const groups = [['L', 'Listening', 'headphones'], ['R', 'Reading', 'reading']];
+    return html`<div class="bars">${groups.map(([sec, name, icon]) => html`
+      <div class="bars__group">${TA.icon(icon)}${name}</div>
+      ${rows.filter((r) => r.part.sec === sec).map((r) => html`
+        <div class="bar-row" data-tip="${r.total ? `Part ${r.part.id}: ${r.correct}/${r.total} câu đúng qua ${r.n} bài` : `Part ${r.part.id}: chưa có bài`}">
+          <span class="bar-row__label">P${r.part.id} · ${r.part.name}</span>
+          <span class="bar-row__track"><span class="bar-row__fill" style="width:${r.pct ?? 0}%;background:var(--viz-${sec === 'L' ? 1 : 2})"></span></span>
+          <span class="bar-row__value">${r.pct == null ? html`<small>chưa có</small>` : html`${U.fmtPct(r.pct)} <small>${r.total}c</small>`}</span>
+        </div>`)}
+    `)}</div>`;
+  }
+
+  TA.views = {
+    partChips, scopeChip, statusChip, dateBlock, empty, callout, meter, encounters,
+    nextReviewText, wordCard, ipaText, speakButtons, familyTable, cardImage, recallText, originChip, levelOf, levelText, levelTitle, levelChip,
+    scoreText, exerciseStatus, partBars,
+  };
+})(window.TA);

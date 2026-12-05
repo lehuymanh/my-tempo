@@ -1,0 +1,157 @@
+/**
+ * Bộ máy Nói & Viết (engine/, Python; docs/ADR-006-gop-noi-viet.md, docs/ke-hoach-v4-gop-noi-viet.md G3).
+ * Máy chủ Nhịp khởi động tiến trình `toeic-app serve --engine --exit-on-stdin-close`, đọc dòng JSON sẵn sàng
+ * {"engine":"ready","port":…,"version":…}, theo dõi, tự khởi động lại một lần nếu nó chết, tắt khi máy chủ tắt.
+ * Chuyển tiếp /api/sw/<x> → http://127.0.0.1:<cổng>/api/<x>, máy chủ-tới-máy chủ, kèm khoá X-Engine-Key sinh mỗi lần
+ * chạy (chỉ nằm trong biến môi trường của tiến trình con). Trình duyệt không gọi thẳng bộ máy: các kiểm tra Host,
+ * Origin, cookie, X-Nhip của tools/server.mjs chạy trước; cookie, Origin không được chuyển đi.
+ * Máy chủ Nhịp chết bất ngờ: hệ điều hành đóng stdin của bộ máy, bộ máy tự tắt (engine/src/toeic_grader/web/server.py).
+ */
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
+
+export const KEY_HEADER = 'x-engine-key';
+// Chỉ những đầu mục bộ máy cần; không bao giờ chuyển cookie (nhip_token), Origin, Referer, X-Nhip
+const FORWARD = ['content-type', 'content-length', 'range', 'if-range', 'accept'];
+const DROP = new Set(['set-cookie', 'connection', 'keep-alive', 'transfer-encoding', 'server', 'date']);
+// Trang lạ chạy script cùng nguồn với Nhịp (gọi /api/* kèm cookie): như tai-lieu/ ở tools/server.mjs, cho xem trong sandbox
+const ACTIVE = /^\s*(text\/html|image\/svg\+xml|application\/xhtml\+xml|text\/xml|application\/xml)\b/i;
+
+/** Lệnh mặc định: Python của engine/.venv (bản cài trỏ tới Python đi kèm ở G9). null khi chưa cài. */
+export function defaultCommand(root) {
+  const py = process.platform === 'win32'
+    ? path.join(root, 'engine', '.venv', 'Scripts', 'python.exe')
+    : path.join(root, 'engine', '.venv', 'bin', 'python');
+  if (!fs.existsSync(py)) return null;
+  return { command: py, args: ['-m', 'toeic_grader.cli.app', 'serve', '--engine', '--exit-on-stdin-close'], cwd: path.join(root, 'engine') };
+}
+
+/**
+ * opts: { command, args, cwd, env, log, startTimeoutMs, stopTimeoutMs, restartWindowMs, restartDelayMs }. Không có command: trạng thái
+ * "missing", không chạy gì. Trả về { start, stop, status, ready, proxy }.
+ * Trạng thái: missing | stopped | starting | ready | error (status() kèm message, version; không lộ cổng, khoá).
+ */
+export function createEngine({ command, args = [], cwd, env = {}, log = () => {}, startTimeoutMs = 120000, stopTimeoutMs = 8000, restartWindowMs = 10 * 60 * 1000, restartDelayMs = 1000 } = {}) {
+  let state = command ? 'stopped' : 'missing';
+  let message = command ? '' : 'Chưa cài bộ máy Nói & Viết (engine/.venv).';
+  let child = null, port = 0, version = '', key = '', timer = null, again = null, stopping = false, lastRestart = 0;
+  const tail = []; // vài dòng stderr cuối, để báo lỗi khởi động
+
+  function fail(msg) {
+    state = 'error'; message = msg;
+    log(`[nhip] ${msg}`);
+  }
+
+  function start() {
+    if (!command || child) return;
+    stopping = false;
+    key = crypto.randomBytes(32).toString('base64url');
+    state = 'starting'; message = ''; port = 0; version = ''; tail.length = 0;
+    const proc = spawn(command, args, {
+      cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, ...env, TOEIC_ENGINE_KEY: key, PYTHONUTF8: '1' },
+    });
+    child = proc;
+    proc.stdin.on('error', () => { /* EPIPE khi bộ máy thoát trước */ });
+    proc.on('error', (err) => { // không chạy được (ENOENT…): có thể không có sự kiện exit
+      if (child !== proc) return;
+      child = null; clearTimeout(timer);
+      fail(`Không chạy được bộ máy Nói & Viết: ${err.message}`);
+    });
+    let out = '';
+    proc.stdout.setEncoding('utf8');
+    proc.stdout.on('data', (d) => {
+      if (child !== proc || state !== 'starting') return;
+      out += d;
+      const nl = out.indexOf('\n');
+      if (nl < 0 && out.length < 4096) return;
+      let r = null;
+      try { r = JSON.parse(out.slice(0, nl < 0 ? undefined : nl)); } catch { /* không phải JSON */ }
+      clearTimeout(timer);
+      if (r && r.engine === 'ready' && Number.isInteger(r.port) && r.port > 0 && r.port < 65536) {
+        port = r.port; version = String(r.version || ''); state = 'ready';
+        log(`[nhip] Bộ máy Nói & Viết ${version} sẵn sàng`);
+      } else {
+        child = null; proc.kill();
+        fail('Bộ máy Nói & Viết trả lời lạ khi khởi động');
+      }
+    });
+    proc.stderr.setEncoding('utf8');
+    proc.stderr.on('data', (d) => {
+      for (const line of String(d).split(/\r?\n/)) if (line.trim()) { tail.push(line.slice(0, 300)); if (tail.length > 20) tail.shift(); }
+    });
+    proc.on('exit', (code, signal) => {
+      if (child !== proc) return;
+      child = null; clearTimeout(timer);
+      if (stopping) { state = 'stopped'; return; }
+      const why = `Bộ máy Nói & Viết dừng (mã ${code ?? signal})${tail.length ? `: ${tail[tail.length - 1]}` : ''}`;
+      // Chết khi đang chạy: khởi động lại một lần mỗi restartWindowMs; chết ngay lúc khởi động thì báo lỗi luôn.
+      // Chờ restartDelayMs trước: Ctrl+C gửi tới cả nhóm tiến trình, bộ máy có thể chết trước khi stop() kịp chạy.
+      if (state === 'ready' && Date.now() - lastRestart > restartWindowMs) {
+        lastRestart = Date.now();
+        state = 'starting'; message = '';
+        log(`[nhip] ${why}; khởi động lại`);
+        again = setTimeout(() => { again = null; if (!stopping) start(); }, restartDelayMs);
+        again.unref();
+        return;
+      }
+      fail(why);
+    });
+    timer = setTimeout(() => {
+      if (child !== proc || state !== 'starting') return;
+      child = null; proc.kill();
+      fail(`Bộ máy Nói & Viết khởi động quá ${Math.round(startTimeoutMs / 1000)} giây`);
+    }, startTimeoutMs);
+    timer.unref();
+  }
+
+  /** Đóng stdin (bộ máy tự tắt êm), quá stopTimeoutMs thì giết. */
+  function stop() {
+    stopping = true; clearTimeout(timer); clearTimeout(again); again = null;
+    const proc = child;
+    if (!proc) { if (state !== 'missing') state = 'stopped'; return Promise.resolve(); }
+    return new Promise((resolve) => {
+      const kill = setTimeout(() => { try { proc.kill(); } catch { /* đã thoát */ } setTimeout(resolve, 2000).unref(); }, stopTimeoutMs);
+      kill.unref();
+      proc.once('exit', () => { clearTimeout(kill); resolve(); });
+      try { proc.stdin.end(); } catch { /* đã đóng */ }
+    });
+  }
+
+  const status = () => ({ state, message, version });
+  const ready = () => state === 'ready' && !!child;
+
+  /**
+   * Chuyển một yêu cầu đã qua kiểm tra của Nhịp tới bộ máy. target: đường sau /api/sw (vd "/health?x=1").
+   * Gọi khi ready(). Thân yêu cầu và trả lời đi theo luồng (bản ghi âm, video); client ngắt thì huỷ yêu cầu tới bộ máy.
+   */
+  function proxy(req, res, target) {
+    return new Promise((resolve) => {
+      const headers = { host: `127.0.0.1:${port}`, [KEY_HEADER]: key };
+      for (const h of FORWARD) if (req.headers[h] !== undefined) headers[h] = req.headers[h];
+      const up = http.request({ host: '127.0.0.1', port, method: req.method, path: `/api${target}`, headers }, (r) => {
+        const out = {};
+        for (const [k, v] of Object.entries(r.headers)) if (!DROP.has(k)) out[k] = v;
+        out['x-content-type-options'] = 'nosniff';
+        if (!out['cache-control']) out['cache-control'] = 'no-store';
+        if (ACTIVE.test(out['content-type'] || '')) out['content-security-policy'] = 'sandbox';
+        res.writeHead(r.statusCode, out);
+        r.pipe(res);
+        r.on('error', () => res.destroy());
+      });
+      up.on('error', (err) => {
+        if (!res.headersSent) {
+          res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Connection: 'close' });
+          res.end(JSON.stringify({ ok: false, error: `bộ máy Nói & Viết không trả lời: ${err.code || err.message}` }));
+        } else res.destroy();
+      });
+      res.on('close', () => { if (!res.writableFinished) up.destroy(); resolve(); });
+      req.pipe(up);
+    });
+  }
+
+  return { start, stop, status, ready, proxy };
+}

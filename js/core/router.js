@@ -1,0 +1,220 @@
+/**
+ * Hash router — chạy được qua file://.
+ *   #/                     → page path '/'
+ *   #/session/abc?tab=notes → path '/session/:id', params {id:'abc'}, query {tab:'notes'}
+ *
+ * Mỗi lần vẽ, trang nhận `ctx`:
+ *   ctx.params, ctx.query, ctx.state (dữ liệu hiện tại)
+ *   ctx.on(event, selector, handler)   — uỷ quyền sự kiện, tự gỡ khi rời trang
+ *   ctx.cleanup(fn)                    — đăng ký hàm dọn dẹp
+ *   ctx.rerender()                     — vẽ lại trang hiện tại
+ *   ctx.navigate(path, {replace})      — chuyển trang
+ *   ctx.setQuery(obj)                  — đổi query, giữ nguyên trang
+ *
+ * Trang có thể khai báo `focus(ctx) → boolean`: true thì bật chế độ tập trung
+ * (body.is-focus ẩn điều hướng, chân trang, tab bar).
+ */
+(function (TA) {
+  'use strict';
+
+  let root = null;
+  let current = null;       // { page, params, query, path }
+  let cleanups = [];
+  const compiled = new Map();
+  // Giải mã URL an toàn: '%' lẻ (vd. #/vocab?q=50%) giữ nguyên thay vì làm sập router
+  const safe = (fn, s) => { try { return fn(s); } catch { return s; } };
+
+  function compile(pattern) {
+    if (compiled.has(pattern)) return compiled.get(pattern);
+    const keys = [];
+    const re = new RegExp('^' + pattern.replace(/\/:([\w]+)/g, (_, k) => { keys.push(k); return '/([^/]+)'; }) + '/?$');
+    const c = { re, keys };
+    compiled.set(pattern, c);
+    return c;
+  }
+
+  function parseHash() {
+    const h = safe(decodeURI, location.hash.replace(/^#/, '')) || '/';
+    if (h[0] !== '/') return { path: '/', query: {}, anchor: h };   // #app-main… không phải trang
+    const [main, anchor = ''] = h.split('#');      // #/settings#lich-lop → cuộn tới #lich-lop
+    const [path, qs = ''] = main.split('?');
+    const query = Object.fromEntries(new URLSearchParams(qs));
+    return { path: path || '/', query, anchor };
+  }
+
+  function match(path) {
+    for (const page of TA.registry.pages()) {
+      if (!page.path) continue;
+      const { re, keys } = compile(page.path);
+      const m = path.match(re);
+      if (m) {
+        const params = {};
+        keys.forEach((k, i) => { params[k] = safe(decodeURIComponent, m[i + 1]); });
+        return { page, params };
+      }
+    }
+    const nf = TA.registry.pages().find((p) => p.id === 'not-found');
+    return { page: nf, params: {} };
+  }
+
+  function runCleanups() {
+    for (const fn of cleanups) { try { fn(); } catch (e) { console.error(e); } }
+    cleanups = [];
+  }
+
+  function buildCtx(page, params, query, path) {
+    const ctx = {
+      page, params, query, path,
+      get state() { return TA.store.get(); },
+      on(event, selector, handler, opts) {
+        const listener = (e) => {
+          const el = e.target.closest(selector);
+          if (el && root.contains(el)) handler(e, el);
+        };
+        root.addEventListener(event, listener, opts);
+        cleanups.push(() => root.removeEventListener(event, listener, opts));
+      },
+      cleanup(fn) { cleanups.push(fn); },
+      rerender: () => render({ keepScroll: true }),
+      navigate,
+      setQuery(patch, { replace = true } = {}) {
+        const q = { ...query, ...patch };
+        Object.keys(q).forEach((k) => (q[k] == null || q[k] === '') && delete q[k]);
+        const qs = new URLSearchParams(q).toString();
+        navigate(path + (qs ? `?${qs}` : ''), { replace });
+      },
+    };
+    return ctx;
+  }
+
+  // ---------- Giữ tiêu điểm bàn phím qua các lần vẽ lại ----------
+  const cssStr = (v) => (window.CSS && CSS.escape ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&'));
+
+  /**
+   * Khoá nhận diện một điều khiển trong `scope` (thẻ + id/name/href/data-*),
+   * để tìm lại "cùng nút" sau khi trang vẽ lại. Không có thuộc tính nào → null.
+   */
+  function focusKey(el, scope) {
+    if (!el || !scope || el === scope || !el.attributes || !scope.contains(el)) return null;
+    const attrs = [...el.attributes].filter((a) => a.name === 'id' || a.name === 'name' || a.name === 'href' || (a.name.startsWith('data-') && a.name !== 'data-autofocus'));
+    if (!attrs.length) return null;
+    const sel = el.localName + attrs.map((a) => `[${a.name}="${cssStr(a.value)}"]`).join('');
+    let start = null, end = null;
+    try { start = el.selectionStart; end = el.selectionEnd; } catch { /* input không hỗ trợ */ }
+    try { return { sel, i: Math.max(0, [...scope.querySelectorAll(sel)].indexOf(el)), start, end }; } catch { return null; }
+  }
+  function findByKey(key, scope) {
+    if (!key || !scope) return null;
+    try { return scope.querySelectorAll(key.sel)[key.i] || null; } catch { return null; }
+  }
+
+  function render({ keepScroll = false } = {}) {
+    const { path, query, anchor } = parseHash();
+    const { page, params } = match(path);
+    if (!page) return;
+    const scrollY = window.scrollY;
+    const sameRoute = current && current.path === path && current.page === page;
+    const navigated = !!current && !keepScroll && !sameRoute;     // tính trước khi `current` đổi
+    const a = document.activeElement;
+    const inPage = !!a && root.contains(a);                         // gồm cả chính #app-main
+    const inLayer = !!a && !!a.closest && !!a.closest('.panel, dialog, .palette'); // không giành tiêu điểm của panel/hộp thoại
+    const focus = (keepScroll || sameRoute) ? focusKey(a, root) : null;
+
+    runCleanups();
+    const leaving = current && current.page !== page;
+    if (leaving && current.page.unmount) { try { current.page.unmount(); } catch (e) { console.error(e); } }
+
+    const ctx = buildCtx(page, params, query, path);
+    current = { page, params, query, path, ctx };
+
+    let view;
+    try {
+      view = page.render(ctx);
+    } catch (err) {
+      console.error(`[router] render ${page.id}`, err);
+      view = TA.h.html`<div class="empty"><div class="empty__title">Không hiển thị được trang này</div><p class="empty__text">${err.message}</p><a class="btn" href="#/">Về trang chủ</a></div>`;
+    }
+    const animate = !(keepScroll || sameRoute);
+    root.innerHTML = `<div class="page${animate ? '' : ' page--static'}" data-page="${page.id}">${view}</div>`;
+    root.firstElementChild.style.animation = animate ? '' : 'none';
+
+    try { page.mount && page.mount(root.firstElementChild, ctx); } catch (err) { console.error(`[router] mount ${page.id}`, err); }
+
+    const title = typeof page.title === 'function' ? page.title(ctx) : page.title;
+    document.title = title ? `${title} · Nhịp TOEIC` : 'Nhịp — Sổ học TOEIC';
+
+    if (keepScroll || sameRoute) window.scrollTo(0, scrollY);
+    else window.scrollTo(0, 0);
+    if (anchor && !keepScroll) {
+      requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+
+    // Tiêu điểm: cùng điều khiển cũ → [data-autofocus] → chính vùng nội dung (tabindex=-1).
+    // Không để rơi về <body> khi vẽ lại hay chuyển trang. mount() đã tự đặt tiêu điểm thì giữ nguyên.
+    const now = document.activeElement;
+    const mountFocused = !!now && now !== root && root.contains(now);
+    if (!inLayer && !mountFocused) {
+      const hit = findByKey(focus, root);
+      const same = hit && !hit.disabled ? hit : null;   // nút vừa bị khoá (vd. đáp án sau Kiểm tra) không nhận tiêu điểm
+      const af = root.querySelector('[data-autofocus]');
+      let el = null;
+      if (inPage) el = same || af || root;
+      else if (navigated) el = af || root;
+      else if (!a || a === document.body) el = af;
+      if (el) {
+        el.focus({ preventScroll: true });
+        if (el === same && focus.start != null && el.setSelectionRange) {
+          try { el.setSelectionRange(focus.start, focus.end); } catch { /* input không hỗ trợ */ }
+        }
+      }
+    }
+
+    // Chế độ tập trung (ôn thẻ, làm bài)
+    let focusMode = false;
+    try { focusMode = !!(page.focus && page.focus(ctx)); } catch (err) { console.error(err); }
+    document.body.classList.toggle('is-focus', focusMode);
+
+    TA.bus.emit('route:change', { page, params, query, path });
+  }
+
+  function navigate(path, { replace = false } = {}) {
+    const target = `#${path}`;
+    if (replace) {
+      history.replaceState(null, '', target);
+      render({ keepScroll: true });
+    } else if (location.hash === target) {
+      render();
+    } else {
+      location.hash = path;
+    }
+  }
+
+  /** Liên kết trong trang (#app-main, #muc-2…) không phải route: tự chuyển tiêu điểm, không đổi hash. */
+  function onAnchorClick(e) {
+    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest && e.target.closest('a[href^="#"]');
+    const href = a && a.getAttribute('href');
+    if (!href || href.startsWith('#/')) return;   // liên kết route giữ nguyên
+    e.preventDefault();
+    if (href === '#') return;
+    const t = document.getElementById(safe(decodeURIComponent, href.slice(1)));
+    if (!t) return;
+    if (!t.matches('a[href], button, input, select, textarea, [tabindex]')) t.setAttribute('tabindex', '-1');
+    t.focus({ preventScroll: true });
+    t.scrollIntoView({ block: 'start' });
+  }
+
+  function start(el) {
+    root = el;
+    window.addEventListener('hashchange', () => render());
+    document.addEventListener('click', onAnchorClick);
+    TA.bus.on('store:change', (p) => { if (!p || !p.quiet) render({ keepScroll: true }); });
+    render();
+  }
+
+  TA.router = {
+    start, navigate, render,
+    get current() { return current; },
+    parseHash, focusKey, findByKey,
+  };
+})(window.TA);

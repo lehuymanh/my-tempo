@@ -1,0 +1,75 @@
+/* Từ điển (docs/ke-hoach-v3.md §A1, §A2): thẻ kết quả "Tra từ điển" trong panel từ, khối "Từ điển" ở chi tiết từ,
+   huy hiệu kiểm chéo phiên âm, nhãn mức độ trên thẻ từ. Màu, cỡ chữ, khoảng cách lấy từ css/tokens.css.
+   Mọi tệp css/ nạp chung vào một trang: tên lớp dict-* của màn chép chính tả nằm ở css/dictation.css, không đặt trùng ở đây
+   (dict-card, dict-note từng trùng nên thẻ từ điển có đệm 24 px và thẻ chép chính tả bị nhuốm nền thẻ từ điển). */
+
+/* Thẻ kết quả dưới ô "Từ" */
+.dict-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.dict-entry__head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+.dict-entry__title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.dict-entry__title svg { flex: none; width: 16px; height: 16px; }
+.dict-entry__title b { font-family: var(--font-serif); font-size: var(--fs-lg); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+
+/* Nghĩa theo từ loại: chọn một hàng để điền từ loại và nghĩa */
+.dict-senses { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.dict-senses legend { margin-bottom: var(--sp-1); padding: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); }
+.dict-senses legend .dict-aside { font-weight: 400; }
+.dict-sense {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: 6px var(--sp-2);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  cursor: pointer;
+}
+.dict-sense:hover { background: var(--surface-3); }
+.dict-sense:has(input:checked) { background: var(--accent-soft); }
+.dict-sense input { flex: none; align-self: flex-start; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+.dict-pos { flex: none; min-width: 2.6em; font-size: var(--fs-xs); font-style: italic; color: var(--ink-3); }
+.dict-sense__text { flex: 1; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+.dict-src { flex: none; font-size: var(--fs-xs); color: var(--ink-3); white-space: nowrap; }
+.dict-src::before { content: "· "; }
+/* Nhãn "tiếng Anh" của nghĩa chỉ có tiếng Anh (lõi trên máy là WordNet): người học không nhầm với nghĩa tiếng Việt.
+   Viền thay cho nền để vẫn rõ khi hàng đang rê chuột hoặc được chọn. */
+.dict-lang { display: inline-block; padding: 0 5px; border-radius: var(--r-xs); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: var(--fs-xs); font-weight: 500; line-height: 1.5; color: var(--ink-2); white-space: nowrap; }
+.dict-pos-inline { font-size: var(--fs-xs); color: var(--ink-3); }
+
+/* Thông tin: dạng từ, họ từ, đồng nghĩa, đi với, ví dụ, mức độ */
+.dict-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px var(--sp-3); margin: 0; font-size: var(--fs-sm); }
+.dict-facts > div { display: contents; }
+.dict-facts dt { padding-top: 2px; font-size: var(--fs-xs); color: var(--ink-3); }
+.dict-facts dd { margin: 0; min-width: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .dict-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .dict-facts dt { padding-top: var(--sp-2); }
+}
+.dict-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.dict-colloc li { display: grid; grid-template-columns: minmax(0, 1fr) 56px auto auto; align-items: center; gap: var(--sp-2); }
+.dict-colloc .meter { width: 56px; }
+.dict-act { font-size: var(--fs-xs); white-space: nowrap; }
+.dict-meanings { display: flex; flex-direction: column; gap: 2px; margin: 0; padding-left: 1.2em; }
+.dict-aside { font-size: var(--fs-xs); color: var(--ink-3); }
+
+/* Khối "Từ điển" ở chi tiết từ (gấp sẵn) */
+.dict-block { padding-top: var(--sp-2); border-top: 1px solid var(--line); }
+.dict-block > summary { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.dict-block > summary svg { width: 16px; height: 16px; }
+.dict-block[open] > summary { margin-bottom: var(--sp-2); }
+
+/* Huy hiệu kiểm chéo phiên âm (dưới ô "Phiên âm") */
+.ipa-check { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px var(--sp-2); margin-top: 6px; font-size: var(--fs-xs); color: var(--ink-2); }
+.ipa-check .chip { height: 20px; padding: 0 6px; }
+.ipa-check__why { min-width: 0; overflow-wrap: anywhere; }
+
+/* Nhãn mức độ (CEFR, hạng TSL hoặc Google Books) */
+.level-chip { height: 20px; padding: 0 6px; font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: 0.01em; }

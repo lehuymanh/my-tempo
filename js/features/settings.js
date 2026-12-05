@@ -1,0 +1,616 @@
+/**
+ * Cài đặt: hồ sơ & mục tiêu, lịch lớp (tạo buổi hàng loạt), mục tiêu tuần, ôn tập, phát âm, thi thử, từ điển, tra nhanh
+ * Merriam-Webster, chép chính tả, giao diện, nội dung lớp (content/), trợ lý AI (cấu hình MCP), dữ liệu (sao lưu / khôi phục / mẫu / xoá).
+ */
+(function (TA) {
+  'use strict';
+
+  const { html, attr } = TA.h;
+  const U = TA.util;
+  const F = () => TA.forms.field;
+
+  const DAYS = [[1, 'T2'], [2, 'T3'], [3, 'T4'], [4, 'T5'], [5, 'T6'], [6, 'T7'], [0, 'CN']];
+  const RETENTIONS = [0.85, 0.88, 0.9, 0.92, 0.95];
+  const EXTRA_OPTIONS = [
+    ['none', 'Không có thẻ thêm'],
+    ['rev', 'Việt → Anh: nhớ ra từ tiếng Anh'],
+    ['listen', 'Nghe → nghĩa: luyện nghe cho Part 1–4'],
+    ['cloze', 'Điền từ vào câu ví dụ: cho Part 5–6'],
+    ['forms', 'Dạng từ (họ từ): cho Part 5'],
+  ];
+  const TEST_WORD = 'schedule'; // đọc khác nhau rõ giữa giọng Mỹ và giọng Anh
+
+  // ---------- Phát âm ----------
+  function voiceRow(a, voices, sp, av) {
+    const S = TA.speech;
+    const list = S.voicesFor(voices, a, { allowOnline: sp.allowOnline });
+    const cur = sp.voices[a];
+    const missing = cur && !list.some((v) => v.voiceURI === cur);
+    const tone = av.local ? 'chip--accent' : av.label === 'Chỉ trực tuyến' ? 'chip--info' : 'chip--outline';
+    return html`<div class="voice-row">
+      <label class="voice-row__label" for="voice-${a}">Giọng ${S.NAME[a]} <small lang="en">${S.LANG[a]}</small></label>
+      <select class="input input--sm" id="voice-${a}" data-voice="${a}">
+        <option value="">${list.length ? 'Tự động (giọng trên máy)' : 'Chưa có giọng'}</option>
+        ${list.map((v) => html`<option value="${v.voiceURI}"${attr('selected', v.voiceURI === cur)}>${v.name}${v.localService === false ? ' (trực tuyến)' : ''}</option>`)}
+        ${missing ? html`<option value="${cur}" selected>Giọng đã chọn không còn dùng được</option>` : ''}
+      </select>
+      <button type="button" class="btn btn--sm" data-voice-test="${a}" aria-label="Nghe thử giọng ${S.NAME[a]}">${TA.icon('volume')}Nghe thử</button>
+      <span class="chip ${tone}">${av.label}</span>
+    </div>`;
+  }
+
+  function speechBody(state) {
+    const S = TA.speech;
+    const sp = state.settings.speech;
+    if (!TA.ui.canSpeak()) return TA.views.callout('Trình duyệt này không phát được âm thanh hay giọng đọc. Hãy mở Nhịp bằng Chrome hoặc Edge.', { icon: 'info', tone: 'warn' });
+    const voices = S.voices();
+    const av = S.availability(voices, { allowOnline: sp.allowOnline });
+    return html`
+      <div class="field"><span class="field__label" id="sp-accent">Giọng</span>
+        <div class="segmented segmented--wrap" role="group" aria-labelledby="sp-accent">${[...S.ACCENTS, 'rotate'].map((a) => html`<button type="button" data-speech-accent="${a}" aria-pressed="${sp.accent === a}">${a === 'rotate' ? 'Xoay vòng' : S.NAME[a]}</button>`)}</div>
+        <span class="field__hint">Xoay vòng: mỗi lần nghe đổi sang giọng khác (Mỹ, Anh, Úc, Canada) như đề TOEIC; vùng chưa có giọng và chưa có bản ghi thì bỏ qua.</span></div>
+      <div class="field"><span class="field__label" id="sp-speed">Tốc độ</span>
+        <div class="segmented" role="group" aria-labelledby="sp-speed">${S.SPEEDS.map((v) => html`<button type="button" data-speech-speed="${v}" aria-pressed="${sp.speed === v}">${String(v).replace('.', ',')}×</button>`)}</div>
+        <span class="field__hint">Nút “Nghe chậm” luôn đọc 0,6×. Giọng Windows chỉ đổi tốc độ theo nấc, nên 0,8× và 1,2× nghe gần đúng chứ không chính xác từng phần trăm.</span></div>
+      <div class="field"><span class="field__label">Giọng theo vùng</span>
+        <div class="voice-rows">${S.ACCENTS.map((a) => voiceRow(a, voices, sp, av[a]))}</div>
+        ${voices.length ? '' : html`<span class="field__hint">Đang tải danh sách giọng của trình duyệt…</span>`}</div>
+      <label class="check"><input type="checkbox" data-speech-opt="preferRecordings"${attr('checked', sp.preferRecordings)}> Dùng bản ghi giọng người thật khi từ có bản ghi (mặc định: giọng Microsoft trên máy)</label>
+      <div>
+        <label class="check"><input type="checkbox" data-speech-opt="allowOnline" aria-describedby="sp-online-note"${attr('checked', sp.allowOnline)}> Cho phép giọng trực tuyến, chỉ cho từ đơn</label>
+        <p class="field__hint" id="sp-online-note">Khi bật, từ cần đọc được gửi tới Google (Chrome) hoặc Microsoft (Edge) để đọc, và cần có mạng. Câu ví dụ và câu trong bài không bao giờ được gửi đi.</p>
+      </div>
+      ${TA.storage.mode === 'server' ? html`<div>
+        <label class="check"><input type="checkbox" data-speech-opt="autoIpa" aria-describedby="sp-ipa-note"${attr('checked', sp.autoIpa)}> Tự tìm phiên âm khi thêm từ chưa có phiên âm</label>
+        <p class="field__hint" id="sp-ipa-note">Phiên âm lấy từ Wiktionary (có trọng âm, theo từ loại, giọng ${sp.accent === 'uk' ? 'Anh' : 'Mỹ'} theo lựa chọn ở trên), cần có mạng; chỉ từ tiếng Anh được gửi đi. Tắt thì vẫn bấm được nút "Tìm phiên âm" từng từ. Kiểm tra chính tả luôn chạy trên máy, không cần mạng.</p>
+      </div>` : ''}
+      <details class="install-voices">
+        <summary>Cài thêm giọng Anh, Úc, Canada (một lần, khoảng 5 phút)</summary>
+        <ol>
+          <li>Nhấn <kbd>Windows</kbd> + <kbd>I</kbd>, vào <b lang="en">Time &amp; language</b> → <b lang="en">Speech</b>.</li>
+          <li>Ở mục <span lang="en">“Manage voices”</span>, bấm <b lang="en">Add voices</b>, gõ “English”, đánh dấu <b lang="en">English (United Kingdom)</b>, <b lang="en">English (Australia)</b>, <b lang="en">English (Canada)</b>, bấm <b lang="en">Add</b> và chờ tải xong.</li>
+          <li>Đóng hẳn Chrome (mọi cửa sổ, kể cả biểu tượng ở khay hệ thống) rồi mở lại Nhịp. Ở đây sẽ thấy “Có sẵn” cạnh giọng mới.</li>
+        </ol>
+      </details>`;
+  }
+
+  function applyTheme(theme) {
+    const root = document.documentElement;
+    if (theme === 'light' || theme === 'dark') root.setAttribute('data-theme', theme);
+    else root.removeAttribute('data-theme');
+    // Bản sao cho đoạn script đầu index.html: áp chủ đề trước lần vẽ đầu tiên
+    try { localStorage.setItem('nhip-toeic:theme', theme); } catch { /* bỏ qua */ }
+    // Màu thanh trình duyệt trên điện thoại khớp nền (--bg)
+    const dark = theme === 'dark' || (theme === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = dark ? '#131517' : '#f7f6f2';
+  }
+
+  // ---------- Trợ lý AI ----------
+  /** Thư mục dự án: từ máy chủ (meta nhip-root) hoặc từ địa chỉ file:///…/index.html. */
+  function projectDir() {
+    const meta = document.querySelector('meta[name="nhip-root"]');
+    if (meta && meta.content) return meta.content;
+    if (location.protocol !== 'file:') return '';
+    let p = decodeURIComponent(location.pathname).replace(/\/[^/]*$/, '');
+    if (/^\/[A-Za-z]:/.test(p)) p = p.slice(1).replace(/\//g, '\\'); // Windows: /C:/a/b → C:\a\b
+    return p;
+  }
+
+  // Trạng thái cài của từng trợ lý (GET /api/setup-ai, chỉ khi mở bằng Nhip.cmd); null = chưa đọc
+  let aiRows = null, aiBusy = false, aiDone = false;
+  const AI_STATUS = {
+    ok: ['chip--accent', 'Đã cài'], missing: ['chip--outline', 'Chưa cài'],
+    stale: ['chip--warn', 'Cần cập nhật'], error: ['chip--danger', 'Tệp cấu hình lỗi'],
+  };
+
+  async function loadAiRows(rerender, method = 'GET') {
+    aiBusy = true;
+    try {
+      const r = await fetch('/api/setup-ai', method === 'GET' ? { credentials: 'same-origin' }
+        : { method: 'POST', credentials: 'same-origin', headers: { 'X-Nhip': '1', 'Content-Type': 'application/json' }, body: '{}' });
+      aiRows = r.ok ? (await r.json()).rows : [];
+      if (method === 'POST') aiDone = aiRows.some((x) => x.changed);
+    } catch { aiRows = []; }
+    aiBusy = false;
+    rerender();
+  }
+
+  /** Nút "Tự cài" (Nhip.cmd) cho Claude Desktop, Codex; Claude Code, Cursor, VS Code dùng cấu hình sẵn trong thư mục. */
+  function aiAuto() {
+    if (TA.storage.mode !== 'server') {
+      return TA.views.callout(html`<strong>Muốn tự cài bằng một nút:</strong> mở Nhịp bằng <code>Nhip.cmd</code> rồi quay lại đây. Hoặc nhờ trợ lý chạy lệnh <code>node tools/content.mjs setup-ai --apply</code>.`, { icon: 'info', tone: 'quiet' });
+    }
+    if (!aiRows) return html`<p class="small muted">Đang tìm các trợ lý AI trên máy…</p>`;
+    const todo = aiRows.filter((x) => x.status === 'missing' || x.status === 'stale');
+    return html`
+      <div class="resource-list">
+        ${aiRows.map((x) => html`<div class="resource">${TA.icon(x.status === 'ok' ? 'check' : 'bolt')}
+          <span class="resource__name">${x.label}${x.detail ? html`<span class="xs muted" style="display:block">${x.detail}</span>` : ''}${x.status === 'error' ? html`<code class="xs" style="display:block;overflow-wrap:anywhere">${x.file}</code>` : ''}</span>
+          <span class="chip ${AI_STATUS[x.status][0]}">${AI_STATUS[x.status][1]}</span></div>`)}
+        <div class="resource">${TA.icon('check')}<span class="resource__name">Claude Code, Cursor, VS Code<span class="xs muted" style="display:block">Không cần cài: mở thư mục Nhịp trong trợ lý (Cursor, VS Code hỏi bật máy chủ nhip lần đầu).</span></span>
+          <span class="chip chip--accent">Có sẵn</span></div>
+      </div>
+      ${!aiRows.length ? html`<p class="small muted">Không thấy Claude Desktop hay Codex trên máy này. Cài xong thì bấm <button type="button" class="link-btn" data-ai-refresh>kiểm tra lại</button>.</p>` : ''}
+      ${todo.length ? html`<div class="row-wrap">
+          <button type="button" class="btn btn--primary" data-ai-apply${aiBusy ? ' disabled' : ''}>${TA.icon('bolt')}Tự cài cho ${todo.map((x) => x.label.replace(/ \(.*\)$/, '')).filter((v, i, a) => a.indexOf(v) === i).join(' và ')}</button>
+          <span class="small muted">Nhịp chỉ thêm mục <code>nhip</code> vào tệp cấu hình của trợ lý, giữ nguyên mọi thứ khác, và lưu bản cũ cạnh tệp đó.</span>
+        </div>` : ''}
+      ${aiDone ? TA.views.callout(html`<strong>Đã cài.</strong> Thoát hẳn rồi mở lại trợ lý vừa cài: Claude Desktop thì chuột phải biểu tượng Claude ở góc phải thanh tác vụ → <strong>Quit</strong>, rồi mở lại. Sau đó hỏi trợ lý: "Nhịp có gì mới?"`, { icon: 'check' }) : ''}`;
+  }
+
+  /** Cấu hình để tự dán (khi không dùng nút Tự cài), đúng đường dẫn của máy này. */
+  function aiManual() {
+    const dir = projectDir();
+    const sep = dir.includes('\\') ? '\\' : '/';
+    const script = dir ? `${dir}${sep}tools${sep}mcp-server.mjs` : 'C:\\…\\Nhip\\tools\\mcp-server.mjs';
+    const desktop = JSON.stringify({ mcpServers: { nhip: { command: 'node', args: [script] } } }, null, 2);
+    const codex = `[mcp_servers.nhip]\ncommand = "node"\nargs = [${JSON.stringify(script.replace(/\\/g, '/'))}]`;
+    return html`<details class="ai-manual">
+      <summary class="small">Tự dán cấu hình (nếu không dùng nút Tự cài)</summary>
+      <div class="stack" style="margin-top:10px">
+        <div>
+          <p class="small" style="margin-bottom:6px"><strong>Claude Desktop:</strong> Settings → Developer → Edit Config, dán vào tệp <code>claude_desktop_config.json</code> (tệp đã có mục <code>mcpServers</code> thì chỉ thêm khối <code>"nhip"</code> vào trong), lưu, thoát hẳn Claude Desktop rồi mở lại.</p>
+          <pre class="prompt-box" data-snippet="desktop">${desktop}</pre>
+          <button type="button" class="btn btn--sm" data-copy-snippet="desktop">${TA.icon('copy')}Sao chép cấu hình Claude Desktop</button>
+        </div>
+        <div>
+          <p class="small" style="margin-bottom:6px"><strong>Codex:</strong> dán vào cuối tệp <code>%USERPROFILE%\\.codex\\config.toml</code> (chưa có thì tạo), rồi mở lại Codex.</p>
+          <pre class="prompt-box" data-snippet="codex">${codex}</pre>
+          <button type="button" class="btn btn--sm" data-copy-snippet="codex">${TA.icon('copy')}Sao chép cấu hình Codex</button>
+        </div>
+      </div>
+    </details>`;
+  }
+
+  function aiSetup() {
+    return html`${aiAuto()}
+      ${aiManual()}
+      <p class="small muted">Máy chủ MCP cần Node.js (như <code>Nhip.cmd</code>). Gửi tài liệu ở trang <a href="#/tai-len">Gửi tài liệu</a>; chi tiết ở <a href="huong-dan.html#nho-ai" target="_blank" rel="noopener">Hướng dẫn → Nhờ AI</a>.</p>`;
+  }
+
+  // ---------- Thi thử (phòng thi #/exam, settings.exam) ----------
+  function examSettings(st) {
+    const ex = st.exam || {};
+    const cur = ex.scaleTable || 'pltmax-2024';
+    const tables = Object.entries(TA.toeic.SCALE_TABLES || {});
+    return html`<section class="settings-section" id="thi-thu">
+      <div><h2>Thi thử</h2><p class="muted">Phòng thi trên máy (nút "Vào phòng thi" ở bài thi thử): chế độ mặc định và điểm quy đổi. ETS không công bố bảng quy đổi của từng đề, nên điểm 5–495 chỉ là ước tính.</p></div>
+      <form class="stack" data-form="exam" novalidate>
+        <label class="check"><input type="checkbox" name="strict"${attr('checked', ex.strict !== false)}> Vào phòng thi ở chế độ Thi thật: băng nghe không dừng, không quay lại; Reading đếm ngược, hết giờ tự nộp (bỏ chọn: mặc định Luyện)</label>
+        <label class="check"><input type="checkbox" name="showEstimate"${attr('checked', ex.showEstimate !== false)}> Hiện điểm quy đổi ước tính (Listening, Reading 5–495) và ghi vào biểu đồ Tiến độ</label>
+        ${F()('Bảng quy đổi', html`<select class="input" name="scaleTable">${tables.map(([id, t]) => html`<option value="${id}"${attr('selected', cur === id)}>${t.label}</option>`)}${tables.some(([id]) => id === cur) ? '' : html`<option value="${cur}" selected>${cur} (không có trong ứng dụng: không ước tính)</option>`}</select>`,
+          { hint: html`Nguồn: ${tables.map(([id, t], i) => html`${i ? ', ' : ''}<a href="${U.safeUrl(t.source)}" target="_blank" rel="noopener">${id}</a>`)}. Đề ngắn hơn 100 câu mỗi phần được quy theo tỉ lệ.` })}
+        <div><button class="btn btn--primary" type="submit">Lưu</button></div>
+      </form>
+    </section>`;
+  }
+
+  // ---------- Từ điển ----------
+  /**
+   * Cài đặt → Từ điển (docs/ke-hoach-v3.md §A1): settings.dict = { online, autoLookup }. Tra trực tuyến chỉ có khi mở bằng
+   * Nhip.cmd (máy chủ gọi Wiktionary, Datamuse); tự tra chỉ dùng lõi trên máy, trừ khi bật cả tra trực tuyến.
+   */
+  function dictSection(state) {
+    const di = state.settings.dict || {};
+    return html`<section class="settings-section" id="tu-dien">
+      <div><h2>Từ điển</h2><p class="muted">Nút “Tra từ điển” ở ô thêm từ dùng từ điển có sẵn trên máy (nghĩa tiếng Anh, dạng từ, họ từ, đồng nghĩa, mức CEFR, phiên âm đối chiếu), không cần mạng. Từ điển không tự thay nghĩa, ví dụ của giáo viên: bạn chọn mục nào thì mục đó mới được điền.</p>
+        <p class="small" style="margin-top:10px"><a href="#/nguon">Nguồn và giấy phép</a></p></div>
+      <div class="stack">
+        <div>
+          <label class="check"><input type="checkbox" data-dict-opt="autoLookup" aria-describedby="dict-auto-note"${attr('checked', di.autoLookup)}> Tự tra từ điển khi thêm từ mới</label>
+          <p class="field__hint" id="dict-auto-note">Rời ô “Từ” là hiện kết quả tra ngay bên dưới. Chỉ tra từ điển trên máy, trừ khi bật cả tra trực tuyến.</p>
+        </div>
+        ${TA.storage.mode === 'server' ? html`<div>
+          <label class="check"><input type="checkbox" data-dict-opt="online" aria-describedby="dict-online-note"${attr('checked', di.online)}> Tra trực tuyến mỗi lần tra từ điển</label>
+          <p class="field__hint" id="dict-online-note">Thêm nghĩa và ví dụ của Wiktionary, nghĩa tiếng Việt của vi.wiktionary, từ đồng nghĩa và cụm từ hay đi kèm của Datamuse. Cần có mạng; chỉ từ tiếng Anh đang tra được gửi đi, kết quả lưu trên máy 180 ngày. Tắt thì vẫn bấm được “Tra trực tuyến” cho từng từ.</p>
+        </div>` : html`<p class="field__hint">Tra trực tuyến (Wiktionary, Datamuse) chỉ có khi mở Nhịp bằng <code>Nhip.cmd</code>.</p>`}
+      </div>
+    </section>`;
+  }
+
+  // ---------- Tra nhanh Merriam-Webster ----------
+  /**
+   * Cài đặt → Tra nhanh Merriam-Webster: settings.mw = { fab, selection, site }. Chỉ vẽ mục; js/features/mw.js lắng nghe
+   * data-mw-opt, data-mw-site, lưu ngay (không vẽ lại trang) và áp dụng ngay cho nút nổi, biểu tượng khi bôi đen.
+   */
+  function mwSection(state) {
+    const mw = state.settings.mw || {};
+    const site = mw.site === 'learners' ? 'learners' : 'mw';
+    return html`<section class="settings-section" id="tra-nhanh">
+      <div><h2>Tra nhanh Merriam-Webster</h2><p class="muted">Nút tròn nổi, biểu tượng cạnh chữ tiếng Anh vừa bôi đen và phím tắt <kbd>Alt</kbd> <kbd>M</kbd> mở trang tra của Merriam-Webster trong một cửa sổ nhỏ riêng. Cần có mạng; chỉ từ bạn tra được gửi tới Merriam-Webster. Tự ẩn trong phòng thi ở chế độ Thi thật.</p></div>
+      <div class="stack">
+        <label class="check"><input type="checkbox" data-mw-opt="fab"${attr('checked', mw.fab !== false)}> Hiện nút tròn nổi để tra nhanh (kéo để đổi chỗ)</label>
+        <label class="check"><input type="checkbox" data-mw-opt="selection"${attr('checked', mw.selection !== false)}> Hiện biểu tượng cạnh chữ tiếng Anh vừa bôi đen</label>
+        <div class="field"><span class="field__label" id="mw-site-label">Mở trang</span>
+          <div class="segmented" role="group" aria-labelledby="mw-site-label">
+            <button type="button" data-mw-site="mw" aria-pressed="${site === 'mw'}">Merriam-Webster</button>
+            <button type="button" data-mw-site="learners" aria-pressed="${site === 'learners'}">Learner's</button>
+          </div>
+          <span class="field__hint">Learner's là bản của Merriam-Webster dành cho người học tiếng Anh: giải nghĩa bằng từ đơn giản, có nhiều ví dụ.</span></div>
+      </div>
+    </section>`;
+  }
+
+  // ---------- Chép chính tả ----------
+  /**
+   * Cài đặt → Chép chính tả (settings.dictation): cho phép nhúng YouTube (youtubeConsent, docs/ke-hoach-v3.md §B3; chỉ khi mở bằng
+   * Nhip.cmd). Tốc độ, chế độ gõ, gợi ý, hiện hình chọn ở màn giới thiệu của bài chép và được nhớ tại đây.
+   */
+  function dictationSection(state) {
+    const dc = state.settings.dictation || {};
+    return html`<section class="settings-section" id="chep-chinh-ta">
+      <div><h2>Chép chính tả</h2><p class="muted">Tốc độ nghe, chế độ gõ, gợi ý và hiện hình chọn ngay ở màn bắt đầu của bài chép; Nhịp nhớ lựa chọn lần trước.</p></div>
+      <div class="stack">
+        ${TA.storage.mode === 'server' ? html`<div>
+          <label class="check"><input type="checkbox" data-dictation-opt="youtubeConsent" aria-describedby="dc-yt-note"${attr('checked', dc.youtubeConsent === true)}> Cho phép nhúng YouTube</label>
+          <p class="field__hint" id="dc-yt-note">Bài chép từ video YouTube tải trình phát của YouTube (youtube-nocookie.com) vào trang: Google thấy địa chỉ IP của bạn. Nhịp chỉ lưu mã video và lời thoại bạn dán, không tải video hay phụ đề. Tắt thì khung video hỏi lại trước khi tải.</p>
+        </div>` : html`<p class="field__hint">Bài chép từ video YouTube (nhúng trình phát YouTube) chỉ có khi mở Nhịp bằng <code>Nhip.cmd</code>.</p>`}
+      </div>
+    </section>`;
+  }
+
+  TA.registry.page({
+    id: 'settings', path: '/settings', title: 'Cài đặt',
+    render(ctx) {
+      const state = ctx.state;
+      const st = state.settings;
+      const field = F();
+      const bytes = TA.storage.main.bytes();
+      // Tệp đính kèm nằm trong IndexedDB, không tính vào hạn mức ~5 MB của localStorage
+      const fileList = state.sessions.flatMap((x) => x.attachments || []);
+      const fileBytes = U.sum(fileList.map((f) => f.size || 0));
+      const wordImages = state.vocab.filter((v) => v.imageFile).length; // ảnh riêng của từ, cũng trong IndexedDB
+      const content = window.TA_CONTENT;
+      const lastBackup = st.lastBackupAt ? new Date(st.lastBackupAt).toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }) : 'chưa có';
+
+      return html`
+        <header class="page-head">
+          <div class="page-head__text">
+            <h1 class="page-title">Cài đặt</h1>
+          </div>
+        </header>
+
+        <section class="settings-section" id="muc-tieu">
+          <div><h2>Hồ sơ & mục tiêu</h2><p class="muted">Mục tiêu cụ thể, đủ thách thức giúp bạn duy trì nỗ lực (Locke & Latham, 2002).</p></div>
+          <form class="form-grid" data-form="profile" novalidate>
+            ${field('Tên hiển thị', html`<input class="input" name="name" value="${st.name}" placeholder="Tên của bạn" autocomplete="given-name">`)}
+            ${field('Ngày thi dự kiến', html`<input class="input" type="date" name="examDate" value="${st.examDate}">`)}
+            ${field('Điểm mục tiêu', html`<input class="input" type="number" name="targetScore" min="10" max="990" step="5" value="${st.targetScore}" required>`, { hint: '10–990, bước 5', required: true })}
+            ${field('Điểm đầu vào', html`<input class="input" type="number" name="baselineScore" min="10" max="990" step="5" value="${st.baselineScore ?? ''}">`, { hint: 'Từ bài kiểm tra đầu khoá' })}
+            <div class="full"><button class="btn btn--primary" type="submit">Lưu</button></div>
+          </form>
+        </section>
+
+        <section class="settings-section" id="lich-lop">
+          <div><h2>Lịch lớp</h2><p class="muted">Chọn các ngày học trong tuần để tạo sẵn buổi học trên lịch. Ngày đã có buổi học sẽ được bỏ qua.</p></div>
+          <form class="stack" data-form="schedule" novalidate>
+            <div class="field"><span class="field__label">Học vào các ngày</span>
+              <div class="toggle-set">${DAYS.map(([d, lb]) => html`<button type="button" class="toggle" data-day="${d}" aria-pressed="${st.classDays.includes(d)}">${lb}</button>`)}</div></div>
+            <div class="form-grid">
+              ${field('Giờ học', html`<input class="input" type="time" name="classTime" value="${st.classTime}">`)}
+              ${field('Bắt đầu từ ngày', html`<input class="input" type="date" name="start" value="${U.todayISO()}" required>`)}
+              ${field('Số tuần', html`<input class="input" type="number" name="weeks" min="1" max="52" value="8" required>`)}
+            </div>
+            <div class="row-wrap"><button class="btn btn--primary" type="submit">${TA.icon('calendar')}Tạo lịch buổi học</button><span class="small muted" data-schedule-preview></span></div>
+          </form>
+        </section>
+
+        <section class="settings-section">
+          <div><h2>Mục tiêu tuần</h2><p class="muted">Hiển thị trên trang chủ dưới dạng thanh tiến độ.</p></div>
+          <form class="form-grid" data-form="weekly" novalidate>
+            ${field('Lượt ôn thẻ / tuần', html`<input class="input" type="number" name="reviews" min="0" value="${st.weeklyGoals.reviews}">`)}
+            ${field('Từ mới / tuần', html`<input class="input" type="number" name="newWords" min="0" value="${st.weeklyGoals.newWords}">`)}
+            ${field('Bài tập / tuần', html`<input class="input" type="number" name="exercises" min="0" value="${st.weeklyGoals.exercises}">`)}
+            <div class="full"><button class="btn btn--primary" type="submit">Lưu</button></div>
+          </form>
+        </section>
+
+        <section class="settings-section" id="on-tap">
+          <div><h2>Ôn tập</h2><p class="muted">FSRS-6 ước lượng khả năng nhớ của từng thẻ và hẹn ôn khi khả năng nhớ giảm tới mục tiêu. Giới hạn thẻ mới mỗi ngày giúp khối lượng ôn không dồn lên quá sức.</p></div>
+          <form class="form-grid" data-form="review" novalidate>
+            ${field('Thẻ mới mỗi ngày', html`<input class="input" type="number" name="dailyNewLimit" min="0" max="200" value="${st.dailyNewLimit}">`, { hint: 'Tính cả thẻ thêm (Việt → Anh, nghe…).' })}
+            ${field('Lượt ôn tối đa mỗi ngày', html`<input class="input" type="number" name="dailyReviewLimit" min="10" max="2000" value="${st.dailyReviewLimit}">`)}
+            ${field('Thuật toán lịch ôn', html`<select class="input" name="srsAlgorithm">${[['fsrs', 'FSRS-6 (khuyến nghị)'], ['sm2', 'SM-2 (cách cũ)']].map(([v, l]) => html`<option value="${v}"${attr('selected', st.srsAlgorithm === v)}>${l}</option>`)}</select>`, { hint: 'Đổi qua lại không làm mất lịch: ngày đến hạn giữ nguyên.' })}
+            ${field('Mục tiêu nhớ (FSRS)', html`<select class="input" name="retention">${RETENTIONS.map((r) => html`<option value="${r}"${attr('selected', Math.abs((st.fsrs?.retention || 0.9) - r) < 0.001)}>${Math.round(r * 100)}%${r === 0.9 ? ' (khuyến nghị)' : ''}</option>`)}</select>`, { hint: 'Cao hơn: nhớ chắc hơn nhưng ôn nhiều hơn. Mô phỏng 15 từ mới/ngày: 85% ≈ 68 lượt/ngày, 90% ≈ 89, 95% ≈ 145.' })}
+            ${field('Nút chấm', html`<select class="input" name="gradeButtons"><option value="2"${attr('selected', st.gradeButtons !== 4)}>2 nút: Quên / Nhớ (khuyến nghị)</option><option value="4"${attr('selected', st.gradeButtons === 4)}>4 nút: Quên / Khó / Được / Dễ</option></select>`)}
+            ${field('Thẻ thêm cho mỗi từ', html`<select class="input" name="extraCard">${EXTRA_OPTIONS.map(([v, l]) => html`<option value="${v}"${attr('selected', st.extraCard === v)}>${l}</option>`)}</select>`, { hint: 'Mỗi từ tối đa 2 thẻ: thẻ chính Anh → Việt và thẻ thêm này, có lịch riêng. Thẻ thêm vào hàng ôn từ hôm sau lần đầu bạn nhớ được thẻ chính.' })}
+            <div class="full"><button class="btn btn--primary" type="submit">Lưu</button></div>
+          </form>
+        </section>
+
+        <section class="settings-section" id="phat-am">
+          <div><h2>Phát âm</h2><p class="muted">Mặc định đọc bằng giọng Microsoft có sẵn của Windows: chạy offline, giống nhau trên Chrome và Edge. Tốc độ được quy đổi cho đúng với giọng Windows. Bật tuỳ chọn bên dưới nếu muốn phát bản ghi giọng người thật cho từ có bản ghi.</p>
+            <p class="small" style="margin-top:10px"><a href="#/nguon">Nguồn và giấy phép</a></p></div>
+          <div class="stack" data-speech>${speechBody(state)}</div>
+        </section>
+
+        ${examSettings(st)}
+        ${dictSection(state)}
+        ${mwSection(state)}
+        ${dictationSection(state)}
+
+        <section class="settings-section">
+          <div><h2>Giao diện</h2><p class="muted">Mặc định là giao diện sáng, dễ tập trung khi học.</p></div>
+          <div class="segmented" role="group" aria-label="Chế độ màu">
+            ${[['light', 'Sáng'], ['dark', 'Tối'], ['system', 'Theo hệ thống']].map(([v, l]) => html`<button type="button" id="theme-${v}" data-theme-set="${v}" aria-pressed="${st.theme === v}">${l}</button>`)}
+          </div>
+        </section>
+
+        <section class="settings-section" id="noi-dung">
+          <div><h2>Nội dung lớp</h2><p class="muted">Bài học và bài tập do bạn (hoặc agent) thêm vào thư mục <code>content/</code>, được đóng gói thành <code>data/content.js</code> và đồng bộ khi mở ứng dụng.</p></div>
+          <div class="stack">
+            ${content ? html`<div class="stat-row">
+                <div class="stat"><span class="stat__label">Buổi có tài liệu</span><span class="stat__value">${content.sessions.length}</span></div>
+                <div class="stat"><span class="stat__label">Đóng gói lúc</span><span class="stat__value" style="font-size:var(--fs-md)">${content.generatedAt ? new Date(content.generatedAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</span></div>
+                <div class="stat"><span class="stat__label">Đồng bộ gần nhất</span><span class="stat__value" style="font-size:var(--fs-md)">${state.contentSync?.at ? new Date(state.contentSync.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : 'chưa'}</span></div>
+              </div>
+              <div class="row-wrap"><button type="button" class="btn" data-action="resync">${TA.icon('repeat')}Đồng bộ lại</button>
+              ${state.contentIgnore.length ? html`<button type="button" class="btn btn--ghost" data-action="unignore">Khôi phục ${state.contentIgnore.length} mục đã xoá</button>` : ''}</div>`
+            : TA.views.callout(html`Chưa tìm thấy <code>data/content.js</code>. Chạy <code>npm run build</code> (hoặc <code>node tools/content.mjs build</code>) sau khi thêm bài vào <code>content/sessions/</code>. Xem hướng dẫn trong <code>AGENTS.md</code>.`, { icon: 'info', tone: 'quiet' })}
+          </div>
+        </section>
+
+        <section class="settings-section" id="tro-ly">
+          <div><h2>Trợ lý AI</h2><p class="muted">Máy chủ MCP <code>nhip</code> giúp trợ lý AI thêm bài học: chạy trên máy này, không cần mạng, không có lệnh xoá, không ghi đè đáp án. Bấm <strong>Tự cài</strong> một lần là xong.</p></div>
+          <div class="stack">${aiSetup()}</div>
+        </section>
+
+        <section class="settings-section" id="du-lieu">
+          <div><h2>Dữ liệu</h2>${TA.storage.mode === 'server'
+            ? html`<p class="muted">Dữ liệu học nằm trong tệp <code>du-lieu/nhip.db</code> (SQLite) trên máy này, không phụ thuộc trình duyệt. Máy chủ Nhịp tự sao lưu mỗi ngày vào <code>du-lieu/sao-luu/</code> (giữ 14 bản). Chép cả thư mục <code>du-lieu/</code> là mang được sang máy khác.</p>`
+            : html`<p class="muted">Dữ liệu nằm trong trình duyệt trên máy này (mở bằng nhấp đúp). Xuất sao lưu định kỳ để không mất khi xoá lịch sử duyệt web hoặc đổi máy.</p>
+              <p class="small muted"><strong>Nên mở bằng Nhip.cmd</strong> (nhấp đúp tệp này trong thư mục Nhịp): dữ liệu lưu vào tệp SQLite trên máy, không giới hạn dung lượng, tự sao lưu hằng ngày, và trợ lý AI đọc được lỗi sai để soạn bài luyện. Chuyển dữ liệu: bấm <strong>Xuất sao lưu</strong> ở đây (tích "Kèm tệp đính kèm"), mở Nhip.cmd, vào Cài đặt → Dữ liệu → <strong>Khôi phục từ tệp</strong>.</p>`}</div>
+          <div class="stack">
+            <div class="stat-row">
+              <div class="stat"><span class="stat__label">Dữ liệu học</span><span class="stat__value" style="font-size:var(--fs-xl)">${U.fmtBytes(bytes)}</span><span class="stat__delta">${TA.storage.mode === 'server' ? 'SQLite, không giới hạn' : 'trên khoảng 5 MB (localStorage)'}</span></div>
+              <div class="stat"><span class="stat__label">Tệp đính kèm</span><span class="stat__value" style="font-size:var(--fs-xl)">${U.fmtBytes(fileBytes)}</span><span class="stat__delta">${fileList.length} tệp${wordImages ? `, ${wordImages} ảnh từ vựng` : ''} (${TA.storage.mode === 'server' ? 'du-lieu/tep/' : 'IndexedDB'})</span></div>
+              <div class="stat"><span class="stat__label">Sao lưu gần nhất</span><span class="stat__value" style="font-size:var(--fs-md)" data-last-backup>${lastBackup}</span></div>
+            </div>
+            <p class="small muted" data-storage-info aria-live="polite">Đang kiểm tra bộ nhớ trình duyệt…</p>
+            <div class="row-wrap">
+              <button type="button" class="btn btn--primary" data-action="export">${TA.icon('download')}Xuất sao lưu</button>
+              <label class="check"><input type="checkbox" data-with-files> Kèm tệp đính kèm và ảnh từ vựng <span class="small muted">(video và tệp lớn không vào bản sao lưu)</span></label>
+            </div>
+            <div class="row-wrap">
+              <label class="btn">${TA.icon('upload')}Khôi phục từ tệp…<input type="file" accept="application/json,.json" class="sr-only" data-import></label>
+            </div>
+            <hr style="margin:6px 0">
+            <div class="row-wrap">
+              ${TA.seed.hasSample(state)
+                ? html`<button type="button" class="btn" data-action="remove-sample">${TA.icon('x')}Xoá dữ liệu mẫu</button>`
+                : html`<button type="button" class="btn" data-action="load-sample">${TA.icon('spark')}Tải dữ liệu mẫu</button>`}
+              <button type="button" class="btn btn--danger" data-action="reset">${TA.icon('trash')}Xoá toàn bộ dữ liệu</button>
+            </div>
+          </div>
+        </section>`;
+    },
+    mount(root, ctx) {
+      if (TA.storage.mode === 'server' && !aiRows && !aiBusy) loadAiRows(ctx.rerender);
+      ctx.on('click', '[data-ai-refresh]', () => { aiRows = null; loadAiRows(ctx.rerender); });
+      ctx.on('click', '[data-ai-apply]', async (e, b) => {
+        b.disabled = true;
+        await loadAiRows(ctx.rerender, 'POST');
+        const bad = (aiRows || []).filter((x) => x.status === 'error');
+        TA.ui.toast(bad.length ? `Chưa cài được: ${bad.map((x) => x.label).join(', ')}` : 'Đã cài máy chủ nhip cho trợ lý AI', { type: bad.length ? 'error' : 'ok', timeout: 6000 });
+      });
+      ctx.on('click', '[data-copy-snippet]', async (e, b) => {
+        const pre = root.querySelector(`[data-snippet="${b.dataset.copySnippet}"]`);
+        try { await navigator.clipboard.writeText(pre.textContent); TA.ui.toast('Đã sao chép'); }
+        catch { TA.ui.toast('Không sao chép được: bôi đen đoạn cấu hình rồi nhấn Ctrl C', { type: 'error' }); }
+      });
+      // Bộ nhớ trình duyệt: tổng dung lượng, hạn mức và trạng thái "lưu lâu dài" (đọc bất đồng bộ sau khi vẽ)
+      const info = root.querySelector('[data-storage-info]');
+      const showStorage = async (ask = false) => {
+        const [est, keep] = await Promise.all([TA.storage.estimate(), TA.storage.persistence({ ask })]);
+        if (!info.isConnected) return;
+        // estimate() của Chrome tính IndexedDB, bộ nhớ đệm…, không tính localStorage (dữ liệu học ở ô bên trên)
+        const usage = est ? `Bộ nhớ lớn của trình duyệt (IndexedDB, nơi chứa tệp đính kèm): đang dùng ${U.fmtBytes(est.usage)}${est.quota ? ` trên hạn mức ${U.fmtBytes(est.quota)}` : ''}. ` : '';
+        info.innerHTML = String(keep === 'granted'
+          ? html`${usage}Lưu lâu dài: <strong>đã bật</strong>, trình duyệt không tự xoá dữ liệu khi máy thiếu dung lượng.`
+          : keep === 'denied'
+            ? html`${usage}Lưu lâu dài: <strong>chưa bật</strong>, trình duyệt có thể xoá dữ liệu khi máy thiếu dung lượng.${location.protocol === 'file:' ? ' Mở bằng tệp (file://) thì Chrome, Edge gần như không cho bật: xuất sao lưu định kỳ là cách giữ dữ liệu chắc nhất.' : ''} <button type="button" class="link-btn" data-action="persist">Xin giữ lâu dài</button>`
+            : html`${usage}Trình duyệt này không cho biết hạn mức và chế độ lưu lâu dài (thường gặp khi mở bằng tệp). Hãy xuất sao lưu định kỳ.`);
+        const btn = info.querySelector('[data-action="persist"]');
+        if (btn) {
+          btn.addEventListener('click', async () => {
+            await showStorage(true);
+            TA.ui.toast((await TA.storage.persistence()) === 'granted' ? 'Đã bật lưu lâu dài' : 'Trình duyệt chưa cho bật lưu lâu dài. Hãy xuất sao lưu định kỳ.', { type: 'info' });
+          });
+        }
+      };
+      if (info && TA.storage.mode === 'server') info.textContent = 'Lưu lâu dài: có (tệp trên máy, không phụ thuộc trình duyệt). Sao lưu tự động mỗi ngày: du-lieu/sao-luu/.';
+      else if (info) showStorage();
+
+      const saveForm = (name, fn, extra) => {
+        const form = root.querySelector(`[data-form="${name}"]`);
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (!TA.ui.validate(form, extra)) return;
+          const v = TA.ui.formValues(form);
+          TA.store.update((s) => fn(s, v));
+          TA.ui.toast('Đã lưu cài đặt');
+        });
+      };
+      // onboarded: đã tự đặt mục tiêu → trang chủ thôi hiện lời chào
+      saveForm('profile', (s, v) => Object.assign(s.settings, { name: v.name, examDate: v.examDate, targetScore: v.targetScore, baselineScore: v.baselineScore, onboarded: true }));
+      saveForm('weekly', (s, v) => Object.assign(s.settings.weeklyGoals, {
+        reviews: v.reviews ?? 0, newWords: v.newWords ?? 0, exercises: v.exercises ?? 0,
+      }));
+      saveForm('review', (s, v) => {
+        const toFsrs = v.srsAlgorithm === 'fsrs' && s.settings.srsAlgorithm !== 'fsrs';
+        Object.assign(s.settings, {
+          dailyNewLimit: v.dailyNewLimit ?? 15, dailyReviewLimit: v.dailyReviewLimit ?? 200,
+          srsAlgorithm: v.srsAlgorithm === 'sm2' ? 'sm2' : 'fsrs',
+          gradeButtons: Number(v.gradeButtons) === 4 ? 4 : 2,
+          extraCard: v.extraCard || 'none',
+        });
+        s.settings.fsrs = { ...s.settings.fsrs, retention: Number(v.retention) || 0.9 };
+        // Quay lại FSRS: thẻ chưa có trạng thái nhớ được tính từ nhật ký ôn (ngày đến hạn giữ nguyên)
+        if (toFsrs && TA.fsrs) TA.fsrs.convertAll(s);
+        // Đã xem và chỉnh phần ôn tập: không cần thông báo chuyển sang FSRS nữa
+        s.settings.notices = (s.settings.notices || []).filter((x) => x !== 'fsrs');
+      });
+
+      // Phát âm: đổi là lưu ngay (không vẽ lại cả trang, giữ ô đang gõ ở phần khác); chỉ vẽ lại khối này
+      const speechBox = root.querySelector('[data-speech]');
+      const redrawSpeech = () => {
+        if (!speechBox || !speechBox.isConnected) return;
+        const key = TA.router.focusKey(document.activeElement, speechBox);
+        speechBox.innerHTML = String(speechBody(TA.store.get()));
+        const back = TA.router.findByKey(key, speechBox);
+        if (back) back.focus({ preventScroll: true });
+      };
+      const setSpeech = (fn) => {
+        TA.store.update((s) => { fn(s.settings.speech); }, { quiet: true });
+        redrawSpeech();
+      };
+      ctx.on('click', '[data-speech-accent]', (e, b) => setSpeech((sp) => { sp.accent = b.dataset.speechAccent; }));
+      ctx.on('click', '[data-speech-speed]', (e, b) => setSpeech((sp) => { sp.speed = Number(b.dataset.speechSpeed); }));
+      ctx.on('change', '[data-voice]', (e, el) => setSpeech((sp) => { sp.voices = { ...sp.voices, [el.dataset.voice]: el.value || null }; }));
+      ctx.on('change', '[data-speech-opt]', (e, el) => setSpeech((sp) => { sp[el.dataset.speechOpt] = el.checked; }));
+      ctx.on('click', '[data-voice-test]', (e, b) => TA.ui.speak(TEST_WORD, { accent: b.dataset.voiceTest, kind: 'word', anchor: b }));
+      ctx.cleanup(TA.bus.on('speech:voices', redrawSpeech));
+
+      // Từ điển: bật tắt là lưu ngay, không vẽ lại trang
+      ctx.on('change', '[data-dict-opt]', (e, el) => TA.store.update((s) => {
+        s.settings.dict = { ...(s.settings.dict || {}), [el.dataset.dictOpt]: el.checked };
+      }, { quiet: true }));
+      // Chép chính tả: cho phép nhúng YouTube (chỉ lưu khi bật), lưu ngay, không vẽ lại trang
+      ctx.on('change', '[data-dictation-opt="youtubeConsent"]', (e, el) => TA.store.update((s) => {
+        const dc = { ...(s.settings.dictation || {}) };
+        if (el.checked) dc.youtubeConsent = true; else delete dc.youtubeConsent;
+        s.settings.dictation = dc;
+      }, { quiet: true }));
+
+      // Lịch lớp
+      const sch = root.querySelector('[data-form="schedule"]');
+      const preview = root.querySelector('[data-schedule-preview]');
+      const selectedDays = () => [...sch.querySelectorAll('[data-day][aria-pressed="true"]')].map((b) => Number(b.dataset.day));
+      const updatePreview = () => {
+        const days = selectedDays();
+        const weeks = Number(sch.weeks.value) || 0;
+        const start = sch.start.value;
+        if (!days.length || !weeks || !U.isISODate(start)) { preview.textContent = 'Chọn ngày học trong tuần.'; return; }
+        const taken = new Set(ctx.state.sessions.map((s) => s.date));
+        let n = 0;
+        for (let i = 0; i < weeks * 7; i++) { const d = U.addDays(start, i); if (days.includes(U.dow(d)) && !taken.has(d)) n++; }
+        preview.textContent = `Sẽ tạo ${n} buổi học, đến ${U.fmtDate(U.addDays(start, weeks * 7 - 1), 'numeric')}.`;
+      };
+      sch.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-day]');
+        if (!b) return;
+        b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+        updatePreview();
+      });
+      sch.addEventListener('input', updatePreview);
+      updatePreview();
+      sch.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!TA.ui.validate(sch)) return;
+        const days = selectedDays();
+        if (!days.length) { TA.ui.toast('Hãy chọn ít nhất một ngày học', { type: 'error' }); return; }
+        const v = TA.ui.formValues(sch);
+        let created = [];
+        TA.store.update((s) => {
+          s.settings.classDays = days;
+          s.settings.classTime = v.classTime;
+          s.settings.onboarded = true;
+          created = TA.sessions.generateSchedule(s, { start: v.start, weeks: v.weeks, days, time: v.classTime });
+        });
+        TA.ui.toast(created.length ? `Đã tạo ${created.length} buổi học` : 'Không có buổi mới (các ngày đã có buổi học)', {
+          type: created.length ? 'ok' : 'info',
+          action: created.length ? { label: 'Xem lịch', run: () => ctx.navigate(`/calendar?d=${created[0].date}`) } : null,
+        });
+      });
+
+      ctx.on('click', '[data-theme-set]', (e, b) => {
+        TA.store.update((s) => { s.settings.theme = b.dataset.themeSet; });
+        applyTheme(b.dataset.themeSet);
+      });
+
+      ctx.on('click', '[data-action="resync"]', () => {
+        let r;
+        TA.store.update((s) => { r = TA.content.sync(s, window.TA_CONTENT, { force: true }); });
+        TA.ui.toast(TA.content.summarize(r) || 'Nội dung đã khớp, không có gì mới');
+      });
+      ctx.on('click', '[data-action="unignore"]', () => {
+        TA.store.update((s) => { s.contentIgnore = []; TA.content.sync(s, window.TA_CONTENT, { force: true }); });
+        TA.ui.toast('Đã khôi phục nội dung lớp');
+      });
+
+      ctx.on('click', '[data-action="export"]', async () => {
+        try {
+          const out = await TA.backup.exportData({
+            includeFiles: root.querySelector('[data-with-files]').checked,
+            // Có tệp không vào được bản sao lưu (video, tệp lớn): nói rõ tệp nào và cách giữ riêng để người học quyết định
+            confirmSkipped: (skipped) => TA.ui.confirm({
+              title: 'Một số tệp không vào bản sao lưu',
+              message: TA.backup.skippedMessage(skipped),
+              confirmLabel: 'Vẫn xuất',
+            }),
+          });
+          if (!out) return; // người học huỷ ở hộp xác nhận: chưa xuất gì
+          // Cập nhật tại chỗ, không vẽ lại trang (giữ ô hồ sơ chưa lưu)
+          const at = TA.store.get().settings.lastBackupAt;
+          const el = root.querySelector('[data-last-backup]');
+          if (el && at) el.textContent = new Date(at).toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' });
+          const n = (out.filesSkipped || []).length;
+          TA.ui.toast(n ? `Đã xuất tệp sao lưu, không kèm ${n} tệp` : 'Đã xuất tệp sao lưu');
+        } catch (err) {
+          TA.ui.toast(`Không xuất được sao lưu: ${err.message}`, { type: 'error', timeout: 6000 });
+        }
+      });
+      root.querySelector('[data-import]').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        try {
+          const parsed = await TA.backup.parse(file);
+          const s = parsed.summary;
+          const ok = await TA.ui.confirm({
+            title: 'Khôi phục từ bản sao lưu?',
+            message: TA.backup.restoreMessage(s),
+            confirmLabel: 'Khôi phục', danger: true,
+          });
+          if (!ok) return;
+          await TA.backup.restore(parsed);
+          TA.ui.toast('Đã khôi phục dữ liệu');
+        } catch (err) {
+          TA.ui.toast(err.message, { type: 'error', timeout: 5000 });
+        }
+      });
+      ctx.on('click', '[data-action="load-sample"]', async () => {
+        const hasData = ctx.state.sessions.length || ctx.state.vocab.length || ctx.state.exercises.length;
+        if (hasData) {
+          const ok = await TA.ui.confirm({ title: 'Tải dữ liệu mẫu?', message: 'Buổi học, từ vựng và bài tập hiện tại sẽ bị thay thế. Hồ sơ và cài đặt của bạn được giữ. Hãy xuất sao lưu trước nếu cần.', confirmLabel: 'Tải mẫu', danger: true });
+          if (!ok) return;
+        }
+        TA.seed.load();
+        TA.ui.toast('Đã tải dữ liệu mẫu');
+      });
+      ctx.on('click', '[data-action="remove-sample"]', async () => {
+        const ok = await TA.ui.confirm({ title: 'Xoá dữ liệu mẫu?', message: 'Chỉ xoá các buổi học, từ vựng, bài tập mẫu và các cài đặt mẫu bạn chưa sửa (điểm đầu vào, ngày thi, lịch lớp). Dữ liệu bạn tự nhập được giữ nguyên.', confirmLabel: 'Xoá mẫu' });
+        if (!ok) return;
+        TA.store.update((s) => TA.seed.removeSample(s));
+        TA.ui.toast('Đã xoá dữ liệu mẫu');
+      });
+
+      // Thi thử: chế độ mặc định, điểm ước tính, bảng quy đổi (TA.toeic.SCALE_TABLES)
+      saveForm('exam', (s, v) => {
+        s.settings.exam = { ...s.settings.exam, strict: !!v.strict, showEstimate: !!v.showEstimate, scaleTable: v.scaleTable || 'pltmax-2024' };
+      });
+      ctx.on('click', '[data-action="reset"]', async () => {
+        const ok = await TA.ui.confirm({ title: 'Xoá toàn bộ dữ liệu?', message: 'Mọi buổi học, ghi chú, từ vựng, tiến độ ôn và tệp đính kèm sẽ bị xoá vĩnh viễn khỏi trình duyệt này. Không thể hoàn tác.', confirmLabel: 'Xoá tất cả', danger: true });
+        if (!ok) return;
+        try { await TA.storage.files.clear(); } catch { /* không có IndexedDB */ }
+        await TA.store.reset();
+        ctx.navigate('/');
+        TA.ui.toast('Đã xoá toàn bộ dữ liệu');
+      });
+
+    },
+  });
+
+  TA.theme = { apply: applyTheme };
+})(window.TA);

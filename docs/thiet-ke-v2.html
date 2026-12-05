@@ -1,0 +1,1085 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thiết kế Nhịp v2</title>
+<meta name="description" content="Năm bài toán của Nhịp v2: bóc tách tài liệu chắc chắn, giọng đọc từ vựng, dữ liệu khi học nhiều ngày, luồng tải tài liệu qua MCP, thuật toán ôn từ và hình ảnh. Đo trên máy, có sơ đồ, kế hoạch tìm hiểu người dùng và lộ trình.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --paper: #f7f6f2;
+  --paper-2: #f0eee8;
+  --surface: #ffffff;
+  --ink: #1b1e21;
+  --ink-2: #464b52;
+  --muted: #464b52;
+  --soft: #60656d;
+  --rule: #e7e4dc;
+  --rule-strong: #d7d3c8;
+  --accent: #0f7a63;
+  --accent-text: #0d6a56;
+  --accent-tint: #eef7f3;
+  --on-accent: #ffffff;
+  --link: #3b5ba5;
+  --warn: #9a5b12;
+  --warn-tint: #fbf3e6;
+  --lane: rgb(27 30 33 / 0.022);
+  --input-fill: rgb(96 101 109 / 0.07);
+  --store-fill: rgb(27 30 33 / 0.045);
+  --f-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --f-serif: "Newsreader", "Source Serif 4", Georgia, "Times New Roman", serif;
+  --f-mono: "Geist Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #131517;
+    --paper-2: #181a1c;
+    --surface: #1b1d1f;
+    --ink: #eceae4;
+    --ink-2: #c3c1ba;
+    --muted: #c3c1ba;
+    --soft: #9aa0a6;
+    --rule: #2c3034;
+    --rule-strong: #3a3f44;
+    --accent: #2cb08f;
+    --accent-text: #5fcbad;
+    --accent-tint: rgb(47 176 143 / 0.12);
+    --on-accent: #0b1411;
+    --link: #8aa6e6;
+    --warn: #e0a55a;
+    --warn-tint: rgb(224 165 90 / 0.12);
+    --lane: rgb(236 234 228 / 0.025);
+    --input-fill: rgb(154 160 166 / 0.08);
+    --store-fill: rgb(236 234 228 / 0.05);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #131517;
+  --paper-2: #181a1c;
+  --surface: #1b1d1f;
+  --ink: #eceae4;
+  --ink-2: #c3c1ba;
+  --muted: #c3c1ba;
+  --soft: #9aa0a6;
+  --rule: #2c3034;
+  --rule-strong: #3a3f44;
+  --accent: #2cb08f;
+  --accent-text: #5fcbad;
+  --accent-tint: rgb(47 176 143 / 0.12);
+  --on-accent: #0b1411;
+  --link: #8aa6e6;
+  --warn: #e0a55a;
+  --warn-tint: rgb(224 165 90 / 0.12);
+  --lane: rgb(236 234 228 / 0.025);
+  --input-fill: rgb(154 160 166 / 0.08);
+  --store-fill: rgb(236 234 228 / 0.05);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 16px/1.68 var(--f-sans);
+  padding-inline: 20px;
+}
+.wrap { max-width: 1000px; margin: 0 auto; padding-block: 56px 72px; }
+.prose { max-width: 68ch; }
+a { color: var(--accent-text); text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+code, .mono { font-family: var(--f-mono); font-size: 0.86em; }
+code { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 4px; padding: 0.05em 0.35em; overflow-wrap: anywhere; }
+
+.eyebrow {
+  margin: 0 0 18px;
+  font-size: 0.74rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--accent-text);
+}
+h1 {
+  margin: 0;
+  font-family: var(--f-serif); font-weight: 500;
+  font-size: clamp(2.1rem, 5.2vw, 3.3rem); line-height: 1.06; letter-spacing: -0.012em;
+  text-wrap: balance; max-width: 18ch;
+}
+.lede { margin: 22px 0 0; font-size: 1.14rem; line-height: 1.6; color: var(--ink-2); max-width: 62ch; }
+h2 {
+  margin: 72px 0 14px;
+  font-family: var(--f-serif); font-weight: 500; font-size: 1.85rem; line-height: 1.15; letter-spacing: -0.005em;
+  text-wrap: balance; scroll-margin-top: 16px;
+}
+h3 { margin: 28px 0 6px; font-size: 1rem; font-weight: 600; text-wrap: balance; }
+p { margin: 0 0 14px; }
+ul, ol { margin: 0 0 14px; padding-left: 1.2em; }
+li { margin: 4px 0; }
+li::marker { color: var(--soft); }
+.small { font-size: 0.9rem; }
+.muted { color: var(--soft); }
+
+/* Mục lục */
+.toc { margin: 36px 0 0; padding: 16px 0 0; border-top: 1px solid var(--rule-strong); display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 0.9rem; }
+.toc a { color: var(--ink-2); text-decoration: none; }
+.toc a:hover { color: var(--accent-text); text-decoration: underline; }
+.toc b { font-family: var(--f-mono); font-weight: 500; font-size: 0.8rem; color: var(--soft); margin-right: 6px; }
+
+/* Hỏi đáp nhanh */
+.qa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; margin: 28px 0 0; border-top: 1px solid var(--rule-strong); }
+.qa div { padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.qa h3 { margin: 0 0 6px; font-size: 1rem; }
+.qa p { margin: 0; font-size: 0.95rem; color: var(--ink-2); }
+
+/* Sơ đồ */
+figure { margin: 28px 0 10px; }
+.fig-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+svg.dg { display: block; width: 100%; min-width: 680px; height: auto; }
+svg.dg.narrow { max-width: 780px; min-width: 560px; }
+figcaption { margin-top: 10px; font-size: 0.9rem; color: var(--soft); max-width: 68ch; }
+
+svg.dg text { font-family: var(--f-sans); }
+svg.dg .paper { fill: var(--paper); }
+svg.dg .mask { fill: var(--paper); }
+svg.dg .node { fill: var(--surface); stroke: var(--ink); stroke-width: 1; }
+svg.dg .input { fill: var(--input-fill); stroke: var(--soft); stroke-width: 1; }
+svg.dg .store { fill: var(--store-fill); stroke: var(--muted); stroke-width: 1; }
+svg.dg .focal { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 1.3; }
+svg.dg .ext { fill: var(--store-fill); stroke: var(--soft); stroke-width: 1; }
+svg.dg .opt { stroke-dasharray: 4 3; }
+svg.dg .zone { fill: var(--lane); stroke: var(--rule-strong); stroke-width: 1; stroke-dasharray: 4 4; }
+svg.dg .lane-tint { fill: var(--lane); }
+svg.dg .chip { fill: var(--rule); }
+svg.dg .chip-accent { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 0.8; }
+svg.dg .rule { stroke: var(--rule-strong); stroke-width: 0.8; }
+svg.dg .lifeline { stroke: var(--rule-strong); stroke-width: 1; stroke-dasharray: 4 4; }
+svg.dg .frame { fill: var(--lane); stroke: var(--rule-strong); stroke-width: 1; }
+svg.dg .frame-tab { fill: var(--paper-2); stroke: var(--rule-strong); stroke-width: 1; }
+
+svg.dg .t-name { fill: var(--ink); font-size: 12.5px; font-weight: 600; }
+svg.dg .t-sub { fill: var(--muted); font-size: 10.5px; }
+svg.dg .t-tech { fill: var(--soft); font-family: var(--f-mono); font-size: 9.5px; }
+svg.dg .t-chip { fill: var(--ink); font-family: var(--f-mono); font-size: 9.5px; font-weight: 500; }
+svg.dg .t-eyebrow { fill: var(--soft); font-size: 9.5px; font-weight: 600; letter-spacing: 0.1em; }
+svg.dg .t-leg { fill: var(--muted); font-size: 11px; }
+svg.dg .t-msg { fill: var(--ink-2); font-size: 11px; }
+svg.dg .t-msg-mono { fill: var(--ink-2); font-family: var(--f-mono); font-size: 10.5px; }
+svg.dg .t-guard { fill: var(--soft); font-family: var(--f-mono); font-size: 9.5px; }
+svg.dg .lbl { fill: var(--soft); font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; }
+svg.dg .is-accent { fill: var(--accent-text); }
+
+svg.dg .c-muted { fill: none; stroke: var(--muted); stroke-width: 1; }
+svg.dg .c-accent { fill: none; stroke: var(--accent); stroke-width: 1.3; }
+svg.dg .c-link { fill: none; stroke: var(--link); stroke-width: 1; }
+svg.dg .c-dash { fill: none; stroke: var(--soft); stroke-width: 1; stroke-dasharray: 5 4; }
+svg.dg .c-dash-link { stroke-dasharray: 5 4; }
+svg.dg .mk-muted { fill: var(--muted); }
+svg.dg .mk-accent { fill: var(--accent); }
+svg.dg .mk-link { fill: var(--link); }
+svg.dg .mk-soft { fill: var(--soft); }
+
+/* Biểu đồ */
+svg.dg .axis { stroke: var(--rule-strong); stroke-width: 1; }
+svg.dg .gridline { stroke: var(--rule); stroke-width: 1; }
+svg.dg .t-axis { fill: var(--soft); font-family: var(--f-mono); font-size: 10px; }
+svg.dg .t-axis-title { fill: var(--soft); font-size: 10.5px; }
+svg.dg .curve { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+svg.dg .curve-2 { fill: none; stroke: var(--link); stroke-width: 2; stroke-linejoin: round; }
+svg.dg .curve-muted { fill: none; stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg.dg .target { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.7; }
+svg.dg .dot { fill: var(--accent); }
+svg.dg .dot-2 { fill: var(--link); }
+svg.dg .t-note { fill: var(--ink-2); font-size: 10.5px; }
+
+/* Bảng */
+.table-scroll { overflow-x: auto; margin: 18px 0 8px; border-top: 1px solid var(--rule-strong); }
+table { width: 100%; border-collapse: collapse; font-size: 0.93rem; line-height: 1.5; }
+th, td { text-align: left; vertical-align: top; padding: 11px 14px 11px 0; border-bottom: 1px solid var(--rule); }
+th { font-size: 0.74rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); padding-top: 14px; }
+td:first-child { font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.w-620 { min-width: 620px; } .w-700 { min-width: 700px; } .w-760 { min-width: 760px; } .w-820 { min-width: 820px; }
+.first-18 td:first-child { width: 18%; } .first-22 td:first-child { width: 22%; } .first-26 td:first-child { width: 26%; }
+.no { color: var(--warn); font-weight: 600; }
+.yes { color: var(--accent-text); font-weight: 600; }
+
+/* Khối số liệu */
+.ledger { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 24px; margin: 18px 0; border-top: 1px solid var(--rule-strong); }
+.ledger div { padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.ledger b { display: block; font-family: var(--f-serif); font-weight: 500; font-size: 1.75rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ledger span { display: block; margin-top: 4px; font-size: 0.86rem; color: var(--soft); line-height: 1.45; }
+
+.rec { margin: 18px 0; padding: 14px 18px; border-left: 2px solid var(--accent); background: var(--accent-tint); max-width: 72ch; }
+.rec p { margin: 0 0 8px; } .rec p:last-child { margin: 0; } .rec ul { margin: 6px 0 0; }
+.warnbox { margin: 18px 0; padding: 14px 18px; border-left: 2px solid var(--warn); background: var(--warn-tint); max-width: 72ch; font-size: 0.95rem; }
+.warnbox p { margin: 0 0 8px; } .warnbox p:last-child { margin: 0; }
+.label { display: inline-block; padding: 0 7px; border-radius: 999px; border: 1px solid var(--rule-strong); font-size: 0.74rem; font-weight: 600; color: var(--soft); vertical-align: 1px; white-space: nowrap; }
+.label.m { color: var(--accent-text); border-color: var(--accent); }
+blockquote.q { margin: 8px 0; padding-left: 14px; border-left: 2px solid var(--rule-strong); color: var(--ink-2); font-style: italic; max-width: 68ch; }
+ol.flow { padding-left: 1.3em; }
+ol.flow li { margin: 7px 0; }
+.refs { font-size: 0.92rem; line-height: 1.55; padding-left: 1.4em; }
+.refs li { margin: 8px 0; overflow-wrap: anywhere; }
+footer { margin-top: 72px; padding-top: 16px; border-top: 1px solid var(--rule-strong); font-size: 0.82rem; color: var(--soft); }
+
+/* Thử giọng đọc */
+.tester { margin: 22px 0 10px; padding: 18px 20px; border: 1px solid var(--rule-strong); border-radius: 8px; background: var(--surface); max-width: 760px; }
+.tester h3 { margin: 0 0 12px; }
+.tester-grid { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px 16px; align-items: center; }
+.tester .lab { font-size: 0.86rem; font-weight: 600; color: var(--ink-2); }
+.tester select, .tester input[type="text"] { width: 100%; font: inherit; font-size: 0.92rem; padding: 7px 10px; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--paper); color: var(--ink); }
+.tester .check { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9rem; color: var(--ink-2); }
+.tester .check input { margin-top: 0.3em; accent-color: var(--accent); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--rule-strong); border-radius: 6px; overflow: hidden; }
+.seg button { font: inherit; font-size: 0.88rem; padding: 6px 14px; border: 0; background: var(--paper); color: var(--ink); cursor: pointer; font-variant-numeric: tabular-nums; }
+.seg button + button { border-left: 1px solid var(--rule-strong); }
+.seg button[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-text); font-weight: 600; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.btn { font: inherit; font-size: 0.9rem; font-weight: 600; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--rule-strong); background: var(--paper); color: var(--ink); cursor: pointer; }
+.btn:hover { border-color: var(--soft); }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:focus-visible, .seg button:focus-visible, .tester select:focus-visible, .tester input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tester-out { margin: 12px 0 0; font-size: 0.88rem; color: var(--soft); min-height: 1.4em; }
+
+@media (max-width: 720px) {
+  .wrap { padding-block: 36px 56px; }
+  h2 { margin-top: 56px; font-size: 1.6rem; }
+  .qa { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  body { padding-inline: 16px; }
+  .tester-grid { grid-template-columns: 1fr; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } .btn:active { transform: none; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <p class="eyebrow">Nhịp · Sổ học TOEIC · Thiết kế v2, 25/09/2026</p>
+    <h1>Năm bài toán cho Nhịp v2</h1>
+    <p class="lede">Bóc tách tài liệu sao cho chắc, giọng đọc từ vựng rõ và hợp lệ, dữ liệu không chậm khi học nhiều ngày, luồng tải tài liệu qua MCP cho Claude Code, Claude Desktop, Codex, Cursor, và thuật toán ôn từ kèm hình ảnh. Mọi con số có nhãn <span class="label m">đo</span> được đo trên chính laptop này (Windows 11, Chrome và Edge 153, Node 24) bằng tài liệu tự soạn; phần còn lại lấy từ tài liệu chính thức hoặc nghiên cứu, ghi nguồn ở cuối trang.</p>
+    <div class="qa">
+      <div><h3>Bóc tách có chắc được không?</h3><p>Được, nếu chia đúng việc. Tệp có chữ (Word, Excel, PowerPoint, PDF có chữ) để chương trình chép: đúng 100% câu, lựa chọn, chỗ trống, đáp án trên bộ đề thử. Ảnh và scan để AI đọc. Sau đó chương trình đối chiếu từng câu AI viết với nguồn: bản thử bắt 11/11 lỗi cài sẵn, không báo nhầm lần nào.</p></div>
+      <div><h3>Chỉnh tốc độ đọc được không?</h3><p>Được. Với giọng Windows, Chrome chỉ đổi tốc độ theo nấc, nên mức 0,92 cũ vẫn đọc ở 1,0×. Đã sửa: 4 mức 0,6 / 0,8 / 1,0 / 1,2 quy đổi đúng nấc, nút "Nghe chậm", mặc định giọng Microsoft trên máy. Có ô thử ngay trong trang này.</p></div>
+      <div><h3>Âm thanh lấy ở đâu cho rõ, hợp lệ?</h3><p>Từ đơn: bản ghi giọng người thật trên Wikimedia (29/30 từ TOEIC thử có bản ghi, giấy phép mở, ghi công). Câu ví dụ và từ thiếu bản ghi: giọng Windows ngay trên máy; muốn giọng Anh, Úc, Canada thì cài thêm một lần, miễn phí. Giọng trực tuyến tắt sẵn vì gửi chữ ra ngoài.</p></div>
+      <div><h3>Học nhiều ngày có chậm không?</h3><p>Có, với cách lưu hiện nay: kho trình duyệt đầy ở khoảng buổi 76 (gần 6 tháng) và từ đó việc học mới mất khi tải lại. Bạn đã chọn Node.js + SQLite: mở bằng <code>Nhip.cmd</code>, mỗi lần chấm thẻ chỉ ghi đúng bản ghi đổi, dưới 1 ms, không chậm dần; tự sao lưu mỗi ngày.</p></div>
+      <div><h3>Ý tưởng MCP của bạn có ổn không?</h3><p>Đúng hướng, sửa ba điểm: MCP là lớp mỏng bọc quanh các lệnh đã kiểm tra, bài học vẫn là tệp; tải lên xong cần một cú nhấp để AI chạy (không có khoá API thì không client nào tự chạy khi có tệp mới); "giao diện chung" chính là ứng dụng, cộng gói buổi học gửi qua Zalo.</p></div>
+      <div><h3>Thuật toán ôn từ nào?</h3><p>FSRS-6, thuật toán mở mà Anki, RemNote, Mochi đang dùng: dự đoán nhớ/quên tốt hơn SM-2 rất rõ trên dữ liệu của khoảng 10.000 người dùng Anki. Bản thử viết cho Nhịp đạt 34/34 kiểm thử chính thức. Hình ảnh chỉ cho từ cụ thể, đặt ở mặt sau thẻ.</p></div>
+    </div>
+    <nav class="toc" aria-label="Mục lục">
+      <a href="#tong-quan"><b>0</b>Bức tranh chung</a>
+      <a href="#boc-tach"><b>1</b>Bóc tách tài liệu</a>
+      <a href="#giong-doc"><b>2</b>Giọng đọc</a>
+      <a href="#du-lieu"><b>3</b>Dữ liệu</a>
+      <a href="#luong-ai"><b>4</b>Luồng AI và MCP</a>
+      <a href="#on-tu"><b>5</b>Ôn từ và hình ảnh</a>
+      <a href="#nguoi-dung"><b>6</b>Tìm hiểu người dùng</a>
+      <a href="#lo-trinh"><b>7</b>Lộ trình</a>
+      <a href="#nguon"><b>8</b>Nguồn</a>
+    </nav>
+  </header>
+
+  <section id="tong-quan">
+    <h2>0. Bức tranh chung</h2>
+    <div class="prose">
+      <p>Không thêm thư viện. Ứng dụng mở bằng <code>Nhip.cmd</code> (máy chủ Node.js trên chính máy bạn, dữ liệu trong SQLite; mục 3) hoặc vẫn nhấp đúp <code>index.html</code> như cũ. Thay đổi chính: mọi thứ AI ghi vào bài học đều đi qua <strong>một lõi đã kiểm tra</strong> (các lệnh trong <code>tools/lib</code>), dù AI là Claude Code, Claude Desktop, Codex hay Cursor. MCP chỉ là cửa để các AI đó gọi lõi này.</p>
+    </div>
+    <figure>
+      <div class="fig-scroll"><svg class="dg" viewBox="0 0 1000 552" role="img" aria-labelledby="g0-title g0-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="g0-title">Kiến trúc Nhịp v2</title>
+  <desc id="g0-desc">Bạn hoặc giáo viên dùng ứng dụng Nhịp trong trình duyệt. Ứng dụng ghi từng bản ghi vào dữ liệu học IndexedDB, ghi tệp tải lên vào thư mục Nhịp và nạp bài mới từ đó. AI của bạn gọi MCP server nhip qua stdio; MCP gọi công cụ Nhịp đã kiểm tra; công cụ đọc ghi thư mục Nhịp và chỉ ra mạng khi chạy lệnh tải âm thanh, ảnh từ Wikimedia Commons.</desc>
+  <defs>
+    <marker id="g0-m" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-muted" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="g0-ms" markerWidth="8" markerHeight="6" refX="1" refY="3" orient="auto"><polygon class="mk-muted" points="8 0, 0 3, 8 6"/></marker>
+    <marker id="g0-l" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-link" points="0 0, 8 3, 0 6"/></marker>
+  </defs>
+  <rect class="paper" width="1000" height="552"/>
+  <rect class="zone" x="290" y="64" width="520" height="436" rx="8"/>
+  <rect class="mask" x="296" y="67.5" width="206" height="16" rx="2"/><text class="lbl" x="302" y="78">TRÊN MÁY BẠN · KHÔNG CẦN MÁY CHỦ</text>
+
+  <path class="c-muted" d="M 220 128 L 319 128" marker-end="url(#g0-m)"/>
+  <path class="c-muted" d="M 500 128 L 599 128" marker-end="url(#g0-m)"/>
+  <rect class="mask" x="510" y="106" width="80" height="16" rx="2"/><text class="lbl" x="550" y="117" text-anchor="middle">TỪNG BẢN GHI</text>
+  <path class="c-muted" d="M 410 162 L 410 254" marker-start="url(#g0-ms)" marker-end="url(#g0-m)"/>
+  <rect class="mask" x="418" y="200" width="178" height="16" rx="2"/><text class="lbl" x="424" y="211">GHI TỆP TẢI LÊN · NẠP BÀI MỚI</text>
+  <path class="c-muted" d="M 599 288 L 501 288" marker-start="url(#g0-ms)" marker-end="url(#g0-m)"/>
+  <rect class="mask" x="520" y="266" width="60" height="16" rx="2"/><text class="lbl" x="550" y="277" text-anchor="middle">ĐỌC, GHI</text>
+  <path class="c-link c-dash-link" d="M 780 288 L 839 288" marker-end="url(#g0-l)"/>
+  <path class="c-muted" d="M 220 448 L 319 448" marker-end="url(#g0-m)"/>
+  <rect class="mask" x="244" y="426" width="52" height="16" rx="2"/><text class="lbl" x="270" y="437" text-anchor="middle">STDIO</text>
+  <path class="c-muted" d="M 500 448 L 682 448 Q 690 448 690 440 L 690 322" marker-end="url(#g0-m)"/>
+  <rect class="mask" x="506" y="426" width="160" height="16" rx="2"/><text class="lbl" x="586" y="437" text-anchor="middle">GỌI LỆNH ĐÃ KIỂM TRA</text>
+
+  <rect class="mask" x="40" y="96" width="180" height="64" rx="6"/><rect class="input" x="40" y="96" width="180" height="64" rx="6"/>
+  <text class="t-name" x="130" y="121" text-anchor="middle">Bạn, giáo viên</text><text class="t-sub" x="130" y="137" text-anchor="middle">tải tài liệu, học, duyệt</text><text class="t-tech" x="130" y="153" text-anchor="middle">Chrome hoặc Edge</text>
+  <rect class="mask" x="320" y="96" width="180" height="64" rx="6"/><rect class="node" x="320" y="96" width="180" height="64" rx="6"/>
+  <text class="t-name" x="410" y="121" text-anchor="middle">Ứng dụng Nhịp</text><text class="t-sub" x="410" y="137" text-anchor="middle">trang Tải lên, Chờ duyệt</text><text class="t-tech" x="410" y="153" text-anchor="middle">index.html · file://</text>
+  <rect class="mask" x="600" y="96" width="180" height="64" rx="6"/><rect class="store" x="600" y="96" width="180" height="64" rx="6"/>
+  <text class="t-name" x="690" y="121" text-anchor="middle">Dữ liệu học</text><text class="t-sub" x="690" y="137" text-anchor="middle">thẻ, lần làm bài, ghi chú</text><text class="t-tech" x="690" y="153" text-anchor="middle">IndexedDB</text>
+  <rect class="mask" x="320" y="256" width="180" height="64" rx="6"/><rect class="store" x="320" y="256" width="180" height="64" rx="6"/>
+  <text class="t-name" x="410" y="281" text-anchor="middle">Thư mục Nhịp</text><text class="t-sub" x="410" y="297" text-anchor="middle">bài học là tệp, có git</text><text class="t-tech" x="410" y="313" text-anchor="middle">content/ · tai-lieu/</text>
+  <rect class="mask" x="600" y="256" width="180" height="64" rx="6"/><rect class="focal" x="600" y="256" width="180" height="64" rx="6"/>
+  <text class="t-name is-accent" x="690" y="281" text-anchor="middle">Công cụ Nhịp</text><text class="t-sub" x="690" y="297" text-anchor="middle">chép, đối chiếu, âm thanh</text><text class="t-tech" x="690" y="313" text-anchor="middle">tools/lib · 0 thư viện</text>
+  <rect class="mask" x="840" y="256" width="150" height="64" rx="6"/><rect class="ext opt" x="840" y="256" width="150" height="64" rx="6"/>
+  <text class="t-name" x="915" y="281" text-anchor="middle">Wikimedia</text><text class="t-sub" x="915" y="297" text-anchor="middle">âm thanh, ảnh mở</text><text class="t-tech" x="915" y="313" text-anchor="middle">khi chạy lệnh</text>
+  <rect class="mask" x="40" y="416" width="180" height="64" rx="6"/><rect class="ext" x="40" y="416" width="180" height="64" rx="6"/>
+  <text class="t-name" x="130" y="441" text-anchor="middle">AI của bạn</text><text class="t-sub" x="130" y="457" text-anchor="middle">Claude, Codex, Cursor</text><text class="t-tech" x="130" y="473" text-anchor="middle">gói bạn đang dùng</text>
+  <rect class="mask" x="320" y="416" width="180" height="64" rx="6"/><rect class="node" x="320" y="416" width="180" height="64" rx="6"/>
+  <text class="t-name" x="410" y="441" text-anchor="middle">MCP server “nhip”</text><text class="t-sub" x="410" y="457" text-anchor="middle">8 công cụ, 3 quy trình</text><text class="t-tech" x="410" y="473" text-anchor="middle">tools/mcp-server.mjs</text>
+
+  <line class="rule" x1="24" y1="516" x2="976" y2="516"/>
+  <text class="t-eyebrow" x="24" y="538">CHÚ THÍCH</text>
+  <g transform="translate(124,530)"><rect class="focal" x="0" y="-4" width="28" height="16" rx="3"/><text class="t-leg" x="38" y="8">lõi đã kiểm tra: mọi thay đổi bài học đi qua đây</text></g>
+  <g transform="translate(480,530)"><rect class="store" x="0" y="-4" width="28" height="16" rx="3"/><text class="t-leg" x="38" y="8">dữ liệu trên máy</text></g>
+  <g transform="translate(640,530)"><rect class="ext" x="0" y="-4" width="28" height="16" rx="3"/><text class="t-leg" x="38" y="8">bên ngoài</text></g>
+  <g transform="translate(780,530)"><path class="c-link c-dash-link" d="M 0 4 L 26 4" marker-end="url(#g0-l)"/><text class="t-leg" x="38" y="8">qua mạng, tuỳ chọn</text></g>
+</svg></div>
+      <figcaption>AI không sửa tệp bài học trực tiếp nữa mà gọi lệnh qua MCP; lệnh từ chối dữ liệu sai và trả lời cách sửa. Claude Code vẫn làm theo cách cũ được (skill <code>/them-bai-hoc</code>), cũng đi qua cùng các lệnh đó. Máy chủ cục bộ với SQLite là bước sau, chỉ khi cần (mục 3).</figcaption>
+    </figure>
+  </section>
+
+  <section id="boc-tach">
+    <h2>1. Bóc tách tài liệu: chắc nhờ chia việc và đối chiếu</h2>
+    <div class="prose">
+      <p>Mục tiêu là mọi chữ vào bài học phải đúng như tài liệu của cô, <strong>kể cả chỗ cô viết sai</strong>, để bạn học đúng cái cô dạy và đáp án không lệch. Để đo, tôi dựng một bộ đề TOEIC 4 trang tự soạn: Part 5 với nhiều kiểu chỗ trống, Part 6 có đoạn thư, Part 7 hai cột, bảng từ vựng 5 cột, khoá đáp án, ghi chú tiếng Việt, và 8 lỗi cài sẵn của "cô". Bộ đề được xuất ra mọi dạng bạn có thể nhận: Word, Excel, PowerPoint, bản <code>.doc</code> cũ, PDF có chữ, ảnh scan, ảnh chụp nghiêng mờ, bảng viết. Sau đó đo từng cách đọc.</p>
+    </div>
+    <figure>
+      <div class="fig-scroll"><svg class="dg" viewBox="0 0 1060 410" role="img" aria-labelledby="g1-title g1-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="g1-title">Ai làm gì khi bóc tách tài liệu</title>
+  <desc id="g1-desc">Bạn tải tài liệu lên. Chương trình nhận tệp và chép nguyên văn chữ từ Word, Excel, PowerPoint, PDF có chữ; ảnh và scan chuyển cho AI đọc. AI soạn bài theo mẫu từ chữ đã chép và chữ đọc từ ảnh. Chương trình đối chiếu từng câu AI viết với nguồn; có lỗi thì trả lại AI sửa; còn cờ thì chuyển bạn duyệt; duyệt xong thì xuất bản để học.</desc>
+  <defs>
+    <marker id="g1-m" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-muted" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="g1-a" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-accent" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="g1-s" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-soft" points="0 0, 8 3, 0 6"/></marker>
+  </defs>
+  <rect class="paper" width="1060" height="410"/>
+  <rect class="lane-tint" x="0" y="48" width="1060" height="100"/><line class="rule" x1="0" y1="48" x2="1060" y2="48"/>
+  <text class="t-eyebrow" x="65" y="102" text-anchor="middle">CHƯƠNG TRÌNH</text>
+  <line class="rule" x1="0" y1="148" x2="1060" y2="148"/><text class="t-eyebrow" x="65" y="202" text-anchor="middle">AI</text>
+  <rect class="lane-tint" x="0" y="248" width="1060" height="100"/><line class="rule" x1="0" y1="248" x2="1060" y2="248"/>
+  <text class="t-eyebrow" x="65" y="302" text-anchor="middle">BẠN</text>
+  <line class="rule" x1="0" y1="348" x2="1060" y2="348"/><line class="rule" x1="130" y1="48" x2="130" y2="348"/>
+  <rect class="chip" x="202" y="8" width="36" height="18" rx="9"/><text class="t-chip" x="220" y="21" text-anchor="middle">01</text><text class="t-eyebrow" x="220" y="41" text-anchor="middle">NHẬN TỆP</text>
+  <rect class="chip" x="382" y="8" width="36" height="18" rx="9"/><text class="t-chip" x="400" y="21" text-anchor="middle">02</text><text class="t-eyebrow" x="400" y="41" text-anchor="middle">CHÉP CHỮ</text>
+  <rect class="chip" x="562" y="8" width="36" height="18" rx="9"/><text class="t-chip" x="580" y="21" text-anchor="middle">03</text><text class="t-eyebrow" x="580" y="41" text-anchor="middle">ĐỌC ẢNH</text>
+  <rect class="chip" x="742" y="8" width="36" height="18" rx="9"/><text class="t-chip" x="760" y="21" text-anchor="middle">04</text><text class="t-eyebrow" x="760" y="41" text-anchor="middle">SOẠN BÀI</text>
+  <rect class="chip-accent" x="922" y="8" width="36" height="18" rx="9"/><text class="t-chip is-accent" x="940" y="21" text-anchor="middle">05</text><text class="t-eyebrow is-accent" x="940" y="41" text-anchor="middle">ĐỐI CHIẾU, DUYỆT</text>
+
+  <path class="c-muted" d="M 204 260 L 204 137" marker-end="url(#g1-m)"/>
+  <path class="c-muted" d="M 295 98 L 324 98" marker-end="url(#g1-m)"/>
+  <path class="c-muted" d="M 236 136 L 236 190 Q 236 198 244 198 L 504 198" marker-end="url(#g1-m)"/>
+  <rect class="mask" x="300" y="176" width="72" height="16" rx="2"/><text class="lbl" x="336" y="187" text-anchor="middle">SCAN, ẢNH</text>
+  <path class="c-muted" d="M 475 98 L 744 98 Q 752 98 752 106 L 752 159" marker-end="url(#g1-m)"/>
+  <rect class="mask" x="548" y="76" width="88" height="16" rx="2"/><text class="lbl" x="592" y="87" text-anchor="middle">CHỮ ĐÃ CHÉP</text>
+  <path class="c-muted" d="M 655 198 L 684 198" marker-end="url(#g1-m)"/>
+  <path class="c-accent" d="M 835 198 L 924 198 Q 932 198 932 190 L 932 137" marker-end="url(#g1-a)"/>
+  <rect class="mask" x="856" y="160" width="66" height="16" rx="2"/><text class="lbl" x="889" y="171" text-anchor="middle">BẢN NHÁP</text>
+  <path class="c-dash" d="M 865 84 L 784 84 Q 776 84 776 92 L 776 159" marker-end="url(#g1-s)"/>
+  <rect class="mask" x="784" y="62" width="78" height="16" rx="2"/><text class="lbl" x="823" y="73" text-anchor="middle">LỖI → AI SỬA</text>
+  <path class="c-muted" d="M 952 136 L 952 259" marker-end="url(#g1-m)"/>
+  <rect class="mask" x="958" y="214" width="46" height="16" rx="2"/><text class="lbl" x="962" y="225">CÓ CỜ</text>
+  <path class="c-muted" d="M 865 298 L 656 298" marker-end="url(#g1-m)"/>
+  <rect class="mask" x="712" y="276" width="96" height="16" rx="2"/><text class="lbl" x="760" y="287" text-anchor="middle">DUYỆT XONG</text>
+
+  <rect class="mask" x="145" y="60" width="150" height="76" rx="6"/><rect class="node" x="145" y="60" width="150" height="76" rx="6"/>
+  <text class="t-name" x="220" y="85" text-anchor="middle">Nhận tệp</text><text class="t-sub" x="220" y="101" text-anchor="middle">loại tệp, dấu vân tay</text><text class="t-tech" x="220" y="117" text-anchor="middle">_inbox/ngày/</text>
+  <rect class="mask" x="325" y="60" width="150" height="76" rx="6"/><rect class="node" x="325" y="60" width="150" height="76" rx="6"/>
+  <text class="t-name" x="400" y="85" text-anchor="middle">Chép nguyên văn</text><text class="t-sub" x="400" y="101" text-anchor="middle">Word, Excel, PDF chữ</text><text class="t-tech" x="400" y="117" text-anchor="middle">read · pdftotext</text>
+  <rect class="mask" x="865" y="60" width="150" height="76" rx="6"/><rect class="focal" x="865" y="60" width="150" height="76" rx="6"/>
+  <text class="t-name is-accent" x="940" y="85" text-anchor="middle">Đối chiếu nguồn</text><text class="t-sub" x="940" y="101" text-anchor="middle">từng câu, từng lựa chọn</text><text class="t-tech" x="940" y="117" text-anchor="middle">verify</text>
+  <rect class="mask" x="505" y="160" width="150" height="76" rx="6"/><rect class="node" x="505" y="160" width="150" height="76" rx="6"/>
+  <text class="t-name" x="580" y="185" text-anchor="middle">Đọc ảnh</text><text class="t-sub" x="580" y="201" text-anchor="middle">scan, ảnh, bảng viết</text><text class="t-tech" x="580" y="217" text-anchor="middle">Opus hoặc Sonnet</text>
+  <rect class="mask" x="685" y="160" width="150" height="76" rx="6"/><rect class="node" x="685" y="160" width="150" height="76" rx="6"/>
+  <text class="t-name" x="760" y="185" text-anchor="middle">Soạn theo mẫu</text><text class="t-sub" x="760" y="201" text-anchor="middle">bài học, từ, giải thích</text><text class="t-tech" x="760" y="217" text-anchor="middle">session.json</text>
+  <rect class="mask" x="145" y="260" width="150" height="76" rx="6"/><rect class="input" x="145" y="260" width="150" height="76" rx="6"/>
+  <text class="t-name" x="220" y="285" text-anchor="middle">Tải tài liệu lên</text><text class="t-sub" x="220" y="301" text-anchor="middle">chọn đúng buổi</text><text class="t-tech" x="220" y="317" text-anchor="middle">trang Tải lên</text>
+  <rect class="mask" x="505" y="260" width="150" height="76" rx="6"/><rect class="input" x="505" y="260" width="150" height="76" rx="6"/>
+  <text class="t-name" x="580" y="285" text-anchor="middle">Học</text><text class="t-sub" x="580" y="301" text-anchor="middle">ôn thẻ, làm bài</text><text class="t-tech" x="580" y="317" text-anchor="middle">Nhịp</text>
+  <rect class="mask" x="865" y="260" width="150" height="76" rx="6"/><rect class="input" x="865" y="260" width="150" height="76" rx="6"/>
+  <text class="t-name" x="940" y="285" text-anchor="middle">Duyệt cờ</text><text class="t-sub" x="940" y="301" text-anchor="middle">đáp án từ ảnh, chữ Việt</text><text class="t-tech" x="940" y="317" text-anchor="middle">Chờ duyệt</text>
+
+  <line class="rule" x1="24" y1="372" x2="1036" y2="372"/>
+  <text class="t-eyebrow" x="24" y="394">CHÚ THÍCH</text>
+  <g transform="translate(124,388)"><rect class="focal" x="0" y="-4" width="28" height="16" rx="3"/><text class="t-leg" x="38" y="8">đối chiếu từng chữ AI viết với nguồn</text></g>
+  <g transform="translate(420,388)"><path class="c-dash" d="M 0 4 L 26 4" marker-end="url(#g1-s)"/><text class="t-leg" x="38" y="8">trả lỗi kèm cách sửa, AI sửa đến khi hết</text></g>
+  <g transform="translate(740,388)"><rect class="input" x="0" y="-4" width="28" height="16" rx="3"/><text class="t-leg" x="38" y="8">việc của bạn</text></g>
+</svg></div>
+      <figcaption>Chép nguyên văn là việc của chương trình (đúng từng chữ, kiểm thử được, không tốn token). AI chỉ đọc những gì chỉ có dạng hình, và làm phần cần hiểu. Mọi thứ AI viết đều bị đối chiếu với nguồn trước khi tới tay bạn.</figcaption>
+    </figure>
+
+    <h3>Đo được gì <span class="label m">đo</span></h3>
+    <div class="ledger">
+      <div><b>100%</b><span>câu, lựa chọn, chỗ trống và 15/15 đáp án khi chương trình đọc PDF có chữ bằng <code>pdftotext</code> có sẵn; 60–70 ms cho 4 trang, đọc đúng thứ tự trang hai cột</span></div>
+      <div><b>50/50</b><span>ô bảng từ vựng dựng lại đúng từ PDF, kể cả bảng vắt sang trang sau (chế độ <code>-table</code> cộng bộ đọc 60 dòng)</span></div>
+      <div><b>15/15</b><span>ca khó của bản thử đọc Excel và PowerPoint (ô gộp, ngày, sheet ẩn, thứ tự slide, ghi chú). Tệp <code>.doc</code>, <code>.xls</code>, <code>.ppt</code> cũ đổi qua Office cho kết quả y hệt bản mới</span></div>
+      <div><b>0%</b><span>dấu tiếng Việt mà OCR có sẵn của Windows giữ được (chỉ có tiếng Anh), 0/8 chỗ trống. Nhưng nó đọc đúng 97–99,6% từ tiếng Anh trên scan sạch, có toạ độ từng từ</span></div>
+      <div><b>6/8</b><span>lỗi cài sẵn của cô được Opus giữ nguyên trên ảnh chụp mờ; Sonnet 5/8. Haiku chỉ 1/8, đổi nghĩa tiếng Việt và đọc sai 2 chữ cái đáp án mà không báo</span></div>
+      <div><b>11/11</b><span>lỗi cài vào bản AI soạn bị bản thử đối chiếu nguồn bắt được, 0 lần báo nhầm, với nguồn là PDF chữ, Word hay OCR</span></div>
+    </div>
+
+    <h3>Ai làm gì với từng loại tệp</h3>
+    <div class="table-scroll">
+      <table class="w-820 first-18">
+        <thead><tr><th>Loại tệp</th><th>Chương trình (chính xác, 0 token)</th><th>AI (hiểu, đọc hình)</th><th>Bạn</th></tr></thead>
+        <tbody>
+          <tr><td>Word .docx</td><td>Chép ra Markdown, giữ gạch chân, tô sáng, chữ màu (dấu đáp án); dựng nháp câu hỏi và khoá; ảnh trong tệp đưa sang đường đọc ảnh</td><td>Ghép khối thành bài, viết giải thích, nghĩa</td><td>Dấu đáp án mơ hồ</td></tr>
+          <tr><td>Word, Excel, PowerPoint cũ (.doc, .xls, .ppt)</td><td>Đổi sang bản mới bằng Office có trên máy (Word 6 s, Excel 3,7 s, PowerPoint 1,8 s), rồi xử lý như bản mới. Máy không có Office thì nhờ bạn "Lưu thành" bản mới</td><td>Như trên</td><td>Không</td></tr>
+          <tr><td>Excel .xlsx</td><td>Chép từng ô đúng giá trị (ngày, %, ô gộp, kết quả công thức); báo sheet, hàng ẩn</td><td>Chọn cột nào là từ, nghĩa, ví dụ</td><td>Sheet nào là đáp án</td></tr>
+          <tr><td>PowerPoint .pptx</td><td>Chữ theo đúng thứ tự slide, bảng, ghi chú của người trình bày; ảnh trong slide đưa sang đường đọc ảnh</td><td>Tóm tắt, đọc chữ trong ảnh</td><td>Không</td></tr>
+          <tr><td>PDF có chữ</td><td><code>pdftotext</code> ba chế độ: thứ tự đọc, xuống dòng, bảng. Tách khoá đáp án, nháp câu hỏi; báo chỗ trống bị ngắt dòng, gạch nối cuối dòng, font tiếng Việt cũ TCVN3</td><td>Cấu trúc và phán đoán từ bản đã chép, không gõ lại</td><td>Chỉ khi có cờ</td></tr>
+          <tr><td>PDF scan, ảnh chụp tài liệu</td><td>Cắt trang thành ảnh bằng Windows (không cần cài); OCR Windows làm "nhân chứng" cho số câu, chữ cái đáp án, từ tiếng Anh</td><td>Mô hình mạnh chép nguyên văn từng trang, rồi soạn</td><td>Đáp án đọc từ ảnh (luôn luôn), vùng chữ Việt, phiên âm</td></tr>
+          <tr><td>Ảnh bảng viết</td><td>Nhân chứng OCR (thường yếu)</td><td>Chép vào ghi chú bài học, không bao giờ thành đáp án</td><td>Luôn duyệt</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Vì sao AI mạnh vẫn phải bị kiểm</h3>
+    <div class="prose">
+      <p>Khi ảnh mờ, AI dựa vào những gì nó "biết" để đoán, và <strong>sửa hộ</strong> đúng những chỗ cô viết sai hoặc viết khác: "tu sữa" thành "tu sửa", phiên âm của cô thành phiên âm từ điển, "recieve" thành "receive". Mô hình nhỏ (Haiku) còn đổi nghĩa ("tính từ sở hữu" thành "tính từ số nhiều") và đọc sai 2 chữ cái đáp án mà không báo. Các AI trong phép thử đều đã được dặn "chép nguyên văn, không sửa", nên lời dặn thôi là chưa đủ. Vì vậy thiết kế dựa vào <strong>kiểm tra bằng chương trình</strong>.</p>
+      <p>Với PDF có chữ, công cụ Read của Claude Code thật ra cũng đọc lớp chữ (Sonnet nói rõ điều này), tức là cùng thứ chương trình chép được miễn phí. Còn trên máy này, Read không đọc được PDF theo từng trang vì thiếu <code>pdftoppm</code>; chương trình sẽ tự cắt trang bằng Windows.</p>
+    </div>
+
+    <h3>Ba lớp kiểm</h3>
+    <ol class="flow prose">
+      <li><strong>Đối chiếu nguồn</strong> (lệnh mới <code>verify</code>). Mọi đề, lựa chọn, câu trong đoạn văn, từ và câu ví dụ AI ghi vào <code>session.json</code> phải tìm thấy trong bản chép của tệp gốc: khớp nguyên văn sau khi chuẩn hoá (NFC, dấu ngoặc, gạch ngang, kiểu chỗ trống); hoặc khớp "bộ khung" chữ và số; với nguồn OCR thì khớp gần đúng tối đa 10% và so từng từ tiếng Anh. Kèm kiểm cấu trúc: số câu liên tục, Part 2 có 3 lựa chọn, các Part khác có 4, câu Part 5 có chỗ trống, mỗi câu Part 6 có "(n) ___" trong đoạn, số đáp án bằng số câu, đáp án "tài liệu" trùng khoá.</li>
+      <li><strong>Hai lần đọc cho ảnh.</strong> Bản AI chép được so với OCR Windows theo vị trí từng từ. Lệch ở số hoặc chữ cái đáp án: mức cao; lệch từ tiếng Anh: mức vừa. Ảnh quá mờ để OCR làm chứng thì cả trang được đánh dấu "cần đọc lần hai và bạn xem", thay vì báo tràn lan. Chữ Việt và phiên âm thì OCR không thấy được, nên luôn cần lần đọc thứ hai hoặc bạn xem.</li>
+      <li><strong>Bạn duyệt</strong> trong màn hình "Chờ duyệt", chỉ những chỗ có cờ, kèm ảnh cắt đúng vùng đó.</li>
+    </ol>
+    <div class="rec">
+      <p><strong>Bản thử đã chạy:</strong> đối chiếu nguồn 110 dòng, 0 báo nhầm, bắt 11/11 lỗi cài vào. Hai lần đọc: 0 báo nhầm mức cao hoặc vừa trên scan sạch với cả Opus, Sonnet, Haiku; bắt 12/14 lỗi cài vào (2 lỗi lọt là đổi dấu tiếng Việt và phiên âm) và bắt được cả lỗi thật Haiku tự sửa ("recieve" thành "receive", "punctualy" thành "punctually").</p>
+    </div>
+
+    <h3>Bộ đề vàng và ngưỡng đạt</h3>
+    <div class="table-scroll">
+      <table class="w-620 first-26">
+        <thead><tr><th>Chỉ số</th><th>Tệp có chữ</th><th>Scan, ảnh chụp</th></tr></thead>
+        <tbody>
+          <tr><td>Tìm đủ câu, không thừa</td><td>100%</td><td>100% sau khi duyệt; câu thiếu đều có cờ</td></tr>
+          <tr><td>Lựa chọn khớp nguyên văn</td><td>100%</td><td>≥ 99%, 0 chỗ lệch không có cờ</td></tr>
+          <tr><td>Giữ chỗ trống</td><td>100%</td><td>100%</td></tr>
+          <tr><td>Đáp án</td><td>100%</td><td>100% sau khi bạn xác nhận</td></tr>
+          <tr><td>Ô bảng từ vựng</td><td>100%</td><td>≥ 98%, còn lại có cờ</td></tr>
+          <tr><td>Giữ lỗi của cô</td><td>100%</td><td>≥ 7/8 trên scan sạch; lỗi mất đều có cờ</td></tr>
+          <tr><td>Báo nhầm trên bản đúng</td><td>0</td><td>0 ở mức cao và vừa trên scan sạch</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p>Bộ đề vàng gồm bộ sinh đề tự soạn (đã có trong bản thử, xuất đủ mọi định dạng) và 5–10 tài liệu thật khi bạn đồng ý, chỉ lưu trên máy, không vào git. Phần chạy bằng chương trình nằm trong <code>npm run check</code>; thêm 4 kịch bản eval cho agent: PDF scan, PDF dài hơn 10 trang, Excel từ vựng, ảnh chụp có đáp án sai cài sẵn.</p>
+      <h3>Lưu ý thực tế</h3>
+      <ul>
+        <li><strong>Chụp tài liệu:</strong> mỗi ảnh một trang, đặt phẳng, đủ sáng, cạnh ngắn từ 1.500 px. Ảnh mờ làm AI đoán nhiều hơn đọc.</li>
+        <li><strong>Chọn mô hình:</strong> chép ảnh bằng Opus hoặc Sonnet. Không dùng Haiku cho khoá đáp án và chữ tiếng Việt.</li>
+        <li><strong>Chương trình báo khi gặp:</strong> PDF không có lớp chữ, font tiếng Việt cũ TCVN3 (chữ kiểu "Bµi tËp"), sheet hoặc slide ẩn, chỗ trống bị ngắt dòng, gạch nối cuối dòng bị nuốt ("self-checkout" thành "selfcheckout").</li>
+        <li><strong>Office tự động hoá khá mong manh:</strong> PowerPoint không chạy ẩn được và sẽ dính vào cửa sổ bạn đang mở. Lệnh đổi định dạng chạy trong tiến trình riêng, có giới hạn thời gian, và từ chối khi PowerPoint đang mở.</li>
+        <li><strong>Tiết kiệm:</strong> với một buổi học (Word 4 trang, PDF 10 trang, 6 trang scan, 2 ảnh bảng), để chương trình đọc trước giúp AI dùng ít hơn khoảng 35–45% ngữ cảnh; ước tính chi phí ở mục 4. Quan trọng hơn: chữ đã chép thì kiểm chứng được.</li>
+        <li><strong>Tuỳ chọn về sau</strong> (phải cài, cần bạn đồng ý): tesseract.js với mô hình tiếng Việt làm nhân chứng thứ hai cho chữ Việt.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="giong-doc">
+    <h2>2. Giọng đọc từ vựng: tốc độ, nguồn, bản quyền</h2>
+    <div class="prose">
+      <p><strong>Chỉnh được tốc độ, nhưng hiện chưa có tác dụng.</strong> Ứng dụng đang gửi <code>rate = 0,92</code> cho mọi lần đọc. Với giọng Windows, Chrome và Edge chỉ đổi tốc độ theo nấc nguyên: nấc bằng phần nguyên của 10 × log<sub>10</sub>(rate), mỗi nấc nhanh hoặc chậm khoảng 1,116 lần. Mọi giá trị từ 0,8 đến 1,25 rơi vào nấc 0, nên đọc y như 1,0×. Đo trong Chrome 153 bằng thời lượng một câu, âm lượng 0, không phát ra tiếng:</p>
+    </div>
+    <div class="table-scroll">
+      <table class="w-620">
+        <thead><tr><th>rate gửi đi</th><th class="num">Giọng Windows (David, Zira)</th><th class="num">Giọng Google trong Chrome</th></tr></thead>
+        <tbody>
+          <tr><td>0,5</td><td class="num">0,72×</td><td class="num">0,51×</td></tr>
+          <tr><td>0,6</td><td class="num">0,81×</td><td class="num">0,59×</td></tr>
+          <tr><td>0,8</td><td class="num">1,00×</td><td class="num">0,77×</td></tr>
+          <tr><td>0,92 (ứng dụng hiện tại)</td><td class="num no">1,00×</td><td class="num">0,90×</td></tr>
+          <tr><td>1,0</td><td class="num">1,00×</td><td class="num">1,00×</td></tr>
+          <tr><td>1,2</td><td class="num">1,00×</td><td class="num">1,31×</td></tr>
+          <tr><td>2,0</td><td class="num">1,41×</td><td class="num">3,66×</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p>Tệp ghi âm thì chỉnh chính xác bằng <code>playbackRate</code> và giữ nguyên cao độ, nhưng dưới 0,6× giọng bắt đầu méo (Roberts và Paliwal, 2020). Thêm một điều: trình duyệt chỉ cho đọc sau khi bạn đã bấm hoặc gõ phím trên trang.</p>
+      <h3>Máy bạn đang có giọng nào <span class="label m">đo</span></h3>
+      <ul>
+        <li><strong>Chrome:</strong> 3 giọng nằm trên máy (David, Mark, Zira, đều giọng Mỹ) và 19 giọng Google cần mạng; tiếng Anh chỉ có Mỹ, Anh nữ, Anh nam. Hồ sơ Chrome mới mở lần đầu chỉ thấy 3 giọng trên máy.</li>
+        <li><strong>Edge:</strong> 3 giọng trên máy và 321 giọng "Online (Natural)"; tiếng Anh có 17 giọng Mỹ, 5 Anh, 2 Úc, 2 Canada.</li>
+        <li>Giọng trực tuyến gửi chữ cần đọc về Google hoặc Microsoft và không đọc được khi mất mạng. Máy chưa cài giọng Anh, Úc, Canada của Windows.</li>
+      </ul>
+    </div>
+    <div class="table-scroll">
+      <table class="w-820 first-22">
+        <thead><tr><th>Nguồn</th><th>Nghe</th><th>Bản quyền</th><th>Cài đặt</th><th>Offline, riêng tư</th><th>Giọng TOEIC</th></tr></thead>
+        <tbody>
+          <tr><td>Bản ghi người thật (Wikimedia Commons, Lingua Libre)</td><td>Người bản ngữ, chất lượng không đều</td><td class="yes">CC0, CC BY-SA, PD: được lưu, ghi công</td><td>Không (lệnh tự tải)</td><td>Có sau khi tải; chỉ gửi từ cần tra</td><td>Mỹ 18/30, Anh 17/30, Úc và Canada 0</td></tr>
+          <tr><td>Giọng Windows trên máy</td><td>Rõ, hơi máy</td><td class="yes">Đi kèm Windows</td><td>Không; thêm Anh, Úc, Canada: 5 cú nhấp</td><td>Có</td><td>Mỹ; cài thêm đủ 4</td></tr>
+          <tr><td>Google (chỉ Chrome)</td><td>Tốt</td><td>Chỉ dùng trực tiếp</td><td>Không</td><td class="no">Gửi chữ về Google</td><td>Mỹ, Anh</td></tr>
+          <tr><td>Microsoft Online (chỉ Edge)</td><td>Rất tốt</td><td>Chỉ dùng trực tiếp</td><td>Không</td><td class="no">Gửi chữ về Microsoft</td><td>Đủ 4</td></tr>
+          <tr><td>Kokoro-82M, tạo sẵn tệp</td><td>Tự nhiên</td><td class="yes">Apache-2.0</td><td>Khoảng 0,4 GB thư viện, cần bạn đồng ý</td><td>Có</td><td>Mỹ, Anh</td></tr>
+          <tr><td>Từ điển (Cambridge, Oxford, Merriam-Webster), Forvo</td><td>Tốt</td><td class="no">Cấm lưu offline hoặc cấm truy vấn tự động</td><td>Khoá, hợp đồng</td><td>Không</td><td>Loại</td></tr>
+          <tr><td>Google Translate TTS, edge-tts</td><td>Tốt</td><td class="no">Vi phạm điều khoản</td><td>Không</td><td>Không</td><td>Loại</td></tr>
+          <tr><td>TTS đám mây (Azure, Google Cloud, Polly…)</td><td>Rất tốt</td><td>Theo điều khoản; 0–8 USD cho cả bộ từ</td><td>Tài khoản, thẻ, khoá</td><td class="no">Gửi chữ lên máy chủ</td><td>Đủ 4</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="rec">
+      <p><strong>Đề xuất: không nguồn nào một mình đạt đủ, ghép ba lớp thì đạt.</strong></p>
+      <ul>
+        <li><strong>Từ đơn:</strong> bản ghi người thật từ Commons (chỉ PD, CC0, CC BY, CC BY-SA). Lệnh <code>audio</code> tải về, cắt khoảng lặng, cân âm lượng về −20 dBFS, lưu thành tệp AAC khoảng 7 KB mỗi từ bằng bộ mã hoá có sẵn của Windows, ghi tác giả và giấy phép vào <code>tai-lieu/tu-vung/_nguon.json</code>. Không thêm thư viện.</li>
+        <li><strong>Câu ví dụ và từ thiếu bản ghi:</strong> giọng Windows trên máy, đọc trực tiếp; câu của tài liệu lớp không bao giờ gửi ra ngoài.</li>
+        <li><strong>Tốc độ:</strong> 4 mức và nút "Nghe chậm" 0,6×, quy đổi theo loại nguồn (bảng dưới).</li>
+        <li><strong>Giọng trực tuyến:</strong> tắt sẵn. Nếu bạn bật, chỉ dùng cho từ đơn.</li>
+        <li><strong>Nâng cấp tuỳ chọn:</strong> Kokoro tạo sẵn tệp câu giọng Mỹ, Anh tự nhiên hơn, cần bạn đồng ý cài.</li>
+      </ul>
+    </div>
+    <div class="table-scroll">
+      <table class="w-620">
+        <thead><tr><th>Mức bạn chọn</th><th class="num">Tệp ghi âm (playbackRate)</th><th class="num">Giọng Windows: rate gửi đi (nấc)</th><th class="num">Nghe thật</th></tr></thead>
+        <tbody>
+          <tr><td>0,6× (Nghe chậm)</td><td class="num">0,6</td><td class="num">0,28 (−5)</td><td class="num">≈ 0,58×</td></tr>
+          <tr><td>0,8×</td><td class="num">0,8</td><td class="num">0,56 (−2)</td><td class="num">0,80–0,82×</td></tr>
+          <tr><td>1,0×</td><td class="num">1</td><td class="num">1 (0)</td><td class="num">1,00×</td></tr>
+          <tr><td>1,2×</td><td class="num">1,2</td><td class="num">1,78 (+2)</td><td class="num">1,24–1,29×</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="tester" id="thu-giong">
+      <h3>Thử ngay trên trình duyệt của bạn</h3>
+      <div class="tester-grid">
+        <label class="lab" for="vt-voice">Giọng</label>
+        <select id="vt-voice"><option>Đang tải danh sách giọng…</option></select>
+        <span class="lab" id="vt-speed-label">Tốc độ</span>
+        <div class="seg" role="group" aria-labelledby="vt-speed-label" id="vt-speeds">
+          <button type="button" data-speed="0.6" aria-pressed="false">0,6×</button><button type="button" data-speed="0.8" aria-pressed="false">0,8×</button><button type="button" data-speed="1" aria-pressed="true">1,0×</button><button type="button" data-speed="1.2" aria-pressed="false">1,2×</button>
+        </div>
+        <label class="lab" for="vt-text">Câu thử</label>
+        <input type="text" id="vt-text" value="Please submit your travel itinerary to the reception desk by Friday.">
+        <span class="lab">Cách gửi</span>
+        <label class="check" for="vt-map"><input type="checkbox" id="vt-map" checked> Quy đổi theo nấc của giọng Windows (cách đề xuất). Bỏ chọn để nghe cách ứng dụng đang gửi.</label>
+      </div>
+      <div class="btns">
+        <button type="button" class="btn primary" id="vt-play">Nghe</button>
+        <button type="button" class="btn" id="vt-now">Nghe như ứng dụng hiện tại (0,92)</button>
+        <button type="button" class="btn" id="vt-stop">Dừng</button>
+      </div>
+      <p class="tester-out" id="vt-out" aria-live="polite"></p>
+      <p class="small muted" style="margin:6px 0 0">Giọng ghi "trực tuyến" gửi câu thử (câu tự soạn ở trên, không phải tài liệu lớp) về Google hoặc Microsoft để đọc.</p>
+    </div>
+
+    <div class="prose">
+      <h3>Cài giọng Anh, Úc, Canada (một lần, khoảng 5 phút)</h3>
+      <ol class="flow">
+        <li>Nhấn <kbd>Windows</kbd> + <kbd>I</kbd>, vào <strong>Time &amp; language → Speech</strong>.</li>
+        <li>Ở "Manage voices", bấm <strong>Add voices</strong>, gõ "English", đánh dấu English (United Kingdom), English (Australia), English (Canada), bấm <strong>Add</strong> và chờ tải xong.</li>
+        <li>Đóng hẳn mọi cửa sổ Chrome rồi mở lại Nhịp; trong Cài đặt → Phát âm sẽ thấy "Có sẵn" ở các giọng mới.</li>
+      </ol>
+      <p>Dung lượng: 2.000 từ, mỗi từ 2 giọng, cộng 2.000 câu ví dụ lưu thành tệp, khoảng 60 MB; chỉ khoảng 18 MB nếu câu được đọc trực tiếp. Tệp nằm trong <code>tai-lieu/tu-vung/</code>, không nằm trong trình duyệt. Wikimedia giới hạn 10 yêu cầu mỗi phút với chương trình không để thông tin liên hệ; lệnh sẽ tải theo lô từng buổi (30 từ khoảng 33 yêu cầu) và <strong>không</strong> đưa email hay tên của bạn vào yêu cầu.</p>
+      <p class="small muted">Chưa đối chiếu lại được với sổ tay ETS hiện hành rằng đề TOEIC dùng đúng bốn giọng Mỹ, Anh, Canada, Úc; đây là mô tả phổ biến.</p>
+    </div>
+  </section>
+
+  <section id="du-lieu">
+    <h2>3. Dữ liệu học: không chậm, không mất sau nhiều tháng</h2>
+    <div class="prose">
+      <p>Tôi mô phỏng 1.000 buổi học (khoảng 25 thẻ và 45 câu mỗi buổi) và đo trên Chrome của máy này.</p>
+      <h3>Cách lưu hiện nay <span class="label m">đo</span></h3>
+      <ul>
+        <li>Mọi dữ liệu nằm trong một khối <code>localStorage</code>, lưu lại cả khối sau mỗi thao tác. Mỗi buổi làm khối to thêm khoảng 63 nghìn ký tự, hơn một nửa là bản chép lại nội dung lớp.</li>
+        <li><strong>Buổi 76 (khoảng 5,8 tháng) vượt trần 5 MB:</strong> mọi lần lưu lỗi, việc học mới mất khi tải lại trang.</li>
+        <li>Ngay ở buổi 50, mỗi lần lưu đã chặn giao diện 51 ms (ngưỡng "tác vụ dài" là 50 ms).</li>
+      </ul>
+    </div>
+    <div class="table-scroll">
+      <table class="w-820 first-22">
+        <thead><tr><th>Phương án</th><th>Trần</th><th>Mỗi lần lưu</th><th>Cài đặt</th><th>AI đọc được dữ liệu học</th></tr></thead>
+        <tbody>
+          <tr><td>localStorage cả khối (hiện nay)</td><td class="no">5 MB, vỡ ở buổi 76</td><td class="no">Tăng theo số buổi</td><td>Không</td><td>Không</td></tr>
+          <tr><td>IndexedDB theo bản ghi</td><td>Lớn</td><td>Nhỏ</td><td>Không</td><td>Không</td></tr>
+          <tr><td><strong>Node.js + SQLite trên máy (bạn chọn, đã làm)</strong></td><td class="yes">Lớn</td><td class="yes">0,1–0,9 ms giao diện, không tăng theo số buổi <span class="label m">đo</span></td><td>Cài Node.js, nhấp đúp <code>Nhip.cmd</code></td><td class="yes">Có, chỉ đọc</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="rec">
+      <p><strong>Đã làm: máy chủ Nhịp chạy trên chính máy bạn.</strong></p>
+      <ul>
+        <li><code>Nhip.cmd</code> chạy <code>node tools/server.mjs --open</code>, mở <code>http://127.0.0.1:5180</code>. Dữ liệu trong <code>du-lieu/nhip.db</code>, tệp đính kèm trong <code>du-lieu/tep/</code>. 0 thư viện: SQLite có sẵn trong Node.</li>
+        <li>Trang chỉ gửi bản ghi đã đổi (một giao dịch, dưới 0,4 ms); dựng lại từ CSDL khớp 100% với dữ liệu trong trang ở mọi cỡ đã đo.</li>
+        <li>Mỗi ngày tự sao lưu vào <code>du-lieu/sao-luu/</code>, giữ 14 bản. Nhật ký ôn không còn bị cắt ở 5.000 lượt.</li>
+        <li>Chỉ nhận kết nối từ chính máy này, kèm khoá trong cookie; trang web khác không đọc hay ghi được.</li>
+        <li>Mở bằng <code>index.html</code> vẫn chạy như cũ. Chuyển dữ liệu: Xuất sao lưu ở <code>index.html</code>, Khôi phục trong <code>Nhip.cmd</code>.</li>
+        <li>Còn lại: vẽ Sổ lỗi sai theo trang (trang này vẫn chậm dần, khoảng 1 giây ở buổi 90), chỉ lưu phần người học sở hữu.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="luong-ai">
+    <h2>4. Luồng tải tài liệu và AI: đơn giản, rẻ, dùng được với nhiều AI</h2>
+    <div class="prose">
+      <p>Ý tưởng của bạn: dựng MCP server cho chương trình, hướng dẫn cài; khi tải tài liệu lên thì chạy một quy trình để AI nghiên cứu, cô đọng, soạn bài tóm tắt lưu vào CSDL, bài về nhà, theo một mẫu học; có giao diện chung cho người học và cả giáo viên. Tôi đối chiếu với tài liệu chính thức của từng AI (tháng 9/2026) và thử trên máy này.</p>
+    </div>
+    <div class="table-scroll">
+      <table class="w-820 first-18">
+        <thead><tr><th>Phần ý tưởng</th><th>Đánh giá</th><th>Đề xuất</th></tr></thead>
+        <tbody>
+          <tr><td>MCP server cho chương trình</td><td><span class="yes">Đúng hướng.</span> Claude Code, Claude Desktop, Codex, Cursor, VS Code đều chạy MCP qua stdio; trừ Claude Desktop, AI nào cũng có tệp cấu hình theo dự án. Lý do ADR-001 từng bỏ MCP ("Codex, Cursor không dùng chung được") không còn đúng</td><td>Máy chủ mỏng, 0 thư viện, chỉ gọi các lệnh đã có trong <code>tools/lib</code>. Bản thử 3 công cụ: 29/29 kiểm tra đạt <span class="label m">đo</span></td></tr>
+          <tr><td>Hướng dẫn cài đặt</td><td>Cần</td><td>Tệp cấu hình sẵn trong dự án; gói <code>.mcpb</code> cài một cú nhấp cho Claude Desktop; lệnh <code>setup-ai</code> chỉ đề xuất và hỏi từng mục</td></tr>
+          <tr><td>Tải lên là AI tự chạy</td><td><span class="no">Chưa làm được</span> nếu chỉ dùng gói thuê bao: không AI nào tự chạy một lượt khi có tệp mới, và MCP server không tự khởi động AI được</td><td>Một cú nhấp "Chạy". Muốn tự động: tác vụ hẹn giờ chạy trên máy của Claude Desktop, vẫn dùng gói thuê bao</td></tr>
+          <tr><td>Tóm tắt lưu vào CSDL</td><td>Bài học đã có chỗ tốt hơn: tệp trong <code>content/</code>, được kiểm tra, đồng bộ theo khoá, có lịch sử git, gửi được cho người khác</td><td>Bài học vẫn là tệp; CSDL dành cho dữ liệu học (mục 3)</td></tr>
+          <tr><td>AI tạo bài về nhà</td><td>Bài về nhà là của cô, phải chép nguyên văn</td><td>AI soạn thêm phần "Luyện thêm từ lỗi sai", gắn nhãn trợ lý</td></tr>
+          <tr><td>Mẫu học cố định</td><td><span class="yes">Rất nên</span></td><td>Mẫu 7 phần; chương trình kiểm tra đủ phần</td></tr>
+          <tr><td>Giao diện chung cho người học, giáo viên</td><td>Chưa cần máy chủ đám mây</td><td>Chính ứng dụng (trang Tải lên, Chờ duyệt) và gói buổi học <code>.nhip</code> gửi qua Zalo, Drive</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <figure>
+      <div class="fig-scroll"><svg class="dg" viewBox="0 0 1000 612" role="img" aria-labelledby="g4-title g4-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="g4-title">Luồng từ lúc tải tài liệu đến lúc học</title>
+  <desc id="g4-desc">Bạn tải tài liệu và chọn buổi trong ứng dụng; ứng dụng ghi tệp vào inbox. Bạn bấm Chạy một lần; AI gọi nhip_read_material và nhận chữ đã chép, ảnh cần đọc, cờ. Trong vòng lặp đến khi hết lỗi, AI gọi nhip_save_draft với bài theo mẫu và nhận lỗi kèm cách sửa. AI gọi nhip_publish; công cụ báo ứng dụng có bài mới, nạp khi bạn quay lại tab; ứng dụng hiện Chờ duyệt rồi bạn học.</desc>
+  <defs>
+    <marker id="g4-m" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-muted" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="g4-a" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-accent" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="g4-s" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-soft" points="0 0, 8 3, 0 6"/></marker>
+  </defs>
+  <rect class="paper" width="1000" height="612"/>
+  <line class="lifeline" x1="110" y1="72" x2="110" y2="596"/>
+  <line class="lifeline" x1="370" y1="72" x2="370" y2="596"/>
+  <line class="lifeline" x1="630" y1="72" x2="630" y2="596"/>
+  <line class="lifeline" x1="890" y1="72" x2="890" y2="596"/>
+
+  <rect class="frame" x="588" y="312" width="354" height="136"/>
+  <path class="frame-tab" d="M 588 312 L 666 312 L 666 324 L 658 332 L 588 332 Z"/>
+  <text class="t-guard" x="596" y="326">vòng lặp</text><text class="t-guard" x="674" y="326">[đến khi 0 lỗi]</text>
+
+  <path class="c-muted" d="M 110 110 L 369 110" marker-end="url(#g4-m)"/>
+  <rect class="mask" x="164" y="88" width="152" height="16" rx="2"/><text class="t-msg" x="240" y="99" text-anchor="middle">Tải tài liệu, chọn buổi</text>
+  <path class="c-muted" d="M 370 154 L 629 154" marker-end="url(#g4-m)"/>
+  <rect class="mask" x="428" y="132" width="144" height="16" rx="2"/><text class="t-msg" x="500" y="143" text-anchor="middle">ghi vào _inbox/ngày/</text>
+  <path class="c-accent" d="M 110 198 L 889 198" marker-end="url(#g4-a)"/>
+  <rect class="mask" x="412" y="176" width="176" height="16" rx="2"/><text class="t-msg is-accent" x="500" y="187" text-anchor="middle">Bấm “Chạy”: một cú nhấp</text>
+  <path class="c-muted" d="M 890 242 L 631 242" marker-end="url(#g4-m)"/>
+  <rect class="mask" x="696" y="220" width="128" height="16" rx="2"/><text class="t-msg-mono" x="760" y="231" text-anchor="middle">nhip_read_material</text>
+  <path class="c-dash" d="M 630 286 L 889 286" marker-end="url(#g4-s)"/>
+  <rect class="mask" x="668" y="264" width="184" height="16" rx="2"/><text class="t-msg" x="760" y="275" text-anchor="middle">chữ đã chép, ảnh cần đọc, cờ</text>
+  <path class="c-muted" d="M 890 366 L 631 366" marker-end="url(#g4-m)"/>
+  <rect class="mask" x="664" y="344" width="192" height="16" rx="2"/><text class="t-msg" x="760" y="355" text-anchor="middle"><tspan class="t-msg-mono">nhip_save_draft</tspan>: bài theo mẫu</text>
+  <path class="c-dash" d="M 630 414 L 889 414" marker-end="url(#g4-s)"/>
+  <rect class="mask" x="700" y="392" width="120" height="16" rx="2"/><text class="t-msg" x="760" y="403" text-anchor="middle">lỗi kèm cách sửa</text>
+  <path class="c-muted" d="M 890 482 L 631 482" marker-end="url(#g4-m)"/>
+  <rect class="mask" x="714" y="460" width="92" height="16" rx="2"/><text class="t-msg-mono" x="760" y="471" text-anchor="middle">nhip_publish</text>
+  <path class="c-muted" d="M 630 526 L 371 526" marker-end="url(#g4-m)"/>
+  <rect class="mask" x="402" y="504" width="196" height="16" rx="2"/><text class="t-msg" x="500" y="515" text-anchor="middle">bài mới, nạp khi quay lại tab</text>
+  <path class="c-muted" d="M 370 570 L 111 570" marker-end="url(#g4-m)"/>
+  <rect class="mask" x="174" y="548" width="132" height="16" rx="2"/><text class="t-msg" x="240" y="559" text-anchor="middle">“Chờ duyệt”, rồi học</text>
+
+  <rect class="mask" x="25" y="20" width="170" height="52" rx="6"/><rect class="input" x="25" y="20" width="170" height="52" rx="6"/>
+  <text class="t-name" x="110" y="42" text-anchor="middle">Bạn, giáo viên</text><text class="t-sub" x="110" y="58" text-anchor="middle">trong trình duyệt</text>
+  <rect class="mask" x="285" y="20" width="170" height="52" rx="6"/><rect class="node" x="285" y="20" width="170" height="52" rx="6"/>
+  <text class="t-name" x="370" y="42" text-anchor="middle">Ứng dụng Nhịp</text><text class="t-sub" x="370" y="58" text-anchor="middle">Tải lên, Chờ duyệt</text>
+  <rect class="mask" x="545" y="20" width="170" height="52" rx="6"/><rect class="focal" x="545" y="20" width="170" height="52" rx="6"/>
+  <text class="t-name is-accent" x="630" y="42" text-anchor="middle">Công cụ + MCP</text><text class="t-sub" x="630" y="58" text-anchor="middle">kiểm tra mọi thứ ghi vào</text>
+  <rect class="mask" x="805" y="20" width="170" height="52" rx="6"/><rect class="ext" x="805" y="20" width="170" height="52" rx="6"/>
+  <text class="t-name" x="890" y="42" text-anchor="middle">AI của bạn</text><text class="t-sub" x="890" y="58" text-anchor="middle">Claude, Codex, Cursor</text>
+</svg></div>
+      <figcaption>Việc duy nhất bạn phải làm ngoài tải lên và duyệt là một cú nhấp "Chạy". AI không ghi tệp bài học trực tiếp; mọi lần ghi đi qua công cụ, công cụ trả lỗi kèm cách sửa cho tới khi sạch.</figcaption>
+    </figure>
+
+    <h3>Luồng đề xuất, từng bước</h3>
+    <ol class="flow prose">
+      <li><strong>Tải lên trong ứng dụng.</strong> Trang "Tải lên" dùng quyền truy cập thư mục của Chrome, Edge; quyền này có cả khi mở Nhịp bằng nhấp đúp <span class="label m">đo</span>. Chọn ngày buổi học trên lịch, kéo thả tệp; ảnh được thu nhỏ ngay; tệp ghi vào <code>content/_inbox/&lt;ngày&gt;/</code> kèm tệp mô tả (buổi, ghi chú của bạn). Chưa có trang này thì thả tệp bằng Explorer như hiện nay.</li>
+      <li><strong>Một cú nhấp để AI chạy.</strong> Nút "Chạy bằng…" trong ứng dụng: sao chép câu lệnh; hoặc mở Claude Code với câu lệnh điền sẵn; hoặc bấm "Run now" ở tác vụ "Nhịp: xử lý tài liệu mới" trong Claude Desktop.</li>
+      <li><strong>Chương trình bóc tách</strong> như mục 1: bản nháp câu hỏi với mọi đáp án để trống, kèm cờ.</li>
+      <li><strong>AI soạn theo mẫu 7 phần</strong>, qua công cụ MCP (hoặc skill <code>/them-bai-hoc</code> trong Claude Code).</li>
+      <li><strong>Chương trình kiểm tra:</strong> cấu trúc, đối chiếu nguồn, đủ mẫu, nguồn đáp án. Có lỗi thì trả "cách sửa" để AI tự sửa.</li>
+      <li><strong>Ứng dụng tự nạp bài mới</strong> khi bạn quay lại tab (nạp lại <code>data/content.js</code> chạy được trên <code>file://</code> <span class="label m">đo</span>), hiện mục "Chờ duyệt"; bạn duyệt rồi học.</li>
+    </ol>
+    <div class="rec"><p><strong>Làm được ngay hôm nay:</strong> thả tệp vào <code>content/_inbox</code>, rồi gõ <code>/them-bai-hoc</code> trong tab Code của Claude Desktop. Các bước trên làm luồng này nhanh hơn và dùng được với cả Codex, Cursor.</p></div>
+
+    <div class="table-scroll">
+      <table class="w-700 first-26">
+        <thead><tr><th>Điểm vào</th><th>Được</th><th>Mất</th></tr></thead>
+        <tbody>
+          <tr><td>Trang Tải lên trong ứng dụng, không máy chủ</td><td>Kéo thả, chọn đúng buổi, lưu bản gốc, thu nhỏ ảnh</td><td>Chỉ Chrome, Edge; thường phải bấm cho phép thư mục mỗi phiên</td></tr>
+          <tr><td>Thả tệp vào <code>content/_inbox</code> bằng Explorer</td><td>Chạy ngay hôm nay</td><td>Ngày buổi học phải suy ra từ tên tệp</td></tr>
+          <tr><td>Đính kèm tệp trong khung chat AI</td><td>Quen tay</td><td>AI phải gõ lại toàn bộ chữ (tốn, dễ sai), không lưu tệp gốc, mất dấu đáp án trong Word. Chỉ hợp cho ghi chú nhanh</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>MCP server “nhip”: 8 công cụ, không có công cụ xoá</h3>
+    <div class="table-scroll">
+      <table class="w-760 first-22">
+        <thead><tr><th>Công cụ</th><th>Làm gì</th><th>Loại</th></tr></thead>
+        <tbody>
+          <tr><td><code>nhip_status</code></td><td>Hôm nay, inbox, buổi gần đây, câu thiếu đáp án, lỗi, việc nên làm tiếp</td><td>Chỉ đọc</td></tr>
+          <tr><td><code>nhip_list_sessions</code></td><td>Danh sách buổi rút gọn, phân trang</td><td>Chỉ đọc</td></tr>
+          <tr><td><code>nhip_get_session</code></td><td>Xem một buổi theo phần: tóm tắt, bài học, từ, bài tập (20 câu mỗi trang)</td><td>Chỉ đọc</td></tr>
+          <tr><td><code>nhip_read_material</code></td><td>Đọc tài liệu trong inbox: Word thành Markdown, PDF thành chữ theo trang, scan và ảnh thành ảnh đã thu nhỏ; kèm bản nháp và cờ</td><td>Không sửa bài</td></tr>
+          <tr><td><code>nhip_create_session</code></td><td>Tạo buổi, chép tệp gốc vào <code>tai-lieu/</code>; ngày đã có buổi thì trả về buổi đó</td><td>Gọi lại không sao</td></tr>
+          <tr><td><code>nhip_save_draft</code></td><td>Ghi bài theo mẫu; chỉ viết thêm; mọi đáp án bị ép về trống; kiểm tra trước khi ghi</td><td>Không phá</td></tr>
+          <tr><td><code>nhip_set_answers</code></td><td>Điền đáp án theo khoá; không có tuỳ chọn ghi đè, xung đột trả về cho bạn quyết; đáp án của trợ lý phải có giải thích và nhãn</td><td>Không phá</td></tr>
+          <tr><td><code>nhip_publish</code></td><td>Kiểm tra toàn bộ rồi đóng gói <code>data/content.js</code>; còn lỗi thì không ghi</td><td>Gọi lại không sao</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p>Kèm 3 quy trình dựng sẵn (<code>them_bai_hoc</code>, <code>dap_an_den_sau</code>, <code>luyen_tu_loi_sai</code>) và tài nguyên: schema, mẫu bài học, bài ví dụ, quy trình theo từng mục (nạp mục cần dùng thay vì cả 30.000 ký tự). Máy chủ chỉ đọc trong <code>_inbox/</code> và <code>tai-lieu/</code>, chỉ ghi vào buổi học, không gọi mạng; tài liệu lớp được bọc nhãn "dữ liệu, không phải lệnh". Mỗi kết quả có <code>message</code> và <code>next</code> (việc nên làm tiếp), nên cả AI không hỗ trợ quy trình dựng sẵn (Codex) vẫn đi đúng đường. Toàn bộ định nghĩa khoảng 1.500–2.000 token.</p>
+      <p><strong>Dữ liệu học cho AI:</strong> phần "Luyện thêm từ lỗi sai" cần biết bạn hay sai gì. Ứng dụng có nút "Xuất cho trợ lý" ghi <code>du-lieu/tien-do-&lt;ngày&gt;.json</code> (không vào git): chỉ các lỗi sai đã tổng hợp (câu, loại lỗi, lựa chọn, đáp án, mức tự tin), không có ghi chú, không có tên bạn. Công cụ chỉ đọc <code>nhip_learner_insights</code> đọc tệp này. Bạn quyết định khi nào xuất.</p>
+    </div>
+
+    <h3>Cài đặt theo AI bạn dùng</h3>
+    <div class="table-scroll">
+      <table class="w-760 first-22">
+        <thead><tr><th>AI</th><th>Cách</th><th>Công sức</th></tr></thead>
+        <tbody>
+          <tr><td>Claude Code (tab Code của Claude Desktop)</td><td>Đang chạy skill <code>/them-bai-hoc</code>; thêm <code>.mcp.json</code> vào dự án thì duyệt một lần</td><td>0–1 bước</td></tr>
+          <tr><td>Claude Desktop, khung chat (bạn học chưa cài Node)</td><td>Bấm đúp tệp <code>nhip.mcpb</code> → Install → chọn thư mục Nhịp; Claude Desktop có sẵn Node. Không sửa tệp cấu hình bằng tay: bản cài từ Microsoft Store đọc một tệp khác với tệp nút "Edit Config" mở</td><td>4 cú nhấp, khoảng 2 phút</td></tr>
+          <tr><td>Codex</td><td>Đánh dấu tin cậy dự án; <code>.codex/config.toml</code> trong dự án; chép skill sang <code>.agents/skills/</code> vì Codex không hỗ trợ quy trình dựng sẵn của MCP</td><td>2 bước</td></tr>
+          <tr><td>Cursor</td><td><code>.cursor/mcp.json</code> trong dự án rồi bật trong Settings → MCP, hoặc liên kết "Add to Cursor". Cursor đọc tệp Word đính kèm thành chữ vô nghĩa, nên Word phải đi qua lệnh đọc của Nhịp</td><td>1–2 bước</td></tr>
+          <tr><td>VS Code Copilot</td><td><code>.mcp.json</code> ở thư mục gốc (dùng chung với Claude Code)</td><td>1 bước</td></tr>
+          <tr><td>Gemini CLI</td><td>Không khuyên dùng cho tài liệu lớp: đăng nhập miễn phí đã ngừng từ 18/06/2026, bậc API miễn phí dùng dữ liệu để cải tiến sản phẩm</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="prose">Lệnh <code>node tools/setup-ai.mjs</code> dò các AI có trên máy (máy này có Claude Code, Claude Desktop, Codex, Cursor, VS Code) và mặc định chỉ hiện những gì sẽ ghi; thêm <code>--apply</code> thì hỏi từng mục, sao lưu tệp cũ, chỉ ghi tệp trong dự án, không bao giờ sửa cấu hình của Claude Desktop, không gọi mạng.</p>
+
+    <h3>Tự động mà không cần khoá API</h3>
+    <div class="table-scroll">
+      <table class="w-760 first-26">
+        <thead><tr><th>Cách</th><th>Chạy khi</th><th>Ghi chú</th></tr></thead>
+        <tbody>
+          <tr><td>Tác vụ trên máy của Claude Desktop (Routines → Local)</td><td>"Run now", hoặc hằng ngày khi app mở và máy thức</td><td><span class="yes">Tốt nhất.</span> Dùng gói thuê bao và MCP trên máy. Cần thử "Run now" trước: tài khoản của bạn đang bị chặn chạy nền (lỗi 403), chưa rõ lệnh chặn có áp dụng cho loại tác vụ này</td></tr>
+          <tr><td><code>codex exec</code> gọi từ Task Scheduler</td><td>Theo lịch hoặc khi có tệp mới</td><td>Gói ChatGPT Plus trở lên; OpenAI xếp vào loại dùng nâng cao</td></tr>
+          <tr><td>Kênh (channels) của Claude Code</td><td>Ngay khi có tệp mới</td><td>Chỉ bản dòng lệnh, đang thử nghiệm; bản thử đã phát đúng thông báo <span class="label m">đo</span></td></tr>
+          <tr><td>Khoá API Claude</td><td>Ngay khi tải lên</td><td>Khoảng 0,23 USD mỗi buổi với Sonnet 5 (0,11 USD nếu gửi theo lô); thêm dịch vụ mạng nên cần bạn đồng ý</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Chi phí một buổi học</h3>
+    <div class="prose"><p>Ước tính cho Word 4 trang, PDF 10 trang, 6 trang scan, 2 ảnh bảng, khoảng 80 câu; giá API ngày 25/09/2026. Với gói thuê bao (Claude Pro 20 USD/tháng), chi phí thêm bằng 0 nhưng vẫn tính vào hạn mức 5 giờ và hạn mức tuần.</p></div>
+    <div class="table-scroll">
+      <table class="w-620">
+        <thead><tr><th>Mô hình</th><th class="num">AI đọc hết</th><th class="num">Chương trình đọc trước</th><th class="num">Một lần gọi API</th></tr></thead>
+        <tbody>
+          <tr><td>Haiku 4.5</td><td class="num">0,48 USD</td><td class="num">0,26 USD</td><td class="num">0,09 USD</td></tr>
+          <tr><td>Sonnet 5</td><td class="num">1,39 USD</td><td class="num">0,64 USD</td><td class="num">0,23 USD</td></tr>
+          <tr><td>Opus 5.5</td><td class="num">1,98 USD</td><td class="num">1,03 USD</td><td class="num">0,45 USD</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="prose">
+      <li><strong>Chương trình đọc trước:</strong> giảm 46–54% mỗi lượt làm việc của AI.</li>
+      <li><strong>Thu nhỏ ảnh chụp</strong> về khoảng 1,3 triệu điểm ảnh: mỗi ảnh từ khoảng 4.800 xuống 1.600 token.</li>
+      <li><strong>PDF có chữ:</strong> dùng lớp chữ thay ảnh trang, bớt khoảng 28.000 token cho mỗi PDF 10 trang.</li>
+      <li><strong>Hướng dẫn cho AI:</strong> nạp theo từng mục, từ khoảng 9.500 xuống 3.000 token mỗi lượt.</li>
+      <li><strong>Một người xử lý rồi gửi gói cho cả lớp:</strong> chi phí chia cho số học viên.</li>
+    </ul>
+
+    <h3>Mẫu bài học 7 phần</h3>
+    <div class="table-scroll">
+      <table class="w-760 first-26">
+        <thead><tr><th>Phần</th><th>Nằm ở đâu</th><th>Vì sao</th></tr></thead>
+        <tbody>
+          <tr><td>1. Tóm tắt tối đa 10 dòng, trung thành với tài liệu; phần trợ lý thêm đặt riêng trong "Ghi chú của trợ lý"</td><td><code>lesson.md</code>, mục "Tóm tắt"</td><td>Tóm tắt chỉ để định hướng; đọc lại tóm tắt là cách học kém hiệu quả (Dunlosky và cộng sự, 2013)</td></tr>
+          <tr><td>2. Trọng tâm: quy tắc, chiến lược theo Part, mẹo và ví dụ của cô</td><td>Mục "Trọng tâm"</td><td>Ví dụ mẫu giảm tải nhận thức</td></tr>
+          <tr><td>3. Từ vựng: danh sách của cô hoặc tối đa 20 từ; ví dụ lấy từ tài liệu; âm thanh; ảnh cho từ cụ thể</td><td><code>vocab</code></td><td>Khoảng 10 lần gặp mới nhớ chắc (Webb, 2007); ôn giãn cách</td></tr>
+          <tr><td>4. Bài về nhà: chép nguyên văn, đáp án chỉ từ khoá</td><td><code>exercises</code></td><td>Tự kiểm tra hiệu quả hơn đọc lại</td></tr>
+          <tr><td>5. Luyện thêm từ lỗi sai: câu mới AI soạn, trộn các Part, gắn nhãn trợ lý</td><td><code>exercises</code>, nguồn "trợ lý"</td><td>Học từ lỗi (Metcalfe, 2017)</td></tr>
+          <tr><td>6. Tự kiểm tra: 3–5 câu hỏi nhớ lại</td><td>Mục "Tự kiểm tra"</td><td>Luyện truy xuất</td></tr>
+          <tr><td>7. Lịch ôn: FSRS cho từ; tự kiểm tra ghi chú sau 1 → 3 → 7 → 21 ngày</td><td>Ứng dụng tự tính</td><td>Ôn giãn cách</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="prose">Chương trình kiểm tra đủ các phần (thiếu thì báo ▲), bài AI soạn có nhãn, mọi đáp án có nguồn, câu có đáp án phải có giải thích. Schema thêm hai trường tuỳ chọn <code>origin</code> (ai soạn) và <code>flags</code> (cờ còn mở).</p>
+
+    <h3>Giáo viên dùng chung, không cần máy chủ</h3>
+    <ul class="prose">
+      <li><strong>Gói buổi học <code>.nhip</code>:</strong> một tệp nén gồm bảng kê (định dạng, buổi, tên người soạn tự nhập, dấu vân tay từng tệp, có đáp án hay không, giấy phép), <code>session.json</code>, <code>lesson.md</code> và tệp gốc. Đáp án có thể phát sau hạn nộp bằng một gói riêng, khớp cơ chế "đáp án đến sau" đã có.</li>
+      <li><strong>Nhập:</strong> kéo gói vào ứng dụng (giải nén ngay trong trình duyệt, không cần AI hay Node) hoặc dùng lệnh <code>import</code>; kiểm dấu vân tay, không đè nội dung đã có.</li>
+      <li><strong>Một người xử lý bằng AI một lần</strong> (cô hoặc lớp trưởng) rồi gửi cả lớp qua Zalo, Drive, email: chi phí chia cho cả lớp, cô được duyệt nội dung.</li>
+      <li><strong>Bản quyền, riêng tư:</strong> chỉ đóng gói tài liệu cô tự soạn; sách thương mại (ETS…) chỉ ghi tên sách và số trang, không kèm bản scan; không đăng công khai; cắt mặt và tên khỏi ảnh bảng. Tài liệu sẽ đi tới nhà cung cấp AI bạn chọn: gói cá nhân của Claude có công tắc cho phép dùng dữ liệu để huấn luyện (bật thì giữ 5 năm, tắt thì 30 ngày); gói doanh nghiệp và API mặc định không dùng để huấn luyện.</li>
+      <li><strong>Bản có máy chủ cho nhiều học viên</strong> (để sau): tài khoản, phân quyền, lưu tệp có kiểm soát, đồng bộ tiến độ, sao lưu, tuân thủ luật bảo vệ dữ liệu cá nhân của Việt Nam; hạ tầng khoảng 0–25 USD/tháng.</li>
+    </ul>
+    <div class="warnbox"><p><strong>Khi nào mới cần máy chủ cục bộ:</strong> khi muốn AI đọc dữ liệu học liên tục, tải lên mà không phải cấp quyền thư mục, hoặc chạy bằng khoá API. Đo trên máy này: trang mở bằng nhấp đúp gọi được máy chủ <code>127.0.0.1</code> mà không có lời hỏi nào, và gửi kèm <code>Origin: null</code> (mọi tệp HTML cục bộ đều gửi như vậy). Vì thế máy chủ phải từ chối <code>Origin: null</code>, chỉ nhận đúng tên máy <code>127.0.0.1</code>, và dùng mã thông báo.</p></div>
+  </section>
+
+  <section id="on-tu">
+    <h2>5. Ôn từ: FSRS thay SM-2, hình ảnh đúng chỗ</h2>
+    <div class="prose">
+      <p>Nhịp đang dùng SM-2, thuật toán từ năm 1990 mà Anki dùng làm mặc định nhiều năm. SM-2 không ước lượng xác suất bạn còn nhớ, nên ôn trễ 3 tuần vẫn được tính như ôn đúng hạn và không đặt được mục tiêu "nhớ 90%". Các thuật toán phổ biến hiện nay:</p>
+    </div>
+    <div class="table-scroll">
+      <table class="w-820 first-18">
+        <thead><tr><th>Thuật toán</th><th>Ai dùng</th><th class="num">Dự đoán nhớ/quên (log loss, thấp là tốt)</th><th>Ghi chú</th></tr></thead>
+        <tbody>
+          <tr><td>SM-2</td><td>Anki (mặc định), Obsidian, Noji</td><td class="num">0,722 (bản của Anki: 0,616)</td><td>Mã mở, đơn giản; không có xác suất nhớ</td></tr>
+          <tr><td>FSRS-6</td><td>Anki (tự bật), RemNote, Mochi, SiYuan, Logseq; SuperMemo 20 đưa vào để so sánh</td><td class="num yes">0,346 (tham số riêng) · 0,366 (mặc định)</td><td>Mở (MIT, BSD). Có xác suất nhớ từng thẻ, đặt được mục tiêu nhớ, xử lý đúng thẻ ôn trễ</td></tr>
+          <tr><td>HLR</td><td>Duolingo (2016), nay dùng mô hình khác</td><td class="num">0,469</td><td>Cần dữ liệu của rất nhiều người học</td></tr>
+          <tr><td>Quizlet (Learn)</td><td>Quizlet</td><td class="num">chưa công bố</td><td>Chỉ có một bài năm 2017 tả mô hình hồi quy; "Memory Score" chưa công bố cách tính</td></tr>
+          <tr><td>Leitner</td><td>Thẻ giấy, nhiều ứng dụng nhỏ</td><td class="num">không có trong bộ chấm</td><td>Hộp 1, 2, 4… ngày</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="prose small muted">Số liệu từ bộ chấm srs-benchmark: khoảng 10.000 người dùng Anki, 350 triệu lượt ôn. Bộ chấm đo khả năng dự đoán, không đo kết quả học; do chính nhóm tác giả FSRS làm, trên dữ liệu Anki; chưa có thử nghiệm ngẫu nhiên có đối chứng. Anki 26.09 vẫn để SM-2 làm mặc định, FSRS phải tự bật.</p>
+
+    <figure>
+      <div class="fig-scroll"><svg class="dg narrow" viewBox="0 0 760 300" role="img" aria-labelledby="g5-title g5-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="g5-title">Đường nhớ của một từ khi ôn theo FSRS</title>
+  <desc id="g5-desc">Trục ngang là số ngày từ 0 đến 64, trục dọc là xác suất nhớ từ 50 đến 100 phần trăm. Nếu ôn mỗi khi xác suất nhớ còn khoảng 90 phần trăm, các lần ôn rơi vào ngày 2, ngày 13 và ngày 59, và sau mỗi lần ôn đường quên thoải hơn. Nếu không ôn, sau 64 ngày xác suất nhớ còn khoảng 60 phần trăm.</desc>
+  <rect class="paper" width="760" height="300"/>
+  <line class="gridline" x1="64" y1="36" x2="724" y2="36"/><line class="gridline" x1="64" y1="80" x2="724" y2="80"/><line class="gridline" x1="64" y1="124" x2="724" y2="124"/><line class="gridline" x1="64" y1="168" x2="724" y2="168"/><line class="gridline" x1="64" y1="212" x2="724" y2="212"/>
+  <line class="axis" x1="64" y1="256" x2="724" y2="256"/><line class="axis" x1="64" y1="36" x2="64" y2="256"/>
+  <text class="t-axis" x="56" y="39" text-anchor="end">100%</text><text class="t-axis" x="56" y="83" text-anchor="end">90%</text><text class="t-axis" x="56" y="127" text-anchor="end">80%</text><text class="t-axis" x="56" y="171" text-anchor="end">70%</text><text class="t-axis" x="56" y="215" text-anchor="end">60%</text><text class="t-axis" x="56" y="259" text-anchor="end">50%</text>
+  <text class="t-axis" x="64" y="274" text-anchor="middle">0</text><text class="t-axis" x="167.1" y="274" text-anchor="middle">10</text><text class="t-axis" x="270.3" y="274" text-anchor="middle">20</text><text class="t-axis" x="373.4" y="274" text-anchor="middle">30</text><text class="t-axis" x="476.5" y="274" text-anchor="middle">40</text><text class="t-axis" x="579.7" y="274" text-anchor="middle">50</text><text class="t-axis" x="682.8" y="274" text-anchor="middle">60</text>
+  <text class="t-axis-title" x="394" y="293" text-anchor="middle">ngày kể từ lần học đầu</text>
+  <text class="t-axis-title" x="64" y="22">xác suất còn nhớ</text>
+  <line class="target" x1="64" y1="80" x2="724" y2="80"/>
+  <text class="t-note" x="430" y="96" text-anchor="middle">còn nhớ khoảng 90% thì ôn</text>
+  <path class="curve-muted" d="M 64 36 L 67.4 44.9 L 70.9 52.6 L 74.3 59.4 L 77.8 65.4 L 81.2 70.9 L 84.6 75.8 L 88.1 80.4 L 91.5 84.5 L 94.9 88.4 L 98.4 92 L 101.8 95.3 L 105.3 98.5 L 108.7 101.5 L 112.1 104.3 L 115.6 106.9 L 119 109.4 L 122.4 111.8 L 125.9 114.1 L 129.3 116.3 L 132.8 118.3 L 136.2 120.3 L 139.6 122.3 L 143.1 124.1 L 146.5 125.9 L 149.9 127.6 L 153.4 129.2 L 156.8 130.8 L 160.3 132.4 L 163.7 133.8 L 167.1 135.3 L 170.6 136.7 L 174 138 L 177.4 139.3 L 180.9 140.6 L 184.3 141.9 L 187.8 143.1 L 191.2 144.2 L 194.6 145.4 L 198.1 146.5 L 201.5 147.6 L 204.9 148.7 L 208.4 149.7 L 211.8 150.7 L 215.3 151.7 L 218.7 152.7 L 222.1 153.6 L 225.6 154.5 L 229 155.5 L 232.4 156.3 L 235.9 157.2 L 239.3 158.1 L 242.8 158.9 L 246.2 159.7 L 249.6 160.5 L 253.1 161.3 L 256.5 162.1 L 259.9 162.9 L 263.4 163.6 L 266.8 164.3 L 270.3 165.1 L 273.7 165.8 L 277.1 166.5 L 280.6 167.1 L 284 167.8 L 287.4 168.5 L 290.9 169.1 L 294.3 169.8 L 297.8 170.4 L 301.2 171 L 304.6 171.6 L 308.1 172.3 L 311.5 172.8 L 314.9 173.4 L 318.4 174 L 321.8 174.6 L 325.3 175.1 L 328.7 175.7 L 332.1 176.2 L 335.6 176.8 L 339 177.3 L 342.4 177.8 L 345.9 178.4 L 349.3 178.9 L 352.8 179.4 L 356.2 179.9 L 359.6 180.4 L 363.1 180.9 L 366.5 181.3 L 369.9 181.8 L 373.4 182.3 L 376.8 182.8 L 380.3 183.2 L 383.7 183.7 L 387.1 184.1 L 390.6 184.6 L 394 185 L 397.4 185.4 L 400.9 185.9 L 404.3 186.3 L 407.8 186.7 L 411.2 187.1 L 414.6 187.5 L 418.1 187.9 L 421.5 188.3 L 424.9 188.7 L 428.4 189.1 L 431.8 189.5 L 435.3 189.9 L 438.7 190.3 L 442.1 190.7 L 445.6 191 L 449 191.4 L 452.4 191.8 L 455.9 192.1 L 459.3 192.5 L 462.8 192.8 L 466.2 193.2 L 469.6 193.5 L 473.1 193.9 L 476.5 194.2 L 479.9 194.6 L 483.4 194.9 L 486.8 195.2 L 490.3 195.6 L 493.7 195.9 L 497.1 196.2 L 500.6 196.6 L 504 196.9 L 507.4 197.2 L 510.9 197.5 L 514.3 197.8 L 517.8 198.1 L 521.2 198.4 L 524.6 198.7 L 528.1 199 L 531.5 199.3 L 534.9 199.6 L 538.4 199.9 L 541.8 200.2 L 545.3 200.5 L 548.7 200.8 L 552.1 201.1 L 555.6 201.4 L 559 201.7 L 562.4 201.9 L 565.9 202.2 L 569.3 202.5 L 572.8 202.8 L 576.2 203 L 579.6 203.3 L 583.1 203.6 L 586.5 203.8 L 589.9 204.1 L 593.4 204.4 L 596.8 204.6 L 600.3 204.9 L 603.7 205.1 L 607.1 205.4 L 610.6 205.6 L 614 205.9 L 617.4 206.1 L 620.9 206.4 L 624.3 206.6 L 627.8 206.9 L 631.2 207.1 L 634.6 207.3 L 638.1 207.6 L 641.5 207.8 L 644.9 208.1 L 648.4 208.3 L 651.8 208.5 L 655.3 208.8 L 658.7 209 L 662.1 209.2 L 665.6 209.4 L 669 209.7 L 672.4 209.9 L 675.9 210.1 L 679.3 210.3 L 682.8 210.6 L 686.2 210.8 L 689.6 211 L 693.1 211.2 L 696.5 211.4 L 699.9 211.6 L 703.4 211.8 L 706.8 212 L 710.3 212.3 L 713.7 212.5 L 717.1 212.7 L 720.6 212.9 L 724 213.1"/>
+  <path class="curve" d="M 64 36 L 66.6 42.8 L 69.2 48.9 L 71.7 54.4 L 74.3 59.4 L 76.9 64 L 79.5 68.2 L 82 72.2 L 84.6 75.8 L 84.6 36 L 84.6 36 L 88.1 38 L 91.5 39.9 L 94.9 41.8 L 98.4 43.6 L 101.8 45.3 L 105.3 47 L 108.7 48.6 L 112.1 50.2 L 115.6 51.8 L 119 53.3 L 122.4 54.8 L 125.9 56.2 L 129.3 57.6 L 132.8 59 L 136.2 60.3 L 139.6 61.6 L 143.1 62.9 L 146.5 64.1 L 149.9 65.3 L 153.4 66.5 L 156.8 67.7 L 160.3 68.8 L 163.7 69.9 L 167.1 71 L 170.6 72.1 L 174 73.2 L 177.4 74.2 L 180.9 75.2 L 184.3 76.2 L 187.8 77.2 L 191.2 78.1 L 194.6 79.1 L 198.1 80 L 198.1 36 L 198.1 36 L 201.5 36.5 L 204.9 37 L 208.4 37.4 L 211.8 37.9 L 215.3 38.4 L 218.7 38.8 L 222.1 39.3 L 225.6 39.7 L 229 40.2 L 232.4 40.6 L 235.9 41.1 L 239.3 41.5 L 242.8 42 L 246.2 42.4 L 249.6 42.8 L 253.1 43.2 L 256.5 43.7 L 259.9 44.1 L 263.4 44.5 L 266.8 44.9 L 270.3 45.3 L 273.7 45.7 L 277.1 46.1 L 280.6 46.6 L 284 47 L 287.4 47.4 L 290.9 47.7 L 294.3 48.1 L 297.8 48.5 L 301.2 48.9 L 304.6 49.3 L 308.1 49.7 L 311.5 50.1 L 314.9 50.4 L 318.4 50.8 L 321.8 51.2 L 325.3 51.6 L 328.7 51.9 L 332.1 52.3 L 335.6 52.6 L 339 53 L 342.4 53.4 L 345.9 53.7 L 349.3 54.1 L 352.8 54.4 L 356.2 54.8 L 359.6 55.1 L 363.1 55.5 L 366.5 55.8 L 369.9 56.1 L 373.4 56.5 L 376.8 56.8 L 380.3 57.2 L 383.7 57.5 L 387.1 57.8 L 390.6 58.1 L 394 58.5 L 397.4 58.8 L 400.9 59.1 L 404.3 59.4 L 407.7 59.8 L 411.2 60.1 L 414.6 60.4 L 418.1 60.7 L 421.5 61 L 424.9 61.3 L 428.4 61.6 L 431.8 61.9 L 435.3 62.2 L 438.7 62.6 L 442.1 62.9 L 445.6 63.2 L 449 63.5 L 452.4 63.7 L 455.9 64 L 459.3 64.3 L 462.8 64.6 L 466.2 64.9 L 469.6 65.2 L 473.1 65.5 L 476.5 65.8 L 479.9 66.1 L 483.4 66.4 L 486.8 66.6 L 490.2 66.9 L 493.7 67.2 L 497.1 67.5 L 500.6 67.7 L 504 68 L 507.4 68.3 L 510.9 68.6 L 514.3 68.8 L 517.8 69.1 L 521.2 69.4 L 524.6 69.6 L 528.1 69.9 L 531.5 70.2 L 534.9 70.4 L 538.4 70.7 L 541.8 70.9 L 545.3 71.2 L 548.7 71.5 L 552.1 71.7 L 555.6 72 L 559 72.2 L 562.4 72.5 L 565.9 72.7 L 569.3 73 L 572.8 73.2 L 576.2 73.5 L 579.6 73.7 L 583.1 74 L 586.5 74.2 L 589.9 74.5 L 593.4 74.7 L 596.8 74.9 L 600.3 75.2 L 603.7 75.4 L 607.1 75.7 L 610.6 75.9 L 614 76.1 L 617.4 76.4 L 620.9 76.6 L 624.3 76.8 L 627.8 77.1 L 631.2 77.3 L 634.6 77.5 L 638.1 77.8 L 641.5 78 L 644.9 78.2 L 648.4 78.4 L 651.8 78.7 L 655.3 78.9 L 658.7 79.1 L 662.1 79.3 L 665.6 79.6 L 669 79.8 L 672.4 80 L 672.4 36 L 672.4 36 L 675.9 36.1 L 679.3 36.3 L 682.8 36.4 L 686.2 36.5 L 689.6 36.7 L 693.1 36.8 L 696.5 36.9 L 699.9 37.1 L 703.4 37.2 L 706.8 37.3 L 710.3 37.5 L 713.7 37.6 L 717.1 37.7 L 720.6 37.9 L 724 38"/>
+  <circle class="dot" cx="84.6" cy="75.8" r="3.5"/><circle class="dot" cx="198.1" cy="80" r="3.5"/><circle class="dot" cx="672.4" cy="80" r="3.5"/>
+  <text class="t-note" x="77" y="82" text-anchor="end">1</text><text class="t-note" x="191" y="96" text-anchor="end">2</text><text class="t-note" x="665" y="96" text-anchor="end">3</text>
+  <text class="t-note is-accent" x="540" y="54" text-anchor="middle">ôn đúng hạn</text>
+  <text class="t-note" x="720" y="200" text-anchor="end">không ôn lại</text>
+</svg></div>
+      <figcaption>FSRS-6 với tham số mặc định, luôn chấm "Nhớ". Chấm 1, 2, 3 là các lần ôn: ngày 2, ngày 13, ngày 59. Sau mỗi lần ôn, trí nhớ bền hơn nên đường quên thoải hơn và lần ôn sau cách xa hơn (2 → 11 → 46 ngày). Không ôn lại thì sau 64 ngày chỉ còn khoảng 60%.</figcaption>
+    </figure>
+
+    <div class="table-scroll">
+      <table class="w-700">
+        <thead><tr><th>Mô phỏng 180 ngày, 15 từ mới/ngày</th><th class="num">Lượt ôn mỗi ngày</th><th class="num">Nhớ đúng khi ôn</th><th class="num">Từ nhớ được ngày 180</th></tr></thead>
+        <tbody>
+          <tr><td>SM-2 hiện tại</td><td class="num">96,9</td><td class="num">90,4%</td><td class="num">2.569</td></tr>
+          <tr><td>FSRS-6, mục tiêu 90%</td><td class="num yes">89,1 (−8%)</td><td class="num">89,0%</td><td class="num">2.561</td></tr>
+          <tr><td>FSRS-6, mục tiêu 85%</td><td class="num">68,0</td><td class="num">84,1%</td><td class="num">2.486</td></tr>
+          <tr><td>FSRS-6, mục tiêu 95%</td><td class="num">144,6</td><td class="num">93,6%</td><td class="num">2.629</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="prose small muted">Mô phỏng chạy trên máy, trí nhớ người học giả lập bằng chính mô hình FSRS nên kết quả thiên về FSRS. Với tham số mặc định, FSRS chỉ bớt khoảng 8–11% lượt ôn; đòn bẩy lớn là mục tiêu nhớ. Lợi ích chính: biết xác suất nhớ từng từ, chỉnh được mục tiêu, và tối ưu tham số theo dữ liệu của chính bạn sau khoảng 1.000 lượt ôn.</p>
+
+    <div class="rec">
+      <p><strong>Đề xuất thuật toán:</strong> FSRS-6 với 21 tham số mặc định, mục tiêu nhớ 90% (chỉnh được 85–95%); giữ SM-2 trong Cài đặt để quay lại bất cứ lúc nào.</p>
+      <ul>
+        <li><strong>Chuyển thẻ cũ không nhảy lịch:</strong> giữ nguyên ngày đến hạn; tính độ bền và độ khó từ nhật ký ôn nếu đủ, không thì từ hệ số dễ và khoảng ôn SM-2, như Anki làm. Ví dụ thẻ đang 6 ngày, hệ số 2,5: nút "Được" cho 15 ngày, đúng như SM-2.</li>
+        <li><strong>Bản thử <code>fsrs.js</code></strong> (220 dòng, script cổ điển, tự đăng ký vào <code>TA.srs</code>) đạt 34/34 kiểm tra <span class="label m">đo</span>: 28 bộ số kiểm thử chính thức của ts-fsrs, py-fsrs, fsrs-rs, 5 kiểm tra tính chất, 1 kiểm tra với <code>srs.js</code> thật; sai khác lớn nhất 4·10⁻⁵. Cả 4 lỗi cố ý cài vào đều bị bắt.</li>
+        <li><strong>Nhật ký ôn</strong> đang giới hạn 5.000 lượt, đầy sau khoảng 66–69 ngày với 15 từ mới/ngày. Nâng giới hạn khi chuyển sang IndexedDB (mục 3) để giữ dữ liệu cho việc tối ưu tham số về sau.</li>
+      </ul>
+    </div>
+
+    <h3>Thiết kế thẻ cho từ vựng TOEIC</h3>
+    <ul class="prose">
+      <li><strong>Mặc định Anh → Việt</strong>, vì TOEIC Nghe và Đọc là kỹ năng nhận biết. Việt → Anh tách thành thẻ riêng, tuỳ chọn; hiện hai chiều dùng chung một lịch, quên chiều này thì làm lại cả chiều kia.</li>
+      <li><strong>Thẻ nghe → nghĩa</strong> cho từ của Part 1–4: vốn từ khi nghe dự báo điểm nghe tốt hơn vốn từ khi đọc (hệ số tương quan 0,71 trong Cheng và Matthews, 2018).</li>
+      <li><strong>Thẻ điền chỗ trống</strong> trong câu ví dụ, cụm từ, và <strong>thẻ dạng từ</strong> (compete, competition, competitive, competitively) cho Part 5: người học thường chỉ biết 2–3 trong 4 dạng của một từ (Schmitt và Zimmerman, 2002).</li>
+      <li><strong>Tối đa 2 thẻ mỗi từ</strong>; giới hạn "mới mỗi ngày" tính theo thẻ. 15 thẻ mới mỗi ngày kéo theo khoảng 85–90 lượt ôn, khoảng 13–14 phút.</li>
+      <li><strong>Mặc định 2 nút Quên / Nhớ</strong> (bật 4 nút nếu muốn); không dùng "Khó" với nghĩa "quên". Thẻ quên chèn lại sau 5–10 thẻ (hiện là 4). Không học lần đầu cùng lúc các từ dễ lẫn (invoice, receipt, bill).</li>
+    </ul>
+
+    <h3>Hình ảnh cho thẻ: gọn, hợp lệ, đúng chỗ</h3>
+    <div class="prose">
+      <p>Ảnh kèm nghĩa tiếng Việt giúp nhớ hơn chỉ có nghĩa ở bài kiểm tra ngay sau khi học (hiệu ứng g ≈ 0,33, tổng hợp 50 nghiên cứu, Zhang, Sala và Gobet, 2025), nhưng hiệu ứng nhỏ và không còn rõ ở bài kiểm tra muộn. Ảnh còn làm người học <strong>tự tin quá mức</strong>; nó chỉ có lợi rõ khi đi kèm việc tự nhớ lại có phản hồi (Carpenter và Olson, 2012). Ảnh giúp từ cụ thể hơn từ trừu tượng; ảnh na ná nhau hoặc nhiều chi tiết thừa gây nhiễu.</p>
+    </div>
+    <div class="rec"><p><strong>Chính sách ảnh:</strong> chỉ cho từ cụ thể (warehouse, brochure, receptionist…), đặt ở <strong>mặt sau</strong> thẻ, hiện sau khi bạn đã tự nhớ; tuỳ chọn thêm thẻ ảnh → từ cho từ cụ thể, giống Part 1. Từ trừu tượng (reimbursement, feasible) không cần ảnh. Không bao giờ lưu ảnh trong localStorage.</p></div>
+    <div class="table-scroll">
+      <table class="w-760 first-22">
+        <thead><tr><th>Nguồn ảnh</th><th>Giấy phép, điều khoản</th><th>Dùng không</th></tr></thead>
+        <tbody>
+          <tr><td>Ảnh bạn tự thêm (dán, kéo thả, chụp)</td><td>Dùng cho học cá nhân</td><td class="yes">Có; lưu trong trình duyệt (IndexedDB), thu nhỏ khoảng 320 px</td></tr>
+          <tr><td>Wikimedia Commons</td><td>PD, CC0, CC BY, CC BY-SA; phải ghi tác giả, giấy phép, nguồn; ảnh thu nhỏ 330 px khoảng 20 KB</td><td class="yes">Có; nguồn chính cho lệnh tải ảnh</td></tr>
+          <tr><td>Openverse</td><td>Chỉ là chỉ mục, lọc được CC0, PD, BY, BY-SA; 20 yêu cầu mỗi phút khi không đăng ký</td><td>Dự phòng</td></tr>
+          <tr><td>Unsplash</td><td>API bắt buộc trỏ thẳng tới ảnh của họ, không lưu offline</td><td class="no">Không</td></tr>
+          <tr><td>Pexels, Pixabay</td><td>Cần khoá API; Pixabay cấm tải hàng loạt</td><td>Từng ảnh một, nếu cần</td></tr>
+          <tr><td>Emoji (font Segoe UI Emoji có sẵn)</td><td>Font hệ thống, không cần giấy phép; hiện đủ tới Emoji 16.0 trên máy này <span class="label m">đo</span></td><td>Tuỳ chọn: 0 dung lượng, nhưng chưa có bằng chứng giúp nhớ</td></tr>
+          <tr><td>Ảnh do AI tạo</td><td>Khoảng 0,005–0,21 USD mỗi ảnh; gửi mô tả ra ngoài</td><td>Chưa cần</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p><strong>Tìm tự động được bao nhiêu?</strong> Thử 15 từ TOEIC, chỉ xem tiêu đề, thẻ và giấy phép <span class="label m">đo</span>: 5 từ có ảnh hợp (invoice, warehouse, receptionist, brochure, attendee), 6 tạm được, 4 không có (reimbursement, applicant, refund, agenda); nhiều kết quả sai nghĩa (merger ra ảnh thiên văn, venue ra sao Kim). Tức là tìm tự động chỉ dùng được cho khoảng một phần ba số từ, đều là từ cụ thể; còn lại chọn tay (2–5 phút mỗi từ) hoặc không cần ảnh.</p>
+      <p><strong>Lưu và bảo trì:</strong> ảnh từ nguồn mở nằm ở <code>tai-lieu/tu-vung/img/</code>, 250–330 px, dưới 40 KB; 300 ảnh khoảng 6–12 MB. Thêm các trường <code>image</code>, <code>imageCredit</code> (tác giả, giấy phép, nguồn), <code>emoji</code>; một trang "Nguồn ảnh và âm thanh" liệt kê ghi công. Bộ kiểm tra nội dung đã có sẵn phần kiểm ảnh cho bài tập, dùng lại được.</p>
+    </div>
+  </section>
+
+  <section id="nguoi-dung">
+    <h2>6. Tìm hiểu người dùng trước khi xây</h2>
+    <div class="prose">
+      <p>Các số đo ở trên đều dùng tài liệu tự soạn và mô phỏng. Trước khi chốt thứ tự làm, cần kiểm lại bằng tài liệu thật, thói quen thật của bạn và ý kiến của cô. Kế hoạch 3 tuần, người tham gia chính là bạn, thêm cô giáo (một buổi) và 2–4 bạn cùng lớp nếu được. Với cỡ mẫu này, kết quả dùng để chọn mặc định cho chính bạn, không suy rộng cho mọi người học.</p>
+      <h3>Năm câu hỏi cần dữ liệu thật</h3>
+      <ol class="flow">
+        <li>Tài liệu thật của lớp trông ra sao: bao nhiêu phần là Word, PDF có chữ, PDF scan, ảnh chụp, ảnh bảng viết; bao nhiêu có đáp án kèm?</li>
+        <li>Bạn và cô sẽ đưa tài liệu vào bằng đường nào: trang Tải lên, thả thư mục, hay gửi trong khung chat AI?</li>
+        <li>Giọng nào nghe rõ và "giống đề thi" nhất với bạn, ở tốc độ nào?</li>
+        <li>FSRS với 2 nút có làm việc ôn nhẹ hơn mà vẫn nhớ không; ảnh có giúp bạn nhớ không?</li>
+        <li>Cô có muốn soạn và gửi gói buổi học không; trung tâm có ràng buộc bản quyền gì?</li>
+      </ol>
+    </div>
+    <div class="table-scroll">
+      <table class="w-820 first-18">
+        <thead><tr><th>Tuần</th><th>Cách làm</th><th>Trả lời câu</th><th>Kết quả</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Kiểm kê tài liệu 4 tuần gần nhất (định dạng, số trang, có đáp án, chất lượng ảnh); chạy bóc tách thử và chấm theo ngưỡng ở mục 1</td><td>1</td><td>Bộ đề vàng 5–10 tệp, chỉ lưu trên máy</td></tr>
+          <tr><td>1</td><td>Nghe mù 15 phút: 20 từ và 5 câu, 3–4 nguồn (bản ghi người thật, giọng Windows, giọng trực tuyến nếu bạn đồng ý), 2 tốc độ; chấm độ rõ 1–5 và "giống đề thi"</td><td>3</td><td>Giọng và tốc độ mặc định</td></tr>
+          <tr><td>1</td><td>Phỏng vấn cô 30–45 phút: cách soạn và gửi tài liệu, bảng viết, bản quyền, có muốn thử gói buổi học không</td><td>2, 5</td><td>Có làm gói giáo viên hay không</td></tr>
+          <tr><td>1–3</td><td>Nhật ký sau mỗi buổi học, 3 dòng: đã làm gì trong Nhịp, vướng ở đâu, mất bao lâu</td><td>2, 4</td><td>Danh sách vướng mắc kèm tần suất</td></tr>
+          <tr><td>2</td><td>Thử luồng tải lên → AI → duyệt với bản mẫu (người đóng vai AI nếu chưa có mã), bạn và 2 bạn học; đo thời gian, số lần vấp, lỗi đọc sót</td><td>2</td><td>Luồng mặc định cho từng người</td></tr>
+          <tr><td>2–3</td><td>Thí nghiệm nhỏ: 40 từ mới chia 2 nhóm tương đương, 20 có ảnh hoặc emoji, 20 không; ôn bằng FSRS; kiểm tra nhớ ở ngày 7 và 14</td><td>4</td><td>Có bật ảnh mặc định không</td></tr>
+          <tr><td>3</td><td>Số liệu có sẵn trong Nhịp (khi bạn đồng ý xuất): lượt ôn mỗi ngày, tỉ lệ nhớ thật so với mục tiêu, thời gian mỗi thẻ</td><td>4</td><td>Chọn mục tiêu nhớ 85% hay 90%</td></tr>
+          <tr><td>3</td><td>Tổng hợp: gom ghi chép thành nhóm vấn đề, đặt lên ma trận tác động và công sức, cập nhật ADR-003</td><td>tất cả</td><td>Thứ tự các giai đoạn</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <h3>Phỏng vấn bạn (30 phút)</h3>
+      <p>Làm quen 5 phút; bối cảnh học trong tuần 10 phút; đi sâu vào bước vướng 10 phút; xem bản mẫu và phản hồi 5 phút; còn gì chưa hỏi 5 phút.</p>
+      <blockquote class="q">Buổi học gần nhất cô gửi những gì? Bạn đã làm gì với từng tệp, theo thứ tự?</blockquote>
+      <blockquote class="q">Lần gần nhất bạn thấy bài trong Nhịp sai so với tài liệu là khi nào? Bạn phát hiện ra bằng cách nào?</blockquote>
+      <blockquote class="q">Khi ôn từ, lúc nào bạn bấm nghe? Có lúc nào bạn muốn nghe chậm lại mà không được không?</blockquote>
+      <h3>Phỏng vấn cô (30–45 phút)</h3>
+      <blockquote class="q">Cô chuẩn bị tài liệu cho một buổi thế nào: soạn trên Word, lấy từ sách, hay viết bảng? Cô gửi cho lớp qua đâu?</blockquote>
+      <blockquote class="q">Nếu có một tệp "gói buổi học" mà học viên chỉ cần kéo vào ứng dụng là có bài, từ vựng, bài về nhà, cô sẽ dùng khi nào? Điều gì làm cô ngại?</blockquote>
+      <blockquote class="q">Những tài liệu nào cô được phép chia sẻ, những tài liệu nào thì không?</blockquote>
+      <h3>Điều kiện để quyết</h3>
+      <ul>
+        <li><strong>Bóc tách:</strong> bật <code>verify</code> bắt buộc khi bộ đề vàng đạt ngưỡng. Nếu từ 30% tài liệu trở lên là ảnh hoặc scan, ưu tiên hai lần đọc và màn hình duyệt.</li>
+        <li><strong>Giọng đọc:</strong> chọn nguồn có điểm rõ trung bình cao nhất. Nếu giọng Windows dưới 3/5, cân nhắc Kokoro (phải cài).</li>
+        <li><strong>Ảnh:</strong> bật mặc định chỉ khi nhóm có ảnh nhớ hơn từ 10 điểm phần trăm ở ngày 14, hoặc bạn thích rõ rệt; không thì để tuỳ chọn.</li>
+        <li><strong>Luồng AI:</strong> mục tiêu từ lúc nhận tài liệu tới lúc học được dưới 10 phút, tối đa một lần phải can thiệp.</li>
+        <li><strong>Gói giáo viên:</strong> làm khi cô đồng ý thử 2 tuần.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="lo-trinh">
+    <h2>7. Lộ trình</h2>
+    <div class="table-scroll">
+      <table class="w-820">
+        <thead><tr><th>Giai đoạn</th><th>Làm gì</th><th>Cần gì</th><th>Công sức</th></tr></thead>
+        <tbody>
+          <tr><td>0 · ngay</td><td>Giọng đọc: ưu tiên giọng trên máy, 4 mức tốc độ quy đổi đúng nấc, nút "Nghe chậm", chọn giọng theo vùng; bỏ ưu tiên giọng trực tuyến. <strong>Đã làm</strong>: mặc định giọng Microsoft trên máy</td><td>Sửa <code>js/</code>, cần bạn đồng ý</td><td>1 ngày</td></tr>
+          <tr><td>1 · bóc tách</td><td>Đọc PDF, Excel, PowerPoint; đổi Office cũ; cắt trang và OCR Windows; lệnh <code>verify</code> (đối chiếu nguồn, cấu trúc, khoá, hai lần đọc); bộ đề vàng, 4 kịch bản eval mới; cập nhật quy trình cho agent</td><td>0 thư viện</td><td>1–2 tuần</td></tr>
+          <tr><td>2 · dữ liệu</td><td><strong>Đã làm</strong>: máy chủ cục bộ Node.js + SQLite, <code>Nhip.cmd</code>, ghi theo bản ghi, sao lưu hằng ngày, đồng bộ giữa các tab</td><td>Cài Node.js (bạn đã chọn)</td><td>Xong</td></tr>
+          <tr><td>3 · luồng AI</td><td><strong>Đã làm phần chính</strong>: MCP server 9 công cụ, cấu hình Claude Code, Cursor, VS Code, trang "Gửi tài liệu", tự nạp bài mới, chỗ cần duyệt ở trang chủ. Kế hoạch: Trang Tải lên, tự nạp bài mới, "Chờ duyệt", mẫu 7 phần; MCP server 8 công cụ; cấu hình cho Claude Code, Codex, Cursor, VS Code; skill cho Codex; gói <code>.mcpb</code>; <code>setup-ai</code>; nút "Xuất cho trợ lý"</td><td>Bạn đồng ý thêm MCP server, sửa ADR-001 và <code>AGENTS.md</code></td><td>1–2 tuần</td></tr>
+          <tr><td>4 · ôn từ</td><td>FSRS-6 và chuyển thẻ; 2 nút; thẻ nghe, điền, dạng từ; lệnh <code>audio</code> (bản ghi người thật, bộ mã hoá Windows); ảnh tự thêm và lệnh tải ảnh Commons; emoji</td><td>Lệnh <code>audio</code> và tải ảnh gọi mạng: cần bạn đồng ý</td><td>1–2 tuần</td></tr>
+          <tr><td>5 · tuỳ chọn</td><td>Gói giáo viên <code>.nhip</code>; tác vụ hẹn giờ của Claude Desktop; Kokoro; tesseract.js; tính năng dùng khoá API</td><td>Từng mục cần bạn đồng ý</td><td>Theo mục</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p>Mỗi giai đoạn đứng riêng được. Sau mỗi giai đoạn chạy <code>npm run check</code> và cho agent mới làm lại các kịch bản eval. Quyết định chi tiết nằm trong <code>docs/ADR-003-nhip-v2.md</code>; ADR-002 được thay thế.</p>
+      <h3>Việc cần bạn quyết</h3>
+      <ol class="flow">
+        <li>Làm giai đoạn 0 (giọng đọc) ngay không?</li>
+        <li>Đồng ý thứ tự: bóc tách trước, rồi dữ liệu, luồng AI, ôn từ?</li>
+        <li>Đồng ý thêm MCP server (không phải dịch vụ mạng, chạy qua stdio) và sửa ADR-001, <code>AGENTS.md</code>?</li>
+        <li>Đồng ý cho lệnh <code>audio</code> và lệnh tải ảnh gọi Wikimedia, không kèm dữ liệu cá nhân nào?</li>
+        <li>Có 5–10 tài liệu thật để làm bộ đề vàng không (lưu trên máy, không vào git)?</li>
+        <li>Thử bấm "Run now" một tác vụ trên máy trong Claude Desktop để biết lỗi 403 có chặn loại tác vụ này không?</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="nguon" class="prose">
+    <h2>8. Nguồn</h2>
+    <p class="small muted">Xem ngày 25/09/2026. Tài liệu của các AI thay đổi hằng tháng; số liệu giá có thể đổi.</p>
+    <ol class="refs">
+      <li>Bóc tách: <a href="https://www.xpdfreader.com/pdftotext-man.html">xpdf pdftotext</a>; Microsoft <a href="https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr.ocrengine">Windows.Media.Ocr</a>, <a href="https://learn.microsoft.com/en-us/uwp/api/windows.data.pdf">Windows.Data.Pdf</a>; Anthropic <a href="https://platform.claude.com/docs/en/build-with-claude/pdf-support">PDF support</a>, <a href="https://platform.claude.com/docs/en/build-with-claude/vision">Vision</a>; <a href="https://github.com/tesseract-ocr/tesseract">Tesseract</a>, <a href="https://github.com/naptha/tesseract.js">tesseract.js</a>; <a href="https://github.com/opendatalab/OmniDocBench">OmniDocBench</a>; <a href="https://huggingface.co/datasets/allenai/olmOCR-bench">olmOCR-bench</a>; <a href="https://github.com/google/langextract">Google LangExtract</a> (gắn mỗi dữ liệu trích với đoạn nguồn); <a href="https://vietunicode.sourceforge.net/charset/">bảng mã tiếng Việt cũ</a>.</li>
+      <li>Giọng đọc: mã nguồn Chromium <a href="https://chromium.googlesource.com/chromium/src/+/main/content/browser/speech/tts_win.cc">tts_win.cc</a> (quy đổi rate thành nấc); <a href="https://webaudio.github.io/web-speech-api/">Web Speech API</a>; MDN <a href="https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/preservesPitch">preservesPitch</a>; Roberts và Paliwal (2020), <a href="https://arxiv.org/abs/2006.00848">chất lượng giọng khi đổi tốc độ</a>; Microsoft <a href="https://support.microsoft.com/en-us/windows/appendix-a-supported-languages-and-voices-4486e345-7730-53da-fcfe-55cc64300f01">danh sách giọng Windows</a>; <a href="https://readium.org/speech/docs/WebSpeech.html">Readium: giọng trong trình duyệt</a>; Wikimedia <a href="https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits">giới hạn truy vấn</a>, <a href="https://en.wiktionary.org/wiki/Help:Audio_pronunciations">bản ghi phát âm</a>; <a href="https://dictionaryapi.com/info/terms-of-service">điều khoản Merriam-Webster</a>; <a href="https://api.forvo.com/documentation/general-information/">Forvo API</a>; <a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro-82M</a>; <a href="https://github.com/rhasspy/piper">Piper</a>.</li>
+      <li>MCP và các AI: Claude Code <a href="https://code.claude.com/docs/en/mcp">MCP</a>, <a href="https://code.claude.com/docs/en/desktop-scheduled-tasks">tác vụ hẹn giờ</a>, <a href="https://code.claude.com/docs/en/deep-links">liên kết mở sẵn lệnh</a>, <a href="https://code.claude.com/docs/en/channels">channels</a>; <a href="https://github.com/modelcontextprotocol/mcpb">MCP Bundles (.mcpb)</a>; <a href="https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop">MCP cục bộ trên Claude Desktop</a>; <a href="https://github.com/anthropics/claude-code/issues/26073">lỗi đường dẫn cấu hình bản MSIX</a>; Codex <a href="https://learn.chatgpt.com/docs/extend/mcp">MCP</a>, <a href="https://github.com/openai/codex/issues/5059">chưa hỗ trợ prompts</a>; Cursor <a href="https://cursor.com/docs/context/mcp">MCP</a>; VS Code <a href="https://code.visualstudio.com/docs/copilot/customization/mcp-servers">MCP servers</a>; <a href="https://modelcontextprotocol.io/specification/2026-07-28/changelog">đặc tả MCP 2026-07-28</a>; Anthropic <a href="https://www.anthropic.com/engineering/writing-tools-for-agents">Writing tools for agents</a>; Chrome <a href="https://developer.chrome.com/blog/local-network-access">Local Network Access</a>; <a href="https://platform.claude.com/docs/en/about-claude/pricing">giá API Claude</a>, <a href="https://claude.com/pricing">gói Claude</a>.</li>
+      <li>Ôn từ: <a href="https://github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm">thuật toán FSRS</a>; <a href="https://github.com/open-spaced-repetition/srs-benchmark">srs-benchmark</a>; Anki <a href="https://docs.ankiweb.net/deck-options.html">Deck options</a>, <a href="https://faqs.ankiweb.net/frequently-asked-questions-about-fsrs.html">FSRS FAQ</a>; Ye, Su và Cao (2022), <a href="https://doi.org/10.1145/3534678.3539081">KDD</a>; Settles và Meeder (2016), <a href="https://doi.org/10.18653/v1/P16-1174">HLR của Duolingo</a>; Mooney và cộng sự (2017), <a href="https://arxiv.org/abs/1803.00111">Quizlet</a>; Rawson và Dunlosky (2011), <a href="https://doi.org/10.1037/a0023956">học lại liên tiếp</a>; Schmitt và Zimmerman (2002), <a href="https://doi.org/10.2307/3588328">dạng từ</a>; Cheng và Matthews (2018), <a href="https://doi.org/10.1177/0265532216676851">từ vựng qua tai</a>; Brunmair và Richter (2019), <a href="https://doi.org/10.1037/bul0000209">trộn lẫn</a>.</li>
+      <li>Hình ảnh: Carpenter và Olson (2012), <a href="https://doi.org/10.1037/a0024828">tranh và từ ngoại ngữ</a>; Zhang, Sala và Gobet (2025), <a href="https://doi.org/10.1016/j.edurev.2025.100681">tổng hợp 50 nghiên cứu</a>; Wikimedia <a href="https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia">dùng lại nội dung</a>; <a href="https://docs.openverse.org/terms_of_service.html">Openverse</a>; <a href="https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines">Unsplash API</a>.</li>
+      <li>Dữ liệu: MDN <a href="https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria">giới hạn lưu trữ</a>; W3C <a href="https://w3c.github.io/longtasks/">Long Tasks</a>; web.dev <a href="https://web.dev/articles/inp">INP</a>; Node.js <a href="https://nodejs.org/api/sqlite.html">node:sqlite</a>; SQLite <a href="https://www.sqlite.org/wal.html">WAL</a>, <a href="https://www.sqlite.org/lang_vacuum.html#vacuuminto">VACUUM INTO</a>.</li>
+    </ol>
+    <h3>Ghi chú về quá trình nghiên cứu</h3>
+    <ul class="small">
+      <li>Mọi tài liệu thử đều tự soạn; không tài liệu lớp nào được đọc hay gửi đi. Không cài thêm phần mềm, không tải mô hình hay tệp âm thanh.</li>
+      <li>Một agent con đã đặt email của bạn (dạng che bớt) vào tiêu đề User-Agent khi thử API ảnh của Wikimedia, Openverse, Unsplash, Pexels, Pixabay. Việc này sai quy tắc và không rút lại được; các nhánh sau đã bị cấm làm vậy. Mọi lệnh sau này gọi mạng dùng User-Agent chung, không có dữ liệu cá nhân, và sẽ có test kiểm tra điều đó.</li>
+      <li>Khi đo tốc độ giọng Google, Chrome (hồ sơ tạm) đã gửi 18 lần một câu thử tự soạn tới dịch vụ đọc của Google. Các truy vấn Wikimedia chỉ chứa từ tiếng Anh cần tra.</li>
+      <li>Bản thử (FSRS, đối chiếu nguồn, hai lần đọc, đọc Excel và PowerPoint, MCP server) được lưu ở <code>docs/thu-nghiem/2026-09-25/</code> để dùng khi triển khai; chúng không được nạp vào ứng dụng.</li>
+    </ul>
+  </section>
+
+  <footer>Nhịp · Sổ học TOEIC · Thiết kế v2. Đã làm giai đoạn 0, 1, 2, phần chính giai đoạn 3 và phần lớn giai đoạn 4. Mọi thay đổi thêm dịch vụ, thư viện hay kết nối mạng cần bạn đồng ý trước (<code>AGENTS.md</code>, mục Ranh giới).</footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var out = document.getElementById('vt-out');
+  var sel = document.getElementById('vt-voice');
+  var text = document.getElementById('vt-text');
+  var map = document.getElementById('vt-map');
+  var speedBox = document.getElementById('vt-speeds');
+  var buttons = ['vt-play', 'vt-now', 'vt-stop'].map(function (id) { return document.getElementById(id); });
+  if (!out || !sel) return;
+  if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+    sel.innerHTML = '<option>Trình duyệt này không có giọng đọc</option>';
+    sel.disabled = true;
+    buttons.forEach(function (b) { b.disabled = true; });
+    out.textContent = 'Không đọc được ở đây. Hãy mở trang bằng Chrome hoặc Edge trên máy tính.';
+    return;
+  }
+  var synth = window.speechSynthesis;
+  var voices = [];
+  var speed = 1;
+  var isWindows = /Windows/.test(navigator.userAgent);
+  function isStepped(v) { return isWindows && v.localService && /^Microsoft /.test(v.name); }
+  function rateFor(v, s) {
+    if (!isStepped(v)) return Math.min(2, Math.max(0.5, s));
+    var k = Math.round(Math.log(s) / (Math.log(3) / 10));
+    return k === 0 ? 1 : Math.pow(10, (k + (k > 0 ? 0.5 : -0.5)) / 10);
+  }
+  function fill() {
+    var keep = sel.value;
+    voices = synth.getVoices().filter(function (v) { return /^en([-_]|$)/i.test(v.lang); });
+    voices.sort(function (a, b) { return (b.localService - a.localService) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name); });
+    if (!voices.length) { sel.innerHTML = '<option>Chưa thấy giọng tiếng Anh nào</option>'; return; }
+    sel.innerHTML = '';
+    voices.forEach(function (v, i) {
+      var o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = v.name + ' · ' + v.lang + ' · ' + (v.localService ? 'trên máy' : 'trực tuyến');
+      o.dataset.uri = v.voiceURI;
+      sel.appendChild(o);
+    });
+    var found = Array.prototype.find.call(sel.options, function (o) { return o.dataset.uri === keep || o.value === keep; });
+    if (found) sel.value = found.value;
+  }
+  fill();
+  if (typeof synth.addEventListener === 'function') synth.addEventListener('voiceschanged', fill);
+  else synth.onvoiceschanged = fill;
+
+  speedBox.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-speed]');
+    if (!b) return;
+    speed = Number(b.dataset.speed);
+    Array.prototype.forEach.call(speedBox.querySelectorAll('button'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+  });
+  function fmt(n) { return (Math.round(n * 100) / 100).toString().replace('.', ','); }
+  function say(rate, note) {
+    var v = voices[Number(sel.value)];
+    if (!v) { out.textContent = 'Chưa có giọng để đọc.'; return; }
+    synth.cancel();
+    var u = new SpeechSynthesisUtterance(text.value || text.defaultValue);
+    u.voice = v; u.lang = v.lang; u.rate = rate;
+    u.onerror = function (ev) { out.textContent = 'Không đọc được (' + (ev.error || 'lỗi') + ').'; };
+    synth.speak(u);
+    out.textContent = note + ' Gửi rate = ' + fmt(rate) + (isStepped(v) ? ' (giọng Windows, đổi theo nấc).' : (v.localService ? '.' : ' (giọng trực tuyến).'));
+  }
+  buttons[0].addEventListener('click', function () {
+    var v = voices[Number(sel.value)];
+    if (!v) { out.textContent = 'Chưa có giọng để đọc.'; return; }
+    var r = map.checked ? rateFor(v, speed) : speed;
+    say(r, 'Đang đọc ở mức ' + fmt(speed) + '×' + (map.checked ? ', đã quy đổi.' : ', gửi thẳng như cách cũ.'));
+  });
+  buttons[1].addEventListener('click', function () { say(0.92, 'Đang đọc như ứng dụng hiện tại.'); });
+  buttons[2].addEventListener('click', function () { synth.cancel(); out.textContent = 'Đã dừng.'; });
+})();
+</script>
+</body>
+</html>

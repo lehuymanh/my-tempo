@@ -1,0 +1,384 @@
+/**
+ * Chế độ máy chủ: ứng dụng mở qua http://127.0.0.1:<cổng>/ (Nhip.cmd → tools/server.mjs) thì dữ liệu học nằm trong
+ * SQLite (du-lieu/nhip.db) thay cho localStorage. Mở index.html bằng nhấp đúp (file://) thì tệp này không làm gì.
+ *
+ * Chỉ gửi bản ghi đã đổi, không gửi cả khối: mỗi lần TA.store.update, hàm sửa nhận một Proxy của trạng thái; mọi phép
+ * gán, xoá ở bất kỳ độ sâu nào đánh dấu bản ghi gốc (sessions | vocab | exercises | dictations + id), push vào reviewLog thành
+ * "append", daily[ngày] và các khoá khác (settings, contentSync…) thành "put". Khi lưu (debounce 350 ms của store) chỉ
+ * các bản ghi đã đánh dấu được gửi: POST /api/tx, một giao dịch SQLite. Đo trên máy này: chấm một thẻ chặn giao diện
+ * dưới 1 ms và không tăng theo số buổi (docs/ADR-003-nhip-v2.md, quyết định 3).
+ * Lưới an toàn: khi rảnh, định kỳ so dấu vân tay từng bản ghi với lần gửi trước; bản ghi đổi mà không qua update
+ * (lỡ sửa ngoài update) vẫn được gửi.
+ * Tab khác hoặc máy chủ đổi dữ liệu → SSE "change" → nạp lại /api/state. data/content.js đổi → SSE "content".
+ */
+(function (TA) {
+  'use strict';
+
+  const doc = typeof document !== 'undefined' ? document : null;
+  const enabled = !!(doc && doc.querySelector && doc.querySelector('meta[name="nhip-server"]'));
+  const COLLS = ['sessions', 'vocab', 'exercises', 'dictations']; // cùng danh sách với COLLS của tools/lib/db.mjs
+  const isIndex = (k) => typeof k === 'string' && k !== '' && k.charCodeAt(0) >= 48 && k.charCodeAt(0) <= 57 && String(k >>> 0) === k;
+
+  /** FNV-1a 32 bit: dấu vân tay rẻ của chuỗi JSON một bản ghi. */
+  function fnv(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return h >>> 0;
+  }
+
+  /** Bộ theo dõi thay đổi (dùng cả trong test, không cần trình duyệt). */
+  function makeTracker() {
+    const toTarget = new WeakMap(), toProxy = new WeakMap();
+    let dirty = new Map(), dels = new Map(), appended = [], logReplaced = false;
+    let rootTarget = null, rootProxy = null;
+    const key = (coll, id) => `${coll}\u0001${id}`;
+    const mark = (coll, id, target) => {
+      if (id == null) return;
+      const k = key(coll, id);
+      dels.delete(k);
+      dirty.set(k, { coll, id, target });
+    };
+    const unwrap = (v, depth = 0) => {
+      if (!v || typeof v !== 'object') return v;
+      const t = toTarget.get(v);
+      if (t) return t;
+      if (depth > 8) return v;
+      if (Array.isArray(v)) {
+        for (let i = 0; i < v.length; i++) { const x = v[i]; if (x && typeof x === 'object') { const u = unwrap(x, depth + 1); if (u !== x) v[i] = u; } }
+      } else {
+        const proto = Object.getPrototypeOf(v);
+        if (proto === Object.prototype || proto === null) for (const k of Object.keys(v)) { const x = v[k]; if (x && typeof x === 'object') { const u = unwrap(x, depth + 1); if (u !== x) v[k] = u; } }
+      }
+      return v;
+    };
+    function cache(target, handler) {
+      let p = toProxy.get(target);
+      if (p) return p;
+      p = new Proxy(target, handler);
+      toTarget.set(p, target); toProxy.set(target, p);
+      return p;
+    }
+    // Đối tượng thuộc một bản ghi: mọi phép ghi đánh dấu bản ghi đó
+    function deep(target, onChange) {
+      return cache(target, {
+        get(t, k) { const v = t[k]; return v && typeof v === 'object' && !(v instanceof Date) ? deep(v, onChange) : v; },
+        set(t, k, v) { t[k] = unwrap(v); onChange(); return true; },
+        deleteProperty(t, k) { delete t[k]; onChange(); return true; },
+      });
+    }
+    function coll(name, arr) {
+      return cache(arr, {
+        get(t, k) {
+          const v = t[k];
+          if (v && typeof v === 'object' && isIndex(k)) return deep(v, () => mark(name, v.id, v));
+          return v;
+        },
+        set(t, k, v) {
+          if (isIndex(k)) {
+            const old = t[k];
+            v = unwrap(v);
+            t[k] = v;
+            if (old && old !== v && old.id != null && !t.some((x) => x && x.id === old.id)) dels.set(key(name, old.id), { coll: name, id: old.id });
+            if (v && typeof v === 'object') mark(name, v.id, v);
+            return true;
+          }
+          if (k === 'length' && v < t.length) {
+            for (let i = v; i < t.length; i++) { const x = t[i]; if (x && x.id != null) dels.set(key(name, x.id), { coll: name, id: x.id }); }
+          }
+          t[k] = v;
+          return true;
+        },
+        deleteProperty(t, k) {
+          const x = t[k];
+          delete t[k];
+          if (isIndex(k) && x && x.id != null && !t.some((y) => y && y.id === x.id)) dels.set(key(name, x.id), { coll: name, id: x.id });
+          return true;
+        },
+      });
+    }
+    function log(arr) {
+      return cache(arr, {
+        get(t, k) { return t[k]; },
+        set(t, k, v) {
+          // push: chỉ số mới ≥ độ dài → lượt ôn mới; splice bỏ lượt cũ vượt giới hạn thì không gửi (máy chủ vẫn giữ)
+          if (isIndex(k) && Number(k) >= t.length) appended.push(unwrap(v));
+          t[k] = v;
+          return true;
+        },
+        deleteProperty(t, k) { delete t[k]; return true; },
+      });
+    }
+    function daily(obj) {
+      return cache(obj, {
+        get(t, k) { const v = t[k]; return v && typeof v === 'object' ? deep(v, () => mark('daily', k, v)) : v; },
+        set(t, k, v) { v = unwrap(v); t[k] = v; mark('daily', k, v); return true; },
+        deleteProperty(t, k) { delete t[k]; dirty.delete(key('daily', k)); dels.set(key('daily', k), { coll: 'daily', id: k }); return true; },
+      });
+    }
+    function reassign(name, oldArr, newArr) {
+      const keep = new Set(newArr.filter((x) => x && x.id != null).map((x) => x.id));
+      const had = new Set();
+      for (const x of oldArr) {
+        if (!x || x.id == null) continue;
+        had.add(x.id);
+        if (!keep.has(x.id)) { dirty.delete(key(name, x.id)); dels.set(key(name, x.id), { coll: name, id: x.id }); }
+      }
+      for (const x of newArr) if (x && x.id != null && !had.has(x.id)) mark(name, x.id, x);
+    }
+    return {
+      root(state) {
+        if (rootTarget === state && rootProxy) return rootProxy;
+        rootTarget = state;
+        rootProxy = new Proxy(state, {
+          get(t, k) {
+            const v = t[k];
+            if (COLLS.includes(k)) return Array.isArray(v) ? coll(k, v) : v;
+            if (k === 'reviewLog') return Array.isArray(v) ? log(v) : v;
+            if (k === 'daily') return v && typeof v === 'object' ? daily(v) : v;
+            if (v && typeof v === 'object') return deep(v, () => mark('meta', k, null));
+            return v;
+          },
+          set(t, k, v) {
+            v = unwrap(v);
+            if (COLLS.includes(k)) reassign(k, t[k] || [], v || []);
+            else if (k === 'reviewLog') logReplaced = true;
+            else if (k === 'daily') {
+              for (const d of Object.keys(t.daily || {})) if (!v || !(d in v)) { dirty.delete(key('daily', d)); dels.set(key('daily', d), { coll: 'daily', id: d }); }
+              for (const d of Object.keys(v || {})) mark('daily', d, v[d]);
+            }
+            else mark('meta', k, null);
+            t[k] = v;
+            return true;
+          },
+        });
+        return rootProxy;
+      },
+      /** Đánh dấu một bản ghi (lưới an toàn phát hiện đổi ngoài update). */
+      mark,
+      pending: () => dirty.size + dels.size + appended.length + (logReplaced ? 1 : 0),
+      reset() { dirty = new Map(); dels = new Map(); appended = []; logReplaced = false; rootTarget = null; rootProxy = null; },
+      /** Thao tác cần gửi cho các thay đổi từ lần trước; xoá danh sách chờ. */
+      flush(state) {
+        const ops = [];
+        for (const [, d] of dels) ops.push({ op: 'del', coll: d.coll, id: d.id });
+        for (const [, d] of dirty) {
+          if (d.coll === 'meta') { if (d.id !== 'reviewLog') ops.push({ op: 'put', coll: 'meta', id: d.id, value: state[d.id] ?? null }); }
+          else if (d.coll === 'daily') { if (state.daily && state.daily[d.id]) ops.push({ op: 'put', coll: 'daily', id: d.id, value: state.daily[d.id] }); }
+          else if (state[d.coll] && state[d.coll].some((x) => x && x.id === d.id)) ops.push({ op: 'put', coll: d.coll, id: d.id, value: unwrap(d.target) });
+        }
+        if (logReplaced) ops.push({ op: 'setLog', coll: 'reviewLog', values: state.reviewLog.slice() });
+        else if (appended.length) ops.push({ op: 'append', coll: 'reviewLog', values: appended });
+        if (ops.length) ops.push({ op: 'put', coll: 'meta', id: 'meta', value: state.meta }); // store.update ghi meta.updatedAt ngoài hàm sửa
+        dirty = new Map(); dels = new Map(); appended = []; logReplaced = false;
+        return ops;
+      },
+    };
+  }
+
+  const api = {
+    makeTracker, fnv, enabled,
+    /** Mã phiên của tab: SSE bỏ qua thay đổi do chính tab này gửi. */
+    client: `tab-${Math.random().toString(36).slice(2, 10)}`,
+  };
+  TA.remote = api;
+  if (!enabled) return;
+
+  const tracker = makeTracker();
+  const H = { 'Content-Type': 'application/json', 'X-Nhip': '1' };
+  let rev = 0, lastChars = 0, chain = Promise.resolve(), unacked = [], offline = false;
+  const seen = new Map(); // coll\u0001id → dấu vân tay lần gửi/nạp gần nhất (lưới an toàn)
+
+  function httpError(r, what) {
+    const e = new Error(`${what}: HTTP ${r.status}`);
+    e.userMessage = r.status === 401
+      ? 'Máy chủ Nhịp vừa khởi động lại: hãy tải lại trang (F5). Thay đổi chưa lưu vẫn được giữ trong trang này.'
+      : 'Không lưu được vào máy chủ Nhịp. Kiểm tra cửa sổ Nhip.cmd còn chạy không, rồi thao tác lại; hoặc xuất sao lưu.';
+    return e;
+  }
+  async function post(url, body) {
+    const text = JSON.stringify(body);
+    let r;
+    try {
+      r = await fetch(url, { method: 'POST', headers: H, body: text, credentials: 'same-origin', keepalive: text.length < 60000 });
+    } catch (err) {
+      offline = true;
+      const e = new Error(`mất kết nối: ${err.message}`);
+      e.userMessage = 'Mất kết nối với máy chủ Nhịp (cửa sổ Nhip.cmd đã đóng?). Mở lại Nhip.cmd; thay đổi đang chờ sẽ được gửi khi kết nối lại.';
+      throw e;
+    }
+    if (!r.ok) throw httpError(r, url);
+    offline = false;
+    return r.json();
+  }
+  const fingerprint = (coll, rec) => { try { seen.set(`${coll}\u0001${rec.id}`, fnv(JSON.stringify(rec))); } catch { /* bỏ qua */ } };
+
+  const main = {
+    name: 'server', key: 'nhip-toeic:data',
+    async load() {
+      const r = await fetch('/api/state', { headers: { 'X-Nhip': '1' }, cache: 'no-store', credentials: 'same-origin' });
+      if (!r.ok) throw httpError(r, 'tải dữ liệu');
+      const text = await r.text();
+      rev = Number(r.headers.get('X-Rev')) || 0;
+      lastChars = text.length;
+      const data = JSON.parse(text);
+      return data && data.empty ? null : data;
+    },
+    /** Sau init: CSDL trống, hoặc vừa nâng schema/chuẩn hoá khác bản đã lưu → ghi cả khối một lần. */
+    async ready(state, { loaded } = {}) {
+      TA.store.setTracker(tracker);
+      if (!loaded || loaded.version !== state.version) await main.replaceAll(state);
+      startScrub();
+    },
+    save(state) {
+      const p = chain.then(() => saveNow(state));
+      chain = p.catch(() => {});
+      return p;
+    },
+    async replaceAll(state) {
+      tracker.reset();
+      unacked = [];
+      const j = await post('/api/import', { client: api.client, data: state });
+      rev = j.rev;
+      seen.clear();
+    },
+    bytes() { return lastChars * 2; },
+    async clear() {},
+  };
+
+  async function saveNow(state) {
+    const ops = unacked.concat(tracker.flush(state));
+    unacked = ops;
+    if (!ops.length) return;
+    const j = await post('/api/tx', { client: api.client, baseRev: rev, ops });
+    rev = j.rev;
+    unacked = [];
+    for (const o of ops) if (o.op === 'put' && COLLS.includes(o.coll) && o.value) fingerprint(o.coll, o.value);
+  }
+
+  // ---------- Lưới an toàn: so dấu vân tay từng bản ghi khi rảnh ----------
+  let scrubTimer = null;
+  function startScrub() {
+    const idle = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 50));
+    function pass(first) {
+      const state = TA.store.get();
+      const todo = [];
+      for (const c of COLLS) for (const rec of state[c] || []) if (rec && rec.id != null) todo.push([c, rec]);
+      let i = 0, found = 0;
+      const t0 = Date.now();
+      (function step() {
+        const end = Math.min(i + 150, todo.length);
+        // Có thay đổi hợp lệ đang chờ gửi (debounce 350 ms của store) hoặc đang bay: dấu vân tay `seen` chưa kịp cập nhật nên
+        // so lúc này sẽ báo nhầm "đổi ngoài update". Bỏ qua phần này; lần quét sau (cách ≥ 60 s) so tiếp.
+        const busy = !first && (tracker.pending() > 0 || unacked.length > 0);
+        for (; i < end; i++) {
+          if (busy) continue;
+          const [c, rec] = todo[i];
+          const k = `${c}\u0001${rec.id}`;
+          let h;
+          try { h = fnv(JSON.stringify(rec)); } catch { continue; }
+          if (!first && seen.has(k) && seen.get(k) !== h) { tracker.mark(c, rec.id, rec); found++; }
+          if (first || !seen.has(k)) seen.set(k, h);
+          else if (seen.get(k) !== h) seen.set(k, h);
+        }
+        if (i < todo.length) { idle(step); return; }
+        if (found) { console.warn(`[nhip] ${found} bản ghi đổi ngoài store.update: đã gửi bổ sung`); TA.store.update(() => {}, { quiet: true, reason: 'scrub' }); }
+        // Lần sau: cách tối thiểu 60 s, lâu hơn khi dữ liệu lớn (≈ 30 lần thời gian quét)
+        scrubTimer = setTimeout(() => idle(() => pass(false)), Math.max(60000, (Date.now() - t0) * 30));
+      })();
+    }
+    clearTimeout(scrubTimer);
+    scrubTimer = setTimeout(() => idle(() => pass(true)), 3000);
+  }
+
+  // ---------- SSE: tab khác đổi dữ liệu, nội dung lớp đổi ----------
+  function connect() {
+    if (typeof EventSource !== 'function') return;
+    const es = new EventSource('/api/events');
+    es.addEventListener('change', async (e) => {
+      let d = {};
+      try { d = JSON.parse(e.data); } catch { return; }
+      if (d.client === api.client || d.rev <= rev) return;
+      if (tracker.pending() || unacked.length) return; // đang có thay đổi chưa gửi: bản ghi sau thắng
+      try {
+        const data = await main.load();
+        if (data) { TA.store.adopt(data, 'external'); seen.clear(); }
+      } catch { /* thử lại ở lần sau */ }
+    });
+    es.addEventListener('content', () => TA.bus.emit('content:changed', { via: 'server' }));
+    es.onerror = () => { offline = true; };
+    es.onopen = () => {
+      if (offline) { offline = false; if (unacked.length || tracker.pending()) TA.store.saveNow(); }
+    };
+  }
+
+  // ---------- Tệp đính kèm trên máy chủ (du-lieu/tep/) ----------
+  const VIEWABLE = /^(application\/pdf|image\/(png|jpeg|gif|webp|avif|bmp)|audio\/[\w.+-]+|video\/[\w.+-]+|text\/plain)(;|$)/i;
+  const files = {
+    async available() { return true; },
+    async put(file) {
+      const meta = { id: TA.util.uid('file'), name: file.name || 'tep-dinh-kem', type: file.type || 'application/octet-stream', size: file.size || 0, addedAt: new Date().toISOString() };
+      await files.restore(meta, file);
+      return meta;
+    },
+    /**
+     * Ghi tệp với siêu dữ liệu có sẵn (khôi phục sao lưu, và put). Tệp lớn hơn một khúc (TA.upload.CHUNK, 16 MB) đi qua
+     * TA.upload.send: chia khúc, tiếp tục được sau khi đứt mạng, có trần cỡ rõ ràng; tệp nhỏ giữ một yêu cầu PUT.
+     * Blob dựng từ dữ liệu không có .name nên tên và kiểu truyền qua tuỳ chọn.
+     */
+    async restore(meta, blob) {
+      const name = meta.name || 'tep';
+      const type = meta.type || blob.type || 'application/octet-stream';
+      if (TA.upload && TA.upload.available() && blob.size > TA.upload.CHUNK) {
+        await TA.upload.send(blob, { target: 'files', id: meta.id, addedAt: meta.addedAt, name, type });
+        return;
+      }
+      const r = await fetch(`/api/files/${encodeURIComponent(meta.id)}`, {
+        method: 'PUT', body: blob, credentials: 'same-origin',
+        headers: { 'X-Nhip': '1', 'Content-Type': type, 'X-File-Name': encodeURIComponent(name), 'X-Added-At': meta.addedAt || '' },
+      });
+      if (!r.ok) throw httpError(r, 'lưu tệp');
+    },
+    async get(id) {
+      const r = await fetch(`/api/files/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
+      if (!r.ok) return null;
+      const blob = await r.blob();
+      let name = id;
+      const cd = r.headers.get('Content-Disposition') || '';
+      const m = cd.match(/filename\*=UTF-8''([^;]+)/);
+      if (m) { try { name = decodeURIComponent(m[1]); } catch { /* giữ id */ } }
+      return { id, name, type: blob.type, size: blob.size, blob };
+    },
+    async remove(id) { await fetch(`/api/files/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'X-Nhip': '1' }, credentials: 'same-origin' }); },
+    /** Danh sách tệp chỉ gồm siêu dữ liệu { id, name, type, size, addedAt } (GET /api/files), không tải blob nào. */
+    async list() {
+      const r = await fetch('/api/files', { credentials: 'same-origin' });
+      if (!r.ok) throw httpError(r, 'liệt kê tệp');
+      return (await r.json()).map((m) => ({ id: m.id, name: m.name, type: m.type, size: m.size, addedAt: m.addedAt }));
+    },
+    /** Tải TỪNG blob về (tệp lớn, video làm trang treo): chỉ cần biết có tệp nào, cỡ bao nhiêu thì dùng list(). */
+    async all() {
+      const r = await fetch('/api/files', { credentials: 'same-origin' });
+      if (!r.ok) return [];
+      const list = await r.json();
+      const out = [];
+      for (const m of list) { const f = await files.get(m.id); if (f) out.push({ ...m, blob: f.blob }); }
+      return out;
+    },
+    async clear() { await fetch('/api/files', { method: 'DELETE', headers: { 'X-Nhip': '1' }, credentials: 'same-origin' }); },
+    async open(id) {
+      const rec = await files.get(id);
+      if (!rec) throw new Error('Không tìm thấy tệp');
+      if (!VIEWABLE.test(rec.blob.type || '')) { TA.util.download(rec.name, rec.blob); return; }
+      const url = URL.createObjectURL(rec.blob);
+      const w = window.open(url, '_blank');
+      if (w) { try { w.opener = null; } catch { /* bỏ qua */ } } else TA.util.download(rec.name, rec.blob);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    },
+    async objectURL(id) { const rec = await files.get(id); return rec ? URL.createObjectURL(rec.blob) : null; },
+  };
+
+  TA.storage.main = main;
+  TA.storage.files = files;
+  TA.storage.mode = 'server';
+  connect();
+})(window.TA);

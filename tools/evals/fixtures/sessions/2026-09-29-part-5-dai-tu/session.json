@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-09-29",
+  "time": "19:00",
+  "title": "Part 5: Đại từ",
+  "parts": [5],
+  "goal": "Chọn đúng dạng đại từ (chủ ngữ, tân ngữ, sở hữu, phản thân); làm đúng ≥ 4/5 câu trong 2 phút.",
+  "source": "BTVN buổi 8 (giáo viên gửi, chưa kèm đáp án)",
+  "resources": [],
+  "vocab": [
+    { "word": "intern", "meaning": "thực tập sinh", "pos": "n" }
+  ],
+  "exercises": [
+    {
+      "id": "p5-dai-tu",
+      "title": "Part 5: Đại từ (5 câu)",
+      "kind": "homework",
+      "scope": "5",
+      "dueDate": "2026-10-02",
+      "instructions": "Chọn dạng đại từ đúng cho mỗi chỗ trống.",
+      "questions": [
+        { "id": "q1", "no": 101, "prompt": "Mr. Lee asked ___ assistant to book a meeting room for Friday.", "options": ["he", "him", "his", "himself"], "answer": null, "errorType": "grammar" },
+        { "id": "q2", "no": 102, "prompt": "The interns completed the training ___ without any help.", "options": ["themselves", "them", "their", "theirs"], "answer": null, "errorType": "grammar" },
+        { "id": "q3", "no": 103, "prompt": "Ms. Garcia and ___ will present the sales figures at the meeting.", "options": ["me", "my", "mine", "I"], "answer": null, "errorType": "grammar" },
+        { "id": "q4", "no": 104, "prompt": "Please send the signed contract to ___ by the end of the day.", "options": ["we", "us", "our", "ourselves"], "answer": null, "errorType": "grammar" },
+        { "id": "q5", "no": 105, "prompt": "The company updated ___ privacy policy last month.", "options": ["its", "it", "it's", "itself"], "answer": null, "errorType": "grammar" }
+      ]
+    }
+  ]
+}

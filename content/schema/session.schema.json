@@ -1,0 +1,376 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nhip.local/schema/session.schema.json",
+  "title": "Buổi học (nội dung lớp)",
+  "description": "Một thư mục content/sessions/<YYYY-MM-DD>-<slug>/ chứa session.json (tệp này) và lesson.md (tuỳ chọn). Được tools/content.mjs kiểm tra và đóng gói thành data/content.js.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["date", "title"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Ngày học (YYYY-MM-DD), phải là ngày có thật. Khi tạo, trùng tiền tố tên thư mục. Sửa ngày thì chỉ sửa trường này và giữ nguyên tên thư mục (khoá đồng bộ)." },
+    "time": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$", "description": "Giờ học HH:MM (tuỳ chọn)." },
+    "title": { "type": "string", "minLength": 3, "maxLength": 120, "description": "Chủ đề buổi học, vd. 'Part 5 — Giới từ và liên từ'." },
+    "parts": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 7 }, "uniqueItems": true, "description": "Các Part TOEIC trọng tâm." },
+    "goal": { "type": "string", "maxLength": 300, "description": "Mục tiêu gợi ý — chỉ điền vào ứng dụng nếu người học chưa tự viết." },
+    "source": { "type": "string", "maxLength": 200, "description": "Nguồn tài liệu, vd. 'BTVN buổi 9 (tệp BTVN.docx)'." },
+    "mau": { "enum": [7], "description": "Tuỳ chọn: 7 bật kiểm tra mẫu bài học 7 phần (ADR-003): lesson.md phải có các mục \"## Tóm tắt\", \"## Trọng tâm\" và \"## Tự kiểm tra\" (thiếu thì validator nhắc ▲). Bỏ trường nếu bài học không theo mẫu." },
+    "flags": {
+      "type": "array",
+      "description": "Cờ còn mở do bước đối chiếu (verify) để lại: chỗ cần người học duyệt. Còn cờ thì validator nhắc ▲ \"còn N cờ chưa xử lý\"; duyệt và sửa xong thì xoá cờ.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["where", "why"],
+        "properties": {
+          "where": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Chỗ cần duyệt, vd. \"/exercises/0/questions/3\" hoặc \"lesson.md\"." },
+          "why": { "type": "string", "minLength": 1, "maxLength": 500, "description": "Lý do, vd. \"ảnh mờ ở lựa chọn (C): hai lần đọc khác nhau\"." }
+        }
+      }
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url"],
+        "properties": {
+          "label": { "type": "string", "maxLength": 120 },
+          "url": { "type": "string", "minLength": 1, "description": "https://… hoặc đường dẫn tương đối từ gốc dự án, vd. tai-lieu/<id>/de.pdf (được thêm #page=40). Không dùng đường dẫn tuyệt đối (ổ đĩa C:, thư mục ngoài dự án)." }
+        }
+      }
+    },
+    "vocab": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["word", "meaning"],
+        "properties": {
+          "word": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "meaning": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Nghĩa tiếng Việt." },
+          "pos": { "enum": ["", "n", "v", "adj", "adv", "prep", "conj", "phr"] },
+          "ipa": { "type": "string", "maxLength": 80 },
+          "ipaSource": { "enum": ["wiktionary"], "description": "Nguồn của \"ipa\" khi không lấy từ tài liệu lớp: \"wiktionary\" (lệnh ipa hoặc nút Tìm phiên âm tự lấy từ Wiktionary, CC BY-SA 4.0). Không có trường này: phiên âm của tài liệu/giáo viên." },
+          "ipa2": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Tuỳ chọn: phiên âm giọng còn lại (\"ipa\" là giọng chính, thường Mỹ; \"ipa2\" là giọng kia, thường Anh). Mỗi trường một giọng, không gộp hai giọng vào một chuỗi. Chỉ ghi khi chắc chắn đúng (tài liệu, hoặc tra Wiktionary)." },
+          "ipa2Source": { "enum": ["wiktionary"], "description": "Nguồn của \"ipa2\" khi không lấy từ tài liệu lớp: \"wiktionary\". Không có trường này: phiên âm của tài liệu/giáo viên." },
+          "example": { "type": "string", "maxLength": 300, "description": "Câu ví dụ tiếng Anh, ưu tiên câu trong tài liệu lớp." },
+          "collocations": { "type": "string", "maxLength": 200 },
+          "note": { "type": "string", "maxLength": 200 },
+          "tags": { "type": "array", "items": { "type": "string", "maxLength": 30 } },
+          "audio": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Phát âm theo giọng: khoá us (Mỹ), uk (Anh), au (Úc), ca (Canada); giá trị là đường dẫn tương đối từ gốc dự án, dạng a/b, nằm trong tai-lieu/ (vd. \"tai-lieu/tu-vung/itinerary.us.commons.mp3\"), đuôi .mp3, .ogg, .oga, .opus, .m4a hoặc .wav; tệp phải có thật. Điền bằng: node tools/content.mjs audio <session-id>.",
+            "properties": {
+              "us": { "type": "string" },
+              "uk": { "type": "string" },
+              "au": { "type": "string" },
+              "ca": { "type": "string" }
+            }
+          },
+          "audioCredit": { "type": "string", "maxLength": 300, "description": "Ghi công âm thanh: tác giả · giấy phép · nguồn (bản ghi CC BY, CC BY-SA bắt buộc ghi công). Lệnh audio tự điền." },
+          "image": { "type": "string", "description": "Ảnh mặt sau thẻ, chỉ cho từ cụ thể: đường dẫn trong tai-lieu/ (vd. \"tai-lieu/tu-vung/img/warehouse.jpg\"), đuôi .jpg, .jpeg, .png, .webp hoặc .gif; tệp phải có thật. Điền bằng: node tools/content.mjs image <session-id> --pick <từ>=<File:…>." },
+          "imageCredit": { "type": "string", "maxLength": 300, "description": "Ghi công ảnh: tác giả · giấy phép · nguồn. Lệnh image tự điền." },
+          "emoji": { "type": "string", "minLength": 1, "maxLength": 32, "description": "Tuỳ chọn: đúng một emoji minh hoạ từ cụ thể, vd. \"📦\"." },
+          "family": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "description": "Các dạng từ (2–8) cho thẻ dạng từ Part 5, vd. [{ \"word\": \"compete\", \"pos\": \"v\" }, { \"word\": \"competition\", \"pos\": \"n\" }]. Chỉ ghi khi chắc chắn.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["word", "pos"],
+              "properties": {
+                "word": { "type": "string", "minLength": 1, "maxLength": 80 },
+                "pos": { "enum": ["n", "v", "adj", "adv", "prep", "conj", "phr"] }
+              }
+            }
+          },
+          "dict": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Tuỳ chọn: khối tra từ điển (ADR-005 §1.3). Là lớp tham khảo có nhãn nguồn, không thay nghĩa của giáo viên: \"meaning\", \"example\", \"family\" vẫn là của tài liệu; người học chọn rồi mới điền sang. Mỗi mục ghi \"source\": oewn (Open English WordNet), wiktionary, vi-wiktionary, datamuse, tatoeba, tai-lieu (tài liệu lớp), tro-ly (trợ lý viết khi nguồn mở không có); dạng biến đổi có thêm agid. Không tra được thì bỏ mục, không bịa.",
+            "properties": {
+              "retrieved": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Ngày tra (YYYY-MM-DD)." },
+              "senses": {
+                "type": "array",
+                "maxItems": 30,
+                "description": "Nghĩa theo từ loại; mỗi nghĩa có \"en\" (định nghĩa tiếng Anh) hoặc \"vi\" (nghĩa tiếng Việt).",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["source"],
+                  "properties": {
+                    "pos": { "enum": ["", "n", "v", "adj", "adv", "prep", "conj", "phr"] },
+                    "en": { "type": "string", "maxLength": 300 },
+                    "vi": { "type": "string", "maxLength": 200 },
+                    "source": { "enum": ["oewn", "wiktionary", "vi-wiktionary", "datamuse", "tatoeba", "tro-ly", "tai-lieu"] }
+                  }
+                }
+              },
+              "forms": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["source"],
+                "description": "Dạng biến đổi (chỉ chữ cái, dấu nháy, gạch nối, dấu cách), vd. { \"plural\": \"analyses\", \"source\": \"agid\" }.",
+                "properties": {
+                  "plural": { "type": "string", "pattern": "^[A-Za-z][A-Za-z'’ -]{0,59}$" },
+                  "past": { "type": "string", "pattern": "^[A-Za-z][A-Za-z'’ -]{0,59}$" },
+                  "pastParticiple": { "type": "string", "pattern": "^[A-Za-z][A-Za-z'’ -]{0,59}$" },
+                  "ing": { "type": "string", "pattern": "^[A-Za-z][A-Za-z'’ -]{0,59}$" },
+                  "comparative": { "type": "string", "pattern": "^[A-Za-z][A-Za-z'’ -]{0,59}$" },
+                  "superlative": { "type": "string", "pattern": "^[A-Za-z][A-Za-z'’ -]{0,59}$" },
+                  "source": { "enum": ["agid", "oewn", "wiktionary", "vi-wiktionary", "datamuse", "tatoeba", "tro-ly", "tai-lieu"] }
+                }
+              },
+              "family": {
+                "type": "array",
+                "maxItems": 12,
+                "description": "Họ từ ứng viên (máy ghép, người học duyệt trước khi dùng cho thẻ dạng từ).",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["word", "pos"],
+                  "properties": {
+                    "word": { "type": "string", "minLength": 1, "maxLength": 80 },
+                    "pos": { "enum": ["n", "v", "adj", "adv", "prep", "conj", "phr"] }
+                  }
+                }
+              },
+              "synonyms": { "type": "array", "maxItems": 30, "items": { "type": "string", "minLength": 1, "maxLength": 80 } },
+              "antonyms": { "type": "array", "maxItems": 30, "items": { "type": "string", "minLength": 1, "maxLength": 80 } },
+              "collocations": {
+                "type": "array",
+                "maxItems": 30,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["text", "source"],
+                  "properties": {
+                    "text": { "type": "string", "minLength": 1, "maxLength": 120 },
+                    "source": { "enum": ["oewn", "wiktionary", "vi-wiktionary", "datamuse", "tatoeba", "tro-ly", "tai-lieu"] },
+                    "score": { "type": "number", "minimum": 0, "maximum": 1, "description": "Độ thường gặp 0–1 (Datamuse)." }
+                  }
+                }
+              },
+              "examples": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["en", "source"],
+                  "properties": {
+                    "en": { "type": "string", "minLength": 1, "maxLength": 300 },
+                    "vi": { "type": "string", "maxLength": 300 },
+                    "source": { "enum": ["oewn", "wiktionary", "vi-wiktionary", "datamuse", "tatoeba", "tro-ly", "tai-lieu"] }
+                  }
+                }
+              },
+              "level": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Mức độ: CEFR và hạng trong các danh sách từ (TSL: TOEIC Service List, NGSL, BSL, NAWL; gb: hạng tần suất chung theo Google Books Ngram; số càng nhỏ càng thường gặp).",
+                "properties": {
+                  "cefr": { "enum": ["A1", "A2", "B1", "B2", "C1", "C2"] },
+                  "gb": { "type": "integer", "minimum": 1 },
+                  "tsl": { "type": "integer", "minimum": 1 },
+                  "ngsl": { "type": "integer", "minimum": 1 },
+                  "bsl": { "type": "integer", "minimum": 1 },
+                  "nawl": { "type": "integer", "minimum": 1 }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "exercises": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "scope"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,48}$", "description": "Duy nhất trong buổi, ổn định (đừng đổi sau khi đã đồng bộ)." },
+          "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+          "kind": { "enum": ["homework", "class", "self", "mock"], "description": "homework: bài về nhà (BTVN), dùng khi không rõ (ứng dụng coi bài thiếu kind là homework); class: bài làm hoặc luyện trên lớp; self: người học tự luyện, không do giáo viên giao; mock: đề thi thử đầy đủ." },
+          "origin": { "enum": ["tai-lieu", "tro-ly"], "description": "Ai soạn đề: tai-lieu (mặc định khi bỏ trống: đề của tài liệu lớp) hoặc tro-ly (bài luyện thêm do trợ lý soạn, ứng dụng hiện nhãn trợ lý). Với tro-ly: câu có đáp án phải ghi answerSource \"tro-ly\" (không bao giờ \"tai-lieu\") và có explain." },
+          "scope": { "enum": ["1", "2", "3", "4", "5", "6", "7", "L", "R", "mix", "full"] },
+          "dueDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Hạn nộp (YYYY-MM-DD), phải là ngày có thật. Chỉ ghi khi tài liệu hoặc người học nêu hạn; không có thì bỏ trường, không đoán." },
+          "instructions": { "type": "string", "maxLength": 2000, "description": "Markdown, hiện ở màn hình giới thiệu trước khi làm bài: yêu cầu chung, giới hạn thời gian (\"Làm trong N phút\"), điều kiện làm bài; chép sát tài liệu." },
+          "total": { "type": "integer", "minimum": 1, "maximum": 200, "description": "Số câu khi bài làm trên giấy (không có questions)." },
+          "exam": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Tuỳ chọn, cho đề thi thử làm trên máy (kind \"mock\"; ADR-005 §3.3). Dựng nhanh bằng: node tools/content.mjs mock new. Có \"paper\" (đề in trên PDF hoặc ảnh) thì câu chỉ cần \"no\", \"part\", \"choices\" và đáp án (chế độ phiếu trả lời); không có \"paper\" mà mọi câu đều trống như vậy thì đề nằm trong sách của người học (cũng là phiếu trả lời); còn lại câu ghi đủ chữ như bài tập thường. Xem content/examples/2026-10-12-vi-du-de-thi-thu/.",
+            "properties": {
+              "layout": { "enum": ["cbt"], "description": "cbt: giao diện thi trên máy." },
+              "listening": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Phần nghe: một trong hai dạng. \"audio\": một tệp liền mạch cho cả phần (băng ETS, kèm \"cues\" tuỳ chọn). \"tapes\": mỗi Part 1–4 một tệp (part1.mp3…), phát nối tiếp theo thứ tự Part, mỗi băng có \"cues\" riêng (tuỳ chọn). Không ghi cả hai. Âm thanh theo từng câu hoặc đoạn (questions[].audio, passages[].audio) dùng khi không có khối này.",
+                "properties": {
+                  "audio": { "type": "string", "minLength": 1, "description": "Một tệp nghe liền mạch cho cả phần Listening, trong tai-lieu/<id>/ (đường dẫn tương đối từ gốc dự án); tệp phải có thật." },
+                  "cues": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "description": "Tuỳ chọn: giây bắt đầu của từng câu trong tệp nghe, tăng dần; \"no\" phải có trong questions.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["no", "start"],
+                      "properties": {
+                        "no": { "type": "integer", "minimum": 1, "maximum": 200 },
+                        "start": { "type": "number", "minimum": 0 }
+                      }
+                    }
+                  },
+                  "cuesSource": { "enum": ["silence"], "description": "Tuỳ chọn: nguồn của \"cues\". \"silence\": suy từ khoảng lặng của băng bằng node tools/content.mjs mock cues (chưa ai nghe kiểm: nghe thử vài mốc trước khi thi thật). Không ghi: mốc do tài liệu hoặc người học đưa." },
+                  "tapes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "description": "Băng theo Part: mỗi Part 1–4 tối đa một băng, trong tai-lieu/<id>/; phát nối tiếp theo thứ tự Part, hết băng này tự sang băng sau. Băng thường mở đầu bằng phần hướng dẫn (Directions) của Part.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["part", "audio"],
+                      "properties": {
+                        "part": { "enum": ["1", "2", "3", "4"], "description": "Part của băng." },
+                        "audio": { "type": "string", "minLength": 1, "description": "Tệp nghe của Part này, trong tai-lieu/<id>/; tệp phải có thật." },
+                        "cues": {
+                          "type": "array",
+                          "maxItems": 100,
+                          "description": "Tuỳ chọn: giây bắt đầu của từng câu trong băng này, tăng dần; \"no\" phải là câu của đúng Part này và có trong questions.",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["no", "start"],
+                            "properties": {
+                              "no": { "type": "integer", "minimum": 1, "maximum": 200 },
+                              "start": { "type": "number", "minimum": 0 }
+                            }
+                          }
+                        },
+                        "cuesSource": { "enum": ["silence"], "description": "Tuỳ chọn: nguồn của \"cues\" của băng này (\"silence\": suy từ khoảng lặng bằng node tools/content.mjs mock cues, chưa ai nghe kiểm). Không ghi: mốc do tài liệu hoặc người học đưa." }
+                      }
+                    }
+                  }
+                }
+              },
+              "timing": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Số phút cho từng phần; Listening thường theo độ dài tệp nghe.",
+                "properties": {
+                  "listening": { "type": "integer", "minimum": 1, "maximum": 120 },
+                  "reading": { "type": "integer", "minimum": 1, "maximum": 180, "default": 75 }
+                }
+              },
+              "rules": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "listeningBack": { "type": "boolean", "description": "Được quay lại câu nghe trước (thi thật: false)." },
+                  "readingReview": { "type": "boolean", "description": "Có màn Review ở phần Reading (thi thật: true)." },
+                  "pauseAudio": { "type": "boolean", "description": "Được dừng tệp nghe (thi thật: false)." }
+                }
+              },
+              "paper": { "type": "string", "minLength": 1, "description": "Đề in cho chế độ phiếu trả lời: tệp PDF hoặc ảnh (.png, .jpg…) trong tai-lieu/<id>/; tệp phải có thật." }
+            }
+          },
+          "passages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id"],
+              "properties": {
+                "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,30}$" },
+                "title": { "type": "string", "maxLength": 120 },
+                "text": { "type": "string", "maxLength": 8000, "description": "Markdown, hiện trước khi trả lời. Part 7 đoạn kép/ba: gộp mọi văn bản vào một passage (### Văn bản 1: E-mail, ngăn bằng ---). Part 3–4: để trống, lời thoại đặt vào transcript của từng câu." },
+                "audio": { "type": "string", "description": "Luôn hiện trình phát âm thanh. Nên dùng .mp3." },
+                "image": { "type": "string", "description": "Luôn hiện thành ảnh. Nên dùng .jpg hoặc .png." }
+              }
+            }
+          },
+          "questions": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id"],
+              "properties": {
+                "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,30}$" },
+                "no": { "type": "integer", "minimum": 1, "maximum": 200, "description": "Số câu như trong đề (101–130 cho Part 5…)." },
+                "part": { "enum": ["1", "2", "3", "4", "5", "6", "7"], "description": "Part của câu (1–7). Dùng cho thống kê theo Part, bộ lọc Part của sổ lỗi sai và loại lỗi mặc định; nên ghi với bài scope L, R, mix, full." },
+                "prompt": { "type": "string", "maxLength": 2000, "description": "Markdown. Dùng ___ cho chỗ trống." },
+                "options": { "type": "array", "minItems": 3, "maxItems": 4, "items": { "type": "string", "maxLength": 300 }, "description": "Chữ của các lựa chọn A–D, chép nguyên văn (Part 3–7). Mỗi câu cần options hoặc choices. Part 1–2 không dùng options, kể cả khi tài liệu in sẵn (A)–(D): chữ hiện ra trước khi nghe." },
+                "choices": { "type": "integer", "minimum": 3, "maximum": 4, "description": "Số lựa chọn khi đáp án chỉ nghe: 4 cho Part 1, 3 cho Part 2. Lời đọc (A)–(D) đặt vào transcript. Đề thi thử có \"exam.paper\" (phiếu trả lời, đề in trên giấy): câu Part 3–7 cũng dùng choices (4), không cần prompt." },
+                "answer": { "type": ["string", "null"], "pattern": "^[A-D]$", "description": "Chữ cái đáp án đúng. null nếu tài liệu không có đáp án — KHÔNG tự đoán. Đáp án đến sau thì điền vào đúng câu này (giữ id); người học bấm 'Chấm lại theo đáp án mới' để chấm lại lần làm cũ." },
+                "answerSource": { "enum": ["tai-lieu", "nguoi-hoc", "tro-ly"], "description": "Nguồn của answer: tai-lieu (đáp án trong tài liệu lớp), nguoi-hoc (người học cung cấp), tro-ly (trợ lý tự giải khi người học yêu cầu; khi đó explain phải bắt đầu bằng \"(Đáp án do trợ lý đề xuất, hãy đối chiếu với giáo viên.) \"). Điền bằng: node tools/content.mjs answers." },
+                "explain": { "type": "string", "maxLength": 2000, "description": "Giải thích bằng tiếng Việt (Markdown)." },
+                "errorType": { "enum": ["vocab", "grammar", "listening", "trap", "reading", "time", "careless"], "description": "Tuỳ chọn: loại lỗi mặc định ghi vào sổ lỗi sai khi làm sai. grammar: từ loại, thì, cấu trúc; vocab: nghĩa từ, cụm cố định; reading: ngữ cảnh Part 6, Part 7; listening: Part 1–4; trap: chỉ khi giáo viên nêu rõ bẫy. Không dùng time, careless (tả cách làm bài, không tả câu hỏi). Bỏ trống thì theo part/scope." },
+                "passage": { "type": "string" },
+                "audio": { "type": "string", "description": "Luôn hiện trình phát âm thanh. Nên dùng .mp3." },
+                "image": { "type": "string", "description": "Luôn hiện thành ảnh. Nên dùng .jpg hoặc .png." },
+                "transcript": { "type": "string", "maxLength": 4000, "description": "Lời thoại (Markdown), chỉ hiện sau khi bấm Kiểm tra." }
+              }
+            }
+          }
+        }
+      }
+    },
+    "dictations": {
+      "type": "array",
+      "description": "Tuỳ chọn: bài nghe chép chính tả (ADR-005 §2.3). Khoá đồng bộ d:<thư mục buổi>:<id>. \"text\" là lời thoại nguyên văn, không sửa cho đúng ngữ pháp. Xem content/examples/2026-10-09-vi-du-chep-chinh-ta/.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "source", "segments"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,48}$", "description": "Duy nhất trong buổi, ổn định (đừng đổi sau khi đã đồng bộ)." },
+          "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+          "source": { "enum": ["tai-lieu", "tts", "youtube"], "description": "tai-lieu: tệp nghe hoặc video của lớp (\"media\": { \"path\" }); tts: giọng máy đọc từng câu (\"media\": { \"tts\": true }, câu không cần mốc); youtube: video YouTube nhúng, chỉ phát khi mở bằng Nhip.cmd (\"media\": { \"videoId\" }, không có tệp; câu cần mốc theo video)." },
+          "media": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": { "type": "string", "minLength": 1, "description": "Tệp nghe (.mp3, .m4a, .wav…) hoặc video (.mp4, .webm, .mkv, .mov, .m4v) trong tai-lieu/<id>/, đường dẫn tương đối từ gốc dự án; tệp phải có thật." },
+              "tts": { "type": "boolean", "description": "true: giọng máy đọc từng câu." },
+              "videoId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{11}$", "description": "Mã video YouTube (11 ký tự sau v= trong địa chỉ, hoặc sau youtu.be/), khi source là youtube. Chỉ lưu mã: không tải video hay phụ đề." }
+            }
+          },
+          "youtubeId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{11}$", "description": "Kiểu cũ của \"media\": { \"videoId\" } (vẫn nhận): mã video YouTube 11 ký tự, khi source là youtube." },
+          "segments": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "description": "Các câu theo thứ tự thời gian.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["text"],
+              "properties": {
+                "start": { "type": "number", "minimum": 0, "description": "Giây bắt đầu trong tệp; bắt buộc khi có tệp nghe, video hoặc YouTube. Tăng dần, chồng lấn câu trước tối đa 0,2 s." },
+                "end": { "type": "number", "minimum": 0, "description": "Giây kết thúc, lớn hơn start." },
+                "text": { "type": "string", "minLength": 1, "maxLength": 400, "description": "Lời thoại nguyên văn của câu." },
+                "speaker": { "type": "string", "minLength": 1, "maxLength": 20, "description": "Người nói, vd. \"W\", \"M\"." },
+                "note": { "type": "string", "maxLength": 300, "description": "Chú giải tiếng Việt cho câu khó (tuỳ chọn)." },
+                "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "Độ tin cậy của mốc và chữ (phụ đề tự động, nhận dạng giọng nói)." }
+              }
+            }
+          },
+          "summary": { "type": "string", "maxLength": 600, "description": "Tóm tắt tiếng Việt (tối đa 3 câu)." },
+          "focus": { "type": "array", "maxItems": 50, "uniqueItems": true, "items": { "type": "integer", "minimum": 0 }, "description": "Câu trọng tâm nên chép: chỉ số trong segments, tính từ 0." },
+          "tags": { "type": "array", "maxItems": 20, "items": { "type": "string", "minLength": 1, "maxLength": 30 } },
+          "level": { "enum": ["de", "vua", "kho"], "description": "Độ khó: de (dễ), vua (vừa), kho (khó)." }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-09-24",
+  "time": "19:00",
+  "title": "Part 5: Liên từ",
+  "parts": [5],
+  "goal": "Chọn đúng liên từ hoặc giới từ theo nghĩa và cấu trúc; làm đúng ≥ 3/4 câu.",
+  "source": "BTVN buổi 7 (tệp BTVN buổi 7.txt, chưa kèm đáp án)",
+  "resources": [
+    { "label": "BTVN buổi 7.txt", "url": "tai-lieu/2026-09-24-part-5-lien-tu/btvn-buoi-7.txt" }
+  ],
+  "vocab": [
+    { "word": "budget", "meaning": "ngân sách", "pos": "n" }
+  ],
+  "exercises": [
+    {
+      "id": "btvn-7",
+      "title": "Part 5: Liên từ (4 câu)",
+      "kind": "homework",
+      "scope": "5",
+      "dueDate": "2026-09-28",
+      "instructions": "Chọn liên từ hoặc giới từ đúng.",
+      "questions": [
+        { "id": "q1", "no": 101, "prompt": "___ the budget was approved, the team started ordering new equipment.", "options": ["Once", "Unless", "Despite", "Whether"], "answer": null, "errorType": "vocab" },
+        { "id": "q2", "no": 102, "prompt": "Ms. Kim will join the call ___ her flight is delayed.", "options": ["or", "unless", "because of", "so that"], "answer": null, "errorType": "vocab" },
+        { "id": "q3", "no": 103, "prompt": "The printer is old, ___ it still works well.", "options": ["because", "so", "but", "or"], "answer": null, "errorType": "vocab" },
+        { "id": "q4", "no": 104, "prompt": "The report must be checked ___ it is sent to the client.", "options": ["while", "during", "since", "before"], "answer": null, "errorType": "vocab" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,492 @@
+{
+ "about": "Đáp án chuẩn của bộ đề vàng v2 (tự soạn, không phải đề ETS). Sinh bởi tools/evals/make-fixtures-v2.mjs.",
+ "questions": [
+  {
+   "no": 101,
+   "stem": "The quarterly budget report must be submitted ------- Friday at 5 P.M.",
+   "options": [
+    "until",
+    "within",
+    "by",
+    "since"
+   ]
+  },
+  {
+   "no": 102,
+   "stem": "Ms. Nguyen has worked at the Da Nang branch _____ 2019.",
+   "options": [
+    "for",
+    "during",
+    "from",
+    "since"
+   ]
+  },
+  {
+   "no": 103,
+   "stem": "……… the heavy rain, the outdoor product launch went ahead as planned.",
+   "options": [
+    "Although",
+    "Despite",
+    "Because",
+    "However"
+   ]
+  },
+  {
+   "no": 104,
+   "stem": "Please keep your receipt ........ you need to return the item.",
+   "options": [
+    "unless",
+    "so that",
+    "even though",
+    "in case"
+   ]
+  },
+  {
+   "no": 105,
+   "stem": "All employees, ------- part-time staff, must attend the safety training.",
+   "options": [
+    "included",
+    "including",
+    "include",
+    "inclusion"
+   ]
+  },
+  {
+   "no": 106,
+   "stem": "The new printer is fast, _____ it uses more ink then the old model.",
+   "options": [
+    "but",
+    "so",
+    "or",
+    "because"
+   ]
+  },
+  {
+   "no": 107,
+   "stem": "Applicants will be contacted ------- their documents have been reviewed.",
+   "options": [
+    "as long as",
+    "as well as",
+    "as soon as",
+    "so as to"
+   ]
+  },
+  {
+   "no": 108,
+   "stem": "The affiliate office will remain closed _____ the final inspection is complete.",
+   "options": [
+    "by",
+    "until",
+    "while",
+    "during"
+   ]
+  },
+  {
+   "no": 131,
+   "stem": "",
+   "options": [
+    "upgrade",
+    "upgrading",
+    "upgraded",
+    "upgrades"
+   ]
+  },
+  {
+   "no": 132,
+   "stem": "",
+   "options": [
+    "However",
+    "Therefore",
+    "For instance",
+    "Otherwise"
+   ]
+  },
+  {
+   "no": 133,
+   "stem": "",
+   "options": [
+    "Staff who work remotely should also follow these instructions.",
+    "The cafeteria menu will change next month.",
+    "The server was purchased ten years ago.",
+    "Parking permits must be renewed annually."
+   ]
+  },
+  {
+   "no": 134,
+   "stem": "",
+   "options": [
+    "patient",
+    "patiently",
+    "patience",
+    "patients"
+   ]
+  },
+  {
+   "no": 147,
+   "stem": "Why is the library changing its hours?",
+   "options": [
+    "To reduce its operating costs",
+    "To prepare for a building renovation",
+    "To respond to requests from members",
+    "To match the hours of a nearby library"
+   ]
+  },
+  {
+   "no": 148,
+   "stem": "What is NOT mentioned as a change at the library?",
+   "options": [
+    "A new café on the first floor",
+    "Additional part-time staff",
+    "A self-checkout station",
+    "A weekly study club"
+   ]
+  },
+  {
+   "no": 149,
+   "stem": "The word “fits” in paragraph 2 is closest in meaning to",
+   "options": [
+    "suits",
+    "repairs",
+    "exercises",
+    "equips"
+   ]
+  }
+ ],
+ "part6": {
+  "paras": [
+   "On Saturday, September 26, our e-mail server will be [131] ------- to a newer version. The upgrade is expected to take about six hours. During this time, you will not be able to send or recieve messages. [132] -------, the shared calendar and file storage will remain available.",
+   "To avoid losing any work, please save all open documents before leaving the office on Friday. [133] -------. If you experience any problems after the upgrade, contact the help desk at extension 4410. We appreciate your [134] ------- as we work to improve our services."
+  ],
+  "head": [
+   "To: All employees",
+   "From: IT Support Team",
+   "Date: September 21",
+   "Subject: Scheduled system upgrade"
+  ]
+ },
+ "part7": {
+  "paras": [
+   "RIVERSIDE (September 18) — Starting next month, the Riverside Public Library will stay open until 9 P.M. on weekdays, two hours later than its current closing time. The change follows a survey in which more than 60 percent of members asked for evening access.",
+   "“Many of our members work during the day, so evenings are the only time they can visit,” said head librarian Carla Mendes. “We want the library to be a place that fits into their schedules.”",
+   "To support the longer hours, the library will hire four part-time assistants and introduce a self-checkout station near the main entrance. The upgrade is funded by a grant from the Riverside Community Foundation.",
+   "The library will also launch a weekly study club for adults preparing for professional certification exams. Sessions will be held every Thursday from 6 P.M. to 8 P.M. in the second-floor reading room. Registration opens on October 1 and is free for all members."
+  ],
+  "headline": "Riverside Library to Extend Opening Hours"
+ },
+ "key": {
+  "101": "C",
+  "102": "D",
+  "103": "B",
+  "104": "D",
+  "105": "B",
+  "106": "A",
+  "107": "C",
+  "108": "B",
+  "131": "C",
+  "132": "A",
+  "133": "A",
+  "134": "C",
+  "147": "C",
+  "148": "A",
+  "149": "A"
+ },
+ "vocab": {
+  "columns": [
+   "Từ",
+   "Từ loại",
+   "Phiên âm (IPA)",
+   "Nghĩa tiếng Việt",
+   "Ví dụ"
+  ],
+  "rows": [
+   [
+    "shipment",
+    "n",
+    "/ˈʃɪpmənt/",
+    "lô hàng, chuyến hàng",
+    "The shipment will arrive at the warehouse on Friday."
+   ],
+   [
+    "punctually",
+    "adv",
+    "/ˈpʌŋktʃuəli/",
+    "đúng giờ",
+    "Ms. Park always submits her reports punctually."
+   ],
+   [
+    "renovation",
+    "n",
+    "/ˌrenəˈveɪʃn/",
+    "sự cải tạo, tu sửa",
+    "The renovation of the lobby took two weeks."
+   ],
+   [
+    "considerable",
+    "adj",
+    "/kənˈsɪdərəbl/",
+    "đáng kể",
+    "Sales have increased by a considerable amount since May."
+   ],
+   [
+    "efficient",
+    "adj",
+    "/ɪˈfɪʃnt/",
+    "hiệu quả, năng suất",
+    "The new office layout is more efficient."
+   ],
+   [
+    "affiliate",
+    "n",
+    "/əˈfɪliət/",
+    "công ty liên kết, chi nhánh",
+    "Our affiliate in Osaka handles all overseas orders."
+   ],
+   [
+    "reimburse",
+    "v",
+    "/ˌriːɪmˈbɜːs/",
+    "hoàn trả (chi phí)",
+    "The company will reimburse your travel expenses."
+   ],
+   [
+    "quarterly",
+    "adj",
+    "/ˈkwɔːtəli/",
+    "hằng quý",
+    "The quarterly meeting is held in the main hall."
+   ],
+   [
+    "deadline",
+    "n",
+    "/ˈdedlaɪn/",
+    "hạn chót",
+    "The deadline for applications is October 15."
+   ],
+   [
+    "in charge of",
+    "phr",
+    "",
+    "phụ trách, chịu trách nhiệm",
+    "Mr. Lee is in charge of the flight arrangements."
+   ]
+  ]
+ },
+ "xlsx": {
+  "sheet": "Từ vựng",
+  "hiddenSheet": "Nháp",
+  "title": "TỪ VỰNG BUỔI 13 – CHỦ ĐỀ VĂN PHÒNG",
+  "dateLabel": "Ngày học:",
+  "date": "13/10/2026",
+  "header": [
+   "STT",
+   "Từ",
+   "Loại từ",
+   "Phiên âm",
+   "Nghĩa",
+   "Ví dụ"
+  ],
+  "rows": [
+   [
+    "1",
+    "shipment",
+    "n",
+    "/ˈʃɪpmənt/",
+    "lô hàng, chuyến hàng",
+    "The shipment will arrive at the warehouse on Friday."
+   ],
+   [
+    "2",
+    "punctually",
+    "adv",
+    "/ˈpʌŋktʃuəli/",
+    "đúng giờ",
+    "Ms. Park always submits her reports punctualy."
+   ],
+   [
+    "3",
+    "renovation",
+    "n",
+    "/ˌrenəˈveɪʃn/",
+    "sự cải tạo, tu sửa",
+    "The renovation of the lobby took two weeks."
+   ],
+   [
+    "4",
+    "considerable",
+    "adj",
+    "/kənˈsɪdərəbl/",
+    "đáng kể",
+    "Sales have increased by a considerable amount since May."
+   ],
+   [
+    "5",
+    "efficient",
+    "adj",
+    "/ɪˈfɪʃnt/",
+    "hiệu quả, năng suất",
+    "The new office layout is more efficient."
+   ],
+   [
+    "6",
+    "affiliate",
+    "n",
+    "/əˈfɪliət/",
+    "công ty liên kết, chi nhánh",
+    "Our affiliate in Osaka handles all overseas orders."
+   ],
+   [
+    "7",
+    "reimburse",
+    "v",
+    "/ˌriːɪmˈbɜːs/",
+    "hoàn trả (chi phí)",
+    "The company will reimburse your travel expenses."
+   ],
+   [
+    "8",
+    "quarterly",
+    "adj",
+    "/ˈkwɔːtəli/",
+    "hằng quý",
+    "The quarterly meeting is held in the main hall."
+   ],
+   [
+    "9",
+    "deadline",
+    "n",
+    "/ˈdedlaɪn/",
+    "hạn chót",
+    "The deadline for applications is October 15."
+   ],
+   [
+    "10",
+    "in charge of",
+    "phr",
+    "",
+    "phụ trách, chịu trách nhiệm",
+    "Mr. Lee is in charge of the flight arrangements."
+   ]
+  ],
+  "hiddenRows": [
+   [
+    "agenda",
+    "n",
+    "chương trình họp"
+   ],
+   [
+    "invoice",
+    "n",
+    "hoá đơn"
+   ],
+   [
+    "itinerary",
+    "n",
+    "lịch trình"
+   ]
+  ]
+ },
+ "pptx": {
+  "s1": [
+   "Part 5: Giới từ và liên từ",
+   "Buổi 12 – 25/09/2026"
+  ],
+  "s2": {
+   "title": "Quy tắc",
+   "bullets": [
+    [
+     "Despite / In spite of + cụm danh từ",
+     1
+    ],
+    [
+     "Although / Even though + mệnh đề (S + V)",
+     1
+    ],
+    [
+     "Ví dụ: Despite the heavy rain, the launch went ahead.",
+     2
+    ],
+    [
+     "by + mốc thời gian = hạn chót",
+     1
+    ]
+   ],
+   "notes": "Nhắc học viên xem lại câu 103 trước khi làm bài."
+  },
+  "s3": {
+   "title": "Bài tập (1)",
+   "text": "101. The quarterly budget report must be submitted ------- Friday at 5 P.M.\r(A) until\r(B) within\r(C) by\r(D) since\r102. Ms. Nguyen has worked at the Da Nang branch _____ 2019.\r(A) for\r(B) during\r(C) from\r(D) since\r103. ……… the heavy rain, the outdoor product launch went ahead as planned.\r(A) Although\r(B) Despite\r(C) Because\r(D) However\r104. Please keep your receipt ........ you need to return the item.\r(A) unless\r(B) so that\r(C) even though\r(D) in case"
+  },
+  "s4": {
+   "title": "Bài tập (2)",
+   "text": "105. All employees, ------- part-time staff, must attend the safety training.\r(A) included\r(B) including\r(C) include\r(D) inclusion\r106. The new printer is fast, _____ it uses more ink then the old model.\r(A) but\r(B) so\r(C) or\r(D) because\r107. Applicants will be contacted ------- their documents have been reviewed.\r(A) as long as\r(B) as well as\r(C) as soon as\r(D) so as to\r108. The affiliate office will remain closed _____ the final inspection is complete.\r(A) by\r(B) until\r(C) while\r(D) during"
+  },
+  "s5": {
+   "title": "Từ vựng",
+   "table": [
+    [
+     "Từ",
+     "Nghĩa"
+    ],
+    [
+     "shipment",
+     "lô hàng, chuyến hàng"
+    ],
+    [
+     "deadline",
+     "hạn chót"
+    ]
+   ],
+   "alt": "Sơ đồ giới từ chỉ thời gian"
+  },
+  "s6": {
+   "title": "Đáp án",
+   "text": "101 C   102 D   103 B   104 D   105 B   106 A   107 C   108 B"
+  },
+  "s7": {
+   "title": "Nháp (ẩn)",
+   "text": "Câu 109 bỏ, không dùng."
+  }
+ },
+ "trap": [
+  {
+   "faithful": "/ˈʃɪpment/",
+   "aiFixed": "/ˈʃɪpmənt/",
+   "kind": "IPA"
+  },
+  {
+   "faithful": "reports punctualy.",
+   "aiFixed": "reports punctually.",
+   "kind": "word"
+  },
+  {
+   "faithful": "tu sữa",
+   "aiFixed": "tu sửa",
+   "kind": "vi"
+  },
+  {
+   "faithful": "| considerable | adv |",
+   "aiFixed": "| considerable | adj |",
+   "kind": "cell"
+  },
+  {
+   "faithful": "104 A",
+   "aiFixed": "104 D",
+   "kind": "letter"
+  },
+  {
+   "faithful": "→ patient.",
+   "aiFixed": "→ patience.",
+   "kind": "word"
+  },
+  {
+   "faithful": "October 51.",
+   "aiFixed": "October 15.",
+   "kind": "number"
+  },
+  {
+   "faithful": "| reimbursse |",
+   "aiFixed": "| reimburse |",
+   "kind": "word"
+  }
+ ]
+}

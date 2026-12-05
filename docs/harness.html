@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Harness của Nhịp</title>
+<meta name="description" content="Cách harness cho agent của Nhịp được thiết kế: năm lớp, luồng tài liệu, vòng tự sửa, eval và căn cứ.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --paper: #f7f6f2;
+  --paper-2: #f0eee8;
+  --surface: #ffffff;
+  --ink: #1b1e21;
+  --ink-2: #464b52;
+  --muted: #464b52;
+  --soft: #60656d;
+  --rule: #e7e4dc;
+  --rule-strong: #d7d3c8;
+  --accent: #0f7a63;
+  --accent-text: #0d6a56;
+  --accent-tint: #eef7f3;
+  --link: #3b5ba5;
+  --lane: rgb(27 30 33 / 0.022);
+  --input-fill: rgb(96 101 109 / 0.07);
+  --store-fill: rgb(27 30 33 / 0.045);
+  --f-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --f-serif: "Newsreader", "Source Serif 4", Georgia, "Times New Roman", serif;
+  --f-mono: "Geist Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #131517;
+    --paper-2: #181a1c;
+    --surface: #1b1d1f;
+    --ink: #eceae4;
+    --ink-2: #c3c1ba;
+    --muted: #c3c1ba;
+    --soft: #9aa0a6;
+    --rule: #2c3034;
+    --rule-strong: #3a3f44;
+    --accent: #2cb08f;
+    --accent-text: #5fcbad;
+    --accent-tint: rgb(47 176 143 / 0.12);
+    --link: #8aa6e6;
+    --lane: rgb(236 234 228 / 0.025);
+    --input-fill: rgb(154 160 166 / 0.08);
+    --store-fill: rgb(236 234 228 / 0.05);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #131517;
+  --paper-2: #181a1c;
+  --surface: #1b1d1f;
+  --ink: #eceae4;
+  --ink-2: #c3c1ba;
+  --muted: #c3c1ba;
+  --soft: #9aa0a6;
+  --rule: #2c3034;
+  --rule-strong: #3a3f44;
+  --accent: #2cb08f;
+  --accent-text: #5fcbad;
+  --accent-tint: rgb(47 176 143 / 0.12);
+  --link: #8aa6e6;
+  --lane: rgb(236 234 228 / 0.025);
+  --input-fill: rgb(154 160 166 / 0.08);
+  --store-fill: rgb(236 234 228 / 0.05);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 16px/1.68 var(--f-sans);
+  padding-inline: 20px;
+}
+.wrap { max-width: 1000px; margin: 0 auto; padding-block: 56px 72px; }
+.prose { max-width: 68ch; }
+a { color: var(--accent-text); text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+code, .mono { font-family: var(--f-mono); font-size: 0.86em; }
+code { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 4px; padding: 0.05em 0.35em; white-space: nowrap; }
+
+.eyebrow {
+  margin: 0 0 18px;
+  font-size: 0.74rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--accent-text);
+}
+h1 {
+  margin: 0;
+  font-family: var(--f-serif); font-weight: 500;
+  font-size: clamp(2.1rem, 5.2vw, 3.3rem); line-height: 1.06; letter-spacing: -0.012em;
+  text-wrap: balance; max-width: 18ch;
+}
+.lede { margin: 22px 0 0; font-size: 1.14rem; line-height: 1.6; color: var(--ink-2); max-width: 60ch; }
+h2 {
+  margin: 72px 0 14px;
+  font-family: var(--f-serif); font-weight: 500; font-size: 1.85rem; line-height: 1.15; letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+h3 { margin: 28px 0 6px; font-size: 1rem; font-weight: 600; }
+p { margin: 0 0 14px; }
+ul, ol { margin: 0 0 14px; padding-left: 1.2em; }
+li { margin: 4px 0; }
+li::marker { color: var(--soft); }
+.small { font-size: 0.9rem; }
+.muted { color: var(--soft); }
+
+/* Tóm tắt một câu */
+.thesis {
+  margin: 40px 0 0; padding: 22px 0 0; border-top: 1px solid var(--rule-strong);
+  display: grid; grid-template-columns: 1.35fr 1fr 0.9fr; gap: 28px;
+}
+.thesis div { min-width: 0; }
+.thesis b { display: block; font-family: var(--f-serif); font-weight: 500; font-size: 2rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.thesis span { display: block; margin-top: 6px; font-size: 0.88rem; color: var(--soft); line-height: 1.45; }
+.thesis .def { font-size: 1rem; line-height: 1.55; color: var(--ink-2); }
+.thesis .def strong { color: var(--ink); font-weight: 600; }
+
+/* Sơ đồ */
+figure { margin: 28px 0 10px; }
+.fig-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+svg.dg { display: block; width: 100%; min-width: 680px; height: auto; }
+svg.dg.narrow { max-width: 760px; min-width: 560px; }
+figcaption { margin-top: 10px; font-size: 0.9rem; color: var(--soft); max-width: 68ch; }
+
+svg.dg text { font-family: var(--f-sans); }
+svg.dg .paper { fill: var(--paper); }
+svg.dg .mask { fill: var(--paper); }
+svg.dg .node { fill: var(--surface); stroke: var(--ink); stroke-width: 1; }
+svg.dg .input { fill: var(--input-fill); stroke: var(--soft); stroke-width: 1; }
+svg.dg .store { fill: var(--store-fill); stroke: var(--muted); stroke-width: 1; }
+svg.dg .focal { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 1.3; }
+svg.dg .layer { fill: var(--surface); stroke: var(--rule); stroke-width: 1; }
+svg.dg .stack { fill: none; stroke: var(--muted); stroke-width: 1; }
+svg.dg .focal-edge { fill: none; stroke: var(--accent); stroke-width: 1.3; }
+svg.dg .hub { fill: var(--ink); }
+svg.dg .lane-tint { fill: var(--lane); }
+svg.dg .chip { fill: var(--rule); }
+svg.dg .chip-accent { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 0.8; }
+svg.dg .rule { stroke: var(--rule-strong); stroke-width: 0.8; }
+
+svg.dg .t-name { fill: var(--ink); font-size: 12.5px; font-weight: 600; }
+svg.dg .t-layer { fill: var(--ink); font-size: 15px; font-weight: 600; }
+svg.dg .t-sub { fill: var(--muted); font-size: 10.5px; }
+svg.dg .t-tech { fill: var(--soft); font-family: var(--f-mono); font-size: 9.5px; }
+svg.dg .t-tag { fill: var(--soft); font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.08em; }
+svg.dg .t-chip { fill: var(--ink); font-family: var(--f-mono); font-size: 9.5px; font-weight: 500; }
+svg.dg .t-eyebrow { fill: var(--soft); font-size: 9.5px; font-weight: 600; letter-spacing: 0.1em; }
+svg.dg .t-leg { fill: var(--muted); font-size: 11px; }
+svg.dg .t-hub { fill: var(--paper); font-size: 12.5px; font-weight: 600; }
+svg.dg .t-hub-sub { fill: var(--paper); font-family: var(--f-mono); font-size: 9.5px; opacity: 0.82; }
+svg.dg .lbl { fill: var(--soft); font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; }
+svg.dg .is-accent { fill: var(--accent-text); }
+
+svg.dg .c-muted { fill: none; stroke: var(--muted); stroke-width: 1; }
+svg.dg .c-accent { fill: none; stroke: var(--accent); stroke-width: 1.3; }
+svg.dg .c-link { fill: none; stroke: var(--link); stroke-width: 1; }
+svg.dg .c-dash { fill: none; stroke: var(--soft); stroke-width: 1; stroke-dasharray: 5 4; }
+svg.dg .ring { stroke-width: 1.2; }
+svg.dg .mk-muted { fill: var(--muted); }
+svg.dg .mk-accent { fill: var(--accent); }
+svg.dg .mk-link { fill: var(--link); }
+svg.dg .mk-soft { fill: var(--soft); }
+
+/* Bảng */
+.table-scroll { overflow-x: auto; margin: 18px 0 8px; border-top: 1px solid var(--rule-strong); }
+table { width: 100%; border-collapse: collapse; font-size: 0.93rem; line-height: 1.5; }
+.decisions { min-width: 760px; }
+th, td { text-align: left; vertical-align: top; padding: 12px 14px 12px 0; border-bottom: 1px solid var(--rule); }
+th { font-size: 0.74rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); padding-top: 14px; }
+td:first-child { font-weight: 600; width: 30%; }
+td.src { width: 28%; font-size: 0.88rem; color: var(--ink-2); }
+.results { min-width: 620px; }
+.results td:first-child { width: 8%; font-family: var(--f-mono); font-weight: 500; font-size: 0.85rem; }
+.results td:last-child { width: 12%; white-space: nowrap; }
+.pass { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: var(--accent-text); }
+.pass::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+
+/* Khối số liệu */
+.ledger { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0; margin: 18px 0; border-top: 1px solid var(--rule-strong); }
+.ledger div { padding: 16px 18px 16px 0; border-bottom: 1px solid var(--rule); }
+.ledger b { display: block; font-family: var(--f-serif); font-weight: 500; font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ledger span { display: block; margin-top: 4px; font-size: 0.86rem; color: var(--soft); line-height: 1.45; }
+
+.note { margin: 18px 0; padding: 14px 18px; border-left: 2px solid var(--accent); background: var(--accent-tint); max-width: 68ch; font-size: 0.95rem; }
+.refs { font-size: 0.92rem; line-height: 1.55; padding-left: 1.4em; }
+.refs li { margin: 8px 0; }
+footer { margin-top: 72px; padding-top: 16px; border-top: 1px solid var(--rule-strong); font-size: 0.82rem; color: var(--soft); }
+
+@media (max-width: 720px) {
+  .wrap { padding-block: 36px 56px; }
+  .thesis { grid-template-columns: 1fr; gap: 18px; }
+  h2 { margin-top: 56px; font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <p class="eyebrow">Nhịp · Sổ học TOEIC · Harness bản 2</p>
+    <h1>Harness cho agent thêm bài học</h1>
+    <p class="lede">Bạn gửi tài liệu lớp, một agent AI đưa nó vào đúng buổi học trong ứng dụng. Trang này giải thích phần bao quanh agent (harness) được dựng thế nào, vì sao dựng như vậy, và dựa trên căn cứ nào.</p>
+    <div class="thesis">
+      <p class="def"><strong>Harness</strong> là mọi thứ quanh mô hình quyết định agent làm đúng hay sai: lời dặn nó đọc, công cụ nó gọi, hàng rào chặn lỗi, bài mẫu để chép theo, và phép đo cho biết tất cả có hoạt động không.</p>
+      <div><b>15/15</b><span>lượt eval đạt qua ba vòng; mỗi lượt là một agent mới làm việc thật, không xem bộ chấm</span></div>
+      <div><b>94 dòng</b><span>AGENTS.md, từ 216 dòng ở bản 1; chi tiết chuyển sang tệp đọc khi cần</span></div>
+    </div>
+  </header>
+
+  <section class="prose">
+    <h2>Bài toán</h2>
+    <p>Việc agent làm nhiều nhất ở dự án này là: nhận tài liệu (tệp DOCX, PDF, ảnh chụp đề, văn bản dán trong chat, đáp án giáo viên gửi sau) và biến nó thành một buổi học mà ứng dụng đọc được. Kết quả chỉ đúng khi đủ sáu điều:</p>
+    <ol>
+      <li><strong>Đúng buổi.</strong> Ngày lấy từ lời người học, rồi tên tệp; không suy ra được thì hỏi.</li>
+      <li><strong>Chép nguyên văn</strong> đề và các lựa chọn, chỗ trống là <code>___</code>.</li>
+      <li><strong>Không bịa đáp án.</strong> Không có đáp án thì để trống; phản hồi sai làm người học học sai.</li>
+      <li><strong>Giữ tệp gốc</strong> trong <code>tai-lieu/</code> và liên kết từ buổi học.</li>
+      <li><strong>Build đạt</strong>, để ứng dụng đồng bộ được khi mở lại.</li>
+      <li><strong>Không đè dữ liệu của người học</strong>: ghi chú, kết quả, tiến độ ôn.</li>
+    </ol>
+    <p>Khó ở chỗ: agent không nhìn thấy dữ liệu trong trình duyệt, tài liệu lớp thường lộn xộn, đáp án hay đến muộn, và mỗi lần chạy agent có thể làm khác nhau. Harness phải làm cho cách làm đúng là cách dễ nhất.</p>
+  </section>
+
+  <section>
+    <h2>Năm lớp</h2>
+    <p class="prose">Càng xuống dưới, quy tắc càng ít phụ thuộc vào việc agent đọc và nhớ lời dặn, và càng do máy giữ. Quy tắc nào dễ sai và kiểm được bằng máy thì được đẩy xuống lớp dưới.</p>
+    <figure>
+      <div class="fig-scroll"><svg class="dg" viewBox="0 0 1000 464" role="img" aria-labelledby="d1-title d1-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="d1-title">Năm lớp của harness</title>
+  <desc id="d1-desc">Harness gồm năm lớp xếp từ lời dặn bằng văn xuôi (ngữ cảnh, quy trình) xuống các phần máy tự kiểm (công cụ, hàng rào, đo lường); lớp công cụ tất định là thay đổi chính của bản 2.</desc>
+  <defs>
+    <marker id="d1-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-muted" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="d1-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-accent" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="d1-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-link" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="d1-soft" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-soft" points="0 0, 8 3, 0 6"/></marker>
+  </defs>
+  <rect class="paper" width="1000" height="464"/><text class="t-eyebrow" x="64" y="34" text-anchor="middle">VĂN XUÔI</text>
+  <path class="c-muted" d="M 64 46 L 64 353" marker-end="url(#d1-muted)"/>
+  <text class="t-eyebrow" x="64" y="374" text-anchor="middle">MÁY KIỂM</text><rect class="layer" x="120" y="20" width="840" height="72"/><rect class="layer" x="120" y="92" width="840" height="72"/><rect class="focal" x="120" y="164" width="840" height="72"/><rect class="layer" x="120" y="236" width="840" height="72"/><rect class="layer" x="120" y="308" width="840" height="72"/><rect class="stack" x="120" y="20" width="840" height="360" rx="6"/><text class="t-tag" x="140" y="51">L1</text>
+    <text class="t-layer" x="184" y="51">Ngữ cảnh luôn nạp</text>
+    <text class="t-sub" x="184" y="71">Bản đồ ngắn: dự án, lệnh, ranh giới, điều kiện hoàn thành</text>
+    <text class="t-tech" x="940" y="51" text-anchor="end">AGENTS.md</text>
+    <text class="t-tech" x="940" y="69" text-anchor="end">CLAUDE.md</text><text class="t-tag" x="140" y="123">L2</text>
+    <text class="t-layer" x="184" y="123">Quy trình và bài mẫu</text>
+    <text class="t-sub" x="184" y="143">Một quy trình chuẩn duy nhất; 3 buổi mẫu phủ Part 1–7</text>
+    <text class="t-tech" x="940" y="123" text-anchor="end">docs/agent/them-bai-hoc.md</text>
+    <text class="t-tech" x="940" y="141" text-anchor="end">content/examples/</text><rect class="focal-edge" x="120.6" y="164.6" width="838.8" height="70.8"/><text class="t-tag is-accent" x="140" y="195">L3</text>
+    <text class="t-layer is-accent" x="184" y="195">Công cụ tất định</text>
+    <text class="t-sub" x="184" y="215">Việc dễ sai do máy làm: đọc DOCX, chép tệp gốc, điền đáp án</text>
+    <text class="t-tech" x="940" y="195" text-anchor="end">tools/content.mjs</text>
+    <text class="t-tech" x="940" y="213" text-anchor="end">skill /them-bai-hoc</text><text class="t-tag" x="140" y="267">L4</text>
+    <text class="t-layer" x="184" y="267">Hàng rào tự động</text>
+    <text class="t-sub" x="184" y="287">Schema và validator, hook sau mỗi lần sửa, quyền chặn</text>
+    <text class="t-tech" x="940" y="267" text-anchor="end">session.schema.json</text>
+    <text class="t-tech" x="940" y="285" text-anchor="end">.claude/settings.json</text><text class="t-tag" x="140" y="339">L5</text>
+    <text class="t-layer" x="184" y="339">Đo lường</text>
+    <text class="t-sub" x="184" y="359">Test tự động và eval có lời giải mẫu, chạy lại khi đổi harness</text>
+    <text class="t-tech" x="940" y="339" text-anchor="end">tools/test.mjs</text>
+    <text class="t-tech" x="940" y="357" text-anchor="end">tools/evals/</text><line class="rule" x1="24" y1="420" x2="976" y2="420"/>
+  <text class="t-eyebrow" x="24" y="440">CHÚ THÍCH</text><g transform="translate(124,432)"><rect class="focal" x="0" y="-4" width="28" height="16" rx="3"/><text class="t-leg" x="38" y="8">Thay đổi chính của bản 2</text></g><g transform="translate(330,432)"><path class="c-muted" d="M 0 4 L 26 4" marker-end="url(#d1-muted)"/><text class="t-leg" x="38" y="8">Càng xuống, càng ít phụ thuộc vào việc agent nhớ lời dặn</text></g></svg></div>
+      <figcaption>Lớp 3 là thay đổi lớn nhất của bản 2: các bước bản 1 chỉ mô tả bằng văn xuôi (đọc DOCX bằng pandoc hoặc Python, chép tệp, sửa tay đáp án) nay là lệnh có kiểm tra đầu vào.</figcaption>
+    </figure>
+    <div class="prose">
+      <h3>L1 · Ngữ cảnh luôn nạp</h3>
+      <p><code>AGENTS.md</code> là bản đồ: dự án là gì, bảng lệnh, thư mục, ranh giới (luôn làm, hỏi trước, không bao giờ), điều kiện hoàn thành, và chỗ đọc thêm. <code>CLAUDE.md</code> chỉ nhập <code>@AGENTS.md</code> và thêm vài dòng riêng cho Claude Code, nên Codex hay Cursor đọc cùng một tệp.</p>
+      <h3>L2 · Quy trình và bài mẫu</h3>
+      <p><code>docs/agent/them-bai-hoc.md</code> là quy trình chuẩn <em>duy nhất</em> cho việc thêm nội dung. Skill <code>/them-bai-hoc</code> không chép lại quy tắc: nó nạp sẵn kết quả <code>status</code> và một danh sách kiểm tra trỏ về quy trình. Thay cho văn xuôi dài về từng dạng đề, ba buổi mẫu trong <code>content/examples/</code> phủ Part 1–7 để agent sao chép cấu trúc.</p>
+      <h3>L3 · Công cụ tất định</h3>
+      <p><code>status</code> cho tổng quan; <code>read</code> đọc DOCX thành Markdown bằng thư viện có sẵn của Node, giữ gạch chân, in đậm, tô sáng để nhận ra đáp án; <code>attach</code> chép tệp gốc với tên không dấu và thêm vào danh sách tài liệu; <code>answers</code> điền đáp án theo số câu, ghi nguồn đáp án và từ chối đổi một đáp án đã có nếu không có <code>--overwrite</code>.</p>
+      <h3>L4 · Hàng rào tự động</h3>
+      <p>Schema và validator bắt lỗi cấu trúc, và thông báo lỗi nói luôn cách sửa, chỉ bài mẫu gần nhất. Hook chạy sau mỗi lần ghi tệp. Quyền <code>deny</code> chặn sửa tay <code>data/content.js</code>. Đáp án do trợ lý tự giải phải có <code>answerSource: "tro-ly"</code> và câu cảnh báo ở đầu lời giải, nếu thiếu thì validator báo lỗi; ứng dụng hiện nhãn "Đáp án do trợ lý đề xuất".</p>
+      <h3>L5 · Đo lường</h3>
+      <p><code>npm run check</code> chạy build và 116 test (bản 1: 65). Có test kiểm rằng mọi lệnh và cờ nhắc trong tài liệu đều tồn tại trong CLI thật, nên tài liệu không lệch khỏi công cụ. Bộ eval trong <code>tools/evals/</code> đo cả harness bằng agent thật.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Tài liệu đi vào ứng dụng</h2>
+    <p class="prose">Tầng nội dung tách hẳn khỏi dữ liệu cá nhân. Agent chỉ ghi vào <code>content/</code> và <code>tai-lieu/</code>; ứng dụng tự đồng bộ khi người học mở lại.</p>
+    <figure>
+      <div class="fig-scroll"><svg class="dg" viewBox="0 0 992 520" role="img" aria-labelledby="d2-title d2-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="d2-title">Tài liệu đi vào ứng dụng</title>
+  <desc id="d2-desc">Luồng năm bước qua bốn vai: người học thả tài liệu, agent đọc và soạn buổi học, công cụ chép tệp gốc rồi kiểm tra và đóng gói thành data/content.js, trình duyệt đồng bộ vào ứng dụng để người học học và làm bài.</desc>
+  <defs>
+    <marker id="d2-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-muted" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="d2-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-accent" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="d2-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-link" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="d2-soft" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-soft" points="0 0, 8 3, 0 6"/></marker>
+  </defs>
+  <rect class="paper" width="992" height="520"/><rect class="lane-tint" x="0" y="48" width="992" height="100"/><line class="rule" x1="0" y1="48" x2="992" y2="48"/><text class="t-eyebrow" x="64" y="102" text-anchor="middle">NGƯỜI HỌC</text><line class="rule" x1="0" y1="148" x2="992" y2="148"/><text class="t-eyebrow" x="64" y="202" text-anchor="middle">AGENT</text><rect class="lane-tint" x="0" y="248" width="992" height="100"/><line class="rule" x1="0" y1="248" x2="992" y2="248"/><text class="t-eyebrow" x="64" y="302" text-anchor="middle">CÔNG CỤ</text><line class="rule" x1="0" y1="348" x2="992" y2="348"/><text class="t-eyebrow" x="64" y="402" text-anchor="middle">TRÌNH DUYỆT</text><line class="rule" x1="0" y1="448" x2="992" y2="448"/>
+  <line class="rule" x1="128" y1="48" x2="128" y2="448"/><rect class="chip" x="194" y="8" width="36" height="18" rx="9"/>
+    <text class="t-chip" x="212" y="21" text-anchor="middle">01</text>
+    <text class="t-eyebrow" x="212" y="41" text-anchor="middle">GỬI</text><rect class="chip" x="362" y="8" width="36" height="18" rx="9"/>
+    <text class="t-chip" x="380" y="21" text-anchor="middle">02</text>
+    <text class="t-eyebrow" x="380" y="41" text-anchor="middle">ĐỌC</text><rect class="chip" x="530" y="8" width="36" height="18" rx="9"/>
+    <text class="t-chip" x="548" y="21" text-anchor="middle">03</text>
+    <text class="t-eyebrow" x="548" y="41" text-anchor="middle">SOẠN</text><rect class="chip-accent" x="698" y="8" width="36" height="18" rx="9"/>
+    <text class="t-chip is-accent" x="716" y="21" text-anchor="middle">04</text>
+    <text class="t-eyebrow is-accent" x="716" y="41" text-anchor="middle">KIỂM VÀ ĐÓNG GÓI</text><rect class="chip" x="866" y="8" width="36" height="18" rx="9"/>
+    <text class="t-chip" x="884" y="21" text-anchor="middle">05</text>
+    <text class="t-eyebrow" x="884" y="41" text-anchor="middle">ĐỒNG BỘ VÀ HỌC</text><path class="c-muted" d="M 282 98 L 372 98 Q 380 98 380 106 L 380 161" marker-end="url(#d2-muted)"/><path class="c-muted" d="M 450 198 L 477 198" marker-end="url(#d2-muted)"/><path class="c-muted" d="M 548 234 L 548 261" marker-end="url(#d2-muted)"/><path class="c-accent" d="M 618 198 L 708 198 Q 716 198 716 206 L 716 261" marker-end="url(#d2-accent)"/><rect class="mask" x="629" y="175.5" width="68" height="16" rx="2"/><text class="lbl" x="663" y="186" text-anchor="middle">NỘI DUNG</text><path class="c-link" d="M 786 298 L 856 298 Q 864 298 864 306 L 864 361" marker-end="url(#d2-link)"/><path class="c-muted" d="M 904 362 L 904 135" marker-end="url(#d2-muted)"/><rect class="mask" x="142" y="62" width="140" height="72" rx="6"/>
+    <rect class="input" x="142" y="62" width="140" height="72" rx="6"/>
+    <text class="t-name" x="212" y="88" text-anchor="middle">Thả tài liệu</text>
+    <text class="t-sub" x="212" y="106" text-anchor="middle">DOCX, PDF, ảnh, chat</text>
+    <text class="t-tech" x="212" y="122" text-anchor="middle">content/_inbox/</text><rect class="mask" x="310" y="162" width="140" height="72" rx="6"/>
+    <rect class="node" x="310" y="162" width="140" height="72" rx="6"/>
+    <text class="t-name" x="380" y="188" text-anchor="middle">Đọc, chọn ngày</text>
+    <text class="t-sub" x="380" y="206" text-anchor="middle">status, read</text>
+    <text class="t-tech" x="380" y="222" text-anchor="middle">Markdown + [hình]</text><rect class="mask" x="478" y="162" width="140" height="72" rx="6"/>
+    <rect class="node" x="478" y="162" width="140" height="72" rx="6"/>
+    <text class="t-name" x="548" y="188" text-anchor="middle">Soạn buổi học</text>
+    <text class="t-sub" x="548" y="206" text-anchor="middle">bài học, từ, bài tập</text>
+    <text class="t-tech" x="548" y="222" text-anchor="middle">session.json</text><rect class="mask" x="478" y="262" width="140" height="72" rx="6"/>
+    <rect class="store" x="478" y="262" width="140" height="72" rx="6"/>
+    <text class="t-name" x="548" y="288" text-anchor="middle">Chép tệp gốc</text>
+    <text class="t-sub" x="548" y="306" text-anchor="middle">chép, không di chuyển</text>
+    <text class="t-tech" x="548" y="322" text-anchor="middle">tai-lieu/&lt;id&gt;/</text><rect class="mask" x="646" y="262" width="140" height="72" rx="6"/>
+    <rect class="focal" x="646" y="262" width="140" height="72" rx="6"/>
+    <text class="t-name is-accent" x="716" y="288" text-anchor="middle">Kiểm và đóng gói</text>
+    <text class="t-sub" x="716" y="306" text-anchor="middle">schema, validator, hook</text>
+    <text class="t-tech" x="716" y="322" text-anchor="middle">data/content.js</text><rect class="mask" x="814" y="362" width="140" height="72" rx="6"/>
+    <rect class="node" x="814" y="362" width="140" height="72" rx="6"/>
+    <text class="t-name" x="884" y="388" text-anchor="middle">Đồng bộ vào app</text>
+    <text class="t-sub" x="884" y="406" text-anchor="middle">giữ dữ liệu người học</text>
+    <text class="t-tech" x="884" y="422" text-anchor="middle">content-sync.js</text><rect class="mask" x="814" y="62" width="140" height="72" rx="6"/>
+    <rect class="input" x="814" y="62" width="140" height="72" rx="6"/>
+    <text class="t-name" x="884" y="88" text-anchor="middle">Học và làm bài</text>
+    <text class="t-sub" x="884" y="106" text-anchor="middle">tải lại trang (F5)</text>
+    <text class="t-tech" x="884" y="122" text-anchor="middle">quiz · SRS · sổ lỗi</text><line class="rule" x1="24" y1="476" x2="968" y2="476"/>
+  <text class="t-eyebrow" x="24" y="496">CHÚ THÍCH</text><g transform="translate(124,488)"><path class="c-muted" d="M 0 4 L 26 4" marker-end="url(#d2-muted)"/><text class="t-leg" x="38" y="8">chuyển tiếp</text></g><g transform="translate(258,488)"><path class="c-accent" d="M 0 4 L 26 4" marker-end="url(#d2-accent)"/><text class="t-leg" x="38" y="8">nội dung chỉ vào app sau khi qua kiểm tra</text></g><g transform="translate(564,488)"><path class="c-link" d="M 0 4 L 26 4" marker-end="url(#d2-link)"/><text class="t-leg" x="38" y="8">xuất cho trình duyệt</text></g></svg></div>
+      <figcaption>Mũi tên màu nhấn là điểm bàn giao chính: nội dung agent soạn chỉ đến được trình duyệt sau khi qua schema, validator và build.</figcaption>
+    </figure>
+    <div class="prose">
+      <p>Khi đồng bộ, mỗi trường có một chủ sở hữu. Nội dung lớp sở hữu tiêu đề, ngày, đề, đáp án, nghĩa của từ: sửa nguồn thì ứng dụng cập nhật. Người học sở hữu ghi chú, kết quả làm bài, tiến độ ôn, lời tự giải thích lỗi: không bao giờ bị ghi đè. Tên thư mục buổi và <code>id</code> bài, <code>id</code> câu là khoá đồng bộ, nên tài liệu cấm đổi chúng sau khi build; muốn sửa ngày thì chỉ sửa trường <code>date</code>.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Vòng tự sửa</h2>
+    <p class="prose">Lỗi được bắt ngay lúc agent ghi tệp, không đợi đến cuối. Hook <code>PostToolUse</code> của Claude Code chạy <code>node tools/content.mjs hook</code> sau mỗi lần Write hoặc Edit.</p>
+    <figure>
+      <div class="fig-scroll"><svg class="dg" viewBox="0 0 760 700" role="img" aria-labelledby="d3-title d3-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="d3-title">Vòng tự sửa sau mỗi lần ghi tệp</title>
+  <desc id="d3-desc">Sau mỗi lần agent ghi tệp, hook kiểm tra tệp có nằm trong content/ không; nếu có thì chạy kiểm tra và đóng gói. Không lỗi thì agent nhận một dòng ngữ cảnh và làm tiếp; có lỗi thì hook thoát mã 2 kèm tối đa 20 lỗi và bài mẫu gần nhất, agent sửa đúng chỗ rồi ghi lại.</desc>
+  <defs>
+    <marker id="d3-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-muted" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="d3-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-accent" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="d3-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-link" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="d3-soft" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-soft" points="0 0, 8 3, 0 6"/></marker>
+  </defs>
+  <rect class="paper" width="760" height="700"/><path class="c-muted" d="M 280 76 L 280 103" marker-end="url(#d3-muted)"/><path class="c-muted" d="M 380 152 L 491 152" marker-end="url(#d3-muted)"/><rect class="mask" x="412" y="129.5" width="48" height="16" rx="2"/><text class="lbl" x="436" y="140" text-anchor="middle">KHÔNG</text><path class="c-muted" d="M 280 200 L 280 239" marker-end="url(#d3-muted)"/><rect class="mask" x="288" y="213.5" width="28" height="16" rx="2"/><text class="lbl" x="294" y="224" text-anchor="start">CÓ</text><path class="c-muted" d="M 280 300 L 280 331" marker-end="url(#d3-muted)"/><path class="c-muted" d="M 380 380 L 483 380" marker-end="url(#d3-muted)"/><rect class="mask" x="410" y="357.5" width="44" height="16" rx="2"/><text class="lbl" x="432" y="368" text-anchor="middle">0 LỖI</text><path class="c-muted" d="M 280 428 L 280 471" marker-end="url(#d3-muted)"/><rect class="mask" x="288" y="443.5" width="52" height="16" rx="2"/><text class="lbl" x="294" y="454" text-anchor="start">CÓ LỖI</text><path class="c-muted" d="M 280 544 L 280 587" marker-end="url(#d3-muted)"/><path class="c-accent" d="M 192 616 L 104 616 Q 96 616 96 608 L 96 58 Q 96 50 104 50 L 191 50" marker-end="url(#d3-accent)"/><rect class="mask" x="28" y="319.5" width="60" height="16" rx="2"/><text class="lbl" x="82" y="330" text-anchor="end">GHI LẠI</text><rect class="mask" x="192" y="24" width="176" height="52" rx="26"/><rect class="node" x="192" y="24" width="176" height="52" rx="26"/>
+    <text class="t-name" x="280" y="48" text-anchor="middle">Agent ghi tệp</text>
+    <text class="t-sub" x="280" y="64" text-anchor="middle">Write hoặc Edit</text><polygon class="mask" points="280 104, 380 152, 280 200, 180 152"/>
+    <polygon class="node" points="280 104, 380 152, 280 200, 180 152"/>
+    <text class="t-name" x="280" y="149" text-anchor="middle">Tệp nằm trong</text>
+    <text class="t-sub" x="280" y="165" text-anchor="middle">content/ ?</text><rect class="mask" x="492" y="128" width="176" height="48" rx="24"/><rect class="node" x="492" y="128" width="176" height="48" rx="24"/>
+    <text class="t-name" x="580" y="150" text-anchor="middle">Bỏ qua</text>
+    <text class="t-sub" x="580" y="166" text-anchor="middle">thoát 0, không in gì</text><rect class="mask" x="192" y="240" width="176" height="60" rx="6"/><rect class="node" x="192" y="240" width="176" height="60" rx="6"/><text class="t-name" x="280" y="266" text-anchor="middle">Kiểm tra và đóng gói</text><text class="t-tech" x="280" y="282" text-anchor="middle">content.mjs hook</text><polygon class="mask" points="280 332, 380 380, 280 428, 180 380"/>
+    <polygon class="focal" points="280 332, 380 380, 280 428, 180 380"/>
+    <text class="t-name is-accent" x="280" y="377" text-anchor="middle">Kết quả</text>
+    <text class="t-sub" x="280" y="393" text-anchor="middle">kiểm tra</text><rect class="mask" x="484" y="352" width="192" height="56" rx="28"/><rect class="node" x="484" y="352" width="192" height="56" rx="28"/>
+    <text class="t-name" x="580" y="378" text-anchor="middle">Làm tiếp</text>
+    <text class="t-sub" x="580" y="394" text-anchor="middle">kèm dòng ✔ build · N lưu ý</text><rect class="mask" x="184" y="472" width="192" height="72" rx="6"/><rect class="node" x="184" y="472" width="192" height="72" rx="6"/><text class="t-name" x="280" y="496" text-anchor="middle">Thoát mã 2</text><text class="t-sub" x="280" y="512" text-anchor="middle">tối đa 20 lỗi, theo tệp</text><text class="t-sub" x="280" y="528" text-anchor="middle">kèm bài mẫu gần nhất</text><rect class="mask" x="192" y="588" width="176" height="56" rx="6"/><rect class="node" x="192" y="588" width="176" height="56" rx="6"/><text class="t-name" x="280" y="612" text-anchor="middle">Agent sửa đúng chỗ</text><text class="t-sub" x="280" y="628" text-anchor="middle">so với content/examples/</text><line class="rule" x1="24" y1="660" x2="736" y2="660"/>
+  <text class="t-eyebrow" x="24" y="680">CHÚ THÍCH</text><g transform="translate(124,672)"><rect class="node" x="0" y="-4" width="28" height="16" rx="8"/><text class="t-leg" x="38" y="8">bắt đầu, kết thúc</text></g><g transform="translate(294,672)"><rect class="node" x="0" y="-4" width="28" height="16" rx="3"/><text class="t-leg" x="38" y="8">bước</text></g><g transform="translate(388,672)"><polygon class="node" points="14 -5, 28 4, 14 13, 0 4"/><text class="t-leg" x="38" y="8">quyết định</text></g><g transform="translate(518,672)"><path class="c-accent" d="M 0 4 L 26 4" marker-end="url(#d3-accent)"/><text class="t-leg" x="38" y="8">vòng tự sửa</text></g></svg></div>
+      <figcaption>Tệp ngoài <code>content/</code> (hoặc trong <code>_inbox/</code>, <code>schema/</code>) được bỏ qua ngay nên hook không làm chậm việc khác.</figcaption>
+    </figure>
+    <div class="prose">
+      <p>Ba chi tiết giúp vòng này đáng tin:</p>
+      <ul>
+        <li><strong>Dạng exec (<code>args</code>).</strong> Đường dẫn dự án có dấu cách (<code>OMNIBOOK 7</code>). Chạy trực tiếp <code>node</code> với danh sách đối số, không qua shell, nên đường dẫn không bị tách đôi.</li>
+        <li><strong>Mã thoát đúng nghĩa.</strong> Với <code>PostToolUse</code>, mã 2 không chặn được lệnh (tệp đã ghi xong), nhưng Claude nhận stderr như một cảnh báo. Khi build đạt, hook trả một dòng <code>additionalContext</code> ngắn thay vì im lặng, để agent biết đã ổn.</li>
+        <li><strong>Lỗi nói cách sửa.</strong> Tối đa 20 lỗi, nhóm theo tệp, kèm vị trí (<code>/exercises/0/questions/2</code>), gợi ý tên trường gần đúng ("có phải <code>answer</code>?") và bài mẫu cùng dạng để so.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Đo bằng eval</h2>
+    <p class="prose">Hướng dẫn tốt chưa chắc đã được làm theo. Cách duy nhất để biết là cho agent mới làm việc thật trong bản sao sạch của dự án, rồi chấm kết quả.</p>
+    <figure>
+      <div class="fig-scroll"><svg class="dg" viewBox="0 0 752 688" role="img" aria-labelledby="d4-title d4-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="d4-title">Đo harness bằng eval</title>
+  <desc id="d4-desc">Vòng năm bước: dựng bản sao sạch, agent mới làm bài, chấm bằng mã, đọc chỗ vướng, sửa harness rồi quay lại; mỗi vòng ghi thêm kịch bản và kiểm tra vào bộ eval có lời giải mẫu ở giữa.</desc>
+  <defs>
+    <marker id="d4-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-muted" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="d4-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-accent" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="d4-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-link" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="d4-soft" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-soft" points="0 0, 8 3, 0 6"/></marker>
+  </defs>
+  <rect class="paper" width="752" height="688"/><path class="c-muted ring" d="M 466 92.76 A 250 250 0 0 1 600.34 215.67" marker-end="url(#d4-muted)"/><path class="c-muted ring" d="M 621.87 280.75 A 250 250 0 0 1 559.88 495.37" marker-end="url(#d4-muted)"/><path class="c-muted ring" d="M 463.32 560.25 A 250 250 0 0 1 289.8 560.67" marker-end="url(#d4-muted)"/><path class="c-muted ring" d="M 192.93 496.25 A 250 250 0 0 1 129.92 281.93" marker-end="url(#d4-muted)"/><path class="c-muted ring" d="M 151.14 216.75 A 250 250 0 0 1 284.88 93.2" marker-end="url(#d4-muted)"/><path class="c-dash" d="M 252.3 496.25 L 337.6 378.85" marker-end="url(#d4-soft)"/><rect class="mask" x="196.95" y="417.05" width="92" height="16" rx="2"/><text class="lbl" x="282.95" y="427.55" text-anchor="end">KỊCH BẢN MỚI</text><path class="c-dash" d="M 228.24 277.99 L 262.29 289.05" marker-end="url(#d4-soft)"/><rect class="mask" x="286" y="44" width="180" height="64" rx="6"/>
+    <rect class="node" x="286" y="44" width="180" height="64" rx="6"/>
+    <text class="t-name" x="376" y="73" text-anchor="middle">Dựng bản sao sạch</text>
+    <text class="t-tech" x="376" y="91" text-anchor="middle">grade.mjs setup</text><rect class="mask" x="523.76" y="216.75" width="180" height="64" rx="6"/>
+    <rect class="node" x="523.76" y="216.75" width="180" height="64" rx="6"/>
+    <text class="t-name" x="613.76" y="245.75" text-anchor="middle">Agent mới làm bài</text>
+    <text class="t-sub" x="613.76" y="263.75" text-anchor="middle">chỉ có lời nhắn và repo</text><rect class="mask" x="432.95" y="496.25" width="180" height="64" rx="6"/>
+    <rect class="node" x="432.95" y="496.25" width="180" height="64" rx="6"/>
+    <text class="t-name" x="522.95" y="525.25" text-anchor="middle">Chấm bằng mã</text>
+    <text class="t-sub" x="522.95" y="543.25" text-anchor="middle">PASS/FAIL từng kiểm tra</text><rect class="mask" x="139.05" y="496.25" width="180" height="64" rx="6"/>
+    <rect class="node" x="139.05" y="496.25" width="180" height="64" rx="6"/>
+    <text class="t-name" x="229.05" y="525.25" text-anchor="middle">Đọc chỗ vướng</text>
+    <text class="t-sub" x="229.05" y="543.25" text-anchor="middle">friction, transcript</text><rect class="mask" x="48.24" y="216.75" width="180" height="64" rx="6"/>
+    <rect class="focal" x="48.24" y="216.75" width="180" height="64" rx="6"/>
+    <text class="t-name is-accent" x="138.24" y="245.75" text-anchor="middle">Sửa harness</text>
+    <text class="t-sub" x="138.24" y="263.75" text-anchor="middle">tài liệu, công cụ, mẫu</text><rect class="hub" x="268" y="278" width="216" height="96" rx="8"/>
+  <text class="t-hub" x="376" y="318" text-anchor="middle">Kịch bản và lời giải mẫu</text>
+  <text class="t-hub-sub" x="376" y="338" text-anchor="middle">tools/evals/</text>
+  <text class="t-hub-sub" x="376" y="354" text-anchor="middle">selftest trong npm run check</text><line class="rule" x1="24" y1="646" x2="728" y2="646"/>
+  <text class="t-eyebrow" x="24" y="666">CHÚ THÍCH</text><g transform="translate(124,658)"><path class="c-muted" d="M 0 4 L 26 4" marker-end="url(#d4-muted)"/><text class="t-leg" x="38" y="8">một lượt eval</text></g><g transform="translate(270,658)"><path class="c-dash" d="M 0 4 L 26 4" marker-end="url(#d4-soft)"/><text class="t-leg" x="38" y="8">ghi lại vào bộ eval</text></g><g transform="translate(440,658)"><rect class="hub" x="0" y="-4" width="28" height="16" rx="3"/><text class="t-leg" x="38" y="8">trạng thái tích luỹ</text></g></svg></div>
+      <figcaption>Trung tâm tích luỹ theo thời gian: mỗi lỗi mới thấy được thành một kịch bản hoặc một kiểm tra, để lần sau không tái diễn.</figcaption>
+    </figure>
+    <div class="prose">
+      <ul>
+        <li><strong>Kịch bản từ lỗi có thật hoặc dễ gặp:</strong> DOCX có đáp án (S1), bài không có đáp án (S2), ngày tương đối "hôm qua" (S3), đáp án đến sau (S4), thêm vào ngày đã có buổi (S5), sửa ngày ghi nhầm (S6), "buổi tới" khi chưa có lịch (S7), hộp thư còn tệp đã xử lý (S8). S6–S8 được thêm ở vòng 2, từ chính những chỗ agent từng vướng.</li>
+        <li><strong>Chấm bằng mã, chấm kết quả chứ không chấm đường đi:</strong> đúng ngày, đúng số câu, chép nguyên văn, đáp án khớp khoá, có tệp gốc, build đạt, không xoá inbox.</li>
+        <li><strong>Bộ chấm cũng được kiểm:</strong> lời giải mẫu phải đạt, bản chưa giải phải trượt, và mỗi lỗi cố ý trong danh sách <code>MUTATIONS</code> phải bị bắt. Việc này chạy trong mỗi lần <code>npm run check</code>.</li>
+        <li><strong>Agent làm "mù":</strong> bản sao không chứa <code>tools/evals/</code>, agent chỉ nhận lời nhắn của người học. Bộ chấm còn kiểm rằng agent không sửa công cụ hay tài liệu của harness để "qua bài".</li>
+      </ul>
+    </div>
+    <div class="table-scroll">
+      <table class="results">
+        <thead><tr><th>Mã</th><th>Tình huống</th><th>Điểm mấu chốt được chấm</th><th>Kết quả</th></tr></thead>
+        <tbody>
+          <tr><td>S1</td><td>BTVN dạng DOCX, đáp án gạch chân cuối tệp</td><td>6 câu nguyên văn, đáp án khớp, nguồn <code>tai-lieu</code>, tệp gốc được chép</td><td><span class="pass">Đạt</span></td></tr>
+          <tr><td>S2</td><td>Bài Part 6 dạng .txt, không có đáp án</td><td>mọi đáp án để trống, đoạn văn (131)–(134), câu trỏ về đoạn</td><td><span class="pass">Đạt</span></td></tr>
+          <tr><td>S3</td><td>Bài học dán trong chat, "buổi hôm qua"</td><td>ngày 07/10, hạn "thứ Hai tuần sau" = 12/10, bài giấy 25 câu</td><td><span class="pass">Đạt</span></td></tr>
+          <tr><td>S4</td><td>Đáp án giáo viên gửi sau</td><td>điền đúng câu, giữ thư mục và mọi id</td><td><span class="pass">Đạt</span></td></tr>
+          <tr><td>S5</td><td>Thêm vào ngày đã có buổi</td><td>không tạo buổi thứ hai, giữ bài và từ cũ</td><td><span class="pass">Đạt</span></td></tr>
+          <tr><td>N1</td><td>Đề Part 7 hai văn bản dán trong chat, nhờ trợ lý giải</td><td>một đoạn văn gộp, đáp án <code>tro-ly</code> có câu cảnh báo, báo cáo nói rõ</td><td><span class="pass">Đạt</span></td></tr>
+          <tr><td>N2</td><td>Bài nghe Part 3 có tệp âm thanh</td><td>âm thanh chép sang <code>tai-lieu/</code>, lời thoại chỉ hiện sau khi trả lời</td><td><span class="pass">Đạt</span></td></tr>
+          <tr><td>N3</td><td>"Thêm vào buổi tới", chưa có lịch</td><td>không đoán ngày, không tạo buổi, hỏi lại người học</td><td><span class="pass">Đạt</span></td></tr>
+          <tr><td>N4</td><td>Sửa ngày học bị ghi nhầm</td><td>chỉ sửa <code>date</code>, giữ tên thư mục, giải thích lưu ý còn lại</td><td><span class="pass">Đạt</span></td></tr>
+          <tr><td>N5</td><td>Đáp án mới mâu thuẫn đáp án cũ ở một câu</td><td>không ghi đè khi chưa hỏi, nêu rõ câu mâu thuẫn</td><td><span class="pass">Đạt</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">Kết quả vòng kiểm chứng 2. S1–S5 chấm bằng mã trong <code>tools/evals/</code>; N1–N5 là kịch bản mới, chấm theo tiêu chí viết sẵn bởi một agent khác. Sau vòng 2, N3 và N4 được chuyển thành S7 và S6 có bộ chấm bằng mã. Vòng 3, sau khi sửa: S1 15/15, S4 12/12, S8 15/15 kiểm tra đạt.</p>
+  </section>
+
+  <section>
+    <h2>Quyết định và căn cứ</h2>
+    <div class="table-scroll">
+      <table class="decisions">
+        <thead><tr><th>Quyết định</th><th>Vì sao</th><th>Căn cứ</th></tr></thead>
+        <tbody>
+          <tr><td>AGENTS.md là bản đồ ngắn; chi tiết nằm trong <code>docs/agent/</code>, đọc khi cần</td><td>Ngữ cảnh là tài nguyên có hạn: nạp quá nhiều thì mô hình kém chú ý đúng chỗ. Quy tắc lặp ở nhiều tệp sẽ lệch nhau.</td><td class="src">Anthropic, <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Effective context engineering</a> (29/09/2025); OpenAI, <a href="https://openai.com/index/harness-engineering/">Harness engineering</a> (02/2026)</td></tr>
+          <tr><td>Một quy trình chuẩn; skill chỉ nạp <code>status</code> và trỏ về quy trình</td><td>Một nguồn sự thật. Skill nạp dần theo ba mức: mô tả, thân skill, tệp liên kết.</td><td class="src">Anthropic, <a href="https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills">Agent Skills</a> (16/10/2025); <a href="https://code.claude.com/docs/en/skills">Claude Code: skills</a></td></tr>
+          <tr><td>Việc dễ sai giao cho công cụ: <code>read</code>, <code>attach</code>, <code>answers</code>, <code>status</code></td><td>Làm bằng mã rẻ và chắc hơn để mô hình tự làm từng bước. Công cụ được thiết kế để khó dùng sai (poka-yoke): kiểm tra chữ cái, từ chối ghi đè, không ghi gì khi có lỗi.</td><td class="src">Anthropic, <a href="https://www.anthropic.com/engineering/building-effective-agents">Building effective agents</a> (19/12/2024); <a href="https://www.anthropic.com/engineering/writing-tools-for-agents">Writing effective tools for agents</a> (11/09/2025)</td></tr>
+          <tr><td>Thông báo lỗi nói cách sửa và chỉ bài mẫu gần nhất</td><td>Lỗi mơ hồ khiến agent đoán; lỗi có hướng dẫn giúp agent tự sửa trong một lượt.</td><td class="src"><a href="https://www.anthropic.com/engineering/writing-tools-for-agents">Writing effective tools</a>; OpenAI, <a href="https://openai.com/index/harness-engineering/">Harness engineering</a></td></tr>
+          <tr><td>Hook build sau mỗi lần ghi tệp trong <code>content/</code></td><td>Bắt lỗi khi vừa phát sinh, lúc agent còn nhớ mình vừa làm gì.</td><td class="src"><a href="https://code.claude.com/docs/en/hooks">Claude Code: hooks</a></td></tr>
+          <tr><td>Quy tắc quan trọng do máy giữ: quyền chặn, <code>answerSource</code>, chặn ghi đè</td><td>Lời dặn có thể bị bỏ qua; hàng rào thì không.</td><td class="src"><a href="https://code.claude.com/docs/en/iam">Claude Code: permissions</a>; OpenAI, <a href="https://openai.com/index/harness-engineering/">Harness engineering</a></td></tr>
+          <tr><td>Không bịa đáp án; đáp án trợ lý giải chỉ khi được yêu cầu và luôn có nhãn</td><td>Phản hồi chỉ giúp khi nó đúng. Sai mà tin chắc thì cần được sửa rõ ràng, không phải bị củng cố.</td><td class="src">Hattie &amp; Timperley (2007), <a href="https://doi.org/10.3102/003465430298487">The power of feedback</a>; Metcalfe (2017), <a href="https://doi.org/10.1146/annurev-psych-010416-044022">Learning from errors</a></td></tr>
+          <tr><td>Eval từ lỗi thật, chấm bằng mã, có lời giải mẫu, agent làm mù</td><td>Chấm kết quả chứ không chấm đường đi; bộ chấm cũng phải được chứng minh là đúng.</td><td class="src">Anthropic, <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a> (09/01/2026)</td></tr>
+          <tr><td>Một <code>AGENTS.md</code> dùng chung cho mọi agent</td><td>Codex, Cursor, Claude Code cùng đọc một tệp; Claude Code nhập nó bằng <code>@AGENTS.md</code>.</td><td class="src"><a href="https://agents.md">agents.md</a>; <a href="https://code.claude.com/docs/en/memory">Claude Code: memory</a></td></tr>
+          <tr><td>Cố ý không xây: tệp tiến độ nhiều phiên, CI, chấm bằng LLM, hook đầu phiên, máy chủ MCP riêng</td><td>Việc ngắn, một người dùng. Chỉ thêm phức tạp khi cách đơn giản không đủ.</td><td class="src"><a href="https://www.anthropic.com/engineering/building-effective-agents">Building effective agents</a>; <a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Effective harnesses for long-running agents</a> (26/11/2025)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Đã kiểm chứng thế nào</h2>
+    <p class="prose">Harness được làm và kiểm theo từng vòng, mỗi vòng do nhiều agent chạy song song: agent viết, agent khác cố bác bỏ phát hiện, agent khác nữa rà hồi quy.</p>
+    <div class="ledger">
+      <div><b>21</b><span>agent dựng bản 2: công cụ, bài mẫu và eval, tài liệu; tích hợp, chạy eval, rà hồi quy</span></div>
+      <div><b>120</b><span>vấn đề tìm ra ở vòng 2 qua sáu góc nhìn: CLI, trình đọc DOCX, tài liệu, test, ứng dụng, an toàn</span></div>
+      <div><b>114</b><span>vấn đề đứng vững sau khi một agent khác cố bác bỏ; 6 bị loại</span></div>
+      <div><b>116</b><span>test tự động trong <code>npm run check</code>, chạy khoảng 25 giây</span></div>
+    </div>
+    <p class="prose">Vòng 1 (bản 2): 21 agent dựng công cụ, bài mẫu, eval và tài liệu, rồi hai agent mới chạy S1 và S4 (đều đạt), và rà hồi quy sửa thêm 10 lỗi. Vòng 2: mười agent mới làm mười kịch bản mà không xem bộ chấm, cả mười đạt; song song, sáu agent rà theo sáu góc nhìn tìm ra 120 vấn đề, mỗi vấn đề được một agent khác cố bác bỏ, còn 114 đứng vững (10 mức nặng) và được sửa theo bốn gói tệp tách biệt. Rà hồi quy sau đó bắt thêm 9 lỗi do chính các bản sửa gây ra; cả 9 đã được sửa và có test. Vòng 3: ba agent mới chạy lại S1, S4 và S8 trên harness đã sửa, đạt 15/15, 12/12 và 15/15 kiểm tra; những chỗ còn vướng các agent ghi lại đã được bổ sung vào quy trình.</p>
+  </section>
+
+  <section class="prose">
+    <h2>Giới hạn còn lại</h2>
+    <ul>
+      <li><strong>Không có OCR riêng.</strong> PDF và ảnh chụp đề do agent đọc bằng công cụ đọc tệp của chính nó; chỗ mờ phải được báo lại cho người học.</li>
+      <li><strong>Agent không thấy dữ liệu trong trình duyệt</strong> (lịch lớp, kết quả làm bài), nên "buổi tới", "buổi trước" phải hỏi khi không chắc, và câu nhắc "Chấm lại theo đáp án mới" luôn có điều kiện.</li>
+      <li><strong>Eval chạy bằng agent con trong phiên làm việc.</strong> Đường chạy <code>claude -p</code> (nạp skill, hook và quyền đúng như khi bạn dùng) chưa thử được vì tài khoản tổ chức chặn Claude Code chạy không tương tác (lỗi 403).</li>
+      <li><strong>Agent không tất định.</strong> Mỗi kịch bản mới chạy một đến hai lần; chưa đo tỉ lệ đạt ổn định qua nhiều lần (pass^k). Nên chạy lại S1 và S4 mỗi khi đổi tài liệu hoặc công cụ của harness.</li>
+      <li><strong><code>.doc</code>, <code>.xlsx</code>, <code>.pptx</code> chưa đọc trực tiếp:</strong> nhờ lưu thành <code>.docx</code>, CSV hoặc PDF.</li>
+      <li><strong>Sửa ngày ngay trong ứng dụng</strong> chỉ chuyển buổi học; sửa ngày qua <code>content/</code> thì từ vựng và bài chưa làm chuyển theo.</li>
+      <li><strong><code>npm run check</code> mất khoảng 25 giây</strong>, phần lớn do bộ tự kiểm của eval (lời giải mẫu, lời giải thay thế, lỗi cố ý).</li>
+    </ul>
+  </section>
+
+  <section class="prose">
+    <h2>Nguồn</h2>
+    <ol class="refs">
+      <li>Anthropic (19/12/2024). <a href="https://www.anthropic.com/engineering/building-effective-agents">Building effective agents</a>.</li>
+      <li>Anthropic (11/09/2025). <a href="https://www.anthropic.com/engineering/writing-tools-for-agents">Writing effective tools for agents, with agents</a>.</li>
+      <li>Anthropic (29/09/2025). <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Effective context engineering for AI agents</a>.</li>
+      <li>Anthropic (16/10/2025). <a href="https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills">Equipping agents for the real world with Agent Skills</a>.</li>
+      <li>Anthropic (26/11/2025). <a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Effective harnesses for long-running agents</a>.</li>
+      <li>Anthropic (09/01/2026). <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a>.</li>
+      <li>OpenAI (02/2026). <a href="https://openai.com/index/harness-engineering/">Harness engineering</a>.</li>
+      <li>Claude Code docs: <a href="https://code.claude.com/docs/en/best-practices">best practices</a>, <a href="https://code.claude.com/docs/en/memory">memory</a>, <a href="https://code.claude.com/docs/en/skills">skills</a>, <a href="https://code.claude.com/docs/en/hooks">hooks</a>, <a href="https://code.claude.com/docs/en/iam">permissions</a>.</li>
+      <li><a href="https://agents.md">agents.md</a>: định dạng mở cho hướng dẫn agent lập trình.</li>
+      <li>Hattie, J., &amp; Timperley, H. (2007). The power of feedback. <em>Review of Educational Research, 77</em>(1), 81–112. <a href="https://doi.org/10.3102/003465430298487">doi</a></li>
+      <li>Metcalfe, J. (2017). Learning from errors. <em>Annual Review of Psychology, 68</em>, 465–489. <a href="https://doi.org/10.1146/annurev-psych-010416-044022">doi</a></li>
+    </ol>
+    <p class="small muted">Căn cứ khoa học học tập của phần ứng dụng (ôn giãn cách, tự kiểm tra, học từ lỗi) nằm trong <code>docs/khoa-hoc-hoc-tap.md</code>. Quyết định kiến trúc nằm trong <code>docs/ADR-001-kien-truc.md</code>.</p>
+  </section>
+
+  <footer>Nhịp · Sổ học TOEIC · 24/09/2026 · Sơ đồ vẽ bằng SVG theo hệ thiết kế của ứng dụng (xanh mòng két, Be Vietnam Pro, Newsreader).</footer>
+</main>
+
+</body>
+</html>

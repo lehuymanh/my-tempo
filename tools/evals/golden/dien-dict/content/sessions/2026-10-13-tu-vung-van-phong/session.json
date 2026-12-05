@@ -1,0 +1,593 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-10-13",
+  "time": "19:00",
+  "title": "Từ vựng: văn phòng, đặt chỗ và thanh toán",
+  "parts": [5, 6],
+  "goal": "Nhớ nghĩa và từ loại của 20 từ văn phòng hay gặp ở Part 5, 6.",
+  "source": "Bảng từ vựng buổi 13 (cô gửi trong nhóm lớp)",
+  "resources": [],
+  "vocab": [
+    {
+      "word": "book",
+      "meaning": "đặt trước (vé, phòng, lịch hẹn)",
+      "example": "Please book a meeting room for Monday morning.",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "n", "en": "a written work or composition that has been published (printed on pages bound together)", "source": "oewn" },
+          { "pos": "n", "en": "physical objects consisting of a number of pages bound together", "source": "oewn" },
+          { "pos": "v", "en": "engage for a performance", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "books",
+          "past": "booked",
+          "pastParticiple": "booked",
+          "ing": "booking",
+          "source": "agid"
+        },
+        "family": [
+          { "word": "booking", "pos": "n" },
+          { "word": "booklet", "pos": "n" }
+        ],
+        "synonyms": ["volume", "hold", "reserve", "record", "record book", "script"],
+        "examples": [
+          { "en": "I am reading a good book on economics", "source": "oewn" },
+          { "en": "he used a large book as a doorstop", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "A1",
+          "gb": 262
+        }
+      }
+    },
+    {
+      "word": "agenda",
+      "meaning": "chương trình họp",
+      "ipa": "/əˈdʒendə/",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "n", "en": "a temporally organized plan for matters to be attended to", "source": "oewn" },
+          { "pos": "n", "en": "a list of matters to be taken up (as at a meeting)", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "agendas",
+          "source": "agid"
+        },
+        "synonyms": ["schedule", "docket"],
+        "level": {
+          "cefr": "B1",
+          "gb": 3610
+        }
+      }
+    },
+    {
+      "word": "invoice",
+      "meaning": "hóa đơn",
+      "pos": "n",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "n", "en": "an itemized statement of money owed for goods shipped or services rendered", "source": "oewn" },
+          { "pos": "v", "en": "send a bill to", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "invoices",
+          "past": "invoiced",
+          "pastParticiple": "invoiced",
+          "ing": "invoicing",
+          "source": "agid"
+        },
+        "synonyms": ["bill", "account"],
+        "examples": [
+          { "en": "She invoiced the company for her expenses", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "C1"
+        }
+      }
+    },
+    {
+      "word": "charge",
+      "meaning": "phí, khoản tiền phải trả",
+      "example": "There is no charge for standard delivery.",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "v", "en": "to make a rush at or sudden attack upon, as in battle", "source": "oewn" },
+          { "pos": "v", "en": "blame for, make a claim of wrongdoing or misbehavior against", "source": "oewn" },
+          { "pos": "n", "en": "an impetuous rush toward someone or something", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "charges",
+          "past": "charged",
+          "pastParticiple": "charged",
+          "ing": "charging",
+          "source": "agid"
+        },
+        "family": [
+          { "word": "charger", "pos": "n" }
+        ],
+        "synonyms": ["bear down", "accuse", "complaint", "bill", "tear", "shoot", "shoot down", "buck"],
+        "antonyms": ["discharge", "pay cash"],
+        "examples": [
+          { "en": "he saw Jess charging at him with a pitchfork", "source": "oewn" },
+          { "en": "he charged the director with indifference", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "B1",
+          "gb": 1271
+        }
+      }
+    },
+    {
+      "word": "supplier",
+      "meaning": "nhà cung cấp",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "n", "en": "someone whose business is to supply a particular service or commodity", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "suppliers",
+          "source": "agid"
+        },
+        "family": [
+          { "word": "supply", "pos": "n" },
+          { "word": "supply", "pos": "v" }
+        ],
+        "synonyms": ["provider"],
+        "level": {
+          "cefr": "B2",
+          "gb": 6517
+        }
+      }
+    },
+    {
+      "word": "refund",
+      "meaning": "khoản tiền hoàn lại",
+      "pos": "n",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "n", "en": "money returned to a payer", "source": "oewn" },
+          { "pos": "n", "en": "the act of returning money received previously", "source": "oewn" },
+          { "pos": "v", "en": "pay back", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "refunds",
+          "past": "refunded",
+          "pastParticiple": "refunded",
+          "ing": "refunding",
+          "source": "agid"
+        },
+        "synonyms": ["repay", "return", "give back", "repayment"],
+        "examples": [
+          { "en": "Please refund me my money", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "B1"
+        }
+      }
+    },
+    {
+      "word": "present",
+      "meaning": "trình bày, thuyết trình (trước nhiều người)",
+      "example": "She will present the quarterly results on Friday.",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "v", "en": "give an exhibition of to an interested audience", "source": "oewn" },
+          { "pos": "v", "en": "bring forward and present to the mind", "source": "oewn" },
+          { "pos": "adj", "en": "temporal sense; intermediate between past and future; now existing or happening or in consideration", "source": "oewn" },
+          { "pos": "n", "en": "the period of time that is happening now; any continuous stretch of time including the moment of speech", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "presents",
+          "past": "presented",
+          "pastParticiple": "presented",
+          "ing": "presenting",
+          "source": "agid"
+        },
+        "family": [
+          { "word": "presence", "pos": "n" },
+          { "word": "presentation", "pos": "n" },
+          { "word": "presenter", "pos": "n" },
+          { "word": "presentment", "pos": "n" },
+          { "word": "presentational", "pos": "adj" },
+          { "word": "presently", "pos": "adv" }
+        ],
+        "synonyms": ["show", "demonstrate", "exhibit", "demo", "nowadays", "lay out", "represent", "stage"],
+        "antonyms": ["future", "past", "absent"],
+        "examples": [
+          { "en": "We presented the arguments to him", "source": "oewn" },
+          { "en": "the present leader", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "A1",
+          "gb": 337
+        }
+      }
+    },
+    {
+      "word": "deadline",
+      "meaning": "hạn chót",
+      "ipa": "/ˈdedlaɪn/",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "n", "en": "the point in time at which something must be completed", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "deadlines",
+          "source": "agid"
+        },
+        "level": {
+          "cefr": "B1",
+          "gb": 9543
+        }
+      }
+    },
+    {
+      "word": "reserve",
+      "meaning": "đặt trước, giữ chỗ",
+      "pos": "v",
+      "collocations": "reserve a table",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "v", "en": "hold back or set aside, especially for future use or contingency", "source": "oewn" },
+          { "pos": "v", "en": "give or assign a resource to a particular person or cause", "source": "oewn" },
+          { "pos": "n", "en": "formality and propriety of manner", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "reserves",
+          "past": "reserved",
+          "pastParticiple": "reserved",
+          "ing": "reserving",
+          "source": "agid"
+        },
+        "family": [
+          { "word": "reservation", "pos": "n" },
+          { "word": "reservist", "pos": "n" }
+        ],
+        "synonyms": ["modesty", "appropriate", "allow", "set aside", "backlog", "earmark", "stockpile", "second-stringer"],
+        "examples": [
+          { "en": "they reserved their applause in anticipation", "source": "oewn" },
+          { "en": "We managed to reserve a table at Maxim's", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "B1",
+          "gb": 1689
+        }
+      }
+    },
+    {
+      "word": "colleague",
+      "meaning": "đồng nghiệp",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "n", "en": "an associate that one works with", "source": "oewn" },
+          { "pos": "n", "en": "a person who is member of one's class or profession", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "colleagues",
+          "source": "agid"
+        },
+        "family": [
+          { "word": "college", "pos": "n" }
+        ],
+        "synonyms": ["fellow worker", "fellow", "confrere"],
+        "examples": [
+          { "en": "the surgeon consulted his colleagues", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "B2",
+          "gb": 2140
+        }
+      }
+    },
+    {
+      "word": "fine",
+      "meaning": "tiền phạt",
+      "example": "The company paid a fine for filing the report late.",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "adj", "en": "being satisfactory or in satisfactory condition", "source": "oewn" },
+          { "pos": "adj", "en": "minutely precise especially in differences in meaning", "source": "oewn" },
+          { "pos": "adv", "en": "an expression of agreement normally occurring at the beginning of a sentence", "source": "oewn" },
+          { "pos": "n", "en": "money extracted as a penalty", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "fines",
+          "past": "fined",
+          "pastParticiple": "fined",
+          "ing": "fining",
+          "comparative": "finer",
+          "superlative": "finest",
+          "source": "agid"
+        },
+        "family": [
+          { "word": "fineness", "pos": "n" },
+          { "word": "finely", "pos": "adv" }
+        ],
+        "synonyms": ["all right", "okay", "very well", "ok", "alright", "amercement", "cool", "hunky-dory"],
+        "antonyms": ["coarse"],
+        "examples": [
+          { "en": "everything's fine", "source": "oewn" },
+          { "en": "dinner and the movies had been fine", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "A1",
+          "gb": 803
+        }
+      }
+    },
+    {
+      "word": "itinerary",
+      "meaning": "lịch trình chuyến đi",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "n", "en": "an established line of travel or access", "source": "oewn" },
+          { "pos": "n", "en": "a guidebook for travelers", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "itineraries",
+          "source": "agid"
+        },
+        "synonyms": ["route", "path"],
+        "level": {
+          "cefr": "C1"
+        }
+      }
+    },
+    {
+      "word": "estimate",
+      "meaning": "bản ước tính chi phí",
+      "pos": "n",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "n", "en": "an approximate calculation of quantity or degree or worth", "source": "oewn" },
+          { "pos": "v", "en": "judge tentatively or form an estimate of (quantities or time)", "source": "oewn" },
+          { "pos": "v", "en": "judge to be probable", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "estimates",
+          "past": "estimated",
+          "pastParticiple": "estimated",
+          "ing": "estimating",
+          "source": "agid"
+        },
+        "family": [
+          { "word": "estimation", "pos": "n" },
+          { "word": "estimator", "pos": "n" }
+        ],
+        "synonyms": ["guess", "judge", "approximation", "approximate", "gauge", "idea", "estimation", "figure"],
+        "examples": [
+          { "en": "I estimate this chicken to weigh three pounds", "source": "oewn" },
+          { "en": "an estimate of what it would cost", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "B1",
+          "gb": 2287
+        }
+      }
+    },
+    {
+      "word": "negotiate",
+      "meaning": "thương lượng, đàm phán",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "v", "en": "discuss the terms of an arrangement", "source": "oewn" },
+          { "pos": "v", "en": "succeed in passing through, around, or over", "source": "oewn" }
+        ],
+        "forms": {
+          "past": "negotiated",
+          "pastParticiple": "negotiated",
+          "ing": "negotiating",
+          "source": "agid"
+        },
+        "family": [
+          { "word": "negotiation", "pos": "n" },
+          { "word": "negotiator", "pos": "n" },
+          { "word": "negotiable", "pos": "adj" }
+        ],
+        "synonyms": ["talk terms"],
+        "examples": [
+          { "en": "They negotiated the sale of the house", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "B1",
+          "gb": 7033
+        }
+      }
+    },
+    {
+      "word": "annual",
+      "meaning": "hằng năm",
+      "pos": "adj",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "adj", "en": "completing its life cycle within a year", "source": "oewn" },
+          { "pos": "adj", "en": "occurring or payable every year", "source": "oewn" },
+          { "pos": "n", "en": "(botany) a plant that completes its entire life cycle within the space of a year", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "annuals",
+          "source": "agid"
+        },
+        "family": [
+          { "word": "annually", "pos": "adv" }
+        ],
+        "synonyms": ["one-year"],
+        "antonyms": ["biennial", "perennial"],
+        "examples": [
+          { "en": "a border of annual flowering plants", "source": "oewn" },
+          { "en": "an annual trip to Paris", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "B1",
+          "gb": 1531
+        }
+      }
+    },
+    {
+      "word": "record",
+      "meaning": "hồ sơ, bản ghi",
+      "example": "Keep a record of every payment.",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "n", "en": "anything (such as a document or a phonograph record or a photograph) providing permanent evidence of or information…", "source": "oewn" },
+          { "pos": "n", "en": "sound recording consisting of a disk with a continuous groove; used to reproduce music by rotating while a phonograph…", "source": "oewn" },
+          { "pos": "v", "en": "make a record of; set down in permanent form", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "records",
+          "past": "recorded",
+          "pastParticiple": "recorded",
+          "ing": "recording",
+          "source": "agid"
+        },
+        "family": [
+          { "word": "recording", "pos": "n" },
+          { "word": "recorder", "pos": "n" }
+        ],
+        "synonyms": ["enter", "put down", "disc", "phonograph record", "disk", "phonograph recording", "platter", "tape"],
+        "antonyms": ["erase"],
+        "examples": [
+          { "en": "the film provided a valuable record of stage techniques", "source": "oewn" },
+          { "en": "at 9-0 they have the best record in their league", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "A2",
+          "gb": 1089
+        }
+      }
+    },
+    {
+      "word": "efficient",
+      "meaning": "hiệu quả, làm việc năng suất",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "adj", "en": "being effective without wasting time or effort or expense", "source": "oewn" },
+          { "pos": "adj", "en": "able to accomplish a purpose; functioning effectively", "source": "oewn" }
+        ],
+        "family": [
+          { "word": "efficiency", "pos": "n" },
+          { "word": "efficiently", "pos": "adv" }
+        ],
+        "synonyms": ["effective"],
+        "antonyms": ["inefficient"],
+        "examples": [
+          { "en": "an efficient production manager", "source": "oewn" },
+          { "en": "efficient engines save gas", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "B1",
+          "gb": 2494
+        }
+      }
+    },
+    {
+      "word": "promptly",
+      "meaning": "đúng giờ, ngay lập tức",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "adv", "en": "with little or no delay", "source": "oewn" },
+          { "pos": "adv", "en": "in a punctual manner", "source": "oewn" }
+        ],
+        "family": [
+          { "word": "prompt", "pos": "n" },
+          { "word": "prompter", "pos": "n" },
+          { "word": "prompting", "pos": "n" },
+          { "word": "promptness", "pos": "n" },
+          { "word": "prompt", "pos": "v" },
+          { "word": "prompt", "pos": "adj" }
+        ],
+        "synonyms": ["quickly", "quick", "pronto", "readily", "right away"],
+        "examples": [
+          { "en": "the rescue squad arrived promptly", "source": "oewn" },
+          { "en": "he did his homework promptly", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "B2",
+          "gb": 7254
+        }
+      }
+    },
+    {
+      "word": "proposal",
+      "meaning": "bản đề xuất",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "n", "en": "something proposed (such as a plan or assumption)", "source": "oewn" },
+          { "pos": "n", "en": "an offer of marriage", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "proposals",
+          "source": "agid"
+        },
+        "family": [
+          { "word": "proposition", "pos": "n" },
+          { "word": "proposer", "pos": "n" },
+          { "word": "propose", "pos": "v" }
+        ],
+        "synonyms": ["marriage offer", "marriage proposal", "proposal of marriage"],
+        "examples": [
+          { "en": "they listened to her proposal", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "B1",
+          "gb": 3308
+        }
+      }
+    },
+    {
+      "word": "reservation",
+      "meaning": "việc đặt chỗ trước",
+      "dict": {
+        "retrieved": "2026-10-16",
+        "senses": [
+          { "pos": "n", "en": "a district that is reserved for particular purpose", "source": "oewn" },
+          { "pos": "n", "en": "a statement that limits or restricts some claim", "source": "oewn" }
+        ],
+        "forms": {
+          "plural": "reservations",
+          "source": "agid"
+        },
+        "family": [
+          { "word": "reserve", "pos": "n" },
+          { "word": "reservist", "pos": "n" },
+          { "word": "reserve", "pos": "v" }
+        ],
+        "synonyms": ["reserve", "qualification", "mental reservation", "booking"],
+        "examples": [
+          { "en": "he recommended her without any reservations", "source": "oewn" }
+        ],
+        "level": {
+          "cefr": "B1",
+          "gb": 8274
+        }
+      }
+    }
+  ],
+  "exercises": [],
+  "flags": [
+    { "where": "/vocab/0/pos", "why": "từ \"book\" có nghĩa ở nhiều từ loại (n, v) trong \"dict\": ghi \"pos\" theo nghĩa trong bài rồi xoá cờ này" },
+    { "where": "/vocab/3/pos", "why": "từ \"charge\" có nghĩa ở nhiều từ loại (v, n) trong \"dict\": ghi \"pos\" theo nghĩa trong bài rồi xoá cờ này" },
+    { "where": "/vocab/6/pos", "why": "từ \"present\" có nghĩa ở nhiều từ loại (v, adj, n) trong \"dict\": ghi \"pos\" theo nghĩa trong bài rồi xoá cờ này" },
+    { "where": "/vocab/10/pos", "why": "từ \"fine\" có nghĩa ở nhiều từ loại (adj, adv, n) trong \"dict\": ghi \"pos\" theo nghĩa trong bài rồi xoá cờ này" },
+    { "where": "/vocab/15/pos", "why": "từ \"record\" có nghĩa ở nhiều từ loại (n, v) trong \"dict\": ghi \"pos\" theo nghĩa trong bài rồi xoá cờ này" }
+  ]
+}

@@ -1,0 +1,184 @@
+/**
+ * Máy chủ MCP (tools/mcp-server.mjs) qua stdio, trên một bản sao tạm của dự án: giao thức, luồng thêm bài học,
+ * và các luật nằm trong mã (đáp án bị ép null khi lưu nháp, không ghi đè đáp án, không đọc tệp ngoài inbox/tai-lieu).
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { ROOT, PATHS } from '../lib/content.mjs';
+
+function tmpProject() {
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'nhip-mcp-'));
+  const root = path.join(dir, 'app');
+  fs.cpSync(path.join(ROOT, 'tools'), path.join(root, 'tools'), { recursive: true, filter: (p) => !/(^|[\\/])(evals|tests)([\\/]|$)/.test(path.relative(ROOT, p)) });
+  fs.mkdirSync(path.join(root, 'content', 'schema'), { recursive: true });
+  fs.copyFileSync(PATHS.schema, path.join(root, 'content', 'schema', 'session.schema.json'));
+  fs.mkdirSync(path.join(root, 'content', 'sessions'), { recursive: true });
+  fs.cpSync(PATHS.examples, path.join(root, 'content', 'examples'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'docs', 'agent'), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, 'docs', 'agent', 'them-bai-hoc.md'), path.join(root, 'docs', 'agent', 'them-bai-hoc.md'));
+  return { dir, root };
+}
+
+function client(root, env = {}) {
+  const p = spawn(process.execPath, [path.join(root, 'tools', 'mcp-server.mjs')], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, NHIP_TODAY: '2026-10-01', ...env } });
+  let buf = '', id = 0;
+  const pend = new Map();
+  p.stdout.setEncoding('utf8');
+  p.stdout.on('data', (d) => {
+    buf += d;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i); buf = buf.slice(i + 1);
+      assert.ok(/^[\x00-\x7f]*$/.test(line), 'đầu ra chỉ gồm ASCII');
+      const m = JSON.parse(line);
+      if (pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); }
+    }
+  });
+  const req = (method, params = {}) => new Promise((res) => { const n = ++id; pend.set(n, res); p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: n, method, params }) + '\n'); });
+  const call = async (name, args = {}) => (await req('tools/call', { name, arguments: args })).result;
+  return { req, call, close: () => new Promise((r) => { p.on('exit', r); p.stdin.end(); }) };
+}
+
+test('MCP: giao thức, luồng thêm bài học và luật trong mã', { timeout: 120000 }, async () => {
+  const { dir, root } = tmpProject();
+  const c = client(root);
+  try {
+    const init = await c.req('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+    assert.equal(init.result.serverInfo.name, 'nhip');
+    assert.equal(init.result.protocolVersion, '2025-06-18');
+    const tools = (await c.req('tools/list')).result.tools.map((t) => t.name);
+    assert.deepEqual(tools, ['nhip_status', 'nhip_list_sessions', 'nhip_get_session', 'nhip_read_material', 'nhip_create_session', 'nhip_save_draft', 'nhip_set_answers', 'nhip_publish', 'nhip_learner_insights', 'nhip_lookup_word', 'nhip_create_dictation', 'nhip_create_mock', 'nhip_fill_mock']);
+    assert.ok(!tools.some((t) => /delete|xoa|remove/.test(t)), 'không có công cụ xoá');
+    assert.equal((await c.req('prompts/list')).result.prompts.length, 3);
+    assert.match((await c.req('resources/read', { uri: 'nhip://schema/session' })).result.contents[0].text, /"properties"/);
+    assert.equal((await c.req('nope/x')).error.code, -32601);
+
+    // Người học tải tệp lên (như POST /api/inbox): tệp + _meta.json có ghi chú
+    const inbox = path.join(root, 'content', '_inbox', '2026-10-01');
+    fs.mkdirSync(inbox, { recursive: true });
+    fs.writeFileSync(path.join(inbox, 'btvn.txt'), '101. The report is due ___ Friday.\n(A) by (B) until (C) within (D) since\n');
+    fs.writeFileSync(path.join(inbox, '_meta.json'), JSON.stringify({ date: '2026-10-01', files: [{ name: 'btvn.txt', note: 'Bài về nhà buổi 1/10' }] }));
+    let r = await c.call('nhip_status');
+    assert.ok(!r.isError, r.content[0].text);
+    assert.equal(r.structuredContent.inbox.total, 1, '_meta.json không bị tính là tài liệu');
+    assert.equal(r.structuredContent.inbox.files[0].learnerNote, 'Bài về nhà buổi 1/10');
+    assert.equal(JSON.parse(r.content[0].text).message, r.structuredContent.message, 'text là đúng JSON của structuredContent');
+
+    r = await c.call('nhip_read_material', { file: 'content/_inbox/2026-10-01/btvn.txt' });
+    assert.ok(!r.isError, r.content[0].text);
+    assert.match(r.structuredContent.message, /due ___ Friday/);
+    for (const bad of ['tools/content.mjs', '../x.txt', 'C:/Windows/win.ini', 'du-lieu/nhip.db']) {
+      r = await c.call('nhip_read_material', { file: bad });
+      assert.ok(r.isError, `từ chối ${bad}`);
+    }
+
+    r = await c.call('nhip_create_session', { date: '2026-10-01', title: 'Part 5: Giới từ', parts: [5], files: [{ path: 'content/_inbox/2026-10-01/btvn.txt', label: 'Bài về nhà' }] });
+    assert.ok(!r.isError, r.content[0].text);
+    const id = r.structuredContent.id;
+    assert.match(id, /^2026-10-01-/);
+    assert.ok(fs.readdirSync(path.join(root, 'tai-lieu', id)).length >= 1, 'đã chép tệp gốc');
+    assert.ok(fs.existsSync(path.join(inbox, 'btvn.txt')), 'không di chuyển tệp của người học');
+    r = await c.call('nhip_create_session', { date: '2026-10-01', title: 'Trùng ngày' });
+    assert.equal(r.structuredContent.created, false);
+    assert.equal(r.structuredContent.id, id);
+
+    // Lưu nháp: đáp án bịa bị ép null
+    const ex = { id: 'p5-btvn', title: 'Part 5: Bài về nhà', kind: 'homework', scope: '5', questions: [
+      { id: 'q1', no: 101, prompt: 'The report is due ___ Friday.', options: ['by', 'until', 'within', 'since'], answer: 'A', answerSource: 'tai-lieu' },
+      { id: 'q2', no: 102, prompt: 'She has worked here ___ 2019.', options: ['for', 'since', 'during', 'from'] },
+    ] };
+    r = await c.call('nhip_save_draft', { sessionId: id, mau: 7, lessonAppend: '## Tóm tắt\nby + mốc thời gian.\n\n## Trọng tâm\nGiới từ chỉ thời gian.\n\n## Tự kiểm tra\n1. Khi nào dùng since?', vocab: [{ word: 'quarterly', meaning: 'hằng quý', pos: 'adj' }], exercises: [ex] });
+    assert.ok(!r.isError, r.content[0].text);
+    assert.equal(r.structuredContent.answersNulled, 1);
+    const sj = () => JSON.parse(fs.readFileSync(path.join(root, 'content', 'sessions', id, 'session.json'), 'utf8'));
+    assert.equal(sj().exercises[0].questions[0].answer, null);
+    assert.equal(sj().exercises[0].questions[0].answerSource, undefined);
+    const lessonBefore = fs.readFileSync(path.join(root, 'content', 'sessions', id, 'lesson.md'), 'utf8');
+    assert.match(lessonBefore, /## Tóm tắt/);
+
+    // Lưu nháp sai cấu trúc: không ghi gì
+    const jsonBefore = fs.readFileSync(path.join(root, 'content', 'sessions', id, 'session.json'), 'utf8');
+    r = await c.call('nhip_save_draft', { sessionId: id, lessonAppend: 'thêm', exercises: [{ id: 'hong', title: 'x', kind: 'homework', scope: '5', questions: [{ id: 'q1', no: 1, prompt: 'x', options: ['a'] }] }] });
+    assert.ok(r.isError, 'bài hỏng bị từ chối');
+    assert.equal(fs.readFileSync(path.join(root, 'content', 'sessions', id, 'session.json'), 'utf8'), jsonBefore, 'session.json giữ nguyên');
+    assert.equal(fs.readFileSync(path.join(root, 'content', 'sessions', id, 'lesson.md'), 'utf8'), lessonBefore, 'lesson.md giữ nguyên');
+
+    // Từ đã có bị bỏ qua
+    r = await c.call('nhip_save_draft', { sessionId: id, vocab: [{ word: 'Quarterly', meaning: 'khác' }] });
+    assert.deepEqual(r.structuredContent.vocabSkipped, ['Quarterly']);
+
+    // Đáp án: từ khoá, rồi không ghi đè
+    r = await c.call('nhip_set_answers', { sessionId: id, exerciseId: 'p5-btvn', key: '101 A 102 B', source: 'tai-lieu' });
+    assert.ok(!r.isError, r.content[0].text);
+    assert.equal(sj().exercises[0].questions[1].answer, 'B');
+    assert.equal(sj().exercises[0].questions[1].answerSource, 'tai-lieu');
+    r = await c.call('nhip_set_answers', { sessionId: id, exerciseId: 'p5-btvn', key: '102 C', source: 'nguoi-hoc' });
+    assert.ok(r.isError, 'không ghi đè đáp án tài liệu');
+    assert.equal(sj().exercises[0].questions[1].answer, 'B');
+
+    r = await c.call('nhip_publish');
+    assert.ok(!r.isError, r.content[0].text);
+    assert.ok(fs.existsSync(path.join(root, 'data', 'content.js')));
+
+    r = await c.call('nhip_get_session', { id });
+    assert.equal(r.structuredContent.errors.length, 0, JSON.stringify(r.structuredContent.errors));
+    assert.equal(r.structuredContent.mau, 7);
+
+    r = await c.call('nhip_learner_insights');
+    assert.equal(r.structuredContent.available, false, 'chưa có du-lieu/nhip.db');
+  } finally {
+    await c.close();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
+
+test('MCP: nhip_lookup_word tra lõi offline (chỉ đọc), trả khối dict đúng schema; online: true chỉ khi được gọi rõ (mạng giả)', { timeout: 60000 }, async () => {
+  const { dir, root } = tmpProject();
+  const { serializeCore } = await import('../lib/dict-core.mjs');
+  fs.mkdirSync(path.join(root, 'data'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'data', 'tu-dien-loi.js'), serializeCore({ v: 1, w: {
+    record: { p: ['n', 'v'], f: { pl: 'records', pa: 'recorded', ing: 'recording', s: 'records' }, g: { n: ['anything providing permanent evidence'], v: ['make a record of'] }, l: { c: 'A2', gb: 1089 }, pr: { us: ['ˈrekərd'] } },
+  } }));
+  const fixture = path.join(dir, 'mang.json');
+  fs.writeFileSync(fixture, JSON.stringify({ en: { record: '==English==\n===Noun===\n{{en-noun}}\n# An item of [[information]].\n' }, vi: { record: '{{-eng-}}\n{{-noun-}}\n# [[hồ sơ]]\n' }, datamuse: {} }));
+  const c = client(root, { NHIP_NET_FIXTURE: fixture });
+  try {
+    const tool = (await c.req('tools/list')).result.tools.find((t) => t.name === 'nhip_lookup_word');
+    assert.equal(tool.annotations.readOnlyHint, true);
+    assert.match(tool.description, /CHỈ dùng khi người học đã đồng ý/);
+    let r = await c.call('nhip_lookup_word', { word: 'records', pos: 'n' });
+    assert.ok(!r.isError, r.content[0].text);
+    const s = r.structuredContent;
+    assert.deepEqual([s.lemma, s.online, s.dict.senses[0], s.dict.forms.source, s.dict.level], ['record', false, { pos: 'n', en: 'anything providing permanent evidence', source: 'oewn' }, 'agid', { cefr: 'A2', gb: 1089 }]);
+    assert.match(s.message, /dạng của "record"/);
+    assert.ok(!fs.existsSync(path.join(root, '.tmp', 'dict-cache.json')), 'offline: không gọi mạng, không ghi gì');
+    r = await c.call('nhip_lookup_word', { word: 'record', pos: 'n', online: true });
+    assert.ok(r.structuredContent.online);
+    assert.ok(r.structuredContent.dict.senses.some((x) => x.source === 'vi-wiktionary' && x.vi === 'hồ sơ'));
+    r = await c.call('nhip_lookup_word', { word: 'zzzz' });
+    assert.match(r.structuredContent.message, /Không có "zzzz"/);
+    // pos rõ: chỉ nghĩa đúng từ loại; không có nghĩa nào đúng thì trả tất cả kèm lời nhắc; pos rỗng: mọi từ loại
+    r = await c.call('nhip_lookup_word', { word: 'record', pos: 'v' });
+    assert.deepEqual(r.structuredContent.dict.senses.map((x) => x.pos), ['v']);
+    assert.ok(!r.structuredContent.next.some((x) => /không có nghĩa nào/.test(x)));
+    r = await c.call('nhip_lookup_word', { word: 'record', pos: 'adj' });
+    assert.deepEqual(r.structuredContent.dict.senses.map((x) => x.pos), ['n', 'v']);
+    assert.ok(r.structuredContent.next.some((x) => /pos "adj" không có nghĩa nào trong từ điển \(chỉ có n, v\)/.test(x)), r.structuredContent.next.join(' | '));
+    r = await c.call('nhip_lookup_word', { word: 'record' });
+    assert.deepEqual(r.structuredContent.dict.senses.map((x) => x.pos), ['n', 'v']);
+    assert.ok(r.structuredContent.next.some((x) => /nhiều từ loại/.test(x)));
+    // Tệp khoá Datamuse (du-lieu/.datamuse-key của bản sao) sai dạng: nhắc cách ghi, không bao giờ in nội dung tệp
+    fs.mkdirSync(path.join(root, 'du-lieu'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'du-lieu', '.datamuse-key'), 'BI-MAT-SECRET có dấu cách\n');
+    r = await c.call('nhip_lookup_word', { word: 'record', pos: 'n', online: true });
+    assert.match(r.structuredContent.message, /tệp khoá Datamuse \(du-lieu\/\.datamuse-key\) sai dạng/);
+    assert.ok(!JSON.stringify(r).includes('BI-MAT-SECRET'));
+  } finally {
+    await c.close();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  }
+});

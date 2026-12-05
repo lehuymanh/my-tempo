@@ -1,0 +1,12 @@
+﻿no,part,answer,start,end,prompt,A,B,C,D,explain,transcript,passage,audio,image
+1,1,B,25,35,,,,,,Người phụ nữ đang cầm giấy tờ nên chọn (B).,(A) A man is repairing a car. (B) A woman is holding some papers. (C) Some people are boarding a bus. (D) A window is being cleaned.,,,
+2,1,C,35,45,,,,,,Hai người đang bắt tay nên chọn (C).,(A) Some boxes are stacked outdoors. (B) A table is being set. (C) Two people are shaking hands. (D) A door has been left open.,,,
+7,2,C,60,66,,,,,,Where hỏi nơi chốn: trả lời bằng địa điểm.,"Where can I find the sales report? (A) Yes, it was. (B) At 3 o'clock. (C) On the shared drive.",,,
+8,2,A,66,72,,,,,,Lời mời (Would you like…?) đáp bằng lời từ chối lịch sự.,"Would you like some coffee? (A) No, thanks. I just had some. (B) The meeting room. (C) Next Tuesday.",,,
+32,3,A,125,,What are the speakers discussing?,A schedule change,A new supplier,A budget report,A job interview,Hai người nói về việc đổi lịch giao hàng.,"M: Did you see the new delivery schedule? W: Yes, it moves our Friday shipment to Monday.",,,
+71,4,D,200,,Where is the announcement most likely being made?,At a bank,At an airport,At a restaurant,At a train station,Thông báo nhắc hành khách về chuyến tàu nên nơi phát là ga tàu.,"Attention, passengers: the 9:15 train to the airport will leave from platform 3.",,,
+101,5,C,,,The quarterly report must be submitted ___ Friday at 5 P.M.,until,within,by,since,by + mốc thời gian là hạn chót.,,,,
+102,5,D,,,Ms. Nguyen has worked at the Da Nang branch ___ 2019.,for,during,from,since,"since + mốc quá khứ, đi với thì hiện tại hoàn thành.",,,,
+131,6,A,,,,upgraded,upgrading,upgrade,upgrades,"Sau ""will be"" là dạng bị động: V3.",,"To: All staff. On Saturday our e-mail server will be (131) ___ to a newer version. (132) ___, the shared calendar will stay available the whole time.",,
+132,6,A,,,,However,Therefore,For instance,Otherwise,However: nối ý đối lập với câu trước (máy chủ nâng cấp nhưng lịch vẫn dùng được).,,"To: All staff. On Saturday our e-mail server will be (131) ___ to a newer version. (132) ___, the shared calendar will stay available the whole time.",,
+147,7,B,,,Where can customers go on Monday?,Harbor Street,Main Street,Any branch,Nowhere,Chi nhánh Main Street mở cửa.,,NOTICE: The Harbor Street branch will be closed on Monday for repairs. Customers may use the Main Street branch instead. Normal hours resume on Tuesday.,,

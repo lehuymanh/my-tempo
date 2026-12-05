@@ -1,0 +1,200 @@
+/**
+ * Khởi động ứng dụng:
+ *   1. nạp dữ liệu (TA.store.init)
+ *   2. áp giao diện sáng/tối
+ *   3. đồng bộ nội dung lớp (data/content.js) nếu có
+ *   4. dựng khung: điều hướng, menu nhanh, chỉ báo lưu, tab bar di động
+ *   5. khởi động router
+ */
+(function (TA) {
+  'use strict';
+
+  const { html } = TA.h;
+  const $ = (sel) => document.querySelector(sel);
+
+  function navBadge(page, state) {
+    if (!page.nav.badge) return '';
+    const n = page.nav.badge(state);
+    return n ? html`<span class="nav-link__badge" aria-label="${n} mục">${n > 99 ? '99+' : n}</span>` : '';
+  }
+
+  function renderNav() {
+    const state = TA.store.get();
+    const cur = TA.router.current?.page?.id;
+    const items = TA.registry.navItems();
+    // title: chú thích khi chuột trỏ vào, vì ở màn hình vừa chỉ còn biểu tượng
+    $('#main-nav').innerHTML = String(html`${items.map((p) => html`
+      <a class="nav-link" href="#${p.path}" title="${p.nav.label}"${cur === p.id ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon(p.nav.icon)}<span class="nav-label">${p.nav.label}</span>${navBadge(p, state)}</a>`)}`);
+
+    const mobile = items.filter((p) => p.nav.mobile).slice(0, 4);
+    const moreActive = cur && !mobile.some((p) => p.id === cur);
+    $('#tabbar').innerHTML = String(html`<div class="tabbar__inner">
+      ${mobile.map((p) => html`<a class="tab-link" href="#${p.path}"${cur === p.id ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon(p.nav.icon)}<span>${p.nav.label}</span>${navBadge(p, state)}</a>`)}
+      <button type="button" class="tab-link" data-more-sheet${moreActive ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon('more')}<span>Thêm</span></button>
+    </div>`);
+  }
+
+  function moreSheet() {
+    const items = [
+      ...TA.registry.navItems().filter((p) => !p.nav.mobile).map((p) => ({ href: `#${p.path}`, icon: p.nav.icon, label: p.nav.label })),
+      { href: '#/method', icon: 'flask', label: 'Phương pháp học' },
+      { href: 'huong-dan.html', icon: 'book', label: 'Hướng dẫn sử dụng' },
+      { href: '#/settings', icon: 'sliders', label: 'Cài đặt' },
+    ];
+    TA.ui.panel({
+      title: 'Thêm',
+      body: html`<nav class="stack-sm">${items.map((i) => html`<a class="menu__item" href="${i.href}" data-close style="padding:12px">${TA.icon(i.icon)}${i.label}</a>`)}
+        <div class="menu__sep"></div>
+        <button type="button" class="menu__item" data-close data-cmd="search" style="padding:12px">${TA.icon('search')}Tìm kiếm</button></nav>`,
+      onMount(el) {
+        el.querySelector('[data-cmd="search"]').addEventListener('click', () => setTimeout(TA.palette.open, 50));
+      },
+    });
+  }
+
+  function bindMenus() {
+    document.addEventListener('click', (e) => {
+      const toggle = e.target.closest('[data-menu-toggle]');
+      document.querySelectorAll('.menu').forEach((m) => {
+        if (!toggle || m.id !== toggle.getAttribute('aria-controls')) { m.hidden = true; }
+      });
+      document.querySelectorAll('[data-menu-toggle]').forEach((t) => {
+        if (t !== toggle) t.setAttribute('aria-expanded', 'false');
+      });
+      if (toggle) {
+        const m = document.getElementById(toggle.getAttribute('aria-controls'));
+        m.hidden = !m.hidden;
+        toggle.setAttribute('aria-expanded', String(!m.hidden));
+        if (!m.hidden) m.querySelector('.menu__item')?.focus();
+      }
+      const cmd = e.target.closest('[data-cmd]');
+      if (cmd && cmd.closest('.menu')) {
+        // Trả focus về nút mở menu trước: panel mở ra sẽ nhớ nút này để trả focus khi đóng
+        document.querySelector(`[aria-controls="${cmd.closest('.menu').id}"]`)?.focus();
+        const c = TA.registry.commands().find((x) => x.id === cmd.dataset.cmd);
+        if (c) c.run();
+      }
+      if (e.target.closest('[data-more-sheet]')) moreSheet();
+      if (e.target.closest('[data-open-palette]')) TA.palette.open();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      // Đóng menu đang mở, đặt lại aria-expanded và trả focus về nút mở nếu focus đang ở trong menu
+      document.querySelectorAll('[data-menu-toggle][aria-expanded="true"]').forEach((t) => {
+        const m = document.getElementById(t.getAttribute('aria-controls'));
+        const inside = m && m.contains(document.activeElement);
+        t.setAttribute('aria-expanded', 'false');
+        if (inside) t.focus();
+      });
+      document.querySelectorAll('.menu').forEach((m) => { m.hidden = true; });
+    });
+  }
+
+  function bindSaveState() {
+    const el = $('#save-state');
+    const label = el.querySelector('.save-state__label');
+    let t;
+    TA.bus.on('store:save', ({ state, error }) => {
+      el.dataset.state = state;
+      clearTimeout(t);
+      if (state === 'saving') label.textContent = 'Đang lưu…';
+      else if (state === 'saved') { label.textContent = 'Đã lưu'; t = setTimeout(() => { label.textContent = 'Lưu trên máy'; }, 1800); }
+      else if (state === 'error') { label.textContent = 'Lỗi lưu'; TA.ui.toast(error, { type: 'error', timeout: 8000 }); }
+    });
+  }
+
+  function syncContent() {
+    if (!TA.content.available()) return null;
+    // track: chế độ máy chủ ghi lại bản ghi nào đồng bộ đổi; chỉ lưu khi có đổi
+    const report = TA.store.track((s) => TA.content.sync(s, window.TA_CONTENT));
+    if (report.changed) TA.store.update(() => {}, { quiet: true, reason: 'content-sync' });
+    return report;
+  }
+
+  /** Báo nội dung lớp mới vừa đồng bộ (toast kèm nút mở buổi hoặc bài có đáp án mới). */
+  function announceContent(report) {
+    const msg = report && TA.content.summarize(report);
+    if (!msg) return;
+    const state = TA.store.get();
+    // Bài đã làm vừa có đáp án mới: chỉ thẳng tới bài để chấm lại (nút ở màn hình giới thiệu bài)
+    const ex = (report.exercisesUpdatedIds || []).map((id) => TA.exercises.get(state, id))
+      .find((e) => e && e.status === 'done' && TA.exercises.staleCount(e) > 0);
+    const first = report.sessionsAdded[0] || report.sessionsUpdated[0] || report.sessionsLinked[0];
+    const s = first && state.sessions.find((x) => x.contentId === first);
+    // Đề thi thử mở phòng thi (cũng có nút chấm lại), bài khác mở màn làm bài (TA.exam.routeFor)
+    const action = ex ? { label: 'Mở bài', run: () => TA.router.navigate(TA.exam.routeFor(ex) || `/quiz/${ex.id}`) }
+      : s ? { label: 'Mở', run: () => TA.router.navigate(`/session/${s.id}`) } : null;
+    const extra = ex ? `. “${ex.title}” có đáp án mới: mở bài để chấm lại` : '';
+    TA.ui.toast(`Nội dung lớp: ${msg}${extra}`, { type: 'info', timeout: ex ? 12000 : 7000, action });
+  }
+
+  /**
+   * Nạp lại data/content.js (sau npm run build hoặc khi AI vừa thêm bài) mà không tải lại trang: chèn lại thẻ script
+   * (chạy được cả trên file://, fetch thì không), đồng bộ nếu hash đổi. Máy chủ báo qua SSE; file:// thì kiểm tra khi
+   * người học quay lại tab.
+   */
+  let reloading = false;
+  function reloadContent() {
+    if (reloading || typeof document === 'undefined') return;
+    reloading = true;
+    const before = window.TA_CONTENT && window.TA_CONTENT.hash;
+    const el = document.createElement('script');
+    el.src = `data/content.js?t=${Date.now()}`;
+    const done = () => {
+      reloading = false;
+      el.remove();
+      const now = window.TA_CONTENT && window.TA_CONTENT.hash;
+      if (!now || now === before) return;
+      const report = syncContent();
+      if (report && report.changed) announceContent(report);
+    };
+    el.onload = done;
+    el.onerror = done;
+    document.head.appendChild(el);
+  }
+
+  async function boot() {
+    await TA.store.init();
+    // Buổi “Sắp học” đã qua ngày → coi như đã học (người học vẫn đổi được sang Vắng/Nghỉ)
+    if (TA.store.track((s) => TA.sessions.settlePast(s))) TA.store.update(() => {}, { quiet: true, reason: 'settle-past' });
+    TA.theme.apply(TA.store.get().settings.theme);
+
+    const report = syncContent();
+
+    $('#brand-mark').innerHTML = String(TA.logo(30));
+    bindMenus();
+    bindSaveState();
+    // Router luôn phát route:change sau mỗi lần vẽ (kể cả khi dữ liệu đổi) → chỉ cần một chỗ vẽ lại điều hướng
+    TA.bus.on('route:change', renderNav);
+
+    TA.router.start($('#app-main'));
+    document.documentElement.classList.remove('is-loading');
+
+    // Đã có dữ liệu tự nhập (không tính dữ liệu mẫu): xin trình duyệt giữ lâu dài, để không bị xoá khi máy
+    // thiếu dung lượng. Chrome, Edge tự quyết không hỏi; không hỗ trợ (vd. file:// ở vài trình duyệt) thì bỏ qua.
+    const cur = TA.store.get();
+    if ([cur.sessions, cur.vocab, cur.exercises].some((list) => list.some((x) => !x.sample))) TA.storage.persistence({ ask: true });
+
+    // Dữ liệu trong trình duyệt hỏng (không đọc được JSON): store đã cất bản hỏng và bắt đầu trống.
+    // Hỏi sau init vì sự kiện 'store:corrupt' phát ra trước khi app kịp nghe.
+    const bad = TA.store.corrupted();
+    if (bad) {
+      TA.ui.toast(`Dữ liệu cũ bị lỗi định dạng${bad.key ? ` và đã được cất riêng (${bad.key})` : ''}. Ứng dụng bắt đầu với dữ liệu trống. Có bản sao lưu thì vào Cài đặt → Dữ liệu → Khôi phục từ tệp.`,
+        { type: 'error', timeout: 15000, action: { label: 'Mở Cài đặt', run: () => TA.router.navigate('/settings') } });
+    }
+
+    announceContent(report);
+
+    // Nội dung lớp mới (build, AI thêm bài): máy chủ báo qua SSE; file:// thì xem lại khi người học quay lại tab
+    TA.bus.on('content:changed', reloadContent);
+    if (TA.storage.mode !== 'server') {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reloadContent(); });
+    }
+  }
+
+  boot().catch((err) => {
+    console.error(err);
+    const main = $('#app-main');
+    main.innerHTML = `<div class="empty"><div class="empty__title">Không khởi động được ứng dụng</div><p class="empty__text">${TA.h.esc(err.message)}</p></div>`;
+  });
+})(window.TA);

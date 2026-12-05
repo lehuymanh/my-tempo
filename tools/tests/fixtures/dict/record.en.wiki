@@ -1,0 +1,54 @@
+==English==
+{{wikipedia}}
+
+===Etymology===
+From {{inh|en|enm|recorden}}, from {{der|en|fro|recorder}}, from {{der|en|la|recordor}}.
+
+===Pronunciation===
+* {{a|en|noun, adjective}}
+** {{IPA|en|/ˈɹɛk.ɔːd/|a=RP}}
+** {{IPA|en|/ˈɹɛk.ɚd/|a=GA}}
+* {{a|en|verb}}
+** {{IPA|en|/ɹɪˈkɔːd/|a=RP}}
+** {{IPA|en|/ɹɪˈkɔɹd/|a=GA}}
+
+===Noun===
+{{en-noun}}
+
+# An item of [[information]] put into a temporary or permanent physical [[medium]].<ref>Một chú thích</ref>
+#: {{ux|en|The '''records''' of the case were lost in a fire.}}
+#: {{syn|en|document|log|register|Thesaurus:record}}
+#: {{coi|en|keep a record}}
+# {{lb|en|countable}} A [[disc]] for recording sound.
+#: {{ux|en|She bought an old jazz '''record'''.}}
+#* {{quote-book|en|year=1990|passage=Một trích dẫn dài không phải ví dụ.}}
+# The best ever [[measurement]] in a particular [[event]].
+#: {{ux|en|He broke the world '''record''' for the 100 metres.}}
+#: {{coi|en|break a record}}
+#: {{coi|en|set a record}}
+# {{plural of|en|recordum}}
+
+====Synonyms====
+* {{sense|disc}} {{l|en|disc}}, {{l|en|LP}}
+
+===Verb===
+{{en-verb}}
+
+# {{lb|en|transitive}} To make a record of; to [[set down]] in writing.
+#: {{ux|en|Please '''record''' all expenses in the ledger.}}
+#: {{syn|en|write down|note}}
+# {{lb|en|transitive}} To make an audio or video recording of.
+#: {{ant|en|erase}}
+
+===Adjective===
+{{en-adj|-}}
+
+# [[extreme|Extreme]], very high or low, or [[unprecedented]].
+#: {{ux|en|Sales reached '''record''' levels last quarter.}}
+
+===Anagrams===
+* {{anagrams|en|a=cdeorr|corder}}
+
+==French==
+===Noun===
+# un enregistrement

@@ -1,0 +1,19 @@
+==English==
+===Etymology===
+{{m|en|take}} + {{m|en|over}}
+
+===Pronunciation===
+* {{IPA|en|/ˌteɪk ˈəʊ.və(ɹ)/|a=RP}}
+* {{IPA|en|/ˌteɪk ˈoʊ.vɚ/|a=GA}}
+
+===Verb===
+{{en-verb|take<,,took,taken> over}}
+
+# {{lb|en|transitive|idiomatic}} To assume control of something, especially a company.
+#: {{ux|en|The company was '''taken over''' by a larger rival.}}
+#: {{syn|en|acquire|buy out}}
+# {{lb|en|intransitive}} To relieve someone temporarily.
+#: {{ux|en|I'm tired of driving; could you '''take over''' for a while?}}
+
+====Related terms====
+* {{l|en|takeover}}

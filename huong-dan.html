@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Hướng dẫn sử dụng · Nhịp</title>
+  <meta name="description" content="Cách dùng Nhịp, sổ học TOEIC: cài và cập nhật, buổi học, ghi chú, từ vựng, từ điển, ôn tập FSRS, phát âm, nghe chép chính tả, làm bài, phòng thi và đề thi thử, sổ lỗi sai, gửi tài liệu, nhờ AI qua MCP, sao lưu.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <!-- Dùng cùng chủ đề sáng/tối mà bạn đã chọn trong ứng dụng -->
+  <script>try{var t=localStorage.getItem('nhip-toeic:theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');else if(t==='system')document.documentElement.removeAttribute('data-theme');}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=JetBrains+Mono:wght@500&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="css/tokens.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.7 var(--font-sans); padding-inline: 20px; }
+    ::selection { background: var(--selection); }
+    .wrap { max-width: 980px; margin: 0 auto; padding-block: 40px 72px; display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-areas: ". head" "toc main"; column-gap: 56px; }
+    .head { grid-area: head; max-width: 68ch; }
+    nav.toc { grid-area: toc; position: sticky; top: 24px; align-self: start; margin-top: 56px; font-size: 0.9rem; max-height: calc(100vh - 48px); overflow-y: auto; }
+    nav.toc p { margin: 0 0 8px; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
+    nav.toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line-strong); }
+    nav.toc a { display: block; padding: 4px 0 4px 14px; color: var(--ink-2); text-decoration: none; }
+    nav.toc a:hover { color: var(--accent-text); }
+    main { grid-area: main; min-width: 0; max-width: 68ch; }
+    .back { display: inline-flex; gap: 6px; align-items: center; font-size: 0.9rem; font-weight: 500; color: var(--accent-text); text-decoration: none; }
+    .back:hover { text-decoration: underline; }
+    .eyebrow { margin: 28px 0 10px; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-text); }
+    h1 { margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: clamp(2rem, 5vw, 2.9rem); line-height: 1.08; letter-spacing: -0.01em; text-wrap: balance; }
+    .lede { margin: 16px 0 0; font-size: 1.1rem; color: var(--ink-2); }
+    h2 { margin: 56px 0 12px; padding-top: 14px; border-top: 1px solid var(--line-strong); font-family: var(--font-serif); font-weight: 500; font-size: 1.65rem; line-height: 1.2; scroll-margin-top: 16px; }
+    h3 { margin: 26px 0 6px; font-size: 1rem; font-weight: 600; }
+    h3[id] { scroll-margin-top: 16px; }
+    p { margin: 0 0 12px; }
+    ul, ol { margin: 0 0 12px; padding-left: 1.25em; }
+    li { margin: 5px 0; }
+    li::marker { color: var(--ink-3); }
+    a { color: var(--accent-text); text-underline-offset: 0.18em; }
+    a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+    strong { font-weight: 600; }
+    code { font-family: var(--font-mono); font-size: 0.84em; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; padding: 0.05em 0.35em; }
+    kbd { display: inline-block; min-width: 22px; padding: 0 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; background: var(--surface); font-family: var(--font-mono); font-size: 0.78em; line-height: 1.6; text-align: center; color: var(--ink-2); }
+    .ui { font-weight: 600; color: var(--ink); }
+    .steps { list-style: none; padding: 0; counter-reset: s; }
+    .steps > li { counter-increment: s; position: relative; padding-left: 40px; margin: 14px 0; }
+    .steps > li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font-size: 0.82rem; font-weight: 600; display: grid; place-items: center; }
+    .note { margin: 16px 0; padding: 12px 16px; border-left: 2px solid var(--accent); background: var(--accent-soft); border-radius: 0 6px 6px 0; }
+    .warn { border-left-color: var(--warn); background: var(--warn-soft); }
+    .table-scroll { overflow-x: auto; margin: 12px 0 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.93rem; line-height: 1.5; min-width: 460px; }
+    th, td { text-align: left; vertical-align: top; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); }
+    th { font-size: 0.74rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); border-bottom-color: var(--line-strong); }
+    td:first-child { white-space: nowrap; }
+    /* Bảng nhiều chữ: ô đầu và mọi ô được xuống dòng, vừa khung hẹp, không phải cuộn ngang */
+    .t-wrap { min-width: 0; }
+    .t-wrap td:first-child { white-space: normal; }
+    .t-wrap code { overflow-wrap: anywhere; }
+    /* Huy hiệu mẫu, giống huy hiệu trong ứng dụng */
+    .chip { display: inline-block; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 0.82em; font-weight: 600; line-height: 1.65; white-space: nowrap; }
+    .chip--ok { border-color: transparent; background: var(--accent-soft); color: var(--accent-text); }
+    .chip--warn { border-color: transparent; background: var(--warn-soft); color: var(--warn); }
+    .say { margin: 10px 0; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-style: italic; color: var(--ink-2); }
+    pre { margin: 8px 0; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font-size: 0.85rem; line-height: 1.45; }
+    pre code { white-space: pre-wrap; overflow-wrap: anywhere; background: none; padding: 0; }
+    details { margin: 10px 0; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+    summary { cursor: pointer; font-weight: 600; }
+    details[open] summary { margin-bottom: 6px; }
+    footer { margin-top: 56px; padding-top: 14px; border-top: 1px solid var(--line-strong); font-size: 0.85rem; color: var(--ink-3); }
+    @media (max-width: 820px) {
+      .wrap { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "toc" "main"; padding-block: 28px 56px; }
+      nav.toc { position: static; margin-top: 24px; max-height: none; overflow-y: visible; }
+      nav.toc ol { columns: 2; column-gap: 20px; border-left: 0; }
+      nav.toc a { padding-left: 0; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <a class="back" href="index.html">← Mở ứng dụng</a>
+    <p class="eyebrow">Nhịp · Sổ học TOEIC</p>
+    <h1>Hướng dẫn sử dụng</h1>
+    <p class="lede">Nhịp giúp bạn theo dõi khoá TOEIC: lịch buổi học, ghi chú, từ vựng ôn giãn cách kèm từ điển, bài tập có chấm điểm, nghe chép chính tả, phòng thi thử, sổ lỗi sai và tiến độ. Mọi thứ chạy trên máy bạn, không cần tài khoản, không gửi dữ liệu học đi đâu. Trợ lý AI (Claude, Codex, Cursor…) đọc tài liệu lớp bạn gửi và soạn thành bài học, từ vựng, bài tập.</p>
+
+  </header>
+
+  <nav class="toc" aria-label="Mục lục">
+    <p>Mục lục</p>
+    <ol>
+      <li><a href="#bat-dau">Bắt đầu</a></li>
+      <li><a href="#hai-cach-mo">Nhip.cmd hay index.html</a></li>
+      <li><a href="#nhip-tuan">Nhịp học mỗi tuần</a></li>
+      <li><a href="#cac-trang">Các trang</a></li>
+      <li><a href="#buoi-hoc">Một buổi học</a></li>
+      <li><a href="#on-tap">Ôn từ vựng</a></li>
+      <li><a href="#phat-am">Phát âm</a></li>
+      <li><a href="#tu-dien">Từ điển</a></li>
+      <li><a href="#chep-chinh-ta">Nghe chép chính tả</a></li>
+      <li><a href="#lam-bai">Làm bài</a></li>
+      <li><a href="#phong-thi">Phòng thi, đề thi thử</a></li>
+      <li><a href="#loi-sai">Sổ lỗi sai, tiến độ</a></li>
+      <li><a href="#nho-ai">Gửi tài liệu, nhờ AI</a></li>
+      <li><a href="#cai-dat">Cài đặt</a></li>
+      <li><a href="#sao-luu">Sao lưu, đổi máy</a></li>
+      <li><a href="#phim-tat">Phím tắt</a></li>
+      <li><a href="#su-co">Khi có trục trặc</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <h2 id="bat-dau">Bắt đầu</h2>
+    <p>Trên Windows, cách dễ nhất là dùng <strong>gói cài</strong>: một tệp zip có sẵn mọi thứ, không cần cài thêm phần mềm nào và không cần quyền quản trị. Làm lần lượt từng bước dưới đây.</p>
+
+    <h3 id="cai-goi">Cài Nhịp</h3>
+    <ol class="steps">
+      <li><strong>Tải gói cài.</strong> Mở trang <a href="https://github.com/lehuymanh/english-journal/releases">Releases</a> của Nhịp trên GitHub, chọn bản mới nhất (nhãn <span class="ui">Latest</span>), kéo xuống mục <span class="ui">Assets</span> và bấm tệp <code>Nhip-…-windows-x64.zip</code>. Đừng tải <span class="ui">Source code (zip)</span>: đó là mã nguồn, không có bộ cài.</li>
+      <li><strong>Giải nén.</strong> Trong thư mục Downloads (Tải xuống), chuột phải tệp zip → <span class="ui">Extract All…</span> (Giải nén tất cả) → <span class="ui">Extract</span>. Giải nén xong mới mở tiếp; đừng nhấp đúp tệp ngay trong cửa sổ zip.</li>
+      <li><strong>Chạy trình cài.</strong> Mở thư mục vừa giải nén (có thể phải mở thêm thư mục <code>Nhip</code> bên trong) và nhấp đúp <code>Cai-dat-Nhip.cmd</code>.</li>
+      <li><strong>Nếu Windows cảnh báo:</strong> hộp <span class="ui">Windows protected your PC</span> hiện ra vì gói chưa có chữ ký số. Bấm <span class="ui">More info</span> → <span class="ui">Run anyway</span>. Chỉ làm vậy với gói bạn tải từ trang Releases của Nhịp hoặc nhận từ nguồn bạn tin cậy.</li>
+      <li><strong>Chờ cài xong.</strong> Cửa sổ đen hiện vài dòng chữ rồi báo "Xong". Trình cài chép Nhịp vào <code>%LOCALAPPDATA%\Programs\Nhip</code>, tạo lối tắt <span class="ui">Nhịp TOEIC</span> trên Desktop và Start Menu, rồi tự mở Nhịp trong trình duyệt. Bấm phím bất kỳ để đóng cửa sổ trình cài.</li>
+      <li><strong>Từ lần sau, mở Nhịp bằng lối tắt <span class="ui">Nhịp TOEIC</span>.</strong> Một cửa sổ đen (máy chủ của Nhịp) nằm thu nhỏ trên thanh tác vụ: để yên khi đang học, đóng nó là dừng Nhịp.</li>
+    </ol>
+    <div class="note">
+      <p style="margin:0">Cài xong, bạn có thể xoá thư mục vừa giải nén và tệp zip (giữ tệp zip nếu muốn cài lại sau). <strong>Đã cài rồi thì đừng mở <code>Nhip.cmd</code> trong thư mục giải nén nữa</strong>: dữ liệu học nằm trong thư mục cài, mở nhầm chỗ sẽ thấy sổ trống. Tệp <code>.sha256</code> đi kèm gói dùng để kiểm tra tệp tải về đúng bản gốc.</p>
+    </div>
+
+    <h3 id="cap-nhat">Cập nhật lên bản mới</h3>
+    <ol class="steps">
+      <li>Đóng Nhịp: đóng cửa sổ đen nếu đang mở. Còn mở thì trình cài báo "Nhịp đang mở" và dừng lại.</li>
+      <li>Tải gói mới ở trang Releases và giải nén như trên.</li>
+      <li>Nhấp đúp <code>Cai-dat-Nhip.cmd</code> của gói mới. Trình cài chép đè lên bản cũ; dữ liệu học, bài học và tài liệu lớp của bạn được giữ nguyên.</li>
+    </ol>
+    <p>Muốn biết đang dùng bản nào: mở tệp <code>PHIEN-BAN.txt</code> trong thư mục cài.</p>
+
+    <h3 id="go-cai-dat">Gỡ Nhịp</h3>
+    <ol class="steps">
+      <li>Đóng cửa sổ đen của Nhịp.</li>
+      <li>Nhấn <kbd>Windows</kbd> + <kbd>R</kbd>, gõ <code>%LOCALAPPDATA%\Programs\Nhip</code> rồi nhấn <kbd>Enter</kbd>: thư mục cài mở ra.</li>
+      <li>Nhấp đúp <code>Go-cai-dat-Nhip.cmd</code>, gõ <kbd>Y</kbd> khi được hỏi "Tiep tuc" (Tiếp tục). Cửa sổ đen ghi kết quả gỡ và chờ bạn nhấn một phím trước khi đóng.</li>
+    </ol>
+    <p>Lối tắt và tệp ứng dụng bị xoá. Dữ liệu học (thư mục <code>du-lieu</code>), bài học và tài liệu lớp (thư mục <code>content</code>, <code>tai-lieu</code>) được giữ lại. Muốn xoá hẳn thì xoá tay thư mục <code>Nhip</code> sau khi gỡ.</p>
+
+    <h3 id="du-lieu-o-dau">Dữ liệu của bạn nằm ở đâu</h3>
+    <ul>
+      <li><strong>Dữ liệu học</strong> (từ vựng, ghi chú, kết quả, tiến độ ôn, bài chép chính tả, tệp đính kèm, video bạn thêm vào bài chép): thư mục <code>du-lieu</code> trong thư mục cài, tức <code>%LOCALAPPDATA%\Programs\Nhip\du-lieu</code>. Tệp chính là <code>nhip.db</code>; tệp đính kèm nằm trong <code>tep</code>.</li>
+      <li><strong>Bài học và tài liệu lớp</strong> (do trợ lý thêm, hoặc bạn bỏ vào): thư mục <code>content</code> và <code>tai-lieu</code> cùng chỗ. Thư mục cài cũng là "thư mục Nhịp" khi bạn nhờ trợ lý AI: tài liệu bỏ vào <code>content\_inbox</code>, và mở trợ lý đúng thư mục này.</li>
+      <li><strong>Sao lưu:</strong> mỗi ngày Nhịp tự chép một bản vào <code>du-lieu\sao-luu</code> (giữ 14 bản gần nhất), nhưng bản này nằm cùng ổ đĩa với dữ liệu. Thỉnh thoảng hãy chép cả thư mục <code>du-lieu</code> ra USB hoặc ổ khác. Chi tiết, kể cả đổi máy: mục <a href="#sao-luu">Sao lưu</a>.</li>
+    </ul>
+
+    <h3 id="cach-mo-khac">Các cách mở khác (không cài)</h3>
+    <ul>
+      <li><strong>Chạy ngay từ gói, không cài:</strong> giải nén gói rồi nhấp đúp <code>Nhip.cmd</code> trong thư mục giải nén. Không có lối tắt, và dữ liệu học nằm ngay trong thư mục đó (đừng xoá nó). Hợp để thử nhanh; dùng lâu dài thì nên cài.</li>
+      <li><strong>Có cả thư mục dự án</strong> (tải từ GitHub hoặc người khác chép cho): cài <a href="https://nodejs.org">Node.js 24 LTS</a> một lần, rồi nhấp đúp <code>Nhip.cmd</code> trong thư mục dự án. Một cửa sổ đen hiện ra và Chrome hoặc Edge mở Nhịp. Giữ cửa sổ đen mở trong lúc học; đóng nó là dừng. Dữ liệu học lưu vào tệp <code>du-lieu/nhip.db</code> trong thư mục đó, không mất khi dọn trình duyệt, tự sao lưu mỗi ngày.</li>
+      <li><strong>Chưa cài Node:</strong> nhấp đúp <code>index.html</code> vẫn dùng được, nhưng dữ liệu nằm trong trình duyệt (khoảng 5 MB) và phải tự xuất sao lưu. Không cần mạng; khi offline, chữ hiển thị bằng phông chữ của máy.</li>
+    </ul>
+    <p><strong>Luôn mở cùng một cách</strong>: dữ liệu mở bằng <code>Nhip.cmd</code> và dữ liệu mở bằng nhấp đúp <code>index.html</code> nằm ở hai nơi riêng, không thấy nhau (chuyển qua bằng sao lưu, xem mục <a href="#sao-luu">Sao lưu</a>).</p>
+
+    <h3 id="lan-dau">Lần đầu mở Nhịp</h3>
+    <ol class="steps">
+      <li><strong>Xem thử (tuỳ chọn):</strong> lần đầu mở, trang chủ có nút <span class="ui">Xem thử với dữ liệu mẫu</span> để bạn làm quen. Khi bắt đầu dùng thật, vào <span class="ui">Cài đặt</span> và bấm <span class="ui">Xoá dữ liệu mẫu</span>. Dữ liệu bạn tự nhập được giữ nguyên.</li>
+      <li><strong>Điền hồ sơ:</strong> trong <span class="ui">Cài đặt</span>, đặt điểm mục tiêu, ngày thi, các ngày học trong tuần và mục tiêu tuần. Trang chủ dùng các thông tin này để nhắc việc và vẽ tiến độ.</li>
+      <li><strong>Sao lưu:</strong> mở bằng <code>Nhip.cmd</code> thì Nhịp tự sao lưu mỗi ngày; mở bằng <code>index.html</code> thì dữ liệu nằm trong trình duyệt, hãy xuất sao lưu ngay từ đầu. Xem mục <a href="#sao-luu">Sao lưu</a>.</li>
+    </ol>
+
+    <h2 id="hai-cach-mo">Nhip.cmd hay index.html</h2>
+    <div class="table-scroll">
+      <table class="t-wrap">
+        <thead><tr><th></th><th>Nhip.cmd (nên dùng)</th><th>index.html</th></tr></thead>
+        <tbody>
+          <tr><td>Cần cài</td><td>Gói cài Windows: không cần cài gì thêm. Chạy từ thư mục dự án: Node.js 24 LTS, một lần</td><td>Không</td></tr>
+          <tr><td>Dữ liệu học nằm ở</td><td>Tệp <code>du-lieu/nhip.db</code> trong thư mục Nhịp</td><td>Trình duyệt trên máy này</td></tr>
+          <tr><td>Dung lượng</td><td>Không giới hạn đáng kể, không chậm dần</td><td>Khoảng 5 MB, đầy sau vài tháng học đều</td></tr>
+          <tr><td>Sao lưu</td><td>Tự động mỗi ngày (giữ 14 bản)</td><td>Tự bấm Xuất sao lưu</td></tr>
+          <tr><td>Dọn lịch sử trình duyệt</td><td>Không ảnh hưởng</td><td>Có thể mất dữ liệu học</td></tr>
+          <tr><td>Gửi tài liệu cho trợ lý trong ứng dụng</td><td>Có (trang Gửi tài liệu)</td><td>Chép tay vào <code>content/_inbox/</code></td></tr>
+          <tr><td>Bài mới từ trợ lý</td><td>Tự hiện</td><td>Tải lại trang (<kbd>F5</kbd>)</td></tr>
+          <tr><td>Trợ lý soạn bài luyện từ lỗi sai của bạn</td><td>Có (chỉ đọc, khi bạn nhờ)</td><td>Không</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Hai cách mở dùng chung nội dung lớp nhưng <strong>dữ liệu học riêng</strong>. Chuyển từ <code>index.html</code> sang <code>Nhip.cmd</code>: xem <a href="#sao-luu">Sao lưu và đổi máy</a>. Muốn biết đang mở bằng cách nào: địa chỉ bắt đầu bằng <code>http://127.0.0.1:5180</code> và <span class="ui">Cài đặt</span> → <span class="ui">Dữ liệu</span> ghi <code>du-lieu/nhip.db</code> là đang dùng <code>Nhip.cmd</code>. Lối tắt <span class="ui">Nhịp TOEIC</span> của gói cài cũng mở bằng <code>Nhip.cmd</code>.</p>
+
+    <h3 id="can-nhip-cmd">Tính năng nào cần Nhip.cmd</h3>
+    <p>Phần lớn tính năng chạy được ở cả hai cách mở. Những tính năng cần máy chủ cục bộ của <code>Nhip.cmd</code> (hoặc lối tắt <span class="ui">Nhịp TOEIC</span>) nằm trong bảng này:</p>
+    <div class="table-scroll">
+      <table class="t-wrap">
+        <thead><tr><th>Tính năng</th><th>Nhip.cmd</th><th>index.html</th></tr></thead>
+        <tbody>
+          <tr><td>Chép chính tả từ bài nghe của lớp, giọng máy</td><td>Có. Mốc câu tự đặt theo khoảng lặng của tệp (tệp dưới 10 phút)</td><td>Có. Mốc câu chỉ ước lượng; lệch thì chỉnh bằng <span class="ui">Đánh dấu câu</span></td></tr>
+          <tr><td>Tạo bài chép từ video hoặc âm thanh kèm phụ đề của bạn</td><td>Có. Tệp lớn đến 4 GB, có thanh tiến độ, lưu trong <code>du-lieu\tep</code></td><td>Có. Tệp lưu trong trình duyệt, lớn hơn 300 MB thì Nhịp cảnh báo; không có thanh tiến độ</td></tr>
+          <tr><td>Gửi video, phụ đề cho trợ lý làm giàu bài</td><td>Một nút</td><td>Chép tay vào <code>content/_inbox/</code></td></tr>
+          <tr><td>Bài chép từ YouTube</td><td>Có</td><td>Không (trình phát YouTube không chạy khi mở bằng <code>index.html</code>)</td></tr>
+          <tr><td>Phòng thi, phiếu trả lời, đề in PDF hoặc ảnh</td><td>Có</td><td>Có</td></tr>
+          <tr><td>Tạo đề thi thử ngay trong ứng dụng</td><td>Có</td><td>Không: chép tệp vào <code>content/_inbox/</code> rồi nhờ trợ lý</td></tr>
+          <tr><td>Từ điển trên máy: nút <span class="ui">Tra từ điển</span>, huy hiệu phiên âm, nhãn mức CEFR</td><td>Có</td><td>Có</td></tr>
+          <tr><td>Tra trực tuyến (Wiktionary, Datamuse) và nút <span class="ui">Tìm phiên âm</span></td><td>Có, khi bạn bấm hoặc bật (cần mạng)</td><td>Không</td></tr>
+          <tr><td>Gợi ý chính tả khi thêm từ</td><td>Có</td><td>Không</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="nhip-tuan">Nhịp học mỗi tuần</h2>
+    <p>Ứng dụng được thiết kế quanh vài thói quen đã được nghiên cứu kiểm chứng: tự kiểm tra thay vì đọc lại, ôn giãn cách, và học từ lỗi sai. Gợi ý một tuần:</p>
+    <ul>
+      <li><strong>Mỗi ngày, khoảng 10 phút:</strong> vào <span class="ui">Ôn tập</span> và ôn hết thẻ đến hạn. Học ngắn mà đều nhớ lâu hơn học dồn.</li>
+      <li><strong>Trong buổi học:</strong> ghi chú ở tab <span class="ui">Ghi chú</span>, gõ từ mới ở tab <span class="ui">Từ vựng</span>.</li>
+      <li><strong>Sau buổi học:</strong> trả lời ba câu ở tab <span class="ui">Tự đánh giá</span>, làm bài tập về nhà, rồi tự kiểm tra ghi chú khi ứng dụng nhắc.</li>
+      <li><strong>Cuối tuần:</strong> mở <span class="ui">Lỗi sai</span> để làm lại câu sai, xem <span class="ui">Tiến độ</span>.</li>
+    </ul>
+    <p>Trang <span class="ui">Phương pháp học</span> (trong menu <kbd>⋯</kbd>) giải thích vì sao mỗi tính năng được làm như vậy, kèm nguồn nghiên cứu.</p>
+
+    <h2 id="cac-trang">Các trang</h2>
+    <div class="table-scroll">
+      <table class="t-wrap">
+        <thead><tr><th>Trang</th><th>Dùng để</th></tr></thead>
+        <tbody>
+          <tr><td>Trang chủ</td><td>Việc hôm nay: thẻ cần ôn, buổi học sắp tới, bài tập đến hạn, mục tiêu tuần, chỗ trợ lý chưa chắc cần bạn đối chiếu, lời nhắc sao lưu.</td></tr>
+          <tr><td>Lịch học</td><td>Các buổi học theo tháng. Bấm một ngày để xem hoặc tạo buổi học.</td></tr>
+          <tr><td>Ôn tập</td><td>Ôn thẻ từ vựng đến hạn; xem số thẻ cần ôn trong 14 ngày tới.</td></tr>
+          <tr><td>Từ vựng</td><td>Sổ từ: lọc theo trạng thái Mới, Đang nhớ, Học lại, Vững; sửa từ.</td></tr>
+          <tr><td>Bài tập</td><td>Mọi bài tập và kết quả; mở bài để làm hoặc ghi điểm. Đề thi thử có nút <span class="ui">Vào phòng thi</span>; nút <span class="ui">Tạo đề thi thử</span> ở đầu trang.</td></tr>
+          <tr><td>Lỗi sai</td><td>Sổ lỗi sai, lọc theo loại lỗi và Part; hiện 30 lỗi một lần, bấm <span class="ui">Xem thêm</span> để xem tiếp.</td></tr>
+          <tr><td>Tiến độ</td><td>Điểm thi thử, độ chính xác theo Part, tỉ lệ nhớ đúng, những ngày có học.</td></tr>
+          <tr><td>Gửi tài liệu</td><td>Gửi đề, bài về nhà, đáp án, ảnh bảng vào hộp thư của một buổi (mở bằng <code>Nhip.cmd</code>), kèm lời nhắn sẵn cho trợ lý AI. Xem <a href="#nho-ai">Gửi tài liệu, nhờ AI</a>.</td></tr>
+          <tr><td>Cài đặt</td><td>Hồ sơ, lịch lớp, ôn tập, phát âm, thi thử, từ điển, chép chính tả, giao diện, nội dung lớp, trợ lý AI, dữ liệu. Xem <a href="#cai-dat">Cài đặt</a>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Các trang dưới đây không nằm trên thanh điều hướng; mở bằng nút trong ứng dụng hoặc bằng <kbd>Ctrl</kbd> <kbd>K</kbd>:</p>
+    <div class="table-scroll">
+      <table class="t-wrap">
+        <thead><tr><th>Trang</th><th>Dùng để</th><th>Mở từ</th></tr></thead>
+        <tbody>
+          <tr><td>Chép chính tả</td><td>Danh sách mọi bài chép chính tả và câu đến lượt ôn; luyện từng bài. Xem <a href="#chep-chinh-ta">Nghe chép chính tả</a>.</td><td>Khối <span class="ui">Chép chính tả hôm nay</span> ở trang chủ, tab <span class="ui">Chép chính tả</span> của buổi học, <kbd>Ctrl</kbd> <kbd>K</kbd> → <span class="ui">Chép chính tả</span></td></tr>
+          <tr><td>Chép chính tả từ video</td><td>Tạo bài chép từ video hoặc âm thanh kèm phụ đề, hoặc từ YouTube (bốn bước).</td><td>Nút <span class="ui">Tạo từ video và phụ đề</span> ở trang Chép chính tả và ở tab <span class="ui">Chép chính tả</span> của buổi học, <kbd>Ctrl</kbd> <kbd>K</kbd></td></tr>
+          <tr><td>Phòng thi</td><td>Làm đề thi thử như thi trên máy tính. Xem <a href="#phong-thi">Phòng thi, đề thi thử</a>.</td><td>Nút <span class="ui">Vào phòng thi</span> ở trang Bài tập, tab <span class="ui">Bài tập</span> của buổi học, trang chủ</td></tr>
+          <tr><td>Tạo đề thi thử</td><td>Dựng đề từ tệp nghe, PDF đề in và khoá đáp án (mở bằng <code>Nhip.cmd</code>).</td><td>Nút <span class="ui">Tạo đề thi thử</span> ở trang Bài tập, <kbd>Ctrl</kbd> <kbd>K</kbd></td></tr>
+          <tr><td>Nguồn và giấy phép</td><td>Ghi công bản ghi giọng người thật và ảnh; nguồn và giấy phép của từ điển.</td><td><span class="ui">Cài đặt</span> → <span class="ui">Phát âm</span> hoặc <span class="ui">Từ điển</span>, <kbd>Ctrl</kbd> <kbd>K</kbd></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Nút <span class="ui">+</span> trên thanh đầu trang tạo nhanh từ vựng, buổi học, bài tập hoặc điểm thi thử. <kbd>Ctrl</kbd> <kbd>K</kbd> (hoặc <kbd>/</kbd>) mở ô tìm nhanh để tìm từ, buổi học và lệnh.</p>
+
+    <h2 id="buoi-hoc">Một buổi học</h2>
+    <p>Mỗi buổi học có sáu tab: <span class="ui">Bài học</span>, <span class="ui">Ghi chú</span>, <span class="ui">Từ vựng</span>, <span class="ui">Bài tập</span>, <span class="ui">Chép chính tả</span> và <span class="ui">Tự đánh giá</span>. Nếu trợ lý đọc chưa chắc chỗ nào (ảnh mờ, chữ khó đọc, đáp án chưa rõ), đầu trang buổi hiện ô <span class="ui">Cần kiểm tra: N mục</span>: mở ra xem từng chỗ, đối chiếu với tài liệu gốc, sai thì nhắn trợ lý sửa.</p>
+    <h3>Bài học</h3>
+    <p>Nội dung bài (thường do trợ lý soạn từ tài liệu lớp theo mẫu: Tóm tắt, Trọng tâm, Từ vựng, Bài về nhà, Tự kiểm tra), tài liệu gốc để mở, ô "ghi thêm" của riêng bạn và tệp bạn tự đính kèm (mở bằng <code>Nhip.cmd</code> thì tệp lưu trong <code>du-lieu/tep/</code>, mở bằng <code>index.html</code> thì lưu trong trình duyệt).</p>
+    <h3>Ghi chú (kiểu Cornell)</h3>
+    <p>Ghi chú ở cột phải, viết câu hỏi hoặc từ khoá ở cột trái, và tóm tắt 2–3 câu bằng lời của bạn ở dưới. Khi ôn, bấm <span class="ui">Tự kiểm tra</span>: phần ghi chú bị che, bạn trả lời các câu hỏi ở cột trái trước rồi mới xem lại. Ứng dụng nhắc tự kiểm tra ghi chú sau 1, 3, 7 và 21 ngày.</p>
+    <h3>Từ vựng</h3>
+    <p>Gõ từ, <kbd>Enter</kbd>, gõ nghĩa, <kbd>Enter</kbd>: từ được thêm và lên lịch ôn. <span class="ui">Thêm với đầy đủ chi tiết</span> để ghi từ loại, phiên âm, câu ví dụ; <span class="ui">Nhập nhiều từ một lúc</span> để dán cả danh sách. Từ đã có trong sổ sẽ được báo trùng. Trong bảng đầy đủ chi tiết có nút <span class="ui">Tra từ điển</span> điền giúp nghĩa, từ loại, ví dụ: xem mục <a href="#tu-dien">Từ điển</a>.</p>
+    <p><strong>Chính tả và phiên âm</strong> (mở bằng <code>Nhip.cmd</code> hoặc lối tắt Nhịp TOEIC):</p>
+    <ul>
+      <li>Gõ xong một từ, nếu từ đó không có trong từ điển, ngay dưới ô hiện <span class="ui">“recieve” không có trong từ điển. Có phải receive?</span>. Bấm gợi ý để sửa. Bộ kiểm tra chính tả là của Windows, chạy trên máy, không cần mạng. Tên riêng hay từ chuyên ngành có thể bị báo nhầm: cứ giữ nếu tài liệu viết như vậy.</li>
+      <li>Trong <span class="ui">Thêm với đầy đủ chi tiết</span>, nút <span class="ui">Tìm phiên âm</span> lấy phiên âm IPA từ Wiktionary: có dấu trọng âm, theo từ loại bạn chọn (<em>record</em> danh từ /ˈrekɔːd/, động từ /rɪˈkɔːd/), theo giọng Mỹ hoặc Anh trong <span class="ui">Cài đặt</span> → <span class="ui">Phát âm</span>. Việc này cần mạng và chỉ gửi đi đúng từ tiếng Anh đó. Muốn tự tìm mỗi khi thêm từ: bật <span class="ui">Tự tìm phiên âm khi thêm từ chưa có phiên âm</span> trong <span class="ui">Cài đặt</span> → <span class="ui">Phát âm</span>.</li>
+      <li>Phiên âm tự lấy có <strong>gạch chấm bên dưới</strong>; rê chuột lên sẽ thấy nguồn. Phiên âm không gạch chấm là của tài liệu lớp hoặc do bạn gõ. Trợ lý AI cũng điền được phiên âm còn thiếu cho cả buổi (khi bạn đồng ý dùng mạng) và không bao giờ thay phiên âm của giáo viên. Huy hiệu cạnh ô <span class="ui">Phiên âm</span> cho biết phiên âm đã được kiểm chéo chưa (xem mục <a href="#tu-dien">Từ điển</a>).</li>
+    </ul>
+    <h3>Bài tập</h3>
+    <p>Bài có câu hỏi trong ứng dụng hiện nút <span class="ui">Làm bài</span>. Đề thi thử và bài Listening, Reading còn có nút <span class="ui">Vào phòng thi</span> (xem <a href="#phong-thi">Phòng thi, đề thi thử</a>). Bài làm trên giấy thì bấm <span class="ui">Ghi kết quả</span> để nhập số câu đúng; lần ghi trước vẫn được giữ trong <span class="ui">Các lần trước</span>.</p>
+    <h3>Chép chính tả</h3>
+    <p>Bài chép chính tả của buổi (kèm tiến độ) và nút <span class="ui">Tạo bài chép</span> cho các bài nghe có tệp âm thanh và lời thoại. Nút <span class="ui">Tạo từ video và phụ đề</span> mở trang tạo bài với buổi này chọn sẵn. Xem <a href="#chep-chinh-ta">Nghe chép chính tả</a>.</p>
+    <h3>Tự đánh giá</h3>
+    <p>Ba câu hỏi ngắn: hôm nay học được gì, điều gì còn chưa rõ, việc cụ thể tiếp theo.</p>
+
+    <h2 id="on-tap">Ôn từ vựng</h2>
+    <ol class="steps">
+      <li>Vào <span class="ui">Ôn tập</span>, bấm <span class="ui">Bắt đầu ôn</span> (hoặc <kbd>Enter</kbd>).</li>
+      <li>Nhìn thẻ, <strong>tự nhớ ra câu trả lời trước</strong>, rồi mới bấm <span class="ui">Hiện đáp án</span> (<kbd>Space</kbd>).</li>
+      <li>Chấm trung thực: <kbd>1</kbd> Quên, <kbd>2</kbd> Nhớ. Chọn "Quên" khi không nhớ ra trước lúc lật, kể cả khi nhìn đáp án thấy quen. Muốn chấm 4 mức (Quên, Khó, Được, Dễ): <span class="ui">Cài đặt</span> → <span class="ui">Ôn tập</span> → <span class="ui">Nút chấm</span>.</li>
+    </ol>
+    <ul>
+      <li><strong>Lịch ôn FSRS-6</strong> ước lượng khả năng bạn còn nhớ từng từ và hẹn ôn khi khả năng đó giảm tới mục tiêu (mặc định 90%). Mặt sau thẻ và trang chi tiết từ ghi <span class="ui">Khả năng nhớ bây giờ</span>. Muốn nhớ chắc hơn thì tăng mục tiêu (ôn nhiều hơn); muốn ôn ít hơn thì giảm. Cách cũ SM-2 vẫn chọn được, đổi qua lại không làm nhảy lịch.</li>
+      <li>Thẻ "Quên" quay lại sau 5–10 thẻ khác trong cùng lượt (Học lại), đến khi bạn nhớ được.</li>
+      <li><strong>Thẻ thêm</strong> (tuỳ chọn, mỗi từ tối đa 2 thẻ): sau lần đầu bạn nhớ được một từ, từ hôm sau có thêm một thẻ có lịch riêng: <span class="ui">Việt → Anh</span>, <span class="ui">Nghe → nghĩa</span> (luyện nghe Part 1–4), <span class="ui">Điền từ vào câu ví dụ</span> hoặc <span class="ui">Dạng từ</span> (Part 5). Chọn trong <span class="ui">Cài đặt</span> → <span class="ui">Ôn tập</span>. Giới hạn "thẻ mới mỗi ngày" tính cả thẻ thêm.</li>
+      <li><strong>Ảnh tự động</strong> (nhờ trợ lý AI, cần mạng): trợ lý tìm ảnh theo <em>nghĩa tiếng Việt</em> của từ, nên <em>crane</em> "cần cẩu" ra ảnh cần cẩu chứ không phải con sếu. Nó chỉ tự thêm khi chắc chắn; còn lại nó tạo bảng ảnh đánh số để bạn (hoặc trợ lý) chọn. Ảnh chỉ lấy từ Wikimedia Commons và Openverse với giấy phép tự do (có ghi công). Ảnh có dấu hiệu nội dung người lớn hay bạo lực bị loại. Thông tin ẩn trong ảnh (vị trí GPS, máy chụp) được xoá trước khi lưu. Từ trừu tượng (<em>reimbursement</em>) không lấy ảnh.</li>
+      <li>Ảnh và emoji chỉ hiện ở <strong>mặt sau</strong>, sau khi bạn đã tự nhớ. Tự thêm ảnh cho một từ: mở từ trong <span class="ui">Từ vựng</span> (nút bút chì), ở mục <span class="ui">Thêm ảnh</span> bấm chọn tệp, kéo thả hoặc dán (<kbd>Ctrl</kbd> <kbd>V</kbd>). Ảnh được thu nhỏ còn khoảng 320 px và chỉ lưu trên máy bạn, cùng chỗ với dữ liệu học. Ảnh trợ lý tải từ nguồn mở (Wikimedia Commons) được ghi công ở trang <span class="ui">Nguồn và giấy phép</span>.</li>
+      <li>Câu sai trong bài tập cũng có thể thành thẻ ôn.</li>
+    </ul>
+
+    <h2 id="phat-am">Phát âm</h2>
+    <ul>
+      <li>Bấm biểu tượng loa để nghe, nút <span class="ui">0,6×</span> để <strong>nghe chậm</strong>. Khi ôn thẻ: <kbd>R</kbd> nghe, <kbd>Shift</kbd> <kbd>R</kbd> nghe chậm.</li>
+      <li>Mặc định ứng dụng đọc bằng <strong>giọng Microsoft có sẵn trong Windows</strong> (David, Zira, Mark…): không cần mạng, không gửi gì ra ngoài, nghe giống nhau trên Chrome và Edge. Muốn nghe bản ghi giọng người thật cho những từ đã có bản ghi thì bật <span class="ui">Dùng bản ghi giọng người thật</span> trong <span class="ui">Cài đặt</span> → <span class="ui">Phát âm</span>. Chọn giọng (Mỹ, Anh, Úc, Canada hoặc <span class="ui">Xoay vòng</span> như đề thi) và tốc độ trong <span class="ui">Cài đặt</span> → <span class="ui">Phát âm</span>. Khi thiếu giọng bạn chọn, cạnh nút loa hiện nhãn nhỏ, ví dụ "giọng Mỹ thay cho giọng Úc".</li>
+      <li><strong>Cài thêm giọng Anh, Úc, Canada</strong> (một lần, miễn phí): nhấn <kbd>Windows</kbd> + <kbd>I</kbd> → <span class="ui">Time &amp; language</span> → <span class="ui">Speech</span> → <span class="ui">Add voices</span>, gõ "English", chọn English (United Kingdom), English (Australia), English (Canada), bấm <span class="ui">Add</span>. Đóng hẳn Chrome rồi mở lại; trong <span class="ui">Phát âm</span> sẽ thấy "Có sẵn".</li>
+      <li><strong>Giọng trực tuyến</strong> tắt sẵn. Nếu bật, từ cần đọc được gửi tới Google hoặc Microsoft, và chỉ dùng cho từ đơn; câu ví dụ và câu trong bài không bao giờ được gửi đi.</li>
+      <li>Trình duyệt chỉ cho phát tiếng sau khi bạn đã bấm hoặc gõ phím trên trang. Ghi công bản ghi và ảnh từ nguồn mở ở trang <span class="ui">Nguồn và giấy phép</span> (trong Cài đặt, hoặc <kbd>Ctrl</kbd> <kbd>K</kbd>).</li>
+    </ul>
+
+    <h2 id="tu-dien">Từ điển</h2>
+    <p>Khi thêm từ, nút <span class="ui">Tra từ điển</span> điền giúp bạn nghĩa theo từ loại, dạng từ (số nhiều, quá khứ…), họ từ, đồng nghĩa, trái nghĩa, câu ví dụ và mức CEFR. Từ điển có sẵn trên máy nên <strong>không cần mạng</strong>, dùng được cả khi mở bằng <code>index.html</code>. Muốn xem từ điển đầy đủ của Merriam-Webster ngay khi đang học thì dùng ô tra nhanh ở mục <a href="#tra-nhanh-mw">Tra nhanh Merriam-Webster</a> (phần đó <strong>cần mạng</strong>).</p>
+    <h3 id="tra-mot-tu">Tra một từ</h3>
+    <ol class="steps">
+      <li>Mở bảng thêm từ: ở tab <span class="ui">Từ vựng</span> của buổi học bấm <span class="ui">Thêm với đầy đủ chi tiết</span>, hoặc ở trang <span class="ui">Từ vựng</span> bấm <span class="ui">Thêm từ</span>.</li>
+      <li>Gõ từ tiếng Anh vào ô <span class="ui">Từ / cụm từ</span>, rồi bấm <span class="ui">Tra từ điển</span> ngay bên cạnh.</li>
+      <li>Hộp <span class="ui">Từ điển: …</span> hiện ra bên dưới. Bấm chọn một nghĩa: Nhịp điền nghĩa và từ loại vào hai ô tương ứng. Ô nào bạn đã gõ chữ thì Nhịp hỏi trước khi thay. Nghĩa bằng tiếng Anh (có nhãn <span class="ui">tiếng Anh</span>) thì khác: Nhịp chỉ điền khi ô <span class="ui">Nghĩa</span> còn trống, và không bao giờ thay chữ bạn đã có.</li>
+      <li>Các mục khác dùng khi bạn cần: <span class="ui">Dùng ví dụ này</span> điền câu ví dụ; <span class="ui">Dùng</span> (mục <span class="ui">Đi với</span>) thêm cụm từ đi kèm; <span class="ui">Thêm vào ghi chú</span> chép dạng từ, họ từ, đồng nghĩa hay trái nghĩa vào ô Ghi chú.</li>
+      <li>Bấm lưu: kết quả tra được cất cùng từ, xem lại ở khối <span class="ui">Từ điển</span> trong chi tiết của từ.</li>
+    </ol>
+    <ul>
+      <li><strong>Nghĩa trong từ điển trên máy bằng tiếng Anh</strong> (lấy từ WordNet), mỗi nghĩa có nhãn <span class="ui">tiếng Anh</span>. Chọn một nghĩa tiếng Anh khi ô <span class="ui">Nghĩa</span> còn trống: Nhịp điền vào và nhắc rằng đây là nghĩa tiếng Anh; bạn ghi thêm hoặc đổi sang nghĩa tiếng Việt ngay trong ô đó. Ô <span class="ui">Nghĩa</span> đã có chữ thì Nhịp giữ nguyên (nghĩa tiếng Anh vẫn được lưu cùng từ, xem lại ở khối <span class="ui">Từ điển</span>). Muốn có sẵn nghĩa tiếng Việt, hãy tra trực tuyến (có thể có nghĩa tiếng Việt, xem dưới).</li>
+      <li><strong>Từ điển không tự thay nghĩa, ví dụ hay phiên âm của giáo viên.</strong> Nội dung của tài liệu lớp luôn được giữ nguyên; từ điển chỉ gợi ý và chỉ điền khi bạn chọn. Mỗi mục ghi rõ nguồn (WordNet, Wiktionary…).</li>
+      <li>Từ điển trên máy có hơn 11.000 từ thông dụng. Từ chuyên ngành hay tên riêng có thể chưa có: hộp ghi "Từ điển trên máy chưa có …".</li>
+      <li>Trợ lý AI cũng gắn kết quả tra từ điển vào các từ của cả buổi khi bạn nhờ. Mặc định trợ lý chỉ dùng từ điển trên máy, chỉ tra mạng khi bạn đồng ý, và không đổi nghĩa hay ví dụ của giáo viên.</li>
+    </ul>
+
+    <h3 id="tra-truc-tuyen">Tra trực tuyến (chỉ khi mở bằng Nhip.cmd)</h3>
+    <p>Muốn thêm nghĩa và ví dụ của Wiktionary, nghĩa tiếng Việt của vi.wiktionary, từ đồng nghĩa và cụm từ hay đi kèm của Datamuse, bấm <span class="ui">Tra trực tuyến</span> trong hộp kết quả. Nút này chỉ có khi mở bằng <code>Nhip.cmd</code> hoặc lối tắt <span class="ui">Nhịp TOEIC</span>.</p>
+    <ul>
+      <li>Cần mạng. Nhịp chỉ gửi đi đúng từ tiếng Anh bạn đang tra, và chỉ khi bạn bấm (hoặc đã bật tra tự động bên dưới). Kết quả được lưu trên máy 180 ngày nên tra lại không cần mạng.</li>
+      <li>Nhịp giữ khoảng cách giữa các lần gọi mạng để không làm quá tải các trang này, nên một lần tra có thể mất đến vài chục giây.</li>
+      <li>Mất mạng: Nhịp báo "Không tra trực tuyến được" và vẫn hiện phần của từ điển trên máy. Tra lại khi có mạng.</li>
+      <li>Muốn lần nào cũng tra trực tuyến: <span class="ui">Cài đặt</span> → <span class="ui">Từ điển</span> → bật <span class="ui">Tra trực tuyến mỗi lần tra từ điển</span>. Muốn kết quả tự hiện khi bạn rời ô "Từ": bật <span class="ui">Tự tra từ điển khi thêm từ mới</span> (mặc định chỉ tra từ điển trên máy).</li>
+    </ul>
+
+    <h3 id="tra-nhanh-mw">Tra nhanh Merriam-Webster</h3>
+    <p>Gặp từ lạ ở bất kỳ trang nào, bạn mở được trang tra của <strong>Merriam-Webster</strong> ngay trong một cửa sổ nhỏ, không phải rời bài đang học. Khác với nút <span class="ui">Tra từ điển</span> ở trên, phần này <strong>cần có mạng</strong> (dùng được cả khi mở bằng <code>index.html</code> lẫn <code>Nhip.cmd</code>).</p>
+    <ul>
+      <li><strong>Nút tròn nổi:</strong> ở góc dưới bên phải màn hình có một nút tròn (hình chữ A và kính lúp). Bấm vào, gõ từ tiếng Anh vào ô <span class="ui">Tra từ tiếng Anh</span>, nhấn <kbd>Enter</kbd>: cửa sổ nhỏ của Merriam-Webster hiện ra bên cạnh, và lần tra sau dùng lại chính cửa sổ đó. Ô còn liệt kê vài từ bạn vừa tra để bấm lại (nút <span class="ui">Xoá</span> xoá danh sách này); <kbd>Esc</kbd> đóng ô.</li>
+      <li><strong>Đổi chỗ nút:</strong> giữ chuột (hoặc ngón tay) kéo nút đi; thả ra thì nút bám vào mép trái hoặc phải gần nhất. Dùng bàn phím thì nhấn <kbd>Tab</kbd> tới nút rồi dùng phím mũi tên. Nhịp nhớ vị trí trên máy này.</li>
+      <li><strong>Bôi đen chữ:</strong> bôi đen một đến bốn từ tiếng Anh trong bài học, ghi chú hay các trang khác (không tính trong ô nhập), một biểu tượng nhỏ hiện cạnh chữ; bấm vào là tra ngay. Ở khung <span class="ui">Xem</span> của tab <span class="ui">Bài học</span>, nhấp đúp chữ sẽ chuyển sang chế độ <span class="ui">Viết</span>, nên hãy giữ chuột kéo qua chữ để bôi đen.</li>
+      <li><strong>Phím tắt <kbd>Alt</kbd> <kbd>M</kbd></strong> mở (hoặc đóng) ô tra từ bất kỳ trang nào; đang bôi đen chữ thì chữ đó được điền sẵn, chỉ cần nhấn <kbd>Enter</kbd>. Cũng có thể nhấn <kbd>Ctrl</kbd> <kbd>K</kbd> rồi chọn <span class="ui">Tra Merriam-Webster</span>.</li>
+      <li><strong>Từ đang xem:</strong> hộp <span class="ui">Từ điển: …</span> (khi thêm từ) và chi tiết của từ có nút <span class="ui">Merriam-Webster</span> để tra đúng từ đó.</li>
+    </ul>
+    <div class="note">
+      <p style="margin:0"><strong>Gửi gì đi đâu:</strong> chỉ từ bạn tra được gửi tới Merriam-Webster (nằm trong địa chỉ trang, ví dụ <code>merriam-webster.com/dictionary/agenda</code>), và chỉ khi bạn bấm tra. Nhịp không gửi gì khác, không tải gì từ trang đó về, không tra ngầm. Bài học, ghi chú và dữ liệu học của bạn không rời khỏi máy. Trang Merriam-Webster mở trong cửa sổ riêng của trình duyệt và do họ quản lý (kể cả quảng cáo của họ).</p>
+    </div>
+    <ul>
+      <li>Trình duyệt chặn cửa sổ bật lên thì Nhịp mở một tab mới và báo ở góc màn hình. Muốn dùng cửa sổ nhỏ, cho phép cửa sổ bật lên cho trang Nhịp (biểu tượng ở thanh địa chỉ).</li>
+      <li><span class="ui">Cài đặt</span> → <span class="ui">Tra nhanh Merriam-Webster</span>: tắt nút nổi, tắt biểu tượng khi bôi đen, hoặc chọn mở bản <span class="ui">Learner's</span> (Merriam-Webster dành cho người học tiếng Anh: giải nghĩa bằng từ đơn giản, nhiều ví dụ).</li>
+      <li>Nút, biểu tượng và phím tắt tự ẩn khi bạn đang thi ở chế độ <span class="ui">Thi thật</span> trong phòng thi (chế độ <span class="ui">Luyện</span> thì vẫn dùng được), và không in ra giấy.</li>
+    </ul>
+
+    <h3 id="huy-hieu-phien-am">Huy hiệu phiên âm</h3>
+    <p>Cạnh ô <span class="ui">Phiên âm</span> (trong <span class="ui">Thêm chi tiết</span>) có một huy hiệu cho biết phiên âm đã được đối chiếu với hai từ điển phát âm độc lập có sẵn trên máy: CMUdict (giọng Mỹ) và Britfone (giọng Anh). Huy hiệu áp dụng cho mọi phiên âm: của giáo viên, bạn tự gõ, hay Nhịp tìm giúp bằng nút <span class="ui">Tìm phiên âm</span>. Nhịp không bao giờ tự sửa phiên âm của giáo viên.</p>
+    <div class="table-scroll">
+      <table class="t-wrap">
+        <thead><tr><th>Huy hiệu</th><th>Nghĩa là</th></tr></thead>
+        <tbody>
+          <tr><td><span class="chip chip--ok">đã kiểm chéo</span></td><td>Phiên âm khớp với từ điển đối chiếu, cả âm lẫn trọng âm. Có thể yên tâm.</td></tr>
+          <tr><td><span class="chip">một nguồn</span></td><td>Từ điển trên máy chưa có từ này nên chưa đối chiếu được. Không có nghĩa là sai.</td></tr>
+          <tr><td><span class="chip chip--warn">xem lại</span></td><td>Có chỗ lệch (khác âm, lệch trọng âm, khác số âm tiết, ký hiệu lạ), hoặc từ có nhiều cách đọc theo nghĩa. Lý do ghi ngay cạnh huy hiệu: hãy nghe lại hoặc đối chiếu với sách.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Từ có hai cách nhấn âm theo từ loại (<em>record</em> danh từ /ˈrekɔːd/, động từ /rɪˈkɔːd/): chọn đúng ô <span class="ui">Từ loại</span> để huy hiệu so đúng cách nhấn.</p>
+
+    <h3 id="muc-cefr">Nhãn mức độ (CEFR)</h3>
+    <p>Cạnh từ có một nhãn nhỏ như <span class="chip">B1</span>: mức khó theo thang CEFR. A1, A2 là cơ bản; B1, B2 trung cấp; C1, C2 nâng cao. Từ không có mức CEFR thì hiện hạng tần suất, ví dụ <span class="chip">#1090</span> (hạng 1090 trong tiếng Anh viết; số càng nhỏ càng thông dụng). Rê chuột vào nhãn để đọc giải thích. Nhãn chỉ là gợi ý để bạn chọn từ nên ưu tiên.</p>
+
+    <h3 id="nguon-giay-phep">Cài đặt, nguồn và giấy phép</h3>
+    <p><span class="ui">Cài đặt</span> → <span class="ui">Từ điển</span> có hai công tắc nói ở trên và liên kết <span class="ui">Nguồn và giấy phép</span> (trang này cũng mở được bằng <kbd>Ctrl</kbd> <kbd>K</kbd>). Mục <span class="ui">Từ điển</span> của trang đó ghi từng nguồn dữ liệu (WordNet, CMUdict, Britfone, CEFR-J, Wiktionary, Datamuse…) cùng giấy phép của chúng.</p>
+
+    <h2 id="chep-chinh-ta">Nghe chép chính tả</h2>
+    <p>Nghe từng câu, gõ lại điều bạn nghe được; Nhịp so từng từ rồi cho bạn làm lại câu sai. Cách luyện này giúp tai quen với dòng âm liền, dạng yếu và nối âm của người bản ngữ.</p>
+
+    <h3 id="chep-cach-1">Cách 1: từ bài nghe của buổi học</h3>
+    <p>Dùng khi buổi học có bài nghe (Part 1–4) với tệp âm thanh và lời thoại. Mở buổi học → tab <span class="ui">Chép chính tả</span>. Mỗi bài nghe đủ điều kiện hiện một dòng dưới <span class="ui">Tạo bài chép từ bài nghe</span>: bấm <span class="ui">Tạo bài chép</span>. Nhịp tách lời thoại thành câu và đặt mốc thời gian cho từng câu.</p>
+    <ul>
+      <li>Mở bằng <code>Nhip.cmd</code>: mốc câu đặt theo khoảng lặng của tệp (tệp dưới 10 phút), thường khá sát.</li>
+      <li>Mở bằng <code>index.html</code>: mốc chỉ ước lượng theo độ dài chữ. Nghe thử vài câu; lệch thì chỉnh bằng <span class="ui">Đánh dấu câu</span> (xem phần Luyện một bài).</li>
+      <li>Trợ lý AI cũng soạn bài chép từ tài liệu lớp (nhãn <span class="ui">Tài liệu lớp</span>), kể cả bài giọng máy (Nhịp đọc câu bằng giọng của Windows, nhãn <span class="ui">Giọng máy</span>). Bài bạn tự tạo có nhãn <span class="ui">Bạn tạo</span>.</li>
+    </ul>
+
+    <h3 id="chep-cach-2">Cách 2: từ video hoặc âm thanh kèm phụ đề của bạn</h3>
+    <p>Bạn có một đoạn phỏng vấn, bài giảng, phim ngắn… và tệp phụ đề của nó? Mở trang <span class="ui">Chép chính tả</span> → <span class="ui">Tạo từ video và phụ đề</span> (hoặc nút cùng tên ở tab <span class="ui">Chép chính tả</span> của buổi học: buổi đó được chọn sẵn). Trang có bốn bước:</p>
+    <ol class="steps">
+      <li><strong>Video.</strong> Ở thẻ <span class="ui">Tệp trên máy</span>, kéo thả hoặc chọn tệp MP4, WebM, MKV, MOV, M4V (video) hoặc MP3, M4A, WAV, OGG, FLAC (chỉ có tiếng). Nhịp báo tệp <span class="ui">Phát được</span> hay không và gợi ý cách chuyển nếu cần.</li>
+      <li><strong>Phụ đề.</strong> Kéo thả tệp phụ đề, hoặc dán chữ vào ô <span class="ui">Hoặc dán phụ đề, lời thoại</span> rồi bấm <span class="ui">Dùng chữ đã dán</span>. Nhịp tự nhận định dạng và bảng mã, hiện 10 dòng đầu để bạn kiểm tra, rồi tách thành câu.</li>
+      <li><strong>Chọn đoạn.</strong> Phụ đề được chia thành các nhóm (mặc định khoảng 10 câu, kèm độ khó Dễ, Vừa hoặc Khó). Tick nhóm muốn chép. Bấm <span class="ui">Xem câu</span> để nghe thử từng câu (<span class="ui">Nghe</span>) và sửa chữ (<span class="ui">Sửa</span>; bản gốc vẫn được giữ). Phụ đề lệch so với tiếng thì dùng các nút <span class="ui">−0,5 s</span> đến <span class="ui">+0,5 s</span>.</li>
+      <li><strong>Tạo bài.</strong> Đặt tên, gắn vào một buổi học (tuỳ chọn), bấm <span class="ui">Tạo N bài chép</span> (N là số nhóm bạn đã chọn; mỗi nhóm thành một bài). Lúc này tệp mới được lưu.</li>
+    </ol>
+    <ul>
+      <li><strong>Phụ đề nhận được:</strong> SRT, VTT, ASS/SSA, TTML/DFXP, SBV, tệp của YouTube (json3, srv1, srv3), Whisper JSON, LRC, SAMI, MicroDVD (nhập thêm số khung hình/giây). Chữ thường không có mốc thời gian cũng dùng được: Nhịp chia theo độ dài chữ trên thời lượng tệp, kém chính xác hơn, rồi bạn chỉnh bằng <span class="ui">Đánh dấu câu</span>.</li>
+      <li><strong>Tuỳ chọn ở bước 2:</strong> ghép dòng thành câu hoàn chỉnh, bỏ thẻ âm thanh như [Music] và (laughs), tách theo lượt nói, bỏ câu dưới 3 từ, số câu mỗi bài (5 đến 20), phụ đề lệch bao nhiêu giây, bảng mã chữ. Thấy chữ lạ như <code>â€™</code> trong 10 dòng đầu thì đổi <span class="ui">Bảng mã chữ</span>.</li>
+      <li><strong>Nên dùng MP4 (video H.264, âm thanh AAC):</strong> loại này phát được trên mọi trình duyệt. Tệp khác không phát được thì xem mục <a href="#su-co">Khi có trục trặc</a>.</li>
+      <li><strong>Video không gửi đi đâu.</strong> Tệp chỉ nằm trên máy này: mở bằng <code>Nhip.cmd</code> thì lưu trong <code>du-lieu\tep</code>; mở bằng <code>index.html</code> thì lưu trong trình duyệt (tệp lớn hơn 300 MB Nhịp cảnh báo vì tốn dung lượng và có thể bị xoá khi máy thiếu chỗ). Nhịp không có nút tải video hay phụ đề từ mạng.</li>
+    </ul>
+
+    <h3 id="chep-cach-3">Cách 3: từ video YouTube (chỉ khi mở bằng Nhip.cmd)</h3>
+    <ol class="steps">
+      <li>Ở bước <span class="ui">Video</span>, chọn thẻ <span class="ui">Từ YouTube</span>, dán địa chỉ video (dạng <code>youtube.com/watch?v=…</code> hoặc <code>youtu.be/…</code>, hoặc mã video 11 ký tự) rồi bấm <span class="ui">Dùng video này</span>.</li>
+      <li>Lần đầu, Nhịp xin phép: "Trang này sẽ tải trình phát của YouTube; Google thấy địa chỉ IP của bạn." Đồng ý thì bấm <span class="ui">Đồng ý, tải trình phát</span>. Đổi ý lúc nào cũng được ở <span class="ui">Cài đặt</span> → <span class="ui">Chép chính tả</span> → <span class="ui">Cho phép nhúng YouTube</span>.</li>
+      <li>Lấy lời thoại: trên trang YouTube, mở phần mô tả của video và bấm <span class="ui">Hiện bản chép lời</span> (Show transcript). Bôi đen cả bảng (cả mốc giờ lẫn chữ), nhấn <kbd>Ctrl</kbd> <kbd>C</kbd>, rồi dán vào ô <span class="ui">Hoặc dán phụ đề, lời thoại</span> ở bước 2 và bấm <span class="ui">Dùng chữ đã dán</span>. Tiêu đề chương lẫn trong bảng thì xoá đi trước khi dán. Có tệp SRT hoặc VTT thì kéo thả vào ô trên.</li>
+      <li>Bước 3 và 4 làm như cách 2.</li>
+    </ol>
+    <ul>
+      <li>Nhịp chỉ lưu mã video và lời thoại bạn dán. Nhịp <strong>không tải</strong> video hay phụ đề từ YouTube.</li>
+      <li>Video luôn hiện hình (theo điều khoản của YouTube), nên không có nút <span class="ui">Ẩn hình</span>. Khung đang bật phụ đề (CC) của YouTube thì tắt đi để không lộ đáp án.</li>
+      <li>YouTube có các mức tốc độ riêng: 0,8× thành 0,75×, 0,6× thành 0,5×.</li>
+      <li>Bấm vào khung video thì phím bấm thuộc về YouTube: bấm lại vào ô gõ để dùng phím tắt của Nhịp.</li>
+      <li>Video bị chủ kênh cấm nhúng thì không chép được trong Nhịp (xem <a href="#su-co">Khi có trục trặc</a>).</li>
+    </ul>
+
+    <h3 id="chep-luyen">Luyện một bài</h3>
+    <p>Mở bài từ trang <span class="ui">Chép chính tả</span>, từ tab <span class="ui">Chép chính tả</span> của buổi học, hoặc từ khối <span class="ui">Chép chính tả hôm nay</span> ở trang chủ.</p>
+    <ol class="steps">
+      <li><strong>Chọn cách luyện</strong> ở màn bắt đầu. <span class="ui">Gõ hết</span>: gõ cả câu. <span class="ui">Chữ cái đầu</span>: chỉ gõ chữ cái đầu của mỗi từ. <span class="ui">Điền khuyết 25%</span> hoặc <span class="ui">Điền khuyết 50%</span>: câu hiện với một phần từ bị che, bạn chỉ gõ các từ bị che. Chọn thêm tốc độ nghe (0,6× đến 1,2×) và có cho phép gợi ý không. Nhịp nhớ lựa chọn cho lần sau.</li>
+      <li>Bấm <span class="ui">Bắt đầu</span> (hoặc <span class="ui">Tiếp tục từ câu …</span>; muốn bắt đầu giữa bài thì bấm một số trong khung <span class="ui">Các câu</span>). Mỗi câu Nhịp tự phát một lần; nghe lại bằng <kbd>Tab</kbd>. Gõ điều bạn nghe được rồi nhấn <kbd>Enter</kbd> (<span class="ui">Kiểm tra</span>).</li>
+      <li>Kết quả tô màu từng từ: <strong>đúng</strong>, <strong>sai</strong> (kèm chữ bạn đã gõ), <strong>thiếu</strong>, <strong>thừa</strong>, <strong>lỗi chính tả</strong> (gần đúng, tính nửa điểm). Nhịp chấm mềm: không phân biệt chữ hoa, bỏ dấu câu, "don't" và "do not" như nhau, số viết bằng chữ hay bằng chữ số như nhau, chính tả Anh và Mỹ như nhau. Nhấn <kbd>Enter</kbd> lần nữa để sang câu tiếp.</li>
+    </ol>
+    <ul>
+      <li><strong>Câu đạt</strong> là câu đúng từ 95% số từ. Câu chưa đạt quay lại sau 3 đến 5 câu khác trong cùng lượt (nhãn <span class="ui">Học lại</span>), tối đa 4 lần.</li>
+      <li><strong>Lịch ôn:</strong> câu có điểm cao nhất dưới 80% hiện lại hôm sau; từ 80% đến dưới 95% thì sau 3 ngày. Câu đến lượt hiện ở khối <span class="ui">Chép chính tả hôm nay</span> (trang chủ) và ở nút <span class="ui">Ôn N câu đến hạn</span> của bài.</li>
+      <li><strong>Nghe:</strong> <span class="ui">Nghe lại</span> (<kbd>Tab</kbd>); <span class="ui">Chậm 0,8×</span> (<kbd>Shift</kbd> <kbd>Tab</kbd>), bấm lần nữa thì 0,6×; <span class="ui">Lùi 2 giây</span> (<kbd>Ctrl</kbd> <kbd>←</kbd>). Nghe chậm cũng tính là một lần gợi ý.</li>
+      <li><strong>Gợi ý</strong> (<kbd>F1</kbd>): bấm từng nấc để biết số từ, rồi chữ cái đầu của từng từ, rồi nghe chậm 0,6×, cuối cùng là đáp án. <span class="ui">Hiện đáp án</span> (<kbd>Ctrl</kbd> <kbd>→</kbd>) cho xem ngay: câu đó tính 0 điểm và quay lại sau vài câu. Cuối lượt, Nhịp đếm riêng số câu bạn tự chép đúng, số câu có gợi ý và số câu đã xem đáp án.</li>
+      <li><strong>Bài có video:</strong> hình ẩn sẵn vì hình có thể mang phụ đề lộ đáp án; bấm <span class="ui">Hiện hình</span> nếu muốn xem. Sau khi kiểm tra một câu có nút <span class="ui">Nghe lại, hiện phụ đề</span>.</li>
+      <li><strong>Cuối lượt:</strong> <span class="ui">Làm lại N câu sai</span>; <span class="ui">Ghi vào sổ lỗi sai</span> (mỗi câu sai thành một lỗi loại "Nghe nhầm" trong bài "Chép chính tả: tên bài"); <span class="ui">Đọc theo</span> (nghe câu, ghi âm giọng mình, nghe lại để so; bản ghi chỉ nằm trong trang, không lưu). Mục <span class="ui">Từ nghe sai nhiều nhất</span>: bấm một từ để thêm vào sổ từ vựng kèm câu ví dụ.</li>
+      <li><strong>Xoá bài:</strong> nút <span class="ui">Xoá bài</span> ở màn bắt đầu xoá cả tiến độ, và dọn luôn tệp video hoặc âm thanh khi không còn bài nào dùng. Bài của tài liệu lớp xoá rồi không bị thêm lại; muốn lấy lại: <span class="ui">Cài đặt</span> → <span class="ui">Nội dung lớp</span>.</li>
+    </ul>
+
+    <h3 id="chep-moc">Câu nghe bị cắt hoặc lệch? Chỉnh mốc, sửa lời thoại</h3>
+    <ul>
+      <li><strong>Một câu lệch:</strong> khi đang chép, mở <span class="ui">Chỉnh mốc câu này</span> và nhích đầu hoặc cuối câu 0,2 giây rồi nghe lại.</li>
+      <li><strong>Cả bài lệch:</strong> ở màn bắt đầu, mở <span class="ui">Câu nghe bị cắt hoặc lệch so với tiếng?</span> rồi bấm <span class="ui">−0,5 s</span>, <span class="ui">−0,1 s</span>, <span class="ui">+0,1 s</span> hoặc <span class="ui">+0,5 s</span> để dịch mọi mốc.</li>
+      <li><strong>Nhiều câu lệch:</strong> bấm <span class="ui">Đánh dấu câu</span> ở màn bắt đầu, rồi <span class="ui">Phát từ đầu</span>. Nghe cả bài và nhấn <kbd>Space</kbd> đúng lúc mỗi câu <strong>bắt đầu</strong>; nhấn nhầm thì <kbd>Backspace</kbd>; <kbd>←</kbd> và <kbd>→</kbd> lùi hoặc tới 5 giây; ở câu cuối, nhấn <kbd>Space</kbd> thêm một lần khi câu kết thúc. Xong bấm <span class="ui">Lưu mốc</span> (khoảng một phút cho bài 10 câu).</li>
+      <li><strong>Lời thoại sai</strong> (phụ đề tự động hay bị rút gọn): ở màn <span class="ui">Đánh dấu câu</span>, bấm <span class="ui">Sửa lời thoại</span> cạnh câu rồi <span class="ui">Lưu lời thoại</span>. <span class="ui">Dùng lại bản gốc</span> hoàn tác.</li>
+      <li>Mốc và chữ bạn sửa chỉ là của riêng bạn; lời thoại gốc và mốc gốc không đổi. <span class="ui">Bỏ mốc đã sửa</span> đưa về mốc gốc.</li>
+    </ul>
+
+    <h3 id="chep-tro-ly">Nhờ trợ lý làm giàu bài (chỉ khi mở bằng Nhip.cmd)</h3>
+    <p>Ở bước 4 của trang tạo bài có mục <span class="ui">Nhờ trợ lý làm giàu</span>: trợ lý AI thêm tóm tắt, câu trọng tâm, chú giải và từ vựng lấy từ chính phụ đề.</p>
+    <ol class="steps">
+      <li>Bấm <span class="ui">Gửi video, phụ đề cho trợ lý</span> (bài YouTube: <span class="ui">Gửi mã video, lời thoại cho trợ lý</span>). Nhịp chép video, phụ đề gốc và các câu đã tách vào <code>content/_inbox/&lt;ngày&gt;/</code> trên máy này. Không có gì được gửi lên mạng.</li>
+      <li>Bấm <span class="ui">Sao chép lời nhắn</span>, mở trợ lý AI trong thư mục Nhịp và dán lời nhắn. Claude Code: gõ <code>/them-bai-hoc</code> là đủ.</li>
+      <li>Trợ lý tạo bài trong buổi học, nên <strong>đừng bấm</strong> <span class="ui">Tạo N bài chép</span> nữa (sẽ bị trùng). Trợ lý không sửa lời thoại và không đổi mốc.</li>
+    </ol>
+    <p>Mở bằng <code>index.html</code> thì chép tay video và phụ đề vào <code>content/_inbox/</code>, rồi nhờ trợ lý như ở mục <a href="#nho-ai">Gửi tài liệu, nhờ AI</a>.</p>
+
+    <h2 id="lam-bai">Làm bài trong ứng dụng</h2>
+    <ol class="steps">
+      <li>Trước khi làm, đoán mình đúng bao nhiêu % (không bắt buộc). So với kết quả thật giúp bạn tự đánh giá sát hơn.</li>
+      <li>Chọn đáp án bằng chuột hoặc phím <kbd>A</kbd>–<kbd>D</kbd> (<kbd>1</kbd>–<kbd>4</kbd>). Nếu chắc chắn, bật <span class="ui">Mình chắc chắn</span> (<kbd>S</kbd>).</li>
+      <li><kbd>Enter</kbd> để kiểm tra: ứng dụng báo đúng sai và giải thích ngay. <kbd>Enter</kbd> lần nữa để sang câu tiếp.</li>
+    </ol>
+    <ul>
+      <li>Câu sai tự vào <span class="ui">Lỗi sai</span>. Câu sai mà bạn đã rất chắc chắn được gắn cờ, vì sửa những lỗi này mang lại nhiều nhất.</li>
+      <li>Làm xong, bấm <span class="ui">Chỉ làm lại … câu sai</span> để luyện riêng những câu đó.</li>
+      <li>Nhãn <span class="ui">Đáp án do trợ lý đề xuất</span> nghĩa là đáp án do AI giải, chưa phải đáp án của giáo viên. Hãy đối chiếu khi chữa bài.</li>
+      <li>Câu chưa có đáp án vẫn làm được nhưng không được chấm. Khi có đáp án (xem <a href="#nho-ai">Nhờ AI</a>), mở lại bài và bấm <span class="ui">Chấm lại theo đáp án mới</span>: lần làm cũ được chấm lại và sổ lỗi sai được cập nhật.</li>
+      <li>Đề thi thử nên làm trong phòng thi (có băng nghe, đồng hồ đếm ngược như thi thật): xem mục <a href="#phong-thi">Phòng thi, đề thi thử</a>.</li>
+    </ul>
+
+    <h2 id="phong-thi">Phòng thi và đề thi thử</h2>
+    <p>Phòng thi mô phỏng bài thi TOEIC trên máy tính: băng nghe chạy theo thứ tự, phần đọc có đồng hồ đếm ngược, nộp bài xong có kết quả chi tiết. Dùng cho đề thi thử 200 câu, mini test (100 câu) và cả bài Listening hay Reading có câu hỏi trong ứng dụng. Khi đang thi, Nhịp ẩn thanh điều hướng để bạn tập trung.</p>
+
+    <h3 id="vao-phong-thi">Vào phòng thi</h3>
+    <p>Bấm <span class="ui">Vào phòng thi</span> ở trang <span class="ui">Bài tập</span> (mỗi dòng bài), ở tab <span class="ui">Bài tập</span> của buổi học, hoặc ở trang chủ khi bài đến hạn là một đề thi thử. Với đề thi thử, đây là nút chính; nút <span class="ui">Làm</span> bên cạnh vẫn cho làm từng câu và xem giải thích ngay.</p>
+    <p>Màn giới thiệu cho biết số câu, thời gian và cách băng nghe phát. Ở đó bạn chọn chế độ, tuỳ ý ghi dự đoán điểm (10–990; đề chỉ có một phần thì dự đoán số % đúng) rồi bấm <span class="ui">Vào phòng thi</span>. So dự đoán với kết quả giúp bạn tự đánh giá sát hơn.</p>
+
+    <h3 id="thi-that-luyen">Thi thật và Luyện</h3>
+    <div class="table-scroll">
+      <table class="t-wrap">
+        <thead><tr><th></th><th>Thi thật</th><th>Luyện</th></tr></thead>
+        <tbody>
+          <tr><td>Băng nghe</td><td>Phát một lần, không dừng, không tua, không quay lại câu nghe.</td><td>Được <span class="ui">Dừng</span>, <span class="ui">Nghe lại</span> (nghe lại màn đang hiện), <span class="ui">Lùi 5 giây</span> (ba nút trên thanh trên cùng, cạnh Volume) và quay lại câu trước. Bấm <span class="ui">Next</span>, <span class="ui">Back</span>, số câu hay <span class="ui">Tiếp tục</span> sau màn đáp án thì băng tới đúng chỗ của màn đó; đang dừng thì băng chỉ đặt sẵn chỗ, bấm <span class="ui">Phát tiếp</span> để nghe.</td></tr>
+          <tr><td>Phần Reading</td><td>Đếm ngược (75 phút cho đề đủ, 35 phút cho mini test mẫu; màn giới thiệu ghi số phút của đề). Hết giờ, bài tự nộp.</td><td>Đếm ngược, hoặc tick <span class="ui">Luyện không giới hạn thời gian</span>. Hết giờ vẫn làm tiếp được, bạn tự nộp.</td></tr>
+          <tr><td>Đáp án</td><td>Chỉ xem sau khi nộp bài.</td><td>Sau mỗi Part có màn <span class="ui">Đáp án Part …</span> (xem một lần; câu của Part đó bị khoá).</td></tr>
+          <tr><td>Chắc chắn</td><td>Không có.</td><td>Tick <span class="ui">Mình chắc chắn</span> (<kbd>S</kbd>) ở câu bạn chắc chắn; câu sai mà bạn rất chắc được gắn cờ trong Sổ lỗi sai.</td></tr>
+          <tr><td>Nộp bài</td><td>Ở phần Reading (đề chỉ có phần nghe: khi băng hết).</td><td>Lúc nào cũng được.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Chế độ mặc định khi vào phòng thi chọn ở <span class="ui">Cài đặt</span> → <span class="ui">Thi thử</span>: tick <span class="ui">Vào phòng thi ở chế độ Thi thật</span> (bỏ tick thì mặc định là Luyện). Ở màn giới thiệu của từng đề bạn vẫn đổi được.</p>
+
+    <h3 id="phieu-tra-loi">Phiếu trả lời với đề in (PDF, ảnh)</h3>
+    <p>Đề có tệp PDF hoặc ảnh đề in (hoặc bạn cầm sách, đề không có chữ trong ứng dụng) thì màn thi hiện theo kiểu phiếu trả lời: <strong>đề in ở bên trái</strong> (PDF có ô <span class="ui">Trang</span> kèm nút <span class="ui">Mở trang</span>, và <span class="ui">Mở đề ở thẻ mới</span>), <strong>phiếu tô đáp án ở bên phải</strong>: mỗi câu một hàng A B C D, bấm chuột hoặc nhấn <kbd>A</kbd>–<kbd>D</kbd>. Tô được mọi câu của phần đang thi, như phiếu giấy. Trên màn hẹp, phiếu thu thành ngăn kéo <span class="ui">Phiếu trả lời</span>.</p>
+    <p>Nếu đề có mốc thời gian của băng, câu băng đang đọc được tô nổi và phiếu tự cuộn theo. Đó chỉ là để nhìn: không đổi câu đang làm và không đổi luật Thi thật.</p>
+
+    <h3 id="trong-phong-thi">Trong phòng thi</h3>
+    <ul>
+      <li><strong>Mỗi Part bắt đầu bằng màn Directions</strong> (hướng dẫn bằng tiếng Anh, kèm tiếng Việt). Bấm <span class="ui">Next</span> hoặc <kbd>Enter</kbd> để vào câu hỏi. Băng đang đọc hướng dẫn thì câu hỏi tự hiện khi băng tới, hoặc bấm <span class="ui">Bỏ qua hướng dẫn</span>. Ở kiểu phiếu trả lời, hướng dẫn hiện gọn ở đầu trang (tiếng Anh kèm tiếng Việt).</li>
+      <li><strong>Listening:</strong> Part 1–2 chỉ hiện chữ A, B, C, D (lời đọc không in ra, như đề thật); Part 3–4 hiện ba câu một màn. Băng có mốc thời gian thì câu tự chuyển theo băng; không có mốc thì bạn bấm <span class="ui">Next</span>. Ở chế độ Luyện, khi bạn tự chuyển câu, băng đi theo bạn chứ không kéo bạn về câu cũ.</li>
+      <li><strong>Reading:</strong> Part 6–7 chia đôi màn, đoạn văn bên trái cuộn riêng. Bạn được <span class="ui">Back</span> và <span class="ui">Next</span>; không quay lại phần nghe.</li>
+      <li><strong>Mark item for review</strong> (góc dưới bên trái, phím <kbd>M</kbd>) đánh dấu câu cần xem lại; chỉ có ở Reading.</li>
+      <li><strong>Review</strong> (nút trên cùng, phím <kbd>R</kbd>) hiện lưới mọi câu Reading: dấu ✓ là <em>đã trả lời</em> (không phải đúng), cờ là câu đã đánh dấu. Bấm số câu để quay lại câu đó. Bấm <span class="ui">Next</span> ở câu đọc cuối thì Nhịp tự mở Review. <kbd>Esc</kbd> hoặc <span class="ui">Quay lại câu đang làm</span> để rời Review.</li>
+      <li><strong>Đồng hồ đếm ngược</strong> nằm ở góc trên bên phải (Reading); từ khi còn 5 phút, số đổi màu để nhắc. Nút <span class="ui">Ẩn giờ</span> cất đồng hồ đi nếu nó làm bạn căng thẳng.</li>
+      <li><strong>Nộp bài:</strong> <span class="ui">Finish test</span> mở hộp <span class="ui">Nộp bài?</span> cho biết còn bao nhiêu câu chưa trả lời và còn bao nhiêu thời gian. <kbd>Enter</kbd> để nộp, <kbd>Esc</kbd> để quay lại. Câu bỏ trống tính là sai. Thi thật hết giờ thì bài tự nộp (Nhịp báo "Hết giờ: bài đã được nộp tự động").</li>
+      <li><strong>Thoát giữa chừng:</strong> bấm <span class="ui">Thoát</span> hoặc đóng trang thì lần thi được giữ. Mở lại bài, bạn thấy <span class="ui">Bạn đang thi dở</span> với ba nút <span class="ui">Tiếp tục</span>, <span class="ui">Nộp bài với các câu đã làm</span> và <span class="ui">Huỷ lần thi này</span>. Băng nghe phát tiếp từ chỗ đã dừng (trình duyệt có thể đòi bạn bấm <span class="ui">Bấm để phát tiếp phần nghe</span>). Đồng hồ Reading vẫn chạy khi bạn vắng mặt; Thi thật mà hết giờ lúc bạn vắng thì tự nộp khi bạn quay lại.</li>
+    </ul>
+
+    <h3 id="diem-uoc-tinh">Điểm quy đổi chỉ là ước tính</h3>
+    <p>ETS không công bố bảng đổi từ số câu đúng sang điểm cho từng đề. Nhịp dùng một bảng công khai do cộng đồng tổng hợp (<span class="ui">Bảng pltmax/cte (ước tính)</span>), nên điểm Listening, Reading (5–495 mỗi phần) và tổng chỉ để so các lần làm của chính bạn, không phải điểm thi thật. Đề ngắn hơn 100 câu mỗi phần (như mini test) được quy theo tỉ lệ ra thang 100 câu, kém chính xác hơn, và Nhịp ghi chú rõ. Đề chỉ có một phần thì không có điểm quy đổi, chỉ có số câu đúng.</p>
+    <p>Không muốn xem điểm quy đổi: <span class="ui">Cài đặt</span> → <span class="ui">Thi thử</span> → bỏ tick <span class="ui">Hiện điểm quy đổi ước tính</span>. Khi tắt, Nhịp chỉ hiện số câu đúng và không ghi điểm ước tính vào biểu đồ <span class="ui">Tiến độ</span>.</p>
+
+    <h3 id="man-ket-qua">Màn kết quả</h3>
+    <ul>
+      <li>Đầu trang: điểm ước tính (Listening, Reading, tổng), số câu đúng, số phút, dự đoán của bạn so với thực tế. Các nút <span class="ui">Xem lại từng câu</span>, <span class="ui">Sổ lỗi sai</span>, <span class="ui">Thi lại</span>.</li>
+      <li><span class="ui">Đúng theo Part</span> và <span class="ui">Ghi lỗi sai theo Part</span>: câu sai và câu bỏ trống tự vào Sổ lỗi sai, chia theo Part (câu đọc bỏ trống ghi là "Thiếu thời gian").</li>
+      <li><span class="ui">Thời gian</span>: thời gian phần đọc so với giới hạn, "câu trả lời phút cuối" (câu bạn chọn hoặc đổi trong 2 phút cuối), số câu bỏ trống, và bảng theo Part (trung bình mỗi câu, câu lâu nhất, phần trăm thời gian). Đây là số gần đúng vì Nhịp chỉ lưu lúc bạn chọn đáp án lần cuối của mỗi câu.</li>
+      <li><span class="ui">So với lần trước</span>: số câu đúng, điểm và từng Part so với lần làm trước của cùng đề.</li>
+      <li><span class="ui">Điểm thi thử theo thời gian</span>: biểu đồ Listening và Reading qua các lần thi thử của bạn, kèm chênh lệch so với lần gần nhất.</li>
+      <li><span class="ui">Xem lại từng câu</span>: lọc <span class="ui">Tất cả</span>, <span class="ui">Sai</span>, <span class="ui">Bỏ trống</span> hay <span class="ui">Đã đánh dấu</span>; mỗi câu có đáp án, giải thích, lời thoại và nút <span class="ui">Nghe lại</span> đoạn băng.</li>
+    </ul>
+
+    <h3 id="tao-de-thi-thu">Tạo đề thi thử (chỉ khi mở bằng Nhip.cmd)</h3>
+    <p>Có đề TOEIC đầy đủ (tệp nghe, PDF, khoá đáp án)? Tự dựng để làm trong phòng thi: trang <span class="ui">Bài tập</span> → <span class="ui">Tạo đề thi thử</span> (hoặc <kbd>Ctrl</kbd> <kbd>K</kbd> → <span class="ui">Tạo đề thi thử</span>). Mở bằng <code>index.html</code> thì trang này chỉ hướng dẫn dòng lệnh. Trang có bốn bước:</p>
+    <ol class="steps">
+      <li><strong>Thông tin:</strong> tên đề, ngày làm đề, nguồn (tuỳ chọn) và phần thi (<span class="ui">Cả đề</span>, <span class="ui">Chỉ Listening</span>, <span class="ui">Chỉ Reading</span> hoặc <span class="ui">Mini test</span>; đề có cấu trúc riêng thì dùng mục <span class="ui">Cấu trúc riêng</span>, xem <a href="#mini-test">Mini test và đề có cấu trúc riêng</a>). Đề nằm trong buổi học của ngày đó; ngày đó đã có buổi thì ở bước cuối bạn chọn thêm đề vào buổi ấy.</li>
+      <li><strong>Chọn tệp:</strong> kéo thả tệp nghe (MP3…), PDF đề in, ảnh, hoặc bảng đề tự soạn (xem <a href="#bang-de">Tự soạn đề bằng bảng tính</a>). Danh sách tệp ngay dưới ô kéo thả ghi Nhịp hiểu từng tệp là gì; tên lạ thì đổi tên tệp theo bảng đặt tên ở dưới. Mọi tệp đều không bắt buộc: chưa có tệp nghe thì bạn nghe băng riêng và bấm <span class="ui">Next</span> trong phòng thi.</li>
+      <li><strong>Đáp án:</strong> dán khoá đáp án (<code>101 A</code>, <code>1B 2C</code> hoặc <code>1-6: CBADAC</code>) hoặc chọn tệp <code>.txt</code>, rồi bấm <span class="ui">Kiểm tra khoá</span> để xem lưới đáp án theo Part. Chưa có khoá thì để trống: câu chưa có đáp án không được chấm (không bị đoán), điền sau khi có khoá.</li>
+      <li><strong>Tạo đề:</strong> bấm <span class="ui">Tạo đề thi thử</span>, rồi <span class="ui">Vào phòng thi</span>.</li>
+    </ol>
+    <p>Nhịp xếp tệp nghe theo <strong>tên tệp</strong>, không đoán. Không phân biệt chữ hoa, dấu, gạch dưới và dấu cách.</p>
+    <div class="table-scroll">
+      <table class="t-wrap">
+        <thead><tr><th>Đặt tên như</th><th>Nhịp hiểu là</th></tr></thead>
+        <tbody>
+          <tr><td>Một tệp duy nhất, tên tuỳ ý: <code>de-1.mp3</code></td><td>Cả phần Listening, phát liền một mạch.</td></tr>
+          <tr><td><code>part1.mp3</code>, <code>part2.mp3</code>, <code>part3.mp3</code>, <code>part4.mp3</code> (cũng nhận <code>Part_2</code>, <code>p3</code>, <code>LC-Part-4</code>)</td><td>Băng theo Part, phát nối tiếp. Mỗi Part một tệp; được bỏ bớt Part.</td></tr>
+          <tr><td><code>q7.mp3</code> (cũng nhận <code>07.mp3</code>, <code>p2-07.mp3</code>)</td><td>Tệp của một câu (câu 1–100). Phát lần lượt, nghỉ 5 giây sau mỗi câu Part 1–2 và 8 giây sau mỗi câu hỏi Part 3–4, như băng thật.</td></tr>
+          <tr><td><code>p3-32-34.mp3</code> (cũng nhận <code>32-34.mp3</code>, <code>71-73.mp3</code>)</td><td>Tệp của cả đoạn hội thoại hoặc bài nói (các câu 32 đến 34).</td></tr>
+          <tr><td><code>directions1.mp3</code>, <code>huong-dan-part-2.mp3</code></td><td>Băng hướng dẫn của Part, phát trước câu đầu của Part đó (dùng kèm tệp theo câu hoặc đoạn).</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul>
+      <li>Không trộn băng theo Part (<code>part1.mp3</code>…) với tệp theo câu hoặc đoạn trong cùng một đề.</li>
+      <li>Tên không nhận ra, như <code>track-02.mp3</code> (số thứ tự của đĩa chưa chắc là số câu), bị báo ngay ở bước 2: đổi tên rồi thêm lại.</li>
+      <li>Ảnh: <code>1.jpg</code>, <code>q3.png</code> là ảnh của một câu; <code>p3-32-34.png</code> là ảnh của một đoạn; một ảnh duy nhất không có số, khi chưa có PDF, là ảnh trang đề in.</li>
+      <li>Tệp được chép vào tài liệu của buổi học trên máy này; không gửi lên mạng. Có PDF thì đề in hiện bên trái phòng thi; không có thì bạn cầm sách và chỉ dùng phiếu trả lời.</li>
+    </ul>
+
+    <h3 id="bang-de">Tự soạn đề bằng bảng tính (nhập bảng đề)</h3>
+    <p>Muốn có chữ đề, lựa chọn và đáp án ngay trong ứng dụng mà không cần PDF? Soạn đề bằng Excel hoặc Google Sheets rồi thả vào bước <span class="ui">Chọn tệp</span> của trang <span class="ui">Tạo đề thi thử</span> (tệp <code>.xlsx</code> hoặc <code>.csv</code>). Bảng mẫu tải ngay ở bước đó, mục <span class="ui">Tự soạn đề bằng bảng tính</span>: <a href="docs/mau/de-thi.xlsx" download>de-thi.xlsx</a>, <a href="docs/mau/de-thi.csv" download>de-thi.csv</a> (cũng nằm trong thư mục Nhịp, mục <code>docs/mau</code>).</p>
+    <ul>
+      <li><strong>Mỗi hàng một câu.</strong> Cột <code>no</code> (số câu của đề gốc, 1–200) là bắt buộc. Các cột khác tuỳ ý: <code>part</code> (1–7; bỏ trống thì Nhịp suy từ số câu), <code>answer</code> (A–D), <code>prompt</code> (câu hỏi), <code>A</code> đến <code>D</code> (lựa chọn), <code>explain</code> (giải thích), <code>transcript</code> (lời thoại, hiện sau khi chấm), <code>passage</code> (đoạn văn Part 6–7; các hàng cùng chữ dùng chung một đoạn), <code>start</code> (giây băng bắt đầu câu, khi dùng một tệp nghe liền).</li>
+      <li><strong>Ô trống nghĩa là chưa có.</strong> Câu không có <code>answer</code> thì không được chấm; Nhịp không đoán đáp án.</li>
+      <li>Cũng nhận tệp <strong>Aiken</strong> (<code>101. Đề</code>, <code>A. …</code>, <code>ANSWER: C</code>) và <strong>GIFT</strong> (<code>::101:: Đề { =đúng ~sai ~sai ~sai }</code>) xuất từ Moodle, đuôi <code>.txt</code>.</li>
+      <li><strong>Đọc thử ngay.</strong> Thả bảng xong, Nhịp báo "Đọc được N câu", hoặc liệt kê từng hàng lỗi (số câu sai, đáp án không phải A–D, thiếu lựa chọn…). Có lỗi thì không tạo gì: sửa tệp rồi thả lại (bấm <span class="ui">Bỏ</span> ở bảng cũ).</li>
+      <li><strong>Bảng quyết định số câu và Part</strong>, nên <span class="ui">Phần thi</span> và dải câu ở bước 1 không dùng. Tệp nghe, PDF đề in, ảnh và khoá đáp án vẫn thả như thường (khoá dán vào mà khác cột <code>answer</code> thì Nhịp báo lỗi, không ghi gì).</li>
+      <li>Câu không có chữ, âm thanh hay ảnh mà đề không có PDF thì Nhịp không tạo (đề sẽ không nạp được): thêm PDF đề in hoặc tệp nghe, hoặc điền cột <code>prompt</code> và <code>A</code> đến <code>D</code>.</li>
+      <li>Cột <code>audio</code>, <code>image</code> của bảng (tệp riêng cho từng câu) chỉ dùng được khi nhờ trợ lý hoặc chạy lệnh <code>mock import</code>.</li>
+    </ul>
+
+    <h3 id="mini-test">Mini test và đề có cấu trúc riêng</h3>
+    <p>Trung tâm của bạn cho làm mini test (ví dụ 100 câu trong khoảng 60 phút) chứ không phải đề 200 câu? Ở bước 1 của <span class="ui">Tạo đề thi thử</span>, chọn <span class="ui">Mini test (100 câu, khoảng 60 phút)</span>. Đây là <strong>mẫu mặc định</strong>: Listening 50 câu (Part 1 câu 1–4, Part 2 câu 7–19, Part 3 câu 32–49, Part 4 câu 71–85) và Reading 50 câu (Part 5 câu 101–115, Part 6 câu 131–138, Part 7 câu 147–173), phần Reading 35 phút.</p>
+    <p>Đề của bạn có số câu khác? Mở mục <span class="ui">Cấu trúc riêng</span> ngay dưới ô chọn phần thi:</p>
+    <ul>
+      <li><strong>Dải câu:</strong> ghi đúng những câu có trong đề, ví dụ <code>1-4,7-19,32-49,71-85,101-115,131-138,147-173</code> (ngăn các dải bằng dấu phẩy). Dưới ô nhập, Nhịp đếm giúp: bao nhiêu câu nghe, bao nhiêu câu đọc, mỗi Part mấy câu. Ô này thay cho lựa chọn <span class="ui">Phần thi</span> bên trên.</li>
+      <li><strong>Số phút phần Reading:</strong> bỏ trống thì Nhịp lấy 75 phút cho 100 câu đọc (mini test: 35 phút; đề có ít câu đọc hơn 100: theo tỉ lệ). Điền số khác nếu đề của bạn quy định khác.</li>
+    </ul>
+    <p><strong>Lưu ý quan trọng:</strong> số câu là <strong>số của đề gốc 200 câu</strong> (Part 1: câu 1–6, Part 2: 7–31, Part 3: 32–70, Part 4: 71–100, Part 5: 101–130, Part 6: 131–146, Part 7: 147–200), vì Nhịp suy Part từ số câu. Nếu đề của trung tâm đánh số lại từ 1 (câu 1 đến câu 100), Nhịp không đoán được câu nào thuộc Part nào: hãy ghi theo số câu của đề gốc, hoặc nhờ trợ lý nhập bảng đề có cột <code>part</code> (xem <a href="#de-tu-pdf">Nhờ trợ lý dựng đề từ PDF</a>).</p>
+    <ul>
+      <li><strong>Khoá đáp án:</strong> ghi theo số câu của đề gốc (<code>101 C</code>) thì điền đúng câu. Khoá đánh số 1, 2, 3… theo thứ tự câu trong đề thì Nhịp không đoán (báo "không đoán được khoá"): để trống ô khoá ở bước 3, tạo đề xong thì nhờ trợ lý điền khoá theo thứ tự câu.</li>
+      <li><strong>Trong phòng thi:</strong> phiếu trả lời, màn Review và đồng hồ đếm ngược làm việc như đề 200 câu, theo đúng số câu và số phút của đề. Điểm quy đổi được quy theo tỉ lệ và có ghi chú.</li>
+    </ul>
+
+    <h3 id="de-tu-pdf">Nhờ trợ lý dựng đề từ PDF</h3>
+    <p>Muốn có cả chữ đề trong ứng dụng (làm từng câu, có giải thích ngay), hoặc đề của bạn là tệp DOCX hay bảng tính? Gửi tệp ở trang <span class="ui">Gửi tài liệu</span> rồi nhắn trợ lý:</p>
+    <p class="say">Dựng đề thi thử từ các tệp mới trong hộp thư, đề làm ngày 12/10.</p>
+    <p>Trợ lý dựng khung 200 câu, gắn PDF làm đề in và điền chữ đề từ PDF có chữ. PDF scan hay ảnh thì phải chép nguyên văn từng câu, mất nhiều công, nên chỉ làm khi bạn cần. Đáp án chỉ lấy từ khoá bạn đưa; câu chưa có khoá thì để trống, trợ lý không đoán. Phòng thi dùng được ngay với PDF làm đề in, nên bạn không cần chữ đề nếu chỉ muốn tô phiếu.</p>
+
+    <h2 id="loi-sai">Sổ lỗi sai và tiến độ</h2>
+    <p>Mỗi lỗi có đáp án bạn chọn, đáp án đúng và giải thích của đề. Bấm <span class="ui">Viết lý do</span> để tự giải thích vì sao sai bằng lời của mình; việc này giúp nhớ lâu hơn đọc lời giải. Lọc theo loại lỗi (từ vựng, ngữ pháp, nghe nhầm, mắc bẫy…) để thấy mình hay sai ở đâu. Làm lại đúng thì bấm <span class="ui">Đã làm lại đúng</span>; bấm <span class="ui">Tạo thẻ ôn</span> để lỗi thành một thẻ trong lịch ôn. Sổ hiện 30 lỗi mỗi lần, lỗi "rất chắc mà vẫn sai" lên đầu; bấm <span class="ui">Xem thêm</span> để xem tiếp. Lỗi vào sổ từ ba nơi: làm bài trong ứng dụng, phòng thi (câu sai và câu bỏ trống, chia theo Part) và chép chính tả (nút <span class="ui">Ghi vào sổ lỗi sai</span>, loại "Nghe nhầm").</p>
+    <p>Muốn luyện riêng những lỗi hay gặp: mở bằng <code>Nhip.cmd</code> rồi nhắn trợ lý "Soạn bài luyện từ lỗi sai của mình". Trợ lý đọc bản tổng hợp lỗi sai và từ hay quên (chỉ đọc), soạn câu mới vào buổi gần nhất trong bài "Luyện thêm từ lỗi sai (trợ lý soạn)", đáp án gắn nhãn trợ lý.</p>
+    <p><span class="ui">Tiến độ</span> hiện điểm thi thử (ghi bằng <span class="ui">+</span> → <span class="ui">Điểm thi thử</span>, hoặc điểm ước tính tự ghi khi bạn nộp đề trong phòng thi), độ chính xác theo từng Part, tỉ lệ nhớ đúng khi ôn và những ngày có học.</p>
+
+    <h2 id="nho-ai">Gửi tài liệu, nhờ AI thêm bài học</h2>
+    <p>Thư mục dự án có sẵn hướng dẫn và máy chủ MCP <code>nhip</code> cho trợ lý AI (Claude Code, Claude Desktop, Codex, Cursor, VS Code). Bạn chỉ cần đưa tài liệu và nói muốn đưa vào buổi nào.</p>
+    <ol class="steps">
+      <li><strong>Đưa tài liệu:</strong> mở bằng <code>Nhip.cmd</code> thì vào trang <span class="ui">Gửi tài liệu</span>, chọn ngày buổi học, ghi chú (vd. "đáp án cô gửi sau"), kéo thả tệp; trang có sẵn lời nhắn để sao chép cho trợ lý. Hoặc tự bỏ tệp (DOCX, PDF, Excel, PowerPoint, ảnh chụp đề, âm thanh) vào thư mục <code>content/_inbox/</code>, hoặc dán nội dung thẳng vào khung chat. Tên tệp có ngày (vd. <code>BTVN buổi 10 - 01-10.docx</code>) giúp agent chọn đúng buổi.</li>
+      <li><strong>Nhắn cho agent:</strong> mở Claude Code trong thư mục dự án, gõ <code>/them-bai-hoc</code> hoặc nói tự nhiên. Ví dụ:
+        <p class="say">Thêm BTVN buổi 10 trong inbox vào buổi 01/10 để mình làm trong app.</p>
+        <p class="say">Đây là ghi chép buổi hôm qua, thêm giúp mình: …</p>
+        <p class="say">Cô vừa gửi đáp án bài đại từ buổi 29/09: 101 C, 102 A, 103 D…</p>
+      </li>
+      <li><strong>Đọc báo cáo:</strong> agent cho biết đã thêm gì vào buổi nào, và mục <span class="ui">Cần bạn xử lý</span>: câu chưa có đáp án, chỗ đọc không rõ, đáp án do trợ lý đề xuất.</li>
+      <li><strong>Xem trong ứng dụng:</strong> mở bằng <code>Nhip.cmd</code> thì Nhịp tự nạp bài mới; mở bằng <code>index.html</code> thì tải lại trang (<kbd>F5</kbd>). Ứng dụng hiện thông báo "Nội dung lớp: …". Chỗ trợ lý đọc chưa chắc hiện ở trang chủ ("… chỗ trợ lý chưa chắc cần bạn đối chiếu") và đầu trang buổi học.</li>
+    </ol>
+    <div class="note">
+      <p><strong>Agent sẽ hỏi bạn</strong> khi không chắc ngày (vd. "buổi tới"), khi đáp án mới khác đáp án đang có, trước khi thay bài học đã có, và trước khi xoá tệp trong <code>_inbox/</code>.</p>
+      <p style="margin:0"><strong>Agent không bao giờ</strong> tự đặt đáp án thay giáo viên. Không có đáp án thì câu để trống; chỉ khi bạn nhờ "giải giúp", đáp án mới được điền và gắn nhãn "Đáp án do trợ lý đề xuất".</p>
+    </div>
+    <p>Video và phụ đề để chép chính tả: gửi bằng nút ở trang tạo bài chép (xem <a href="#chep-tro-ly">Nhờ trợ lý làm giàu bài</a>). Đề thi thử từ PDF: xem <a href="#de-tu-pdf">Nhờ trợ lý dựng đề từ PDF</a>.</p>
+    <p>Agent chỉ thêm nội dung lớp (bài học, từ, bài tập, đáp án). Agent không ghi đè ghi chú, kết quả và tiến độ ôn của bạn. Khi bạn nhờ "soạn bài luyện từ lỗi sai" (và mở bằng <code>Nhip.cmd</code>), trợ lý đọc bản tổng hợp lỗi sai, từ hay quên và kết quả chép chính tả (số bài, câu đến hạn chép lại, điểm gần đây, vài câu chép khó nhất) qua công cụ chỉ đọc <code>nhip_learner_insights</code>; ngoài ra nó không đọc dữ liệu học. Bài tập hay từ bạn đã xoá trong ứng dụng sẽ không bị thêm lại; muốn lấy lại, vào <span class="ui">Cài đặt</span> → <span class="ui">Khôi phục … mục đã xoá</span>.</p>
+    <details id="mcp">
+      <summary>Kết nối trợ lý AI với Nhịp (máy chủ MCP, làm một lần)</summary>
+      <p>MCP là cách để trợ lý AI dùng được các công cụ của Nhịp (xem hộp thư, tạo buổi, lưu bài, điền đáp án, tra từ điển, tạo bài chép chính tả, dựng đề thi thử). MCP chạy bằng Node.js: gói cài Windows đã kèm sẵn; chạy từ thư mục dự án thì cần cài Node.js (như <code>Nhip.cmd</code>).</p>
+      <ol class="steps">
+        <li><strong>Tự cài (dễ nhất):</strong> mở Nhịp bằng <code>Nhip.cmd</code> → <span class="ui">Cài đặt</span> → <span class="ui">Trợ lý AI</span>. Nhịp tự tìm Claude Desktop và Codex trên máy, hiện trạng thái <span class="ui">Chưa cài</span> / <span class="ui">Đã cài</span>. Bấm <span class="ui">Tự cài</span>: Nhịp thêm mục <code>nhip</code> vào tệp cấu hình của từng trợ lý, giữ nguyên mọi thứ khác và lưu bản cũ cạnh tệp đó (đuôi <code>.nhip-bak-…</code>).</li>
+        <li><strong>Mở lại trợ lý:</strong> thoát hẳn rồi mở lại. Claude Desktop: chuột phải biểu tượng Claude ở góc phải thanh tác vụ → <span class="ui">Quit</span>, rồi mở lại.</li>
+        <li><strong>Thử:</strong> hỏi trợ lý "Nhịp có gì mới?". Trợ lý gọi công cụ <code>nhip_status</code> và trả lời ngày hôm nay, số tệp trong hộp thư, số buổi học.</li>
+      </ol>
+      <p><strong>Claude Code, Cursor, VS Code</strong> không cần cài: cấu hình có sẵn trong thư mục Nhịp (<code>.mcp.json</code>, <code>.cursor/mcp.json</code>, <code>.vscode/mcp.json</code>). Mở thư mục Nhịp trong trợ lý là dùng được; Claude Code bật sẵn, Cursor và VS Code hỏi bật máy chủ <code>nhip</code> lần đầu. Chuyển thư mục Nhịp sang chỗ khác thì bấm <span class="ui">Tự cài</span> lại (trạng thái sẽ là <span class="ui">Cần cập nhật</span>).</p>
+      <p>Không mở bằng <code>Nhip.cmd</code> được thì nhờ trợ lý chạy lệnh <code>node tools/content.mjs setup-ai --apply</code> (trợ lý sẽ hỏi bạn trước), hoặc tự dán cấu hình: <span class="ui">Cài đặt</span> → <span class="ui">Trợ lý AI</span> → <span class="ui">Tự dán cấu hình</span> có sẵn đúng đường dẫn máy bạn và nút sao chép. Dạng cấu hình:</p>
+      <ul>
+        <li><strong>Claude Desktop:</strong> <span class="ui">Settings</span> → <span class="ui">Developer</span> → <span class="ui">Edit Config</span>, dán vào <code>claude_desktop_config.json</code> (tệp đã có mục <code>mcpServers</code> thì chỉ thêm khối <code>"nhip"</code> vào trong), lưu, thoát hẳn rồi mở lại Claude Desktop. Dạng cấu hình:
+          <pre><code>{ "mcpServers": { "nhip": { "command": "node", "args": ["C:\\đường\\dẫn\\Nhip\\tools\\mcp-server.mjs"] } } }</code></pre></li>
+        <li><strong>Codex:</strong> dán vào cuối <code>%USERPROFILE%\.codex\config.toml</code> (chưa có thì tạo), rồi mở lại Codex. Dạng cấu hình:
+          <pre><code>[mcp_servers.nhip]
+command = "node"
+args = ["C:/đường/dẫn/Nhip/tools/mcp-server.mjs"]</code></pre></li>
+      </ul>
+      <p style="margin:0">Máy chủ <code>nhip</code> chạy trên máy bạn, không có lệnh xoá và không dùng mạng, trừ việc tra từ điển trực tuyến khi bạn đồng ý. Nó có 13 công cụ (xem tổng quan, liệt kê và xem buổi, đọc tài liệu, tạo buổi, lưu bài, điền đáp án từ khoá, đóng gói, xem lỗi sai, tra từ điển, tạo bài chép chính tả, dựng đề thi thử, điền chữ đề) và 3 lời nhắc mẫu: <em>Thêm tài liệu lớp</em>, <em>Điền đáp án đến sau</em>, <em>Bài luyện từ lỗi sai</em>. Đáp án chỉ vào qua công cụ điền khoá; đáp án đã có không bị ghi đè.</p>
+    </details>
+    <details>
+      <summary>Tự làm bằng lệnh, không cần AI (tuỳ chọn)</summary>
+      <p>Cần cài Node.js 18 trở lên. Trong thư mục dự án:</p>
+      <ul>
+        <li><code>npm run status</code>: xem tổng quan hộp thư, buổi gần đây, câu thiếu đáp án.</li>
+        <li><code>node tools/content.mjs new --date 2026-10-02 --title "Part 6: Câu nối" --parts 6</code>: tạo buổi học.</li>
+        <li><code>npm run check</code>: kiểm tra và đóng gói nội dung.</li>
+      </ul>
+      <p style="margin:0">Chi tiết trong <code>README.md</code>. Buổi học, từ và bài tập cũng tạo được ngay trong ứng dụng bằng nút <span class="ui">+</span>.</p>
+    </details>
+
+    <h2 id="cai-dat">Cài đặt</h2>
+    <div class="table-scroll">
+      <table class="t-wrap">
+        <thead><tr><th>Mục</th><th>Để làm gì</th></tr></thead>
+        <tbody>
+          <tr><td>Hồ sơ &amp; mục tiêu</td><td>Điểm mục tiêu, ngày thi. Trang chủ đếm ngược và vẽ tiến độ theo đó.</td></tr>
+          <tr><td>Lịch lớp</td><td>Chọn ngày học trong tuần để tạo sẵn buổi học trên lịch; mục tiêu tuần.</td></tr>
+          <tr><td>Ôn tập</td><td>Mục tiêu nhớ (mặc định 90%), số thẻ mới mỗi ngày, nút chấm 2 hay 4 mức, loại thẻ thêm, lịch FSRS-6 hoặc SM-2.</td></tr>
+          <tr><td>Phát âm</td><td>Tự tìm phiên âm khi thêm từ (tắt sẵn, cần mạng). Giọng (Mỹ, Anh, Úc, Canada, Xoay vòng), tốc độ, giọng cụ thể cho từng vùng kèm nút nghe thử, bản ghi giọng người thật, giọng trực tuyến (tắt sẵn), trang Nguồn và giấy phép.</td></tr>
+          <tr><td>Thi thử</td><td>Vào phòng thi ở chế độ <span class="ui">Thi thật</span> hay <span class="ui">Luyện</span> (mặc định); hiện điểm quy đổi ước tính hay chỉ số câu đúng; chọn bảng quy đổi. Xem <a href="#phong-thi">Phòng thi, đề thi thử</a>.</td></tr>
+          <tr><td>Từ điển</td><td>Tự tra từ điển khi thêm từ mới; tra trực tuyến mỗi lần tra (cần <code>Nhip.cmd</code> và mạng); liên kết <span class="ui">Nguồn và giấy phép</span>. Xem <a href="#tu-dien">Từ điển</a>.</td></tr>
+          <tr><td>Tra nhanh Merriam-Webster</td><td>Bật hoặc tắt nút tròn nổi và biểu tượng khi bôi đen chữ; mở Merriam-Webster hay bản Learner's (cần mạng). Xem <a href="#tra-nhanh-mw">Tra nhanh Merriam-Webster</a>.</td></tr>
+          <tr><td>Chép chính tả</td><td>Cho phép nhúng YouTube (cần <code>Nhip.cmd</code>). Tốc độ, chế độ gõ, gợi ý và hiện hình được nhớ ngay ở màn bắt đầu của bài chép. Xem <a href="#chep-chinh-ta">Nghe chép chính tả</a>.</td></tr>
+          <tr><td>Giao diện</td><td>Sáng, tối hoặc theo hệ thống.</td></tr>
+          <tr><td>Nội dung lớp</td><td>Thời điểm đóng gói và đồng bộ bài từ trợ lý; <span class="ui">Đồng bộ lại</span>; khôi phục mục bạn đã xoá.</td></tr>
+          <tr><td>Trợ lý AI</td><td>Trạng thái kết nối của Claude Desktop, Codex với Nhịp; nút <span class="ui">Tự cài</span> (mở bằng <code>Nhip.cmd</code>); cấu hình để tự dán nếu cần.</td></tr>
+          <tr><td>Dữ liệu</td><td>Dữ liệu đang lưu ở đâu, dung lượng; Xuất sao lưu, Khôi phục từ tệp; xoá dữ liệu mẫu, xoá toàn bộ.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="sao-luu">Sao lưu và đổi máy</h2>
+    <p><strong>Mở bằng Nhip.cmd hoặc lối tắt Nhịp TOEIC:</strong> dữ liệu nằm trong thư mục <code>du-lieu/</code> (tệp <code>nhip.db</code>; tệp đính kèm và video của bài chép trong <code>tep/</code>). Cài từ gói thì thư mục này ở <code>%LOCALAPPDATA%\Programs\Nhip\du-lieu</code>. Mỗi ngày Nhịp tự chép một bản vào <code>du-lieu/sao-luu/</code> và giữ 14 bản gần nhất. Nên thỉnh thoảng chép cả <code>du-lieu/</code> ra USB hoặc ổ khác, vì bản tự sao lưu vẫn nằm trên cùng ổ đĩa. Cũng có thể bấm <span class="ui">Cài đặt</span> → <span class="ui">Dữ liệu</span> → <span class="ui">Xuất sao lưu</span> để lấy một tệp JSON; video và tệp lớn hơn 25 MB không đi theo tệp này.</p>
+    <p><strong>Đổi máy</strong> (đang mở bằng <code>Nhip.cmd</code>):</p>
+    <ul>
+      <li><strong>Cài từ gói:</strong> cài Nhịp trên máy mới (mục <a href="#bat-dau">Bắt đầu</a>) rồi đóng Nhịp. Chép thư mục <code>du-lieu</code> từ máy cũ vào <code>%LOCALAPPDATA%\Programs\Nhip</code> (đè lên thư mục <code>du-lieu</code> có sẵn), rồi mở lại Nhịp. Máy cũ có bài học do trợ lý thêm thì chép thêm <code>content\sessions</code> và <code>tai-lieu</code>, rồi chạy lại <code>Cai-dat-Nhip.cmd</code> một lần để Nhịp nạp lại các bài học.</li>
+      <li><strong>Chạy từ thư mục dự án:</strong> chép cả thư mục dự án, kể cả <code>du-lieu/</code>, sang máy mới rồi mở <code>Nhip.cmd</code>.</li>
+    </ul>
+    <p><strong>Lấy lại một bản tự sao lưu</strong> (khi lỡ xoá nhầm): đóng cửa sổ đen, mở thư mục cài (cài từ gói: nhấn <kbd>Windows</kbd> + <kbd>R</kbd> và gõ <code>%LOCALAPPDATA%\Programs\Nhip</code>), đổi tên <code>du-lieu/nhip.db</code> thành <code>nhip-cu.db</code>, chép tệp <code>du-lieu/sao-luu/nhip-&lt;ngày&gt;.db</code> muốn dùng ra thành <code>du-lieu/nhip.db</code>, rồi mở lại <code>Nhip.cmd</code>.</p>
+    <p><strong>Chuyển từ index.html sang Nhip.cmd</strong> (làm một lần): mở <code>index.html</code> như mọi khi → <span class="ui">Cài đặt</span> → <span class="ui">Dữ liệu</span> → tick <span class="ui">Kèm tệp đính kèm và ảnh từ vựng</span> → <span class="ui">Xuất sao lưu</span>. Sau đó mở Nhịp bằng <code>Nhip.cmd</code> (hoặc lối tắt <span class="ui">Nhịp TOEIC</span>) → <span class="ui">Cài đặt</span> → <span class="ui">Dữ liệu</span> → <span class="ui">Khôi phục từ tệp…</span> và chọn tệp vừa xuất. Từ đó chỉ mở bằng <code>Nhip.cmd</code> hoặc lối tắt. Video và tệp lớn hơn 25 MB không đi theo bản sao lưu; hãy giữ bản gốc và thêm lại sau khi chuyển.</p>
+    <p><strong>Mở bằng index.html</strong> (dữ liệu trong trình duyệt):</p>
+    <ul>
+      <li><span class="ui">Cài đặt</span> → <span class="ui">Dữ liệu</span> → <span class="ui">Xuất sao lưu</span> tải về một tệp JSON chứa mọi dữ liệu học của bạn. Nếu bạn có đính kèm tệp hoặc tự thêm ảnh cho từ ngay trong ứng dụng, tick <span class="ui">Kèm tệp đính kèm và ảnh từ vựng</span> trước khi xuất. Video, tệp lớn hơn 25 MB và phần tệp vượt tổng 100 MB không vào bản sao lưu: Nhịp liệt kê chúng và hỏi lại trước khi xuất, nên hãy giữ bản gốc ở nơi khác. Nên làm mỗi tuần; trang chủ sẽ nhắc khi bạn lâu chưa sao lưu.</li>
+      <li><span class="ui">Khôi phục từ tệp…</span> nạp lại bản sao lưu. Việc này thay dữ liệu hiện tại, nên hãy xuất một bản trước.</li>
+      <li>Đổi máy hoặc đổi trình duyệt: chép cả thư mục dự án sang máy mới, xuất sao lưu ở máy cũ, rồi khôi phục ở máy mới.</li>
+    </ul>
+    <div class="note warn"><p style="margin:0">Xoá lịch sử duyệt web hoặc "dữ liệu trang web" có thể xoá luôn dữ liệu học (ghi chú, tiến độ ôn, kết quả, sổ lỗi sai). Nội dung lớp sẽ tự đồng bộ lại, kể cả những mục bạn từng xoá. Hãy xuất sao lưu trước khi dọn trình duyệt.</p></div>
+
+    <h2 id="phim-tat">Phím tắt</h2>
+    <div class="table-scroll">
+      <table class="t-wrap">
+        <thead><tr><th>Ở đâu</th><th>Phím</th><th>Tác dụng</th></tr></thead>
+        <tbody>
+          <tr><td>Mọi trang</td><td><kbd>Ctrl</kbd> <kbd>K</kbd> hoặc <kbd>/</kbd></td><td>Tìm nhanh từ, buổi học, lệnh</td></tr>
+          <tr><td>Mọi trang</td><td><kbd>Alt</kbd> <kbd>M</kbd></td><td>Mở hoặc đóng ô <span class="ui">Tra nhanh Merriam-Webster</span> (chữ đang bôi đen được điền sẵn); không dùng được khi đang thi ở chế độ Thi thật</td></tr>
+          <tr><td>Ô tra nhanh</td><td><kbd>Enter</kbd> / <kbd>Esc</kbd></td><td>Tra từ trong ô (mở cửa sổ Merriam-Webster) / đóng ô</td></tr>
+          <tr><td>Nút tra nhanh (đang được chọn)</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Đổi chỗ nút nổi: trái, phải đổi mép; lên, xuống dịch dần</td></tr>
+          <tr><td>Ôn tập</td><td><kbd>Space</kbd> / <kbd>Enter</kbd></td><td>Lật thẻ</td></tr>
+          <tr><td>Ôn tập</td><td><kbd>1</kbd> <kbd>2</kbd></td><td>Quên, Nhớ (chế độ 4 nút: <kbd>1</kbd>–<kbd>4</kbd> là Quên, Khó, Được, Dễ)</td></tr>
+          <tr><td>Ôn tập</td><td><kbd>R</kbd> / <kbd>Shift</kbd> <kbd>R</kbd></td><td>Nghe từ / nghe chậm 0,6×</td></tr>
+          <tr><td>Ôn tập</td><td><kbd>Esc</kbd></td><td>Kết thúc lượt ôn</td></tr>
+          <tr><td>Làm bài</td><td><kbd>A</kbd>–<kbd>D</kbd> hoặc <kbd>1</kbd>–<kbd>4</kbd></td><td>Chọn đáp án</td></tr>
+          <tr><td>Làm bài</td><td><kbd>S</kbd></td><td>Bật hoặc tắt "Mình chắc chắn"</td></tr>
+          <tr><td>Làm bài</td><td><kbd>Enter</kbd></td><td>Kiểm tra, rồi sang câu tiếp</td></tr>
+          <tr><td>Thêm từ</td><td><kbd>Enter</kbd></td><td>Từ ô "Từ mới" sang ô "Nghĩa", rồi thêm</td></tr>
+          <tr><td>Chép chính tả (ô gõ)</td><td><kbd>Tab</kbd></td><td>Nghe lại câu</td></tr>
+          <tr><td>Chép chính tả (ô gõ)</td><td><kbd>Shift</kbd> <kbd>Tab</kbd></td><td>Nghe chậm 0,8×, bấm nữa thì 0,6×</td></tr>
+          <tr><td>Chép chính tả</td><td><kbd>Ctrl</kbd> <kbd>←</kbd></td><td>Lùi 2 giây (bài có tệp hoặc YouTube)</td></tr>
+          <tr><td>Chép chính tả (ô gõ)</td><td><kbd>Enter</kbd></td><td>Kiểm tra, rồi sang câu tiếp</td></tr>
+          <tr><td>Chép chính tả (ô gõ)</td><td><kbd>Shift</kbd> <kbd>Enter</kbd></td><td>Xuống dòng trong ô gõ</td></tr>
+          <tr><td>Chép chính tả</td><td><kbd>F1</kbd></td><td>Gợi ý: số từ, chữ cái đầu, nghe chậm, đáp án</td></tr>
+          <tr><td>Chép chính tả</td><td><kbd>Ctrl</kbd> <kbd>→</kbd></td><td>Hiện đáp án (câu đó tính 0 điểm)</td></tr>
+          <tr><td>Chép chính tả (ô gõ)</td><td><kbd>Esc</kbd></td><td>Ra khỏi ô gõ (để <kbd>Tab</kbd> đi qua các nút)</td></tr>
+          <tr><td>Đánh dấu câu</td><td><kbd>Space</kbd></td><td>Đánh dấu chỗ câu bắt đầu (câu cuối: thêm một lần khi câu kết thúc)</td></tr>
+          <tr><td>Đánh dấu câu</td><td><kbd>Backspace</kbd></td><td>Bỏ mốc vừa đánh</td></tr>
+          <tr><td>Đánh dấu câu</td><td><kbd>←</kbd> / <kbd>→</kbd></td><td>Lùi, tới 5 giây</td></tr>
+          <tr><td>Phòng thi</td><td><kbd>A</kbd>–<kbd>D</kbd> hoặc <kbd>1</kbd>–<kbd>4</kbd></td><td>Chọn đáp án</td></tr>
+          <tr><td>Phòng thi</td><td><kbd>N</kbd> hoặc <kbd>→</kbd></td><td>Câu sau (<span class="ui">Next</span>)</td></tr>
+          <tr><td>Phòng thi</td><td><kbd>P</kbd> hoặc <kbd>←</kbd></td><td>Câu trước (<span class="ui">Back</span>); ở phần nghe chỉ khi chế độ Luyện</td></tr>
+          <tr><td>Phòng thi, phần Reading</td><td><kbd>M</kbd></td><td>Đánh dấu câu (<span class="ui">Mark item for review</span>)</td></tr>
+          <tr><td>Phòng thi, phần Reading</td><td><kbd>R</kbd></td><td>Mở hoặc đóng <span class="ui">Review</span></td></tr>
+          <tr><td>Phòng thi, chế độ Luyện</td><td><kbd>S</kbd></td><td>Bật hoặc tắt "Mình chắc chắn"</td></tr>
+          <tr><td>Phòng thi</td><td><kbd>Enter</kbd></td><td>Vào câu hỏi từ màn Directions; sang phần tiếp ở màn đáp án (Luyện); nộp bài trong hộp <span class="ui">Nộp bài?</span></td></tr>
+          <tr><td>Phòng thi</td><td><kbd>Esc</kbd></td><td>Đóng hộp <span class="ui">Nộp bài?</span>; rời <span class="ui">Review</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="su-co">Khi có trục trặc</h2>
+    <details>
+      <summary>Windows chặn khi mở Cai-dat-Nhip.cmd hoặc lối tắt</summary>
+      <p>Thông báo <span class="ui">Windows protected your PC</span> hiện ra vì gói Nhịp không có chữ ký số (chữ ký số tốn phí hằng năm). Bấm <span class="ui">More info</span> → <span class="ui">Run anyway</span>. Chỉ làm vậy với gói bạn tải từ trang Releases của Nhịp hoặc nhận từ nguồn tin cậy; có thể so tệp với mã SHA-256 trong tệp <code>.sha256</code> đi kèm. Cài xong, mở bằng lối tắt <span class="ui">Nhịp TOEIC</span> thì Windows không hỏi lại.</p>
+    </details>
+    <details>
+      <summary>Trình cài báo "Nhịp đang mở" hoặc không tạo được lối tắt</summary>
+      <p>"Nhịp đang mở. Đóng cửa sổ Nhịp (cửa sổ đen) rồi chạy lại trình cài": đóng cửa sổ đen của Nhịp rồi nhấp đúp lại <code>Cai-dat-Nhip.cmd</code>. Báo không tạo được lối tắt: Nhịp vẫn được cài; mở bằng <code>Nhip.cmd</code> trong thư mục <code>%LOCALAPPDATA%\Programs\Nhip</code>. Các bước cập nhật và gỡ: mục <a href="#bat-dau">Bắt đầu</a>.</p>
+    </details>
+    <details>
+      <summary>Không thấy gợi ý chính tả hoặc nút "Tìm phiên âm"</summary>
+      <p>Hai tính năng này cần mở Nhịp bằng <code>Nhip.cmd</code> (hoặc lối tắt Nhịp TOEIC); mở bằng <code>index.html</code> thì không có. "Tìm phiên âm" cần mạng; mất mạng thì để trống, thêm sau. Gợi ý chính tả dùng bộ kiểm tra tiếng Anh của Windows: nếu không thấy, vào <span class="ui">Settings</span> → <span class="ui">Time &amp; language</span> → <span class="ui">Language &amp; region</span>, thêm English (United States).</p>
+    </details>
+    <details>
+      <summary>Nhấp đúp Nhip.cmd mà không mở được</summary>
+      <p>Cửa sổ đen báo "Chua co Node.js": cài Node.js 24 LTS từ nodejs.org rồi mở lại (gói cài đã kèm sẵn Node.js nên thường không gặp lỗi này). Nhịp đang chạy sẵn thì nhấp đúp lần nữa chỉ mở thêm một tab. Báo "Cổng 5180 đang bị chương trình khác dùng": một phần mềm khác chiếm cổng, hãy khởi động lại máy hoặc nhờ agent đổi cổng. Trình duyệt không tự bật: mở tay địa chỉ <code>http://127.0.0.1:5180</code>. Lỡ đóng cửa sổ đen thì Nhịp báo "Mất kết nối với máy chủ Nhịp"; mở lại <code>Nhip.cmd</code>, thay đổi đang chờ sẽ được gửi khi kết nối lại.</p>
+    </details>
+    <details>
+      <summary>Trợ lý không thấy máy chủ nhip</summary>
+      <p>Cài từ gói thì Node.js đã kèm sẵn; chạy từ thư mục dự án thì kiểm tra đã cài Node.js (mở Command Prompt, gõ <code>node -v</code>, phải thấy v22.13 trở lên). Claude Code, Cursor, VS Code: mở đúng thư mục Nhịp (thư mục có <code>Nhip.cmd</code>) và bấm đồng ý máy chủ <code>nhip</code>; trong Claude Code gõ <code>/mcp</code> để xem trạng thái. Claude Desktop, Codex: vào <span class="ui">Cài đặt</span> → <span class="ui">Trợ lý AI</span>; trạng thái khác <span class="ui">Đã cài</span> thì bấm <span class="ui">Tự cài</span> (chuyển thư mục Nhịp sang chỗ khác cũng cần cài lại), rồi thoát hẳn và mở lại trợ lý. Trạng thái <span class="ui">Tệp cấu hình lỗi</span>: tệp cấu hình của trợ lý đó đang hỏng, Nhịp không ghi đè; mở tệp (đường dẫn hiện ngay dưới) để sửa hoặc nhờ trợ lý sửa. Không có MCP vẫn làm được: trong Claude Code gõ <code>/them-bai-hoc</code>.</p>
+    </details>
+    <details>
+      <summary>Không nghe được tiếng khi bấm loa</summary>
+      <p>Bấm vào trang một lần trước (trình duyệt chỉ cho phát tiếng sau thao tác của bạn), kiểm tra loa của máy. Vào <span class="ui">Cài đặt</span> → <span class="ui">Phát âm</span>, bấm nghe thử: nếu ghi "Chưa cài" cho vùng bạn chọn thì cài giọng theo mục <a href="#phat-am">Phát âm</a>, hoặc chọn giọng Mỹ.</p>
+    </details>
+    <details>
+      <summary>AI đã thêm bài mà không thấy trong ứng dụng</summary>
+      <p>Mở bằng <code>Nhip.cmd</code> thì bài tự hiện khi trợ lý đóng gói xong; mở bằng <code>index.html</code> thì tải lại trang (<kbd>F5</kbd>). Nếu vẫn không thấy, nhờ agent chạy <code>npm run check</code> (hoặc tự chạy nếu có Node). Trong <span class="ui">Cài đặt</span> → <span class="ui">Nội dung lớp</span> có thời điểm đóng gói và đồng bộ gần nhất. Nếu bạn từng xoá bài đó trong ứng dụng, dùng <span class="ui">Khôi phục … mục đã xoá</span>.</p>
+    </details>
+    <details>
+      <summary>Âm thanh bài nghe không phát</summary>
+      <p>Mở bằng Chrome hoặc Edge. Tệp nên là <code>.mp3</code>; các định dạng như <code>.amr</code>, <code>.wma</code> trình duyệt không phát được, hãy nhờ agent hoặc tự chuyển sang <code>.mp3</code>.</p>
+    </details>
+    <details>
+      <summary>Video hoặc âm thanh của bài chép không phát</summary>
+      <p>Ở bước <span class="ui">Video</span> của trang tạo bài, Nhịp báo tệp là <span class="ui">Phát được</span>, <span class="ui">Có thể phát được</span>, <span class="ui">Trình duyệt không báo phát được</span> hoặc <span class="ui">Chưa mở được</span>. Mở Nhịp bằng Chrome hoặc Edge, rồi:</p>
+      <ul>
+        <li><strong>Chuyển sang MP4 (video H.264, âm thanh AAC)</strong> bằng <a href="https://handbrake.fr">HandBrake</a>, một phần mềm miễn phí: mở tệp, chọn đầu ra là MP4 với video H.264 và âm thanh AAC (bản mẫu mặc định thường đã đúng), rồi bấm <span class="ui">Start Encode</span>. Chỉ cần tiếng thì chuyển sang MP3 hoặc M4A. AVI, WMV và âm thanh AC-3 (Dolby) cũng thường phải chuyển.</li>
+        <li><strong>Có tiếng mà không hiện hình:</strong> thường là video HEVC (H.265), hay gặp ở video quay bằng điện thoại hoặc máy ảnh mới. Edge chỉ hiện hình khi bạn cài tiện ích <span class="ui">HEVC Video Extensions</span> từ Microsoft Store. Bài chép vẫn làm được vì chỉ cần tiếng; muốn xem hình thì cài tiện ích hoặc chuyển sang MP4 H.264 như trên.</li>
+        <li>Báo "Không mở được tệp nghe của bài này": tệp bị thiếu (bạn đã xoá hoặc chuyển đi) hoặc định dạng không phát được. Bài của lớp: kiểm tra tệp còn trong thư mục <code>tai-lieu</code>.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Bài YouTube báo lỗi hoặc không phát</summary>
+      <ul>
+        <li>"Chủ video không cho phát trên trang khác (cấm nhúng)": video này chỉ xem được trên YouTube, không chép chính tả trong Nhịp được. Chọn video khác, hoặc nếu bạn có sẵn tệp video và phụ đề thì dùng cách 2. Nút <span class="ui">Mở trên YouTube</span> dưới khung mở video ở trang YouTube.</li>
+        <li>"Không tìm thấy video": video đã bị xoá hoặc để riêng tư.</li>
+        <li>"Lỗi 153" (thiếu địa chỉ trang nhúng): bạn đang mở bằng <code>index.html</code>. Hãy mở Nhịp bằng <code>Nhip.cmd</code> (địa chỉ <code>http://127.0.0.1:5180</code>).</li>
+        <li>"Trình phát YouTube chưa sẵn sàng sau 10 giây": máy không có mạng, mạng chặn YouTube, hoặc video không còn. Kiểm tra mạng rồi bấm <span class="ui">Thử lại</span>.</li>
+        <li>"Video chưa phát: trình duyệt có thể chặn tự phát": bấm nút phát trên khung video một lần, rồi bấm <span class="ui">Nghe lại</span>.</li>
+        <li>Khung chỉ có nút <span class="ui">Đồng ý, tải trình phát</span>: Nhịp chưa được phép tải trình phát của YouTube. Bấm nút đó, hoặc bật <span class="ui">Cho phép nhúng YouTube</span> ở <span class="ui">Cài đặt</span> → <span class="ui">Chép chính tả</span>.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Tra từ điển trực tuyến hoặc "Tìm phiên âm" không chạy</summary>
+      <p>Hai chức năng này cần mạng và cần mở bằng <code>Nhip.cmd</code> (hoặc lối tắt Nhịp TOEIC). Mất mạng: Nhịp báo "Không tra trực tuyến được" (hoặc "Không tìm được phiên âm") và vẫn hiện kết quả của từ điển trên máy; bạn tra thêm sau khi có mạng. Báo "quá 90 giây chưa có trả lời, thử lại sau": các trang tra từ đang chậm, hoặc Nhịp đang giãn cách các lần gọi mạng; chờ ít phút rồi thử lại. Kết quả đã tra được lưu trên máy nên không phải tra lại. "Wiktionary chưa có phiên âm cho …": từ đó chưa có trên Wiktionary, hãy tự gõ phiên âm hoặc để trống.</p>
+    </details>
+    <details>
+      <summary>Gửi tệp lớn bị ngắt giữa chừng</summary>
+      <p>Video và âm thanh bạn thêm vào bài chép hay đề thi thử được gửi tới máy chủ Nhịp ngay trên máy bạn (không qua Internet), từng khúc, có thanh tiến độ và nút <span class="ui">Huỷ</span>. Bị ngắt một lúc ngắn thì Nhịp tự thử gửi tiếp từ chỗ đã gửi. Báo "Mất kết nối với máy chủ Nhịp (cửa sổ Nhip.cmd còn mở không?)": thường do lỡ đóng cửa sổ đen hoặc máy vừa chuyển sang chế độ ngủ. Mở lại Nhịp bằng lối tắt <span class="ui">Nhịp TOEIC</span> rồi gửi lại: bấm lại nút tạo, hoặc (nếu đã tải lại trang hay đóng trình duyệt) chọn lại đúng tệp đó. Nhịp hỏi máy chủ đã nhận tới đâu và chỉ gửi nốt phần còn lại: thanh tiến độ bắt đầu từ chỗ đã gửi, kèm thông báo "Tiếp tục gửi …". Máy chủ giữ phần gửi dở 24 giờ rồi tự dọn; quá hạn, hoặc tệp đã sửa, đổi tên, hoặc bạn đổi ngày, ghi chú khi gửi thì tệp được gửi lại từ đầu. Tệp dưới 16 MB không chia khúc nên cũng gửi lại từ đầu. Giới hạn mỗi tệp: video và âm thanh 4 GB, tệp khác 200 MB.</p>
+    </details>
+    <details>
+      <summary>Phụ đề hiện chữ lạ hoặc Nhịp không tách được câu nào</summary>
+      <ul>
+        <li>Chữ lạ như <code>â€™</code> hay dấu <code>?</code> thay chữ có dấu: bảng mã sai. Ở bước 2, đổi ô <span class="ui">Bảng mã chữ</span> (UTF-8, Windows-1252…), hoặc lưu lại phụ đề bằng UTF-8.</li>
+        <li>"Không tách được câu nào": bỏ tick <span class="ui">Bỏ câu dưới 3 từ</span>, hoặc kiểm tra lại tệp phụ đề. Phụ đề dạng ảnh (VobSub) không dùng được.</li>
+        <li>Phụ đề MicroDVD đòi số khung hình/giây: nhập vào ô <span class="ui">Khung hình/giây</span> (thường 23,976 hoặc 25).</li>
+        <li>Lời thoại không có mốc thời gian mà tệp không đọc được thời lượng: chọn lại tệp ở bước 1, hoặc chuyển sang MP4, M4A.</li>
+        <li>Câu nghe bị cắt hoặc lệch tiếng: xem <a href="#chep-chinh-ta">Nghe chép chính tả</a>, phần "Câu nghe bị cắt hoặc lệch?".</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Phòng thi: không nghe thấy băng, hoặc lỡ thoát giữa chừng</summary>
+      <p>Băng không tự phát: trình duyệt chỉ cho phát tiếng sau khi bạn bấm vào trang, nên hãy bấm <span class="ui">Bấm để phát tiếp phần nghe</span>. Báo "Không phát được tệp nghe …": kiểm tra tệp còn trong thư mục <code>tai-lieu</code> của buổi và là MP3 (hoặc M4A, WAV…); cần thì làm tiếp bằng <span class="ui">Next</span>. Đề không có tệp nghe thì Nhịp ghi "dùng đĩa, băng của bạn, trả lời rồi bấm Next". Lỡ thoát giữa chừng: mở lại bài và bấm <span class="ui">Tiếp tục</span>; đồng hồ Reading vẫn chạy trong lúc bạn vắng.</p>
+    </details>
+    <details>
+      <summary>Đáp án trong ứng dụng khác đáp án của cô</summary>
+      <p>Nhắn đáp án đúng cho agent. Agent sẽ hỏi lại trước khi thay một đáp án đã có. Sau đó tải lại trang, mở bài và bấm <span class="ui">Chấm lại theo đáp án mới</span>.</p>
+    </details>
+    <details>
+      <summary>Chữ hiển thị khác lúc trước</summary>
+      <p>Khi không có mạng, ứng dụng dùng phông chữ của máy. Dữ liệu không bị ảnh hưởng.</p>
+    </details>
+    <details>
+      <summary>Muốn giao diện tối</summary>
+      <p><span class="ui">Cài đặt</span> → <span class="ui">Giao diện</span>. Mặc định là giao diện sáng để dễ tập trung.</p>
+    </details>
+
+    <footer>Nhịp · Sổ học TOEIC. Dữ liệu học chỉ lưu trên máy này (<code>du-lieu/</code> hoặc trình duyệt), không gửi đi đâu. Tài liệu kỹ thuật cho agent: <code>AGENTS.md</code>; kiến trúc: <code>docs/ADR-001-kien-truc.md</code>.</footer>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,73 @@
+{
+  "$comment": "Bề mặt MCP đề xuất cho tools/mcp-server.mjs (chưa triển khai). Mọi công cụ gọi đúng tools/lib/*.mjs của dự án; không có công cụ xoá. Đầu ra: text ngắn + structuredContent + next[]. Lỗi: isError với 'Cách sửa'.",
+  "tools": [
+    {
+      "name": "nhip_status",
+      "title": "Tổng quan",
+      "description": "Hôm nay, tệp mới trong inbox, buổi gần đây, câu thiếu đáp án, lỗi, cần build không. Gọi đầu tiên. Chỉ đọc.",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "nhip_list_sessions",
+      "title": "Liệt kê buổi",
+      "description": "Buổi học rút gọn, mới nhất trước, phân trang. scope=examples: bài mẫu Part 1–7. Chỉ đọc.",
+      "inputSchema": { "type": "object", "properties": { "scope": { "enum": ["sessions", "examples"] }, "limit": { "type": "integer", "minimum": 1, "maximum": 20 }, "cursor": { "type": "string" } }, "additionalProperties": false },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "nhip_get_session",
+      "title": "Xem buổi",
+      "description": "Một buổi: view=summary|lesson|vocab|exercise (exercise cần exerciseId; câu hỏi phân trang). Chỉ đọc.",
+      "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}-[a-z0-9-]+$" }, "view": { "enum": ["summary", "lesson", "vocab", "exercise"] }, "exerciseId": { "type": "string" }, "cursor": { "type": "string" } }, "additionalProperties": false },
+      "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "nhip_read_material",
+      "title": "Đọc tài liệu",
+      "description": "Bóc tách tất định một tệp trong content/_inbox/ hoặc tai-lieu/: DOCX→Markdown (giữ gạch chân, tô sáng, chữ màu), PDF có chữ→văn bản theo trang, PDF scan/ảnh→ảnh trang đã thu nhỏ (~1,3 MP) để bạn đọc; kèm bản nháp câu hỏi (answer luôn null) và cờ cần phán đoán. Phân trang theo trang. Chỉ ghi vào .tmp/.",
+      "inputSchema": { "type": "object", "required": ["file"], "properties": { "file": { "type": "string", "description": "Đường dẫn tương đối từ gốc dự án, lấy từ nhip_status" }, "page": { "type": "integer", "minimum": 1 }, "cursor": { "type": "string" } }, "additionalProperties": false },
+      "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "nhip_create_session",
+      "title": "Tạo buổi và chép tệp gốc",
+      "description": "Tạo content/sessions/<ngày>-<slug>/ (từ chối nếu ngày đã có buổi: trả id buổi đó) và CHÉP tệp gốc vào tai-lieu/<id>/. Tệp đáp án/lời thoại: noResource=true. Không di chuyển, không xoá.",
+      "inputSchema": { "type": "object", "required": ["date", "title"], "properties": { "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }, "title": { "type": "string", "minLength": 3, "maxLength": 120 }, "parts": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 7 } }, "time": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" }, "files": { "type": "array", "items": { "type": "object", "required": ["path"], "properties": { "path": { "type": "string" }, "label": { "type": "string" }, "noResource": { "type": "boolean" } }, "additionalProperties": false } } }, "additionalProperties": false },
+      "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "nhip_save_draft",
+      "title": "Lưu bản nháp buổi học",
+      "description": "Ghi nội dung theo mẫu bài học: lessonAppend (chỉ viết thêm vào cuối lesson.md), vocab (từ đã có bị bỏ qua), exercises (bài mới; bài đã có chỉ được thêm câu). Mọi 'answer' bị ép null: đáp án chỉ qua nhip_set_answers. Kiểm tra bằng đúng validator của dự án trước khi ghi; lỗi trả vị trí JSON và mẫu gần nhất.",
+      "inputSchema": { "type": "object", "required": ["sessionId"], "properties": { "sessionId": { "type": "string" }, "lessonAppend": { "type": "string", "maxLength": 20000 }, "goal": { "type": "string" }, "source": { "type": "string" }, "vocab": { "type": "array", "items": { "type": "object" } }, "exercises": { "type": "array", "items": { "type": "object" } } }, "additionalProperties": false },
+      "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "nhip_set_answers",
+      "title": "Điền đáp án từ khoá",
+      "description": "Điền đáp án theo số câu từ khoá chữ ('101 A', '101-105: ABCDA'). source: tai-lieu (khoá trong tài liệu), nguoi-hoc (người học gửi), tro-ly (CHỈ khi người học yêu cầu trợ lý giải; cần explain). Không bao giờ ghi đè đáp án tai-lieu/nguoi-hoc đã có: xung đột được trả về để hỏi người học.",
+      "inputSchema": { "type": "object", "required": ["sessionId", "exerciseId", "key", "source"], "properties": { "sessionId": { "type": "string" }, "exerciseId": { "type": "string" }, "key": { "type": "string", "maxLength": 4000 }, "source": { "enum": ["tai-lieu", "nguoi-hoc", "tro-ly"] }, "explain": { "type": "object", "additionalProperties": { "type": "string" } } }, "additionalProperties": false },
+      "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "nhip_publish",
+      "title": "Kiểm tra và đóng gói",
+      "description": "Chạy kiểm tra đầy đủ (schema, nguồn đáp án, mẫu bài học, cờ còn mở) rồi ghi data/content.js. Còn lỗi thì không ghi và trả danh sách lỗi. Trả số buổi/từ/bài/câu và lưu ý.",
+      "inputSchema": { "type": "object", "properties": { "sessionId": { "type": "string" } }, "additionalProperties": false },
+      "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    }
+  ],
+  "prompts": [
+    { "name": "them_bai_hoc", "title": "Thêm tài liệu lớp", "arguments": [{ "name": "ngay", "required": false }, { "name": "tai_lieu", "required": false }] },
+    { "name": "dap_an_den_sau", "title": "Điền đáp án đến sau", "arguments": [{ "name": "ngay", "required": false }] },
+    { "name": "luyen_tu_loi_sai", "title": "Bài luyện từ lỗi sai", "arguments": [{ "name": "so_tuan", "required": false }] }
+  ],
+  "resources": [
+    { "uri": "nhip://schema/session", "mimeType": "application/schema+json" },
+    { "uri": "nhip://mau/buoi-hoc", "mimeType": "text/markdown" },
+    { "uriTemplate": "nhip://vi-du/{dang}", "mimeType": "application/json", "description": "part5 | nghe-part1-4 | doc-part6-7" },
+    { "uriTemplate": "nhip://quy-trinh/{muc}", "mimeType": "text/markdown", "description": "doc | chon-buoi | khung | viet | dap-an | kiem-tra | bao-cao" },
+    { "uriTemplate": "nhip://buoi/{id}", "mimeType": "application/json" }
+  ]
+}

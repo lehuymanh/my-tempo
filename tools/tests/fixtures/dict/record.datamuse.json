@@ -1,0 +1,6 @@
+{
+  "rel_syn=record": [{ "word": "register", "score": 1500 }, { "word": "tape", "score": 1200 }, { "word": "enter", "score": 900 }],
+  "rel_ant=record": [],
+  "rel_jjb=record": [{ "word": "criminal", "score": 1000 }, { "word": "public", "score": 800 }, { "word": "the", "score": 500 }],
+  "rel_bgb=record": [{ "word": "world", "score": 2000 }, { "word": "track", "score": 1500 }, { "word": "a", "score": 1000 }]
+}

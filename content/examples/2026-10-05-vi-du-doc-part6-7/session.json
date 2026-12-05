@@ -1,0 +1,59 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-10-05",
+  "time": "19:00",
+  "title": "Part 6–7: Điền đoạn văn và đọc đoạn kép",
+  "parts": [6, 7],
+  "goal": "Làm 4 câu Part 6 trong 4 phút; với đoạn kép, tìm được thông tin nối giữa hai văn bản ở ≥ 2/3 câu.",
+  "source": "VÍ DỤ MẪU: câu hỏi và hạn nộp tự soạn để minh hoạ định dạng (không phải đề ETS). Bài thật chỉ ghi dueDate khi tài liệu hoặc người học nêu hạn.",
+  "resources": [],
+  "vocab": [
+    { "word": "transition", "meaning": "giai đoạn chuyển đổi", "pos": "n", "collocations": "during the transition · a smooth transition" },
+    { "word": "sign up", "meaning": "đăng ký (tham gia)", "pos": "phr", "example": "Please sign up for a session by October 15.", "collocations": "sign up for sth" },
+    { "word": "host", "meaning": "tiếp đón, đứng ra tổ chức", "pos": "v", "ipa": "/hoʊst/", "example": "Thank you for agreeing to host our team at your warehouse next week." },
+    { "word": "briefing", "meaning": "buổi phổ biến thông tin ngắn", "pos": "n", "ipa": "/ˈbriːfɪŋ/", "example": "The visit begins with a welcome and safety briefing in the main office.", "collocations": "safety briefing · press briefing" }
+  ],
+  "exercises": [
+    {
+      "id": "p6-memo-cham-cong",
+      "title": "Part 6: Memo về hệ thống chấm công (4 câu)",
+      "kind": "homework",
+      "scope": "6",
+      "dueDate": "2026-10-08",
+      "instructions": "Đọc **cả đoạn** trước khi chọn: câu nối và câu chèn (133) phụ thuộc vào câu trước và câu sau chỗ trống.",
+      "passages": [
+        {
+          "id": "memo",
+          "title": "Memo",
+          "text": "**To:** All employees\n**From:** Human Resources\n**Subject:** New time-tracking system\n\nStarting next month, all employees will record their working hours in a new online system. The system (131) ___ the paper timesheets that we have used for many years.\n\nTraining sessions will be held in Room 204 on October 20 and 21. Each session lasts about one hour. (132) ___, employees who cannot attend may watch a recorded version on the company intranet.\n\nPlease sign up for a session by October 15. (133) ___. If you have any questions, contact Ms. Rivera in the HR office. We appreciate your (134) ___ during this transition."
+        }
+      ],
+      "questions": [
+        { "id": "q1", "no": 131, "passage": "memo", "options": ["replace", "will replace", "replacing", "was replaced"], "answer": "B", "answerSource": "tai-lieu", "errorType": "grammar", "explain": "*Starting next month* → việc sắp xảy ra, cần thì tương lai **will replace**. (D) bị động và quá khứ, sai cả hai." },
+        { "id": "q2", "no": 132, "passage": "memo", "options": ["Therefore", "For example", "Alternatively", "Similarly"], "answer": "C", "answerSource": "tai-lieu", "errorType": "reading", "explain": "Câu sau đưa ra **cách khác** cho người không dự được buổi đào tạo → **Alternatively**. *Therefore* cần quan hệ nguyên nhân–kết quả." },
+        { "id": "q3", "no": 133, "passage": "memo", "options": ["The link to the sign-up form is attached to this memo.", "The cafeteria will be closed for renovations.", "Paper timesheets were introduced last year.", "Room 204 is the largest meeting room on the floor."], "answer": "A", "answerSource": "tai-lieu", "errorType": "reading", "explain": "Câu trước nói *sign up for a session* → câu chèn nói tiếp về **cách đăng ký**. (C) mâu thuẫn với *used for many years*." },
+        { "id": "q4", "no": 134, "passage": "memo", "options": ["cooperate", "cooperative", "cooperatively", "cooperation"], "answer": "D", "answerSource": "tai-lieu", "errorType": "grammar", "explain": "Sau tính từ sở hữu **your** cần danh từ → **cooperation**. *cooperate* là động từ, *cooperative* là tính từ, *cooperatively* là trạng từ." }
+      ]
+    },
+    {
+      "id": "p7-email-lich-trinh",
+      "title": "Part 7: E-mail và lịch trình (đoạn kép, 3 câu)",
+      "kind": "homework",
+      "scope": "7",
+      "dueDate": "2026-10-08",
+      "instructions": "Đọc lướt cả hai văn bản trước. Câu 177 cần **nối thông tin** giữa e-mail và lịch trình.",
+      "passages": [
+        {
+          "id": "email-lich",
+          "title": "E-mail và lịch trình",
+          "text": "### Văn bản 1: E-mail\n\n**To:** Kenji Sato\n**From:** Laura Mills\n**Subject:** Warehouse visit\n\nDear Mr. Sato,\n\nThank you for agreeing to host our team at your warehouse next week. As discussed, four of us will arrive on Tuesday morning. We would especially like to see the new packing line. I have attached our draft schedule for your review.\n\nBest regards,\nLaura Mills\n\n---\n\n### Văn bản 2: Lịch trình\n\n| Time | Activity | Location |\n| --- | --- | --- |\n| 9:00 A.M. | Welcome and safety briefing | Main office |\n| 10:00 A.M. | Tour of the new packing line | Building B |\n| 11:30 A.M. | Lunch with the logistics team | Staff cafeteria |\n| 1:00 P.M. | Review of delivery routes | Meeting Room 3 |"
+        }
+      ],
+      "questions": [
+        { "id": "q1", "no": 176, "passage": "email-lich", "prompt": "Why did Ms. Mills write the e-mail?", "options": ["To cancel a visit", "To arrange details of a visit", "To request a price list", "To introduce a new employee"], "answer": "B", "answerSource": "tai-lieu", "errorType": "reading", "explain": "E-mail cảm ơn việc *host our team*, báo số người, ngày đến và gửi kèm lịch → sắp xếp chi tiết chuyến thăm." },
+        { "id": "q2", "no": 177, "passage": "email-lich", "prompt": "Where will the visitors most likely see the new packing line?", "options": ["In the main office", "In Meeting Room 3", "In Building B", "In the staff cafeteria"], "answer": "C", "answerSource": "tro-ly", "errorType": "reading", "explain": "(Đáp án do trợ lý đề xuất, hãy đối chiếu với giáo viên.) E-mail nói đoàn muốn xem *the new packing line*; lịch trình ghi *Tour of the new packing line* ở **Building B**." },
+        { "id": "q3", "no": 178, "passage": "email-lich", "prompt": "What is indicated about Ms. Mills's team?", "options": ["It will arrive on Tuesday.", "It includes five people.", "It has visited the warehouse before.", "It will stay for two days."], "answer": null, "errorType": "reading" }
+      ]
+    }
+  ]
+}

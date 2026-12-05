@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="vi" data-theme="light" class="is-loading">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Nhịp — Sổ học TOEIC</title>
+  <meta name="description" content="Sổ học TOEIC cá nhân: lịch buổi học, ghi chú Cornell, từ vựng ôn ngắt quãng, bài tập, sổ lỗi sai và tiến độ — dữ liệu lưu trên máy của bạn.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f6f2">
+  <meta property="og:title" content="Nhịp — Sổ học TOEIC">
+  <meta property="og:description" content="Học đều, ôn đúng lúc, sửa từng lỗi.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <!-- Áp chủ đề đã chọn trước lần vẽ đầu tiên (settings.js lưu bản sao ở khoá này) -->
+  <script>try{var t=localStorage.getItem('nhip-toeic:theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');else if(t==='system')document.documentElement.removeAttribute('data-theme');}catch(e){}</script>
+
+  <!-- Phông chữ có hỗ trợ tiếng Việt; khi offline sẽ dùng Segoe UI / Georgia.
+       media="print" + onload: không chặn hiển thị khi mạng chậm hoặc không có mạng -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=JetBrains+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
+
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+  <link rel="stylesheet" href="css/dict.css">
+  <link rel="stylesheet" href="css/mw.css">
+  <link rel="stylesheet" href="css/exam.css">
+  <link rel="stylesheet" href="css/dictation.css">
+</head>
+<body>
+  <a class="skip-link" href="#app-main">Bỏ qua đến nội dung chính</a>
+
+  <header class="app-header">
+    <div class="app-header__inner">
+      <a class="brand" href="#/" aria-label="Nhịp — về trang chủ">
+        <span id="brand-mark" aria-hidden="true"></span>
+        <span><span class="brand__name">Nhịp</span><span class="brand__sub">Sổ học TOEIC</span></span>
+      </a>
+
+      <nav class="main-nav" id="main-nav" aria-label="Điều hướng chính"></nav>
+
+      <div class="header-actions">
+        <span class="save-state" id="save-state" data-state="idle">
+          <span class="save-state__dot" aria-hidden="true"></span><span class="save-state__label">Lưu trên máy</span>
+        </span>
+        <button type="button" class="btn btn--ghost btn--icon" data-open-palette aria-label="Tìm kiếm (Ctrl K)" title="Tìm kiếm · Ctrl K">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        </button>
+
+        <div class="menu-wrap">
+          <button type="button" class="btn btn--primary btn--icon" data-menu-toggle aria-controls="menu-add" aria-expanded="false" aria-label="Thêm mới" title="Thêm mới">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <div class="menu" id="menu-add" hidden>
+            <button type="button" class="menu__item" data-cmd="add-word">Từ vựng mới</button>
+            <button type="button" class="menu__item" data-cmd="bulk-words">Nhập nhiều từ</button>
+            <div class="menu__sep"></div>
+            <button type="button" class="menu__item" data-cmd="add-session">Buổi học</button>
+            <button type="button" class="menu__item" data-cmd="add-exercise">Bài tập &amp; kết quả</button>
+            <button type="button" class="menu__item" data-cmd="add-mock">Điểm thi thử</button>
+          </div>
+        </div>
+
+        <div class="menu-wrap">
+          <button type="button" class="btn btn--ghost btn--icon" data-menu-toggle aria-controls="menu-more" aria-expanded="false" aria-label="Thêm tuỳ chọn" title="Thêm">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/></svg>
+          </button>
+          <div class="menu" id="menu-more" hidden>
+            <a class="menu__item" href="#/method">Phương pháp học</a>
+            <a class="menu__item" href="huong-dan.html">Hướng dẫn sử dụng</a>
+            <a class="menu__item" href="#/settings">Cài đặt</a>
+            <div class="menu__sep"></div>
+            <button type="button" class="menu__item" data-cmd="backup">Xuất sao lưu</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main" id="app-main" tabindex="-1">
+    <div class="stack" aria-busy="true" aria-label="Đang tải">
+      <div class="skeleton" style="height:220px;border-radius:22px"></div>
+      <div class="grid-12"><div class="span-5 skeleton" style="height:180px"></div><div class="span-7 skeleton" style="height:180px"></div></div>
+    </div>
+    <noscript><p>Ứng dụng cần JavaScript để chạy. Hãy bật JavaScript trong trình duyệt.</p></noscript>
+  </main>
+
+  <footer class="app-footer">
+    <span>Nhịp · Sổ học TOEIC · Dữ liệu học chỉ lưu trên máy này, không gửi đi đâu.</span>
+    <span>
+      <a href="huong-dan.html">Hướng dẫn sử dụng</a> ·
+      <a href="#/method">Phương pháp</a> ·
+      <a href="#/settings#du-lieu">Sao lưu dữ liệu</a> ·
+      <span>Tìm nhanh <kbd>Ctrl</kbd> <kbd>K</kbd></span>
+    </span>
+  </footer>
+
+  <nav class="tabbar" id="tabbar" aria-label="Điều hướng"></nav>
+
+  <!-- Vùng thông báo cho trình đọc màn hình (TA.ui.announce): kết quả chấm câu, đáp án thẻ… -->
+  <div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
+
+  <!-- Lõi (core) — không phụ thuộc gì -->
+  <script src="js/core/namespace.js"></script>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/html.js"></script>
+  <script src="js/core/markdown.js"></script>
+  <script src="js/core/icons.js"></script>
+  <script src="js/core/events.js"></script>
+  <script src="js/core/storage.js"></script>
+  <script src="js/core/store.js"></script>
+  <script src="js/core/remote.js"></script>
+  <script src="js/core/registry.js"></script>
+  <script src="js/core/router.js"></script>
+  <script src="js/core/ui.js"></script>
+  <script src="js/core/speech.js"></script>
+  <script src="js/core/charts.js"></script>
+  <script src="js/core/upload.js"></script>
+
+  <!-- Nghiệp vụ (domain) -->
+  <script src="js/domain/toeic.js"></script>
+  <script src="js/domain/srs.js"></script>
+  <script src="js/domain/fsrs.js"></script>
+  <script src="js/domain/sessions.js"></script>
+  <script src="js/domain/vocab.js"></script>
+  <script src="js/domain/exercises.js"></script>
+  <script src="js/domain/dictations.js"></script>
+  <script src="js/domain/stats.js"></script>
+  <script src="js/domain/backup.js"></script>
+  <script src="js/domain/principles.js"></script>
+  <script src="js/domain/content-sync.js"></script>
+  <script src="js/domain/seed.js"></script>
+  <script src="js/domain/exam.js"></script>
+  <script src="js/domain/dictation-engine.js"></script>
+  <script src="js/domain/dict.js"></script>
+  <script src="js/domain/subtitles.js"></script>
+
+  <!-- Nội dung lớp — sinh bởi `npm run build` từ thư mục content/ (KHÔNG sửa tay) -->
+  <script src="data/content.js"></script>
+
+  <!-- Tính năng (features) — mỗi tệp tự đăng ký qua TA.registry -->
+  <script src="js/features/shared/views.js"></script>
+  <script src="js/features/shared/media.js"></script>
+  <script src="js/features/shared/word-tools.js"></script>
+  <script src="js/features/shared/dict-view.js"></script>
+  <script src="js/features/shared/forms.js"></script>
+  <script src="js/features/dashboard.js"></script>
+  <script src="js/features/calendar.js"></script>
+  <script src="js/features/session/page.js"></script>
+  <script src="js/features/session/lesson.js"></script>
+  <script src="js/features/session/notes.js"></script>
+  <script src="js/features/session/vocab.js"></script>
+  <script src="js/features/session/exercises.js"></script>
+  <script src="js/features/session/reflection.js"></script>
+  <script src="js/features/review.js"></script>
+  <script src="js/features/quiz.js"></script>
+  <script src="js/features/vocab.js"></script>
+  <script src="js/features/practice.js"></script>
+  <script src="js/features/mistakes.js"></script>
+  <script src="js/features/progress.js"></script>
+  <script src="js/features/method.js"></script>
+  <script src="js/features/settings.js"></script>
+  <script src="js/features/credits.js"></script>
+  <script src="js/features/upload.js"></script>
+  <script src="js/features/palette.js"></script>
+  <script src="js/features/not-found.js"></script>
+  <script src="js/features/exam.js"></script>
+  <script src="js/features/session/dictation.js"></script>
+  <script src="js/features/dictation.js"></script>
+  <script src="js/features/dictation-new.js"></script>
+  <script src="js/features/mock-new.js"></script>
+  <script src="js/features/dictation-youtube.js"></script>
+  <script src="js/features/mw.js"></script>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

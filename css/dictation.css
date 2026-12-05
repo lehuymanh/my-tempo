@@ -1,0 +1,273 @@
+/* ==========================================================================
+   Chép chính tả (js/features/dictation.js, js/features/session/dictation.js).
+   Màu, cỡ chữ, khoảng cách lấy từ css/tokens.css (sáng + tối); không có màu viết cứng.
+   ========================================================================== */
+
+/* ---------- Màn giới thiệu ---------- */
+.dict-intro__main { padding: var(--sp-8); }
+.dict-title { margin: var(--sp-3) 0 var(--sp-2); }
+.dict-summary { margin-top: var(--sp-3); color: var(--ink-2); }
+.dict-form { gap: var(--sp-4); }
+.dict-modes { border: 0; margin: 0; padding: 0; min-width: 0; }
+.dict-modes legend { margin-bottom: var(--sp-2); }
+.dict-modes__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--sp-2); }
+.dict-mode {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color var(--dur-1), background var(--dur-1);
+}
+.dict-mode input { position: absolute; opacity: 0; pointer-events: none; }
+.dict-mode span { font-weight: 600; font-size: var(--fs-sm); }
+.dict-mode small { color: var(--ink-3); font-size: var(--fs-xs); }
+.dict-mode:hover { border-color: var(--ink-4); }
+.dict-mode:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.dict-mode:has(input:focus-visible) { box-shadow: var(--ring); }
+.dict-opts { gap: var(--sp-4); align-items: flex-end; }
+.dict-speed { flex-direction: row; align-items: center; gap: var(--sp-2); }
+.dict-speed .field__label { margin: 0; }
+.dict-speed select { width: auto; }
+.dict-dots { margin-top: var(--sp-1); }
+.dict-dots .q-dot { cursor: pointer; }
+.dict-keylist { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2) var(--sp-3); margin: 0; }
+.dict-keylist dt { white-space: nowrap; }
+.dict-keylist dd { margin: 0; color: var(--ink-2); }
+
+/* ---------- Một câu ---------- */
+.dict-shell { max-width: 760px; margin: 0 auto; }
+.dict-card { padding: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-4); }
+.dict-head { gap: var(--sp-2); min-height: 24px; }
+.dict-speaker {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-pill);
+  background: var(--info-soft);
+  color: var(--info);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  vertical-align: 0.1em;
+}
+.dict-player {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink-3);
+  overflow: hidden;
+}
+.dict-player__icon svg { width: 28px; height: 28px; transition: color var(--dur-2); }
+.dict-player.is-playing .dict-player__icon svg { color: var(--accent); animation: dict-pulse 1.2s var(--ease-out) infinite; }
+@keyframes dict-pulse { 50% { transform: scale(1.12); } }
+.dict-player .dict-media { display: none; }
+.dict-player.is-visible { background: var(--ink); }
+.dict-player.is-visible .dict-player__icon { display: none; }
+.dict-player.is-visible video.dict-media { display: block; width: 100%; max-height: 50vh; }
+.dict-controls { gap: var(--sp-2); }
+.dict-controls kbd, .dict-actions kbd { margin-left: var(--sp-1); }
+.dict-mask {
+  font-size: var(--fs-lg);
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.dict-hint {
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+}
+.dict-hint p { margin-top: var(--sp-1); font-size: var(--fs-lg); letter-spacing: 0.04em; color: var(--ink); overflow-wrap: anywhere; }
+.dict-input {
+  min-height: 84px;
+  font-size: var(--fs-lg);
+  line-height: 1.5;
+  resize: vertical;
+}
+.dict-input[readonly] { background: var(--surface-2); color: var(--ink-2); }
+.dict-actions { gap: var(--sp-2); }
+.dict-keys { margin-top: var(--sp-3); text-align: center; }
+
+/* ---------- Kết quả một câu: tô từng từ ---------- */
+.dict-result { margin-top: 0; }
+.dict-answer { font-size: var(--fs-lg); line-height: 2.1; color: var(--ink); overflow-wrap: anywhere; }
+.dw { position: relative; display: inline-block; padding: 0 3px; border-radius: var(--r-xs); line-height: 1.5; }
+.dw--ok { color: var(--good); }
+.dw--wrong { background: var(--danger-soft); color: var(--danger); font-weight: 600; }
+/* Chế độ tối: từ sai nằm trên khối kết quả đã nhuốm đỏ nên hai lớp --danger-soft chồng nhau, chữ --danger chỉ đạt khoảng 4,1:1
+   (cần 4,5:1); pha thêm màu chữ. Hai bộ chọn như tokens.css (chọn tối bằng nút, hoặc theo hệ thống). */
+:root[data-theme="dark"] .dw--wrong { color: color-mix(in srgb, var(--danger) 60%, var(--ink)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dw--wrong { color: color-mix(in srgb, var(--danger) 60%, var(--ink)); } }
+.dw--missing { color: var(--ink-2); text-decoration: underline dotted var(--danger); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.dw--extra { color: var(--ink-3); }
+.dw--extra s { text-decoration-color: var(--danger); }
+.dw--typo { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+.dw--given, .dw--plain { color: var(--ink-3); }
+.dw__typed {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ink-2);   /* --ink-3 trên nền từ sai (hai lớp nhuốm đỏ) chỉ đạt 4,47:1 ở chế độ tối */
+  text-decoration: line-through;
+  text-align: center;
+}
+.dict-legend { margin-top: var(--sp-2); display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.dict-legend .dw { font-size: var(--fs-xs); }
+.dict-note { display: flex; gap: var(--sp-2); align-items: flex-start; margin-top: var(--sp-2); color: var(--ink-2); }
+.dict-note svg { flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; color: var(--warn); }
+.dict-add__btn { cursor: pointer; border: 0; }
+.dict-add__btn svg { width: 12px; height: 12px; }
+.dict-add__btn small { margin-left: var(--sp-1); }
+
+/* ---------- Kết quả lượt ---------- */
+.dict-classes { display: grid; grid-template-columns: 1fr auto; gap: var(--sp-2) var(--sp-4); margin: 0; }
+.dict-classes dt { color: var(--ink-2); font-size: var(--fs-sm); }
+.dict-classes dd { margin: 0; font-weight: 600; }
+.dict-shadow__list { list-style: decimal; margin: 0; padding-left: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-3); }
+.dict-shadow__row p { margin-bottom: var(--sp-2); }
+
+/* ---------- Đánh dấu câu ---------- */
+.dict-time { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--ink-3); white-space: nowrap; }
+.dict-marks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.dict-mark {
+  display: grid;
+  grid-template-columns: minmax(0, 120px) minmax(0, 1fr);
+  gap: var(--sp-3);
+  align-items: start;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.dict-mark.is-next { box-shadow: inset 3px 0 0 var(--accent); background: var(--accent-soft); }
+.dict-mark.is-done .dict-time { color: var(--accent-text); }
+.dict-mark__text { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; font-size: var(--fs-sm); min-width: 0; overflow-wrap: anywhere; }
+.dict-mark__text textarea { width: 100%; }
+
+/* ---------- Danh sách, tab buổi học, trang chủ ---------- */
+.dict-item { display: block; color: inherit; text-decoration: none; }
+.dict-item:hover { box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-1); }
+.dict-item__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.dict-item__icon svg { width: 18px; height: 18px; }
+.dict-cands { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.dict-cand { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) 0; border-top: 1px solid var(--line); }
+.dict-cand:first-child { border-top: 0; }
+.dict-widget__rows { display: flex; flex-direction: column; gap: var(--sp-2); }
+
+@media (max-width: 560px) {
+  .dict-intro__main { padding: var(--sp-5); }
+  .dict-card { padding: var(--sp-4); }
+  .dict-mark { grid-template-columns: 1fr; gap: var(--sp-1); }
+  .dict-cand { flex-wrap: wrap; }
+  .dict-keys { display: none; }
+  .dict-keycard { display: none; }   /* điện thoại không có Tab, Ctrl: bảng phím tắt chỉ chiếm chỗ */
+}
+@media (prefers-reduced-motion: reduce) {
+  .dict-player.is-playing .dict-player__icon svg { animation: none; }
+}
+
+/* ---------- Chỉnh mốc, phụ đề, xoá bài (js/features/dictation.js, B2) ---------- */
+.dict-nudge { margin-top: var(--sp-1); }
+.dict-nudge summary { cursor: pointer; font-size: var(--fs-sm); color: var(--ink-2); }
+.dict-nudge__body { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-2); }
+.dict-nudge__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.dict-nudge__row > .xs { min-width: 6.5em; }
+.dict-offset { margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
+.dict-offset summary { cursor: pointer; font-weight: 600; font-size: var(--fs-sm); }
+.dict-offset__body { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-3); }
+
+/* ---------- Tạo bài từ video + phụ đề (js/features/dictation-new.js) ---------- */
+.dict-new { max-width: 860px; }
+.dict-new__card { display: flex; flex-direction: column; gap: var(--sp-4); }
+.dict-new__file { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
+.dict-new__name { max-width: 100%; }
+.dict-new__preview:empty { display: none; }
+.dict-new__preview .dict-media { display: block; width: 100%; border-radius: var(--r-md); }
+.dict-new__preview.is-video .dict-media { max-height: 280px; background: var(--ink); }
+.dict-new__opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-3) var(--sp-5); align-items: center; }
+.dict-new__inline { flex-direction: row; align-items: center; gap: var(--sp-2); }
+.dict-new__inline .field__label { margin: 0; white-space: nowrap; }
+.dict-new__inline .input { width: auto; max-width: 150px; }
+.dict-new__found { display: flex; flex-direction: column; gap: var(--sp-1); }
+.dict-new__found p { display: flex; gap: var(--sp-2); align-items: flex-start; }
+.dict-new__found p svg { flex-shrink: 0; width: 14px; height: 14px; margin-top: 2px; }
+.dict-new__cues { max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md); }
+.dict-new__cues .table { margin: 0; }
+.dict-new__cues:focus-visible { box-shadow: var(--ring); outline: none; }
+.dict-new__tools { gap: var(--sp-2); align-items: center; }
+.dict-new__nav { margin-top: var(--sp-2); }
+.dict-new__group { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.dict-new__group.is-on { border-color: var(--accent); }
+.dict-new__group-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); }
+.dict-new__group-head .btn { margin-left: auto; }
+.dict-new__sents { list-style: none; margin: 0; padding: 0 var(--sp-4) var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-1); }
+.dict-new__sent {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: var(--sp-3);
+  align-items: start;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.dict-new__sent-text { font-size: var(--fs-sm); overflow-wrap: anywhere; min-width: 0; }
+.dict-new__sent-text textarea { width: 100%; }
+/* Cờ của câu: chữ tiếng Việt đầy đủ (TA.subtitles.FLAG_TEXT), có thể dài hơn một dòng nên chip được xuống dòng */
+.dict-new__flag { height: auto; min-height: 24px; padding-block: 2px; white-space: normal; line-height: 1.35; text-align: left; }
+.dict-new__sent-actions { display: flex; gap: var(--sp-1); }
+.dict-new__assist { margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--sp-3); }
+
+@media (max-width: 560px) {
+  .dict-new__sent { grid-template-columns: 1fr; gap: var(--sp-1); }
+  .dict-new__group-head .btn { margin-left: 0; }
+  .dict-new__file { padding: var(--sp-3); }
+}
+
+/* ---------- YouTube nhúng (js/features/dictation-youtube.js, B3): khung 16:9 co theo chiều rộng (≥ 480×270 khi đủ chỗ), không phủ gì lên khung ---------- */
+.dict-player--yt { display: block; min-height: 0; padding: 0; background: transparent; color: inherit; overflow: visible; }
+.dict-yt { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; min-width: 0; }
+.dict-yt__frame { width: 100%; min-width: min(480px, 100%); aspect-ratio: 16 / 9; min-height: 200px; background: var(--surface-3); }
+.dict-yt__frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.dict-yt__status:empty { display: none; }
+.dict-yt__status p { display: flex; gap: var(--sp-2); align-items: flex-start; margin: 0; }
+.dict-yt__status svg { flex-shrink: 0; width: 14px; height: 14px; margin-top: 2px; }
+.dict-yt__error { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); background: var(--warn-soft); }
+.dict-yt__error svg { color: var(--warn); }
+.dict-yt-gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.dict-yt-gate > svg { flex-shrink: 0; width: 16px; height: 16px; color: var(--info); }
+.dict-yt-gate p { flex: 1 1 220px; min-width: 0; margin: 0; }
+.dict-yt-intro { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-4); }
+.dict-yt-park { display: none; }
+.dict-shadow__player { margin-bottom: var(--sp-4); }
+.dict-new__yt-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.dict-new__yt-row .input { flex: 1 1 240px; min-width: 0; }
+.dict-new__yt-howto { display: flex; gap: var(--sp-2); align-items: flex-start; }
+.dict-new__yt-howto svg { flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; }

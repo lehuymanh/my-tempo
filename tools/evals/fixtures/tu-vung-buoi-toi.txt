@@ -1,0 +1,8 @@
+TỪ VỰNG CHỦ ĐỀ CUỘC HỌP
+(cô gửi, học trước cho buổi tới)
+
+agenda (n) - chương trình họp
+minutes (n) - biên bản cuộc họp
+attendee (n) - người tham dự
+adjourn (v) - kết thúc, tạm dừng cuộc họp
+facilitate (v) - điều phối, tạo điều kiện
