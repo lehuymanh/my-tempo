@@ -1,6 +1,9 @@
 # Kế hoạch 0.8: tự động nhờ Claude chấm từ app, giao diện kiểu Duolingo
 
-Trạng thái: đã duyệt theo đề xuất (05/12/2026). **A1, A2 xong**; chờ duyệt D0. Bản 0.7.0 đã lưu (tag
+Trạng thái: đã duyệt theo đề xuất (05/12/2026). **A1, A2 xong** (phát hành 0.7.1). **D0 xong**: số đo ở
+[design/reference-tokens-duolingo.md](design/reference-tokens-duolingo.md). **D1–D6 bỏ** (05/12/2026): app được gộp
+vào Nhịp và theo giao diện Nhịp, xem kế hoạch v4 `docs/ke-hoach-v4-gop-noi-viet.md` và ADR-006 trong thư mục Nhịp
+(`E:\english-journal-main\english-journal-main\docs\`); sau phase G1 hai file này nằm trong repo này. Bản 0.7.0 đã lưu (tag
 `v0.7.0`, bộ cài `dist/TOEIC-Speaking-Setup-0.7.0.exe`); 0.8 làm trên nhánh `feat/0.8-autograde-duolingo`.
 
 Quyết định (mục E, "Duyệt theo đề xuất"): E1 làm chấm qua Claude Code, giữ hai cách cũ bên dưới; E2 nút
