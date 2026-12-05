@@ -116,11 +116,29 @@ def serve(
     no_browser: Annotated[
         bool, typer.Option("--no-browser", help="Không tự mở trình duyệt.")
     ] = False,
+    engine: Annotated[
+        bool,
+        typer.Option(
+            "--engine",
+            help="Chế độ bộ máy cho Nhịp (ADR-006): chỉ API, cổng tự chọn, cần khoá trong "
+            "biến môi trường TOEIC_ENGINE_KEY; in một dòng JSON khi sẵn sàng.",
+        ),
+    ] = False,
 ) -> None:
     """Chạy giao diện thi trên http://127.0.0.1 (chỉ máy này truy cập được)."""
     from toeic_grader import launcher
 
     cfg = _load(config)
+    if engine:
+        from toeic_grader.web.server import run_engine
+
+        init_data(cfg)
+        try:
+            run_engine(cfg, config)
+        except ValueError as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(code=2) from exc
+        return
     host, port = cfg.server.host, cfg.server.port
     state = launcher.port_state(host, port)
     if state == "ours":

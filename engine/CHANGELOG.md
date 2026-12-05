@@ -1,5 +1,14 @@
 # Changelog
 
+## Chưa phát hành – gộp vào Nhịp TOEIC 2.0 (nhánh feat/2.0-nhip)
+
+Theo ADR-006 và kế hoạch v4 (`../docs/ke-hoach-v4-gop-noi-viet.md`).
+
+- **G1:** mã nằm ở `engine/` của repo gộp; Nhịp ở gốc.
+- **G2:** `toeic-app serve --engine`: chế độ bộ máy chỉ có API, cổng tự chọn, in một dòng JSON khi sẵn sàng; mọi
+  yêu cầu cần header `X-Engine-Key` bằng khoá trong biến môi trường `TOEIC_ENGINE_KEY`; từ chối yêu cầu có
+  `Origin` hoặc `Host` lạ. App cũ (không `--engine`) không đổi.
+
 ## 0.7.1 – Chấm tự động qua Claude Code (05/12/2026)
 
 Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D) để cho 0.8.0.

@@ -4,10 +4,14 @@
 - If an Origin header is present it must be one of those origins.
 - State-changing methods (POST/PUT/PATCH/DELETE) must carry an allowed Origin, so a page on
   another site cannot drive the app even with a "simple" cross-site form post.
+
+Engine mode (ADR-006) swaps this for EngineOnlyMiddleware: the app sits behind Nhịp's server,
+which calls it server to server with a per-run key.
 """
 
 from __future__ import annotations
 
+import hmac
 from collections.abc import Awaitable, Callable, MutableMapping
 from typing import Any
 
@@ -45,15 +49,47 @@ class LocalOnlyMiddleware:
         if reason is None:
             await self.app(scope, receive, send)
             return
-        body = f'{{"detail": "Từ chối: {reason}"}}'.encode()
-        await send(
-            {
-                "type": "http.response.start",
-                "status": 403,
-                "headers": [
-                    (b"content-type", b"application/json; charset=utf-8"),
-                    (b"content-length", str(len(body)).encode()),
-                ],
-            }
-        )
-        await send({"type": "http.response.body", "body": body})
+        await _deny(send, 403, reason)
+
+
+KEY_HEADER = "x-engine-key"
+
+
+class EngineOnlyMiddleware:
+    """Every request must carry the per-run key in X-Engine-Key and a loopback Host. An Origin
+    header means a browser reached the engine directly, which never happens through Nhịp's
+    server, so it is refused."""
+
+    def __init__(self, app: ASGIApp, port: int, key: str) -> None:
+        self.app = app
+        self.allowed_hosts = {f"{name}:{port}" for name in LOOPBACK_NAMES}
+        self.key = key.encode()
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
+        if headers.get("host", "") not in self.allowed_hosts:
+            await _deny(send, 403, "host không hợp lệ")
+        elif "origin" in headers:
+            await _deny(send, 403, "trình duyệt không gọi thẳng bộ máy")
+        elif not hmac.compare_digest(headers.get(KEY_HEADER, "").encode(), self.key):
+            await _deny(send, 401, "thiếu khoá")
+        else:
+            await self.app(scope, receive, send)
+
+
+async def _deny(send: Send, status: int, reason: str) -> None:
+    body = f'{{"detail": "Từ chối: {reason}"}}'.encode()
+    await send(
+        {
+            "type": "http.response.start",
+            "status": status,
+            "headers": [
+                (b"content-type", b"application/json; charset=utf-8"),
+                (b"content-length", str(len(body)).encode()),
+            ],
+        }
+    )
+    await send({"type": "http.response.body", "body": body})

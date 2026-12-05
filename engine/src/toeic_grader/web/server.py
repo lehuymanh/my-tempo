@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import os
+import socket
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -24,7 +27,7 @@ from toeic_grader.pipeline.evidence import Transcriber
 from toeic_grader.pipeline.runner import AnalysisQueue, Analyzer
 from toeic_grader.sessions import SessionStore
 from toeic_grader.web.api import router
-from toeic_grader.web.security import LocalOnlyMiddleware
+from toeic_grader.web.security import EngineOnlyMiddleware, LocalOnlyMiddleware
 from toeic_grader.writing_sessions import WritingStore
 
 log = logging.getLogger(__name__)
@@ -50,11 +53,15 @@ def create_app(
     *,
     ydl_factory: YdlFactory | None = None,
     config_file: Path | None = None,
+    engine_key: str | None = None,
 ) -> FastAPI:
     """`ydl_factory` replaces yt-dlp in tests so that no test touches the network.
 
     `config_file` is the --config the app was started with; the "connect Claude Desktop" button
     passes it on to the MCP server.
+
+    `engine_key` turns on engine mode (ADR-006): JSON API only, no pages, every request must
+    carry the key (Nhịp's server calls it server to server).
     """
     app = FastAPI(
         title="TOEIC Speaking Grader",
@@ -96,9 +103,35 @@ def create_app(
         on_marked=app.state.auto_split.start,
     )
     app.include_router(router)
-    app.mount("/", RevalidatedStatic(directory=static_dir(), html=True), name="static")
-    app.add_middleware(LocalOnlyMiddleware, port=config.server.port)
+    if engine_key is None:
+        app.mount("/", RevalidatedStatic(directory=static_dir(), html=True), name="static")
+        app.add_middleware(LocalOnlyMiddleware, port=config.server.port)
+    else:
+        app.add_middleware(EngineOnlyMiddleware, port=config.server.port, key=engine_key)
     return app
+
+
+ENGINE_KEY_ENV = "TOEIC_ENGINE_KEY"
+MIN_KEY_CHARS = 32
+
+
+def run_engine(config: AppConfig, config_file: Path | None = None) -> None:
+    """Engine mode: serve the JSON API on a free loopback port and print one JSON ready line
+    with that port. The key comes from the environment, never the command line."""
+    key = os.environ.get(ENGINE_KEY_ENV, "")
+    if len(key) < MIN_KEY_CHARS:
+        raise ValueError(f"{ENGINE_KEY_ENV} must hold a key of at least {MIN_KEY_CHARS} characters")
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind((config.server.host, 0))  # host is validated config: always 127.0.0.1
+    sock.listen(128)  # connections wait in the backlog until uvicorn accepts them
+    port = sock.getsockname()[1]
+    cfg = config.model_copy(update={"server": config.server.model_copy(update={"port": port})})
+    app = create_app(cfg, config_file=config_file, engine_key=key)
+    server = uvicorn.Server(
+        uvicorn.Config(app, log_level="warning", access_log=False, proxy_headers=False)
+    )
+    print(json.dumps({"engine": "ready", "port": port, "version": __version__}), flush=True)
+    server.run(sockets=[sock])
 
 
 def run(config: AppConfig, config_file: Path | None = None) -> None:

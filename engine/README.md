@@ -685,6 +685,23 @@ uv run python scripts/build_mcpb.py   # đóng gói dist/toeic-speaking.mcpb (c�
 uv run python scripts/build_windows.py   # dựng bộ cài Windows (cần Inno Setup 6), xem mục bộ cài
 ```
 
+### Chế độ bộ máy cho Nhịp (Nhịp TOEIC 2.0, đang gộp)
+
+Từ thư mục `engine/`, các lệnh trên chạy như cũ. Khi gộp vào Nhịp (ADR-006 ở `../docs/`), máy chủ Nhịp chạy app
+ở **chế độ bộ máy**:
+
+```powershell
+$env:TOEIC_ENGINE_KEY = "<khoá ngẫu nhiên, ít nhất 32 ký tự>"
+uv run toeic-app serve --engine
+```
+
+- Chỉ có API JSON (`/api/...`), không phục vụ trang; nghe một cổng trống trên 127.0.0.1 và in đúng một dòng
+  `{"engine": "ready", "port": …, "version": …}` khi sẵn sàng.
+- Mọi yêu cầu phải có header `X-Engine-Key` bằng khoá trong biến môi trường (không bao giờ đưa khoá vào dòng
+  lệnh); yêu cầu có `Origin` (tức là trình duyệt gọi thẳng) hay `Host` lạ bị từ chối. Thiếu khoá hoặc khoá ngắn
+  thì không khởi động (mã thoát 2).
+- Chạy `serve` không có `--engine` vẫn là app cũ đầy đủ giao diện, cho tới khi màn mới trong Nhịp xong (G9).
+
 **Giao diện:** theo [DESIGN.md](DESIGN.md) (token, component, tham chiếu GOV.UK). Mở `/styleguide.html` khi app
 đang chạy để xem mọi component ở mọi trạng thái; thêm component mới vào cả hai nơi. Màn thi
 (`exam.html`, `video-exam.html`, `writing-exam.html`) giữ giao diện giống đề ETS, không theo DESIGN.md.

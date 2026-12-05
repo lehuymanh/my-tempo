@@ -3,7 +3,10 @@
 **Trạng thái:** đã duyệt theo đề xuất (2026-12-05): Q1–Q11 lấy đúng cột "Đề xuất" ở mục 8. **G0 xong:**
 [ADR-006-gop-noi-viet.md](ADR-006-gop-noi-viet.md). **G1 xong** (nhánh `feat/2.0-nhip` của repo `TOEIC_GRADER`): Nhịp
 ở gốc, Grader ở `engine/` (giữ lịch sử git); test engine 417 qua; test Nhịp qua hết trừ 3 test harness cần
-`.claude/settings.json` (xem dưới). Chờ duyệt G2.
+`.claude/settings.json` (xem dưới). **G2 xong:** `toeic-app serve --engine` (chỉ API, cổng tự chọn, dòng JSON
+sẵn sàng, khoá `X-Engine-Key` từ biến môi trường `TOEIC_ENGINE_KEY`, từ chối `Origin` và `Host` lạ); API hiện có đã đủ
+cho mọi màn (mọi yêu cầu của giao diện cũ đều qua `/api`, trừ tệp AudioWorklet sẽ theo màn ghi âm sang Nhịp ở G6).
+Chờ duyệt G3. Việc tự tắt bộ máy khi máy chủ Nhịp chết để cho G3, làm cùng phía Node.
 
 Lệch so với kế hoạch ở G1:
 - Tài liệu của Grader nằm ở `engine/docs/` (không phải `docs/engine/`) để giữ nguyên các liên kết tương đối trong
