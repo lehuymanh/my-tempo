@@ -8,6 +8,10 @@ Theo ADR-006 và kế hoạch v4 (`../docs/ke-hoach-v4-gop-noi-viet.md`).
 - **G2:** `toeic-app serve --engine`: chế độ bộ máy chỉ có API, cổng tự chọn, in một dòng JSON khi sẵn sàng; mọi
   yêu cầu cần header `X-Engine-Key` bằng khoá trong biến môi trường `TOEIC_ENGINE_KEY`; từ chối yêu cầu có
   `Origin` hoặc `Host` lạ. App cũ (không `--engine`) không đổi.
+- **G3:** cờ `--exit-on-stdin-close` (chỉ dùng với `--engine`): bộ máy tự tắt khi đầu vào chuẩn đóng, tức là khi
+  máy chủ Nhịp thoát hay chết bất ngờ; tắt êm trong tối đa 5 giây. Máy chủ Nhịp (`tools/server.mjs`,
+  `tools/lib/engine.mjs`) khởi động, theo dõi, tắt bộ máy và chuyển tiếp `/api/sw/*` tới `/api/*` của nó; dữ
+  liệu và cấu hình của bộ máy khi chạy dưới Nhịp nằm ở `<thư mục dữ liệu Nhịp>/noi-viet/`.
 
 ## 0.7.1 – Chấm tự động qua Claude Code (05/12/2026)
 

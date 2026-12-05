@@ -6,7 +6,21 @@
 `.claude/settings.json` (xem dưới). **G2 xong:** `toeic-app serve --engine` (chỉ API, cổng tự chọn, dòng JSON
 sẵn sàng, khoá `X-Engine-Key` từ biến môi trường `TOEIC_ENGINE_KEY`, từ chối `Origin` và `Host` lạ); API hiện có đã đủ
 cho mọi màn (mọi yêu cầu của giao diện cũ đều qua `/api`, trừ tệp AudioWorklet sẽ theo màn ghi âm sang Nhịp ở G6).
-Chờ duyệt G3. Việc tự tắt bộ máy khi máy chủ Nhịp chết để cho G3, làm cùng phía Node.
+**G3 xong:** `tools/lib/engine.mjs` + `tools/server.mjs`: máy chủ Nhịp chạy `serve --engine --exit-on-stdin-close`
+bằng Python của `engine/.venv`, khoá mới mỗi lần, chờ dòng sẵn sàng (tối đa 120 giây), chuyển tiếp `/api/sw/<x>` →
+`/api/<x>` sau mọi kiểm tra Host/Origin/cookie/`X-Nhip` của Nhịp (không chuyển cookie, Origin, Referer; HTML hay SVG từ
+bộ máy được trả kèm `Content-Security-Policy: sandbox`); `GET /api/sw-status` → `{state, message, version}` với
+`state` là `missing | stopped | starting | ready | error`, chưa sẵn sàng thì `/api/sw/*` trả 503 kèm trạng thái. Bộ máy
+chết khi đang chạy thì khởi động lại sau 1 giây, tối đa một lần mỗi 10 phút; chết lúc khởi động, treo, dòng lạ thì báo
+lỗi. Tắt máy chủ: đóng stdin, quá 8 giây thì giết. Máy chủ Nhịp chết bất ngờ thì bộ máy tự tắt (đo thật: 0,7 giây sau
+`taskkill /F` tiến trình Node). Dữ liệu, cấu hình của bộ máy: `<thư mục dữ liệu Nhịp>/noi-viet/` (theo Q9).
+Chờ duyệt G4.
+
+Lệch so với kế hoạch ở G3:
+- Đường trạng thái là `/api/sw-status` (không phải `/api/sw/status`) để không lẫn với API của bộ máy.
+- Chưa có nút "Thử lại" khi bộ máy lỗi: khởi động lại Nhịp; nút sẽ đi cùng màn Nói & Viết ở G5.
+- Còn mở: bộ máy tắt không chủ động dừng lượt chấm `claude -p` đang chạy; chưa kiểm lượt đó kết thúc thế nào khi
+  bộ máy thoát (điểm từng câu đã gửi thì đã lưu).
 
 Lệch so với kế hoạch ở G1:
 - Tài liệu của Grader nằm ở `engine/docs/` (không phải `docs/engine/`) để giữ nguyên các liên kết tương đối trong

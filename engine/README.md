@@ -700,6 +700,11 @@ uv run toeic-app serve --engine
 - Mọi yêu cầu phải có header `X-Engine-Key` bằng khoá trong biến môi trường (không bao giờ đưa khoá vào dòng
   lệnh); yêu cầu có `Origin` (tức là trình duyệt gọi thẳng) hay `Host` lạ bị từ chối. Thiếu khoá hoặc khoá ngắn
   thì không khởi động (mã thoát 2).
+- Bình thường không cần gõ lệnh trên: `node tools/server.mjs` (và `Nhip.cmd`) của Nhịp tự chạy
+  `serve --engine --exit-on-stdin-close` bằng Python của `engine/.venv`, với khoá mới mỗi lần, dữ liệu và cấu hình ở
+  `<thư mục dữ liệu Nhịp>/noi-viet/`, rồi chuyển tiếp `/api/sw/*` tới bộ máy. `--exit-on-stdin-close` làm bộ máy tự
+  tắt khi máy chủ Nhịp thoát hay chết; bộ máy chết khi đang chạy thì Nhịp khởi động lại một lần (tối đa một lần
+  mỗi 10 phút), trạng thái xem ở `GET /api/sw-status`.
 - Chạy `serve` không có `--engine` vẫn là app cũ đầy đủ giao diện, cho tới khi màn mới trong Nhịp xong (G9).
 
 **Giao diện:** theo [DESIGN.md](DESIGN.md) (token, component, tham chiếu GOV.UK). Mở `/styleguide.html` khi app

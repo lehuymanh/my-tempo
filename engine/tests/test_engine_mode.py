@@ -103,3 +103,21 @@ def test_serve_engine_refuses_to_start_without_a_long_key(tmp_path):
         )
         assert res.returncode == 2, res.stderr
         assert ENGINE_KEY_ENV in res.stderr and res.stdout == ""
+
+
+def test_serve_engine_exits_when_its_parent_closes_stdin(tmp_path):
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "toeic_grader.cli.app", "serve", "--engine", "--exit-on-stdin-close"],
+        env=_engine_env(tmp_path, KEY), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, text=True, encoding="utf-8",
+    )
+    try:
+        assert proc.stdout is not None and proc.stdin is not None
+        assert json.loads(proc.stdout.readline())["engine"] == "ready"
+        assert proc.poll() is None  # stays up while the parent's end of stdin is open
+        proc.stdin.close()  # what the OS does when Nhịp's server exits or dies
+        assert proc.wait(timeout=20) == 0
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=10)

@@ -37,6 +37,8 @@
  *   PATCH /api/upload/:id (Upload-Offset, Content-Type: application/offset+octet-stream) → 204, Upload-Offset mới (409: lệch)
  *   HEAD /api/upload/:id → Upload-Offset, Upload-Length · POST /api/upload/:id/finish → như PUT /api/files hoặc POST /api/inbox
  *   DELETE /api/upload/:id huỷ. Tối đa 2 phiên cùng nhận khúc (503); phiên dở quá 24 giờ bị dọn.
+ * Nói & Viết (tools/lib/engine.mjs, docs/ADR-006-gop-noi-viet.md): GET /api/sw-status → { state, message, version };
+ *   /api/sw/<x> (mọi phương thức) chuyển tiếp tới /api/<x> của bộ máy Python sau các kiểm tra ở trên (503 khi chưa sẵn sàng).
  * Thiết kế và số đo: docs/ADR-003-nhip-v2.md (quyết định 3).
  */
 import http from 'node:http';
@@ -53,6 +55,7 @@ import { loadCore, lookupCore } from './lib/dict-core.mjs';
 import { mergeDict } from './lib/dict.mjs';
 import { onlineClients, lookupOnline, readDatamuseKey, CACHE_DAYS } from './lib/dict-online.mjs';
 import { createClient, NetError } from './lib/wikimedia.mjs';
+import { createEngine, defaultCommand } from './lib/engine.mjs';
 import { LIMITS, HttpError, limitFor, sizeText, declaredLength, freeSpace, sendFile, receive, moveInto, writeJsonAtomic, cleanTemp, createUploads, tempName, DAY_MS } from './lib/stream.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -110,7 +113,9 @@ const safeName = (s) => String(s || 'tep').normalize('NFC').replace(/[\\/:*?"<>|
 // upload: { limits: { file, media }, freeSpace(dir) → byte, ttl, maxActive } thay cho mặc định (test; tools/lib/stream.mjs)
 // dictNet: { fetch, minIntervalMs } thay cho fetch thật của phần tra từ điển trực tuyến mặc định (test: không ra mạng); khoá Datamuse
 //   của người học đọc từ <dataDir>/.datamuse-key mỗi lần tra (tools/lib/dict-online.mjs readDatamuseKey)
-export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {} } = {}) {
+// engine: { command, args, cwd, env, … } của bộ máy Nói & Viết (tools/lib/engine.mjs createEngine); không có thì không chạy bộ máy
+//   (test), main() truyền defaultCommand(ROOT)
+export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null } = {}) {
   fs.mkdirSync(path.join(dataDir, 'tep'), { recursive: true });
   const limits = { ...LIMITS, ...(upload.limits || {}) };
   const free = upload.freeSpace || freeSpace;
@@ -124,6 +129,11 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
   if (!/^[0-9a-f]{64}$/.test(token)) { token = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(tokenFile, token, { mode: 0o600 }); }
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   const clients = new Set();
+
+  // ---------- Bộ máy Nói & Viết: dữ liệu, cấu hình riêng ở <dataDir>/noi-viet (kế hoạch v4, Q9) ----------
+  const swDir = path.join(dataDir, 'noi-viet');
+  const engine = createEngine({ ...(engineOpts || {}), log, env: { TOEIC_DATA_DIR: swDir, TOEIC_CONFIG: path.join(swDir, 'config.toml'), ...((engineOpts && engineOpts.env) || {}) } });
+  engine.start();
 
   // ---------- Sao lưu hằng ngày: du-lieu/sao-luu/nhip-YYYY-MM-DD.db, giữ 14 bản ----------
   const backupDir = path.join(dataDir, 'sao-luu');
@@ -270,6 +280,14 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     const p = url.pathname, m = req.method;
     const write = m !== 'GET' && m !== 'HEAD';
     if (write && req.headers['x-nhip'] !== '1') return fail(res, 403, 'thiếu X-Nhip');
+    if (p === '/api/sw-status' && m === 'GET') return send(res, 200, engine.status());
+    if (p === '/api/sw' || p.startsWith('/api/sw/')) {
+      if (!engine.ready()) {
+        const st = engine.status();
+        throw new HttpError(503, st.state === 'starting' ? 'Bộ máy Nói & Viết đang khởi động' : st.message || 'Bộ máy Nói & Viết chưa chạy', { body: { engine: st } });
+      }
+      return engine.proxy(req, res, p.slice('/api/sw'.length) + url.search);
+    }
     if (p === '/api/health' && m === 'GET') return send(res, 200, { ok: true, app: APP_ID, rev: currentRev(h), empty: isEmpty(h), node: process.version });
     if (p === '/api/state' && m === 'GET') {
       if (isEmpty(h)) return send(res, 200, { empty: true }, { 'X-Rev': String(currentRev(h)) });
@@ -660,9 +678,9 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     clients.clear();
     try { dailyBackup(); } catch { /* bỏ qua */ }
     try { h.db.close(); } catch { /* bỏ qua */ }
-    return new Promise((resolve) => server.close(() => resolve()));
+    return Promise.all([engine.stop(), new Promise((resolve) => server.close(() => resolve()))]).then(() => undefined);
   }
-  return { server, close, token, db: h };
+  return { server, close, token, db: h, engine };
 }
 
 function openBrowser(url) {
@@ -685,7 +703,7 @@ async function main() {
   } catch { /* chưa chạy */ }
   let app;
   try {
-    app = await createServer({ dataDir: path.resolve(a.data || path.join(ROOT, 'du-lieu')), port });
+    app = await createServer({ dataDir: path.resolve(a.data || path.join(ROOT, 'du-lieu')), port, engine: defaultCommand(ROOT) });
   } catch (err) {
     console.error(err.message);
     process.exitCode = 1;

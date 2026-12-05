@@ -6,6 +6,8 @@ import json
 import logging
 import os
 import socket
+import sys
+import threading
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -113,11 +115,25 @@ def create_app(
 
 ENGINE_KEY_ENV = "TOEIC_ENGINE_KEY"
 MIN_KEY_CHARS = 32
+GRACEFUL_SHUTDOWN_S = 5
 
 
-def run_engine(config: AppConfig, config_file: Path | None = None) -> None:
+def _stop_at_end_of_stdin(server: uvicorn.Server) -> None:
+    try:
+        while sys.stdin.buffer.read(4096):
+            pass  # the parent never writes; anything it does send is ignored
+    except (OSError, ValueError):
+        pass  # stdin already closed or broken: the parent is gone either way
+    server.should_exit = True  # uvicorn checks this every 0.1 s
+
+
+def run_engine(
+    config: AppConfig, config_file: Path | None = None, *, exit_on_stdin_close: bool = False
+) -> None:
     """Engine mode: serve the JSON API on a free loopback port and print one JSON ready line
-    with that port. The key comes from the environment, never the command line."""
+    with that port. The key comes from the environment, never the command line.
+    exit_on_stdin_close: Nhịp's server holds the other end of stdin, so end of input means it
+    exited or died; the engine then shuts down instead of living on as an orphan."""
     key = os.environ.get(ENGINE_KEY_ENV, "")
     if len(key) < MIN_KEY_CHARS:
         raise ValueError(f"{ENGINE_KEY_ENV} must hold a key of at least {MIN_KEY_CHARS} characters")
@@ -128,8 +144,16 @@ def run_engine(config: AppConfig, config_file: Path | None = None) -> None:
     cfg = config.model_copy(update={"server": config.server.model_copy(update={"port": port})})
     app = create_app(cfg, config_file=config_file, engine_key=key)
     server = uvicorn.Server(
-        uvicorn.Config(app, log_level="warning", access_log=False, proxy_headers=False)
+        uvicorn.Config(
+            app,
+            log_level="warning",
+            access_log=False,
+            proxy_headers=False,
+            timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S,
+        )
     )
+    if exit_on_stdin_close:
+        threading.Thread(target=_stop_at_end_of_stdin, args=(server,), daemon=True).start()
     print(json.dumps({"engine": "ready", "port": port, "version": __version__}), flush=True)
     server.run(sockets=[sock])
 

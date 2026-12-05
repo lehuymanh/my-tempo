@@ -124,6 +124,13 @@ def serve(
             "biến môi trường TOEIC_ENGINE_KEY; in một dòng JSON khi sẵn sàng.",
         ),
     ] = False,
+    exit_on_stdin_close: Annotated[
+        bool,
+        typer.Option(
+            "--exit-on-stdin-close",
+            help="Chỉ dùng với --engine: tự tắt khi đầu vào chuẩn đóng (máy chủ Nhịp đã thoát).",
+        ),
+    ] = False,
 ) -> None:
     """Chạy giao diện thi trên http://127.0.0.1 (chỉ máy này truy cập được)."""
     from toeic_grader import launcher
@@ -134,7 +141,7 @@ def serve(
 
         init_data(cfg)
         try:
-            run_engine(cfg, config)
+            run_engine(cfg, config, exit_on_stdin_close=exit_on_stdin_close)
         except ValueError as exc:
             typer.echo(str(exc), err=True)
             raise typer.Exit(code=2) from exc
