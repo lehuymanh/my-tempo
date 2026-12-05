@@ -1,0 +1,708 @@
+#!/usr/bin/env node
+/**
+ * Máy chủ cục bộ của Nhịp: phục vụ ứng dụng ở http://127.0.0.1:<cổng>/ và lưu dữ liệu học vào SQLite
+ * (du-lieu/nhip.db, node:sqlite có sẵn trong Node 24). 0 thư viện. Mở bằng Nhip.cmd (nhấp đúp) hoặc:
+ *
+ *   node tools/server.mjs [--port 5180] [--data du-lieu] [--open]
+ *
+ * Chỉ nghe 127.0.0.1. Bảo vệ: Host phải là 127.0.0.1/localhost đúng cổng (421); /api/* từ chối Origin lạ và
+ * Origin: null (403); cần cookie nhip_token (HttpOnly, SameSite=Strict) do chính trang của máy chủ nhận (401);
+ * yêu cầu ghi phải có header X-Nhip: 1 (trang lạ không gửi được nếu không qua preflight, mà máy chủ không trả CORS).
+ *
+ * API (JSON): GET /api/health · GET /api/state · POST /api/tx {client, ops} · POST /api/import (tệp "Xuất sao lưu")
+ * GET /api/export · POST /api/backup · GET /api/events (SSE: change, content) · /api/files[/id] (GET, PUT, DELETE)
+ * POST /api/inbox?date=YYYY-MM-DD&name=…&note=…[&kind=dictation&title=…] (tệp tải lên → content/_inbox/<ngày>/, ghi chú, loại gói tệp, tên gọi vào _meta.json);
+ * GET /api/inbox (tệp trong hộp thư, đã chép vào tai-lieu/ chưa: lấy từ `node tools/content.mjs status --json`).
+ * GET|POST /api/setup-ai (xem | cài máy chủ MCP nhip cho Claude Desktop, Codex: tools/lib/setup-ai.mjs).
+ * GET /api/spell?w= (chính tả, bộ kiểm tra của Windows, offline) · GET /api/ipa?w=&pos=&accent= (phiên âm Wiktionary, GỌI MẠNG:
+ *   ứng dụng chỉ gọi khi người học bấm "Tìm phiên âm" hoặc bật tự tìm; trả thêm ipa2 (giọng còn lại) và check: kiểm chéo
+ *   với lõi từ điển data/tu-dien-loi.js, tools/lib/ipa.mjs crossCheck).
+ * GET /api/dict?w=&pos=&online=0|1 → { word, core, online, merged } (docs/ke-hoach-v3.md §A1): core = tra lõi offline
+ *   data/tu-dien-loi.js; online = Wiktionary, vi.wiktionary, Datamuse (GỌI MẠNG, chỉ khi online=1: người học bấm "Tra trực
+ *   tuyến" hoặc bật trong Cài đặt; đệm trong bảng SQLite dict_cache 180 ngày); merged = khối "dict" đúng schema.
+ * POST /api/mock {date, title, parts?, cau?, docPhut?, source?, time?, key?, sessionId?, dryRun?, files: [{path: 'content/_inbox/<ngày>/<tên>',
+ *   role: audio|pdf|image|key, name?}]} → dựng đề thi thử (docs/ke-hoach-v3.md §C2; tools/lib/mock.mjs createMock, cùng lõi với
+ *   `node tools/content.mjs mock new`; parts: full|L|R|mini, cau: dải số câu của đề gốc "1-4,7-19,101-115", docPhut: số phút phần Đọc: mini
+ *   test và đề có cấu trúc riêng): tệp phải nằm trong content/_inbox/ (trang gửi tệp lên bằng /api/upload trước), `name` là tên
+ *   gốc để xếp tệp nghe, ảnh theo tên (hộp thư thêm -2 khi trùng tên); xong thì chạy build để SSE `content` báo trang nạp lại.
+ *   → {sessionId, exerciseId, missing, warnings, …, built}; lỗi 400, 409 (ngày đã có buổi: kèm sessions) bằng tiếng Việt;
+ *   dryRun: true chỉ tính (lưới đáp án, cảnh báo), không ghi, không build; ngày đã có buổi thì không lỗi mà có `conflict`.
+ *   role "table": bảng đề (.csv, .tsv, .xlsx theo mẫu docs/mau/de-thi.csv, Aiken, GIFT; một bảng, tối đa 8 MB) → importMock, cùng lõi với
+ *   `node tools/content.mjs mock import`: số câu, Part, đáp án, chữ đề theo bảng (không kèm parts, cau); kết quả thêm format, sheet; lỗi của bảng
+ *   (từng hàng) trả 400 và không ghi gì; tệp cột audio, image của bảng cũng chỉ nhận trong content/_inbox/.
+ * Tệp lớn theo luồng (tools/lib/stream.mjs, docs/ke-hoach-v3.md §2.1): tệp tĩnh và GET|HEAD /api/files/:id hỗ trợ Range
+ * (206, 416); PUT /api/files/:id và POST /api/inbox ghi luồng vào tệp tạm ẩn rồi đổi tên, trần 4 GB cho âm thanh, video,
+ * 200 MB cho tệp khác (413), ổ đĩa còn dưới 2 × cỡ tệp thì 507. Tải lên chia khúc kiểu tus, tiếp tục được:
+ *   POST /api/upload {name, size, type, target: 'files'|'inbox', date?, note?, kind?, title?, id?, addedAt?} → 201 {id, offset}, Location
+ *   PATCH /api/upload/:id (Upload-Offset, Content-Type: application/offset+octet-stream) → 204, Upload-Offset mới (409: lệch)
+ *   HEAD /api/upload/:id → Upload-Offset, Upload-Length · POST /api/upload/:id/finish → như PUT /api/files hoặc POST /api/inbox
+ *   DELETE /api/upload/:id huỷ. Tối đa 2 phiên cùng nhận khúc (503); phiên dở quá 24 giờ bị dọn.
+ * Thiết kế và số đo: docs/ADR-003-nhip-v2.md (quyết định 3).
+ */
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn, execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { openDb, importState, applyOps, assembleState, isEmpty, currentRev, backupTo, exportState } from './lib/db.mjs';
+import * as setupAi from './lib/setup-ai.mjs';
+import { createSpellWorker } from './lib/spell.mjs';
+import { lookupIpa } from './lib/ipa.mjs';
+import { loadCore, lookupCore } from './lib/dict-core.mjs';
+import { mergeDict } from './lib/dict.mjs';
+import { onlineClients, lookupOnline, readDatamuseKey, CACHE_DAYS } from './lib/dict-online.mjs';
+import { createClient, NetError } from './lib/wikimedia.mjs';
+import { LIMITS, HttpError, limitFor, sizeText, declaredLength, freeSpace, sendFile, receive, moveInto, writeJsonAtomic, cleanTemp, createUploads, tempName, DAY_MS } from './lib/stream.mjs';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const DEFAULT_PORT = 5180;
+const APP_ID = 'nhip-toeic';
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif', '.bmp': 'image/bmp',
+  '.ico': 'image/x-icon', '.pdf': 'application/pdf', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.opus': 'audio/ogg', '.aac': 'audio/aac', '.flac': 'audio/flac',
+  '.webm': 'audio/webm', '.mp4': 'video/mp4', '.txt': 'text/plain; charset=utf-8', '.md': 'text/markdown; charset=utf-8',
+  '.woff2': 'font/woff2',
+  // Video và phụ đề (chép chính tả, đề thi thử). .mov giữ đúng kiểu video/quicktime dù Chromium không đăng ký kiểu này
+  // (canPlayType('video/quicktime') trả ''; tệp H.264 + AAC vẫn thường phát được): trang tự kiểm bằng canPlayType và
+  // báo người học khi cần chuyển sang MP4, máy chủ không đoán thay. Phụ đề .srt, .ass… có thể không phải UTF-8: trang
+  // đọc byte rồi tự dò bảng mã.
+  '.mkv': 'video/x-matroska', '.mov': 'video/quicktime', '.m4v': 'video/x-m4v',
+  '.srt': 'application/x-subrip', '.vtt': 'text/vtt; charset=utf-8', '.ass': 'text/plain; charset=utf-8', '.ssa': 'text/plain; charset=utf-8',
+  '.sbv': 'text/plain; charset=utf-8', '.ttml': 'application/ttml+xml', '.dfxp': 'application/ttml+xml',
+};
+// Chỉ các phần này của dự án được phục vụ (không lộ du-lieu/, tools/, content/sessions/, .git/…)
+// data/tu-dien-loi.js: lõi từ điển offline, trang chèn <script> khi mở panel từ lần đầu (TA.dict.ensureCore)
+// docs/mau/de-thi.csv|xlsx: bảng mẫu để tải về soạn đề (trang Tạo đề thi thử, bước 2); không có tệp nào khác của docs/mau/
+const PUBLIC = [/^index\.html$/, /^assets\//, /^huong-dan\.html$/, /^css\//, /^js\//, /^data\/content\.js$/, /^data\/tu-dien-loi\.js$/, /^tai-lieu\//, /^content\/examples\//, /^docs\/[^/]+\.html$/, /^docs\/mau\/de-thi\.(?:csv|xlsx)$/, /^favicon\.ico$/];
+const MAX_JSON = 256 * 1024 * 1024;
+// /api/mock chỉ nhận chữ (khoá dán vào, danh sách đường dẫn): thân vài chục KB là nhiều
+const MAX_MOCK_JSON = 1024 * 1024;
+// Lỗi trả trước khi đọc hết thân yêu cầu: thân còn lại lớn hơn mức này (hoặc không rõ cỡ) thì đóng kết nối thay vì đọc bỏ
+const DRAIN_MAX = 64 * 1024 * 1024;
+
+function args(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith('--')) continue;
+    const k = a.slice(2);
+    if (['open', 'quiet'].includes(k)) out[k] = true;
+    else out[k] = argv[++i];
+  }
+  return out;
+}
+
+const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const safeName = (s) => String(s || 'tep').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^\.+/, '').slice(0, 120) || 'tep';
+
+/**
+ * Tạo máy chủ (chưa nghe). Trả về { server, close, handle } để dùng trong test.
+ * opts: { root, dataDir, port, log }
+ */
+// setupEnv: { env, home } cho test (nơi tìm cấu hình Claude Desktop, Codex); mặc định là máy thật
+// words: { spell(texts) → Promise<{ available, results }>, ipa(word, pos, accent) → Promise<kết quả>,
+//   dict(word, pos) → Promise<{ wikt, vi, datamuse }> (phần tra trực tuyến) } thay cho mặc định (test)
+// upload: { limits: { file, media }, freeSpace(dir) → byte, ttl, maxActive } thay cho mặc định (test; tools/lib/stream.mjs)
+// dictNet: { fetch, minIntervalMs } thay cho fetch thật của phần tra từ điển trực tuyến mặc định (test: không ra mạng); khoá Datamuse
+//   của người học đọc từ <dataDir>/.datamuse-key mỗi lần tra (tools/lib/dict-online.mjs readDatamuseKey)
+export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {} } = {}) {
+  fs.mkdirSync(path.join(dataDir, 'tep'), { recursive: true });
+  const limits = { ...LIMITS, ...(upload.limits || {}) };
+  const free = upload.freeSpace || freeSpace;
+  const ttl = upload.ttl || DAY_MS;
+  const h = await openDb(path.join(dataDir, 'nhip.db'));
+  // Bộ đệm tra từ điển trực tuyến (không phải dữ liệu học: không vào sao lưu JSON, xoá được bất cứ lúc nào)
+  h.db.exec('CREATE TABLE IF NOT EXISTS dict_cache (word TEXT NOT NULL, pos TEXT NOT NULL, json TEXT NOT NULL CHECK (json_valid(json)), fetched_at TEXT NOT NULL, PRIMARY KEY (word, pos))');
+  const tokenFile = path.join(dataDir, '.token');
+  let token = '';
+  try { token = fs.readFileSync(tokenFile, 'utf8').trim(); } catch { /* chưa có */ }
+  if (!/^[0-9a-f]{64}$/.test(token)) { token = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(tokenFile, token, { mode: 0o600 }); }
+  const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+  const clients = new Set();
+
+  // ---------- Sao lưu hằng ngày: du-lieu/sao-luu/nhip-YYYY-MM-DD.db, giữ 14 bản ----------
+  const backupDir = path.join(dataDir, 'sao-luu');
+  function dailyBackup(force = false) {
+    if (isEmpty(h)) return null;
+    const dest = path.join(backupDir, `nhip-${dayOf()}.db`);
+    if (!force && fs.existsSync(dest)) return null;
+    try {
+      backupTo(h, dest);
+      const old = fs.readdirSync(backupDir).filter((f) => /^nhip-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
+      for (const f of old.slice(0, Math.max(0, old.length - 14))) fs.rmSync(path.join(backupDir, f), { force: true });
+      return dest;
+    } catch (err) { log(`[nhip] không sao lưu được: ${err.message}`); return null; }
+  }
+  dailyBackup();
+
+  // ---------- SSE ----------
+  function broadcast(event, data) {
+    const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+    for (const res of clients) { try { res.write(msg); } catch { clients.delete(res); } }
+  }
+  const ping = setInterval(() => { for (const res of clients) { try { res.write(': ping\n\n'); } catch { clients.delete(res); } } }, 25000);
+  ping.unref();
+  // data/content.js đổi (npm run build, MCP publish) → báo trang nạp lại nội dung lớp
+  const contentFile = path.join(root, 'data', 'content.js');
+  let contentMtime = 0;
+  try { contentMtime = fs.statSync(contentFile).mtimeMs; } catch { /* chưa build */ }
+  const watcher = setInterval(() => {
+    let m = 0;
+    try { m = fs.statSync(contentFile).mtimeMs; } catch { return; }
+    if (m !== contentMtime) { contentMtime = m; broadcast('content', { at: Date.now() }); }
+  }, 1000);
+  watcher.unref();
+
+  // ---------- Tiện ích HTTP ----------
+  const send = (res, status, body, headers = {}) => {
+    const buf = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
+    res.writeHead(status, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...(typeof body === 'object' && !Buffer.isBuffer(body) ? { 'Content-Type': 'application/json; charset=utf-8' } : {}), ...headers });
+    res.end(buf);
+  };
+  const fail = (res, status, error) => send(res, status, { ok: false, error });
+  function readBody(req, limit) {
+    return new Promise((resolve, reject) => {
+      const chunks = []; let n = 0;
+      req.on('data', (c) => { n += c.length; if (n > limit) { reject(Object.assign(new Error('quá lớn'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+      req.on('end', () => resolve(Buffer.concat(chunks)));
+      req.on('error', reject);
+    });
+  }
+  async function readJson(req, limit = MAX_JSON) {
+    if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) throw Object.assign(new Error('cần Content-Type: application/json'), { status: 415 });
+    const buf = await readBody(req, limit);
+    try { return JSON.parse(buf.toString('utf8')); } catch { throw Object.assign(new Error('JSON hỏng'), { status: 400 }); }
+  }
+  const cookies = (req) => Object.fromEntries(String(req.headers.cookie || '').split(';').map((x) => x.trim().split('=')).filter((x) => x[0]).map(([k, ...v]) => [k, v.join('=')]));
+  const cookieHeader = `nhip_token=${token}; HttpOnly; SameSite=Strict; Path=/`;
+  // So mã thông báo trong thời gian không đổi (timingSafeEqual cần hai bộ đệm cùng độ dài)
+  const tokenBuf = Buffer.from(token);
+  const tokenOk = (v) => { const b = Buffer.from(String(v ?? '')); return b.length === tokenBuf.length && crypto.timingSafeEqual(b, tokenBuf); };
+
+  // ---------- Tệp đính kèm: byte ở du-lieu/tep/<sha256>, thông tin trong bảng files ----------
+  const tepDir = path.join(dataDir, 'tep');
+  const fileMeta = (id) => h.db.prepare('SELECT id, name, type, size, sha256, added_at AS addedAt FROM files WHERE id = ?').get(id);
+  function removeFile(id) {
+    const m = fileMeta(id);
+    if (!m) return false;
+    h.db.prepare('DELETE FROM files WHERE id = ?').run(id);
+    const still = h.db.prepare('SELECT 1 FROM files WHERE sha256 = ? LIMIT 1').get(m.sha256);
+    if (!still) fs.rmSync(path.join(tepDir, m.sha256), { force: true });
+    return true;
+  }
+  function upsertFile(meta, size, sha) {
+    h.db.prepare(`INSERT INTO files (id, name, type, size, sha256, added_at) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET name = excluded.name, type = excluded.type, size = excluded.size, sha256 = excluded.sha256, added_at = excluded.added_at`)
+      .run(String(meta.id), safeName(meta.name), String(meta.type || 'application/octet-stream').slice(0, 100), size, sha, String(meta.addedAt || new Date().toISOString()));
+    return fileMeta(String(meta.id));
+  }
+  // Tệp trong sao lưu JSON (base64, đã ở trong bộ nhớ): ghi qua tệp tạm rồi đổi tên
+  function putFile(meta, buf) {
+    const sha = crypto.createHash('sha256').update(buf).digest('hex');
+    const dest = path.join(tepDir, sha);
+    if (!fs.existsSync(dest)) {
+      const tmp = path.join(tepDir, tempName());
+      fs.writeFileSync(tmp, buf, { flag: 'wx' });
+      fs.renameSync(tmp, dest);
+    }
+    return upsertFile(meta, buf.length, sha);
+  }
+  // Tệp đã nhận đủ (tệp tạm trong du-lieu/tep/, cùng ổ) → du-lieu/tep/<sha256>, trùng nội dung thì bỏ bản mới. Chạy liền
+  // một mạch (không await) nên không xen được với DELETE: không có tệp mồ côi, không có bản ghi trỏ vào tệp vừa bị xoá.
+  function storeFile(meta, src, size, sha) {
+    const dest = path.join(tepDir, sha);
+    if (fs.existsSync(dest)) fs.rmSync(src, { force: true });
+    else fs.renameSync(src, dest);
+    return upsertFile(meta, size, sha);
+  }
+
+  // ---------- Hộp thư: content/_inbox/<ngày>/<tên>, ghi chú của người học trong _meta.json ----------
+  const inboxDir = path.join(root, 'content', '_inbox');
+  // Chuyển tệp đã nhận đủ vào hộp thư (tên trùng thì thêm -2, -3…, không ghi đè) rồi ghi chú vào _meta.json
+  // kind, title (tuỳ chọn): loại gói tệp người học gửi ("dictation": video + phụ đề cần làm giàu thành bài chép chính tả) và tên gọi
+  async function saveInbox({ date, name, note, kind, title }, src, size) {
+    const dir = path.join(inboxDir, date);
+    fs.mkdirSync(dir, { recursive: true });
+    const dest = await moveInto(src, dir, name);
+    const metaFile = path.join(dir, '_meta.json');
+    let meta = {};
+    try { meta = JSON.parse(fs.readFileSync(metaFile, 'utf8')); } catch { /* chưa có */ }
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) meta = {};
+    meta.date = date;
+    const entry = { name: path.basename(dest), size, note: String(note || '').slice(0, 500), at: new Date().toISOString() };
+    if (/^[a-z][a-z-]{0,19}$/.test(String(kind || ''))) entry.kind = String(kind);
+    if (String(title || '').trim()) entry.title = String(title).replace(/\s+/g, ' ').trim().slice(0, 200);
+    meta.files = [...(Array.isArray(meta.files) ? meta.files : []), entry];
+    writeJsonAtomic(metaFile, meta, 2);
+    return { ok: true, file: path.relative(root, dest).split(path.sep).join('/') };
+  }
+
+  // ---------- Nhận tệp theo luồng ----------
+  // Trước khi đọc thân: Content-Length vượt trần → 413; ổ còn dưới 2 × cỡ tệp → 507. Trả về trần cho receive().
+  function admit(req, name, type, dir) {
+    const limit = limitFor(name, type, limits);
+    const len = declaredLength(req);
+    if (len != null && len > limit) throw new HttpError(413, `tệp lớn hơn ${sizeText(limit)} (âm thanh, video tối đa ${sizeText(limits.media)}, tệp khác ${sizeText(limits.file)})`, { close: true });
+    if (len != null && free(dir) < 2 * len) throw new HttpError(507, 'ổ đĩa không đủ chỗ trống (cần ít nhất gấp đôi cỡ tệp)', { close: true });
+    return limit;
+  }
+  // Phiên tải lên chia khúc: du-lieu/tep/.upload/<id>.json + <id>.part
+  const uploads = createUploads({
+    dir: path.join(tepDir, '.upload'), ttl, maxActive: upload.maxActive || 2, free,
+    finish: (s, part, sha) => (s.target === 'inbox'
+      ? saveInbox(s, part, s.size)
+      : { ok: true, ...storeFile({ id: s.fileId, name: s.name, type: s.type, addedAt: s.addedAt }, part, s.size, sha) }),
+  });
+  // Khởi động: dọn phiên dở quá 24 giờ và tệp tạm còn sót khi máy chủ bị dừng giữa lúc nhận tệp
+  uploads.clean();
+  cleanTemp(tepDir, ttl);
+  try {
+    for (const d of fs.readdirSync(inboxDir, { withFileTypes: true })) if (d.isDirectory()) cleanTemp(path.join(inboxDir, d.name), ttl);
+  } catch { /* chưa có hộp thư */ }
+
+  // ---------- API ----------
+  async function api(req, res, url) {
+    const p = url.pathname, m = req.method;
+    const write = m !== 'GET' && m !== 'HEAD';
+    if (write && req.headers['x-nhip'] !== '1') return fail(res, 403, 'thiếu X-Nhip');
+    if (p === '/api/health' && m === 'GET') return send(res, 200, { ok: true, app: APP_ID, rev: currentRev(h), empty: isEmpty(h), node: process.version });
+    if (p === '/api/state' && m === 'GET') {
+      if (isEmpty(h)) return send(res, 200, { empty: true }, { 'X-Rev': String(currentRev(h)) });
+      const t0 = performance.now();
+      const { rev, body } = assembleState(h);
+      return send(res, 200, body, { 'Content-Type': 'application/json; charset=utf-8', 'X-Rev': String(rev), 'Server-Timing': `db;dur=${(performance.now() - t0).toFixed(1)}` });
+    }
+    if (p === '/api/tx' && m === 'POST') {
+      const j = await readJson(req);
+      const t0 = performance.now();
+      const rev = applyOps(h, j.ops || [], String(j.client || '').slice(0, 64) || null);
+      broadcast('change', { rev, client: j.client || null });
+      dailyBackup();
+      return send(res, 200, { ok: true, rev, ms: +(performance.now() - t0).toFixed(2) });
+    }
+    if (p === '/api/import' && m === 'POST') {
+      const j = await readJson(req);
+      const data = j && j.app === APP_ID && j.data ? j.data : j && j.data ? j.data : j;
+      if (!data || typeof data !== 'object' || !Array.isArray(data.sessions) || !Array.isArray(data.vocab)) return fail(res, 400, 'không phải dữ liệu Nhịp');
+      if (!isEmpty(h)) dailyBackup(true);
+      const n = importState(h, data, { client: String(j.client || 'import') });
+      let files = 0;
+      for (const f of Array.isArray(j.files) ? j.files : []) {
+        if (f && f.id && typeof f.data === 'string') { putFile(f, Buffer.from(f.data.replace(/^data:[^,]*,/, ''), 'base64')); files++; }
+      }
+      const rev = currentRev(h);
+      broadcast('change', { rev, client: j.client || null, full: true });
+      return send(res, 200, { ok: true, rev, records: n, files });
+    }
+    if (p === '/api/export' && m === 'GET') {
+      return send(res, 200, exportState(h), { 'Content-Disposition': `attachment; filename="nhip-sao-luu-${dayOf()}.json"` });
+    }
+    if (p === '/api/backup' && m === 'POST') {
+      const dest = dailyBackup(true);
+      return send(res, 200, { ok: !!dest, file: dest ? path.relative(root, dest).split(path.sep).join('/') : null });
+    }
+    if (p === '/api/events' && m === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+      res.write(`retry: 2000\nevent: hello\ndata: ${JSON.stringify({ rev: currentRev(h) })}\n\n`);
+      clients.add(res);
+      req.on('close', () => clients.delete(res));
+      return undefined;
+    }
+    if (p === '/api/files' && m === 'GET') {
+      return send(res, 200, h.db.prepare('SELECT id, name, type, size, added_at AS addedAt FROM files ORDER BY added_at').all());
+    }
+    const fm = p.match(/^\/api\/files\/([\w.-]{1,80})$/);
+    if (fm) {
+      const id = fm[1];
+      if (m === 'GET' || m === 'HEAD') {
+        const meta = fileMeta(id);
+        if (!meta) return fail(res, 404, 'không có tệp');
+        // Chỉ loại "trơ" mới mở thẳng; HTML, SVG… tải về, và mọi tệp chạy trong sandbox (không đọc được cookie, API)
+        const viewable = /^(application\/pdf|image\/(png|jpeg|gif|webp|avif|bmp)|audio\/[\w.+-]+|video\/[\w.+-]+|text\/plain)(;|$)/i.test(meta.type || '');
+        // Theo luồng, có Range: video lớn tua được (trình duyệt cần 206), máy chủ không nạp cả tệp vào bộ nhớ
+        const sent = await sendFile(req, res, path.join(tepDir, meta.sha256), { 'Content-Type': viewable ? meta.type : 'application/octet-stream', 'Content-Disposition': `${viewable ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(meta.name)}`, 'Content-Security-Policy': 'sandbox' });
+        return sent ? undefined : fail(res, 404, 'không có tệp');
+      }
+      if (m === 'PUT') {
+        let name = 'tep';
+        try { name = decodeURIComponent(String(req.headers['x-file-name'] || 'tep')); } catch { /* giữ mặc định */ }
+        const type = req.headers['content-type'];
+        const got = await receive(req, tepDir, admit(req, name, type, tepDir));
+        let meta;
+        try { meta = storeFile({ id, name, type, addedAt: req.headers['x-added-at'] }, got.tmp, got.size, got.sha256); }
+        catch (e) { fs.rmSync(got.tmp, { force: true }); throw e; }
+        return send(res, 200, { ok: true, ...meta });
+      }
+      if (m === 'DELETE') return send(res, 200, { ok: removeFile(id) });
+    }
+    if (p === '/api/files' && m === 'DELETE') {
+      for (const r of h.db.prepare('SELECT id FROM files').all()) removeFile(r.id);
+      return send(res, 200, { ok: true });
+    }
+    // Cài máy chủ MCP nhip cho Claude Desktop, Codex (Cài đặt → Trợ lý AI → Tự cài): GET xem, POST ghi (gộp, sao lưu tệp cũ)
+    // Chính tả và phiên âm cho ô nhập từ vựng
+    if (p === '/api/spell' && m === 'GET') {
+      const w = String(url.searchParams.get('w') || '').trim().slice(0, 100);
+      if (!w) return send(res, 200, { available: true, errors: [] });
+      const r = await wordTools().spell([w]);
+      return send(res, 200, { available: !!r.available, errors: (r.results && r.results.get(w)) || [], error: r.error || '' });
+    }
+    if (p === '/api/ipa' && m === 'GET') {
+      const w = String(url.searchParams.get('w') || '').trim().slice(0, 80);
+      const pos = String(url.searchParams.get('pos') || '').slice(0, 5);
+      const accent = url.searchParams.get('accent') === 'uk' ? 'uk' : 'us';
+      if (!w) return fail(res, 400, 'thiếu từ');
+      try {
+        const r = await wordTools().ipa(w, pos, accent);
+        return send(res, 200, r ? { ...r, source: 'wiktionary' } : { ipa: null });
+      } catch (e) {
+        return fail(res, 502, e instanceof NetError ? e.message : `không tìm được: ${e.message}`);
+      }
+    }
+    if (p === '/api/dict' && m === 'GET') return apiDict(res, url);
+    if (p === '/api/mock' && m === 'POST') return apiMock(req, res);
+    if (p === '/api/setup-ai' && m === 'GET') return send(res, 200, { rows: setupAi.plan({ root, ...setupEnv }) });
+    if (p === '/api/setup-ai' && m === 'POST') {
+      await readJson(req);
+      const rows = setupAi.apply({ root, ...setupEnv });
+      log(`Trợ lý AI: ${rows.map((r) => `${r.label} ${r.changed ? 'đã cài' : r.status}`).join(', ') || 'không thấy trợ lý nào'}`);
+      return send(res, 200, { rows });
+    }
+    if (p === '/api/inbox' && m === 'GET') {
+      const out = await new Promise((resolve) => execFile(process.execPath, [path.join(root, 'tools', 'content.mjs'), 'status', '--json'],
+        { cwd: root, timeout: 30000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => resolve(err ? null : stdout)));
+      let st = null;
+      try { st = JSON.parse(out); } catch { /* status lỗi */ }
+      if (!st) return fail(res, 500, 'không đọc được hộp thư (node tools/content.mjs status)');
+      return send(res, 200, { today: st.today, files: st.inbox.files.map((x) => ({ name: x.name, size: x.size, date: x.date, note: x.learnerNote || '', kind: x.kind || '', title: x.learnerTitle || '', done: (x.attached || []).length > 0 })), skipped: st.inbox.skipped });
+    }
+    if (p === '/api/inbox' && m === 'POST') {
+      const date = url.searchParams.get('date') || dayOf();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail(res, 400, 'ngày phải dạng YYYY-MM-DD');
+      const name = safeName(url.searchParams.get('name'));
+      const dir = path.join(inboxDir, date);
+      // Ghi luồng vào tệp tạm ẩn ngay trong thư mục ngày (status không liệt kê tệp ẩn), đổi tên khi nhận đủ
+      const got = await receive(req, dir, admit(req, name, req.headers['content-type'], dir), name);
+      let out;
+      try { out = await saveInbox({ date, name, note: url.searchParams.get('note'), kind: url.searchParams.get('kind'), title: url.searchParams.get('title') }, got.tmp, got.size); }
+      catch (e) { fs.rmSync(got.tmp, { force: true }); throw e; }
+      return send(res, 200, out);
+    }
+
+    // ---------- Tải lên chia khúc kiểu tus cho tệp lớn (TA.upload, js/core/upload.js): tiếp tục được sau khi ngắt ----------
+    if (p === '/api/upload' && m === 'POST') {
+      const j = await readJson(req);
+      if (!j || typeof j !== 'object') return fail(res, 400, 'cần JSON {name, size, type, target}');
+      const target = j.target === 'inbox' || j.target === 'files' ? j.target : null;
+      if (!target) return fail(res, 400, 'target phải là "files" hoặc "inbox"');
+      if (!Number.isSafeInteger(j.size) || j.size < 0) return fail(res, 400, 'size phải là số byte');
+      const name = safeName(j.name);
+      const type = String(j.type || 'application/octet-stream').slice(0, 100);
+      const meta = { name, size: j.size, type, target };
+      if (target === 'inbox') {
+        meta.date = j.date || dayOf();
+        if (typeof meta.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(meta.date)) return fail(res, 400, 'ngày phải dạng YYYY-MM-DD');
+        meta.note = String(j.note || '').slice(0, 500);
+        if (typeof j.kind === 'string') meta.kind = j.kind.slice(0, 20);
+        if (typeof j.title === 'string') meta.title = j.title.slice(0, 200);
+      } else {
+        meta.fileId = j.id == null ? `file_${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}` : String(j.id);
+        if (!/^[\w.-]{1,80}$/.test(meta.fileId)) return fail(res, 400, 'id tệp không hợp lệ');
+        meta.addedAt = String(j.addedAt || new Date().toISOString()).slice(0, 40);
+      }
+      const limit = limitFor(name, type, limits);
+      if (j.size > limit) return fail(res, 413, `tệp lớn hơn ${sizeText(limit)} (âm thanh, video tối đa ${sizeText(limits.media)}, tệp khác ${sizeText(limits.file)})`);
+      if (free(uploads.dir) < 2 * j.size) return fail(res, 507, 'ổ đĩa không đủ chỗ trống (cần ít nhất gấp đôi cỡ tệp)');
+      const s = uploads.create(meta);
+      return send(res, 201, { ok: true, id: s.id, offset: 0 }, { Location: `/api/upload/${s.id}`, 'Upload-Offset': '0', 'Upload-Length': String(s.size) });
+    }
+    const um = p.match(/^\/api\/upload\/([0-9a-f]{32})(\/finish)?$/);
+    if (um) {
+      const id = um[1];
+      if (um[2]) {
+        if (m === 'POST') return send(res, 200, await uploads.complete(id));
+      } else if (m === 'HEAD') {
+        const s = uploads.info(id);
+        return send(res, 200, '', { 'Upload-Offset': String(s.offset), 'Upload-Length': String(s.size) });
+      } else if (m === 'PATCH') {
+        if (!/^application\/offset\+octet-stream\b/i.test(req.headers['content-type'] || '')) return fail(res, 415, 'cần Content-Type: application/offset+octet-stream');
+        const raw = String(req.headers['upload-offset'] ?? '');
+        if (!/^\d+$/.test(raw)) return fail(res, 400, 'thiếu Upload-Offset');
+        const offset = await uploads.append(req, id, Number(raw));
+        return send(res, 204, '', { 'Upload-Offset': String(offset) });
+      } else if (m === 'DELETE') {
+        return send(res, 200, { ok: uploads.cancel(id) });
+      }
+    }
+    return fail(res, 404, 'không có đường dẫn này');
+  }
+
+  // ---------- Từ điển: lõi offline, tra trực tuyến khi được phép (docs/ke-hoach-v3.md §A1) ----------
+  const cacheGet = h.db.prepare('SELECT json, fetched_at AS at FROM dict_cache WHERE word = ? AND pos = ?');
+  const cachePut = h.db.prepare('INSERT INTO dict_cache (word, pos, json, fetched_at) VALUES (?, ?, ?, ?) ON CONFLICT(word, pos) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at');
+  async function dictOnline(w, pos) {
+    const key = w.toLowerCase();
+    const hit = cacheGet.get(key, pos);
+    if (hit && Date.now() - Date.parse(hit.at) < CACHE_DAYS * DAY_MS) return { data: JSON.parse(hit.json), cached: true };
+    const data = await wordTools().dict(w, pos);
+    cachePut.run(key, pos, JSON.stringify(data), new Date().toISOString());
+    return { data, cached: false };
+  }
+  async function apiDict(res, url) {
+    const w = String(url.searchParams.get('w') || '').normalize('NFC').trim().slice(0, 80);
+    const pos = String(url.searchParams.get('pos') || '').slice(0, 5);
+    if (!w) return fail(res, 400, 'thiếu từ');
+    const t0 = performance.now();
+    const core = loadCore(path.join(root, 'data', 'tu-dien-loi.js'));
+    const c = core ? lookupCore(core, w, pos) : null;
+    const t1 = performance.now();
+    let on = null, cached = false;
+    // Gọi mạng chỉ khi trang hỏi rõ online=1 (người học bấm "Tra trực tuyến" hoặc bật trong Cài đặt)
+    if (url.searchParams.get('online') === '1') {
+      try { ({ data: on, cached } = await dictOnline(w, pos)); } catch (e) {
+        return fail(res, 502, e instanceof NetError ? e.message : `không tra trực tuyến được: ${e.message}`);
+      }
+    }
+    const t2 = performance.now();
+    const merged = mergeDict({ core: c, wikt: on && on.wikt, vi: on && on.vi, datamuse: on && on.datamuse, pos, retrieved: dayOf() });
+    return send(res, 200, { word: w, coreAvailable: !!core, core: c, online: on, cached, merged }, {
+      // Đầu mục HTTP chỉ nhận ASCII: none (không gọi mạng) · cache (bộ đệm SQLite) · network
+      'Server-Timing': `core;dur=${(t1 - t0).toFixed(1)}, online;desc="${on ? (cached ? 'cache' : 'network') : 'none'}";dur=${(t2 - t1).toFixed(1)}`,
+    });
+  }
+
+  // ---------- Đề thi thử: POST /api/mock (docs/ke-hoach-v3.md §C2; lõi tools/lib/mock.mjs, cùng lệnh `mock new` của CLI) ----------
+  const MOCK_ROLES = ['audio', 'pdf', 'image', 'key', 'table'];
+  let mockChain = Promise.resolve(); // mỗi lần một yêu cầu: hai lần "Tạo" cùng lúc không giẫm lên nhau
+  /** Đường dẫn trong hộp thư → tệp thật đã qua realpath: nằm trong content/_inbox/, không phải tệp ẩn, tệp tạm hay _meta.json. */
+  function inboxFile(M, item) {
+    const rel = item && typeof item.path === 'string' ? item.path.replace(/\\/g, '/') : '';
+    const parts = rel.split('/');
+    if (!rel || rel.includes('\0') || parts.length < 3 || parts[0] !== 'content' || parts[1] !== '_inbox' || parts.some((x) => !x || x === '.' || x === '..')) {
+      throw new M.MockError(`"${rel.slice(0, 120)}" không nằm trong content/_inbox/: chỉ nhận tệp đã gửi vào hộp thư (đường dẫn dạng content/_inbox/<ngày>/<tên>)`);
+    }
+    let real, base;
+    try { real = fs.realpathSync.native(path.join(root, ...parts)); } catch { throw new M.MockError(`không có tệp "${rel}" trong hộp thư`); }
+    try { base = fs.realpathSync.native(inboxDir); } catch { throw new M.MockError('chưa có hộp thư content/_inbox/'); }
+    if (!real.startsWith(base + path.sep)) throw new M.MockError(`"${rel}" trỏ ra ngoài content/_inbox/`);
+    const file = parts[parts.length - 1];
+    if (!fs.statSync(real).isFile() || file.startsWith('.') || file === '_meta.json') throw new M.MockError(`"${rel}" không phải tệp tài liệu trong hộp thư`);
+    const name = typeof item.name === 'string' && item.name.trim() ? path.basename(item.name.replace(/\\/g, '/')).slice(0, 200) : file;
+    return { path: real, name };
+  }
+  /** build của dự án (data/content.js) bằng tiến trình con: bộ biên dịch dùng đường dẫn của chính dự án chứa nó. */
+  function buildContent() {
+    return new Promise((resolve) => execFile(process.execPath, [path.join(root, 'tools', 'content.mjs'), 'build'],
+      { cwd: root, timeout: 120000, windowsHide: true, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, NO_COLOR: '1' } },
+      (err, stdout, stderr) => resolve({ ok: !err, message: `${stdout || ''}${stderr || ''}`.trim().split(/\r?\n/).filter(Boolean).slice(-8).join('\n').slice(0, 1500) })));
+  }
+  async function apiMock(req, res) {
+    const M = await import('./lib/mock.mjs');
+    // Cỡ khai báo vượt trần thì trả 413 ngay (readBody ngắt kết nối khi vượt trần nên không kịp trả lời)
+    const len = declaredLength(req);
+    if (len != null && len > MAX_MOCK_JSON) throw new HttpError(413, `thân yêu cầu quá lớn (tối đa ${sizeText(MAX_MOCK_JSON)}): tệp gửi qua hộp thư, không nhúng vào JSON`);
+    const j = await readJson(req, MAX_MOCK_JSON);
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return fail(res, 400, 'cần JSON {date, title, parts, key, files}');
+    const text = (v, what) => {
+      if (v == null) return undefined;
+      if (typeof v !== 'string') throw new M.MockError(`${what} phải là chữ`);
+      return v;
+    };
+    const run = async () => {
+      const list = j.files == null ? [] : j.files;
+      if (!Array.isArray(list)) throw new M.MockError('files phải là mảng {path, role}');
+      if (list.length > 400) throw new M.MockError('tối đa 400 tệp mỗi đề');
+      const by = { audio: [], pdf: [], image: [], key: [], table: [] };
+      for (const item of list) {
+        const role = item && typeof item === 'object' ? item.role : undefined;
+        if (!MOCK_ROLES.includes(role)) throw new M.MockError(`files[].role phải là ${MOCK_ROLES.join(', ')} (nhận ${JSON.stringify(role)})`);
+        by[role].push(inboxFile(M, item));
+      }
+      if (by.pdf.length > 1) throw new M.MockError('chỉ một PDF đề (role "pdf")');
+      if (by.key.length > 1) throw new M.MockError('chỉ một tệp khoá (role "key")');
+      if (by.table.length > 1) throw new M.MockError('chỉ một bảng đề (role "table")');
+      const table = by.table[0] || null;
+      const parts = text(j.parts, 'parts'), cau = text(j.cau, 'cau');
+      // Có bảng đề (mock import): số câu, Part, đáp án lấy từ bảng (cột no, part, answer); parts, cau là của mock new
+      if (table && ((parts && parts.trim()) || (cau && cau.trim()))) throw new M.MockError('đã có bảng đề: số câu, Part và đáp án theo bảng (cột no, part, answer); bỏ parts, cau');
+      let key = text(j.key, 'key') || '';
+      if (key.length > 200000) throw new M.MockError('khoá đáp án quá dài');
+      let keyFile;
+      if (by.key.length) {
+        if (key.trim()) throw new M.MockError('chọn một: dán khoá (key) hoặc tệp khoá (role "key"), không dùng cả hai');
+        const k = M.readKeyInput(by.key[0].path, { root, ngoaiDuAn: false });
+        key = k.text;
+        keyFile = k.abs;
+      }
+      // docPhut: số phút phần Đọc (số nguyên, hoặc chữ số); kiểu khác là lỗi, không đoán
+      if (j.docPhut != null && !(typeof j.docPhut === 'number' || typeof j.docPhut === 'string')) throw new M.MockError('docPhut phải là số phút');
+      // inputWithin: mọi tệp (cả tệp mà cột audio, image của bảng đề trỏ tới) phải nằm trong content/_inbox/
+      const common = {
+        root, date: text(j.date, 'date') || '', title: text(j.title, 'title') || '', source: text(j.source, 'source'), time: text(j.time, 'time'),
+        docPhut: j.docPhut == null ? undefined : j.docPhut, sessionId: text(j.sessionId, 'sessionId'), dryRun: j.dryRun === true,
+        audio: by.audio, pdf: by.pdf[0] || null, images: by.image, key, keyFile, inputWithin: inboxDir, rejectOrphans: true,
+      };
+      // Bảng đề (CSV, XLSX, Aiken, GIFT): đúng importMock của lệnh `mock import`; không thì khung 200 câu hoặc mini test (createMock)
+      const r = table ? M.importMock(table.path, common) : M.createMock({ ...common, parts, cau });
+      const built = r.dryRun ? null : await buildContent();
+      return {
+        ok: true, sessionId: r.sessionId, exerciseId: r.exerciseId, folder: r.folder, created: r.created, dryRun: r.dryRun, scope: r.scope,
+        layout: r.layout, count: r.count, answered: r.answered, missing: r.missing, missingText: M.ranges(r.missing), warnings: r.warnings,
+        hasListening: r.hasListening, hasReading: r.hasReading, readingMinutes: r.readingMinutes, readingSource: r.readingSource,
+        ...(table ? { format: r.format, ...(r.sheet ? { sheet: r.sheet } : {}) } : {}),
+        partRows: r.partRows, answers: r.answers, conflict: r.conflict,
+        paper: r.paper, files: r.files.map(({ role, name, url, copied }) => ({ role, name, url, copied })),
+        built: built ? built.ok : null, ...(built && !built.ok ? { buildError: built.message } : {}),
+      };
+    };
+    const job = mockChain.then(run);
+    mockChain = job.then(() => {}, () => {});
+    try { return send(res, 200, await job); } catch (e) {
+      if (e instanceof M.MockError) return send(res, e.status || 400, { ok: false, error: e.message, ...(e.code ? { code: e.code } : {}), ...(e.data || {}) });
+      throw e;
+    }
+  }
+
+  // ---------- Tệp tĩnh ----------
+  async function serveStatic(req, res, url) {
+    let rel;
+    // % lẻ (%E0%A4%A): decodeURIComponent ném URIError, là lỗi của yêu cầu (400) chứ không phải của máy chủ
+    try { rel = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html'; } catch { return send(res, 400, '400', { 'Content-Type': 'text/plain; charset=utf-8' }); }
+    if (rel.endsWith('/')) rel += 'index.html';
+    // URL đã gộp "..", nhưng %2F, %5C chỉ thành "/", "\" sau khi giải mã: "js/..%2Fdu-lieu%2F.token" khớp /^js\// mà trỏ vào
+    // du-lieu/ (vẫn nằm trong root). Không nhận đoạn ".." hay ".", dấu "\" (Windows coi là dấu phân cách), \0.
+    if (rel.includes('\0') || rel.includes('\\') || rel.split('/').some((x) => x === '..' || x === '.') || !PUBLIC.some((re) => re.test(rel))) return send(res, 404, '404', { 'Content-Type': 'text/plain; charset=utf-8' });
+    const file = path.resolve(root, rel);
+    if (!file.startsWith(root + path.sep)) return send(res, 403, '403', { 'Content-Type': 'text/plain; charset=utf-8' });
+    const headers = { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream' };
+    if (rel === 'index.html') {
+      let buf;
+      try { buf = fs.readFileSync(file); } catch { return send(res, 404, '404', { 'Content-Type': 'text/plain; charset=utf-8' }); }
+      // Đánh dấu chế độ máy chủ cho ứng dụng; cookie mã thông báo chỉ trang này nhận được
+      // nhip-root: thư mục dự án, để Cài đặt → Trợ lý AI in cấu hình MCP đúng đường dẫn (chỉ trang cục bộ này thấy)
+      const esc = (x) => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      buf = Buffer.from(buf.toString('utf8').replace(/<head>/i, `<head>\n  <meta name="nhip-server" content="1">\n  <meta name="nhip-root" content="${esc(root)}">`), 'utf8');
+      headers['Set-Cookie'] = cookieHeader;
+      headers['Content-Security-Policy'] = "frame-ancestors 'none'";
+      headers['Content-Length'] = buf.length; // HEAD cũng biết cỡ (Node không tự thêm khi bỏ thân)
+      return send(res, 200, buf, headers);
+    }
+    // tai-lieu/ chứa tệp người khác soạn: SVG, HTML mở thẳng thì script chạy cùng nguồn với ứng dụng (gọi /api/* kèm cookie).
+    // sandbox: vẫn xem được, nhưng không chạy script, nguồn riêng. Không đặt cho PDF (trình xem PDF trong iframe phòng thi).
+    if (rel.startsWith('tai-lieu/') && /^(text\/html|image\/svg\+xml)\b/.test(headers['Content-Type'])) headers['Content-Security-Policy'] = 'sandbox';
+    // Mọi tệp khác: theo luồng, có Range (audio, video trong tai-lieu/ tua được)
+    if (!(await sendFile(req, res, file, headers))) return send(res, 404, '404', { 'Content-Type': 'text/plain; charset=utf-8' });
+    return undefined;
+  }
+
+  // requestTimeout: một khúc 16 MB hay một tệp gửi một lần trên ổ đĩa chậm không bị cắt ngang (mặc định của Node: 5 phút)
+  const server = http.createServer({ requestTimeout: 30 * 60 * 1000, headersTimeout: 60 * 1000 }, async (req, res) => {
+    try {
+      if (!hosts.has(String(req.headers.host || '').toLowerCase())) return fail(res, 421, 'Host không hợp lệ');
+      let url;
+      try { url = new URL(req.url, `http://${req.headers.host}`); } catch { return fail(res, 400, 'đường dẫn không hợp lệ'); }
+      if (url.pathname.startsWith('/api/')) {
+        const origin = req.headers.origin;
+        // Origin của trang mình luôn là "http://" + máy:cổng (trình duyệt không bao giờ gửi thiếu scheme)
+        if (origin !== undefined && !(String(origin).startsWith('http://') && hosts.has(String(origin).slice(7).toLowerCase()))) return fail(res, 403, 'Origin không được phép');
+        if (!tokenOk(cookies(req).nhip_token)) return fail(res, 401, 'thiếu mã thông báo: tải lại trang');
+        return await api(req, res, url);
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'chỉ GET');
+      return await serveStatic(req, res, url);
+    } catch (err) {
+      // Đã gửi đầu mục, hoặc client đã ngắt (tải lên bị huỷ giữa chừng): không còn gì để trả lời
+      if (res.headersSent || res.destroyed || !req.socket || req.socket.destroyed) { res.destroy(); return; }
+      // Thân yêu cầu chưa đọc hết mà còn lớn (hoặc không rõ cỡ): đóng kết nối, khỏi đọc bỏ hàng trăm MB
+      const len = declaredLength(req);
+      const close = err.close || (!req.complete && (len == null ? !!req.headers['transfer-encoding'] : len > DRAIN_MAX));
+      const headers = { ...(err.headers || {}), ...(close ? { Connection: 'close' } : {}) };
+      if (err.status) send(res, err.status, { ok: false, error: err.message, ...(err.body || {}) }, headers);
+      else send(res, 500, { ok: false, error: `lỗi máy chủ: ${err.message}` }, headers);
+    }
+  });
+
+  // Công cụ từ vựng: tạo khi cần (tiến trình chính tả, client Wikimedia giữ giới hạn 10 yêu cầu/phút), đệm kết quả phiên âm
+  let tools = null;
+  function wordTools() {
+    if (words) return words;
+    if (tools) return tools;
+    const worker = createSpellWorker();
+    const client = createClient();
+    const cache = new Map();
+    let dictClients = null;
+    tools = {
+      async dict(w, pos) {
+        dictClients ||= onlineClients({ ...dictNet, datamuseKey: () => readDatamuseKey(fs, path.join(dataDir, '.datamuse-key')) });
+        return (await lookupOnline(dictClients, [{ word: w, pos }])).get(w) || null;
+      },
+      spell: (texts) => worker.check(texts),
+      async ipa(w, pos, accent) {
+        const key = `${w.toLowerCase()}|${pos}|${accent}`;
+        const core = loadCore(path.join(root, 'data', 'tu-dien-loi.js'));
+        if (!cache.has(key)) cache.set(key, (await lookupIpa(client, [{ word: w, pos }], { accent, core })).get(w) || null);
+        return cache.get(key);
+      },
+      stop: () => worker.stop(),
+    };
+    return tools;
+  }
+
+  function close() {
+    clearInterval(ping); clearInterval(watcher);
+    try { tools && tools.stop(); } catch { /* bỏ qua */ }
+    for (const res of clients) { try { res.end(); } catch { /* bỏ qua */ } }
+    clients.clear();
+    try { dailyBackup(); } catch { /* bỏ qua */ }
+    try { h.db.close(); } catch { /* bỏ qua */ }
+    return new Promise((resolve) => server.close(() => resolve()));
+  }
+  return { server, close, token, db: h };
+}
+
+function openBrowser(url) {
+  const cmd = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  try { spawn(cmd[0], cmd[1], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch { /* bỏ qua */ }
+}
+
+async function main() {
+  const a = args(process.argv.slice(2));
+  const port = Number(a.port || process.env.NHIP_PORT || DEFAULT_PORT);
+  const url = `http://127.0.0.1:${port}/`;
+  // Đã có Nhịp chạy ở cổng này: chỉ mở trình duyệt
+  try {
+    const r = await fetch(`${url}api/health`, { signal: AbortSignal.timeout(800) });
+    if (r.status === 401 || r.ok) {
+      console.log(`Nhịp đã chạy tại ${url}`);
+      if (a.open) openBrowser(url);
+      return;
+    }
+  } catch { /* chưa chạy */ }
+  let app;
+  try {
+    app = await createServer({ dataDir: path.resolve(a.data || path.join(ROOT, 'du-lieu')), port });
+  } catch (err) {
+    console.error(err.message);
+    process.exitCode = 1;
+    return;
+  }
+  app.server.on('error', (err) => {
+    console.error(err.code === 'EADDRINUSE' ? `Cổng ${port} đang bị chương trình khác dùng. Chạy với --port <cổng khác>.` : err.message);
+    process.exit(1);
+  });
+  app.server.listen(port, '127.0.0.1', () => {
+    console.log(`Nhịp đang chạy tại ${url}  (dữ liệu: ${path.relative(ROOT, app.db.file) || app.db.file}; Ctrl+C để dừng)`);
+    if (a.open) openBrowser(url);
+  });
+  const stop = async () => { await app.close(); process.exit(0); };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+}
+
+const real = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };
+if (process.argv[1] && real(process.argv[1]).toLowerCase() === real(fileURLToPath(import.meta.url)).toLowerCase()) main();

@@ -1,0 +1,47 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-09-25",
+  "time": "19:00",
+  "title": "Part 5: Giới từ và liên từ",
+  "parts": [5],
+  "goal": "Phân biệt giới từ và liên từ theo cấu trúc phía sau chỗ trống; làm đúng ≥ 6/8 câu trong 3 phút.",
+  "source": "VÍ DỤ MẪU: câu hỏi và hạn nộp tự soạn để minh hoạ định dạng (không phải đề ETS). Bài thật chỉ ghi dueDate khi tài liệu hoặc người học nêu hạn.",
+  "resources": [
+    { "label": "Bảng giới từ chỉ thời gian (tra cứu nhanh)", "url": "https://dictionary.cambridge.org/grammar/british-grammar/prepositions" }
+  ],
+  "vocab": [
+    { "word": "despite", "meaning": "mặc dù (giới từ, + cụm danh từ)", "pos": "prep", "ipa": "/dɪˈspaɪt/", "example": "The concert went ahead despite the storm.", "collocations": "despite + N / V-ing · despite the fact that + clause" },
+    { "word": "in case", "meaning": "phòng khi", "pos": "conj", "example": "Bring an umbrella in case it rains this afternoon.", "note": "Khác unless (trừ khi)" },
+    { "word": "quarterly", "meaning": "hằng quý; theo quý", "pos": "adj", "ipa": "/ˈkwɔːrtərli/", "example": "The quarterly meeting is held in the main hall.", "collocations": "quarterly report · quarterly meeting" },
+    { "word": "go ahead", "meaning": "tiến hành, diễn ra (như kế hoạch)", "pos": "phr", "example": "The concert went ahead despite the storm.", "collocations": "go ahead with sth" }
+  ],
+  "exercises": [
+    {
+      "id": "p5-gioi-tu-lien-tu",
+      "title": "Part 5: Giới từ và liên từ (8 câu)",
+      "kind": "homework",
+      "scope": "5",
+      "dueDate": "2026-09-28",
+      "instructions": "Chọn đáp án đúng cho mỗi chỗ trống. **Trước khi chọn**, nhìn phía sau chỗ trống: cụm danh từ → giới từ; mệnh đề (S + V) → liên từ.",
+      "questions": [
+        { "id": "q1", "no": 101, "prompt": "The quarterly report must be submitted ___ Friday at 5 p.m.", "options": ["by", "until", "within", "since"], "answer": "A", "answerSource": "tai-lieu", "errorType": "grammar", "explain": "**by + mốc thời gian** = hạn chót, không muộn hơn mốc đó. *until* diễn tả hành động kéo dài liên tục đến mốc." },
+        { "id": "q2", "no": 102, "prompt": "Ms. Tran has worked at the Hanoi branch ___ 2019.", "options": ["for", "since", "during", "from"], "answer": "B", "answerSource": "tai-lieu", "errorType": "grammar", "explain": "**since + mốc thời điểm**, dùng với thì hoàn thành. *for* đi với khoảng thời gian." },
+        { "id": "q3", "no": 103, "prompt": "___ the heavy rain, the outdoor product launch went ahead as planned.", "options": ["Although", "Despite", "Because", "However"], "answer": "B", "answerSource": "tai-lieu", "errorType": "grammar", "explain": "Sau chỗ trống là **cụm danh từ** → giới từ **Despite**. *Although* là liên từ, cần mệnh đề phía sau." },
+        { "id": "q4", "no": 104, "prompt": "The new printer is fast, ___ it uses more ink than the old model.", "options": ["but", "so", "or", "because"], "answer": "A", "answerSource": "tai-lieu", "errorType": "vocab", "explain": "Hai vế trái ngược (in nhanh nhưng tốn mực hơn) → **but**. *so* chỉ kết quả, *because* chỉ nguyên nhân, *or* chỉ lựa chọn: đều không hợp nghĩa." },
+        { "id": "q5", "no": 105, "prompt": "Please keep your receipt ___ you need to return the item.", "options": ["unless", "in case", "so that", "even though"], "answer": "B", "answerSource": "tai-lieu", "errorType": "vocab", "explain": "**in case** = phòng khi. *unless* = trừ khi, không hợp nghĩa." },
+        { "id": "q6", "no": 106, "prompt": "The conference room is located ___ the second floor, next to the elevators.", "options": ["in", "at", "on", "by"], "answer": "C", "answerSource": "tai-lieu", "errorType": "grammar", "explain": "Tầng của toà nhà dùng **on** (*on the second floor*). *in* dùng cho phòng, toà nhà, thành phố; *at* cho một điểm cụ thể (*at the entrance*); *by* = bên cạnh, không đi với số tầng." },
+        { "id": "q7", "no": 107, "prompt": "Applicants will be contacted ___ their documents have been reviewed.", "options": ["as soon as", "as long as", "as well as", "so as to"], "answer": "A", "answerSource": "tai-lieu", "errorType": "grammar", "explain": "**as soon as + mệnh đề** = ngay khi: xét hồ sơ xong thì liên hệ. *as long as* = miễn là (điều kiện), *as well as* = cũng như (nối hai danh từ), *so as to* + động từ nguyên mẫu, không đi với mệnh đề." },
+        { "id": "q8", "no": 108, "prompt": "All employees, ___ part-time staff, must attend the safety training.", "options": ["including", "included", "include", "inclusion"], "answer": "A", "answerSource": "tai-lieu", "errorType": "grammar", "explain": "**including** là giới từ (= bao gồm) đứng trước cụm danh từ *part-time staff*. *include* là động từ, *inclusion* là danh từ, *included* là phân từ (đứng sau danh từ: *part-time staff included*): không đứng được trước cụm danh từ ở chỗ trống này." }
+      ]
+    },
+    {
+      "id": "p5-sach-trang-40",
+      "title": "Sách bài tập trang 40, câu 1–20 (làm trên giấy)",
+      "kind": "homework",
+      "scope": "5",
+      "dueDate": "2026-09-28",
+      "instructions": "Làm trên giấy, sau đó vào **Ghi kết quả** để nhập số câu đúng và các câu sai.",
+      "total": 20
+    }
+  ]
+}

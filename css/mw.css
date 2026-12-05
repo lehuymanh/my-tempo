@@ -1,0 +1,140 @@
+/* Tra nhanh Merriam-Webster (js/features/mw.js): nút nổi, ô tra, biểu tượng cạnh chữ bôi đen, nút ở thẻ từ điển và chi tiết từ.
+   Màu, cỡ chữ, khoảng cách, bóng, lớp (z-index) lấy từ css/tokens.css (sáng + tối). Tên lớp mw-* chỉ dùng ở tệp này và mw.js.
+   Đứng ngay sau css/dict.css trong index.html (test kiểm thứ tự stylesheet: css/dictation.css vẫn là tệp cuối). */
+
+/* ---------- Nút nổi và biểu tượng cạnh chữ bôi đen: cùng một kiểu tròn ---------- */
+.mw-fab,
+.mw-sel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--accent-text);
+  box-shadow: var(--shadow-2);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.mw-fab svg,
+.mw-sel svg { pointer-events: none; }
+.mw-fab[hidden],
+.mw-sel[hidden],
+.mw-pop[hidden] { display: none; }
+
+/* Nút nổi: vị trí do mw.js đặt qua --mw-x, --mw-y (góc trên trái); thả ra thì trượt vào mép (không trượt khi đang kéo).
+   Nằm trên thanh đầu trang và tab bar, dưới lớp phủ và panel: khi panel mở thì nút bị che như phần còn lại của trang. */
+.mw-fab {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: calc(var(--z-tabbar) + 1);
+  width: 40px;
+  height: 40px;
+  cursor: grab;
+  touch-action: none;   /* kéo bằng ngón tay thì không cuộn trang */
+  transform: translate3d(var(--mw-x, 0px), var(--mw-y, 0px), 0);
+  transition: transform var(--dur-3) var(--ease-spring), background var(--dur-1), box-shadow var(--dur-1), color var(--dur-1);
+}
+.mw-fab svg { width: 22px; height: 22px; }
+.mw-fab:hover { background: var(--accent-soft); }
+.mw-fab[aria-expanded="true"] { border-color: transparent; background: var(--accent); color: var(--accent-ink); }
+.mw-fab.is-dragging { cursor: grabbing; box-shadow: var(--shadow-3); transition: none; }
+
+/* Biểu tượng cạnh chữ bôi đen: nổi bật hơn nút nổi (màu nhấn đặc) vì chỉ hiện trong chốc lát cạnh chữ */
+.mw-sel {
+  position: fixed;
+  z-index: var(--z-dialog);
+  width: 32px;
+  height: 32px;
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow-3);
+  cursor: pointer;
+  animation: mw-pop-in var(--dur-2) var(--ease-spring);
+}
+.mw-sel svg { width: 18px; height: 18px; }
+.mw-sel:hover { filter: brightness(0.92); }
+@keyframes mw-pop-in { from { opacity: 0; transform: scale(0.7); } }
+
+/* Màn cảm ứng: nút ≥ 44 px (cả máy tính có màn cảm ứng) */
+@media (pointer: coarse), (any-pointer: coarse) {
+  .mw-fab { width: 48px; height: 48px; }
+  .mw-fab svg { width: 24px; height: 24px; }
+  .mw-sel { width: 44px; height: 44px; }
+  .mw-sel svg { width: 22px; height: 22px; }
+}
+
+/* ---------- Ô tra: nằm cạnh nút, trên panel và lớp phủ, dưới bảng lệnh và toast ---------- */
+.mw-pop {
+  position: fixed;
+  z-index: var(--z-dialog);
+  width: min(340px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-3), 0 0 0 1px var(--line);
+  animation: dialog-in var(--dur-2) var(--ease-out);
+}
+.mw-pop__head { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
+.mw-pop__head .btn { margin-left: auto; }
+.mw-pop__icon { display: inline-flex; color: var(--accent-text); }
+.mw-pop__icon svg { width: 18px; height: 18px; }
+.mw-pop__form { display: flex; gap: var(--sp-2); }
+.mw-pop__form .input { flex: 1; min-width: 0; }
+.mw-pop__msg { margin: calc(var(--sp-1) * -1) 0 0; font-size: var(--fs-xs); color: var(--danger); }
+.mw-pop__msg[hidden],
+.mw-recent[hidden] { display: none; }
+.mw-pop__note { margin: 0; font-size: var(--fs-xs); color: var(--ink-3); }
+
+/* Từ tra gần đây */
+.mw-recent__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--ink-3); }
+.mw-recent__list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mw-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.mw-chip:hover { background: var(--accent-soft); color: var(--accent-text); }
+@media (pointer: coarse) { .mw-chip { min-height: 36px; } }
+
+/* ---------- Nút "Merriam-Webster" ở thẻ từ điển và chi tiết từ ---------- */
+.mw-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+.mw-aside { font-size: var(--fs-xs); color: var(--ink-3); }
+
+/* ---------- Giảm chuyển động, màu cưỡng bức, in ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .mw-fab { transition: none; }
+  .mw-sel,
+  .mw-pop { animation: none; }
+}
+@media (forced-colors: active) {
+  .mw-fab,
+  .mw-sel,
+  .mw-pop { border: 1px solid CanvasText; }
+}
+@media print {
+  .mw-fab,
+  .mw-sel,
+  .mw-pop,
+  .mw-btn,
+  .mw-row { display: none !important; }
+}

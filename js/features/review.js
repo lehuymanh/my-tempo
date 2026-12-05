@@ -1,0 +1,405 @@
+/**
+ * Ôn tập thẻ — tự nhớ trước khi lật (retrieval practice), tự chấm (mặc định 2 nút Quên / Nhớ, bật 4 nút trong
+ * Cài đặt), FSRS-6 lên lịch lần sau (spacing; SM-2 chọn lại được). Thẻ “Quên” quay lại sau 5–10 thẻ khác trong
+ * cùng lượt đến khi nhớ được (successive relearning).
+ * Mỗi từ tối đa 2 thẻ: thẻ chính Anh → Việt và thẻ thêm theo Cài đặt (Việt → Anh, nghe → nghĩa, điền từ, dạng từ).
+ * Ảnh và emoji chỉ ở mặt sau, sau khi đã tự nhớ.
+ * Phím tắt: Space lật thẻ · 1 Quên, 2 Nhớ (4 nút: 1–4) · R nghe · Shift R nghe chậm · Esc thoát.
+ * URL: #/review            (thẻ đến hạn + thẻ mới trong giới hạn ngày)
+ *      #/review?session=ID (chỉ từ của một buổi, bỏ giới hạn ngày)
+ */
+(function (TA) {
+  'use strict';
+
+  const { html } = TA.h;
+  const U = TA.util;
+  const V = TA.views;
+
+  let run = null;
+
+  const announce = (text) => TA.ui.announce && TA.ui.announce(text);
+
+  function filterFor(ctx) {
+    const sid = ctx.query.session;
+    if (!sid) return null;
+    const s = TA.sessions.get(ctx.state, sid);
+    return s ? (c) => c.sessionId === sid || (!c.sessionId && c.date === s.date) : null;
+  }
+
+  const itemOf = (state, it) => state.vocab.find((c) => c.id === it.id);
+
+  function start(ctx, { practice = false } = {}) {
+    const state = ctx.state;
+    const filter = filterFor(ctx);
+    let items;
+    if (practice) {
+      const pool = state.vocab.filter((c) => !TA.srs.isNew(c) && (!filter || filter(c)));
+      const recent = U.sortBy(pool, (c) => c.srs.last || '', -1).slice(0, 20);
+      items = U.shuffle(recent).map((c) => ({ id: c.id, kind: 'main', relearn: true, practice: true }));
+    } else {
+      const q = TA.srs.buildQueue(state, { filter, ignoreLimits: !!filter, env: TA.speech.env() });
+      items = [...q.due, ...q.fresh].map((c) => ({ id: c.id, kind: TA.srs.kindOf(c), relearn: false }));
+    }
+    if (!items.length) { TA.ui.toast('Không có thẻ nào để ôn', { type: 'info' }); return; }
+    run = {
+      items, idx: 0, flipped: false, practice,
+      startedAt: Date.now(), cardStart: Date.now(),
+      stats: { first: 0, remembered: 0, again: 0, relearned: 0, fresh: 0 },
+      done: false, sessionFilter: ctx.query.session || null, played: -1,
+    };
+    ctx.rerender();
+  }
+
+  function grade(ctx, g) {
+    if (!run || !run.flipped || run.done) return;
+    const item = run.items[run.idx];
+    const state = ctx.state;
+    const card = itemOf(state, item);
+    const seconds = Math.min(60, (Date.now() - run.cardStart) / 1000);
+    if (card) {
+      const wasNew = TA.srs.isNew({ srs: TA.srs.srsOf(card, item.kind) });
+      TA.store.update((s) => TA.srs.answer(s, item.id, g, { relearn: item.relearn, seconds, kind: item.kind, practice: !!item.practice }), { quiet: true });
+      if (!item.relearn) {
+        run.stats.first += 1;
+        if (g > 1) run.stats.remembered += 1; else run.stats.again += 1;
+        if (wasNew) run.stats.fresh += 1;
+      } else if (g > 1) run.stats.relearned += 1;
+      if (g === 1) {
+        // Gặp lại sau 5–10 thẻ khác: đủ xa để phải nhớ lại thật, vẫn trong lượt này
+        const at = TA.srs.reinsertAt(run.idx, run.items.length);
+        run.items.splice(at, 0, { id: item.id, kind: item.kind, relearn: true, practice: !!item.practice });
+      }
+    }
+    run.idx += 1;
+    run.flipped = false;
+    run.cardStart = Date.now();
+    if (run.idx >= run.items.length) {
+      run.done = true;
+      run.seconds = Math.round((Date.now() - run.startedAt) / 1000);
+    }
+    ctx.rerender();
+    if (run && run.done) announce(`Xong lượt ôn: ${run.practice ? run.items.length : run.stats.first} thẻ`);
+  }
+
+  // ---------- Thông báo một lần: chuyển sang FSRS ----------
+  function fsrsNotice(state) {
+    if (!(state.settings.notices || []).includes('fsrs')) return '';
+    const rev = state.settings.extraCard === 'rev';
+    return V.callout(html`<strong>Lịch ôn đã chuyển sang FSRS-6.</strong> Ngày đến hạn của mọi thẻ giữ nguyên. Từ nay mỗi thẻ có ước lượng “khả năng nhớ”, lịch ôn nhắm mức nhớ 90% và chỉ còn 2 nút chấm: <b>Quên</b> / <b>Nhớ</b>.${rev ? html` Chiều Việt → Anh giờ là một thẻ riêng, có lịch riêng, mở sau lần đầu bạn nhớ được từ.` : ''}
+      Muốn quay lại SM-2, dùng 4 nút hoặc tắt thẻ Việt → Anh: <a href="#/settings#on-tap">Cài đặt → Ôn tập</a>.
+      <div style="margin-top:10px"><button type="button" class="btn btn--sm" data-dismiss-notice="fsrs">Đã hiểu</button></div>`, { icon: 'info' });
+  }
+  function dismissNotice(id) {
+    TA.store.update((s) => { s.settings.notices = (s.settings.notices || []).filter((x) => x !== id); });
+  }
+
+  // ---------- Màn hình ----------
+  function setupLine(state) {
+    const st = state.settings;
+    const a = TA.srs.algo(state);
+    const kind = TA.srs.extraKind(state);
+    return html`<p class="xs muted">Lịch ${a.id === 'fsrs' ? `FSRS-6, mục tiêu nhớ ${Math.round((st.fsrs?.retention || 0.9) * 100)}%` : 'SM-2'}
+      · ${TA.srs.gradeButtons(st).length} nút chấm · Thẻ thêm: ${kind ? TA.srs.EXTRA_LABELS[kind] : 'không'}
+      · <a href="#/settings#on-tap">Đổi</a></p>`;
+  }
+
+  function startScreen(ctx) {
+    const state = ctx.state;
+    const today = U.todayISO();
+    const filter = filterFor(ctx);
+    const sid = ctx.query.session;
+    const ses = sid ? TA.sessions.get(state, sid) : null;
+    const q = TA.srs.buildQueue(state, { today, filter, ignoreLimits: !!filter, env: TA.speech.env() });
+    const total = q.due.length + q.fresh.length;
+    const minutes = Math.max(1, Math.round((total * 9) / 60));
+    const ret = TA.srs.retention(state);
+    const extras = [...q.due, ...q.fresh].filter((c) => c.kind).length;
+
+    return html`
+      <header class="page-head">
+        <div class="page-head__text">
+          ${ses ? html`<div class="eyebrow">Từ vựng của <a href="#/session/${ses.id}?tab=vocab">${TA.sessions.label(state, ses)}</a></div>` : ''}
+          <h1 class="page-title">Ôn tập</h1>
+          <p class="page-lede">Tự nhớ ra câu trả lời <strong>trước</strong> rồi mới lật thẻ.</p>
+        </div>
+        ${ses ? html`<div class="page-actions"><a class="btn" href="#/review">Ôn tất cả thẻ đến hạn</a></div>` : ''}
+      </header>
+
+      ${fsrsNotice(state) ? html`<div class="review-notice">${fsrsNotice(state)}</div>` : ''}
+
+      <div class="review-start">
+        <section class="card" style="display:flex;flex-direction:column;gap:18px">
+          ${total ? html`
+            <div><div class="stat__label">Cần ôn bây giờ</div><div class="big-number">${total}</div></div>
+            <div class="row-wrap small">
+              <span class="chip">${TA.icon('repeat')}${q.due.length} đến hạn${q.totalDue > q.due.length ? ` (giới hạn ${state.settings.dailyReviewLimit}/ngày)` : ''}</span>
+              <span class="chip chip--info">${TA.icon('spark')}${q.fresh.length} thẻ mới</span>
+              ${extras ? html`<span class="chip chip--outline">${TA.icon('layers')}${extras} thẻ thêm</span>` : ''}
+              <span class="chip chip--outline">${TA.icon('clock')}~${minutes} phút</span>
+            </div>
+            ${setupLine(state)}
+            <button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}Bắt đầu ôn <kbd style="margin-left:6px">Enter</kbd></button>
+          ` : html`
+            <div class="empty__icon">${TA.icon('check')}</div>
+            <div><div class="section-title">${ses ? 'Các từ của buổi này chưa đến hạn' : 'Hôm nay đã ôn xong'}</div>
+            <p class="small subtle" style="margin-top:6px">Thẻ tiếp theo sẽ đến hạn theo lịch bên cạnh. Ôn thêm lúc này không làm thay đổi lịch.</p></div>
+            <div class="row-wrap">
+              <button type="button" class="btn" data-action="practice">${TA.icon('repeat')}Luyện thêm 20 thẻ gần đây</button>
+              ${q.totalNew > 0 && !ses ? html`<span class="small muted">Đã đạt giới hạn ${state.settings.dailyNewLimit} thẻ mới/ngày (${q.totalNew} thẻ đang chờ).</span>` : ''}
+            </div>
+            ${setupLine(state)}
+          `}
+        </section>
+
+        <section class="card">
+          <div class="card__head"><h2 class="card__title">14 ngày tới</h2>${ret ? html`<span class="card__hint">Nhớ đúng ${U.fmtPct(ret.pct)} (30 ngày)</span>` : ''}</div>
+          <div data-forecast></div>
+          <p class="xs muted" style="margin-top:8px">Số thẻ đến hạn mỗi ngày. Ôn đều mỗi ngày giúp khối lượng không dồn lại.</p>
+        </section>
+      </div>`;
+  }
+
+  /** Nút nghe câu ví dụ (giọng trên máy, không gửi câu ra ngoài). */
+  const sentenceSpeak = (text) => (TA.ui.canSpeak()
+    ? html`<button type="button" class="btn btn--ghost btn--icon btn--sm" data-action="speak" data-kind="sentence" data-text="${text}" aria-label="Nghe câu ví dụ" title="Nghe câu ví dụ">${TA.icon('volume')}</button>` : '');
+
+  function frontFace(card, kind, isMistake) {
+    const pos = TA.toeic.pos(card.pos);
+    if (isMistake) return html`<div class="flash__prompt" lang="en">${card.word}</div><div class="flash__sub">Đáp án đúng là gì, và vì sao?</div>`;
+    if (kind === 'rev') {
+      return html`<div class="flash__prompt">${card.meaning}</div><div class="flash__sub">${pos ? html`<span>${pos.full}</span>` : ''}<span>Từ tiếng Anh là gì?</span></div>`;
+    }
+    if (kind === 'listen') {
+      return html`<div class="flash__listen">
+          <button type="button" class="btn btn--primary btn--lg listen-btn" data-action="speak" data-id="${card.id}" aria-label="Nghe từ" title="Nghe · R">${TA.icon('volume')}Nghe</button>
+          <button type="button" class="btn btn--lg speak-slow" data-action="speak" data-id="${card.id}" data-slow="1" aria-label="Nghe chậm 0,6×" title="Nghe chậm · Shift R">0,6×</button>
+        </div>
+        <div class="flash__sub"><span>Nghe rồi nhớ nghĩa</span>${pos ? html`<span>${pos.full}</span>` : ''}</div>`;
+    }
+    if (kind === 'cloze') {
+      const cz = TA.vocab.cloze(card.example, card.word);
+      if (cz) {
+        return html`<div class="flash__cloze" lang="en">${cz.before}<span class="cloze-blank"><span class="sr-only">chỗ trống</span></span>${cz.after}</div>
+          <div class="flash__sub"><span>Điền từ còn thiếu</span>${pos ? html`<span>${pos.full}</span>` : ''}</div>
+          <div class="flash__hint-line">Nghĩa: ${card.meaning}</div>`;
+      }
+    }
+    if (kind === 'forms') {
+      const others = TA.vocab.familyFor(card).filter((f) => U.fold(f.word) !== U.fold(card.word));
+      const slots = [...new Set(others.map((f) => TA.toeic.pos(f.pos)?.full || f.pos || 'dạng khác'))];
+      return html`<div class="flash__term" lang="en">${card.word}</div>
+        <div class="flash__sub">${pos ? html`<span>${pos.full}</span>` : ''}<span>Các dạng cùng họ: ${slots.join(' · ')}</span></div>`;
+    }
+    return html`<div class="flash__term" lang="en">${card.word}</div><div class="flash__sub">${pos ? html`<span>${pos.label}</span>` : ''}${TA.views.ipaText(card, 'flash__ipa')}</div>`;
+  }
+
+  function backFace(state, card, kind, isMistake) {
+    const emoji = !isMistake ? TA.vocab.emojiOf(card) : '';
+    const meaning = html`<div class="flash__answer">${emoji ? html`<span class="flash__emoji" aria-hidden="true">${emoji}</span>` : ''}${card.meaning || '—'}</div>`;
+    const term = html`<div class="flash__term flash__term--back" lang="en">${card.word}</div>${card.ipa ? html`<div class="flash__sub">${TA.views.ipaText(card, 'flash__ipa')}</div>` : ''}`;
+    let main;
+    if (isMistake) main = html`<div class="flash__answer">${card.meaning || '—'}</div>`;
+    else if (kind === 'rev') main = html`${term}${emoji ? html`<div class="flash__emoji flash__emoji--solo" aria-hidden="true">${emoji}</div>` : ''}`;
+    else if (kind === 'listen') main = html`${term}${meaning}`;
+    else if (kind === 'cloze' && TA.vocab.cloze(card.example, card.word)) {
+      const cz = TA.vocab.cloze(card.example, card.word);
+      main = html`<div class="flash__cloze" lang="en">${cz.before}<mark>${cz.answer}</mark>${cz.after} ${sentenceSpeak(card.example)}</div>${term}${meaning}`;
+    } else if (kind === 'forms') main = html`${V.familyTable(card)}${meaning}`;
+    else main = meaning;
+    const showExample = card.example && !(kind === 'cloze' && TA.vocab.cloze(card.example, card.word));
+    const recall = !isMistake ? V.recallText(state, card, kind) : '';
+    return html`
+      <div class="flash__divider"></div>
+      ${main}
+      ${showExample ? html`<div class="flash__example" lang="en">${isMistake ? card.example : TA.vocab.highlight(card.example, card.word)} ${isMistake ? '' : sentenceSpeak(card.example)}</div>` : ''}
+      ${card.collocations ? html`<div class="small muted"><span>Cụm từ:</span> <span lang="en">${card.collocations}</span></div>` : ''}
+      ${card.note ? html`<div class="small subtle">${card.note}</div>` : ''}
+      ${!isMistake && kind !== 'forms' ? V.familyTable(card) : ''}
+      ${!isMistake ? V.cardImage(card) : ''}
+      <div class="flash__meta xs muted">${recall}${V.encounters(TA.srs.encounters(card) + 1)}</div>`;
+  }
+
+  function cardScreen(ctx) {
+    const state = ctx.state;
+    const item = run.items[run.idx];
+    const card = itemOf(state, item);
+    if (!card) return startScreen(ctx); // render() đã bỏ qua thẻ bị xoá; nhánh này chỉ để an toàn
+    const isMistake = TA.vocab.isMistake(card);
+    const kind = isMistake ? 'main' : item.kind;
+    const ref = kind === 'main' ? card : { ...card, kind, srs: TA.srs.srsOf(card, kind) || TA.srs.newSrs() };
+    const pv = item.relearn ? null : TA.srs.preview(ref, state);
+    const remaining = run.items.length - run.idx;
+    const relearnLeft = run.items.slice(run.idx).filter((x) => x.relearn).length;
+    const isNew = TA.srs.isNew(ref);
+    // Nút nghe ở góc: thẻ chính và dạng từ nghe được ngay; thẻ Việt → Anh, điền từ thì chỉ sau khi lật (tránh lộ đáp án)
+    const speakTop = (run.flipped || ['main', 'forms'].includes(kind)) && !(kind === 'listen' && !run.flipped);
+    const tag = item.relearn ? html`<span class="chip chip--warn">Học lại</span>`
+      : isMistake ? html`<span class="chip chip--warn">${TA.icon('flag')}Lỗi sai</span>`
+        : html`${isNew ? html`<span class="chip chip--info">${kind === 'main' ? 'Từ mới' : 'Thẻ mới'}</span>` : ''}${kind !== 'main' ? html`<span class="chip chip--outline">${TA.srs.EXTRA_LABELS[kind]}</span>` : ''}`;
+    const set = item.relearn ? null : TA.srs.gradeButtons(state.settings);
+
+    return html`<div class="review-shell">
+      <h1 class="sr-only">Ôn tập: thẻ ${run.idx + 1}/${run.items.length}</h1>
+      <div class="review-top">
+        <button type="button" class="btn btn--ghost btn--icon" data-action="exit" aria-label="Kết thúc lượt ôn">${TA.icon('x')}</button>
+        ${V.meter(run.idx, run.items.length, { label: 'Tiến độ lượt ôn' })}
+        <div class="review-counts"><span>Còn <b>${remaining}</b></span>${relearnLeft ? html`<span>Học lại <b>${relearnLeft}</b></span>` : ''}</div>
+      </div>
+
+      <article class="flash${run.flipped ? ' flash--static' : ''}" data-speak-scope>
+        <span class="flash__tag">${tag}</span>
+        ${speakTop ? html`<span class="flash__speak">${V.speakButtons(card, { size: 'md' })}</span>` : ''}
+        ${frontFace(card, kind, isMistake)}
+        ${run.flipped ? backFace(state, card, kind, isMistake) : html`<div class="flash__hint">Nhớ ra rồi mới lật thẻ</div>`}
+        <span class="speak-note speak-note--flash" data-speak-note hidden></span>
+      </article>
+
+      ${!run.flipped
+        ? html`<button type="button" class="btn btn--primary btn--lg btn--block" style="margin-top:20px" data-action="flip" data-autofocus>Hiện đáp án <kbd style="margin-left:8px">Space</kbd></button>`
+        : item.relearn
+          ? html`<div class="grades grades--2">
+              <button type="button" class="grade grade--danger" data-grade="1"><b>Vẫn chưa nhớ</b><small>gặp lại sau vài thẻ</small><kbd>1</kbd></button>
+              <button type="button" class="grade grade--good" data-grade="3"><b>Nhớ rồi</b><small>tiếp tục</small><kbd>2</kbd></button></div>`
+          : html`<div class="grades grades--${set.length}">${set.map((g) => html`
+              <button type="button" class="grade grade--${g.tone}" data-grade="${g.id}">
+                <b>${g.label}</b><small>${g.id === 1 ? 'gặp lại trong lượt này' : U.fmtInterval(pv[g.id])}</small><kbd>${g.key}</kbd>
+              </button>`)}</div>
+            <p class="xs muted" style="text-align:center;margin-top:10px">Chấm trung thực. Chọn “Quên” khi không nhớ ra trước lúc lật, kể cả khi nhìn đáp án thấy quen.</p>`}
+      ${TA.ui.canSpeak() ? html`<p class="xs muted review-keys"><kbd>R</kbd> nghe · <kbd>Shift</kbd> <kbd>R</kbd> nghe chậm</p>` : ''}
+    </div>`;
+  }
+
+  function doneScreen(ctx) {
+    const state = ctx.state;
+    const s = run.stats;
+    const pct = s.first ? Math.round((s.remembered / s.first) * 100) : null;
+    const tomorrow = TA.srs.forecast(state, 2)[1]?.count || 0;
+    return html`<div class="review-shell">
+      <section class="flash" style="gap:18px">
+        <div class="empty__icon" style="width:56px;height:56px">${TA.icon('check')}</div>
+        <h1 class="flash__prompt" style="font-family:var(--font-serif);font-size:2rem">Xong lượt ôn</h1>
+        <div class="stat-row" style="width:100%;max-width:520px;text-align:left">
+          <div class="stat"><span class="stat__label">Thẻ đã ôn</span><span class="stat__value">${run.practice ? run.items.length : s.first}</span></div>
+          <div class="stat"><span class="stat__label">Nhớ ngay lần đầu</span><span class="stat__value">${pct == null ? '—' : `${pct}%`}</span></div>
+          <div class="stat"><span class="stat__label">Thời gian</span><span class="stat__value">${Math.max(1, Math.round(run.seconds / 60))}<small>phút</small></span></div>
+          <div class="stat"><span class="stat__label">Thẻ mới đã học</span><span class="stat__value">${s.fresh}</span></div>
+        </div>
+        <p class="small subtle" style="max-width:48ch">${run.practice ? 'Lượt luyện thêm không thay đổi lịch ôn.' : `Ngày mai có khoảng ${tomorrow} thẻ đến hạn.`}${s.again ? ` ${s.again} thẻ bạn quên sẽ quay lại sớm, đó là điều bình thường khi học.` : ''}</p>
+        <div class="row-wrap" style="justify-content:center">
+          <a class="btn btn--primary" href="#/" data-action="finish">Về trang chủ</a>
+          <a class="btn" href="#/vocab" data-action="finish">Sổ từ vựng</a>
+        </div>
+      </section>
+    </div>`;
+  }
+
+  TA.registry.page({
+    id: 'review', path: '/review', title: 'Ôn tập',
+    nav: { label: 'Ôn tập', icon: 'repeat', order: 30, mobile: true, badge: (state) => {
+      const q = TA.srs.buildQueue(state);
+      return q.due.length + q.fresh.length;
+    } },
+    // Chế độ tập trung: ẩn điều hướng khi đang ôn thẻ
+    focus: () => !!run && !run.done,
+    render(ctx) {
+      if (run && run.sessionFilter !== (ctx.query.session || null) && !run.done) run = null;
+      // Thẻ trong lượt có thể đã bị xoá (xoá từ, khôi phục, xoá dữ liệu mẫu…): bỏ qua các thẻ đó
+      if (run && !run.done) {
+        const ids = new Set(ctx.state.vocab.map((c) => c.id));
+        const from = run.idx;
+        while (run.idx < run.items.length && !ids.has(run.items[run.idx].id)) run.idx += 1;
+        if (run.idx >= run.items.length) {
+          if (run.stats.first) { run.done = true; run.seconds = Math.round((Date.now() - run.startedAt) / 1000); }
+          else run = null;
+        } else if (run.idx !== from) {
+          run.flipped = false;
+          run.cardStart = Date.now();
+        }
+      }
+      if (!run) return startScreen(ctx);
+      if (run.done) return doneScreen(ctx);
+      return cardScreen(ctx);
+    },
+    mount(root, ctx) {
+      const today = U.todayISO();
+      const fc = root.querySelector('[data-forecast]');
+      if (fc) {
+        const data = TA.srs.forecast(ctx.state, 14, today);
+        ctx.cleanup(TA.viz.columns(fc, {
+          items: data.map((d, i) => ({ label: i === 0 ? 'Nay' : U.fmtDate(d.date, 'short').slice(0, 2), value: d.count, highlight: i === 0, tip: `${U.fmtDate(d.date, 'dow-short')}: ${d.count} thẻ` })),
+          height: 150, aria: 'Dự báo số thẻ đến hạn 14 ngày tới',
+        }));
+      }
+      TA.media.hydrate(root);
+      // Thẻ nghe: tự phát một lần khi thẻ hiện ra (người học đã bấm "Bắt đầu" nên trình duyệt cho phát)
+      if (run && !run.done && !run.flipped && run.items[run.idx]?.kind === 'listen' && run.played !== run.idx) {
+        run.played = run.idx;
+        const b = root.querySelector('.listen-btn');
+        if (b) TA.ui.speakFrom(b);
+      }
+      ctx.on('click', '[data-action="start"]', () => start(ctx));
+      ctx.on('click', '[data-action="practice"]', () => start(ctx, { practice: true }));
+      ctx.on('click', '[data-dismiss-notice]', (e, b) => dismissNotice(b.dataset.dismissNotice));
+      // Lật thẻ rồi đọc đáp án cho trình đọc màn hình (nút “Hiện đáp án” đã bị thay nên tiêu điểm mất)
+      const flip = () => {
+        if (!run || run.done || run.flipped) return;
+        run.flipped = true;
+        ctx.rerender();
+        const c = run && TA.store.get().vocab.find((x) => x.id === run.items[run.idx]?.id);
+        if (c) announce(`${c.word}: ${c.meaning || ''}`);
+      };
+      ctx.on('click', '[data-action="flip"]', flip);
+      ctx.on('click', '[data-grade]', (e, b) => grade(ctx, Number(b.dataset.grade)));
+      ctx.on('click', '[data-action="speak"]', (e, b) => {
+        TA.ui.speakFrom(b);
+        // Bấm chuột: trả tiêu điểm về nút lật để Space/Enter vẫn lật thẻ (bàn phím: e.detail = 0, giữ nguyên)
+        if (e.detail) root.querySelector('[data-action="flip"]')?.focus();
+      });
+      ctx.on('click', '[data-action="finish"]', () => { run = null; });
+      ctx.on('click', '[data-action="exit"]', () => {
+        if (run && run.stats.first) { run.done = true; run.seconds = Math.round((Date.now() - run.startedAt) / 1000); }
+        else run = null;
+        ctx.rerender();
+      });
+
+      const onKey = (e) => {
+        if (!e.target || typeof e.target.closest !== 'function') return;
+        if (e.target.closest('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (document.querySelector('.panel, .dialog[open], .palette')) return;
+        // Liên kết và nút đang có tiêu điểm giữ hành vi Enter/Space gốc
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('a, button, summary')) return;
+        if (!run) { if (e.key === 'Enter' && root.querySelector('[data-action="start"]')) { e.preventDefault(); start(ctx); } return; }
+        if (run.done) return;
+        if ((e.key === ' ' || e.key === 'Enter') && !run.flipped) { e.preventDefault(); flip(); return; }
+        // R nghe, Shift R nghe chậm (chỉ khi nút nghe đang hiện: thẻ Việt → Anh, điền từ chưa lật thì không)
+        if (e.key === 'r' || e.key === 'R') {
+          const b = root.querySelector(e.shiftKey ? '[data-action="speak"][data-slow]' : '[data-action="speak"]:not([data-slow])');
+          if (b) { e.preventDefault(); b.click(); }
+          return;
+        }
+        if (run.flipped) {
+          const g = TA.srs.gradeForKey(e.key, ctx.state.settings, run.items[run.idx].relearn);
+          if (g) { e.preventDefault(); grade(ctx, g); return; }
+        }
+        if (e.key === 'Escape') root.querySelector('[data-action="exit"]')?.click();
+      };
+      document.addEventListener('keydown', onKey);
+      ctx.cleanup(() => document.removeEventListener('keydown', onKey));
+    },
+    unmount() {
+      if (run && run.done) run = null;
+    },
+  });
+
+  // Trang chủ: thông báo một lần về FSRS (ẩn khi không có gì để báo)
+  TA.registry.widget({
+    id: 'notice-fsrs', order: 11, span: 12,
+    render: ({ state }) => fsrsNotice(state),
+    mount(el) {
+      el.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-dismiss-notice]');
+        if (b) dismissNotice(b.dataset.dismissNotice);
+      });
+    },
+  });
+})(window.TA);

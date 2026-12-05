@@ -1,0 +1,703 @@
+/**
+ * Tra nhanh Merriam-Webster: mở trang tra của Merriam-Webster (hoặc bản Learner's) trong một cửa sổ nhỏ riêng của trình duyệt.
+ * Không nhúng iframe (không kiểm được trang có cho nhúng không), không gọi mạng nền: chỉ từ người học tra nằm trong địa chỉ trang,
+ * dựng từ một gốc cố định cộng encodeURIComponent của từ đã làm sạch (clean).
+ *
+ *  - Nút nổi tròn: kéo thả (pointer events), thả ra thì bám mép trái hoặc phải, nhớ vị trí trong localStorage; Tab tới được,
+ *    Enter mở, phím mũi tên đổi chỗ khi nút đang được chọn. Bấm nút: ô nhỏ "Tra từ tiếng Anh" kèm từ tra gần đây (Enter tra, Esc đóng).
+ *  - Biểu tượng nhỏ cạnh 1–4 từ tiếng Anh vừa bôi đen trong nội dung trang (không phải trong ô nhập): bấm là tra.
+ *  - Phím tắt Alt M (mở hoặc đóng ô tra, chữ đang bôi đen được điền sẵn), lệnh Ctrl K "Tra Merriam-Webster", nút "Merriam-Webster"
+ *    ở thẻ từ điển và chi tiết từ (js/features/shared/dict-view.js gọi TA.mw.button, TA.mw.row; mw.js lắng nghe data-mw-word).
+ *  - Ẩn nút, biểu tượng và phím tắt khi đang thi ở chế độ Thi thật (giữ nghiêm bài thi) và khi in (css/mw.css).
+ *  - Cài đặt: settings.mw = { fab, selection, site } (Cài đặt → Tra nhanh Merriam-Webster, js/features/settings.js; mw.js lắng nghe
+ *    data-mw-opt, data-mw-site). Vị trí nút và từ tra gần đây là tiện ích của từng máy nên ở localStorage, không ở store.
+ *
+ * Cửa sổ nhỏ KHÔNG đặt w.opener = null: thử trong Chromium cho thấy sau khi cắt opener, window.open cùng tên mở thêm một cửa sổ mới
+ * ở mỗi lần tra, w.location.href báo SecurityError và w.close() không đóng được; nghĩa là không dùng lại được cửa sổ. Giữ opener thì
+ * lần tra sau đi vào đúng cửa sổ cũ. Chỉ có hai trang Merriam-Webster được mở (gốc cố định), còn tab mới (khi trình duyệt chặn cửa
+ * sổ bật lên) mở bằng liên kết rel="noopener noreferrer".
+ *
+ * Hàm thuần (clean, urlFor, fromSelection, normPos, placeFab, snapPos, placeSel) có test ở tools/tests/mw.test.mjs.
+ */
+(function (TA) {
+  'use strict';
+
+  const { html } = TA.h;
+  const U = TA.util;
+
+  // ---------- Hằng ----------
+  const WIN_NAME = 'nhip-mw';
+  const POPUP = { width: 520, height: 720 };
+  const SITES = {
+    mw: { name: 'Merriam-Webster', base: 'https://www.merriam-webster.com/dictionary/' },
+    learners: { name: 'Merriam-Webster Learner\'s', base: 'https://www.learnersdictionary.com/definition/' },
+  };
+  const SITE_KEYS = Object.keys(SITES);
+  const MAX_LEN = 60;          // số ký tự tối đa của từ hoặc cụm từ tra
+  const MAX_WORDS = 4;         // bôi đen tối đa bấy nhiêu từ thì mới hiện biểu tượng
+  const POS_KEY = 'nhip-toeic:mw-pos';
+  const RECENT_KEY = 'nhip-toeic:mw-recent';
+  const RECENT_KEEP = 8;
+  const RECENT_SHOWN = 6;
+  const DEFAULT_POS = { s: 'r', y: 1 };   // mép phải, sát đáy
+  const DRAG_SLOP = 6;                    // px: di chuyển ít hơn thì vẫn là một cú bấm
+  const KEY_STEP = 0.08;                  // phím mũi tên lên xuống đổi 8% quãng đường
+  const SEL_DELAY = 280;                  // ms chờ sau lần đổi vùng chọn cuối rồi mới hiện biểu tượng
+  const MSG_EMPTY = 'Gõ một từ tiếng Anh để tra.';
+  const MSG_BAD = 'Chỉ tra được từ hoặc cụm từ tiếng Anh: chữ cái, dấu cách, dấu nháy và gạch nối, tối đa 60 ký tự.';
+
+  // Từ tra: chữ cái tiếng Anh, giữa các cụm chữ có đúng một dấu cách, dấu nháy hoặc gạch nối
+  const WORD_RE = /^[A-Za-z]+(?:['\- ][A-Za-z]+)*$/;
+  // Dấu câu, ký hiệu và khoảng trắng ở hai đầu vùng bôi đen ("reimburse," → reimburse); chữ có dấu (tiếng Việt) giữ nguyên
+  const EDGE_RE = /^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/gu;
+
+  const num = (v, dflt) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
+
+  // ---------- Hàm thuần: từ tra và địa chỉ ----------
+  /**
+   * Từ hoặc cụm từ đã làm sạch, hoặc '' nếu không tra được: cắt khoảng trắng, dấu nháy cong thành dấu nháy thẳng, bỏ ký tự rộng 0
+   * và dấu nối mềm, ghép chữ (ký tự ligature fi thành hai chữ f, i); phải là chữ cái tiếng Anh, dấu cách, dấu nháy, gạch nối và dài tối đa 60 ký tự.
+   */
+  function clean(raw) {
+    let s = String(raw == null ? '' : raw);
+    try { s = s.normalize('NFKC'); } catch { /* môi trường cũ không có normalize */ }
+    s = s.replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
+      .replace(/[\u2018\u2019\u201B\u02BC\u2032]/g, '\'')
+      .replace(/[\u2010\u2011]/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return s && s.length <= MAX_LEN && WORD_RE.test(s) ? s : '';
+  }
+
+  /** Địa chỉ trang tra: gốc cố định của trang đã chọn ('mw' hoặc 'learners') cộng từ đã làm sạch; từ không hợp lệ thì ''. */
+  function urlFor(raw, site) {
+    const word = clean(raw);
+    return word ? SITES[SITE_KEYS.includes(site) ? site : 'mw'].base + encodeURIComponent(word) : '';
+  }
+
+  /**
+   * Từ cần tra từ chuỗi người học bôi đen: 1–4 từ tiếng Anh (bỏ dấu câu ở hai đầu), ít nhất 2 ký tự; còn lại là ''. Chữ có dấu
+   * tiếng Việt, số, dấu câu ở giữa (vd. "however, the") và vùng chọn dài đều bị loại.
+   */
+  function fromSelection(raw) {
+    const s = String(raw == null ? '' : raw);
+    if (s.length > 400) return '';
+    const word = clean(s.replace(/\s+/g, ' ').replace(EDGE_RE, ''));
+    return word.length >= 2 && word.split(' ').length <= MAX_WORDS ? word : '';
+  }
+
+  // ---------- Hàm thuần: vị trí ----------
+  /** Vị trí nút đã lưu về dạng hợp lệ: { s: 'l' | 'r' (mép), y: 0..1 (tỉ lệ trên quãng đi được) }; giá trị lạ về mặc định. */
+  function normPos(raw) {
+    const o = raw && typeof raw === 'object' ? raw : {};
+    return { s: o.s === 'l' ? 'l' : 'r', y: U.clamp(num(o.y, DEFAULT_POS.y), 0, 1) };
+  }
+
+  /**
+   * Toạ độ góc trên trái (px) của nút cỡ size cho vị trí pos trong khung b = { w, h, margin, top, bottom } (top, bottom là chỗ
+   * chừa cho thanh đầu trang và tab bar). Ngang: sát mép trái hoặc phải; dọc: tỉ lệ pos.y trên quãng từ b.top đến sát đáy.
+   */
+  function placeFab(pos, size, b) {
+    const p = normPos(pos);
+    const minY = b.top;
+    const maxY = Math.max(minY, b.h - b.bottom - size);
+    return {
+      x: p.s === 'l' ? b.margin : Math.max(b.margin, b.w - size - b.margin),
+      y: Math.round(minY + p.y * (maxY - minY)),
+    };
+  }
+
+  /** Thả nút ở góc trên trái (x, y): bám mép trái hoặc phải gần nhất, giữ độ cao đã thả (kẹp trong khung). → vị trí để lưu. */
+  function snapPos(x, y, size, b) {
+    const minY = b.top;
+    const maxY = Math.max(minY, b.h - b.bottom - size);
+    return {
+      s: x + size / 2 < b.w / 2 ? 'l' : 'r',
+      y: maxY > minY ? Math.round(Math.min(1, Math.max(0, (y - minY) / (maxY - minY))) * 1000) / 1000 : 0,
+    };
+  }
+
+  /** Góc trên trái của biểu tượng cạnh chữ bôi đen: dưới đầu cuối vùng chọn (chỗ rộng hơn nếu màn cảm ứng), hết chỗ thì lên trên. */
+  function placeSel(rect, size, vw, vh, touch) {
+    const gap = touch ? 30 : 6;
+    let y = rect.bottom + gap;
+    if (y + size > vh - 8) y = rect.top - size - gap;
+    return {
+      x: Math.round(Math.min(Math.max(rect.right - size / 2, 8), Math.max(8, vw - size - 8))),
+      y: Math.round(Math.min(Math.max(y, 8), Math.max(8, vh - size - 8))),
+    };
+  }
+
+  // ---------- Cài đặt, ẩn khi thi thật ----------
+  /** Cài đặt đang dùng (store chưa nạp hoặc thiếu trường thì lấy mặc định: bật cả hai, Merriam-Webster). */
+  function settings() {
+    let m = null;
+    try { const st = TA.store.get(); m = st && st.settings && st.settings.mw; } catch { /* kho chưa nạp */ }
+    m = m && typeof m === 'object' ? m : {};
+    return { fab: m.fab !== false, selection: m.selection !== false, site: SITE_KEYS.includes(m.site) ? m.site : 'mw' };
+  }
+
+  /** Đang ở phòng thi của một bài đang thi dở ở chế độ Thi thật (đề thi giữ nghiêm: không tra từ điển). */
+  function locked() {
+    try {
+      const cur = TA.router && TA.router.current;
+      if (!cur || !cur.page || cur.page.id !== 'exam') return false;
+      const st = TA.store.get();
+      const ex = st && TA.exercises && TA.exercises.get(st, cur.params && cur.params.id);
+      const run = ex && ex.examRun;
+      return !!run && run.mode !== 'luyen';
+    } catch { return false; }
+  }
+
+  function notifyLocked() {
+    TA.ui.toast('Tra từ điển tạm tắt trong phòng thi ở chế độ Thi thật.', { type: 'info' });
+  }
+
+  // ---------- localStorage (từng máy): vị trí nút, từ tra gần đây ----------
+  let memPos = null;       // bản trong trang khi localStorage bị chặn
+  let memRecent = [];
+
+  function loadPos() {
+    try {
+      const raw = localStorage.getItem(POS_KEY);
+      if (raw) return normPos(JSON.parse(raw));
+    } catch { /* chặn hoặc JSON hỏng: dùng bản trong trang */ }
+    return memPos || normPos(null);
+  }
+  function savePos(pos) {
+    memPos = normPos(pos);
+    try { localStorage.setItem(POS_KEY, JSON.stringify(memPos)); } catch { /* bỏ qua */ }
+  }
+
+  function tidyRecent(list) {
+    const seen = new Set();
+    const out = [];
+    for (const x of Array.isArray(list) ? list : []) {
+      const w = clean(x);
+      const k = w.toLowerCase();
+      if (!w || seen.has(k)) continue;
+      seen.add(k);
+      out.push(w);
+    }
+    return out.slice(0, RECENT_KEEP);
+  }
+  function readRecent() {
+    try {
+      const raw = localStorage.getItem(RECENT_KEY);
+      if (raw) return tidyRecent(JSON.parse(raw));
+    } catch { /* bỏ qua */ }
+    return memRecent.slice();
+  }
+  function writeRecent(list) {
+    memRecent = tidyRecent(list);
+    try {
+      if (memRecent.length) localStorage.setItem(RECENT_KEY, JSON.stringify(memRecent));
+      else localStorage.removeItem(RECENT_KEY);
+    } catch { /* bỏ qua */ }
+  }
+  const remember = (word) => writeRecent([word, ...readRecent()]);
+
+  // ---------- Mở trang tra ----------
+  /** Chuỗi đặc điểm của cửa sổ nhỏ: 520 × 720, đặt ở bên phải cửa sổ ứng dụng (cùng màn hình). */
+  function popupFeatures() {
+    const sx = num(window.screenX, num(window.screenLeft, 0));
+    const sy = num(window.screenY, num(window.screenTop, 0));
+    const ow = num(window.outerWidth, num(window.innerWidth, 1024));
+    const left = Math.round(sx + Math.max(0, ow - POPUP.width - 16));
+    const top = Math.round(sy + 48);
+    return `popup,width=${POPUP.width},height=${POPUP.height},left=${left},top=${top}`;
+  }
+
+  /** Tab mới bằng liên kết (khi trình duyệt chặn cửa sổ bật lên): <a target="_blank" rel="noopener noreferrer"> được bấm bằng mã. */
+  function openTab(url) {
+    try {
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.hidden = true;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return true;
+    } catch { return false; }
+  }
+
+  /**
+   * Tra một từ: mở trang trong cửa sổ nhỏ tên 'nhip-mw' (lần sau dùng lại cửa sổ đó) rồi focus(). Trình duyệt chặn cửa sổ bật lên thì
+   * mở tab mới bằng liên kết và báo bằng toast. Gọi ngay trong lúc xử lý cú bấm hoặc phím (không await trước) để không bị chặn.
+   * opts.quiet: không báo toast khi từ không hợp lệ (ô tra tự báo ngay trong ô). → true nếu đã mở (cửa sổ nhỏ hoặc tab mới).
+   */
+  function open(raw, opts = {}) {
+    const word = clean(raw);
+    if (!word) {
+      if (!opts.quiet) TA.ui.toast(MSG_BAD, { type: 'info' });
+      return false;
+    }
+    if (locked()) { notifyLocked(); return false; }
+    const url = urlFor(word, settings().site);
+    remember(word);
+    let w = null;
+    try { w = window.open(url, WIN_NAME, popupFeatures()); } catch { w = null; }
+    if (w && !w.closed) {
+      try { w.focus(); } catch { /* bỏ qua */ }
+      return true;
+    }
+    openTab(url);
+    TA.ui.toast(`Trình duyệt chặn cửa sổ nhỏ nên “${word}” mở ở tab mới. Cho phép cửa sổ bật lên cho trang này để dùng cửa sổ nhỏ.`, {
+      type: 'info', timeout: 9000, action: { label: 'Mở lại', run: () => openTab(url) },
+    });
+    return true;
+  }
+
+  // ---------- Giao diện ----------
+  const ui = { fab: null, pop: null, form: null, input: null, msg: null, recent: null, list: null, sel: null };
+  let prevFocus = null;     // nơi trả tiêu điểm khi đóng ô tra
+  let drag = null;          // lần kéo nút nổi đang diễn ra
+  let clickGuard = false;   // nuốt cú click ngay sau khi thả nút vừa kéo
+  let selWord = '';         // từ của biểu tượng đang hiện cạnh chữ bôi đen
+  let selTimer = 0;
+  let ptrDown = false;      // đang giữ chuột hoặc ngón tay: chờ thả rồi mới hiện biểu tượng
+
+  /** Tạo phần tử: props 'class', 'text', 'html' (chỉ chuỗi do mã tạo ra), còn lại là thuộc tính. */
+  function el(tag, props = {}, kids = []) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k === 'html') e.innerHTML = v;
+      else e.setAttribute(k, v === true ? '' : String(v));
+    }
+    for (const c of kids) e.appendChild(c);
+    return e;
+  }
+  const mine = (t) => !!(t && t.closest && t.closest('.mw-ui'));
+  const coarse = () => { try { return !!(window.matchMedia && window.matchMedia('(pointer: coarse), (any-pointer: coarse)').matches); } catch { return false; } };
+
+  /** Khung để đặt nút: kích thước cửa sổ, chỗ chừa cho thanh đầu trang (trên) và tab bar di động (dưới). */
+  function bounds() {
+    const header = document.querySelector && document.querySelector('.app-header');
+    const hr = header && header.getBoundingClientRect ? header.getBoundingClientRect() : null;
+    const tab = document.getElementById && document.getElementById('tabbar');
+    const tr = tab && tab.getBoundingClientRect ? tab.getBoundingClientRect() : null;
+    return {
+      w: num(window.innerWidth, 1024), h: num(window.innerHeight, 768), margin: 12,
+      top: Math.round((hr && hr.height > 0 ? Math.min(120, Math.max(0, hr.bottom)) : 60) + 8),
+      bottom: tr && tr.height > 0 ? Math.round(tr.height + 12) : 20,
+    };
+  }
+
+  function fabSize() {
+    const r = ui.fab && ui.fab.getBoundingClientRect ? ui.fab.getBoundingClientRect() : null;
+    return r && r.width > 0 ? r.width : (coarse() ? 48 : 40);
+  }
+
+  function setFabXY(x, y) {
+    ui.fab.style.setProperty('--mw-x', `${x}px`);
+    ui.fab.style.setProperty('--mw-y', `${y}px`);
+  }
+
+  /** Đặt nút theo vị trí đã lưu (chạy lại khi đổi cỡ cửa sổ, đổi trang: tab bar hiện hoặc ẩn). */
+  function layoutFab() {
+    if (!ui.fab) return;
+    const xy = placeFab(loadPos(), fabSize(), bounds());
+    setFabXY(xy.x, xy.y);
+  }
+
+  function relayout() {
+    layoutFab();
+    if (isOpen()) placeBox();
+  }
+
+  let watcher = null;
+  /**
+   * Đo lại chỗ đặt nút khi thanh đầu trang hoặc tab bar đổi cỡ: tab bar chỉ có chữ sau khi app.js vẽ xong (nút lần đầu được đặt
+   * khi tab bar còn rỗng nên che mất tab "Thêm"), chế độ tập trung thì ẩn nó.
+   */
+  function watchLayout() {
+    if (watcher || typeof window.ResizeObserver !== 'function') return;
+    try {
+      watcher = new window.ResizeObserver(relayout);
+      for (const sel of ['#tabbar', '.app-header']) {
+        const n = document.querySelector(sel);
+        if (n) watcher.observe(n);
+      }
+    } catch { watcher = null; }
+  }
+
+  // --- Nút nổi
+  function buildFab() {
+    const b = el('button', {
+      type: 'button', class: 'mw-ui mw-fab', 'aria-label': 'Tra nhanh Merriam-Webster', 'aria-haspopup': 'dialog',
+      'aria-expanded': 'false', 'aria-controls': 'mw-pop', 'aria-keyshortcuts': 'Alt+M',
+      title: 'Tra nhanh Merriam-Webster (Alt M). Kéo để đổi chỗ; khi nút đang được chọn, dùng phím mũi tên.',
+      html: String(TA.icon('lookup', { size: 22 })),
+    });
+    b.addEventListener('pointerdown', onFabDown);
+    b.addEventListener('pointermove', onFabMove);
+    b.addEventListener('pointerup', onFabUp);
+    b.addEventListener('pointercancel', onFabUp);
+    b.addEventListener('click', onFabClick);
+    b.addEventListener('keydown', onFabKey);
+    return b;
+  }
+
+  function ensureFab() {
+    if (!document.body) return;
+    if (!ui.fab) ui.fab = buildFab();
+    if (!ui.fab.isConnected) {
+      layoutFab();   // đặt đúng chỗ trước khi gắn vào trang: không trượt từ góc
+      document.body.appendChild(ui.fab);
+    }
+    watchLayout();
+  }
+
+  function removeFab() {
+    drag = null;
+    if (ui.fab && ui.fab.isConnected) ui.fab.remove();
+  }
+
+  function onFabDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const r = ui.fab.getBoundingClientRect();
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x0: r.left, y0: r.top, x: r.left, y: r.top, moved: false };
+    try { ui.fab.setPointerCapture(e.pointerId); } catch { /* bỏ qua */ }
+  }
+
+  function onFabMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.sx;
+    const dy = e.clientY - drag.sy;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < DRAG_SLOP) return;
+      drag.moved = true;
+      closeBox({ restore: false });
+      ui.fab.classList.add('is-dragging');
+    }
+    const b = bounds();
+    const size = fabSize();
+    drag.x = Math.min(Math.max(drag.x0 + dx, b.margin), Math.max(b.margin, b.w - size - b.margin));
+    drag.y = Math.min(Math.max(drag.y0 + dy, b.top), Math.max(b.top, b.h - b.bottom - size));
+    setFabXY(Math.round(drag.x), Math.round(drag.y));
+    if (e.cancelable && e.preventDefault) e.preventDefault();
+  }
+
+  function onFabUp(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    try { ui.fab.releasePointerCapture(e.pointerId); } catch { /* bỏ qua */ }
+    ui.fab.classList.remove('is-dragging');
+    if (!d.moved) return;
+    clickGuard = true;                       // trình duyệt còn gửi một cú click sau khi thả
+    setTimeout(() => { clickGuard = false; }, 0);
+    savePos(snapPos(d.x, d.y, fabSize(), bounds()));
+    layoutFab();                             // bám mép (CSS làm mượt)
+  }
+
+  function onFabClick(e) {
+    if (clickGuard) { clickGuard = false; e.preventDefault(); return; }
+    toggleBox();
+  }
+
+  /** Đổi chỗ bằng bàn phím (thay cho kéo thả): trái, phải đổi mép; lên, xuống dịch 8%. */
+  function onFabKey(e) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const k = e.key;
+    if (k !== 'ArrowLeft' && k !== 'ArrowRight' && k !== 'ArrowUp' && k !== 'ArrowDown') return;
+    e.preventDefault();
+    const pos = loadPos();
+    if (k === 'ArrowLeft') pos.s = 'l';
+    else if (k === 'ArrowRight') pos.s = 'r';
+    else pos.y = Math.round(Math.min(1, Math.max(0, pos.y + (k === 'ArrowDown' ? KEY_STEP : -KEY_STEP))) * 1000) / 1000;
+    savePos(pos);
+    layoutFab();
+    if (isOpen()) placeBox();
+  }
+
+  // --- Ô tra
+  function buildPop() {
+    const close = el('button', { type: 'button', class: 'btn btn--ghost btn--icon btn--sm', 'data-mw-close': '', 'aria-label': 'Đóng ô tra', title: 'Đóng (Esc)', html: String(TA.icon('x')) });
+    const head = el('div', { class: 'mw-pop__head' }, [
+      el('span', { class: 'mw-pop__icon', html: String(TA.icon('lookup')) }),
+      el('span', { text: 'Tra nhanh Merriam-Webster' }),
+      close,
+    ]);
+    ui.input = el('input', {
+      class: 'input', type: 'text', name: 'word', lang: 'en', placeholder: 'Tra từ tiếng Anh', 'aria-label': 'Tra từ tiếng Anh',
+      autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-describedby': 'mw-pop-msg',
+    });
+    const go = el('button', { type: 'submit', class: 'btn btn--primary', text: 'Tra' });
+    ui.form = el('form', { class: 'mw-pop__form', novalidate: '' }, [ui.input, go]);
+    ui.msg = el('p', { class: 'mw-pop__msg', id: 'mw-pop-msg', role: 'alert', hidden: '' });
+    ui.list = el('div', { class: 'mw-recent__list' });
+    const clear = el('button', { type: 'button', class: 'link-btn', 'data-mw-clear': '', text: 'Xoá' });
+    ui.recent = el('div', { class: 'mw-recent', hidden: '' }, [
+      el('div', { class: 'mw-recent__head' }, [el('span', { text: 'Tra gần đây' }), clear]),
+      ui.list,
+    ]);
+    const note = el('p', { class: 'mw-pop__note', text: 'Mở trang của Merriam-Webster trong một cửa sổ nhỏ riêng, cần có mạng. Chỉ từ bạn tra được gửi đi. Enter để tra, Esc để đóng.' });
+    ui.pop = el('div', { class: 'mw-ui mw-pop', id: 'mw-pop', role: 'dialog', 'aria-label': 'Tra nhanh Merriam-Webster', hidden: '' }, [head, ui.form, ui.msg, ui.recent, note]);
+
+    ui.form.addEventListener('submit', (e) => { e.preventDefault(); lookupFromBox(ui.input.value); });
+    ui.input.addEventListener('input', hideMsg);
+    close.addEventListener('click', () => closeBox());
+    clear.addEventListener('click', () => { writeRecent([]); drawRecent(); focusInput(); });
+    ui.list.addEventListener('click', (e) => {
+      const b = e.target && e.target.closest && e.target.closest('[data-mw-recent]');
+      if (b) lookupFromBox(b.dataset.mwRecent);
+    });
+    ui.pop.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeBox(); }
+    });
+    document.body.appendChild(ui.pop);
+  }
+
+  const isOpen = () => !!ui.pop && !ui.pop.hidden;
+  function hideMsg() { if (ui.msg) { ui.msg.hidden = true; ui.msg.textContent = ''; } if (ui.input) ui.input.removeAttribute('aria-invalid'); }
+  function showMsg(text) { ui.msg.textContent = text; ui.msg.hidden = false; ui.input.setAttribute('aria-invalid', 'true'); }
+
+  function focusInput() {
+    try {
+      ui.input.focus({ preventScroll: true });
+      if (ui.input.value) ui.input.select();
+    } catch { /* bỏ qua */ }
+  }
+
+  function drawRecent() {
+    const list = readRecent().slice(0, RECENT_SHOWN);
+    ui.list.textContent = '';
+    for (const w of list) ui.list.appendChild(el('button', { type: 'button', class: 'mw-chip', lang: 'en', 'data-mw-recent': w, text: w }));
+    ui.recent.hidden = !list.length;
+  }
+
+  /** Ô tra nằm cạnh nút: cùng phía mép với nút, nằm trên nút khi nút ở nửa dưới màn hình, dưới nút khi ở nửa trên. */
+  function placeBox() {
+    const b = bounds();
+    const size = fabSize();
+    const pos = loadPos();
+    const xy = placeFab(pos, size, b);
+    const s = ui.pop.style;
+    s.left = pos.s === 'l' ? `${xy.x}px` : 'auto';
+    s.right = pos.s === 'r' ? `${Math.max(b.margin, b.w - xy.x - size)}px` : 'auto';
+    const below = xy.y + size / 2 < b.h / 2;
+    s.top = below ? `${xy.y + size + 8}px` : 'auto';
+    s.bottom = below ? 'auto' : `${Math.max(8, b.h - xy.y + 8)}px`;
+  }
+
+  /** Chữ đang bôi đen làm sẵn cho ô tra: trong ô nhập (người học tự gọi bằng phím tắt) hoặc trong nội dung trang. '' nếu không có. */
+  function pickWord() {
+    try {
+      const a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName || '') && !mine(a)) {
+        const w = fromSelection(String(a.value || '').slice(a.selectionStart || 0, a.selectionEnd || 0));
+        if (w) return w;
+      }
+      const sel = window.getSelection && window.getSelection();
+      return sel && !sel.isCollapsed ? fromSelection(sel.toString()) : '';
+    } catch { return ''; }
+  }
+
+  function openBox(opts = {}) {
+    if (locked()) { notifyLocked(); return false; }
+    if (!document.body) return false;
+    if (!ui.pop) buildPop();
+    const wasOpen = isOpen();
+    if (!wasOpen) prevFocus = document.activeElement;
+    const word = opts.word != null ? clean(opts.word) : pickWord();   // đọc vùng bôi đen trước khi ẩn biểu tượng
+    hideSel();
+    ui.input.value = word || (wasOpen && opts.word == null ? ui.input.value : '');   // mở lần nữa khi ô đang mở: giữ chữ đã gõ
+    hideMsg();
+    drawRecent();
+    ui.pop.hidden = false;
+    placeBox();
+    if (ui.fab) ui.fab.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', onOutside, true);
+    focusInput();
+    return true;
+  }
+
+  /** Đóng ô tra. restore: trả tiêu điểm về nơi đã mở (không trả khi người học vừa bấm sang chỗ khác). */
+  function closeBox({ restore = true } = {}) {
+    if (!isOpen()) return;
+    ui.pop.hidden = true;
+    if (ui.fab) ui.fab.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', onOutside, true);
+    const back = prevFocus;
+    prevFocus = null;
+    if (restore && back && back.isConnected && typeof back.focus === 'function') { try { back.focus({ preventScroll: true }); } catch { /* bỏ qua */ } }
+  }
+
+  const toggleBox = (opts) => (isOpen() ? closeBox() : openBox(opts));
+
+  function onOutside(e) {
+    const t = e.target;
+    if ((ui.pop && ui.pop.contains(t)) || (ui.fab && ui.fab.contains(t))) return;
+    closeBox({ restore: false });
+  }
+
+  /** Tra từ ô tra: từ không hợp lệ thì báo ngay trong ô; tra được thì đóng ô và trả tiêu điểm. */
+  function lookupFromBox(raw) {
+    if (!clean(raw)) {
+      showMsg(String(raw || '').trim() ? MSG_BAD : MSG_EMPTY);
+      focusInput();
+      return false;
+    }
+    const ok = open(raw, { quiet: true });
+    if (ok) closeBox();
+    return ok;
+  }
+
+  // --- Biểu tượng cạnh chữ bôi đen
+  function buildSel() {
+    ui.sel = el('button', { type: 'button', class: 'mw-ui mw-sel', hidden: '', html: String(TA.icon('lookup', { size: 18 })) });
+    // Giữ vùng chọn và tiêu điểm: bấm biểu tượng không làm chữ đang bôi đen bị bỏ chọn
+    ui.sel.addEventListener('mousedown', (e) => e.preventDefault());
+    ui.sel.addEventListener('click', (e) => {
+      e.preventDefault();
+      const w = selWord;
+      hideSel();
+      if (w) open(w);
+    });
+    document.body.appendChild(ui.sel);
+  }
+
+  function hideSel() {
+    clearTimeout(selTimer);
+    selWord = '';
+    if (ui.sel) ui.sel.hidden = true;
+  }
+
+  /** Vùng chọn nằm trong ô nhập, ô tra hay bảng lệnh thì không hiện biểu tượng. */
+  function selInForbidden(sel) {
+    const a = document.activeElement;
+    if (a && a !== document.body && ((a.closest && a.closest('input, textarea, select')) || a.isContentEditable === true)) return true;
+    const n = sel.anchorNode;
+    const e = n && (n.nodeType === 1 ? n : n.parentElement);
+    return !!(e && e.closest && e.closest('.mw-ui, .palette, input, textarea, select'));
+  }
+
+  function updateSel() {
+    if (!settings().selection || locked() || !document.body) { hideSel(); return; }
+    const sel = window.getSelection && window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount || selInForbidden(sel)) { hideSel(); return; }
+    const word = fromSelection(sel.toString());
+    if (!word) { hideSel(); return; }
+    const range = sel.getRangeAt(0);
+    const rects = range.getClientRects ? range.getClientRects() : [];
+    const rect = (rects && rects.length ? rects[rects.length - 1] : null) || range.getBoundingClientRect();
+    if (!rect || (!rect.width && !rect.height)) { hideSel(); return; }
+    if (!ui.sel) buildSel();
+    selWord = word;
+    const touch = coarse();
+    const size = touch ? 44 : 32;
+    const at = placeSel(rect, size, num(window.innerWidth, 1024), num(window.innerHeight, 768), touch);
+    ui.sel.style.left = `${at.x}px`;
+    ui.sel.style.top = `${at.y}px`;
+    ui.sel.setAttribute('aria-label', `Tra “${word}” trên ${SITES[settings().site].name}`);
+    ui.sel.title = `Tra “${word}” trên ${SITES[settings().site].name}`;
+    ui.sel.hidden = false;
+  }
+
+  const schedSel = (ms) => { clearTimeout(selTimer); selTimer = setTimeout(updateSel, ms); };
+
+  // ---------- Sự kiện chung (một lần cho cả ứng dụng) ----------
+  function onKeydown(e) {
+    // Alt M (không kèm Ctrl, Shift, Cmd): theo phím vật lý để không phụ thuộc bố cục bàn phím (macOS: Option M ra "µ")
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return;
+    if (e.code !== 'KeyM' && String(e.key).toLowerCase() !== 'm') return;
+    if (locked()) return;
+    // Bảng lệnh hoặc hộp thoại đang mở (hộp thoại nằm ở lớp trên cùng, ô tra dưới bảng lệnh): để yên
+    if (document.querySelector('.palette, dialog[open]')) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    // Ô đang mở: tiêu điểm trong ô thì đóng, ở ngoài thì đưa tiêu điểm vào ô (giữ chữ đã gõ); chưa mở thì mở
+    if (!isOpen()) openBox();
+    else if (ui.pop.contains(document.activeElement)) closeBox();
+    else focusInput();
+  }
+
+  function onClick(e) {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    // Nút "Merriam-Webster" ở thẻ từ điển, chi tiết từ (dict-view.js)
+    const w = t.closest('[data-mw-word]');
+    if (w) { e.preventDefault(); open(w.dataset.mwWord); return; }
+    // Cài đặt → Tra nhanh Merriam-Webster: chọn trang mở ra
+    const s = t.closest('[data-mw-site]');
+    if (s && SITE_KEYS.includes(s.dataset.mwSite)) {
+      save({ site: s.dataset.mwSite });
+      const group = s.parentElement;
+      if (group && group.querySelectorAll) group.querySelectorAll('[data-mw-site]').forEach((b) => b.setAttribute('aria-pressed', String(b === s)));
+    }
+  }
+
+  function onChange(e) {
+    const t = e.target && e.target.closest && e.target.closest('[data-mw-opt]');
+    if (t && (t.dataset.mwOpt === 'fab' || t.dataset.mwOpt === 'selection')) save({ [t.dataset.mwOpt]: !!t.checked });
+  }
+
+  /** Lưu ngay vào cài đặt (không vẽ lại trang) rồi áp dụng. */
+  function save(patch) {
+    TA.store.update((s) => { s.settings.mw = { ...settings(), ...patch }; }, { quiet: true });
+    sync();
+  }
+
+  /** Đưa giao diện về đúng cài đặt và trạng thái: nút nổi chỉ khi bật và không phải thi thật; thi thật thì đóng ô tra, biểu tượng. */
+  function sync() {
+    const lock = locked();
+    if (lock) { closeBox({ restore: false }); hideSel(); }
+    if (settings().fab && !lock) ensureFab(); else removeFab();
+    if (!settings().selection) hideSel();
+  }
+
+  function onResize() {
+    relayout();
+    hideSel();
+  }
+
+  document.addEventListener('keydown', onKeydown);
+  document.addEventListener('click', onClick);
+  document.addEventListener('change', onChange);
+  document.addEventListener('selectionchange', () => { hideSel(); if (!ptrDown) schedSel(SEL_DELAY); });
+  document.addEventListener('pointerdown', (e) => { if (!mine(e.target)) { ptrDown = true; hideSel(); } }, true);
+  const released = () => { if (ptrDown) { ptrDown = false; schedSel(40); } };
+  document.addEventListener('pointerup', released, true);
+  document.addEventListener('pointercancel', released, true);
+  window.addEventListener('blur', () => { ptrDown = false; });
+  window.addEventListener('resize', onResize);
+  window.addEventListener('scroll', () => { if (selWord) { hideSel(); schedSel(SEL_DELAY); } }, { capture: true, passive: true });
+  // Router phát route:change trước khi app.js vẽ lại tab bar (mw.js nạp trước app.js): đo lại thêm một lần ở nhịp sau
+  TA.bus.on('route:change', () => { sync(); relayout(); setTimeout(relayout, 0); });
+  TA.bus.on('store:change', sync);
+
+  TA.registry.command({
+    id: 'mw-lookup', label: 'Tra Merriam-Webster', icon: 'lookup', group: 'Đi tới', order: 23,
+    keywords: 'tra tu dien merriam webster learner dictionary tra nhanh mw nghia',
+    hidden: locked,   // bảng lệnh không liệt kê khi đang thi thật (palette.js)
+    run() { openBox(); },
+  });
+
+  // ---------- Nút ở thẻ từ điển, chi tiết từ (js/features/shared/dict-view.js) ----------
+  /** Nút "Merriam-Webster" cho một từ; '' nếu từ không tra được (không phải chữ tiếng Anh). Bấm: mw.js lắng nghe data-mw-word. */
+  function button(word) {
+    const w = clean(word);
+    if (!w) return '';
+    return html`<button type="button" class="btn btn--sm mw-btn" data-mw-word="${w}" title="Tra “${w}” trên ${SITES[settings().site].name} (cửa sổ nhỏ, cần mạng)">${TA.icon('lookup')}Merriam-Webster</button>`;
+  }
+
+  /** Hàng gồm nút và lời chú ngắn, cho chi tiết từ. */
+  function row(word) {
+    const b = button(word);
+    return b ? html`<div class="mw-row">${b}<span class="mw-aside">Mở cửa sổ nhỏ, cần mạng; chỉ từ này được gửi đi.</span></div>` : '';
+  }
+
+  TA.mw = {
+    SITES, WIN_NAME, POPUP,
+    clean, urlFor, fromSelection, normPos, placeFab, snapPos, placeSel, popupFeatures,
+    settings, locked, loadPos, savePos, recent: readRecent,
+    open, openBox, closeBox, isOpen, sync, pickWord, button, row,
+    ui: () => ui,
+  };
+})(window.TA);

@@ -1,0 +1,47 @@
+1
+00:00:00,000 --> 00:00:00,400
+Good morning, everyone.
+
+2
+00:00:00,400 --> 00:00:00,800
+Let's go over today's agenda.
+
+3
+00:00:00,800 --> 00:00:01,200
+First, the supplier changed our delivery date.
+
+4
+00:00:01,200 --> 00:00:01,600
+The shipment will arrive on Thursday.
+
+5
+00:00:01,600 --> 00:00:02,000
+Their is a small problem with the invoice.
+
+6
+00:00:02,000 --> 00:00:02,600
+Sam, could you check it before noon?
+
+7
+00:00:02,400 --> 00:00:02,800
+Sure, I'll send a reminder to accounting.
+
+8
+00:00:02,800 --> 00:00:03,200
+Next, we need to reschedule Friday's workshop.
+
+9
+00:00:03,200 --> 00:00:03,600
+Half of the team is gonna be traveling.
+
+10
+00:00:03,600 --> 00:00:04,000
+Please send me your availability by tomorrow.
+
+11
+00:00:04,000 --> 00:00:04,400
+The deadline for the budget report is Monday.
+
+12
+00:00:04,400 --> 00:00:04,800
+That's all for now, thank you.

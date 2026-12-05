@@ -1,0 +1,286 @@
+/**
+ * Thành phần giao diện dùng chung: toast, panel trượt, hộp xác nhận,
+ * đọc form + kiểm tra hợp lệ, đọc phát âm (Web Speech),
+ * thông báo cho trình đọc màn hình (announce).
+ */
+(function (TA) {
+  'use strict';
+
+  const { html, toElement } = TA.h;
+
+  // ---------- Toast ----------
+  let toastHost = null;
+  function host() {
+    if (!toastHost) {
+      toastHost = document.createElement('div');
+      toastHost.className = 'toasts';
+      toastHost.setAttribute('role', 'status');
+      toastHost.setAttribute('aria-live', 'polite');
+      document.body.appendChild(toastHost);
+    }
+    return toastHost;
+  }
+  // Tạo sẵn vùng toast khi nạp trang: vùng live có từ trước thì toast đầu tiên mới được đọc
+  if (document.body) host();
+
+  function toast(message, opts = {}) {
+    const type = opts.type || 'ok';
+    const iconName = type === 'error' ? 'alert' : type === 'info' ? 'info' : 'check';
+    const el = toElement(html`<div class="toast toast--${type}">${TA.icon(iconName)}<span>${message}</span>${opts.action ? html`<button type="button">${opts.action.label}</button>` : ''}</div>`);
+    host().appendChild(el);
+    const remove = () => {
+      el.classList.add('is-leaving');
+      setTimeout(() => el.remove(), 220);
+    };
+    if (opts.action) {
+      el.querySelector('button').addEventListener('click', () => { opts.action.run(); remove(); });
+    }
+    setTimeout(remove, opts.timeout || (opts.action ? 6000 : 2800));
+    return remove;
+  }
+
+  // ---------- Thông báo cho trình đọc màn hình ----------
+  // Ghi vào #sr-status (index.html). Xoá trước rồi ghi ở nhịp sau để câu lặp lại vẫn được đọc.
+  let annT = 0;
+  function announce(text) {
+    let el = document.getElementById('sr-status');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'sr-status';
+      el.className = 'sr-only';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    el.textContent = '';
+    clearTimeout(annT);
+    annT = setTimeout(() => { el.textContent = String(text ?? ''); }, 60);
+  }
+
+  // ---------- Panel trượt ----------
+  let activePanel = null;
+  function panel({ title, body, foot, width, onMount, onClose, label }) {
+    if (activePanel) activePanel.close(true);
+    const overlay = document.createElement('div');
+    overlay.className = 'overlay';
+    const el = toElement(html`
+      <aside class="panel" role="dialog" aria-modal="true" aria-label="${label || title}">
+        <header class="panel__head">
+          <h2 class="panel__title">${title}</h2>
+          <button type="button" class="btn btn--ghost btn--icon" data-close aria-label="Đóng">${TA.icon('x')}</button>
+        </header>
+        <div class="panel__body">${body}</div>
+        ${foot ? html`<footer class="panel__foot">${foot}</footer>` : ''}
+      </aside>`);
+    if (width) el.style.width = `min(${width}px, 100vw)`;
+    // Nhớ nơi trả tiêu điểm khi đóng. Trang có thể vẽ lại trong lúc panel mở (nút cũ bị thay),
+    // nên nhớ thêm khoá để tìm nút tương đương; mục trong menu thả thì trả về nút mở menu.
+    const prevFocus = document.activeElement;
+    const main = document.getElementById('app-main');
+    const prevKey = TA.router && main ? TA.router.focusKey(prevFocus, main) : null;
+    const prevMenu = prevFocus && prevFocus.closest ? prevFocus.closest('.menu[id]') : null;
+    const prevToggle = prevMenu ? document.querySelector(`[aria-controls="${prevMenu.id}"]`) : null;
+    document.body.append(overlay, el);
+    document.body.style.overflow = 'hidden';
+
+    let closed = false;
+    const api = {
+      el,
+      close(immediate = false) {
+        if (closed) return;
+        closed = true;
+        document.removeEventListener('keydown', onKey);
+        const done = () => { overlay.remove(); el.remove(); };
+        if (immediate) done();
+        else {
+          el.classList.add('is-closing');
+          overlay.classList.add('is-closing');
+          setTimeout(done, 200);
+        }
+        document.body.style.overflow = '';
+        activePanel = null;
+        const shown = (n) => !!n && n.isConnected && typeof n.focus === 'function' && n.getClientRects().length > 0;
+        const back = [prevFocus, TA.router && TA.router.findByKey(prevKey, main), prevToggle, main].find(shown);
+        if (back) back.focus({ preventScroll: true });
+        onClose && onClose();
+      },
+    };
+    const onKey = (e) => {
+      // Esc dành cho hộp xác nhận đang mở hoặc đã được lớp khác (bảng lệnh) xử lý thì bỏ qua,
+      // để panel và nội dung đang sửa không bị đóng theo
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) { e.preventDefault(); api.close(); }
+      if (e.key === 'Tab') trapFocus(e, el);
+    };
+    document.addEventListener('keydown', onKey);
+    overlay.addEventListener('click', () => api.close());
+    el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => api.close()));
+    activePanel = api;
+    onMount && onMount(el, api);
+    const first = el.querySelector('[data-autofocus], input:not([type=hidden]), textarea, select');
+    if (first) setTimeout(() => first.focus(), 60);
+    return api;
+  }
+
+  function trapFocus(e, container) {
+    const f = [...container.querySelectorAll('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter((x) => x.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+
+  // ---------- Hộp xác nhận ----------
+  function confirm({ title, message, confirmLabel = 'Đồng ý', cancelLabel = 'Huỷ', danger = false }) {
+    return new Promise((resolve) => {
+      // Tên và mô tả cho trình đọc màn hình: đọc câu hỏi và cảnh báo trước nút
+      const id = TA.util.uid('dlg');
+      const dlg = toElement(html`
+        <dialog class="dialog" aria-labelledby="${id}-t"${message ? html` aria-describedby="${id}-d"` : ''}>
+          <div class="dialog__body">
+            <h2 class="dialog__title" id="${id}-t">${title}</h2>
+            ${message ? html`<p class="dialog__text" id="${id}-d">${message}</p>` : ''}
+          </div>
+          <div class="dialog__foot">
+            <button type="button" class="btn btn--ghost" value="cancel">${cancelLabel}</button>
+            <button type="button" class="btn ${danger ? 'btn--danger-solid' : 'btn--primary'}" value="ok">${confirmLabel}</button>
+          </div>
+        </dialog>`);
+      document.body.appendChild(dlg);
+      const finish = (v) => { dlg.close(); dlg.remove(); resolve(v); };
+      dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(false); });
+      dlg.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => finish(b.value === 'ok')));
+      dlg.showModal();
+      dlg.querySelector(danger ? 'button[value=cancel]' : 'button[value=ok]').focus();
+    });
+  }
+
+  // ---------- Form ----------
+  /** Đọc giá trị form: number → Number|null, checkbox → boolean, name[] → mảng. */
+  function formValues(form) {
+    const out = {};
+    for (const el of form.elements) {
+      if (!el.name || el.disabled) continue;
+      const multi = el.name.endsWith('[]');
+      const key = multi ? el.name.slice(0, -2) : el.name;
+      let v;
+      if (el.type === 'checkbox') {
+        if (multi) { if (!el.checked) { out[key] = out[key] || []; continue; } v = el.value; }
+        else v = el.checked;
+      } else if (el.type === 'radio') {
+        if (!el.checked) continue;
+        v = el.value;
+      } else if (el.type === 'number' || el.dataset.type === 'number') {
+        v = el.value === '' ? null : Number(el.value);
+      } else {
+        v = el.value.trim();
+      }
+      if (multi) (out[key] = out[key] || []).push(v);
+      else out[key] = v;
+    }
+    return out;
+  }
+
+  /** Kiểm tra hợp lệ, hiển thị lỗi ngay dưới trường. Trả về true nếu hợp lệ. */
+  function validate(form, extra = {}) {
+    let firstBad = null;
+    form.querySelectorAll('.field').forEach((f) => f.classList.remove('is-invalid'));
+    for (const el of form.elements) {
+      if (!el.name) continue;
+      const field = el.closest('.field');
+      const label = field?.querySelector('.field__label')?.textContent.replace('*', '').trim() || 'trường này';
+      let msg = '';
+      const val = (el.value || '').trim();
+      if (el.required && !val) msg = `Vui lòng nhập ${label.toLowerCase()}.`;
+      else if (el.type === 'number' && val !== '') {
+        const n = Number(val);
+        if (Number.isNaN(n)) msg = 'Giá trị phải là số.';
+        else if (el.min !== '' && n < Number(el.min)) msg = `Tối thiểu ${el.min}.`;
+        else if (el.max !== '' && n > Number(el.max)) msg = `Tối đa ${el.max}.`;
+        else if (el.step && el.step !== 'any' && Number(el.step) > 1 && n % Number(el.step) !== 0) msg = `Phải là bội số của ${el.step}.`;
+      }
+      if (!msg && extra[el.name]) msg = extra[el.name](val, formValues(form)) || '';
+      if (msg && field) {
+        field.classList.add('is-invalid');
+        let err = field.querySelector('.field__error');
+        if (!err) { err = document.createElement('p'); err.className = 'field__error'; field.appendChild(err); }
+        err.textContent = msg;
+        if (!firstBad) firstBad = el;
+      }
+    }
+    if (firstBad) firstBad.focus();
+    return !firstBad;
+  }
+
+  /** Tự giãn chiều cao textarea theo nội dung. */
+  function autosize(root) {
+    root.querySelectorAll('textarea[data-autosize]').forEach((t) => {
+      // Đặt height:auto làm trang ngắn lại trong chốc lát → trình duyệt kéo cuộn lên.
+      // Giữ nguyên vị trí cuộn (behavior 'instant' để bỏ qua scroll-behavior: smooth).
+      const box = t.closest('.panel__body');   // trong panel thì vùng cuộn là thân panel
+      const fit = () => {
+        const y = window.scrollY, by = box ? box.scrollTop : 0;
+        t.style.height = 'auto';
+        t.style.height = `${t.scrollHeight + 2}px`;
+        if (window.scrollY !== y) window.scrollTo({ top: y, behavior: 'instant' });
+        if (box && box.scrollTop !== by) box.scrollTop = by;
+      };
+      fit();
+      t.addEventListener('input', fit);
+    });
+  }
+
+  // ---------- Phát âm (bộ máy ở js/core/speech.js) ----------
+  /** Nhãn nhỏ cạnh nút nghe khi phải đổi giọng hoặc nguồn ("giọng Mỹ thay cho giọng Úc"); tự ẩn sau vài giây. */
+  function speakNote(anchor, text) {
+    if (!anchor || !anchor.isConnected || !text) return;
+    const scope = anchor.closest('[data-speak-scope]');
+    let el = scope && scope.querySelector('[data-speak-note]');
+    if (!el) {
+      el = anchor.parentElement && anchor.parentElement.querySelector(':scope > .speak-note');
+      if (!el) {
+        el = document.createElement('span');
+        el.className = 'speak-note';
+        anchor.insertAdjacentElement('afterend', el);
+      }
+    }
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.hidden = true; }, 5000);
+  }
+
+  /**
+   * Đọc một thẻ từ vựng (dùng bản ghi nếu có) hoặc một chuỗi.
+   * opts: { speed (0,6 cho "Nghe chậm"), kind: 'word' | 'sentence', accent, anchor (nút vừa bấm, để hiện nhãn) }.
+   */
+  function speak(input, opts = {}) {
+    if (!TA.speech || !TA.speech.canSpeak()) {
+      toast('Trình duyệt không hỗ trợ đọc phát âm.', { type: 'info' });
+      return Promise.resolve(null);
+    }
+    return TA.speech.say(input, opts).then((r) => {
+      if (!r || r.cancelled) return r;
+      if (r.note) {
+        speakNote(opts.anchor, r.note);
+        announce(r.note);
+      }
+      if (!r.ok && r.reason === 'blocked') toast('Chưa phát được âm thanh. Bấm vào trang một lần rồi thử lại; nếu vẫn im, kiểm tra loa và Cài đặt → Phát âm.', { type: 'info', timeout: 6000 });
+      return r;
+    }).catch((err) => { console.error('[speak]', err); return null; });
+  }
+
+  /** Nút nghe trong trang: data-id (thẻ từ vựng) hoặc data-text, data-slow (0,6×), data-kind ('sentence'). */
+  function speakFrom(button) {
+    if (!button) return Promise.resolve(null);
+    const d = button.dataset;
+    const st = TA.store && TA.store.get();
+    const item = d.id && st ? st.vocab.find((v) => v.id === d.id) : null;
+    const input = item || d.text || '';
+    return speak(input, { speed: d.slow ? TA.speech.SLOW : undefined, kind: d.kind || (item ? 'word' : 'sentence'), accent: d.accent || undefined, anchor: button });
+  }
+
+  const canSpeak = () => !!TA.speech && TA.speech.canSpeak();
+
+  TA.ui = { toast, panel, confirm, formValues, validate, autosize, speak, speakFrom, speakNote, canSpeak, announce };
+})(window.TA);

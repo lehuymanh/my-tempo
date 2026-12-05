@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "nhip": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${workspaceFolder}/tools/mcp-server.mjs"]
+    }
+  }
+}

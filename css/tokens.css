@@ -1,0 +1,301 @@
+/* ==========================================================================
+   Design tokens — mọi màu, cỡ chữ, khoảng cách, bo góc, bóng, z-index.
+   Đổi giao diện: chỉ sửa tệp này.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Nền & bề mặt — xám ấm, giấy sáng; lưới nền rất nhạt để không phân tán */
+  --bg: #f7f6f2;
+  --bg-grid: rgb(60 55 40 / 0.028);
+  --surface: #ffffff;
+  --surface-2: #f3f2ed;
+  --surface-3: #ebe9e2;
+  --line: #e7e4dc;
+  --line-strong: #d7d3c8;
+  --field-border: #8f8b80; /* viền ô nhập: ≥ 3:1 so với nền */
+
+  /* Mực — ink-3 là mức nhạt nhất cho chữ (≥ 4.5:1); ink-4 chỉ cho viền, dấu */
+  --ink: #1b1e21;
+  --ink-2: #464b52;
+  --ink-3: #60656d;
+  --ink-4: #9a9ea5;
+
+  /* Nhấn — một màu duy nhất: xanh lục mòng két */
+  --accent-50: #eef7f3;
+  --accent-100: #d6ede4;
+  --accent-200: #acdac9;
+  --accent-300: #74c0a7;
+  --accent-400: #36a084;
+  --accent-500: #0f8a70;
+  --accent-600: #0f7a63;
+  --accent-700: #0d6a56;
+  --accent-800: #0b5445;
+  --accent: var(--accent-600);
+  --accent-ink: #ffffff;
+  --accent-soft: var(--accent-50);
+  --accent-text: var(--accent-700);
+  --selection: var(--accent-100);
+
+  /* Ngữ nghĩa (trạng thái) — trầm, luôn đi kèm biểu tượng + nhãn */
+  --danger: #ac4630;      /* chữ ≥ 4,5:1 trên --surface-3 (nút ghost "Xoá buổi học" khi rê chuột) và trên --danger-soft */
+  --danger-soft: #fbece7;
+  --on-danger: #ffffff;   /* chữ trên nền --danger */
+  --warn: #8c5c0e;        /* chữ ≥ 4,5:1 trên mọi bề mặt, kể cả --surface-3 (bản cũ #93600f chỉ 4,41:1) */
+  --warn-soft: #fbf2df;
+  --info: #3b5ba5;
+  --info-soft: #ebf0fa;
+  --good: var(--accent-700);   /* dùng làm chữ (số tăng, từ đúng): ≥ 4,5:1 trên mọi bề mặt; accent-600 chỉ 4,34:1 trên --surface-3 */
+  --good-soft: var(--accent-50);
+
+  /* Biểu tượng trong toast (toast dùng nền --ink, chữ --surface) */
+  --toast-ok: #7fd8bd;
+  --toast-err: #f3a08c;
+
+  /* Lớp phủ và vật liệu dùng chung: không viết màu thẳng trong css/*.css, lấy ở đây */
+  --scrim: rgb(20 18 12 / 0.34);          /* nền mờ phía sau panel, hộp thoại */
+  --shade: #000000;                       /* pha tối cho nút đặc khi rê chuột */
+  --btn-shine: rgb(255 255 255 / 0.18);   /* vạch sáng mép trên của nút nhấn */
+  --paper: #ffffff;                       /* giấy in: luôn trắng, không theo chế độ tối */
+  /* Mũi tên của ô chọn (<select>): ảnh SVG không đọc được biến CSS nên màu nét (%23 = #) nằm ở đây và đổi theo chế độ; nét ≥ 3:1 so với nền ô */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2360656d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+  /* Phần chưa đầy của thanh tiến độ: đủ thấy khi thanh còn trống (≈ 1,4:1 so với nền thẻ ở cả hai chế độ).
+     Suy ra từ --accent và --surface nên không cần khai lại trong khối chế độ tối. */
+  --track: color-mix(in srgb, var(--accent) 24%, var(--surface));
+
+  /* Biểu đồ (đã kiểm tra CVD + tương phản) */
+  --viz-1: #0f8a70; /* Listening */
+  --viz-2: #c96f1c; /* Reading   */
+  --viz-grid: #ebe9e2;
+  --viz-axis: #cfcbc0;
+  /* Lịch nhiệt: một sắc, đậm dần theo số hoạt động. Bậc 1 phải thấy rõ so với nền thẻ (≥ 2:1, đã kiểm bằng
+     validate_palette.js --ordinal); bản cũ #cfe9df chỉ 1,28:1 nên ngày học ít gần như biến mất. */
+  --heat-0: #efede7;
+  --heat-1: #74c0a7;
+  --heat-2: #36a084;
+  --heat-3: #0f8a70;
+  --heat-4: #0d6a56;
+
+  /* Chữ */
+  --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader", "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+
+  --fs-xs: 0.75rem;   /* 12 */
+  --fs-sm: 0.8125rem; /* 13 */
+  --fs-md: 0.9375rem; /* 15 */
+  --fs-lg: 1.0625rem; /* 17 */
+  --fs-xl: 1.3125rem; /* 21 */
+  --fs-2xl: 1.75rem;  /* 28 */
+  --fs-3xl: 2.375rem; /* 38 */
+  --fs-4xl: 3.25rem;  /* 52 */
+
+  /* Khoảng cách (4px) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  /* Bo góc: trong nhỏ, ngoài mềm */
+  --r-xs: 4px;
+  --r-sm: 7px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-pill: 999px;
+
+  /* Bóng — nhuốm sắc ấm, nguồn sáng từ trên */
+  --shadow-1: 0 1px 0 rgb(60 50 30 / 0.04), 0 1px 2px rgb(60 50 30 / 0.06);
+  --shadow-2: 0 1px 2px rgb(60 50 30 / 0.05), 0 8px 24px -12px rgb(60 50 30 / 0.18);
+  --shadow-3: 0 2px 6px rgb(60 50 30 / 0.06), 0 24px 48px -20px rgb(60 50 30 / 0.28);
+  --ring: 0 0 0 3px rgb(15 122 99 / 0.28);
+
+  /* Chuyển động */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-1: 120ms;
+  --dur-2: 220ms;
+  --dur-3: 360ms;
+
+  /* Lớp */
+  --z-header: 10;
+  --z-tabbar: 12;
+  --z-overlay: 40;
+  --z-panel: 41;
+  --z-dialog: 50;
+  --z-palette: 55;
+  --z-toast: 60;
+
+  --container: 1240px;
+  --header-h: 60px;
+}
+
+/* ---------- Chế độ tối ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #131517;
+    --bg-grid: rgb(255 255 255 / 0.025);
+    --surface: #1b1d1f;
+    --surface-2: #222528;
+    --surface-3: #2a2d31;
+    --line: #2c3034;
+    --line-strong: #3a3f44;
+    --field-border: #6b7178;
+    --ink: #eceae4;
+    --ink-2: #c3c1ba;
+    --ink-3: #9aa0a6;
+    --ink-4: #6f757c;
+    --accent-soft: rgb(47 176 143 / 0.12);
+    --accent: #2cb08f;
+    --accent-ink: #0b1411;
+    --accent-text: #5fcbad;
+    --selection: rgb(44 176 143 / 0.35);
+    --danger: #ea8c75;      /* chữ ≥ 4,5:1 trên --danger-soft chồng lên --surface-3 (chip lỗi nằm trên nền xám sâu nhất) và trên nút "Xoá" khi rê chuột, giữ đồng bộ với khối data-theme="dark" */
+    --danger-soft: rgb(226 124 99 / 0.12);
+    --on-danger: #1b0f0b;
+    --warn: #d9a44a;
+    --warn-soft: rgb(217 164 74 / 0.12);
+    --info: #8aa6e6;
+    --info-soft: rgb(138 166 230 / 0.12);
+    --good: #2cb08f;
+    --good-soft: rgb(47 176 143 / 0.12);
+    --toast-ok: #0d6a56;
+    --toast-err: #b24a33;
+    --scrim: rgb(0 0 0 / 0.55);
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%239aa0a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+    --viz-1: #1f9f80;
+    --viz-2: #d57a2c;
+    --viz-grid: #2a2d31;
+    --viz-axis: #3a3f44;
+    --heat-0: #24272a;
+    --heat-1: #1e5c4c;
+    --heat-2: #27876e;
+    --heat-3: #38ab8d;
+    --heat-4: #5ecbae;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-2: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -12px rgb(0 0 0 / 0.6);
+    --shadow-3: 0 2px 8px rgb(0 0 0 / 0.4), 0 28px 56px -20px rgb(0 0 0 / 0.7);
+    --ring: 0 0 0 3px rgb(44 176 143 / 0.35);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #131517;
+  --bg-grid: rgb(255 255 255 / 0.025);
+  --surface: #1b1d1f;
+  --surface-2: #222528;
+  --surface-3: #2a2d31;
+  --line: #2c3034;
+  --line-strong: #3a3f44;
+  --field-border: #6b7178;
+  --ink: #eceae4;
+  --ink-2: #c3c1ba;
+  --ink-3: #9aa0a6;
+  --ink-4: #6f757c;
+  --accent-soft: rgb(47 176 143 / 0.12);
+  --accent: #2cb08f;
+  --accent-ink: #0b1411;
+  --accent-text: #5fcbad;
+  --selection: rgb(44 176 143 / 0.35);
+  --danger: #ea8c75;      /* chữ ≥ 4,5:1 trên --danger-soft chồng lên --surface-3 (chip lỗi nằm trên nền xám sâu nhất) và trên nút "Xoá" khi rê chuột, giữ đồng bộ với khối prefers-color-scheme */
+  --danger-soft: rgb(226 124 99 / 0.12);
+  --on-danger: #1b0f0b;
+  --warn: #d9a44a;
+  --warn-soft: rgb(217 164 74 / 0.12);
+  --info: #8aa6e6;
+  --info-soft: rgb(138 166 230 / 0.12);
+  --good: #2cb08f;
+  --good-soft: rgb(47 176 143 / 0.12);
+  --toast-ok: #0d6a56;
+  --toast-err: #b24a33;
+  --scrim: rgb(0 0 0 / 0.55);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%239aa0a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+  --viz-1: #1f9f80;
+  --viz-2: #d57a2c;
+  --viz-grid: #2a2d31;
+  --viz-axis: #3a3f44;
+  --heat-0: #24272a;
+  --heat-1: #1e5c4c;
+  --heat-2: #27876e;
+  --heat-3: #38ab8d;
+  --heat-4: #5ecbae;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -12px rgb(0 0 0 / 0.6);
+  --shadow-3: 0 2px 8px rgb(0 0 0 / 0.4), 0 28px 56px -20px rgb(0 0 0 / 0.7);
+  --ring: 0 0 0 3px rgb(44 176 143 / 0.35);
+}
+
+/* ---------- Phòng thi trên máy (#/exam, css/exam.css): nền trắng, một thanh công cụ xanh đậm, chữ 18 px, tương phản cao.
+   Nhóm riêng để chỉnh theo giao diện thi thật của IIG mà không đụng màu của phần còn lại (ADR-005 §3.3). ---------- */
+:root {
+  --exam-bg: #ffffff;
+  --exam-ink: #111418;
+  --exam-ink-2: #3b4048;
+  --exam-line: #c3c8d0;
+  --exam-bar: #1d3461;          /* thanh công cụ xanh đậm */
+  --exam-bar-ink: #ffffff;
+  --exam-bar-btn: #2c4a80;      /* nút trên thanh */
+  --exam-bar-btn-line: #8fa6cf;
+  --exam-select: #1f5bb5;       /* đáp án đang chọn, viền tiêu điểm */
+  --exam-select-soft: #e6eefb;
+  --exam-select-ink: #ffffff;
+  --exam-mark: #1b7a33;         /* dấu tích xanh: Mark item for review, đã trả lời */
+  --exam-current: #fff3c4;      /* câu hiện tại trên phiếu trả lời */
+  --exam-playing: #2c4a80;      /* vạch trái của câu băng đang đọc (theo mốc cues) */
+  --exam-playing-soft: #edf1f8; /* nền câu băng đang đọc */
+  --exam-warn: #b3261e;         /* đồng hồ còn ≤ 5 phút, lỗi tệp nghe */
+  --exam-scrim: rgb(10 14 22 / 0.5);
+  --exam-fs: 1.125rem;          /* 18 px */
+  --exam-bar-h: 52px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --exam-bg: #15171a;
+    --exam-ink: #eceae4;
+    --exam-ink-2: #c3c1ba;
+    --exam-line: #3d434a;
+    --exam-bar: #142645;
+    --exam-bar-ink: #f2f4f8;
+    --exam-bar-btn: #1f3a66;
+    --exam-bar-btn-line: #5d7bb0;
+    --exam-select: #7fa8ec;
+    --exam-select-soft: rgb(127 168 236 / 0.16);
+    --exam-select-ink: #0b1220;
+    --exam-mark: #5cc46b;
+    --exam-current: rgb(255 214 102 / 0.16);
+    --exam-playing: #8fa6cf;
+    --exam-playing-soft: rgb(143 166 207 / 0.14);
+    --exam-warn: #f08a7e;
+    --exam-scrim: rgb(0 0 0 / 0.6);
+  }
+}
+
+:root[data-theme="dark"] {
+  --exam-bg: #15171a;
+  --exam-ink: #eceae4;
+  --exam-ink-2: #c3c1ba;
+  --exam-line: #3d434a;
+  --exam-bar: #142645;
+  --exam-bar-ink: #f2f4f8;
+  --exam-bar-btn: #1f3a66;
+  --exam-bar-btn-line: #5d7bb0;
+  --exam-select: #7fa8ec;
+  --exam-select-soft: rgb(127 168 236 / 0.16);
+  --exam-select-ink: #0b1220;
+  --exam-mark: #5cc46b;
+  --exam-current: rgb(255 214 102 / 0.16);
+  --exam-playing: #8fa6cf;
+  --exam-playing-soft: rgb(143 166 207 / 0.14);
+  --exam-warn: #f08a7e;
+  --exam-scrim: rgb(0 0 0 / 0.6);
+}

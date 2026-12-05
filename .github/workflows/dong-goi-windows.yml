@@ -1,0 +1,36 @@
+# Đóng gói Nhịp cho Windows tự động (tools/package.mjs).
+# - Gắn tag phiên bản (vd. git tag v1.1.0 && git push --tags): chạy kiểm tra, đóng gói, tạo bản phát hành kèm tệp zip.
+# - Chạy tay: tab Actions → "Đóng gói Windows" → Run workflow (chỉ tạo tệp tải về, không phát hành).
+# Gói chỉ chứa mã trong kho: bài học, tài liệu lớp, dữ liệu học không nằm trong git nên không bao giờ vào gói.
+name: Đóng gói Windows
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  dong-goi:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Kiểm tra (build + toàn bộ test)
+        run: npm run check
+      - name: Đóng gói (kèm Node.js)
+        run: npm run package
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nhip-windows
+          path: dist/*
+      - name: Phát hành (chỉ khi gắn tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "Nhịp $GITHUB_REF_NAME" --notes "Tải Nhip-…-windows-x64.zip, giải nén, nhấp đúp Cai-dat-Nhip.cmd. Kiểm tra tệp bằng SHA-256 trong tệp .sha256 đi kèm."

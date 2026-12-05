@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "nhip": {
+      "command": "node",
+      "args": ["${workspaceFolder}/tools/mcp-server.mjs"]
+    }
+  }
+}

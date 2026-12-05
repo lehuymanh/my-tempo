@@ -1,0 +1,54 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-10-12",
+  "time": "19:00",
+  "title": "Đề thi thử: phiếu trả lời trên máy",
+  "parts": [1, 2, 3, 4, 5, 6, 7],
+  "goal": "Làm trọn đề theo đúng thời gian, không dừng phần nghe; đoán trước điểm rồi so với kết quả.",
+  "source": "VÍ DỤ MẪU: ảnh đề trống, âm thanh im lặng, khoá đáp án giả (không phải đề ETS). Buổi thật để tệp trong tai-lieu/<id>/ (lệnh attach), khoá đi vào bằng lệnh answers.",
+  "resources": [],
+  "vocab": [],
+  "exercises": [
+    {
+      "id": "de-thi-thu-mau",
+      "title": "Đề thi thử mẫu (10 câu, phiếu trả lời)",
+      "kind": "mock",
+      "scope": "full",
+      "instructions": "Đề in trên giấy (ảnh đề), chọn đáp án trên phiếu. Phần nghe phát **một lần liền mạch**, không quay lại câu trước; phần đọc 75 phút, có màn xem lại trước khi nộp.",
+      "exam": {
+        "layout": "cbt",
+        "listening": {
+          "audio": "content/examples/2026-10-12-vi-du-de-thi-thu/media/listening.wav",
+          "cues": [
+            { "no": 1, "start": 0 },
+            { "no": 7, "start": 0.8 },
+            { "no": 8, "start": 1.4 },
+            { "no": 32, "start": 2 },
+            { "no": 71, "start": 2.9 }
+          ]
+        },
+        "timing": {
+          "reading": 75
+        },
+        "rules": {
+          "listeningBack": false,
+          "readingReview": true,
+          "pauseAudio": false
+        },
+        "paper": "content/examples/2026-10-12-vi-du-de-thi-thu/media/de.png"
+      },
+      "questions": [
+        { "id": "q1", "no": 1, "part": "1", "choices": 4, "answer": "B", "answerSource": "tai-lieu" },
+        { "id": "q7", "no": 7, "part": "2", "choices": 3, "answer": "A", "answerSource": "tai-lieu" },
+        { "id": "q8", "no": 8, "part": "2", "choices": 3, "answer": "C", "answerSource": "tai-lieu" },
+        { "id": "q32", "no": 32, "part": "3", "choices": 4, "answer": "D", "answerSource": "tai-lieu" },
+        { "id": "q33", "no": 33, "part": "3", "choices": 4, "answer": "A", "answerSource": "tai-lieu" },
+        { "id": "q71", "no": 71, "part": "4", "choices": 4, "answer": "C", "answerSource": "tai-lieu" },
+        { "id": "q101", "no": 101, "part": "5", "choices": 4, "answer": "B", "answerSource": "tai-lieu" },
+        { "id": "q102", "no": 102, "part": "5", "choices": 4, "answer": "D", "answerSource": "tai-lieu" },
+        { "id": "q131", "no": 131, "part": "6", "choices": 4, "answer": "A", "answerSource": "tai-lieu" },
+        { "id": "q147", "no": 147, "part": "7", "choices": 4, "answer": "C", "answerSource": "tai-lieu" }
+      ]
+    }
+  ]
+}

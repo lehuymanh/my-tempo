@@ -1,0 +1,139 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-10-14",
+  "title": "Chép chính tả: Họp nhóm",
+  "parts": [3],
+  "goal": "Chép đúng ≥ 90% số từ của 12 câu họp nhóm, mỗi câu nghe không quá 3 lần.",
+  "source": "Họp nhóm.wav và phụ đề Họp nhóm.srt (người học gửi vào hộp thư 14/10; lời thoại tự soạn)",
+  "resources": [],
+  "vocab": [
+    {
+      "word": "agenda",
+      "meaning": "chương trình họp, các mục cần bàn",
+      "pos": "n",
+      "example": "Let's go over today's agenda.",
+      "dict": {
+        "retrieved": "2026-10-14",
+        "senses": [
+          { "pos": "n", "vi": "chương trình họp, các mục cần bàn", "source": "tro-ly" }
+        ]
+      }
+    },
+    {
+      "word": "supplier",
+      "meaning": "nhà cung cấp",
+      "pos": "n",
+      "example": "First, the supplier changed our delivery date.",
+      "dict": {
+        "retrieved": "2026-10-14",
+        "senses": [
+          { "pos": "n", "vi": "nhà cung cấp", "source": "tro-ly" }
+        ]
+      }
+    },
+    {
+      "word": "shipment",
+      "meaning": "lô hàng được vận chuyển",
+      "pos": "n",
+      "example": "The shipment will arrive on Thursday.",
+      "dict": {
+        "retrieved": "2026-10-14",
+        "senses": [
+          { "pos": "n", "vi": "lô hàng được vận chuyển", "source": "tro-ly" }
+        ]
+      }
+    },
+    {
+      "word": "reminder",
+      "meaning": "lời nhắc, thông báo nhắc việc",
+      "pos": "n",
+      "example": "Sure, I'll send a reminder to accounting.",
+      "dict": {
+        "retrieved": "2026-10-14",
+        "senses": [
+          { "pos": "n", "vi": "lời nhắc, thông báo nhắc việc", "source": "tro-ly" }
+        ]
+      }
+    },
+    {
+      "word": "accounting",
+      "meaning": "bộ phận kế toán, ngành kế toán",
+      "pos": "n",
+      "example": "Sure, I'll send a reminder to accounting.",
+      "dict": {
+        "retrieved": "2026-10-14",
+        "senses": [
+          { "pos": "n", "vi": "bộ phận kế toán, ngành kế toán", "source": "tro-ly" }
+        ]
+      }
+    },
+    {
+      "word": "reschedule",
+      "meaning": "dời sang lịch khác",
+      "pos": "v",
+      "example": "Next, we need to reschedule Friday's workshop.",
+      "dict": {
+        "retrieved": "2026-10-14",
+        "senses": [
+          { "pos": "v", "vi": "dời sang lịch khác", "source": "tro-ly" }
+        ]
+      }
+    },
+    {
+      "word": "availability",
+      "meaning": "lịch rảnh, thời gian có thể tham gia",
+      "pos": "n",
+      "example": "Please send me your availability by tomorrow.",
+      "dict": {
+        "retrieved": "2026-10-14",
+        "senses": [
+          { "pos": "n", "vi": "lịch rảnh, thời gian có thể tham gia", "source": "tro-ly" }
+        ]
+      }
+    },
+    {
+      "word": "deadline",
+      "meaning": "hạn chót",
+      "pos": "n",
+      "example": "The deadline for the budget report is Monday.",
+      "dict": {
+        "retrieved": "2026-10-14",
+        "senses": [
+          { "pos": "n", "vi": "hạn chót", "source": "tro-ly" }
+        ]
+      }
+    }
+  ],
+  "exercises": [],
+  "dictations": [
+    {
+      "id": "ct-hop-nhom-1",
+      "title": "Họp nhóm",
+      "source": "tai-lieu",
+      "media": {
+        "path": "tai-lieu/2026-10-14-chep-chinh-ta-hop-nhom/audio/hop-nhom.wav"
+      },
+      "segments": [
+        { "start": 0, "end": 0.4, "text": "Good morning, everyone.", "confidence": 0.7 },
+        { "start": 0.4, "end": 0.8, "text": "Let's go over today's agenda.", "confidence": 0.7 },
+        { "start": 0.8, "end": 1.2, "text": "First, the supplier changed our delivery date.", "confidence": 0.7 },
+        { "start": 1.2, "end": 1.6, "text": "The shipment will arrive on Thursday.", "confidence": 0.7 },
+        { "start": 1.6, "end": 2, "text": "Their is a small problem with the invoice.", "confidence": 0.7, "note": "Phụ đề viết \"Their is\" (đúng ra là \"There is\"): giữ nguyên theo phụ đề; nghe kỹ rồi tự sửa trong ứng dụng nếu muốn." },
+        { "start": 2, "end": 2.4, "text": "Sam, could you check it before noon?", "confidence": 0.7 },
+        { "start": 2.4, "end": 2.8, "text": "Sure, I'll send a reminder to accounting.", "confidence": 0.7 },
+        { "start": 2.8, "end": 3.2, "text": "Next, we need to reschedule Friday's workshop.", "confidence": 0.7 },
+        { "start": 3.2, "end": 3.6, "text": "Half of the team is gonna be traveling.", "confidence": 0.7, "note": "\"gonna\" là cách nói nhanh của \"going to\"; trong bài thi vẫn viết \"going to\"." },
+        { "start": 3.6, "end": 4, "text": "Please send me your availability by tomorrow.", "confidence": 0.7 },
+        { "start": 4, "end": 4.4, "text": "The deadline for the budget report is Monday.", "confidence": 0.7 },
+        { "start": 4.4, "end": 4.8, "text": "That's all for now, thank you.", "confidence": 0.7 }
+      ],
+      "summary": "Trưởng nhóm điểm qua chương trình họp: nhà cung cấp đổi ngày giao hàng, hóa đơn có vấn đề cần bộ phận kế toán kiểm tra, dời buổi workshop thứ Sáu và nhắc hạn nộp báo cáo ngân sách vào thứ Hai.",
+      "focus": [2, 4, 8, 10],
+      "tags": ["hop-nhom", "cong-viec"],
+      "level": "kho"
+    }
+  ],
+  "flags": [
+    { "where": "/dictations/0/segments/6", "why": "câu 7 (0:02): cue chồng lấn cue trước (đã cắt mốc kết thúc của cue trước): \"Sure, I'll send a reminder to accounting.\"" }
+  ]
+}

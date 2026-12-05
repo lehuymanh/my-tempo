@@ -1,0 +1,26 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-10-07",
+  "title": "Part 2: Câu hỏi Wh-",
+  "parts": [2],
+  "goal": "Nhận ra từ để hỏi ở đầu câu và loại bẫy lặp từ; làm đúng ≥ 20/25 câu Part 2 trang 25.",
+  "source": "Ghi chép của người học buổi 07/10",
+  "resources": [],
+  "vocab": [
+    { "word": "reimburse", "meaning": "hoàn tiền", "pos": "v" },
+    { "word": "itinerary", "meaning": "lịch trình", "pos": "n" },
+    { "word": "supervisor", "meaning": "người giám sát", "pos": "n" },
+    { "word": "postpone", "meaning": "hoãn lại", "pos": "v" }
+  ],
+  "exercises": [
+    {
+      "id": "sach-trang-25-part-2",
+      "title": "Sách bài tập trang 25, câu 7–31 (làm trên giấy)",
+      "kind": "homework",
+      "scope": "2",
+      "dueDate": "2026-10-12",
+      "instructions": "Làm trên giấy, sau đó vào **Ghi kết quả** để nhập số câu đúng và các câu sai.",
+      "total": 25
+    }
+  ]
+}

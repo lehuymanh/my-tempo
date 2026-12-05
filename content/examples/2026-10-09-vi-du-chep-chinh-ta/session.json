@@ -1,0 +1,52 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-10-09",
+  "time": "19:00",
+  "title": "Part 3: Chép chính tả hội thoại ngắn",
+  "parts": [3],
+  "goal": "Chép đúng ≥ 90% số từ của 4 câu hội thoại, mỗi câu nghe không quá 3 lần.",
+  "source": "VÍ DỤ MẪU: lời thoại tự soạn (không phải đề ETS), âm thanh là tệp im lặng, mã YouTube VIDUMAU0001 là mã giả. Buổi thật để tệp trong tai-lieu/<id>/ (lệnh attach).",
+  "resources": [],
+  "vocab": [
+    { "word": "venue", "meaning": "địa điểm (tổ chức sự kiện)", "pos": "n", "example": "Is the venue ready?" },
+    { "word": "caterer", "meaning": "đơn vị cung cấp đồ ăn, phục vụ tiệc", "pos": "n", "example": "Did you call the caterer?" }
+  ],
+  "exercises": [],
+  "dictations": [
+    {
+      "id": "ct-hoi-thoai-1",
+      "title": "Hội thoại 1: chuẩn bị sự kiện",
+      "source": "tai-lieu",
+      "media": {
+        "path": "content/examples/2026-10-09-vi-du-chep-chinh-ta/media/hoi-thoai-1.wav"
+      },
+      "segments": [
+        { "start": 0, "end": 0.9, "text": "Is the venue ready?", "speaker": "W" },
+        { "start": 0.9, "end": 1.8, "text": "Almost. The chairs just arrived.", "speaker": "M" },
+        { "start": 1.85, "end": 2.75, "text": "Did you call the caterer?", "speaker": "W", "note": "Nối âm: \"call the\" đọc liền, dễ nghe sót \"the\"." },
+        { "start": 2.75, "end": 3.65, "text": "Yes, lunch is at noon.", "speaker": "M" }
+      ],
+      "summary": "Hai đồng nghiệp kiểm tra việc chuẩn bị một sự kiện: địa điểm gần xong, bữa trưa đã đặt lúc 12 giờ.",
+      "focus": [2, 3],
+      "tags": ["part-3", "su-kien"],
+      "level": "de"
+    },
+    {
+      "id": "ct-youtube-vi-du",
+      "title": "Video YouTube: họp nhóm đầu tuần (mẫu)",
+      "source": "youtube",
+      "media": {
+        "videoId": "VIDUMAU0001"
+      },
+      "segments": [
+        { "start": 0.5, "end": 2.9, "text": "Welcome back to our weekly team update.", "confidence": 0.7 },
+        { "start": 3.1, "end": 5.6, "text": "Today we will review the new travel policy.", "confidence": 0.7 },
+        { "start": 5.8, "end": 8.4, "text": "Please submit your receipts by Friday afternoon.", "confidence": 0.7 }
+      ],
+      "summary": "Bài mẫu dạng YouTube: trưởng nhóm mở đầu buổi họp tuần và nhắc nộp hoá đơn công tác trước chiều thứ Sáu. Mã video là mã giả, lời thoại tự soạn.",
+      "focus": [2],
+      "tags": ["youtube"],
+      "level": "de"
+    }
+  ]
+}

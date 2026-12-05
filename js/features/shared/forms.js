@@ -1,0 +1,677 @@
+/**
+ * Các panel nhập liệu dùng chung: từ vựng, nhập nhiều từ, buổi học, bài tập (kèm lỗi sai).
+ * Mọi panel ghi dữ liệu qua TA.store.update → trang đang mở tự vẽ lại.
+ */
+(function (TA) {
+  'use strict';
+
+  const { html, attr, raw } = TA.h;
+  const U = TA.util;
+  const T = TA.toeic;
+
+  function sessionOptions(state, selected) {
+    const list = [...TA.sessions.sorted(state)].reverse();
+    return html`<option value="">— Không gắn buổi học —</option>${list.map((s) => html`
+      <option value="${s.id}"${attr('selected', s.id === selected)}>${U.fmtDate(s.date, 'short')} · ${TA.sessions.label(state, s)}</option>`)}`;
+  }
+
+  function field(label, control, { hint = '', full = false, required = false } = {}) {
+    return html`<label class="field${full ? ' full' : ''}">
+      <span class="field__label">${label}${required ? html`<span class="req">*</span>` : ''}</span>
+      ${control}
+      ${hint ? html`<span class="field__hint">${hint}</span>` : ''}
+      <span class="field__error"></span>
+    </label>`;
+  }
+
+  // ---------- Từ vựng ----------
+  /** Trạng thái thẻ thêm của từ (loại đang bật trong Cài đặt) cho khối chi tiết. */
+  function extraStatus(state, item, kind, today) {
+    if (!TA.vocab.extraOk(item, kind, TA.speech.env())) {
+      return kind === 'cloze' ? 'câu ví dụ chưa chứa từ này' : kind === 'forms' ? 'từ chưa có họ từ' : 'chưa dùng được cho từ này';
+    }
+    const ex = TA.srs.srsOf(item, kind);
+    if (ex && ex.last) {
+      const r = TA.srs.recall(state, item, kind, today);
+      return `${TA.views.nextReviewText({ srs: ex }, today)}${r == null ? '' : ` · nhớ ${Math.round(r * 100)}%`}`;
+    }
+    if (ex || (item.srs && item.srs.reps > 0)) return 'vào hàng ôn như thẻ mới';
+    return 'mở sau lần đầu bạn nhớ được thẻ chính';
+  }
+
+  /** Khối chi tiết của một từ đã có: phát âm, khả năng nhớ, lịch ôn, thẻ thêm, họ từ, từ điển, ảnh (thêm, đổi, bỏ), ghi công. */
+  function wordDetail(state, item, today = U.todayISO()) {
+    const V = TA.views;
+    const kind = TA.srs.extraKind(state);
+    const emoji = TA.vocab.emojiOf(item);
+    const rec = Object.keys(TA.vocab.audioOf(item));
+    const credits = [item.audioCredit && `Âm thanh: ${item.audioCredit}`, item.imageCredit && `Ảnh: ${item.imageCredit}`].filter(Boolean);
+    const recall = V.recallText(state, item, 'main', today);
+    return html`<section class="word-detail" data-speak-scope tabindex="-1" data-autofocus aria-label="Chi tiết ôn tập của “${item.word}”">
+      <div class="word-detail__head">
+        ${emoji ? html`<span class="word-detail__emoji" aria-hidden="true">${emoji}</span>` : ''}
+        <span class="word-detail__term" lang="en">${item.word}</span>
+        ${V.speakButtons(item)}
+        <span class="speak-note" data-speak-note hidden></span>
+      </div>
+      ${rec.length ? html`<p class="xs muted">Bản ghi giọng người thật: giọng ${rec.map((a) => TA.speech.NAME[a]).join(', ')}.</p>` : ''}
+      <ul class="word-detail__stats">
+        <li>${recall || html`<span class="recall">Chưa ôn lần nào</span>`}</li>
+        <li>${V.nextReviewText(item, today)}</li>
+        ${kind ? html`<li>Thẻ thêm (${TA.srs.EXTRA_LABELS[kind]}): ${extraStatus(state, item, kind, today)}</li>` : ''}
+      </ul>
+      ${V.familyTable(item)}
+      ${TA.dictView.block(item)}
+      <div class="word-detail__image">
+        ${V.cardImage(item)}
+        <label class="dropzone dropzone--sm" data-image-drop>
+          ${TA.icon('image')}
+          <span><b>${item.imageFile ? 'Đổi ảnh' : 'Thêm ảnh'}</b>: bấm để chọn, kéo thả hoặc dán (Ctrl V)</span>
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" data-image-input>
+        </label>
+        ${item.imageFile ? html`<button type="button" class="btn btn--ghost btn--sm" data-image-remove>${TA.icon('trash')}Bỏ ảnh của bạn</button>` : ''}
+        <p class="xs muted">Ảnh chỉ hiện ở mặt sau thẻ, sau khi bạn đã tự nhớ. Ảnh được thu nhỏ còn khoảng 320 px và chỉ lưu trong trình duyệt này.</p>
+      </div>
+      ${credits.length ? html`<p class="xs muted">${credits.join(' · ')} · <a href="#/nguon" data-go-credits>Nguồn và giấy phép</a></p>` : ''}
+    </section>`;
+  }
+
+  function vocab({ card = null, date, sessionId, onSaved } = {}) {
+    const state = TA.store.get();
+    const isEdit = !!card;
+    const c = card || { word: '', meaning: '', ipa: '', pos: '', example: '', collocations: '', note: '', date: date || U.todayISO(), sessionId: sessionId || null };
+    const showMore = isEdit && (c.ipa || c.pos || c.example || c.collocations || c.note);
+
+    const body = html`${isEdit ? html`<div data-detail-box>${wordDetail(state, card)}</div>` : ''}<form class="stack" id="vocab-form" novalidate>
+      ${isEdit ? html`<h3 class="section-title">Sửa từ</h3>` : ''}
+      <div class="form-grid">
+        ${field('Từ / cụm từ', html`<div class="input-row"><input class="input" name="word" value="${c.word}" required autocomplete="off" lang="en"${isEdit ? '' : raw(' data-autofocus')} placeholder="vd. reimburse"><button type="button" class="btn btn--sm" data-dict-lookup title="Tra từ điển trên máy: nghĩa theo từ loại, dạng từ, họ từ, mức độ (không cần mạng)">Tra từ điển</button></div>`, { required: true })}
+        ${field('Nghĩa', html`<input class="input" name="meaning" value="${c.meaning}" required autocomplete="off" placeholder="vd. hoàn trả chi phí">`, { required: true })}
+      </div>
+      <p class="field__hint" data-meaning-note hidden aria-live="polite"></p>
+      <p class="field__hint" data-dup hidden></p>
+      <p class="field__hint spell-line" data-spell hidden aria-live="polite"></p>
+      <p class="field__hint" data-ipa-note hidden aria-live="polite"></p>
+      <div data-dict-box hidden></div>
+      <details${attr('open', showMore)}>
+        <summary class="link-btn" style="cursor:pointer">Thêm chi tiết: từ loại, phiên âm, câu ví dụ…</summary>
+        <div class="form-grid" style="margin-top:14px">
+          ${field('Từ loại', html`<select class="input" name="pos"><option value="">—</option>${T.POS.map((p) => html`<option value="${p.id}"${attr('selected', c.pos === p.id)}>${p.label} ${p.full}</option>`)}</select>`)}
+          ${field('Phiên âm', html`<div class="input-row"><input class="input" name="ipa" value="${c.ipa}" placeholder="/ˌriːɪmˈbɜːrs/" lang="en">${TA.wordTools.available() ? html`<button type="button" class="btn btn--sm" data-find-ipa title="Tìm trên Wiktionary (gửi từ tiếng Anh ra mạng)">Tìm phiên âm</button>` : ''}</div><div data-ipa-check hidden aria-live="polite"></div>`, { hint: TA.wordTools.available() ? 'Phiên âm tự tìm lấy từ Wiktionary, theo từ loại và giọng trong Cài đặt → Phát âm; huy hiệu cho biết đã đối chiếu với CMUdict (giọng Mỹ), Britfone (giọng Anh) chưa.' : 'Huy hiệu cho biết phiên âm đã đối chiếu với CMUdict (giọng Mỹ), Britfone (giọng Anh) chưa.' })}
+          ${field('Câu ví dụ', html`<textarea class="input" name="example" rows="2" lang="en" placeholder="Tự đặt một câu có dùng từ này">${c.example}</textarea>`, { full: true, hint: 'Tự viết câu của riêng bạn giúp nhớ lâu hơn chép lại (generation effect).' })}
+          ${field('Cụm từ đi kèm', html`<input class="input" name="collocations" value="${c.collocations}" placeholder="reimburse sb for sth" lang="en">`, { full: true })}
+          ${field('Ghi chú', html`<input class="input" name="note" value="${c.note}" placeholder="Mẹo nhớ, từ đồng nghĩa, bẫy thường gặp…">`, { full: true })}
+          ${field('Ngày học', html`<input class="input" type="date" name="date" value="${c.date}" required>`)}
+          ${field('Buổi học', html`<select class="input" name="sessionId">${sessionOptions(state, c.sessionId)}</select>`)}
+        </div>
+      </details>
+    </form>`;
+
+    const foot = html`
+      ${isEdit ? html`<button type="button" class="btn btn--danger" data-delete>${TA.icon('trash')}Xoá</button>` : ''}
+      <span class="spacer"></span>
+      ${!isEdit ? html`<button type="button" class="btn" data-save-next>Lưu & thêm từ khác</button>` : ''}
+      <button type="button" class="btn btn--primary" data-save>${isEdit ? 'Lưu thay đổi' : 'Thêm từ'}</button>`;
+
+    TA.ui.panel({
+      title: isEdit ? 'Chi tiết từ vựng' : 'Thêm từ vựng',
+      body, foot,
+      onMount(el, api) {
+        const form = el.querySelector('form');
+        const dupHint = el.querySelector('[data-dup]');
+        // Khối chi tiết: nghe, ảnh riêng (IndexedDB); vẽ lại tại chỗ sau khi thêm hoặc bỏ ảnh
+        const box = el.querySelector('[data-detail-box]');
+        if (box) {
+          let busy = false;
+          const onFile = async (file) => {
+            if (busy) return;
+            busy = true;
+            box.querySelector('[data-image-drop]')?.classList.add('is-busy');
+            try {
+              await TA.media.setImage(card.id, file);
+              TA.ui.toast('Đã thêm ảnh. Ảnh hiện ở mặt sau thẻ.');
+            } catch (err) {
+              TA.ui.toast(err.message || 'Không thêm được ảnh', { type: 'error' });
+            }
+            busy = false;
+            draw();
+          };
+          const draw = () => {
+            const it = TA.store.get().vocab.find((v) => v.id === card.id);
+            if (!it || !box.isConnected) return;
+            const key = TA.router.focusKey(document.activeElement, box);
+            box.innerHTML = String(wordDetail(TA.store.get(), it));
+            TA.media.bindPicker({ zone: box.querySelector('[data-image-drop]'), input: box.querySelector('[data-image-input]'), onFile });
+            TA.media.hydrate(box);
+            const back = TA.router.findByKey(key, box);
+            if (back) back.focus({ preventScroll: true });
+          };
+          TA.media.bindPicker({ scope: el, zone: box.querySelector('[data-image-drop]'), input: box.querySelector('[data-image-input]'), onFile });
+          TA.media.hydrate(box);
+          box.addEventListener('click', async (e) => {
+            const sp = e.target.closest('[data-action="speak"]');
+            if (sp) { TA.ui.speakFrom(sp); return; }
+            if (e.target.closest('[data-go-credits]')) { api.close(); return; }
+            if (e.target.closest('[data-image-remove]')) {
+              await TA.media.clearImage(card.id);
+              TA.ui.toast('Đã bỏ ảnh của bạn');
+              draw();
+              box.querySelector('[data-image-input]')?.focus();
+            }
+          });
+        }
+        // Chính tả (Windows, offline) và phiên âm (Wiktionary) khi mở bằng Nhip.cmd
+        const W = TA.wordTools;
+        const ipaNote = el.querySelector('[data-ipa-note]');
+        const ipaCheck = el.querySelector('[data-ipa-check]');
+        let autoIpa = isEdit && c.ipaSource === 'wiktionary' ? c.ipa : ''; // phiên âm đang có là tự lấy
+        let other = null;        // { word, ipa2 }: giọng còn lại vừa tìm được (lưu thành ipa2, nguồn wiktionary)
+        let serverCheck = null;  // { word, ipa, check }: kiểm chéo của máy chủ cho phiên âm vừa tìm
+        W.bindSpell(form.word, el.querySelector('[data-spell]'));
+        // Huy hiệu cạnh ô "Phiên âm": kiểm chéo của máy chủ (phiên âm vừa tìm), không thì đối chiếu với lõi từ điển trên máy
+        const showIpaCheck = () => {
+          if (!form.isConnected) return; // panel đã đóng
+          const ipa = form.ipa.value.trim(), word = form.word.value.trim();
+          const check = serverCheck && serverCheck.ipa === ipa && serverCheck.word === word ? serverCheck.check
+            : TA.dict.checkIpa(ipa, { word, pos: form.pos.value, accent: W.accent() });
+          ipaCheck.innerHTML = String(TA.dictView.ipaBadge(check));
+          ipaCheck.hidden = !check;
+        };
+        const findIpa = async ({ quiet = false } = {}) => {
+          const word = form.word.value.trim();
+          if (!word) { if (!quiet) { TA.ui.toast('Gõ từ trước đã', { type: 'error' }); form.word.focus(); } return; }
+          const btn = el.querySelector('[data-find-ipa]');
+          if (btn) { btn.disabled = true; btn.textContent = 'Đang tìm…'; }
+          try {
+            const r = await W.ipa(word, form.pos.value);
+            if (form.word.value.trim() !== word) return;
+            // Từ đọc khác hẳn giữa hai giọng mà Wiktionary thiếu giọng cần: máy chủ không mượn giọng kia, báo lý do
+            if (!r.ipa) { if (!quiet) TA.ui.toast((r.check && r.check.notes && r.check.notes[0]) || `Wiktionary chưa có phiên âm cho “${word}”`, { type: 'info' }); return; }
+            if (form.ipa.value.trim() && form.ipa.value.trim() !== autoIpa && quiet) return; // không đè phiên âm người học tự gõ
+            form.ipa.value = r.ipa;
+            autoIpa = r.ipa;
+            other = r.ipa2 ? { word, ipa2: r.ipa2 } : null;
+            serverCheck = r.check ? { word, ipa: r.ipa, check: r.check } : null;
+            // Mỹ trước, Anh sau (mỗi giọng một trường: ipa theo Cài đặt → Phát âm, ipa2 giọng còn lại)
+            const both = [[r.accent, r.ipa], [r.accent2, r.ipa2]].filter(([, x]) => x).sort((a, b) => (a[0] === 'uk') - (b[0] === 'uk'));
+            const shown = both.length > 1 ? both.map(([a, x]) => `${a === 'uk' ? 'Anh' : 'Mỹ'} ${x}`).join(' · ') : r.ipa;
+            ipaNote.hidden = false;
+            ipaNote.textContent = `Phiên âm: ${shown} · Wiktionary${r.fallbackAccent ? (r.accent === 'uk' ? ' (giọng Anh, chưa có giọng Mỹ)' : ' (giọng Mỹ, chưa có giọng Anh)') : ''}${r.exact ? '' : ' · từ này có nhiều cách đọc, kiểm tra lại theo nghĩa'}`;
+            showIpaCheck();
+          } catch (err) {
+            if (!quiet) TA.ui.toast(`Không tìm được phiên âm: ${err.message}`, { type: 'error' });
+          } finally {
+            if (btn) { btn.disabled = false; btn.textContent = 'Tìm phiên âm'; }
+          }
+        };
+        el.querySelector('[data-find-ipa]')?.addEventListener('click', () => findIpa());
+        const recheck = U.debounce(showIpaCheck, 350);
+        form.ipa.addEventListener('input', () => { if (form.ipa.value.trim() !== autoIpa) ipaNote.hidden = true; recheck(); });
+        form.pos.addEventListener('change', showIpaCheck);
+
+        // Từ điển: lõi trên máy (nạp lười khi mở panel lần đầu, chạy cả khi mở bằng index.html); tra trực tuyến qua máy chủ khi
+        // người học bấm "Tra trực tuyến" hoặc bật trong Cài đặt → Từ điển. Chỉ điền ô khi người học chọn; ô đã có chữ thì hỏi.
+        const dictBox = el.querySelector('[data-dict-box]');
+        let looked = null;                    // kết quả tra gần nhất (TA.wordTools.dict): lưu thành card.dict khi đúng từ
+        let autoMeaning = '', autoPos = '';   // nghĩa, từ loại vừa điền từ từ điển: chọn nghĩa khác thì thay không cần hỏi
+        let autoMeaningEn = false;            // chữ vừa điền vào ô Nghĩa là nghĩa tiếng Anh (lõi trên máy chỉ có tiếng Anh)
+        const same = (a, b) => !!a && !!b && U.fold(a) === U.fold(b);
+        // Gợi ý dưới ô Nghĩa khi trong ô là nghĩa tiếng Anh vừa điền từ từ điển; người học sửa ô thì gợi ý biến mất
+        const meaningNote = el.querySelector('[data-meaning-note]');
+        const showMeaningNote = () => {
+          const on = autoMeaningEn && !!autoMeaning && form.meaning.value.trim() === autoMeaning;
+          meaningNote.hidden = !on;
+          meaningNote.textContent = on ? 'Đây là nghĩa tiếng Anh. Bạn có thể ghi thêm nghĩa tiếng Việt vào ô Nghĩa.' : '';
+        };
+        form.meaning.addEventListener('input', showMeaningNote);
+        const drawDict = () => {
+          dictBox.innerHTML = String(TA.dictView.results(looked, { canOnline: W.available() }));
+          dictBox.hidden = false;
+        };
+        const lookup = async ({ online = false, quiet = false } = {}) => {
+          const word = form.word.value.trim();
+          if (!word) { if (!quiet) { TA.ui.toast('Gõ từ trước đã', { type: 'error' }); form.word.focus(); } return; }
+          const wantOnline = (online || W.onlineAllowed()) && W.available();
+          const btn = el.querySelector('[data-dict-lookup]');
+          if (btn) { btn.disabled = true; btn.textContent = 'Đang tra…'; }
+          try {
+            let r;
+            try {
+              r = await W.dict(word, form.pos.value, { online: wantOnline });
+            } catch (err) {
+              if (!wantOnline) throw err;
+              // Mất mạng khi tra trực tuyến: vẫn hiện phần của lõi trên máy
+              if (!quiet) TA.ui.toast(`Không tra trực tuyến được: ${err.message}`, { type: 'error' });
+              r = await W.dict(word, form.pos.value);
+            }
+            if (form.word.value.trim() !== word) return; // đã gõ từ khác
+            if (quiet && !r.merged) return;              // tự tra mà từ điển không có: không hiện thẻ trống
+            looked = r;
+            drawDict();
+            showIpaCheck();
+          } catch (err) {
+            if (!quiet) TA.ui.toast(`Không tra được từ điển: ${err.message}`, { type: 'error' });
+          } finally {
+            if (btn) { btn.disabled = false; btn.textContent = 'Tra từ điển'; }
+          }
+        };
+        const openMore = () => { const det = form.querySelector('details'); if (det) det.open = true; };
+        // Ô trống thì điền; ô đang có chữ khác thì hỏi trước khi thay
+        const fillField = async (input, value, label) => {
+          const cur = input.value.trim();
+          if (cur === value) return;
+          if (cur && !(await TA.ui.confirm({ title: `Thay ${label}?`, message: `Đang có: “${cur}”. Thay bằng: “${value}”.`, confirmLabel: 'Thay' }))) return;
+          input.value = value;
+          openMore();
+          TA.ui.toast(`Đã điền ${label}`);
+        };
+        // Thêm vào cuối ô (cụm từ đi kèm, ghi chú); đã có thì thôi
+        const appendField = (input, value, sep, label) => {
+          const cur = input.value.trim();
+          if (U.fold(cur).includes(U.fold(value))) { TA.ui.toast(`Ô ${label} đã có “${value}”`, { type: 'info' }); return; }
+          input.value = cur ? `${cur.replace(/[\s.;,]+$/, '')}${sep}${value}` : value;
+          openMore();
+          TA.ui.toast(`Đã thêm vào ô ${label}`);
+        };
+        // Chọn một nghĩa: điền nghĩa và từ loại vào ô còn trống (hoặc vừa điền từ từ điển); ô người học đã gõ thì hỏi.
+        // Nghĩa chỉ có tiếng Anh thì khác: chỉ điền khi ô Nghĩa trống, kèm gợi ý ghi thêm nghĩa tiếng Việt; không bao giờ thay
+        // chữ đã có, kể cả khi hỏi (TA.dictView.planSense quyết định, hàm thuần có test).
+        const useSense = async (s) => {
+          if (!s) return;
+          const curMeaning = form.meaning.value.trim(), curPos = form.pos.value;
+          const plan = TA.dictView.planSense(s, { meaning: curMeaning, pos: curPos }, { meaning: autoMeaning, en: autoMeaningEn, pos: autoPos });
+          if (!plan.value) return;
+          let ok = false;
+          if (plan.askMeaning || plan.askPos) {
+            const what = [plan.askMeaning ? `nghĩa “${curMeaning}” bằng “${plan.value}”` : '', plan.askPos ? `từ loại ${T.pos(curPos) ? T.pos(curPos).full : curPos} bằng ${T.pos(s.pos).full}` : ''].filter(Boolean);
+            ok = await TA.ui.confirm({ title: 'Dùng nghĩa này?', message: `Thay ${what.join(' và ')}.`, confirmLabel: 'Thay' });
+          }
+          const done = [];
+          if (plan.fillMeaning || (plan.askMeaning && ok)) {
+            form.meaning.value = plan.value; autoMeaning = plan.value; autoMeaningEn = plan.en;
+            done.push(plan.en ? 'nghĩa tiếng Anh' : 'nghĩa');
+          }
+          if (plan.fillPos || (plan.askPos && ok)) { form.pos.value = s.pos; autoPos = s.pos; done.push('từ loại'); }
+          showMeaningNote();
+          if (done.length) {
+            TA.ui.toast(`Đã điền ${done.join(' và ')}${plan.keepMeaning ? '. Ô Nghĩa giữ nguyên vì đã có chữ' : ''}`);
+            showIpaCheck();
+          } else if (plan.keepMeaning) {
+            TA.ui.toast('Ô Nghĩa đã có chữ nên giữ nguyên. Nghĩa tiếng Anh này vẫn được lưu cùng từ, xem ở mục Từ điển.', { type: 'info' });
+          }
+        };
+        el.querySelector('[data-dict-lookup]').addEventListener('click', () => lookup());
+        dictBox.addEventListener('change', (e) => {
+          const r = e.target.closest('[data-dict-sense]');
+          if (r && looked && looked.merged) useSense((looked.merged.senses || [])[Number(r.dataset.dictSense)]);
+        });
+        dictBox.addEventListener('click', (e) => {
+          const t = e.target;
+          if (t.closest('[data-dict-close]')) { dictBox.hidden = true; form.word.focus(); return; }
+          if (t.closest('[data-dict-online]')) { lookup({ online: true }); return; }
+          if (t.closest('[data-go-credits]')) { api.close(); return; }
+          const d = looked && looked.merged;
+          if (!d) return;
+          const ex = t.closest('[data-dict-example]');
+          if (ex && d.examples && d.examples[Number(ex.dataset.dictExample)]) { fillField(form.example, d.examples[Number(ex.dataset.dictExample)].en, 'câu ví dụ'); return; }
+          const co = t.closest('[data-dict-colloc]');
+          if (co && d.collocations && d.collocations[Number(co.dataset.dictColloc)]) { appendField(form.collocations, d.collocations[Number(co.dataset.dictColloc)].text, '; ', 'Cụm từ đi kèm'); return; }
+          const nt = t.closest('[data-dict-note]');
+          if (nt) { const line = TA.dictView.noteLine(d, nt.dataset.dictNote); if (line) appendField(form.note, line, '. ', 'Ghi chú'); }
+        });
+        // Mở panel là nạp lõi (một lần, nền); xong thì có huy hiệu cho phiên âm đang có
+        TA.dict.ensureCore().then(showIpaCheck).catch(() => { /* thiếu tệp lõi: không có huy hiệu */ });
+
+        // Tự tìm (Cài đặt → Phát âm, mặc định tắt) khi rời ô "Từ" mà chưa có phiên âm; tự tra từ điển (Cài đặt → Từ điển)
+        form.word.addEventListener('blur', () => {
+          if (!isEdit && W.available() && TA.store.get().settings.speech?.autoIpa && !form.ipa.value.trim()) findIpa({ quiet: true });
+          const st = TA.store.get().settings.dict || {};
+          if (!isEdit && st.autoLookup && form.word.value.trim() && !(looked && same(looked.word, form.word.value.trim()))) lookup({ quiet: true });
+        });
+        form.word.addEventListener('input', () => {
+          const d = TA.vocab.findDuplicate(TA.store.get(), form.word.value, card?.id);
+          dupHint.hidden = !d;
+          if (d) dupHint.textContent = `“${d.word}” đã có trong sổ (thêm ngày ${U.fmtDate(d.date, 'numeric')}).`;
+          // Kết quả tra của từ khác: ẩn đi (không lưu nhầm sang từ mới)
+          if (looked && !same(looked.word, form.word.value.trim())) dictBox.hidden = true;
+          recheck();
+        });
+        const save = (again) => {
+          if (!TA.ui.validate(form)) return;
+          const v = TA.ui.formValues(form);
+          // Nguồn phiên âm: giữ "wiktionary" chỉ khi phiên âm đúng là bản tự lấy (người học sửa tay thì thành của người học)
+          v.ipaSource = autoIpa && v.ipa.trim() === autoIpa ? 'wiktionary' : undefined;
+          if (isEdit && !v.ipaSource) delete v.ipaSource;
+          // Giọng còn lại và kết quả tra từ điển: chỉ lưu khi đúng là của từ đang lưu (đổi từ sau khi tra thì bỏ)
+          if (other && same(other.word, v.word)) { v.ipa2 = other.ipa2; v.ipa2Source = 'wiktionary'; }
+          const dict = looked && same(looked.word, v.word) ? TA.vocab.dictOf({ dict: looked.merged }) : null;
+          if (dict) v.dict = dict;
+          v.date = v.date || c.date;
+          v.sessionId = v.sessionId || null;
+          let saved;
+          TA.store.update((s) => {
+            if (isEdit) {
+              saved = TA.vocab.update(s, card.id, v);
+              if (saved && !v.ipaSource) delete saved.ipaSource;
+            } else saved = TA.vocab.add(s, v);
+          });
+          TA.ui.toast(isEdit ? 'Đã lưu từ vựng' : `Đã thêm “${v.word}”`);
+          onSaved && onSaved(saved);
+          if (again) {
+            form.word.value = ''; form.meaning.value = ''; form.example.value = ''; form.ipa.value = ''; form.collocations.value = ''; form.note.value = '';
+            dupHint.hidden = true;
+            autoIpa = '';
+            ipaNote.hidden = true;
+            other = null; serverCheck = null; looked = null; autoMeaning = ''; autoPos = ''; autoMeaningEn = false;
+            showMeaningNote();
+            dictBox.hidden = true;
+            ipaCheck.hidden = true;
+            el.querySelector('[data-spell]').hidden = true;
+            form.word.focus();
+          } else api.close();
+        };
+        el.querySelector('[data-save]').addEventListener('click', () => save(false));
+        el.querySelector('[data-save-next]')?.addEventListener('click', () => save(true));
+        form.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save(!isEdit); }
+        });
+        el.querySelector('[data-delete]')?.addEventListener('click', async () => {
+          const ok = await TA.ui.confirm({ title: `Xoá “${card.word}”?`, message: 'Tiến độ ôn tập của từ này cũng bị xoá.', confirmLabel: 'Xoá', danger: true });
+          if (!ok) return;
+          let removed = null;
+          TA.store.update((s) => {
+            if (card.contentKey) TA.content.ignore(s, card.contentKey);
+            removed = TA.vocab.remove(s, card.id);
+          });
+          // Ảnh riêng của từ nằm trong IndexedDB: xoá theo, để không nằm lại và không vào bản sao lưu
+          if (removed && removed.imageFile) TA.media.removeFile(removed.imageFile);
+          api.close();
+          TA.ui.toast('Đã xoá từ vựng');
+        });
+      },
+    });
+  }
+
+  // ---------- Nhập nhiều từ ----------
+  function bulkVocab({ date, sessionId } = {}) {
+    const state = TA.store.get();
+    const body = html`<form class="stack" novalidate>
+      ${TA.views.callout(html`Mỗi dòng một từ. Ví dụ: <code>reimburse - hoàn trả chi phí</code>, <code>1. agenda (n) /əˈdʒendə/ : chương trình nghị sự</code>, hoặc dán từ bảng tính (cột cách nhau bằng Tab). Số thứ tự, dấu đầu dòng và dòng bắt đầu bằng # được bỏ qua. Khi dán từ bảng tính: hàng tiêu đề và cột STT được bỏ qua; cột đầu là từ; phiên âm (có hoặc không có /…/) và loại từ (n, noun, danh từ…) được nhận ra tự động; cột tiếng Anh chứa từ là câu ví dụ, cột còn lại là nghĩa.`, { icon: 'info', tone: 'quiet' })}
+      ${field('Danh sách từ', html`<textarea class="input" name="bulk" rows="10" lang="en" data-autofocus placeholder="postpone - hoãn lại&#10;mandatory (adj) - bắt buộc&#10;venue /ˈvenjuː/ : địa điểm tổ chức"></textarea>`, { required: true })}
+      <div class="form-grid">
+        ${field('Ngày học', html`<input class="input" type="date" name="date" value="${date || U.todayISO()}">`)}
+        ${field('Buổi học', html`<select class="input" name="sessionId">${sessionOptions(state, sessionId)}</select>`)}
+      </div>
+      <p class="small muted" data-preview>Chưa có dòng nào.</p>
+    </form>`;
+    TA.ui.panel({
+      title: 'Nhập nhiều từ',
+      body,
+      foot: html`<span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Huỷ</button><button type="button" class="btn btn--primary" data-save>Thêm vào sổ</button>`,
+      onMount(el, api) {
+        const form = el.querySelector('form');
+        const prev = el.querySelector('[data-preview]');
+        const update = () => {
+          const rows = TA.vocab.parseBulk(form.bulk.value);
+          const st = TA.store.get();
+          const dups = rows.filter((r) => TA.vocab.findDuplicate(st, r.word)).length;
+          const noMeaning = rows.filter((r) => !r.meaning).length;
+          prev.textContent = rows.length
+            ? `${rows.length} từ${dups ? ` · ${dups} từ đã có (sẽ bỏ qua)` : ''}${noMeaning ? ` · ${noMeaning} từ chưa có nghĩa (chưa vào ôn tập)` : ''}`
+            : 'Chưa có dòng nào.';
+        };
+        form.bulk.addEventListener('input', U.debounce(update, 150));
+        el.querySelector('[data-save]').addEventListener('click', () => {
+          if (!TA.ui.validate(form)) return;
+          const v = TA.ui.formValues(form);
+          const rows = TA.vocab.parseBulk(v.bulk);
+          let added = 0;
+          TA.store.update((s) => {
+            for (const r of rows) {
+              if (TA.vocab.findDuplicate(s, r.word)) continue;
+              TA.vocab.add(s, { ...r, date: v.date || U.todayISO(), sessionId: v.sessionId || null });
+              added += 1;
+            }
+          });
+          api.close();
+          TA.ui.toast(added ? `Đã thêm ${added} từ` : 'Không có từ mới nào được thêm', { type: added ? 'ok' : 'info' });
+        });
+      },
+    });
+  }
+
+  // ---------- Buổi học ----------
+  function session({ date } = {}) {
+    const body = html`<form class="stack" novalidate>
+      <div class="form-grid">
+        ${field('Ngày', html`<input class="input" type="date" name="date" value="${date || U.todayISO()}" required>`, { required: true })}
+        ${field('Giờ', html`<input class="input" type="time" name="time" value="${TA.store.get().settings.classTime || ''}">`)}
+        ${field('Chủ đề buổi học', html`<input class="input" name="title" data-autofocus placeholder="vd. Part 5 — Giới từ chỉ thời gian">`, { full: true, hint: 'Có thể để trống và điền sau.' })}
+      </div>
+      <div class="field"><span class="field__label">Part trọng tâm</span>
+        <div class="toggle-set" data-parts>${T.PARTS.map((p) => html`<button type="button" class="toggle" aria-pressed="false" data-part="${p.id}">P${p.id} · ${p.name}</button>`)}</div>
+      </div>
+    </form>`;
+    TA.ui.panel({
+      title: 'Tạo buổi học',
+      body,
+      foot: html`<span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Huỷ</button><button type="button" class="btn btn--primary" data-save>Tạo buổi học</button>`,
+      onMount(el, api) {
+        const form = el.querySelector('form');
+        el.querySelector('[data-parts]').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-part]');
+          if (b) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+        });
+        el.querySelector('[data-save]').addEventListener('click', () => {
+          if (!TA.ui.validate(form)) return;
+          const v = TA.ui.formValues(form);
+          const parts = [...el.querySelectorAll('[data-part][aria-pressed="true"]')].map((b) => Number(b.dataset.part));
+          let created;
+          TA.store.update((s) => { created = TA.sessions.create(s, { date: v.date, time: v.time, title: v.title, parts }); }, { quiet: true });
+          api.close();
+          TA.router.navigate(`/session/${created.id}?tab=lesson`);
+          TA.ui.toast('Đã tạo buổi học');
+        });
+      },
+    });
+  }
+
+  // ---------- Bài tập ----------
+  function mistakeRow(m, i) {
+    return html`<div class="mistake-edit stack-sm" data-mistake="${m.id}">
+      <div class="row"><b class="small">Lỗi ${i + 1}</b><span class="spacer"></span>
+        <button type="button" class="btn btn--ghost btn--icon btn--sm" data-remove-mistake aria-label="Xoá lỗi này">${TA.icon('x')}</button></div>
+      <div class="form-grid">
+        ${field('Câu hỏi / câu số', html`<textarea class="input" name="m_q" rows="2" lang="en" placeholder="vd. Câu 112 — The report must be submitted ___ Friday.">${m.q}</textarea>`, { full: true })}
+        ${field('Loại lỗi', html`<select class="input" name="m_type">${T.ERROR_TYPES.map((t) => html`<option value="${t.id}"${attr('selected', m.errorType === t.id)} title="${t.hint}">${t.label}</option>`)}</select>`)}
+        ${field('Bạn đã chọn', html`<input class="input" name="m_chosen" value="${m.chosen}" lang="en">`)}
+        ${field('Đáp án đúng', html`<input class="input" name="m_answer" value="${m.answer}" lang="en">`)}
+        ${field('Vì sao đáp án đúng?', html`<textarea class="input" name="m_why" rows="2" placeholder="Tự giải thích bằng lời của bạn">${m.why}</textarea>`, { full: true, hint: m.explain ? `Giải thích của đề: ${m.explain}` : '' })}
+      </div>
+      <div class="row-wrap">
+        <label class="check"><input type="checkbox" name="m_confident"${attr('checked', m.confident)}> Lúc làm mình rất chắc chắn</label>
+        <label class="check"><input type="checkbox" name="m_fixed"${attr('checked', m.fixed)}> Đã làm lại đúng</label>
+      </div>
+    </div>`;
+  }
+
+  /** Ngày của một lần làm: quiz lưu thời điểm ISO đầy đủ, kết quả trên giấy lưu 'YYYY-MM-DD'. */
+  const attemptDay = (a) => (U.isISODate(a.at) ? a.at : a.at ? U.toISO(new Date(a.at)) : '');
+
+  function attemptList(attempts) {
+    return html`<div>
+      <h3 class="section-title" style="margin-bottom:6px">Các lần trước <span class="muted small">(${attempts.length})</span></h3>
+      <div class="list">${[...attempts].reverse().map((a) => html`<div class="list-item" style="padding:7px 0">
+        <div class="list-item__main"><div class="small">${U.fmtDate(attemptDay(a), 'numeric') || '–'}${a.retry ? ' · làm lại câu sai' : a.paper ? ' · trên giấy' : ''}</div></div>
+        ${a.correct != null && a.total ? html`<b class="num">${a.correct}/${a.total}</b> <span class="muted xs">${U.fmtPct(U.pct(a.correct, a.total))}</span>` : html`<span class="muted small">chưa chấm</span>`}
+      </div>`)}</div>
+    </div>`;
+  }
+
+  function exercise({ ex = null, date, sessionId, preset = {} } = {}) {
+    const state = TA.store.get();
+    const isEdit = !!ex;
+    // Bài mới mặc định “Chưa làm” (để hiện hạn nộp, quá hạn); riêng thi thử thường được ghi sau khi làm xong
+    const e = ex || { title: '', kind: 'homework', scope: '5', total: null, correct: null, predicted: null, minutes: null, listening: null, reading: null, status: preset.kind === 'mock' ? 'done' : 'todo', dueDate: '', note: '', date: date || U.todayISO(), sessionId: sessionId || null, mistakes: [], ...preset };
+    let mistakes = (e.mistakes || []).map((m) => ({ ...m }));
+    const attempts = isEdit ? ex.attempts || [] : [];
+    // Bài làm trên giấy đã có điểm: khi đổi điểm, lưu điểm cũ thành một lần làm (quiz tự ghi lần làm của nó)
+    const canArchive = isEdit && !(ex.questions || []).length && ex.status === 'done' && ex.correct != null && ex.total != null;
+
+    const body = html`<form class="stack" novalidate>
+      <div class="form-grid">
+        ${field('Tên bài', html`<input class="input" name="title" value="${e.title}" required data-autofocus placeholder="vd. Part 5 — 30 câu giới từ">`, { full: true, required: true })}
+        ${field('Loại', html`<select class="input" name="kind">${T.EXERCISE_KINDS.map((k) => html`<option value="${k.id}"${attr('selected', e.kind === k.id)}>${k.label}</option>`)}</select>`)}
+        ${field('Phạm vi', html`<select class="input" name="scope">${T.SCOPES.map((s) => html`<option value="${s.id}"${attr('selected', String(e.scope) === s.id)}>${s.label}</option>`)}</select>`)}
+        ${field('Trạng thái', html`<select class="input" name="status"><option value="todo"${attr('selected', e.status !== 'done')}>Chưa làm</option><option value="done"${attr('selected', e.status === 'done')}>Đã làm</option></select>`)}
+        ${field('Hạn nộp', html`<input class="input" type="date" name="dueDate" value="${e.dueDate}">`)}
+        ${field('Ngày làm', html`<input class="input" type="date" name="date" value="${e.date}" required>`)}
+        ${field('Buổi học', html`<select class="input" name="sessionId">${sessionOptions(state, e.sessionId)}</select>`)}
+      </div>
+
+      <fieldset class="card card--tint card--pad-sm stack-sm" style="border:0;margin:0">
+        <legend class="small" style="font-weight:600;padding:0;float:left;margin-bottom:8px">Kết quả</legend>
+        <div class="form-grid" style="clear:both">
+          ${field('Dự đoán % đúng (trước khi làm)', html`<input class="input" type="number" name="predicted" min="0" max="100" value="${e.predicted ?? ''}" placeholder="vd. 80">`, { hint: 'So sánh dự đoán với kết quả giúp tự đánh giá chính xác hơn.' })}
+          ${field('Thời gian (phút)', html`<input class="input" type="number" name="minutes" min="0" value="${e.minutes ?? ''}">`)}
+          ${field('Số câu', html`<input class="input" type="number" name="total" min="1" value="${e.total ?? ''}">`)}
+          ${field('Số câu đúng', html`<input class="input" type="number" name="correct" min="0" value="${e.correct ?? ''}">`)}
+        </div>
+        <div class="form-grid" data-mock ${e.kind === 'mock' ? '' : 'hidden'}>
+          ${field('Điểm Listening', html`<input class="input" type="number" name="listening" min="5" max="495" step="5" value="${e.listening ?? ''}">`, { hint: '5–495, bước 5' })}
+          ${field('Điểm Reading', html`<input class="input" type="number" name="reading" min="5" max="495" step="5" value="${e.reading ?? ''}">`, { hint: '5–495, bước 5' })}
+        </div>
+        ${canArchive ? html`<label class="check"><input type="checkbox" name="keepPrev" checked> Khi đổi điểm, giữ kết quả cũ (${ex.correct}/${ex.total}) trong “Các lần trước”</label>` : ''}
+      </fieldset>
+
+      ${attempts.length ? attemptList(attempts) : ''}
+
+      ${field('Ghi chú', html`<textarea class="input" name="note" rows="2">${e.note}</textarea>`)}
+
+      <div>
+        <div class="section-head" style="margin-bottom:10px">
+          <h3 class="section-title">Sổ lỗi sai <span class="muted small" data-mcount>(${mistakes.length})</span></h3>
+          <button type="button" class="btn btn--sm" data-add-mistake>${TA.icon('plus')}Thêm lỗi</button>
+        </div>
+        <p class="small muted" style="margin-bottom:10px">Ghi lại câu sai, đáp án đúng và tự giải thích vì sao. Lỗi “rất chắc mà vẫn sai” sẽ được ưu tiên ôn lại.</p>
+        <div data-mistakes>${mistakes.map(mistakeRow)}</div>
+      </div>
+    </form>`;
+
+    // Đề thi thử mở phòng thi, bài có câu hỏi làm từng câu (TA.exam.routeFor, như mọi nơi mở bài)
+    const open = isEdit ? TA.exam.routeFor(ex) : null;
+    const foot = html`
+      ${isEdit ? html`<button type="button" class="btn btn--danger" data-delete>${TA.icon('trash')}Xoá</button>` : ''}
+      ${open ? html`<a class="btn" href="#${open}" data-close>${TA.icon(TA.exam.examFirst(ex) ? 'clock' : 'play')}${TA.exam.examFirst(ex) ? 'Vào phòng thi' : 'Làm bài'}</a>` : ''}
+      <span class="spacer"></span>
+      <button type="button" class="btn btn--ghost" data-close>Huỷ</button>
+      <button type="button" class="btn btn--primary" data-save>${isEdit ? 'Lưu' : 'Thêm bài tập'}</button>`;
+
+    TA.ui.panel({
+      title: isEdit ? 'Bài tập & kết quả' : 'Ghi bài tập mới',
+      body, foot, width: 640,
+      onMount(el, api) {
+        const form = el.querySelector('form');
+        const list = el.querySelector('[data-mistakes]');
+        const count = el.querySelector('[data-mcount]');
+
+        const readMistakes = () => {
+          mistakes = [...list.querySelectorAll('[data-mistake]')].map((row) => {
+            const old = mistakes.find((m) => m.id === row.dataset.mistake) || {};
+            const q = (n) => row.querySelector(`[name="${n}"]`);
+            return {
+              ...old,
+              id: row.dataset.mistake,
+              q: q('m_q').value.trim(),
+              errorType: q('m_type').value,
+              chosen: q('m_chosen').value.trim(),
+              answer: q('m_answer').value.trim(),
+              why: q('m_why').value.trim(),
+              confident: q('m_confident').checked,
+              fixed: q('m_fixed').checked,
+            };
+          });
+          return mistakes;
+        };
+        const redraw = () => {
+          list.innerHTML = String(html`${mistakes.map(mistakeRow)}`);
+          count.textContent = `(${mistakes.length})`;
+        };
+
+        form.kind.addEventListener('change', () => { el.querySelector('[data-mock]').hidden = form.kind.value !== 'mock'; });
+        // Gõ kết quả → tự chuyển sang “Đã làm”, trừ khi người học đã tự chọn trạng thái
+        const status = form.elements.status;
+        let statusTouched = false;
+        status.addEventListener('change', () => { statusTouched = true; });
+        form.addEventListener('input', (ev) => {
+          if (!statusTouched && ['correct', 'listening', 'reading'].includes(ev.target.name) && ev.target.value !== '') status.value = 'done';
+        });
+        el.querySelector('[data-add-mistake]').addEventListener('click', () => {
+          readMistakes();
+          mistakes.push(TA.exercises.newMistake({ errorType: T.defaultErrorType(form.elements.scope.value) }));
+          redraw();
+          const last = list.lastElementChild;
+          last.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          last.querySelector('textarea').focus();
+        });
+        list.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-remove-mistake]');
+          if (!b) return;
+          readMistakes();
+          const key = TA.router.focusKey(b, list);
+          const id = b.closest('[data-mistake]').dataset.mistake;
+          mistakes = mistakes.filter((m) => m.id !== id);
+          redraw();
+          // Nút vừa bấm đã bị vẽ lại: đưa focus sang nút xoá ở cùng vị trí, hoặc nút “Thêm lỗi”
+          (TA.router.findByKey(key, list) || el.querySelector('[data-add-mistake]')).focus();
+        });
+
+        el.querySelector('[data-save]').addEventListener('click', () => {
+          const ok = TA.ui.validate(form, {
+            correct: (val, all) => (val !== '' && all.total != null && Number(val) > all.total ? 'Số câu đúng không thể lớn hơn số câu.' : ''),
+          });
+          if (!ok) return;
+          const v = TA.ui.formValues(form);
+          const keepPrev = !!v.keepPrev;
+          ['m_q', 'm_type', 'm_chosen', 'm_answer', 'm_why', 'm_confident', 'm_fixed', 'keepPrev'].forEach((k) => delete v[k]);
+          v.sessionId = v.sessionId || null;
+          v.mistakes = readMistakes().filter((m) => m.q || m.answer || m.why);
+          if (v.kind !== 'mock') { v.listening = null; v.reading = null; }
+          const redo = canArchive && keepPrev && v.status === 'done'
+            && (String(ex.correct) !== String(v.correct) || String(ex.total) !== String(v.total));
+          // doneAt = ngày thật sự làm (chuỗi ngày, mục tiêu tuần tính theo ngày này); date vẫn là ngày của bài
+          if (v.status !== 'done') v.doneAt = null;
+          else if (!isEdit || v.date !== ex.date) v.doneAt = v.date;           // bài mới, hoặc người học tự sửa “Ngày làm”
+          else if (ex.status !== 'done' || redo) v.doneAt = U.todayISO();       // vừa làm xong hoặc vừa làm lại
+          TA.store.update((s) => {
+            if (isEdit) {
+              const cur = TA.exercises.get(s, ex.id);
+              if (cur && redo) {
+                cur.attempts = [...(cur.attempts || []), {
+                  at: ex.doneAt || ex.date, correct: ex.correct, total: ex.total, seconds: (Number(ex.minutes) || 0) * 60,
+                  predicted: ex.predicted ?? null, retry: false, paper: true, answers: {},
+                }];
+              }
+              TA.exercises.update(s, ex.id, v);
+            } else TA.exercises.add(s, v);
+          });
+          api.close();
+          TA.ui.toast(isEdit ? 'Đã lưu bài tập' : 'Đã thêm bài tập');
+        });
+
+        el.querySelector('[data-delete]')?.addEventListener('click', async () => {
+          const okDel = await TA.ui.confirm({ title: 'Xoá bài tập này?', message: 'Kết quả và sổ lỗi sai của bài cũng bị xoá.', confirmLabel: 'Xoá', danger: true });
+          if (!okDel) return;
+          TA.store.update((s) => {
+            if (ex.contentKey) TA.content.ignore(s, ex.contentKey);
+            TA.exercises.remove(s, ex.id);
+          });
+          api.close();
+          TA.ui.toast('Đã xoá bài tập');
+        });
+      },
+    });
+  }
+
+  TA.forms = { vocab, bulkVocab, session, exercise, sessionOptions, field };
+})(window.TA);

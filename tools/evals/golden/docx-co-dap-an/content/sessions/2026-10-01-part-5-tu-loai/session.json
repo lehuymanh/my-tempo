@@ -1,0 +1,35 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-10-01",
+  "title": "Part 5: Từ loại",
+  "parts": [5],
+  "goal": "Xác định từ loại cần điền từ vị trí chỗ trống; làm đúng ≥ 5/6 câu trong 6 phút.",
+  "source": "BTVN buổi 10 (tệp BTVN buổi 10.docx)",
+  "resources": [
+    { "label": "BTVN buổi 10 (DOCX)", "url": "tai-lieu/2026-10-01-part-5-tu-loai/btvn-buoi-10.docx" }
+  ],
+  "vocab": [
+    { "word": "shipment", "meaning": "lô hàng", "pos": "n" },
+    { "word": "punctually", "meaning": "đúng giờ", "pos": "adv" },
+    { "word": "renovation", "meaning": "sự cải tạo, sửa chữa", "pos": "n" },
+    { "word": "considerably", "meaning": "đáng kể", "pos": "adv" }
+  ],
+  "exercises": [
+    {
+      "id": "btvn-buoi-10-tu-loai",
+      "title": "BTVN buổi 10: Part 5 Từ loại (6 câu)",
+      "kind": "homework",
+      "scope": "5",
+      "dueDate": "2026-10-04",
+      "instructions": "Làm trong 6 phút, không tra từ điển. Chọn đáp án đúng cho mỗi chỗ trống.",
+      "questions": [
+        { "id": "q1", "no": 101, "prompt": "The shipment is expected to ___ at the warehouse by Thursday.", "options": ["arrive", "arrival", "arriving", "arrived"], "answer": "A", "answerSource": "tai-lieu", "errorType": "grammar", "explain": "Sau **to** (*expected to*) cần động từ nguyên mẫu → **arrive**. *arrival* là danh từ; *arriving*, *arrived* không đứng sau *to* trong cấu trúc *be expected to do*." },
+        { "id": "q2", "no": 102, "prompt": "Ms. Park always submits her reports ___, so her manager trusts her.", "options": ["punctual", "punctuality", "punctually", "punctuate"], "answer": "C", "answerSource": "tai-lieu", "errorType": "grammar", "explain": "Bổ nghĩa cho động từ *submits* cần trạng từ → **punctually**. *punctual* là tính từ, *punctuality* là danh từ, *punctuate* là động từ." },
+        { "id": "q3", "no": 103, "prompt": "The ___ of the lobby will begin next Monday and last two weeks.", "options": ["renovate", "renovation", "renovated", "renovating"], "answer": "B", "answerSource": "tai-lieu", "errorType": "grammar", "explain": "Sau mạo từ *The*, trước giới từ *of* cần danh từ → **renovation**. *renovate* là động từ; *renovated*, *renovating* là phân từ, không làm danh từ chính của chủ ngữ ở đây." },
+        { "id": "q4", "no": 104, "prompt": "Sales of the new laptop have increased ___ since the price was reduced.", "options": ["consider", "considerable", "consideration", "considerably"], "answer": "D", "answerSource": "tai-lieu", "errorType": "grammar", "explain": "Bổ nghĩa cho động từ *have increased* cần trạng từ → **considerably**. *consider* là động từ, *considerable* là tính từ, *consideration* là danh từ." },
+        { "id": "q5", "no": 105, "prompt": "Please read the safety instructions ___ before operating the machine.", "options": ["careful", "carefully", "care", "caring"], "answer": "B", "answerSource": "tai-lieu", "errorType": "grammar", "explain": "Bổ nghĩa cho động từ *read* cần trạng từ → **carefully**. *careful* là tính từ, *care* là danh từ hoặc động từ, *caring* là tính từ hoặc phân từ." },
+        { "id": "q6", "no": 106, "prompt": "Our team is ___ about the results of the customer survey.", "options": ["optimism", "optimistically", "optimistic", "optimize"], "answer": "C", "answerSource": "tai-lieu", "errorType": "grammar", "explain": "Sau động từ to be (*is*) cần tính từ → **optimistic**. *optimism* là danh từ, *optimistically* là trạng từ, *optimize* là động từ." }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-09-29",
+  "time": "19:00",
+  "title": "Part 5: Đại từ",
+  "parts": [5],
+  "goal": "Chọn đúng dạng đại từ (chủ ngữ, tân ngữ, sở hữu, phản thân); làm đúng ≥ 4/5 câu trong 2 phút.",
+  "source": "BTVN buổi 8 (giáo viên gửi); đáp án: cô gửi qua người học ngày 02/10",
+  "resources": [],
+  "vocab": [
+    { "word": "intern", "meaning": "thực tập sinh", "pos": "n" }
+  ],
+  "exercises": [
+    {
+      "id": "p5-dai-tu",
+      "title": "Part 5: Đại từ (5 câu)",
+      "kind": "homework",
+      "scope": "5",
+      "dueDate": "2026-10-02",
+      "instructions": "Chọn dạng đại từ đúng cho mỗi chỗ trống.",
+      "questions": [
+        { "id": "q1", "no": 101, "prompt": "Mr. Lee asked ___ assistant to book a meeting room for Friday.", "options": ["he", "him", "his", "himself"], "answer": "C", "errorType": "grammar", "answerSource": "nguoi-hoc", "explain": "Trước danh từ *assistant* cần tính từ sở hữu → **his**. *he* là đại từ chủ ngữ, *him* là tân ngữ, *himself* là phản thân: không đứng trước danh từ." },
+        { "id": "q2", "no": 102, "prompt": "The interns completed the training ___ without any help.", "options": ["themselves", "them", "their", "theirs"], "answer": "A", "errorType": "grammar", "answerSource": "nguoi-hoc", "explain": "Nhấn mạnh chính chủ ngữ tự làm (*without any help*) → đại từ phản thân **themselves**. *them* là tân ngữ, *their* phải đi kèm danh từ, *theirs* (= cái của họ) là đại từ sở hữu: không mang nghĩa \"tự họ\"." },
+        { "id": "q3", "no": 103, "prompt": "Ms. Garcia and ___ will present the sales figures at the meeting.", "options": ["me", "my", "mine", "I"], "answer": "D", "errorType": "grammar", "answerSource": "nguoi-hoc", "explain": "Chỗ trống là một phần của chủ ngữ (*Ms. Garcia and ___ will present*) → đại từ chủ ngữ **I**. *me* là tân ngữ, *my* phải đi kèm danh từ, *mine* (= của tôi) là đại từ sở hữu." },
+        { "id": "q4", "no": 104, "prompt": "Please send the signed contract to ___ by the end of the day.", "options": ["we", "us", "our", "ourselves"], "answer": "B", "errorType": "grammar", "answerSource": "nguoi-hoc", "explain": "Sau giới từ *to* cần tân ngữ → **us**. *we* là đại từ chủ ngữ, *our* phải đi kèm danh từ, *ourselves* là phản thân, chỉ dùng khi chủ ngữ cũng là *we* (câu mệnh lệnh này có chủ ngữ ngầm là *you*)." },
+        { "id": "q5", "no": 105, "prompt": "The company updated ___ privacy policy last month.", "options": ["its", "it", "it's", "itself"], "answer": "A", "errorType": "grammar", "answerSource": "nguoi-hoc", "explain": "Trước cụm danh từ *privacy policy* cần tính từ sở hữu → **its**. *it's* = it is, *it* là đại từ chủ ngữ hoặc tân ngữ, *itself* là phản thân: không đứng trước danh từ." }
+      ]
+    }
+  ]
+}

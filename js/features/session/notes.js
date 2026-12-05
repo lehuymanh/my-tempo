@@ -1,0 +1,70 @@
+/**
+ * Tab “Ghi chú” — mẫu Cornell: câu hỏi gợi ý | ghi chú | tóm tắt.
+ * Chế độ tự kiểm tra (?quiz=1) che ghi chú để người học nhớ lại từ câu gợi ý
+ * (retrieval practice), rồi ghi nhận lần tự kiểm tra theo lịch 1 → 3 → 7 → 21 ngày.
+ */
+(function (TA) {
+  'use strict';
+
+  const { html, attr } = TA.h;
+  const U = TA.util;
+
+  TA.registry.sessionSection({
+    id: 'notes', label: 'Ghi chú', icon: 'pen', order: 20,
+    render({ session: s, query, today }) {
+      const n = s.notes || {};
+      const quiz = query.quiz === '1';
+      const recall = TA.sessions.recallDue(TA.store.get(), today).find((r) => r.session.id === s.id);
+      const cues = (n.cues || '').split('\n').map((x) => x.trim()).filter(Boolean);
+      return html`<div class="stack" style="gap:18px">
+        <div class="row-wrap" style="justify-content:space-between">
+          <p class="small muted" style="max-width:56ch">Cột trái: câu hỏi hoặc từ khoá. Cột phải: ghi chú trong giờ. Cuối cùng tóm tắt 2–3 câu. Khi ôn, che cột phải và tự trả lời các câu hỏi gợi ý.</p>
+          <button type="button" class="btn ${quiz ? 'btn--primary' : ''}" data-quiz aria-pressed="${quiz}">${TA.icon(quiz ? 'eye' : 'eye-off')}${quiz ? 'Hiện ghi chú' : 'Tự kiểm tra'}</button>
+        </div>
+
+        ${quiz ? html`<div class="callout">${TA.icon('brain')}<div>
+          <strong>Tự kiểm tra:</strong> đọc từng câu gợi ý, trả lời trong đầu hoặc nói to, rồi mới hiện ghi chú để đối chiếu. Cố nhớ (kể cả khi chưa nhớ ra) giúp nhớ lâu hơn đọc lại.
+          ${cues.length ? html`<ol style="margin:10px 0 0;padding-left:1.2em">${cues.map((c) => html`<li>${c}</li>`)}</ol>` : html`<p style="margin-top:6px">Chưa có câu gợi ý. Hãy viết vài câu hỏi ở cột trái.</p>`}
+        </div></div>` : ''}
+
+        <div class="cornell${quiz ? ' is-quiz' : ''}">
+          <div>
+            <label class="cornell__label" for="f-cues"><span>Câu hỏi gợi ý / từ khoá</span></label>
+            <textarea id="f-cues" class="writing" data-field="notes.cues" placeholder="Giữa be và V3 cần từ loại gì?&#10;3 hậu tố danh từ?">${n.cues || ''}</textarea>
+          </div>
+          <div class="cornell__hide"${attr('inert', quiz)}>
+            <label class="cornell__label" for="f-main"><span>Ghi chú</span></label>
+            <textarea id="f-main" class="writing" data-field="notes.main" placeholder="Ghi ý chính, ví dụ của thầy cô, mẹo làm bài…">${n.main || ''}</textarea>
+            <div class="cornell__veil">${TA.icon('eye-off')}<span>Nhớ lại trước, xem sau.</span></div>
+          </div>
+          <div class="cornell__summary cornell__hide"${attr('inert', quiz)}>
+            <label class="cornell__label" for="f-summary"><span>Tóm tắt (2–3 câu, bằng lời của bạn)</span></label>
+            <textarea id="f-summary" class="writing" data-field="notes.summary" placeholder="Điều quan trọng nhất của buổi hôm nay là…">${n.summary || ''}</textarea>
+            <div class="cornell__veil"></div>
+          </div>
+        </div>
+
+        ${s.status === 'done' ? html`<div class="row-wrap">
+          <button type="button" class="btn ${recall ? 'btn--primary' : ''}" data-recall>${TA.icon('check')}Đã tự kiểm tra hôm nay</button>
+          <span class="small muted">${(s.recalls || []).length ? `Lần gần nhất: ${U.relativeDay(s.recalls[s.recalls.length - 1], today).toLowerCase()}` : 'Chưa tự kiểm tra lần nào'}${recall ? ' · đang đến hạn' : ''}</span>
+        </div>` : ''}
+      </div>`;
+    },
+    mount(root, ctx, s) {
+      root.querySelector('[data-quiz]').addEventListener('click', () => {
+        ctx.setQuery({ quiz: ctx.query.quiz === '1' ? '' : '1' });
+      });
+      root.querySelector('[data-recall]')?.addEventListener('click', () => {
+        const today = U.todayISO();
+        const already = (s.recalls || []).includes(today);
+        if (already) { TA.ui.toast('Hôm nay đã ghi nhận rồi', { type: 'info' }); return; }
+        // Đếm trước khi ghi: markRecall sửa trực tiếp s.recalls
+        const k = (s.recalls || []).length;
+        TA.store.update((st) => TA.sessions.markRecall(st, s.id, today));
+        const next = TA.sessions.RECALL_STEPS[k + 1];
+        TA.ui.toast(next ? `Đã ghi nhận. Lần tới sau ${next} ngày` : 'Đã hoàn tất lịch tự kiểm tra của buổi này');
+        ctx.setQuery({ quiz: '' });
+      });
+    },
+  });
+})(window.TA);

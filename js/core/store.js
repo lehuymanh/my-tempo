@@ -1,0 +1,329 @@
+/**
+ * Kho trạng thái duy nhất của ứng dụng.
+ *
+ *   await TA.store.init()
+ *   const s = TA.store.get()                     // đọc (không sửa trực tiếp)
+ *   TA.store.update((s) => { s.vocab.push(x) })  // sửa → tự lưu (debounce) → phát 'store:change'
+ *   TA.store.update(fn, { quiet: true })         // lưu nhưng không vẽ lại trang (dùng cho ô gõ tự lưu)
+ *
+ * Nâng cấp schema: tăng SCHEMA và thêm hàm vào `migrations[SCHEMA]`.
+ * Tầng domain đổi dữ liệu của mình ở cùng bản nâng bằng TA.store.onMigrate(n, fn) (vd. fsrs.js
+ * tính trạng thái nhớ cho thẻ cũ ở bản 3), để lõi không gọi lên tầng trên.
+ *
+ * Bản 4 (docs/ke-hoach-v3.md §2.2): mảng `dictations` (bài nghe chép chính tả, hình bản ghi ở js/domain/dictations.js),
+ * cài đặt `dictation`, `exam`, `dict`. Lần thi đang dở (`examRun`) nằm trong bản ghi bài tập nên không cần vùng mới.
+ * Cài đặt `mw` (tra nhanh Merriam-Webster) thêm sau bản 4 mà không đổi SCHEMA: normalize() điền mặc định khi thiếu.
+ */
+(function (TA) {
+  'use strict';
+
+  const SCHEMA = 4;
+
+  function defaults() {
+    const now = new Date().toISOString();
+    return {
+      version: SCHEMA,
+      meta: { createdAt: now, updatedAt: now },
+      settings: defaultSettings(),
+      sessions: [],
+      vocab: [],
+      exercises: [],
+      dictations: [],  // bài nghe chép chính tả (bản 4): { id, title, sessionId, source, media, segments, overrides, progress, … }
+      reviewLog: [],   // lượt ôn gần nhất, tối đa TA.srs.LOG_CAP: { t, c, g, i, p, r, k?, x? } (xem js/domain/srs.js)
+      daily: {},       // tổng hợp theo ngày: { 'YYYY-MM-DD': { rv, ag, nw, sec } }
+      contentSync: { hash: null, at: null },  // lần đồng bộ nội dung lớp gần nhất (data/content.js)
+      contentIgnore: [],                      // khoá nội dung người học đã xoá — không thêm lại
+    };
+  }
+
+  // Giá trị hợp lệ của cài đặt ôn tập và phát âm (dữ liệu sửa tay hoặc bản cũ được đưa về giá trị gần nhất)
+  const ACCENTS = ['us', 'uk', 'au', 'ca'];
+  const SPEEDS = [0.6, 0.8, 1, 1.2];
+  const EXTRA_CARDS = ['none', 'rev', 'listen', 'cloze', 'forms'];
+  // Chép chính tả: gõ hết · chữ cái đầu · điền khuyết
+  const DICTATION_MODES = ['full', 'first', 'cloze'];
+  // Tên bảng quy đổi điểm thi thử (bảng do tầng domain giữ; tên không có bảng thì màn kết quả không ước tính)
+  const SCALE_TABLE_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+  // Tra nhanh Merriam-Webster (js/features/mw.js): trang mở ra là Merriam-Webster hay bản Learner's
+  const MW_SITES = ['mw', 'learners'];
+
+  function defaultSettings() {
+    return {
+      name: '',
+      targetScore: 750,
+      baselineScore: null,
+      examDate: '',
+      classDays: [],        // getDay(): 1 = Thứ Hai … 0 = Chủ Nhật
+      classTime: '19:00',
+      weeklyGoals: { reviews: 150, newWords: 40, exercises: 3 },
+      dailyNewLimit: 15,    // thẻ mới mỗi ngày (tính cả thẻ thêm)
+      dailyReviewLimit: 200,
+      srsAlgorithm: 'fsrs', // 'fsrs' | 'sm2'
+      fsrs: { retention: 0.9, weights: null },  // mục tiêu nhớ 0,85–0,95; weights: 21 tham số riêng (null = mặc định)
+      gradeButtons: 2,      // 2: Quên / Nhớ · 4: Quên / Khó / Được / Dễ
+      extraCard: 'none',    // thẻ thứ hai của mỗi từ: 'none' | 'rev' | 'listen' | 'cloze' | 'forms'
+      speech: defaultSpeech(),
+      // Bản 4: chép chính tả (tốc độ 0,6 | 0,8 | 1 | 1,2; chế độ gõ; gợi ý; hiện hình video), thi thử, từ điển.
+      // dictation.youtubeConsent: true khi người học đồng ý tải trình phát YouTube nhúng (chỉ khi mở bằng Nhip.cmd; Google thấy
+      // địa chỉ IP); không có trường hoặc false = chưa đồng ý (Cài đặt → Chép chính tả)
+      dictation: { speed: 1, mode: 'full', hints: true, showVideo: false },
+      exam: { showEstimate: true, scaleTable: 'pltmax-2024', strict: true },
+      dict: { online: false, autoLookup: false }, // online: tra Wiktionary, Datamuse (gửi từ ra mạng) chỉ khi bật
+      // Tra nhanh Merriam-Webster (không đổi SCHEMA: normalize() điền mặc định cho dữ liệu cũ). fab: nút nổi; selection:
+      // biểu tượng cạnh chữ bôi đen; site: 'mw' (Merriam-Webster) | 'learners' (Learner's). Vị trí nút nổi và từ tra gần
+      // đây là tiện ích của từng máy nên nằm ở localStorage (nhip-toeic:mw-pos, nhip-toeic:mw-recent), không ở đây.
+      mw: { fab: true, selection: true, site: 'mw' },
+      notices: [],          // thông báo một lần còn chờ người học đọc (vd. 'fsrs')
+      theme: 'light',       // 'light' | 'dark' | 'system' (mặc định sáng: dễ tập trung)
+      lastBackupAt: null,
+      onboarded: false,
+    };
+  }
+
+  function defaultSpeech() {
+    return {
+      accent: 'us',            // 'us' | 'uk' | 'au' | 'ca' | 'rotate'
+      speed: 1,                // 0,6 | 0,8 | 1 | 1,2
+      allowOnline: false,      // giọng trực tuyến (gửi từ cần đọc tới Google/Microsoft), chỉ cho từ đơn
+      preferRecordings: false, // mặc định giọng Microsoft trên máy; bật thì ưu tiên bản ghi người thật (vocab.audio) khi có
+      autoIpa: false,          // Nhip.cmd: tự tìm phiên âm (Wiktionary, gửi từ tiếng Anh ra mạng) khi thêm từ chưa có phiên âm
+      voices: { us: null, uk: null, au: null, ca: null },  // voiceURI người học chọn cho từng vùng
+    };
+  }
+
+  /** Đưa cài đặt ôn tập, phát âm về giá trị hợp lệ (giữ nguyên giá trị đúng). */
+  function cleanSettings(st) {
+    const d = defaultSettings();
+    const f = st.fsrs && typeof st.fsrs === 'object' ? st.fsrs : {};
+    const r = Number(f.retention);
+    st.fsrs = {
+      retention: Number.isFinite(r) ? Math.round(Math.min(0.95, Math.max(0.85, r)) * 100) / 100 : d.fsrs.retention,
+      weights: Array.isArray(f.weights) && f.weights.length ? f.weights : null,
+    };
+    if (!['fsrs', 'sm2'].includes(st.srsAlgorithm)) st.srsAlgorithm = d.srsAlgorithm;
+    st.gradeButtons = Number(st.gradeButtons) === 4 ? 4 : 2;
+    if (!EXTRA_CARDS.includes(st.extraCard)) st.extraCard = d.extraCard;
+    const sp = st.speech && typeof st.speech === 'object' ? st.speech : {};
+    const ds = defaultSpeech();
+    const voices = sp.voices && typeof sp.voices === 'object' ? sp.voices : {};
+    st.speech = {
+      accent: [...ACCENTS, 'rotate'].includes(sp.accent) ? sp.accent : ds.accent,
+      speed: SPEEDS.includes(Number(sp.speed)) ? Number(sp.speed) : ds.speed,
+      allowOnline: sp.allowOnline === true,
+      preferRecordings: sp.preferRecordings === true,
+      autoIpa: sp.autoIpa === true,
+      voices: Object.fromEntries(ACCENTS.map((a) => [a, typeof voices[a] === 'string' && voices[a] ? voices[a] : null])),
+    };
+    st.notices = Array.isArray(st.notices) ? [...new Set(st.notices.filter((x) => typeof x === 'string'))] : [];
+    // Bản 4: giá trị lạ về mặc định, giữ giá trị đúng
+    const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+    const bool = (x, dflt) => (typeof x === 'boolean' ? x : dflt);
+    const dc = obj(st.dictation), ex = obj(st.exam), di = obj(st.dict);
+    st.dictation = {
+      speed: SPEEDS.includes(Number(dc.speed)) ? Number(dc.speed) : d.dictation.speed,
+      mode: DICTATION_MODES.includes(dc.mode) ? dc.mode : d.dictation.mode,
+      hints: bool(dc.hints, d.dictation.hints),
+      showVideo: dc.showVideo === true,
+      ...(dc.youtubeConsent === true ? { youtubeConsent: true } : {}),   // chỉ lưu khi đã đồng ý
+    };
+    st.exam = {
+      showEstimate: bool(ex.showEstimate, d.exam.showEstimate),
+      scaleTable: typeof ex.scaleTable === 'string' && SCALE_TABLE_RE.test(ex.scaleTable) ? ex.scaleTable : d.exam.scaleTable,
+      strict: bool(ex.strict, d.exam.strict),
+    };
+    st.dict = { online: di.online === true, autoLookup: di.autoLookup === true };
+    const mw = obj(st.mw);
+    st.mw = { fab: bool(mw.fab, d.mw.fab), selection: bool(mw.selection, d.mw.selection), site: MW_SITES.includes(mw.site) ? mw.site : d.mw.site };
+    return st;
+  }
+
+  /** migrations[n] nâng dữ liệu từ n-1 lên n */
+  const migrations = {
+    // 2: giao diện sáng là mặc định mới; 'system' cũ (mặc định trước đây) chuyển sang 'light'
+    2: (s) => {
+      if (s.settings && s.settings.theme === 'system') s.settings.theme = 'light';
+      return s;
+    },
+    // 3: lịch ôn FSRS-6 thay SM-2 (ngày đến hạn giữ nguyên; trạng thái nhớ của thẻ do fsrs.js tính qua onMigrate(3)).
+    // Chiều hỏi dùng chung một lịch ('auto' mặc định cũ, 'vi-en', 'mixed') thành thẻ Việt → Anh riêng, có lịch riêng;
+    // 'en-vi' thì không có thẻ thêm. Người học đã ôn thẻ thì được báo một lần (settings.notices).
+    3: (s) => {
+      const st = s.settings && typeof s.settings === 'object' ? s.settings : (s.settings = {});
+      const dir = st.reviewDirection;
+      if (!st.extraCard) st.extraCard = dir === 'en-vi' ? 'none' : 'rev';
+      delete st.reviewDirection;
+      const reviewed = Array.isArray(s.vocab) && s.vocab.some((c) => c && c.srs && c.srs.last);
+      if (!st.srsAlgorithm || st.srsAlgorithm === 'sm2') {
+        st.srsAlgorithm = 'fsrs';
+        if (reviewed) st.notices = [...(Array.isArray(st.notices) ? st.notices : []), 'fsrs'];
+      }
+      return s;
+    },
+    // 4: bài nghe chép chính tả (mảng mới, trống) và cài đặt chép chính tả, thi thử, từ điển (mặc định); dữ liệu cũ giữ nguyên
+    4: (s) => {
+      if (!Array.isArray(s.dictations)) s.dictations = [];
+      const st = s.settings && typeof s.settings === 'object' ? s.settings : (s.settings = {});
+      const d = defaultSettings();
+      for (const k of ['dictation', 'exam', 'dict']) {
+        if (!st[k] || typeof st[k] !== 'object' || Array.isArray(st[k])) st[k] = d[k];
+      }
+      return s;
+    },
+  };
+
+  // Việc đổi dữ liệu do tầng trên đăng ký cho từng bản nâng: hooks[n] chạy ngay sau migrations[n]
+  const hooks = {};
+  function onMigrate(version, fn) {
+    (hooks[version] = hooks[version] || []).push(fn);
+  }
+
+  function migrate(data) {
+    let s = data;
+    let v = Number(s.version) || 1;
+    while (v < SCHEMA) {
+      v += 1;
+      if (migrations[v]) s = migrations[v](s);
+      for (const fn of hooks[v] || []) {
+        try { s = fn(s) || s; } catch (err) { console.error(`[store] migrate ${v}`, err); }
+      }
+      s.version = v;
+    }
+    return normalize(s);
+  }
+
+  /** Bổ sung trường thiếu để mã phía trên luôn nhận dữ liệu đủ hình dạng. */
+  function normalize(s) {
+    const d = defaults();
+    const out = { ...d, ...s };
+    out.meta = { ...d.meta, ...(s.meta || {}) };
+    out.settings = cleanSettings({ ...d.settings, ...(s.settings || {}) });
+    out.settings.weeklyGoals = { ...d.settings.weeklyGoals, ...((s.settings || {}).weeklyGoals || {}) };
+    // Bỏ phần tử không phải đối tượng (tệp sửa tay, dữ liệu hỏng) để trang không vỡ
+    for (const k of ['sessions', 'vocab', 'exercises', 'dictations', 'reviewLog']) {
+      out[k] = Array.isArray(out[k]) ? out[k].filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : [];
+    }
+    if (!out.daily || typeof out.daily !== 'object') out.daily = {};
+    if (!Array.isArray(out.contentIgnore)) out.contentIgnore = [];
+    if (!out.contentSync || typeof out.contentSync !== 'object') out.contentSync = { hash: null, at: null };
+    return out;
+  }
+
+  let state = null;
+  let saveState = 'idle';
+  let corrupt = null; // xem corrupted()
+  // Chế độ máy chủ (js/core/remote.js): bộ theo dõi ghi lại bản ghi nào đổi trong mỗi lần sửa để chỉ gửi bản ghi đó
+  let tracker = null;
+  const view = () => (tracker ? tracker.root(state) : state);
+
+  function setSaveState(st, err) {
+    saveState = st;
+    TA.bus.emit('store:save', { state: st, error: err });
+  }
+
+  const persist = TA.util.debounce(async () => {
+    try {
+      await TA.storage.main.save(state);
+      setSaveState('saved');
+    } catch (err) {
+      console.error('[store] save failed', err);
+      const quota = err && (err.name === 'QuotaExceededError' || err.code === 22);
+      setSaveState('error', err && err.userMessage ? err.userMessage : quota
+        ? 'Bộ nhớ trình duyệt đã đầy. Hãy xuất sao lưu và xoá bớt tệp đính kèm.'
+        : 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.');
+    }
+  }, 350);
+
+  async function init() {
+    let data = null;
+    corrupt = null;
+    try {
+      data = await TA.storage.main.load();
+    } catch (err) {
+      console.error('[store] load failed', err);
+      // Cất bản hỏng sang khoá riêng để còn cứu được, rồi bắt đầu với dữ liệu trống.
+      // Sự kiện phát ra trước khi app.js kịp nghe (bus không giữ sự kiện cũ), nên ghi nhớ
+      // lại để app.js hỏi qua corrupted() sau init.
+      corrupt = { key: null, at: new Date().toISOString() };
+      try {
+        const rawData = localStorage.getItem(TA.storage.main.key);
+        if (rawData) {
+          const key = `${TA.storage.main.key}:hong-${Date.now()}`;
+          localStorage.setItem(key, rawData);
+          corrupt.key = key;
+        }
+      } catch { /* bỏ qua: bộ nhớ đầy vẫn phải khởi động được */ }
+      TA.bus.emit('store:corrupt', corrupt);
+    }
+    state = data ? migrate(data) : defaults();
+    // Chế độ máy chủ: lần đầu (CSDL trống) hoặc vừa nâng schema thì ghi cả khối; rồi bắt đầu theo dõi
+    if (typeof TA.storage.main.ready === 'function') await TA.storage.main.ready(state, { loaded: data });
+
+    // Đồng bộ giữa các tab cùng mở ứng dụng (localStorage; chế độ máy chủ dùng SSE trong remote.js)
+    if (TA.storage.main.name === 'localStorage') window.addEventListener('storage', async (e) => {
+      if (e.key !== TA.storage.main.key || !e.newValue) return;
+      try {
+        state = migrate(JSON.parse(e.newValue));
+        TA.bus.emit('store:change', { reason: 'external' });
+      } catch { /* bỏ qua */ }
+    });
+    // Rời trang (F5, đóng tab) hoặc ẩn app trên điện thoại: ô gõ đang chờ ghi ('store:flush'),
+    // rồi ghi ngay phần chưa lưu. pagehide/visibilitychange đáng tin hơn beforeunload trên di động.
+    const flushAll = () => {
+      TA.bus.emit('store:flush');
+      if (saveState === 'saving') persist.flush();
+    };
+    window.addEventListener('pagehide', flushAll);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); });
+    }
+    return state;
+  }
+
+  function get() { return state; }
+
+  /** Lần init gần nhất gặp dữ liệu hỏng: { key (khoá đã cất bản hỏng, có thể null), at }; không thì null. */
+  function corrupted() { return corrupt; }
+
+  function update(mutator, opts = {}) {
+    mutator(view());
+    state.meta.updatedAt = new Date().toISOString();
+    setSaveState('saving');
+    persist();
+    TA.bus.emit('store:change', { quiet: !!opts.quiet, reason: opts.reason || '' });
+  }
+
+  function replace(next) {
+    state = migrate(next);
+    setSaveState('saving');
+    if (typeof TA.storage.main.replaceAll === 'function') {
+      // Máy chủ: thay cả CSDL trong một giao dịch (khôi phục sao lưu, dữ liệu mẫu)
+      TA.storage.main.replaceAll(state).then(() => setSaveState('saved'), (err) => setSaveState('error', (err && err.userMessage) || 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.'));
+    } else persist.flush();
+    TA.bus.emit('store:change', { reason: 'replace' });
+  }
+
+  async function reset() {
+    state = defaults();
+    if (typeof TA.storage.main.replaceAll === 'function') await TA.storage.main.replaceAll(state);
+    else await TA.storage.main.save(state);
+    TA.bus.emit('store:change', { reason: 'reset' });
+  }
+
+  /** Chạy fn trên trạng thái (được theo dõi ở chế độ máy chủ) mà không lưu: dùng khi chỉ lưu nếu có đổi. */
+  function track(fn) { return fn(view()); }
+
+  /** Nhận trạng thái mới từ nơi khác (tab khác, máy chủ) mà không gửi lại. */
+  function adopt(next, reason = 'external') {
+    state = migrate(next);
+    if (tracker && typeof tracker.reset === 'function') tracker.reset();
+    TA.bus.emit('store:change', { reason });
+  }
+
+  TA.store = {
+    SCHEMA, DICTATION_MODES, defaults, defaultSettings, migrations, migrate, onMigrate,
+    init, get, corrupted, update, replace, reset, track, adopt,
+    setTracker: (t) => { tracker = t || null; },
+    saveNow: () => persist.flush(),
+    get saveState() { return saveState; },
+  };
+})(window.TA);

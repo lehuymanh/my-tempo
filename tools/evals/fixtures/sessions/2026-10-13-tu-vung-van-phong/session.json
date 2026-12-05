@@ -1,0 +1,33 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-10-13",
+  "time": "19:00",
+  "title": "Từ vựng: văn phòng, đặt chỗ và thanh toán",
+  "parts": [5, 6],
+  "goal": "Nhớ nghĩa và từ loại của 20 từ văn phòng hay gặp ở Part 5, 6.",
+  "source": "Bảng từ vựng buổi 13 (cô gửi trong nhóm lớp)",
+  "resources": [],
+  "vocab": [
+    { "word": "book", "meaning": "đặt trước (vé, phòng, lịch hẹn)", "example": "Please book a meeting room for Monday morning." },
+    { "word": "agenda", "meaning": "chương trình họp", "ipa": "/əˈdʒendə/" },
+    { "word": "invoice", "meaning": "hóa đơn", "pos": "n" },
+    { "word": "charge", "meaning": "phí, khoản tiền phải trả", "example": "There is no charge for standard delivery." },
+    { "word": "supplier", "meaning": "nhà cung cấp" },
+    { "word": "refund", "meaning": "khoản tiền hoàn lại", "pos": "n" },
+    { "word": "present", "meaning": "trình bày, thuyết trình (trước nhiều người)", "example": "She will present the quarterly results on Friday." },
+    { "word": "deadline", "meaning": "hạn chót", "ipa": "/ˈdedlaɪn/" },
+    { "word": "reserve", "meaning": "đặt trước, giữ chỗ", "pos": "v", "collocations": "reserve a table" },
+    { "word": "colleague", "meaning": "đồng nghiệp" },
+    { "word": "fine", "meaning": "tiền phạt", "example": "The company paid a fine for filing the report late." },
+    { "word": "itinerary", "meaning": "lịch trình chuyến đi" },
+    { "word": "estimate", "meaning": "bản ước tính chi phí", "pos": "n" },
+    { "word": "negotiate", "meaning": "thương lượng, đàm phán" },
+    { "word": "annual", "meaning": "hằng năm", "pos": "adj" },
+    { "word": "record", "meaning": "hồ sơ, bản ghi", "example": "Keep a record of every payment." },
+    { "word": "efficient", "meaning": "hiệu quả, làm việc năng suất" },
+    { "word": "promptly", "meaning": "đúng giờ, ngay lập tức" },
+    { "word": "proposal", "meaning": "bản đề xuất" },
+    { "word": "reservation", "meaning": "việc đặt chỗ trước" }
+  ],
+  "exercises": []
+}

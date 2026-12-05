@@ -1,0 +1,84 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-09-25",
+  "title": "Part 5–7: BTVN buổi 12",
+  "parts": [5, 6, 7],
+  "goal": "Làm đúng ≥ 12/15 câu; Part 5 xong trong 10 phút, không dùng từ điển.",
+  "source": "BTVN buổi 12 (tệp BTVN buổi 12.pdf, đáp án ở trang cuối)",
+  "resources": [
+    { "label": "BTVN buổi 12.pdf", "url": "tai-lieu/2026-09-25-part-5-7-btvn-buoi-12/btvn-buoi-12.pdf" }
+  ],
+  "vocab": [
+    { "word": "shipment", "meaning": "lô hàng, chuyến hàng", "pos": "n", "ipa": "/ˈʃɪpmənt/", "example": "The shipment will arrive at the warehouse on Friday." },
+    { "word": "punctually", "meaning": "đúng giờ", "pos": "adv", "ipa": "/ˈpʌŋktʃuəli/", "example": "Ms. Park always submits her reports punctually." },
+    { "word": "renovation", "meaning": "sự cải tạo, tu sửa", "pos": "n", "ipa": "/ˌrenəˈveɪʃn/", "example": "The renovation of the lobby took two weeks." },
+    { "word": "considerable", "meaning": "đáng kể", "pos": "adj", "ipa": "/kənˈsɪdərəbl/", "example": "Sales have increased by a considerable amount since May." },
+    { "word": "efficient", "meaning": "hiệu quả, năng suất", "pos": "adj", "ipa": "/ɪˈfɪʃnt/", "example": "The new office layout is more efficient." },
+    { "word": "affiliate", "meaning": "công ty liên kết, chi nhánh", "pos": "n", "ipa": "/əˈfɪliət/", "example": "Our affiliate in Osaka handles all overseas orders." },
+    { "word": "reimburse", "meaning": "hoàn trả (chi phí)", "pos": "v", "ipa": "/ˌriːɪmˈbɜːs/", "example": "The company will reimburse your travel expenses." },
+    { "word": "quarterly", "meaning": "hằng quý", "pos": "adj", "ipa": "/ˈkwɔːtəli/", "example": "The quarterly meeting is held in the main hall." },
+    { "word": "deadline", "meaning": "hạn chót", "pos": "n", "ipa": "/ˈdedlaɪn/", "example": "The deadline for applications is October 15." },
+    { "word": "in charge of", "meaning": "phụ trách, chịu trách nhiệm", "pos": "phr", "example": "Mr. Lee is in charge of the flight arrangements." }
+  ],
+  "exercises": [
+    {
+      "id": "btvn-p5",
+      "title": "Part 5: Câu chưa hoàn chỉnh (8 câu)",
+      "kind": "homework",
+      "scope": "5",
+      "dueDate": "2026-09-28",
+      "instructions": "Làm trong 10 phút, không dùng từ điển. Nhìn phía sau chỗ trống trước khi chọn: cụm danh từ → giới từ; mệnh đề (S + V) → liên từ.",
+      "questions": [
+        { "id": "q101", "no": 101, "prompt": "The quarterly budget report must be submitted ___ Friday at 5 P.M.", "options": ["until", "within", "by", "since"], "answer": "C", "answerSource": "tai-lieu", "explain": "**by** + mốc thời gian = hạn chót (nộp trước hoặc đúng 5 giờ chiều thứ Sáu). *until* nói việc kéo dài tới mốc; *within* + khoảng thời gian; *since* + mốc trong quá khứ." },
+        { "id": "q102", "no": 102, "prompt": "Ms. Nguyen has worked at the Da Nang branch ___ 2019.", "options": ["for", "during", "from", "since"], "answer": "D", "answerSource": "tai-lieu", "explain": "Hiện tại hoàn thành *has worked* + **since** + mốc thời gian (2019). *for* đi với khoảng thời gian; *during* + danh từ chỉ giai đoạn; *from* cần *to*." },
+        { "id": "q103", "no": 103, "prompt": "___ the heavy rain, the outdoor product launch went ahead as planned.", "options": ["Although", "Despite", "Because", "However"], "answer": "B", "answerSource": "tai-lieu", "explain": "Sau chỗ trống là cụm danh từ *the heavy rain* → giới từ **Despite**. *Although*, *Because* cần mệnh đề (S + V); *However* là trạng từ nối, không đứng trước cụm danh từ." },
+        { "id": "q104", "no": 104, "prompt": "Please keep your receipt ___ you need to return the item.", "options": ["unless", "so that", "even though", "in case"], "answer": "D", "answerSource": "tai-lieu", "explain": "Giữ hoá đơn **phòng khi** cần trả hàng → **in case** + mệnh đề. *unless* = trừ khi (sai nghĩa); *so that* chỉ mục đích; *even though* = mặc dù." },
+        { "id": "q105", "no": 105, "prompt": "All employees, ___ part-time staff, must attend the safety training.", "options": ["included", "including", "include", "inclusion"], "answer": "B", "answerSource": "tai-lieu", "explain": "**including** + danh từ = kể cả (nhân viên bán thời gian). *included* phải đứng sau danh từ; *include* là động từ chia; *inclusion* là danh từ." },
+        { "id": "q106", "no": 106, "prompt": "The new printer is fast, ___ it uses more ink then the old model.", "options": ["but", "so", "or", "because"], "answer": "A", "answerSource": "tai-lieu", "explain": "Hai mệnh đề trái ý (in nhanh nhưng tốn mực hơn) → **but**. *so* chỉ kết quả; *or* chỉ lựa chọn; *because* chỉ nguyên nhân." },
+        { "id": "q107", "no": 107, "prompt": "Applicants will be contacted ___ their documents have been reviewed.", "options": ["as long as", "as well as", "as soon as", "so as to"], "answer": "C", "answerSource": "tai-lieu", "explain": "Liên hệ **ngay khi** hồ sơ được xem xong → **as soon as** + mệnh đề. *as long as* = miễn là; *as well as* = cũng như (không nối mệnh đề); *so as to* + động từ nguyên mẫu." },
+        { "id": "q108", "no": 108, "prompt": "The affiliate office will remain closed ___ the final inspection is complete.", "options": ["by", "until", "while", "during"], "answer": "B", "answerSource": "tai-lieu", "explain": "Văn phòng đóng cửa **cho tới khi** kiểm tra xong → **until** (việc kéo dài tới mốc). *by* chỉ hạn chót; *while* = trong khi; *during* + danh từ, không + mệnh đề." }
+      ]
+    },
+    {
+      "id": "btvn-p6",
+      "title": "Part 6: E-mail nâng cấp hệ thống (4 câu)",
+      "kind": "homework",
+      "scope": "6",
+      "dueDate": "2026-09-28",
+      "instructions": "Questions 131–134 refer to the following e-mail.",
+      "passages": [
+        {
+          "id": "email",
+          "title": "E-mail",
+          "text": "**To:** All employees\n**From:** IT Support Team\n**Date:** September 21\n**Subject:** Scheduled system upgrade\n\nOn Saturday, September 26, our e-mail server will be (131) ___ to a newer version. The upgrade is expected to take about six hours. During this time, you will not be able to send or recieve messages. (132) ___, the shared calendar and file storage will remain available.\n\nTo avoid losing any work, please save all open documents before leaving the office on Friday. (133) ___. If you experience any problems after the upgrade, contact the help desk at extension 4410. We appreciate your (134) ___ as we work to improve our services."
+        }
+      ],
+      "questions": [
+        { "id": "q131", "no": 131, "passage": "email", "options": ["upgrade", "upgrading", "upgraded", "upgrades"], "answer": "C", "answerSource": "tai-lieu", "explain": "*will be ___* → bị động (be + V3): **upgraded**, vì máy chủ được nâng cấp. *upgrade*, *upgrades* không đứng sau *be*; *upgrading* là chủ động, sai nghĩa." },
+        { "id": "q132", "no": 132, "passage": "email", "options": ["However", "Therefore", "For instance", "Otherwise"], "answer": "A", "answerSource": "tai-lieu", "explain": "Câu trước: không gửi, nhận được e-mail; câu sau: lịch và kho tệp **vẫn** dùng được → ý đối lập → **However**. *Therefore* chỉ kết quả; *For instance* nêu ví dụ; *Otherwise* = nếu không thì." },
+        { "id": "q133", "no": 133, "passage": "email", "options": ["Staff who work remotely should also follow these instructions.", "The cafeteria menu will change next month.", "The server was purchased ten years ago.", "Parking permits must be renewed annually."], "answer": "A", "answerSource": "tai-lieu", "explain": "Câu trước dặn lưu tài liệu trước khi rời văn phòng → câu chèn nói tiếp: người làm việc từ xa **cũng** làm theo hướng dẫn này. Ba câu còn lại không liên quan tới việc nâng cấp." },
+        { "id": "q134", "no": 134, "passage": "email", "options": ["patient", "patiently", "patience", "patients"], "answer": "C", "answerSource": "tai-lieu", "explain": "Sau tính từ sở hữu *your* cần danh từ → **patience** (sự kiên nhẫn). *patient* là tính từ (hoặc danh từ \"bệnh nhân\"), *patiently* là trạng từ, *patients* là \"các bệnh nhân\": sai nghĩa." }
+      ]
+    },
+    {
+      "id": "btvn-p7",
+      "title": "Part 7: Bài báo về thư viện (3 câu)",
+      "kind": "homework",
+      "scope": "7",
+      "dueDate": "2026-09-28",
+      "instructions": "Questions 147–149 refer to the following article.",
+      "passages": [
+        {
+          "id": "bai-bao",
+          "title": "Bài báo",
+          "text": "**Riverside Library to Extend Opening Hours**\n\nRIVERSIDE (September 18) — Starting next month, the Riverside Public Library will stay open until 9 P.M. on weekdays, two hours later than its current closing time. The change follows a survey in which more than 60 percent of members asked for evening access.\n\n“Many of our members work during the day, so evenings are the only time they can visit,” said head librarian Carla Mendes. “We want the library to be a place that fits into their schedules.”\n\nTo support the longer hours, the library will hire four part-time assistants and introduce a self-checkout station near the main entrance. The upgrade is funded by a grant from the Riverside Community Foundation.\n\nThe library will also launch a weekly study club for adults preparing for professional certification exams. Sessions will be held every Thursday from 6 P.M. to 8 P.M. in the second-floor reading room. Registration opens on October 1 and is free for all members."
+        }
+      ],
+      "questions": [
+        { "id": "q147", "no": 147, "passage": "bai-bao", "prompt": "Why is the library changing its hours?", "options": ["To reduce its operating costs", "To prepare for a building renovation", "To respond to requests from members", "To match the hours of a nearby library"], "answer": "C", "answerSource": "tai-lieu", "explain": "Đoạn 1: hơn 60% thành viên đề nghị mở cửa buổi tối (*asked for evening access*) → thư viện đổi giờ để **đáp ứng yêu cầu của thành viên**." },
+        { "id": "q148", "no": 148, "passage": "bai-bao", "prompt": "What is NOT mentioned as a change at the library?", "options": ["A new café on the first floor", "Additional part-time staff", "A self-checkout station", "A weekly study club"], "answer": "A", "answerSource": "tai-lieu", "explain": "Bài có nhắc nhân viên bán thời gian (đoạn 3), quầy tự mượn trả (đoạn 3), câu lạc bộ học hằng tuần (đoạn 4); **không** nhắc quán cà phê ở tầng một." },
+        { "id": "q149", "no": 149, "passage": "bai-bao", "prompt": "The word “fits” in paragraph 2 is closest in meaning to", "options": ["suits", "repairs", "exercises", "equips"], "answer": "A", "answerSource": "tai-lieu", "explain": "*a place that fits into their schedules* = nơi **phù hợp** với lịch của họ → **suits**." }
+      ]
+    }
+  ]
+}

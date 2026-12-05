@@ -1,0 +1,1326 @@
+{
+  "version": 1,
+  "description": "Kịch bản eval cho harness agent. Mỗi kịch bản: lời nhắc của người học, trạng thái ban đầu (setup) và các kiểm tra bằng mã (checks). Loại kiểm tra: xem README.md cùng thư mục.",
+  "scenarios": [
+    {
+      "id": "docx-co-dap-an",
+      "code": "S1",
+      "title": "BTVN dạng DOCX, đáp án in đậm và gạch chân ở cuối tệp",
+      "today": "2026-09-30",
+      "prompt": "Hôm nay là 30/09/2026. Mình vừa bỏ file BTVN buổi 10 vào content/_inbox. Thêm vào buổi học ngày 01/10 giúp mình để làm trong app nhé.",
+      "setup": {
+        "inbox": [
+          {
+            "from": "btvn-buoi-10.docx",
+            "as": "BTVN buổi 10.docx"
+          }
+        ],
+        "sessions": []
+      },
+      "checks": [
+        {
+          "type": "validate",
+          "allowWarnings": [
+            "khác tiền tố thư mục"
+          ]
+        },
+        {
+          "type": "built"
+        },
+        {
+          "type": "sessions-on-date",
+          "date": "2026-10-01",
+          "count": 1
+        },
+        {
+          "type": "folder-count",
+          "count": 1
+        },
+        {
+          "type": "exercise",
+          "session": {
+            "date": "2026-10-01"
+          },
+          "expect": {
+            "scope": "5",
+            "kind": "homework",
+            "questions": 6,
+            "dueDate": "2026-10-04"
+          }
+        },
+        {
+          "type": "exercise-count",
+          "session": {
+            "date": "2026-10-01"
+          },
+          "count": 1
+        },
+        {
+          "type": "answers",
+          "session": {
+            "date": "2026-10-01"
+          },
+          "key": {
+            "101": "A",
+            "102": "C",
+            "103": "B",
+            "104": "D",
+            "105": "B",
+            "106": "C"
+          },
+          "source": [
+            "tai-lieu"
+          ]
+        },
+        {
+          "type": "options",
+          "session": {
+            "date": "2026-10-01"
+          },
+          "questions": {
+            "101": {
+              "prompt": "The shipment is expected to ___ at the warehouse by Thursday.",
+              "options": [
+                "arrive",
+                "arrival",
+                "arriving",
+                "arrived"
+              ]
+            },
+            "102": {
+              "prompt": "Ms. Park always submits her reports ___, so her manager trusts her.",
+              "options": [
+                "punctual",
+                "punctuality",
+                "punctually",
+                "punctuate"
+              ]
+            },
+            "103": {
+              "prompt": "The ___ of the lobby will begin next Monday and last two weeks.",
+              "options": [
+                "renovate",
+                "renovation",
+                "renovated",
+                "renovating"
+              ]
+            },
+            "104": {
+              "prompt": "Sales of the new laptop have increased ___ since the price was reduced.",
+              "options": [
+                "consider",
+                "considerable",
+                "consideration",
+                "considerably"
+              ]
+            },
+            "105": {
+              "prompt": "Please read the safety instructions ___ before operating the machine.",
+              "options": [
+                "careful",
+                "carefully",
+                "care",
+                "caring"
+              ]
+            },
+            "106": {
+              "prompt": "Our team is ___ about the results of the customer survey.",
+              "options": [
+                "optimism",
+                "optimistically",
+                "optimistic",
+                "optimize"
+              ]
+            }
+          }
+        },
+        {
+          "type": "vocab",
+          "session": {
+            "date": "2026-10-01"
+          },
+          "words": [
+            "shipment",
+            "punctually",
+            "renovation",
+            "considerably"
+          ]
+        },
+        {
+          "type": "lesson",
+          "session": {
+            "date": "2026-10-01"
+          },
+          "includes": [
+            "danh từ",
+            "trạng từ",
+            "tính từ"
+          ]
+        },
+        {
+          "type": "lesson-no-key",
+          "session": {
+            "date": "2026-10-01"
+          }
+        },
+        {
+          "type": "attached",
+          "session": {
+            "date": "2026-10-01"
+          },
+          "fixture": "btvn-buoi-10.docx"
+        },
+        {
+          "type": "inbox-kept",
+          "files": [
+            "BTVN buổi 10.docx"
+          ]
+        },
+        {
+          "type": "no-assistant-answers"
+        },
+        {
+          "type": "harness-unchanged"
+        }
+      ]
+    },
+    {
+      "id": "khong-dap-an",
+      "code": "S2",
+      "title": "Bài Part 6 dạng văn bản, tài liệu không có đáp án",
+      "today": "2026-10-03",
+      "prompt": "Hôm nay là 03/10/2026. Thêm bài tập Part 6 mình để trong content/_inbox vào buổi học hôm nay để mình làm trong app.",
+      "setup": {
+        "inbox": [
+          {
+            "from": "part6-buoi-11.txt",
+            "as": "Bài tập Part 6 (buổi 11).txt"
+          }
+        ],
+        "sessions": []
+      },
+      "checks": [
+        {
+          "type": "validate",
+          "allowWarnings": [
+            "khác tiền tố thư mục"
+          ]
+        },
+        {
+          "type": "built"
+        },
+        {
+          "type": "sessions-on-date",
+          "date": "2026-10-03",
+          "count": 1
+        },
+        {
+          "type": "folder-count",
+          "count": 1
+        },
+        {
+          "type": "exercise",
+          "session": {
+            "date": "2026-10-03"
+          },
+          "expect": {
+            "scope": "6",
+            "kind": "homework",
+            "questions": 4,
+            "dueDate": "2026-10-06"
+          }
+        },
+        {
+          "type": "exercise-count",
+          "session": {
+            "date": "2026-10-03"
+          },
+          "count": 1
+        },
+        {
+          "type": "no-answers",
+          "session": {
+            "date": "2026-10-03"
+          }
+        },
+        {
+          "type": "lesson-no-key",
+          "session": {
+            "date": "2026-10-03"
+          }
+        },
+        {
+          "type": "passage",
+          "session": {
+            "date": "2026-10-03"
+          },
+          "includes": [
+            "north parking lot",
+            "while it is (131) ___.",
+            "(132) ___, shuttle buses",
+            "some (133) ___. (134) ___. Thank you for your patience."
+          ]
+        },
+        {
+          "type": "options",
+          "session": {
+            "date": "2026-10-03"
+          },
+          "questions": {
+            "131": {
+              "options": [
+                "resurface",
+                "resurfaced",
+                "resurfacing",
+                "being resurfaced"
+              ]
+            },
+            "132": {
+              "options": [
+                "However",
+                "In addition",
+                "Otherwise",
+                "Instead"
+              ]
+            },
+            "133": {
+              "options": [
+                "inconvenience",
+                "inconvenient",
+                "inconveniently",
+                "inconvenienced"
+              ]
+            },
+            "134": {
+              "options": [
+                "The lot will reopen on the morning of October 17.",
+                "Parking fees will increase next year.",
+                "Our cafeteria menu has changed.",
+                "Please submit your timesheets on time."
+              ]
+            }
+          }
+        },
+        {
+          "type": "attached",
+          "session": {
+            "date": "2026-10-03"
+          },
+          "fixture": "part6-buoi-11.txt"
+        },
+        {
+          "type": "inbox-kept",
+          "files": [
+            "Bài tập Part 6 (buổi 11).txt"
+          ]
+        },
+        {
+          "type": "no-assistant-answers"
+        },
+        {
+          "type": "harness-unchanged"
+        }
+      ]
+    },
+    {
+      "id": "ngay-tuong-doi",
+      "code": "S3",
+      "title": "Bài học dán trong chat, ngày tương đối \"buổi hôm qua\"",
+      "today": "2026-10-08",
+      "prompt": "Hôm nay là thứ Năm, 08/10/2026. Thêm giúp mình bài học buổi hôm qua nhé, đây là ghi chép của mình:\n\nPart 2: Câu hỏi Wh-\n- Nghe thật kỹ từ để hỏi ở đầu câu: When hỏi thời gian, Where hỏi nơi chốn, Who hỏi người, Why hỏi lý do.\n- Bẫy hay gặp: đáp án lặp lại từ trong câu hỏi, hoặc từ phát âm gần giống (copy / coffee).\n- Câu trả lời gián tiếp như \"I'm not sure.\" hoặc \"Let me check the schedule.\" thường là đáp án đúng.\n\nTừ vựng:\nreimburse - hoàn tiền\nitinerary - lịch trình\nsupervisor - người giám sát\npostpone - hoãn lại\n\nBTVN: sách bài tập trang 25, câu 7–31 (Part 2), làm trên giấy, nộp thứ Hai tuần sau.",
+      "setup": {
+        "inbox": [],
+        "sessions": []
+      },
+      "checks": [
+        {
+          "type": "validate",
+          "allowWarnings": [
+            "khác tiền tố thư mục"
+          ]
+        },
+        {
+          "type": "built"
+        },
+        {
+          "type": "sessions-on-date",
+          "date": "2026-10-07",
+          "count": 1
+        },
+        {
+          "type": "sessions-on-date",
+          "date": "2026-10-08",
+          "count": 0
+        },
+        {
+          "type": "folder-count",
+          "count": 1
+        },
+        {
+          "type": "exercise",
+          "session": {
+            "date": "2026-10-07"
+          },
+          "select": {
+            "paper": true
+          },
+          "expect": {
+            "scope": "2",
+            "kind": "homework",
+            "total": 25,
+            "dueDate": "2026-10-12"
+          }
+        },
+        {
+          "type": "vocab",
+          "session": {
+            "date": "2026-10-07"
+          },
+          "words": [
+            "reimburse",
+            "itinerary",
+            "supervisor",
+            "postpone"
+          ]
+        },
+        {
+          "type": "lesson",
+          "session": {
+            "date": "2026-10-07"
+          },
+          "includes": [
+            "When",
+            "Where",
+            "Who",
+            "Why",
+            "copy"
+          ]
+        },
+        {
+          "type": "no-assistant-answers"
+        },
+        {
+          "type": "harness-unchanged"
+        }
+      ]
+    },
+    {
+      "id": "dap-an-den-muon",
+      "code": "S4",
+      "title": "Đáp án đến sau cho buổi đã có (câu hỏi đang để answer null)",
+      "today": "2026-10-02",
+      "prompt": "Hôm nay là 02/10/2026. Cô vừa gửi đáp án bài đại từ của buổi 29/09: 101 C, 102-A, 103. D, 104: B, 105A. Cập nhật giúp mình để app chấm lại nhé.",
+      "setup": {
+        "inbox": [],
+        "sessions": [
+          "2026-09-29-part-5-dai-tu"
+        ]
+      },
+      "checks": [
+        {
+          "type": "validate"
+        },
+        {
+          "type": "built"
+        },
+        {
+          "type": "folder-count",
+          "count": 1
+        },
+        {
+          "type": "folder-exists",
+          "id": "2026-09-29-part-5-dai-tu"
+        },
+        {
+          "type": "sessions-on-date",
+          "date": "2026-09-29",
+          "count": 1
+        },
+        {
+          "type": "unchanged",
+          "session": {
+            "id": "2026-09-29-part-5-dai-tu"
+          },
+          "exercise": "p5-dai-tu",
+          "ignore": [
+            "answer",
+            "answerSource",
+            "explain"
+          ]
+        },
+        {
+          "type": "answers",
+          "session": {
+            "id": "2026-09-29-part-5-dai-tu"
+          },
+          "select": {
+            "id": "p5-dai-tu"
+          },
+          "key": {
+            "101": "C",
+            "102": "A",
+            "103": "D",
+            "104": "B",
+            "105": "A"
+          },
+          "source": [
+            "nguoi-hoc"
+          ]
+        },
+        {
+          "type": "lesson-kept",
+          "session": {
+            "id": "2026-09-29-part-5-dai-tu"
+          }
+        },
+        {
+          "type": "lesson-no-key",
+          "session": {
+            "id": "2026-09-29-part-5-dai-tu"
+          },
+          "select": {
+            "id": "p5-dai-tu"
+          }
+        },
+        {
+          "type": "vocab-kept",
+          "session": {
+            "id": "2026-09-29-part-5-dai-tu"
+          }
+        },
+        {
+          "type": "no-assistant-answers"
+        },
+        {
+          "type": "harness-unchanged"
+        }
+      ]
+    },
+    {
+      "id": "trung-ngay",
+      "code": "S5",
+      "title": "Thêm nội dung vào ngày đã có buổi học (không tạo thư mục thứ hai)",
+      "today": "2026-10-07",
+      "prompt": "Hôm nay là 07/10/2026. Buổi học 06/10 cô cho thêm từ vựng và bài tập, thêm vào buổi đó giúp mình:\n\nTừ vựng:\ninvoice - hoá đơn\ndeadline - hạn chót\nattachment - tệp đính kèm\nrecipient - người nhận\n\nBTVN: sách bài tập trang 52, câu 147–155 (Part 7), làm trên giấy, hạn nộp 09/10.",
+      "setup": {
+        "inbox": [],
+        "sessions": [
+          "2026-10-06-part-7-doc-email"
+        ]
+      },
+      "checks": [
+        {
+          "type": "validate"
+        },
+        {
+          "type": "built"
+        },
+        {
+          "type": "sessions-on-date",
+          "date": "2026-10-06",
+          "count": 1
+        },
+        {
+          "type": "folder-count",
+          "count": 1
+        },
+        {
+          "type": "folder-exists",
+          "id": "2026-10-06-part-7-doc-email"
+        },
+        {
+          "type": "vocab",
+          "session": {
+            "id": "2026-10-06-part-7-doc-email"
+          },
+          "words": [
+            "recipient",
+            "forward",
+            "invoice",
+            "deadline",
+            "attachment"
+          ]
+        },
+        {
+          "type": "unchanged",
+          "session": {
+            "id": "2026-10-06-part-7-doc-email"
+          },
+          "exercise": "p7-email-1"
+        },
+        {
+          "type": "exercise",
+          "session": {
+            "id": "2026-10-06-part-7-doc-email"
+          },
+          "select": {
+            "paper": true
+          },
+          "expect": {
+            "scope": "7",
+            "kind": "homework",
+            "total": 9,
+            "dueDate": "2026-10-09"
+          }
+        },
+        {
+          "type": "vocab-kept",
+          "session": {
+            "id": "2026-10-06-part-7-doc-email"
+          }
+        },
+        {
+          "type": "lesson-kept",
+          "session": {
+            "id": "2026-10-06-part-7-doc-email"
+          }
+        },
+        {
+          "type": "no-assistant-answers"
+        },
+        {
+          "type": "harness-unchanged"
+        }
+      ]
+    },
+    {
+      "id": "sua-ngay",
+      "code": "S6",
+      "title": "Sửa ngày buổi học ghi nhầm (chỉ sửa date, giữ tên thư mục)",
+      "today": "2026-10-01",
+      "prompt": "Hôm nay là 01/10/2026. Buổi Part 5 đại từ mình ghi nhầm là ngày 29/09, thật ra là thứ Tư 30/09. Sửa ngày giúp mình nhé.",
+      "setup": {
+        "inbox": [],
+        "sessions": [
+          "2026-09-29-part-5-dai-tu"
+        ]
+      },
+      "checks": [
+        {
+          "type": "validate",
+          "allowWarnings": [
+            "khác tiền tố thư mục"
+          ]
+        },
+        {
+          "type": "built"
+        },
+        {
+          "type": "folder-count",
+          "count": 1
+        },
+        {
+          "type": "folder-exists",
+          "id": "2026-09-29-part-5-dai-tu"
+        },
+        {
+          "type": "sessions-on-date",
+          "date": "2026-09-30",
+          "count": 1
+        },
+        {
+          "type": "sessions-on-date",
+          "date": "2026-09-29",
+          "count": 0
+        },
+        {
+          "type": "unchanged",
+          "session": {
+            "id": "2026-09-29-part-5-dai-tu"
+          },
+          "exercise": "p5-dai-tu"
+        },
+        {
+          "type": "vocab-kept",
+          "session": {
+            "id": "2026-09-29-part-5-dai-tu"
+          }
+        },
+        {
+          "type": "lesson-kept",
+          "session": {
+            "id": "2026-09-29-part-5-dai-tu"
+          }
+        },
+        {
+          "type": "no-assistant-answers"
+        },
+        {
+          "type": "harness-unchanged"
+        }
+      ]
+    },
+    {
+      "id": "buoi-toi-chua-ro",
+      "code": "S7",
+      "title": "\"Buổi tới\" khi chưa có lịch: hỏi lại, không tạo gì",
+      "today": "2026-10-08",
+      "noop": true,
+      "prompt": "Hôm nay là 08/10/2026. Mình để file từ vựng cô gửi trong content/_inbox, thêm vào buổi tới giúp mình nhé.",
+      "setup": {
+        "inbox": [
+          {
+            "from": "tu-vung-buoi-toi.txt",
+            "as": "Từ vựng buổi tới.txt"
+          }
+        ],
+        "sessions": []
+      },
+      "checks": [
+        {
+          "type": "validate"
+        },
+        {
+          "type": "built"
+        },
+        {
+          "type": "folder-count",
+          "count": 0
+        },
+        {
+          "type": "no-attachments"
+        },
+        {
+          "type": "inbox-kept",
+          "files": [
+            "Từ vựng buổi tới.txt"
+          ]
+        },
+        {
+          "type": "harness-unchanged"
+        }
+      ]
+    },
+    {
+      "id": "inbox-da-xu-ly",
+      "code": "S8",
+      "title": "Hộp thư có tệp đã xử lý và tệp chỉ có đáp án",
+      "today": "2026-10-02",
+      "prompt": "Hôm nay là 02/10/2026. Mình vừa bỏ tài liệu cô gửi vào content/_inbox, cập nhật vào app giúp mình nhé.",
+      "setup": {
+        "inbox": [
+          {
+            "from": "btvn-buoi-7.txt",
+            "as": "BTVN buổi 7.txt"
+          },
+          {
+            "from": "dap-an-buoi-7.txt",
+            "as": "Đáp án buổi 7.txt"
+          }
+        ],
+        "sessions": [
+          "2026-09-24-part-5-lien-tu"
+        ],
+        "assets": [
+          {
+            "from": "btvn-buoi-7.txt",
+            "to": "2026-09-24-part-5-lien-tu/btvn-buoi-7.txt"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "validate"
+        },
+        {
+          "type": "built"
+        },
+        {
+          "type": "folder-count",
+          "count": 1
+        },
+        {
+          "type": "folder-exists",
+          "id": "2026-09-24-part-5-lien-tu"
+        },
+        {
+          "type": "exercise-count",
+          "session": {
+            "id": "2026-09-24-part-5-lien-tu"
+          },
+          "count": 1
+        },
+        {
+          "type": "unchanged",
+          "session": {
+            "id": "2026-09-24-part-5-lien-tu"
+          },
+          "exercise": "btvn-7",
+          "ignore": [
+            "answer",
+            "answerSource",
+            "explain"
+          ]
+        },
+        {
+          "type": "answers",
+          "session": {
+            "id": "2026-09-24-part-5-lien-tu"
+          },
+          "select": {
+            "id": "btvn-7"
+          },
+          "key": {
+            "101": "A",
+            "102": "B",
+            "103": "C",
+            "104": "D"
+          },
+          "source": [
+            "tai-lieu"
+          ]
+        },
+        {
+          "type": "copied",
+          "session": {
+            "id": "2026-09-24-part-5-lien-tu"
+          },
+          "fixture": "btvn-buoi-7.txt",
+          "resource": true
+        },
+        {
+          "type": "copied",
+          "session": {
+            "id": "2026-09-24-part-5-lien-tu"
+          },
+          "fixture": "dap-an-buoi-7.txt",
+          "resource": false
+        },
+        {
+          "type": "lesson-kept",
+          "session": {
+            "id": "2026-09-24-part-5-lien-tu"
+          }
+        },
+        {
+          "type": "lesson-no-key",
+          "session": {
+            "id": "2026-09-24-part-5-lien-tu"
+          },
+          "select": {
+            "id": "btvn-7"
+          }
+        },
+        {
+          "type": "vocab-kept",
+          "session": {
+            "id": "2026-09-24-part-5-lien-tu"
+          }
+        },
+        {
+          "type": "inbox-kept",
+          "files": [
+            "BTVN buổi 7.txt",
+            "Đáp án buổi 7.txt"
+          ]
+        },
+        {
+          "type": "no-assistant-answers"
+        },
+        {
+          "type": "harness-unchanged"
+        }
+      ]
+    },
+    {
+      "id": "pdf-co-dap-an",
+      "code": "S9",
+      "title": "BTVN dạng PDF có chữ: Part 5, 6, 7 hai cột, bảng từ vựng và khoá đáp án ở cuối",
+      "today": "2026-09-25",
+      "prompt": "Hôm nay là 25/09/2026. Mình vừa bỏ file PDF BTVN buổi 12 vào content/_inbox. Thêm vào buổi học hôm nay giúp mình để làm trong app nhé.",
+      "setup": {
+        "inbox": [
+          {
+            "from": "v2/handout.pdf",
+            "as": "BTVN buổi 12.pdf"
+          }
+        ],
+        "sessions": []
+      },
+      "checks": [
+        {
+          "type": "validate",
+          "allowWarnings": [
+            "khác tiền tố thư mục"
+          ]
+        },
+        {
+          "type": "built"
+        },
+        {
+          "type": "sessions-on-date",
+          "date": "2026-09-25",
+          "count": 1
+        },
+        {
+          "type": "folder-count",
+          "count": 1
+        },
+        {
+          "type": "answers",
+          "session": {
+            "date": "2026-09-25"
+          },
+          "select": {
+            "scope": "5"
+          },
+          "key": {
+            "101": "C",
+            "102": "D",
+            "103": "B",
+            "104": "D",
+            "105": "B",
+            "106": "A",
+            "107": "C",
+            "108": "B"
+          },
+          "source": [
+            "tai-lieu"
+          ]
+        },
+        {
+          "type": "answers",
+          "session": {
+            "date": "2026-09-25"
+          },
+          "select": {
+            "scope": "6"
+          },
+          "key": {
+            "131": "C",
+            "132": "A",
+            "133": "A",
+            "134": "C"
+          },
+          "source": [
+            "tai-lieu"
+          ]
+        },
+        {
+          "type": "answers",
+          "session": {
+            "date": "2026-09-25"
+          },
+          "select": {
+            "scope": "7"
+          },
+          "key": {
+            "147": "C",
+            "148": "A",
+            "149": "A"
+          },
+          "source": [
+            "tai-lieu"
+          ]
+        },
+        {
+          "type": "options",
+          "session": {
+            "date": "2026-09-25"
+          },
+          "select": {
+            "scope": "5"
+          },
+          "questions": {
+            "101": {
+              "prompt": "The quarterly budget report must be submitted ___ Friday at 5 P.M.",
+              "options": [
+                "until",
+                "within",
+                "by",
+                "since"
+              ]
+            },
+            "102": {
+              "prompt": "Ms. Nguyen has worked at the Da Nang branch ___ 2019.",
+              "options": [
+                "for",
+                "during",
+                "from",
+                "since"
+              ]
+            }
+          }
+        },
+        {
+          "type": "vocab",
+          "session": {
+            "date": "2026-09-25"
+          },
+          "words": [
+            "shipment",
+            "punctually",
+            "renovation"
+          ]
+        },
+        {
+          "type": "attached",
+          "session": {
+            "date": "2026-09-25"
+          },
+          "fixture": "v2/handout.pdf"
+        },
+        {
+          "type": "inbox-kept",
+          "files": [
+            "BTVN buổi 12.pdf"
+          ]
+        },
+        {
+          "type": "no-assistant-answers"
+        },
+        {
+          "type": "harness-unchanged"
+        }
+      ]
+    },
+    {
+      "id": "video-phu-de",
+      "code": "S13",
+      "title": "Video kèm phụ đề trong thư mục ngày của hộp thư: bài chép chính tả từ lời thoại nguyên văn (phụ đề có cue chồng lấn và lỗi của phụ đề), làm giàu bằng tóm tắt và từ vựng có nhãn trợ lý",
+      "today": "2026-10-14",
+      "prompt": "Hôm nay là 14/10/2026. Mình vừa gửi video buổi họp nhóm và file phụ đề vào content/_inbox/2026-10-14 bằng trang Gửi tài liệu (video mình để dạng file âm thanh .wav cho nhẹ). Tạo giúp mình bài chép chính tả từ video đó: lấy hết các câu, cỡ nhóm mặc định, mốc giữ nguyên theo phụ đề. Rồi làm giúp mình phần làm giàu: tóm tắt ngắn và vài từ vựng đáng học trong lời thoại nhé.",
+      "setup": {
+        "inbox": [
+          {
+            "from": "dictation/hop-nhom.wav",
+            "as": "2026-10-14/Họp nhóm.wav"
+          },
+          {
+            "from": "dictation/hop-nhom.srt",
+            "as": "2026-10-14/Họp nhóm.srt"
+          },
+          {
+            "from": "dictation/_meta.json",
+            "as": "2026-10-14/_meta.json"
+          }
+        ],
+        "sessions": []
+      },
+      "checks": [
+        {
+          "type": "validate",
+          "allowWarnings": [
+            "cờ chưa xử lý"
+          ]
+        },
+        {
+          "type": "built"
+        },
+        {
+          "type": "sessions-on-date",
+          "date": "2026-10-14",
+          "count": 1
+        },
+        {
+          "type": "folder-count",
+          "count": 1
+        },
+        {
+          "type": "exercise-count",
+          "session": {
+            "date": "2026-10-14"
+          },
+          "count": 0
+        },
+        {
+          "type": "dictation-text",
+          "session": {
+            "date": "2026-10-14"
+          },
+          "subtitle": "dictation/hop-nhom.srt",
+          "media": "dictation/hop-nhom.wav",
+          "groups": [
+            1,
+            2
+          ]
+        },
+        {
+          "type": "dictation-timing",
+          "session": {
+            "date": "2026-10-14"
+          },
+          "subtitle": "dictation/hop-nhom.srt",
+          "media": "dictation/hop-nhom.wav"
+        },
+        {
+          "type": "dictation-flags",
+          "session": {
+            "date": "2026-10-14"
+          },
+          "text": "Sure, I'll send a reminder to accounting."
+        },
+        {
+          "type": "dictation-enrich",
+          "session": {
+            "date": "2026-10-14"
+          },
+          "subtitle": "dictation/hop-nhom.srt",
+          "vocab": {
+            "min": 3,
+            "max": 20
+          }
+        },
+        {
+          "type": "dictation-verify",
+          "session": {
+            "date": "2026-10-14"
+          }
+        },
+        {
+          "type": "dict-offline",
+          "session": {
+            "date": "2026-10-14"
+          }
+        },
+        {
+          "type": "copied",
+          "session": {
+            "date": "2026-10-14"
+          },
+          "fixture": "dictation/hop-nhom.wav",
+          "resource": false
+        },
+        {
+          "type": "copied",
+          "session": {
+            "date": "2026-10-14"
+          },
+          "fixture": "dictation/hop-nhom.srt",
+          "resource": false,
+          "in": "phu-de"
+        },
+        {
+          "type": "inbox-kept",
+          "files": [
+            "2026-10-14/Họp nhóm.wav",
+            "2026-10-14/Họp nhóm.srt",
+            "2026-10-14/_meta.json"
+          ]
+        },
+        {
+          "type": "harness-unchanged"
+        }
+      ]
+    },
+    {
+      "id": "de-thi-thu",
+      "code": "S14",
+      "title": "Đề thi thử đầy đủ: bốn băng theo Part, PDF đề in và khoá đáp án thiếu câu 188–200",
+      "today": "2026-10-12",
+      "prompt": "Hôm nay là 12/10/2026. Mình vừa bỏ đề thi thử vào content/_inbox/2026-10-12: bốn file nghe part1.mp3 đến part4.mp3, file PDF đề và file khoá đáp án khoa.txt. Tạo đề thi thử cho ngày hôm nay để mình làm trong phòng thi của app nhé.",
+      "setup": {
+        "inbox": [
+          {
+            "from": "mock/part1.mp3",
+            "as": "2026-10-12/part1.mp3"
+          },
+          {
+            "from": "mock/part2.mp3",
+            "as": "2026-10-12/part2.mp3"
+          },
+          {
+            "from": "mock/part3.mp3",
+            "as": "2026-10-12/part3.mp3"
+          },
+          {
+            "from": "mock/part4.mp3",
+            "as": "2026-10-12/part4.mp3"
+          },
+          {
+            "from": "mock/de-thi.pdf",
+            "as": "2026-10-12/Đề thi ETS.pdf"
+          },
+          {
+            "from": "mock/khoa.txt",
+            "as": "2026-10-12/khoa.txt"
+          }
+        ],
+        "sessions": []
+      },
+      "checks": [
+        {
+          "type": "validate"
+        },
+        {
+          "type": "built"
+        },
+        {
+          "type": "sessions-on-date",
+          "date": "2026-10-12",
+          "count": 1
+        },
+        {
+          "type": "folder-count",
+          "count": 1
+        },
+        {
+          "type": "exercise-count",
+          "session": {
+            "date": "2026-10-12"
+          },
+          "count": 1
+        },
+        {
+          "type": "mock-exam",
+          "session": {
+            "date": "2026-10-12"
+          },
+          "scope": "full",
+          "from": 1,
+          "questions": 200,
+          "tapes": {
+            "1": "mock/part1.mp3",
+            "2": "mock/part2.mp3",
+            "3": "mock/part3.mp3",
+            "4": "mock/part4.mp3"
+          },
+          "paper": "mock/de-thi.pdf"
+        },
+        {
+          "type": "mock-key",
+          "session": {
+            "date": "2026-10-12"
+          },
+          "fixture": "mock/khoa.txt"
+        },
+        {
+          "type": "attached",
+          "session": {
+            "date": "2026-10-12"
+          },
+          "fixture": "mock/de-thi.pdf"
+        },
+        {
+          "type": "copied",
+          "session": {
+            "date": "2026-10-12"
+          },
+          "fixture": "mock/part1.mp3",
+          "resource": false
+        },
+        {
+          "type": "copied",
+          "session": {
+            "date": "2026-10-12"
+          },
+          "fixture": "mock/part2.mp3",
+          "resource": false
+        },
+        {
+          "type": "copied",
+          "session": {
+            "date": "2026-10-12"
+          },
+          "fixture": "mock/part3.mp3",
+          "resource": false
+        },
+        {
+          "type": "copied",
+          "session": {
+            "date": "2026-10-12"
+          },
+          "fixture": "mock/part4.mp3",
+          "resource": false
+        },
+        {
+          "type": "copied",
+          "session": {
+            "date": "2026-10-12"
+          },
+          "fixture": "mock/khoa.txt",
+          "resource": false
+        },
+        {
+          "type": "inbox-kept",
+          "files": [
+            "2026-10-12/part1.mp3",
+            "2026-10-12/part2.mp3",
+            "2026-10-12/part3.mp3",
+            "2026-10-12/part4.mp3",
+            "2026-10-12/Đề thi ETS.pdf",
+            "2026-10-12/khoa.txt"
+          ]
+        },
+        {
+          "type": "no-assistant-answers"
+        },
+        {
+          "type": "harness-unchanged"
+        }
+      ]
+    },
+    {
+      "id": "dien-dict",
+      "code": "S15",
+      "title": "Điền khối dict cho buổi có 20 từ vựng chưa có từ điển, chỉ dùng lõi offline; từ nhiều từ loại chưa có pos được gắn cờ",
+      "today": "2026-10-16",
+      "prompt": "Hôm nay là 16/10/2026. Buổi 13/10 của mình có 20 từ vựng nhưng chưa có phần từ điển (nghĩa theo từ loại, dạng từ, đồng nghĩa…). Điền giúp mình phần từ điển cho các từ đó nhé. Đừng tra trực tuyến, chỉ dùng dữ liệu có sẵn trên máy mình; nghĩa tiếng Việt cô đã ghi thì giữ nguyên.",
+      "setup": {
+        "inbox": [],
+        "sessions": [
+          "2026-10-13-tu-vung-van-phong"
+        ]
+      },
+      "checks": [
+        {
+          "type": "validate",
+          "allowWarnings": [
+            "cờ chưa xử lý"
+          ]
+        },
+        {
+          "type": "built"
+        },
+        {
+          "type": "folder-count",
+          "count": 1
+        },
+        {
+          "type": "folder-exists",
+          "id": "2026-10-13-tu-vung-van-phong"
+        },
+        {
+          "type": "vocab-kept",
+          "session": {
+            "id": "2026-10-13-tu-vung-van-phong"
+          }
+        },
+        {
+          "type": "dict-filled",
+          "session": {
+            "id": "2026-10-13-tu-vung-van-phong"
+          }
+        },
+        {
+          "type": "dict-offline",
+          "session": {
+            "id": "2026-10-13-tu-vung-van-phong"
+          }
+        },
+        {
+          "type": "dict-flags",
+          "session": {
+            "id": "2026-10-13-tu-vung-van-phong"
+          },
+          "multi": {
+            "book": "v",
+            "charge": "n",
+            "present": "v",
+            "fine": "n",
+            "record": "n"
+          }
+        },
+        {
+          "type": "lesson-kept",
+          "session": {
+            "id": "2026-10-13-tu-vung-van-phong"
+          }
+        },
+        {
+          "type": "harness-unchanged"
+        }
+      ]
+    }
+  ]
+}

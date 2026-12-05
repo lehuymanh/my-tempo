@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kiến trúc Nhịp</title>
+<meta name="description" content="Nhịp gồm những gì, dùng công nghệ gì, các phần nối với nhau thế nào, AI agent đứng ở đâu, cách cài đặt và vận hành.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --paper: #f7f6f2;
+  --paper-2: #f0eee8;
+  --surface: #ffffff;
+  --ink: #1b1e21;
+  --ink-2: #464b52;
+  --muted: #464b52;
+  --soft: #60656d;
+  --rule: #e7e4dc;
+  --rule-strong: #d7d3c8;
+  --accent: #0f7a63;
+  --accent-text: #0d6a56;
+  --accent-tint: #eef7f3;
+  --link: #3b5ba5;
+  --lane: rgb(27 30 33 / 0.022);
+  --input-fill: rgb(96 101 109 / 0.07);
+  --store-fill: rgb(27 30 33 / 0.045);
+  --f-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --f-serif: "Newsreader", "Source Serif 4", Georgia, "Times New Roman", serif;
+  --f-mono: "Geist Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #131517;
+    --paper-2: #181a1c;
+    --surface: #1b1d1f;
+    --ink: #eceae4;
+    --ink-2: #c3c1ba;
+    --muted: #c3c1ba;
+    --soft: #9aa0a6;
+    --rule: #2c3034;
+    --rule-strong: #3a3f44;
+    --accent: #2cb08f;
+    --accent-text: #5fcbad;
+    --accent-tint: rgb(47 176 143 / 0.12);
+    --link: #8aa6e6;
+    --lane: rgb(236 234 228 / 0.025);
+    --input-fill: rgb(154 160 166 / 0.08);
+    --store-fill: rgb(236 234 228 / 0.05);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #131517;
+  --paper-2: #181a1c;
+  --surface: #1b1d1f;
+  --ink: #eceae4;
+  --ink-2: #c3c1ba;
+  --muted: #c3c1ba;
+  --soft: #9aa0a6;
+  --rule: #2c3034;
+  --rule-strong: #3a3f44;
+  --accent: #2cb08f;
+  --accent-text: #5fcbad;
+  --accent-tint: rgb(47 176 143 / 0.12);
+  --link: #8aa6e6;
+  --lane: rgb(236 234 228 / 0.025);
+  --input-fill: rgb(154 160 166 / 0.08);
+  --store-fill: rgb(236 234 228 / 0.05);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 16px/1.68 var(--f-sans);
+  padding-inline: 20px;
+}
+.wrap { max-width: 1000px; margin: 0 auto; padding-block: 56px 72px; }
+.prose { max-width: 68ch; }
+a { color: var(--accent-text); text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+code, .mono { font-family: var(--f-mono); font-size: 0.86em; }
+code { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 4px; padding: 0.05em 0.35em; white-space: nowrap; }
+
+.eyebrow {
+  margin: 0 0 18px;
+  font-size: 0.74rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--accent-text);
+}
+h1 {
+  margin: 0;
+  font-family: var(--f-serif); font-weight: 500;
+  font-size: clamp(2.1rem, 5.2vw, 3.3rem); line-height: 1.06; letter-spacing: -0.012em;
+  text-wrap: balance; max-width: 18ch;
+}
+.lede { margin: 22px 0 0; font-size: 1.14rem; line-height: 1.6; color: var(--ink-2); max-width: 60ch; }
+h2 {
+  margin: 72px 0 14px;
+  font-family: var(--f-serif); font-weight: 500; font-size: 1.85rem; line-height: 1.15; letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+h3 { margin: 28px 0 6px; font-size: 1rem; font-weight: 600; }
+p { margin: 0 0 14px; }
+ul, ol { margin: 0 0 14px; padding-left: 1.2em; }
+li { margin: 4px 0; }
+li::marker { color: var(--soft); }
+.small { font-size: 0.9rem; }
+.muted { color: var(--soft); }
+
+/* Tóm tắt một câu */
+.thesis {
+  margin: 40px 0 0; padding: 22px 0 0; border-top: 1px solid var(--rule-strong);
+  display: grid; grid-template-columns: 1.35fr 1fr 0.9fr; gap: 28px;
+}
+.thesis div { min-width: 0; }
+.thesis b { display: block; font-family: var(--f-serif); font-weight: 500; font-size: 2rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.thesis span { display: block; margin-top: 6px; font-size: 0.88rem; color: var(--soft); line-height: 1.45; }
+.thesis .def { font-size: 1rem; line-height: 1.55; color: var(--ink-2); }
+.thesis .def strong { color: var(--ink); font-weight: 600; }
+
+/* Sơ đồ */
+figure { margin: 28px 0 10px; }
+.fig-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+svg.dg { display: block; width: 100%; min-width: 680px; height: auto; }
+svg.dg.narrow { max-width: 760px; min-width: 560px; }
+figcaption { margin-top: 10px; font-size: 0.9rem; color: var(--soft); max-width: 68ch; }
+
+svg.dg text { font-family: var(--f-sans); }
+svg.dg .paper { fill: var(--paper); }
+svg.dg .mask { fill: var(--paper); }
+svg.dg .node { fill: var(--surface); stroke: var(--ink); stroke-width: 1; }
+svg.dg .input { fill: var(--input-fill); stroke: var(--soft); stroke-width: 1; }
+svg.dg .store { fill: var(--store-fill); stroke: var(--muted); stroke-width: 1; }
+svg.dg .focal { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 1.3; }
+svg.dg .layer { fill: var(--surface); stroke: var(--rule); stroke-width: 1; }
+svg.dg .stack { fill: none; stroke: var(--muted); stroke-width: 1; }
+svg.dg .focal-edge { fill: none; stroke: var(--accent); stroke-width: 1.3; }
+svg.dg .hub { fill: var(--ink); }
+svg.dg .lane-tint { fill: var(--lane); }
+svg.dg .chip { fill: var(--rule); }
+svg.dg .chip-accent { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 0.8; }
+svg.dg .rule { stroke: var(--rule-strong); stroke-width: 0.8; }
+
+svg.dg .t-name { fill: var(--ink); font-size: 12.5px; font-weight: 600; }
+svg.dg .t-layer { fill: var(--ink); font-size: 15px; font-weight: 600; }
+svg.dg .t-sub { fill: var(--muted); font-size: 10.5px; }
+svg.dg .t-tech { fill: var(--soft); font-family: var(--f-mono); font-size: 9.5px; }
+svg.dg .t-tag { fill: var(--soft); font-family: var(--f-mono); font-size: 10px; letter-spacing: 0.08em; }
+svg.dg .t-chip { fill: var(--ink); font-family: var(--f-mono); font-size: 9.5px; font-weight: 500; }
+svg.dg .t-eyebrow { fill: var(--soft); font-size: 9.5px; font-weight: 600; letter-spacing: 0.1em; }
+svg.dg .t-leg { fill: var(--muted); font-size: 11px; }
+svg.dg .t-hub { fill: var(--paper); font-size: 12.5px; font-weight: 600; }
+svg.dg .t-hub-sub { fill: var(--paper); font-family: var(--f-mono); font-size: 9.5px; opacity: 0.82; }
+svg.dg .lbl { fill: var(--soft); font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; }
+svg.dg .is-accent { fill: var(--accent-text); }
+
+svg.dg .c-muted { fill: none; stroke: var(--muted); stroke-width: 1; }
+svg.dg .c-accent { fill: none; stroke: var(--accent); stroke-width: 1.3; }
+svg.dg .c-link { fill: none; stroke: var(--link); stroke-width: 1; }
+svg.dg .c-dash { fill: none; stroke: var(--soft); stroke-width: 1; stroke-dasharray: 5 4; }
+svg.dg .ring { stroke-width: 1.2; }
+svg.dg .mk-muted { fill: var(--muted); }
+svg.dg .mk-accent { fill: var(--accent); }
+svg.dg .mk-link { fill: var(--link); }
+svg.dg .mk-soft { fill: var(--soft); }
+
+/* Bảng */
+.table-scroll { overflow-x: auto; margin: 18px 0 8px; border-top: 1px solid var(--rule-strong); }
+table { width: 100%; border-collapse: collapse; font-size: 0.93rem; line-height: 1.5; }
+.decisions { min-width: 760px; }
+th, td { text-align: left; vertical-align: top; padding: 12px 14px 12px 0; border-bottom: 1px solid var(--rule); }
+th { font-size: 0.74rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); padding-top: 14px; }
+td:first-child { font-weight: 600; width: 30%; }
+td.src { width: 28%; font-size: 0.88rem; color: var(--ink-2); }
+.results { min-width: 620px; }
+.results td:first-child { width: 8%; font-family: var(--f-mono); font-weight: 500; font-size: 0.85rem; }
+.results td:last-child { width: 12%; white-space: nowrap; }
+.pass { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: var(--accent-text); }
+.pass::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+
+/* Khối số liệu */
+.ledger { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0; margin: 18px 0; border-top: 1px solid var(--rule-strong); }
+.ledger div { padding: 16px 18px 16px 0; border-bottom: 1px solid var(--rule); }
+.ledger b { display: block; font-family: var(--f-serif); font-weight: 500; font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ledger span { display: block; margin-top: 4px; font-size: 0.86rem; color: var(--soft); line-height: 1.45; }
+
+.note { margin: 18px 0; padding: 14px 18px; border-left: 2px solid var(--accent); background: var(--accent-tint); max-width: 68ch; font-size: 0.95rem; }
+.refs { font-size: 0.92rem; line-height: 1.55; padding-left: 1.4em; }
+.refs li { margin: 8px 0; }
+footer { margin-top: 72px; padding-top: 16px; border-top: 1px solid var(--rule-strong); font-size: 0.82rem; color: var(--soft); }
+
+@media (max-width: 720px) {
+  .wrap { padding-block: 36px 56px; }
+  .thesis { grid-template-columns: 1fr; gap: 18px; }
+  h2 { margin-top: 56px; font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+svg.dg .zone { fill: var(--lane); stroke: var(--rule-strong); stroke-width: 1; stroke-dasharray: 4 4; }
+svg.dg .ext { fill: var(--store-fill); stroke: var(--soft); stroke-width: 1; }
+svg.dg .opt { stroke-dasharray: 4 3; }
+svg.dg .c-dash-link { stroke-dasharray: 5 4; }
+svg.dg .c-ret { stroke-dasharray: 5 4; }
+svg.dg .mk-open { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+svg.dg .lifeline { stroke: var(--rule-strong); stroke-width: 1; stroke-dasharray: 4 4; }
+svg.dg .frame { fill: var(--lane); stroke: var(--rule-strong); stroke-width: 1; }
+svg.dg .frame-tab { stroke: var(--rule-strong); stroke-width: 1; }
+svg.dg .t-guard { fill: var(--soft); font-family: var(--f-mono); font-size: 9px; }
+.worlds { min-width: 640px; }
+.worlds td:first-child { width: 22%; }
+.tech td:first-child { width: 20%; }
+.tech td:nth-child(2) { width: 38%; font-weight: 400; }
+.tech { min-width: 700px; }
+ol.flow { padding-left: 1.3em; }
+ol.flow li { margin: 6px 0; }
+.pill { display: inline-block; padding: 0 8px; border-radius: 999px; border: 1px solid var(--rule-strong); font-size: 0.78rem; font-weight: 600; color: var(--soft); vertical-align: 1px; }
+.pill.warn { color: var(--accent-text); border-color: var(--accent); }
+
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <p class="eyebrow">Nhịp · Sổ học TOEIC · Tài liệu cho người phát triển</p>
+    <h1>Nhịp hoạt động thế nào</h1>
+    <p class="lede">Đọc trang này trước khi phát triển tiếp: chương trình gồm những phần nào, dùng công nghệ gì, các phần nối với nhau ra sao, AI agent đứng ở đâu, và cách cài đặt, vận hành, mở rộng.</p>
+    <div class="thesis">
+      <p class="def"><strong>Nhịp</strong> là một trang web tĩnh chạy thẳng trong trình duyệt: không máy chủ, không tài khoản, không thư viện ngoài. Đi kèm là bộ công cụ Node để đóng gói nội dung lớp, và một harness để AI agent dùng bộ công cụ đó thêm bài học.</p>
+      <div><b>0</b><span>thư viện ngoài: không <code>npm install</code>, không bước build cho ứng dụng</span></div>
+      <div><b>116</b><span>test tự động trong <code>npm run check</code>, chạy khoảng 23 giây</span></div>
+    </div>
+  </header>
+
+  <section>
+    <h2>Bức tranh toàn cảnh</h2>
+    <p class="prose">Có hai nơi chứa dữ liệu, tách hẳn nhau: <strong>trình duyệt</strong> giữ dữ liệu học của bạn, <strong>thư mục dự án</strong> giữ nội dung lớp. Chỉ có một đường nối từ thư mục vào trình duyệt: tệp <code>data/content.js</code>, được ứng dụng nạp mỗi khi mở.</p>
+    <figure>
+      <div class="fig-scroll"><svg class="dg" viewBox="0 0 1000 560" role="img" aria-labelledby="k1-title k1-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="k1-title">Bức tranh toàn cảnh của Nhịp</title>
+  <desc id="k1-desc">Người học dùng ứng dụng trong trình duyệt, dữ liệu học lưu trong localStorage và IndexedDB mà agent không truy cập được; AI agent đọc hướng dẫn trong thư mục dự án và gọi công cụ Node để ghi nội dung lớp, công cụ đóng gói thành data/content.js, ứng dụng nạp gói này khi mở; Google Fonts là kết nối mạng tuỳ chọn.</desc>
+  <defs>
+    <marker id="k1-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-muted" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="k1-muted-s" markerWidth="8" markerHeight="6" refX="1" refY="3" orient="auto"><polygon class="mk-muted" points="8 0, 0 3, 8 6"/></marker>
+    <marker id="k1-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-accent" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="k1-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-link" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="k1-soft" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-soft" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="k1-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline class="mk-open" points="0 0, 8 3, 0 6"/></marker>
+  </defs>
+  <rect class="paper" width="1000" height="560"/><rect class="zone" x="256" y="64" width="468" height="128" rx="8"/>
+  <rect class="zone" x="205" y="324" width="771" height="148" rx="8"/><rect class="mask" x="262" y="67.5" width="228" height="16" rx="2"/><text class="lbl" x="268" y="78" text-anchor="start">TRÌNH DUYỆT · AGENT KHÔNG ĐỌC ĐƯỢC</text><rect class="mask" x="211" y="327.5" width="180" height="16" rx="2"/><text class="lbl" x="217" y="338" text-anchor="start">THƯ MỤC DỰ ÁN (TỆP TRÊN MÁY)</text><path class="c-muted" d="M 184 132 L 279 132" marker-end="url(#k1-muted)"/><rect class="mask" x="202" y="109.5" width="60" height="16" rx="2"/><text class="lbl" x="232" y="120" text-anchor="middle">SỬ DỤNG</text><path class="c-link c-dash-link" d="M 184 238 L 228 238 Q 236 238 236 230 L 236 156 Q 236 148 244 148 L 279 148" marker-end="url(#k1-link)"/><path class="c-muted" d="M 461 132 L 539 132" marker-start="url(#k1-muted-s)" marker-end="url(#k1-muted)"/><rect class="mask" x="466" y="109.5" width="68" height="16" rx="2"/><text class="lbl" x="500" y="120" text-anchor="middle">LƯU · ĐỌC</text><path class="c-accent" d="M 300 360 L 300 165" marker-end="url(#k1-accent)"/><rect class="mask" x="308" y="289.5" width="76" height="16" rx="2"/><text class="lbl" x="314" y="300" text-anchor="start">NẠP KHI MỞ</text><path class="c-muted" d="M 104 100 L 104 38 Q 104 30 112 30 L 870 30 Q 878 30 878 38 L 878 99" marker-end="url(#k1-muted)"/><rect class="mask" x="574" y="7.5" width="92" height="16" rx="2"/><text class="lbl" x="620" y="18" text-anchor="middle">NHẮN YÊU CẦU</text><path class="c-muted" d="M 918 164 L 918 359" marker-end="url(#k1-muted)"/><rect class="mask" x="926" y="239.5" width="36" height="16" rx="2"/><text class="lbl" x="932" y="250" text-anchor="start">ĐỌC</text><path class="c-muted" d="M 838 164 L 838 252 Q 838 260 830 260 L 688 260 Q 680 260 680 268 L 680 359" marker-end="url(#k1-muted)"/><rect class="mask" x="725" y="237.5" width="68" height="16" rx="2"/><text class="lbl" x="759" y="248" text-anchor="middle">GỌI LỆNH</text><path class="c-muted" d="M 605 392 L 566 392" marker-end="url(#k1-muted)"/><path class="c-muted" d="M 680 424 L 680 440 Q 680 448 672 448 L 344 448 Q 336 448 336 440 L 336 425" marker-end="url(#k1-muted)"/><rect class="mask" x="434" y="457.5" width="144" height="16" rx="2"/><text class="lbl" x="506" y="468" text-anchor="middle">KIỂM TRA RỒI ĐÓNG GÓI</text><rect class="mask" x="24" y="100" width="160" height="64" rx="6"/><rect class="input" x="24" y="100" width="160" height="64" rx="6"/><text class="t-name" x="104" y="130" text-anchor="middle">Người học</text><text class="t-sub" x="104" y="147" text-anchor="middle">bạn</text><rect class="mask" x="24" y="212" width="160" height="52" rx="6"/><rect class="ext opt" x="24" y="212" width="160" height="52" rx="6"/><text class="t-name" x="104" y="236" text-anchor="middle">Google Fonts</text><text class="t-sub" x="104" y="253" text-anchor="middle">phông chữ, tuỳ chọn</text><rect class="mask" x="280" y="100" width="180" height="64" rx="6"/><rect class="focal" x="280" y="100" width="180" height="64" rx="6"/><text class="t-name is-accent" x="370" y="130" text-anchor="middle">Ứng dụng Nhịp</text><text class="t-tech" x="370" y="147" text-anchor="middle">index.html · js/ · css/</text><rect class="mask" x="540" y="100" width="160" height="64" rx="6"/><rect class="store" x="540" y="100" width="160" height="64" rx="6"/><text class="t-name" x="620" y="130" text-anchor="middle">Dữ liệu học</text><text class="t-tech" x="620" y="147" text-anchor="middle">localStorage · IndexedDB</text><rect class="mask" x="780" y="100" width="196" height="64" rx="6"/><rect class="ext" x="780" y="100" width="196" height="64" rx="6"/><text class="t-name" x="878" y="130" text-anchor="middle">AI agent</text><text class="t-sub" x="878" y="147" text-anchor="middle">Claude Code · Codex · Cursor</text><rect class="mask" x="225" y="360" width="150" height="64" rx="6"/><rect class="store" x="225" y="360" width="150" height="64" rx="6"/><text class="t-name" x="300" y="390" text-anchor="middle">Gói nội dung</text><text class="t-tech" x="300" y="407" text-anchor="middle">data/content.js</text><rect class="mask" x="415" y="360" width="150" height="64" rx="6"/><rect class="store" x="415" y="360" width="150" height="64" rx="6"/><text class="t-name" x="490" y="390" text-anchor="middle">Nội dung lớp</text><text class="t-tech" x="490" y="407" text-anchor="middle">content/ · tai-lieu/</text><rect class="mask" x="605" y="360" width="150" height="64" rx="6"/><rect class="node" x="605" y="360" width="150" height="64" rx="6"/><text class="t-name" x="680" y="390" text-anchor="middle">Công cụ Node</text><text class="t-tech" x="680" y="407" text-anchor="middle">tools/content.mjs</text><rect class="mask" x="800" y="360" width="156" height="64" rx="6"/><rect class="node" x="800" y="360" width="156" height="64" rx="6"/><text class="t-name" x="878" y="390" text-anchor="middle">Hướng dẫn agent</text><text class="t-tech" x="878" y="407" text-anchor="middle">AGENTS.md · .claude/</text><line class="rule" x1="24" y1="516" x2="976" y2="516"/><text class="t-eyebrow" x="24" y="538">CHÚ THÍCH</text><g transform="translate(124,530)"><rect class="focal" x="0" y="-4" width="28" height="16" rx="3"/><text class="t-leg" x="38" y="8">nơi bạn dùng hằng ngày</text></g><g transform="translate(320,530)"><rect class="store" x="0" y="-4" width="28" height="16" rx="3"/><text class="t-leg" x="38" y="8">dữ liệu</text></g><g transform="translate(424,530)"><rect class="ext" x="0" y="-4" width="28" height="16" rx="3"/><text class="t-leg" x="38" y="8">bên ngoài</text></g><g transform="translate(544,530)"><path class="c-accent" d="M 0 4 L 26 4" marker-end="url(#k1-accent)"/><text class="t-leg" x="38" y="8">nội dung lớp vào ứng dụng</text></g><g transform="translate(756,530)"><path class="c-link c-dash-link" d="M 0 4 L 26 4" marker-end="url(#k1-link)"/><text class="t-leg" x="38" y="8">mạng, tuỳ chọn</text></g></svg></div>
+      <figcaption>AI agent chỉ làm việc với tệp trong thư mục dự án; nó không đọc và không ghi được dữ liệu trong trình duyệt. Ngoài Google Fonts (và giọng đọc phát âm của trình duyệt), ứng dụng không kết nối mạng.</figcaption>
+    </figure>
+    <div class="table-scroll">
+      <table class="worlds">
+        <thead><tr><th></th><th>Thư mục dự án</th><th>Trình duyệt</th></tr></thead>
+        <tbody>
+          <tr><td>Chứa</td><td>Bài học, từ vựng, bài tập, đáp án (<code>content/</code>); tệp gốc DOCX, PDF, âm thanh (<code>tai-lieu/</code>); mã và tài liệu</td><td>Ghi chú Cornell, tiến độ ôn thẻ, kết quả làm bài, sổ lỗi sai, tự đánh giá, cài đặt; tệp đính kèm tải lên trong ứng dụng</td></tr>
+          <tr><td>Ai ghi</td><td>Bạn hoặc AI agent, qua công cụ Node</td><td>Chỉ ứng dụng, khi bạn dùng</td></tr>
+          <tr><td>Lưu ở đâu</td><td>Tệp trên ổ đĩa</td><td>localStorage khoá <code>nhip-toeic:data</code> (một khối JSON); IndexedDB <code>nhip-toeic-files</code> (tệp đính kèm)</td></tr>
+          <tr><td>AI agent thấy được</td><td>Có</td><td>Không</td></tr>
+          <tr><td>Sao lưu</td><td>Chép cả thư mục</td><td>Cài đặt → Dữ liệu → Xuất sao lưu (tệp JSON)</td></tr>
+          <tr><td>Mất khi</td><td>Xoá thư mục</td><td>Xoá dữ liệu trình duyệt, đổi trình duyệt, hoặc mở theo cách khác (xem Những điểm cần biết)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Công nghệ và lý do chọn</h2>
+    <p class="prose">Ràng buộc gốc: nhấp đúp <code>index.html</code> là chạy, trên máy của một người học không lập trình, kể cả khi không có mạng. Mọi lựa chọn đi ra từ ràng buộc đó (xem <code>docs/ADR-001-kien-truc.md</code>).</p>
+    <div class="table-scroll">
+      <table class="tech">
+        <thead><tr><th>Phần</th><th>Công nghệ</th><th>Vì sao</th></tr></thead>
+        <tbody>
+          <tr><td>Giao diện</td><td>HTML, CSS thuần; màu và cỡ chữ trong <code>css/tokens.css</code>, có giao diện sáng và tối</td><td>Sửa là thấy ngay, không cần công cụ build</td></tr>
+          <tr><td>Mã ứng dụng</td><td>JavaScript thuần, 43 tệp script cổ điển gắn vào một biến chung <code>window.TA</code></td><td>Trình duyệt chặn ES modules khi mở bằng <code>file://</code>; script cổ điển thì chạy được</td></tr>
+          <tr><td>Lưu dữ liệu</td><td>localStorage (trạng thái), IndexedDB (tệp đính kèm)</td><td>Có sẵn trong mọi trình duyệt, chạy offline, không cần máy chủ</td></tr>
+          <tr><td>Biểu đồ, biểu tượng</td><td>SVG tự vẽ (<code>js/core/charts.js</code>, <code>icons.js</code>)</td><td>Nhẹ, không phụ thuộc thư viện</td></tr>
+          <tr><td>Ôn từ vựng</td><td>Thuật toán SM-2; cắm thêm thuật toán khác qua <code>TA.srs.register</code></td><td>Ôn giãn cách đã được kiểm chứng; nhật ký ôn được giữ để sau này chuyển sang FSRS</td></tr>
+          <tr><td>Công cụ nội dung</td><td>Node.js ≥ 18, chỉ dùng module có sẵn (fs, zlib, crypto…)</td><td>Không <code>npm install</code>; đọc DOCX bằng giải nén có sẵn của Node</td></tr>
+          <tr><td>Kiểm thử</td><td><code>node:test</code> và <code>node:vm</code> (nạp mã lõi, nghiệp vụ trong Node, không cần trình duyệt)</td><td>Nhanh, không phụ thuộc; chạy cùng build trong <code>npm run check</code></td></tr>
+          <tr><td>Phông chữ</td><td>Google Fonts: Be Vietnam Pro, Newsreader, JetBrains Mono</td><td>Đủ dấu tiếng Việt; không có mạng thì dùng phông của máy</td></tr>
+          <tr><td>AI agent</td><td>Claude Code (hướng dẫn, skill, hook, quyền); Codex, Cursor qua <code>AGENTS.md</code></td><td>Một tệp hướng dẫn dùng chung, công cụ tất định để agent khó làm sai</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Kiến trúc mã ứng dụng</h2>
+    <p class="prose"><code>index.html</code> nạp 43 script theo đúng thứ tự tầng. Tầng trên được dùng tầng dưới, tầng dưới không gọi tầng trên. Một test kiểm tra thứ tự này, nên thêm tệp mới phải đặt <code>&lt;script&gt;</code> đúng chỗ.</p>
+    <figure>
+      <div class="fig-scroll"><svg class="dg" viewBox="0 0 1000 464" role="img" aria-labelledby="k2-title k2-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="k2-title">Các tầng mã của ứng dụng</title>
+  <desc id="k2-desc">Năm tầng nạp theo thứ tự trong index.html: lõi, nghiệp vụ, nội dung lớp đã đóng gói, tính năng, rồi app.js; tầng trên dùng tầng dưới, không ngược lại; tính năng mới thường thêm ở tầng tính năng.</desc>
+  <defs>
+    <marker id="k2-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-muted" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="k2-muted-s" markerWidth="8" markerHeight="6" refX="1" refY="3" orient="auto"><polygon class="mk-muted" points="8 0, 0 3, 8 6"/></marker>
+    <marker id="k2-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-accent" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="k2-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-link" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="k2-soft" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-soft" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="k2-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline class="mk-open" points="0 0, 8 3, 0 6"/></marker>
+  </defs>
+  <rect class="paper" width="1000" height="464"/><text class="t-eyebrow" x="64" y="34" text-anchor="middle">NẠP SAU</text>
+  <path class="c-muted" d="M 64 353 L 64 47" marker-end="url(#k2-muted)"/>
+  <text class="t-eyebrow" x="64" y="374" text-anchor="middle">NẠP TRƯỚC</text><rect class="layer" x="120" y="20" width="840" height="72"/><rect class="focal" x="120" y="92" width="840" height="72"/><rect class="layer" x="120" y="164" width="840" height="72"/><rect class="layer" x="120" y="236" width="840" height="72"/><rect class="layer" x="120" y="308" width="840" height="72"/><rect class="stack" x="120" y="20" width="840" height="360" rx="6"/><text class="t-tag" x="140" y="51">L5</text>
+    <text class="t-layer" x="184" y="51">Khởi động (app.js)</text>
+    <text class="t-sub" x="184" y="71">Nạp dữ liệu, đồng bộ nội dung lớp, dựng khung điều hướng, chạy router</text>
+    <text class="t-tech" x="940" y="51" text-anchor="end">js/app.js</text>
+    <text class="t-sub" x="940" y="69" text-anchor="end">152 dòng</text><rect class="focal-edge" x="120.6" y="92.6" width="838.8" height="70.8"/><text class="t-tag is-accent" x="140" y="123">L4</text>
+    <text class="t-layer is-accent" x="184" y="123">Tính năng (features)</text>
+    <text class="t-sub" x="184" y="143">Trang, tab buổi học, khối trang chủ, lệnh Ctrl K; mỗi tệp tự đăng ký qua TA.registry</text>
+    <text class="t-tech" x="940" y="123" text-anchor="end">js/features/ · 20 tệp</text>
+    <text class="t-sub" x="940" y="141" text-anchor="end">3.343 dòng</text><text class="t-tag" x="140" y="195">L3</text>
+    <text class="t-layer" x="184" y="195">Nội dung lớp đã đóng gói</text>
+    <text class="t-sub" x="184" y="215">window.TA_CONTENT, do npm run build sinh ra; không sửa tay</text>
+    <text class="t-tech" x="940" y="195" text-anchor="end">data/content.js</text>
+    <text class="t-sub" x="940" y="213" text-anchor="end">tự sinh</text><text class="t-tag" x="140" y="267">L2</text>
+    <text class="t-layer" x="184" y="267">Nghiệp vụ (domain)</text>
+    <text class="t-sub" x="184" y="287">TOEIC, ôn SM-2, buổi học, từ, bài tập, thống kê, sao lưu, đồng bộ nội dung</text>
+    <text class="t-tech" x="940" y="267" text-anchor="end">js/domain/ · 10 tệp</text>
+    <text class="t-sub" x="940" y="285" text-anchor="end">1.847 dòng</text><text class="t-tag" x="140" y="339">L1</text>
+    <text class="t-layer" x="184" y="339">Lõi (core)</text>
+    <text class="t-sub" x="184" y="359">Kho dữ liệu, lưu trữ, router, registry, html an toàn, markdown, giao diện chung</text>
+    <text class="t-tech" x="940" y="339" text-anchor="end">js/core/ · 12 tệp</text>
+    <text class="t-sub" x="940" y="357" text-anchor="end">1.592 dòng</text><line class="rule" x1="24" y1="420" x2="976" y2="420"/><text class="t-eyebrow" x="24" y="442">CHÚ THÍCH</text><g transform="translate(124,434)"><rect class="focal" x="0" y="-4" width="28" height="16" rx="3"/><text class="t-leg" x="38" y="8">nơi thường thêm tính năng mới</text></g><g transform="translate(364,434)"><path class="c-muted" d="M 0 4 L 26 4" marker-end="url(#k2-muted)"/><text class="t-leg" x="38" y="8">thứ tự nạp: tầng trên dùng tầng dưới, không ngược lại</text></g></svg></div>
+      <figcaption>Tính năng không sửa lõi: mỗi tệp trong <code>js/features/</code> tự đăng ký vào <code>TA.registry</code> khi được nạp, <code>app.js</code> chạy cuối cùng và dựng mọi thứ từ danh sách đã đăng ký.</figcaption>
+    </figure>
+    <div class="prose">
+      <h3>Những gì đang được đăng ký</h3>
+      <ul>
+        <li><strong>12 trang</strong>: Trang chủ, Lịch học, Ôn tập, Từ vựng (4 trang này có trên thanh tab di động), Bài tập, Lỗi sai, Tiến độ; cùng Buổi học (<code>/session/:id</code>), Làm bài (<code>/quiz/:id</code>), Phương pháp, Cài đặt và trang 404.</li>
+        <li><strong>5 tab trong một buổi học</strong>: Bài học, Ghi chú, Từ vựng, Bài tập, Tự đánh giá.</li>
+        <li><strong>6 khối trên trang chủ</strong> và <strong>10 lệnh</strong> trong bảng tìm nhanh Ctrl K.</li>
+      </ul>
+      <h3>Bốn điểm mở rộng</h3>
+      <ul>
+        <li><code>TA.registry.page({ id, path, title, nav?, render, mount?, focus? })</code>: thêm một trang. <code>focus</code> trả về <code>true</code> thì ẩn điều hướng (chế độ tập trung).</li>
+        <li><code>TA.registry.sessionSection({ id, label, icon, order, count?, render, mount? })</code>: thêm một tab trong trang buổi học.</li>
+        <li><code>TA.registry.widget({ id, order, span, render, mount? })</code>: thêm một khối trên trang chủ.</li>
+        <li><code>TA.registry.command({ id, label, icon, group, run })</code>: thêm một lệnh vào Ctrl K. Ngoài ra <code>TA.srs.register(id, { label, schedule })</code> thêm thuật toán ôn.</li>
+      </ul>
+      <h3>Ba quy ước giữ ứng dụng an toàn</h3>
+      <ul>
+        <li><strong>Giao diện</strong> viết bằng <code>html`…`</code>: mọi giá trị chèn vào đều được escape; <code>raw()</code> chỉ dùng cho chuỗi do mã tạo (biểu tượng, SVG).</li>
+        <li><strong>Dữ liệu</strong> chỉ đổi qua <code>TA.store.update(fn)</code>. Mỗi lần đổi, router vẽ lại cả trang; ô gõ tự lưu dùng <code>{ quiet: true }</code> để không bị ngắt khi đang gõ.</li>
+        <li><strong>Ngày</strong> luôn là chuỗi <code>YYYY-MM-DD</code> theo giờ máy (<code>TA.util.todayISO</code>), không dùng <code>toISOString()</code> (giờ UTC, lệch 7 tiếng ở Việt Nam).</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Cơ chế hoạt động</h2>
+    <h3 class="prose">Khi bạn mở ứng dụng</h3>
+    <figure>
+      <div class="fig-scroll"><svg class="dg" viewBox="0 0 1000 644" role="img" aria-labelledby="k3-title k3-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="k3-title">Trình tự khi mở ứng dụng</title>
+  <desc id="k3-desc">Trình duyệt nạp các script, app.js mở kho dữ liệu đọc từ localStorage và nâng cấp dữ liệu, đồng bộ nội dung lớp khi gói nội dung đổi, rồi router vẽ trang; kho dữ liệu ghi lại localStorage sau 350 ms.</desc>
+  <defs>
+    <marker id="k3-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-muted" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="k3-muted-s" markerWidth="8" markerHeight="6" refX="1" refY="3" orient="auto"><polygon class="mk-muted" points="8 0, 0 3, 8 6"/></marker>
+    <marker id="k3-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-accent" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="k3-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-link" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="k3-soft" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-soft" points="0 0, 8 3, 0 6"/></marker>
+    <marker id="k3-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline class="mk-open" points="0 0, 8 3, 0 6"/></marker>
+  </defs>
+  <rect class="paper" width="1000" height="644"/><line class="lifeline" x1="110" y1="72" x2="110" y2="572"/><line class="lifeline" x1="300" y1="72" x2="300" y2="572"/><line class="lifeline" x1="490" y1="72" x2="490" y2="572"/><line class="lifeline" x1="680" y1="72" x2="680" y2="572"/><line class="lifeline" x1="870" y1="72" x2="870" y2="572"/><rect class="frame" x="284" y="352" width="222" height="72" rx="4"/>
+  <rect class="mask frame-tab" x="284" y="352" width="40" height="16" rx="2"/>
+  <text class="t-eyebrow" x="304" y="364" text-anchor="middle">OPT</text>
+  <text class="t-guard" x="332" y="364">[gói nội dung đổi]</text><path class="c-muted" d="M 114 104 L 140 104 Q 146 104 146 110 L 146 118 Q 146 124 140 124 L 115 124" marker-end="url(#k3-muted)"/><rect class="mask" x="154" y="107.5" width="120" height="16" rx="2"/><text class="lbl" x="160" y="118" text-anchor="start">nạp script theo tầng</text><path class="c-muted" d="M 114 164 L 295 164" marker-end="url(#k3-muted)"/><rect class="mask" x="169" y="141.5" width="72" height="16" rx="2"/><text class="lbl" x="205" y="152" text-anchor="middle">store.init()</text><path class="c-muted" d="M 304 208 L 865 208" marker-end="url(#k3-muted)"/><rect class="mask" x="527" y="185.5" width="116" height="16" rx="2"/><text class="lbl" x="585" y="196" text-anchor="middle">đọc nhip-toeic:data</text><path class="c-muted c-ret" d="M 866 248 L 305 248" marker-end="url(#k3-muted)"/><rect class="mask" x="533" y="225.5" width="104" height="16" rx="2"/><text class="lbl" x="585" y="236" text-anchor="middle">trạng thái (JSON)</text><path class="c-muted" d="M 304 272 L 330 272 Q 336 272 336 278 L 336 286 Q 336 292 330 292 L 305 292" marker-end="url(#k3-muted)"/><rect class="mask" x="344" y="275.5" width="136" height="16" rx="2"/><text class="lbl" x="350" y="286" text-anchor="start">nâng schema, chuẩn hoá</text><path class="c-muted" d="M 114 336 L 485 336" marker-end="url(#k3-muted)"/><rect class="mask" x="244" y="313.5" width="112" height="16" rx="2"/><text class="lbl" x="300" y="324" text-anchor="middle">sync(TA_CONTENT)</text><path class="c-muted" d="M 486 404 L 305 404" marker-end="url(#k3-muted)"/><rect class="mask" x="319" y="381.5" width="152" height="16" rx="2"/><text class="lbl" x="395" y="392" text-anchor="middle">thêm, cập nhật buổi, từ, bài</text><path class="c-muted" d="M 114 460 L 675 460" marker-end="url(#k3-muted)"/><rect class="mask" x="351" y="437.5" width="88" height="16" rx="2"/><text class="lbl" x="395" y="448" text-anchor="middle">router.start()</text><path class="c-accent" d="M 684 484 L 710 484 Q 716 484 716 490 L 716 498 Q 716 504 710 504 L 685 504" marker-end="url(#k3-accent)"/><rect class="mask" x="724" y="487.5" width="100" height="16" rx="2"/><text class="lbl" x="730" y="498" text-anchor="start">vẽ trang hiện tại</text><path class="c-muted c-ret" d="M 304 548 L 865 548" marker-end="url(#k3-open)"/><rect class="mask" x="533" y="525.5" width="104" height="16" rx="2"/><text class="lbl" x="585" y="536" text-anchor="middle">ghi lại sau 350 ms</text><rect class="mask" x="30" y="20" width="160" height="52" rx="6"/><rect class="node" x="30" y="20" width="160" height="52" rx="6"/><text class="t-name" x="110" y="44" text-anchor="middle">Trình duyệt</text><text class="t-sub" x="110" y="61" text-anchor="middle">index.html, app.js</text><rect class="mask" x="220" y="20" width="160" height="52" rx="6"/><rect class="node" x="220" y="20" width="160" height="52" rx="6"/><text class="t-name" x="300" y="44" text-anchor="middle">Kho dữ liệu</text><text class="t-tech" x="300" y="61" text-anchor="middle">TA.store</text><rect class="mask" x="410" y="20" width="160" height="52" rx="6"/><rect class="node" x="410" y="20" width="160" height="52" rx="6"/><text class="t-name" x="490" y="44" text-anchor="middle">Đồng bộ nội dung</text><text class="t-tech" x="490" y="61" text-anchor="middle">TA.content</text><rect class="mask" x="600" y="20" width="160" height="52" rx="6"/><rect class="node" x="600" y="20" width="160" height="52" rx="6"/><text class="t-name" x="680" y="44" text-anchor="middle">Router và trang</text><text class="t-tech" x="680" y="61" text-anchor="middle">TA.router</text><rect class="mask" x="790" y="20" width="160" height="52" rx="6"/><rect class="store" x="790" y="20" width="160" height="52" rx="6"/><text class="t-name" x="870" y="44" text-anchor="middle">localStorage</text><text class="t-tech" x="870" y="61" text-anchor="middle">nhip-toeic:data</text><line class="rule" x1="24" y1="600" x2="976" y2="600"/><text class="t-eyebrow" x="24" y="622">CHÚ THÍCH</text><g transform="translate(124,614)"><path class="c-muted" d="M 0 4 L 26 4" marker-end="url(#k3-muted)"/><text class="t-leg" x="38" y="8">gọi</text></g><g transform="translate(208,614)"><path class="c-muted c-ret" d="M 0 4 L 26 4" marker-end="url(#k3-muted)"/><text class="t-leg" x="38" y="8">trả về</text></g><g transform="translate(312,614)"><path class="c-muted c-ret" d="M 0 4 L 26 4" marker-end="url(#k3-open)"/><text class="t-leg" x="38" y="8">chạy sau, không chờ</text></g><g transform="translate(492,614)"><path class="c-accent" d="M 0 4 L 26 4" marker-end="url(#k3-accent)"/><text class="t-leg" x="38" y="8">kết quả bạn thấy</text></g></svg></div>
+      <figcaption>Đồng bộ chỉ chạy khi mã băm của <code>data/content.js</code> khác lần trước. Sau đó thông báo "Nội dung lớp: …" hiện ra, kèm nút mở buổi học hoặc mở bài cần chấm lại.</figcaption>
+    </figure>
+    <div class="prose">
+      <h3>Lưu dữ liệu</h3>
+      <p>Toàn bộ dữ liệu học là một đối tượng trong bộ nhớ. Mỗi lần đổi, góc trên hiện "Đang lưu…", rồi sau 350 ms dữ liệu được ghi vào localStorage ("Đã lưu"). Khi bạn đóng hoặc ẩn tab, phần chưa ghi được ghi ngay. Mở hai tab cùng lúc thì tab ghi sau thắng: tab kia nhận lại toàn bộ dữ liệu vừa ghi. Cấu trúc dữ liệu có số phiên bản (<code>SCHEMA</code> = 2); dữ liệu cũ được nâng cấp tự động khi mở.</p>
+
+      <h3>Đồng bộ nội dung lớp</h3>
+      <ol class="flow">
+        <li>Ứng dụng so mã băm tổng của gói nội dung với lần đồng bộ trước; giống thì bỏ qua.</li>
+        <li>Mỗi buổi, từ, bài có khoá riêng: buổi theo tên thư mục, từ theo buổi và chữ (bỏ dấu), bài theo buổi và <code>id</code>. Mục đã có mà mã băm khác thì cập nhật, mục mới thì thêm.</li>
+        <li>Mỗi trường có một chủ. Nội dung lớp sở hữu tiêu đề, ngày, đề, đáp án, nghĩa của từ; người học sở hữu ghi chú, kết quả, tiến độ ôn, lời tự giải thích lỗi, và phần của người học không bao giờ bị ghi đè.</li>
+        <li>Mục bạn đã xoá trong ứng dụng được ghi nhớ (<code>contentIgnore</code>) nên không bị thêm lại; khôi phục được trong Cài đặt.</li>
+        <li>Buổi học đã có cùng ngày mà chưa gắn nội dung (vd. tạo từ lịch lớp) thì nội dung được gắn vào buổi đó, không tạo buổi mới.</li>
+      </ol>
+
+      <h3>Ôn thẻ</h3>
+      <p>Bốn mức: Quên, Khó, Được, Dễ. Thẻ nhớ tốt được hẹn 1 ngày, rồi 6 ngày, rồi nhân với hệ số dễ (bắt đầu 2,5, thấp nhất 1,3). Chọn "Quên" thì thẻ quay lại ngay trong lượt (học lại). Thẻ được hẹn từ 21 ngày trở lên tính là "Vững". Mỗi lượt ôn được ghi vào nhật ký (tối đa 5.000 dòng) và thống kê theo ngày.</p>
+
+      <h3>Làm bài và đáp án đến sau</h3>
+      <p>Câu có đáp án được chấm ngay khi bấm Kiểm tra; câu chưa có đáp án không tính điểm và không hiện lời giải. Câu sai vào Sổ lỗi sai (câu sai mà bạn đã rất chắc chắn thì được gắn cờ). Khi đáp án đến sau, ứng dụng báo bài đó "Có đáp án mới"; bấm <em>Chấm lại theo đáp án mới</em> thì lần làm gần nhất được chấm lại và sổ lỗi sai được cập nhật.</p>
+    </div>
+  </section>
+
+  <section class="prose">
+    <h2>AI agent xung quanh</h2>
+    <p>Agent là một chương trình AI chạy trên máy bạn (Claude Code, Codex, Cursor…), đọc và sửa tệp trong thư mục dự án theo yêu cầu. Ở Nhịp, agent có hai việc:</p>
+    <ul>
+      <li><strong>Thêm nội dung lớp</strong> (việc thường ngày): đọc tài liệu bạn gửi, tạo buổi học, chép tệp gốc, điền đáp án, kiểm tra, báo cáo. Trong Claude Code gõ <code>/them-bai-hoc</code> hoặc nói tự nhiên.</li>
+      <li><strong>Sửa, mở rộng ứng dụng</strong> (khi phát triển): theo quy tắc trong <code>docs/agent/sua-ma.md</code>.</li>
+    </ul>
+    <h3>Agent đọc những gì</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Tệp</th><th>Ai đọc</th><th>Vai trò</th></tr></thead>
+        <tbody>
+          <tr><td><code>AGENTS.md</code></td><td>Mọi agent</td><td>Bản đồ ngắn: dự án, lệnh, thư mục, ranh giới, điều kiện hoàn thành</td></tr>
+          <tr><td><code>CLAUDE.md</code></td><td>Claude Code</td><td>Nhập <code>AGENTS.md</code> và thêm vài dòng riêng (hook, quyền, dùng Git Bash)</td></tr>
+          <tr><td><code>docs/agent/*.md</code></td><td>Mọi agent, khi cần</td><td>Quy trình thêm bài học, quy tắc đồng bộ, quy tắc sửa mã</td></tr>
+          <tr><td><code>.claude/skills/them-bai-hoc/</code></td><td>Claude Code</td><td>Lệnh <code>/them-bai-hoc</code>: nạp sẵn trạng thái hiện tại và danh sách kiểm tra</td></tr>
+          <tr><td><code>.claude/settings.json</code></td><td>Claude Code</td><td>Hook build sau mỗi lần sửa <code>content/</code>; lệnh được chạy không cần hỏi; hỏi trước khi đọc tệp ngoài dự án; cấm sửa tay <code>data/content.js</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Agent <strong>không</strong> đọc được dữ liệu trong trình duyệt, không tự xoá tệp của bạn, không tự đặt đáp án thay giáo viên. Codex và Cursor không có hook: sau khi sửa, agent phải tự chạy <code>npm run check</code>. Cách harness được thiết kế và kiểm chứng nằm trong trang <em>Harness của Nhịp</em> (<code>docs/harness.html</code>).</p>
+  </section>
+
+  <section class="prose">
+    <h2>Cài đặt</h2>
+    <h3>Người học</h3>
+    <ol class="flow">
+      <li>Chép cả thư mục dự án về máy. Không có bộ cài.</li>
+      <li>Nhấp đúp <code>index.html</code>, nên dùng Chrome hoặc Edge. Trang chủ có nút <em>Xem thử với dữ liệu mẫu</em>.</li>
+      <li>Vào Cài đặt: điểm mục tiêu, ngày thi, ngày học trong tuần → <em>Tạo lịch buổi học</em>.</li>
+      <li>Xuất một bản sao lưu đầu tiên. Hướng dẫn đầy đủ: <code>huong-dan.html</code>.</li>
+    </ol>
+    <h3>Nhờ AI thêm bài học</h3>
+    <ol class="flow">
+      <li>Cài Claude Code (ứng dụng desktop hoặc dòng lệnh) và mở thư mục dự án trong đó. Trên Windows, cài thêm Git for Windows để agent chạy lệnh bằng Git Bash (PowerShell 5.1 làm hỏng dấu tiếng Việt khi in ra).</li>
+      <li>Cài Node.js 18 trở lên (công cụ nội dung cần Node). Kiểm tra: <code>node tools/content.mjs help</code>.</li>
+      <li>Thả tài liệu vào <code>content/_inbox/</code>, gõ <code>/them-bai-hoc</code> kèm ngày buổi học. Xong thì tải lại (F5) ứng dụng.</li>
+    </ol>
+    <h3>Người phát triển</h3>
+    <ol class="flow">
+      <li>Node.js ≥ 18. Không chạy <code>npm install</code>: dự án không có thư viện nào.</li>
+      <li><code>npm run check</code>: build nội dung rồi chạy 116 test; dòng cuối là tóm tắt.</li>
+      <li>Xem thử có máy chủ: <code>node tools/serve.mjs</code> rồi mở <code>http://localhost:5173</code> (tắt cache, để thấy ngay thay đổi). Trong Claude Code dùng cấu hình <code>nhip-dev</code> (cổng 5174).</li>
+      <li>Đọc <code>docs/agent/sua-ma.md</code> trước khi sửa mã; đổi cấu trúc dữ liệu thì tăng <code>SCHEMA</code>, thêm migration và test.</li>
+    </ol>
+  </section>
+
+  <section class="prose">
+    <h2>Vận hành</h2>
+    <ul>
+      <li><strong>Mỗi ngày:</strong> mở ứng dụng, ôn thẻ đến hạn, ghi chú, làm bài.</li>
+      <li><strong>Mỗi buổi học:</strong> gửi tài liệu cho agent; agent chạy <code>npm run check</code> và báo cáo; bạn tải lại ứng dụng.</li>
+      <li><strong>Mỗi tuần:</strong> Cài đặt → Dữ liệu → Xuất sao lưu (tick "Kèm tệp đính kèm" nếu có tải tệp lên ứng dụng). Trang chủ nhắc khi quá 7 ngày.</li>
+      <li><strong>Khi đổi harness</strong> (<code>AGENTS.md</code>, <code>docs/agent/</code>, skill, <code>tools/</code>): chạy <code>npm run check</code>, và nên cho một agent mới làm lại kịch bản S1, S4 (xem <code>tools/evals/README.md</code>).</li>
+      <li><strong>Chuyển máy:</strong> xuất sao lưu ở máy cũ, chép cả thư mục, mở <code>index.html</code> ở máy mới, Cài đặt → Khôi phục từ tệp.</li>
+    </ul>
+  </section>
+
+  <section class="prose">
+    <h2>Những điểm cần biết trước khi phát triển tiếp</h2>
+    <ul>
+      <li><span class="pill warn">quan trọng</span> <strong>Chưa có quản lý phiên bản.</strong> Thư mục chưa phải kho git, nên không có lịch sử, không quay lại được bản cũ. Nên khởi tạo git cục bộ trước khi sửa tiếp. Nếu đưa lên mạng thì dùng kho riêng tư: <code>content/</code> và <code>tai-lieu/</code> là tài liệu lớp, không được công khai.</li>
+      <li><span class="pill warn">quan trọng</span> <strong>Mỗi cách mở là một kho dữ liệu riêng.</strong> Mở bằng nhấp đúp (<code>file://</code>), qua <code>http://localhost:5173</code>, qua cổng 5174 hay qua <code>127.0.0.1</code> là bốn kho khác nhau, không thấy dữ liệu của nhau. Dữ liệu thật nên ở đúng một cách mở; khi thử nghiệm qua máy chủ thì coi đó là kho thử. Ngược lại, <strong>mọi</strong> tệp HTML mở bằng nhấp đúp trong cùng trình duyệt dùng chung một kho <code>file://</code> (đã thử trên Edge, Chrome 153): trang HTML lạ mở từ máy có thể đọc hoặc ghi đè <code>nhip-toeic:data</code>, và chung hạn mức khoảng 5 triệu ký tự.</li>
+      <li><strong>Build là tất cả hoặc không:</strong> một buổi học có lỗi thì <code>data/content.js</code> không được ghi, ứng dụng vẫn hiện nội dung cũ.</li>
+      <li><strong>Khoá đồng bộ cố định:</strong> đổi tên thư mục buổi, <code>id</code> bài hay <code>id</code> câu sẽ tạo mục mới trong ứng dụng; sửa ngày thì chỉ sửa <code>date</code>.</li>
+      <li><strong>Test chỉ nạp mã lõi và nghiệp vụ</strong> trong Node. Thay đổi giao diện phải xem trong trình duyệt (qua <code>node tools/serve.mjs</code>).</li>
+      <li><strong>Vẽ lại cả trang</strong> sau mỗi lần đổi dữ liệu (không so khác biệt). Đủ nhanh ở quy mô này, nhưng ô nhập tự lưu luôn phải dùng <code>quiet</code>.</li>
+      <li><strong>Màu chế độ tối nằm ở hai khối</strong> trong <code>tokens.css</code> (theo hệ thống và theo lựa chọn): đổi một màu thì sửa cả hai.</li>
+    </ul>
+    <h3>Đã sửa sau khi rà soát</h3>
+    <ul>
+      <li>Thông báo "dữ liệu hỏng" nay hiện ra (kèm tên khoá đã cất bản hỏng và nút mở Cài đặt): kho dữ liệu ghi nhớ trạng thái, <code>app.js</code> hỏi qua <code>TA.store.corrupted()</code> sau khi khởi tạo.</li>
+      <li>Liên kết gõ tay trong tab Bài học đi qua <code>TA.util.normalizeLink</code> khi lưu (tự thêm <code>https://</code>, từ chối <code>javascript:</code> và đường dẫn <code>C:…</code>) và <code>TA.util.safeUrl</code> khi hiển thị.</li>
+      <li>Cài đặt hiện riêng dung lượng dữ liệu học (localStorage) và tệp đính kèm (IndexedDB), hạn mức của trình duyệt, và trạng thái lưu lâu dài kèm nút xin.</li>
+      <li>Có dữ liệu tự nhập thì ứng dụng xin trình duyệt giữ dữ liệu lâu dài (<code>navigator.storage.persist()</code>) lúc khởi động.</li>
+    </ul>
+    <h3>Việc nhỏ còn lại</h3>
+    <ul>
+      <li>Sao lưu mặc định không kèm tệp đính kèm; nên nhắc rõ hơn khi có tệp.</li>
+      <li>Trường <code>suspended</code> (tạm ẩn thẻ) đã được bộ ôn đọc nhưng chưa có nút nào đặt nó.</li>
+    </ul>
+  </section>
+
+  <footer>Nhịp · Sổ học TOEIC · 24/09/2026 · Số liệu đo trên mã hiện tại: 43 tệp JS (6.934 dòng), 4 tệp CSS (2.086 dòng), công cụ Node khoảng 6.100 dòng kể cả test. Sơ đồ vẽ bằng SVG theo hệ thiết kế của ứng dụng.</footer>
+</main>
+
+</body>
+</html>

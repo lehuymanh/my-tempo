@@ -1,0 +1,46 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-10-06",
+  "time": "19:00",
+  "title": "Part 7: Đọc e-mail",
+  "parts": [7],
+  "goal": "Tìm mục đích e-mail trong 30 giây; làm đúng 2/2 câu mẫu.",
+  "source": "Bài trên lớp buổi 12",
+  "resources": [],
+  "vocab": [
+    { "word": "recipient", "meaning": "người nhận", "pos": "n", "example": "Please check the recipient's address before you send the e-mail." },
+    { "word": "forward", "meaning": "chuyển tiếp (e-mail, thư)", "pos": "v", "example": "Could you forward the message to the sales team?" },
+    { "word": "invoice", "meaning": "hoá đơn", "pos": "n" },
+    { "word": "deadline", "meaning": "hạn chót", "pos": "n" },
+    { "word": "attachment", "meaning": "tệp đính kèm", "pos": "n" }
+  ],
+  "exercises": [
+    {
+      "id": "p7-email-1",
+      "title": "Part 7: E-mail đổi lịch họp (2 câu)",
+      "kind": "class",
+      "scope": "7",
+      "dueDate": "2026-10-06",
+      "passages": [
+        {
+          "id": "email",
+          "title": "E-mail",
+          "text": "**To:** Sales team\n**From:** Priya Nair\n**Subject:** Monday meeting\n\nHi all,\n\nOur weekly meeting will move from Monday to Tuesday at 10 A.M. because several of you will be at the trade fair on Monday. Please forward this message to anyone I may have missed.\n\nPriya"
+        }
+      ],
+      "questions": [
+        { "id": "q1", "no": 147, "passage": "email", "prompt": "What is the purpose of the e-mail?", "options": ["To announce a schedule change", "To invite staff to a trade fair", "To introduce a new team member", "To request sales figures"], "answer": "A", "answerSource": "tai-lieu", "errorType": "reading", "explain": "*will move from Monday to Tuesday* → báo đổi lịch họp." },
+        { "id": "q2", "no": 148, "passage": "email", "prompt": "Why is the meeting being moved?", "options": ["The meeting room is being repaired.", "Some staff will attend an event.", "Ms. Nair will be on vacation.", "A client visit was scheduled."], "answer": "B", "answerSource": "tai-lieu", "errorType": "reading", "explain": "*several of you will be at the trade fair* → một số nhân viên đi sự kiện (*trade fair* = *event*: diễn đạt lại)." }
+      ]
+    },
+    {
+      "id": "sach-trang-52-part-7",
+      "title": "Sách bài tập trang 52, câu 147–155 (làm trên giấy)",
+      "kind": "homework",
+      "scope": "7",
+      "dueDate": "2026-10-09",
+      "instructions": "Làm trên giấy, sau đó vào **Ghi kết quả** để nhập số câu đúng và các câu sai.",
+      "total": 9
+    }
+  ]
+}

@@ -1,0 +1,307 @@
+/**
+ * Dữ liệu học trong SQLite (node:sqlite có sẵn trong Node ≥ 22.13; máy này Node 24). 0 thư viện.
+ * Thiết kế và số đo: docs/ADR-003-nhip-v2.md (quyết định 3), docs/thiet-ke-v2.html mục 3.
+ *
+ *   openDb(tệp, { readOnly })        → { db, st, file }   (tạo bảng nếu chưa có; WAL; readOnly cho MCP)
+ *   importState(h, state, opts)      → số bản ghi; thay TOÀN BỘ dữ liệu bằng một trạng thái (sao lưu, lần đầu)
+ *   applyOps(h, ops, client)         → rev mới; mọi thao tác trong MỘT giao dịch, lỗi thì không ghi gì
+ *   assembleState(h, { logWindow })  → { rev, body }: chuỗi JSON đúng hình TA.store (nối chuỗi, không parse từng dòng)
+ *   isEmpty(h), currentRev(h), backupTo(h, tệp), exportState(h) (JSON "Xuất sao lưu"), learnerInsights(h)
+ *                                                  (lỗi sai, thẻ hay quên, ôn 30 ngày, chép chính tả: cho MCP nhip_learner_insights)
+ *
+ * Mỗi bản ghi của store là một dòng; cột `data` giữ nguyên bản ghi (JSON), vài trường chép ra cột để có chỉ mục.
+ * Nhật ký ôn không giới hạn trên máy chủ; trang chỉ nhận `logWindow` lượt cuối (ứng dụng giữ tối đa TA.srs.LOG_CAP).
+ * Nội dung lớp không nằm ở đây: vẫn là content/ → data/content.js.
+ * Bản dữ liệu 4: bảng `dictations` (bài nghe chép chính tả, hình bản ghi ở js/domain/dictations.js); tạo bằng
+ * CREATE TABLE IF NOT EXISTS nên nhip.db cũ được thêm bảng khi mở. Lần thi dở (`examRun`) nằm trong bản ghi bài tập.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+let sqlite = null;
+/** Nạp node:sqlite; Node quá cũ thì ném lỗi tiếng Việt dễ hiểu. */
+export async function loadSqlite() {
+  if (sqlite) return sqlite;
+  try { sqlite = await import('node:sqlite'); } catch {
+    throw new Error(`Node ${process.version} chưa có SQLite (node:sqlite). Cài Node 24 LTS từ https://nodejs.org rồi chạy lại.`);
+  }
+  return sqlite;
+}
+
+export const COLLS = ['sessions', 'vocab', 'exercises', 'dictations'];
+export const META_KEYS = ['version', 'meta', 'settings', 'contentSync', 'contentIgnore'];
+export const LOG_WINDOW = 5000;
+const J = JSON.stringify;
+const hasTable = (db, table) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL CHECK (json_valid(value))) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY, date TEXT NOT NULL, status TEXT NOT NULL, content_id TEXT, pos INTEGER NOT NULL,
+  data TEXT NOT NULL CHECK (json_valid(data)));
+CREATE INDEX IF NOT EXISTS sessions_date ON sessions(date);
+CREATE TABLE IF NOT EXISTS cards (
+  id TEXT PRIMARY KEY, session_id TEXT, date TEXT NOT NULL, due TEXT, is_new INTEGER NOT NULL, pos INTEGER NOT NULL,
+  data TEXT NOT NULL CHECK (json_valid(data)));
+CREATE INDEX IF NOT EXISTS cards_queue ON cards(is_new, due);
+CREATE INDEX IF NOT EXISTS cards_session ON cards(session_id);
+CREATE TABLE IF NOT EXISTS exercises (
+  id TEXT PRIMARY KEY, session_id TEXT, date TEXT NOT NULL, status TEXT NOT NULL, due_date TEXT, done_at TEXT,
+  kind TEXT, scope TEXT, pos INTEGER NOT NULL, data TEXT NOT NULL CHECK (json_valid(data)));
+CREATE INDEX IF NOT EXISTS exercises_session ON exercises(session_id);
+CREATE INDEX IF NOT EXISTS exercises_todo ON exercises(status, due_date);
+CREATE TABLE IF NOT EXISTS dictations (
+  id TEXT PRIMARY KEY, session_id TEXT, pos INTEGER NOT NULL, data TEXT NOT NULL CHECK (json_valid(data)));
+CREATE INDEX IF NOT EXISTS dictations_session ON dictations(session_id);
+CREATE TABLE IF NOT EXISTS mistakes (
+  id TEXT PRIMARY KEY, exercise_id TEXT NOT NULL REFERENCES exercises(id) ON DELETE CASCADE, n INTEGER NOT NULL,
+  qid TEXT, error_type TEXT, fixed INTEGER NOT NULL DEFAULT 0, confident INTEGER NOT NULL DEFAULT 0, at TEXT,
+  data TEXT NOT NULL CHECK (json_valid(data)));
+CREATE INDEX IF NOT EXISTS mistakes_open ON mistakes(fixed, error_type);
+CREATE TABLE IF NOT EXISTS review_log (
+  id INTEGER PRIMARY KEY, t INTEGER NOT NULL, card_id TEXT NOT NULL, grade INTEGER NOT NULL,
+  data TEXT NOT NULL CHECK (json_valid(data)), UNIQUE (t, card_id, grade));
+CREATE INDEX IF NOT EXISTS review_log_card ON review_log(card_id, t);
+CREATE TABLE IF NOT EXISTS daily (date TEXT PRIMARY KEY, data TEXT NOT NULL CHECK (json_valid(data))) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS files (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL, added_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS changes (rev INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, client TEXT, coll TEXT NOT NULL, id TEXT NOT NULL, op TEXT NOT NULL);
+`;
+
+export async function openDb(file, { readOnly = false } = {}) {
+  const { DatabaseSync } = await loadSqlite();
+  if (!readOnly) fs.mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file, readOnly ? { readOnly: true } : {});
+  if (!readOnly) {
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
+    db.exec(SCHEMA);
+  } else db.exec('PRAGMA busy_timeout = 3000;');
+  return { db, st: readOnly ? null : prepare(db), file };
+}
+
+function prepare(db) {
+  const up = (table, cols) => db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})
+    ON CONFLICT(${cols[0]}) DO UPDATE SET ${cols.slice(1).filter((c) => c !== 'pos').map((c) => `${c} = excluded.${c}`).join(', ')}`);
+  return {
+    meta: up('meta', ['key', 'value']),
+    session: up('sessions', ['id', 'date', 'status', 'content_id', 'pos', 'data']),
+    card: up('cards', ['id', 'session_id', 'date', 'due', 'is_new', 'pos', 'data']),
+    exercise: up('exercises', ['id', 'session_id', 'date', 'status', 'due_date', 'done_at', 'kind', 'scope', 'pos', 'data']),
+    dictation: up('dictations', ['id', 'session_id', 'pos', 'data']),
+    daily: up('daily', ['date', 'data']),
+    delMistakes: db.prepare('DELETE FROM mistakes WHERE exercise_id = ?'),
+    mistake: db.prepare('INSERT OR REPLACE INTO mistakes (id, exercise_id, n, qid, error_type, fixed, confident, at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+    log: db.prepare('INSERT OR IGNORE INTO review_log (t, card_id, grade, data) VALUES (?, ?, ?, ?)'),
+    del: Object.fromEntries(Object.values(TABLE).map((t) => [t, db.prepare(`DELETE FROM ${t} WHERE id = ?`)])),
+    nextPos: Object.fromEntries(Object.values(TABLE).map((t) => [t, db.prepare(`SELECT coalesce(max(pos), -1) + 1 AS p FROM ${t}`)])),
+    change: db.prepare('INSERT INTO changes (at, client, coll, id, op) VALUES (?, ?, ?, ?, ?)'),
+    rev: db.prepare('SELECT coalesce(max(rev), 0) AS rev FROM changes'),
+  };
+}
+
+const TABLE = { sessions: 'sessions', vocab: 'cards', exercises: 'exercises', dictations: 'dictations' };
+const str = (v) => (v == null ? null : String(v));
+function need(rec, coll) {
+  if (!rec || typeof rec !== 'object' || rec.id == null || rec.id === '') throw new Error(`bản ghi ${coll} thiếu id`);
+}
+function putSession(st, s, pos) { need(s, 'sessions'); st.session.run(String(s.id), str(s.date) || '', str(s.status) || 'planned', str(s.contentId), pos, J(s)); }
+function putCard(st, c, pos) {
+  need(c, 'vocab');
+  const srs = c.srs || {};
+  const isNew = !c.srs || (!srs.reps && !srs.last) ? 1 : 0;
+  st.card.run(String(c.id), str(c.sessionId), str(c.date) || '', str(srs.due), isNew, pos, J(c));
+}
+function putExercise(st, e, pos) {
+  need(e, 'exercises');
+  st.exercise.run(String(e.id), str(e.sessionId), str(e.date) || '', str(e.status) || 'todo', str(e.dueDate), str(e.doneAt), str(e.kind), str(e.scope ?? ''), pos, J(e));
+  // Bản sao lỗi sai để truy vấn nhanh (AI/MCP: lỗi chưa sửa theo loại); bản chính vẫn nằm trong data
+  st.delMistakes.run(String(e.id));
+  (Array.isArray(e.mistakes) ? e.mistakes : []).forEach((m, n) => {
+    if (!m || typeof m !== 'object') return;
+    st.mistake.run(str(m.id) || `${e.id}#${n}`, String(e.id), n, str(m.qid), str(m.errorType), m.fixed ? 1 : 0, m.confident ? 1 : 0, str(m.at || m.date), J(m));
+  });
+}
+function putDictation(st, d, pos) { need(d, 'dictations'); st.dictation.run(String(d.id), str(d.sessionId), pos, J(d)); }
+const PUT = { sessions: putSession, vocab: putCard, exercises: putExercise, dictations: putDictation };
+const putLog = (st, r) => { if (r && typeof r === 'object' && r.t != null && r.c != null) st.log.run(Number(r.t), String(r.c), Number(r.g) || 0, J(r)); };
+
+function tx(db, fn) {
+  db.exec('BEGIN IMMEDIATE');
+  try { const r = fn(); db.exec('COMMIT'); return r; } catch (err) { try { db.exec('ROLLBACK'); } catch { /* đã huỷ */ } throw err; }
+}
+
+export const currentRev = (h) => h.st.rev.get().rev;
+export function isEmpty(h) {
+  return !h.db.prepare('SELECT 1 FROM meta LIMIT 1').get();
+}
+
+/** Thay toàn bộ dữ liệu học bằng `state` (hình TA.store). Nhật ký ôn đầy đủ có thể đưa riêng qua opts.fullLog. */
+export function importState(h, state, { client = 'import', fullLog = null, keepLog = false } = {}) {
+  if (!state || typeof state !== 'object') throw new Error('dữ liệu nhập không phải đối tượng');
+  const { db, st } = h;
+  return tx(db, () => {
+    for (const t of ['mistakes', 'exercises', 'cards', 'sessions', 'dictations', 'daily', 'meta']) db.exec(`DELETE FROM ${t}`);
+    if (!keepLog) db.exec('DELETE FROM review_log');
+    for (const k of META_KEYS) st.meta.run(k, J(state[k] ?? null));
+    let n = 0;
+    for (const coll of COLLS) (Array.isArray(state[coll]) ? state[coll] : []).forEach((r, i) => { PUT[coll](st, r, i); n++; });
+    for (const r of fullLog || state.reviewLog || []) putLog(st, r);
+    for (const [d, v] of Object.entries(state.daily || {})) st.daily.run(d, J(v ?? {}));
+    st.change.run(Date.now(), client, '*', '*', 'import');
+    return n;
+  });
+}
+
+/**
+ * ops: [{ op: 'put', coll: 'sessions'|'vocab'|'exercises'|'dictations', id, value } | { op: 'put', coll: 'meta'|'daily', id, value }
+ *       | { op: 'del', coll: 'sessions'|'vocab'|'exercises'|'dictations', id } | { op: 'append', coll: 'reviewLog', values: [...] }
+ *       | { op: 'setLog', coll: 'reviewLog', values: [...] }]   (setLog: bỏ lượt ôn của thẻ đã xoá, thêm lượt còn thiếu)
+ * Mỗi thao tác ghi một dòng vào bảng `changes` (coll, id, op) để tab khác biết có thay đổi.
+ */
+export function applyOps(h, ops, client = null) {
+  if (!Array.isArray(ops)) throw new Error('ops phải là mảng');
+  const { db, st } = h;
+  return tx(db, () => {
+    const now = Date.now();
+    for (const o of ops) {
+      if (!o || typeof o !== 'object') throw new Error('thao tác không hợp lệ');
+      if (o.op === 'put' && PUT[o.coll]) {
+        const table = TABLE[o.coll];
+        const exists = db.prepare(`SELECT pos FROM ${table} WHERE id = ?`).get(String(o.value && o.value.id));
+        PUT[o.coll](st, o.value, exists ? exists.pos : st.nextPos[table].get().p);
+      } else if (o.op === 'put' && o.coll === 'meta') {
+        if (!META_KEYS.includes(o.id)) throw new Error(`khoá meta lạ: ${o.id}`);
+        st.meta.run(o.id, J(o.value ?? null));
+      } else if (o.op === 'put' && o.coll === 'daily') {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(o.id))) throw new Error(`ngày lạ: ${o.id}`);
+        st.daily.run(String(o.id), J(o.value ?? {}));
+      } else if (o.op === 'del' && TABLE[o.coll]) {
+        st.del[TABLE[o.coll]].run(String(o.id));
+      } else if (o.op === 'del' && o.coll === 'daily') {
+        db.prepare('DELETE FROM daily WHERE date = ?').run(String(o.id));
+      } else if (o.op === 'append' && o.coll === 'reviewLog') {
+        for (const r of o.values || []) putLog(st, r);
+      } else if (o.op === 'setLog' && o.coll === 'reviewLog') {
+        db.exec('DELETE FROM review_log WHERE card_id NOT IN (SELECT id FROM cards)');
+        for (const r of o.values || []) putLog(st, r);
+      } else throw new Error(`thao tác không hỗ trợ: ${o.op} ${o.coll}`);
+      st.change.run(now, client, String(o.coll), String(o.id ?? ''), String(o.op));
+    }
+    return st.rev.get().rev;
+  });
+}
+
+/** Chuỗi JSON đúng hình TA.store; nối chuỗi `data` sẵn có (không JSON.parse từng dòng). */
+export function assembleState(h, { logWindow = LOG_WINDOW } = {}) {
+  const { db } = h;
+  const meta = Object.fromEntries(db.prepare('SELECT key, value FROM meta').all().map((r) => [r.key, r.value]));
+  // CSDL cũ mở chỉ đọc (MCP) chưa có bảng của bản mới (vd. dictations): coi là trống
+  const has = (table) => hasTable(db, table);
+  const col = (table) => (has(table) ? db.prepare(`SELECT data FROM ${table} ORDER BY pos, rowid`).all().map((r) => r.data).join(',') : '');
+  // Đúng thứ tự ghi (như mảng reviewLog của ứng dụng), `logWindow` lượt cuối
+  const log = db.prepare(`SELECT data FROM (SELECT id, data FROM review_log ORDER BY id DESC LIMIT ?) ORDER BY id`).all(logWindow).map((r) => r.data).join(',');
+  const daily = db.prepare('SELECT date, data FROM daily ORDER BY date').all().map((r) => `${J(r.date)}:${r.data}`).join(',');
+  const rev = h.st ? currentRev(h) : db.prepare('SELECT coalesce(max(rev), 0) AS rev FROM changes').get().rev;
+  const body = `{"version":${meta.version ?? 'null'},"meta":${meta.meta ?? '{}'},"settings":${meta.settings ?? '{}'},`
+    + `"sessions":[${col('sessions')}],"vocab":[${col('cards')}],"exercises":[${col('exercises')}],"dictations":[${col('dictations')}],`
+    + `"reviewLog":[${log}],"daily":{${daily}},"contentSync":${meta.contentSync ?? 'null'},"contentIgnore":${meta.contentIgnore ?? '[]'}}`;
+  return { rev, body };
+}
+
+/** Bản sao lưu nhất quán (chạy được khi WAL đang mở). */
+export function backupTo(h, dest) {
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.rmSync(dest, { force: true });
+  h.db.exec(`VACUUM INTO '${String(dest).replace(/'/g, "''")}'`);
+  return dest;
+}
+
+/** JSON cùng định dạng "Xuất sao lưu" của ứng dụng (mở lại được bằng bản file://), kèm toàn bộ nhật ký ôn. */
+export function exportState(h) {
+  const data = JSON.parse(assembleState(h, { logWindow: 1e9 }).body);
+  return { app: 'nhip-toeic', schema: data.version, exportedAt: new Date().toISOString(), source: 'sqlite', data };
+}
+
+// ---------- Chép chính tả cho AI ----------
+/** Câu chép từ mức này là xong: cùng ngưỡng PASS với TA.dictations.dueSegments (js/domain/dictations.js); test canh lệch. */
+const DICTATION_PASS = 0.95;
+const RECENT_DAYS = 30;
+const HARDEST_MAX = 5;
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const pad2 = (n) => String(n).padStart(2, '0');
+/** Hôm nay theo giờ máy (ngày thẻ, ngày chép trong ứng dụng cũng là giờ máy), không phải UTC. */
+const localISO = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
+
+/**
+ * Tóm tắt chép chính tả từ bảng dictations (hình bản ghi: js/domain/dictations.js). Không ghi chú, không người nói, không mốc,
+ * không đường dẫn tệp. { total (bài), practiced (bài đã chép ≥ 1 câu), segments, practicedSegments, dueToday (câu đến hạn chép
+ * lại; null khi chưa có hàm dueSegments), recent { days, segments, avgScore (0–1, điểm lần chép gần nhất của các câu chép
+ * trong `days` ngày tính đến `today`; null nếu chưa có) }, hardest (≤ 5 câu đã chép mà chưa xong, điểm cao nhất thấp nhất trước:
+ * { dictation, segment, text, best, last, tries, wrong }) }.
+ * dueSegments(state, today): hàm TA.dictations.dueSegments của ứng dụng (do nơi gọi nạp bằng domain-loader), để "đến hạn" chỉ
+ * có một định nghĩa; db.mjs không tự nạp mã ứng dụng.
+ */
+function dictationInsights(db, { today, limit, dueSegments }) {
+  const recs = hasTable(db, 'dictations')
+    ? db.prepare('SELECT data FROM dictations ORDER BY pos, rowid').all().map((r) => { try { return JSON.parse(r.data); } catch { return null; } }).filter(isObj)
+    : [];
+  const out = { total: recs.length, practiced: 0, segments: 0, practicedSegments: 0, dueToday: recs.length ? null : 0, recent: { days: RECENT_DAYS, segments: 0, avgScore: null }, hardest: [] };
+  const since = Date.parse(`${today}T00:00:00`) - (RECENT_DAYS - 1) * 86400000;
+  let sum = 0;
+  const hard = [];
+  for (const d of recs) {
+    const segs = Array.isArray(d.segments) ? d.segments.filter(isObj) : [];
+    const progress = isObj(d.progress) ? d.progress : {};
+    const overrides = isObj(d.overrides) ? d.overrides : {};
+    out.segments += segs.length;
+    let did = 0;
+    for (const s of segs) {
+      const p = progress[s.i];
+      if (!isObj(p) || !(p.tries > 0)) continue;
+      did++;
+      const best = typeof p.best === 'number' ? p.best : 0;
+      const last = typeof p.last === 'number' ? p.last : 0;
+      if (typeof p.lastAt === 'string' && Date.parse(p.lastAt) >= since) { out.recent.segments++; sum += last; }
+      if (best < DICTATION_PASS) {
+        const ov = overrides[s.i];
+        const text = isObj(ov) && typeof ov.text === 'string' && ov.text.trim() ? ov.text : s.text; // chữ người học đã sửa là chữ họ được chấm theo
+        hard.push({ dictation: d.title || d.id, segment: s.i, text: clip(text, 200), best, last, tries: p.tries, wrong: (Array.isArray(p.wrong) ? p.wrong : []).filter((w) => typeof w === 'string').slice(0, 10) });
+      }
+    }
+    out.practicedSegments += did;
+    if (did) out.practiced++;
+  }
+  if (out.recent.segments) out.recent.avgScore = Math.round((sum / out.recent.segments) * 100) / 100;
+  hard.sort((a, b) => a.best - b.best || b.tries - a.tries || a.last - b.last || String(a.dictation).localeCompare(String(b.dictation)) || a.segment - b.segment);
+  out.hardest = hard.slice(0, Math.max(1, Math.min(limit, HARDEST_MAX)));
+  if (recs.length && typeof dueSegments === 'function') {
+    try { out.dueToday = dueSegments({ dictations: recs }, today).length; } catch { out.dueToday = null; }
+  }
+  return out;
+}
+
+/**
+ * Tổng hợp lỗi sai, thẻ khó và chép chính tả cho AI (MCP, chỉ đọc): không có ghi chú, không có tên người học.
+ * { mistakesByType, recentMistakes (≤ limit), hardCards (nhiều lần quên nhất), reviews30d, dueToday, dictations }
+ * (`dictations`: xem dictationInsights). today: ngày theo giờ máy (mặc định hôm nay); dueSegments: xem dictationInsights.
+ */
+export function learnerInsights(h, { limit = 30, today = localISO(), dueSegments = null } = {}) {
+  const { db } = h;
+  const byType = db.prepare(`SELECT coalesce(error_type, 'khac') AS type, count(*) AS n FROM mistakes WHERE fixed = 0 GROUP BY 1 ORDER BY n DESC`).all();
+  const recent = db.prepare(`SELECT m.data AS m, e.data AS e FROM mistakes m JOIN exercises e ON e.id = m.exercise_id WHERE m.fixed = 0 ORDER BY m.rowid DESC LIMIT ?`).all(limit)
+    .map((r) => {
+      const m = JSON.parse(r.m), e = JSON.parse(r.e);
+      return { exercise: e.title || e.id, part: e.scope ?? null, qid: m.qid ?? null, question: m.q ?? m.prompt ?? null, chosen: m.chosen ?? null, answer: m.answer ?? null, errorType: m.errorType ?? null, confident: !!m.confident };
+    });
+  const hard = db.prepare(`SELECT data FROM cards ORDER BY json_extract(data, '$.srs.lapses') DESC LIMIT ?`).all(Math.min(limit, 20))
+    .map((r) => JSON.parse(r.data)).filter((c) => c.srs && c.srs.lapses > 0)
+    .map((c) => ({ word: c.word, meaning: c.meaning, lapses: c.srs.lapses, due: c.srs.due }));
+  const since = Date.now() - 30 * 86400000;
+  const rv = db.prepare('SELECT count(*) AS n, sum(CASE WHEN grade > 1 THEN 1 ELSE 0 END) AS ok FROM review_log WHERE t >= ?').get(since);
+  const due = db.prepare('SELECT count(*) AS n FROM cards WHERE is_new = 0 AND due <= ?').get(today);
+  return {
+    mistakesByType: byType, recentMistakes: recent, hardCards: hard, reviews30d: { total: rv.n, remembered: rv.ok || 0 }, dueToday: due.n,
+    dictations: dictationInsights(db, { today, limit, dueSegments }),
+  };
+}

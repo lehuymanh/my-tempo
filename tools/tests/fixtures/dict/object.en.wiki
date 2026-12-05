@@ -1,0 +1,25 @@
+==English==
+===Etymology===
+From {{inh|en|enm|object}}, from {{der|en|la|objectum}}.
+
+===Pronunciation===
+* {{a|en|noun}}
+** {{IPA|en|/ˈɒb.d͡ʒɛkt/|a=RP}}
+** {{IPA|en|/ˈɑb.d͡ʒɛkt/|a=GA}}
+* {{a|en|verb}}
+** {{IPA|en|/əbˈd͡ʒɛkt/|a=RP,GA}}
+
+===Noun===
+{{en-noun}}
+
+# A [[thing]] that has physical existence.
+#: {{syn|en|thing|item}}
+# The [[goal]], end or purpose of something.
+#: {{ux|en|The '''object''' of the meeting is to agree a budget.}}
+
+===Verb===
+{{en-verb}}
+
+# {{lb|en|intransitive}} To disagree with something or someone; especially to [[state]] a disagreement.
+#: {{ux|en|Several staff members '''objected''' to the new policy.}}
+#: {{coi|en|object to something}}

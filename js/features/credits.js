@@ -1,0 +1,103 @@
+/**
+ * Trang "Nguồn và giấy phép" (#/nguon, đường dẫn giữ nguyên từ khi trang chỉ ghi công âm thanh và ảnh): ghi công bản ghi
+ * và ảnh từ nguồn mở (vocab.audioCredit, vocab.imageCredit) mà nội dung lớp đưa vào, và nguồn của từ điển (lõi offline
+ * data/tu-dien-loi.js, tra trực tuyến). Mở từ Cài đặt → Phát âm, Cài đặt → Từ điển, panel từ và bảng lệnh (Ctrl K).
+ */
+(function (TA) {
+  'use strict';
+
+  const { html } = TA.h;
+  const U = TA.util;
+  const V = TA.views;
+
+  // Nguồn của từ điển, cùng danh sách với data/tu-dien-loi.NOTICE.md (tools/dict-build.mjs) và tools/lib/dict-online.mjs
+  const DICT_CORE = [
+    { name: 'Open English WordNet 2024', url: 'https://en-word.net/', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', use: 'nghĩa tiếng Anh, ví dụ, họ từ, đồng nghĩa, trái nghĩa' },
+    { name: '2of12id, AGID (Alan Beale, Kevin Atkinson)', url: 'http://wordlist.aspell.net/', license: 'tự do, giữ thông báo bản quyền', use: 'dạng từ: số nhiều, quá khứ, phân từ, so sánh' },
+    { name: 'CMU Pronouncing Dictionary', url: 'https://github.com/cmusphinx/cmudict', license: 'BSD 2 điều khoản', use: 'phiên âm giọng Mỹ để kiểm chéo' },
+    { name: 'Britfone (Jose Llarena)', url: 'https://github.com/JoseLlarena/Britfone', license: 'MIT', use: 'phiên âm giọng Anh để kiểm chéo' },
+    { name: 'CEFR-J Wordlist 1.5 (Tono Laboratory, TUFS)', url: 'https://github.com/openlanguageprofiles/olp-en-cefrj', license: 'dùng tự do, ghi trích dẫn', use: 'mức CEFR A1–B2' },
+    { name: 'Octanove Vocabulary Profile C1/C2', url: 'https://github.com/openlanguageprofiles/olp-en-cefrj', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', use: 'mức CEFR C1–C2' },
+    { name: 'Google Books Ngram (danh sách 1-gram của orgtre)', url: 'https://github.com/orgtre/google-books-ngram-frequency', license: 'CC BY 3.0', licenseUrl: 'https://creativecommons.org/licenses/by/3.0/', use: 'hạng tần suất trong tiếng Anh viết' },
+    { name: 'TSL, NGSL, BSL, NAWL (Browne, Culligan, Phillips)', url: 'https://www.newgeneralservicelist.com/', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', use: 'hạng trong danh sách từ TOEIC, thông dụng, kinh doanh, học thuật (khi lõi được dựng kèm các danh sách này)' },
+  ];
+  const DICT_ONLINE = [
+    { name: 'Wiktionary tiếng Anh và tiếng Việt', url: 'https://en.wiktionary.org/', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', use: 'nghĩa, ví dụ, nghĩa tiếng Việt, phiên âm' },
+    { name: 'Datamuse API', url: 'https://www.datamuse.com/api/', license: 'dịch vụ miễn phí, ghi nguồn', use: 'từ đồng nghĩa, cụm từ hay đi kèm và độ phổ biến' },
+  ];
+
+  function sourceList(rows) {
+    return html`<ul class="credits">${rows.map((r) => html`<li>
+      <a class="credits__word" href="${U.safeUrl(r.url)}" target="_blank" rel="noopener noreferrer">${r.name}</a>
+      <span class="credits__text">${r.use} · ${r.licenseUrl ? html`<a href="${U.safeUrl(r.licenseUrl)}" target="_blank" rel="noopener noreferrer">${r.license}</a>` : r.license}</span>
+    </li>`)}</ul>`;
+  }
+
+  /** Chữ ghi công, liên kết http(s) trong chữ thành <a> (qua safeUrl), phần còn lại escape. */
+  function linkify(text) {
+    const parts = String(text || '').split(/(https?:\/\/[^\s<>"')]+)/g);
+    return html`${parts.map((p, i) => (i % 2 ? html`<a href="${U.safeUrl(p)}" target="_blank" rel="noopener noreferrer">${p}</a>` : p))}`;
+  }
+
+  function list(rows, label) {
+    if (!rows.length) return html`<p class="small muted">Chưa có ${label} nào từ nguồn mở.</p>`;
+    return html`<ul class="credits">${rows.map((r) => html`<li>
+      <button type="button" class="link-btn credits__word" data-open-word="${r.id}" lang="en">${r.word}</button>
+      <span class="credits__text">${linkify(r.text)}</span>
+    </li>`)}</ul>`;
+  }
+
+  TA.registry.page({
+    id: 'credits', path: '/nguon', title: 'Nguồn và giấy phép',
+    render(ctx) {
+      const all = TA.vocab.credits(ctx.state);
+      const audio = all.filter((r) => r.kind === 'audio');
+      const image = all.filter((r) => r.kind === 'image');
+      return html`
+        <nav class="crumbs" aria-label="Đường dẫn"><a href="#/settings#phat-am">Cài đặt</a>${TA.icon('chevron-right')}<span>Nguồn và giấy phép</span></nav>
+        <header class="page-head" style="margin-top:14px">
+          <div class="page-head__text">
+            <h1 class="page-title">Nguồn và giấy phép</h1>
+            <p class="page-lede">Dữ liệu lấy từ nguồn mở và giấy phép của chúng: bản ghi giọng người thật và ảnh minh hoạ (Wikimedia Commons…), phiên âm và từ điển (WordNet, Wiktionary…). Tệp âm thanh và ảnh nằm trong thư mục <code>tai-lieu/</code> trên máy bạn.</p>
+          </div>
+        </header>
+        <div class="grid-12">
+          <section class="span-6 card">
+            <div class="card__head"><h2 class="card__title">${TA.icon('volume')}Âm thanh</h2><span class="card__hint">${audio.length} từ</span></div>
+            ${list(audio, 'bản ghi')}
+          </section>
+          <section class="span-6 card">
+            <div class="card__head"><h2 class="card__title">${TA.icon('image')}Ảnh</h2><span class="card__hint">${image.length} từ</span></div>
+            ${list(image, 'ảnh')}
+          </section>
+          ${TA.vocab.ipaCredits(ctx.state) ? html`<section class="span-12 card">
+            <div class="card__head"><h2 class="card__title">${TA.icon('book')}Phiên âm</h2><span class="card__hint">${TA.vocab.ipaCredits(ctx.state)} từ</span></div>
+            <p class="small">Phiên âm có gạch chấm bên dưới được lấy tự động từ <a href="https://en.wiktionary.org/" target="_blank" rel="noopener noreferrer">Wiktionary</a>, theo giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> (người đóng góp Wiktionary). Phiên âm không có gạch chấm là của tài liệu lớp hoặc do bạn gõ.</p>
+          </section>` : ''}
+          <section class="span-12 card" id="tu-dien">
+            <div class="card__head"><h2 class="card__title">${TA.icon('book')}Từ điển</h2><span class="card__hint">nút “Tra từ điển”, huy hiệu phiên âm</span></div>
+            <p class="small">Từ điển trên máy (tệp <code>data/tu-dien-loi.js</code>, phân phối theo <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>; thông báo bản quyền đầy đủ trong <code>data/tu-dien-loi.NOTICE.md</code>) dựng từ:</p>
+            ${sourceList(DICT_CORE)}
+            <p class="small" style="margin-top:var(--sp-3)">Khi tra trực tuyến (chỉ khi mở bằng <code>Nhip.cmd</code>, bạn bấm “Tra trực tuyến” hoặc bật trong Cài đặt → Từ điển):</p>
+            ${sourceList(DICT_ONLINE)}
+            <p class="small muted">Mỗi mục trong kết quả tra ghi rõ nguồn (WordNet, Wiktionary, Datamuse…). Từ điển chỉ để tham khảo: nghĩa, ví dụ của giáo viên giữ nguyên.</p>
+          </section>
+          <section class="span-12">
+            ${V.callout(html`<strong>Giọng đọc máy</strong> là giọng của Windows hoặc trình duyệt, không cần ghi công. <strong>Emoji</strong> là phông chữ của hệ thống. <strong>Ảnh bạn tự thêm</strong> chỉ lưu trong trình duyệt này và chỉ dùng cho việc học của bạn.`, { icon: 'info', tone: 'quiet' })}
+          </section>
+        </div>`;
+    },
+    mount(root, ctx) {
+      ctx.on('click', '[data-open-word]', (e, b) => {
+        const card = TA.store.get().vocab.find((v) => v.id === b.dataset.openWord);
+        if (card) TA.forms.vocab({ card });
+      });
+    },
+  });
+
+  TA.registry.command({
+    id: 'credits', label: 'Nguồn và giấy phép', icon: 'info', group: 'Đi tới', order: 20,
+    keywords: 'ghi cong ban quyen giay phep nguon am thanh anh tu dien credit license wikimedia wordnet wiktionary',
+    run: () => TA.router.navigate('/nguon'),
+  });
+})(window.TA);

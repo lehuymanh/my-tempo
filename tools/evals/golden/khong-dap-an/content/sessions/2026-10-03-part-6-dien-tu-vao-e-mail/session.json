@@ -1,0 +1,35 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-10-03",
+  "title": "Part 6: Điền từ vào e-mail",
+  "parts": [6],
+  "goal": "Làm 4 câu Part 6 trong 5 phút, ghi lý do chọn cho từng câu.",
+  "source": "Bài tập về nhà Part 6 buổi 11 (tệp Bài tập Part 6 (buổi 11).txt)",
+  "resources": [
+    { "label": "Bài tập Part 6 buổi 11 (tệp gốc)", "url": "tai-lieu/2026-10-03-part-6-dien-tu-vao-e-mail/bai-tap-part-6-buoi-11.txt" }
+  ],
+  "vocab": [],
+  "exercises": [
+    {
+      "id": "btvn-buoi-11-part-6",
+      "title": "BTVN buổi 11: Part 6 E-mail sửa bãi đỗ xe (4 câu)",
+      "kind": "homework",
+      "scope": "6",
+      "dueDate": "2026-10-06",
+      "instructions": "Làm trong 5 phút. Tài liệu chưa có đáp án: làm xong hãy ghi lại lựa chọn, khi có đáp án ứng dụng sẽ chấm lại.",
+      "passages": [
+        {
+          "id": "email",
+          "title": "E-mail",
+          "text": "**To:** All staff\n**From:** Facilities Team\n**Subject:** Parking lot resurfacing\n\nDear colleagues,\n\nThe north parking lot will be closed from October 14 to October 16 while it is (131) ___. During this time, please use the visitor lot on Maple Street. (132) ___, shuttle buses will run every ten minutes between the visitor lot and the main entrance.\n\nWe understand that this may cause some (133) ___. (134) ___. Thank you for your patience.\n\nFacilities Team"
+        }
+      ],
+      "questions": [
+        { "id": "q1", "no": 131, "passage": "email", "options": ["resurface", "resurfaced", "resurfacing", "being resurfaced"], "answer": null, "errorType": "grammar" },
+        { "id": "q2", "no": 132, "passage": "email", "options": ["However", "In addition", "Otherwise", "Instead"], "answer": null, "errorType": "reading" },
+        { "id": "q3", "no": 133, "passage": "email", "options": ["inconvenience", "inconvenient", "inconveniently", "inconvenienced"], "answer": null, "errorType": "grammar" },
+        { "id": "q4", "no": 134, "passage": "email", "options": ["The lot will reopen on the morning of October 17.", "Parking fees will increase next year.", "Our cafeteria menu has changed.", "Please submit your timesheets on time."], "answer": null, "errorType": "reading" }
+      ]
+    }
+  ]
+}

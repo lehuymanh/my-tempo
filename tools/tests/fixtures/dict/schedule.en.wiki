@@ -1,0 +1,31 @@
+==English==
+===Etymology===
+From {{inh|en|enm|cedule}}, from {{der|en|la|schedula}}.
+
+===Pronunciation===
+* {{a|en|RP}}
+** {{IPA|en|/ˈʃɛd͡ʒuːl/|/ˈʃɛdjuːl/}}
+* {{a|en|GA}}
+** {{IPA|en|/ˈskɛd͡ʒuːl/|/ˈskɛd͡ʒʊl/}}
+
+===Noun===
+{{en-noun}}
+
+# A [[time]]-based [[plan]] of [[event]]s.
+#: {{ux|en|The project is ahead of '''schedule'''.}}
+#: {{syn|en|timetable|agenda|plan}}
+#: {{coi|en|ahead of schedule}}
+#: {{coi|en|on schedule}}
+# A [[list]] of [[item]]s, e.g. an annex to a contract.
+
+===Verb===
+{{en-verb}}
+
+# {{lb|en|transitive}} To create a time-schedule.
+# {{lb|en|transitive}} To plan an activity at a specific date or time.
+#: {{ux|en|The meeting is '''scheduled''' for Monday.}}
+#: {{syn|en|plan|arrange}}
+#: {{ant|en|cancel}}
+
+====Derived terms====
+* {{l|en|reschedule}}

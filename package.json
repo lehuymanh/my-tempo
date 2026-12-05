@@ -1,0 +1,19 @@
+{
+  "name": "nhip-toeic",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sổ học TOEIC tĩnh, offline-first: lịch buổi học, ghi chú Cornell, từ vựng ôn ngắt quãng, bài tập, sổ lỗi sai.",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "node tools/content.mjs build",
+    "validate": "node tools/content.mjs validate",
+    "list": "node tools/content.mjs list",
+    "status": "node tools/content.mjs status",
+    "new": "node tools/content.mjs new",
+    "test": "node tools/check.mjs --test",
+    "serve": "node tools/serve.mjs",
+    "check": "node tools/check.mjs",
+    "package": "node tools/package.mjs"
+  }
+}

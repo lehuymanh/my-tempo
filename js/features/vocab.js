@@ -1,0 +1,112 @@
+/**
+ * Sổ từ vựng — nhóm theo ngày (“từ mới mỗi hôm”), tìm kiếm không dấu, lọc theo trạng thái.
+ * URL: #/vocab?q=&status=new|learning|mature|relearn|due&n=400
+ * Chỉ vẽ `n` thẻ mới nhất (mặc định PAGE) để trang vẫn nhanh khi sổ có hàng nghìn từ.
+ */
+(function (TA) {
+  'use strict';
+
+  const { html } = TA.h;
+  const U = TA.util;
+  const V = TA.views;
+
+  const FILTERS = [
+    { id: '', label: 'Tất cả' },
+    { id: 'due', label: 'Đến hạn' },
+    { id: 'new', label: 'Mới' },
+    { id: 'learning', label: 'Đang nhớ' },
+    { id: 'relearn', label: 'Học lại' },
+    { id: 'mature', label: 'Vững' },
+  ];
+  const PAGE = 200;   // số thẻ vẽ mỗi lần; “Xem thêm” tăng thêm PAGE
+
+  TA.registry.page({
+    id: 'vocab', path: '/vocab', title: 'Sổ từ vựng',
+    nav: { label: 'Từ vựng', icon: 'cards', order: 40, mobile: true },
+    render(ctx) {
+      const state = ctx.state;
+      const today = U.todayISO();
+      const f = ctx.query.status || '';
+      const q = ctx.query.q || '';
+      const all = state.vocab;
+      const counts = {
+        total: all.length,
+        new: all.filter(TA.srs.isNew).length,
+        mature: all.filter(TA.srs.isMature).length,
+        due: all.filter((c) => TA.srs.isDue(c, today)).length,
+      };
+      let list = TA.vocab.search(all, q);
+      if (f === 'due') list = list.filter((c) => TA.srs.isDue(c, today));
+      else if (f) list = list.filter((c) => TA.srs.status(c).id === f);
+      const limit = Math.max(PAGE, Number(ctx.query.n) || PAGE);
+      const sorted = U.sortBy(list, (v) => `${v.date}|${v.createdAt}`, -1);
+      const perDay = U.groupBy(list, (v) => v.date);   // số từ thật của mỗi ngày, kể cả phần chưa vẽ
+      const groups = [...U.groupBy(sorted.slice(0, limit), (v) => v.date).entries()];
+      const sessionsById = new Map(state.sessions.map((s) => [s.id, s]));
+
+      return html`
+        <header class="page-head">
+          <div class="page-head__text">
+            <h1 class="page-title">Sổ từ vựng</h1>
+            <p class="page-lede">Mỗi từ là một thẻ ôn; lịch ôn tự giãn dần theo mức bạn nhớ.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn" data-action="bulk">${TA.icon('list')}Nhập nhiều từ</button>
+            <button type="button" class="btn btn--primary" data-action="new">${TA.icon('plus')}Thêm từ</button>
+          </div>
+        </header>
+
+        <div class="card" style="margin-bottom:24px">
+          <div class="stat-row">
+            <div class="stat"><span class="stat__label">Tổng số từ</span><span class="stat__value">${counts.total}</span></div>
+            <div class="stat"><span class="stat__label">Chưa học</span><span class="stat__value">${counts.new}</span></div>
+            <div class="stat"><span class="stat__label">Đã vững (≥ 21 ngày)</span><span class="stat__value">${counts.mature}</span></div>
+            <div class="stat"><span class="stat__label">Đến hạn hôm nay</span><span class="stat__value">${counts.due}</span>
+              ${counts.due ? html`<a class="link-btn" href="#/review">Ôn ngay ${TA.icon('arrow-right')}</a>` : ''}</div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <label class="input-group"><span class="sr-only">Tìm từ</span>${TA.icon('search')}
+            <input id="vocab-search" class="input" type="search" value="${q}" placeholder="Tìm từ, nghĩa, ví dụ (gõ không dấu cũng được)" autocomplete="off"></label>
+          <div class="segmented" role="group" aria-label="Lọc theo trạng thái">
+            ${FILTERS.map((x) => html`<button type="button" data-filter="${x.id}" aria-pressed="${f === x.id}">${x.label}</button>`)}
+          </div>
+        </div>
+
+        ${!all.length ? V.empty({ icon: 'cards', title: 'Sổ từ vựng còn trống', text: 'Thêm từ ngay sau buổi học, hoặc dán cả danh sách thầy cô gửi bằng “Nhập nhiều từ”.', actions: html`<button class="btn btn--primary" data-action="new">${TA.icon('plus')}Thêm từ đầu tiên</button><button class="btn" data-action="bulk">Nhập nhiều từ</button>` })
+          : !list.length ? V.empty({ icon: 'search', title: 'Không có từ phù hợp', text: 'Thử từ khoá khác hoặc bỏ bộ lọc.' })
+          : groups.map(([day, words]) => {
+            const ses = words.find((w) => w.sessionId) ? sessionsById.get(words.find((w) => w.sessionId).sessionId) : null;
+            return html`<section class="day-group">
+              <div class="day-group__head">
+                <h2 class="day-group__date">${U.fmtDate(day)}</h2>
+                <span class="small muted">${perDay.get(day).length} từ · ${U.relativeDay(day, today)}</span>
+                ${ses ? html`<a class="small" href="#/session/${ses.id}?tab=vocab">${TA.sessions.label(state, ses)}</a>` : ''}
+              </div>
+              <div class="word-grid">${words.map((w) => V.wordCard(w, { today }))}</div>
+            </section>`;
+          })}
+        ${list.length > limit ? html`<div class="row-wrap" style="justify-content:center;margin-top:var(--sp-6)">
+          <button type="button" id="vocab-more" class="btn" data-action="more">Xem thêm · đang hiện ${limit}/${list.length} từ</button></div>` : ''}`;
+    },
+    mount(root, ctx) {
+      const search = root.querySelector('#vocab-search');
+      // n: null → mỗi lần tìm/lọc lại bắt đầu từ trang đầu
+      const onSearch = U.debounce(() => ctx.setQuery({ q: search.value, n: null }), 220);
+      search.addEventListener('input', onSearch);
+      ctx.cleanup(() => onSearch.cancel());   // rời trang trong 220 ms thì không kéo người học quay lại #/vocab
+      ctx.on('click', '[data-filter]', (e, b) => ctx.setQuery({ status: b.dataset.filter, q: search.value, n: null }));
+      ctx.on('click', '[data-action="more"]', () => ctx.setQuery({ q: search.value, n: Math.max(PAGE, Number(ctx.query.n) || PAGE) + PAGE }));
+      ctx.on('click', '[data-action="new"]', () => TA.forms.vocab());
+      ctx.on('click', '[data-action="bulk"]', () => TA.forms.bulkVocab());
+      ctx.on('click', '[data-action="speak"]', (e, b) => TA.ui.speakFrom(b)); // data-slow: "Nghe chậm" 0,6×
+      // Lõi từ điển vừa nạp (mở panel từ): vẽ lại để thẻ chưa tra từ điển cũng có nhãn mức độ (CEFR, hạng tần suất)
+      ctx.cleanup(TA.bus.on('dict:core', () => ctx.rerender()));
+      ctx.on('click', '[data-action="edit-word"]', (e, b) => {
+        const card = ctx.state.vocab.find((v) => v.id === b.dataset.id);
+        if (card) TA.forms.vocab({ card });
+      });
+    },
+  });
+})(window.TA);
