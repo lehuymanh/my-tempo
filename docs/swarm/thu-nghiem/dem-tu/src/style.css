@@ -1,0 +1,3 @@
+body { font-family: system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+textarea { width: 100%; min-height: 12rem; font: inherit; padding: .75rem; }
+#ket-qua { margin-top: 1rem; }
