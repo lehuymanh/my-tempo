@@ -4,13 +4,13 @@ Bản đồ cho agent lập trình (Claude Code, Codex, Cursor…). Tệp này n
 
 ## Dự án
 
-- Web tĩnh, offline-first cho **một** người học TOEIC: lịch buổi học, bài học, từ vựng ôn giãn cách (FSRS-6; thẻ cũ SM-2 được chuyển), bài tập có chấm điểm, sổ lỗi sai, tiến độ. Mở bằng `Nhip.cmd` (máy chủ cục bộ `tools/server.mjs`, http://127.0.0.1:5180) hoặc nhấp đúp `index.html` (`file://`); vì chạy được cả `file://` nên mã là script cổ điển với namespace `window.TA`, không ES modules.
-- Dữ liệu cá nhân: mở bằng `Nhip.cmd` thì nằm trong `du-lieu/nhip.db` (SQLite, `node:sqlite`; tệp đính kèm `du-lieu/tep/`, sao lưu hằng ngày `du-lieu/sao-luu/`); mở bằng `index.html` thì nằm trong trình duyệt (localStorage, IndexedDB). **Agent không đọc, không ghi `du-lieu/`**, trừ khi người học yêu cầu rõ.
+- Web tĩnh, offline-first cho **một** người học TOEIC: lịch buổi học, bài học, từ vựng ôn giãn cách (FSRS-6; thẻ cũ SM-2 được chuyển), bài tập có chấm điểm, sổ lỗi sai, tiến độ. Mở bằng `Nhip.cmd` (máy chủ cục bộ `tools/server.mjs`, http://127.0.0.1:5180) hoặc nhấp đúp `index.html` (`file://`); vì chạy được cả `file://` nên mã là script cổ điển với namespace `window.TA`, không ES modules. Phần Nói & Viết (Speaking, Writing) là bộ máy Python `engine/` do máy chủ chạy ngầm, nên chỉ có khi mở bằng `Nhip.cmd`.
+- Dữ liệu cá nhân: mở bằng `Nhip.cmd` thì nằm trong `du-lieu/nhip.db` (SQLite, `node:sqlite`; tệp đính kèm `du-lieu/tep/`, sao lưu hằng ngày `du-lieu/sao-luu/`, Nói & Viết `du-lieu/noi-viet/`); mở bằng `index.html` thì nằm trong trình duyệt (localStorage, IndexedDB). **Agent không đọc, không ghi `du-lieu/`**, trừ khi người học yêu cầu rõ.
 - Agent đưa nội dung vào qua tầng nội dung: `content/sessions/` → `npm run build` → `data/content.js`. Người học mở lại ứng dụng thì nội dung được đồng bộ vào buổi học; bài đã làm mà có đáp án mới thì ứng dụng báo (nút "Mở bài", nhãn "Có đáp án mới") để người học bấm "Chấm lại theo đáp án mới".
 
 ## Việc thường gặp
 
-**Thêm bài học, bài tập, từ vựng hoặc đáp án** người học gửi vào buổi học: làm theo `docs/agent/them-bai-hoc.md`, quy trình chuẩn duy nhất. Trong Claude Code: skill `/them-bai-hoc`.
+**Thêm bài học, bài tập, từ vựng hoặc đáp án** người học gửi vào buổi học: làm theo `docs/agent/them-bai-hoc.md`, quy trình chuẩn duy nhất. Trong Claude Code: skill `/them-bai-hoc`. **Nói & Viết** (chấm bài làm Speaking, Writing; hoàn thiện đề Writing; đánh mốc video đề Speaking; sửa `engine/`): `docs/agent/noi-viet.md`.
 
 ## Lệnh
 
@@ -33,9 +33,9 @@ Node ≥ 18, không dependency. Không chạy `npm install`, không thêm thư v
 | Âm thanh từ vựng (gọi mạng): bản ghi người thật từ Wikimedia Commons (chỉ PD, CC0, CC BY, CC BY-SA) cho từ chưa có, tự ghi công; `--sapi`: giọng Windows cho giọng còn trống; `--dry-run`: chỉ tìm, không tải | `node tools/content.mjs audio <session-id> [--giong us,uk,au,ca] [--sapi] [--dry-run] [--overwrite]` |
 | Ảnh cho từ cụ thể (gọi mạng): khái niệm theo từ + nghĩa tiếng Việt (Wikidata), ảnh đại diện lên đầu, lọc ảnh không phù hợp, xoá EXIF/GPS. `--auto` tự chọn khi chắc chắn; `--xem` ghép bảng ảnh đánh số trong `.tmp/xem-anh/` để xem rồi `--pick` | `node tools/content.mjs image <session-id> --auto`, `… image <session-id> --xem`, `… image <session-id> --pick <từ>=<File:…>` |
 | Liệt kê buổi; kiểm tra nội dung (`content/examples/`: `node tools/content.mjs validate --examples`); đóng gói `data/content.js` | `npm run list`, `npm run validate`, `npm run build` |
-| Build + toàn bộ test (dòng cuối là tóm tắt), rồi xoá `.tmp/` (tệp tạm của agent) trước khi báo xong | `npm run check` (**bắt buộc** trước khi báo xong), `node tools/content.mjs clean` |
+| Build + toàn bộ test (dòng cuối là tóm tắt; pytest của `engine/` chỉ chạy khi `engine/` có thay đổi chưa commit, ép bằng `npm run check -- --engine`), rồi xoá `.tmp/` (tệp tạm của agent) trước khi báo xong | `npm run check` (**bắt buộc** trước khi báo xong), `node tools/content.mjs clean` |
 | Chạy ứng dụng với dữ liệu SQLite (như `Nhip.cmd`); thử với dữ liệu tạm: `node tools/server.mjs --data .tmp/du-lieu` | `node tools/server.mjs [--open] [--port 5180] [--data <thư-mục>]` |
-| Máy chủ MCP `nhip` (stdio; cấu hình sẵn trong `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`): 13 công cụ bọc đúng các lệnh trên (`nhip_status`, `nhip_list_sessions`, `nhip_get_session`, `nhip_read_material`, `nhip_create_session`, `nhip_save_draft`, `nhip_set_answers`, `nhip_publish`, `nhip_learner_insights`, `nhip_lookup_word` (gọi mạng khi `online`), `nhip_create_dictation`, `nhip_create_mock`, `nhip_fill_mock` (chữ đã có chỉ thay khi `overwrite`, người học yêu cầu)), không xoá, không ghi đè đáp án | `node tools/mcp-server.mjs` |
+| Máy chủ MCP `nhip` (stdio; cấu hình sẵn trong `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`): 13 công cụ bọc đúng các lệnh trên (`nhip_status`, `nhip_list_sessions`, `nhip_get_session`, `nhip_read_material`, `nhip_create_session`, `nhip_save_draft`, `nhip_set_answers`, `nhip_publish`, `nhip_learner_insights`, `nhip_lookup_word` (gọi mạng khi `online`), `nhip_create_dictation`, `nhip_create_mock`, `nhip_fill_mock` (chữ đã có chỉ thay khi `overwrite`, người học yêu cầu)), không xoá, không ghi đè đáp án. `.mcp.json` còn khai `toeic-speaking` của bộ máy Nói & Viết (`docs/agent/noi-viet.md`) | `node tools/mcp-server.mjs` |
 | Cài máy chủ MCP `nhip` cho Claude Desktop, Codex của người học (gộp vào tệp cấu hình của chúng, sao lưu tệp cũ). Sửa tệp ngoài dự án: không `--apply` thì chỉ xem; `--apply` chỉ khi người học đồng ý. Trong ứng dụng: Cài đặt → Trợ lý AI → Tự cài | `node tools/content.mjs setup-ai [--apply]` |
 | Đóng gói cho người dùng Windows: `dist/Nhip-<phiên bản>-windows-x64.zip` kèm Node.js, trình cài `Cai-dat-Nhip.cmd`; chỉ chép theo danh sách cho phép (không bao giờ có `du-lieu/`, bài học, tài liệu lớp); tự động qua `.github/workflows/dong-goi-windows.yml` khi gắn tag `v*` | `npm run package` (`node tools/package.mjs [--no-runtime]`) |
 | Chạy thử tĩnh (tắt cache, không SQLite) | `node tools/serve.mjs`, mở http://localhost:5173 |
@@ -52,14 +52,14 @@ js/core/                 namespace, utils, html``, markdown, store (schema + mig
 js/domain/               toeic, srs, fsrs, sessions, vocab, exercises, stats, backup, content-sync, seed, dictations + dictation-engine (chép chính tả), exam (phòng thi), dict (từ điển)
 js/features/             mỗi trang hoặc tab là một tệp tự đăng ký qua TA.registry
 content/sessions/<YYYY-MM-DD>-<slug>/   session.json + lesson.md (nguồn nội dung; agent làm việc ở đây)
-content/examples/        mẫu chuẩn Part 1–7: sao chép cấu trúc từ đây
-content/schema/          session.schema.json
+content/examples/, content/schema/   mẫu chuẩn Part 1–7 (sao chép cấu trúc từ đây); session.schema.json
 content/_inbox/          người học thả tài liệu thô vào đây; trang "Gửi tài liệu" ghi vào <ngày>/ kèm ghi chú _meta.json
 tai-lieu/<session-id>/   tệp gốc (DOCX, PDF, audio, ảnh)
 data/                    content.js TỰ SINH (npm run build); tu-dien-loi.js lõi từ điển offline, commit sẵn, TỰ SINH bởi `node tools/dict-build.mjs` (NOTICE đi kèm); không sửa tay
 tools/                   content.mjs (CLI), server.mjs (máy chủ SQLite), mcp-server.mjs (MCP), package.mjs + install.mjs (gói Windows), dict-build.mjs (dựng lõi từ điển), lib/ (db, extract, pdf, stream, dictation, ipa, dict…), tests/, test.mjs, serve.mjs, evals/
 Nhip.cmd                 nhấp đúp để mở Nhịp qua máy chủ cục bộ
 du-lieu/                 DỮ LIỆU HỌC của người học (không vào git, agent không đụng)
+engine/                  bộ máy Nói & Viết (Python 3.12; ADR-006): tools/server.mjs chạy nó, chuyển tiếp /api/sw/*; luật ở docs/agent/noi-viet.md
 docs/                    ADR, khoa học học tập; docs/agent/ là quy trình cho agent; docs/mau/ là bảng mẫu (đề thi)
 ```
 
@@ -74,7 +74,7 @@ Hỏi trước:
 - Sửa hoặc xoá nội dung cũ của `lesson.md` (viết thêm ở cuối thì được), sửa đề bài đã có, hoặc đổi một đáp án tài liệu/người học đã có (`answers` từ chối nếu thiếu `--overwrite`; đáp án trợ lý thì được thay, không cần hỏi).
 - Xoá bất kỳ tệp nào của người học (`content/_inbox/`, `tai-lieu/`).
 - Sửa `js/` hoặc `css/` khi nhiệm vụ chỉ là thêm nội dung.
-- Thêm dependency, bước build hoặc dịch vụ mạng. Máy chủ Nhịp chỉ nghe 127.0.0.1; không mở ra mạng, không nới các kiểm tra Host, Origin, cookie của nó.
+- Thêm dependency (kể cả thư viện Python của `engine/`; không thành phần GPL, LGPL, NC), bước build hoặc dịch vụ mạng. Máy chủ Nhịp chỉ nghe 127.0.0.1; không mở ra mạng, không nới các kiểm tra Host, Origin, cookie của nó hay khoá `X-Engine-Key` của bộ máy.
 - Chạy `setup-ai --apply` (sửa cấu hình Claude Desktop, Codex ngoài dự án).
 - Chạy `ipa`, `audio`, `image`, `dict --online`: bốn lệnh gọi mạng (Wiktionary, vi.wiktionary, Datamuse, Wikidata, Wikimedia Commons, Openverse; chỉ qua `tools/lib/wikimedia.mjs`), chỉ chạy khi người học yêu cầu hoặc đồng ý. `dict` không có `--online` thì chỉ tra lõi trên máy, không hỏi.
 - Không hỏi được (`claude -p`, agent con, tác vụ hẹn giờ): không làm các việc trên, ghi câu hỏi vào báo cáo (đầu `docs/agent/them-bai-hoc.md`).
@@ -104,6 +104,6 @@ Không bao giờ:
 | Đồng bộ content → trình duyệt: ai sở hữu trường nào, khoá, mục bị gỡ | `docs/agent/dong-bo.md` |
 | Sửa mã ứng dụng (`js/`, `css/`, `index.html`) | `docs/agent/sua-ma.md` |
 | Kiến trúc, vì sao không dùng ES modules | `docs/ADR-001-kien-truc.md` |
-| Hướng phát triển: v2 (bóc tách, giọng đọc, dữ liệu học, MCP, FSRS, hình ảnh; thay ADR-002); phiên âm, chính tả, ảnh sát nghĩa, gói Windows; v3 đang thực hiện: từ điển và phiên âm chuẩn, nghe chép chính tả (kể cả video kèm phụ đề), đề thi thử trên máy | `docs/ADR-003-nhip-v2.md`, `docs/ADR-004-phien-am-anh-dong-goi.md`, `docs/ADR-005-tu-dien-chep-chinh-ta-de-thi.md`, kế hoạch chi tiết `docs/ke-hoach-v3.md` (**mục 0: tiến độ, tồn đọng, cách tiếp tục**), bản thử ở `docs/thu-nghiem/` |
+| Hướng phát triển: v2 (bóc tách, giọng đọc, dữ liệu học, MCP, FSRS, hình ảnh; thay ADR-002); phiên âm, chính tả, ảnh sát nghĩa, gói Windows; v3 đang thực hiện: từ điển và phiên âm chuẩn, nghe chép chính tả (kể cả video kèm phụ đề), đề thi thử trên máy | `docs/ADR-003-nhip-v2.md`, `docs/ADR-004-phien-am-anh-dong-goi.md`, `docs/ADR-005-tu-dien-chep-chinh-ta-de-thi.md`, kế hoạch chi tiết `docs/ke-hoach-v3.md` (**mục 0: tiến độ, tồn đọng, cách tiếp tục**), bản thử ở `docs/thu-nghiem/`; gộp Nói & Viết (v4): `docs/ADR-006-gop-noi-viet.md`, `docs/ke-hoach-v4-gop-noi-viet.md` |
 | Thiết kế tính năng học tập | `docs/khoa-hoc-hoc-tap.md` |
 | Sau khi sửa `AGENTS.md`, `docs/agent/`, skill hoặc `tools/` | `tools/evals/README.md` (chạy eval) |

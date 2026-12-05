@@ -2985,6 +2985,25 @@ test('npm run check: tools/check.mjs in dòng tóm tắt cuối từ đầu ra b
   assert.match(summaryLine(false, { counts: '', warnings: 0 }, testSummary('')), /^✖ check KHÔNG đạt .* không đọc được kết quả/);
 });
 
+test('npm run check: pytest của engine/ chạy khi engine/ đổi, khi --engine hoặc CI; bản sao không có engine/ thì không thêm gì', async () => {
+  const { engineDecision, pytestSummary, engineLine } = await import(pathToFileURL(path.join(ROOT, 'tools', 'check.mjs')).href);
+  assert.equal(engineDecision({ hasEngine: false, force: true, changed: true, python: 'py' }), null);
+  assert.deepEqual(engineDecision({ hasEngine: true, force: false, changed: true, python: 'py' }), { run: true });
+  assert.deepEqual(engineDecision({ hasEngine: true, force: true, changed: false, python: 'py' }), { run: true });
+  assert.deepEqual(engineDecision({ hasEngine: true, force: false, changed: null, python: 'py' }), { run: true }, 'git không trả lời được: chạy cho chắc');
+  const same = engineDecision({ hasEngine: true, force: false, changed: false, python: 'py' });
+  assert.equal(same.run, false);
+  assert.match(same.note, /không đổi.*--engine/);
+  const noVenv = engineDecision({ hasEngine: true, force: false, changed: true, python: null });
+  assert.equal(noVenv.run || noVenv.fail, false, 'chưa cài .venv: bỏ qua, không làm trượt');
+  assert.equal(engineDecision({ hasEngine: true, force: true, changed: false, python: null }).fail, true, 'CI hay --engine mà thiếu .venv thì trượt');
+  const p = pytestSummary('....\n=== 423 passed, 1 skipped, 1 deselected, 1 warning in 328.89s ===\n');
+  assert.deepEqual(p, { found: true, passed: 423, failed: 0, errors: 0, skipped: 1 });
+  assert.equal(engineLine(p), 'engine: 423 đạt, 1 bỏ qua');
+  assert.equal(engineLine(pytestSummary('== 2 failed, 3 passed, 1 error in 2.1s ==')), 'engine: 3 đạt, 2 trượt, 1 lỗi');
+  assert.match(engineLine(pytestSummary('Traceback …')), /không chạy được/);
+});
+
 test('npm run check: check.mjs thật trượt khi test trượt, test tự thoát 1 hoặc build lỗi; đạt khi mọi thứ đạt', () => {
   const { dir, root } = tmpProject();
   try {
@@ -3219,7 +3238,7 @@ test('evals: selftest (lời giải mẫu đạt, bản chưa giải trượt, m
 
 // ---------- Harness cho agent: tài liệu và cấu hình khớp công cụ ----------
 const readRoot = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const HARNESS_DOCS = ['AGENTS.md', 'CLAUDE.md', 'README.md', 'docs/agent/them-bai-hoc.md', 'docs/agent/dong-bo.md', 'docs/agent/sua-ma.md',
+const HARNESS_DOCS = ['AGENTS.md', 'CLAUDE.md', 'README.md', 'docs/agent/them-bai-hoc.md', 'docs/agent/dong-bo.md', 'docs/agent/sua-ma.md', 'docs/agent/noi-viet.md',
   '.claude/skills/them-bai-hoc/SKILL.md', 'content/_inbox/README.md', 'content/sessions/README.md', 'tai-lieu/README.md'];
 
 test('Harness: settings.json giữ hook dạng exec và chặn sửa data/content.js; SKILL.md nạp đúng lệnh status (thoát 0, ngắn)', () => {
@@ -3277,7 +3296,7 @@ test('Harness: mọi lệnh và cờ trong tài liệu có trong `content.mjs he
 
 test('Harness: đường dẫn trong AGENTS.md, CLAUDE.md, docs/agent/ và skill tồn tại; bảng mẫu đủ mọi bài mẫu; tiền tố trợ lý khớp; tài liệu NFC', () => {
   const missing = [];
-  for (const f of ['AGENTS.md', 'CLAUDE.md', 'docs/agent/them-bai-hoc.md', 'docs/agent/dong-bo.md', 'docs/agent/sua-ma.md', '.claude/skills/them-bai-hoc/SKILL.md']) {
+  for (const f of ['AGENTS.md', 'CLAUDE.md', 'docs/agent/them-bai-hoc.md', 'docs/agent/dong-bo.md', 'docs/agent/sua-ma.md', 'docs/agent/noi-viet.md', '.claude/skills/them-bai-hoc/SKILL.md']) {
     for (const m of readRoot(f).matchAll(/`((?:docs|content|tools|tai-lieu|js|css|\.claude)\/[^`\s<>…*]+?)`/g)) {
       const p = m[1].replace(/[#?].*$/, '');
       if (NO_EVALS && p.startsWith('tools/evals')) continue;

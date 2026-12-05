@@ -1,0 +1,66 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node tools/content.mjs *)",
+      "Bash(node tools/evals/grade.mjs selftest)",
+      "Bash(node tools/evals/grade.mjs list)",
+      "Bash(node tools/evals/grade.mjs prompt *)",
+      "Bash(npm run build)",
+      "Bash(npm run validate)",
+      "Bash(npm run list)",
+      "Bash(npm run status)",
+      "Bash(npm run check)",
+      "Bash(npm test)",
+      "Bash(node --test tools/test.mjs)",
+      "Bash(true)",
+      "PowerShell(node tools/content.mjs *)",
+      "PowerShell(node tools/evals/grade.mjs selftest)",
+      "PowerShell(node tools/evals/grade.mjs list)",
+      "PowerShell(node tools/evals/grade.mjs prompt *)",
+      "PowerShell(npm run build)",
+      "PowerShell(npm run validate)",
+      "PowerShell(npm run list)",
+      "PowerShell(npm run status)",
+      "PowerShell(npm run check)",
+      "PowerShell(npm test)",
+      "PowerShell(node --test tools/test.mjs)",
+      "mcp__nhip__nhip_status",
+      "mcp__nhip__nhip_list_sessions",
+      "mcp__nhip__nhip_get_session"
+    ],
+    "ask": [
+      "Bash(node tools/content.mjs *--ngoai-du-an*)",
+      "PowerShell(node tools/content.mjs *--ngoai-du-an*)",
+      "Bash(node tools/content.mjs audio*)",
+      "PowerShell(node tools/content.mjs audio*)",
+      "Bash(node tools/content.mjs image*)",
+      "PowerShell(node tools/content.mjs image*)",
+      "Bash(node tools/content.mjs ipa*)",
+      "PowerShell(node tools/content.mjs ipa*)",
+      "Bash(node tools/content.mjs setup-ai*--apply*)",
+      "PowerShell(node tools/content.mjs setup-ai*--apply*)"
+    ],
+    "deny": [
+      "Edit(data/content.js)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/tools/content.mjs", "hook"],
+            "timeout": 30,
+            "statusMessage": "Kiểm tra & đóng gói nội dung lớp…"
+          }
+        ]
+      }
+    ]
+  },
+  "enabledMcpjsonServers": [
+    "nhip"
+  ]
+}

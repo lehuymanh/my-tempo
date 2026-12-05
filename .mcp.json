@@ -3,6 +3,14 @@
     "nhip": {
       "command": "node",
       "args": ["tools/mcp-server.mjs"]
+    },
+    "toeic-speaking": {
+      "command": "uv",
+      "args": ["run", "--project", "engine", "--no-sync", "toeic-mcp"],
+      "env": {
+        "TOEIC_DATA_DIR": "du-lieu/noi-viet",
+        "TOEIC_CONFIG": "du-lieu/noi-viet/config.toml"
+      }
     }
   }
 }

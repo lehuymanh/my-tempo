@@ -14,7 +14,16 @@ bộ máy được trả kèm `Content-Security-Policy: sandbox`); `GET /api/sw-
 chết khi đang chạy thì khởi động lại sau 1 giây, tối đa một lần mỗi 10 phút; chết lúc khởi động, treo, dòng lạ thì báo
 lỗi. Tắt máy chủ: đóng stdin, quá 8 giây thì giết. Máy chủ Nhịp chết bất ngờ thì bộ máy tự tắt (đo thật: 0,7 giây sau
 `taskkill /F` tiến trình Node). Dữ liệu, cấu hình của bộ máy: `<thư mục dữ liệu Nhịp>/noi-viet/` (theo Q9).
-Chờ duyệt G4.
+**G4 xong** (theo bốn câu trả lời của bạn ngày 2026-12-05):
+- `.claude/`: chỉ `settings.json`, `launch.json`, `skills/them-bai-hoc/` vào git (`.gitignore`); `settings.json` bạn tự
+  chép từ Nhịp.
+- `npm run check` chạy pytest của engine khi `engine/` có thay đổi chưa commit, khi gõ `--engine`, hoặc trên CI; dòng
+  cuối thêm `engine: …`.
+- MCP `toeic-speaking` khai trong `.mcp.json`, dùng `du-lieu/noi-viet/` như bộ máy của máy chủ; không thêm skill, hook.
+- AGENTS.md có Nói & Viết (vẫn ≤ 110 dòng); quy trình agent `docs/agent/noi-viet.md`.
+- CI `.github/workflows/kiem-tra.yml`: PR vào `main` và chạy tay, máy Windows, Python qua uv.
+- Bản sao eval không chép `engine/` (7,6 GB gồm `.venv`, `build`, `dist`), `du-lieu/`, `dist/`.
+Chờ duyệt G5.
 
 Lệch so với kế hoạch ở G3:
 - Đường trạng thái là `/api/sw-status` (không phải `/api/sw/status`) để không lẫn với API của bộ máy.

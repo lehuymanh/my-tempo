@@ -1,0 +1,75 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "nhip-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/serve.mjs",
+        "5174"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "toeic-dev",
+      "runtimeExecutable": "E:/TOEIC_GRADER/engine/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "toeic_grader.cli.app",
+        "serve",
+        "--no-browser",
+        "--config",
+        "C:/Users/OMNIBO~1/AppData/Local/Temp/claude/c250e428d92f22a3/0c98bb27-2344-4dae-9309-a12d11c02564/scratchpad/dev-config.toml"
+      ],
+      "port": 8799
+    },
+    {
+      "name": "toeic-view",
+      "runtimeExecutable": "E:/TOEIC_GRADER/engine/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "toeic_grader.cli.app",
+        "serve",
+        "--no-browser",
+        "--config",
+        "C:/Users/OMNIBO~1/AppData/Local/Temp/claude/c250e428d92f22a3/0c98bb27-2344-4dae-9309-a12d11c02564/scratchpad/dev-config-real.toml"
+      ],
+      "port": 8797
+    },
+    {
+      "name": "toeic-before",
+      "runtimeExecutable": "E:/TOEIC_GRADER/engine/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-c",
+        "import sys, runpy; sys.path.insert(0, r'C:/Users/OMNIBO~1/AppData/Local/Temp/claude/c250e428d92f22a3/0c98bb27-2344-4dae-9309-a12d11c02564/scratchpad/before-wt/src'); sys.argv = ['toeic-app', 'serve', '--no-browser', '--config', r'C:/Users/OMNIBO~1/AppData/Local/Temp/claude/c250e428d92f22a3/0c98bb27-2344-4dae-9309-a12d11c02564/scratchpad/dev-config-before.toml']; runpy.run_module('toeic_grader.cli.app', run_name='__main__')"
+      ],
+      "port": 8798
+    },
+    {
+      "name": "toeic-writing",
+      "runtimeExecutable": "E:/TOEIC_GRADER/engine/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "toeic_grader.cli.app",
+        "serve",
+        "--no-browser",
+        "--config",
+        "C:/Users/OMNIBO~1/AppData/Local/Temp/claude/c250e428d92f22a3/c26a213e-5a22-410f-9f60-66e5eddd5483/scratchpad/writing-config.toml"
+      ],
+      "port": 8796
+    },
+    {
+      "name": "toeic-api",
+      "runtimeExecutable": "E:/TOEIC_GRADER/engine/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "toeic_grader.cli.app",
+        "serve",
+        "--no-browser",
+        "--config",
+        "C:/Users/OMNIBO~1/AppData/Local/Temp/claude/c250e428d92f22a3/644b0878-4317-4c45-b7c3-e832033c27c7/scratchpad/api-config.toml"
+      ],
+      "port": 8795
+    }
+  ]
+}

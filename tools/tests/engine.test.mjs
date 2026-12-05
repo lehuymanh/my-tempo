@@ -168,3 +168,12 @@ test('Nói & Viết: tắt máy chủ ngay sau khi bộ máy chết (Ctrl+C tớ
     await s.close();
   }
 });
+
+test('Nói & Viết: MCP toeic-speaking trong .mcp.json dùng chung dữ liệu với bộ máy của máy chủ (du-lieu/noi-viet)', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  if (!fs.existsSync(path.join(root, 'engine', 'pyproject.toml'))) return; // bản sao không có engine/
+  const s = JSON.parse(fs.readFileSync(path.join(root, '.mcp.json'), 'utf8')).mcpServers['toeic-speaking'];
+  assert.deepEqual(s.args, ['run', '--project', 'engine', '--no-sync', 'toeic-mcp'], '--project giữ thư mục làm việc ở gốc dự án');
+  assert.equal(s.env.TOEIC_DATA_DIR, 'du-lieu/noi-viet', 'như <dataDir>/noi-viet của tools/server.mjs với dataDir mặc định du-lieu/');
+  assert.equal(s.env.TOEIC_CONFIG, 'du-lieu/noi-viet/config.toml');
+});

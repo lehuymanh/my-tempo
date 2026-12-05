@@ -125,10 +125,12 @@ function assertCopyDir(dir) {
 
 /**
  * Chép dự án sang dest, bỏ dữ liệu người học (buổi học, hộp thư, tai-lieu/, data/content.js),
- * tools/evals/ (agent trong bản sao không được thấy lời giải mẫu) và .tmp/ (tệp tạm của agent, có thể chứa tài liệu lớp).
+ * tools/evals/ (agent trong bản sao không được thấy lời giải mẫu), .tmp/ (tệp tạm của agent, có thể chứa tài liệu lớp),
+ * du-lieu/ (dữ liệu học của người học), engine/ (bộ máy Nói & Viết: .venv, build, dist hàng GB, kịch bản không dùng) và dist/.
  * minimal (chỉ selftest dùng, nhiều bản sao mỗi lần chạy): chỉ tools/ (không tools/tests/), content/, tai-lieu/, package.json,
  * và js/ khi `withJs` (kịch bản có kiểm tra dictation-verify: lệnh verify nạp mã dùng chung với ứng dụng, TA.subtitles, để đọc phụ đề).
  */
+const SKIP_ROOT = new Set(['.git', 'node_modules', '.tmp', 'du-lieu', 'engine', 'dist']);
 function copyProject(dest, { minimal = false, withJs = false } = {}) {
   const MIN = new Set(['tools', 'content', 'tai-lieu', 'package.json', ...(withJs ? ['js'] : [])]);
   const keep = (src) => {
@@ -139,7 +141,7 @@ function copyProject(dest, { minimal = false, withJs = false } = {}) {
   };
   fs.mkdirSync(dest, { recursive: true });
   for (const name of fs.readdirSync(ROOT)) {
-    if (name === '.git' || name === 'node_modules' || name === '.tmp' || (minimal && !MIN.has(name))) continue;
+    if (SKIP_ROOT.has(name) || (minimal && !MIN.has(name))) continue;
     fs.cpSync(path.join(ROOT, name), path.join(dest, name), { recursive: true, filter: keep });
   }
 }

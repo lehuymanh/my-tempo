@@ -3,6 +3,8 @@
  * npm run check: build (kiểm tra + ghi data/content.js) rồi chạy toàn bộ test, in gọn.
  * Dòng cuối luôn là tóm tắt build (số buổi, từ, bài, câu, lưu ý) và test (đạt, trượt, bỏ qua),
  * nên đọc phần cuối là đủ. Build lỗi thì không chạy test; test trượt thì in chi tiết phần trượt.
+ * Bộ máy Nói & Viết (engine/, Python): chạy thêm pytest khi engine/ có thay đổi chưa commit, khi gõ
+ * `npm run check -- --engine`, hoặc trên CI (biến CI); không thì dòng cuối ghi "engine: không đổi" (kế hoạch v4, G4).
  * Xem từng test: npm test. Mã thoát: 0 đạt · 1 không đạt.
  */
 import fs from 'node:fs';
@@ -45,6 +47,38 @@ export function summaryLine(ok, b, t, reasons = []) {
   return `${ok ? '✔ check đạt' : '✖ check KHÔNG đạt'} · ${build} · ${test}`;
 }
 
+/** Python của engine/.venv; null khi chưa cài. */
+export function enginePython(root = ROOT) {
+  const py = process.platform === 'win32'
+    ? path.join(root, 'engine', '.venv', 'Scripts', 'python.exe')
+    : path.join(root, 'engine', '.venv', 'bin', 'python');
+  return fs.existsSync(py) ? py : null;
+}
+
+/**
+ * Có chạy pytest của engine/ không. changed: engine/ có thay đổi chưa commit (null: git không trả lời được, chạy cho chắc).
+ * null khi dự án không có engine/ (bản sao của test, của eval): dòng tóm tắt không thêm gì.
+ */
+export function engineDecision({ hasEngine, force, changed, python }) {
+  if (!hasEngine) return null;
+  if (!force && changed === false) return { run: false, note: 'engine: không đổi, chưa chạy pytest (npm run check -- --engine để chạy)' };
+  if (!python) return { run: false, fail: !!force, note: `engine: ${force ? 'thiếu' : 'bỏ qua pytest, chưa cài'} engine/.venv (cd engine; uv sync)` };
+  return { run: true };
+}
+
+/** Từ dòng cuối của pytest ("423 passed, 1 skipped, 1 deselected, 1 warning in 328.89s"). found: có dòng đó. */
+export function pytestSummary(out) {
+  const line = stripAnsi(out).trim().split('\n').reverse().find((l) => /\d+ (passed|failed|errors?)\b/.test(l)) || '';
+  const n = (k) => { const m = line.match(new RegExp(`(\\d+) ${k}\\b`)); return m ? Number(m[1]) : 0; };
+  return { found: !!line, passed: n('passed'), failed: n('failed'), errors: n('errors?'), skipped: n('skipped') };
+}
+
+/** Phần "engine: …" của dòng tóm tắt. */
+export function engineLine(p) {
+  if (!p.found) return 'engine: pytest không chạy được (xem ở trên)';
+  return `engine: ${p.passed} đạt${p.failed ? `, ${p.failed} trượt` : ''}${p.errors ? `, ${p.errors} lỗi` : ''}${p.skipped ? `, ${p.skipped} bỏ qua` : ''}`;
+}
+
 /** Các tệp test: tools/test.mjs và mọi tools/tests/*.test.mjs (mỗi phần mới có tệp test riêng). */
 export function testFiles(root = ROOT) {
   const dir = path.join(root, 'tools', 'tests');
@@ -83,8 +117,31 @@ function main() {
     const i = tOut.indexOf('✖ failing tests');
     console.log(`\n${(i >= 0 ? tOut.slice(i) : tOut).trimEnd()}\n`);
   }
-  console.log(summaryLine(ok, buildSummary(bOut), ts, skipReasons(tOut)));
-  return ok ? 0 : 1;
+  const eng = runEngine(env);
+  const line = summaryLine(ok && eng.ok, buildSummary(bOut), ts, skipReasons(tOut));
+  console.log(eng.note ? `${line} · ${eng.note}` : line);
+  return ok && eng.ok ? 0 : 1;
+}
+
+/** pytest của engine/ theo engineDecision; in phần trượt nếu có. */
+function runEngine(env) {
+  const git = spawnSync('git', ['status', '--porcelain', '--', 'engine'], { cwd: ROOT, encoding: 'utf8' });
+  const d = engineDecision({
+    hasEngine: fs.existsSync(path.join(ROOT, 'engine', 'pyproject.toml')),
+    force: process.argv.includes('--engine') || !!env.CI,
+    changed: git.status === 0 ? git.stdout.trim() !== '' : null,
+    python: enginePython(),
+  });
+  if (!d) return { ok: true, note: '' };
+  if (!d.run) return { ok: !d.fail, note: d.note };
+  const p = spawnSync(enginePython(), ['-m', 'pytest', '-q', '-p', 'no:cacheprovider'], { cwd: path.join(ROOT, 'engine'), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env });
+  const out = stripAnsi(`${p.stdout || ''}${p.stderr || ''}`);
+  const ok = p.status === 0;
+  if (!ok) {
+    const i = out.indexOf('short test summary info');
+    console.log(`\n${(i >= 0 ? out.slice(out.lastIndexOf('\n', i) + 1) : out.split('\n').slice(-40).join('\n')).trimEnd()}\n`);
+  }
+  return { ok, note: engineLine(pytestSummary(out)) };
 }
 
 // Chạy trực tiếp (không phải import từ tools/test.mjs)

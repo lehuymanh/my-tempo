@@ -12,6 +12,10 @@ Theo ADR-006 và kế hoạch v4 (`../docs/ke-hoach-v4-gop-noi-viet.md`).
   máy chủ Nhịp thoát hay chết bất ngờ; tắt êm trong tối đa 5 giây. Máy chủ Nhịp (`tools/server.mjs`,
   `tools/lib/engine.mjs`) khởi động, theo dõi, tắt bộ máy và chuyển tiếp `/api/sw/*` tới `/api/*` của nó; dữ
   liệu và cấu hình của bộ máy khi chạy dưới Nhịp nằm ở `<thư mục dữ liệu Nhịp>/noi-viet/`.
+- **G4:** harness chung với Nhịp: `npm run check` ở gốc repo chạy cả pytest của engine khi `engine/` có thay đổi
+  (hoặc `--engine`, hoặc trên CI); `.mcp.json` ở gốc khai `toeic-speaking` với dữ liệu `du-lieu/noi-viet/`; quy trình
+  cho agent ở `../docs/agent/noi-viet.md`; CI chạy khi có PR vào `main`. README sửa lệnh MCP cho thư mục `engine/`
+  (trước đây trỏ vào gốc repo, hỏng từ G1).
 
 ## 0.7.1 – Chấm tự động qua Claude Code (05/12/2026)
 

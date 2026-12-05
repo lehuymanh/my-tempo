@@ -285,7 +285,7 @@ uv sync --extra youtube
      "mcpServers": {
        "toeic-speaking": {
          "command": "uv",
-         "args": ["--directory", "E:\\TOEIC_GRADER", "run", "--no-sync", "toeic-mcp"]
+         "args": ["--directory", "E:\\TOEIC_GRADER\\engine", "run", "--no-sync", "toeic-mcp"]
        }
      }
    }
@@ -307,10 +307,13 @@ faster-whisper hay librosa.
 nguồn có thể dùng:
 
 ```powershell
-claude mcp add --scope user toeic-speaking -- uv --directory E:\TOEIC_GRADER run --no-sync toeic-mcp
+claude mcp add --scope user toeic-speaking -- uv --directory E:\TOEIC_GRADER\engine run --no-sync toeic-mcp
 ```
 
-Kiểm tra bằng `claude mcp list` (phải thấy `toeic-speaking` … Connected).
+Kiểm tra bằng `claude mcp list` (phải thấy `toeic-speaking` … Connected). Mở Claude Code ở gốc repo gộp
+thì không cần lệnh này: `.mcp.json` đã khai `toeic-speaking` với dữ liệu ở `du-lieu/noi-viet/`, cùng chỗ
+bộ máy mà máy chủ Nhịp chạy (xem `../docs/agent/noi-viet.md`). Các cách trên dùng thư mục dữ liệu mặc định
+của TOEIC Grader cũ cho tới khi gộp xong (G9).
 
 Mỗi cách chỉ cần làm một lần. `--no-sync` để uv không cài lại gì mỗi lần Claude khởi động server; nếu
 không có nó, uv có thể gặp `os error 32` khi server web đang chạy (xem mục YouTube bên dưới). Sau mỗi lần
@@ -359,7 +362,7 @@ Bài luyện chỉ một phần đề (xem "Luyện câu" bên dưới) không c
 ### Thử bằng MCP Inspector
 
 ```powershell
-npx @modelcontextprotocol/inspector uv --directory E:\TOEIC_GRADER run --no-sync toeic-mcp
+npx @modelcontextprotocol/inspector uv --directory E:\TOEIC_GRADER\engine run --no-sync toeic-mcp
 ```
 
 ## Chấm tự động qua Claude Code (0.8)

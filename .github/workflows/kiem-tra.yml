@@ -1,0 +1,37 @@
+# Kiểm tra repo gộp (docs/ke-hoach-v4-gop-noi-viet.md, G4): build + test Nhịp + pytest của bộ máy Nói & Viết (engine/).
+# Chạy khi mở hoặc cập nhật PR vào main, hoặc chạy tay: tab Actions → "Kiểm tra" → Run workflow.
+# Không chạy ở mỗi lần push để tiết kiệm phút Actions của repo private (máy Windows tính gấp đôi).
+# Biến CI (GitHub tự đặt) làm `npm run check` luôn chạy pytest của engine/; test e2e cần Chromium nên được bỏ qua.
+name: Kiểm tra
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kiem-tra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kiem-tra:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: "0.12.20"
+          enable-cache: true
+          cache-dependency-glob: engine/uv.lock
+      - name: Python 3.12 và thư viện của engine (theo engine/uv.lock)
+        working-directory: engine
+        run: uv sync --locked
+      - name: Kiểm tra (build, test Nhịp, pytest engine)
+        run: npm run check

@@ -22,6 +22,15 @@ tools/tests/fixtures/*.private.json
 
 # Cài đặt riêng của từng máy
 .claude/settings.local.json
+# .claude/: chỉ giữ phần harness dùng chung (quyền, hook, cấu hình xem trước, skill /them-bai-hoc);
+# bộ đếm autoharness và skill riêng do máy học không vào git (kế hoạch v4, G4)
+.claude/*
+!.claude/settings.json
+!.claude/launch.json
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/them-bai-hoc/
+.claude/skills/them-bai-hoc/.*
 
 # Tệp của hệ điều hành và Office
 Thumbs.db
