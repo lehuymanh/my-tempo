@@ -23,6 +23,7 @@ vào cuối các mục. Không sửa dòng cũ.
 - G1–G4 xong, đã merge vào `main` (PR #2, #3); CI lần đầu qua (Nhịp 715/729, engine 422).
 - Tiếp theo: G5a theo kế hoạch v4 mục 10.2 và mục 11.
 - G5a (2026-12-05): xong nền móng (`js/core/sw.js`, `js/domain/sw.js`, `js/features/sw.js`, `css/sw.css`, icon `mic`, `tools/tests/sw.test.mjs`, `AGENTS.md`, `README.md`), chờ người học duyệt trước khi sang G5b.
+- G5b (2026-12-05): xong thư viện đề, thêm đề video/Writing, sửa đề Writing (`js/features/sw-library.js`, `js/features/sw-writing-edit.js`, móc section `js/features/sw.js`, `css/sw.css`, `index.html`, `tools/tests/sw-library.test.mjs`, `engine/tests/e2e/test_nhip_sw_library.py`, `huong-dan.html`, `AGENTS.md`), chờ người học duyệt trước khi sang G5c.
 
 ## Bài học (viết thêm sau mỗi lần chạy)
 
@@ -31,9 +32,13 @@ vào cuối các mục. Không sửa dòng cũ.
 - Test `vm.createContext` với `node:assert/strict`: chuẩn hoá dữ liệu (`JSON.parse(JSON.stringify(...))`) trước `assert.deepEqual` để tránh lệch prototype cross-realm.
 - `TA.sw.buildUrl`: chặn ký tự điều khiển `[\x00-\x1f\x7f]`, `%25` (double-encoding) và kiểm hậu bằng `new URL(url, 'http://localhost')` vì WHATWG URL tự xoá `\n\t\r` trước khi chuẩn hoá `..`.
 - Thêm mục thứ 9 ("Nói & Viết") vào `#main-nav`: `css/sw.css` cần đặt `flex-shrink: 0` cho `.nav-link, .nav-link svg` và thu gọn khoảng cách desktop; `index.html` giữ `css/dictation.css` ở cuối và `css/mw.css` ngay sau `css/dict.css` theo test hiện có.
+- Quy tắc `.btn` / `display: flex` ghi đè thuộc tính HTML `[hidden]` — luôn thêm `[hidden] { display: none !important; }` trong vùng trang mới (`css/sw.css`).
+- `writing_import` chỉ trả tiêu đề `wp.title` khi đề Writing đạt `ready=True` (đủ 5 tranh Q1–5); khi thiếu tranh `registry.py` trả `folder.name`.
+- Trên Linux VM, lệnh gộp `npm run check -- --engine` chạm trần 600 s/lệnh và 2 test Windows-only ở `engine/tests/test_packaging_runtime.py` (`WindowsPath`) chỉ chạy trên Windows (CI `windows-latest`).
 
 ## Nhật ký lần chạy
 
 | Ngày | Task | Thành viên | Kết quả | Quota hoặc token | Ghi chú |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-05 | G5a | `@coordinator`, `@code`, `@test`, `@security`, `@docs`, `@ui`, `@exec-1` | PASS: `sw.test.mjs` 13/13; `npm run check` 720/742 đạt (22 bỏ qua, 0 trượt); 0 phát hiện bảo mật; 0 lỗi UI cao/vừa/thấp | Không rõ từ CLI | Chưa push/merge; chờ duyệt |
+| 2026-12-05 | G5b | `@coordinator`, `@code-b`, `@test-b`, `@security-b`, `@docs-b`, `@ui-b`, `@exec-b` | PASS: Nhịp `730/752` đạt (22 bỏ qua, `sw-library.test.mjs` 10/10); E2E `test_nhip_sw_library.py` `1/1` (Chrome thật); 7 suite engine liên quan `90/90`; 0 phát hiện bảo mật; 0 lỗi UI cao/vừa/thấp | Không rõ từ CLI | Trên Linux VM lệnh gộp chạm trần 600 s và 2 test Windows-only ở `test_packaging_runtime.py` không chạy trên Linux; chưa push/merge, chờ duyệt |

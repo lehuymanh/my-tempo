@@ -100,6 +100,7 @@
       <li><a href="#chep-chinh-ta">Nghe chép chính tả</a></li>
       <li><a href="#lam-bai">Làm bài</a></li>
       <li><a href="#phong-thi">Phòng thi, đề thi thử</a></li>
+      <li><a href="#noi-viet">Nói &amp; Viết</a></li>
       <li><a href="#loi-sai">Sổ lỗi sai, tiến độ</a></li>
       <li><a href="#nho-ai">Gửi tài liệu, nhờ AI</a></li>
       <li><a href="#cai-dat">Cài đặt</a></li>
@@ -221,6 +222,7 @@
           <tr><td>Ôn tập</td><td>Ôn thẻ từ vựng đến hạn; xem số thẻ cần ôn trong 14 ngày tới.</td></tr>
           <tr><td>Từ vựng</td><td>Sổ từ: lọc theo trạng thái Mới, Đang nhớ, Học lại, Vững; sửa từ.</td></tr>
           <tr><td>Bài tập</td><td>Mọi bài tập và kết quả; mở bài để làm hoặc ghi điểm. Đề thi thử có nút <span class="ui">Vào phòng thi</span>; nút <span class="ui">Tạo đề thi thử</span> ở đầu trang.</td></tr>
+          <tr><td>Nói &amp; Viết</td><td>Quản lý thư viện đề TOEIC Speaking &amp; Writing, thêm đề video hoặc Writing, xem cấu trúc chuẩn ETS (mở bằng <code>Nhip.cmd</code>). Xem <a href="#noi-viet">Nói &amp; Viết</a>.</td></tr>
           <tr><td>Lỗi sai</td><td>Sổ lỗi sai, lọc theo loại lỗi và Part; hiện 30 lỗi một lần, bấm <span class="ui">Xem thêm</span> để xem tiếp.</td></tr>
           <tr><td>Tiến độ</td><td>Điểm thi thử, độ chính xác theo Part, tỉ lệ nhớ đúng, những ngày có học.</td></tr>
           <tr><td>Gửi tài liệu</td><td>Gửi đề, bài về nhà, đáp án, ảnh bảng vào hộp thư của một buổi (mở bằng <code>Nhip.cmd</code>), kèm lời nhắn sẵn cho trợ lý AI. Xem <a href="#nho-ai">Gửi tài liệu, nhờ AI</a>.</td></tr>
@@ -237,6 +239,7 @@
           <tr><td>Chép chính tả từ video</td><td>Tạo bài chép từ video hoặc âm thanh kèm phụ đề, hoặc từ YouTube (bốn bước).</td><td>Nút <span class="ui">Tạo từ video và phụ đề</span> ở trang Chép chính tả và ở tab <span class="ui">Chép chính tả</span> của buổi học, <kbd>Ctrl</kbd> <kbd>K</kbd></td></tr>
           <tr><td>Phòng thi</td><td>Làm đề thi thử như thi trên máy tính. Xem <a href="#phong-thi">Phòng thi, đề thi thử</a>.</td><td>Nút <span class="ui">Vào phòng thi</span> ở trang Bài tập, tab <span class="ui">Bài tập</span> của buổi học, trang chủ</td></tr>
           <tr><td>Tạo đề thi thử</td><td>Dựng đề từ tệp nghe, PDF đề in và khoá đáp án (mở bằng <code>Nhip.cmd</code>).</td><td>Nút <span class="ui">Tạo đề thi thử</span> ở trang Bài tập, <kbd>Ctrl</kbd> <kbd>K</kbd></td></tr>
+          <tr><td>Xem &amp; sửa đề Writing</td><td>Hoàn thiện 8 câu đề Writing từ tài liệu gốc, cắt tranh cho câu 1–5 hoặc nhờ Claude điền giúp qua MCP (mở bằng <code>Nhip.cmd</code>).</td><td>Nút <span class="ui">Xem &amp; sửa đề</span> trên thẻ đề Writing ở trang Nói &amp; Viết</td></tr>
           <tr><td>Nguồn và giấy phép</td><td>Ghi công bản ghi giọng người thật và ảnh; nguồn và giấy phép của từ điển.</td><td><span class="ui">Cài đặt</span> → <span class="ui">Phát âm</span> hoặc <span class="ui">Từ điển</span>, <kbd>Ctrl</kbd> <kbd>K</kbd></td></tr>
         </tbody>
       </table>
@@ -551,6 +554,16 @@
     <p>Muốn có cả chữ đề trong ứng dụng (làm từng câu, có giải thích ngay), hoặc đề của bạn là tệp DOCX hay bảng tính? Gửi tệp ở trang <span class="ui">Gửi tài liệu</span> rồi nhắn trợ lý:</p>
     <p class="say">Dựng đề thi thử từ các tệp mới trong hộp thư, đề làm ngày 12/10.</p>
     <p>Trợ lý dựng khung 200 câu, gắn PDF làm đề in và điền chữ đề từ PDF có chữ. PDF scan hay ảnh thì phải chép nguyên văn từng câu, mất nhiều công, nên chỉ làm khi bạn cần. Đáp án chỉ lấy từ khoá bạn đưa; câu chưa có khoá thì để trống, trợ lý không đoán. Phòng thi dùng được ngay với PDF làm đề in, nên bạn không cần chữ đề nếu chỉ muốn tô phiếu.</p>
+
+    <h2 id="noi-viet">Nói &amp; Viết</h2>
+    <p>Trang <span class="ui">Nói &amp; Viết</span> (chỉ dùng khi mở bằng <code>Nhip.cmd</code>) kết nối với bộ máy Python chạy cục bộ trên máy để quản lý thư viện đề TOEIC Speaking (11 câu) và TOEIC Writing (8 câu). Mở bằng <code>index.html</code> thì trang chỉ báo đang ở chế độ tệp tĩnh.</p>
+    <ul>
+      <li><strong>Trạng thái bộ máy:</strong> đầu trang tự kiểm tra xem bộ máy đang khởi động, chưa cài (kèm lệnh <code>cd engine; uv sync</code> và nút <span class="ui">Chép lệnh</span>), đang dừng, gặp lỗi hay đã sẵn sàng (có nút <span class="ui">Kiểm tra lại</span>). Khi sẵn sàng, trang có hai tab: <span class="ui">Thư viện &amp; Thêm đề</span> và <span class="ui">Cấu trúc ETS</span>.</li>
+      <li><strong>Thêm đề video Speaking:</strong> kéo thả hoặc chọn tệp video có sẵn trên máy (<code>.mp4</code>, <code>.m4v</code>, <code>.webm</code>, <code>.mov</code>, <code>.mkv</code>; không tải video từ YouTube). Bộ máy tự tìm tiếng bíp để đánh dấu mốc 11 câu và tách ảnh, chữ của đề. Với đề video đã đủ mốc, bạn có thể mở <span class="ui">Xem 11 câu</span> để kiểm tra trạng thái từng câu, bấm <span class="ui">Tách đề</span> để điền thêm ảnh/chữ còn thiếu, hoặc <span class="ui">Xuất gói đề</span> thành gói đề trên máy. Nếu video thiếu mốc, mở mục <span class="ui">Nhờ Claude đánh dấu mốc (chưa đủ mốc)</span> và bấm <span class="ui">Chép lời nhắn</span> để gửi cho Claude qua MCP <code>toeic-speaking</code>.</li>
+      <li><strong>Thêm đề Writing và sửa đề:</strong> kéo thả, chọn nhiều tệp (<code>.docx</code>, <code>.pdf</code>, ảnh <code>.png</code>, <code>.jpg</code>, <code>.gif</code>, <code>.webp</code>) hoặc dán ảnh bằng <kbd>Ctrl</kbd> <kbd>V</kbd>, rồi bấm <span class="ui">Tạo đề Writing</span>. Trang <span class="ui">Xem &amp; sửa đề Writing</span> (mở bằng nút <span class="ui">Xem &amp; sửa đề</span> trên thẻ đề) chia 8 tab câu hỏi cạnh cột <span class="ui">Tài liệu gốc</span>: câu 1–5 chọn ảnh gốc để mở hộp <span class="ui">Cắt tranh</span> (kéo khoanh vùng rồi <span class="ui">Lưu vùng cắt</span>, hoặc <span class="ui">Dùng nguyên ảnh này</span>) và nhập hai từ cho sẵn; câu 6–7 nhập email và yêu cầu; câu 8 nhập câu hỏi bài luận; rồi bấm <span class="ui">Lưu đề</span>. Bạn cũng có thể bấm <span class="ui">Chép lời nhắn</span> ở mục <span class="ui">Nhờ Claude điền giúp</span> để Claude hoàn thiện 8 câu qua MCP <code>toeic-speaking</code>.</li>
+      <li><strong>Quản lý thư viện:</strong> lọc theo <span class="ui">Tất cả</span>, <span class="ui">Speaking</span>, <span class="ui">Gói đề</span>, <span class="ui">Video</span>, <span class="ui">Writing</span>, tìm theo tên hoặc mã đề, <span class="ui">Đổi tên</span> hoặc <span class="ui">Xoá đề</span> (chuyển vào thùng rác, có nút <span class="ui">Khôi phục</span> ngay trên thanh thông báo).</li>
+    </ul>
+    <p class="note">Phần thi trực tiếp, luyện từng câu, xem lại bài làm và chấm điểm tự động đang được bổ sung ở các bước tiếp theo.</p>
 
     <h2 id="loi-sai">Sổ lỗi sai và tiến độ</h2>
     <p>Mỗi lỗi có đáp án bạn chọn, đáp án đúng và giải thích của đề. Bấm <span class="ui">Viết lý do</span> để tự giải thích vì sao sai bằng lời của mình; việc này giúp nhớ lâu hơn đọc lời giải. Lọc theo loại lỗi (từ vựng, ngữ pháp, nghe nhầm, mắc bẫy…) để thấy mình hay sai ở đâu. Làm lại đúng thì bấm <span class="ui">Đã làm lại đúng</span>; bấm <span class="ui">Tạo thẻ ôn</span> để lỗi thành một thẻ trong lịch ôn. Sổ hiện 30 lỗi mỗi lần, lỗi "rất chắc mà vẫn sai" lên đầu; bấm <span class="ui">Xem thêm</span> để xem tiếp. Lỗi vào sổ từ ba nơi: làm bài trong ứng dụng, phòng thi (câu sai và câu bỏ trống, chia theo Part) và chép chính tả (nút <span class="ui">Ghi vào sổ lỗi sai</span>, loại "Nghe nhầm").</p>
