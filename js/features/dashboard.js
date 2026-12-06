@@ -208,7 +208,10 @@
         </div>
         ${day ? html`<p class="small muted" style="margin-bottom:8px">Mới nhất · ${U.relativeDay(day, today)}</p>
           <div class="row-wrap">${words.slice(0, 12).map((w) => html`<button type="button" class="chip chip--outline" data-action="edit-word" data-id="${w.id}" lang="en" style="cursor:pointer;border:0">${w.word}</button>`)}${words.length > 12 ? html`<span class="small muted">+${words.length - 12}</span>` : ''}</div>
-          <a class="link-btn" href="#/vocab" style="margin-top:14px">Mở sổ từ vựng ${TA.icon('arrow-right')}</a>`
+          <div class="row-wrap" style="margin-top:14px;justify-content:space-between">
+            <a class="link-btn" href="#/vocab">Mở sổ từ vựng ${TA.icon('arrow-right')}</a>
+            <a class="link-btn" href="#/notes?new=journal">Viết với từ vừa học ${TA.icon('arrow-right')}</a>
+          </div>`
           : html`<p class="small muted">Chưa có từ nào. Thêm từ mới ngay sau mỗi buổi học để bắt đầu lịch ôn.</p>`}
       </section>`;
     },
@@ -368,7 +371,7 @@
 
   function backupReminder(state, today) {
     if (TA.storage && TA.storage.mode === 'server') return '';
-    const n = state.sessions.length + state.vocab.length + state.exercises.length + (state.dictations || []).length;
+    const n = state.sessions.length + state.vocab.length + state.exercises.length + (state.dictations || []).length + (state.notes || []).length;
     if (n < 10) return '';
     const days = TA.backup.daysSinceBackup(state, today);
     if (days != null && days < 7) return '';
@@ -381,7 +384,7 @@
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
-      const isEmpty = !state.sessions.length && !state.vocab.length && !state.exercises.length && !(state.dictations || []).length;
+      const isEmpty = !state.sessions.length && !state.vocab.length && !state.exercises.length && !(state.dictations || []).length && !(state.notes || []).length;
       if (isEmpty) return html`${welcome()}`;
       // Nội dung lớp có thể đã được đồng bộ trước lần mở đầu tiên → vẫn chào và mời đặt mục tiêu.
       // reviewLog/classDays: người học cũ (onboarded vẫn là false) không bị hiện lại lời chào.
@@ -400,6 +403,7 @@
         const el = root.querySelector(`[data-widget="${w.id}"]`);
         if (el && w.mount) w.mount(el, { state, today, ctx });
       });
+      if (TA.motion) TA.motion.stagger(root, '[data-widget]');
       ctx.on('click', '[data-action="new-session"]', () => TA.forms.session());
       ctx.on('click', '[data-action="new-word"]', () => TA.forms.vocab());
       ctx.on('click', '[data-action="edit-habit"]', () => openHabitPanel());

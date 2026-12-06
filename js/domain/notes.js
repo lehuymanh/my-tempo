@@ -1,0 +1,247 @@
+/**
+ * Sổ Ghi chú & Nhật ký Viết tiếng Anh liên kết từ vựng FSRS (Chặng O1b).
+ *   TA.notes.add(state, data) / update / remove / get / sorted / search
+ *   TA.notes.dailyPrompt(date, offset)
+ *   TA.notes.suggestWords(state, { today, limit, exclude })
+ *   TA.notes.matchUsedWords(text, words)
+ *   TA.notes.cleanSelection(raw) / extractSentence(fullText, selected)
+ */
+(function (TA) {
+  'use strict';
+
+  const U = TA.util;
+
+  const PROMPTS = [
+    { id: 'work-summary', topic: 'Công việc / Học tập', prompt: 'Summarize one task you completed or worked on today in 3–5 sentences.', tip: 'Dùng thì quá khứ đơn và nối câu bằng so, because, hoặc however.' },
+    { id: 'email-followup', topic: 'Email công sở', prompt: 'Write a brief email following up on a delayed schedule or requesting an update.', tip: 'Bắt đầu lịch sự (“I hope you are doing well”) và chốt mốc thời gian rõ ràng.' },
+    { id: 'meeting-recap', topic: 'Tóm tắt trao đổi', prompt: 'Describe an important agreement or plan from a recent conversation or class.', tip: 'Thử dùng cấu trúc bị động hoặc “We agreed to…” để diễn đạt trang trọng.' },
+    { id: 'recommendation', topic: 'Đề xuất cải thiện', prompt: 'Suggest one practical way to improve your workplace, study routine, or local service.', tip: 'Nêu vấn đề trước, rồi đề xuất giải pháp bằng “should” hoặc “recommend + V-ing”.' },
+    { id: 'product-review', topic: 'Nhận xét sản phẩm', prompt: 'Explain why you would or would not recommend a tool, app, or book you use often.', tip: 'Đưa ra 1 ưu điểm cụ thể và 1 điểm có thể cải thiện.' },
+    { id: 'decision', topic: 'Quyết định gần đây', prompt: 'Describe a recent choice you made and what made you decide that way.', tip: 'So sánh hai phương án bằng “instead of” hoặc “compared to”.' },
+    { id: 'problem-solve', topic: 'Xử lý sự cố', prompt: 'Recall a small problem you faced recently and how you resolved it step by step.', tip: 'Kể theo trình tự: First, Next, Finally.' },
+    { id: 'customer-reply', topic: 'Phản hồi khách hàng', prompt: 'Write a short, polite apology and solution for a service issue or missed deadline.', tip: 'Dùng “We apologize for the inconvenience” và nêu bước khắc phục cụ thể.' },
+    { id: 'learning-note', topic: 'Chiêm nghiệm bài học', prompt: 'Explain one English grammar point or phrase you learned recently in your own words, with 2 example sentences.', tip: 'Tự giải thích lại giúp nhớ sâu hơn đọc lại (generation effect).' },
+    { id: 'announcement', topic: 'Thông báo nội bộ', prompt: 'Draft a short office announcement about an upcoming schedule change or event.', tip: 'Nêu rõ: What, When, Where và hành động người đọc cần làm.' },
+    { id: 'weekend-plan', topic: 'Kế hoạch sắp tới', prompt: 'Describe what you plan to focus on over the next few days and why it matters.', tip: 'Kết hợp “plan to”, “aim to” hoặc câu điều kiện loại 1.' },
+    { id: 'opinion', topic: 'Nêu quan điểm (Q8)', prompt: 'Do you prefer learning alone at your own pace or studying with a group? Give two reasons.', tip: 'Mở đầu rõ quan điểm (“In my view…”), sau đó mỗi lý do 1–2 câu kèm ví dụ nhỏ.' },
+  ];
+
+  const MAX_LEN = 60;
+  const MAX_WORDS = 4;
+  const WORD_RE = /^[A-Za-z]+(?:['\- ][A-Za-z]+)*$/;
+  const EDGE_RE = /^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/gu;
+  const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  function dailyPrompt(date = U.todayISO(), offset = 0) {
+    let h = 0;
+    const s = String(date || '');
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    const idx = (((h + (Number(offset) || 0)) % PROMPTS.length) + PROMPTS.length) % PROMPTS.length;
+    return PROMPTS[idx];
+  }
+
+  function wordCount(text) {
+    const m = String(text || '').trim().match(/[\p{L}\p{N}'-]+/gu);
+    return m ? m.length : 0;
+  }
+
+  function cleanTags(raw) {
+    const arr = Array.isArray(raw)
+      ? raw
+      : String(raw || '').split(/[,;\n]+/);
+    const out = [];
+    const seen = new Set();
+    for (const item of arr) {
+      const t = String(item || '').trim().replace(/^#+/, '').trim().toLowerCase().slice(0, 24);
+      if (!t || seen.has(t)) continue;
+      seen.add(t);
+      out.push(t);
+      if (out.length >= 8) break;
+    }
+    return out;
+  }
+
+  function cleanTargets(raw) {
+    const arr = Array.isArray(raw) ? raw : [];
+    const out = [];
+    const seen = new Set();
+    for (const item of arr) {
+      const w = String(item || '').trim().slice(0, 60);
+      const k = w.toLowerCase();
+      if (!w || seen.has(k)) continue;
+      seen.add(k);
+      out.push(w);
+      if (out.length >= 8) break;
+    }
+    return out;
+  }
+
+  /** Làm sạch 1–4 từ tiếng Anh vừa bôi đen để tạo thẻ nhanh; chuỗi Việt, số hoặc quá dài trả ''. */
+  function cleanSelection(raw) {
+    let s = String(raw == null ? '' : raw);
+    if (s.length > 400) return '';
+    try { s = s.normalize('NFKC'); } catch { /* bỏ qua */ }
+    s = s.replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
+      .replace(/[\u2018\u2019\u201B\u02BC\u2032]/g, '\'')
+      .replace(/[\u2010\u2011]/g, '-')
+      .replace(/\s+/g, ' ')
+      .replace(EDGE_RE, '')
+      .trim();
+    if (!s || s.length < 2 || s.length > MAX_LEN || !WORD_RE.test(s)) return '';
+    return s.split(' ').length <= MAX_WORDS ? s : '';
+  }
+
+  /** Trích một câu gọn chứa `selected` trong `fullText` để làm câu ví dụ cho thẻ mới. */
+  function extractSentence(fullText, selected) {
+    const full = String(fullText || '').replace(/\r/g, '\n').replace(/[ \t]+/g, ' ').trim();
+    const sel = cleanSelection(selected) || String(selected || '').trim();
+    if (!full || !sel || full.length <= sel.length + 2) return '';
+    const chunks = full.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
+    const re = !sel.includes(' ')
+      ? new RegExp(`(?:^|[^A-Za-z0-9'])${escRe(sel)}(?=$|[^A-Za-z0-9'])`, 'i')
+      : new RegExp(escRe(sel).replace(/\s+/g, '\\s+'), 'i');
+    const hit = chunks.find((c) => re.test(c));
+    if (!hit) return '';
+    if (hit.toLowerCase() === sel.toLowerCase()) return '';
+    return hit.length > 220 ? `${hit.slice(0, 217).trim()}…` : hit;
+  }
+
+  /** Chọn từ mục tiêu từ sổ từ vựng của người học: ưu tiên từ đang học / hay quên / sắp đến hạn. */
+  function suggestWords(state, { today = U.todayISO(), limit = 5, exclude = [] } = {}) {
+    const ex = new Set((exclude || []).map((w) => String(w || '').trim().toLowerCase()));
+    const pool = (state.vocab || []).filter((c) => {
+      if (!c || c.suspended) return false;
+      const w = String(c.word || '').trim();
+      if (!/[A-Za-z]{2,}/.test(w) || !String(c.meaning || '').trim()) return false;
+      return !ex.has(w.toLowerCase());
+    });
+    const score = (c) => {
+      const srs = c.srs || {};
+      const isNew = !srs.reps && !srs.last;
+      const mature = TA.srs && TA.srs.isMature ? TA.srs.isMature(c) : ((srs.interval || 0) >= 21);
+      const tier = !isNew && !mature ? 0 : isNew ? 1 : 2; // Đang nhớ > Mới > Đã vững
+      const lapses = Number(srs.lapses) || 0;
+      const dueBonus = srs.due && srs.due <= today ? 1 : 0;
+      return { tier, lapses, dueBonus, date: c.date || '' };
+    };
+    const sortedPool = [...pool].sort((a, b) => {
+      const sa = score(a), sb = score(b);
+      return sa.tier - sb.tier
+        || sb.lapses - sa.lapses
+        || sb.dueBonus - sa.dueBonus
+        || sb.date.localeCompare(sa.date)
+        || String(a.word).localeCompare(String(b.word));
+    });
+    return sortedPool.slice(0, limit).map((c) => ({
+      id: c.id,
+      word: c.word,
+      meaning: c.meaning,
+      pos: c.pos || '',
+    }));
+  }
+
+  /** Kiểm tra xem người học đã dùng những từ mục tiêu nào trong bài viết (hỗ trợ chia đuôi cơ bản). */
+  function matchUsedWords(text, words) {
+    const raw = String(text || '');
+    if (!raw.trim() || !Array.isArray(words) || !words.length) return [];
+    const norm = raw.toLowerCase().replace(/[\u2018\u2019]/g, '\'');
+    const used = [];
+    const seen = new Set();
+    for (const item of words) {
+      const w = String(typeof item === 'string' ? item : item?.word || '').trim();
+      const low = w.toLowerCase();
+      if (!w || seen.has(low)) continue;
+      let pattern;
+      if (!low.includes(' ')) {
+        const variants = [escRe(low), `${escRe(low)}(?:s|es|ed|d|ing)`];
+        if (/[^aeiou]y$/.test(low)) variants.push(`${escRe(low.slice(0, -1))}(?:ies|ied)`);
+        if (/[^e]e$/.test(low)) variants.push(`${escRe(low.slice(0, -1))}(?:ed|ing)`);
+        pattern = `(?:^|[^a-z0-9'])(?:${variants.join('|')})(?=$|[^a-z0-9'])`;
+      } else {
+        pattern = `(?:^|[^a-z0-9'])${escRe(low).replace(/\s+/g, '\\s+')}(?=$|[^a-z0-9'])`;
+      }
+      if (new RegExp(pattern, 'i').test(norm)) {
+        seen.add(low);
+        used.push(w);
+      }
+    }
+    return used;
+  }
+
+  function add(state, data = {}) {
+    if (!Array.isArray(state.notes)) state.notes = [];
+    const now = new Date().toISOString();
+    const kind = data.kind === 'journal' ? 'journal' : 'note';
+    const body = String(data.body || '');
+    const targetWords = cleanTargets(data.targetWords);
+    const rec = {
+      id: data.id || U.uid('nt'),
+      kind,
+      date: U.isISODate(data.date) ? data.date : U.todayISO(),
+      title: String(data.title || '').trim(),
+      body,
+      prompt: String(data.prompt || '').trim(),
+      tags: cleanTags(data.tags),
+      targetWords,
+      usedWords: matchUsedWords(body, targetWords),
+      wordCount: wordCount(body),
+      sessionId: data.sessionId || null,
+      pinned: !!data.pinned,
+      createdAt: now,
+      updatedAt: now,
+    };
+    if (data.sample) rec.sample = true;
+    state.notes.push(rec);
+    return rec;
+  }
+
+  function update(state, id, patch = {}) {
+    const rec = (state.notes || []).find((n) => n.id === id);
+    if (!rec) return null;
+    if ('kind' in patch) rec.kind = patch.kind === 'journal' ? 'journal' : 'note';
+    if ('date' in patch && U.isISODate(patch.date)) rec.date = patch.date;
+    if ('title' in patch) rec.title = String(patch.title || '').trim();
+    if ('body' in patch) rec.body = String(patch.body || '');
+    if ('prompt' in patch) rec.prompt = String(patch.prompt || '').trim();
+    if ('tags' in patch) rec.tags = cleanTags(patch.tags);
+    if ('targetWords' in patch) rec.targetWords = cleanTargets(patch.targetWords);
+    if ('sessionId' in patch) rec.sessionId = patch.sessionId || null;
+    if ('pinned' in patch) rec.pinned = !!patch.pinned;
+    rec.usedWords = matchUsedWords(rec.body, rec.targetWords || []);
+    rec.wordCount = wordCount(rec.body);
+    rec.updatedAt = new Date().toISOString();
+    return rec;
+  }
+
+  function remove(state, id) {
+    const list = state.notes || [];
+    const i = list.findIndex((n) => n.id === id);
+    if (i < 0) return null;
+    return list.splice(i, 1)[0];
+  }
+
+  const get = (state, id) => (state.notes || []).find((n) => n.id === id) || null;
+
+  function sorted(state) {
+    return [...(state.notes || [])].sort((a, b) =>
+      (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)
+      || String(b.date || '').localeCompare(String(a.date || ''))
+      || String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''))
+    );
+  }
+
+  function search(list, q) {
+    const k = U.fold(q);
+    if (!k) return list;
+    const terms = k.split(/\s+/).filter(Boolean);
+    return list.filter((n) => {
+      const hay = U.fold(`${n.title || ''} ${n.body || ''} ${(n.tags || []).join(' ')} ${n.prompt || ''}`);
+      return terms.every((t) => hay.includes(t));
+    });
+  }
+
+  TA.notes = {
+    PROMPTS, dailyPrompt, wordCount, cleanTags, cleanSelection, extractSentence,
+    suggestWords, matchUsedWords, add, update, remove, get, sorted, search,
+  };
+})(window.TA);

@@ -76,11 +76,12 @@
     </section>`;
   }
 
-  function vocab({ card = null, date, sessionId, onSaved } = {}) {
+  function vocab({ card = null, preset = null, date, sessionId, onSaved } = {}) {
     const state = TA.store.get();
     const isEdit = !!card;
-    const c = card || { word: '', meaning: '', ipa: '', pos: '', example: '', collocations: '', note: '', date: date || U.todayISO(), sessionId: sessionId || null };
-    const showMore = isEdit && (c.ipa || c.pos || c.example || c.collocations || c.note);
+    const p = !card && preset ? preset : {};
+    const c = card || { word: p.word || '', meaning: p.meaning || '', ipa: p.ipa || '', pos: p.pos || '', example: p.example || '', collocations: p.collocations || '', note: p.note || '', date: p.date || date || U.todayISO(), sessionId: p.sessionId ?? (sessionId || null) };
+    const showMore = (isEdit || !!p.example || !!p.note || !!p.collocations) && (c.ipa || c.pos || c.example || c.collocations || c.note);
 
     const body = html`${isEdit ? html`<div data-detail-box>${wordDetail(state, card)}</div>` : ''}<form class="stack" id="vocab-form" novalidate>
       ${isEdit ? html`<h3 class="section-title">Sửa từ</h3>` : ''}
@@ -96,7 +97,7 @@
       <details${attr('open', showMore)}>
         <summary class="link-btn" style="cursor:pointer">Thêm chi tiết: từ loại, phiên âm, câu ví dụ…</summary>
         <div class="form-grid" style="margin-top:14px">
-          ${field('Từ loại', html`<select class="input" name="pos"><option value="">—</option>${T.POS.map((p) => html`<option value="${p.id}"${attr('selected', c.pos === p.id)}>${p.label} ${p.full}</option>`)}</select>`)}
+          ${field('Từ loại', html`<select class="input" name="pos"><option value="">—</option>${T.POS.map((x) => html`<option value="${x.id}"${attr('selected', c.pos === x.id)}>${x.label} ${x.full}</option>`)}</select>`)}
           ${field('Phiên âm', html`<div class="input-row"><input class="input" name="ipa" value="${c.ipa}" placeholder="/ˌriːɪmˈbɜːrs/" lang="en">${TA.wordTools.available() ? html`<button type="button" class="btn btn--sm" data-find-ipa title="Tìm trên Wiktionary (gửi từ tiếng Anh ra mạng)">Tìm phiên âm</button>` : ''}</div><div data-ipa-check hidden aria-live="polite"></div>`, { hint: TA.wordTools.available() ? 'Phiên âm tự tìm lấy từ Wiktionary, theo từ loại và giọng trong Cài đặt → Phát âm; huy hiệu cho biết đã đối chiếu với CMUdict (giọng Mỹ), Britfone (giọng Anh) chưa.' : 'Huy hiệu cho biết phiên âm đã đối chiếu với CMUdict (giọng Mỹ), Britfone (giọng Anh) chưa.' })}
           ${field('Câu ví dụ', html`<textarea class="input" name="example" rows="2" lang="en" placeholder="Tự đặt một câu có dùng từ này">${c.example}</textarea>`, { full: true, hint: 'Tự viết câu của riêng bạn giúp nhớ lâu hơn chép lại (generation effect).' })}
           ${field('Cụm từ đi kèm', html`<input class="input" name="collocations" value="${c.collocations}" placeholder="reimburse sb for sth" lang="en">`, { full: true })}
@@ -228,10 +229,10 @@
           dictBox.innerHTML = String(TA.dictView.results(looked, { canOnline: W.available() }));
           dictBox.hidden = false;
         };
-        const lookup = async ({ online = false, quiet = false } = {}) => {
+        const lookup = async ({ online = false, quiet = false, offlineOnly = false } = {}) => {
           const word = form.word.value.trim();
           if (!word) { if (!quiet) { TA.ui.toast('Gõ từ trước đã', { type: 'error' }); form.word.focus(); } return; }
-          const wantOnline = (online || W.onlineAllowed()) && W.available();
+          const wantOnline = !offlineOnly && (online || W.onlineAllowed()) && W.available();
           const btn = el.querySelector('[data-dict-lookup]');
           if (btn) { btn.disabled = true; btn.textContent = 'Đang tra…'; }
           try {
@@ -319,8 +320,11 @@
           const nt = t.closest('[data-dict-note]');
           if (nt) { const line = TA.dictView.noteLine(d, nt.dataset.dictNote); if (line) appendField(form.note, line, '. ', 'Ghi chú'); }
         });
-        // Mở panel là nạp lõi (một lần, nền); xong thì có huy hiệu cho phiên âm đang có
-        TA.dict.ensureCore().then(showIpaCheck).catch(() => { /* thiếu tệp lõi: không có huy hiệu */ });
+        // Mở panel là nạp lõi (một lần, nền); xong thì có huy hiệu cho phiên âm đang có; nếu mở từ bôi đen thì tự tra lõi offline
+        TA.dict.ensureCore().then(() => {
+          showIpaCheck();
+          if (!isEdit && p.word && !form.meaning.value.trim()) lookup({ quiet: true, offlineOnly: true });
+        }).catch(() => { /* thiếu tệp lõi: không có huy hiệu */ });
 
         // Tự tìm (Cài đặt → Phát âm, mặc định tắt) khi rời ô "Từ" mà chưa có phiên âm; tự tra từ điển (Cài đặt → Từ điển)
         form.word.addEventListener('blur', () => {

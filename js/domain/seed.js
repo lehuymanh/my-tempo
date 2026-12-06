@@ -345,6 +345,7 @@
     state.sessions.filter((s) => s.sample).forEach((s) => TA.sessions.remove(state, s.id));
     state.vocab = state.vocab.filter((v) => !v.sample);
     state.exercises = state.exercises.filter((e) => !e.sample);
+    state.notes = (state.notes || []).filter((n) => !n.sample);
     state.reviewLog = state.reviewLog.filter((r) => !sampleCards.has(r.c));
     for (const [d, v] of Object.entries(state.daily)) if (v.s) delete state.daily[d];
     // Gỡ cài đặt mẫu mà người học chưa sửa lại
@@ -358,7 +359,8 @@
   }
 
   const hasSample = (state) => state.sessions.some((s) => s.sample) || state.vocab.some((v) => v.sample)
-    || state.exercises.some((e) => e.sample) || Object.keys((state.settings || {}).sampleSettings || {}).length > 0;
+    || state.exercises.some((e) => e.sample) || (state.notes || []).some((n) => n.sample)
+    || Object.keys((state.settings || {}).sampleSettings || {}).length > 0;
 
   TA.seed = { build, load, removeSample, hasSample };
 })(window.TA);

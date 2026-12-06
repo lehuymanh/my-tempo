@@ -22,13 +22,14 @@
 
   TA.registry.page({
     id: 'vocab', path: '/vocab', title: 'Sổ từ vựng',
-    nav: { label: 'Từ vựng', icon: 'cards', order: 30, mobile: true },
+    nav: { label: 'Từ vựng', icon: 'cards', order: 30, mobile: true, group: ['notes'] },
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
       const f = ctx.query.status || '';
       const q = ctx.query.q || '';
       const all = state.vocab;
+      const noteCount = (state.notes || []).length;
       const counts = {
         total: all.length,
         new: all.filter(TA.srs.isNew).length,
@@ -55,6 +56,11 @@
             <button type="button" class="btn btn--primary" data-action="new">${TA.icon('plus')}Thêm từ</button>
           </div>
         </header>
+
+        <nav class="subnav" aria-label="Phân mục từ vựng &amp; viết">
+          <a class="subnav__link" href="#/vocab" aria-current="page">${TA.icon('cards')}Sổ từ vựng</a>
+          <a class="subnav__link" href="#/notes">${TA.icon('pen')}Ghi chú &amp; Viết${noteCount ? html`<span class="subnav__badge">${noteCount}</span>` : ''}</a>
+        </nav>
 
         <div class="card" style="margin-bottom:24px">
           <div class="stat-row">

@@ -62,6 +62,8 @@
             <button type="button" class="menu__item" data-cmd="add-exercise">Bài tập &amp; kết quả</button>
             <button type="button" class="menu__item" data-cmd="add-mock">Điểm thi thử</button>
             <div class="menu__sep"></div>
+            <button type="button" class="menu__item" data-cmd="new-journal">Nhật ký viết tiếng Anh</button>
+            <button type="button" class="menu__item" data-cmd="new-note">Ghi chú nhanh</button>
             <a class="menu__item" href="#/tai-len">Gửi tài liệu cho trợ lý AI</a>
           </div>
         </div>
@@ -71,6 +73,7 @@
             <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/></svg>
           </button>
           <div class="menu" id="menu-more" hidden>
+            <a class="menu__item" href="#/notes">Ghi chú &amp; Nhật ký viết</a>
             <a class="menu__item" href="#/calendar">Lịch học</a>
             <a class="menu__item" href="#/mistakes">Sổ lỗi sai</a>
             <a class="menu__item" href="#/tai-len">Gửi tài liệu</a>
@@ -122,6 +125,7 @@
   <script src="js/core/registry.js" defer></script>
   <script src="js/core/router.js" defer></script>
   <script src="js/core/ui.js" defer></script>
+  <script src="js/core/motion.js" defer></script>
   <script src="js/core/speech.js" defer></script>
   <script src="js/core/charts.js" defer></script>
   <script src="js/core/upload.js" defer></script>
@@ -135,6 +139,7 @@
   <script src="js/domain/vocab.js" defer></script>
   <script src="js/domain/exercises.js" defer></script>
   <script src="js/domain/dictations.js" defer></script>
+  <script src="js/domain/notes.js" defer></script>
   <script src="js/domain/stats.js" defer></script>
   <script src="js/domain/backup.js" defer></script>
   <script src="js/domain/principles.js" defer></script>
@@ -155,6 +160,7 @@
   <script src="js/features/shared/word-tools.js" defer></script>
   <script src="js/features/shared/dict-view.js" defer></script>
   <script src="js/features/shared/forms.js" defer></script>
+  <script src="js/features/shared/selection-card.js" defer></script>
   <script src="js/features/dashboard.js" defer></script>
   <script src="js/features/calendar.js" defer></script>
   <script src="js/features/session/page.js" defer></script>
@@ -166,6 +172,7 @@
   <script src="js/features/review.js" defer></script>
   <script src="js/features/quiz.js" defer></script>
   <script src="js/features/vocab.js" defer></script>
+  <script src="js/features/notes.js" defer></script>
   <script src="js/features/practice.js" defer></script>
   <script src="js/features/mistakes.js" defer></script>
   <script src="js/features/progress.js" defer></script>

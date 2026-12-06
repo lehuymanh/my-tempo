@@ -29,6 +29,7 @@
       vocab: [],
       exercises: [],
       dictations: [],  // bài nghe chép chính tả (bản 4): { id, title, sessionId, source, media, segments, overrides, progress, … }
+      notes: [],       // ghi chú tự do & nhật ký viết tiếng Anh (O1b): { id, kind, date, title, body, tags, targetWords, … }
       reviewLog: [],   // lượt ôn gần nhất, tối đa TA.srs.LOG_CAP: { t, c, g, i, p, r, k?, x? } (xem js/domain/srs.js)
       daily: {},       // tổng hợp theo ngày: { 'YYYY-MM-DD': { rv, ag, nw, sec } }
       contentSync: { hash: null, at: null },  // lần đồng bộ nội dung lớp gần nhất (data/content.js)
@@ -211,7 +212,7 @@
     out.settings = cleanSettings({ ...d.settings, ...(s.settings || {}) });
     out.settings.weeklyGoals = { ...d.settings.weeklyGoals, ...((s.settings || {}).weeklyGoals || {}) };
     // Bỏ phần tử không phải đối tượng (tệp sửa tay, dữ liệu hỏng) để trang không vỡ
-    for (const k of ['sessions', 'vocab', 'exercises', 'dictations', 'reviewLog']) {
+    for (const k of ['sessions', 'vocab', 'exercises', 'dictations', 'notes', 'reviewLog']) {
       out[k] = Array.isArray(out[k]) ? out[k].filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : [];
     }
     if (!out.daily || typeof out.daily !== 'object') out.daily = {};
