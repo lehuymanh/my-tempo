@@ -18,6 +18,7 @@
   let run = null;
 
   const announce = (text) => TA.ui.announce && TA.ui.announce(text);
+  const quickLimit = (state) => Math.max(10, (state.settings?.habit?.minMinutes || 5) * 3);
 
   function filterFor(ctx) {
     const sid = ctx.query.session;
@@ -28,7 +29,7 @@
 
   const itemOf = (state, it) => state.vocab.find((c) => c.id === it.id);
 
-  function start(ctx, { practice = false } = {}) {
+  function start(ctx, { practice = false, limit = 0 } = {}) {
     const state = ctx.state;
     const filter = filterFor(ctx);
     let items;
@@ -38,11 +39,13 @@
       items = U.shuffle(recent).map((c) => ({ id: c.id, kind: 'main', relearn: true, practice: true }));
     } else {
       const q = TA.srs.buildQueue(state, { filter, ignoreLimits: !!filter, env: TA.speech.env() });
-      items = [...q.due, ...q.fresh].map((c) => ({ id: c.id, kind: TA.srs.kindOf(c), relearn: false }));
+      let list = [...q.due, ...q.fresh];
+      if (limit > 0 && list.length > limit) list = list.slice(0, limit);
+      items = list.map((c) => ({ id: c.id, kind: TA.srs.kindOf(c), relearn: false }));
     }
     if (!items.length) { TA.ui.toast('Không có thẻ nào để ôn', { type: 'info' }); return; }
     run = {
-      items, idx: 0, flipped: false, practice,
+      items, idx: 0, flipped: false, practice, quick: limit > 0,
       startedAt: Date.now(), cardStart: Date.now(),
       stats: { first: 0, remembered: 0, again: 0, relearned: 0, fresh: 0 },
       done: false, sessionFilter: ctx.query.session || null, played: -1,
@@ -114,6 +117,10 @@
     const minutes = Math.max(1, Math.round((total * 9) / 60));
     const ret = TA.srs.retention(state);
     const extras = [...q.due, ...q.fresh].filter((c) => c.kind).length;
+    const minM = state.settings?.habit?.minMinutes || 5;
+    const cap = quickLimit(state);
+    const canQuick = !ses && total > cap;
+    const preferQuick = canQuick && ctx.query.quick === '1';
 
     return html`
       <header class="page-head">
@@ -138,7 +145,13 @@
               <span class="chip chip--outline">${TA.icon('clock')}~${minutes} phút</span>
             </div>
             ${setupLine(state)}
-            <button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}Bắt đầu ôn <kbd style="margin-left:6px">Enter</kbd></button>
+            ${canQuick
+              ? html`<div class="row-wrap">${preferQuick
+                  ? html`<button type="button" class="btn btn--primary btn--lg" data-action="quick" data-autofocus>${TA.icon('clock')}Nhịp nhanh ${minM} phút (${cap} thẻ) <kbd style="margin-left:6px">Enter</kbd></button>
+                    <button type="button" class="btn btn--lg" data-action="start">${TA.icon('play')}Ôn hết (${total} thẻ)</button>`
+                  : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}Bắt đầu ôn <kbd style="margin-left:6px">Enter</kbd></button>
+                    <button type="button" class="btn btn--lg" data-action="quick">${TA.icon('clock')}Nhịp nhanh ${minM} phút (${cap} thẻ)</button>`}</div>`
+              : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}Bắt đầu ôn <kbd style="margin-left:6px">Enter</kbd></button>`}
           ` : html`
             <div class="empty__icon">${TA.icon('check')}</div>
             <div><div class="section-title">${ses ? 'Các từ của buổi này chưa đến hạn' : 'Hôm nay đã ôn xong'}</div>
@@ -274,19 +287,24 @@
     const s = run.stats;
     const pct = s.first ? Math.round((s.remembered / s.first) * 100) : null;
     const tomorrow = TA.srs.forecast(state, 2)[1]?.count || 0;
+    const leftQ = TA.srs.buildQueue(state, { env: TA.speech.env() });
+    const left = leftQ.due.length + leftQ.fresh.length;
     return html`<div class="review-shell">
       <section class="flash" style="gap:18px">
         <div class="empty__icon" style="width:56px;height:56px">${TA.icon('check')}</div>
-        <h1 class="flash__prompt" style="font-family:var(--font-serif);font-size:2rem">Xong lượt ôn</h1>
+        <h1 class="flash__prompt" style="font-family:var(--font-serif);font-size:2rem">${run.quick ? 'Đã giữ nhịp hôm nay' : 'Xong lượt ôn'}</h1>
         <div class="stat-row" style="width:100%;max-width:520px;text-align:left">
           <div class="stat"><span class="stat__label">Thẻ đã ôn</span><span class="stat__value">${run.practice ? run.items.length : s.first}</span></div>
           <div class="stat"><span class="stat__label">Nhớ ngay lần đầu</span><span class="stat__value">${pct == null ? '—' : `${pct}%`}</span></div>
           <div class="stat"><span class="stat__label">Thời gian</span><span class="stat__value">${Math.max(1, Math.round(run.seconds / 60))}<small>phút</small></span></div>
           <div class="stat"><span class="stat__label">Thẻ mới đã học</span><span class="stat__value">${s.fresh}</span></div>
         </div>
-        <p class="small subtle" style="max-width:48ch">${run.practice ? 'Lượt luyện thêm không thay đổi lịch ôn.' : `Ngày mai có khoảng ${tomorrow} thẻ đến hạn.`}${s.again ? ` ${s.again} thẻ bạn quên sẽ quay lại sớm, đó là điều bình thường khi học.` : ''}</p>
+        <p class="small subtle" style="max-width:48ch">${run.quick && left > 0
+          ? `Bạn đã hoàn thành nhịp ngắn hôm nay. Còn ${left} thẻ đến hạn — ôn tiếp hay dừng ở đây đều tốt.`
+          : run.practice ? 'Lượt luyện thêm không thay đổi lịch ôn.' : `Ngày mai có khoảng ${tomorrow} thẻ đến hạn.`}${s.again ? ` ${s.again} thẻ bạn quên sẽ quay lại sớm, đó là điều bình thường khi học.` : ''}</p>
         <div class="row-wrap" style="justify-content:center">
-          <a class="btn btn--primary" href="#/" data-action="finish">Về trang chủ</a>
+          ${run.quick && left > 0 ? html`<button type="button" class="btn btn--primary" data-action="continue">Ôn tiếp (${left} thẻ)</button>` : ''}
+          <a class="btn${run.quick && left > 0 ? '' : ' btn--primary'}" href="#/" data-action="finish">Về Hành trình</a>
           <a class="btn" href="#/vocab" data-action="finish">Sổ từ vựng</a>
         </div>
       </section>
@@ -295,7 +313,7 @@
 
   TA.registry.page({
     id: 'review', path: '/review', title: 'Ôn tập',
-    nav: { label: 'Ôn tập', icon: 'repeat', order: 30, mobile: true, badge: (state) => {
+    nav: { label: 'Ôn tập', icon: 'repeat', order: 20, mobile: true, badge: (state) => {
       const q = TA.srs.buildQueue(state);
       return q.due.length + q.fresh.length;
     } },
@@ -338,6 +356,8 @@
         if (b) TA.ui.speakFrom(b);
       }
       ctx.on('click', '[data-action="start"]', () => start(ctx));
+      ctx.on('click', '[data-action="quick"]', () => start(ctx, { limit: quickLimit(ctx.state) }));
+      ctx.on('click', '[data-action="continue"]', () => { run = null; TA.router.navigate('/review'); });
       ctx.on('click', '[data-action="practice"]', () => start(ctx, { practice: true }));
       ctx.on('click', '[data-dismiss-notice]', (e, b) => dismissNotice(b.dataset.dismissNotice));
       // Lật thẻ rồi đọc đáp án cho trình đọc màn hình (nút “Hiện đáp án” đã bị thay nên tiêu điểm mất)
@@ -368,7 +388,17 @@
         if (document.querySelector('.panel, .dialog[open], .palette')) return;
         // Liên kết và nút đang có tiêu điểm giữ hành vi Enter/Space gốc
         if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('a, button, summary')) return;
-        if (!run) { if (e.key === 'Enter' && root.querySelector('[data-action="start"]')) { e.preventDefault(); start(ctx); } return; }
+        if (!run) {
+          if (e.key === 'Enter') {
+            const prim = root.querySelector('[data-action="quick"].btn--primary, [data-action="start"].btn--primary');
+            if (prim) {
+              e.preventDefault();
+              if (prim.dataset.action === 'quick') start(ctx, { limit: quickLimit(ctx.state) });
+              else start(ctx);
+            }
+          }
+          return;
+        }
         if (run.done) return;
         if ((e.key === ' ' || e.key === 'Enter') && !run.flipped) { e.preventDefault(); flip(); return; }
         // R nghe, Shift R nghe chậm (chỉ khi nút nghe đang hiện: thẻ Việt → Anh, điền từ chưa lật thì không)

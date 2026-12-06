@@ -306,6 +306,17 @@
           </form>
         </section>
 
+        <section class="settings-section" id="nhip-hoc">
+          <div><h2>Nhịp học hằng ngày (Nếu–Thì)</h2><p class="muted">Gắn việc học vào một thói quen có sẵn (Gollwitzer, 1999) và đặt mức tối thiểu để giữ nhịp kể cả ngày bận.</p></div>
+          <form class="form-grid" data-form="habit" novalidate>
+            ${field('Khi nào / sau việc gì', html`<input class="input" name="cue" maxlength="160" value="${st.habit?.cue || ''}" placeholder="vd. Sau bữa tối lúc 20:00">`)}
+            ${field('Tôi sẽ làm', html`<input class="input" name="action" maxlength="160" value="${st.habit?.action || ''}" placeholder="vd. Ôn 15 thẻ từ vựng hoặc chép 1 đoạn ngắn">`)}
+            ${field('Mức tối thiểu mỗi ngày', html`<select class="input" name="minMinutes">${[[5, '5 phút (khuyến nghị)'], [10, '10 phút'], [15, '15 phút']].map(([m, lb]) => html`<option value="${m}"${attr('selected', (st.habit?.minMinutes || 5) === m)}>${lb}</option>`)}</select>`)}
+            ${field('Lý do học của bạn', html`<input class="input" name="reason" maxlength="200" value="${st.habit?.reason || ''}" placeholder="vd. Tự tin đọc tài liệu và giao tiếp công việc">`)}
+            <div class="full"><button class="btn btn--primary" type="submit">Lưu</button></div>
+          </form>
+        </section>
+
         <section class="settings-section" id="on-tap">
           <div><h2>Ôn tập</h2><p class="muted">FSRS-6 ước lượng khả năng nhớ của từng thẻ và hẹn ôn khi khả năng nhớ giảm tới mục tiêu. Giới hạn thẻ mới mỗi ngày giúp khối lượng ôn không dồn lên quá sức.</p></div>
           <form class="form-grid" data-form="review" novalidate>
@@ -436,6 +447,15 @@
       saveForm('profile', (s, v) => Object.assign(s.settings, { name: v.name, examDate: v.examDate, targetScore: v.targetScore, baselineScore: v.baselineScore, onboarded: true }));
       saveForm('weekly', (s, v) => Object.assign(s.settings.weeklyGoals, {
         reviews: v.reviews ?? 0, newWords: v.newWords ?? 0, exercises: v.exercises ?? 0,
+      }));
+      saveForm('habit', (s, v) => Object.assign(s.settings, {
+        habit: {
+          cue: String(v.cue || '').trim().slice(0, 160),
+          action: String(v.action || '').trim().slice(0, 160),
+          minMinutes: [5, 10, 15].includes(Number(v.minMinutes)) ? Number(v.minMinutes) : 5,
+          reason: String(v.reason || '').trim().slice(0, 200),
+        },
+        onboarded: true,
       }));
       saveForm('review', (s, v) => {
         const toFsrs = v.srsAlgorithm === 'fsrs' && s.settings.srsAlgorithm !== 'fsrs';

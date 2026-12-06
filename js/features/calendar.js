@@ -84,7 +84,7 @@
 
   TA.registry.page({
     id: 'calendar', path: '/calendar', title: 'Lịch học',
-    nav: { label: 'Lịch học', icon: 'calendar', order: 20, mobile: true },
+    nav: { label: 'Lịch học', icon: 'calendar', order: 25, secondary: true },
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
@@ -113,6 +113,7 @@
             <p class="page-lede small">${inMonth.length ? `${inMonth.length} buổi trong tháng · đã học ${doneN}` : 'Chưa có buổi học trong tháng này.'}</p>
           </div>
           <div class="page-actions">
+            <a class="btn btn--ghost" href="#/">Về Hành trình</a>
             <a class="btn" href="#/settings#lich-lop">${TA.icon('calendar')}Tạo lịch cả khoá</a>
             <button type="button" class="btn btn--primary" data-action="new-session" data-date="${sel}">${TA.icon('plus')}Tạo buổi học</button>
           </div>

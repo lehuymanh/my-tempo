@@ -1,5 +1,5 @@
 /**
- * Trang chủ — “Hôm nay làm gì?” + mục tiêu tuần + phản hồi cụ thể.
+ * Hành trình — “Hôm nay làm gì?” + bản đồ chặng/cột mốc + 4 mạch Nation + Nếu–Thì.
  * Các khối là widget đăng ký qua TA.registry.widget → thêm khối mới không cần sửa tệp này.
  */
 (function (TA) {
@@ -24,6 +24,9 @@
       const latest = TA.stats.latestScore(state);
       const base = st.baselineScore;
       const target = st.targetScore;
+      const j = TA.stats.journey(state, today);
+      const tp = TA.stats.todayProgress(state, today);
+      const hb = st.habit || {};
 
       const items = [];
       if (reviewCount) {
@@ -31,7 +34,9 @@
           <span class="today-item__icon">${TA.icon('repeat')}</span>
           <div class="today-item__text"><div class="today-item__title">Ôn ${q.due.length} thẻ đến hạn${q.fresh.length ? ` + ${q.fresh.length} từ mới` : ''}</div>
           <div class="today-item__sub">Khoảng ${Math.max(1, Math.round((reviewCount * 9) / 60))} phút · tự nhớ trước khi lật thẻ</div></div>
-          <a class="btn btn--primary btn--sm" href="#/review">Bắt đầu</a></li>`);
+          ${reviewCount > tp.quickCards
+            ? html`<div class="today-item__actions"><a class="btn btn--sm" href="#/review?quick=1">Nhịp ${tp.minMinutes}p</a><a class="btn btn--primary btn--sm" href="#/review">Bắt đầu</a></div>`
+            : html`<a class="btn btn--primary btn--sm" href="#/review">Bắt đầu</a>`}</li>`);
       } else {
         items.push(html`<li class="today-item"><span class="today-item__icon">${TA.icon('check')}</span>
           <div class="today-item__text"><div class="today-item__title">Đã ôn xong thẻ hôm nay</div><div class="today-item__sub">Lịch ôn tiếp theo được tính tự động</div></div></li>`);
@@ -67,16 +72,27 @@
 
       return html`<section class="hero" aria-labelledby="hero-title">
         <div style="position:relative;z-index:1">
-          <div class="hero__date">${U.fmtDate(today)}</div>
+          <div class="hero__top">
+            <span class="hero__date">${U.fmtDate(today)}</span>
+            <span class="chip chip--accent" title="${j.stage.summary}">Chặng ${j.stage.index}/5 · ${j.stage.label}</span>
+          </div>
           <h1 class="hero__title" id="hero-title">${U.greeting()}${st.name ? `, ${st.name}` : ''}.</h1>
+          ${hb.reason ? html`<p class="hero__reason">${hb.reason}</p>` : ''}
           <div class="hero__meta">
             ${exam ? html`<span>${TA.icon('cap')}${exam.days > 0 ? `Còn ${exam.days} ngày đến kỳ thi` : exam.days === 0 ? 'Hôm nay là ngày thi' : 'Kỳ thi đã qua'}</span>` : html`<a href="#/settings">${TA.icon('cap')}Đặt ngày thi</a>`}
             <span>${TA.icon('target')}Mục tiêu ${target} điểm</span>
             <span>${TA.icon('flame')}${TA.stats.streak(state, today)} ngày liên tục</span>
+            <span class="hero__rhythm${tp.done ? ' is-done' : ''}">${TA.icon(tp.done ? 'check' : 'clock')}${tp.done ? `Đã giữ nhịp hôm nay (~${tp.minutes} phút)` : `Nhịp tối thiểu: ${tp.minMinutes} phút`}</span>
+          </div>
+          <div class="habit-bar">
+            <span class="habit-bar__text">${hb.cue && hb.action
+              ? html`<b>Nếu–Thì:</b> Khi ${hb.cue}, tôi sẽ ${hb.action} (${hb.minMinutes} phút).`
+              : 'Kế hoạch Nếu–Thì giúp giữ nhịp học đều mà không phụ thuộc ý chí.'}</span>
+            <button type="button" class="btn btn--sm${hb.cue && hb.action ? ' btn--ghost' : ''}" data-action="edit-habit">${hb.cue && hb.action ? 'Sửa' : html`${TA.icon('clock')}Đặt Nếu–Thì`}</button>
           </div>
           <ol class="today-list">${items}</ol>
         </div>
-        <aside class="score-card" aria-label="Điểm số">
+        <aside class="score-card" aria-label="Điểm số và cột mốc">
           <div class="row"><span class="stat__label">${latest?.date ? `Thi thử gần nhất · ${U.fmtDate(latest.date, 'short')}` : 'Điểm đầu vào'}</span></div>
           <div class="score-card__value">${latest ? latest.value : '—'}<small>/ 990</small></div>
           ${latest ? html`
@@ -88,6 +104,13 @@
             <p class="small subtle">${latest.value >= target ? 'Đã đạt mục tiêu. Hãy cân nhắc đặt mục tiêu cao hơn.' : html`Còn <b>${target - latest.value}</b> điểm${base && latest.value > base ? html` · đã tăng <b>${latest.value - base}</b> từ đầu vào` : ''}.`}</p>
           ` : html`<p class="small muted">Ghi điểm thi thử để theo dõi khoảng cách đến mục tiêu.</p>`}
           <a class="link-btn" href="#/progress">Xem tiến độ ${TA.icon('arrow-right')}</a>
+          <div class="journey-steps" aria-label="Các cột mốc hành trình">
+            ${j.milestones.map((m) => html`<div class="journey-step${m.done ? ' is-done' : ''}">
+              <span class="journey-step__dot">${m.done ? TA.icon('check', { size: 12, stroke: 2.5 }) : ''}</span>
+              <span class="journey-step__label">${m.label}</span>
+              <span class="journey-step__detail num">${m.detail}</span>
+            </div>`)}
+          </div>
         </aside>
       </section>`;
     },
@@ -99,6 +122,7 @@
     render({ state, today }) {
       const w = TA.stats.week(state, today);
       const act = TA.stats.activityByDay(state);
+      const j = TA.stats.journey(state, today);
       const days = Array.from({ length: 7 }, (_, i) => U.addDays(w.start, i));
       return html`<section class="card" aria-labelledby="w-title">
         <div class="card__head"><h2 class="card__title" id="w-title">Tuần này</h2><span class="card__hint">${U.fmtDate(w.start, 'short')} – ${U.fmtDate(w.end, 'short')}</span></div>
@@ -111,6 +135,36 @@
             <span class="goal-row__value num">${it.value}<small> / ${it.goal}</small></span>
             ${V.meter(it.value, it.goal, { thin: true, label: it.label })}
           </div>`)}</div>
+        <p class="xs muted" style="margin-top:14px">${j.activeWeek}/7 ngày tuần này · lỡ 1 ngày không sao, đừng bỏ 2 ngày liên tiếp.</p>
+      </section>`;
+    },
+  });
+
+  // ---------- Cân bằng 4 mạch học (Nation, 2007) ----------
+  TA.registry.widget({
+    id: 'strands', order: 25, span: 7,
+    render({ state, today }) {
+      const fs = TA.stats.fourStrands(state, { days: 14, today });
+      return html`<section class="card" aria-labelledby="st-title">
+        <div class="card__head"><h2 class="card__title" id="st-title">Cân bằng 4 mạch học</h2><a class="card__hint" href="#/method#p-strands">14 ngày · Nation 25%</a></div>
+        <div class="strand-list">${fs.strands.map((x) => html`<div class="strand-row">
+          <div class="strand-row__head">
+            <span class="strand-row__label">${x.label}</span>
+            <span class="strand-row__hint truncate">${x.hint}</span>
+            <span class="strand-row__pct num">${x.pct}%</span>
+          </div>
+          <div class="strand-track" role="img" aria-label="${x.label}: ${x.pct}% (mục tiêu 25%)">
+            <div class="strand-track__fill${x.status === 'low' ? ' strand-track__fill--low' : ''}" style="width:${U.clamp(x.pct, 0, 100)}%"></div>
+            <span class="strand-track__mark" title="Mốc cân bằng 25%"></span>
+          </div>
+        </div>`)}</div>
+        ${fs.suggestion
+          ? html`<div class="focus-item" style="margin-top:14px;padding-bottom:0;border-bottom:0">
+              <span class="focus-item__icon">${TA.icon('bulb')}</span>
+              <span class="focus-item__text">${fs.suggestion.text}</span>
+              <a class="btn btn--sm btn--ghost" href="${fs.suggestion.href}">${fs.suggestion.cta}</a>
+            </div>`
+          : html`<p class="xs muted" style="margin-top:14px">4 mạch tự động cập nhật khi bạn ôn thẻ, làm bài, nghe chép, tự đánh giá buổi học hoặc luyện Nói &amp; Viết.</p>`}
       </section>`;
     },
   });
@@ -138,9 +192,31 @@
     },
   });
 
+  // ---------- Từ mới gần đây ----------
+  TA.registry.widget({
+    id: 'recent-vocab', order: 35, span: 5,
+    render({ state, today }) {
+      const byDay = U.groupBy(U.sortBy(state.vocab, (v) => v.date, -1), (v) => v.date);
+      const [day, words] = [...byDay.entries()][0] || [];
+      const total = state.vocab.length;
+      const mature = state.vocab.filter(TA.srs.isMature).length;
+      return html`<section class="card" aria-labelledby="v-title">
+        <div class="card__head"><h2 class="card__title" id="v-title">Từ vựng</h2><button class="btn btn--sm" data-action="new-word">${TA.icon('plus')}Thêm từ</button></div>
+        <div class="stat-row" style="margin-bottom:18px">
+          <div class="stat"><span class="stat__label">Tổng số từ</span><span class="stat__value">${total}</span></div>
+          <div class="stat"><span class="stat__label">Đã vững (≥ 21 ngày)</span><span class="stat__value">${mature}</span></div>
+        </div>
+        ${day ? html`<p class="small muted" style="margin-bottom:8px">Mới nhất · ${U.relativeDay(day, today)}</p>
+          <div class="row-wrap">${words.slice(0, 12).map((w) => html`<button type="button" class="chip chip--outline" data-action="edit-word" data-id="${w.id}" lang="en" style="cursor:pointer;border:0">${w.word}</button>`)}${words.length > 12 ? html`<span class="small muted">+${words.length - 12}</span>` : ''}</div>
+          <a class="link-btn" href="#/vocab" style="margin-top:14px">Mở sổ từ vựng ${TA.icon('arrow-right')}</a>`
+          : html`<p class="small muted">Chưa có từ nào. Thêm từ mới ngay sau mỗi buổi học để bắt đầu lịch ôn.</p>`}
+      </section>`;
+    },
+  });
+
   // ---------- Buổi học ----------
   TA.registry.widget({
-    id: 'sessions', order: 40, span: 7,
+    id: 'sessions', order: 40, span: 12,
     render({ state, today }) {
       const list = TA.sessions.sorted(state);
       const past = list.filter((s) => s.date < today).slice(-3).reverse();
@@ -158,30 +234,8 @@
         </a>`;
       };
       return html`<section class="card" aria-labelledby="s-title">
-        <div class="card__head"><h2 class="card__title" id="s-title">Buổi học</h2><a class="link-btn" href="#/calendar">Mở lịch ${TA.icon('arrow-right')}</a></div>
-        ${rows.length ? html`<div class="list">${rows.map(row)}</div>` : V.empty({ icon: 'calendar', title: 'Chưa có buổi học', text: 'Tạo buổi học đầu tiên, hoặc đặt lịch lớp trong Cài đặt để tạo cả khoá một lần.', actions: html`<button class="btn btn--primary btn--sm" data-action="new-session">${TA.icon('plus')}Tạo buổi học</button><a class="btn btn--sm" href="#/settings#lich-lop">Đặt lịch lớp</a>` })}
-      </section>`;
-    },
-  });
-
-  // ---------- Từ mới gần đây ----------
-  TA.registry.widget({
-    id: 'recent-vocab', order: 50, span: 5,
-    render({ state, today }) {
-      const byDay = U.groupBy(U.sortBy(state.vocab, (v) => v.date, -1), (v) => v.date);
-      const [day, words] = [...byDay.entries()][0] || [];
-      const total = state.vocab.length;
-      const mature = state.vocab.filter(TA.srs.isMature).length;
-      return html`<section class="card" aria-labelledby="v-title">
-        <div class="card__head"><h2 class="card__title" id="v-title">Từ vựng</h2><button class="btn btn--sm" data-action="new-word">${TA.icon('plus')}Thêm từ</button></div>
-        <div class="stat-row" style="margin-bottom:18px">
-          <div class="stat"><span class="stat__label">Tổng số từ</span><span class="stat__value">${total}</span></div>
-          <div class="stat"><span class="stat__label">Đã vững (≥ 21 ngày)</span><span class="stat__value">${mature}</span></div>
-        </div>
-        ${day ? html`<p class="small muted" style="margin-bottom:8px">Mới nhất · ${U.relativeDay(day, today)}</p>
-          <div class="row-wrap">${words.slice(0, 12).map((w) => html`<button type="button" class="chip chip--outline" data-action="edit-word" data-id="${w.id}" lang="en" style="cursor:pointer;border:0">${w.word}</button>`)}${words.length > 12 ? html`<span class="small muted">+${words.length - 12}</span>` : ''}</div>
-          <a class="link-btn" href="#/vocab" style="margin-top:14px">Mở sổ từ vựng ${TA.icon('arrow-right')}</a>`
-          : html`<p class="small muted">Chưa có từ nào. Thêm từ mới ngay sau mỗi buổi học để bắt đầu lịch ôn.</p>`}
+        <div class="card__head"><h2 class="card__title" id="s-title">Buổi học</h2><div class="row"><a class="link-btn" href="#/tai-len">Gửi tài liệu</a><a class="link-btn" href="#/calendar">Mở lịch ${TA.icon('arrow-right')}</a></div></div>
+        ${rows.length ? html`<div class="list list--grid">${rows.map(row)}</div>` : V.empty({ icon: 'calendar', title: 'Chưa có buổi học', text: 'Tạo buổi học đầu tiên, hoặc đặt lịch lớp trong Cài đặt để tạo cả khoá một lần.', actions: html`<button class="btn btn--primary btn--sm" data-action="new-session">${TA.icon('plus')}Tạo buổi học</button><a class="btn btn--sm" href="#/settings#lich-lop">Đặt lịch lớp</a>` })}
       </section>`;
     },
   });
@@ -202,6 +256,87 @@
       if (box) ctx.cleanup(TA.viz.heatmap(box, { counts: TA.stats.activityByDay(state), weeks: 17, end: today, unit: 'hoạt động' }));
     },
   });
+
+  // ---------- Đặt nhanh Kế hoạch Nếu–Thì ----------
+  function openHabitPanel() {
+    const hb = TA.store.get().settings.habit || {};
+    let mins = [5, 10, 15].includes(Number(hb.minMinutes)) ? Number(hb.minMinutes) : 5;
+    const body = html`<form class="stack" id="habit-form" novalidate>
+      <p class="small subtle">Gắn việc học vào một thói quen sẵn có (Gollwitzer, 1999) để tự bắt đầu mà không phải đắn đo.</p>
+      <label class="field">
+        <span class="field__label">Khi nào / sau việc gì</span>
+        <input class="input" name="cue" maxlength="160" value="${hb.cue || ''}" placeholder="vd. Sau bữa tối lúc 20:00" data-autofocus>
+        <div class="row-wrap" style="margin-top:6px">
+          ${['Sau bữa sáng', '20:00 sau bữa tối', 'Trước khi đi ngủ'].map((p) => html`<button type="button" class="chip chip--outline" data-pick-cue="${p}">${p}</button>`)}
+        </div>
+      </label>
+      <label class="field">
+        <span class="field__label">Tôi sẽ làm</span>
+        <input class="input" name="action" maxlength="160" value="${hb.action || ''}" placeholder="vd. Ôn 15 thẻ từ vựng hoặc chép 1 đoạn ngắn">
+        <div class="row-wrap" style="margin-top:6px">
+          ${['Ôn 15 thẻ từ vựng', 'Nghe chép 1 đoạn ngắn'].map((p) => html`<button type="button" class="chip chip--outline" data-pick-action="${p}">${p}</button>`)}
+        </div>
+      </label>
+      <div class="field">
+        <span class="field__label" id="hb-min-lbl">Mức tối thiểu mỗi ngày</span>
+        <div class="segmented" role="group" aria-labelledby="hb-min-lbl">
+          ${[5, 10, 15].map((m) => html`<button type="button" data-pick-min="${m}" aria-pressed="${mins === m}">${m} phút</button>`)}
+        </div>
+        <span class="field__hint">Ngày bận chỉ cần giữ đúng mức tối thiểu này là chuỗi không đứt.</span>
+      </div>
+      <label class="field">
+        <span class="field__label">Lý do học của bạn (tuỳ chọn)</span>
+        <input class="input" name="reason" maxlength="200" value="${hb.reason || ''}" placeholder="vd. Tự tin đọc tài liệu và giao tiếp công việc">
+      </label>
+      <div class="callout callout--quiet small" data-habit-preview></div>
+    </form>`;
+    const foot = html`<button type="button" class="btn btn--ghost" data-close>Huỷ</button><button type="submit" form="habit-form" class="btn btn--primary">Lưu kế hoạch</button>`;
+    TA.ui.panel({
+      title: 'Kế hoạch Nếu–Thì',
+      body,
+      foot,
+      onMount(el, api) {
+        const form = el.querySelector('#habit-form');
+        const preview = el.querySelector('[data-habit-preview]');
+        const cueIn = form.elements.cue;
+        const actIn = form.elements.action;
+        const sync = () => {
+          const c = cueIn.value.trim() || '…';
+          const a = actIn.value.trim() || '…';
+          preview.textContent = `“Khi ${c}, tôi sẽ ${a} tối thiểu ${mins} phút.”`;
+        };
+        el.addEventListener('click', (e) => {
+          const pc = e.target.closest('[data-pick-cue]');
+          if (pc) { cueIn.value = pc.dataset.pickCue; sync(); }
+          const pa = e.target.closest('[data-pick-action]');
+          if (pa) { actIn.value = pa.dataset.pickAction; sync(); }
+          const pm = e.target.closest('[data-pick-min]');
+          if (pm) {
+            mins = Number(pm.dataset.pickMin);
+            el.querySelectorAll('[data-pick-min]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.pickMin) === mins)));
+            sync();
+          }
+        });
+        cueIn.addEventListener('input', sync);
+        actIn.addEventListener('input', sync);
+        sync();
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          TA.store.update((s) => {
+            s.settings.habit = {
+              cue: cueIn.value.trim().slice(0, 160),
+              action: actIn.value.trim().slice(0, 160),
+              minMinutes: mins,
+              reason: form.elements.reason.value.trim().slice(0, 200),
+            };
+            s.settings.onboarded = true;
+          });
+          api.close();
+          TA.ui.toast('Đã lưu kế hoạch Nếu–Thì');
+        });
+      },
+    });
+  }
 
   // ---------- Trang ----------
   /**
@@ -226,7 +361,7 @@
       <ol class="welcome__steps">
         <li><div><b>Đặt mục tiêu</b><p class="small muted">Điểm mục tiêu, ngày thi, lịch lớp. Ứng dụng tạo sẵn các buổi học trên lịch.</p></div></li>
         <li><div><b>Sau mỗi buổi</b><p class="small muted">Ghi chú kiểu Cornell, thêm từ mới, ghi kết quả bài tập và các lỗi sai.</p></div></li>
-        <li><div><b>Mỗi ngày 10 phút</b><p class="small muted">Ôn thẻ đến hạn. Lịch ôn giãn dần theo mức bạn nhớ từng từ.</p></div></li>
+        <li><div><b>Mỗi ngày 5 phút</b><p class="small muted">Ôn thẻ đến hạn. Lịch ôn giãn dần theo mức bạn nhớ từng từ.</p></div></li>
       </ol>
     </section>`;
   }
@@ -241,8 +376,8 @@
   }
 
   TA.registry.page({
-    id: 'home', path: '/', title: 'Trang chủ',
-    nav: { label: 'Trang chủ', icon: 'home', order: 10, mobile: true },
+    id: 'home', path: '/', title: 'Hành trình',
+    nav: { label: 'Hành trình', icon: 'home', order: 10, mobile: true, group: ['calendar'] },
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
@@ -267,6 +402,7 @@
       });
       ctx.on('click', '[data-action="new-session"]', () => TA.forms.session());
       ctx.on('click', '[data-action="new-word"]', () => TA.forms.vocab());
+      ctx.on('click', '[data-action="edit-habit"]', () => openHabitPanel());
       ctx.on('click', '[data-action="edit-word"]', (e, b) => {
         const card = TA.store.get().vocab.find((v) => v.id === b.dataset.id);
         if (card) TA.forms.vocab({ card });

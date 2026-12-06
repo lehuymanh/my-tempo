@@ -28,7 +28,8 @@
     const state = TA.store.get();
     const k = U.fold(q);
     const out = [];
-    for (const p of TA.registry.navItems()) {
+    const pages = TA.registry.allNavItems ? TA.registry.allNavItems() : TA.registry.navItems();
+    for (const p of pages) {
       out.push({ group: 'Trang', label: p.nav.label, icon: p.nav.icon, run: go(p.path), key: U.fold(p.nav.label) });
     }
     if (k.length >= 1) {

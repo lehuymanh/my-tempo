@@ -30,6 +30,9 @@
     sweller1988: 'Sweller, J. (1988). Cognitive load during problem solving: Effects on learning. Cognitive Science, 12(2), 257–285. https://doi.org/10.1207/s15516709cog1202_4',
     kobayashi2005: 'Kobayashi, K. (2005). What limits the encoding effect of note-taking? A meta-analytic examination. Contemporary Educational Psychology, 30(2), 242–262. https://doi.org/10.1016/j.cedpsych.2004.10.001',
     morehead2019: 'Morehead, K., Dunlosky, J., & Rawson, K. A. (2019). How much mightier is the pen than the keyboard for note-taking? Educational Psychology Review, 31(3), 753–780. https://doi.org/10.1007/s10648-019-09468-2',
+    nation2007: 'Nation, I. S. P. (2007). The four strands. Innovation in Language Learning and Teaching, 1(1), 2–13. https://doi.org/10.2167/illt039.0',
+    gollwitzer1999: 'Gollwitzer, P. M. (1999). Implementation intentions: Strong effects of simple plans. American Psychologist, 54(7), 493–503. https://doi.org/10.1037/0003-066X.54.7.493',
+    gollwitzer2006: 'Gollwitzer, P. M., & Sheeran, P. (2006). Implementation intentions and goal achievement: A meta-analysis of effects and processes. Advances in Experimental Social Psychology, 38, 69–119. https://doi.org/10.1016/S0065-2601(06)38002-1',
     ets2022: 'ETS. (2022). TOEIC Listening and Reading test examinee handbook: Paper-delivered testing. Educational Testing Service.',
   };
 
@@ -149,6 +152,28 @@
         'Mỗi trang có một hành động chính.',
       ],
       refs: ['sweller1988'],
+    },
+    {
+      id: 'strands', icon: 'layers', strength: 'Khung thực hành chuẩn',
+      title: 'Cân bằng 4 mạch học ngôn ngữ (mỗi mạch ~25%)',
+      en: 'The Four Strands',
+      finding: 'Khoá học ngoại ngữ hiệu quả khi thời lượng chia đều cho 4 mạch: Đầu vào có nghĩa (nghe/đọc), Đầu ra có nghĩa (nói/viết), Học chủ đích (từ vựng/ngữ pháp), và Luyện trôi chảy với kiến thức quen.',
+      inApp: [
+        'Trang Hành trình theo dõi tỉ lệ 4 mạch trong 14 ngày gần nhất quanh mốc 25%.',
+        'Khi một mạch quá mỏng (vd. thiếu Đầu ra), ứng dụng gợi ý đúng bước tiếp theo để bù.',
+      ],
+      refs: ['nation2007', 'nation2013'],
+    },
+    {
+      id: 'habit', icon: 'clock', strength: 'Mạnh',
+      title: 'Kế hoạch Nếu–Thì và nhịp tối thiểu 5 phút',
+      en: 'Implementation intentions',
+      finding: 'Đặt trước kế hoạch “Nếu gặp tình huống X thì tôi sẽ làm Y” tăng tỉ lệ thực hiện đều đặn (d = 0,65 qua 94 nghiên cứu) mà không phụ thuộc ý chí nhất thời.',
+      inApp: [
+        'Bạn đặt câu Nếu–Thì và chọn mức tối thiểu 5–15 phút/ngày ngay trên Hành trình hoặc trong Cài đặt.',
+        'Trang Ôn tập có nút “Nhịp nhanh 5 phút” giúp bạn giữ chuỗi ngay cả trong ngày bận.',
+      ],
+      refs: ['gollwitzer1999', 'gollwitzer2006'],
     },
   ];
 

@@ -22,22 +22,24 @@
     const state = TA.store.get();
     const cur = TA.router.current?.page?.id;
     const items = TA.registry.navItems();
+    const isActive = (p) => cur === p.id || (Array.isArray(p.nav.group) && p.nav.group.includes(cur));
     const badges = new Map(items.map((p) => [p.id, navBadge(p, state)]));
     // title: chú thích khi chuột trỏ vào, vì ở màn hình vừa chỉ còn biểu tượng
     $('#main-nav').innerHTML = String(html`${items.map((p) => html`
-      <a class="nav-link" href="#${p.path}" title="${p.nav.label}"${cur === p.id ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon(p.nav.icon)}<span class="nav-label">${p.nav.label}</span>${badges.get(p.id)}</a>`)}`);
+      <a class="nav-link" href="#${p.path}" title="${p.nav.label}"${isActive(p) ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon(p.nav.icon)}<span class="nav-label">${p.nav.label}</span>${badges.get(p.id)}</a>`)}`);
 
     const mobile = items.filter((p) => p.nav.mobile).slice(0, 4);
-    const moreActive = cur && !mobile.some((p) => p.id === cur);
+    const moreActive = cur && !mobile.some(isActive);
     $('#tabbar').innerHTML = String(html`<div class="tabbar__inner">
-      ${mobile.map((p) => html`<a class="tab-link" href="#${p.path}"${cur === p.id ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon(p.nav.icon)}<span>${p.nav.label}</span>${badges.get(p.id)}</a>`)}
+      ${mobile.map((p) => html`<a class="tab-link" href="#${p.path}"${isActive(p) ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon(p.nav.icon)}<span>${p.nav.label}</span>${badges.get(p.id)}</a>`)}
       <button type="button" class="tab-link" data-more-sheet${moreActive ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon('more')}<span>Thêm</span></button>
     </div>`);
   }
 
   function moreSheet() {
+    const allNav = TA.registry.allNavItems ? TA.registry.allNavItems() : TA.registry.navItems();
     const items = [
-      ...TA.registry.navItems().filter((p) => !p.nav.mobile).map((p) => ({ href: `#${p.path}`, icon: p.nav.icon, label: p.nav.label })),
+      ...allNav.filter((p) => !p.nav.mobile || p.nav.secondary).map((p) => ({ href: `#${p.path}`, icon: p.nav.icon, label: p.nav.label })),
       { href: '#/method', icon: 'flask', label: 'Phương pháp học' },
       { href: 'huong-dan.html', icon: 'book', label: 'Hướng dẫn sử dụng' },
       { href: '#/settings', icon: 'sliders', label: 'Cài đặt' },

@@ -25,7 +25,7 @@
 
   TA.registry.page({
     id: 'practice', path: '/practice', title: 'Bài tập & kết quả',
-    nav: { label: 'Bài tập', icon: 'clipboard', order: 50 },
+    nav: { label: 'Bài tập', icon: 'clipboard', order: 40, mobile: true, group: ['mistakes'] },
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
@@ -42,6 +42,7 @@
       const pend = TA.exercises.pending(state, today);
       const cal = TA.exercises.calibration(state);
       const sessionsById = new Map(state.sessions.map((s) => [s.id, s]));
+      const openMistakes = TA.exercises.allMistakes(state).filter((m) => !m.fixed).length;
 
       return html`
         <header class="page-head">
@@ -51,6 +52,11 @@
           </div>
           <div class="page-actions"><a class="btn" href="#/mock/new">${TA.icon('clock')}Tạo đề thi thử</a><button type="button" class="btn btn--primary" data-action="new">${TA.icon('plus')}Ghi bài tập</button></div>
         </header>
+
+        <nav class="subnav" aria-label="Phân mục luyện tập">
+          <a class="subnav__link" href="#/practice" aria-current="page">${TA.icon('clipboard')}Bài tập</a>
+          <a class="subnav__link" href="#/mistakes">${TA.icon('flag')}Sổ lỗi sai${openMistakes ? html`<span class="subnav__badge">${openMistakes}</span>` : ''}</a>
+        </nav>
 
         <div class="grid-12" style="margin-bottom:28px">
           <section class="span-7 card">
