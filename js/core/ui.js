@@ -64,14 +64,14 @@
     const overlay = document.createElement('div');
     overlay.className = 'overlay';
     const el = toElement(html`
-      <aside class="panel" role="dialog" aria-modal="true" aria-label="${label || title}">
-        <header class="panel__head">
+      <div class="panel" role="dialog" aria-modal="true" aria-label="${label || title}">
+        <div class="panel__head">
           <h2 class="panel__title">${title}</h2>
           <button type="button" class="btn btn--ghost btn--icon" data-close aria-label="Đóng">${TA.icon('x')}</button>
-        </header>
+        </div>
         <div class="panel__body">${body}</div>
-        ${foot ? html`<footer class="panel__foot">${foot}</footer>` : ''}
-      </aside>`);
+        ${foot ? html`<div class="panel__foot">${foot}</div>` : ''}
+      </div>`);
     if (width) el.style.width = `min(${width}px, 100vw)`;
     // Nhớ nơi trả tiêu điểm khi đóng. Trang có thể vẽ lại trong lúc panel mở (nút cũ bị thay),
     // nên nhớ thêm khoá để tìm nút tương đương; mục trong menu thả thì trả về nút mở menu.

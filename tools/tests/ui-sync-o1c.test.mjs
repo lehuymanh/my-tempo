@@ -397,3 +397,61 @@ test('UX & tài liệu: .flash__back, .subnav__badge--neutral, [data-note-dirty]
     assert.ok(guide.includes(needle), `huong-dan.html phải chứa "${needle}"`);
   }
 });
+
+test('Hậu kiểm agent-browser: sửa 9 lỗi bố cục, a11y, vùng bấm và bản in', () => {
+  const componentsCss = read('css/components.css');
+  const pagesCss = read('css/pages.css');
+  const swCss = read('css/sw.css');
+  const uiSrc = read('js/core/ui.js');
+  const guide = read('huong-dan.html');
+
+  // 1. .segmented button không xếp chồng SVG theo cột
+  assert.match(componentsCss, /\.segmented button\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;/);
+  assert.match(componentsCss, /\.segmented button svg\s*\{\s*width:\s*14px;\s*height:\s*14px;/);
+
+  // 2. .panel dùng div nội bộ thay vì aside/header/footer lồng landmark
+  assert.doesNotMatch(uiSrc, /<aside class="panel"/);
+  assert.doesNotMatch(uiSrc, /<header class="panel__head">/);
+  assert.doesNotMatch(uiSrc, /<footer class="panel__foot">/);
+  assert.match(uiSrc, /<div class="panel" role="dialog"/);
+
+  // 3 & 8. Calendar dùng nav.crumbs + h2.day-panel__date; Exam rỗng có h1.sr-only
+  const { TA } = loadCtx([
+    ...CORE_BASE, ...DOMAIN, 'js/features/shared/views.js', 'js/features/shared/forms.js',
+    'js/features/calendar.js', 'js/features/exam.js', 'js/features/practice.js',
+    'js/features/dictation.js', 'js/features/review.js',
+  ]);
+  const s = TA.store.defaults();
+  const calHtml = String(TA.registry.pages().find((p) => p.id === 'calendar').render({ state: s, query: {} }));
+  assert.match(calHtml, /<nav class="crumbs" aria-label="Đường dẫn">/);
+  assert.match(calHtml, /<h2 class="day-panel__date">/);
+  assert.doesNotMatch(calHtml, /Về Hành trình/);
+  const examHtml = String(TA.registry.pages().find((p) => p.id === 'exam').render({ state: s, params: { id: 'missing' }, query: {} }));
+  assert.match(examHtml, /<h1 class="sr-only">Phòng thi<\/h1>/);
+
+  // 4. Vùng chạm >= 24px cho liên kết nhỏ & review setup
+  assert.match(componentsCss, /a\.card__hint\s*\{[^}]*min-height:\s*24px;/);
+  assert.match(pagesCss, /\.review-setup a\s*\{[^}]*min-height:\s*24px;/);
+  assert.match(pagesCss, /\.settings-section a:not\(\.btn\), \.table a:not\(\.btn\):not\(\.link-btn\), \.credits a:not\(\.btn\), \.card p a:not\(\.btn\):not\(\.card__hint\)\s*\{[^}]*padding-block:\s*6px;/);
+  assert.match(guide, /main a\s*\{\s*padding-block:\s*3px;/);
+  const revHtml = String(TA.registry.pages().find((p) => p.id === 'review').render({ state: s, query: {} }));
+  assert.match(revHtml, /class="xs muted review-setup"/);
+
+  // 5. Dải .tabs trên mobile có mask mờ bên phải gợi ý cuộn
+  assert.match(componentsCss, /@media \(max-width: 640px\)\s*\{\s*\.tabs\s*\{[^}]*mask-image:\s*linear-gradient/);
+
+  // 6. Không còn <th></th> rỗng ở Practice và huong-dan.html
+  assert.match(read('js/features/practice.js'), /<th><span class="sr-only">Thao tác<\/span><\/th>/);
+  assert.doesNotMatch(guide, /<th><\/th>/);
+  assert.match(guide, /<th>Tiêu chí<\/th>/);
+
+  // 7. Dictation dots dùng role="group" thay role="list"/listitem
+  const dictSrc = read('js/features/dictation.js');
+  assert.match(dictSrc, /class="q-nav dict-dots" role="group"/);
+  assert.doesNotMatch(dictSrc, /role="listitem"/);
+
+  // 9. Bản in (@media print) khôi phục content-visibility cho thẻ từ & SW
+  assert.match(pagesCss, /@media print\s*\{[\s\S]*\.word\s*\{\s*content-visibility:\s*visible;\s*\}/);
+  assert.match(swCss, /@media print\s*\{\s*\.sw-exam-card\s*\{\s*content-visibility:\s*visible;\s*\}/);
+});
+

@@ -101,7 +101,7 @@
     const st = state.settings;
     const a = TA.srs.algo(state);
     const kind = TA.srs.extraKind(state);
-    return html`<p class="xs muted">Lịch ${a.id === 'fsrs' ? `FSRS-6, mục tiêu nhớ ${Math.round((st.fsrs?.retention || 0.9) * 100)}%` : 'SM-2'}
+    return html`<p class="xs muted review-setup">Lịch ${a.id === 'fsrs' ? `FSRS-6, mục tiêu nhớ ${Math.round((st.fsrs?.retention || 0.9) * 100)}%` : 'SM-2'}
       · ${TA.srs.gradeButtons(st).length} nút chấm · Thẻ thêm: ${kind ? TA.srs.EXTRA_LABELS[kind] : 'không'}
       · <a href="#/settings#on-tap">Đổi</a></p>`;
   }

@@ -419,11 +419,11 @@
 
   function dots(rec) {
     const p = rec.progress || {};
-    return html`<div class="q-nav dict-dots" role="list" aria-label="Các câu">${segList(rec).map((s, k) => {
+    return html`<div class="q-nav dict-dots" role="group" aria-label="Các câu">${segList(rec).map((s, k) => {
       const x = p[s.i];
       const cls = !x || !x.tries ? '' : (x.best >= E.PARAMS.PASS ? ' is-ok' : ' is-bad');
       const label = `Câu ${k + 1}${s.speaker ? ` (${s.speaker})` : ''}: ${!x || !x.tries ? 'chưa chép' : `cao nhất ${pct(x.best)}%`}`;
-      return html`<button type="button" class="q-dot${cls}" role="listitem" data-start-at="${s.i}" title="${label}" aria-label="${label}">${k + 1}</button>`;
+      return html`<button type="button" class="q-dot${cls}" data-start-at="${s.i}" title="${label}" aria-label="${label}">${k + 1}</button>`;
     })}</div>`;
   }
 

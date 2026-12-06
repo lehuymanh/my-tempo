@@ -129,6 +129,7 @@ kbd, .kbd {
 }
 .card__title { font-size: var(--fs-md); font-weight: 600; }
 .card__hint { font-size: var(--fs-xs); color: var(--ink-3); }
+a.card__hint { display: inline-flex; align-items: center; min-height: 24px; }
 
 /* ---------- Trường nhập ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -294,6 +295,13 @@ button.chip.chip--outline:hover { background: var(--accent-soft); box-shadow: in
   margin-bottom: var(--sp-6);
 }
 .tabs::-webkit-scrollbar { display: none; }
+@media (max-width: 640px) {
+  .tabs {
+    padding-right: 28px;
+    -webkit-mask-image: linear-gradient(to right, var(--ink) calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, var(--ink) calc(100% - 28px), transparent);
+  }
+}
 .tab {
   position: relative;
   display: inline-flex;
@@ -346,6 +354,10 @@ button.chip.chip--outline:hover { background: var(--accent-soft); box-shadow: in
   gap: 2px;
 }
 .segmented button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   height: 30px;
   padding: 0 12px;
   white-space: nowrap;
@@ -357,6 +369,7 @@ button.chip.chip--outline:hover { background: var(--accent-soft); box-shadow: in
   font-weight: 500;
   transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
+.segmented button svg { width: 14px; height: 14px; flex-shrink: 0; }
 .segmented button:hover { color: var(--ink); }
 .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-1); }
 

@@ -51,7 +51,7 @@
     const rv = state.daily[iso];
     return html`<aside class="card day-panel" aria-label="Chi tiết ngày">
       <div class="eyebrow">${U.relativeDay(iso, today)}</div>
-      <div class="day-panel__date">${U.dowLong(iso)}, ${U.parseISO(iso).getDate()} tháng ${U.parseISO(iso).getMonth() + 1}</div>
+      <h2 class="day-panel__date">${U.dowLong(iso)}, ${U.parseISO(iso).getDate()} tháng ${U.parseISO(iso).getMonth() + 1}</h2>
 
       <div class="stack" style="margin-top:20px">
         ${ss.length ? ss.map((s) => {
@@ -101,9 +101,9 @@
       const doneN = inMonth.filter((s) => s.status === 'done').length;
 
       return html`
+        <nav class="crumbs" aria-label="Đường dẫn"><a href="#/">Hành trình</a>${TA.icon('chevron-right')}<span>Lịch học</span></nav>
         <header class="page-head">
           <div class="page-head__text">
-            <div class="eyebrow">Lịch học</div>
             <div class="cal-toolbar" style="margin-top:4px">
               <h1 class="cal-month">${U.monthLabel(y, month)}</h1>
               <button type="button" class="btn btn--icon" id="cal-prev" data-nav="-1" aria-label="Tháng trước">${TA.icon('chevron-left')}</button>
@@ -113,7 +113,6 @@
             <p class="page-lede small">${inMonth.length ? `${inMonth.length} buổi trong tháng · đã học ${doneN}` : 'Chưa có buổi học trong tháng này.'}</p>
           </div>
           <div class="page-actions">
-            <a class="btn btn--ghost" href="#/">Về Hành trình</a>
             <a class="btn" href="#/settings#lich-lop">${TA.icon('calendar')}Tạo lịch cả khoá</a>
             <button type="button" class="btn btn--primary" data-action="new-session" data-date="${sel}">${TA.icon('plus')}Tạo buổi học</button>
           </div>
