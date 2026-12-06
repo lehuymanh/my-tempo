@@ -45,7 +45,7 @@ jobs:
         run: |
           cat <<'EOF' > release-notes.md
           Tải `Nhip-…-windows-x64.zip`, giải nén rồi nhấp đúp `Cai-dat-Nhip.cmd` để cài (hoặc `Nhip.cmd` để chạy ngay tại chỗ, không cần cài).
-          - Nói & Viết (tuỳ chọn): cài `uv`, mở PowerShell chạy `cd engine && uv sync` rồi mở lại `Nhip.cmd`.
+          - Nói & Viết (tuỳ chọn): nhấp đúp `Cai-dat-Noi-Viet.cmd` trong thư mục Nhịp (tự cài `uv` và Python 3.12 nếu máy chưa có), xong bấm **Kiểm tra lại** trong mục Nói & Viết.
           - Windows SmartScreen có thể hiện cảnh báo vì gói chưa ký số: bấm **More info** → **Run anyway**.
           - Kiểm tra toàn vẹn tệp bằng mã SHA-256 trong tệp `.sha256` đi kèm.
           EOF

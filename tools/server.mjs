@@ -280,7 +280,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     const p = url.pathname, m = req.method;
     const write = m !== 'GET' && m !== 'HEAD';
     if (write && req.headers['x-nhip'] !== '1') return fail(res, 403, 'thiếu X-Nhip');
-    if (p === '/api/sw-status' && m === 'GET') return send(res, 200, engine.status());
+    if (p === '/api/sw-status' && m === 'GET') { engine.probe?.(); return send(res, 200, engine.status()); }
     if (p === '/api/sw' || p.startsWith('/api/sw/')) {
       if (!engine.ready()) {
         const st = engine.status();
@@ -705,7 +705,7 @@ async function main() {
   } catch { /* chưa chạy */ }
   let app;
   try {
-    app = await createServer({ dataDir: path.resolve(a.data || path.join(ROOT, 'du-lieu')), port, engine: defaultCommand(ROOT) });
+    app = await createServer({ dataDir: path.resolve(a.data || path.join(ROOT, 'du-lieu')), port, engine: defaultCommand(ROOT) || { resolveCommand: () => defaultCommand(ROOT) } });
   } catch (err) {
     console.error(err.message);
     process.exitCode = 1;

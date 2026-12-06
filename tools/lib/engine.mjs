@@ -34,9 +34,10 @@ export function defaultCommand(root) {
  * "missing", không chạy gì. Trả về { start, stop, status, ready, proxy }.
  * Trạng thái: missing | stopped | starting | ready | error (status() kèm message, version; không lộ cổng, khoá).
  */
-export function createEngine({ command, args = [], cwd, env = {}, log = () => {}, startTimeoutMs = 120000, stopTimeoutMs = 8000, restartWindowMs = 10 * 60 * 1000, restartDelayMs = 1000 } = {}) {
-  let state = command ? 'stopped' : 'missing';
-  let message = command ? '' : 'Chưa cài bộ máy Nói & Viết (engine/.venv).';
+export function createEngine({ command, args = [], cwd, resolveCommand = null, env = {}, log = () => {}, startTimeoutMs = 120000, stopTimeoutMs = 8000, restartWindowMs = 10 * 60 * 1000, restartDelayMs = 1000 } = {}) {
+  let cmd = command, cmdArgs = args, cmdCwd = cwd;
+  let state = cmd ? 'stopped' : 'missing';
+  let message = cmd ? '' : 'Chưa cài bộ máy Nói & Viết (engine/.venv).';
   let child = null, port = 0, version = '', key = '', timer = null, again = null, stopping = false, lastRestart = 0;
   const tail = []; // vài dòng stderr cuối, để báo lỗi khởi động
 
@@ -46,12 +47,12 @@ export function createEngine({ command, args = [], cwd, env = {}, log = () => {}
   }
 
   function start() {
-    if (!command || child) return;
+    if (!cmd || child) return;
     stopping = false;
     key = crypto.randomBytes(32).toString('base64url');
     state = 'starting'; message = ''; port = 0; version = ''; tail.length = 0;
-    const proc = spawn(command, args, {
-      cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
+    const proc = spawn(cmd, cmdArgs, {
+      cwd: cmdCwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
       env: { ...process.env, ...env, TOEIC_ENGINE_KEY: key, PYTHONUTF8: '1' },
     });
     child = proc;
@@ -121,6 +122,20 @@ export function createEngine({ command, args = [], cwd, env = {}, log = () => {}
     });
   }
 
+  /** Dò lại engine/.venv nếu lúc khởi động chưa cài; thấy rồi thì khởi động luôn. */
+  function probe() {
+    if (state !== 'missing' || child || typeof resolveCommand !== 'function') return false;
+    const next = resolveCommand();
+    if (!next || !next.command) return false;
+    cmd = next.command;
+    cmdArgs = next.args || [];
+    cmdCwd = next.cwd;
+    state = 'stopped';
+    message = '';
+    start();
+    return true;
+  }
+
   const status = () => ({ state, message, version });
   const ready = () => state === 'ready' && !!child;
 
@@ -153,5 +168,5 @@ export function createEngine({ command, args = [], cwd, env = {}, log = () => {}
     });
   }
 
-  return { start, stop, status, ready, proxy };
+  return { start, stop, status, ready, proxy, probe };
 }

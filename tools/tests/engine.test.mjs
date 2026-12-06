@@ -177,3 +177,19 @@ test('Nói & Viết: MCP toeic-speaking trong .mcp.json dùng chung dữ liệu 
   assert.equal(s.env.TOEIC_DATA_DIR, 'du-lieu/noi-viet', 'như <dataDir>/noi-viet của tools/server.mjs với dataDir mặc định du-lieu/');
   assert.equal(s.env.TOEIC_CONFIG, 'du-lieu/noi-viet/config.toml');
 });
+
+test('Nói & Viết: sau khi cài mới engine/.venv, gọi /api/sw-status tự dò (probe) và khởi động không cần tắt mở lại server', { skip }, async () => {
+  let installed = false;
+  const s = await startServer({ resolveCommand: () => (installed ? fake() : null) });
+  try {
+    assert.deepEqual(await s.status(), { state: 'missing', message: 'Chưa cài bộ máy Nói & Viết (engine/.venv).', version: '' });
+    installed = true;
+    const st = await until(async () => { const x = await s.status(); return x.state === 'ready' && x; });
+    assert.deepEqual(st, { state: 'ready', message: '', version: '9.9.9-gia' });
+    const r = await s.req('/api/sw/attempts/1');
+    assert.equal(r.status, 201);
+  } finally {
+    await s.close();
+  }
+});
+

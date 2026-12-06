@@ -56,7 +56,7 @@ test('Gói: zip có trình cài (CRLF), data/content.js rỗng, không có tệp
     const names = [...z.keys()];
     assert.ok(names.every((n) => n.startsWith('Nhip/')));
     assertClean(names.map((n) => n.slice(5)));
-    for (const f of ['Nhip/Cai-dat-Nhip.cmd', 'Nhip/Go-cai-dat-Nhip.cmd', 'Nhip/Nhip.cmd']) assert.ok(z.get(f).includes(Buffer.from('\r\n')), `${f} dùng CRLF`);
+    for (const f of ['Nhip/Cai-dat-Nhip.cmd', 'Nhip/Go-cai-dat-Nhip.cmd', 'Nhip/Nhip.cmd', 'Nhip/Cai-dat-Noi-Viet.cmd']) assert.ok(z.get(f).includes(Buffer.from('\r\n')), `${f} dùng CRLF`);
     assert.equal(z.get('Nhip/Go-cai-dat-Nhip.cmd').toString('latin1'), UNINSTALL_CMD, 'tệp gỡ trong gói đúng là UNINSTALL_CMD, từng byte');
     assert.equal(z.get('Nhip/Cai-dat-Nhip.cmd').toString('latin1'), INSTALL_CMD);
     assert.match(z.get('Nhip/data/content.js').toString(), /"sessions": \[\]/);
@@ -242,3 +242,18 @@ test('Cài: lối tắt "Nhịp TOEIC" chạy Nhip.cmd thu nhỏ, có biểu tư
     assert.equal(wd, target);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('Cai-dat-Noi-Viet.cmd: ASCII, CRLF, rem an toàn, kiểm engine\\pyproject.toml, tự cài uv và chạy sync --locked --no-dev', () => {
+  const cmd = fs.readFileSync(path.join(ROOT, 'Cai-dat-Noi-Viet.cmd'), 'latin1');
+  assert.ok(/^[\x00-\x7f]*$/.test(cmd), 'chỉ ASCII: không dấu tiếng Việt trong .cmd');
+  assert.ok(!/(^|[^\r])\n/.test(cmd) && cmd.endsWith('\r\n'), 'mọi dòng kết thúc bằng CRLF');
+  const lines = cmd.split('\r\n').slice(0, -1);
+  const rems = lines.filter((l) => /^\s*rem(\s|$)/i.test(l));
+  assert.ok(rems.length >= 1);
+  for (const l of rems) assert.ok(!/[%&|<>^()]/.test(l.replace(/^\s*rem/i, '')), `dòng rem có ký tự đặc biệt: ${l}`);
+  assert.match(cmd, /if not exist "engine\\pyproject\.toml"/);
+  assert.match(cmd, /irm https:\/\/astral\.sh\/uv\/install\.ps1 \| iex/);
+  assert.match(cmd, /"%UV%" sync --locked --no-dev/);
+  assert.match(cmd, /--yes/);
+});
+
