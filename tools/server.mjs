@@ -47,7 +47,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { openDb, importState, applyOps, assembleState, isEmpty, currentRev, backupTo, exportState } from './lib/db.mjs';
+import { openDb, importState, applyOps, assembleState, isEmpty, currentRev, backupTo, exportState, localISO as dayOf } from './lib/db.mjs';
 import * as setupAi from './lib/setup-ai.mjs';
 import { createSpellWorker } from './lib/spell.mjs';
 import { lookupIpa } from './lib/ipa.mjs';
@@ -87,6 +87,7 @@ const MAX_JSON = 256 * 1024 * 1024;
 const MAX_MOCK_JSON = 1024 * 1024;
 // Lỗi trả trước khi đọc hết thân yêu cầu: thân còn lại lớn hơn mức này (hoặc không rõ cỡ) thì đóng kết nối thay vì đọc bỏ
 const DRAIN_MAX = 64 * 1024 * 1024;
+const FILE_ID_RE = /^[\w.-]{1,80}$/;
 
 function args(argv) {
   const out = {};
@@ -100,7 +101,6 @@ function args(argv) {
   return out;
 }
 
-const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const safeName = (s) => String(s || 'tep').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^\.+/, '').slice(0, 120) || 'tep';
 
 /**
@@ -311,7 +311,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       const n = importState(h, data, { client: String(j.client || 'import') });
       let files = 0;
       for (const f of Array.isArray(j.files) ? j.files : []) {
-        if (f && f.id && typeof f.data === 'string') { putFile(f, Buffer.from(f.data.replace(/^data:[^,]*,/, ''), 'base64')); files++; }
+        if (f && f.id != null && FILE_ID_RE.test(String(f.id)) && typeof f.data === 'string') { putFile(f, Buffer.from(f.data.replace(/^data:[^,]*,/, ''), 'base64')); files++; }
       }
       const rev = currentRev(h);
       broadcast('change', { rev, client: j.client || null, full: true });
@@ -430,7 +430,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
         if (typeof j.title === 'string') meta.title = j.title.slice(0, 200);
       } else {
         meta.fileId = j.id == null ? `file_${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}` : String(j.id);
-        if (!/^[\w.-]{1,80}$/.test(meta.fileId)) return fail(res, 400, 'id tệp không hợp lệ');
+        if (!FILE_ID_RE.test(meta.fileId)) return fail(res, 400, 'id tệp không hợp lệ');
         meta.addedAt = String(j.addedAt || new Date().toISOString()).slice(0, 40);
       }
       const limit = limitFor(name, type, limits);
@@ -676,9 +676,11 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     try { tools && tools.stop(); } catch { /* bỏ qua */ }
     for (const res of clients) { try { res.end(); } catch { /* bỏ qua */ } }
     clients.clear();
-    try { dailyBackup(); } catch { /* bỏ qua */ }
-    try { h.db.close(); } catch { /* bỏ qua */ }
-    return Promise.all([engine.stop(), new Promise((resolve) => server.close(() => resolve()))]).then(() => undefined);
+    const stopHttp = server.listening ? new Promise((resolve) => server.close(() => resolve())) : Promise.resolve();
+    return Promise.all([engine.stop(), stopHttp]).then(() => {
+      try { dailyBackup(); } catch { /* bỏ qua */ }
+      try { h.db.close(); } catch { /* bỏ qua */ }
+    });
   }
   return { server, close, token, db: h, engine };
 }

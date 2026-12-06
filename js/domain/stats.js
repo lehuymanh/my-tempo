@@ -15,6 +15,13 @@
     for (const v of state.vocab) inc(v.date);
     for (const e of state.exercises) if (e.status === 'done') inc(TA.exercises.doneDay(e), 3); // ngày làm xong, không phải ngày giao
     for (const s of state.sessions) if (s.status === 'done') inc(s.date, 5);
+    for (const d of state.dictations || []) {
+      for (const p of Object.values((d && d.progress) || {})) {
+        if (!p || !(p.tries > 0) || typeof p.lastAt !== 'string') continue;
+        const dt = new Date(p.lastAt);
+        if (!Number.isNaN(dt.getTime())) inc(U.toISO(dt), 1);
+      }
+    }
     return out;
   }
 

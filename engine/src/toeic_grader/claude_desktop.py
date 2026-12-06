@@ -23,7 +23,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath, PureWindowsPath
 from typing import Any, Literal
 
 from toeic_grader.paths import BUNDLE_MARKER
@@ -60,7 +60,8 @@ def server_entry(config_file: Path | None = None, python: str | None = None) -> 
 
     `python.exe`, never `pythonw.exe`: the MCP server talks over stdin/stdout.
     """
-    exe = Path(python or sys.executable)
+    raw = python or sys.executable
+    exe: PurePath = PureWindowsPath(raw) if ("\\" in raw and os.name != "nt") else Path(raw)
     if exe.name.lower() == "pythonw.exe":
         exe = exe.with_name("python.exe")
     args = ["-m", "toeic_grader.cli.mcp"]

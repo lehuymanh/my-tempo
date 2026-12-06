@@ -29,10 +29,7 @@
     missing: { icon: 'x', label: 'Thiếu mốc', cls: 'sw-cell--missing' },
   };
 
-  function foldText(s) {
-    if (TA.util && typeof TA.util.fold === 'function') return TA.util.fold(s);
-    return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
-  }
+  const foldText = (s) => TA.util.fold(s);
 
   function fmtMb(bytes) {
     return (Number(bytes || 0) / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
@@ -362,11 +359,19 @@
       </div>`;
   }
 
+  function renderSplitStatusInner(splitState) {
+    if (!splitState || !splitState.message) return '';
+    return html`
+      ${splitState.running ? html`<progress class="sw-progress" max="${Math.max(1, splitState.total || 1)}" value="${splitState.done || 0}"></progress>` : ''}
+      <p class="xs ${splitState.tone === 'error' ? 'sw-error-text' : 'muted'}">${splitState.message}</p>`;
+  }
+
   function renderExamCard(exam, state) {
     const meta = examMeta(exam);
     const encId = encodeURIComponent(exam.id);
     const isRenaming = state.renamingId === exam.id;
     const splitState = state.splitJobs.get(exam.id);
+    const hasSplitMsg = Boolean(splitState && splitState.message);
     const isBusySplit = meta.isSplitting || Boolean(splitState && splitState.running);
 
     return html`
@@ -392,11 +397,9 @@
             </div>
             ${!exam.ready && Array.isArray(exam.problems) && exam.problems.length ? html`
               <p class="xs sw-warn-text sw-exam-card__problems">${exam.problems.slice(0, 3).join('; ')}</p>` : ''}
-            ${splitState && splitState.message ? html`
-              <div class="sw-split-status">
-                ${splitState.running ? html`<progress class="sw-progress" max="${Math.max(1, splitState.total || 1)}" value="${splitState.done || 0}"></progress>` : ''}
-                <p class="xs ${splitState.tone === 'error' ? 'sw-error-text' : 'muted'}">${splitState.message}</p>
-              </div>` : ''}
+            <div class="sw-split-status" data-sw-split-status="${exam.id}"${hasSplitMsg ? '' : ' hidden'}>
+              ${renderSplitStatusInner(splitState)}
+            </div>
           </div>
 
           <div class="row-wrap sw-exam-card__actions">
@@ -447,7 +450,7 @@
       kind: '',
       query: '',
       renamingId: '',
-      trash: null, // { id, title, token }
+      trash: [], // [{ id, title, token }]
       openBoards: new Set(),
       boards: new Map(),
       splitJobs: new Map(),
@@ -468,19 +471,22 @@
     function renderTrash() {
       const box = $('[data-sw-trash-banner]');
       if (!box) return;
-      if (!state.trash) {
+      if (!state.trash.length) {
         box.hidden = true;
         box.innerHTML = '';
         return;
       }
       box.hidden = false;
       box.innerHTML = String(html`
-        <div class="row-wrap sw-trash-banner__inner">
-          <span class="small">Đã chuyển đề <strong>${state.trash.title}</strong> vào thùng rác. Các bài đã làm vẫn được giữ lại.</span>
-          <div class="row-wrap">
-            <button type="button" class="btn btn--primary btn--sm" data-sw-restore>${TA.icon('undo')}Khôi phục</button>
-            <button type="button" class="btn btn--ghost btn--sm" data-sw-trash-dismiss>Đóng</button>
-          </div>
+        <div class="stack-sm">
+          ${state.trash.map((item) => html`
+            <div class="row-wrap sw-trash-banner__inner" data-sw-trash-item="${item.token}">
+              <span class="small">Đã chuyển đề <strong>${item.title}</strong> vào thùng rác. Các bài đã làm vẫn được giữ lại.</span>
+              <div class="row-wrap">
+                <button type="button" class="btn btn--primary btn--sm" data-sw-restore="${item.token}">${TA.icon('undo')}Khôi phục</button>
+                <button type="button" class="btn btn--ghost btn--sm" data-sw-trash-dismiss="${item.token}">Đóng</button>
+              </div>
+            </div>`)}
         </div>`);
     }
 
@@ -914,13 +920,13 @@
       try {
         const res = await TA.sw.api.del('/exam', { query: { id: examId } });
         if (!alive) return;
-        state.trash = {
-          id: examId,
-          title: (exam && exam.title) || examId,
-          token: res && res.token ? res.token : '',
-        };
+        const title = (exam && exam.title) || examId;
+        const token = res && res.token ? String(res.token) : '';
+        if (token) {
+          state.trash = [{ id: examId, title, token }, ...state.trash.filter((x) => x.token !== token)];
+        }
         renderTrash();
-        TA.ui.toast(`Đã xoá đề "${state.trash.title}".`);
+        TA.ui.toast(`Đã xoá đề "${title}".`);
         await loadExams({ silent: true });
       } catch (err) {
         if (!alive) return;
@@ -930,15 +936,16 @@
     });
 
     ctx.on('click', '[data-sw-restore]', async (e, btn) => {
-      if (!state.trash || !state.trash.token) return;
+      const token = btn.dataset.swRestore || (state.trash[0] && state.trash[0].token) || '';
+      const item = state.trash.find((x) => x.token === token);
+      if (!item) return;
       btn.disabled = true;
-      const title = state.trash.title;
       try {
-        await TA.sw.api.post('/exam/restore', { token: state.trash.token });
+        await TA.sw.api.post('/exam/restore', { token: item.token });
         if (!alive) return;
-        state.trash = null;
+        state.trash = state.trash.filter((x) => x.token !== item.token);
         renderTrash();
-        TA.ui.toast(`Đã khôi phục đề "${title}".`);
+        TA.ui.toast(`Đã khôi phục đề "${item.title}".`);
         await loadExams({ silent: true });
       } catch (err) {
         if (!alive) return;
@@ -947,8 +954,9 @@
       }
     });
 
-    ctx.on('click', '[data-sw-trash-dismiss]', () => {
-      state.trash = null;
+    ctx.on('click', '[data-sw-trash-dismiss]', (e, btn) => {
+      const token = btn.dataset.swTrashDismiss || '';
+      state.trash = token ? state.trash.filter((x) => x.token !== token) : [];
       renderTrash();
     });
 
@@ -967,6 +975,20 @@
       }
     });
 
+    function updateSplitDom(examId) {
+      const box = [...root.querySelectorAll('[data-sw-split-status]')].find((el) => el.dataset.swSplitStatus === examId);
+      const splitBtn = [...root.querySelectorAll('[data-sw-split]')].find((el) => el.dataset.swSplit === examId);
+      const exam = state.exams.find((x) => x.id === examId);
+      const splitState = state.splitJobs.get(examId);
+      const isBusy = Boolean((exam && exam.split && exam.split.state === 'running') || (splitState && splitState.running));
+      if (splitBtn) splitBtn.disabled = isBusy;
+      if (!box) return false;
+      const hasMsg = Boolean(splitState && splitState.message);
+      box.hidden = !hasMsg;
+      box.innerHTML = hasMsg ? String(renderSplitStatusInner(splitState)) : '';
+      return true;
+    }
+
     ctx.on('click', '[data-sw-split]', async (e, btn) => {
       const examId = btn.dataset.swSplit;
       if (!examId) return;
@@ -975,7 +997,7 @@
 
       const setSplit = (patch) => {
         state.splitJobs.set(examId, { ...(state.splitJobs.get(examId) || {}), ...patch });
-        if (!state.renamingId) renderList();
+        if (!updateSplitDom(examId) && !state.renamingId) renderList();
       };
 
       setSplit({ running: true, done: 0, total: 1, tone: '', message: 'Đang chuẩn bị tách đề…' });

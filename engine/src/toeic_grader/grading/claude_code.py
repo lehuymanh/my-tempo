@@ -19,6 +19,7 @@ import contextlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import threading
@@ -227,6 +228,23 @@ class ClaudeCodeGrader:
         _kill_tree(proc)
         return True
 
+    def stop_all(self) -> int:
+        """Kill every active `claude -p` run (and its MCP children). Safe to call repeatedly."""
+        with self._lock:
+            running = [
+                (job, self._procs.get(job.job_id))
+                for job in self._jobs.values()
+                if job.state == "running"
+            ]
+            for job, _ in running:
+                job.stop_requested = True
+        killed = 0
+        for _, proc in running:
+            if proc is not None:
+                _kill_tree(proc)
+                killed += 1
+        return killed
+
     def _progress(self, job: CodeJob) -> None:
         if job.kind == "writing":
             done = len(self.writing.grades(job.session_id))
@@ -252,14 +270,28 @@ class ClaudeCodeGrader:
             from toeic_grader.mcp_server.server import grading_prompt  # MCP SDK: only now
 
             prompt = grading_prompt(job.kind, job.session_id) + UNATTENDED
+            popen_opts: dict[str, Any] = {}
+            if os.name != "nt":
+                popen_opts["start_new_session"] = True
             proc = subprocess.Popen(
                 command(argv, job.kind, mcp_config), cwd=tmp, env=child_env(),
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW,
+                **popen_opts,
             )
+            abort_early = False
             with self._lock:
-                self._procs[job.job_id] = proc
-                job.step = "Claude Code đang đọc bài"
+                if job.stop_requested:
+                    abort_early = True
+                else:
+                    self._procs[job.job_id] = proc
+                    job.step = "Claude Code đang đọc bài"
+            if abort_early:
+                _kill_tree(proc)
+                proc.wait()
+                self._progress(job)
+                self._finish(job, result, tail)
+                return
             timer = threading.Timer(TIMEOUT_S, _kill_tree, args=(proc,))
             timer.daemon = True
             timer.start()
@@ -325,4 +357,8 @@ def _kill_tree(proc: subprocess.Popen[str]) -> None:
             capture_output=True, creationflags=NO_WINDOW, check=False,
         )
     else:
-        proc.kill()
+        with contextlib.suppress(ProcessLookupError, PermissionError, OSError):
+            os.killpg(proc.pid, signal.SIGKILL)
+        if proc.poll() is None:
+            with contextlib.suppress(ProcessLookupError, OSError):
+                proc.kill()

@@ -204,9 +204,10 @@ def setup_open(request: Request, body: OpenFolderBody) -> dict[str, bool]:
         raise HTTPException(404, "Không có thư mục này")
     if not folder.is_dir():
         raise HTTPException(404, f"Thư mục chưa có: {folder}")
-    if os.name != "nt":
+    startfile = getattr(os, "startfile", None)
+    if startfile is None:
         raise HTTPException(501, "Chỉ mở được thư mục trên Windows")
-    os.startfile(folder)  # type: ignore[attr-defined]
+    startfile(folder)
     return {"opened": True}
 
 

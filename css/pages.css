@@ -413,6 +413,8 @@
 /* Thẻ từ vựng dạng lưới */
 .word-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: var(--sp-3); }
 .word {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 150px;
   position: relative;
   display: flex;
   flex-direction: column;

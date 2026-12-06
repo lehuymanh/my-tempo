@@ -8,6 +8,8 @@ import os
 import socket
 import sys
 import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -49,6 +51,14 @@ def static_dir() -> Path:
     return Path(str(resources.files("toeic_grader.web") / "static"))
 
 
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    try:
+        yield
+    finally:
+        app.state.claude_code.stop_all()
+
+
 def create_app(
     config: AppConfig,
     transcriber: Transcriber | None = None,
@@ -71,6 +81,7 @@ def create_app(
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
+        lifespan=_lifespan,
     )
     app.state.config = config
     app.state.config_file = config_file
@@ -155,7 +166,10 @@ def run_engine(
     if exit_on_stdin_close:
         threading.Thread(target=_stop_at_end_of_stdin, args=(server,), daemon=True).start()
     print(json.dumps({"engine": "ready", "port": port, "version": __version__}), flush=True)
-    server.run(sockets=[sock])
+    try:
+        server.run(sockets=[sock])
+    finally:
+        app.state.claude_code.stop_all()
 
 
 def run(config: AppConfig, config_file: Path | None = None) -> None:

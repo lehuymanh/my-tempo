@@ -52,7 +52,7 @@
       en: 'Spaced / distributed practice',
       finding: 'Chia nhỏ thời gian ôn và giãn khoảng cách giữa các lần ôn giúp nhớ lâu hơn học dồn. Khoảng cách tối ưu tăng theo thời gian bạn cần nhớ.',
       inApp: [
-        'Thuật toán SM-2 lên lịch cho từng thẻ: 1 ngày → 6 ngày → nhân với hệ số dễ.',
+        'Thuật toán FSRS-6 ước lượng khả năng nhớ từng thẻ và hẹn ôn khi gần quên (mặc định mục tiêu nhớ 90%; vẫn chọn lại được SM-2).',
         'Ghi chú mỗi buổi được nhắc tự kiểm tra lại sau 1, 3, 7 và 21 ngày.',
         'Trang chủ và Lịch hiển thị số thẻ đến hạn và dự báo 14 ngày tới.',
       ],
@@ -90,7 +90,7 @@
       inApp: [
         'Thẻ lưu từ loại, phiên âm, nghĩa, câu ví dụ từ lớp và cụm từ đi kèm, kèm nút phát âm.',
         'Bộ đếm “số lần gặp” hướng tới mốc 10 lần.',
-        'Mặc định chiều Anh→Việt (TOEIC L&R là kỹ năng tiếp nhận); thẻ đã vững thì hỏi thêm chiều Việt→Anh.',
+        'Mặc định chiều Anh→Việt (TOEIC L&R là kỹ năng tiếp nhận); có thể bật thêm thẻ Việt→Anh, nghe→nghĩa, điền từ hoặc họ từ trong Cài đặt.',
       ],
       refs: ['nation2013', 'webb2007', 'webb2009', 'nakata2015'],
     },
