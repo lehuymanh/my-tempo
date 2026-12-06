@@ -122,3 +122,29 @@ def test_api_routes(config, log):
     assert client.get(f"/api/sessions/{sid}/grades").json()["grades"]
     assert client.get("/api/claude-code/jobs/nope").status_code == 404
     assert client.post("/api/claude-code/jobs/nope/stop").json() == {"stopped": False}
+
+
+def test_shutdown_kills_running_claude_job(config, log, monkeypatch):
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", "hang")
+    sid = analyzed_session(config, questions=[3])
+    app = create_app(config, fake_transcriber())
+    app.state.claude_code.find = lambda: FAKE
+    with TestClient(app, base_url=BASE, headers={"Origin": BASE}) as client:
+        res = client.post("/api/claude-code/grade", json={"kind": "speaking", "session_id": sid})
+        assert res.status_code == 200
+        job_id = res.json()["job_id"]
+        deadline = time.monotonic() + 30
+        while not log.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert log.exists()
+
+    deadline = time.monotonic() + 10
+    while (
+        (job := app.state.claude_code.get(job_id)) is not None
+        and job["state"] == "running"
+        and time.monotonic() < deadline
+    ):
+        time.sleep(0.05)
+    job = app.state.claude_code.get(job_id)
+    assert job is not None and job["state"] == "stopped", job
+    assert app.state.claude_code._procs == {}

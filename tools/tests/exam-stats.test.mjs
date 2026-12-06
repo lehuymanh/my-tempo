@@ -529,3 +529,27 @@ test('Đề thi thử làm từng câu rồi vào phòng thi: so sánh gồm c�
   assert.equal(T.exam.rescore(s, ex), true, 'lần làm chính là lần thi trong phòng thi');
   assert.deepEqual([r.attempt.exam.listening, ex.listening], [r.estimate.listening, r.estimate.listening]);
 });
+
+test('Trang chủ: chế độ máy chủ không hiện nhắc sao lưu trình duyệt; chỉ có chép chính tả vẫn không coi là sổ trống', () => {
+  const T = load(['js/domain/backup.js', 'js/features/shared/views.js', 'js/features/shared/forms.js', 'js/features/dashboard.js']);
+  const home = T.registry.pages().find((p) => p.id === 'home');
+  const s = T.store.defaults();
+  for (let i = 0; i < 10; i++) T.vocab.add(s, { word: `word${i}`, meaning: `nghia ${i}`, date: '2026-10-01' });
+
+  // localStorage (không có mode === 'server'): phải nhắc sao lưu khi >= 10 mục và chưa sao lưu
+  T.storage.mode = 'localStorage';
+  const localHtml = String(home.render({ state: s }));
+  assert.match(localHtml, /Bạn chưa sao lưu lần nào/);
+
+  // Chế độ máy chủ SQLite: không hiện cảnh báo "nằm trong trình duyệt"
+  T.storage.mode = 'server';
+  const serverHtml = String(home.render({ state: s }));
+  assert.doesNotMatch(serverHtml, /Bạn chưa sao lưu lần nào/);
+  assert.doesNotMatch(serverHtml, /nằm trong trình duyệt/);
+
+  // Sổ chỉ có 1 bài chép chính tả: không hiện màn chào trống
+  const onlyDict = T.store.defaults();
+  T.dictations.add(onlyDict, { title: 'Nghe 1', media: { path: 'tai-lieu/b1/a.mp3' }, segments: [{ start: 0, end: 1, text: 'Hello' }] });
+  const dictHtml = String(home.render({ state: onlyDict }));
+  assert.doesNotMatch(dictHtml, /Xem thử với dữ liệu mẫu/);
+});

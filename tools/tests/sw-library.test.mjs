@@ -532,3 +532,263 @@ test('tĩnh (Q6): sw-library.js và sw-writing-edit.js không chứa import-yout
     assert.doesNotMatch(src, /youtube\.com/i, `${rel} không được chứa youtube.com`);
   }
 });
+
+// ============================================================================
+// 5. Router guard + Ctrl+S (Mục #3) và Thùng rác nhiều mục / Tách đề tại chỗ (#6, #10)
+// ============================================================================
+
+function makeDomNode(dataset = {}) {
+  return {
+    innerHTML: '',
+    textContent: '',
+    value: '',
+    hidden: false,
+    disabled: false,
+    style: {},
+    dataset: { ...dataset },
+    attributes: [],
+    classList: { add() {}, remove() {}, toggle() {} },
+    addEventListener() {},
+    removeEventListener() {},
+    setAttribute(k, v) {
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        this.dataset[camel] = String(v);
+      }
+    },
+    getAttribute() { return null; },
+    contains() { return true; },
+    focus() {},
+    select() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+  };
+}
+
+test('router.guard & sw-writing-edit: chặn chuyển trang khi chưa lưu và cho rời sau Ctrl+S', async () => {
+  const docListeners = new Map();
+  const winListeners = new Map();
+  let confirmCalls = 0;
+  let confirmResult = false;
+  let savedCount = 0;
+
+  const titleInput = makeDomNode();
+  const saveBtn = makeDomNode();
+  const statusBox = makeDomNode();
+  const tabsBox = makeDomNode();
+  const panelBox = makeDomNode();
+  const sourcesBox = makeDomNode();
+
+  const pageEl = {
+    ...makeDomNode(),
+    addEventListener(type, fn) {
+      if (!pageEl._ev) pageEl._ev = new Map();
+      if (!pageEl._ev.has(type)) pageEl._ev.set(type, []);
+      pageEl._ev.get(type).push(fn);
+    },
+    removeEventListener() {},
+    querySelector(sel) {
+      if (sel === '[data-we-title]') return titleInput;
+      if (sel === '[data-we-save]') return saveBtn;
+      if (sel === '[data-we-status]') return statusBox;
+      if (sel === '[data-we-tabs]') return tabsBox;
+      if (sel === '[data-we-panel]') return panelBox;
+      if (sel === '[data-we-sources]') return sourcesBox;
+      return null;
+    },
+    _trigger(type, targetSelector, targetEl) {
+      for (const fn of (pageEl._ev && pageEl._ev.get(type)) || []) {
+        fn({ target: { closest: (s) => (s === targetSelector ? targetEl : null) } });
+      }
+    },
+  };
+
+  const rootEl = {
+    innerHTML: '',
+    get firstElementChild() { return pageEl; },
+    addEventListener(type, fn) { pageEl.addEventListener(type, fn); },
+    removeEventListener() {},
+    contains() { return true; },
+    querySelector: (s) => pageEl.querySelector(s),
+    querySelectorAll: () => [],
+  };
+
+  const ctx = vm.createContext({
+    window: {
+      addEventListener(type, fn) { winListeners.set(type, fn); },
+      removeEventListener(type) { winListeners.delete(type); },
+      scrollY: 0,
+      scrollTo() {},
+      TA_CONTENT: null,
+    },
+    document: {
+      documentElement: {},
+      title: '',
+      activeElement: null,
+      body: { classList: { toggle() {} } },
+      querySelector: (sel) => (sel === 'meta[name="nhip-server"]' ? { content: '1' } : null),
+      querySelectorAll: () => [],
+      getElementById: () => null,
+      addEventListener(type, fn) {
+        if (!docListeners.has(type)) docListeners.set(type, []);
+        docListeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const arr = docListeners.get(type) || [];
+        const i = arr.indexOf(fn);
+        if (i >= 0) arr.splice(i, 1);
+      },
+    },
+    history: { replaceState() {} },
+    location: { hash: '#/sw/writing/w1/edit' },
+    console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, AbortController, ArrayBuffer, Uint8Array,
+    localStorage: { getItem: () => null, setItem() {} },
+    requestAnimationFrame: () => {},
+  });
+  ctx.window.document = ctx.document;
+  ctx.window.location = ctx.location;
+  for (const f of FEATURE_FILES) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  }
+  const TA = ctx.window.TA;
+  TA.store = { get: () => ({ settings: {} }) };
+  TA.ui = {
+    toast() {},
+    async confirm() { confirmCalls += 1; return confirmResult; },
+  };
+  TA.registry.page({ id: 'other', path: '/other', title: 'Other', render: () => 'ok' });
+  TA.sw.api.get = async (p) => {
+    if (p === '/writing/draft') {
+      return {
+        data: { title: 'Đề 1', items: [{ q: 8, task: 'opinion_essay', question: 'Test question?' }] },
+        sources: { files: [], blocks: [] },
+        errors: [],
+      };
+    }
+    return {};
+  };
+  TA.sw.api.put = async (p) => {
+    if (p === '/writing/draft') { savedCount += 1; return { ok: true, errors: [] }; }
+    return {};
+  };
+
+  TA.router.start(rootEl);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(titleInput.value, 'Đề 1');
+
+  // Đánh dấu có thay đổi chưa lưu
+  pageEl._trigger('input', '[data-we-title]', titleInput);
+
+  // Thử chuyển route khi chưa lưu & người dùng từ chối rời
+  confirmResult = false;
+  TA.router.navigate('/other');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(confirmCalls, 1);
+  assert.equal(TA.router.current.path, '/sw/writing/w1/edit', 'phải giữ nguyên trang khi từ chối rời');
+  assert.equal(TA.router.current.page.id, 'sw-writing-edit');
+
+  // Nhấn Ctrl+S để lưu -> dirty về false
+  let prevented = false;
+  for (const fn of docListeners.get('keydown') || []) {
+    fn({ ctrlKey: true, metaKey: false, altKey: false, key: 's', preventDefault() { prevented = true; } });
+  }
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(prevented, true);
+  assert.equal(savedCount, 1);
+
+  // Sau khi lưu thì chuyển trang không bị hỏi nữa
+  TA.router.navigate('/other');
+  assert.equal(confirmCalls, 1, 'không được hỏi xác nhận khi dirty đã sạch');
+});
+
+test('swLibrary: xoá nhiều đề giữ đủ nút khôi phục và tách đề cập nhật DOM tại chỗ', async () => {
+  const { TA } = loadSwVm({ hasServerMeta: true });
+  TA.ui = { toast() {} };
+
+  const restoredTokens = [];
+  let exams = [
+    { id: 'writing:a', kind: 'writing', title: 'Đề A', ready: true, renamable: true },
+    { id: 'writing:b', kind: 'writing', title: 'Đề B', ready: true, renamable: true },
+    { id: 'video:v1/clip.mp4', kind: 'video', title: 'Video V1', ready: true, renamable: true },
+  ];
+  let splitPolls = 0;
+
+  TA.sw.api.get = async (p, opts) => {
+    if (p === '/videos/capabilities') return { max_upload_mb: 500 };
+    if (p === '/exams') return exams;
+    if (p === '/exam/timing') return { data: { items: [{ q: 1, play: [1, 2] }] } };
+    if (p.startsWith('/exam/split/')) {
+      splitPolls += 1;
+      if (splitPolls === 1) return { job_id: 'j1', state: 'running', done: 1, total: 2, step: 'Đang cắt ảnh' };
+      return { job_id: 'j1', state: 'done', done: 2, total: 2, items: [{ q: 1, text: { prompt: 'Hello' } }] };
+    }
+    return {};
+  };
+  TA.sw.api.del = async (p, opts) => {
+    const id = opts && opts.query && opts.query.id;
+    exams = exams.filter((e) => e.id !== id);
+    return { token: `tok-${id}` };
+  };
+  TA.sw.api.post = async (p, body) => {
+    if (p === '/exam/restore') { restoredTokens.push(body.token); return { ok: true }; }
+    if (p === '/exam/split') return { job_id: 'j1', state: 'running', done: 0, total: 2, step: 'Đang tách' };
+    return {};
+  };
+  TA.sw.api.put = async () => ({ saved: true });
+
+  const trashBanner = makeDomNode();
+  const listSlot = makeDomNode();
+  const countEl = makeDomNode();
+  const splitBox = makeDomNode({ swSplitStatus: 'video:v1/clip.mp4' });
+  const splitBtn = makeDomNode({ swSplit: 'video:v1/clip.mp4' });
+  const siblingDetails = { id: 'sibling-sentinel' };
+  let listRenderCalls = 0;
+
+  const handlers = new Map();
+  const root = {
+    querySelector(sel) {
+      if (sel === '[data-sw-trash-banner]') return trashBanner;
+      if (sel === '[data-sw-list-slot]') { listRenderCalls += 1; return listSlot; }
+      if (sel === '[data-sw-count]') return countEl;
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === '[data-sw-split-status]') return [splitBox];
+      if (sel === '[data-sw-split]') return [splitBtn];
+      return [];
+    },
+    siblingDetails,
+  };
+  const ctx = {
+    query: {},
+    cleanup() {},
+    on(event, selector, fn) { handlers.set(`${event}:${selector}`, fn); },
+  };
+
+  const libSec = TA.sw.sections().find((s) => s.id === 'library');
+  libSec.mount(root, ctx);
+  await new Promise((r) => setTimeout(r, 20));
+  const rendersAfterInitialLoad = listRenderCalls;
+
+  // 1. Xoá 2 đề liên tiếp -> cả 2 token khôi phục vẫn còn trong banner
+  await handlers.get('click:[data-sw-delete]')({}, makeDomNode({ swDelete: 'writing:a' }));
+  await handlers.get('click:[data-sw-delete]')({}, makeDomNode({ swDelete: 'writing:b' }));
+  assert.equal(trashBanner.hidden, false);
+  assert.ok(String(trashBanner.innerHTML).includes('data-sw-restore="tok-writing:a"'));
+  assert.ok(String(trashBanner.innerHTML).includes('data-sw-restore="tok-writing:b"'));
+
+  // Khôi phục riêng đề A -> đề B vẫn còn trong banner
+  await handlers.get('click:[data-sw-restore]')({}, makeDomNode({ swRestore: 'tok-writing:a' }));
+  deepEq(restoredTokens, ['tok-writing:a']);
+  assert.ok(!String(trashBanner.innerHTML).includes('data-sw-restore="tok-writing:a"'));
+  assert.ok(String(trashBanner.innerHTML).includes('data-sw-restore="tok-writing:b"'));
+
+  // 2. Tách đề: polling cập nhật splitBox tại chỗ mà KHÔNG gọi renderList thêm trong lúc chạy
+  const beforeSplitListRenders = listRenderCalls;
+  await handlers.get('click:[data-sw-split]')({}, splitBtn);
+  assert.equal(splitBox.hidden, false);
+  assert.ok(String(splitBox.innerHTML).includes('Đã tách đề'));
+  // Chỉ tăng 1 lần duy nhất ở loadExams() sau khi xong, không vẽ lại mỗi nhịp poll!
+  assert.equal(listRenderCalls - beforeSplitListRenders, 1, 'không được vẽ lại toàn danh sách khi polling tách đề');
+  assert.equal(rendersAfterInitialLoad > 0, true);
+});

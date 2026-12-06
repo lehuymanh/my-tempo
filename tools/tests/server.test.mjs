@@ -342,3 +342,98 @@ test('Máy chủ: /api/spell và /api/ipa cho ô nhập từ vựng (công cụ 
     assert.deepEqual(calls.filter((c) => c[0] === 'ipa').map((c) => c[3]), ['uk', 'us', 'us']);
   } finally { await s.close(); }
 });
+
+test('remote.js: không để SSE adopt ghi đè sửa đổi mới phát sinh trong lúc tải /api/state', async () => {
+  const events = new Map();
+  let resolveState;
+  let stateCalls = 0;
+  const timers = new Set();
+  const esInstance = {
+    addEventListener(type, fn) { events.set(type, fn); },
+    set onerror(fn) {},
+    set onopen(fn) {},
+  };
+  const window = { addEventListener() {}, TA_CONTENT: null };
+  const document = {
+    querySelector(sel) { return sel === 'meta[name="nhip-server"]' ? { content: '1' } : null; },
+    addEventListener() {},
+  };
+  const ctx = vm.createContext({
+    window,
+    document,
+    console,
+    Intl,
+    Date,
+    Math,
+    JSON,
+    URL,
+    URLSearchParams,
+    setTimeout(fn, ms, ...a) { const id = setTimeout(fn, ms, ...a); timers.add(id); return id; },
+    clearTimeout(id) { timers.delete(id); clearTimeout(id); },
+    Proxy,
+    WeakMap,
+    Blob: class {},
+    localStorage: { getItem: () => null, setItem() {} },
+    location: { hash: '' },
+    EventSource: function EventSource() { return esInstance; },
+    fetch: async (url) => {
+      if (String(url).startsWith('/api/state')) {
+        stateCalls += 1;
+        if (stateCalls === 1) {
+          return { ok: true, status: 200, headers: { get: () => '1' }, async text() { return '{"empty":true}'; } };
+        }
+        const text = await new Promise((resolve) => { resolveState = resolve; });
+        return { ok: true, status: 200, headers: { get: () => '2' }, async text() { return text; } };
+      }
+      return { ok: true, status: 200, headers: { get: () => '1' }, async text() { return '{"empty":true}'; }, async json() { return { ok: true, rev: 1 }; } };
+    },
+  });
+  try {
+    for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+    const TA = window.TA;
+    await TA.store.init();
+    const base = plain(TA.store.get());
+
+    // Tab nhận sự kiện SSE change rev=2 khi chưa có thay đổi
+    const onChange = events.get('change');
+    assert.equal(typeof onChange, 'function');
+    const pendingLoad = onChange({ data: JSON.stringify({ client: 'tab-other', rev: 2 }) });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(typeof resolveState, 'function');
+
+    // Trong khi /api/state đang bay, người học thêm từ mới ở tab này
+    TA.store.update((s) => { TA.vocab.add(s, { word: 'resilient', meaning: 'bền bỉ', date: '2026-10-01' }); });
+    assert.equal(TA.store.get().vocab.length, 1);
+
+    // /api/state cũ trả về: phải bị bỏ qua, không được adopt đè mất 'resilient'
+    resolveState(JSON.stringify(base));
+    await pendingLoad;
+    assert.equal(TA.store.get().vocab.length, 1);
+    assert.equal(TA.store.get().vocab[0].word, 'resilient');
+  } finally {
+    for (const id of timers) clearTimeout(id);
+  }
+});
+
+test('Máy chủ: POST /api/import bỏ qua id tệp không hợp lệ, chỉ nhập id khớp FILE_ID_RE', { skip }, async () => {
+  const s = await startServer();
+  try {
+    const TA = loadApp();
+    const state = plain(TA.store.defaults());
+    const b64 = Buffer.from('hop-le').toString('base64');
+    const r = await s.write('/api/import', {
+      app: 'nhip-toeic',
+      data: state,
+      files: [
+        { id: '../x', name: 'bad1.txt', type: 'text/plain', data: b64 },
+        { id: 'a/b', name: 'bad2.txt', type: 'text/plain', data: b64 },
+        { id: 'file_ok1', name: 'ok.txt', type: 'text/plain', data: b64 },
+      ],
+    });
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.files, 1);
+    const list = await (await s.req('/api/files')).json();
+    assert.deepEqual(list.map((f) => f.id), ['file_ok1']);
+  } finally { await s.close(); }
+});

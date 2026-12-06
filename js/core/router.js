@@ -20,9 +20,25 @@
   let root = null;
   let current = null;       // { page, params, query, path }
   let cleanups = [];
+  let leaveGuard = null;
+  let bypassGuard = false;
+  let lastHash = typeof location !== 'undefined' ? (location.hash || '#/') : '#/';
   const compiled = new Map();
   // Giải mã URL an toàn: '%' lẻ (vd. #/vocab?q=50%) giữ nguyên thay vì làm sập router
   const safe = (fn, s) => { try { return fn(s); } catch { return s; } };
+
+  async function confirmLeave(msg) {
+    if (TA.ui && typeof TA.ui.confirm === 'function') {
+      return !!(await TA.ui.confirm({
+        title: 'Rời trang này?',
+        message: msg,
+        confirmLabel: 'Rời đi',
+        cancelLabel: 'Ở lại',
+        danger: true,
+      }));
+    }
+    return typeof confirm === 'function' ? confirm(msg) : true;
+  }
 
   function compile(pattern) {
     if (compiled.has(pattern)) return compiled.get(pattern);
@@ -58,6 +74,7 @@
   }
 
   function runCleanups() {
+    leaveGuard = null;
     for (const fn of cleanups) { try { fn(); } catch (e) { console.error(e); } }
     cleanups = [];
   }
@@ -75,6 +92,7 @@
         cleanups.push(() => root.removeEventListener(event, listener, opts));
       },
       cleanup(fn) { cleanups.push(fn); },
+      guard(fn) { leaveGuard = typeof fn === 'function' ? fn : null; },
       rerender: () => render({ keepScroll: true }),
       navigate,
       setQuery(patch, { replace = true } = {}) {
@@ -174,17 +192,31 @@
     try { focusMode = !!(page.focus && page.focus(ctx)); } catch (err) { console.error(err); }
     document.body.classList.toggle('is-focus', focusMode);
 
+    if (typeof location !== 'undefined') lastHash = location.hash || '#/';
+    bypassGuard = false;
     TA.bus.emit('route:change', { page, params, query, path });
   }
 
   function navigate(path, { replace = false } = {}) {
     const target = `#${path}`;
+    const nextPath = String(path || '/').split('?')[0].split('#')[0] || '/';
+    if (!replace && !bypassGuard && leaveGuard && (!current || nextPath !== current.path)) {
+      const msg = leaveGuard(path);
+      if (msg) {
+        confirmLeave(msg).then((ok) => {
+          if (ok) { bypassGuard = true; navigate(path, { replace }); }
+        });
+        return;
+      }
+    }
     if (replace) {
-      history.replaceState(null, '', target);
+      if (typeof history !== 'undefined' && history.replaceState) history.replaceState(null, '', target);
+      bypassGuard = false;
       render({ keepScroll: true });
-    } else if (location.hash === target) {
+    } else if (typeof location !== 'undefined' && location.hash === target) {
+      bypassGuard = false;
       render();
-    } else {
+    } else if (typeof location !== 'undefined') {
       location.hash = path;
     }
   }
@@ -194,7 +226,20 @@
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     const a = e.target.closest && e.target.closest('a[href^="#"]');
     const href = a && a.getAttribute('href');
-    if (!href || href.startsWith('#/')) return;   // liên kết route giữ nguyên
+    if (!href) return;
+    if (href.startsWith('#/')) {
+      const destPath = href.slice(1).split('?')[0].split('#')[0] || '/';
+      if (!bypassGuard && leaveGuard && (!current || destPath !== current.path)) {
+        const msg = leaveGuard(href.slice(1));
+        if (msg) {
+          e.preventDefault();
+          confirmLeave(msg).then((ok) => {
+            if (ok) { bypassGuard = true; navigate(href.slice(1)); }
+          });
+        }
+      }
+      return;
+    }
     e.preventDefault();
     if (href === '#') return;
     const t = document.getElementById(safe(decodeURIComponent, href.slice(1)));
@@ -206,7 +251,31 @@
 
   function start(el) {
     root = el;
-    window.addEventListener('hashchange', () => render());
+    if (typeof location !== 'undefined') lastHash = location.hash || '#/';
+    window.addEventListener('hashchange', () => {
+      if (!bypassGuard && leaveGuard) {
+        const { path } = parseHash();
+        if (!current || path !== current.path) {
+          const msg = leaveGuard(path);
+          if (msg) {
+            const nextHash = location.hash;
+            if (typeof history !== 'undefined' && history.replaceState) {
+              history.replaceState(null, '', lastHash || '#/');
+            }
+            confirmLeave(msg).then((ok) => {
+              if (ok) {
+                bypassGuard = true;
+                if (location.hash === nextHash) render();
+                else location.hash = nextHash;
+              }
+            });
+            return;
+          }
+        }
+      }
+      bypassGuard = false;
+      render();
+    });
     document.addEventListener('click', onAnchorClick);
     TA.bus.on('store:change', (p) => { if (!p || !p.quiet) render({ keepScroll: true }); });
     render();

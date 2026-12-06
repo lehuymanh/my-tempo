@@ -232,7 +232,8 @@
   }
 
   function backupReminder(state, today) {
-    const n = state.sessions.length + state.vocab.length + state.exercises.length;
+    if (TA.storage && TA.storage.mode === 'server') return '';
+    const n = state.sessions.length + state.vocab.length + state.exercises.length + (state.dictations || []).length;
     if (n < 10) return '';
     const days = TA.backup.daysSinceBackup(state, today);
     if (days != null && days < 7) return '';
@@ -245,7 +246,7 @@
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
-      const isEmpty = !state.sessions.length && !state.vocab.length && !state.exercises.length;
+      const isEmpty = !state.sessions.length && !state.vocab.length && !state.exercises.length && !(state.dictations || []).length;
       if (isEmpty) return html`${welcome()}`;
       // Nội dung lớp có thể đã được đồng bộ trước lần mở đầu tiên → vẫn chào và mời đặt mục tiêu.
       // reviewLog/classDays: người học cũ (onboarded vẫn là false) không bị hiện lại lời chào.

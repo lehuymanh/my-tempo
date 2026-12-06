@@ -167,7 +167,6 @@ def test_setup_info_and_open_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     # Only the app's own folders, by key, can be opened.
     opened: list[Path] = []
     monkeypatch.setattr("os.startfile", opened.append, raising=False)
-    monkeypatch.setattr("os.name", "nt")
     assert client.post("/api/setup/open", json={"key": "C:/Windows"}).status_code == 404
     assert client.post("/api/setup/open", json={"key": "data"}).status_code == 200
     assert opened == [tmp_path / "data"]

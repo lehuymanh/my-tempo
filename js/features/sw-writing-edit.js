@@ -166,16 +166,28 @@
       let sourceImages = [];
       let currentQ = 1;
       let dirty = false;
+      let saving = false;
       let bust = Date.now();
       let serverErrors = [];
 
       const onBeforeUnload = (e) => {
         if (dirty) e.preventDefault();
       };
+      const onKeyDown = (e) => {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key || '').toLowerCase() === 's') {
+          e.preventDefault();
+          saveDraft();
+        }
+      };
       window.addEventListener('beforeunload', onBeforeUnload);
+      document.addEventListener('keydown', onKeyDown);
+      if (typeof ctx.guard === 'function') {
+        ctx.guard(() => (dirty ? 'Các thay đổi của đề Writing chưa được lưu. Bạn có chắc muốn rời trang?' : null));
+      }
       ctx.cleanup(() => {
         alive = false;
         window.removeEventListener('beforeunload', onBeforeUnload);
+        document.removeEventListener('keydown', onKeyDown);
       });
 
       const getItem = (q) => (data && Array.isArray(data.items) ? data.items.find((i) => i.q === q) : null);
@@ -319,7 +331,8 @@
       }
 
       async function saveDraft() {
-        if (!data) return;
+        if (!data || saving) return;
+        saving = true;
         const saveBtn = $('[data-we-save]');
         const titleInput = $('[data-we-title]');
         data.title = titleInput ? titleInput.value.trim() : (data.title || '');
@@ -338,6 +351,7 @@
           if (!alive) return;
           TA.ui.toast((err && (err.userMessage || err.message)) || 'Không lưu được đề Writing.', { type: 'error' });
         } finally {
+          saving = false;
           if (alive && saveBtn) saveBtn.disabled = false;
         }
       }

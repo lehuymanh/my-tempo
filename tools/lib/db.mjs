@@ -230,7 +230,7 @@ const HARDEST_MAX = 5;
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const pad2 = (n) => String(n).padStart(2, '0');
 /** Hôm nay theo giờ máy (ngày thẻ, ngày chép trong ứng dụng cũng là giờ máy), không phải UTC. */
-const localISO = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+export const localISO = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 
 /**

@@ -11,7 +11,7 @@
     { when: 'Trước buổi học', title: 'Lập kế hoạch', items: ['Viết 1 câu mục tiêu cụ thể', 'Ôn thẻ đến hạn (10 phút)', 'Làm lại lỗi “rất chắc mà sai”'] },
     { when: 'Trong buổi học', title: 'Ghi chép chủ động', items: ['Ghi chú Cornell: ý chính bên phải', 'Đặt câu hỏi gợi ý bên trái', 'Đánh dấu từ mới'] },
     { when: 'Ngay sau buổi', title: 'Tự đánh giá & mã hoá', items: ['Tóm tắt 2–3 câu', 'Thêm từ mới + câu ví dụ của bạn', 'Phiếu tự đánh giá cuối buổi'] },
-    { when: 'Những ngày sau', title: 'Truy xuất giãn cách', items: ['Ôn thẻ theo lịch SM-2', 'Tự kiểm tra ghi chú: 1 → 3 → 7 → 21 ngày', 'Làm bài, ghi lỗi, sửa lỗi'] },
+    { when: 'Những ngày sau', title: 'Truy xuất giãn cách', items: ['Ôn thẻ theo lịch FSRS-6', 'Tự kiểm tra ghi chú: 1 → 3 → 7 → 21 ngày', 'Làm bài, ghi lỗi, sửa lỗi'] },
   ];
 
   TA.registry.page({

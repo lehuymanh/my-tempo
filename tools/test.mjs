@@ -1026,6 +1026,15 @@ test('Bài làm xong được tính vào ngày làm (doneAt), không vào ngày 
   assert.equal(TA.exercises.add(s, { date: '2026-09-18' }).doneAt, null);
 });
 
+test('Chép chính tả được tính vào activityByDay và chuỗi ngày học', () => {
+  const s = TA.store.defaults();
+  const d = TA.dictations.add(s, { title: 'Nghe 1', media: { path: 'tai-lieu/b1/a.mp3' }, segments: [{ start: 0, end: 2, text: 'Hello world.' }] });
+  TA.dictations.setProgress(s, d.id, 0, { score: 0.9, at: '2026-09-24T12:00:00' });
+  const act = TA.stats.activityByDay(s);
+  assert.equal(act['2026-09-24'], 1);
+  assert.equal(TA.stats.streak(s, '2026-09-24'), 1);
+});
+
 test('Bài chưa chấm (correct null) không bị tính là 0% (F30)', () => {
   const s = TA.store.defaults();
   const a = TA.exercises.add(s, { date: '2026-09-20', scope: '6', status: 'done', total: 16, correct: null, predicted: 30 });

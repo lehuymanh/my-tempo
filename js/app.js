@@ -22,14 +22,15 @@
     const state = TA.store.get();
     const cur = TA.router.current?.page?.id;
     const items = TA.registry.navItems();
+    const badges = new Map(items.map((p) => [p.id, navBadge(p, state)]));
     // title: chú thích khi chuột trỏ vào, vì ở màn hình vừa chỉ còn biểu tượng
     $('#main-nav').innerHTML = String(html`${items.map((p) => html`
-      <a class="nav-link" href="#${p.path}" title="${p.nav.label}"${cur === p.id ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon(p.nav.icon)}<span class="nav-label">${p.nav.label}</span>${navBadge(p, state)}</a>`)}`);
+      <a class="nav-link" href="#${p.path}" title="${p.nav.label}"${cur === p.id ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon(p.nav.icon)}<span class="nav-label">${p.nav.label}</span>${badges.get(p.id)}</a>`)}`);
 
     const mobile = items.filter((p) => p.nav.mobile).slice(0, 4);
     const moreActive = cur && !mobile.some((p) => p.id === cur);
     $('#tabbar').innerHTML = String(html`<div class="tabbar__inner">
-      ${mobile.map((p) => html`<a class="tab-link" href="#${p.path}"${cur === p.id ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon(p.nav.icon)}<span>${p.nav.label}</span>${navBadge(p, state)}</a>`)}
+      ${mobile.map((p) => html`<a class="tab-link" href="#${p.path}"${cur === p.id ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon(p.nav.icon)}<span>${p.nav.label}</span>${badges.get(p.id)}</a>`)}
       <button type="button" class="tab-link" data-more-sheet${moreActive ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon('more')}<span>Thêm</span></button>
     </div>`);
   }

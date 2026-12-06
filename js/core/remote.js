@@ -299,9 +299,12 @@
       try { d = JSON.parse(e.data); } catch { return; }
       if (d.client === api.client || d.rev <= rev) return;
       if (tracker.pending() || unacked.length) return; // đang có thay đổi chưa gửi: bản ghi sau thắng
+      const prevRev = rev;
       try {
         const data = await main.load();
-        if (data) { TA.store.adopt(data, 'external'); seen.clear(); }
+        if (!data || tracker.pending() || unacked.length) { rev = prevRev; return; }
+        TA.store.adopt(data, 'external');
+        seen.clear();
       } catch { /* thử lại ở lần sau */ }
     });
     es.addEventListener('content', () => TA.bus.emit('content:changed', { via: 'server' }));
@@ -312,7 +315,7 @@
   }
 
   // ---------- Tệp đính kèm trên máy chủ (du-lieu/tep/) ----------
-  const VIEWABLE = /^(application\/pdf|image\/(png|jpeg|gif|webp|avif|bmp)|audio\/[\w.+-]+|video\/[\w.+-]+|text\/plain)(;|$)/i;
+  const VIEWABLE = TA.storage.VIEWABLE;
   const files = {
     async available() { return true; },
     async put(file) {

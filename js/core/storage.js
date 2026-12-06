@@ -172,5 +172,5 @@
     } catch { return 'unsupported'; }
   }
 
-  TA.storage = { main: localAdapter, files, estimate, persistence };
+  TA.storage = { main: localAdapter, files, estimate, persistence, VIEWABLE };
 })(window.TA);
