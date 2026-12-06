@@ -1,0 +1,256 @@
+/**
+ * Trang Nói & Viết (#/sw): kiểm tra trạng thái bộ máy Python cục bộ và hiển thị tổng quan
+ * cấu trúc đề TOEIC Speaking (11 câu) & Writing (8 câu).
+ */
+(function (TA) {
+  'use strict';
+
+  const { html } = TA.h;
+  const INSTALL_CMD = 'cd engine; uv sync';
+  const POLL_MS = 2000;
+  const MAX_POLL_MS = 120000;
+
+  function renderTaskList(kind) {
+    const list = (TA.sw.TASKS || []).filter((t) => t.kind === kind);
+    return html`<ul class="sw-task-list">${list.map((t) => html`
+      <li class="sw-task-item">
+        <div class="sw-task-item__main">
+          <span class="chip chip--outline sw-task-item__q">${t.qRange}</span>
+          <span class="sw-task-item__name">${t.label}</span>
+        </div>
+        <span class="xs muted nowrap">Tối đa ${t.maxScore} điểm/câu</span>
+      </li>`)}</ul>`;
+  }
+
+  function renderOverview() {
+    return html`
+      <div class="grid-12 sw-overview">
+        <section class="span-6 card">
+          <div class="card__head">
+            <h2 class="card__title">${TA.icon('mic')}TOEIC Speaking</h2>
+            <span class="chip chip--accent">11 câu · tối đa ${TA.sw.RAW_MAX.speaking} điểm thô</span>
+          </div>
+          <p class="small muted sw-overview__desc">Thang điểm quy đổi 0–200 (8 cấp ETS). Gồm 5 dạng bài nói theo đúng cấu trúc và thời gian chuẩn ETS.</p>
+          ${renderTaskList('speaking')}
+        </section>
+        <section class="span-6 card">
+          <div class="card__head">
+            <h2 class="card__title">${TA.icon('pen')}TOEIC Writing</h2>
+            <span class="chip chip--info">8 câu · tối đa ${TA.sw.RAW_MAX.writing} điểm thô</span>
+          </div>
+          <p class="small muted sw-overview__desc">Thang điểm quy đổi 0–200. Gồm 3 dạng bài viết từ đặt câu theo tranh, trả lời email đến bài luận nêu ý kiến.</p>
+          ${renderTaskList('writing')}
+        </section>
+      </div>`;
+  }
+
+  function renderStatusCard(st) {
+    if (st.state === 'loading') {
+      return html`
+        <section class="card sw-status" aria-live="polite" aria-busy="true">
+          <div class="sw-status__head">
+            <span class="sw-dot sw-dot--pulse" aria-hidden="true"></span>
+            <h2 class="card__title">Đang kiểm tra bộ máy Nói &amp; Viết…</h2>
+          </div>
+          <p class="small muted">Đang kết nối tới máy chủ cục bộ Nhịp để kiểm tra trạng thái bộ máy.</p>
+        </section>`;
+    }
+
+    if (st.state === 'offline') {
+      return html`
+        <section class="card card--roomy sw-status sw-status--offline" aria-live="polite">
+          <div class="sw-status__head">
+            <span class="chip chip--outline">${TA.icon('info')}Chế độ tệp tĩnh</span>
+          </div>
+          <h2 class="sw-status__title">Mở bằng Nhip.cmd để dùng Nói &amp; Viết</h2>
+          <p class="small muted">Tính năng Nói &amp; Viết cần máy chủ cục bộ của Nhịp để ghi âm, phân tích phát âm và lưu bài làm trên máy của bạn. Hãy đóng tab này và nhấp đúp <code>Nhip.cmd</code> trong thư mục Nhịp.</p>
+        </section>`;
+    }
+
+    if (st.state === 'starting') {
+      return html`
+        <section class="card card--roomy sw-status sw-status--starting" aria-live="polite">
+          <div class="sw-status__head">
+            <span class="chip chip--info"><span class="sw-dot sw-dot--pulse" aria-hidden="true"></span>Đang khởi động</span>
+          </div>
+          <h2 class="sw-status__title">Bộ máy Nói &amp; Viết đang khởi động…</h2>
+          <p class="small muted">${st.message || 'Bộ máy Python đang nạp mô hình nhận dạng và phân tích. Trang sẽ tự cập nhật mỗi 2 giây (tối đa 2 phút).'}</p>
+          <div class="row-wrap sw-status__actions">
+            <button type="button" class="btn btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
+          </div>
+        </section>`;
+    }
+
+    if (st.state === 'missing') {
+      return html`
+        <section class="card card--roomy sw-status sw-status--missing" aria-live="polite">
+          <div class="sw-status__head">
+            <span class="chip chip--warn">${TA.icon('alert')}Chưa cài bộ máy</span>
+          </div>
+          <h2 class="sw-status__title">Chưa cài môi trường bộ máy Nói &amp; Viết</h2>
+          ${st.message ? html`<p class="small muted">${st.message}</p>` : ''}
+          <p class="small muted">Mở PowerShell hoặc Terminal tại thư mục dự án Nhịp và chạy lệnh sau để cài một lần:</p>
+          <pre class="prompt-box sw-cmd-box">${INSTALL_CMD}</pre>
+          <div class="row-wrap sw-status__actions">
+            <button type="button" class="btn btn--primary btn--sm" data-sw-copy-cmd>${TA.icon('copy')}Chép lệnh</button>
+            <button type="button" class="btn btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
+          </div>
+        </section>`;
+    }
+
+    if (st.state === 'stopped') {
+      return html`
+        <section class="card card--roomy sw-status sw-status--stopped" aria-live="polite">
+          <div class="sw-status__head">
+            <span class="chip chip--warn">${TA.icon('info')}Đang dừng</span>
+          </div>
+          <h2 class="sw-status__title">Bộ máy Nói &amp; Viết đang dừng</h2>
+          <p class="small muted">${st.message || 'Bộ máy Nói & Viết hiện không chạy. Hãy mở lại Nhịp bằng Nhip.cmd rồi bấm Kiểm tra lại.'}</p>
+          <div class="row-wrap sw-status__actions">
+            <button type="button" class="btn btn--primary btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
+          </div>
+        </section>`;
+    }
+
+    if (st.state === 'ready') {
+      return html`
+        <section class="card sw-status sw-status--ready" aria-live="polite">
+          <div class="card__head sw-status__ready-head">
+            <div class="row-wrap">
+              <span class="chip chip--accent">${TA.icon('check')}Bộ máy sẵn sàng</span>
+              ${st.version ? html`<span class="xs muted sw-version">Phiên bản ${st.version}</span>` : ''}
+            </div>
+            <button type="button" class="btn btn--ghost btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
+          </div>
+          <p class="small muted">${st.message || 'Bộ máy Nói & Viết đang chạy cục bộ và sẵn sàng cho phần thư viện đề, làm bài và chấm điểm.'}</p>
+        </section>
+        ${renderOverview()}`;
+    }
+
+    return html`
+      <section class="card card--roomy sw-status sw-status--error" aria-live="polite">
+        <div class="sw-status__head">
+          <span class="chip chip--danger">${TA.icon('alert')}Gặp lỗi</span>
+        </div>
+        <h2 class="sw-status__title">Không kết nối được bộ máy Nói &amp; Viết</h2>
+        <p class="small muted">${st.message || 'Bộ máy Nói & Viết gặp lỗi. Hãy đóng cửa sổ Nhip.cmd và mở lại Nhịp.'}</p>
+        <p class="xs muted">Gợi ý: mở lại Nhịp bằng <code>Nhip.cmd</code> hoặc kiểm tra thông báo trong cửa sổ máy chủ.</p>
+        <div class="row-wrap sw-status__actions">
+          <button type="button" class="btn btn--primary btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
+        </div>
+      </section>`;
+  }
+
+  TA.registry.page({
+    id: 'sw',
+    path: '/sw',
+    title: 'Nói & Viết',
+    nav: { label: 'Nói & Viết', icon: 'mic', order: 55 },
+    render() {
+      const initial = TA.sw && TA.sw.enabled
+        ? { state: 'loading', message: '', version: '' }
+        : { state: 'offline', message: 'Mở bằng Nhip.cmd để dùng Nói & Viết.', version: '' };
+      return html`
+        <header class="page-head">
+          <div class="page-head__text">
+            <h1 class="page-title">Nói &amp; Viết</h1>
+            <p class="page-lede">Luyện TOEIC Speaking &amp; Writing ngay trên máy của bạn: theo dõi trạng thái bộ máy cục bộ và cấu trúc đề chuẩn ETS.</p>
+          </div>
+        </header>
+        <div class="stack sw-body" data-sw-body>
+          ${renderStatusCard(initial)}
+        </div>`;
+    },
+    mount(root, ctx) {
+      const body = root.querySelector('[data-sw-body]');
+      if (!body) return;
+
+      let alive = true;
+      let timer = null;
+      let ctrl = null;
+      let startingSince = null;
+
+      const clearPending = () => {
+        if (timer) { clearTimeout(timer); timer = null; }
+        if (ctrl) { ctrl.abort(); ctrl = null; }
+      };
+
+      ctx.cleanup(() => {
+        alive = false;
+        clearPending();
+      });
+
+      const paint = (st) => {
+        if (!alive) return;
+        body.innerHTML = String(renderStatusCard(st));
+      };
+
+      const check = async ({ polling = false } = {}) => {
+        if (!alive) return;
+        if (!TA.sw || !TA.sw.enabled) {
+          paint({ state: 'offline', message: 'Mở bằng Nhip.cmd để dùng Nói & Viết.', version: '' });
+          return;
+        }
+        clearPending();
+        if (!polling) {
+          startingSince = null;
+          paint({ state: 'loading', message: '', version: '' });
+        }
+
+        const c = new AbortController();
+        ctrl = c;
+        try {
+          const st = await TA.sw.status({ signal: c.signal });
+          if (!alive || ctrl !== c) return;
+          if (st.state === 'starting') {
+            if (startingSince == null) startingSince = Date.now();
+            if (Date.now() - startingSince >= MAX_POLL_MS) {
+              startingSince = null;
+              paint({
+                state: 'error',
+                message: 'Bộ máy Nói & Viết khởi động quá 2 phút mà chưa sẵn sàng. Hãy mở lại Nhịp bằng Nhip.cmd.',
+                version: '',
+              });
+              return;
+            }
+            paint(st);
+            timer = setTimeout(() => check({ polling: true }), POLL_MS);
+            return;
+          }
+          startingSince = null;
+          paint(st);
+        } catch (err) {
+          if (!alive || (err && err.name === 'AbortError')) return;
+          startingSince = null;
+          paint({
+            state: 'error',
+            message: (err && (err.userMessage || err.message)) || 'Bộ máy Nói & Viết gặp lỗi. Hãy mở lại Nhịp.',
+            version: '',
+          });
+        }
+      };
+
+      ctx.on('click', '[data-sw-retry]', () => check());
+      ctx.on('click', '[data-sw-copy-cmd]', async () => {
+        try {
+          await navigator.clipboard.writeText(INSTALL_CMD);
+          TA.ui.toast('Đã sao chép lệnh cài đặt');
+        } catch {
+          TA.ui.toast('Không sao chép được: hãy bôi đen lệnh và nhấn Ctrl C', { type: 'error' });
+        }
+      });
+
+      if (TA.sw && TA.sw.enabled) check();
+    },
+  });
+
+  TA.registry.command({
+    id: 'open-sw',
+    label: 'Nói & Viết (Speaking & Writing)',
+    icon: 'mic',
+    group: 'Đi tới',
+    keywords: 'noi viet speaking writing sw luyen noi luyen viet',
+    order: 55,
+    run: () => TA.router.navigate('/sw'),
+  });
+})(window.TA);

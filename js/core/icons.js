@@ -65,6 +65,7 @@
     image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.5" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/>',
     // Tra từ: chữ A cùng kính lúp (nút tra nhanh Merriam-Webster, js/features/mw.js)
     lookup: '<path d="M3 17.5 7 5.5l4 12M4.6 13.6h4.8"/><circle cx="15.8" cy="13.8" r="4.4"/><path d="m19 17 3 3"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/>',
   };
 
   function icon(name, opts = {}) {

@@ -28,10 +28,10 @@ import { docxToMarkdown } from './lib/docx.mjs';
 // Cùng thứ tự với index.html (test "index.html nạp đủ mọi tệp js/" kiểm tra điều này)
 const FILES = [
   'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/markdown.js', 'js/core/icons.js',
-  'js/core/events.js', 'js/core/storage.js', 'js/core/store.js', 'js/core/remote.js', 'js/core/registry.js', 'js/core/router.js',
+  'js/core/events.js', 'js/core/storage.js', 'js/core/store.js', 'js/core/remote.js', 'js/core/registry.js', 'js/core/router.js', 'js/core/sw.js',
   'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js',
   'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/stats.js', 'js/domain/backup.js', 'js/domain/content-sync.js',
-  'js/domain/seed.js', 'js/domain/exam.js', 'js/domain/dictation-engine.js', 'js/domain/dict.js', 'js/domain/subtitles.js',
+  'js/domain/seed.js', 'js/domain/exam.js', 'js/domain/dictation-engine.js', 'js/domain/dict.js', 'js/domain/subtitles.js', 'js/domain/sw.js',
 ];
 
 const RUN = new WeakMap(); // TA → hàm chạy thêm mã trong cùng ngữ cảnh vm
