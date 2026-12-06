@@ -22,7 +22,7 @@
 
   TA.registry.page({
     id: 'vocab', path: '/vocab', title: 'Sổ từ vựng',
-    nav: { label: 'Từ vựng', icon: 'cards', order: 40, mobile: true },
+    nav: { label: 'Từ vựng', icon: 'cards', order: 30, mobile: true },
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();

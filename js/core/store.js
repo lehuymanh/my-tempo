@@ -46,6 +46,8 @@
   const SCALE_TABLE_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
   // Tra nhanh Merriam-Webster (js/features/mw.js): trang mở ra là Merriam-Webster hay bản Learner's
   const MW_SITES = ['mw', 'learners'];
+  // Nhịp tối thiểu mỗi ngày (O1a)
+  const HABIT_MINUTES = [5, 10, 15];
 
   function defaultSettings() {
     return {
@@ -73,6 +75,8 @@
       // biểu tượng cạnh chữ bôi đen; site: 'mw' (Merriam-Webster) | 'learners' (Learner's). Vị trí nút nổi và từ tra gần
       // đây là tiện ích của từng máy nên nằm ở localStorage (nhip-toeic:mw-pos, nhip-toeic:mw-recent), không ở đây.
       mw: { fab: true, selection: true, site: 'mw' },
+      // Kế hoạch Nếu–Thì (Gollwitzer, 1999) & nhịp tối thiểu mỗi ngày (O1a; không đổi SCHEMA, normalize() điền mặc định)
+      habit: { cue: '', action: '', minMinutes: 5, reason: '' },
       notices: [],          // thông báo một lần còn chờ người học đọc (vd. 'fsrs')
       theme: 'light',       // 'light' | 'dark' | 'system' (mặc định sáng: dễ tập trung)
       lastBackupAt: null,
@@ -134,6 +138,14 @@
     st.dict = { online: di.online === true, autoLookup: di.autoLookup === true };
     const mw = obj(st.mw);
     st.mw = { fab: bool(mw.fab, d.mw.fab), selection: bool(mw.selection, d.mw.selection), site: MW_SITES.includes(mw.site) ? mw.site : d.mw.site };
+    const hb = obj(st.habit);
+    const strCap = (x, max = 160) => (typeof x === 'string' ? x.trim().slice(0, max) : '');
+    st.habit = {
+      cue: strCap(hb.cue),
+      action: strCap(hb.action),
+      minMinutes: HABIT_MINUTES.includes(Number(hb.minMinutes)) ? Number(hb.minMinutes) : d.habit.minMinutes,
+      reason: strCap(hb.reason, 200),
+    };
     return st;
   }
 

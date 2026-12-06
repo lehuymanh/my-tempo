@@ -40,6 +40,7 @@
     sessionSections: () => buckets.sessionSection,
     widgets: () => buckets.widget,
     commands: () => buckets.command,
-    navItems: () => buckets.page.filter((p) => p.nav).sort((a, b) => a.nav.order - b.nav.order),
+    navItems: () => buckets.page.filter((p) => p.nav && !p.nav.secondary).sort((a, b) => a.nav.order - b.nav.order),
+    allNavItems: () => buckets.page.filter((p) => p.nav).sort((a, b) => a.nav.order - b.nav.order),
   };
 })(window.TA);

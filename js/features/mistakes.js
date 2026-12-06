@@ -15,7 +15,7 @@
 
   TA.registry.page({
     id: 'mistakes', path: '/mistakes', title: 'Sổ lỗi sai',
-    nav: { label: 'Lỗi sai', icon: 'flag', order: 60 },
+    nav: { label: 'Lỗi sai', icon: 'flag', order: 60, secondary: true },
     render(ctx) {
       const state = ctx.state;
       const { view = 'open', type = '', scope = '', confident = '', n = '' } = ctx.query;
@@ -49,6 +49,11 @@
             <p class="page-lede">Làm lại từng lỗi cho đến khi đúng, hoặc chuyển thành thẻ ôn.</p>
           </div>
         </header>
+
+        <nav class="subnav" aria-label="Phân mục luyện tập">
+          <a class="subnav__link" href="#/practice">${TA.icon('clipboard')}Bài tập</a>
+          <a class="subnav__link" href="#/mistakes" aria-current="page">${TA.icon('flag')}Sổ lỗi sai${open.length ? html`<span class="subnav__badge">${open.length}</span>` : ''}</a>
+        </nav>
 
         <div class="grid-12" style="margin-bottom:26px">
           <section class="span-7 card">

@@ -140,7 +140,7 @@
 
   TA.registry.page({
     id: 'upload', path: '/tai-len', title: 'Gửi tài liệu',
-    nav: { label: 'Gửi tài liệu', icon: 'upload', order: 75 },
+    nav: { label: 'Gửi tài liệu', icon: 'upload', order: 75, secondary: true },
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
