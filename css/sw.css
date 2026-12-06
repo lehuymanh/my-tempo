@@ -1,0 +1,158 @@
+/* ==========================================================================
+   Trang Nói & Viết (#/sw) — chỉ dùng biến từ css/tokens.css
+   ========================================================================== */
+
+.sw-body {
+  gap: var(--sp-5);
+}
+
+.sw-status__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+
+.sw-status__ready-head {
+  margin-bottom: var(--sp-2);
+}
+
+.sw-status__title {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0 0 var(--sp-2);
+}
+
+.sw-status__actions {
+  margin-top: var(--sp-4);
+}
+
+.sw-status--ready {
+  border-left: 3px solid var(--good);
+}
+
+.sw-status--starting {
+  border-left: 3px solid var(--info);
+}
+
+.sw-status--missing,
+.sw-status--stopped {
+  border-left: 3px solid var(--warn);
+}
+
+.sw-status--error {
+  border-left: 3px solid var(--danger);
+}
+
+.sw-cmd-box {
+  margin: var(--sp-3) 0 0;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  overflow-x: auto;
+}
+
+.sw-version {
+  font-family: var(--font-mono);
+}
+
+.sw-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--info);
+  flex-shrink: 0;
+}
+
+.sw-dot--pulse {
+  animation: sw-pulse 1.4s var(--ease-out) infinite;
+}
+
+@keyframes sw-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.85); }
+}
+
+.sw-overview__desc {
+  margin: 0 0 var(--sp-4);
+}
+
+.sw-task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.sw-task-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.sw-task-item__main {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.sw-task-item__q {
+  font-family: var(--font-mono);
+  flex-shrink: 0;
+}
+
+.sw-task-item__name {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .sw-task-item {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-dot--pulse {
+    animation: none;
+  }
+}
+
+/* Thanh điều hướng có thêm mục thứ 9 ("Nói & Viết", Q14): ngăn flexbox co biểu tượng SVG và giữ đủ 9 mục trên một hàng ở desktop */
+.nav-link,
+.nav-link svg {
+  flex-shrink: 0;
+}
+
+@media (min-width: 1081px) {
+  .app-header__inner {
+    padding-inline: var(--sp-5);
+    gap: var(--sp-4);
+  }
+  .main-nav {
+    gap: 1px;
+  }
+  .nav-link {
+    gap: 5px;
+    padding: 7px 7px;
+  }
+  .nav-link svg {
+    width: 16px;
+    height: 16px;
+  }
+}

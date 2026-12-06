@@ -5,7 +5,7 @@
 > Nói & Viết (Python) nằm ở [`engine/`](engine/README.md); cho tới khi gộp xong, TOEIC Grader vẫn cài và chạy như
 > hướng dẫn trong `engine/README.md`. Bản gộp không phát hành ở trang Releases công khai của Nhịp.
 > Đã cài `engine/.venv` thì `node tools/server.mjs` (và `Nhip.cmd`) tự chạy bộ máy Nói & Viết ở nền, dữ liệu của nó
-> nằm trong `du-lieu/noi-viet/`; trang Nói & Viết trong Nhịp chưa có (G5).
+> nằm trong `du-lieu/noi-viet/`; đã có khung trang `#/sw` ("Nói & Viết") và theo dõi trạng thái bộ máy (cài đặt, khởi động, lỗi) ở G5a; thư viện đề, xem lại bài làm và chấm tự động làm ở G5b–G5d.
 
 Sổ học cá nhân cho khoá TOEIC: **lịch buổi học**, bài học, ghi chú Cornell, **từ vựng mỗi ngày với lịch ôn ngắt quãng**, bài tập, làm bài có chấm điểm, sổ lỗi sai và tiến độ so với điểm mục tiêu. Thiết kế dựa trên các nguyên tắc học có bằng chứng (xem trang **Phương pháp** trong ứng dụng hoặc `docs/khoa-hoc-hoc-tap.md`).
 

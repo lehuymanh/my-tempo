@@ -48,9 +48,9 @@ Node ≥ 18, không dependency. Không chạy `npm install`, không thêm thư v
 index.html               thứ tự <script> = thứ tự tầng: core → domain → data/content.js → features → app
 huong-dan.html           hướng dẫn sử dụng cho người học (cập nhật khi đổi giao diện hoặc cách nhờ AI)
 css/tokens.css           mọi màu, cỡ chữ, khoảng cách (sáng + tối)
-js/core/                 namespace, utils, html``, markdown, store (schema + migrations), remote (chế độ máy chủ), speech, registry, router, ui
-js/domain/               toeic, srs, fsrs, sessions, vocab, exercises, stats, backup, content-sync, seed, dictations + dictation-engine (chép chính tả), exam (phòng thi), dict (từ điển)
-js/features/             mỗi trang hoặc tab là một tệp tự đăng ký qua TA.registry
+js/core/                 namespace, utils, html``, markdown, store (schema + migrations), remote (chế độ máy chủ), sw (Nói & Viết client /api/sw), speech, registry, router, ui
+js/domain/               toeic, srs, fsrs, sessions, vocab, exercises, stats, backup, content-sync, seed, dictations + dictation-engine (chép chính tả), exam (phòng thi), dict (từ điển), sw (Nói & Viết)
+js/features/             mỗi trang hoặc tab là một tệp tự đăng ký qua TA.registry (sw.js: khung trang #/sw Nói & Viết)
 content/sessions/<YYYY-MM-DD>-<slug>/   session.json + lesson.md (nguồn nội dung; agent làm việc ở đây)
 content/examples/, content/schema/   mẫu chuẩn Part 1–7 (sao chép cấu trúc từ đây); session.schema.json
 content/_inbox/          người học thả tài liệu thô vào đây; trang "Gửi tài liệu" ghi vào <ngày>/ kèm ghi chú _meta.json
