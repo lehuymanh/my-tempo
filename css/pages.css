@@ -1019,4 +1019,9 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
 @media (pointer: coarse), (any-pointer: coarse) {
   .sel-card-btn { height: 44px; min-width: 80px; font-size: var(--fs-sm); }
 }
-@media print { .sel-card-btn { display: none !important; } }
+.review-setup a { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding-inline: 4px; }
+.settings-section a:not(.btn), .table a:not(.btn):not(.link-btn), .credits a:not(.btn), .card p a:not(.btn):not(.card__hint) { padding-block: 6px; }
+@media print {
+  .sel-card-btn { display: none !important; }
+  .word { content-visibility: visible; }
+}

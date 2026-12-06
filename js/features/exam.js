@@ -861,7 +861,7 @@
     render(ctx) {
       const ex = TA.exercises.get(ctx.state, ctx.params.id);
       if (!ex || !X.applicable(ex)) {
-        return V.empty({ icon: 'clipboard', title: 'Bài này không làm được trong phòng thi', text: 'Phòng thi dùng cho đề thi thử và bài Listening, Reading có câu hỏi trong ứng dụng.', actions: html`<a class="btn btn--primary" href="#/practice">Về bài tập</a>` });
+        return html`<h1 class="sr-only">Phòng thi</h1>${V.empty({ icon: 'clipboard', title: 'Bài này không làm được trong phòng thi', text: 'Phòng thi dùng cho đề thi thử và bài Listening, Reading có câu hỏi trong ứng dụng.', actions: html`<a class="btn btn--primary" href="#/practice">Về bài tập</a>` })}`;
       }
       const now = Date.now();
       if (ex.examRun && ui.exId === ex.id && ui.attached) return runView(ex, ctx.state, ex.examRun, now);

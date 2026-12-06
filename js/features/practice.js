@@ -90,7 +90,7 @@
         ${!state.exercises.length ? V.empty({ icon: 'clipboard', title: 'Chưa có bài tập nào', text: 'Ghi bài tập về nhà, bài luyện trên lớp hoặc đề thi thử. Điểm thi thử sẽ hiện trên biểu đồ tiến độ.', actions: html`<button class="btn btn--primary" data-action="new">${TA.icon('plus')}Ghi bài tập đầu tiên</button>` })
           : !list.length ? V.empty({ icon: 'search', title: 'Không có bài phù hợp bộ lọc' })
           : html`<div class="card" style="padding-top:8px;padding-bottom:8px"><div class="table-wrap"><table class="table table--cards">
-            <thead><tr><th>Ngày</th><th>Bài</th><th>Phạm vi</th><th class="r">Kết quả</th><th class="r">Dự đoán</th><th class="r">Thời gian</th><th>Trạng thái</th><th></th></tr></thead>
+            <thead><tr><th>Ngày</th><th>Bài</th><th>Phạm vi</th><th class="r">Kết quả</th><th class="r">Dự đoán</th><th class="r">Thời gian</th><th>Trạng thái</th><th><span class="sr-only">Thao tác</span></th></tr></thead>
             <tbody>${list.map((e) => {
               const s = e.sessionId ? sessionsById.get(e.sessionId) : null;
               const acc = TA.exercises.accuracy(e);

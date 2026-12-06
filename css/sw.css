@@ -701,4 +701,7 @@
     max-height: none;
   }
 }
+@media print {
+  .sw-exam-card { content-visibility: visible; }
+}
 
