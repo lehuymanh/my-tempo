@@ -277,9 +277,10 @@ test('TA.stats, store, remote tracker & backup: notes tích hợp nhịp ngày, 
 test('SQLite db.mjs & remote.js: lưu/xoá bảng notes, tương thích CSDL/sao lưu cũ chưa có notes', { skip: skipSqlite }, async () => {
   const { TA } = load([]);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-o1b-'));
+  let h = null;
   try {
     const dbPath = path.join(dir, 'nhip.db');
-    const h = await db.openDb(dbPath);
+    h = await db.openDb(dbPath);
     const s = TA.store.defaults();
     const note = TA.notes.add(s, { kind: 'journal', date: '2026-10-12', title: 'First Entry', body: 'I reviewed ten words today.' });
     db.importState(h, clone(s));
@@ -303,9 +304,9 @@ test('SQLite db.mjs & remote.js: lưu/xoá bảng notes, tương thích CSDL/sao
     delete legacy.notes;
     db.importState(h, legacy);
     assert.deepEqual(JSON.parse(db.assembleState(h).body).notes, []);
-    h.close?.();
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    try { h?.db?.close(); } catch { /* đã đóng */ }
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
