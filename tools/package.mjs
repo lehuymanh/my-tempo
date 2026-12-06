@@ -23,14 +23,15 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Tệp và thư mục được đưa vào gói (tính từ gốc dự án). */
 export const INCLUDE_FILES = ['index.html', 'huong-dan.html', 'README.md', 'AGENTS.md', 'CLAUDE.md', 'package.json', 'Nhip.cmd', '.mcp.json',
   'content/sessions/README.md', 'content/_inbox/README.md', 'tai-lieu/README.md', '.vscode/mcp.json', '.cursor/mcp.json',
-  'data/tu-dien-loi.js', 'data/tu-dien-loi.NOTICE.md'];
-export const INCLUDE_DIRS = ['assets', 'css', 'js', 'tools', 'content/schema', 'content/examples', 'docs', '.claude'];
+  'data/tu-dien-loi.js', 'data/tu-dien-loi.NOTICE.md',
+  'engine/pyproject.toml', 'engine/uv.lock', 'engine/README.md', 'engine/LICENSES.md', 'engine/config.example.toml'];
+export const INCLUDE_DIRS = ['assets', 'css', 'js', 'tools', 'content/schema', 'content/examples', 'docs', '.claude', 'engine/src'];
 /** Không bao giờ vào gói, kể cả khi nằm trong thư mục được phép. */
 // *.private.json: bộ vàng phiên âm riêng của người học (tools/tests/ipa-gold.test.mjs), không bao giờ vào gói
 // .claude/worktrees/: bản sao làm việc của agent (gitignore), có thể chứa bản thử; không bao giờ vào gói
-const EXCLUDE = [/^docs\/thu-nghiem\//, /^\.claude\/launch\.json$/, /^\.claude\/worktrees\//,/(^|\/)settings\.local\.json$/, /(^|\/)\.DS_Store$/, /(^|\/)Thumbs\.db$/i, /(^|\/)~\$/, /\.tmp$/, /\.private\.json$/];
+const EXCLUDE = [/^docs\/thu-nghiem\//, /^\.claude\/launch\.json$/, /^\.claude\/worktrees\//, /(^|\/)settings\.local\.json$/, /(^|\/)\.DS_Store$/, /(^|\/)Thumbs\.db$/i, /(^|\/)~\$/, /\.tmp$/, /\.private\.json$/, /(^|\/)__pycache__\//, /\.py[co]$/, /^engine\/\.venv\//, /^engine\/\.(?:pytest|ruff)_cache\//];
 /** Đường dẫn cấm (dữ liệu và tài liệu riêng của người học). Chỉ README.md giữ chỗ được phép. */
-const FORBIDDEN = [/^du-lieu\//, /^\.git\//, /^\.tmp\//, /^dist\//, /^node_modules\//, /^data\/(?!(content\.js|tu-dien-loi\.js|tu-dien-loi\.NOTICE\.md)$)/];
+const FORBIDDEN = [/^du-lieu\//, /^\.git\//, /^\.tmp\//, /^dist\//, /^node_modules\//, /^engine\/\.venv\//, /^data\/(?!(content\.js|tu-dien-loi\.js|tu-dien-loi\.NOTICE\.md)$)/];
 const PRIVATE_DIRS = ['content/sessions/', 'content/_inbox/', 'tai-lieu/'];
 
 /** Mọi đường dẫn trong gói phải sạch: không dữ liệu học, không tài liệu lớp. Ném lỗi nếu có. */
@@ -162,6 +163,7 @@ Số tệp: ${files}
 Cài: nhấp đúp "Cai-dat-Nhip.cmd" (cài vào %LOCALAPPDATA%\\Programs\\Nhip, tạo lối tắt "Nhịp TOEIC").
 Chạy ngay không cài: nhấp đúp "Nhip.cmd".
 Cập nhật: giải nén bản mới, chạy "Cai-dat-Nhip.cmd"; dữ liệu học và bài học được giữ nguyên.
+Nói & Viết (tuỳ chọn): cài uv, chạy "cd engine && uv sync" rồi mở lại "Nhip.cmd".
 Windows có thể hỏi "Windows protected your PC" vì gói không có chữ ký số: bấm "More info" → "Run anyway".
 Hướng dẫn đầy đủ: huong-dan.html
 `;

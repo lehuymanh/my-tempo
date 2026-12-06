@@ -15,11 +15,20 @@ permissions:
 jobs:
   dong-goi:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.12.20"
+          enable-cache: true
+          cache-dependency-glob: engine/uv.lock
+      - name: Python 3.12 và thư viện của engine (theo engine/uv.lock)
+        working-directory: engine
+        run: uv sync --locked
       - name: Kiểm tra (build + toàn bộ test)
         run: npm run check
       - name: Đóng gói (kèm Node.js)
@@ -33,4 +42,16 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "Nhịp $GITHUB_REF_NAME" --notes "Tải Nhip-…-windows-x64.zip, giải nén, nhấp đúp Cai-dat-Nhip.cmd. Kiểm tra tệp bằng SHA-256 trong tệp .sha256 đi kèm."
+        run: |
+          cat <<'EOF' > release-notes.md
+          Tải `Nhip-…-windows-x64.zip`, giải nén rồi nhấp đúp `Cai-dat-Nhip.cmd` để cài (hoặc `Nhip.cmd` để chạy ngay tại chỗ, không cần cài).
+          - Nói & Viết (tuỳ chọn): cài `uv`, mở PowerShell chạy `cd engine && uv sync` rồi mở lại `Nhip.cmd`.
+          - Windows SmartScreen có thể hiện cảnh báo vì gói chưa ký số: bấm **More info** → **Run anyway**.
+          - Kiểm tra toàn vẹn tệp bằng mã SHA-256 trong tệp `.sha256` đi kèm.
+          EOF
+          NOTES=$(cat release-notes.md)
+          FLAGS=(--title "Nhịp $GITHUB_REF_NAME" --notes "$NOTES" --generate-notes)
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            FLAGS+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* "${FLAGS[@]}"
