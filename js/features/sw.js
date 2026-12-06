@@ -9,6 +9,24 @@
   const INSTALL_CMD = 'cd engine; uv sync';
   const POLL_MS = 2000;
   const MAX_POLL_MS = 120000;
+  const _sections = [];
+
+  function registerSection(def) {
+    if (!def || !def.id) return;
+    const idx = _sections.findIndex((s) => s.id === def.id);
+    if (idx >= 0) _sections.splice(idx, 1);
+    _sections.push({ order: 50, ...def });
+    _sections.sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
+  }
+
+  function sections() {
+    return _sections.slice();
+  }
+
+  TA.sw = Object.assign(TA.sw || {}, {
+    registerSection,
+    sections,
+  });
 
   function renderTaskList(kind) {
     const list = (TA.sw.TASKS || []).filter((t) => t.kind === kind);
@@ -41,6 +59,60 @@
           <p class="small muted sw-overview__desc">Thang điểm quy đổi 0–200. Gồm 3 dạng bài viết từ đặt câu theo tranh, trả lời email đến bài luận nêu ý kiến.</p>
           ${renderTaskList('writing')}
         </section>
+      </div>`;
+  }
+
+  function allTabs() {
+    const regs = sections();
+    if (!regs.length) return [];
+    return [
+      ...regs,
+      {
+        id: 'overview',
+        label: 'Cấu trúc ETS',
+        icon: 'list',
+        order: 999,
+        render: () => renderOverview(),
+      },
+    ];
+  }
+
+  function renderReadyShell(st, tabs, activeId) {
+    const statusBar = html`
+      <section class="card card--pad-sm sw-status sw-status--ready" aria-live="polite">
+        <div class="card__head sw-status__ready-head">
+          <div class="row-wrap">
+            <span class="chip chip--accent">${TA.icon('check')}Bộ máy sẵn sàng</span>
+            ${st.version ? html`<span class="xs muted sw-version">Phiên bản ${st.version}</span>` : ''}
+          </div>
+          <button type="button" class="btn btn--ghost btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
+        </div>
+        ${st.message ? html`<p class="small muted sw-status__msg">${st.message}</p>` : ''}
+      </section>`;
+
+    if (!tabs.length) {
+      return html`${statusBar}${renderOverview()}`;
+    }
+
+    return html`
+      ${statusBar}
+      <div class="sw-shell" data-sw-shell>
+        <div class="tabs sw-tabs" role="tablist" aria-label="Mục Nói &amp; Viết" data-sw-tabs>
+          ${tabs.map((t) => {
+            const selected = t.id === activeId;
+            return html`<button
+              type="button"
+              class="tab sw-tab"
+              role="tab"
+              id="sw-tab-${t.id}"
+              data-sw-tab="${t.id}"
+              aria-selected="${selected ? 'true' : 'false'}"
+              aria-controls="sw-panel"
+              tabindex="${selected ? '0' : '-1'}"
+            >${t.icon ? TA.icon(t.icon) : ''}${t.label}</button>`;
+          })}
+        </div>
+        <div class="sw-panel" id="sw-panel" role="tabpanel" aria-labelledby="sw-tab-${activeId}" data-sw-panel></div>
       </div>`;
   }
 
@@ -113,18 +185,7 @@
     }
 
     if (st.state === 'ready') {
-      return html`
-        <section class="card sw-status sw-status--ready" aria-live="polite">
-          <div class="card__head sw-status__ready-head">
-            <div class="row-wrap">
-              <span class="chip chip--accent">${TA.icon('check')}Bộ máy sẵn sàng</span>
-              ${st.version ? html`<span class="xs muted sw-version">Phiên bản ${st.version}</span>` : ''}
-            </div>
-            <button type="button" class="btn btn--ghost btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
-          </div>
-          <p class="small muted">${st.message || 'Bộ máy Nói & Viết đang chạy cục bộ và sẵn sàng cho phần thư viện đề, làm bài và chấm điểm.'}</p>
-        </section>
-        ${renderOverview()}`;
+      return renderReadyShell(st, [], '');
     }
 
     return html`
@@ -154,7 +215,7 @@
         <header class="page-head">
           <div class="page-head__text">
             <h1 class="page-title">Nói &amp; Viết</h1>
-            <p class="page-lede">Luyện TOEIC Speaking &amp; Writing ngay trên máy của bạn: theo dõi trạng thái bộ máy cục bộ và cấu trúc đề chuẩn ETS.</p>
+            <p class="page-lede">Luyện TOEIC Speaking &amp; Writing ngay trên máy của bạn: quản lý thư viện đề, thêm đề mới và theo dõi cấu trúc chuẩn ETS.</p>
           </div>
         </header>
         <div class="stack sw-body" data-sw-body>
@@ -169,6 +230,15 @@
       let timer = null;
       let ctrl = null;
       let startingSince = null;
+      let activeTabId = (ctx.query && ctx.query.tab) || '';
+      let sectionCleanups = [];
+
+      const runSectionCleanups = () => {
+        for (const fn of sectionCleanups) {
+          try { fn(); } catch (err) { console.error(err); }
+        }
+        sectionCleanups = [];
+      };
 
       const clearPending = () => {
         if (timer) { clearTimeout(timer); timer = null; }
@@ -178,10 +248,81 @@
       ctx.cleanup(() => {
         alive = false;
         clearPending();
+        runSectionCleanups();
       });
+
+      const makeSectionCtx = (panelEl, tabId) => ({
+        page: ctx.page,
+        params: ctx.params,
+        query: { ...(ctx.query || {}), tab: tabId },
+        path: ctx.path,
+        get state() { return ctx.state; },
+        on(event, selector, handler, opts) {
+          const listener = (e) => {
+            const hit = e.target && e.target.closest ? e.target.closest(selector) : null;
+            if (hit && panelEl.contains(hit)) handler(e, hit);
+          };
+          panelEl.addEventListener(event, listener, opts);
+          sectionCleanups.push(() => panelEl.removeEventListener(event, listener, opts));
+        },
+        cleanup(fn) {
+          if (typeof fn === 'function') sectionCleanups.push(fn);
+        },
+        navigate: ctx.navigate,
+        setQuery: ctx.setQuery,
+        rerender: ctx.rerender,
+      });
+
+      const mountTab = (tabId, { syncUrl = false } = {}) => {
+        const tabs = allTabs();
+        if (!tabs.length) return;
+        const sec = tabs.find((t) => t.id === tabId) || tabs[0];
+        activeTabId = sec.id;
+
+        const panelEl = body.querySelector('[data-sw-panel]');
+        if (!panelEl) return;
+
+        runSectionCleanups();
+
+        for (const btn of body.querySelectorAll('[data-sw-tab]')) {
+          const isCur = btn.dataset.swTab === sec.id;
+          btn.setAttribute('aria-selected', isCur ? 'true' : 'false');
+          btn.setAttribute('tabindex', isCur ? '0' : '-1');
+        }
+        panelEl.setAttribute('aria-labelledby', `sw-tab-${sec.id}`);
+
+        const sCtx = makeSectionCtx(panelEl, sec.id);
+        panelEl.innerHTML = String(sec.render ? sec.render(sCtx) : '');
+        if (sec.mount) {
+          try {
+            sec.mount(panelEl, sCtx);
+          } catch (err) {
+            console.error(`[sw] mount section ${sec.id}`, err);
+          }
+        }
+
+        if (syncUrl && typeof history !== 'undefined' && history.replaceState) {
+          const q = { ...(ctx.query || {}), tab: sec.id };
+          const qs = new URLSearchParams(q).toString();
+          try {
+            history.replaceState(null, '', `#/sw${qs ? `?${qs}` : ''}`);
+          } catch { /* ignore */ }
+        }
+      };
 
       const paint = (st) => {
         if (!alive) return;
+        runSectionCleanups();
+        if (st.state === 'ready') {
+          const tabs = allTabs();
+          if (tabs.length) {
+            const chosen = tabs.some((t) => t.id === activeTabId) ? activeTabId : tabs[0].id;
+            activeTabId = chosen;
+            body.innerHTML = String(renderReadyShell(st, tabs, chosen));
+            mountTab(chosen);
+            return;
+          }
+        }
         body.innerHTML = String(renderStatusCard(st));
       };
 
@@ -231,6 +372,21 @@
       };
 
       ctx.on('click', '[data-sw-retry]', () => check());
+      ctx.on('click', '[data-sw-tab]', (e, btn) => {
+        const id = btn.dataset.swTab;
+        if (id && id !== activeTabId) mountTab(id, { syncUrl: true });
+      });
+      ctx.on('keydown', '[data-sw-tabs]', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const btns = [...body.querySelectorAll('[data-sw-tab]')];
+        if (!btns.length) return;
+        const cur = btns.findIndex((b) => b.dataset.swTab === activeTabId);
+        const step = e.key === 'ArrowRight' ? 1 : -1;
+        const next = btns[((cur < 0 ? 0 : cur) + step + btns.length) % btns.length];
+        e.preventDefault();
+        mountTab(next.dataset.swTab, { syncUrl: true });
+        next.focus();
+      });
       ctx.on('click', '[data-sw-copy-cmd]', async () => {
         try {
           await navigator.clipboard.writeText(INSTALL_CMD);
