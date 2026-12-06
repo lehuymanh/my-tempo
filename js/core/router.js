@@ -22,22 +22,18 @@
   let cleanups = [];
   let leaveGuard = null;
   let bypassGuard = false;
+  let syncNotified = false;
   let lastHash = typeof location !== 'undefined' ? (location.hash || '#/') : '#/';
   const compiled = new Map();
   // Giải mã URL an toàn: '%' lẻ (vd. #/vocab?q=50%) giữ nguyên thay vì làm sập router
   const safe = (fn, s) => { try { return fn(s); } catch { return s; } };
 
   async function confirmLeave(msg) {
-    if (TA.ui && typeof TA.ui.confirm === 'function') {
-      return !!(await TA.ui.confirm({
-        title: 'Rời trang này?',
-        message: msg,
-        confirmLabel: 'Rời đi',
-        cancelLabel: 'Ở lại',
-        danger: true,
-      }));
-    }
-    return typeof confirm === 'function' ? confirm(msg) : true;
+    const opts = (msg && typeof msg === 'object')
+      ? { title: 'Rời trang này?', confirmLabel: 'Rời đi', cancelLabel: 'Ở lại', danger: true, ...msg }
+      : { title: 'Rời trang này?', message: String(msg), confirmLabel: 'Rời đi', cancelLabel: 'Ở lại', danger: true };
+    if (TA.ui && typeof TA.ui.confirm === 'function') return !!(await TA.ui.confirm(opts));
+    return typeof confirm === 'function' ? confirm(opts.message || opts.title) : true;
   }
 
   function compile(pattern) {
@@ -75,13 +71,14 @@
 
   function runCleanups() {
     leaveGuard = null;
+    syncNotified = false;
     for (const fn of cleanups) { try { fn(); } catch (e) { console.error(e); } }
     cleanups = [];
   }
 
-  function buildCtx(page, params, query, path) {
+  function buildCtx(page, params, query, path, animate = true) {
     const ctx = {
-      page, params, query, path,
+      page, params, query, path, animate,
       get state() { return TA.store.get(); },
       on(event, selector, handler, opts) {
         const listener = (e) => {
@@ -133,6 +130,7 @@
     const scrollY = window.scrollY;
     const sameRoute = current && current.path === path && current.page === page;
     const navigated = !!current && !keepScroll && !sameRoute;     // tính trước khi `current` đổi
+    const animate = !(keepScroll || sameRoute);
     const a = document.activeElement;
     const inPage = !!a && root.contains(a);                         // gồm cả chính #app-main
     const inLayer = !!a && !!a.closest && !!a.closest('.panel, dialog, .palette'); // không giành tiêu điểm của panel/hộp thoại
@@ -142,7 +140,7 @@
     const leaving = current && current.page !== page;
     if (leaving && current.page.unmount) { try { current.page.unmount(); } catch (e) { console.error(e); } }
 
-    const ctx = buildCtx(page, params, query, path);
+    const ctx = buildCtx(page, params, query, path, animate);
     current = { page, params, query, path, ctx };
 
     let view;
@@ -152,7 +150,6 @@
       console.error(`[router] render ${page.id}`, err);
       view = TA.h.html`<div class="empty"><div class="empty__title">Không hiển thị được trang này</div><p class="empty__text">${err.message}</p><a class="btn" href="#/">Về trang chủ</a></div>`;
     }
-    const animate = !(keepScroll || sameRoute);
     root.innerHTML = `<div class="page${animate ? '' : ' page--static'}" data-page="${page.id}">${view}</div>`;
     root.firstElementChild.style.animation = animate ? '' : 'none';
 
@@ -277,7 +274,18 @@
       render();
     });
     document.addEventListener('click', onAnchorClick);
-    TA.bus.on('store:change', (p) => { if (!p || !p.quiet) render({ keepScroll: true }); });
+    TA.bus.on('store:change', (p) => {
+      if (p && p.quiet) return;
+      if (p && p.reason === 'external' && leaveGuard && leaveGuard(current ? current.path : '/')) {
+        TA.bus.emit('nav:sync');
+        if (!syncNotified) {
+          syncNotified = true;
+          TA.ui && TA.ui.toast && TA.ui.toast('Tab khác vừa cập nhật dữ liệu — lưu nội dung đang soạn để đồng bộ.', { type: 'info', timeout: 5000 });
+        }
+        return;
+      }
+      render({ keepScroll: true });
+    });
     render();
   }
 

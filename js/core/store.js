@@ -277,6 +277,7 @@
       try {
         state = migrate(JSON.parse(e.newValue));
         TA.bus.emit('store:change', { reason: 'external' });
+        TA.bus.emit('sync:state', { state: 'synced' });
       } catch { /* bỏ qua */ }
     });
     // Rời trang (F5, đóng tab) hoặc ẩn app trên điện thoại: ô gõ đang chờ ghi ('store:flush'),
@@ -330,6 +331,7 @@
     state = migrate(next);
     if (tracker && typeof tracker.reset === 'function') tracker.reset();
     TA.bus.emit('store:change', { reason });
+    if (reason === 'external') TA.bus.emit('sync:state', { state: 'synced' });
   }
 
   TA.store = {

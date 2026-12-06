@@ -221,7 +221,7 @@
     else main = meaning;
     const showExample = card.example && !(kind === 'cloze' && TA.vocab.cloze(card.example, card.word));
     const recall = !isMistake ? V.recallText(state, card, kind) : '';
-    return html`
+    return html`<div class="flash__back">
       <div class="flash__divider"></div>
       ${main}
       ${showExample ? html`<div class="flash__example" lang="en">${isMistake ? card.example : TA.vocab.highlight(card.example, card.word)} ${isMistake ? '' : sentenceSpeak(card.example)}</div>` : ''}
@@ -229,7 +229,8 @@
       ${card.note ? html`<div class="small subtle">${card.note}</div>` : ''}
       ${!isMistake && kind !== 'forms' ? V.familyTable(card) : ''}
       ${!isMistake ? V.cardImage(card) : ''}
-      <div class="flash__meta xs muted">${recall}${V.encounters(TA.srs.encounters(card) + 1)}</div>`;
+      <div class="flash__meta xs muted">${recall}${V.encounters(TA.srs.encounters(card) + 1)}</div>
+    </div>`;
   }
 
   function cardScreen(ctx) {

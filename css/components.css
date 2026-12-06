@@ -319,7 +319,10 @@ button.chip.chip--outline:hover { background: var(--accent-soft); box-shadow: in
   height: 2px;
   border-radius: 2px 2px 0 0;
   background: var(--accent);
+  transform-origin: center;
+  animation: tab-in var(--dur-2) var(--ease-out);
 }
+@keyframes tab-in { from { transform: scaleX(0.35); opacity: 0; } }
 .tab__count {
   min-width: 18px;
   padding: 0 5px;
@@ -352,7 +355,7 @@ button.chip.chip--outline:hover { background: var(--accent-soft); box-shadow: in
   color: var(--ink-3);
   font-size: var(--fs-xs);
   font-weight: 500;
-  transition: all var(--dur-1);
+  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 .segmented button:hover { color: var(--ink); }
 .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-1); }
@@ -706,6 +709,7 @@ a.list-item:hover .list-item__title { color: var(--accent-text); }
   font-size: var(--fs-sm);
   text-align: left;
   text-decoration: none;
+  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
 .menu__item svg { width: 17px; height: 17px; color: var(--ink-3); }
 .menu__item:hover, .menu__item:focus-visible { background: var(--surface-2); text-decoration: none; }
@@ -750,6 +754,7 @@ a.list-item:hover .list-item__title { color: var(--accent-text); }
   color: var(--ink);
   font-size: var(--fs-sm);
   text-align: left;
+  transition: background var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 .palette__item svg { width: 17px; height: 17px; color: var(--ink-3); flex-shrink: 0; }
 .palette__item[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }

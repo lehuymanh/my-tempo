@@ -94,7 +94,7 @@
         </div>
         <aside class="score-card" aria-label="Điểm số và cột mốc">
           <div class="row"><span class="stat__label">${latest?.date ? `Thi thử gần nhất · ${U.fmtDate(latest.date, 'short')}` : 'Điểm đầu vào'}</span></div>
-          <div class="score-card__value">${latest ? latest.value : '—'}<small>/ 990</small></div>
+          <div class="score-card__value">${latest ? html`<span data-count-score="${latest.value}">${latest.value}</span>` : '—'}<small>/ 990</small></div>
           ${latest ? html`
             <div class="score-track">
               <span class="score-track__pin" style="left:${pos(target)}%;${pos(target) > 80 ? 'transform:translateX(-100%)' : pos(target) < 20 ? 'transform:none' : ''}">Mục tiêu ${target}</span>
@@ -403,7 +403,11 @@
         const el = root.querySelector(`[data-widget="${w.id}"]`);
         if (el && w.mount) w.mount(el, { state, today, ctx });
       });
-      if (TA.motion) TA.motion.stagger(root, '[data-widget]');
+      if (ctx.animate && TA.motion) {
+        TA.motion.stagger(root, '[data-widget]');
+        const scoreEl = root.querySelector('[data-count-score]');
+        if (scoreEl) TA.motion.countUp(scoreEl, Number(scoreEl.dataset.countScore), { duration: 240 });
+      }
       ctx.on('click', '[data-action="new-session"]', () => TA.forms.session());
       ctx.on('click', '[data-action="new-word"]', () => TA.forms.vocab());
       ctx.on('click', '[data-action="edit-habit"]', () => openHabitPanel());

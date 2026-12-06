@@ -28,6 +28,7 @@ body {
   background-position: -1px -1px;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
 }
 
 img, svg { display: block; max-width: 100%; }
@@ -169,7 +170,7 @@ p { margin: 0; text-wrap: pretty; }
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
-  transition: background var(--dur-1), color var(--dur-1);
+  transition: background var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
 }
 .nav-link svg { width: 17px; height: 17px; opacity: 0.8; }
 .nav-link:hover { background: var(--surface-3); color: var(--ink); text-decoration: none; }
@@ -191,6 +192,7 @@ p { margin: 0; text-wrap: pretty; }
   line-height: 18px;
   text-align: center;
 }
+.nav-link__badge[hidden] { display: none; }
 
 .header-actions {
   margin-left: auto;
@@ -212,10 +214,17 @@ p { margin: 0; text-wrap: pretty; }
   width: 7px; height: 7px;
   border-radius: 50%;
   background: var(--accent-300);
-  transition: background var(--dur-2);
+  transition: background var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
 }
-.save-state[data-state="saving"] .save-state__dot { background: var(--warn); }
+.save-state[data-state="saving"] .save-state__dot,
+.save-state[data-state="offline"] .save-state__dot { background: var(--warn); animation: save-pulse 1.2s var(--ease-out) infinite; }
+.save-state[data-state="synced"] .save-state__dot,
+.save-state[data-state="saved"] .save-state__dot { background: var(--accent); }
 .save-state[data-state="error"] .save-state__dot { background: var(--danger); }
+@keyframes save-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
 
 .app-main {
   position: relative;
@@ -271,7 +280,9 @@ p { margin: 0; text-wrap: pretty; }
   text-decoration: none;
   border: 0;
   background: none;
+  transition: color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
 }
+.tab-link:active { transform: scale(0.96); }
 .tab-link svg { width: 21px; height: 21px; }
 .tab-link[aria-current="page"] { color: var(--accent-text); }
 .tab-link:hover { text-decoration: none; }
@@ -288,9 +299,9 @@ p { margin: 0; text-wrap: pretty; }
 
 /* ---------- Trang ---------- */
 
-.page { animation: page-in var(--dur-3) var(--ease-out) both; }
+.page { animation: page-in var(--dur-2) var(--ease-out) both; }
 @keyframes page-in {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
 .motion-in { animation: motion-in var(--dur-2) var(--ease-out) var(--stagger, 0ms) both; }

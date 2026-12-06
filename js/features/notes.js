@@ -65,7 +65,7 @@
 
         <nav class="subnav" aria-label="Phân mục từ vựng &amp; viết">
           <a class="subnav__link" href="#/vocab">${TA.icon('cards')}Sổ từ vựng</a>
-          <a class="subnav__link" href="#/notes" aria-current="page">${TA.icon('pen')}Ghi chú &amp; Viết${all.length ? html`<span class="subnav__badge">${all.length}</span>` : ''}</a>
+          <a class="subnav__link" href="#/notes" aria-current="page">${TA.icon('pen')}Ghi chú &amp; Viết${all.length ? html`<span class="subnav__badge subnav__badge--neutral">${all.length}</span>` : ''}</a>
         </nav>
 
         <div class="toolbar">
@@ -171,7 +171,10 @@
               <div class="field">
                 <div class="row-wrap" style="justify-content:space-between;margin-bottom:6px">
                   <label class="field__label" for="note-body">${kind === 'journal' ? 'Bài viết tiếng Anh của bạn' : 'Nội dung (hỗ trợ Markdown)'}</label>
-                  <span class="xs muted num" data-note-wc>${sel ? sel.wordCount || 0 : 0} từ</span>
+                  <div class="row-wrap" style="gap:10px">
+                    <span class="xs note-save-hint" data-note-dirty hidden>Chưa lưu</span>
+                    <span class="xs muted num" data-note-wc>${sel ? sel.wordCount || 0 : 0} từ</span>
+                  </div>
                 </div>
                 <textarea id="note-body" name="body" class="writing note-body" rows="10"${kind === 'journal' ? TA.h.raw(' lang="en"') : ''} placeholder="${kind === 'journal' ? 'Write 3–6 English sentences here. Try weaving in your FSRS target words above…' : 'Viết ghi chú bằng chữ thường hoặc Markdown (**đậm**, - danh sách, ==tô sáng==)…'}">${sel ? sel.body : ''}</textarea>
                 <div class="editor__preview prose note-preview" hidden data-note-preview>${TA.markdown.render(sel ? sel.body : '')}</div>
@@ -192,7 +195,9 @@
     mount(root, ctx) {
       const form = root.querySelector('#note-form');
       if (!form) return;
+      const dirtyEl = root.querySelector('[data-note-dirty]');
       let dirty = false;
+      const setDirty = (v) => { dirty = !!v; if (dirtyEl) dirtyEl.hidden = !dirty; };
       let promptOffset = 0;
       const curId = form.dataset.noteId || '';
       let currentTargets = [...root.querySelectorAll('[data-note-target]')].map((b) => b.dataset.noteTarget);
@@ -205,15 +210,15 @@
 
       const searchEl = root.querySelector('#notes-search');
       if (searchEl) {
-        const applySearch = U.debounce(() => { dirty = false; ctx.setQuery({ q: searchEl.value.trim(), id: '', new: '' }); }, 220);
+        const applySearch = U.debounce(() => { setDirty(false); ctx.setQuery({ q: searchEl.value.trim(), id: '', new: '' }); }, 220);
         searchEl.addEventListener('input', applySearch);
       }
 
-      ctx.on('click', '[data-filter]', (e, b) => { dirty = false; ctx.setQuery({ kind: b.dataset.filter, id: '', new: '' }); });
-      ctx.on('click', '[data-new]', (e, b) => { dirty = false; ctx.setQuery({ new: b.dataset.new, id: '' }); });
+      ctx.on('click', '[data-filter]', (e, b) => { setDirty(false); ctx.setQuery({ kind: b.dataset.filter, id: '', new: '' }); });
+      ctx.on('click', '[data-new]', (e, b) => { setDirty(false); ctx.setQuery({ new: b.dataset.new, id: '' }); });
       ctx.on('click', '[data-set-kind]', (e, b) => {
         const nextKind = b.dataset.setKind;
-        if (!curId) { dirty = false; ctx.setQuery({ new: nextKind }); return; }
+        if (!curId) { setDirty(false); ctx.setQuery({ new: nextKind }); return; }
         TA.store.update((s) => N().update(s, curId, { kind: nextKind }));
         TA.ui.toast(nextKind === 'journal' ? 'Đã chuyển sang Nhật ký viết' : 'Đã chuyển sang Ghi chú');
       });
@@ -241,7 +246,7 @@
       };
 
       form.addEventListener('input', (e) => {
-        if (e.target && e.target.closest('input, textarea')) dirty = true;
+        if (e.target && e.target.closest('input, textarea')) setDirty(true);
         if (e.target === bodyEl) syncLive({ animate: true });
       });
 
@@ -263,7 +268,7 @@
         if (qEl) qEl.textContent = next.prompt;
         if (tipEl) tipEl.textContent = next.tip;
         if (form.elements.prompt) form.elements.prompt.value = next.prompt;
-        dirty = true;
+        setDirty(true);
       });
 
       ctx.on('click', '[data-refresh-targets]', () => {
@@ -277,7 +282,7 @@
           ? html`${next.map((t) => html`<button type="button" class="chip note-target" data-note-target="${t.word}" title="${t.meaning ? `${t.word}: ${t.meaning} (bấm để chèn)` : 'Bấm để chèn vào bài viết'}" lang="en">${TA.icon('plus', { size: 12 })}${t.word}</button>`)}`
           : html`<span class="xs muted">Thêm vài từ vào <a href="#/vocab">Sổ từ vựng</a> để nhận gợi ý từ cần ôn khi viết.</span>`);
         syncLive({ animate: false });
-        dirty = true;
+        setDirty(true);
       });
 
       ctx.on('click', '[data-note-target]', (e, b) => {
@@ -293,7 +298,7 @@
         const caret = start + lead.length + w.length;
         bodyEl.focus();
         if (typeof bodyEl.setSelectionRange === 'function') bodyEl.setSelectionRange(caret, caret);
-        dirty = true;
+        setDirty(true);
         syncLive({ animate: true });
       });
 
@@ -323,7 +328,7 @@
         if (!curId) return;
         const ok = await TA.ui.confirm({ title: 'Xoá ghi chú này?', message: 'Nội dung đã viết sẽ bị xoá vĩnh viễn.', confirmLabel: 'Xoá', danger: true });
         if (!ok) return;
-        dirty = false;
+        setDirty(false);
         TA.store.update((s) => N().remove(s, curId));
         TA.ui.toast('Đã xoá');
         ctx.setQuery({ id: '', new: '' });
@@ -345,7 +350,7 @@
           return;
         }
         let saved = null;
-        dirty = false;
+        setDirty(false);
         TA.store.update((s) => {
           saved = curId ? N().update(s, curId, data) : N().add(s, data);
         });
