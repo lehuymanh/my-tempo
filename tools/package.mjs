@@ -21,7 +21,7 @@ import { writeZip } from './lib/zip.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Tệp và thư mục được đưa vào gói (tính từ gốc dự án). */
-export const INCLUDE_FILES = ['index.html', 'huong-dan.html', 'README.md', 'AGENTS.md', 'CLAUDE.md', 'package.json', 'Nhip.cmd', '.mcp.json',
+export const INCLUDE_FILES = ['index.html', 'huong-dan.html', 'README.md', 'AGENTS.md', 'CLAUDE.md', 'package.json', 'Nhip.cmd', 'Cai-dat-Noi-Viet.cmd', '.mcp.json',
   'content/sessions/README.md', 'content/_inbox/README.md', 'tai-lieu/README.md', '.vscode/mcp.json', '.cursor/mcp.json',
   'data/tu-dien-loi.js', 'data/tu-dien-loi.NOTICE.md',
   'engine/pyproject.toml', 'engine/uv.lock', 'engine/README.md', 'engine/LICENSES.md', 'engine/config.example.toml'];
@@ -163,7 +163,7 @@ Số tệp: ${files}
 Cài: nhấp đúp "Cai-dat-Nhip.cmd" (cài vào %LOCALAPPDATA%\\Programs\\Nhip, tạo lối tắt "Nhịp TOEIC").
 Chạy ngay không cài: nhấp đúp "Nhip.cmd".
 Cập nhật: giải nén bản mới, chạy "Cai-dat-Nhip.cmd"; dữ liệu học và bài học được giữ nguyên.
-Nói & Viết (tuỳ chọn): cài uv, chạy "cd engine && uv sync" rồi mở lại "Nhip.cmd".
+Nói & Viết (tuỳ chọn): nhấp đúp "Cai-dat-Noi-Viet.cmd" (tự cài uv & Python 3.12), rồi bấm "Kiểm tra lại" trong mục Nói & Viết.
 Windows có thể hỏi "Windows protected your PC" vì gói không có chữ ký số: bấm "More info" → "Run anyway".
 Hướng dẫn đầy đủ: huong-dan.html
 `;

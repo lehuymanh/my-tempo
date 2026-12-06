@@ -658,3 +658,12 @@ test("features/sw: đăng ký trang id 'sw' (path '/sw', nav.order 55, nav.icon 
   assert.equal(cmd.icon, 'mic');
   assert.equal(typeof cmd.run, 'function');
 });
+
+test('features/sw: hướng dẫn cài bộ máy Nói & Viết gồm Cai-dat-Noi-Viet.cmd và lệnh PowerShell tự cài uv', () => {
+  const { TA } = loadVm(FEATURE_SW_FILES, { hasServerMeta: true });
+  const src = fs.readFileSync(path.join(ROOT, 'js/features/sw.js'), 'utf8');
+  assert.match(src, /Cai-dat-Noi-Viet\.cmd/);
+  assert.match(src, /uv sync --locked --no-dev/);
+  assert.ok(TA.registry.pages().some((p) => p.id === 'sw'));
+});
+

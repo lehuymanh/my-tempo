@@ -6,7 +6,7 @@
   'use strict';
 
   const { html } = TA.h;
-  const INSTALL_CMD = 'cd engine; uv sync';
+  const INSTALL_CMD = 'if (!(Get-Command uv -ErrorAction SilentlyContinue)) { irm https://astral.sh/uv/install.ps1 | iex; $env:Path = "$env:USERPROFILE\\.local\\bin;$env:Path" }; cd engine; uv sync --locked --no-dev';
   const POLL_MS = 2000;
   const MAX_POLL_MS = 120000;
   const _sections = [];
@@ -161,7 +161,8 @@
           </div>
           <h2 class="sw-status__title">Chưa cài môi trường bộ máy Nói &amp; Viết</h2>
           ${st.message ? html`<p class="small muted">${st.message}</p>` : ''}
-          <p class="small muted">Mở PowerShell hoặc Terminal tại thư mục dự án Nhịp và chạy lệnh sau để cài một lần:</p>
+          <p class="small muted">Cách nhanh trên Windows: mở thư mục Nhịp (mặc định <code>%LOCALAPPDATA%\\Programs\\Nhip</code> nếu cài bằng <code>Cai-dat-Nhip.cmd</code>) và nhấp đúp <code>Cai-dat-Noi-Viet.cmd</code> (tự cài <code>uv</code> và Python 3.12 nếu máy chưa có), xong quay lại bấm <strong>Kiểm tra lại</strong>.</p>
+          <p class="small muted">Hoặc mở <strong>Windows PowerShell</strong> tại thư mục Nhịp và dán lệnh một dòng sau:</p>
           <pre class="prompt-box sw-cmd-box">${INSTALL_CMD}</pre>
           <div class="row-wrap sw-status__actions">
             <button type="button" class="btn btn--primary btn--sm" data-sw-copy-cmd>${TA.icon('copy')}Chép lệnh</button>
