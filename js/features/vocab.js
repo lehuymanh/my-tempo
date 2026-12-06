@@ -59,7 +59,7 @@
 
         <nav class="subnav" aria-label="Phân mục từ vựng &amp; viết">
           <a class="subnav__link" href="#/vocab" aria-current="page">${TA.icon('cards')}Sổ từ vựng</a>
-          <a class="subnav__link" href="#/notes">${TA.icon('pen')}Ghi chú &amp; Viết${noteCount ? html`<span class="subnav__badge">${noteCount}</span>` : ''}</a>
+          <a class="subnav__link" href="#/notes">${TA.icon('pen')}Ghi chú &amp; Viết${noteCount ? html`<span class="subnav__badge subnav__badge--neutral">${noteCount}</span>` : ''}</a>
         </nav>
 
         <div class="card" style="margin-bottom:24px">

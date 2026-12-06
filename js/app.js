@@ -12,10 +12,30 @@
   const { html } = TA.h;
   const $ = (sel) => document.querySelector(sel);
 
-  function navBadge(page, state) {
+  function badgeText(page, state) {
     if (!page.nav.badge) return '';
     const n = page.nav.badge(state);
-    return n ? html`<span class="nav-link__badge" aria-label="${n} mục">${n > 99 ? '99+' : n}</span>` : '';
+    return n ? (n > 99 ? '99+' : String(n)) : '';
+  }
+
+  function patchBadge(el, txt, animate) {
+    let b = el.querySelector('.nav-link__badge');
+    if (!txt) {
+      if (b) { b.textContent = ''; b.hidden = true; }
+      return;
+    }
+    if (!b) {
+      b = document.createElement('span');
+      b.className = 'nav-link__badge';
+      el.appendChild(b);
+    }
+    const prev = b.hidden ? '' : b.textContent;
+    b.hidden = false;
+    b.setAttribute('aria-label', `${txt} mục`);
+    if (prev !== txt) {
+      b.textContent = txt;
+      if (animate && TA.motion) TA.motion.pulse(b);
+    }
   }
 
   function renderNav() {
@@ -23,17 +43,52 @@
     const cur = TA.router.current?.page?.id;
     const items = TA.registry.navItems();
     const isActive = (p) => cur === p.id || (Array.isArray(p.nav.group) && p.nav.group.includes(cur));
-    const badges = new Map(items.map((p) => [p.id, navBadge(p, state)]));
-    // title: chú thích khi chuột trỏ vào, vì ở màn hình vừa chỉ còn biểu tượng
-    $('#main-nav').innerHTML = String(html`${items.map((p) => html`
-      <a class="nav-link" href="#${p.path}" title="${p.nav.label}"${isActive(p) ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon(p.nav.icon)}<span class="nav-label">${p.nav.label}</span>${badges.get(p.id)}</a>`)}`);
+    const sig = items.map((p) => p.id).join(',');
+
+    // Vá tại chỗ aria-current & badge để giữ nguyên nút <a> và tránh nhấp nháy khi chuyển trang/đồng bộ
+    const mainEl = $('#main-nav');
+    if (mainEl) {
+      const initial = mainEl.dataset.navSig !== sig;
+      if (initial) {
+        mainEl.dataset.navSig = sig;
+        mainEl.innerHTML = String(html`${items.map((p) => html`
+          <a class="nav-link" data-nav-id="${p.id}" href="#${p.path}" title="${p.nav.label}">${TA.icon(p.nav.icon)}<span class="nav-label">${p.nav.label}</span></a>`)}`);
+      }
+      items.forEach((p) => {
+        const a = mainEl.querySelector(`[data-nav-id="${p.id}"]`);
+        if (!a) return;
+        if (isActive(p)) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+        patchBadge(a, badgeText(p, state), !initial);
+      });
+    }
 
     const mobile = items.filter((p) => p.nav.mobile).slice(0, 4);
+    const mSig = mobile.map((p) => p.id).join(',');
     const moreActive = cur && !mobile.some(isActive);
-    $('#tabbar').innerHTML = String(html`<div class="tabbar__inner">
-      ${mobile.map((p) => html`<a class="tab-link" href="#${p.path}"${isActive(p) ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon(p.nav.icon)}<span>${p.nav.label}</span>${badges.get(p.id)}</a>`)}
-      <button type="button" class="tab-link" data-more-sheet${moreActive ? TA.h.raw(' aria-current="page"') : ''}>${TA.icon('more')}<span>Thêm</span></button>
-    </div>`);
+    const tabEl = $('#tabbar');
+    if (tabEl) {
+      const initialM = tabEl.dataset.navSig !== mSig;
+      if (initialM) {
+        tabEl.dataset.navSig = mSig;
+        tabEl.innerHTML = String(html`<div class="tabbar__inner">
+          ${mobile.map((p) => html`<a class="tab-link" data-nav-id="${p.id}" href="#${p.path}">${TA.icon(p.nav.icon)}<span>${p.nav.label}</span></a>`)}
+          <button type="button" class="tab-link" data-more-sheet>${TA.icon('more')}<span>Thêm</span></button>
+        </div>`);
+      }
+      mobile.forEach((p) => {
+        const a = tabEl.querySelector(`[data-nav-id="${p.id}"]`);
+        if (!a) return;
+        if (isActive(p)) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+        patchBadge(a, badgeText(p, state), !initialM);
+      });
+      const moreBtn = tabEl.querySelector('[data-more-sheet]');
+      if (moreBtn) {
+        if (moreActive) moreBtn.setAttribute('aria-current', 'page');
+        else moreBtn.removeAttribute('aria-current');
+      }
+    }
   }
 
   function moreSheet() {
@@ -95,14 +150,33 @@
 
   function bindSaveState() {
     const el = $('#save-state');
+    if (!el) return;
     const label = el.querySelector('.save-state__label');
     let t;
+    const settle = (ms = 1800) => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        el.dataset.state = 'idle';
+        if (label) label.textContent = 'Lưu trên máy';
+      }, ms);
+    };
     TA.bus.on('store:save', ({ state, error }) => {
       el.dataset.state = state;
       clearTimeout(t);
-      if (state === 'saving') label.textContent = 'Đang lưu…';
-      else if (state === 'saved') { label.textContent = 'Đã lưu'; t = setTimeout(() => { label.textContent = 'Lưu trên máy'; }, 1800); }
-      else if (state === 'error') { label.textContent = 'Lỗi lưu'; TA.ui.toast(error, { type: 'error', timeout: 8000 }); }
+      if (state === 'saving') { if (label) label.textContent = 'Đang lưu…'; }
+      else if (state === 'saved') { if (label) label.textContent = 'Đã lưu'; settle(1800); }
+      else if (state === 'error') { if (label) label.textContent = 'Lỗi lưu'; TA.ui.toast(error, { type: 'error', timeout: 8000 }); }
+    });
+    TA.bus.on('sync:state', ({ state }) => {
+      clearTimeout(t);
+      if (state === 'offline') {
+        el.dataset.state = 'offline';
+        if (label) label.textContent = 'Đang kết nối lại…';
+      } else if (state === 'synced' || state === 'online') {
+        el.dataset.state = 'synced';
+        if (label) label.textContent = 'Đã đồng bộ';
+        settle(2000);
+      }
     });
   }
 
@@ -160,15 +234,25 @@
     await TA.store.init();
     // Buổi “Sắp học” đã qua ngày → coi như đã học (người học vẫn đổi được sang Vắng/Nghỉ)
     if (TA.store.track((s) => TA.sessions.settlePast(s))) TA.store.update(() => {}, { quiet: true, reason: 'settle-past' });
-    TA.theme.apply(TA.store.get().settings.theme);
+    let appliedTheme = TA.store.get().settings.theme;
+    TA.theme.apply(appliedTheme);
 
     const report = syncContent();
 
     $('#brand-mark').innerHTML = String(TA.logo(30));
     bindMenus();
     bindSaveState();
-    // Router luôn phát route:change sau mỗi lần vẽ (kể cả khi dữ liệu đổi) → chỉ cần một chỗ vẽ lại điều hướng
+    // Router luôn phát route:change sau mỗi lần vẽ; thêm nav:sync & store:change để badge và giao diện đồng bộ tức thì
     TA.bus.on('route:change', renderNav);
+    TA.bus.on('nav:sync', renderNav);
+    TA.bus.on('store:change', () => {
+      const nextTheme = TA.store.get()?.settings?.theme;
+      if (nextTheme && nextTheme !== appliedTheme) {
+        appliedTheme = nextTheme;
+        TA.theme.apply(appliedTheme);
+      }
+      renderNav();
+    });
 
     TA.router.start($('#app-main'));
     document.documentElement.classList.remove('is-loading');

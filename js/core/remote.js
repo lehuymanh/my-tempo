@@ -308,9 +308,18 @@
       } catch { /* thử lại ở lần sau */ }
     });
     es.addEventListener('content', () => TA.bus.emit('content:changed', { via: 'server' }));
-    es.onerror = () => { offline = true; };
+    es.onerror = () => {
+      if (!offline) {
+        offline = true;
+        TA.bus && TA.bus.emit('sync:state', { state: 'offline' });
+      }
+    };
     es.onopen = () => {
-      if (offline) { offline = false; if (unacked.length || tracker.pending()) TA.store.saveNow(); }
+      if (offline) {
+        offline = false;
+        TA.bus && TA.bus.emit('sync:state', { state: 'online' });
+        if (unacked.length || tracker.pending()) TA.store.saveNow();
+      }
     };
   }
 
