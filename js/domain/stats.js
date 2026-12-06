@@ -22,6 +22,7 @@
         if (!Number.isNaN(dt.getTime())) inc(U.toISO(dt), 1);
       }
     }
+    for (const n of state.notes || []) if (n && n.date) inc(n.date, n.kind === 'journal' ? 3 : 2);
     return out;
   }
 
@@ -148,13 +149,16 @@
         if (!Number.isNaN(dt.getTime()) && U.toISO(dt) === today) dictations += 1;
       }
     }
+    const todayNotes = (state.notes || []).filter((n) => n && n.date === today);
+    const notes = todayNotes.length;
+    const journalToday = todayNotes.some((n) => n.kind === 'journal' && (n.wordCount || 0) >= 20);
     const minMinutes = state.settings?.habit?.minMinutes || 5;
     const quickCards = Math.max(10, minMinutes * 3);
-    const actions = reviews + words + exercises + sessions + dictations;
-    const rawMin = (sec / 60) + (reviews > 0 && !sec ? reviews * 0.25 : 0) + exercises * 10 + sessions * 30 + dictations * 1.5 + words * 0.5;
+    const actions = reviews + words + exercises + sessions + dictations + notes;
+    const rawMin = (sec / 60) + (reviews > 0 && !sec ? reviews * 0.25 : 0) + exercises * 10 + sessions * 30 + dictations * 1.5 + words * 0.5 + (journalToday ? 5 : notes * 3);
     const minutes = actions > 0 ? Math.max(1, Math.round(rawMin)) : 0;
-    const hitMin = minutes >= minMinutes || reviews >= quickCards || exercises > 0 || sessions > 0;
-    return { done: actions > 0, actions, reviews, words, exercises, sessions, dictations, minutes, minMinutes, quickCards, hitMin };
+    const hitMin = minutes >= minMinutes || reviews >= quickCards || exercises > 0 || sessions > 0 || journalToday;
+    return { done: actions > 0, actions, reviews, words, exercises, sessions, dictations, notes, minutes, minMinutes, quickCards, hitMin };
   }
 
   /** Cân bằng 4 mạch học ngôn ngữ (Nation, 2007) trong `days` ngày gần nhất (mỗi mạch mục tiêu ~25%). */
@@ -189,6 +193,12 @@
       if (inWin(v.date) && ((v.example || '') + (v.note || '')).trim()) u.output += 0.5;
     }
 
+    for (const n of state.notes || []) {
+      if (!n || !inWin(n.date)) continue;
+      if (n.kind === 'journal') u.output += 2 + ((n.wordCount || 0) >= 40 || (n.usedWords || []).length >= 2 ? 1 : 0);
+      else u.language += 1;
+    }
+
     for (const d of state.dictations || []) {
       for (const p of Object.values((d && d.progress) || {})) {
         if (!p || !(p.tries > 0)) continue;
@@ -211,7 +221,7 @@
 
     const defs = [
       { id: 'input', label: 'Đầu vào có nghĩa', short: 'Đầu vào', hint: 'Nghe & Đọc hiểu nội dung' },
-      { id: 'output', label: 'Đầu ra có nghĩa', short: 'Đầu ra', hint: 'Viết suy ngẫm, đặt câu & Nói & Viết' },
+      { id: 'output', label: 'Đầu ra có nghĩa', short: 'Đầu ra', hint: 'Nhật ký viết, đặt câu & Nói & Viết' },
       { id: 'language', label: 'Học chủ đích', short: 'Học chủ đích', hint: 'Ôn thẻ FSRS, ngữ pháp Part 5 & sửa lỗi' },
       { id: 'fluency', label: 'Luyện trôi chảy', short: 'Trôi chảy', hint: 'Thi thử bấm giờ, thẻ vững & nghe trôi chảy' },
     ];
@@ -234,7 +244,7 @@
 
     const weakest = total > 0 ? [...strands].sort((a, b) => a.units - b.units)[0] : null;
     const SUGGEST = {
-      output: { strand: 'output', text: 'Mạch Đầu ra còn mỏng — hãy luyện 1 câu Nói & Viết hoặc viết tự đánh giá sau buổi học.', href: '#/sw', cta: 'Mở Nói & Viết' },
+      output: { strand: 'output', text: 'Mạch Đầu ra còn mỏng — hãy viết một đoạn nhật ký tiếng Anh 5 phút hoặc luyện Nói & Viết.', href: '#/notes?new=journal', cta: 'Viết nhật ký' },
       input: { strand: 'input', text: 'Mạch Đầu vào còn ít — hãy nghe chép 1 đoạn ngắn hoặc làm thêm bài Nghe / Đọc hiểu.', href: '#/practice', cta: 'Làm bài tập' },
       language: { strand: 'language', text: 'Mạch Học chủ đích còn nhẹ — ôn một lượt thẻ từ vựng hoặc sửa vài lỗi sai chưa vững.', href: '#/review', cta: 'Ôn thẻ' },
       fluency: { strand: 'fluency', text: 'Mạch Trôi chảy cần thêm tốc độ — thử 1 đề mini test bấm giờ hoặc ôn nhanh thẻ đã vững.', href: '#/practice', cta: 'Luyện tốc độ' },

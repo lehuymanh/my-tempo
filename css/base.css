@@ -293,6 +293,17 @@ p { margin: 0; text-wrap: pretty; }
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
+.motion-in { animation: motion-in var(--dur-2) var(--ease-out) var(--stagger, 0ms) both; }
+@keyframes motion-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.is-pop { animation: motion-pop var(--dur-2) var(--ease-spring); }
+@keyframes motion-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
 
 .page-head {
   display: flex;

@@ -15,20 +15,21 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const CORE = [
   'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/markdown.js',
   'js/core/icons.js', 'js/core/events.js', 'js/core/storage.js', 'js/core/store.js',
-  'js/core/registry.js', 'js/core/router.js', 'js/core/ui.js', 'js/core/speech.js',
-  'js/core/upload.js', 'js/core/sw.js',
+  'js/core/registry.js', 'js/core/router.js', 'js/core/ui.js', 'js/core/motion.js',
+  'js/core/speech.js', 'js/core/upload.js', 'js/core/sw.js',
 ];
 const DOMAIN = [
   'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js',
-  'js/domain/vocab.js', 'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/stats.js',
-  'js/domain/backup.js', 'js/domain/content-sync.js', 'js/domain/seed.js', 'js/domain/exam.js',
-  'js/domain/sw.js', 'js/domain/principles.js',
+  'js/domain/vocab.js', 'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/notes.js',
+  'js/domain/stats.js', 'js/domain/backup.js', 'js/domain/content-sync.js', 'js/domain/seed.js',
+  'js/domain/exam.js', 'js/domain/sw.js', 'js/domain/principles.js',
 ];
 const FEATURES = [
   'js/features/shared/views.js', 'js/features/shared/forms.js',
   'js/features/dashboard.js', 'js/features/review.js', 'js/features/vocab.js',
-  'js/features/practice.js', 'js/features/sw.js', 'js/features/progress.js',
-  'js/features/calendar.js', 'js/features/mistakes.js', 'js/features/upload.js',
+  'js/features/notes.js', 'js/features/practice.js', 'js/features/sw.js',
+  'js/features/progress.js', 'js/features/calendar.js', 'js/features/mistakes.js',
+  'js/features/upload.js',
 ];
 
 function load(extra = FEATURES, { inject = null } = {}) {
@@ -60,15 +61,15 @@ function load(extra = FEATURES, { inject = null } = {}) {
   return window.TA;
 }
 
-test('Điều hướng O1a: navItems() còn đúng 6 mục chính, allNavItems() giữ đủ 9 trang và menu #/tai-len + #/calendar + #/mistakes có trong index.html', () => {
+test('Điều hướng O1a: navItems() còn đúng 6 mục chính, allNavItems() giữ đủ 10 trang và menu #/tai-len + #/calendar + #/mistakes có trong index.html', () => {
   const TA = load();
   assert.deepEqual(
     clone(TA.registry.navItems().map((p) => p.id)),
     ['home', 'review', 'vocab', 'practice', 'sw', 'progress']
   );
   assert.equal(TA.registry.navItems().find((p) => p.id === 'sw').nav.order, 55);
-  assert.equal(TA.registry.allNavItems().length, 9);
-  for (const id of ['calendar', 'mistakes', 'upload']) {
+  assert.equal(TA.registry.allNavItems().length, 10);
+  for (const id of ['notes', 'calendar', 'mistakes', 'upload']) {
     assert.equal(TA.registry.allNavItems().find((p) => p.id === id).nav.secondary, true, `${id} là trang phụ`);
   }
 
@@ -148,7 +149,7 @@ test('TA.stats.fourStrands: sổ trống trả 0%; sổ có hoạt động luôn
   assert.equal(fsRes.strands.reduce((a, x) => a + x.pct, 0), 100);
   assert.equal(fsRes.weakest, 'output');
   assert.equal(fsRes.suggestion.strand, 'output');
-  assert.equal(fsRes.suggestion.href, '#/sw');
+  assert.equal(fsRes.suggestion.href, '#/notes?new=journal');
 });
 
 test('TA.stats.journey: phản ánh đúng 5 chặng và 4 cột mốc', () => {

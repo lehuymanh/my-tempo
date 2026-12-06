@@ -16,7 +16,7 @@
 
   const doc = typeof document !== 'undefined' ? document : null;
   const enabled = !!(doc && doc.querySelector && doc.querySelector('meta[name="nhip-server"]'));
-  const COLLS = ['sessions', 'vocab', 'exercises', 'dictations']; // cùng danh sách với COLLS của tools/lib/db.mjs
+  const COLLS = ['sessions', 'vocab', 'exercises', 'dictations', 'notes']; // cùng danh sách với COLLS của tools/lib/db.mjs
   const isIndex = (k) => typeof k === 'string' && k !== '' && k.charCodeAt(0) >= 48 && k.charCodeAt(0) <= 57 && String(k >>> 0) === k;
 
   /** FNV-1a 32 bit: dấu vân tay rẻ của chuỗi JSON một bản ghi. */

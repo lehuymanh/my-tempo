@@ -28,7 +28,7 @@ export async function loadSqlite() {
   return sqlite;
 }
 
-export const COLLS = ['sessions', 'vocab', 'exercises', 'dictations'];
+export const COLLS = ['sessions', 'vocab', 'exercises', 'dictations', 'notes'];
 export const META_KEYS = ['version', 'meta', 'settings', 'contentSync', 'contentIgnore'];
 export const LOG_WINDOW = 5000;
 const J = JSON.stringify;
@@ -53,6 +53,10 @@ CREATE INDEX IF NOT EXISTS exercises_todo ON exercises(status, due_date);
 CREATE TABLE IF NOT EXISTS dictations (
   id TEXT PRIMARY KEY, session_id TEXT, pos INTEGER NOT NULL, data TEXT NOT NULL CHECK (json_valid(data)));
 CREATE INDEX IF NOT EXISTS dictations_session ON dictations(session_id);
+CREATE TABLE IF NOT EXISTS notes (
+  id TEXT PRIMARY KEY, date TEXT NOT NULL, kind TEXT NOT NULL, pos INTEGER NOT NULL,
+  data TEXT NOT NULL CHECK (json_valid(data)));
+CREATE INDEX IF NOT EXISTS notes_date ON notes(date);
 CREATE TABLE IF NOT EXISTS mistakes (
   id TEXT PRIMARY KEY, exercise_id TEXT NOT NULL REFERENCES exercises(id) ON DELETE CASCADE, n INTEGER NOT NULL,
   qid TEXT, error_type TEXT, fixed INTEGER NOT NULL DEFAULT 0, confident INTEGER NOT NULL DEFAULT 0, at TEXT,
@@ -88,6 +92,7 @@ function prepare(db) {
     card: up('cards', ['id', 'session_id', 'date', 'due', 'is_new', 'pos', 'data']),
     exercise: up('exercises', ['id', 'session_id', 'date', 'status', 'due_date', 'done_at', 'kind', 'scope', 'pos', 'data']),
     dictation: up('dictations', ['id', 'session_id', 'pos', 'data']),
+    note: up('notes', ['id', 'date', 'kind', 'pos', 'data']),
     daily: up('daily', ['date', 'data']),
     delMistakes: db.prepare('DELETE FROM mistakes WHERE exercise_id = ?'),
     mistake: db.prepare('INSERT OR REPLACE INTO mistakes (id, exercise_id, n, qid, error_type, fixed, confident, at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
@@ -99,7 +104,7 @@ function prepare(db) {
   };
 }
 
-const TABLE = { sessions: 'sessions', vocab: 'cards', exercises: 'exercises', dictations: 'dictations' };
+const TABLE = { sessions: 'sessions', vocab: 'cards', exercises: 'exercises', dictations: 'dictations', notes: 'notes' };
 const str = (v) => (v == null ? null : String(v));
 function need(rec, coll) {
   if (!rec || typeof rec !== 'object' || rec.id == null || rec.id === '') throw new Error(`bản ghi ${coll} thiếu id`);
@@ -122,7 +127,8 @@ function putExercise(st, e, pos) {
   });
 }
 function putDictation(st, d, pos) { need(d, 'dictations'); st.dictation.run(String(d.id), str(d.sessionId), pos, J(d)); }
-const PUT = { sessions: putSession, vocab: putCard, exercises: putExercise, dictations: putDictation };
+function putNote(st, n, pos) { need(n, 'notes'); st.note.run(String(n.id), str(n.date) || '', str(n.kind) || 'note', pos, J(n)); }
+const PUT = { sessions: putSession, vocab: putCard, exercises: putExercise, dictations: putDictation, notes: putNote };
 const putLog = (st, r) => { if (r && typeof r === 'object' && r.t != null && r.c != null) st.log.run(Number(r.t), String(r.c), Number(r.g) || 0, J(r)); };
 
 function tx(db, fn) {
@@ -140,7 +146,7 @@ export function importState(h, state, { client = 'import', fullLog = null, keepL
   if (!state || typeof state !== 'object') throw new Error('dữ liệu nhập không phải đối tượng');
   const { db, st } = h;
   return tx(db, () => {
-    for (const t of ['mistakes', 'exercises', 'cards', 'sessions', 'dictations', 'daily', 'meta']) db.exec(`DELETE FROM ${t}`);
+    for (const t of ['mistakes', 'exercises', 'cards', 'sessions', 'dictations', 'notes', 'daily', 'meta']) db.exec(`DELETE FROM ${t}`);
     if (!keepLog) db.exec('DELETE FROM review_log');
     for (const k of META_KEYS) st.meta.run(k, J(state[k] ?? null));
     let n = 0;
@@ -153,8 +159,8 @@ export function importState(h, state, { client = 'import', fullLog = null, keepL
 }
 
 /**
- * ops: [{ op: 'put', coll: 'sessions'|'vocab'|'exercises'|'dictations', id, value } | { op: 'put', coll: 'meta'|'daily', id, value }
- *       | { op: 'del', coll: 'sessions'|'vocab'|'exercises'|'dictations', id } | { op: 'append', coll: 'reviewLog', values: [...] }
+ * ops: [{ op: 'put', coll: 'sessions'|'vocab'|'exercises'|'dictations'|'notes', id, value } | { op: 'put', coll: 'meta'|'daily', id, value }
+ *       | { op: 'del', coll: 'sessions'|'vocab'|'exercises'|'dictations'|'notes', id } | { op: 'append', coll: 'reviewLog', values: [...] }
  *       | { op: 'setLog', coll: 'reviewLog', values: [...] }]   (setLog: bỏ lượt ôn của thẻ đã xoá, thêm lượt còn thiếu)
  * Mỗi thao tác ghi một dòng vào bảng `changes` (coll, id, op) để tab khác biết có thay đổi.
  */
@@ -195,7 +201,7 @@ export function applyOps(h, ops, client = null) {
 export function assembleState(h, { logWindow = LOG_WINDOW } = {}) {
   const { db } = h;
   const meta = Object.fromEntries(db.prepare('SELECT key, value FROM meta').all().map((r) => [r.key, r.value]));
-  // CSDL cũ mở chỉ đọc (MCP) chưa có bảng của bản mới (vd. dictations): coi là trống
+  // CSDL cũ mở chỉ đọc (MCP) chưa có bảng của bản mới (vd. dictations, notes): coi là trống
   const has = (table) => hasTable(db, table);
   const col = (table) => (has(table) ? db.prepare(`SELECT data FROM ${table} ORDER BY pos, rowid`).all().map((r) => r.data).join(',') : '');
   // Đúng thứ tự ghi (như mảng reviewLog của ứng dụng), `logWindow` lượt cuối
@@ -203,7 +209,7 @@ export function assembleState(h, { logWindow = LOG_WINDOW } = {}) {
   const daily = db.prepare('SELECT date, data FROM daily ORDER BY date').all().map((r) => `${J(r.date)}:${r.data}`).join(',');
   const rev = h.st ? currentRev(h) : db.prepare('SELECT coalesce(max(rev), 0) AS rev FROM changes').get().rev;
   const body = `{"version":${meta.version ?? 'null'},"meta":${meta.meta ?? '{}'},"settings":${meta.settings ?? '{}'},`
-    + `"sessions":[${col('sessions')}],"vocab":[${col('cards')}],"exercises":[${col('exercises')}],"dictations":[${col('dictations')}],`
+    + `"sessions":[${col('sessions')}],"vocab":[${col('cards')}],"exercises":[${col('exercises')}],"dictations":[${col('dictations')}],"notes":[${col('notes')}],`
     + `"reviewLog":[${log}],"daily":{${daily}},"contentSync":${meta.contentSync ?? 'null'},"contentIgnore":${meta.contentIgnore ?? '[]'}}`;
   return { rev, body };
 }

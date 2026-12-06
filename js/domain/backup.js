@@ -115,10 +115,10 @@
     // Kiểm tra trước khi hỏi xác nhận: tệp hỏng bị từ chối, dữ liệu hiện tại không bị thay
     const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
     const isRec = (x) => isObj(x) && typeof x.id === 'string';
-    // dictations: từ bản 4; bản sao lưu cũ không có khoá này vẫn khôi phục được (migrate thêm mảng trống)
+    // dictations: từ bản 4; notes: ghi chú & nhật ký viết (O1b). Bản sao lưu cũ không có vẫn khôi phục được.
     const LISTS = {
       sessions: ['buổi học', isRec], vocab: ['từ vựng', isRec], exercises: ['bài tập', isRec],
-      dictations: ['bài chép chính tả', isRec], reviewLog: ['nhật ký ôn', isObj],
+      dictations: ['bài chép chính tả', isRec], notes: ['ghi chú & nhật ký', isRec], reviewLog: ['nhật ký ôn', isObj],
     };
     if (!isObj(d)) throw new Error('Bản sao lưu bị hỏng. Dữ liệu hiện tại được giữ nguyên.');
     for (const [k, [label, ok]] of Object.entries(LISTS)) {
@@ -133,6 +133,7 @@
         vocab: (d.vocab || []).length,
         exercises: (d.exercises || []).length,
         dictations: (d.dictations || []).length,
+        notes: (d.notes || []).length,
         files: (json.files || []).length,
         // tệp bị bỏ qua lúc xuất (lớn, video): chỉ để báo; trường hỏng không làm bản sao lưu bị từ chối
         filesSkipped: (Array.isArray(json.filesSkipped) ? json.filesSkipped : []).filter(isObj).length,
