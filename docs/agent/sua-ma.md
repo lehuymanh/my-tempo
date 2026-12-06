@@ -30,11 +30,13 @@ Chữ ký đầy đủ ở đầu `js/core/registry.js` và `js/domain/srs.js`.
 - Vòng focus: `:focus-visible` 2 px `var(--accent)` (`css/base.css`); phần tử nằm sát nhau (tab, mục menu) dùng `outline-offset: -2px` để vòng không bị cắt hay đè mục bên cạnh; ô nhập ẩn trong nhãn (`label.btn`, `.dropzone`) dùng `:has(input:focus-visible)`.
 - Bảng nhiều cột thành thẻ trên điện thoại: `class="table table--cards"`, ô chính `td-main`, ô nút `td-act`, ô số liệu có `data-label` (ô trống thêm `data-empty`). Thẻ nội dung chính của trang giới thiệu (làm bài, chép chính tả): `card--roomy`. Danh sách tệp `.resource`: chỉ tên chính một dòng cắt bằng …, dòng phụ xuống dòng đủ chữ.
 - Mặc định giao diện **sáng**, nền tĩnh, ít trang trí để dễ tập trung; chế độ tối vẫn giữ cho ai chọn. Không có cuộn ngang ở 375 px.
-- Trang ngoài chỉ mở bằng liên kết hoặc cửa sổ do người học bấm, từ gốc cố định cộng `encodeURIComponent` của chữ đã làm sạch (mẫu: `js/features/mw.js`, tra nhanh Merriam-Webster); không iframe trang lạ, không gọi mạng nền. Tính năng nổi trên mọi trang ẩn khi Thi thật và khi in.
+- Trang ngoài chỉ mở bằng liên kết hoặc cửa sổ do người học bấm, từ gốc cố định cộng `encodeURIComponent` của chữ đã làm sạch (mẫu: `js/features/mw.js`, tra nhanh Merriam-Webster); không iframe trang lạ, không gọi mạng nền.
+- Tính năng nổi trên mọi trang ẩn khi Thi thật và khi in. Bôi đen tạo thẻ (`js/features/shared/selection-card.js`) đặt pill tránh đè `.mw-sel` (qua `TA.selCard.placePill`).
+- Chuyển động (`js/core/motion.js`, `TA.motion`): tôn trọng `prefers-reduced-motion` và cài đặt hiệu ứng; `ctx.animate` chỉ là `true` khi chuyển route thật (không animate lại khi đồng bộ nền hay lưu tại chỗ); màn thi giữ tĩnh hoàn toàn.
 
 ## Dữ liệu
 
-- Sửa state qua `TA.store.update(fn)`. Ô gõ tự lưu dùng `{ quiet: true }` để trang không vẽ lại.
+- Sửa state qua `TA.store.update(fn)`. Ô gõ tự lưu dùng `{ quiet: true }` để trang không vẽ lại. Bảo vệ biểu mẫu đang soạn dở khỏi rời trang hoặc đồng bộ nền bằng `ctx.guard(...)` (mẫu: `js/features/notes.js`).
 - Đổi cấu trúc dữ liệu: tăng `SCHEMA` và thêm `migrations[SCHEMA]` trong `js/core/store.js`, kèm test.
 - Chế độ máy chủ (`Nhip.cmd`, `js/core/remote.js`): chỉ những gì ghi qua `TA.store.update(fn)` hoặc `TA.store.track(fn)` được gửi ngay xuống SQLite theo bản ghi; sửa trạng thái ở chỗ khác chỉ được bắt bởi lượt quét lúc rảnh (≥ 60 giây). Hàm đổi hàng loạt ngoài `update` (như content-sync) bọc trong `TA.store.track`.
 - Bản ghi mới cần `id` ổn định; `reviewLog` chỉ `push` thêm (thay cả mảng là ghi lại toàn bộ). Thêm vùng dữ liệu mới ở gốc trạng thái thì thêm cả vào bộ theo dõi (`makeTracker` trong `remote.js`), `tools/lib/db.mjs` và `tools/tests/server.test.mjs`.
@@ -48,7 +50,7 @@ Tính năng mới phải hợp với các nguyên tắc trong `js/domain/princip
 
 ## Kiểm thử
 
-- `tools/test.mjs` nạp `js/core` + `js/domain` vào ngữ cảnh `vm` qua `loadApp({ files, window, globals })`; không cần trình duyệt.
+- `tools/test.mjs` nạp `js/core` + `js/domain` vào ngữ cảnh `vm` qua `loadApp({ files, window, globals })`; không cần trình duyệt. Test mở SQLite tạm trên đĩa qua `openDb()` phải đóng `h?.db?.close()` trong `finally` rồi mới xoá thư mục với `maxRetries` (tránh `EPERM` trên Windows).
 - Có thay đổi ở `js/core` hoặc `js/domain` thì thêm test. Công cụ trong `tools/` được test trên bản sao tạm của dự án.
 - `parseVocabLines` trong `js/domain/vocab.js` (ô "Nhập nhiều từ") và trong `tools/lib/content.mjs` (lệnh `vocab`) là cùng một lõi: sửa bên này thì sửa bên kia; test "Nhập nhiều từ: app và CLI đọc giống nhau" so hai bên.
 - Chạy `npm run check`. Kiểm tra giao diện: `node tools/serve.mjs` (tắt cache), mở http://localhost:5173, xem cả 375 px và chế độ tối.

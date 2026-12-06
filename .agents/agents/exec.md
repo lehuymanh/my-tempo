@@ -5,10 +5,9 @@ description: Lớp 3, Executor (Gemini 4 Hydrogen). Chạy lint, format, test nh
 # số: @exec-1, @exec-2, … Kiểm lại ở tab Members.
 model: flash
 subagent: true
-# Không có tool sửa tệp; chỉ đọc, tìm và chạy lệnh. Tên tool chép đúng từ PDF (Listing 5).
+# Không có tool sửa tệp; chỉ đọc và chạy lệnh (tìm mã bằng rg qua run_command).
 tools:
   - view_file
-  - grep_search
   - run_command
 ---
 # Executor (Lớp 3, Gemini 4 Hydrogen)

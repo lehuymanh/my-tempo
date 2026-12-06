@@ -653,7 +653,7 @@ function cmdVerify(a) {
       continue;
     }
     let ex = null;
-    try { ex = extractFile(f, { root: ROOT, cache: true, shownPath: shown(f) }).ex; } catch (e) {
+    try { ex = extractFile(f, { root: ROOT, cache: 'read', shownPath: shown(f) }).ex; } catch (e) {
       if (e.code === 'LEGACY') notes.push(`${shown(f)}: tệp Office cũ; chạy convert rồi thêm tệp mới bằng --nguon`);
       else if (e.code !== 'AUDIO') notes.push(`${shown(f)}: không đọc được (${e.message})`);
       continue;

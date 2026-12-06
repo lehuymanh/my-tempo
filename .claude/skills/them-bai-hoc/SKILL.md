@@ -23,7 +23,8 @@ Yêu cầu của người học: $ARGUMENTS
 - [ ] `new` nếu chưa có buổi, `attach` từng tệp gốc; tệp chỉ chứa đáp án hoặc lời thoại thì `--no-resource` (mục 4).
 - [ ] `lesson.md`, `vocab`, `exercises`: sao chép mẫu gần nhất trong `content/examples/` (mục 5). `lesson.md` đã có chữ thì chỉ viết thêm ở cuối; không chép đề hay khoá đáp án vào `lesson.md`.
 - [ ] Đáp án qua lệnh `answers`, đúng `--source` (mục 6).
+- [ ] Điền từ điển qua `dict` mặc định dùng lõi offline (`data/tu-dien-loi.js`); chỉ chạy `--online`, `ipa`, `audio`, `image` khi người học yêu cầu hoặc đồng ý (chạy không tương tác thì bỏ qua các lệnh gọi mạng này).
 - [ ] Người học muốn bài chép chính tả từ bài nghe của buổi (hoặc từ video kèm phụ đề): làm theo `docs/agent/chep-chinh-ta.md` (`dictation new`), không sửa lời thoại nguyên văn.
 - [ ] Người học gửi đề thi thử (tệp nghe, đề PDF hoặc ảnh, khoá đáp án): làm theo `docs/agent/de-thi.md` (`mock new`, `mock fill`, rồi `answers`); không bịa đề hay đáp án.
-- [ ] `npm run check` đạt; đã tạo `.tmp/` thì xoá bằng `node tools/content.mjs clean` (mục 7).
+- [ ] `npm run check` đạt; chạy `node tools/content.mjs clean` làm bước cuối sau cả `verify` và `npm run check` nếu đã tạo `.tmp/` (mục 7).
 - [ ] Báo cáo theo mẫu, hoặc mẫu "Chưa thêm gì" nếu phải hỏi trước; inbox còn tệp vừa xử lý thì hỏi có xoá không (mục 8).

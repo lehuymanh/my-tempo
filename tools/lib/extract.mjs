@@ -3,7 +3,7 @@
  *
  *   detectKind(buf, tên)                  → 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'ole' | 'text' | 'image' | 'audio' | 'zip' | 'unknown'
  *   extractBuffer(buf, { name, file, mediaDir, hidden }) → bản trích xuất (xem dưới), ném Error (lời tiếng Việt) nếu không đọc được
- *   extractFile(tệp, { root, cache, … })  → như trên, đọc/ghi bản lưu .tmp/extract/<sha8>-<tên>.json (cache: true)
+ *   extractFile(tệp, { root, cache, … })  → như trên, đọc/ghi bản lưu .tmp/extract/<sha8>-<tên>.json (cache: true ghi bản lưu, 'read' chỉ đọc)
  *   pageCorpus(bản trích xuất)            → [{ page, label, texts: [chữ…], hidden }] dùng để đối chiếu nguồn (verify)
  *
  * Bản trích xuất:
@@ -210,7 +210,7 @@ export function writeCache(root, ex) {
   return p;
 }
 
-/** Trích xuất tệp trên đĩa, dùng bản lưu nếu còn đúng (cache: true thì ghi bản lưu vào <root>/.tmp/extract/). */
+/** Trích xuất tệp trên đĩa; cache: true đọc và ghi bản lưu vào <root>/.tmp/extract/, cache: 'read' chỉ đọc bản lưu nếu có. */
 export function extractFile(abs, { root = '', cache = false, shownPath = '', mediaDir = '', hidden = false } = {}) {
   const buf = fs.readFileSync(abs);
   const name = path.basename(abs);
@@ -222,7 +222,7 @@ export function extractFile(abs, { root = '', cache = false, shownPath = '', med
   const ex = extractBuffer(buf, { name, file: abs, mediaDir, hidden });
   ex.source.file = shownPath || name;
   let p = '';
-  if (cache && root && !hidden) { try { p = writeCache(root, ex); } catch { p = ''; } }
+  if (cache === true && root && !hidden) { try { p = writeCache(root, ex); } catch { p = ''; } }
   return { ex, cached: false, path: p };
 }
 

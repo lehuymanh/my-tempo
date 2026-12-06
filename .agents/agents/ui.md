@@ -14,7 +14,7 @@ subagent: true
 ## Làm
 - Chạy máy chủ với dữ liệu tạm, không bao giờ dùng `du-lieu/`: `node tools/server.mjs --data .tmp/du-lieu --port 5181`.
   Trang tĩnh: `node tools/serve.mjs`.
-- Chụp mỗi màn ở 1366 và 1920 px, chế độ sáng và tối. Không kiểm 375 px (người học chỉ dùng PC, laptop).
+- Chụp mỗi màn ở 1366 và 1920 px, chế độ sáng và tối; kiểm thêm `375 × 812` để bảo đảm không tràn ngang.
 - Soát:
   - màu chỉ lấy từ token;
   - chữ đạt tương phản 4,5:1;
