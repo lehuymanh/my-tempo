@@ -9,8 +9,8 @@ Speaking, hoặc sửa mã `engine/`. Kiến trúc và lý do: `docs/ADR-006-gop
 - `engine/` là TOEIC Grader cũ (Python 3.12, FastAPI, faster-whisper, …): ngoại lệ dependency duy nhất của dự án
   (ADR-006). Phần Nhịp vẫn 0 dependency, script cổ điển.
 - `tools/server.mjs` (mở bằng `Nhip.cmd`) chạy `serve --engine --exit-on-stdin-close` bằng Python của
-  `engine/.venv`, khoá mới mỗi lần, rồi chuyển tiếp `/api/sw/<x>` tới `/api/<x>` của bộ máy sau các kiểm tra Host,
-  Origin, cookie, `X-Nhip` của Nhịp (`tools/lib/engine.mjs`). Trạng thái: `GET /api/sw-status`. Mở bằng
+  `engine/.venv` (cài một nhấp bằng `Cai-dat-Noi-Viet.cmd`), khoá mới mỗi lần, rồi chuyển tiếp `/api/sw/<x>` tới `/api/<x>` của bộ máy sau các kiểm tra Host,
+  Origin, cookie, `X-Nhip` của Nhịp (`tools/lib/engine.mjs`). Trạng thái: `GET /api/sw-status` (tự dò `engine/.venv` qua `probe()` nếu mới cài xong mà chưa khởi động lại `Nhip.cmd`). Mở bằng
   `index.html` (`file://`) thì không có Nói & Viết.
 - Dữ liệu (đề, bản ghi âm, bài làm, điểm) nằm ở `du-lieu/noi-viet/`. Như mọi thứ trong `du-lieu/`, agent không đọc,
   không ghi thẳng; xem và ghi điểm qua MCP `toeic-speaking`.

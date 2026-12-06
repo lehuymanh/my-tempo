@@ -168,7 +168,7 @@ test('CLI verify: đọc tệp gốc trong tai-lieu/<id>/, 0 lưu ý với bài 
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const j = JSON.parse(r.stdout);
     assert.deepEqual([j.errors.length, j.flags.length, j.notes.length], [0, 0, 0]);
-    assert.ok(fs.readdirSync(path.join(root, '.tmp', 'extract')).some((f) => f.endsWith('btvn-buoi-12.pdf.json')), 'lưu bản trích xuất');
+    assert.equal(fs.existsSync(path.join(root, '.tmp', 'extract')), false, 'verify chỉ đọc cache sẵn có, không tự tạo .tmp/extract');
     // Lỗi cấu trúc: số câu lặp → mã 2
     const f = path.join(root, 'content', 'sessions', GOLD_ID, 'session.json');
     const s = JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -181,6 +181,7 @@ test('CLI verify: đọc tệp gốc trong tai-lieu/<id>/, 0 lưu ý với bài 
     r = cli('read', path.join('tools', 'evals', 'fixtures', 'v2', 'edge.pdf'));
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, /render/);
+    assert.ok(fs.readdirSync(path.join(root, '.tmp', 'extract')).some((f) => f.endsWith('edge.pdf.json')), 'read lưu bản trích xuất');
     // convert, render: tệp sai loại bị từ chối rõ ràng (không mở Office)
     r = cli('convert', path.join('tools', 'evals', 'fixtures', 'v2', 'handout.pdf'));
     assert.equal(r.status, 1);

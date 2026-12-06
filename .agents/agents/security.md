@@ -4,12 +4,11 @@ description: Lớp 2, Security Agent (Gemini 4 Neon). Review phòng thủ, tìm,
 # Model: Gemini 4 Neon, coordinator ghim (PDF §IX-B).
 model: inherit
 subagent: true
-# Chỉ đọc, như mẫu reviewer chỉ đọc trong PDF (Listing 5). Tên tool chép đúng từ PDF; gõ sai có thể làm agent treo.
+# Chỉ đọc, như mẫu reviewer chỉ đọc. Tìm mã bằng rg qua run_command.
 permissionMode: plan
 commandExecutionPolicy: sandbox
 tools:
   - view_file
-  - grep_search
   - run_command
 ---
 # Security Agent (Lớp 2, Gemini 4 Neon)

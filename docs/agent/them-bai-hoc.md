@@ -220,7 +220,7 @@ npm run check
 - Phải **0 lỗi** và 0 test trượt. Lỗi và lưu ý (▲) của nội dung in trước; dòng cuối luôn là tóm tắt `✔ check đạt · build: … · N lưu ý · test: …`, nên đọc phần cuối là đủ. Test bỏ qua kèm lý do in trên dòng đó (vd. `4 bỏ qua (bản sao eval không có tools/evals/; không phải lỗi)`) là bình thường. Mỗi lưu ý: sửa, hoặc nêu lý do giữ trong báo cáo (vd. ngày đã sửa khác tiền tố thư mục).
 - Lỗi có dạng `<tệp>  /exercises/0/questions/2: …`: sửa đúng vị trí đó, so với mẫu gần nhất (dòng cuối `Mẫu cùng dạng để so cấu trúc: …` chỉ ra mẫu đó).
 - Claude Code: hook tự build sau mỗi lần sửa tệp trong `content/` và trả lỗi về ngay.
-- Đã tạo `.tmp/` thì xoá trước khi báo xong: `node tools/content.mjs clean` (chỉ xoá `.tmp/` ở gốc dự án, thư mục chứa tệp tạm của agent, không phải tệp của người học). Không xoá được (vd. tệp đang mở) thì nêu trong báo cáo.
+- Đã tạo `.tmp/` thì chạy `node tools/content.mjs clean` làm bước **cuối cùng** trước khi báo xong — sau cả `verify` và `npm run check` — để không sót bản đệm `.tmp/extract/` (chỉ xoá `.tmp/` ở gốc dự án, thư mục chứa tệp tạm của agent, không phải tệp của người học). Không xoá được (vd. tệp đang mở) thì nêu trong báo cáo.
 - Xem giao diện (tuỳ chọn): `node tools/serve.mjs`, mở `/#/calendar`, vào buổi mới, bấm "Làm bài".
 
 ## 8. Báo cáo cho người học

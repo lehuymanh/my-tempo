@@ -16,7 +16,7 @@ import { copyApp, uninstall, pointMcpToRuntime, makeShortcuts, readShortcut, USE
 // Tên node kèm gói theo hệ điều hành (như nodeFor của install.mjs): gói Windows có runtime\node.exe
 const NODE_BIN = process.platform === 'win32' ? 'node.exe' : 'node';
 import { readZip } from '../lib/zip.mjs';
-import { ROOT } from '../lib/content.mjs';
+import { ROOT, COPY_MARKER } from '../lib/content.mjs';
 
 const tmp = (p) => fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), p));
 const put = (root, rel, text = 'x') => { const f = path.join(root, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
@@ -62,7 +62,10 @@ test('Gói: zip có trình cài (CRLF), data/content.js rỗng, không có tệp
     assert.match(z.get('Nhip/data/content.js').toString(), /"sessions": \[\]/);
     assert.ok(z.has('Nhip/tools/install.mjs') && z.has('Nhip/assets/nhip.ico') && z.has('Nhip/huong-dan.html'));
     assert.ok(z.has('Nhip/data/tu-dien-loi.js') && z.has('Nhip/data/tu-dien-loi.NOTICE.md'), 'lõi từ điển offline kèm NOTICE');
-    assert.ok(z.has('Nhip/engine/pyproject.toml') && z.has('Nhip/engine/uv.lock') && z.has('Nhip/engine/src/toeic_grader/__init__.py'), 'gói kèm mã nguồn bộ máy Nói & Viết');
+    // Bản sao eval (tools/evals/grade.mjs setup) cố ý bỏ engine/ (kịch bản nội dung không dùng); dự án thật luôn phải kèm engine/.
+    if (fs.existsSync(path.join(ROOT, 'engine')) || !fs.existsSync(path.join(ROOT, COPY_MARKER))) {
+      assert.ok(z.has('Nhip/engine/pyproject.toml') && z.has('Nhip/engine/uv.lock') && z.has('Nhip/engine/src/toeic_grader/__init__.py'), 'gói kèm mã nguồn bộ máy Nói & Viết');
+    }
     assert.ok(!names.some((n) => n.startsWith('Nhip/engine/.venv/') || n.includes('__pycache__')), 'không kèm .venv hay __pycache__ của engine');
     assert.ok(!names.some((n) => n.startsWith('Nhip/runtime/')), '--no-runtime');
     assert.match(z.get('Nhip/PHIEN-BAN.txt').toString(), /Không kèm Node\.js/);

@@ -11,7 +11,7 @@ Cần tool hay lệnh ngoài danh sách thì hỏi `@coordinator`; `@coordinator
 
 | Quyền | coordinator | code | test | security | docs | ui | exec |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Đọc tệp, tìm (`view_file`, `grep_search`) | có | có | có | có | có | có | có |
+| Đọc tệp, tìm (`view_file`, `rg` qua `run_command`) | có | có | có | có | có | có | có |
 | Sửa tệp | chỉ `docs/swarm/BO-NHO.md` | trong `OWNS` | test trong `OWNS` | không | tài liệu trong `OWNS` | không | không (trừ format theo lời nhờ) |
 | Chạy lệnh (`run_command`) | `git status`, `git diff` | danh sách A + B | danh sách A | danh sách A (sandbox) | danh sách A | danh sách A + C | danh sách A + B |
 | Trình duyệt (`/browser`) | không | không | không | không | không | có (127.0.0.1) | không |
@@ -23,7 +23,7 @@ Cần tool hay lệnh ngoài danh sách thì hỏi `@coordinator`; `@coordinator
 - `npm run check`, `npm test`, `npm run validate`, `npm run list`, `npm run status`;
 - `node --test <tệp>`, `node --check <tệp>`;
 - `cd engine; uv run pytest [-k <tên>] [<tệp>]`, `cd engine; uv run ruff check`, `cd engine; uv run ruff format --check`;
-- `git status`, `git diff`, `git log`.
+- `git status`, `git diff`, `git log`, `rg`.
 
 **Danh sách B (dựng):**
 - `npm run build`;
@@ -43,7 +43,7 @@ Cần tool hay lệnh ngoài danh sách thì hỏi `@coordinator`; `@coordinator
 - Đọc hay ghi `du-lieu/` (dữ liệu học thật); chỉ dùng `.tmp/du-lieu`. Xoá tệp của người học trong `content/_inbox/`,
   `tai-lieu/`.
 - Sửa `data/content.js` (tự sinh), `.agents/**`, `.claude/**`, `.github/**`, `.mcp.json` (chỉ người học sửa).
-- Làm việc ngoài `E:\TOEIC_GRADER` (hoặc ngoài repo thử nghiệm khi chạy task mẫu).
+- Làm việc ngoài thư mục gốc dự án hiện tại (hoặc ngoài repo thử nghiệm khi chạy task mẫu).
 - Quét, tấn công hay gửi dữ liệu tới máy khác. `@security` chỉ tái hiện trên 127.0.0.1.
 
 ## Khi tool lỗi

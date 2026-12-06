@@ -37,11 +37,19 @@
       "PowerShell(node tools/content.mjs image*)",
       "Bash(node tools/content.mjs ipa*)",
       "PowerShell(node tools/content.mjs ipa*)",
+      "Bash(node tools/content.mjs dict*--online*)",
+      "PowerShell(node tools/content.mjs dict*--online*)",
       "Bash(node tools/content.mjs setup-ai*--apply*)",
       "PowerShell(node tools/content.mjs setup-ai*--apply*)"
     ],
     "deny": [
-      "Edit(data/content.js)"
+      "Edit(data/content.js)",
+      "Write(data/content.js)",
+      "Edit(data/tu-dien-loi.js)",
+      "Write(data/tu-dien-loi.js)",
+      "Read(du-lieu/**)",
+      "Edit(du-lieu/**)",
+      "Write(du-lieu/**)"
     ]
   },
   "hooks": {
@@ -61,6 +69,7 @@
     ]
   },
   "enabledMcpjsonServers": [
-    "nhip"
+    "nhip",
+    "toeic-speaking"
   ]
 }
