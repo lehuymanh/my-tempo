@@ -109,6 +109,7 @@
         </div>
 
         <p class="small sw-room__note" role="status" aria-live="polite" data-sw-sp-note hidden></p>
+        <div data-sw-sp-targets hidden></div>
 
         <div class="sw-room__stage" data-sw-sp-stage>
           <section class="card card--roomy">
@@ -237,6 +238,11 @@
       let micReady = false;
       let micErrorMsg = '';
       const cleanups = [];
+      let targetSeed = 0;
+      let targetsCollapsed = false;
+      let targets = TA.activeVocab
+        ? TA.activeVocab.pick(TA.store && TA.store.get ? TA.store.get() : ctx.state, { limit: 3, seed: targetSeed })
+        : [];
 
       const onBeforeUnload = (e) => {
         if (runState === 'running' || runState === 'saving') e.preventDefault();
@@ -299,7 +305,23 @@
       const clockLabel = $('[data-sw-sp-clock-label]');
       const timerEl = $('[data-sw-sp-timer]');
       const noteEl = $('[data-sw-sp-note]');
+      const targetsEl = $('[data-sw-sp-targets]');
       const stageEl = $('[data-sw-sp-stage]');
+
+      const renderTargetsBar = () => {
+        if (!targetsEl) return;
+        if (!TA.activeVocab || !targets.length || runState === 'saving' || runState === 'done' || runState === 'error') {
+          targetsEl.innerHTML = '';
+          targetsEl.hidden = true;
+          return;
+        }
+        targetsEl.innerHTML = String(TA.activeVocab.renderBar(targets, {
+          used: [],
+          collapsed: targetsCollapsed,
+          canShuffle: runState === 'ready',
+        }));
+        targetsEl.hidden = !targetsEl.innerHTML;
+      };
       const redoBtn = $('[data-sw-sp-redo-current]');
       const videoWrap = $('[data-sw-sp-video-wrap]');
       const videoEl = $('[data-sw-sp-video]');
@@ -1054,6 +1076,7 @@
         }
 
         runState = 'running';
+        renderTargetsBar();
         let sessionId = null;
         try {
           if (!preview) {
@@ -1063,6 +1086,9 @@
             });
             if (!alive) return;
             sessionId = created.session_id;
+            if (TA.activeVocab && targets.length) {
+              TA.activeVocab.saveForSession('speaking', sessionId, targets);
+            }
           }
 
           const uploads = exam.kind === 'video'
@@ -1071,6 +1097,7 @@
           if (!alive || !uploads) return;
 
           runState = 'saving';
+          renderTargetsBar();
           if (redoBtn) redoBtn.hidden = true;
           if (videoWrap) videoWrap.hidden = true;
           if (clockBox) clockBox.hidden = true;
@@ -1096,6 +1123,7 @@
           const failed = settled.filter((r) => r.status === 'rejected');
           if (failed.length) {
             runState = 'error';
+            renderTargetsBar();
             stageEl.innerHTML = String(html`
               <section class="card card--roomy">
                 <h2 class="card__title sw-error-text">${TA.icon('alert')}Có ${failed.length} câu chưa tải lên được</h2>
@@ -1117,6 +1145,7 @@
         } catch (err) {
           if (!alive) return;
           runState = 'error';
+          renderTargetsBar();
           if (videoWrap) videoWrap.hidden = true;
           stageEl.hidden = false;
           stageEl.innerHTML = String(html`
@@ -1162,6 +1191,17 @@
         selectedQs = new Set();
         renderStartScreen();
       });
+      ctx.on('click', '[data-sw-targets-shuffle]', () => {
+        if (runState !== 'ready' || !TA.activeVocab) return;
+        targetSeed += 1;
+        const st = TA.store && TA.store.get ? TA.store.get() : ctx.state;
+        targets = TA.activeVocab.pick(st, { limit: 3, seed: targetSeed });
+        renderTargetsBar();
+      });
+      ctx.on('click', '[data-sw-targets-toggle]', () => {
+        targetsCollapsed = !targetsCollapsed;
+        renderTargetsBar();
+      });
 
       // ---- Load exam & config ----
       Promise.all([
@@ -1205,6 +1245,7 @@
         if (preview) {
           if (micLabel) micLabel.textContent = 'Xem thử (không ghi âm)';
         }
+        renderTargetsBar();
         renderStartScreen();
       }).catch((err) => {
         if (!alive) return;

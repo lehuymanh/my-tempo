@@ -500,15 +500,29 @@ async function callTool(name, a = {}) {
         const h = await dbLib.openDb(file, { readOnly: true });
         try {
           // Hôm nay theo giờ máy (NHIP_TODAY khi chạy thử), như thẻ và bài chép trong ứng dụng; không phải ngày UTC
-          const ins = dbLib.learnerInsights(h, { limit: a.limit ?? 30, today: (await L()).localToday(), dueSegments: await dictationDue() });
+          const today = (await L()).localToday();
+          const ins = dbLib.learnerInsights(h, { limit: a.limit ?? 30, today, dueSegments: await dictationDue() });
+          const sw = dbLib.swInsights(path.join(ROOT, 'du-lieu', 'noi-viet', 'toeic.sqlite3'), { today });
           const top = ins.mistakesByType.slice(0, 5).map((x) => `${x.type} ${x.n}`).join(', ') || 'chưa có';
           const dc = ins.dictations;
           const dictLine = dc.total
             ? ` Chép chính tả: ${dc.practiced}/${dc.total} bài đã chép${dc.dueToday != null ? `, ${dc.dueToday} câu đến hạn chép lại` : ''}${dc.recent.avgScore != null ? `, điểm ${dc.recent.days} ngày gần đây ${Math.round(dc.recent.avgScore * 100)}%` : ''}.`
             : '';
-          return ok(`Lỗi chưa sửa theo loại: ${top}. Thẻ hay quên: ${ins.hardCards.length}. Ôn 30 ngày: ${ins.reviews30d.remembered}/${ins.reviews30d.total} nhớ. Đến hạn hôm nay: ${ins.dueToday}.${dictLine}`,
+          const swBits = [];
+          if (sw && sw.available) {
+            if (sw.speaking && sw.speaking.total) {
+              swBits.push(`Speaking ${sw.speaking.graded}/${sw.speaking.total} đã chấm${sw.speaking.latest ? ` (gần nhất ${sw.speaking.latest.scaled_low}–${sw.speaking.latest.scaled_high})` : ''}`);
+            }
+            if (sw.writing && sw.writing.total) {
+              swBits.push(`Writing ${sw.writing.graded}/${sw.writing.total} đã chấm${sw.writing.latest ? ` (gần nhất ${sw.writing.latest.scaled_low}–${sw.writing.latest.scaled_high})` : ''}`);
+            }
+          }
+          const swLine = sw && sw.available
+            ? ` Nói & Viết: ${swBits.length ? swBits.join('; ') : 'chưa có bài làm'}.`
+            : '';
+          return ok(`Lỗi chưa sửa theo loại: ${top}. Thẻ hay quên: ${ins.hardCards.length}. Ôn 30 ngày: ${ins.reviews30d.remembered}/${ins.reviews30d.total} nhớ. Đến hạn hôm nay: ${ins.dueToday}.${dictLine}${swLine}`,
             {
-              available: true, ...ins,
+              available: true, ...ins, sw,
               next: [
                 'Soạn bài "Luyện thêm từ lỗi sai" (kind "self", ghi rõ do trợ lý soạn) bằng nhip_save_draft; đáp án trợ lý qua nhip_set_answers source "tro-ly".',
                 ...(dc.hardest.length ? ['dictations.hardest là câu chép khó nhất kèm từ nghe sai: dùng để chọn từ vựng, câu luyện nghe; không đổi text, mốc của bài chép.'] : []),

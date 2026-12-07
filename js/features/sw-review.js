@@ -71,6 +71,7 @@
         <section class="card card--roomy" data-sw-rev-summary>
           <p class="small muted">Đang tải dữ liệu phiên nói…</p>
         </section>
+        <div data-sw-rev-targets hidden></div>
 
         <section class="card" data-sw-rev-video-card hidden>
           <div class="card__head">
@@ -618,6 +619,29 @@
             ctx,
             onDone: () => refresh(),
           });
+        }
+
+        const targetsBox = $('[data-sw-rev-targets]');
+        if (targetsBox && TA.activeVocab) {
+          const targets = TA.activeVocab.loadForSession('speaking', sessionId);
+          if (targets.length) {
+            const allTranscript = (session.items || [])
+              .map((item) => {
+                const a = analysisMap[item.q];
+                const s = a && a.summary;
+                if (!s) return '';
+                if (s.transcript) return s.transcript;
+                if (Array.isArray(s.words) && s.words.length) return s.words.map((w) => w.w || '').join(' ');
+                return '';
+              })
+              .filter(Boolean)
+              .join('\n');
+            targetsBox.innerHTML = String(TA.activeVocab.renderReviewSummary(targets, allTranscript));
+            targetsBox.hidden = !targetsBox.innerHTML;
+          } else {
+            targetsBox.innerHTML = '';
+            targetsBox.hidden = true;
+          }
         }
       }
 

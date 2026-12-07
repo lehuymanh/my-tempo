@@ -12,9 +12,9 @@ subagent: true
 `docs/swarm/BO-NHO.md`.
 
 ## Làm
-- Chạy máy chủ với dữ liệu tạm, không bao giờ dùng `du-lieu/`: `node tools/server.mjs --data .tmp/du-lieu --port 5181`.
-  Trang tĩnh: `node tools/serve.mjs`.
-- Chụp mỗi màn ở 1366 và 1920 px, chế độ sáng và tối; kiểm thêm `375 × 812` để bảo đảm không tràn ngang.
+- **Công cụ kiểm tra mặc định: Playwright 1-shot (`engine/.venv`)** qua `tools/ui-smoke.py` (ưu tiên `channel="msedge"`/`chromium`, 1 lệnh quét đủ ma trận sáng/tối × `1366`/`1920`/`375` px + `file://`, tiết kiệm token gấp nhiều lần so với CLI tương tác). Chỉ dùng `agent-browser` khi cần khám phá tương tác từng bước chưa rõ selector.
+- Không bao giờ dùng `du-lieu/`; nếu chạy máy chủ riêng dùng dữ liệu tạm: `node tools/server.mjs --data .tmp/du-lieu --port 5181`, trang tĩnh: `node tools/serve.mjs`.
+- Chụp/kiểm mỗi màn ở 1366 và 1920 px, chế độ sáng và tối; kiểm thêm `375 × 812` để bảo đảm không tràn ngang (`--screenshot-dir .tmp/shots` khi cần ảnh).
 - Soát theo `docs/agent/sua-ma.md` và tập con Web/CSS/UX của `emilkowalski/skills` (`emil-design-eng`, `break-ui`, `fix-layout-shift`, `review-animations`, `mobile-native`; luôn ưu tiên `AGENTS.md` & `sua-ma.md` khi có khác biệt):
   - màu chỉ lấy từ token (`css/tokens.css`);
   - chữ đạt tương phản 4,5:1;

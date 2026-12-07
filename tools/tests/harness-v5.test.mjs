@@ -74,6 +74,8 @@ test('Harness v5: .agents/agents/*.md & QUY-TAC-TOOL.md không dùng grep_search
     '.agents/agents/ui.md phải nêu đủ khung 1366, 1920 và smoke 375 px');
   assert.ok(uiDoc.includes('emilkowalski/skills'),
     '.agents/agents/ui.md phải tham chiếu chuẩn UI emilkowalski/skills');
+  assert.ok(uiDoc.includes('tools/ui-smoke.py') && uiDoc.includes('Playwright'),
+    '.agents/agents/ui.md phải dùng Playwright 1-shot (tools/ui-smoke.py) làm mặc định');
 
   const toolRules = readUtf8('docs/swarm/QUY-TAC-TOOL.md');
   assert.equal(toolRules, toolRules.normalize('NFC'), 'QUY-TAC-TOOL.md phải ở dạng NFC');
@@ -100,7 +102,7 @@ test('Harness v5: AGENTS.md giữ <= 110 dòng và đồng bộ tài liệu hư�
   }
 
   const suaMa = readUtf8('docs/agent/sua-ma.md');
-  for (const token of ['TA.motion', 'TA.selCard.placePill', 'ctx.guard', 'db?.close()', 'emilkowalski/skills']) {
+  for (const token of ['TA.motion', 'TA.selCard.placePill', 'ctx.guard', 'db?.close()', 'emilkowalski/skills', 'tools/ui-smoke.py']) {
     assert.ok(suaMa.includes(token), `docs/agent/sua-ma.md thiếu hướng dẫn "${token}"`);
   }
   assert.equal(suaMa.includes('.- '), false, 'docs/agent/sua-ma.md không được dính gạch đầu dòng ".- "');

@@ -197,6 +197,65 @@
     }));
   }
 
+  /**
+   * Chọn từ mục tiêu "Thụ động → Chủ động" (ưu tiên thẻ đang học / độ ổn định FSRS 1–30 / từng quên),
+   * xoay mượt theo `seed` trong nhóm đầu tối đa 18 thẻ để đổi 2–3 từ mới mà không sửa `state`.
+   */
+  function activeTargets(state, { today = U.todayISO(), limit = 3, seed = 0, exclude = [] } = {}) {
+    const ex = new Set((exclude || []).map((w) => String(w || '').trim().toLowerCase()));
+    const pool = ((state && state.vocab) || []).filter((c) => {
+      if (!c || c.suspended) return false;
+      const w = String(c.word || '').trim();
+      if (!/[A-Za-z]{2,}/.test(w) || !String(c.meaning || '').trim()) return false;
+      return !ex.has(w.toLowerCase());
+    });
+    if (!pool.length) return [];
+
+    const ranked = pool.map((c) => {
+      const srs = c.srs || {};
+      const isNew = !srs.reps && !srs.last;
+      const mature = TA.srs && TA.srs.isMature ? TA.srs.isMature(c) : (!isNew && (srs.interval || 0) >= 21);
+      const lapses = Number(srs.lapses) || 0;
+      const stab = Number(srs.stability ?? srs.s);
+      const midStab = Number.isFinite(stab) && stab >= 1 && stab <= 30;
+      const isDue = !isNew && !!srs.due && srs.due <= today;
+      const tier = (midStab || (!isNew && !mature) || lapses > 0) ? 0
+        : (isDue || isNew) ? 1
+        : 2;
+      return {
+        c,
+        tier,
+        lapses,
+        dueBonus: isDue ? 1 : 0,
+        date: c.date || '',
+      };
+    }).sort((a, b) => a.tier - b.tier
+      || b.lapses - a.lapses
+      || b.dueBonus - a.dueBonus
+      || b.date.localeCompare(a.date)
+      || String(a.c.word).localeCompare(String(b.c.word)));
+
+    const window = ranked.slice(0, 18);
+    const lim = Math.max(0, Math.min(Number(limit) || 0, window.length));
+    if (!lim) return [];
+
+    const s = Math.max(0, Math.floor(Number(seed) || 0));
+    const step = Math.max(1, lim);
+    const offset = (s * step) % window.length;
+    const out = [];
+    for (let i = 0; i < lim; i++) {
+      const item = window[(offset + i) % window.length];
+      out.push({
+        id: item.c.id,
+        word: item.c.word,
+        meaning: item.c.meaning,
+        pos: item.c.pos || '',
+        tier: item.tier,
+      });
+    }
+    return out;
+  }
+
   /** Kiểm tra xem người học đã dùng những từ mục tiêu nào trong bài viết (hỗ trợ chia đuôi cơ bản). */
   function matchUsedWords(text, words) {
     const raw = String(text || '');
@@ -307,6 +366,6 @@
   TA.notes = {
     PROMPTS, dailyPrompt, wordCount, cleanTags, cleanSelection, extractSentence,
     cleanRef, refKey, findByRef, upsertByRef,
-    suggestWords, matchUsedWords, add, update, remove, get, sorted, search,
+    suggestWords, activeTargets, matchUsedWords, add, update, remove, get, sorted, search,
   };
 })(window.TA);

@@ -117,6 +117,7 @@
         </div>
 
         <p class="small sw-room__note" role="status" aria-live="polite" data-sw-wr-note hidden></p>
+        <div data-sw-wr-targets hidden></div>
 
         <div class="sw-room__stage" data-sw-wr-stage>
           <section class="card card--roomy">
@@ -192,6 +193,11 @@
       let sectionAbort = null;
       let saveChain = Promise.resolve();
       const answers = {}; // q -> { text, dirty, activeS, shownAt, clip, undo, redo, lastSnap, lastTyped }
+      let targetSeed = 0;
+      let targetsCollapsed = false;
+      let targets = TA.activeVocab
+        ? TA.activeVocab.pick(TA.store && TA.store.get ? TA.store.get() : ctx.state, { limit: 3, seed: targetSeed })
+        : [];
 
       const headingEl = $('[data-sw-wr-heading]');
       const subEl = $('[data-sw-wr-sub]');
@@ -202,7 +208,30 @@
       const timeToggle = $('[data-sw-wr-time-toggle]');
       const navEl = $('[data-sw-wr-nav]');
       const noteEl = $('[data-sw-wr-note]');
+      const targetsEl = $('[data-sw-wr-targets]');
       const stageEl = $('[data-sw-wr-stage]');
+
+      const allAnswersText = () => Object.values(answers)
+        .map((entry) => String((entry && entry.text) || ''))
+        .filter(Boolean)
+        .join('\n');
+
+      const renderTargetsBar = () => {
+        if (!targetsEl) return;
+        if (!TA.activeVocab || !targets.length || runState === 'saving' || runState === 'done' || runState === 'error') {
+          targetsEl.innerHTML = '';
+          targetsEl.hidden = true;
+          return;
+        }
+        const started = Boolean(sessionId) || runState === 'running';
+        const used = TA.activeVocab.match(allAnswersText(), targets);
+        targetsEl.innerHTML = String(TA.activeVocab.renderBar(targets, {
+          used,
+          collapsed: targetsCollapsed,
+          canShuffle: !started,
+        }));
+        targetsEl.hidden = !targetsEl.innerHTML;
+      };
 
       const hasDirtyOrRunning = () => runState === 'running' || runState === 'saving' || Object.values(answers).some((a) => a.dirty);
 
@@ -543,6 +572,9 @@
           }
           setSaveLabel('Chưa lưu…');
           saveLocalDraft(examId, answers);
+          if (TA.activeVocab && targets.length && targetsEl) {
+            TA.activeVocab.updateBar(targetsEl, targets, allAnswersText());
+          }
         };
 
         const remember = () => {
@@ -695,6 +727,9 @@
           });
           if (!alive) return;
           sessionId = created.session_id;
+          if (TA.activeVocab && targets.length) {
+            TA.activeVocab.saveForSession('writing', sessionId, targets);
+          }
           for (const q of qs) {
             const initial = (localDraft && localDraft.answers && localDraft.answers[q]) || '';
             answers[q] = {
@@ -711,6 +746,7 @@
           }
 
           runState = 'running';
+          renderTargetsBar();
           autosaveTimer = setInterval(() => { saveDirty(); }, AUTOSAVE_MS);
 
           let lastPart = 0;
@@ -727,6 +763,7 @@
 
           if (autosaveTimer) { clearInterval(autosaveTimer); autosaveTimer = null; }
           runState = 'saving';
+          renderTargetsBar();
           if (clockBox) clockBox.hidden = true;
           if (navEl) navEl.innerHTML = '';
           setHeading(exam.title, 'Đang lưu và nộp bài Writing…');
@@ -765,6 +802,7 @@
         } catch (err) {
           if (!alive) return;
           runState = 'error';
+          renderTargetsBar();
           stageEl.innerHTML = String(html`
             <section class="card card--roomy">
               <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tiếp tục được phiên Writing</h2>
@@ -808,6 +846,17 @@
         if (timerEl) timerEl.hidden = hideTime;
         if (timeToggle) timeToggle.textContent = hideTime ? 'Hiện giờ' : 'Ẩn giờ';
       });
+      ctx.on('click', '[data-sw-targets-shuffle]', () => {
+        if (sessionId || runState !== 'ready' || !TA.activeVocab) return;
+        targetSeed += 1;
+        const st = TA.store && TA.store.get ? TA.store.get() : ctx.state;
+        targets = TA.activeVocab.pick(st, { limit: 3, seed: targetSeed });
+        renderTargetsBar();
+      });
+      ctx.on('click', '[data-sw-targets-toggle]', () => {
+        targetsCollapsed = !targetsCollapsed;
+        renderTargetsBar();
+      });
 
       // ---- Load exam ----
       TA.sw.api.get('/exam', { query: { id: examId } }).then((examData) => {
@@ -825,6 +874,7 @@
         restoreDraft = Boolean(localDraft && localDraft.answers && Object.values(localDraft.answers).some((v) => String(v || '').trim()));
         document.title = `${exam.title} · Phòng luyện Writing · Nhịp TOEIC`;
         runState = 'ready';
+        renderTargetsBar();
         renderStartScreen();
       }).catch((err) => {
         if (!alive) return;

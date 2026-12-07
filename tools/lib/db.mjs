@@ -16,9 +16,11 @@
  * CREATE TABLE IF NOT EXISTS nên nhip.db cũ được thêm bảng khi mở. Lần thi dở (`examRun`) nằm trong bản ghi bài tập.
  */
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 let sqlite = null;
+const require = createRequire(import.meta.url);
 /** Nạp node:sqlite; Node quá cũ thì ném lỗi tiếng Việt dễ hiểu. */
 export async function loadSqlite() {
   if (sqlite) return sqlite;
@@ -26,6 +28,12 @@ export async function loadSqlite() {
     throw new Error(`Node ${process.version} chưa có SQLite (node:sqlite). Cài Node 24 LTS từ https://nodejs.org rồi chạy lại.`);
   }
   return sqlite;
+}
+function getDatabaseSync() {
+  if (sqlite && sqlite.DatabaseSync) return sqlite.DatabaseSync;
+  const mod = require('node:sqlite');
+  sqlite = mod;
+  return mod.DatabaseSync;
 }
 
 export const COLLS = ['sessions', 'vocab', 'exercises', 'dictations', 'notes'];
@@ -310,4 +318,92 @@ export function learnerInsights(h, { limit = 30, today = localISO(), dueSegments
     mistakesByType: byType, recentMistakes: recent, hardCards: hard, reviews30d: { total: rv.n, remembered: rv.ok || 0 }, dueToday: due.n,
     dictations: dictationInsights(db, { today, limit, dueSegments }),
   };
+}
+
+/**
+ * Tóm tắt Nói & Viết từ CSDL riêng của bộ máy engine (`du-lieu/noi-viet/toeic.sqlite3`) ở chế độ chỉ đọc.
+ * An toàn với CSDL cũ thiếu bảng/cột và luôn đóng kết nối trong `finally` (tránh khoá tệp trên Windows).
+ */
+export function swInsights(swDbPath, { today = localISO() } = {}) {
+  if (!swDbPath || !fs.existsSync(swDbPath)) return { available: false };
+  let DatabaseSync;
+  try { DatabaseSync = getDatabaseSync(); } catch { return { available: false }; }
+
+  let swDb;
+  try {
+    swDb = new DatabaseSync(swDbPath, { readOnly: true });
+    swDb.exec('PRAGMA busy_timeout = 3000;');
+    const hasSp = hasTable(swDb, 'sessions');
+    const hasWr = hasTable(swDb, 'writing_sessions');
+    if (!hasSp && !hasWr) return { available: false };
+
+    const since7 = Date.parse(`${today}T00:00:00`) - 6 * 86400000;
+    const countRecent = (rows) => rows.filter((r) => typeof r.created_at === 'string' && Date.parse(r.created_at) >= since7).length;
+
+    let speaking = { total: 0, graded: 0, recent7d: 0, latest: null };
+    if (hasSp) {
+      const hasSpSum = hasTable(swDb, 'session_summaries');
+      const spCols = new Set(swDb.prepare('PRAGMA table_info(sessions)').all().map((r) => r.name));
+      const total = swDb.prepare('SELECT count(*) AS n FROM sessions').get().n || 0;
+      const graded = hasSpSum
+        ? (swDb.prepare("SELECT count(DISTINCT s.id) AS n FROM sessions s LEFT JOIN session_summaries ss ON ss.session_id = s.id WHERE s.status = 'graded' OR ss.session_id IS NOT NULL").get().n || 0)
+        : (swDb.prepare("SELECT count(*) AS n FROM sessions WHERE status = 'graded'").get().n || 0);
+      const recent7d = countRecent(swDb.prepare('SELECT created_at FROM sessions').all());
+      let latest = null;
+      if (hasSpSum) {
+        const titleExpr = spCols.has('exam_title') ? 'coalesce(s.exam_title, s.test_id)' : 's.test_id';
+        const row = swDb.prepare(
+          `SELECT s.id, ${titleExpr} AS exam_title, ss.raw_total, ss.scaled_low, ss.scaled_high, coalesce(ss.created_at, s.created_at) AS created_at `
+          + 'FROM session_summaries ss JOIN sessions s ON s.id = ss.session_id '
+          + 'ORDER BY coalesce(ss.created_at, s.created_at) DESC, s.id DESC LIMIT 1'
+        ).get();
+        if (row) {
+          latest = {
+            id: row.id,
+            examTitle: row.exam_title || '',
+            raw_total: Number(row.raw_total),
+            scaled_low: Number(row.scaled_low),
+            scaled_high: Number(row.scaled_high),
+            created_at: row.created_at || '',
+          };
+        }
+      }
+      speaking = { total, graded, recent7d, latest };
+    }
+
+    let writing = { total: 0, graded: 0, recent7d: 0, latest: null };
+    if (hasWr) {
+      const hasWrSum = hasTable(swDb, 'writing_summaries');
+      const total = swDb.prepare('SELECT count(*) AS n FROM writing_sessions').get().n || 0;
+      const graded = hasWrSum
+        ? (swDb.prepare('SELECT count(DISTINCT w.id) AS n FROM writing_sessions w LEFT JOIN writing_summaries ws ON ws.session_id = w.id WHERE w.graded_at IS NOT NULL OR ws.session_id IS NOT NULL').get().n || 0)
+        : (swDb.prepare('SELECT count(*) AS n FROM writing_sessions WHERE graded_at IS NOT NULL').get().n || 0);
+      const recent7d = countRecent(swDb.prepare('SELECT created_at FROM writing_sessions').all());
+      let latest = null;
+      if (hasWrSum) {
+        const row = swDb.prepare(
+          'SELECT w.id, coalesce(w.exam_title, w.test_id, w.exam_id) AS exam_title, ws.raw_total, ws.scaled_low, ws.scaled_high, coalesce(ws.created_at, w.created_at) AS created_at '
+          + 'FROM writing_summaries ws JOIN writing_sessions w ON w.id = ws.session_id '
+          + 'ORDER BY coalesce(ws.created_at, w.created_at) DESC, w.id DESC LIMIT 1'
+        ).get();
+        if (row) {
+          latest = {
+            id: row.id,
+            examTitle: row.exam_title || '',
+            raw_total: Number(row.raw_total),
+            scaled_low: Number(row.scaled_low),
+            scaled_high: Number(row.scaled_high),
+            created_at: row.created_at || '',
+          };
+        }
+      }
+      writing = { total, graded, recent7d, latest };
+    }
+
+    return { available: true, speaking, writing };
+  } catch {
+    return { available: false };
+  } finally {
+    if (swDb) { try { swDb.close(); } catch { /* đã đóng */ } }
+  }
 }

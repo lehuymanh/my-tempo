@@ -1270,3 +1270,263 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   .quick-note__input { flex: 1 1 180px; }
   .pack-card__words { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ==========================================================================
+   Chặng P3 — Tiến độ 4 kỹ năng (G7), ROI Coach, Weekly Digest & Passive->Active
+   (chuẩn emilkowalski/skills: chỉ token, ease-out <= 300 ms, @media (hover: hover),
+   tĩnh tuyệt đối trong phòng luyện SW theo Q4, 375 px không tràn ngang)
+   ========================================================================== */
+
+/* P3.1 Trang chủ: ROI Coach & 4 kỹ năng gọn */
+.roi-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--sp-5);
+  align-items: start;
+}
+.roi-col { display: grid; gap: var(--sp-3); min-width: 0; }
+.roi-col__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.roi-col__title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink);
+}
+.roi-list { display: grid; gap: var(--sp-2); min-width: 0; }
+.roi-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  min-width: 0;
+  transition: border-color var(--dur-1) var(--ease-out);
+}
+.roi-item--accent { border-color: var(--accent); background: var(--accent-soft); }
+.roi-item--warn { border-color: var(--warn); background: var(--warn-soft); }
+.roi-item--danger { border-color: var(--danger); background: var(--danger-soft); }
+.roi-item__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--accent-text);
+  flex: 0 0 auto;
+}
+.roi-item--warn .roi-item__icon { color: var(--warn); }
+.roi-item--danger .roi-item__icon { color: var(--danger); }
+.roi-item__body { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.roi-item__title { font-weight: 600; font-size: var(--fs-sm); color: var(--ink); overflow-wrap: anywhere; }
+.roi-item__reason { font-size: var(--fs-xs); color: var(--ink-2); overflow-wrap: anywhere; }
+.roi-item__meta { font-size: var(--fs-xs); color: var(--ink-3); }
+.roi-item__cta {
+  flex: 0 0 auto;
+  transition: transform var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+.roi-item__cta:active:not(:disabled) { transform: scale(0.97); }
+
+.skills-compact { display: grid; gap: var(--sp-2); min-width: 0; }
+.skill-row { display: grid; gap: 4px; min-width: 0; }
+.skill-row__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.skill-row__label { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.skill-row__score { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); }
+.skill-row__detail { font-size: var(--fs-xs); color: var(--ink-3); overflow-wrap: anywhere; }
+.roi-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding-top: var(--sp-1);
+}
+
+/* P3.1 Trang Tiến độ: 4 kỹ năng thống nhất (G7) */
+.skills-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+.skill-tile {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+  align-content: start;
+  transition: border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.skill-tile:active { transform: scale(0.985); }
+.skill-tile.is-unavailable { opacity: 0.78; }
+.skill-tile__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.skill-tile__label { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.skill-tile__target { font-size: var(--fs-xs); color: var(--ink-3); }
+.skill-tile__score { font-size: var(--fs-xl); font-weight: 700; color: var(--ink); line-height: 1.2; }
+.skill-tile__detail { font-size: var(--fs-xs); color: var(--ink-2); overflow-wrap: anywhere; }
+
+/* P3.3 Tổng kết tuần cục bộ (Weekly Digest) */
+.digest-highlights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
+}
+.digest-box {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  min-width: 0;
+  align-content: start;
+}
+.digest-box__title { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.digest-kv { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--ink-2); overflow-wrap: anywhere; }
+.digest-roi { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); }
+.digest-roi__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.digest-roi__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-top: var(--sp-3);
+}
+
+/* P3.2 Passive -> Active (Từ mục tiêu FSRS trong phòng luyện & xem lại SW — tĩnh theo Q4) */
+.sw-targets {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.sw-targets.is-collapsed .sw-targets__list,
+.sw-targets.is-collapsed .sw-targets__note { display: none; }
+.sw-targets__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.sw-targets__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.sw-targets__count { color: var(--accent-text); font-weight: 700; }
+.sw-targets__actions { display: inline-flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
+.sw-targets__list { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
+.sw-targets__note { font-size: var(--fs-xs); color: var(--ink-3); margin: 0; }
+.sw-target-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-xs);
+  max-width: 100%;
+  min-width: 0;
+}
+.sw-target-chip.is-used {
+  border-color: var(--accent);
+  background: var(--good-soft);
+  color: var(--good);
+}
+.sw-target-chip__icon { display: inline-flex; align-items: center; flex: none; }
+.sw-target-chip__word { font-weight: 600; }
+.sw-target-chip__meaning {
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 160px;
+}
+.sw-target-chip.is-used .sw-target-chip__meaning { color: var(--good); }
+.sw-targets-review {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  margin-bottom: var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.sw-targets-review__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.sw-targets-review__label { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.sw-targets-review__chips { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
+
+@media (hover: hover) and (pointer: fine) {
+  .roi-item:hover { border-color: var(--line-strong); }
+  .skill-tile:hover { border-color: var(--accent); }
+}
+
+@media (max-width: 960px) {
+  .skills-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .roi-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .digest-highlights { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .skills-grid { grid-template-columns: minmax(0, 1fr); }
+  .roi-item { flex-wrap: wrap; }
+  .sw-target-chip__meaning { max-width: 120px; }
+}
