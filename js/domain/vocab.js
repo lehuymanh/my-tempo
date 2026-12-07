@@ -183,6 +183,298 @@
     return parseVocabLines(text).map((r) => ({ ipa: '', pos: '', example: '', ...r }));
   }
 
+  // ---------- Nhập CSV / TSV / Anki có xem trước cột ----------
+  const ANKI_SEPS = { tab: '\t', comma: ',', semicolon: ';', space: ' ', pipe: '|' };
+  const VALID_MAP_FIELDS = ['word', 'meaning', 'ipa', 'pos', 'example', 'note', 'tags', 'ignore'];
+  const DELIM_HEADERS = new Map(Object.entries({
+    word: ['word', 'words', 'term', 'front', 'expression', 'vocab', 'vocabulary', 'từ', 'từ vựng', 'từ mới', 'tu vung', 'tu moi', 'english', 'tiếng anh', 'tieng anh'],
+    meaning: ['meaning', 'meanings', 'back', 'definition', 'def', 'translation', 'vietnamese', 'nghĩa', 'nghia', 'nghĩa tiếng việt', 'nghia tieng viet', 'tiếng việt', 'tieng viet'],
+    ipa: ['ipa', 'phonetic', 'pronunciation', 'phiên âm', 'phien am', 'phát âm', 'phat am'],
+    pos: ['pos', 'part of speech', 'word class', 'loại từ', 'từ loại', 'loai tu', 'tu loai'],
+    example: ['example', 'examples', 'sentence', 'sentences', 'context', 'ví dụ', 'vi du', 'câu ví dụ', 'cau vi du', 'ngữ cảnh', 'ngu canh'],
+    note: ['note', 'notes', 'memo', 'comment', 'hint', 'ghi chú', 'ghi chu', 'lưu ý', 'luu y'],
+    tags: ['tag', 'tags', 'deck', 'topic', 'category', 'nhãn', 'nhan', 'chủ đề', 'chu de'],
+    ignore: ['stt', 'no', '#', 'id', 'index', 'số thứ tự', 'so thu tu', 'audio', 'sound', 'image', 'picture', 'guid'],
+  }).flatMap(([group, names]) => names.map((n) => [n, group])));
+
+  const HTML_HINT_RE = /<(?:br|b|i|u|strong|em|div|span|p|font|sub|sup)\b[^>]*>|&(?:nbsp|amp|quot|lt|gt|#39|#x27|apos);/i;
+  function cleanHtmlCell(val) {
+    let s = String(val ?? '');
+    s = s.replace(/<\s*br\s*\/?>/gi, ' ')
+      .replace(/<\/?\s*(?:div|p|li|tr|td|th|h[1-6])\b[^>]*>/gi, ' ')
+      .replace(/<\/?[a-zA-Z][^>]*>/g, '');
+    s = s.replace(/&nbsp;|&#160;/gi, ' ')
+      .replace(/&amp;|&#38;/gi, '&')
+      .replace(/&quot;|&#34;/gi, '"')
+      .replace(/&#39;|&#x27;|&apos;/gi, "'")
+      .replace(/&lt;|&#60;/gi, '<')
+      .replace(/&gt;|&#62;/gi, '>');
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
+  function guessDelimiter(src) {
+    const sampleLines = [];
+    let cur = '', inQ = false;
+    for (let i = 0; i < src.length && sampleLines.length < 5; i++) {
+      const ch = src[i];
+      if (ch === '"') {
+        if (inQ && src[i + 1] === '"') { cur += '""'; i++; }
+        else { inQ = !inQ; cur += ch; }
+      } else if (!inQ && (ch === '\n' || ch === '\r')) {
+        if (ch === '\r' && src[i + 1] === '\n') i++;
+        if (cur.trim()) sampleLines.push(cur);
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    if (cur.trim() && sampleLines.length < 5) sampleLines.push(cur);
+    if (!sampleLines.length) return ',';
+    const candidates = ['\t', ',', ';'];
+    let best = ',', bestScore = 0;
+    for (const d of candidates) {
+      const counts = sampleLines.map((ln) => {
+        let q = false, n = 0;
+        for (let i = 0; i < ln.length; i++) {
+          const ch = ln[i];
+          if (ch === '"') { if (q && ln[i + 1] === '"') i++; else q = !q; }
+          else if (!q && ch === d) n++;
+        }
+        return n;
+      });
+      const nonZero = counts.filter((n) => n > 0);
+      if (!nonZero.length) continue;
+      const consistent = nonZero.length >= 2 && nonZero.every((n) => n === nonZero[0]);
+      const score = nonZero.length * 100 + (consistent ? 50 : 0) + Math.min(20, Math.min(...nonZero) * 5);
+      if (score > bestScore) { bestScore = score; best = d; }
+    }
+    return best;
+  }
+
+  function parseRfc4180(src, delim) {
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQ = false;
+    let atStart = true;
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      if (inQ) {
+        if (ch === '"') {
+          if (src[i + 1] === '"') { field += '"'; i++; }
+          else inQ = false;
+        } else {
+          field += ch;
+        }
+        continue;
+      }
+      if (atStart && ch === '"') { inQ = true; atStart = false; continue; }
+      atStart = false;
+      if (ch === delim) { row.push(field); field = ''; atStart = true; }
+      else if (ch === '\r' || ch === '\n') {
+        if (ch === '\r' && src[i + 1] === '\n') i++;
+        row.push(field);
+        if (row.some((c) => c.trim() !== '')) rows.push(row);
+        row = []; field = ''; atStart = true;
+      } else {
+        field += ch;
+      }
+    }
+    if (field !== '' || row.length > 0) {
+      row.push(field);
+      if (row.some((c) => c.trim() !== '')) rows.push(row);
+    }
+    return rows;
+  }
+
+  function guessColumnMapping(rows, hasHeader, colsFromMeta) {
+    const colCount = rows.reduce((m, r) => Math.max(m, r.length), 0);
+    if (!colCount) return [];
+    const mapping = new Array(colCount).fill('ignore');
+    const used = new Set();
+    const take = (idx, name) => {
+      if (!name || name === 'ignore' || used.has(name)) return false;
+      mapping[idx] = name;
+      used.add(name);
+      return true;
+    };
+
+    if (hasHeader && rows[0]) {
+      rows[0].forEach((cell, i) => {
+        const g = DELIM_HEADERS.get(headerKey(cell));
+        if (g && g !== 'ignore') take(i, g);
+      });
+      return mapping;
+    }
+
+    if (colsFromMeta && colsFromMeta.length) {
+      for (let i = 0; i < Math.min(colCount, colsFromMeta.length); i++) {
+        const g = DELIM_HEADERS.get(headerKey(colsFromMeta[i]));
+        if (g && g !== 'ignore') take(i, g);
+      }
+      if (used.has('word')) return mapping;
+    }
+
+    const sample = rows.slice(0, 5);
+    const pending = [];
+    for (let i = 0; i < colCount; i++) {
+      const vals = sample.map((r) => String(r[i] ?? '').trim()).filter(Boolean);
+      if (!vals.length) continue;
+      if (i === 0 && colCount > 1 && vals.every((v) => /^\d{1,4}[.)]?$/.test(v))) continue;
+      if (!used.has('ipa') && vals.filter(isIpaCell).length >= Math.ceil(vals.length * 0.6)) { take(i, 'ipa'); continue; }
+      if (!used.has('pos') && vals.filter((v) => !!posOf(v)).length >= Math.ceil(vals.length * 0.6)) { take(i, 'pos'); continue; }
+      pending.push({ i, vals, viet: vals.some(isViet) });
+    }
+    if (pending.length) {
+      const enIdx = pending.findIndex((c) => !c.viet);
+      const wordCol = enIdx >= 0 ? pending.splice(enIdx, 1)[0] : pending.shift();
+      if (wordCol) take(wordCol.i, 'word');
+      const viIdx = pending.findIndex((c) => c.viet);
+      const meanCol = viIdx >= 0 ? pending.splice(viIdx, 1)[0] : pending.shift();
+      if (meanCol) take(meanCol.i, 'meaning');
+      for (const c of pending) {
+        if (!used.has('example') && c.vals.some((v) => !isViet(v) && v.includes(' '))) take(c.i, 'example');
+        else if (!used.has('note')) take(c.i, 'note');
+      }
+    }
+    return mapping;
+  }
+
+  /**
+   * Đọc dữ liệu bảng CSV / TSV / Anki (chuẩn RFC-4180):
+   *  - Bỏ qua chỉ thị Anki ở đầu (#separator:, #html:, #notetype:, #deck:, #columns:, #tags column:).
+   *  - Tự đoán dấu phân cách (\t, ,, ;) trên 5 dòng đầu nếu không truyền delimiter / #separator:.
+   *  - Làm sạch thẻ HTML cơ bản khi #html:true hoặc ô có HTML bằng regex (không dùng innerHTML).
+   *  - Tự nhận hàng tiêu đề (hasHeader) và đoán ánh xạ cột (mapping).
+   */
+  function parseDelimited(input, { delimiter } = {}) {
+    let src = String(input ?? '').replace(/^\uFEFF/, '');
+    while (/^[ \t]*\r?\n/.test(src)) src = src.replace(/^[ \t]*\r?\n/, '');
+    let ankiHtml = false;
+    let sepFromMeta = '';
+    let colsFromMeta = [];
+    while (/^[ \t]*#/.test(src)) {
+      const nl = src.search(/\r?\n/);
+      const line = (nl >= 0 ? src.slice(0, nl) : src).trim();
+      src = nl >= 0 ? src.slice(nl).replace(/^\r?\n/, '') : '';
+      const mSep = line.match(/^#separator\s*:\s*(.+)$/i);
+      if (mSep) {
+        const v = mSep[1].trim().toLowerCase();
+        sepFromMeta = ANKI_SEPS[v] || (v === '\\t' ? '\t' : v.length === 1 ? v : '');
+      }
+      const mHtml = line.match(/^#html\s*:\s*(true|false)/i);
+      if (mHtml) ankiHtml = mHtml[1].toLowerCase() === 'true';
+      const mCols = line.match(/^#columns\s*:\s*(.+)$/i);
+      if (mCols) colsFromMeta = mCols[1].split(/[\t,;]/).map((c) => c.trim()).filter(Boolean);
+      while (/^[ \t]*\r?\n/.test(src)) src = src.replace(/^[ \t]*\r?\n/, '');
+    }
+    const delim = delimiter || sepFromMeta || guessDelimiter(src);
+    const rawRows = parseRfc4180(src, delim);
+    const rows = rawRows.map((r) => r.map((c) => (ankiHtml || HTML_HINT_RE.test(c) ? cleanHtmlCell(c) : String(c ?? '').trim())));
+    const first = rows[0] || [];
+    const groups = new Set(first.map((c) => DELIM_HEADERS.get(headerKey(c))).filter(Boolean));
+    const hasHeader = groups.size >= 2 || (first.length === 1 && DELIM_HEADERS.get(headerKey(first[0])) === 'word');
+    const headers = hasHeader ? [...first] : [];
+    const mapping = guessColumnMapping(rows, hasHeader, colsFromMeta);
+    return { delimiter: delim, hasHeader, ankiHtml, headers, rows, mapping };
+  }
+
+  /** Chuyển các dòng bảng đã tách thành mảng đối tượng từ vựng theo `mapping`. */
+  function mapDelimitedRows(rows, mapping, { skipHeader = false } = {}) {
+    const src = Array.isArray(rows) ? (skipHeader ? rows.slice(1) : rows) : [];
+    const map = Array.isArray(mapping) ? mapping.map((m) => (VALID_MAP_FIELDS.includes(m) ? m : 'ignore')) : [];
+    const out = [];
+    for (const r of src) {
+      if (!Array.isArray(r)) continue;
+      const item = { word: '', meaning: '', ipa: '', pos: '', example: '', note: '', tags: [] };
+      for (let i = 0; i < map.length; i++) {
+        const key = map[i];
+        const val = String(r[i] ?? '').trim();
+        if (!val || key === 'ignore') continue;
+        if (key === 'pos') {
+          const p = posOf(val);
+          if (p && !item.pos) item.pos = p;
+        } else if (key === 'ipa') {
+          if (!item.ipa) item.ipa = /^[/[]/.test(val) ? val : `/${val}/`;
+        } else if (key === 'tags') {
+          const parts = /[,;]/.test(val) ? val.split(/[,;]+/) : val.split(/\s+/);
+          for (const t of parts) {
+            const clean = t.trim();
+            if (clean && !item.tags.includes(clean)) item.tags.push(clean);
+          }
+        } else {
+          item[key] = item[key] ? `${item[key]}; ${val}` : val;
+        }
+      }
+      if (item.word) out.push(item);
+    }
+    return out;
+  }
+
+  /**
+   * Nhập hàng loạt từ đã chuẩn hoá vào `state.vocab`, chống trùng cả trong sổ lẫn trong cùng lô.
+   * - duplicateMode === 'skip' (mặc định): bỏ qua từ đã có, giữ nguyên 100% thẻ & FSRS.
+   * - duplicateMode === 'fill': CHỈ bổ sung ô đang rỗng (meaning, ipa, ipa2, pos, example, collocations, note,
+   *   dict chưa có, và gộp tags mới) — TUYỆT ĐỐI không chạm srs, cards, createdAt, date, contentKey hay ghi đè ô đã có.
+   */
+  function importRows(state, rows, { date = U.todayISO(), sessionId = null, duplicateMode = 'skip', tags = [] } = {}) {
+    const list = Array.isArray(rows) ? rows : [];
+    const mode = duplicateMode === 'fill' ? 'fill' : 'skip';
+    const baseTags = (Array.isArray(tags) ? tags : []).map((t) => String(t || '').trim()).filter(Boolean);
+    const byKey = new Map();
+    for (const v of state.vocab) {
+      const k = U.fold(v.word);
+      if (k && !byKey.has(k)) byKey.set(k, v);
+    }
+    let added = 0, updated = 0, skipped = 0;
+    for (const r of list) {
+      const word = text(r && r.word, 120);
+      const k = U.fold(word);
+      if (!k) { skipped += 1; continue; }
+      const rowTags = [...new Set([...baseTags, ...(Array.isArray(r.tags) ? r.tags : [])].map((t) => String(t || '').trim()).filter(Boolean))];
+      const existing = byKey.get(k);
+      if (!existing) {
+        const card = add(state, { ...r, word, tags: rowTags, date, sessionId });
+        byKey.set(k, card);
+        added += 1;
+        continue;
+      }
+      if (mode === 'skip') { skipped += 1; continue; }
+      let changed = false;
+      if (!text(existing.meaning) && text(r.meaning)) { existing.meaning = text(r.meaning, 500); changed = true; }
+      if (!text(existing.ipa) && text(r.ipa)) {
+        existing.ipa = text(r.ipa, 80);
+        if (IPA_SOURCES.includes(r.ipaSource)) existing.ipaSource = r.ipaSource;
+        changed = true;
+      }
+      if (!text(existing.ipa2) && text(r.ipa2)) {
+        existing.ipa2 = text(r.ipa2, 80);
+        if (IPA_SOURCES.includes(r.ipa2Source)) existing.ipa2Source = r.ipa2Source;
+        changed = true;
+      }
+      if (!text(existing.pos) && POS.includes(r.pos)) { existing.pos = r.pos; changed = true; }
+      if (!text(existing.example) && text(r.example)) { existing.example = text(r.example, 500); changed = true; }
+      if (!text(existing.collocations) && text(r.collocations)) { existing.collocations = text(r.collocations, 500); changed = true; }
+      if (!text(existing.note) && text(r.note)) { existing.note = text(r.note, 500); changed = true; }
+      if (!existing.dict && r.dict) {
+        const d = dictOf({ dict: r.dict });
+        if (d) { existing.dict = d; delete existing.contentDict; changed = true; }
+      }
+      if (rowTags.length) {
+        const prevTags = Array.isArray(existing.tags) ? existing.tags : [];
+        const merged = [...new Set([...prevTags, ...rowTags])];
+        if (merged.length > prevTags.length) { existing.tags = merged; changed = true; }
+      }
+      if (changed) {
+        existing.updatedAt = new Date().toISOString();
+        updated += 1;
+      } else {
+        skipped += 1;
+      }
+    }
+    return { added, updated, skipped, total: list.length };
+  }
+
   function search(list, q) {
     const k = U.fold(q);
     if (!k) return list;
@@ -436,7 +728,7 @@
 
   TA.vocab = {
     ACCENTS, MEDIA_KEYS, DICT_SOURCES,
-    add, update, remove, findDuplicate, parseBulk, search, highlight,
+    add, update, remove, findDuplicate, parseBulk, parseDelimited, mapDelimitedRows, importRows, search, highlight,
     audioOf, hasAudio, imageOf, emojiOf, familyOf, familyFor, dictOf, contentMedia, applyMedia, credits, ipaCredits, setImageFile,
     isMistake, inflections, cloze, extraOk,
   };

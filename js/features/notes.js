@@ -97,6 +97,7 @@
                   <div class="note-item__meta xs muted">
                     <span>${item.wordCount || 0} từ</span>
                     ${item.kind === 'journal' && tgtN ? html`<span>· ${hitN}/${tgtN} từ FSRS</span>` : ''}
+                    ${item.ref && item.ref.label ? html`<span class="note-item__ref truncate">· ${TA.icon('link', { size: 11 })}${item.ref.label}</span>` : ''}
                   </div>
                 </a>`;
               })}</div>` : V.empty({ icon: 'pen', title: all.length ? 'Không thấy ghi chú phù hợp' : 'Chưa có ghi chú hay nhật ký', text: all.length ? 'Thử bỏ bộ lọc hoặc tìm từ khác.' : 'Hãy viết một đoạn nhật ký 5 phút bên cạnh — mỗi bài được tính vào mạch Đầu ra của Nation.' })}
@@ -130,6 +131,12 @@
                   ${!isNew ? html`<button type="button" class="btn btn--sm btn--ghost" data-pin aria-pressed="${!!sel.pinned}">${TA.icon('flag', { size: 15 })}${sel.pinned ? 'Bỏ ghim' : 'Ghim'}</button>` : ''}
                 </div>
               </div>
+
+              ${!isNew && sel && sel.ref && sel.ref.href ? html`
+                <div class="note-source">
+                  <span class="xs muted">Gắn với nguồn:</span>
+                  <a class="chip chip--info note-source__link" href="${U.safeUrl(sel.ref.href)}">${TA.icon('arrow-up-right', { size: 12 })}${sel.ref.label || 'Mở nguồn'}</a>
+                </div>` : ''}
 
               ${kind === 'journal' ? html`
                 <div class="note-prompt">

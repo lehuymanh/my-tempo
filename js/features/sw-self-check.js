@@ -57,7 +57,7 @@
               <ul class="sw-phrase-list">
                 ${g.phrases.map((p) => html`
                   <li class="sw-phrase-item">
-                    <span class="sw-phrase-item__en" lang="en">${p.en}</span>
+                    <span class="sw-phrase-item__en" lang="en" data-sel-ctx>${p.en}</span>
                     <span class="xs muted">${p.vi}</span>
                   </li>`)}
               </ul>
@@ -67,7 +67,7 @@
           ${sampleText ? html`
             <details class="sw-sample-disclosure">
               <summary class="xs muted">${sampleTitle} (chỉ mở sau khi tự nghĩ ý)</summary>
-              <div class="sw-sample-text" lang="en">${sampleText}</div>
+              <div class="sw-sample-text" lang="en" data-sel-ctx>${sampleText}</div>
             </details>` : ''}
         </div>
       </details>`;
@@ -207,7 +207,7 @@
                 <ul class="sw-phrase-list">
                   ${g.phrases.map((p) => html`
                     <li class="sw-phrase-item">
-                      <span class="sw-phrase-item__en" lang="en">${p.en}</span>
+                      <span class="sw-phrase-item__en" lang="en" data-sel-ctx>${p.en}</span>
                       <span class="xs muted">${p.vi}</span>
                     </li>`)}
                 </ul>
@@ -216,7 +216,7 @@
             ${sampleText ? html`
               <div class="sw-guide-sub">
                 <h5 class="sw-rev-subhead">${sampleTitle}</h5>
-                <div class="sw-sample-text" lang="en">${sampleText}</div>
+                <div class="sw-sample-text" lang="en" data-sel-ctx>${sampleText}</div>
               </div>` : ''}
           </div>
         </details>

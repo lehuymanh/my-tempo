@@ -1,6 +1,7 @@
 /**
  * Sổ Ghi chú & Nhật ký Viết tiếng Anh liên kết từ vựng FSRS (Chặng O1b).
  *   TA.notes.add(state, data) / update / remove / get / sorted / search
+ *   TA.notes.cleanRef(raw) / refKey(ref) / findByRef(state, ref) / upsertByRef(state, ref, text, opts)
  *   TA.notes.dailyPrompt(date, offset)
  *   TA.notes.suggestWords(state, { today, limit, exclude })
  *   TA.notes.matchUsedWords(text, words)
@@ -30,6 +31,7 @@
   const MAX_WORDS = 4;
   const WORD_RE = /^[A-Za-z]+(?:['\- ][A-Za-z]+)*$/;
   const EDGE_RE = /^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/gu;
+  const REF_KINDS = new Set(['quiz', 'exam', 'dictation', 'sw-speaking', 'sw-writing', 'mistake']);
   const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   function dailyPrompt(date = U.todayISO(), offset = 0) {
@@ -74,6 +76,61 @@
       if (out.length >= 8) break;
     }
     return out;
+  }
+
+  /** Chuẩn hoá liên kết nguồn cho ghi chú 1 dòng gắn câu; trả null nếu thiếu kind/targetId hoặc kind lạ. */
+  function cleanRef(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const kind = String(raw.kind || '').trim();
+    const targetId = String(raw.targetId || '').trim().slice(0, 120);
+    if (!REF_KINDS.has(kind) || !targetId) return null;
+    const subId = raw.subId != null ? String(raw.subId).trim().slice(0, 80) : '';
+    const label = String(raw.label || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    const hrefRaw = String(raw.href || '').trim();
+    const href = /^#\/[^\s"'<>\\]*$/.test(hrefRaw) ? hrefRaw.slice(0, 240) : '';
+    return { kind, targetId, subId, label, href };
+  }
+
+  /** Khoá nhận diện duy nhất của ref: `${kind}|${targetId}|${subId || ''}`. */
+  function refKey(ref) {
+    const c = cleanRef(ref);
+    return c ? `${c.kind}|${c.targetId}|${c.subId || ''}` : '';
+  }
+
+  /** Tìm ghi chú đang gắn với cùng refKey. */
+  function findByRef(state, ref) {
+    const key = refKey(ref);
+    if (!key) return null;
+    const list = state && Array.isArray(state.notes) ? state.notes : [];
+    return list.find((n) => n && n.ref && refKey(n.ref) === key) || null;
+  }
+
+  /** Lưu hoặc xoá ghi chú 1 dòng gắn với nguồn ref (rỗng thì xoá ghi chú cũ nếu có). */
+  function upsertByRef(state, ref, text, { sessionId = null, tags = [] } = {}) {
+    const clean = cleanRef(ref);
+    if (!clean) return null;
+    const body = String(text == null ? '' : text).trim();
+    const existing = findByRef(state, clean);
+    if (!body) {
+      if (existing) remove(state, existing.id);
+      return null;
+    }
+    if (existing) {
+      const patch = { body, ref: clean };
+      if (clean.label) patch.title = clean.label;
+      if (sessionId) patch.sessionId = sessionId;
+      const mergedTags = cleanTags([...(existing.tags || []), ...cleanTags(tags)]);
+      if (mergedTags.length) patch.tags = mergedTags;
+      return update(state, existing.id, patch);
+    }
+    return add(state, {
+      kind: 'note',
+      title: clean.label,
+      body,
+      tags,
+      sessionId: sessionId || null,
+      ref: clean,
+    });
   }
 
   /** Làm sạch 1–4 từ tiếng Anh vừa bôi đen để tạo thẻ nhanh; chuỗi Việt, số hoặc quá dài trả ''. */
@@ -190,6 +247,8 @@
       createdAt: now,
       updatedAt: now,
     };
+    const ref = cleanRef(data.ref);
+    if (ref) rec.ref = ref;
     if (data.sample) rec.sample = true;
     state.notes.push(rec);
     return rec;
@@ -207,6 +266,11 @@
     if ('targetWords' in patch) rec.targetWords = cleanTargets(patch.targetWords);
     if ('sessionId' in patch) rec.sessionId = patch.sessionId || null;
     if ('pinned' in patch) rec.pinned = !!patch.pinned;
+    if ('ref' in patch) {
+      const ref = cleanRef(patch.ref);
+      if (ref) rec.ref = ref;
+      else delete rec.ref;
+    }
     rec.usedWords = matchUsedWords(rec.body, rec.targetWords || []);
     rec.wordCount = wordCount(rec.body);
     rec.updatedAt = new Date().toISOString();
@@ -235,13 +299,14 @@
     if (!k) return list;
     const terms = k.split(/\s+/).filter(Boolean);
     return list.filter((n) => {
-      const hay = U.fold(`${n.title || ''} ${n.body || ''} ${(n.tags || []).join(' ')} ${n.prompt || ''}`);
+      const hay = U.fold(`${n.title || ''} ${n.body || ''} ${(n.tags || []).join(' ')} ${n.prompt || ''} ${(n.ref && n.ref.label) || ''}`);
       return terms.every((t) => hay.includes(t));
     });
   }
 
   TA.notes = {
     PROMPTS, dailyPrompt, wordCount, cleanTags, cleanSelection, extractSentence,
+    cleanRef, refKey, findByRef, upsertByRef,
     suggestWords, matchUsedWords, add, update, remove, get, sorted, search,
   };
 })(window.TA);

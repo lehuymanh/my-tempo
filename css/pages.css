@@ -930,7 +930,8 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   gap: var(--sp-5);
   align-items: start;
 }
-.notes-list { display: grid; gap: var(--sp-2); }
+.notes-side { min-width: 0; }
+.notes-list { display: grid; gap: var(--sp-2); min-width: 0; }
 .note-item {
   display: grid;
   gap: var(--sp-1);
@@ -940,22 +941,24 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   background: var(--surface);
   color: inherit;
   text-decoration: none;
+  min-width: 0;
   transition: border-color var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out);
 }
 .note-item:hover { border-color: var(--line-strong); background: var(--surface-2); }
 .note-item.is-active { border-color: var(--accent); background: var(--accent-soft); }
-.note-item__top { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.note-item__top { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; min-width: 0; }
 .note-item__title { font-weight: 600; font-size: var(--fs-md); line-height: 1.35; overflow-wrap: anywhere; }
 .note-item__snip {
   font-size: var(--fs-sm);
   color: var(--ink-2);
   line-height: 1.45;
+  overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.note-item__meta { display: flex; align-items: center; gap: var(--sp-2); }
+.note-item__meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
 .note-editor { min-width: 0; }
 .note-prompt {
   padding: var(--sp-3) var(--sp-4);
@@ -1022,6 +1025,248 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
 .review-setup a { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding-inline: 4px; }
 .settings-section a:not(.btn), .table a:not(.btn):not(.link-btn), .credits a:not(.btn), .card p a:not(.btn):not(.card__hint) { padding-block: 6px; }
 @media print {
-  .sel-card-btn { display: none !important; }
+  .sel-card-btn, .quick-note, .ab-loop, .exam-review-replay { display: none !important; }
   .word { content-visibility: visible; }
+}
+
+/* ==========================================================================
+   Chặng P2 — Mistake Drill, Ghi chú 1 dòng, Audio Loop A–B, CSV/Anki & 4800 TOEIC
+   (tuân chuẩn emilkowalski/skills: chỉ dùng token, ease-out <= 300 ms,
+   @media (hover: hover), phản hồi nhấn scale(0.97), 375 px không tràn ngang)
+   ========================================================================== */
+
+/* P2.1 Mistake Drill */
+.drill-card { display: grid; gap: var(--sp-4); }
+.drill-reveal {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.drill-old-why {
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border-left: 3px solid var(--line-strong);
+  color: var(--ink-2);
+}
+.drill-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--r-pill);
+  font-weight: 600;
+}
+.drill-streak--ok { background: var(--good-soft); color: var(--good); }
+.drill-streak--info { background: var(--info-soft); color: var(--info); }
+.drill-streak--bad { background: var(--danger-soft); color: var(--danger); }
+.drill-summary { display: grid; gap: var(--sp-4); }
+
+/* P2.2 Ghi chú 1 dòng gắn câu & nguồn trên trang Ghi chú */
+.quick-note {
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-2);
+  border-top: 1px dashed var(--line);
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.quick-note__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.quick-note__icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-3);
+  flex: 0 0 auto;
+}
+.quick-note__input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.quick-note__save {
+  flex: 0 0 auto;
+  transition: transform var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+.quick-note__save:active:not(:disabled) { transform: scale(0.97); }
+.quick-note__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--accent-text);
+  min-height: 24px;
+}
+.quick-note__status[hidden] { display: none !important; }
+.quick-note__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding-inline: 2px;
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.note-item__ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  min-width: 0;
+}
+.note-source {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.note-source__link {
+  min-height: 28px;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.note-source__link svg { flex: none; }
+
+/* P2.3 Nhập CSV/TSV/Anki có xem trước cột & 10 bộ từ 4800 Visual TOEIC */
+.csv-preview {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  overflow-x: auto;
+  max-width: 100%;
+}
+.csv-preview__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-xs);
+}
+.csv-preview__table th,
+.csv-preview__table td {
+  padding: var(--sp-2);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  max-width: 180px;
+  overflow-wrap: anywhere;
+}
+.csv-preview__table tr:last-child td { border-bottom: 0; }
+.csv-preview__col { min-width: 112px; }
+.csv-preview__select { width: 100%; min-height: 32px; font-size: var(--fs-xs); }
+.csv-dups { display: grid; gap: var(--sp-2); }
+
+.packs-list { display: grid; gap: var(--sp-3); }
+.pack-card {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  min-width: 0;
+  transition: border-color var(--dur-1) var(--ease-out);
+}
+.pack-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+.pack-card__meta { flex: 1 1 220px; min-width: 0; display: grid; gap: 3px; }
+.pack-card__title { font-size: var(--fs-md); font-weight: 600; margin: 0; color: var(--ink); }
+.pack-card__actions { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.pack-card__details summary {
+  cursor: pointer;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.pack-card__words {
+  margin-top: var(--sp-2);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--sp-1) var(--sp-3);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--line);
+}
+.pack-card__word {
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+/* P2.4 Thanh tốc độ & lặp đoạn Audio Loop A–B */
+.ab-loop {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  margin: var(--sp-2) 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.ab-loop--compact { padding: var(--sp-1) var(--sp-2); margin: var(--sp-1) 0; }
+.ab-loop.is-looping { border-color: var(--accent); background: var(--accent-soft); }
+.ab-loop__speeds,
+.ab-loop__marks {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+.ab-loop__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: 600 var(--fs-xs)/1 var(--font-sans);
+  cursor: pointer;
+  transition: transform var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.ab-loop__btn:active:not(:disabled) { transform: scale(0.97); }
+.ab-loop__btn:disabled { opacity: 0.48; cursor: not-allowed; }
+.ab-loop__btn[aria-pressed="true"],
+.ab-loop__toggle.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.ab-loop__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ab-loop__clear[hidden] { display: none !important; }
+.ab-loop__range { white-space: nowrap; }
+.exam-review-replay[hidden] { display: none !important; }
+.exam-review-replay__bar audio { flex: 1 1 220px; min-width: 0; max-width: 100%; }
+
+@media (hover: hover) and (pointer: fine) {
+  .ab-loop__btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-text); }
+  .pack-card:hover { border-color: var(--line-strong); }
+}
+
+@media (max-width: 480px) {
+  .quick-note__row { flex-wrap: wrap; }
+  .quick-note__input { flex: 1 1 180px; }
+  .pack-card__words { grid-template-columns: minmax(0, 1fr); }
 }

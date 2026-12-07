@@ -90,7 +90,7 @@
   // Bài YouTube: bộ điều khiển trình phát nhúng (yt, js/features/dictation-youtube.js) thay cho phần tử; cùng các hàm play, playAll,
   // halt, attach, dispose; media() cho thời gian hiện tại (màn Đánh dấu câu, lùi 2 giây) của cả hai loại.
   const player = {
-    el: null, key: '', seq: 0, timer: 0, vfc: 0, onTU: null, playing: false, listeners: new Set(),
+    el: null, key: '', seq: 0, timer: 0, vfc: 0, onTU: null, playing: false, loopActive: false, listeners: new Set(),
     ready: null, blobUrl: '', track: null, trackUrl: '', yt: null,
     ensure(rec) {
       if (rec && isYoutube(rec)) return this.ensureYoutube(rec);
@@ -206,14 +206,16 @@
       try { el.currentTime = Math.max(0, from); } catch { /* chưa có siêu dữ liệu: phát từ đầu */ }
       try { await el.play(); } catch { return false; }
       if (my !== this.seq) return true;
+      el.playbackRate = rate;
       this.playing = true;
       this.emit('play');
       const stop = () => { if (my === this.seq) this.halt(); };
-      const reached = () => el.currentTime >= stopAt - 0.005;
+      const reached = () => !this.loopActive && el.currentTime >= stopAt - 0.005;
       this.onTU = () => { if (reached()) stop(); };
       el.addEventListener('timeupdate', this.onTU);
       const guard = () => {
         if (my !== this.seq) return;
+        if (this.loopActive) { this.timer = setTimeout(guard, 200); return; }
         if (el.paused || el.ended) { stop(); return; }
         const remain = (stopAt - el.currentTime) / (el.playbackRate || 1);
         if (remain <= 0.01) { stop(); return; }
@@ -221,7 +223,7 @@
       };
       guard();
       if (typeof el.requestVideoFrameCallback === 'function' && el.tagName === 'VIDEO') {
-        const tick = (now, meta) => { if (my !== this.seq) return; if (meta && meta.mediaTime >= stopAt) { stop(); return; } this.vfc = el.requestVideoFrameCallback(tick); };
+        const tick = (now, meta) => { if (my !== this.seq) return; if (!this.loopActive && meta && meta.mediaTime >= stopAt) { stop(); return; } this.vfc = el.requestVideoFrameCallback(tick); };
         this.vfc = el.requestVideoFrameCallback(tick);
       }
       return true;
@@ -381,7 +383,7 @@
       ? html`<span class="dw__typed" lang="en"><span class="sr-only">, bạn gõ </span>${m.typed.join(' ')}</span>` : ''}${STATUS_SR[m.status] && m.status !== 'ok' ? html`<span class="sr-only"> (${STATUS_SR[m.status]})</span>` : ''}</span>${extra(k)}`)}`;
   }
 
-  function resultView(rec, seg) {
+  function resultView(rec, seg, state) {
     const res = run.result;
     const sc = res.score;
     const ok = !run.revealed && sc.ratio >= E.PARAMS.PASS;
@@ -389,12 +391,23 @@
     const last = run.pos + 1 >= run.queue.length;
     return html`<div class="feedback dict-result ${ok ? 'feedback--ok' : 'feedback--bad'}">
       <div class="feedback__title">${ok ? TA.icon('check') : TA.icon(run.revealed ? 'eye' : 'x')}${run.revealed ? 'Đã hiện đáp án: câu này quay lại sau vài câu' : `${pct(sc.ratio)}% từ đúng`}${!run.revealed && sc.typo ? ` · ${sc.typo} lỗi chính tả` : ''}${!run.revealed && sc.extra ? ` · ${sc.extra} từ thừa` : ''}</div>
-      <p class="dict-answer" lang="en">${seg.speaker ? html`<span class="dict-speaker">${seg.speaker}</span> ` : ''}${wordsView(res)}</p>
+      <p class="dict-answer" lang="en" data-sel-ctx>${seg.speaker ? html`<span class="dict-speaker">${seg.speaker}</span> ` : ''}${wordsView(res)}</p>
       ${run.mode !== 'full' ? html`<p class="xs muted">${run.mode === 'first' ? 'Chế độ chữ cái đầu: chấm chữ cái đầu của từng từ.' : 'Điền khuyết: chỉ chấm các từ bị che.'}</p>` : ''}
       <p class="dict-legend xs muted" aria-hidden="true"><span class="dw dw--ok">đúng</span> <span class="dw dw--wrong">sai</span> <span class="dw dw--missing">thiếu</span> <span class="dw dw--extra"><s>thừa</s></span> <span class="dw dw--typo">lỗi chính tả</span></p>
       ${seg.note ? html`<p class="small dict-note">${TA.icon('bulb')}${seg.note}</p>` : ''}
-      ${seg.edited ? html`<p class="xs muted">Lời thoại bạn đã sửa. Bản gốc: <span lang="en">${seg.original}</span></p>` : ''}
+      ${seg.edited ? html`<p class="xs muted">Lời thoại bạn đã sửa. Bản gốc: <span lang="en" data-sel-ctx>${seg.original}</span></p>` : ''}
       ${wrongWords.length ? html`<div class="row-wrap dict-add" style="margin-top:10px"><span class="xs muted">Thêm vào sổ từ:</span>${wrongWords.slice(0, 6).map((w) => html`<button type="button" class="chip chip--outline dict-add__btn" data-add-word="${w}" lang="en" title="Thêm “${w}” vào sổ từ vựng (câu này làm ví dụ)">${TA.icon('plus')}${w}</button>`)}</div>` : ''}
+      ${TA.quickNote ? TA.quickNote.render(state, {
+        ref: {
+          kind: 'dictation',
+          targetId: rec.id,
+          subId: String(seg.i),
+          label: `${rec.title} · Câu ${seg.i + 1}`,
+          href: `#/dictation/${rec.id}?i=${seg.i}`,
+        },
+        sessionId: rec.sessionId || null,
+        tags: ['dictation'],
+      }) : ''}
       <div class="row-wrap" style="margin-top:14px;justify-content:flex-end">
         ${isFileVideo(rec) && playable(rec) ? html`<button type="button" class="btn btn--ghost" data-action="replay-sub">${TA.icon('message')}Nghe lại, hiện phụ đề</button>` : ''}
         <button type="button" class="btn btn--primary" data-action="next">${last ? 'Xem kết quả' : 'Câu tiếp'} <kbd style="margin-left:6px">Enter</kbd></button>
@@ -575,7 +588,7 @@
         <section class="card dict-card">
           <div class="dict-head row-wrap">
             ${seg.speaker ? html`<span class="dict-speaker" title="Người nói">${seg.speaker}</span>` : ''}
-            <span class="xs muted">${run.mode === 'first' ? 'Chữ cái đầu' : run.mode === 'cloze' ? `Điền khuyết ${pct(run.ratio)}%` : 'Gõ hết'} · ${fmtSpeed(run.speed)}</span>
+            <span class="xs muted">${run.mode === 'first' ? 'Chữ cái đầu' : run.mode === 'cloze' ? `Điền khuyết ${pct(run.ratio)}%` : 'Gõ hết'} · <span data-dict-speed>${fmtSpeed(run.speed)}</span></span>
             ${seg.retimed ? html`<span class="chip chip--outline xs">mốc bạn sửa</span>` : ''}
           </div>
           ${isYoutube(rec) ? youtubeBox(ctx.state) : html`<div class="dict-player${isVideo(rec) && st.showVideo ? ' is-visible' : ''}" data-player>
@@ -587,12 +600,13 @@
             ${isTts(rec) ? '' : html`<button type="button" class="btn btn--ghost" data-action="back">${TA.icon('undo')}Lùi 2 giây <kbd>Ctrl ←</kbd></button>`}
             ${isFileVideo(rec) ? html`<button type="button" class="btn btn--ghost" data-action="toggle-video" aria-pressed="${!!st.showVideo}">${TA.icon(st.showVideo ? 'eye-off' : 'eye')}${st.showVideo ? 'Ẩn hình' : 'Hiện hình'}</button>` : ''}
           </div>
+          ${hasFile(rec) && !isYoutube(rec) && TA.audioLoop ? TA.audioLoop.render({ id: 'dict-ab', speed: run.speed ?? st.speed, compact: true }) : ''}
           ${timedMedia(rec) ? nudgePanel(rec, seg) : ''}
           ${mask ? html`<p class="dict-mask" lang="en" aria-label="Câu có từ bị che">${mask.display}</p>` : ''}
           ${hint && !run.checked ? html`<div class="dict-hint" data-hint aria-live="polite"><span class="xs muted">Gợi ý ${hint.level}/4 · ${hint.words} từ${hint.slow ? ' · vừa phát chậm 0,6×' : ''}</span><p lang="en">${hint.mask}</p></div>` : ''}
           <label class="sr-only" for="dict-input">${placeholder}</label>
           <textarea id="dict-input" class="input dict-input" data-typed data-autosize rows="2" lang="en" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="${placeholder}"${run.checked ? raw(' readonly') : ''} data-autofocus>${run.typed}</textarea>
-          ${run.checked ? resultView(rec, seg) : html`
+          ${run.checked ? resultView(rec, seg, ctx.state) : html`
             <div class="row-wrap dict-actions">
               <button type="button" class="btn btn--primary" data-action="check">Kiểm tra <kbd style="margin-left:6px">Enter</kbd></button>
               ${run.hints ? html`<button type="button" class="btn" data-action="hint">${TA.icon('bulb')}Gợi ý <kbd>F1</kbd></button>` : ''}
@@ -1100,6 +1114,35 @@
       // Bỏ cả `on`: lượt ôn mở từ "Ôn ngay" (?on=1) tự bắt đầu lại khi không có lượt nào, nên giữ `on` thì thoát rồi vào lại lượt cũ
       else { run = null; ctx.setQuery({ i: null, on: null }); }
     });
+
+    if (TA.quickNote) TA.quickNote.bind(root, ctx);
+    if (hasFile(rec) && !isYoutube(rec) && TA.audioLoop) {
+      const barEl = root.querySelector('[data-ab-loop]');
+      if (barEl) {
+        const destroyLoop = TA.audioLoop.attach(barEl, () => player.el, {
+          bounds: () => {
+            const effSeg = seg();
+            if (!effSeg) return null;
+            const start = Math.max(0, effSeg.start);
+            return { start, end: effSeg.end > start ? effSeg.end : undefined };
+          },
+          speed: run.speed ?? settingsOf(ctx.state).speed,
+          onRateChange: (r) => {
+            if (!run || run.id !== rec.id) return;
+            run.speed = r;
+            const sp = root.querySelector('[data-dict-speed]');
+            if (sp) sp.textContent = fmtSpeed(r);
+          },
+          onLoopChange: (loopSt) => {
+            player.loopActive = !!(loopSt && loopSt.active);
+          },
+        });
+        ctx.cleanup(() => {
+          player.loopActive = false;
+          destroyLoop();
+        });
+      }
+    }
 
     // Đồng hồ
     const timer = root.querySelector('[data-timer]');

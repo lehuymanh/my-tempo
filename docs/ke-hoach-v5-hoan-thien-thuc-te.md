@@ -59,9 +59,9 @@ Từ đối chiếu trên và thói quen học thực tế của người tự h
   - Nút "Luyện lại câu chưa tốt" / "Luyện lại câu này" giữ nguyên ngữ cảnh đề trên màn xem lại.
 - **Kết quả kiểm chứng:** `sw-p1b.test.mjs` `5/5`, `test_self_check.py` + `test_migrations.py` `13/13`, `npm run check -- --engine` `785/799` JS + `426` Python đạt (`0` trượt), duyệt Chromium thật, CI `windows-latest` xanh, đã merge về `main`.
 
-### Chặng P2 — Nâng cấp vòng lặp tự học hằng ngày (Listening · Reading · Từ vựng) — 📋 Kế hoạch chi tiết (chờ người học duyệt)
+### Chặng P2 — Nâng cấp vòng lặp tự học hằng ngày (Listening · Reading · Từ vựng) — ✅ Hoàn thành (nhánh `feat/p2-daily-learning-loop`)
 
-Tập trung tháo 4 nút thắt của vòng tự học Listening · Reading · Từ vựng mà **không đổi `SCHEMA` (`version: 4`)**, **không phá `content-sync`**, **không phá parity `parseVocabLines` giữa app & CLI**, chạy trọn vẹn ở cả `Nhip.cmd` (SQLite) lẫn nhấp đúp `index.html` (`file://`), và áp dụng chuẩn hoàn thiện giao diện `emilkowalski/skills` (tập con Web/CSS/UX):
+Đã hoàn thiện đủ 4 hạng mục tháo ma sát vòng tự học Listening · Reading · Từ vựng mà **không đổi `SCHEMA` (`version: 4`)**, **không phá `content-sync`**, **không phá parity `parseVocabLines` giữa app & CLI**, chạy trọn vẹn ở cả `Nhip.cmd` (SQLite) lẫn nhấp đúp `index.html` (`file://`), và đạt chuẩn hoàn thiện giao diện `emilkowalski/skills` (tập con Web/CSS/UX):
 
 1. **P2.1 — Mistake Drill (Ôn xoáy lỗi sai ngay trên `#/mistakes`):**
    - **Bộ lọc bổ sung:** giữ các bộ lọc sẵn có (`Chưa sửa / Tất cả / Đã sửa`, `Loại lỗi`, `Part`, `Chỉ lỗi rất chắc mà sai`) và thêm lọc **"Chưa ôn lại"** (`!m.drillCount`).
@@ -86,9 +86,9 @@ Tập trung tháo 4 nút thắt của vòng tự học Listening · Reading · T
      - Tải tệp `.csv` / `.tsv` / `.txt` (Anki export có dòng `#separator:`, `#html:`, `#columns:` và thẻ HTML cơ bản) hoặc dán trực tiếp; hỗ trợ RFC-4180 (ngoặc kép chứa dấu phẩy/xuống dòng).
      - **Màn xem trước cột trước khi lưu:** tự đoán dấu phân cách (`,`, `\t`, `;`) và ánh xạ từng cột (`Từ`, `Nghĩa`, `Phiên âm`, `Loại từ`, `Ví dụ`, `Ghi chú`, `Bỏ qua`) để người học kiểm tra/đổi tay trên 5 dòng đầu.
      - **Bảo vệ tiến độ FSRS:** mặc định bỏ qua từ đã có (`TA.vocab.findDuplicate`); tuỳ chọn "Bổ sung ô còn trống cho từ đã có" chỉ điền `ipa`/`pos`/`example`/`note` đang rỗng và **tuyệt đối không reset `srs` / `cards`**.
-   - **Bộ từ khởi động TOEIC offline (0 gọi mạng):**
-     - Cung cấp 3 gói khởi động theo nhóm thực chiến TOEIC (~40–50 từ/gói, tổng ~135 từ: *Văn phòng & Nhân sự*, *Tài chính & Hợp đồng*, *Vận hành, Di chuyển & Khách hàng*) kèm sẵn nghĩa tiếng Việt chuẩn, từ loại và ví dụ TOEIC ngắn (`js/domain/vocab-packs.js`).
-     - Khi người học bấm nhập một gói, ứng dụng nạp lười `data/tu-dien-loi.js` (`TA.dict.ensureCore()`, chạy cả trên `file://`) để tự làm giàu thêm IPA Mỹ/Anh (`pr.us`/`pr.uk`) và khối `dict` offline (`TA.dict.fromCore`: nghĩa OEWN, dạng biến đổi, họ từ, đồng nghĩa, mức CEFR) — **0 yêu cầu mạng nền** và không ghi đè thẻ người học đang có.
+   - **Bộ từ khởi động TOEIC offline (0 gọi mạng, chia đúng 10 Stage theo `4800 Visual TOEIC Words`):**
+     - Cung cấp đủ **10 Stage (`vt-s01`..`vt-s10`, 40 từ trọng tâm/Stage từ 10 trang `확인테스트` của sách, tổng 400 từ)** kèm nghĩa tiếng Việt chuẩn TOEIC và từ loại trong `js/domain/vocab-packs.js`.
+     - Khi người học bấm nhập từng Stage, ứng dụng nạp lười `data/tu-dien-loi.js` (`TA.dict.ensureCore()`, chạy cả trên `file://`) để tự làm giàu offline IPA Mỹ/Anh (`pr.us`/`pr.uk`), khối `dict` (nghĩa OEWN, dạng biến đổi, họ từ, đồng nghĩa, mức CEFR) và ví dụ ngắn (`285/400` từ khớp trực tiếp lõi offline) — **0 yêu cầu mạng nền** và không ghi đè thẻ người học đang có.
 4. **P2.4 — Audio Loop A–B (`0.75× / 1× / 1.15×`) khi ôn nghe & chép chính tả:**
    - Dựng điều khiển dùng chung gọn (`js/features/shared/audio-loop.js`, `TA.audioLoop`) gắn vào trình phát `<audio>`/`<video>`:
      - Chọn tốc độ nhanh **`0,75× · 1× · 1,15×`** (giữ nguyên độ cao giọng `preservesPitch = true`),

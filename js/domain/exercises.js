@@ -144,7 +144,7 @@
       const explain = plain(q.explain);
       if (existing && ('explain' in existing || !existing.why)) key.explain = explain;
       if (!a.correct) {
-        const data = { chosen: optLabel(q, a.chosen), confident: !!a.confident, fixed: false, ...key };
+        const data = { chosen: optLabel(q, a.chosen), confident: !!a.confident, fixed: false, drillStreak: 0, ...key };
         if (existing) {
           Object.assign(existing, data);
           delete existing.voided;
@@ -155,6 +155,7 @@
             ...newMistake({ q: mistakeLabel(e, q), errorType, why: '', ...data }),
             qid,
             explain,
+            drillStreak: 0,
           });
         }
       } else if (existing) {
@@ -225,6 +226,60 @@
       }
     }
     return U.sortBy(out, (m) => m.exercise.date, -1);
+  }
+
+  /** Lỗi còn đủ điều kiện đưa vào lượt ôn xoáy: chưa sửa và chưa bị huỷ vì đáp án đổi. */
+  const mistakeDrillEligible = (m) => !!m && !m.fixed && !m.voided;
+
+  /**
+   * Hàng đợi ôn xoáy lỗi sai (Mistake Drill): lọc lỗi chưa sửa theo bộ lọc hiện tại,
+   * xếp ưu tiên: (0) rất chắc mà sai chưa ôn hôm nay → (1) chưa đúng ngày nào →
+   * (2) đã đúng 1 ngày trước hôm nay (sẵn sàng chốt 2/2) → (3) còn lại, rồi ngày bài mới nhất trước.
+   */
+  function mistakeDrillQueue(state, { type = '', scope = '', confident = false, undrilled = false, limit = 10, today = U.todayISO() } = {}) {
+    const sc = scope ? String(scope) : '';
+    let list = allMistakes(state).filter(mistakeDrillEligible);
+    if (type) list = list.filter((m) => m.errorType === type);
+    if (sc) list = list.filter((m) => m.scope === sc || String(m.exercise.scope) === sc);
+    if (confident) list = list.filter((m) => !!m.confident);
+    if (undrilled) list = list.filter((m) => !(Number(m.drillCount) > 0));
+    const rank = (m) => {
+      const streak = Number(m.drillStreak) || 0;
+      if (m.confident && m.drillLastAt !== today) return 0;
+      if (!(streak > 0)) return 1;
+      if (streak === 1 && m.drillLastAt && m.drillLastAt < today) return 2;
+      return 3;
+    };
+    list = [...list].sort((a, b) => rank(a) - rank(b) || (b.exercise.date || '').localeCompare(a.exercise.date || ''));
+    if (limit != null) list = list.slice(0, Math.max(0, Number(limit) || 0));
+    return list.map((m) => ({ ...m, question: m.qid ? (qById(m.exercise, m.qid) || null) : null }));
+  }
+
+  /**
+   * Ghi nhận một lần ôn xoáy cho lỗi `mId` của bài `exId` (gọi trong TA.store.update).
+   * Trả lời đúng ở 2 ngày khác nhau (`drillStreak >= 2`) tự đánh dấu `fixed = true`.
+   * Làm đúng lặp lại trong cùng ngày chỉ tăng `drillCount`, không cộng đúp thành 2 ngày.
+   */
+  function recordMistakeDrill(state, exId, mId, { correct, today = U.todayISO() } = {}) {
+    const ex = get(state, exId);
+    const m = ex && (ex.mistakes || []).find((x) => x.id === mId);
+    if (!m) return null;
+    m.drillCount = (Number(m.drillCount) || 0) + 1;
+    const prevStreak = Number(m.drillStreak) || 0;
+    if (correct === true) {
+      if (m.drillLastAt === today && prevStreak >= 1) {
+        m.drillStreak = prevStreak;
+        return { m, sameDay: true, mastered: !!m.fixed, streak: m.drillStreak };
+      }
+      m.drillStreak = prevStreak + 1;
+      m.drillLastAt = today;
+      if (m.drillStreak >= 2) m.fixed = true;
+      return { m, sameDay: false, mastered: !!m.fixed, streak: m.drillStreak };
+    }
+    m.drillStreak = 0;
+    m.drillLastAt = today;
+    m.fixed = false;
+    return { m, sameDay: false, mastered: false, streak: 0 };
   }
 
   /**
@@ -316,6 +371,7 @@
 
   TA.exercises = {
     add, update, remove, get, doneDay, accuracy, mockTotal, newMistake, allMistakes, mistakeCount, mistakeToCard, refreshCard,
+    mistakeDrillEligible, mistakeDrillQueue, recordMistakeDrill,
     qById, keyIdx, gradeOf, latestRun, staleCount, partStats, calibration, mocks, pending,
     optLabel, mistakeLabel, applyMistakes, voidMistakes, scoreOf, regrade,
   };
