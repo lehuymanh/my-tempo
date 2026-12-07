@@ -31,7 +31,7 @@ const FILES = [
   'js/core/events.js', 'js/core/storage.js', 'js/core/store.js', 'js/core/remote.js', 'js/core/registry.js', 'js/core/router.js', 'js/core/motion.js', 'js/core/sw.js',
   'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js',
   'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/notes.js', 'js/domain/stats.js', 'js/domain/backup.js', 'js/domain/content-sync.js',
-  'js/domain/seed.js', 'js/domain/exam.js', 'js/domain/dictation-engine.js', 'js/domain/dict.js', 'js/domain/subtitles.js', 'js/domain/sw.js',
+  'js/domain/seed.js', 'js/domain/exam.js', 'js/domain/dictation-engine.js', 'js/domain/dict.js', 'js/domain/subtitles.js', 'js/domain/sw.js', 'js/domain/sw-guide.js',
 ];
 
 const RUN = new WeakMap(); // TA → hàm chạy thêm mã trong cùng ngữ cảnh vm

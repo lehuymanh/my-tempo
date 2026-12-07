@@ -335,6 +335,105 @@ class WritingStore:
             conn.close()
         return {"saved": True, **score}
 
+    def self_checks(self, session_id: str) -> dict[int, dict[str, Any]]:
+        conn = self._connect()
+        try:
+            exists = conn.execute(
+                "SELECT 1 FROM writing_sessions WHERE id = ?", (session_id,)
+            ).fetchone()
+            if exists is None:
+                raise SessionNotFound(session_id)
+            rows = conn.execute(
+                "SELECT q, checks_json, self_score, note, needs_retry, updated_at "
+                "FROM writing_self_checks WHERE session_id = ? ORDER BY q",
+                (session_id,),
+            ).fetchall()
+        finally:
+            conn.close()
+        return {
+            int(r["q"]): {
+                "q": int(r["q"]),
+                "checks": json.loads(r["checks_json"]),
+                "self_score": r["self_score"],
+                "note": r["note"],
+                "needs_retry": bool(r["needs_retry"]),
+                "updated_at": r["updated_at"],
+            }
+            for r in rows
+        }
+
+    def save_self_check(
+        self,
+        session_id: str,
+        q: int,
+        checks: list[str],
+        self_score: int | None,
+        note: str,
+        needs_retry: bool,
+    ) -> dict[str, Any]:
+        if q not in SPEC:
+            raise SessionError(f"câu {q} không tồn tại")
+        max_score = SPEC[q].max_score
+        if self_score is not None and not (0 <= self_score <= max_score):
+            raise SessionError(f"điểm tự rà câu {q} phải trong khoảng 0..{max_score}")
+        clean_checks = list(dict.fromkeys(str(c).strip() for c in checks if str(c).strip()))[:20]
+        clean_note = str(note or "").strip()[:2000]
+        now = _now()
+        conn = self._connect()
+        try:
+            ans = conn.execute(
+                "SELECT 1 FROM writing_answers WHERE session_id = ? AND q = ?",
+                (session_id, q),
+            ).fetchone()
+            if ans is None:
+                exists = conn.execute(
+                    "SELECT 1 FROM writing_sessions WHERE id = ?", (session_id,)
+                ).fetchone()
+                if exists is None:
+                    raise SessionNotFound(session_id)
+                raise SessionError(f"câu {q} không có trong bài này")
+            with conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO writing_self_checks "
+                    "(session_id, q, checks_json, self_score, note, needs_retry, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        session_id,
+                        q,
+                        json.dumps(clean_checks, ensure_ascii=False),
+                        self_score,
+                        clean_note,
+                        int(bool(needs_retry)),
+                        now,
+                    ),
+                )
+        finally:
+            conn.close()
+        return {
+            "q": q,
+            "checks": clean_checks,
+            "self_score": self_score,
+            "note": clean_note,
+            "needs_retry": bool(needs_retry),
+            "updated_at": now,
+        }
+
+    def delete_self_check(self, session_id: str, q: int) -> None:
+        conn = self._connect()
+        try:
+            exists = conn.execute(
+                "SELECT 1 FROM writing_sessions WHERE id = ?", (session_id,)
+            ).fetchone()
+            if exists is None:
+                raise SessionNotFound(session_id)
+            with conn:
+                conn.execute(
+                    "DELETE FROM writing_self_checks WHERE session_id = ? AND q = ?",
+                    (session_id, q),
+                )
+        finally:
+            conn.close()
+
     def media_path(self, session_id: str, name: str) -> Path:
         folder = self._dir(session_id) / "media"
         path = folder / name

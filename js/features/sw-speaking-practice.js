@@ -219,6 +219,7 @@
       const speed = Math.max(1, Number(ctx.query && ctx.query.speed) || 1);
       const directionsOff = ctx.query && ctx.query.directions === '0';
       const noRedo = ctx.query && ctx.query.noredo === '1';
+      const selfParam = ctx.query && ctx.query.self === '1';
       const $ = (sel) => root.querySelector(sel);
 
       let alive = true;
@@ -232,6 +233,7 @@
       let overlayClock = true;
       let selectedQs = new Set();
       let withDirections = !directionsOff;
+      let selfStudy = selfParam;
       let micReady = false;
       let micErrorMsg = '';
       const cleanups = [];
@@ -683,11 +685,17 @@
 
             ${renderQuestionPicker(items, selectedQs, openPicker)}
 
-            ${!isVideo ? html`
+            <div class="stack-sm">
               <label class="check small">
-                <input type="checkbox" data-sw-sp-directions ${withDirections ? 'checked' : ''}>
-                Hiển thị màn hướng dẫn (Directions) trước mỗi dạng câu
-              </label>` : ''}
+                <input type="checkbox" data-sw-sp-self ${selfStudy ? 'checked' : ''}>
+                Chế độ tự luyện (không cần AI): hiện khung trả lời &amp; cụm từ ăn điểm theo từng câu
+              </label>
+              ${!isVideo ? html`
+                <label class="check small">
+                  <input type="checkbox" data-sw-sp-directions ${withDirections ? 'checked' : ''}>
+                  Hiển thị màn hướng dẫn (Directions) trước mỗi dạng câu
+                </label>` : ''}
+            </div>
 
             <div class="row-wrap sw-start-actions">
               <button type="button" class="btn btn--primary" data-sw-sp-begin ${canStart ? '' : 'disabled'}>
@@ -755,17 +763,22 @@
           if (clockBox) clockBox.hidden = true;
           stageEl.hidden = false;
 
+          const guideHtml = selfStudy && TA.swSelfCheck
+            ? TA.swSelfCheck.renderPracticeGuide(item, { open: true }) : '';
+
           if (item.task === 'read_aloud') {
             stageEl.innerHTML = String(html`
               <section class="card card--roomy sw-prompt-card">
                 <p class="xs muted">Read the text aloud</p>
                 <div class="sw-passage" lang="en">${item.reference_text || ''}</div>
+                ${guideHtml}
               </section>`);
           } else if (item.task === 'describe_picture') {
             stageEl.innerHTML = String(html`
               <section class="card card--roomy sw-prompt-card sw-prompt-card--center">
                 <p class="xs muted">Describe the picture</p>
                 <img class="sw-sp-picture" src="${mediaUrl(examId, item.image)}" alt="Tranh câu ${q}">
+                ${guideHtml}
               </section>`);
           } else if (item.task === 'respond_questions') {
             const context = item.context || (byQ[5] && byQ[5].context) || '';
@@ -773,6 +786,7 @@
               <section class="card card--roomy sw-prompt-card">
                 ${context ? html`<p class="sw-context" lang="en">${context}</p>` : ''}
                 <p class="sw-question" lang="en" data-sw-sp-qtext>${q === firstOfTask.respond_questions && context && !item.intro_media && !skipReading ? '' : (item.question_text || '')}</p>
+                ${guideHtml}
               </section>`);
             if (q === firstOfTask.respond_questions && context && !item.intro_media && !skipReading) {
               setPhase('Nghe tình huống', 'prompt');
@@ -786,6 +800,7 @@
                 <p class="xs muted">Respond using the information provided</p>
                 <div class="sw-sp-doc">${renderDocumentHtml(examId, [byQ[8], byQ[9], byQ[10]])}</div>
                 ${item.question_text ? html`<p class="xs muted sw-sp-q-hint">Nghe câu hỏi (câu ${q}${q === repeatedQ ? ', nghe 2 lần' : ''}).</p>` : ''}
+                ${guideHtml}
               </section>`);
             if (q === firstOfTask.respond_info && !skipReading) {
               setPhase('Đọc tài liệu', 'prep');
@@ -796,6 +811,7 @@
               <section class="card card--roomy sw-prompt-card">
                 <p class="xs muted">Express an opinion</p>
                 <p class="sw-question" lang="en">${item.question_text || ''}</p>
+                ${guideHtml}
               </section>`);
           }
 
@@ -936,7 +952,14 @@
               setPhase('Xem đề', 'prompt');
               setVideoClockVisible(false);
               if (videoWrap) videoWrap.hidden = false;
-              if (stageEl) stageEl.hidden = true;
+              if (stageEl) {
+                if (selfStudy && TA.swSelfCheck) {
+                  stageEl.hidden = false;
+                  stageEl.innerHTML = String(TA.swSelfCheck.renderPracticeGuide(item, { timingItem: item, open: false }));
+                } else {
+                  stageEl.hidden = true;
+                }
+              }
 
               if (readFirst && item.play && item.play.length) {
                 await seekVideo(item.play[0][0]);
@@ -1112,6 +1135,10 @@
       ctx.on('click', '[data-sw-sp-begin]', () => startExam());
       ctx.on('click', '[data-sw-sp-redo-current]', () => {
         if (activeAbort) activeAbort.abort();
+      });
+
+      ctx.on('change', '[data-sw-sp-self]', (e, input) => {
+        selfStudy = Boolean(input.checked);
       });
 
       ctx.on('change', '[data-sw-sp-directions]', (e, input) => {

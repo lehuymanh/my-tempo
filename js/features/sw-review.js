@@ -60,6 +60,7 @@
         </div>
         <div class="row-wrap">
           <a class="btn btn--ghost btn--sm" href="#/sw?tab=attempts">${TA.icon('chevron-left')}Bài đã làm</a>
+          <a class="btn btn--primary btn--sm" href="#/sw" data-sw-retry-weak hidden>${TA.icon('repeat')}Luyện lại câu chưa tốt</a>
           <a class="btn btn--sm" href="#/sw" data-sw-rev-retake hidden>${TA.icon('play')}Làm lại đề này</a>
           <button type="button" class="btn btn--ghost btn--sm" data-sw-rev-reanalyze-all hidden>${TA.icon('repeat')}Phân tích lại</button>
           <button type="button" class="btn btn--sm" data-sw-rev-toggle-all>Mở tất cả</button>
@@ -275,6 +276,7 @@
       let gradeSummary = null;
       let queue = { queued: [], running: null };
       let markedCorrect = new Set();
+      const selfChecksMap = {};
 
       const audioBar = $('[data-sw-rev-audio-bar]');
       const audioEl = $('[data-sw-rev-audio]');
@@ -447,8 +449,14 @@
         const top = MAX_SPEAKING_SCORE[item.task] || 3;
         const isVideo = snapshot && snapshot.kind === 'video';
         const done = Boolean(session && session.completed_at);
-        const timingItem = isVideo && snapshot.data && Array.isArray(snapshot.data.items)
+        const snapItem = snapshot && snapshot.data && Array.isArray(snapshot.data.items)
           ? snapshot.data.items.find((x) => x && x.q === item.q) : null;
+        const timingItem = isVideo ? snapItem : null;
+        const scRecord = selfChecksMap[item.q] || selfChecksMap[String(item.q)] || null;
+        const selfChip = TA.swSelfCheck ? TA.swSelfCheck.renderSelfCheckChip(item.task, scRecord) : '';
+        const retryOneHref = TA.swGuide && session && session.exam_id
+          ? TA.swGuide.retryRoute('speaking', session.exam_id, [item.q], { selfStudy: true })
+          : '#/sw';
 
         const scoreChip = g
           ? html`<span class="chip chip--accent">${(g.scores || []).map((s) => (s.criterion === 'holistic' ? `${s.score}/${top}` : `${TA.sw.CRITERION_LABELS[s.criterion] || s.criterion} ${s.score}/${top}`)).join(' · ')}</span>`
@@ -479,6 +487,7 @@
               </span>
               <span class="row-wrap sw-qrow__chips">
                 ${scoreChip}
+                ${selfChip}
                 ${statusChips}
                 ${item.has_audio ? html`
                   <button type="button" class="btn btn--ghost btn--sm" data-sw-listen-q="${item.q}">${TA.icon('play')}Nghe</button>` : ''}
@@ -519,8 +528,35 @@
                   ${timingItem.teacher_review && timingItem.teacher_review.length ? html`
                     <button type="button" class="btn btn--sm" data-sw-vid-clip="review" data-sw-vid-q="${item.q}">${TA.icon('play')}Xem giáo viên chữa</button>` : ''}
                 </div>` : ''}
+
+              ${TA.swSelfCheck ? TA.swSelfCheck.renderSelfCheckCard({
+                kind: 'speaking',
+                item: snapItem ? { ...snapItem, ...item } : item,
+                timingItem,
+                record: scRecord,
+                aiGrade: g || null,
+                retryHref: retryOneHref,
+              }) : ''}
             </div>
           </details>`;
+      }
+
+      function updateRetryWeakButton() {
+        const btn = $('[data-sw-retry-weak]');
+        if (!btn || !session || !TA.swGuide || !session.exam_id) return;
+        const weak = TA.swGuide.weakQuestions({
+          kind: 'speaking',
+          items: session.items || [],
+          gradesMap,
+          selfChecksMap,
+        });
+        if (!weak.length) {
+          btn.hidden = true;
+          return;
+        }
+        btn.href = TA.swGuide.retryRoute('speaking', session.exam_id, weak, { selfStudy: true });
+        btn.innerHTML = String(html`${TA.icon('repeat')}Luyện lại ${weak.length} câu chưa tốt`);
+        btn.hidden = false;
       }
 
       function renderSummarySection() {
@@ -531,6 +567,7 @@
         const overruns = (session.items || []).filter((i) => (i.flags || []).includes('overrun')).length;
         const analyzedCount = recorded.filter((i) => (analysisMap[i.q] || {}).status === 'analyzed').length;
         const st = TA.sw.attemptStatus({ ...session, kind: 'speaking', summary: gradeSummary, analyzed_count: analyzedCount, recorded_count: recorded.length });
+        const scSum = TA.swGuide ? TA.swGuide.summarizeSelfChecks(session.items || [], selfChecksMap) : null;
 
         box.innerHTML = String(html`
           <div class="stack">
@@ -545,6 +582,7 @@
               <span class="chip chip--outline">Thời gian nói ${TA.sw.formatDuration(spoken)}</span>
               <span class="chip ${overruns ? 'chip--warn' : 'chip--outline'}">${overruns ? `Quá giờ ${overruns} câu` : 'Không quá giờ'}</span>
               ${recorded.length ? html`<span class="chip ${analyzedCount === recorded.length ? 'chip--accent' : 'chip--info'}">Phân tích ${analyzedCount}/${recorded.length} câu</span>` : ''}
+              ${scSum && scSum.checkedCount ? html`<span class="chip chip--info" data-sw-sc-summary>Tự rà ${scSum.checkedCount}/${scSum.total} câu${scSum.scoredCount ? ` · ${scSum.rawScore}/${scSum.rawMax} điểm` : ''}</span>` : ''}
             </div>
             <div data-sw-rev-score-slot>
               ${gradeSummary ? renderScoreSummary(gradeSummary) : ''}
@@ -579,11 +617,12 @@
 
       async function refresh() {
         if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
-        const [ses, an, gr, fb] = await Promise.all([
+        const [ses, an, gr, fb, sc] = await Promise.all([
           TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}`),
           TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/analysis`),
           TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/grades`),
           TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/phone-feedback`).catch(() => ({ correct: [] })),
+          TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/self-checks`).catch(() => ({ items: {} })),
         ]);
         if (!alive) return;
         session = ses;
@@ -592,6 +631,8 @@
         gradeSummary = gr.summary || null;
         queue = an.queue || { queued: [], running: null };
         markedCorrect = new Set((fb.correct || []).map((c) => flagKey(c.q, c)));
+        for (const k of Object.keys(selfChecksMap)) delete selfChecksMap[k];
+        for (const [k, v] of Object.entries((sc && sc.items) || {})) selfChecksMap[Number(k)] = v;
 
         const titleEl = $('[data-sw-rev-title]');
         const subEl = $('[data-sw-rev-sub]');
@@ -599,7 +640,7 @@
         const reAll = $('[data-sw-rev-reanalyze-all]');
         const name = session.exam_title || session.test_id || 'Bài Speaking';
         if (titleEl) titleEl.textContent = name;
-        if (subEl) subEl.textContent = `Xem lại bản ghi, số đo phát âm và điểm rubric TOEIC Speaking.`;
+        if (subEl) subEl.textContent = `Xem lại bản ghi, số đo phát âm, tự rà rubric và điểm TOEIC Speaking.`;
         document.title = `${name} · Xem lại Speaking · Nhịp TOEIC`;
         if (retake && session.exam_id) {
           retake.href = `#/sw/speaking/${encodeURIComponent(session.exam_id)}`;
@@ -607,6 +648,7 @@
         }
         if (reAll) reAll.hidden = !(session.items || []).some((i) => i.has_audio);
 
+        updateRetryWeakButton();
         renderSummarySection();
         renderItemsList();
 
@@ -737,6 +779,21 @@
         if (audioEl) audioEl.pause();
         if (audioBar) audioBar.hidden = true;
       });
+
+      const itemsContainer = $('[data-sw-rev-items]');
+      if (itemsContainer && TA.swSelfCheck) {
+        TA.swSelfCheck.bindSelfCheckEvents(itemsContainer, {
+          kind: 'speaking',
+          sessionId,
+          selfChecksMap,
+          onChange: () => {
+            if (!alive) return;
+            updateRetryWeakButton();
+            renderSummarySection();
+            renderItemsList();
+          },
+        });
+      }
 
       // ---- Initial load ----
       TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/exam`).then((snap) => {

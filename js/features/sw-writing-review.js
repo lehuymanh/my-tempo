@@ -45,6 +45,7 @@
         </div>
         <div class="row-wrap">
           <a class="btn btn--ghost btn--sm" href="#/sw?tab=attempts">${TA.icon('chevron-left')}Bài đã làm</a>
+          <a class="btn btn--primary btn--sm" href="#/sw" data-sw-retry-weak hidden>${TA.icon('repeat')}Luyện lại câu chưa tốt</a>
           <a class="btn btn--sm" href="#/sw" data-sw-wr-rev-retake hidden>${TA.icon('play')}Làm lại đề này</a>
           <button type="button" class="btn btn--sm" data-sw-wr-rev-toggle-all>Mở tất cả</button>
         </div>
@@ -227,9 +228,28 @@
 
       let alive = true;
       let session = null;
+      const selfChecksMap = {};
       let animatedScore = false;
 
       ctx.cleanup(() => { alive = false; });
+
+      function updateRetryWeakButton() {
+        const btn = $('[data-sw-retry-weak]');
+        if (!btn || !session || !TA.swGuide || !session.exam_id) return;
+        const weak = TA.swGuide.weakQuestions({
+          kind: 'writing',
+          items: session.answers || [],
+          gradesMap: session.grades || {},
+          selfChecksMap,
+        });
+        if (!weak.length) {
+          btn.hidden = true;
+          return;
+        }
+        btn.href = TA.swGuide.retryRoute('writing', session.exam_id, weak, { selfStudy: true });
+        btn.innerHTML = String(html`${TA.icon('repeat')}Luyện lại ${weak.length} câu chưa tốt`);
+        btn.hidden = false;
+      }
 
       function renderSummary() {
         const box = $('[data-sw-wr-rev-summary]');
@@ -240,6 +260,7 @@
         const spent = answers.reduce((sum, a) => sum + (Number(a.active_s) || 0), 0);
         const done = Boolean(session.completed_at);
         const st = TA.sw.attemptStatus({ ...session, kind: 'writing' });
+        const scSum = TA.swGuide ? TA.swGuide.summarizeSelfChecks(answers, selfChecksMap) : null;
 
         box.innerHTML = String(html`
           <div class="stack">
@@ -253,6 +274,7 @@
               <span class="chip chip--outline">Đã viết ${written.length}/${answers.length} câu</span>
               ${essay ? html`<span class="chip chip--outline">Bài luận ${essay.evidence ? essay.evidence.words : 0} từ</span>` : ''}
               <span class="chip chip--outline">Thời gian làm ${TA.sw.formatDuration(spent)}</span>
+              ${scSum && scSum.checkedCount ? html`<span class="chip chip--info" data-sw-sc-summary>Tự rà ${scSum.checkedCount}/${scSum.total} câu${scSum.scoredCount ? ` · ${scSum.rawScore}/${scSum.rawMax} điểm` : ''}</span>` : ''}
             </div>
             ${!done ? html`
               <div class="sw-draft-banner">
@@ -305,6 +327,12 @@
             else if (ev.min_words && !ev.meets_min_words) wordChip = html`<span class="chip chip--warn">${ev.words}/${ev.min_words} từ</span>`;
             else wordChip = html`<span class="chip chip--outline">${ev.words ?? 0} từ</span>`;
 
+            const scRecord = selfChecksMap[a.q] || selfChecksMap[String(a.q)] || null;
+            const selfChip = TA.swSelfCheck ? TA.swSelfCheck.renderSelfCheckChip(a.task, scRecord) : '';
+            const retryOneHref = TA.swGuide && session && session.exam_id
+              ? TA.swGuide.retryRoute('writing', session.exam_id, [a.q], { selfStudy: true })
+              : '#/sw';
+
             return html`
               <details class="card sw-qrow" data-sw-qrow="${a.q}" ${prevOpen.has(a.q) ? 'open' : ''}>
                 <summary class="sw-qrow__summary">
@@ -314,6 +342,7 @@
                   </span>
                   <span class="row-wrap sw-qrow__chips">
                     ${g ? html`<span class="chip chip--accent">${g.score}/${top}</span>` : ''}
+                    ${selfChip}
                     ${wordChip}
                   </span>
                 </summary>
@@ -325,6 +354,13 @@
                   </div>
                   ${renderEvidence(a)}
                   ${renderGradeCard(g, top)}
+                  ${TA.swSelfCheck ? TA.swSelfCheck.renderSelfCheckCard({
+                    kind: 'writing',
+                    item: item ? { ...item, ...a } : a,
+                    record: scRecord,
+                    aiGrade: g,
+                    retryHref: retryOneHref,
+                  }) : ''}
                 </div>
               </details>`;
           })}`);
@@ -332,19 +368,27 @@
 
       async function load() {
         try {
-          session = await TA.sw.api.get(`/writing/sessions/${encodeURIComponent(sessionId)}`);
+          const [ses, sc] = await Promise.all([
+            TA.sw.api.get(`/writing/sessions/${encodeURIComponent(sessionId)}`),
+            TA.sw.api.get(`/writing/sessions/${encodeURIComponent(sessionId)}/self-checks`).catch(() => ({ items: {} })),
+          ]);
           if (!alive) return;
+          session = ses;
+          for (const k of Object.keys(selfChecksMap)) delete selfChecksMap[k];
+          for (const [k, v] of Object.entries((sc && sc.items) || {})) selfChecksMap[Number(k)] = v;
+
           const titleEl = $('[data-sw-wr-rev-title]');
           const subEl = $('[data-sw-wr-rev-sub]');
           const retake = $('[data-sw-wr-rev-retake]');
           const name = session.exam_title || session.test_id || 'Bài Writing';
           if (titleEl) titleEl.textContent = name;
-          if (subEl) subEl.textContent = 'Xem lại bài viết, số đo từ/câu và điểm rubric TOEIC Writing.';
+          if (subEl) subEl.textContent = 'Xem lại bài viết, số đo từ/câu, tự rà rubric và điểm TOEIC Writing.';
           document.title = `${name} · Xem lại Writing · Nhịp TOEIC`;
           if (retake && session.exam_id) {
             retake.href = `#/sw/writing/${encodeURIComponent(session.exam_id)}/practice`;
             retake.hidden = false;
           }
+          updateRetryWeakButton();
           renderSummary();
           renderItems();
         } catch (err) {
@@ -376,6 +420,21 @@
           TA.ui.toast((err && (err.userMessage || err.message)) || 'Không nộp được bài.', { type: 'error' });
         }
       });
+
+      const itemsContainer = $('[data-sw-wr-rev-items]');
+      if (itemsContainer && TA.swSelfCheck) {
+        TA.swSelfCheck.bindSelfCheckEvents(itemsContainer, {
+          kind: 'writing',
+          sessionId,
+          selfChecksMap,
+          onChange: () => {
+            if (!alive) return;
+            updateRetryWeakButton();
+            renderSummary();
+            renderItems();
+          },
+        });
+      }
 
       load();
     },

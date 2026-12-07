@@ -844,6 +844,47 @@ def unmark_phone_correct(
     return {"deleted": True}
 
 
+class SelfCheckBody(BaseModel):
+    checks: list[Annotated[str, Field(min_length=1, max_length=40, pattern=r"^[a-z0-9_-]+$")]] = (
+        Field(default_factory=list, max_length=20)
+    )
+    self_score: int | None = Field(default=None, ge=0, le=6)
+    note: str = Field(default="", max_length=2000)
+    needs_retry: bool = False
+
+
+@router.get("/sessions/{session_id}/self-checks")
+def list_speaking_self_checks(request: Request, session_id: str) -> dict[str, Any]:
+    try:
+        items = _store(request).self_checks(session_id)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy session") from exc
+    return {"items": {str(q): v for q, v in items.items()}}
+
+
+@router.put("/sessions/{session_id}/self-checks/{q}")
+def save_speaking_self_check(
+    request: Request, session_id: str, q: int, body: SelfCheckBody
+) -> dict[str, Any]:
+    try:
+        return _store(request).save_self_check(
+            session_id, q, body.checks, body.self_score, body.note, body.needs_retry
+        )
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy session") from exc
+    except SessionError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.delete("/sessions/{session_id}/self-checks/{q}")
+def delete_speaking_self_check(request: Request, session_id: str, q: int) -> dict[str, bool]:
+    try:
+        _store(request).delete_self_check(session_id, q)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy session") from exc
+    return {"deleted": True}
+
+
 @router.get("/sessions/{session_id}/audio/{q}")
 def session_audio(
     request: Request, session_id: str, q: int, tail: Annotated[bool, Query()] = False
@@ -1065,6 +1106,38 @@ def writing_media(request: Request, session_id: str, name: str) -> FileResponse:
         return FileResponse(_writing(request).media_path(session_id, name))
     except SessionNotFound as exc:
         raise HTTPException(404, "Không tìm thấy ảnh") from exc
+
+
+@router.get("/writing/sessions/{session_id}/self-checks")
+def list_writing_self_checks(request: Request, session_id: str) -> dict[str, Any]:
+    try:
+        items = _writing(request).self_checks(session_id)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy bài") from exc
+    return {"items": {str(q): v for q, v in items.items()}}
+
+
+@router.put("/writing/sessions/{session_id}/self-checks/{q}")
+def save_writing_self_check(
+    request: Request, session_id: str, q: int, body: SelfCheckBody
+) -> dict[str, Any]:
+    try:
+        return _writing(request).save_self_check(
+            session_id, q, body.checks, body.self_score, body.note, body.needs_retry
+        )
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy bài") from exc
+    except SessionError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.delete("/writing/sessions/{session_id}/self-checks/{q}")
+def delete_writing_self_check(request: Request, session_id: str, q: int) -> dict[str, bool]:
+    try:
+        _writing(request).delete_self_check(session_id, q)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy bài") from exc
+    return {"deleted": True}
 
 
 @router.delete("/writing/sessions/{session_id}")
