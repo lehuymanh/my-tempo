@@ -7,7 +7,7 @@ Tài liệu này gom sẵn các mẫu prompt để bắt đầu ngay từng ch�
 ## 1. Checklist bắt buộc cho mọi phiên làm việc
 
 - Luôn đọc `AGENTS.md`, `docs/ke-hoach-v5-hoan-thien-thuc-te.md` và `docs/swarm/BO-NHO.md` trước khi lên kế hoạch.
-- Tuân thủ `docs/agent/sua-ma.md` (script cổ điển `window.TA`, không ES modules/dependency mới, dùng `TA.motion` và `ctx.guard`, giữ sáng mặc định, `375 px` không cuộn ngang) và `docs/agent/noi-viet.md` khi chạm `engine/` hoặc `/api/sw/*`.
+- Tuân thủ `docs/agent/sua-ma.md` (script cổ điển `window.TA`, không ES modules/dependency mới, chuẩn UI `emilkowalski/skills` tập con Web/CSS/UX ưu tiên `AGENTS.md` & `sua-ma.md`, dùng `TA.motion` và `ctx.guard`, giữ sáng mặc định, `375 px` không cuộn ngang) và `docs/agent/noi-viet.md` khi chạm `engine/` hoặc `/api/sw/*`.
 - Mọi lệnh `node --test`, `npm run check`, `git push`, `gh` trên bash phải kèm `< /dev/null` để tránh treo chờ stdin.
 - Mọi test chạm SQLite tạm trên máy phải đóng kết nối trước khi xoá thư mục tạm (`try { ... } finally { h?.db?.close(); }`) để không lỗi `EBUSY` trên CI `windows-latest`.
 - Nếu thay đổi giao diện (`js/`, `css/`, `index.html`), phải duyệt bằng `agent-browser` cả chế độ sáng & tối ở `1366×768`, `1920×1080` và kiểm nhanh không cuộn ngang ở `375×812`.
@@ -70,12 +70,12 @@ Thực hiện Chặng P1b (`G6`) trên nhánh mới từ `main`:
 ## 4. Chặng P2 — Nâng cấp vòng lặp tự học hằng ngày (Listening · Reading · Từ vựng)
 
 ```text
-Đọc `AGENTS.md`, `docs/ke-hoach-v5-hoan-thien-thuc-te.md` (mục P2), `docs/agent/sua-ma.md`, `docs/agent/dong-bo.md` và `docs/swarm/BO-NHO.md`.
+Đọc `AGENTS.md`, `docs/ke-hoach-v5-hoan-thien-thuc-te.md` (mục P2), `docs/agent/sua-ma.md` (gồm chuẩn UI `emilkowalski/skills`), `docs/agent/dong-bo.md` và `docs/swarm/BO-NHO.md`.
 
-Thực hiện Chặng P2 trên nhánh mới từ `main` (giữ tương thích cả `Nhip.cmd` lẫn mở trực tiếp `index.html` qua `file://`, không gọi mạng nền):
-1. **Mistake Drill (`mistakes`)**: từ Sổ lỗi sai, cho phép lọc theo Part / lý do sai / chưa từng ôn lại và chạy phiên ôn 5–10 câu ngay tại chỗ; theo dõi số lần đúng liên tiếp trước khi rút khỏi hàng đợi lỗi nóng.
-2. **Phủ rộng `TA.selCard` & ghi chú 1 dòng**: kích hoạt bôi đen tạo thẻ (`js/features/shared/selection-card.js`, đặt pill qua `TA.selCard.placePill`) thống nhất ở màn xem lại đáp án bài tập/thi thử, transcript chép chính tả và bài mẫu SW (ẩn khi Thi thật và khi in); cho phép gắn ghi chú ngắn 1 dòng từ `notes` vào câu đang xem.
-3. **Bộ từ gốc TOEIC offline & Nhập CSV/Anki trên giao diện**: thêm giao diện nhập danh sách từ CSV/TSV (xem trước cột, không ghi đè mất dữ liệu FSRS đang học) và bộ từ khởi động offline lấy từ `data/tu-dien-loi.js`.
-4. **Audio Loop A–B (`0.75x / 1x / 1.15x`)**: thêm nút lặp đoạn A–B ở màn ôn nghe & chép chính tả (tuyệt đối giữ tĩnh màn Thi thật `exam`).
-5. Bổ sung unit test trong `tools/tests/` (đóng `h?.db?.close()`), chạy `npm run check < /dev/null`, duyệt bằng `agent-browser` (sáng/tối, `1366`/`1920`/`375`), cập nhật `huong-dan.html` & `docs/swarm/BO-NHO.md`, mở PR, chờ CI Windows xanh rồi merge về `main`.
+Thực hiện Chặng P2 trên nhánh mới từ `main` (giữ tương thích cả `Nhip.cmd` lẫn mở trực tiếp `index.html` qua `file://`, không gọi mạng nền, không tăng `SCHEMA`, giữ parity `parseVocabLines` app ↔ CLI):
+1. **P2.1 — Mistake Drill (`mistakes`)**: lọc theo Part / loại lỗi / "rất chắc mà sai" / "chưa ôn lại" và chạy phiên ôn 5 hoặc 10 câu ngay tại chỗ (câu trắc nghiệm thật nếu có `m.qid` + `options`, thẻ tự nhớ nếu ghi tay); lưu `drillStreak`/`drillLastAt`/`drillCount` trên lỗi sai, đúng 2 lần ở 2 ngày khác nhau mới đánh dấu `fixed = true`.
+2. **P2.2 — Phủ rộng `TA.selCard` & ghi chú 1 dòng**: bảo đảm bôi đen tạo thẻ (`js/features/shared/selection-card.js`, `TA.selCard.placePill`) mượt ở màn xem lại đáp án bài tập/thi thử, transcript chép chính tả và bài mẫu/transcript SW (ẩn khi Thi thật và khi in); thêm ghi chú 1 dòng gắn câu lưu vào `state.notes[]` qua `ref` và hiện ngược lại trong `#/notes`.
+3. **P2.3 — Bộ từ gốc TOEIC offline & Nhập CSV/TSV/Anki trên UI**: giữ nguyên `parseVocabLines`, thêm nhập tệp/dán CSV/TSV/Anki (`parseDelimited`) kèm xem trước cột & đổi ánh xạ trước khi lưu, không ghi đè mất tiến độ FSRS đang học; thêm 3 bộ từ khởi động TOEIC offline (`js/domain/vocab-packs.js`) tự làm giàu IPA + `dict` từ lõi `data/tu-dien-loi.js` (0 gọi mạng nền).
+4. **P2.4 — Audio Loop A–B (`0,75× / 1× / 1,15×`)**: thanh lặp đoạn A–B dùng chung cho chép chính tả, bài tập nghe (`quiz`) và màn Xem lại đề thi thử (`exam?view=review`), tuyệt đối giữ tĩnh màn Thi thật `exam` (Q4).
+5. Bổ sung unit test (`tools/tests/p2-daily-loop.test.mjs`, đóng `h?.db?.close()` nếu chạm SQLite), chạy `npm run check < /dev/null`, duyệt bằng Chromium/agent-browser theo chuẩn `emilkowalski/skills` (sáng/tối, `1366`/`1920`/`375`, `break-ui`, không layout shift), cập nhật `huong-dan.html` & `docs/swarm/BO-NHO.md`, mở PR, chờ CI Windows xanh rồi merge về `main`.
 ```

@@ -1,25 +1,26 @@
 # Kế hoạch Nhịp v5: Hoàn thiện thực tế cho người tự học TOEIC
 
-- **Ngày lập:** 2026-12-06
-- **Mốc nền:** nhánh `main` tại `3fb705e` (bản phát hành thử `v2.0.0-beta.1`, kèm `Cai-dat-Noi-Viet.cmd`)
+- **Ngày lập:** 2026-12-06 (cập nhật tiến độ & kế hoạch P2: 2026-12-07)
+- **Mốc nền hiện tại:** nhánh `main` tại `7fca895` (đã hoàn tất & merge Chặng **P1a** PR #15 `c7b14d2` và Chặng **P1b** PR #16 `7fca895`, sau bản beta `v2.0.0-beta.1` tại `3fb705e`)
+- **Chuẩn UI thống nhất:** bộ skill `emil` (`https://github.com/emilkowalski/skills`, commit `f2a50de0df80`), áp dụng tập con Web/CSS/UX và ưu tiên tuyệt đối `AGENTS.md` + `docs/agent/sua-ma.md`
 - **Tài liệu liên quan:** `AGENTS.md`, `docs/ke-hoach-v4-gop-noi-viet.md`, `docs/agent/noi-viet.md`, `docs/agent/sua-ma.md`, `docs/PROMPT-PHIEN-TIEP-THEO.md`
 
 ---
 
-## 1. Hiện trạng sản phẩm tại mốc `3fb705e`
+## 1. Hiện trạng sản phẩm tại mốc `7fca895`
 
 Nhịp hiện có hai phần chính cùng chạy trên kiến trúc tĩnh offline-first (`index.html` + `file://` hoặc máy chủ cục bộ `tools/server.mjs` + SQLite `du-lieu/nhip.db`):
 
 1. **Vòng học nền Listening · Reading · Từ vựng (v1–v3, đã hoàn thiện cốt lõi):**
    - Lịch buổi học, nội dung bài học Markdown, ghi chú kiểu Cornell (`js/features/notes.js`, `js/domain/notes.js`), trích dẫn nguyên tắc học (`js/domain/principles.js`).
-   - Thẻ từ vựng lặp lại giãn cách FSRS-6, lõi từ điển offline (`data/tu-dien-loi.js`), tra nhanh IPA/âm thanh/ảnh theo quy trình chuẩn, bôi đen tạo thẻ (`js/features/shared/selection-card.js`).
+   - Thẻ từ vựng lặp lại giãn cách FSRS-6, lõi từ điển offline (`data/tu-dien-loi.js`, 11.420 từ kèm IPA Mỹ/Anh, dạng biến đổi, họ từ, CEFR, nghĩa tiếng Anh OEWN), tra nhanh IPA/âm thanh/ảnh theo quy trình chuẩn, bôi đen tạo thẻ (`js/features/shared/selection-card.js`).
    - Bài tập Part 1–7, chép chính tả từ bài nghe/video/YouTube (`dictations`), phòng thi thử 100/200 câu (`exam`), sổ lỗi sai (`mistakes`), trang tiến độ (`progress`), chuyển động tôn trọng `prefers-reduced-motion` (`js/core/motion.js`).
-2. **Phần Nói & Viết gộp từ bộ máy Python (v4, đã hoàn thành tới `G5b` và đóng gói thử `v2.0.0-beta.1`):**
-   - Máy chủ cục bộ `tools/server.mjs` chạy ngầm bộ máy Python (`engine/`) và chuyển tiếp `/api/sw/*` qua `js/core/sw.js`, `js/domain/sw.js`.
-   - Đã có khung trang `#/sw` (`js/features/sw.js`), thư viện đề, thêm đề video/Writing và sửa đề Writing (`js/features/sw-library.js`, `js/features/sw-writing-edit.js`), MCP `toeic-speaking` và trình cài `Cai-dat-Noi-Viet.cmd` cho người dùng Windows.
-3. **Khoảng trống thực tế còn lại:**
-   - Phần Nói & Viết mới dừng ở thư viện & biên tập đề (`G5a–G5b`), chưa có phòng luyện bấm giờ & nộp bài (`G5c`) và lịch sử/chấm điểm rubric (`G5d`), cũng chưa có chế độ tự luyện không cần AI (`G6`).
-   - Vòng lặp tự học hằng ngày vẫn còn ma sát: câu sai mới liệt kê để đọc lại chứ chưa luyện lại thành lượt ngắn; từ vựng FSRS chưa nối sang thực hành nói/viết; chưa có bộ từ gốc TOEIC hoặc nhập CSV/Anki trực tiếp trên giao diện; sao lưu còn phụ thuộc thao tác xuất thủ công.
+2. **Phần Nói & Viết gộp từ bộ máy Python (v4 + P1a + P1b, đã khép kín vòng luyện, chấm điểm & tự học):**
+   - Máy chủ cục bộ `tools/server.mjs` chạy ngầm bộ máy Python (`engine/`) và chuyển tiếp `/api/sw/*` qua `js/core/sw.js`, `js/domain/sw.js` (giữ nguyên kiểm tra `Host`/`Origin`/`X-Engine-Key`).
+   - Thư viện đề, thêm đề video/Writing, sửa đề Writing (`G5a–G5b`), **phòng luyện Speaking (`Q1–Q11`, AudioWorklet 16 kHz WAV, phát video theo mốc) & Writing (`Q1–Q8`, đồng hồ theo part, đếm từ, lưu nháp `ctx.guard`), lịch sử & xem chấm điểm rubric (`G5c–G5d`, PR #15)**, và **chế độ tự học không cần AI (`G6`, PR #16: gợi ý khung trả lời, bài mẫu, tự rà rubric lưu SQLite migration `0008_self_check.sql`, luyện lại câu chưa tốt)**.
+3. **Khoảng trống thực tế còn lại (trọng tâm Chặng P2 → P4):**
+   - Vòng lặp tự học hằng ngày (Listening · Reading · Từ vựng) vẫn còn ma sát: câu sai mới liệt kê để đọc lại chứ chưa có **Mistake Drill** luyện xoáy 5–10 câu theo ngưỡng vững; bôi đen `TA.selCard` & ghi chú 1 dòng chưa phủ đều các màn xem lại/transcript/bài mẫu SW; chưa có **bộ từ khởi động TOEIC offline** và trình **nhập CSV/TSV/Anki có xem trước cột** trực tiếp trên UI; chưa có **Audio Loop A–B (`0.75× / 1× / 1.15×`)** khi ôn nghe & chép chính tả.
+   - Chưa gộp tiến độ 4 kỹ năng + ROI Coach + kéo từ vựng FSRS sang Nói & Viết (Chặng P3), trang đánh mốc video trực quan `#/sw/marker/:id`, sao lưu thư mục đồng bộ cục bộ và phát hành `v2.0.0` (Chặng P4).
 
 ---
 
@@ -43,35 +44,69 @@ Từ đối chiếu trên và thói quen học thực tế của người tự h
 
 ## 3. Lộ trình 4 chặng hoàn thiện thực tế (v5)
 
-### Chặng P1a — Khép kín vòng luyện & chấm Nói & Viết (`G5c + G5d`)
+### Chặng P1a — Khép kín vòng luyện & chấm Nói & Viết (`G5c + G5d`) — ✅ Hoàn thành (PR #15, `c7b14d2`)
 
-- **Phạm vi (nối tiếp `docs/ke-hoach-v4-gop-noi-viet.md`):**
-  - `G5c` (Phòng luyện tập): phòng luyện Speaking bấm giờ chuẩn bị/nói theo từng câu (`Q1–Q11`), phát audio/video đề có mốc thời gian, ghi âm trình duyệt và nộp bài về `/api/sw/...`; phòng luyện Writing (`Q1–Q8`) có đồng hồ, đếm từ, lưu nháp tự động và nộp bài.
-  - `G5d` (Lịch sử & chấm điểm): danh sách lượt làm theo đề, màn xem điểm từng tiêu chí rubric TOEIC SW và nhận xét theo câu, trạng thái chờ chấm/đã chấm khi dùng MCP `toeic-speaking` hoặc bộ máy.
-- **Ràng buộc kỹ thuật:** giữ tương thích script cổ điển `window.TA`, kiểm `ctx.guard` và `TA.motion` khi chuyển màn, giữ nguyên kiểm tra `Host`/`Origin`/`X-Engine-Key` của máy chủ cục bộ.
-- **Tiêu chí hoàn thành:** người học mở `#/sw`, làm trọn một đề Speaking hoặc Writing, lưu bài làm, xem kết quả rubric; test Node + Python + duyệt giao diện `agent-browser` (sáng/tối, `1366`/`1920`/`375` px) đạt 0 lỗi.
+- **Phạm vi đã hoàn thành (nối tiếp `docs/ke-hoach-v4-gop-noi-viet.md`):**
+  - `G5c` (Phòng luyện tập): phòng luyện Speaking bấm giờ chuẩn bị/nói theo từng câu (`Q1–Q11`, thu âm `AudioWorklet` 16 kHz WAV, phát audio/video đề có mốc thời gian, nộp bài qua `/api/sw/*`); phòng luyện Writing (`Q1–Q8`, đồng hồ theo part, đếm từ, lưu nháp cục bộ + `ctx.guard`, nộp bài vào bộ máy Python).
+  - `G5d` (Lịch sử & chấm điểm): danh sách lượt làm theo đề (`#/sw?tab=attempts`), màn xem điểm từng tiêu chí rubric TOEIC SW và nhận xét theo câu (`sw-review.js`, `sw-writing-review.js`), trạng thái chờ chấm/đã chấm qua MCP `toeic-speaking`, mục Cài đặt `#noi-viet`.
+- **Kết quả kiểm chứng:** `sw-p1a.test.mjs` `11/11`, `npm run check` `780/794` đạt (`0` trượt), duyệt trình duyệt Chromium thật (sáng/tối × `1366`/`1920`/`375`), CI `windows-latest` xanh, đã merge về `main`.
 
-### Chặng P1b — Tự học Nói & Viết không cần chờ AI (`G6`)
+### Chặng P1b — Tự học Nói & Viết không cần chờ AI (`G6`) — ✅ Hoàn thành (PR #16, `7fca895`)
 
-- **Phạm vi:**
-  - Hiển thị gợi ý cấu trúc câu trả lời, từ/cụm ăn điểm và bài mẫu đối chiếu theo từng câu Speaking/Writing.
-  - Bảng tự rà rubric (self-check) để người học tự chấm nhanh sau khi thu âm hoặc viết xong ngay cả khi không bật trợ lý AI.
-  - Luồng làm lại chính câu vừa sai/điểm thấp để giữ nhịp cải thiện trước khi nhờ chấm lại.
-- **Tiêu chí hoàn thành:** tắt MCP vẫn mở phòng luyện, xem gợi ý/bài mẫu và lưu tự đánh giá vào SQLite bình thường.
+- **Phạm vi đã hoàn thành:**
+  - Kho khung trả lời, cụm từ ăn điểm, bài mẫu đối chiếu và bảng tự rà rubric bám 8 rubric ETS (`js/domain/sw-guide.js`, `js/features/sw-self-check.js`).
+  - Công tắc chế độ tự luyện (`?self=1`) trong phòng luyện Speaking & Writing; lưu tự rà rubric vào SQLite bộ máy (`0008_self_check.sql`, 6 route `/self-checks` giữ nguyên `X-Engine-Key`).
+  - Nút "Luyện lại câu chưa tốt" / "Luyện lại câu này" giữ nguyên ngữ cảnh đề trên màn xem lại.
+- **Kết quả kiểm chứng:** `sw-p1b.test.mjs` `5/5`, `test_self_check.py` + `test_migrations.py` `13/13`, `npm run check -- --engine` `785/799` JS + `426` Python đạt (`0` trượt), duyệt Chromium thật, CI `windows-latest` xanh, đã merge về `main`.
 
-### Chặng P2 — Nâng cấp vòng lặp tự học hằng ngày (Listening · Reading · Từ vựng)
+### Chặng P2 — Nâng cấp vòng lặp tự học hằng ngày (Listening · Reading · Từ vựng) — 📋 Kế hoạch chi tiết (chờ người học duyệt)
 
-1. **Mistake Drill (Ôn xoáy lỗi sai):**
-   - Thêm nút bắt đầu phiên ôn 5–10 câu trực tiếp trên trang Sổ lỗi sai (`mistakes`), lọc theo Part, dạng bẫy hoặc "chưa ôn lại".
-   - Theo dõi số lần làm đúng liên tiếp của từng câu sai (ví dụ đúng 2 lần cách ngày mới đánh dấu đã vững).
-2. **Phủ rộng `TA.selCard` & ghi chú 1 dòng:**
-   - Kích hoạt bôi đen tạo thẻ (`js/features/shared/selection-card.js`) thống nhất trên: màn xem lại đáp án bài tập/thi thử, transcript bài chép chính tả và bài mẫu Nói & Viết (vẫn ẩn khi Thi thật và khi in).
-   - Cho phép gắn ghi chú ngắn 1 dòng từ `notes` vào câu đang xem lại để lưu mẹo nhận diện bẫy.
-3. **Bộ từ gốc TOEIC offline & Nhập CSV/Anki trên giao diện:**
-   - Cho phép nhập trực tiếp danh sách từ dạng CSV/TSV/từ-nghĩa trên màn Từ vựng (kèm xem trước cột trước khi lưu) và 1–2 bộ từ khởi động dựng từ lõi offline `data/tu-dien-loi.js`, không gọi mạng nền.
-4. **Audio Loop A–B khi ôn nghe & chép chính tả:**
-   - Chọn hai mốc A–B để phát lặp một đoạn nghe khó kèm tốc độ `0.75x / 1x / 1.15x` (chỉ bật ở màn luyện/xem lại, giữ tĩnh hoàn toàn trong màn Thi thật `exam`).
-- **Tiêu chí hoàn thành:** chạy tốt ở cả hai chế độ `Nhip.cmd` (SQLite) và `index.html` (`file://`), không phá schema hoặc đồng bộ `content-sync`, đạt kiểm tra `375 px` không cuộn ngang.
+Tập trung tháo 4 nút thắt của vòng tự học Listening · Reading · Từ vựng mà **không đổi `SCHEMA` (`version: 4`)**, **không phá `content-sync`**, **không phá parity `parseVocabLines` giữa app & CLI**, chạy trọn vẹn ở cả `Nhip.cmd` (SQLite) lẫn nhấp đúp `index.html` (`file://`), và áp dụng chuẩn hoàn thiện giao diện `emilkowalski/skills` (tập con Web/CSS/UX):
+
+1. **P2.1 — Mistake Drill (Ôn xoáy lỗi sai ngay trên `#/mistakes`):**
+   - **Bộ lọc bổ sung:** giữ các bộ lọc sẵn có (`Chưa sửa / Tất cả / Đã sửa`, `Loại lỗi`, `Part`, `Chỉ lỗi rất chắc mà sai`) và thêm lọc **"Chưa ôn lại"** (`!m.drillCount`).
+   - **Phiên ôn 5 hoặc 10 câu ngay tại chỗ:** nút chính **"Ôn xoáy lỗi sai"** (chọn 5 hoặc 10 câu từ danh sách lỗi chưa sửa đang lọc; xếp ưu tiên: lỗi "rất chắc mà sai" → chưa đúng lần nào → đã đúng 1 ngày khác hôm nay → mới nhất).
+   - **Hai chế độ hiển thị tự động theo loại câu:**
+     - Câu trắc nghiệm từ bài làm trong app (`m.qid` khớp câu có `options` & đáp án): hiển thị câu hỏi thật (kèm đoạn văn/tranh/âm thanh nếu có), chọn A–D + checkbox "Mình chắc chắn", kiểm tra ngay, hiện giải thích + lý do sai cũ.
+     - Câu ghi tay không có `options`: hiển thị kiểu thẻ nhớ (đọc đề → tự nhớ → lật đáp án → chọn "Tôi làm đúng" / "Vẫn sai").
+   - **Luật tính vững (khác ngày, tránh học vẹt cùng ngày):** lưu trực tiếp trường tuỳ chọn trên từng lỗi trong `ex.mistakes[]` (`drillStreak`, `drillLastAt`, `drillCount` — không tăng `SCHEMA`, `remote.js` tự đồng bộ vào SQLite và `content-sync` không đụng tới `mistakes`):
+     - Trả lời đúng vào **ngày khác** `drillLastAt`: tăng `drillStreak += 1`; khi đạt **`drillStreak >= 2`** (đúng 2 lần ở 2 ngày khác nhau) thì tự đánh dấu `fixed = true` ("Đã vững"). Làm đúng lại trong cùng ngày vẫn ghi nhận `drillCount` nhưng không cộng đúp thành 2 ngày.
+     - Trả lời sai: đặt lại `drillStreak = 0`, `fixed = false` (giữ trong hàng đợi nóng).
+     - Giữ nút đánh dấu thủ công "Đã làm lại đúng" trên từng thẻ lỗi và hiện nhãn tiến độ nhỏ (vd. `Đúng 1/2 ngày`).
+2. **P2.2 — Phủ rộng `TA.selCard` & ghi chú 1 dòng gắn `notes`:**
+   - **Phủ rộng bôi đen tạo thẻ (`js/features/shared/selection-card.js`):** kiểm tra & bảo đảm nút nổi `+ Thẻ` (đặt qua `TA.selCard.placePill`, tránh đè `.mw-sel`) hoạt động mượt, chọn được chữ và trích đúng câu ngữ cảnh trên toàn bộ:
+     - Màn xem lại đáp án bài tập (`js/features/quiz.js`: khung phản hồi đã kiểm tra & danh sách câu sai cuối bài),
+     - Màn xem lại đề thi thử (`js/features/exam.js`: `?view=review`),
+     - Lời thoại/kết quả chép chính tả (`js/features/dictation.js`),
+     - Bài mẫu, gợi ý & transcript Nói & Viết (`js/features/sw-review.js`, `js/features/sw-writing-review.js`, `js/features/sw-self-check.js`).
+     - Truyền đúng `sessionId` khi đang ở bài thuộc buổi học; **tuyệt đối ẩn** khi đang ở chế độ `Thi thật` (`TA.mw.locked()`) và khi in (`@media print`).
+   - **Ghi chú 1 dòng gắn câu (liên kết `notes`):** thêm thành phần dùng chung gọn (`TA.quickNote`) cho phép gõ & lưu 1 dòng mẹo nhận diện bẫy ngay tại câu đang xem lại (bài tập, thi thử `?view=review`, câu chép chính tả đã kiểm tra, câu xem lại SW). Dữ liệu lưu thành bản ghi trong `state.notes[]` có trường tuỳ chọn `ref: { kind, targetId, subId, label }` (không tăng `SCHEMA`), hiện lại ngay tại câu đó khi mở lại và xuất hiện trong trang `#/notes` kèm liên kết quay lại nguồn.
+3. **P2.3 — Bộ từ gốc TOEIC offline & Nhập CSV/TSV/Anki có xem trước cột trên `#/vocab`:**
+   - **Nhập CSV / TSV / Anki trên giao diện:** giữ nguyên lõi `parseVocabLines` (bảo toàn 100% parity với CLI `tools/lib/content.mjs`), bổ sung bộ phân tích định dạng bảng có phân cách (`TA.vocab.parseDelimited`) hỗ trợ:
+     - Tải tệp `.csv` / `.tsv` / `.txt` (Anki export có dòng `#separator:`, `#html:`, `#columns:` và thẻ HTML cơ bản) hoặc dán trực tiếp; hỗ trợ RFC-4180 (ngoặc kép chứa dấu phẩy/xuống dòng).
+     - **Màn xem trước cột trước khi lưu:** tự đoán dấu phân cách (`,`, `\t`, `;`) và ánh xạ từng cột (`Từ`, `Nghĩa`, `Phiên âm`, `Loại từ`, `Ví dụ`, `Ghi chú`, `Bỏ qua`) để người học kiểm tra/đổi tay trên 5 dòng đầu.
+     - **Bảo vệ tiến độ FSRS:** mặc định bỏ qua từ đã có (`TA.vocab.findDuplicate`); tuỳ chọn "Bổ sung ô còn trống cho từ đã có" chỉ điền `ipa`/`pos`/`example`/`note` đang rỗng và **tuyệt đối không reset `srs` / `cards`**.
+   - **Bộ từ khởi động TOEIC offline (0 gọi mạng):**
+     - Cung cấp 3 gói khởi động theo nhóm thực chiến TOEIC (~40–50 từ/gói, tổng ~135 từ: *Văn phòng & Nhân sự*, *Tài chính & Hợp đồng*, *Vận hành, Di chuyển & Khách hàng*) kèm sẵn nghĩa tiếng Việt chuẩn, từ loại và ví dụ TOEIC ngắn (`js/domain/vocab-packs.js`).
+     - Khi người học bấm nhập một gói, ứng dụng nạp lười `data/tu-dien-loi.js` (`TA.dict.ensureCore()`, chạy cả trên `file://`) để tự làm giàu thêm IPA Mỹ/Anh (`pr.us`/`pr.uk`) và khối `dict` offline (`TA.dict.fromCore`: nghĩa OEWN, dạng biến đổi, họ từ, đồng nghĩa, mức CEFR) — **0 yêu cầu mạng nền** và không ghi đè thẻ người học đang có.
+4. **P2.4 — Audio Loop A–B (`0.75× / 1× / 1.15×`) khi ôn nghe & chép chính tả:**
+   - Dựng điều khiển dùng chung gọn (`js/features/shared/audio-loop.js`, `TA.audioLoop`) gắn vào trình phát `<audio>`/`<video>`:
+     - Chọn tốc độ nhanh **`0,75× · 1× · 1,15×`** (giữ nguyên độ cao giọng `preservesPitch = true`),
+     - Bấm **Đặt A** → **Đặt B** (hiển thị mốc `mm:ss.d – mm:ss.d`), bật/tắt **Lặp A–B** và **Xoá A–B** (tự tua về A khi `currentTime >= B` bằng `timeupdate` + guard nhẹ).
+   - **Nơi kích hoạt:**
+     - Chép chính tả (`js/features/dictation.js`: lặp chính xác cụm khó ngay trong câu đang nghe; không ảnh hưởng trình phát YouTube hoặc mốc `overrides`),
+     - Bài tập nghe (`js/features/quiz.js`: câu/đoạn có `audio`),
+     - Màn **Xem lại** đề thi thử (`js/features/exam.js`: `?view=review` khi bấm Nghe lại câu Listening).
+   - **Ranh giới bất biến (Q4):** **tuyệt đối không xuất hiện** trong phòng thi `Thi thật` của `exam.js` (phòng thi giữ tĩnh & phát một lần đúng luật ETS).
+
+- **Tệp dự kiến chạm ở Chặng P2:**
+  - Domain: `js/domain/exercises.js` (hàm thuần Mistake Drill & luật 2 ngày), `js/domain/notes.js` (hỗ trợ `ref` & `findByRef`), `js/domain/vocab.js` (`parseDelimited` + `importRows` bảo vệ FSRS), `js/domain/vocab-packs.js` (mới: 3 bộ từ khởi động TOEIC offline).
+  - Features & shared: `js/features/mistakes.js` (Mistake Drill UI + lọc "Chưa ôn lại"), `js/features/shared/selection-card.js` (`sessionId` theo trang + trích ngữ cảnh sạch ở các màn xem lại), `js/features/shared/quick-note.js` (mới: ghi chú 1 dòng dùng chung), `js/features/shared/audio-loop.js` (mới: thanh Loop A–B + `0,75×/1×/1,15×`), `js/features/shared/forms.js` + `js/features/vocab.js` (nhập CSV/TSV/Anki có xem trước cột + chọn bộ từ khởi động), `js/features/quiz.js`, `js/features/exam.js` (chỉ `?view=review`), `js/features/dictation.js`, `js/features/notes.js`, `js/features/sw-review.js`, `js/features/sw-writing-review.js`, `index.html`, `css/pages.css`, `huong-dan.html`.
+  - Test: `tools/test.mjs` (đăng ký `vocab-packs.js` theo đúng thứ tự `<script>`), `tools/tests/p2-daily-loop.test.mjs` (unit test Mistake Drill, `parseDelimited` CSV/TSV/Anki, bảo vệ FSRS, 100% từ gói khởi động khớp `data/tu-dien-loi.js`, `notes.ref`, logic kẹp mốc Audio Loop A–B, và khẳng định phòng thi `Thi thật` không bật A–B/selCard).
+- **Tiêu chí hoàn thành Chặng P2:**
+  - Chạy trọn vẹn ở cả `Nhip.cmd` (SQLite) và nhấp đúp `index.html` (`file://`), 0 yêu cầu mạng nền, 0 đổi `SCHEMA`, 0 phá `content-sync`, 0 phá parity `parseVocabLines` app ↔ CLI.
+  - Đạt chuẩn UI `emilkowalski/skills` + `docs/agent/sua-ma.md`: 0 màu cứng ngoài `css/tokens.css`, chuyển động `ease-out` ≤ 300 ms chỉ dùng `transform`/`opacity` (ngoài phòng thi), không layout shift, kiểm dữ liệu xấu nhất (`break-ui`), `375×812` không cuộn ngang.
+  - `npm run check < /dev/null` đạt 0 lỗi, duyệt Chromium thật ở sáng/tối (`1366×768`, `1920×1080`, `375×812`), CI `Kiểm tra` (`windows-latest`) xanh trước khi merge `main`.
 
 ### Chặng P3 — Huấn luyện 4 kỹ năng thống nhất (`G7` + ROI Coach + Passive→Active)
 
@@ -105,18 +140,18 @@ Từ đối chiếu trên và thói quen học thực tế của người tự h
 | `tools/lib/extract.mjs`, `tools/content.mjs` (`cmdVerify`), `SKILL.md`, `docs/agent/them-bai-hoc.md` | `verify` gọi `extractFile(..., { cache: true })`, nếu chạy sau `clean` sẽ ghi lại `.tmp/extract/` (làm eval `S1` sót tệp tạm `14/15`) | Thêm `cache: 'read'` (chỉ đọc cache nếu có, không ghi `.tmp/extract/`) cho `cmdVerify`; nhấn mạnh `clean` sau cả `verify` & `npm run check`; khoá bằng test trong `tools/tests/harness-v5.test.mjs` |
 | `tools/tests/package.test.mjs` (trong bản sao eval) | Bản sao eval (`tools/evals/grade.mjs setup`) cố ý bỏ `engine/`, khiến `package.test.mjs:65` trượt 1 test giả (`745/781`) khi agent chạy `npm run check` trong `/tmp/nhip-eval-*` | Dùng `COPY_MARKER` + `fs.existsSync('engine')`: repo thật & CI `windows-latest` luôn kiểm chặt gói `engine/`, bản sao eval đạt `0` trượt |
 
-### 4.2. Đánh giá hệ thống Skill (Giữ / Tối ưu / Có thể bỏ)
+### 4.2. Đánh giá hệ thống Skill (Đã chốt chuẩn UI `emil` không xung đột)
 
 | Skill / Nhóm cấu hình | Vị trí | Phán quyết | Lý do & minh chứng |
 | --- | --- | --- | --- |
+| `emil` (`emilkowalski/skills`, SHA `f2a50de0df80`) | Antigravity (`~/.gemini/config/plugins/emil`) & Claude Code (`emil@emilkowalski`) | **Chốt làm chuẩn UI duy nhất** | Đồng bộ cùng phiên bản trên cả hai môi trường. Nhịp áp dụng tập con Web/CSS/UX (`emil-design-eng`, `animate`, `choreograph`, `animation-performance`, `remove-animations`, `improve-animations`, `find-animation-opportunities`, `break-ui`, `fix-layout-shift`, `mobile-native`, `review-animations`, `learn-taste`, `animation-vocabulary`, `ask-emil`); không dùng phần React/Expo/Swift/thư viện ngoài; `AGENTS.md` + `docs/agent/sua-ma.md` luôn ưu tiên tuyệt đối. |
+| `design-taste-frontend` (`tasteskill 2.5.1`) | Antigravity (`~/.gemini/config/.disabled-skills/`) & Claude marketplace `taste-skill` | **Đã tắt / gỡ marketplace** | Chuyên landing page tiếp thị + cài hook Stop `gate.mjs`, xung đột trực tiếp với giao diện học tập tối giản và bộ `emil`. Đã lưu trữ an toàn trên Antigravity và gỡ marketplace trên Claude Code. |
+| `ui-ux-pro-max@synced`, `impeccable@synced`, `frontend-design@synced` | Claude Code (`settings.json` `enabledPlugins: false`) | **Đã tắt** | Tránh chồng chéo hướng dẫn thẩm mỹ/CSS với `emil@emilkowalski`. |
+| `web-design-guidelines`, `vercel-react-*`, `vercel-composition-patterns`, `vercel-optimize`, `measure-reference-design` | Claude Code (`~/.claude/skills/.archive/`) | **Đã lưu trữ (.archive)** | Nhịp chạy cục bộ (`127.0.0.1` và `file://`), không dùng React/Next.js/Vercel; lưu trữ để không xung đột với `emil` và chuẩn `window.TA`. |
 | `them-bai-hoc` | `.claude/skills/them-bai-hoc/SKILL.md` | **Giữ & Đã tối ưu** | Gọn 30 dòng, bám quy trình `docs/agent/them-bai-hoc.md`, được kiểm chứng bởi cả bộ Harness test và eval thực tế (`S1`, `S4`, `S15`); đã thêm dòng phân biệt `dict` offline và `--online`. |
-| `toeic-coach` (bản trong `engine/`) vs repo gốc `toeic-coach-skill` | `engine/toeic-coach-skill/` | **Đề xuất xoá bản trùng trong `engine/` (hỏi người học trước)** | `diff -rq` với `/home/antigravity/lehuymanh/toeic-coach-skill/toeic-coach` cho `0` khác biệt; rà mã `engine/src/`, `tools/`, `js/`, `.claude/` cho `0` tham chiếu runtime tới bản trong `engine/toeic-coach-skill/`. Giữ repo gốc `toeic-coach-skill`. |
-| Bộ agent `.agents/agents/*.md` | `.agents/agents/` | **Giữ & Đã tối ưu** | Phân vai rõ ràng cho luồng `/swarm` (`SPEC.md`); đã vá lỗi `grep_search` và quy tắc `375 px`. |
-| `github`, `ponytail`, `ponytail-review` | Skill môi trường | **Giữ** | Dùng trực tiếp cho kiểm tra code tối giản, review trước merge, mở PR và theo dõi CI `windows-latest`. |
-| `ponytail-audit`, `ponytail-debt`, `ponytail-gain`, `ponytail-help` | Skill môi trường | **Giữ (tùy chọn)** | Không gây nhiễu luồng thường ngày, chỉ kích hoạt khi gọi đúng lệnh. |
-| `impeccable` | Skill môi trường | **Đã tắt** | Đã tắt sẵn, không tham gia ngữ cảnh thực thi. |
-| `vercel-optimize` | Skill môi trường | **Có thể bỏ / Tắt** | Không dùng được vì Nhịp chạy cục bộ (`127.0.0.1` và `file://`), không triển khai trên Vercel. |
-| `web-app-development`, `migrate-workflows`, `generative_ui`, `env-setup` | Skill môi trường | **Không dùng cho Nhịp (nên tránh/tắt bớt)** | Dễ gợi ES modules/React/Vite hoặc luồng khác trái chuẩn script cổ điển `window.TA` của `AGENTS.md`. |
+| `toeic-coach` (bản trong `engine/`) vs repo gốc `toeic-coach-skill` | `engine/toeic-coach-skill/` | **Đề xuất xoá bản trùng trong `engine/` (hỏi người học trước)** | `diff -rq` với repo gốc `toeic-coach-skill/toeic-coach` cho `0` khác biệt; rà mã `engine/src/`, `tools/`, `js/`, `.claude/` cho `0` tham chiếu runtime tới bản trong `engine/toeic-coach-skill/`. Giữ repo gốc `toeic-coach-skill`. |
+| Bộ agent `.agents/agents/*.md` | `.agents/agents/` | **Giữ & Đã đồng bộ chuẩn Emil** | Phân vai rõ ràng cho luồng `/swarm` (`SPEC.md`); `.agents/agents/ui.md` đã gắn checklist tập con Web/CSS/UX của `emil` và khung `1366`/`1920`/`375` px. |
+| `ponytail`, `ponytail-review`, `ponytail-*` | Skill môi trường | **Giữ** | Dùng cho kiểm tra code tối giản, review trước merge; không xung đột với `emil`. |
 
 ### 4.3. Bằng chứng đo kiểm (Baseline → Phát hiện qua Eval mù → Đã vá & kiểm chứng lại)
 
