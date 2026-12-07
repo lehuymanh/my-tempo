@@ -173,6 +173,7 @@
       const examId = ctx.params.id || '';
       const speed = Math.max(1, Number(ctx.query && ctx.query.speed) || 1);
       const directionsOff = ctx.query && ctx.query.directions === '0';
+      const selfParam = ctx.query && ctx.query.self === '1';
       const $ = (sel) => root.querySelector(sel);
 
       let alive = true;
@@ -181,7 +182,8 @@
       let byQ = {};
       let sessionId = null;
       let selectedQs = new Set();
-      let strictMode = true;
+      let strictMode = !selfParam;
+      let selfStudy = selfParam;
       let withDirections = !directionsOff;
       let restoreDraft = false;
       let hideTime = false;
@@ -377,6 +379,10 @@
 
             <div class="stack-sm">
               <label class="check small">
+                <input type="checkbox" data-sw-wr-self ${selfStudy ? 'checked' : ''}>
+                Chế độ tự luyện (không cần AI): hiện khung trả lời, cụm từ ăn điểm &amp; bài mẫu tham khảo theo câu
+              </label>
+              <label class="check small">
                 <input type="checkbox" data-sw-wr-strict ${strictMode ? 'checked' : ''}>
                 Chế độ Thi thật (tắt Ctrl+C/V/Z và tắt kiểm chính tả, dùng thanh Copy/Cut/Paste/Undo/Redo như phòng thi ETS)
               </label>
@@ -481,6 +487,9 @@
             </div>`
           : '';
 
+        const guideHtml = selfStudy && TA.swSelfCheck
+          ? TA.swSelfCheck.renderPracticeGuide(item, { open: false }) : '';
+
         stageEl.innerHTML = String(html`
           <section class="card sw-wr-card${isEssay ? ' sw-wr-card--split' : ''}">
             ${qPills}
@@ -514,6 +523,7 @@
                 >${a.text}</textarea>
               </div>
             </div>
+            ${guideHtml}
           </section>`);
 
         const area = stageEl.querySelector('[data-sw-wr-textarea]');
@@ -768,6 +778,7 @@
 
       // ---- Events ----
       ctx.on('click', '[data-sw-wr-begin]', () => beginExam());
+      ctx.on('change', '[data-sw-wr-self]', (e, el) => { selfStudy = Boolean(el.checked); });
       ctx.on('change', '[data-sw-wr-strict]', (e, el) => { strictMode = Boolean(el.checked); });
       ctx.on('change', '[data-sw-wr-directions]', (e, el) => { withDirections = Boolean(el.checked); });
       ctx.on('change', '[data-sw-wr-restore]', (e, el) => { restoreDraft = Boolean(el.checked); });

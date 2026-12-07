@@ -49,7 +49,7 @@ index.html               thứ tự <script> = thứ tự tầng: core → domai
 huong-dan.html           hướng dẫn sử dụng cho người học (cập nhật khi đổi giao diện hoặc cách nhờ AI)
 css/tokens.css           mọi màu, cỡ chữ, khoảng cách (sáng + tối)
 js/core/                 namespace, utils, html``, markdown, motion, store (schema + migrations), remote (chế độ máy chủ), sw (Nói & Viết client /api/sw), speech, registry, router, ui
-js/domain/               toeic, srs, fsrs, sessions, vocab, exercises, stats, backup, content-sync, seed, dictations + dictation-engine (chép chính tả), exam (phòng thi), dict (từ điển), sw (Nói & Viết), notes (ghi chú), principles
+js/domain/               toeic, srs, fsrs, sessions, vocab, exercises, stats, backup, content-sync, seed, dictations + dictation-engine (chép chính tả), exam (phòng thi), dict (từ điển), sw + sw-guide (Nói & Viết), notes (ghi chú), principles
 js/features/             mỗi trang hoặc tab là một tệp tự đăng ký qua TA.registry (notes.js: ghi chú & nhật ký; shared/selection-card.js; sw*.js: Nói & Viết #/sw — thư viện, phòng luyện Speaking/Writing, lịch sử, xem chấm điểm rubric & sửa đề)
 content/sessions/<YYYY-MM-DD>-<slug>/   session.json + lesson.md (nguồn nội dung; agent làm việc ở đây)
 content/examples/, content/schema/   mẫu chuẩn Part 1–7 (sao chép cấu trúc từ đây); session.schema.json
