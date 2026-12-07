@@ -403,6 +403,14 @@
           </div>
 
           <div class="row-wrap sw-exam-card__actions">
+            ${exam.ready && (exam.kind === 'pack' || exam.kind === 'video') ? html`
+              <a class="btn btn--primary btn--sm" href="#/sw/speaking/${encId}" data-sw-start-exam>${TA.icon('play')}Làm bài</a>
+              <a class="btn btn--sm" href="#/sw/speaking/${encId}?pick=1" data-sw-practice-exam>${TA.icon('target')}Luyện câu</a>` : ''}
+            ${exam.ready && exam.kind === 'video' ? html`
+              <a class="btn btn--ghost btn--sm" href="#/sw/speaking/${encId}?preview=1" data-sw-preview-video>${TA.icon('eye')}Xem thử</a>` : ''}
+            ${exam.ready && exam.kind === 'writing' ? html`
+              <a class="btn btn--primary btn--sm" href="#/sw/writing/${encId}/practice" data-sw-start-exam>${TA.icon('play')}Làm bài</a>
+              <a class="btn btn--sm" href="#/sw/writing/${encId}/practice?pick=1" data-sw-practice-exam>${TA.icon('target')}Luyện câu</a>` : ''}
             ${exam.kind === 'writing' ? html`
               <a class="btn btn--sm ${exam.ready ? '' : 'btn--primary'}" href="#/sw/writing/${encId}/edit" data-sw-edit-writing>${TA.icon('pen')}Xem &amp; sửa đề</a>` : ''}
             ${exam.kind === 'video' && exam.ready ? html`

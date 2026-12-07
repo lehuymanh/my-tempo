@@ -216,7 +216,7 @@
         <header class="page-head">
           <div class="page-head__text">
             <h1 class="page-title">Nói &amp; Viết</h1>
-            <p class="page-lede">Luyện TOEIC Speaking &amp; Writing ngay trên máy của bạn: quản lý thư viện đề, thêm đề mới và theo dõi cấu trúc chuẩn ETS.</p>
+            <p class="page-lede">Luyện TOEIC Speaking &amp; Writing ngay trên máy của bạn: thư viện đề, phòng luyện bấm giờ, lịch sử bài làm và chấm điểm theo rubric ETS.</p>
           </div>
         </header>
         <div class="stack sw-body" data-sw-body>
@@ -257,6 +257,7 @@
         params: ctx.params,
         query: { ...(ctx.query || {}), tab: tabId },
         path: ctx.path,
+        animate: ctx.animate,
         get state() { return ctx.state; },
         on(event, selector, handler, opts) {
           const listener = (e) => {
@@ -269,6 +270,7 @@
         cleanup(fn) {
           if (typeof fn === 'function') sectionCleanups.push(fn);
         },
+        guard: typeof ctx.guard === 'function' ? ctx.guard : () => {},
         navigate: ctx.navigate,
         setQuery: ctx.setQuery,
         rerender: ctx.rerender,

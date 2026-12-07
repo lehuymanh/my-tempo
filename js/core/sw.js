@@ -219,6 +219,7 @@
       cache: 'no-store',
     };
     if (opts.signal) fetchOpts.signal = opts.signal;
+    if (opts.keepalive) fetchOpts.keepalive = true;
 
     if (body !== undefined && body !== null && m !== 'GET' && m !== 'HEAD') {
       if (isRawBody(body)) {

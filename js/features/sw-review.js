@@ -1,0 +1,766 @@
+/**
+ * Màn xem lại & chấm điểm rubric Speaking (#/sw/review/:id):
+ * - Tổng kết phiên, khoảng điểm 0–200 & cấp ETS (TA.motion.countUp khi ctx.animate), 3 việc nên luyện nhất, kế hoạch 7 ngày.
+ * - Khối chấm điểm TA.swGrade (Claude Code tự động, MCP toeic-speaking, Claude API nếu bật).
+ * - Chi tiết từng câu Q1–Q11: nghe bản ghi qua thanh phát dính đáy, đề bài, lời nhận dạng bấm được từng từ, số đo trôi chảy/phát âm,
+ *   phản hồi âm vị ("Âm này đúng" / hoàn tác qua /phone-feedback), điểm rubric theo tiêu chí, nhận xét kèm mốc giây tua thẳng, bài mẫu và phân tích lại.
+ */
+(function (TA) {
+  'use strict';
+
+  const { html } = TA.h;
+
+  const MIC_QUIET_DBFS = -32;
+  const MIC_LOUD_DBFS = -10;
+  const MAX_SPEAKING_SCORE = { read_aloud: 3, describe_picture: 3, respond_questions: 3, respond_info: 3, express_opinion: 5 };
+
+  function flagKey(q, f) {
+    return `${q}|${Number(f.start).toFixed(2)}|${f.phone}`;
+  }
+
+  function speechLevelText(dbfs) {
+    if (dbfs === null || dbfs === undefined || !Number.isFinite(Number(dbfs))) return null;
+    const v = Number(dbfs);
+    const word = v < MIC_QUIET_DBFS ? 'nhỏ' : v > MIC_LOUD_DBFS ? 'to' : 'vừa';
+    return `${word} (${Math.round(v)} dBFS)`;
+  }
+
+  function fmt1(n) {
+    return Number(n).toLocaleString('vi-VN', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  }
+
+  function audioUrl(sessionId, q, tail = false) {
+    return TA.sw.api.url(`/sessions/${encodeURIComponent(sessionId)}/audio/${q}`, tail ? { tail: 'true' } : undefined);
+  }
+
+  function renderOffline() {
+    return html`
+      <nav class="crumbs" aria-label="Đường dẫn">
+        <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Xem lại Speaking</span>
+      </nav>
+      <section class="card card--roomy sw-status sw-status--offline">
+        <h1 class="sw-status__title">Mở bằng Nhip.cmd để xem bài Speaking</h1>
+        <p class="small muted">Trang này đọc bản ghi âm và kết quả chấm từ bộ máy Nói &amp; Viết cục bộ.</p>
+        <div class="row-wrap sw-status__actions">
+          <a class="btn btn--sm" href="#/sw">${TA.icon('chevron-left')}Về Nói &amp; Viết</a>
+        </div>
+      </section>`;
+  }
+
+  function renderShell() {
+    return html`
+      <nav class="crumbs" aria-label="Đường dẫn">
+        <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<a href="#/sw?tab=attempts">Bài đã làm</a>${TA.icon('chevron-right')}<span>Xem lại Speaking</span>
+      </nav>
+
+      <header class="page-head sw-rev-head">
+        <div class="page-head__text">
+          <h1 class="page-title" data-sw-rev-title>Xem lại Speaking</h1>
+          <p class="page-lede" data-sw-rev-sub>Đang tải chi tiết bài làm…</p>
+        </div>
+        <div class="row-wrap">
+          <a class="btn btn--ghost btn--sm" href="#/sw?tab=attempts">${TA.icon('chevron-left')}Bài đã làm</a>
+          <a class="btn btn--sm" href="#/sw" data-sw-rev-retake hidden>${TA.icon('play')}Làm lại đề này</a>
+          <button type="button" class="btn btn--ghost btn--sm" data-sw-rev-reanalyze-all hidden>${TA.icon('repeat')}Phân tích lại</button>
+          <button type="button" class="btn btn--sm" data-sw-rev-toggle-all>Mở tất cả</button>
+        </div>
+      </header>
+
+      <div class="stack sw-rev-body" data-sw-rev-body>
+        <section class="card card--roomy" data-sw-rev-summary>
+          <p class="small muted">Đang tải dữ liệu phiên nói…</p>
+        </section>
+
+        <section class="card" data-sw-rev-video-card hidden>
+          <div class="card__head">
+            <h2 class="card__title" data-sw-rev-video-title>Đoạn video tham khảo</h2>
+            <button type="button" class="btn btn--ghost btn--sm" data-sw-rev-video-close>${TA.icon('x')}Đóng</button>
+          </div>
+          <video class="sw-video sw-rev-video" controls playsinline preload="metadata" data-sw-rev-video></video>
+        </section>
+
+        <section class="stack-sm" data-sw-rev-items></section>
+      </div>
+
+      <div class="sw-audio-bar" data-sw-rev-audio-bar hidden>
+        <div class="sw-audio-bar__inner">
+          <strong class="small" data-sw-rev-audio-title>Bản ghi của bạn</strong>
+          <audio class="sw-audio-bar__player" controls preload="metadata" data-sw-rev-audio></audio>
+          <button type="button" class="btn btn--ghost btn--sm btn--icon" data-sw-rev-audio-close aria-label="Đóng thanh nghe">${TA.icon('x', { size: 16 })}</button>
+        </div>
+      </div>`;
+  }
+
+  function renderPromptBlock(item, snapshot) {
+    if (!snapshot || !snapshot.data || !Array.isArray(snapshot.data.items)) return '';
+    const srcItem = snapshot.data.items.find((x) => x && x.q === item.q);
+    if (!srcItem) return '';
+    const examId = snapshot.exam_id;
+
+    if (snapshot.kind === 'video') {
+      const txt = srcItem.text || {};
+      const parts = [
+        txt.reference_text && html`<p class="small" lang="en"><strong>Đoạn văn:</strong> ${txt.reference_text}</p>`,
+        txt.context && html`<p class="small" lang="en"><strong>Tình huống:</strong> ${txt.context}</p>`,
+        txt.question_text && html`<p class="small" lang="en"><strong>Câu hỏi:</strong> ${txt.question_text}</p>`,
+      ].filter(Boolean);
+      const hasImg = Boolean(srcItem.image);
+      if (!parts.length && !hasImg) return '';
+      return html`
+        <div class="sw-rev-prompt">
+          <h4 class="sw-rev-subhead">Đề bài</h4>
+          ${hasImg ? html`<img class="sw-rev-img" src="${TA.sw.api.url('/exam/frame', { id: examId, q: item.q })}" alt="Ảnh đề câu ${item.q}" loading="lazy">` : ''}
+          ${parts}
+        </div>`;
+    }
+
+    if (srcItem.task === 'read_aloud' && srcItem.reference_text) {
+      return html`
+        <div class="sw-rev-prompt">
+          <h4 class="sw-rev-subhead">Đề bài</h4>
+          <p class="small" lang="en">${srcItem.reference_text}</p>
+        </div>`;
+    }
+    if (srcItem.task === 'describe_picture' && srcItem.image) {
+      return html`
+        <div class="sw-rev-prompt">
+          <h4 class="sw-rev-subhead">Đề bài</h4>
+          <img class="sw-rev-img" src="${TA.sw.api.url('/exam/media', { id: examId, name: srcItem.image })}" alt="Tranh câu ${item.q}" loading="lazy">
+        </div>`;
+    }
+    if (srcItem.task === 'respond_questions') {
+      const q5 = snapshot.data.items.find((x) => x && x.q === 5);
+      const ctxText = srcItem.context || (q5 && q5.context) || '';
+      return html`
+        <div class="sw-rev-prompt">
+          <h4 class="sw-rev-subhead">Đề bài</h4>
+          ${ctxText ? html`<p class="xs muted" lang="en">${ctxText}</p>` : ''}
+          ${srcItem.question_text ? html`<p class="small" lang="en">${srcItem.question_text}</p>` : ''}
+        </div>`;
+    }
+    if (srcItem.task === 'respond_info') {
+      const withDoc = snapshot.data.items.find((x) => x && x.task === 'respond_info' && (x.document_image || x.document_data));
+      return html`
+        <div class="sw-rev-prompt">
+          <h4 class="sw-rev-subhead">Đề bài</h4>
+          ${srcItem.question_text ? html`<p class="small" lang="en">${srcItem.question_text}</p>` : ''}
+          ${withDoc && withDoc.document_image
+            ? html`<details><summary class="xs muted">Xem tài liệu đính kèm</summary><img class="sw-rev-img" src="${TA.sw.api.url('/exam/media', { id: examId, name: withDoc.document_image })}" alt="Tài liệu câu 8–10" loading="lazy"></details>`
+            : ''}
+        </div>`;
+    }
+    if (srcItem.question_text) {
+      return html`
+        <div class="sw-rev-prompt">
+          <h4 class="sw-rev-subhead">Đề bài</h4>
+          <p class="small" lang="en">${srcItem.question_text}</p>
+        </div>`;
+    }
+    return '';
+  }
+
+  function renderGradeCard(item, g) {
+    if (!g) return '';
+    const top = MAX_SPEAKING_SCORE[item.task] || 3;
+    const fb = g.feedback_vi || { strengths: [], issues: [], practice: [] };
+    const scores = Array.isArray(g.scores) ? g.scores : [];
+    const issues = Array.isArray(fb.issues) ? fb.issues : [];
+    const strengths = Array.isArray(fb.strengths) ? fb.strengths : [];
+    const practice = Array.isArray(fb.practice) ? fb.practice : [];
+    const limitations = Array.isArray(g.limitations) ? g.limitations : [];
+
+    return html`
+      <div class="sw-rubric-card">
+        <div class="row-wrap sw-rubric-card__scores">
+          ${scores.map((s) => html`
+            <span class="chip chip--accent">${TA.sw.CRITERION_LABELS[s.criterion] || s.criterion}: ${s.score}/${top}</span>`)}
+          <span class="xs muted">Độ tin cậy: ${TA.sw.CONFIDENCE_LABELS[g.confidence] || g.confidence || '—'}</span>
+          ${g.needs_review ? html`<span class="chip chip--warn">Cần giáo viên xem lại</span>` : ''}
+        </div>
+
+        <details class="sw-feedback-details" open>
+          <summary>Nhận xét chi tiết theo rubric</summary>
+          <div class="stack-sm sw-feedback-body">
+            ${strengths.length ? html`<p class="small"><strong>Điểm tốt:</strong> ${strengths.join('; ')}</p>` : ''}
+            ${issues.length ? html`
+              <ul class="sw-issue-list small">
+                ${issues.map((iss) => html`
+                  <li>
+                    ${iss.timestamp_s !== null && iss.timestamp_s !== undefined ? html`
+                      <button type="button" class="link-btn sw-mono" data-sw-seek-q="${item.q}" data-sw-seek-t="${iss.timestamp_s}" title="Nghe lại đoạn này">${fmt1(iss.timestamp_s)} s</button> ` : ''}
+                    ${iss.quote ? html`<q lang="en">${iss.quote}</q> ` : ''}
+                    <span>${iss.problem}.</span>
+                    ${iss.fix ? html` <span class="sw-good-text">Cách sửa: ${iss.fix}</span>` : ''}
+                  </li>`)}
+              </ul>` : ''}
+            ${practice.length ? html`<p class="small"><strong>Gợi ý luyện tập:</strong> ${practice.join('; ')}</p>` : ''}
+            ${g.improved_answer_en ? html`
+              <details>
+                <summary class="small">Bài mẫu gợi ý</summary>
+                <p class="sw-sample-text" lang="en">${g.improved_answer_en}</p>
+              </details>` : ''}
+            ${limitations.length ? html`<p class="xs muted">Giới hạn bằng chứng: ${limitations.join('; ')}</p>` : ''}
+          </div>
+        </details>
+      </div>`;
+  }
+
+  function renderScoreSummary(summaryObj) {
+    const sc = summaryObj.score || {};
+    const s = summaryObj.summary || {};
+    const formatted = TA.sw.formatScoreRange(sc, { kind: 'speaking' });
+    const top = Array.isArray(s.top_priorities) ? s.top_priorities.slice(0, 3) : [];
+    const strengths = Array.isArray(s.overall_strengths) ? s.overall_strengths : [];
+    const plan = Array.isArray(s.study_plan_7_days) ? s.study_plan_7_days : [];
+    const needReview = Array.isArray(s.items_needing_human_review) ? s.items_needing_human_review : [];
+    const lo = Array.isArray(sc.scaled_range) ? sc.scaled_range[0] : null;
+    const hi = Array.isArray(sc.scaled_range) ? sc.scaled_range[1] : null;
+
+    return html`
+      <div class="sw-score-summary">
+        <div class="sw-score-hero">
+          ${lo != null && hi != null ? html`
+            <div class="sw-score-hero__big">
+              <span data-sw-count-lo="${lo}">${lo}</span>–<span data-sw-count-hi="${hi}">${hi}</span>
+            </div>
+            ${formatted.levels ? html`<span class="chip chip--accent">${formatted.levels}</span>` : ''}
+            ${formatted.raw ? html`<span class="small muted">Tổng thô ${formatted.raw}</span>` : ''}` : html`
+            <div class="sw-score-hero__big">${sc.raw_total}/${sc.raw_max}</div>
+            <span class="small muted">điểm thô (bài luyện câu lẻ)</span>`}
+        </div>
+        ${sc.label ? html`<p class="xs sw-warn-text">${sc.label}</p>` : ''}
+        ${top.length ? html`
+          <div class="sw-priorities">
+            <h3 class="sw-rev-subhead">3 việc nên luyện nhất</h3>
+            <ol class="small">${top.map((p) => html`<li>${p}</li>`)}</ol>
+          </div>` : ''}
+        ${strengths.length ? html`
+          <details>
+            <summary class="small">Điểm mạnh tổng thể</summary>
+            <ul class="small">${strengths.map((p) => html`<li>${p}</li>`)}</ul>
+          </details>` : ''}
+        ${plan.length ? html`
+          <details>
+            <summary class="small">Kế hoạch luyện 7 ngày</summary>
+            <ul class="small">${plan.map((p) => html`<li>${p}</li>`)}</ul>
+          </details>` : ''}
+        ${needReview.length ? html`<p class="xs muted">Câu nên nhờ giáo viên xem thêm: ${needReview.join(', ')}.</p>` : ''}
+        ${s.confidence_note ? html`<p class="xs muted">${s.confidence_note}</p>` : ''}
+      </div>`;
+  }
+
+  TA.registry.page({
+    id: 'sw-review',
+    path: '/sw/review/:id',
+    title: 'Xem lại Speaking',
+    render() {
+      if (!TA.sw || !TA.sw.enabled) return renderOffline();
+      return renderShell();
+    },
+    mount(root, ctx) {
+      if (!TA.sw || !TA.sw.enabled) return;
+
+      const sessionId = ctx.params.id || '';
+      const $ = (sel) => root.querySelector(sel);
+
+      let alive = true;
+      let pollTimer = null;
+      let wordStopTimer = null;
+      let videoStopAt = null;
+      let animatedScore = false;
+      let snapshot = null;
+      let session = null;
+      let analysisMap = {};
+      let gradesMap = {};
+      let gradeSummary = null;
+      let queue = { queued: [], running: null };
+      let markedCorrect = new Set();
+
+      const audioBar = $('[data-sw-rev-audio-bar]');
+      const audioEl = $('[data-sw-rev-audio]');
+      const audioTitle = $('[data-sw-rev-audio-title]');
+      const videoCard = $('[data-sw-rev-video-card]');
+      const videoEl = $('[data-sw-rev-video]');
+      const videoTitle = $('[data-sw-rev-video-title]');
+
+      ctx.cleanup(() => {
+        alive = false;
+        if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+        if (wordStopTimer) { clearTimeout(wordStopTimer); wordStopTimer = null; }
+        if (audioEl) { try { audioEl.pause(); audioEl.removeAttribute('src'); } catch { /* ignore */ } }
+        if (videoEl) { try { videoEl.pause(); videoEl.removeAttribute('src'); } catch { /* ignore */ } }
+      });
+
+      if (videoEl) {
+        const onTime = () => {
+          if (videoStopAt !== null && videoEl.currentTime >= videoStopAt) {
+            videoEl.pause();
+            videoStopAt = null;
+          }
+        };
+        videoEl.addEventListener('timeupdate', onTime);
+        ctx.cleanup(() => videoEl.removeEventListener('timeupdate', onTime));
+      }
+
+      async function loadAudioFor(q) {
+        if (!audioEl || !audioBar) return null;
+        audioBar.hidden = false;
+        if (audioTitle) audioTitle.textContent = `Câu ${q}: bản ghi của bạn`;
+        if (audioEl.dataset.q !== String(q)) {
+          audioEl.dataset.q = String(q);
+          audioEl.src = audioUrl(sessionId, q);
+          await new Promise((resolve) => {
+            audioEl.addEventListener('loadedmetadata', resolve, { once: true });
+            audioEl.addEventListener('error', resolve, { once: true });
+          });
+        }
+        return audioEl;
+      }
+
+      async function playAnswer(q, from = 0, duration = null) {
+        if (wordStopTimer) { clearTimeout(wordStopTimer); wordStopTimer = null; }
+        const el = await loadAudioFor(q);
+        if (!el) return;
+        el.currentTime = Math.max(0, Number(from) || 0);
+        const p = el.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+        if (duration && duration > 0) {
+          wordStopTimer = setTimeout(() => { try { el.pause(); } catch { /* ignore */ } }, duration * 1000);
+        }
+      }
+
+      function playVideoClip(title, segments) {
+        if (!videoEl || !videoCard || !Array.isArray(segments) || !segments.length) return;
+        const [start, end] = segments[0];
+        videoCard.hidden = false;
+        if (videoTitle) videoTitle.textContent = title;
+        videoEl.currentTime = start;
+        videoStopAt = end;
+        const p = videoEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+        if (typeof videoCard.scrollIntoView === 'function') videoCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      function activePhoneFlags(summary, q) {
+        const flags = (summary && summary.phone_level && Array.isArray(summary.phone_level.flags))
+          ? summary.phone_level.flags : [];
+        return flags.filter((f) => !markedCorrect.has(flagKey(q, f)));
+      }
+
+      function renderTranscript(summary, q) {
+        if (!summary.words || !summary.words.length) {
+          return html`<p class="sw-transcript" lang="en">${summary.transcript || ''}</p>`;
+        }
+        const flagged = new Map();
+        for (const f of activePhoneFlags(summary, q)) {
+          if (f.word_pos !== null && f.word_pos !== undefined) {
+            flagged.set(f.word_pos, [...(flagged.get(f.word_pos) || []), `/${f.ipa}/`]);
+          }
+        }
+        return html`
+          <p class="sw-transcript" lang="en">
+            ${summary.words.map((w, idx) => {
+              const pct = Math.round((Number(w.p) || 0) * 100);
+              const low = Number(w.p) < Number(summary.low_conf_p || 0.6);
+              const phones = flagged.get(idx);
+              const cls = phones ? (low ? 'sw-word is-low is-phone' : 'sw-word is-phone')
+                : low ? 'sw-word is-low' : 'sw-word';
+              const tip = phones
+                ? `Có âm cần nghe lại: ${phones.join(', ')}. Bấm để nghe.`
+                : low ? `Máy nghe không chắc (${pct}%). Bấm để nghe lại.` : `Độ tin cậy ${pct}%. Bấm để nghe lại.`;
+              return html`${idx ? ' ' : ''}<button
+                type="button"
+                class="${cls}"
+                title="${tip}"
+                data-sw-play-word-q="${q}"
+                data-sw-word-start="${w.start}"
+                data-sw-word-end="${w.end}"
+              >${w.w}</button>`;
+            })}
+          </p>`;
+      }
+
+      function renderPhoneFlags(summary, q) {
+        const level = summary.phone_level || {};
+        if (!level.status || level.status === 'absent') return '';
+        if (level.status !== 'ok') {
+          return level.reason ? html`<p class="xs muted">Chưa xét phát âm theo từng âm: ${level.reason}.</p>` : '';
+        }
+        const flags = Array.isArray(level.flags) ? level.flags : [];
+        if (!flags.length) {
+          return html`<p class="xs muted">Máy không gắn cờ âm nào trong câu này (máy chỉ bắt một phần lỗi rõ nhất).</p>`;
+        }
+        const precision = level.precision ? Math.round(level.precision * 10) : 6;
+        return html`
+          <div class="sw-phone-flags">
+            <h4 class="sw-rev-subhead">Âm có thể chưa chuẩn</h4>
+            <p class="xs muted">Khoảng ${precision}/10 cờ là lỗi thật. Bấm Nghe để tự kiểm; nếu bạn phát âm ổn, bấm "Âm này đúng".</p>
+            <ul class="sw-phone-list">
+              ${flags.map((f, idx) => {
+                const marked = markedCorrect.has(flagKey(q, f));
+                const tip = !marked && TA.sw.PHONE_TIPS[f.phone] ? TA.sw.PHONE_TIPS[f.phone] : '';
+                return html`
+                  <li class="sw-phone-item${marked ? ' is-marked' : ''}">
+                    <div class="sw-phone-item__row">
+                      <span class="small">
+                        <strong lang="en">${f.word}</strong>
+                        <span class="sw-ipa" lang="en"> /${f.ipa}/</span>
+                        ${marked ? html`<span class="xs muted"> · đã đánh dấu là đúng</span>` : f.heard_ipa ? html` nghe giống <span class="sw-ipa" lang="en">/${f.heard_ipa}/</span>` : ''}
+                        <span class="xs muted sw-mono"> · ${fmt1(f.start)} s</span>
+                      </span>
+                      <div class="row-wrap">
+                        <button type="button" class="btn btn--ghost btn--sm" data-sw-play-word-q="${q}" data-sw-word-start="${f.start}" data-sw-word-end="${f.end}">${TA.icon('play')}Nghe</button>
+                        <button type="button" class="btn btn--ghost btn--sm" data-sw-phone-toggle="${q}" data-sw-phone-idx="${idx}" aria-pressed="${marked ? 'true' : 'false'}">${marked ? 'Bỏ đánh dấu' : 'Âm này đúng'}</button>
+                      </div>
+                    </div>
+                    ${tip ? html`<p class="xs muted sw-phone-tip">Gợi ý: ${tip}</p>` : ''}
+                  </li>`;
+              })}
+            </ul>
+          </div>`;
+      }
+
+      function renderAnalysisBlock(summary, q) {
+        const metrics = [
+          summary.response_latency_s != null && `Bắt đầu sau ${fmt1(summary.response_latency_s)} s`,
+          summary.speech_rate_wpm != null && `Tốc độ ${Math.round(summary.speech_rate_wpm)} từ/phút`,
+          speechLevelText(summary.speech_level_dbfs) && `Mức nói: ${speechLevelText(summary.speech_level_dbfs)}`,
+          summary.long_pause_count != null && `Ngừng ≥ 1 s: ${summary.long_pause_count}`,
+          summary.filled_pauses != null && `Từ đệm: ${summary.filled_pauses}`,
+          summary.match_rate != null && `Khớp đề ${Math.round(summary.match_rate * 100)}%`,
+          summary.facts_total ? `Thông tin đúng ${summary.facts_found}/${summary.facts_total}` : null,
+        ].filter(Boolean);
+
+        return html`
+          <div class="sw-analysis-block">
+            <h4 class="sw-rev-subhead">${summary.transcript ? 'Máy nghe được (bấm từ để nghe lại)' : 'Chỉ số phân tích'}</h4>
+            ${summary.transcript ? renderTranscript(summary, q) : ''}
+            ${summary.low_conf_count ? html`<p class="xs muted">Từ tô màu (${summary.low_conf_count}/${summary.words.length} từ): máy nghe chưa chắc chắn.</p>` : ''}
+            ${renderPhoneFlags(summary, q)}
+            ${metrics.length ? html`<div class="row-wrap sw-metric-chips">${metrics.map((m) => html`<span class="chip chip--outline">${m}</span>`)}</div>` : ''}
+          </div>`;
+      }
+
+      function renderItemRow(item, openSet) {
+        const g = gradesMap[item.q];
+        const a = analysisMap[item.q] || {};
+        const top = MAX_SPEAKING_SCORE[item.task] || 3;
+        const isVideo = snapshot && snapshot.kind === 'video';
+        const done = Boolean(session && session.completed_at);
+        const timingItem = isVideo && snapshot.data && Array.isArray(snapshot.data.items)
+          ? snapshot.data.items.find((x) => x && x.q === item.q) : null;
+
+        const scoreChip = g
+          ? html`<span class="chip chip--accent">${(g.scores || []).map((s) => (s.criterion === 'holistic' ? `${s.score}/${top}` : `${TA.sw.CRITERION_LABELS[s.criterion] || s.criterion} ${s.score}/${top}`)).join(' · ')}</span>`
+          : '';
+
+        const statusChips = [];
+        if (!item.has_audio) {
+          statusChips.push(html`<span class="chip chip--outline">Chưa ghi</span>`);
+        } else {
+          for (const f of item.flags || []) {
+            if (TA.sw.INFO_FLAGS.has(f) || statusChips.length >= 2) continue;
+            const lb = TA.sw.FLAG_LABELS[f] || f;
+            const text = f === 'overrun' && item.overrun_s ? `${lb} ${fmt1(item.overrun_s)} s` : lb;
+            statusChips.push(html`<span class="chip ${f === 'overrun' ? 'chip--danger' : 'chip--warn'}">${text}</span>`);
+          }
+          const running = queue.running === item.q;
+          if (statusChips.length < 2 && (running || (a.status && a.status !== 'analyzed'))) {
+            statusChips.push(html`<span class="chip ${a.status === 'failed' ? 'chip--danger' : 'chip--info'}">${running ? 'Đang phân tích…' : TA.sw.ANALYSIS_LABELS[a.status] || a.status}</span>`);
+          }
+        }
+
+        return html`
+          <details class="card sw-qrow" data-sw-qrow="${item.q}" ${openSet.has(item.q) ? 'open' : ''}>
+            <summary class="sw-qrow__summary">
+              <span class="sw-qrow__name">
+                <strong>Câu ${item.q}</strong>
+                <span class="xs muted">${TA.sw.taskLabel(item.task)}</span>
+              </span>
+              <span class="row-wrap sw-qrow__chips">
+                ${scoreChip}
+                ${statusChips}
+                ${item.has_audio ? html`
+                  <button type="button" class="btn btn--ghost btn--sm" data-sw-listen-q="${item.q}">${TA.icon('play')}Nghe</button>` : ''}
+              </span>
+            </summary>
+            <div class="stack sw-qrow__body">
+              ${item.duration_s !== null && item.duration_s !== undefined ? html`
+                <div class="row-wrap">
+                  <span class="chip chip--outline">Đã nói ${fmt1(item.duration_s)} s / ${item.expected_resp_s} s</span>
+                  ${(item.flags || []).filter((f) => !TA.sw.INFO_FLAGS.has(f)).map((f) => html`
+                    <span class="chip ${f === 'overrun' ? 'chip--danger' : 'chip--warn'}">${TA.sw.FLAG_LABELS[f] || f}</span>`)}
+                </div>` : ''}
+
+              ${renderPromptBlock(item, snapshot)}
+              ${renderGradeCard(item, g)}
+              ${a.summary ? renderAnalysisBlock(a.summary, item.q) : ''}
+              ${a.status === 'failed' ? html`
+                <div class="row-wrap">
+                  <p class="small sw-error-text">${a.error || 'Phân tích thất bại.'}</p>
+                  <button type="button" class="btn btn--sm" data-sw-reanalyze-q="${item.q}">${TA.icon('repeat')}Phân tích lại câu ${item.q}</button>
+                </div>` : ''}
+
+              ${item.has_tail && (item.flags || []).includes('overrun') ? html`
+                <details>
+                  <summary class="xs muted">Nghe phần nói quá giờ (không tính điểm)</summary>
+                  <audio controls preload="none" src="${audioUrl(sessionId, item.q, true)}" aria-label="Phần nói quá giờ câu ${item.q}"></audio>
+                </details>` : ''}
+
+              ${isVideo && done && timingItem ? html`
+                ${timingItem.text && timingItem.text.sample_answer_text ? html`
+                  <details>
+                    <summary class="small">Lời trả lời mẫu của video</summary>
+                    <p class="sw-sample-text" lang="en">${timingItem.text.sample_answer_text}</p>
+                  </details>` : ''}
+                <div class="row-wrap">
+                  ${timingItem.sample_answer && timingItem.sample_answer.length ? html`
+                    <button type="button" class="btn btn--sm" data-sw-vid-clip="sample" data-sw-vid-q="${item.q}">${TA.icon('play')}Xem trả lời mẫu</button>` : ''}
+                  ${timingItem.teacher_review && timingItem.teacher_review.length ? html`
+                    <button type="button" class="btn btn--sm" data-sw-vid-clip="review" data-sw-vid-q="${item.q}">${TA.icon('play')}Xem giáo viên chữa</button>` : ''}
+                </div>` : ''}
+            </div>
+          </details>`;
+      }
+
+      function renderSummarySection() {
+        const box = $('[data-sw-rev-summary]');
+        if (!box || !session) return;
+        const recorded = (session.items || []).filter((i) => i.has_audio);
+        const spoken = recorded.reduce((sum, i) => sum + (Number(i.duration_s) || 0), 0);
+        const overruns = (session.items || []).filter((i) => (i.flags || []).includes('overrun')).length;
+        const analyzedCount = recorded.filter((i) => (analysisMap[i.q] || {}).status === 'analyzed').length;
+        const st = TA.sw.attemptStatus({ ...session, kind: 'speaking', summary: gradeSummary, analyzed_count: analyzedCount, recorded_count: recorded.length });
+
+        box.innerHTML = String(html`
+          <div class="stack">
+            <div class="row-wrap sw-rev-meta">
+              <span class="chip ${st.chip}">${st.label}</span>
+              ${session.practice ? html`<span class="chip chip--outline">Bài luyện: câu ${(session.questions || []).join(', ')}</span>` : ''}
+              <span class="xs muted">${TA.sw.formatDateTime(session.created_at)}</span>
+              <span class="xs muted sw-mono">Mã ${session.id}</span>
+            </div>
+            <div class="row-wrap sw-metric-chips">
+              <span class="chip chip--outline">Đã ghi ${recorded.length}/${(session.items || []).length} câu</span>
+              <span class="chip chip--outline">Thời gian nói ${TA.sw.formatDuration(spoken)}</span>
+              <span class="chip ${overruns ? 'chip--warn' : 'chip--outline'}">${overruns ? `Quá giờ ${overruns} câu` : 'Không quá giờ'}</span>
+              ${recorded.length ? html`<span class="chip ${analyzedCount === recorded.length ? 'chip--accent' : 'chip--info'}">Phân tích ${analyzedCount}/${recorded.length} câu</span>` : ''}
+            </div>
+            <div data-sw-rev-score-slot>
+              ${gradeSummary ? renderScoreSummary(gradeSummary) : ''}
+            </div>
+          </div>`);
+
+        const scoreSlot = box.querySelector('[data-sw-rev-score-slot]');
+        if (gradeSummary && !animatedScore && ctx.animate && TA.motion && typeof TA.motion.countUp === 'function') {
+          animatedScore = true;
+          const loEl = scoreSlot && scoreSlot.querySelector('[data-sw-count-lo]');
+          const hiEl = scoreSlot && scoreSlot.querySelector('[data-sw-count-hi]');
+          if (loEl) TA.motion.countUp(loEl, Number(loEl.dataset.swCountLo));
+          if (hiEl) TA.motion.countUp(hiEl, Number(hiEl.dataset.swCountHi));
+        } else if (!gradeSummary && scoreSlot && TA.swGrade) {
+          TA.swGrade.mountGradeBlock(scoreSlot, {
+            kind: 'speaking',
+            sessionId: session.id,
+            totalCount: (session.items || []).length,
+            gradedCount: Object.keys(gradesMap).length,
+            ctx,
+            onDone: () => refresh(),
+          });
+        }
+      }
+
+      function renderItemsList() {
+        const listEl = $('[data-sw-rev-items]');
+        if (!listEl || !session) return;
+        const prevOpen = new Set([...listEl.querySelectorAll('[data-sw-qrow][open]')].map((el) => Number(el.dataset.swQrow)));
+        listEl.innerHTML = String(html`${(session.items || []).map((item) => renderItemRow(item, prevOpen))}`);
+      }
+
+      async function refresh() {
+        if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+        const [ses, an, gr, fb] = await Promise.all([
+          TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}`),
+          TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/analysis`),
+          TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/grades`),
+          TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/phone-feedback`).catch(() => ({ correct: [] })),
+        ]);
+        if (!alive) return;
+        session = ses;
+        analysisMap = Object.fromEntries((an.items || []).map((i) => [i.q, i]));
+        gradesMap = Object.fromEntries((gr.grades || []).map((g) => [g.q, g]));
+        gradeSummary = gr.summary || null;
+        queue = an.queue || { queued: [], running: null };
+        markedCorrect = new Set((fb.correct || []).map((c) => flagKey(c.q, c)));
+
+        const titleEl = $('[data-sw-rev-title]');
+        const subEl = $('[data-sw-rev-sub]');
+        const retake = $('[data-sw-rev-retake]');
+        const reAll = $('[data-sw-rev-reanalyze-all]');
+        const name = session.exam_title || session.test_id || 'Bài Speaking';
+        if (titleEl) titleEl.textContent = name;
+        if (subEl) subEl.textContent = `Xem lại bản ghi, số đo phát âm và điểm rubric TOEIC Speaking.`;
+        document.title = `${name} · Xem lại Speaking · Nhịp TOEIC`;
+        if (retake && session.exam_id) {
+          retake.href = `#/sw/speaking/${encodeURIComponent(session.exam_id)}`;
+          retake.hidden = false;
+        }
+        if (reAll) reAll.hidden = !(session.items || []).some((i) => i.has_audio);
+
+        renderSummarySection();
+        renderItemsList();
+
+        if (queue.running !== null || (Array.isArray(queue.queued) && queue.queued.length > 0)) {
+          pollTimer = setTimeout(() => { refresh().catch(() => {}); }, 3000);
+        }
+      }
+
+      // ---- Events ----
+      ctx.on('click', '[data-sw-rev-toggle-all]', (e, btn) => {
+        const rows = [...root.querySelectorAll('[data-sw-qrow]')];
+        const openAll = rows.some((r) => !r.open);
+        for (const r of rows) r.open = openAll;
+        btn.textContent = openAll ? 'Đóng tất cả' : 'Mở tất cả';
+      });
+
+      ctx.on('click', '[data-sw-listen-q]', (e, btn) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const q = Number(btn.dataset.swListenQ);
+        if (Number.isInteger(q)) playAnswer(q, 0);
+      });
+
+      ctx.on('click', '[data-sw-seek-q]', (e, btn) => {
+        const q = Number(btn.dataset.swSeekQ);
+        const t = Number(btn.dataset.swSeekT);
+        if (Number.isInteger(q) && Number.isFinite(t)) playAnswer(q, Math.max(0, t - 0.5));
+      });
+
+      ctx.on('click', '[data-sw-play-word-q]', (e, btn) => {
+        const q = Number(btn.dataset.swPlayWordQ);
+        const start = Number(btn.dataset.swWordStart) || 0;
+        const end = Number(btn.dataset.swWordEnd) || start + 0.5;
+        if (Number.isInteger(q)) playAnswer(q, Math.max(0, start - 0.3), Math.max(0.5, end - start + 0.7));
+      });
+
+      ctx.on('click', '[data-sw-phone-toggle]', async (e, btn) => {
+        const q = Number(btn.dataset.swPhoneToggle);
+        const idx = Number(btn.dataset.swPhoneIdx);
+        const a = analysisMap[q];
+        const f = a && a.summary && a.summary.phone_level && a.summary.phone_level.flags && a.summary.phone_level.flags[idx];
+        if (!f) return;
+        const key = flagKey(q, f);
+        const wasMarked = markedCorrect.has(key);
+        btn.disabled = true;
+        try {
+          if (wasMarked) {
+            await TA.sw.api.del(`/sessions/${encodeURIComponent(sessionId)}/phone-feedback`, {
+              query: { q, start: f.start, phone: f.phone },
+            });
+            markedCorrect.delete(key);
+            TA.ui.toast(`Đã bỏ đánh dấu âm /${f.ipa}/.`);
+          } else {
+            await TA.sw.api.put(`/sessions/${encodeURIComponent(sessionId)}/phone-feedback`, {
+              q,
+              start: f.start,
+              phone: f.phone,
+              word: f.word,
+              heard: f.heard || null,
+              p_error: f.p_error ?? null,
+            });
+            markedCorrect.add(key);
+            TA.ui.toast(`Đã ghi: âm /${f.ipa}/ trong "${f.word}" là đúng.`, {
+              action: {
+                label: 'Hoàn tác',
+                run: async () => {
+                  try {
+                    await TA.sw.api.del(`/sessions/${encodeURIComponent(sessionId)}/phone-feedback`, {
+                      query: { q, start: f.start, phone: f.phone },
+                    });
+                    markedCorrect.delete(key);
+                    if (alive) renderItemsList();
+                  } catch { /* ignore */ }
+                },
+              },
+            });
+          }
+          if (alive) renderItemsList();
+        } catch (err) {
+          btn.disabled = false;
+          TA.ui.toast((err && (err.userMessage || err.message)) || 'Không lưu được phản hồi âm vị.', { type: 'error' });
+        }
+      });
+
+      ctx.on('click', '[data-sw-reanalyze-q]', async (e, btn) => {
+        const q = Number(btn.dataset.swReanalyzeQ);
+        btn.disabled = true;
+        try {
+          await TA.sw.api.post(`/sessions/${encodeURIComponent(sessionId)}/analyze`, {}, { query: { q } });
+          TA.ui.toast(`Đã đưa câu ${q} vào hàng đợi phân tích lại.`);
+          await refresh();
+        } catch (err) {
+          btn.disabled = false;
+          TA.ui.toast((err && (err.userMessage || err.message)) || 'Không phân tích lại được.', { type: 'error' });
+        }
+      });
+
+      ctx.on('click', '[data-sw-rev-reanalyze-all]', async (e, btn) => {
+        btn.disabled = true;
+        try {
+          await TA.sw.api.post(`/sessions/${encodeURIComponent(sessionId)}/analyze`, {});
+          TA.ui.toast('Đã đưa toàn bộ câu vào hàng đợi phân tích lại.');
+          await refresh();
+        } catch (err) {
+          TA.ui.toast((err && (err.userMessage || err.message)) || 'Không phân tích lại được.', { type: 'error' });
+        } finally {
+          if (alive) btn.disabled = false;
+        }
+      });
+
+      ctx.on('click', '[data-sw-vid-clip]', (e, btn) => {
+        const q = Number(btn.dataset.swVidQ);
+        const type = btn.dataset.swVidClip;
+        const item = snapshot && snapshot.data && Array.isArray(snapshot.data.items)
+          ? snapshot.data.items.find((x) => x && x.q === q) : null;
+        if (!item) return;
+        const segs = type === 'review' ? item.teacher_review : item.sample_answer;
+        const label = type === 'review' ? `Câu ${q}: giáo viên chữa` : `Câu ${q}: trả lời mẫu`;
+        playVideoClip(label, segs);
+      });
+
+      ctx.on('click', '[data-sw-rev-video-close]', () => {
+        if (videoEl) videoEl.pause();
+        if (videoCard) videoCard.hidden = true;
+      });
+
+      ctx.on('click', '[data-sw-rev-audio-close]', () => {
+        if (audioEl) audioEl.pause();
+        if (audioBar) audioBar.hidden = true;
+      });
+
+      // ---- Initial load ----
+      TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/exam`).then((snap) => {
+        if (!alive) return;
+        snapshot = snap;
+        if (snap && snap.kind === 'video' && videoEl && snap.exam_id) {
+          videoEl.src = TA.sw.api.url('/exam/video', { id: snap.exam_id });
+        }
+        return refresh();
+      }).catch((err) => {
+        if (!alive) return;
+        const box = $('[data-sw-rev-summary]');
+        if (box) {
+          box.innerHTML = String(html`
+            <p class="small sw-error-text">${(err && (err.userMessage || err.message)) || 'Không tải được bài Speaking.'}</p>
+            <div class="row-wrap"><a class="btn btn--sm" href="#/sw?tab=attempts">Về Bài đã làm</a></div>`);
+        }
+      });
+    },
+  });
+
+  TA.swReview = {
+    flagKey,
+    speechLevelText,
+    audioUrl,
+  };
+})(window.TA);

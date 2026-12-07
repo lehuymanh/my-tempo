@@ -1,0 +1,844 @@
+/**
+ * Phòng luyện TOEIC Writing (#/sw/writing/:id/practice):
+ * - Đồng hồ theo phần chuẩn ETS: Q1–5 chung 8 phút (tự chia tỷ lệ 96 s/câu khi luyện lẻ), Q6 10 phút, Q7 10 phút, Q8 30 phút.
+ * - Đếm từ trực tiếp, thanh công cụ Copy/Cut/Paste/Undo/Redo chuẩn bài thi máy, lưu nháp cục bộ (localStorage) + tự lưu về bộ máy Python mỗi 5 giây.
+ * - Bảo vệ rời trang qua ctx.guard và beforeunload, gửi bản lưu cuối qua pagehide (keepalive), nộp bài POST /writing/sessions/:id/finish → #/sw/writing-review/:id.
+ */
+(function (TA) {
+  'use strict';
+
+  const { html } = TA.h;
+
+  const AUTOSAVE_MS = 5000;
+  const DRAFT_PREFIX = 'nhip-sw-writing-draft:';
+
+  const WRITING_PARTS = {
+    1: {
+      title: 'Questions 1-5: Write a Sentence Based on a Picture',
+      paras: [
+        'In this part of the test, you will write ONE sentence about each picture. Under each picture are TWO words or phrases that your sentence must include. You may change the forms of the words and use them in any order.',
+        'Your sentences will be scored on grammar and on how well they match the picture.',
+        'You have 8 minutes for Questions 1-5. You can move between these five questions with Back and Next.',
+      ],
+      example: ['man / table', 'A man is cleaning the table after lunch.'],
+    },
+    2: {
+      title: 'Questions 6-7: Respond to a Written Request',
+      paras: [
+        'In this part of the test, you will show how well you can write a reply to an e-mail.',
+        'Your reply will be scored on the quality and variety of your sentences, your vocabulary, and your organization.',
+        'You have 10 minutes to read and answer each e-mail.',
+      ],
+    },
+    3: {
+      title: 'Question 8: Write an Opinion Essay',
+      paras: [
+        'In this part of the test, you will write an essay that states, explains, and supports your opinion on an issue. Typically, an effective essay will contain a minimum of 300 words.',
+        'Your essay will be scored on how well you support your opinion with reasons and/or examples, and on your grammar, vocabulary, and organization.',
+        'You have 30 minutes to plan, write, and revise your essay.',
+      ],
+    },
+  };
+
+  function draftKey(examId) {
+    return DRAFT_PREFIX + String(examId || '');
+  }
+
+  function loadLocalDraft(examId) {
+    try {
+      const raw = localStorage.getItem(draftKey(examId));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveLocalDraft(examId, answersMap) {
+    try {
+      const payload = { updatedAt: new Date().toISOString(), answers: {} };
+      for (const [q, entry] of Object.entries(answersMap || {})) {
+        payload.answers[q] = String((entry && entry.text) || '');
+      }
+      localStorage.setItem(draftKey(examId), JSON.stringify(payload));
+    } catch { /* localStorage đầy hoặc bị chặn */ }
+  }
+
+  function clearLocalDraft(examId) {
+    try { localStorage.removeItem(draftKey(examId)); } catch { /* ignore */ }
+  }
+
+  function questionsLabel(qs) {
+    if (!Array.isArray(qs) || !qs.length) return '';
+    if (qs.length === 1) return `Câu ${qs[0]}`;
+    return qs.join(',') === '1,2,3,4,5' ? 'Câu 1–5' : `Câu ${qs.join(', ')}`;
+  }
+
+  function mediaUrl(examId, name) {
+    return TA.sw.api.url('/exam/media', { id: examId, name });
+  }
+
+  function renderOffline() {
+    return html`
+      <nav class="crumbs" aria-label="Đường dẫn">
+        <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Phòng luyện Writing</span>
+      </nav>
+      <section class="card card--roomy sw-status sw-status--offline">
+        <h1 class="sw-status__title">Mở bằng Nhip.cmd để luyện Writing</h1>
+        <p class="small muted">Phòng luyện Writing cần máy chủ cục bộ của Nhịp để tải đề và lưu bài viết vào bộ máy Python.</p>
+        <div class="row-wrap sw-status__actions">
+          <a class="btn btn--sm" href="#/sw">${TA.icon('chevron-left')}Về Nói &amp; Viết</a>
+        </div>
+      </section>`;
+  }
+
+  function renderShell() {
+    return html`
+      <div class="sw-room sw-room--writing" data-sw-wr-room>
+        <h1 class="sr-only" data-sw-wr-sr-title>Phòng luyện TOEIC Writing</h1>
+        <div class="sw-room__bar">
+          <div class="sw-room__bar-left">
+            <a class="btn btn--ghost btn--sm" href="#/sw" data-sw-wr-exit>${TA.icon('chevron-left')}Thoát</a>
+            <div class="sw-room__heading">
+              <strong class="sw-room__title" data-sw-wr-heading>TOEIC Writing</strong>
+              <span class="xs muted" data-sw-wr-sub>Đang tải đề…</span>
+            </div>
+          </div>
+          <div class="sw-room__bar-right">
+            <span class="chip chip--outline" data-sw-wr-phase>Đang tải</span>
+            <span class="xs muted" data-sw-wr-save-state></span>
+            <div class="sw-clock" data-sw-wr-clock-box hidden>
+              <span class="sw-clock__time" data-sw-wr-timer>08:00</span>
+              <button type="button" class="btn btn--ghost btn--sm" data-sw-wr-time-toggle>Ẩn giờ</button>
+            </div>
+            <div class="row-wrap" data-sw-wr-nav></div>
+          </div>
+        </div>
+
+        <p class="small sw-room__note" role="status" aria-live="polite" data-sw-wr-note hidden></p>
+
+        <div class="sw-room__stage" data-sw-wr-stage>
+          <section class="card card--roomy">
+            <p class="small muted">Đang tải đề Writing…</p>
+          </section>
+        </div>
+      </div>`;
+  }
+
+  function renderQuestionPicker(items, selectedSet, openPicker) {
+    const groups = (TA.sw.TASKS || []).filter((t) => t.kind === 'writing');
+    return html`
+      <details class="sw-picker" data-sw-wr-picker ${openPicker ? 'open' : ''}>
+        <summary>Chọn câu để luyện (đang chọn <strong>${selectedSet.size}</strong>/${items.length} câu)</summary>
+        <div class="sw-picker__body stack-sm">
+          <div class="row-wrap">
+            <button type="button" class="btn btn--ghost btn--sm" data-sw-wr-pick-all>Chọn cả 8 câu</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-sw-wr-pick-clear>Bỏ chọn hết</button>
+          </div>
+          <div class="sw-picker__groups">
+            ${groups.map((g) => html`
+              <div class="sw-picker__group">
+                <span class="xs muted">${g.qRange} · ${g.label}</span>
+                <div class="row-wrap">
+                  ${g.questions.map((q) => {
+                    const checked = selectedSet.has(q);
+                    return html`
+                      <button
+                        type="button"
+                        class="toggle"
+                        data-sw-wr-q="${q}"
+                        aria-pressed="${checked ? 'true' : 'false'}"
+                      >Câu ${q}</button>`;
+                  })}
+                </div>
+              </div>`)}
+          </div>
+        </div>
+      </details>`;
+  }
+
+  TA.registry.page({
+    id: 'sw-writing-practice',
+    path: '/sw/writing/:id/practice',
+    title: 'Phòng luyện Writing',
+    focus: () => true,
+    render() {
+      if (!TA.sw || !TA.sw.enabled) return renderOffline();
+      return renderShell();
+    },
+    mount(root, ctx) {
+      if (!TA.sw || !TA.sw.enabled) return;
+
+      const examId = ctx.params.id || '';
+      const speed = Math.max(1, Number(ctx.query && ctx.query.speed) || 1);
+      const directionsOff = ctx.query && ctx.query.directions === '0';
+      const $ = (sel) => root.querySelector(sel);
+
+      let alive = true;
+      let runState = 'loading'; // loading | ready | running | saving | done | error
+      let exam = null;
+      let byQ = {};
+      let sessionId = null;
+      let selectedQs = new Set();
+      let strictMode = true;
+      let withDirections = !directionsOff;
+      let restoreDraft = false;
+      let hideTime = false;
+      let currentQ = null;
+      let autosaveTimer = null;
+      let sectionAbort = null;
+      let saveChain = Promise.resolve();
+      const answers = {}; // q -> { text, dirty, activeS, shownAt, clip, undo, redo, lastSnap, lastTyped }
+
+      const headingEl = $('[data-sw-wr-heading]');
+      const subEl = $('[data-sw-wr-sub]');
+      const phaseEl = $('[data-sw-wr-phase]');
+      const saveStateEl = $('[data-sw-wr-save-state]');
+      const clockBox = $('[data-sw-wr-clock-box]');
+      const timerEl = $('[data-sw-wr-timer]');
+      const timeToggle = $('[data-sw-wr-time-toggle]');
+      const navEl = $('[data-sw-wr-nav]');
+      const noteEl = $('[data-sw-wr-note]');
+      const stageEl = $('[data-sw-wr-stage]');
+
+      const hasDirtyOrRunning = () => runState === 'running' || runState === 'saving' || Object.values(answers).some((a) => a.dirty);
+
+      const onBeforeUnload = (e) => {
+        if (hasDirtyOrRunning()) e.preventDefault();
+      };
+      const onPageHide = () => {
+        if (runState !== 'running' || !sessionId) return;
+        leaveQuestion(currentQ);
+        saveLocalDraft(examId, answers);
+        for (const q of Object.keys(answers)) saveOne(Number(q), true);
+      };
+      window.addEventListener('beforeunload', onBeforeUnload);
+      window.addEventListener('pagehide', onPageHide);
+
+      if (typeof ctx.guard === 'function') {
+        ctx.guard(() => (
+          hasDirtyOrRunning()
+            ? {
+              title: 'Rời phòng luyện Writing?',
+              message: 'Đồng hồ vẫn chạy và bài viết chưa nộp. Bản nháp vẫn được giữ cục bộ, nhưng phiên làm bài hiện tại sẽ dừng.',
+              confirmLabel: 'Rời phòng luyện',
+              cancelLabel: 'Ở lại',
+              danger: true,
+            }
+            : null
+        ));
+      }
+
+      ctx.cleanup(() => {
+        alive = false;
+        if (autosaveTimer) { clearInterval(autosaveTimer); autosaveTimer = null; }
+        if (sectionAbort) { try { sectionAbort.abort(); } catch { /* ignore */ } sectionAbort = null; }
+        window.removeEventListener('beforeunload', onBeforeUnload);
+        window.removeEventListener('pagehide', onPageHide);
+      });
+
+      const setHeading = (title, sub = '') => {
+        if (headingEl) headingEl.textContent = title;
+        if (subEl) subEl.textContent = sub;
+      };
+
+      const setPhase = (label, tone = 'outline') => {
+        if (!phaseEl) return;
+        phaseEl.textContent = label;
+        phaseEl.className = `chip chip--${tone}`;
+      };
+
+      const setNote = (text) => {
+        if (!noteEl) return;
+        noteEl.textContent = text || '';
+        noteEl.hidden = !text;
+      };
+
+      const setSaveLabel = (text) => {
+        if (saveStateEl) saveStateEl.textContent = text || '';
+      };
+
+      function activeSeconds(q) {
+        const a = answers[q];
+        if (!a) return 0;
+        return a.activeS + (a.shownAt !== null ? (performance.now() - a.shownAt) / 1000 : 0);
+      }
+
+      function leaveQuestion(q) {
+        if (q == null || !answers[q]) return;
+        const a = answers[q];
+        a.activeS = activeSeconds(q);
+        a.shownAt = null;
+        a.dirty = true;
+      }
+
+      async function saveOne(q, keepalive = false) {
+        const a = answers[q];
+        if (!a || !a.dirty || !sessionId) return;
+        a.dirty = false;
+        const body = { answer: a.text, active_s: activeSeconds(q) };
+        try {
+          await TA.sw.api.put(`/writing/sessions/${encodeURIComponent(sessionId)}/answers/${q}`, body, { keepalive });
+          if (alive) {
+            setSaveLabel('Đã lưu nháp');
+            setNote('');
+          }
+        } catch (err) {
+          a.dirty = true;
+          if (alive) {
+            setSaveLabel('Chưa lưu được');
+            setNote(`Chưa lưu được câu ${q}: ${(err && (err.userMessage || err.message)) || 'lỗi kết nối'}`);
+          }
+        }
+      }
+
+      function saveDirty() {
+        saveLocalDraft(examId, answers);
+        saveChain = saveChain.then(() => Promise.all(Object.keys(answers).map((q) => saveOne(Number(q), false))));
+        return saveChain;
+      }
+
+      function countdown(seconds, signal) {
+        const dur = Math.max(0, Number(seconds) || 0) / speed;
+        if (clockBox) clockBox.hidden = false;
+        const paintClock = (remReal) => {
+          if (!timerEl) return;
+          timerEl.textContent = TA.sw.formatTimer(remReal);
+          timerEl.classList.toggle('is-low', remReal <= 60);
+        };
+        paintClock(seconds);
+        if (dur <= 0) return Promise.resolve('time');
+        return new Promise((resolve) => {
+          const t0 = performance.now();
+          let done = false;
+          let iv = null;
+          const finish = (why) => {
+            if (done) return;
+            done = true;
+            if (iv) clearInterval(iv);
+            resolve(why);
+          };
+          iv = setInterval(() => {
+            const elapsed = (performance.now() - t0) / 1000;
+            const rem = Math.max(0, dur - elapsed);
+            paintClock(rem * speed);
+            if (rem <= 0) finish('time');
+          }, 200);
+          if (signal) {
+            const onAbort = () => finish('stopped');
+            if (signal.aborted) { onAbort(); return; }
+            signal.addEventListener('abort', onAbort, { once: true });
+          }
+        });
+      }
+
+      // ---- Start screen ----
+      function renderStartScreen() {
+        if (!stageEl || !exam) return;
+        const items = exam.data.items || [];
+        const localDraft = loadLocalDraft(examId);
+        const hasDraftText = Boolean(localDraft && localDraft.answers && Object.values(localDraft.answers).some((v) => String(v || '').trim()));
+        const openPicker = (ctx.query && ctx.query.pick === '1') || (selectedQs.size > 0 && selectedQs.size < items.length);
+        const sections = TA.sw.writingSectionsFor([...selectedQs]);
+        const totalMin = Math.round(sections.reduce((s, sec) => s + sec.seconds, 0) / 60);
+        const srTitle = $('[data-sw-wr-sr-title]');
+        if (srTitle) srTitle.textContent = `${exam.title} · Phòng luyện Writing`;
+
+        if (clockBox) clockBox.hidden = true;
+        if (navEl) navEl.innerHTML = '';
+        setHeading(exam.title, 'Writing · 8 câu chuẩn ETS');
+        setPhase('Sẵn sàng', 'outline');
+        setSaveLabel('');
+
+        stageEl.innerHTML = String(html`
+          <section class="card card--roomy sw-start-card">
+            <div class="card__head">
+              <h2 class="card__title">${TA.icon('pen')}${exam.title}</h2>
+              <span class="chip chip--info">Tổng ${totalMin} phút · ${selectedQs.size} câu</span>
+            </div>
+
+            <ul class="sw-start-bullets small">
+              <li>Thời gian chuẩn ETS: <strong>Câu 1–5</strong> chung 8 phút (tự chia 96 giây/tranh khi luyện câu lẻ), <strong>Câu 6</strong> 10 phút, <strong>Câu 7</strong> 10 phút, <strong>Câu 8</strong> 30 phút.</li>
+              <li>Câu 1–5 qua lại tự do bằng <strong>Back / Next</strong>. Từ câu 6 trở đi, rời phần là không quay lại được.</li>
+              <li>Tự đếm từ theo thời gian thực, tự lưu nháp cục bộ trên máy và lưu về bộ máy Python mỗi 5 giây.</li>
+            </ul>
+
+            ${hasDraftText ? html`
+              <div class="sw-draft-banner">
+                <label class="check small">
+                  <input type="checkbox" data-sw-wr-restore ${restoreDraft ? 'checked' : ''}>
+                  Khôi phục bản nháp cục bộ gần nhất (${TA.sw.formatDateTime(localDraft.updatedAt)})
+                </label>
+                <button type="button" class="btn btn--ghost btn--sm" data-sw-wr-clear-draft>Xoá nháp cũ</button>
+              </div>` : ''}
+
+            ${renderQuestionPicker(items, selectedQs, openPicker)}
+
+            <div class="stack-sm">
+              <label class="check small">
+                <input type="checkbox" data-sw-wr-strict ${strictMode ? 'checked' : ''}>
+                Chế độ Thi thật (tắt Ctrl+C/V/Z và tắt kiểm chính tả, dùng thanh Copy/Cut/Paste/Undo/Redo như phòng thi ETS)
+              </label>
+              <label class="check small">
+                <input type="checkbox" data-sw-wr-directions ${withDirections ? 'checked' : ''}>
+                Hiển thị màn hướng dẫn (Directions) trước mỗi Part
+              </label>
+            </div>
+
+            <div class="row-wrap sw-start-actions">
+              <button type="button" class="btn btn--primary" data-sw-wr-begin ${selectedQs.size ? '' : 'disabled'}>
+                ${TA.icon('play')}${selectedQs.size === items.length ? 'Bắt đầu làm đủ 8 câu' : `Bắt đầu luyện ${selectedQs.size} câu`}
+              </button>
+              <a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>
+            </div>
+          </section>`);
+      }
+
+      // ---- Directions screen ----
+      function showDirections(part) {
+        const d = WRITING_PARTS[part];
+        if (!d || !stageEl) return Promise.resolve();
+        setHeading('TOEIC Writing', `Part ${part}`);
+        setPhase('Hướng dẫn', 'info');
+        if (clockBox) clockBox.hidden = true;
+        stageEl.innerHTML = String(html`
+          <section class="card card--roomy sw-directions" lang="en">
+            <h2>${d.title}</h2>
+            ${d.paras.map((p, i) => html`<p>${i === 0 ? html`<strong>Directions: </strong>` : ''}${p}</p>`)}
+            ${d.example ? html`
+              <div class="sw-w-example">
+                <p><strong>Example.</strong> Words: <strong>${d.example[0]}</strong></p>
+                <p>Sample response: ${d.example[1]}</p>
+              </div>` : ''}
+            <p class="small muted" lang="vi">Bấm <strong>Tiếp tục</strong> để bắt đầu tính giờ cho phần này.</p>
+          </section>`);
+        return new Promise((resolve) => {
+          if (navEl) {
+            navEl.innerHTML = String(html`<button type="button" class="btn btn--primary btn--sm" data-sw-wr-continue>Tiếp tục ${TA.icon('chevron-right')}</button>`);
+            const btn = navEl.querySelector('[data-sw-wr-continue]');
+            if (btn) {
+              btn.addEventListener('click', resolve, { once: true });
+              btn.focus();
+            } else {
+              resolve();
+            }
+          } else {
+            resolve();
+          }
+        });
+      }
+
+      // ---- Question editor ----
+      function renderQuestionView(q, sec) {
+        const item = byQ[q];
+        const a = answers[q];
+        if (!item || !a || !stageEl) return;
+
+        const wc = TA.sw.countWords(a.text);
+        let promptHtml;
+        if (item.task === 'write_sentence') {
+          const words = Array.isArray(item.words) ? item.words : [];
+          promptHtml = html`
+            <div class="sw-wr-prompt">
+              <p class="small" lang="en"><strong>Directions:</strong> Write ONE sentence based on the picture, using the TWO words or phrases under it. You may change the forms of the words and use them in any order.</p>
+              <div class="sw-wr-pic-wrap">
+                <img class="sw-wr-picture" src="${mediaUrl(examId, item.image)}" alt="Tranh câu ${q}">
+              </div>
+              <p class="sw-wr-words" lang="en">${words.join(' / ')}</p>
+            </div>`;
+        } else if (item.task === 'respond_email') {
+          const m = item.email || {};
+          const head = [['Subject', m.subject], ['Sent', m.sent]].filter(([, v]) => v);
+          promptHtml = html`
+            <div class="sw-wr-prompt">
+              <p class="small" lang="en"><strong>Directions:</strong> Read the e-mail below.</p>
+              <article class="sw-wr-email" lang="en" aria-label="E-mail">
+                ${head.length ? html`<dl class="sw-wr-email__head">${head.map(([k, v]) => html`<dt>${k}:</dt><dd>${v}</dd>`)}</dl>` : ''}
+                ${String(m.body || '').split(/\n+/).map((p) => html`<p>${p}</p>`)}
+              </article>
+              <p class="small" lang="en"><strong>Directions:</strong> ${item.directions || ''}</p>
+            </div>`;
+        } else {
+          promptHtml = html`
+            <div class="sw-wr-prompt">
+              <p class="small" lang="en"><strong>Directions:</strong> Read the question below. You have 30 minutes to plan, write, and revise your essay. Typically, an effective essay will contain a minimum of 300 words.</p>
+              <p class="sw-wr-question" lang="en">${item.question || ''}</p>
+            </div>`;
+        }
+
+        const isEssay = item.task === 'opinion_essay';
+        const qPills = sec.qs.length > 1
+          ? html`
+            <div class="sw-wr-pills" role="navigation" aria-label="Chuyển nhanh câu 1–5">
+              ${sec.qs.map((num, idx) => html`
+                <button
+                  type="button"
+                  class="toggle sw-wr-pill"
+                  data-sw-wr-jump="${idx}"
+                  aria-pressed="${num === q ? 'true' : 'false'}"
+                >Câu ${num}${answers[num] && answers[num].text.trim() ? ' ✓' : ''}</button>`)}
+            </div>`
+          : '';
+
+        stageEl.innerHTML = String(html`
+          <section class="card sw-wr-card${isEssay ? ' sw-wr-card--split' : ''}">
+            ${qPills}
+            <div class="sw-wr-layout${isEssay ? ' sw-wr-layout--split' : ''}">
+              ${promptHtml}
+              <div class="sw-wr-editor">
+                <div class="sw-wr-toolbar" role="toolbar" aria-label="Công cụ soạn thảo" aria-controls="sw-wr-area-${q}">
+                  <div class="row-wrap">
+                    <button type="button" class="btn btn--ghost btn--sm" data-sw-wr-tool="copy">Copy</button>
+                    <button type="button" class="btn btn--ghost btn--sm" data-sw-wr-tool="cut">Cut</button>
+                    <button type="button" class="btn btn--ghost btn--sm" data-sw-wr-tool="paste">Paste</button>
+                    <button type="button" class="btn btn--ghost btn--sm" data-sw-wr-tool="undo">Undo</button>
+                    <button type="button" class="btn btn--ghost btn--sm" data-sw-wr-tool="redo">Redo</button>
+                  </div>
+                  <span class="chip ${isEssay && wc >= 300 ? 'chip--accent' : 'chip--outline'} sw-wr-count" data-sw-wr-count>
+                    ${isEssay ? `Số từ: ${wc} / 300+` : `Số từ: ${wc}`}
+                  </span>
+                </div>
+                <label class="sr-only" for="sw-wr-area-${q}">Bài viết câu ${q}</label>
+                <textarea
+                  id="sw-wr-area-${q}"
+                  class="input sw-wr-textarea"
+                  lang="en"
+                  rows="${isEssay ? '16' : item.task === 'respond_email' ? '12' : '5'}"
+                  spellcheck="${strictMode ? 'false' : 'true'}"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="off"
+                  placeholder="${item.task === 'write_sentence' ? 'Viết một câu tiếng Anh dùng đủ 2 từ cho sẵn…' : 'Nhập bài viết tiếng Anh tại đây…'}"
+                  data-sw-wr-textarea
+                >${a.text}</textarea>
+              </div>
+            </div>
+          </section>`);
+
+        const area = stageEl.querySelector('[data-sw-wr-textarea]');
+        const countEl = stageEl.querySelector('[data-sw-wr-count]');
+        if (!area) return;
+
+        const snap = () => ({ v: area.value, s: area.selectionStart, e: area.selectionEnd });
+        a.lastSnap = snap();
+
+        const syncText = () => {
+          a.text = area.value;
+          a.dirty = true;
+          const n = TA.sw.countWords(area.value);
+          if (countEl) {
+            countEl.textContent = isEssay ? `Số từ: ${n} / 300+` : `Số từ: ${n}`;
+            countEl.className = `chip ${isEssay && n >= 300 ? 'chip--accent' : 'chip--outline'} sw-wr-count`;
+          }
+          setSaveLabel('Chưa lưu…');
+          saveLocalDraft(examId, answers);
+        };
+
+        const remember = () => {
+          a.undo.push(a.lastSnap);
+          if (a.undo.length > 500) a.undo.shift();
+          a.redo.length = 0;
+        };
+
+        const restore = (to) => {
+          area.value = to.v;
+          area.setSelectionRange(to.s, to.e);
+          a.lastSnap = to;
+          syncText();
+        };
+
+        const replaceSelection = (txt) => {
+          remember();
+          area.setRangeText(txt, area.selectionStart, area.selectionEnd, 'end');
+          a.lastSnap = snap();
+          a.lastTyped = 0;
+          syncText();
+        };
+
+        area.addEventListener('input', (ev) => {
+          const now = performance.now();
+          const typing = ev.inputType === 'insertText';
+          if (!typing || ev.data === ' ' || now - a.lastTyped > 1000) remember();
+          a.lastTyped = typing ? now : 0;
+          a.lastSnap = snap();
+          syncText();
+        });
+
+        if (strictMode) {
+          area.addEventListener('keydown', (ev) => {
+            const key = String(ev.key || '').toLowerCase();
+            const combo = (ev.ctrlKey || ev.metaKey) && !ev.altKey && key.length === 1;
+            const legacy = (key === 'insert' && (ev.ctrlKey || ev.shiftKey)) || (key === 'delete' && ev.shiftKey);
+            if (combo || legacy) ev.preventDefault();
+          });
+          for (const t of ['copy', 'cut', 'paste', 'drop', 'dragstart', 'contextmenu']) {
+            area.addEventListener(t, (ev) => ev.preventDefault());
+          }
+          area.addEventListener('beforeinput', (ev) => {
+            if (/^history|^insertFrom(Paste|Drop|Yank)|^deleteByCut/.test(ev.inputType || '')) ev.preventDefault();
+          });
+        }
+
+        for (const btn of stageEl.querySelectorAll('[data-sw-wr-tool]')) {
+          btn.addEventListener('mousedown', (ev) => ev.preventDefault());
+          btn.addEventListener('click', () => {
+            const action = btn.dataset.swWrTool;
+            const sel = area.value.slice(area.selectionStart, area.selectionEnd);
+            if (action === 'copy') {
+              if (sel) a.clip = sel;
+            } else if (action === 'cut') {
+              if (sel) { a.clip = sel; replaceSelection(''); }
+            } else if (action === 'paste') {
+              if (a.clip) replaceSelection(a.clip);
+            } else if (action === 'undo') {
+              if (a.undo.length) { a.redo.push(snap()); restore(a.undo.pop()); }
+            } else if (action === 'redo') {
+              if (a.redo.length) { a.undo.push(snap()); restore(a.redo.pop()); }
+            }
+            area.focus();
+          });
+        }
+
+        area.focus();
+      }
+
+      async function runSection(sec, finalQ) {
+        let resolveDone;
+        const completed = new Promise((r) => { resolveDone = r; });
+        const many = sec.qs.length > 1;
+
+        const showIdx = (idx) => {
+          leaveQuestion(currentQ);
+          saveDirty();
+          const q = sec.qs[idx];
+          currentQ = q;
+          answers[q].shownAt = performance.now();
+          setHeading(`Câu ${q} / 8`, TA.sw.taskLabel(byQ[q].task));
+          setPhase(`Part ${sec.part} · Câu ${q}`, 'info');
+          renderQuestionView(q, sec);
+
+          for (const pill of stageEl.querySelectorAll('[data-sw-wr-jump]')) {
+            pill.addEventListener('click', () => {
+              const target = Number(pill.dataset.swWrJump);
+              if (Number.isInteger(target) && target !== idx) showIdx(target);
+            });
+          }
+
+          const isLast = idx === sec.qs.length - 1;
+          const finishLabel = q === finalQ ? 'Nộp bài Writing' : 'Hoàn thành & sang phần tiếp';
+          if (navEl) {
+            navEl.innerHTML = String(html`
+              ${many ? html`<button type="button" class="btn btn--sm" data-sw-wr-back ${idx === 0 ? 'disabled' : ''}>${TA.icon('chevron-left')}Câu trước</button>` : ''}
+              ${isLast
+                ? html`<button type="button" class="btn btn--primary btn--sm" data-sw-wr-complete>${finishLabel}${TA.icon('chevron-right')}</button>`
+                : html`<button type="button" class="btn btn--primary btn--sm" data-sw-wr-next>Câu tiếp${TA.icon('chevron-right')}</button>`}`);
+            const backBtn = navEl.querySelector('[data-sw-wr-back]');
+            const nextBtn = navEl.querySelector('[data-sw-wr-next]');
+            const compBtn = navEl.querySelector('[data-sw-wr-complete]');
+            if (backBtn) backBtn.addEventListener('click', () => showIdx(idx - 1));
+            if (nextBtn) nextBtn.addEventListener('click', () => showIdx(idx + 1));
+            if (compBtn) {
+              compBtn.addEventListener('click', async () => {
+                const isEnd = sec.qs.includes(finalQ);
+                const ok = await TA.ui.confirm({
+                  title: isEnd ? 'Nộp bài Writing?' : 'Chuyển sang phần tiếp theo?',
+                  message: isEnd
+                    ? `Bài Writing sẽ được nộp và không thể quay lại sửa ${questionsLabel(sec.qs)}.`
+                    : `Bạn sẽ không thể quay lại ${questionsLabel(sec.qs)} sau khi chuyển phần.`,
+                  confirmLabel: isEnd ? 'Nộp bài' : 'Tiếp tục',
+                  cancelLabel: 'Ở lại làm tiếp',
+                  danger: false,
+                });
+                if (ok) resolveDone('complete');
+              });
+            }
+          }
+        };
+
+        showIdx(0);
+        const ctrl = new AbortController();
+        sectionAbort = ctrl;
+        const timeUp = countdown(sec.seconds, ctrl.signal);
+        await Promise.race([completed, timeUp]);
+        ctrl.abort();
+        sectionAbort = null;
+        leaveQuestion(currentQ);
+        currentQ = null;
+        await saveDirty();
+      }
+
+      async function beginExam() {
+        if (runState !== 'ready' || !exam) return;
+        const qs = [...selectedQs].sort((a, b) => a - b);
+        if (!qs.length) return;
+        const allQs = (exam.data.items || []).map((i) => i.q);
+        const isPractice = qs.length < allQs.length;
+        const sections = TA.sw.writingSectionsFor(qs);
+        const finalQ = qs[qs.length - 1];
+        const localDraft = restoreDraft ? loadLocalDraft(examId) : null;
+
+        try {
+          const created = await TA.sw.api.post('/writing/sessions', {
+            exam_id: examId,
+            questions: isPractice ? qs : null,
+          });
+          if (!alive) return;
+          sessionId = created.session_id;
+          for (const q of qs) {
+            const initial = (localDraft && localDraft.answers && localDraft.answers[q]) || '';
+            answers[q] = {
+              text: initial,
+              dirty: Boolean(initial),
+              activeS: 0,
+              shownAt: null,
+              clip: '',
+              undo: [],
+              redo: [],
+              lastSnap: { v: initial, s: initial.length, e: initial.length },
+              lastTyped: 0,
+            };
+          }
+
+          runState = 'running';
+          autosaveTimer = setInterval(() => { saveDirty(); }, AUTOSAVE_MS);
+
+          let lastPart = 0;
+          for (const sec of sections) {
+            if (!alive) return;
+            if (withDirections && sec.part !== lastPart) {
+              await showDirections(sec.part);
+              if (!alive) return;
+            }
+            lastPart = sec.part;
+            await runSection(sec, finalQ);
+            if (!alive) return;
+          }
+
+          if (autosaveTimer) { clearInterval(autosaveTimer); autosaveTimer = null; }
+          runState = 'saving';
+          if (clockBox) clockBox.hidden = true;
+          if (navEl) navEl.innerHTML = '';
+          setHeading(exam.title, 'Đang lưu và nộp bài Writing…');
+          setPhase('Đang nộp', 'info');
+          stageEl.innerHTML = String(html`
+            <section class="card card--roomy">
+              <h2 class="card__title">Đang lưu bài viết…</h2>
+              <p class="small muted">Đừng đóng trang cho tới khi hoàn tất nộp bài.</p>
+            </section>`);
+
+          await saveDirty();
+          while (alive && Object.values(answers).some((a) => a.dirty)) {
+            stageEl.innerHTML = String(html`
+              <section class="card card--roomy" role="alert">
+                <h2 class="card__title sw-error-text">${TA.icon('alert')}Có câu chưa lưu được lên bộ máy</h2>
+                <p class="small muted">Bài viết vẫn giữ nguyên trong trình duyệt. Kiểm tra <code>Nhip.cmd</code> rồi bấm Lưu lại.</p>
+                <div class="row-wrap">
+                  <button type="button" class="btn btn--primary btn--sm" data-sw-wr-retry-save>${TA.icon('repeat')}Lưu lại</button>
+                </div>
+              </section>`);
+            await new Promise((resolve) => {
+              const btn = stageEl.querySelector('[data-sw-wr-retry-save]');
+              if (btn) btn.addEventListener('click', resolve, { once: true });
+              else resolve();
+            });
+            await saveDirty();
+          }
+          if (!alive) return;
+
+          await TA.sw.api.post(`/writing/sessions/${encodeURIComponent(sessionId)}/finish`, {});
+          if (!alive) return;
+          clearLocalDraft(examId);
+          runState = 'done';
+          TA.ui.toast('Đã nộp bài Writing.');
+          TA.router.navigate(`/sw/writing-review/${encodeURIComponent(sessionId)}`, { replace: true });
+        } catch (err) {
+          if (!alive) return;
+          runState = 'error';
+          stageEl.innerHTML = String(html`
+            <section class="card card--roomy">
+              <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tiếp tục được phiên Writing</h2>
+              <p class="small">${(err && (err.userMessage || err.message)) || String(err)}</p>
+              <div class="row-wrap">
+                <a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+              </div>
+            </section>`);
+        }
+      }
+
+      // ---- Events ----
+      ctx.on('click', '[data-sw-wr-begin]', () => beginExam());
+      ctx.on('change', '[data-sw-wr-strict]', (e, el) => { strictMode = Boolean(el.checked); });
+      ctx.on('change', '[data-sw-wr-directions]', (e, el) => { withDirections = Boolean(el.checked); });
+      ctx.on('change', '[data-sw-wr-restore]', (e, el) => { restoreDraft = Boolean(el.checked); });
+      ctx.on('click', '[data-sw-wr-clear-draft]', () => {
+        clearLocalDraft(examId);
+        restoreDraft = false;
+        TA.ui.toast('Đã xoá bản nháp cục bộ.');
+        renderStartScreen();
+      });
+      ctx.on('click', '[data-sw-wr-q]', (e, btn) => {
+        const q = Number(btn.dataset.swWrQ);
+        if (!Number.isInteger(q)) return;
+        if (selectedQs.has(q)) selectedQs.delete(q);
+        else selectedQs.add(q);
+        renderStartScreen();
+      });
+      ctx.on('click', '[data-sw-wr-pick-all]', () => {
+        selectedQs = new Set((exam && exam.data && exam.data.items ? exam.data.items : []).map((i) => i.q));
+        renderStartScreen();
+      });
+      ctx.on('click', '[data-sw-wr-pick-clear]', () => {
+        selectedQs = new Set();
+        renderStartScreen();
+      });
+      ctx.on('click', '[data-sw-wr-time-toggle]', () => {
+        hideTime = !hideTime;
+        if (timerEl) timerEl.hidden = hideTime;
+        if (timeToggle) timeToggle.textContent = hideTime ? 'Hiện giờ' : 'Ẩn giờ';
+      });
+
+      // ---- Load exam ----
+      TA.sw.api.get('/exam', { query: { id: examId } }).then((examData) => {
+        if (!alive) return;
+        if (!examData || examData.kind !== 'writing') {
+          throw new Error('Đề này không phải đề Writing.');
+        }
+        exam = examData;
+        const items = exam.data.items || [];
+        byQ = Object.fromEntries(items.map((i) => [i.q, i]));
+        const allQs = items.map((i) => i.q);
+        const picked = TA.sw.parseQuestionsParam(ctx.query && ctx.query.q, allQs);
+        selectedQs = new Set(picked || allQs);
+        const localDraft = loadLocalDraft(examId);
+        restoreDraft = Boolean(localDraft && localDraft.answers && Object.values(localDraft.answers).some((v) => String(v || '').trim()));
+        document.title = `${exam.title} · Phòng luyện Writing · Nhịp TOEIC`;
+        runState = 'ready';
+        renderStartScreen();
+      }).catch((err) => {
+        if (!alive) return;
+        runState = 'error';
+        setPhase('Lỗi', 'danger');
+        if (stageEl) {
+          stageEl.innerHTML = String(html`
+            <section class="card card--roomy">
+              <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tải được đề Writing</h2>
+              <p class="small">${(err && (err.userMessage || err.message)) || 'Không tìm thấy đề.'}</p>
+              <div class="row-wrap">
+                <a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+              </div>
+            </section>`);
+        }
+      });
+    },
+  });
+
+  TA.swWritingPractice = {
+    WRITING_PARTS,
+    draftKey,
+    loadLocalDraft,
+    saveLocalDraft,
+    clearLocalDraft,
+    questionsLabel,
+  };
+})(window.TA);
