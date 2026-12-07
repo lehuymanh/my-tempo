@@ -1,0 +1,547 @@
+/**
+ * Bộ ghi âm chuẩn 16 kHz mono cho phòng luyện TOEIC Speaking (#/sw/speaking/:id):
+ * dùng AudioWorklet (nạp qua Blob URL để giữ script cổ điển & không thêm tệp rời khỏi index.html),
+ * có chặn đuôi tiếng bíp (Goertzel 1000 Hz), đếm mẫu chính xác, tiếng bíp Web Audio và mã hoá WAV 16-bit PCM.
+ */
+(function (TA) {
+  'use strict';
+
+  const TARGET_RATE = 16000;
+  const CAPTURE_MODES = ['context16k', 'native'];
+
+  // Mã AudioWorklet GateRecorder (khớp engine/src/toeic_grader/web/static/js/recorder-worklet.js)
+  const WORKLET_SOURCE = `
+class GateRecorder extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    this.state = "idle";
+    this.remaining = 0;
+    this.recorded = 0;
+    this.marks = [];
+    this.guard = null;
+    this.levelSum = 0;
+    this.levelCount = 0;
+    this.progressEvery = Math.round(sampleRate / 10);
+    this.nextProgress = this.progressEvery;
+    this.port.onmessage = (event) => this.handle(event.data);
+    const initial = options && options.processorOptions && options.processorOptions.start;
+    if (initial) this.handle({ type: "start", ...initial });
+  }
+  handle(msg) {
+    if (msg.type === "start") {
+      this.remaining = msg.samples;
+      this.recorded = 0;
+      this.nextProgress = this.progressEvery;
+      this.marks = (msg.marks || []).slice().sort((a, b) => a - b);
+      if (msg.guard) {
+        this.state = "guard";
+        this.guard = { ...msg.guard, waited: 0, toneSeen: false };
+      } else {
+        this.state = "recording";
+        this.port.postMessage({ type: "opened", waited: 0, toneSeen: false, frame: currentFrame });
+      }
+    } else if (msg.type === "cancel") {
+      this.state = "idle";
+      this.remaining = 0;
+    }
+  }
+  toneRatio(block, freq) {
+    const n = block.length;
+    let energy = 0;
+    for (let i = 0; i < n; i++) energy += block[i] * block[i];
+    if (energy < 1e-9) return { ratio: 0, rms: 0 };
+    const k = 2 * Math.cos((2 * Math.PI * freq) / sampleRate);
+    let s1 = 0, s2 = 0;
+    for (let i = 0; i < n; i++) {
+      const s0 = block[i] + k * s1 - s2;
+      s2 = s1;
+      s1 = s0;
+    }
+    const power = s1 * s1 + s2 * s2 - k * s1 * s2;
+    return { ratio: power / ((energy * n) / 2), rms: Math.sqrt(energy / n) };
+  }
+  guardStep(block) {
+    const g = this.guard;
+    const { ratio, rms } = this.toneRatio(block, g.freq);
+    const tone = rms > 0.001 && ratio > 0.3;
+    if (tone) g.toneSeen = true;
+    const open = g.waited >= g.maxSamples || (!tone && g.toneSeen) || (!tone && !g.toneSeen && g.waited >= g.noToneSamples);
+    if (!open) g.waited += block.length;
+    return open;
+  }
+  process(inputs) {
+    const input = inputs[0];
+    if (!input || input.length === 0 || !input[0]) return true;
+    const n = input[0].length;
+    const mono = new Float32Array(n);
+    for (let c = 0; c < input.length; c++) {
+      const channel = input[c];
+      for (let i = 0; i < n; i++) mono[i] += channel[i] / input.length;
+    }
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += mono[i] * mono[i];
+    this.levelSum += sum;
+    this.levelCount += n;
+    if (this.levelCount >= sampleRate / 20) {
+      this.port.postMessage({ type: "level", rms: Math.sqrt(this.levelSum / this.levelCount), time: currentTime, frame: currentFrame });
+      this.levelSum = 0;
+      this.levelCount = 0;
+    }
+    if (this.state === "guard" && this.guardStep(mono)) {
+      this.state = "recording";
+      this.port.postMessage({ type: "opened", waited: this.guard.waited, toneSeen: this.guard.toneSeen, frame: currentFrame });
+    }
+    if (this.state === "recording" && this.remaining > 0) {
+      const take = Math.min(n, this.remaining);
+      const chunk = mono.slice(0, take);
+      this.port.postMessage({ type: "chunk", data: chunk }, [chunk.buffer]);
+      this.remaining -= take;
+      this.recorded += take;
+      while (this.marks.length && this.recorded >= this.marks[0]) {
+        this.port.postMessage({ type: "mark", samples: this.marks.shift() });
+      }
+      if (this.recorded >= this.nextProgress) {
+        this.port.postMessage({ type: "progress", recorded: this.recorded });
+        this.nextProgress += this.progressEvery;
+      }
+      if (this.remaining === 0) {
+        this.state = "idle";
+        this.port.postMessage({ type: "done", recorded: this.recorded });
+      }
+    }
+    return true;
+  }
+}
+registerProcessor("gate-recorder", GateRecorder);
+`;
+
+  function preferredCaptureMode() {
+    try {
+      const mode = localStorage.getItem('nhip-sw-capture-mode');
+      return CAPTURE_MODES.includes(mode) ? mode : 'context16k';
+    } catch {
+      return 'context16k';
+    }
+  }
+
+  const perfNow = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
+
+  const diag = { hiddenMs: 0, hiddenSince: null, longTaskMs: 0, hiddenEvents: 0 };
+  if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      const now = perfNow();
+      if (document.hidden) {
+        diag.hiddenSince = now;
+        diag.hiddenEvents += 1;
+      } else if (diag.hiddenSince !== null) {
+        diag.hiddenMs += now - diag.hiddenSince;
+        diag.hiddenSince = null;
+      }
+    });
+    if (document.hidden) diag.hiddenSince = perfNow();
+  }
+  if (typeof PerformanceObserver === 'function') {
+    try {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) diag.longTaskMs += entry.duration;
+      }).observe({ type: 'longtask', buffered: false });
+    } catch { /* trình duyệt không hỗ trợ longtask */ }
+  }
+
+  function hiddenMsNow() {
+    return diag.hiddenMs + (diag.hiddenSince !== null ? perfNow() - diag.hiddenSince : 0);
+  }
+
+  function pageDiagnostics() {
+    return { hiddenMs: hiddenMsNow(), longTaskMs: diag.longTaskMs, hiddenEvents: diag.hiddenEvents };
+  }
+
+  function micError(err) {
+    const texts = {
+      NotAllowedError: 'Trình duyệt đang chặn mic. Bấm biểu tượng ổ khoá cạnh thanh địa chỉ, cho phép Micrô rồi thử lại.',
+      SecurityError: 'Trình duyệt đang chặn mic. Bấm biểu tượng ổ khoá cạnh thanh địa chỉ, cho phép Micrô rồi thử lại.',
+      NotFoundError: 'Không tìm thấy mic. Cắm mic hoặc chọn đúng mic trong Cài đặt âm thanh của Windows rồi thử lại.',
+      NotReadableError: 'Mic đang bị ứng dụng khác dùng (Zoom, Teams…). Tắt ứng dụng đó rồi thử lại.',
+    };
+    const name = err && err.name;
+    const out = new Error(texts[name] || `Không mở được mic (${name || err}).`);
+    out.mic = true;
+    return out;
+  }
+
+  function round3(x) {
+    return Math.round(x * 1000) / 1000;
+  }
+
+  function outputStamp(ctx) {
+    try {
+      const s = ctx && ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
+      return s && s.performanceTime ? { contextTime: s.contextTime, performanceTime: s.performanceTime } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function concatChunks(chunks) {
+    const total = chunks.reduce((n, c) => n + c.length, 0);
+    const out = new Float32Array(total);
+    let offset = 0;
+    for (const c of chunks) {
+      out.set(c, offset);
+      offset += c.length;
+    }
+    return out;
+  }
+
+  function lowpassTaps(cutoff, numTaps) {
+    const taps = new Float32Array(numTaps);
+    const m = numTaps - 1;
+    let sum = 0;
+    for (let i = 0; i < numTaps; i++) {
+      const x = i - m / 2;
+      const sinc = x === 0 ? 2 * cutoff : Math.sin(2 * Math.PI * cutoff * x) / (Math.PI * x);
+      const w = 0.42 - 0.5 * Math.cos((2 * Math.PI * i) / m) + 0.08 * Math.cos((4 * Math.PI * i) / m);
+      taps[i] = sinc * w;
+      sum += taps[i];
+    }
+    for (let i = 0; i < numTaps; i++) taps[i] /= sum;
+    return taps;
+  }
+
+  function resampleTo16k(samples, fromRate, seconds) {
+    if (fromRate === TARGET_RATE && seconds == null) return samples;
+    const dur = seconds != null ? seconds : (fromRate > 0 ? samples.length / fromRate : 0);
+    const outLength = Math.round(dur * TARGET_RATE);
+    let src = samples;
+    if (fromRate > TARGET_RATE) {
+      const taps = lowpassTaps(7200 / fromRate, 63);
+      const half = (taps.length - 1) / 2;
+      const filtered = new Float32Array(samples.length);
+      for (let i = 0; i < samples.length; i++) {
+        let acc = 0;
+        for (let k = 0; k < taps.length; k++) {
+          const j = i + k - half;
+          if (j >= 0 && j < samples.length) acc += taps[k] * samples[j];
+        }
+        filtered[i] = acc;
+      }
+      src = filtered;
+    }
+    const out = new Float32Array(outLength);
+    const ratio = fromRate / TARGET_RATE;
+    for (let i = 0; i < outLength; i++) {
+      const pos = i * ratio;
+      const i0 = Math.floor(pos);
+      const i1 = Math.min(i0 + 1, src.length - 1);
+      const frac = pos - i0;
+      out[i] = (src[i0] || 0) * (1 - frac) + (src[i1] || 0) * frac;
+    }
+    return out;
+  }
+
+  function countCaptureGlitches(x, period = 160) {
+    if (!x || x.length < 2 * period) return 0;
+    const win = 256;
+    const n = Math.floor((x.length - 1) / win);
+    const counts = new Int32Array(period);
+    let hits = 0;
+    const block = new Float64Array(win);
+    for (let b = 0; b < n; b++) {
+      for (let i = 0; i < win; i++) block[i] = Math.abs(x[b * win + i + 1] - x[b * win + i]);
+      const sorted = Float64Array.from(block).sort();
+      const scale = (sorted[win / 2 - 1] + sorted[win / 2]) / 2 + 1 / 32768;
+      for (let i = 0; i < win; i++) {
+        if (block[i] > 12 * scale && block[i] > 400 / 32768) {
+          counts[(b * win + i + 1) % period] += 1;
+          hits += 1;
+        }
+      }
+    }
+    if (hits < 5) return 0;
+    const top = Math.max(...counts);
+    return top >= 5 ? Math.max(0, Math.round(top - (hits / period) * 3)) : 0;
+  }
+
+  function encodeWavBuffer(samples, rate = TARGET_RATE) {
+    const len = samples ? samples.length : 0;
+    const buffer = new ArrayBuffer(44 + len * 2);
+    const view = new DataView(buffer);
+    const writeStr = (offset, s) => {
+      for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));
+    };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + len * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true);
+    view.setUint32(28, rate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, len * 2, true);
+    let offset = 44;
+    for (let i = 0; i < len; i++, offset += 2) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    return buffer;
+  }
+
+  function encodeWav(samples, rate = TARGET_RATE) {
+    return new Blob([encodeWavBuffer(samples, rate)], { type: 'audio/wav' });
+  }
+
+  function speechLevelDbfs(samples, frame = 320) {
+    if (!samples || samples.length < frame) return null;
+    const power = [];
+    for (let i = 0; i + frame <= samples.length; i += frame) {
+      let e = 0;
+      for (let j = i; j < i + frame; j++) e += samples[j] * samples[j];
+      power.push(e / frame);
+    }
+    if (!power.length) return null;
+    const floor = [...power].sort((a, b) => a - b)[Math.floor(power.length * 0.2)];
+    const voiced = power.filter((p) => p > floor * 10 && p > 1e-7);
+    if (!voiced.length) return null;
+    return 10 * Math.log10(voiced.reduce((a, b) => a + b, 0) / voiced.length);
+  }
+
+  function levelStats(samples) {
+    const arr = samples || [];
+    let sum = 0;
+    let clipped = 0;
+    let peak = 0;
+    for (let i = 0; i < arr.length; i++) {
+      const s = arr[i];
+      const a = Math.abs(s);
+      sum += s * s;
+      if (a >= 0.99) clipped += 1;
+      if (a > peak) peak = a;
+    }
+    const rms = Math.sqrt(sum / Math.max(1, arr.length));
+    return {
+      rmsDbfs: rms > 0 ? 20 * Math.log10(rms) : -120,
+      speechDbfs: speechLevelDbfs(arr),
+      peak,
+      clippedRatio: clipped / Math.max(1, arr.length),
+    };
+  }
+
+  function beep(ctx, { frequency = 1000, duration = 0.4, level = 0.4 } = {}) {
+    if (!ctx || typeof ctx.createOscillator !== 'function') return Promise.resolve();
+    return new Promise((resolve) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = frequency;
+      const t0 = ctx.currentTime + 0.02;
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(level, t0 + 0.01);
+      gain.gain.setValueAtTime(level, t0 + duration - 0.03);
+      gain.gain.linearRampToValueAtTime(0, t0 + duration);
+      osc.connect(gain).connect(ctx.destination);
+      osc.onended = () => resolve();
+      osc.start(t0);
+      osc.stop(t0 + duration);
+    });
+  }
+
+  class Recorder {
+    constructor({ mode = preferredCaptureMode() } = {}) {
+      this.mode = mode;
+      this.ctx = null;
+      this.stream = null;
+      this.track = null;
+      this.node = null;
+      this.micOn = false;
+      this.onLevel = null;
+      this.onMicChange = null;
+      this._pending = null;
+      this._tickListeners = new Set();
+      this.lastTick = null;
+      this._closed = false;
+    }
+
+    async init() {
+      if (!navigator || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        throw micError({ name: 'NotFoundError' });
+      }
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+          },
+        });
+      } catch (err) {
+        throw micError(err);
+      }
+      this.track = this.stream.getAudioTracks()[0] || null;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (this.mode === 'native') {
+        this.ctx = new AudioCtx();
+      } else {
+        try {
+          this.ctx = new AudioCtx({ sampleRate: TARGET_RATE });
+        } catch {
+          this.ctx = new AudioCtx();
+        }
+      }
+      const blob = new Blob([WORKLET_SOURCE], { type: 'application/javascript' });
+      const blobUrl = URL.createObjectURL(blob);
+      try {
+        await this.ctx.audioWorklet.addModule(blobUrl);
+      } finally {
+        URL.revokeObjectURL(blobUrl);
+      }
+      const source = this.ctx.createMediaStreamSource(this.stream);
+      this.node = new AudioWorkletNode(this.ctx, 'gate-recorder');
+      const sink = this.ctx.createGain();
+      sink.gain.value = 0;
+      source.connect(this.node).connect(sink).connect(this.ctx.destination);
+      this.node.port.onmessage = (event) => this._onMessage(event.data);
+      this.setMic(false);
+    }
+
+    get rate() {
+      return this.ctx ? this.ctx.sampleRate : TARGET_RATE;
+    }
+
+    async resume() {
+      if (this.ctx && this.ctx.state !== 'running') await this.ctx.resume();
+    }
+
+    setMic(on) {
+      if (this.track) this.track.enabled = Boolean(on);
+      this.micOn = Boolean(on);
+      if (this.onMicChange) this.onMicChange(this.micOn);
+    }
+
+    onTick(fn) {
+      this._tickListeners.add(fn);
+      return () => this._tickListeners.delete(fn);
+    }
+
+    _onMessage(msg) {
+      const p = this._pending;
+      if (msg.type === 'level') {
+        const now = perfNow();
+        if (p && p.opened && this.lastTick) p.maxTickGapMs = Math.max(p.maxTickGapMs, now - this.lastTick);
+        this.lastTick = now;
+        if (this.onLevel) this.onLevel(msg.rms);
+        for (const fn of this._tickListeners) fn(msg);
+      } else if (!p) {
+        return;
+      } else if (msg.type === 'opened') {
+        p.opened = { perf: perfNow(), stamp: outputStamp(this.ctx), waited: msg.waited / this.rate, toneSeen: msg.toneSeen };
+        p.hiddenAtOpen = hiddenMsNow();
+        p.longAtOpen = diag.longTaskMs;
+        if (p.onOpen) p.onOpen(p.opened);
+      } else if (msg.type === 'progress') {
+        if (p.onProgress) p.onProgress(msg.recorded / this.rate);
+      } else if (msg.type === 'mark') {
+        if (p.onMark) p.onMark(msg.samples / this.rate);
+      } else if (msg.type === 'chunk') {
+        p.chunks.push(msg.data);
+      } else if (msg.type === 'done') {
+        this._pending = null;
+        p.resolve(this._finish(p));
+      }
+    }
+
+    _finish(p) {
+      const raw = concatChunks(p.chunks);
+      const nativeSeconds = raw.length / this.rate;
+      const samples = this.rate === TARGET_RATE ? raw : resampleTo16k(raw, this.rate, p.seconds);
+      const end = { perf: perfNow(), stamp: outputStamp(this.ctx) };
+      const wallS = p.opened ? (end.perf - p.opened.perf) / 1000 : null;
+      let clockDriftS = null;
+      if (p.opened && p.opened.stamp && end.stamp) {
+        const ctxS = end.stamp.contextTime - p.opened.stamp.contextTime;
+        const perfS = (end.stamp.performanceTime - p.opened.stamp.performanceTime) / 1000;
+        clockDriftS = round3(perfS - ctxS);
+      }
+      return {
+        samples,
+        diag: {
+          capture_mode: this.mode,
+          context_rate: this.rate,
+          beep_guard_waited_s: p.opened ? round3(p.opened.waited) : null,
+          beep_tone_seen: p.opened ? p.opened.toneSeen : null,
+          recorded_s: round3(nativeSeconds),
+          wall_s: wallS !== null ? round3(wallS) : null,
+          shortfall_s: wallS !== null ? round3(wallS - nativeSeconds) : null,
+          clock_drift_s: clockDriftS,
+          max_tick_gap_ms: Math.round(p.maxTickGapMs),
+          hidden_ms: p.hiddenAtOpen !== undefined ? Math.round(hiddenMsNow() - p.hiddenAtOpen) : null,
+          long_task_ms: p.longAtOpen !== undefined ? Math.round(diag.longTaskMs - p.longAtOpen) : null,
+        },
+      };
+    }
+
+    recordWindow(seconds, { signal, guard = false, marks = [], onOpen, onProgress, onMark } = {}) {
+      if (this._pending) return Promise.reject(new Error('Đang ghi âm câu khác.'));
+      const rate = this.rate;
+      return new Promise((resolve, reject) => {
+        this._pending = { chunks: [], resolve, seconds, opened: null, maxTickGapMs: 0, onOpen, onProgress, onMark };
+        if (signal) {
+          const onAbort = () => {
+            if (!this._pending) return;
+            this._pending = null;
+            try { this.node.port.postMessage({ type: 'cancel' }); } catch { /* ignore */ }
+            reject(new DOMException('aborted', 'AbortError'));
+          };
+          if (signal.aborted) { onAbort(); return; }
+          signal.addEventListener('abort', onAbort, { once: true });
+        }
+        const msg = {
+          type: 'start',
+          samples: Math.round(seconds * rate),
+          marks: marks.map((s) => Math.round(s * rate)),
+        };
+        if (guard) {
+          msg.guard = {
+            freq: 1000,
+            noToneSamples: Math.round(0.15 * rate),
+            maxSamples: Math.round(0.6 * rate),
+          };
+        }
+        this.node.port.postMessage(msg);
+      });
+    }
+
+    close() {
+      if (this._closed) return;
+      this._closed = true;
+      if (this._pending) {
+        try { this.node && this.node.port.postMessage({ type: 'cancel' }); } catch { /* ignore */ }
+        this._pending = null;
+      }
+      if (this.stream) {
+        try { this.stream.getTracks().forEach((t) => t.stop()); } catch { /* ignore */ }
+      }
+      if (this.ctx) {
+        try { this.ctx.close(); } catch { /* ignore */ }
+      }
+    }
+  }
+
+  TA.swRecorder = {
+    TARGET_RATE,
+    CAPTURE_MODES,
+    Recorder,
+    beep,
+    encodeWavBuffer,
+    encodeWav,
+    resampleTo16k,
+    countCaptureGlitches,
+    levelStats,
+    speechLevelDbfs,
+    micError,
+    pageDiagnostics,
+  };
+})(window.TA);

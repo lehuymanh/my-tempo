@@ -252,10 +252,249 @@
     return TASKS.find((t) => t.kind === kind && t.questions.includes(n)) || null;
   }
 
+  const WRITING_SECTIONS = Object.freeze([
+    Object.freeze({ qs: Object.freeze([1, 2, 3, 4, 5]), seconds: 480, part: 1 }),
+    Object.freeze({ qs: Object.freeze([6]), seconds: 600, part: 2 }),
+    Object.freeze({ qs: Object.freeze([7]), seconds: 600, part: 2 }),
+    Object.freeze({ qs: Object.freeze([8]), seconds: 1800, part: 3 }),
+  ]);
+
+  const CRITERION_LABELS = Object.freeze({
+    pronunciation: 'Phát âm',
+    intonation_stress: 'Ngữ điệu & trọng âm',
+    holistic: 'Điểm tổng thể',
+  });
+
+  const CONFIDENCE_LABELS = Object.freeze({
+    low: 'thấp',
+    medium: 'trung bình',
+    high: 'cao',
+  });
+
+  const ANALYSIS_LABELS = Object.freeze({
+    pending: 'Chưa ghi',
+    recorded: 'Đang chờ phân tích',
+    analyzed: 'Đã phân tích',
+    failed: 'Phân tích lỗi',
+  });
+
+  const FLAG_LABELS = Object.freeze({
+    duration_mismatch: 'Thời lượng lệch quá 0,2 s',
+    overrun: 'Nói quá giờ',
+    no_speech: 'Không nghe thấy tiếng nói',
+    too_quiet: 'Tiếng quá nhỏ',
+    clipping: 'Tiếng bị rè (quá to)',
+    noisy: 'Nhiều tiếng ồn',
+    capture_glitch: 'Bản ghi bị giật (trình duyệt rớt âm thanh)',
+    beep_tail_trimmed: 'Đã cắt đuôi tiếng bíp',
+    non_english_suspected: 'Có thể không nói tiếng Anh',
+    possible_monotone: 'Giọng có thể đều đều',
+    timer_lag: 'Trình duyệt thu thiếu âm thanh (máy bận)',
+    tab_hidden: 'Cửa sổ thi bị ẩn khi đang ghi',
+  });
+
+  const INFO_FLAGS = Object.freeze(new Set(['beep_tail_trimmed']));
+
+  const PHONE_TIPS = Object.freeze({
+    TH: 'Đặt đầu lưỡi giữa hai hàm răng rồi thổi hơi ra; đừng chặn hơi thành /t/.',
+    DH: 'Như /θ/ nhưng rung dây thanh: đầu lưỡi giữa hai hàm răng, không đọc thành /d/ hay /z/.',
+    S: 'Giữ tiếng xì /s/ rõ, nhất là ở cuối từ.',
+    Z: 'Xì hơi và rung dây thanh; ở cuối từ đừng đọc thành /s/ hay bỏ đi.',
+    SH: 'Tròn môi, lưỡi lùi về sau hơn /s/.',
+    CH: 'Bắt đầu như /t/ rồi bật ra /ʃ/, môi hơi tròn.',
+    JH: 'Như /tʃ/ nhưng rung dây thanh; không đọc thành /z/.',
+    K: 'Bật /k/ rõ bằng cuống lưỡi, nhất là ở cuối từ; đừng thay bằng /t/ hay nuốt mất.',
+    T: 'Đầu lưỡi chạm lợi trên rồi bật ra; ở cuối từ đừng nuốt mất.',
+    D: 'Đầu lưỡi chạm lợi trên, rung dây thanh; ở cuối từ đừng bỏ.',
+    NG: 'Cuống lưỡi chạm vòm mềm; không đổi thành /n/.',
+    L: 'Đầu lưỡi chạm lợi trên; /l/ cuối từ đừng nuốt hay đọc thành /n/.',
+    R: 'Cong lưỡi lên, không chạm vòm miệng; đừng đọc thành /z/ hay /l/.',
+    V: 'Răng trên chạm nhẹ môi dưới, rung dây thanh; không đọc thành /b/ hay /j/.',
+  });
+
+  function countWords(text) {
+    const s = String(text || '').trim();
+    return s ? s.split(/\s+/).length : 0;
+  }
+
+  /** Chia phần bấm giờ Writing theo câu đã chọn; câu 1–5 giữ nhịp 96 giây/tranh (8 phút cho 5 tranh). */
+  function writingSectionsFor(qs) {
+    const pickedSet = new Set(Array.isArray(qs) ? qs.map(Number) : [1, 2, 3, 4, 5, 6, 7, 8]);
+    return WRITING_SECTIONS
+      .map((sec) => {
+        const picked = sec.qs.filter((q) => pickedSet.has(q));
+        const seconds = sec.part === 1
+          ? Math.round((sec.seconds / sec.qs.length) * picked.length)
+          : sec.seconds;
+        return { qs: picked, seconds, part: sec.part };
+      })
+      .filter((sec) => sec.qs.length > 0);
+  }
+
+  /**
+   * Tính kế hoạch đếm ngược khi đồng hồ bắt đầu ngay trong video đề (giống countdown_plan ở exams/timing.py).
+   * Trả về { segment, shownS, topupS, cutAt } hoặc null nếu mark không thuộc đoạn nào.
+   */
+  function countdownPlan(play, mark, targetS) {
+    if (!Array.isArray(play) || typeof mark !== 'number' || !Number.isFinite(mark) || !(targetS > 0)) {
+      return null;
+    }
+    for (let i = 0; i < play.length; i++) {
+      const seg = play[i];
+      if (!Array.isArray(seg) || seg.length < 2) continue;
+      const [start, end] = seg;
+      if (mark >= start - 1e-6 && mark < end) {
+        const shown = end - mark;
+        if (shown > targetS) {
+          return { segment: i, shownS: targetS, topupS: 0, cutAt: mark + targetS };
+        }
+        return { segment: i, shownS: shown, topupS: targetS - shown, cutAt: null };
+      }
+    }
+    return null;
+  }
+
+  /** Đọc tham số danh sách câu (?q=1,3,5) trong tập allowed; trả null nếu rỗng hoặc bằng cả đề. */
+  function parseQuestionsParam(raw, allowed) {
+    const valid = Array.isArray(allowed) ? allowed.map(Number).filter(Number.isInteger) : [];
+    if (!valid.length || raw == null || String(raw).trim() === '') return null;
+    const allowSet = new Set(valid);
+    const seen = new Set();
+    const out = [];
+    for (const part of String(raw).split(',')) {
+      const n = Number(part.trim());
+      if (Number.isInteger(n) && allowSet.has(n) && !seen.has(n)) {
+        seen.add(n);
+        out.push(n);
+      }
+    }
+    if (!out.length) return null;
+    out.sort((a, b) => a - b);
+    if (out.length === allowSet.size) return null;
+    return out;
+  }
+
+  function formatTimer(seconds) {
+    const s = Math.max(0, Math.ceil(Number(seconds) || 0));
+    const m = Math.floor(s / 60);
+    return `${pad2(m)}:${pad2(s % 60)}`;
+  }
+
+  function formatDuration(total) {
+    const s = Math.max(0, Math.round(Number(total) || 0));
+    const m = Math.floor(s / 60);
+    if (!m) return `${s} giây`;
+    const rem = s % 60;
+    return rem ? `${m} phút ${rem} giây` : `${m} phút`;
+  }
+
+  function formatDateTime(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    try {
+      return d.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+    } catch {
+      return String(iso);
+    }
+  }
+
+  /**
+   * Tách bài viết thành các đoạn chữ thường và đoạn trích lỗi để tô sáng an toàn qua html`` (không dùng raw HTML).
+   */
+  function highlightQuotes(text, issues) {
+    const src = String(text || '');
+    if (!src) return [];
+    const ranges = [];
+    for (const issue of Array.isArray(issues) ? issues : []) {
+      const q = issue && typeof issue.quote === 'string' ? issue.quote : '';
+      if (!q) continue;
+      let at = src.indexOf(q);
+      if (at < 0) at = src.toLowerCase().indexOf(q.toLowerCase());
+      if (at >= 0 && !ranges.some((r) => at < r.end && at + q.length > r.start)) {
+        ranges.push({ start: at, end: at + q.length, problem: issue.problem || '', fix: issue.fix || '' });
+      }
+    }
+    ranges.sort((a, b) => a.start - b.start);
+    const out = [];
+    let pos = 0;
+    for (const r of ranges) {
+      if (r.start > pos) out.push({ text: src.slice(pos, r.start), issue: null });
+      out.push({ text: src.slice(r.start, r.end), issue: r });
+      pos = r.end;
+    }
+    if (pos < src.length) out.push({ text: src.slice(pos), issue: null });
+    return out;
+  }
+
+  /** Chuẩn hoá một bản ghi bài làm Speaking hoặc Writing về cấu trúc thống nhất cho màn Lịch sử. */
+  function normalizeAttempt(raw, kind) {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    const k = kind === 'writing' || r.mode === 'writing' || r.kind === 'writing' ? 'writing' : 'speaking';
+    const isWriting = k === 'writing';
+    const total = Number(r.item_count) || (isWriting ? 8 : 11);
+    const doneCount = isWriting ? (Number(r.answered_count) || 0) : (Number(r.recorded_count) || 0);
+    const fullTotal = isWriting ? 8 : 11;
+    const norm = {
+      ...r,
+      id: String(r.id || ''),
+      kind: k,
+      mode: isWriting ? 'writing' : (r.mode || 'pack'),
+      examId: String(r.exam_id || r.test_id || ''),
+      examTitle: String(r.exam_title || r.test_id || r.exam_id || 'Không rõ tên đề'),
+      itemCount: total,
+      doneCount,
+      practice: total < fullTotal,
+      created_at: r.created_at || '',
+      completed_at: r.completed_at || null,
+      graded_at: r.graded_at || null,
+    };
+    norm.statusInfo = attemptStatus(norm);
+    return norm;
+  }
+
+  const NO_MCP_TOOLS_NOTE = 'Nếu không thấy tool của toeic-speaking, dừng lại và nhắc tôi mở Cài đặt của Nhịp để kết nối.';
+
+  function speakingGradePrompt(sessionId) {
+    const id = String(sessionId || '');
+    return [
+      `Dùng MCP server toeic-speaking để chấm bài TOEIC Speaking có session_id = "${id}".`,
+      'Làm theo prompt grade_session của server: get_session_overview → get_rubric (mỗi loại câu một lần) → get_item_evidence rồi submit_item_grade cho đủ câu đã làm → submit_session_summary.',
+      'Nếu một điểm bị từ chối, sửa đúng các lỗi được liệt kê rồi gửi lại.',
+      'Nhận xét bằng tiếng Việt. Khoảng điểm 0–200 lấy nguyên văn từ submit_session_summary, không tự tính.',
+      NO_MCP_TOOLS_NOTE,
+    ].join('\n');
+  }
+
+  function writingGradePrompt(sessionId) {
+    const id = String(sessionId || '');
+    return [
+      `Dùng MCP server toeic-speaking để chấm bài TOEIC Writing có session_id = "${id}".`,
+      'Làm theo prompt grade_writing của server: get_writing_test → get_rubric cho write_sentence, respond_email, opinion_essay → submit_writing_grade cho đủ câu đã làm → submit_writing_summary.',
+      'Câu 1–5 tự xem tranh; mỗi issue có quote chép đúng nguyên văn chữ của tôi. Nếu một điểm bị từ chối, sửa đúng các lỗi được liệt kê rồi gửi lại.',
+      'Nhận xét bằng tiếng Việt. Khoảng điểm 0–200 lấy nguyên văn từ submit_writing_summary, không tự tính.',
+      NO_MCP_TOOLS_NOTE,
+    ].join('\n');
+  }
+
+  function checkMcpPrompt() {
+    return [
+      'Dùng MCP server toeic-speaking: gọi list_sessions và list_writing_sessions rồi cho tôi xem 3 bài gần nhất của mỗi loại.',
+      NO_MCP_TOOLS_NOTE,
+    ].join('\n');
+  }
+
   TA.sw = Object.assign(TA.sw || {}, {
     ETS_LEVELS,
     RAW_MAX,
     TASKS,
+    WRITING_SECTIONS,
+    CRITERION_LABELS,
+    CONFIDENCE_LABELS,
+    ANALYSIS_LABELS,
+    FLAG_LABELS,
+    INFO_FLAGS,
+    PHONE_TIPS,
     etsLevel,
     etsLevelRange,
     estimateScore,
@@ -265,5 +504,17 @@
     taskInfo,
     taskLabel,
     taskForQuestion,
+    countWords,
+    writingSectionsFor,
+    countdownPlan,
+    parseQuestionsParam,
+    formatTimer,
+    formatDuration,
+    formatDateTime,
+    highlightQuotes,
+    normalizeAttempt,
+    speakingGradePrompt,
+    writingGradePrompt,
+    checkMcpPrompt,
   });
 })(window.TA);

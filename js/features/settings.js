@@ -364,7 +364,12 @@
 
         <section class="settings-section" id="tro-ly">
           <div><h2>Trợ lý AI</h2><p class="muted">Máy chủ MCP <code>nhip</code> giúp trợ lý AI thêm bài học: chạy trên máy này, không cần mạng, không có lệnh xoá, không ghi đè đáp án. Bấm <strong>Tự cài</strong> một lần là xong.</p></div>
-          <div class="stack">${aiSetup()}</div>
+          <div class="stack">${aiSetup()}<div data-sw-ai-slot></div></div>
+        </section>
+
+        <section class="settings-section" id="noi-viet">
+          <div><h2>Nói &amp; Viết</h2><p class="muted">Bộ máy TOEIC Speaking &amp; Writing chạy cục bộ khi mở bằng <code>Nhip.cmd</code>: nơi lưu dữ liệu, mở thư mục và tuỳ chọn chấm qua Claude API (ẩn mặc định).</p></div>
+          <div class="stack" data-sw-settings-slot>${TA.sw && TA.sw.enabled ? html`<p class="small muted">Đang kiểm tra cấu hình Nói &amp; Viết…</p>` : html`<p class="small muted">Mở bằng <code>Nhip.cmd</code> để quản lý dữ liệu và cài đặt Nói &amp; Viết.</p>`}</div>
         </section>
 
         <section class="settings-section" id="du-lieu">
@@ -398,6 +403,9 @@
     },
     mount(root, ctx) {
       if (TA.storage.mode === 'server' && !aiRows && !aiBusy) loadAiRows(ctx.rerender);
+      if (TA.sw && TA.sw.enabled && TA.swGrade && typeof TA.swGrade.mountSwSettings === 'function') {
+        TA.swGrade.mountSwSettings(root.querySelector('[data-sw-ai-slot]'), root.querySelector('[data-sw-settings-slot]'), ctx);
+      }
       ctx.on('click', '[data-ai-refresh]', () => { aiRows = null; loadAiRows(ctx.rerender); });
       ctx.on('click', '[data-ai-apply]', async (e, b) => {
         b.disabled = true;

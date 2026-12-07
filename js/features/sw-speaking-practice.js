@@ -1,0 +1,1206 @@
+/**
+ * Phòng luyện TOEIC Speaking (#/sw/speaking/:id):
+ * - Hỗ trợ cả Gói đề (pack) và Video có mốc thời gian (video), cùng chế độ Xem thử (?preview=1) và Luyện chọn câu (?q=1,3,5 hoặc ?pick=1).
+ * - Thời gian chuẩn bị & trả lời lấy từ /api/sw/config và /api/sw/exam (nguồn duy nhất của bộ máy ETS).
+ * - Ghi âm 16 kHz mono qua TA.swRecorder (AudioWorklet), phát tiếng bíp, nộp từng câu qua POST /sessions/:id/items/:q và POST /sessions/:id/finish.
+ * - Màn thi giữ tĩnh (không hoạt ảnh theo Q4), bảo vệ rời trang qua ctx.guard và beforeunload.
+ */
+(function (TA) {
+  'use strict';
+
+  const { html } = TA.h;
+
+  const MAX_SHORTFALL_S = 0.2;
+  const MAX_GLITCHES = 5;
+  const TARGET_DBFS = -24;
+  const CLOCK_RECT = { x: 0.408, y: 0.819, w: 0.184, h: 0.097 };
+
+  const PART_TITLES = {
+    read_aloud: 'Read a Text Aloud',
+    describe_picture: 'Describe a Picture',
+    respond_questions: 'Respond to Questions',
+    respond_info: 'Respond to Questions Using Information Provided',
+    express_opinion: 'Express an Opinion',
+  };
+
+  function directionsFor(task, items, readingS) {
+    const qs = items.map((i) => i.q);
+    const range = qs.length > 1 ? `Questions ${qs[0]}-${qs[qs.length - 1]}` : `Question ${qs[0]}`;
+    const a = items[0] || { prep_s: 45, resp_s: 45 };
+    const c = items[items.length - 1] || a;
+    let text = '';
+    if (task === 'read_aloud') {
+      text = `In this part of the test, you will read aloud the text on the screen. You will have ${Number(a.prep_s)} seconds to prepare. Then you will have ${Number(a.resp_s)} seconds to read the text aloud.`;
+    } else if (task === 'describe_picture') {
+      text = `In this part of the test, you will describe the picture on your screen in as much detail as you can. You will have ${Number(a.prep_s)} seconds to prepare your response. Then you will have ${Number(a.resp_s)} seconds to speak about the picture.`;
+    } else if (task === 'respond_questions') {
+      text = `In this part of the test, you will answer three questions. You will have ${Number(a.prep_s)} seconds to prepare after you hear each question. You will have ${Number(a.resp_s)} seconds to respond to Questions ${qs[0]} and ${qs[1] || qs[0]}, and ${Number(c.resp_s)} seconds to respond to Question ${qs[qs.length - 1]}.`;
+    } else if (task === 'respond_info') {
+      text = `In this part of the test, you will answer three questions based on the information provided. You will have ${Number(readingS)} seconds to read the information before the questions begin. You will have ${Number(a.prep_s)} seconds to prepare and ${Number(a.resp_s)} seconds to respond to Questions ${qs[0]} and ${qs[1] || qs[0]}. You will hear Question ${qs[qs.length - 1]} two times. You will have ${Number(c.prep_s)} seconds to prepare and ${Number(c.resp_s)} seconds to respond to Question ${qs[qs.length - 1]}.`;
+    } else {
+      text = `In this part of the test, you will give your opinion about a specific topic. Be sure to say as much as you can in the time allowed. You will have ${Number(a.prep_s)} seconds to prepare. Then you will have ${Number(a.resp_s)} seconds to speak.`;
+    }
+    return { title: `${range}: ${PART_TITLES[task] || task}`, text };
+  }
+
+  function mediaUrl(examId, name) {
+    return TA.sw.api.url('/exam/media', { id: examId, name });
+  }
+
+  function videoUrl(examId) {
+    return TA.sw.api.url('/exam/video', { id: examId });
+  }
+
+  function placeOverVideo(el, video, rect) {
+    if (!el || !video || !rect) return;
+    const box = video.getBoundingClientRect();
+    const vw = video.videoWidth || 16;
+    const vh = video.videoHeight || 9;
+    const scale = Math.min(box.width / vw, box.height / vh);
+    const w = vw * scale;
+    const h = vh * scale;
+    const left = (box.width - w) / 2;
+    const top = (box.height - h) / 2;
+    el.style.left = `${video.offsetLeft + left + rect.x * w}px`;
+    el.style.top = `${video.offsetTop + top + rect.y * h}px`;
+    el.style.width = `${rect.w * w}px`;
+    el.style.height = `${rect.h * h}px`;
+  }
+
+  function renderOffline() {
+    return html`
+      <nav class="crumbs" aria-label="Đường dẫn">
+        <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Phòng luyện Speaking</span>
+      </nav>
+      <section class="card card--roomy sw-status sw-status--offline">
+        <h1 class="sw-status__title">Mở bằng Nhip.cmd để luyện Speaking</h1>
+        <p class="small muted">Phòng luyện Speaking cần máy chủ cục bộ của Nhịp để ghi âm và phân tích bài nói trên máy của bạn.</p>
+        <div class="row-wrap sw-status__actions">
+          <a class="btn btn--sm" href="#/sw">${TA.icon('chevron-left')}Về Nói &amp; Viết</a>
+        </div>
+      </section>`;
+  }
+
+  function renderShell() {
+    return html`
+      <div class="sw-room sw-room--speaking" data-sw-sp-room>
+        <h1 class="sr-only" data-sw-sp-sr-title>Phòng luyện TOEIC Speaking</h1>
+        <div class="sw-room__bar">
+          <div class="sw-room__bar-left">
+            <a class="btn btn--ghost btn--sm" href="#/sw" data-sw-sp-exit>${TA.icon('chevron-left')}Thoát</a>
+            <div class="sw-room__heading">
+              <strong class="sw-room__title" data-sw-sp-heading>TOEIC Speaking</strong>
+              <span class="xs muted" data-sw-sp-sub>Đang tải đề…</span>
+            </div>
+          </div>
+          <div class="sw-room__bar-right">
+            <span class="chip chip--outline" data-sw-sp-phase>Đang tải</span>
+            <span class="sw-mic-pill" data-sw-sp-mic>
+              <span class="sw-mic-pill__dot" aria-hidden="true"></span>
+              <span class="xs" data-sw-sp-mic-label>Mic tắt</span>
+              <span class="sw-mic-meter" aria-hidden="true"><span class="sw-mic-meter__fill" data-sw-sp-meter></span></span>
+            </span>
+            <div class="sw-clock" data-sw-sp-clock-box hidden>
+              <span class="xs sw-clock__label" data-sw-sp-clock-label>Thời gian</span>
+              <span class="sw-clock__time" data-sw-sp-timer>00:00</span>
+            </div>
+            <button type="button" class="btn btn--ghost btn--sm" data-sw-sp-redo-current hidden>${TA.icon('repeat')}Làm lại câu này</button>
+          </div>
+        </div>
+
+        <p class="small sw-room__note" role="status" aria-live="polite" data-sw-sp-note hidden></p>
+
+        <div class="sw-room__stage" data-sw-sp-stage>
+          <section class="card card--roomy">
+            <p class="small muted">Đang tải đề Speaking và cấu hình thời gian ETS…</p>
+          </section>
+        </div>
+
+        <div class="sw-video-stage" data-sw-sp-video-wrap hidden>
+          <video class="sw-video" playsinline preload="auto" data-sw-sp-video></video>
+          <div class="sw-video-clock" data-sw-sp-video-clock hidden>
+            <span class="sw-video-clock__label" data-sw-sp-video-clock-label>PREPARATION TIME</span>
+            <span class="sw-video-clock__time" data-sw-sp-video-clock-time>00:00</span>
+          </div>
+          <div class="sw-timer-mask" data-sw-sp-timer-mask hidden></div>
+        </div>
+      </div>`;
+  }
+
+  async function uploadWithRetry(fn, attempts = 3) {
+    let lastErr;
+    for (let i = 0; i < attempts; i++) {
+      try {
+        return await fn();
+      } catch (err) {
+        lastErr = err;
+        if (err && err.status && err.status < 500) break;
+        await new Promise((r) => setTimeout(r, 1000 * (i + 1)));
+      }
+    }
+    throw lastErr;
+  }
+
+  function uploadSpeakingItem(sessionId, q, mainBlob, tailBlob, meta) {
+    const form = new FormData();
+    form.append('main', mainBlob, `q${q}.wav`);
+    if (tailBlob) form.append('tail', tailBlob, `q${q}_tail.wav`);
+    form.append('meta', JSON.stringify(meta));
+    return TA.sw.api.post(`/sessions/${encodeURIComponent(sessionId)}/items/${q}`, form);
+  }
+
+  function renderDocumentHtml(examId, items) {
+    const withDoc = (items || []).find((i) => i && (i.document_image || i.document_data));
+    if (!withDoc) return html`<p class="small muted">(Đề không có tài liệu đính kèm)</p>`;
+    if (withDoc.document_image) {
+      return html`<img class="sw-sp-doc-img" src="${mediaUrl(examId, withDoc.document_image)}" alt="Tài liệu tham khảo câu 8–10">`;
+    }
+    const entries = Object.entries(withDoc.document_data || {});
+    return html`
+      <div class="table-wrap">
+        <table class="table sw-sp-doc-table">
+          <tbody>
+            ${entries.map(([k, v]) => html`
+              <tr>
+                <th>${k}</th>
+                <td>${typeof v === 'string' ? v : JSON.stringify(v)}</td>
+              </tr>`)}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  function renderQuestionPicker(items, selectedSet, openPicker) {
+    const groups = (TA.sw.TASKS || []).filter((t) => t.kind === 'speaking');
+    return html`
+      <details class="sw-picker" data-sw-sp-picker ${openPicker ? 'open' : ''}>
+        <summary>Chọn câu để luyện (đang chọn <strong data-sw-sp-picked-count>${selectedSet.size}</strong>/${items.length} câu)</summary>
+        <div class="sw-picker__body stack-sm">
+          <div class="row-wrap">
+            <button type="button" class="btn btn--ghost btn--sm" data-sw-sp-pick-all>Chọn cả 11 câu</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-sw-sp-pick-clear>Bỏ chọn hết</button>
+          </div>
+          <div class="sw-picker__groups">
+            ${groups.map((g) => html`
+              <div class="sw-picker__group">
+                <span class="xs muted">${g.qRange} · ${g.label}</span>
+                <div class="row-wrap">
+                  ${g.questions.map((q) => {
+                    const checked = selectedSet.has(q);
+                    return html`
+                      <button
+                        type="button"
+                        class="toggle"
+                        data-sw-sp-q="${q}"
+                        aria-pressed="${checked ? 'true' : 'false'}"
+                      >Câu ${q}</button>`;
+                  })}
+                </div>
+              </div>`)}
+          </div>
+        </div>
+      </details>`;
+  }
+
+  TA.registry.page({
+    id: 'sw-speaking-practice',
+    path: '/sw/speaking/:id',
+    title: 'Phòng luyện Speaking',
+    focus: () => true,
+    render() {
+      if (!TA.sw || !TA.sw.enabled) return renderOffline();
+      return renderShell();
+    },
+    mount(root, ctx) {
+      if (!TA.sw || !TA.sw.enabled) return;
+
+      const examId = ctx.params.id || '';
+      const preview = ctx.query && ctx.query.preview === '1';
+      const speed = Math.max(1, Number(ctx.query && ctx.query.speed) || 1);
+      const directionsOff = ctx.query && ctx.query.directions === '0';
+      const noRedo = ctx.query && ctx.query.noredo === '1';
+      const $ = (sel) => root.querySelector(sel);
+
+      let alive = true;
+      let runState = 'loading'; // loading | ready | running | saving | done | error
+      let recorder = null;
+      let exam = null;
+      let cfg = null;
+      let activeAbort = null;
+      let currentAudio = null;
+      let beepLevel;
+      let overlayClock = true;
+      let selectedQs = new Set();
+      let withDirections = !directionsOff;
+      let micReady = false;
+      let micErrorMsg = '';
+      const cleanups = [];
+
+      const onBeforeUnload = (e) => {
+        if (runState === 'running' || runState === 'saving') e.preventDefault();
+      };
+      window.addEventListener('beforeunload', onBeforeUnload);
+      if (typeof ctx.guard === 'function') {
+        ctx.guard(() => (
+          runState === 'running' || runState === 'saving'
+            ? {
+              title: 'Rời phòng luyện Speaking?',
+              message: 'Phiên Speaking đang chạy. Nếu rời bây giờ, bài làm sẽ chưa được nộp.',
+              confirmLabel: 'Rời phòng luyện',
+              cancelLabel: 'Ở lại',
+              danger: true,
+            }
+            : null
+        ));
+      }
+
+      const stopAudio = () => {
+        if (currentAudio) {
+          try { currentAudio.pause(); currentAudio.src = ''; } catch { /* ignore */ }
+          currentAudio = null;
+        }
+        try {
+          if (typeof window.speechSynthesis !== 'undefined') window.speechSynthesis.cancel();
+        } catch { /* ignore */ }
+      };
+
+      const cancelActive = () => {
+        if (activeAbort) {
+          try { activeAbort.abort(); } catch { /* ignore */ }
+          activeAbort = null;
+        }
+        stopAudio();
+      };
+
+      ctx.cleanup(() => {
+        alive = false;
+        cancelActive();
+        window.removeEventListener('beforeunload', onBeforeUnload);
+        for (const fn of cleanups) { try { fn(); } catch { /* ignore */ } }
+        if (recorder) {
+          try { recorder.close(); } catch { /* ignore */ }
+          recorder = null;
+        }
+        const vid = $('[data-sw-sp-video]');
+        if (vid) {
+          try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch { /* ignore */ }
+        }
+      });
+
+      const headingEl = $('[data-sw-sp-heading]');
+      const subEl = $('[data-sw-sp-sub]');
+      const phaseEl = $('[data-sw-sp-phase]');
+      const micPill = $('[data-sw-sp-mic]');
+      const micLabel = $('[data-sw-sp-mic-label]');
+      const meterFill = $('[data-sw-sp-meter]');
+      const clockBox = $('[data-sw-sp-clock-box]');
+      const clockLabel = $('[data-sw-sp-clock-label]');
+      const timerEl = $('[data-sw-sp-timer]');
+      const noteEl = $('[data-sw-sp-note]');
+      const stageEl = $('[data-sw-sp-stage]');
+      const redoBtn = $('[data-sw-sp-redo-current]');
+      const videoWrap = $('[data-sw-sp-video-wrap]');
+      const videoEl = $('[data-sw-sp-video]');
+      const videoClock = $('[data-sw-sp-video-clock]');
+      const videoClockLabel = $('[data-sw-sp-video-clock-label]');
+      const videoClockTime = $('[data-sw-sp-video-clock-time]');
+      const timerMask = $('[data-sw-sp-timer-mask]');
+
+      const setHeading = (title, sub = '') => {
+        if (headingEl) headingEl.textContent = title;
+        if (subEl) subEl.textContent = sub;
+      };
+
+      const setPhase = (label, kind = 'idle') => {
+        if (phaseEl) {
+          phaseEl.textContent = label;
+          phaseEl.className = 'chip ' + (
+            kind === 'response' ? 'chip--danger'
+              : kind === 'prep' ? 'chip--warn'
+                : kind === 'prompt' ? 'chip--info'
+                  : kind === 'timeup' ? 'chip--danger'
+                    : 'chip--outline'
+          );
+        }
+        if (clockLabel) {
+          clockLabel.textContent = kind === 'response' ? 'RESPONSE TIME'
+            : kind === 'prep' ? 'PREPARATION TIME'
+              : kind === 'timeup' ? 'TIME UP'
+                : 'Thời gian';
+        }
+        if (videoClockLabel) {
+          videoClockLabel.textContent = kind === 'response' ? 'RESPONSE TIME'
+            : kind === 'timeup' ? 'TIME UP'
+              : 'PREPARATION TIME';
+        }
+        if (videoClock) videoClock.dataset.phase = kind;
+      };
+
+      const showClockTime = (sec) => {
+        const txt = TA.sw.formatTimer(sec);
+        if (timerEl) timerEl.textContent = txt;
+        if (videoClockTime) videoClockTime.textContent = txt;
+        if (timerMask && !timerMask.hidden) timerMask.textContent = txt;
+      };
+
+      const setNote = (text) => {
+        if (!noteEl) return;
+        noteEl.textContent = text || '';
+        noteEl.hidden = !text;
+      };
+
+      const setVideoClockVisible = (on) => {
+        if (!videoClock) return;
+        const show = Boolean(overlayClock && on);
+        videoClock.hidden = !show;
+        if (show && videoEl) placeOverVideo(videoClock, videoEl, CLOCK_RECT);
+      };
+
+      const bindMic = (rec) => {
+        rec.onMicChange = (on) => {
+          if (micPill) micPill.classList.toggle('is-live', on);
+          if (micLabel) micLabel.textContent = on ? 'Đang thu âm' : 'Mic sẵn sàng';
+        };
+        rec.onLevel = (rms) => {
+          if (!meterFill) return;
+          const pct = Math.min(100, Math.round(Math.sqrt(Math.max(0, rms)) * 220));
+          meterFill.style.width = `${pct}%`;
+        };
+        rec.onMicChange(false);
+      };
+
+      // ---- Timers & Media helpers ----
+      function countdown(seconds, signal) {
+        const dur = Math.max(0, Number(seconds) || 0) / speed;
+        if (clockBox) clockBox.hidden = false;
+        showClockTime(seconds);
+        if (dur <= 0) return Promise.resolve();
+        return new Promise((resolve, reject) => {
+          const t0 = performance.now();
+          let done = false;
+          let unsub = null;
+          let iv = null;
+          const finish = (err) => {
+            if (done) return;
+            done = true;
+            if (iv) clearInterval(iv);
+            if (unsub) unsub();
+            if (err) reject(err);
+            else { showClockTime(0); resolve(); }
+          };
+          const tick = () => {
+            const elapsed = (performance.now() - t0) / 1000;
+            const rem = Math.max(0, dur - elapsed);
+            showClockTime(rem * speed);
+            if (rem <= 0) finish(null);
+          };
+          iv = setInterval(tick, 100);
+          if (recorder) unsub = recorder.onTick(tick);
+          if (signal) {
+            const onAbort = () => finish(new DOMException('aborted', 'AbortError'));
+            if (signal.aborted) { onAbort(); return; }
+            signal.addEventListener('abort', onAbort, { once: true });
+          }
+        });
+      }
+
+      function playAudioFile(src, signal) {
+        return new Promise((resolve, reject) => {
+          const audio = new Audio(src);
+          currentAudio = audio;
+          let settled = false;
+          const finish = (err) => {
+            if (settled) return;
+            settled = true;
+            if (currentAudio === audio) currentAudio = null;
+            try { audio.pause(); } catch { /* ignore */ }
+            if (err) reject(err);
+            else resolve();
+          };
+          audio.addEventListener('ended', () => finish(null), { once: true });
+          audio.addEventListener('error', () => finish(null), { once: true });
+          if (signal) {
+            const onAbort = () => finish(new DOMException('aborted', 'AbortError'));
+            if (signal.aborted) { onAbort(); return; }
+            signal.addEventListener('abort', onAbort, { once: true });
+          }
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') p.catch(() => finish(null));
+        });
+      }
+
+      function speakText(text, signal) {
+        if (!text) return Promise.resolve();
+        if (speed > 1 || typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
+          return new Promise((resolve, reject) => {
+            const ms = Math.max(150, Math.min(4000, text.length * 35)) / speed;
+            const t = setTimeout(resolve, ms);
+            if (signal) {
+              signal.addEventListener('abort', () => { clearTimeout(t); reject(new DOMException('aborted', 'AbortError')); }, { once: true });
+            }
+          });
+        }
+        return new Promise((resolve, reject) => {
+          let settled = false;
+          const finish = (err) => {
+            if (settled) return;
+            settled = true;
+            if (err) reject(err);
+            else resolve();
+          };
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = 'en-US';
+          const voices = window.speechSynthesis.getVoices() || [];
+          const en = voices.find((v) => /^en[-_]/i.test(v.lang));
+          if (en) u.voice = en;
+          u.onend = () => finish(null);
+          u.onerror = () => finish(null);
+          if (signal) {
+            const onAbort = () => {
+              try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+              finish(new DOMException('aborted', 'AbortError'));
+            };
+            if (signal.aborted) { onAbort(); return; }
+            signal.addEventListener('abort', onAbort, { once: true });
+          }
+          try {
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(u);
+          } catch {
+            finish(null);
+          }
+        });
+      }
+
+      function seekVideo(time) {
+        return new Promise((resolve) => {
+          if (!videoEl || Math.abs(videoEl.currentTime - time) < 0.01) { resolve(); return; }
+          const onSeeked = () => resolve();
+          videoEl.addEventListener('seeked', onSeeked, { once: true });
+          videoEl.currentTime = time;
+        });
+      }
+
+      async function playVideoSegment(start, end, signal, onTime) {
+        if (!videoEl) return;
+        await seekVideo(start);
+        await videoEl.play();
+        await new Promise((resolve, reject) => {
+          let finished = false;
+          const stop = () => {
+            if (finished) return;
+            finished = true;
+            videoEl.pause();
+            videoEl.removeEventListener('timeupdate', onTimeUpdate);
+            resolve();
+          };
+          const onTimeUpdate = () => {
+            if (onTime) onTime(videoEl.currentTime);
+            if (videoEl.currentTime >= end - 0.02 || videoEl.ended) stop();
+          };
+          const onFrame = (_now, meta) => {
+            if (finished) return;
+            if (onTime) onTime(meta.mediaTime);
+            if (meta.mediaTime >= end - (1 / 30) || videoEl.ended) stop();
+            else if (typeof videoEl.requestVideoFrameCallback === 'function') {
+              videoEl.requestVideoFrameCallback(onFrame);
+            }
+          };
+          videoEl.addEventListener('timeupdate', onTimeUpdate);
+          if (typeof videoEl.requestVideoFrameCallback === 'function') {
+            videoEl.requestVideoFrameCallback(onFrame);
+          }
+          if (signal) {
+            const onAbort = () => {
+              finished = true;
+              videoEl.pause();
+              videoEl.removeEventListener('timeupdate', onTimeUpdate);
+              reject(new DOMException('aborted', 'AbortError'));
+            };
+            if (signal.aborted) { onAbort(); return; }
+            signal.addEventListener('abort', onAbort, { once: true });
+          }
+        });
+      }
+
+      async function playVideoWithCountdown(seg, mark, targetS, phase, signal) {
+        const plan = TA.sw.countdownPlan([seg], mark, targetS);
+        if (!plan) {
+          await playVideoSegment(seg[0], seg[1], signal);
+          return;
+        }
+        let started = false;
+        const begin = () => {
+          started = true;
+          setPhase(phase.label, phase.kind);
+          if (clockBox) clockBox.hidden = false;
+          setVideoClockVisible(true);
+        };
+        await playVideoSegment(seg[0], plan.cutAt ?? seg[1], signal, (t) => {
+          if (t < mark) return;
+          if (!started) begin();
+          showClockTime(targetS - (t - mark));
+        });
+        if (!started) begin();
+        if (plan.topupS > 0) await countdown(plan.topupS, signal);
+      }
+
+      async function runResponseWindow({ q, respS, graceS, sessionId, signal }) {
+        if (preview) {
+          setPhase('Trả lời (xem thử)', 'response');
+          setVideoClockVisible(true);
+          await countdown(respS, signal);
+          return { upload: Promise.resolve(null), problem: null };
+        }
+        recorder.setMic(true);
+        await TA.swRecorder.beep(recorder.ctx, beepLevel ? { level: beepLevel } : {});
+        const beepEnd = performance.now();
+        setPhase('Đang ghi âm', 'response');
+        if (clockBox) clockBox.hidden = false;
+        showClockTime(respS);
+        setVideoClockVisible(true);
+        let timeUp = false;
+
+        const actualResp = respS / speed;
+        const actualGrace = graceS / speed;
+        const { samples, diag } = await recorder.recordWindow(actualResp + actualGrace, {
+          signal,
+          guard: speed === 1,
+          marks: [actualResp],
+          onProgress: (recorded) => {
+            if (!timeUp) showClockTime((actualResp - recorded) * speed);
+          },
+          onMark: () => {
+            timeUp = true;
+            showClockTime(0);
+            if (graceS > 0) {
+              setPhase('Hết giờ', 'timeup');
+              setNote(`Đang ghi thêm ${graceS} giây kiểm tra nói quá giờ (không tính điểm).`);
+            }
+          },
+        });
+        recorder.setMic(false);
+        setNote('');
+
+        const split = Math.round(actualResp * TA.swRecorder.TARGET_RATE);
+        const mainSamples = samples.subarray(0, split);
+        const glitches = TA.swRecorder.countCaptureGlitches(mainSamples);
+        const mainBlob = TA.swRecorder.encodeWav(mainSamples);
+        const tailBlob = graceS > 0 && samples.length > split ? TA.swRecorder.encodeWav(samples.subarray(split)) : null;
+        const pageDiag = TA.swRecorder.pageDiagnostics();
+        const meta = {
+          resp_s: respS,
+          grace_s: graceS,
+          beep_end_ms: beepEnd,
+          user_agent: navigator.userAgent,
+          ...diag,
+          capture_glitches_client: glitches,
+          page_hidden_total_ms: Math.round(pageDiag.hiddenMs),
+          page_long_task_total_ms: Math.round(pageDiag.longTaskMs),
+        };
+        let problem = null;
+        if (speed === 1 && diag.shortfall_s !== null && diag.shortfall_s > MAX_SHORTFALL_S) {
+          problem = `trình duyệt thu thiếu khoảng ${diag.shortfall_s.toFixed(1)} giây âm thanh (máy đang bận)`;
+        } else if (speed === 1 && glitches >= MAX_GLITCHES) {
+          problem = `bản ghi bị giật ${glitches} chỗ (trình duyệt rớt âm thanh)`;
+        }
+        return {
+          upload: uploadWithRetry(() => uploadSpeakingItem(sessionId, q, mainBlob, tailBlob, meta)),
+          problem,
+          meta,
+        };
+      }
+
+      function askRedo(q, problem) {
+        return new Promise((resolve) => {
+          if (!stageEl) { resolve(false); return; }
+          if (videoWrap) videoWrap.hidden = true;
+          stageEl.hidden = false;
+          stageEl.innerHTML = String(html`
+            <section class="card card--roomy sw-redo-card" role="alertdialog" aria-labelledby="sw-redo-title">
+              <h2 class="card__title" id="sw-redo-title">${TA.icon('alert')}Bản ghi câu ${q} có vấn đề</h2>
+              <p class="small">Câu ${q} ghi âm bị lỗi: ${problem}. Bạn có muốn làm lại câu này không?</p>
+              <div class="row-wrap">
+                <button type="button" class="btn btn--primary btn--sm" data-sw-redo-yes>${TA.icon('repeat')}Làm lại câu này</button>
+                <button type="button" class="btn btn--sm" data-sw-redo-no>Giữ bản ghi, làm tiếp</button>
+              </div>
+            </section>`);
+          const yes = stageEl.querySelector('[data-sw-redo-yes]');
+          const no = stageEl.querySelector('[data-sw-redo-no]');
+          if (yes) yes.addEventListener('click', () => resolve(true), { once: true });
+          if (no) no.addEventListener('click', () => resolve(false), { once: true });
+          if (yes) yes.focus();
+        });
+      }
+
+      // ---- Start screen ----
+      function renderStartScreen() {
+        if (!stageEl || !exam) return;
+        const items = exam.data.items || [];
+        const isVideo = exam.kind === 'video';
+        const openPicker = (ctx.query && ctx.query.pick === '1') || (selectedQs.size > 0 && selectedQs.size < items.length);
+        const canStart = (preview || micReady) && selectedQs.size > 0;
+        const srTitle = $('[data-sw-sp-sr-title]');
+        if (srTitle) srTitle.textContent = `${exam.title} · Phòng luyện Speaking`;
+
+        stageEl.hidden = false;
+        if (videoWrap) videoWrap.hidden = true;
+        if (clockBox) clockBox.hidden = true;
+        if (redoBtn) redoBtn.hidden = true;
+        setHeading(exam.title, isVideo ? 'Speaking · Video theo mốc thời gian' : 'Speaking · Gói đề chuẩn ETS');
+        setPhase(preview ? 'Xem thử' : 'Sẵn sàng', 'idle');
+
+        stageEl.innerHTML = String(html`
+          <section class="card card--roomy sw-start-card">
+            <div class="card__head">
+              <h2 class="card__title">${TA.icon('mic')}${exam.title}${preview ? ' (Xem thử)' : ''}</h2>
+              <span class="chip chip--outline">${isVideo ? 'Video có mốc' : 'Gói đề ETS'}</span>
+            </div>
+
+            <ul class="sw-start-bullets small">
+              ${preview
+                ? html`<li>Chế độ xem thử chạy đúng mốc đề và đồng hồ nhưng không ghi âm và không tạo bài làm.</li>`
+                : html`
+                  <li>Mỗi câu gồm thời gian chuẩn bị và trả lời theo đúng cấu trúc ETS từ bộ máy; nghe tiếng bíp thì bắt đầu nói.</li>
+                  <li>Mic chỉ bật khi đồng hồ chuyển sang <strong>RESPONSE TIME</strong>. Âm thanh chỉ lưu cục bộ trên máy.</li>
+                  ${isVideo
+                    ? html`<li>Video chỉ phát các đoạn đề đã đánh mốc; phần đáp án mẫu và chữa bài chỉ xem được sau khi nộp.</li>`
+                    : html`<li>Trước mỗi dạng câu có màn hướng dẫn chuẩn ETS; câu 8–10 có thời gian đọc tài liệu, câu 10 nghe 2 lần.</li>`}
+                  <li>Đừng đóng hay tải lại trang trong lúc đang thi.</li>`}
+            </ul>
+
+            ${!preview ? html`
+              <div class="sw-mic-setup">
+                <div class="row-wrap">
+                  <span class="chip ${micReady ? 'chip--accent' : micErrorMsg ? 'chip--danger' : 'chip--warn'}">
+                    ${TA.icon(micReady ? 'check' : 'mic')}${micReady ? 'Mic đã sẵn sàng' : micErrorMsg ? 'Chưa mở được mic' : 'Chưa bật mic'}
+                  </span>
+                  <button type="button" class="btn btn--sm" data-sw-sp-init-mic>${TA.icon('mic')}${micReady ? 'Thử lại mic' : 'Cho phép & kiểm tra mic'}</button>
+                </div>
+                ${micErrorMsg ? html`<p class="xs sw-error-text">${micErrorMsg}</p>` : html`
+                  <p class="xs muted">Bấm nút trên để cấp quyền Micrô (nếu chưa bật) và nhìn thanh mức âm ở góc trên để chắc mic đang nhận tiếng.</p>`}
+              </div>` : ''}
+
+            ${renderQuestionPicker(items, selectedQs, openPicker)}
+
+            ${!isVideo ? html`
+              <label class="check small">
+                <input type="checkbox" data-sw-sp-directions ${withDirections ? 'checked' : ''}>
+                Hiển thị màn hướng dẫn (Directions) trước mỗi dạng câu
+              </label>` : ''}
+
+            <div class="row-wrap sw-start-actions">
+              <button type="button" class="btn btn--primary" data-sw-sp-begin ${canStart ? '' : 'disabled'}>
+                ${TA.icon('play')}${preview ? 'Bắt đầu xem thử' : selectedQs.size === items.length ? 'Bắt đầu làm đủ 11 câu' : `Bắt đầu luyện ${selectedQs.size} câu`}
+              </button>
+              <a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>
+            </div>
+          </section>`);
+      }
+
+      async function initMic() {
+        if (preview) return true;
+        micErrorMsg = '';
+        if (recorder) {
+          try { recorder.close(); } catch { /* ignore */ }
+          recorder = null;
+        }
+        try {
+          const rec = new TA.swRecorder.Recorder();
+          await rec.init();
+          if (!alive) { rec.close(); return false; }
+          recorder = rec;
+          bindMic(rec);
+          rec.setMic(true);
+          await rec.resume();
+          micReady = true;
+          renderStartScreen();
+          return true;
+        } catch (err) {
+          if (!alive) return false;
+          micReady = false;
+          micErrorMsg = (err && err.message) || 'Không mở được mic.';
+          renderStartScreen();
+          return false;
+        }
+      }
+
+      // ---- Run Pack exam ----
+      async function runPackExam(qs, sessionId) {
+        const items = exam.data.items || [];
+        const byQ = Object.fromEntries(items.map((i) => [i.q, i]));
+        const firstOfTask = {};
+        for (const q of qs) {
+          if (!(byQ[q].task in firstOfTask)) firstOfTask[byQ[q].task] = q;
+        }
+        const graceS = Number(cfg.recording && cfg.recording.grace_s) || 0;
+        const readingS = exam.data.custom_timing && exam.data.info_reading_s !== undefined
+          ? Number(exam.data.info_reading_s)
+          : Number(cfg.structure && cfg.structure.info_reading_s) || 45;
+        const repeatedQ = Number(cfg.structure && cfg.structure.repeated_question) || 10;
+
+        const playQuestionPrompt = async (item, signal) => {
+          if (item.question_audio) {
+            await playAudioFile(mediaUrl(examId, item.question_audio), signal);
+            return;
+          }
+          if (item.question_text) {
+            await speakText(item.question_text, signal);
+          }
+        };
+
+        const runOnePackQ = async (q, signal, { skipReading = false } = {}) => {
+          const item = byQ[q];
+          setHeading(`Câu ${q} / 11`, TA.sw.taskLabel(item.task));
+          if (clockBox) clockBox.hidden = true;
+          stageEl.hidden = false;
+
+          if (item.task === 'read_aloud') {
+            stageEl.innerHTML = String(html`
+              <section class="card card--roomy sw-prompt-card">
+                <p class="xs muted">Read the text aloud</p>
+                <div class="sw-passage" lang="en">${item.reference_text || ''}</div>
+              </section>`);
+          } else if (item.task === 'describe_picture') {
+            stageEl.innerHTML = String(html`
+              <section class="card card--roomy sw-prompt-card sw-prompt-card--center">
+                <p class="xs muted">Describe the picture</p>
+                <img class="sw-sp-picture" src="${mediaUrl(examId, item.image)}" alt="Tranh câu ${q}">
+              </section>`);
+          } else if (item.task === 'respond_questions') {
+            const context = item.context || (byQ[5] && byQ[5].context) || '';
+            stageEl.innerHTML = String(html`
+              <section class="card card--roomy sw-prompt-card">
+                ${context ? html`<p class="sw-context" lang="en">${context}</p>` : ''}
+                <p class="sw-question" lang="en" data-sw-sp-qtext>${q === firstOfTask.respond_questions && context && !item.intro_media && !skipReading ? '' : (item.question_text || '')}</p>
+              </section>`);
+            if (q === firstOfTask.respond_questions && context && !item.intro_media && !skipReading) {
+              setPhase('Nghe tình huống', 'prompt');
+              await speakText(context, signal);
+              const qEl = stageEl.querySelector('[data-sw-sp-qtext]');
+              if (qEl) qEl.textContent = item.question_text || '';
+            }
+          } else if (item.task === 'respond_info') {
+            stageEl.innerHTML = String(html`
+              <section class="card card--roomy sw-prompt-card">
+                <p class="xs muted">Respond using the information provided</p>
+                <div class="sw-sp-doc">${renderDocumentHtml(examId, [byQ[8], byQ[9], byQ[10]])}</div>
+                ${item.question_text ? html`<p class="xs muted sw-sp-q-hint">Nghe câu hỏi (câu ${q}${q === repeatedQ ? ', nghe 2 lần' : ''}).</p>` : ''}
+              </section>`);
+            if (q === firstOfTask.respond_info && !skipReading) {
+              setPhase('Đọc tài liệu', 'prep');
+              await countdown(readingS, signal);
+            }
+          } else {
+            stageEl.innerHTML = String(html`
+              <section class="card card--roomy sw-prompt-card">
+                <p class="xs muted">Express an opinion</p>
+                <p class="sw-question" lang="en">${item.question_text || ''}</p>
+              </section>`);
+          }
+
+          setPhase('Nghe đề', 'prompt');
+          if (item.intro_media) await playAudioFile(mediaUrl(examId, item.intro_media), signal);
+          if (['respond_questions', 'respond_info', 'express_opinion'].includes(item.task)) {
+            await playQuestionPrompt(item, signal);
+            if (q === repeatedQ) await playQuestionPrompt(item, signal);
+          }
+
+          if (Number(item.prep_s) > 0) {
+            setPhase('Chuẩn bị', 'prep');
+            await countdown(item.prep_s, signal);
+          }
+          return runResponseWindow({ q, respS: Number(item.resp_s), graceS, sessionId, signal });
+        };
+
+        const uploads = [];
+        let lastTask = null;
+        for (const q of qs) {
+          if (!alive) return null;
+          const task = byQ[q].task;
+          if (withDirections && task !== lastTask) {
+            const ctrl = new AbortController();
+            activeAbort = ctrl;
+            const d = directionsFor(task, items.filter((i) => i.task === task), readingS);
+            setHeading('TOEIC Speaking', TA.sw.taskLabel(task));
+            setPhase('Hướng dẫn', 'idle');
+            if (clockBox) clockBox.hidden = true;
+            stageEl.hidden = false;
+            stageEl.innerHTML = String(html`
+              <section class="card card--roomy sw-directions" lang="en">
+                <h2>${d.title}</h2>
+                <p><strong>Directions:</strong> ${d.text}</p>
+                <div class="row-wrap" lang="vi">
+                  <button type="button" class="btn btn--sm" data-sw-sp-skip-dir>Bỏ qua hướng dẫn</button>
+                </div>
+              </section>`);
+            const skipBtn = stageEl.querySelector('[data-sw-sp-skip-dir]');
+            if (skipBtn) skipBtn.addEventListener('click', () => ctrl.abort(), { once: true });
+            try {
+              await speakText(`${d.title}. Directions: ${d.text}`, ctrl.signal);
+            } catch (err) {
+              if (!err || err.name !== 'AbortError') throw err;
+              if (!alive) return null;
+            } finally {
+              activeAbort = null;
+            }
+          }
+          lastTask = task;
+
+          let skipReading = false;
+          for (;;) {
+            if (!alive) return null;
+            const ctrl = new AbortController();
+            activeAbort = ctrl;
+            if (redoBtn) redoBtn.hidden = false;
+            try {
+              const res = await runOnePackQ(q, ctrl.signal, { skipReading });
+              activeAbort = null;
+              if (res.problem && !noRedo) {
+                res.upload.catch(() => {});
+                const again = await askRedo(q, res.problem);
+                if (again) {
+                  await res.upload.catch(() => {});
+                  skipReading = true;
+                  continue;
+                }
+              }
+              uploads.push(res.upload);
+              break;
+            } catch (err) {
+              activeAbort = null;
+              if (!alive) return null;
+              if (!err || err.name !== 'AbortError') throw err;
+              if (recorder) recorder.setMic(false);
+              stopAudio();
+              skipReading = true;
+              setPhase('Tạm dừng', 'idle');
+              setNote(`Đã huỷ câu ${q}. Bấm "Làm lại câu ${q}" để ghi lại từ đầu.`);
+              stageEl.hidden = false;
+              stageEl.innerHTML = String(html`
+                <section class="card card--roomy sw-redo-card">
+                  <h2 class="card__title">Đã tạm dừng ở câu ${q}</h2>
+                  <p class="small muted">Bấm nút dưới để làm lại câu ${q}.</p>
+                  <div class="row-wrap">
+                    <button type="button" class="btn btn--primary btn--sm" data-sw-sp-resume>${TA.icon('play')}Làm lại câu ${q}</button>
+                  </div>
+                </section>`);
+              await new Promise((resolve) => {
+                const btn = stageEl.querySelector('[data-sw-sp-resume]');
+                if (btn) btn.addEventListener('click', resolve, { once: true });
+                else resolve();
+              });
+              setNote('');
+            }
+          }
+        }
+        return uploads;
+      }
+
+      // ---- Run Video exam ----
+      async function runVideoExam(qs, sessionId) {
+        const items = (exam.data.items || []).filter((i) => qs.includes(i.q));
+        const firstInfo = items.find((i) => i.task === 'respond_info');
+        const graceS = Number(cfg.recording && cfg.recording.grace_s) || 0;
+        const readingS = Number(cfg.structure && cfg.structure.info_reading_s) || 45;
+
+        if (videoWrap) videoWrap.hidden = false;
+        if (stageEl) stageEl.hidden = true;
+        if (videoEl) {
+          videoEl.controls = false;
+          if (!videoEl.getAttribute('src')) videoEl.src = videoUrl(examId);
+        }
+
+        const mask = exam.data.timer_mask || null;
+        overlayClock = !mask;
+        if (mask && timerMask) {
+          timerMask.hidden = false;
+          const placeMask = () => placeOverVideo(timerMask, videoEl, mask);
+          placeMask();
+          window.addEventListener('resize', placeMask);
+          cleanups.push(() => window.removeEventListener('resize', placeMask));
+        }
+
+        const uploads = [];
+        for (const item of items) {
+          if (!alive) return null;
+          const readFirst = item === firstInfo && item.q !== 8;
+          for (;;) {
+            if (!alive) return null;
+            const ctrl = new AbortController();
+            activeAbort = ctrl;
+            if (redoBtn) redoBtn.hidden = false;
+            try {
+              const q = item.q;
+              setHeading(`Câu ${q} / 11`, TA.sw.taskLabel(item.task));
+              setPhase('Xem đề', 'prompt');
+              setVideoClockVisible(false);
+              if (videoWrap) videoWrap.hidden = false;
+              if (stageEl) stageEl.hidden = true;
+
+              if (readFirst && item.play && item.play.length) {
+                await seekVideo(item.play[0][0]);
+                setPhase('Đọc tài liệu', 'prep');
+                setVideoClockVisible(true);
+                await countdown(readingS, ctrl.signal);
+                setVideoClockVisible(false);
+              }
+
+              const playSegs = Array.isArray(item.play) ? item.play : [];
+              const lastIdx = playSegs.length - 1;
+              let prepDone = false;
+              for (let i = 0; i <= lastIdx; i++) {
+                const seg = playSegs[i];
+                const inSeg = (m) => typeof m === 'number' && m >= seg[0] - 1e-6 && m < seg[1];
+                if (q === 8 && inSeg(item.reading_video_start)) {
+                  await playVideoWithCountdown(seg, item.reading_video_start, readingS,
+                    { label: 'Đọc tài liệu', kind: 'prep' }, ctrl.signal);
+                  setPhase('Xem đề', 'prompt');
+                  setVideoClockVisible(false);
+                } else if (i === lastIdx && Number(item.prep_s) > 0 && inSeg(item.prep_video_start)) {
+                  await playVideoWithCountdown(seg, item.prep_video_start, Number(item.prep_s),
+                    { label: 'Chuẩn bị', kind: 'prep' }, ctrl.signal);
+                  prepDone = true;
+                } else {
+                  await playVideoSegment(seg[0], seg[1], ctrl.signal);
+                }
+              }
+
+              if (Number(item.prep_s) > 0 && !prepDone) {
+                setPhase('Chuẩn bị', 'prep');
+                setVideoClockVisible(true);
+                await countdown(Number(item.prep_s), ctrl.signal);
+              }
+
+              const res = await runResponseWindow({ q, respS: Number(item.resp_s), graceS, sessionId, signal: ctrl.signal });
+              activeAbort = null;
+              if (res.problem && !noRedo) {
+                res.upload.catch(() => {});
+                const again = await askRedo(q, res.problem);
+                if (again) {
+                  await res.upload.catch(() => {});
+                  continue;
+                }
+              }
+              uploads.push(res.upload);
+              break;
+            } catch (err) {
+              activeAbort = null;
+              if (!alive) return null;
+              if (!err || err.name !== 'AbortError') throw err;
+              if (recorder) recorder.setMic(false);
+              if (videoEl) videoEl.pause();
+              setVideoClockVisible(false);
+              setPhase('Tạm dừng', 'idle');
+              if (videoWrap) videoWrap.hidden = true;
+              stageEl.hidden = false;
+              stageEl.innerHTML = String(html`
+                <section class="card card--roomy sw-redo-card">
+                  <h2 class="card__title">Đã tạm dừng ở câu ${item.q}</h2>
+                  <p class="small muted">Bấm nút dưới để phát lại đề và ghi lại câu ${item.q} từ đầu.</p>
+                  <div class="row-wrap">
+                    <button type="button" class="btn btn--primary btn--sm" data-sw-sp-resume>${TA.icon('play')}Làm lại câu ${item.q}</button>
+                  </div>
+                </section>`);
+              await new Promise((resolve) => {
+                const btn = stageEl.querySelector('[data-sw-sp-resume]');
+                if (btn) btn.addEventListener('click', resolve, { once: true });
+                else resolve();
+              });
+            }
+          }
+        }
+        return uploads;
+      }
+
+      // ---- Begin Flow ----
+      async function startExam() {
+        if (runState !== 'ready' || !exam || !cfg) return;
+        const qs = [...selectedQs].sort((a, b) => a - b);
+        if (!qs.length) return;
+        const allQs = (exam.data.items || []).map((i) => i.q);
+        const isPractice = qs.length < allQs.length;
+
+        if (!preview) {
+          if (!recorder) {
+            const ok = await initMic();
+            if (!ok) return;
+          }
+          recorder.setMic(false);
+          await recorder.resume();
+        }
+
+        runState = 'running';
+        let sessionId = null;
+        try {
+          if (!preview) {
+            const created = await TA.sw.api.post('/sessions', {
+              exam_id: examId,
+              questions: isPractice ? qs : null,
+            });
+            if (!alive) return;
+            sessionId = created.session_id;
+          }
+
+          const uploads = exam.kind === 'video'
+            ? await runVideoExam(qs, sessionId)
+            : await runPackExam(qs, sessionId);
+          if (!alive || !uploads) return;
+
+          runState = 'saving';
+          if (redoBtn) redoBtn.hidden = true;
+          if (videoWrap) videoWrap.hidden = true;
+          if (clockBox) clockBox.hidden = true;
+          setVideoClockVisible(false);
+          setHeading(exam.title, preview ? 'Xem thử hoàn tất' : 'Đang lưu bài nói…');
+          setPhase(preview ? 'Xong' : 'Đang lưu', 'idle');
+
+          stageEl.hidden = false;
+          stageEl.innerHTML = String(html`
+            <section class="card card--roomy">
+              <h2 class="card__title">${preview ? 'Đã xem thử xong' : 'Đang lưu các bản ghi âm…'}</h2>
+              <p class="small muted">${preview ? 'Mốc thời gian và đồng hồ đã chạy trọn vòng.' : 'Đừng đóng trang cho tới khi các câu tải lên xong.'}</p>
+              ${preview ? html`<div class="row-wrap"><a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a></div>` : ''}
+            </section>`);
+
+          const settled = await Promise.allSettled(uploads);
+          if (!alive) return;
+          if (preview) {
+            runState = 'done';
+            return;
+          }
+
+          const failed = settled.filter((r) => r.status === 'rejected');
+          if (failed.length) {
+            runState = 'error';
+            stageEl.innerHTML = String(html`
+              <section class="card card--roomy">
+                <h2 class="card__title sw-error-text">${TA.icon('alert')}Có ${failed.length} câu chưa tải lên được</h2>
+                <p class="small muted">Kiểm tra cửa sổ <code>Nhip.cmd</code> còn chạy không rồi mở mục Bài đã làm để kiểm tra.</p>
+                <div class="row-wrap">
+                  <a class="btn btn--primary btn--sm" href="#/sw/review/${encodeURIComponent(sessionId)}">Mở bài làm</a>
+                  <a class="btn btn--ghost btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+                </div>
+              </section>`);
+            return;
+          }
+
+          await TA.sw.api.post(`/sessions/${encodeURIComponent(sessionId)}/finish`, {});
+          if (!alive) return;
+          runState = 'done';
+          if (recorder) { recorder.close(); recorder = null; }
+          TA.ui.toast('Đã nộp bài Speaking. Đang chuyển sang màn xem lại và phân tích.');
+          TA.router.navigate(`/sw/review/${encodeURIComponent(sessionId)}`, { replace: true });
+        } catch (err) {
+          if (!alive) return;
+          runState = 'error';
+          if (videoWrap) videoWrap.hidden = true;
+          stageEl.hidden = false;
+          stageEl.innerHTML = String(html`
+            <section class="card card--roomy">
+              <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tiếp tục được phiên Speaking</h2>
+              <p class="small">${(err && (err.userMessage || err.message)) || String(err)}</p>
+              <div class="row-wrap">
+                <a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+              </div>
+            </section>`);
+        }
+      }
+
+      // ---- Events ----
+      ctx.on('click', '[data-sw-sp-init-mic]', () => initMic());
+      ctx.on('click', '[data-sw-sp-begin]', () => startExam());
+      ctx.on('click', '[data-sw-sp-redo-current]', () => {
+        if (activeAbort) activeAbort.abort();
+      });
+
+      ctx.on('change', '[data-sw-sp-directions]', (e, input) => {
+        withDirections = Boolean(input.checked);
+      });
+
+      ctx.on('click', '[data-sw-sp-q]', (e, btn) => {
+        const q = Number(btn.dataset.swSpQ);
+        if (!Number.isInteger(q)) return;
+        if (selectedQs.has(q)) selectedQs.delete(q);
+        else selectedQs.add(q);
+        renderStartScreen();
+      });
+
+      ctx.on('click', '[data-sw-sp-pick-all]', () => {
+        selectedQs = new Set((exam && exam.data && exam.data.items ? exam.data.items : []).map((i) => i.q));
+        renderStartScreen();
+      });
+
+      ctx.on('click', '[data-sw-sp-pick-clear]', () => {
+        selectedQs = new Set();
+        renderStartScreen();
+      });
+
+      // ---- Load exam & config ----
+      Promise.all([
+        TA.sw.api.get('/exam', { query: { id: examId } }),
+        TA.sw.api.get('/config'),
+      ]).then(([examData, configData]) => {
+        if (!alive) return;
+        if (!examData || examData.kind === 'writing') {
+          throw new Error('Đề này là đề Writing, hãy mở ở phòng luyện Writing.');
+        }
+        exam = examData;
+        cfg = configData || { structure: { info_reading_s: 45, repeated_question: 10 }, recording: { grace_s: 0.5 } };
+        const allQs = (exam.data.items || []).map((i) => i.q);
+        const picked = TA.sw.parseQuestionsParam(ctx.query && ctx.query.q, allQs);
+        selectedQs = new Set(picked || allQs);
+
+        if (exam.kind === 'video') {
+          if (videoEl) {
+            videoEl.src = videoUrl(examId);
+            const onResize = () => { if (videoClock && !videoClock.hidden) placeOverVideo(videoClock, videoEl, CLOCK_RECT); };
+            videoEl.addEventListener('loadedmetadata', onResize);
+            window.addEventListener('resize', onResize);
+            cleanups.push(() => {
+              videoEl.removeEventListener('loadedmetadata', onResize);
+              window.removeEventListener('resize', onResize);
+            });
+          }
+          // Cân bằng âm lượng video nền (không chặn màn sẵn sàng)
+          TA.sw.api.get('/exam/loudness', { query: { id: examId } }).then((res) => {
+            if (!alive || !res || res.prompt_dbfs == null || !videoEl) return;
+            const level = Number(res.prompt_dbfs);
+            if (!Number.isFinite(level)) return;
+            videoEl.volume = Math.min(1, 10 ** ((TARGET_DBFS - level) / 20));
+            const heard = Math.min(level, TARGET_DBFS);
+            beepLevel = Math.max(0.05, Math.min(0.4, Math.SQRT2 * 10 ** ((heard + 3) / 20)));
+          }).catch(() => {});
+        }
+
+        document.title = `${exam.title} · Phòng luyện Speaking · Nhịp TOEIC`;
+        runState = 'ready';
+        if (preview) {
+          if (micLabel) micLabel.textContent = 'Xem thử (không ghi âm)';
+        }
+        renderStartScreen();
+      }).catch((err) => {
+        if (!alive) return;
+        runState = 'error';
+        setPhase('Lỗi', 'timeup');
+        if (stageEl) {
+          stageEl.innerHTML = String(html`
+            <section class="card card--roomy">
+              <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tải được đề Speaking</h2>
+              <p class="small">${(err && (err.userMessage || err.message)) || 'Không tìm thấy đề.'}</p>
+              <div class="row-wrap">
+                <a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+              </div>
+            </section>`);
+        }
+      });
+    },
+  });
+
+  TA.swSpeakingPractice = {
+    directionsFor,
+    mediaUrl,
+    videoUrl,
+    uploadSpeakingItem,
+  };
+})(window.TA);
