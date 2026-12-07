@@ -108,7 +108,7 @@
       const hasImg = Boolean(srcItem.image);
       if (!parts.length && !hasImg) return '';
       return html`
-        <div class="sw-rev-prompt">
+        <div class="sw-rev-prompt" data-sel-ctx>
           <h4 class="sw-rev-subhead">Đề bài</h4>
           ${hasImg ? html`<img class="sw-rev-img" src="${TA.sw.api.url('/exam/frame', { id: examId, q: item.q })}" alt="Ảnh đề câu ${item.q}" loading="lazy">` : ''}
           ${parts}
@@ -117,9 +117,9 @@
 
     if (srcItem.task === 'read_aloud' && srcItem.reference_text) {
       return html`
-        <div class="sw-rev-prompt">
+        <div class="sw-rev-prompt" data-sel-ctx>
           <h4 class="sw-rev-subhead">Đề bài</h4>
-          <p class="small" lang="en">${srcItem.reference_text}</p>
+          <p class="small" lang="en" data-sel-ctx>${srcItem.reference_text}</p>
         </div>`;
     }
     if (srcItem.task === 'describe_picture' && srcItem.image) {
@@ -133,18 +133,18 @@
       const q5 = snapshot.data.items.find((x) => x && x.q === 5);
       const ctxText = srcItem.context || (q5 && q5.context) || '';
       return html`
-        <div class="sw-rev-prompt">
+        <div class="sw-rev-prompt" data-sel-ctx>
           <h4 class="sw-rev-subhead">Đề bài</h4>
-          ${ctxText ? html`<p class="xs muted" lang="en">${ctxText}</p>` : ''}
-          ${srcItem.question_text ? html`<p class="small" lang="en">${srcItem.question_text}</p>` : ''}
+          ${ctxText ? html`<p class="xs muted" lang="en" data-sel-ctx>${ctxText}</p>` : ''}
+          ${srcItem.question_text ? html`<p class="small" lang="en" data-sel-ctx>${srcItem.question_text}</p>` : ''}
         </div>`;
     }
     if (srcItem.task === 'respond_info') {
       const withDoc = snapshot.data.items.find((x) => x && x.task === 'respond_info' && (x.document_image || x.document_data));
       return html`
-        <div class="sw-rev-prompt">
+        <div class="sw-rev-prompt" data-sel-ctx>
           <h4 class="sw-rev-subhead">Đề bài</h4>
-          ${srcItem.question_text ? html`<p class="small" lang="en">${srcItem.question_text}</p>` : ''}
+          ${srcItem.question_text ? html`<p class="small" lang="en" data-sel-ctx>${srcItem.question_text}</p>` : ''}
           ${withDoc && withDoc.document_image
             ? html`<details><summary class="xs muted">Xem tài liệu đính kèm</summary><img class="sw-rev-img" src="${TA.sw.api.url('/exam/media', { id: examId, name: withDoc.document_image })}" alt="Tài liệu câu 8–10" loading="lazy"></details>`
             : ''}
@@ -152,9 +152,9 @@
     }
     if (srcItem.question_text) {
       return html`
-        <div class="sw-rev-prompt">
+        <div class="sw-rev-prompt" data-sel-ctx>
           <h4 class="sw-rev-subhead">Đề bài</h4>
-          <p class="small" lang="en">${srcItem.question_text}</p>
+          <p class="small" lang="en" data-sel-ctx>${srcItem.question_text}</p>
         </div>`;
     }
     return '';
@@ -198,7 +198,7 @@
             ${g.improved_answer_en ? html`
               <details>
                 <summary class="small">Bài mẫu gợi ý</summary>
-                <p class="sw-sample-text" lang="en">${g.improved_answer_en}</p>
+                <p class="sw-sample-text" lang="en" data-sel-ctx>${g.improved_answer_en}</p>
               </details>` : ''}
             ${limitations.length ? html`<p class="xs muted">Giới hạn bằng chứng: ${limitations.join('; ')}</p>` : ''}
           </div>
@@ -351,7 +351,7 @@
 
       function renderTranscript(summary, q) {
         if (!summary.words || !summary.words.length) {
-          return html`<p class="sw-transcript" lang="en">${summary.transcript || ''}</p>`;
+          return html`<p class="sw-transcript" lang="en" data-sel-ctx style="user-select:text;-webkit-user-select:text">${summary.transcript || ''}</p>`;
         }
         const flagged = new Map();
         for (const f of activePhoneFlags(summary, q)) {
@@ -360,7 +360,7 @@
           }
         }
         return html`
-          <p class="sw-transcript" lang="en">
+          <p class="sw-transcript" lang="en" data-sel-ctx style="user-select:text;-webkit-user-select:text">
             ${summary.words.map((w, idx) => {
               const pct = Math.round((Number(w.p) || 0) * 100);
               const low = Number(w.p) < Number(summary.low_conf_p || 0.6);
@@ -377,9 +377,11 @@
                 data-sw-play-word-q="${q}"
                 data-sw-word-start="${w.start}"
                 data-sw-word-end="${w.end}"
+                style="user-select:text;-webkit-user-select:text"
               >${w.w}</button>`;
             })}
-          </p>`;
+          </p>
+          ${summary.transcript ? html`<details><summary class="xs muted">Bản chữ liền (dễ bôi đen)</summary><p class="sw-transcript small" lang="en" data-sel-ctx style="user-select:text;-webkit-user-select:text;margin-top:6px">${summary.transcript}</p></details>` : ''}`;
       }
 
       function renderPhoneFlags(summary, q) {
@@ -520,7 +522,7 @@
                 ${timingItem.text && timingItem.text.sample_answer_text ? html`
                   <details>
                     <summary class="small">Lời trả lời mẫu của video</summary>
-                    <p class="sw-sample-text" lang="en">${timingItem.text.sample_answer_text}</p>
+                    <p class="sw-sample-text" lang="en" data-sel-ctx>${timingItem.text.sample_answer_text}</p>
                   </details>` : ''}
                 <div class="row-wrap">
                   ${timingItem.sample_answer && timingItem.sample_answer.length ? html`
@@ -536,6 +538,17 @@
                 record: scRecord,
                 aiGrade: g || null,
                 retryHref: retryOneHref,
+              }) : ''}
+
+              ${TA.quickNote ? TA.quickNote.render((TA.store && TA.store.get ? TA.store.get() : null) || ctx.state, {
+                ref: {
+                  kind: 'sw-speaking',
+                  targetId: String(sessionId),
+                  subId: `q${item.q}`,
+                  label: `Speaking #${sessionId} · Q${item.q}`,
+                  href: `#/sw/review/${sessionId}`,
+                },
+                tags: ['sw', 'speaking'],
               }) : ''}
             </div>
           </details>`;
@@ -679,6 +692,10 @@
       });
 
       ctx.on('click', '[data-sw-play-word-q]', (e, btn) => {
+        if (typeof window !== 'undefined' && window.getSelection) {
+          const selText = String(window.getSelection()).trim();
+          if (selText) return;
+        }
         const q = Number(btn.dataset.swPlayWordQ);
         const start = Number(btn.dataset.swWordStart) || 0;
         const end = Number(btn.dataset.swWordEnd) || start + 0.5;
@@ -794,6 +811,8 @@
           },
         });
       }
+
+      if (TA.quickNote) TA.quickNote.bind(root, ctx);
 
       // ---- Initial load ----
       TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/exam`).then((snap) => {

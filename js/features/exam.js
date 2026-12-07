@@ -467,7 +467,7 @@
   }
 
   /** Một câu đã chấm (màn đáp án sau mỗi Part, Xem lại): lựa chọn của bạn, đáp án, giải thích, lời thoại, nghe lại. */
-  function answerCard(ex, it, a, { marked = false, plan = null, passage = true } = {}) {
+  function answerCard(ex, it, a, { marked = false, plan = null, passage = true, state = null, review = false } = {}) {
     const q = it.q;
     const k = keyIdx(q);
     const chosen = a && a.chosen >= 0 ? a.chosen : -1;
@@ -484,15 +484,27 @@
         ${k >= 0 && q.answerSource === 'tro-ly' ? html`<span class="chip chip--warn" title="Không phải đáp án của giáo viên. Hãy đối chiếu khi chữa bài.">Đáp án do trợ lý đề xuất</span>` : ''}
         ${seg ? html`<button type="button" class="btn btn--sm btn--ghost" data-replay="${it.idx}">${TA.icon('volume')}Nghe lại</button>` : ''}
       </div>
+      ${review && seg ? html`<div class="exam-review-replay" data-review-replay="${it.idx}" hidden></div>` : ''}
       ${img ? html`<img class="exam-answer__img" src="${img}" alt="Tranh câu ${it.no}">` : ''}
-      ${q.prompt ? html`<div class="prose" lang="en">${TA.markdown.render(q.prompt)}</div>` : ''}
-      ${passage && psg && psg.text ? html`<details class="exam-answer__more"><summary>Đoạn văn${psg.title ? `: ${psg.title}` : ''}</summary><div class="prose small" lang="en">${TA.markdown.render(psg.text)}</div></details>` : ''}
+      ${q.prompt ? html`<div class="prose" lang="en" data-sel-ctx>${TA.markdown.render(q.prompt)}</div>` : ''}
+      ${passage && psg && psg.text ? html`<details class="exam-answer__more"><summary>Đoạn văn${psg.title ? `: ${psg.title}` : ''}</summary><div class="prose small" lang="en" data-sel-ctx>${TA.markdown.render(psg.text)}</div></details>` : ''}
       <div class="options exam-answer__opts${Array.isArray(q.options) && q.options.length ? '' : ' exam-options--letters'}">${range(X.optionCount(q)).map((i) => html`<div class="option${i === k ? ' is-correct' : i === chosen ? ' is-wrong' : ''}">
         <span class="option__key">${LETTERS[i]}</span><span lang="en">${(q.options || [])[i] || ''}</span>${i === k ? html`<span class="option__mark">${TA.icon('check')}</span>` : ''}
       </div>`)}</div>
       <p class="exam-answer__line">Bạn chọn <b>${chosen >= 0 ? LETTERS[chosen] : '(bỏ trống)'}</b> · đáp án <b>${k >= 0 ? LETTERS[k] : 'chưa có'}</b></p>
-      ${k >= 0 && q.explain ? html`<div class="prose small exam-answer__why">${TA.markdown.render(q.explain)}</div>` : ''}
-      ${q.transcript ? html`<details class="exam-answer__more"><summary>Lời thoại</summary><div class="prose small" lang="en">${TA.markdown.render(q.transcript)}</div></details>` : ''}
+      ${k >= 0 && q.explain ? html`<div class="prose small exam-answer__why" data-sel-ctx>${TA.markdown.render(q.explain)}</div>` : ''}
+      ${q.transcript ? html`<details class="exam-answer__more"><summary>Lời thoại</summary><div class="prose small" lang="en" data-sel-ctx>${TA.markdown.render(q.transcript)}</div></details>` : ''}
+      ${review && state && TA.quickNote ? TA.quickNote.render(state, {
+        ref: {
+          kind: 'exam',
+          targetId: ex.id,
+          subId: q.id,
+          label: `${ex.title} · Câu ${it.no}`,
+          href: `#/exam/${ex.id}?view=review`,
+        },
+        sessionId: ex.sessionId || null,
+        tags: ['exam', `part-${it.part || ex.scope}`],
+      }) : ''}
     </article>`;
   }
 
@@ -848,7 +860,7 @@
           <p class="page-lede">Đọc giải thích, nghe lại đoạn băng, rồi tự giải thích lại câu sai bằng lời của bạn trong Sổ lỗi sai.</p></div>
       </header>
       <div class="toolbar"><div class="segmented" role="group" aria-label="Lọc câu">${FILTERS.map(([id, lb]) => html`<button type="button" data-filter="${id}" aria-pressed="${f === id}">${lb} (${its.filter(keep[id]).length})</button>`)}</div></div>
-      ${list.length ? html`<div class="stack">${list.map((it) => answerCard(ex, it, ans[it.id], { marked: marked.has(it.id), plan }))}</div>` : V.empty({ icon: 'check', title: 'Không có câu nào trong mục này' })}
+      ${list.length ? html`<div class="stack">${list.map((it) => answerCard(ex, it, ans[it.id], { marked: marked.has(it.id), plan, state, review: true }))}</div>` : V.empty({ icon: 'check', title: 'Không có câu nào trong mục này' })}
     </div>`;
   }
 
@@ -908,12 +920,78 @@
       }
 
       // ----- Kết quả, xem lại -----
+      let activeReviewSlot = null;
+      let reviewLoopDestroy = null;
+      const closeReviewReplay = () => {
+        if (reviewLoopDestroy) { try { reviewLoopDestroy(); } catch { /* bỏ qua */ } reviewLoopDestroy = null; }
+        if (activeReviewSlot) {
+          const prevAudio = activeReviewSlot.querySelector('audio');
+          if (prevAudio) { try { prevAudio.pause(); prevAudio.removeAttribute('src'); prevAudio.load(); } catch { /* bỏ qua */ } }
+          activeReviewSlot.hidden = true;
+          activeReviewSlot.innerHTML = '';
+          activeReviewSlot = null;
+        }
+      };
+      ctx.cleanup(closeReviewReplay);
       ctx.on('click', '[data-filter]', (e, b) => ctx.setQuery({ filter: b.dataset.filter === 'all' ? '' : b.dataset.filter }));
       ctx.on('click', '[data-replay]', (e, b) => {
         const ex = get();
-        replay(ex && X.replaySegment(ex, Number(b.dataset.replay)));
+        const seg = ex && X.replaySegment(ex, Number(b.dataset.replay));
+        if (!seg) return;
+        const card = b.closest && b.closest('.exam-answer');
+        const slot = (card && card.querySelector('[data-review-replay]')) || root.querySelector('[data-review-replay]');
+        if (!slot) {
+          replay(seg);
+          return;
+        }
+        stopReplay();
+        const startAt = Math.max(0, Number(seg.start) || 0);
+        if (activeReviewSlot === slot) {
+          const existingAudio = slot.querySelector('audio');
+          if (existingAudio) {
+            try { existingAudio.currentTime = startAt; } catch { /* bỏ qua */ }
+            const p = existingAudio.play();
+            if (p && p.catch) p.catch(() => {});
+            return;
+          }
+        }
+        closeReviewReplay();
+        slot.hidden = false;
+        slot.innerHTML = String(html`
+          <div class="exam-review-replay__bar" style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin:var(--sp-2) 0 var(--sp-3);padding:var(--sp-2) var(--sp-3);border-radius:var(--r-sm);background:var(--surface-2);border:1px solid var(--line)">
+            <audio controls preload="auto" src="${seg.src}" aria-label="Nghe lại đoạn băng" style="flex:1;min-width:220px;max-width:100%"></audio>
+            ${TA.audioLoop ? TA.audioLoop.render({ id: 'exam-review', compact: true }) : ''}
+          </div>
+        `);
+        activeReviewSlot = slot;
+        const audioEl = slot.querySelector('audio');
+        const barEl = slot.querySelector('[data-ab-loop]');
+        let loopOn = false;
+        let lastT = startAt;
+        if (audioEl) {
+          audioEl.volume = volume();
+          const seekStart = () => { try { audioEl.currentTime = startAt; } catch { /* bỏ qua */ } };
+          if (audioEl.readyState >= 1) seekStart();
+          else audioEl.addEventListener('loadedmetadata', seekStart, { once: true });
+          if (seg.end != null) {
+            audioEl.addEventListener('timeupdate', () => {
+              const t = audioEl.currentTime;
+              if (!loopOn && lastT < seg.end && t >= seg.end) audioEl.pause();
+              lastT = t;
+            });
+          }
+          const p = audioEl.play();
+          if (p && p.catch) p.catch(() => TA.ui.toast('Không phát được đoạn này', { type: 'error' }));
+        }
+        if (barEl && audioEl && TA.audioLoop) {
+          reviewLoopDestroy = TA.audioLoop.attach(barEl, () => audioEl, {
+            bounds: seg.end != null ? { start: startAt, end: seg.end } : undefined,
+            onLoopChange: (st) => { loopOn = !!(st && st.active); },
+          });
+        }
       });
       ctx.cleanup(stopReplay);
+      if (root.querySelector('.exam-answers') && TA.quickNote) TA.quickNote.bind(root, ctx);
       // Biểu đồ điểm thi thử theo thời gian (TA.viz, không thư viện): số liệu đã tính lúc vẽ màn kết quả (ghi nhớ)
       const histEl = root.querySelector('[data-chart="exam-history"]');
       if (histEl && TA.viz) {

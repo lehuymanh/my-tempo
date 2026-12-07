@@ -64,7 +64,7 @@
     const trimmed = String(text || '').trim();
     if (!trimmed) return html`<p class="small muted">(Chưa viết câu trả lời)</p>`;
     const parts = TA.sw.highlightQuotes(text, issues);
-    return html`<div class="sw-w-answer" lang="en">${parts.map((p) => (p.issue
+    return html`<div class="sw-w-answer" lang="en" data-sel-ctx>${parts.map((p) => (p.issue
       ? html`<mark class="sw-w-err" title="${p.issue.problem}">${p.text}</mark>`
       : p.text))}</div>`;
   }
@@ -74,10 +74,10 @@
     if (item.task === 'write_sentence') {
       const words = Array.isArray(item.words) ? item.words : [];
       return html`
-        <div class="sw-rev-prompt">
+        <div class="sw-rev-prompt" data-sel-ctx>
           <h4 class="sw-rev-subhead">Đề bài</h4>
           ${item.image ? html`<img class="sw-rev-img" src="${writingMediaUrl(sessionId, item.image)}" alt="Tranh câu ${item.q}" loading="lazy">` : ''}
-          <p class="small" lang="en">Từ cho sẵn: <strong>${words.join(' / ')}</strong></p>
+          <p class="small" lang="en" data-sel-ctx>Từ cho sẵn: <strong>${words.join(' / ')}</strong></p>
         </div>`;
     }
     if (item.task === 'respond_email') {
@@ -86,17 +86,17 @@
       return html`
         <details class="sw-rev-prompt">
           <summary class="small">Đề bài · Email: ${m.subject || '(không tiêu đề)'}</summary>
-          <article class="sw-wr-email" lang="en">
+          <article class="sw-wr-email" lang="en" data-sel-ctx>
             ${head.length ? html`<dl class="sw-wr-email__head">${head.map(([k, v]) => html`<dt>${k}:</dt><dd>${v}</dd>`)}</dl>` : ''}
             ${String(m.body || '').split(/\n+/).map((p) => html`<p>${p}</p>`)}
           </article>
-          <p class="small" lang="en"><strong>Directions:</strong> ${item.directions || ''}</p>
+          <p class="small" lang="en" data-sel-ctx><strong>Directions:</strong> ${item.directions || ''}</p>
         </details>`;
     }
     return html`
-      <div class="sw-rev-prompt">
+      <div class="sw-rev-prompt" data-sel-ctx>
         <h4 class="sw-rev-subhead">Đề bài</h4>
-        <p class="small" lang="en">${item.question || ''}</p>
+        <p class="small" lang="en" data-sel-ctx>${item.question || ''}</p>
       </div>`;
   }
 
@@ -159,12 +159,12 @@
             ${g.corrected_en ? html`
               <details>
                 <summary class="small">Bài của bạn đã sửa lỗi</summary>
-                <p class="sw-sample-text sw-pre" lang="en">${g.corrected_en}</p>
+                <p class="sw-sample-text sw-pre" lang="en" data-sel-ctx>${g.corrected_en}</p>
               </details>` : ''}
             ${g.sample_en ? html`
               <details>
                 <summary class="small">Bài mẫu đối chiếu</summary>
-                <p class="sw-sample-text sw-pre" lang="en">${g.sample_en}</p>
+                <p class="sw-sample-text sw-pre" lang="en" data-sel-ctx>${g.sample_en}</p>
               </details>` : ''}
             ${limitations.length ? html`<p class="xs muted">Giới hạn bằng chứng: ${limitations.join('; ')}</p>` : ''}
           </div>
@@ -361,6 +361,16 @@
                     aiGrade: g,
                     retryHref: retryOneHref,
                   }) : ''}
+                  ${TA.quickNote ? TA.quickNote.render((TA.store && TA.store.get ? TA.store.get() : null) || ctx.state, {
+                    ref: {
+                      kind: 'sw-writing',
+                      targetId: String(sessionId),
+                      subId: `q${a.q}`,
+                      label: `Writing #${sessionId} · Q${a.q}`,
+                      href: `#/sw/writing-review/${sessionId}`,
+                    },
+                    tags: ['sw', 'writing'],
+                  }) : ''}
                 </div>
               </details>`;
           })}`);
@@ -435,6 +445,8 @@
           },
         });
       }
+
+      if (TA.quickNote) TA.quickNote.bind(root, ctx);
 
       load();
     },

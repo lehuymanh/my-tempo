@@ -396,26 +396,79 @@
     });
   }
 
-  // ---------- Nhập nhiều từ ----------
-  function bulkVocab({ date, sessionId } = {}) {
+  // ---------- Nhập nhiều từ & CSV / TSV / Anki ----------
+  const CSV_COL_LABELS = [
+    { id: 'word', label: 'Từ' },
+    { id: 'meaning', label: 'Nghĩa' },
+    { id: 'ipa', label: 'Phiên âm' },
+    { id: 'pos', label: 'Từ loại' },
+    { id: 'example', label: 'Ví dụ' },
+    { id: 'note', label: 'Ghi chú' },
+    { id: 'tags', label: 'Nhãn (tags)' },
+    { id: 'ignore', label: 'Bỏ qua' },
+  ];
+
+  function bulkVocab({ date, sessionId, tab } = {}) {
     const state = TA.store.get();
+    let activeTab = tab === 'csv' ? 'csv' : 'paste';
+    let parsed = { delimiter: ',', hasHeader: false, ankiHtml: false, headers: [], rows: [], mapping: [] };
+    let mapping = [];
+
     const body = html`<form class="stack" novalidate>
-      ${TA.views.callout(html`Mỗi dòng một từ. Ví dụ: <code>reimburse - hoàn trả chi phí</code>, <code>1. agenda (n) /əˈdʒendə/ : chương trình nghị sự</code>, hoặc dán từ bảng tính (cột cách nhau bằng Tab). Số thứ tự, dấu đầu dòng và dòng bắt đầu bằng # được bỏ qua. Khi dán từ bảng tính: hàng tiêu đề và cột STT được bỏ qua; cột đầu là từ; phiên âm (có hoặc không có /…/) và loại từ (n, noun, danh từ…) được nhận ra tự động; cột tiếng Anh chứa từ là câu ví dụ, cột còn lại là nghĩa.`, { icon: 'info', tone: 'quiet' })}
-      ${field('Danh sách từ', html`<textarea class="input" name="bulk" rows="10" lang="en" data-autofocus placeholder="postpone - hoãn lại&#10;mandatory (adj) - bắt buộc&#10;venue /ˈvenjuː/ : địa điểm tổ chức"></textarea>`, { required: true })}
+      <div class="tabs" role="tablist" aria-label="Cách nhập nhiều từ">
+        <button type="button" class="tab" role="tab" aria-selected="${activeTab === 'paste'}" data-bulk-tab="paste">${TA.icon('list')}Dán danh sách</button>
+        <button type="button" class="tab" role="tab" aria-selected="${activeTab === 'csv'}" data-bulk-tab="csv">${TA.icon('file')}CSV / TSV / Anki</button>
+      </div>
+
+      <div class="stack" data-tab-panel="paste"${activeTab === 'paste' ? '' : raw(' hidden')}>
+        ${TA.views.callout(html`Mỗi dòng một từ. Ví dụ: <code>reimburse - hoàn trả chi phí</code>, <code>1. agenda (n) /əˈdʒendə/ : chương trình nghị sự</code>, hoặc dán từ bảng tính (cột cách nhau bằng Tab). Số thứ tự, dấu đầu dòng và dòng bắt đầu bằng # được bỏ qua. Khi dán từ bảng tính: hàng tiêu đề và cột STT được bỏ qua; cột đầu là từ; phiên âm (có hoặc không có /…/) và loại từ (n, noun, danh từ…) được nhận ra tự động; cột tiếng Anh chứa từ là câu ví dụ, cột còn lại là nghĩa.`, { icon: 'info', tone: 'quiet' })}
+        ${field('Danh sách từ', html`<textarea class="input" name="bulk" rows="10" lang="en" data-autofocus placeholder="postpone - hoãn lại&#10;mandatory (adj) - bắt buộc&#10;venue /ˈvenjuː/ : địa điểm tổ chức"${activeTab === 'paste' ? raw(' required') : ''}></textarea>`, { required: true })}
+        <p class="small muted" data-preview>Chưa có dòng nào.</p>
+      </div>
+
+      <div class="stack" data-tab-panel="csv"${activeTab === 'csv' ? '' : raw(' hidden')}>
+        <label class="dropzone dropzone--sm" data-csv-drop>
+          ${TA.icon('upload')}
+          <span><b>Chọn tệp .csv, .tsv hoặc .txt (Anki)</b>: bấm để chọn hoặc kéo thả vào đây</span>
+          <input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" class="sr-only" data-csv-file>
+        </label>
+        <p class="xs muted" data-csv-file-name hidden></p>
+        ${field('Hoặc dán trực tiếp nội dung CSV / TSV / Anki', html`<textarea class="input" name="csvText" rows="5" lang="en" placeholder="#separator:tab&#10;Front&#9;Back&#9;IPA&#9;POS&#10;reimburse&#9;hoàn trả chi phí&#9;/ˌriːɪmˈbɜːrs/&#9;v"></textarea>`)}
+        <div class="row-wrap">
+          <label class="check"><input type="checkbox" name="hasHeader" data-csv-header> Dòng đầu là tiêu đề cột</label>
+        </div>
+        <div class="table-wrap csv-preview" data-csv-preview hidden></div>
+        <div class="csv-dups stack-sm">
+          <span class="field__label">Khi gặp từ đã có trong sổ</span>
+          <label class="check"><input type="radio" name="dupMode" value="skip" checked> Bỏ qua từ đã có (giữ nguyên FSRS)</label>
+          <label class="check"><input type="radio" name="dupMode" value="fill"> Chỉ bổ sung ô còn trống (giữ nguyên FSRS)</label>
+        </div>
+        <p class="small muted" data-csv-summary>Chưa có dữ liệu bảng.</p>
+      </div>
+
       <div class="form-grid">
         ${field('Ngày học', html`<input class="input" type="date" name="date" value="${date || U.todayISO()}">`)}
         ${field('Buổi học', html`<select class="input" name="sessionId">${sessionOptions(state, sessionId)}</select>`)}
       </div>
-      <p class="small muted" data-preview>Chưa có dòng nào.</p>
     </form>`;
+
     TA.ui.panel({
       title: 'Nhập nhiều từ',
-      body,
+      body, width: 720,
       foot: html`<span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Huỷ</button><button type="button" class="btn btn--primary" data-save>Thêm vào sổ</button>`,
       onMount(el, api) {
         const form = el.querySelector('form');
         const prev = el.querySelector('[data-preview]');
-        const update = () => {
+        const pastePanel = el.querySelector('[data-tab-panel="paste"]');
+        const csvPanel = el.querySelector('[data-tab-panel="csv"]');
+        const csvDrop = el.querySelector('[data-csv-drop]');
+        const csvFile = el.querySelector('[data-csv-file]');
+        const csvFileName = el.querySelector('[data-csv-file-name]');
+        const headerCb = el.querySelector('[data-csv-header]');
+        const csvPreview = el.querySelector('[data-csv-preview]');
+        const csvSummary = el.querySelector('[data-csv-summary]');
+
+        const updatePaste = () => {
           const rows = TA.vocab.parseBulk(form.bulk.value);
           const st = TA.store.get();
           const dups = rows.filter((r) => TA.vocab.findDuplicate(st, r.word)).length;
@@ -424,21 +477,270 @@
             ? `${rows.length} từ${dups ? ` · ${dups} từ đã có (sẽ bỏ qua)` : ''}${noMeaning ? ` · ${noMeaning} từ chưa có nghĩa (chưa vào ôn tập)` : ''}`
             : 'Chưa có dòng nào.';
         };
-        form.bulk.addEventListener('input', U.debounce(update, 150));
+        form.bulk.addEventListener('input', U.debounce(updatePaste, 150));
+
+        const dupModeOf = () => (form.querySelector('input[name="dupMode"]:checked')?.value === 'fill' ? 'fill' : 'skip');
+
+        const renderCsvPreview = () => {
+          const hasHdr = !!headerCb.checked;
+          if (!parsed.rows.length) {
+            csvPreview.hidden = true;
+            csvPreview.innerHTML = '';
+            csvSummary.textContent = 'Chưa có dữ liệu bảng.';
+            return;
+          }
+          const colCount = Math.max(mapping.length, ...parsed.rows.map((r) => r.length));
+          while (mapping.length < colCount) mapping.push('ignore');
+          const sampleRows = hasHdr ? parsed.rows.slice(1, 6) : parsed.rows.slice(0, 5);
+          const hdrRow = parsed.rows[0] || [];
+
+          csvPreview.hidden = false;
+          csvPreview.innerHTML = String(html`
+            <table class="table csv-preview__table">
+              <thead>
+                <tr>
+                  ${Array.from({ length: colCount }, (_, i) => html`
+                    <th class="csv-preview__col">
+                      <div class="xs muted">${hasHdr && hdrRow[i] ? hdrRow[i] : `Cột ${i + 1}`}</div>
+                      <select class="input input--sm csv-preview__select" data-col-map="${i}" aria-label="Ánh xạ cột ${i + 1}">
+                        ${CSV_COL_LABELS.map((opt) => html`<option value="${opt.id}"${attr('selected', mapping[i] === opt.id)}>${opt.label}</option>`)}
+                      </select>
+                    </th>`)}
+                </tr>
+              </thead>
+              <tbody>
+                ${sampleRows.length ? sampleRows.map((r) => html`
+                  <tr>
+                    ${Array.from({ length: colCount }, (_, i) => html`<td>${r[i] || ''}</td>`)}
+                  </tr>`) : html`<tr><td colspan="${colCount}" class="small muted">Không có dòng dữ liệu nào sau hàng tiêu đề.</td></tr>`}
+              </tbody>
+            </table>
+          `);
+
+          const mapped = TA.vocab.mapDelimitedRows(parsed.rows, mapping, { skipHeader: hasHdr });
+          const st = TA.store.get();
+          const seenBatch = new Set();
+          let newCount = 0, dupCount = 0, noMeaning = 0;
+          for (const r of mapped) {
+            const k = U.fold(r.word);
+            if (!r.meaning) noMeaning += 1;
+            if (TA.vocab.findDuplicate(st, r.word) || seenBatch.has(k)) dupCount += 1;
+            else newCount += 1;
+            seenBatch.add(k);
+          }
+          const delimName = parsed.delimiter === '\t' ? 'Tab' : parsed.delimiter === ';' ? 'Chấm phẩy (;)' : 'Phẩy (,)';
+          const modeNote = dupModeOf() === 'fill' ? 'bổ sung ô trống' : 'bỏ qua';
+          const totalRows = hasHdr ? Math.max(0, parsed.rows.length - 1) : parsed.rows.length;
+          csvSummary.textContent = mapped.length
+            ? `Phân cách: ${delimName}${parsed.ankiHtml ? ' · Đã lọc HTML Anki' : ''} · Xem trước ${sampleRows.length}/${totalRows} dòng · ${mapped.length} từ hợp lệ (${newCount} từ mới${dupCount ? `, ${dupCount} từ trùng: ${modeNote}` : ''})${noMeaning ? ` · ${noMeaning} từ chưa có nghĩa` : ''}.`
+            : `Phân cách: ${delimName} · Chưa có cột “Từ” hợp lệ (hãy chọn ánh xạ cột “Từ”).`;
+        };
+
+        const reparseCsv = () => {
+          parsed = TA.vocab.parseDelimited(form.csvText.value);
+          headerCb.checked = parsed.hasHeader;
+          mapping = [...parsed.mapping];
+          renderCsvPreview();
+        };
+
+        form.csvText.addEventListener('input', U.debounce(reparseCsv, 150));
+        headerCb.addEventListener('change', renderCsvPreview);
+        csvPreview.addEventListener('change', (e) => {
+          const sel = e.target.closest('[data-col-map]');
+          if (!sel) return;
+          mapping[Number(sel.dataset.colMap)] = sel.value;
+          renderCsvPreview();
+        });
+        csvPanel.addEventListener('change', (e) => {
+          if (e.target.name === 'dupMode') renderCsvPreview();
+        });
+
+        const loadCsvFile = async (file) => {
+          if (!file) return;
+          try {
+            const txt = await U.readFileAsText(file);
+            form.csvText.value = txt;
+            csvFileName.hidden = false;
+            csvFileName.textContent = `Đã đọc tệp: ${file.name} (${U.fmtBytes(file.size)})`;
+            reparseCsv();
+          } catch (err) {
+            TA.ui.toast(`Không đọc được tệp: ${err?.message || 'lỗi tệp'}`, { type: 'error' });
+          }
+        };
+        csvFile.addEventListener('change', () => {
+          if (csvFile.files && csvFile.files[0]) loadCsvFile(csvFile.files[0]);
+        });
+        csvDrop.addEventListener('dragover', (e) => { e.preventDefault(); csvDrop.classList.add('is-drag'); });
+        csvDrop.addEventListener('dragleave', () => csvDrop.classList.remove('is-drag'));
+        csvDrop.addEventListener('drop', (e) => {
+          e.preventDefault();
+          csvDrop.classList.remove('is-drag');
+          const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (f) loadCsvFile(f);
+        });
+
+        const switchTab = (next) => {
+          activeTab = next === 'csv' ? 'csv' : 'paste';
+          el.querySelectorAll('[data-bulk-tab]').forEach((b) => {
+            b.setAttribute('aria-selected', String(b.dataset.bulkTab === activeTab));
+          });
+          pastePanel.hidden = activeTab !== 'paste';
+          csvPanel.hidden = activeTab !== 'csv';
+          form.bulk.required = activeTab === 'paste';
+          if (activeTab === 'csv') form.querySelector('.field.is-invalid')?.classList.remove('is-invalid');
+        };
+        el.querySelectorAll('[data-bulk-tab]').forEach((b) => {
+          b.addEventListener('click', () => switchTab(b.dataset.bulkTab));
+        });
+
         el.querySelector('[data-save]').addEventListener('click', () => {
-          if (!TA.ui.validate(form)) return;
-          const v = TA.ui.formValues(form);
-          const rows = TA.vocab.parseBulk(v.bulk);
-          let added = 0;
+          if (activeTab === 'paste') {
+            if (!TA.ui.validate(form)) return;
+            const v = TA.ui.formValues(form);
+            const rows = TA.vocab.parseBulk(v.bulk);
+            let added = 0;
+            TA.store.update((s) => {
+              for (const r of rows) {
+                if (TA.vocab.findDuplicate(s, r.word)) continue;
+                TA.vocab.add(s, { ...r, date: v.date || U.todayISO(), sessionId: v.sessionId || null });
+                added += 1;
+              }
+            });
+            api.close();
+            TA.ui.toast(added ? `Đã thêm ${added} từ` : 'Không có từ mới nào được thêm', { type: added ? 'ok' : 'info' });
+            return;
+          }
+          if (!mapping.includes('word')) {
+            TA.ui.toast('Hãy chọn ít nhất một cột là “Từ”', { type: 'error' });
+            return;
+          }
+          const mapped = TA.vocab.mapDelimitedRows(parsed.rows, mapping, { skipHeader: !!headerCb.checked });
+          if (!mapped.length) {
+            TA.ui.toast('Chưa có dòng từ vựng hợp lệ để nhập', { type: 'error' });
+            return;
+          }
+          const d = form.elements.date.value || U.todayISO();
+          const sid = form.elements.sessionId.value || null;
+          const dupMode = dupModeOf();
+          let res = { added: 0, updated: 0, skipped: 0, total: 0 };
           TA.store.update((s) => {
-            for (const r of rows) {
-              if (TA.vocab.findDuplicate(s, r.word)) continue;
-              TA.vocab.add(s, { ...r, date: v.date || U.todayISO(), sessionId: v.sessionId || null });
-              added += 1;
-            }
+            res = TA.vocab.importRows(s, mapped, { date: d, sessionId: sid, duplicateMode: dupMode });
           });
           api.close();
-          TA.ui.toast(added ? `Đã thêm ${added} từ` : 'Không có từ mới nào được thêm', { type: added ? 'ok' : 'info' });
+          const msgParts = [];
+          if (res.added) msgParts.push(`thêm ${res.added}`);
+          if (res.updated) msgParts.push(`bổ sung ${res.updated}`);
+          if (res.skipped) msgParts.push(`bỏ qua ${res.skipped}`);
+          TA.ui.toast(
+            res.added || res.updated ? `Đã ${msgParts.join(', ')} từ` : 'Không có từ mới hoặc ô trống nào được cập nhật',
+            { type: res.added || res.updated ? 'ok' : 'info' },
+          );
+        });
+      },
+    });
+  }
+
+  // ---------- Bộ từ gốc 4800 TOEIC offline ----------
+  function vocabPacks({ date, sessionId } = {}) {
+    const state = TA.store.get();
+    const openIds = new Set();
+
+    const renderList = (st) => TA.vocabPacks.PACKS.map((p) => {
+      const s = TA.vocabPacks.stats(st, p.id);
+      const doneAll = s.remaining === 0;
+      return html`
+        <article class="card card--pad-sm pack-card" data-pack-id="${p.id}">
+          <div class="pack-card__head">
+            <div class="pack-card__meta">
+              <h3 class="pack-card__title">${p.title}</h3>
+              <p class="xs muted">Bài ${p.units} · ${p.topics}</p>
+            </div>
+            <div class="pack-card__actions">
+              <span class="chip ${doneAll ? 'chip--accent' : ''}">${s.existing}/${s.total} đã có</span>
+              <button type="button" class="btn btn--sm ${doneAll ? '' : 'btn--primary'}" data-pack-import="${p.id}">Nhập Stage</button>
+            </div>
+          </div>
+          <details class="pack-card__details"${attr('open', openIds.has(p.id))}>
+            <summary class="link-btn xs">Xem 40 từ &amp; nghĩa tiếng Việt</summary>
+            <div class="pack-card__words">
+              ${p.words.map(([w, pos, m]) => html`
+                <div class="pack-card__word">
+                  <span lang="en"><b>${w}</b> <span class="muted xs">(${pos}.)</span></span>
+                  <span class="muted">${m}</span>
+                </div>`)}
+            </div>
+          </details>
+        </article>`;
+    });
+
+    const body = html`<form class="stack" novalidate>
+      ${TA.views.callout(html`10 Stage × 40 từ (400 từ trọng tâm theo <i>4800 Visual TOEIC Words</i>), nạp hoàn toàn trên máy. Khi bấm <b>Nhập Stage</b>, Nhịp tự nạp lõi từ điển offline để bổ sung IPA Mỹ/Anh, từ điển Anh–Anh và ví dụ ngắn (0 gọi mạng, không đặt lại FSRS).`, { icon: 'info', tone: 'quiet' })}
+      <div class="form-grid">
+        ${field('Ngày học', html`<input class="input" type="date" name="date" value="${date || U.todayISO()}">`)}
+        ${field('Buổi học', html`<select class="input" name="sessionId">${sessionOptions(state, sessionId)}</select>`)}
+      </div>
+      <label class="check"><input type="checkbox" name="fillExisting"> Bổ sung IPA &amp; từ điển offline cho từ đã có (giữ nguyên FSRS)</label>
+      <div class="packs-list stack-sm" data-packs-list>${renderList(state)}</div>
+    </form>`;
+
+    TA.ui.panel({
+      title: 'Bộ từ gốc 4800 TOEIC',
+      body, width: 720,
+      foot: html`<span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Đóng</button>`,
+      onMount(el) {
+        const form = el.querySelector('form');
+        const listEl = el.querySelector('[data-packs-list]');
+        let busy = false;
+
+        listEl.addEventListener('toggle', (e) => {
+          const det = e.target.closest('details');
+          const card = det && det.closest('[data-pack-id]');
+          if (!card) return;
+          if (det.open) openIds.add(card.dataset.packId);
+          else openIds.delete(card.dataset.packId);
+        }, true);
+
+        listEl.addEventListener('click', async (e) => {
+          const btn = e.target.closest('[data-pack-import]');
+          if (!btn || busy) return;
+          const packId = btn.dataset.packImport;
+          busy = true;
+          btn.disabled = true;
+          btn.textContent = 'Đang nhập…';
+          try {
+            if (TA.dict && typeof TA.dict.ensureCore === 'function') {
+              await TA.dict.ensureCore().catch(() => null);
+            }
+            const curState = TA.store.get();
+            const accent = curState.settings?.speech?.accent === 'uk' ? 'uk' : 'us';
+            const d = form.elements.date.value || U.todayISO();
+            const sid = form.elements.sessionId.value || null;
+            const fillExisting = !!form.elements.fillExisting.checked;
+            const items = TA.vocabPacks.materialize(packId, { accent, today: d });
+            let res = { added: 0, updated: 0, skipped: 0, total: items.length };
+            TA.store.update((s) => {
+              res = TA.vocab.importRows(s, items, {
+                date: d,
+                sessionId: sid,
+                duplicateMode: fillExisting ? 'fill' : 'skip',
+              });
+            });
+            const parts = [];
+            if (res.added) parts.push(`thêm ${res.added}`);
+            if (res.updated) parts.push(`bổ sung ${res.updated}`);
+            if (res.skipped) parts.push(`bỏ qua ${res.skipped}`);
+            TA.ui.toast(
+              res.added || res.updated ? `Đã ${parts.join(', ')} từ` : 'Tất cả 40 từ trong Stage này đã có trong sổ',
+              { type: res.added || res.updated ? 'ok' : 'info' },
+            );
+            listEl.innerHTML = String(html`${renderList(TA.store.get())}`);
+          } catch (err) {
+            TA.ui.toast(`Không nhập được bộ từ: ${err?.message || 'lỗi'}`, { type: 'error' });
+            btn.disabled = false;
+            btn.textContent = 'Nhập Stage';
+          } finally {
+            busy = false;
+          }
         });
       },
     });
@@ -677,5 +979,5 @@
     });
   }
 
-  TA.forms = { vocab, bulkVocab, session, exercise, sessionOptions, field };
+  TA.forms = { vocab, bulkVocab, vocabPacks, session, exercise, sessionOptions, field };
 })(window.TA);

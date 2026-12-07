@@ -63,25 +63,77 @@
     document.body.appendChild(btn);
   }
 
+  const CTX_SEL = '[data-sel-ctx], .prose, .mistake__q, .dict-diff, .sw-guide-sample, .sw-sample-text, .sw-transcript, .sw-w-answer, p, li, blockquote, article, section';
+  const FALLBACK_SEL = 'td, th, div, main';
+  const FORBIDDEN_SEL = '.sel-card-btn, .mw-ui, .panel, dialog[open], .palette, input, textarea, select, [contenteditable]';
+
+  function isLocked() {
+    if (TA.mw && TA.mw.locked && TA.mw.locked()) return true;
+    try {
+      const cur = TA.router && TA.router.current;
+      if (!cur || !cur.page || cur.page.id !== 'exam') return false;
+      const st = TA.store && TA.store.get ? TA.store.get() : null;
+      const ex = st && TA.exercises && TA.exercises.get(st, cur.params && cur.params.id);
+      const run = ex && ex.examRun;
+      return !!run && run.mode !== 'luyen';
+    } catch { return false; }
+  }
+
+  function resolveSessionId(cur, state) {
+    if (!cur || !cur.page) return null;
+    const pid = cur.page.id;
+    const id = cur.params && cur.params.id;
+    if (!id) return null;
+    if (pid === 'session') return id;
+    if ((pid === 'quiz' || pid === 'exam') && state && TA.exercises && TA.exercises.get) {
+      return (TA.exercises.get(state, id) && TA.exercises.get(state, id).sessionId) || null;
+    }
+    if (pid === 'dictation' && state && TA.dictations && TA.dictations.get) {
+      return (TA.dictations.get(state, id) && TA.dictations.get(state, id).sessionId) || null;
+    }
+    return null;
+  }
+
+  function nodeForbidden(n) {
+    const e = n && (n.nodeType === 1 ? n : n.parentElement);
+    return !!(e && e.closest && e.closest(FORBIDDEN_SEL));
+  }
+
   function selForbidden(sel) {
     const a = document.activeElement;
     if (a && a !== document.body && ((a.closest && a.closest('input, textarea, select')) || a.isContentEditable === true)) return true;
-    const n = sel.anchorNode;
-    const e = n && (n.nodeType === 1 ? n : n.parentElement);
-    return !!(e && e.closest && e.closest('.sel-card-btn, .mw-ui, .panel, dialog[open], .palette, input, textarea, select, [contenteditable]'));
+    return nodeForbidden(sel.anchorNode) || nodeForbidden(sel.focusNode);
+  }
+
+  function cleanBlockText(el) {
+    if (!el) return '';
+    const explicit = el.getAttribute && el.getAttribute('data-sel-text');
+    if (explicit) return String(explicit).replace(/\s+/g, ' ').trim();
+    if (el.cloneNode && el.querySelector && el.querySelector('.sr-only, .dw__typed, .dw--extra')) {
+      const copy = el.cloneNode(true);
+      copy.querySelectorAll('.sr-only, .dw__typed, .dw--extra').forEach((node) => node.remove());
+      return String(copy.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+    return String(el.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
   function contextText(range, word) {
+    if (!range || !TA.notes || !TA.notes.extractSentence) return '';
     const n = range.startContainer;
     const el = n && (n.nodeType === 1 ? n : n.parentElement);
-    const blk = el && el.closest ? el.closest('p, li, td, th, blockquote, div, section, article, main') : el;
-    const text = blk ? blk.textContent || '' : '';
-    return TA.notes && TA.notes.extractSentence ? TA.notes.extractSentence(text, word) : '';
+    if (!el) return '';
+    const blk = el.closest ? (el.closest(CTX_SEL) || el.closest(FALLBACK_SEL) || el) : el;
+    let out = TA.notes.extractSentence(cleanBlockText(blk), word);
+    if (!out && blk && blk.parentElement && blk.parentElement.closest) {
+      const parent = blk.parentElement.closest(CTX_SEL);
+      if (parent && parent !== blk) out = TA.notes.extractSentence(cleanBlockText(parent), word);
+    }
+    return out;
   }
 
   function update() {
     if (typeof document === 'undefined' || !document.body) { hide(); return; }
-    if (TA.mw && TA.mw.locked && TA.mw.locked()) { hide(); return; }
+    if (isLocked()) { hide(); return; }
     const sel = typeof window !== 'undefined' && window.getSelection && window.getSelection();
     if (!sel || sel.isCollapsed || !sel.rangeCount || selForbidden(sel)) { hide(); return; }
     const word = TA.notes && TA.notes.cleanSelection ? TA.notes.cleanSelection(sel.toString()) : '';
@@ -98,7 +150,8 @@
     const mwOn = !!(TA.mw && TA.mw.settings && TA.mw.settings().selection);
     const at = placePill(rect, mwOn, pillW, pillH, num(window.innerWidth, 1024), num(window.innerHeight, 768), touch);
     const cur = TA.router && TA.router.current;
-    const sessionId = cur && cur.page && cur.page.id === 'session' ? (cur.params && cur.params.id) || null : null;
+    const st = TA.store && TA.store.get ? TA.store.get() : null;
+    const sessionId = resolveSessionId(cur, st);
     current = { word, sentence: contextText(range, word), sessionId };
     btn.style.left = `${at.x}px`;
     btn.style.top = `${at.y}px`;
@@ -125,5 +178,5 @@
   }
   if (TA.bus && TA.bus.on) TA.bus.on('route:change', hide);
 
-  TA.selCard = { placePill, hide };
+  TA.selCard = { placePill, hide, resolveSessionId, contextText };
 })(window.TA);

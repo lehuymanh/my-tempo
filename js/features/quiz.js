@@ -152,7 +152,24 @@
       </div>`;
   }
 
-  function question(ex) {
+  function quizNoteBlock(ex, q, state) {
+    if (!TA.quickNote) return '';
+    const partTag = q.part ? `part-${q.part}` : (/^[1-7]$/.test(String(ex.scope || '')) ? `part-${ex.scope}` : 'quiz');
+    return TA.quickNote.render(state, {
+      ref: {
+        kind: 'quiz',
+        targetId: ex.id,
+        subId: q.id,
+        label: `${ex.title} · Câu ${qNo(ex, q)}`,
+        href: `#/quiz/${encodeURIComponent(ex.id)}`,
+      },
+      sessionId: ex.sessionId || null,
+      tags: [partTag],
+      placeholder: 'Ghi chú 1 dòng cho câu này (mẹo nhận diện bẫy, cụm từ cần nhớ)…',
+    });
+  }
+
+  function question(ex, state) {
     const qid = quiz.order[quiz.idx];
     const q = qById(ex, qid);
     const passage = q.passage ? (ex.passages || []).find((p) => p.id === q.passage) : null;
@@ -164,7 +181,10 @@
     // Câu chưa có đáp án không hiện explain: lời giải lúc đó là một đáp án không ai kiểm (chờ "Chấm lại theo đáp án mới")
     const graded = ansIdx >= 0;
     // Chọn thẻ theo trường (audio/image), không theo đuôi tệp; data-keep giữ vị trí nghe khi vẽ lại
-    const audioEl = (src, key, label) => src ? html`<audio controls preload="none" src="${src}" data-keep="${key}" aria-label="${label}" style="width:100%;margin:10px 0"></audio>` : '';
+    const audioEl = (src, key, label) => src ? html`<div class="quiz-audio" data-quiz-audio="${key}">
+      <audio controls preload="none" src="${src}" data-keep="${key}" aria-label="${label}" style="width:100%;margin:10px 0 4px"></audio>
+      ${TA.audioLoop ? TA.audioLoop.render({ id: key, compact: true }) : ''}
+    </div>` : '';
     const imgEl = (src, alt) => src ? html`<img src="${src}" alt="${alt}" style="max-width:100%;border-radius:var(--r-md);margin:10px 0">` : '';
 
     return html`
@@ -178,12 +198,12 @@
         ${passage ? html`<section class="card quiz__passage" data-keep="passage-${passage.id}">
           ${passage.title ? html`<h2 class="section-title" style="margin-bottom:10px">${passage.title}</h2>` : ''}
           ${audioEl(passage.audio, `passage-audio-${passage.id}`, 'Âm thanh đoạn văn')}${imgEl(passage.image, passage.title || 'Hình minh hoạ')}
-          <div class="prose" lang="en">${TA.markdown.render(passage.text || '')}</div>
+          <div class="prose" lang="en" data-sel-ctx>${TA.markdown.render(passage.text || '')}</div>
         </section>` : ''}
         <section class="card card--roomy">
           <div class="row-wrap xs muted" style="margin-bottom:10px">${V.scopeChip(q.part ?? ex.scope)}<span>Câu ${q.no ?? quiz.idx + 1}</span>${graded && q.answerSource === 'tro-ly' ? html`<span class="chip chip--warn" title="Không phải đáp án của giáo viên. Hãy đối chiếu khi chữa bài.">Đáp án do trợ lý đề xuất</span>` : ''}</div>
           ${audioEl(q.audio, `q-audio-${q.id}`, 'Âm thanh câu hỏi')}${imgEl(q.image, `Tranh câu ${q.no ?? quiz.idx + 1}`)}
-          ${q.prompt ? html`<div class="q-prompt prose" lang="en">${TA.markdown.render(q.prompt)}</div>` : ''}
+          ${q.prompt ? html`<div class="q-prompt prose" lang="en" data-sel-ctx>${TA.markdown.render(q.prompt)}</div>` : ''}
           <div class="options" role="radiogroup" aria-label="Đáp án">
             ${Array.from({ length: n }, (_, i) => {
               const cls = quiz.checked && graded ? (i === ansIdx ? ' is-correct' : i === chosen ? ' is-wrong' : '') : '';
@@ -200,8 +220,9 @@
             </div>` : html`
             <div class="feedback ${!graded ? '' : a.correct ? 'feedback--ok' : 'feedback--bad'}" style="${!graded ? 'background:var(--surface-2)' : ''}">
               <div class="feedback__title">${!graded ? html`${TA.icon('info')}Câu này chưa có đáp án để chấm` : a.correct ? html`${TA.icon('check')}Chính xác` : html`${TA.icon('x')}Chưa đúng: đáp án là ${LETTERS[ansIdx]}${a.confident ? ' · bạn đã rất chắc chắn, câu này được gắn cờ' : ''}`}</div>
-              ${!graded ? '' : q.explain ? html`<div class="prose small">${TA.markdown.render(q.explain)}</div>` : html`<p class="small muted">Chưa có giải thích. Hãy tự viết lý do trong Sổ lỗi sai.</p>`}
-              ${q.transcript ? html`<details style="margin-top:10px"><summary class="link-btn" style="cursor:pointer">Xem lời thoại</summary><div class="prose small" lang="en" style="margin-top:8px">${TA.markdown.render(q.transcript)}</div></details>` : ''}
+              ${!graded ? '' : q.explain ? html`<div class="prose small" data-sel-ctx>${TA.markdown.render(q.explain)}</div>` : html`<p class="small muted">Chưa có giải thích. Hãy tự viết lý do trong Sổ lỗi sai.</p>`}
+              ${q.transcript ? html`<details style="margin-top:10px"><summary class="link-btn" style="cursor:pointer">Xem lời thoại</summary><div class="prose small" lang="en" data-sel-ctx style="margin-top:8px">${TA.markdown.render(q.transcript)}</div></details>` : ''}
+              ${quizNoteBlock(ex, q, state)}
             </div>
             <div class="row-wrap" style="margin-top:18px;justify-content:flex-end">
               <button type="button" class="btn btn--primary" data-action="next" data-autofocus>${quiz.idx + 1 < quiz.order.length ? 'Câu tiếp' : 'Xem kết quả'} <kbd style="margin-left:6px">Enter</kbd></button>
@@ -248,10 +269,11 @@
           const a = quiz.answers[q.id];
           return html`<article class="mistake">
             <div class="mistake__head">Câu ${qNo(ex, q)}${a.confident ? html`<span class="chip chip--warn">${TA.icon('flag')}Rất chắc mà sai</span>` : ''}</div>
-            ${q.prompt ? html`<div class="mistake__q prose" lang="en">${TA.markdown.render(q.prompt)}</div>` : ''}
+            ${q.prompt ? html`<div class="mistake__q prose" lang="en" data-sel-ctx>${TA.markdown.render(q.prompt)}</div>` : ''}
             <dl class="mistake__ans"><dt>Bạn chọn</dt><dd class="wrong">${optLabel(q, a.chosen)}</dd>
               <dt>Đáp án</dt><dd class="right">${optLabel(q, keyIdx(q))}</dd></dl>
-            ${q.explain ? html`<div class="mistake__why prose">${TA.markdown.render(q.explain)}</div>` : ''}
+            ${q.explain ? html`<div class="mistake__why prose" data-sel-ctx>${TA.markdown.render(q.explain)}</div>` : ''}
+            ${quizNoteBlock(ex, q, state)}
           </article>`;
         })}</div>
       </section>` : ''}
@@ -270,7 +292,7 @@
       }
       if (!quiz || quiz.exId !== ex.id || quiz.phase === 'intro') return intro(ex, ctx.state);
       if (quiz.phase === 'done') return done(ex, ctx.state);
-      return question(ex);
+      return question(ex, ctx.state);
     },
     mount(root, ctx) {
       const ex = TA.exercises.get(ctx.state, ctx.params.id);
@@ -325,7 +347,7 @@
       const keepMedia = () => {
         const keep = {};
         root.querySelectorAll('[data-keep]').forEach((el) => {
-          keep[el.dataset.keep] = el.tagName === 'AUDIO' ? { t: el.currentTime, playing: !el.paused && !el.ended } : { top: el.scrollTop };
+          keep[el.dataset.keep] = el.tagName === 'AUDIO' ? { t: el.currentTime, playing: !el.paused && !el.ended, rate: el.playbackRate } : { top: el.scrollTop };
         });
         quiz.keep = keep;
       };
@@ -362,6 +384,7 @@
       ctx.on('click', '[data-action="next"]', next);
 
       // Khôi phục audio và vị trí cuộn của cùng đoạn văn / câu hỏi sau khi vẽ lại
+      const keptRates = {};
       if (quiz && quiz.keep) {
         const keep = quiz.keep;
         quiz.keep = null;
@@ -369,10 +392,22 @@
           const k = keep[el.dataset.keep];
           if (!k) return;
           if (el.tagName !== 'AUDIO') { el.scrollTop = k.top; return; }
+          if (k.rate) keptRates[el.dataset.keep] = k.rate;
           if (k.t) el.currentTime = k.t;
           if (k.playing) el.play().catch(() => {});
         });
       }
+
+      if (TA.audioLoop) {
+        root.querySelectorAll('[data-quiz-audio]').forEach((wrap) => {
+          const audio = wrap.querySelector('audio');
+          const bar = wrap.querySelector('[data-ab-loop]');
+          if (audio && bar) {
+            ctx.cleanup(TA.audioLoop.attach(bar, () => audio, { speed: keptRates[audio.dataset.keep] }));
+          }
+        });
+      }
+      if (TA.quickNote) TA.quickNote.bind(root, ctx);
 
       const timer = root.querySelector('[data-timer]');
       if (timer && quiz) {
@@ -388,7 +423,7 @@
       const onKey = (e) => {
         // Chỉ xử lý khi bài đang làm là bài của trang này
         if (!quiz || quiz.exId !== ex.id || quiz.phase !== 'q') return;
-        if (e.target.closest('input[type=number], textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.target.closest('input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
         if (document.querySelector('.panel, .dialog[open], .palette')) return;
         if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('a, button, summary')) {
           // Nút và liên kết giữ hành vi gốc; riêng Enter trên đáp án đang chọn thì kiểm tra
