@@ -286,5 +286,470 @@
     return { stage, activeTotal, activeWeek, mature, latest, target, milestones };
   }
 
-  TA.stats = { activityByDay, streak, activeDays, week, latestScore, examCountdown, focus, vocabGrowth, todayProgress, fourStrands, journey };
+  function isoOfTs(ts) {
+    if (ts == null || ts === '') return null;
+    if (typeof ts === 'string' && U.isISODate(ts.trim())) return ts.trim();
+    const dt = new Date(ts);
+    return Number.isNaN(dt.getTime()) ? null : U.toISO(dt);
+  }
+
+  /**
+   * Bức tranh 4 kỹ năng TOEIC (Nghe · Đọc · Nói · Viết).
+   * Nghe & Đọc lấy từ đề thi thử mới nhất có đủ 2 phần, fallback độ chính xác Part 1–4 / 5–7 trong 90 ngày.
+   */
+  function fourSkills(state, { swSummary = null, today = U.todayISO() } = {}) {
+    const st = (state && state.settings) || {};
+    const lrTarget = Math.min(495, Math.round((Number(st.targetScore) || 750) / 2));
+    const mocks = TA.exercises.mocks(state);
+    const latestMock = mocks.length ? mocks[mocks.length - 1] : null;
+    const parts = TA.exercises.partStats(state, { today, days: 90 });
+
+    const sumParts = (pred) => {
+      let correct = 0, total = 0;
+      for (const p of parts) {
+        if (pred(p.part.id)) {
+          correct += Number(p.correct) || 0;
+          total += Number(p.total) || 0;
+        }
+      }
+      return { correct, total, pct: total > 0 ? Math.round((correct / total) * 100) : null };
+    };
+
+    const lParts = sumParts((id) => id <= 4);
+    const rParts = sumParts((id) => id >= 5);
+    const hasLR = Boolean(latestMock);
+    const lScore = latestMock ? Number(latestMock.listening) : null;
+    const rScore = latestMock ? Number(latestMock.reading) : null;
+
+    const listening = {
+      id: 'listening',
+      label: 'Nghe (Listening)',
+      scaleMax: 495,
+      score: lScore,
+      rangeText: lScore != null ? `${lScore}/495` : '',
+      target: lrTarget,
+      pct: lScore != null ? Math.round((lScore / 495) * 100) : lParts.pct,
+      detail: latestMock
+        ? `Thi thử ${U.fmtDate(latestMock.date, 'short')}`
+        : (lParts.total ? `${lParts.correct}/${lParts.total} câu đúng Part 1–4 (90 ngày)` : 'Chưa có bài Nghe hoặc thi thử'),
+      href: '#/practice?scope=L',
+      available: true,
+    };
+
+    const reading = {
+      id: 'reading',
+      label: 'Đọc (Reading)',
+      scaleMax: 495,
+      score: rScore,
+      rangeText: rScore != null ? `${rScore}/495` : '',
+      target: lrTarget,
+      pct: rScore != null ? Math.round((rScore / 495) * 100) : rParts.pct,
+      detail: latestMock
+        ? `Thi thử ${U.fmtDate(latestMock.date, 'short')}`
+        : (rParts.total ? `${rParts.correct}/${rParts.total} câu đúng Part 5–7 (90 ngày)` : 'Chưa có bài Đọc hoặc thi thử'),
+      href: '#/practice?scope=R',
+      available: true,
+    };
+
+    const swAvail = Boolean(swSummary && swSummary.available);
+    const buildSW = (id, label, targetVal, summaryKind) => {
+      const latest = swAvail && summaryKind ? summaryKind.latest : null;
+      const score = latest && latest.midpoint != null ? latest.midpoint : null;
+      const rangeText = latest && latest.rangeText ? latest.rangeText : '';
+      let detail;
+      if (!swAvail) detail = 'Mở bằng Nhip.cmd để xem Nói & Viết';
+      else if (latest) detail = [rangeText, latest.levels].filter(Boolean).join(' · ') || 'Đã chấm';
+      else if (summaryKind && summaryKind.pending > 0) detail = `${summaryKind.pending} bài đang chờ chấm`;
+      else if (summaryKind && summaryKind.total > 0) detail = `${summaryKind.total} lượt luyện (chưa chấm)`;
+      else detail = `Chưa có bài ${id === 'speaking' ? 'Speaking' : 'Writing'}`;
+
+      return {
+        id,
+        label,
+        scaleMax: 200,
+        score,
+        rangeText,
+        target: targetVal,
+        pct: score != null ? Math.round((score / 200) * 100) : null,
+        detail,
+        href: '#/sw',
+        available: swAvail,
+      };
+    };
+
+    const speaking = buildSW('speaking', 'Nói (Speaking)', st.targetSpeaking ?? 140, swSummary && swSummary.speaking);
+    const writing = buildSW('writing', 'Viết (Writing)', st.targetWriting ?? 140, swSummary && swSummary.writing);
+    const hasSW = speaking.score != null || writing.score != null;
+
+    return {
+      lrTotal: hasLR ? (lScore + rScore) : null,
+      swTotal: speaking.score != null && writing.score != null ? (speaking.score + writing.score) : null,
+      hasLR,
+      hasSW,
+      skills: [listening, reading, speaking, writing],
+    };
+  }
+
+  /**
+   * Xếp hạng tối đa `limit` hành động có lợi tức học tập (ROI) cao nhất hôm nay.
+   */
+  function roiCoach(state, { swSummary = null, today = U.todayISO(), limit = 2 } = {}) {
+    const candidates = [];
+    const push = (item) => candidates.push({ ...item, _order: candidates.length });
+
+    // 1. Ôn xoáy lỗi sai (hypercorrection / chốt vững 2/2 ngày)
+    const openMistakes = TA.exercises.allMistakes(state).filter(TA.exercises.mistakeDrillEligible);
+    const readyToMaster = openMistakes.filter((m) => Number(m.drillStreak) === 1 && m.drillLastAt && m.drillLastAt < today);
+    const confidentOpen = openMistakes.filter((m) => !!m.confident);
+    if (readyToMaster.length) {
+      push({
+        id: 'mistake-drill',
+        title: `Chốt vững ${readyToMaster.length} lỗi sai (đạt 2/2 ngày)`,
+        reason: 'Đã làm đúng 1 ngày trước hôm nay — ôn đúng lại 1 lượt nữa để khoá chắc.',
+        minutes: 8,
+        score: 96,
+        tone: 'accent',
+        icon: 'target',
+        href: '#/mistakes?view=open',
+        cta: 'Ôn xoáy ngay',
+      });
+    } else if (confidentOpen.length) {
+      push({
+        id: 'mistake-drill',
+        title: `Sửa ${confidentOpen.length} lỗi “rất chắc mà vẫn sai”`,
+        reason: 'Hiệu ứng sửa lỗi tự tin (hypercorrection): xử lý nhóm này mang lại mức nhớ sâu nhất.',
+        minutes: 10,
+        score: 92,
+        tone: 'warn',
+        icon: 'flag',
+        href: '#/mistakes?view=open',
+        cta: 'Ôn xoáy ngay',
+      });
+    } else if (openMistakes.length >= 5) {
+      push({
+        id: 'mistake-drill',
+        title: `Ôn xoáy ${openMistakes.length} lỗi sai chưa sửa`,
+        reason: 'Làm lại đúng ở 2 ngày khác nhau để chuyển lỗi sang đã sửa.',
+        minutes: 10,
+        score: 80,
+        tone: 'warn',
+        icon: 'flag',
+        href: '#/mistakes?view=open',
+        cta: 'Mở sổ lỗi',
+      });
+    }
+
+    // 2. Thẻ FSRS đến hạn
+    const q = TA.srs.buildQueue(state, { today });
+    const due = q.totalDue || 0;
+    if (due > 0) {
+      push({
+        id: 'srs-due',
+        title: due > 25 ? `Ôn nhanh ${due} thẻ từ vựng đến hạn` : `Ôn ${due} thẻ từ vựng đến hạn`,
+        reason: due > 25
+          ? 'Tồn đọng nhiều — giải quyết một lượt ngắn để giữ nhịp FSRS mà không bị quá tải.'
+          : 'Ôn đúng thời điểm sắp quên giúp giữ tỉ lệ nhớ với ít thời gian nhất.',
+        minutes: U.clamp(Math.round(due * 0.4), 5, 15),
+        score: Math.min(94, 72 + Math.min(22, due)),
+        tone: 'accent',
+        icon: 'repeat',
+        href: due > 25 ? '#/review?quick=1' : '#/review',
+        cta: 'Ôn ngay',
+      });
+    }
+
+    // 3. Part yếu nhất (< 80%, tối thiểu 6 câu)
+    const weakParts = TA.exercises.partStats(state, { today })
+      .filter((p) => p.total >= 6 && p.pct != null && p.pct < 80)
+      .sort((a, b) => (a.pct - b.pct) || (a.part.id - b.part.id));
+    if (weakParts.length) {
+      const w = weakParts[0];
+      push({
+        id: 'weak-part',
+        title: `Củng cố Part ${w.part.id} (${U.fmtPct(w.pct)} đúng)`,
+        reason: `Part ${w.part.id} · ${w.part.name} đang thấp nhất (${w.correct}/${w.total} câu).`,
+        minutes: 12,
+        score: Math.round(90 - w.pct * 0.5),
+        tone: 'warn',
+        icon: 'target',
+        href: `#/mistakes?scope=${w.part.id}`,
+        cta: `Xem lỗi Part ${w.part.id}`,
+      });
+    }
+
+    // 4. Bài tập quá hạn
+    const overdue = TA.exercises.pending(state, today).filter((e) => e.overdue);
+    if (overdue.length) {
+      const first = overdue[0];
+      const route = first.kind === 'mock'
+        ? `#/exam/${first.id}`
+        : (Array.isArray(first.questions) && first.questions.length ? `#/quiz/${first.id}` : '#/practice?status=todo');
+      push({
+        id: 'overdue-ex',
+        title: overdue.length === 1 ? `Làm bài quá hạn: ${first.title}` : `Hoàn thành ${overdue.length} bài tập quá hạn`,
+        reason: first.dueDate
+          ? `Hạn ${U.relativeDay(first.dueDate, today).toLowerCase()} — xử lý sớm để không dồn bài.`
+          : 'Bài đã quá hạn dự kiến.',
+        minutes: 15,
+        score: 88,
+        tone: 'danger',
+        icon: 'clipboard',
+        href: route,
+        cta: 'Mở bài',
+      });
+    }
+
+    // 5. Chép chính tả đến hạn
+    const dueDict = TA.dictations && TA.dictations.dueSegments ? TA.dictations.dueSegments(state, today) : [];
+    if (dueDict.length) {
+      push({
+        id: 'dictation-due',
+        title: `Nghe chép lại ${dueDict.length} câu đến hạn`,
+        reason: 'Lặp lại các câu chưa đạt 95% giúp tai bắt âm nối và từ chức năng tốt hơn.',
+        minutes: 10,
+        score: 76,
+        tone: 'info',
+        icon: 'headphones',
+        href: '#/dictation',
+        cta: 'Chép ngay',
+      });
+    }
+
+    // 6. Nói & Viết (chỉ khi bộ máy nền sẵn sàng)
+    if (swSummary && swSummary.available) {
+      const swPending = (swSummary.speaking ? swSummary.speaking.pending : 0) + (swSummary.writing ? swSummary.writing.pending : 0);
+      const spDays = swSummary.speaking ? swSummary.speaking.daysSinceLast : null;
+      const wrDays = swSummary.writing ? swSummary.writing.daysSinceLast : null;
+      const lastDays = (spDays != null && wrDays != null) ? Math.min(spDays, wrDays) : (spDays ?? wrDays);
+      if (swPending > 0) {
+        push({
+          id: 'sw-practice',
+          title: `Rà & chấm ${swPending} bài Nói / Viết chờ xử lý`,
+          reason: 'Có bài đã nộp đang chờ chấm hoặc phân tích — mở kiểm tra để chốt điểm.',
+          minutes: 10,
+          score: 78,
+          tone: 'warn',
+          icon: 'mic',
+          href: '#/sw?tab=attempts',
+          cta: 'Mở lịch sử',
+        });
+      } else if (lastDays == null || lastDays >= 5) {
+        push({
+          id: 'sw-practice',
+          title: lastDays == null ? 'Thử 1 bài TOEIC Nói hoặc Viết đầu tiên' : `Luyện Nói & Viết (${lastDays} ngày chưa luyện)`,
+          reason: 'Giữ mạch Đầu ra đều đặn giúp phản xạ nói và viết câu không bị nguội.',
+          minutes: 15,
+          score: 74,
+          tone: 'accent',
+          icon: 'mic',
+          href: '#/sw',
+          cta: 'Vào Nói & Viết',
+        });
+      }
+    }
+
+    // 7. Fallback khi không còn tồn đọng
+    if (!candidates.length) {
+      if (!state.vocab || state.vocab.length === 0) {
+        push({
+          id: 'vocab-seed',
+          title: 'Nạp Bộ từ 4800 TOEIC để bắt đầu ôn',
+          reason: 'Chưa có từ vựng trong sổ — nạp bộ từ nền tảng để khởi động lịch FSRS.',
+          minutes: 5,
+          score: 65,
+          tone: 'accent',
+          icon: 'book',
+          href: '#/vocab',
+          cta: 'Mở từ vựng',
+        });
+      } else {
+        push({
+          id: 'journal-write',
+          title: 'Viết nhật ký tiếng Anh 5 phút',
+          reason: 'Không còn việc tồn đọng — dùng 2–3 từ đang học để đặt câu chủ động.',
+          minutes: 5,
+          score: 55,
+          tone: 'accent',
+          icon: 'edit',
+          href: '#/notes?new=journal',
+          cta: 'Viết nhật ký',
+        });
+      }
+    }
+
+    candidates.sort((a, b) => (b.score - a.score) || (a._order - b._order));
+    const lim = Math.max(0, Number(limit) || 0);
+    return candidates.slice(0, lim).map(({ _order, ...rest }) => rest);
+  }
+
+  /**
+   * Tổng kết 7 ngày gần nhất (cửa sổ trượt [today - 6 .. today]), tính 100% cục bộ.
+   */
+  function weeklyDigest(state, { swSummary = null, today = U.todayISO() } = {}) {
+    const start = U.addDays(today, -6);
+    const end = today;
+    const inWin = (d) => typeof d === 'string' && d >= start && d <= end;
+
+    const act = activityByDay(state);
+    const swDays = new Set();
+    if (swSummary && swSummary.available && Array.isArray(swSummary.recentItems)) {
+      for (const item of swSummary.recentItems) if (item && inWin(item.date)) swDays.add(item.date);
+    }
+    let activeDaysCount = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = U.addDays(start, i);
+      if (act[d] || swDays.has(d)) activeDaysCount += 1;
+    }
+
+    let vocabReviews = 0;
+    let secSum = 0;
+    for (const [d, v] of Object.entries(state.daily || {})) {
+      if (!inWin(d) || !v) continue;
+      vocabReviews += Number(v.rv) || 0;
+      secSum += Number(v.sec) || 0;
+    }
+
+    const retRows = (state.reviewLog || []).filter((r) => r && r.p > 0 && !r.r && inWin(isoOfTs(r.t)));
+    const vocabRetentionPct = retRows.length
+      ? Math.round((retRows.filter((r) => r.g > 1).length / retRows.length) * 1000) / 10
+      : null;
+
+    const newWords = (state.vocab || []).filter((v) => v && inWin(v.date)).length;
+    const exercisesDone = (state.exercises || []).filter((e) => e && e.status === 'done' && inWin(TA.exercises.doneDay(e))).length;
+    const sessionsDone = (state.sessions || []).filter((s) => s && s.status === 'done' && inWin(s.date)).length;
+
+    let dictationSegments = 0;
+    for (const d of state.dictations || []) {
+      for (const p of Object.values((d && d.progress) || {})) {
+        if (!p || !(p.tries > 0)) continue;
+        if (inWin(isoOfTs(p.lastAt))) dictationSegments += 1;
+      }
+    }
+
+    const journalEntries = (state.notes || []).filter((n) => n && n.kind === 'journal' && inWin(n.date)).length;
+    const rawMin = (secSum / 60)
+      + (vocabReviews > 0 && !secSum ? vocabReviews * 0.25 : 0)
+      + exercisesDone * 10
+      + sessionsDone * 30
+      + dictationSegments * 1.5
+      + newWords * 0.5
+      + journalEntries * 5;
+    const hasLocalActivity = activeDaysCount > 0 || vocabReviews > 0 || newWords > 0 || exercisesDone > 0 || sessionsDone > 0 || dictationSegments > 0 || journalEntries > 0;
+    const totalMinutes = hasLocalActivity ? Math.max(rawMin > 0 ? 1 : 0, Math.round(rawMin)) : 0;
+
+    let partWindowDays = 7;
+    let partList = TA.exercises.partStats(state, { days: 7, today }).filter((p) => p.total > 0 && p.pct != null);
+    if (!partList.some((p) => p.total >= 3)) {
+      partWindowDays = 30;
+      partList = TA.exercises.partStats(state, { days: 30, today }).filter((p) => p.total > 0 && p.pct != null);
+    }
+    const fmtPart = (p) => ({ part: p.part.id, name: p.part.name, correct: p.correct, total: p.total, pct: p.pct });
+    const descParts = [...partList].sort((a, b) => (b.pct - a.pct) || (b.total - a.total) || (a.part.id - b.part.id));
+    const ascParts = [...partList].sort((a, b) => (a.pct - b.pct) || (b.total - a.total) || (a.part.id - b.part.id));
+    let strongestPart = descParts.length ? fmtPart(descParts[0]) : null;
+    let weakestPart = null;
+    if (ascParts.length >= 2) {
+      weakestPart = fmtPart(ascParts[0]);
+    } else if (ascParts.length === 1 && ascParts[0].pct < 80) {
+      weakestPart = fmtPart(ascParts[0]);
+      strongestPart = null;
+    }
+
+    const allM = TA.exercises.allMistakes(state);
+    const openM = allM.filter((m) => !m.fixed);
+    const confidentOpen = openM.filter((m) => !!m.confident).length;
+    const mastered7d = allM.filter((m) => m.fixed && Number(m.drillStreak) >= 2 && inWin(m.drillLastAt)).length;
+    const byErr = new Map();
+    for (const m of openM) {
+      const type = m.errorType || 'khac';
+      byErr.set(type, (byErr.get(type) || 0) + 1);
+    }
+    const topErrorTypes = [...byErr.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([type, count]) => ({
+        type,
+        label: (TA.toeic.errorType(type) && TA.toeic.errorType(type).label) || type,
+        count,
+      }));
+
+    const swAvail = Boolean(swSummary && swSummary.available);
+    const sw = {
+      available: swAvail,
+      speakingCount: swAvail && swSummary.speaking ? (swSummary.speaking.recent7d || 0) : 0,
+      writingCount: swAvail && swSummary.writing ? (swSummary.writing.recent7d || 0) : 0,
+      gradedCount: swAvail ? (swSummary.graded7d || 0) : 0,
+      latestSpeaking: swAvail && swSummary.speaking ? (swSummary.speaking.latest || null) : null,
+      latestWriting: swAvail && swSummary.writing ? (swSummary.writing.latest || null) : null,
+      recentItems: swAvail && Array.isArray(swSummary.recentItems) ? swSummary.recentItems : [],
+    };
+
+    const roiNext = roiCoach(state, { swSummary, today, limit: 2 });
+
+    return {
+      start,
+      end,
+      activeDays: activeDaysCount,
+      totalMinutes,
+      sessionsDone,
+      vocabReviews,
+      vocabRetentionPct,
+      newWords,
+      exercisesDone,
+      dictationSegments,
+      journalEntries,
+      partWindowDays,
+      strongestPart,
+      weakestPart,
+      mistakes: {
+        openTotal: openM.length,
+        confidentOpen,
+        mastered7d,
+        topErrorTypes,
+      },
+      sw,
+      roiNext,
+    };
+  }
+
+  /**
+   * Xuất chuỗi Markdown tiếng Việt gọn sạch (≤ 25 dòng) từ kết quả weeklyDigest().
+   */
+  function formatWeeklyDigestText(d) {
+    if (!d || typeof d !== 'object') return '';
+    const lines = [];
+    lines.push(`### Tổng kết 7 ngày (${U.fmtDate(d.start, 'short')} – ${U.fmtDate(d.end, 'short')})`);
+    lines.push(`- **Nhịp học:** ${d.activeDays}/7 ngày có hoạt động · ~${U.fmtNum(d.totalMinutes)} phút${d.sessionsDone ? ` · ${d.sessionsDone} buổi lớp` : ''}`);
+    lines.push(`- **Từ vựng & luyện tập:** ${U.fmtNum(d.vocabReviews)} lượt ôn${d.vocabRetentionPct != null ? ` (nhớ ${U.fmtPct(d.vocabRetentionPct)})` : ''}, +${U.fmtNum(d.newWords)} từ mới · ${d.exercisesDone} bài tập · ${d.dictationSegments} câu chép · ${d.journalEntries} nhật ký`);
+
+    const partBits = [];
+    if (d.strongestPart) partBits.push(`mạnh nhất Part ${d.strongestPart.part} (${U.fmtPct(d.strongestPart.pct)})`);
+    if (d.weakestPart) partBits.push(`yếu nhất Part ${d.weakestPart.part} (${U.fmtPct(d.weakestPart.pct)})`);
+    lines.push(`- **Theo Part (${d.partWindowDays} ngày):** ${partBits.length ? partBits.join(' · ') : 'chưa đủ dữ liệu bài tập'}`);
+
+    const mk = d.mistakes || {};
+    const topErr = (mk.topErrorTypes || []).map((e) => `${e.label} (${e.count})`).join(', ');
+    lines.push(`- **Sổ lỗi sai:** ${mk.openTotal || 0} lỗi mở${mk.confidentOpen ? ` (${mk.confidentOpen} lỗi chắc mà sai)` : ''}${mk.mastered7d ? ` · chốt vững ${mk.mastered7d} lỗi trong tuần` : ''}${topErr ? ` · hay gặp: ${topErr}` : ''}`);
+
+    if (d.sw && d.sw.available) {
+      const sp = d.sw.latestSpeaking ? `Speaking gần nhất ${d.sw.latestSpeaking.rangeText || 'đã chấm'}` : `${d.sw.speakingCount} lượt Speaking`;
+      const wr = d.sw.latestWriting ? `Writing gần nhất ${d.sw.latestWriting.rangeText || 'đã chấm'}` : `${d.sw.writingCount} lượt Writing`;
+      lines.push(`- **Nói & Viết (7 ngày):** ${d.sw.speakingCount} Speaking, ${d.sw.writingCount} Writing (${d.sw.gradedCount} đã chấm) · ${sp} · ${wr}`);
+    } else {
+      lines.push('- **Nói & Viết:** chưa kết nối bộ máy nền (mở bằng Nhip.cmd để đồng bộ)');
+    }
+
+    if (Array.isArray(d.roiNext) && d.roiNext.length) {
+      lines.push('**Ưu tiên ROI tuần tới:**');
+      for (const act of d.roiNext.slice(0, 2)) {
+        lines.push(`- ${act.title} (~${act.minutes} phút) — ${act.reason}`);
+      }
+    }
+    return lines.join('\n');
+  }
+
+  TA.stats = {
+    activityByDay, streak, activeDays, week, latestScore, examCountdown, focus, vocabGrowth, todayProgress, fourStrands, journey,
+    fourSkills, roiCoach, weeklyDigest, formatWeeklyDigestText,
+  };
 })(window.TA);

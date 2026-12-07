@@ -278,6 +278,8 @@
             ${field('Ngày thi dự kiến', html`<input class="input" type="date" name="examDate" value="${st.examDate}">`)}
             ${field('Điểm mục tiêu', html`<input class="input" type="number" name="targetScore" min="10" max="990" step="5" value="${st.targetScore}" required>`, { hint: '10–990, bước 5', required: true })}
             ${field('Điểm đầu vào', html`<input class="input" type="number" name="baselineScore" min="10" max="990" step="5" value="${st.baselineScore ?? ''}">`, { hint: 'Từ bài kiểm tra đầu khoá' })}
+            ${field('Mục tiêu Speaking', html`<input class="input" type="number" name="targetSpeaking" min="0" max="200" step="10" value="${st.targetSpeaking ?? 140}">`, { hint: '0–200, bước 10' })}
+            ${field('Mục tiêu Writing', html`<input class="input" type="number" name="targetWriting" min="0" max="200" step="10" value="${st.targetWriting ?? 140}">`, { hint: '0–200, bước 10' })}
             <div class="full"><button class="btn btn--primary" type="submit">Lưu</button></div>
           </form>
         </section>
@@ -452,7 +454,15 @@
         });
       };
       // onboarded: đã tự đặt mục tiêu → trang chủ thôi hiện lời chào
-      saveForm('profile', (s, v) => Object.assign(s.settings, { name: v.name, examDate: v.examDate, targetScore: v.targetScore, baselineScore: v.baselineScore, onboarded: true }));
+      saveForm('profile', (s, v) => Object.assign(s.settings, {
+        name: v.name,
+        examDate: v.examDate,
+        targetScore: v.targetScore,
+        baselineScore: v.baselineScore,
+        targetSpeaking: v.targetSpeaking ?? 140,
+        targetWriting: v.targetWriting ?? 140,
+        onboarded: true,
+      }));
       saveForm('weekly', (s, v) => Object.assign(s.settings.weeklyGoals, {
         reviews: v.reviews ?? 0, newWords: v.newWords ?? 0, exercises: v.exercises ?? 0,
       }));

@@ -116,6 +116,116 @@
     },
   });
 
+  // ---------- ROI Coach & 4 kỹ năng ----------
+  function swSummaryEnabled() {
+    return !!(TA.sw && typeof TA.sw.fetchSummary === 'function' && (TA.sw.enabled || (TA.sw.api && TA.sw.api.enabled)));
+  }
+
+  function renderRoiSlot(items) {
+    if (!items || !items.length) {
+      return html`<p class="small muted">Chưa có gợi ý ưu tiên mới — hãy giữ nhịp ôn thẻ hoặc làm một bài luyện ngắn.</p>`;
+    }
+    return html`<div class="roi-list">${items.slice(0, 2).map((it, idx) => {
+      const tone = it.tone ? ` roi-item--${it.tone}` : '';
+      const mins = it.minutes != null && Number(it.minutes) > 0 ? `~${Math.round(Number(it.minutes))} phút` : '';
+      const btnCls = idx === 0 || it.tone === 'accent' ? 'btn btn--sm btn--primary' : 'btn btn--sm';
+      return html`<div class="roi-item${tone}">
+        <span class="roi-item__icon">${TA.icon(it.icon || 'bolt')}</span>
+        <div class="roi-item__body">
+          <div class="roi-item__title">${it.title}</div>
+          ${it.reason ? html`<div class="roi-item__reason">${it.reason}</div>` : ''}
+          ${mins ? html`<div class="roi-item__meta"><span class="chip chip--outline">${TA.icon('clock')}${mins}</span></div>` : ''}
+        </div>
+        <a class="${btnCls} roi-item__cta" href="${U.safeUrl(it.href || '#/')}">${it.cta || 'Bắt đầu'}</a>
+      </div>`;
+    })}</div>`;
+  }
+
+  function skillValueText(sk) {
+    const suffix = `/${sk.scaleMax}`;
+    let raw = '';
+    if (sk.rangeText) raw = String(sk.rangeText);
+    else if (sk.score != null && Number.isFinite(Number(sk.score))) raw = String(sk.score);
+    if (!raw) return '—';
+    return raw.endsWith(suffix) ? raw.slice(0, -suffix.length) : raw;
+  }
+
+  function skillDetailText(sk, swOnline) {
+    if (!sk.available && !swOnline && (sk.id === 'speaking' || sk.id === 'writing' || sk.scaleMax === 200)) {
+      return sk.detail && sk.detail.includes('Nhip.cmd') ? sk.detail : 'Mở bằng Nhip.cmd';
+    }
+    return sk.detail || '';
+  }
+
+  function renderCompactSkillsSlot(data, swOnline) {
+    const skills = data && Array.isArray(data.skills) ? data.skills : [];
+    if (!skills.length) {
+      return html`<p class="small muted">Chưa có dữ liệu 4 kỹ năng.</p>`;
+    }
+    return html`<div class="skills-compact">${skills.map((sk) => {
+      const val = skillValueText(sk);
+      const pct = U.clamp(Number(sk.pct) || 0, 0, 100);
+      const detail = skillDetailText(sk, swOnline);
+      return html`<div class="skill-row${sk.available === false ? ' is-unavailable' : ''}">
+        <div class="skill-row__head">
+          <a class="skill-row__label" href="${U.safeUrl(sk.href || '#/progress')}">${sk.label}</a>
+          <span class="skill-row__score num">${val}<small> / ${sk.scaleMax}</small>${sk.target != null ? html` <small>· MT ${sk.target}</small>` : ''}</span>
+        </div>
+        ${V.meter(pct, 100, { thin: true, label: `${sk.label}: ${val} trên ${sk.scaleMax}` })}
+        ${detail ? html`<div class="skill-row__detail truncate">${detail}</div>` : ''}
+      </div>`;
+    })}</div>`;
+  }
+
+  TA.registry.widget({
+    id: 'roi-coach', order: 15, span: 12,
+    render({ state, today }) {
+      const swOnline = swSummaryEnabled();
+      const roiItems = TA.stats && typeof TA.stats.roiCoach === 'function'
+        ? TA.stats.roiCoach(state, { swSummary: null, today, limit: 2 })
+        : [];
+      const skillsData = TA.stats && typeof TA.stats.fourSkills === 'function'
+        ? TA.stats.fourSkills(state, { swSummary: null, today })
+        : null;
+      return html`<section class="card" aria-labelledby="roi-title">
+        <div class="roi-grid">
+          <div class="roi-col">
+            <div class="roi-col__head">
+              <h2 class="roi-col__title" id="roi-title">Gợi ý ROI cao nhất hôm nay</h2>
+              <span class="card__hint">Ưu tiên điểm tăng / phút</span>
+            </div>
+            <div data-roi-slot>${renderRoiSlot(roiItems)}</div>
+          </div>
+          <div class="roi-col">
+            <div class="roi-col__head">
+              <h2 class="roi-col__title">4 kỹ năng TOEIC</h2>
+              <span class="card__hint">L · R · S · W</span>
+            </div>
+            <div data-skills-slot>${renderCompactSkillsSlot(skillsData, swOnline)}</div>
+            <div class="roi-links">
+              <a class="link-btn" href="#/progress">Xem tiến độ 4 kỹ năng ${TA.icon('arrow-right')}</a>
+              <a class="link-btn" href="#/progress#weekly-digest">Tổng kết tuần ${TA.icon('arrow-right')}</a>
+            </div>
+          </div>
+        </div>
+      </section>`;
+    },
+    mount(el, { state, today }) {
+      if (!swSummaryEnabled()) return;
+      TA.sw.fetchSummary({ days: 7, today }).then((swSummary) => {
+        if (!el.isConnected) return;
+        const roiSlot = el.querySelector('[data-roi-slot]');
+        const skillsSlot = el.querySelector('[data-skills-slot]');
+        if (roiSlot && TA.stats && typeof TA.stats.roiCoach === 'function') {
+          roiSlot.innerHTML = String(renderRoiSlot(TA.stats.roiCoach(state, { swSummary, today, limit: 2 })));
+        }
+        if (skillsSlot && TA.stats && typeof TA.stats.fourSkills === 'function') {
+          skillsSlot.innerHTML = String(renderCompactSkillsSlot(TA.stats.fourSkills(state, { swSummary, today }), true));
+        }
+      }).catch(() => { /* giữ nguyên dữ liệu cục bộ nếu Nói & Viết chưa sẵn sàng */ });
+    },
+  });
+
   // ---------- Mục tiêu tuần ----------
   TA.registry.widget({
     id: 'week', order: 20, span: 5,

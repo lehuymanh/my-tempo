@@ -54,6 +54,8 @@
     return {
       name: '',
       targetScore: 750,
+      targetSpeaking: 140,
+      targetWriting: 140,
       baselineScore: null,
       examDate: '',
       classDays: [],        // getDay(): 1 = Thứ Hai … 0 = Chủ Nhật
@@ -147,6 +149,14 @@
       minMinutes: HABIT_MINUTES.includes(Number(hb.minMinutes)) ? Number(hb.minMinutes) : d.habit.minMinutes,
       reason: strCap(hb.reason, 200),
     };
+    const cleanSWTarget = (v, dflt) => {
+      if (v === null || v === undefined || v === '' || typeof v === 'boolean') return dflt;
+      const n = Number(v);
+      if (!Number.isFinite(n)) return dflt;
+      return Math.round(Math.min(200, Math.max(0, n)) / 10) * 10;
+    };
+    st.targetSpeaking = cleanSWTarget(st.targetSpeaking, d.targetSpeaking);
+    st.targetWriting = cleanSWTarget(st.targetWriting, d.targetWriting);
     return st;
   }
 

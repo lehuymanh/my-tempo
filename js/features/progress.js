@@ -9,6 +9,159 @@
   const U = TA.util;
   const V = TA.views;
 
+  function swSummaryEnabled() {
+    return !!(TA.sw && typeof TA.sw.fetchSummary === 'function' && (TA.sw.enabled || (TA.sw.api && TA.sw.api.enabled)));
+  }
+
+  function skillValueText(sk) {
+    const suffix = `/${sk.scaleMax}`;
+    let raw = '';
+    if (sk.rangeText) raw = String(sk.rangeText);
+    else if (sk.score != null && Number.isFinite(Number(sk.score))) raw = U.fmtNum(Number(sk.score));
+    if (!raw) return '—';
+    return raw.endsWith(suffix) ? raw.slice(0, -suffix.length) : raw;
+  }
+
+  function skillDetailText(sk, swOnline) {
+    if (!sk.available && !swOnline && (sk.id === 'speaking' || sk.id === 'writing' || sk.scaleMax === 200)) {
+      return sk.detail && sk.detail.includes('Nhip.cmd') ? sk.detail : 'Mở bằng Nhip.cmd';
+    }
+    return sk.detail || (sk.available ? 'Chưa có bài chấm' : 'Mở bằng Nhip.cmd');
+  }
+
+  function renderFourSkillsGrid(data, swOnline) {
+    const skills = data && Array.isArray(data.skills) ? data.skills : [];
+    if (!skills.length) {
+      return html`<p class="small muted">Chưa có dữ liệu 4 kỹ năng.</p>`;
+    }
+    return html`<div class="skills-grid">${skills.map((sk) => {
+      const val = skillValueText(sk);
+      const pct = U.clamp(Number(sk.pct) || 0, 0, 100);
+      const detail = skillDetailText(sk, swOnline);
+      const unavail = sk.available === false;
+      const href = U.safeUrl(sk.href || '#/progress');
+      return html`<div class="skill-tile${unavail ? ' is-unavailable' : ''}">
+        <div class="skill-tile__head">
+          <span class="skill-tile__label">${sk.label}</span>
+          <a class="link-btn" href="${href}">${unavail && !swOnline ? 'Nói & Viết' : 'Mở'} ${TA.icon('arrow-right')}</a>
+        </div>
+        <div class="skill-tile__score num">${val}<small> / ${sk.scaleMax}</small></div>
+        ${sk.target != null ? html`<div class="skill-tile__target">Mục tiêu ${sk.target}</div>` : ''}
+        ${V.meter(pct, 100, { label: `${sk.label}: ${val} trên ${sk.scaleMax}` })}
+        <div class="skill-tile__detail">${detail}</div>
+      </div>`;
+    })}</div>`;
+  }
+
+  function formatPartLine(p) {
+    if (!p) return 'Chưa đủ dữ liệu';
+    const id = p.part && typeof p.part === 'object' ? p.part.id : (p.part ?? p.id);
+    const name = p.part && typeof p.part === 'object' ? p.part.name : p.name;
+    const pct = p.pct != null ? U.fmtPct(p.pct) : '–';
+    const frac = p.total ? ` (${p.correct}/${p.total})` : '';
+    return `Part ${id}${name ? ` · ${name}` : ''} — ${pct}${frac}`;
+  }
+
+  function formatErrorType(it) {
+    if (Array.isArray(it)) {
+      const def = TA.toeic && TA.toeic.errorType ? TA.toeic.errorType(it[0]) : null;
+      return { label: (def && def.label) || String(it[0] || ''), count: Number(it[1]) || 0 };
+    }
+    const code = it.type || it.id || '';
+    const def = TA.toeic && TA.toeic.errorType ? TA.toeic.errorType(code) : null;
+    return { label: it.label || (def && def.label) || String(code), count: Number(it.count ?? it.n) || 0 };
+  }
+
+  function renderWeeklyDigestBody(d) {
+    if (!d) return html`<p class="small muted">Chưa có dữ liệu tổng kết tuần.</p>`;
+    const m = d.mistakes || {};
+    const topErrors = Array.isArray(m.topErrorTypes) ? m.topErrorTypes.map(formatErrorType).filter((x) => x.label) : [];
+    const swTotal7d = d.sw ? ((d.sw.speakingCount || 0) + (d.sw.writingCount || 0) || (d.sw.recent7dCount || 0)) : 0;
+    const swGraded7d = d.sw ? (d.sw.gradedCount ?? d.sw.graded7d ?? 0) : 0;
+    const hasSw = !!(d.sw && (d.sw.available || swTotal7d > 0 || swGraded7d > 0));
+    const roiList = Array.isArray(d.roiNext) ? d.roiNext : (d.roiNext ? [d.roiNext] : []);
+    const retDelta = d.vocabRetentionPct != null
+      ? `nhớ ${U.fmtPct(d.vocabRetentionPct)}${d.newWords ? ` · +${U.fmtNum(d.newWords)} từ mới` : ''}`
+      : (d.newWords ? `+${U.fmtNum(d.newWords)} từ mới` : 'chưa có lượt ôn');
+
+    return html`
+      <div class="stat-row">
+        <div class="stat">
+          <span class="stat__label">Ngày có học</span>
+          <span class="stat__value num">${d.activeDays ?? 0}<small>/7</small></span>
+          ${d.sessionsDone ? html`<span class="stat__delta">${U.fmtNum(d.sessionsDone)} buổi học xong</span>` : ''}
+        </div>
+        <div class="stat">
+          <span class="stat__label">Thời gian học</span>
+          <span class="stat__value num">~${U.fmtNum(d.totalMinutes ?? 0)}<small> phút</small></span>
+          ${d.journalEntries ? html`<span class="stat__delta">${U.fmtNum(d.journalEntries)} nhật ký viết</span>` : ''}
+        </div>
+        <div class="stat">
+          <span class="stat__label">Lượt ôn thẻ</span>
+          <span class="stat__value num">${U.fmtNum(d.vocabReviews ?? 0)}</span>
+          <span class="stat__delta">${retDelta}</span>
+        </div>
+        <div class="stat">
+          <span class="stat__label">Bài tập &amp; chép chính tả</span>
+          <span class="stat__value num">${U.fmtNum(d.exercisesDone ?? 0)}<small> bài</small></span>
+          <span class="stat__delta">${U.fmtNum(d.dictationSegments ?? 0)} đoạn chép chính tả</span>
+        </div>
+        ${hasSw ? html`<div class="stat">
+          <span class="stat__label">Nói &amp; Viết (7 ngày)</span>
+          <span class="stat__value num">${U.fmtNum(swTotal7d)}<small> bài</small></span>
+          <span class="stat__delta">${U.fmtNum(swGraded7d)} bài đã chấm</span>
+        </div>` : ''}
+      </div>
+
+      <div class="digest-highlights">
+        <div class="digest-box">
+          <div class="digest-box__title">Điểm mạnh, cần cải thiện &amp; lỗi sai${d.partWindowDays ? html` <span class="xs muted">(${d.partWindowDays} ngày)</span>` : ''}</div>
+          <div class="digest-kv"><span class="muted">Part mạnh nhất</span><span>${formatPartLine(d.strongestPart)}</span></div>
+          <div class="digest-kv"><span class="muted">Part cần cải thiện</span><span>${formatPartLine(d.weakestPart)}</span></div>
+          <div class="digest-kv">
+            <span class="muted">Lỗi sai</span>
+            <span>${U.fmtNum(m.openTotal ?? 0)} chưa vững${m.confidentOpen ? ` (${U.fmtNum(m.confidentOpen)} chắc mà sai)` : ''} · ${U.fmtNum(m.mastered7d ?? 0)} chốt vững 7 ngày</span>
+          </div>
+          ${topErrors.length ? html`<div class="row-wrap">${topErrors.slice(0, 4).map((e) => html`<span class="chip chip--warn">${e.label}: ${e.count}</span>`)}</div>` : ''}
+        </div>
+        <div class="digest-box">
+          <div class="digest-box__title">Việc ROI cao nhất tiếp theo</div>
+          ${roiList.length ? html`<div class="digest-roi">${roiList.slice(0, 2).map((roi, idx) => html`
+            <div class="digest-roi__item">
+              <div class="roi-item__title">${roi.title}</div>
+              ${roi.reason ? html`<p class="small muted">${roi.reason}</p>` : ''}
+              <div class="digest-roi__foot">
+                ${roi.minutes ? html`<span class="chip chip--outline">${TA.icon('clock')}~${Math.round(Number(roi.minutes))} phút</span>` : html`<span></span>`}
+                <a class="btn btn--sm${idx === 0 ? ' btn--primary' : ''}" href="${U.safeUrl(roi.href || '#/')}">${roi.cta || 'Bắt đầu'}</a>
+              </div>
+            </div>`)}</div>`
+          : html`<p class="small muted">Bạn đang theo sát kế hoạch — tiếp tục ôn thẻ đến hạn hoặc mở một bài luyện ngắn.</p>`}
+        </div>
+      </div>`;
+  }
+
+  async function copyText(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch { /* thử fallback execCommand */ }
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
   TA.registry.page({
     id: 'progress', path: '/progress', title: 'Tiến độ',
     nav: { label: 'Tiến độ', icon: 'chart', order: 70 },
@@ -20,6 +173,16 @@
       const latest = TA.stats.latestScore(state);
       const ret = TA.srs.retention(state);
       const gain = latest && st.baselineScore ? latest.value - st.baselineScore : null;
+      const swOnline = swSummaryEnabled();
+      const skillsData = TA.stats && typeof TA.stats.fourSkills === 'function'
+        ? TA.stats.fourSkills(state, { swSummary: null, today })
+        : null;
+      const digest = TA.stats && typeof TA.stats.weeklyDigest === 'function'
+        ? TA.stats.weeklyDigest(state, { swSummary: null, today })
+        : null;
+      const digestRange = digest && digest.start && digest.end
+        ? `${U.fmtDate(digest.start, 'short')} – ${U.fmtDate(digest.end, 'short')}`
+        : '7 ngày gần nhất';
 
       return html`
         <header class="page-head">
@@ -39,6 +202,25 @@
         </section>
 
         <div class="grid-12">
+          <section class="span-12 card" aria-labelledby="g7-title">
+            <div class="card__head">
+              <h2 class="card__title" id="g7-title">Tiến độ 4 kỹ năng TOEIC</h2>
+              <span class="card__hint">${skillsData && skillsData.hasLR ? `L + R: ${skillsData.lrTotal}/990` : 'L · R (/495) · S · W (/200)'}</span>
+            </div>
+            <div data-progress-skills>${renderFourSkillsGrid(skillsData, swOnline)}</div>
+          </section>
+
+          <section class="span-12 card" id="weekly-digest" aria-labelledby="wd-title">
+            <div class="card__head">
+              <div>
+                <h2 class="card__title" id="wd-title">Tổng kết 7 ngày gần nhất</h2>
+                <span class="card__hint">${digestRange}</span>
+              </div>
+              <button type="button" class="btn btn--sm" data-action="copy-digest">${TA.icon('copy')}Sao chép tóm tắt tuần</button>
+            </div>
+            <div data-weekly-digest>${renderWeeklyDigestBody(digest)}</div>
+          </section>
+
           <section class="span-7 card">
             <div class="card__head"><h2 class="card__title">Tổng điểm thi thử</h2><span class="card__hint">thang 10–990</span></div>
             ${mocks.length ? html`<div data-chart="total"></div>` : V.empty({ icon: 'chart', title: 'Chưa có đề thi thử', text: 'Ghi điểm Listening và Reading của mỗi đề thi thử để thấy đường tiến bộ.', actions: html`<button class="btn btn--sm btn--primary" data-action="new-mock">${TA.icon('plus')}Ghi đề thi thử</button>` })}
@@ -115,6 +297,39 @@
       }
       if (el('heat')) ctx.cleanup(TA.viz.heatmap(el('heat'), { counts: TA.stats.activityByDay(state), weeks: 26, end: today, unit: 'hoạt động' }));
       TA.viz.bindTips(root);
+
+      let currentDigest = TA.stats && typeof TA.stats.weeklyDigest === 'function'
+        ? TA.stats.weeklyDigest(state, { swSummary: null, today })
+        : null;
+
+      if (swSummaryEnabled()) {
+        TA.sw.fetchSummary({ days: 7, today }).then((swSummary) => {
+          if (!root.isConnected) return;
+          const skillsEl = root.querySelector('[data-progress-skills]');
+          if (skillsEl && TA.stats && typeof TA.stats.fourSkills === 'function') {
+            skillsEl.innerHTML = String(renderFourSkillsGrid(TA.stats.fourSkills(state, { swSummary, today }), true));
+          }
+          const digestEl = root.querySelector('[data-weekly-digest]');
+          if (digestEl && TA.stats && typeof TA.stats.weeklyDigest === 'function') {
+            currentDigest = TA.stats.weeklyDigest(state, { swSummary, today });
+            digestEl.innerHTML = String(renderWeeklyDigestBody(currentDigest));
+          }
+        }).catch(() => { /* giữ nguyên dữ liệu cục bộ nếu bộ máy Nói & Viết chưa sẵn sàng */ });
+      }
+
+      ctx.on('click', '[data-action="copy-digest"]', async () => {
+        if (!currentDigest) {
+          TA.ui.toast('Chưa có dữ liệu tổng kết tuần để sao chép', { type: 'info' });
+          return;
+        }
+        const text = TA.stats && typeof TA.stats.formatWeeklyDigestText === 'function'
+          ? TA.stats.formatWeeklyDigestText(currentDigest)
+          : `Tổng kết 7 ngày gần nhất (${currentDigest.start} – ${currentDigest.end}): ${currentDigest.activeDays}/7 ngày, ~${currentDigest.totalMinutes} phút.`;
+        const ok = await copyText(text);
+        if (ok) TA.ui.toast('Đã sao chép tóm tắt tuần — bạn có thể dán hỏi trợ lý AI', { type: 'ok' });
+        else TA.ui.toast('Không sao chép được tự động', { type: 'error' });
+      });
+
       ctx.on('click', '[data-action="new-mock"]', () => TA.forms.exercise({ preset: { kind: 'mock', scope: 'full', title: 'Đề thi thử' } }));
       // Nút tên đề trong hàng cho phép mở bằng bàn phím; cú click của nút nổi lên tới hàng này
       ctx.on('click', 'tr[data-action="edit"]', (e, tr) => {

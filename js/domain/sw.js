@@ -430,7 +430,9 @@
   /** Chuẩn hoá một bản ghi bài làm Speaking hoặc Writing về cấu trúc thống nhất cho màn Lịch sử. */
   function normalizeAttempt(raw, kind) {
     const r = raw && typeof raw === 'object' ? raw : {};
-    const k = kind === 'writing' || r.mode === 'writing' || r.kind === 'writing' ? 'writing' : 'speaking';
+    const k = (kind === 'writing' || r.mode === 'writing' || r.kind === 'writing' || r.exam_type === 'writing' || ('answered_count' in r && !('recorded_count' in r)))
+      ? 'writing'
+      : 'speaking';
     const isWriting = k === 'writing';
     const total = Number(r.item_count) || (isWriting ? 8 : 11);
     const doneCount = isWriting ? (Number(r.answered_count) || 0) : (Number(r.recorded_count) || 0);
@@ -484,6 +486,224 @@
     ].join('\n');
   }
 
+  function swTodayISO() {
+    if (TA.util && typeof TA.util.todayISO === 'function') return TA.util.todayISO();
+    const d = new Date();
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  }
+
+  function swAddDays(iso, n) {
+    if (TA.util && typeof TA.util.addDays === 'function') return TA.util.addDays(iso, n);
+    if (!isValidISODate(iso)) return '';
+    const [y, m, d] = iso.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + n));
+    return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
+  }
+
+  function swDiffDays(a, b) {
+    if (TA.util && typeof TA.util.diffDays === 'function') return TA.util.diffDays(a, b);
+    if (!isValidISODate(a) || !isValidISODate(b)) return null;
+    const [ya, ma, da] = a.split('-').map(Number);
+    const [yb, mb, db] = b.split('-').map(Number);
+    return Math.round((Date.UTC(yb, mb - 1, db) - Date.UTC(ya, ma - 1, da)) / 86400000);
+  }
+
+  function extractScoreInfo(attempt) {
+    if (!attempt || typeof attempt !== 'object') return null;
+    const kind = attempt.kind === 'writing' ? 'writing' : 'speaking';
+    const sObj = (attempt.summary && attempt.summary.score && typeof attempt.summary.score === 'object')
+      ? attempt.summary.score
+      : (attempt.summary && typeof attempt.summary === 'object' ? attempt.summary : attempt);
+
+    let range = sObj.scaled_range ?? sObj.range ?? attempt.scaled_range ?? attempt.range ?? null;
+    if (!Array.isArray(range) || range.length < 2) {
+      const lo = sObj.scaled_low ?? attempt.scaled_low;
+      const hi = sObj.scaled_high ?? attempt.scaled_high;
+      if (typeof lo === 'number' && Number.isFinite(lo) && typeof hi === 'number' && Number.isFinite(hi)) {
+        range = [lo, hi];
+      } else {
+        range = null;
+      }
+    }
+
+    const rawTotal = sObj.raw_total ?? sObj.rawTotal ?? attempt.raw_total ?? attempt.rawTotal ?? null;
+    const rawMax = sObj.raw_max ?? sObj.rawMax ?? attempt.raw_max ?? attempt.rawMax ?? RAW_MAX[kind];
+    let est = null;
+    if (!range && typeof rawTotal === 'number' && Number.isFinite(rawTotal)) {
+      est = estimateScore(rawTotal, kind);
+      if (est) range = est.range;
+    }
+
+    const formatted = formatScoreRange(
+      {
+        scaled_range: range,
+        ets_levels: sObj.ets_levels ?? sObj.etsLevels ?? attempt.ets_levels ?? attempt.etsLevels ?? (est ? est.etsLevels : undefined),
+        raw_total: rawTotal,
+        raw_max: rawMax,
+      },
+      { kind }
+    );
+
+    let midpoint = null;
+    if (Array.isArray(range) && range.length >= 2 && Number.isFinite(Number(range[0])) && Number.isFinite(Number(range[1]))) {
+      range = [Number(range[0]), Number(range[1])];
+      midpoint = Math.round((range[0] + range[1]) / 2);
+    } else {
+      range = null;
+      if (est) midpoint = est.midpoint;
+    }
+
+    return {
+      midpoint,
+      range,
+      rangeText: formatted.range || (formatted.text !== '—' ? formatted.text : ''),
+      levels: formatted.levels || '',
+    };
+  }
+
+  /**
+   * Tổng hợp lịch sử bài làm Nói & Viết trong cửa sổ `days` ngày gần nhất (mặc định 7 ngày).
+   */
+  function summarizeAttempts(attempts, { days = 7, today = swTodayISO() } = {}) {
+    const winDays = Math.max(1, Number(days) || 7);
+    const refToday = isValidISODate(today) ? today : swTodayISO();
+    const start = swAddDays(refToday, -(winDays - 1));
+    const inWin = (d) => Boolean(d && start && d >= start && d <= refToday);
+
+    const list = (Array.isArray(attempts) ? attempts : [])
+      .filter((x) => x && typeof x === 'object')
+      .map((x) => (x.statusInfo && x.kind ? x : normalizeAttempt(x, x.kind)))
+      .sort(compareItemsDesc);
+
+    const summarizeKind = (kind) => {
+      const items = list.filter((a) => a.kind === kind);
+      const gradedItems = items.filter((a) => a.statusInfo.id === 'graded');
+      const pendingItems = items.filter((a) => a.statusInfo.id === 'pending_grade' || a.statusInfo.id === 'analyzing');
+      const recent7d = items.filter((a) => inWin(extractDay(a))).length;
+
+      const latestItem = gradedItems[0] || null;
+      let latest = null;
+      if (latestItem) {
+        const sc = extractScoreInfo(latestItem);
+        latest = {
+          id: latestItem.id,
+          examTitle: latestItem.examTitle,
+          date: extractDay(latestItem) || '',
+          midpoint: sc ? sc.midpoint : null,
+          range: sc ? sc.range : null,
+          rangeText: sc ? sc.rangeText : '',
+          levels: sc ? sc.levels : '',
+        };
+      }
+
+      const anyItem = items[0] || null;
+      const anyDate = anyItem ? extractDay(anyItem) : '';
+      const latestAny = anyItem
+        ? { id: anyItem.id, examTitle: anyItem.examTitle, date: anyDate || '', status: anyItem.statusInfo.id }
+        : null;
+      const daysSinceLast = latestAny && latestAny.date ? swDiffDays(latestAny.date, refToday) : null;
+
+      return {
+        total: items.length,
+        graded: gradedItems.length,
+        pending: pendingItems.length,
+        recent7d,
+        latest,
+        latestAny,
+        daysSinceLast,
+      };
+    };
+
+    const speaking = summarizeKind('speaking');
+    const writing = summarizeKind('writing');
+    const recentList = list.filter((a) => inWin(extractDay(a)));
+    const recentItems = recentList.slice(0, 5).map((a) => ({
+      id: a.id,
+      kind: a.kind,
+      examTitle: a.examTitle,
+      date: extractDay(a) || '',
+      status: a.statusInfo.id,
+      statusLabel: a.statusInfo.label,
+      score: a.statusInfo.id === 'graded' ? extractScoreInfo(a) : null,
+    }));
+
+    return {
+      available: true,
+      speaking,
+      writing,
+      totalAttempts: list.length,
+      graded7d: recentList.filter((a) => a.statusInfo.id === 'graded').length,
+      recent7dCount: recentList.length,
+      recentItems,
+    };
+  }
+
+  function unavailableSummary(reason) {
+    return {
+      available: false,
+      reason,
+      speaking: null,
+      writing: null,
+      totalAttempts: 0,
+      graded7d: 0,
+      recent7dCount: 0,
+      recentItems: [],
+    };
+  }
+
+  /**
+   * Tải và tổng hợp tóm tắt Nói & Viết từ bộ máy nền (không throw, 0 gọi mạng khi offline).
+   */
+  async function fetchSummary({ days = 7, today } = {}) {
+    const isEnabled = Boolean(
+      TA.sw &&
+      TA.sw.api &&
+      typeof TA.sw.api.get === 'function' &&
+      (TA.sw.enabled || TA.sw.api.enabled)
+    );
+    if (!isEnabled) return unavailableSummary('offline');
+
+    try {
+      // Kiểm /api/sw-status trước (HTTP 200) để không phát sinh 503 ở console khi bộ máy chưa chạy
+      if (typeof TA.sw.status === 'function') {
+        const st = await TA.sw.status();
+        if (!st || st.state !== 'ready') return unavailableSummary((st && st.state) || 'engine');
+      }
+      const [speakingRaw, writingRaw] = await Promise.all([
+        TA.sw.api.get('/sessions'),
+        TA.sw.api.get('/writing/sessions'),
+      ]);
+      const all = [
+        ...(Array.isArray(speakingRaw) ? speakingRaw : []).map((r) => normalizeAttempt(r, 'speaking')),
+        ...(Array.isArray(writingRaw) ? writingRaw : []).map((r) => normalizeAttempt(r, 'writing')),
+      ].sort(compareItemsDesc);
+
+      // Bổ sung summary cho bài đã chấm mới nhất của mỗi kỹ năng nếu endpoint danh sách chưa trả kèm
+      const latestSp = all.find((a) => a.kind === 'speaking' && a.statusInfo.id === 'graded' && !extractScoreInfo(a)?.range && extractScoreInfo(a)?.midpoint == null);
+      const latestWr = all.find((a) => a.kind === 'writing' && a.statusInfo.id === 'graded' && !extractScoreInfo(a)?.range && extractScoreInfo(a)?.midpoint == null);
+      const detailJobs = [];
+      if (latestSp && latestSp.id) {
+        detailJobs.push(
+          TA.sw.api.get(`/sessions/${encodeURIComponent(latestSp.id)}/grades`)
+            .then((gr) => { if (gr && gr.summary) latestSp.summary = gr.summary; })
+            .catch(() => null)
+        );
+      }
+      if (latestWr && latestWr.id) {
+        detailJobs.push(
+          TA.sw.api.get(`/writing/sessions/${encodeURIComponent(latestWr.id)}`)
+            .then((det) => { if (det && det.summary) latestWr.summary = det.summary; })
+            .catch(() => null)
+        );
+      }
+      if (detailJobs.length) await Promise.all(detailJobs);
+
+      return summarizeAttempts(all, { days, today });
+    } catch {
+      return unavailableSummary('engine');
+    }
+  }
+
   TA.sw = Object.assign(TA.sw || {}, {
     ETS_LEVELS,
     RAW_MAX,
@@ -513,6 +733,8 @@
     formatDateTime,
     highlightQuotes,
     normalizeAttempt,
+    summarizeAttempts,
+    fetchSummary,
     speakingGradePrompt,
     writingGradePrompt,
     checkMcpPrompt,

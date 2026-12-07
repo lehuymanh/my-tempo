@@ -1,8 +1,8 @@
 # Kế hoạch Nhịp v5: Hoàn thiện thực tế cho người tự học TOEIC
 
-- **Ngày lập:** 2026-12-06 (cập nhật tiến độ & kế hoạch P2: 2026-12-07)
-- **Mốc nền hiện tại:** nhánh `main` tại `7fca895` (đã hoàn tất & merge Chặng **P1a** PR #15 `c7b14d2` và Chặng **P1b** PR #16 `7fca895`, sau bản beta `v2.0.0-beta.1` tại `3fb705e`)
-- **Chuẩn UI thống nhất:** bộ skill `emil` (`https://github.com/emilkowalski/skills`, commit `f2a50de0df80`), áp dụng tập con Web/CSS/UX và ưu tiên tuyệt đối `AGENTS.md` + `docs/agent/sua-ma.md`
+- **Ngày lập:** 2026-12-06 (cập nhật tiến độ P2 & P3 + chuẩn Playwright 1-shot: 2026-12-07)
+- **Mốc nền hiện tại:** nhánh `main` tại `209954a` (đã hoàn tất & merge **P1a** PR #15, **P1b** PR #16, chuẩn UI Emil PR #17 và **P2** PR #18; đang hoàn thiện **P3**)
+- **Chuẩn UI & kiểm chứng trình duyệt:** bộ skill `emil` (`https://github.com/emilkowalski/skills`, commit `f2a50de0df80`, tập con Web/CSS/UX, ưu tiên `AGENTS.md` + `docs/agent/sua-ma.md`); kiểm chứng giao diện mặc định bằng **Playwright 1-shot (`engine/.venv`, `tools/ui-smoke.py`)** — tiết kiệm ~6–30× token và khớp CI hơn `agent-browser`
 - **Tài liệu liên quan:** `AGENTS.md`, `docs/ke-hoach-v4-gop-noi-viet.md`, `docs/agent/noi-viet.md`, `docs/agent/sua-ma.md`, `docs/PROMPT-PHIEN-TIEP-THEO.md`
 
 ---
@@ -59,7 +59,7 @@ Từ đối chiếu trên và thói quen học thực tế của người tự h
   - Nút "Luyện lại câu chưa tốt" / "Luyện lại câu này" giữ nguyên ngữ cảnh đề trên màn xem lại.
 - **Kết quả kiểm chứng:** `sw-p1b.test.mjs` `5/5`, `test_self_check.py` + `test_migrations.py` `13/13`, `npm run check -- --engine` `785/799` JS + `426` Python đạt (`0` trượt), duyệt Chromium thật, CI `windows-latest` xanh, đã merge về `main`.
 
-### Chặng P2 — Nâng cấp vòng lặp tự học hằng ngày (Listening · Reading · Từ vựng) — ✅ Hoàn thành (nhánh `feat/p2-daily-learning-loop`)
+### Chặng P2 — Nâng cấp vòng lặp tự học hằng ngày (Listening · Reading · Từ vựng) — ✅ Hoàn thành (PR #18, `209954a`)
 
 Đã hoàn thiện đủ 4 hạng mục tháo ma sát vòng tự học Listening · Reading · Từ vựng mà **không đổi `SCHEMA` (`version: 4`)**, **không phá `content-sync`**, **không phá parity `parseVocabLines` giữa app & CLI**, chạy trọn vẹn ở cả `Nhip.cmd` (SQLite) lẫn nhấp đúp `index.html` (`file://`), và đạt chuẩn hoàn thiện giao diện `emilkowalski/skills` (tập con Web/CSS/UX):
 
@@ -108,16 +108,16 @@ Từ đối chiếu trên và thói quen học thực tế của người tự h
   - Đạt chuẩn UI `emilkowalski/skills` + `docs/agent/sua-ma.md`: 0 màu cứng ngoài `css/tokens.css`, chuyển động `ease-out` ≤ 300 ms chỉ dùng `transform`/`opacity` (ngoài phòng thi), không layout shift, kiểm dữ liệu xấu nhất (`break-ui`), `375×812` không cuộn ngang.
   - `npm run check < /dev/null` đạt 0 lỗi, duyệt Chromium thật ở sáng/tối (`1366×768`, `1920×1080`, `375×812`), CI `Kiểm tra` (`windows-latest`) xanh trước khi merge `main`.
 
-### Chặng P3 — Huấn luyện 4 kỹ năng thống nhất (`G7` + ROI Coach + Passive→Active)
+### Chặng P3 — Huấn luyện 4 kỹ năng thống nhất (`G7` + ROI Coach + Passive→Active) — ✅ Hoàn thành (nhánh `feat/p3-unified-coach-digest`)
 
 1. **Gộp tiến độ 4 kỹ năng (`G7`) & ROI Coach:**
-   - Tổng hợp dữ liệu Listening, Reading, Speaking, Writing lên trang Tiến độ & Trang chủ dưới một thước đo rõ ràng.
-   - Gợi ý 1–2 hành động có ROI tăng điểm cao nhất cho hôm nay (dựa trên Part hay sai gần đây, độ trễ ôn, số thẻ FSRS đến hạn và lịch làm Nói & Viết).
+   - Tổng hợp dữ liệu Listening (`/495`), Reading (`/495`), Speaking (`/200`), Writing (`/200`) lên trang Tiến độ (`#/progress`) & Trang chủ (`#/`) cùng mục tiêu Speaking/Writing (`targetSpeaking`, `targetWriting` trong `#/settings`, không tăng `SCHEMA`) và `nhip_learner_insights` có S&W (`tools/lib/db.mjs` `swInsights` + `tools/mcp-server.mjs`).
+   - Gợi ý 1–2 hành động có ROI tăng điểm cao nhất cho hôm nay (`TA.stats.roiCoach`: lỗi sắp chốt 2/2 ngày / rất chắc mà sai, thẻ FSRS đến hạn, Part yếu nhất, bài quá hạn, chép chính tả đến hạn, luyện Nói & Viết khi bộ máy sẵn sàng).
 2. **Từ vựng Thụ động → Chủ động (Passive → Active):**
-   - Chọn 2–3 từ người học đang học hoặc có độ ổn định FSRS trung bình làm "từ mục tiêu" hiển thị nhẹ ở góc phòng luyện Speaking/Writing; đánh dấu khi xuất hiện trong bài làm.
+   - Chọn 2–3 từ người học đang học hoặc có độ ổn định FSRS trung bình (`TA.notes.activeTargets` + `TA.activeVocab`) hiển thị tĩnh nhẹ ở góc phòng luyện Speaking/Writing (ẩn/hiện & đổi từ được); tự đánh dấu khi xuất hiện trong bài viết và đối chiếu trên màn xem lại Speaking/Writing.
 3. **Tổng kết tuần cục bộ (Weekly Digest):**
-   - Bảng tóm tắt 7 ngày (số phút/buổi, Part mạnh/yếu, lỗi lặp lại nhiều nhất, bài Nói & Viết đã chấm) tính 100% cục bộ, có nút sao chép gọn để người học hỏi AI khi muốn.
-- **Tiêu chí hoàn thành:** `0` yêu cầu mạng nền, có unit test cho công thức ROI và tổng kết tuần, thời gian tải trang chính giữ mượt.
+   - Bảng tóm tắt 7 ngày (`TA.stats.weeklyDigest` + `formatWeeklyDigestText`: số ngày/phút học, ôn thẻ, Part mạnh/yếu, lỗi lặp lại nhiều nhất, bài Nói & Viết 7 ngày, việc ROI tiếp theo) tính 100% cục bộ trên `#/progress`, kèm nút **Sao chép tóm tắt tuần** gọn để dán hỏi AI khi muốn.
+- **Kết quả kiểm chứng:** `0` yêu cầu mạng nền, `p3-coach-digest.test.mjs` `14/14`, `tools/ui-smoke.py --file-mode` `42/42` PASS (`9,95 s`) + E2E & `break-ui` `375×812` sáng/tối `0` tràn ngang, `0` lỗi console/HTTP.
 
 ### Chặng P4 — Đánh mốc video trực quan, an toàn sao lưu & phát hành `v2.0.0` (`G9`)
 

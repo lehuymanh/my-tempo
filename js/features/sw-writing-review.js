@@ -55,6 +55,7 @@
         <section class="card card--roomy" data-sw-wr-rev-summary>
           <p class="small muted">Đang tải dữ liệu bài Writing…</p>
         </section>
+        <div data-sw-wr-rev-targets hidden></div>
 
         <section class="stack-sm" data-sw-wr-rev-items></section>
       </div>`;
@@ -302,6 +303,19 @@
             ctx,
             onDone: () => load(),
           });
+        }
+
+        const targetsBox = $('[data-sw-wr-rev-targets]');
+        if (targetsBox && TA.activeVocab) {
+          const targets = TA.activeVocab.loadForSession('writing', sessionId);
+          if (targets.length) {
+            const allAnswers = answers.map((a) => String((a && a.answer) || '')).filter(Boolean).join('\n');
+            targetsBox.innerHTML = String(TA.activeVocab.renderReviewSummary(targets, allAnswers));
+            targetsBox.hidden = !targetsBox.innerHTML;
+          } else {
+            targetsBox.innerHTML = '';
+            targetsBox.hidden = true;
+          }
         }
       }
 
