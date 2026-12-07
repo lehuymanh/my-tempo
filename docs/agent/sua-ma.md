@@ -34,6 +34,15 @@ Chữ ký đầy đủ ở đầu `js/core/registry.js` và `js/domain/srs.js`.
 - Tính năng nổi trên mọi trang ẩn khi Thi thật và khi in. Bôi đen tạo thẻ (`js/features/shared/selection-card.js`) đặt pill tránh đè `.mw-sel` (qua `TA.selCard.placePill`).
 - Chuyển động (`js/core/motion.js`, `TA.motion`): tôn trọng `prefers-reduced-motion` và cài đặt hiệu ứng; `ctx.animate` chỉ là `true` khi chuyển route thật (không animate lại khi đồng bộ nền hay lưu tại chỗ); màn thi giữ tĩnh hoàn toàn.
 
+### Chuẩn UI & chuyển động (`emilkowalski/skills`)
+
+- Bộ kỹ năng `emil` (`https://github.com/emilkowalski/skills`, đồng bộ trên cả Antigravity và Claude Code) là **chuẩn thiết kế & hoàn thiện UI duy nhất** cho Nhịp.
+- **Tập con Web/CSS/UX áp dụng:** `emil-design-eng`, `animate`, `choreograph`, `animation-performance`, `remove-animations`, `improve-animations`, `find-animation-opportunities`, `break-ui`, `fix-layout-shift`, `mobile-native`, `review-animations`, `learn-taste`, `animation-vocabulary`, `ask-emil`.
+- **Nguyên tắc chống xung đột (ưu tiên tuyệt đối):** `AGENTS.md` và `docs/agent/sua-ma.md` **luôn thắng** mọi ví dụ thư viện/framework mặc định trong `emil`.
+  - **Không dùng** `pick-ui-library`, `ask-sonner`, `animate-expo`, `write-swift`; không đưa React, Tailwind, Framer Motion, Base UI hay Vaul vào Nhịp. Mọi nguyên tắc của Emil được dịch sang CSS thuần + `css/tokens.css` + WAAPI / `TA.motion`.
+  - Chuyển động UI: `ease-out` cho phần tử xuất hiện, thời lượng ≤ 300 ms, chỉ animate thuộc tính composite (`transform`, `opacity`), tắt chuyển động trên thao tác lặp tần suất cao/phím tắt và giữ màn Thi thật tĩnh hoàn toàn (Q4).
+  - Cảm giác chạm & ổn định bố cục: phản hồi nhấn nhẹ (`scale(0.97)`), bọc `:hover` bằng `@media (hover: hover)` khi có thay đổi thị giác, tránh layout shift khi dữ liệu/ảnh nạp (`fix-layout-shift`), kiểm dữ liệu xấu nhất (tên dài, nhãn dài, số lớn, danh sách rỗng theo `break-ui`).
+
 ## Dữ liệu
 
 - Sửa state qua `TA.store.update(fn)`. Ô gõ tự lưu dùng `{ quiet: true }` để trang không vẽ lại. Bảo vệ biểu mẫu đang soạn dở khỏi rời trang hoặc đồng bộ nền bằng `ctx.guard(...)` (mẫu: `js/features/notes.js`).
