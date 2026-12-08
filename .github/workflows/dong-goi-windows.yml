@@ -1,5 +1,7 @@
-# Đóng gói Nhịp cho Windows tự động (tools/package.mjs).
-# - Gắn tag phiên bản (vd. git tag v1.1.0 && git push --tags): chạy kiểm tra, đóng gói, tạo bản phát hành kèm tệp zip.
+# Đóng gói Nhịp cho Windows (kèm Node.js) và macOS (tự tải Node.js khi cài) tự động (tools/package.mjs).
+# - Gắn tag phiên bản (vd. git tag v2.1.0 && git push origin v2.1.0): chạy kiểm tra, đóng gói, tạo bản phát hành kèm hai tệp zip.
+#   Tạo bản phát hành trên trang Releases (tag mới khi Publish) cũng được: workflow gắn hai gói vào bản đó.
+#   Tag có dấu "-" (vd. v2.1.0-rc.1) thành Pre-release.
 # - Chạy tay: tab Actions → "Đóng gói Windows" → Run workflow (chỉ tạo tệp tải về, không phát hành).
 # Gói chỉ chứa mã trong kho: bài học, tài liệu lớp, dữ liệu học không nằm trong git nên không bao giờ vào gói.
 name: Đóng gói Windows
@@ -58,4 +60,12 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
             FLAGS+=(--prerelease)
           fi
-          gh release create "$GITHUB_REF_NAME" dist/* "${FLAGS[@]}"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Bản phát hành đã có (tạo trên trang Releases, GitHub gắn tag): chỉ gắn gói vào, ghi chú trống thì điền
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            if [[ -z "$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)" ]]; then
+              gh release edit "$GITHUB_REF_NAME" --notes-file release-notes.md
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* "${FLAGS[@]}"
+          fi

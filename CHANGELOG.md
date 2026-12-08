@@ -2,7 +2,7 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
-## [Chưa phát hành]
+## [2.1.0] — 2026-12-08
 
 ### Cài, mở, gỡ đơn giản (Windows và macOS)
 - **Bấm biểu tượng là mở, không chạy mãi:** lối tắt và ứng dụng "Nhịp TOEIC" chạy `tools/launch.mjs`: Nhịp đang chạy thì chỉ mở trình duyệt; chưa chạy thì chạy máy chủ ẩn (không còn cửa sổ đen phải giữ) rồi mở trình duyệt. Máy chủ mở theo cách này (`--tu-tat`) tự tắt khoảng 2 phút sau khi đóng mọi trang Nhịp, và chờ nếu bộ máy Nói & Viết đang phân tích, chấm bài (`/api/health` của bộ máy có thêm `busy`). Cổng 5180 bận thì dùng cổng trống tiếp theo.
@@ -13,6 +13,8 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 ### Sửa lỗi
 - **Gói cài có thể mang trạng thái riêng của công cụ AI trên máy đóng gói:** `tools/package.mjs` lấy cả thư mục `.claude/`, nên `npm run package` trên máy cá nhân kéo theo tệp riêng (autoharness: khoá, hàng đợi, ý định; skill tự học). Nay chỉ lấy phần dùng chung có trong git (`.claude/settings.json`, skill `them-bai-hoc`). Bản phát hành dựng trên CI từ git nên không bị ảnh hưởng.
 - **Gỡ cài đặt sót bộ máy Nói & Viết trên macOS, Linux:** `tools/install.mjs --uninstall` bỏ qua liên kết tượng trưng của `engine/.venv` (`bin/python`, `lib64`), nên gỡ xong vẫn còn `engine/.venv` và thư mục cài, kể cả với `--xoa-du-lieu`. Nay gỡ cả liên kết (chỉ xoá liên kết, không đụng tệp nó trỏ tới). Windows không bị (venv Windows không dùng liên kết).
+- **Liên kết "Releases" trỏ sai kho:** `README.md` và `huong-dan.html` mở trang Releases của kho khác; nay trỏ `github.com/lehuymanh/TOEIC_GRADER/releases`, nơi có gói cài.
+- **Phát hành từ trang Releases:** tạo bản phát hành trên GitHub (tag mới khi Publish) thì workflow đóng gói gắn hai gói vào bản đó (`gh release upload --clobber`) thay vì báo lỗi vì bản đã có.
 
 ### Kiểm thử
 - **Kiểm thử cài đặt từ đầu đến cuối (`tools/install-e2e.mjs`):** đóng gói → giải nén bằng công cụ của hệ điều hành → cài (kèm chuyển dữ liệu TOEIC Grader cũ) → lối tắt → mở Nhịp → kiểm thử tính năng qua trình duyệt → tắt, mở lại → cài Nói & Viết → cài đè khi đang mở → cập nhật giữ dữ liệu → gỡ giữ dữ liệu → cài lại → gỡ sạch. Chế độ mặc định an toàn trên máy thật; `--ci` làm đúng như người dùng (Cai-dat-Nhip.cmd, lối tắt, Go-cai-dat-Nhip.cmd).

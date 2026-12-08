@@ -473,12 +473,16 @@ test('P4.3 migrateLegacyGraderData: chép một chiều không ghi đè, bỏ qu
   }
 });
 
-test('P4.3 v2.0.0: gỡ sạch web/static & toeic-coach-skill, nâng package.json và đưa CHANGELOG.md vào gói', () => {
+test('P4.3 phát hành: gỡ sạch web/static & toeic-coach-skill, phiên bản package.json có mục CHANGELOG.md và CHANGELOG vào gói', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '2.0.0');
+  // Từ 2.0.0 trở lên, dạng MAJOR.MINOR.PATCH (có thể kèm -rc.N); mỗi bản phát hành có mục riêng trong CHANGELOG.md
+  assert.match(pkg.version, /^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.]+)?$/);
+  assert.ok(Number(pkg.version.split('.')[0]) >= 2, `phiên bản ${pkg.version} phải từ 2.0.0 trở lên`);
 
   const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
   assert.equal(changelog, changelog.normalize('NFC'));
+  const esc = pkg.version.replace(/[.]/g, '\\.');
+  assert.match(changelog, new RegExp(`^## \\[${esc}\\] — \\d{4}-\\d{2}-\\d{2}$`, 'm'), `CHANGELOG.md thiếu mục "## [${pkg.version}] — <ngày>"`);
   assert.match(changelog, /^## \[2\.0\.0\]/m);
 
   assert.equal(fs.existsSync(path.join(ROOT, 'engine', 'src', 'toeic_grader', 'web', 'static')), false, 'web/static cũ phải bị gỡ');
