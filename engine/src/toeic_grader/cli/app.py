@@ -6,7 +6,6 @@ Phase 0 ships only the management commands; the web UI arrives in Phase 1.
 from __future__ import annotations
 
 import shutil
-import webbrowser
 from importlib import resources
 from pathlib import Path
 from typing import Annotated
@@ -114,7 +113,10 @@ def _install_sample_exams(exams_dir: Path) -> list[str]:
 def serve(
     config: ConfigOption = None,
     no_browser: Annotated[
-        bool, typer.Option("--no-browser", help="Không tự mở trình duyệt.")
+        bool,
+        typer.Option(
+            "--no-browser", help="Giữ để tương thích ngược (giao diện đã chuyển sang Nhịp)."
+        ),
     ] = False,
     engine: Annotated[
         bool,
@@ -132,9 +134,10 @@ def serve(
         ),
     ] = False,
 ) -> None:
-    """Chạy giao diện thi trên http://127.0.0.1 (chỉ máy này truy cập được)."""
+    """Chạy bộ máy JSON API cục bộ trên http://127.0.0.1 (giao diện nằm trong Nhịp)."""
     from toeic_grader import launcher
 
+    _ = no_browser  # giữ tham số --no-browser để tương thích ngược; không còn mở trình duyệt vào /
     cfg = _load(config)
     if engine:
         from toeic_grader.web.server import run_engine
@@ -149,10 +152,9 @@ def serve(
     host, port = cfg.server.host, cfg.server.port
     state = launcher.port_state(host, port)
     if state == "ours":
-        url = f"http://{host}:{port}/"
-        typer.echo(f"App đã đang chạy ở {url}, mở lại trình duyệt.")
-        if not no_browser:
-            webbrowser.open(url)
+        health_url = f"http://{host}:{port}/api/health"
+        typer.echo(f"Bộ máy JSON API cục bộ đã đang chạy ở {health_url}.")
+        typer.echo("Giao diện người dùng nằm trong Nhịp: mở Nhip.cmd → mục Nói & Viết (#/sw).")
         return
     if state == "other":
         try:
@@ -167,11 +169,10 @@ def serve(
     from toeic_grader.web.server import run
 
     init_data(cfg)
-    url = f"http://{host}:{port}/"
-    typer.echo(f"App đang chạy ở {url} (mở bằng Chrome hoặc Edge).")
-    typer.echo("Đóng cửa sổ này hoặc bấm Ctrl+C để tắt app.")
-    if not no_browser:
-        launcher.open_browser_when_ready(url, host, port)
+    health_url = f"http://{host}:{port}/api/health"
+    typer.echo(f"Bộ máy chỉ phục vụ JSON API cục bộ tại {health_url}.")
+    typer.echo("Giao diện người dùng nằm trong Nhịp: mở Nhip.cmd → mục Nói & Viết (#/sw).")
+    typer.echo("Đóng cửa sổ này hoặc bấm Ctrl+C để tắt bộ máy.")
     run(cfg, config)
 
 

@@ -1,0 +1,37 @@
+# Lịch sử phiên bản Nhịp TOEIC
+
+Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
+
+## [2.0.0] — 2026-12-08
+
+Bản phát hành hợp nhất đầy đủ 4 kỹ năng TOEIC (**Listening · Reading · Speaking · Writing**) cùng vòng tự học hằng ngày và bộ cài Windows hoàn chỉnh.
+
+### Gộp Nói & Viết (`#/sw`) và Tự học không cần AI
+- **Thư viện, luyện thi & chấm điểm Speaking/Writing (`#/sw`):** máy chủ cục bộ (`Nhip.cmd` / `tools/server.mjs`) chạy ngầm bộ máy Python (`engine/`) qua `/api/sw/*` với bảo mật `Host`, `Origin` và khoá `X-Engine-Key`. Hỗ trợ tải đề video, tải & sửa đề Writing 8 phần (`Q1–Q8`), phòng luyện Speaking (`Q1–Q11`, thu âm `AudioWorklet` 16 kHz WAV, phát video theo mốc) và Writing (đồng hồ theo part, đếm từ, lưu nháp an toàn), xem lịch sử lượt làm và điểm từng tiêu chí rubric ETS qua MCP `toeic-speaking`.
+- **Chế độ tự học Nói & Viết không cần chờ AI (`?self=1`):** kho khung trả lời, cụm từ ăn điểm, bài mẫu đối chiếu và bảng tự rà 8 rubric ETS lưu vào SQLite (`0008_self_check.sql`), kèm nút luyện lại ngay câu chưa tốt.
+- **Đánh mốc video trực quan (`#/sw/marker/:id`):** tự căn và chỉnh mốc thời gian cho từng câu hỏi của đề video Speaking ngay theo thanh phát video trong Nhịp.
+
+### Nâng cấp vòng tự học hằng ngày (Listening · Reading · Từ vựng)
+- **Mistake Drill (`#/mistakes`):** phiên ôn xoáy 5–10 câu sai theo bộ lọc, hỗ trợ cả câu trắc nghiệm và câu tự nhớ; tự động đánh dấu "Đã vững" khi trả lời đúng ở **2 ngày khác nhau** (`drillStreak >= 2`).
+- **10 Stage `4800 Visual TOEIC` offline & Nhập CSV/TSV/Anki (`#/vocab`):** 400 từ trọng tâm chia 10 Stage nạp hoàn toàn offline và tự làm giàu từ lõi từ điển `data/tu-dien-loi.js`; trình nhập bảng có màn xem trước cột, đổi ánh xạ cột và bảo vệ tiến độ FSRS-6.
+- **Bôi đen tạo thẻ (`TA.selCard`) & Ghi chú 1 dòng:** hoạt động đồng bộ trên màn xem lại bài tập, đề thi thử (`?view=review`), chép chính tả và bài mẫu Nói & Viết (tắt hoàn toàn trong chế độ Thi thật); ghi chú 1 dòng gắn trực tiếp vào `#/notes`.
+- **Audio Loop A–B (`0,75× · 1× · 1,15×`):** đặt điểm lặp A–B và chỉnh tốc độ phát (giữ nguyên độ cao giọng) ở chép chính tả, bài tập nghe và màn xem lại đề thi thử (tắt hoàn toàn trong phòng thi thật).
+
+### Bức tranh 4 kỹ năng, ROI Coach & An toàn dữ liệu
+- **Tiến độ 4 kỹ năng & ROI Coach (`#/progress`, `#/`):** tổng hợp ước tính Listening (`/495`), Reading (`/495`), Speaking (`/200`), Writing (`/200`), gợi ý 1–2 việc có hiệu quả tăng điểm cao nhất hôm nay, và bổ sung dữ liệu Nói & Viết vào `nhip_learner_insights`.
+- **Từ vựng Thụ động → Chủ động (Passive → Active):** kéo 2–3 từ đang học từ FSRS sang góc phòng luyện Nói & Viết, tự đối chiếu khi nộp bài.
+- **Tổng kết tuần cục bộ (Weekly Digest):** tóm tắt 7 ngày học tập 100% trên máy kèm nút sao chép nhanh.
+- **Sao lưu vào thư mục đồng bộ đám mây trên máy:** tuỳ chọn lưu bản sao dự phòng tự động hoặc 1 chạm vào thư mục cục bộ (như thư mục OneDrive, Google Drive trên máy) mà ứng dụng vẫn không tự kết nối mạng.
+
+### Thu gọn bộ máy, chuyển dữ liệu cũ & đóng gói Windows
+- **Bộ máy `engine/` thuần JSON API + MCP:** gỡ bỏ toàn bộ 44 tệp giao diện web tĩnh cũ của TOEIC Grader (`web/static`), bỏ thư mục skill trùng lặp; `toeic-app serve` chỉ phục vụ JSON API cục bộ vì mọi màn hình đã nằm tại `#/sw`.
+- **Tự động chuyển dữ liệu TOEIC Grader cũ:** khi chạy `Cai-dat-Nhip.cmd` (`tools/install.mjs`), trình cài tự kiểm tra `%LOCALAPPDATA%\toeic-grader\toeic.sqlite3` và sao chép một chiều sang `du-lieu\noi-viet\` nếu chưa có dữ liệu đích (giữ nguyên bản gốc).
+- **Bộ cài Windows một chạm:** đóng gói zip tái lập kèm `Cai-dat-Nhip.cmd`, `Go-cai-dat-Nhip.cmd` và `Cai-dat-Noi-Viet.cmd` (tự cài `uv` & Python 3.12).
+
+## [2.0.0-beta.1] — 2026-12-06
+
+- Mốc tiền phát hành đầu tiên hợp nhất bộ máy Nói & Viết (`engine/`), khung trang `#/sw`, máy chủ `tools/server.mjs` và gói cài Windows `Cai-dat-Nhip.cmd` / `Cai-dat-Noi-Viet.cmd`.
+
+## [1.x] — Nền tảng sổ học TOEIC offline-first
+
+- Sổ học cá nhân chạy trực tiếp từ `index.html` (`file://`) hoặc `Nhip.cmd` (SQLite): lịch buổi học, ghi chú Cornell, thẻ từ vựng FSRS-6, lõi từ điển offline 11.420 từ, bài tập Part 1–7, nghe chép chính tả (audio/video/YouTube), phòng thi thử 100/200 câu, sổ lỗi sai và máy chủ MCP `nhip`.

@@ -1,7 +1,7 @@
 # Kế hoạch Nhịp v5: Hoàn thiện thực tế cho người tự học TOEIC
 
-- **Ngày lập:** 2026-12-06 (cập nhật tiến độ P2 & P3 + chuẩn Playwright 1-shot: 2026-12-07)
-- **Mốc nền hiện tại:** nhánh `main` tại `209954a` (đã hoàn tất & merge **P1a** PR #15, **P1b** PR #16, chuẩn UI Emil PR #17 và **P2** PR #18; đang hoàn thiện **P3**)
+- **Ngày lập:** 2026-12-06 (cập nhật hoàn tất toàn bộ lộ trình P1–P4 & phát hành `v2.0.0`: 2026-12-08)
+- **Mốc nền hiện tại:** hoàn tất đủ **P1a** (PR #15), **P1b** (PR #16), chuẩn UI Emil (PR #17), **P2** (PR #18), **P3** (PR #19, `e7c3a83`) và **P4** (`feat/p4-marker-backup-v2`, nâng bản `v2.0.0`)
 - **Chuẩn UI & kiểm chứng trình duyệt:** bộ skill `emil` (`https://github.com/emilkowalski/skills`, commit `f2a50de0df80`, tập con Web/CSS/UX, ưu tiên `AGENTS.md` + `docs/agent/sua-ma.md`); kiểm chứng giao diện mặc định bằng **Playwright 1-shot (`engine/.venv`, `tools/ui-smoke.py`)** — tiết kiệm ~6–30× token và khớp CI hơn `agent-browser`
 - **Tài liệu liên quan:** `AGENTS.md`, `docs/ke-hoach-v4-gop-noi-viet.md`, `docs/agent/noi-viet.md`, `docs/agent/sua-ma.md`, `docs/PROMPT-PHIEN-TIEP-THEO.md`
 
@@ -108,7 +108,7 @@ Từ đối chiếu trên và thói quen học thực tế của người tự h
   - Đạt chuẩn UI `emilkowalski/skills` + `docs/agent/sua-ma.md`: 0 màu cứng ngoài `css/tokens.css`, chuyển động `ease-out` ≤ 300 ms chỉ dùng `transform`/`opacity` (ngoài phòng thi), không layout shift, kiểm dữ liệu xấu nhất (`break-ui`), `375×812` không cuộn ngang.
   - `npm run check < /dev/null` đạt 0 lỗi, duyệt Chromium thật ở sáng/tối (`1366×768`, `1920×1080`, `375×812`), CI `Kiểm tra` (`windows-latest`) xanh trước khi merge `main`.
 
-### Chặng P3 — Huấn luyện 4 kỹ năng thống nhất (`G7` + ROI Coach + Passive→Active) — ✅ Hoàn thành (nhánh `feat/p3-unified-coach-digest`)
+### Chặng P3 — Huấn luyện 4 kỹ năng thống nhất (`G7` + ROI Coach + Passive→Active) — ✅ Hoàn thành (PR #19, `e7c3a83`)
 
 1. **Gộp tiến độ 4 kỹ năng (`G7`) & ROI Coach:**
    - Tổng hợp dữ liệu Listening (`/495`), Reading (`/495`), Speaking (`/200`), Writing (`/200`) lên trang Tiến độ (`#/progress`) & Trang chủ (`#/`) cùng mục tiêu Speaking/Writing (`targetSpeaking`, `targetWriting` trong `#/settings`, không tăng `SCHEMA`) và `nhip_learner_insights` có S&W (`tools/lib/db.mjs` `swInsights` + `tools/mcp-server.mjs`).
@@ -119,11 +119,11 @@ Từ đối chiếu trên và thói quen học thực tế của người tự h
    - Bảng tóm tắt 7 ngày (`TA.stats.weeklyDigest` + `formatWeeklyDigestText`: số ngày/phút học, ôn thẻ, Part mạnh/yếu, lỗi lặp lại nhiều nhất, bài Nói & Viết 7 ngày, việc ROI tiếp theo) tính 100% cục bộ trên `#/progress`, kèm nút **Sao chép tóm tắt tuần** gọn để dán hỏi AI khi muốn.
 - **Kết quả kiểm chứng:** `0` yêu cầu mạng nền, `p3-coach-digest.test.mjs` `14/14`, `tools/ui-smoke.py --file-mode` `42/42` PASS (`9,95 s`) + E2E & `break-ui` `375×812` sáng/tối `0` tràn ngang, `0` lỗi console/HTTP.
 
-### Chặng P4 — Đánh mốc video trực quan, an toàn sao lưu & phát hành `v2.0.0` (`G9`)
+### Chặng P4 — Đánh mốc video trực quan, an toàn sao lưu & phát hành `v2.0.0` (`G9`) — ✅ Hoàn thành (nhánh `feat/p4-marker-backup-v2`)
 
-1. **Trang đánh dấu mốc video `#/sw/marker/:id`:** giúp người học tự căn mốc câu hỏi cho đề video Speaking ngay trong Nhịp bằng giao diện bấm mốc theo thanh phát video.
-2. **Sao lưu vào thư mục đồng bộ đám mây (tùy chọn):** hỗ trợ lưu một bản dự phòng tự động hoặc 1 chạm vào thư mục trên máy do người học chọn (như thư mục OneDrive/Google Drive đồng bộ cục bộ), app vẫn không tự kết nối đám mây.
-3. **Gỡ bỏ phần Web tĩnh Grader cũ & đóng gói Windows `v2.0.0` (`G9`):** dọn mã giao diện web tĩnh dư thừa của bộ cũ sau khi mọi luồng đã chạy qua `#/sw`, rà lại `tools/package.mjs`, `Cai-dat-Nhip.cmd`, `Cai-dat-Noi-Viet.cmd`, và phát hành bản `v2.0.0` qua CI `windows-latest`.
+1. **P4.1 — Trang đánh dấu mốc video `#/sw/marker/:id`:** dựng lõi thuần `js/domain/sw-marker.js` (`TA.swMarker`) và giao diện trực quan `js/features/sw-marker.js` (timeline tổng quan + phóng to kéo thả cạnh, vẽ khung che đồng hồ `timer_mask`, gợi ý tiếng bíp, tách đề, chụp khung hình, chép lời Whisper, hoàn tác/làm lại `Ctrl+Z/Y`, tự lưu debounce `700 ms`, phím tắt 0 hoạt ảnh), gắn cổng vào từ mọi thẻ đề video và bảng 11 câu ở `js/features/sw-library.js`.
+2. **P4.2 — Sao lưu vào thư mục đồng bộ đám mây trên máy (0 gọi mạng):** dựng `tools/lib/cloud-backup.mjs` (cấu hình riêng máy `<dataDir>/.backup-sync.json`, giữ `SCHEMA = 4`, kiểm đường dẫn an toàn chặn UNC/`..`/hệ thống/`root`/`dataDir`/`.git`, ghi nguyên tử `.db` + `.json` + `noi-viet-*.sqlite3`, xoay vòng 14 bản), 3 route `/api/backup-sync*` trong `tools/server.mjs` + tự chạy hằng ngày khi bật, File System Access API ở `file://` (`js/domain/backup.js`, `js/features/settings.js`).
+3. **P4.3 — Gỡ Web tĩnh Grader cũ, chuyển dữ liệu cũ (Q9) & phát hành `v2.0.0` (`G9`):** gỡ toàn bộ 44 tệp `engine/src/toeic_grader/web/static/`, thư mục trùng `engine/toeic-coach-skill/`, và các test HTML tĩnh cũ; thu gọn `engine/` thành JSON API + MCP thuần; thêm `migrateLegacyGraderData` (Q9) vào `tools/install.mjs`; nâng `package.json` lên `2.0.0`, thêm `CHANGELOG.md` vào `tools/package.mjs`, cập nhật `README.md` và `huong-dan.html`.
 
 ---
 
@@ -149,7 +149,7 @@ Từ đối chiếu trên và thói quen học thực tế của người tự h
 | `ui-ux-pro-max@synced`, `impeccable@synced`, `frontend-design@synced` | Claude Code (`settings.json` `enabledPlugins: false`) | **Đã tắt** | Tránh chồng chéo hướng dẫn thẩm mỹ/CSS với `emil@emilkowalski`. |
 | `web-design-guidelines`, `vercel-react-*`, `vercel-composition-patterns`, `vercel-optimize`, `measure-reference-design` | Claude Code (`~/.claude/skills/.archive/`) | **Đã lưu trữ (.archive)** | Nhịp chạy cục bộ (`127.0.0.1` và `file://`), không dùng React/Next.js/Vercel; lưu trữ để không xung đột với `emil` và chuẩn `window.TA`. |
 | `them-bai-hoc` | `.claude/skills/them-bai-hoc/SKILL.md` | **Giữ & Đã tối ưu** | Gọn 30 dòng, bám quy trình `docs/agent/them-bai-hoc.md`, được kiểm chứng bởi cả bộ Harness test và eval thực tế (`S1`, `S4`, `S15`); đã thêm dòng phân biệt `dict` offline và `--online`. |
-| `toeic-coach` (bản trong `engine/`) vs repo gốc `toeic-coach-skill` | `engine/toeic-coach-skill/` | **Đề xuất xoá bản trùng trong `engine/` (hỏi người học trước)** | `diff -rq` với repo gốc `toeic-coach-skill/toeic-coach` cho `0` khác biệt; rà mã `engine/src/`, `tools/`, `js/`, `.claude/` cho `0` tham chiếu runtime tới bản trong `engine/toeic-coach-skill/`. Giữ repo gốc `toeic-coach-skill`. |
+| `toeic-coach` (bản trong `engine/`) vs repo gốc `toeic-coach-skill` | `engine/toeic-coach-skill/` | **Đã xoá ở P4.3 (người học duyệt)** | `diff -rq` với repo gốc `toeic-coach-skill/toeic-coach` cho `0` khác biệt và `0` tham chiếu runtime; đã gỡ gọn ở P4.3. |
 | Bộ agent `.agents/agents/*.md` | `.agents/agents/` | **Giữ & Đã đồng bộ chuẩn Emil** | Phân vai rõ ràng cho luồng `/swarm` (`SPEC.md`); `.agents/agents/ui.md` đã gắn checklist tập con Web/CSS/UX của `emil` và khung `1366`/`1920`/`375` px. |
 | `ponytail`, `ponytail-review`, `ponytail-*` | Skill môi trường | **Giữ** | Dùng cho kiểm tra code tối giản, review trước merge; không xung đột với `emil`. |
 

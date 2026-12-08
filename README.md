@@ -1,56 +1,47 @@
-# Nhịp — Sổ học TOEIC
+# Nhịp — Sổ học TOEIC (`v2.0.0`)
 
-> **Đang gộp (nhánh `feat/2.0-nhip`):** TOEIC Grader (Nói & Viết) đang được gộp vào Nhịp thành Nhịp TOEIC 2.0
-> theo [ADR-006](docs/ADR-006-gop-noi-viet.md) và [kế hoạch v4](docs/ke-hoach-v4-gop-noi-viet.md). Mã của bộ máy
-> Nói & Viết (Python) nằm ở [`engine/`](engine/README.md); cho tới khi gộp xong, TOEIC Grader vẫn cài và chạy như
-> hướng dẫn trong `engine/README.md`. Bản gộp không phát hành ở trang Releases công khai của Nhịp.
-> Đã cài `engine/.venv` thì `node tools/server.mjs` (và `Nhip.cmd`) tự chạy bộ máy Nói & Viết ở nền, dữ liệu của nó
-> nằm trong `du-lieu/noi-viet/`; đã có khung trang `#/sw` ("Nói & Viết") và theo dõi trạng thái bộ máy (cài đặt, khởi động, lỗi) ở G5a; thư viện đề, xem lại bài làm và chấm tự động làm ở G5b–G5d.
+Sổ học cá nhân trọn vẹn **4 kỹ năng TOEIC (Listening · Reading · Speaking · Writing)** chạy hoàn toàn trên máy của bạn: **lịch buổi học**, ghi chú Cornell, **từ vựng FSRS-6** (kèm 10 bộ *4800 Visual TOEIC* offline và nhập CSV/TSV/Anki), bài tập Part 1–7, nghe chép chính tả, phòng thi thử 100/200 câu, **Mistake Drill**, **phòng luyện & tự học Nói & Viết (`#/sw`)**, và **ROI Coach** tổng hợp 4 kỹ năng. Thiết kế dựa trên các nguyên tắc học có bằng chứng (xem trang **Phương pháp** trong ứng dụng hoặc `docs/khoa-hoc-hoc-tap.md`).
 
-Sổ học cá nhân cho khoá TOEIC: **lịch buổi học**, bài học, ghi chú Cornell, **từ vựng mỗi ngày với lịch ôn ngắt quãng**, bài tập, làm bài có chấm điểm, sổ lỗi sai và tiến độ so với điểm mục tiêu. Thiết kế dựa trên các nguyên tắc học có bằng chứng (xem trang **Phương pháp** trong ứng dụng hoặc `docs/khoa-hoc-hoc-tap.md`).
+Xem lịch sử thay đổi chi tiết tại [CHANGELOG.md](CHANGELOG.md).
 
-Ba tính năng mới:
+## Điểm nổi bật ở bản `2.0.0`
 
-- **Từ điển và phiên âm chuẩn:** nút **Tra từ điển** khi thêm từ điền nghĩa theo từ loại, dạng từ, họ từ, ví dụ và mức CEFR từ từ điển có sẵn trên máy (không cần mạng), còn phiên âm có huy hiệu cho biết đã kiểm chéo với CMUdict và Britfone chưa.
-- **Nghe chép chính tả:** nghe từng câu rồi gõ lại, Nhịp so từng từ và hẹn ôn câu sai; tạo bài từ bài nghe của lớp, từ video hoặc âm thanh kèm phụ đề của bạn, hoặc từ YouTube (chỉ khi mở bằng `Nhip.cmd`).
-- **Phòng thi và đề thi thử:** làm đề TOEIC như thi trên máy (băng nghe, đồng hồ đếm ngược, Review, phiếu trả lời cho đề in) và xem điểm quy đổi ước tính, còn đề tự dựng từ tệp nghe, PDF và khoá đáp án, hoặc từ bảng tự soạn (Excel, CSV), bằng trang **Tạo đề thi thử**: đề đủ 200 câu, mini test 100 câu khoảng 60 phút, hoặc đúng những câu của đề trung tâm (chỉ khi mở bằng `Nhip.cmd`).
+- **Đủ 4 kỹ năng L/R/S/W & ROI Coach:** Trang chủ và trang **Tiến độ** (`#/progress`) tổng hợp điểm ước tính Listening (`/495`), Reading (`/495`), Speaking (`/200`), Writing (`/200`), gợi ý 1–2 việc tăng điểm hiệu quả nhất hôm nay và tạo **Tổng kết tuần cục bộ (Weekly Digest)**.
+- **Vòng tự học hằng ngày mượt hơn:**
+  - **Mistake Drill (`#/mistakes`):** phiên ôn xoáy 5–10 câu sai; đúng ở 2 ngày khác nhau mới đánh dấu "Đã vững".
+  - **10 bộ 4800 Visual TOEIC & Nhập CSV/TSV/Anki (`#/vocab`):** 400 từ trọng tâm chia 10 Stage nạp offline từ lõi từ điển 11.420 từ có sẵn, cùng trình nhập bảng xem trước cột và giữ nguyên tiến độ FSRS-6.
+  - **Bôi đen tạo thẻ & Ghi chú 1 dòng:** tạo thẻ từ vựng và ghi mẹo tránh bẫy ngay tại màn xem lại bài tập, đề thi thử, chép chính tả và bài mẫu Nói & Viết.
+  - **Audio Loop A–B (`0,75× · 1× · 1,15×`):** lặp đoạn khó trong chép chính tả, bài tập nghe và màn xem lại đề thi thử (tắt hoàn toàn khi thi thật).
+- **Nói & Viết (`#/sw`) & Tự học không cần AI:** mở bằng `Nhip.cmd` để luyện Speaking (`Q1–Q11`, thu âm 16 kHz) và Writing (`Q1–Q8`), **đánh mốc video trực quan (`#/sw/marker/:id`)**, kéo từ vựng đang học vào lúc luyện tập (Passive → Active), tự rà theo 8 rubric ETS hoặc chấm qua trợ lý AI (`toeic-speaking` MCP).
+- **Từ điển chuẩn, chép chính tả & phòng thi thử:** tra từ offline (IPA Mỹ/Anh kiểm chéo CMUdict/Britfone, dạng từ, họ từ, CEFR), nghe chép từng câu từ bài nghe/video/YouTube, thi thử 100/200 câu trên máy hoặc dựng đề từ PDF, khoá đáp án, CSV/XLSX.
+- **An toàn sao lưu:** tự sao lưu SQLite mỗi ngày, xuất/nhập bản sao lưu, và tuỳ chọn **sao lưu vào thư mục đồng bộ đám mây trên máy** (OneDrive/Google Drive… do bạn chọn).
 
-## Mở ứng dụng
+## Mở và cài đặt ứng dụng
 
-**Cài từ gói (người dùng Windows, không cần cài Node):** tải `Nhip-…-windows-x64.zip` ở trang [Releases](https://github.com/lehuymanh/english-journal/releases) của GitHub, giải nén, nhấp đúp `Cai-dat-Nhip.cmd`. Nhịp được cài vào `%LOCALAPPDATA%\Programs\Nhip` kèm lối tắt "Nhịp TOEIC" trên Desktop và Start Menu. Từng bước, cập nhật, gỡ, nơi lưu dữ liệu và cách sao lưu: mục [Bắt đầu](huong-dan.html#bat-dau) trong hướng dẫn. Tạo gói: `npm run package` (hoặc gắn tag `v*` để GitHub Actions tự đóng gói và phát hành).
+**Cài từ gói Windows (khuyên dùng, không cần cài Node trước):**
 
-**Nên dùng:** cài [Node.js 24 LTS](https://nodejs.org) một lần, rồi nhấp đúp **`Nhip.cmd`**. Nhịp mở trong Chrome hoặc Edge tại http://127.0.0.1:5180; dữ liệu học lưu vào `du-lieu/nhip.db` (SQLite) trên máy, tự sao lưu mỗi ngày. Giữ cửa sổ đen mở trong lúc học.
+1. Tải `Nhip-2.0.0-windows-x64.zip` tại trang [Releases](https://github.com/lehuymanh/english-journal/releases) của GitHub và giải nén.
+2. Nhấp đúp **`Cai-dat-Nhip.cmd`**: cài vào `%LOCALAPPDATA%\Programs\Nhip`, tạo lối tắt **"Nhịp TOEIC"** trên Desktop và Start Menu.
+   - Khi cập nhật lên bản mới: dữ liệu học (`du-lieu/`) và bài học (`content/sessions/`) được giữ nguyên.
+   - Nếu máy từng cài TOEIC Grader bản cũ (`%LOCALAPPDATA%\toeic-grader`), trình cài tự sao chép dữ liệu Nói & Viết cũ sang `du-lieu\noi-viet\` (không sửa hay xoá bản gốc).
+3. **Tuỳ chọn bật Nói & Viết:** nhấp đúp **`Cai-dat-Noi-Viet.cmd`** (tự cài `uv` & Python 3.12 vào `engine\.venv`), rồi mở lại Nhịp hoặc bấm **Kiểm tra lại** trong `#/sw`.
 
-Chưa có Node: nhấp đúp **`index.html`** vẫn dùng được (Edge, Chrome hoặc Firefox, không cần mạng), dữ liệu nằm trong trình duyệt. Khi có mạng, ứng dụng tải phông chữ đẹp hơn.
+**Chạy từ mã nguồn:** cài [Node.js 24 LTS](https://nodejs.org) rồi nhấp đúp **`Nhip.cmd`**. Nhịp mở tại http://127.0.0.1:5180; dữ liệu học lưu trong `du-lieu/nhip.db` (SQLite) và `du-lieu/noi-viet/`. Giữ cửa sổ đen mở trong lúc học.
 
-**Hướng dẫn sử dụng đầy đủ:** mở **`huong-dan.html`** (hoặc menu ⋯ → *Hướng dẫn sử dụng* trong ứng dụng): cài đặt và cập nhật, nhịp học mỗi tuần, ôn thẻ, từ điển, nghe chép chính tả, làm bài, phòng thi và đề thi thử, sổ lỗi sai, nhờ AI thêm bài học, sao lưu, phím tắt, khắc phục sự cố.
+**Mở nhanh không cần máy chủ (chỉ L/R/Từ vựng):** nhấp đúp **`index.html`** (Edge, Chrome hoặc Firefox). Dữ liệu nằm trong trình duyệt; nên vào **Cài đặt → Dữ liệu → Xuất sao lưu** hằng tuần.
 
-> Mở bằng `index.html` thì dữ liệu lưu **trong trình duyệt trên máy này** (khoảng 5 MB, đầy sau vài tháng học): hãy vào **Cài đặt → Dữ liệu → Xuất sao lưu** hằng tuần. Chuyển sang `Nhip.cmd`: Xuất sao lưu ở `index.html`, rồi **Khôi phục từ tệp** trong `Nhip.cmd`.
+**Hướng dẫn sử dụng đầy đủ:** mở **`huong-dan.html`** (hoặc menu ⋯ → *Hướng dẫn sử dụng* trong ứng dụng).
 
 ## Dùng thế nào (5 phút đầu)
 
-1. **Cài đặt**: điểm mục tiêu, ngày thi, lịch lớp (vd. T2–T4–T6, 19:00) → **Tạo lịch buổi học**.
-2. **Trước buổi học**: mở buổi trên **Lịch học** và viết 1 câu mục tiêu.
-3. **Sau buổi học**:
-   - tab **Ghi chú**: ghi chú Cornell
-   - tab **Từ vựng**: thêm từ mới
-   - tab **Bài tập**: ghi kết quả và các câu sai (đề thi thử có nút **Vào phòng thi**)
-   - tab **Chép chính tả**: luyện nghe chép từ bài nghe của buổi, hoặc tạo bài từ video và phụ đề
-   - tab **Tự đánh giá**: phiếu cuối buổi
-4. **Mỗi ngày**: **Ôn tập** các thẻ đến hạn trong khoảng 10 phút. Trang chủ cho biết hôm nay cần làm gì.
-
-Giao diện mặc định màu sáng, ít chi tiết trang trí để dễ tập trung. Đổi Sáng, Tối hoặc Theo hệ thống trong **Cài đặt**. Khi ôn thẻ, làm bài, chép chính tả hoặc thi trong phòng thi, ứng dụng ẩn thanh điều hướng (chế độ tập trung); làm xong hoặc bấm thoát thì thanh điều hướng hiện lại.
-
-Phím tắt:
-- `Ctrl K` (hoặc `/`): tìm nhanh buổi học, từ, bài tập
-- `Alt M`: tra nhanh Merriam-Webster trong một cửa sổ nhỏ (cần mạng, chỉ từ tra được gửi đi); còn có nút tròn nổi và biểu tượng khi bôi đen chữ, tắt được trong Cài đặt, tự ẩn khi thi thật
-- Khi ôn thẻ: `Space` lật thẻ, `1`–`4` chấm điểm
-- Khi làm bài: `A`–`D` chọn đáp án, `S` đánh dấu "chắc chắn", `Enter` kiểm tra
-- Chép chính tả và phòng thi: bảng đầy đủ ở mục [Phím tắt](huong-dan.html#phim-tat) trong hướng dẫn
+1. **Cài đặt**: đặt điểm mục tiêu (kể cả Speaking/Writing), ngày thi, lịch lớp (vd. T2–T4–T6, 19:00) → **Tạo lịch buổi học**; tuỳ chọn chọn thư mục sao lưu đồng bộ trên máy.
+2. **Trước & sau buổi học**: mở buổi trên **Lịch học** viết mục tiêu; ghi chú Cornell, thêm từ mới (hoặc nạp 1 Stage từ *4800 Visual TOEIC*), làm bài tập, chép chính tả và tự đánh giá cuối buổi.
+3. **Mỗi ngày**: mở **Trang chủ** xem gợi ý từ **ROI Coach**, **Ôn tập** thẻ FSRS đến hạn, vào **Mistake Drill** (`#/mistakes`) xử lý câu hay sai, hoặc luyện thêm **Nói & Viết** tại `#/sw`.
+4. **Phím tắt chính**: `Ctrl K` (hoặc `/`) tìm nhanh; `Alt M` tra từ nhanh; khi ôn thẻ `Space` lật, `1`–`4` chấm điểm; khi làm bài `A`–`D` chọn, `S` chắc chắn, `Enter` kiểm tra. Bảng đầy đủ: [Phím tắt](huong-dan.html#phim-tat).
 
 Muốn xem thử trước: bấm **Xem thử với dữ liệu mẫu** ở trang chủ. Xoá dữ liệu mẫu trong Cài đặt.
 
-## Nhờ agent thêm bài học
+## Nhờ agent thêm bài học & chấm Nói & Viết
 
 Thả tài liệu lớp (BTVN.docx, PDF, ảnh chụp đề, danh sách từ…) vào `content/_inbox/`, rồi nhờ Claude Code:
 
@@ -58,51 +49,34 @@ Thả tài liệu lớp (BTVN.docx, PDF, ảnh chụp đề, danh sách từ…)
 /them-bai-hoc buổi 02/10, tài liệu trong content/_inbox
 ```
 
-Agent đọc tài liệu, tạo `content/sessions/<ngày>-<chủ-đề>/` gồm bài học, từ vựng, bài tập (có thể làm trong ứng dụng), chép tệp gốc sang `tai-lieu/`, rồi tự kiểm tra và đóng gói vào `data/content.js`. Bạn chỉ cần **tải lại `index.html`**: buổi học được cập nhật mà không mất ghi chú hay tiến độ của bạn. Agent không tự xoá tệp trong `content/_inbox/`; nó sẽ hỏi bạn.
+Agent đọc tài liệu, tạo `content/sessions/<ngày>-<chủ-đề>/` gồm bài học, từ vựng, bài tập, chép tệp gốc sang `tai-lieu/`, kiểm tra và đóng gói vào `data/content.js`. Agent không bịa đáp án và không tự xoá tệp trong `content/_inbox/`.
 
-Agent không bịa đáp án. Bài chưa có đáp án vẫn làm được; câu chưa có đáp án không được chấm. Khi giáo viên gửi đáp án, gửi cho agent (dán vào chat hoặc thả tệp vào `content/_inbox/`), tải lại ứng dụng (ứng dụng báo bài nào có đáp án mới, kèm nút **Mở bài**), mở bài đó và bấm **Chấm lại theo đáp án mới**: lần làm đã lưu được chấm lại và sổ lỗi sai được cập nhật. Nếu bạn nhờ agent tự giải, câu đó hiện nhãn **Đáp án do trợ lý đề xuất**; hãy đối chiếu với giáo viên.
-
-Nhầm ngày buổi học? Nhờ agent sửa `date` trong `session.json` (giữ nguyên tên thư mục). Buổi học chuyển sang ngày mới cùng từ vựng và bài chưa làm, vẫn giữ ghi chú và kết quả. Nếu lịch đã có một buổi khác ở ngày mới (vd. tạo từ lịch lớp): buổi đó còn trống thì được gộp vào; đã có ghi chú thì ngày đó có hai buổi, hãy chép ghi chú sang buổi bài học rồi xoá buổi kia.
-
-Quy trình cho agent: `AGENTS.md` (bản đồ) và `docs/agent/them-bai-hoc.md` (các bước chi tiết). Harness được thiết kế thế nào và vì sao (có sơ đồ): mở `docs/harness.html`.
-
-Làm thủ công (không dùng agent):
-
-```bash
-node tools/content.mjs status                        # inbox, buổi gần đây, câu thiếu đáp án
-node tools/content.mjs new --date 2026-10-02 --title "Part 6: Câu nối" --parts 6
-node tools/content.mjs attach 2026-10-02-part-6-cau-noi content/_inbox/btvn.pdf
-# Tự viết bài tập (id "p6-tu-noi") và câu hỏi vào content/sessions/2026-10-02-part-6-cau-noi/session.json,
-# chép cấu trúc từ content/examples/. Lệnh answers chỉ điền đáp án cho bài đã có trong session.json:
-node tools/content.mjs answers 2026-10-02-part-6-cau-noi p6-tu-noi dap-an.txt
-npm run check
-```
-
-`node tools/content.mjs help` liệt kê mọi lệnh.
+Quy trình cho agent: `AGENTS.md` (bản đồ), `docs/agent/them-bai-hoc.md` (thêm bài học), `docs/agent/noi-viet.md` (Nói & Viết với MCP `toeic-speaking`). Làm thủ công: chạy `node tools/content.mjs help`.
 
 ## Cấu trúc
 
-| Thư mục | Nội dung |
+| Thư mục / tệp | Nội dung |
 | --- | --- |
-| `index.html`, `css/`, `js/` | Ứng dụng (vanilla JS, dạng mô-đun, mỗi tính năng một tệp tự đăng ký) |
-| `content/` | Nội dung lớp do bạn hoặc agent thêm (nguồn) |
-| `tai-lieu/` | Tệp gốc: PDF, audio, ảnh |
-| `data/content.js` | Tự sinh từ `content/`, không sửa tay |
-| `tools/` | Công cụ nội dung (đọc DOCX, PDF, Excel, PowerPoint; đối chiếu nguồn; đính kèm, điền đáp án, build), máy chủ SQLite (`server.mjs`), test, eval cho agent |
-| `du-lieu/` | Dữ liệu học khi mở bằng `Nhip.cmd` (SQLite, tệp đính kèm, bản sao lưu hằng ngày); không vào git |
-| `docs/` | Quyết định kiến trúc (ADR), cơ sở khoa học, quy trình cho agent (`docs/agent/`), tổng quan kiến trúc và vận hành (`docs/kien-truc.html`), giải thích harness (`docs/harness.html`) |
+| `index.html`, `css/`, `js/` | Ứng dụng web tĩnh (script cổ điển `window.TA`, mỗi tính năng tự đăng ký qua `TA.registry`) |
+| `engine/` | Bộ máy Nói & Viết thuần JSON API + MCP (Python 3.12, chạy ngầm qua `tools/server.mjs`) |
+| `content/` | Nội dung lớp do bạn hoặc agent thêm (`sessions/`, `_inbox/`, `examples/`, `schema/`) |
+| `tai-lieu/` | Tệp gốc: PDF, audio, video, ảnh |
+| `data/` | `content.js` tự sinh từ `content/` (không sửa tay); `tu-dien-loi.js` lõi từ điển offline |
+| `tools/` | Công cụ nội dung (`content.mjs`), máy chủ SQLite (`server.mjs`), MCP (`mcp-server.mjs`), trình cài & đóng gói (`install.mjs`, `package.mjs`), test & eval |
+| `du-lieu/` | Dữ liệu học khi mở bằng `Nhip.cmd` (`nhip.db`, `noi-viet/`, tệp đính kèm, sao lưu hằng ngày); không vào git |
+| `Cai-dat-Noi-Viet.cmd` | Cài một chạm `uv` & Python 3.12 cho bộ máy Nói & Viết trên Windows |
+| `docs/`, `CHANGELOG.md` | Quyết định kiến trúc (ADR), lộ trình v5, cơ sở khoa học, quy trình cho agent và lịch sử phiên bản |
 
-Trước khi phát triển tiếp, đọc `docs/kien-truc.html`: công nghệ, kiến trúc, cơ chế hoạt động, AI agent, cài đặt và những điểm cần biết. Thiết kế v2 (bóc tách tài liệu chắc chắn, giọng đọc và tốc độ, dữ liệu khi học nhiều ngày, luồng tải tài liệu qua MCP cho Claude Code, Claude Desktop, Codex, Cursor, FSRS và hình ảnh, kế hoạch tìm hiểu người dùng, lộ trình): `docs/thiet-ke-v2.html` và `docs/ADR-003-nhip-v2.md`; bản thử ở `docs/thu-nghiem/`. Bản trước: `docs/phat-trien-tiep.html`, ADR-002 (đã được thay thế).
-
-Kiểm tra toàn bộ: `npm run check`. Không có dependency nào; công cụ nội dung cần Node ≥ 18, máy chủ SQLite cần Node ≥ 22.13 (test máy chủ tự bỏ qua với Node cũ hơn).
+Kiểm tra toàn bộ: `npm run check` (thêm `-- --engine` để chạy cả test Python của `engine/`). Đóng gói Windows: `npm run package` (hoặc gắn tag `v*` cho GitHub Actions).
 
 ## Quyền riêng tư
 
-Ứng dụng không gửi dữ liệu học đi đâu. Mặc định kết nối mạng chỉ có tải phông chữ từ Google Fonts (offline thì dùng phông hệ thống). Các kết nối còn lại chỉ xảy ra khi bạn bấm hoặc bật:
+Ứng dụng không gửi dữ liệu học hay bài nói/viết của bạn đi đâu. Máy chủ cục bộ chỉ nghe trên `127.0.0.1` với kiểm tra `Host`, `Origin` và khoá `X-Engine-Key`. Mặc định kết nối mạng chỉ có tải phông chữ từ Google Fonts (offline thì dùng phông hệ thống). Các kết nối khác chỉ chạy khi bạn chủ động bật/bấm:
 
-- giọng đọc trực tuyến của trình duyệt (tắt sẵn, chỉ từ đơn; Google hoặc Microsoft);
-- tra từ điển trực tuyến và tìm phiên âm (Wiktionary, vi.wiktionary, Datamuse; chỉ từ tiếng Anh đang tra, chỉ khi mở bằng `Nhip.cmd`);
-- trình phát YouTube nhúng của bài chép chính tả (chỉ sau khi bạn đồng ý; Google thấy địa chỉ IP của bạn, còn Nhịp chỉ lưu mã video và lời thoại bạn dán);
-- tải bản ghi giọng và ảnh minh hoạ từ Wikimedia Commons, Openverse khi bạn nhờ trợ lý.
+- `Alt M`: tra nhanh Merriam-Webster trong một cửa sổ nhỏ (cần mạng, chỉ từ tra được gửi đi)
+- giọng đọc trực tuyến của trình duyệt (tắt sẵn, chỉ từ đơn);
+- tra từ điển / phiên âm / ảnh minh hoạ / bản ghi từ (`--online`, Wiktionary, Datamuse, Wikimedia Commons, Openverse — chỉ gửi từ tiếng Anh cần tra);
+- trình phát YouTube nhúng của bài chép chính tả (sau khi bạn đồng ý; chỉ lưu mã video và lời thoại bạn dán);
+- chấm điểm Nói & Viết bằng API hoặc MCP (chỉ gửi bài làm của phiên bạn chọn chấm).
 
-Video, âm thanh và tài liệu lớp của bạn không bao giờ được gửi đi đâu.
+Video, âm thanh và tài liệu lớp của bạn luôn nằm trên máy của bạn.

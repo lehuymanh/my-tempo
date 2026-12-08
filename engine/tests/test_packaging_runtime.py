@@ -193,9 +193,8 @@ def test_health_identifies_the_app(tmp_path: Path):
     cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
     client = TestClient(create_app(cfg, fake_transcriber()), base_url=BASE)
     assert client.get("/api/health").json()["app"] == launcher.APP_ID
-    # After an update the browser must not mix a new page with a cached old script.
-    for path in ("/", "/css/app.css", "/js/ui.js"):
-        assert client.get(path).headers["cache-control"] == "no-cache", path
+    assert client.get("/").status_code == 404
+    assert client.get("/css/app.css").status_code == 404
 
 
 def test_port_state_free_other_ours():

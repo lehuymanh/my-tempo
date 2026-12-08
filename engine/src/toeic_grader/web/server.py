@@ -10,14 +10,10 @@ import sys
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from importlib import resources
 from pathlib import Path
-from typing import Any
 
 import uvicorn
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
-from starlette.responses import Response
 
 from toeic_grader import __version__
 from toeic_grader.config import AppConfig
@@ -35,20 +31,6 @@ from toeic_grader.web.security import EngineOnlyMiddleware, LocalOnlyMiddleware
 from toeic_grader.writing_sessions import WritingStore
 
 log = logging.getLogger(__name__)
-
-
-class RevalidatedStatic(StaticFiles):
-    """Pages, CSS and JS are checked with the server on every load (cheap: ETag, local server), so
-    after an update the browser never mixes a new page with an old cached script or stylesheet."""
-
-    def file_response(self, *args: Any, **kwargs: Any) -> Response:
-        response = super().file_response(*args, **kwargs)
-        response.headers["Cache-Control"] = "no-cache"
-        return response
-
-
-def static_dir() -> Path:
-    return Path(str(resources.files("toeic_grader.web") / "static"))
 
 
 @asynccontextmanager
@@ -117,7 +99,6 @@ def create_app(
     )
     app.include_router(router)
     if engine_key is None:
-        app.mount("/", RevalidatedStatic(directory=static_dir(), html=True), name="static")
         app.add_middleware(LocalOnlyMiddleware, port=config.server.port)
     else:
         app.add_middleware(EngineOnlyMiddleware, port=config.server.port, key=engine_key)

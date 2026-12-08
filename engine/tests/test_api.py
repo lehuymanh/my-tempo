@@ -47,9 +47,10 @@ def _upload(client: TestClient, sid: str, q: int, seconds: float, tail: bytes | 
 RESP = {1: 45, 2: 45, 3: 30, 4: 30, 5: 15, 6: 15, 7: 30, 8: 15, 9: 15, 10: 30, 11: 60}
 
 
-def test_home_page_and_static(client: TestClient):
-    assert "Luyện TOEIC" in client.get("/").text
-    assert client.get("/js/recorder-worklet.js").status_code == 200
+def test_no_legacy_static_ui(client: TestClient):
+    for path in ("/", "/index.html", "/js/recorder-worklet.js"):
+        assert client.get(path).status_code == 404, path
+    assert client.get("/api/health").status_code == 200
 
 
 def test_config_exposes_structure(client: TestClient):
