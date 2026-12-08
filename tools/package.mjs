@@ -88,6 +88,8 @@ node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a
 if not errorlevel 1 set "NODE=node"
 if defined NODE goto co_node
 echo Chua co Node.js: dang tai Node.js 24 LTS tu nodejs.org, kiem ma SHA-256...
+rem Bo PSModulePath: mo tu cua so PowerShell 7 thi bien nay tro sang module cua ban 7, Windows PowerShell nap nham
+set "PSModulePath="
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\\tai-node.ps1"
 if exist "runtime\\node.exe" set "NODE=runtime\\node.exe"
 if defined NODE goto co_node

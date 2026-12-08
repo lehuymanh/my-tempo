@@ -21,9 +21,12 @@ try {
   $zip = Join-Path $tmp $name
   Write-Output ('Dang tai ' + $name + ' ...')
   Invoke-WebRequest -UseBasicParsing -Uri ($base + $name) -OutFile $zip
-  $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLower()
+  # .NET thay cho Get-FileHash, Expand-Archive: chay duoc ca khi PSModulePath tro nham sang module cua PowerShell 7
+  $fs = [IO.File]::OpenRead($zip)
+  try { $got = (([Security.Cryptography.SHA256]::Create().ComputeHash($fs)) | ForEach-Object { $_.ToString('x2') }) -join '' } finally { $fs.Dispose() }
   if ($got -ne $hash) { throw ('ma SHA-256 khong khop: tep tai ve bi hong hoac bi thay doi (' + $got + ')') }
-  Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [IO.Compression.ZipFile]::ExtractToDirectory($zip, $tmp)
   $dir = Join-Path $tmp ($name -replace '\.zip$', '')
   New-Item -ItemType Directory -Force -Path $Dich | Out-Null
   Copy-Item -LiteralPath (Join-Path $dir 'node.exe') -Destination (Join-Path $Dich 'node.exe') -Force

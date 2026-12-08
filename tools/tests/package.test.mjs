@@ -156,7 +156,9 @@ test('Cai-dat-Nhip.cmd: ASCII, CRLF, rem an toàn; chưa giải nén thì chỉ 
   assert.ok(/^[\x00-\x7f]*$/.test(ps), 'tai-node.ps1 chỉ ASCII (PowerShell 5.1 đọc tệp không BOM theo ANSI)');
   assert.match(ps, /https:\/\/nodejs\.org\/dist\/latest-v24\.x\//, 'tải từ nodejs.org, Node.js 24 LTS');
   assert.match(ps, /SHASUMS256\.txt/);
-  assert.match(ps, /Get-FileHash -Algorithm SHA256/);
+  assert.match(ps, /\[Security\.Cryptography\.SHA256\]::Create\(\)\.ComputeHash/, 'băm SHA-256 bằng .NET (không cần module Utility: chạy được cả khi mở từ PowerShell 7)');
+  assert.ok(!/Get-FileHash|Expand-Archive/.test(ps.split(/\r?\n/).filter((l) => !/^\s*#/.test(l)).join('\n')), 'không dùng cmdlet của module (PSModulePath của PowerShell 7 làm chúng hỏng)');
+  assert.ok(lines.indexOf('set "PSModulePath="') === dl - 1, 'bỏ PSModulePath ngay trước khi gọi powershell');
   assert.match(ps, /if \(\$got -ne \$hash\) \{ throw/, 'mã SHA-256 không khớp thì dừng, không dùng tệp');
 });
 

@@ -18,9 +18,11 @@ import readline from 'node:readline';
 const isWin = process.platform === 'win32';
 const isMac = process.platform === 'darwin';
 
+/** Biến môi trường cho powershell.exe: bỏ PSModulePath (thừa hưởng từ PowerShell 7 thì Windows PowerShell nạp nhầm module của bản 7). */
+const psEnv = (extra = {}) => ({ ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== 'psmodulepath')), ...extra });
 function powershell(script, env) {
   return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
-    { encoding: 'utf8', windowsHide: true, timeout: 24 * 3600 * 1000, env: { ...process.env, ...env } });
+    { encoding: 'utf8', windowsHide: true, timeout: 24 * 3600 * 1000, env: psEnv(env) });
 }
 
 function jxa(script, env) {
