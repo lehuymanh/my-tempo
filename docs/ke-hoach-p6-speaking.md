@@ -1,7 +1,7 @@
 # Kế hoạch P6: Speaking tốt hơn (nhập đề từ YouTube, bài mẫu tự nhiên vừa giờ, chấm độ trôi chảy)
 
 - **Ngày lập:** 2026-12-08
-- **Mốc nền:** `v2.1.0` (`main` `8058ee5`) và PR #23 (sửa 8 lỗi audit Nói & Viết, chưa merge).
+- **Mốc nền:** `v2.1.0` (`main` `8058ee5`) và PR #23 (sửa 8 lỗi audit Nói & Viết, đã merge `0555045`).
 - **Yêu cầu của người học:** chọn phương án B (bật lại nhập video đề Speaking từ link YouTube); rà soát toàn bộ phần Speaking; để AI nêu nhiều ví dụ hơn, nói tự nhiên, hay hơn và vừa thời gian thật; nghiên cứu cách chấm độ trôi chảy.
 - **Cách làm:** đã rà soát và nghiên cứu (chạy thật luồng đề video trên máy chủ thử, ba lượt rà mã và tra cứu có dẫn nguồn). Kế hoạch này chờ người học duyệt mục 4 rồi mới sửa mã.
 
@@ -82,7 +82,9 @@ Mỗi PR: `npm run check -- --engine`, `ruff`, test mới trượt trên mã cũ
 
 ## 4. Cần người học duyệt
 
-- [ ] Đổi luật trong `AGENTS.md`: cho phép trình nhập đề Speaking tải video YouTube khi người học tự dán link; agent không tự tải; chép chính tả giữ nguyên.
-- [ ] Thêm thư viện `yt-dlp`, `yt-dlp-ejs`, `deno` (khoảng 40 MB) vào phần cài Nói & Viết; bỏ tuỳ chọn đọc cookie trình duyệt.
-- [ ] Bảng hạn mức số từ ở P6.3 (15 giây: 25–30, tối đa 35; 30 giây: 50–60, tối đa 68; 60 giây: 105–120, tối đa 135).
-- [ ] Thứ tự ở mục 3.
+Đã duyệt ngày 2026-12-08 (người học trả lời "gộp nhé"):
+
+- [x] Đổi luật trong `AGENTS.md`: cho phép trình nhập đề Speaking tải video YouTube khi người học tự dán link; agent không tự tải; chép chính tả giữ nguyên.
+- [x] Thêm thư viện `yt-dlp`, `yt-dlp-ejs`, `deno` (khoảng 40 MB) vào phần cài Nói & Viết; bỏ tuỳ chọn đọc cookie trình duyệt.
+- [x] Bảng hạn mức số từ ở P6.3 (15 giây: 25–30, tối đa 35; 30 giây: 50–60, tối đa 68; 60 giây: 105–120, tối đa 135).
+- [x] Thứ tự ở mục 3 (bước 1 đã xong: PR #23 merge).
