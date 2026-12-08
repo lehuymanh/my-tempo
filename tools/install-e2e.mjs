@@ -195,6 +195,8 @@ async function main() {
     const out = path.join(results, `tinh-nang-${phase}.json`);
     const r = spawnSync(py, [path.join(ROOT, 'tools', 'features-e2e.py'), '--url', base, '--json', out, ...extra],
       { encoding: 'utf8', timeout: 20 * 60000, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
+    // Nhật ký máy chủ (kể cả lỗi của bộ máy Nói & Viết) vào kết quả: đọc lại được trên CI sau khi thư mục cài đã gỡ
+    try { fs.copyFileSync(path.join(target, 'du-lieu', 'nhat-ky', 'may-chu.log'), path.join(results, `may-chu-${phase}.log`)); } catch { /* chưa có */ }
     if (!fs.existsSync(out)) throw new Error(`features-e2e.py không chạy được (mã ${r.status}): ${tail(r.stderr || r.stdout, 8)}`);
     const j = JSON.parse(fs.readFileSync(out, 'utf8'));
     const bad = j.buoc.filter((s) => !s.ok);
@@ -244,11 +246,19 @@ async function main() {
     }, { fatal: true });
 
     // 2. Giải nén bằng công cụ của hệ điều hành
-    const unzip = (file, dest) => {
+    const countFiles = (d) => listRel(d).length;
+    const unzip = async (file, dest) => {
       if (isWin) {
-        const r = powershell('Expand-Archive -LiteralPath $env:Z -DestinationPath $env:D -Force', { env: { ...process.env, Z: file, D: dest } });
-        if (r.status !== 0) throw new Error(`Expand-Archive: ${tail(r.stderr)}`);
-        return 'Expand-Archive';
+        // Như người dùng: chuột phải → Extract All dùng bộ giải nén của Explorer (zipfldr, qua Shell.Application). CopyHere có
+        // thể trả về trước khi chép xong: chờ tới khi số tệp đứng yên. Không dùng được (máy không có giao diện) thì dùng tar.
+        fs.mkdirSync(dest, { recursive: true });
+        const r = powershell("$sh = New-Object -ComObject Shell.Application; $s = $sh.NameSpace($env:Z); $d = $sh.NameSpace($env:D); if (-not $s -or -not $d) { throw 'khong mo duoc' }; $d.CopyHere($s.Items(), 4 + 16 + 512 + 1024)", { env: { ...process.env, Z: file, D: dest } });
+        let last = -1, stable = 0;
+        for (let i = 0; i < 240 && stable < 6; i++) { await sleep(500); const n = countFiles(dest); stable = n === last && n > 0 ? stable + 1 : 0; last = n; if (i >= 40 && n === 0) break; }
+        if (r.status === 0 && last > 0) return 'Explorer (Extract All)';
+        const t = spawnSync('tar', ['-xf', file, '-C', dest], { encoding: 'utf8' });
+        if (t.status !== 0) throw new Error(`Explorer: ${tail(r.stderr)}; tar: ${tail(t.stderr)}`);
+        return `tar (Explorer không dùng được trên máy này: ${tail(r.stderr, 2) || 'không chép ra tệp nào'})`;
       }
       if (isMac) {
         const r = spawnSync('ditto', ['-x', '-k', file, dest], { encoding: 'utf8' });
@@ -262,28 +272,28 @@ async function main() {
       }
       return 'tools/lib/zip.mjs';
     };
-    await rep.step('Giải nén', () => {
-      const tool = unzip(zip, path.join(work, 'giai-nen'));
+    await rep.step('Giải nén', async () => {
+      const tool = await unzip(zip, path.join(work, 'giai-nen'));
       goi = path.join(work, 'giai-nen', 'Nhip');
       const need = ['index.html', 'tools/install.mjs', 'tools/launch.mjs', 'tools/lib/dialog.mjs', 'PHIEN-BAN.txt',
         ...(isMac ? ['Cai-dat-Nhip.command', 'Cai-dat-Noi-Viet.command', 'Go-cai-dat-Nhip.command', 'tools/mac/cai-dat.sh', 'tools/mac/cai-noi-viet.sh']
           : ['Cai-dat-Nhip.cmd', 'Go-cai-dat-Nhip.cmd', 'Nhip.cmd', 'Cai-dat-Noi-Viet.cmd', ...(isWin ? ['runtime/node.exe'] : [])])];
       const miss = need.filter((f) => !exists(goi, f));
-      if (miss.length && isWin) {
-        // Chẩn đoán: Windows Defender có cách ly tệp vừa giải nén không; tar của Windows có giải nén ra tệp đó không
-        const def = powershell("[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; try { Get-MpThreatDetection | Sort-Object InitialDetectionTime -Descending | Select-Object -First 5 | ForEach-Object { ($_.ThreatID, ($_.Resources -join ' '), $_.InitialDetectionTime) -join ' | ' }; Get-MpThreat | ForEach-Object { 'Mối đe doạ: ' + $_.ThreatName } } catch { 'Get-MpThreatDetection lỗi: ' + $_ }");
-        const alt = path.join(work, 'giai-nen-tar');
-        fs.mkdirSync(alt, { recursive: true });
-        spawnSync('tar', ['-xf', zip, '-C', alt], { encoding: 'utf8' });
-        const inTar = miss.filter((f) => exists(alt, 'Nhip', f));
-        throw new Error(`gói thiếu ${miss.join(', ')} sau Expand-Archive; tar giải nén ra: ${inTar.join(', ') || 'không'}; Defender: ${tail(def.stdout || def.stderr, 8) || '(không có phát hiện)'}`);
+      let note = '';
+      if (isWin) {
+        // Chẩn đoán (không làm bước trượt): Expand-Archive của PowerShell có giải nén đủ gói không, lỗi gì
+        const alt = path.join(work, 'giai-nen-expand-archive');
+        const e = powershell("[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; $ErrorActionPreference = 'Continue'; $ProgressPreference = 'SilentlyContinue'; Expand-Archive -LiteralPath $env:Z -DestinationPath $env:D -Force 2>&1 | ForEach-Object { 'LOI: ' + $_ }", { env: { ...process.env, Z: zip, D: alt } });
+        const n = countFiles(alt), want = countFiles(path.join(work, 'giai-nen'));
+        note = n === want ? '; Expand-Archive cũng đủ tệp' : `; Expand-Archive chỉ ra ${n}/${want} tệp: ${tail(e.stdout || e.stderr, 6) || 'không báo lỗi'}`;
+        fs.writeFileSync(path.join(results, 'expand-archive.txt'), `${e.stdout || ''}\n${e.stderr || ''}`);
       }
       if (miss.length) throw new Error(`gói thiếu ${miss.join(', ')}`);
       if (isMac) {
         const noExec = ['Cai-dat-Nhip.command', 'Cai-dat-Noi-Viet.command', 'Go-cai-dat-Nhip.command', 'tools/mac/cai-dat.sh'].filter((f) => !(fs.statSync(path.join(goi, f)).mode & 0o111));
         if (noExec.length) throw new Error(`mất quyền thực thi sau khi giải nén: ${noExec.join(', ')}`);
       }
-      return `${tool}: ${listRel(goi).length} tệp${isMac ? '; tệp .command giữ quyền thực thi' : ''}`;
+      return `${tool}: ${listRel(goi).length} tệp${isMac ? '; tệp .command giữ quyền thực thi' : ''}${note}`;
     }, { fatal: true });
 
     // 3. Dữ liệu TOEIC Grader cũ giả (chuyển một chiều sang du-lieu/noi-viet khi cài, ADR-006 Q9)
@@ -507,11 +517,11 @@ async function main() {
     });
 
     // 16. Windows: gói không kèm Node.js → trình cài tự tải Node.js 24 LTS (nodejs.org, kiểm SHA-256)
-    await rep.step('Tự tải Node.js (gói không kèm)', () => {
+    await rep.step('Tự tải Node.js (gói không kèm)', async () => {
       if (!isWin) return { skip: isMac ? 'macOS: đã kiểm ở bước Cài đặt (gói macOS không kèm Node.js)' : 'chỉ Windows, macOS' };
       if (!ci) return { skip: 'chế độ an toàn: không gọi mạng' };
       const p = buildPackage({ root: ROOT, out: path.join(work, 'dist-khong-node'), withRuntime: false, log: () => {} });
-      unzip(p.zip, path.join(work, 'giai-nen-khong-node'));
+      await unzip(p.zip, path.join(work, 'giai-nen-khong-node'));
       const g = path.join(work, 'giai-nen-khong-node', 'Nhip');
       const t2 = path.join(work, 'NhipKhongNode');
       const r = runCmd(path.join(g, 'Cai-dat-Nhip.cmd'), ['--target', t2, '--no-shortcuts', '--no-open'], { env: withoutOnPath(env, 'node.exe'), cwd: g, input: '' });
@@ -519,7 +529,10 @@ async function main() {
       fs.writeFileSync(path.join(results, 'tai-node.txt'), out);
       const dl = (out.match(/Da tai (node-v[\d.]+-win-\w+\.zip) \(ma SHA-256 khop\)/) || [])[1];
       if (r.status !== 0 || !dl || !exists(t2, 'runtime', 'node.exe') || !/Xong\./.test(out)) throw new Error(`không tự tải được Node.js (mã ${r.status}): ${tail(out, 8)}`);
-      const u = spawnSync(path.join(t2, 'runtime', 'node.exe'), [path.join(g, 'tools', 'install.mjs'), '--target', t2, '--uninstall', '--yes', '--xoa-du-lieu'], { encoding: 'utf8', cwd: os.tmpdir() });
+      // node.exe đang chạy thì Windows không xoá được nó: gỡ bằng bản sao node.exe ngoài thư mục cài (như Go-cai-dat-Nhip.cmd)
+      const nodeCopy = path.join(work, 'node-go-cai-dat.exe');
+      fs.copyFileSync(path.join(t2, 'runtime', 'node.exe'), nodeCopy);
+      const u = spawnSync(nodeCopy, [path.join(g, 'tools', 'install.mjs'), '--target', t2, '--uninstall', '--yes', '--xoa-du-lieu'], { encoding: 'utf8', cwd: os.tmpdir() });
       if (fs.existsSync(t2)) throw new Error(`gỡ bản thử không sạch: ${tail(u.stdout + u.stderr)}`);
       return `tải ${dl} (SHA-256 khớp), cài, gỡ sạch`;
     });

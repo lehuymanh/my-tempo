@@ -90,7 +90,7 @@ class Run:
         try:
             detail = fn() or ""
         except Exception as exc:
-            ok, detail = False, f"{type(exc).__name__}: {str(exc).splitlines()[0][:300] if str(exc) else ''}"
+            ok, detail = False, f"{type(exc).__name__}: {' '.join(str(exc).split())[:1200]}"
         self.page.wait_for_timeout(150)
         errs = list(dict.fromkeys(self.errors))
         if errs:
@@ -300,9 +300,18 @@ def flow_add_word(run: Run) -> str:
     run.page.click('#app-main button[data-action="new"]')
     form = run.page.locator("form#vocab-form")
     form.wait_for(state="visible", timeout=5000)
-    form.locator('input[name="word"]').fill(MARK_WORD)
-    form.locator('input[name="meaning"]').fill(MARK_MEANING)
-    run.page.wait_for_timeout(300)
+    # Hộp trượt ra rồi tự đặt con trỏ vào ô "Từ" (data-autofocus): gõ trước lúc đó thì chữ của ô "Nghĩa" lọt vào ô "Từ".
+    # Chờ hộp mở xong, điền, rồi kiểm lại từng ô (như người dùng nhìn lại trước khi bấm Thêm từ).
+    run.page.wait_for_timeout(600)
+    word, meaning = form.locator('input[name="word"]'), form.locator('input[name="meaning"]')
+    for _ in range(3):
+        word.fill(MARK_WORD)
+        meaning.fill(MARK_MEANING)
+        run.page.wait_for_timeout(300)
+        if word.input_value() == MARK_WORD and meaning.input_value() == MARK_MEANING:
+            break
+    else:
+        raise AssertionError(f"không điền được hộp Thêm từ vựng: {word.input_value()!r} / {meaning.input_value()!r}")
     run.page.locator('[role="dialog"]').get_by_role("button", name="Thêm từ", exact=True).click()
     run.page.wait_for_timeout(400)
     run.settle()

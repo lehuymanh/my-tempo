@@ -470,6 +470,8 @@ export function makeMacApps(target, { appsDir = macAppsDir(), version = '', node
   <key>CFBundleVersion</key><string>${xml(version || '1')}</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>LSUIElement</key><true/>
+  <key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
+  <key>LSRequiresNativeExecution</key><true/>
   <key>NhipThuMucCai</key><string>${xml(target)}</string>
 </dict>
 </plist>
