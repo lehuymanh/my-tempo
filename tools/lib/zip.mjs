@@ -2,7 +2,7 @@
  * Đọc và ghi tệp ZIP tối giản (đủ cho .docx), không phụ thuộc thư viện.
  *
  *   readZip(buf)       → Map<tên, Buffer>   dựa vào thư mục trung tâm; hỗ trợ stored (0) và deflate (8); có trần giải nén
- *   writeZip(entries)  → Buffer              entries: [{ name, data: Buffer | string }], nén deflate
+ *   writeZip(entries)  → Buffer              entries: [{ name, data: Buffer | string, mode? }], nén deflate; mode: quyền Unix
  */
 import zlib from 'node:zlib';
 
@@ -129,7 +129,10 @@ export function writeZip(entries) {
 
     const central = Buffer.alloc(46);
     central.writeUInt32LE(SIG_CENTRAL, 0);
-    central.writeUInt16LE(20, 4);
+    // e.mode (vd. 0o755): ghi quyền Unix (hệ "made by" = 3) để Archive Utility, ditto, unzip giữ quyền thực thi (.command trên
+    // macOS); không có mode: như trước (hệ MS-DOS, không thuộc tính ngoài)
+    central.writeUInt16LE(e.mode ? 0x0314 : 20, 4);
+    if (e.mode) central.writeUInt32LE(((0o100000 | (e.mode & 0o7777)) << 16) >>> 0, 38);
     central.writeUInt16LE(20, 6);
     central.writeUInt16LE(flags, 8);
     central.writeUInt16LE(8, 10);

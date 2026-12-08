@@ -6,7 +6,7 @@
   'use strict';
 
   const OFFLINE_MSG = 'Mở bằng Nhip.cmd để dùng Nói & Viết.';
-  const NETWORK_MSG = 'Không kết nối được với máy chủ Nhịp. Kiểm tra cửa sổ Nhip.cmd còn chạy không.';
+  const NETWORK_MSG = 'Không kết nối được với máy chủ Nhịp (Nhịp đã tắt?). Bấm biểu tượng Nhịp TOEIC để mở lại.';
   const INVALID_JSON_MSG = 'Phản hồi từ bộ máy Nói & Viết không hợp lệ.';
   const INVALID_PATH_MSG = 'Đường dẫn API Nói & Viết không hợp lệ.';
   const AUTH_MSG = 'Phiên làm việc đã hết hạn hoặc máy chủ Nhịp vừa khởi động lại. Hãy tải lại trang (F5).';

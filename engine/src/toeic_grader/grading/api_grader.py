@@ -279,6 +279,11 @@ class ApiGrader:
         self._lock = threading.Lock()
         self._jobs: dict[str, GradeJob] = {}
 
+    def busy(self) -> bool:
+        """A grading job is still running (Nhịp keeps its server up until it ends)."""
+        with self._lock:
+            return any(j.state == "running" for j in self._jobs.values())
+
     def get(self, job_id: str) -> dict[str, Any] | None:
         with self._lock:
             job = self._jobs.get(job_id)

@@ -218,7 +218,7 @@
         reject(err);
       };
       xhr.onerror = () => {
-        const err = new Error('Không gửi được tệp lên máy chủ Nhịp. Kiểm tra cửa sổ Nhip.cmd còn chạy không.');
+        const err = new Error('Không gửi được tệp lên máy chủ Nhịp (Nhịp đã tắt?). Bấm biểu tượng Nhịp TOEIC để mở lại rồi gửi lại.');
         err.status = 0;
         err.code = 'network';
         reject(err);

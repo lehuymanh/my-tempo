@@ -2,6 +2,23 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [Chưa phát hành]
+
+### Cài, mở, gỡ đơn giản (Windows và macOS)
+- **Bấm biểu tượng là mở, không chạy mãi:** lối tắt và ứng dụng "Nhịp TOEIC" chạy `tools/launch.mjs`: Nhịp đang chạy thì chỉ mở trình duyệt; chưa chạy thì chạy máy chủ ẩn (không còn cửa sổ đen phải giữ) rồi mở trình duyệt. Máy chủ mở theo cách này (`--tu-tat`) tự tắt khoảng 2 phút sau khi đóng mọi trang Nhịp, và chờ nếu bộ máy Nói & Viết đang phân tích, chấm bài (`/api/health` của bộ máy có thêm `busy`). Cổng 5180 bận thì dùng cổng trống tiếp theo.
+- **Cài ít thao tác:** `Cai-dat-Nhip.cmd` xong thì tự đóng và mở Nhịp (không còn "bấm phím bất kỳ"); gói không kèm Node.js thì tự tải Node.js 24 LTS từ nodejs.org, kiểm SHA-256 (`tools/tai-node.ps1`); chạy thẳng trong tệp zip thì chỉ cách giải nén. Cập nhật khi Nhịp đang mở: trình cài tự tắt Nhịp (`POST /api/shutdown`, qua đủ kiểm tra cookie, X-Nhip, Origin) rồi cập nhật.
+- **macOS (mới):** gói `Nhip-…-macos.zip`; `bash Cai-dat-Nhip.command` tự tải Node.js (đúng chip Apple Silicon/Intel, kiểm SHA-256), cài vào `~/Nhip`, tạo ứng dụng "Nhịp TOEIC" và "Gỡ cài đặt Nhịp TOEIC" trong `~/Applications` (biểu tượng `.icns` dựng từ `assets/nhip.ico`); `Cai-dat-Noi-Viet.command` cài Nói & Viết.
+- **Gỡ như mọi ứng dụng, chính xác với dữ liệu học:** Windows có mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng (một khoá HKCU của riêng người dùng); hộp thoại hỏi "Gỡ, giữ dữ liệu học" (mặc định), "Gỡ sạch" (dữ liệu học vào Thùng rác thành một mục "Dữ liệu học Nhịp <ngày giờ>", khôi phục được; không chuyển được thì giữ nguyên, không xoá gì) hoặc "Huỷ". Trình gỡ tự tắt Nhịp đang chạy, chỉ xoá trong thư mục cài (dấu nhận bản cài `.nhip-cai-dat.json`), từ chối thư mục hệ thống, thư mục nhà, kho mã nguồn; chỉ gỡ đúng lối tắt, ứng dụng, mục Ứng dụng của Nhịp. Trình cài từ chối cài vào thư mục đang có tệp khác.
+
+### Sửa lỗi
+- **Gói cài có thể mang trạng thái riêng của công cụ AI trên máy đóng gói:** `tools/package.mjs` lấy cả thư mục `.claude/`, nên `npm run package` trên máy cá nhân kéo theo tệp riêng (autoharness: khoá, hàng đợi, ý định; skill tự học). Nay chỉ lấy phần dùng chung có trong git (`.claude/settings.json`, skill `them-bai-hoc`). Bản phát hành dựng trên CI từ git nên không bị ảnh hưởng.
+- **Gỡ cài đặt sót bộ máy Nói & Viết trên macOS, Linux:** `tools/install.mjs --uninstall` bỏ qua liên kết tượng trưng của `engine/.venv` (`bin/python`, `lib64`), nên gỡ xong vẫn còn `engine/.venv` và thư mục cài, kể cả với `--xoa-du-lieu`. Nay gỡ cả liên kết (chỉ xoá liên kết, không đụng tệp nó trỏ tới). Windows không bị (venv Windows không dùng liên kết).
+
+### Kiểm thử
+- **Kiểm thử cài đặt từ đầu đến cuối (`tools/install-e2e.mjs`):** đóng gói → giải nén bằng công cụ của hệ điều hành → cài (kèm chuyển dữ liệu TOEIC Grader cũ) → lối tắt → mở Nhịp → kiểm thử tính năng qua trình duyệt → tắt, mở lại → cài Nói & Viết → cài đè khi đang mở → cập nhật giữ dữ liệu → gỡ giữ dữ liệu → cài lại → gỡ sạch. Chế độ mặc định an toàn trên máy thật; `--ci` làm đúng như người dùng (Cai-dat-Nhip.cmd, lối tắt, Go-cai-dat-Nhip.cmd).
+- **Kiểm thử tính năng qua trình duyệt (`tools/features-e2e.py`):** quét mọi trang (sáng/tối × 1366/375 px) và chạy các luồng chính bằng thao tác thật: hồ sơ, giao diện, xuất sao lưu, làm bài, sổ lỗi sai, ôn thẻ, thêm từ, ghi chú, thi thử, chép chính tả, Nói & Viết, dữ liệu còn sau khi tải lại và khởi động lại.
+- **Workflow `Kiểm thử cài đặt`** (`.github/workflows/kiem-thu-cai-dat.yml`): chạy trên máy Windows và macOS của GitHub Actions khi PR đổi phần cài đặt, hoặc chạy tay.
+
 ## [2.0.0] — 2026-12-08
 
 Bản phát hành hợp nhất đầy đủ 4 kỹ năng TOEIC (**Listening · Reading · Speaking · Writing**) cùng vòng tự học hằng ngày và bộ cài Windows hoàn chỉnh.

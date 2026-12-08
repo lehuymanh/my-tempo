@@ -47,7 +47,7 @@
     return e;
   }
   function networkError() {
-    const e = new Error('Mất kết nối với máy chủ Nhịp (cửa sổ Nhip.cmd còn mở không?)');
+    const e = new Error('Mất kết nối với máy chủ Nhịp (Nhịp đã tắt? Bấm biểu tượng Nhịp TOEIC để mở lại)');
     e.network = true;
     return e;
   }

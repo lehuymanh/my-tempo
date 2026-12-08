@@ -1,0 +1,76 @@
+# Kiểm thử cài đặt Nhịp trên máy Windows và macOS thật (tools/install-e2e.mjs --ci): đóng gói → giải nén bằng công cụ của
+# hệ điều hành → cài (Windows: Cai-dat-Nhip.cmd, lối tắt Desktop + Start Menu) → mở Nhịp (Windows: bằng lối tắt) → kiểm thử
+# tính năng qua trình duyệt (tools/features-e2e.py) → tắt, mở lại → cài Nói & Viết (Windows: Cai-dat-Noi-Viet.cmd tự tải uv)
+# → cài đè khi đang mở → cập nhật → gỡ (Windows: Go-cai-dat-Nhip.cmd) → cài lại → gỡ sạch.
+# Máy macOS tính phút Actions gấp 10, Windows gấp 2 (repo private): chỉ chạy khi PR vào main đổi phần cài đặt, đóng gói, máy
+# chủ, bộ máy Nói & Viết, hoặc chạy tay (tab Actions → "Kiểm thử cài đặt" → Run workflow).
+name: Kiểm thử cài đặt
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/install.mjs'
+      - 'tools/launch.mjs'
+      - 'tools/lib/dialog.mjs'
+      - 'tools/mac/**'
+      - 'tools/tai-node.ps1'
+      - 'tools/package.mjs'
+      - 'tools/install-e2e.mjs'
+      - 'tools/features-e2e.py'
+      - 'tools/server.mjs'
+      - 'tools/lib/engine.mjs'
+      - 'tools/lib/zip.mjs'
+      - 'Nhip.cmd'
+      - 'Cai-dat-Noi-Viet.cmd'
+      - 'engine/pyproject.toml'
+      - 'engine/uv.lock'
+      - '.github/workflows/kiem-thu-cai-dat.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kiem-thu-cai-dat-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cai-dat:
+    name: ${{ matrix.ten }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            ten: Windows
+            them: --uv-tu-cai
+          - os: macos-latest
+            ten: macOS
+            them: ''
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v10.4.2  # setup-uv chỉ có tag đủ số, không có tag gộp v10
+        with:
+          version: "0.12.20"
+          enable-cache: true
+          cache-dependency-glob: engine/uv.lock
+      # Python có Playwright để điều khiển trình duyệt (Edge hoặc Chrome có sẵn trên máy): engine/.venv của kho, không phải
+      # bản cài. Bộ máy Nói & Viết của bản cài do bước kiểm thử tự cài như người dùng.
+      - name: Python và Playwright cho bước điều khiển trình duyệt
+        working-directory: engine
+        run: uv sync --locked
+      - name: Kiểm thử từ cài đặt đến gỡ cài đặt
+        run: node tools/install-e2e.mjs --ci --noi-viet ${{ matrix.them }} --work "${{ runner.temp }}/install-e2e"
+      - name: Lưu kết quả, nhật ký, ảnh lúc trượt
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: kiem-thu-cai-dat-${{ matrix.ten }}
+          path: ${{ runner.temp }}/install-e2e/ket-qua
+          if-no-files-found: ignore

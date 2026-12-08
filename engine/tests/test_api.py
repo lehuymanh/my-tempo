@@ -53,6 +53,28 @@ def test_no_legacy_static_ui(client: TestClient):
     assert client.get("/api/health").status_code == 200
 
 
+def test_health_reports_busy_while_a_job_runs(client: TestClient):
+    """Nhịp's server (--tu-tat) stays up while the engine is busy: /api/health says so."""
+    state = client.app.state
+    first = client.get("/api/health").json()
+    assert first["busy"] is False and first["app"] and first["version"]
+    state.analysis._pending.add(("s1", 1))
+    assert client.get("/api/health").json()["busy"] is True
+    state.analysis._pending.clear()
+    assert client.get("/api/health").json()["busy"] is False
+
+    class Running:
+        state = "running"
+
+    state.claude_code._jobs["j1"] = Running()
+    assert client.get("/api/health").json()["busy"] is True
+    state.claude_code._jobs.clear()
+    state.api_grader._jobs["j2"] = Running()
+    assert client.get("/api/health").json()["busy"] is True
+    state.api_grader._jobs.clear()
+    assert client.get("/api/health").json()["busy"] is False
+
+
 def test_config_exposes_structure(client: TestClient):
     data = client.get("/api/config").json()
     assert data["structure"]["questions"]["11"]["resp_s"] == 60

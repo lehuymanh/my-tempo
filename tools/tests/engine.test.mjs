@@ -155,6 +155,20 @@ test('Nói & Viết: chưa cài, chết lúc khởi động, treo, trả lời l
   }
 });
 
+test('Nói & Viết: busy() hỏi /api/health của bộ máy (máy chủ --tu-tat chờ khi bộ máy đang phân tích, chấm bài); chưa sẵn sàng thì coi như rảnh', async () => {
+  for (const [busyEnv, want] of [['0', false], ['1', true]]) {
+    const eng = createEngine({ ...fake('ok'), env: { FAKE_ENGINE_MODE: 'ok', FAKE_ENGINE_BUSY: busyEnv } });
+    assert.equal(await eng.busy(), false, 'chưa chạy: coi như rảnh');
+    eng.start();
+    try {
+      await until(() => eng.ready());
+      assert.equal(await eng.busy(), want, `FAKE_ENGINE_BUSY=${busyEnv}`);
+    } finally {
+      await eng.stop();
+    }
+  }
+});
+
 test('Nói & Viết: tắt máy chủ ngay sau khi bộ máy chết (Ctrl+C tới cả nhóm tiến trình) thì không khởi động lại', { skip }, async () => {
   const s = await startServer(fake('ok', { restartDelayMs: 300 }));
   try {

@@ -1,26 +1,44 @@
 /**
- * Trình cài của gói Windows (chạy từ "Cai-dat-Nhip.cmd" trong gói đã giải nén, bằng runtime\node.exe kèm gói):
- *   node tools/install.mjs [--target <thư mục>] [--no-shortcuts] [--no-open] [--uninstall] [--xoa-du-lieu]
+ * Trình cài, trình gỡ Nhịp (Windows: Cai-dat-Nhip.cmd, Go-cai-dat-Nhip.cmd; macOS: Cai-dat-Nhip.command, ứng dụng
+ * "Gỡ cài đặt Nhịp TOEIC"):
+ *   node tools/install.mjs [--target <thư mục>] [--no-shortcuts] [--no-open]
+ *   node tools/install.mjs --uninstall [--target <thư mục>] [--hoi | --yes] [--xoa-du-lieu [--thung-rac]]
  *
- * - Cài cho riêng người dùng này, không cần quyền quản trị: mặc định %LOCALAPPDATA%\Programs\Nhip.
- * - Cài bản mới đè bản cũ: chép tệp ứng dụng, KHÔNG BAO GIỜ đụng dữ liệu học và tài liệu lớp (du-lieu/,
- *   content/sessions/, content/_inbox/, tai-lieu/); dựng lại data/content.js từ content/sessions/ của máy đó.
- * - Tệp được chép theo nội dung (không kèm nhãn "tải từ Internet" của tệp zip), như mọi trình cài, để Windows không hỏi
- *   lại mỗi lần mở Nhip.cmd.
- * - Lối tắt "Nhịp TOEIC" trên Desktop và Start Menu (biểu tượng assets\nhip.ico, cửa sổ máy chủ thu nhỏ).
- * - --uninstall: gỡ lối tắt và tệp ứng dụng; giữ dữ liệu học trừ khi thêm --xoa-du-lieu.
- * Không sửa registry, không sửa PATH, không cần mạng.
+ * Cài (cho riêng người dùng này, không cần quyền quản trị, không sửa PATH):
+ * - Thư mục: Windows %LOCALAPPDATA%\Programs\Nhip; macOS, Linux ~/Nhip. Thư mục đã có tệp khác (không phải Nhịp) thì từ chối.
+ * - Cài bản mới đè bản cũ: chép tệp ứng dụng, KHÔNG BAO GIỜ đụng dữ liệu học và tài liệu lớp (du-lieu/, content/sessions/,
+ *   content/_inbox/, tai-lieu/); dựng lại data/content.js từ content/sessions/ của máy đó. Nhịp đang chạy thì tự tắt trước
+ *   (POST /api/shutdown, như bấm tắt: dữ liệu đã lưu, trang đang mở tự gửi lại phần chưa lưu khi Nhịp mở lại).
+ * - Tệp được chép theo nội dung (không kèm nhãn "tải từ Internet" của tệp zip), để hệ điều hành không hỏi lại mỗi lần mở.
+ * - Dấu nhận bản cài .nhip-cai-dat.json: trình gỡ chỉ chạy trên thư mục có dấu này (hoặc đúng cấu trúc của Nhịp).
+ * - Windows: lối tắt "Nhịp TOEIC" trên Desktop và Start Menu chạy tools\launch.mjs (không cửa sổ dòng lệnh ở lại); mục
+ *   "Nhịp TOEIC" trong Cài đặt → Ứng dụng (một khoá của riêng người dùng: HKCU\…\Uninstall\NhipTOEIC) để gỡ như mọi ứng dụng.
+ * - macOS: ~/Applications/Nhịp TOEIC.app (mở) và ~/Applications/Gỡ cài đặt Nhịp TOEIC.app (gỡ), có trong Launchpad, Spotlight.
+ * - Chuyển dữ liệu TOEIC Grader cũ (%LOCALAPPDATA%\toeic-grader) sang du-lieu/noi-viet, một chiều, giữ bản gốc (ADR-006 Q9).
+ *
+ * Gỡ: tắt Nhịp đang chạy, gỡ lối tắt, mục Ứng dụng, ứng dụng macOS, rồi tệp ứng dụng (kể cả bộ máy Nói & Viết engine/.venv).
+ * - Mặc định giữ dữ liệu học trong thư mục cài (cài lại là thấy đủ như cũ).
+ * - --hoi (nhấp đúp tệp gỡ, mục Ứng dụng, ứng dụng gỡ): hộp thoại chọn "giữ dữ liệu học", "gỡ sạch" hoặc "huỷ"; gỡ sạch thì
+ *   dữ liệu học vào Thùng rác (khôi phục được), không xoá vĩnh viễn; không chuyển được thì giữ nguyên, báo lại.
+ * - --xoa-du-lieu: xoá cả dữ liệu học (vĩnh viễn; thêm --thung-rac để chuyển vào Thùng rác). --yes: không hỏi.
+ * - Chỉ xoá tệp nằm trong thư mục cài, không đi theo liên kết tượng trưng ra ngoài; từ chối thư mục hệ thống, thư mục nhà.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { alert, choose, trash } from './lib/dialog.mjs';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-/** Dữ liệu của người học trong thư mục cài: không ghi đè, không xoá khi cập nhật. */
+/** Dữ liệu của người học trong thư mục cài: không ghi đè, không xoá khi cập nhật hay gỡ (trừ khi người học chọn gỡ sạch). */
 export const USER_DATA = ['du-lieu', 'content/sessions', 'content/_inbox', 'tai-lieu'];
+/** Dấu nhận bản cài (thư mục gốc của bản cài): trình gỡ chỉ chạy trên thư mục có dấu này. Giữ lại khi gỡ mà giữ dữ liệu học. */
+export const MARKER = '.nhip-cai-dat.json';
+const APP_ID = 'nhip-toeic';
 const APP_NAME = 'Nhịp TOEIC';
+const isWin = process.platform === 'win32';
+const isMac = process.platform === 'darwin';
 
 function args(argv) {
   const out = { _: [] };
@@ -28,14 +46,22 @@ function args(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) { out._.push(a); continue; }
     const k = a.slice(2);
-    if (['no-shortcuts', 'no-open', 'uninstall', 'xoa-du-lieu', 'yes'].includes(k)) out[k] = true; else out[k] = argv[++i];
+    if (['no-shortcuts', 'no-open', 'uninstall', 'xoa-du-lieu', 'thung-rac', 'yes', 'hoi'].includes(k)) out[k] = true; else out[k] = argv[++i];
   }
   return out;
 }
 
-export function defaultTarget(env = process.env) {
-  const local = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-  return path.join(local, 'Programs', 'Nhip');
+const readText = (f) => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return ''; } };
+const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export function defaultTarget(env = process.env, platform = process.platform) {
+  if (platform === 'win32') {
+    const local = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+    return path.join(local, 'Programs', 'Nhip');
+  }
+  // macOS, Linux: thư mục nhà, dễ thấy; không đặt trong ~/Documents (iCloud có thể đồng bộ dở tệp SQLite) hay ~/Library
+  return path.join(env.HOME || os.homedir(), 'Nhip');
 }
 
 /** Thư mục dữ liệu của TOEIC Grader độc lập trước đây (%LOCALAPPDATA%\toeic-grader). */
@@ -80,14 +106,19 @@ export function migrateLegacyGraderData(target, { legacyDir = null, env = proces
 
 const rel = (p) => p.split(path.sep).join('/');
 const isUserData = (r) => USER_DATA.some((d) => r === d || r.startsWith(`${d}/`));
+const isKept = (r) => isUserData(r) || r === MARKER;
 
-/** Mọi tệp của gói (đường dẫn tương đối, dấu "/"). */
-function listFiles(dir, base = dir) {
+/**
+ * Mọi tệp của gói (đường dẫn tương đối, dấu "/"). links: kể cả liên kết tượng trưng, không đi vào chúng. Môi trường Python
+ * của Nói & Viết (engine/.venv) trên macOS, Linux có liên kết (bin/python → python3.12, lib64 → lib); bỏ qua chúng thì gỡ
+ * cài đặt để sót engine/.venv và không xoá được thư mục cài, kể cả với --xoa-du-lieu.
+ */
+function listFiles(dir, base = dir, { links = false } = {}) {
   const out = [];
   for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, d.name);
-    if (d.isDirectory()) out.push(...listFiles(p, base));
-    else if (d.isFile()) out.push(rel(path.relative(base, p)));
+    if (d.isDirectory()) out.push(...listFiles(p, base, { links }));
+    else if (d.isFile() || (links && d.isSymbolicLink())) out.push(rel(path.relative(base, p)));
   }
   return out;
 }
@@ -102,18 +133,74 @@ export function copyApp(src, target) {
     const to = path.join(target, ...r.split('/'));
     if ((isUserData(r) || r === 'data/content.js') && fs.existsSync(to)) { kept++; continue; }
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    // Chép theo nội dung, không kèm luồng dữ liệu phụ (Zone.Identifier) của tệp zip tải về
+    // Chép theo nội dung, không kèm luồng dữ liệu phụ (Zone.Identifier) hay thuộc tính cách ly (com.apple.quarantine)
     fs.writeFileSync(to, fs.readFileSync(path.join(src, ...r.split('/'))));
+    if (!isWin) { try { fs.chmodSync(to, fs.statSync(path.join(src, ...r.split('/'))).mode & 0o777); } catch { /* bỏ qua */ } }
     copied++;
   }
   return { copied, kept };
 }
 
-/** node dùng cho lối tắt và MCP: runtime\node.exe của gói nếu có, không thì node trên PATH. */
+/** Ghi dấu nhận bản cài. */
+export function writeMarker(target, { version = '' } = {}) {
+  const old = readJson(path.join(target, MARKER)) || {};
+  const data = { app: APP_ID, version, installedAt: old.installedAt || new Date().toISOString(), updatedAt: new Date().toISOString(), platform: process.platform };
+  fs.writeFileSync(path.join(target, MARKER), `${JSON.stringify(data, null, 2)}\n`);
+}
+
+// Đường dẫn thật trước khi so: Windows có tên ngắn 8.3 (C:\Users\RUNNER~1\…, os.tmpdir() hay trả kiểu này), macOS có /tmp →
+// /private/tmp; so chuỗi thô thì một thư mục được bảo vệ đổi cách viết là lọt qua chốt an toàn
+const norm = (p) => {
+  let r = path.resolve(p);
+  try { r = fs.realpathSync.native(r); } catch { /* chưa có: so theo đường dẫn đã chuẩn hoá */ }
+  r = r.replace(/[\\/]+$/, '') || r;
+  return isWin || isMac ? r.toLowerCase() : r;
+};
+
+/** Thư mục không bao giờ được cài vào hay gỡ (gốc ổ đĩa, thư mục nhà và các thư mục quen thuộc của nó, thư mục hệ thống). */
+function protectedDirs(env = process.env) {
+  const home = os.homedir();
+  const list = [home, ...['Desktop', 'Documents', 'Downloads', 'Pictures', 'Music', 'Videos', 'Movies', 'AppData', 'Library', 'Applications', 'OneDrive'].map((d) => path.join(home, d)),
+    env.SystemRoot, env.windir, env.ProgramFiles, env['ProgramFiles(x86)'], env.ProgramData, env.LOCALAPPDATA, env.APPDATA, env.USERPROFILE,
+    env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Programs'), os.tmpdir(),
+    '/', '/Applications', '/System', '/Library', '/Users', '/usr', '/bin', '/sbin', '/etc', '/var', '/opt', '/tmp', '/home', '/root'];
+  return new Set(list.filter(Boolean).map(norm));
+}
+
+/** Thư mục là bản cài Nhịp: có dấu nhận bản cài, hoặc đúng cấu trúc của Nhịp (bản cài trước khi có dấu, hay bản chạy tại chỗ). */
+export function isNhipDir(dir) {
+  const m = readJson(path.join(dir, MARKER));
+  if (m && m.app === APP_ID) return true;
+  const pkg = readJson(path.join(dir, 'package.json'));
+  return !!(pkg && pkg.name === 'nhip-toeic' && fs.existsSync(path.join(dir, 'index.html')) && fs.existsSync(path.join(dir, 'tools', 'install.mjs')));
+}
+
+/** Lý do không được gỡ thư mục này (null: được). */
+export function uninstallRefusal(target) {
+  if (protectedDirs().has(norm(target))) return `${target} là thư mục hệ thống hoặc thư mục cá nhân, không phải thư mục cài Nhịp`;
+  if (!fs.existsSync(target)) return `không thấy ${target}`;
+  if (!isNhipDir(target)) return `${target} không phải thư mục cài Nhịp (không có ${MARKER})`;
+  // Kho mã nguồn (git clone) có cùng cấu trúc với bản cài: không bao giờ gỡ nó
+  if (fs.existsSync(path.join(target, '.git'))) return `${target} là kho mã nguồn (có .git), không phải bản cài`;
+  return null;
+}
+
+/** Lý do không được cài vào thư mục này (null: được). Thư mục rỗng, chưa có, hay bản cài Nhịp thì được. */
+export function installRefusal(target) {
+  if (protectedDirs().has(norm(target))) return `${target} là thư mục hệ thống hoặc thư mục cá nhân: chọn một thư mục riêng cho Nhịp`;
+  if (!fs.existsSync(target)) return null;
+  if (!fs.statSync(target).isDirectory()) return `${target} là một tệp`;
+  if (!fs.readdirSync(target).length || isNhipDir(target)) return null;
+  return `${target} đã có tệp khác (không phải Nhịp): chọn thư mục khác bằng --target`;
+}
+
+/** node dùng cho lối tắt và MCP: runtime\node.exe (runtime/node) của gói nếu có, không thì node trên PATH. */
 export function nodeFor(target) {
-  const rt = path.join(target, 'runtime', process.platform === 'win32' ? 'node.exe' : 'node');
+  const rt = path.join(target, 'runtime', isWin ? 'node.exe' : 'node');
   return fs.existsSync(rt) ? rt : 'node';
 }
+/** Như nodeFor nhưng luôn là đường dẫn đầy đủ (lối tắt, ứng dụng macOS chạy không có PATH của dòng lệnh). */
+const nodeAbs = (target) => { const n = nodeFor(target); return n === 'node' ? process.execPath : n; };
 
 /** Cấu hình MCP trong thư mục cài (Claude Code, Cursor, VS Code): trỏ tới node kèm gói khi máy không có node trên PATH. */
 export function pointMcpToRuntime(target, { onPath = hasNodeOnPath() } = {}) {
@@ -133,7 +220,7 @@ export function pointMcpToRuntime(target, { onPath = hasNodeOnPath() } = {}) {
 }
 
 function hasNodeOnPath(env = process.env) {
-  const exe = process.platform === 'win32' ? ['node.exe'] : ['node'];
+  const exe = isWin ? ['node.exe'] : ['node'];
   return String(env.PATH || env.Path || '').split(path.delimiter).filter(Boolean)
     .some((d) => exe.some((e) => { try { return fs.statSync(path.join(d, e)).isFile(); } catch { return false; } }));
 }
@@ -143,6 +230,52 @@ function rebuild(target) {
   const r = spawnSync(nodeFor(target), [path.join(target, 'tools', 'content.mjs'), 'build'], { cwd: target, encoding: 'utf8', windowsHide: true, timeout: 120000 });
   return { ok: r.status === 0, text: `${r.stdout || ''}${r.stderr || ''}`.trim() };
 }
+
+// ---------- Nhịp đang chạy: tìm và tắt ----------
+
+/** Cổng và mã thông báo của Nhịp thuộc thư mục cài này (du-lieu/.cong, du-lieu/.token). */
+function serverOf(target) {
+  const data = path.join(target, 'du-lieu');
+  const saved = Number(readText(path.join(data, '.cong'))) || 0;
+  return { token: readText(path.join(data, '.token')), ports: [...new Set([saved, ...Array.from({ length: 10 }, (_, i) => 5180 + i)].filter(Boolean))] };
+}
+
+/**
+ * Tắt Nhịp của thư mục cài này nếu đang chạy (máy chủ chạy ẩn, không còn cửa sổ để đóng). Trả 'khong-chay' | 'da-tat' |
+ * 'ban-cu' (bản cũ chưa có lệnh tắt: phải đóng cửa sổ Nhịp bằng tay) | 'khong-tat-duoc'.
+ */
+export async function stopRunning(target, { timeoutMs = 25000 } = {}) {
+  const { token, ports } = serverOf(target);
+  if (!token) return 'khong-chay';
+  const headers = { cookie: `nhip_token=${token}` };
+  for (const port of ports) {
+    const base = `http://127.0.0.1:${port}`;
+    let ok = false;
+    try {
+      const r = await fetch(`${base}/api/health`, { headers, signal: AbortSignal.timeout(1200) });
+      ok = r.status === 200 && (await r.json().catch(() => ({}))).app === APP_ID;
+    } catch { /* không ai nghe */ }
+    if (!ok) continue;
+    let r;
+    try { r = await fetch(`${base}/api/shutdown`, { method: 'POST', headers: { ...headers, 'X-Nhip': '1', 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(5000) }); } catch { r = null; }
+    if (r && r.status === 404) return 'ban-cu';
+    // Tắt xong hẳn khi cổng đã đóng VÀ du-lieu/.cong đã mất: máy chủ đóng cổng trước, rồi chờ bộ máy Nói & Viết thoát, sao lưu,
+    // đóng CSDL, cuối cùng mới xoá .cong. Chỉ chờ cổng đóng thì bộ máy (Python) có thể còn ghi tệp (__pycache__) hay giữ khoá
+    // tệp (Windows) đúng lúc trình gỡ đang xoá.
+    const portFile = path.join(target, 'du-lieu', '.cong');
+    const t0 = Date.now();
+    while (Date.now() - t0 < timeoutMs) {
+      let up = true;
+      try { await fetch(`${base}/api/health`, { headers, signal: AbortSignal.timeout(800) }); } catch { up = false; }
+      if (!up && readText(portFile) !== String(port)) { await sleep(isWin ? 1000 : 200); return 'da-tat'; }
+      await sleep(300);
+    }
+    return 'khong-tat-duoc';
+  }
+  return 'khong-chay';
+}
+
+// ---------- Windows: lối tắt, mục Ứng dụng ----------
 
 // Lối tắt qua IShellLinkW (Unicode). WScript.Shell ghi đường dẫn bằng bảng mã ANSI: tên tài khoản có dấu
 // (C:\Users\Nguyễn Văn A\…) thành "Nguy?n" và lối tắt hỏng.
@@ -193,16 +326,24 @@ namespace NhipLink {
   }
 }`;
 
+/** Biến môi trường cho powershell.exe: bỏ PSModulePath (thừa hưởng từ PowerShell 7 thì Windows PowerShell nạp nhầm module của bản 7). */
+const psEnv = (extra = {}) => Object.fromEntries(Object.entries({ ...process.env, ...extra }).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
+function powershell(script, env = {}) {
+  return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+    { encoding: 'utf8', windowsHide: true, timeout: 60000, env: psEnv(env) });
+}
+
 function runLinkScript(body, env) {
-  const script = `$ErrorActionPreference = 'Stop'\nAdd-Type -TypeDefinition $env:NHIP_LINK_CS\n[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false\n${body}`;
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
-    { encoding: 'utf8', windowsHide: true, timeout: 60000, env: { ...process.env, NHIP_LINK_CS: SHELL_LINK_CS, ...env } });
+  const r = powershell(`$ErrorActionPreference = 'Stop'\nAdd-Type -TypeDefinition $env:NHIP_LINK_CS\n[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false\n${body}`, { NHIP_LINK_CS: SHELL_LINK_CS, ...env });
   if (r.status !== 0) throw new Error(psError(r.stderr));
   return String(r.stdout || '');
 }
 
-/** Lối tắt Desktop và Start Menu; dirs: thư mục khác (test). Trả danh sách tệp .lnk đã tạo. */
-export function makeShortcuts(target, { dirs = null } = {}) {
+/**
+ * Lối tắt Desktop và Start Menu: chạy node tools\launch.mjs (cửa sổ thu nhỏ, đóng ngay khi đã mở trình duyệt), biểu tượng
+ * assets\nhip.ico. dirs: thư mục khác (test). Trả danh sách tệp .lnk đã tạo.
+ */
+export function makeShortcuts(target, { dirs = null, node = nodeAbs(target) } = {}) {
   try {
     const out = runLinkScript(`
 $dirs = if ($env:NHIP_LNK_DIRS) { $env:NHIP_LNK_DIRS -split '\\|' } else { @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) }
@@ -210,10 +351,10 @@ $made = @()
 foreach ($dir in $dirs) {
   if (-not $dir) { continue }
   $file = Join-Path $dir '${APP_NAME}.lnk'
-  [NhipLink.Link]::Save($file, (Join-Path $env:SystemRoot 'System32\\cmd.exe'), ('/c "' + (Join-Path $env:NHIP_TARGET 'Nhip.cmd') + '"'), $env:NHIP_TARGET, (Join-Path $env:NHIP_TARGET 'assets\\nhip.ico'), 7, 'Sổ học TOEIC')
+  [NhipLink.Link]::Save($file, $env:NHIP_NODE, ('"' + (Join-Path $env:NHIP_TARGET 'tools\\launch.mjs') + '"'), $env:NHIP_TARGET, (Join-Path $env:NHIP_TARGET 'assets\\nhip.ico'), 7, 'Sổ học TOEIC')
   $made += $file
 }
-[Console]::Out.Write(($made -join [char]10))`, { NHIP_TARGET: target, NHIP_LNK_DIRS: dirs ? dirs.join('|') : '' });
+[Console]::Out.Write(($made -join [char]10))`, { NHIP_TARGET: target, NHIP_NODE: node, NHIP_LNK_DIRS: dirs ? dirs.join('|') : '' });
     return out.split('\n').map((s) => s.trim()).filter(Boolean);
   } catch (e) { throw new Error(`không tạo được lối tắt: ${e.message}`); }
 }
@@ -233,61 +374,310 @@ function psError(stderr) {
 }
 
 // Gỡ lối tắt trên Desktop và Start Menu. NHIP_LNK_DIRS (các thư mục cách nhau bằng |) thay cho hai nơi đó, như makeShortcuts: để
-// test chạy trình gỡ thật mà không xoá lối tắt "Nhịp TOEIC" thật của người chạy test.
+// test chạy trình gỡ thật mà không xoá lối tắt "Nhịp TOEIC" thật của người chạy test. Chỉ xoá đúng tệp "Nhịp TOEIC.lnk".
 function removeShortcuts() {
-  const script = `
+  powershell(`
 $dirs = if ($env:NHIP_LNK_DIRS) { $env:NHIP_LNK_DIRS -split '\\|' } else { @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) }
 foreach ($dir in $dirs) {
   if (-not $dir) { continue }
   $f = Join-Path $dir '${APP_NAME}.lnk'
   if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
-}`;
-  spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { windowsHide: true, timeout: 60000 });
+}`);
 }
 
-/** Gỡ tệp ứng dụng (giữ dữ liệu học, trừ khi wipeData). */
-export function uninstall(target, { wipeData = false } = {}) {
-  let removed = 0;
-  for (const r of listFiles(target)) {
-    if (!wipeData && isUserData(r)) continue;
-    fs.rmSync(path.join(target, ...r.split('/')), { force: true });
-    removed++;
+/** Khoá mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng (của riêng người dùng, không cần quyền quản trị). NHIP_REG_KEY thay khoá (test). */
+export const regKey = (env = process.env) => env.NHIP_REG_KEY || 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\NhipTOEIC';
+
+/** Ghi mục Ứng dụng: tên, phiên bản, biểu tượng, nơi cài, lệnh gỡ (Go-cai-dat-Nhip.cmd: hộp thoại giữ hay gỡ sạch dữ liệu học). */
+export function registerApp(target, { version = '' } = {}) {
+  let kb = 0;
+  try { for (const r of listFiles(target)) if (!isKept(r)) kb += fs.statSync(path.join(target, ...r.split('/'))).size; } catch { /* bỏ qua */ }
+  const r = powershell(`
+$ErrorActionPreference = 'Stop'
+$k = $env:NHIP_REG
+New-Item -Path $k -Force | Out-Null
+$go = '"' + (Join-Path $env:NHIP_TARGET 'Go-cai-dat-Nhip.cmd') + '"'
+New-ItemProperty -Path $k -Name DisplayName -Value $env:NHIP_NAME -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $k -Name DisplayVersion -Value $env:NHIP_VERSION -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $k -Name Publisher -Value 'Nhịp' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $k -Name DisplayIcon -Value (Join-Path $env:NHIP_TARGET 'assets\\nhip.ico') -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $k -Name InstallLocation -Value $env:NHIP_TARGET -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $k -Name UninstallString -Value $go -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $k -Name QuietUninstallString -Value ($go + ' --yes') -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $k -Name NoModify -Value 1 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $k -Name NoRepair -Value 1 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $k -Name EstimatedSize -Value ([int]$env:NHIP_KB) -PropertyType DWord -Force | Out-Null`,
+  { NHIP_REG: regKey(), NHIP_TARGET: target, NHIP_NAME: APP_NAME, NHIP_VERSION: version, NHIP_KB: String(Math.round(kb / 1024)) });
+  if (r.status !== 0) throw new Error(`không ghi được mục Ứng dụng: ${psError(r.stderr)}`);
+}
+
+/** Đọc mục Ứng dụng (test, kiểm thử cài đặt): { DisplayName, UninstallString, InstallLocation, … } hoặc null. */
+export function readAppEntry() {
+  const r = powershell("[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false\nif (Test-Path -LiteralPath $env:NHIP_REG) { Get-ItemProperty -LiteralPath $env:NHIP_REG | Select-Object DisplayName, DisplayVersion, DisplayIcon, InstallLocation, UninstallString, QuietUninstallString | ConvertTo-Json -Compress }", { NHIP_REG: regKey() });
+  const t = String(r.stdout || '').trim();
+  return t ? JSON.parse(t) : null;
+}
+
+/** Xoá mục Ứng dụng, chỉ khi nó trỏ đúng thư mục cài này (không xoá mục của bản cài ở nơi khác). */
+export function unregisterApp(target) {
+  powershell(`
+$k = $env:NHIP_REG
+if (Test-Path -LiteralPath $k) {
+  $loc = (Get-ItemProperty -LiteralPath $k).InstallLocation
+  if (-not $loc -or ([IO.Path]::GetFullPath($loc).TrimEnd('\\') -ieq [IO.Path]::GetFullPath($env:NHIP_TARGET).TrimEnd('\\'))) { Remove-Item -LiteralPath $k -Recurse -Force }
+}`, { NHIP_REG: regKey(), NHIP_TARGET: target });
+}
+
+// ---------- macOS: ứng dụng trong ~/Applications ----------
+
+export const MAC_APPS = [
+  { name: `${APP_NAME}.app`, id: 'vn.nhip.toeic', exec: 'nhip', run: (node, target) => [node, path.join(target, 'tools', 'launch.mjs')] },
+  { name: `Gỡ cài đặt ${APP_NAME}.app`, id: 'vn.nhip.toeic.go-cai-dat', exec: 'go-cai-dat', run: (node, target) => [node, path.join(target, 'tools', 'install.mjs'), '--target', target, '--uninstall', '--hoi'] },
+];
+export const macAppsDir = (env = process.env) => env.NHIP_MAC_APPS || path.join(env.HOME || os.homedir(), 'Applications');
+
+const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const sq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+
+/** Biểu tượng .icns cho ứng dụng macOS, dựng từ các ảnh PNG trong assets/nhip.ico (16, 32, 64, 256 px). */
+export function icnsFromIco(ico) {
+  const types = { 16: 'icp4', 32: 'icp5', 64: 'icp6', 256: 'ic08' };
+  const parts = [];
+  const n = ico.readUInt16LE(4);
+  for (let i = 0; i < n; i++) {
+    const o = 6 + 16 * i;
+    const w = ico[o] || 256, size = ico.readUInt32LE(o + 8), off = ico.readUInt32LE(o + 12);
+    const data = ico.subarray(off, off + size);
+    if (!types[w] || data.readUInt32BE(0) !== 0x89504e47) continue; // chỉ ảnh PNG
+    const head = Buffer.alloc(8);
+    head.write(types[w], 0, 'ascii');
+    head.writeUInt32BE(8 + data.length, 4);
+    parts.push(head, data);
   }
-  // Xoá thư mục rỗng còn lại
-  const prune = (dir) => {
-    for (const d of fs.readdirSync(dir, { withFileTypes: true })) if (d.isDirectory()) prune(path.join(dir, d.name));
-    if (dir !== target && !fs.readdirSync(dir).length) fs.rmdirSync(dir);
-  };
-  prune(target);
-  if (!fs.readdirSync(target).length) fs.rmdirSync(target);
+  const body = Buffer.concat(parts);
+  const head = Buffer.alloc(8);
+  head.write('icns', 0, 'ascii');
+  head.writeUInt32BE(8 + body.length, 4);
+  return Buffer.concat([head, body]);
+}
+
+/** Tạo (hoặc làm mới) hai ứng dụng macOS trỏ vào thư mục cài. Trả danh sách đường dẫn .app. */
+export function makeMacApps(target, { appsDir = macAppsDir(), version = '', node = nodeAbs(target) } = {}) {
+  const icon = icnsFromIco(fs.readFileSync(path.join(target, 'assets', 'nhip.ico')));
+  const made = [];
+  for (const a of MAC_APPS) {
+    const app = path.join(appsDir, a.name);
+    if (fs.existsSync(app) && !isOurMacApp(app)) throw new Error(`đã có ${app} không phải của Nhịp: đổi tên hoặc chuyển nó đi rồi cài lại`);
+    fs.rmSync(app, { recursive: true, force: true });
+    fs.mkdirSync(path.join(app, 'Contents', 'MacOS'), { recursive: true });
+    fs.mkdirSync(path.join(app, 'Contents', 'Resources'), { recursive: true });
+    const plist = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key><string>${a.exec}</string>
+  <key>CFBundleIdentifier</key><string>${a.id}</string>
+  <key>CFBundleName</key><string>${xml(a.name.replace(/\.app$/, ''))}</string>
+  <key>CFBundleDisplayName</key><string>${xml(a.name.replace(/\.app$/, ''))}</string>
+  <key>CFBundleIconFile</key><string>nhip</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>${xml(version || '1')}</string>
+  <key>CFBundleVersion</key><string>${xml(version || '1')}</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>LSUIElement</key><true/>
+  <key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
+  <key>LSRequiresNativeExecution</key><true/>
+  <key>NhipThuMucCai</key><string>${xml(target)}</string>
+</dict>
+</plist>
+`;
+    fs.writeFileSync(path.join(app, 'Contents', 'Info.plist'), plist);
+    fs.writeFileSync(path.join(app, 'Contents', 'Resources', 'nhip.icns'), icon);
+    const exe = path.join(app, 'Contents', 'MacOS', a.exec);
+    fs.writeFileSync(exe, `#!/bin/bash\n# ${a.name}: tạo bởi tools/install.mjs của Nhịp (thư mục cài ${target.replace(/\n/g, ' ')})\nexec ${a.run(node, target).map(sq).join(' ')}\n`);
+    fs.chmodSync(exe, 0o755);
+    made.push(app);
+  }
+  // Báo LaunchServices để Launchpad, Spotlight thấy ngay (không có cũng được: macOS tự quét ~/Applications)
+  const lsr = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
+  if (isMac && fs.existsSync(lsr)) for (const app of made) spawnSync(lsr, ['-f', app], { stdio: 'ignore', timeout: 20000 });
+  return made;
+}
+
+/** Ứng dụng là của Nhịp (CFBundleIdentifier của MAC_APPS): chỉ những ứng dụng này mới được trình gỡ xoá. */
+export function isOurMacApp(app) {
+  const plist = readText(path.join(app, 'Contents', 'Info.plist'));
+  const m = plist.match(/<key>CFBundleIdentifier<\/key>\s*<string>([^<]+)<\/string>/);
+  return !!(m && MAC_APPS.some((a) => a.id === m[1]));
+}
+
+/** Gỡ hai ứng dụng macOS (chỉ khi đúng là của Nhịp và trỏ vào thư mục cài này). Trả danh sách đã gỡ. */
+export function removeMacApps(target, { appsDir = macAppsDir() } = {}) {
+  const removed = [];
+  for (const a of MAC_APPS) {
+    const app = path.join(appsDir, a.name);
+    if (!fs.existsSync(app) || !isOurMacApp(app)) continue;
+    const m = readText(path.join(app, 'Contents', 'Info.plist')).match(/<key>NhipThuMucCai<\/key>\s*<string>([^<]*)<\/string>/);
+    const where = m ? m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : '';
+    if (where && norm(where) !== norm(target)) continue;
+    fs.rmSync(app, { recursive: true, force: true });
+    removed.push(app);
+  }
   return removed;
 }
 
-async function main() {
-  const a = args(process.argv.slice(2));
-  const target = path.resolve(a.target || defaultTarget());
-  if (a.uninstall) {
-    if (!fs.existsSync(target)) { console.log(`Không thấy Nhịp ở ${target}.`); return 0; }
-    removeShortcuts();
-    const n = uninstall(target, { wipeData: !!a['xoa-du-lieu'] });
-    console.log(`Đã gỡ Nhịp (${n} tệp)${a['xoa-du-lieu'] ? ', kể cả dữ liệu học.' : `. Dữ liệu học vẫn ở ${path.join(target, 'du-lieu')} (xoá tay nếu không cần nữa).`}`);
-    return 0;
+// ---------- Gỡ ----------
+
+/** Cỡ dữ liệu học (byte) trong thư mục cài. */
+export function userDataSize(target) {
+  let n = 0;
+  for (const d of USER_DATA) {
+    const p = path.join(target, ...d.split('/'));
+    if (!fs.existsSync(p)) continue;
+    for (const r of listFiles(p)) { try { n += fs.statSync(path.join(p, ...r.split('/'))).size; } catch { /* bỏ qua */ } }
   }
-  const inPlace = path.resolve(SRC).toLowerCase() === target.toLowerCase();
-  console.log(`Cài Nhịp vào ${target}${inPlace ? ' (đang chạy từ chính thư mục này: chỉ tạo lối tắt)' : ''}`);
+  return n;
+}
+const mb = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(n < 104857600 ? 1 : 0).replace('.', ',')} MB`);
+
+function prune(dir, root) {
+  for (const d of fs.readdirSync(dir, { withFileTypes: true })) if (d.isDirectory()) prune(path.join(dir, d.name), root);
+  if (dir !== root && !fs.readdirSync(dir).length) fs.rmdirSync(dir);
+}
+
+/**
+ * Gỡ tệp ứng dụng (giữ dữ liệu học và dấu nhận bản cài, trừ khi wipeData: xoá vĩnh viễn cả dữ liệu học). Từ chối thư mục không
+ * phải bản cài Nhịp. Tệp đang bị khoá (Windows) thì thử lại vài lần; còn không xoá được thì bỏ qua, trả trong `failed`.
+ * Trả số tệp đã xoá (thuộc tính failed: danh sách tệp không xoá được).
+ */
+export function uninstall(target, { wipeData = false } = {}) {
+  const refused = uninstallRefusal(target);
+  if (refused) throw new Error(`không gỡ: ${refused}`);
+  let removed = 0;
+  const failed = [];
+  // Liên kết tượng trưng: fs.rmSync chỉ xoá chính liên kết, không đụng tới tệp hay thư mục nó trỏ tới
+  for (const r of listFiles(target, target, { links: true })) {
+    if (!wipeData && isKept(r)) continue;
+    try { fs.rmSync(path.join(target, ...r.split('/')), { force: true, maxRetries: 5, retryDelay: 300 }); removed++; } catch { failed.push(r); }
+  }
+  prune(target, target);
+  if (!fs.readdirSync(target).length) fs.rmdirSync(target);
+  const out = new Number(removed);
+  out.failed = failed;
+  return out;
+}
+
+/**
+ * Chuyển dữ liệu học vào Thùng rác: gom các thư mục dữ liệu học vào một thư mục "Dữ liệu học Nhịp <ngày giờ>" (cùng ổ đĩa,
+ * đổi tên tức thì), rồi chuyển thư mục đó vào Thùng rác (một mục, khôi phục được). Không chuyển được thì trả mọi thứ về chỗ
+ * cũ: dữ liệu học không bao giờ mất vì lỗi. Trả { ok, how, name, error }.
+ */
+export function trashUserData(target, { trashFn = trash } = {}) {
+  const d = new Date();
+  const p2 = (x) => String(x).padStart(2, '0');
+  const name = `Dữ liệu học Nhịp ${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}.${p2(d.getMinutes())}`;
+  const stage = path.join(target, name);
+  const moved = [];
+  const back = () => {
+    for (const [from, to] of moved.reverse()) { try { fs.mkdirSync(path.dirname(from), { recursive: true }); fs.renameSync(to, from); } catch { /* để nguyên trong thư mục gom */ } }
+    try { prune(stage, path.dirname(stage)); } catch { /* bỏ qua */ }
+  };
+  try {
+    fs.mkdirSync(stage);
+    for (const u of USER_DATA) {
+      const from = path.join(target, ...u.split('/'));
+      if (!fs.existsSync(from)) continue;
+      const to = path.join(stage, ...u.split('/'));
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.renameSync(from, to);
+      moved.push([from, to]);
+    }
+  } catch (e) { back(); return { ok: false, error: `không gom được dữ liệu học: ${e.message}` }; }
+  const r = trashFn(stage);
+  if (!r.ok) { back(); return { ok: false, how: r.how, error: r.error }; }
+  return { ok: true, how: r.how, name };
+}
+
+/** Mở Nhịp sau khi cài (tools/launch.mjs, tách khỏi trình cài). */
+function openAfterInstall(target) {
+  try { spawn(nodeAbs(target), [path.join(target, 'tools', 'launch.mjs')], { cwd: target, detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch { /* bỏ qua */ }
+}
+
+async function runUninstall(a, target) {
+  const ask = !!a.hoi && !a.yes;
+  const icon = path.join(target, 'assets', 'nhip.ico');
+  const refused = uninstallRefusal(target);
+  if (refused) {
+    if (!fs.existsSync(target)) { console.log(`Không thấy Nhịp ở ${target}.`); return 0; }
+    if (ask) await alert(`Không gỡ: ${refused}.`, { kind: 'error' }); else console.log(`Không gỡ: ${refused}.`);
+    return 1;
+  }
+  let wipe = !!a['xoa-du-lieu'], toTrash = !!a['thung-rac'];
+  if (ask) {
+    const size = userDataSize(target);
+    const KEEP = 'Gỡ, giữ dữ liệu học', CLEAN = 'Gỡ sạch (dữ liệu học vào Thùng rác)', CANCEL = 'Huỷ';
+    const c = await choose(`Gỡ ${APP_NAME} khỏi máy này?\n\nDữ liệu học của bạn (tiến độ, từ vựng, bài làm, ghi chú, bài học, tài liệu lớp, bản ghi âm): ${mb(size)}, ở\n${target}\n\n• ${KEEP}: gỡ ứng dụng; cài lại sau là thấy đủ dữ liệu như cũ.\n• Gỡ sạch: gỡ ứng dụng và chuyển dữ liệu học vào Thùng rác (khôi phục được cho tới khi bạn dọn Thùng rác).`,
+      [KEEP, CLEAN, CANCEL], { def: 0, cancel: 2, icon });
+    if (c === null || c === CANCEL) { console.log('Đã huỷ: chưa gỡ gì.'); return 0; }
+    wipe = c === CLEAN; toTrash = wipe;
+  }
+
+  const st = await stopRunning(target);
+  if (st === 'ban-cu' || st === 'khong-tat-duoc') {
+    const msg = 'Nhịp đang mở. Đóng cửa sổ Nhịp (cửa sổ đen) rồi gỡ lại.';
+    if (ask) await alert(msg, { kind: 'error' }); else console.log(`▲ ${msg}`);
+    return 1;
+  }
+  if (st === 'da-tat') console.log('  Đã tắt Nhịp đang chạy.');
+  if (isWin) { removeShortcuts(); unregisterApp(target); }
+  if (isMac) removeMacApps(target);
+
+  const n = uninstall(target);
+  let dataNote = `Dữ liệu học vẫn ở ${target} (cài lại là thấy).`;
+  let ok = !n.failed.length;
+  if (wipe && fs.existsSync(target)) {
+    if (toTrash) {
+      const t = trashUserData(target);
+      if (t.ok) {
+        dataNote = `Dữ liệu học đã vào ${t.how}: mục "${t.name}". Khôi phục được tới khi bạn dọn Thùng rác.`;
+        uninstall(target, { wipeData: true });
+      } else {
+        ok = false;
+        dataNote = `Dữ liệu học vẫn ở ${target}: chưa chuyển được vào Thùng rác (${t.error}). Không có gì bị xoá.`;
+      }
+    } else {
+      const m = uninstall(target, { wipeData: true });
+      dataNote = 'Đã xoá cả dữ liệu học.';
+      if (m.failed.length) ok = false;
+    }
+  }
+  const stillThere = fs.existsSync(target) ? listFiles(target, target, { links: true }).filter((r) => !isKept(r)) : [];
+  const head = `Đã gỡ ${APP_NAME} (${n} tệp ứng dụng)${wipe && dataNote.startsWith('Đã xoá') ? ', kể cả dữ liệu học' : ''}.`;
+  const tailNote = stillThere.length ? `\n\n▲ Còn ${stillThere.length} tệp đang bị chương trình khác giữ (vd. ${stillThere[0]}): khởi động lại máy rồi gỡ lại.` : '';
+  console.log(`Đã gỡ Nhịp (${n} tệp)${wipe && dataNote.startsWith('Đã xoá') ? ', kể cả dữ liệu học.' : '.'} ${dataNote}${tailNote}`);
+  if (ask) await alert(`${head}\n\n${dataNote}${tailNote}`, { kind: ok && !stillThere.length ? 'info' : 'error', icon: '' });
+  return ok && !stillThere.length ? 0 : 1;
+}
+
+async function runInstall(a, target) {
+  const pkg = readJson(path.join(SRC, 'package.json')) || {};
+  const version = String(pkg.version || '');
+  const inPlace = norm(SRC) === norm(target);
+  const refused = inPlace ? null : installRefusal(target);
+  if (refused) { console.log(`▲ Không cài: ${refused}.`); return 1; }
+  console.log(`Cài Nhịp ${version} vào ${target}${inPlace ? ' (đang chạy từ chính thư mục này: chỉ tạo lối tắt)' : ''}`);
   const update = !inPlace && fs.existsSync(path.join(target, 'index.html'));
-  // Đang mở Nhịp (máy chủ chạy từ thư mục cài) thì runtime\node.exe bị khoá: nhắc đóng trước khi cập nhật
   if (update) {
-    try {
-      const r = await fetch('http://127.0.0.1:5180/api/health', { signal: AbortSignal.timeout(800) });
-      if (r.status === 401 || r.ok) { console.log('▲ Nhịp đang mở. Đóng cửa sổ Nhịp (cửa sổ đen) rồi chạy lại trình cài.'); return 1; }
-    } catch { /* không chạy: cập nhật được */ }
+    const st = await stopRunning(target);
+    if (st === 'ban-cu' || st === 'khong-tat-duoc') { console.log('▲ Nhịp đang mở. Đóng cửa sổ Nhịp (cửa sổ đen) rồi chạy lại trình cài.'); return 1; }
+    if (st === 'da-tat') console.log('  Đã tắt Nhịp đang mở để cập nhật (trang đang mở sẽ tự kết nối lại).');
   }
   if (!inPlace) {
     fs.mkdirSync(target, { recursive: true });
     const r = copyApp(SRC, target);
     console.log(`  ${update ? 'Cập nhật' : 'Chép'} ${r.copied} tệp${r.kept ? `; giữ nguyên ${r.kept} tệp dữ liệu học và bài học của bạn` : ''}`);
   }
+  writeMarker(target, { version });
   try {
     const mig = migrateLegacyGraderData(target);
     if (mig.migrated) {
@@ -298,17 +688,35 @@ async function main() {
   console.log(b.ok ? '  Đã dựng lại nội dung lớp (data/content.js)' : `  ▲ Chưa dựng lại được nội dung lớp; giữ bản cũ. Chi tiết:\n${b.text.split('\n').slice(-5).join('\n')}`);
   const m = pointMcpToRuntime(target);
   if (m) console.log(`  Máy chủ MCP cho trợ lý AI dùng Node kèm gói (${m} tệp cấu hình)`);
-  if (!a['no-shortcuts'] && process.platform === 'win32') {
+  let where = '';
+  if (!a['no-shortcuts'] && isWin) {
     try {
       const made = makeShortcuts(target);
       console.log(`  Lối tắt "${APP_NAME}": ${made.length ? made.join(', ') : 'không tạo được'}`);
+      where = 'lối tắt "Nhịp TOEIC" trên Desktop hoặc Start Menu';
+    } catch (e) { console.log(`  ▲ ${e.message}`); }
+    try {
+      registerApp(target, { version });
+      console.log('  Gỡ cài đặt: Cài đặt → Ứng dụng → Nhịp TOEIC');
     } catch (e) { console.log(`  ▲ ${e.message}`); }
   }
-  console.log(`Xong. Mở Nhịp bằng lối tắt "${APP_NAME}" trên Desktop hoặc Start Menu. Dữ liệu học lưu trong ${path.join(target, 'du-lieu')}.`);
-  if (!a['no-open'] && process.platform === 'win32') {
-    spawnSync('cmd.exe', ['/c', 'start', '', '/min', path.join(target, 'Nhip.cmd')], { cwd: target, windowsHide: true, stdio: 'ignore' });
+  if (!a['no-shortcuts'] && isMac) {
+    try {
+      const made = makeMacApps(target, { version });
+      console.log(`  Ứng dụng: ${made.join(', ')}`);
+      where = 'ứng dụng "Nhịp TOEIC" (Launchpad, Spotlight hoặc thư mục Applications của bạn)';
+    } catch (e) { console.log(`  ▲ Chưa tạo được ứng dụng macOS: ${e.message}`); }
   }
+  if (!where) where = `lệnh: ${nodeFor(target) === 'node' ? 'node' : `"${nodeFor(target)}"`} "${path.join(target, 'tools', 'launch.mjs')}"`;
+  console.log(`Xong. Mở Nhịp bằng ${where}. Dữ liệu học lưu trong ${path.join(target, 'du-lieu')}.`);
+  if (!a['no-open']) openAfterInstall(target);
   return 0;
+}
+
+async function main() {
+  const a = args(process.argv.slice(2));
+  const target = path.resolve(a.target || defaultTarget());
+  return a.uninstall ? runUninstall(a, target) : runInstall(a, target);
 }
 
 const real = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };

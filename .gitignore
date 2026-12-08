@@ -55,6 +55,10 @@ dist/
 # Worktree của agent Claude Code (tạo tự động khi chia việc song song)
 .claude/worktrees/
 
+# Tệp biên dịch Python ở bất kỳ đâu (vd. tools/features-e2e.py, tools/ui-smoke.py): không đưa vào git
+__pycache__/
+*.py[co]
+
 # Bộ máy Nói & Viết (engine/, Python): mẫu bỏ qua riêng ở engine/.gitignore.
 # Video thi, bản ghi màn hình, gói zip để ở gốc khi làm việc: không đưa vào git.
 *.mp4
