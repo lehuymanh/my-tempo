@@ -128,7 +128,7 @@
 
   function inboxList() {
     if (!inbox) return html`<p class="small muted">Đang đọc hộp thư…</p>`;
-    if (inbox.error) return html`<p class="small muted">Không đọc được hộp thư. Cửa sổ Nhip.cmd còn mở không?</p>`;
+    if (inbox.error) return html`<p class="small muted">Không đọc được hộp thư. Nhịp còn mở không? Bấm biểu tượng Nhịp TOEIC để mở lại.</p>`;
     if (!inbox.files.length) return html`<p class="small muted">Hộp thư trống.</p>`;
     return html`<div class="resource-list">${inbox.files.map((f) => html`
       <div class="resource">${TA.icon(f.done ? 'check' : 'inbox')}
@@ -176,7 +176,7 @@
               <p class="xs muted">Tệp được chép vào <code>content/_inbox/&lt;ngày&gt;/</code> trên máy này, không gửi lên mạng. Tối đa 4 GB mỗi tệp âm thanh, video; 200 MB với tệp khác.</p>
               <div data-jobs>${jobList()}</div>
             </form>` : html`
-            ${V.callout(html`Mở Nhịp bằng <strong>Nhip.cmd</strong> để gửi tệp ngay tại đây. Đang mở bằng <code>index.html</code> thì chép tệp vào thư mục <code>content/_inbox/</code> trong thư mục Nhịp (bằng File Explorer), đặt tên có ngày buổi học, ví dụ <code>2026-10-02 BTVN.docx</code>.`, { icon: 'info' })}`}
+            ${V.callout(html`Mở Nhịp bằng biểu tượng <strong>Nhịp TOEIC</strong> để gửi tệp ngay tại đây. Đang mở bằng <code>index.html</code> thì chép tệp vào thư mục <code>content/_inbox/</code> trong thư mục Nhịp (bằng File Explorer), đặt tên có ngày buổi học, ví dụ <code>2026-10-02 BTVN.docx</code>.`, { icon: 'info' })}`}
           </section>
           <section class="span-5 card">
             <div class="card__head"><h2 class="card__title">${TA.icon('spark')}2. Nhờ trợ lý</h2></div>

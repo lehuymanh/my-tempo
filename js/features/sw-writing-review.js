@@ -24,7 +24,7 @@
         <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Xem lại Writing</span>
       </nav>
       <section class="card card--roomy sw-status sw-status--offline">
-        <h1 class="sw-status__title">Mở bằng Nhip.cmd để xem bài Writing</h1>
+        <h1 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để xem bài Writing</h1>
         <p class="small muted">Trang này đọc bài viết và điểm rubric từ bộ máy Nói &amp; Viết cục bộ.</p>
         <div class="row-wrap sw-status__actions">
           <a class="btn btn--sm" href="#/sw">${TA.icon('chevron-left')}Về Nói &amp; Viết</a>
@@ -151,8 +151,8 @@
               <ul class="sw-issue-list small">
                 ${issues.map((i) => html`
                   <li>
-                    ${i.quote ? html`<q lang="en">${i.quote}</q> ` : ''}
-                    <span>${i.problem}.</span>
+                    ${i.quote ? html`<q lang="en">${i.quote}</q>: ` : ''}
+                    <span>${TA.sw.endSentence(i.problem)}</span>
                     ${i.fix ? html` <span class="sw-good-text">Cách sửa: ${i.fix}</span>` : ''}
                   </li>`)}
               </ul>` : ''}
@@ -231,6 +231,8 @@
       let session = null;
       const selfChecksMap = {};
       let animatedScore = false;
+      let gradeHost = null;   // khối chấm điểm: mount một lần, giữ qua các lần vẽ lại
+      let gradeHandle = null;
 
       ctx.cleanup(() => { alive = false; });
 
@@ -295,14 +297,27 @@
           if (loEl) TA.motion.countUp(loEl, Number(loEl.dataset.swCountLo));
           if (hiEl) TA.motion.countUp(hiEl, Number(hiEl.dataset.swCountHi));
         } else if (!session.summary && done && scoreSlot && TA.swGrade) {
-          TA.swGrade.mountGradeBlock(scoreSlot, {
-            kind: 'writing',
-            sessionId: session.id,
-            totalCount: answers.length,
-            gradedCount: Object.keys(session.grades || {}).length,
-            ctx,
-            onDone: () => load(),
-          });
+          // Vẽ lại chỉ chuyển khối chấm sang ô mới: dựng lại sẽ xoá lượt chấm tự động đang chạy và lỗi của nó.
+          const graded = Object.keys(session.grades || {}).length;
+          if (!gradeHost) {
+            gradeHost = document.createElement('div');
+            gradeHandle = TA.swGrade.mountGradeBlock(gradeHost, {
+              kind: 'writing',
+              sessionId: session.id,
+              totalCount: answers.length,
+              gradedCount: graded,
+              ctx,
+              onDone: () => load(),
+            });
+          } else if (gradeHandle) {
+            gradeHandle.update({ gradedCount: graded });
+          }
+          scoreSlot.appendChild(gradeHost);
+        }
+        if (session.summary && gradeHost) {
+          if (gradeHandle) gradeHandle.destroy();
+          gradeHost = null;
+          gradeHandle = null;
         }
 
         const targetsBox = $('[data-sw-wr-rev-targets]');

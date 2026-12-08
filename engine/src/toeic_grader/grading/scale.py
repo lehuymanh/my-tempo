@@ -1,9 +1,19 @@
 """Raw total (0-41) -> provisional 0-200 range (SPEC 12, decision A of PLAN_PHASE_3 §7).
 
-ETS publishes no conversion table, so this is a placeholder: linear, shown as a range 20 points
-wide around the midpoint (about the ETS test's own ~11-point standard error; the user chose this
-width over SPEC 12's original +-15). Replace `estimate` once real scores allow isotonic
-calibration (SPEC 12). The model never computes this (SPEC 14.3).
+What ETS publishes (checked 2026-12-08 against the TOEIC Speaking and Writing Score User Guide,
+ETS 2025, https://www.ets.org/content/dam/ets-org/pdfs/toeic/toeic-speaking-writing-score-user-guide.pdf):
+- Speaking Q1-10 are rated 0-3 and Q11 0-5; Writing Q1-5 0-3, Q6-7 0-4, Q8 0-5 (p. 8). Q1-2 are
+  rated on pronunciation and on intonation and stress, counted here as two criteria each (the
+  guide lists both; whether ETS sums them is not published).
+- Each test is reported 0-200 in steps of 10, with no combined score (p. 9).
+- No conversion table, formula or task weights are published. The guide says "weighted raw
+  score totals" are converted to scale scores (p. 7) and that higher-level tasks "contribute
+  more to the overall score" (p. 9), so this unweighted linear sum is only a rough guide.
+- Standard error of measurement: about 11 points for Speaking and 15 for Writing (p. 17).
+
+The learner chose to keep this placeholder (2026-12-08): linear, shown as a range 20 points wide
+around the midpoint (about the Speaking SEM; narrower than the Writing SEM). Replace `estimate`
+once real scores allow isotonic calibration (SPEC 12). The model never computes this (SPEC 14.3).
 """
 
 from __future__ import annotations
@@ -12,7 +22,10 @@ from dataclasses import dataclass
 
 RAW_MAX = 41  # 4 x 3 (Q1-2, two criteria each) + 8 x 3 (Q3-10) + 5 (Q11)
 WIDTH = 20
-LABEL = "Ước tính luyện tập, chưa hiệu chỉnh, không phải điểm ETS."
+LABEL = (
+    "Ước tính luyện tập, chưa hiệu chỉnh, không phải điểm ETS "
+    "(ETS quy đổi có trọng số, câu khó tính nhiều hơn, và không công bố bảng quy đổi)."
+)
 PRACTICE_LABEL = "Bài luyện một phần đề: chỉ có điểm từng câu, không quy đổi sang thang 0–200."
 
 # TOEIC Speaking proficiency levels and their scale-score ranges, from "TOEIC Speaking and

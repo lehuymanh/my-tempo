@@ -224,7 +224,7 @@ test('Trình phát YouTube: không tạo iframe khi mở bằng index.html hoặ
   let A = loadApp({ server: false, consent: true });
   assert.deepEqual(clone(A.Y.canEmbed(A.state)), { ok: false, reason: 'file' });
   assert.equal(A.Y.create(VID), null);
-  assert.match(stripTags(A.Y.gate(A.state)), /chỉ phát được khi mở Nhịp bằng Nhip\.cmd/);
+  assert.match(stripTags(A.Y.gate(A.state)), /chỉ phát được khi mở Nhịp bằng biểu tượng Nhịp TOEIC/);
   assert.equal(A.iframes().length, 0);
   // Nhip.cmd, chưa đồng ý: dòng xin phép đúng câu, nút đồng ý
   A = loadApp({ server: true, consent: false });
@@ -546,7 +546,7 @@ test('Trang #/dictation/:id với bài YouTube: index.html báo cần Nhip.cmd; 
   let rec = A.T.dictations.add(A.state, { title: 'Họp tuần (YouTube)', source: { kind: 'youtube' }, media: { kind: 'video', videoId: VID }, segments: SEGS });
   let page = A.T.registry.pages().find((p) => p.id === 'dictation');
   let out = String(page.render({ params: { id: rec.id }, query: {}, state: A.state }));
-  assert.match(stripTags(out), /Video YouTube chỉ phát được khi mở Nhịp bằng Nhip\.cmd/);
+  assert.match(stripTags(out), /Video YouTube chỉ phát được khi mở Nhịp bằng biểu tượng Nhịp TOEIC/);
   assert.match(out, /type="submit" data-which="all" disabled/);
   assert.equal(P.playable(rec), false);
   page.mount(fakeRoot(), fakeCtx(A.state, { params: { id: rec.id } }));
@@ -667,7 +667,7 @@ test('Trang #/dictation/new: "Từ YouTube" (index.html: cần Nhip.cmd); dán �
   assert.match(out, /data-src="youtube" aria-pressed="false"/);
   N.setSource('youtube');
   out = String(page.render({ params: {}, query: {}, state: A.state }));
-  assert.match(stripTags(out), /Video YouTube chỉ dùng được khi mở Nhịp bằng Nhip\.cmd/);
+  assert.match(stripTags(out), /Video YouTube chỉ dùng được khi mở Nhịp bằng biểu tượng Nhịp TOEIC/);
   assert.doesNotMatch(out, /data-yt-input/);
   // Nhip.cmd
   A = loadApp({ server: true, consent: false });
@@ -784,7 +784,7 @@ test('Cài đặt → Chép chính tả: công tắc "Cho phép nhúng YouTube" 
   A.state.settings.dictation.youtubeConsent = true;
   assert.match(part(), /data-dictation-opt="youtubeConsent" aria-describedby="dc-yt-note" checked>/);
   delete A.T.storage.mode;
-  assert.match(stripTags(part()), /chỉ có khi mở Nhịp bằng Nhip\.cmd/);
+  assert.match(stripTags(part()), /chỉ có khi mở Nhịp bằng biểu tượng Nhịp TOEIC/);
   assert.doesNotMatch(part(), /data-dictation-opt/);
   // Kho dữ liệu: chỉ giữ true; mặc định không có trường (cài đặt cũ giữ nguyên hình)
   const S = A.T.store;

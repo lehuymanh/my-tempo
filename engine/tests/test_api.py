@@ -278,6 +278,18 @@ def test_failed_analysis_is_reported(config: AppConfig):
     assert client.app.state.analysis.wait_idle(30)
     q6 = next(i for i in client.get(f"/api/sessions/{sid}/analysis").json()["items"] if i["q"] == 6)
     assert q6["status"] == "failed" and "boom" in q6["error"]
+    # The history list carries failed_count, so the app shows "Lỗi phân tích"
+    # instead of polling forever.
+    row = next(r for r in client.get("/api/sessions").json() if r["id"] == sid)
+    assert (row["recorded_count"], row["analyzed_count"], row["failed_count"]) == (1, 0, 1)
+
+
+def test_history_lists_every_session_not_just_50(client: TestClient):
+    # The history page has no paging: a cap would hide (and make undeletable) the oldest tests.
+    ids = {_session(client) for _ in range(55)}
+    listed = [r["id"] for r in client.get("/api/sessions").json()]
+    assert len(listed) == 55 and set(listed) == ids
+    assert len(client.app.state.store.list()) == 50  # other callers (MCP) keep the default cap
 
 
 def test_client_diagnostics_become_flags(client: TestClient):

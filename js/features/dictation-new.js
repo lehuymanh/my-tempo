@@ -364,7 +364,7 @@
   async function playRange(start, end, rate = 1) {
     if (isYt()) {
       const y = ytPreview();
-      if (!y || !y.shown()) { toast('Chưa nghe thử được: cần khung video YouTube (mở bằng Nhip.cmd, bấm Đồng ý ở bước 1).', { type: 'info' }); return false; }
+      if (!y || !y.shown()) { toast('Chưa nghe thử được: cần khung video YouTube (mở bằng biểu tượng Nhịp TOEIC, bấm Đồng ý ở bước 1).', { type: 'info' }); return false; }
       return y.play(Math.max(0, start - ((E && E.PARAMS && E.PARAMS.PAD) || 0.2)), end - ((E && E.PARAMS && E.PARAMS.STOP_EARLY) || 0.05), rate);
     }
     const el = previewEl();
@@ -440,7 +440,7 @@
       const r = await deps.upload(file, { target: 'files', id, onProgress, onResume, signal });
       return { fileId: String((r && r.id) || id), via: 'server' };
     }
-    if (!(await deps.filesAvailable())) throw new Error('Trình duyệt không cho lưu tệp (IndexedDB bị tắt). Mở Nhịp bằng Nhip.cmd để lưu ra đĩa.');
+    if (!(await deps.filesAvailable())) throw new Error('Trình duyệt không cho lưu tệp (IndexedDB bị tắt). Mở Nhịp bằng biểu tượng Nhịp TOEIC để lưu ra đĩa.');
     const meta = await deps.putFile(file);
     return { fileId: meta.id, via: 'browser' };
   }
@@ -624,7 +624,7 @@
       ${cannot ? V.callout(convertAdvice(m.ext, m.kind, `Trình duyệt này không mở được tệp (${m.error}).`), { icon: 'alert', tone: 'warn' })
         : unsure ? V.callout(convertAdvice(m.ext, m.kind, 'Trình duyệt không báo phát được định dạng này; vẫn đọc được thời lượng nên thử nghe ở bước 3. Nếu không có tiếng hoặc hình:'), { icon: 'info' }) : ''}
       ${!cannot && m.kind === 'video' && m.ext !== 'mp4' && m.ext !== 'webm' && !unsure ? V.callout(html`Video ${m.ext.toUpperCase()}: nếu có tiếng mà không hiện hình, tệp dùng codec hình mà trình duyệt không giải được (như HEVC). Vẫn chép được vì chỉ cần tiếng.`, { icon: 'info' }) : ''}
-      ${!server && m.size > BIG_FILE ? V.callout(html`Tệp lớn (${U.fmtBytes(m.size)}). Mở bằng <code>index.html</code>, tệp được lưu trong trình duyệt (IndexedDB): tốn dung lượng và có thể bị xoá khi máy thiếu chỗ. Mở Nhịp bằng <strong>Nhip.cmd</strong> để lưu ra đĩa (du-lieu/tep/).`, { icon: 'alert', tone: 'warn' }) : ''}
+      ${!server && m.size > BIG_FILE ? V.callout(html`Tệp lớn (${U.fmtBytes(m.size)}). Mở bằng <code>index.html</code>, tệp được lưu trong trình duyệt (IndexedDB): tốn dung lượng và có thể bị xoá khi máy thiếu chỗ. Mở Nhịp bằng biểu tượng <strong>Nhịp TOEIC</strong> để lưu ra đĩa (du-lieu/tep/).`, { icon: 'alert', tone: 'warn' }) : ''}
       <div class="dict-new__preview${m.kind === 'video' ? ' is-video' : ''}" data-preview></div>
     </div>`;
   }
@@ -653,7 +653,7 @@
     const w = st();
     const m = w.media && w.media.kind === 'youtube' ? w.media : null;
     if (!deps.server()) {
-      return V.callout(html`Video YouTube chỉ dùng được khi mở Nhịp bằng <strong>Nhip.cmd</strong>: mở bằng <code>index.html</code> thì trình phát YouTube không chạy, bài tạo ra cũng không chép được. Mở bằng Nhip.cmd rồi quay lại trang này.`, { icon: 'info', tone: 'warn' });
+      return V.callout(html`Video YouTube chỉ dùng được khi mở Nhịp bằng biểu tượng <strong>Nhịp TOEIC</strong>: mở bằng <code>index.html</code> thì trình phát YouTube không chạy, bài tạo ra cũng không chép được. Mở bằng biểu tượng Nhịp TOEIC rồi quay lại trang này.`, { icon: 'info', tone: 'warn' });
     }
     const Y = YT();
     return html`<div class="field">

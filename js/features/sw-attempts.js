@@ -21,6 +21,7 @@
     { id: 'graded', label: 'Đã chấm' },
     { id: 'pending_grade', label: 'Chờ chấm' },
     { id: 'analyzing', label: 'Đang phân tích' },
+    { id: 'failed', label: 'Lỗi phân tích' },
     { id: 'in_progress', label: 'Đang làm' },
   ];
 
@@ -315,6 +316,12 @@
         }
       } catch (err) {
         if (!alive) return;
+        // Lần làm mới ngầm lỗi (bộ máy khởi động lại, 502 thoáng qua): giữ danh sách đang có và thử lại sau,
+        // không thay cả danh sách bằng thông báo lỗi.
+        if (silent && state.loaded && !state.error) {
+          pollTimer = setTimeout(() => loadAttempts({ silent: true }), 8000);
+          return;
+        }
         state.loaded = true;
         state.error = (err && (err.userMessage || err.message)) || 'Không tải được danh sách bài đã làm.';
         renderList();

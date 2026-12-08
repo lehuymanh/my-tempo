@@ -92,7 +92,7 @@
         <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Đánh mốc video</span>
       </nav>
       <section class="card card--roomy sw-status sw-status--offline">
-        <h1 class="sw-status__title">Mở bằng Nhip.cmd để đánh mốc video</h1>
+        <h1 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để đánh mốc video</h1>
         <p class="small muted">Trang đánh mốc video cần máy chủ cục bộ của Nhịp để phát video, gợi ý mốc và lưu tệp mốc.</p>
         <div class="row-wrap sw-status__actions">
           <a class="btn btn--sm" href="#/sw">${TA.icon('chevron-left')}Về Nói &amp; Viết</a>

@@ -121,7 +121,7 @@ test('core/sw: khi không có meta[name="nhip-server"] thì enabled=false, statu
 
   const st = await TA.sw.status();
   assert.equal(st.state, 'offline');
-  assert.match(st.message, /Nhip\.cmd/);
+  assert.match(st.message, /biểu tượng Nhịp TOEIC/);
   assert.equal(calls.length, 0);
 
   for (const fn of [

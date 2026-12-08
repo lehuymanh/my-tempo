@@ -357,7 +357,7 @@
       const score = latest && latest.midpoint != null ? latest.midpoint : null;
       const rangeText = latest && latest.rangeText ? latest.rangeText : '';
       let detail;
-      if (!swAvail) detail = 'Mở bằng Nhip.cmd để xem Nói & Viết';
+      if (!swAvail) detail = 'Mở bằng biểu tượng Nhịp TOEIC để xem Nói & Viết';
       else if (latest) detail = [rangeText, latest.levels].filter(Boolean).join(' · ') || 'Đã chấm';
       else if (summaryKind && summaryKind.pending > 0) detail = `${summaryKind.pending} bài đang chờ chấm`;
       else if (summaryKind && summaryKind.total > 0) detail = `${summaryKind.total} lượt luyện (chưa chấm)`;
@@ -736,7 +736,7 @@
       const wr = d.sw.latestWriting ? `Writing gần nhất ${d.sw.latestWriting.rangeText || 'đã chấm'}` : `${d.sw.writingCount} lượt Writing`;
       lines.push(`- **Nói & Viết (7 ngày):** ${d.sw.speakingCount} Speaking, ${d.sw.writingCount} Writing (${d.sw.gradedCount} đã chấm) · ${sp} · ${wr}`);
     } else {
-      lines.push('- **Nói & Viết:** chưa kết nối bộ máy nền (mở bằng Nhip.cmd để đồng bộ)');
+      lines.push('- **Nói & Viết:** chưa kết nối bộ máy nền (mở bằng biểu tượng Nhịp TOEIC để đồng bộ)');
     }
 
     if (Array.isArray(d.roiNext) && d.roiNext.length) {

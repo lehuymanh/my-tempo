@@ -137,7 +137,8 @@ class WritingStore:
         if cur.rowcount == 0:
             raise SessionNotFound(session_id)
 
-    def list(self, limit: int = 50) -> list[dict[str, Any]]:
+    def list(self, limit: int | None = 50) -> list[dict[str, Any]]:
+        """Newest first. `limit=None` returns every session (the app's history page)."""
         conn = self._connect()
         try:
             rows = conn.execute(
@@ -146,7 +147,7 @@ class WritingStore:
                 "AND TRIM(a.answer) != '') AS answered_count, "
                 "(SELECT COUNT(*) FROM writing_answers a WHERE a.session_id = s.id) AS item_count "
                 "FROM writing_sessions s ORDER BY s.created_at DESC, s.id DESC LIMIT ?",
-                (limit,),
+                (-1 if limit is None else limit,),
             ).fetchall()
         finally:
             conn.close()
