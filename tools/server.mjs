@@ -57,6 +57,7 @@ import { onlineClients, lookupOnline, readDatamuseKey, CACHE_DAYS } from './lib/
 import { createClient, NetError } from './lib/wikimedia.mjs';
 import { createEngine, defaultCommand } from './lib/engine.mjs';
 import { LIMITS, HttpError, limitFor, sizeText, declaredLength, freeSpace, sendFile, receive, moveInto, writeJsonAtomic, cleanTemp, createUploads, tempName, DAY_MS } from './lib/stream.mjs';
+import { readSyncConfig, writeSyncConfig, validateSyncDir, detectCloudDirs, runCloudBackup } from './lib/cloud-backup.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_PORT = 5180;
@@ -137,16 +138,26 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
 
   // ---------- Sao lưu hằng ngày: du-lieu/sao-luu/nhip-YYYY-MM-DD.db, giữ 14 bản ----------
   const backupDir = path.join(dataDir, 'sao-luu');
+  function maybeCloudBackup() {
+    try {
+      const cfg = readSyncConfig(dataDir);
+      if (cfg.dir && cfg.autoDaily) runCloudBackup({ h, dataDir, root, config: cfg, force: false, log });
+    } catch (err) { log(`[nhip] không sao lưu đồng bộ được: ${err.message}`); }
+  }
   function dailyBackup(force = false) {
     if (isEmpty(h)) return null;
     const dest = path.join(backupDir, `nhip-${dayOf()}.db`);
-    if (!force && fs.existsSync(dest)) return null;
-    try {
-      backupTo(h, dest);
-      const old = fs.readdirSync(backupDir).filter((f) => /^nhip-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
-      for (const f of old.slice(0, Math.max(0, old.length - 14))) fs.rmSync(path.join(backupDir, f), { force: true });
-      return dest;
-    } catch (err) { log(`[nhip] không sao lưu được: ${err.message}`); return null; }
+    let saved = null;
+    if (force || !fs.existsSync(dest)) {
+      try {
+        backupTo(h, dest);
+        const old = fs.readdirSync(backupDir).filter((f) => /^nhip-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
+        for (const f of old.slice(0, Math.max(0, old.length - 14))) fs.rmSync(path.join(backupDir, f), { force: true });
+        saved = dest;
+      } catch (err) { log(`[nhip] không sao lưu được: ${err.message}`); }
+    }
+    maybeCloudBackup();
+    return saved;
   }
   dailyBackup();
 
@@ -323,6 +334,26 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (p === '/api/backup' && m === 'POST') {
       const dest = dailyBackup(true);
       return send(res, 200, { ok: !!dest, file: dest ? path.relative(root, dest).split(path.sep).join('/') : null });
+    }
+    if (p === '/api/backup-sync' && m === 'GET') {
+      return send(res, 200, { ok: true, config: readSyncConfig(dataDir), suggestions: detectCloudDirs() });
+    }
+    if (p === '/api/backup-sync' && m === 'POST') {
+      const j = await readJson(req, 64 * 1024);
+      if (!j || typeof j !== 'object' || Array.isArray(j)) return fail(res, 400, 'cần JSON cấu hình');
+      const v = validateSyncDir(j.dir ?? '', { root, dataDir });
+      if (!v.ok) return fail(res, 400, v.error);
+      const cur = readSyncConfig(dataDir);
+      const next = { ...cur, dir: v.dir, autoDaily: !!j.autoDaily, keep: j.keep ?? cur.keep };
+      writeSyncConfig(dataDir, next);
+      return send(res, 200, { ok: true, config: readSyncConfig(dataDir), suggestions: detectCloudDirs() });
+    }
+    if (p === '/api/backup-sync/run' && m === 'POST') {
+      const j = await readJson(req, 64 * 1024);
+      const out = runCloudBackup({ h, dataDir, root, force: j?.force !== false, log });
+      const config = readSyncConfig(dataDir);
+      if (!out.ok) return send(res, 400, { ok: false, error: out.error, config });
+      return send(res, 200, { ...out, config });
     }
     if (p === '/api/events' && m === 'GET') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' });

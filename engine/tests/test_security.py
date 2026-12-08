@@ -18,7 +18,7 @@ def app(tmp_path: Path):
 def test_get_without_origin_allowed(app):
     client = TestClient(app, base_url="http://127.0.0.1:8765")
     assert client.get("/api/exams").status_code == 200
-    assert TestClient(app, base_url="http://localhost:8765").get("/").status_code == 200
+    assert TestClient(app, base_url="http://localhost:8765").get("/api/health").status_code == 200
 
 
 def test_foreign_origin_blocked(app):

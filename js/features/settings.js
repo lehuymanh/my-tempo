@@ -232,6 +232,83 @@
     </section>`;
   }
 
+  // ---------- Sao lưu vào thư mục đồng bộ (OneDrive / Google Drive / Dropbox…) ----------
+  let cloudSync = {
+    loaded: false, loading: false, saving: false, running: false,
+    config: null, suggestions: [], dirDraft: null, autoDraft: null, error: '', note: '',
+  };
+  let pickedDirHandle = null;
+  let fileModeStatus = '';
+  let fileModeError = '';
+
+  function fmtSyncTime(iso) {
+    if (!iso) return '';
+    try { return new Date(iso).toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return String(iso); }
+  }
+
+  function cloudStatusLine() {
+    if (cloudSync.error) return html`<span role="status">${TA.icon('info', { size: 15 })} ${cloudSync.error}</span>`;
+    const cfg = cloudSync.config || {};
+    const when = cfg.lastRunAt ? fmtSyncTime(cfg.lastRunAt) : '';
+    if (cfg.lastStatus === 'error' && cfg.lastError) {
+      return `Lỗi lần sao lưu gần nhất${when ? ` (${when})` : ''}: ${cfg.lastError}`;
+    }
+    if (cfg.lastRunAt) {
+      const files = Array.isArray(cfg.lastFiles) && cfg.lastFiles.length ? ` · ${cfg.lastFiles.join(', ')}` : '';
+      return `Lần sao lưu gần nhất: ${when}${files}.`;
+    }
+    if (cloudSync.note) return cloudSync.note;
+    if (cfg.dir) return `Đã lưu thư mục: ${cfg.dir}. Bấm “Sao lưu ngay” để tạo bản sao lưu đầu tiên.`;
+    return 'Chưa cấu hình thư mục sao lưu đồng bộ.';
+  }
+
+  function cloudBackupBody() {
+    const head = html`<div>
+      <p style="font-weight:600">Sao lưu vào thư mục đồng bộ (OneDrive / Google Drive / Dropbox…)</p>
+      <p class="field__hint">Nhịp chỉ ghi bản sao lưu vào thư mục bạn chọn trên máy này — không kết nối Internet; ứng dụng đồng bộ của hệ điều hành tự đồng bộ lên đám mây.</p>
+    </div>`;
+
+    if (TA.storage.mode === 'server') {
+      if (!cloudSync.loaded && cloudSync.loading) {
+        return html`${head}<p class="small muted" data-cloud-status aria-live="polite">Đang kiểm tra thư mục đồng bộ trên máy…</p>`;
+      }
+      const cfg = cloudSync.config || { dir: '', autoDaily: false, keep: 14, lastRunAt: null, lastStatus: null, lastError: null, lastFiles: [] };
+      const dirVal = cloudSync.dirDraft !== null ? cloudSync.dirDraft : (cfg.dir || '');
+      const autoVal = cloudSync.autoDraft !== null ? cloudSync.autoDraft : !!cfg.autoDaily;
+      const savedDir = !!cfg.dir;
+      const busy = cloudSync.saving || cloudSync.running;
+      return html`${head}
+        ${cloudSync.suggestions.length ? html`<div class="row-wrap">
+          <span class="xs muted">Gợi ý trên máy:</span>
+          ${cloudSync.suggestions.map((s) => html`<button type="button" class="btn btn--sm" data-cloud-suggest="${s.suggested}" title="${s.suggested}">${TA.icon('file')}${s.label}</button>`)}
+        </div>` : ''}
+        <div class="field">
+          <label class="field__label" for="cloud-sync-dir">Đường dẫn thư mục sao lưu</label>
+          <input class="input" id="cloud-sync-dir" type="text" data-cloud-dir value="${dirVal}" placeholder="Ví dụ: C:\\Users\\Ten\\OneDrive\\Nhip-Sao-Luu" autocomplete="off">
+          <span class="field__hint">Để trống rồi bấm “Lưu thư mục” nếu muốn tắt sao lưu vào thư mục đồng bộ.</span>
+        </div>
+        <label class="check"><input type="checkbox" data-cloud-auto${attr('checked', autoVal)}> Tự động sao lưu mỗi ngày khi mở Nhịp</label>
+        <div class="row-wrap">
+          <button type="button" class="btn btn--primary" data-cloud-save${busy ? ' disabled' : ''}>${TA.icon('check')}${cloudSync.saving ? 'Đang lưu…' : 'Lưu thư mục'}</button>
+          <button type="button" class="btn" data-cloud-run${!savedDir || busy ? ' disabled' : ''}>${TA.icon('download')}${cloudSync.running ? 'Đang sao lưu…' : 'Sao lưu ngay'}</button>
+        </div>
+        <p class="small muted" data-cloud-status aria-live="polite" style="overflow-wrap:anywhere">${cloudStatusLine()}</p>`;
+    }
+
+    if (typeof window.showDirectoryPicker === 'function') {
+      return html`${head}
+        <div class="row-wrap">
+          <button type="button" class="btn btn--primary" data-cloud-pick>${TA.icon('download')}Chọn thư mục &amp; sao lưu ngay</button>
+          ${pickedDirHandle ? html`<button type="button" class="btn" data-cloud-repick>${TA.icon('repeat')}Sao lưu lại vào “${pickedDirHandle.name}”</button>` : ''}
+        </div>
+        <p class="small muted" data-cloud-status aria-live="polite" style="overflow-wrap:anywhere">${fileModeError || fileModeStatus || 'Chọn thư mục OneDrive, Google Drive hoặc Dropbox trên máy để ghi tệp sao lưu JSON.'}</p>
+        <p class="field__hint">Muốn tự động sao lưu hằng ngày khi mở ứng dụng, hãy mở Nhịp bằng <code>Nhip.cmd</code>.</p>`;
+    }
+
+    return html`${head}
+      <p class="small muted" data-cloud-status aria-live="polite">Trình duyệt này chưa hỗ trợ chọn thư mục trực tiếp. Hãy dùng nút <strong>Xuất sao lưu</strong> ở trên rồi lưu tệp vào thư mục đồng bộ, hoặc mở Nhịp bằng <code>Nhip.cmd</code> để tự động sao lưu hằng ngày.</p>`;
+  }
+
   // ---------- Chép chính tả ----------
   /**
    * Cài đặt → Chép chính tả (settings.dictation): cho phép nhúng YouTube (youtubeConsent, docs/ke-hoach-v3.md §B3; chỉ khi mở bằng
@@ -392,6 +469,9 @@
             </div>
             <div class="row-wrap">
               <label class="btn">${TA.icon('upload')}Khôi phục từ tệp…<input type="file" accept="application/json,.json" class="sr-only" data-import></label>
+            </div>
+            <div class="cloud-backup-box card card--flat card--pad-sm stack" data-cloud-backup>
+              ${cloudBackupBody()}
             </div>
             <hr style="margin:6px 0">
             <div class="row-wrap">
@@ -599,6 +679,150 @@
           TA.ui.toast(`Không xuất được sao lưu: ${err.message}`, { type: 'error', timeout: 6000 });
         }
       });
+
+      // Sao lưu vào thư mục đồng bộ (chỉ vẽ lại khối [data-cloud-backup], giữ nguyên ô nhập ở các mục khác)
+      const cloudBox = root.querySelector('[data-cloud-backup]');
+      const redrawCloud = () => {
+        if (!cloudBox || !cloudBox.isConnected) return;
+        const key = TA.router.focusKey(document.activeElement, cloudBox);
+        cloudBox.innerHTML = String(cloudBackupBody());
+        const back = TA.router.findByKey(key, cloudBox);
+        if (back) back.focus({ preventScroll: true });
+      };
+      const loadCloudSync = async () => {
+        cloudSync.loading = true;
+        if (!cloudSync.loaded) redrawCloud();
+        try {
+          const r = await fetch('/api/backup-sync', { credentials: 'same-origin' });
+          const j = await r.json().catch(() => null);
+          if (r.ok && j && j.config) {
+            cloudSync.config = j.config;
+            cloudSync.suggestions = Array.isArray(j.suggestions) ? j.suggestions : [];
+            if (cloudSync.dirDraft === null) cloudSync.dirDraft = j.config.dir || '';
+            if (cloudSync.autoDraft === null) cloudSync.autoDraft = !!j.config.autoDaily;
+            cloudSync.error = '';
+          } else {
+            cloudSync.error = (j && j.error) || 'Không đọc được cấu hình sao lưu đồng bộ.';
+          }
+        } catch {
+          cloudSync.error = 'Không kết nối được với máy chủ Nhịp.';
+        }
+        cloudSync.loading = false;
+        cloudSync.loaded = true;
+        redrawCloud();
+      };
+      if (TA.storage.mode === 'server') loadCloudSync();
+
+      ctx.on('input', '[data-cloud-dir]', (e, el) => { cloudSync.dirDraft = el.value; });
+      ctx.on('change', '[data-cloud-auto]', (e, el) => { cloudSync.autoDraft = el.checked; });
+      ctx.on('click', '[data-cloud-suggest]', (e, b) => {
+        const val = b.dataset.cloudSuggest || '';
+        cloudSync.dirDraft = val;
+        cloudSync.error = '';
+        const input = cloudBox && cloudBox.querySelector('[data-cloud-dir]');
+        if (input) {
+          input.value = val;
+          input.focus({ preventScroll: true });
+        }
+      });
+      ctx.on('click', '[data-cloud-save]', async () => {
+        const input = cloudBox && cloudBox.querySelector('[data-cloud-dir]');
+        const autoEl = cloudBox && cloudBox.querySelector('[data-cloud-auto]');
+        const dir = input ? input.value : (cloudSync.dirDraft ?? '');
+        const autoDaily = autoEl ? autoEl.checked : !!cloudSync.autoDraft;
+        cloudSync.dirDraft = dir;
+        cloudSync.autoDraft = autoDaily;
+        cloudSync.saving = true;
+        cloudSync.error = '';
+        redrawCloud();
+        try {
+          const r = await fetch('/api/backup-sync', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-Nhip': '1', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ dir, autoDaily }),
+          });
+          const j = await r.json().catch(() => null);
+          if (r.ok && j && j.config) {
+            cloudSync.config = j.config;
+            cloudSync.suggestions = Array.isArray(j.suggestions) ? j.suggestions : cloudSync.suggestions;
+            cloudSync.dirDraft = j.config.dir || '';
+            cloudSync.autoDraft = !!j.config.autoDaily;
+            cloudSync.note = j.config.dir ? 'Đã lưu thư mục sao lưu đồng bộ.' : 'Đã tắt sao lưu vào thư mục đồng bộ.';
+            TA.ui.toast(cloudSync.note);
+          } else {
+            cloudSync.error = (j && j.error) || 'Không lưu được thư mục sao lưu.';
+            TA.ui.toast(cloudSync.error, { type: 'error', timeout: 6000 });
+          }
+        } catch {
+          cloudSync.error = 'Không kết nối được với máy chủ Nhịp.';
+          TA.ui.toast(cloudSync.error, { type: 'error', timeout: 6000 });
+        }
+        cloudSync.saving = false;
+        redrawCloud();
+      });
+      ctx.on('click', '[data-cloud-run]', async () => {
+        cloudSync.running = true;
+        cloudSync.error = '';
+        redrawCloud();
+        try {
+          const r = await fetch('/api/backup-sync/run', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-Nhip': '1', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ force: true }),
+          });
+          const j = await r.json().catch(() => null);
+          if (j && j.config) cloudSync.config = j.config;
+          if (r.ok && j && j.ok) {
+            cloudSync.note = j.skipped
+              ? 'Bản sao lưu hôm nay đã có sẵn.'
+              : `Đã sao lưu ${(j.files || []).length} tệp vào thư mục đồng bộ.`;
+            TA.ui.toast(cloudSync.note);
+          } else {
+            cloudSync.error = (j && j.error) || 'Không sao lưu được vào thư mục đồng bộ.';
+            TA.ui.toast(cloudSync.error, { type: 'error', timeout: 6000 });
+          }
+        } catch {
+          cloudSync.error = 'Không kết nối được với máy chủ Nhịp.';
+          TA.ui.toast(cloudSync.error, { type: 'error', timeout: 6000 });
+        }
+        cloudSync.running = false;
+        redrawCloud();
+      });
+
+      const runFileDirBackup = async (pickNew) => {
+        try {
+          const handle = pickNew || !pickedDirHandle
+            ? await window.showDirectoryPicker({ mode: 'readwrite' })
+            : pickedDirHandle;
+          const includeFiles = !!root.querySelector('[data-with-files]')?.checked;
+          const out = await TA.backup.saveToDirectoryHandle(handle, {
+            includeFiles,
+            confirmSkipped: (skipped) => TA.ui.confirm({
+              title: 'Một số tệp không vào bản sao lưu',
+              message: TA.backup.skippedMessage(skipped),
+              confirmLabel: 'Vẫn lưu',
+            }),
+          });
+          if (!out) return;
+          pickedDirHandle = handle;
+          fileModeError = '';
+          const at = TA.store.get().settings.lastBackupAt;
+          const el = root.querySelector('[data-last-backup]');
+          if (el && at) el.textContent = fmtSyncTime(at);
+          fileModeStatus = `Đã lưu ${out.filename} vào thư mục “${handle.name}” (${fmtSyncTime(at)}).`;
+          redrawCloud();
+          TA.ui.toast(`Đã sao lưu vào thư mục “${handle.name}”`);
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          fileModeError = `Không lưu được vào thư mục: ${err.message}`;
+          redrawCloud();
+          TA.ui.toast(fileModeError, { type: 'error', timeout: 6000 });
+        }
+      };
+      ctx.on('click', '[data-cloud-pick]', () => runFileDirBackup(true));
+      ctx.on('click', '[data-cloud-repick]', () => runFileDirBackup(false));
       root.querySelector('[data-import]').addEventListener('change', async (e) => {
         const file = e.target.files[0];
         e.target.value = '';

@@ -242,16 +242,22 @@
     }
   }
 
-  function renderBoardView(board) {
+  function renderBoardView(board, examId) {
     const cells = Array.isArray(board && board.cells) ? board.cells : [];
     const explain = cells.filter((c) => (c.reasons && c.reasons.length) || (c.notes && c.notes.length));
+    const encId = examId ? encodeURIComponent(examId) : '';
     return html`
       <div class="sw-board">
         <div class="sw-board__cells" role="list">
           ${cells.map((c) => {
             const lv = BOARD_LEVELS[c.level] || BOARD_LEVELS.review;
             const why = [...(c.reasons || []), ...(c.notes || [])].join('; ');
-            return html`
+            return encId ? html`
+              <a class="sw-cell ${lv.cls}" href="#/sw/marker/${encId}?q=${c.q}" role="listitem" title="${why || lv.label}">
+                <span class="sw-cell__q">Q${c.q}</span>
+                ${TA.icon(lv.icon, { size: 14 })}
+                <span class="sw-cell__label">${lv.label}</span>
+              </a>` : html`
               <div class="sw-cell ${lv.cls}" role="listitem" title="${why || lv.label}">
                 <span class="sw-cell__q">Q${c.q}</span>
                 ${TA.icon(lv.icon, { size: 14 })}
@@ -408,6 +414,8 @@
               <a class="btn btn--sm" href="#/sw/speaking/${encId}?pick=1" data-sw-practice-exam>${TA.icon('target')}Luyện câu</a>` : ''}
             ${exam.ready && exam.kind === 'video' ? html`
               <a class="btn btn--ghost btn--sm" href="#/sw/speaking/${encId}?preview=1" data-sw-preview-video>${TA.icon('eye')}Xem thử</a>` : ''}
+            ${exam.kind === 'video' ? html`
+              <a class="btn btn--sm ${exam.ready ? '' : 'btn--primary'}" href="#/sw/marker/${encId}" data-sw-marker-link>${TA.icon('sliders')}Đánh mốc video</a>` : ''}
             ${exam.ready && exam.kind === 'writing' ? html`
               <a class="btn btn--primary btn--sm" href="#/sw/writing/${encId}/practice" data-sw-start-exam>${TA.icon('play')}Làm bài</a>
               <a class="btn btn--sm" href="#/sw/writing/${encId}/practice?pick=1" data-sw-practice-exam>${TA.icon('target')}Luyện câu</a>` : ''}
@@ -427,7 +435,7 @@
           <details class="sw-board-details" data-sw-board-details="${exam.id}" ${state.openBoards.has(exam.id) ? 'open' : ''}>
             <summary>Xem 11 câu</summary>
             <div class="sw-board-slot" data-sw-board-slot="${exam.id}">
-              ${state.boards.has(exam.id) ? renderBoardView(state.boards.get(exam.id)) : html`<p class="xs muted">Mở để xem trạng thái từng câu…</p>`}
+              ${state.boards.has(exam.id) ? renderBoardView(state.boards.get(exam.id), exam.id) : html`<p class="xs muted">Mở để xem trạng thái từng câu…</p>`}
             </div>
           </details>` : ''}
 
@@ -557,7 +565,7 @@
         if (!alive) return;
         state.boards.set(examId, board);
         const slot = [...root.querySelectorAll('[data-sw-board-slot]')].find((el) => el.dataset.swBoardSlot === examId);
-        if (slot) slot.innerHTML = String(renderBoardView(board));
+        if (slot) slot.innerHTML = String(renderBoardView(board, examId));
       } catch (err) {
         if (!alive) return;
         const slot = [...root.querySelectorAll('[data-sw-board-slot]')].find((el) => el.dataset.swBoardSlot === examId);
@@ -662,11 +670,19 @@
         } else {
           setVideoStatus(`Đã thêm "${title}". ${marks && marks.message ? `${marks.message} ` : ''}Video cần đánh dấu mốc trước khi thi.`, 'warn');
           if (videoResult && data.exam_id) {
+            const encExamId = encodeURIComponent(data.exam_id);
             videoResult.hidden = false;
             videoResult.innerHTML = String(html`
-              <p class="xs muted">Màn hình đánh dấu mốc thủ công sẽ có ở giai đoạn sau. Hiện bạn có thể nhờ Claude đánh dấu mốc qua MCP:</p>
-              <pre class="prompt-box sw-cmd-box">${markVideoPrompt(data.exam_id)}</pre>
-              <button type="button" class="btn btn--sm" data-sw-copy-mark-prompt="${data.exam_id}">${TA.icon('copy')}Chép lời nhắn</button>`);
+              <div class="row-wrap">
+                <a class="btn btn--primary btn--sm" href="#/sw/marker/${encExamId}?suggest=1" data-sw-open-marker>${TA.icon('sliders')}Mở trang đánh mốc video</a>
+              </div>
+              <details class="sw-mark-help">
+                <summary>${TA.icon('spark')}Hoặc nhờ Claude đánh dấu mốc qua MCP</summary>
+                <pre class="prompt-box sw-cmd-box">${markVideoPrompt(data.exam_id)}</pre>
+                <div class="row-wrap sw-mark-help__actions">
+                  <button type="button" class="btn btn--sm" data-sw-copy-mark-prompt="${data.exam_id}">${TA.icon('copy')}Chép lời nhắn</button>
+                </div>
+              </details>`);
           }
         }
         loadExams({ silent: true });

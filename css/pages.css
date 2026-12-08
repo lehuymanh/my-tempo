@@ -1511,6 +1511,17 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
 .sw-targets-review__label { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
 .sw-targets-review__chips { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
 
+/* P4.2 Sao lưu thư mục đồng bộ đám mây (Cài đặt → Dữ liệu) */
+.cloud-backup-box {
+  min-width: 0;
+  gap: var(--sp-3);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.cloud-backup-box .input {
+  max-width: 100%;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .roi-item:hover { border-color: var(--line-strong); }
   .skill-tile:hover { border-color: var(--accent); }

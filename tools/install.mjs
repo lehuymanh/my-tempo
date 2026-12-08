@@ -38,6 +38,46 @@ export function defaultTarget(env = process.env) {
   return path.join(local, 'Programs', 'Nhip');
 }
 
+/** Thư mục dữ liệu của TOEIC Grader độc lập trước đây (%LOCALAPPDATA%\toeic-grader). */
+export function legacyGraderDir(env = process.env) {
+  const local = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  return path.join(local, 'toeic-grader');
+}
+
+/**
+ * Chuyển dữ liệu TOEIC Grader cũ sang <target>\du-lieu\noi-viet (ADR-006 Q9).
+ * Chỉ sao chép một chiều khi chưa có dữ liệu đích; không xoá hay sửa bản gốc.
+ */
+export function migrateLegacyGraderData(target, { legacyDir = null, env = process.env } = {}) {
+  const src = legacyDir ? path.resolve(legacyDir) : legacyGraderDir(env);
+  const dest = path.join(target, 'du-lieu', 'noi-viet');
+  if (!fs.existsSync(path.join(src, 'toeic.sqlite3'))) {
+    return { migrated: false, reason: 'no-legacy', copied: 0 };
+  }
+  if (fs.existsSync(path.join(dest, 'toeic.sqlite3'))) {
+    return { migrated: false, reason: 'already-exists', copied: 0 };
+  }
+  let copied = 0;
+  const walkAndCopy = (fromDir, toDir) => {
+    fs.mkdirSync(toDir, { recursive: true });
+    for (const d of fs.readdirSync(fromDir, { withFileTypes: true })) {
+      if (d.name === '.tmp' || d.name.endsWith('.tmp')) continue;
+      const fromPath = path.join(fromDir, d.name);
+      const toPath = path.join(toDir, d.name);
+      if (d.isDirectory()) {
+        walkAndCopy(fromPath, toPath);
+      } else if (d.isFile()) {
+        if (fs.existsSync(toPath)) continue;
+        fs.mkdirSync(path.dirname(toPath), { recursive: true });
+        fs.copyFileSync(fromPath, toPath);
+        copied++;
+      }
+    }
+  };
+  walkAndCopy(src, dest);
+  return { migrated: true, from: src, to: dest, copied };
+}
+
 const rel = (p) => p.split(path.sep).join('/');
 const isUserData = (r) => USER_DATA.some((d) => r === d || r.startsWith(`${d}/`));
 
@@ -248,6 +288,12 @@ async function main() {
     const r = copyApp(SRC, target);
     console.log(`  ${update ? 'Cập nhật' : 'Chép'} ${r.copied} tệp${r.kept ? `; giữ nguyên ${r.kept} tệp dữ liệu học và bài học của bạn` : ''}`);
   }
+  try {
+    const mig = migrateLegacyGraderData(target);
+    if (mig.migrated) {
+      console.log(`  Đã sao chép dữ liệu Nói & Viết cũ (${mig.copied} tệp) từ ${mig.from} sang ${mig.to} (bản gốc vẫn được giữ nguyên).`);
+    }
+  } catch (e) { console.log(`  ▲ Chưa sao chép được dữ liệu Nói & Viết cũ: ${e.message}`); }
   const b = rebuild(target);
   console.log(b.ok ? '  Đã dựng lại nội dung lớp (data/content.js)' : `  ▲ Chưa dựng lại được nội dung lớp; giữ bản cũ. Chi tiết:\n${b.text.split('\n').slice(-5).join('\n')}`);
   const m = pointMcpToRuntime(target);

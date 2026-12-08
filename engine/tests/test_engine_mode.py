@@ -60,7 +60,7 @@ def test_no_pages_only_the_api(client):
 
 def test_the_normal_app_is_unchanged(config):
     client = TestClient(create_app(config, fake_transcriber()), base_url=BASE)
-    assert client.get("/").status_code == 200  # the pages are still served
+    assert client.get("/").status_code == 404  # legacy web/static removed in G9
     assert client.get("/api/health").status_code == 200  # no key needed outside engine mode
 
 
@@ -107,7 +107,14 @@ def test_serve_engine_refuses_to_start_without_a_long_key(tmp_path):
 
 def test_serve_engine_exits_when_its_parent_closes_stdin(tmp_path):
     proc = subprocess.Popen(
-        [sys.executable, "-m", "toeic_grader.cli.app", "serve", "--engine", "--exit-on-stdin-close"],
+        [
+            sys.executable,
+            "-m",
+            "toeic_grader.cli.app",
+            "serve",
+            "--engine",
+            "--exit-on-stdin-close",
+        ],
         env=_engine_env(tmp_path, KEY), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         stderr=subprocess.PIPE, text=True, encoding="utf-8",
     )

@@ -62,11 +62,9 @@
   }
 
   /**
-   * Xuất dữ liệu ra tệp JSON. includeFiles: kèm tệp trong kho (xem chú thích đầu tệp: video, tệp lớn bị bỏ qua và ghi vào
-   * payload.filesSkipped). confirmSkipped(skipped) → Promise<boolean>: gọi khi có tệp bị bỏ, TRƯỚC khi đọc tệp nào;
-   * trả false thì không xuất gì và exportData trả null. Không đưa hàm này thì cứ xuất, kèm filesSkipped.
+   * Tạo gói JSON sao lưu (không tự tải xuống). Trả { filename, payload } hoặc null nếu người học huỷ ở confirmSkipped.
    */
-  async function exportData({ includeFiles = false, confirmSkipped = null } = {}) {
+  async function buildPayload({ includeFiles = false, confirmSkipped = null } = {}) {
     const state = TA.store.get();
     const payload = {
       app: APP_ID,
@@ -96,10 +94,43 @@
         if (plan.skipped.length) payload.filesSkipped = plan.skipped;
       }
     }
-    U.download(`nhip-toeic-sao-luu-${U.todayISO()}.json`, JSON.stringify(payload));
+    return { filename: `nhip-toeic-sao-luu-${U.todayISO()}.json`, payload };
+  }
+
+  /**
+   * Xuất dữ liệu ra tệp JSON. includeFiles: kèm tệp trong kho (xem chú thích đầu tệp: video, tệp lớn bị bỏ qua và ghi vào
+   * payload.filesSkipped). confirmSkipped(skipped) → Promise<boolean>: gọi khi có tệp bị bỏ, TRƯỚC khi đọc tệp nào;
+   * trả false thì không xuất gì và exportData trả null. Không đưa hàm này thì cứ xuất, kèm filesSkipped.
+   */
+  async function exportData({ includeFiles = false, confirmSkipped = null } = {}) {
+    const built = await buildPayload({ includeFiles, confirmSkipped });
+    if (!built) return null;
+    U.download(built.filename, JSON.stringify(built.payload));
     // quiet: không vẽ lại trang đang mở (giữ ô đang gõ); nơi cần cập nhật tự làm
     TA.store.update((s) => { s.settings.lastBackupAt = new Date().toISOString(); }, { quiet: true });
-    return payload;
+    return built.payload;
+  }
+
+  /**
+   * Ghi bản sao lưu JSON trực tiếp vào thư mục người học đã chọn (File System Access API, chế độ file://).
+   */
+  async function saveToDirectoryHandle(dirHandle, { includeFiles = false, confirmSkipped = null } = {}) {
+    if (!dirHandle || typeof dirHandle.getFileHandle !== 'function') {
+      throw new Error('Chưa có quyền truy cập thư mục đã chọn.');
+    }
+    const built = await buildPayload({ includeFiles, confirmSkipped });
+    if (!built) return null;
+    const fh = await dirHandle.getFileHandle(built.filename, { create: true });
+    const writable = await fh.createWritable();
+    try {
+      await writable.write(JSON.stringify(built.payload));
+      await writable.close();
+    } catch (err) {
+      try { if (typeof writable.abort === 'function') await writable.abort(); } catch { /* bỏ qua */ }
+      throw err;
+    }
+    TA.store.update((s) => { s.settings.lastBackupAt = new Date().toISOString(); }, { quiet: true });
+    return { filename: built.filename, payload: built.payload };
   }
 
   async function parse(file) {
@@ -192,5 +223,8 @@
     return `Bản sao lưu${when}: ${parts.join(', ')}.${missing} Dữ liệu hiện tại sẽ bị thay thế.`;
   }
 
-  TA.backup = { exportData, parse, restore, daysSinceBackup, planFiles, skippedMessage, restoreMessage, FILE_LIMIT, TOTAL_LIMIT };
+  TA.backup = {
+    exportData, buildPayload, saveToDirectoryHandle, parse, restore, daysSinceBackup, planFiles,
+    skippedMessage, restoreMessage, FILE_LIMIT, TOTAL_LIMIT,
+  };
 })(window.TA);
