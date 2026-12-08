@@ -142,6 +142,13 @@
     const completed = Boolean(attempt.completed_at || attempt.completedAt);
     const recordedCount = Number(attempt.recorded_count) || 0;
     const analyzedCount = attempt.analyzed_count ?? 0;
+    const failedCount = Number(attempt.failed_count) || 0;
+
+    // Bộ máy chỉ đánh dấu câu hỏng (items.status = 'failed'), phiên vẫn 'recorded': khi mọi câu đã ghi
+    // đều xong (phân tích được hoặc hỏng) mà có câu hỏng thì là "Lỗi phân tích", không chờ mãi.
+    if (!isWriting && failedCount > 0 && recordedCount > 0 && Number(analyzedCount) + failedCount >= recordedCount) {
+      return { ...STATUS_DEFS.failed };
+    }
 
     if (
       st === 'analyzing' ||
@@ -156,6 +163,14 @@
     }
 
     return { ...STATUS_DEFS.in_progress };
+  }
+
+  /** Câu nhận xét của bộ chấm thường đã có dấu kết thúc: chỉ thêm "." khi còn thiếu (tránh "..").
+   *  Chuỗi rỗng giữ nguyên. */
+  function endSentence(text) {
+    const s = String(text == null ? '' : text).trim();
+    if (!s) return '';
+    return /[.!?…:;]["'”’)\]]*$/.test(s) ? s : `${s}.`;
   }
 
   function isValidISODate(s) {
@@ -720,6 +735,7 @@
     estimateScore,
     formatScoreRange,
     attemptStatus,
+    endSentence,
     groupAttemptsByDay,
     taskInfo,
     taskLabel,

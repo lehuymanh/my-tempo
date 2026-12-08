@@ -329,8 +329,9 @@ cập nhật code có thêm thư viện, chạy lại `uv sync --extra youtube` 
   nội dung) vào `mcp_last_call.json` trong thư mục dữ liệu để trang Cài đặt báo kết nối chạy tốt.
 - Prompt `grade_session`: chọn trong Claude để chấm một bài (bỏ trống mã bài thì chấm bài mới nhất).
   Nó nạp prompt chấm (`src/toeic_grader/prompts/grader_system.md`), quy trình và các quy tắc ưu tiên
-  hơn skill `toeic-coach` nếu bạn bật cả skill đó (khoảng điểm luôn lấy từ app, không hạ điểm chỉ vì
-  phân vân, không áp luật "lặp đề thì 1 điểm" cho câu 5–10).
+  hơn skill `toeic-coach` nếu bạn bật cả skill đó (khoảng điểm luôn lấy từ app; phân vân giữa hai mức
+  liền kề thì chọn mức thấp hơn, giống skill; không áp luật "lặp đề thì 1 điểm" cho câu 5–10).
+  Prompt `grade_writing` có cùng mục quy tắc ưu tiên cho Writing.
 - Rubric 5 dạng câu ở `src/toeic_grader/prompts/rubrics/`, do app tự diễn đạt lại theo hướng dẫn chấm
   của ETS (không chép nguyên văn).
 - Tool chấm bài: `list_sessions`, `get_session_overview`, `get_item_evidence`, `get_rubric`,

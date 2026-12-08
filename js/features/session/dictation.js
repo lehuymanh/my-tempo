@@ -162,7 +162,7 @@
           </li>`)}</ul>
           <p class="xs muted" style="margin-top:10px">${decode
             ? 'Mốc câu đặt theo khoảng lặng của tệp (tệp dưới 10 phút); lệch thì chỉnh bằng “Đánh dấu câu” trong bài.'
-            : 'Mở bằng index.html: mốc câu ước lượng theo độ dài lời thoại. Nghe thử, lệch thì chỉnh bằng “Đánh dấu câu” trong bài (mở bằng Nhip.cmd để tự tách theo khoảng lặng).'}</p>
+            : 'Mở bằng index.html: mốc câu ước lượng theo độ dài lời thoại. Nghe thử, lệch thì chỉnh bằng “Đánh dấu câu” trong bài (mở bằng biểu tượng Nhịp TOEIC để tự tách theo khoảng lặng).'}</p>
         </section>` : ''}
       </div>`;
     },

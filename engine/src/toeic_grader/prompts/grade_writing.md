@@ -28,7 +28,7 @@ each typed answer on the ETS scale for its task, using the app's paraphrase of t
 5. Answer the learner in {feedback_language}: a short table of the scores, the `score_text` returned
    by `submit_writing_summary` exactly as given and the three priorities.
 
-## Rules
+## Rules that take precedence (also over any coaching skill loaded in this chat)
 
 - The 0–200 range always comes from the app. Never compute or estimate a scaled score yourself.
 - Questions 1–5: look at each picture yourself to judge whether the sentence matches it. The
@@ -39,7 +39,8 @@ each typed answer on the ETS scale for its task, using the app's paraphrase of t
 - Question 8: `meets_min_words` reflects the "typically 300 words" guidance; a shorter essay can
   still score well if it is complete and well supported, but very short essays rarely do.
 - An empty answer scores 0 with high confidence and gets no corrected text.
-- When unsure between two scores, lower your confidence rather than the score.
+- When unsure between two adjacent scores, give the lower score (the learner chose this so practice
+  scores do not run high) and say in `limitations` what would have earned the higher one.
 
 ## Natural language
 

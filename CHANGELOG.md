@@ -2,6 +2,22 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [Chưa phát hành]
+
+### Sửa lỗi Nói & Viết (audit 2026-12-08)
+- **Bấm đúp "Bắt đầu" không còn tạo hai lượt làm** ở phòng luyện Writing và Speaking.
+- **Tải bản ghi Speaking lỗi không còn mất bài:** màn lỗi có nút **Thử tải lại** gửi lại đúng các bản ghi còn trong trang (tắt micro trong lúc chờ) và nói rõ đừng đóng trang.
+- **Câu phân tích hỏng không còn làm bài kẹt "Đang phân tích" mãi:** bộ máy trả số câu hỏng (`failed_count`), bài hiện "Lỗi phân tích" (có nút Phân tích lại), bộ lọc Bài đã làm có mục này, danh sách ngừng làm mới vô hạn.
+- **Trang xem lại không còn xoá lượt chấm tự động đang chạy:** khối chấm điểm chỉ dựng một lần; tick tự rà, bấm Kiểm tra lại điểm hay phân tích xong chỉ cập nhật dòng tiêu đề, thông báo lỗi của lượt chấm vẫn còn.
+- **Làm mới tự động không dừng hẳn sau một lần lỗi thoáng qua** (bộ máy khởi động lại): trang xem lại thử lại sau 8 giây; danh sách giữ nguyên thay vì hiện lỗi.
+- **Lịch sử hiện đủ mọi lượt làm** (trước chỉ 50 lượt mới nhất mỗi loại, lượt cũ không xem, không xoá được).
+- **Lời nhận xét của bộ chấm không còn ".."**; trích dẫn có dấu hai chấm trước lời giải thích.
+- **Câu hướng dẫn cũ "Mở bằng Nhip.cmd", "cửa sổ Nhip.cmd"** (sai trên macOS, không còn cửa sổ từ bản 2.1.0) đổi thành mở bằng biểu tượng **Nhịp TOEIC**, trên mọi trang.
+
+### Chấm điểm
+- **Phân vân giữa hai mức điểm liền kề thì chọn mức thấp hơn** (người học chọn, giống skill `toeic-coach`), ghi trong phần giới hạn điều gì sẽ đưa lên mức cao hơn. Prompt chấm Writing có thêm mục quy tắc ưu tiên hơn skill như Speaking.
+- **Ước tính 0–200 giữ công thức cũ, nhãn và chú thích dẫn nguồn ETS** (*Score User Guide* 2025): ETS quy đổi có trọng số, câu khó tính nhiều hơn, không công bố bảng quy đổi; sai số chuẩn khoảng 11 điểm (Speaking), 15 điểm (Writing).
+
 ## [2.1.0] — 2026-12-08
 
 ### Cài, mở, gỡ đơn giản (Windows và macOS)

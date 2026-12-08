@@ -253,7 +253,8 @@ class SessionStore:
 
     # --- read ---------------------------------------------------------------------------
 
-    def list(self, limit: int = 50) -> list[dict[str, Any]]:
+    def list(self, limit: int | None = 50) -> list[dict[str, Any]]:
+        """Newest first. `limit=None` returns every session (the app's history page)."""
         conn = self._connect()
         try:
             rows = conn.execute(
@@ -262,9 +263,11 @@ class SessionStore:
                 "AND i.audio_path IS NOT NULL) AS recorded_count, "
                 "(SELECT COUNT(*) FROM items i WHERE i.session_id = s.id) AS item_count, "
                 "(SELECT COUNT(*) FROM items i WHERE i.session_id = s.id "
-                "AND i.status = 'analyzed') AS analyzed_count "
+                "AND i.status = 'analyzed') AS analyzed_count, "
+                "(SELECT COUNT(*) FROM items i WHERE i.session_id = s.id "
+                "AND i.status = 'failed') AS failed_count "
                 "FROM sessions s ORDER BY s.created_at DESC, s.id DESC LIMIT ?",
-                (limit,),
+                (-1 if limit is None else limit,),
             ).fetchall()
         finally:
             conn.close()

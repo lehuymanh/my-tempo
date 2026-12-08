@@ -243,7 +243,7 @@
   }
 
   async function send(file, opts = {}) {
-    if (!available()) throw new Error('Chỉ gửi tệp được khi mở Nhịp bằng Nhip.cmd (máy chủ cục bộ)');
+    if (!available()) throw new Error('Chỉ gửi tệp được khi mở Nhịp bằng biểu tượng Nhịp TOEIC (máy chủ cục bộ)');
     if (!file || typeof file.size !== 'number') throw new Error('Không có tệp để gửi');
     const o = { ...opts, target: opts.target === 'inbox' ? 'inbox' : 'files', name: String(opts.name || file.name || ''), type: String(opts.type || file.type || '') };
     if (o.signal && o.signal.aborted) throw abortError();

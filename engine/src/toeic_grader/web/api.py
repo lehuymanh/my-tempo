@@ -539,7 +539,9 @@ def suggest_video_marks(request: Request, id: Annotated[str, Query()]) -> dict[s
 
 @router.get("/sessions")
 def list_sessions(request: Request) -> list[dict[str, Any]]:
-    return _store(request).list()
+    # Every session: the history page has no paging, so a cap would hide (and make
+    # undeletable) the oldest tests.
+    return _store(request).list(limit=None)
 
 
 @router.post("/sessions")
@@ -1078,7 +1080,7 @@ def create_writing_session(request: Request, body: WritingStart) -> dict[str, st
 
 @router.get("/writing/sessions")
 def list_writing_sessions(request: Request) -> list[dict[str, Any]]:
-    return _writing(request).list()
+    return _writing(request).list(limit=None)
 
 
 @router.get("/writing/sessions/{session_id}")

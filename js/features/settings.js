@@ -119,7 +119,7 @@
   /** Nút "Tự cài" (Nhip.cmd) cho Claude Desktop, Codex; Claude Code, Cursor, VS Code dùng cấu hình sẵn trong thư mục. */
   function aiAuto() {
     if (TA.storage.mode !== 'server') {
-      return TA.views.callout(html`<strong>Muốn tự cài bằng một nút:</strong> mở Nhịp bằng <code>Nhip.cmd</code> rồi quay lại đây. Hoặc nhờ trợ lý chạy lệnh <code>node tools/content.mjs setup-ai --apply</code>.`, { icon: 'info', tone: 'quiet' });
+      return TA.views.callout(html`<strong>Muốn tự cài bằng một nút:</strong> mở Nhịp bằng biểu tượng <strong>Nhịp TOEIC</strong> rồi quay lại đây. Hoặc nhờ trợ lý chạy lệnh <code>node tools/content.mjs setup-ai --apply</code>.`, { icon: 'info', tone: 'quiet' });
     }
     if (!aiRows) return html`<p class="small muted">Đang tìm các trợ lý AI trên máy…</p>`;
     const todo = aiRows.filter((x) => x.status === 'missing' || x.status === 'stale');
@@ -166,7 +166,7 @@
   function aiSetup() {
     return html`${aiAuto()}
       ${aiManual()}
-      <p class="small muted">Máy chủ MCP cần Node.js (như <code>Nhip.cmd</code>). Gửi tài liệu ở trang <a href="#/tai-len">Gửi tài liệu</a>; chi tiết ở <a href="huong-dan.html#nho-ai" target="_blank" rel="noopener">Hướng dẫn → Nhờ AI</a>.</p>`;
+      <p class="small muted">Máy chủ MCP chạy bằng Node.js (gói cài Nhịp đã có sẵn). Gửi tài liệu ở trang <a href="#/tai-len">Gửi tài liệu</a>; chi tiết ở <a href="huong-dan.html#nho-ai" target="_blank" rel="noopener">Hướng dẫn → Nhờ AI</a>.</p>`;
   }
 
   // ---------- Thi thử (phòng thi #/exam, settings.exam) ----------
@@ -204,7 +204,7 @@
         ${TA.storage.mode === 'server' ? html`<div>
           <label class="check"><input type="checkbox" data-dict-opt="online" aria-describedby="dict-online-note"${attr('checked', di.online)}> Tra trực tuyến mỗi lần tra từ điển</label>
           <p class="field__hint" id="dict-online-note">Thêm nghĩa và ví dụ của Wiktionary, nghĩa tiếng Việt của vi.wiktionary, từ đồng nghĩa và cụm từ hay đi kèm của Datamuse. Cần có mạng; chỉ từ tiếng Anh đang tra được gửi đi, kết quả lưu trên máy 180 ngày. Tắt thì vẫn bấm được “Tra trực tuyến” cho từng từ.</p>
-        </div>` : html`<p class="field__hint">Tra trực tuyến (Wiktionary, Datamuse) chỉ có khi mở Nhịp bằng <code>Nhip.cmd</code>.</p>`}
+        </div>` : html`<p class="field__hint">Tra trực tuyến (Wiktionary, Datamuse) chỉ có khi mở Nhịp bằng biểu tượng <strong>Nhịp TOEIC</strong>.</p>`}
       </div>
     </section>`;
   }
@@ -302,11 +302,11 @@
           ${pickedDirHandle ? html`<button type="button" class="btn" data-cloud-repick>${TA.icon('repeat')}Sao lưu lại vào “${pickedDirHandle.name}”</button>` : ''}
         </div>
         <p class="small muted" data-cloud-status aria-live="polite" style="overflow-wrap:anywhere">${fileModeError || fileModeStatus || 'Chọn thư mục OneDrive, Google Drive hoặc Dropbox trên máy để ghi tệp sao lưu JSON.'}</p>
-        <p class="field__hint">Muốn tự động sao lưu hằng ngày khi mở ứng dụng, hãy mở Nhịp bằng <code>Nhip.cmd</code>.</p>`;
+        <p class="field__hint">Muốn tự động sao lưu hằng ngày khi mở ứng dụng, hãy mở Nhịp bằng biểu tượng <strong>Nhịp TOEIC</strong>.</p>`;
     }
 
     return html`${head}
-      <p class="small muted" data-cloud-status aria-live="polite">Trình duyệt này chưa hỗ trợ chọn thư mục trực tiếp. Hãy dùng nút <strong>Xuất sao lưu</strong> ở trên rồi lưu tệp vào thư mục đồng bộ, hoặc mở Nhịp bằng <code>Nhip.cmd</code> để tự động sao lưu hằng ngày.</p>`;
+      <p class="small muted" data-cloud-status aria-live="polite">Trình duyệt này chưa hỗ trợ chọn thư mục trực tiếp. Hãy dùng nút <strong>Xuất sao lưu</strong> ở trên rồi lưu tệp vào thư mục đồng bộ, hoặc mở Nhịp bằng biểu tượng <strong>Nhịp TOEIC</strong> để tự động sao lưu hằng ngày.</p>`;
   }
 
   // ---------- Chép chính tả ----------
@@ -322,7 +322,7 @@
         ${TA.storage.mode === 'server' ? html`<div>
           <label class="check"><input type="checkbox" data-dictation-opt="youtubeConsent" aria-describedby="dc-yt-note"${attr('checked', dc.youtubeConsent === true)}> Cho phép nhúng YouTube</label>
           <p class="field__hint" id="dc-yt-note">Bài chép từ video YouTube tải trình phát của YouTube (youtube-nocookie.com) vào trang: Google thấy địa chỉ IP của bạn. Nhịp chỉ lưu mã video và lời thoại bạn dán, không tải video hay phụ đề. Tắt thì khung video hỏi lại trước khi tải.</p>
-        </div>` : html`<p class="field__hint">Bài chép từ video YouTube (nhúng trình phát YouTube) chỉ có khi mở Nhịp bằng <code>Nhip.cmd</code>.</p>`}
+        </div>` : html`<p class="field__hint">Bài chép từ video YouTube (nhúng trình phát YouTube) chỉ có khi mở Nhịp bằng biểu tượng <strong>Nhịp TOEIC</strong>.</p>`}
       </div>
     </section>`;
   }
@@ -447,15 +447,15 @@
         </section>
 
         <section class="settings-section" id="noi-viet">
-          <div><h2>Nói &amp; Viết</h2><p class="muted">Bộ máy TOEIC Speaking &amp; Writing chạy cục bộ khi mở bằng <code>Nhip.cmd</code>: nơi lưu dữ liệu, mở thư mục và tuỳ chọn chấm qua Claude API (ẩn mặc định).</p></div>
-          <div class="stack" data-sw-settings-slot>${TA.sw && TA.sw.enabled ? html`<p class="small muted">Đang kiểm tra cấu hình Nói &amp; Viết…</p>` : html`<p class="small muted">Mở bằng <code>Nhip.cmd</code> để quản lý dữ liệu và cài đặt Nói &amp; Viết.</p>`}</div>
+          <div><h2>Nói &amp; Viết</h2><p class="muted">Bộ máy TOEIC Speaking &amp; Writing chạy cục bộ khi mở bằng biểu tượng <strong>Nhịp TOEIC</strong>: nơi lưu dữ liệu, mở thư mục và tuỳ chọn chấm qua Claude API (ẩn mặc định).</p></div>
+          <div class="stack" data-sw-settings-slot>${TA.sw && TA.sw.enabled ? html`<p class="small muted">Đang kiểm tra cấu hình Nói &amp; Viết…</p>` : html`<p class="small muted">Mở bằng biểu tượng <strong>Nhịp TOEIC</strong> để quản lý dữ liệu và cài đặt Nói &amp; Viết.</p>`}</div>
         </section>
 
         <section class="settings-section" id="du-lieu">
           <div><h2>Dữ liệu</h2>${TA.storage.mode === 'server'
             ? html`<p class="muted">Dữ liệu học nằm trong tệp <code>du-lieu/nhip.db</code> (SQLite) trên máy này, không phụ thuộc trình duyệt. Máy chủ Nhịp tự sao lưu mỗi ngày vào <code>du-lieu/sao-luu/</code> (giữ 14 bản). Chép cả thư mục <code>du-lieu/</code> là mang được sang máy khác.</p>`
             : html`<p class="muted">Dữ liệu nằm trong trình duyệt trên máy này (mở bằng nhấp đúp). Xuất sao lưu định kỳ để không mất khi xoá lịch sử duyệt web hoặc đổi máy.</p>
-              <p class="small muted"><strong>Nên mở bằng Nhip.cmd</strong> (nhấp đúp tệp này trong thư mục Nhịp): dữ liệu lưu vào tệp SQLite trên máy, không giới hạn dung lượng, tự sao lưu hằng ngày, và trợ lý AI đọc được lỗi sai để soạn bài luyện. Chuyển dữ liệu: bấm <strong>Xuất sao lưu</strong> ở đây (tích "Kèm tệp đính kèm"), mở Nhip.cmd, vào Cài đặt → Dữ liệu → <strong>Khôi phục từ tệp</strong>.</p>`}</div>
+              <p class="small muted"><strong>Nên mở bằng biểu tượng Nhịp TOEIC</strong> (lối tắt trên Desktop, Start Menu; trên Mac trong Launchpad): dữ liệu lưu vào tệp SQLite trên máy, không giới hạn dung lượng, tự sao lưu hằng ngày, và trợ lý AI đọc được lỗi sai để soạn bài luyện. Chuyển dữ liệu: bấm <strong>Xuất sao lưu</strong> ở đây (tích "Kèm tệp đính kèm"), mở Nhịp bằng biểu tượng Nhịp TOEIC, vào Cài đặt → Dữ liệu → <strong>Khôi phục từ tệp</strong>.</p>`}</div>
           <div class="stack">
             <div class="stat-row">
               <div class="stat"><span class="stat__label">Dữ liệu học</span><span class="stat__value" style="font-size:var(--fs-xl)">${U.fmtBytes(bytes)}</span><span class="stat__delta">${TA.storage.mode === 'server' ? 'SQLite, không giới hạn' : 'trên khoảng 5 MB (localStorage)'}</span></div>

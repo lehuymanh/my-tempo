@@ -1628,7 +1628,7 @@ const doneFile = (name, role, n) => ({ id: `f${n}`, file: null, name, size: 1000
 test('Trang #/mock/new: mở bằng file:// thì hiện thẻ giải thích và lệnh tương đương, không có biểu mẫu; đăng ký lệnh Ctrl K', async () => {
   const P = await loadMockPage({ mode: 'local' });
   const out = P.render();
-  assert.match(pageText(out), /Cần mở bằng Nhip\.cmd/);
+  assert.match(pageText(out), /Cần mở bằng biểu tượng Nhịp TOEIC/);
   assert.match(pageText(out), /node tools\/content\.mjs mock new --date 2026-10-12 --title "ETS 2024 Test 1" --audio content\/_inbox\/2026-10-12\/part1\.mp3/);
   assert.match(pageText(out), /docs\/agent\/de-thi\.md/);
   assert.match(pageText(out), /nhip_create_mock/);

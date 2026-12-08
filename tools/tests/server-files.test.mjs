@@ -657,7 +657,7 @@ function loadUpload({ XMLHttpRequest = null, mode = 'server', localStorage = { g
 test('TA.upload: nạp được khi không có XMLHttpRequest hoặc khi mở bằng index.html (available() false, send() báo lỗi rõ); trần giống máy chủ', async () => {
   const TA = loadUpload();
   assert.equal(TA.upload.available(), false);
-  await assert.rejects(TA.upload.send({ name: 'a.pdf', size: 1 }), /Nhip\.cmd/);
+  await assert.rejects(TA.upload.send({ name: 'a.pdf', size: 1 }), /biểu tượng Nhịp TOEIC/);
   assert.equal(loadUpload({ XMLHttpRequest: class {}, mode: null }).upload.available(), false, 'file://: không có máy chủ');
   assert.equal(loadUpload({ XMLHttpRequest: class {} }).upload.available(), true);
   assert.deepEqual(plain(TA.upload.LIMITS), plain(stream.LIMITS));
@@ -1028,5 +1028,5 @@ test('Trang Gửi tài liệu: vẽ được ở chế độ máy chủ (trần 
   TA.storage.mode = undefined;
   out = String(page.render({ state }));
   assert.doesNotMatch(out, /data-upload-form/);
-  assert.match(out, /Nhip\.cmd/);
+  assert.match(out, /biểu tượng <strong>Nhịp TOEIC<\/strong>/);
 });

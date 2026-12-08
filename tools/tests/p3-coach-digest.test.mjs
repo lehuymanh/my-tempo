@@ -434,11 +434,11 @@ test('P3.3 TA.stats.fourSkills: khi swSummary null hoặc available: false (file
 
     assert.equal(byId.speaking.available, false);
     assert.equal(byId.speaking.score, null);
-    assert.match(byId.speaking.detail, /Nhip\.cmd/);
+    assert.match(byId.speaking.detail, /biểu tượng Nhịp TOEIC/);
 
     assert.equal(byId.writing.available, false);
     assert.equal(byId.writing.score, null);
-    assert.match(byId.writing.detail, /Nhip\.cmd/);
+    assert.match(byId.writing.detail, /biểu tượng Nhịp TOEIC/);
   }
 });
 

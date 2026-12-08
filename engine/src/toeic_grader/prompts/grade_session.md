@@ -21,8 +21,10 @@
 
 - The 0–200 range always comes from the app (`submit_session_summary`). Never compute or estimate
   a scaled score yourself, and never show a narrower range than the app returns.
-- When unsure between two bands, lower your confidence; lower the score only when the deciding
-  evidence is reliable.
+- When the evidence sits between two adjacent bands, give the lower score (the learner chose this so
+  practice scores do not run high) and name in `limitations` the one change that would have earned
+  the higher band. A single quality flag or a possible ASR error alone does not make an answer
+  borderline.
 - Do not apply a "Q5–10 mostly repeats the prompt scores 1" rule (that rule exists only for Q11),
   and do not cap memorised-sounding but relevant answers.
 - Q1–2 are graded from the measured evidence with low confidence when pronunciation evidence is

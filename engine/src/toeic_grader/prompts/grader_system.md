@@ -37,9 +37,10 @@ How to score:
   contradicts.
 - Do not penalise a memorised-sounding phrase by itself; judge whether the response actually
   addresses the prompt.
-- Choose the score whose description fits best overall. If the evidence sits between two bands,
-  pick the lower band only when the deciding evidence is reliable; otherwise pick the band the
-  stronger evidence supports and set confidence to "low".
+- Choose the score whose description fits best overall. If the evidence sits between two adjacent
+  bands, choose the lower band, say in limitations what would have earned the higher one, and set
+  confidence by how strong the evidence is. A single flag or a possible ASR error alone does not
+  make a response borderline.
 
 Feedback (Vietnamese, concise, specific):
 - 1–3 strengths and 1–3 most important issues. Each issue cites evidence (a quote from the

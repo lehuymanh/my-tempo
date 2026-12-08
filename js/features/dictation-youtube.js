@@ -51,7 +51,7 @@
     100: 'Không tìm thấy video: video đã bị xoá, để riêng tư hoặc không tồn tại.',
     101: 'Chủ video không cho phát trên trang khác (cấm nhúng): video này chỉ xem được trên YouTube, không chép chính tả trong Nhịp được.',
     150: 'Chủ video không cho phát trên trang khác (cấm nhúng): video này chỉ xem được trên YouTube, không chép chính tả trong Nhịp được.',
-    153: 'YouTube từ chối trình phát nhúng (lỗi 153: thiếu địa chỉ trang nhúng). Mở Nhịp bằng Nhip.cmd (http://127.0.0.1), không mở index.html.',
+    153: 'YouTube từ chối trình phát nhúng (lỗi 153: thiếu địa chỉ trang nhúng). Mở Nhịp bằng biểu tượng Nhịp TOEIC (http://127.0.0.1), không mở index.html.',
     timeout: `Trình phát YouTube chưa sẵn sàng sau ${READY_TIMEOUT / 1000} giây: máy có thể đang không có mạng, mạng chặn YouTube, hoặc video không còn.`,
   };
   /** Câu báo lỗi tiếng Việt cho mã lỗi của trình phát (số) hoặc 'timeout'. */
@@ -97,7 +97,7 @@
     const c = canEmbed(state);
     if (c.ok) return '';
     if (c.reason === 'file') {
-      return html`<div class="dict-yt-gate" role="note">${TA.icon('info')}<p class="small">Video YouTube chỉ phát được khi mở Nhịp bằng <strong>Nhip.cmd</strong>: mở bằng <code>index.html</code> thì trình phát YouTube không chạy.</p></div>`;
+      return html`<div class="dict-yt-gate" role="note">${TA.icon('info')}<p class="small">Video YouTube chỉ phát được khi mở Nhịp bằng biểu tượng <strong>Nhịp TOEIC</strong>: mở bằng <code>index.html</code> thì trình phát YouTube không chạy.</p></div>`;
     }
     return html`<div class="dict-yt-gate" role="group" aria-label="Xin phép tải trình phát YouTube">${TA.icon('info')}<p class="small">${CONSENT_TEXT}</p>
       <button type="button" class="btn btn--sm btn--primary" data-yt-consent>Đồng ý, tải trình phát</button></div>`;

@@ -167,3 +167,9 @@ def test_practice_writing_session(client: TestClient):
     assert (saved["raw_total"], saved["raw_max"], saved["scaled_range"]) == (7, 8, None)
     score = client.get(f"/api/writing/sessions/{sid}").json()["summary"]["score"]
     assert score["scaled_range"] is None
+
+
+def test_writing_history_lists_every_session_not_just_50(client: TestClient):
+    for _ in range(52):
+        assert client.post("/api/writing/sessions", json={"exam_id": EXAM}).status_code == 200
+    assert len(client.get("/api/writing/sessions").json()) == 52
