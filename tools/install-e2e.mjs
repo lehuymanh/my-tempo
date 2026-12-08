@@ -269,6 +269,15 @@ async function main() {
         ...(isMac ? ['Cai-dat-Nhip.command', 'Cai-dat-Noi-Viet.command', 'Go-cai-dat-Nhip.command', 'tools/mac/cai-dat.sh', 'tools/mac/cai-noi-viet.sh']
           : ['Cai-dat-Nhip.cmd', 'Go-cai-dat-Nhip.cmd', 'Nhip.cmd', 'Cai-dat-Noi-Viet.cmd', ...(isWin ? ['runtime/node.exe'] : [])])];
       const miss = need.filter((f) => !exists(goi, f));
+      if (miss.length && isWin) {
+        // Chẩn đoán: Windows Defender có cách ly tệp vừa giải nén không; tar của Windows có giải nén ra tệp đó không
+        const def = powershell("[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; try { Get-MpThreatDetection | Sort-Object InitialDetectionTime -Descending | Select-Object -First 5 | ForEach-Object { ($_.ThreatID, ($_.Resources -join ' '), $_.InitialDetectionTime) -join ' | ' }; Get-MpThreat | ForEach-Object { 'Mối đe doạ: ' + $_.ThreatName } } catch { 'Get-MpThreatDetection lỗi: ' + $_ }");
+        const alt = path.join(work, 'giai-nen-tar');
+        fs.mkdirSync(alt, { recursive: true });
+        spawnSync('tar', ['-xf', zip, '-C', alt], { encoding: 'utf8' });
+        const inTar = miss.filter((f) => exists(alt, 'Nhip', f));
+        throw new Error(`gói thiếu ${miss.join(', ')} sau Expand-Archive; tar giải nén ra: ${inTar.join(', ') || 'không'}; Defender: ${tail(def.stdout || def.stderr, 8) || '(không có phát hiện)'}`);
+      }
       if (miss.length) throw new Error(`gói thiếu ${miss.join(', ')}`);
       if (isMac) {
         const noExec = ['Cai-dat-Nhip.command', 'Cai-dat-Noi-Viet.command', 'Go-cai-dat-Nhip.command', 'tools/mac/cai-dat.sh'].filter((f) => !(fs.statSync(path.join(goi, f)).mode & 0o111));

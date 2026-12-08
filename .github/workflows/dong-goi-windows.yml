@@ -31,7 +31,7 @@ jobs:
         run: uv sync --locked
       - name: Kiểm tra (build + toàn bộ test)
         run: npm run check
-      - name: Đóng gói (Windows kèm Node.js; macOS: trình cài tự tải Node.js)
+      - name: "Đóng gói (Windows kèm Node.js, macOS tự tải Node.js khi cài)"
         run: |
           npm run package
           node tools/package.mjs --mac
