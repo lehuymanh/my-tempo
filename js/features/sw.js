@@ -134,8 +134,8 @@
           <div class="sw-status__head">
             <span class="chip chip--outline">${TA.icon('info')}Chế độ tệp tĩnh</span>
           </div>
-          <h2 class="sw-status__title">Mở bằng Nhip.cmd để dùng Nói &amp; Viết</h2>
-          <p class="small muted">Tính năng Nói &amp; Viết cần máy chủ cục bộ của Nhịp để ghi âm, phân tích phát âm và lưu bài làm trên máy của bạn. Hãy đóng tab này và nhấp đúp <code>Nhip.cmd</code> trong thư mục Nhịp.</p>
+          <h2 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để dùng Nói &amp; Viết</h2>
+          <p class="small muted">Tính năng Nói &amp; Viết cần máy chủ cục bộ của Nhịp để ghi âm, phân tích phát âm và lưu bài làm trên máy của bạn. Hãy đóng tab này và bấm biểu tượng <strong>Nhịp TOEIC</strong> (lối tắt trên Desktop, Start Menu; trên Mac trong Launchpad). Chạy từ mã nguồn thì nhấp đúp <code>Nhip.cmd</code>.</p>
         </section>`;
     }
 
@@ -179,7 +179,7 @@
             <span class="chip chip--warn">${TA.icon('info')}Đang dừng</span>
           </div>
           <h2 class="sw-status__title">Bộ máy Nói &amp; Viết đang dừng</h2>
-          <p class="small muted">${st.message || 'Bộ máy Nói & Viết hiện không chạy. Hãy mở lại Nhịp bằng Nhip.cmd rồi bấm Kiểm tra lại.'}</p>
+          <p class="small muted">${st.message || 'Bộ máy Nói & Viết hiện không chạy. Đóng mọi trang Nhịp, chờ khoảng 2 phút để Nhịp tự tắt, rồi bấm biểu tượng Nhịp TOEIC để mở lại và bấm Kiểm tra lại.'}</p>
           <div class="row-wrap sw-status__actions">
             <button type="button" class="btn btn--primary btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
           </div>
@@ -197,7 +197,7 @@
         </div>
         <h2 class="sw-status__title">Không kết nối được bộ máy Nói &amp; Viết</h2>
         <p class="small muted">${st.message || 'Bộ máy Nói & Viết gặp lỗi. Đóng mọi trang Nhịp, chờ khoảng 2 phút để Nhịp tự tắt, rồi bấm biểu tượng Nhịp TOEIC để mở lại.'}</p>
-        <p class="xs muted">Gợi ý: mở lại Nhịp bằng <code>Nhip.cmd</code> hoặc kiểm tra thông báo trong cửa sổ máy chủ.</p>
+        <p class="xs muted">Gợi ý: xem nhật ký máy chủ trong tệp <code>du-lieu/nhat-ky/may-chu.log</code> ở thư mục Nhịp.</p>
         <div class="row-wrap sw-status__actions">
           <button type="button" class="btn btn--primary btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
         </div>
@@ -212,7 +212,7 @@
     render() {
       const initial = TA.sw && TA.sw.enabled
         ? { state: 'loading', message: '', version: '' }
-        : { state: 'offline', message: 'Mở bằng Nhip.cmd để dùng Nói & Viết.', version: '' };
+        : { state: 'offline', message: 'Mở Nhịp bằng biểu tượng Nhịp TOEIC để dùng Nói & Viết.', version: '' };
       return html`
         <header class="page-head">
           <div class="page-head__text">
@@ -333,7 +333,7 @@
       const check = async ({ polling = false } = {}) => {
         if (!alive) return;
         if (!TA.sw || !TA.sw.enabled) {
-          paint({ state: 'offline', message: 'Mở bằng Nhip.cmd để dùng Nói & Viết.', version: '' });
+          paint({ state: 'offline', message: 'Mở Nhịp bằng biểu tượng Nhịp TOEIC để dùng Nói & Viết.', version: '' });
           return;
         }
         clearPending();
@@ -353,7 +353,7 @@
               startingSince = null;
               paint({
                 state: 'error',
-                message: 'Bộ máy Nói & Viết khởi động quá 2 phút mà chưa sẵn sàng. Hãy mở lại Nhịp bằng Nhip.cmd.',
+                message: 'Bộ máy Nói & Viết khởi động quá 2 phút mà chưa sẵn sàng. Đóng mọi trang Nhịp, chờ khoảng 2 phút rồi bấm biểu tượng Nhịp TOEIC để mở lại.',
                 version: '',
               });
               return;

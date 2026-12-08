@@ -24,9 +24,9 @@
 
   function skillDetailText(sk, swOnline) {
     if (!sk.available && !swOnline && (sk.id === 'speaking' || sk.id === 'writing' || sk.scaleMax === 200)) {
-      return sk.detail && sk.detail.includes('Nhip.cmd') ? sk.detail : 'Mở bằng Nhip.cmd';
+      return sk.detail && sk.detail.includes('Nhịp TOEIC') ? sk.detail : 'Mở bằng biểu tượng Nhịp TOEIC';
     }
-    return sk.detail || (sk.available ? 'Chưa có bài chấm' : 'Mở bằng Nhip.cmd');
+    return sk.detail || (sk.available ? 'Chưa có bài chấm' : 'Mở bằng biểu tượng Nhịp TOEIC');
   }
 
   function renderFourSkillsGrid(data, swOnline) {

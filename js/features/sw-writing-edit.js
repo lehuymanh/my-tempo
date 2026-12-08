@@ -61,7 +61,7 @@
         <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Xem &amp; sửa đề Writing</span>
       </nav>
       <section class="card card--roomy sw-status sw-status--offline">
-        <h2 class="sw-status__title">Mở bằng Nhip.cmd để sửa đề Writing</h2>
+        <h2 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để sửa đề Writing</h2>
         <p class="small muted">Trang này cần máy chủ cục bộ của Nhịp để đọc và lưu đề Writing.</p>
         <div class="row-wrap sw-status__actions">
           <a class="btn btn--sm" href="#/sw">${TA.icon('chevron-left')}Về Nói &amp; Viết</a>

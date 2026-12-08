@@ -597,9 +597,9 @@
   function offline() {
     return html`<div class="grid-12">
       <section class="span-8 card">
-        <div class="card__head"><h2 class="card__title">${TA.icon('info')}Cần mở bằng Nhip.cmd</h2></div>
+        <div class="card__head"><h2 class="card__title">${TA.icon('info')}Cần mở bằng biểu tượng Nhịp TOEIC</h2></div>
         <div class="stack">
-          ${V.callout(html`Dựng đề cần máy chủ cục bộ để ghi tệp và đóng gói. Đang mở bằng <code>index.html</code>: mở Nhịp bằng <strong>Nhip.cmd</strong> để dùng trang này, hoặc chạy lệnh bên dưới trong thư mục Nhịp, hoặc nhờ trợ lý AI.`, { icon: 'info' })}
+          ${V.callout(html`Dựng đề cần máy chủ cục bộ để ghi tệp và đóng gói. Đang mở bằng <code>index.html</code>: mở Nhịp bằng biểu tượng <strong>Nhịp TOEIC</strong> để dùng trang này, hoặc chạy lệnh bên dưới trong thư mục Nhịp, hoặc nhờ trợ lý AI.`, { icon: 'info' })}
           <p class="small" style="margin:0">Chép tệp nghe, PDF đề và khoá đáp án vào <code>content/_inbox/&lt;ngày&gt;/</code> rồi chạy:</p>
           <pre class="prompt-box" data-mock-cmd>${EXAMPLE}</pre>
           <p class="small" style="margin:0">Đề tự soạn trong bảng tính (mẫu <code>docs/mau/de-thi.xlsx</code>)? Chép bảng vào hộp thư rồi chạy:</p>

@@ -85,7 +85,7 @@
         <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Phòng luyện Writing</span>
       </nav>
       <section class="card card--roomy sw-status sw-status--offline">
-        <h1 class="sw-status__title">Mở bằng Nhip.cmd để luyện Writing</h1>
+        <h1 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để luyện Writing</h1>
         <p class="small muted">Phòng luyện Writing cần máy chủ cục bộ của Nhịp để tải đề và lưu bài viết vào bộ máy Python.</p>
         <div class="row-wrap sw-status__actions">
           <a class="btn btn--sm" href="#/sw">${TA.icon('chevron-left')}Về Nói &amp; Viết</a>
@@ -178,7 +178,7 @@
       const $ = (sel) => root.querySelector(sel);
 
       let alive = true;
-      let runState = 'loading'; // loading | ready | running | saving | done | error
+      let runState = 'loading'; // loading | ready | starting | running | saving | done | error
       let exam = null;
       let byQ = {};
       let sessionId = null;
@@ -714,6 +714,11 @@
         if (runState !== 'ready' || !exam) return;
         const qs = [...selectedQs].sort((a, b) => a - b);
         if (!qs.length) return;
+        // Chặn lần bấm thứ hai trong lúc chờ POST /writing/sessions: bấm đúp từng tạo hai lượt làm
+        // và hai vòng tự lưu chạy song song.
+        runState = 'starting';
+        const beginBtn = $('[data-sw-wr-begin]');
+        if (beginBtn) beginBtn.disabled = true;
         const allQs = (exam.data.items || []).map((i) => i.q);
         const isPractice = qs.length < allQs.length;
         const sections = TA.sw.writingSectionsFor(qs);
@@ -779,7 +784,7 @@
             stageEl.innerHTML = String(html`
               <section class="card card--roomy" role="alert">
                 <h2 class="card__title sw-error-text">${TA.icon('alert')}Có câu chưa lưu được lên bộ máy</h2>
-                <p class="small muted">Bài viết vẫn giữ nguyên trong trình duyệt. Kiểm tra <code>Nhip.cmd</code> rồi bấm Lưu lại.</p>
+                <p class="small muted">Bài viết vẫn giữ nguyên trong trình duyệt. Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại) rồi bấm Lưu lại.</p>
                 <div class="row-wrap">
                   <button type="button" class="btn btn--primary btn--sm" data-sw-wr-retry-save>${TA.icon('repeat')}Lưu lại</button>
                 </div>

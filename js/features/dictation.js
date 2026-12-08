@@ -270,7 +270,7 @@
       });
     }
     if (!player.ensure(rec)) {
-      if (isYoutube(rec)) toast(youtubeCan().reason === 'consent' ? 'Bấm “Đồng ý, tải trình phát” ở khung video trước đã.' : 'Bài YouTube chỉ phát được khi mở Nhịp bằng Nhip.cmd.', { type: 'info', timeout: 6000 });
+      if (isYoutube(rec)) toast(youtubeCan().reason === 'consent' ? 'Bấm “Đồng ý, tải trình phát” ở khung video trước đã.' : 'Bài YouTube chỉ phát được khi mở Nhịp bằng biểu tượng Nhịp TOEIC.', { type: 'info', timeout: 6000 });
       return Promise.resolve(false);
     }
     player.setTrack(rec, captions);   // chưa kiểm tra câu thì tắt phụ đề: không lộ đáp án

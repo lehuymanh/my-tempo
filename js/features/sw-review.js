@@ -39,7 +39,7 @@
         <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Xem lại Speaking</span>
       </nav>
       <section class="card card--roomy sw-status sw-status--offline">
-        <h1 class="sw-status__title">Mở bằng Nhip.cmd để xem bài Speaking</h1>
+        <h1 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để xem bài Speaking</h1>
         <p class="small muted">Trang này đọc bản ghi âm và kết quả chấm từ bộ máy Nói &amp; Viết cục bộ.</p>
         <div class="row-wrap sw-status__actions">
           <a class="btn btn--sm" href="#/sw">${TA.icon('chevron-left')}Về Nói &amp; Viết</a>
@@ -190,8 +190,8 @@
                   <li>
                     ${iss.timestamp_s !== null && iss.timestamp_s !== undefined ? html`
                       <button type="button" class="link-btn sw-mono" data-sw-seek-q="${item.q}" data-sw-seek-t="${iss.timestamp_s}" title="Nghe lại đoạn này">${fmt1(iss.timestamp_s)} s</button> ` : ''}
-                    ${iss.quote ? html`<q lang="en">${iss.quote}</q> ` : ''}
-                    <span>${iss.problem}.</span>
+                    ${iss.quote ? html`<q lang="en">${iss.quote}</q>: ` : ''}
+                    <span>${TA.sw.endSentence(iss.problem)}</span>
                     ${iss.fix ? html` <span class="sw-good-text">Cách sửa: ${iss.fix}</span>` : ''}
                   </li>`)}
               </ul>` : ''}
@@ -270,6 +270,8 @@
       let wordStopTimer = null;
       let videoStopAt = null;
       let animatedScore = false;
+      let gradeHost = null;   // khối chấm điểm: mount một lần, giữ qua các lần vẽ lại
+      let gradeHandle = null;
       let snapshot = null;
       let session = null;
       let analysisMap = {};
@@ -580,7 +582,8 @@
         const spoken = recorded.reduce((sum, i) => sum + (Number(i.duration_s) || 0), 0);
         const overruns = (session.items || []).filter((i) => (i.flags || []).includes('overrun')).length;
         const analyzedCount = recorded.filter((i) => (analysisMap[i.q] || {}).status === 'analyzed').length;
-        const st = TA.sw.attemptStatus({ ...session, kind: 'speaking', summary: gradeSummary, analyzed_count: analyzedCount, recorded_count: recorded.length });
+        const failedCount = recorded.filter((i) => ((analysisMap[i.q] || {}).status || i.status) === 'failed').length;
+        const st = TA.sw.attemptStatus({ ...session, kind: 'speaking', summary: gradeSummary, analyzed_count: analyzedCount, failed_count: failedCount, recorded_count: recorded.length });
         const scSum = TA.swGuide ? TA.swGuide.summarizeSelfChecks(session.items || [], selfChecksMap) : null;
 
         box.innerHTML = String(html`
@@ -611,14 +614,28 @@
           if (loEl) TA.motion.countUp(loEl, Number(loEl.dataset.swCountLo));
           if (hiEl) TA.motion.countUp(hiEl, Number(hiEl.dataset.swCountHi));
         } else if (!gradeSummary && scoreSlot && TA.swGrade) {
-          TA.swGrade.mountGradeBlock(scoreSlot, {
-            kind: 'speaking',
-            sessionId: session.id,
-            totalCount: (session.items || []).length,
-            gradedCount: Object.keys(gradesMap).length,
-            ctx,
-            onDone: () => refresh(),
-          });
+          // Vẽ lại (poll phân tích, tự rà, Kiểm tra lại điểm) chỉ chuyển khối chấm sang ô mới, không dựng lại:
+          // dựng lại sẽ xoá lượt chấm tự động đang chạy và thông báo lỗi của nó.
+          const graded = Object.keys(gradesMap).length;
+          if (!gradeHost) {
+            gradeHost = document.createElement('div');
+            gradeHandle = TA.swGrade.mountGradeBlock(gradeHost, {
+              kind: 'speaking',
+              sessionId: session.id,
+              totalCount: (session.items || []).length,
+              gradedCount: graded,
+              ctx,
+              onDone: () => refresh(),
+            });
+          } else if (gradeHandle) {
+            gradeHandle.update({ gradedCount: graded });
+          }
+          scoreSlot.appendChild(gradeHost);
+        }
+        if (gradeSummary && gradeHost) {
+          if (gradeHandle) gradeHandle.destroy();
+          gradeHost = null;
+          gradeHandle = null;
         }
 
         const targetsBox = $('[data-sw-rev-targets]');
@@ -690,8 +707,18 @@
         renderItemsList();
 
         if (queue.running !== null || (Array.isArray(queue.queued) && queue.queued.length > 0)) {
-          pollTimer = setTimeout(() => { refresh().catch(() => {}); }, 3000);
+          schedulePoll(3000);
         }
+      }
+
+      // Poll tiếp khi còn câu đang phân tích. Một lần lỗi thoáng qua (502 khi bộ máy khởi động lại) thì
+      // thử lại chậm hơn thay vì dừng hẳn và để trang kẹt ở "Đang phân tích…".
+      function schedulePoll(delay) {
+        if (pollTimer) clearTimeout(pollTimer);
+        pollTimer = setTimeout(() => {
+          pollTimer = null;
+          refresh().catch(() => { if (alive) schedulePoll(8000); });
+        }, delay);
       }
 
       // ---- Events ----

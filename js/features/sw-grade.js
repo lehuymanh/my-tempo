@@ -52,10 +52,14 @@
       : TA.sw.speakingGradePrompt(sessionId);
   }
 
-  function renderGradeShell({ kind, sessionId, totalCount, gradedCount, showApi }) {
-    const heading = gradedCount > 0
+  function gradeHeading(gradedCount, totalCount) {
+    return gradedCount > 0
       ? `Đã chấm ${gradedCount}/${totalCount} câu, chưa có tổng kết`
       : 'Chưa chấm điểm rubric';
+  }
+
+  function renderGradeShell({ kind, sessionId, totalCount, gradedCount, showApi }) {
+    const heading = gradeHeading(gradedCount, totalCount);
     const promptText = gradePromptFor(kind, sessionId);
     const sentDesc = SENT[kind] || SENT.speaking;
 
@@ -63,7 +67,7 @@
       <div class="sw-grade-box" data-sw-grade-box>
         <div class="sw-grade-box__head">
           <div>
-            <h2 class="card__title">${TA.icon('spark')}${heading}</h2>
+            <h2 class="card__title">${TA.icon('spark')}<span data-sw-grade-heading>${heading}</span></h2>
             <p class="xs muted">Dữ liệu gửi khi chấm: ${sentDesc}.</p>
           </div>
           <button type="button" class="btn btn--ghost btn--sm" data-sw-grade-refresh>${TA.icon('repeat')}Kiểm tra lại điểm</button>
@@ -103,8 +107,13 @@
   /**
    * Gắn khối chấm điểm vào một phần tử DOM trong trang xem lại Speaking hoặc Writing.
    */
+  /**
+   * Dựng khối chấm điểm trong `container` (một lần cho mỗi trang). Trả về { update({ gradedCount }), destroy() }:
+   * trang xem lại giữ nguyên phần tử này qua các lần vẽ lại để lượt chấm tự động đang chạy, thanh tiến độ
+   * và thông báo lỗi của nó không bị xoá.
+   */
   function mountGradeBlock(container, { kind, sessionId, totalCount = 0, gradedCount = 0, ctx, onDone, showApi = isApiEnabled() }) {
-    if (!container) return;
+    if (!container) return null;
     let alive = true;
     let activeJobId = null;
     let pollTimer = null;
@@ -335,7 +344,16 @@
       });
     }
 
-    return { cleanup };
+    return {
+      cleanup,
+      destroy: cleanup,
+      /** Cập nhật dòng tiêu đề khi đã có thêm câu được chấm (qua MCP), không dựng lại khối. */
+      update({ gradedCount: n } = {}) {
+        if (!alive || n === undefined) return;
+        const headEl = container.querySelector('[data-sw-grade-heading]');
+        if (headEl) headEl.textContent = gradeHeading(Number(n) || 0, totalCount);
+      },
+    };
   }
 
   // ---------- Cài đặt Nói & Viết (gắn vào js/features/settings.js) ----------
@@ -582,6 +600,7 @@
     setApiEnabled,
     gradePromptFor,
     renderGradeShell,
+    gradeHeading,
     mountGradeBlock,
     mountSwSettings,
   };

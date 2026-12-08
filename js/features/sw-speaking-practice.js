@@ -73,7 +73,7 @@
         <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Phòng luyện Speaking</span>
       </nav>
       <section class="card card--roomy sw-status sw-status--offline">
-        <h1 class="sw-status__title">Mở bằng Nhip.cmd để luyện Speaking</h1>
+        <h1 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để luyện Speaking</h1>
         <p class="small muted">Phòng luyện Speaking cần máy chủ cục bộ của Nhịp để ghi âm và phân tích bài nói trên máy của bạn.</p>
         <div class="row-wrap sw-status__actions">
           <a class="btn btn--sm" href="#/sw">${TA.icon('chevron-left')}Về Nói &amp; Viết</a>
@@ -224,7 +224,7 @@
       const $ = (sel) => root.querySelector(sel);
 
       let alive = true;
-      let runState = 'loading'; // loading | ready | running | saving | done | error
+      let runState = 'loading'; // loading | ready | starting | running | saving | done | error
       let recorder = null;
       let exam = null;
       let cfg = null;
@@ -628,11 +628,10 @@
         } else if (speed === 1 && glitches >= MAX_GLITCHES) {
           problem = `bản ghi bị giật ${glitches} chỗ (trình duyệt rớt âm thanh)`;
         }
-        return {
-          upload: uploadWithRetry(() => uploadSpeakingItem(sessionId, q, mainBlob, tailBlob, meta)),
-          problem,
-          meta,
-        };
+        const send = () => uploadWithRetry(() => uploadSpeakingItem(sessionId, q, mainBlob, tailBlob, meta));
+        const upload = send();
+        upload.retry = send; // màn "chưa tải lên được" gửi lại đúng bản ghi này (bản ghi chỉ còn trong trang)
+        return { upload, problem, meta };
       }
 
       function askRedo(q, problem) {
@@ -1065,11 +1064,16 @@
         if (!qs.length) return;
         const allQs = (exam.data.items || []).map((i) => i.q);
         const isPractice = qs.length < allQs.length;
+        // Chặn lần bấm thứ hai trong lúc chờ mic và tạo phiên (bấm đúp từng có thể chạy hai lượt).
+        runState = 'starting';
 
         if (!preview) {
           if (!recorder) {
             const ok = await initMic();
-            if (!ok) return;
+            if (!ok) {
+              if (alive && runState === 'starting') runState = 'ready';
+              return;
+            }
           }
           recorder.setMic(false);
           await recorder.resume();
@@ -1120,20 +1124,47 @@
             return;
           }
 
-          const failed = settled.filter((r) => r.status === 'rejected');
-          if (failed.length) {
+          // Câu tải lên lỗi: bản ghi chỉ còn trong trang này và bộ máy chỉ nhận "Nộp" khi đủ bản ghi, nên cho
+          // thử tải lại ngay tại đây cho tới khi đủ. Rời trang là mất các câu chưa tải lên: nói rõ điều đó.
+          let pending = uploads.filter((_, i) => settled[i].status === 'rejected');
+          let lastErr = (settled.find((r) => r.status === 'rejected') || {}).reason;
+          if (pending.length && recorder) {
+            try { recorder.close(); } catch { /* ignore */ }
+            recorder = null; // đã ghi xong: tắt mic trong lúc chờ tải lại
+          }
+          while (pending.length) {
             runState = 'error';
+            renderTargetsBar();
+            const why = lastErr && (lastErr.userMessage || lastErr.message);
+            stageEl.innerHTML = String(html`
+              <section class="card card--roomy" role="alert">
+                <h2 class="card__title sw-error-text">${TA.icon('alert')}Có ${pending.length} câu chưa tải lên được</h2>
+                <p class="small">Bản ghi vẫn còn trong trang này. <strong>Đừng đóng hay tải lại trang</strong>: rời trang là mất các câu chưa tải lên.</p>
+                <p class="small muted">Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại) rồi bấm Thử tải lại.${why ? ` Lỗi: ${why}` : ''}</p>
+                <div class="row-wrap">
+                  <button type="button" class="btn btn--primary btn--sm" data-sw-sp-retry-upload>${TA.icon('repeat')}Thử tải lại</button>
+                  <a class="btn btn--ghost btn--sm" href="#/sw/review/${encodeURIComponent(sessionId)}">Mở bài làm</a>
+                </div>
+              </section>`);
+            await new Promise((resolve) => {
+              const btn = stageEl.querySelector('[data-sw-sp-retry-upload]');
+              if (btn) btn.addEventListener('click', resolve, { once: true });
+              else resolve();
+            });
+            if (!alive) return;
+            runState = 'saving';
             renderTargetsBar();
             stageEl.innerHTML = String(html`
               <section class="card card--roomy">
-                <h2 class="card__title sw-error-text">${TA.icon('alert')}Có ${failed.length} câu chưa tải lên được</h2>
-                <p class="small muted">Kiểm tra cửa sổ <code>Nhip.cmd</code> còn chạy không rồi mở mục Bài đã làm để kiểm tra.</p>
-                <div class="row-wrap">
-                  <a class="btn btn--primary btn--sm" href="#/sw/review/${encodeURIComponent(sessionId)}">Mở bài làm</a>
-                  <a class="btn btn--ghost btn--sm" href="#/sw">Về Nói &amp; Viết</a>
-                </div>
+                <h2 class="card__title">Đang tải lại ${pending.length} câu…</h2>
+                <p class="small muted">Đừng đóng trang cho tới khi các câu tải lên xong.</p>
               </section>`);
-            return;
+            const again = await Promise.allSettled(pending.map((p) => (
+              typeof p.retry === 'function' ? p.retry() : Promise.reject(new Error('Không còn bản ghi để tải lại.'))
+            )));
+            if (!alive) return;
+            lastErr = (again.find((r) => r.status === 'rejected') || {}).reason;
+            pending = pending.filter((_, i) => again[i].status === 'rejected');
           }
 
           await TA.sw.api.post(`/sessions/${encodeURIComponent(sessionId)}/finish`, {});
