@@ -148,7 +148,14 @@ export function writeMarker(target, { version = '' } = {}) {
   fs.writeFileSync(path.join(target, MARKER), `${JSON.stringify(data, null, 2)}\n`);
 }
 
-const norm = (p) => { const r = path.resolve(p).replace(/[\\/]+$/, ''); return isWin || isMac ? r.toLowerCase() : r; };
+// Đường dẫn thật trước khi so: Windows có tên ngắn 8.3 (C:\Users\RUNNER~1\…, os.tmpdir() hay trả kiểu này), macOS có /tmp →
+// /private/tmp; so chuỗi thô thì một thư mục được bảo vệ đổi cách viết là lọt qua chốt an toàn
+const norm = (p) => {
+  let r = path.resolve(p);
+  try { r = fs.realpathSync.native(r); } catch { /* chưa có: so theo đường dẫn đã chuẩn hoá */ }
+  r = r.replace(/[\\/]+$/, '') || r;
+  return isWin || isMac ? r.toLowerCase() : r;
+};
 
 /** Thư mục không bao giờ được cài vào hay gỡ (gốc ổ đĩa, thư mục nhà và các thư mục quen thuộc của nó, thư mục hệ thống). */
 function protectedDirs(env = process.env) {
@@ -320,7 +327,7 @@ namespace NhipLink {
 }`;
 
 /** Biến môi trường cho powershell.exe: bỏ PSModulePath (thừa hưởng từ PowerShell 7 thì Windows PowerShell nạp nhầm module của bản 7). */
-const psEnv = (extra = {}) => ({ ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== 'psmodulepath')), ...extra });
+const psEnv = (extra = {}) => Object.fromEntries(Object.entries({ ...process.env, ...extra }).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
 function powershell(script, env = {}) {
   return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
     { encoding: 'utf8', windowsHide: true, timeout: 60000, env: psEnv(env) });
