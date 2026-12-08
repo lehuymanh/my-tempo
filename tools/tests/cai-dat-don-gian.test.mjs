@@ -1,0 +1,264 @@
+/**
+ * Cài, mở, gỡ đơn giản (bấm biểu tượng, máy chủ tự tắt, gỡ có hộp thoại), tools/install.mjs, tools/launch.mjs, tools/server.mjs:
+ * - Máy chủ --tu-tat: tự tắt khi không còn trang Nhịp nào mở, không yêu cầu nào đang xử lý, và bộ máy Nói & Viết rảnh (watchIdle).
+ * - POST /api/shutdown: qua đủ kiểm tra như mọi /api/* (cookie, X-Nhip, Origin); chỉ máy chủ của main() (có onShutdown) nhận.
+ * - Trình mở nhận ra đúng Nhịp của thư mục mình (mã thông báo), cổng có chương trình khác, cổng trống.
+ * - Trình cài/gỡ: không gỡ thư mục hệ thống, thư mục nhà, kho mã nguồn (.git), thư mục không có dấu nhận bản cài; không cài vào
+ *   thư mục đang có tệp khác; gỡ sạch chuyển dữ liệu học vào Thùng rác, Thùng rác lỗi thì trả dữ liệu về nguyên chỗ; hộp thoại
+ *   chọn "Huỷ" thì không gỡ gì; ứng dụng macOS chỉ gỡ đúng ứng dụng của Nhịp, của đúng thư mục cài.
+ * - writeZip ghi quyền thực thi (tệp .command của gói macOS).
+ * - Windows: mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng (khoá thử HKCU:\Software\NhipKiemThu, không đụng khoá thật).
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { spawnSync } from 'node:child_process';
+import {
+  uninstallRefusal, installRefusal, isNhipDir, writeMarker, MARKER, USER_DATA, trashUserData, uninstall,
+  makeMacApps, removeMacApps, isOurMacApp, MAC_APPS, icnsFromIco, registerApp, readAppEntry, unregisterApp,
+} from '../install.mjs';
+import { probe } from '../launch.mjs';
+import { writeZip } from '../lib/zip.mjs';
+import { ROOT } from '../lib/content.mjs';
+
+const sqliteOk = await import('node:sqlite').then(() => true, () => false);
+const srv = sqliteOk ? await import('../server.mjs') : null;
+const needSqlite = sqliteOk ? false : `Node ${process.version} chưa có node:sqlite (cần Node ≥ 22.13)`;
+const tmp = (p) => fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), p));
+const put = (root, rel, text = 'x') => { const f = path.join(root, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const filesUnder = (dir, base = dir) => fs.readdirSync(dir, { withFileTypes: true })
+  .flatMap((d) => (d.isDirectory() ? filesUnder(path.join(dir, d.name), base) : [path.relative(base, path.join(dir, d.name)).split(path.sep).join('/')]));
+
+/** Bản cài giả: vài tệp ứng dụng, dữ liệu học, dấu nhận bản cài. */
+function fakeInstall(dir) {
+  const target = path.join(dir, 'Nhip');
+  for (const f of ['index.html', 'tools/install.mjs', 'js/app.js', 'engine/src/x.py']) put(target, f, `app:${f}`);
+  const learner = ['du-lieu/nhip.db', 'du-lieu/noi-viet/toeic.sqlite3', 'content/sessions/2026-10-01-a/session.json', 'content/_inbox/2026-10-01/de.pdf', 'tai-lieu/2026-10-01-a/de.pdf'];
+  for (const f of learner) put(target, f, `HOC:${f}`);
+  writeMarker(target, { version: 'thu' });
+  return { target, learner };
+}
+
+test('--tu-tat (watchIdle): còn trang mở hay yêu cầu đang xử lý thì chờ; không còn gì suốt idleMs thì tắt; bộ máy Nói & Viết bận thì hoãn', { skip: needSqlite }, async () => {
+  let pages = 1, inflight = 0, busy = false, stopped = 0, asked = 0;
+  const app = { activity: () => ({ pages, inflight }), engine: { busy: async () => { asked++; return busy; } } };
+  const cancel = srv.watchIdle(app, { idleMs: 120, everyMs: 20, busyRetryMs: 100, stop: () => { stopped++; } });
+  try {
+    await sleep(300);
+    assert.equal(stopped, 0, 'còn trang mở: không tắt');
+    pages = 0; inflight = 1;
+    await sleep(300);
+    assert.equal(stopped, 0, 'đang nhận tệp, ghi dữ liệu: không tắt');
+    inflight = 0; busy = true;
+    await sleep(400);
+    assert.equal(stopped, 0, 'bộ máy đang chấm bài: không tắt');
+    assert.ok(asked >= 1, 'đã hỏi bộ máy');
+    busy = false;
+    await sleep(400);
+    assert.equal(stopped, 1, 'rảnh hẳn: tắt đúng một lần');
+  } finally { cancel(); }
+});
+
+test('POST /api/shutdown: cần cookie, X-Nhip, Origin của mình; máy chủ không có onShutdown (test, dev) trả 404; có thì trả 200 rồi mới tắt', { skip: needSqlite }, async () => {
+  for (const withHook of [false, true]) {
+    const dir = tmp('nhip-tat-');
+    const root = path.join(dir, 'app');
+    put(root, 'index.html', '<!doctype html><title>t</title>');
+    put(root, 'data/content.js', 'window.TA_CONTENT = {};');
+    const port = await new Promise((r) => { const p = http.createServer(); p.listen(0, '127.0.0.1', () => { const n = p.address().port; p.close(() => r(n)); }); });
+    let called = 0;
+    const app = await srv.createServer({ root, dataDir: path.join(dir, 'du-lieu'), port, log: () => {}, setupEnv: { env: {}, home: dir }, onShutdown: withHook ? () => { called++; } : null });
+    await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
+    try {
+      const base = `http://127.0.0.1:${port}`;
+      const cookie = ((await fetch(`${base}/`)).headers.get('set-cookie') || '').split(';')[0];
+      assert.equal((await fetch(`${base}/api/shutdown`, { method: 'POST', headers: { 'X-Nhip': '1' } })).status, 401, 'thiếu cookie');
+      assert.equal((await fetch(`${base}/api/shutdown`, { method: 'POST', headers: { Cookie: cookie } })).status, 403, 'thiếu X-Nhip');
+      assert.equal((await fetch(`${base}/api/shutdown`, { method: 'POST', headers: { Cookie: cookie, 'X-Nhip': '1', Origin: 'http://evil.example' } })).status, 403, 'Origin lạ');
+      assert.equal(called, 0);
+      const r = await fetch(`${base}/api/shutdown`, { method: 'POST', headers: { Cookie: cookie, 'X-Nhip': '1' } });
+      assert.equal(r.status, withHook ? 200 : 404);
+      await sleep(50);
+      assert.equal(called, withHook ? 1 : 0);
+      assert.deepEqual(app.activity(), { pages: 0, inflight: 0 }, 'activity(): không trang nào mở, không yêu cầu nào dở');
+    } finally { await app.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+});
+
+test('Trình mở (probe): Nhịp đúng mã thông báo → "nhip"; chương trình khác hay Nhịp của thư mục khác → "khac"; không ai nghe → "trong"', async () => {
+  const nhip = http.createServer((req, res) => {
+    const ok = (req.headers.cookie || '') === 'nhip_token=dung';
+    res.writeHead(ok ? 200 : 401, { 'content-type': 'application/json' });
+    res.end(ok ? JSON.stringify({ app: 'nhip-toeic' }) : '{}');
+  });
+  const other = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"app":"khac"}'); });
+  await new Promise((r) => nhip.listen(0, '127.0.0.1', r));
+  await new Promise((r) => other.listen(0, '127.0.0.1', r));
+  try {
+    assert.equal(await probe(nhip.address().port, 'dung'), 'nhip');
+    assert.equal(await probe(nhip.address().port, 'sai'), 'khac', 'Nhịp của thư mục khác (mã thông báo khác)');
+    assert.equal(await probe(other.address().port, 'dung'), 'khac', 'chương trình khác trên cổng');
+    const free = other.address().port;
+    await new Promise((r) => other.close(r));
+    assert.equal(await probe(free, 'dung'), 'trong');
+  } finally { nhip.close(); }
+});
+
+test('An toàn: không gỡ thư mục nhà, thư mục tạm của hệ thống, kho mã nguồn, thư mục không có dấu nhận bản cài; không cài vào thư mục đang có tệp khác', () => {
+  const dir = tmp('nhip-an-toan-');
+  try {
+    assert.match(uninstallRefusal(os.homedir()), /thư mục hệ thống hoặc thư mục cá nhân/);
+    assert.match(uninstallRefusal(fs.realpathSync.native(os.tmpdir())), /thư mục hệ thống hoặc thư mục cá nhân/);
+    assert.match(uninstallRefusal(ROOT), /kho mã nguồn|không phải thư mục cài/, 'kho mã nguồn của dự án');
+    put(dir, 'la/tai-lieu-rieng.docx');
+    assert.match(uninstallRefusal(path.join(dir, 'la')), /không phải thư mục cài Nhịp/);
+    assert.match(installRefusal(path.join(dir, 'la')), /đã có tệp khác/);
+    assert.match(installRefusal(os.homedir()), /thư mục hệ thống hoặc thư mục cá nhân/);
+    assert.equal(installRefusal(path.join(dir, 'chua-co')), null, 'thư mục chưa có: cài được');
+    const { target } = fakeInstall(dir);
+    assert.ok(isNhipDir(target));
+    assert.equal(uninstallRefusal(target), null);
+    assert.equal(installRefusal(target), null, 'cài đè lên bản cài Nhịp: được');
+    fs.mkdirSync(path.join(target, '.git'));
+    assert.match(uninstallRefusal(target), /kho mã nguồn/);
+    assert.throws(() => uninstall(target), /kho mã nguồn/, 'uninstall() tự kiểm, không chỉ dòng lệnh');
+    assert.ok(fs.existsSync(path.join(target, 'index.html')), 'không xoá gì khi từ chối');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Gỡ sạch: dữ liệu học gom vào một mục "Dữ liệu học Nhịp <ngày giờ>" rồi vào Thùng rác; Thùng rác lỗi hay bị huỷ thì mọi tệp về nguyên chỗ, nguyên nội dung', () => {
+  const dir = tmp('nhip-thung-rac-');
+  try {
+    const { target, learner } = fakeInstall(dir);
+    uninstall(target); // gỡ ứng dụng trước, như trình gỡ
+    const before = filesUnder(target).sort();
+    for (const fail of [{ ok: false, how: 'Thùng rác giả', error: 'ổ đĩa không có Thùng rác' }, { ok: false, how: 'Thùng rác giả', error: 'bạn đã huỷ' }]) {
+      let seen = '';
+      const r = trashUserData(target, { trashFn: (stage) => { seen = stage; return fail; } });
+      assert.equal(r.ok, false);
+      assert.equal(r.error, fail.error);
+      assert.match(path.basename(seen), /^Dữ liệu học Nhịp \d{4}-\d{2}-\d{2} \d{2}\.\d{2}$/);
+      assert.deepEqual(filesUnder(target).sort(), before, 'mọi tệp về nguyên chỗ');
+      for (const f of learner) assert.equal(fs.readFileSync(path.join(target, ...f.split('/')), 'utf8'), `HOC:${f}`);
+      assert.ok(!fs.existsSync(seen), 'không còn thư mục gom');
+    }
+    const bin = path.join(dir, 'thung-rac');
+    const r = trashUserData(target, { trashFn: (stage) => { fs.mkdirSync(bin); fs.renameSync(stage, path.join(bin, path.basename(stage))); return { ok: true, how: 'Thùng rác giả' }; } });
+    assert.equal(r.ok, true);
+    const inBin = path.join(bin, r.name);
+    for (const f of learner) assert.equal(fs.readFileSync(path.join(inBin, ...f.split('/')), 'utf8'), `HOC:${f}`, `${f} nằm trong Thùng rác, nguyên nội dung`);
+    for (const u of USER_DATA) assert.ok(!fs.existsSync(path.join(target, ...u.split('/'))), `${u} đã rời thư mục cài`);
+    uninstall(target, { wipeData: true });
+    assert.ok(!fs.existsSync(target), 'thư mục cài không còn gì');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Gỡ bằng hộp thoại: chọn "Huỷ" thì không gỡ gì; chọn "giữ dữ liệu học" thì chỉ còn dữ liệu học và dấu nhận bản cài', () => {
+  const dir = tmp('nhip-hop-thoai-');
+  try {
+    const { target, learner } = fakeInstall(dir);
+    const run = (auto) => spawnSync(process.execPath, [path.join(ROOT, 'tools', 'install.mjs'), '--target', target, '--uninstall', '--hoi'],
+      { encoding: 'utf8', env: { ...process.env, NHIP_DIALOG_AUTO: auto, NHIP_LNK_DIRS: path.join(dir, 'loi-tat'), NHIP_MAC_APPS: path.join(dir, 'Apps'), NHIP_REG_KEY: 'HKCU:\\Software\\NhipKiemThu\\KhongDung' }, timeout: 60000 });
+    const before = filesUnder(target).sort();
+    let r = run('2');
+    assert.match(r.stdout, /Đã huỷ: chưa gỡ gì/, r.stdout + r.stderr);
+    assert.equal(r.status, 0);
+    assert.deepEqual(filesUnder(target).sort(), before, 'Huỷ: không mất tệp nào');
+    r = run('0');
+    assert.match(r.stdout, /Đã gỡ Nhịp \(\d+ tệp\)/, r.stdout + r.stderr);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(filesUnder(target).sort(), [...learner, MARKER].sort(), 'chỉ còn dữ liệu học và dấu nhận bản cài');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('macOS: ứng dụng "Nhịp TOEIC" (mở) và "Gỡ cài đặt Nhịp TOEIC" (gỡ): Info.plist, tệp chạy, biểu tượng .icns; chỉ gỡ ứng dụng của Nhịp, của đúng thư mục cài; không ghi đè ứng dụng lạ trùng tên', { skip: process.platform === 'win32' ? 'quyền tệp Unix' : false }, () => {
+  const dir = tmp('nhip-mac-app-');
+  try {
+    const target = path.join(dir, "Nhip có dấu 'nháy'");
+    fs.mkdirSync(path.join(target, 'assets'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'assets', 'nhip.ico'), path.join(target, 'assets', 'nhip.ico'));
+    const apps = path.join(dir, 'Applications');
+    const made = makeMacApps(target, { appsDir: apps, version: '9.9.9', node: '/opt/node/bin/node' });
+    assert.deepEqual(made.map((p) => path.basename(p)), MAC_APPS.map((a) => a.name));
+    for (const [i, a] of MAC_APPS.entries()) {
+      const app = made[i];
+      assert.ok(isOurMacApp(app));
+      const plist = fs.readFileSync(path.join(app, 'Contents', 'Info.plist'), 'utf8');
+      assert.ok(plist.includes(`<key>CFBundleIdentifier</key><string>${a.id}</string>`));
+      assert.match(plist, /<key>LSUIElement<\/key><true\/>/, 'không giữ biểu tượng ở Dock');
+      assert.match(plist, /<key>CFBundleShortVersionString<\/key><string>9\.9\.9<\/string>/);
+      const exe = path.join(app, 'Contents', 'MacOS', a.exec);
+      assert.equal(fs.statSync(exe).mode & 0o777, 0o755);
+      const sh = fs.readFileSync(exe, 'utf8');
+      assert.match(sh, /^#!\/bin\/bash\n/);
+      assert.ok(sh.includes("'/opt/node/bin/node'"), 'node là đường dẫn đầy đủ (ứng dụng không có PATH của dòng lệnh)');
+      assert.ok(sh.includes(`'${target.replace(/'/g, "'\\''")}/tools/`), 'đường dẫn có dấu nháy đơn được bọc an toàn');
+      const icns = fs.readFileSync(path.join(app, 'Contents', 'Resources', 'nhip.icns'));
+      assert.equal(icns.subarray(0, 4).toString(), 'icns');
+      assert.equal(icns.readUInt32BE(4), icns.length);
+    }
+    assert.match(fs.readFileSync(path.join(made[0], 'Contents', 'MacOS', MAC_APPS[0].exec), 'utf8'), /tools\/launch\.mjs'\n$/);
+    assert.match(fs.readFileSync(path.join(made[1], 'Contents', 'MacOS', MAC_APPS[1].exec), 'utf8'), /'--uninstall' '--hoi'\n$/);
+    assert.deepEqual(removeMacApps(path.join(dir, 'thu-muc-khac'), { appsDir: apps }), [], 'ứng dụng của bản cài khác: không gỡ');
+    assert.equal(removeMacApps(target, { appsDir: apps }).length, 2);
+    assert.ok(!fs.existsSync(made[0]) && !fs.existsSync(made[1]));
+    // Ứng dụng lạ trùng tên: không ghi đè khi cài, không xoá khi gỡ
+    put(apps, `${MAC_APPS[0].name}/Contents/Info.plist`, '<plist><dict><key>CFBundleIdentifier</key><string>com.khac.app</string></dict></plist>');
+    assert.throws(() => makeMacApps(target, { appsDir: apps }), /không phải của Nhịp/);
+    removeMacApps(target, { appsDir: apps });
+    assert.ok(fs.existsSync(path.join(apps, MAC_APPS[0].name, 'Contents', 'Info.plist')), 'ứng dụng lạ còn nguyên');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('icnsFromIco: biểu tượng .icns từ các ảnh PNG 16, 32, 64, 256 px của assets/nhip.ico', () => {
+  const icns = icnsFromIco(fs.readFileSync(path.join(ROOT, 'assets', 'nhip.ico')));
+  const types = [];
+  for (let p = 8; p < icns.length; p += icns.readUInt32BE(p + 4)) {
+    types.push(icns.toString('ascii', p, p + 4));
+    assert.equal(icns.readUInt32BE(p + 8), 0x89504e47, 'mỗi mục là PNG');
+  }
+  assert.deepEqual(types.sort(), ['ic08', 'icp4', 'icp5', 'icp6']);
+});
+
+test('writeZip: mục có mode ghi quyền Unix (Archive Utility, ditto, unzip giữ quyền thực thi); mục không có mode như cũ', () => {
+  const buf = writeZip([{ name: 'a.command', data: '#!/bin/bash\n', mode: 0o755 }, { name: 'b.txt', data: 'b' }]);
+  let end = buf.length - 22;
+  while (buf.readUInt32LE(end) !== 0x06054b50) end--;
+  let p = buf.readUInt32LE(end + 16);
+  const got = [];
+  for (let i = 0; i < 2; i++) {
+    const n = buf.readUInt16LE(p + 28);
+    got.push([buf.toString('utf8', p + 46, p + 46 + n), buf.readUInt16LE(p + 4) >> 8, (buf.readUInt32LE(p + 38) >>> 16).toString(8)]);
+    p += 46 + n + buf.readUInt16LE(p + 30) + buf.readUInt16LE(p + 32);
+  }
+  assert.deepEqual(got, [['a.command', 3, '100755'], ['b.txt', 0, '0']]);
+});
+
+test('Windows: mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng (khoá thử): tên, nơi cài, lệnh gỡ có ngoặc kép; chỉ xoá mục trỏ đúng thư mục cài', { skip: process.platform === 'win32' ? false : 'chỉ Windows' }, () => {
+  const dir = tmp('nhip-reg-');
+  const old = process.env.NHIP_REG_KEY;
+  process.env.NHIP_REG_KEY = 'HKCU:\\Software\\NhipKiemThu\\Uninstall\\NhipTOEIC';
+  try {
+    const target = path.join(dir, 'Nhịp có dấu');
+    put(target, 'assets/nhip.ico');
+    registerApp(target, { version: '9.9.9' });
+    const e = readAppEntry();
+    assert.equal(e.DisplayName, 'Nhịp TOEIC');
+    assert.equal(e.DisplayVersion, '9.9.9');
+    assert.equal(e.InstallLocation, target);
+    assert.equal(e.UninstallString, `"${path.join(target, 'Go-cai-dat-Nhip.cmd')}"`);
+    assert.equal(e.QuietUninstallString, `"${path.join(target, 'Go-cai-dat-Nhip.cmd')}" --yes`);
+    unregisterApp(path.join(dir, 'noi-khac'));
+    assert.ok(readAppEntry(), 'mục của bản cài khác: giữ nguyên');
+    unregisterApp(target);
+    assert.equal(readAppEntry(), null);
+  } finally {
+    spawnSync('powershell.exe', ['-NoProfile', '-Command', "Remove-Item -LiteralPath 'HKCU:\\Software\\NhipKiemThu' -Recurse -Force -ErrorAction SilentlyContinue"], { windowsHide: true });
+    if (old === undefined) delete process.env.NHIP_REG_KEY; else process.env.NHIP_REG_KEY = old;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

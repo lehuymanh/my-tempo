@@ -83,9 +83,20 @@ def _loaded(entry: registry.ExamEntry) -> TestPack | VideoExam | WritingPack:
 
 
 @router.get("/health")
-def health() -> dict[str, str]:
-    """Lets a second `toeic-app serve` recognise this app on a busy port (launcher.py)."""
-    return {"app": APP_ID, "version": __version__}
+def health(request: Request) -> dict[str, Any]:
+    """Lets a second `toeic-app serve` recognise this app on a busy port (launcher.py).
+
+    busy: an analysis or grading job is queued or running. Nhịp's server, started with
+    --tu-tat, stays up while busy so closing the browser never cuts a grading run short.
+    """
+    state = request.app.state
+    services = (
+        getattr(state, "analysis", None),
+        getattr(state, "claude_code", None),
+        getattr(state, "api_grader", None),
+    )
+    busy = any(bool(getattr(svc, "busy", lambda: False)()) for svc in services if svc is not None)
+    return {"app": APP_ID, "version": __version__, "busy": busy}
 
 
 def _claude_entry(request: Request) -> dict[str, Any]:

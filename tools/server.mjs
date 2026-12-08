@@ -61,7 +61,11 @@ import { readSyncConfig, writeSyncConfig, validateSyncDir, detectCloudDirs, runC
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_PORT = 5180;
-const APP_ID = 'nhip-toeic';
+export const APP_ID = 'nhip-toeic';
+/** --tu-tat: không còn trang Nhịp nào mở (kết nối /api/events) trong chừng này giây thì máy chủ tự tắt. */
+export const AUTO_EXIT_S = 120;
+/** Tệp ghi cổng đang nghe trong thư mục dữ liệu (tools/launch.mjs, trình cài, trình gỡ đọc để tìm và tắt Nhịp đang chạy). */
+export const PORT_FILE = '.cong';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -96,6 +100,8 @@ function args(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) continue;
     const k = a.slice(2);
+    // --tu-tat [giây]: số giây là tuỳ chọn (mặc định AUTO_EXIT_S)
+    if (k === 'tu-tat') { out[k] = /^\d+$/.test(argv[i + 1] || '') ? Number(argv[++i]) : true; continue; }
     if (['open', 'quiet'].includes(k)) out[k] = true;
     else out[k] = argv[++i];
   }
@@ -116,7 +122,8 @@ const safeName = (s) => String(s || 'tep').normalize('NFC').replace(/[\\/:*?"<>|
 //   của người học đọc từ <dataDir>/.datamuse-key mỗi lần tra (tools/lib/dict-online.mjs readDatamuseKey)
 // engine: { command, args, cwd, env, … } của bộ máy Nói & Viết (tools/lib/engine.mjs createEngine); không có thì không chạy bộ máy
 //   (test), main() truyền defaultCommand(ROOT)
-export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null } = {}) {
+// onShutdown(): có thì POST /api/shutdown (đủ kiểm tra như mọi /api/*) gọi nó sau khi trả lời; main() truyền hàm tắt máy chủ.
+export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null, onShutdown = null } = {}) {
   fs.mkdirSync(path.join(dataDir, 'tep'), { recursive: true });
   const limits = { ...LIMITS, ...(upload.limits || {}) };
   const free = upload.freeSpace || freeSpace;
@@ -300,6 +307,13 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       return engine.proxy(req, res, p.slice('/api/sw'.length) + url.search);
     }
     if (p === '/api/health' && m === 'GET') return send(res, 200, { ok: true, app: APP_ID, rev: currentRev(h), empty: isEmpty(h), node: process.version });
+    // Trình cài, trình gỡ, trình mở tắt Nhịp đang chạy ẩn (không còn cửa sổ để đóng): trả lời trước, rồi tắt như Ctrl+C
+    if (p === '/api/shutdown' && m === 'POST') {
+      if (typeof onShutdown !== 'function') return fail(res, 404, 'máy chủ này không nhận lệnh tắt');
+      send(res, 200, { ok: true });
+      setImmediate(() => onShutdown('api'));
+      return undefined;
+    }
     if (p === '/api/state' && m === 'GET') {
       if (isEmpty(h)) return send(res, 200, { empty: true }, { 'X-Rev': String(currentRev(h)) });
       const t0 = performance.now();
@@ -650,7 +664,10 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
   }
 
   // requestTimeout: một khúc 16 MB hay một tệp gửi một lần trên ổ đĩa chậm không bị cắt ngang (mặc định của Node: 5 phút)
+  // Yêu cầu đang xử lý (trừ /api/events, kết nối mở suốt lúc trang mở): --tu-tat không tắt giữa lúc đang nhận tệp, ghi dữ liệu
+  let inflight = 0;
   const server = http.createServer({ requestTimeout: 30 * 60 * 1000, headersTimeout: 60 * 1000 }, async (req, res) => {
+    if (!String(req.url || '').startsWith('/api/events')) { inflight++; res.once('close', () => { inflight--; }); }
     try {
       if (!hosts.has(String(req.headers.host || '').toLowerCase())) return fail(res, 421, 'Host không hợp lệ');
       let url;
@@ -713,7 +730,31 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       try { h.db.close(); } catch { /* bỏ qua */ }
     });
   }
-  return { server, close, token, db: h, engine };
+  /** Trang Nhịp đang mở (kết nối /api/events) và yêu cầu đang xử lý: --tu-tat dựa vào đây. */
+  const activity = () => ({ pages: clients.size, inflight });
+  return { server, close, token, db: h, engine, activity };
+}
+
+/**
+ * --tu-tat: theo dõi máy chủ; không còn trang nào mở, không còn yêu cầu nào đang xử lý suốt idleMs, và bộ máy Nói & Viết rảnh
+ * (không đang phân tích, chấm bài) thì gọi stop(). Bộ máy bận: chờ thêm, hỏi lại sau 30 giây. Trả hàm huỷ theo dõi.
+ */
+export function watchIdle(app, { idleMs = AUTO_EXIT_S * 1000, everyMs = 2000, busyRetryMs = 30000, stop, now = Date.now } = {}) {
+  let since = now(), checking = false;
+  const timer = setInterval(async () => {
+    if (checking) return;
+    const a = app.activity();
+    if (a.pages > 0 || a.inflight > 0) { since = now(); return; }
+    if (now() - since < idleMs) return;
+    checking = true;
+    try {
+      if (app.engine && typeof app.engine.busy === 'function' && await app.engine.busy()) { since = now() - idleMs + busyRetryMs; return; }
+      if (app.activity().pages > 0) { since = now(); return; } // trang vừa mở lại trong lúc hỏi bộ máy
+      clearInterval(timer);
+      stop();
+    } finally { checking = false; }
+  }, everyMs);
+  return () => clearInterval(timer);
 }
 
 function openBrowser(url) {
@@ -735,8 +776,18 @@ async function main() {
     }
   } catch { /* chưa chạy */ }
   let app;
+  const dataDir = path.resolve(a.data || path.join(ROOT, 'du-lieu'));
+  const portFile = path.join(dataDir, PORT_FILE);
+  // Tắt một lần (Ctrl+C, đóng cửa sổ, lệnh tắt, tự tắt): đóng máy chủ, bộ máy, sao lưu hằng ngày, CSDL; xoá tệp cổng của mình
+  let stopping = null;
+  const stop = (why) => (stopping ||= (async () => {
+    if (why) console.log(why);
+    try { await app.close(); } catch { /* bỏ qua */ }
+    try { if (fs.readFileSync(portFile, 'utf8').trim() === String(port)) fs.rmSync(portFile, { force: true }); } catch { /* bỏ qua */ }
+    process.exit(0);
+  })());
   try {
-    app = await createServer({ dataDir: path.resolve(a.data || path.join(ROOT, 'du-lieu')), port, engine: defaultCommand(ROOT) || { resolveCommand: () => defaultCommand(ROOT) } });
+    app = await createServer({ dataDir, port, engine: defaultCommand(ROOT) || { resolveCommand: () => defaultCommand(ROOT) }, onShutdown: () => stop('Nhận lệnh tắt: tắt Nhịp.') });
   } catch (err) {
     console.error(err.message);
     process.exitCode = 1;
@@ -748,11 +799,17 @@ async function main() {
   });
   app.server.listen(port, '127.0.0.1', () => {
     console.log(`Nhịp đang chạy tại ${url}  (dữ liệu: ${path.relative(ROOT, app.db.file) || app.db.file}; Ctrl+C để dừng)`);
+    try { fs.writeFileSync(portFile, String(port)); } catch { /* bỏ qua: chỉ để trình cài, trình gỡ tìm thấy */ }
+    if (a['tu-tat']) {
+      const s = a['tu-tat'] === true ? AUTO_EXIT_S : Math.max(5, Number(a['tu-tat']));
+      console.log(`Tự tắt khi không còn trang Nhịp nào mở trong ${s} giây.`);
+      watchIdle(app, { idleMs: s * 1000, stop: () => stop('Không còn trang Nhịp nào mở: tự tắt.') });
+    }
     if (a.open) openBrowser(url);
   });
-  const stop = async () => { await app.close(); process.exit(0); };
-  process.on('SIGINT', stop);
-  process.on('SIGTERM', stop);
+  process.on('SIGINT', () => stop());
+  process.on('SIGTERM', () => stop());
+  process.on('SIGHUP', () => stop()); // Windows: đóng cửa sổ dòng lệnh
 }
 
 const real = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };

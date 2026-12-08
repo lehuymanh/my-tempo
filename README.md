@@ -18,15 +18,21 @@ Xem lịch sử thay đổi chi tiết tại [CHANGELOG.md](CHANGELOG.md).
 
 ## Mở và cài đặt ứng dụng
 
-**Cài từ gói Windows (khuyên dùng, không cần cài Node trước):**
+**Cài trên Windows (khuyên dùng, không cần cài Node trước):**
 
-1. Tải `Nhip-2.0.0-windows-x64.zip` tại trang [Releases](https://github.com/lehuymanh/english-journal/releases) của GitHub và giải nén.
-2. Nhấp đúp **`Cai-dat-Nhip.cmd`**: cài vào `%LOCALAPPDATA%\Programs\Nhip`, tạo lối tắt **"Nhịp TOEIC"** trên Desktop và Start Menu.
-   - Khi cập nhật lên bản mới: dữ liệu học (`du-lieu/`) và bài học (`content/sessions/`) được giữ nguyên.
-   - Nếu máy từng cài TOEIC Grader bản cũ (`%LOCALAPPDATA%\toeic-grader`), trình cài tự sao chép dữ liệu Nói & Viết cũ sang `du-lieu\noi-viet\` (không sửa hay xoá bản gốc).
-3. **Tuỳ chọn bật Nói & Viết:** nhấp đúp **`Cai-dat-Noi-Viet.cmd`** (tự cài `uv` & Python 3.12 vào `engine\.venv`), rồi mở lại Nhịp hoặc bấm **Kiểm tra lại** trong `#/sw`.
+1. Tải `Nhip-…-windows-x64.zip` tại trang [Releases](https://github.com/lehuymanh/english-journal/releases) và giải nén.
+2. Nhấp đúp **`Cai-dat-Nhip.cmd`**: cài vào `%LOCALAPPDATA%\Programs\Nhip`, tạo lối tắt **"Nhịp TOEIC"** (Desktop, Start Menu) và mục **Nhịp TOEIC** trong *Cài đặt → Ứng dụng*; xong thì tự mở Nhịp. Gói không kèm Node.js (`-khong-node`) thì trình cài tự tải Node.js 24 LTS từ nodejs.org (kiểm SHA-256).
+   - Cập nhật: chạy trình cài của bản mới; Nhịp đang mở thì trình cài tự tắt nó; dữ liệu học (`du-lieu/`) và bài học (`content/sessions/`) được giữ nguyên.
+   - Máy từng cài TOEIC Grader bản cũ (`%LOCALAPPDATA%\toeic-grader`): trình cài tự sao chép dữ liệu Nói & Viết cũ sang `du-lieu\noi-viet\` (không sửa hay xoá bản gốc).
+3. **Tuỳ chọn bật Nói & Viết:** nhấp đúp **`Cai-dat-Noi-Viet.cmd`** (tự cài `uv` & Python 3.12 vào `engine\.venv`), rồi bấm **Kiểm tra lại** trong `#/sw`.
 
-**Chạy từ mã nguồn:** cài [Node.js 24 LTS](https://nodejs.org) rồi nhấp đúp **`Nhip.cmd`**. Nhịp mở tại http://127.0.0.1:5180; dữ liệu học lưu trong `du-lieu/nhip.db` (SQLite) và `du-lieu/noi-viet/`. Giữ cửa sổ đen mở trong lúc học.
+**Cài trên macOS:** tải `Nhip-…-macos.zip`, mở Terminal, gõ `bash ` rồi kéo tệp **`Cai-dat-Nhip.command`** vào, nhấn Enter. Trình cài tự tải Node.js (nodejs.org, kiểm SHA-256), cài vào `~/Nhip`, tạo ứng dụng **Nhịp TOEIC** và **Gỡ cài đặt Nhịp TOEIC** trong `~/Applications` (Launchpad, Spotlight). Nói & Viết: `bash ~/Nhip/Cai-dat-Noi-Viet.command`.
+
+**Mở, tắt, gỡ:** bấm biểu tượng **Nhịp TOEIC** là trình duyệt mở Nhịp (không cửa sổ dòng lệnh nào ở lại); đóng mọi thẻ Nhịp thì khoảng 2 phút sau Nhịp tự tắt (chờ nếu đang chấm bài Nói & Viết). Gỡ: *Cài đặt → Ứng dụng → Nhịp TOEIC* (Windows) hoặc ứng dụng **Gỡ cài đặt Nhịp TOEIC** (macOS); hộp thoại hỏi giữ dữ liệu học, gỡ sạch (dữ liệu học vào Thùng rác, khôi phục được) hay huỷ. Trình gỡ chỉ xoá trong thư mục cài của Nhịp.
+
+**Chạy từ mã nguồn:** cài [Node.js 24 LTS](https://nodejs.org) rồi nhấp đúp **`Nhip.cmd`** (Windows) hoặc chạy `node tools/launch.mjs`. Nhịp mở tại http://127.0.0.1:5180 và tự tắt khi đóng mọi thẻ; dữ liệu học lưu trong `du-lieu/nhip.db` (SQLite) và `du-lieu/noi-viet/`. Chạy máy chủ ở chế độ phát triển (không tự tắt): `node tools/server.mjs`.
+
+**Kiểm thử cài đặt:** `node tools/install-e2e.mjs` (an toàn trên máy thật) chạy trọn vòng cài → mở → kiểm thử tính năng qua trình duyệt → cập nhật → gỡ; workflow **Kiểm thử cài đặt** chạy nó trên máy Windows và macOS của GitHub Actions.
 
 **Mở nhanh không cần máy chủ (chỉ L/R/Từ vựng):** nhấp đúp **`index.html`** (Edge, Chrome hoặc Firefox). Dữ liệu nằm trong trình duyệt; nên vào **Cài đặt → Dữ liệu → Xuất sao lưu** hằng tuần.
 

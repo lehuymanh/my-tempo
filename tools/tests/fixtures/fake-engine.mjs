@@ -24,6 +24,8 @@ if (mode === 'ok') {
     req.on('end', () => {
       const url = new URL(req.url, 'http://x');
       if (url.pathname === '/api/exit') { res.end('{}'); setTimeout(() => process.exit(1), 20); return; }
+      // Như bộ máy thật: busy khi đang phân tích, chấm bài (FAKE_ENGINE_BUSY=1); máy chủ Nhịp --tu-tat hỏi trước khi tự tắt
+      if (url.pathname === '/api/health') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ app: 'toeic-grader', version: 'gia', busy: process.env.FAKE_ENGINE_BUSY === '1' })); return; }
       if (url.pathname === '/api/page') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'set-cookie': 'x=1' }); res.end('<script>alert(1)</script>'); return; }
       res.writeHead(201, { 'content-type': 'application/json', 'x-from': 'engine' });
       res.end(JSON.stringify({ method: req.method, path: url.pathname, query: url.search, headers: req.headers, size, sha: hash.digest('hex'), pid: process.pid, dataDir: process.env.TOEIC_DATA_DIR || '' }));

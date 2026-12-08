@@ -11,6 +11,10 @@ on:
     branches: [main]
     paths:
       - 'tools/install.mjs'
+      - 'tools/launch.mjs'
+      - 'tools/lib/dialog.mjs'
+      - 'tools/mac/**'
+      - 'tools/tai-node.ps1'
       - 'tools/package.mjs'
       - 'tools/install-e2e.mjs'
       - 'tools/features-e2e.py'

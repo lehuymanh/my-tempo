@@ -192,7 +192,7 @@
     const e = new Error(`${what}: HTTP ${r.status}`);
     e.userMessage = r.status === 401
       ? 'Máy chủ Nhịp vừa khởi động lại: hãy tải lại trang (F5). Thay đổi chưa lưu vẫn được giữ trong trang này.'
-      : 'Không lưu được vào máy chủ Nhịp. Kiểm tra cửa sổ Nhip.cmd còn chạy không, rồi thao tác lại; hoặc xuất sao lưu.';
+      : 'Không lưu được vào máy chủ Nhịp. Nhịp có thể vừa tắt: bấm biểu tượng Nhịp TOEIC để mở lại, rồi thao tác lại; hoặc xuất sao lưu.';
     return e;
   }
   async function post(url, body) {
@@ -203,7 +203,7 @@
     } catch (err) {
       offline = true;
       const e = new Error(`mất kết nối: ${err.message}`);
-      e.userMessage = 'Mất kết nối với máy chủ Nhịp (cửa sổ Nhip.cmd đã đóng?). Mở lại Nhip.cmd; thay đổi đang chờ sẽ được gửi khi kết nối lại.';
+      e.userMessage = 'Mất kết nối với máy chủ Nhịp (Nhịp đã tắt?). Bấm biểu tượng Nhịp TOEIC để mở lại; thay đổi đang chờ được giữ trong trang này và tự gửi khi kết nối lại.';
       throw e;
     }
     if (!r.ok) throw httpError(r, url);

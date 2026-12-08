@@ -373,7 +373,7 @@ test('core/sw: status() gọi /api/sw-status và xử lý lỗi 503/401/403/404/
   nextHandler = async () => { throw new TypeError('Failed to fetch'); };
   await assert.rejects(
     () => TA.sw.api.get('/exams'),
-    (err) => err.status === 0 && err.code === 'network' && /Nhip\.cmd/i.test(err.userMessage),
+    (err) => err.status === 0 && err.code === 'network' && /biểu tượng Nhịp TOEIC/i.test(err.userMessage),
   );
 
   // AbortError được ném nguyên bản

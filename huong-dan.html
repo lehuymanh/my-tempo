@@ -113,51 +113,70 @@
 
   <main>
     <h2 id="bat-dau">Bắt đầu</h2>
-    <p>Trên Windows, cách dễ nhất là dùng <strong>gói cài</strong>: một tệp zip có sẵn mọi thứ, không cần cài thêm phần mềm nào và không cần quyền quản trị. Làm lần lượt từng bước dưới đây.</p>
+    <p>Cách dễ nhất là dùng <strong>gói cài</strong>: một tệp zip, không cần cài thêm phần mềm nào, không cần quyền quản trị. Node.js (phần Nhịp cần để chạy) được lo sẵn: gói Windows kèm luôn, trình cài macOS tự tải từ nodejs.org và kiểm mã SHA-256. Cài một lần; từ đó chỉ cần <strong>bấm biểu tượng <span class="ui">Nhịp TOEIC</span></strong>.</p>
 
-    <h3 id="cai-goi">Cài Nhịp</h3>
+    <h3 id="cai-goi">Cài trên Windows</h3>
     <ol class="steps">
       <li><strong>Tải gói cài.</strong> Mở trang <a href="https://github.com/lehuymanh/english-journal/releases">Releases</a> của Nhịp trên GitHub, chọn bản mới nhất (nhãn <span class="ui">Latest</span>), kéo xuống mục <span class="ui">Assets</span> và bấm tệp <code>Nhip-…-windows-x64.zip</code>. Đừng tải <span class="ui">Source code (zip)</span>: đó là mã nguồn, không có bộ cài.</li>
-      <li><strong>Giải nén.</strong> Trong thư mục Downloads (Tải xuống), chuột phải tệp zip → <span class="ui">Extract All…</span> (Giải nén tất cả) → <span class="ui">Extract</span>. Giải nén xong mới mở tiếp; đừng nhấp đúp tệp ngay trong cửa sổ zip.</li>
-      <li><strong>Chạy trình cài.</strong> Mở thư mục vừa giải nén (có thể phải mở thêm thư mục <code>Nhip</code> bên trong) và nhấp đúp <code>Cai-dat-Nhip.cmd</code>.</li>
+      <li><strong>Giải nén.</strong> Trong thư mục Downloads (Tải xuống), chuột phải tệp zip → <span class="ui">Extract All…</span> (Giải nén tất cả) → <span class="ui">Extract</span>. Giải nén xong mới mở tiếp; nhấp đúp ngay trong cửa sổ zip thì trình cài báo cần giải nén trước.</li>
+      <li><strong>Nhấp đúp <code>Cai-dat-Nhip.cmd</code></strong> trong thư mục vừa giải nén (có thể phải mở thêm thư mục <code>Nhip</code> bên trong).</li>
       <li><strong>Nếu Windows cảnh báo:</strong> hộp <span class="ui">Windows protected your PC</span> hiện ra vì gói chưa có chữ ký số. Bấm <span class="ui">More info</span> → <span class="ui">Run anyway</span>. Chỉ làm vậy với gói bạn tải từ trang Releases của Nhịp hoặc nhận từ nguồn bạn tin cậy.</li>
-      <li><strong>Chờ cài xong.</strong> Cửa sổ đen hiện vài dòng chữ rồi báo "Xong". Trình cài chép Nhịp vào <code>%LOCALAPPDATA%\Programs\Nhip</code>, tạo lối tắt <span class="ui">Nhịp TOEIC</span> trên Desktop và Start Menu, rồi tự mở Nhịp trong trình duyệt. Bấm phím bất kỳ để đóng cửa sổ trình cài.</li>
-      <li><strong>Từ lần sau, mở Nhịp bằng lối tắt <span class="ui">Nhịp TOEIC</span>.</strong> Một cửa sổ đen (máy chủ của Nhịp) nằm thu nhỏ trên thanh tác vụ: để yên khi đang học, đóng nó là dừng Nhịp.</li>
+      <li><strong>Xong.</strong> Cửa sổ đen hiện vài dòng rồi tự đóng, và Nhịp tự mở trong trình duyệt. Trình cài chép Nhịp vào <code>%LOCALAPPDATA%\Programs\Nhip</code>, tạo lối tắt <span class="ui">Nhịp TOEIC</span> trên Desktop và Start Menu, và thêm Nhịp vào <span class="ui">Cài đặt → Ứng dụng</span> để gỡ như mọi ứng dụng. Có lỗi thì cửa sổ dừng lại để bạn đọc.</li>
     </ol>
+
+    <h3 id="cai-mac">Cài trên macOS</h3>
+    <ol class="steps">
+      <li><strong>Tải gói cài</strong> <code>Nhip-…-macos.zip</code> ở cùng trang Releases. Safari tự giải nén thành thư mục <code>Nhip</code> trong Downloads (trình duyệt khác: nhấp đúp tệp zip để giải nén).</li>
+      <li><strong>Mở Terminal:</strong> nhấn <kbd>⌘</kbd> + <kbd>Space</kbd>, gõ <code>Terminal</code>, nhấn <kbd>Enter</kbd>.</li>
+      <li><strong>Gõ <code>bash</code> và một dấu cách, kéo tệp <code>Cai-dat-Nhip.command</code></strong> (trong thư mục <code>Nhip</code>) vào cửa sổ Terminal, rồi nhấn <kbd>Enter</kbd>. Gói nằm trong Downloads thì dán thẳng dòng này cũng được: <code>bash ~/Downloads/Nhip/Cai-dat-Nhip.command</code>. macOS hỏi cho Terminal mở thư mục Downloads thì bấm <span class="ui">Allow</span> (Cho phép).</li>
+      <li><strong>Chờ cài xong.</strong> Trình cài tự tải Node.js (khoảng 50 MB), chép Nhịp vào thư mục <code>Nhip</code> trong thư mục nhà của bạn (<code>~/Nhip</code>), tạo ứng dụng <span class="ui">Nhịp TOEIC</span> và <span class="ui">Gỡ cài đặt Nhịp TOEIC</span> (có trong Launchpad, Spotlight và thư mục Applications của bạn), rồi tự mở Nhịp. Đóng cửa sổ Terminal được rồi.</li>
+    </ol>
+
+    <h3 id="mo-nhip">Mở và tắt Nhịp</h3>
+    <ul>
+      <li><strong>Mở:</strong> bấm biểu tượng <span class="ui">Nhịp TOEIC</span> (Windows: Desktop hoặc Start Menu; macOS: Launchpad hoặc Spotlight). Trình duyệt mở Nhịp; không có cửa sổ đen nào phải giữ.</li>
+      <li><strong>Tắt:</strong> không cần làm gì. Đóng mọi thẻ Nhịp trong trình duyệt, khoảng 2 phút sau Nhịp tự tắt hẳn, không chạy ngầm. Đang chấm bài Nói &amp; Viết thì Nhịp chờ chấm xong rồi mới tắt. Mọi thay đổi đã được lưu ngay lúc bạn làm.</li>
+      <li>Bấm biểu tượng khi Nhịp đang chạy chỉ mở thêm một thẻ; dữ liệu vẫn là một.</li>
+    </ul>
     <div class="note">
       <p style="margin:0">Cài xong, bạn có thể xoá thư mục vừa giải nén và tệp zip (giữ tệp zip nếu muốn cài lại sau). <strong>Đã cài rồi thì đừng mở <code>Nhip.cmd</code> trong thư mục giải nén nữa</strong>: dữ liệu học nằm trong thư mục cài, mở nhầm chỗ sẽ thấy sổ trống. Tệp <code>.sha256</code> đi kèm gói dùng để kiểm tra tệp tải về đúng bản gốc.</p>
     </div>
 
     <h3 id="cap-nhat">Cập nhật lên bản mới</h3>
     <ol class="steps">
-      <li>Đóng Nhịp: đóng cửa sổ đen nếu đang mở. Còn mở thì trình cài báo "Nhịp đang mở" và dừng lại.</li>
       <li>Tải gói mới ở trang Releases và giải nén như trên.</li>
-      <li>Nhấp đúp <code>Cai-dat-Nhip.cmd</code> của gói mới. Trình cài chép đè lên bản cũ; dữ liệu học, bài học và tài liệu lớp của bạn được giữ nguyên.</li>
+      <li>Chạy trình cài của gói mới như lần đầu (Windows: nhấp đúp <code>Cai-dat-Nhip.cmd</code>; macOS: <code>bash</code> + kéo <code>Cai-dat-Nhip.command</code> vào Terminal). Nhịp đang mở thì trình cài tự tắt nó trước; thẻ Nhịp đang mở tự kết nối lại khi Nhịp mở lại. Dữ liệu học, bài học và tài liệu lớp được giữ nguyên.</li>
     </ol>
     <p>Muốn biết đang dùng bản nào: mở tệp <code>PHIEN-BAN.txt</code> trong thư mục cài.</p>
 
     <h3 id="go-cai-dat">Gỡ Nhịp</h3>
     <ol class="steps">
-      <li>Đóng cửa sổ đen của Nhịp.</li>
-      <li>Nhấn <kbd>Windows</kbd> + <kbd>R</kbd>, gõ <code>%LOCALAPPDATA%\Programs\Nhip</code> rồi nhấn <kbd>Enter</kbd>: thư mục cài mở ra.</li>
-      <li>Nhấp đúp <code>Go-cai-dat-Nhip.cmd</code>, gõ <kbd>Y</kbd> khi được hỏi "Tiep tuc" (Tiếp tục). Cửa sổ đen ghi kết quả gỡ và chờ bạn nhấn một phím trước khi đóng.</li>
+      <li><strong>Windows:</strong> <span class="ui">Cài đặt</span> → <span class="ui">Ứng dụng</span> → <span class="ui">Ứng dụng đã cài</span> → <span class="ui">Nhịp TOEIC</span> → <span class="ui">Gỡ cài đặt</span>. <strong>macOS:</strong> mở ứng dụng <span class="ui">Gỡ cài đặt Nhịp TOEIC</span> (Launchpad hoặc Spotlight).</li>
+      <li>Hộp thoại hỏi bạn chọn một trong ba:
+        <ul>
+          <li><span class="ui">Gỡ, giữ dữ liệu học</span> (mặc định): gỡ ứng dụng và biểu tượng; dữ liệu học, bài học, tài liệu lớp ở lại trong thư mục cài. Cài lại sau là thấy đủ như cũ.</li>
+          <li><span class="ui">Gỡ sạch (dữ liệu học vào Thùng rác)</span>: gỡ hết; dữ liệu học được chuyển vào Thùng rác thành một mục <code>Dữ liệu học Nhịp &lt;ngày giờ&gt;</code>. Đổi ý thì mở Thùng rác và khôi phục mục đó, cho tới khi bạn dọn Thùng rác. Không chuyển được vào Thùng rác (vd. dữ liệu quá lớn và bạn không đồng ý xoá vĩnh viễn) thì Nhịp giữ nguyên dữ liệu và báo lại: không có gì bị xoá.</li>
+          <li><span class="ui">Huỷ</span>: không gỡ gì.</li>
+        </ul>
+      </li>
+      <li>Nhịp đang mở thì trình gỡ tự tắt nó trước. Xong, hộp thoại báo kết quả.</li>
     </ol>
-    <p>Lối tắt và tệp ứng dụng bị xoá. Dữ liệu học (thư mục <code>du-lieu</code>), bài học và tài liệu lớp (thư mục <code>content</code>, <code>tai-lieu</code>) được giữ lại. Muốn xoá hẳn thì xoá tay thư mục <code>Nhip</code> sau khi gỡ.</p>
+    <p>Trình gỡ chỉ xoá trong thư mục cài của Nhịp và chỉ xoá đúng lối tắt, ứng dụng, mục Ứng dụng của Nhịp; không đụng tới thư mục hay tệp nào khác trên máy, và từ chối chạy nếu thư mục không phải bản cài Nhịp. Dự phòng: thư mục cài có <code>Go-cai-dat-Nhip.cmd</code> (Windows) hoặc <code>Go-cai-dat-Nhip.command</code> (macOS), làm đúng như trên.</p>
 
     <h3 id="du-lieu-o-dau">Dữ liệu của bạn nằm ở đâu</h3>
     <ul>
-      <li><strong>Dữ liệu học</strong> (từ vựng, ghi chú, kết quả, tiến độ ôn, bài chép chính tả, tệp đính kèm, video bạn thêm vào bài chép): thư mục <code>du-lieu</code> trong thư mục cài, tức <code>%LOCALAPPDATA%\Programs\Nhip\du-lieu</code>. Tệp chính là <code>nhip.db</code>; tệp đính kèm nằm trong <code>tep</code>.</li>
+      <li><strong>Dữ liệu học</strong> (từ vựng, ghi chú, kết quả, tiến độ ôn, bài chép chính tả, tệp đính kèm, video bạn thêm vào bài chép): thư mục <code>du-lieu</code> trong thư mục cài, tức <code>%LOCALAPPDATA%\Programs\Nhip\du-lieu</code> (Windows) hoặc <code>~/Nhip/du-lieu</code> (macOS). Tệp chính là <code>nhip.db</code>; tệp đính kèm nằm trong <code>tep</code>.</li>
       <li><strong>Bài học và tài liệu lớp</strong> (do trợ lý thêm, hoặc bạn bỏ vào): thư mục <code>content</code> và <code>tai-lieu</code> cùng chỗ. Thư mục cài cũng là "thư mục Nhịp" khi bạn nhờ trợ lý AI: tài liệu bỏ vào <code>content\_inbox</code>, và mở trợ lý đúng thư mục này.</li>
       <li><strong>Sao lưu:</strong> mỗi ngày Nhịp tự chép một bản vào <code>du-lieu\sao-luu</code> (giữ 14 bản gần nhất), nhưng bản này nằm cùng ổ đĩa với dữ liệu. Thỉnh thoảng hãy chép cả thư mục <code>du-lieu</code> ra USB hoặc ổ khác. Chi tiết, kể cả đổi máy: mục <a href="#sao-luu">Sao lưu</a>.</li>
     </ul>
 
     <h3 id="cach-mo-khac">Các cách mở khác (không cài)</h3>
     <ul>
-      <li><strong>Chạy ngay từ gói, không cài:</strong> giải nén gói rồi nhấp đúp <code>Nhip.cmd</code> trong thư mục giải nén. Không có lối tắt, và dữ liệu học nằm ngay trong thư mục đó (đừng xoá nó). Hợp để thử nhanh; dùng lâu dài thì nên cài.</li>
-      <li><strong>Có cả thư mục dự án</strong> (tải từ GitHub hoặc người khác chép cho): cài <a href="https://nodejs.org">Node.js 24 LTS</a> một lần, rồi nhấp đúp <code>Nhip.cmd</code> trong thư mục dự án. Một cửa sổ đen hiện ra và Chrome hoặc Edge mở Nhịp. Giữ cửa sổ đen mở trong lúc học; đóng nó là dừng. Dữ liệu học lưu vào tệp <code>du-lieu/nhip.db</code> trong thư mục đó, không mất khi dọn trình duyệt, tự sao lưu mỗi ngày.</li>
+      <li><strong>Chạy ngay từ gói, không cài (Windows):</strong> giải nén gói rồi nhấp đúp <code>Nhip.cmd</code> trong thư mục giải nén. Không có lối tắt, và dữ liệu học nằm ngay trong thư mục đó (đừng xoá nó). Hợp để thử nhanh; dùng lâu dài thì nên cài.</li>
+      <li><strong>Có cả thư mục dự án</strong> (tải từ GitHub hoặc người khác chép cho): cài <a href="https://nodejs.org">Node.js 24 LTS</a> một lần, rồi nhấp đúp <code>Nhip.cmd</code> (Windows) hoặc chạy <code>node tools/launch.mjs</code> (macOS, Linux) trong thư mục dự án. Chrome hoặc Edge mở Nhịp; đóng mọi thẻ Nhịp thì Nhịp tự tắt. Dữ liệu học lưu vào tệp <code>du-lieu/nhip.db</code> trong thư mục đó, không mất khi dọn trình duyệt, tự sao lưu mỗi ngày.</li>
       <li><strong>Chưa cài Node:</strong> nhấp đúp <code>index.html</code> vẫn dùng được, nhưng dữ liệu nằm trong trình duyệt (khoảng 5 MB) và phải tự xuất sao lưu. Không cần mạng; khi offline, chữ hiển thị bằng phông chữ của máy.</li>
     </ul>
-    <p><strong>Luôn mở cùng một cách</strong>: dữ liệu mở bằng <code>Nhip.cmd</code> và dữ liệu mở bằng nhấp đúp <code>index.html</code> nằm ở hai nơi riêng, không thấy nhau (chuyển qua bằng sao lưu, xem mục <a href="#sao-luu">Sao lưu</a>).</p>
+    <p><strong>Luôn mở cùng một cách</strong>: dữ liệu mở bằng <code>Nhip.cmd</code> (hay lối tắt Nhịp TOEIC) và dữ liệu mở bằng nhấp đúp <code>index.html</code> nằm ở hai nơi riêng, không thấy nhau (chuyển qua bằng sao lưu, xem mục <a href="#sao-luu">Sao lưu</a>).</p>
 
     <h3 id="lan-dau">Lần đầu mở Nhịp</h3>
     <ol class="steps">
@@ -659,7 +678,7 @@ args = ["C:/đường/dẫn/Nhip/tools/mcp-server.mjs"]</code></pre></li>
       <li><strong>Cài từ gói:</strong> cài Nhịp trên máy mới (mục <a href="#bat-dau">Bắt đầu</a>) rồi đóng Nhịp. Chép thư mục <code>du-lieu</code> từ máy cũ vào <code>%LOCALAPPDATA%\Programs\Nhip</code> (đè lên thư mục <code>du-lieu</code> có sẵn), rồi mở lại Nhịp. Máy cũ có bài học do trợ lý thêm thì chép thêm <code>content\sessions</code> và <code>tai-lieu</code>, rồi chạy lại <code>Cai-dat-Nhip.cmd</code> một lần để Nhịp nạp lại các bài học.</li>
       <li><strong>Chạy từ thư mục dự án:</strong> chép cả thư mục dự án, kể cả <code>du-lieu/</code>, sang máy mới rồi mở <code>Nhip.cmd</code>.</li>
     </ul>
-    <p><strong>Lấy lại một bản tự sao lưu</strong> (khi lỡ xoá nhầm): đóng cửa sổ đen, mở thư mục cài (cài từ gói: nhấn <kbd>Windows</kbd> + <kbd>R</kbd> và gõ <code>%LOCALAPPDATA%\Programs\Nhip</code>), đổi tên <code>du-lieu/nhip.db</code> thành <code>nhip-cu.db</code>, chép tệp <code>du-lieu/sao-luu/nhip-&lt;ngày&gt;.db</code> muốn dùng ra thành <code>du-lieu/nhip.db</code>, rồi mở lại <code>Nhip.cmd</code>.</p>
+    <p><strong>Lấy lại một bản tự sao lưu</strong> (khi lỡ xoá nhầm): đóng mọi thẻ Nhịp và chờ khoảng 2 phút cho Nhịp tự tắt, mở thư mục cài (cài từ gói: nhấn <kbd>Windows</kbd> + <kbd>R</kbd> và gõ <code>%LOCALAPPDATA%\Programs\Nhip</code>), đổi tên <code>du-lieu/nhip.db</code> thành <code>nhip-cu.db</code>, chép tệp <code>du-lieu/sao-luu/nhip-&lt;ngày&gt;.db</code> muốn dùng ra thành <code>du-lieu/nhip.db</code>, rồi bấm biểu tượng <span class="ui">Nhịp TOEIC</span> (hoặc <code>Nhip.cmd</code>).</p>
     <p><strong>Chuyển từ index.html sang Nhip.cmd</strong> (làm một lần): mở <code>index.html</code> như mọi khi → <span class="ui">Cài đặt</span> → <span class="ui">Dữ liệu</span> → tick <span class="ui">Kèm tệp đính kèm và ảnh từ vựng</span> → <span class="ui">Xuất sao lưu</span>. Sau đó mở Nhịp bằng <code>Nhip.cmd</code> (hoặc lối tắt <span class="ui">Nhịp TOEIC</span>) → <span class="ui">Cài đặt</span> → <span class="ui">Dữ liệu</span> → <span class="ui">Khôi phục từ tệp…</span> và chọn tệp vừa xuất. Từ đó chỉ mở bằng <code>Nhip.cmd</code> hoặc lối tắt. Video và tệp lớn hơn 25 MB không đi theo bản sao lưu; hãy giữ bản gốc và thêm lại sau khi chuyển.</p>
     <p><strong>Mở bằng index.html</strong> (dữ liệu trong trình duyệt):</p>
     <ul>
@@ -721,7 +740,7 @@ args = ["C:/đường/dẫn/Nhip/tools/mcp-server.mjs"]</code></pre></li>
     </details>
     <details>
       <summary>Trình cài báo "Nhịp đang mở" hoặc không tạo được lối tắt</summary>
-      <p>"Nhịp đang mở. Đóng cửa sổ Nhịp (cửa sổ đen) rồi chạy lại trình cài": đóng cửa sổ đen của Nhịp rồi nhấp đúp lại <code>Cai-dat-Nhip.cmd</code>. Báo không tạo được lối tắt: Nhịp vẫn được cài; mở bằng <code>Nhip.cmd</code> trong thư mục <code>%LOCALAPPDATA%\Programs\Nhip</code>. Các bước cập nhật và gỡ: mục <a href="#bat-dau">Bắt đầu</a>.</p>
+      <p>Từ bản này trình cài tự tắt Nhịp đang mở. Chỉ khi nâng cấp từ bản cũ (Nhịp chạy trong một cửa sổ đen) mới gặp "Nhịp đang mở. Đóng cửa sổ Nhịp (cửa sổ đen) rồi chạy lại trình cài": đóng cửa sổ đen đó rồi nhấp đúp lại <code>Cai-dat-Nhip.cmd</code>. Báo không tạo được lối tắt: Nhịp vẫn được cài; mở bằng <code>Nhip.cmd</code> trong thư mục <code>%LOCALAPPDATA%\Programs\Nhip</code>. Các bước cập nhật và gỡ: mục <a href="#bat-dau">Bắt đầu</a>.</p>
     </details>
     <details>
       <summary>Không thấy gợi ý chính tả hoặc nút "Tìm phiên âm"</summary>
@@ -729,7 +748,7 @@ args = ["C:/đường/dẫn/Nhip/tools/mcp-server.mjs"]</code></pre></li>
     </details>
     <details>
       <summary>Nhấp đúp Nhip.cmd mà không mở được</summary>
-      <p>Cửa sổ đen báo "Chua co Node.js": cài Node.js 24 LTS từ nodejs.org rồi mở lại (gói cài đã kèm sẵn Node.js nên thường không gặp lỗi này). Nhịp đang chạy sẵn thì nhấp đúp lần nữa chỉ mở thêm một tab. Báo "Cổng 5180 đang bị chương trình khác dùng": một phần mềm khác chiếm cổng, hãy khởi động lại máy hoặc nhờ agent đổi cổng. Trình duyệt không tự bật: mở tay địa chỉ <code>http://127.0.0.1:5180</code>. Lỡ đóng cửa sổ đen thì Nhịp báo "Mất kết nối với máy chủ Nhịp"; mở lại <code>Nhip.cmd</code>, thay đổi đang chờ sẽ được gửi khi kết nối lại.</p>
+      <p>Báo "Chua co Node.js": nhấp đúp <code>Cai-dat-Nhip.cmd</code> để cài (trình cài tự tải Node.js), hoặc cài Node.js 24 LTS từ nodejs.org (gói cài đã kèm sẵn Node.js nên thường không gặp lỗi này). Nhịp đang chạy sẵn thì nhấp đúp lần nữa chỉ mở thêm một tab. Báo "Cổng 5180 đang bị chương trình khác dùng": một phần mềm khác chiếm cổng, hãy khởi động lại máy hoặc nhờ agent đổi cổng. Trình duyệt không tự bật: mở tay địa chỉ <code>http://127.0.0.1:5180</code>. Nhịp đã tự tắt mà trang vẫn mở (vd. máy ngủ lâu) thì Nhịp báo "Mất kết nối với máy chủ Nhịp": bấm biểu tượng Nhịp TOEIC để mở lại, thay đổi đang chờ sẽ được gửi khi kết nối lại.</p>
     </details>
     <details>
       <summary>Trợ lý không thấy máy chủ nhip</summary>
@@ -773,7 +792,7 @@ args = ["C:/đường/dẫn/Nhip/tools/mcp-server.mjs"]</code></pre></li>
     </details>
     <details>
       <summary>Gửi tệp lớn bị ngắt giữa chừng</summary>
-      <p>Video và âm thanh bạn thêm vào bài chép hay đề thi thử được gửi tới máy chủ Nhịp ngay trên máy bạn (không qua Internet), từng khúc, có thanh tiến độ và nút <span class="ui">Huỷ</span>. Bị ngắt một lúc ngắn thì Nhịp tự thử gửi tiếp từ chỗ đã gửi. Báo "Mất kết nối với máy chủ Nhịp (cửa sổ Nhip.cmd còn mở không?)": thường do lỡ đóng cửa sổ đen hoặc máy vừa chuyển sang chế độ ngủ. Mở lại Nhịp bằng lối tắt <span class="ui">Nhịp TOEIC</span> rồi gửi lại: bấm lại nút tạo, hoặc (nếu đã tải lại trang hay đóng trình duyệt) chọn lại đúng tệp đó. Nhịp hỏi máy chủ đã nhận tới đâu và chỉ gửi nốt phần còn lại: thanh tiến độ bắt đầu từ chỗ đã gửi, kèm thông báo "Tiếp tục gửi …". Máy chủ giữ phần gửi dở 24 giờ rồi tự dọn; quá hạn, hoặc tệp đã sửa, đổi tên, hoặc bạn đổi ngày, ghi chú khi gửi thì tệp được gửi lại từ đầu. Tệp dưới 16 MB không chia khúc nên cũng gửi lại từ đầu. Giới hạn mỗi tệp: video và âm thanh 4 GB, tệp khác 200 MB.</p>
+      <p>Video và âm thanh bạn thêm vào bài chép hay đề thi thử được gửi tới máy chủ Nhịp ngay trên máy bạn (không qua Internet), từng khúc, có thanh tiến độ và nút <span class="ui">Huỷ</span>. Bị ngắt một lúc ngắn thì Nhịp tự thử gửi tiếp từ chỗ đã gửi. Báo "Mất kết nối với máy chủ Nhịp": thường do Nhịp vừa tự tắt hoặc máy vừa chuyển sang chế độ ngủ. Mở lại Nhịp bằng lối tắt <span class="ui">Nhịp TOEIC</span> rồi gửi lại: bấm lại nút tạo, hoặc (nếu đã tải lại trang hay đóng trình duyệt) chọn lại đúng tệp đó. Nhịp hỏi máy chủ đã nhận tới đâu và chỉ gửi nốt phần còn lại: thanh tiến độ bắt đầu từ chỗ đã gửi, kèm thông báo "Tiếp tục gửi …". Máy chủ giữ phần gửi dở 24 giờ rồi tự dọn; quá hạn, hoặc tệp đã sửa, đổi tên, hoặc bạn đổi ngày, ghi chú khi gửi thì tệp được gửi lại từ đầu. Tệp dưới 16 MB không chia khúc nên cũng gửi lại từ đầu. Giới hạn mỗi tệp: video và âm thanh 4 GB, tệp khác 200 MB.</p>
     </details>
     <details>
       <summary>Phụ đề hiện chữ lạ hoặc Nhịp không tách được câu nào</summary>

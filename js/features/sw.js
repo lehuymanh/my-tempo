@@ -162,6 +162,7 @@
           <h2 class="sw-status__title">Chưa cài môi trường bộ máy Nói &amp; Viết</h2>
           ${st.message ? html`<p class="small muted">${st.message}</p>` : ''}
           <p class="small muted">Cách nhanh trên Windows: mở thư mục Nhịp (mặc định <code>%LOCALAPPDATA%\\Programs\\Nhip</code> nếu cài bằng <code>Cai-dat-Nhip.cmd</code>) và nhấp đúp <code>Cai-dat-Noi-Viet.cmd</code> (tự cài <code>uv</code> và Python 3.12 nếu máy chưa có), xong quay lại bấm <strong>Kiểm tra lại</strong>.</p>
+          <p class="small muted">Trên macOS: mở Terminal, chạy <code>bash ~/Nhip/Cai-dat-Noi-Viet.command</code> (tự cài <code>uv</code> và Python 3.12), xong quay lại bấm <strong>Kiểm tra lại</strong>.</p>
           <p class="small muted">Hoặc mở <strong>Windows PowerShell</strong> tại thư mục Nhịp và dán lệnh một dòng sau:</p>
           <pre class="prompt-box sw-cmd-box">${INSTALL_CMD}</pre>
           <div class="row-wrap sw-status__actions">
@@ -195,7 +196,7 @@
           <span class="chip chip--danger">${TA.icon('alert')}Gặp lỗi</span>
         </div>
         <h2 class="sw-status__title">Không kết nối được bộ máy Nói &amp; Viết</h2>
-        <p class="small muted">${st.message || 'Bộ máy Nói & Viết gặp lỗi. Hãy đóng cửa sổ Nhip.cmd và mở lại Nhịp.'}</p>
+        <p class="small muted">${st.message || 'Bộ máy Nói & Viết gặp lỗi. Đóng mọi trang Nhịp, chờ khoảng 2 phút để Nhịp tự tắt, rồi bấm biểu tượng Nhịp TOEIC để mở lại.'}</p>
         <p class="xs muted">Gợi ý: mở lại Nhịp bằng <code>Nhip.cmd</code> hoặc kiểm tra thông báo trong cửa sổ máy chủ.</p>
         <div class="row-wrap sw-status__actions">
           <button type="button" class="btn btn--primary btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>

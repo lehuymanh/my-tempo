@@ -163,7 +163,7 @@
     let r;
     try {
       r = await fetch('/api/mock', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Nhip': '1' }, body: JSON.stringify(body) });
-    } catch { return { ok: false, status: 0, error: 'Mất kết nối với máy chủ Nhịp (cửa sổ Nhip.cmd còn mở không?)' }; }
+    } catch { return { ok: false, status: 0, error: 'Mất kết nối với máy chủ Nhịp (Nhịp đã tắt? Bấm biểu tượng Nhịp TOEIC để mở lại)' }; }
     let j = null;
     try { j = await r.json(); } catch { /* không phải JSON */ }
     const error = r.status === 401 ? 'Máy chủ Nhịp vừa khởi động lại: hãy tải lại trang (F5).' : (j && j.error) || (r.ok ? '' : `HTTP ${r.status}`);

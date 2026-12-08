@@ -1,23 +1,23 @@
 #!/usr/bin/env node
 /**
- * Kiểm thử cài đặt từ đầu đến cuối trên máy đang chạy (Windows, macOS, Linux):
- *   đóng gói → giải nén bằng công cụ của hệ điều hành → cài (kèm chuyển dữ liệu TOEIC Grader cũ) → lối tắt (Windows)
- *   → chép bài mẫu, dựng nội dung → mở Nhịp → kiểm thử tính năng qua trình duyệt (tools/features-e2e.py) → tắt, mở lại:
- *   dữ liệu còn → cài Nói & Viết (tuỳ chọn) → cài đè khi Nhịp đang mở (phải từ chối) → cập nhật (giữ dữ liệu học)
- *   → gỡ (giữ dữ liệu học) → cài lại: thấy lại dữ liệu → gỡ sạch (--xoa-du-lieu).
+ * Kiểm thử cài đặt từ đầu đến cuối trên máy đang chạy (Windows, macOS, Linux), đúng các bước người dùng làm:
+ *   đóng gói (Windows: kèm Node.js; macOS: không kèm) → giải nén bằng công cụ của hệ điều hành → cài (macOS: trình cài tự tải
+ *   Node.js; kèm chuyển dữ liệu TOEIC Grader cũ) → biểu tượng (Windows: lối tắt, mục Cài đặt → Ứng dụng; macOS: ứng dụng
+ *   trong ~/Applications) → chép bài mẫu → mở Nhịp bằng biểu tượng → kiểm thử tính năng qua trình duyệt (tools/features-e2e.py)
+ *   → lệnh tắt, mở lại, tự tắt khi đóng trình duyệt → cài Nói & Viết → cập nhật khi Nhịp đang mở (tự tắt rồi cập nhật) →
+ *   cập nhật giữ dữ liệu → gỡ, giữ dữ liệu học (Windows: lệnh gỡ của mục Ứng dụng; macOS: ứng dụng gỡ) → cài lại: thấy dữ liệu
+ *   cũ → gỡ sạch: dữ liệu học vào Thùng rác. Windows --ci thêm: gói không kèm Node.js thì trình cài tự tải Node.js.
  *
- *   node tools/install-e2e.mjs [--ci] [--noi-viet] [--uv-tu-cai] [--port <cổng>] [--work <thư mục>] [--python <python>]
- *       [--report <tệp.md>]
+ *   node tools/install-e2e.mjs [--ci] [--noi-viet] [--uv-tu-cai] [--work <thư mục>] [--python <python>] [--report <tệp.md>]
  *
- * Mặc định (an toàn trên máy thật): cài vào <work>/Nhip, %LOCALAPPDATA% giả trong <work>, không tạo lối tắt, máy chủ chạy
- * trực tiếp ở cổng 5187; không đụng tới bản Nhịp đang cài, lối tắt hay dữ liệu học thật. <work> mặc định .tmp/install-e2e.
- * --ci (chỉ khi biến môi trường CI=true, trên máy dùng một lần như GitHub Actions): làm đúng như người dùng: cài vào thư
- * mục mặc định, cổng 5180; trên Windows chạy Cai-dat-Nhip.cmd thật, kiểm lối tắt Desktop và Start Menu, mở Nhịp bằng lối
- * tắt, cài Nói & Viết bằng Cai-dat-Noi-Viet.cmd, gỡ bằng Go-cai-dat-Nhip.cmd.
- * --noi-viet: cài bộ máy Nói & Viết vào bản cài (Windows: Cai-dat-Noi-Viet.cmd; nơi khác: uv sync, vì chưa có trình cài) và
- *   kiểm #/sw khi bộ máy chạy. --uv-tu-cai: bỏ uv khỏi PATH để Cai-dat-Noi-Viet.cmd tự tải uv như máy người dùng mới.
- * Trình duyệt chạy bằng Python của engine/.venv trong kho (cần uv sync, có Playwright); xem tools/features-e2e.py.
- * In bảng kết quả; ghi Markdown vào --report và vào $GITHUB_STEP_SUMMARY nếu có. Mã thoát 1 khi có bước trượt.
+ * Mặc định (an toàn trên máy thật): cài vào <work>/Nhip, %LOCALAPPDATA% giả trong <work>, không tạo lối tắt, ứng dụng, mục
+ * Ứng dụng; trình gỡ chỉ đụng thư mục thử; hộp thoại tự trả lời (NHIP_DIALOG_AUTO). <work> mặc định .tmp/install-e2e.
+ * --ci (chỉ khi CI=true, máy dùng một lần như GitHub Actions): cài vào thư mục mặc định, tạo và gỡ lối tắt, mục Ứng dụng,
+ *   ứng dụng macOS thật, mở bằng chúng, gỡ bằng đúng lệnh mà Cài đặt → Ứng dụng (Windows) hay ứng dụng gỡ (macOS) chạy.
+ * --noi-viet: cài bộ máy Nói & Viết vào bản cài và kiểm #/sw khi bộ máy chạy. --uv-tu-cai: bỏ uv khỏi PATH để trình cài Nói &
+ *   Viết tự tải uv như máy mới.
+ * Trình duyệt chạy bằng Python của engine/.venv trong kho (uv sync, có Playwright); xem tools/features-e2e.py.
+ * In bảng kết quả; ghi Markdown vào --report và $GITHUB_STEP_SUMMARY nếu có. Mã thoát 1 khi có bước trượt.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -48,7 +48,8 @@ function parseArgs(argv) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const exists = (...p) => fs.existsSync(path.join(...p));
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 16);
-const tail = (s, n = 6) => String(s || '').trim().split(/\r?\n/).slice(-n).join(' ⏎ ');
+const tail = (s, n = 6) => String(s || '').trim().split(/\r?\n/).filter((l) => !/ExperimentalWarning|--trace-warnings/.test(l)).slice(-n).join(' ⏎ ');
+const readText = (f) => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return ''; } };
 
 /** Chạy tệp .cmd bằng cmd.exe như khi nhấp đúp (đường dẫn trong ngoặc kép, tham số giữ nguyên). */
 function runCmd(file, args = [], opts = {}) {
@@ -59,27 +60,6 @@ function runCmd(file, args = [], opts = {}) {
 function powershell(script, opts = {}) {
   return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
     { encoding: 'utf8', windowsHide: true, timeout: 120000, ...opts });
-}
-
-async function waitHttp(url, timeoutMs = 45000) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < timeoutMs) {
-    try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(1500) });
-      if (r.status === 200) return true;
-    } catch { /* chưa lên */ }
-    await sleep(400);
-  }
-  return false;
-}
-
-async function waitGone(url, timeoutMs = 20000) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < timeoutMs) {
-    try { await fetch(url, { signal: AbortSignal.timeout(800) }); } catch { return true; }
-    await sleep(300);
-  }
-  return false;
 }
 
 /** data/content.js → số buổi học (đọc khối JSON sau "window.TA_CONTENT ="). */
@@ -101,6 +81,12 @@ function listRel(dir, base = dir) {
   return out;
 }
 
+/** Bỏ thư mục chứa tệp chạy (vd. node.exe, uv.exe) khỏi PATH: giả lập máy chưa cài chương trình đó. */
+function withoutOnPath(env, exe) {
+  const key = Object.keys(env).find((k) => k.toLowerCase() === 'path') || 'PATH';
+  return { ...env, [key]: String(env[key] || '').split(path.delimiter).filter((d) => d && !fs.existsSync(path.join(d, exe))).join(path.delimiter) };
+}
+
 class Report {
   constructor() { this.rows = []; this.t0 = Date.now(); }
   async step(name, fn, { fatal = false } = {}) {
@@ -112,8 +98,7 @@ class Report {
     } catch (e) { status = 'truot'; detail = e.message; }
     const row = { name, status, detail: String(detail).replace(/\s+/g, ' ').trim(), s: ((Date.now() - t) / 1000).toFixed(1) };
     this.rows.push(row);
-    const icon = { dat: '✔', truot: '✖', 'bo-qua': '•' }[status];
-    console.log(`${icon} ${name} (${row.s} s) ${row.detail}`);
+    console.log(`${{ dat: '✔', truot: '✖', 'bo-qua': '•' }[status]} ${name} (${row.s} s) ${row.detail}`);
     if (status === 'truot' && fatal) throw new Error(`dừng: ${name} trượt`);
     return status === 'dat';
   }
@@ -133,69 +118,77 @@ async function main() {
   const a = parseArgs(process.argv.slice(2));
   const ci = !!a.ci;
   if (ci && process.env.CI !== 'true') {
-    console.error('--ci chỉ chạy trên máy dùng một lần (biến CI=true, như GitHub Actions): nó cài vào thư mục thật, tạo và xoá lối tắt thật.');
+    console.error('--ci chỉ chạy trên máy dùng một lần (biến CI=true, như GitHub Actions): nó cài vào thư mục thật, tạo và xoá lối tắt, mục Ứng dụng, ứng dụng macOS thật.');
     return 2;
   }
   const work = path.resolve(a.work || path.join(ROOT, '.tmp', 'install-e2e'));
   fs.rmSync(work, { recursive: true, force: true });
-  fs.mkdirSync(work, { recursive: true });
   const results = path.join(work, 'ket-qua');
   fs.mkdirSync(results, { recursive: true });
-  const port = Number(a.port || (ci ? 5180 : 5187));
-  const base = `http://127.0.0.1:${port}`;
   const py = a.python || path.join(ROOT, 'engine', '.venv', isWin ? 'Scripts' : 'bin', isWin ? 'python.exe' : 'python');
 
-  // Môi trường cho trình cài: chế độ an toàn dùng %LOCALAPPDATA% giả (dữ liệu TOEIC Grader cũ giả, không đụng thư mục thật)
+  // Môi trường của trình cài, trình gỡ: chế độ an toàn dùng %LOCALAPPDATA% giả, thư mục lối tắt giả, hộp thoại tự trả lời
   const env = { ...process.env };
   if (!ci) {
     env.LOCALAPPDATA = path.join(work, 'localappdata');
-    env.NHIP_LNK_DIRS = path.join(work, 'loi-tat'); // trình gỡ chỉ xoá lối tắt ở đây, không xoá lối tắt thật
+    env.NHIP_LNK_DIRS = path.join(work, 'loi-tat');
+    env.NHIP_MAC_APPS = path.join(work, 'Applications');
     fs.mkdirSync(env.NHIP_LNK_DIRS, { recursive: true });
   }
   const install = await import(pathToFileURL(path.join(ROOT, 'tools', 'install.mjs')).href);
+  const launch = await import(pathToFileURL(path.join(ROOT, 'tools', 'launch.mjs')).href);
   const target = ci ? install.defaultTarget(env) : path.join(work, 'Nhip');
   const legacy = install.legacyGraderDir(env);
+  const appsDir = install.macAppsDir(env);
   const rep = new Report();
   let goi = '';
-  let server = null; // { child } khi máy chủ do tệp này chạy; null khi mở bằng lối tắt
   let lnkDirs = [];
+  let base = '';
 
-  const installerArgs = () => ['--no-open', ...(ci ? [] : ['--target', target, '--no-shortcuts'])];
-  const runInstaller = () => {
-    const r = isWin
-      ? runCmd(path.join(goi, 'Cai-dat-Nhip.cmd'), installerArgs(), { input: '\r\n', env, cwd: goi })
-      : spawnSync(process.execPath, [path.join(goi, 'tools', 'install.mjs'), ...installerArgs()], { encoding: 'utf8', env, input: '', timeout: 300000 });
+  const installerArgs = (extra = []) => [...extra, '--no-open', ...(ci ? [] : ['--target', target, '--no-shortcuts'])];
+  const runInstaller = (extra = []) => {
+    let r;
+    if (isWin) r = runCmd(path.join(goi, 'Cai-dat-Nhip.cmd'), installerArgs(extra), { input: '', env, cwd: goi });
+    else if (isMac) r = spawnSync('/bin/bash', [path.join(goi, 'Cai-dat-Nhip.command'), ...installerArgs(extra)], { encoding: 'utf8', env, input: '', timeout: 15 * 60000 });
+    else r = spawnSync(process.execPath, [path.join(goi, 'tools', 'install.mjs'), ...installerArgs(extra)], { encoding: 'utf8', env, input: '', timeout: 300000 });
     return { code: r.status, out: `${r.stdout || ''}${r.stderr || ''}` };
   };
-  const nodeOf = () => install.nodeFor(target);
+  const token = () => readText(path.join(target, 'du-lieu', '.token'));
+  const appPath = (i) => path.join(appsDir, install.MAC_APPS[i].name);
 
-  async function startServer(via = 'truc-tiep') {
-    if (isWin && ci && via !== 'truc-tiep') {
-      const r = powershell(`Start-Process -FilePath $env:NHIP_LNK_FILE`, { env: { ...process.env, NHIP_LNK_FILE: via } });
+  /** Mở Nhịp như người dùng: Windows CI bằng lối tắt, macOS CI bằng ứng dụng (open), còn lại chạy trình mở. Trả base URL. */
+  async function startNhip({ via = 'bieu-tuong', idle = null } = {}) {
+    fs.mkdirSync(path.join(target, 'du-lieu'), { recursive: true });
+    fs.writeFileSync(path.join(target, 'du-lieu', '.khong-mo-trinh-duyet'), 'kiểm thử cài đặt: trình mở không mở trình duyệt thật\n');
+    if (via === 'bieu-tuong' && ci && isWin) {
+      const r = powershell('Start-Process -FilePath $env:NHIP_LNK_FILE', { env: { ...process.env, NHIP_LNK_FILE: path.join(lnkDirs[0], LNK) } });
       if (r.status !== 0) throw new Error(`không mở được lối tắt: ${tail(r.stderr)}`);
-      server = null;
+    } else if (via === 'bieu-tuong' && ci && isMac) {
+      const r = spawnSync('open', [appPath(0)], { encoding: 'utf8' });
+      if (r.status !== 0) throw new Error(`open ${appPath(0)}: ${tail(r.stderr)}`);
     } else {
-      const log = fs.openSync(path.join(results, 'may-chu.log'), 'a');
-      const child = spawn(nodeOf(), [path.join(target, 'tools', 'server.mjs'), '--port', String(port)], { cwd: target, stdio: ['ignore', log, log], windowsHide: true });
-      server = { child };
+      const r = spawnSync(install.nodeFor(target) === 'node' ? process.execPath : install.nodeFor(target),
+        [path.join(target, 'tools', 'launch.mjs'), '--khong-mo', ...(idle ? ['--tu-tat', String(idle)] : [])], { cwd: target, encoding: 'utf8', timeout: 90000, env });
+      if (r.status !== 0) throw new Error(`trình mở lỗi (mã ${r.status}): ${tail(`${r.stdout}${r.stderr}`)}`);
     }
-    if (!(await waitHttp(`${base}/`))) throw new Error(`Nhịp không trả lời ở ${base} sau 45 giây`);
+    const t0 = Date.now();
+    while (Date.now() - t0 < 60000) {
+      const port = Number(readText(path.join(target, 'du-lieu', '.cong')));
+      if (port && await launch.probe(port, token()) === 'nhip') { base = `http://127.0.0.1:${port}`; return base; }
+      await sleep(400);
+    }
+    throw new Error(`Nhịp không trả lời sau 60 giây; nhật ký: ${tail(readText(path.join(target, 'du-lieu', 'nhat-ky', 'may-chu.log')), 8)}`);
   }
 
-  async function stopServer() {
-    if (isWin) {
-      // Cửa sổ Nhip.cmd (mở bằng lối tắt) và mọi node chạy tools\server.mjs của bản cài: đóng cả cây tiến trình, như bấm X
-      powershell(`
-$t = $env:NHIP_TARGET
-Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and (($_.CommandLine -like '*Nhip.cmd*') -or ($_.CommandLine -like '*server.mjs*' -and $_.CommandLine -like "*$t*")) } | ForEach-Object { & taskkill.exe /PID $_.ProcessId /T /F 2>$null | Out-Null }`, { env: { ...process.env, NHIP_TARGET: target } });
-      if (server) { try { spawnSync('taskkill', ['/PID', String(server.child.pid), '/T', '/F'], { windowsHide: true }); } catch { /* đã tắt */ } }
-    } else if (server) {
-      server.child.kill('SIGTERM');
-      await new Promise((r) => { if (server.child.exitCode !== null) r(); else { server.child.once('exit', r); setTimeout(r, 15000); } });
-    }
-    server = null;
-    if (!(await waitGone(`${base}/`))) throw new Error('máy chủ chưa tắt');
-    await sleep(isWin ? 1500 : 300); // Windows nhả khoá tệp chậm hơn
+  async function stopNhip() {
+    const st = await install.stopRunning(target);
+    if (st !== 'da-tat' && st !== 'khong-chay') throw new Error(`lệnh tắt: ${st}`);
+    return st;
+  }
+
+  async function isUp() {
+    const port = Number(readText(path.join(target, 'du-lieu', '.cong'))) || Number(new URL(base || 'http://x:5180').port);
+    return port ? (await launch.probe(port, token())) === 'nhip' : false;
   }
 
   function features(phase, extra = []) {
@@ -210,47 +203,82 @@ Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.Com
     return `${okN}/${j.buoc.length} bước đạt (${j.buoc.map((s) => s.buoc).join(', ')})${j.so_trang ? ` · ${j.so_trang} trang` : ''} · ${j.trinh_duyet} · ${j.giay} s`;
   }
 
+  /** Gỡ như người dùng. keep: giữ dữ liệu học (true) hay gỡ sạch, dữ liệu vào Thùng rác (false). */
+  function runUninstaller(keep) {
+    const auto = { ...env, NHIP_DIALOG_AUTO: keep ? '0' : '1' };
+    let r, how;
+    if (isWin && ci) {
+      // Đúng lệnh mà Cài đặt → Ứng dụng → Nhịp TOEIC → Gỡ cài đặt chạy (UninstallString), hộp thoại tự trả lời
+      const entry = install.readAppEntry();
+      if (!entry || !entry.UninstallString) throw new Error('không thấy mục Nhịp TOEIC trong Cài đặt → Ứng dụng');
+      const file = entry.UninstallString.replace(/^"|"$/g, '');
+      r = runCmd(file, [], { env: auto, cwd: os.tmpdir(), input: '' });
+      how = 'Cài đặt → Ứng dụng → Gỡ cài đặt';
+    } else if (isWin) {
+      r = runCmd(path.join(target, 'Go-cai-dat-Nhip.cmd'), [], { env: auto, cwd: os.tmpdir(), input: '' });
+      how = 'Go-cai-dat-Nhip.cmd';
+    } else if (isMac && ci) {
+      // Đúng tệp chạy của ứng dụng "Gỡ cài đặt Nhịp TOEIC" (open không truyền được biến môi trường tự trả lời)
+      r = spawnSync(path.join(appPath(1), 'Contents', 'MacOS', install.MAC_APPS[1].exec), [], { encoding: 'utf8', env: auto, cwd: os.tmpdir(), timeout: 300000 });
+      how = 'ứng dụng "Gỡ cài đặt Nhịp TOEIC"';
+    } else if (!keep && !isMac) {
+      // Linux: chưa chắc có Thùng rác (gio): gỡ sạch vĩnh viễn trong thư mục thử
+      r = spawnSync(process.execPath, [path.join(target, 'tools', 'install.mjs'), '--target', target, '--uninstall', '--yes', '--xoa-du-lieu'], { encoding: 'utf8', env, cwd: os.tmpdir() });
+      how = 'install.mjs --uninstall --xoa-du-lieu';
+    } else {
+      r = spawnSync(process.execPath, [path.join(target, 'tools', 'install.mjs'), '--target', target, '--uninstall', '--hoi'], { encoding: 'utf8', env: auto, cwd: os.tmpdir() });
+      how = 'install.mjs --uninstall --hoi';
+    }
+    return { out: `${r.stdout || ''}${r.stderr || ''}`, code: r.status, how };
+  }
+
   console.log(`Kiểm thử cài đặt Nhịp trên ${OS_NAME} ${os.release()} · Node ${process.version} · ${ci ? 'chế độ CI (thư mục thật)' : 'chế độ an toàn'}`);
   console.log(`  thư mục cài: ${target}\n  thư mục làm việc: ${work}`);
   try {
-    // 1. Đóng gói như npm run package (Windows kèm runtime\node.exe)
+    // 1. Đóng gói
     let zip = '';
     await rep.step('Đóng gói', () => {
-      const r = buildPackage({ root: ROOT, out: path.join(work, 'dist'), withRuntime: isWin, log: () => {} });
+      const r = buildPackage({ root: ROOT, out: path.join(work, 'dist'), withRuntime: isWin, os: isMac ? 'macos' : 'windows', log: () => {} });
       zip = r.zip;
       return `${path.basename(r.zip)} · ${r.entries} tệp · ${(r.bytes / 1048576).toFixed(1)} MB`;
     }, { fatal: true });
 
-    // 2. Giải nén bằng công cụ của hệ điều hành (Windows: Expand-Archive; macOS: ditto như Archive Utility)
-    await rep.step('Giải nén', () => {
-      const dest = path.join(work, 'giai-nen');
-      let tool;
+    // 2. Giải nén bằng công cụ của hệ điều hành
+    const unzip = (file, dest) => {
       if (isWin) {
-        const r = powershell('Expand-Archive -LiteralPath $env:Z -DestinationPath $env:D -Force', { env: { ...process.env, Z: zip, D: dest } });
+        const r = powershell('Expand-Archive -LiteralPath $env:Z -DestinationPath $env:D -Force', { env: { ...process.env, Z: file, D: dest } });
         if (r.status !== 0) throw new Error(`Expand-Archive: ${tail(r.stderr)}`);
-        tool = 'Expand-Archive';
-      } else if (isMac) {
-        const r = spawnSync('ditto', ['-x', '-k', zip, dest], { encoding: 'utf8' });
+        return 'Expand-Archive';
+      }
+      if (isMac) {
+        const r = spawnSync('ditto', ['-x', '-k', file, dest], { encoding: 'utf8' });
         if (r.status !== 0) throw new Error(`ditto: ${tail(r.stderr)}`);
-        tool = 'ditto';
-      } else {
-        for (const [n, b] of readZip(fs.readFileSync(zip))) {
-          const p = path.join(dest, ...n.split('/'));
-          fs.mkdirSync(path.dirname(p), { recursive: true });
-          fs.writeFileSync(p, b);
-        }
-        tool = 'tools/lib/zip.mjs';
+        return 'ditto';
       }
-      goi = path.join(dest, 'Nhip');
-      for (const f of ['Cai-dat-Nhip.cmd', 'Go-cai-dat-Nhip.cmd', 'Nhip.cmd', 'Cai-dat-Noi-Viet.cmd', 'index.html', 'tools/install.mjs', 'PHIEN-BAN.txt', ...(isWin ? ['runtime/node.exe'] : [])]) {
-        if (!exists(goi, f)) throw new Error(`gói thiếu ${f}`);
+      for (const [n, b] of readZip(fs.readFileSync(file))) {
+        const p = path.join(dest, ...n.split('/'));
+        fs.mkdirSync(path.dirname(p), { recursive: true });
+        fs.writeFileSync(p, b);
       }
-      return `${tool}: ${listRel(goi).length} tệp`;
+      return 'tools/lib/zip.mjs';
+    };
+    await rep.step('Giải nén', () => {
+      const tool = unzip(zip, path.join(work, 'giai-nen'));
+      goi = path.join(work, 'giai-nen', 'Nhip');
+      const need = ['index.html', 'tools/install.mjs', 'tools/launch.mjs', 'tools/lib/dialog.mjs', 'PHIEN-BAN.txt',
+        ...(isMac ? ['Cai-dat-Nhip.command', 'Cai-dat-Noi-Viet.command', 'Go-cai-dat-Nhip.command', 'tools/mac/cai-dat.sh', 'tools/mac/cai-noi-viet.sh']
+          : ['Cai-dat-Nhip.cmd', 'Go-cai-dat-Nhip.cmd', 'Nhip.cmd', 'Cai-dat-Noi-Viet.cmd', ...(isWin ? ['runtime/node.exe'] : [])])];
+      const miss = need.filter((f) => !exists(goi, f));
+      if (miss.length) throw new Error(`gói thiếu ${miss.join(', ')}`);
+      if (isMac) {
+        const noExec = ['Cai-dat-Nhip.command', 'Cai-dat-Noi-Viet.command', 'Go-cai-dat-Nhip.command', 'tools/mac/cai-dat.sh'].filter((f) => !(fs.statSync(path.join(goi, f)).mode & 0o111));
+        if (noExec.length) throw new Error(`mất quyền thực thi sau khi giải nén: ${noExec.join(', ')}`);
+      }
+      return `${tool}: ${listRel(goi).length} tệp${isMac ? '; tệp .command giữ quyền thực thi' : ''}`;
     }, { fatal: true });
 
     // 3. Dữ liệu TOEIC Grader cũ giả (chuyển một chiều sang du-lieu/noi-viet khi cài, ADR-006 Q9)
     await rep.step('Dữ liệu Grader cũ', async () => {
-      // Tệp SQLite thật (bộ máy mở nó sau khi chuyển và tự chạy migration), cùng một bản ghi âm giả
       fs.mkdirSync(path.join(legacy, 'recordings'), { recursive: true });
       const { DatabaseSync } = await import('node:sqlite');
       const db = new DatabaseSync(path.join(legacy, 'toeic.sqlite3'));
@@ -260,37 +288,53 @@ Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.Com
       return `tạo ${legacy}`;
     });
 
-    // 4. Cài như người dùng
+    // 4. Cài như người dùng (Windows: Cai-dat-Nhip.cmd; macOS: bash Cai-dat-Nhip.command, tự tải Node.js)
     await rep.step('Cài đặt', () => {
       if (exists(target, 'index.html')) throw new Error(`đã có Nhịp ở ${target} trước khi cài (máy không sạch)`);
       const r = runInstaller();
       fs.writeFileSync(path.join(results, 'cai-dat.txt'), r.out);
-      if (!/Xong\./.test(r.out)) throw new Error(`trình cài không báo "Xong." (mã ${r.code}): ${tail(r.out, 8)}`);
-      const need = ['index.html', 'tools/server.mjs', 'tools/install.mjs', 'data/content.js', 'data/tu-dien-loi.js', 'engine/pyproject.toml', 'Go-cai-dat-Nhip.cmd', 'du-lieu/noi-viet/toeic.sqlite3', ...(isWin ? ['runtime/node.exe'] : [])];
+      if (r.code !== 0 || !/Xong\./.test(r.out)) throw new Error(`trình cài không báo "Xong." (mã ${r.code}): ${tail(r.out, 8)}`);
+      const need = ['index.html', 'tools/server.mjs', 'tools/launch.mjs', 'tools/install.mjs', 'tools/lib/dialog.mjs', 'data/content.js', 'data/tu-dien-loi.js', 'engine/pyproject.toml',
+        install.MARKER, 'du-lieu/noi-viet/toeic.sqlite3', ...(isWin ? ['Go-cai-dat-Nhip.cmd', 'runtime/node.exe'] : []), ...(isMac ? ['Go-cai-dat-Nhip.command', 'runtime/node'] : [])];
       const miss = need.filter((f) => !exists(target, f));
       if (miss.length) throw new Error(`thiếu sau khi cài: ${miss.join(', ')}`);
       if (!/dữ liệu Nói & Viết cũ/.test(r.out)) throw new Error('trình cài không báo chuyển dữ liệu Grader cũ');
       if (!exists(legacy, 'toeic.sqlite3')) throw new Error('bản gốc dữ liệu Grader cũ bị mất');
-      return `${listRel(target).length} tệp ở ${target}; chuyển dữ liệu Grader cũ, giữ bản gốc`;
+      const nodeDl = (r.out.match(/Đã tải (node-v[\d.]+-darwin-\w+)\S* \(mã SHA-256 khớp\)/) || [])[1];
+      if (isMac && !nodeDl) throw new Error(`trình cài macOS không báo tải Node.js: ${tail(r.out, 6)}`);
+      return `${listRel(target).length} tệp ở ${target}${nodeDl ? `; tự tải ${nodeDl} (SHA-256 khớp)` : ''}; chuyển dữ liệu Grader cũ, giữ bản gốc`;
     }, { fatal: true });
 
-    // 5. Lối tắt Desktop và Start Menu (chỉ Windows tạo lối tắt)
-    await rep.step('Lối tắt', () => {
-      if (!isWin) return { skip: `${OS_NAME}: trình cài không tạo lối tắt hay mục ứng dụng (chỉ có trên Windows)` };
-      if (!ci) return { skip: 'chế độ an toàn: --no-shortcuts' };
-      const r = powershell("[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; [Console]::Out.Write([Environment]::GetFolderPath('Desktop') + '|' + [Environment]::GetFolderPath('Programs'))");
-      lnkDirs = String(r.stdout).trim().split('|').filter(Boolean);
-      const found = [];
-      for (const d of lnkDirs) {
-        const f = path.join(d, LNK);
-        if (!fs.existsSync(f)) throw new Error(`không thấy ${f}`);
-        const [tgt, args, icon, , wd] = install.readShortcut(f);
-        if (!/cmd\.exe$/i.test(tgt) || !args.toLowerCase().includes(path.join(target, 'Nhip.cmd').toLowerCase())) throw new Error(`lối tắt trỏ sai: ${tgt} ${args}`);
-        if (!/nhip\.ico/i.test(icon)) throw new Error(`biểu tượng sai: ${icon}`);
-        if (path.resolve(wd).toLowerCase() !== path.resolve(target).toLowerCase()) throw new Error(`thư mục làm việc sai: ${wd}`);
-        found.push(f);
+    // 5. Biểu tượng: Windows lối tắt + mục Ứng dụng; macOS ứng dụng trong ~/Applications
+    await rep.step('Biểu tượng mở, gỡ', () => {
+      if (!ci) return { skip: 'chế độ an toàn: --no-shortcuts (không đụng Desktop, Start Menu, ~/Applications thật)' };
+      if (isWin) {
+        const r = powershell("[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; [Console]::Out.Write([Environment]::GetFolderPath('Desktop') + '|' + [Environment]::GetFolderPath('Programs'))");
+        lnkDirs = String(r.stdout).trim().split('|').filter(Boolean);
+        for (const d of lnkDirs) {
+          const f = path.join(d, LNK);
+          if (!fs.existsSync(f)) throw new Error(`không thấy ${f}`);
+          const [tgt, args, icon, show, wd] = install.readShortcut(f);
+          if (path.resolve(tgt).toLowerCase() !== path.join(target, 'runtime', 'node.exe').toLowerCase()) throw new Error(`lối tắt chạy ${tgt}, không phải runtime\\node.exe của bản cài`);
+          if (!args.toLowerCase().includes(path.join(target, 'tools', 'launch.mjs').toLowerCase())) throw new Error(`lối tắt không chạy tools\\launch.mjs: ${args}`);
+          if (!/nhip\.ico/i.test(icon) || show !== '7' || path.resolve(wd).toLowerCase() !== path.resolve(target).toLowerCase()) throw new Error(`lối tắt sai biểu tượng/kiểu cửa sổ/thư mục: ${icon} ${show} ${wd}`);
+        }
+        const e = install.readAppEntry();
+        if (!e || e.DisplayName !== 'Nhịp TOEIC' || path.resolve(e.InstallLocation).toLowerCase() !== path.resolve(target).toLowerCase() || !/Go-cai-dat-Nhip\.cmd"$/i.test(e.UninstallString)) throw new Error(`mục Ứng dụng sai: ${JSON.stringify(e)}`);
+        return `lối tắt Desktop + Start Menu → node.exe tools\\launch.mjs; Cài đặt → Ứng dụng → "${e.DisplayName}" ${e.DisplayVersion}`;
       }
-      return found.join(' · ');
+      if (isMac) {
+        for (const [i, a2] of install.MAC_APPS.entries()) {
+          const app = appPath(i);
+          if (!install.isOurMacApp(app)) throw new Error(`không thấy ${app}`);
+          const exe = path.join(app, 'Contents', 'MacOS', a2.exec);
+          if (!(fs.statSync(exe).mode & 0o111)) throw new Error(`${exe} không chạy được`);
+          if (!exists(app, 'Contents', 'Resources', 'nhip.icns')) throw new Error('thiếu biểu tượng nhip.icns');
+          if (!readText(path.join(app, 'Contents', 'Info.plist')).includes(target)) throw new Error('ứng dụng không trỏ vào thư mục cài');
+        }
+        return install.MAC_APPS.map((x) => x.name).join(' · ');
+      }
+      return { skip: 'Linux: không có biểu tượng' };
     });
 
     // 6. Bài học: chép bài mẫu của gói vào content/sessions/ rồi dựng data/content.js bằng công cụ của bản cài
@@ -299,18 +343,20 @@ Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.Com
       for (const d of fs.readdirSync(src, { withFileTypes: true })) {
         if (d.isDirectory()) fs.cpSync(path.join(src, d.name), path.join(target, 'content', 'sessions', d.name), { recursive: true });
       }
-      const r = spawnSync(nodeOf(), [path.join(target, 'tools', 'content.mjs'), 'build'], { cwd: target, encoding: 'utf8', timeout: 120000 });
+      const node = install.nodeFor(target) === 'node' ? process.execPath : install.nodeFor(target);
+      const r = spawnSync(node, [path.join(target, 'tools', 'content.mjs'), 'build'], { cwd: target, encoding: 'utf8', timeout: 120000 });
       if (r.status !== 0) throw new Error(`build lỗi: ${tail(r.stdout + r.stderr)}`);
       const n = contentSessions(path.join(target, 'data', 'content.js'));
       if (n < 5) throw new Error(`data/content.js chỉ có ${n} buổi`);
       return `${n} buổi mẫu (Part 1–7, chép chính tả, thi thử)`;
     }, { fatal: true });
 
-    // 7. Mở Nhịp: Windows CI bằng lối tắt Desktop (cmd → Nhip.cmd → runtime\node.exe tools\server.mjs --open)
-    await rep.step('Mở Nhịp', async () => {
-      const via = isWin && ci ? path.join(lnkDirs[0], LNK) : 'truc-tiep';
-      await startServer(via);
-      return via === 'truc-tiep' ? `node tools/server.mjs → ${base}` : `lối tắt Desktop → ${base}`;
+    // 7. Mở Nhịp bằng biểu tượng (máy chủ chạy ẩn, trình mở thoát ngay)
+    await rep.step('Mở bằng biểu tượng', async () => {
+      const t0 = Date.now();
+      await startNhip();
+      const how = ci && isWin ? 'lối tắt Desktop' : ci && isMac ? `open "${install.MAC_APPS[0].name}"` : 'node tools/launch.mjs';
+      return `${how} → ${base} sau ${((Date.now() - t0) / 1000).toFixed(1)} s (máy chủ ẩn, có --tu-tat)`;
     }, { fatal: true });
 
     // 8. Kiểm thử tính năng qua trình duyệt
@@ -318,17 +364,23 @@ Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.Com
     await rep.step('SQLite du-lieu/nhip.db', () => {
       const f = path.join(target, 'du-lieu', 'nhip.db');
       if (!fs.existsSync(f)) throw new Error('chưa có du-lieu/nhip.db');
-      // Chế độ WAL: dữ liệu mới nằm trong nhip.db-wal tới lần checkpoint
       const size = [f, `${f}-wal`].reduce((n, p) => n + (fs.existsSync(p) ? fs.statSync(p).size : 0), 0);
       if (size < 16384) throw new Error(`du-lieu/nhip.db quá nhỏ (${size} byte): dữ liệu học chưa được ghi?`);
       return `nhip.db + WAL ${Math.round(size / 1024)} KB`;
     });
 
-    // 9. Tắt, mở lại (Windows CI: bằng lối tắt Start Menu): dữ liệu còn
-    await rep.step('Tắt và mở lại', async () => {
-      await stopServer();
-      await startServer(isWin && ci ? path.join(lnkDirs[1] || lnkDirs[0], LNK) : 'truc-tiep');
-      return features('sau-khoi-dong-lai', ['--giai-doan', 'sau-khoi-dong-lai']);
+    // 9. Lệnh tắt, mở lại (dữ liệu còn), tự tắt khi đóng trình duyệt
+    await rep.step('Tắt, mở lại, tự tắt', async () => {
+      const st = await stopNhip();
+      if (st !== 'da-tat') throw new Error(`lệnh tắt không tắt được Nhịp (${st})`);
+      if (await isUp()) throw new Error('máy chủ vẫn chạy sau lệnh tắt');
+      await startNhip({ via: 'truc-tiep', idle: 10 });
+      const f = features('sau-khoi-dong-lai', ['--giai-doan', 'sau-khoi-dong-lai']);
+      const t0 = Date.now();
+      while (Date.now() - t0 < 60000 && await isUp()) await sleep(1000);
+      if (await isUp()) throw new Error('đóng trình duyệt 60 giây rồi mà máy chủ vẫn chạy (--tu-tat 10)');
+      if (exists(target, 'du-lieu', '.cong')) throw new Error('máy chủ tắt nhưng còn du-lieu/.cong');
+      return `lệnh tắt ✓; mở lại: ${f.split(' · ')[0]}; đóng trình duyệt thì tự tắt sau ${Math.round((Date.now() - t0) / 1000)} s`;
     });
 
     // 10. Nói & Viết
@@ -336,109 +388,136 @@ Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.Com
       if (!a['noi-viet']) return { skip: 'không có --noi-viet' };
       let r;
       if (isWin) {
-        const e2 = { ...env };
-        if (a['uv-tu-cai']) {
-          const key = Object.keys(e2).find((k) => k.toLowerCase() === 'path') || 'PATH';
-          e2[key] = String(e2[key]).split(';').filter((d) => d && !fs.existsSync(path.join(d, 'uv.exe'))).join(';');
-        }
-        r = runCmd(path.join(target, 'Cai-dat-Noi-Viet.cmd'), ['--yes'], { env: e2, cwd: target });
+        r = runCmd(path.join(target, 'Cai-dat-Noi-Viet.cmd'), ['--yes'], { env: a['uv-tu-cai'] ? withoutOnPath(env, 'uv.exe') : env, cwd: target });
+      } else if (isMac) {
+        r = spawnSync('/bin/bash', [path.join(target, 'Cai-dat-Noi-Viet.command')], { encoding: 'utf8', env: a['uv-tu-cai'] ? withoutOnPath(env, 'uv') : env, timeout: 20 * 60000 });
       } else {
-        // Chưa có Cai-dat-Noi-Viet cho macOS/Linux: làm đúng lệnh mà tệp .cmd chạy
         r = spawnSync('uv', ['sync', '--locked', '--no-dev'], { cwd: path.join(target, 'engine'), encoding: 'utf8', timeout: 20 * 60000 });
       }
       fs.writeFileSync(path.join(results, 'cai-noi-viet.txt'), `${r.stdout || ''}${r.stderr || ''}`);
       const pyx = path.join(target, 'engine', '.venv', isWin ? 'Scripts' : 'bin', isWin ? 'python.exe' : 'python');
       if (r.status !== 0 || !fs.existsSync(pyx)) throw new Error(`cài chưa xong (mã ${r.status}): ${tail(`${r.stdout}${r.stderr}`, 8)}`);
-      return isWin ? `Cai-dat-Noi-Viet.cmd --yes${a['uv-tu-cai'] ? ' (tự tải uv)' : ''}` : 'uv sync --locked --no-dev (macOS/Linux chưa có tệp cài)';
+      return `${isWin ? 'Cai-dat-Noi-Viet.cmd --yes' : isMac ? 'bash Cai-dat-Noi-Viet.command' : 'uv sync --locked --no-dev'}${a['uv-tu-cai'] ? ' (tự tải uv)' : ''}`;
     });
-    await rep.step('Nói & Viết (trình duyệt)', () => {
+    await rep.step('Nói & Viết (trình duyệt)', async () => {
       if (!a['noi-viet']) return { skip: 'không có --noi-viet' };
+      await startNhip();
       return features('noi-viet', ['--chi-noi-viet']);
     });
 
-    // 11. Cài đè khi Nhịp đang mở: trình cài phải dừng (runtime\node.exe đang bị khoá) và không chép gì
-    await rep.step('Cài đè khi đang mở', () => {
-      if (port !== 5180) return { skip: 'trình cài chỉ dò Nhịp ở cổng 5180 (chế độ an toàn dùng cổng khác)' };
-      const before = sha(path.join(target, 'index.html'));
+    // 11. Cập nhật khi Nhịp đang mở: trình cài tự tắt Nhịp (máy chủ ẩn, không cửa sổ để đóng), cập nhật, dữ liệu còn
+    await rep.step('Cập nhật khi đang mở', async () => {
+      if (!(await isUp())) await startNhip();
+      fs.writeFileSync(path.join(target, 'index.html'), '<!-- bản cũ -->');
       const r = runInstaller();
-      if (!/đang mở/.test(r.out)) throw new Error(`trình cài không dừng khi Nhịp đang mở: ${tail(r.out)}`);
-      if (sha(path.join(target, 'index.html')) !== before) throw new Error('trình cài vẫn chép đè');
-      return 'trình cài báo "Nhịp đang mở" và dừng';
+      fs.writeFileSync(path.join(results, 'cap-nhat-khi-mo.txt'), r.out);
+      if (r.code !== 0 || !/Đã tắt Nhịp đang mở/.test(r.out) || !/Cập nhật/.test(r.out)) throw new Error(`trình cài không tự tắt rồi cập nhật (mã ${r.code}): ${tail(r.out)}`);
+      if (fs.readFileSync(path.join(target, 'index.html'), 'utf8').includes('bản cũ')) throw new Error('index.html không được thay bản mới');
+      if (await isUp()) throw new Error('Nhịp vẫn chạy bản cũ sau khi cập nhật');
+      await startNhip();
+      const f = features('sau-cap-nhat-khi-mo', ['--giai-doan', 'sau-khoi-dong-lai']);
+      return `tự tắt Nhịp, cập nhật, mở lại: ${f.split(' · ')[0]}`;
     });
 
-    // 12. Cập nhật: cài lại khi đã tắt; dữ liệu học, bài học, bộ máy Nói & Viết giữ nguyên
+    // 12. Cập nhật khi đã tắt: dữ liệu học (từng byte), bài học, bộ máy Nói & Viết giữ nguyên
     await rep.step('Cập nhật (giữ dữ liệu)', async () => {
-      await stopServer();
+      await stopNhip();
       const db = path.join(target, 'du-lieu', 'nhip.db');
       const dbHash = sha(db);
       const sessions = fs.readdirSync(path.join(target, 'content', 'sessions')).length;
-      fs.writeFileSync(path.join(target, 'index.html'), '<!-- bản cũ -->');
       const r = runInstaller();
       fs.writeFileSync(path.join(results, 'cap-nhat.txt'), r.out);
       if (!/Cập nhật/.test(r.out) || !/giữ nguyên/.test(r.out)) throw new Error(`trình cài không báo cập nhật, giữ dữ liệu: ${tail(r.out)}`);
-      if (fs.readFileSync(path.join(target, 'index.html'), 'utf8').includes('bản cũ')) throw new Error('index.html không được thay bản mới');
       if (sha(db) !== dbHash) throw new Error('du-lieu/nhip.db bị thay đổi');
       if (fs.readdirSync(path.join(target, 'content', 'sessions')).length !== sessions) throw new Error('content/sessions/ bị thay đổi');
       const n = contentSessions(path.join(target, 'data', 'content.js'));
       if (n < 5) throw new Error(`data/content.js sau cập nhật chỉ có ${n} buổi`);
       if (a['noi-viet'] && !exists(target, 'engine', '.venv')) throw new Error('mất engine/.venv sau cập nhật');
-      await startServer(isWin && ci ? path.join(lnkDirs[0], LNK) : 'truc-tiep');
-      const f = features('sau-cap-nhat', ['--giai-doan', 'sau-khoi-dong-lai']);
-      await stopServer();
-      return `nhip.db giữ nguyên, ${n} buổi, ${a['noi-viet'] ? 'giữ bộ máy Nói & Viết, ' : ''}${f.split(' · ')[0]}`;
+      return `nhip.db giữ nguyên từng byte, ${n} buổi${a['noi-viet'] ? ', giữ bộ máy Nói & Viết' : ''}`;
     });
 
-    // 13. Gỡ (giữ dữ liệu học)
-    await rep.step('Gỡ cài đặt (giữ dữ liệu)', async () => {
-      if (server) await stopServer();
-      let r;
-      if (isWin) r = runCmd(path.join(target, 'Go-cai-dat-Nhip.cmd'), ['--yes'], { input: '\r\n', env, cwd: os.tmpdir() });
-      else r = spawnSync(process.execPath, [path.join(target, 'tools', 'install.mjs'), '--target', target, '--uninstall'], { encoding: 'utf8', env, cwd: os.tmpdir() });
-      const out = `${r.stdout || ''}${r.stderr || ''}`;
-      fs.writeFileSync(path.join(results, 'go-cai-dat.txt'), out);
-      if (!/Đã gỡ Nhịp/.test(out)) throw new Error(`không thấy "Đã gỡ Nhịp" (mã ${r.status}): ${tail(out, 8)}`);
-      await sleep(isWin ? 2500 : 200);
+    // 13. Gỡ, giữ dữ liệu học, khi Nhịp đang mở (trình gỡ tự tắt)
+    await rep.step('Gỡ, giữ dữ liệu học', async () => {
+      await startNhip();
+      const r = runUninstaller(true);
+      fs.writeFileSync(path.join(results, 'go-cai-dat.txt'), r.out);
+      if (!/Đã gỡ Nhịp/.test(r.out)) throw new Error(`${r.how}: không thấy "Đã gỡ Nhịp" (mã ${r.code}): ${tail(r.out, 8)}`);
+      await sleep(isWin ? 2500 : 300);
       const left = listRel(target);
-      const appLeft = left.filter((f) => !install.USER_DATA.some((d) => f === d || f.startsWith(`${d}/`)));
+      const kept = (f) => f === install.MARKER || install.USER_DATA.some((d) => f === d || f.startsWith(`${d}/`));
       const problems = [];
+      if (await isUp()) problems.push('Nhịp vẫn chạy');
+      const appLeft = left.filter((f) => !kept(f));
       if (appLeft.length) problems.push(`còn ${appLeft.length} tệp ứng dụng: ${appLeft.slice(0, 6).join(', ')}`);
       if (!exists(target, 'du-lieu', 'nhip.db')) problems.push('mất du-lieu/nhip.db');
       if (!exists(target, 'du-lieu', 'noi-viet', 'toeic.sqlite3')) problems.push('mất du-lieu/noi-viet');
-      if (!fs.readdirSync(path.join(target, 'content', 'sessions')).length) problems.push('mất content/sessions/');
+      if (!fs.existsSync(path.join(target, 'content', 'sessions')) || !fs.readdirSync(path.join(target, 'content', 'sessions')).length) problems.push('mất content/sessions/');
       for (const d of lnkDirs) if (fs.existsSync(path.join(d, LNK))) problems.push(`còn lối tắt ${path.join(d, LNK)}`);
-      if (isWin) for (const f of ['nhip-go-cai-dat.mjs', 'Go-cai-dat-Nhip-tam.cmd', 'nhip-go-cai-dat-node.exe']) if (fs.existsSync(path.join(os.tmpdir(), f))) problems.push(`còn %TEMP%\\${f}`);
+      if (isWin && ci && install.readAppEntry()) problems.push('còn mục trong Cài đặt → Ứng dụng');
+      if (isMac && ci) for (const i of [0, 1]) if (fs.existsSync(appPath(i))) problems.push(`còn ${appPath(i)}`);
+      if (isWin) for (const f of ['nhip-go-cai-dat', 'Go-cai-dat-Nhip-tam.cmd', 'nhip-go-cai-dat-node.exe']) if (fs.existsSync(path.join(os.tmpdir(), f))) problems.push(`còn %TEMP%\\${f}`);
       if (problems.length) throw new Error(problems.join('; '));
-      return `${isWin ? 'Go-cai-dat-Nhip.cmd --yes' : 'install.mjs --uninstall'}: còn lại ${left.length} tệp, đều là dữ liệu học`;
+      return `${r.how}, chọn "giữ dữ liệu học": tự tắt Nhịp; còn lại ${left.length} tệp, đều là dữ liệu học (+ dấu nhận bản cài)`;
     });
 
     // 14. Cài lại trên dữ liệu cũ: thấy lại dữ liệu học
     await rep.step('Cài lại (thấy dữ liệu cũ)', async () => {
       const r = runInstaller();
-      if (!/Xong\./.test(r.out)) throw new Error(`cài lại lỗi: ${tail(r.out)}`);
-      await startServer('truc-tiep');
+      if (r.code !== 0 || !/Xong\./.test(r.out)) throw new Error(`cài lại lỗi: ${tail(r.out)}`);
+      await startNhip();
       const f = features('sau-cai-lai', ['--giai-doan', 'sau-khoi-dong-lai']);
-      await stopServer();
+      await stopNhip();
       return f.split(' · ')[0];
     });
 
-    // 15. Gỡ sạch kể cả dữ liệu học (--xoa-du-lieu), chạy install.mjs từ ngoài thư mục cài
-    await rep.step('Gỡ sạch (--xoa-du-lieu)', () => {
-      const copy = path.join(work, 'install-go.mjs');
-      fs.copyFileSync(path.join(target, 'tools', 'install.mjs'), copy);
-      const r = spawnSync(process.execPath, [copy, '--target', target, '--uninstall', '--xoa-du-lieu'], { encoding: 'utf8', env, cwd: os.tmpdir() });
-      const out = `${r.stdout || ''}${r.stderr || ''}`;
-      if (!/kể cả dữ liệu học/.test(out)) throw new Error(`gỡ sạch lỗi: ${tail(out)}`);
+    // 15. Gỡ sạch: dữ liệu học vào Thùng rác (khôi phục được), không còn gì của Nhịp
+    await rep.step('Gỡ sạch (Thùng rác)', async () => {
+      const r = runUninstaller(false);
+      fs.writeFileSync(path.join(results, 'go-sach.txt'), r.out);
+      if (!/Đã gỡ Nhịp/.test(r.out)) throw new Error(`${r.how}: gỡ sạch lỗi (mã ${r.code}): ${tail(r.out, 8)}`);
+      await sleep(isWin ? 2000 : 300);
       const problems = [];
       if (fs.existsSync(target)) problems.push(`thư mục cài vẫn còn: ${listRel(target).slice(0, 6).join(', ') || '(rỗng)'}`);
       for (const d of lnkDirs) if (fs.existsSync(path.join(d, LNK))) problems.push(`còn lối tắt ${path.join(d, LNK)}`);
+      if (isWin && ci && install.readAppEntry()) problems.push('còn mục trong Cài đặt → Ứng dụng');
+      if (isMac && ci) for (const i of [0, 1]) if (fs.existsSync(appPath(i))) problems.push(`còn ${appPath(i)}`);
       if (!exists(legacy, 'toeic.sqlite3')) problems.push('dữ liệu TOEIC Grader gốc bị xoá');
+      const trashed = (r.out.match(/mục "([^"]+)"/) || [])[1] || '';
+      let inBin = '';
+      if (trashed && isWin) {
+        const q = powershell("[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; (New-Object -ComObject Shell.Application).Namespace(10).Items() | ForEach-Object { $_.Name }");
+        inBin = String(q.stdout).split(/\r?\n/).some((n) => n.trim() === trashed) ? 'có trong Recycle Bin' : 'KHÔNG thấy trong Recycle Bin';
+        if (!/^có/.test(inBin)) problems.push(`dữ liệu học không có trong Thùng rác: "${trashed}"`);
+      } else if (trashed && isMac) {
+        try { inBin = fs.readdirSync(path.join(os.homedir(), '.Trash')).includes(trashed) ? 'có trong Thùng rác' : 'KHÔNG thấy trong Thùng rác'; } catch { inBin = 'không đọc được ~/.Trash (quyền macOS)'; }
+        if (/^KHÔNG/.test(inBin)) problems.push(`dữ liệu học không có trong Thùng rác: "${trashed}"`);
+      }
+      if ((isWin || isMac) && !trashed) problems.push('trình gỡ không báo đã chuyển dữ liệu học vào Thùng rác');
       if (problems.length) throw new Error(problems.join('; '));
-      return 'không còn thư mục cài, không còn lối tắt; dữ liệu Grader gốc vẫn còn';
+      return `${r.how}, chọn "gỡ sạch": không còn thư mục cài${trashed ? `; dữ liệu học → "${trashed}" (${inBin})` : ' (Linux: xoá vĩnh viễn trong thư mục thử)'}; dữ liệu Grader gốc vẫn còn`;
+    });
+
+    // 16. Windows: gói không kèm Node.js → trình cài tự tải Node.js 24 LTS (nodejs.org, kiểm SHA-256)
+    await rep.step('Tự tải Node.js (gói không kèm)', () => {
+      if (!isWin) return { skip: isMac ? 'macOS: đã kiểm ở bước Cài đặt (gói macOS không kèm Node.js)' : 'chỉ Windows, macOS' };
+      if (!ci) return { skip: 'chế độ an toàn: không gọi mạng' };
+      const p = buildPackage({ root: ROOT, out: path.join(work, 'dist-khong-node'), withRuntime: false, log: () => {} });
+      unzip(p.zip, path.join(work, 'giai-nen-khong-node'));
+      const g = path.join(work, 'giai-nen-khong-node', 'Nhip');
+      const t2 = path.join(work, 'NhipKhongNode');
+      const r = runCmd(path.join(g, 'Cai-dat-Nhip.cmd'), ['--target', t2, '--no-shortcuts', '--no-open'], { env: withoutOnPath(env, 'node.exe'), cwd: g, input: '' });
+      const out = `${r.stdout || ''}${r.stderr || ''}`;
+      fs.writeFileSync(path.join(results, 'tai-node.txt'), out);
+      const dl = (out.match(/Da tai (node-v[\d.]+-win-\w+\.zip) \(ma SHA-256 khop\)/) || [])[1];
+      if (r.status !== 0 || !dl || !exists(t2, 'runtime', 'node.exe') || !/Xong\./.test(out)) throw new Error(`không tự tải được Node.js (mã ${r.status}): ${tail(out, 8)}`);
+      const u = spawnSync(path.join(t2, 'runtime', 'node.exe'), [path.join(g, 'tools', 'install.mjs'), '--target', t2, '--uninstall', '--yes', '--xoa-du-lieu'], { encoding: 'utf8', cwd: os.tmpdir() });
+      if (fs.existsSync(t2)) throw new Error(`gỡ bản thử không sạch: ${tail(u.stdout + u.stderr)}`);
+      return `tải ${dl} (SHA-256 khớp), cài, gỡ sạch`;
     });
   } catch (e) {
     console.log(`■ ${e.message}`);
   } finally {
-    try { if (server) await stopServer(); } catch { /* bỏ qua */ }
+    try { if (fs.existsSync(target)) await install.stopRunning(target); } catch { /* bỏ qua */ }
     if (!ci) fs.rmSync(legacy, { recursive: true, force: true });
   }
 

@@ -140,6 +140,25 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
   const ready = () => state === 'ready' && !!child;
 
   /**
+   * Bộ máy đang phân tích hay chấm bài (GET /api/health → busy). Máy chủ chạy với --tu-tat hỏi trước khi tự tắt, để đóng
+   * trình duyệt không cắt ngang lượt chấm. Bộ máy chưa sẵn sàng, không trả lời hay trả lời lạ: coi như rảnh.
+   */
+  function busy({ timeoutMs = 3000 } = {}) {
+    if (!ready()) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const r = http.get({ host: '127.0.0.1', port, path: '/api/health', headers: { host: `127.0.0.1:${port}`, [KEY_HEADER]: key }, timeout: timeoutMs }, (res) => {
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', (c) => { body += c; if (body.length > 65536) res.destroy(); });
+        res.on('end', () => { try { resolve(JSON.parse(body).busy === true); } catch { resolve(false); } });
+        res.on('error', () => resolve(false));
+      });
+      r.on('timeout', () => { r.destroy(); resolve(false); });
+      r.on('error', () => resolve(false));
+    });
+  }
+
+  /**
    * Chuyển một yêu cầu đã qua kiểm tra của Nhịp tới bộ máy. target: đường sau /api/sw (vd "/health?x=1").
    * Gọi khi ready(). Thân yêu cầu và trả lời đi theo luồng (bản ghi âm, video); client ngắt thì huỷ yêu cầu tới bộ máy.
    */
@@ -168,5 +187,5 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
     });
   }
 
-  return { start, stop, status, ready, proxy, probe };
+  return { start, stop, status, ready, proxy, probe, busy };
 }

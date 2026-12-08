@@ -1,6 +1,6 @@
 /**
- * Đóng gói Nhịp cho người dùng Windows: `npm run package` → dist/Nhip-<phiên bản>-windows-<x64|arm64>.zip (+ .sha256).
- *   node tools/package.mjs [--no-runtime] [--out <thư mục>]
+ * Đóng gói Nhịp: `npm run package` → dist/Nhip-<phiên bản>-windows-<x64|arm64>.zip (+ .sha256); `--mac` → dist/Nhip-<phiên bản>-macos.zip.
+ *   node tools/package.mjs [--mac] [--no-runtime] [--out <thư mục>]
  *
  * Gói gồm ứng dụng, công cụ, hướng dẫn cho trợ lý AI, và runtime\node.exe (Node.js, giấy phép MIT, chép từ Node đang chạy
  * lệnh này) để máy người dùng không cần cài gì. Người dùng giải nén rồi nhấp đúp "Cai-dat-Nhip.cmd" (hoặc "Nhip.cmd" để
@@ -71,82 +71,126 @@ function emptyContent(version) {
 }
 
 const CRLF = (s) => s.replace(/\r?\n/g, '\r\n');
+// Cai-dat-Nhip.cmd: chỉ ASCII, CRLF (cmd.exe đọc theo bảng mã OEM). Cài xong thì cửa sổ tự đóng và Nhịp tự mở (không còn
+// "bấm phím bất kỳ"); lỗi thì dừng lại để người học đọc. Không có runtime\node.exe (gói --no-runtime, bản git clone) và máy
+// không có Node.js đủ mới (>= 22.13, có node:sqlite): tự tải Node.js 24 LTS từ nodejs.org (tools\tai-node.ps1, kiểm SHA-256).
+// Dùng nhãn và goto thay cho khối ( ) lồng nhau: dòng `node -e "…"` có ngoặc trong chuỗi, để ngoài khối cho chắc.
 export const INSTALL_CMD = CRLF(`@echo off
-rem Cai Nhip vao may (cho rieng nguoi dung nay, khong can quyen quan tri). Nhap dup de chay.
+rem Cai Nhip vao may cho rieng nguoi dung nay, khong can quyen quan tri. Nhap dup de chay.
+rem Xong thi cua so tu dong va Nhip tu mo. Loi thi cua so dung lai de ban doc.
 chcp 65001 >nul
 cd /d "%~dp0"
-if not exist "runtime\\node.exe" (
-  where node >nul 2>nul
-  if errorlevel 1 (
-    echo Goi nay khong kem Node.js. Cai Node.js 24 LTS tu https://nodejs.org roi chay lai.
-    pause
-    exit /b 1
-  )
-  node tools\\install.mjs %*
-) else (
-  "runtime\\node.exe" tools\\install.mjs %*
-)
-echo.
+if not exist "tools\\install.mjs" goto chua_giai_nen
+set "NODE="
+if exist "runtime\\node.exe" set "NODE=runtime\\node.exe"
+if defined NODE goto co_node
+node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)" >nul 2>nul
+if not errorlevel 1 set "NODE=node"
+if defined NODE goto co_node
+echo Chua co Node.js: dang tai Node.js 24 LTS tu nodejs.org, kiem ma SHA-256...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\\tai-node.ps1"
+if exist "runtime\\node.exe" set "NODE=runtime\\node.exe"
+if defined NODE goto co_node
+echo Khong tai duoc Node.js. Kiem tra ket noi mang roi chay lai, hoac cai Node.js 24 LTS tu https://nodejs.org
 pause
+exit /b 1
+:co_node
+"%NODE%" tools\\install.mjs %*
+if errorlevel 1 goto loi
+exit /b 0
+:loi
+echo.
+echo Cai dat chua xong: xem thong bao o tren.
+pause
+exit /b 1
+:chua_giai_nen
+echo Khong thay tools\\install.mjs. Hay giai nen ca tep zip: chuot phai vao tep zip, chon Extract All, roi nhap dup Cai-dat-Nhip.cmd trong thu muc vua giai nen.
+pause
+exit /b 1
 `);
 // Go-cai-dat-Nhip.cmd nằm trong thư mục cài mà bước gỡ lại xoá cả thư mục đó, kể cả chính tệp này. cmd.exe đọc tệp .cmd từng
 // dòng một lúc đang chạy, nên tệp bị xoá giữa chừng báo "The batch file cannot be found" và bỏ các dòng còn lại (pause): cửa sổ
 // tắt trước khi người học kịp đọc kết quả. Cách chuẩn: chạy hai giai đoạn. Tệp gốc chép chính nó sang thư mục tạm rồi chạy bản
-// sao (không dùng call nên tệp gốc dừng hẳn); bản sao gỡ, hiện kết quả, pause, rồi tự xoá. Chỉ ASCII (không dấu tiếng Việt trong
-// .cmd), CRLF; trong dòng rem không dùng % & | < > ^ ( ) vì cmd vẫn đọc chúng (tools/tests/package.test.mjs kiểm). Tham số --yes
-// bỏ qua câu hỏi xác nhận (chạy tự động); nhấp đúp không tham số thì vẫn hỏi. Không chạy được trên Linux: test cấu trúc chạy ở
-// mọi nơi, còn test chạy tệp thật (cmd.exe, --yes) chỉ chạy trên Windows, như GitHub Actions (.github/workflows/dong-goi-windows.yml).
+// sao (không dùng call nên tệp gốc dừng hẳn); bản sao gỡ, dọn tệp tạm, rồi tự xoá. Câu hỏi giữ hay gỡ sạch dữ liệu học là hộp
+// thoại của install.mjs (--hoi, tools/lib/dialog.mjs, có nút Huỷ), nên tệp này chép kèm lib\dialog.mjs. Kết quả hiện trong
+// hộp thoại; chỉ khi lỗi cửa sổ mới dừng ở pause. Mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng chạy chính tệp này (UninstallString;
+// QuietUninstallString thêm --yes). Chỉ ASCII (không dấu tiếng Việt trong .cmd), CRLF; trong dòng rem không dùng % & | < > ^ ( )
+// vì cmd vẫn đọc chúng (tools/tests/package.test.mjs kiểm). Tham số --yes: gỡ, giữ dữ liệu học, không hỏi (chạy tự động). Không
+// chạy được trên Linux: test cấu trúc chạy ở mọi nơi, còn test chạy tệp thật (cmd.exe, --yes) chỉ chạy trên Windows.
 export const UNINSTALL_CMD = CRLF(`@echo off
-rem Go Nhip khoi may. Du lieu hoc, thu muc du-lieu, duoc giu lai.
+rem Go Nhip khoi may. Hop thoai hoi: go va giu du lieu hoc, go sach voi du lieu hoc vao Thung rac, hoac huy.
 rem
 rem Tep nay nam trong thu muc cai dat ma buoc go lai xoa ca thu muc do, ke ca chinh tep nay. cmd.exe doc tep .cmd tung dong
 rem mot luc dang chay, nen tep bi xoa giua chung se bao The batch file cannot be found va bo qua cac dong con lai, ke ca
 rem pause: cua so tat truoc khi nguoi hoc kip doc ket qua. Vi vay tep chay hai giai doan.
-rem   Giai doan 1, nhap dup, khong co tham so: hoi xac nhan, chep node.exe, tools\\install.mjs va chinh tep nay sang thu muc
-rem     tam TEMP, roi chay ban sao kem thu muc cai dat. Khong dung call, nen tep goc dung han o do. Tham so --yes bo qua
-rem     cau hoi xac nhan, dung khi chay tu dong, vi du kiem tra tren GitHub Actions.
-rem   Giai doan 2, ban sao trong TEMP, tham so 1 la --ban-sao, 2 la thu muc cai dat, 3 la node: go, hien ket qua, cho bam
-rem     phim, roi tu xoa. Ban sao khong nam trong thu muc cai dat nen thu muc do xoa duoc.
+rem   Giai doan 1, tu thu muc cai dat: chep node.exe, tools\\install.mjs, tools\\lib\\dialog.mjs va chinh tep nay sang thu muc
+rem     tam TEMP, roi chay ban sao kem thu muc cai dat. Khong dung call, nen tep goc dung han o do. Tham so --yes: go, giu
+rem     du lieu hoc, khong hoi, dung khi chay tu dong, vi du kiem tra tren GitHub Actions.
+rem   Giai doan 2, ban sao trong TEMP, tham so 1 la --ban-sao, 2 la thu muc cai dat, 3 la node, 4 la --hoi hoac --yes: go,
+rem     don tep tam, loi thi cho bam phim, roi tu xoa. Ban sao khong nam trong thu muc cai dat nen thu muc do xoa duoc.
 chcp 65001 >nul
 if /i "%~1"=="--ban-sao" goto ban_sao
 
 rem ---------- Giai doan 1: chay tu thu muc cai dat ----------
-echo Go Nhip? Du lieu hoc trong thu muc du-lieu duoc giu lai.
-rem Chi hoi khi nhap dup, khong co tham so --yes. Tra loi N thi thoat, chua chep gi
-if /i not "%~1"=="--yes" (
-  choice /c YN /m "Tiep tuc"
-  if errorlevel 2 exit /b 0
-)
-rem node.exe dang chay thi khong tu xoa duoc, install.mjs cung bi xoa luc go: chay ban sao cua ca hai trong thu muc tam
+rem Hop thoai do install.mjs hien o giai doan 2 va co nut Huy: huy thi chua go gi
+set "MODE=--hoi"
+if /i "%~1"=="--yes" set "MODE=--yes"
+rem node.exe dang chay thi khong tu xoa duoc, install.mjs cung bi xoa luc go: chay ban sao cua chung trong thu muc tam
 set "NODE=node"
 if exist "%~dp0runtime\\node.exe" (
   copy /y "%~dp0runtime\\node.exe" "%TEMP%\\nhip-go-cai-dat-node.exe" >nul
   set "NODE=%TEMP%\\nhip-go-cai-dat-node.exe"
 )
-copy /y "%~dp0tools\\install.mjs" "%TEMP%\\nhip-go-cai-dat.mjs" >nul
-rem Chep chinh tep nay sang thu muc tam roi chay ban sao, truyen thu muc cai dat va node
+if not exist "%TEMP%\\nhip-go-cai-dat\\lib" mkdir "%TEMP%\\nhip-go-cai-dat\\lib"
+copy /y "%~dp0tools\\install.mjs" "%TEMP%\\nhip-go-cai-dat\\install.mjs" >nul
+copy /y "%~dp0tools\\lib\\dialog.mjs" "%TEMP%\\nhip-go-cai-dat\\lib\\dialog.mjs" >nul
+rem Chep chinh tep nay sang thu muc tam roi chay ban sao, truyen thu muc cai dat, node va cach hoi
 copy /y "%~f0" "%TEMP%\\Go-cai-dat-Nhip-tam.cmd" >nul
 if errorlevel 1 (
   echo Khong chep duoc sang thu muc tam. Chua go gi ca.
   pause
   exit /b 1
 )
-"%TEMP%\\Go-cai-dat-Nhip-tam.cmd" --ban-sao "%~dp0." "%NODE%"
+"%TEMP%\\Go-cai-dat-Nhip-tam.cmd" --ban-sao "%~dp0." "%NODE%" %MODE%
 exit /b
 
 rem ---------- Giai doan 2: ban sao trong thu muc tam ----------
 :ban_sao
 rem Roi khoi thu muc cai dat: thu muc dang la thu muc hien tai cua mot tien trinh thi khong xoa duoc
 cd /d "%TEMP%"
-"%~3" "%TEMP%\\nhip-go-cai-dat.mjs" --target "%~2" --uninstall
-if errorlevel 1 echo Go chua xong: xem thong bao o tren, dong cac cua so Nhip roi chay lai.
-del "%TEMP%\\nhip-go-cai-dat.mjs" >nul 2>nul
+"%~3" "%TEMP%\\nhip-go-cai-dat\\install.mjs" --target "%~2" --uninstall %4
+set "RC=%ERRORLEVEL%"
+rmdir /s /q "%TEMP%\\nhip-go-cai-dat" >nul 2>nul
 if /i not "%~3"=="node" del "%~3" >nul 2>nul
-echo.
-pause
+if not "%RC%"=="0" echo Go chua xong: xem thong bao o tren.
+if not "%RC%"=="0" pause
 rem Tu xoa ban sao nay. Dong sau bo ngu canh tep .cmd truoc nen del khong gay loi The batch file cannot be found
 (goto) 2>nul & del "%~f0"
 `);
+
+// macOS: tệp .command (bash) mở được bằng nhấp đúp hoặc `bash <tệp>` trong Terminal (cách này không vướng Gatekeeper, quyền
+// thực thi). Phần việc nằm trong tools/mac/*.sh của kho (có test); gói chỉ thêm tệp gọi chúng, quyền 0755 trong zip.
+export const MAC_INSTALL = `#!/bin/bash
+# Cài Nhịp trên macOS. Cách nhanh nhất: mở Terminal, gõ "bash " (có dấu cách), kéo tệp này vào cửa sổ Terminal, nhấn Enter.
+# Tự tải Node.js (nodejs.org, kiểm mã SHA-256), cài vào ~/Nhip, tạo ứng dụng "Nhịp TOEIC" trong Launchpad, mở Nhịp.
+exec /bin/bash "$(cd "$(dirname "$0")" && pwd)/tools/mac/cai-dat.sh" "$@"
+`;
+export const MAC_NOI_VIET = `#!/bin/bash
+# Cài bộ máy Nói & Viết trên macOS (uv + Python 3.12): mở Terminal, gõ "bash " rồi kéo tệp này vào, nhấn Enter.
+exec /bin/bash "$(cd "$(dirname "$0")" && pwd)/tools/mac/cai-noi-viet.sh" "$@"
+`;
+export const MAC_UNINSTALL = `#!/bin/bash
+# Gỡ Nhịp khỏi máy (macOS), như ứng dụng "Gỡ cài đặt Nhịp TOEIC": hộp thoại hỏi giữ dữ liệu học, gỡ sạch (dữ liệu học vào
+# Thùng rác) hay huỷ.
+D="$(cd "$(dirname "$0")" && pwd)"
+N="$D/runtime/node"
+[ -x "$N" ] || N="$(command -v node)"
+exec "$N" "$D/tools/install.mjs" --target "$D" --uninstall --hoi "$@"
+`;
+/** Tệp chỉ dành cho Windows, không vào gói macOS. */
+const WINDOWS_ONLY = ['Nhip.cmd', 'Cai-dat-Noi-Viet.cmd', 'tools/tai-node.ps1'];
+/** Tệp chỉ dành cho macOS, không vào gói Windows. */
+const MAC_ONLY = /^tools\/mac\//;
 
 /** Ngày của commit hiện tại (không có git thì bỏ trống): gói không mang giờ đóng gói, để đóng lại ra đúng tệp cũ. */
 function sourceDate(root) {
@@ -154,44 +198,74 @@ function sourceDate(root) {
   return r.status === 0 ? r.stdout.trim() : '';
 }
 
-function versionText({ version, arch, withRuntime, files, date }) {
-  return `Nhịp, sổ học TOEIC ${version} (Windows ${arch})${date ? `
+function versionText({ version, arch, withRuntime, files, date, os }) {
+  if (os === 'macos') {
+    return `Nhịp, sổ học TOEIC ${version} (macOS)${date ? `
 Mã nguồn ngày ${date}` : ''}
-${withRuntime ? `Kèm Node.js ${process.version} (runtime\\node.exe, giấy phép trong runtime\\LICENSE).` : 'Không kèm Node.js: cần cài Node.js 24 LTS.'}
+Không kèm Node.js: trình cài tự tải Node.js 24 LTS từ nodejs.org (kiểm mã SHA-256).
 Số tệp: ${files}
 
-Cài: nhấp đúp "Cai-dat-Nhip.cmd" (cài vào %LOCALAPPDATA%\\Programs\\Nhip, tạo lối tắt "Nhịp TOEIC").
+Cài: mở Terminal, gõ "bash " (có dấu cách), kéo tệp Cai-dat-Nhip.command vào cửa sổ Terminal, nhấn Enter.
+  (Hoặc nhấp đúp Cai-dat-Nhip.command; macOS có thể đòi cho phép trong Cài đặt hệ thống → Quyền riêng tư & Bảo mật.)
+  Cài vào ~/Nhip, tạo ứng dụng "Nhịp TOEIC" (mở) và "Gỡ cài đặt Nhịp TOEIC" (gỡ) trong ~/Applications, có trong Launchpad.
+Mở: bấm "Nhịp TOEIC". Đóng mọi trang Nhịp thì Nhịp tự tắt sau ít phút.
+Cập nhật: giải nén bản mới, cài lại như trên; dữ liệu học và bài học được giữ nguyên.
+Nói & Viết (tuỳ chọn): trong Terminal chạy: bash ~/Nhip/Cai-dat-Noi-Viet.command
+Gỡ: bấm "Gỡ cài đặt Nhịp TOEIC", chọn giữ dữ liệu học hay gỡ sạch (dữ liệu học vào Thùng rác).
+Hướng dẫn đầy đủ: huong-dan.html
+`;
+  }
+  return `Nhịp, sổ học TOEIC ${version} (Windows ${arch})${date ? `
+Mã nguồn ngày ${date}` : ''}
+${withRuntime ? `Kèm Node.js ${process.version} (runtime\\node.exe, giấy phép trong runtime\\LICENSE).` : 'Không kèm Node.js: trình cài tự tải Node.js 24 LTS từ nodejs.org khi máy chưa có.'}
+Số tệp: ${files}
+
+Cài: nhấp đúp "Cai-dat-Nhip.cmd" (cài vào %LOCALAPPDATA%\\Programs\\Nhip, tạo lối tắt "Nhịp TOEIC"). Xong thì Nhịp tự mở.
+Mở: bấm lối tắt "Nhịp TOEIC" trên Desktop hoặc Start Menu. Đóng mọi trang Nhịp thì Nhịp tự tắt sau ít phút.
 Chạy ngay không cài: nhấp đúp "Nhip.cmd".
 Cập nhật: giải nén bản mới, chạy "Cai-dat-Nhip.cmd"; dữ liệu học và bài học được giữ nguyên.
 Nói & Viết (tuỳ chọn): nhấp đúp "Cai-dat-Noi-Viet.cmd" (tự cài uv & Python 3.12), rồi bấm "Kiểm tra lại" trong mục Nói & Viết.
+Gỡ: Cài đặt → Ứng dụng → Nhịp TOEIC → Gỡ cài đặt; chọn giữ dữ liệu học hay gỡ sạch (dữ liệu học vào Thùng rác).
 Windows có thể hỏi "Windows protected your PC" vì gói không có chữ ký số: bấm "More info" → "Run anyway".
 Hướng dẫn đầy đủ: huong-dan.html
 `;
 }
 
-export function buildPackage({ root = ROOT, out = path.join(root, 'dist'), withRuntime = true, nodeExe = process.execPath, log = console.log } = {}) {
+/**
+ * Đóng gói. os: 'windows' (mặc định; kèm runtime\node.exe trừ khi withRuntime: false) hoặc 'macos' (không kèm Node.js: trình
+ * cài tự tải; tệp .command và tools/mac/*.sh mang quyền thực thi trong zip).
+ */
+export function buildPackage({ root = ROOT, out = path.join(root, 'dist'), withRuntime = true, nodeExe = process.execPath, log = console.log, os = 'windows' } = {}) {
+  const mac = os === 'macos';
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const version = pkg.version || '0.0.0';
   const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
-  const names = collect(root);
-  const entries = names.map((n) => ({ name: `Nhip/${n}`, file: path.join(root, ...n.split('/')) }));
+  const names = collect(root).filter((n) => (mac ? !WINDOWS_ONLY.includes(n) : !MAC_ONLY.test(n)));
+  const entries = names.map((n) => ({ name: `Nhip/${n}`, file: path.join(root, ...n.split('/')), ...(MAC_ONLY.test(n) && /\.sh$/.test(n) ? { mode: 0o755 } : {}) }));
   entries.push({ name: 'Nhip/data/content.js', data: emptyContent(version) });
-  entries.push({ name: 'Nhip/Cai-dat-Nhip.cmd', data: INSTALL_CMD });
-  entries.push({ name: 'Nhip/Go-cai-dat-Nhip.cmd', data: UNINSTALL_CMD });
-  if (withRuntime) {
+  if (mac) {
+    entries.push({ name: 'Nhip/Cai-dat-Nhip.command', data: MAC_INSTALL, mode: 0o755 });
+    entries.push({ name: 'Nhip/Cai-dat-Noi-Viet.command', data: MAC_NOI_VIET, mode: 0o755 });
+    entries.push({ name: 'Nhip/Go-cai-dat-Nhip.command', data: MAC_UNINSTALL, mode: 0o755 });
+  } else {
+    entries.push({ name: 'Nhip/Cai-dat-Nhip.cmd', data: INSTALL_CMD });
+    entries.push({ name: 'Nhip/Go-cai-dat-Nhip.cmd', data: UNINSTALL_CMD });
+  }
+  const runtime = !mac && withRuntime;
+  if (runtime) {
     if (!fs.existsSync(nodeExe)) throw new Error(`không thấy node.exe: ${nodeExe}`);
     entries.push({ name: `Nhip/runtime/${path.basename(nodeExe)}`, file: nodeExe });
     const lic = path.join(path.dirname(nodeExe), 'LICENSE');
     entries.push(fs.existsSync(lic) ? { name: 'Nhip/runtime/LICENSE', file: lic }
       : { name: 'Nhip/runtime/LICENSE', data: 'Node.js is licensed under the MIT license: https://github.com/nodejs/node/blob/main/LICENSE\n' });
   }
-  entries.push({ name: 'Nhip/PHIEN-BAN.txt', data: versionText({ version, arch, withRuntime, files: entries.length + 1, date: sourceDate(root) }) });
+  entries.push({ name: 'Nhip/PHIEN-BAN.txt', data: versionText({ version, arch, withRuntime: runtime, files: entries.length + 1, date: sourceDate(root), os }) });
   assertClean(entries.map((e) => e.name.replace(/^Nhip\//, '')));
   fs.mkdirSync(out, { recursive: true });
-  const zip = path.join(out, `Nhip-${version}-windows-${arch}${withRuntime ? '' : '-khong-node'}.zip`);
+  const zip = path.join(out, mac ? `Nhip-${version}-macos.zip` : `Nhip-${version}-windows-${arch}${runtime ? '' : '-khong-node'}.zip`);
   const t0 = Date.now();
   // tools/lib/zip.mjs: ngày giờ cố định trong zip, nên cùng mã nguồn và cùng node.exe cho ra cùng tệp (kiểm được bằng SHA-256)
-  const buf = writeZip(entries.map((e) => ({ name: e.name, data: e.data !== undefined ? Buffer.from(e.data) : fs.readFileSync(e.file) })));
+  const buf = writeZip(entries.map((e) => ({ name: e.name, data: e.data !== undefined ? Buffer.from(e.data) : fs.readFileSync(e.file), mode: e.mode })));
   fs.writeFileSync(zip, buf);
   const sha = crypto.createHash('sha256').update(buf).digest('hex');
   fs.writeFileSync(`${zip}.sha256`, `${sha}  ${path.basename(zip)}\n`);
@@ -205,7 +279,7 @@ if (process.argv[1] && real(process.argv[1]).toLowerCase() === real(fileURLToPat
   const argv = process.argv.slice(2);
   const outIdx = argv.indexOf('--out');
   try {
-    buildPackage({ withRuntime: !argv.includes('--no-runtime'), out: outIdx >= 0 ? path.resolve(argv[outIdx + 1]) : undefined });
+    buildPackage({ withRuntime: !argv.includes('--no-runtime'), out: outIdx >= 0 ? path.resolve(argv[outIdx + 1]) : undefined, os: argv.includes('--mac') ? 'macos' : 'windows' });
   } catch (e) {
     console.error(`✖ ${e.message}`);
     process.exitCode = 1;

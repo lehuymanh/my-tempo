@@ -31,11 +31,13 @@ jobs:
         run: uv sync --locked
       - name: Kiểm tra (build + toàn bộ test)
         run: npm run check
-      - name: Đóng gói (kèm Node.js)
-        run: npm run package
+      - name: Đóng gói (Windows kèm Node.js; macOS: trình cài tự tải Node.js)
+        run: |
+          npm run package
+          node tools/package.mjs --mac
       - uses: actions/upload-artifact@v6
         with:
-          name: nhip-windows
+          name: nhip-windows-macos
           path: dist/*
       - name: Phát hành (chỉ khi gắn tag)
         if: startsWith(github.ref, 'refs/tags/')
@@ -44,8 +46,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat <<'EOF' > release-notes.md
-          Tải `Nhip-…-windows-x64.zip`, giải nén rồi nhấp đúp `Cai-dat-Nhip.cmd` để cài (hoặc `Nhip.cmd` để chạy ngay tại chỗ, không cần cài).
-          - Nói & Viết (tuỳ chọn): nhấp đúp `Cai-dat-Noi-Viet.cmd` trong thư mục Nhịp (tự cài `uv` và Python 3.12 nếu máy chưa có), xong bấm **Kiểm tra lại** trong mục Nói & Viết.
+          **Windows:** tải `Nhip-…-windows-x64.zip`, giải nén (chuột phải → Extract All) rồi nhấp đúp `Cai-dat-Nhip.cmd`. Xong là Nhịp tự mở; từ lần sau bấm lối tắt **Nhịp TOEIC**. Gỡ: Cài đặt → Ứng dụng → Nhịp TOEIC.
+          **macOS:** tải `Nhip-…-macos.zip` (Safari tự giải nén), mở Terminal, gõ `bash ` (có dấu cách) rồi kéo tệp `Cai-dat-Nhip.command` vào cửa sổ, nhấn Enter. Trình cài tự tải Node.js; từ lần sau bấm **Nhịp TOEIC** trong Launchpad. Gỡ: ứng dụng **Gỡ cài đặt Nhịp TOEIC**.
+          - Nhịp tự tắt khi bạn đóng mọi trang Nhịp. Gỡ cài đặt hỏi giữ dữ liệu học hay gỡ sạch (dữ liệu học vào Thùng rác, khôi phục được).
+          - Nói & Viết (tuỳ chọn): Windows nhấp đúp `Cai-dat-Noi-Viet.cmd` trong thư mục Nhịp; macOS chạy `bash ~/Nhip/Cai-dat-Noi-Viet.command` (tự cài `uv` và Python 3.12), xong bấm **Kiểm tra lại** trong mục Nói & Viết.
           - Windows SmartScreen có thể hiện cảnh báo vì gói chưa ký số: bấm **More info** → **Run anyway**.
           - Kiểm tra toàn vẹn tệp bằng mã SHA-256 trong tệp `.sha256` đi kèm.
           EOF

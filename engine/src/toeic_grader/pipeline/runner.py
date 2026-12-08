@@ -290,6 +290,11 @@ class AnalysisQueue:
             time.sleep(0.05)
         return False
 
+    def busy(self) -> bool:
+        """A job is queued or running (Nhịp keeps its server up until the queue is empty)."""
+        with self._lock:
+            return bool(self._pending) or self._current is not None
+
     def wait_idle(self, timeout: float = 60.0) -> bool:
         end = time.monotonic() + timeout
         while time.monotonic() < end:
