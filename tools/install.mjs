@@ -252,9 +252,15 @@ export async function stopRunning(target, { timeoutMs = 25000 } = {}) {
     let r;
     try { r = await fetch(`${base}/api/shutdown`, { method: 'POST', headers: { ...headers, 'X-Nhip': '1', 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(5000) }); } catch { r = null; }
     if (r && r.status === 404) return 'ban-cu';
+    // Tắt xong hẳn khi cổng đã đóng VÀ du-lieu/.cong đã mất: máy chủ đóng cổng trước, rồi chờ bộ máy Nói & Viết thoát, sao lưu,
+    // đóng CSDL, cuối cùng mới xoá .cong. Chỉ chờ cổng đóng thì bộ máy (Python) có thể còn ghi tệp (__pycache__) hay giữ khoá
+    // tệp (Windows) đúng lúc trình gỡ đang xoá.
+    const portFile = path.join(target, 'du-lieu', '.cong');
     const t0 = Date.now();
     while (Date.now() - t0 < timeoutMs) {
-      try { await fetch(`${base}/api/health`, { headers, signal: AbortSignal.timeout(800) }); } catch { await sleep(isWin ? 1500 : 300); return 'da-tat'; }
+      let up = true;
+      try { await fetch(`${base}/api/health`, { headers, signal: AbortSignal.timeout(800) }); } catch { up = false; }
+      if (!up && readText(portFile) !== String(port)) { await sleep(isWin ? 1000 : 200); return 'da-tat'; }
       await sleep(300);
     }
     return 'khong-tat-duoc';

@@ -17,7 +17,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawnSync } from 'node:child_process';
 import {
-  uninstallRefusal, installRefusal, isNhipDir, writeMarker, MARKER, USER_DATA, trashUserData, uninstall,
+  uninstallRefusal, installRefusal, isNhipDir, writeMarker, MARKER, USER_DATA, trashUserData, uninstall, stopRunning,
   makeMacApps, removeMacApps, isOurMacApp, MAC_APPS, icnsFromIco, registerApp, readAppEntry, unregisterApp,
 } from '../install.mjs';
 import { probe } from '../launch.mjs';
@@ -106,6 +106,45 @@ test('Trình mở (probe): Nhịp đúng mã thông báo → "nhip"; chương tr
     await new Promise((r) => other.close(r));
     assert.equal(await probe(free, 'dung'), 'trong');
   } finally { nhip.close(); }
+});
+
+test('stopRunning: chờ cả cổng đóng lẫn du-lieu/.cong mất (máy chủ chỉ xoá .cong khi bộ máy Nói & Viết đã thoát); bản cũ không có lệnh tắt → "ban-cu"', async () => {
+  for (const old of [false, true]) {
+    const dir = tmp('nhip-tat-han-');
+    try {
+      const { target } = fakeInstall(dir);
+      put(target, 'du-lieu/.token', 'tok');
+      const cong = path.join(target, 'du-lieu', '.cong');
+      const s = http.createServer((req, res) => {
+        if (req.headers.cookie !== 'nhip_token=tok') { res.writeHead(401); res.end(); return; }
+        if (req.url === '/api/shutdown' && req.method === 'POST') {
+          if (old) { res.writeHead(404); res.end('{}'); return; }
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end('{}');
+          // Như máy chủ thật: đóng cổng ngay, còn .cong chỉ mất sau khi bộ máy thoát (ở đây: gần 1 giây sau)
+          setTimeout(() => { s.close(); s.closeAllConnections(); }, 30);
+          setTimeout(() => fs.rmSync(cong, { force: true }), 900);
+          return;
+        }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ app: 'nhip-toeic' }));
+      });
+      await new Promise((r) => s.listen(0, '127.0.0.1', r));
+      fs.writeFileSync(cong, String(s.address().port));
+      const t0 = Date.now();
+      const st = await stopRunning(target, { timeoutMs: 5000 });
+      if (old) {
+        assert.equal(st, 'ban-cu');
+        s.close(); s.closeAllConnections();
+      } else {
+        assert.equal(st, 'da-tat');
+        assert.ok(Date.now() - t0 >= 850, `chờ tới khi .cong mất (${Date.now() - t0} ms)`);
+        assert.ok(!fs.existsSync(cong));
+      }
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+  const empty = tmp('nhip-khong-chay-');
+  try { assert.equal(await stopRunning(fakeInstall(empty).target), 'khong-chay', 'chưa từng chạy (không có mã thông báo)'); } finally { fs.rmSync(empty, { recursive: true, force: true }); }
 });
 
 test('An toàn: không gỡ thư mục nhà, thư mục tạm của hệ thống, kho mã nguồn, thư mục không có dấu nhận bản cài; không cài vào thư mục đang có tệp khác', () => {
