@@ -2,6 +2,16 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [Chưa phát hành]
+
+### Sửa lỗi
+- **Gỡ cài đặt sót bộ máy Nói & Viết trên macOS, Linux:** `tools/install.mjs --uninstall` bỏ qua liên kết tượng trưng của `engine/.venv` (`bin/python`, `lib64`), nên gỡ xong vẫn còn `engine/.venv` và thư mục cài, kể cả với `--xoa-du-lieu`. Nay gỡ cả liên kết (chỉ xoá liên kết, không đụng tệp nó trỏ tới). Windows không bị (venv Windows không dùng liên kết).
+
+### Kiểm thử
+- **Kiểm thử cài đặt từ đầu đến cuối (`tools/install-e2e.mjs`):** đóng gói → giải nén bằng công cụ của hệ điều hành → cài (kèm chuyển dữ liệu TOEIC Grader cũ) → lối tắt → mở Nhịp → kiểm thử tính năng qua trình duyệt → tắt, mở lại → cài Nói & Viết → cài đè khi đang mở → cập nhật giữ dữ liệu → gỡ giữ dữ liệu → cài lại → gỡ sạch. Chế độ mặc định an toàn trên máy thật; `--ci` làm đúng như người dùng (Cai-dat-Nhip.cmd, lối tắt, Go-cai-dat-Nhip.cmd).
+- **Kiểm thử tính năng qua trình duyệt (`tools/features-e2e.py`):** quét mọi trang (sáng/tối × 1366/375 px) và chạy các luồng chính bằng thao tác thật: hồ sơ, giao diện, xuất sao lưu, làm bài, sổ lỗi sai, ôn thẻ, thêm từ, ghi chú, thi thử, chép chính tả, Nói & Viết, dữ liệu còn sau khi tải lại và khởi động lại.
+- **Workflow `Kiểm thử cài đặt`** (`.github/workflows/kiem-thu-cai-dat.yml`): chạy trên máy Windows và macOS của GitHub Actions khi PR đổi phần cài đặt, hoặc chạy tay.
+
 ## [2.0.0] — 2026-12-08
 
 Bản phát hành hợp nhất đầy đủ 4 kỹ năng TOEIC (**Listening · Reading · Speaking · Writing**) cùng vòng tự học hằng ngày và bộ cài Windows hoàn chỉnh.

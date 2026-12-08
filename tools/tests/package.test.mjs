@@ -229,6 +229,25 @@ test('Cài: chép ứng dụng, giữ dữ liệu học và bài học khi cài 
   } finally { fs.rmSync(src, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('Gỡ: xoá cả liên kết tượng trưng của engine/.venv (macOS, Linux), không đụng tệp liên kết trỏ tới; --xoa-du-lieu xoá hết thư mục cài', { skip: process.platform === 'win32' ? 'tạo liên kết trên Windows cần quyền riêng; venv Windows không dùng liên kết' : false }, () => {
+  const dir = tmp('nhip-inst-link-'), outside = tmp('nhip-inst-ngoai-');
+  const target = path.join(dir, 'Nhip');
+  try {
+    for (const f of ['index.html', 'engine/.venv/bin/python3.12', 'engine/.venv/lib/python3.12/site.py', 'du-lieu/nhip.db']) put(target, f, f);
+    put(outside, 'python3.12', 'PYTHON NGOAI');
+    fs.symlinkSync('python3.12', path.join(target, 'engine/.venv/bin/python'));
+    fs.symlinkSync(path.join(outside, 'python3.12'), path.join(target, 'engine/.venv/bin/python3'));
+    fs.symlinkSync('lib', path.join(target, 'engine/.venv/lib64'));
+    fs.symlinkSync(outside, path.join(target, 'engine/.venv/ngoai'));
+    uninstall(target);
+    assert.ok(!fs.existsSync(path.join(target, 'engine')), 'không còn engine/.venv (kể cả liên kết)');
+    assert.equal(fs.readFileSync(path.join(target, 'du-lieu', 'nhip.db'), 'utf8'), 'du-lieu/nhip.db', 'giữ dữ liệu học');
+    assert.equal(fs.readFileSync(path.join(outside, 'python3.12'), 'utf8'), 'PYTHON NGOAI', 'không xoá tệp ngoài thư mục cài mà liên kết trỏ tới');
+    uninstall(target, { wipeData: true });
+    assert.ok(!fs.existsSync(target), 'gỡ sạch thư mục cài');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(outside, { recursive: true, force: true }); }
+});
+
 test('Cài: lối tắt "Nhịp TOEIC" chạy Nhip.cmd thu nhỏ, có biểu tượng; đường dẫn có dấu tiếng Việt giữ nguyên (thư mục tạm, không đụng Desktop)', { skip: process.platform !== 'win32' ? 'chỉ Windows' : false }, () => {
   const dir = tmp('nhip-lnk-');
   try {

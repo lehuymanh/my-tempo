@@ -81,13 +81,17 @@ export function migrateLegacyGraderData(target, { legacyDir = null, env = proces
 const rel = (p) => p.split(path.sep).join('/');
 const isUserData = (r) => USER_DATA.some((d) => r === d || r.startsWith(`${d}/`));
 
-/** Mọi tệp của gói (đường dẫn tương đối, dấu "/"). */
-function listFiles(dir, base = dir) {
+/**
+ * Mọi tệp của gói (đường dẫn tương đối, dấu "/"). links: kể cả liên kết tượng trưng, không đi vào chúng. Môi trường Python
+ * của Nói & Viết (engine/.venv) trên macOS, Linux có liên kết (bin/python → python3.12, lib64 → lib); bỏ qua chúng thì gỡ
+ * cài đặt để sót engine/.venv và không xoá được thư mục cài, kể cả với --xoa-du-lieu.
+ */
+function listFiles(dir, base = dir, { links = false } = {}) {
   const out = [];
   for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, d.name);
-    if (d.isDirectory()) out.push(...listFiles(p, base));
-    else if (d.isFile()) out.push(rel(path.relative(base, p)));
+    if (d.isDirectory()) out.push(...listFiles(p, base, { links }));
+    else if (d.isFile() || (links && d.isSymbolicLink())) out.push(rel(path.relative(base, p)));
   }
   return out;
 }
@@ -248,7 +252,8 @@ foreach ($dir in $dirs) {
 /** Gỡ tệp ứng dụng (giữ dữ liệu học, trừ khi wipeData). */
 export function uninstall(target, { wipeData = false } = {}) {
   let removed = 0;
-  for (const r of listFiles(target)) {
+  // Liên kết tượng trưng: fs.rmSync chỉ xoá chính liên kết, không đụng tới tệp hay thư mục nó trỏ tới
+  for (const r of listFiles(target, target, { links: true })) {
     if (!wipeData && isUserData(r)) continue;
     fs.rmSync(path.join(target, ...r.split('/')), { force: true });
     removed++;
