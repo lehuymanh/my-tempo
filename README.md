@@ -1,10 +1,16 @@
-# Nhịp — Sổ học TOEIC (`v2.0.0`)
+# Nhịp — Sổ học TOEIC (`v2.1.0`)
 
 Sổ học cá nhân trọn vẹn **4 kỹ năng TOEIC (Listening · Reading · Speaking · Writing)** chạy hoàn toàn trên máy của bạn: **lịch buổi học**, ghi chú Cornell, **từ vựng FSRS-6** (kèm 10 bộ *4800 Visual TOEIC* offline và nhập CSV/TSV/Anki), bài tập Part 1–7, nghe chép chính tả, phòng thi thử 100/200 câu, **Mistake Drill**, **phòng luyện & tự học Nói & Viết (`#/sw`)**, và **ROI Coach** tổng hợp 4 kỹ năng. Thiết kế dựa trên các nguyên tắc học có bằng chứng (xem trang **Phương pháp** trong ứng dụng hoặc `docs/khoa-hoc-hoc-tap.md`).
 
 Xem lịch sử thay đổi chi tiết tại [CHANGELOG.md](CHANGELOG.md).
 
-## Điểm nổi bật ở bản `2.0.0`
+## Điểm mới ở bản `2.1.0`
+
+- **Cài ít thao tác, có cả macOS:** Windows nhấp đúp `Cai-dat-Nhip.cmd` (gói kèm Node.js; thiếu thì tự tải, kiểm SHA-256); macOS chạy `Cai-dat-Nhip.command`, trình cài tự tải Node.js và tạo ứng dụng **Nhịp TOEIC** trong `~/Applications`.
+- **Bấm biểu tượng là mở, không chạy mãi:** không còn cửa sổ dòng lệnh phải giữ; đóng mọi trang Nhịp thì khoảng 2 phút sau Nhịp tự tắt (chờ nếu Nói & Viết đang chấm bài).
+- **Gỡ như mọi ứng dụng:** Windows gỡ trong *Cài đặt → Ứng dụng*, macOS bằng ứng dụng **Gỡ cài đặt Nhịp TOEIC**; chọn giữ dữ liệu học hoặc gỡ sạch (dữ liệu học vào Thùng rác, khôi phục được).
+
+## Tính năng chính (từ bản `2.0.0`)
 
 - **Đủ 4 kỹ năng L/R/S/W & ROI Coach:** Trang chủ và trang **Tiến độ** (`#/progress`) tổng hợp điểm ước tính Listening (`/495`), Reading (`/495`), Speaking (`/200`), Writing (`/200`), gợi ý 1–2 việc tăng điểm hiệu quả nhất hôm nay và tạo **Tổng kết tuần cục bộ (Weekly Digest)**.
 - **Vòng tự học hằng ngày mượt hơn:**
@@ -20,7 +26,7 @@ Xem lịch sử thay đổi chi tiết tại [CHANGELOG.md](CHANGELOG.md).
 
 **Cài trên Windows (khuyên dùng, không cần cài Node trước):**
 
-1. Tải `Nhip-…-windows-x64.zip` tại trang [Releases](https://github.com/lehuymanh/english-journal/releases) và giải nén.
+1. Tải `Nhip-…-windows-x64.zip` tại trang [Releases](https://github.com/lehuymanh/TOEIC_GRADER/releases) và giải nén.
 2. Nhấp đúp **`Cai-dat-Nhip.cmd`**: cài vào `%LOCALAPPDATA%\Programs\Nhip`, tạo lối tắt **"Nhịp TOEIC"** (Desktop, Start Menu) và mục **Nhịp TOEIC** trong *Cài đặt → Ứng dụng*; xong thì tự mở Nhịp. Gói không kèm Node.js (`-khong-node`) thì trình cài tự tải Node.js 24 LTS từ nodejs.org (kiểm SHA-256).
    - Cập nhật: chạy trình cài của bản mới; Nhịp đang mở thì trình cài tự tắt nó; dữ liệu học (`du-lieu/`) và bài học (`content/sessions/`) được giữ nguyên.
    - Máy từng cài TOEIC Grader bản cũ (`%LOCALAPPDATA%\toeic-grader`): trình cài tự sao chép dữ liệu Nói & Viết cũ sang `du-lieu\noi-viet\` (không sửa hay xoá bản gốc).

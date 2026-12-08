@@ -125,6 +125,8 @@ Từ đối chiếu trên và thói quen học thực tế của người tự h
 2. **P4.2 — Sao lưu vào thư mục đồng bộ đám mây trên máy (0 gọi mạng):** dựng `tools/lib/cloud-backup.mjs` (cấu hình riêng máy `<dataDir>/.backup-sync.json`, giữ `SCHEMA = 4`, kiểm đường dẫn an toàn chặn UNC/`..`/hệ thống/`root`/`dataDir`/`.git`, ghi nguyên tử `.db` + `.json` + `noi-viet-*.sqlite3`, xoay vòng 14 bản), 3 route `/api/backup-sync*` trong `tools/server.mjs` + tự chạy hằng ngày khi bật, File System Access API ở `file://` (`js/domain/backup.js`, `js/features/settings.js`).
 3. **P4.3 — Gỡ Web tĩnh Grader cũ, chuyển dữ liệu cũ (Q9) & phát hành `v2.0.0` (`G9`):** gỡ toàn bộ 44 tệp `engine/src/toeic_grader/web/static/`, thư mục trùng `engine/toeic-coach-skill/`, và các test HTML tĩnh cũ; thu gọn `engine/` thành JSON API + MCP thuần; thêm `migrateLegacyGraderData` (Q9) vào `tools/install.mjs`; nâng `package.json` lên `2.0.0`, thêm `CHANGELOG.md` vào `tools/package.mjs`, cập nhật `README.md` và `huong-dan.html`.
 
+**Sau P4:** cài, mở, gỡ đơn giản trên Windows và macOS (PR #21, `8e16ef5`); chặng tiếp theo **P5** (phát hành `v2.1.0`, nút cài Nói & Viết, bền vững PowerShell và Mac Intel) ở `docs/ke-hoach-p5-phat-hanh-va-dung-that.md`.
+
 ---
 
 ## 4. Kiểm toán Harness, đánh giá Skill & bằng chứng Eval
