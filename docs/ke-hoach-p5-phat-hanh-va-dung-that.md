@@ -49,6 +49,25 @@ Việc làm (một PR nhỏ; CI xanh thì merge, rồi gắn tag):
 
 **Ngay sau khi phát hành (người học):** cài thử một lần trên PC Windows và MacBook theo mục "Bắt đầu" của `huong-dan.html`. Gặp lỗi thì báo lại để vá thành `v2.1.1`. Muốn thử trước khi phát hành chính thức thì gắn tag `v2.1.0-rc.1`: workflow tự đánh dấu "Pre-release" cho tag có dấu `-`.
 
+### P5.0b: Sửa lỗi audit Nói & Viết (bản `v2.1.1`)
+
+Audit ngày 2026-12-08: chạy Nhịp thật kèm bộ máy trên dữ liệu thử, làm bài Speaking và Writing bằng micro giả, chấm một bài Writing qua MCP `toeic-speaking` theo prompt của ứng dụng và skill `toeic-coach`, kèm rà mã. Tám lỗi đã sửa (nhánh `claude/sua-noi-viet-*`, test `tools/tests/sw-sua-loi-audit.test.mjs` và pytest mới trong `engine/tests/`):
+
+1. Bấm đúp "Bắt đầu" tạo hai lượt làm (Writing, Speaking).
+2. Tải bản ghi Speaking lỗi thì mất bản ghi: thêm nút "Thử tải lại".
+3. Câu phân tích hỏng làm bài kẹt "Đang phân tích" mãi: thêm trạng thái "Lỗi phân tích" (`failed_count`).
+4. Trang xem lại dựng lại khối chấm mỗi lần vẽ lại, xoá lượt chấm tự động đang chạy.
+5. Poll dừng hẳn sau một lần lỗi thoáng qua.
+6. Lịch sử chỉ hiện 50 lượt.
+7. Lời bộ chấm hiện "..".
+8. Câu chữ "Mở bằng Nhip.cmd", "cửa sổ Nhip.cmd" còn sót sau khi đổi sang mở bằng biểu tượng.
+
+Quyết định của người học trong đợt này:
+- **Khi phân vân giữa hai mức điểm liền kề: chọn mức thấp hơn**, giống skill `toeic-coach` (trước đây ứng dụng giữ điểm và hạ độ tin cậy). Prompt Writing có thêm mục quy tắc ưu tiên hơn skill như prompt Speaking.
+- **Giữ công thức quy đổi 0–200 của ứng dụng**, nhưng ghi đúng nguồn. Đã kiểm theo *TOEIC Speaking and Writing Score User Guide* (ETS, 2025): thang từng câu khớp ứng dụng; điểm báo cáo 0–200, bước 10; ETS không công bố bảng quy đổi, chỉ nói quy đổi từ "tổng điểm thô có trọng số" và câu khó đóng góp nhiều hơn, nên phép cộng tuyến tính chỉ là ước tính thô; sai số chuẩn khoảng 11 điểm (Speaking) và 15 điểm (Writing); Writing có bảng 9 cấp riêng. Trang IIG Việt Nam chỉ mô tả chung (thang 0–200, 8 và 9 cấp độ), không có cách tính. Cùng điểm từng câu, ứng dụng cho cao hơn bộ ước tính của skill khoảng 30–40 điểm (ví dụ Writing toàn điểm 3: 160–180 so với 120–150).
+
+Để người học quyết sau: hiện bảng 9 cấp Writing (hiện chỉ Speaking có cấp); khoảng ±10 hẹp hơn sai số chuẩn của Writing (±15); hai điểm lệch còn lại với skill (luật "lặp đề thì 1 điểm" cho Q5–10; chấm phát âm Câu 1–2 khi chưa có mô hình âm vị).
+
 ### P5.1: Nút "Cài Nói & Viết" trong ứng dụng
 
 **Hiện tại:** khi bộ máy chưa cài, trang `#/sw` chỉ có hướng dẫn và nút "Chép lệnh" (`js/features/sw.js`). Người học phải tự chạy `Cai-dat-Noi-Viet.cmd` hoặc `bash ~/Nhip/Cai-dat-Noi-Viet.command`.
@@ -99,7 +118,9 @@ Việc làm (một PR nhỏ; CI xanh thì merge, rồi gắn tag):
 
 ## 6. Cần người học duyệt
 
-- [ ] Phiên bản `v2.1.0` (hoặc `v2.1.0-rc.1` để thử trước).
-- [ ] Phát hành ngay sau P5.0, trước khi thử trên máy thật. Khuyên: được, vì đã kiểm trên máy Windows và Mac của GitHub; thử máy thật ngay sau đó.
-- [ ] P5.1: cho phép nút "Cài Nói & Viết" tải uv và Python từ Internet khi người học bấm.
-- [ ] Thứ tự P5.1 → P5.2 + P5.3 → P5.4.
+Đã duyệt ngày 2026-12-08 (người học trả lời "duyệt"):
+
+- [x] Phiên bản `v2.1.0`.
+- [x] Phát hành ngay sau P5.0, trước khi thử trên máy thật. Kiểm thử cài đặt macOS của PR #22 bị GitHub huỷ hai lần vì thiếu máy Mac; người học chọn merge và phát hành ngay (mã cài đặt giống hệt commit đã qua macOS), kiểm lại macOS trên `main` khi GitHub có máy.
+- [x] P5.1: cho phép nút "Cài Nói & Viết" tải uv và Python từ Internet khi người học bấm.
+- [x] Thứ tự P5.1 → P5.2 + P5.3 → P5.4.
