@@ -31,7 +31,9 @@ test('Gói: danh sách cho phép; dữ liệu học, bài học, tài liệu l�
     // Riêng tư: phải bị bỏ
     for (const f of ['du-lieu/nhip.db', 'content/sessions/2026-10-01-cua-toi/session.json', 'content/_inbox/2026-10-01/de.pdf',
       'tai-lieu/2026-10-01-cua-toi/de.pdf', '.claude/settings.local.json', 'docs/thu-nghiem/x.md', 'data/content.js', '.git/config', 'dist/old.zip',
-      'engine/.venv/Scripts/python.exe', 'engine/src/toeic_grader/__pycache__/x.pyc', 'engine/.pytest_cache/README.md']) put(root, f);
+      'engine/.venv/Scripts/python.exe', 'engine/src/toeic_grader/__pycache__/x.pyc', 'engine/.pytest_cache/README.md',
+      '.claude/autoharness/intents/interactive.jsonl', '.claude/autoharness/requests.lock', '.claude/skills/tu-hoc/SKILL.md']) put(root, f);
+    put(root, '.claude/skills/them-bai-hoc/SKILL.md');
     const names = collect(root);
     for (const bad of ['du-lieu/nhip.db', 'content/sessions/2026-10-01-cua-toi/session.json', 'content/_inbox/2026-10-01/de.pdf', 'tai-lieu/2026-10-01-cua-toi/de.pdf',
       '.claude/settings.local.json', 'docs/thu-nghiem/x.md', 'data/content.js', '.git/config', 'dist/old.zip',
@@ -40,6 +42,8 @@ test('Gói: danh sách cho phép; dữ liệu học, bài học, tài liệu l�
       'data/tu-dien-loi.js', 'data/tu-dien-loi.NOTICE.md', 'engine/pyproject.toml', 'engine/uv.lock', 'engine/src/toeic_grader/__init__.py']) assert.ok(names.includes(ok), ok);
     assert.ok(!names.includes('tools/tests/fixtures/ipa-gold.private.json'), 'bộ vàng phiên âm riêng không vào gói');
     assert.ok(!names.includes('data/khac.json'), 'data/ chỉ có tệp được phép');
+    for (const bad of ['.claude/autoharness/intents/interactive.jsonl', '.claude/autoharness/requests.lock', '.claude/skills/tu-hoc/SKILL.md']) assert.ok(!names.includes(bad), `trạng thái riêng của công cụ AI trên máy đóng gói không vào gói: ${bad}`);
+    assert.ok(names.includes('.claude/skills/them-bai-hoc/SKILL.md'), 'skill dùng chung có trong git vẫn vào gói');
     assert.ok(assertClean(names));
     assert.throws(() => assertClean(['data/khac.json']), /riêng tư/, 'tệp khác trong data/ vẫn bị cấm');
     assert.throws(() => assertClean(['index.html', 'content/sessions/2026-10-01-x/session.json']), /riêng tư/);

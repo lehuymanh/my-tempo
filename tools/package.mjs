@@ -21,11 +21,13 @@ import { writeZip } from './lib/zip.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Tệp và thư mục được đưa vào gói (tính từ gốc dự án). */
-export const INCLUDE_FILES = ['index.html', 'huong-dan.html', 'README.md', 'CHANGELOG.md', 'AGENTS.md', 'CLAUDE.md', 'package.json', 'Nhip.cmd', 'Cai-dat-Noi-Viet.cmd', '.mcp.json',
+export const INCLUDE_FILES = ['.claude/settings.json', 'index.html', 'huong-dan.html', 'README.md', 'CHANGELOG.md', 'AGENTS.md', 'CLAUDE.md', 'package.json', 'Nhip.cmd', 'Cai-dat-Noi-Viet.cmd', '.mcp.json',
   'content/sessions/README.md', 'content/_inbox/README.md', 'tai-lieu/README.md', '.vscode/mcp.json', '.cursor/mcp.json',
   'data/tu-dien-loi.js', 'data/tu-dien-loi.NOTICE.md',
   'engine/pyproject.toml', 'engine/uv.lock', 'engine/README.md', 'engine/LICENSES.md', 'engine/config.example.toml'];
-export const INCLUDE_DIRS = ['assets', 'css', 'js', 'tools', 'content/schema', 'content/examples', 'docs', '.claude', 'engine/src'];
+// .claude/: chỉ phần harness dùng chung có trong git (settings.json ở INCLUDE_FILES, skill them-bai-hoc). Không lấy cả thư mục:
+// trên máy người đóng gói nó còn trạng thái riêng của công cụ AI (autoharness: khoá, hàng đợi, ý định; skill tự học)
+export const INCLUDE_DIRS = ['assets', 'css', 'js', 'tools', 'content/schema', 'content/examples', 'docs', '.claude/skills/them-bai-hoc', 'engine/src'];
 /** Không bao giờ vào gói, kể cả khi nằm trong thư mục được phép. */
 // *.private.json: bộ vàng phiên âm riêng của người học (tools/tests/ipa-gold.test.mjs), không bao giờ vào gói
 // .claude/worktrees/: bản sao làm việc của agent (gitignore), có thể chứa bản thử; không bao giờ vào gói

@@ -11,6 +11,7 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Gỡ như mọi ứng dụng, chính xác với dữ liệu học:** Windows có mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng (một khoá HKCU của riêng người dùng); hộp thoại hỏi "Gỡ, giữ dữ liệu học" (mặc định), "Gỡ sạch" (dữ liệu học vào Thùng rác thành một mục "Dữ liệu học Nhịp <ngày giờ>", khôi phục được; không chuyển được thì giữ nguyên, không xoá gì) hoặc "Huỷ". Trình gỡ tự tắt Nhịp đang chạy, chỉ xoá trong thư mục cài (dấu nhận bản cài `.nhip-cai-dat.json`), từ chối thư mục hệ thống, thư mục nhà, kho mã nguồn; chỉ gỡ đúng lối tắt, ứng dụng, mục Ứng dụng của Nhịp. Trình cài từ chối cài vào thư mục đang có tệp khác.
 
 ### Sửa lỗi
+- **Gói cài có thể mang trạng thái riêng của công cụ AI trên máy đóng gói:** `tools/package.mjs` lấy cả thư mục `.claude/`, nên `npm run package` trên máy cá nhân kéo theo tệp riêng (autoharness: khoá, hàng đợi, ý định; skill tự học). Nay chỉ lấy phần dùng chung có trong git (`.claude/settings.json`, skill `them-bai-hoc`). Bản phát hành dựng trên CI từ git nên không bị ảnh hưởng.
 - **Gỡ cài đặt sót bộ máy Nói & Viết trên macOS, Linux:** `tools/install.mjs --uninstall` bỏ qua liên kết tượng trưng của `engine/.venv` (`bin/python`, `lib64`), nên gỡ xong vẫn còn `engine/.venv` và thư mục cài, kể cả với `--xoa-du-lieu`. Nay gỡ cả liên kết (chỉ xoá liên kết, không đụng tệp nó trỏ tới). Windows không bị (venv Windows không dùng liên kết).
 
 ### Kiểm thử
