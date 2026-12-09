@@ -21,5 +21,5 @@ ETS scoring guide, not ETS wording.
 - Language: range and accuracy of grammar and vocabulary as seen in the transcript; remember
   that ASR errors can look like grammar errors on low-confidence words.
 - A memorised-sounding opening is fine if the rest addresses the prompt.
-- Give an improved answer that fits 60 seconds (about 110–140 words): opinion, two reasons, an
-  example, a closing sentence.
+- Give an improved answer a learner can say in 60 seconds: 105–120 words, never more than 135.
+  Opinion, two reasons, one example, a short closing sentence.

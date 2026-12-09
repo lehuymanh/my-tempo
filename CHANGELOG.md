@@ -31,6 +31,16 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Mức tham chiếu có nguồn** trong định nghĩa số đo gửi cho bộ chấm (người học B2 khoảng 118 từ/phút và 14 lần ngắt/100 từ, C1 khoảng 142 và 11; tóm tắt thứ cấp của Huang & Gráf), ghi rõ không phải ngưỡng ETS; prompt dặn số đo trôi chảy không tự quyết điểm.
 - **Trang xem lại** có khối "Độ trôi chảy (tham khảo)": Tốc độ nói, Ngắt nghỉ (kèm số lần giữa câu), Từ đệm (ước tính tối thiểu), Chuỗi nói liền dài nhất, mỗi dòng kèm mức tham chiếu; ẩn khi bài dưới 10 từ.
 
+### Speaking: bài mẫu vừa giờ, nói tự nhiên (P6.3)
+- **Bài mẫu vừa thời gian nói thật:** bộ chấm viết bài mẫu theo hạn mức (15 giây: 25–30 từ, tối đa 35; 30 giây: 50–60, tối đa 68; 60 giây: 105–120, tối đa 135; khoảng 118 từ/phút của người học B2). Bộ máy đếm từ và từ chối bài mẫu dài quá, kèm lời dặn rút gọn; bài mẫu ngắn quá thì báo lại cho bộ chấm (không chặn lưu). Rubric bỏ hạn mức cũ (60–80 từ cho 30 giây, 30–40 cho 15 giây, 110–140 cho 60 giây).
+- **Giọng nói, không phải văn viết:** câu ngắn theo cụm ý, dạng rút gọn (it's, I'd), tối đa một từ mở đầu kiểu "Well,"; giữ ít nhất hai ý của chính người học. Nhận xét bắt đầu bằng lỗi mất điểm nhiều nhất, phần "Cách sửa" gợi ý để tự sửa trước rồi mới đưa câu đúng; phần độ trôi chảy nêu số từ đã nói và số giây đã dùng.
+- **Cụm diễn đạt thay thế** (`alternative_phrases`, tối đa 3): lấy đúng câu của bạn, đưa cách nói tự nhiên hơn kèm giải thích tiếng Việt. Trường tuỳ chọn; bài chấm cũ vẫn đọc được.
+- **Trang xem lại:** bài mẫu ghi "khoảng N từ, nói trong khoảng X giây", có nút **Nghe bài mẫu** và **Nghe chậm** (giọng máy) để nói theo; danh sách **Cách nói tự nhiên hơn**, mỗi câu có nút nghe.
+- **Hướng dẫn trong phòng luyện:** bài mẫu Câu 3–11 viết lại cho vừa giờ và đúng giọng nói (Câu 11: 115 từ, không còn khuôn "In my opinion… First of all… For these reasons…"); khuôn cụm từ thành gợi ý để chọn, kèm lưu ý đừng dùng hết trong một bài; bỏ chữ "chuẩn ETS" ở khung trả lời.
+
+### Sửa lỗi
+- **Chữ ảo trong khoảng im lặng làm sai số đo trôi chảy:** Whisper đôi khi ghi "You" trong lúc im lặng cuối bài; khoảng nói bị kéo tới cuối giờ và tốc độ nói giảm một nửa (một bài Câu 11 thật: 73 thay vì 156 từ/phút). Nay tối đa 2 từ ở đầu hoặc cuối nằm ngoài vùng có tiếng nói bị loại khỏi mọi số đo (vẫn giữ trong bản chép lời, ghi trong `stray_words_excluded`).
+
 ## [2.1.0] — 2026-12-08
 
 ### Cài, mở, gỡ đơn giản (Windows và macOS)

@@ -91,12 +91,65 @@ def _self_corrections(toks: list[Token], raw_words: list[dict[str, Any]]) -> lis
     return out
 
 
+MAX_STRAY_WORDS = 2  # at each end
+
+
+def stray_word_indices(
+    tokens: list[Token],
+    silences: list[dict[str, float]],
+    min_silence_s: float,
+    speech_bounds: tuple[float | None, float | None] | None = None,
+) -> set[int]:
+    """ASR words at the very start or end that sit inside a VAD silence (P6 lỗi 16).
+
+    Whisper sometimes writes "You" or "Thank you" in a silent stretch; counting such a word
+    stretches the speaking span to the end of the window and halves the speech rate. Only up to
+    MAX_STRAY_WORDS words at each end are dropped, and only when the middle of the word lies in a
+    silence of at least `min_silence_s` or more than `min_silence_s` outside the VAD speech
+    (`speech_bounds`: first and last speech frame), so a real sentence said after a pause is kept.
+    """
+    lo, hi = speech_bounds or (None, None)
+    order: list[int] = []
+    span: dict[int, tuple[float, float]] = {}
+    for t in tokens:
+        if t.word_index not in span:
+            order.append(t.word_index)
+            span[t.word_index] = (t.start, t.end)
+        else:
+            a, b = span[t.word_index]
+            span[t.word_index] = (min(a, t.start), max(b, t.end))
+    long_sil = [x for x in silences if x["dur"] >= min_silence_s]
+
+    def silent(i: int) -> bool:
+        mid = sum(span[i]) / 2
+        if hi is not None and mid > hi + min_silence_s:
+            return True
+        if lo is not None and mid < lo - min_silence_s:
+            return True
+        return any(x["start"] <= mid <= x["end"] for x in long_sil)
+
+    drop: set[int] = set()
+    for seq in (order, order[::-1]):
+        for i in seq[:MAX_STRAY_WORDS]:
+            if len(order) - len(drop) <= MAX_STRAY_WORDS or not silent(i):
+                break
+            drop.add(i)
+    return drop
+
+
 def fluency_evidence(
     tokens: list[Token],
     raw_words: list[dict[str, Any]],
     silences: list[dict[str, float]],
     cfg: FluencyConfig,
+    speech_bounds: tuple[float | None, float | None] | None = None,
 ) -> dict[str, Any]:
+    strays = stray_word_indices(tokens, silences, max(1.0, cfg.long_pause_s), speech_bounds)
+    stray_info = [
+        {"w": str(raw_words[i]["w"]).strip(), "start": float(raw_words[i]["start"])}
+        for i in sorted(strays)
+    ]
+    tokens = [t for t in tokens if t.word_index not in strays]
     content = content_tokens(tokens)
     fillers = [t for t in tokens if t.is_filler]
     if not content:
@@ -165,4 +218,5 @@ def fluency_evidence(
         "filled_pauses": [{"w": t.text, "start": t.start} for t in fillers],
         "repetitions": _repetitions(content),
         "self_corrections_lower_bound": _self_corrections(content, raw_words),
+        "stray_words_excluded": stray_info,
     }

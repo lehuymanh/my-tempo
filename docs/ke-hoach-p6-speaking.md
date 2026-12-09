@@ -73,7 +73,7 @@ Hiện bộ máy đã đo: tốc độ nói (từ/phút), tốc độ phát âm 
 
 1. Merge PR #23 (8 lỗi audit), phát hành `v2.1.1` nếu người học muốn.
 2. **P6.2** (sửa lỗi 9–14) cùng **P6.4 bước 1** (một PR, không thêm thư viện). *Đã làm 2026-12-09; chạy thật còn thấy lỗi 15 (nhãn pha "Đọc tài liệu" khi video câu 9 phát tiếp), sửa cùng.*
-3. **P6.3** (bài mẫu, ví dụ, kiểm độ dài) (một PR).
+3. **P6.3** (bài mẫu, ví dụ, kiểm độ dài) (một PR). *Đã làm 2026-12-09; chấm thử qua MCP bài làm thật còn thấy lỗi 16 (chữ ảo "You" trong khoảng im lặng cuối làm tốc độ nói giảm một nửa), sửa cùng.*
 4. **P6.1** (nhập YouTube) (một PR; cần cài thêm thư viện).
 5. **P6.4 bước 2** sau khi có bộ mẫu chấm tay.
 6. Phát hành `v2.2.0` khi xong 2–4.

@@ -25,4 +25,5 @@ app's own paraphrase of the ETS scoring guide, not ETS wording.
 - Q10 usually needs several items (for example two or three sessions); each item should say what,
   and when or who, as the question asks.
 - Reading the document word for word is fine if it answers the question clearly.
-- Give an improved answer that fits the time limit.
+- Give an improved answer a learner can say in the time: 25–30 words for Q8–9 (15 s, never more
+  than 35), 50–60 words for Q10 (30 s, never more than 68).

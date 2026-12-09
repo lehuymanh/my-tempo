@@ -156,11 +156,18 @@ def test_grades_endpoint_for_the_review_page(config):
     empty = client.get(f"/api/sessions/{sid}/grades").json()
     assert empty == {"grades": [], "summary": None}
     store = GradeStore(config)
+    alt = {"instead_of": "I very like", "say": "I really like", "note_vi": "very không đi với like"}
     for q in range(1, 12):
-        store.save_item_grade(sid, q, valid_grade(q), "mcp", None)
+        g = valid_grade(q)
+        if q == 7:
+            g["alternative_phrases"] = [alt]
+        store.save_item_grade(sid, q, g, "mcp", None)
     store.save_summary(sid, valid_summary([2]))
     data = client.get(f"/api/sessions/{sid}/grades").json()
     assert [g["q"] for g in data["grades"]] == list(range(1, 12))
+    # P6.3: the review page shows the alternative phrases; older grades have none.
+    assert data["grades"][6]["alternative_phrases"] == [alt]
+    assert data["grades"][0]["alternative_phrases"] == []
     assert data["grades"][1]["needs_review"] is True
     assert data["summary"]["score"]["scaled_range"] == [120, 140]
     assert client.get("/api/sessions/nope/grades").status_code == 404
@@ -200,3 +207,94 @@ def test_bad_question_picks_are_refused(config):
     for bad, msg in (([], "chưa chọn"), ([3, 3], "hai lần"), ([12], "không có câu")):
         with pytest.raises(SessionError, match=msg):
             store.create(entry, registry.load(entry), bad)
+
+
+# --- P6.3: model answers that fit the speaking time ------------------------------------------
+
+
+def _words(n: int) -> str:
+    return " ".join(["word"] * n)
+
+
+@pytest.mark.parametrize(
+    ("q", "ok_words", "too_many"),
+    [(5, 35, 36), (8, 35, 36), (3, 68, 69), (7, 68, 69), (10, 68, 69), (11, 135, 136)],
+)
+def test_model_answer_over_the_word_budget_is_rejected(q, ok_words, too_many):
+    """15 s: at most 35 words; 30 s: 68; 60 s: 135 (about 118-140 words a minute)."""
+    from helpers import valid_grade
+    from toeic_grader.grading.validate import validate_item_grade
+
+    g = valid_grade(q)
+    g["improved_answer_en"] = _words(ok_words)
+    assert validate_item_grade(q, g) == []
+    g["improved_answer_en"] = _words(too_many)
+    errors = validate_item_grade(q, g)
+    assert len(errors) == 1 and "improved_answer_en" in errors[0], errors
+    assert f"{too_many} words" in errors[0] and "shorten" in errors[0]
+
+
+def test_word_count_counts_contractions_and_numbers_once():
+    from toeic_grader.grading.validate import count_words
+
+    assert count_words("Well, it's 9 o'clock — I'd say the bus is fine.") == 10
+    assert count_words("") == 0 and count_words(None) == 0
+
+
+def test_short_model_answer_is_a_note_not_an_error():
+    from helpers import valid_grade
+    from toeic_grader.grading.validate import item_grade_notes, validate_item_grade
+
+    g = valid_grade(11)
+    g["improved_answer_en"] = _words(60)
+    assert validate_item_grade(11, g) == []
+    notes = item_grade_notes(11, g)
+    assert notes and "60 words" in notes[0] and "105" in notes[0]
+    g["improved_answer_en"] = _words(110)
+    assert item_grade_notes(11, g) == []
+
+
+def test_alternative_phrases_are_optional_and_at_most_three():
+    from helpers import valid_grade
+    from toeic_grader.grading.validate import validate_item_grade
+
+    g = valid_grade(7)
+    assert "alternative_phrases" not in g and validate_item_grade(7, g) == []
+    alt = {
+        "instead_of": "I very like it",
+        "say": "I really like it",
+        "note_vi": "very không đứng trước động từ",
+    }
+    g["alternative_phrases"] = [alt, alt, alt]
+    assert validate_item_grade(7, g) == []
+    g["alternative_phrases"] = [alt] * 4
+    assert any("alternative_phrases" in e and "at most 3" in e for e in validate_item_grade(7, g))
+    g["alternative_phrases"] = [{"instead_of": "x", "say": "y"}]
+    assert any("note_vi" in e for e in validate_item_grade(7, g))
+    g = valid_grade(1)
+    g["alternative_phrases"] = [alt]
+    assert any("Q1" in e and "alternative_phrases" in e for e in validate_item_grade(1, g))
+
+
+def test_api_grader_schema_stays_structured_output_friendly():
+    """The ItemGrade schema is also the structured-output schema: every object closed, no
+    numeric/string/array-length keywords the API does not accept (limits are checked in code)."""
+    from toeic_grader.exams.common import load_schema
+
+    schema = load_schema("item_grade.schema.json")
+    banned = {"maxItems", "minLength", "maxLength", "minimum", "maximum"}
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") == "object":
+                assert node.get("additionalProperties") is False, node
+            assert not banned & node.keys(), node
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(schema)
+    assert "alternative_phrases" in schema["properties"]
+    assert "alternative_phrases" not in schema["required"]

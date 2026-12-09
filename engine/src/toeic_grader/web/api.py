@@ -592,6 +592,7 @@ def get_grades(request: Request, session_id: str) -> dict[str, Any]:
                 "confidence": g["grade"]["confidence"],
                 "feedback_vi": g["grade"]["feedback_vi"],
                 "improved_answer_en": g["grade"]["improved_answer_en"],
+                "alternative_phrases": g["grade"].get("alternative_phrases") or [],
                 "limitations": g["grade"]["limitations"],
                 "needs_review": g["needs_review"],
                 "grader": g["grader"],
