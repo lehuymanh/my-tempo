@@ -243,6 +243,43 @@ const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const near = (a, b) => { const x = norm(a), y = norm(b); return x === y || (x.length > 25 && y.length > 25 && (x.startsWith(y.slice(0, 25)) || y.startsWith(x.slice(0, 25)))); };
 
+// ---------- Chấm điểm chất lượng câu ví dụ (ưu tiên câu thực tế, hoàn chỉnh, văn phong TOEIC hiện đại) ----------
+const ARCHAIC_EX_RE = /\b(thou|thee|thy|thine|hath|doth|shalt|ere|quoth|alas|hark|forsooth|betwixt|wherefore)\b/i;
+const PRACTICAL_EX_RE = /\b(office|company|meeting|client|customer|schedule|flight|train|hotel|airport|report|budget|contract|manager|employee|staff|department|project|delivery|shipment|order|invoice|receipt|conference|branch|service|policy|ticket|passenger|station|street|traffic|parking|building|store|price|payment|email|document|team|work|business|travel|trip|room|fee|cost|deadline|plan|system|equipment|product)\b/i;
+
+/** Điểm chất lượng của một câu ví dụ (cao hơn là tự nhiên, hoàn chỉnh và thực tế hơn). */
+export function scoreExample(text, word = '') {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s) return -100;
+  const words = s.split(/\s+/).filter(Boolean);
+  let score = 0;
+  // Câu hoàn chỉnh: chữ cái đầu viết hoa + dấu kết câu
+  if (/^[A-Z“"']/.test(s)) score += 2;
+  if (/[.?!]["”']?$/.test(s)) score += 3; else score -= 3;
+  // Độ dài lý tưởng cho thẻ học (6–24 từ); đẩy mảnh cụt < 5 từ hoặc câu quá dài xuống sau
+  if (words.length >= 6 && words.length <= 24) score += 3;
+  else if (words.length === 5 || (words.length > 24 && words.length <= 28)) score += 1;
+  else if (words.length < 5) score -= 6;
+  else score -= 3;
+  // Chứa từ mục tiêu (hoặc gốc từ)
+  const w = norm(word);
+  if (w && norm(s).includes(w.length > 4 ? w.slice(0, -1) : w)) score += 2;
+  // Từ vựng ngữ cảnh đời sống / công sở / TOEIC
+  if (PRACTICAL_EX_RE.test(s)) score += 3;
+  // Loại văn cổ, trích dẫn học thuật nặng ngoặc
+  if (ARCHAIC_EX_RE.test(s)) score -= 8;
+  if (/\[[^\]]{12,}\]|\([^)]{24,}\)/.test(s)) score -= 2;
+  return score;
+}
+
+/** Xếp lại danh sách ví dụ ({ en, ... } hoặc chuỗi) theo độ thực tế và tự nhiên (giữ thứ tự cũ khi bằng điểm). */
+export function rankExamples(list, word = '') {
+  return [...(list || [])]
+    .map((item, idx) => ({ item, idx, sc: scoreExample(typeof item === 'string' ? item : item && item.en, word) }))
+    .sort((a, b) => b.sc - a.sc || a.idx - b.idx)
+    .map((x) => x.item);
+}
+
 /**
  * Hợp nhất thành khối dict đúng schema (vocab[].dict; TA.vocab.dictOf giữ nguyên):
  * { retrieved, senses: [{ pos, en | vi, source }], forms: { …, source }, family: [{ word, pos }], synonyms, antonyms,
@@ -289,12 +326,15 @@ export function mergeDict({ core = null, wikt = null, vi = null, datamuse = null
   }
   for (const t of (wikt && wikt.collocations) || []) if (coll.length < 14 && !coll.some((x) => norm(x.text) === norm(t))) coll.push({ text: cut(t, 120), source: 'wiktionary' });
   if (coll.length) out.collocations = coll;
+  const exWord = (core && core.word) || '';
   const ex = [];
+  const wiktEx = [];
   for (const s of (wikt && wikt.senses) || []) {
     if (focus && s.pos !== pos) continue;
-    for (const e of s.examples || []) if (ex.length < 2 && !ex.some((x) => near(x.en, e))) ex.push({ en: cut(e, 300), source: 'wiktionary' });
+    for (const e of s.examples || []) wiktEx.push(e);
   }
-  for (const e of (core && core.examples) || []) if (ex.length < 4 && !ex.some((x) => near(x.en, e))) ex.push({ en: cut(e, 300), source: 'oewn' });
+  for (const e of rankExamples(wiktEx, exWord)) if (ex.length < 2 && !ex.some((x) => near(x.en, e))) ex.push({ en: cut(e, 300), source: 'wiktionary' });
+  for (const e of rankExamples((core && core.examples) || [], exWord)) if (ex.length < 4 && !ex.some((x) => near(x.en, e))) ex.push({ en: cut(e, 300), source: 'oewn' });
   if (ex.length) out.examples = ex;
   const lv = core && core.level;
   if (lv) {

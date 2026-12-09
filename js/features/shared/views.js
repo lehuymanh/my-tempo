@@ -100,9 +100,15 @@
       return html`<figure class="card-img"><img data-file="${card.imageFile}" alt="Ảnh bạn thêm cho “${card.word}”" decoding="async"><figcaption>Ảnh của bạn</figcaption></figure>`;
     }
     const src = TA.vocab.imageOf(card);
-    if (!src) return '';
-    // Không dùng loading="lazy": trong panel cuộn, ảnh lười có thể không bao giờ tải (và không báo lỗi tệp thiếu)
-    return html`<figure class="card-img"><img data-media src="${src}" alt="Ảnh minh hoạ cho “${card.word}”" decoding="async">${card.imageCredit ? html`<figcaption>${card.imageCredit}</figcaption>` : ''}</figure>`;
+    if (src) {
+      // Không dùng loading="lazy": trong panel cuộn, ảnh lười có thể không bao giờ tải (và không báo lỗi tệp thiếu)
+      return html`<figure class="card-img"><img data-media src="${src}" alt="Ảnh minh hoạ cho “${card.word}”" decoding="async">${card.imageCredit ? html`<figcaption>${card.imageCredit}</figcaption>` : ''}</figure>`;
+    }
+    const vd = TA.visualDict && TA.visualDict.isLoaded() && card && card.word ? TA.visualDict.findWord(card.word) : null;
+    if (vd && vd.crop) {
+      return html`<figure class="card-img card-img--visual"><img data-media src="${vd.crop.src}" alt="Minh hoạ 4800 Visual TOEIC cho “${card.word}”" decoding="async"><figcaption><span>4800 Visual TOEIC${vd.unit ? ` · Unit ${vd.unit}` : ''}${vd.unitTitle ? ` (${vd.unitTitle})` : ''}</span> · <a href="${TA.visualDict.pageHref(vd)}">Xem trang sách</a></figcaption></figure>`;
+    }
+    return '';
   }
 
   /** "Khả năng nhớ bây giờ: 87%" (FSRS) cho thẻ đã ôn; thẻ mới thì rỗng. */

@@ -65,6 +65,7 @@
 
         <nav class="subnav" aria-label="Phân mục từ vựng &amp; viết">
           <a class="subnav__link" href="#/vocab">${TA.icon('cards')}Sổ từ vựng</a>
+          <a class="subnav__link" href="#/visual-dict">${TA.icon('image')}Từ điển Hình ảnh</a>
           <a class="subnav__link" href="#/notes" aria-current="page">${TA.icon('pen')}Ghi chú &amp; Viết${all.length ? html`<span class="subnav__badge subnav__badge--neutral">${all.length}</span>` : ''}</a>
         </nav>
 

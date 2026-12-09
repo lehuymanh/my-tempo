@@ -102,6 +102,14 @@
           ${field('Câu ví dụ', html`<textarea class="input" name="example" rows="2" lang="en" placeholder="Tự đặt một câu có dùng từ này">${c.example}</textarea>`, { full: true, hint: 'Tự viết câu của riêng bạn giúp nhớ lâu hơn chép lại (generation effect).' })}
           ${field('Cụm từ đi kèm', html`<input class="input" name="collocations" value="${c.collocations}" placeholder="reimburse sb for sth" lang="en">`, { full: true })}
           ${field('Ghi chú', html`<input class="input" name="note" value="${c.note}" placeholder="Mẹo nhớ, từ đồng nghĩa, bẫy thường gặp…">`, { full: true })}
+          ${TA.wordTools.available() ? html`<div class="field full">
+            <span class="field__label">Ảnh minh hoạ khớp nghĩa <span class="xs muted">(tuỳ chọn, chỉ hiện mặt sau thẻ)</span></span>
+            <div class="word-img-tools">
+              <button type="button" class="btn btn--sm" data-find-image title="Tìm ảnh khớp cả từ tiếng Anh và nghĩa tiếng Việt (Wikidata / Commons; tự bỏ qua từ trừu tượng)">${TA.icon('image', { size: 15 })}Tìm ảnh khớp nghĩa</button>
+              <span class="xs muted" data-img-status></span>
+            </div>
+            <div class="word-img-picker" data-img-picker hidden></div>
+          </div>` : ''}
           ${field('Ngày học', html`<input class="input" type="date" name="date" value="${c.date}" required>`)}
           ${field('Buổi học', html`<select class="input" name="sessionId">${sessionOptions(state, c.sessionId)}</select>`)}
         </div>
@@ -311,6 +319,18 @@
           if (t.closest('[data-dict-close]')) { dictBox.hidden = true; form.word.focus(); return; }
           if (t.closest('[data-dict-online]')) { lookup({ online: true }); return; }
           if (t.closest('[data-go-credits]')) { api.close(); return; }
+          const vdex = t.closest('[data-dict-vd-example]');
+          if (vdex && TA.visualDict) {
+            const hit = TA.visualDict.wordById(vdex.dataset.dictVdExample);
+            if (hit && hit.example) fillField(form.example, hit.example, 'câu ví dụ TOEIC');
+            return;
+          }
+          const vdco = t.closest('[data-dict-vd-colloc]');
+          if (vdco && TA.visualDict) {
+            const hit = TA.visualDict.wordById(vdco.dataset.dictVdColloc);
+            if (hit && hit.collocation) appendField(form.collocations, hit.collocation, '; ', 'Cụm từ đi kèm');
+            return;
+          }
           const d = looked && looked.merged;
           if (!d) return;
           const ex = t.closest('[data-dict-example]');
@@ -320,6 +340,113 @@
           const nt = t.closest('[data-dict-note]');
           if (nt) { const line = TA.dictView.noteLine(d, nt.dataset.dictNote); if (line) appendField(form.note, line, '. ', 'Ghi chú'); }
         });
+
+        // Bộ tìm ảnh khớp nghĩa song ngữ Anh–Việt (Wikidata/Commons qua Nhip.cmd; tự bỏ qua từ trừu tượng)
+        let pendingImg = null; // { file, credit } cho từ đang tạo mới
+        const imgBtn = el.querySelector('[data-find-image]');
+        const imgStatus = el.querySelector('[data-img-status]');
+        const imgPicker = el.querySelector('[data-img-picker]');
+        const dataUrlToFile = (dataUrl, mime, name) => {
+          const b64 = String(dataUrl || '').split(',')[1] || '';
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return new File([bytes], name, { type: mime || 'image/jpeg' });
+        };
+        if (imgBtn && imgPicker) {
+          let lastCands = [];
+          const runImgSearch = async ({ force = false } = {}) => {
+            const w = form.word.value.trim();
+            const m = form.meaning.value.trim();
+            const posVal = form.pos.value;
+            if (!w) { TA.ui.toast('Nhập từ tiếng Anh trước khi tìm ảnh', { type: 'info' }); form.word.focus(); return; }
+            if (!force && TA.visualDict && TA.visualDict.isLoaded()) {
+              const vd = TA.visualDict.findWord(w);
+              if (vd && vd.crop) {
+                imgPicker.hidden = false;
+                imgPicker.innerHTML = String(html`
+                  <div class="small"><b>Đã có tranh minh hoạ sẵn từ 4800 Visual TOEIC</b> (Unit ${vd.unit || '—'} · tự hiện ở mặt sau thẻ ôn, không cần tải ảnh mạng).</div>
+                  <div class="row-wrap"><button type="button" class="btn btn--sm" data-img-force>Vẫn tìm thêm ảnh chụp thật</button><button type="button" class="btn btn--ghost btn--sm" data-img-close>Đóng</button></div>
+                `);
+                return;
+              }
+            }
+            imgBtn.disabled = true;
+            if (imgStatus) imgStatus.textContent = 'Đang đối chiếu khái niệm Anh–Việt…';
+            try {
+              const r = await W.wordImage(w, { meaning: m, pos: posVal, force });
+              if (imgStatus) imgStatus.textContent = '';
+              imgPicker.hidden = false;
+              if (r.skip) {
+                imgPicker.innerHTML = String(html`
+                  <p class="small">${TA.icon('info', { size: 15 })} ${r.reason || 'Từ này trừu tượng hoặc khó minh hoạ — không cần gắn ảnh.'}</p>
+                  <div class="row-wrap"><button type="button" class="btn btn--sm" data-img-force>Vẫn thử tìm ảnh</button><button type="button" class="btn btn--ghost btn--sm" data-img-close>Bỏ qua (Khuyên dùng)</button></div>
+                `);
+                return;
+              }
+              lastCands = r.candidates || [];
+              if (!lastCands.length) {
+                imgPicker.innerHTML = String(html`
+                  <p class="small muted">Không tìm được ảnh an toàn, khớp nghĩa cho “<span lang="en">${w}</span>”. Nên học từ này bằng câu ví dụ hoặc dán ảnh riêng (Ctrl V).</p>
+                  <button type="button" class="btn btn--ghost btn--sm" data-img-close>Đóng</button>
+                `);
+                return;
+              }
+              const headMsg = r.concept
+                ? `Khớp khái niệm Wikidata: ${r.concept.vi || r.concept.en}${r.concept.desc ? ` (${r.concept.desc})` : ''}`
+                : 'Ảnh tham khảo từ Wikimedia Commons / Openverse — chỉ bấm chọn nếu đúng nghĩa bạn học:';
+              imgPicker.innerHTML = String(html`
+                <div class="row-wrap" style="justify-content:space-between"><span class="xs muted">${headMsg}</span><button type="button" class="btn btn--ghost btn--sm" data-img-close>Đóng</button></div>
+                <div class="word-img-picker__grid">${lastCands.map((it, idx) => html`
+                  <button type="button" class="word-img-opt" data-img-choose="${idx}">
+                    <img src="${it.thumbUrl}" alt="${it.title}" decoding="async">
+                    <span class="word-img-opt__meta">${it.pick === r.autoPick || it.fromP18 ? html`<b style="color:var(--good)">Khớp chính xác</b>` : 'Tham khảo'} · ${it.license || 'CC'}</span>
+                  </button>`)}</div>
+              `);
+            } catch (err) {
+              if (imgStatus) imgStatus.textContent = '';
+              TA.ui.toast(err.message || 'Không tìm được ảnh lúc này', { type: 'error' });
+            } finally {
+              imgBtn.disabled = false;
+            }
+          };
+          imgBtn.addEventListener('click', () => runImgSearch());
+          imgPicker.addEventListener('click', async (ev) => {
+            if (ev.target.closest('[data-img-close]')) { imgPicker.hidden = true; return; }
+            if (ev.target.closest('[data-img-force]')) { runImgSearch({ force: true }); return; }
+            const btn = ev.target.closest('[data-img-choose]');
+            if (!btn) return;
+            const cnd = lastCands[Number(btn.dataset.imgChoose)];
+            if (!cnd) return;
+            btn.disabled = true;
+            if (imgStatus) imgStatus.textContent = 'Đang tải & làm sạch ảnh…';
+            try {
+              const res = await W.pickWordImage({ word: form.word.value.trim(), source: cnd.source, pick: cnd.pick });
+              const file = dataUrlToFile(res.dataUrl, res.mime, `${form.word.value.trim().slice(0, 30) || 'word'}.${res.mime === 'image/png' ? 'png' : 'jpg'}`);
+              if (isEdit && card) {
+                await TA.media.setImage(card.id, file);
+                if (res.credit) TA.store.update((s) => TA.vocab.update(s, card.id, { imageCredit: res.credit }), { quiet: true });
+                imgPicker.hidden = true;
+                if (imgStatus) imgStatus.textContent = 'Đã gắn ảnh (xoá siêu dữ liệu EXIF).';
+                TA.ui.toast('Đã gắn ảnh khớp nghĩa cho mặt sau thẻ.');
+                box?.querySelector('[data-image-drop]') && (() => { const cur = TA.store.get().vocab.find((x) => x.id === card.id); if (cur) { box.innerHTML = String(wordDetail(TA.store.get(), cur)); TA.media.hydrate(box); } })();
+              } else {
+                pendingImg = { file, credit: res.credit || '' };
+                imgPicker.innerHTML = String(html`
+                  <div class="row-wrap" style="align-items:center">
+                    <img src="${res.dataUrl}" alt="Ảnh đã chọn" style="width:96px;height:72px;object-fit:contain;border-radius:var(--r-sm);background:var(--paper);border:1px solid var(--line)">
+                    <div class="stack" style="gap:4px"><span class="small"><b>Đã chọn ảnh</b> (sẽ lưu cùng từ khi bấm Thêm từ)</span><span class="xs muted">${res.credit || ''}</span></div>
+                  </div>
+                `);
+                if (imgStatus) imgStatus.textContent = '';
+              }
+            } catch (err) {
+              btn.disabled = false;
+              if (imgStatus) imgStatus.textContent = '';
+              TA.ui.toast(err.message || 'Không tải được ảnh này', { type: 'error' });
+            }
+          });
+        }
         // Mở panel là nạp lõi (một lần, nền); xong thì có huy hiệu cho phiên âm đang có; nếu mở từ bôi đen thì tự tra lõi offline
         TA.dict.ensureCore().then(() => {
           showIpaCheck();
@@ -359,6 +486,13 @@
               if (saved && !v.ipaSource) delete saved.ipaSource;
             } else saved = TA.vocab.add(s, v);
           });
+          if (!isEdit && saved && pendingImg && pendingImg.file) {
+            const pImg = pendingImg;
+            pendingImg = null;
+            TA.media.setImage(saved.id, pImg.file).then(() => {
+              if (pImg.credit) TA.store.update((s) => TA.vocab.update(s, saved.id, { imageCredit: pImg.credit }), { quiet: true });
+            }).catch(() => { /* giữ nguyên từ đã lưu */ });
+          }
           TA.ui.toast(isEdit ? 'Đã lưu từ vựng' : `Đã thêm “${v.word}”`);
           onSaved && onSaved(saved);
           if (again) {
@@ -367,6 +501,9 @@
             autoIpa = '';
             ipaNote.hidden = true;
             other = null; serverCheck = null; looked = null; autoMeaning = ''; autoPos = ''; autoMeaningEn = false;
+            pendingImg = null;
+            if (imgPicker) imgPicker.hidden = true;
+            if (imgStatus) imgStatus.textContent = '';
             showMeaningNote();
             dictBox.hidden = true;
             ipaCheck.hidden = true;

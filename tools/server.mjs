@@ -54,7 +54,9 @@ import { lookupIpa } from './lib/ipa.mjs';
 import { loadCore, lookupCore } from './lib/dict-core.mjs';
 import { mergeDict } from './lib/dict.mjs';
 import { onlineClients, lookupOnline, readDatamuseKey, CACHE_DAYS } from './lib/dict-online.mjs';
-import { createClient, NetError } from './lib/wikimedia.mjs';
+import { createClient, NetError, wikidataSearch, wikidataEntities, commonsFiles, commonsImageSearch, openverseSearch, openverseImage, fileTitle, imageKind, THUMB_WIDTH, OPENVERSE_ID } from './lib/wikimedia.mjs';
+import { resolveConcept, rankCandidates, autoChoice, cleanImage, assessVisualizability, meaningParts } from './lib/image-pick.mjs';
+import { creditText } from './lib/audio.mjs';
 import { createEngine, defaultCommand } from './lib/engine.mjs';
 import { createYoutubeSetup } from './lib/youtube-setup.mjs';
 import { LIMITS, HttpError, limitFor, sizeText, declaredLength, freeSpace, sendFile, receive, moveInto, writeJsonAtomic, cleanTemp, createUploads, tempName, DAY_MS } from './lib/stream.mjs';
@@ -436,6 +438,8 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       }
     }
     if (p === '/api/dict' && m === 'GET') return apiDict(res, url);
+    if (p === '/api/word-image' && m === 'GET') return apiWordImage(res, url);
+    if (p === '/api/word-image/pick' && m === 'POST') return apiWordImagePick(req, res);
     if (p === '/api/mock' && m === 'POST') return apiMock(req, res);
     if (p === '/api/setup-ai' && m === 'GET') return send(res, 200, { rows: setupAi.plan({ root, ...setupEnv }) });
     if (p === '/api/setup-ai' && m === 'POST') {
@@ -545,6 +549,121 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       // Đầu mục HTTP chỉ nhận ASCII: none (không gọi mạng) · cache (bộ đệm SQLite) · network
       'Server-Timing': `core;dur=${(t1 - t0).toFixed(1)}, online;desc="${on ? (cached ? 'cache' : 'network') : 'none'}";dur=${(t2 - t1).toFixed(1)}`,
     });
+  }
+
+  // ---------- Gợi ý ảnh khớp nghĩa song ngữ cho từ người dùng tự thêm (dùng ALLOWED_HOSTS sẵn có: Wikidata, Commons, Openverse) ----------
+  const imgNet = () => createClient({ minIntervalMs: 600 });
+  const viShort = (m) => String(m || '').replace(/\([^)]*\)/g, ' ').split(/[,;/|]/)[0].replace(/\s+/g, ' ').trim();
+  const softNet = (e) => e instanceof NetError && (e.code === 'http' || e.code === 'api');
+
+  async function apiWordImage(res, url) {
+    const w = String(url.searchParams.get('w') || '').normalize('NFC').trim().slice(0, 80);
+    const meaning = String(url.searchParams.get('meaning') || '').normalize('NFC').trim().slice(0, 160);
+    const pos = String(url.searchParams.get('pos') || '').trim().slice(0, 8);
+    const force = url.searchParams.get('force') === '1';
+    if (!w) return fail(res, 400, 'thiếu từ tiếng Anh');
+
+    const vis = assessVisualizability({ word: w, meaning, pos });
+    if (!vis.visualizable && !force) {
+      return send(res, 200, { ok: true, skip: true, abstract: true, reason: vis.reason, concept: null, auto: null, candidates: [] });
+    }
+    const net = imgNet();
+    try {
+      let enIds = [], viIds = [], entities = new Map();
+      try {
+        enIds = await wikidataSearch(net, w, 'en');
+        if (meaningParts(meaning).length) viIds = await wikidataSearch(net, viShort(meaning), 'vi');
+        const ids = [...new Set([...enIds, ...viIds])];
+        if (ids.length) entities = await wikidataEntities(net, ids);
+      } catch (e) { if (!softNet(e)) throw e; }
+
+      const concept = resolveConcept({ word: w, meaning }, enIds, viIds, entities);
+      const head = [];
+      if (concept && concept.p18) {
+        try {
+          const info = (await commonsFiles(net, [concept.p18], { thumbWidth: THUMB_WIDTH })).get(concept.p18);
+          if (info && info.thumbUrl) {
+            head.push({
+              source: 'commons', title: info.title, license: info.license, author: info.author, thumbUrl: info.thumbUrl,
+              pageUrl: info.descriptionUrl, pick: info.title, categories: info.categories, description: info.description,
+              width: info.width, height: info.height, mime: info.mime, fromP18: true,
+            });
+          }
+        } catch (e) { if (!softNet(e)) throw e; }
+      }
+      if (concept && !concept.p18 && !force) {
+        return send(res, 200, {
+          ok: true, skip: true, abstract: true, concept, auto: null, candidates: [],
+          reason: `“${w}” (${concept.vi || meaning}) là khái niệm trừu tượng trên Wikidata (không có ảnh đại diện) — nên học qua câu ví dụ thay vì gắn ảnh.`,
+        });
+      }
+      const found = await commonsImageSearch(net, w, { limit: 6 });
+      let list = [...head, ...found.accepted];
+      if (new Set(list.map((c) => String(c.pick || c.title).toLowerCase())).size < 3) {
+        try { list = [...list, ...(await openverseSearch(net, w, { limit: 5 }))]; } catch (e) { if (!softNet(e)) throw e; }
+      }
+      const r = rankCandidates(list, { concept, word: w });
+      const top = r.ranked.slice(0, 4).map((c) => ({
+        source: c.source,
+        pick: c.pick,
+        title: c.title,
+        thumbUrl: c.thumbUrl,
+        pageUrl: c.pageUrl || '',
+        author: c.author || '',
+        license: c.license ? c.license.short : '',
+        fromP18: !!c.fromP18,
+        score: c.score,
+        why: c.why || [],
+      }));
+      const auto = autoChoice(concept, r.ranked);
+      return send(res, 200, {
+        ok: true, skip: false, abstract: false, concept,
+        autoPick: auto ? auto.pick : '',
+        candidates: top,
+      });
+    } catch (e) {
+      return fail(res, 502, e instanceof NetError ? e.message : `không tìm được ảnh: ${e.message}`);
+    }
+  }
+
+  async function apiWordImagePick(req, res) {
+    const j = await readJson(req, 64 * 1024);
+    const word = String((j && j.word) || '').normalize('NFC').trim().slice(0, 80);
+    const source = j && j.source === 'openverse' ? 'openverse' : 'commons';
+    const pick = String((j && j.pick) || '').trim().slice(0, 300);
+    if (!word || !pick) return fail(res, 400, 'thiếu từ hoặc mã ảnh');
+    const net = imgNet();
+    try {
+      let info;
+      if (source === 'openverse') {
+        const id = pick.replace(/^openverse:/i, '');
+        if (!OPENVERSE_ID.test(id)) return fail(res, 400, 'mã ảnh Openverse không hợp lệ');
+        info = await openverseImage(net, id);
+      } else {
+        const title = fileTitle(pick);
+        if (!title) return fail(res, 400, 'tên tệp Wikimedia Commons không hợp lệ');
+        info = (await commonsFiles(net, [title], { thumbWidth: THUMB_WIDTH })).get(title);
+      }
+      if (!info || !info.thumbUrl) return fail(res, 404, 'không tìm thấy ảnh thu nhỏ');
+      if (!info.license || !info.license.ok) return fail(res, 400, 'giấy phép ảnh không phù hợp (chỉ nhận PD, CC0, CC BY, CC BY-SA)');
+      const raw = await net.getBinary(info.thumbUrl, { maxBytes: 150 * 1024 });
+      if (!imageKind(raw)) return fail(res, 400, 'tệp tải về không phải ảnh hợp lệ');
+      const cleaned = cleanImage(raw);
+      const mime = cleaned.kind === 'png' ? 'image/png' : 'image/jpeg';
+      const entry = {
+        term: word, kind: 'image', source, sourceTitle: source === 'commons' ? info.title : pick,
+        author: info.author || '', license: info.license.short, pageUrl: info.descriptionUrl || info.pageUrl || '',
+      };
+      return send(res, 200, {
+        ok: true,
+        mime,
+        dataUrl: `data:${mime};base64,${cleaned.buf.toString('base64')}`,
+        credit: creditText(entry),
+        removed: cleaned.removed,
+      });
+    } catch (e) {
+      return fail(res, 502, e instanceof NetError ? e.message : `không tải được ảnh: ${e.message}`);
+    }
   }
 
   // ---------- Đề thi thử: POST /api/mock (docs/ke-hoach-v3.md §C2; lõi tools/lib/mock.mjs, cùng lệnh `mock new` của CLI) ----------
