@@ -240,7 +240,7 @@
         <tbody>
           <tr><td>Hành trình</td><td>Trang chủ: việc hôm nay, <span class="ui">Gợi ý ROI cao nhất hôm nay</span>, <span class="ui">4 kỹ năng TOEIC</span>, bản đồ 5 chặng &amp; 4 cột mốc, kế hoạch <span class="ui">Nếu–Thì</span>, <span class="ui">Cân bằng 4 mạch học</span>, mục tiêu tuần, lời nhắc đối chiếu &amp; sao lưu.</td></tr>
           <tr><td>Ôn tập</td><td>Ôn thẻ từ vựng FSRS-6 đến hạn (hoặc <span class="ui">Nhịp nhanh 5 phút</span>); xem số thẻ cần ôn trong 14 ngày tới.</td></tr>
-          <tr><td>Từ vựng</td><td>Sổ từ: lọc theo trạng thái Mới, Đang nhớ, Học lại, Vững; sửa từ; nhập từ <span class="ui">Bộ từ 4800 TOEIC</span> (400 từ offline) hoặc tệp <span class="ui">CSV / Anki</span>. Chuyển nhanh sang <span class="ui">Ghi chú &amp; Viết</span> ngay ở thanh đầu trang.</td></tr>
+          <tr><td>Từ vựng</td><td>Sổ từ: lọc theo trạng thái Mới, Đang nhớ, Học lại, Vững; sửa từ; nhập từ <span class="ui">Bộ từ 4800 TOEIC</span> (400 từ offline) hoặc tệp <span class="ui">CSV / Anki</span>. Chuyển nhanh sang <span class="ui">Từ điển Hình ảnh</span> và <span class="ui">Ghi chú &amp; Viết</span> ngay ở thanh đầu trang.</td></tr>
           <tr><td>Bài tập</td><td>Mọi bài tập và kết quả; chuyển nhanh sang <span class="ui">Lỗi sai</span> ngay đầu trang. Đề thi thử có nút <span class="ui">Vào phòng thi</span> và <span class="ui">Tạo đề thi thử</span>.</td></tr>
           <tr><td>Nói &amp; Viết</td><td>Luyện thi TOEIC Speaking (11 câu, ghi âm 16 kHz) &amp; Writing (8 câu, đồng hồ từng phần), quản lý thư viện đề, xem lịch sử bài đã nộp, điểm rubric và chấm bài qua Claude Code / MCP <code>toeic-speaking</code> (mở bằng <code>Nhip.cmd</code>). Xem <a href="#noi-viet">Nói &amp; Viết</a>.</td></tr>
           <tr><td>Tiến độ</td><td><span class="ui">Tiến độ 4 kỹ năng TOEIC</span> (L · R · S · W), <span class="ui">Tổng kết 7 ngày gần nhất</span> (kèm nút <span class="ui">Sao chép tóm tắt tuần</span>), điểm thi thử, độ chính xác theo Part, tỉ lệ nhớ đúng, bản đồ nhiệt những ngày có học.</td></tr>
@@ -252,6 +252,7 @@
       <table class="t-wrap">
         <thead><tr><th>Trang</th><th>Dùng để</th><th>Mở từ</th></tr></thead>
         <tbody>
+          <tr><td>Từ điển Hình ảnh</td><td>Xem các trang minh hoạ của bộ <em>4800 Visual TOEIC Words</em> đã Việt hoá phần tiếng Hàn ngay trên tranh gốc (lưu cục bộ ở <code>tai-lieu/visual-toeic/</code>), bật/tắt chế độ <span class="ui">Tấm lọc đỏ</span> để tự nhớ, bấm trực tiếp vào từ để nghe &amp; thêm vào FSRS, và tự gắn tranh cắt vào mặt sau thẻ ôn.</td><td>Thanh chuyển mục đầu trang <span class="ui">Từ vựng</span>, <kbd>Ctrl</kbd> <kbd>K</kbd></td></tr>
           <tr><td>Ghi chú &amp; Viết</td><td>Sổ ghi chú Markdown và <span class="ui">Nhật ký viết</span> tiếng Anh có gợi ý đề &amp; từ FSRS cần dùng thử; bôi đen 1–4 từ tiếng Anh bất kỳ ở đâu cũng có nút <span class="ui">+ Thẻ</span> tạo thẻ kèm câu ví dụ.</td><td>Thanh chuyển mục đầu trang <span class="ui">Từ vựng</span>, menu <span class="ui">+</span>, menu <kbd>⋯</kbd>, <kbd>Ctrl</kbd> <kbd>K</kbd></td></tr>
           <tr><td>Lịch học</td><td>Các buổi học theo tháng. Bấm một ngày để xem hoặc tạo buổi học.</td><td>Menu <kbd>⋯</kbd>, nút <span class="ui">Mở lịch</span> trên Hành trình, <kbd>Ctrl</kbd> <kbd>K</kbd></td></tr>
           <tr><td>Lỗi sai</td><td>Sổ lỗi sai, lọc theo loại lỗi, Part và <span class="ui">Chưa ôn lại</span>; nút <span class="ui">Ôn xoáy</span> 5 hoặc 10 lỗi ngay tại chỗ; hiện 30 lỗi một lần, bấm <span class="ui">Xem thêm</span> để xem tiếp.</td><td>Thanh chuyển mục đầu trang <span class="ui">Bài tập</span>, menu <kbd>⋯</kbd>, <kbd>Ctrl</kbd> <kbd>K</kbd></td></tr>
@@ -697,6 +698,7 @@ args = ["C:/đường/dẫn/Nhip/tools/mcp-server.mjs"]</code></pre></li>
           <tr><td>Mọi trang</td><td><kbd>Ctrl</kbd> <kbd>K</kbd> hoặc <kbd>/</kbd></td><td>Tìm nhanh từ, buổi học, lệnh</td></tr>
           <tr><td>Mọi trang (bôi đen 1–4 từ tiếng Anh)</td><td>Bấm nút <span class="ui">+ Thẻ</span></td><td>Tạo thẻ từ vựng điền sẵn từ và câu ví dụ</td></tr>
           <tr><td>Mọi trang</td><td><kbd>Alt</kbd> <kbd>M</kbd></td><td>Mở hoặc đóng ô <span class="ui">Tra nhanh Merriam-Webster</span> (chữ đang bôi đen được điền sẵn); không dùng được khi đang thi ở chế độ Thi thật</td></tr>
+          <tr><td>Từ điển Hình ảnh</td><td><kbd>←</kbd> <kbd>→</kbd> / <kbd>H</kbd></td><td>Lật trang sách tranh / Bật tắt chế độ <span class="ui">Tấm lọc đỏ</span> (ẩn hoặc hiện nghĩa tiếng Việt trong ô từ)</td></tr>
           <tr><td>Ghi chú &amp; Viết</td><td><kbd>Ctrl</kbd> <kbd>S</kbd></td><td>Lưu nhanh ghi chú hoặc nhật ký viết</td></tr>
           <tr><td>Ô tra nhanh</td><td><kbd>Enter</kbd> / <kbd>Esc</kbd></td><td>Tra từ trong ô (mở cửa sổ Merriam-Webster) / đóng ô</td></tr>
           <tr><td>Nút tra nhanh (đang được chọn)</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Đổi chỗ nút nổi: trái, phải đổi mép; lên, xuống dịch dần</td></tr>

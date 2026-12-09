@@ -1,0 +1,264 @@
+/**
+ * Từ điển Hình ảnh "4800 Visual TOEIC Words" (docs/ke-hoach-v6.md §2).
+ *  - Dữ liệu & ảnh trích từ PDF lưu cục bộ ở tai-lieu/visual-toeic/ (đã .gitignore, không vào gói phát hành).
+ *  - Nạp lười tai-lieu/visual-toeic/catalog.js bằng thẻ <script async> giống TA.dict.ensureCore, nên chạy đồng nhất
+ *    trên cả Nhip.cmd (http://127.0.0.1) lẫn mở trực tiếp index.html (file://), không bị lỗi CORS.
+ *  - Nếu máy chưa tạo tai-lieu/visual-toeic/catalog.js, ensure() trả null êm ái (không văng lỗi lặp) và mọi hàm tra
+ *    trả null/[] ngay để ứng dụng hoạt động bình thường.
+ */
+(function (TA) {
+  'use strict';
+
+  const CATALOG_SRC = 'tai-lieu/visual-toeic/catalog.js';
+  const U = TA.util;
+
+  function current() {
+    const c = window.TA_VISUAL_DICT;
+    return c && typeof c === 'object' && Array.isArray(c.words) && c.pages && typeof c.pages === 'object' ? c : null;
+  }
+
+  let pending = null;
+  let unavailable = false;
+
+  const isLoaded = () => !!current();
+  const isUnavailable = () => unavailable && !current();
+
+  /** Nạp catalog.js một lần → Promise<catalog | null>. Phát TA.bus 'visual-dict:ready' khi nạp xong. */
+  function ensure({ doc = typeof document === 'undefined' ? null : document, src = CATALOG_SRC, force = false } = {}) {
+    const ready = current();
+    if (ready) return Promise.resolve(ready);
+    if (unavailable && !force) return Promise.resolve(null);
+    if (pending) return pending;
+    if (!doc || typeof doc.createElement !== 'function') return Promise.resolve(null);
+    if (force) unavailable = false;
+    pending = new Promise((resolve) => {
+      const s = doc.createElement('script');
+      const finish = (cat) => {
+        pending = null;
+        if (!cat) {
+          unavailable = true;
+          if (s.parentNode) s.parentNode.removeChild(s);
+          resolve(null);
+          return;
+        }
+        unavailable = false;
+        resolve(cat);
+        if (TA.bus) TA.bus.emit('visual-dict:ready', cat);
+      };
+      s.onload = () => finish(current());
+      s.onerror = () => finish(null);
+      s.async = true;
+      s.src = src;
+      s.setAttribute('data-visual-dict', '1');
+      (doc.head || doc.body || doc.documentElement).appendChild(s);
+    });
+    return pending;
+  }
+
+  // ---------- Chuẩn hoá khoá tra từ ----------
+  function normKey(w) {
+    return String(w || '')
+      .normalize('NFC')
+      .trim()
+      .toLowerCase()
+      .replace(/[’‘]/g, "'")
+      .replace(/\s+/g, ' ');
+  }
+
+  /** Sinh các biến thể khoá hợp lệ từ 1 mục từ sách (vd. "(hand)rail" → "handrail", "rail"; "lofty/towering" → "lofty", "towering"). */
+  function expandKeys(rawWord, aliases = []) {
+    const out = new Set();
+    const add = (s) => {
+      const k = normKey(s).replace(/^[★*·•\s]+|[★*·•\s]+$/g, '');
+      if (!k) return;
+      out.add(k);
+      if (k.includes('-')) out.add(k.replace(/-/g, ' '));
+    };
+    const base = String(rawWord || '');
+    add(base);
+    // Dạng có ngoặc đơn tuỳ chọn: "(hand)rail" → "handrail" và "rail"; "(pedestrian) overpass" → "pedestrian overpass" và "overpass"
+    if (/\([^)]+\)/.test(base)) {
+      add(base.replace(/[()]/g, ''));
+      add(base.replace(/\([^)]*\)/g, ' '));
+    }
+    // Dạng ngoặc vuông thay thế: "vacant[empty] seat" → "vacant seat", "empty seat"
+    if (/\[[^\]]+\]/.test(base)) {
+      const m = base.match(/^([^[\]]*?)(\S+)\s*\[([^\]]+)\](.*)$/);
+      if (m) {
+        add(`${m[1]}${m[2]}${m[4]}`);
+        add(`${m[1]}${m[3]}${m[4]}`);
+      }
+      add(base.replace(/\[[^\]]*\]/g, ' '));
+    }
+    // Dạng gạch chéo: "lofty/towering", "crossing/junction"
+    if (base.includes('/')) {
+      for (const part of base.split('/')) add(part);
+    }
+    for (const a of aliases || []) add(a);
+    return [...out];
+  }
+
+  const CACHE = new WeakMap();
+  function indexOf(cat = current()) {
+    if (!cat) return null;
+    if (CACHE.has(cat)) return CACHE.get(cat);
+    const byId = new Map();
+    const byKey = new Map();
+    const byPage = new Map();
+    for (const w of cat.words || []) {
+      byId.set(w.id, w);
+      const list = byPage.get(w.page) || [];
+      list.push(w);
+      byPage.set(w.page, list);
+      for (const k of expandKeys(w.word, w.aliases)) {
+        if (!byKey.has(k)) byKey.set(k, w);
+        else {
+          // Ưu tiên mục có ảnh cắt minh hoạ (cropId) hơn mục chưa có ảnh cắt
+          const prev = byKey.get(k);
+          if (!prev.cropId && w.cropId) byKey.set(k, w);
+        }
+      }
+    }
+    const pageNums = Object.keys(cat.pages || {}).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+    const built = { byId, byKey, byPage, pageNums };
+    CACHE.set(cat, built);
+    return built;
+  }
+
+  function hydrateWord(w, cat = current()) {
+    if (!w || !cat) return null;
+    const crop = w.cropId && cat.crops ? cat.crops[w.cropId] || null : null;
+    const pageInfo = cat.pages ? cat.pages[String(w.page)] || null : null;
+    return { ...w, crop, pageInfo };
+  }
+
+  /** Tra một từ tiếng Anh trong Từ điển Hình ảnh → entry kèm crop & pageInfo | null. */
+  function findWord(word, cat = current()) {
+    const idx = indexOf(cat);
+    if (!idx) return null;
+    const k = normKey(word);
+    if (!k) return null;
+    const tries = [k, k.replace(/-/g, ' '), k.replace(/\s+/g, '-')];
+    // Dạng số nhiều / chia động từ đơn giản nếu không khớp nguyên mẫu
+    if (k.length > 3 && k.endsWith('ies')) tries.push(`${k.slice(0, -3)}y`);
+    if (k.length > 3 && k.endsWith('es')) tries.push(k.slice(0, -2));
+    if (k.length > 2 && k.endsWith('s')) tries.push(k.slice(0, -1));
+    if (k.length > 4 && k.endsWith('ed')) tries.push(k.slice(0, -2), k.slice(0, -1));
+    if (k.length > 5 && k.endsWith('ing')) tries.push(k.slice(0, -3), `${k.slice(0, -3)}e`);
+    for (const t of tries) {
+      const hit = idx.byKey.get(t);
+      if (hit) return hydrateWord(hit, cat);
+    }
+    return null;
+  }
+
+  function wordById(id, cat = current()) {
+    const idx = indexOf(cat);
+    if (!idx) return null;
+    return hydrateWord(idx.byId.get(id), cat);
+  }
+
+  function stages(cat = current()) {
+    return cat && Array.isArray(cat.stages) ? cat.stages : [];
+  }
+
+  function units(stage = 0, cat = current()) {
+    if (!cat || !Array.isArray(cat.units)) return [];
+    const st = Number(stage) || 0;
+    return st ? cat.units.filter((u) => Number(u.stage) === st) : cat.units;
+  }
+
+  function page(pno, cat = current()) {
+    const idx = indexOf(cat);
+    if (!idx) return null;
+    const n = Number(pno);
+    const p = cat.pages[String(n)];
+    if (!p) return null;
+    const words = (idx.byPage.get(n) || []).map((w) => hydrateWord(w, cat));
+    const crops = (p.cropIds || []).map((id) => cat.crops && cat.crops[id]).filter(Boolean);
+    return { ...p, words, crops };
+  }
+
+  function firstPage(stage = 0, cat = current()) {
+    const idx = indexOf(cat);
+    if (!idx || !idx.pageNums.length) return null;
+    const st = Number(stage) || 0;
+    if (st) {
+      const hit = idx.pageNums.find((n) => Number(cat.pages[String(n)]?.stage) === st);
+      if (hit != null) return hit;
+    }
+    return idx.pageNums[0];
+  }
+
+  function neighbors(pno, cat = current()) {
+    const idx = indexOf(cat);
+    if (!idx) return { prev: null, next: null };
+    const i = idx.pageNums.indexOf(Number(pno));
+    if (i < 0) return { prev: null, next: null };
+    return {
+      prev: i > 0 ? idx.pageNums[i - 1] : null,
+      next: i + 1 < idx.pageNums.length ? idx.pageNums[i + 1] : null,
+    };
+  }
+
+  /** Tìm kiếm không dấu trên từ tiếng Anh, nghĩa tiếng Việt, ví dụ, ghi chú và tên Unit. */
+  function search(query, { stage = 0, unit = '', limit = 60 } = {}, cat = current()) {
+    if (!cat || !Array.isArray(cat.words)) return [];
+    const st = Number(stage) || 0;
+    const q = U.fold(query || '');
+    const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    const out = [];
+    for (const w of cat.words) {
+      if (st && Number(w.stage) !== st) continue;
+      if (unit && String(w.unit) !== String(unit)) continue;
+      if (tokens.length) {
+        const hay = U.fold(`${w.word} ${(w.aliases || []).join(' ')} ${w.vi || ''} ${w.example || ''} ${w.note || ''} ${w.unitTitle || ''}`);
+        if (!tokens.every((t) => hay.includes(t))) continue;
+      }
+      out.push(hydrateWord(w, cat));
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  function summary(cat = current()) {
+    if (!cat) return null;
+    const idx = indexOf(cat);
+    return {
+      totalPages: Number(cat.totalPages) || 281,
+      localizedPages: idx ? idx.pageNums.length : 0,
+      stagesCount: (cat.stages || []).length,
+      unitsCount: (cat.units || []).length,
+      wordsCount: (cat.words || []).length,
+      cropsCount: Object.keys(cat.crops || {}).length,
+    };
+  }
+
+  /** Link mở thẳng tới đúng trang và chọn sẵn từ trong #/visual-dict. */
+  function pageHref(entry) {
+    if (!entry || !entry.page) return '#/visual-dict';
+    const q = [`page=${encodeURIComponent(entry.page)}`];
+    if (entry.id) q.push(`word=${encodeURIComponent(entry.id)}`);
+    return `#/visual-dict?${q.join('&')}`;
+  }
+
+  TA.visualDict = {
+    CATALOG_SRC,
+    current,
+    isLoaded,
+    isUnavailable,
+    ensure,
+    normKey,
+    expandKeys,
+    findWord,
+    wordById,
+    stages,
+    units,
+    page,
+    firstPage,
+    neighbors,
+    search,
+    summary,
+    pageHref,
+  };
+})(window.TA);

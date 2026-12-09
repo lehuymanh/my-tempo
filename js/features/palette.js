@@ -18,6 +18,7 @@
     { id: 'add-exercise', label: 'Ghi bài tập / kết quả', icon: 'clipboard', group: 'Tạo mới', keywords: 'bai tap diem', run: () => TA.forms.exercise() },
     { id: 'add-mock', label: 'Ghi điểm thi thử', icon: 'cap', group: 'Tạo mới', keywords: 'de thi thu mock', run: () => TA.forms.exercise({ preset: { kind: 'mock', scope: 'full', title: 'Đề thi thử' } }) },
     { id: 'start-review', label: 'Bắt đầu ôn tập', icon: 'repeat', group: 'Đi tới', keywords: 'on the flashcard', run: go('/review') },
+    { id: 'visual-dict', label: 'Từ điển Hình ảnh 4800 TOEIC', icon: 'image', group: 'Đi tới', keywords: 'tu dien hinh anh 4800 visual toeic sach tranh', run: go('/visual-dict') },
     { id: 'backup', label: 'Xuất sao lưu', icon: 'download', group: 'Dữ liệu', keywords: 'backup export', run: async () => { await TA.backup.exportData(); TA.ui.toast('Đã xuất tệp sao lưu'); } },
     { id: 'method', label: 'Phương pháp học', icon: 'flask', group: 'Đi tới', keywords: 'khoa hoc nguyen tac', run: go('/method') },
     { id: 'guide', label: 'Hướng dẫn sử dụng', icon: 'book', group: 'Đi tới', keywords: 'huong dan tro giup cach dung help', run: () => { location.href = 'huong-dan.html'; } },

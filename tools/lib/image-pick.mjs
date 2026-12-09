@@ -144,6 +144,47 @@ export function autoChoice(concept, ranked) {
   return top;
 }
 
+// ---------- Lọc từ quá trừu tượng / khó minh hoạ (không ép gán ảnh gây sai ngữ cảnh) ----------
+const ABSTRACT_WORDS = new Set([
+  'however', 'therefore', 'moreover', 'nevertheless', 'nonetheless', 'although', 'though', 'whereas', 'meanwhile',
+  'subsequently', 'consequently', 'furthermore', 'accordingly', 'regardless', 'presumably', 'approximately', 'merely',
+  'mandatory', 'tentative', 'eligible', 'eligibility', 'compliance', 'reimburse', 'reimbursement', 'implement',
+  'implementation', 'facilitate', 'allocate', 'allocation', 'feasible', 'feasibility', 'substantial', 'significantly',
+  'preliminary', 'comprehensive', 'consecutive', 'prospective', 'discrepancy', 'redundancy', 'efficiency', 'effective',
+  'efficient', 'adequate', 'appropriate', 'applicable', 'compatible', 'consistent', 'criteria', 'criterion', 'deadline',
+  'exception', 'exemption', 'incentive', 'initiative', 'integrity', 'liability', 'obligation', 'objective', 'outcome',
+  'policy', 'priority', 'procedure', 'proficiency', 'proposal', 'provision', 'qualification', 'regulation', 'requirement',
+  'revenue', 'strategy', 'subsidiary', 'warranty', 'prior', 'despite', 'unless', 'until', 'whether', 'within', 'without',
+]);
+const CONCRETE_LY = new Set(['alley', 'assembly', 'belly', 'butterfly', 'chilly', 'family', 'fly', 'jelly', 'lily', 'pulley', 'rally', 'tally', 'trolley', 'valley']);
+const ABSTRACT_SUFFIX_RE = /(?:tion|sion|ment|ness|ity|ance|ence|ship|ism|ology|ivity|ability|ibility)$/;
+const ABSTRACT_VI_RE = /^(?:sự |việc |tính |độ |mức độ |khả năng |trạng thái |một cách |tuy nhiên|do đó|mặc dù|mặt khác|bất kể|xấp xỉ|bắt buộc|tạm thời|đáng kể|hợp lệ|tuân thủ|hoàn trả|triển khai|tạo điều kiện|phân bổ)/i;
+
+/**
+ * Đánh giá nhanh một từ có phù hợp gắn ảnh minh hoạ không (hàm thuần, 0 gọi mạng).
+ * Từ chức năng (trạng từ, liên từ, giới từ) hoặc khái niệm trừu tượng cao không nên ép tìm ảnh minh hoạ vì dễ gây hiểu sai.
+ * → { visualizable: boolean, reason: string }
+ */
+export function assessVisualizability({ word = '', meaning = '', pos = '' } = {}) {
+  const w = String(word || '').normalize('NFC').trim().toLowerCase();
+  const m = String(meaning || '').normalize('NFC').trim();
+  const p = String(pos || '').trim().toLowerCase();
+  if (!w) return { visualizable: false, reason: 'Chưa có từ tiếng Anh để tìm ảnh.' };
+  if (p === 'adv' || p === 'conj' || p === 'prep') {
+    return { visualizable: false, reason: 'Từ loại trạng từ / liên từ / giới từ mang tính ngữ pháp — không cần gắn ảnh (học qua câu ví dụ hiệu quả hơn).' };
+  }
+  if (ABSTRACT_WORDS.has(w)) {
+    return { visualizable: false, reason: `“${word}” là khái niệm trừu tượng / công sở khó minh hoạ chính xác bằng ảnh — không cần gắn ảnh.` };
+  }
+  if (!w.includes(' ') && w.length > 5 && w.endsWith('ly') && !CONCRETE_LY.has(w) && p !== 'n') {
+    return { visualizable: false, reason: `“${word}” là trạng từ chỉ cách thức/mức độ — học qua câu ví dụ thực tế sẽ rõ nghĩa hơn ảnh.` };
+  }
+  if (m && ABSTRACT_VI_RE.test(m) && (p !== 'n' || ABSTRACT_SUFFIX_RE.test(w))) {
+    return { visualizable: false, reason: `Nghĩa “${m}” mang tính trừu tượng — không cần ép gắn ảnh minh hoạ.` };
+  }
+  return { visualizable: true, reason: '' };
+}
+
 // ---------- Làm sạch tệp ảnh ----------
 /**
  * JPEG: kiểm tra từng đoạn tới SOS, bỏ APP1…APP15 (EXIF có GPS, XMP, …) và COM; giữ APP0 (JFIF) và phần ảnh.

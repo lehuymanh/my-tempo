@@ -257,6 +257,13 @@
   --exam-scrim: rgb(10 14 22 / 0.5);
   --exam-fs: 1.125rem;          /* 18 px */
   --exam-bar-h: 52px;
+
+  /* Từ điển Hình ảnh (#/visual-dict): vẽ phủ lên giấy trắng của trang sách gốc */
+  --vd-meaning-ink: #b8293d;    /* mực đỏ trầm trên giấy trắng --paper (≥ 6,2:1), hài hoà tông sách gốc */
+  --vd-mask: #f5d8dc;           /* tấm lọc đỏ dịu che nghĩa trong chế độ tự nhớ */
+  --vd-mask-ink: #992235;       /* dấu ? trên tấm lọc đỏ */
+  --vd-hotspot-hover: rgb(15 122 99 / 0.12);
+  --vd-hotspot-active: rgb(15 122 99 / 0.18);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -279,6 +286,8 @@
     --exam-warn: #f08a7e;
     --exam-warn-ink: #1b0f0b;
     --exam-scrim: rgb(0 0 0 / 0.6);
+    --vd-hotspot-hover: rgb(44 176 143 / 0.16);
+    --vd-hotspot-active: rgb(44 176 143 / 0.24);
   }
 }
 
@@ -301,4 +310,6 @@
   --exam-warn: #f08a7e;
   --exam-warn-ink: #1b0f0b;
   --exam-scrim: rgb(0 0 0 / 0.6);
+  --vd-hotspot-hover: rgb(44 176 143 / 0.16);
+  --vd-hotspot-active: rgb(44 176 143 / 0.24);
 }

@@ -42,6 +42,22 @@
   const mwButton = (word) => (TA.mw ? TA.mw.button(word) : '');
   const mwRow = (word) => (TA.mw ? TA.mw.row(word) : '');
 
+  /** Dải minh hoạ cục bộ từ bộ sách 4800 Visual TOEIC (nếu máy đã tạo tai-lieu/visual-toeic/catalog.js). */
+  function visualStrip(word, { actions = false } = {}) {
+    if (!word || !TA.visualDict || !TA.visualDict.isLoaded()) return '';
+    const vd = TA.visualDict.findWord(word);
+    if (!vd) return '';
+    return html`<div class="dict-visual">
+      ${vd.crop ? html`<img class="dict-visual__img" src="${vd.crop.src}" alt="Minh hoạ 4800 Visual TOEIC cho “${word}”" decoding="async">` : ''}
+      <div class="dict-visual__body">
+        <span class="dict-visual__vi">${vd.vi || vd.word}</span>
+        ${vd.example ? html`<span class="dict-visual__ex"><span lang="en">${vd.example}</span>${vd.exampleVi ? html` <span class="muted">— ${vd.exampleVi}</span>` : ''}${actions ? html` <button type="button" class="link-btn dict-act" data-dict-vd-example="${vd.id}">Dùng ví dụ này</button>` : ''}</span>` : ''}
+        ${vd.collocation && actions ? html`<span class="xs muted">Cụm từ sách: <span lang="en">${vd.collocation}</span> <button type="button" class="link-btn dict-act" data-dict-vd-colloc="${vd.id}">Dùng cụm từ</button></span>` : ''}
+        <span class="xs muted">4800 Visual TOEIC${vd.unit ? ` · Unit ${vd.unit}` : ''}${vd.unitTitle ? ` (${vd.unitTitle})` : ''} · <a href="${TA.visualDict.pageHref(vd)}">Xem trang sách</a></span>
+      </div>
+    </div>`;
+  }
+
   /**
    * Chữ của một nghĩa như hiện trong danh sách và như "chọn nghĩa" điền vào ô Nghĩa: nghĩa tiếng Việt nếu có, không thì
    * tiếng Anh (en: true). Lõi từ điển trên máy chỉ có nghĩa tiếng Anh.
@@ -154,10 +170,12 @@
       </div>`;
     if (!d) {
       return html`<section class="dict-entry" aria-label="Kết quả tra từ điển">${head}
+        ${visualStrip(word, { actions: true })}
         <p class="small muted">Từ điển trên máy chưa có “<span lang="en">${word}</span>”${online ? '. Bấm “Tra trực tuyến” để tìm trên Wiktionary.' : '.'}</p></section>`;
     }
     const senses = d.senses || [];
     return html`<section class="dict-entry" aria-label="Kết quả tra từ điển cho “${word}”">${head}
+      ${visualStrip(word, { actions: true })}
       ${senses.length ? html`<fieldset class="dict-senses">
         <legend>Nghĩa theo từ loại <span class="dict-aside">· chọn một nghĩa để điền từ loại và nghĩa (ô đã có chữ thì hỏi trước khi thay; nghĩa tiếng Anh chỉ điền khi ô Nghĩa còn trống)</span></legend>
         ${senses.map((s, i) => html`<label class="dict-sense">

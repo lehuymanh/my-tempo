@@ -129,5 +129,40 @@
     return () => { clearTimeout(timer); input.removeEventListener('input', onInput); input.removeEventListener('blur', run); hint.removeEventListener('click', onClick); };
   }
 
-  TA.wordTools = { available, spell, ipa, accent, spellHint, bindSpell, dict, onlineAllowed, LIMIT };
+  async function post(url, body, ms = LIMIT.net) {
+    const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined;
+    let r;
+    try {
+      r = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-Nhip': '1' },
+        body: JSON.stringify(body),
+        signal,
+      });
+    } catch (e) {
+      if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw new Error(`quá ${Math.round(ms / 1000)} giây chưa có trả lời, thử lại sau`);
+      throw e;
+    }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    return j;
+  }
+
+  /** Tìm ảnh minh hoạ khớp nghĩa song ngữ Anh–Việt (chỉ khi mở bằng Nhip.cmd và người học bấm nút). */
+  async function wordImage(word, { meaning = '', pos = '', force = false } = {}) {
+    const w = String(word || '').trim();
+    if (!available() || !w) return { ok: false, skip: true, candidates: [] };
+    const qs = new URLSearchParams({ w, meaning: String(meaning || '').trim(), pos: String(pos || '').trim() });
+    if (force) qs.set('force', '1');
+    return get(`/api/word-image?${qs}`);
+  }
+
+  /** Tải & làm sạch (xoá EXIF/GPS) ứng viên ảnh người học vừa chọn qua máy chủ cục bộ. */
+  async function pickWordImage({ word, source, pick }) {
+    if (!available()) throw new Error('Cần mở bằng ứng dụng Nhịp để tải ảnh');
+    return post('/api/word-image/pick', { word, source, pick });
+  }
+
+  TA.wordTools = { available, spell, ipa, accent, spellHint, bindSpell, dict, onlineAllowed, wordImage, pickWordImage, LIMIT };
 })(window.TA);

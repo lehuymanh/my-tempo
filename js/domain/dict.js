@@ -184,6 +184,32 @@
   };
   const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const near = (a, b) => { const x = norm(a), y = norm(b); return x === y || (x.length > 25 && y.length > 25 && (x.startsWith(y.slice(0, 25)) || y.startsWith(x.slice(0, 25)))); };
+  const ARCHAIC_EX_RE = /\b(thou|thee|thy|thine|hath|doth|shalt|ere|quoth|alas|hark|forsooth|betwixt|wherefore)\b/i;
+  const PRACTICAL_EX_RE = /\b(office|company|meeting|client|customer|schedule|flight|train|hotel|airport|report|budget|contract|manager|employee|staff|department|project|delivery|shipment|order|invoice|receipt|conference|branch|service|policy|ticket|passenger|station|street|traffic|parking|building|store|price|payment|email|document|team|work|business|travel|trip|room|fee|cost|deadline|plan|system|equipment|product)\b/i;
+  function scoreExample(text, word = '') {
+    const s = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!s) return -100;
+    const words = s.split(/\s+/).filter(Boolean);
+    let score = 0;
+    if (/^[A-Z“"']/.test(s)) score += 2;
+    if (/[.?!]["”']?$/.test(s)) score += 3; else score -= 3;
+    if (words.length >= 6 && words.length <= 24) score += 3;
+    else if (words.length === 5 || (words.length > 24 && words.length <= 28)) score += 1;
+    else if (words.length < 5) score -= 6;
+    else score -= 3;
+    const w = norm(word);
+    if (w && norm(s).includes(w.length > 4 ? w.slice(0, -1) : w)) score += 2;
+    if (PRACTICAL_EX_RE.test(s)) score += 3;
+    if (ARCHAIC_EX_RE.test(s)) score -= 8;
+    if (/\[[^\]]{12,}\]|\([^)]{24,}\)/.test(s)) score -= 2;
+    return score;
+  }
+  function rankExamples(list, word = '') {
+    return [...(list || [])]
+      .map((item, idx) => ({ item, idx, sc: scoreExample(typeof item === 'string' ? item : item && item.en, word) }))
+      .sort((a, b) => b.sc - a.sc || a.idx - b.idx)
+      .map((x) => x.item);
+  }
   const plainForm = (x) => (/^[A-Za-z][A-Za-z'’ -]*$/.test(String(x || '').trim()) ? String(x).trim() : '');
   const FORM_KEYS = ['plural', 'past', 'pastParticiple', 'ing', 'comparative', 'superlative'];
   const FORM_RE = /^[A-Za-z][A-Za-z'’ -]{0,59}$/;
@@ -217,8 +243,8 @@
     const ant = list(c.antonyms).slice(0, 8);
     if (ant.length) out.antonyms = ant;
     const ex = [];
-    for (const e of c.examples) if (ex.length < 4 && !ex.some((x) => near(x.en, e))) ex.push({ en: cut(e, 300), source: 'oewn' });
-    if (ex.length) out.examples = ex;
+    for (const e of rankExamples(c.examples, c.word)) if (ex.length < 4 && !ex.some((x) => near(x.en, e))) ex.push({ en: cut(e, 300), source: 'oewn' });
+    if (ex.length) out.examples = rankExamples(ex, c.word);
     if (c.level) {
       const level = {};
       if (CEFR.includes(c.level.cefr)) level.cefr = c.level.cefr;
@@ -710,6 +736,7 @@
   TA.dict = {
     CORE_SRC, ensureCore, isLoaded, current,
     coreKey, inflectionIndex, entryOf, lookupCore, formsOf, familyOf, levelOf, pronOf, fromCore,
+    scoreExample, rankExamples,
     tokenizeIpa, normalizeIpa, compareIpa, validateIpa, inflectIpa, witnessesFor, crossCheck, checkIpa,
   };
 })(window.TA);

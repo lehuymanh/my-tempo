@@ -1,0 +1,269 @@
+/**
+ * Kiểm thử Từ điển Hình ảnh "4800 Visual TOEIC Words" (js/domain/visual-dict.js, js/features/visual-dict.js,
+ * tích hợp V.cardImage, dict-view, và ranh giới riêng tư tools/package.mjs).
+ * Chạy hoàn toàn offline trong vm, không phụ thuộc việc máy có sẵn tai-lieu/visual-toeic/ hay không.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import vm from 'node:vm';
+import { ROOT } from '../lib/content.mjs';
+import { collect, assertClean } from '../package.mjs';
+import { assessVisualizability } from '../lib/image-pick.mjs';
+import { scoreExample, rankExamples } from '../lib/dict.mjs';
+
+let sqliteOk = true;
+try { await import('node:sqlite'); } catch { sqliteOk = false; }
+const srvMod = sqliteOk ? await import('../server.mjs') : null;
+
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+function loadDomain({ catalog = null } = {}) {
+  const window = { addEventListener() {}, TA_VISUAL_DICT: catalog };
+  const ctx = vm.createContext({
+    window, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout,
+    localStorage: { getItem: () => null, setItem() {} },
+  });
+  for (const f of [
+    'js/core/namespace.js',
+    'js/core/utils.js',
+    'js/core/html.js',
+    'js/core/icons.js',
+    'js/core/events.js',
+    'js/core/registry.js',
+    'js/domain/toeic.js',
+    'js/domain/srs.js',
+    'js/domain/vocab.js',
+    'js/domain/visual-dict.js',
+    'js/features/shared/views.js',
+    'js/features/shared/dict-view.js',
+  ]) {
+    vm.runInContext(read(f), ctx, { filename: f });
+  }
+  return { TA: window.TA, window };
+}
+
+const SAMPLE_CATALOG = {
+  version: 1,
+  source: '4800 Visual TOEIC Words',
+  totalPages: 281,
+  stages: [
+    { stage: 1, title: 'Đô thị, Giao thông & Du lịch', pageStart: 2, pageEnd: 25, localizedPages: 24, wordCount: 4 },
+  ],
+  units: [
+    { stage: 1, code: '001', title: 'Khu phố ①', pageStart: 3, pageEnd: 4 },
+    { stage: 1, code: '007', title: 'Đường sắt', pageStart: 15, pageEnd: 16 },
+  ],
+  crops: {
+    s01_p003_inter: {
+      id: 's01_p003_inter', page: 3, unit: '001', unitTitle: 'Khu phố ①',
+      caption: 'Ngã tư & vỉa hè', src: 'tai-lieu/visual-toeic/crops/s01_p003_inter.webp',
+    },
+    s01_p016_train: {
+      id: 's01_p016_train', page: 16, unit: '007', unitTitle: 'Đường sắt',
+      caption: 'Khoang tàu điện', src: 'tai-lieu/visual-toeic/crops/s01_p016_train.webp',
+    },
+  },
+  pages: {
+    '3': {
+      page: 3, bookPage: 2, stage: 1, unit: '001', unitTitle: 'Khu phố ①', kind: 'content',
+      sections: ['Toàn cảnh', 'Lòng đường'], w: 1165, h: 1654,
+      origSrc: 'tai-lieu/visual-toeic/pages/p003.webp',
+      viSrc: 'tai-lieu/visual-toeic/vi/p003.webp',
+      localized: true, wordIds: ['p003_w01', 'p003_w02'], cropIds: ['s01_p003_inter'],
+    },
+    '16': {
+      page: 16, bookPage: 15, stage: 1, unit: '007', unitTitle: 'Đường sắt', kind: 'content',
+      sections: ['Đi tàu hỏa'], w: 1165, h: 1654,
+      origSrc: 'tai-lieu/visual-toeic/pages/p016.webp',
+      viSrc: 'tai-lieu/visual-toeic/vi/p016.webp',
+      localized: true, wordIds: ['p016_w01', 'p016_w02'], cropIds: ['s01_p016_train'],
+    },
+  },
+  words: [
+    {
+      id: 'p003_w01', word: 'curb', key: 'curb', ipa: '/kɜːrb/', pos: 'n', vi: 'lề đường',
+      example: '', note: 'Dễ nhầm với curve (khúc cua)', stage: 1, unit: '001', unitTitle: 'Khu phố ①',
+      page: 3, bookPage: 2, bbox: [0.08, 0.64, 0.13, 0.05], meaningBbox: [0.085, 0.67, 0.12, 0.018],
+      cropId: 's01_p003_inter',
+    },
+    {
+      id: 'p003_w02', word: 'crossing/junction', key: 'crossing/junction', ipa: '/ˈkrɔːsɪŋ/', pos: 'n', vi: 'giao lộ, ngã tư',
+      example: '', note: '', stage: 1, unit: '001', unitTitle: 'Khu phố ①',
+      page: 3, bookPage: 2, bbox: [0.37, 0.41, 0.21, 0.08], meaningBbox: [0.38, 0.47, 0.19, 0.02],
+      cropId: 's01_p003_inter', aliases: ['intersection'],
+    },
+    {
+      id: 'p016_w01', word: '(hand)rail', key: '(hand)rail', ipa: '/ˈhændreɪl/', pos: 'n', vi: 'tay vịn trên tàu',
+      example: '', note: '', stage: 1, unit: '007', unitTitle: 'Đường sắt',
+      page: 16, bookPage: 15, bbox: [0.13, 0.80, 0.14, 0.05], meaningBbox: [0.135, 0.83, 0.13, 0.018],
+      cropId: 's01_p016_train',
+    },
+    {
+      id: 'p016_w02', word: 'vacant[empty] seat', key: 'vacant[empty] seat', ipa: '/ˈveɪkənt siːt/', pos: 'n', vi: 'ghế trống',
+      example: 'Is this seat taken?', note: '', stage: 1, unit: '007', unitTitle: 'Đường sắt',
+      page: 16, bookPage: 15, bbox: [0.27, 0.56, 0.22, 0.06], meaningBbox: [0.28, 0.60, 0.20, 0.018],
+      cropId: '',
+    },
+  ],
+};
+
+test('TA.visualDict: tra từ chính xác gồm dạng ngoặc đơn, ngoặc vuông, gạch chéo, alias và số nhiều', () => {
+  const { TA } = loadDomain({ catalog: SAMPLE_CATALOG });
+  assert.equal(TA.visualDict.isLoaded(), true);
+
+  const curb = TA.visualDict.findWord('curbs');
+  assert.equal(curb?.word, 'curb');
+  assert.equal(curb?.crop?.src, 'tai-lieu/visual-toeic/crops/s01_p003_inter.webp');
+
+  assert.equal(TA.visualDict.findWord('handrail')?.id, 'p016_w01');
+  assert.equal(TA.visualDict.findWord('rail')?.id, 'p016_w01');
+  assert.equal(TA.visualDict.findWord('junction')?.id, 'p003_w02');
+  assert.equal(TA.visualDict.findWord('intersection')?.id, 'p003_w02');
+  assert.equal(TA.visualDict.findWord('vacant seat')?.id, 'p016_w02');
+  assert.equal(TA.visualDict.findWord('empty seat')?.id, 'p016_w02');
+  assert.equal(TA.visualDict.findWord('nonexistent-xyz'), null);
+});
+
+test('TA.visualDict: tìm kiếm không dấu tiếng Việt, lật trang liền kề và đường dẫn trang sách', () => {
+  const { TA } = loadDomain({ catalog: SAMPLE_CATALOG });
+  const hits = TA.visualDict.search('le duong');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].word, 'curb');
+
+  assert.deepEqual({ ...TA.visualDict.neighbors(3) }, { prev: null, next: 16 });
+  assert.deepEqual({ ...TA.visualDict.neighbors(16) }, { prev: 3, next: null });
+  assert.equal(TA.visualDict.firstPage(1), 3);
+  assert.equal(TA.visualDict.pageHref(hits[0]), '#/visual-dict?page=3&word=p003_w01');
+  assert.equal(TA.visualDict.summary().cropsCount, 2);
+});
+
+test('TA.visualDict.ensure: fallback êm ái khi máy chưa có tai-lieu/visual-toeic/catalog.js', async () => {
+  const { TA } = loadDomain({ catalog: null });
+  assert.equal(TA.visualDict.isLoaded(), false);
+  const fakeDoc = {
+    head: {
+      appendChild(el) {
+        setTimeout(() => el.onerror && el.onerror(), 0);
+      },
+    },
+    createElement() {
+      return { setAttribute() {}, parentNode: { removeChild() {} } };
+    },
+  };
+  const res = await TA.visualDict.ensure({ doc: fakeDoc });
+  assert.equal(res, null);
+  assert.equal(TA.visualDict.isUnavailable(), true);
+  assert.equal(TA.visualDict.findWord('curb'), null);
+});
+
+test('V.cardImage & TA.dictView: tự gắn tranh cắt 4800 Visual TOEIC theo đúng thứ tự ưu tiên (và review.js không lộ mặt trước)', () => {
+  const { TA } = loadDomain({ catalog: SAMPLE_CATALOG });
+  // Ưu tiên 1: ảnh người học tự tải lên
+  const htmlUser = String(TA.views.cardImage({ word: 'curb', imageFile: 'user_img_1' }));
+  assert.match(htmlUser, /data-file="user_img_1"/);
+  assert.doesNotMatch(htmlUser, /s01_p003_inter/);
+
+  // Ưu tiên 3: ảnh cắt từ sách khi thẻ chưa có ảnh riêng
+  const htmlBook = String(TA.views.cardImage({ word: 'curb' }));
+  assert.match(htmlBook, /tai-lieu\/visual-toeic\/crops\/s01_p003_inter\.webp/);
+  assert.match(htmlBook, /#\/visual-dict\?page=3&amp;word=p003_w01/);
+
+  // dictView.results cũng hiển thị dải minh hoạ cục bộ
+  const htmlDict = String(TA.dictView.results({ word: 'curb', merged: null }));
+  assert.match(htmlDict, /dict-visual/);
+  assert.match(htmlDict, /lề đường/);
+
+  // review.js chỉ gọi V.cardImage trong backFace, không bao giờ trong frontFace
+  const reviewSrc = read('js/features/review.js');
+  const frontBlock = reviewSrc.slice(reviewSrc.indexOf('function frontFace'), reviewSrc.indexOf('function backFace'));
+  const backBlock = reviewSrc.slice(reviewSrc.indexOf('function backFace'), reviewSrc.indexOf('function cardScreen'));
+  assert.doesNotMatch(frontBlock, /cardImage/);
+  assert.match(backBlock, /cardImage/);
+});
+
+test('Ranh giới bản quyền & đóng gói: tai-lieu/visual-toeic/ không bao giờ lọt vào gói phát hành', () => {
+  const names = collect(ROOT);
+  const leaked = names.filter((n) => n.startsWith('tai-lieu/visual-toeic/'));
+  assert.deepEqual(leaked, [], `Tệp sách cục bộ lọt vào danh sách đóng gói: ${leaked.join(', ')}`);
+
+  assert.throws(() => assertClean(['index.html', 'tai-lieu/visual-toeic/catalog.js']), /riêng tư/);
+  assert.throws(() => assertClean(['index.html', 'tai-lieu/visual-toeic/vi/p003.webp']), /riêng tư/);
+  assert.throws(() => assertClean(['index.html', 'tai-lieu/visual-toeic/crops/s01_p003_inter.webp']), /riêng tư/);
+});
+
+test('assessVisualizability: nhận diện đúng từ cụ thể cần ảnh và tự bỏ qua từ trừu tượng / chức năng', () => {
+  assert.equal(assessVisualizability({ word: 'hydrant', meaning: 'trụ nước cứu hỏa', pos: 'n' }).visualizable, true);
+  assert.equal(assessVisualizability({ word: 'crane', meaning: 'cần cẩu', pos: 'n' }).visualizable, true);
+  assert.equal(assessVisualizability({ word: 'windshield', meaning: 'kính chắn gió', pos: 'n' }).visualizable, true);
+
+  for (const item of [
+    { word: 'however', meaning: 'tuy nhiên', pos: 'adv' },
+    { word: 'reimburse', meaning: 'hoàn trả chi phí', pos: 'v' },
+    { word: 'mandatory', meaning: 'bắt buộc', pos: 'adj' },
+    { word: 'subsequently', meaning: 'sau đó', pos: 'adv' },
+    { word: 'eligibility', meaning: 'sự đủ điều kiện', pos: 'n' },
+    { word: 'although', meaning: 'mặc dù', pos: 'conj' },
+  ]) {
+    const r = assessVisualizability(item);
+    assert.equal(r.visualizable, false, `Kỳ vọng bỏ qua từ trừu tượng: ${item.word}`);
+    assert.ok(r.reason.length > 10);
+  }
+});
+
+test('scoreExample & rankExamples: ưu tiên câu TOEIC thực tế hoàn chỉnh, đẩy mảnh cụt và văn cổ xuống cuối (khớp Node & trình duyệt)', () => {
+  const samples = [
+    'a sharp curb',
+    'Thou shalt heed the curb.',
+    'Please wait by the curb until the airport shuttle arrives at Terminal 2.',
+  ];
+  const rankedNode = rankExamples(samples, 'curb');
+  assert.equal(rankedNode[0], samples[2]);
+  assert.ok(scoreExample(samples[2], 'curb') > scoreExample(samples[0], 'curb'));
+  assert.ok(scoreExample(samples[2], 'curb') > scoreExample(samples[1], 'curb'));
+
+  // Kiểm tra đồng nhất giữa tools/lib/dict.mjs và js/domain/dict.js
+  const window = { addEventListener() {} };
+  const ctx = vm.createContext({ window, console, Intl, Date, Math, JSON });
+  for (const f of ['js/core/namespace.js', 'js/core/utils.js', 'js/domain/dict.js']) {
+    vm.runInContext(read(f), ctx, { filename: f });
+  }
+  const rankedApp = window.TA.dict.rankExamples(samples, 'curb');
+  assert.deepEqual([...rankedApp], rankedNode);
+});
+
+test('dictView.results: hiển thị nút dùng ví dụ TOEIC & cụm từ từ 4800 Visual TOEIC khi có sẵn', () => {
+  const richCat = JSON.parse(JSON.stringify(SAMPLE_CATALOG));
+  richCat.words[0].collocation = 'park along the curb';
+  richCat.words[0].example = 'Please wait by the curb until the airport shuttle arrives.';
+  richCat.words[0].exampleVi = 'Vui lòng chờ ở lề đường cho đến khi xe trung chuyển sân bay tới.';
+  const { TA } = loadDomain({ catalog: richCat });
+  const out = String(TA.dictView.results({ word: 'curb', merged: null }));
+  assert.match(out, /data-dict-vd-example="p003_w01"/);
+  assert.match(out, /data-dict-vd-colloc="p003_w01"/);
+  assert.match(out, /airport shuttle arrives/);
+});
+
+test('server.mjs: /tai-lieu/visual-toeic/catalog.js trả 200 text/javascript khi máy cài mới chưa nhập PDF (không gây 404/MIME error)', { skip: sqliteOk ? false : 'Node chưa có node:sqlite' }, async () => {
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'nhip-vd-srv-'));
+  const dataDir = path.join(dir, 'du-lieu');
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><html><head></head><body></body></html>');
+  const probe = net.createServer();
+  const port = await new Promise((r) => probe.listen(0, '127.0.0.1', () => { const p = probe.address().port; probe.close(() => r(p)); }));
+  const app = await srvMod.createServer({ root: dir, dataDir, port, log: () => {} });
+  await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/tai-lieu/visual-toeic/catalog.js`);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type') || '', /text\/javascript/);
+    const body = await res.text();
+    assert.match(body, /window\.TA_VISUAL_DICT\s*=\s*null/);
+  } finally {
+    await app.close();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  }
+});
