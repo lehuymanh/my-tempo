@@ -195,6 +195,10 @@ class SessionStore:
                 tail_rel = f"audio/q{q}_tail.wav"
                 (folder / tail_rel).write_bytes(tail_wav)
 
+            else:
+                # A tail left by an earlier take would make this one look over time (P6 lỗi 10).
+                (folder / "audio" / f"q{q}_tail.wav").unlink(missing_ok=True)
+
             main_rel = f"audio/q{q}.wav"
             (folder / main_rel).write_bytes(main_wav)
             with conn:

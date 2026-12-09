@@ -113,7 +113,14 @@ METRIC_DEFINITIONS: dict[str, dict[str, str]] = {
         "method": "words found in CMU dictionary / words",
     },
     "speaking_span_s": {"unit": "s", "method": "last word end - first word start"},
-    "speech_rate_wpm": {"unit": "words/min", "method": "word_count / speaking_span_s * 60"},
+    "speech_rate_wpm": {
+        "unit": "words/min",
+        "method": "word_count / speaking_span_s * 60",
+        "reference": "Research reference, not an ETS cut-off: L2 learners about 118 wpm at CEFR "
+        "B2 and about 142 wpm at C1 (Huang & Graf, secondary summary; methods differ across "
+        "studies). Prepared speech runs about 9% faster than unprepared. Pace alone never "
+        "decides a score.",
+    },
     "articulation_rate_sps": {
         "unit": "syllables/s",
         "method": "syllable_count / (speaking_span_s - pauses >= run_pause_s)",
@@ -122,9 +129,32 @@ METRIC_DEFINITIONS: dict[str, dict[str, str]] = {
         "unit": "words",
         "method": "mean words between pauses >= run_pause_s",
     },
+    "longest_run_words": {
+        "unit": "words",
+        "method": "most words spoken between two pauses >= run_pause_s",
+    },
+    "phonation_time_ratio": {
+        "unit": "ratio",
+        "method": "(speaking_span_s - pause time) / speaking_span_s",
+    },
     "pause_count": {
         "unit": "count",
-        "method": "VAD silences >= run_pause_s inside the speaking span",
+        "method": "VAD silences >= run_pause_s inside the speaking span; silences split by a "
+        "breath at the same word boundary count once",
+    },
+    "pauses_per_100_words": {
+        "unit": "pauses/100 words",
+        "method": "pause_count / word_count * 100",
+        "reference": "Research reference, not an ETS cut-off: silent pauses about 14 per 100 "
+        "words at CEFR B2 and about 11 at C1 (Huang & Graf, secondary summary; their pause "
+        "threshold may differ from run_pause_s). Pauses at clause ends are natural; "
+        "mid-clause pauses matter more.",
+    },
+    "pauses_per_minute": {"unit": "pauses/min", "method": "pause_count / speaking_span_s * 60"},
+    "clause_end_pause_count": {
+        "unit": "count",
+        "method": "pauses after a clause-ending punctuation mark or before a clause starter "
+        "(and, but, because...); ASR guesses punctuation",
     },
     "long_pause_count": {"unit": "count", "method": "pauses >= long_pause_s"},
     "pause_ratio": {"unit": "ratio", "method": "total pause time / speaking_span_s"},
@@ -132,6 +162,10 @@ METRIC_DEFINITIONS: dict[str, dict[str, str]] = {
     "filled_pause_count_lower_bound": {
         "unit": "count",
         "method": "fillers kept by ASR (um, uh, er...); Whisper drops many",
+    },
+    "filled_pauses_per_minute": {
+        "unit": "fillers/min",
+        "method": "filled_pause_count_lower_bound / speaking_span_s * 60 (a lower bound)",
     },
     # intonation
     "f0_median_hz": {"unit": "Hz", "method": "median pyin F0 over voiced frames"},

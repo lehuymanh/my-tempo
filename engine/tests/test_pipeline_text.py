@@ -171,3 +171,65 @@ def test_pause_goes_to_nearest_word_boundary() -> None:
 
 def test_uk_spelling_normalised() -> None:
     assert normalize("the Harbour Hotel centre") == "the harbor hotel center"
+
+
+def test_two_silences_at_one_boundary_are_one_pause_with_both_durations() -> None:
+    """P6.4: a breath splits one pause into two VAD silences at the same word boundary; the
+    second used to be dropped, so pause time and pause_ratio came out too low."""
+    from toeic_grader.pipeline.fluency import place_pauses
+
+    words = [w("I", 0.0, 0.2), w("think", 0.2, 0.6), w("so", 2.0, 2.3), w("too.", 2.3, 2.7)]
+    silences = [{"start": 0.6, "end": 1.1, "dur": 0.5}, {"start": 1.3, "end": 2.0, "dur": 0.7}]
+    pauses = place_pauses(to_tokens(words), silences, 0.25)
+    assert len(pauses) == 1
+    assert pauses[0]["after_token"] == 1
+    assert pauses[0]["dur"] == pytest.approx(1.2)
+    assert (pauses[0]["start"], pauses[0]["end"]) == (0.6, 2.0)
+    ev = fluency_evidence(to_tokens(words), words, silences, FluencyConfig())
+    assert ev["pause_ratio"] == pytest.approx(1.2 / 2.7, abs=0.001)
+    assert ev["long_pause_count"] == 1
+
+
+def test_fluency_rates_per_100_words_and_per_minute() -> None:
+    """P6.4: the rates that research ties to fluency (pauses per 100 words and per minute,
+    fillers per minute, phonation time ratio, pauses at clause ends vs. mid-clause)."""
+    words = [
+        w("I", 0.0, 0.2),
+        w("like", 0.2, 0.5),
+        w("tea.", 0.5, 0.9),
+        w("It", 1.5, 1.7),
+        w("is", 1.7, 1.9),
+        w("um", 1.9, 2.2),
+        w("the", 2.8, 3.0),
+        w("best", 3.0, 3.4),
+        w("drink", 3.4, 3.8),
+        w("ever.", 3.8, 4.2),
+        w("Really.", 4.2, 6.0),
+    ]
+    silences = [{"start": 0.9, "end": 1.5, "dur": 0.6}, {"start": 2.2, "end": 2.8, "dur": 0.6}]
+    ev = fluency_evidence(to_tokens(words), words, silences, FluencyConfig())
+    assert ev["word_count"] == 10 and ev["pause_count"] == 2
+    assert ev["pauses_per_100_words"] == pytest.approx(20.0)
+    assert ev["pauses_per_minute"] == pytest.approx(20.0)
+    assert ev["filled_pauses_per_minute"] == pytest.approx(10.0)
+    assert ev["phonation_time_ratio"] == pytest.approx(0.8)
+    assert ev["clause_end_pause_count"] == 1  # after "tea."
+    assert len(ev["mid_clause_pauses"]) == 1  # after "um" before "the"
+    assert ev["longest_run_words"] == 5
+
+
+def test_fluency_reference_levels_are_documented() -> None:
+    """P6.4: speech rate and pause rate carry research reference levels (not ETS cut-offs)."""
+    from toeic_grader.pipeline.evidence import METRIC_DEFINITIONS
+
+    for key in ("speech_rate_wpm", "pauses_per_100_words"):
+        ref = METRIC_DEFINITIONS[key]["reference"]
+        assert "B2" in ref and "C1" in ref and "not an ETS" in ref
+    for key in (
+        "pauses_per_minute",
+        "filled_pauses_per_minute",
+        "phonation_time_ratio",
+        "clause_end_pause_count",
+        "longest_run_words",
+    ):
+        assert key in METRIC_DEFINITIONS

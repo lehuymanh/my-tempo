@@ -332,16 +332,18 @@
           return;
         }
         errorsBox.hidden = false;
+        const ep = M.problemPreview(errs, 8);
+        const wp = M.problemPreview(warns, 6);
         errorsBox.innerHTML = String(html`
           ${errs.length ? html`
             <div class="sw-mk-problem-group sw-error-text">
               <p class="xs"><strong>Cần sửa trước khi lưu (${errs.length}):</strong></p>
-              <ul class="xs">${errs.slice(0, 8).map((m) => html`<li>${m}</li>`)}</ul>
+              <ul class="xs">${ep.shown.map((m) => html`<li>${m}</li>`)}${ep.more ? html`<li class="muted">và ${ep.more} mục khác (sửa các mục trên rồi kiểm lại).</li>` : ''}</ul>
             </div>` : ''}
           ${warns.length ? html`
             <div class="sw-mk-problem-group sw-warn-text">
               <p class="xs"><strong>Lưu ý (${warns.length}):</strong></p>
-              <ul class="xs">${warns.slice(0, 6).map((m) => html`<li>${m}</li>`)}</ul>
+              <ul class="xs">${wp.shown.map((m) => html`<li>${m}</li>`)}${wp.more ? html`<li class="muted">và ${wp.more} mục khác.</li>` : ''}</ul>
             </div>` : ''}`);
       }
 

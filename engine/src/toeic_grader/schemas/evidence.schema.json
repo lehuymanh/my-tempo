@@ -92,7 +92,8 @@
       "type": "object",
       "additionalProperties": {
         "type": "object", "required": ["unit", "method"],
-        "properties": {"unit": {"type": "string"}, "method": {"type": "string"}}
+        "properties": {"unit": {"type": "string"}, "method": {"type": "string"},
+                       "reference": {"type": "string"}}
       }
     },
     "measurement_limits": {"type": "array", "items": {"type": "string"}},

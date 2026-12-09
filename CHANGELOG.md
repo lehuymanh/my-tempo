@@ -18,6 +18,19 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Phân vân giữa hai mức điểm liền kề thì chọn mức thấp hơn** (người học chọn, giống skill `toeic-coach`), ghi trong phần giới hạn điều gì sẽ đưa lên mức cao hơn. Prompt chấm Writing có thêm mục quy tắc ưu tiên hơn skill như Speaking.
 - **Ước tính 0–200 giữ công thức cũ, nhãn và chú thích dẫn nguồn ETS** (*Score User Guide* 2025): ETS quy đổi có trọng số, câu khó tính nhiều hơn, không công bố bảng quy đổi; sai số chuẩn khoảng 11 điểm (Speaking), 15 điểm (Writing).
 
+### Speaking: sửa lỗi P6.2 (kế hoạch P6)
+- **Ghi âm lại một câu khi bản cũ đang phân tích:** bản ghi mới được phân tích lại ngay sau đó; kết quả của bản cũ không còn bị gắn vào bản ghi mới.
+- **Bản ghi lại không có đoạn đuôi:** đoạn đuôi của lần ghi trước bị xoá, không còn báo "quá giờ" sai.
+- **Trang đánh mốc kiểm như bộ máy:** đoạn đề chồng sang câu trước, đoạn đề chứa "Trả lời mẫu"/"Giáo viên chữa" của câu khác, mốc Chuẩn bị ngoài đoạn đề cuối, mốc Đọc tài liệu sai chỗ đều được báo ngay là lỗi cần sửa (trước đây bấm Lưu mới thấy lỗi 422).
+- **Luyện lẻ câu 9–10 bằng video:** làm lại câu không phải chờ lại 45 giây đọc tài liệu; khi video câu 9 phát tiếp, nhãn pha đổi thành "Xem đề".
+- **Khung "Đang chuẩn bị tách đề…"** không còn hiện khi chưa tách.
+- **Danh sách "Cần sửa trước khi lưu"** ghi "và N mục khác" khi dài hơn 8 mục.
+
+### Speaking: độ trôi chảy (P6.4 bước 1)
+- **Số đo mới:** ngắt nghỉ trên 100 từ và trên phút, từ đệm trên phút, tỉ lệ thời gian phát âm, số lần ngắt cuối mệnh đề, chuỗi nói liền dài nhất. Hai khoảng lặng bị tiếng thở chia đôi ở cùng một chỗ giờ tính là một lần ngắt, đủ thời lượng (trước đây mất một nửa).
+- **Mức tham chiếu có nguồn** trong định nghĩa số đo gửi cho bộ chấm (người học B2 khoảng 118 từ/phút và 14 lần ngắt/100 từ, C1 khoảng 142 và 11; tóm tắt thứ cấp của Huang & Gráf), ghi rõ không phải ngưỡng ETS; prompt dặn số đo trôi chảy không tự quyết điểm.
+- **Trang xem lại** có khối "Độ trôi chảy (tham khảo)": Tốc độ nói, Ngắt nghỉ (kèm số lần giữa câu), Từ đệm (ước tính tối thiểu), Chuỗi nói liền dài nhất, mỗi dòng kèm mức tham chiếu; ẩn khi bài dưới 10 từ.
+
 ## [2.1.0] — 2026-12-08
 
 ### Cài, mở, gỡ đơn giản (Windows và macOS)

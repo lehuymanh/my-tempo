@@ -457,6 +457,12 @@
     }
 
     const readingS = getInfoReadingS(structure);
+    // Như exams/timing.py: đoạn đề các câu đi theo thứ tự, không đoạn đề nào chứa đoạn trả lời mẫu
+    // hay giáo viên chữa (của bất kỳ câu nào). Bộ máy từ chối (422) nên đây là lỗi chặn lưu.
+    let prevEnd = -1;
+    let prevQ = 0;
+    const playAll = [];
+    const skipAll = [];
 
     for (let q = 1; q <= 11; q++) {
       const item = draft.items[String(q)];
@@ -482,6 +488,15 @@
           }
         }
         sorted.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        for (const seg of sorted) (kind === 'play' ? playAll : skipAll).push({ q, kind, seg });
+        if (kind === 'play' && sorted.length) {
+          if (sorted[0][0] < prevEnd - EPS) {
+            errors.push(`Câu ${q}: đoạn đề bắt đầu (${fmtTime(sorted[0][0])}) trước khi đoạn đề câu ${prevQ} kết thúc (${fmtTime(prevEnd)}).`);
+            playValid = false;
+          }
+          prevEnd = Math.max(prevEnd, sorted[sorted.length - 1][1]);
+          prevQ = q;
+        }
         for (let i = 1; i < sorted.length; i++) {
           if (sorted[i][0] < sorted[i - 1][1] - EPS) {
             errors.push(`Câu ${q} (${KINDS[kind].label}): các đoạn bị chồng lấn.`);
@@ -499,7 +514,7 @@
         } else {
           const pPlan = countdownPlan(item.play.slice(-1), item.prep_video_start, item.prep_s || getSpec(q, structure).prep_s);
           if (!pPlan) {
-            warnings.push(`Câu ${q}: mốc Chuẩn bị (${fmtTime(item.prep_video_start)}) nằm ngoài đoạn đề cuối.`);
+            errors.push(`Câu ${q}: mốc Chuẩn bị (${fmtTime(item.prep_video_start)}) phải nằm trong đoạn đề cuối của câu.`);
           } else if (pPlan.cutAt !== null) {
             warnings.push(`Câu ${q}: đồng hồ chuẩn bị trong video dài hơn chuẩn; ứng dụng sẽ dừng ở ${fmtTime(pPlan.cutAt)}.`);
           }
@@ -512,13 +527,20 @@
         } else {
           const rPlan = countdownPlan(item.play, item.reading_video_start, readingS);
           if (!rPlan) {
-            warnings.push(`Câu 8: mốc Đọc tài liệu (${fmtTime(item.reading_video_start)}) nằm ngoài đoạn đề.`);
-          } else if (item.prep_video_start != null && rPlan.segment === item.play.length - 1) {
-            warnings.push('Câu 8: Đọc tài liệu và Chuẩn bị nên nằm ở hai đoạn đề riêng.');
+            errors.push(`Câu 8: mốc Đọc tài liệu (${fmtTime(item.reading_video_start)}) phải nằm trong một đoạn đề.`);
+          } else if (item.prep_video_start != null && Number(item.prep_s) > 0 && rPlan.segment === item.play.length - 1) {
+            errors.push('Câu 8: Đọc tài liệu và Chuẩn bị phải nằm ở hai đoạn đề khác nhau.');
           } else if (rPlan.cutAt !== null) {
             warnings.push(`Câu 8: đồng hồ đọc tài liệu trong video dài hơn ${readingS}s; ứng dụng sẽ dừng ở ${fmtTime(rPlan.cutAt)}.`);
           }
         }
+      }
+    }
+
+    for (const p of playAll) {
+      const hit = skipAll.find((k) => p.seg[0] < k.seg[1] - EPS && k.seg[0] < p.seg[1] - EPS);
+      if (hit) {
+        errors.push(`Câu ${p.q}: đoạn đề ${fmtTime(p.seg[0])}–${fmtTime(p.seg[1])} chồng lên ${KINDS[hit.kind].label} của câu ${hit.q}; đoạn đề không được chứa đáp án.`);
       }
     }
 
@@ -635,8 +657,16 @@
     };
   }
 
+  /** Danh sách lỗi/lưu ý quá dài: hiện `limit` mục đầu và số mục còn lại (không cắt im lặng). */
+  function problemPreview(list, limit) {
+    const all = Array.isArray(list) ? list : [];
+    const n = Math.max(1, Number(limit) || 8);
+    return { shown: all.slice(0, n), more: Math.max(0, all.length - n) };
+  }
+
   TA.swMarker = {
     DEFAULT_STRUCTURE,
+    problemPreview,
     KINDS,
     COUNTDOWNS,
     FRAME_QS,

@@ -428,12 +428,14 @@
       }
 
       function renderAnalysisBlock(summary, q) {
+        // Tốc độ và từ đệm đã có trong khối "Độ trôi chảy" thì không lặp lại thành chip.
+        const inFluency = TA.sw.fluencyLines(summary).length > 0;
         const metrics = [
           summary.response_latency_s != null && `Bắt đầu sau ${fmt1(summary.response_latency_s)} s`,
-          summary.speech_rate_wpm != null && `Tốc độ ${Math.round(summary.speech_rate_wpm)} từ/phút`,
+          !inFluency && summary.speech_rate_wpm != null && `Tốc độ ${Math.round(summary.speech_rate_wpm)} từ/phút`,
           speechLevelText(summary.speech_level_dbfs) && `Mức nói: ${speechLevelText(summary.speech_level_dbfs)}`,
           summary.long_pause_count != null && `Ngừng ≥ 1 s: ${summary.long_pause_count}`,
-          summary.filled_pauses != null && `Từ đệm: ${summary.filled_pauses}`,
+          !inFluency && summary.filled_pauses != null && `Từ đệm: ${summary.filled_pauses}`,
           summary.match_rate != null && `Khớp đề ${Math.round(summary.match_rate * 100)}%`,
           summary.facts_total ? `Thông tin đúng ${summary.facts_found}/${summary.facts_total}` : null,
         ].filter(Boolean);
@@ -445,6 +447,20 @@
             ${summary.low_conf_count ? html`<p class="xs muted">Từ tô màu (${summary.low_conf_count}/${summary.words.length} từ): máy nghe chưa chắc chắn.</p>` : ''}
             ${renderPhoneFlags(summary, q)}
             ${metrics.length ? html`<div class="row-wrap sw-metric-chips">${metrics.map((m) => html`<span class="chip chip--outline">${m}</span>`)}</div>` : ''}
+            ${renderFluency(summary)}
+          </div>`;
+      }
+
+      function renderFluency(summary) {
+        const lines = TA.sw.fluencyLines(summary);
+        if (!lines.length) return '';
+        return html`
+          <div class="sw-fluency">
+            <h4 class="sw-rev-subhead">Độ trôi chảy (tham khảo)</h4>
+            <ul class="small sw-fluency__list">
+              ${lines.map((l) => html`<li><strong>${l.label}:</strong> ${l.value}<span class="xs muted"> · ${l.ref}</span></li>`)}
+            </ul>
+            <p class="xs muted">Mức tham chiếu lấy từ nghiên cứu về người học tiếng Anh, không phải ngưỡng chấm của ETS; điểm vẫn do bộ chấm quyết định theo toàn bài.</p>
           </div>`;
       }
 

@@ -173,6 +173,36 @@
     return /[.!?…:;]["'”’)\]]*$/.test(s) ? s : `${s}.`;
   }
 
+  /** P6.4: vài dòng độ trôi chảy dễ hiểu cho trang xem lại, kèm mức tham chiếu từ nghiên cứu
+   *  (Huang & Gráf: B2 khoảng 118 từ/phút, 14 lần ngắt/100 từ; C1 khoảng 142, 11). Không phải ngưỡng
+   *  ETS và không tự quyết điểm. Dưới 10 từ thì các tỉ lệ không đáng tin nên không hiện. */
+  function fluencyLines(summary) {
+    const s = summary || {};
+    if (!(Number(s.word_count) >= 10)) return [];
+    const has = (v) => v != null && Number.isFinite(Number(v));
+    const lines = [];
+    if (has(s.speech_rate_wpm)) {
+      lines.push({ label: 'Tốc độ nói', value: `${Math.round(s.speech_rate_wpm)} từ/phút`, ref: 'người học B2 khoảng 118, C1 khoảng 142' });
+    }
+    if (has(s.pauses_per_100_words)) {
+      const mid = has(s.mid_clause_pause_count) ? `, ${s.mid_clause_pause_count} lần giữa câu` : '';
+      lines.push({ label: 'Ngắt nghỉ', value: `${Math.round(s.pauses_per_100_words)} lần/100 từ${mid}`, ref: 'B2 khoảng 14, C1 khoảng 11; ngắt giữa câu đáng chú ý hơn ngắt cuối câu' });
+    }
+    if (has(s.filled_pauses_per_minute) && has(s.filled_pauses)) {
+      const n = Number(s.filled_pauses);
+      const perMin = Number(s.filled_pauses_per_minute).toFixed(1).replace('.', ',');
+      lines.push({
+        label: 'Từ đệm',
+        value: n > 0 ? `ít nhất ${n} (${perMin}/phút)` : 'máy không nghe thấy từ nào',
+        ref: 'máy hay bỏ sót um, uh nên đây là số tối thiểu',
+      });
+    }
+    if (has(s.longest_run_words)) {
+      lines.push({ label: 'Chuỗi nói liền dài nhất', value: `${s.longest_run_words} từ`, ref: 'chuỗi dài, ít ngắt giữa câu là dấu hiệu nói trôi chảy' });
+    }
+    return lines;
+  }
+
   function isValidISODate(s) {
     if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
     const [y, m, d] = s.split('-').map(Number);
@@ -736,6 +766,7 @@
     formatScoreRange,
     attemptStatus,
     endSentence,
+    fluencyLines,
     groupAttemptsByDay,
     taskInfo,
     taskLabel,

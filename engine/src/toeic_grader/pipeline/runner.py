@@ -77,6 +77,10 @@ class AnalysisError(Exception):
     pass
 
 
+class StaleRecording(AnalysisError):
+    """The answer was recorded again while it was analyzed; the result was not stored."""
+
+
 class Analyzer:
     """Synchronous analysis of stored answers. Used by the worker and by the CLI."""
 
@@ -122,6 +126,7 @@ class Analyzer:
         if not wav.is_file():
             raise AnalysisError(f"câu {q} chưa có bản ghi")
         tail = folder / "audio" / f"q{q}_tail.wav"
+        take = self._take(session_id, q, wav)
         timer = timer or StageTimer()
         t0 = time.perf_counter()
         try:
@@ -141,16 +146,37 @@ class Analyzer:
             if errors:
                 raise AnalysisError("evidence không qua schema: " + "; ".join(errors[:5]))
         except Exception as exc:
-            self._mark_failed(session_id, q, f"{type(exc).__name__}: {exc}")
+            if self._take(session_id, q, wav) == take:
+                self._mark_failed(session_id, q, f"{type(exc).__name__}: {exc}")
             raise
+        if self._take(session_id, q, wav) != take:
+            # Re-recorded while this ran: the queue analyzes the new take (P6 lỗi 9).
+            raise StaleRecording(f"{session_id} q{q} được ghi lại trong lúc phân tích")
         rel = f"evidence/q{q}.json"
         out = folder / rel
         out.parent.mkdir(exist_ok=True)
         tmp = out.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(ev, ensure_ascii=False, indent=1), encoding="utf-8")
         tmp.replace(out)
-        self._mark_done(session_id, q, rel, ev, time.perf_counter() - t0)
+        if not self._mark_done(session_id, q, rel, ev, time.perf_counter() - t0, take):
+            raise StaleRecording(f"{session_id} q{q} được ghi lại trong lúc phân tích")
         return ev
+
+    def _take(self, session_id: str, q: int, wav: Path) -> tuple[Any, ...]:
+        """Identifies one recording: its upload time and the answer file's size and mtime."""
+        conn = self._connect()
+        try:
+            row = conn.execute(
+                "SELECT recorded_at FROM items WHERE session_id = ? AND q = ?", (session_id, q)
+            ).fetchone()
+        finally:
+            conn.close()
+        try:
+            st = wav.stat()
+            stamp: tuple[int, int] | None = (st.st_size, st.st_mtime_ns)
+        except OSError:
+            stamp = None
+        return (row["recorded_at"] if row else None, stamp)
 
     def _upload_flags(self, session_id: str, q: int) -> list[str]:
         conn = self._connect()
@@ -180,14 +206,23 @@ class Analyzer:
             conn.close()
 
     def _mark_done(
-        self, session_id: str, q: int, rel: str, ev: dict[str, Any], seconds: float
-    ) -> None:
+        self,
+        session_id: str,
+        q: int,
+        rel: str,
+        ev: dict[str, Any],
+        seconds: float,
+        take: tuple[Any, ...] | None = None,
+    ) -> bool:
+        """Store the result; False (nothing stored) if the answer was re-recorded meanwhile."""
         conn = self._connect()
         try:
             row = conn.execute(
-                "SELECT quality_flags_json FROM items WHERE session_id = ? AND q = ?",
+                "SELECT quality_flags_json, recorded_at FROM items WHERE session_id = ? AND q = ?",
                 (session_id, q),
             ).fetchone()
+            if take is not None and (row["recorded_at"] if row else None) != take[0]:
+                return False
             upload_flags = json.loads(row["quality_flags_json"]) if row else []
             keep = [f for f in upload_flags if f in KEEP_UPLOAD_FLAGS]
             flags = keep + [f for f in ev["flags"] if f not in keep]
@@ -219,6 +254,7 @@ class Analyzer:
                     )
         finally:
             conn.close()
+        return True
 
     def recorded_questions(self, session_id: str) -> list[int]:
         conn = self._connect()
@@ -242,6 +278,8 @@ class AnalysisQueue:
         self._pending: set[tuple[str, int]] = set()
         self._cancelled: set[str] = set()
         self._current: tuple[str, int] | None = None
+        # Jobs enqueued again while running (a new take arrived): run once more after.
+        self._rerun: set[tuple[str, int]] = set()
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
 
@@ -249,6 +287,9 @@ class AnalysisQueue:
         job = (session_id, q)
         with self._lock:
             self._cancelled.discard(session_id)
+            if job == self._current:
+                self._rerun.add(job)
+                return
             if job in self._pending:
                 return
             self._pending.add(job)
@@ -282,6 +323,7 @@ class AnalysisQueue:
             self._pending = {
                 job for job in self._pending if job[0] != session_id or job == self._current
             }
+            self._rerun = {job for job in self._rerun if job[0] != session_id}
         end = time.monotonic() + timeout
         while time.monotonic() < end:
             with self._lock:
@@ -317,10 +359,17 @@ class AnalysisQueue:
                 continue
             try:
                 self.analyzer.analyze(*job)
+            except StaleRecording as exc:
+                log.info("%s", exc)
             except Exception:
                 log.exception("analysis failed for %s q%s", *job)
             finally:
                 with self._lock:
-                    self._pending.discard(job)
                     self._current = None
+                    again = job in self._rerun and job[0] not in self._cancelled
+                    self._rerun.discard(job)
+                    if not again:
+                        self._pending.discard(job)
+                if again:
+                    self._q.put(job)
                 self._q.task_done()

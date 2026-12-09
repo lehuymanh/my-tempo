@@ -712,6 +712,14 @@ def _evidence_summary(ev: dict[str, Any], default_low_conf_p: float) -> dict[str
         "pause_count": flu.get("pause_count"),
         "long_pause_count": flu.get("long_pause_count"),
         "filled_pauses": flu.get("filled_pause_count_lower_bound"),
+        # P6.4: the fluency lines of the review page (rates + research reference levels).
+        "word_count": flu.get("word_count"),
+        "pauses_per_100_words": flu.get("pauses_per_100_words"),
+        "mid_clause_pause_count": len(flu["mid_clause_pauses"])
+        if isinstance(flu.get("mid_clause_pauses"), list)
+        else None,
+        "longest_run_words": flu.get("longest_run_words"),
+        "filled_pauses_per_minute": flu.get("filled_pauses_per_minute"),
         "mean_word_probability": asr.get("mean_word_probability"),
         "match_rate": pron.get("match_rate"),
         "facts_found": content.get("facts_found"),
