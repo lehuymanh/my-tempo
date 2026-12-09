@@ -4,6 +4,29 @@ Tài liệu này gom sẵn các mẫu prompt để bắt đầu ngay từng ch�
 
 ---
 
+## 0. Phiên tiếp theo sau P6 (soạn ngày 2026-12-09): audit UX máy tính, audit mã theo `ponytail`, phát hành `v2.2.0`
+
+Tình trạng: P6.2 + P6.4 bước 1 (PR #25), P6.3 (PR #26), P6.1 nhập YouTube (PR #27) đã merge; PR #28 (kiểm thử Speaking đa góc nhìn, lỗi 20–23) mở ngày 2026-12-09. P6.4 bước 2 chờ bộ mẫu chấm tay. Chi tiết: `docs/ke-hoach-p6-speaking.md`, `CHANGELOG.md` mục [Chưa phát hành].
+
+```text
+Đọc AGENTS.md, docs/agent/sua-ma.md, docs/agent/noi-viet.md, docs/ke-hoach-p6-speaking.md, CHANGELOG.md (mục Chưa phát hành) và .agents/agents/ui.md.
+
+0. PR lehuymanh/TOEIC_GRADER#28: còn mở thì xem CI; xanh thì merge (squash), đỏ thì sửa. Mỗi chặng dưới đây là một PR, CI xanh (kiem-tra; kiểm thử cài đặt Windows, macOS khi chạm trình cài) mới sang chặng sau. Mỗi lỗi sửa có test trượt trên mã cũ, đạt trên mã mới, rồi chạy thật trên máy chủ thử `node tools/server.mjs --data .tmp/du-lieu --port <cổng>` bằng Playwright; không đụng du-lieu/.
+
+1. Audit UX, CHỈ màn máy tính (không kiểm màn điện thoại): 1280×800, 1366×768, 1536×864, 1920×1080, sáng và tối. Theo https://github.com/emilkowalski/skills: emil-design-eng, review-animations, interrupt-ui, remove-animations, break-ui (dữ liệu xấu nhất: tên đề dài, danh sách rỗng/1/rất nhiều, số lớn), fix-layout-shift (sau tương tác: nhãn nút đổi rộng, đồng hồ không tabular-nums, toast chèn giữa phiên, scrollbar khi mở hộp thoại). Ưu tiên Nói & Viết (#/sw: thư viện + thêm đề video/YouTube/Writing, phòng luyện Speaking và Writing, xem lại, đánh mốc video, sửa đề Writing), rồi các trang khác.
+   - Cách chạy: swarm agent con, Haiku xen kẽ Sonnet. Haiku: quét máy móc theo nhóm trang (chụp ảnh, lỗi console/HTTP, tràn ngang, đo layout shift bằng PerformanceObserver, liệt kê transition/animation trong css/). Sonnet: phán đoán (đối chiếu chuẩn Emil, xếp mức Hỏng/Xấu/Mong manh, đề xuất sửa). Phiên chính tổng hợp, tự kiểm lại từng phát hiện trước khi sửa.
+   - Đã thấy trước (chưa sửa): css/components.css:283 và :842 `transition: all`; css/components.css:605–606 `ease-in` khi đóng panel/overlay (nên ease-out, exit nhanh hơn enter); css/tokens.css:125 thời lượng 360ms (kiểm nơi dùng, UI nên ≤ 300ms trừ modal/drawer/toast); kiểm mọi `:hover` đã bọc `@media (hover: hover) and (pointer: fine)` chưa (css/pages.css:1263 đã có mẫu).
+   - Báo cáo: bảng | Trước | Sau | Vì sao | kèm file:dòng, kết luận Block/Approve; sửa trong một PR.
+
+2. Audit chất lượng mã nguồn: nhất quán, gọn, đúng theo skill `ponytail` (và `ponytail-review` để review trước merge); nạp skill trước khi làm, không có skill thì hỏi người học nguồn của nó. Phạm vi js/, css/, tools/, engine/src/. Báo cáo trước (bảng: vấn đề, file:dòng, mức, đề xuất); sửa các mục nhỏ, rõ ràng, có test bảo vệ; refactor lớn (đổi cấu trúc nhiều tệp, đổi API) thì hỏi trước. Giữ luật: script cổ điển window.TA, không ES modules, không thêm thư viện.
+
+3. Phát hành v2.2.0 theo skill release-nhip-version: `npm run check -- --engine`, ruff, CHANGELOG, README, test phiên bản; người học tự bấm Publish bản phát hành. Báo cáo bằng tiếng Việt: đã làm gì, kiểm thế nào, lỗi tìm được (bảng), việc còn lại.
+
+Cuối mỗi chặng: `node tools/content.mjs clean`, dừng đúng máy chủ thử mình khởi động. Không ghi mã định danh model vào commit, PR.
+```
+
+---
+
 ## 1. Checklist bắt buộc cho mọi phiên làm việc
 
 - Luôn đọc `AGENTS.md`, `docs/ke-hoach-v5-hoan-thien-thuc-te.md` và `docs/swarm/BO-NHO.md` trước khi lên kế hoạch.
