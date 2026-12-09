@@ -59,10 +59,11 @@ test('dò uv như trình cài: biến NHIP_UV, PATH, rồi ~/.local/bin, ~/.carg
   const home = '/h';
   const have = (set) => (p) => set.has(p);
   assert.equal(findUv({ platform: 'linux', env: { NHIP_UV: '/x/uv' }, home, exists: have(new Set(['/x/uv'])) }), '/x/uv');
-  assert.equal(findUv({ platform: 'linux', env: { PATH: '/a:/b' }, home, exists: have(new Set(['/b/uv'])) }), path.join('/b', 'uv'));
+  assert.equal(findUv({ platform: 'linux', env: { PATH: '/a:/b' }, home, exists: have(new Set(['/b/uv'])) }), '/b/uv');
   assert.equal(findUv({ platform: 'darwin', env: { PATH: '' }, home, exists: have(new Set(['/opt/homebrew/bin/uv'])) }), '/opt/homebrew/bin/uv');
-  assert.equal(findUv({ platform: 'linux', env: { PATH: '' }, home, exists: have(new Set([path.join(home, '.local', 'bin', 'uv')])) }), path.join(home, '.local', 'bin', 'uv'));
-  const winLinks = path.join('C:\\L', 'Microsoft', 'WinGet', 'Links', 'uv.exe');
+  assert.equal(findUv({ platform: 'linux', env: { PATH: '' }, home, exists: have(new Set(['/h/.local/bin/uv'])) }), '/h/.local/bin/uv');
+  const winLinks = 'C:\\L\\Microsoft\\WinGet\\Links\\uv.exe';
+  assert.equal(findUv({ platform: 'win32', env: { PATH: 'C:\\a;C:\\b' }, home: 'C:\\h', exists: have(new Set(['C:\\b\\uv.exe'])) }), 'C:\\b\\uv.exe');
   assert.equal(findUv({ platform: 'win32', env: { PATH: '', LOCALAPPDATA: 'C:\\L' }, home, exists: have(new Set([winLinks])) }), winLinks);
   assert.equal(findUv({ platform: 'linux', env: { PATH: '' }, home, exists: () => false }), null);
 });

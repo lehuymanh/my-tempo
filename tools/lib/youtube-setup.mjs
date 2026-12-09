@@ -20,17 +20,18 @@ export const SETUP_TIMEOUT_MS = 15 * 60 * 1000;
 /** Đường tới uv, hoặc null. Thứ tự: NHIP_UV, PATH, rồi các chỗ trình cài uv hay đặt. */
 export function findUv({ platform = process.platform, env = process.env, home = os.homedir(), exists = fs.existsSync } = {}) {
   const win = platform === 'win32';
+  const P = win ? path.win32 : path.posix; // đường dẫn theo hệ điều hành đích, không theo máy đang chạy (test)
   const exe = win ? 'uv.exe' : 'uv';
   if (env.NHIP_UV && exists(env.NHIP_UV)) return env.NHIP_UV;
   const sep = win ? ';' : ':';
   for (const dir of String(env.PATH || env.Path || '').split(sep)) {
     if (!dir) continue;
-    const p = path.join(dir, exe);
+    const p = P.join(dir, exe);
     if (exists(p)) return p;
   }
   const spots = win
-    ? [path.join(home, '.local', 'bin', exe), path.join(home, '.cargo', 'bin', exe), env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links', exe) : null]
-    : [path.join(home, '.local', 'bin', exe), path.join(home, '.cargo', 'bin', exe), '/opt/homebrew/bin/uv', '/usr/local/bin/uv'];
+    ? [P.join(home, '.local', 'bin', exe), P.join(home, '.cargo', 'bin', exe), env.LOCALAPPDATA ? P.join(env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links', exe) : null]
+    : [P.join(home, '.local', 'bin', exe), P.join(home, '.cargo', 'bin', exe), '/opt/homebrew/bin/uv', '/usr/local/bin/uv'];
   for (const p of spots) if (p && exists(p)) return p;
   return null;
 }
