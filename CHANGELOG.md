@@ -31,6 +31,12 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Mức tham chiếu có nguồn** trong định nghĩa số đo gửi cho bộ chấm (người học B2 khoảng 118 từ/phút và 14 lần ngắt/100 từ, C1 khoảng 142 và 11; tóm tắt thứ cấp của Huang & Gráf), ghi rõ không phải ngưỡng ETS; prompt dặn số đo trôi chảy không tự quyết điểm.
 - **Trang xem lại** có khối "Độ trôi chảy (tham khảo)": Tốc độ nói, Ngắt nghỉ (kèm số lần giữa câu), Từ đệm (ước tính tối thiểu), Chuỗi nói liền dài nhất, mỗi dòng kèm mức tham chiếu; ẩn khi bài dưới 10 từ.
 
+### Speaking: kiểm thử đa góc nhìn (P6)
+- **Kiểm tra micro đo mức tiếng khi bạn nói thử:** micro không thu được tiếng nào (tắt tiếng, chọn nhầm thiết bị) thì báo "Mic không nghe thấy tiếng" kèm cách xử lý, thay vì báo "Mic đã sẵn sàng".
+- **Kiểm xong micro tắt**, chỉ bật lại khi tới lượt trả lời (trước đây micro vẫn mở và đầu trang ghi "Đang thu âm" trên màn chọn câu).
+- **Lời báo lỗi micro theo máy:** macOS chỉ tới Cài đặt hệ thống → Âm thanh → Đầu vào, Quyền riêng tư & Bảo mật → Micrô (không còn ghi "Windows"); Windows chỉ thêm chỗ bật quyền Micrô của máy.
+- **Lời báo không lẫn tiếng Anh:** "Không tìm thấy bài làm (có thể đã bị xoá)" thay cho "Không tìm thấy session", "Chưa có kết quả phân tích của câu này" thay cho "Chưa có evidence"; trang đề không tải được không còn ghi "Đang tải đề…".
+
 ### Speaking: thêm đề từ link YouTube (P6.1)
 - **Dán link YouTube của một video đề** ở thẻ "Thêm đề video Speaking": chọn Nhanh (360p) hoặc Rõ chữ (tới 1080p), thanh tiến độ theo MB, nút Huỷ; tải xong tự đánh mốc từ tiếng bíp như tệp video. Link playlist, kênh bị từ chối; rời trang rồi quay lại vẫn theo dõi tiếp; bộ máy khởi động lại giữa chừng thì báo rõ để tải lại.
 - **Video quá dài hoặc đang phát trực tiếp bị từ chối trước khi tải** (theo thông tin của YouTube), không phải tải hết rồi mới báo.

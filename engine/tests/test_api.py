@@ -177,6 +177,17 @@ def test_delete_session_removes_files(client: TestClient, config: AppConfig):
     assert client.delete(f"/api/sessions/{sid}").status_code == 404
 
 
+def test_missing_session_message_is_vietnamese(client: TestClient):
+    """Trang xem lại hiện nguyên lời báo 404: không lẫn chữ "session" tiếng Anh."""
+    for res in (
+        client.get("/api/sessions/20990101-000000-abcdef"),
+        client.get("/api/sessions/20990101-000000-abcdef/evidence/5"),
+    ):
+        assert res.status_code == 404
+        detail = res.json()["detail"].lower()
+        assert "session" not in detail and "evidence" not in detail, detail
+
+
 def test_save_timing_for_video(client: TestClient, config: AppConfig):
     vids = config.paths.resolved_exams_dir / "videos"
     vids.mkdir()

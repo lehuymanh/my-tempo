@@ -237,6 +237,8 @@
       let selfStudy = selfParam;
       let micReady = false;
       let micErrorMsg = '';
+      let micChecking = false; // đang đo mức tiếng (khoảng 2,5 giây)
+      let micQuiet = false; // lần kiểm gần nhất không thu được tiếng nào
       const cleanups = [];
       let targetSeed = 0;
       let targetsCollapsed = false;
@@ -695,13 +697,14 @@
             ${!preview ? html`
               <div class="sw-mic-setup">
                 <div class="row-wrap">
-                  <span class="chip ${micReady ? 'chip--accent' : micErrorMsg ? 'chip--danger' : 'chip--warn'}">
-                    ${TA.icon(micReady ? 'check' : 'mic')}${micReady ? 'Mic đã sẵn sàng' : micErrorMsg ? 'Chưa mở được mic' : 'Chưa bật mic'}
+                  <span class="chip ${micChecking ? 'chip--warn' : micReady && !micQuiet ? 'chip--accent' : micErrorMsg ? 'chip--danger' : 'chip--warn'}" role="status">
+                    ${TA.icon(micReady && !micQuiet && !micChecking ? 'check' : 'mic')}${micChecking ? 'Đang kiểm tra mic: nói thử vài từ…' : micReady ? (micQuiet ? 'Mic không nghe thấy tiếng' : 'Mic đã sẵn sàng') : micErrorMsg ? 'Chưa mở được mic' : 'Chưa bật mic'}
                   </span>
-                  <button type="button" class="btn btn--sm" data-sw-sp-init-mic>${TA.icon('mic')}${micReady ? 'Thử lại mic' : 'Cho phép & kiểm tra mic'}</button>
+                  <button type="button" class="btn btn--sm" data-sw-sp-init-mic ${micChecking ? 'disabled' : ''}>${TA.icon('mic')}${micReady ? 'Thử lại mic' : 'Cho phép & kiểm tra mic'}</button>
                 </div>
-                ${micErrorMsg ? html`<p class="xs sw-error-text">${micErrorMsg}</p>` : html`
-                  <p class="xs muted">Bấm nút trên để cấp quyền Micrô (nếu chưa bật) và nhìn thanh mức âm ở góc trên để chắc mic đang nhận tiếng.</p>`}
+                ${micErrorMsg ? html`<p class="xs sw-error-text">${micErrorMsg}</p>` : micReady && micQuiet && !micChecking ? html`
+                  <p class="xs sw-warn-text">Mic không thu được tiếng nào trong lúc kiểm tra. Xem mic có bị tắt tiếng hay chọn nhầm thiết bị, rồi nói thử vài từ và bấm Thử lại mic. Vẫn bắt đầu được, nhưng bài có thể không có tiếng.</p>` : html`
+                  <p class="xs muted">Bấm nút trên, nói thử vài từ và nhìn thanh mức âm ở góc trên để chắc mic đang nhận tiếng. Kiểm xong mic tắt, chỉ bật lại khi tới lượt trả lời.</p>`}
               </div>` : ''}
 
             ${renderQuestionPicker(items, selectedQs, openPicker)}
@@ -740,13 +743,26 @@
           if (!alive) { rec.close(); return false; }
           recorder = rec;
           bindMic(rec);
+          // Đo mức tiếng trong lúc người học nói thử, rồi tắt micro: micro chỉ bật lại khi tới RESPONSE TIME.
+          const levels = [];
+          const stopTick = rec.onTick((msg) => { if (msg && typeof msg.rms === 'number') levels.push(msg.rms); });
           rec.setMic(true);
           await rec.resume();
+          micChecking = true;
+          renderStartScreen();
+          await new Promise((r) => setTimeout(r, 2500));
+          stopTick();
+          micChecking = false;
+          if (!alive) return false;
+          if (recorder === rec) rec.setMic(false);
+          micQuiet = TA.swRecorder.micCheckVerdict(levels) === 'quiet';
           micReady = true;
           renderStartScreen();
           return true;
         } catch (err) {
           if (!alive) return false;
+          micChecking = false;
+          micQuiet = false;
           micReady = false;
           micErrorMsg = (err && err.message) || 'Không mở được mic.';
           renderStartScreen();
@@ -1286,6 +1302,7 @@
         if (!alive) return;
         runState = 'error';
         setPhase('Lỗi', 'timeup');
+        if (subEl) subEl.textContent = 'Không tải được đề';
         if (stageEl) {
           stageEl.innerHTML = String(html`
             <section class="card card--roomy">

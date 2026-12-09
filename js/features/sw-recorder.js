@@ -156,17 +156,43 @@ registerProcessor("gate-recorder", GateRecorder);
     return { hiddenMs: hiddenMsNow(), longTaskMs: diag.longTaskMs, hiddenEvents: diag.hiddenEvents };
   }
 
-  function micError(err) {
+  function osName() {
+    const ua = (typeof navigator !== 'undefined' && navigator && navigator.userAgent) || '';
+    if (/Macintosh|Mac OS X/.test(ua)) return 'mac';
+    if (/Windows/.test(ua)) return 'win';
+    return 'other';
+  }
+
+  // Lời báo theo hệ điều hành (P6, kiểm thử đa góc nhìn): macOS, Windows còn chặn micro ở cài đặt quyền riêng tư của máy.
+  function micError(err, os = osName()) {
+    const blocked = 'Trình duyệt đang chặn mic. Bấm biểu tượng ổ khoá cạnh thanh địa chỉ, cho phép Micrô rồi thử lại.';
+    const osPrivacy = {
+      mac: ' Vẫn bị chặn thì mở Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Micrô, bật cho trình duyệt.',
+      win: ' Vẫn bị chặn thì mở Cài đặt → Quyền riêng tư & bảo mật → Micrô, bật cho trình duyệt.',
+      other: '',
+    }[os] || '';
+    const soundSettings = {
+      mac: 'Cài đặt hệ thống → Âm thanh → Đầu vào',
+      win: 'Cài đặt âm thanh của Windows',
+    }[os] || 'cài đặt âm thanh của máy';
     const texts = {
-      NotAllowedError: 'Trình duyệt đang chặn mic. Bấm biểu tượng ổ khoá cạnh thanh địa chỉ, cho phép Micrô rồi thử lại.',
-      SecurityError: 'Trình duyệt đang chặn mic. Bấm biểu tượng ổ khoá cạnh thanh địa chỉ, cho phép Micrô rồi thử lại.',
-      NotFoundError: 'Không tìm thấy mic. Cắm mic hoặc chọn đúng mic trong Cài đặt âm thanh của Windows rồi thử lại.',
+      NotAllowedError: blocked + osPrivacy,
+      SecurityError: blocked + osPrivacy,
+      NotFoundError: `Không tìm thấy mic. Cắm mic hoặc chọn đúng mic trong ${soundSettings} rồi thử lại.`,
       NotReadableError: 'Mic đang bị ứng dụng khác dùng (Zoom, Teams…). Tắt ứng dụng đó rồi thử lại.',
     };
     const name = err && err.name;
     const out = new Error(texts[name] || `Không mở được mic (${name || err}).`);
     out.mic = true;
     return out;
+  }
+
+  // Kiểm tra micro: mức RMS lớn nhất trong lúc kiểm dưới khoảng −66 dBFS nghĩa là micro không thu được tiếng nào
+  // (tắt tiếng, chọn nhầm thiết bị, mic hỏng); tiếng ồn phòng yên tĩnh vẫn cao hơn mức này.
+  const MIC_QUIET_RMS = 0.0005;
+  function micCheckVerdict(levels) {
+    const peak = Math.max(0, ...(levels || []).map((x) => Number(x) || 0));
+    return peak < MIC_QUIET_RMS ? 'quiet' : 'ok';
   }
 
   function round3(x) {
@@ -542,6 +568,7 @@ registerProcessor("gate-recorder", GateRecorder);
     levelStats,
     speechLevelDbfs,
     micError,
+    micCheckVerdict,
     pageDiagnostics,
   };
 })(window.TA);

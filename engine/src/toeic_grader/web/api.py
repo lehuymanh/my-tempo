@@ -570,7 +570,7 @@ def get_session(request: Request, session_id: str) -> dict[str, Any]:
     try:
         return _store(request).get(session_id)
     except SessionNotFound as exc:
-        raise HTTPException(404, "Không tìm thấy session") from exc
+        raise HTTPException(404, "Không tìm thấy bài làm (có thể đã bị xoá)") from exc
 
 
 @router.get("/sessions/{session_id}/grades")
@@ -583,7 +583,7 @@ def get_grades(request: Request, session_id: str) -> dict[str, Any]:
         grades = store.grades(session_id)
         summary = store.summary(session_id)
     except SessionNotFound as exc:
-        raise HTTPException(404, "Không tìm thấy session") from exc
+        raise HTTPException(404, "Không tìm thấy bài làm (có thể đã bị xoá)") from exc
     return {
         "grades": [
             {
@@ -610,7 +610,7 @@ def get_session_exam(request: Request, session_id: str) -> dict[str, Any]:
     try:
         return _store(request).exam_snapshot(session_id)
     except SessionNotFound as exc:
-        raise HTTPException(404, "Không tìm thấy session") from exc
+        raise HTTPException(404, "Không tìm thấy bài làm (có thể đã bị xoá)") from exc
 
 
 async def _read_limited(upload: UploadFile) -> bytes:
@@ -641,7 +641,7 @@ async def upload_item(
     try:
         result = _store(request).save_item(session_id, q, main_bytes, tail_bytes, client_meta)
     except SessionNotFound as exc:
-        raise HTTPException(404, "Không tìm thấy session hoặc câu") from exc
+        raise HTTPException(404, "Không tìm thấy bài làm hoặc câu") from exc
     except SessionError as exc:
         raise HTTPException(400, str(exc)) from exc
     if _config(request).pipeline.run == "immediate":
@@ -660,7 +660,7 @@ def finish_session(request: Request, session_id: str) -> dict[str, bool]:
     try:
         _store(request).finish(session_id)
     except SessionNotFound as exc:
-        raise HTTPException(404, "Không tìm thấy session") from exc
+        raise HTTPException(404, "Không tìm thấy bài làm (có thể đã bị xoá)") from exc
     except SessionError as exc:
         raise HTTPException(400, str(exc)) from exc
     # Covers run = "after_submit" and answers whose immediate analysis failed.
@@ -677,7 +677,7 @@ def analyze_session(
     try:
         info = _store(request).get(session_id)
     except SessionNotFound as exc:
-        raise HTTPException(404, "Không tìm thấy session") from exc
+        raise HTTPException(404, "Không tìm thấy bài làm (có thể đã bị xoá)") from exc
     targets = [i["q"] for i in info["items"] if i["has_audio"] and (q is None or i["q"] == q)]
     if not targets:
         raise HTTPException(400, "Chưa có bản ghi để phân tích")
@@ -762,7 +762,7 @@ def get_analysis(request: Request, session_id: str) -> dict[str, Any]:
     try:
         info = store.get(session_id)
     except SessionNotFound as exc:
-        raise HTTPException(404, "Không tìm thấy session") from exc
+        raise HTTPException(404, "Không tìm thấy bài làm (có thể đã bị xoá)") from exc
     items = []
     for item in info["items"]:
         entry: dict[str, Any] = {
@@ -790,7 +790,7 @@ def get_evidence(request: Request, session_id: str, q: int) -> dict[str, Any]:
     try:
         return _store(request).evidence(session_id, q)
     except (SessionNotFound, OSError) as exc:
-        raise HTTPException(404, "Chưa có evidence") from exc
+        raise HTTPException(404, "Chưa có kết quả phân tích của câu này") from exc
 
 
 class PhoneFeedbackBody(BaseModel):
@@ -822,7 +822,7 @@ def mark_phone_correct(
     try:
         _store(request).get(session_id)
     except SessionNotFound as exc:
-        raise HTTPException(404, "Không tìm thấy session") from exc
+        raise HTTPException(404, "Không tìm thấy bài làm (có thể đã bị xoá)") from exc
     conn = connect(db_path(_config(request).paths.data_dir))
     try:
         with conn:
@@ -880,7 +880,7 @@ def list_speaking_self_checks(request: Request, session_id: str) -> dict[str, An
     try:
         items = _store(request).self_checks(session_id)
     except SessionNotFound as exc:
-        raise HTTPException(404, "Không tìm thấy session") from exc
+        raise HTTPException(404, "Không tìm thấy bài làm (có thể đã bị xoá)") from exc
     return {"items": {str(q): v for q, v in items.items()}}
 
 
@@ -893,7 +893,7 @@ def save_speaking_self_check(
             session_id, q, body.checks, body.self_score, body.note, body.needs_retry
         )
     except SessionNotFound as exc:
-        raise HTTPException(404, "Không tìm thấy session") from exc
+        raise HTTPException(404, "Không tìm thấy bài làm (có thể đã bị xoá)") from exc
     except SessionError as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -903,7 +903,7 @@ def delete_speaking_self_check(request: Request, session_id: str, q: int) -> dic
     try:
         _store(request).delete_self_check(session_id, q)
     except SessionNotFound as exc:
-        raise HTTPException(404, "Không tìm thấy session") from exc
+        raise HTTPException(404, "Không tìm thấy bài làm (có thể đã bị xoá)") from exc
     return {"deleted": True}
 
 
@@ -926,7 +926,7 @@ def delete_session(request: Request, session_id: str) -> dict[str, bool]:
     try:
         _store(request).delete(session_id)
     except SessionNotFound as exc:
-        raise HTTPException(404, "Không tìm thấy session") from exc
+        raise HTTPException(404, "Không tìm thấy bài làm (có thể đã bị xoá)") from exc
     return {"deleted": True}
 
 
