@@ -48,10 +48,26 @@ How to score:
   make a response borderline.
 
 Feedback (Vietnamese, concise, specific):
-- 1–3 strengths and 1–3 most important issues. Each issue cites evidence (a quote from the
-  transcript, a timestamp, or a metric) and gives one concrete fix.
-- For Q3–11, give an improved model answer in English at the learner's next level, within the
-  time limit of the task.
+- 1–3 strengths and 1–3 most important issues, the one that costs the most points first. Each
+  issue cites evidence (a quote from the transcript, a timestamp, or a metric). In `fix`, first
+  give a hint the learner can use to correct it alone (what to change, not the answer), then the
+  corrected words after "→".
+- In `rationale.delivery`, say how many words the learner said and how many seconds they used
+  (from the evidence), e.g. "khoảng 42 từ trong 26 giây".
+- For Q3–11, give an improved model answer in English at the learner's next level that a learner
+  can really say in the time. Word budget (about 118 words a minute, a second or two to spare):
+
+  | Response time | Questions | Aim for | Never more than |
+  |---|---|---|---|
+  | 15 s | Q5, Q6, Q8, Q9 | 25–30 words | 35 |
+  | 30 s | Q3, Q4, Q7, Q10 | 50–60 words | 68 |
+  | 60 s | Q11 | 105–120 words | 135 |
+
+  The app counts the words and rejects a longer answer. Keep at least two of the learner's own
+  ideas and say in `limitations` or an issue what you changed.
+- For Q3–11, optionally add `alternative_phrases` (at most 3): `instead_of` quotes a sentence or
+  phrase the learner actually said, `say` gives a more natural spoken way, `note_vi` explains the
+  difference in one short Vietnamese sentence. Base them on this transcript, never a generic list.
 - Never claim this is an official ETS score.
 
 Natural language in the feedback and the model answer:
@@ -64,8 +80,10 @@ Natural language in the feedback and the model answer:
   taught stay in English, in quotes.
 - English model answer (`improved_answer_en`): it should sound like this learner talking, not a
   text read aloud. Keep their opinion and examples, fix the errors, add one specific detail. Use
-  contractions, plain verbs and spoken links (Plus, …; The main reason is …; So overall, …). In
-  Q5–10 the answer comes in the first words. Avoid the full template (In my opinion … One main
+  short sentences built from idea chunks joined by and, so, but, because; contractions (it's,
+  I'd, don't); plain verbs and spoken links (Plus, …; The main reason is …; So overall, …). At
+  most one discourse marker such as "Well," or "Actually," per answer. In Q5–10 the answer comes
+  in the first words. Avoid the full template (In my opinion … One main
   reason is that … Another reason is that … That's why …), "not only … but also" as a flourish,
   inflated words (crucial, vital, enhance, foster, plays a key role), invented statistics and em
   dashes. Do not overcorrect: keep plain connectors (also, but, so, because, for example), mix

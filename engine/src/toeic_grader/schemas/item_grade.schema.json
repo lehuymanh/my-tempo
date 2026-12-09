@@ -55,6 +55,19 @@
         "practice": {"type": "array", "items": {"type": "string"}}
       }
     },
-    "improved_answer_en": {"type": ["string", "null"]}
+    "improved_answer_en": {"type": ["string", "null"]},
+    "alternative_phrases": {
+      "description": "Optional (P6.3), Q3-11 only, at most 3 (checked in code): a sentence the learner actually said and a more natural way to say it.",
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["instead_of", "say", "note_vi"],
+        "properties": {
+          "instead_of": {"type": "string"},
+          "say": {"type": "string"},
+          "note_vi": {"type": "string"}
+        }
+      }
+    }
   }
 }

@@ -170,6 +170,9 @@
     const strengths = Array.isArray(fb.strengths) ? fb.strengths : [];
     const practice = Array.isArray(fb.practice) ? fb.practice : [];
     const limitations = Array.isArray(g.limitations) ? g.limitations : [];
+    const alts = Array.isArray(g.alternative_phrases)
+      ? g.alternative_phrases.filter((a) => a && a.instead_of && a.say)
+      : [];
 
     return html`
       <div class="sw-rubric-card">
@@ -196,15 +199,39 @@
                   </li>`)}
               </ul>` : ''}
             ${practice.length ? html`<p class="small"><strong>Gợi ý luyện tập:</strong> ${practice.join('; ')}</p>` : ''}
-            ${g.improved_answer_en ? html`
-              <details>
-                <summary class="small">Bài mẫu gợi ý</summary>
-                <p class="sw-sample-text" lang="en" data-sel-ctx>${g.improved_answer_en}</p>
-              </details>` : ''}
+            ${g.improved_answer_en ? renderModelAnswer(g) : ''}
+            ${alts.length ? html`
+              <div class="sw-alt-phrases">
+                <p class="small"><strong>Cách nói tự nhiên hơn</strong> (từ chính câu của bạn):</p>
+                <ul class="small sw-alt-list">
+                  ${alts.map((a) => html`
+                    <li>
+                      <span class="muted">Thay</span> <q lang="en">${a.instead_of}</q>
+                      <span class="muted">→</span> <q lang="en" class="sw-good-text" data-sel-ctx>${a.say}</q>
+                      <button type="button" class="link-btn" data-sw-say data-text="${a.say}" data-kind="sentence" aria-label="Nghe câu này">${TA.icon('play')}Nghe</button>
+                      ${a.note_vi ? html`<span class="xs muted"> · ${a.note_vi}</span>` : ''}
+                    </li>`)}
+                </ul>
+              </div>` : ''}
             ${limitations.length ? html`<p class="xs muted">Giới hạn bằng chứng: ${limitations.join('; ')}</p>` : ''}
           </div>
         </details>
       </div>`;
+  }
+
+  /** Bài mẫu: số từ, thời gian nói ở khoảng 118 từ/phút, nút nghe giọng máy để nói theo (P6.3). */
+  function renderModelAnswer(g) {
+    const info = TA.sw.modelAnswerInfo(g.improved_answer_en);
+    return html`
+      <details class="sw-model-answer" open>
+        <summary class="small">Bài mẫu gợi ý <span class="xs muted">· khoảng ${info.words} từ, nói trong khoảng ${info.seconds} giây</span></summary>
+        <p class="sw-sample-text" lang="en" data-sel-ctx>${g.improved_answer_en}</p>
+        <div class="row-wrap">
+          <button type="button" class="btn btn--ghost btn--sm" data-sw-say data-text="${g.improved_answer_en}" data-kind="sentence">${TA.icon('play')}Nghe bài mẫu</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-sw-say data-text="${g.improved_answer_en}" data-kind="sentence" data-slow="1">Nghe chậm</button>
+          <span class="xs muted">Nghe giọng máy rồi nói theo, bấm giờ cho vừa thời gian câu này.</span>
+        </div>
+      </details>`;
   }
 
   function renderScoreSummary(summaryObj) {
@@ -745,6 +772,10 @@
         btn.textContent = openAll ? 'Đóng tất cả' : 'Mở tất cả';
       });
 
+      // Nghe bài mẫu, cụm diễn đạt thay thế bằng giọng máy (TA.ui.speakFrom: data-text, data-slow).
+      ctx.on('click', '[data-sw-say]', (e, btn) => {
+        if (TA.ui && TA.ui.speakFrom) TA.ui.speakFrom(btn);
+      });
       ctx.on('click', '[data-sw-listen-q]', (e, btn) => {
         e.preventDefault();
         e.stopPropagation();

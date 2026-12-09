@@ -163,6 +163,12 @@ METRIC_DEFINITIONS: dict[str, dict[str, str]] = {
         "unit": "count",
         "method": "fillers kept by ASR (um, uh, er...); Whisper drops many",
     },
+    "stray_words_excluded": {
+        "unit": "words",
+        "method": "at most 2 ASR words at each end lying inside a VAD silence >= 1 s or more than "
+        "1 s outside the VAD speech (likely "
+        "hallucinated, e.g. 'You'); left out of every fluency measure, kept in the transcript",
+    },
     "filled_pauses_per_minute": {
         "unit": "fillers/min",
         "method": "filled_pause_count_lower_bound / speaking_span_s * 60 (a lower bound)",
@@ -385,7 +391,14 @@ def analyze_answer(
     tokens = to_tokens(asr["words"])
     words = asr["words"]
     ev["fluency"] = timer.run(
-        "fluency", lambda: fluency_evidence(tokens, words, timing["silences"], cfg.fluency)
+        "fluency",
+        lambda: fluency_evidence(
+            tokens,
+            words,
+            timing["silences"],
+            cfg.fluency,
+            (timing.get("speech_start_s"), timing.get("speech_end_s")),
+        ),
     )
     track = timer.run("pitch", lambda: pitch_track(x, vad.segments, cfg.intonation))
     inton, st = intonation_evidence(track, tokens, words, cfg.intonation, cfg.fluency.long_pause_s)

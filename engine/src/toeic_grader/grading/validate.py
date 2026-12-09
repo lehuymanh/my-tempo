@@ -6,6 +6,7 @@ names the field that is wrong so the model can fix it and resubmit.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from functools import cache
 from typing import Any
@@ -17,6 +18,31 @@ from toeic_grader.exams.common import load_schema
 from toeic_grader.exams.timings import QUESTIONS, STANDARD
 
 MAX_SUMMARY_POINTS = 3  # overall_strengths / top_priorities (SPEC 11)
+MAX_ALTERNATIVE_PHRASES = 3
+
+# P6.3: a model answer must fit the response time. Planned at about 118 words a minute (CEFR B2
+# learners, research average) with a second or two to spare; the maximum allows a faster
+# speaker (about 135-140 words a minute). Keys are the response time in seconds:
+# (target low, target high, maximum).
+WORD_BUDGETS: dict[float, tuple[int, int, int]] = {
+    15: (25, 30, 35),
+    30: (50, 60, 68),
+    60: (105, 120, 135),
+}
+_WORD = re.compile(r"[A-Za-z0-9]+(?:['’][A-Za-z]+)*")
+
+
+def count_words(text: Any) -> int:
+    """Spoken words: "it's" and "o'clock" are one word each, a number is one word."""
+    return len(_WORD.findall(text)) if isinstance(text, str) else 0
+
+
+def word_budget(q: int) -> tuple[int, int, int] | None:
+    """(target low, target high, maximum) words of the model answer for question q."""
+    if q not in QUESTIONS or STANDARD[q].task == "read_aloud":
+        return None
+    return WORD_BUDGETS.get(float(STANDARD[q].resp_s))
+
 
 # Criteria and maximum score per task (SPEC 3 and 11).
 CRITERIA: dict[str, tuple[tuple[str, int], ...]] = {
@@ -66,7 +92,41 @@ def validate_item_grade(q: int, grade: Any) -> list[str]:
         errors.extend(_score_errors(q, task, scores))
     if task == "read_aloud" and grade.get("improved_answer_en") is not None:
         errors.append(f"improved_answer_en: must be null for Q{q} (read aloud)")
+    budget = word_budget(q)
+    answer = grade.get("improved_answer_en")
+    if budget and isinstance(answer, str):
+        n, top = count_words(answer), budget[2]
+        if n > top:
+            errors.append(
+                f"improved_answer_en: {n} words, at most {top} for the "
+                f"{STANDARD[q].resp_s:g}-second answer of Q{q} (aim for {budget[0]}-{budget[1]}, "
+                "about 118 words a minute); "
+                "shorten it: keep the learner's ideas, drop extra detail"
+            )
+    alts = grade.get("alternative_phrases")
+    if isinstance(alts, list):
+        if task == "read_aloud":
+            errors.append(f"alternative_phrases: leave it out for Q{q} (read aloud)")
+        elif len(alts) > MAX_ALTERNATIVE_PHRASES:
+            errors.append(
+                f"alternative_phrases: at most {MAX_ALTERNATIVE_PHRASES} items, got {len(alts)}"
+            )
     return errors
+
+
+def item_grade_notes(q: int, grade: Any) -> list[str]:
+    """Advice that does not block saving (a model answer much shorter than the time allows)."""
+    budget = word_budget(q)
+    answer = grade.get("improved_answer_en") if isinstance(grade, dict) else None
+    if not budget or not isinstance(answer, str):
+        return []
+    n = count_words(answer)
+    if n < budget[0] * 0.75:
+        return [
+            f"improved_answer_en has {n} words; a {STANDARD[q].resp_s:g}-second answer can hold "
+            f"{budget[0]}-{budget[1]}. Next time use more of the time with the learner's own ideas."
+        ]
+    return []
 
 
 def _score_errors(q: int, task: str, scores: list[Any]) -> list[str]:

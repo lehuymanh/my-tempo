@@ -233,3 +233,35 @@ def test_fluency_reference_levels_are_documented() -> None:
         "longest_run_words",
     ):
         assert key in METRIC_DEFINITIONS
+
+
+def test_hallucinated_word_in_the_final_silence_is_left_out_of_fluency() -> None:
+    """P6 lỗi 16 (found grading a real answer): Whisper wrote "You" in the silent end of a
+    60-second answer; the speaking span ran to 59 s and the speech rate halved."""
+    text = "I like small companies a lot because I learn many things there."
+    words = [w(t, 1.2 + 0.4 * i, 1.5 + 0.4 * i) for i, t in enumerate(text.split())]
+    words.append(w("You", 58.0, 58.3))
+    silences = [{"start": 6.5, "end": 60.0, "dur": 53.5}]
+    ev = fluency_evidence(to_tokens(words), words, silences, FluencyConfig())
+    assert ev["word_count"] == 12
+    assert ev["speaking_span_s"] == pytest.approx(1.2 + 0.4 * 11 + 0.3 - 1.2, abs=0.01)
+    assert ev["speech_rate_wpm"] > 140
+    assert ev["stray_words_excluded"] == [{"w": "You", "start": 58.0}]
+    assert ev["pause_count"] == 0
+    # The real evidence lists only silences inside the speech; the trailing one is known from
+    # the last VAD speech frame (speech_end_s).
+    ev = fluency_evidence(to_tokens(words), words, [], FluencyConfig(), (1.1, 6.0))
+    assert ev["word_count"] == 12 and ev["stray_words_excluded"] == [{"w": "You", "start": 58.0}]
+    assert ev["speech_rate_wpm"] > 140
+
+
+def test_a_real_late_sentence_is_not_dropped() -> None:
+    """A learner who pauses and then adds a sentence keeps it: only short stray bits that sit
+    inside a VAD silence are left out."""
+    words = [w("I", 1.0, 1.2), w("agree.", 1.2, 1.6)]
+    late = ["It", "saves", "time", "for", "everyone"]
+    words += [w(t, 6.0 + 0.4 * i, 6.3 + 0.4 * i) for i, t in enumerate(late)]
+    silences = [{"start": 1.7, "end": 5.9, "dur": 4.2}]
+    ev = fluency_evidence(to_tokens(words), words, silences, FluencyConfig(), (0.9, 8.0))
+    assert ev["word_count"] == 7 and ev.get("stray_words_excluded", []) == []
+    assert ev["long_pause_count"] == 1

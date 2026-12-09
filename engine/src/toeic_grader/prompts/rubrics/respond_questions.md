@@ -19,4 +19,5 @@ paraphrase of the ETS scoring guide, not ETS wording.
 - Repeating words from the question is normal; judge whether the answer adds the information
   asked for. (The "only repeats the prompt scores 1" rule applies to Q11, not here.)
 - Delivery: response latency, pauses and fillers, pace, word confidence. Use `measurement_limits`.
-- Give an improved answer that fits the time limit (about 30–40 words for 15 s, 60–80 for 30 s).
+- Give an improved answer a learner can say in the time: 25–30 words for 15 s (never more than
+  35), 50–60 words for 30 s (never more than 68).

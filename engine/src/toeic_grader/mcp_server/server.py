@@ -36,7 +36,12 @@ from toeic_grader.exams.timings import QUESTIONS, STANDARD
 from toeic_grader.exams.writing import SPEC as WRITING_SPEC
 from toeic_grader.grading.report import render_report
 from toeic_grader.grading.store import GradeStore, GradingError
-from toeic_grader.grading.validate import criteria_for, validate_item_grade, validate_summary
+from toeic_grader.grading.validate import (
+    criteria_for,
+    item_grade_notes,
+    validate_item_grade,
+    validate_summary,
+)
 from toeic_grader.mcp_server.evidence_view import (
     compact_evidence,
     image_files,
@@ -205,6 +210,8 @@ class GradeSaved(BaseModel):
     summary_removed: bool
     graded_questions: list[int]
     remaining_questions: list[int]
+    # Advice that did not block saving (e.g. a model answer much shorter than the time allows).
+    notes: list[str] = []
 
 
 class SummarySaved(BaseModel):
@@ -558,6 +565,8 @@ def build_server(config: AppConfig) -> MCPServer:
         """Validate and store the grade of one answer. `grade` must follow the ItemGrade schema
         (SPEC 11): Q1-2 two scores 'pronunciation' and 'intonation_stress' (0-3) and
         improved_answer_en null; Q3-10 one 'holistic' score 0-3; Q11 one 'holistic' 0-5.
+        improved_answer_en must fit the response time (at most 35 words for 15 s, 68 for 30 s,
+        135 for 60 s); optional alternative_phrases (at most 3) for Q3-11.
         Feedback in Vietnamese. On error nothing is saved and every problem is listed: fix them
         and call again. `model`: optionally the name of the model doing the grading."""
         check_q(q)
@@ -572,7 +581,7 @@ def build_server(config: AppConfig) -> MCPServer:
             res = grades.save_item_grade(session_id, q, grade, "mcp", model)
         except GradingError as exc:
             raise ToolError(str(exc)) from exc
-        return GradeSaved(q=q, **res)
+        return GradeSaved(q=q, notes=item_grade_notes(q, grade), **res)
 
     @mcp.tool(title="Save the session summary", annotations=WRITES)
     def submit_session_summary(session_id: str, summary: SummaryArg) -> SummarySaved:

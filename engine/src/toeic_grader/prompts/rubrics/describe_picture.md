@@ -20,4 +20,4 @@ ETS scoring guide, not ETS wording.
 - Task appropriateness drives the score; then delivery (pauses, pace, intelligibility proxies such
   as word confidence); then range and accuracy of vocabulary and grammar.
 - A short answer that names only one or two things is usually not a 3.
-- Give an improved answer that fits in 30 seconds (about 60–80 words).
+- Give an improved answer a learner can say in 30 seconds: 50–60 words, never more than 68.

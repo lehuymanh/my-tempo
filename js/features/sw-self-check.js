@@ -61,6 +61,7 @@
                     <span class="xs muted">${p.vi}</span>
                   </li>`)}
               </ul>
+              ${g.phrasesNote ? html`<p class="xs muted">${g.phrasesNote}</p>` : ''}
             </div>
           </div>
 
@@ -197,7 +198,7 @@
               </div>` : ''}
             <div class="sw-guide-grid">
               <div class="sw-guide-sub">
-                <h5 class="sw-rev-subhead">Khung trả lời chuẩn ETS</h5>
+                <h5 class="sw-rev-subhead">Khung trả lời gợi ý</h5>
                 <ol class="sw-guide-list small">
                   ${g.outline.map((step) => html`<li>${step}</li>`)}
                 </ol>
@@ -211,6 +212,7 @@
                       <span class="xs muted">${p.vi}</span>
                     </li>`)}
                 </ul>
+                ${g.phrasesNote ? html`<p class="xs muted">${g.phrasesNote}</p>` : ''}
               </div>
             </div>
             ${sampleText ? html`
