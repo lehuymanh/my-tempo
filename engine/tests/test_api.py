@@ -284,6 +284,53 @@ def test_failed_analysis_is_reported(config: AppConfig):
     assert (row["recorded_count"], row["analyzed_count"], row["failed_count"]) == (1, 0, 1)
 
 
+def test_rerecord_during_analysis_is_analyzed_again(config: AppConfig):
+    """P6 lỗi 9: a new recording arriving while the old one is being analyzed must be analyzed
+    too, and the old analysis must not be stored for the new recording."""
+    from helpers import fake_transcriber as make
+
+    started = threading.Event()
+    release = threading.Event()
+    calls: list[int] = []
+    old, new = make("the old answer"), make("my new answer is better")
+
+    def transcriber(audio):
+        calls.append(1)
+        if len(calls) == 1:
+            started.set()
+            assert release.wait(30)
+            return old(audio)
+        return new(audio)
+
+    client = TestClient(create_app(config, transcriber), base_url=BASE, headers=ORIGIN)
+    sid = _session(client)
+    files = {"main": ("main.wav", _voice_wav(15), "audio/wav")}
+    assert client.post(f"/api/sessions/{sid}/items/5", files=files).status_code == 200
+    assert started.wait(30)
+    files = {"main": ("main.wav", _voice_wav(15), "audio/wav")}
+    assert client.post(f"/api/sessions/{sid}/items/5", files=files).status_code == 200
+    release.set()
+    assert client.app.state.analysis.wait_idle(30)
+    q5 = next(i for i in client.get(f"/api/sessions/{sid}/analysis").json()["items"] if i["q"] == 5)
+    assert q5["status"] == "analyzed", q5
+    assert q5["summary"]["transcript"] == "my new answer is better"
+    assert len(calls) == 2
+
+
+def test_rerecord_without_tail_drops_the_old_tail(client: TestClient, config: AppConfig):
+    """P6 lỗi 10: the tail of an earlier take must not make a new take look over time."""
+    sid = _session(client)
+    talking = wav_bytes(2.0, tone_from=0, tone_to=1.0, noise=0.002)
+    assert _upload(client, sid, 5, 15, tail=talking).json()["flags"] == ["overrun"]
+    assert _upload(client, sid, 5, 15).json()["flags"] == []
+    tail_file = config.paths.data_dir / "sessions" / sid / "audio" / "q5_tail.wav"
+    assert not tail_file.exists()
+    assert client.get(f"/api/sessions/{sid}/audio/5", params={"tail": "true"}).status_code == 404
+    assert client.app.state.analysis.wait_idle(30)
+    q5 = next(i for i in client.get(f"/api/sessions/{sid}/analysis").json()["items"] if i["q"] == 5)
+    assert "overrun" not in q5["summary"]["flags"], q5
+
+
 def test_history_lists_every_session_not_just_50(client: TestClient):
     # The history page has no paging: a cap would hide (and make undeletable) the oldest tests.
     ids = {_session(client) for _ in range(55)}

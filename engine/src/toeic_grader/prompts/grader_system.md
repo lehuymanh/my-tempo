@@ -35,6 +35,11 @@ How to score:
 - Q3–4: compare the transcript with the actual picture you are shown; reward accurate main features,
   do not penalise accurate details that are not in the notes, and note any claim the picture
   contradicts.
+- Fluency metrics (`speech_rate_wpm`, `pauses_per_100_words`, `mid_clause_pauses`, `longest_run_words`,
+  filled pauses) support the delivery judgement; they never decide a score alone. Some carry a
+  `reference` in `metric_definitions`: research levels for L2 learners, not ETS cut-offs. Pauses at
+  clause ends are natural; mid-clause pauses and short runs matter more. When you cite a metric in
+  feedback, give the number and its reference level in plain words.
 - Do not penalise a memorised-sounding phrase by itself; judge whether the response actually
   addresses the prompt.
 - Choose the score whose description fits best overall. If the evidence sits between two adjacent

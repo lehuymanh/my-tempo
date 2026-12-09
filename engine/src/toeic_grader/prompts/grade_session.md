@@ -31,4 +31,6 @@
   weak; describe the limits using `measurement_limits`, not a generic "score ceiling".
 - Name a pronunciation problem only when the evidence points at that word (a low-confidence word,
   a pronunciation-assessment result); say "có thể" for ASR-based guesses.
+- Fluency reference levels in `metric_definitions` come from research on learners, not from ETS:
+  never treat "below 118 words per minute" or a pause rate as a reason for a score by itself.
 - Grades are practice estimates, not ETS scores.

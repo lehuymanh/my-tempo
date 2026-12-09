@@ -32,8 +32,8 @@ def place_pauses(
     ]
     if not bounds:
         return []
-    out = []
-    used: set[int] = set()
+    out: list[dict[str, Any]] = []
+    at: dict[int, dict[str, Any]] = {}
     for s in silences:
         if s["dur"] < min_pause_s or s["end"] <= first or s["start"] >= last:
             continue
@@ -47,10 +47,15 @@ def place_pauses(
             return max(0.0, lo - t, t - hi), abs(t - mid)
 
         i, _ = min(bounds, key=distance)
-        if i in used:
+        if i in at:
+            # A breath or click split one pause into two silences at the same boundary: keep one
+            # pause, with the silent time of both (the noise between them is not a pause).
+            p = at[i]
+            p["start"], p["end"] = min(p["start"], lo), max(p["end"], hi)
+            p["dur"] = round(p["dur"] + s["dur"], 4)
             continue
-        used.add(i)
-        out.append({"start": lo, "end": hi, "dur": s["dur"], "after_token": i})
+        at[i] = {"start": lo, "end": hi, "dur": s["dur"], "after_token": i}
+        out.append(at[i])
     return out
 
 
@@ -120,6 +125,7 @@ def fluency_evidence(
     runs = [r for r in runs if r > 0]
 
     mid_clause = []
+    clause_end = 0
     for p in pauses:
         prev, nxt = tokens[p["after_token"]], tokens[p["after_token"] + 1]
         prev_raw = str(raw_words[prev.word_index]["w"])
@@ -127,12 +133,9 @@ def fluency_evidence(
             p["after_token"] + 1 >= len(tokens)
             or tokens[p["after_token"] + 1].word_index != prev.word_index
         )
-        if (
-            last_token_of_word
-            and not ends_clause(prev_raw)
-            and nxt.text not in CLAUSE_STARTERS
-            and not nxt.is_filler
-        ):
+        if last_token_of_word and (ends_clause(prev_raw) or nxt.text in CLAUSE_STARTERS):
+            clause_end += 1
+        elif last_token_of_word and not nxt.is_filler:
             mid_clause.append(
                 {"start": p["start"], "dur": p["dur"], "between": [prev.text, nxt.text]}
             )
@@ -146,13 +149,19 @@ def fluency_evidence(
         "speech_rate_wpm": round(len(content) / span * 60, 1),
         "articulation_rate_sps": round(syl / phonation, 2),
         "mean_length_of_run_words": round(sum(runs) / len(runs), 2) if runs else None,
+        "longest_run_words": max(runs) if runs else None,
+        "phonation_time_ratio": round(phonation / span, 3),
         "pause_count": len(pauses),
+        "pauses_per_100_words": round(len(pauses) / len(content) * 100, 1),
+        "pauses_per_minute": round(len(pauses) / span * 60, 1),
+        "clause_end_pause_count": clause_end,
         "long_pause_count": len(long_pauses),
         "pause_ratio": round(pause_total / span, 3),
         "longest_pause_s": round(max((p["dur"] for p in pauses), default=0.0), 3),
         "pauses": [{k: p[k] for k in ("start", "end", "dur")} for p in pauses],
         "mid_clause_pauses": mid_clause,
         "filled_pause_count_lower_bound": len(fillers),
+        "filled_pauses_per_minute": round(len(fillers) / span * 60, 1),
         "filled_pauses": [{"w": t.text, "start": t.start} for t in fillers],
         "repetitions": _repetitions(content),
         "self_corrections_lower_bound": _self_corrections(content, raw_words),

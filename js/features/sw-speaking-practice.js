@@ -962,6 +962,8 @@
         for (const item of items) {
           if (!alive) return null;
           const readFirst = item === firstInfo && item.q !== 8;
+          // Luyện lẻ câu 9–10: đọc tài liệu một lần; làm lại câu thì không chờ lại 45 giây (P6 lỗi 12).
+          let readDone = false;
           for (;;) {
             if (!alive) return null;
             const ctrl = new AbortController();
@@ -982,12 +984,14 @@
                 }
               }
 
-              if (readFirst && item.play && item.play.length) {
+              if (readFirst && !readDone && item.play && item.play.length) {
                 await seekVideo(item.play[0][0]);
                 setPhase('Đọc tài liệu', 'prep');
                 setVideoClockVisible(true);
                 await countdown(readingS, ctrl.signal);
                 setVideoClockVisible(false);
+                readDone = true;
+                setPhase('Xem đề', 'prompt'); // video câu 9 phát tiếp: nhãn không còn "Đọc tài liệu"
               }
 
               const playSegs = Array.isArray(item.play) ? item.play : [];
