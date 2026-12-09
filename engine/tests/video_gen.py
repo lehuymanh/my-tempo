@@ -119,10 +119,14 @@ def available_encoders() -> dict[str, bool]:
 class FakeYdlFactory:
     """Stands in for yt_dlp.YoutubeDL: copies generated clips and calls the progress hooks."""
 
-    def __init__(self, *, fail_formats: tuple[str, ...] = ()) -> None:
+    def __init__(self, *, fail_formats: tuple[str, ...] = (), meta: dict | None = None) -> None:
         from toeic_grader.exams import importer
 
         self.importer = importer
+        # What YouTube says about the video before any download (duration, live_status):
+        # passed to params["match_filter"] like yt-dlp does; a string reply skips the download.
+        self.meta = dict(meta or {})
+        self.downloaded = 0
         self.calls: list[dict] = []
         self.urls: list[str] = []
         self.gate: threading.Event | None = None  # when set, extract_info waits for it
@@ -156,7 +160,12 @@ class _FakeYdl:
         }.get(fmt, webm_clip)()
         stem = params["outtmpl"]["default"].split(".")[0]
         out = Path(params["paths"]["home"]) / f"{stem}{src.suffix}"
+        info = {"title": "Mẫu đề số 1: Đọc to", "id": "abcdefghijk", **owner.meta}
+        match_filter = params.get("match_filter")
+        if match_filter is not None and match_filter(info, incomplete=False) is not None:
+            return info  # yt-dlp: "[download] <reason>", nothing downloaded
         owner.started.set()
+        owner.downloaded += 1
         hooks = params["progress_hooks"]
         total = 3_000_000
         for step in range(1, 4):

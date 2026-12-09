@@ -8,7 +8,7 @@ encoder the app could use for that (libx264) is GPL, so unsupported codecs are r
 yt-dlp is optional (`uv sync --extra youtube`) and imported lazily. Option names below were
 checked against the installed yt-dlp 2026.11.23 (`yt_dlp/YoutubeDL.py` docstring):
   format, outtmpl, paths['home'], progress_hooks (dict: status, downloaded_bytes, total_bytes,
-  total_bytes_estimate), noplaylist, playlist_items, cookiesfrombrowser=(browser,),
+  total_bytes_estimate), noplaylist, playlist_items (browser cookies are never read: P6.1),
   js_runtimes={"deno": {"path": ...}} (EJS challenge solver; yt-dlp-ejs is installed with the
   extra, so no remote_components are needed), logger, quiet, noprogress, retries,
   socket_timeout, overwrites, restrictfilenames; cancel by raising
@@ -68,7 +68,8 @@ WINDOWS_RESERVED = frozenset(
         *(f"lpt{i}" for i in range(1, 10)),
     }
 )
-UPDATE_HINT = "uv sync --extra youtube --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs"
+# The updater (Nhịp's tools/lib/youtube-setup.mjs, only when the learner clicks) runs in engine/:
+#   uv sync --inexact --no-dev --extra youtube --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs
 # "fast": one progressive file that already has picture and sound (no merging needed).
 FORMAT_FAST = "b[ext=mp4][vcodec^=avc1][acodec!=none]/b[ext=mp4][acodec!=none]"
 # "best": H.264 picture only (<= 1080p) and AAC sound only, merged by remux_av (stream copy).
@@ -400,7 +401,11 @@ def youtube_status(enabled: bool = True) -> YoutubeStatus:
         has_module = False
     if not has_module:
         return YoutubeStatus(
-            False, None, None, "Chưa cài yt-dlp. Chạy: uv sync --extra youtube rồi mở lại app"
+            False,
+            None,
+            None,
+            "Chưa cài trình tải YouTube. Bấm Cài trình tải YouTube (cần mạng, khoảng 60 MB) rồi "
+            "thử lại",
         )
     version = _pkg_version("yt-dlp")
     runtime = find_js_runtime()
@@ -409,8 +414,8 @@ def youtube_status(enabled: bool = True) -> YoutubeStatus:
             False,
             version,
             None,
-            "Không tìm thấy trình chạy JavaScript (deno) mà YouTube yêu cầu. "
-            "Chạy: uv sync --extra youtube",
+            "Thiếu trình chạy JavaScript (deno) mà YouTube yêu cầu. Bấm Cài trình tải YouTube "
+            "để cài lại",
         )
     return YoutubeStatus(True, version, runtime, None)
 
@@ -455,32 +460,43 @@ class DownloadResult:
     warnings: list[str] = field(default_factory=list)
 
 
-def explain_youtube_error(message: str) -> str:
-    """Vietnamese explanation of a yt-dlp error; never echoes the raw text with secrets."""
+UPDATE_ADVICE = (
+    "Có thể YouTube vừa đổi cách phát video nên trình tải đã cũ: bấm Cập nhật trình tải YouTube "
+    "rồi thử lại"
+)
+
+
+def explain_youtube_error(message: str) -> tuple[str, str]:
+    """Vietnamese explanation of a yt-dlp error and its kind; never echoes the raw text.
+
+    Kinds: login (age limit, bot check, private), geo, unavailable, rate_limit, format, update
+    (anything else: usually a yt-dlp that YouTube has outdated). The app never reads browser
+    cookies (P6.1), so a video that needs signing in cannot be imported.
+    """
     low = message.lower()
+    login = "Video này cần đăng nhập YouTube mới xem được; Nhịp chỉ tải video công khai"
     if "confirm your age" in low or "age-restricted" in low or "age restricted" in low:
-        return (
-            "Video giới hạn độ tuổi: cần đăng nhập. Hãy chọn trình duyệt đã đăng nhập YouTube "
-            "ở mục cookie rồi thử lại"
-        )
-    if "not a bot" in low or "sign in" in low:
-        return (
-            "YouTube yêu cầu đăng nhập để xác nhận không phải bot. Hãy chọn trình duyệt đã "
-            "đăng nhập YouTube ở mục cookie rồi thử lại"
-        )
+        return f"Video giới hạn độ tuổi. {login}", "login"
+    # Private videos also say "Sign in if you've been granted access": check before the bot check.
     if "private video" in low or "members-only" in low or "members only" in low:
-        return "Video riêng tư hoặc chỉ dành cho hội viên: cần cookie đăng nhập có quyền xem"
+        return f"Video riêng tư hoặc chỉ dành cho hội viên. {login}", "login"
+    if "not a bot" in low:
+        return (
+            "YouTube đang yêu cầu xác nhận không phải bot. Đợi một lúc rồi thử lại, hoặc chọn "
+            "video khác",
+            "login",
+        )
+    if "sign in" in low:
+        return login, "login"
     if "not available in your country" in low or "geo" in low:
-        return "Video bị chặn theo vùng, không có cách tải về"
+        return "Video bị chặn theo vùng, không tải được", "geo"
     if "unavailable" in low or "removed" in low or "does not exist" in low:
-        return "Video không còn khả năng xem được (đã xóa hoặc không công khai)"
+        return "Video không còn xem được (đã xoá hoặc không công khai)", "unavailable"
     if "http error 429" in low or "too many requests" in low:
-        return "YouTube đang giới hạn tốc độ truy cập, hãy đợi vài phút rồi thử lại"
+        return "YouTube đang giới hạn tốc độ truy cập, hãy đợi vài phút rồi thử lại", "rate_limit"
     if "requested format" in low or "format is not available" in low:
-        return "YouTube không cấp định dạng phù hợp. Thử chất lượng khác"
-    if "cookie" in low and ("browser" in low or "database" in low or "decrypt" in low):
-        return "Không đọc được cookie từ trình duyệt đã chọn (hãy đóng trình duyệt đó rồi thử lại)"
-    return f"Tải từ YouTube không được. Có thể yt-dlp đã cũ, thử cập nhật: {UPDATE_HINT}"
+        return "YouTube không cấp định dạng phù hợp. Thử chất lượng khác", "format"
+    return f"Tải từ YouTube không được. {UPDATE_ADVICE}", "update"
 
 
 def _quiet_logger() -> Any:
@@ -512,10 +528,13 @@ def download_youtube(
     quality: str,
     on_progress: ProgressFn,
     cancel_event: threading.Event,
-    cookies_from_browser: str | None = None,
     ydl_factory: YdlFactory | None = None,
+    max_minutes: float | None = None,
 ) -> DownloadResult:
     """Download one video into `dest_dir`; "best" falls back to "fast" with a warning.
+
+    Links that are too long (over `max_minutes`) or still live are refused from YouTube's own
+    metadata through yt-dlp's `match_filter`, before anything is downloaded (P6.1).
 
     `ydl_factory(params)` must return a context manager with `extract_info(url, download=True)`;
     the default builds a `yt_dlp.YoutubeDL`. Cookies are only passed to yt-dlp, never logged.
@@ -524,6 +543,16 @@ def download_youtube(
     factory = ydl_factory or _real_factory
     dest_dir.mkdir(parents=True, exist_ok=True)
     warnings: list[str] = []
+    refused: list[str] = []
+
+    def gate(info: dict[str, Any], *, incomplete: bool = False) -> str | None:
+        """yt-dlp match_filter: a string skips the download (recorded, then raised below)."""
+        if incomplete:
+            return None
+        reason = refuse_before_download(info, max_minutes)
+        if reason:
+            refused.append(reason)
+        return reason
 
     def run(fmt: str, stem: str, lo: float, hi: float) -> tuple[Path, str, str | None]:
         def hook(d: dict[str, Any]) -> None:
@@ -543,6 +572,7 @@ def download_youtube(
             "outtmpl": {"default": f"{stem}.%(ext)s"},
             "paths": {"home": str(dest_dir)},
             "progress_hooks": [hook],
+            "match_filter": gate,
             "noplaylist": True,
             "playlist_items": "1",
             "quiet": True,
@@ -557,8 +587,6 @@ def download_youtube(
         runtime = find_js_runtime()
         if runtime:
             params["js_runtimes"] = {"deno": {"path": runtime}}
-        if cookies_from_browser:
-            params["cookiesfrombrowser"] = (cookies_from_browser,)
         try:
             with factory(params) as ydl:
                 info = ydl.extract_info(url, download=True)
@@ -568,6 +596,8 @@ def download_youtube(
             raise
         if cancel_event.is_set():
             raise JobCancelled
+        if refused:
+            raise ImportRejected(refused[0])
         downloads = (info or {}).get("requested_downloads") or []
         path = Path(downloads[0]["filepath"]) if downloads else None
         if path is None or not path.is_file():
@@ -590,7 +620,7 @@ def download_youtube(
             vpath.unlink(missing_ok=True)
             apath.unlink(missing_ok=True)
             return DownloadResult(final, title, video_id, warnings)
-        except JobCancelled:
+        except (JobCancelled, ImportRejected):
             raise
         except Exception as exc:
             if cancel_event.is_set():
@@ -603,6 +633,23 @@ def download_youtube(
             )
     final, title, video_id = run(FORMAT_FAST, "fast", 0.0, 1.0)
     return DownloadResult(final, title, video_id, warnings)
+
+
+def refuse_before_download(info: dict[str, Any], max_minutes: float | None) -> str | None:
+    """Why a video must not be downloaded, from what YouTube says about it; None to go on."""
+    if info.get("is_live") or info.get("live_status") in ("is_live", "is_upcoming"):
+        return (
+            "Video đang hoặc sắp phát trực tiếp, chưa tải được; chờ buổi phát kết thúc "
+            "rồi dán lại link"
+        )
+    duration = info.get("duration")
+    if max_minutes and isinstance(duration, (int, float)) and duration > max_minutes * 60:
+        return (
+            f"Video dài {duration / 60:.0f} phút, vượt giới hạn {max_minutes:g} phút nên chưa tải "
+            "(một đề Speaking dài khoảng 20 phút; đổi [import] max_minutes trong config.toml "
+            "nếu cần)"
+        )
+    return None
 
 
 def _raise_cancelled() -> None:
@@ -633,7 +680,6 @@ class JobInfo:
     job_id: str
     url: str
     quality: str
-    cookies_from_browser: str | None
     state: str = "queued"
     progress: float | None = None
     downloaded_mb: float | None = None
@@ -644,6 +690,7 @@ class JobInfo:
     warnings: list[str] = field(default_factory=list)
     auto_marks: dict[str, Any] | None = None
     writing: bool = False  # a TOEIC Writing video: becomes a Writing draft (PLAN_WRITING W7)
+    error_kind: str | None = None  # explain_youtube_error kinds; "update": offer the updater
     cancel: threading.Event = field(default_factory=threading.Event)
 
     def public(self) -> dict[str, Any]:
@@ -659,6 +706,7 @@ class JobInfo:
             "warnings": list(self.warnings),
             "auto_marks": self.auto_marks,
             "writing": self.writing,
+            "error_kind": self.error_kind,
         }
 
 
@@ -692,13 +740,11 @@ class ImportJobs:
             return YoutubeStatus(True, _pkg_version("yt-dlp"), find_js_runtime(), None)
         return youtube_status(self.enabled)
 
-    def submit(
-        self, url: str, quality: str, cookies_from_browser: str | None, *, writing: bool = False
-    ) -> str:
+    def submit(self, url: str, quality: str, *, writing: bool = False) -> str:
         """Queue a download; raises ImportRejected for a bad URL. `writing`: make a TOEIC Writing
         draft from the video's screens instead of a Speaking video exam."""
         canonical = parse_youtube_url(url)
-        job = JobInfo(uuid.uuid4().hex, canonical, quality, cookies_from_browser, writing=writing)
+        job = JobInfo(uuid.uuid4().hex, canonical, quality, writing=writing)
         with self._lock:
             self._jobs[job.job_id] = job
             self._prune()
@@ -764,9 +810,8 @@ class ImportJobs:
                 self._update(job, state="error", message=str(exc), progress=None)
             except Exception as exc:
                 log.warning("import job failed: %s", type(exc).__name__)
-                self._update(
-                    job, state="error", message=explain_youtube_error(str(exc)), progress=None
-                )
+                message, kind = explain_youtube_error(str(exc))
+                self._update(job, state="error", message=message, error_kind=kind, progress=None)
 
     def _writing_draft(self, job: JobInfo, video: Path, title: str) -> None:
         """One picture per screen of the downloaded video, kept as a Writing draft; the video
@@ -807,8 +852,8 @@ class ImportJobs:
                 job.quality,
                 on_progress,
                 job.cancel,
-                job.cookies_from_browser,
                 self.ydl_factory,
+                self.max_minutes,
             )
             if job.cancel.is_set():
                 raise JobCancelled

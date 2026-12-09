@@ -2548,3 +2548,12 @@
 }
 
 
+
+/* P6.1: nhập đề từ link YouTube (thẻ Thêm đề video) */
+.sw-yt-form { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.sw-yt-form__label { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: 600; }
+.sw-yt-form__row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.sw-yt-form__row input[type="url"] { flex: 1 1 100%; min-width: 0; }
+.sw-yt-form__row select { flex: 0 1 auto; width: auto; max-width: 100%; }
+.sw-yt-form [hidden] { display: none; }
+.sw-yt-form__caps { margin: 0; }

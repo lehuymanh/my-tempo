@@ -83,7 +83,7 @@ Không bao giờ:
 - Sửa tay `data/content.js`.
 - Đổi tên thư mục buổi hoặc `id` bài, `id` câu sau khi đã build: đó là khoá đồng bộ. Sửa ngày thì chỉ sửa `date`: ứng dụng chuyển buổi cùng từ vựng và bài chưa làm sang ngày mới.
 - **Bịa đáp án**, phiên âm hay câu ví dụ gán cho giáo viên. Không có đáp án thì `"answer": null`.
-- Đăng tài liệu lớp lên mạng hoặc gửi ra ngoài; tài liệu chỉ lưu cục bộ. Video, âm thanh của người học không bao giờ được gửi đi đâu (tra từ điển, phiên âm chỉ gửi từ tiếng Anh cần tra). Không tải video hay phụ đề từ YouTube hoặc dịch vụ phát trực tuyến: chỉ nhận tệp người học đưa hoặc lời thoại người học dán.
+- Đăng tài liệu lớp lên mạng hoặc gửi ra ngoài; tài liệu chỉ lưu cục bộ. Video, âm thanh của người học không bao giờ được gửi đi đâu (tra từ điển, phiên âm chỉ gửi từ tiếng Anh cần tra). Agent không tự tải video hay phụ đề từ YouTube hoặc dịch vụ phát trực tuyến: chỉ nhận tệp người học đưa hoặc lời thoại người học dán (chép chính tả chỉ nhúng); riêng trang Thêm đề Speaking tải video YouTube khi người học tự dán link (yt-dlp, không đọc cookie trình duyệt).
 - Chuyển mã sang ES modules hoặc framework.
 
 ## Hoàn thành khi

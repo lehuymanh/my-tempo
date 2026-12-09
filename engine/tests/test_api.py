@@ -475,9 +475,9 @@ def test_capabilities_without_yt_dlp(config: AppConfig, monkeypatch: pytest.Monk
     client = TestClient(create_app(config, fake_transcriber()), base_url=BASE, headers=ORIGIN)
     yt = client.get("/api/videos/capabilities").json()["youtube"]
     assert yt["available"] is False and yt["yt_dlp_version"] is None
-    assert "uv sync --extra youtube" in yt["message"]
+    assert "Cài trình tải YouTube" in yt["message"]
     res = client.post("/api/videos/import-youtube", json={"url": WATCH_URL})
-    assert res.status_code == 503 and "yt-dlp" in res.json()["detail"]
+    assert res.status_code == 503 and "trình tải YouTube" in res.json()["detail"]
 
 
 def test_youtube_disabled_in_config(tmp_path: Path):
@@ -496,7 +496,7 @@ def test_youtube_disabled_in_config(tmp_path: Path):
 def test_youtube_import_job_flow(vclient: TestClient):
     res = vclient.post(
         "/api/videos/import-youtube",
-        json={"url": WATCH_URL + "&list=PLxyz", "quality": "fast", "cookies_from_browser": None},
+        json={"url": WATCH_URL + "&list=PLxyz", "quality": "fast"},
     )
     assert res.status_code == 200, res.text
     job_id = res.json()["job_id"]
@@ -513,7 +513,9 @@ def test_youtube_import_job_flow(vclient: TestClient):
         "warnings",
         "auto_marks",
         "writing",
+        "error_kind",
     }
+    assert done["error_kind"] is None
     assert done["writing"] is False
     # The test clip's soundtrack is one long tone: marking ran and found no beeps.
     assert done["auto_marks"]["status"] == "no_beeps"
@@ -534,10 +536,18 @@ def test_youtube_rejects_other_hosts(vclient: TestClient):
         assert res.status_code == 400, url
     bad = vclient.post("/api/videos/import-youtube", json={"url": WATCH_URL, "quality": "x"})
     assert bad.status_code == 422
-    bad = vclient.post(
-        "/api/videos/import-youtube", json={"url": WATCH_URL, "cookies_from_browser": "safari"}
-    )
-    assert bad.status_code == 422
+    # P6.1: no browser-cookie option any more, for any browser.
+    for browser in ("safari", "firefox", None):
+        bad = vclient.post(
+            "/api/videos/import-youtube", json={"url": WATCH_URL, "cookies_from_browser": browser}
+        )
+        assert bad.status_code == 422, browser
+    for url in (
+        "https://www.youtube.com/@SomeChannel",
+        "https://www.youtube.com/channel/UCabcdefghijk",
+        "https://www.youtube.com/c/SomeChannel/videos",
+    ):
+        assert vclient.post("/api/videos/import-youtube", json={"url": url}).status_code == 400
 
 
 def test_youtube_cancel_via_api(vclient: TestClient, config: AppConfig):

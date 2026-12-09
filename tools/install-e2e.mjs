@@ -413,12 +413,16 @@ async function main() {
       } else if (isMac) {
         r = spawnSync('/bin/bash', [path.join(target, 'Cai-dat-Noi-Viet.command')], { encoding: 'utf8', env: a['uv-tu-cai'] ? withoutOnPath(env, 'uv') : env, timeout: 20 * 60000 });
       } else {
-        r = spawnSync('uv', ['sync', '--locked', '--no-dev'], { cwd: path.join(target, 'engine'), encoding: 'utf8', timeout: 20 * 60000 });
+        r = spawnSync('uv', ['sync', '--locked', '--no-dev', '--extra', 'youtube'], { cwd: path.join(target, 'engine'), encoding: 'utf8', timeout: 20 * 60000 });
       }
       fs.writeFileSync(path.join(results, 'cai-noi-viet.txt'), `${r.stdout || ''}${r.stderr || ''}`);
       const pyx = path.join(target, 'engine', '.venv', isWin ? 'Scripts' : 'bin', isWin ? 'python.exe' : 'python');
       if (r.status !== 0 || !fs.existsSync(pyx)) throw new Error(`cài chưa xong (mã ${r.status}): ${tail(`${r.stdout}${r.stderr}`, 8)}`);
-      return `${isWin ? 'Cai-dat-Noi-Viet.cmd --yes' : isMac ? 'bash Cai-dat-Noi-Viet.command' : 'uv sync --locked --no-dev'}${a['uv-tu-cai'] ? ' (tự tải uv)' : ''}`;
+      // P6.1: trình cài cài sẵn trình tải YouTube (yt-dlp + deno chạy phần JavaScript của YouTube)
+      const yt = spawnSync(pyx, ['-c', 'from toeic_grader.exams.importer import youtube_status as s; x = s(); print(x.available, x.yt_dlp_version, bool(x.js_runtime), x.message or "")'], { encoding: 'utf8', timeout: 120000 });
+      const ytOut = String(yt.stdout || '').trim();
+      if (yt.status !== 0 || !ytOut.startsWith('True ')) throw new Error(`trình tải YouTube chưa dùng được: ${tail(`${yt.stdout}${yt.stderr}`, 6)}`);
+      return `${isWin ? 'Cai-dat-Noi-Viet.cmd --yes' : isMac ? 'bash Cai-dat-Noi-Viet.command' : 'uv sync --locked --no-dev --extra youtube'}${a['uv-tu-cai'] ? ' (tự tải uv)' : ''}; yt-dlp ${ytOut.split(' ')[1]} + deno ✓`;
     });
     await rep.step('Nói & Viết (trình duyệt)', async () => {
       if (!a['noi-viet']) return { skip: 'không có --noi-viet' };

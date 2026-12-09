@@ -169,12 +169,14 @@ def test_sw_library_upload_edit_filter_rename_delete_restore(
 ) -> None:
     docx_path = _make_sample_writing_docx(tmp_path / "de-writing-mau.docx")
 
-    # 1. Vào #/sw, chờ thư viện hiện và khẳng định không có YouTube (Q6)
+    # 1. Vào #/sw, chờ thư viện hiện; P6.1: thẻ đề video có ô dán link YouTube (người học tự dán),
+    #    không có tuỳ chọn đọc dữ liệu đăng nhập trình duyệt
     page.goto(f"{nhip_server}/#/sw")
     page.locator("[data-sw-library]").wait_for(timeout=20000)
     page_text = page.locator("[data-sw-body]").inner_text().lower()
-    assert "youtube" not in page_text
-    assert page.locator("input[placeholder*='youtube' i]").count() == 0
+    assert "cookie" not in page_text
+    assert page.locator("[data-sw-video-import] input[data-sw-yt-url]").count() == 1
+    assert page.locator("[data-sw-writing-import] input[placeholder*='youtube' i]").count() == 0
 
     # 2. Tải lên video tự sinh -> thấy đề video mới, badge thiếu mốc và hộp Nhờ Claude đánh mốc
     page.set_input_files("[data-sw-video-file]", str(video_gen.webm_clip()))

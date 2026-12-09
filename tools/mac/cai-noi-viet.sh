@@ -1,7 +1,7 @@
 #!/bin/bash
 # Cài bộ máy Nói & Viết (Python 3.12, engine/.venv) trên macOS; Cai-dat-Noi-Viet.command trong thư mục Nhịp gọi tệp này.
 # Như Cai-dat-Noi-Viet.cmd của Windows: chưa có uv thì tự cài uv (https://astral.sh/uv/install.sh), rồi
-# `uv sync --locked --no-dev` trong engine/ (uv tự tải Python 3.12). Xong quay lại Nhịp, bấm "Kiểm tra lại" ở mục Nói & Viết.
+# `uv sync --locked --no-dev --extra youtube` trong engine/ (uv tự tải Python 3.12; phần youtube: yt-dlp, deno, P6.1). Xong quay lại Nhịp, bấm "Kiểm tra lại" ở mục Nói & Viết.
 set -euo pipefail
 NHIP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 if [ ! -f "$NHIP/engine/pyproject.toml" ]; then
@@ -23,7 +23,7 @@ if [ -z "$UV" ]; then
 fi
 echo "Đang cài Python 3.12 và thư viện Nói & Viết (lần đầu mất 1–3 phút tuỳ mạng)…"
 cd "$NHIP/engine"
-"$UV" sync --locked --no-dev
+"$UV" sync --locked --no-dev --extra youtube
 if [ ! -x "$NHIP/engine/.venv/bin/python" ]; then
   echo "Không thấy engine/.venv/bin/python sau khi cài."
   exit 1
