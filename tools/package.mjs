@@ -23,7 +23,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Tệp và thư mục được đưa vào gói (tính từ gốc dự án). */
 export const INCLUDE_FILES = ['.claude/settings.json', 'index.html', 'huong-dan.html', 'README.md', 'CHANGELOG.md', 'AGENTS.md', 'CLAUDE.md', 'package.json', 'Nhip.cmd', 'Cai-dat-Noi-Viet.cmd', '.mcp.json',
   'content/sessions/README.md', 'content/_inbox/README.md', 'tai-lieu/README.md', '.vscode/mcp.json', '.cursor/mcp.json',
-  'data/tu-dien-loi.js', 'data/tu-dien-loi.NOTICE.md',
+  'data/tu-dien-loi.js', 'data/tu-dien-loi.NOTICE.md', 'data/tu-dien-hoc-tap.js', 'data/tu-dien-hoc-tap.NOTICE.md',
   'engine/pyproject.toml', 'engine/uv.lock', 'engine/README.md', 'engine/LICENSES.md', 'engine/config.example.toml'];
 // .claude/: chỉ phần harness dùng chung có trong git (settings.json ở INCLUDE_FILES, skill them-bai-hoc). Không lấy cả thư mục:
 // trên máy người đóng gói nó còn trạng thái riêng của công cụ AI (autoharness: khoá, hàng đợi, ý định; skill tự học)
@@ -33,7 +33,7 @@ export const INCLUDE_DIRS = ['assets', 'css', 'js', 'tools', 'content/schema', '
 // .claude/worktrees/: bản sao làm việc của agent (gitignore), có thể chứa bản thử; không bao giờ vào gói
 const EXCLUDE = [/^docs\/thu-nghiem\//, /^\.claude\/launch\.json$/, /^\.claude\/worktrees\//, /(^|\/)settings\.local\.json$/, /(^|\/)\.DS_Store$/, /(^|\/)Thumbs\.db$/i, /(^|\/)~\$/, /\.tmp$/, /\.private\.json$/, /(^|\/)__pycache__\//, /\.py[co]$/, /^engine\/\.venv\//, /^engine\/\.(?:pytest|ruff)_cache\//];
 /** Đường dẫn cấm (dữ liệu và tài liệu riêng của người học). Chỉ README.md giữ chỗ được phép. */
-const FORBIDDEN = [/^du-lieu\//, /^\.git\//, /^\.tmp\//, /^dist\//, /^node_modules\//, /^engine\/\.venv\//, /^data\/(?!(content\.js|tu-dien-loi\.js|tu-dien-loi\.NOTICE\.md)$)/];
+const FORBIDDEN = [/^du-lieu\//, /^\.git\//, /^\.tmp\//, /^dist\//, /^node_modules\//, /^engine\/\.venv\//, /^data\/(?!(content\.js|tu-dien-loi\.js|tu-dien-loi\.NOTICE\.md|tu-dien-hoc-tap\.js|tu-dien-hoc-tap\.NOTICE\.md)$)/];
 const PRIVATE_DIRS = ['content/sessions/', 'content/_inbox/', 'tai-lieu/'];
 
 /** Mọi đường dẫn trong gói phải sạch: không dữ liệu học, không tài liệu lớp. Ném lỗi nếu có. */

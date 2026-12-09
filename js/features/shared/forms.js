@@ -160,6 +160,16 @@
           box.addEventListener('click', async (e) => {
             const sp = e.target.closest('[data-action="speak"]');
             if (sp) { TA.ui.speakFrom(sp); return; }
+            const tg = e.target.closest('[data-dict-toggle-ex]');
+            if (tg) {
+              const wrap = tg.closest('[data-dict-learner-box]');
+              if (wrap) {
+                const hide = !wrap.classList.toggle('is-ex-hidden') ? false : true;
+                tg.setAttribute('aria-pressed', String(hide));
+                tg.textContent = hide ? 'Hiện ví dụ' : 'Ẩn ví dụ';
+              }
+              return;
+            }
             if (e.target.closest('[data-go-credits]')) { api.close(); return; }
             if (e.target.closest('[data-image-remove]')) {
               await TA.media.clearImage(card.id);
@@ -314,11 +324,64 @@
           const r = e.target.closest('[data-dict-sense]');
           if (r && looked && looked.merged) useSense((looked.merged.senses || [])[Number(r.dataset.dictSense)]);
         });
-        dictBox.addEventListener('click', (e) => {
+        dictBox.addEventListener('click', async (e) => {
           const t = e.target;
           if (t.closest('[data-dict-close]')) { dictBox.hidden = true; form.word.focus(); return; }
           if (t.closest('[data-dict-online]')) { lookup({ online: true }); return; }
           if (t.closest('[data-go-credits]')) { api.close(); return; }
+          const tg = t.closest('[data-dict-toggle-ex]');
+          if (tg) {
+            const wrap = tg.closest('[data-dict-learner-box]');
+            if (wrap) {
+              const hide = wrap.classList.toggle('is-ex-hidden');
+              tg.setAttribute('aria-pressed', String(hide));
+              tg.textContent = hide ? 'Hiện ví dụ' : 'Ẩn ví dụ';
+            }
+            return;
+          }
+          const lUse = t.closest('[data-dict-learner-use]');
+          if (lUse && looked && looked.learner) {
+            const s = (looked.learner.senses || [])[Number(lUse.dataset.dictLearnerUse)];
+            if (s) {
+              await useSense({ pos: s.pos, vi: s.vi, source: 'nhip-toeic' });
+              const ex0 = s.examples && s.examples[0];
+              if (ex0 && ex0.en) {
+                if (!form.example.value.trim()) { form.example.value = ex0.en; openMore(); }
+                else await fillField(form.example, ex0.en, 'câu ví dụ TOEIC');
+              }
+              if (ex0 && ex0.vi && !form.note.value.trim()) form.note.value = `Dịch VD: ${ex0.vi}`;
+              const ph = looked.learner.phrases && looked.learner.phrases[0];
+              if (ph && ph.en && !form.collocations.value.trim()) form.collocations.value = ph.en;
+            }
+            return;
+          }
+          const lEx = t.closest('[data-dict-learner-ex]');
+          if (lEx && looked && looked.learner) {
+            const [si, ei] = String(lEx.dataset.dictLearnerEx || '').split(':').map(Number);
+            const s = (looked.learner.senses || [])[si];
+            const ex = s && s.examples && s.examples[ei];
+            if (ex && ex.en) {
+              await fillField(form.example, ex.en, 'câu ví dụ TOEIC');
+              if (ex.vi && !form.note.value.trim()) form.note.value = `Dịch VD: ${ex.vi}`;
+            }
+            return;
+          }
+          const lPh = t.closest('[data-dict-learner-phrase]');
+          if (lPh && looked && looked.learner) {
+            const p = (looked.learner.phrases || [])[Number(lPh.dataset.dictLearnerPhrase)];
+            if (p && p.en) appendField(form.collocations, p.en, '; ', 'Cụm từ đi kèm');
+            return;
+          }
+          if (t.closest('[data-dict-learner-note]') && looked && looked.learner && looked.learner.note) {
+            appendField(form.note, looked.learner.note, '. ', 'Ghi chú');
+            return;
+          }
+          const sEx = t.closest('[data-dict-session-ex]');
+          if (sEx && looked && looked.sessionEx) {
+            const item = looked.sessionEx[Number(sEx.dataset.dictSessionEx)];
+            if (item && item.en) await fillField(form.example, item.en, 'câu ví dụ từ bài học');
+            return;
+          }
           const vdex = t.closest('[data-dict-vd-example]');
           if (vdex && TA.visualDict) {
             const hit = TA.visualDict.wordById(vdex.dataset.dictVdExample);
@@ -447,7 +510,8 @@
             }
           });
         }
-        // Mở panel là nạp lõi (một lần, nền); xong thì có huy hiệu cho phiên âm đang có; nếu mở từ bôi đen thì tự tra lõi offline
+        // Mở panel là nạp lõi và kho học tập (một lần, nền); xong thì có huy hiệu phiên âm và từ điển cấu trúc TOEIC
+        if (TA.dict.ensureLearner) TA.dict.ensureLearner().catch(() => null);
         TA.dict.ensureCore().then(() => {
           showIpaCheck();
           if (!isEdit && p.word && !form.meaning.value.trim()) lookup({ quiet: true, offlineOnly: true });

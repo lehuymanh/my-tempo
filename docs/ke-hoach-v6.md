@@ -54,6 +54,8 @@ flowchart LR
 
 ## 5. Chặng V6-C — Trí thông minh Tự học L&R, Từ điển & FSRS
 
-1. **Làm giàu lõi từ điển offline (`data/tu-dien-loi.js`):** nạp thêm nguồn mở **TSL, NGSL, BSL, NAWL** (CC BY-SA, giữ ≤ 5 MB, ghi công đầy đủ trong `data/tu-dien-loi.NOTICE.md`).
+1. **Làm giàu lõi từ điển offline (`data/tu-dien-loi.js`) & Từ điển học tập TOEIC có cấu trúc (`data/tu-dien-hoc-tap.js`):**
+   - **Đã hoàn tất Bước 1 (PR hiện tại):** nạp đủ **TSL 1.2, NGSL 1.2, BSL 1.20, NAWL 1.2** (CC BY-SA 4.0 / CC BY 3.0) vào `data/tu-dien-loi.js` (11.990 lemma, 3,83 MB); vá 3 lỗi parser Wiktionary (`tools/lib/dict.mjs`); nâng cấp bộ chấm điểm `scoreExample` theo chuẩn GDEX-TOEIC; nâng cấp giao diện `dict-view.js` theo cấu trúc học tập hợp nhất (Nghĩa → Giải thích → Ví dụ song ngữ + nút *Ẩn ví dụ* + *Cụm từ & cấu trúc* + *Lưu ý sử dụng* + trích câu từ chính bài học `tai-lieu` + dải *Tra thêm* hợp pháp Cambridge / Oxford / YouGlish); dựng công cụ kiểm định GDEX `tools/learner-dict.mjs` và hoàn thiện **Pilot 100 từ TSL đầu tiên** vào `data/tu-dien-hoc-tap.js`.
+   - **Cuốn chiếu tiếp theo (sau khi duyệt Pilot):** mở rộng `data/tu-dien-hoc-tap.js` bằng dây chuyền `flash` 3 lớp theo 3 đợt có checkpoint: **1.200 từ TSL → 2.900 từ (+BSL) → 4.000 từ (+NGSL/CEFR B1–B2)**.
 2. **Dự báo FSRS 14 ngày, True Retention % & Tiến độ 10 Stage:** bổ sung trên `#/progress` và hộp *Bộ từ 4800 TOEIC* ở `#/vocab`.
 3. **Pacing Coach Part 5–6, `Ctrl K` mở rộng & Sổ điểm thi thật ETS:** huấn luyện tốc độ Part 5–6 trong chế độ Luyện của `#/quiz`; tìm thêm Ghi chú, Chép chính tả và Đề S&W trong `Ctrl K`; sổ ghi điểm thi thật ETS đối chiếu với điểm ước tính/AI.

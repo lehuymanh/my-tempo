@@ -89,7 +89,7 @@ const TYPES = {
 // Chỉ các phần này của dự án được phục vụ (không lộ du-lieu/, tools/, content/sessions/, .git/…)
 // data/tu-dien-loi.js: lõi từ điển offline, trang chèn <script> khi mở panel từ lần đầu (TA.dict.ensureCore)
 // docs/mau/de-thi.csv|xlsx: bảng mẫu để tải về soạn đề (trang Tạo đề thi thử, bước 2); không có tệp nào khác của docs/mau/
-const PUBLIC = [/^index\.html$/, /^assets\//, /^huong-dan\.html$/, /^css\//, /^js\//, /^data\/content\.js$/, /^data\/tu-dien-loi\.js$/, /^tai-lieu\//, /^content\/examples\//, /^docs\/[^/]+\.html$/, /^docs\/mau\/de-thi\.(?:csv|xlsx)$/, /^favicon\.ico$/];
+const PUBLIC = [/^index\.html$/, /^assets\//, /^huong-dan\.html$/, /^css\//, /^js\//, /^data\/content\.js$/, /^data\/tu-dien-loi\.js$/, /^data\/tu-dien-hoc-tap\.js$/, /^tai-lieu\//, /^content\/examples\//, /^docs\/[^/]+\.html$/, /^docs\/mau\/de-thi\.(?:csv|xlsx)$/, /^favicon\.ico$/];
 const MAX_JSON = 256 * 1024 * 1024;
 // /api/mock chỉ nhận chữ (khoá dán vào, danh sách đường dẫn): thân vài chục KB là nhiều
 const MAX_MOCK_JSON = 1024 * 1024;

@@ -103,10 +103,10 @@ export const SOURCES = [
   },
   // Danh sách từ của newgeneralservicelist.com: trang chặn tải tự động ở một số mạng; thiếu thì vẫn dựng được
   ...[
-    ['tsl', 'TOEIC Service List (TSL)', 'CC BY-SA 4.0', 'toeic-service-list', ['TSL_1.2_stats.csv', 'TSL_12_stats.csv', 'TSL_1.2_lemmatized_for_teaching.csv'], /(^|[^a-z])(tsl|toeic)/i],
-    ['ngsl', 'New General Service List (NGSL)', 'CC BY 3.0', 'new-general-service-list', ['NGSL_1.2_stats.csv', 'NGSL_12_stats.csv', 'NGSL_1.2_lemmatized_for_teaching.csv'], /(^|[^a-z])ngsl/i],
-    ['bsl', 'Business Service List (BSL)', 'CC BY-SA 4.0', 'business-service-list', ['BSL_1.20_stats.csv', 'BSL_1.2_stats.csv', 'BSL_1.20_lemmatized_for_teaching.csv'], /(^|[^a-z])bsl/i],
-    ['nawl', 'New Academic Word List (NAWL)', 'CC BY-SA 4.0', 'nawl-new-academic-word-list', ['NAWL_1.2_stats.csv', 'NAWL_12_stats.csv', 'NAWL_1.2_lemmatized_for_teaching.csv'], /(^|[^a-z])nawl/i],
+    ['tsl', 'TOEIC Service List (TSL)', 'CC BY-SA 4.0', 'toeic-service-list', ['TSL_12_stats.csv', 'TSL_1.2_stats.csv', 'TSL_1.2_lemmatized_for_teaching.csv'], /(^|[^a-z])(tsl|toeic)/i],
+    ['ngsl', 'New General Service List (NGSL)', 'CC BY 3.0', 'new-general-service-list', ['NGSL_12_stats.csv', 'NGSL_1.2_stats.csv', 'NGSL_1.2_lemmatized_for_teaching.csv'], /(^|[^a-z])ngsl/i],
+    ['bsl', 'Business Service List (BSL)', 'CC BY-SA 4.0', 'business-service-list', ['BSL_120_stats.csv', 'BSL_1.20_stats.csv', 'BSL_1.2_stats.csv', 'BSL_120_lemmatized_for_teaching.csv'], /(^|[^a-z])bsl/i],
+    ['nawl', 'New Academic Word List (NAWL)', 'CC BY-SA 4.0', 'nawl-new-academic-word-list', ['NAWL_12_stats.csv', 'NAWL_1.2_stats.csv', 'NAWL_1.2_lemmatized_for_teaching.csv'], /(^|[^a-z])nawl/i],
   ].map(([id, name, license, page, files, re]) => ({
     id, name, version: '1.2', license, home: `${NGSL_SITE}/${page}`, optional: true, list: true, pattern: re,
     need: [{ key: 'file', find: files, pattern: re }],
