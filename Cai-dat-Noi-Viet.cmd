@@ -37,7 +37,7 @@ exit /b 1
 echo Dang cai Python 3.12 va thu vien Noi va Viet bang "%UV%"...
 echo Lan dau co the mat 1 den 3 phut tuy toc do mang.
 pushd "%~dp0engine"
-"%UV%" sync --locked --no-dev
+"%UV%" sync --locked --no-dev --extra youtube
 set "RC=%ERRORLEVEL%"
 popd
 

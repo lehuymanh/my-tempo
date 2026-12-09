@@ -37,6 +37,8 @@ Khi chấm:
 - Không bịa điểm hay nhận xét ngoài bằng chứng (`get_item_evidence`); thiếu bằng chứng thì nói rõ.
 - Bản ghi âm không rời máy: MCP chỉ đưa bằng chứng (lời nhận dạng, số đo, ảnh đề), không đưa tệp âm thanh. Không
   gửi âm thanh, video hay bài làm của người học đi đâu.
+- Đề Speaking từ YouTube: chỉ người học tự dán link trong trang Thêm đề (`#/sw`). Agent không gọi
+  `/videos/import-youtube`, không chạy `yt-dlp`, không bấm Cài/Cập nhật trình tải YouTube thay người học.
 - Nhận xét bằng tiếng Việt (mặc định `feedback_language: vi`).
 - Không hỏi được (`claude -p`, agent con): chỉ chấm bài người học đã chỉ định, ghi câu hỏi vào báo cáo.
 

@@ -203,7 +203,7 @@ Trong G1–G6, giao diện cũ của Grader vẫn chạy được để không m
 | Q3 | Mức "như game" | Chuyển động ở chuyển trang và mọi khoảnh khắc phản hồi (mục 5.2); **không** XP, huy hiệu, bảng xếp hạng; chuỗi ngày giữ như Nhịp đang có |
 | Q4 | Màn thi L&R và S&W giữ tĩnh như máy thi thật? | **Có** |
 | Q5 | Nói & Viết chỉ chạy khi mở bằng `Nhip.cmd` (không chạy ở `file://`)? | **Chấp nhận** (ghi âm cần máy chủ) |
-| Q6 | Nhập video đề từ YouTube (yt-dlp) trái luật Nhịp (`AGENTS.md:86`) | **Bỏ tải YouTube**; vẫn nhận tệp video bạn tự đưa vào |
+| Q6 | Nhập video đề từ YouTube (yt-dlp) trái luật Nhịp (`AGENTS.md:86`) | **Bỏ tải YouTube**; vẫn nhận tệp video bạn tự đưa vào. *Đổi ở P6.1 (2026-12-08): tải khi bạn tự dán link, `docs/ke-hoach-p6-speaking.md`* |
 | Q7 | Chấm qua Claude API trả phí | **Giữ** nhưng để trong Cài đặt, mặc định ẩn; cách chính là Claude Code tự động, rồi dán lời nhắn |
 | Q8 | Repo chung đặt ở đâu | **Repo private `lehuymanh/TOEIC_GRADER`**, tái cấu trúc theo bố cục mục 3 (mã Grader chưa có giấy phép, FFmpeg GPL chỉ duyệt phạm vi "bạn và người quen", NC §4.4); repo Nhịp công khai (nếu có) giữ nguyên |
 | Q9 | Bộ cài và chỗ để dữ liệu | **Một bộ cài Inno Setup** (Node + Nhịp + Python + model, khoảng 900 MB, chỉ phạm vi bạn và người quen); dữ liệu cả hai phần ở `%LOCALAPPDATA%\Nhip\du-lieu`, ngoài thư mục cài để cài đè không mất |
@@ -249,7 +249,7 @@ Màn thi, ghi âm và luyện câu ở G6.
 | `exam.html`, `video-exam.html`, `writing-exam.html`, `mic-check.html`, `recorder*.js` | phòng thi Nói & Viết | G6 |
 | `marker.html` (1.056 dòng) | `#/sw/marker/:id` | G6 (Q13) |
 | `stability.html`, `styleguide.html` | bỏ (công cụ phát triển) | G9 |
-| Nhập đề từ YouTube | bỏ (Q6) | – |
+| Nhập đề từ YouTube | bỏ (Q6); có lại ở P6.1 (bạn tự dán link) | – |
 
 **10.2 Các bước.** Mỗi bước dừng lại báo cáo và chờ duyệt (Q16).
 

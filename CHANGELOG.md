@@ -31,6 +31,14 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Mức tham chiếu có nguồn** trong định nghĩa số đo gửi cho bộ chấm (người học B2 khoảng 118 từ/phút và 14 lần ngắt/100 từ, C1 khoảng 142 và 11; tóm tắt thứ cấp của Huang & Gráf), ghi rõ không phải ngưỡng ETS; prompt dặn số đo trôi chảy không tự quyết điểm.
 - **Trang xem lại** có khối "Độ trôi chảy (tham khảo)": Tốc độ nói, Ngắt nghỉ (kèm số lần giữa câu), Từ đệm (ước tính tối thiểu), Chuỗi nói liền dài nhất, mỗi dòng kèm mức tham chiếu; ẩn khi bài dưới 10 từ.
 
+### Speaking: thêm đề từ link YouTube (P6.1)
+- **Dán link YouTube của một video đề** ở thẻ "Thêm đề video Speaking": chọn Nhanh (360p) hoặc Rõ chữ (tới 1080p), thanh tiến độ theo MB, nút Huỷ; tải xong tự đánh mốc từ tiếng bíp như tệp video. Link playlist, kênh bị từ chối; rời trang rồi quay lại vẫn theo dõi tiếp; bộ máy khởi động lại giữa chừng thì báo rõ để tải lại.
+- **Video quá dài hoặc đang phát trực tiếp bị từ chối trước khi tải** (theo thông tin của YouTube), không phải tải hết rồi mới báo.
+- **Nút Cài/Cập nhật trình tải YouTube:** máy chủ Nhịp dừng bộ máy, cài hoặc nâng `yt-dlp`, `yt-dlp-ejs` bằng `uv`, rồi khởi động lại; hiện khi chưa cài hoặc khi lỗi tải cần bản mới.
+- **Trình cài Nói & Viết cài sẵn phần YouTube** (`yt-dlp`, `deno` chạy JavaScript của YouTube; khoảng 60 MB). Không còn tuỳ chọn đọc cookie trình duyệt; lỗi tải có lời khuyên tiếng Việt theo loại (cần đăng nhập, chặn theo vùng, video không còn, giới hạn tốc độ, cần cập nhật). `yt-dlp` khoá ở bản 2026.12.6.
+- **Lời báo lỗi đúng hơn:** video riêng tư không còn bị báo nhầm là "YouTube yêu cầu xác nhận không phải bot" (đợi không giúp gì); lỗi 503 của bộ máy kèm lời báo (vd. chưa cài trình tải YouTube) hiện đúng lời đó thay vì "Bộ máy Nói & Viết chưa sẵn sàng".
+- **Luật mới (người học duyệt 2026-12-08):** chỉ trang Thêm đề Speaking tải video YouTube, và chỉ khi người học tự dán link; agent không tự tải; chép chính tả vẫn chỉ nhúng.
+
 ### Speaking: bài mẫu vừa giờ, nói tự nhiên (P6.3)
 - **Bài mẫu vừa thời gian nói thật:** bộ chấm viết bài mẫu theo hạn mức (15 giây: 25–30 từ, tối đa 35; 30 giây: 50–60, tối đa 68; 60 giây: 105–120, tối đa 135; khoảng 118 từ/phút của người học B2). Bộ máy đếm từ và từ chối bài mẫu dài quá, kèm lời dặn rút gọn; bài mẫu ngắn quá thì báo lại cho bộ chấm (không chặn lưu). Rubric bỏ hạn mức cũ (60–80 từ cho 30 giây, 30–40 cho 15 giây, 110–140 cho 60 giây).
 - **Giọng nói, không phải văn viết:** câu ngắn theo cụm ý, dạng rút gọn (it's, I'd), tối đa một từ mở đầu kiểu "Well,"; giữ ít nhất hai ý của chính người học. Nhận xét bắt đầu bằng lỗi mất điểm nhiều nhất, phần "Cách sửa" gợi ý để tự sửa trước rồi mới đưa câu đúng; phần độ trôi chảy nêu số từ đã nói và số giây đã dùng.

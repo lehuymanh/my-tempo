@@ -40,6 +40,9 @@ các bước: `docs/ke-hoach-v4-gop-noi-viet.md`.
 6. **Màn thi L&R và S&W không hoạt ảnh**, như máy thi thật (Q4, ADR-005).
 7. **Nói & Viết chỉ chạy khi mở bằng `Nhip.cmd`** (ghi âm cần máy chủ); đường `file://` không có phần này (Q5).
 8. **Bỏ tải video YouTube** (yt-dlp, deno); vẫn nhận tệp video người học tự đưa vào (Q6).
+   *Đổi ngày 2026-12-08 (P6.1, `docs/ke-hoach-p6-speaking.md`, người học duyệt):* trang Thêm đề Speaking tải video
+   YouTube khi người học tự dán link (yt-dlp, deno; mỗi lần một video, không playlist, kênh; không đọc cookie trình
+   duyệt). Agent vẫn không tự tải; chép chính tả vẫn chỉ nhúng.
 9. **Chấm:** cách chính là Claude Code tự động (`claude -p` với các cờ đã chốt ở Grader 0.7.1), rồi dán lời nhắn;
    Claude API trả phí giữ trong Cài đặt, mặc định ẩn (Q7).
 10. **Repo chung là `lehuymanh/TOEIC_GRADER` (private)**, tái cấu trúc: mã Nhịp ở gốc, Grader vào `engine/`, giữ

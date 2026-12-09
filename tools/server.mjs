@@ -56,6 +56,7 @@ import { mergeDict } from './lib/dict.mjs';
 import { onlineClients, lookupOnline, readDatamuseKey, CACHE_DAYS } from './lib/dict-online.mjs';
 import { createClient, NetError } from './lib/wikimedia.mjs';
 import { createEngine, defaultCommand } from './lib/engine.mjs';
+import { createYoutubeSetup } from './lib/youtube-setup.mjs';
 import { LIMITS, HttpError, limitFor, sizeText, declaredLength, freeSpace, sendFile, receive, moveInto, writeJsonAtomic, cleanTemp, createUploads, tempName, DAY_MS } from './lib/stream.mjs';
 import { readSyncConfig, writeSyncConfig, validateSyncDir, detectCloudDirs, runCloudBackup } from './lib/cloud-backup.mjs';
 
@@ -122,8 +123,9 @@ const safeName = (s) => String(s || 'tep').normalize('NFC').replace(/[\\/:*?"<>|
 //   của người học đọc từ <dataDir>/.datamuse-key mỗi lần tra (tools/lib/dict-online.mjs readDatamuseKey)
 // engine: { command, args, cwd, env, … } của bộ máy Nói & Viết (tools/lib/engine.mjs createEngine); không có thì không chạy bộ máy
 //   (test), main() truyền defaultCommand(ROOT)
+// youtubeSetup: { findUv, run } thay cho dò uv và chạy uv thật của POST /api/sw-youtube-setup (test; tools/lib/youtube-setup.mjs)
 // onShutdown(): có thì POST /api/shutdown (đủ kiểm tra như mọi /api/*) gọi nó sau khi trả lời; main() truyền hàm tắt máy chủ.
-export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null, onShutdown = null } = {}) {
+export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null, onShutdown = null, youtubeSetup: ytOpts = {} } = {}) {
   fs.mkdirSync(path.join(dataDir, 'tep'), { recursive: true });
   const limits = { ...LIMITS, ...(upload.limits || {}) };
   const free = upload.freeSpace || freeSpace;
@@ -142,6 +144,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
   const swDir = path.join(dataDir, 'noi-viet');
   const engine = createEngine({ ...(engineOpts || {}), log, env: { TOEIC_DATA_DIR: swDir, TOEIC_CONFIG: path.join(swDir, 'config.toml'), ...((engineOpts && engineOpts.env) || {}) } });
   engine.start();
+  const youtubeSetup = createYoutubeSetup({ root, engine, log, ...(ytOpts.findUv ? { find: ytOpts.findUv } : {}), ...(ytOpts.run ? { run: ytOpts.run } : {}) });
 
   // ---------- Sao lưu hằng ngày: du-lieu/sao-luu/nhip-YYYY-MM-DD.db, giữ 14 bản ----------
   const backupDir = path.join(dataDir, 'sao-luu');
@@ -299,6 +302,11 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     const write = m !== 'GET' && m !== 'HEAD';
     if (write && req.headers['x-nhip'] !== '1') return fail(res, 403, 'thiếu X-Nhip');
     if (p === '/api/sw-status' && m === 'GET') { engine.probe?.(); return send(res, 200, engine.status()); }
+    // Cài/cập nhật trình tải YouTube của bộ máy (P6.1): chỉ khi người học bấm; tools/lib/youtube-setup.mjs
+    if (p === '/api/sw-youtube-setup' && m === 'POST') {
+      const r = await youtubeSetup.run();
+      return send(res, r.status, r.body);
+    }
     if (p === '/api/sw' || p.startsWith('/api/sw/')) {
       if (!engine.ready()) {
         const st = engine.status();

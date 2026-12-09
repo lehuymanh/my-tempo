@@ -5,6 +5,7 @@ import json
 import shutil
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -174,7 +175,7 @@ def test_parse_youtube_url_drops_playlist_params():
 def test_status_without_yt_dlp(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setitem(sys.modules, "yt_dlp", None)
     status = importer.youtube_status()
-    assert not status.available and "uv sync --extra youtube" in (status.message or "")
+    assert not status.available and "Cài trình tải YouTube" in (status.message or "")
     off = importer.youtube_status(enabled=False)
     assert not off.available and "youtube_enabled" in (off.message or "")
 
@@ -220,7 +221,7 @@ def test_job_runs_through_states(jobs, monkeypatch: pytest.MonkeyPatch):
         original(self, job, **fields)
 
     monkeypatch.setattr(ImportJobs, "_update", spy)
-    job_id = mgr.submit(WATCH + "&list=PL123", "fast", None)
+    job_id = mgr.submit(WATCH + "&list=PL123", "fast")
     done = _wait_for(mgr, job_id, "done")
     assert done["exam_id"] == "video:mau-de-so-1-doc-to/mau-de-so-1-doc-to.webm"
     assert done["title"].startswith("Mẫu đề số 1")
@@ -236,9 +237,9 @@ def test_job_runs_through_states(jobs, monkeypatch: pytest.MonkeyPatch):
 def test_job_queued_then_second_job_waits(jobs):
     mgr, factory = jobs
     factory.gate = threading.Event()
-    first = mgr.submit(WATCH, "fast", None)
+    first = mgr.submit(WATCH, "fast")
     assert factory.started.wait(10)
-    second = mgr.submit(WATCH, "fast", None)
+    second = mgr.submit(WATCH, "fast")
     assert mgr.get(first)["state"] == "downloading"
     assert mgr.get(second)["state"] == "queued"
     factory.gate.set()
@@ -250,7 +251,7 @@ def test_job_queued_then_second_job_waits(jobs):
 def test_progress_is_reported(jobs):
     mgr, factory = jobs
     factory.gate = threading.Event()
-    job_id = mgr.submit(WATCH, "fast", None)
+    job_id = mgr.submit(WATCH, "fast")
     assert factory.started.wait(10)
     pause = threading.Event()
     for _ in range(500):  # the first hook call happens just after `started`
@@ -265,19 +266,21 @@ def test_progress_is_reported(jobs):
     _wait_for(mgr, job_id, "done")
 
 
-def test_cookies_option_is_passed_but_not_stored(jobs):
+def test_no_browser_cookies_are_ever_read(jobs):
+    """P6.1: the app never offers to read browser cookies (privacy): no option, no parameter."""
+    import inspect
+
     mgr, factory = jobs
-    job_id = mgr.submit(WATCH, "fast", "firefox")
+    job_id = mgr.submit(WATCH, "fast")
     _wait_for(mgr, job_id, "done")
-    assert factory.calls[0]["cookiesfrombrowser"] == ("firefox",)
-    assert "firefox" not in json.dumps(mgr.get(job_id))
-    meta = next(mgr.exams_dir.glob("*/source.json")).read_text("utf-8")
-    assert "firefox" not in meta
+    assert "cookiesfrombrowser" not in factory.calls[0]
+    assert "cookie" not in " ".join(inspect.signature(mgr.submit).parameters)
+    assert "cookie" not in " ".join(inspect.signature(importer.download_youtube).parameters)
 
 
 def test_best_quality_merges_video_and_audio(jobs):
     mgr, factory = jobs
-    job_id = mgr.submit(WATCH, "best", None)
+    job_id = mgr.submit(WATCH, "best")
     done = _wait_for(mgr, job_id, "done")
     formats = [c["format"] for c in factory.calls]
     assert formats == [importer.FORMAT_VIDEO, importer.FORMAT_AUDIO]
@@ -291,7 +294,7 @@ def test_best_quality_merges_video_and_audio(jobs):
 def test_best_falls_back_to_fast_with_warning(tmp_path: Path):
     factory = video_gen.FakeYdlFactory(fail_formats=(importer.FORMAT_VIDEO,))
     mgr = ImportJobs(tmp_path / "exams", ydl_factory=factory)
-    job_id = mgr.submit(WATCH, "best", None)
+    job_id = mgr.submit(WATCH, "best")
     done = _wait_for(mgr, job_id, "done")
     assert [c["format"] for c in factory.calls] == [importer.FORMAT_VIDEO, importer.FORMAT_FAST]
     assert "bản nhanh" in done["message"]
@@ -300,7 +303,7 @@ def test_best_falls_back_to_fast_with_warning(tmp_path: Path):
 def test_cancel_leaves_no_files(jobs):
     mgr, factory = jobs
     factory.gate = threading.Event()
-    job_id = mgr.submit(WATCH, "fast", None)
+    job_id = mgr.submit(WATCH, "fast")
     assert factory.started.wait(10)
     assert mgr.cancel(job_id) is True
     factory.gate.set()
@@ -315,9 +318,9 @@ def test_cancel_leaves_no_files(jobs):
 def test_cancel_queued_job(jobs):
     mgr, factory = jobs
     factory.gate = threading.Event()
-    first = mgr.submit(WATCH, "fast", None)
+    first = mgr.submit(WATCH, "fast")
     assert factory.started.wait(10)
-    second = mgr.submit(WATCH, "fast", None)
+    second = mgr.submit(WATCH, "fast")
     assert mgr.cancel(second) is True
     assert mgr.get(second)["state"] == "cancelled"
     factory.gate.set()
@@ -331,18 +334,102 @@ def test_download_error_is_explained_in_vietnamese(tmp_path: Path):
         raise RuntimeError("ERROR: Sign in to confirm you're not a bot")
 
     mgr = ImportJobs(tmp_path / "exams", ydl_factory=boom)
-    job_id = mgr.submit(WATCH, "fast", None)
+    job_id = mgr.submit(WATCH, "fast")
     info = _wait_for(mgr, job_id, "error")
-    assert "cookie" in info["message"].lower() and "bot" in info["message"]
+    assert "bot" in info["message"] and "cookie" not in info["message"].lower()
+    assert info["error_kind"] == "login"
     assert not (tmp_path / "exams" / ".incoming" / job_id).exists()
+
+
+@pytest.mark.parametrize(
+    ("raw", "kind"),
+    [
+        ("ERROR: Sign in to confirm your age", "login"),
+        ("ERROR: Private video", "login"),
+        ("ERROR: Video unavailable", "unavailable"),
+        ("ERROR: HTTP Error 429: Too Many Requests", "rate_limit"),
+        ("ERROR: Requested format is not available", "format"),
+        ("ERROR: unable to extract player response; nsig extraction failed", "update"),
+    ],
+)
+def test_youtube_errors_have_a_kind_and_no_cookie_advice(raw, kind):
+    """P6.1: the page shows "Cập nhật trình tải YouTube" only for errors an update can fix."""
+    message, got = importer.explain_youtube_error(raw)
+    assert got == kind
+    assert "cookie" not in message.lower()
+    assert ("Cập nhật trình tải YouTube" in message) == (kind == "update")
+
+
+@pytest.mark.parametrize(
+    ("raw", "kind", "needle"),
+    [
+        # yt-dlp's real wording: private videos also say "Sign in", but waiting does not help
+        (
+            "ERROR: [youtube] abcdefghijk: Private video. Sign in if you've been granted access "
+            "to this video",
+            "login",
+            "riêng tư",
+        ),
+        ("ERROR: [youtube] abcdefghijk: Sign in to confirm you’re not a bot.", "login", "bot"),
+        ("ERROR: [youtube] abcdefghijk: Sign in to confirm your age.", "login", "độ tuổi"),
+        (
+            "ERROR: [youtube] abcdefghijk: Join this channel to get access to members-only content",
+            "login",
+            "hội viên",
+        ),
+    ],
+)
+def test_youtube_login_errors_name_the_real_reason(raw: str, kind: str, needle: str):
+    message, got = importer.explain_youtube_error(raw)
+    assert got == kind
+    assert needle in message
+    if needle != "bot":
+        assert "bot" not in message
 
 
 def test_rejected_download_becomes_error(tmp_path: Path):
     mgr = ImportJobs(tmp_path / "exams", max_minutes=0.1, ydl_factory=video_gen.FakeYdlFactory())
-    job_id = mgr.submit(WATCH, "fast", None)
+    job_id = mgr.submit(WATCH, "fast")
     info = _wait_for(mgr, job_id, "error")
     assert "vượt giới hạn" in info["message"]
     assert not [p for p in (tmp_path / "exams").iterdir() if not p.name.startswith(".")]
+
+
+@pytest.mark.parametrize("quality", ["fast", "best"])
+def test_too_long_video_is_refused_before_downloading(tmp_path: Path, quality: str):
+    """P6.1: a 3-hour link is refused from YouTube's own duration, not after a full download."""
+    factory = video_gen.FakeYdlFactory(meta={"duration": 3 * 3600})
+    mgr = ImportJobs(tmp_path / "exams", max_minutes=60, ydl_factory=factory)
+    info = _wait_for(mgr, mgr.submit(WATCH, quality), "error")
+    assert "180 phút" in info["message"] and "60 phút" in info["message"]
+    assert "chưa tải" in info["message"]
+    assert factory.downloaded == 0
+    assert info["downloaded_mb"] is None
+    assert len(factory.calls) == 1  # "best" does not fall back to "fast" for a refusal
+
+
+@pytest.mark.parametrize("status", ["is_live", "is_upcoming"])
+def test_live_stream_is_refused_before_downloading(tmp_path: Path, status: str):
+    factory = video_gen.FakeYdlFactory(meta={"live_status": status, "duration": None})
+    mgr = ImportJobs(tmp_path / "exams", ydl_factory=factory)
+    info = _wait_for(mgr, mgr.submit(WATCH, "fast"), "error")
+    assert "trực tiếp" in info["message"]
+    assert factory.downloaded == 0
+
+
+def test_short_video_still_downloads_with_a_warning(tmp_path: Path):
+    """Short clips (one question) are allowed: the duration gate only refuses what is too long."""
+    factory = video_gen.FakeYdlFactory(meta={"duration": 95})
+    mgr = ImportJobs(tmp_path / "exams", max_minutes=60, ydl_factory=factory)
+    job_id = mgr.submit(WATCH, "fast")
+    deadline = time.time() + 30
+    while time.time() < deadline:
+        info = mgr.get(job_id)
+        if info["state"] not in importer.ACTIVE_STATES:
+            break
+        time.sleep(0.05)
+    assert factory.downloaded == 1
+    assert "trước khi tải" not in (info["message"] or "")
 
 
 def test_clean_incoming(tmp_path: Path):
@@ -357,7 +444,7 @@ def test_clean_incoming(tmp_path: Path):
 def test_writing_video_becomes_a_writing_draft(jobs):
     """PLAN_WRITING W7: a YouTube Writing video is turned into pictures; the video is not kept."""
     mgr, _ = jobs
-    job_id = mgr.submit(WATCH, "fast", None, writing=True)
+    job_id = mgr.submit(WATCH, "fast", writing=True)
     done = _wait_for(mgr, job_id, "done")
     assert done["writing"] and done["exam_id"].startswith("writing:")
     folder = mgr.exams_dir / done["exam_id"].split(":", 1)[1]

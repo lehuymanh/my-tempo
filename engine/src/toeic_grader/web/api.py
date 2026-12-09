@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from toeic_grader import __version__, claude_desktop
@@ -1020,9 +1020,11 @@ async def upload_video(request: Request, filename: Annotated[str, Query()]) -> d
 
 
 class YoutubeImportBody(BaseModel):
+    # P6.1: one link the learner pasted; browser cookies are never read (no such field: 422).
+    model_config = ConfigDict(extra="forbid")
+
     url: str = Field(min_length=1, max_length=2000)
     quality: Literal["fast", "best"] = "fast"
-    cookies_from_browser: Literal["firefox", "edge", "chrome"] | None = None
     writing: bool = False  # a TOEIC Writing video: make a Writing draft of its screens (W7)
 
 
@@ -1037,9 +1039,7 @@ def import_youtube(request: Request, body: YoutubeImportBody) -> dict[str, str]:
     if not status.available:
         raise HTTPException(503, status.message or "Nhập từ YouTube chưa dùng được")
     try:
-        job_id = jobs.submit(
-            body.url, body.quality, body.cookies_from_browser, writing=body.writing
-        )
+        job_id = jobs.submit(body.url, body.quality, writing=body.writing)
     except importer.ImportRejected as exc:
         raise HTTPException(400, str(exc)) from exc
     return {"job_id": job_id}

@@ -122,7 +122,8 @@
       } else if (st === 'error') {
         message = (engine && engine.message) || (obj && obj.error) || 'Bộ máy Nói & Viết gặp lỗi. Hãy mở lại Nhịp.';
       } else {
-        message = (obj && obj.error) || 'Bộ máy Nói & Viết chưa sẵn sàng.';
+        // Bộ máy (FastAPI) tự trả 503 kèm lời báo trong "detail" (vd. chưa cài trình tải YouTube): hiện đúng lời đó
+        message = (obj && obj.error) || (obj && typeof obj.detail === 'string' && obj.detail.trim()) || 'Bộ máy Nói & Viết chưa sẵn sàng.';
       }
     } else if (codeNum === 502) {
       message = 'Bộ máy Nói & Viết không trả lời. Hãy thử lại hoặc mở lại Nhịp.';

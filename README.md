@@ -89,6 +89,7 @@ Kiểm tra toàn bộ: `npm run check` (thêm `-- --engine` để chạy cả te
 - giọng đọc trực tuyến của trình duyệt (tắt sẵn, chỉ từ đơn);
 - tra từ điển / phiên âm / ảnh minh hoạ / bản ghi từ (`--online`, Wiktionary, Datamuse, Wikimedia Commons, Openverse — chỉ gửi từ tiếng Anh cần tra);
 - trình phát YouTube nhúng của bài chép chính tả (sau khi bạn đồng ý; chỉ lưu mã video và lời thoại bạn dán);
+- tải video đề Speaking từ link YouTube bạn tự dán ở trang Nói & Viết (yt-dlp; không đọc dữ liệu đăng nhập trình duyệt), và nút Cài/Cập nhật trình tải YouTube (tải gói từ PyPI);
 - chấm điểm Nói & Viết bằng API hoặc MCP (chỉ gửi bài làm của phiên bạn chọn chấm).
 
 Video, âm thanh và tài liệu lớp của bạn luôn nằm trên máy của bạn.

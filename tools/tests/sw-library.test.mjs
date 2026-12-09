@@ -525,12 +525,14 @@ test('swWritingEdit: missingFields (Q1–5, Q6–7, Q8), fillWritingPrompt và s
 // 4. Kiểm tra tĩnh Q6 — không có YouTube
 // ============================================================================
 
-test('tĩnh (Q6): sw-library.js và sw-writing-edit.js không chứa import-youtube hay youtube.com', () => {
-  for (const rel of ['js/features/sw-library.js', 'js/features/sw-writing-edit.js']) {
-    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    assert.doesNotMatch(src, /import-youtube/i, `${rel} không được chứa import-youtube`);
-    assert.doesNotMatch(src, /youtube\.com/i, `${rel} không được chứa youtube.com`);
-  }
+test('tĩnh (Q6, đổi ở P6.1): chỉ thẻ đề video Speaking nhập link YouTube; trang sửa đề Writing thì không', () => {
+  // Luật ngày 2026-12-08: người học tự dán link thì bộ máy được tải video đề Speaking (agent không tự tải).
+  const lib = fs.readFileSync(path.join(ROOT, 'js/features/sw-library.js'), 'utf8');
+  assert.match(lib, /\/videos\/import-youtube/);
+  assert.doesNotMatch(lib, /cookie/i, 'không đọc dữ liệu đăng nhập trình duyệt');
+  const edit = fs.readFileSync(path.join(ROOT, 'js/features/sw-writing-edit.js'), 'utf8');
+  assert.doesNotMatch(edit, /import-youtube/i);
+  assert.doesNotMatch(edit, /youtube\.com/i);
 });
 
 // ============================================================================

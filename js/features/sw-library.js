@@ -31,6 +31,14 @@
 
   const foldText = (s) => TA.util.fold(s);
 
+  // Lượt tải YouTube đang chạy, để rời trang rồi quay lại (cùng thẻ) vẫn theo dõi tiếp.
+  const YT_JOB_KEY = 'nhip.sw.ytJob';
+  const ytJobStore = {
+    load() { try { return sessionStorage.getItem(YT_JOB_KEY) || null; } catch { return null; } },
+    save(id) { try { sessionStorage.setItem(YT_JOB_KEY, id); } catch { /* chế độ riêng tư */ } },
+    clear() { try { sessionStorage.removeItem(YT_JOB_KEY); } catch { /* chế độ riêng tư */ } },
+  };
+
   function fmtMb(bytes) {
     return (Number(bytes || 0) / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
   }
@@ -286,7 +294,7 @@
             <h2 class="card__title">${TA.icon('upload')}Thêm đề video Speaking</h2>
             <span class="chip chip--outline">.mp4 · .webm · .mov · .mkv</span>
           </div>
-          <p class="small muted sw-import-card__desc">Tải tệp video đề từ máy lên. Bộ máy tự tìm tiếng bíp để đánh dấu mốc 11 câu và tách ảnh, chữ của đề.</p>
+          <p class="small muted sw-import-card__desc">Tải tệp video đề từ máy lên, hoặc dán link YouTube. Bộ máy tự tìm tiếng bíp để đánh dấu mốc 11 câu và tách ảnh, chữ của đề.</p>
           <div class="sw-dropzone" data-sw-video-dropzone>
             <div class="sw-dropzone__icon">${TA.icon('upload', { size: 24 })}</div>
             <p class="sw-dropzone__title">Kéo thả tệp video vào đây</p>
@@ -300,6 +308,22 @@
             <progress class="sw-progress" max="1" value="0" aria-label="Tiến độ tải video" data-sw-video-progress hidden></progress>
             <button type="button" class="btn btn--danger btn--sm" data-sw-video-cancel hidden>${TA.icon('x')}Huỷ</button>
           </div>
+          <form class="sw-yt-form" data-sw-yt-form novalidate>
+            <label class="small sw-yt-form__label" for="sw-yt-url">${TA.icon('link')}Hoặc dán link YouTube của một đề</label>
+            <div class="sw-yt-form__row">
+              <input id="sw-yt-url" type="url" class="input input--sm" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="https://www.youtube.com/watch?v=…" data-sw-yt-url>
+              <label class="sr-only" for="sw-yt-quality">Chất lượng video</label>
+              <select id="sw-yt-quality" class="input input--sm" data-sw-yt-quality>
+                <option value="fast">Nhanh (360p)</option>
+                <option value="best">Rõ chữ (tới 1080p, lâu hơn)</option>
+              </select>
+              <button type="submit" class="btn btn--sm" data-sw-yt-submit>${TA.icon('download')}Tải đề</button>
+              <button type="button" class="btn btn--danger btn--sm" data-sw-yt-cancel hidden>${TA.icon('x')}Huỷ</button>
+            </div>
+            <p class="xs muted">Chỉ tải video bạn có quyền dùng để tự học. Mỗi link là một video (không nhận playlist hay kênh); video lưu trên máy này, không gửi đi đâu.</p>
+            <p class="xs sw-yt-form__caps" data-sw-yt-caps hidden></p>
+            <button type="button" class="btn btn--sm" data-sw-yt-setup hidden>${TA.icon('download')}Cài trình tải YouTube</button>
+          </form>
           <p class="small sw-inline-status" role="status" aria-live="polite" data-sw-video-status></p>
           <ul class="sw-warnings small" data-sw-video-warnings hidden></ul>
           <div class="sw-video-result" data-sw-video-result hidden></div>
@@ -617,6 +641,47 @@
       if (!on) cancelUpload = null;
     }
 
+    /** Sau khi nhập xong (tệp hoặc YouTube): cảnh báo, kết quả tự đánh mốc, lối sang trang đánh mốc. */
+    function showImportResult(data, fallbackTitle) {
+      const warns = Array.isArray(data.warnings) ? data.warnings : [];
+      if (videoWarnings) {
+        videoWarnings.hidden = !warns.length;
+        videoWarnings.innerHTML = warns.length ? String(html`${warns.map((w) => html`<li>${w}</li>`)}`) : '';
+      }
+      const marks = data.auto_marks || null;
+      const title = data.title || data.exam_id || fallbackTitle;
+      if (marks && marks.status === 'saved') {
+        setVideoStatus(`Đã thêm "${title}". ${marks.message || 'Đã tự đánh dấu mốc xong.'}`, 'good');
+        const adj = Array.isArray(marks.adjustments) ? marks.adjustments : [];
+        if (videoResult) {
+          videoResult.hidden = false;
+          videoResult.innerHTML = String(html`
+            ${adj.length ? html`
+              <p class="xs muted">Thời gian trong video khác chuẩn ETS, bộ máy tự căn chỉnh khi thi:</p>
+              <ul class="xs muted">${adj.map((a) => html`<li>${a.text || String(a)}</li>`)}</ul>` : html`
+              <p class="xs muted">Đề đã sẵn sàng trong thư viện bên dưới.</p>`}`);
+        }
+      } else {
+        setVideoStatus(`Đã thêm "${title}". ${marks && marks.message ? `${marks.message} ` : ''}Video cần đánh dấu mốc trước khi thi.`, 'warn');
+        if (videoResult && data.exam_id) {
+          const encExamId = encodeURIComponent(data.exam_id);
+          videoResult.hidden = false;
+          videoResult.innerHTML = String(html`
+            <div class="row-wrap">
+              <a class="btn btn--primary btn--sm" href="#/sw/marker/${encExamId}?suggest=1" data-sw-open-marker>${TA.icon('sliders')}Mở trang đánh mốc video</a>
+            </div>
+            <details class="sw-mark-help">
+              <summary>${TA.icon('spark')}Hoặc nhờ Claude đánh dấu mốc qua MCP</summary>
+              <pre class="prompt-box sw-cmd-box">${markVideoPrompt(data.exam_id)}</pre>
+              <div class="row-wrap sw-mark-help__actions">
+                <button type="button" class="btn btn--sm" data-sw-copy-mark-prompt="${data.exam_id}">${TA.icon('copy')}Chép lời nhắn</button>
+              </div>
+            </details>`);
+        }
+      }
+      loadExams({ silent: true });
+    }
+
     function startVideoUpload(file) {
       if (uploadBusy || !file) return;
       const check = validateVideoFile(file, maxUploadMb);
@@ -649,43 +714,7 @@
         if (!alive) return;
         setVideoBusy(false);
         if (videoProgress) { videoProgress.hidden = true; videoProgress.value = 0; }
-        const warns = Array.isArray(data.warnings) ? data.warnings : [];
-        if (videoWarnings) {
-          videoWarnings.hidden = !warns.length;
-          videoWarnings.innerHTML = warns.length ? String(html`${warns.map((w) => html`<li>${w}</li>`)}`) : '';
-        }
-        const marks = data.auto_marks || null;
-        const title = data.title || data.exam_id || file.name;
-        if (marks && marks.status === 'saved') {
-          setVideoStatus(`Đã thêm "${title}". ${marks.message || 'Đã tự đánh dấu mốc xong.'}`, 'good');
-          const adj = Array.isArray(marks.adjustments) ? marks.adjustments : [];
-          if (videoResult) {
-            videoResult.hidden = false;
-            videoResult.innerHTML = String(html`
-              ${adj.length ? html`
-                <p class="xs muted">Thời gian trong video khác chuẩn ETS, bộ máy tự căn chỉnh khi thi:</p>
-                <ul class="xs muted">${adj.map((a) => html`<li>${a.text || String(a)}</li>`)}</ul>` : html`
-                <p class="xs muted">Đề đã sẵn sàng trong thư viện bên dưới.</p>`}`);
-          }
-        } else {
-          setVideoStatus(`Đã thêm "${title}". ${marks && marks.message ? `${marks.message} ` : ''}Video cần đánh dấu mốc trước khi thi.`, 'warn');
-          if (videoResult && data.exam_id) {
-            const encExamId = encodeURIComponent(data.exam_id);
-            videoResult.hidden = false;
-            videoResult.innerHTML = String(html`
-              <div class="row-wrap">
-                <a class="btn btn--primary btn--sm" href="#/sw/marker/${encExamId}?suggest=1" data-sw-open-marker>${TA.icon('sliders')}Mở trang đánh mốc video</a>
-              </div>
-              <details class="sw-mark-help">
-                <summary>${TA.icon('spark')}Hoặc nhờ Claude đánh dấu mốc qua MCP</summary>
-                <pre class="prompt-box sw-cmd-box">${markVideoPrompt(data.exam_id)}</pre>
-                <div class="row-wrap sw-mark-help__actions">
-                  <button type="button" class="btn btn--sm" data-sw-copy-mark-prompt="${data.exam_id}">${TA.icon('copy')}Chép lời nhắn</button>
-                </div>
-              </details>`);
-          }
-        }
-        loadExams({ silent: true });
+        showImportResult(data, file.name);
       }, (err) => {
         if (!alive) return;
         setVideoBusy(false);
@@ -738,6 +767,197 @@
     ctx.on('click', '[data-sw-video-cancel]', () => {
       if (cancelUpload) cancelUpload();
     });
+
+    // ---- YouTube import (P6.1): người học tự dán link; bộ máy tải bằng yt-dlp, không đọc dữ liệu đăng nhập của trình duyệt ----
+    const ytForm = $('[data-sw-yt-form]');
+    const ytUrl = $('[data-sw-yt-url]');
+    const ytQuality = $('[data-sw-yt-quality]');
+    const ytSubmit = $('[data-sw-yt-submit]');
+    const ytCancel = $('[data-sw-yt-cancel]');
+    const ytCaps = $('[data-sw-yt-caps]');
+    const ytSetup = $('[data-sw-yt-setup]');
+    let ytJobId = null;
+    let ytTimer = null;
+    let ytSetupBusy = false;
+
+    function setYtBusy(on) {
+      uploadBusy = on;
+      if (videoInput) videoInput.disabled = on;
+      if (ytSubmit) ytSubmit.disabled = on;
+      if (ytUrl) ytUrl.readOnly = on;
+      if (ytCancel) ytCancel.hidden = !on;
+      if (!on) {
+        ytJobId = null;
+        ytJobStore.clear();
+        if (videoProgress) { videoProgress.hidden = true; videoProgress.value = 0; }
+      }
+    }
+
+    function showYtSetup(label) {
+      if (!ytSetup) return;
+      ytSetup.hidden = !label;
+      if (label) ytSetup.innerHTML = String(html`${TA.icon('download')}${label}`);
+    }
+
+    function showYtCaps(yt) {
+      if (!ytCaps) return;
+      const ok = !!(yt && yt.available);
+      ytCaps.hidden = ok;
+      ytCaps.textContent = ok ? '' : ((yt && yt.message) || 'Chưa dùng được nhập từ YouTube.');
+      ytCaps.className = 'xs sw-yt-form__caps sw-warn-text';
+      showYtSetup(ok ? '' : 'Cài trình tải YouTube');
+    }
+
+    function ytProgressText(job) {
+      const mb = job.total_mb ? ` (${job.downloaded_mb ?? 0} / ${job.total_mb} MB)` : '';
+      switch (job.state) {
+        case 'queued': return 'Đang chờ tải…';
+        case 'downloading': return job.progress == null ? 'Đang bắt đầu tải video từ YouTube…' : `Đang tải video từ YouTube: ${Math.floor(job.progress * 100)}%${mb}`;
+        case 'merging': return 'Đang ghép hình và tiếng…';
+        case 'checking': return 'Đang kiểm tra video…';
+        case 'marking': return 'Đang tự đánh dấu mốc từ tiếng bíp…';
+        default: return job.message || '';
+      }
+    }
+
+    function ytFinish(job) {
+      setYtBusy(false);
+      if (job.state === 'done') {
+        if (ytUrl) ytUrl.value = '';
+        showImportResult(job, 'video YouTube');
+      } else if (job.state === 'cancelled') {
+        setVideoStatus('Đã huỷ tải từ YouTube.');
+      } else {
+        setVideoStatus(job.message || 'Tải từ YouTube không thành công.', 'error');
+        if (job.error_kind === 'update') showYtSetup('Cập nhật trình tải YouTube');
+      }
+    }
+
+    // Thăm dò tác vụ; lỗi mạng thoáng qua (bộ máy đang khởi động lại) không dừng hẳn: thử tiếp tối đa ~60 giây.
+    function pollYt(jobId, misses = 0) {
+      ytTimer = setTimeout(async () => {
+        if (!alive || ytJobId !== jobId) return;
+        let job;
+        try {
+          job = await TA.sw.api.get(`/videos/jobs/${encodeURIComponent(jobId)}`);
+        } catch (err) {
+          if (!alive || ytJobId !== jobId) return;
+          if (err && err.status === 404) {
+            setYtBusy(false);
+            setVideoStatus('Bộ máy Nói & Viết vừa khởi động lại nên lượt tải bị dừng. Bấm Tải đề để tải lại.', 'warn');
+            return;
+          }
+          if (misses >= 40) {
+            setYtBusy(false);
+            setVideoStatus((err && (err.userMessage || err.message)) || 'Mất kết nối với bộ máy Nói & Viết.', 'error');
+            return;
+          }
+          setVideoStatus('Đang chờ bộ máy Nói & Viết trả lời…', 'warn');
+          pollYt(jobId, misses + 1);
+          return;
+        }
+        if (!alive || ytJobId !== jobId) return;
+        if (!job || ['done', 'error', 'cancelled'].includes(job.state)) {
+          ytFinish(job || { state: 'error' });
+          return;
+        }
+        if (videoProgress) {
+          videoProgress.hidden = false;
+          if (job.state === 'downloading' && job.progress != null) videoProgress.value = job.progress;
+          else videoProgress.removeAttribute('value');
+        }
+        setVideoStatus(ytProgressText(job));
+        pollYt(jobId, 0);
+      }, misses ? 1500 : 800);
+    }
+    ctx.cleanup(() => clearTimeout(ytTimer));
+
+    function watchYtJob(jobId) {
+      setYtBusy(true);
+      ytJobId = jobId;
+      ytJobStore.save(jobId);
+      if (videoProgress) { videoProgress.hidden = false; videoProgress.removeAttribute('value'); }
+      pollYt(jobId, 0);
+    }
+
+    async function startYoutubeImport() {
+      if (uploadBusy || !ytUrl) return;
+      const url = ytUrl.value.trim();
+      if (!url) {
+        setVideoStatus('Dán link YouTube của một video đề vào ô trên.', 'error');
+        ytUrl.focus();
+        return;
+      }
+      if (videoWarnings) { videoWarnings.hidden = true; videoWarnings.innerHTML = ''; }
+      if (videoResult) { videoResult.hidden = true; videoResult.innerHTML = ''; }
+      showYtSetup('');
+      setYtBusy(true); // khoá ngay: bấm đúp không gửi hai lượt
+      setVideoStatus('Đang gửi link cho bộ máy…');
+      try {
+        const res = await TA.sw.api.post('/videos/import-youtube', { url, quality: (ytQuality && ytQuality.value) || 'fast' });
+        if (!alive) return;
+        watchYtJob(res.job_id);
+      } catch (err) {
+        if (!alive) return;
+        setYtBusy(false);
+        setVideoStatus((err && (err.userMessage || err.message)) || 'Không gửi được link.', 'error');
+        if (err && err.status === 503) refreshCaps();
+      }
+    }
+
+    if (ytForm) {
+      const onSubmit = (e) => { e.preventDefault(); startYoutubeImport(); };
+      ytForm.addEventListener('submit', onSubmit);
+      ctx.cleanup(() => ytForm.removeEventListener('submit', onSubmit));
+    }
+
+    ctx.on('click', '[data-sw-yt-cancel]', async () => {
+      const id = ytJobId;
+      if (!id) return;
+      if (ytCancel) ytCancel.disabled = true;
+      setVideoStatus('Đang huỷ…');
+      try { await TA.sw.api.del(`/videos/jobs/${encodeURIComponent(id)}`); } catch { /* lượt thăm dò sau báo kết quả */ }
+      if (ytCancel) ytCancel.disabled = false;
+    });
+
+    // Cài/cập nhật yt-dlp: máy chủ Nhịp dừng bộ máy, chạy uv rồi khởi động lại (tools/lib/youtube-setup.mjs).
+    ctx.on('click', '[data-sw-yt-setup]', async () => {
+      if (ytSetupBusy || uploadBusy) return;
+      ytSetupBusy = true;
+      if (ytSetup) ytSetup.disabled = true;
+      if (ytSubmit) ytSubmit.disabled = true;
+      setVideoStatus('Đang cài/cập nhật trình tải YouTube (cần mạng, có thể mất vài phút)…');
+      let body = null;
+      try {
+        const res = await fetch('/api/sw-youtube-setup', { method: 'POST', headers: { 'X-Nhip': '1' }, credentials: 'same-origin', cache: 'no-store' });
+        body = await res.json().catch(() => null);
+        if (!res.ok) body = { ok: false, message: (body && body.error) || `Lỗi ${res.status}` };
+      } catch {
+        body = { ok: false, message: 'Mất kết nối với máy chủ Nhịp. Mở lại Nhịp rồi thử lại.' };
+      }
+      ytSetupBusy = false;
+      if (!alive) return;
+      if (ytSetup) ytSetup.disabled = false;
+      if (ytSubmit) ytSubmit.disabled = uploadBusy;
+      setVideoStatus(body.message || '', body.ok ? 'good' : 'error');
+      if (body.ok) showYtSetup('');
+      refreshCaps({ waitReady: true });
+    });
+
+    async function refreshCaps({ waitReady = false } = {}) {
+      for (let i = 0; i < (waitReady ? 30 : 1); i++) {
+        try {
+          const caps = await TA.sw.api.get('/videos/capabilities');
+          if (!alive || !caps) return;
+          if (caps.max_upload_mb != null) maxUploadMb = Number(caps.max_upload_mb);
+          showYtCaps(caps.youtube);
+          return;
+        } catch {
+          if (!alive) return;
+          await new Promise((r) => setTimeout(r, 2000)); // bộ máy đang khởi động lại
+        }
+      }
+    }
 
     // ---- Writing import ----
     const writingCard = $('[data-sw-writing-import]');
@@ -1070,10 +1290,10 @@
     });
 
     // ---- Initial fetch ----
-    TA.sw.api.get('/videos/capabilities').then((caps) => {
-      if (!alive || !caps) return;
-      if (caps.max_upload_mb != null) maxUploadMb = Number(caps.max_upload_mb);
-    }).catch(() => {});
+    refreshCaps();
+    // Quay lại trang khi một lượt tải YouTube còn chạy: theo dõi tiếp thay vì mất dấu.
+    const pendingYt = ytJobStore.load();
+    if (pendingYt) watchYtJob(pendingYt);
 
     loadExams();
   }
