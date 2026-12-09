@@ -6,12 +6,12 @@ Tài liệu này gom sẵn các mẫu prompt để bắt đầu ngay từng ch�
 
 ## 0. Phiên tiếp theo sau P6 (soạn ngày 2026-12-09): audit UX máy tính, audit mã theo `ponytail`, phát hành `v2.2.0`
 
-Tình trạng: P6.2 + P6.4 bước 1 (PR #25), P6.3 (PR #26), P6.1 nhập YouTube (PR #27) đã merge; PR #28 (kiểm thử Speaking đa góc nhìn, lỗi 20–23) mở ngày 2026-12-09. P6.4 bước 2 chờ bộ mẫu chấm tay. Chi tiết: `docs/ke-hoach-p6-speaking.md`, `CHANGELOG.md` mục [Chưa phát hành].
+Tình trạng: P6.2 + P6.4 bước 1 (PR #25), P6.3 (PR #26), P6.1 nhập YouTube (PR #27) đã merge; PR #28 (kiểm thử Speaking đa góc nhìn, lỗi 20–23) và PR #29 (AGENTS.md gọn lại) mở ngày 2026-12-09. P6.4 bước 2 chờ bộ mẫu chấm tay. Chi tiết: `docs/ke-hoach-p6-speaking.md`, `CHANGELOG.md` mục [Chưa phát hành].
 
 ```text
 Đọc AGENTS.md, docs/agent/sua-ma.md, docs/agent/noi-viet.md, docs/ke-hoach-p6-speaking.md, CHANGELOG.md (mục Chưa phát hành) và .agents/agents/ui.md.
 
-0. PR lehuymanh/TOEIC_GRADER#28: còn mở thì xem CI; xanh thì merge (squash), đỏ thì sửa. Mỗi chặng dưới đây là một PR, CI xanh (kiem-tra; kiểm thử cài đặt Windows, macOS khi chạm trình cài) mới sang chặng sau. Mỗi lỗi sửa có test trượt trên mã cũ, đạt trên mã mới, rồi chạy thật trên máy chủ thử `node tools/server.mjs --data .tmp/du-lieu --port <cổng>` bằng Playwright; không đụng du-lieu/.
+0. PR lehuymanh/TOEIC_GRADER#28 (kiểm thử đa góc nhìn) và #29 (AGENTS.md gọn): còn mở thì xem CI; xanh thì merge (squash), đỏ thì sửa. Mỗi chặng dưới đây là một PR, CI xanh (kiem-tra; kiểm thử cài đặt Windows, macOS khi chạm trình cài) mới sang chặng sau. Mỗi lỗi sửa có test trượt trên mã cũ, đạt trên mã mới, rồi chạy thật trên máy chủ thử `node tools/server.mjs --data .tmp/du-lieu --port <cổng>` bằng Playwright; không đụng du-lieu/.
 
 1. Audit UX, CHỈ màn máy tính (không kiểm màn điện thoại): 1280×800, 1366×768, 1536×864, 1920×1080, sáng và tối. Theo https://github.com/emilkowalski/skills: emil-design-eng, review-animations, interrupt-ui, remove-animations, break-ui (dữ liệu xấu nhất: tên đề dài, danh sách rỗng/1/rất nhiều, số lớn), fix-layout-shift (sau tương tác: nhãn nút đổi rộng, đồng hồ không tabular-nums, toast chèn giữa phiên, scrollbar khi mở hộp thoại). Ưu tiên Nói & Viết (#/sw: thư viện + thêm đề video/YouTube/Writing, phòng luyện Speaking và Writing, xem lại, đánh mốc video, sửa đề Writing), rồi các trang khác.
    - Cách chạy: swarm agent con, Haiku xen kẽ Sonnet. Haiku: quét máy móc theo nhóm trang (chụp ảnh, lỗi console/HTTP, tràn ngang, đo layout shift bằng PerformanceObserver, liệt kê transition/animation trong css/). Sonnet: phán đoán (đối chiếu chuẩn Emil, xếp mức Hỏng/Xấu/Mong manh, đề xuất sửa). Phiên chính tổng hợp, tự kiểm lại từng phát hiện trước khi sửa.
