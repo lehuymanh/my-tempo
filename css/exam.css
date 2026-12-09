@@ -60,16 +60,18 @@ body:has(.exam.is-running) .app-header { display: none; }
   color: var(--exam-bar-ink);
   font-weight: 600;
 }
-.exam-btn:hover { background: var(--exam-bar); }
 .exam-btn--finish { background: var(--exam-bar-ink); color: var(--exam-bar); }
 /* Hover: nền vẫn sáng (pha --exam-select vào --exam-bar-ink). --exam-select-soft ở chế độ tối là nền gần như trong suốt, chữ
    --exam-bar (xanh đậm) chìm vào thanh xanh đậm: 1,3:1 */
-.exam-btn--finish:hover { background: color-mix(in srgb, var(--exam-bar-ink) 90%, var(--exam-select)); }
+@media (hover: hover) and (pointer: fine) {
+  .exam-btn:hover { background: var(--exam-bar); }
+  .exam-btn--finish:hover { background: color-mix(in srgb, var(--exam-bar-ink) 90%, var(--exam-select)); }
+}
 .exam-btn--quiet { background: transparent; }
 
 .exam-clock { display: inline-flex; align-items: center; gap: var(--sp-2); font-variant-numeric: tabular-nums; }
-.exam-clock b { font-size: var(--fs-lg); padding: 0 6px; border-radius: var(--r-xs); }
-.exam-clock.is-warn b { background: var(--exam-warn); color: var(--exam-bar-ink); }
+.exam-clock b { display: inline-block; min-width: 5ch; text-align: center; font-size: var(--fs-lg); padding: 0 6px; border-radius: var(--r-xs); }
+.exam-clock.is-warn b { background: var(--exam-warn); color: var(--exam-warn-ink); }
 .exam-clock__label { font-size: var(--fs-sm); }
 /* Vùng bấm ≥ 24 × 24 px (WCAG 2.5.8): chữ cỡ nhỏ chỉ cao khoảng 21 px */
 .exam-clock__toggle {
@@ -136,7 +138,10 @@ body:has(.exam.is-running) .app-header { display: none; }
 .exam-q__prompt { font-size: var(--exam-fs); }
 .exam .options { gap: var(--sp-2); margin-top: var(--sp-3); }
 .exam .option { padding: 12px 14px; border-color: var(--exam-line); background: var(--exam-bg); color: var(--exam-ink); font-size: var(--exam-fs); }
-.exam .option:hover:not(:disabled) { transform: none; border-color: var(--exam-ink-2); }
+@media (hover: hover) and (pointer: fine) {
+  .exam .option:hover:not(:disabled) { transform: none; border-color: var(--exam-ink-2); }
+}
+.exam .option:active { transform: none; }
 .exam .option__key { width: 30px; height: 30px; border: 2px solid var(--exam-ink-2); border-radius: 50%; background: transparent; color: var(--exam-ink); }
 .exam .option[aria-checked="true"] { border-color: var(--exam-select); background: var(--exam-select-soft); }
 .exam .option[aria-checked="true"] .option__key { border-color: var(--exam-select); background: var(--exam-select); color: var(--exam-select-ink); }

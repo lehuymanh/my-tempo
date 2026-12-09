@@ -260,7 +260,6 @@
         </div>`;
     },
     mount(root, ctx) {
-      if (ctx.animate && TA.motion) TA.motion.stagger(root, '.card');
       const state = ctx.state;
       const today = U.todayISO();
       const mocks = TA.exercises.mocks(state);

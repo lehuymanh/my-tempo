@@ -266,7 +266,7 @@ test('router.js: confirmLeave chuẩn hoá chuỗi & object, cấp ctx.animate, 
   assert.equal(animSeen[4], true, 'Đổi sang trang khác thì ctx.animate = true');
 });
 
-test('dashboard.js & progress.js: chỉ chạy stagger & countUp khi ctx.animate === true', () => {
+test('dashboard.js & progress.js: không chạy stagger hay countUp khi tải trang thường lệ (điểm và khối hiện tức thì, không rung số)', () => {
   const { TA } = loadCtx([...CORE_BASE, ...DOMAIN, 'js/features/shared/views.js', 'js/features/dashboard.js', 'js/features/progress.js']);
   const s = TA.store.defaults();
   TA.vocab.add(s, { word: 'schedule', meaning: 'lịch trình', date: TA.util.todayISO() });
@@ -291,14 +291,14 @@ test('dashboard.js & progress.js: chỉ chạy stagger & countUp khi ctx.animate
   assert.deepEqual(calls, { stagger: [], countUp: [] }, 'animate=false không chạy stagger/countUp');
 
   dash.mount(fakeRoot, { ...noopCtx, animate: true });
-  assert.deepEqual(clone(calls), { stagger: ['[data-widget]'], countUp: [690] });
+  assert.deepEqual(clone(calls), { stagger: [], countUp: [] }, 'animate=true cũng không chạy stagger/countUp khi tải Trang chủ');
 
   const prog = TA.registry.pages().find((p) => p.id === 'progress');
   TA.viz = { line: () => () => {}, heatmap: () => () => {}, bindTips() {} };
   prog.mount(fakeRoot, { ...noopCtx, animate: false });
-  assert.deepEqual(calls.stagger, ['[data-widget]']);
+  assert.deepEqual(calls.stagger, [], 'animate=false không chạy stagger ở Tiến độ');
   prog.mount(fakeRoot, { ...noopCtx, animate: true });
-  assert.deepEqual(calls.stagger, ['[data-widget]', '.card']);
+  assert.deepEqual(calls.stagger, [], 'animate=true cũng không chạy stagger lặp ở Tiến độ');
 });
 
 test('app.js, store.js & remote.js: vá nav tại chỗ, xung nhịp badge, pill #save-state & đồng bộ theme đa tab', async () => {

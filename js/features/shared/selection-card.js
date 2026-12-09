@@ -71,7 +71,9 @@
     if (TA.mw && TA.mw.locked && TA.mw.locked()) return true;
     try {
       const cur = TA.router && TA.router.current;
-      if (!cur || !cur.page || cur.page.id !== 'exam') return false;
+      if (!cur || !cur.page) return false;
+      if (cur.page.id === 'sw-speaking-practice' || cur.page.id === 'sw-writing-practice') return true;
+      if (cur.page.id !== 'exam') return false;
       const st = TA.store && TA.store.get ? TA.store.get() : null;
       const ex = st && TA.exercises && TA.exercises.get(st, cur.params && cur.params.id);
       const run = ex && ex.examRun;

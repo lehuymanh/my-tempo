@@ -119,7 +119,7 @@
                 <label class="sr-only" for="mk-exam-title">Tên đề video</label>
                 <input id="mk-exam-title" type="text" class="input input--sm" maxlength="120" autocomplete="off" placeholder="Tên đề…" data-mk-title>
               </div>
-              <label class="sw-mk-custom-check">
+              <label class="check sw-mk-custom-check">
                 <input type="checkbox" data-mk-custom>
                 <span class="small">Tuỳ chỉnh thời gian chuẩn bị/trả lời</span>
               </label>
@@ -154,7 +154,7 @@
               </div>
 
               <div class="sw-mk-transport">
-                <span class="sw-mk-clock tabular-nums" data-mk-clock>0:00.0</span>
+                <span class="sw-mk-clock num" data-mk-clock>0:00.0</span>
                 <div class="row-wrap sw-mk-seek-row">
                   ${SEEK_STEPS.slice(0, 4).map((d) => html`
                     <button type="button" class="btn btn--ghost btn--sm" data-mk-seek="${d}">${fmtStep(d)}</button>`)}
@@ -617,8 +617,8 @@
         }
 
         detailBox.innerHTML = String(html`
-          <span class="sw-mk-tl-tick is-start tabular-nums">${M.fmtTime(t0)}</span>
-          <span class="sw-mk-tl-tick is-end tabular-nums">${M.fmtTime(t1)}</span>
+          <span class="sw-mk-tl-tick is-start num">${M.fmtTime(t0)}</span>
+          <span class="sw-mk-tl-tick is-end num">${M.fmtTime(t1)}</span>
           ${segNodes}
           <div class="sw-mk-tl-head" data-mk-head-d style="left:${pct(cur, t0, span)}"></div>`);
       }
@@ -739,9 +739,9 @@
                     <div class="sw-mk-seg-item__top">
                       <div class="row-wrap sw-mk-seg-item__times">
                         <span class="xs muted">#${idx + 1}</span>
-                        <button type="button" class="link-btn tabular-nums" data-mk-seek-to="${s}" title="Tua tới ${M.fmtTime(s)}">${M.fmtTime(s)}</button>
+                        <button type="button" class="link-btn num" data-mk-seek-to="${s}" title="Tua tới ${M.fmtTime(s)}">${M.fmtTime(s)}</button>
                         <span class="xs muted">→</span>
-                        <button type="button" class="link-btn tabular-nums" data-mk-seek-to="${e}" title="Tua tới ${M.fmtTime(e)}">${M.fmtTime(e)}</button>
+                        <button type="button" class="link-btn num" data-mk-seek-to="${e}" title="Tua tới ${M.fmtTime(e)}">${M.fmtTime(e)}</button>
                       </div>
                       <div class="row-wrap">
                         <button type="button" class="btn btn--ghost btn--sm" data-mk-play-seg="${kind}:${idx}">${TA.icon('play')}Nghe thử đoạn</button>
@@ -787,7 +787,7 @@
             <div class="row-wrap sw-mk-cd-row__top">
               <span class="small"><strong>${meta.label} (${meta.flag})</strong></span>
               ${at != null ? html`
-                <button type="button" class="link-btn tabular-nums" data-mk-seek-to="${at}" title="Tua tới ${M.fmtTime(at)}">${M.fmtTime(at)}</button>
+                <button type="button" class="link-btn num" data-mk-seek-to="${at}" title="Tua tới ${M.fmtTime(at)}">${M.fmtTime(at)}</button>
                 <button type="button" class="btn btn--ghost btn--sm" data-mk-cd-nudge="${kind}:-0.5">−0,5s</button>
                 <button type="button" class="btn btn--ghost btn--sm" data-mk-cd-nudge="${kind}:0.5">+0,5s</button>
                 <button type="button" class="btn btn--ghost btn--danger btn--sm" data-mk-cd-clear="${kind}">${TA.icon('x')}Xoá</button>` : ''}
@@ -987,7 +987,7 @@
       function syncPlayButton() {
         if (!playPauseBtn || !video) return;
         const paused = video.paused;
-        playPauseBtn.innerHTML = String(html`${TA.icon(paused ? 'play' : 'x')} ${paused ? 'Phát' : 'Dừng'}`);
+        playPauseBtn.innerHTML = String(html`${TA.icon(paused ? 'play' : 'x')}${paused ? 'Phát' : 'Dừng'}`);
       }
 
       function playRange(start, end, signal) {

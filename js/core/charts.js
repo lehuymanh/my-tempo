@@ -93,7 +93,19 @@
       lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length - 1]);
 
       const endLabels = series.length <= 4;
-      const pad = { l: 40, r: endLabels ? 74 : 14, t: 14, b: 28 };
+      let padR = 14;
+      if (endLabels) {
+        let maxLen = 0;
+        for (const ser of series) {
+          const lastI = ser.values.map((v, i) => (v == null ? -1 : i)).filter((i) => i >= 0).pop();
+          if (lastI != null && lastI >= 0) {
+            const txt = `${ser.name} ${fmtY(ser.values[lastI])}`;
+            if (txt.length > maxLen) maxLen = txt.length;
+          }
+        }
+        padR = Math.min(Math.max(74, Math.ceil(maxLen * 7.2) + 16), Math.max(74, Math.floor(W * 0.48)));
+      }
+      const pad = { l: 40, r: padR, t: 14, b: 28 };
       const iw = W - pad.l - pad.r, ih = height - pad.t - pad.b;
       const x = (i) => pad.l + (n === 1 ? iw / 2 : (i / (n - 1)) * iw);
       const y = (v) => pad.t + ih - ((v - lo) / (hi - lo)) * ih;

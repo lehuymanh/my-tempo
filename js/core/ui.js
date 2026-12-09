@@ -28,9 +28,12 @@
     const iconName = type === 'error' ? 'alert' : type === 'info' ? 'info' : 'check';
     const el = toElement(html`<div class="toast toast--${type}">${TA.icon(iconName)}<span>${message}</span>${opts.action ? html`<button type="button">${opts.action.label}</button>` : ''}</div>`);
     host().appendChild(el);
+    let removed = false;
     const remove = () => {
+      if (removed) return;
+      removed = true;
       el.classList.add('is-leaving');
-      setTimeout(() => el.remove(), 220);
+      setTimeout(() => el.remove(), 160);
     };
     if (opts.action) {
       el.querySelector('button').addEventListener('click', () => { opts.action.run(); remove(); });
@@ -84,18 +87,20 @@
     document.body.style.overflow = 'hidden';
 
     let closed = false;
+    let focusTimer = 0;
     const api = {
       el,
       close(immediate = false) {
         if (closed) return;
         closed = true;
+        if (focusTimer) { clearTimeout(focusTimer); focusTimer = 0; }
         document.removeEventListener('keydown', onKey);
         const done = () => { overlay.remove(); el.remove(); };
         if (immediate) done();
         else {
           el.classList.add('is-closing');
           overlay.classList.add('is-closing');
-          setTimeout(done, 200);
+          setTimeout(done, 160);
         }
         document.body.style.overflow = '';
         activePanel = null;
@@ -117,7 +122,7 @@
     activePanel = api;
     onMount && onMount(el, api);
     const first = el.querySelector('[data-autofocus], input:not([type=hidden]), textarea, select');
-    if (first) setTimeout(() => first.focus(), 60);
+    focusTimer = first ? setTimeout(() => { focusTimer = 0; if (!closed) first.focus(); }, 60) : 0;
     return api;
   }
 

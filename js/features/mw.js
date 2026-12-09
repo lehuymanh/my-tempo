@@ -137,11 +137,13 @@
     return { fab: m.fab !== false, selection: m.selection !== false, site: SITE_KEYS.includes(m.site) ? m.site : 'mw' };
   }
 
-  /** Đang ở phòng thi của một bài đang thi dở ở chế độ Thi thật (đề thi giữ nghiêm: không tra từ điển). */
+  /** Đang ở phòng thi ở chế độ Thi thật hoặc phòng luyện Speaking/Writing (giữ yên tĩnh, không tra từ điển). */
   function locked() {
     try {
       const cur = TA.router && TA.router.current;
-      if (!cur || !cur.page || cur.page.id !== 'exam') return false;
+      if (!cur || !cur.page) return false;
+      if (cur.page.id === 'sw-speaking-practice' || cur.page.id === 'sw-writing-practice') return true;
+      if (cur.page.id !== 'exam') return false;
       const st = TA.store.get();
       const ex = st && TA.exercises && TA.exercises.get(st, cur.params && cur.params.id);
       const run = ex && ex.examRun;
