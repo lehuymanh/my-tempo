@@ -172,3 +172,19 @@ test('lỗi 503 của bộ máy kèm lời báo (FastAPI: "detail") hiện đún
   assert.match(t(503, { engine: { state: 'starting' } }).message, /đang khởi động/);
   assert.match(t(503, null).message, /chưa sẵn sàng/);
 });
+
+test('CSS: mọi var(--…) không có giá trị dự phòng đều được định nghĩa (bắt token gõ sai như --space-2 thay cho --sp-2)', () => {
+  const cssDir = path.join(ROOT, 'css');
+  const css = fs.readdirSync(cssDir).filter((f) => f.endsWith('.css')).map((f) => [f, fs.readFileSync(path.join(cssDir, f), 'utf8')]);
+  const defined = new Set();
+  for (const [, s] of css) for (const m of s.matchAll(/(--[\w-]+)\s*:/g)) defined.add(m[1]);
+  const jsDir = path.join(ROOT, 'js');
+  for (const f of fs.readdirSync(jsDir, { recursive: true }).filter((n) => String(n).endsWith('.js'))) {
+    const s = fs.readFileSync(path.join(jsDir, String(f)), 'utf8'); // biến đặt từ JS (style.setProperty, style="--x: …")
+    for (const m of s.matchAll(/['"`](--[\w-]+)['"`]/g)) defined.add(m[1]);
+    for (const m of s.matchAll(/(--[\w-]+)\s*:/g)) defined.add(m[1]);
+  }
+  const missing = [];
+  for (const [f, s] of css) for (const m of s.matchAll(/var\((--[\w-]+)\s*\)/g)) if (!defined.has(m[1])) missing.push(`${f}: ${m[1]}`);
+  assert.deepEqual([...new Set(missing)], []);
+});
