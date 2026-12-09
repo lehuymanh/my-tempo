@@ -16,10 +16,14 @@
 
   function pulse(el, cls = 'is-pop', ms = 260) {
     if (!el || !el.classList || reduced()) return;
+    if (el._pulseT) clearTimeout(el._pulseT);
     el.classList.remove(cls);
     void el.offsetWidth;
     el.classList.add(cls);
-    setTimeout(() => { if (el.isConnected) el.classList.remove(cls); }, ms);
+    el._pulseT = setTimeout(() => {
+      el._pulseT = 0;
+      if (el.isConnected) el.classList.remove(cls);
+    }, ms);
   }
 
   function stagger(root, selector, { step = 28, cap = 6 } = {}) {

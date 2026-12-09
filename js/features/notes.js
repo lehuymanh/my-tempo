@@ -218,11 +218,12 @@
       const searchEl = root.querySelector('#notes-search');
       if (searchEl) {
         const applySearch = U.debounce(() => { setDirty(false); ctx.setQuery({ q: searchEl.value.trim(), id: '', new: '' }); }, 220);
+        ctx.cleanup(() => applySearch.cancel());
         searchEl.addEventListener('input', applySearch);
       }
 
-      ctx.on('click', '[data-filter]', (e, b) => { setDirty(false); ctx.setQuery({ kind: b.dataset.filter, id: '', new: '' }); });
-      ctx.on('click', '[data-new]', (e, b) => { setDirty(false); ctx.setQuery({ new: b.dataset.new, id: '' }); });
+      ctx.on('click', '[data-filter]', (e, b) => { ctx.setQuery({ kind: b.dataset.filter, id: '', new: '' }); });
+      ctx.on('click', '[data-new]', (e, b) => { ctx.setQuery({ new: b.dataset.new, id: '' }); });
       ctx.on('click', '[data-set-kind]', (e, b) => {
         const nextKind = b.dataset.setKind;
         if (!curId) { setDirty(false); ctx.setQuery({ new: nextKind }); return; }

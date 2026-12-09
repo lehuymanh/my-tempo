@@ -230,7 +230,6 @@
       let alive = true;
       let session = null;
       const selfChecksMap = {};
-      let animatedScore = false;
       let gradeHost = null;   // khối chấm điểm: mount một lần, giữ qua các lần vẽ lại
       let gradeHandle = null;
 
@@ -290,13 +289,7 @@
           </div>`);
 
         const scoreSlot = box.querySelector('[data-sw-wr-score-slot]');
-        if (session.summary && !animatedScore && ctx.animate && TA.motion && typeof TA.motion.countUp === 'function') {
-          animatedScore = true;
-          const loEl = scoreSlot && scoreSlot.querySelector('[data-sw-count-lo]');
-          const hiEl = scoreSlot && scoreSlot.querySelector('[data-sw-count-hi]');
-          if (loEl) TA.motion.countUp(loEl, Number(loEl.dataset.swCountLo));
-          if (hiEl) TA.motion.countUp(hiEl, Number(hiEl.dataset.swCountHi));
-        } else if (!session.summary && done && scoreSlot && TA.swGrade) {
+        if (!session.summary && done && scoreSlot && TA.swGrade) {
           // Vẽ lại chỉ chuyển khối chấm sang ô mới: dựng lại sẽ xoá lượt chấm tự động đang chạy và lỗi của nó.
           const graded = Object.keys(session.grades || {}).length;
           if (!gradeHost) {

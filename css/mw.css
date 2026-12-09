@@ -36,10 +36,9 @@
   cursor: grab;
   touch-action: none;   /* kéo bằng ngón tay thì không cuộn trang */
   transform: translate3d(var(--mw-x, 0px), var(--mw-y, 0px), 0);
-  transition: transform var(--dur-3) var(--ease-spring), background var(--dur-1), box-shadow var(--dur-1), color var(--dur-1);
+  transition: transform var(--dur-2) var(--ease-out), background var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
 .mw-fab svg { width: 22px; height: 22px; }
-.mw-fab:hover { background: var(--accent-soft); }
 .mw-fab[aria-expanded="true"] { border-color: transparent; background: var(--accent); color: var(--accent-ink); }
 .mw-fab.is-dragging { cursor: grabbing; box-shadow: var(--shadow-3); transition: none; }
 
@@ -54,10 +53,9 @@
   color: var(--accent-ink);
   box-shadow: var(--shadow-3);
   cursor: pointer;
-  animation: mw-pop-in var(--dur-2) var(--ease-spring);
+  animation: mw-pop-in var(--dur-2) var(--ease-out);
 }
 .mw-sel svg { width: 18px; height: 18px; }
-.mw-sel:hover { filter: brightness(0.92); }
 @keyframes mw-pop-in { from { opacity: 0; transform: scale(0.7); } }
 
 /* Màn cảm ứng: nút ≥ 44 px (cả máy tính có màn cảm ứng) */
@@ -82,7 +80,8 @@
   border-radius: var(--r-lg);
   background: var(--surface);
   box-shadow: var(--shadow-3), 0 0 0 1px var(--line);
-  animation: dialog-in var(--dur-2) var(--ease-out);
+  transform-origin: var(--mw-origin, bottom right);
+  animation: dialog-in 160ms var(--ease-out);
 }
 .mw-pop__head { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
 .mw-pop__head .btn { margin-left: auto; }
@@ -112,8 +111,14 @@
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
   text-align: left;
+  transition: transform var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
-.mw-chip:hover { background: var(--accent-soft); color: var(--accent-text); }
+.mw-chip:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) {
+  .mw-fab:hover { background: var(--accent-soft); }
+  .mw-sel:hover { filter: brightness(0.92); }
+  .mw-chip:hover { background: var(--accent-soft); color: var(--accent-text); }
+}
 @media (pointer: coarse) { .mw-chip { min-height: 36px; } }
 
 /* ---------- Nút "Merriam-Webster" ở thẻ từ điển và chi tiết từ ---------- */

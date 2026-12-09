@@ -296,7 +296,7 @@
       let pollTimer = null;
       let wordStopTimer = null;
       let videoStopAt = null;
-      let animatedScore = false;
+      const actionToasts = [];
       let gradeHost = null;   // khối chấm điểm: mount một lần, giữ qua các lần vẽ lại
       let gradeHandle = null;
       let snapshot = null;
@@ -319,6 +319,10 @@
         alive = false;
         if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
         if (wordStopTimer) { clearTimeout(wordStopTimer); wordStopTimer = null; }
+        while (actionToasts.length) {
+          const dismiss = actionToasts.pop();
+          try { if (typeof dismiss === 'function') dismiss(); } catch { /* ignore */ }
+        }
         if (audioEl) { try { audioEl.pause(); audioEl.removeAttribute('src'); } catch { /* ignore */ } }
         if (videoEl) { try { videoEl.pause(); videoEl.removeAttribute('src'); } catch { /* ignore */ } }
       });
@@ -650,13 +654,7 @@
           </div>`);
 
         const scoreSlot = box.querySelector('[data-sw-rev-score-slot]');
-        if (gradeSummary && !animatedScore && ctx.animate && TA.motion && typeof TA.motion.countUp === 'function') {
-          animatedScore = true;
-          const loEl = scoreSlot && scoreSlot.querySelector('[data-sw-count-lo]');
-          const hiEl = scoreSlot && scoreSlot.querySelector('[data-sw-count-hi]');
-          if (loEl) TA.motion.countUp(loEl, Number(loEl.dataset.swCountLo));
-          if (hiEl) TA.motion.countUp(hiEl, Number(hiEl.dataset.swCountHi));
-        } else if (!gradeSummary && scoreSlot && TA.swGrade) {
+        if (!gradeSummary && scoreSlot && TA.swGrade) {
           // Vẽ lại (poll phân tích, tự rà, Kiểm tra lại điểm) chỉ chuyển khối chấm sang ô mới, không dựng lại:
           // dựng lại sẽ xoá lượt chấm tự động đang chạy và thông báo lỗi của nó.
           const graded = Object.keys(gradesMap).length;
@@ -826,7 +824,7 @@
               p_error: f.p_error ?? null,
             });
             markedCorrect.add(key);
-            TA.ui.toast(`Đã ghi: âm /${f.ipa}/ trong "${f.word}" là đúng.`, {
+            const dismiss = TA.ui.toast(`Đã ghi: âm /${f.ipa}/ trong "${f.word}" là đúng.`, {
               action: {
                 label: 'Hoàn tác',
                 run: async () => {
@@ -840,6 +838,7 @@
                 },
               },
             });
+            if (typeof dismiss === 'function') actionToasts.push(dismiss);
           }
           if (alive) renderItemsList();
         } catch (err) {

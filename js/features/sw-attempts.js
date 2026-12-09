@@ -137,9 +137,9 @@
     return html`
       <div class="stack sw-attempts-wrap" data-sw-attempts>
         <div class="stat-row sw-attempts-kpis" data-sw-attempts-kpis>
-          <div class="stat"><span class="stat__label">Tổng lượt làm</span><span class="stat__value" data-sw-kpi-total>0</span></div>
-          <div class="stat"><span class="stat__label">Đã chấm rubric</span><span class="stat__value" data-sw-kpi-graded>0</span></div>
-          <div class="stat"><span class="stat__label">Chờ chấm / Phân tích</span><span class="stat__value" data-sw-kpi-pending>0</span></div>
+          <div class="stat"><span class="stat__label">Tổng lượt làm</span><span class="stat__value num" data-sw-kpi-total>0</span></div>
+          <div class="stat"><span class="stat__label">Đã chấm rubric</span><span class="stat__value num" data-sw-kpi-graded>0</span></div>
+          <div class="stat"><span class="stat__label">Chờ chấm / Phân tích</span><span class="stat__value num" data-sw-kpi-pending>0</span></div>
         </div>
 
         <div class="sw-toolbar sw-attempts-toolbar">

@@ -269,8 +269,8 @@
     if (t.remaining == null) {
       return html`<span class="exam-clock" role="timer" aria-label="Thời gian đã làm phần Reading"><span class="exam-clock__label">Đã làm</span> <b data-exam-clock data-mode="up">${X.clock(t.elapsed || 0)}</b></span>`;
     }
-    return html`<span class="exam-clock${t.warn ? ' is-warn' : ''}" data-exam-clockbox>
-      ${ui.hideTime ? '' : html`<span role="timer" aria-label="Thời gian còn lại"><b data-exam-clock data-mode="down">${X.clock(t.remaining)}</b></span>`}
+    return html`<span class="exam-clock${t.warn && !ui.hideTime ? ' is-warn' : ''}" data-exam-clockbox>
+      <span role="timer" aria-label="Thời gian còn lại"${ui.hideTime ? TA.h.raw(' style="visibility:hidden" aria-hidden="true"') : ''}><b data-exam-clock data-mode="down">${X.clock(t.remaining)}</b></span>
       <button type="button" class="exam-clock__toggle" data-action="toggle-time" aria-pressed="${ui.hideTime}">${ui.hideTime ? 'Hiện giờ' : 'Ẩn giờ'}</button>
     </span>`;
   }

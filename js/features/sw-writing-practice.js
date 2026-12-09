@@ -84,7 +84,7 @@
       <nav class="crumbs" aria-label="Đường dẫn">
         <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Phòng luyện Writing</span>
       </nav>
-      <section class="card card--roomy sw-status sw-status--offline">
+      <section class="card card--roomy stack sw-status sw-status--offline">
         <h1 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để luyện Writing</h1>
         <p class="small muted">Phòng luyện Writing cần máy chủ cục bộ của Nhịp để tải đề và lưu bài viết vào bộ máy Python.</p>
         <div class="row-wrap sw-status__actions">
@@ -120,7 +120,7 @@
         <div data-sw-wr-targets hidden></div>
 
         <div class="sw-room__stage" data-sw-wr-stage>
-          <section class="card card--roomy">
+          <section class="card card--roomy stack">
             <p class="small muted">Đang tải đề Writing…</p>
           </section>
         </div>
@@ -383,7 +383,7 @@
         setSaveLabel('');
 
         stageEl.innerHTML = String(html`
-          <section class="card card--roomy sw-start-card">
+          <section class="card card--roomy stack sw-start-card">
             <div class="card__head">
               <h2 class="card__title">${TA.icon('pen')}${exam.title}</h2>
               <span class="chip chip--info">Tổng ${totalMin} phút · ${selectedQs.size} câu</span>
@@ -438,7 +438,7 @@
         setPhase('Hướng dẫn', 'info');
         if (clockBox) clockBox.hidden = true;
         stageEl.innerHTML = String(html`
-          <section class="card card--roomy sw-directions" lang="en">
+          <section class="card card--roomy stack sw-directions" lang="en">
             <h2>${d.title}</h2>
             ${d.paras.map((p, i) => html`<p>${i === 0 ? html`<strong>Directions: </strong>` : ''}${p}</p>`)}
             ${d.example ? html`
@@ -774,7 +774,7 @@
           setHeading(exam.title, 'Đang lưu và nộp bài Writing…');
           setPhase('Đang nộp', 'info');
           stageEl.innerHTML = String(html`
-            <section class="card card--roomy">
+            <section class="card card--roomy stack">
               <h2 class="card__title">Đang lưu bài viết…</h2>
               <p class="small muted">Đừng đóng trang cho tới khi hoàn tất nộp bài.</p>
             </section>`);
@@ -782,7 +782,7 @@
           await saveDirty();
           while (alive && Object.values(answers).some((a) => a.dirty)) {
             stageEl.innerHTML = String(html`
-              <section class="card card--roomy" role="alert">
+              <section class="card card--roomy stack" role="alert">
                 <h2 class="card__title sw-error-text">${TA.icon('alert')}Có câu chưa lưu được lên bộ máy</h2>
                 <p class="small muted">Bài viết vẫn giữ nguyên trong trình duyệt. Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại) rồi bấm Lưu lại.</p>
                 <div class="row-wrap">
@@ -809,7 +809,7 @@
           runState = 'error';
           renderTargetsBar();
           stageEl.innerHTML = String(html`
-            <section class="card card--roomy">
+            <section class="card card--roomy stack" role="alert">
               <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tiếp tục được phiên Writing</h2>
               <p class="small">${(err && (err.userMessage || err.message)) || String(err)}</p>
               <div class="row-wrap">
@@ -848,7 +848,7 @@
       });
       ctx.on('click', '[data-sw-wr-time-toggle]', () => {
         hideTime = !hideTime;
-        if (timerEl) timerEl.hidden = hideTime;
+        if (timerEl) { timerEl.style.visibility = hideTime ? 'hidden' : ''; timerEl.setAttribute('aria-hidden', String(hideTime)); }
         if (timeToggle) timeToggle.textContent = hideTime ? 'Hiện giờ' : 'Ẩn giờ';
       });
       ctx.on('click', '[data-sw-targets-shuffle]', () => {
@@ -887,7 +887,7 @@
         setPhase('Lỗi', 'danger');
         if (stageEl) {
           stageEl.innerHTML = String(html`
-            <section class="card card--roomy">
+            <section class="card card--roomy stack" role="alert">
               <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tải được đề Writing</h2>
               <p class="small">${(err && (err.userMessage || err.message)) || 'Không tìm thấy đề.'}</p>
               <div class="row-wrap">

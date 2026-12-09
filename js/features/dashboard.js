@@ -513,11 +513,6 @@
         const el = root.querySelector(`[data-widget="${w.id}"]`);
         if (el && w.mount) w.mount(el, { state, today, ctx });
       });
-      if (ctx.animate && TA.motion) {
-        TA.motion.stagger(root, '[data-widget]');
-        const scoreEl = root.querySelector('[data-count-score]');
-        if (scoreEl) TA.motion.countUp(scoreEl, Number(scoreEl.dataset.countScore), { duration: 240 });
-      }
       ctx.on('click', '[data-action="new-session"]', () => TA.forms.session());
       ctx.on('click', '[data-action="new-word"]', () => TA.forms.vocab());
       ctx.on('click', '[data-action="edit-habit"]', () => openHabitPanel());

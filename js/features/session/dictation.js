@@ -62,14 +62,16 @@
   }
 
   const segTexts = (src) => E.segmentsFromTranscript(src.transcripts.map((t) => t.text)).map((x) => x.text);
+  const audioLabel = (a) => (String(a || '').startsWith('data:') ? 'âm thanh nhúng' : String(a || '').split('/').pop());
 
-  /** Bài nghe của buổi có thể tạo bài chép: [{ ex, src, exists }] (exists: đã có bài cùng tệp, cùng lời thoại). */
+  /** Bài nghe của buổi có thể tạo bài chép: [{ ex, src, idx, exists }] (exists: đã có bài cùng tệp, cùng lời thoại). */
   function candidates(state, s) {
     const mine = TA.sessions.dictationsOf(state, s);
     const have = new Set(mine.map((d) => E.signature(d.media && d.media.path, (d.segments || []).map((x) => x.text))));
     const out = [];
     for (const ex of state.exercises.filter((e) => e.sessionId === s.id && (e.questions || []).length)) {
-      for (const src of E.sourcesFromExercise(ex)) out.push({ ex, src, exists: have.has(E.signature(src.audio, segTexts(src))) });
+      const srcs = E.sourcesFromExercise(ex);
+      srcs.forEach((src, idx) => out.push({ ex, src, idx, exists: have.has(E.signature(src.audio, segTexts(src))) }));
     }
     return out;
   }
@@ -80,10 +82,11 @@
   async function createFrom(sessionId, exId, key, deps = {}) {
     const state = TA.store.get();
     const ex = TA.exercises.get(state, exId);
-    const src = ex ? E.sourcesFromExercise(ex).find((x) => x.key === key) : null;
+    const srcs = ex ? E.sourcesFromExercise(ex) : [];
+    const src = String(key || '').startsWith('#') ? (srcs[Number(String(key).slice(1))] || null) : (srcs.find((x) => x.key === key) || null);
     if (!src) return { error: 'Không tìm thấy bài nghe này.' };
     const dur = await (deps.readDuration || readDuration)(src.audio);
-    if (!dur) return { error: `Không mở được tệp nghe ${src.audio.split('/').pop()} (tệp thiếu hoặc trình duyệt không phát được).` };
+    if (!dur) return { error: `Không mở được tệp nghe ${audioLabel(src.audio)} (tệp thiếu hoặc trình duyệt không phát được).` };
     const from = src.range ? src.range[0] : 0;
     const to = src.range && src.range[1] != null ? Math.min(src.range[1], dur) : dur;
     if (!(to > from)) return { error: 'Đoạn nghe của bài này trống.' };
@@ -153,12 +156,12 @@
           : V.empty({ icon: 'headphones', title: 'Buổi này chưa có bài chép chính tả', text: cands.length ? 'Tạo bài chép từ bài nghe của buổi ở bên dưới.' : 'Bài nghe có tệp âm thanh kèm lời thoại sẽ hiện ở đây để tạo bài chép. Trợ lý cũng soạn được bài chép từ tài liệu lớp.' })}
         ${cands.length ? html`<section class="card card--flat card--pad-sm">
           <h3 class="section-title" style="margin-bottom:10px">Tạo bài chép từ bài nghe</h3>
-          <ul class="dict-cands">${cands.map(({ ex, src, exists }) => html`<li class="dict-cand">
+          <ul class="dict-cands">${cands.map(({ ex, src, idx, exists }) => html`<li class="dict-cand">
             <div style="flex:1;min-width:0">
               <div class="small" style="font-weight:600">${src.title}</div>
-              <div class="xs muted">${src.part ? `Part ${src.part} · ` : ''}${src.audio.split('/').pop()}${src.transcripts.length > 1 ? ` · ${src.transcripts.length} lời thoại` : ''}</div>
+              <div class="xs muted truncate">${src.part ? `Part ${src.part} · ` : ''}${audioLabel(src.audio)}${src.transcripts.length > 1 ? ` · ${src.transcripts.length} lời thoại` : ''}</div>
             </div>
-            <button type="button" class="btn btn--sm${exists ? '' : ' btn--primary'}" data-create-dict="${ex.id}|${src.key}"${exists ? TA.h.raw(' disabled') : ''}>${exists ? 'Đã tạo' : html`${TA.icon('plus')}Tạo bài chép`}</button>
+            <button type="button" class="btn btn--sm${exists ? '' : ' btn--primary'}" data-create-dict="${ex.id}|${String(src.audio || '').startsWith('data:') ? `#${idx}` : src.key}"${exists ? TA.h.raw(' disabled') : ''}>${exists ? 'Đã tạo' : html`${TA.icon('plus')}Tạo bài chép`}</button>
           </li>`)}</ul>
           <p class="xs muted" style="margin-top:10px">${decode
             ? 'Mốc câu đặt theo khoảng lặng của tệp (tệp dưới 10 phút); lệch thì chỉnh bằng “Đánh dấu câu” trong bài.'

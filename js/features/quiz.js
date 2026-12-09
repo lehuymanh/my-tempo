@@ -218,7 +218,7 @@
               <label class="check"><input type="checkbox" data-confident ${confident ? 'checked' : ''}> Mình chắc chắn <kbd>S</kbd></label>
               <button type="button" class="btn btn--primary" data-action="check" ${chosen == null ? 'disabled' : ''}>Kiểm tra <kbd style="margin-left:6px">Enter</kbd></button>
             </div>` : html`
-            <div class="feedback ${!graded ? '' : a.correct ? 'feedback--ok' : 'feedback--bad'}" style="${!graded ? 'background:var(--surface-2)' : ''}">
+            <div class="feedback ${!graded ? '' : a.correct ? 'feedback--ok' : 'feedback--bad'}${quiz.noAnim ? ' is-instant' : ''}" style="${[!graded ? 'background:var(--surface-2)' : '', quiz.noAnim ? 'animation:none' : ''].filter(Boolean).join(';')}">
               <div class="feedback__title">${!graded ? html`${TA.icon('info')}Câu này chưa có đáp án để chấm` : a.correct ? html`${TA.icon('check')}Chính xác` : html`${TA.icon('x')}Chưa đúng: đáp án là ${LETTERS[ansIdx]}${a.confident ? ' · bạn đã rất chắc chắn, câu này được gắn cờ' : ''}`}</div>
               ${!graded ? '' : q.explain ? html`<div class="prose small" data-sel-ctx>${TA.markdown.render(q.explain)}</div>` : html`<p class="small muted">Chưa có giải thích. Hãy tự viết lý do trong Sổ lỗi sai.</p>`}
               ${q.transcript ? html`<details style="margin-top:10px"><summary class="link-btn" style="cursor:pointer">Xem lời thoại</summary><div class="prose small" lang="en" data-sel-ctx style="margin-top:8px">${TA.markdown.render(q.transcript)}</div></details>` : ''}
@@ -351,13 +351,14 @@
         });
         quiz.keep = keep;
       };
-      const check = () => {
+      const check = (opts = {}) => {
         if (!quiz || quiz.checked || quiz.pending?.chosen == null) return;
         const qid = quiz.order[quiz.idx];
         const q = qById(ex, qid);
         const correct = gradeOf(q, quiz.pending.chosen);
         quiz.answers[qid] = { chosen: quiz.pending.chosen, confident: !!quiz.pending.confident, correct };
         quiz.checked = true;
+        quiz.noAnim = !!(opts && opts.noAnim);
         quiz.pending = null;
         keepMedia();
         // Đáp án sẽ bị khoá (disabled): bỏ tiêu điểm khỏi nó để router chuyển sang nút “Câu tiếp”
@@ -368,6 +369,7 @@
       const next = () => {
         if (!quiz || !quiz.checked) return;
         quiz.checked = false;
+        quiz.noAnim = false;
         const last = quiz.idx + 1 >= quiz.order.length;
         if (last) finish();
         else { quiz.idx += 1; keepMedia(); }
@@ -380,7 +382,7 @@
 
       ctx.on('click', '[data-opt]', (e, b) => pick(Number(b.dataset.opt)));
       ctx.on('change', '[data-confident]', (e, cb) => setConf(cb.checked));
-      ctx.on('click', '[data-action="check"]', check);
+      ctx.on('click', '[data-action="check"]', () => check());
       ctx.on('click', '[data-action="next"]', next);
 
       // Khôi phục audio và vị trí cuộn của cùng đoạn văn / câu hỏi sau khi vẽ lại
@@ -438,7 +440,7 @@
         if (i < 0 && /^[1-4]$/.test(k)) i = Number(k) - 1;
         if (k === 'S' && !quiz.checked) { e.preventDefault(); setConf(!quiz.pending?.confident); return; }
         if (i >= 0 && i < n) { e.preventDefault(); pick(i); return; }
-        if (e.key === 'Enter') { e.preventDefault(); quiz.checked ? next() : check(); }
+        if (e.key === 'Enter') { e.preventDefault(); quiz.checked ? next() : check({ noAnim: true }); }
       };
       document.addEventListener('keydown', onKey);
       ctx.cleanup(() => document.removeEventListener('keydown', onKey));

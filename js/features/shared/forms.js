@@ -570,11 +570,11 @@
         csvFile.addEventListener('change', () => {
           if (csvFile.files && csvFile.files[0]) loadCsvFile(csvFile.files[0]);
         });
-        csvDrop.addEventListener('dragover', (e) => { e.preventDefault(); csvDrop.classList.add('is-drag'); });
-        csvDrop.addEventListener('dragleave', () => csvDrop.classList.remove('is-drag'));
+        csvDrop.addEventListener('dragover', e => { csvDrop.classList.add('is-over'); e.preventDefault(); });
+        csvDrop.addEventListener('dragleave', e => csvDrop.classList.remove('is-over'));
         csvDrop.addEventListener('drop', (e) => {
           e.preventDefault();
-          csvDrop.classList.remove('is-drag');
+          csvDrop.classList.remove('is-over');
           const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
           if (f) loadCsvFile(f);
         });

@@ -32,7 +32,9 @@
   line-height: 1.45;
   cursor: pointer;
 }
-.dict-sense:hover { background: var(--surface-3); }
+@media (hover: hover) and (pointer: fine) {
+  .dict-sense:hover { background: var(--surface-3); }
+}
 .dict-sense:has(input:checked) { background: var(--accent-soft); }
 .dict-sense input { flex: none; align-self: flex-start; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
 .dict-pos { flex: none; min-width: 2.6em; font-size: var(--fs-xs); font-style: italic; color: var(--ink-3); }

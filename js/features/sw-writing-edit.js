@@ -451,6 +451,13 @@
           if (alive) renderPanel(it.q);
         };
 
+        const opener = document.activeElement;
+        const restoreFocus = () => {
+          if (opener && opener.isConnected && typeof opener.focus === 'function') {
+            opener.focus({ preventScroll: true });
+          }
+        };
+
         if (titleEl) titleEl.textContent = `Cắt tranh câu ${it.q}`;
         okBtn.disabled = true;
         okBtn.onclick = () => finish(true);
@@ -462,7 +469,10 @@
           canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
           canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
           draw();
-          if (typeof dialog.showModal === 'function') dialog.showModal();
+          if (typeof dialog.showModal === 'function') {
+            dialog.addEventListener('close', restoreFocus, { once: true });
+            dialog.showModal();
+          }
         };
         img.onerror = () => {
           TA.ui.toast('Không tải được ảnh gốc để cắt.', { type: 'error' });

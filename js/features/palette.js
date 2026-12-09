@@ -51,12 +51,26 @@
     return out;
   }
 
+  function isLocked() {
+    if (TA.mw && TA.mw.locked && TA.mw.locked()) return true;
+    try {
+      const cur = TA.router && TA.router.current;
+      if (!cur || !cur.page) return false;
+      if (cur.page.id === 'sw-speaking-practice' || cur.page.id === 'sw-writing-practice') return true;
+      if (cur.page.id !== 'exam') return false;
+      const st = TA.store && TA.store.get ? TA.store.get() : null;
+      const ex = st && TA.exercises && TA.exercises.get(st, cur.params && cur.params.id);
+      const run = ex && ex.examRun;
+      return !!run && run.mode !== 'luyen';
+    } catch { return false; }
+  }
+
   let open = null;
 
   function openPalette() {
-    if (open) return;
+    if (isLocked() || open) return;
     const overlay = document.createElement('div');
-    overlay.className = 'overlay';
+    overlay.className = 'overlay overlay--instant';
     const el = document.createElement('div');
     el.className = 'palette';
     el.setAttribute('role', 'dialog');
@@ -78,6 +92,17 @@
       document.removeEventListener('keydown', onKey, true);
       prevFocus?.focus?.({ preventScroll: true });
     };
+
+    function updateSelection() {
+      if (!items.length) {
+        input.removeAttribute('aria-activedescendant');
+        return;
+      }
+      const opts = list.querySelectorAll('.palette__item');
+      opts.forEach((b, i) => b.setAttribute('aria-selected', String(i === sel)));
+      input.setAttribute('aria-activedescendant', `pal-opt-${sel}`);
+      opts[sel]?.scrollIntoView({ block: 'nearest' });
+    }
 
     function draw() {
       const q = input.value.trim();
@@ -108,8 +133,8 @@
     // Nghe ở pha capture trên document: stopPropagation để phím không tới lớp bên dưới (panel, bài làm)
     function onKey(e) {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
-      else if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); sel = Math.max(0, Math.min(items.length - 1, sel + 1)); draw(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); sel = Math.max(0, sel - 1); draw(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); if (!items.length) return; sel = Math.max(0, Math.min(items.length - 1, sel + 1)); updateSelection(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); if (!items.length) return; sel = Math.max(0, sel - 1); updateSelection(); }
       else if (e.key === 'Enter') {
         e.preventDefault(); e.stopPropagation();
         const b = e.target.closest?.('[data-i]');   // focus nằm trên một mục (sau khi nhấn chuột) → chạy đúng mục đó
@@ -127,8 +152,16 @@
 
   document.addEventListener('keydown', (e) => {
     const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
-    else if (e.key === '/' && !typing && !document.querySelector('.panel, .dialog[open]')) { e.preventDefault(); openPalette(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (open) { e.preventDefault(); open.close(); return; }
+      if (isLocked()) return;
+      e.preventDefault();
+      openPalette();
+    } else if (e.key === '/' && !typing && !document.querySelector('.panel, .dialog[open]')) {
+      if (isLocked()) return;
+      e.preventDefault();
+      openPalette();
+    }
   });
 
   TA.palette = { open: openPalette };

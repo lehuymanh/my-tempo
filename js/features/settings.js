@@ -164,7 +164,7 @@
   }
 
   function aiSetup() {
-    return html`${aiAuto()}
+    return html`<div class="stack" data-ai-slot>${aiAuto()}</div>
       ${aiManual()}
       <p class="small muted">Máy chủ MCP chạy bằng Node.js (gói cài Nhịp đã có sẵn). Gửi tài liệu ở trang <a href="#/tai-len">Gửi tài liệu</a>; chi tiết ở <a href="huong-dan.html#nho-ai" target="_blank" rel="noopener">Hướng dẫn → Nhờ AI</a>.</p>`;
   }
@@ -269,14 +269,12 @@
     </div>`;
 
     if (TA.storage.mode === 'server') {
-      if (!cloudSync.loaded && cloudSync.loading) {
-        return html`${head}<p class="small muted" data-cloud-status aria-live="polite">Đang kiểm tra thư mục đồng bộ trên máy…</p>`;
-      }
+      const initialLoading = !cloudSync.loaded && cloudSync.loading;
       const cfg = cloudSync.config || { dir: '', autoDaily: false, keep: 14, lastRunAt: null, lastStatus: null, lastError: null, lastFiles: [] };
       const dirVal = cloudSync.dirDraft !== null ? cloudSync.dirDraft : (cfg.dir || '');
       const autoVal = cloudSync.autoDraft !== null ? cloudSync.autoDraft : !!cfg.autoDaily;
       const savedDir = !!cfg.dir;
-      const busy = cloudSync.saving || cloudSync.running;
+      const busy = initialLoading || cloudSync.saving || cloudSync.running;
       return html`${head}
         ${cloudSync.suggestions.length ? html`<div class="row-wrap">
           <span class="xs muted">Gợi ý trên máy:</span>
@@ -284,15 +282,15 @@
         </div>` : ''}
         <div class="field">
           <label class="field__label" for="cloud-sync-dir">Đường dẫn thư mục sao lưu</label>
-          <input class="input" id="cloud-sync-dir" type="text" data-cloud-dir value="${dirVal}" placeholder="Ví dụ: C:\\Users\\Ten\\OneDrive\\Nhip-Sao-Luu" autocomplete="off">
+          <input class="input" id="cloud-sync-dir" type="text" data-cloud-dir value="${dirVal}" placeholder="Ví dụ: C:\\Users\\Ten\\OneDrive\\Nhip-Sao-Luu" autocomplete="off"${initialLoading ? ' disabled' : ''}>
           <span class="field__hint">Để trống rồi bấm “Lưu thư mục” nếu muốn tắt sao lưu vào thư mục đồng bộ.</span>
         </div>
-        <label class="check"><input type="checkbox" data-cloud-auto${attr('checked', autoVal)}> Tự động sao lưu mỗi ngày khi mở Nhịp</label>
+        <label class="check"><input type="checkbox" data-cloud-auto${attr('checked', autoVal)}${initialLoading ? ' disabled' : ''}> Tự động sao lưu mỗi ngày khi mở Nhịp</label>
         <div class="row-wrap">
           <button type="button" class="btn btn--primary" data-cloud-save${busy ? ' disabled' : ''}>${TA.icon('check')}${cloudSync.saving ? 'Đang lưu…' : 'Lưu thư mục'}</button>
           <button type="button" class="btn" data-cloud-run${!savedDir || busy ? ' disabled' : ''}>${TA.icon('download')}${cloudSync.running ? 'Đang sao lưu…' : 'Sao lưu ngay'}</button>
         </div>
-        <p class="small muted" data-cloud-status aria-live="polite" style="overflow-wrap:anywhere">${cloudStatusLine()}</p>`;
+        <p class="small muted" data-cloud-status aria-live="polite" style="overflow-wrap:anywhere">${initialLoading ? 'Đang kiểm tra thư mục đồng bộ trên máy…' : cloudStatusLine()}</p>`;
     }
 
     if (typeof window.showDirectoryPicker === 'function') {
@@ -462,7 +460,7 @@
               <div class="stat"><span class="stat__label">Tệp đính kèm</span><span class="stat__value" style="font-size:var(--fs-xl)">${U.fmtBytes(fileBytes)}</span><span class="stat__delta">${fileList.length} tệp${wordImages ? `, ${wordImages} ảnh từ vựng` : ''} (${TA.storage.mode === 'server' ? 'du-lieu/tep/' : 'IndexedDB'})</span></div>
               <div class="stat"><span class="stat__label">Sao lưu gần nhất</span><span class="stat__value" style="font-size:var(--fs-md)" data-last-backup>${lastBackup}</span></div>
             </div>
-            <p class="small muted" data-storage-info aria-live="polite">Đang kiểm tra bộ nhớ trình duyệt…</p>
+            <p class="small muted" data-storage-info aria-live="polite">${TA.storage.mode === 'server' ? 'Lưu lâu dài: có (tệp trên máy, không phụ thuộc trình duyệt). Sao lưu tự động mỗi ngày: du-lieu/sao-luu/.' : 'Đang kiểm tra bộ nhớ trình duyệt…'}</p>
             <div class="row-wrap">
               <button type="button" class="btn btn--primary" data-action="export">${TA.icon('download')}Xuất sao lưu</button>
               <label class="check"><input type="checkbox" data-with-files> Kèm tệp đính kèm và ảnh từ vựng <span class="small muted">(video và tệp lớn không vào bản sao lưu)</span></label>
@@ -484,14 +482,18 @@
         </section>`;
     },
     mount(root, ctx) {
-      if (TA.storage.mode === 'server' && !aiRows && !aiBusy) loadAiRows(ctx.rerender);
+      const updateAiSlot = () => {
+        const slot = root.querySelector('[data-ai-slot]');
+        if (slot && slot.isConnected) slot.innerHTML = String(aiAuto());
+      };
+      if (TA.storage.mode === 'server' && !aiRows && !aiBusy) loadAiRows(updateAiSlot);
       if (TA.sw && TA.sw.enabled && TA.swGrade && typeof TA.swGrade.mountSwSettings === 'function') {
         TA.swGrade.mountSwSettings(root.querySelector('[data-sw-ai-slot]'), root.querySelector('[data-sw-settings-slot]'), ctx);
       }
-      ctx.on('click', '[data-ai-refresh]', () => { aiRows = null; loadAiRows(ctx.rerender); });
+      ctx.on('click', '[data-ai-refresh]', () => { aiRows = null; updateAiSlot(); loadAiRows(updateAiSlot); });
       ctx.on('click', '[data-ai-apply]', async (e, b) => {
         b.disabled = true;
-        await loadAiRows(ctx.rerender, 'POST');
+        await loadAiRows(updateAiSlot, 'POST');
         const bad = (aiRows || []).filter((x) => x.status === 'error');
         TA.ui.toast(bad.length ? `Chưa cài được: ${bad.map((x) => x.label).join(', ')}` : 'Đã cài máy chủ nhip cho trợ lý AI', { type: bad.length ? 'error' : 'ok', timeout: 6000 });
       });

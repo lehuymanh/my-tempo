@@ -122,7 +122,7 @@
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --dur-1: 120ms;
   --dur-2: 220ms;
-  --dur-3: 360ms;
+  --dur-3: 280ms;
 
   /* Lớp */
   --z-header: 10;
@@ -253,6 +253,7 @@
   --exam-playing: #2c4a80;      /* vạch trái của câu băng đang đọc (theo mốc cues) */
   --exam-playing-soft: #edf1f8; /* nền câu băng đang đọc */
   --exam-warn: #b3261e;         /* đồng hồ còn ≤ 5 phút, lỗi tệp nghe */
+  --exam-warn-ink: #ffffff;     /* chữ trên nền --exam-warn (≥ 4,5:1 cả hai chế độ) */
   --exam-scrim: rgb(10 14 22 / 0.5);
   --exam-fs: 1.125rem;          /* 18 px */
   --exam-bar-h: 52px;
@@ -276,6 +277,7 @@
     --exam-playing: #8fa6cf;
     --exam-playing-soft: rgb(143 166 207 / 0.14);
     --exam-warn: #f08a7e;
+    --exam-warn-ink: #1b0f0b;
     --exam-scrim: rgb(0 0 0 / 0.6);
   }
 }
@@ -297,5 +299,6 @@
   --exam-playing: #8fa6cf;
   --exam-playing-soft: rgb(143 166 207 / 0.14);
   --exam-warn: #f08a7e;
+  --exam-warn-ink: #1b0f0b;
   --exam-scrim: rgb(0 0 0 / 0.6);
 }

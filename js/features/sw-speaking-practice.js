@@ -72,7 +72,7 @@
       <nav class="crumbs" aria-label="Đường dẫn">
         <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Phòng luyện Speaking</span>
       </nav>
-      <section class="card card--roomy sw-status sw-status--offline">
+      <section class="card card--roomy stack sw-status sw-status--offline">
         <h1 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để luyện Speaking</h1>
         <p class="small muted">Phòng luyện Speaking cần máy chủ cục bộ của Nhịp để ghi âm và phân tích bài nói trên máy của bạn.</p>
         <div class="row-wrap sw-status__actions">
@@ -112,7 +112,7 @@
         <div data-sw-sp-targets hidden></div>
 
         <div class="sw-room__stage" data-sw-sp-stage>
-          <section class="card card--roomy">
+          <section class="card card--roomy stack">
             <p class="small muted">Đang tải đề Speaking và cấu hình thời gian ETS…</p>
           </section>
         </div>
@@ -320,10 +320,11 @@
         targetsEl.innerHTML = String(TA.activeVocab.renderBar(targets, {
           used: [],
           collapsed: targetsCollapsed,
-          canShuffle: runState === 'ready',
+          canShuffle: runState === 'ready' || runState === 'loading',
         }));
         targetsEl.hidden = !targetsEl.innerHTML;
       };
+      renderTargetsBar();
       const redoBtn = $('[data-sw-sp-redo-current]');
       const videoWrap = $('[data-sw-sp-video-wrap]');
       const videoEl = $('[data-sw-sp-video]');
@@ -333,7 +334,10 @@
       const timerMask = $('[data-sw-sp-timer-mask]');
 
       const setHeading = (title, sub = '') => {
-        if (headingEl) headingEl.textContent = title;
+        if (headingEl) {
+          headingEl.textContent = title;
+          headingEl.title = title || '';
+        }
         if (subEl) subEl.textContent = sub;
       };
 
@@ -390,7 +394,7 @@
         rec.onLevel = (rms) => {
           if (!meterFill) return;
           const pct = Math.min(100, Math.round(Math.sqrt(Math.max(0, rms)) * 220));
-          meterFill.style.width = `${pct}%`;
+          meterFill.style.transform = `scaleX(${pct / 100})`;
         };
         rec.onMicChange(false);
       };
@@ -642,7 +646,7 @@
           if (videoWrap) videoWrap.hidden = true;
           stageEl.hidden = false;
           stageEl.innerHTML = String(html`
-            <section class="card card--roomy sw-redo-card" role="alertdialog" aria-labelledby="sw-redo-title">
+            <section class="card card--roomy stack sw-redo-card" role="alertdialog" aria-labelledby="sw-redo-title">
               <h2 class="card__title" id="sw-redo-title">${TA.icon('alert')}Bản ghi câu ${q} có vấn đề</h2>
               <p class="small">Câu ${q} ghi âm bị lỗi: ${problem}. Bạn có muốn làm lại câu này không?</p>
               <div class="row-wrap">
@@ -676,7 +680,7 @@
         setPhase(preview ? 'Xem thử' : 'Sẵn sàng', 'idle');
 
         stageEl.innerHTML = String(html`
-          <section class="card card--roomy sw-start-card">
+          <section class="card card--roomy stack sw-start-card">
             <div class="card__head">
               <h2 class="card__title">${TA.icon('mic')}${exam.title}${preview ? ' (Xem thử)' : ''}</h2>
               <span class="chip chip--outline">${isVideo ? 'Video có mốc' : 'Gói đề ETS'}</span>
@@ -805,14 +809,14 @@
 
           if (item.task === 'read_aloud') {
             stageEl.innerHTML = String(html`
-              <section class="card card--roomy sw-prompt-card">
+              <section class="card card--roomy stack sw-prompt-card">
                 <p class="xs muted">Read the text aloud</p>
                 <div class="sw-passage" lang="en">${item.reference_text || ''}</div>
                 ${guideHtml}
               </section>`);
           } else if (item.task === 'describe_picture') {
             stageEl.innerHTML = String(html`
-              <section class="card card--roomy sw-prompt-card sw-prompt-card--center">
+              <section class="card card--roomy stack sw-prompt-card sw-prompt-card--center">
                 <p class="xs muted">Describe the picture</p>
                 <img class="sw-sp-picture" src="${mediaUrl(examId, item.image)}" alt="Tranh câu ${q}">
                 ${guideHtml}
@@ -820,7 +824,7 @@
           } else if (item.task === 'respond_questions') {
             const context = item.context || (byQ[5] && byQ[5].context) || '';
             stageEl.innerHTML = String(html`
-              <section class="card card--roomy sw-prompt-card">
+              <section class="card card--roomy stack sw-prompt-card">
                 ${context ? html`<p class="sw-context" lang="en">${context}</p>` : ''}
                 <p class="sw-question" lang="en" data-sw-sp-qtext>${q === firstOfTask.respond_questions && context && !item.intro_media && !skipReading ? '' : (item.question_text || '')}</p>
                 ${guideHtml}
@@ -833,7 +837,7 @@
             }
           } else if (item.task === 'respond_info') {
             stageEl.innerHTML = String(html`
-              <section class="card card--roomy sw-prompt-card">
+              <section class="card card--roomy stack sw-prompt-card">
                 <p class="xs muted">Respond using the information provided</p>
                 <div class="sw-sp-doc">${renderDocumentHtml(examId, [byQ[8], byQ[9], byQ[10]])}</div>
                 ${item.question_text ? html`<p class="xs muted sw-sp-q-hint">Nghe câu hỏi (câu ${q}${q === repeatedQ ? ', nghe 2 lần' : ''}).</p>` : ''}
@@ -845,7 +849,7 @@
             }
           } else {
             stageEl.innerHTML = String(html`
-              <section class="card card--roomy sw-prompt-card">
+              <section class="card card--roomy stack sw-prompt-card">
                 <p class="xs muted">Express an opinion</p>
                 <p class="sw-question" lang="en">${item.question_text || ''}</p>
                 ${guideHtml}
@@ -880,7 +884,7 @@
             if (clockBox) clockBox.hidden = true;
             stageEl.hidden = false;
             stageEl.innerHTML = String(html`
-              <section class="card card--roomy sw-directions" lang="en">
+              <section class="card card--roomy stack sw-directions" lang="en">
                 <h2>${d.title}</h2>
                 <p><strong>Directions:</strong> ${d.text}</p>
                 <div class="row-wrap" lang="vi">
@@ -931,7 +935,7 @@
               setNote(`Đã huỷ câu ${q}. Bấm "Làm lại câu ${q}" để ghi lại từ đầu.`);
               stageEl.hidden = false;
               stageEl.innerHTML = String(html`
-                <section class="card card--roomy sw-redo-card">
+                <section class="card card--roomy stack sw-redo-card">
                   <h2 class="card__title">Đã tạm dừng ở câu ${q}</h2>
                   <p class="small muted">Bấm nút dưới để làm lại câu ${q}.</p>
                   <div class="row-wrap">
@@ -1059,7 +1063,7 @@
               if (videoWrap) videoWrap.hidden = true;
               stageEl.hidden = false;
               stageEl.innerHTML = String(html`
-                <section class="card card--roomy sw-redo-card">
+                <section class="card card--roomy stack sw-redo-card">
                   <h2 class="card__title">Đã tạm dừng ở câu ${item.q}</h2>
                   <p class="small muted">Bấm nút dưới để phát lại đề và ghi lại câu ${item.q} từ đầu.</p>
                   <div class="row-wrap">
@@ -1131,7 +1135,7 @@
 
           stageEl.hidden = false;
           stageEl.innerHTML = String(html`
-            <section class="card card--roomy">
+            <section class="card card--roomy stack">
               <h2 class="card__title">${preview ? 'Đã xem thử xong' : 'Đang lưu các bản ghi âm…'}</h2>
               <p class="small muted">${preview ? 'Mốc thời gian và đồng hồ đã chạy trọn vòng.' : 'Đừng đóng trang cho tới khi các câu tải lên xong.'}</p>
               ${preview ? html`<div class="row-wrap"><a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a></div>` : ''}
@@ -1157,7 +1161,7 @@
             renderTargetsBar();
             const why = lastErr && (lastErr.userMessage || lastErr.message);
             stageEl.innerHTML = String(html`
-              <section class="card card--roomy" role="alert">
+              <section class="card card--roomy stack" role="alert">
                 <h2 class="card__title sw-error-text">${TA.icon('alert')}Có ${pending.length} câu chưa tải lên được</h2>
                 <p class="small">Bản ghi vẫn còn trong trang này. <strong>Đừng đóng hay tải lại trang</strong>: rời trang là mất các câu chưa tải lên.</p>
                 <p class="small muted">Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại) rồi bấm Thử tải lại.${why ? ` Lỗi: ${why}` : ''}</p>
@@ -1175,7 +1179,7 @@
             runState = 'saving';
             renderTargetsBar();
             stageEl.innerHTML = String(html`
-              <section class="card card--roomy">
+              <section class="card card--roomy stack">
                 <h2 class="card__title">Đang tải lại ${pending.length} câu…</h2>
                 <p class="small muted">Đừng đóng trang cho tới khi các câu tải lên xong.</p>
               </section>`);
@@ -1200,7 +1204,7 @@
           if (videoWrap) videoWrap.hidden = true;
           stageEl.hidden = false;
           stageEl.innerHTML = String(html`
-            <section class="card card--roomy">
+            <section class="card card--roomy stack" role="alert">
               <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tiếp tục được phiên Speaking</h2>
               <p class="small">${(err && (err.userMessage || err.message)) || String(err)}</p>
               <div class="row-wrap">
@@ -1272,12 +1276,22 @@
         if (exam.kind === 'video') {
           if (videoEl) {
             videoEl.src = videoUrl(examId);
-            const onResize = () => { if (videoClock && !videoClock.hidden) placeOverVideo(videoClock, videoEl, CLOCK_RECT); };
+            const onResize = () => {
+              if (videoClock && !videoClock.hidden) placeOverVideo(videoClock, videoEl, CLOCK_RECT);
+              const mask = exam && exam.data && exam.data.timer_mask;
+              if (mask && timerMask && !timerMask.hidden) placeOverVideo(timerMask, videoEl, mask);
+            };
             videoEl.addEventListener('loadedmetadata', onResize);
             window.addEventListener('resize', onResize);
+            let ro = null;
+            if (typeof ResizeObserver === 'function' && videoWrap) {
+              ro = new ResizeObserver(onResize);
+              ro.observe(videoWrap);
+            }
             cleanups.push(() => {
               videoEl.removeEventListener('loadedmetadata', onResize);
               window.removeEventListener('resize', onResize);
+              if (ro) ro.disconnect();
             });
           }
           // Cân bằng âm lượng video nền (không chặn màn sẵn sàng)
@@ -1301,11 +1315,12 @@
       }).catch((err) => {
         if (!alive) return;
         runState = 'error';
+        renderTargetsBar();
         setPhase('Lỗi', 'timeup');
         if (subEl) subEl.textContent = 'Không tải được đề';
         if (stageEl) {
           stageEl.innerHTML = String(html`
-            <section class="card card--roomy">
+            <section class="card card--roomy stack" role="alert">
               <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tải được đề Speaking</h2>
               <p class="small">${(err && (err.userMessage || err.message)) || 'Không tìm thấy đề.'}</p>
               <div class="row-wrap">
