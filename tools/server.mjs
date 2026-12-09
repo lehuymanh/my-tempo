@@ -785,6 +785,10 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     // tai-lieu/ chứa tệp người khác soạn: SVG, HTML mở thẳng thì script chạy cùng nguồn với ứng dụng (gọi /api/* kèm cookie).
     // sandbox: vẫn xem được, nhưng không chạy script, nguồn riêng. Không đặt cho PDF (trình xem PDF trong iframe phòng thi).
     if (rel.startsWith('tai-lieu/') && /^(text\/html|image\/svg\+xml)\b/.test(headers['Content-Type'])) headers['Content-Security-Policy'] = 'sandbox';
+    // Chỉ mục Từ điển Hình ảnh cục bộ là tuỳ chọn (không đóng gói sẵn): máy chưa nhập PDF trả script rỗng 200 để tránh lỗi 404/MIME trên bảng điều khiển
+    if (rel === 'tai-lieu/visual-toeic/catalog.js' && !fs.existsSync(file)) {
+      return send(res, 200, '/* Chưa nhập sách 4800 Visual TOEIC trên máy này */\nwindow.TA_VISUAL_DICT = null;\n', headers);
+    }
     // Mọi tệp khác: theo luồng, có Range (audio, video trong tai-lieu/ tua được)
     if (!(await sendFile(req, res, file, headers))) return send(res, 404, '404', { 'Content-Type': 'text/plain; charset=utf-8' });
     return undefined;

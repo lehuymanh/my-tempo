@@ -6,12 +6,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { ROOT } from '../lib/content.mjs';
 import { collect, assertClean } from '../package.mjs';
 import { assessVisualizability } from '../lib/image-pick.mjs';
 import { scoreExample, rankExamples } from '../lib/dict.mjs';
+
+let sqliteOk = true;
+try { await import('node:sqlite'); } catch { sqliteOk = false; }
+const srvMod = sqliteOk ? await import('../server.mjs') : null;
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
@@ -239,4 +245,25 @@ test('dictView.results: hiển thị nút dùng ví dụ TOEIC & cụm từ từ
   assert.match(out, /data-dict-vd-example="p003_w01"/);
   assert.match(out, /data-dict-vd-colloc="p003_w01"/);
   assert.match(out, /airport shuttle arrives/);
+});
+
+test('server.mjs: /tai-lieu/visual-toeic/catalog.js trả 200 text/javascript khi máy cài mới chưa nhập PDF (không gây 404/MIME error)', { skip: sqliteOk ? false : 'Node chưa có node:sqlite' }, async () => {
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'nhip-vd-srv-'));
+  const dataDir = path.join(dir, 'du-lieu');
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><html><head></head><body></body></html>');
+  const probe = net.createServer();
+  const port = await new Promise((r) => probe.listen(0, '127.0.0.1', () => { const p = probe.address().port; probe.close(() => r(p)); }));
+  const app = await srvMod.createServer({ root: dir, dataDir, port, log: () => {} });
+  await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/tai-lieu/visual-toeic/catalog.js`);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type') || '', /text\/javascript/);
+    const body = await res.text();
+    assert.match(body, /window\.TA_VISUAL_DICT\s*=\s*null/);
+  } finally {
+    await app.close();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  }
 });

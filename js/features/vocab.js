@@ -110,8 +110,8 @@
       ctx.on('click', '[data-action="bulk"]', () => TA.forms.bulkVocab());
       ctx.on('click', '[data-action="packs"]', () => TA.forms.vocabPacks());
       ctx.on('click', '[data-action="speak"]', (e, b) => TA.ui.speakFrom(b)); // data-slow: "Nghe chậm" 0,6×
-      // Lõi từ điển và chỉ mục Từ điển Hình ảnh cục bộ (nạp lười không chặn)
-      if (TA.visualDict && !TA.visualDict.isLoaded() && !TA.visualDict.isUnavailable()) TA.visualDict.ensure();
+      // Lõi từ điển và chỉ mục Từ điển Hình ảnh cục bộ (chỉ tự nạp ngầm ở chế độ máy chủ để không sinh lỗi tệp thiếu trên file://)
+      if (TA.storage.mode === 'server' && TA.visualDict && !TA.visualDict.isLoaded() && !TA.visualDict.isUnavailable()) TA.visualDict.ensure();
       ctx.cleanup(TA.bus.on('dict:core', () => ctx.rerender()));
       ctx.cleanup(TA.bus.on('visual-dict:ready', () => ctx.rerender()));
       ctx.on('click', '[data-action="edit-word"]', (e, b) => {
