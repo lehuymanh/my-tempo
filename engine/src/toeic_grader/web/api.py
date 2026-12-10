@@ -76,8 +76,9 @@ async def _read_body(request: Request, limit: int) -> bytes:
 
 
 async def _read_json(request: Request, limit: int = MAX_JSON_BYTES) -> Any:
+    """Capped JSON body, lone UTF-16 halves scrubbed like `_CleanJsonRequest.json()`."""
     try:
-        return json.loads(await _read_body(request, limit))
+        return _scrub(json.loads(await _read_body(request, limit)))
     except ValueError as exc:  # JSONDecodeError, UnicodeDecodeError
         raise HTTPException(400, "JSON không hợp lệ") from exc
 
