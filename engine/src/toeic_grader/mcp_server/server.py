@@ -55,12 +55,22 @@ from toeic_grader.writing_sessions import WritingGradeError, WritingStore
 SERVER_NAME = "toeic-speaking"
 WRITING_TASKS = ("write_sentence", "respond_email", "opinion_essay")
 TASKS = (
-    "read_aloud", "describe_picture", "respond_questions", "respond_info", "express_opinion",
+    "read_aloud",
+    "describe_picture",
+    "respond_questions",
+    "respond_info",
+    "express_opinion",
     *WRITING_TASKS,
 )
 TaskName = Literal[
-    "read_aloud", "describe_picture", "respond_questions", "respond_info", "express_opinion",
-    "write_sentence", "respond_email", "opinion_essay",
+    "read_aloud",
+    "describe_picture",
+    "respond_questions",
+    "respond_info",
+    "express_opinion",
+    "write_sentence",
+    "respond_email",
+    "opinion_essay",
 ]
 TEXT_KEYS = ("reference_text", "question_text", "context", "document_text", "sample_answer_text")
 
@@ -1012,7 +1022,7 @@ def build_server(config: AppConfig) -> MCPServer:
         """Write prompt texts for one question of a video exam: reference_text (Q1-2 passage),
         question_text, context (Q5-7), document_text (Q8), sample_answer_text. Copy on-screen
         text verbatim; only the given keys change; an empty string removes a key."""
-        from toeic_grader.exams.timing import timing_path_for, validate_timing_data
+        from toeic_grader.exams.timing import validate_timing_data, write_timing
 
         check_q(q)
         bad = [k for k in text if k not in TEXT_KEYS]
@@ -1037,8 +1047,7 @@ def build_server(config: AppConfig) -> MCPServer:
         validate_timing_data(data, entry.folder, report, probe=False)
         if not report.ok:
             raise ToolError("Not saved: " + "; ".join(report.errors))
-        path = timing_path_for(entry.video)  # type: ignore[arg-type]
-        path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        write_timing(entry.video, data)  # type: ignore[arg-type]
         return TextsSaved(saved=True, exam_id=exam_id, q=q, text=current, warnings=report.warnings)
 
     # --- resources and prompt ---------------------------------------------------------

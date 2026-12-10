@@ -387,7 +387,6 @@ test('Bài chép chính tả (TA.dictations): thêm, sửa, xoá; câu, tệp ng
   assert.deepEqual([clone(d.focus), clone(d.tags)], [[1, 4], ['part-3']], 'câu trọng tâm ngoài bài bị bỏ');
   assert.deepEqual([d.summary, d.level, d.sessionId, clone(d.overrides), clone(d.progress)], ['Tóm tắt', 'vua', 'ses_1', {}, {}]);
   assert.equal(D.get(s, d.id), d);
-  assert.deepEqual(clone(D.ofSession(s, 'ses_1').map((x) => x.id)), [d.id]);
   assert.deepEqual(clone(TA.sessions.dictationsOf(s, { id: 'ses_1' }).map((x) => x.id)), [d.id]);
 
   // Tiến độ: mỗi lần chép cộng 1 lần thử, giữ điểm cao nhất, cộng dồn gợi ý, từ sai của lần gần nhất
@@ -3011,6 +3010,20 @@ test('npm run check: pytest của engine/ chạy khi engine/ đổi, khi --engin
   assert.equal(engineLine(p), 'engine: 423 đạt, 1 bỏ qua');
   assert.equal(engineLine(pytestSummary('== 2 failed, 3 passed, 1 error in 2.1s ==')), 'engine: 3 đạt, 2 trượt, 1 lỗi');
   assert.match(engineLine(pytestSummary('Traceback …')), /không chạy được/);
+});
+
+test('npm run check: ruff (lint + định dạng) của engine/ chạy cùng pytest; lỗi thì check trượt, chưa cài thì chỉ ghi chú', async () => {
+  const { ruffResult } = await import(pathToFileURL(path.join(ROOT, 'tools', 'check.mjs')).href);
+  assert.deepEqual(ruffResult({ status: 0 }, { status: 0 }), { ok: true, note: 'ruff: đạt' });
+  const lint = ruffResult({ status: 1, out: 'F401 unused import' }, { status: 0 });
+  assert.equal(lint.ok, false);
+  assert.match(lint.note, /^ruff: lỗi lint/);
+  const fmt = ruffResult({ status: 0 }, { status: 1, out: 'Would reformat: a.py' });
+  assert.equal(fmt.ok, false);
+  assert.match(fmt.note, /chưa định dạng.*ruff format/);
+  const missing = ruffResult({ status: 1, out: 'No module named ruff' }, { status: 1, out: 'No module named ruff' });
+  assert.equal(missing.ok, true, 'venv thiếu ruff (cài không kèm nhóm dev): không làm trượt');
+  assert.match(missing.note, /chưa cài/);
 });
 
 test('npm run check: check.mjs thật trượt khi test trượt, test tự thoát 1 hoặc build lỗi; đạt khi mọi thứ đạt', () => {

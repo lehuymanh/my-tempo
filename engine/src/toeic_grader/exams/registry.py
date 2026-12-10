@@ -53,7 +53,12 @@ def discover(exams_dir: Path) -> list[ExamEntry]:
                 problems = tuple(exc.report.errors if exc.report else [str(exc)])
                 entries.append(
                     ExamEntry(
-                        f"writing:{folder.name}", "writing", folder.name, folder, None, False,
+                        f"writing:{folder.name}",
+                        "writing",
+                        folder.name,
+                        folder,
+                        None,
+                        False,
                         problems,
                     )
                 )

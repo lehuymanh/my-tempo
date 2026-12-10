@@ -54,6 +54,8 @@ def read_wav(data: bytes) -> tuple[WavInfo, array]:
             f"cần WAV 16 kHz mono 16-bit, nhận {info.sample_rate} Hz, {info.channels} kênh, "
             f"{info.sample_width * 8}-bit"
         )
+    if len(frames) % EXPECTED_SAMPLE_WIDTH:
+        raise WavError("file WAV bị cắt cụt giữa một mẫu âm thanh")
     samples = array("h")
     samples.frombytes(frames)
     return info, samples

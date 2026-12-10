@@ -75,6 +75,97 @@ def test_health_reports_busy_while_a_job_runs(client: TestClient):
     assert client.get("/api/health").json()["busy"] is False
 
 
+def test_health_busy_while_an_import_or_split_runs(client: TestClient):
+    """A YouTube import or an auto split in progress must keep Nhịp from stopping the engine."""
+    from toeic_grader.exams.importer import JobInfo
+    from toeic_grader.exams.split_exam import SplitJob
+
+    state = client.app.state
+    assert client.get("/api/health").json()["busy"] is False
+    state.imports._jobs["i1"] = JobInfo("i1", "u", "fast", state="downloading")
+    assert client.get("/api/health").json()["busy"] is True
+    state.imports._jobs["i1"].state = "done"
+    assert client.get("/api/health").json()["busy"] is False
+    state.splits._jobs["s1"] = SplitJob("s1", total=3)
+    assert client.get("/api/health").json()["busy"] is True
+    state.splits._jobs["s1"].state = "done"
+    assert client.get("/api/health").json()["busy"] is False
+
+
+def test_save_timing_writes_atomically(config: AppConfig, monkeypatch: pytest.MonkeyPatch):
+    import os
+
+    vids = config.paths.resolved_exams_dir / "videos"
+    vids.mkdir()
+    (vids / "de.mp4").write_bytes(b"fake")
+    (vids / "de.timing.json").write_text('{"keep": 1}', encoding="utf-8")
+
+    def boom(src, dst):
+        raise OSError("crash mid-write")
+
+    monkeypatch.setattr(os, "replace", boom)
+    app = create_app(config, fake_transcriber())
+    client = TestClient(app, base_url=BASE, headers=ORIGIN, raise_server_exceptions=False)
+    res = client.put(
+        "/api/exam/timing", params={"id": "video:videos/de.mp4"}, json=standard_timing("de.mp4")
+    )
+    assert res.status_code >= 500
+    assert (vids / "de.timing.json").read_text("utf-8") == '{"keep": 1}'
+    assert sorted(p.name for p in vids.iterdir()) == ["de.mp4", "de.timing.json"]
+
+
+def test_bad_requests_are_400_not_500(client: TestClient):
+    res = client.post(
+        "/api/sessions", content=b"{not json", headers={"Content-Type": "application/json"}
+    )
+    assert res.status_code == 400, res.text
+    sid = _session(client)
+    files = {"main": ("main.wav", wav_bytes(1.0)[:-1], "audio/wav")}
+    assert client.post(f"/api/sessions/{sid}/items/1", files=files).status_code == 400
+
+
+def test_blocking_handlers_run_off_the_event_loop(
+    client: TestClient, config: AppConfig, monkeypatch: pytest.MonkeyPatch
+):
+    """ffprobe, SQLite and file writes must not stall every other request (threadpool)."""
+    import asyncio
+
+    from toeic_grader.sessions import SessionStore
+    from toeic_grader.web import api
+
+    on_loop: dict[str, bool] = {}
+
+    def loop_running() -> bool:
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return False
+        return True
+
+    real_validate = api.validate_timing_data
+    real_save = SessionStore.save_item
+
+    def validate(*args, **kwargs):
+        on_loop["save_timing"] = loop_running()
+        return real_validate(*args, **kwargs)
+
+    def save_item(self, *args, **kwargs):
+        on_loop["upload_item"] = loop_running()
+        return real_save(self, *args, **kwargs)
+
+    monkeypatch.setattr(api, "validate_timing_data", validate)
+    monkeypatch.setattr(SessionStore, "save_item", save_item)
+    vids = config.paths.resolved_exams_dir / "videos"
+    vids.mkdir()
+    (vids / "de.mp4").write_bytes(b"fake")
+    res = client.put(
+        "/api/exam/timing", params={"id": "video:videos/de.mp4"}, json=standard_timing("de.mp4")
+    )
+    assert res.status_code == 200, res.text
+    assert _upload(client, _session(client), 1, 2.0).status_code == 200
+    assert on_loop == {"save_timing": False, "upload_item": False}
+
+
 def test_config_exposes_structure(client: TestClient):
     data = client.get("/api/config").json()
     assert data["structure"]["questions"]["11"]["resp_s"] == 60
@@ -162,6 +253,50 @@ def test_unknown_session_or_question(client: TestClient):
     # Path-like ids never reach the filesystem.
     for bad in ("a.b", "..", "x%5Cy"):
         assert client.get(f"/api/sessions/{bad}").status_code == 404, bad
+
+
+def test_delete_session_with_a_locked_folder_keeps_the_row(
+    client: TestClient, config: AppConfig, monkeypatch: pytest.MonkeyPatch
+):
+    """Windows: a file open inside the folder blocks the delete. Answer 409 and keep the session
+    listed rather than drop the row and orphan the audio."""
+    import os
+
+    sid = _session(client)
+    _upload(client, sid, 1, 2.0)
+    assert client.app.state.analysis.wait_idle(30)
+    folder = config.paths.data_dir / "sessions" / sid
+    real_replace = os.replace
+
+    def locked(src, dst):
+        if Path(src) == folder:
+            raise PermissionError("file in use")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", locked)
+    assert client.delete(f"/api/sessions/{sid}").status_code == 409
+    assert client.get(f"/api/sessions/{sid}").status_code == 200
+    assert any(folder.iterdir())  # the recordings are still there
+
+
+def test_delete_session_leftover_folder_is_swept_at_start(
+    client: TestClient, config: AppConfig, monkeypatch: pytest.MonkeyPatch
+):
+    from toeic_grader import sessions
+
+    sid = _session(client)
+    _upload(client, sid, 1, 2.0)
+    assert client.app.state.analysis.wait_idle(30)
+    root = config.paths.data_dir / "sessions"
+    monkeypatch.setattr(sessions.shutil, "rmtree", lambda *a, **k: None)  # rmtree "fails"
+    assert client.delete(f"/api/sessions/{sid}").json() == {"deleted": True}
+    assert client.get(f"/api/sessions/{sid}").status_code == 404
+    assert not (root / sid).exists()
+    leftovers = [p for p in root.iterdir() if p.name.startswith(".trash-")]
+    assert len(leftovers) == 1
+    monkeypatch.undo()
+    sessions.SessionStore(config)  # the next start empties the tombstones
+    assert not leftovers[0].exists()
 
 
 def test_delete_session_removes_files(client: TestClient, config: AppConfig):
@@ -293,6 +428,31 @@ def test_failed_analysis_is_reported(config: AppConfig):
     # instead of polling forever.
     row = next(r for r in client.get("/api/sessions").json() if r["id"] == sid)
     assert (row["recorded_count"], row["analyzed_count"], row["failed_count"]) == (1, 0, 1)
+
+
+def test_failure_while_storing_evidence_is_reported(
+    client: TestClient, config: AppConfig, monkeypatch: pytest.MonkeyPatch
+):
+    """Writing the evidence file is part of the analysis: if it fails (Windows: file locked)
+    the answer is marked failed, not left "recorded" for the page to poll forever."""
+    import os
+
+    real_replace = os.replace
+
+    def locked(src, dst):
+        if Path(dst).name == "q6.json":
+            raise PermissionError("evidence file in use")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", locked)
+    sid = _session(client)
+    files = {"main": ("main.wav", _voice_wav(15), "audio/wav")}
+    assert client.post(f"/api/sessions/{sid}/items/6", files=files).status_code == 200
+    assert client.app.state.analysis.wait_idle(30)
+    q6 = next(i for i in client.get(f"/api/sessions/{sid}/analysis").json()["items"] if i["q"] == 6)
+    assert q6["status"] == "failed" and "PermissionError" in q6["error"]
+    evidence = config.paths.data_dir / "sessions" / sid / "evidence"
+    assert not evidence.is_dir() or not any(evidence.iterdir())  # no half-written file
 
 
 def test_rerecord_during_analysis_is_analyzed_again(config: AppConfig):

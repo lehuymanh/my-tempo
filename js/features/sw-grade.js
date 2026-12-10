@@ -131,8 +131,17 @@
     const desktopStatus = container.querySelector('[data-sw-grade-desktop-status]');
     const refreshBtn = container.querySelector('[data-sw-grade-refresh]');
 
+    // Tải lại bài sau khi chấm (trang xem lại truyền vào, có thể là hàm async): lỗi (bộ máy tắt) thì báo, không im lặng.
+    const runDone = () => {
+      if (typeof onDone !== 'function') return;
+      Promise.resolve().then(() => onDone()).catch((err) => {
+        if (!alive) return;
+        TA.ui.toast((err && (err.userMessage || err.message)) || 'Không tải lại được điểm.', { type: 'error' });
+      });
+    };
+
     if (refreshBtn && typeof onDone === 'function') {
-      refreshBtn.addEventListener('click', () => onDone());
+      refreshBtn.addEventListener('click', () => runDone());
     }
     if (copyBtn) {
       copyBtn.addEventListener('click', () => {
@@ -223,7 +232,7 @@
             if (!alive) return;
             if (job && job.state === 'done') {
               TA.ui.toast('Claude đã chấm xong toàn bộ bài.');
-              if (typeof onDone === 'function') onDone();
+              runDone();
               return;
             }
             if (bar) bar.hidden = true;
@@ -231,7 +240,7 @@
               stepEl.className = job && job.state === 'stopped' ? 'xs muted' : 'xs sw-error-text';
               stepEl.textContent = `${(job && job.error) || 'Lượt chấm đã dừng.'} Bấm "Chấm tự động" để chạy lại (câu đã chấm được giữ).`;
             }
-            if (typeof onDone === 'function' && job && Number(job.done) > 0) onDone();
+            if (job && Number(job.done) > 0) runDone();
           } catch (err) {
             if (!alive) return;
             if (bar) bar.hidden = true;
@@ -319,7 +328,7 @@
                 if (!alive) return;
                 if (job && job.summary_saved) {
                   TA.ui.toast(`Claude API đã chấm xong. Chi phí ước tính: ${fmtUsd(job.cost_usd)}.`, { timeout: 8000 });
-                  if (typeof onDone === 'function') onDone();
+                  runDone();
                   return;
                 }
                 if (progEl) {

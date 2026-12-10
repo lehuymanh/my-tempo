@@ -76,8 +76,12 @@ class FakeClient:
     def stream(self, **request: Any) -> Any:
         self.calls.append(request)
         out = self.reply(request)
-        usage = SimpleNamespace(input_tokens=1000, output_tokens=500,
-                                cache_read_input_tokens=200, cache_creation_input_tokens=None)
+        usage = SimpleNamespace(
+            input_tokens=1000,
+            output_tokens=500,
+            cache_read_input_tokens=200,
+            cache_creation_input_tokens=None,
+        )
         msg = SimpleNamespace(
             stop_reason="refusal" if out == "refusal" else "end_turn",
             content=[SimpleNamespace(type="text", text=json.dumps(out))],
@@ -107,8 +111,14 @@ def asked_q(request: dict[str, Any]) -> int | None:
 def writing_grade(q: int, score: int = 2) -> dict[str, Any]:
     task = "write_sentence" if q <= 5 else "respond_email" if q <= 7 else "opinion_essay"
     return {
-        "q": q, "task": task, "score": score, "rationale": "r", "confidence": "high",
-        "limitations": [], "corrected_en": None, "sample_en": "Sample.",
+        "q": q,
+        "task": task,
+        "score": score,
+        "rationale": "r",
+        "confidence": "high",
+        "limitations": [],
+        "corrected_en": None,
+        "sample_en": "Sample.",
         "feedback_vi": {"strengths": [], "issues": [], "practice": []},
     }
 
@@ -243,8 +253,9 @@ def test_refuses_without_key_or_when_not_ready(config):
 
 
 def test_web_endpoints(config):
-    client = TestClient(create_app(config, fake_transcriber()), base_url=BASE,
-                        headers={"Origin": BASE})
+    client = TestClient(
+        create_app(config, fake_transcriber()), base_url=BASE, headers={"Origin": BASE}
+    )
     assert client.get("/api/claude-api").json()["has_key"] is False
     bad = client.put("/api/claude-api/key", json={"key": "short key"})
     assert bad.status_code == 422 and "short key" not in bad.text

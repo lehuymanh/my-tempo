@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
+import tempfile
+import time
 from dataclasses import dataclass, field
 from functools import cache
 from importlib import resources
@@ -59,6 +63,34 @@ def read_json(path: Path, report: ValidationReport) -> Any | None:
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         report.error(str(path.name), f"JSON không hợp lệ: {exc}")
     return None
+
+
+REPLACE_RETRIES = 3  # Windows refuses os.replace while another handle has the target open
+
+
+def write_json_atomic(path: Path, data: Any, *, indent: int = 2) -> None:
+    """Write `data` as UTF-8 JSON so readers see the old file or the new one, never a torn mix.
+
+    A temporary file in the same folder (unique per call, so overlapping writers do not share
+    one) replaces `path`; on failure the temporary file is removed and `path` is untouched.
+    """
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(data, ensure_ascii=False, indent=indent))
+        for attempt in range(REPLACE_RETRIES):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if attempt == REPLACE_RETRIES - 1:
+                    raise
+                time.sleep(0.05 * (attempt + 1))
+    except BaseException:
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+        raise
 
 
 def safe_child(base: Path, name: str) -> Path | None:

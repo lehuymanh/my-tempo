@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { ROOT, ACCENTS, VOCAB_AUDIO_EXT, readJSON, writeJSON, fold, localToday, wordProblem } from './content.mjs';
+import { ROOT, ACCENTS, VOCAB_AUDIO_EXT, readJSON, writeJSON, atomicWrite, fold, localToday, wordProblem } from './content.mjs';
 import { createClient, NetError, wiktionaryPages, pageRecordings, commonsFiles, audioKind } from './wikimedia.mjs';
 
 /** Thư mục tệp từ vựng (tương đối từ gốc dự án) và tệp ghi công trong đó. */
@@ -56,18 +56,8 @@ export function writeCredits(root, credits) {
   atomicWrite(abs(root, CREDITS), `${JSON.stringify(sorted, null, 2)}\n`);
 }
 
-/** Ghi tệp qua tệp tạm rồi đổi tên: không bao giờ để lại tệp ghi dở. */
-export function atomicWrite(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}-${crypto.randomBytes(4).toString('hex')}.part`;
-  try {
-    fs.writeFileSync(tmp, data, { flag: 'wx' });
-    fs.renameSync(tmp, file);
-  } catch (e) {
-    try { fs.rmSync(tmp, { force: true }); } catch { /* bỏ qua */ }
-    throw e;
-  }
-}
+/** Ghi tệp qua tệp tạm rồi đổi tên (định nghĩa ở content.mjs; giữ xuất ở đây cho images.mjs và nơi gọi cũ). */
+export { atomicWrite };
 
 /**
  * Tên tệp trong dir cho nội dung có mã sha: tên đầu tiên còn trống (make('') rồi make('-2')…), hoặc tên đang giữ

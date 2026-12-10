@@ -15,6 +15,8 @@ export const CONFIG_NAME = '.backup-sync.json';
 export const DEFAULT_KEEP = 14;
 export const MIN_KEEP = 3;
 export const MAX_KEEP = 60;
+/** Sao lưu đồng bộ tự động lỗi thì chờ chừng này mới tự thử lại (runCloudBackup, force: false). */
+export const AUTO_RETRY_MS = 60 * 60 * 1000;
 export const BACKUP_FILE_RE = /^(nhip|noi-viet)-(\d{4}-\d{2}-\d{2})\.(db|json|sqlite3)$/;
 
 const FORBIDDEN_SEGMENTS = new Set(['.git', '.ssh', '.gnupg', '.aws', '.kube']);
@@ -246,6 +248,13 @@ export function runCloudBackup({ h, dataDir, root, config = null, day = localISO
   const cfg = normalizeConfig(config || readSyncConfig(dataDir));
   if (!cfg.dir) {
     return { ok: false, error: 'Chưa cấu hình thư mục sao lưu đồng bộ.' };
+  }
+
+  // Lần trước lỗi (ổ đầy, thư mục mất…): lần tự động (mỗi /api/tx) chờ AUTO_RETRY_MS rồi mới thử lại cả bản, khỏi chép
+  // lại toàn bộ CSDL sau mỗi lần ghi; bấm tay (force) vẫn chạy ngay
+  const sinceFail = cfg.lastStatus === 'error' && cfg.lastRunAt ? Date.now() - Date.parse(cfg.lastRunAt) : NaN;
+  if (!force && sinceFail >= 0 && sinceFail < AUTO_RETRY_MS) { // NaN (chưa lỗi, ngày hỏng), giờ máy lùi: không chờ
+    return { ok: false, skipped: true, backoff: true, error: cfg.lastError || 'Lần sao lưu đồng bộ trước bị lỗi.' };
   }
 
   const v = validateSyncDir(cfg.dir, { root, dataDir });

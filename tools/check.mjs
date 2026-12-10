@@ -5,6 +5,7 @@
  * nên đọc phần cuối là đủ. Build lỗi thì không chạy test; test trượt thì in chi tiết phần trượt.
  * Bộ máy Nói & Viết (engine/, Python): chạy thêm pytest khi engine/ có thay đổi chưa commit, khi gõ
  * `npm run check -- --engine`, hoặc trên CI (biến CI); không thì dòng cuối ghi "engine: không đổi" (kế hoạch v4, G4).
+ * Cùng lúc chạy ruff (lint + định dạng) của engine/: lỗi ruff làm check trượt như test trượt.
  * Xem từng test: npm test. Mã thoát: 0 đạt · 1 không đạt.
  */
 import fs from 'node:fs';
@@ -79,6 +80,19 @@ export function engineLine(p) {
   return `engine: ${p.passed} đạt${p.failed ? `, ${p.failed} trượt` : ''}${p.errors ? `, ${p.errors} lỗi` : ''}${p.skipped ? `, ${p.skipped} bỏ qua` : ''}`;
 }
 
+/**
+ * Kết quả ruff của engine/ từ hai lần chạy (lint `ruff check`, định dạng `ruff format --check`): { status, out }.
+ * Venv thiếu ruff (cài không kèm nhóm dev) thì chỉ ghi chú, không làm trượt; CI cài đủ bằng `uv sync --locked`.
+ */
+export function ruffResult(lint, format) {
+  const missing = (r) => /No module named ruff/.test(r.out || '');
+  if (missing(lint) || missing(format)) return { ok: true, note: 'ruff: chưa cài trong engine/.venv (cd engine; uv sync)' };
+  const bad = [];
+  if (lint.status !== 0) bad.push('lỗi lint (cd engine; uv run ruff check .)');
+  if (format.status !== 0) bad.push('chưa định dạng (cd engine; uv run ruff format .)');
+  return { ok: !bad.length, note: bad.length ? `ruff: ${bad.join(', ')}` : 'ruff: đạt' };
+}
+
 /** Các tệp test: tools/test.mjs và mọi tools/tests/*.test.mjs (mỗi phần mới có tệp test riêng). */
 export function testFiles(root = ROOT) {
   const dir = path.join(root, 'tools', 'tests');
@@ -141,7 +155,21 @@ function runEngine(env) {
     const i = out.indexOf('short test summary info');
     console.log(`\n${(i >= 0 ? out.slice(out.lastIndexOf('\n', i) + 1) : out.split('\n').slice(-40).join('\n')).trimEnd()}\n`);
   }
-  return { ok, note: engineLine(pytestSummary(out)) };
+  const r = runRuff(env);
+  return { ok: ok && r.ok, note: `${engineLine(pytestSummary(out))} · ${r.note}` };
+}
+
+/** ruff check + ruff format --check trong engine/ (như cấu hình [tool.ruff] của engine/pyproject.toml); in lỗi nếu có. */
+function runRuff(env) {
+  const run = (args) => {
+    const p = spawnSync(enginePython(), ['-m', 'ruff', ...args], { cwd: path.join(ROOT, 'engine'), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, env });
+    return { status: p.status ?? 1, out: stripAnsi(`${p.stdout || ''}${p.stderr || ''}`) };
+  };
+  const lint = run(['check', '--quiet', '--no-cache', '.']);
+  const format = run(['format', '--check', '--quiet', '--no-cache', '.']);
+  const r = ruffResult(lint, format);
+  if (!r.ok) for (const x of [lint, format]) if (x.status !== 0 && x.out.trim()) console.log(`\n${x.out.trim().split('\n').slice(0, 40).join('\n')}\n`);
+  return r;
 }
 
 // Chạy trực tiếp (không phải import từ tools/test.mjs)

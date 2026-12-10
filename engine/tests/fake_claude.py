@@ -32,20 +32,32 @@ def main(args: list[str]) -> int:
         print("2.1.330 (Claude Code)")
         return 0
     if args[:2] == ["auth", "status"]:
-        print(json.dumps({
-            "loggedIn": os.environ.get("FAKE_CLAUDE_LOGGED_IN", "1") == "1",
-            "authMethod": os.environ.get("FAKE_CLAUDE_AUTH", "claude.ai"),
-            "subscriptionType": "max",
-            "email": "learner@example.com",
-        }))
+        print(
+            json.dumps(
+                {
+                    "loggedIn": os.environ.get("FAKE_CLAUDE_LOGGED_IN", "1") == "1",
+                    "authMethod": os.environ.get("FAKE_CLAUDE_AUTH", "claude.ai"),
+                    "subscriptionType": "max",
+                    "email": "learner@example.com",
+                }
+            )
+        )
         return 0
     assert "-p" in args, args
     prompt = sys.stdin.read()
     mcp = json.loads(Path(args[args.index("--mcp-config") + 1]).read_text("utf-8"))
-    Path(os.environ["FAKE_CLAUDE_LOG"]).write_text(json.dumps({
-        "argv": args, "prompt": prompt, "mcp": mcp, "cwd": os.getcwd(),
-        "has_api_key": "ANTHROPIC_API_KEY" in os.environ,
-    }), "utf-8")
+    Path(os.environ["FAKE_CLAUDE_LOG"]).write_text(
+        json.dumps(
+            {
+                "argv": args,
+                "prompt": prompt,
+                "mcp": mcp,
+                "cwd": os.getcwd(),
+                "has_api_key": "ANTHROPIC_API_KEY" in os.environ,
+            }
+        ),
+        "utf-8",
+    )
     emit({"type": "system", "subtype": "init", "mcp_servers": [{"name": "toeic-speaking"}]})
     mode = os.environ.get("FAKE_CLAUDE_MODE", "grade")
     if mode == "hang":
@@ -53,8 +65,14 @@ def main(args: list[str]) -> int:
         return 0
     if mode == "fail":
         print("some warning on stderr")
-        emit({"type": "result", "subtype": "success", "is_error": True,
-              "result": "Not logged in · Please run /login"})
+        emit(
+            {
+                "type": "result",
+                "subtype": "success",
+                "is_error": True,
+                "result": "Not logged in · Please run /login",
+            }
+        )
         return 1
 
     sys.path.insert(0, str(Path(__file__).parent))

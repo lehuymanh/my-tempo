@@ -3,7 +3,7 @@
  * Thiết kế và số đo: docs/ADR-003-nhip-v2.md (quyết định 3), docs/thiet-ke-v2.html mục 3.
  *
  *   openDb(tệp, { readOnly })        → { db, st, file }   (tạo bảng nếu chưa có; WAL; readOnly cho MCP)
- *   importState(h, state, opts)      → số bản ghi; thay TOÀN BỘ dữ liệu bằng một trạng thái (sao lưu, lần đầu)
+ *   importState(h, state, { client }) → số bản ghi; thay TOÀN BỘ dữ liệu bằng một trạng thái (sao lưu, lần đầu)
  *   applyOps(h, ops, client)         → rev mới; mọi thao tác trong MỘT giao dịch, lỗi thì không ghi gì
  *   assembleState(h, { logWindow })  → { rev, body }: chuỗi JSON đúng hình TA.store (nối chuỗi, không parse từng dòng)
  *   isEmpty(h), currentRev(h), backupTo(h, tệp), exportState(h) (JSON "Xuất sao lưu"), learnerInsights(h)
@@ -16,6 +16,7 @@
  * CREATE TABLE IF NOT EXISTS nên nhip.db cũ được thêm bảng khi mở. Lần thi dở (`examRun`) nằm trong bản ghi bài tập.
  */
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -149,17 +150,16 @@ export function isEmpty(h) {
   return !h.db.prepare('SELECT 1 FROM meta LIMIT 1').get();
 }
 
-/** Thay toàn bộ dữ liệu học bằng `state` (hình TA.store). Nhật ký ôn đầy đủ có thể đưa riêng qua opts.fullLog. */
-export function importState(h, state, { client = 'import', fullLog = null, keepLog = false } = {}) {
+/** Thay toàn bộ dữ liệu học bằng `state` (hình TA.store), kể cả nhật ký ôn (lấy từ state.reviewLog). */
+export function importState(h, state, { client = 'import' } = {}) {
   if (!state || typeof state !== 'object') throw new Error('dữ liệu nhập không phải đối tượng');
   const { db, st } = h;
   return tx(db, () => {
-    for (const t of ['mistakes', 'exercises', 'cards', 'sessions', 'dictations', 'notes', 'daily', 'meta']) db.exec(`DELETE FROM ${t}`);
-    if (!keepLog) db.exec('DELETE FROM review_log');
+    for (const t of ['mistakes', 'exercises', 'cards', 'sessions', 'dictations', 'notes', 'daily', 'meta', 'review_log']) db.exec(`DELETE FROM ${t}`);
     for (const k of META_KEYS) st.meta.run(k, J(state[k] ?? null));
     let n = 0;
     for (const coll of COLLS) (Array.isArray(state[coll]) ? state[coll] : []).forEach((r, i) => { PUT[coll](st, r, i); n++; });
-    for (const r of fullLog || state.reviewLog || []) putLog(st, r);
+    for (const r of Array.isArray(state.reviewLog) ? state.reviewLog : []) putLog(st, r);
     for (const [d, v] of Object.entries(state.daily || {})) st.daily.run(d, J(v ?? {}));
     st.change.run(Date.now(), client, '*', '*', 'import');
     return n;
@@ -222,11 +222,20 @@ export function assembleState(h, { logWindow = LOG_WINDOW } = {}) {
   return { rev, body };
 }
 
-/** Bản sao lưu nhất quán (chạy được khi WAL đang mở). */
+/**
+ * Bản sao lưu nhất quán (chạy được khi WAL đang mở). VACUUM INTO vào tệp tạm cùng thư mục rồi đổi tên đè lên `dest`:
+ * lỗi giữa chừng (ổ đầy…) thì bản cũ ở `dest` còn nguyên, không để lại tệp ghi dở; lỗi được ném ra cho nơi gọi.
+ */
 export function backupTo(h, dest) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-  fs.rmSync(dest, { force: true });
-  h.db.exec(`VACUUM INTO '${String(dest).replace(/'/g, "''")}'`);
+  const tmp = path.join(path.dirname(dest), `.${path.basename(dest)}.${process.pid}-${crypto.randomBytes(4).toString('hex')}.tmp`);
+  try {
+    h.db.exec(`VACUUM INTO '${String(tmp).replace(/'/g, "''")}'`);
+    fs.renameSync(tmp, dest);
+  } catch (err) {
+    fs.rmSync(tmp, { force: true });
+    throw err;
+  }
   return dest;
 }
 

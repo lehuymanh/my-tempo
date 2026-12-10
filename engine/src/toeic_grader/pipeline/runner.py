@@ -16,6 +16,7 @@ from typing import Any
 
 from toeic_grader.config import AppConfig
 from toeic_grader.db import connect, migrate
+from toeic_grader.exams.common import write_json_atomic
 from toeic_grader.paths import bundle_root, db_path, sessions_dir
 from toeic_grader.pipeline import PIPELINE_VERSION
 from toeic_grader.pipeline.asr import MODEL_REPOS, AsrEngine
@@ -145,21 +146,21 @@ class Analyzer:
             errors = validate_evidence(ev)
             if errors:
                 raise AnalysisError("evidence không qua schema: " + "; ".join(errors[:5]))
-        except Exception as exc:
+            if self._take(session_id, q, wav) != take:
+                # Re-recorded while this ran: the queue analyzes the new take (P6 lỗi 9).
+                raise StaleRecording(f"{session_id} q{q} được ghi lại trong lúc phân tích")
+            rel = f"evidence/q{q}.json"
+            out = folder / rel
+            out.parent.mkdir(exist_ok=True)
+            write_json_atomic(out, ev, indent=1)  # retries a briefly locked file, no tmp left
+            if not self._mark_done(session_id, q, rel, ev, time.perf_counter() - t0, take):
+                raise StaleRecording(f"{session_id} q{q} được ghi lại trong lúc phân tích")
+        except StaleRecording:
+            raise
+        except Exception as exc:  # storing the result fails the answer too, never leaves it hanging
             if self._take(session_id, q, wav) == take:
                 self._mark_failed(session_id, q, f"{type(exc).__name__}: {exc}")
             raise
-        if self._take(session_id, q, wav) != take:
-            # Re-recorded while this ran: the queue analyzes the new take (P6 lỗi 9).
-            raise StaleRecording(f"{session_id} q{q} được ghi lại trong lúc phân tích")
-        rel = f"evidence/q{q}.json"
-        out = folder / rel
-        out.parent.mkdir(exist_ok=True)
-        tmp = out.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(ev, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(out)
-        if not self._mark_done(session_id, q, rel, ev, time.perf_counter() - t0, take):
-            raise StaleRecording(f"{session_id} q{q} được ghi lại trong lúc phân tích")
         return ev
 
     def _take(self, session_id: str, q: int, wav: Path) -> tuple[Any, ...]:
@@ -297,12 +298,6 @@ class AnalysisQueue:
                 self._thread = threading.Thread(target=self._work, name="analysis", daemon=True)
                 self._thread.start()
         self._q.put(job)
-
-    def enqueue_session(self, session_id: str) -> list[int]:
-        qs = self.analyzer.recorded_questions(session_id)
-        for q in qs:
-            self.enqueue(session_id, q)
-        return qs
 
     def state(self, session_id: str) -> dict[str, Any]:
         with self._lock:

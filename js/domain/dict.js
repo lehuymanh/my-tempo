@@ -32,7 +32,6 @@
     const c = window.TA_DICT_LEARNER;
     return c && typeof c === 'object' && c.w && typeof c.w === 'object' ? c : null;
   }
-  const isLearnerLoaded = () => !!currentLearner();
 
   let pending = null;
   let pendingLearner = null;
@@ -880,7 +879,7 @@
   }
 
   TA.dict = {
-    CORE_SRC, LEARNER_SRC, ensureCore, isLoaded, current, ensureLearner, isLearnerLoaded, currentLearner,
+    CORE_SRC, LEARNER_SRC, ensureCore, isLoaded, current, ensureLearner, currentLearner,
     coreKey, inflectionIndex, entryOf, lookupCore, lookupLearner, sessionExamples, formsOf, familyOf, levelOf, pronOf, fromCore,
     scoreExample, rankExamples,
     tokenizeIpa, normalizeIpa, compareIpa, validateIpa, inflectIpa, witnessesFor, crossCheck, checkIpa,

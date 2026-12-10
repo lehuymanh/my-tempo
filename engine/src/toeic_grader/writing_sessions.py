@@ -27,6 +27,8 @@ from toeic_grader.sessions import (
     _new_session_id,
     _now,
     pick_questions,
+    remove_session,
+    sweep_tombstones,
 )
 
 MAX_ANSWER_CHARS = 20_000  # ~3,000 words: more than anyone types in 30 minutes
@@ -43,6 +45,7 @@ class WritingStore:
         self.data_dir = config.paths.data_dir
         self.root = self.data_dir / "writing_sessions"
         self.root.mkdir(parents=True, exist_ok=True)
+        sweep_tombstones(self.root)
         conn = self._connect()
         try:
             migrate(conn)
@@ -443,18 +446,13 @@ class WritingStore:
         return path
 
     def delete(self, session_id: str) -> None:
-        folder = self._dir(session_id)
-        existed = folder.is_dir()
-        conn = self._connect()
-        try:
-            with conn:
-                cur = conn.execute("DELETE FROM writing_sessions WHERE id = ?", (session_id,))
-        finally:
-            conn.close()
-        if existed and folder.resolve().is_relative_to(self.root.resolve()):
-            shutil.rmtree(folder)
-        if cur.rowcount == 0 and not existed:
-            raise SessionNotFound(session_id)
+        remove_session(
+            self._connect,
+            "DELETE FROM writing_sessions WHERE id = ?",
+            self.root,
+            session_id,
+            self._dir(session_id),
+        )
 
 
 def _score(raw: int, qs: list[int]) -> dict[str, Any]:

@@ -81,7 +81,8 @@ def make_docx(paragraphs: list[str | bytes], extra: dict[str, bytes] | None = No
         z.writestr(
             "word/_rels/document.xml.rels",
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            + "".join(rels) + "</Relationships>",
+            + "".join(rels)
+            + "</Relationships>",
         )
         for name, data in {**media, **(extra or {})}.items():
             z.writestr(name, data)
@@ -108,13 +109,18 @@ def test_bad_files_are_refused():
 def test_draft_is_guessed_from_the_text():
     items = guess_items([{"text": "\n".join(TEXT)}, {"image": "sources/img-01.png"}])
     assert [i["words"] for i in items[:5]] == [
-        ["woman", "bicycle"], ["book", "while"], ["cars", "parked"], ["menu", "look at"],
+        ["woman", "bicycle"],
+        ["book", "while"],
+        ["cars", "parked"],
+        ["menu", "look at"],
         ["because", "tired"],
     ]
     assert items[0]["image"] == "sources/img-01.png" and items[1]["image"] == ""
     six, seven = items[5], items[6]
     assert six["email"] == {
-        "subject": "Library volunteers", "sent": "June 4, 10:12 A.M.", "body": six["email"]["body"],
+        "subject": "Library volunteers",
+        "sent": "June 4, 10:12 A.M.",
+        "body": six["email"]["body"],
     }  # From/To are not kept
     body = six["email"]["body"]
     assert body.startswith("We need volunteers") and "Please reply" in body
@@ -126,13 +132,26 @@ def test_draft_is_guessed_from_the_text():
 
 def test_email_header_from_a_word_table():
     """A table read column by column gives the four labels first, then the four values."""
-    text = ["Câu 6.", "FROM:", "TO:", "SUBJECT:", "SENT:", "Piero Caggia",
-            "artlesson@ikedasartstudio.com", "Art lesson", "August 17, 10:30 A.M.", "Hello,",
-            "I saw your advertisement about art lessons.",
-            "Directions: Respond to the e-mail as if you are the art instructor."]
+    text = [
+        "Câu 6.",
+        "FROM:",
+        "TO:",
+        "SUBJECT:",
+        "SENT:",
+        "Piero Caggia",
+        "artlesson@ikedasartstudio.com",
+        "Art lesson",
+        "August 17, 10:30 A.M.",
+        "Hello,",
+        "I saw your advertisement about art lessons.",
+        "Directions: Respond to the e-mail as if you are the art instructor.",
+    ]
     email = guess_items([{"text": "\n".join(text)}])[5]["email"]
-    assert email == {"subject": "Art lesson", "sent": "August 17, 10:30 A.M.",
-                     "body": "Hello,\nI saw your advertisement about art lessons."}
+    assert email == {
+        "subject": "Art lesson",
+        "sent": "August 17, 10:30 A.M.",
+        "body": "Hello,\nI saw your advertisement about art lessons.",
+    }
 
 
 def test_import_then_complete_the_pack(tmp_path: Path):
@@ -143,7 +162,9 @@ def test_import_then_complete_the_pack(tmp_path: Path):
     sources = json.loads((folder / "sources" / "sources.json").read_text("utf-8"))
     assert sources["files"] == ["De thi 1.docx", "p3.png"]
     assert [b.get("image") for b in sources["blocks"] if "image" in b] == [
-        "sources/img-01.png", "sources/img-02.png", "sources/img-03.png",
+        "sources/img-01.png",
+        "sources/img-02.png",
+        "sources/img-03.png",
     ]
     data = json.loads((folder / "writing.json").read_text("utf-8"))
     for q in (3, 4, 5):
@@ -173,8 +194,10 @@ def test_import_and_edit_through_the_api(tmp_path: Path):
     app = create_app(cfg, fake_transcriber())
     client = TestClient(app, base_url=base, headers={"Origin": base})
     docx = make_docx([*TEXT[:7], PNG, *TEXT[7:]])
-    files = [("files", ("de.docx", docx, "application/octet-stream")),
-             ("files", ("trang2.png", PNG, "image/png"))]
+    files = [
+        ("files", ("de.docx", docx, "application/octet-stream")),
+        ("files", ("trang2.png", PNG, "image/png")),
+    ]
     res = client.post("/api/writing/import", files=files, data={"title": "Đề Word"})
     assert res.status_code == 200, res.text
     exam_id = res.json()["exam_id"]
@@ -186,7 +209,8 @@ def test_import_and_edit_through_the_api(tmp_path: Path):
     draft = client.get("/api/writing/draft", params={"id": exam_id}).json()
     assert draft["data"]["items"][0]["words"] == ["woman", "bicycle"]
     assert [b["image"] for b in draft["sources"]["blocks"] if "image" in b] == [
-        "sources/img-01.png", "sources/img-02.png",
+        "sources/img-01.png",
+        "sources/img-02.png",
     ]
     src = client.get("/api/writing/source", params={"id": exam_id, "name": "sources/img-02.png"})
     assert src.status_code == 200 and src.content == PNG
@@ -224,14 +248,16 @@ def make_pdf(lines: list[str], rgb, jpeg: bytes) -> bytes:
     def image(data: bytes, w: int, h: int, flate: bool):
         obj = DecodedStreamObject()
         obj.set_data(data)
-        obj.update({
-            NameObject("/Type"): NameObject("/XObject"),
-            NameObject("/Subtype"): NameObject("/Image"),
-            NameObject("/Width"): NumberObject(w),
-            NameObject("/Height"): NumberObject(h),
-            NameObject("/ColorSpace"): NameObject("/DeviceRGB"),
-            NameObject("/BitsPerComponent"): NumberObject(8),
-        })
+        obj.update(
+            {
+                NameObject("/Type"): NameObject("/XObject"),
+                NameObject("/Subtype"): NameObject("/Image"),
+                NameObject("/Width"): NumberObject(w),
+                NameObject("/Height"): NumberObject(h),
+                NameObject("/ColorSpace"): NameObject("/DeviceRGB"),
+                NameObject("/BitsPerComponent"): NumberObject(8),
+            }
+        )
         if not flate:
             obj[NameObject("/Filter")] = NameObject("/DCTDecode")
             return obj
@@ -239,19 +265,25 @@ def make_pdf(lines: list[str], rgb, jpeg: bytes) -> bytes:
 
     writer = PdfWriter()
     page = writer.add_blank_page(612, 792)
-    font = DictionaryObject({
-        NameObject("/Type"): NameObject("/Font"),
-        NameObject("/Subtype"): NameObject("/Type1"),
-        NameObject("/BaseFont"): NameObject("/Helvetica"),
-    })
+    font = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        }
+    )
     h, w, _ = rgb.shape
-    page[NameObject("/Resources")] = DictionaryObject({
-        NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)}),
-        NameObject("/XObject"): DictionaryObject({
-            NameObject("/Im1"): writer._add_object(image(rgb.tobytes(), w, h, True)),
-            NameObject("/Im2"): writer._add_object(image(jpeg, 64, 40, False)),
-        }),
-    })
+    page[NameObject("/Resources")] = DictionaryObject(
+        {
+            NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)}),
+            NameObject("/XObject"): DictionaryObject(
+                {
+                    NameObject("/Im1"): writer._add_object(image(rgb.tobytes(), w, h, True)),
+                    NameObject("/Im2"): writer._add_object(image(jpeg, 64, 40, False)),
+                }
+            ),
+        }
+    )
     esc = [ln.replace("(", r"\(").replace(")", r"\)") for ln in lines]  # PDF string literals
     text = "".join(f"1 0 0 1 72 {720 - 16 * i} Tm ({ln}) Tj\n" for i, ln in enumerate(esc))
     content = DecodedStreamObject()

@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import io
 import json
-import os
 import posixpath
 import re
 import xml.etree.ElementTree as ET
@@ -22,7 +21,7 @@ from typing import Any
 
 import numpy as np
 
-from toeic_grader.exams.common import ExamError, ValidationReport, safe_child
+from toeic_grader.exams.common import ExamError, ValidationReport, safe_child, write_json_atomic
 from toeic_grader.exams.importer import safe_slug, unique_folder
 from toeic_grader.exams.writing import WRITING_NAME, validate_writing
 
@@ -279,7 +278,8 @@ def guess_items(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         emails.append({"email": email, "directions": directions})
     # The essay question: the longest remaining line that reads like one.
     rest = [
-        ln for ln in lines[i:]
+        ln
+        for ln in lines[i:]
         if not _DIRECTIONS.match(ln) and not _QUESTION_MARK.match(ln) and len(ln.split()) >= 6
     ]
     question = max(rest, key=lambda ln: ("?" in ln, len(ln)), default="")
@@ -293,22 +293,20 @@ def guess_items(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for q in range(1, 6)
     ]
     for q in (6, 7):
-        found = emails[q - 6] if q - 6 < len(emails) else {
-            "email": {"subject": "", "sent": "", "body": ""},
-            "directions": "",
-        }
+        found = (
+            emails[q - 6]
+            if q - 6 < len(emails)
+            else {
+                "email": {"subject": "", "sent": "", "body": ""},
+                "directions": "",
+            }
+        )
         items.append({"q": q, "task": "respond_email", **found})
     items.append({"q": 8, "task": "opinion_essay", "question": question})
     return items
 
 
 # --- packs ----------------------------------------------------------------------------------
-
-
-def _write_json(path: Path, data: Any) -> None:
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
 
 
 def import_files(
@@ -358,14 +356,14 @@ def _create_draft(
             stored.append({"image": name, **({"at_s": b["at_s"]} if "at_s" in b else {})})
         else:
             stored.append({"text": b["text"]})
-    _write_json(folder / SOURCES / SOURCES_NAME, {"files": names, "blocks": stored})
+    write_json_atomic(folder / SOURCES / SOURCES_NAME, {"files": names, "blocks": stored})
     pack = {
         "test_id": folder.name[:64],
         "title": title,
         "source": ", ".join(names),
         "items": guess_items(stored if guess else []),
     }
-    _write_json(folder / WRITING_NAME, pack)
+    write_json_atomic(folder / WRITING_NAME, pack)
     return folder.name, validate_writing(folder)[0]
 
 
@@ -454,7 +452,7 @@ def save_pack(folder: Path, data: Any) -> ValidationReport:
         raise ExamError("Dữ liệu đề không hợp lệ")
     old = raw_pack(folder)
     data = {**data, "test_id": old.get("test_id") or folder.name[:64]}
-    _write_json(folder / WRITING_NAME, data)
+    write_json_atomic(folder / WRITING_NAME, data)
     return validate_writing(folder)[0]
 
 
@@ -481,8 +479,10 @@ def crop_picture(folder: Path, q: int, source: str, box: list[float]) -> str:
         raise ExamError("crop phải là [trái, trên, phải, dưới], mỗi số từ 0 đến 1")
     rgb = read_rgb(path)
     h, w, _ = rgb.shape
-    part = rgb[int(box[1] * h) : max(int(box[3] * h), int(box[1] * h) + 1),
-               int(box[0] * w) : max(int(box[2] * w), int(box[0] * w) + 1)]
+    part = rgb[
+        int(box[1] * h) : max(int(box[3] * h), int(box[1] * h) + 1),
+        int(box[0] * w) : max(int(box[2] * w), int(box[0] * w) + 1),
+    ]
     return save_picture(folder, q, encode_png(np.ascontiguousarray(part)))
 
 

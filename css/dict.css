@@ -217,5 +217,4 @@
   .dict-ext__link:hover { color: var(--accent-text); }
 }
 .dict-ext__link:active { transform: scale(0.97); }
-body.is-exam-strict .dict-ext { display: none; }
 @media print { .dict-ext { display: none; } }

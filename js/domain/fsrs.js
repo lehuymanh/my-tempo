@@ -214,12 +214,6 @@
     };
   }
 
-  /** R hiện tại của thẻ (null nếu chưa có trạng thái FSRS). */
-  function cardRetrievability(srs, today, w = W) {
-    if (!srs || !srs.last || !Number.isFinite(srs.stability)) return null;
-    return retrievability(Math.max(0, util().diffDays(srs.last, today)), srs.stability, w);
-  }
-
   // ---------- Dùng trong ứng dụng ----------
   /** Tham số từ cài đặt: { w (21 số hoặc mặc định), retention (0,7–0,99; mặc định 0,9) }. Tham số hỏng → mặc định. */
   function optsOf(settings) {
@@ -303,7 +297,7 @@
   TA.fsrs = {
     W, S_MIN, S_MAX, DAY_MS, params, retrievability, intervalRaw, nextInterval, initS, initD, nextD, recallS,
     forgetLong, forgetS, shortS, nextState, fromSm2, historyOf, replay, migrate, fuzzRange, seeded, fuzz,
-    schedule, cardRetrievability,
+    schedule,
     optsOf, memory, sameDay, withMemory, recall, convertAll, hasMemory,
   };
   if (TA.srs && typeof TA.srs.register === 'function') {

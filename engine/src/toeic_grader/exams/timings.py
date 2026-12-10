@@ -43,10 +43,6 @@ STANDARD: dict[int, QuestionSpec] = {
 TOTAL_RESPONSE_S = sum(spec.resp_s for spec in STANDARD.values())
 
 
-def task_for(q: int) -> Task:
-    return STANDARD[q].task
-
-
 def as_public_dict() -> dict[str, object]:
     """Structure exposed to the browser so the UI never hard-codes timings."""
     return {

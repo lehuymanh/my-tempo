@@ -2,7 +2,7 @@
  * Bộ máy giả cho tools/tests/engine.test.mjs: giữ đúng giao kèo của `toeic-app serve --engine --exit-on-stdin-close`
  * (khoá TOEIC_ENGINE_KEY ≥ 32 ký tự, một dòng JSON sẵn sàng, cần X-Engine-Key, từ chối Origin, tắt khi stdin đóng).
  * FAKE_ENGINE_MODE: ok (mặc định) | die (thoát trước khi sẵn sàng) | hang (không bao giờ sẵn sàng) | garbage (dòng lạ).
- * Đường: /api/exit (thoát mã 1), /api/page (trả HTML kèm Set-Cookie), còn lại trả lại yêu cầu dưới dạng JSON.
+ * Đường: /api/exit (thoát mã 1), /api/hang (không bao giờ trả lời), /api/page (trả HTML kèm Set-Cookie), còn lại trả lại yêu cầu dưới dạng JSON.
  */
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -24,6 +24,8 @@ if (mode === 'ok') {
     req.on('end', () => {
       const url = new URL(req.url, 'http://x');
       if (url.pathname === '/api/exit') { res.end('{}'); setTimeout(() => process.exit(1), 20); return; }
+      // Bộ máy treo: nhận yêu cầu mà không bao giờ trả lời (máy chủ Nhịp phải tự cắt sau proxyIdleMs, trả 504)
+      if (url.pathname === '/api/hang') return;
       // Như bộ máy thật: busy khi đang phân tích, chấm bài (FAKE_ENGINE_BUSY=1); máy chủ Nhịp --tu-tat hỏi trước khi tự tắt
       if (url.pathname === '/api/health') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ app: 'toeic-grader', version: 'gia', busy: process.env.FAKE_ENGINE_BUSY === '1' })); return; }
       if (url.pathname === '/api/page') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'set-cookie': 'x=1' }); res.end('<script>alert(1)</script>'); return; }

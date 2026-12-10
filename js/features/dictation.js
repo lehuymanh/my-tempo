@@ -999,7 +999,9 @@
     },
     unmount() {
       player.dispose();
+      micPending = null;
       stopRecording();
+      stopShadowAudio();
       if (run && (run.phase === 'done' || run.phase === 'mark')) { revokeRecordings(); run = null; }
     },
   });
@@ -1174,8 +1176,15 @@
 
   // ---------- Gắn sự kiện: kết quả, đọc theo ----------
   let recorder = null;
+  /** Lượt xin mic đang chờ trình duyệt cho phép (token): bấm lại thì bỏ qua; rời trang thì huỷ (gán null). */
+  let micPending = null;
+  /** Bản ghi đọc theo đang phát lại: dừng khi phát bản khác hoặc rời trang. */
+  let shadowAudio = null;
   function stopRecording() {
     if (recorder) { try { if (recorder.state !== 'inactive') recorder.stop(); } catch { /* bỏ qua */ } }
+  }
+  function stopShadowAudio() {
+    if (shadowAudio) { try { shadowAudio.pause(); } catch { /* bỏ qua */ } shadowAudio = null; }
   }
   function revokeRecordings() {
     if (run && run.recordings) for (const u of Object.values(run.recordings)) { try { URL.revokeObjectURL(u); } catch { /* bỏ qua */ } }
@@ -1206,19 +1215,29 @@
       const u = run.recordings[Number(b.dataset.shadowListen)];
       if (!u) return;
       player.halt();
+      stopShadowAudio();
       const a = new Audio(u);
+      shadowAudio = a;
       a.play().catch(() => {});
     });
     ctx.on('click', '[data-shadow-rec]', async (e, b) => {
       const i = Number(b.dataset.shadowRec);
+      if (micPending) return;   // đang chờ trình duyệt cho phép mic: bấm đúp không tạo MediaRecorder thứ hai
       if (run.recording === i) { stopRecording(); return; }
       stopRecording();
       player.halt();
+      const token = {};
+      micPending = token;
       let stream;
       try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
+        if (micPending === token) micPending = null;
         toast('Không mở được micro. Cho phép trình duyệt dùng micro rồi thử lại.', { type: 'error', timeout: 6000 });
         return;
       }
+      // Rời trang (unmount huỷ token) hoặc lượt đã đổi trong lúc chờ quyền mic: tắt mic vừa được cấp, không ghi
+      const stale = micPending !== token || !run || run.id !== rec.id || run.phase !== 'done';
+      if (micPending === token) micPending = null;
+      if (stale) { stream.getTracks().forEach((t) => t.stop()); return; }
       const chunks = [];
       const r = new MediaRecorder(stream);
       recorder = r;

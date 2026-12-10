@@ -243,7 +243,6 @@
   }
 
   /** Bài của một buổi học (theo id buổi). */
-  const ofSession = (state, sessionId) => (Array.isArray(state.dictations) ? state.dictations.filter((d) => d.sessionId === sessionId) : []);
 
   const segOf = (rec, i) => {
     const n = Number(i);
@@ -328,7 +327,7 @@
 
   TA.dictations = {
     SOURCE_KINDS, MEDIA_KINDS, LEVELS, YOUTUBE_ID,
-    add, update, remove, get, ofSession, setProgress, setOverride, dueSegments,
+    add, update, remove, get, setProgress, setOverride, dueSegments,
     cleanMedia, cleanSegments, isVideoPath, mediaPathOf, youtubeId,
   };
 })(window.TA);

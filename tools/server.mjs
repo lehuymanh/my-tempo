@@ -105,7 +105,7 @@ function args(argv) {
     const k = a.slice(2);
     // --tu-tat [giây]: số giây là tuỳ chọn (mặc định AUTO_EXIT_S)
     if (k === 'tu-tat') { out[k] = /^\d+$/.test(argv[i + 1] || '') ? Number(argv[++i]) : true; continue; }
-    if (['open', 'quiet'].includes(k)) out[k] = true;
+    if (k === 'open') out[k] = true;
     else out[k] = argv[++i];
   }
   return out;
@@ -127,7 +127,8 @@ const safeName = (s) => String(s || 'tep').normalize('NFC').replace(/[\\/:*?"<>|
 //   (test), main() truyền defaultCommand(ROOT)
 // youtubeSetup: { findUv, run } thay cho dò uv và chạy uv thật của POST /api/sw-youtube-setup (test; tools/lib/youtube-setup.mjs)
 // onShutdown(): có thì POST /api/shutdown (đủ kiểm tra như mọi /api/*) gọi nó sau khi trả lời; main() truyền hàm tắt máy chủ.
-export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null, onShutdown = null, youtubeSetup: ytOpts = {} } = {}) {
+// closeGraceMs: close() chờ các kết nối đang mở tự xong chừng này, quá thì cắt hết (server.closeAllConnections)
+export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null, onShutdown = null, youtubeSetup: ytOpts = {}, closeGraceMs = 5000 } = {}) {
   fs.mkdirSync(path.join(dataDir, 'tep'), { recursive: true });
   const limits = { ...LIMITS, ...(upload.limits || {}) };
   const free = upload.freeSpace || freeSpace;
@@ -162,11 +163,16 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     let saved = null;
     if (force || !fs.existsSync(dest)) {
       try {
-        backupTo(h, dest);
-        const old = fs.readdirSync(backupDir).filter((f) => /^nhip-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
-        for (const f of old.slice(0, Math.max(0, old.length - 14))) fs.rmSync(path.join(backupDir, f), { force: true });
+        backupTo(h, dest); // tệp tạm rồi đổi tên: lỗi thì bản cũ cùng ngày còn nguyên
         saved = dest;
       } catch (err) { log(`[nhip] không sao lưu được: ${err.message}`); }
+      // Xoay vòng riêng: dọn bản cũ lỗi không làm bản vừa ghi bị coi là hỏng
+      if (saved) {
+        try {
+          const old = fs.readdirSync(backupDir).filter((f) => /^nhip-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
+          for (const f of old.slice(0, Math.max(0, old.length - 14))) fs.rmSync(path.join(backupDir, f), { force: true });
+        } catch (err) { log(`[nhip] không dọn được bản sao lưu cũ: ${err.message}`); }
+      }
     }
     maybeCloudBackup();
     return saved;
@@ -261,7 +267,9 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
   async function saveInbox({ date, name, note, kind, title }, src, size) {
     const dir = path.join(inboxDir, date);
     fs.mkdirSync(dir, { recursive: true });
-    const dest = await moveInto(src, dir, name);
+    // _meta.json là tệp ghi chú của ngày: tệp người học tên như vậy (Windows: không phân biệt hoa thường, bỏ dấu chấm,
+    // dấu cách cuối) đổi thành tep-_meta.json, không thì bị ghi chú ghi đè ngay sau khi chuyển vào
+    const dest = await moveInto(src, dir, /^_meta\.json[. ]*$/i.test(name) ? `tep-${name.replace(/[. ]+$/, '')}` : name);
     const metaFile = path.join(dir, '_meta.json');
     let meta = {};
     try { meta = JSON.parse(fs.readFileSync(metaFile, 'utf8')); } catch { /* chưa có */ }
@@ -342,7 +350,8 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       const j = await readJson(req);
       const data = j && j.app === APP_ID && j.data ? j.data : j && j.data ? j.data : j;
       if (!data || typeof data !== 'object' || !Array.isArray(data.sessions) || !Array.isArray(data.vocab)) return fail(res, 400, 'không phải dữ liệu Nhịp');
-      if (!isEmpty(h)) dailyBackup(true);
+      // Nhập thay TOÀN BỘ dữ liệu: không có bản sao lưu của dữ liệu hiện có thì không nhập (không có đường lui)
+      if (!isEmpty(h) && !dailyBackup(true)) return fail(res, 500, 'Không sao lưu được dữ liệu hiện có (du-lieu/sao-luu/) nên chưa nhập gì. Kiểm tra ổ đĩa còn chỗ trống rồi thử lại.');
       const n = importState(h, data, { client: String(j.client || 'import') });
       let files = 0;
       for (const f of Array.isArray(j.files) ? j.files : []) {
@@ -855,7 +864,13 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     try { tools && tools.stop(); } catch { /* bỏ qua */ }
     for (const res of clients) { try { res.end(); } catch { /* bỏ qua */ } }
     clients.clear();
-    const stopHttp = server.listening ? new Promise((resolve) => server.close(() => resolve())) : Promise.resolve();
+    // server.close() chờ mọi kết nối xong: một yêu cầu gửi dở, một lượt chuyển tiếp tới bộ máy treo giữ máy chủ mãi.
+    // Quá closeGraceMs thì cắt hết (closeAllConnections có từ Node 18.2).
+    const stopHttp = server.listening ? new Promise((resolve) => {
+      const cut = setTimeout(() => { if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); }, closeGraceMs);
+      cut.unref();
+      server.close(() => { clearTimeout(cut); resolve(); });
+    }) : Promise.resolve();
     return Promise.all([engine.stop(), stopHttp]).then(() => {
       try { dailyBackup(); } catch { /* bỏ qua */ }
       try { h.db.close(); } catch { /* bỏ qua */ }
@@ -888,6 +903,28 @@ export function watchIdle(app, { idleMs = AUTO_EXIT_S * 1000, everyMs = 2000, bu
   return () => clearInterval(timer);
 }
 
+/**
+ * Tắt một lần: stop(why) gọi close() rồi exit(0); gọi lại (lệnh tắt, tự tắt, tín hiệu) trả cùng lời hứa, không đóng hai lần.
+ * signal(): cho SIGINT, SIGTERM, SIGHUP; đến lần hai khi close() còn treo thì force() (đóng CSDL) rồi exit(1) ngay, vì
+ * máy chủ đã bắt tín hiệu nên Ctrl+C mặc định của Node không còn giết được tiến trình.
+ */
+export function createStopper({ close, force = () => {}, exit = (code) => process.exit(code), log = console.log }) {
+  let stopping = null;
+  const stop = (why) => (stopping ||= (async () => {
+    if (why) log(why);
+    try { await close(); } catch { /* bỏ qua */ }
+    exit(0);
+  })());
+  const signal = () => {
+    if (!stopping) return stop();
+    log('Nhận tín hiệu tắt lần nữa: tắt ngay.');
+    try { force(); } catch { /* bỏ qua */ }
+    exit(1);
+    return stopping;
+  };
+  return { stop, signal };
+}
+
 function openBrowser(url) {
   const cmd = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
   try { spawn(cmd[0], cmd[1], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch { /* bỏ qua */ }
@@ -909,14 +946,13 @@ async function main() {
   let app;
   const dataDir = path.resolve(a.data || path.join(ROOT, 'du-lieu'));
   const portFile = path.join(dataDir, PORT_FILE);
-  // Tắt một lần (Ctrl+C, đóng cửa sổ, lệnh tắt, tự tắt): đóng máy chủ, bộ máy, sao lưu hằng ngày, CSDL; xoá tệp cổng của mình
-  let stopping = null;
-  const stop = (why) => (stopping ||= (async () => {
-    if (why) console.log(why);
-    try { await app.close(); } catch { /* bỏ qua */ }
-    try { if (fs.readFileSync(portFile, 'utf8').trim() === String(port)) fs.rmSync(portFile, { force: true }); } catch { /* bỏ qua */ }
-    process.exit(0);
-  })());
+  // Tắt một lần (Ctrl+C, đóng cửa sổ, lệnh tắt, tự tắt): đóng máy chủ, bộ máy, sao lưu hằng ngày, CSDL; xoá tệp cổng của mình.
+  // Ctrl+C lần nữa khi đang tắt dở: đóng CSDL, xoá tệp cổng rồi thoát ngay.
+  const dropPortFile = () => { try { if (fs.readFileSync(portFile, 'utf8').trim() === String(port)) fs.rmSync(portFile, { force: true }); } catch { /* bỏ qua */ } };
+  const { stop, signal } = createStopper({
+    close: async () => { try { await app.close(); } finally { dropPortFile(); } },
+    force: () => { try { app?.db.db.close(); } catch { /* đã đóng */ } dropPortFile(); },
+  });
   try {
     app = await createServer({ dataDir, port, engine: defaultCommand(ROOT) || { resolveCommand: () => defaultCommand(ROOT) }, onShutdown: () => stop('Nhận lệnh tắt: tắt Nhịp.') });
   } catch (err) {
@@ -938,9 +974,9 @@ async function main() {
     }
     if (a.open) openBrowser(url);
   });
-  process.on('SIGINT', () => stop());
-  process.on('SIGTERM', () => stop());
-  process.on('SIGHUP', () => stop()); // Windows: đóng cửa sổ dòng lệnh
+  process.on('SIGINT', signal);
+  process.on('SIGTERM', signal);
+  process.on('SIGHUP', signal); // Windows: đóng cửa sổ dòng lệnh
 }
 
 const real = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };

@@ -81,7 +81,6 @@ export function explainSetup({ code, out }) {
 export function createYoutubeSetup({ root, engine, find = findUv, run = runUv, log = () => {} }) {
   let running = false;
   return {
-    running: () => running,
     async run() {
       if (running) return { status: 409, body: { ok: false, error: 'Đang cài trình tải YouTube, chờ một chút.' } };
       if (engine.status().state === 'missing') return { status: 409, body: { ok: false, error: 'Chưa cài bộ máy Nói & Viết. Chạy Cài đặt Nói & Viết trước.' } };

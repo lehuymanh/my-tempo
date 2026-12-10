@@ -125,21 +125,6 @@ class GradeStore:
             "created_at": row["created_at"],
         }
 
-    def grade_counts(self, session_ids: list[str]) -> dict[str, int]:
-        if not session_ids:
-            return {}
-        conn = self._connect()
-        try:
-            marks = ",".join("?" * len(session_ids))
-            rows = conn.execute(
-                f"SELECT session_id, COUNT(*) AS n FROM item_grades "
-                f"WHERE session_id IN ({marks}) GROUP BY session_id",
-                session_ids,
-            ).fetchall()
-        finally:
-            conn.close()
-        return {r["session_id"]: int(r["n"]) for r in rows}
-
     def list_sessions(
         self, learner_id: str | None = None, status: str | None = None, limit: int = 10
     ) -> list[dict[str, Any]]:
@@ -305,4 +290,3 @@ class GradeStore:
         finally:
             conn.close()
         return {"saved": True, **score, "score_text": text}
-

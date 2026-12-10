@@ -335,27 +335,6 @@ registerProcessor("gate-recorder", GateRecorder);
     return 10 * Math.log10(voiced.reduce((a, b) => a + b, 0) / voiced.length);
   }
 
-  function levelStats(samples) {
-    const arr = samples || [];
-    let sum = 0;
-    let clipped = 0;
-    let peak = 0;
-    for (let i = 0; i < arr.length; i++) {
-      const s = arr[i];
-      const a = Math.abs(s);
-      sum += s * s;
-      if (a >= 0.99) clipped += 1;
-      if (a > peak) peak = a;
-    }
-    const rms = Math.sqrt(sum / Math.max(1, arr.length));
-    return {
-      rmsDbfs: rms > 0 ? 20 * Math.log10(rms) : -120,
-      speechDbfs: speechLevelDbfs(arr),
-      peak,
-      clippedRatio: clipped / Math.max(1, arr.length),
-    };
-  }
-
   function beep(ctx, { frequency = 1000, duration = 0.4, level = 0.4 } = {}) {
     if (!ctx || typeof ctx.createOscillator !== 'function') return Promise.resolve();
     return new Promise((resolve) => {
@@ -565,7 +544,6 @@ registerProcessor("gate-recorder", GateRecorder);
     encodeWav,
     resampleTo16k,
     countCaptureGlitches,
-    levelStats,
     speechLevelDbfs,
     micError,
     micCheckVerdict,

@@ -4,6 +4,15 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+### Rà soát ổn định & dọn mã (2026-12-10)
+- **Không mất dữ liệu khi sao lưu, nhập:** bản sao lưu ghi qua tệp tạm (ổ đầy thì bản cũ còn nguyên); "Nhập sao lưu" không chạy khi chưa sao lưu được dữ liệu hiện có.
+- **Không mất bản ghi Speaking:** còn câu chưa tải lên được thì Nhịp vẫn hỏi trước khi rời trang hay đóng tab.
+- **Micro không còn sáng mãi** khi rời trang lúc trình duyệt đang hỏi quyền mic (đọc theo trong chép chính tả, kiểm tra mic Speaking) hay khi bấm đúp.
+- **Không còn treo:** đề Speaking video hỏng thì báo lỗi thay vì đứng ở "Xem đề"; tắt Nhịp không còn kẹt vì một kết nối dở (Ctrl+C lần hai tắt ngay); bộ máy Nói & Viết không trả lời 30 phút thì báo 504.
+- **Bộ máy Nói & Viết:** không bị tắt giữa lúc tải video YouTube hay tách đề; xoá bài lỗi (tệp đang mở) thì báo và giữ nguyên bài thay vì mất bài còn sót tệp; huỷ nhập đề luôn huỷ thật; tệp mốc thời gian ghi nguyên tử.
+- **Máy chủ:** sao lưu đồng bộ lỗi chờ 1 giờ mới thử lại; tệp tên `_meta.json` gửi vào hộp thư không bị ghi đè; lỗi chính tả (PowerShell) không làm sập máy chủ; MCP `nhip` không treo với yêu cầu thiếu tham số.
+- **Mã:** gỡ mã chết đã xác minh (Python, JS, công cụ, CSS); `npm run check` chạy thêm `ruff check` + `ruff format --check` cho `engine/`.
+
 ### Sửa lỗi Nói & Viết (audit 2026-12-08)
 - **Bấm đúp "Bắt đầu" không còn tạo hai lượt làm** ở phòng luyện Writing và Speaking.
 - **Tải bản ghi Speaking lỗi không còn mất bài:** màn lỗi có nút **Thử tải lại** gửi lại đúng các bản ghi còn trong trang (tắt micro trong lúc chờ) và nói rõ đừng đóng trang.

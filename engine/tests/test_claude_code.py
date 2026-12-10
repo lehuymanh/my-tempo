@@ -37,8 +37,13 @@ def log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def test_status_says_what_to_fix_and_never_the_account(monkeypatch):
     st = claude_code.status(FAKE)
-    assert st == {"installed": True, "version": "2.1.330", "logged_in": True, "plan": "max",
-                  "problem": None}
+    assert st == {
+        "installed": True,
+        "version": "2.1.330",
+        "logged_in": True,
+        "plan": "max",
+        "problem": None,
+    }
     assert "example.com" not in json.dumps(st)
     monkeypatch.setenv("FAKE_CLAUDE_LOGGED_IN", "0")
     assert "chưa đăng nhập" in claude_code.status(FAKE)["problem"]
@@ -78,6 +83,34 @@ def test_a_failed_run_says_why_and_what_was_saved(config, log, monkeypatch):
     assert "Not logged in" in job["error"] and "Đã lưu 0/2 câu" in job["error"]
 
 
+def test_an_internal_error_still_kills_the_run(config, log, monkeypatch):
+    """If the app fails while claude runs (e.g. reading progress from SQLite), the claude
+    process must not be left running on its own."""
+    import subprocess
+
+    monkeypatch.setenv("FAKE_CLAUDE_DELAY", "3")
+    sid = analyzed_session(config, questions=[3, 11])
+    grader = ClaudeCodeGrader(config, find=lambda: FAKE)
+    runs: list[subprocess.Popen] = []
+    real_popen = subprocess.Popen
+
+    class Recording(real_popen):  # type: ignore[misc, valid-type]
+        def __init__(self, args, *rest, **kwargs):
+            super().__init__(args, *rest, **kwargs)
+            if "-p" in args:
+                runs.append(self)
+
+    def broken(job):
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(subprocess, "Popen", Recording)
+    monkeypatch.setattr(grader, "_progress", broken)
+    job = grader.get(grader.submit("speaking", sid, background=False))
+    assert job is not None and job["state"] == "failed" and "database is locked" in job["error"]
+    assert len(runs) == 1 and runs[0].poll() is not None, "claude was left running"
+    assert not grader.busy()
+
+
 def test_stop_kills_the_run(config, log, monkeypatch):
     monkeypatch.setenv("FAKE_CLAUDE_MODE", "hang")
     sid = analyzed_session(config, questions=[3])
@@ -111,8 +144,12 @@ def test_api_routes(config, log):
     app.state.claude_code.find = lambda: FAKE
     client = TestClient(app, base_url=BASE, headers={"Origin": BASE})
     assert client.get("/api/claude-code").json()["plan"] == "max"
-    assert client.post("/api/claude-code/grade", json={"kind": "speaking",
-                                                       "session_id": "nope"}).status_code == 404
+    assert (
+        client.post(
+            "/api/claude-code/grade", json={"kind": "speaking", "session_id": "nope"}
+        ).status_code
+        == 404
+    )
     job = client.post("/api/claude-code/grade", json={"kind": "speaking", "session_id": sid}).json()
     deadline = time.monotonic() + 60
     while job["state"] == "running" and time.monotonic() < deadline:
