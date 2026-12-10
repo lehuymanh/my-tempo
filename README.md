@@ -1,10 +1,17 @@
-# Nhịp — Sổ học TOEIC (`v2.1.0`)
+# Nhịp — Sổ học TOEIC (`v2.2.0`)
 
 Sổ học cá nhân trọn vẹn **4 kỹ năng TOEIC (Listening · Reading · Speaking · Writing)** chạy hoàn toàn trên máy của bạn: **lịch buổi học**, ghi chú Cornell, **từ vựng FSRS-6** (kèm 10 bộ *4800 Visual TOEIC* offline và nhập CSV/TSV/Anki), bài tập Part 1–7, nghe chép chính tả, phòng thi thử 100/200 câu, **Mistake Drill**, **phòng luyện & tự học Nói & Viết (`#/sw`)**, và **ROI Coach** tổng hợp 4 kỹ năng. Thiết kế dựa trên các nguyên tắc học có bằng chứng (xem trang **Phương pháp** trong ứng dụng hoặc `docs/khoa-hoc-hoc-tap.md`).
 
 Xem lịch sử thay đổi chi tiết tại [CHANGELOG.md](CHANGELOG.md).
 
-## Điểm mới ở bản `2.1.0`
+## Điểm mới ở bản `2.2.0`
+
+- **Speaking:** thêm đề từ link YouTube bạn tự dán, bài mẫu vừa giờ nói tự nhiên kèm cụm thay thế, số đo độ trôi chảy; micro mất tiếng (tai nghe ngắt) được phát hiện và cho làm lại câu.
+- **Từ điển Hình ảnh 4800 TOEIC** (`#/visual-dict`, Stage 01, từ sách PDF của chính bạn) và **Từ điển học tập TOEIC** có cấu trúc (nghĩa, giải thích, ví dụ song ngữ, cụm từ, lưu ý dùng; 100 từ TSL đầu tiên).
+- **Bền hơn:** thay đổi lưu lỗi được giữ và tự gửi lại, gõ tiếng Việt bằng bộ gõ không còn lưu chữ gõ dở, máy chủ không sập khi huỷ tải tệp, sao lưu trước khi nhập không bị ghi đè; hơn 80 lỗi tìm được qua rà soát mã và thử nghiệm bằng 17 chân dung người học đã được sửa.
+- **Giao diện máy tính mượt, phòng thi tĩnh hoàn toàn** (audit UX).
+
+## Bản `2.1.0`
 
 - **Cài ít thao tác, có cả macOS:** Windows nhấp đúp `Cai-dat-Nhip.cmd` (gói kèm Node.js; thiếu thì tự tải, kiểm SHA-256); macOS chạy `Cai-dat-Nhip.command`, trình cài tự tải Node.js và tạo ứng dụng **Nhịp TOEIC** trong `~/Applications`.
 - **Bấm biểu tượng là mở, không chạy mãi:** không còn cửa sổ dòng lệnh phải giữ; đóng mọi trang Nhịp thì khoảng 2 phút sau Nhịp tự tắt (chờ nếu Nói & Viết đang chấm bài).

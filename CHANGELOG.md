@@ -2,7 +2,16 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
-## [Chưa phát hành]
+## [2.2.0] — 2026-12-10
+
+### Thử nghiệm bằng 17 chân dung người học (Từ vựng, Nói & Viết)
+- **Không mất thay đổi khi lưu lỗi:** máy chủ báo lỗi, mất mạng hay mất cookie thì thay đổi được cất trong trình duyệt và tự gửi lại (cả khi tải lại trang); lời báo nói đúng nguyên nhân (tệp dữ liệu chỉ đọc, bị khoá, ổ đầy).
+- **Hai tab cùng mở** đồng bộ đúng; chỉ một hộp hỏi rời trang, nút Back không còn làm rối lịch sử; qua nửa đêm trang tự sang ngày mới.
+- **Gõ tiếng Việt bằng bộ gõ (Telex, VNI):** Enter lúc đang gõ dấu không lưu chữ gõ dở, không chạy lệnh `Ctrl K`; ô tìm từ không nhảy chữ.
+- **Từ vựng:** thẻ Điền từ che mọi lần xuất hiện của từ; không lưu từ trùng; Esc hỏi trước khi bỏ chữ đang gõ; nhập nhiều từ nhanh trên sổ hàng chục nghìn từ, bỏ số thứ tự kiểu Word và ngoặc kép của Excel; giới hạn thẻ/ngày tính cả thẻ đã ôn; số thẻ, thời gian học, tồn đọng nói đúng.
+- **Speaking:** tai nghe ngắt hay âm thanh của máy bị treo lúc trả lời được phát hiện và cho làm lại câu (trước đây lưu bản ghi im lặng); lỗi nộp tạm thời có nút thử lại, tắt micro; lỗi thiếu mô hình phân tích báo bằng tiếng Việt.
+- **Writing:** hộp xác nhận đóng khi hết giờ; nháp giữ riêng từng câu; không còn màn cụt khi bài bị xoá hay nộp lỗi (bài vẫn được lưu); trình sửa đề không ghi đè tên đề vừa đổi ở tab khác; khôi phục đề đã xoá còn sau khi tải lại.
+- **Máy chủ và sao lưu:** không sập khi trình duyệt huỷ tải tệp; bản sao lưu trước khi nhập không bị ghi đè; sao lưu hằng ngày lỗi được báo; Cài đặt nói rõ bản sao lưu JSON không gồm bài Nói & Viết, bản ghi âm, tệp đính kèm; đường dẫn dán kèm ngoặc kép được nhận.
 
 ### Rà soát ổn định & dọn mã (2026-12-10)
 - **Không mất dữ liệu khi sao lưu, nhập:** bản sao lưu ghi qua tệp tạm (ổ đầy thì bản cũ còn nguyên); "Nhập sao lưu" không chạy khi chưa sao lưu được dữ liệu hiện có.

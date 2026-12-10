@@ -1,6 +1,6 @@
 {
   "name": "nhip-toeic",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "Sổ học TOEIC tĩnh, offline-first: lịch buổi học, ghi chú Cornell, từ vựng ôn ngắt quãng, bài tập, sổ lỗi sai.",
   "type": "module",
