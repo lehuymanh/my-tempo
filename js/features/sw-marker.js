@@ -458,8 +458,13 @@
         maskClearBtn.hidden = !mask;
       }
 
+      // Gỡ lượt vẽ khung đang mở (trình nghe Esc ở pha capture trên document): gọi khi vẽ lại lần nữa và khi rời trang,
+      // nếu không phím Esc đầu tiên ở trang sau bị nuốt.
+      let stopMaskDrawing = null;
+
       function startMaskDrawing() {
         if (!maskDraw || !video) return;
+        if (stopMaskDrawing) stopMaskDrawing();
         maskDraw.hidden = false;
         if (notesBox) {
           notesBox.innerHTML = String(html`<p class="small muted">Kéo chuột vẽ khung lên vùng đồng hồ trong video. Nhấn <kbd>Esc</kbd> để huỷ.</p>`);
@@ -484,6 +489,7 @@
           maskDraw.onpointerup = null;
           maskDraw.onpointercancel = null;
           document.removeEventListener('keydown', onEsc, true);
+          if (stopMaskDrawing === cancel) stopMaskDrawing = null;
         };
 
         const onEsc = (ev) => {
@@ -495,7 +501,14 @@
             renderMask();
           }
         };
+        // Huỷ như Esc (giữ khung cũ); khi rời trang `alive` đã là false nên không vẽ lại
+        const cancel = () => {
+          draft = before;
+          finish();
+          if (alive) renderMask();
+        };
         document.addEventListener('keydown', onEsc, true);
+        stopMaskDrawing = cancel;
 
         maskDraw.onpointerdown = (ev) => {
           ev.preventDefault();
@@ -1473,6 +1486,7 @@
         window.removeEventListener('beforeunload', onBeforeUnload);
         window.removeEventListener('resize', onResize);
         document.removeEventListener('keydown', onKeyDown);
+        if (stopMaskDrawing) stopMaskDrawing();
       });
 
       ctx.on('click', '[data-mk-undo]', () => undo());

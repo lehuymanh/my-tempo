@@ -14,6 +14,7 @@
   const MAX_GLITCHES = 5;
   const TARGET_DBFS = -24;
   const CLOCK_RECT = { x: 0.408, y: 0.819, w: 0.184, h: 0.097 };
+  const SEEK_TIMEOUT_MS = 20000; // video trên máy tua chỉ mất vài trăm ms; quá 20 giây coi như video hỏng
 
   const PART_TITLES = {
     read_aloud: 'Read a Text Aloud',
@@ -246,16 +247,21 @@
         ? TA.activeVocab.pick(TA.store && TA.store.get ? TA.store.get() : ctx.state, { limit: 3, seed: targetSeed })
         : [];
 
+      // Câu đã ghi nhưng bộ máy chưa nhận: bản ghi chỉ còn trong trang (kể cả ở màn "chưa tải lên được", runState 'error').
+      const unsent = new Set();
+      const leaveRisky = () => runState === 'running' || runState === 'saving' || unsent.size > 0;
       const onBeforeUnload = (e) => {
-        if (runState === 'running' || runState === 'saving') e.preventDefault();
+        if (leaveRisky()) e.preventDefault();
       };
       window.addEventListener('beforeunload', onBeforeUnload);
       if (typeof ctx.guard === 'function') {
         ctx.guard(() => (
-          runState === 'running' || runState === 'saving'
+          leaveRisky()
             ? {
               title: 'Rời phòng luyện Speaking?',
-              message: 'Phiên Speaking đang chạy. Nếu rời bây giờ, bài làm sẽ chưa được nộp.',
+              message: runState === 'running' || runState === 'saving'
+                ? 'Phiên Speaking đang chạy. Nếu rời bây giờ, bài làm sẽ chưa được nộp.'
+                : `Còn ${unsent.size} câu chưa tải lên được. Nếu rời bây giờ, các bản ghi này sẽ mất.`,
               confirmLabel: 'Rời phòng luyện',
               cancelLabel: 'Ở lại',
               danger: true,
@@ -502,18 +508,37 @@
         });
       }
 
-      function seekVideo(time) {
-        return new Promise((resolve) => {
+      // Tua video tới mốc: video hỏng hoặc không phản hồi thì báo lỗi thay vì treo; "Làm lại câu này" huỷ được (signal).
+      // Chỉ chờ trước khi đồng hồ ETS chạy, nên giới hạn chờ không đổi thời gian chuẩn bị / trả lời.
+      function seekVideo(time, signal) {
+        return new Promise((resolve, reject) => {
           if (!videoEl || Math.abs(videoEl.currentTime - time) < 0.01) { resolve(); return; }
-          const onSeeked = () => resolve();
-          videoEl.addEventListener('seeked', onSeeked, { once: true });
+          let timer = null;
+          const videoErr = (why) => new Error(`Không phát được video đề (${why}). Kiểm tra tệp video của đề rồi mở lại phòng luyện.`);
+          const finish = (err) => {
+            if (timer) clearTimeout(timer);
+            videoEl.removeEventListener('seeked', onSeeked);
+            videoEl.removeEventListener('error', onError);
+            if (signal) signal.removeEventListener('abort', onAbort);
+            if (err) reject(err);
+            else resolve();
+          };
+          const onSeeked = () => finish(null);
+          const onError = () => finish(videoErr('tệp video bị lỗi hoặc không đọc được'));
+          const onAbort = () => finish(new DOMException('aborted', 'AbortError'));
+          if (signal && signal.aborted) { onAbort(); return; }
+          if (videoEl.error) { onError(); return; }
+          videoEl.addEventListener('seeked', onSeeked);
+          videoEl.addEventListener('error', onError);
+          if (signal) signal.addEventListener('abort', onAbort);
+          timer = setTimeout(() => finish(videoErr('video không phản hồi khi tua tới mốc')), SEEK_TIMEOUT_MS);
           videoEl.currentTime = time;
         });
       }
 
       async function playVideoSegment(start, end, signal, onTime) {
         if (!videoEl) return;
-        await seekVideo(start);
+        await seekVideo(start, signal);
         await videoEl.play();
         await new Promise((resolve, reject) => {
           let finished = false;
@@ -637,6 +662,9 @@
         const send = () => uploadWithRetry(() => uploadSpeakingItem(sessionId, q, mainBlob, tailBlob, meta));
         const upload = send();
         upload.retry = send; // màn "chưa tải lên được" gửi lại đúng bản ghi này (bản ghi chỉ còn trong trang)
+        upload.q = q;
+        unsent.add(q); // bảo vệ rời trang cho tới khi bộ máy nhận bản ghi
+        upload.then(() => unsent.delete(q), () => {});
         return { upload, problem, meta };
       }
 
@@ -734,15 +762,23 @@
           </section>`);
       }
 
+      // Bấm lại trong lúc trình duyệt còn hỏi quyền mic (hoặc đang kiểm tra) thì dùng chung lượt đang chạy:
+      // mở Recorder thứ hai sẽ để Recorder đầu không bao giờ được đóng, mic sáng mãi.
+      let micInit = null;
       async function initMic() {
         if (preview) return true;
+        if (micInit) return micInit;
+        let ok = false;
+        let settle = () => {};
+        micInit = new Promise((r) => { settle = r; });
         micErrorMsg = '';
         if (recorder) {
           try { recorder.close(); } catch { /* ignore */ }
           recorder = null;
         }
+        let rec = null;
         try {
-          const rec = new TA.swRecorder.Recorder();
+          rec = new TA.swRecorder.Recorder();
           await rec.init();
           if (!alive) { rec.close(); return false; }
           recorder = rec;
@@ -762,8 +798,14 @@
           micQuiet = TA.swRecorder.micCheckVerdict(levels) === 'quiet';
           micReady = true;
           renderStartScreen();
+          ok = true;
           return true;
         } catch (err) {
+          // init() có thể hỏng sau khi đã xin được mic (AudioWorklet, AudioContext): đóng để tắt luồng mic
+          if (rec) {
+            try { rec.close(); } catch { /* ignore */ }
+            if (recorder === rec) recorder = null;
+          }
           if (!alive) return false;
           micChecking = false;
           micQuiet = false;
@@ -771,6 +813,9 @@
           micErrorMsg = (err && err.message) || 'Không mở được mic.';
           renderStartScreen();
           return false;
+        } finally {
+          micInit = null;
+          settle(ok);
         }
       }
 
@@ -1005,7 +1050,7 @@
               }
 
               if (readFirst && !readDone && item.play && item.play.length) {
-                await seekVideo(item.play[0][0]);
+                await seekVideo(item.play[0][0], ctrl.signal);
                 setPhase('Đọc tài liệu', 'prep');
                 setVideoClockVisible(true);
                 await countdown(readingS, ctrl.signal);
@@ -1187,6 +1232,7 @@
               typeof p.retry === 'function' ? p.retry() : Promise.reject(new Error('Không còn bản ghi để tải lại.'))
             )));
             if (!alive) return;
+            again.forEach((r, i) => { if (r.status === 'fulfilled') unsent.delete(pending[i].q); });
             lastErr = (again.find((r) => r.status === 'rejected') || {}).reason;
             pending = pending.filter((_, i) => again[i].status === 'rejected');
           }
