@@ -1,7 +1,6 @@
-"""Start-up helpers for `toeic-app serve`: busy port handling and opening the browser.
+"""Start-up helpers for `toeic-app serve`: busy port handling.
 
-The installed app is started from a shortcut, so a second click (or another program on port
-8765) must not end in a traceback.
+A second start (or another program on port 8765) must not end in a traceback.
 """
 
 from __future__ import annotations
@@ -9,9 +8,6 @@ from __future__ import annotations
 import http.client
 import json
 import socket
-import threading
-import time
-import webbrowser
 from typing import Literal
 
 APP_ID = "toeic-grader"
@@ -57,26 +53,3 @@ def find_free_port(host: str, start: int, tries: int = 50) -> int:
         if port_state(host, port, timeout=0.3) == "free" and can_bind(host, port):
             return port
     raise OSError(f"no free port in {start}-{start + tries - 1}")
-
-
-def wait_until_listening(host: str, port: int, timeout: float = 120.0) -> bool:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        try:
-            with socket.create_connection((host, port), timeout=0.5):
-                return True
-        except OSError:
-            time.sleep(0.2)
-    return False
-
-
-def open_browser_when_ready(url: str, host: str, port: int) -> threading.Thread:
-    """Open the browser only once the server accepts connections (start-up takes seconds)."""
-
-    def run() -> None:
-        if wait_until_listening(host, port):
-            webbrowser.open(url)
-
-    thread = threading.Thread(target=run, name="open-browser", daemon=True)
-    thread.start()
-    return thread

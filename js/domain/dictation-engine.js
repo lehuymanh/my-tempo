@@ -365,7 +365,6 @@
     return p1[m];
   }
   /** Độ giống ký tự 0–1 (1 − khoảng cách / độ dài dài hơn). */
-  const similarity = (a, b) => (a === b ? 1 : 1 - osa(String(a), String(b)) / Math.max(String(a).length, String(b).length, 1));
   /** Hai từ khác nhau đủ giống để coi là lỗi chính tả (không xét từ có chữ số; độ dài chênh nhiều thì khỏi tính). */
   function isTypo(a, b) {
     const la = a.length, lb = b.length, max = Math.max(la, lb);
@@ -1071,7 +1070,7 @@
 
   TA.dictation = {
     PARAMS, CONTRACTIONS, BRIT_AM, NUMBER_WORDS, ORDINALS, FILLERS, ERROR_LABELS,
-    normalize, words, displayText, similarity, alignWords, score, compare, wrongWords, errorClass, isFunctionWord, firstChar,
+    normalize, words, displayText, alignWords, score, compare, wrongWords, errorClass, isFunctionWord, firstChar,
     splitSentences, segmentsFromTranscript, silenceBoundaries, fitBoundaries, refineSegments,
     hintsFor, maskForMode, schedule, effective, progressOf, sourcesFromExercise, signature,
   };

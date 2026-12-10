@@ -5,7 +5,7 @@
  *   - js/domain/sw.js: countWords, writingSectionsFor, countdownPlan, parseQuestionsParam,
  *     formatTimer, formatDuration, highlightQuotes, normalizeAttempt, prompt chấm MCP;
  *   - js/features/sw-recorder.js: encodeWavBuffer/encodeWav (16 kHz mono 16-bit PCM),
- *     resampleTo16k, countCaptureGlitches, levelStats, speechLevelDbfs, micError;
+ *     resampleTo16k, countCaptureGlitches, speechLevelDbfs, micError;
  *   - Đăng ký trang & tab: sw-speaking-practice, sw-writing-practice (focus=true),
  *     sw-review, sw-writing-review, tab 'attempts' (order 20);
  *   - js/features/sw-attempts.js: mergeAttempts, filterAttempts, groupAttemptsByExam,
@@ -310,7 +310,7 @@ test('sw-recorder.js: encodeWavBuffer tạo chuẩn RIFF/WAVE 16 kHz mono 16-bit
   assert.equal(blob.size, buf.byteLength);
 });
 
-test('sw-recorder.js: resampleTo16k, countCaptureGlitches, levelStats & micError', () => {
+test('sw-recorder.js: resampleTo16k, countCaptureGlitches, speechLevelDbfs & micError', () => {
   const { TA } = loadSwCtx();
   const rec = TA.swRecorder;
 
@@ -335,11 +335,8 @@ test('sw-recorder.js: resampleTo16k, countCaptureGlitches, levelStats & micError
   }
   assert.ok(rec.countCaptureGlitches(glitchy) >= 3);
 
-  // levelStats & speechLevelDbfs (giọng nói có khoảng nghỉ để phân biệt nền tĩnh)
+  // speechLevelDbfs (giọng nói có khoảng nghỉ để phân biệt nền tĩnh)
   const silent = new Float32Array(1600);
-  const stSilent = rec.levelStats(silent);
-  assert.equal(stSilent.peak, 0);
-  assert.equal(stSilent.rmsDbfs, -120);
   assert.equal(rec.speechLevelDbfs(silent), null);
 
   const speech = new Float32Array(16000);

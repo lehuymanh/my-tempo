@@ -172,8 +172,7 @@
 
 /* ---------- G5b: Tabs, thêm đề, thư viện đề, sửa đề Writing ---------- */
 .sw-body [hidden],
-.sw-we-body [hidden],
-.sw-we-page [hidden] {
+.sw-we-body [hidden] {
   display: none !important;
 }
 
@@ -1792,10 +1791,6 @@
 .sw-grade-progress,
 [data-sw-cc-progress] {
   margin-top: var(--sp-2);
-  min-height: 24px;
-}
-
-.sw-grade-auto__status {
   min-height: 24px;
 }
 

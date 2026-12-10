@@ -106,8 +106,6 @@
 
   // ---------- Thẻ ----------
   const kindOf = (c) => (c && EXTRA_KINDS.includes(c.kind) ? c.kind : 'main');
-  /** Khoá thẻ: id từ cho thẻ chính, "id:loại" cho thẻ thêm. */
-  const cardKey = (c) => (kindOf(c) === 'main' ? c.id : `${c.id}:${kindOf(c)}`);
   /** Lịch của một thẻ (thẻ chính hoặc thẻ thêm); null nếu thẻ thêm chưa được tạo. */
   const srsOf = (item, kind = 'main') => (kind === 'main' ? item.srs : (item.cards && item.cards[kind]) || null);
 
@@ -277,7 +275,7 @@
   TA.srs = {
     GRADES, GRADES2, MATURE_DAYS, ENCOUNTER_TARGET, LOG_CAP, RELEARN_GAP, EXTRA_KINDS, EXTRA_LABELS,
     algorithms, register, algo, newSrs, preview, isNew, isDue, isMature, status, introducedToday,
-    gradeButtons, gradeForKey, reinsertAt, kindOf, cardKey, srsOf, extraKind, extraFor,
+    gradeButtons, gradeForKey, reinsertAt, kindOf, srsOf, extraKind, extraFor,
     buildQueue, answer, forecast, retention, encounters, recall,
   };
 })(window.TA);

@@ -65,12 +65,3 @@ def detect_beep_tail(
         elif i - end_frame >= 3:
             break  # three tone-free frames in a row: the tail is over
     return round(end_frame * frame / sr, 2)
-
-
-def frame_rms_db(x: np.ndarray, frame: int) -> np.ndarray:
-    n = len(x) // frame
-    if n == 0:
-        return np.zeros(0, dtype=np.float32)
-    frames = x[: n * frame].reshape(n, frame).astype(np.float64)
-    rms = np.sqrt(np.mean(frames * frames, axis=1))
-    return (20 * np.log10(np.maximum(rms, 1e-9))).astype(np.float32)

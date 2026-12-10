@@ -755,7 +755,7 @@ src/toeic_grader/
   exams/video_tools.py      chụp khung hình, tách tiếng video, xuất gói đề từ video
   exams/split_exam.py       tách đề tự động từ video (ảnh, lời đề, trả lời mẫu)
   sessions.py               tạo bài, lưu bản ghi, xóa bài
-  launcher.py               khởi động: cổng bận, mở trình duyệt khi server sẵn sàng
+  launcher.py               khởi động: nhận ra cổng bận (của bộ máy hay chương trình khác), tìm cổng trống
   claude_desktop.py         khai báo MCP server trong file cấu hình Claude Desktop
   grading/                  kiểm tra điểm (SPEC 11), lưu điểm, quy đổi 0–200, báo cáo Markdown
   mcp_server/               MCP server toeic-speaking: tool, resource, prompt, bằng chứng gọn

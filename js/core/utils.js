@@ -149,7 +149,6 @@
     d.cancel = () => clearTimeout(t);
     return d;
   }
-  function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
 
   /** Chuẩn hoá để tìm kiếm: bỏ dấu tiếng Việt, chữ thường. */
   function fold(s) {
@@ -240,7 +239,7 @@
     toISO, todayISO, parseISO, isISODate, addDays, diffDays, startOfWeek, monthMatrix,
     dow, dowShort, dowLong, fmtDate, monthLabel, relativeDay, greeting,
     fmtNum, pct, fmtPct, clamp, fmtBytes, fmtInterval,
-    uid, groupBy, sortBy, shuffle, sum, debounce, deepClone, fold, download, readFileAsText,
+    uid, groupBy, sortBy, shuffle, sum, debounce, fold, download, readFileAsText,
     safeUrl, normalizeLink, mediaPath, MEDIA_EXT,
   };
 })(window.TA);

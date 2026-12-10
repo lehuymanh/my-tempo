@@ -10,11 +10,6 @@
 import zlib from 'node:zlib';
 
 // ---------- So khớp nghĩa tiếng Việt ----------
-/** Bỏ dấu, đ → d, chữ thường, gộp khoảng trắng. */
-export function foldVi(s) {
-  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
-    .toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
-}
 const TONES = /[̣̀́̃̉]/g; // huyền, sắc, ngã, hỏi, nặng
 /**
  * Chuẩn hoá tiếng Việt để so nghĩa: chữ thường, GIỮ dấu (biển ≠ biên, lại ≠ lai) nhưng đưa dấu thanh về cuối âm tiết

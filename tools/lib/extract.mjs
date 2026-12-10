@@ -27,7 +27,6 @@ import { tableMarkdown } from './pdf-table.mjs';
 export const CONTRACT = 'nhip-extraction/0.1';
 export const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.heic', '.heif', '.tif', '.tiff', '.avif', '.jfif']);
 export const AUDIO_EXT = new Set(['.mp3', '.m4a', '.wav', '.aac', '.ogg', '.oga', '.opus', '.flac', '.wma', '.amr', '.webm', '.mp4', '.mkv', '.mov', '.m4v', '.avi', '.wmv', '.mpg', '.mpeg', '.3gp', '.ogv']);
-export const LEGACY_EXT = { '.doc': 'docx', '.dot': 'docx', '.rtf': 'docx', '.odt': 'docx', '.xls': 'xlsx', '.xlt': 'xlsx', '.ods': 'xlsx', '.ppt': 'pptx', '.pps': 'pptx', '.pot': 'pptx', '.odp': 'pptx' };
 
 export const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 /** Tên ASCII không dấu, giữ đuôi (như tên attach đặt): "BTVN buổi 12.PDF" → "btvn-buoi-12.pdf". */

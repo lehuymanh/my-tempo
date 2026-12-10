@@ -387,7 +387,6 @@ test('Bài chép chính tả (TA.dictations): thêm, sửa, xoá; câu, tệp ng
   assert.deepEqual([clone(d.focus), clone(d.tags)], [[1, 4], ['part-3']], 'câu trọng tâm ngoài bài bị bỏ');
   assert.deepEqual([d.summary, d.level, d.sessionId, clone(d.overrides), clone(d.progress)], ['Tóm tắt', 'vua', 'ses_1', {}, {}]);
   assert.equal(D.get(s, d.id), d);
-  assert.deepEqual(clone(D.ofSession(s, 'ses_1').map((x) => x.id)), [d.id]);
   assert.deepEqual(clone(TA.sessions.dictationsOf(s, { id: 'ses_1' }).map((x) => x.id)), [d.id]);
 
   // Tiến độ: mỗi lần chép cộng 1 lần thử, giữ điểm cao nhất, cộng dồn gợi ý, từ sai của lần gần nhất

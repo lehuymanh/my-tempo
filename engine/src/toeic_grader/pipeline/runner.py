@@ -298,12 +298,6 @@ class AnalysisQueue:
                 self._thread.start()
         self._q.put(job)
 
-    def enqueue_session(self, session_id: str) -> list[int]:
-        qs = self.analyzer.recorded_questions(session_id)
-        for q in qs:
-            self.enqueue(session_id, q)
-        return qs
-
     def state(self, session_id: str) -> dict[str, Any]:
         with self._lock:
             return {
