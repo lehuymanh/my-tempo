@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
@@ -84,7 +85,9 @@ INSTRUCTIONS = (
     "prompt with the exact steps: grade_session (grade a Speaking test), grade_writing (grade a "
     "Writing test), fill_writing_exam (complete a Writing test added from Word, PDF, pictures or "
     "a video), mark_video_exam (timing marks of a Speaking exam video). Follow the matching "
-    "prompt even when the learner only pastes a short message. Rules for every job: take ids only "
+    "prompt even when the learner only pastes a short message; to grade, call "
+    "get_grading_guide(kind, session_id) first: it returns the same grading rules and steps as "
+    "grade_session / grade_writing. Rules for every job: take ids only "
     "from list_sessions, list_writing_sessions, list_writing_exams or list_video_exams, or from "
     "the learner's message, and never invent one; Writing exam ids look like 'writing:<folder>'. "
     "When a save is rejected nothing is stored: fix exactly the listed problems and call again. "
@@ -129,13 +132,27 @@ def prompt_file(*parts: str) -> str:
     return (resources.files("toeic_grader") / "prompts").joinpath(*parts).read_text("utf-8")
 
 
-def grading_prompt(kind: str, session_id: str = "", feedback_language: str = "vi") -> str:
-    """The text of the `grade_session` / `grade_writing` prompts; the app also sends it when it
-    runs Claude Code itself (grading/claude_code.py)."""
+def _already_graded(graded: Iterable[int]) -> str:
+    """Tail of the target line on a retry: the grades a stopped run saved are kept."""
+    done = sorted(set(graded))
+    if not done:
+        return ""
+    return (
+        f" Already graded: {done}. Keep those grades and grade only the remaining questions "
+        "(if none remain, go straight to the summary)."
+    )
+
+
+def grading_prompt(
+    kind: str, session_id: str = "", feedback_language: str = "vi", graded: Iterable[int] = ()
+) -> str:
+    """The text of the `grade_session` / `grade_writing` prompts and of the get_grading_guide
+    tool; the app also sends it when it runs Claude Code itself (grading/claude_code.py).
+    `graded`: questions of `session_id` that already have a grade (a retry grades the rest)."""
     lang = "Vietnamese" if feedback_language == "vi" else feedback_language
     if kind == "speaking":
         target = (
-            f"Grade session `{session_id}`."
+            f"Grade session `{session_id}`.{_already_graded(graded)}"
             if session_id
             else "Grade the most recent session that has 11 analyzed answers "
             "(call list_sessions to find it)."
@@ -143,7 +160,7 @@ def grading_prompt(kind: str, session_id: str = "", feedback_language: str = "vi
         workflow = prompt_file("grade_session.md").replace("{feedback_language}", lang)
         return f"{prompt_file('grader_system.md')}\n\n{workflow}\n\n{target}"
     target = (
-        f"Grade Writing test `{session_id}`."
+        f"Grade Writing test `{session_id}`.{_already_graded(graded)}"
         if session_id
         else "Grade the most recent submitted Writing test (call list_writing_sessions)."
     )
@@ -567,6 +584,31 @@ def build_server(config: AppConfig) -> MCPServer:
             max_score=max(m for _, m in crit),
             rubric_markdown=prompt_file("rubrics", f"{task}.md"),
         )
+
+    def graded_questions(kind: str, session_id: str) -> list[int]:
+        """Questions of the session that already have a grade. Raises SessionNotFound."""
+        if kind == "writing":
+            writing.questions(session_id)  # unknown id -> SessionNotFound
+            return sorted(writing.grades(session_id))
+        return sorted(grades.grades(session_id))
+
+    @mcp.tool(title="Grading rules and steps", annotations=READ_ONLY)
+    def get_grading_guide(kind: Literal["speaking", "writing"], session_id: str = "") -> str:
+        """Call this FIRST when asked to grade a test: the full grading guide (rater rules,
+        workflow, rules that take precedence) the app uses for its own grading, the same text as
+        the grade_session / grade_writing prompts. kind: 'speaking' or 'writing'. With a
+        session_id the last line names it and lists questions already graded, so a retry grades
+        only the rest. Follow it exactly."""
+        done: list[int] = []
+        if session_id:
+            try:
+                done = graded_questions(kind, session_id)
+            except SessionNotFound as exc:
+                lister = "list_writing_sessions" if kind == "writing" else "list_sessions"
+                raise ToolError(
+                    f"No {kind} test '{session_id}'. Call {lister} to see ids."
+                ) from exc
+        return grading_prompt(kind, session_id, graded=done)
 
     @mcp.tool(title="Save the grade of one answer", annotations=WRITES)
     def submit_item_grade(
@@ -1071,12 +1113,25 @@ def build_server(config: AppConfig) -> MCPServer:
     @mcp.prompt(title="Grade a TOEIC Speaking test")
     def grade_session(session_id: str = "", feedback_language: str = "vi") -> str:
         """Grade one practice test end to end (the latest analyzed one if no id is given)."""
-        return grading_prompt("speaking", session_id, feedback_language)
+        return grading_prompt(
+            "speaking", session_id, feedback_language, prompt_graded("speaking", session_id)
+        )
 
     @mcp.prompt(title="Grade a TOEIC Writing test")
     def grade_writing(session_id: str = "", feedback_language: str = "vi") -> str:
         """Grade one Writing practice test end to end (the latest submitted one if no id)."""
-        return grading_prompt("writing", session_id, feedback_language)
+        return grading_prompt(
+            "writing", session_id, feedback_language, prompt_graded("writing", session_id)
+        )
+
+    def prompt_graded(kind: str, session_id: str) -> list[int]:
+        # A prompt never fails on a wrong id: the workflow's first tool call reports it.
+        if not session_id:
+            return []
+        try:
+            return graded_questions(kind, session_id)
+        except SessionNotFound:
+            return []
 
     @mcp.prompt(title="Complete a TOEIC Writing test from its files")
     def fill_writing_exam(exam_id: str = "") -> str:

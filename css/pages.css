@@ -1067,7 +1067,7 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
 }
 
 /* ==========================================================================
-   Chặng P2 — Mistake Drill, Ghi chú 1 dòng, Audio Loop A–B, CSV/Anki & 4800 TOEIC
+   Chặng P2 — Mistake Drill, Ghi chú 1 dòng, Audio Loop A–B, CSV/Anki & Bộ từ gốc TOEIC (400 từ)
    (tuân chuẩn emilkowalski/skills: chỉ dùng token, ease-out <= 300 ms,
    @media (hover: hover), phản hồi nhấn scale(0.97), 375 px không tràn ngang)
    ========================================================================== */
@@ -1175,7 +1175,7 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
 }
 .note-source__link svg { flex: none; }
 
-/* P2.3 Nhập CSV/TSV/Anki có xem trước cột & 10 bộ từ 4800 Visual TOEIC */
+/* P2.3 Nhập CSV/TSV/Anki có xem trước cột & Bộ từ gốc TOEIC (400 từ) */
 .csv-preview {
   border: 1px solid var(--line);
   border-radius: var(--r-md);
@@ -2021,13 +2021,15 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
 .dict-visual__vi { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .dict-visual__ex { font-size: var(--fs-xs); color: var(--ink-2); overflow-wrap: anywhere; line-height: 1.45; }
 
+/* Ô "Từ" trong form Thêm/Sửa từ: "Tra từ điển" và "Tìm ảnh" (Nhip.cmd) đi thành một cụm cạnh nhau;
+   ô hẹp thì cả cụm xuống dòng dưới ô nhập, không tách đôi hai nút */
+.input-row.input-row--tools { flex-wrap: wrap; }
+.input-row.input-row--tools > .input { flex: 1 1 9rem; }
+.input-row__btns { display: flex; flex: none; gap: var(--sp-2); }
 /* Bộ tìm ảnh khớp nghĩa song ngữ trong form Thêm/Sửa từ (Nhip.cmd) */
-.word-img-tools {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-}
+.word-img-status:empty { display: none; }
+.dict-scope { display: flex; align-items: flex-start; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
+.dict-scope > svg { flex: none; margin-top: 2px; }
 .word-img-picker {
   display: flex;
   flex-direction: column;

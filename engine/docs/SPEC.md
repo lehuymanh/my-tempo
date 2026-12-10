@@ -261,6 +261,7 @@ Dùng MCP Python SDK v2 (`MCPServer`), transport stdio, đặt tên `toeic-speak
 | `get_session_overview(session_id)` | có | Đề, 11 câu kèm trạng thái và cờ chất lượng, thời lượng từng câu. |
 | `get_item_evidence(session_id, q)` | có | Toàn bộ `evidence/q<n>.json` của câu đó cùng đề bài. Câu 3–4 kèm ảnh (MCP image content); câu 8–10 kèm ảnh hoặc dữ liệu tài liệu. Kết quả phải gọn (dưới khoảng 8.000 token). |
 | `get_rubric(task)` | có | Rubric diễn đạt lại của dạng câu đó cùng quy tắc chặn. |
+| `get_grading_guide(kind, session_id?)` | có | Văn bản prompt `grade_session` (`kind=speaking`) hoặc `grade_writing` (`kind=writing`), giống hệt văn bản app gửi Claude Code; có `session_id` thì dòng cuối ghi các câu đã chấm. Lời nhắn dán gọi tool này đầu tiên. |
 | `submit_item_grade(session_id, q, grade)` | không | Kiểm tra `grade` theo schema ở mục 11, kể cả các ràng buộc thang điểm theo dạng câu mà schema không diễn đạt được. Sai thì trả lỗi rõ ràng để Claude sửa. Đúng thì lưu lại. |
 | `submit_session_summary(session_id, summary)` | không | Kiểm tra và lưu tổng kết, rồi trả về khoảng điểm quy đổi do app tính (mục 12). |
 | `get_learner_history(learner_id, limit=10)` | có | Điểm các lần trước, để Claude nhận xét tiến bộ. |

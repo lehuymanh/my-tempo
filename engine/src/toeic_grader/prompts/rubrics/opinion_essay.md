@@ -23,5 +23,6 @@ app's own paraphrase of the ETS scoring guide, not ETS wording.
   a conclusion; transitions between ideas.
 - Language: range and accuracy of grammar, vocabulary and word forms; quote the learner's own
   sentences when pointing out errors.
-- In the feedback, give the three most useful fixes, rewrite one weak paragraph, and give an outline
-  (not a full essay) of a stronger answer.
+- In the feedback, give the three most useful fixes and rewrite one weak paragraph. The model
+  answer (`sample_en`) is a full essay of about 300 words at the top score, not an outline: the
+  learner needs to see the real length.

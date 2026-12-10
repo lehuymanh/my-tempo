@@ -152,7 +152,10 @@ test('V3, V4 Form Thêm/Sửa từ (canh mã nguồn; hành vi kiểm bằng Pla
   const start = src.indexOf('function vocab(');
   const body = src.slice(start, src.indexOf('// ---------- Nhập nhiều từ', start));
   assert.match(body, /const save = async \(again\)[\s\S]*?TA\.vocab\.findDuplicate\([\s\S]*?await TA\.ui\.confirm\(/, 'save hỏi trước khi lưu từ trùng');
-  assert.match(body, /doc\.addEventListener\('keydown', onKeyCap, true\)/, 'Esc chặn ở pha capture khi form còn chữ');
-  assert.match(body, /doc\.addEventListener\('click', onClickCap, true\)/, 'bấm nền chặn ở pha capture khi form còn chữ');
+  // v7-0: phần chặn Esc/nền tách thành askClose() dùng chung với "Nhập nhiều từ"
+  const helper = src.slice(src.indexOf('function askClose('), start);
+  assert.match(body, /offClose = askClose\(el, api, \{ dirty,/, 'form Thêm/Sửa từ dùng askClose');
+  assert.match(helper, /doc\.addEventListener\('keydown', onKeyCap, true\)/, 'Esc chặn ở pha capture khi form còn chữ');
+  assert.match(helper, /doc\.addEventListener\('click', onClickCap, true\)/, 'bấm nền chặn ở pha capture khi form còn chữ');
   assert.match(body, /onClose\(\) \{ if \(offClose\) offClose\(\); \}/, 'gỡ trình nghe khi panel đóng');
 });

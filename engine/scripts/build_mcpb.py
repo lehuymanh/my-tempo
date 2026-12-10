@@ -47,6 +47,7 @@ TOOLS = [
     ("get_session_overview", "Tổng quan một bài: 11 câu, trạng thái, cờ chất lượng"),
     ("get_item_evidence", "Bằng chứng đo được của một câu, kèm ảnh đề"),
     ("get_rubric", "Rubric diễn đạt lại của một dạng câu"),
+    ("get_grading_guide", "Quy tắc và các bước chấm, giống prompt grade_session / grade_writing"),
     ("submit_item_grade", "Kiểm tra và lưu điểm một câu"),
     ("submit_session_summary", "Lưu tổng kết, trả khoảng điểm do app tính"),
     ("get_learner_history", "Kết quả các lần trước"),

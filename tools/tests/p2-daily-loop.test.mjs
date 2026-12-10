@@ -5,7 +5,7 @@
  *   2. P2.2 TA.notes (ref) & TA.selCard / TA.quickNote: cleanRef, upsertByRef, findByRef,
  *      kiểm tra nguồn selection-card.js (TA.mw.locked(), TA.selCard.placePill, không chạy khi Thi thật);
  *   3. P2.3 Nhập CSV/TSV/Anki (TA.vocab: parseDelimited, mapDelimitedRows, importRows skip/fill)
- *      & Bộ từ 4800 TOEIC (TA.vocabPacks: 10 Stage × 40 từ, NFC, làm giàu offline từ data/tu-dien-loi.js);
+ *      & Bộ từ gốc TOEIC (400 từ) (TA.vocabPacks: 10 Stage × 40 từ, NFC, làm giàu offline từ data/tu-dien-loi.js);
  *   4. P2.4 Audio Loop A–B (TA.audioLoop) & Bất biến phòng thi Thi thật (Q4) trên js/features/exam.js;
  *   5. Tương thích SQLite (tools/lib/db.mjs, không tăng SCHEMA): giữ nguyên drillStreak/drillLastAt/drillCount và notes.ref.
  */
@@ -370,7 +370,7 @@ test('P2.2 TA.selCard & TA.quickNote: selection-card.js gọi TA.mw.locked(), TA
 });
 
 // ============================================================================
-// 3. P2.3 Nhập CSV/TSV/Anki (TA.vocab) & Bộ từ 4800 TOEIC (TA.vocabPacks)
+// 3. P2.3 Nhập CSV/TSV/Anki (TA.vocab) & Bộ từ gốc TOEIC (400 từ) (TA.vocabPacks)
 // ============================================================================
 
 test('P2.3 TA.vocab.parseDelimited: CSV RFC-4180 (ngoặc kép thoát, dấu phẩy, xuống dòng) & Anki HTML', () => {

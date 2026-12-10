@@ -2,8 +2,11 @@
 
 `--version` and `auth status --json` answer like Claude Code 2.1. With `-p` it records what it was
 given in $FAKE_CLAUDE_LOG, then follows $FAKE_CLAUDE_MODE:
-- grade: saves a grade for every question and the summary through the app's stores (as Claude
-  would through the MCP tools), printing stream-json events;
+- grade: saves a grade for every question the prompt does not list as "Already graded", then the
+  summary, through the app's stores (as Claude would through the MCP tools), printing stream-json
+  events;
+- partial: grades the first question without a grade, then stops like a run that hit its usage
+  limit (error result, no summary);
 - fail: prints an error result without saving anything;
 - hang: waits until it is killed.
 $FAKE_CLAUDE_DELAY (seconds) slows the grading down.
@@ -83,7 +86,18 @@ def main(args: list[str]) -> int:
     sid = re.search(r"Grade session `([^`]+)`", prompt).group(1)  # type: ignore[union-attr]
     store = GradeStore(load_config())
     delay = float(os.environ.get("FAKE_CLAUDE_DELAY", "0"))  # lets a browser test see progress
+    kept = re.search(r"Already graded: \[([\d, ]*)\]", prompt)
+    skip = {int(x) for x in kept.group(1).split(",") if x.strip()} if kept else set()
+    if mode == "partial":
+        graded = store.grades(sid)
+        q = next(q for q in store.questions(sid) if q not in graded)
+        store.save_item_grade(sid, q, valid_grade(q), "mcp", None)
+        tool_came_back()
+        emit({"type": "result", "subtype": "success", "is_error": True, "result": "Usage limit"})
+        return 1
     for q in store.questions(sid):
+        if q in skip:
+            continue
         time.sleep(delay)
         store.save_item_grade(sid, q, valid_grade(q), "mcp", None)
         tool_came_back()

@@ -10,8 +10,9 @@ each typed answer on the ETS scale for its task, using the app's paraphrase of t
    learner to submit it in the app and stop.
 2. Call `get_rubric` once for each task type in the test (`write_sentence`, `respond_email`,
    `opinion_essay`).
-3. For each question of the test call `submit_writing_grade(session_id, q, grade)` with one WritingGrade
-   object:
+3. For each question of the test that is not graded yet (a retry after a stopped run keeps the
+   grades already saved: the last line below lists them; do not grade those again) call
+   `submit_writing_grade(session_id, q, grade)` with one WritingGrade object:
    - `score`: Q1–5 0–3, Q6–7 0–4, Q8 0–5; `confidence`: low / medium / high;
    - `rationale`: one or two English sentences tying the score to the rubric;
    - `feedback_vi`: `strengths`, `issues` and `practice` in {feedback_language}. Each issue has

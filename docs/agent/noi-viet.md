@@ -23,8 +23,16 @@ Speaking, hoặc sửa mã `engine/`. Kiến trúc và lý do: `docs/ADR-006-gop
 | --- | --- |
 | Chấm bài làm Speaking | Người học bấm "Chấm tự động" ở trang xem lại (ứng dụng tự chạy `claude -p`); hoặc trong Claude Code ở gốc repo: prompt `/mcp__toeic-speaking__grade_session` (bỏ trống mã thì chấm bài mới nhất đã phân tích) |
 | Chấm bài làm Writing | `/mcp__toeic-speaking__grade_writing` |
+| Chấm từ lời nhắn người học dán (nút "Sao chép lời nhắn"; Claude Desktop không tự mở prompt) | Gọi tool `get_grading_guide(kind, session_id)` đầu tiên (`kind`: `speaking` hoặc `writing`): nó trả đúng văn bản prompt `grade_session` / `grade_writing`, cũng là văn bản lượt "Chấm tự động" gửi Claude Code. Dòng cuối ghi các câu đã chấm: giữ chúng, chỉ chấm phần còn lại |
 | Hoàn thiện đề Writing từ tệp gốc | `/mcp__toeic-speaking__fill_writing_exam` |
 | Đánh mốc thời gian, ghi chữ đề cho video đề Speaking | `/mcp__toeic-speaking__mark_video_exam` |
+
+Tool của `toeic-speaking` (21): chấm Speaking `list_sessions`, `get_session_overview`, `get_item_evidence`,
+`get_rubric`, `get_grading_guide`, `submit_item_grade`, `submit_session_summary`, `get_learner_history`; Writing
+`list_writing_sessions`, `get_writing_test`, `submit_writing_grade`, `submit_writing_summary`, `list_writing_exams`,
+`get_writing_sources`, `save_writing_exam`; đề video `list_video_exams`, `get_video_exam_draft`, `get_video_frame`,
+`save_exam_texts`, `suggest_video_marks`, `save_video_marks`. Thêm hay bớt tool thì sửa cả danh sách này và
+`engine/tests/test_mcp_server.py`.
 
 Mỗi prompt mang sẵn đủ quy trình; làm đúng theo nó. `toeic-speaking` khai trong `.mcp.json`
 (`uv run --project engine --no-sync toeic-mcp`, dữ liệu `du-lieu/noi-viet/`), cần `uv` và `engine/.venv`

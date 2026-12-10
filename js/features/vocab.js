@@ -54,7 +54,7 @@
             <p class="page-lede">Mỗi từ là một thẻ ôn; lịch ôn tự giãn dần theo mức bạn nhớ.</p>
           </div>
           <div class="page-actions">
-            <button type="button" class="btn" data-action="packs">${TA.icon('layers')}Bộ từ 4800 TOEIC</button>
+            <button type="button" class="btn" data-action="packs">${TA.icon('layers')}Bộ từ gốc TOEIC (400 từ)</button>
             <button type="button" class="btn" data-action="bulk">${TA.icon('list')}Nhập nhiều từ / CSV</button>
             <button type="button" class="btn btn--primary" data-action="new">${TA.icon('plus')}Thêm từ</button>
           </div>
@@ -85,7 +85,7 @@
           </div>
         </div>
 
-        ${!all.length ? V.empty({ icon: 'cards', title: 'Sổ từ vựng còn trống', text: 'Thêm từ ngay sau buổi học, nhập bộ 400 từ gốc TOEIC offline hoặc dán CSV/Anki bằng “Nhập nhiều từ / CSV”.', actions: html`<button class="btn btn--primary" data-action="new">${TA.icon('plus')}Thêm từ đầu tiên</button><button class="btn" data-action="packs">${TA.icon('layers')}Bộ từ 4800 TOEIC</button><button class="btn" data-action="bulk">Nhập nhiều từ / CSV</button>` })
+        ${!all.length ? V.empty({ icon: 'cards', title: 'Sổ từ vựng còn trống', text: 'Thêm từ ngay sau buổi học, nhập bộ 400 từ gốc TOEIC offline hoặc dán CSV/Anki bằng “Nhập nhiều từ / CSV”.', actions: html`<button class="btn btn--primary" data-action="new">${TA.icon('plus')}Thêm từ đầu tiên</button><button class="btn" data-action="packs">${TA.icon('layers')}Bộ từ gốc TOEIC (400 từ)</button><button class="btn" data-action="bulk">Nhập nhiều từ / CSV</button>` })
           : !list.length ? V.empty({ icon: 'search', title: 'Không có từ phù hợp', text: 'Thử từ khoá khác hoặc bỏ bộ lọc.' })
           : groups.map(([day, words]) => {
             const ses = words.find((w) => w.sessionId) ? sessionsById.get(words.find((w) => w.sessionId).sessionId) : null;

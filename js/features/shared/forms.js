@@ -24,6 +24,66 @@
     </label>`;
   }
 
+  /**
+   * Lời báo lỗi khi tìm ảnh, tra trực tuyến: tiếng Việt, kèm gợi ý thử lại, thay cho err.message trần (thường là tiếng Anh
+   * của trình duyệt như "Failed to fetch"). Lời máy chủ đã viết tiếng Việt (vd. quá thời gian chờ) thì giữ làm nguyên nhân.
+   */
+  function netErrorText(what, err) {
+    const m = String((err && err.message) || '').trim();
+    const offline = typeof navigator !== 'undefined' && navigator && navigator.onLine === false;
+    let cause = 'dịch vụ trực tuyến chưa trả lời';
+    if (offline || (err && err.name === 'TypeError') || /failed to fetch|networkerror|load failed|fetch failed|network|ENOTFOUND|ECONN|ETIMEDOUT|EAI_AGAIN|socket/i.test(m)) {
+      cause = 'không kết nối được mạng (hoặc Nhịp đã tắt)';
+    } else if (/^HTTP 5\d\d$/.test(m)) cause = 'dịch vụ trực tuyến đang bận hoặc lỗi';
+    else if (/[À-ỹĐđ]/.test(m)) cause = m.replace(/[.\s]+$/, '');
+    return `${what}: ${cause}. Kiểm tra kết nối mạng rồi thử lại sau ít phút.`;
+  }
+
+  /** Câu báo phạm vi từ điển học tập (nghĩa Việt + ví dụ song ngữ chuẩn) khi từ đang tra chưa có trong kho; số từ lấy từ dữ liệu. */
+  function learnerScopeText() {
+    const c = TA.dict && TA.dict.currentLearner ? TA.dict.currentLearner() : null;
+    const n = c ? (Number(c.count) || Object.keys(c.w).length) : 0;
+    return n
+      ? `Từ này chưa có nghĩa tiếng Việt và ví dụ chuẩn TOEIC; ${n} từ đã có, đang mở rộng. Phần dưới là tra cứu tham khảo.`
+      : 'Từ này chưa có nghĩa tiếng Việt và ví dụ chuẩn TOEIC (kho ví dụ chuẩn chưa nạp được). Phần dưới là tra cứu tham khảo.';
+  }
+
+  /**
+   * Esc hoặc bấm nền mờ khi panel còn chữ gõ dở (dirty() đúng): hỏi trước khi bỏ; nút Đóng, Huỷ vẫn đóng ngay.
+   * Chặn ở pha capture, trước trình nghe của TA.ui.panel (Esc: panel bỏ qua phím đã preventDefault; nền: dừng click ở
+   * document trước khi tới nền). Trả hàm gỡ trình nghe, gọi trong onClose của panel.
+   */
+  function askClose(el, api, { dirty, message }) {
+    const prev = el.previousElementSibling;
+    const overlay = prev && prev.classList.contains('overlay') ? prev : null;
+    const doc = el.ownerDocument;
+    if (!doc) return () => {};
+    let asking = false;
+    const ask = async () => {
+      if (asking) return;
+      asking = true;
+      const ok = await TA.ui.confirm({
+        title: 'Bỏ nội dung đang nhập?', message,
+        confirmLabel: 'Bỏ', cancelLabel: 'Tiếp tục nhập', danger: true,
+      });
+      asking = false;
+      if (ok) api.close();
+    };
+    const onKeyCap = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || !el.isConnected || doc.querySelector('dialog[open]') || !dirty()) return;
+      e.preventDefault();
+      ask();
+    };
+    const onClickCap = (e) => {
+      if (!overlay || e.target !== overlay || !el.isConnected || !dirty()) return;
+      e.stopPropagation();
+      ask();
+    };
+    doc.addEventListener('keydown', onKeyCap, true);
+    doc.addEventListener('click', onClickCap, true);
+    return () => { doc.removeEventListener('keydown', onKeyCap, true); doc.removeEventListener('click', onClickCap, true); };
+  }
+
   // ---------- Từ vựng ----------
   /** Trạng thái thẻ thêm của từ (loại đang bật trong Cài đặt) cho khối chi tiết. */
   function extraStatus(state, item, kind, today) {
@@ -86,7 +146,7 @@
     const body = html`${isEdit ? html`<div data-detail-box>${wordDetail(state, card)}</div>` : ''}<form class="stack" id="vocab-form" novalidate>
       ${isEdit ? html`<h3 class="section-title">Sửa từ</h3>` : ''}
       <div class="form-grid">
-        ${field('Từ / cụm từ', html`<div class="input-row"><input class="input" name="word" value="${c.word}" required autocomplete="off" lang="en"${isEdit ? '' : raw(' data-autofocus')} placeholder="vd. reimburse"><button type="button" class="btn btn--sm" data-dict-lookup title="Tra từ điển trên máy: nghĩa theo từ loại, dạng từ, họ từ, mức độ (không cần mạng)">Tra từ điển</button></div>`, { required: true })}
+        ${field('Từ / cụm từ', html`<div class="input-row input-row--tools"><input class="input" name="word" value="${c.word}" required autocomplete="off" lang="en"${isEdit ? '' : raw(' data-autofocus')} placeholder="vd. reimburse"><span class="input-row__btns"><button type="button" class="btn btn--sm" data-dict-lookup title="Tra từ điển trên máy: nghĩa theo từ loại, dạng từ, họ từ, mức độ (không cần mạng)">Tra từ điển</button>${TA.wordTools.available() ? html`<button type="button" class="btn btn--sm" data-find-image title="Tìm ảnh minh hoạ khớp cả từ tiếng Anh và nghĩa tiếng Việt (Wikidata / Commons / Openverse, gửi từ ra mạng; tự bỏ qua từ trừu tượng). Ảnh chỉ hiện ở mặt sau thẻ.">${TA.icon('image', { size: 15 })}Tìm ảnh</button>` : ''}</span></div>`, { required: true })}
         ${field('Nghĩa', html`<input class="input" name="meaning" value="${c.meaning}" required autocomplete="off" placeholder="vd. hoàn trả chi phí">`, { required: true })}
       </div>
       <p class="field__hint" data-meaning-note hidden aria-live="polite"></p>
@@ -94,6 +154,8 @@
       <p class="field__hint spell-line" data-spell hidden aria-live="polite"></p>
       <p class="field__hint" data-ipa-note hidden aria-live="polite"></p>
       <div data-dict-box hidden></div>
+      ${TA.wordTools.available() ? html`<p class="xs muted word-img-status" data-img-status aria-live="polite"></p>
+      <div class="word-img-picker" data-img-picker hidden></div>` : ''}
       <details${attr('open', showMore)}>
         <summary class="link-btn" style="cursor:pointer">Thêm chi tiết: từ loại, phiên âm, câu ví dụ…</summary>
         <div class="form-grid" style="margin-top:14px">
@@ -102,14 +164,6 @@
           ${field('Câu ví dụ', html`<textarea class="input" name="example" rows="2" lang="en" placeholder="Tự đặt một câu có dùng từ này">${c.example}</textarea>`, { full: true, hint: 'Tự viết câu của riêng bạn giúp nhớ lâu hơn chép lại (generation effect).' })}
           ${field('Cụm từ đi kèm', html`<input class="input" name="collocations" value="${c.collocations}" placeholder="reimburse sb for sth" lang="en">`, { full: true })}
           ${field('Ghi chú', html`<input class="input" name="note" value="${c.note}" placeholder="Mẹo nhớ, từ đồng nghĩa, bẫy thường gặp…">`, { full: true })}
-          ${TA.wordTools.available() ? html`<div class="field full">
-            <span class="field__label">Ảnh minh hoạ khớp nghĩa <span class="xs muted">(tuỳ chọn, chỉ hiện mặt sau thẻ)</span></span>
-            <div class="word-img-tools">
-              <button type="button" class="btn btn--sm" data-find-image title="Tìm ảnh khớp cả từ tiếng Anh và nghĩa tiếng Việt (Wikidata / Commons; tự bỏ qua từ trừu tượng)">${TA.icon('image', { size: 15 })}Tìm ảnh khớp nghĩa</button>
-              <span class="xs muted" data-img-status></span>
-            </div>
-            <div class="word-img-picker" data-img-picker hidden></div>
-          </div>` : ''}
           ${field('Ngày học', html`<input class="input" type="date" name="date" value="${c.date}" required>`)}
           ${field('Buổi học', html`<select class="input" name="sessionId">${sessionOptions(state, c.sessionId)}</select>`)}
         </div>
@@ -246,7 +300,9 @@
         };
         form.meaning.addEventListener('input', showMeaningNote);
         const drawDict = () => {
-          dictBox.innerHTML = String(TA.dictView.results(looked, { canOnline: W.available() }));
+          // Từ chưa có trong từ điển học tập (nghĩa Việt + ví dụ chuẩn): nói rõ phạm vi, để không tưởng từ điển hỏng
+          const scope = looked && !looked.learner ? html`<p class="small muted dict-scope" data-dict-scope>${TA.icon('info', { size: 15 })} ${learnerScopeText()}</p>` : '';
+          dictBox.innerHTML = String(scope) + String(TA.dictView.results(looked, { canOnline: W.available() }));
           dictBox.hidden = false;
         };
         const lookup = async ({ online = false, quiet = false, offlineOnly = false } = {}) => {
@@ -262,7 +318,7 @@
             } catch (err) {
               if (!wantOnline) throw err;
               // Mất mạng khi tra trực tuyến: vẫn hiện phần của lõi trên máy
-              if (!quiet) TA.ui.toast(`Không tra trực tuyến được: ${err.message}`, { type: 'error' });
+              if (!quiet) TA.ui.toast(`${netErrorText('Không tra trực tuyến được', err)} Đang hiện phần tra trên máy.`, { type: 'error', timeout: 8000 });
               r = await W.dict(word, form.pos.value);
             }
             if (form.word.value.trim() !== word) return; // đã gõ từ khác
@@ -470,7 +526,7 @@
               `);
             } catch (err) {
               if (imgStatus) imgStatus.textContent = '';
-              TA.ui.toast(err.message || 'Không tìm được ảnh lúc này', { type: 'error' });
+              TA.ui.toast(netErrorText('Không tìm được ảnh', err), { type: 'error', timeout: 8000 });
             } finally {
               imgBtn.disabled = false;
             }
@@ -508,7 +564,7 @@
             } catch (err) {
               btn.disabled = false;
               if (imgStatus) imgStatus.textContent = '';
-              TA.ui.toast(err.message || 'Không tải được ảnh này', { type: 'error' });
+              TA.ui.toast(netErrorText('Không tải được ảnh này', err), { type: 'error', timeout: 8000 });
             }
           });
         }
@@ -614,43 +670,14 @@
         form.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.tagName === 'INPUT') { e.preventDefault(); save(!isEdit); }
         });
-        // Esc hoặc bấm nền mờ khi đã gõ dở: hỏi trước khi bỏ (nút Đóng vẫn đóng ngay). Chặn ở pha capture, trước trình
-        // nghe của TA.ui.panel (Esc: panel bỏ qua phím đã preventDefault; nền: dừng click ở document trước khi tới nền).
+        // Esc hoặc bấm nền mờ khi đã gõ dở: hỏi trước khi bỏ (nút Đóng vẫn đóng ngay)
         const FIELDS = ['word', 'meaning', 'ipa', 'pos', 'example', 'collocations', 'note', 'date', 'sessionId'];
         const snapshot = () => FIELDS.map((k) => (form[k] && form[k].value) || '').join('\u0001');
         let initial = snapshot();
         let typed = false;   // chỉ sự kiện input của người học (điền tự động bằng mã không bắn input)
         form.addEventListener('input', () => { typed = true; });
         const dirty = () => typed && snapshot() !== initial;
-        const prev = el.previousElementSibling;
-        const overlay = prev && prev.classList.contains('overlay') ? prev : null;
-        const doc = el.ownerDocument;
-        let askingClose = false;
-        const askClose = async () => {
-          if (askingClose) return;
-          askingClose = true;
-          const ok = await TA.ui.confirm({
-            title: 'Bỏ nội dung đang nhập?', message: isEdit ? 'Thay đổi chưa được lưu.' : 'Từ này chưa được lưu vào sổ.',
-            confirmLabel: 'Bỏ', cancelLabel: 'Tiếp tục nhập', danger: true,
-          });
-          askingClose = false;
-          if (ok) api.close();
-        };
-        const onKeyCap = (e) => {
-          if (e.key !== 'Escape' || e.defaultPrevented || !el.isConnected || doc.querySelector('dialog[open]') || !dirty()) return;
-          e.preventDefault();
-          askClose();
-        };
-        const onClickCap = (e) => {
-          if (!overlay || e.target !== overlay || !el.isConnected || !dirty()) return;
-          e.stopPropagation();
-          askClose();
-        };
-        if (doc) {
-          doc.addEventListener('keydown', onKeyCap, true);
-          doc.addEventListener('click', onClickCap, true);
-          offClose = () => { doc.removeEventListener('keydown', onKeyCap, true); doc.removeEventListener('click', onClickCap, true); };
-        }
+        offClose = askClose(el, api, { dirty, message: isEdit ? 'Thay đổi chưa được lưu.' : 'Từ này chưa được lưu vào sổ.' });
         const resetDirty = () => { typed = false; initial = snapshot(); };
         el.querySelector('[data-delete]')?.addEventListener('click', async () => {
           const ok = await TA.ui.confirm({ title: `Xoá “${card.word}”?`, message: 'Tiến độ ôn tập của từ này cũng bị xoá.', confirmLabel: 'Xoá', danger: true });
@@ -725,12 +752,19 @@
       </div>
     </form>`;
 
+    let offClose = null;   // gỡ trình nghe chặn đóng khi còn chữ dán dở (đặt trong onMount)
     TA.ui.panel({
       title: 'Nhập nhiều từ',
       body, width: 720,
       foot: html`<span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Huỷ</button><button type="button" class="btn btn--primary" data-save>Thêm vào sổ</button>`,
+      onClose() { if (offClose) offClose(); },
       onMount(el, api) {
         const form = el.querySelector('form');
+        // Esc hoặc bấm nền khi đã dán danh sách hay nội dung CSV (gõ, dán, chọn tệp): hỏi trước khi bỏ, như panel Thêm từ
+        offClose = askClose(el, api, {
+          dirty: () => !!(form.bulk.value.trim() || form.csvText.value.trim()),
+          message: 'Danh sách từ chưa được thêm vào sổ.',
+        });
         const prev = el.querySelector('[data-preview]');
         const pastePanel = el.querySelector('[data-tab-panel="paste"]');
         const csvPanel = el.querySelector('[data-tab-panel="csv"]');
@@ -917,7 +951,7 @@
     });
   }
 
-  // ---------- Bộ từ gốc 4800 TOEIC offline ----------
+  // ---------- Bộ từ gốc TOEIC (400 từ) offline ----------
   function vocabPacks({ date, sessionId } = {}) {
     const state = TA.store.get();
     const openIds = new Set();
@@ -951,7 +985,7 @@
     });
 
     const body = html`<form class="stack" novalidate>
-      ${TA.views.callout(html`10 Stage × 40 từ (400 từ trọng tâm theo <i>4800 Visual TOEIC Words</i>), nạp hoàn toàn trên máy. Khi bấm <b>Nhập Stage</b>, Nhịp tự nạp lõi từ điển offline để bổ sung IPA Mỹ/Anh, từ điển Anh–Anh và ví dụ ngắn (0 gọi mạng, không đặt lại FSRS).`, { icon: 'info', tone: 'quiet' })}
+      ${TA.views.callout(html`10 Stage × 40 từ = 400 từ trọng tâm, mỗi từ có từ loại và nghĩa ngắn (chưa có ảnh, chưa có ví dụ riêng), nạp hoàn toàn trên máy. Danh sách chọn theo <i>4800 Visual TOEIC Words</i>, nhưng đây không phải trọn bộ sách: sách là tài liệu riêng của bạn, xem ở Từ điển Hình ảnh. Khi bấm <b>Nhập Stage</b>, Nhịp tự nạp lõi từ điển offline để bổ sung IPA Mỹ/Anh, từ điển Anh–Anh và ví dụ ngắn (0 gọi mạng, không đặt lại FSRS).`, { icon: 'info', tone: 'quiet' })}
       <div class="form-grid">
         ${field('Ngày học', html`<input class="input" type="date" name="date" value="${date || U.todayISO()}">`)}
         ${field('Buổi học', html`<select class="input" name="sessionId">${sessionOptions(state, sessionId)}</select>`)}
@@ -961,7 +995,7 @@
     </form>`;
 
     TA.ui.panel({
-      title: 'Bộ từ gốc 4800 TOEIC',
+      title: 'Bộ từ gốc TOEIC (400 từ)',
       body, width: 720,
       foot: html`<span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Đóng</button>`,
       onMount(el) {

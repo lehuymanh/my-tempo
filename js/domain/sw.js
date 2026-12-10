@@ -563,7 +563,8 @@
     const id = String(sessionId || '');
     return [
       `Dùng MCP server toeic-speaking để chấm bài TOEIC Speaking có session_id = "${id}".`,
-      'Làm theo prompt grade_session của server: get_session_overview → get_rubric (mỗi loại câu một lần) → get_item_evidence rồi submit_item_grade cho đủ câu đã làm → submit_session_summary.',
+      `Việc đầu tiên: gọi tool get_grading_guide với kind = "speaking", session_id = "${id}", rồi làm đúng theo hướng dẫn nó trả về (quy tắc chấm, các bước; câu đã chấm thì giữ, chỉ chấm câu còn lại).`,
+      'Các bước chính: get_session_overview → get_rubric (mỗi loại câu một lần) → get_item_evidence rồi submit_item_grade cho từng câu chưa chấm → submit_session_summary.',
       'Nếu một điểm bị từ chối, sửa đúng các lỗi được liệt kê rồi gửi lại.',
       'Nhận xét bằng tiếng Việt. Khoảng điểm 0–200 lấy nguyên văn từ submit_session_summary, không tự tính.',
       NO_MCP_TOOLS_NOTE,
@@ -574,7 +575,8 @@
     const id = String(sessionId || '');
     return [
       `Dùng MCP server toeic-speaking để chấm bài TOEIC Writing có session_id = "${id}".`,
-      'Làm theo prompt grade_writing của server: get_writing_test → get_rubric cho write_sentence, respond_email, opinion_essay → submit_writing_grade cho đủ câu đã làm → submit_writing_summary.',
+      `Việc đầu tiên: gọi tool get_grading_guide với kind = "writing", session_id = "${id}", rồi làm đúng theo hướng dẫn nó trả về (quy tắc chấm, các bước; câu đã chấm thì giữ, chỉ chấm câu còn lại).`,
+      'Các bước chính: get_writing_test → get_rubric cho write_sentence, respond_email, opinion_essay → submit_writing_grade cho từng câu chưa chấm → submit_writing_summary.',
       'Câu 1–5 tự xem tranh; mỗi issue có quote chép đúng nguyên văn chữ của tôi. Nếu một điểm bị từ chối, sửa đúng các lỗi được liệt kê rồi gửi lại.',
       'Nhận xét bằng tiếng Việt. Khoảng điểm 0–200 lấy nguyên văn từ submit_writing_summary, không tự tính.',
       NO_MCP_TOOLS_NOTE,
