@@ -340,9 +340,11 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     }
     if (p === '/api/tx' && m === 'POST') {
       const j = await readJson(req);
+      if (!j || typeof j !== 'object' || Array.isArray(j)) return fail(res, 400, 'thân yêu cầu phải là đối tượng {client, ops}');
       const t0 = performance.now();
-      const rev = applyOps(h, j.ops || [], String(j.client || '').slice(0, 64) || null);
-      broadcast('change', { rev, client: j.client || null });
+      const ops = j.ops || [];
+      const rev = applyOps(h, ops, String(j.client || '').slice(0, 64) || null);
+      if (ops.length) broadcast('change', { rev, client: j.client || null }); // không thao tác nào: không báo tab khác
       dailyBackup();
       return send(res, 200, { ok: true, rev, ms: +(performance.now() - t0).toFixed(2) });
     }

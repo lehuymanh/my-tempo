@@ -28,6 +28,9 @@
   }
 
   const itemOf = (state, it) => state.vocab.find((c) => c.id === it.id);
+  // Số thẻ đã ôn của lượt: lượt "Luyện thêm" mọi thẻ đều là học lại (stats.first = 0), đếm thẻ khác nhau,
+  // không đếm bản chèn lại của thẻ vừa quên
+  const reviewedCount = (r) => (r.practice ? new Set(r.items.map((it) => it.id)).size : r.stats.first);
 
   function start(ctx, { practice = false, limit = 0 } = {}) {
     const state = ctx.state;
@@ -81,7 +84,7 @@
       run.seconds = Math.round((Date.now() - run.startedAt) / 1000);
     }
     ctx.rerender();
-    if (run && run.done) announce(`Xong lượt ôn: ${run.practice ? run.items.length : run.stats.first} thẻ`);
+    if (run && run.done) announce(`Xong lượt ôn: ${reviewedCount(run)} thẻ`);
   }
 
   // ---------- Thông báo một lần: chuyển sang FSRS ----------
@@ -190,9 +193,10 @@
         <div class="flash__sub"><span>Nghe rồi nhớ nghĩa</span>${pos ? html`<span>${pos.full}</span>` : ''}</div>`;
     }
     if (kind === 'cloze') {
-      const cz = TA.vocab.cloze(card.example, card.word);
-      if (cz) {
-        return html`<div class="flash__cloze" lang="en">${cz.before}<span class="cloze-blank"><span class="sr-only">chỗ trống</span></span>${cz.after}</div>
+      // Che mọi lần từ xuất hiện trong câu (lần sau không được để lộ đáp án)
+      const parts = TA.vocab.clozeParts(card.example, card.word);
+      if (parts) {
+        return html`<div class="flash__cloze" lang="en">${parts.map((p, i) => (i % 2 ? html`<span class="cloze-blank"><span class="sr-only">chỗ trống</span></span>` : p))}</div>
           <div class="flash__sub"><span>Điền từ còn thiếu</span>${pos ? html`<span>${pos.full}</span>` : ''}</div>
           <div class="flash__hint-line">Nghĩa: ${card.meaning}</div>`;
       }
@@ -215,8 +219,8 @@
     else if (kind === 'rev') main = html`${term}${emoji ? html`<div class="flash__emoji flash__emoji--solo" aria-hidden="true">${emoji}</div>` : ''}`;
     else if (kind === 'listen') main = html`${term}${meaning}`;
     else if (kind === 'cloze' && TA.vocab.cloze(card.example, card.word)) {
-      const cz = TA.vocab.cloze(card.example, card.word);
-      main = html`<div class="flash__cloze" lang="en">${cz.before}<mark>${cz.answer}</mark>${cz.after} ${sentenceSpeak(card.example)}</div>${term}${meaning}`;
+      const parts = TA.vocab.clozeParts(card.example, card.word);
+      main = html`<div class="flash__cloze" lang="en">${parts.map((p, i) => (i % 2 ? html`<mark>${p}</mark>` : p))} ${sentenceSpeak(card.example)}</div>${term}${meaning}`;
     } else if (kind === 'forms') main = html`${V.familyTable(card)}${meaning}`;
     else main = meaning;
     const showExample = card.example && !(kind === 'cloze' && TA.vocab.cloze(card.example, card.word));
@@ -295,7 +299,7 @@
         <div class="empty__icon" style="width:56px;height:56px">${TA.icon('check')}</div>
         <h1 class="flash__prompt" style="font-family:var(--font-serif);font-size:2rem">${run.quick ? 'Đã giữ nhịp hôm nay' : 'Xong lượt ôn'}</h1>
         <div class="stat-row" style="width:100%;max-width:520px;text-align:left">
-          <div class="stat"><span class="stat__label">Thẻ đã ôn</span><span class="stat__value">${run.practice ? run.items.length : s.first}</span></div>
+          <div class="stat"><span class="stat__label">Thẻ đã ôn</span><span class="stat__value">${reviewedCount(run)}</span></div>
           <div class="stat"><span class="stat__label">Nhớ ngay lần đầu</span><span class="stat__value">${pct == null ? '—' : `${pct}%`}</span></div>
           <div class="stat"><span class="stat__label">Thời gian</span><span class="stat__value">${Math.max(1, Math.round(run.seconds / 60))}<small>phút</small></span></div>
           <div class="stat"><span class="stat__label">Thẻ mới đã học</span><span class="stat__value">${s.fresh}</span></div>

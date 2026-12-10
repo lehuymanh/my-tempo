@@ -55,9 +55,12 @@
     }
   }
 
+  // Nháp khoá theo đề nhưng gộp theo từng câu: luyện Câu 1 không được xoá nháp Câu 8 của lượt trước.
   function saveLocalDraft(examId, answersMap) {
     try {
-      const payload = { updatedAt: new Date().toISOString(), answers: {} };
+      const prev = loadLocalDraft(examId);
+      const kept = prev && prev.answers && typeof prev.answers === 'object' ? prev.answers : {};
+      const payload = { updatedAt: new Date().toISOString(), answers: { ...kept } };
       for (const [q, entry] of Object.entries(answersMap || {})) {
         payload.answers[q] = String((entry && entry.text) || '');
       }
@@ -65,8 +68,42 @@
     } catch { /* localStorage đầy hoặc bị chặn */ }
   }
 
-  function clearLocalDraft(examId) {
-    try { localStorage.removeItem(draftKey(examId)); } catch { /* ignore */ }
+  /** Xoá nháp của đề; truyền `qs` thì chỉ xoá các câu đó (câu vừa nộp), giữ nháp các câu khác. */
+  function clearLocalDraft(examId, qs) {
+    try {
+      if (Array.isArray(qs)) {
+        const prev = loadLocalDraft(examId);
+        const left = { ...((prev && prev.answers) || {}) };
+        for (const q of qs) delete left[String(q)];
+        if (Object.values(left).some((v) => String(v || '').trim())) {
+          localStorage.setItem(draftKey(examId), JSON.stringify({ ...prev, answers: left }));
+          return;
+        }
+      }
+      localStorage.removeItem(draftKey(examId));
+    } catch { /* ignore */ }
+  }
+
+  /**
+   * TA.ui.confirm tự huỷ khi `signal` dừng (hết giờ phần thi, rời trang): hộp "Chuyển phần / Nộp bài"
+   * không được đè lên câu kế hay trang xem lại. Trả về true chỉ khi người học bấm đồng ý trước lúc dừng.
+   */
+  function confirmUntil(opts, signal) {
+    if (signal && signal.aborted) return Promise.resolve(false);
+    const doc = typeof document !== 'undefined' ? document : null;
+    const before = new Set(doc && doc.querySelectorAll ? doc.querySelectorAll('dialog') : []);
+    const pending = Promise.resolve(TA.ui.confirm(opts));
+    if (!signal) return pending.then(Boolean);
+    const dlg = doc && doc.querySelectorAll ? [...doc.querySelectorAll('dialog')].find((d) => !before.has(d)) : null;
+    const onAbort = () => {
+      const btn = dlg && dlg.isConnected !== false && dlg.querySelector ? dlg.querySelector('button[value=cancel]') : null;
+      if (btn) btn.click();
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    return pending.then((ok) => {
+      signal.removeEventListener('abort', onAbort);
+      return Boolean(ok) && !signal.aborted;
+    });
   }
 
   function questionsLabel(qs) {
@@ -649,6 +686,10 @@
         let resolveDone;
         const completed = new Promise((r) => { resolveDone = r; });
         const many = sec.qs.length > 1;
+        // Tạo trước khi vẽ câu đầu: hộp xác nhận chuyển phần dùng signal này để tự đóng khi hết giờ.
+        const ctrl = new AbortController();
+        sectionAbort = ctrl;
+        let confirming = false;
 
         const showIdx = (idx) => {
           leaveQuestion(currentQ);
@@ -682,8 +723,10 @@
             if (nextBtn) nextBtn.addEventListener('click', () => showIdx(idx + 1));
             if (compBtn) {
               compBtn.addEventListener('click', async () => {
+                if (confirming || ctrl.signal.aborted) return;
+                confirming = true;
                 const isEnd = sec.qs.includes(finalQ);
-                const ok = await TA.ui.confirm({
+                const ok = await confirmUntil({
                   title: isEnd ? 'Nộp bài Writing?' : 'Chuyển sang phần tiếp theo?',
                   message: isEnd
                     ? `Bài Writing sẽ được nộp và không thể quay lại sửa ${questionsLabel(sec.qs)}.`
@@ -691,7 +734,8 @@
                   confirmLabel: isEnd ? 'Nộp bài' : 'Tiếp tục',
                   cancelLabel: 'Ở lại làm tiếp',
                   danger: false,
-                });
+                }, ctrl.signal);
+                confirming = false;
                 if (ok) resolveDone('complete');
               });
             }
@@ -699,8 +743,6 @@
         };
 
         showIdx(0);
-        const ctrl = new AbortController();
-        sectionAbort = ctrl;
         const timeUp = countdown(sec.seconds, ctrl.signal);
         await Promise.race([completed, timeUp]);
         ctrl.abort();
@@ -800,7 +842,7 @@
 
           await TA.sw.api.post(`/writing/sessions/${encodeURIComponent(sessionId)}/finish`, {});
           if (!alive) return;
-          clearLocalDraft(examId);
+          clearLocalDraft(examId, qs);
           runState = 'done';
           TA.ui.toast('Đã nộp bài Writing.');
           TA.router.navigate(`/sw/writing-review/${encodeURIComponent(sessionId)}`, { replace: true });
@@ -905,6 +947,7 @@
     loadLocalDraft,
     saveLocalDraft,
     clearLocalDraft,
+    confirmUntil,
     questionsLabel,
   };
 })(window.TA);

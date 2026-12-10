@@ -1794,6 +1794,18 @@
   min-height: 24px;
 }
 
+.sw-grade-blocked {
+  margin-top: var(--sp-2);
+  color: var(--warn);
+}
+
+/* Lỗi phân tích: lời tiếng Việt hiện ngay, chuỗi kỹ thuật (đường dẫn dài) gập lại và tự xuống dòng */
+.sw-analysis-error__detail {
+  margin-top: var(--sp-1);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .sw-grade-ways {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));

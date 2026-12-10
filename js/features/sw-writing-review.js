@@ -233,7 +233,12 @@
       let gradeHost = null;   // khối chấm điểm: mount một lần, giữ qua các lần vẽ lại
       let gradeHandle = null;
 
-      ctx.cleanup(() => { alive = false; });
+      const rowsKey = `writing:${sessionId}`;
+      let remembered = TA.sw.takeReviewRows ? TA.sw.takeReviewRows(rowsKey) : null;
+      ctx.cleanup(() => {
+        alive = false;
+        if (TA.sw.saveReviewRows) TA.sw.saveReviewRows(rowsKey, root);
+      });
 
       function updateRetryWeakButton() {
         const btn = $('[data-sw-retry-weak]');
@@ -330,7 +335,12 @@
       function renderItems() {
         const listEl = $('[data-sw-wr-rev-items]');
         if (!listEl || !session) return;
-        const prevOpen = new Set([...listEl.querySelectorAll('[data-sw-qrow][open]')].map((el) => Number(el.dataset.swQrow)));
+        const hadRows = listEl.querySelector('[data-sw-qrow]');
+        const prevOpen = hadRows
+          ? new Set([...listEl.querySelectorAll('[data-sw-qrow][open]')].map((el) => Number(el.dataset.swQrow)))
+          : new Set(remembered ? remembered.open : []);
+        const restoreY = !hadRows && remembered ? remembered.scrollY : null;
+        remembered = null;
         const itemsByQ = Object.fromEntries(((session.exam && session.exam.items) || []).map((i) => [i.q, i]));
         const grades = session.grades || {};
 
@@ -396,6 +406,10 @@
                 </div>
               </details>`;
           })}`);
+        const toggleBtn = $('[data-sw-wr-rev-toggle-all]');
+        const rows = [...listEl.querySelectorAll('[data-sw-qrow]')];
+        if (toggleBtn && rows.length) toggleBtn.textContent = rows.every((r) => r.open) ? 'Đóng tất cả' : 'Mở tất cả';
+        if (restoreY != null && typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, restoreY);
       }
 
       async function load() {

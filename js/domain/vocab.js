@@ -696,14 +696,36 @@
    * Thẻ điền từ: tìm từ (hoặc dạng biến đổi của nó) trong câu ví dụ → { before, answer, after }; không có thì null.
    * Bỏ phần trong ngoặc ("set up (a meeting)" → "set up"); từ có sb/sth hay dấu "/" thì không làm thẻ điền.
    */
-  function cloze(sentence, word) {
+  function clozeRe(sentence, word, flags) {
     const s = String(sentence || '');
     const w = String(word || '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!s.trim() || !w || w.length > 60 || /[/;,]/.test(w) || /\b(sb|sth|somebody|something|someone|one's)\b/i.test(w)) return null;
     const body = w.split(' ').map((t) => `(?:${inflections(t).map(escRe).join('|')})`).join('[\\s-]+');
-    let m;
-    try { m = new RegExp(`(?<![\\p{L}\\p{N}'’-])(${body})(?![\\p{L}\\p{N}-])`, 'iu').exec(s); } catch { return null; }
+    try { return new RegExp(`(?<![\\p{L}\\p{N}'’-])(${body})(?![\\p{L}\\p{N}-])`, flags); } catch { return null; }
+  }
+  function cloze(sentence, word) {
+    const s = String(sentence || '');
+    const re = clozeRe(s, word, 'iu');
+    const m = re && re.exec(s);
     return m ? { before: s.slice(0, m.index), answer: m[1], after: s.slice(m.index + m[1].length) } : null;
+  }
+  /**
+   * Như cloze nhưng lấy mọi lần xuất hiện (mặt trước thẻ điền từ che hết, không lộ đáp án ở lần sau):
+   * mảng xen kẽ [chữ, đáp án, chữ, …, đáp án, chữ] (chỉ số lẻ là đáp án); không có thì null.
+   */
+  function clozeParts(sentence, word) {
+    const s = String(sentence || '');
+    const re = clozeRe(s, word, 'giu');
+    if (!re) return null;
+    const parts = [];
+    let at = 0;
+    for (const m of s.matchAll(re)) {
+      parts.push(s.slice(at, m.index), m[1]);
+      at = m.index + m[1].length;
+    }
+    if (!parts.length) return null;
+    parts.push(s.slice(at));
+    return parts;
   }
 
   /**
@@ -730,6 +752,6 @@
     ACCENTS, MEDIA_KEYS, DICT_SOURCES,
     add, update, remove, findDuplicate, parseBulk, parseDelimited, mapDelimitedRows, importRows, search, highlight,
     audioOf, hasAudio, imageOf, emojiOf, familyOf, familyFor, dictOf, contentMedia, applyMedia, credits, ipaCredits, setImageFile,
-    isMistake, inflections, cloze, extraOk,
+    isMistake, inflections, cloze, clozeParts, extraOk,
   };
 })(window.TA);

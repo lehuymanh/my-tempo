@@ -102,6 +102,6 @@ def _check_semantics(directory: Path, data: dict[str, Any], report: ValidationRe
 def load_pack(directory: Path) -> TestPack:
     report, data = validate_pack(directory)
     if data is None or not report.ok:
-        raise ExamError(f"Gói đề {directory} không hợp lệ", report)
+        raise ExamError(f"Gói đề {directory.name} không hợp lệ", report)
     data["items"] = sorted(data["items"], key=lambda i: i["q"])
     return TestPack(directory=directory, data=data)

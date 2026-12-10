@@ -49,7 +49,7 @@
       if (!a || typeof a !== 'object') return false;
       if (k && a.kind !== k) return false;
       if (st && (a.statusInfo ? a.statusInfo.id : TA.sw.attemptStatus(a).id) !== st) return false;
-      if (ex && a.examTitle !== ex && a.examId !== ex) return false;
+      if (ex && examKey(a) !== ex) return false;
       if (q) {
         const hay = `${fold(a.examTitle || '')} ${fold(a.id || '')} ${fold(a.examId || '')}`;
         if (!hay.includes(q)) return false;
@@ -58,20 +58,25 @@
     });
   }
 
+  // Mỗi lượt lưu tên đề lúc làm bài: đổi tên đề rồi làm tiếp thì cùng một đề mang nhiều tên.
+  // Gom theo mã đề (examId), lấy tên của lượt mới nhất (danh sách đã xếp mới → cũ) làm nhãn.
+  const examKey = (a) => a.examId || a.examTitle || '';
+
   function examFilterOptions(attempts) {
     const map = new Map();
     for (const a of Array.isArray(attempts) ? attempts : []) {
-      const key = a.examTitle || a.examId;
-      if (!key) continue;
-      map.set(key, (map.get(key) || 0) + 1);
+      const id = examKey(a);
+      if (!id) continue;
+      if (!map.has(id)) map.set(id, { id, title: a.examTitle || a.examId, count: 0 });
+      map.get(id).count += 1;
     }
-    return [...map.entries()].map(([title, count]) => ({ title, count }));
+    return [...map.values()];
   }
 
   function groupAttemptsByExam(attempts) {
     const map = new Map();
     for (const a of Array.isArray(attempts) ? attempts : []) {
-      const key = `${a.kind}|${a.examTitle}`;
+      const key = `${a.kind}|${examKey(a)}`;
       if (!map.has(key)) map.set(key, { key, label: a.examTitle, kind: a.kind, items: [] });
       map.get(key).items.push(a);
     }
@@ -205,7 +210,7 @@
       const cur = state.exam;
       sel.innerHTML = String(html`
         <option value="">Tất cả đề (${state.attempts.length})</option>
-        ${opts.map((o) => html`<option value="${o.title}" ${o.title === cur ? 'selected' : ''}>${o.title} (${o.count})</option>`)}`);
+        ${opts.map((o) => html`<option value="${o.id}" ${o.id === cur ? 'selected' : ''}>${o.title} (${o.count})</option>`)}`);
     }
 
     function updateKpis() {

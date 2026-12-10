@@ -6,12 +6,15 @@ import contextlib
 import json
 import logging
 import os
+import re
 import uuid
+from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -49,7 +52,44 @@ from toeic_grader.writing_sessions import MAX_ANSWER_CHARS, WritingStore
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # 60 s of 16 kHz 16-bit mono is ~1.9 MB
 
 log = logging.getLogger(__name__)
-router = APIRouter(prefix="/api")
+
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def _scrub(value: Any) -> Any:
+    """Lone UTF-16 halves ("\\ud83d", half an emoji cut by the browser) -> U+FFFD.
+
+    json.loads keeps them, but they cannot be stored as UTF-8: pydantic refused the body and
+    even the 422 echoing it crashed (HTTP 500), so an answer could never be saved."""
+    if isinstance(value, str):
+        return _LONE_SURROGATE.sub("�", value)
+    if isinstance(value, list):
+        return [_scrub(v) for v in value]
+    if isinstance(value, dict):
+        return {_scrub(k): _scrub(v) for k, v in value.items()}
+    return value
+
+
+class _CleanJsonRequest(Request):
+    async def json(self) -> Any:
+        if not hasattr(self, "_clean_json"):
+            self._clean_json = _scrub(await super().json())
+        return self._clean_json
+
+
+class _CleanJsonRoute(APIRoute):
+    """Every JSON body of this router (pydantic models and request.json()) is scrubbed."""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handler = super().get_route_handler()
+
+        async def clean(request: Request) -> Response:
+            return await handler(_CleanJsonRequest(request.scope, request.receive))
+
+        return clean
+
+
+router = APIRouter(prefix="/api", route_class=_CleanJsonRoute)
 
 
 def _config(request: Request) -> AppConfig:
@@ -83,8 +123,13 @@ def _loaded(entry: registry.ExamEntry) -> TestPack | VideoExam | WritingPack:
     try:
         return registry.load(entry)
     except ExamError as exc:
-        detail = {"message": str(exc), "errors": exc.report.errors if exc.report else []}
-        raise HTTPException(422, detail) from exc
+        errors = exc.report.errors if exc.report else []
+        # Say what is missing in the message itself: the page shows only the message.
+        message = str(exc)
+        if errors:
+            more = f" (và {len(errors) - 3} lỗi khác)" if len(errors) > 3 else ""
+            message = f"{message}: {'; '.join(errors[:3])}{more}"
+        raise HTTPException(422, {"message": message, "errors": errors}) from exc
 
 
 @router.get("/health")

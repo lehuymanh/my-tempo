@@ -122,9 +122,11 @@
       ${!isEdit ? html`<button type="button" class="btn" data-save-next>Lưu & thêm từ khác</button>` : ''}
       <button type="button" class="btn btn--primary" data-save>${isEdit ? 'Lưu thay đổi' : 'Thêm từ'}</button>`;
 
+    let offClose = null;   // gỡ trình nghe chặn đóng khi form còn chữ (đặt trong onMount)
     TA.ui.panel({
       title: isEdit ? 'Chi tiết từ vựng' : 'Thêm từ vựng',
       body, foot,
+      onClose() { if (offClose) offClose(); },
       onMount(el, api) {
         const form = el.querySelector('form');
         const dupHint = el.querySelector('[data-dup]');
@@ -531,9 +533,23 @@
           if (looked && !same(looked.word, form.word.value.trim())) dictBox.hidden = true;
           recheck();
         });
-        const save = (again) => {
-          if (!TA.ui.validate(form)) return;
+        let asking = false;
+        const save = async (again) => {
+          if (asking || !TA.ui.validate(form)) return;
           const v = TA.ui.formValues(form);
+          // Từ đã có trong sổ (không phân biệt hoa thường, dấu): hỏi trước, để Enter không lặng lẽ tạo thẻ trùng có lịch ôn
+          // riêng (Nhập nhiều từ thì bỏ qua từ trùng). Vẫn cho thêm: cùng chữ có thể là nghĩa khác (book n. / v.)
+          const dup = !isEdit || !same(card.word, v.word) ? TA.vocab.findDuplicate(TA.store.get(), v.word, card?.id) : null;
+          if (dup) {
+            asking = true;
+            const ok = await TA.ui.confirm({
+              title: `“${dup.word}” đã có trong sổ`,
+              message: `Thêm ngày ${U.fmtDate(dup.date, 'numeric')}${dup.meaning ? `, nghĩa “${dup.meaning}”` : ''}. Lưu thêm thì hai thẻ có lịch ôn riêng; muốn bổ sung nghĩa, hãy sửa thẻ đã có.`,
+              confirmLabel: isEdit ? 'Vẫn lưu' : 'Vẫn thêm', cancelLabel: 'Quay lại',
+            });
+            asking = false;
+            if (!ok || !form.isConnected) { if (form.isConnected) form.word.focus(); return; }
+          }
           // Nguồn phiên âm: giữ "wiktionary" chỉ khi phiên âm đúng là bản tự lấy (người học sửa tay thì thành của người học)
           v.ipaSource = autoIpa && v.ipa.trim() === autoIpa ? 'wiktionary' : undefined;
           if (isEdit && !v.ipaSource) delete v.ipaSource;
@@ -572,6 +588,7 @@
             dictBox.hidden = true;
             ipaCheck.hidden = true;
             el.querySelector('[data-spell]').hidden = true;
+            resetDirty();
             form.word.focus();
           } else api.close();
         };
@@ -580,6 +597,44 @@
         form.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save(!isEdit); }
         });
+        // Esc hoặc bấm nền mờ khi đã gõ dở: hỏi trước khi bỏ (nút Đóng vẫn đóng ngay). Chặn ở pha capture, trước trình
+        // nghe của TA.ui.panel (Esc: panel bỏ qua phím đã preventDefault; nền: dừng click ở document trước khi tới nền).
+        const FIELDS = ['word', 'meaning', 'ipa', 'pos', 'example', 'collocations', 'note', 'date', 'sessionId'];
+        const snapshot = () => FIELDS.map((k) => (form[k] && form[k].value) || '').join('\u0001');
+        let initial = snapshot();
+        let typed = false;   // chỉ sự kiện input của người học (điền tự động bằng mã không bắn input)
+        form.addEventListener('input', () => { typed = true; });
+        const dirty = () => typed && snapshot() !== initial;
+        const prev = el.previousElementSibling;
+        const overlay = prev && prev.classList.contains('overlay') ? prev : null;
+        const doc = el.ownerDocument;
+        let askingClose = false;
+        const askClose = async () => {
+          if (askingClose) return;
+          askingClose = true;
+          const ok = await TA.ui.confirm({
+            title: 'Bỏ nội dung đang nhập?', message: isEdit ? 'Thay đổi chưa được lưu.' : 'Từ này chưa được lưu vào sổ.',
+            confirmLabel: 'Bỏ', cancelLabel: 'Tiếp tục nhập', danger: true,
+          });
+          askingClose = false;
+          if (ok) api.close();
+        };
+        const onKeyCap = (e) => {
+          if (e.key !== 'Escape' || e.defaultPrevented || !el.isConnected || doc.querySelector('dialog[open]') || !dirty()) return;
+          e.preventDefault();
+          askClose();
+        };
+        const onClickCap = (e) => {
+          if (!overlay || e.target !== overlay || !el.isConnected || !dirty()) return;
+          e.stopPropagation();
+          askClose();
+        };
+        if (doc) {
+          doc.addEventListener('keydown', onKeyCap, true);
+          doc.addEventListener('click', onClickCap, true);
+          offClose = () => { doc.removeEventListener('keydown', onKeyCap, true); doc.removeEventListener('click', onClickCap, true); };
+        }
+        const resetDirty = () => { typed = false; initial = snapshot(); };
         el.querySelector('[data-delete]')?.addEventListener('click', async () => {
           const ok = await TA.ui.confirm({ title: `Xoá “${card.word}”?`, message: 'Tiến độ ôn tập của từ này cũng bị xoá.', confirmLabel: 'Xoá', danger: true });
           if (!ok) return;

@@ -33,6 +33,8 @@
       const counts = {
         total: all.length,
         new: all.filter(TA.srs.isNew).length,
+        // Thẻ mới chưa có nghĩa chưa vào hàng ôn (TA.srs.buildQueue), nên Ôn tập/Hành trình đếm ít hơn: ghi rõ
+        newNoMeaning: all.filter((c) => TA.srs.isNew(c) && !String(c.meaning || '').trim()).length,
         mature: all.filter(TA.srs.isMature).length,
         due: all.filter((c) => TA.srs.isDue(c, today)).length,
       };
@@ -67,7 +69,8 @@
         <div class="card" style="margin-bottom:24px">
           <div class="stat-row">
             <div class="stat"><span class="stat__label">Tổng số từ</span><span class="stat__value">${counts.total}</span></div>
-            <div class="stat"><span class="stat__label">Chưa học</span><span class="stat__value">${counts.new}</span></div>
+            <div class="stat"><span class="stat__label">Chưa học</span><span class="stat__value">${counts.new}</span>
+              ${counts.newNoMeaning ? html`<span class="xs muted">${counts.newNoMeaning} từ chưa có nghĩa, chưa vào ôn</span>` : ''}</div>
             <div class="stat"><span class="stat__label">Đã vững (≥ 21 ngày)</span><span class="stat__value">${counts.mature}</span></div>
             <div class="stat"><span class="stat__label">Đến hạn hôm nay</span><span class="stat__value">${counts.due}</span>
               ${counts.due ? html`<a class="link-btn" href="#/review">Ôn ngay ${TA.icon('arrow-right')}</a>` : ''}</div>
