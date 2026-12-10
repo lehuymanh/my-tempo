@@ -104,8 +104,12 @@
     mount(root, ctx) {
       const search = root.querySelector('#vocab-search');
       // n: null → mỗi lần tìm/lọc lại bắt đầu từ trang đầu
-      const onSearch = U.debounce(() => ctx.setQuery({ q: search.value, n: null }), 220);
-      search.addEventListener('input', onSearch);
+      // Gõ IME (Telex) dở dang: vẽ lại sẽ thay ô tìm và làm hỏng chữ đang gõ, nên chỉ tìm sau compositionend
+      let composing = false;
+      const onSearch = U.debounce(() => { if (!composing) ctx.setQuery({ q: search.value, n: null }); }, 220);
+      ctx.on('compositionstart', '#vocab-search', () => { composing = true; onSearch.cancel(); });
+      ctx.on('compositionend', '#vocab-search', () => { composing = false; onSearch(); });
+      ctx.on('input', '#vocab-search', () => onSearch());
       ctx.cleanup(() => onSearch.cancel());   // rời trang trong 220 ms thì không kéo người học quay lại #/vocab
       ctx.on('click', '[data-filter]', (e, b) => ctx.setQuery({ status: b.dataset.filter, q: search.value, n: null }));
       ctx.on('click', '[data-action="more"]', () => ctx.setQuery({ q: search.value, n: Math.max(PAGE, Number(ctx.query.n) || PAGE) + PAGE }));

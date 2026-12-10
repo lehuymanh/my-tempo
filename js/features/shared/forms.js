@@ -566,6 +566,22 @@
               if (saved && !v.ipaSource) delete saved.ipaSource;
             } else saved = TA.vocab.add(s, v);
           });
+          if (isEdit && !saved) {
+            // Từ đã bị xoá ở thẻ hoặc cửa sổ khác trong lúc đang sửa: không báo "Đã lưu"; hỏi có thêm lại thành từ mới không
+            asking = true;
+            const re = await TA.ui.confirm({
+              title: 'Từ này đã bị xoá ở nơi khác',
+              message: `“${card.word}” đã bị xoá (ở thẻ hoặc cửa sổ khác) trong lúc bạn đang sửa, nên chưa lưu được. Thêm lại thành từ mới với nội dung đang sửa? Lịch ôn của từ sẽ bắt đầu lại.`,
+              confirmLabel: 'Thêm lại', cancelLabel: 'Quay lại',
+            });
+            asking = false;
+            if (!re || !form.isConnected) return;
+            TA.store.update((s) => { saved = TA.vocab.add(s, v); });
+            TA.ui.toast(`Đã thêm lại “${v.word}”`);
+            onSaved && onSaved(saved);
+            api.close();
+            return;
+          }
           if (!isEdit && saved && pendingImg && pendingImg.file) {
             const pImg = pendingImg;
             pendingImg = null;
@@ -594,8 +610,9 @@
         };
         el.querySelector('[data-save]').addEventListener('click', () => save(false));
         el.querySelector('[data-save-next]')?.addEventListener('click', () => save(true));
+        // Enter lúc đang gõ bộ gõ IME (Telex của Windows, macOS: isComposing, keyCode 229) chỉ chốt chữ, không lưu nghĩa gõ dở
         form.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save(!isEdit); }
+          if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.tagName === 'INPUT') { e.preventDefault(); save(!isEdit); }
         });
         // Esc hoặc bấm nền mờ khi đã gõ dở: hỏi trước khi bỏ (nút Đóng vẫn đóng ngay). Chặn ở pha capture, trước trình
         // nghe của TA.ui.panel (Esc: panel bỏ qua phím đã preventDefault; nền: dừng click ở document trước khi tới nền).
@@ -726,8 +743,9 @@
 
         const updatePaste = () => {
           const rows = TA.vocab.parseBulk(form.bulk.value);
-          const st = TA.store.get();
-          const dups = rows.filter((r) => TA.vocab.findDuplicate(st, r.word)).length;
+          // Một chỉ mục cho cả lô: sổ hàng nghìn từ không phải quét lại cho từng dòng
+          const keys = TA.vocab.wordKeys(TA.store.get());
+          const dups = rows.filter((r) => keys.has(U.fold(r.word))).length;
           const noMeaning = rows.filter((r) => !r.meaning).length;
           prev.textContent = rows.length
             ? `${rows.length} từ${dups ? ` · ${dups} từ đã có (sẽ bỏ qua)` : ''}${noMeaning ? ` · ${noMeaning} từ chưa có nghĩa (chưa vào ôn tập)` : ''}`
@@ -774,13 +792,13 @@
           `);
 
           const mapped = TA.vocab.mapDelimitedRows(parsed.rows, mapping, { skipHeader: hasHdr });
-          const st = TA.store.get();
+          const keys = TA.vocab.wordKeys(TA.store.get());
           const seenBatch = new Set();
           let newCount = 0, dupCount = 0, noMeaning = 0;
           for (const r of mapped) {
             const k = U.fold(r.word);
             if (!r.meaning) noMeaning += 1;
-            if (TA.vocab.findDuplicate(st, r.word) || seenBatch.has(k)) dupCount += 1;
+            if ((k && keys.has(k)) || seenBatch.has(k)) dupCount += 1;
             else newCount += 1;
             seenBatch.add(k);
           }
@@ -856,9 +874,12 @@
             const rows = TA.vocab.parseBulk(v.bulk);
             let added = 0;
             TA.store.update((s) => {
+              const keys = TA.vocab.wordKeys(s);   // từ trong sổ và từ vừa thêm của lô (bỏ trùng trong cùng lô)
               for (const r of rows) {
-                if (TA.vocab.findDuplicate(s, r.word)) continue;
+                const k = U.fold(r.word);
+                if (k && keys.has(k)) continue;
                 TA.vocab.add(s, { ...r, date: v.date || U.todayISO(), sessionId: v.sessionId || null });
+                if (k) keys.add(k);
                 added += 1;
               }
             });
@@ -1188,7 +1209,9 @@
           (TA.router.findByKey(key, list) || el.querySelector('[data-add-mistake]')).focus();
         });
 
-        el.querySelector('[data-save]').addEventListener('click', () => {
+        let askingGone = false;
+        el.querySelector('[data-save]').addEventListener('click', async () => {
+          if (askingGone) return;
           const ok = TA.ui.validate(form, {
             correct: (val, all) => (val !== '' && all.total != null && Number(val) > all.total ? 'Số câu đúng không thể lớn hơn số câu.' : ''),
           });
@@ -1205,6 +1228,21 @@
           if (v.status !== 'done') v.doneAt = null;
           else if (!isEdit || v.date !== ex.date) v.doneAt = v.date;           // bài mới, hoặc người học tự sửa “Ngày làm”
           else if (ex.status !== 'done' || redo) v.doneAt = U.todayISO();       // vừa làm xong hoặc vừa làm lại
+          // Bài đã bị xoá ở thẻ hoặc cửa sổ khác trong lúc đang sửa: không báo "Đã lưu"; hỏi có thêm lại thành bài mới không
+          if (isEdit && !TA.exercises.get(TA.store.get(), ex.id)) {
+            askingGone = true;
+            const re = await TA.ui.confirm({
+              title: 'Bài tập này đã bị xoá ở nơi khác',
+              message: 'Bài đã bị xoá (ở thẻ hoặc cửa sổ khác) trong lúc bạn đang sửa, nên chưa lưu được. Thêm lại thành bài mới với nội dung đang sửa?',
+              confirmLabel: 'Thêm lại', cancelLabel: 'Quay lại',
+            });
+            askingGone = false;
+            if (!re || !form.isConnected) return;
+            TA.store.update((s) => { TA.exercises.add(s, v); });
+            api.close();
+            TA.ui.toast('Đã thêm lại bài tập');
+            return;
+          }
           TA.store.update((s) => {
             if (isEdit) {
               const cur = TA.exercises.get(s, ex.id);

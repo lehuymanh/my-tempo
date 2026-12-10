@@ -134,6 +134,13 @@
     return out;
   }
 
+  /**
+   * Phút học ước lượng từ từ mới thêm trong một ngày: ~0,5 phút mỗi từ, tối đa 30 từ (15 phút). Nhập cả gói
+   * hay tệp CSV hàng trăm từ chỉ mất vài giây, không phải hàng trăm phút học.
+   */
+  const WORDS_TIMED = 30;
+  const wordMinutes = (n) => Math.min(n, WORDS_TIMED) * 0.5;
+
   /** Tiến độ hôm nay so với nhịp tối thiểu mỗi ngày. */
   function todayProgress(state, today = U.todayISO()) {
     const reviews = state.daily?.[today]?.rv || 0;
@@ -155,7 +162,7 @@
     const minMinutes = state.settings?.habit?.minMinutes || 5;
     const quickCards = Math.max(10, minMinutes * 3);
     const actions = reviews + words + exercises + sessions + dictations + notes;
-    const rawMin = (sec / 60) + (reviews > 0 && !sec ? reviews * 0.25 : 0) + exercises * 10 + sessions * 30 + dictations * 1.5 + words * 0.5 + (journalToday ? 5 : notes * 3);
+    const rawMin = (sec / 60) + (reviews > 0 && !sec ? reviews * 0.25 : 0) + exercises * 10 + sessions * 30 + dictations * 1.5 + wordMinutes(words) + (journalToday ? 5 : notes * 3);
     const minutes = actions > 0 ? Math.max(1, Math.round(rawMin)) : 0;
     const hitMin = minutes >= minMinutes || reviews >= quickCards || exercises > 0 || sessions > 0 || journalToday;
     return { done: actions > 0, actions, reviews, words, exercises, sessions, dictations, notes, minutes, minMinutes, quickCards, hitMin };
@@ -440,20 +447,23 @@
     }
 
     // 2. Thẻ FSRS đến hạn
+    // Số thẻ, phút khớp hàng đợi thật của #/review (giới hạn lượt ôn hôm nay, ~9 s/thẻ; tồn đọng thì nhịp nhanh)
     const q = TA.srs.buildQueue(state, { today });
-    const due = q.totalDue || 0;
+    const due = q.due.length;
     if (due > 0) {
+      const { minMinutes: minM, quickCards: quick } = todayProgress(state, today);
+      const big = due > 25 && due + q.fresh.length > quick;
       push({
         id: 'srs-due',
-        title: due > 25 ? `Ôn nhanh ${due} thẻ từ vựng đến hạn` : `Ôn ${due} thẻ từ vựng đến hạn`,
-        reason: due > 25
+        title: big ? `Ôn nhanh ${quick} thẻ từ vựng (${due} thẻ đến hạn hôm nay)` : `Ôn ${due} thẻ từ vựng đến hạn`,
+        reason: big
           ? 'Tồn đọng nhiều — giải quyết một lượt ngắn để giữ nhịp FSRS mà không bị quá tải.'
           : 'Ôn đúng thời điểm sắp quên giúp giữ tỉ lệ nhớ với ít thời gian nhất.',
-        minutes: U.clamp(Math.round(due * 0.4), 5, 15),
+        minutes: big ? minM : Math.max(1, Math.round((due * 9) / 60)),
         score: Math.min(94, 72 + Math.min(22, due)),
         tone: 'accent',
         icon: 'repeat',
-        href: due > 25 ? '#/review?quick=1' : '#/review',
+        href: big ? '#/review?quick=1' : '#/review',
         cta: 'Ôn ngay',
       });
     }
@@ -592,8 +602,10 @@
 
     const act = activityByDay(state);
     const swDays = new Set();
-    if (swSummary && swSummary.available && Array.isArray(swSummary.recentItems)) {
-      for (const item of swSummary.recentItems) if (item && inWin(item.date)) swDays.add(item.date);
+    if (swSummary && swSummary.available) {
+      // recentItems chỉ giữ 5 lượt mới nhất; bản tóm tắt cũ chưa có recentDays
+      const days = swSummary.recentDays || (swSummary.recentItems || []).map((item) => item && item.date);
+      for (const d of days) if (inWin(d)) swDays.add(d);
     }
     let activeDaysCount = 0;
     for (let i = 0; i < 7; i++) {
@@ -614,7 +626,9 @@
       ? Math.round((retRows.filter((r) => r.g > 1).length / retRows.length) * 1000) / 10
       : null;
 
-    const newWords = (state.vocab || []).filter((v) => v && inWin(v.date)).length;
+    const wordsByDay = {};
+    for (const v of state.vocab || []) if (v && inWin(v.date)) wordsByDay[v.date] = (wordsByDay[v.date] || 0) + 1;
+    const newWords = Object.values(wordsByDay).reduce((a, n) => a + n, 0);
     const exercisesDone = (state.exercises || []).filter((e) => e && e.status === 'done' && inWin(TA.exercises.doneDay(e))).length;
     const sessionsDone = (state.sessions || []).filter((s) => s && s.status === 'done' && inWin(s.date)).length;
 
@@ -632,7 +646,7 @@
       + exercisesDone * 10
       + sessionsDone * 30
       + dictationSegments * 1.5
-      + newWords * 0.5
+      + Object.values(wordsByDay).reduce((a, n) => a + wordMinutes(n), 0)
       + journalEntries * 5;
     const hasLocalActivity = activeDaysCount > 0 || vocabReviews > 0 || newWords > 0 || exercisesDone > 0 || sessionsDone > 0 || dictationSegments > 0 || journalEntries > 0;
     const totalMinutes = hasLocalActivity ? Math.max(rawMin > 0 ? 1 : 0, Math.round(rawMin)) : 0;
@@ -732,9 +746,11 @@
     lines.push(`- **Sổ lỗi sai:** ${mk.openTotal || 0} lỗi mở${mk.confidentOpen ? ` (${mk.confidentOpen} lỗi chắc mà sai)` : ''}${mk.mastered7d ? ` · chốt vững ${mk.mastered7d} lỗi trong tuần` : ''}${topErr ? ` · hay gặp: ${topErr}` : ''}`);
 
     if (d.sw && d.sw.available) {
-      const sp = d.sw.latestSpeaking ? `Speaking gần nhất ${d.sw.latestSpeaking.rangeText || 'đã chấm'}` : `${d.sw.speakingCount} lượt Speaking`;
-      const wr = d.sw.latestWriting ? `Writing gần nhất ${d.sw.latestWriting.rangeText || 'đã chấm'}` : `${d.sw.writingCount} lượt Writing`;
-      lines.push(`- **Nói & Viết (7 ngày):** ${d.sw.speakingCount} Speaking, ${d.sw.writingCount} Writing (${d.sw.gradedCount} đã chấm) · ${sp} · ${wr}`);
+      const latest = [
+        d.sw.latestSpeaking ? `Speaking gần nhất ${d.sw.latestSpeaking.rangeText || 'đã chấm'}` : '',
+        d.sw.latestWriting ? `Writing gần nhất ${d.sw.latestWriting.rangeText || 'đã chấm'}` : '',
+      ].filter(Boolean);
+      lines.push(`- **Nói & Viết (7 ngày):** ${d.sw.speakingCount} Speaking, ${d.sw.writingCount} Writing (${d.sw.gradedCount} đã chấm)${latest.map((x) => ` · ${x}`).join('')}`);
     } else {
       lines.push('- **Nói & Viết:** chưa kết nối bộ máy nền (mở bằng biểu tượng Nhịp TOEIC để đồng bộ)');
     }
