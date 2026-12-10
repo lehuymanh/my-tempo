@@ -33,7 +33,7 @@
     for (const p of pages) {
       out.push({ group: 'Trang', label: p.nav.label, icon: p.nav.icon, run: go(p.path), key: U.fold(p.nav.label) });
     }
-    if (k.length >= 1) {
+    if (k.length >= 1 && state) {
       for (const s of U.sortBy(state.sessions, (x) => x.date, -1)) {
         const label = TA.sessions.label(state, s);
         out.push({ group: 'Buổi học', label, hint: U.fmtDate(s.date, 'dow-short'), icon: 'book', run: go(`/session/${s.id}`), key: U.fold(`${label} ${U.fmtDate(s.date, 'numeric')} ${s.date}`) });
@@ -53,6 +53,8 @@
   }
 
   function isLocked() {
+    // Dữ liệu chưa nạp xong (vừa F5): lệnh "Tạo buổi học", "Thêm từ"… cần trạng thái nên chưa mở bảng lệnh
+    if (!TA.store || !TA.store.get || !TA.store.get()) return true;
     if (TA.mw && TA.mw.locked && TA.mw.locked()) return true;
     try {
       const cur = TA.router && TA.router.current;
@@ -133,6 +135,8 @@
     const runSel = (i) => { const it = items[i]; if (!it) return; close(); setTimeout(() => it.run(), 0); };
     // Nghe ở pha capture trên document: stopPropagation để phím không tới lớp bên dưới (panel, bài làm)
     function onKey(e) {
+      // Đang gõ dở bằng bộ gõ (Telex/VNI qua IME): Enter, Esc, mũi tên thuộc về bộ gõ (chốt hoặc huỷ chữ), không chạy lệnh
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); if (!items.length) return; sel = Math.max(0, Math.min(items.length - 1, sel + 1)); updateSelection(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); if (!items.length) return; sel = Math.max(0, sel - 1); updateSelection(); }

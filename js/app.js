@@ -160,12 +160,18 @@
         if (label) label.textContent = 'Lưu trên máy';
       }, ms);
     };
-    TA.bus.on('store:save', ({ state, error }) => {
+    // Một đợt lỗi giống hệt chỉ toast một lần (máy chủ tự thử lại liên tục)
+    let shownError = '';
+    TA.bus.on('store:save', ({ state, error, retry }) => {
       el.dataset.state = state;
       clearTimeout(t);
       if (state === 'saving') { if (label) label.textContent = 'Đang lưu…'; }
-      else if (state === 'saved') { if (label) label.textContent = 'Đã lưu'; settle(1800); }
-      else if (state === 'error') { if (label) label.textContent = 'Lỗi lưu'; TA.ui.toast(error, { type: 'error', timeout: 8000 }); }
+      else if (state === 'saved') { shownError = ''; el.removeAttribute('title'); if (label) label.textContent = 'Đã lưu'; settle(1800); }
+      else if (state === 'error') {
+        if (label) label.textContent = retry ? 'Chưa lưu, đang thử lại' : 'Lỗi lưu';
+        if (error) el.setAttribute('title', error);
+        if (error !== shownError) { shownError = error; TA.ui.toast(error, { type: 'error', timeout: 8000 }); }
+      }
     });
     TA.bus.on('sync:state', ({ state }) => {
       clearTimeout(t);
@@ -271,6 +277,19 @@
     }
 
     announceContent(report);
+
+    // Qua nửa đêm khi trang vẫn mở: số liệu "theo ngày" và buổi vừa qua ngày phải tính lại như lúc mở ứng dụng
+    let today = TA.util.todayISO();
+    const checkDay = () => {
+      const d = TA.util.todayISO();
+      if (d === today) return;
+      today = d;
+      if (TA.store.track((s) => TA.sessions.settlePast(s))) TA.store.update(() => {}, { quiet: true, reason: 'settle-past' });
+      TA.router.refresh();
+    };
+    setInterval(checkDay, 30000).unref?.(); // Node (test vm): không giữ tiến trình
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkDay(); });
+    window.addEventListener('focus', checkDay);
 
     // Nội dung lớp mới (build, AI thêm bài): máy chủ báo qua SSE; file:// thì xem lại khi người học quay lại tab
     TA.bus.on('content:changed', reloadContent);

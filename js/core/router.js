@@ -24,6 +24,11 @@
   let bypassGuard = false;
   let syncNotified = false;
   let lastHash = typeof location !== 'undefined' ? (location.hash || '#/') : '#/';
+  // Vị trí của mục lịch sử đang xem, ghi vào history.state.nhipIdx của từng mục. Back/Forward bị trang chặn (ctx.guard) thì
+  // quay về đúng mục cũ bằng history.go(±n): không ghi đè mục nào, chuỗi Back giữ nguyên (W3-V9).
+  let navIdx = null;
+  let reverting = null;   // hash đang quay về sau khi chặn Back/Forward: hashchange của lần quay về không vẽ lại trang
+  let prompt = null;      // hộp hỏi rời trang đang mở: { go }. Lần rời mới trong lúc hỏi chỉ đổi đích, không mở hộp thứ hai
   const compiled = new Map();
   // Giải mã URL an toàn: '%' lẻ (vd. #/vocab?q=50%) giữ nguyên thay vì làm sập router
   const safe = (fn, s) => { try { return fn(s); } catch { return s; } };
@@ -34,6 +39,35 @@
       : { title: 'Rời trang này?', message: String(msg), confirmLabel: 'Rời đi', cancelLabel: 'Ở lại', danger: true };
     if (TA.ui && typeof TA.ui.confirm === 'function') return !!(await TA.ui.confirm(opts));
     return typeof confirm === 'function' ? confirm(opts.message || opts.title) : true;
+  }
+
+  /** Hỏi rời trang một lần; đồng ý thì chạy go của lần rời mới nhất (W3-V8: Back nhiều lần không chồng hộp hỏi). */
+  function ask(msg, go) {
+    if (prompt) { prompt.go = go; return; }
+    prompt = { go };
+    confirmLeave(msg).then((ok) => {
+      const p = prompt;
+      prompt = null;
+      if (ok && p) { bypassGuard = true; p.go(); }
+    }, () => { prompt = null; });
+  }
+
+  const hist = () => (typeof history !== 'undefined' && history ? history : null);
+  const here = () => (typeof location === 'undefined' ? '#/' : (location.href || location.hash || '#/'));
+  function entryIdx() {
+    const h = hist();
+    const st = h && h.state;
+    return st && typeof st === 'object' && Number.isInteger(st.nhipIdx) ? st.nhipIdx : null;
+  }
+  /** Sau mỗi lần vẽ: mục đã có vị trí thì nhận lại; mục mới (đổi hash) đứng ngay sau mục trước. */
+  function stampEntry() {
+    const h = hist();
+    if (!h || typeof h.replaceState !== 'function') return;
+    const i = entryIdx();
+    if (i != null) { navIdx = i; return; }
+    navIdx = navIdx == null ? Math.max(0, (Number(h.length) || 1) - 1) : navIdx + 1;
+    const st = h.state && typeof h.state === 'object' ? h.state : {};
+    try { h.replaceState({ ...st, nhipIdx: navIdx }, '', here()); } catch { /* bỏ qua */ }
   }
 
   function compile(pattern) {
@@ -190,6 +224,7 @@
     document.body.classList.toggle('is-focus', focusMode);
 
     if (typeof location !== 'undefined') lastHash = location.hash || '#/';
+    stampEntry();
     bypassGuard = false;
     TA.bus.emit('route:change', { page, params, query, path });
   }
@@ -200,14 +235,12 @@
     if (!replace && !bypassGuard && leaveGuard && (!current || nextPath !== current.path)) {
       const msg = leaveGuard(path);
       if (msg) {
-        confirmLeave(msg).then((ok) => {
-          if (ok) { bypassGuard = true; navigate(path, { replace }); }
-        });
+        ask(msg, () => navigate(path, { replace }));
         return;
       }
     }
     if (replace) {
-      if (typeof history !== 'undefined' && history.replaceState) history.replaceState(null, '', target);
+      if (typeof history !== 'undefined' && history.replaceState) history.replaceState(navIdx == null ? null : { nhipIdx: navIdx }, '', target);
       bypassGuard = false;
       render({ keepScroll: true });
     } else if (typeof location !== 'undefined' && location.hash === target) {
@@ -230,9 +263,7 @@
         const msg = leaveGuard(href.slice(1));
         if (msg) {
           e.preventDefault();
-          confirmLeave(msg).then((ok) => {
-            if (ok) { bypassGuard = true; navigate(href.slice(1)); }
-          });
+          ask(msg, () => navigate(href.slice(1)));
         }
       }
       return;
@@ -250,22 +281,37 @@
     root = el;
     if (typeof location !== 'undefined') lastHash = location.hash || '#/';
     window.addEventListener('hashchange', () => {
+      if (reverting != null) {
+        const back = reverting;
+        reverting = null;
+        if (location.hash === back) return;   // chính lần quay về sau khi chặn: trang đang mở giữ nguyên, không vẽ lại
+      }
       if (!bypassGuard && leaveGuard) {
         const { path } = parseHash();
         if (!current || path !== current.path) {
           const msg = leaveGuard(path);
           if (msg) {
             const nextHash = location.hash;
-            if (typeof history !== 'undefined' && history.replaceState) {
-              history.replaceState(null, '', lastHash || '#/');
-            }
-            confirmLeave(msg).then((ok) => {
-              if (ok) {
-                bypassGuard = true;
-                if (location.hash === nextHash) render();
-                else location.hash = nextHash;
+            const h = hist();
+            const i = entryIdx();
+            let go;
+            // Mục mới (gán location.hash, gõ địa chỉ) nằm ngay sau mục đang xem và là mục cuối
+            const fresh = i == null && navIdx != null && Number(h && h.length) === navIdx + 2;
+            if (h && typeof h.go === 'function' && navIdx != null && ((i != null && i !== navIdx) || fresh)) {
+              // Back/Forward (hoặc mục mới): về lại đúng mục đang xem; đồng ý rời thì đi lại đúng số bước đó
+              const delta = fresh ? -1 : navIdx - i;
+              reverting = lastHash;
+              h.go(delta);
+              go = () => h.go(-delta);
+            } else {
+              // Không rõ vị trí (mục cũ chưa đánh số): mục này mang lại địa chỉ trang đang mở
+              if (h && h.replaceState) {
+                if (navIdx != null) navIdx += 1;
+                h.replaceState(navIdx == null ? null : { nhipIdx: navIdx }, '', lastHash || '#/');
               }
-            });
+              go = () => { if (location.hash === nextHash) render(); else location.hash = nextHash; };
+            }
+            ask(msg, go);
             return;
           }
         }
@@ -289,8 +335,19 @@
     render();
   }
 
+  /**
+   * Vẽ lại trang đang mở vì dữ liệu "theo ngày" đổi (qua nửa đêm): trang đang soạn dở (ctx.guard) hoặc đang ở chế độ tập
+   * trung (ôn thẻ, làm bài) thì chỉ cập nhật điều hướng, không vẽ đè.
+   */
+  function refresh() {
+    if (!root || !current) return;
+    const busy = (leaveGuard && leaveGuard(current.path)) || (document.body && document.body.classList && document.body.classList.contains('is-focus'));
+    if (busy) { TA.bus.emit('nav:sync'); return; }
+    render({ keepScroll: true });
+  }
+
   TA.router = {
-    start, navigate, render,
+    start, navigate, render, refresh,
     get current() { return current; },
     parseHash, focusKey, findByKey,
   };
