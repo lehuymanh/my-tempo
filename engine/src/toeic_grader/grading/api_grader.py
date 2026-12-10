@@ -209,8 +209,11 @@ def ask(
             return True, [], usage
         messages += [
             {"role": "assistant", "content": msg.content},
-            {"role": "user", "content": "The app rejected this answer, nothing was saved. Fix "
-             "exactly these problems and answer again:\n- " + "\n- ".join(problems)},
+            {
+                "role": "user",
+                "content": "The app rejected this answer, nothing was saved. Fix "
+                "exactly these problems and answer again:\n- " + "\n- ".join(problems),
+            },
         ]
     return False, problems, usage
 
@@ -255,11 +258,17 @@ class GradeJob:
 
     def as_dict(self) -> dict[str, Any]:
         return {
-            "job_id": self.job_id, "kind": self.kind, "session_id": self.session_id,
-            "model": self.model, "state": self.state, "step": self.step, "done": self.done,
+            "job_id": self.job_id,
+            "kind": self.kind,
+            "session_id": self.session_id,
+            "model": self.model,
+            "state": self.state,
+            "step": self.step,
+            "done": self.done,
             "total": self.total,
             "failed": [{"q": q, "problem": p} for q, p in sorted(self.failed.items())],
-            "summary_saved": self.summary_saved, "cost_usd": round(self.cost_usd, 4),
+            "summary_saved": self.summary_saved,
+            "cost_usd": round(self.cost_usd, 4),
             "error": self.error,
         }
 
@@ -342,8 +351,16 @@ class ApiGrader:
             with conn:
                 conn.execute(
                     USAGE_SQL.format(table=table),
-                    (job.session_id, q, job.model, usage.input, usage.output, usage.cache_read,
-                     usage.cache_write, cost),
+                    (
+                        job.session_id,
+                        q,
+                        job.model,
+                        usage.input,
+                        usage.output,
+                        usage.cache_read,
+                        usage.cache_write,
+                        cost,
+                    ),
                 )
         finally:
             conn.close()
@@ -482,8 +499,12 @@ class ApiGrader:
             crit = criteria_for(q)
             evidence = compact_evidence(self.sessions.evidence(sid, q), self.config.asr.low_conf_p)
             data = {
-                "q": q, "task": task, "prompt": prompt, "evidence": evidence,
-                "criteria": [c for c, _ in crit], "max_score": max(m for _, m in crit),
+                "q": q,
+                "task": task,
+                "prompt": prompt,
+                "evidence": evidence,
+                "criteria": [c for c, _ in crit],
+                "max_score": max(m for _, m in crit),
             }
             system = system_blocks(
                 f"{base}\n\n## Rubric\n\n{prompt_file('rubrics', f'{task}.md')}\n\n"

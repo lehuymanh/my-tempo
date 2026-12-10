@@ -87,15 +87,23 @@ def child_env() -> dict[str, str]:
 def status(argv: Argv | None) -> dict[str, Any]:
     """Whether Claude Code is installed and logged in with a Claude plan; never the account."""
     out: dict[str, Any] = {
-        "installed": argv is not None, "version": None, "logged_in": False, "plan": None,
+        "installed": argv is not None,
+        "version": None,
+        "logged_in": False,
+        "plan": None,
         "problem": None,
     }
     if argv is None:
         out["problem"] = "Máy chưa cài Claude Code."
         return out
     opts: dict[str, Any] = {
-        "capture_output": True, "text": True, "encoding": "utf-8", "errors": "replace",
-        "timeout": 30, "env": child_env(), "stdin": subprocess.DEVNULL,
+        "capture_output": True,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "timeout": 30,
+        "env": child_env(),
+        "stdin": subprocess.DEVNULL,
         "creationflags": NO_WINDOW,
     }
     try:
@@ -127,15 +135,24 @@ def status(argv: Argv | None) -> dict[str, Any]:
 def command(argv: Argv, kind: str, mcp_config: Path) -> Argv:
     allowed = ",".join(f"mcp__{SERVER}__{t}" for t in TOOLS[kind])
     return [
-        *argv, "-p",
-        "--strict-mcp-config", "--mcp-config", str(mcp_config),
-        "--allowedTools", allowed,
-        "--permission-mode", "dontAsk",
-        "--output-format", "stream-json", "--verbose",
-        "--max-turns", str(MAX_TURNS),
+        *argv,
+        "-p",
+        "--strict-mcp-config",
+        "--mcp-config",
+        str(mcp_config),
+        "--allowedTools",
+        allowed,
+        "--permission-mode",
+        "dontAsk",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--max-turns",
+        str(MAX_TURNS),
         "--no-session-persistence",
         # Only settings of the empty run folder: the learner's own hooks and plugins stay out.
-        "--setting-sources", "project",
+        "--setting-sources",
+        "project",
     ]
 
 
@@ -154,9 +171,15 @@ class CodeJob:
 
     def as_dict(self) -> dict[str, Any]:
         return {
-            "job_id": self.job_id, "kind": self.kind, "session_id": self.session_id,
-            "state": self.state, "step": self.step, "done": self.done, "total": self.total,
-            "summary_saved": self.summary_saved, "error": self.error,
+            "job_id": self.job_id,
+            "kind": self.kind,
+            "session_id": self.session_id,
+            "state": self.state,
+            "step": self.step,
+            "done": self.done,
+            "total": self.total,
+            "summary_saved": self.summary_saved,
+            "error": self.error,
         }
 
 
@@ -203,7 +226,8 @@ class ClaudeCodeGrader:
         else:
             if missing := self.grades.unanalyzed(session_id):
                 raise ClaudeCodeError(
-                    "Chưa phân tích xong câu " + ", ".join(map(str, missing))
+                    "Chưa phân tích xong câu "
+                    + ", ".join(map(str, missing))
                     + ". Đợi phân tích xong."
                 )
             total = len(self.grades.questions(session_id))
@@ -281,9 +305,16 @@ class ClaudeCodeGrader:
             if os.name != "nt":
                 popen_opts["start_new_session"] = True
             proc = subprocess.Popen(
-                command(argv, job.kind, mcp_config), cwd=tmp, env=child_env(),
-                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW,
+                command(argv, job.kind, mcp_config),
+                cwd=tmp,
+                env=child_env(),
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                creationflags=NO_WINDOW,
                 **popen_opts,
             )
             abort_early = False
@@ -366,7 +397,10 @@ def _kill_tree(proc: subprocess.Popen[str]) -> None:
         with contextlib.suppress(subprocess.TimeoutExpired, OSError):
             subprocess.run(
                 ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
-                capture_output=True, creationflags=NO_WINDOW, check=False, timeout=KILL_WAIT_S,
+                capture_output=True,
+                creationflags=NO_WINDOW,
+                check=False,
+                timeout=KILL_WAIT_S,
             )
         if proc.poll() is None:  # taskkill hung or failed: at least end claude itself
             with contextlib.suppress(OSError):

@@ -174,9 +174,9 @@ def test_practice_writing_session(client: TestClient):
     store = client.app.state.writing
     bad = client.post("/api/writing/sessions", json={"exam_id": EXAM, "questions": [9]})
     assert bad.status_code == 400
-    sid = client.post(
-        "/api/writing/sessions", json={"exam_id": EXAM, "questions": [8, 2]}
-    ).json()["session_id"]
+    sid = client.post("/api/writing/sessions", json={"exam_id": EXAM, "questions": [8, 2]}).json()[
+        "session_id"
+    ]
     body = client.get(f"/api/writing/sessions/{sid}").json()
     assert body["questions"] == [2, 8] and body["practice"]
     assert [a["q"] for a in body["answers"]] == [2, 8]

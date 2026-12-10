@@ -290,4 +290,3 @@ class GradeStore:
         finally:
             conn.close()
         return {"saved": True, **score, "score_text": text}
-

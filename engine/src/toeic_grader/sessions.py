@@ -403,9 +403,7 @@ class SessionStore:
     def self_checks(self, session_id: str) -> dict[int, dict[str, Any]]:
         conn = self._connect()
         try:
-            exists = conn.execute(
-                "SELECT 1 FROM sessions WHERE id = ?", (session_id,)
-            ).fetchone()
+            exists = conn.execute("SELECT 1 FROM sessions WHERE id = ?", (session_id,)).fetchone()
             if exists is None:
                 raise SessionNotFound(session_id)
             rows = conn.execute(
@@ -487,9 +485,7 @@ class SessionStore:
     def delete_self_check(self, session_id: str, q: int) -> None:
         conn = self._connect()
         try:
-            exists = conn.execute(
-                "SELECT 1 FROM sessions WHERE id = ?", (session_id,)
-            ).fetchone()
+            exists = conn.execute("SELECT 1 FROM sessions WHERE id = ?", (session_id,)).fetchone()
             if exists is None:
                 raise SessionNotFound(session_id)
             with conn:

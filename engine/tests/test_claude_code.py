@@ -37,8 +37,13 @@ def log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def test_status_says_what_to_fix_and_never_the_account(monkeypatch):
     st = claude_code.status(FAKE)
-    assert st == {"installed": True, "version": "2.1.330", "logged_in": True, "plan": "max",
-                  "problem": None}
+    assert st == {
+        "installed": True,
+        "version": "2.1.330",
+        "logged_in": True,
+        "plan": "max",
+        "problem": None,
+    }
     assert "example.com" not in json.dumps(st)
     monkeypatch.setenv("FAKE_CLAUDE_LOGGED_IN", "0")
     assert "chưa đăng nhập" in claude_code.status(FAKE)["problem"]
@@ -139,8 +144,12 @@ def test_api_routes(config, log):
     app.state.claude_code.find = lambda: FAKE
     client = TestClient(app, base_url=BASE, headers={"Origin": BASE})
     assert client.get("/api/claude-code").json()["plan"] == "max"
-    assert client.post("/api/claude-code/grade", json={"kind": "speaking",
-                                                       "session_id": "nope"}).status_code == 404
+    assert (
+        client.post(
+            "/api/claude-code/grade", json={"kind": "speaking", "session_id": "nope"}
+        ).status_code
+        == 404
+    )
     job = client.post("/api/claude-code/grade", json={"kind": "speaking", "session_id": sid}).json()
     deadline = time.monotonic() + 60
     while job["state"] == "running" and time.monotonic() < deadline:

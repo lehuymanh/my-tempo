@@ -53,8 +53,9 @@ def test_no_pages_only_the_api(client):
     assert client.get("/index.html", headers=key).status_code == 404
     # A write without Origin reaches the app (Nhịp's server sends none); here it is a 404 from
     # the route, not a refusal from the guard.
-    res = client.post("/api/claude-code/grade", headers=key,
-                      json={"kind": "speaking", "session_id": "nope"})
+    res = client.post(
+        "/api/claude-code/grade", headers=key, json={"kind": "speaking", "session_id": "nope"}
+    )
     assert res.status_code == 404
 
 
@@ -75,8 +76,12 @@ def _engine_env(tmp_path: Path, key: str | None) -> dict[str, str]:
 def test_serve_engine_prints_its_port_and_answers_only_with_the_key(tmp_path):
     proc = subprocess.Popen(
         [sys.executable, "-m", "toeic_grader.cli.app", "serve", "--engine"],
-        env=_engine_env(tmp_path, KEY), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE, text=True, encoding="utf-8",
+        env=_engine_env(tmp_path, KEY),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
     )
     try:
         assert proc.stdout is not None
@@ -98,8 +103,12 @@ def test_serve_engine_refuses_to_start_without_a_long_key(tmp_path):
     for key in (None, "short"):
         res = subprocess.run(
             [sys.executable, "-m", "toeic_grader.cli.app", "serve", "--engine"],
-            env=_engine_env(tmp_path, key), stdin=subprocess.DEVNULL, capture_output=True,
-            text=True, encoding="utf-8", timeout=60,
+            env=_engine_env(tmp_path, key),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=60,
         )
         assert res.returncode == 2, res.stderr
         assert ENGINE_KEY_ENV in res.stderr and res.stdout == ""
@@ -115,8 +124,12 @@ def test_serve_engine_exits_when_its_parent_closes_stdin(tmp_path):
             "--engine",
             "--exit-on-stdin-close",
         ],
-        env=_engine_env(tmp_path, KEY), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE, text=True, encoding="utf-8",
+        env=_engine_env(tmp_path, KEY),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
     )
     try:
         assert proc.stdout is not None and proc.stdin is not None

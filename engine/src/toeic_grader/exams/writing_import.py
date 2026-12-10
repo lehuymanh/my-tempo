@@ -278,7 +278,8 @@ def guess_items(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         emails.append({"email": email, "directions": directions})
     # The essay question: the longest remaining line that reads like one.
     rest = [
-        ln for ln in lines[i:]
+        ln
+        for ln in lines[i:]
         if not _DIRECTIONS.match(ln) and not _QUESTION_MARK.match(ln) and len(ln.split()) >= 6
     ]
     question = max(rest, key=lambda ln: ("?" in ln, len(ln)), default="")
@@ -292,10 +293,14 @@ def guess_items(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for q in range(1, 6)
     ]
     for q in (6, 7):
-        found = emails[q - 6] if q - 6 < len(emails) else {
-            "email": {"subject": "", "sent": "", "body": ""},
-            "directions": "",
-        }
+        found = (
+            emails[q - 6]
+            if q - 6 < len(emails)
+            else {
+                "email": {"subject": "", "sent": "", "body": ""},
+                "directions": "",
+            }
+        )
         items.append({"q": q, "task": "respond_email", **found})
     items.append({"q": 8, "task": "opinion_essay", "question": question})
     return items
@@ -474,8 +479,10 @@ def crop_picture(folder: Path, q: int, source: str, box: list[float]) -> str:
         raise ExamError("crop phải là [trái, trên, phải, dưới], mỗi số từ 0 đến 1")
     rgb = read_rgb(path)
     h, w, _ = rgb.shape
-    part = rgb[int(box[1] * h) : max(int(box[3] * h), int(box[1] * h) + 1),
-               int(box[0] * w) : max(int(box[2] * w), int(box[0] * w) + 1)]
+    part = rgb[
+        int(box[1] * h) : max(int(box[3] * h), int(box[1] * h) + 1),
+        int(box[0] * w) : max(int(box[2] * w), int(box[0] * w) + 1),
+    ]
     return save_picture(folder, q, encode_png(np.ascontiguousarray(part)))
 
 

@@ -55,12 +55,22 @@ from toeic_grader.writing_sessions import WritingGradeError, WritingStore
 SERVER_NAME = "toeic-speaking"
 WRITING_TASKS = ("write_sentence", "respond_email", "opinion_essay")
 TASKS = (
-    "read_aloud", "describe_picture", "respond_questions", "respond_info", "express_opinion",
+    "read_aloud",
+    "describe_picture",
+    "respond_questions",
+    "respond_info",
+    "express_opinion",
     *WRITING_TASKS,
 )
 TaskName = Literal[
-    "read_aloud", "describe_picture", "respond_questions", "respond_info", "express_opinion",
-    "write_sentence", "respond_email", "opinion_essay",
+    "read_aloud",
+    "describe_picture",
+    "respond_questions",
+    "respond_info",
+    "express_opinion",
+    "write_sentence",
+    "respond_email",
+    "opinion_essay",
 ]
 TEXT_KEYS = ("reference_text", "question_text", "context", "document_text", "sample_answer_text")
 

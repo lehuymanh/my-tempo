@@ -149,19 +149,61 @@ _TOKEN = re.compile(r"[a-z0-9]+(?:['’-][a-z0-9]+)*")
 _SENTENCE_END = re.compile(r"(?<=[.!?])[\"'”’)]*\s+")
 # Common irregular forms, so "sit" also finds "sat" (a sentence may change the word's form).
 _IRREGULAR = {
-    "be": "am is are was were been being", "bring": "brought", "buy": "bought",
-    "carry": "carried carries", "catch": "caught", "child": "children", "choose": "chose chosen",
-    "come": "came", "do": "did done does", "draw": "drew drawn", "drink": "drank drunk",
-    "drive": "drove driven", "eat": "ate eaten", "fall": "fell fallen", "feel": "felt",
-    "find": "found", "fly": "flew flown flies", "foot": "feet", "get": "got gotten",
-    "give": "gave given", "go": "went gone goes", "grow": "grew grown", "have": "has had",
-    "hold": "held", "keep": "kept", "knife": "knives", "know": "knew known", "leaf": "leaves",
-    "leave": "left", "lie": "lay lain lying", "make": "made", "man": "men", "meet": "met",
-    "pay": "paid", "person": "people", "ride": "rode ridden", "run": "ran", "say": "said",
-    "see": "saw seen", "sell": "sold", "send": "sent", "shelf": "shelves", "sit": "sat",
-    "sleep": "slept", "speak": "spoke spoken", "spend": "spent", "stand": "stood",
-    "swim": "swam swum", "take": "took taken", "teach": "taught", "tell": "told",
-    "think": "thought", "throw": "threw thrown", "wear": "wore worn", "woman": "women",
+    "be": "am is are was were been being",
+    "bring": "brought",
+    "buy": "bought",
+    "carry": "carried carries",
+    "catch": "caught",
+    "child": "children",
+    "choose": "chose chosen",
+    "come": "came",
+    "do": "did done does",
+    "draw": "drew drawn",
+    "drink": "drank drunk",
+    "drive": "drove driven",
+    "eat": "ate eaten",
+    "fall": "fell fallen",
+    "feel": "felt",
+    "find": "found",
+    "fly": "flew flown flies",
+    "foot": "feet",
+    "get": "got gotten",
+    "give": "gave given",
+    "go": "went gone goes",
+    "grow": "grew grown",
+    "have": "has had",
+    "hold": "held",
+    "keep": "kept",
+    "knife": "knives",
+    "know": "knew known",
+    "leaf": "leaves",
+    "leave": "left",
+    "lie": "lay lain lying",
+    "make": "made",
+    "man": "men",
+    "meet": "met",
+    "pay": "paid",
+    "person": "people",
+    "ride": "rode ridden",
+    "run": "ran",
+    "say": "said",
+    "see": "saw seen",
+    "sell": "sold",
+    "send": "sent",
+    "shelf": "shelves",
+    "sit": "sat",
+    "sleep": "slept",
+    "speak": "spoke spoken",
+    "spend": "spent",
+    "stand": "stood",
+    "swim": "swam swum",
+    "take": "took taken",
+    "teach": "taught",
+    "tell": "told",
+    "think": "thought",
+    "throw": "threw thrown",
+    "wear": "wore worn",
+    "woman": "women",
     "write": "wrote written",
 }
 
@@ -195,8 +237,10 @@ def find_given(text: str, given: str) -> str | None:
     words = given.lower().split()
     wanted = [_forms(w) for w in words]
     for i in range(len(tokens) - len(words) + 1):
-        if all(tokens[i + k] in wanted[k] or tokens[i + k].removesuffix("'s") in wanted[k]
-               for k in range(len(words))):
+        if all(
+            tokens[i + k] in wanted[k] or tokens[i + k].removesuffix("'s") in wanted[k]
+            for k in range(len(words))
+        ):
             return " ".join(tokens[i : i + len(words)])
     return None
 
@@ -208,9 +252,7 @@ def measure(item: dict[str, Any], answer: str) -> dict[str, Any]:
     out: dict[str, Any] = {"words": word_count(text), "sentences": sentence_count(text)}
     paragraphs = len([p for p in re.split(r"\n\s*\n", text) if p.strip()])
     if item["task"] == "write_sentence":
-        out["given_words"] = [
-            {"word": w, "used_as": find_given(text, w)} for w in item["words"]
-        ]
+        out["given_words"] = [{"word": w, "used_as": find_given(text, w)} for w in item["words"]]
         out["one_sentence"] = out["sentences"] == 1
     elif item["task"] == "respond_email":
         out["paragraphs"] = paragraphs

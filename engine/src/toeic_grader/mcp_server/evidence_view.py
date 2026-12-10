@@ -139,14 +139,16 @@ def writing_items(
                 pics[a["q"]] = store.media_path(session_id, item["image"].split("/")[-1])
             except SessionNotFound:
                 prompt["image_note"] = "Picture missing: judge relevance with low confidence."
-        rows.append({
-            "q": a["q"],
-            "task": a["task"],
-            "max_score": WRITING_SPEC[a["q"]].max_score,
-            "prompt": prompt,
-            "answer": a["answer"],
-            "measured": a["evidence"],
-            "seconds_on_question": round(a["active_s"]),
-            "graded": a["q"] in w["grades"],
-        })
+        rows.append(
+            {
+                "q": a["q"],
+                "task": a["task"],
+                "max_score": WRITING_SPEC[a["q"]].max_score,
+                "prompt": prompt,
+                "answer": a["answer"],
+                "measured": a["evidence"],
+                "seconds_on_question": round(a["active_s"]),
+                "graded": a["q"] in w["grades"],
+            }
+        )
     return w, rows, pics

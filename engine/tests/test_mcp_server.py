@@ -349,8 +349,14 @@ async def test_writing_grading_flow(config):
         def grade(q: int, score: int) -> dict:
             task = "write_sentence" if q <= 5 else "respond_email" if q <= 7 else "opinion_essay"
             return {
-                "q": q, "task": task, "score": score, "rationale": "r", "confidence": "high",
-                "limitations": [], "corrected_en": None, "sample_en": "Sample.",
+                "q": q,
+                "task": task,
+                "score": score,
+                "rationale": "r",
+                "confidence": "high",
+                "limitations": [],
+                "corrected_en": None,
+                "sample_en": "Sample.",
                 "feedback_vi": {"strengths": [], "issues": [], "practice": []},
             }
 
@@ -384,8 +390,9 @@ async def test_claude_fills_an_imported_writing_draft(config):
     from test_writing_import import TEXT, make_docx
     from toeic_grader.exams.writing_import import import_files
 
-    png = (Path(str(resources.files("toeic_grader") / "sample_exams" / "writing-001"))
-           / "q1_bench.png").read_bytes()
+    png = (
+        Path(str(resources.files("toeic_grader") / "sample_exams" / "writing-001")) / "q1_bench.png"
+    ).read_bytes()
     name, report = import_files(
         config.paths.resolved_exams_dir, [("de.docx", make_docx([*TEXT, png]))], "Đề nhập"
     )
@@ -415,7 +422,10 @@ async def test_claude_fills_an_imported_writing_draft(config):
 
         bad = await client.call_tool(
             "save_writing_exam",
-            {"exam_id": exam_id, "title": "x",
-             "items": [{"q": 1, "image": {"source": "../x.png", "crop": [0, 0, 1, 1]}}]},
+            {
+                "exam_id": exam_id,
+                "title": "x",
+                "items": [{"q": 1, "image": {"source": "../x.png", "crop": [0, 0, 1, 1]}}],
+            },
         )
         assert bad.is_error and "Nothing saved" in _text(bad)
