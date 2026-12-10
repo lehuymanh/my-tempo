@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { findUv } from './lib/youtube-setup.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -65,6 +66,20 @@ export function engineDecision({ hasEngine, force, changed, python }) {
   if (!force && changed === false) return { run: false, note: 'engine: không đổi, chưa chạy pytest (npm run check -- --engine để chạy)' };
   if (!python) return { run: false, fail: !!force, note: `engine: ${force ? 'thiếu' : 'bỏ qua pytest, chưa cài'} engine/.venv (cd engine; uv sync)` };
   return { run: true };
+}
+
+/** Lệnh uv cài nhóm dev (pytest, ruff) vào engine/.venv mà giữ nguyên gói đã có (--inexact: không gỡ yt-dlp của --extra youtube). */
+export const DEV_SYNC_ARGS = Object.freeze(['sync', '--locked', '--inexact', '--group', 'dev']);
+
+/**
+ * engine/.venv cài bằng Cai-dat-Noi-Viet.cmd (uv sync --no-dev) không có pytest, ruff (F-06). hasDev: venv đã có cả hai;
+ * uv: đường tới uv hoặc null. → { ok: true } (chạy luôn), { sync: true } (cài nhóm dev bằng uv rồi chạy) hoặc
+ * { fail: true, note } (không tự cài được: hướng dẫn cài tay).
+ */
+export function devPlan({ hasDev, uv }) {
+  if (hasDev) return { ok: true };
+  if (uv) return { sync: true };
+  return { fail: true, note: 'engine: engine/.venv thiếu pytest, ruff (cài Nói & Viết không kèm nhóm dev) và không tìm thấy uv; chạy: cd engine; uv sync --inexact --group dev' };
 }
 
 /** Từ dòng cuối của pytest ("423 passed, 1 skipped, 1 deselected, 1 warning in 328.89s"). found: có dòng đó. */
@@ -148,6 +163,20 @@ function runEngine(env) {
   });
   if (!d) return { ok: true, note: '' };
   if (!d.run) return { ok: !d.fail, note: d.note };
+  // Venv thiếu nhóm dev: cài bằng uv (lần đầu cần mạng tới PyPI, theo đúng engine/uv.lock), không thì báo cách cài tay
+  const engineDir = path.join(ROOT, 'engine');
+  const probe = spawnSync(enginePython(), ['-c', 'import importlib.util as u, sys; sys.exit(0 if u.find_spec("pytest") and u.find_spec("ruff") else 1)'], { cwd: engineDir, encoding: 'utf8', env });
+  const uv = probe.status === 0 ? null : findUv({ env });
+  const plan = devPlan({ hasDev: probe.status === 0, uv });
+  if (plan.fail) return { ok: false, note: plan.note };
+  if (plan.sync) {
+    console.log('engine/.venv chưa có pytest, ruff: đang cài nhóm dev bằng uv (giữ các gói đã có)…');
+    const s = spawnSync(uv, DEV_SYNC_ARGS, { cwd: engineDir, encoding: 'utf8', env: { ...env, NO_COLOR: '1', UV_NO_PROGRESS: '1' }, maxBuffer: 16 * 1024 * 1024 });
+    if (s.status !== 0) {
+      console.log(`\n${stripAnsi(`${s.stdout || ''}${s.stderr || ''}`).trim().split('\n').slice(-20).join('\n')}\n`);
+      return { ok: false, note: 'engine: không cài được nhóm dev bằng uv (xem ở trên; lần đầu cần mạng): cd engine; uv sync --inexact --group dev' };
+    }
+  }
   const p = spawnSync(enginePython(), ['-m', 'pytest', '-q', '-p', 'no:cacheprovider'], { cwd: path.join(ROOT, 'engine'), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env });
   const out = stripAnsi(`${p.stdout || ''}${p.stderr || ''}`);
   const ok = p.status === 0;
