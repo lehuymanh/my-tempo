@@ -20,14 +20,11 @@ from typing import Any
 from toeic_grader.exams.auto_apply import check_and_save, countdown_adjustments
 from toeic_grader.exams.common import ExamError
 from toeic_grader.exams.split_exam import SplitJobs, Transcribe, plan_steps
-from toeic_grader.exams.timing import timing_path_for
+from toeic_grader.exams.timing import timing_lock, timing_path_for
 from toeic_grader.exams.timings import QUESTIONS
 from toeic_grader.exams.video_tools import FRAME_QUESTIONS
 
 log = logging.getLogger(__name__)
-
-# Serialises read-modify-write of timing files done in background threads.
-_write_lock = threading.Lock()
 
 
 def _read_timing(video: Path) -> dict[str, Any] | None:
@@ -52,7 +49,7 @@ def merge_split_results(video: Path, results: list[dict[str, Any]]) -> list[str]
         "sample_answer_text": "trả lời mẫu",
         "reference_text": "đoạn văn",
     }
-    with _write_lock:
+    with timing_lock:  # read-modify-write: no other in-process save may land in between
         data = _read_timing(video)
         if data is None:
             return []

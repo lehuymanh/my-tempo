@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import io
 import json
-import os
 import posixpath
 import re
 import xml.etree.ElementTree as ET
@@ -22,7 +21,7 @@ from typing import Any
 
 import numpy as np
 
-from toeic_grader.exams.common import ExamError, ValidationReport, safe_child
+from toeic_grader.exams.common import ExamError, ValidationReport, safe_child, write_json_atomic
 from toeic_grader.exams.importer import safe_slug, unique_folder
 from toeic_grader.exams.writing import WRITING_NAME, validate_writing
 
@@ -305,12 +304,6 @@ def guess_items(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
 # --- packs ----------------------------------------------------------------------------------
 
 
-def _write_json(path: Path, data: Any) -> None:
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
-
-
 def import_files(
     exams_dir: Path, files: list[tuple[str, bytes]], title: str | None = None
 ) -> tuple[str, ValidationReport]:
@@ -358,14 +351,14 @@ def _create_draft(
             stored.append({"image": name, **({"at_s": b["at_s"]} if "at_s" in b else {})})
         else:
             stored.append({"text": b["text"]})
-    _write_json(folder / SOURCES / SOURCES_NAME, {"files": names, "blocks": stored})
+    write_json_atomic(folder / SOURCES / SOURCES_NAME, {"files": names, "blocks": stored})
     pack = {
         "test_id": folder.name[:64],
         "title": title,
         "source": ", ".join(names),
         "items": guess_items(stored if guess else []),
     }
-    _write_json(folder / WRITING_NAME, pack)
+    write_json_atomic(folder / WRITING_NAME, pack)
     return folder.name, validate_writing(folder)[0]
 
 
@@ -454,7 +447,7 @@ def save_pack(folder: Path, data: Any) -> ValidationReport:
         raise ExamError("Dữ liệu đề không hợp lệ")
     old = raw_pack(folder)
     data = {**data, "test_id": old.get("test_id") or folder.name[:64]}
-    _write_json(folder / WRITING_NAME, data)
+    write_json_atomic(folder / WRITING_NAME, data)
     return validate_writing(folder)[0]
 
 

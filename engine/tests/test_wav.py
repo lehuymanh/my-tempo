@@ -26,6 +26,12 @@ def test_rejects_garbage():
         read_wav(b"RIFF....not a wav")
 
 
+def test_truncated_odd_length_data_is_a_wav_error():
+    """A data chunk cut mid-sample must map to 400 (WavError), not a bare ValueError (500)."""
+    with pytest.raises(WavError):
+        read_wav(wav_bytes(0.5)[:-1])
+
+
 def _samples(**kwargs):
     return read_wav(wav_bytes(**kwargs))[1]
 

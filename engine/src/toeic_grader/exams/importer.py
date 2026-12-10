@@ -675,6 +675,13 @@ JOB_STATES = (
 ACTIVE_STATES = frozenset({"queued", "downloading", "merging", "checking", "marking"})
 
 
+def _drop_if_cancelled(job: JobInfo, folder: Path) -> None:
+    """cancel() answers True while checking or marking: the already imported exam goes too."""
+    if job.cancel.is_set():
+        shutil.rmtree(folder, ignore_errors=True)
+        raise JobCancelled
+
+
 @dataclass
 class JobInfo:
     job_id: str
@@ -773,6 +780,11 @@ class ImportJobs:
                 job.state, job.message = "cancelled", "Đã hủy"
             return True
 
+    def busy(self) -> bool:
+        """A job is queued or in progress (keeps Nhịp from stopping the engine)."""
+        with self._lock:
+            return any(j.state in ACTIVE_STATES for j in self._jobs.values())
+
     def wait_idle(self, timeout: float = 10.0) -> bool:
         """Block until no job is active (used by tests)."""
         pause = threading.Event()
@@ -862,6 +874,8 @@ class ImportJobs:
                 self._writing_draft(job, result.path, title)
                 return
             self._update(job, state="checking", message="Đang kiểm tra video", progress=1.0)
+            if job.cancel.is_set():
+                raise JobCancelled
             source = {"source": "youtube", "url": job.url, "title": title}
             done = finalize_video(
                 self.exams_dir,
@@ -874,6 +888,7 @@ class ImportJobs:
         finally:
             shutil.rmtree(work, ignore_errors=True)
         warnings = result.warnings + list(done.warnings)
+        _drop_if_cancelled(job, done.folder)
         marks = None
         if self.auto_marks:
             from toeic_grader.exams.auto_apply import auto_mark
@@ -881,10 +896,14 @@ class ImportJobs:
             self._update(job, state="marking", message="Đang tự đánh dấu mốc từ tiếng bíp")
             try:
                 marks = auto_mark(done.video, title=done.title).as_dict()
-                if marks["status"] == "saved" and self.on_marked is not None:
-                    self.on_marked(done.video)
             except Exception as exc:  # a failed draft must not lose the imported video
                 log.warning("auto marks failed: %s", type(exc).__name__)
+            _drop_if_cancelled(job, done.folder)
+            if marks is not None and marks["status"] == "saved" and self.on_marked is not None:
+                try:
+                    self.on_marked(done.video)
+                except Exception as exc:
+                    log.warning("auto split could not start: %s", type(exc).__name__)
         self._update(
             job,
             state="done",

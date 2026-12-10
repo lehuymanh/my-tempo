@@ -315,6 +315,60 @@ def test_cancel_leaves_no_files(jobs):
     assert mgr.cancel("nope") is None
 
 
+def test_import_jobs_busy_while_active(jobs):
+    mgr, factory = jobs
+    assert mgr.busy() is False
+    factory.gate = threading.Event()
+    job_id = mgr.submit(WATCH, "fast")
+    assert factory.started.wait(10)
+    assert mgr.busy() is True
+    factory.gate.set()
+    _wait_for(mgr, job_id, "done")
+    assert mgr.busy() is False
+
+
+def test_cancel_while_checking_removes_the_imported_video(jobs, monkeypatch: pytest.MonkeyPatch):
+    """cancel() answers True in "checking": the job must end cancelled, not done."""
+    mgr, _ = jobs
+    original = importer.finalize_video
+    ids: list[str] = []
+
+    def finalize_then_cancel(*args, **kwargs):
+        result = original(*args, **kwargs)
+        assert mgr.cancel(ids[0]) is True
+        return result
+
+    monkeypatch.setattr(importer, "finalize_video", finalize_then_cancel)
+    ids.append(mgr.submit(WATCH, "fast"))
+    _wait_for(mgr, ids[0], "cancelled")
+    assert mgr.wait_idle()
+    assert not [p for p in mgr.exams_dir.iterdir() if not p.name.startswith(".")]
+
+
+def test_cancel_while_marking_removes_the_imported_video(jobs, monkeypatch: pytest.MonkeyPatch):
+    from toeic_grader.exams import auto_apply
+
+    mgr, _ = jobs
+    ids: list[str] = []
+    marked: list[Path] = []
+    mgr.on_marked = marked.append
+
+    class Saved:
+        def as_dict(self) -> dict:
+            return {"status": "saved"}
+
+    def mark_then_cancel(video: Path, **kwargs):
+        assert mgr.cancel(ids[0]) is True
+        return Saved()
+
+    monkeypatch.setattr(auto_apply, "auto_mark", mark_then_cancel)
+    ids.append(mgr.submit(WATCH, "fast"))
+    _wait_for(mgr, ids[0], "cancelled")
+    assert mgr.wait_idle()
+    assert marked == []  # no auto split started for a cancelled import
+    assert not [p for p in mgr.exams_dir.iterdir() if not p.name.startswith(".")]
+
+
 def test_cancel_queued_job(jobs):
     mgr, factory = jobs
     factory.gate = threading.Event()

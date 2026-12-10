@@ -21,7 +21,12 @@ from toeic_grader.db import connect
 from toeic_grader.exams import importer, manage, registry
 from toeic_grader.exams.common import ExamError, ValidationReport
 from toeic_grader.exams.manifest import TestPack
-from toeic_grader.exams.timing import VideoExam, timing_path_for, validate_timing_data
+from toeic_grader.exams.timing import (
+    VideoExam,
+    timing_path_for,
+    validate_timing_data,
+    write_timing,
+)
 from toeic_grader.exams.timings import as_public_dict
 from toeic_grader.exams.writing import WritingPack
 from toeic_grader.grading import api_grader
@@ -38,7 +43,7 @@ from toeic_grader.paths import (
     sessions_dir,
 )
 from toeic_grader.pipeline.runner import AnalysisQueue, user_models_dir
-from toeic_grader.sessions import SessionError, SessionNotFound, SessionStore
+from toeic_grader.sessions import SessionBusy, SessionError, SessionNotFound, SessionStore
 from toeic_grader.writing_sessions import MAX_ANSWER_CHARS, WritingStore
 
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # 60 s of 16 kHz 16-bit mono is ~1.9 MB
@@ -86,14 +91,17 @@ def _loaded(entry: registry.ExamEntry) -> TestPack | VideoExam | WritingPack:
 def health(request: Request) -> dict[str, Any]:
     """Lets a second `toeic-app serve` recognise this app on a busy port (launcher.py).
 
-    busy: an analysis or grading job is queued or running. Nhịp's server, started with
-    --tu-tat, stays up while busy so closing the browser never cuts a grading run short.
+    busy: an analysis, grading, YouTube import or split job is queued or running. Nhịp's
+    server, started with --tu-tat, stays up while busy so closing the browser never cuts
+    such a job short.
     """
     state = request.app.state
     services = (
         getattr(state, "analysis", None),
         getattr(state, "claude_code", None),
         getattr(state, "api_grader", None),
+        getattr(state, "imports", None),
+        getattr(state, "splits", None),
     )
     busy = any(bool(getattr(svc, "busy", lambda: False)()) for svc in services if svc is not None)
     return {"app": APP_ID, "version": __version__, "busy": busy}
@@ -385,14 +393,19 @@ async def save_timing(request: Request, id: Annotated[str, Query()]) -> dict[str
         raise HTTPException(400, "JSON không hợp lệ") from exc
     if not isinstance(data, dict):
         raise HTTPException(400, "JSON phải là object")
-    data["video"] = entry.video.name
-    report = ValidationReport()
-    validate_timing_data(data, entry.video.parent, report)
+    video = entry.video
+    data["video"] = video.name
+
+    def check_and_write() -> ValidationReport:  # ffprobe + file write: off the event loop
+        report = ValidationReport()
+        validate_timing_data(data, video.parent, report)
+        if report.ok:
+            write_timing(video, data)
+        return report
+
+    report = await run_in_threadpool(check_and_write)
     if not report.ok:
         raise HTTPException(422, {"message": "File mốc chưa hợp lệ", "errors": report.errors})
-    timing_path_for(entry.video).write_text(
-        json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
     return {"saved": True, "warnings": report.warnings}
 
 
@@ -546,7 +559,10 @@ def list_sessions(request: Request) -> list[dict[str, Any]]:
 
 @router.post("/sessions")
 async def create_session(request: Request) -> dict[str, str]:
-    body = await request.json()
+    try:
+        body = await request.json()
+    except json.JSONDecodeError as exc:
+        raise HTTPException(400, "JSON không hợp lệ") from exc
     exam_id = body.get("exam_id") if isinstance(body, dict) else None
     if not isinstance(exam_id, str):
         raise HTTPException(400, "thiếu exam_id")
@@ -638,8 +654,10 @@ async def upload_item(
         except json.JSONDecodeError as exc:
             raise HTTPException(400, "meta không phải JSON") from exc
         client_meta = parsed if isinstance(parsed, dict) else None
-    try:
-        result = _store(request).save_item(session_id, q, main_bytes, tail_bytes, client_meta)
+    try:  # WAV checks, SQLite and file writes: off the event loop
+        result = await run_in_threadpool(
+            _store(request).save_item, session_id, q, main_bytes, tail_bytes, client_meta
+        )
     except SessionNotFound as exc:
         raise HTTPException(404, "Không tìm thấy bài làm hoặc câu") from exc
     except SessionError as exc:
@@ -927,6 +945,8 @@ def delete_session(request: Request, session_id: str) -> dict[str, bool]:
         _store(request).delete(session_id)
     except SessionNotFound as exc:
         raise HTTPException(404, "Không tìm thấy bài làm (có thể đã bị xoá)") from exc
+    except SessionBusy as exc:
+        raise HTTPException(409, str(exc)) from exc
     return {"deleted": True}
 
 
@@ -1168,6 +1188,8 @@ def delete_writing_session(request: Request, session_id: str) -> dict[str, bool]
         _writing(request).delete(session_id)
     except SessionNotFound as exc:
         raise HTTPException(404, "Không tìm thấy bài") from exc
+    except SessionBusy as exc:
+        raise HTTPException(409, str(exc)) from exc
     return {"deleted": True}
 
 

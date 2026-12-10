@@ -49,6 +49,7 @@ TOOLS = {
 }
 MAX_TURNS = 100  # 11 answers x (evidence + grade + a resend) + rubrics + summary, with room
 TIMEOUT_S = 40 * 60
+KILL_WAIT_S = 15  # taskkill, and the wait for a killed claude to exit
 MAX_JOBS_KEPT = 5
 UNATTENDED = (
     "\n\nThe app started you with nobody watching: never ask a question, work to the end, then "
@@ -268,6 +269,7 @@ class ClaudeCodeGrader:
         tmp = Path(tempfile.mkdtemp(prefix="toeic-claude-"))
         result: dict[str, Any] | None = None
         tail: deque[str] = deque(maxlen=5)  # last non-JSON lines, for an error message
+        proc: subprocess.Popen[str] | None = None
         try:
             mcp_config = tmp / "mcp.json"
             entry = claude_desktop.server_entry(self.config_file)
@@ -324,6 +326,10 @@ class ClaudeCodeGrader:
             self._progress(job)
             self._finish(job, result, tail)
         except Exception as exc:
+            if proc is not None:  # never leave claude (and its MCP server) running unwatched
+                _kill_tree(proc)
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    proc.wait(timeout=KILL_WAIT_S)
             with self._lock:
                 job.state, job.error = "failed", f"Không chạy được Claude Code: {exc}"
         finally:
@@ -357,10 +363,14 @@ def _kill_tree(proc: subprocess.Popen[str]) -> None:
     if proc.poll() is not None:
         return
     if os.name == "nt":
-        subprocess.run(
-            ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
-            capture_output=True, creationflags=NO_WINDOW, check=False,
-        )
+        with contextlib.suppress(subprocess.TimeoutExpired, OSError):
+            subprocess.run(
+                ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                capture_output=True, creationflags=NO_WINDOW, check=False, timeout=KILL_WAIT_S,
+            )
+        if proc.poll() is None:  # taskkill hung or failed: at least end claude itself
+            with contextlib.suppress(OSError):
+                proc.kill()
     else:
         with contextlib.suppress(ProcessLookupError, PermissionError, OSError):
             os.killpg(proc.pid, signal.SIGKILL)

@@ -12,13 +12,17 @@ Nothing is overwritten: when the video already has a timing file, the draft is o
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from toeic_grader.exams.common import ExamError, ValidationReport
-from toeic_grader.exams.timing import countdown_plan, timing_path_for, validate_timing_data
+from toeic_grader.exams.timing import (
+    countdown_plan,
+    timing_path_for,
+    validate_timing_data,
+    write_timing,
+)
 from toeic_grader.exams.timings import INFO_READING_S, QUESTIONS
 
 if TYPE_CHECKING:
@@ -120,9 +124,7 @@ def check_and_save(
     report = ValidationReport()
     validate_timing_data(data, video.parent, report, probe=False)
     if report.ok and save:
-        timing_path_for(video).write_text(
-            json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        write_timing(video, data)
         return report, True
     return report, False
 

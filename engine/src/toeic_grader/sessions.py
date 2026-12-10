@@ -9,10 +9,13 @@ Disk layout: <data_dir>/sessions/<session_id>/
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 import secrets
 import shutil
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -37,6 +40,57 @@ class SessionError(Exception):
 
 class SessionNotFound(SessionError):
     pass
+
+
+class SessionBusy(SessionError):
+    """The session folder cannot be moved (Windows: a file inside is open); retry later."""
+
+
+TOMBSTONE_PREFIX = ".trash-"  # session ids never contain "." (_dir refuses them)
+
+
+def remove_session(
+    connect_db: Callable[[], sqlite3.Connection],
+    delete_sql: str,
+    root: Path,
+    session_id: str,
+    folder: Path,
+) -> None:
+    """Delete a session's row and folder without ever keeping one and losing the other.
+
+    The folder is first renamed to a tombstone; when that fails (Windows: a file inside is
+    open) SessionBusy is raised and nothing changed. Then the row goes, then the tombstone,
+    best effort: what is left is removed by sweep_tombstones at the next start.
+    """
+    existed = folder.is_dir()
+    tomb: Path | None = None
+    if existed and folder.resolve().is_relative_to(root.resolve()):
+        tomb = root / f"{TOMBSTONE_PREFIX}{folder.name}-{secrets.token_hex(4)}"
+        try:
+            os.replace(folder, tomb)
+        except OSError as exc:
+            raise SessionBusy("Bài đang được mở ở chỗ khác, thử xóa lại sau ít giây") from exc
+    conn = connect_db()
+    try:
+        with conn:
+            cur = conn.execute(delete_sql, (session_id,))
+    except BaseException:
+        if tomb is not None:  # the row stays, so its files come back
+            with contextlib.suppress(OSError):
+                os.replace(tomb, folder)
+        raise
+    finally:
+        conn.close()
+    if tomb is not None:
+        shutil.rmtree(tomb, ignore_errors=True)
+    if cur.rowcount == 0 and not existed:
+        raise SessionNotFound(session_id)
+
+
+def sweep_tombstones(root: Path) -> None:
+    """Remove folders of deleted sessions that could not be removed at the time."""
+    for leftover in root.glob(f"{TOMBSTONE_PREFIX}*"):
+        shutil.rmtree(leftover, ignore_errors=True)
 
 
 @dataclass
@@ -93,6 +147,7 @@ class SessionStore:
         self.data_dir = config.paths.data_dir
         self.root = sessions_dir(self.data_dir)
         self.root.mkdir(parents=True, exist_ok=True)
+        sweep_tombstones(self.root)
         conn = self._connect()
         try:
             migrate(conn)
@@ -448,15 +503,10 @@ class SessionStore:
     # --- delete -------------------------------------------------------------------------
 
     def delete(self, session_id: str) -> None:
-        folder = self._dir(session_id)
-        folder_existed = folder.is_dir()
-        conn = self._connect()
-        try:
-            with conn:
-                cur = conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
-        finally:
-            conn.close()
-        if folder_existed and folder.resolve().is_relative_to(self.root.resolve()):
-            shutil.rmtree(folder)
-        if cur.rowcount == 0 and not folder_existed:
-            raise SessionNotFound(session_id)
+        remove_session(
+            self._connect,
+            "DELETE FROM sessions WHERE id = ?",
+            self.root,
+            session_id,
+            self._dir(session_id),
+        )

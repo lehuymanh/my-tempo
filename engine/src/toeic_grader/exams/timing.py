@@ -10,11 +10,18 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from toeic_grader.exams.common import ExamError, ValidationReport, read_json, schema_errors
+from toeic_grader.exams.common import (
+    ExamError,
+    ValidationReport,
+    read_json,
+    schema_errors,
+    write_json_atomic,
+)
 from toeic_grader.exams.timings import INFO_READING_S, QUESTIONS, STANDARD
 
 TIMING_SUFFIX = ".timing.json"
@@ -72,6 +79,17 @@ def countdown_plan(play: list[list[float]], mark: float, target_s: float) -> Cou
 
 def timing_path_for(video: Path) -> Path:
     return video.with_name(video.stem + TIMING_SUFFIX)
+
+
+# Serialises in-process writers of timing files (API save, auto marks, the auto split's
+# read-modify-write). Re-entrant: the auto split saves through check_and_save while holding it.
+timing_lock = threading.RLock()
+
+
+def write_timing(video: Path, data: dict[str, Any]) -> None:
+    """Atomically write the timing file of `video`."""
+    with timing_lock:
+        write_json_atomic(timing_path_for(video), data)
 
 
 def probe_duration(video: Path) -> float | None:

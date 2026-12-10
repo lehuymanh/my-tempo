@@ -78,6 +78,34 @@ def test_a_failed_run_says_why_and_what_was_saved(config, log, monkeypatch):
     assert "Not logged in" in job["error"] and "Đã lưu 0/2 câu" in job["error"]
 
 
+def test_an_internal_error_still_kills_the_run(config, log, monkeypatch):
+    """If the app fails while claude runs (e.g. reading progress from SQLite), the claude
+    process must not be left running on its own."""
+    import subprocess
+
+    monkeypatch.setenv("FAKE_CLAUDE_DELAY", "3")
+    sid = analyzed_session(config, questions=[3, 11])
+    grader = ClaudeCodeGrader(config, find=lambda: FAKE)
+    runs: list[subprocess.Popen] = []
+    real_popen = subprocess.Popen
+
+    class Recording(real_popen):  # type: ignore[misc, valid-type]
+        def __init__(self, args, *rest, **kwargs):
+            super().__init__(args, *rest, **kwargs)
+            if "-p" in args:
+                runs.append(self)
+
+    def broken(job):
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(subprocess, "Popen", Recording)
+    monkeypatch.setattr(grader, "_progress", broken)
+    job = grader.get(grader.submit("speaking", sid, background=False))
+    assert job is not None and job["state"] == "failed" and "database is locked" in job["error"]
+    assert len(runs) == 1 and runs[0].poll() is not None, "claude was left running"
+    assert not grader.busy()
+
+
 def test_stop_kills_the_run(config, log, monkeypatch):
     monkeypatch.setenv("FAKE_CLAUDE_MODE", "hang")
     sid = analyzed_session(config, questions=[3])

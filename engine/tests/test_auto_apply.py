@@ -181,3 +181,63 @@ def test_trim_prompt_starts_on_a_real_clip(tmp_path: Path):
     bad = tmp_path / "bad.mp4"
     bad.write_bytes(b"not a video")
     assert trim_prompt_starts(bad, [{"q": 2, "play": [[0.0, 11.0]]}]) == {}
+
+
+# --- atomic timing writes ---------------------------------------------------------------------
+
+
+def test_write_json_atomic_keeps_the_old_file_when_replace_fails(tmp_path: Path, monkeypatch):
+    import os
+
+    from toeic_grader.exams.common import write_json_atomic
+
+    path = tmp_path / "x.json"
+    path.write_text('{"old": true}', encoding="utf-8")
+
+    def boom(src, dst):
+        raise OSError("disk gone")
+
+    monkeypatch.setattr(os, "replace", boom)
+    with pytest.raises(OSError):
+        write_json_atomic(path, {"new": "dữ liệu"})
+    assert json.loads(path.read_text("utf-8")) == {"old": True}
+    assert [p.name for p in tmp_path.iterdir()] == ["x.json"]  # no tmp file left behind
+
+
+def test_write_json_atomic_retries_a_briefly_locked_file(tmp_path: Path, monkeypatch):
+    import os
+
+    from toeic_grader.exams.common import write_json_atomic
+
+    real = os.replace
+    calls: list[int] = []
+
+    def locked_once(src, dst):
+        calls.append(1)
+        if len(calls) == 1:
+            raise PermissionError("a reader has the file open")
+        real(src, dst)
+
+    monkeypatch.setattr(os, "replace", locked_once)
+    path = tmp_path / "x.json"
+    write_json_atomic(path, {"q": "Câu 1"})
+    assert json.loads(path.read_text("utf-8")) == {"q": "Câu 1"} and len(calls) == 2
+
+
+def test_check_and_save_never_tears_the_timing_file(video: Path, monkeypatch):
+    import os
+
+    from helpers import standard_timing
+    from toeic_grader.exams.auto_apply import check_and_save
+
+    path = timing_path_for(video)
+    path.write_text('{"keep": 1}', encoding="utf-8")
+
+    def boom(src, dst):
+        raise OSError("crash mid-write")
+
+    monkeypatch.setattr(os, "replace", boom)
+    with pytest.raises(OSError):
+        check_and_save(video, standard_timing("de.mp4"), save=True)
+    assert path.read_text("utf-8") == '{"keep": 1}'
+    assert sorted(p.name for p in video.parent.iterdir()) == ["de.mp4", "de.timing.json"]

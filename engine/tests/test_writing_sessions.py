@@ -69,6 +69,30 @@ def test_autosave_then_submit(client: TestClient):
     assert client.get(f"/api/writing/sessions/{sid}").status_code == 404
 
 
+def test_delete_with_a_locked_folder_keeps_the_row(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import os
+
+    sid = client.post("/api/writing/sessions", json={"exam_id": EXAM}).json()["session_id"]
+    folder = tmp_path / "data" / "writing_sessions" / sid
+    assert folder.is_dir()
+    real_replace = os.replace
+
+    def locked(src, dst):
+        if Path(src) == folder:
+            raise PermissionError("file in use")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", locked)
+    assert client.delete(f"/api/writing/sessions/{sid}").status_code == 409
+    assert client.get(f"/api/writing/sessions/{sid}").status_code == 200
+    monkeypatch.undo()
+    assert client.delete(f"/api/writing/sessions/{sid}").status_code == 200
+    assert not folder.exists()
+    assert not [p for p in folder.parent.iterdir() if p.name.startswith(".trash-")]
+
+
 @pytest.mark.parametrize(
     ("q", "body", "status"),
     [

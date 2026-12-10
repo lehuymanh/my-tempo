@@ -19,9 +19,10 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+from toeic_grader.exams.common import write_json_atomic
 from toeic_grader.exams.manifest import MANIFEST_NAME
 from toeic_grader.exams.registry import ExamEntry
-from toeic_grader.exams.timing import VIDEO_SUFFIXES, timing_path_for
+from toeic_grader.exams.timing import VIDEO_SUFFIXES, timing_lock, timing_path_for
 from toeic_grader.exams.video_tools import assets_dir
 from toeic_grader.exams.writing import WRITING_NAME
 
@@ -70,12 +71,6 @@ def is_builtin(entry: ExamEntry) -> bool:
     return entry.kind in ("pack", "writing") and entry.folder.name in bundled_sample_names()
 
 
-def _write_json(path: Path, data: dict[str, Any]) -> None:
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
-
-
 def rename(entry: ExamEntry, title: str) -> str:
     """Set the title in manifest.json (pack) or the timing file (video). Returns the new title."""
     text = clean_title(title)
@@ -90,17 +85,18 @@ def rename(entry: ExamEntry, title: str) -> str:
             raise ManageRejected(
                 "Đề chưa có file mốc. Mở Xem & sửa đề để đánh dấu mốc trước rồi đổi tên.", 409
             )
-    try:
-        data = json.loads(path.read_text("utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ManageRejected("File đề đang lỗi, không đổi tên được", 409) from exc
-    if not isinstance(data, dict):
-        raise ManageRejected("File đề đang lỗi, không đổi tên được", 409)
-    data["title"] = text
-    try:
-        _write_json(path, data)
-    except PermissionError as exc:
-        raise ManageRejected(BUSY_MESSAGE, 409) from exc
+    with timing_lock:  # a background auto split may be merging into the same timing file
+        try:
+            data = json.loads(path.read_text("utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ManageRejected("File đề đang lỗi, không đổi tên được", 409) from exc
+        if not isinstance(data, dict):
+            raise ManageRejected("File đề đang lỗi, không đổi tên được", 409)
+        data["title"] = text
+        try:
+            write_json_atomic(path, data)
+        except PermissionError as exc:
+            raise ManageRejected(BUSY_MESSAGE, 409) from exc
     return text
 
 
@@ -139,7 +135,7 @@ def move_to_trash(exams_dir: Path, entry: ExamEntry) -> dict[str, Any]:
         "deleted_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "items": items,
     }
-    _write_json(dest / TRASH_INFO, info)
+    write_json_atomic(dest / TRASH_INFO, info)
     moved: list[tuple[Path, Path]] = []
     try:
         for p in paths:
