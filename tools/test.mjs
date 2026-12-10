@@ -1480,6 +1480,7 @@ test('index.html nạp đủ mọi tệp js/ theo thứ tự tầng: core → do
   const js = srcs.filter((f) => f.startsWith('js/'));
   assert.deepEqual([...js].sort(), walk('js').sort(), 'mỗi tệp js/ phải có đúng một <script> trong index.html');
   const rank = (f) => {
+    if (f === 'js/boot.js') return -0.5; // chạy đồng bộ trước mọi tầng (chủ đề, phông chữ), không phụ thuộc TA
     if (f.startsWith('js/core/')) return 0;
     if (f.startsWith('js/domain/')) return 1;
     if (f === 'data/content.js') return 2;
@@ -1490,7 +1491,11 @@ test('index.html nạp đủ mọi tệp js/ theo thứ tự tầng: core → do
   for (const f of srcs) assert.notEqual(rank(f), -1, `<script> lạ: ${f}`);
   srcs.forEach((f, i) => i && assert.ok(rank(srcs[i - 1]) <= rank(f), `sai thứ tự tầng: ${srcs[i - 1]} trước ${f}`));
   assert.equal(srcs.filter((f) => f === 'data/content.js').length, 1);
-  assert.equal(srcs[0], 'js/core/namespace.js');
+  assert.equal(srcs[0], 'js/boot.js');
+  assert.equal(srcs[1], 'js/core/namespace.js');
+  // CSP của máy chủ (tools/lib/public.mjs APP_CSP) không cho script nội tuyến: không <script> không src, không on…="…"
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i, 'không có <script> nội tuyến trong index.html');
+  assert.doesNotMatch(html, /<[a-z][^>]*\son[a-z]+\s*=/i, 'không có thuộc tính sự kiện nội tuyến trong index.html');
   assert.equal(srcs[srcs.length - 1], 'js/app.js');
   const idx = FILES.map((f) => srcs.indexOf(f));
   assert.ok(idx.every((v, i) => v >= 0 && (i === 0 || v > idx[i - 1])), 'FILES trong test phải theo đúng thứ tự của index.html');
@@ -3347,7 +3352,7 @@ const freePort = () => new Promise((resolve, reject) => {
   });
 });
 
-test('serve.mjs: URL hỏng trả 400, đường dẫn thoát khỏi dự án trả 403 (F89, F90)', async () => {
+test('serve.mjs: URL hỏng trả 400, đường dẫn thoát khỏi dự án không được phục vụ (F89, F90; danh sách công khai F-01)', async () => {
   const { dir, root } = tmpProject();
   fs.mkdirSync(path.join(dir, 'app-khac'));
   fs.writeFileSync(path.join(dir, 'app-khac', 'x'), 'không được đọc');
@@ -3365,10 +3370,9 @@ test('serve.mjs: URL hỏng trả 400, đường dẫn thoát khỏi dự án tr
     });
     for (const p of ['/%', '/%E0%A4%A', '//']) assert.equal(await get(p), 400, p);
     assert.equal(await get('/'), 200, 'máy chủ vẫn chạy sau URL hỏng');
-    assert.equal(await get('/..%2Fapp-khac%2Fx'), 403);
-    // Dấu \ chỉ là dấu phân cách trên Windows; trên macOS/Linux "..\app-khac\x" là một tên tệp trong ROOT (404), không thoát ra ngoài
-    if (process.platform === 'win32') assert.equal(await get('/..%5Capp-khac%5Cx'), 403);
-    else assert.notEqual(await get('/..%5Capp-khac%5Cx'), 200);
+    // Đoạn "..", dấu "\" bị danh sách công khai (tools/lib/public.mjs isPublicPath) từ chối trước khi chạm tới đĩa: 404
+    assert.equal(await get('/..%2Fapp-khac%2Fx'), 404);
+    assert.equal(await get('/..%5Capp-khac%5Cx'), 404);
   } finally {
     child.kill();
     await new Promise((resolve) => (child.exitCode != null ? resolve() : child.once('exit', resolve)));
