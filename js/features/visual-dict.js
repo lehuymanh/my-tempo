@@ -113,7 +113,7 @@
           <div>
             <strong>Cách tạo bộ Từ điển Hình ảnh ngay trên máy của bạn:</strong>
             <ol class="small" style="margin:6px 0 0 18px;padding:0;display:flex;flex-direction:column;gap:4px">
-              <li>Mở thư mục Nhịp trong terminal (PowerShell) và chạy: <code>node tools/visual-dict.mjs build "Đường\dẫn\4800 VISUAL TOEIC WORDS.pdf"</code></li>
+              <li>Mở thư mục Nhịp trong terminal (PowerShell) và chạy: <code>node tools/visual-dict.mjs build "Đường\\dẫn\\4800 VISUAL TOEIC WORDS.pdf"</code></li>
               <li>Tải lại trang này hoặc bấm nút <b>Kiểm tra lại</b> bên dưới.</li>
             </ol>
           </div>

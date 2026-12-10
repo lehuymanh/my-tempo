@@ -519,7 +519,7 @@
               ${TA.seed.hasSample(state)
                 ? html`<button type="button" class="btn" data-action="remove-sample">${TA.icon('x')}Xoá dữ liệu mẫu</button>`
                 : html`<button type="button" class="btn" data-action="load-sample">${TA.icon('spark')}Tải dữ liệu mẫu</button>`}
-              <button type="button" class="btn btn--danger" data-action="reset">${TA.icon('trash')}Xoá toàn bộ dữ liệu</button>
+              <button type="button" class="btn btn--danger" data-action="reset">${TA.icon('trash')}${TA.storage.mode === 'server' ? 'Xoá dữ liệu…' : 'Xoá toàn bộ dữ liệu'}</button>
             </div>
           </div>
         </section>`;
@@ -917,13 +917,38 @@
       saveForm('exam', (s, v) => {
         s.settings.exam = { ...s.settings.exam, strict: !!v.strict, showEstimate: !!v.showEstimate, scaleTable: v.scaleTable || 'pltmax-2024' };
       });
+      // Xoá dữ liệu: lời nhắn đúng theo nơi lưu (F-04, UX-04). Máy chủ: chọn thêm bài Nói & Viết, bản sao lưu; máy chủ xoá
+      // tất cả trong một yêu cầu (POST /api/reset), không tick sao lưu thì ghi một bản ngay trước khi xoá.
       ctx.on('click', '[data-action="reset"]', async () => {
-        const ok = await TA.ui.confirm({ title: 'Xoá toàn bộ dữ liệu?', message: 'Mọi buổi học, ghi chú, từ vựng, tiến độ ôn và tệp đính kèm sẽ bị xoá vĩnh viễn khỏi trình duyệt này. Không thể hoàn tác.', confirmLabel: 'Xoá tất cả', danger: true });
+        const server = TA.storage.mode === 'server';
+        const ok = await TA.ui.confirm(server ? {
+          title: 'Xoá dữ liệu học trên máy này?',
+          message: 'Buổi học, ghi chú, từ vựng, tiến độ ôn, bài tập, tệp đính kèm và ảnh từ vựng trong thư mục du-lieu/ sẽ bị xoá. Hồ sơ và cài đặt về mặc định. Không hoàn tác được trong ứng dụng.',
+          choices: [
+            { name: 'sw', label: 'Xoá cả bài Nói & Viết', hint: 'Bản ghi âm, bài viết, điểm và đề bạn tự thêm (du-lieu/noi-viet/). Cấu hình và model giữ nguyên; đề mẫu được cài lại.' },
+            { name: 'backups', label: 'Xoá cả bản sao lưu trên máy', hint: 'Các tệp trong du-lieu/sao-luu/. Không tick thì Nhịp giữ chúng và ghi thêm một bản dữ liệu học (không gồm tệp đính kèm) ngay trước khi xoá. Bản trong thư mục đồng bộ (OneDrive…) và tệp .json đã xuất không bị đụng tới.' },
+          ],
+          confirmLabel: 'Xoá', danger: true,
+        } : {
+          title: 'Xoá toàn bộ dữ liệu?',
+          message: 'Mọi buổi học, ghi chú, từ vựng, tiến độ ôn và tệp đính kèm sẽ bị xoá vĩnh viễn khỏi trình duyệt này. Không thể hoàn tác.',
+          confirmLabel: 'Xoá tất cả', danger: true,
+        });
         if (!ok) return;
-        try { await TA.storage.files.clear(); } catch { /* không có IndexedDB */ }
-        await TA.store.reset();
+        let out = null;
+        try {
+          if (!server) { try { await TA.storage.files.clear(); } catch { /* không có IndexedDB */ } }
+          out = await TA.store.reset(server ? { sw: !!ok.sw, backups: !!ok.backups } : {});
+        } catch (err) {
+          TA.ui.toast(`Chưa xoá được: ${(err && (err.userMessage || err.message)) || 'lỗi không rõ'}`, { type: 'error', timeout: 8000 });
+          return;
+        }
         ctx.navigate('/');
-        TA.ui.toast('Đã xoá toàn bộ dữ liệu');
+        if (!server || !out) { TA.ui.toast('Đã xoá toàn bộ dữ liệu'); return; }
+        const parts = ['dữ liệu học và tệp đính kèm', out.removed && out.removed.sw ? 'bài Nói & Viết' : '', out.removed && out.removed.backups ? 'bản sao lưu trên máy' : ''].filter(Boolean);
+        const kept = out.safetyBackup ? ` Bản dữ liệu học ngay trước khi xoá: ${out.safetyBackup}.` : '';
+        const miss = (out.notRemoved || []).length ? ` Chưa xoá được (đang bị chương trình khác giữ): ${out.notRemoved.slice(0, 3).join(', ')}${out.notRemoved.length > 3 ? '…' : ''}.` : '';
+        TA.ui.toast(`Đã xoá ${parts.join(', ')}.${kept}${miss}`, { type: miss ? 'error' : undefined, timeout: kept || miss ? 9000 : undefined });
       });
 
     },

@@ -1,0 +1,9 @@
+# Báo bản mới của GitHub Actions (đã ghim SHA đầy đủ trong .github/workflows/: báo cáo pentest F-13).
+# Chỉ Actions: dự án không có dependency npm; engine/ dùng uv.lock (cập nhật có chủ ý, không tự động).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3

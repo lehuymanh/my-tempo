@@ -40,7 +40,17 @@
       "Bash(node tools/content.mjs dict*--online*)",
       "PowerShell(node tools/content.mjs dict*--online*)",
       "Bash(node tools/content.mjs setup-ai*--apply*)",
-      "PowerShell(node tools/content.mjs setup-ai*--apply*)"
+      "PowerShell(node tools/content.mjs setup-ai*--apply*)",
+      "Bash(git push*)",
+      "PowerShell(git push*)",
+      "Bash(curl*)",
+      "Bash(wget*)",
+      "PowerShell(curl*)",
+      "PowerShell(*Invoke-WebRequest*)",
+      "PowerShell(*Invoke-RestMethod*)",
+      "PowerShell(*irm *)",
+      "Bash(rm -rf*)",
+      "PowerShell(*Remove-Item*-Recurse*)"
     ],
     "deny": [
       "Edit(data/content.js)",
@@ -49,7 +59,14 @@
       "Write(data/tu-dien-loi.js)",
       "Read(du-lieu/**)",
       "Edit(du-lieu/**)",
-      "Write(du-lieu/**)"
+      "Write(du-lieu/**)",
+      "Edit(.claude/settings.json)",
+      "Write(.claude/settings.json)",
+      "Bash(*| sh*)",
+      "Bash(*| bash*)",
+      "Bash(*|sh*)",
+      "PowerShell(*iex*)",
+      "PowerShell(*Invoke-Expression*)"
     ]
   },
   "hooks": {

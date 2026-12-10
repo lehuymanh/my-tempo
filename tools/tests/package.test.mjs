@@ -348,7 +348,7 @@ test('Cài: lối tắt "Nhịp TOEIC" chạy node tools\\launch.mjs thu nhỏ (
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('Cai-dat-Noi-Viet.cmd: ASCII, CRLF, rem an toàn, kiểm engine\\pyproject.toml, tự cài uv và chạy sync --locked --no-dev', () => {
+test('Cai-dat-Noi-Viet.cmd: ASCII, CRLF, rem an toàn, kiểm engine\\pyproject.toml, tự cài uv bản ghim (kiểm SHA-256) và chạy sync --locked --no-dev', () => {
   const cmd = fs.readFileSync(path.join(ROOT, 'Cai-dat-Noi-Viet.cmd'), 'latin1');
   assert.ok(/^[\x00-\x7f]*$/.test(cmd), 'chỉ ASCII: không dấu tiếng Việt trong .cmd');
   assert.ok(!/(^|[^\r])\n/.test(cmd) && cmd.endsWith('\r\n'), 'mọi dòng kết thúc bằng CRLF');
@@ -357,8 +357,25 @@ test('Cai-dat-Noi-Viet.cmd: ASCII, CRLF, rem an toàn, kiểm engine\\pyproject.
   assert.ok(rems.length >= 1);
   for (const l of rems) assert.ok(!/[%&|<>^()]/.test(l.replace(/^\s*rem/i, '')), `dòng rem có ký tự đặc biệt: ${l}`);
   assert.match(cmd, /if not exist "engine\\pyproject\.toml"/);
-  assert.match(cmd, /irm https:\/\/astral\.sh\/uv\/install\.ps1 \| iex/);
+  // F-02 (báo cáo pentest): không chạy script tải từ mạng (irm | iex); uv bản ghim, kiểm SHA-256 trước khi giải nén
+  assert.doesNotMatch(cmd, /\|\s*iex\b|install\.ps1/i);
+  assert.match(cmd, /set "UV_VERSION=\d+\.\d+\.\d+"/);
+  assert.match(cmd, /set "UV_SHA256=[0-9a-f]{64}"/);
+  assert.match(cmd, /releases\/download\/%UV_VERSION%\/uv-x86_64-pc-windows-msvc\.zip/);
+  assert.ok(cmd.indexOf('Get-FileHash -Algorithm SHA256') < cmd.indexOf('Expand-Archive'), 'kiểm SHA-256 trước khi giải nén');
   assert.match(cmd, /"%UV%" sync --locked --no-dev/);
   assert.match(cmd, /--yes/);
+});
+
+test('F-02: trình cài Nói & Viết macOS cũng không "curl | sh"; cùng phiên bản uv ghim với bản Windows; trang Nói & Viết không gợi ý irm | iex', () => {
+  const sh = fs.readFileSync(path.join(ROOT, 'tools', 'mac', 'cai-noi-viet.sh'), 'utf8');
+  const cmd = fs.readFileSync(path.join(ROOT, 'Cai-dat-Noi-Viet.cmd'), 'latin1');
+  assert.doesNotMatch(sh, /curl[^\n]*\|\s*(ba)?sh\b|install\.sh/);
+  assert.match(sh, /shasum -a 256/);
+  assert.match(sh, /UV_SHA256_ARM64="[0-9a-f]{64}"/);
+  assert.match(sh, /UV_SHA256_X64="[0-9a-f]{64}"/);
+  assert.equal(sh.match(/UV_VERSION="([^"]+)"/)[1], cmd.match(/UV_VERSION=([^"]+)"/)[1], 'cùng phiên bản uv');
+  const sw = fs.readFileSync(path.join(ROOT, 'js', 'features', 'sw.js'), 'utf8');
+  assert.doesNotMatch(sw, /\|\s*iex\b|install\.ps1/i);
 });
 

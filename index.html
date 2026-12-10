@@ -11,14 +11,14 @@
   <meta property="og:description" content="Học đều, ôn đúng lúc, sửa từng lỗi.">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <!-- Áp chủ đề đã chọn trước lần vẽ đầu tiên (settings.js lưu bản sao ở khoá này) -->
-  <script>try{var t=localStorage.getItem('nhip-toeic:theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');else if(t==='system')document.documentElement.removeAttribute('data-theme');}catch(e){}</script>
 
   <!-- Phông chữ có hỗ trợ tiếng Việt; khi offline sẽ dùng Segoe UI / Georgia.
-       media="print" + onload: không chặn hiển thị khi mạng chậm hoặc không có mạng -->
+       media="print", js/boot.js đổi sang "all" khi nạp xong: không chặn hiển thị khi mạng chậm hoặc không có mạng -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=JetBrains+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=JetBrains+Mono:wght@500;600&display=swap" media="print" id="nhip-fonts">
+  <!-- Chủ đề đã chọn và phông chữ: chạy trước lần vẽ đầu tiên (không defer) -->
+  <script src="js/boot.js"></script>
 
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">

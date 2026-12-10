@@ -13,6 +13,7 @@ import { parseWiktionaryEntry, parseViWiktionary, scoreExample, rankExamples } f
 import { loadCore } from '../lib/dict-core.mjs';
 import { validateEntry, validateDataset, serializeLearner, parseLearner, loadLearner, LEARNER_FILE } from '../learner-dict.mjs';
 import { collect, assertClean } from '../package.mjs';
+import { isPublicPath } from '../lib/public.mjs';
 
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -224,5 +225,5 @@ test('Đóng gói và máy chủ: data/tu-dien-hoc-tap.js và NOTICE nằm trong
   assert.ok(names.includes('data/tu-dien-hoc-tap.js'), 'gói kèm data/tu-dien-hoc-tap.js');
   assert.ok(names.includes('data/tu-dien-hoc-tap.NOTICE.md'), 'gói kèm data/tu-dien-hoc-tap.NOTICE.md');
   assert.ok(assertClean(names));
-  assert.match(read('tools/server.mjs'), /tu-dien-hoc-tap\\\.js/);
+  assert.ok(isPublicPath('data/tu-dien-hoc-tap.js'), 'máy chủ phục vụ data/tu-dien-hoc-tap.js (tools/lib/public.mjs)');
 });

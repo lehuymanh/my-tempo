@@ -61,3 +61,7 @@ Kiểm tra trước khi báo xong:
 - `npm run check` tự chạy pytest của engine khi `engine/` có thay đổi chưa commit (khoảng 5–6 phút); ép chạy:
   `npm run check -- --engine`. Chưa cài `engine/.venv` thì bước này được bỏ qua, có ghi ở dòng cuối.
 - Chạy riêng trong `engine/`: `uv run pytest` (thêm `-k <tên>` cho một nhóm), `uv run ruff check`.
+- Máy cài Nói & Viết bằng `Cai-dat-Noi-Viet.cmd` (`uv sync --no-dev`) chưa có pytest, ruff: `npm run check -- --engine` tự chạy
+  `uv sync --locked --inexact --group dev` (giữ yt-dlp; lần đầu cần mạng), hoặc tự chạy lệnh đó trong `engine/`.
+- Trình cài tải `uv` bản ghim `0.12.20` và kiểm SHA-256 (`Cai-dat-Noi-Viet.cmd`, `tools/mac/cai-noi-viet.sh`); đổi phiên bản thì
+  sửa cả hai tệp, lấy SHA-256 từ tệp `.sha256` của bản phát hành và đối chiếu với API GitHub (`digest` của tệp).
