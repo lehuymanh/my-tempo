@@ -1,8 +1,13 @@
 @echo off
 rem Cai moi truong bo may Noi va Viet, tu dong cai uv va Python 3.12 neu may chua co. Nhap dup de chay.
+rem uv tai tu ban phat hanh chinh thuc tren GitHub, ghim phien ban va kiem SHA-256 truoc khi dung, khong chay script tu mang.
 chcp 65001 >nul
 setlocal EnableExtensions
 cd /d "%~dp0"
+
+rem Phien ban uv duoc ghim va SHA-256 cua tep uv-x86_64-pc-windows-msvc.zip, doi chieu tu tep .sha256 cua ban phat hanh va API GitHub
+set "UV_VERSION=0.12.20"
+set "UV_SHA256=95f9bc30fbb3574d276e28ac4a6de932d25153645853d13da8c21eec3bc88d06"
 
 if not exist "engine\pyproject.toml" (
   echo Khong thay thu muc engine\ trong thu muc Nhip. Hay chay tep nay ngay trong thu muc Nhip.
@@ -14,10 +19,12 @@ set "UV="
 call :find_uv
 if defined UV goto have_uv
 
-echo Chua thay uv tren may. Dang tu dong cai uv...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"
-call :find_uv
-if defined UV goto have_uv
+if /i "%PROCESSOR_ARCHITECTURE%"=="AMD64" (
+  echo Chua thay uv tren may. Dang tai uv %UV_VERSION% tu GitHub va kiem SHA-256...
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; $u='https://github.com/astral-sh/uv/releases/download/%UV_VERSION%/uv-x86_64-pc-windows-msvc.zip'; $z=Join-Path $env:TEMP 'nhip-uv-%UV_VERSION%.zip'; Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $z; $h=(Get-FileHash -Algorithm SHA256 -LiteralPath $z).Hash.ToLower(); if ($h -ne '%UV_SHA256%') { Remove-Item -LiteralPath $z -Force; Write-Host ('SHA-256 khong khop, khong dung tep tai ve: ' + $h); exit 2 }; $d=Join-Path $env:USERPROFILE '.local\bin'; New-Item -ItemType Directory -Force -Path $d | Out-Null; Expand-Archive -Force -LiteralPath $z -DestinationPath $d; Remove-Item -LiteralPath $z -Force"
+  call :find_uv
+  if defined UV goto have_uv
+)
 
 where winget >nul 2>nul
 if not errorlevel 1 (

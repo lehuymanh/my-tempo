@@ -6,7 +6,8 @@
   'use strict';
 
   const { html } = TA.h;
-  const INSTALL_CMD = 'if (!(Get-Command uv -ErrorAction SilentlyContinue)) { irm https://astral.sh/uv/install.ps1 | iex; $env:Path = "$env:USERPROFILE\\.local\\bin;$env:Path" }; cd engine; uv sync --locked --no-dev';
+  // Chạy đúng trình cài của Nhịp: uv bản ghim, kiểm SHA-256, không chạy script tải từ mạng (báo cáo pentest F-02)
+  const INSTALL_CMD = '.\\Cai-dat-Noi-Viet.cmd --yes';
   const POLL_MS = 2000;
   const MAX_POLL_MS = 120000;
   const _sections = [];
@@ -223,6 +224,7 @@
         </div>
         <h2 class="sw-status__title">Không kết nối được bộ máy Nói &amp; Viết</h2>
         <p class="small muted">${st.message || 'Bộ máy Nói & Viết gặp lỗi. Đóng mọi trang Nhịp, chờ khoảng 2 phút để Nhịp tự tắt, rồi bấm biểu tượng Nhịp TOEIC để mở lại.'}</p>
+        ${st.detail ? html`<details class="sw-status__detail"><summary class="xs muted">Xem chi tiết kỹ thuật</summary><pre class="prompt-box xs">${st.detail}</pre></details>` : ''}
         <p class="xs muted">Gợi ý: xem nhật ký máy chủ trong tệp <code>du-lieu/nhat-ky/may-chu.log</code> ở thư mục Nhịp.</p>
         <div class="row-wrap sw-status__actions">
           <button type="button" class="btn btn--primary btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>

@@ -38,6 +38,18 @@ export function defaultCommand(root) {
 export const PROXY_IDLE_MS = 30 * 60 * 1000;
 
 /**
+ * Lời báo khi bộ máy dừng lúc khởi động (UX-02): lỗi thiếu thư viện Python (cài chưa xong, bản cài cũ) thành hướng dẫn chạy
+ * lại trình cài; các lỗi khác giữ dòng cuối như trước. detail: các dòng stderr cuối cho "Xem chi tiết".
+ */
+export function explainExit(code, lines = []) {
+  const detail = lines.join('\n');
+  if (lines.some((l) => /\b(ModuleNotFoundError|ImportError)\b|No module named/.test(l))) {
+    return { message: 'Bộ máy Nói & Viết thiếu thư viện (cài chưa xong hoặc bản cài cũ). Nhấp đúp Cai-dat-Noi-Viet.cmd trong thư mục Nhịp (macOS: Cai-dat-Noi-Viet.command), xong quay lại bấm Kiểm tra lại.', detail };
+  }
+  return { message: `Bộ máy Nói & Viết dừng (mã ${code})${lines.length ? `: ${lines[lines.length - 1]}` : ''}`, detail };
+}
+
+/**
  * opts: { command, args, cwd, env, log, startTimeoutMs, stopTimeoutMs, restartWindowMs, restartDelayMs, proxyIdleMs }. Không có command: trạng thái
  * "missing", không chạy gì. Trả về { start, stop, status, ready, proxy }.
  * Trạng thái: missing | stopped | starting | ready | error (status() kèm message, version; không lộ cổng, khoá).
@@ -46,11 +58,12 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
   let cmd = command, cmdArgs = args, cmdCwd = cwd;
   let state = cmd ? 'stopped' : 'missing';
   let message = cmd ? '' : 'Chưa cài bộ máy Nói & Viết (engine/.venv).';
+  let detail = ''; // chi tiết kỹ thuật của lỗi gần nhất (stderr), chỉ hiện khi người học mở "Xem chi tiết"
   let child = null, port = 0, version = '', key = '', timer = null, again = null, stopping = false, lastRestart = 0;
   const tail = []; // vài dòng stderr cuối, để báo lỗi khởi động
 
-  function fail(msg) {
-    state = 'error'; message = msg;
+  function fail(msg, det = '') {
+    state = 'error'; message = msg; detail = det;
     log(`[nhip] ${msg}`);
   }
 
@@ -58,7 +71,7 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
     if (!cmd || child) return;
     stopping = false;
     key = crypto.randomBytes(32).toString('base64url');
-    state = 'starting'; message = ''; port = 0; version = ''; tail.length = 0;
+    state = 'starting'; message = ''; detail = ''; port = 0; version = ''; tail.length = 0;
     const proc = spawn(cmd, cmdArgs, {
       cwd: cmdCwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
       env: { ...process.env, ...env, TOEIC_ENGINE_KEY: key, PYTHONUTF8: '1' },
@@ -96,7 +109,7 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
       if (child !== proc) return;
       child = null; clearTimeout(timer);
       if (stopping) { state = 'stopped'; return; }
-      const why = `Bộ máy Nói & Viết dừng (mã ${code ?? signal})${tail.length ? `: ${tail[tail.length - 1]}` : ''}`;
+      const { message: why, detail: det } = explainExit(code ?? signal, tail.slice());
       // Chết khi đang chạy: khởi động lại một lần mỗi restartWindowMs; chết ngay lúc khởi động thì báo lỗi luôn.
       // Chờ restartDelayMs trước: Ctrl+C gửi tới cả nhóm tiến trình, bộ máy có thể chết trước khi stop() kịp chạy.
       if (state === 'ready' && Date.now() - lastRestart > restartWindowMs) {
@@ -107,7 +120,7 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
         again.unref();
         return;
       }
-      fail(why);
+      fail(why, det);
     });
     timer = setTimeout(() => {
       if (child !== proc || state !== 'starting') return;
@@ -144,7 +157,7 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
     return true;
   }
 
-  const status = () => ({ state, message, version });
+  const status = () => ({ state, message, version, ...(detail ? { detail } : {}) });
   const ready = () => state === 'ready' && !!child;
 
   /**
