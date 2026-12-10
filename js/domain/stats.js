@@ -563,7 +563,7 @@
       if (!state.vocab || state.vocab.length === 0) {
         push({
           id: 'vocab-seed',
-          title: 'Nạp Bộ từ 4800 TOEIC để bắt đầu ôn',
+          title: 'Nạp Bộ từ gốc TOEIC (400 từ) để bắt đầu ôn',
           reason: 'Chưa có từ vựng trong sổ — nạp bộ từ nền tảng để khởi động lịch FSRS.',
           minutes: 5,
           score: 65,

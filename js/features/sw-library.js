@@ -64,6 +64,45 @@
     return (Number(bytes || 0) / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
   }
 
+  // ---- Giữ qua các lần vẽ lại, đổi tab con của #/sw, rời trang rồi quay lại (cùng thẻ trình duyệt) ----
+  // Chữ đang gõ dở và tệp Writing đã chọn (mẫu W của dictation-new.js). Lưu khi gỡ panel, nạp lại khi gắn.
+  const draft = { ytUrl: '', ytQuality: 'fast', writingTitle: '', writingFiles: [] };
+  // Việc chạy ngầm, không phụ thuộc panel đang hiện (mẫu jobs của upload.js):
+  //   upload: lượt tải video lên { name, loaded, total, sent, abort }, null khi không tải;
+  //   ytSending: đã gửi link YouTube, chờ máy chủ trả job_id; writingSending: đang gửi tệp đề Writing.
+  const tasks = { upload: null, ytSending: false, writingSending: false };
+  let live = null; // giao diện của lần gắn panel đang hiện (mountLibrary); null khi đã rời tab con / trang
+
+  const navTo = (p) => () => TA.router.navigate(p);
+  const errText = (err, fallback) => (err && (err.userMessage || err.message)) || fallback;
+
+  // Đóng hay tải lại thẻ khi đang tải lên: trình duyệt hỏi lại trước (rời trang trong ứng dụng thì việc tải vẫn chạy).
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('beforeunload', (e) => {
+      if (tasks.upload || tasks.writingSending) { e.preventDefault(); e.returnValue = ''; }
+    });
+  }
+
+  /** Lượt tải video kết thúc: panel đang hiện thì báo trong thẻ, không thì báo bằng toast (kèm lối tới đề). */
+  function endUpload(task, err, data) {
+    if (tasks.upload !== task) return;
+    tasks.upload = null;
+    if (live) { live.uploadEnded(err, data, task.name); return; }
+    if (err) {
+      if (!err.aborted) TA.ui.toast(`Tải video "${task.name}" không thành công: ${errText(err, 'lỗi không rõ')}`, { type: 'error', timeout: 8000 });
+      return;
+    }
+    const title = data.title || data.exam_id || task.name;
+    const saved = Boolean(data.auto_marks && data.auto_marks.status === 'saved');
+    const enc = data.exam_id ? encodeURIComponent(data.exam_id) : '';
+    TA.ui.toast(saved ? `Đã thêm đề "${title}".` : `Đã thêm đề "${title}". Video cần đánh dấu mốc trước khi thi.`, {
+      timeout: 8000,
+      action: !enc ? undefined : saved
+        ? { label: 'Làm bài', run: navTo(`/sw/speaking/${enc}`) }
+        : { label: 'Đánh mốc', run: navTo(`/sw/marker/${enc}?suggest=1`) },
+    });
+  }
+
   function filterExams(exams, { kind = '', query = '' } = {}) {
     if (!Array.isArray(exams)) return [];
     const k = String(kind || '').trim();
@@ -500,9 +539,11 @@
     let alive = true;
     let pollTimer = null;
     let maxUploadMb = null;
-    let cancelUpload = null;
-    let uploadBusy = false;
-    const writingFiles = [];
+    let ytBusy = false;
+    const isBusy = () => ytBusy || Boolean(tasks.upload);
+    const writingFiles = draft.writingFiles;
+    const view = {}; // các hàm cho việc chạy ngầm gọi khi panel này đang hiện (gán dần bên dưới)
+    live = view;
 
     const state = {
       exams: [],
@@ -519,14 +560,23 @@
 
     const $ = (sel) => root.querySelector(sel);
 
+    // Gỡ panel (đổi tab con, vẽ lại, rời trang): nhớ chữ đang gõ; việc tải lên vẫn chạy tiếp ở cấp module.
     ctx.cleanup(() => {
       alive = false;
+      if (live === view) live = null;
       if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
-      if (cancelUpload) {
-        try { cancelUpload(); } catch { /* ignore */ }
-        cancelUpload = null;
-      }
+      const yt = $('[data-sw-yt-url]');
+      const q = $('[data-sw-yt-quality]');
+      const wt = $('[data-sw-writing-title]');
+      if (yt) draft.ytUrl = String(yt.value || '');
+      if (q && q.value) draft.ytQuality = String(q.value);
+      if (wt) draft.writingTitle = String(wt.value || '');
     });
+    if (typeof ctx.guard === 'function') {
+      ctx.guard(() => (tasks.upload
+        ? 'Video đề Speaking đang tải lên. Rời trang thì việc tải vẫn chạy tiếp, nhưng đóng hoặc tải lại thẻ này sẽ phải tải lại từ đầu. Vẫn rời trang?'
+        : null));
+    }
 
     // ---- Trash banner ----
     // Gộp bản nhớ chung (tab khác vừa xoá) với bản trong trang (khi localStorage bị chặn), mới nhất trước.
@@ -681,10 +731,8 @@
     }
 
     function setVideoBusy(on) {
-      uploadBusy = on;
-      if (videoInput) videoInput.disabled = on;
+      if (videoInput) videoInput.disabled = on || ytBusy;
       if (videoCancel) videoCancel.hidden = !on;
-      if (!on) cancelUpload = null;
     }
 
     /** Sau khi nhập xong (tệp hoặc YouTube): cảnh báo, kết quả tự đánh mốc, lối sang trang đánh mốc. */
@@ -728,8 +776,32 @@
       loadExams({ silent: true });
     }
 
+    /** Vẽ tiến độ lượt tải lên đang chạy (gọi cả khi gắn lại panel giữa chừng). */
+    function paintUpload() {
+      const u = tasks.upload;
+      if (!u) return;
+      setVideoBusy(true);
+      if (u.sent) {
+        if (videoProgress) { videoProgress.hidden = false; videoProgress.removeAttribute('value'); }
+        setVideoStatus('Đang kiểm tra video và tự đánh dấu mốc từ tiếng bíp…');
+        return;
+      }
+      if (videoProgress) { videoProgress.hidden = false; videoProgress.value = u.total > 0 ? u.loaded / u.total : 0; }
+      const pct = u.total > 0 ? Math.floor((u.loaded / u.total) * 100) : 0;
+      setVideoStatus(`Đang tải lên: ${pct}% (${fmtMb(u.loaded)} / ${fmtMb(u.total)} MB)`);
+    }
+    view.paintUpload = paintUpload;
+
+    view.uploadEnded = (err, data, name) => {
+      setVideoBusy(false);
+      if (videoProgress) { videoProgress.hidden = true; videoProgress.value = 0; }
+      if (!err) showImportResult(data, name);
+      else if (err.aborted) setVideoStatus('Đã huỷ tải lên.');
+      else setVideoStatus(errText(err, 'Tải video không thành công.'), 'error');
+    };
+
     function startVideoUpload(file) {
-      if (uploadBusy || !file) return;
+      if (isBusy() || !file) return;
       const check = validateVideoFile(file, maxUploadMb);
       if (!check.ok) {
         setVideoStatus(check.error, 'error');
@@ -737,40 +809,24 @@
       }
       if (videoWarnings) { videoWarnings.hidden = true; videoWarnings.innerHTML = ''; }
       if (videoResult) { videoResult.hidden = true; videoResult.innerHTML = ''; }
-      setVideoBusy(true);
-      if (videoProgress) { videoProgress.hidden = false; videoProgress.value = 0; }
-      setVideoStatus(`Đang tải lên: 0% (0 / ${fmtMb(file.size)} MB)`);
 
+      // Lượt tải sống ở cấp module: đổi tab con, vẽ lại hay rời trang không huỷ; panel nào đang hiện thì vẽ tiến độ.
+      const task = { name: file.name, loaded: 0, total: Number(file.size) || 0, sent: false, abort: null };
       const up = uploadVideo(file, {
         onProgress: (loaded, total) => {
-          if (!alive) return;
-          if (videoProgress && total > 0) videoProgress.value = loaded / total;
-          const pct = total > 0 ? Math.floor((loaded / total) * 100) : 0;
-          setVideoStatus(`Đang tải lên: ${pct}% (${fmtMb(loaded)} / ${fmtMb(total)} MB)`);
+          task.loaded = loaded;
+          task.total = total;
+          if (tasks.upload === task && live) live.paintUpload();
         },
         onSent: () => {
-          if (!alive) return;
-          if (videoProgress) videoProgress.removeAttribute('value');
-          setVideoStatus('Đang kiểm tra video và tự đánh dấu mốc từ tiếng bíp…');
+          task.sent = true;
+          if (tasks.upload === task && live) live.paintUpload();
         },
       });
-      cancelUpload = up.abort;
-
-      up.promise.then((data) => {
-        if (!alive) return;
-        setVideoBusy(false);
-        if (videoProgress) { videoProgress.hidden = true; videoProgress.value = 0; }
-        showImportResult(data, file.name);
-      }, (err) => {
-        if (!alive) return;
-        setVideoBusy(false);
-        if (videoProgress) { videoProgress.hidden = true; videoProgress.value = 0; }
-        if (err && err.aborted) {
-          setVideoStatus('Đã huỷ tải lên.');
-        } else {
-          setVideoStatus((err && (err.userMessage || err.message)) || 'Tải video không thành công.', 'error');
-        }
-      });
+      task.abort = up.abort;
+      tasks.upload = task;
+      paintUpload();
+      up.promise.then((data) => endUpload(task, null, data), (err) => endUpload(task, err || new Error('')));
     }
 
     if (videoInput) {
@@ -786,7 +842,7 @@
     if (videoCard) {
       const onDragOver = (e) => {
         e.preventDefault();
-        if (!uploadBusy) videoCard.classList.add('is-dragging');
+        if (!isBusy()) videoCard.classList.add('is-dragging');
       };
       const onDragLeave = (e) => {
         if (videoCard.contains(e.relatedTarget)) return;
@@ -811,7 +867,7 @@
     }
 
     ctx.on('click', '[data-sw-video-cancel]', () => {
-      if (cancelUpload) cancelUpload();
+      if (tasks.upload && tasks.upload.abort) tasks.upload.abort();
     });
 
     // ---- YouTube import (P6.1): người học tự dán link; bộ máy tải bằng yt-dlp, không đọc dữ liệu đăng nhập của trình duyệt ----
@@ -826,9 +882,12 @@
     let ytTimer = null;
     let ytSetupBusy = false;
 
+    if (ytUrl) ytUrl.value = draft.ytUrl;
+    if (ytQuality && draft.ytQuality) ytQuality.value = draft.ytQuality;
+
     function setYtBusy(on) {
-      uploadBusy = on;
-      if (videoInput) videoInput.disabled = on;
+      ytBusy = on;
+      if (videoInput) videoInput.disabled = on || Boolean(tasks.upload);
       if (ytSubmit) ytSubmit.disabled = on;
       if (ytUrl) ytUrl.readOnly = on;
       if (ytCancel) ytCancel.hidden = !on;
@@ -870,6 +929,7 @@
       setYtBusy(false);
       if (job.state === 'done') {
         if (ytUrl) ytUrl.value = '';
+        draft.ytUrl = '';
         showImportResult(job, 'video YouTube');
       } else if (job.state === 'cancelled') {
         setVideoStatus('Đã huỷ tải từ YouTube.');
@@ -926,8 +986,15 @@
       pollYt(jobId, 0);
     }
 
+    view.watchYt = watchYtJob;
+    view.ytSendFailed = (err) => {
+      setYtBusy(false);
+      setVideoStatus(errText(err, 'Không gửi được link.'), 'error');
+      if (err && err.status === 503) refreshCaps();
+    };
+
     async function startYoutubeImport() {
-      if (uploadBusy || !ytUrl) return;
+      if (isBusy() || tasks.ytSending || !ytUrl) return;
       const url = ytUrl.value.trim();
       if (!url) {
         setVideoStatus('Dán link YouTube của một video đề vào ô trên.', 'error');
@@ -939,16 +1006,22 @@
       showYtSetup('');
       setYtBusy(true); // khoá ngay: bấm đúp không gửi hai lượt
       setVideoStatus('Đang gửi link cho bộ máy…');
+      tasks.ytSending = true;
+      let res;
       try {
-        const res = await TA.sw.api.post('/videos/import-youtube', { url, quality: (ytQuality && ytQuality.value) || 'fast' });
-        if (!alive) return;
-        watchYtJob(res.job_id);
+        res = await TA.sw.api.post('/videos/import-youtube', { url, quality: (ytQuality && ytQuality.value) || 'fast' });
       } catch (err) {
-        if (!alive) return;
-        setYtBusy(false);
-        setVideoStatus((err && (err.userMessage || err.message)) || 'Không gửi được link.', 'error');
-        if (err && err.status === 503) refreshCaps();
+        tasks.ytSending = false;
+        if (live) live.ytSendFailed(err);
+        else TA.ui.toast(`Không gửi được link YouTube: ${errText(err, 'lỗi không rõ')}`, { type: 'error', timeout: 8000 });
+        return;
       }
+      tasks.ytSending = false;
+      // Nhớ job_id ngay, kể cả khi đã rời panel: quay lại thì theo dõi tiếp, không mất dấu, không tạo lượt trùng.
+      if (res && res.job_id) ytJobStore.save(res.job_id);
+      if (!live) return;
+      if (res && res.job_id) live.watchYt(res.job_id);
+      else live.ytSendFailed(null);
     }
 
     if (ytForm) {
@@ -968,7 +1041,7 @@
 
     // Cài/cập nhật yt-dlp: máy chủ Nhịp dừng bộ máy, chạy uv rồi khởi động lại (tools/lib/youtube-setup.mjs).
     ctx.on('click', '[data-sw-yt-setup]', async () => {
-      if (ytSetupBusy || uploadBusy) return;
+      if (ytSetupBusy || isBusy()) return;
       ytSetupBusy = true;
       if (ytSetup) ytSetup.disabled = true;
       if (ytSubmit) ytSubmit.disabled = true;
@@ -984,7 +1057,7 @@
       ytSetupBusy = false;
       if (!alive) return;
       if (ytSetup) ytSetup.disabled = false;
-      if (ytSubmit) ytSubmit.disabled = uploadBusy;
+      if (ytSubmit) ytSubmit.disabled = isBusy();
       setVideoStatus(body.message || '', body.ok ? 'good' : 'error');
       if (body.ok) showYtSetup('');
       refreshCaps({ waitReady: true });
@@ -1019,10 +1092,12 @@
       writingStatus.className = `small sw-inline-status${tone ? ` sw-${tone}-text` : ''}`;
     }
 
+    if (writingTitle) writingTitle.value = draft.writingTitle;
+
     function renderWritingFiles() {
       if (!writingList || !writingSubmit) return;
       writingList.hidden = !writingFiles.length;
-      writingSubmit.disabled = !writingFiles.length;
+      writingSubmit.disabled = !writingFiles.length || tasks.writingSending;
       writingList.innerHTML = writingFiles.length
         ? String(html`${writingFiles.map((f, i) => html`
             <li class="sw-file-list__item">
@@ -1103,23 +1178,53 @@
       }
     });
 
+    view.writingEnded = (errMsg, sentTitle) => {
+      if (!errMsg && writingTitle && writingTitle.value.trim() === sentTitle) writingTitle.value = '';
+      renderWritingFiles();
+      if (errMsg) { setWritingStatus(errMsg, 'error'); return; }
+      setWritingStatus('');
+      loadExams({ silent: true });
+    };
+
     ctx.on('click', '[data-sw-writing-submit]', async () => {
-      if (!writingFiles.length || !writingSubmit) return;
+      if (!writingFiles.length || !writingSubmit || tasks.writingSending) return;
+      tasks.writingSending = true;
       writingSubmit.disabled = true;
       setWritingStatus('Đang đọc tệp và dựng bản nháp 8 câu…');
+      const sent = writingFiles.slice();
       const form = new FormData();
-      for (const f of writingFiles) form.append('files', f, f.name);
+      for (const f of sent) form.append('files', f, f.name);
       const t = writingTitle ? writingTitle.value.trim() : '';
       if (t) form.append('title', t);
+      let res;
       try {
-        const res = await TA.sw.api.post('/writing/import', form);
-        if (!alive) return;
-        TA.router.navigate(`/sw/writing/${encodeURIComponent(res.exam_id)}/edit`);
+        res = await TA.sw.api.post('/writing/import', form);
       } catch (err) {
-        if (!alive) return;
-        setWritingStatus((err && (err.userMessage || err.message)) || 'Không tạo được đề Writing.', 'error');
-        writingSubmit.disabled = false;
+        tasks.writingSending = false;
+        const msg = errText(err, 'Không tạo được đề Writing.');
+        if (live) live.writingEnded(msg); // tệp đã chọn vẫn giữ để gửi lại
+        else TA.ui.toast(`Không tạo được đề Writing: ${msg}`, { type: 'error', timeout: 8000 });
+        return;
       }
+      tasks.writingSending = false;
+      // Đã thành đề: bỏ các tệp và tên vừa gửi khỏi bản nháp (tệp chọn thêm trong lúc chờ thì giữ).
+      for (const f of sent) {
+        const i = writingFiles.indexOf(f);
+        if (i >= 0) writingFiles.splice(i, 1);
+      }
+      if (draft.writingTitle.trim() === t) draft.writingTitle = '';
+      const editPath = `/sw/writing/${encodeURIComponent(res.exam_id)}/edit`;
+      if (alive) {
+        if (writingTitle && writingTitle.value.trim() === t) writingTitle.value = '';
+        TA.router.navigate(editPath);
+        return;
+      }
+      // Đã rời panel trong lúc gửi: báo rõ, kèm lối tới đề, thay vì để đề lặng lẽ xuất hiện trong thư viện.
+      TA.ui.toast(`${t ? `Đã thêm đề "${t}"` : 'Đã thêm đề Writing mới'}. Bản nháp 8 câu cần xem và sửa trước khi làm bài.`, {
+        timeout: 10000,
+        action: { label: 'Xem & sửa đề', run: navTo(editPath) },
+      });
+      if (live) live.writingEnded('', t);
     });
 
     // ---- Library filters & actions ----
@@ -1358,6 +1463,12 @@
     // Quay lại trang khi một lượt tải YouTube còn chạy: theo dõi tiếp thay vì mất dấu.
     const pendingYt = ytJobStore.load();
     if (pendingYt) watchYtJob(pendingYt);
+    else if (tasks.ytSending) { setYtBusy(true); setVideoStatus('Đang gửi link cho bộ máy…'); }
+    // Lượt tải video lên còn chạy từ lần gắn trước: gắn lại thanh tiến độ.
+    paintUpload();
+    // Tệp Writing đã chọn, đề đang gửi.
+    renderWritingFiles();
+    if (tasks.writingSending) setWritingStatus('Đang đọc tệp và dựng bản nháp 8 câu…');
 
     loadExams();
   }

@@ -3,7 +3,9 @@
 1. If no session id is given, call `list_sessions` and take the newest session whose answers are
    all analyzed (a whole test has 11; a practice session only the questions the learner picked). Call `get_session_overview(session_id)`. If it is not ready to grade, tell the learner
    which questions are missing and stop.
-2. For each question of the session, in order:
+2. For each question of the session that is not graded yet, in order (a retry after a stopped run
+   keeps the grades already saved: the last line below and `graded_questions` in the overview list
+   them; do not grade those again):
    - call `get_rubric(task)` the first time you meet a task type;
    - call `get_item_evidence(session_id, q)` and read the prompt materials, the images and the
      evidence (with `metric_definitions` from the overview and the item's `measurement_limits`);

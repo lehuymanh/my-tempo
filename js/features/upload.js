@@ -21,6 +21,7 @@
   let inbox = null; // { today, files[] } từ GET /api/inbox
   let loading = false;
   let chosen = ''; // ngày người học đã chọn: giữ qua các lần vẽ lại (sau khi gửi, làm mới hộp thư)
+  let noteDraft = ''; // ô "Ghi chú cho trợ lý" đang gõ: giữ qua các lần vẽ lại như chosen; gửi xong thì xoá
   // Hàng gửi (giữ qua các lần vẽ lại): { id, file, name, size, loaded, status: cho|dang|xong|loi|huy, error, date, note, ctrl }
   let jobs = [];
   let running = false;
@@ -70,6 +71,7 @@
     if (running) return;
     running = true;
     let sent = 0;
+    let sentNote = null; // ghi chú của tệp gửi xong gần nhất: ô ghi chú còn đúng chữ đó thì xoá khi xong loạt
     for (let j = jobs.find((x) => x.status === 'cho'); j; j = jobs.find((x) => x.status === 'cho')) {
       j.status = 'dang';
       j.ctrl = new AbortController();
@@ -82,6 +84,7 @@
         j.status = 'xong';
         j.loaded = j.size;
         sent++;
+        sentNote = j.note;
       } catch (err) {
         if (err && err.name === 'AbortError') j.status = 'huy';
         else {
@@ -99,6 +102,7 @@
     if (sent) {
       TA.ui.toast(`Đã gửi ${sent} tệp vào hộp thư. Giờ nhờ trợ lý soạn bài (bước 2).`, { timeout: 6000 });
       inbox = null;
+      if (noteDraft.trim() === sentNote) noteDraft = ''; // ghi chú mới gõ trong lúc gửi thì giữ
       if (live) live.ctx.rerender(); // vẽ lại: ô ghi chú trống, đọc lại hộp thư
     } else repaintJobs();
   }
@@ -166,7 +170,7 @@
               </div>
               <div class="field">
                 <label class="field__label" for="up-note">Ghi chú cho trợ lý (tuỳ chọn)</label>
-                <textarea class="input" id="up-note" name="note" rows="2" maxlength="500" placeholder="Ví dụ: bài về nhà Part 5, cô gửi đáp án sau; ảnh bảng trang 2 hơi mờ"></textarea>
+                <textarea class="input" id="up-note" name="note" rows="2" maxlength="500" placeholder="Ví dụ: bài về nhà Part 5, cô gửi đáp án sau; ảnh bảng trang 2 hơi mờ">${noteDraft}</textarea>
               </div>
               <label class="dropzone" data-drop>
                 ${TA.icon('upload')}
@@ -212,6 +216,7 @@
       });
       if (!form) return;
       form.date.addEventListener('change', syncPrompt);
+      form.note.addEventListener('input', () => { noteDraft = form.note.value; });
       const drop = root.querySelector('[data-drop]');
       const input = root.querySelector('[data-file-input]');
       // Chọn thêm tệp khi đang gửi thì xếp hàng sau; ngày và ghi chú lấy theo lúc chọn tệp

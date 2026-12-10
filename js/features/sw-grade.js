@@ -245,7 +245,11 @@
               const totalSteps = (Number(job.total) || 1) + 1;
               const doneSteps = (Number(job.done) || 0) + (job.summary_saved ? 1 : 0);
               if (bar) { bar.max = totalSteps; bar.value = doneSteps; }
-              if (stepEl) stepEl.textContent = `${job.step || 'Đang chấm'} (${job.done || 0}/${job.total || 0})…`;
+              if (stepEl) {
+                // Bộ máy đã ghi "Đã chấm x/y câu…" trong step thì không in số lần nữa.
+                const step = job.step || 'Đang chấm', count = `${job.done || 0}/${job.total || 0}`;
+                stepEl.textContent = `${step.includes(count) ? step : `${step} (${count})`}…`;
+              }
               await new Promise((r) => { pollTimer = setTimeout(r, 1500); });
               pollTimer = null;
               if (!alive) return;

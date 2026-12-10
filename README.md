@@ -1,10 +1,16 @@
-# Nhịp — Sổ học TOEIC (`v2.2.1`)
+# Nhịp — Sổ học TOEIC (`v2.2.2`)
 
-Sổ học cá nhân trọn vẹn **4 kỹ năng TOEIC (Listening · Reading · Speaking · Writing)** chạy hoàn toàn trên máy của bạn: **lịch buổi học**, ghi chú Cornell, **từ vựng FSRS-6** (kèm 10 bộ *4800 Visual TOEIC* offline và nhập CSV/TSV/Anki), bài tập Part 1–7, nghe chép chính tả, phòng thi thử 100/200 câu, **Mistake Drill**, **phòng luyện & tự học Nói & Viết (`#/sw`)**, và **ROI Coach** tổng hợp 4 kỹ năng. Thiết kế dựa trên các nguyên tắc học có bằng chứng (xem trang **Phương pháp** trong ứng dụng hoặc `docs/khoa-hoc-hoc-tap.md`).
+Sổ học cá nhân trọn vẹn **4 kỹ năng TOEIC (Listening · Reading · Speaking · Writing)** chạy hoàn toàn trên máy của bạn: **lịch buổi học**, ghi chú Cornell, **từ vựng FSRS-6** (kèm **Bộ từ gốc TOEIC (400 từ)** offline và nhập CSV/TSV/Anki), bài tập Part 1–7, nghe chép chính tả, phòng thi thử 100/200 câu, **Mistake Drill**, **phòng luyện & tự học Nói & Viết (`#/sw`)**, và **ROI Coach** tổng hợp 4 kỹ năng. Thiết kế dựa trên các nguyên tắc học có bằng chứng (xem trang **Phương pháp** trong ứng dụng hoặc `docs/khoa-hoc-hoc-tap.md`).
 
 Xem lịch sử thay đổi chi tiết tại [CHANGELOG.md](CHANGELOG.md).
 
-## Điểm mới ở bản `2.2.1` (rà soát bảo mật)
+## Điểm mới ở bản `2.2.2`
+
+- **Không mất việc đang làm ở Nói & Viết:** tải video lên, link YouTube, tên đề, tệp Writing đang chọn còn nguyên khi đổi tab con hay rời trang rồi quay lại.
+- **Chấm qua "Sao chép lời nhắn" theo đủ quy tắc** nhờ công cụ MCP `get_grading_guide`; chấm lại sau khi dừng giữa chừng chỉ chấm câu còn thiếu.
+- **Nhãn trung thực:** "Bộ từ gốc TOEIC (400 từ)"; nút **Tìm ảnh** đặt cạnh "Tra từ điển"; lỗi mạng báo bằng tiếng Việt.
+
+## Bản `2.2.1` (rà soát bảo mật)
 
 - **Xoá dữ liệu đúng như nút nói:** chế độ máy chủ hỏi xoá thêm bài Nói & Viết, bản sao lưu hay không; giữ sao lưu thì Nhịp ghi một bản ngay trước khi xoá.
 - **An toàn hơn khi mở trang lạ cùng trình duyệt:** chính sách bảo mật nội dung (CSP) đầy đủ, liên kết trong `tai-lieu/` trỏ ra ngoài không được phục vụ, máy chủ tĩnh `tools/serve.mjs` không còn lộ `du-lieu/`.
@@ -29,7 +35,7 @@ Xem lịch sử thay đổi chi tiết tại [CHANGELOG.md](CHANGELOG.md).
 - **Đủ 4 kỹ năng L/R/S/W & ROI Coach:** Trang chủ và trang **Tiến độ** (`#/progress`) tổng hợp điểm ước tính Listening (`/495`), Reading (`/495`), Speaking (`/200`), Writing (`/200`), gợi ý 1–2 việc tăng điểm hiệu quả nhất hôm nay và tạo **Tổng kết tuần cục bộ (Weekly Digest)**.
 - **Vòng tự học hằng ngày mượt hơn:**
   - **Mistake Drill (`#/mistakes`):** phiên ôn xoáy 5–10 câu sai; đúng ở 2 ngày khác nhau mới đánh dấu "Đã vững".
-  - **10 bộ 4800 Visual TOEIC & Nhập CSV/TSV/Anki (`#/vocab`):** 400 từ trọng tâm chia 10 Stage nạp offline từ lõi từ điển 11.420 từ có sẵn, cùng trình nhập bảng xem trước cột và giữ nguyên tiến độ FSRS-6.
+  - **Bộ từ gốc TOEIC (400 từ) & Nhập CSV/TSV/Anki (`#/vocab`):** 10 Stage × 40 từ trọng tâm (mỗi từ có từ loại và nghĩa ngắn, phiên âm bổ sung từ lõi từ điển offline 11.420 từ; chưa có ảnh, ví dụ riêng), cùng trình nhập bảng xem trước cột và giữ nguyên tiến độ FSRS-6. Danh sách chọn theo sách *4800 Visual TOEIC Words*, nhưng sách đó là sách riêng của bạn (xem ở Từ điển Hình ảnh), không đi kèm Nhịp.
   - **Bôi đen tạo thẻ & Ghi chú 1 dòng:** tạo thẻ từ vựng và ghi mẹo tránh bẫy ngay tại màn xem lại bài tập, đề thi thử, chép chính tả và bài mẫu Nói & Viết.
   - **Audio Loop A–B (`0,75× · 1× · 1,15×`):** lặp đoạn khó trong chép chính tả, bài tập nghe và màn xem lại đề thi thử (tắt hoàn toàn khi thi thật).
 - **Nói & Viết (`#/sw`) & Tự học không cần AI:** mở bằng `Nhip.cmd` để luyện Speaking (`Q1–Q11`, thu âm 16 kHz) và Writing (`Q1–Q8`), **đánh mốc video trực quan (`#/sw/marker/:id`)**, kéo từ vựng đang học vào lúc luyện tập (Passive → Active), tự rà theo 8 rubric ETS hoặc chấm qua trợ lý AI (`toeic-speaking` MCP).
@@ -61,7 +67,7 @@ Xem lịch sử thay đổi chi tiết tại [CHANGELOG.md](CHANGELOG.md).
 ## Dùng thế nào (5 phút đầu)
 
 1. **Cài đặt**: đặt điểm mục tiêu (kể cả Speaking/Writing), ngày thi, lịch lớp (vd. T2–T4–T6, 19:00) → **Tạo lịch buổi học**; tuỳ chọn chọn thư mục sao lưu đồng bộ trên máy.
-2. **Trước & sau buổi học**: mở buổi trên **Lịch học** viết mục tiêu; ghi chú Cornell, thêm từ mới (hoặc nạp 1 Stage từ *4800 Visual TOEIC*), làm bài tập, chép chính tả và tự đánh giá cuối buổi.
+2. **Trước & sau buổi học**: mở buổi trên **Lịch học** viết mục tiêu; ghi chú Cornell, thêm từ mới (hoặc nạp 1 Stage của **Bộ từ gốc TOEIC (400 từ)**), làm bài tập, chép chính tả và tự đánh giá cuối buổi.
 3. **Mỗi ngày**: mở **Trang chủ** xem gợi ý từ **ROI Coach**, **Ôn tập** thẻ FSRS đến hạn, vào **Mistake Drill** (`#/mistakes`) xử lý câu hay sai, hoặc luyện thêm **Nói & Viết** tại `#/sw`.
 4. **Phím tắt chính**: `Ctrl K` (hoặc `/`) tìm nhanh; `Alt M` tra từ nhanh; khi ôn thẻ `Space` lật, `1`–`4` chấm điểm; khi làm bài `A`–`D` chọn, `S` chắc chắn, `Enter` kiểm tra. Bảng đầy đủ: [Phím tắt](huong-dan.html#phim-tat).
 

@@ -335,7 +335,9 @@ cập nhật code có thêm thư viện, chạy lại `uv sync --extra youtube` 
 - Rubric 5 dạng câu ở `src/toeic_grader/prompts/rubrics/`, do app tự diễn đạt lại theo hướng dẫn chấm
   của ETS (không chép nguyên văn).
 - Tool chấm bài: `list_sessions`, `get_session_overview`, `get_item_evidence`, `get_rubric`,
-  `submit_item_grade`, `submit_session_summary`, `get_learner_history`.
+  `get_grading_guide`, `submit_item_grade`, `submit_session_summary`, `get_learner_history`.
+  `get_grading_guide(kind, session_id)` trả đúng văn bản prompt `grade_session` / `grade_writing`
+  (kèm các câu đã chấm), để lời nhắn dán vào Claude Desktop cũng mang đủ quy tắc chấm.
 - Tool tách đề video: `list_video_exams`, `get_video_exam_draft`, `get_video_frame` (khung hình lúc đề
   hiện trên màn hình), `save_exam_texts` (ghi chữ đề). Bạn có thể nhắn "điền chữ đề cho đề video còn
   thiếu": Claude đọc chữ trên khung hình rồi ghi vào file mốc.

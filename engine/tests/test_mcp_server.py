@@ -21,6 +21,7 @@ GRADING_TOOLS = {
     "get_session_overview": True,
     "get_item_evidence": True,
     "get_rubric": True,
+    "get_grading_guide": True,
     "submit_item_grade": False,
     "submit_session_summary": False,
     "get_learner_history": True,

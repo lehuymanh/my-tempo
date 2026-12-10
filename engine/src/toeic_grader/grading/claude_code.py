@@ -163,11 +163,13 @@ class CodeJob:
     session_id: str
     state: str = "running"  # running / done / failed / stopped
     step: str = "Đang mở Claude Code"
-    done: int = 0
-    total: int = 0  # questions of the session
+    done: int = 0  # questions graded by this run
+    total: int = 0  # questions this run has to grade (the session's, minus already_graded)
     summary_saved: bool = False
     error: str | None = None
     stop_requested: bool = False
+    # Questions graded before the run started (a retry after a stopped run): kept, not progress.
+    already_graded: tuple[int, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -178,9 +180,14 @@ class CodeJob:
             "step": self.step,
             "done": self.done,
             "total": self.total,
+            "already_graded": list(self.already_graded),
             "summary_saved": self.summary_saved,
             "error": self.error,
         }
+
+    def saved_text(self) -> str:
+        rest = " còn lại" if self.already_graded else ""
+        return f"{self.done}/{self.total} câu{rest}"
 
 
 class ClaudeCodeGrader:
@@ -216,13 +223,14 @@ class ClaudeCodeGrader:
             return job.as_dict() if job else None
 
     def submit(self, kind: str, session_id: str, *, background: bool = True) -> str:
-        """Grade the whole session, then its summary. Raises SessionNotFound."""
+        """Grade the questions not graded yet, then the summary. Raises SessionNotFound."""
         if kind not in TOOLS:
             raise ClaudeCodeError(f"Không biết loại bài '{kind}'")
         if kind == "writing":
             if self.writing.get(session_id)["completed_at"] is None:
                 raise ClaudeCodeError("Bài chưa nộp. Nộp bài trước khi chấm.")
-            total = len(self.writing.questions(session_id))
+            questions = self.writing.questions(session_id)
+            graded = self.writing.grades(session_id)
         else:
             if missing := self.grades.unanalyzed(session_id):
                 raise ClaudeCodeError(
@@ -230,12 +238,21 @@ class ClaudeCodeGrader:
                     + ", ".join(map(str, missing))
                     + ". Đợi phân tích xong."
                 )
-            total = len(self.grades.questions(session_id))
+            questions = self.grades.questions(session_id)
+            graded = self.grades.grades(session_id)
         argv = self.find()
         st = status(argv)
         if st["problem"] or argv is None:
             raise ClaudeCodeError(st["problem"] or "Máy chưa cài Claude Code.")
-        job = CodeJob(uuid.uuid4().hex[:12], kind, session_id, total=total)
+        # Snapshot at the start: grades a stopped run saved are kept and never counted as progress.
+        already = tuple(q for q in questions if q in graded)
+        job = CodeJob(
+            uuid.uuid4().hex[:12],
+            kind,
+            session_id,
+            total=len(questions) - len(already),
+            already_graded=already,
+        )
         with self._lock:
             if any(j.state == "running" for j in self._jobs.values()):
                 raise ClaudeCodeError("Claude Code đang chấm một bài khác, đợi xong rồi thử lại.")
@@ -277,16 +294,17 @@ class ClaudeCodeGrader:
 
     def _progress(self, job: CodeJob) -> None:
         if job.kind == "writing":
-            done = len(self.writing.grades(job.session_id))
+            graded = self.writing.grades(job.session_id)
             saved = self.writing.summary(job.session_id) is not None
         else:
-            done = len(self.grades.grades(job.session_id))
+            graded = self.grades.grades(job.session_id)
             saved = self.grades.summary(job.session_id) is not None
+        done = len([q for q in graded if q not in job.already_graded])
         with self._lock:
             job.done, job.summary_saved = done, saved
             if job.state == "running":
                 job.step = (
-                    "Đang viết tổng kết" if done >= job.total else f"Đã chấm {done}/{job.total} câu"
+                    "Đang viết tổng kết" if done >= job.total else f"Đã chấm {job.saved_text()}"
                 )
 
     def _run(self, job: CodeJob, argv: Argv) -> None:
@@ -300,7 +318,9 @@ class ClaudeCodeGrader:
             mcp_config.write_text(json.dumps({"mcpServers": {SERVER: entry}}), "utf-8")
             from toeic_grader.mcp_server.server import grading_prompt  # MCP SDK: only now
 
-            prompt = grading_prompt(job.kind, job.session_id) + UNATTENDED
+            prompt = (
+                grading_prompt(job.kind, job.session_id, graded=job.already_graded) + UNATTENDED
+            )
             popen_opts: dict[str, Any] = {}
             if os.name != "nt":
                 popen_opts["start_new_session"] = True
@@ -372,7 +392,7 @@ class ClaudeCodeGrader:
         with self._lock:
             if job.stop_requested:
                 job.state, job.step = "stopped", "Đã dừng"
-                job.error = f"Đã dừng. Lưu được {job.done}/{job.total} câu."
+                job.error = f"Đã dừng. Lưu được {job.saved_text()}."
                 return
             if job.summary_saved and job.done >= job.total:
                 job.state, job.step = "done", "Xong"
@@ -386,7 +406,7 @@ class ClaudeCodeGrader:
                 error = tail[-1][:300]
             else:
                 error = "Claude Code dừng giữa chừng."
-            job.error = f"{error} Đã lưu {job.done}/{job.total} câu."
+            job.error = f"{error} Đã lưu {job.saved_text()}."
 
 
 def _kill_tree(proc: subprocess.Popen[str]) -> None:

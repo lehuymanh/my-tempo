@@ -2,6 +2,17 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [2.2.2] — 2026-12-10
+
+### Chặng v7-0: không mất dữ liệu, nhãn trung thực, chấm đủ quy tắc (`docs/ke-hoach-v7.md` mục 2)
+- **Nói & Viết → Thư viện & Thêm đề:** tải video Speaking lên không còn bị huỷ khi đổi tab con hay rời trang (quay lại thấy tiến độ; rời `#/sw` lúc đang tải thì hỏi trước); link YouTube, tên đề, tệp Writing đang chọn còn nguyên sau khi đổi tab; gửi link rồi rời trang vẫn theo dõi được lượt tải; nhập đề Writing xong lúc đã rời trang thì có thông báo kèm nút "Xem & sửa đề".
+- **Từ vựng:** "Nhập nhiều từ" hỏi trước khi Esc bỏ chữ đã dán; ô "Ghi chú cho trợ lý" ở Tải lên còn sau khi trang vẽ lại; nút **Tìm ảnh** nằm ngay cạnh "Tra từ điển"; tra từ chưa có ví dụ chuẩn thì nói rõ phạm vi; lỗi mạng khi tìm ảnh, tra trực tuyến báo bằng tiếng Việt kèm gợi ý thử lại.
+- **Nhãn trung thực:** "Bộ từ 4800 TOEIC" đổi thành **"Bộ từ gốc TOEIC (400 từ)"**; "4800 Visual TOEIC Words" là sách riêng của người học, xem ở Từ điển Hình ảnh.
+- **Chấm bài qua "Sao chép lời nhắn":** công cụ MCP mới `get_grading_guide` trả đúng quy tắc chấm mà đường Claude Code dùng; lời nhắn dán gọi nó đầu tiên, nên Claude Desktop chấm theo đủ quy tắc (trước đây chỉ nhận lược đồ).
+- **Chấm lại sau khi dừng giữa chừng** chỉ chấm câu chưa chấm, giữ điểm câu đã chấm; tiến độ không đếm điểm cũ, không in số hai lần.
+- **Câu 8 Writing:** hướng dẫn chấm thống nhất bài mẫu đầy đủ khoảng 300 từ (trước đây rubric đòi dàn ý).
+- **Từ điển Hình ảnh:** bộ công cụ dựng dữ liệu từng stage từ sách của người học (`tools/visual-dict/`, xem README trong đó); dữ liệu sách vẫn ở `tai-lieu/`, không vào git hay gói phát hành.
+
 ## [2.2.1] — 2026-12-10
 
 ### Rà soát bảo mật & pentest (`docs/bao-cao-pentest-2026-12-10.md`)
