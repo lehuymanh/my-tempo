@@ -262,6 +262,47 @@
     return 'Chưa cấu hình thư mục sao lưu đồng bộ.';
   }
 
+  /** Id kho tệp mà dữ liệu học nhắc tới: tệp đính kèm của buổi học, ảnh từ vựng, âm thanh bài chép chính tả. */
+  function referencedFileIds(d) {
+    const ids = new Set();
+    const add = (id) => { if (typeof id === 'string' && id) ids.add(id); };
+    for (const s of Array.isArray(d.sessions) ? d.sessions : []) for (const f of (s && Array.isArray(s.attachments) ? s.attachments : [])) add(f && f.id);
+    for (const c of Array.isArray(d.vocab) ? d.vocab : []) add(c && c.imageFile);
+    for (const x of Array.isArray(d.dictations) ? d.dictations : []) add(x && x.media && x.media.fileId);
+    return ids;
+  }
+
+  /**
+   * Phần thêm của hộp "Khôi phục" (sau TA.backup.restoreMessage): bản sao lưu của ai, máy này đang có gì sẽ bị thay,
+   * đường lui (bản tự lưu trước khi nhập), tệp đính kèm sẽ thiếu, và bài Nói & Viết không nằm trong tệp .json.
+   */
+  async function restoreNotes(parsed) {
+    const json = parsed.json || {};
+    const d = json.data || {};
+    const cur = TA.store.get();
+    const server = TA.storage.mode === 'server';
+    const notes = [];
+    const theirs = String((d.settings && d.settings.name) || '').trim();
+    const mine = String(cur.settings.name || '').trim();
+    if (theirs && theirs !== mine) notes.push(mine ? `Đây là bản sao lưu của “${theirs}”, không phải của “${mine}” (tên trong Cài đặt).` : `Đây là bản sao lưu của “${theirs}”.`);
+    const now = [[cur.sessions.length, 'buổi học'], [cur.vocab.length, 'từ'], [cur.exercises.length, 'bài tập'], [(cur.dictations || []).length, 'bài chép chính tả']].filter(([n]) => n);
+    if (now.length) {
+      notes.push(`Trên máy này đang có ${now.map(([n, label]) => `${n} ${label}`).join(', ')}.`);
+      notes.push(server
+        ? 'Trước khi khôi phục, Nhịp tự lưu dữ liệu hiện tại vào du-lieu/sao-luu/ (tệp nhip-truoc-khi-nhap-…), lấy lại được nếu chọn nhầm.'
+        : 'Dữ liệu hiện tại không được tự sao lưu: bấm Huỷ rồi “Xuất sao lưu” trước nếu cần giữ.');
+    }
+    const have = new Set([
+      ...(Array.isArray(json.files) ? json.files : []).map((f) => f && f.id),
+      ...(Array.isArray(json.filesSkipped) ? json.filesSkipped : []).map((f) => f && f.id), // restoreMessage đã báo
+    ]);
+    try { for (const f of await TA.storage.files.list()) have.add(f && f.id); } catch { /* không đọc được kho tệp: tính như chưa có */ }
+    const missing = [...referencedFileIds(d)].filter((id) => !have.has(id)).length;
+    if (missing) notes.push(`${missing} tệp đính kèm (âm thanh bài chép chính tả, ảnh từ vựng, tài liệu buổi học) không có trong bản sao lưu này và cũng không có trên máy này nên sẽ không mở được.`);
+    if (server) notes.push('Bài Nói & Viết (bài làm, bản ghi âm, bài viết) không nằm trong tệp sao lưu này: khôi phục không xoá cũng không mang chúng theo. Muốn chuyển chúng sang máy khác, hãy chép cả thư mục du-lieu/.');
+    return notes;
+  }
+
   function cloudBackupBody() {
     const head = html`<div>
       <p style="font-weight:600">Sao lưu vào thư mục đồng bộ (OneDrive / Google Drive / Dropbox…)</p>
@@ -290,7 +331,8 @@
           <button type="button" class="btn btn--primary" data-cloud-save${busy ? ' disabled' : ''}>${TA.icon('check')}${cloudSync.saving ? 'Đang lưu…' : 'Lưu thư mục'}</button>
           <button type="button" class="btn" data-cloud-run${!savedDir || busy ? ' disabled' : ''}>${TA.icon('download')}${cloudSync.running ? 'Đang sao lưu…' : 'Sao lưu ngay'}</button>
         </div>
-        <p class="small muted" data-cloud-status aria-live="polite" style="overflow-wrap:anywhere">${initialLoading ? 'Đang kiểm tra thư mục đồng bộ trên máy…' : cloudStatusLine()}</p>`;
+        <p class="small muted" data-cloud-status aria-live="polite" style="overflow-wrap:anywhere">${initialLoading ? 'Đang kiểm tra thư mục đồng bộ trên máy…' : cloudStatusLine()}</p>
+        <p class="field__hint">Mỗi lần sao lưu ghi <code>nhip-&lt;ngày&gt;.db</code> và <code>.json</code> (dữ liệu học, không kèm tệp đính kèm trong <code>du-lieu/tep/</code>) cùng <code>noi-viet-&lt;ngày&gt;.sqlite3</code> (danh sách bài Nói &amp; Viết, điểm, nhận xét; không có bản ghi âm, đề và ảnh). Muốn giữ đủ mọi thứ, hãy chép cả thư mục <code>du-lieu/</code>.</p>`;
     }
 
     if (typeof window.showDirectoryPicker === 'function') {
@@ -465,6 +507,7 @@
               <button type="button" class="btn btn--primary" data-action="export">${TA.icon('download')}Xuất sao lưu</button>
               <label class="check"><input type="checkbox" data-with-files> Kèm tệp đính kèm và ảnh từ vựng <span class="small muted">(video và tệp lớn không vào bản sao lưu)</span></label>
             </div>
+            ${TA.storage.mode === 'server' ? html`<p class="small muted">Tệp sao lưu (.json) gồm từ vựng, buổi học, bài tập, chép chính tả và nhật ký ôn; không gồm bài Nói &amp; Viết (bài làm, bản ghi âm, bài viết). Muốn giữ cả những thứ đó, hãy chép cả thư mục <code>du-lieu/</code>.</p>` : ''}
             <div class="row-wrap">
               <label class="btn">${TA.icon('upload')}Khôi phục từ tệp…<input type="file" accept="application/json,.json" class="sr-only" data-import></label>
             </div>
@@ -522,8 +565,17 @@
           });
         }
       };
-      if (info && TA.storage.mode === 'server') info.textContent = 'Lưu lâu dài: có (tệp trên máy, không phụ thuộc trình duyệt). Sao lưu tự động mỗi ngày: du-lieu/sao-luu/.';
-      else if (info) showStorage();
+      if (info && TA.storage.mode === 'server') {
+        info.textContent = 'Lưu lâu dài: có (tệp trên máy, không phụ thuộc trình duyệt). Sao lưu tự động mỗi ngày: du-lieu/sao-luu/.';
+        // Sao lưu tự động hỏng (ổ đầy, tệp bị giữ, đường dẫn quá dài): nói ra thay vì hứa một bản sao lưu không có
+        fetch('/api/backup', { credentials: 'same-origin' })
+          .then((r) => r.json())
+          .then((j) => {
+            if (!info.isConnected || !j || !j.error || !j.error.message) return;
+            info.textContent = `Chưa sao lưu tự động được: ${j.error.message} Dữ liệu học vẫn được lưu trong du-lieu/nhip.db nhưng chưa có bản dự phòng; hãy bấm “Xuất sao lưu” để giữ một bản.`;
+          })
+          .catch(() => { /* máy chủ cũ chưa có GET /api/backup: giữ lời mặc định */ });
+      } else if (info) showStorage();
 
       const saveForm = (name, fn, extra) => {
         const form = root.querySelector(`[data-form="${name}"]`);
@@ -832,9 +884,10 @@
         try {
           const parsed = await TA.backup.parse(file);
           const s = parsed.summary;
+          const notes = await restoreNotes(parsed);
           const ok = await TA.ui.confirm({
             title: 'Khôi phục từ bản sao lưu?',
-            message: TA.backup.restoreMessage(s),
+            message: [TA.backup.restoreMessage(s), ...notes].join(' '),
             confirmLabel: 'Khôi phục', danger: true,
           });
           if (!ok) return;

@@ -195,24 +195,78 @@ const isViet = (c) => /[đĐ]/.test(c) || VIET_MARK.test(c.normalize('NFD'));
 /** 4 ký tự đầu của mỗi từ ≥ 3 ký tự trong cụm (cùng cách validator kiểm tra câu ví dụ). */
 const wordStems = (w) => fold(w).split(/\s+/).filter((x) => x.length >= 3).map((x) => x.slice(0, 4));
 const unmark = (s) => s.replace(/^[*_]+|[*_]+$/g, '').trim();
+// Số thứ tự và dấu đầu dòng: "1." "1)" "1/" "(1)" "a)" "-" "•", và ký hiệu Word dán ra ("·", "", "", "●", "▪" …)
+const LIST_MARK = /^(?:[-*+•–—·∙●○◦▪■□►▸➢➤✓✔§\uF0A7\uF0B7\uF0D8]|\d{1,3}[.)/]|\(\d{1,3}\)|[a-zA-Z][.)])\s+/;
+/** Dòng còn một ô bảng tính mở ngoặc kép (Excel bọc trong "…" ô có xuống dòng, tab hoặc dấu "; "" là một "). */
+function openQuote(s) {
+  let q = false, start = true;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (q) { if (ch === '"') { if (s[i + 1] === '"') i++; else q = false; } } else if (ch === '\t') start = true;
+    else { if (start && ch === '"') q = true; start = false; }
+  }
+  return q;
+}
+/** Các dòng của danh sách; ô có ngoặc kép kéo dài nhiều dòng (Alt+Enter trong Excel) được nối lại, chỉ khi đóng ngoặc trong 20 dòng và có tab. */
+function vocabRecords(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    let rec = lines[i];
+    if (openQuote(rec)) {
+      for (let j = i + 1; j < lines.length && j <= i + 20; j++) {
+        const joined = lines.slice(i, j + 1).join('\n');
+        if (openQuote(joined)) continue;
+        if (joined.includes('\t')) { rec = joined; i = j; }
+        break;
+      }
+    }
+    out.push(rec);
+  }
+  return out;
+}
+/** Các ô cách nhau bằng tab. Ô trong ngoặc kép: bỏ ngoặc ngoài, "" → ", xuống dòng trong ô → "; " (sau dấu câu: dấu cách). */
+function tsvCells(line) {
+  const out = [];
+  let i = 0;
+  while (i <= line.length) {
+    if (line[i] === '"') {
+      let j = i + 1, val = '';
+      for (; j < line.length; j++) {
+        if (line[j] !== '"') val += line[j];
+        else if (line[j + 1] === '"') { val += '"'; j++; } else break;
+      }
+      if (j < line.length && (j + 1 === line.length || line[j + 1] === '\t')) {
+        out.push(val.split(/\s*\n\s*/).filter(Boolean).reduce((a, p) => (a ? a + (/[.,;:!?]$/.test(a) ? ' ' : '; ') + p : p), '').replace(/\t/g, ' '));
+        i = j + 2;
+        continue;
+      }
+    }
+    const k = line.indexOf('\t', i);
+    const end = k < 0 ? line.length : k;
+    out.push(line.slice(i, end));
+    i = end + 1;
+  }
+  return out;
+}
 
 /**
  * Lõi đọc danh sách từ (không phụ thuộc tệp). Mỗi dòng: "word (pos) /ipa/ - nghĩa" (phiên âm và loại từ theo
- * thứ tự nào cũng được), hoặc các ô cách nhau bằng tab (dán từ bảng tính). Bỏ số thứ tự và dấu đầu dòng
- * ("1.", "-", "•", "a)"), dấu Markdown (**, ==, <u>), hàng tiêu đề và cột STT. Trong các ô, phiên âm và loại từ
- * (kể cả "noun", "động từ") nhận theo dạng; ô tiếng Anh chứa từ là câu ví dụ, ô còn lại đầu tiên là nghĩa.
+ * thứ tự nào cũng được), hoặc các ô cách nhau bằng tab (dán từ bảng tính, ô Excel có ngoặc kép). Bỏ số thứ tự và dấu
+ * đầu dòng ("1.", "(1)", "1/", "-", "•", "·", "a)"), dấu Markdown (**, ==, <u>), hàng tiêu đề và cột STT. Trong các ô,
+ * phiên âm và loại từ (kể cả "noun", "động từ") nhận theo dạng; ô tiếng Anh chứa từ là câu ví dụ, ô còn lại đầu tiên là nghĩa.
  * Giống hệt lõi của ô "Nhập nhiều từ" trong ứng dụng (js/domain/vocab.js parseVocabLines); test so hai bên.
  */
 export function parseVocabLines(text) {
   const rows = [];
-  for (const rawLine of String(text || '').split(/\r?\n/)) {
+  for (const rawLine of vocabRecords(text)) {
     let line = rawLine.trim();
     if (!line || line.startsWith('#')) continue;
-    line = line.replace(/^(?:[-*+•–—]|\d{1,3}[.)]|[a-zA-Z][.)])\s+/, '').replace(/\*\*|==|`|<\/?u>/gi, '').trim();
+    line = line.replace(LIST_MARK, '').replace(/\*\*|==|`|<\/?u>/gi, '').trim();
     if (!line) continue;
     let word = line, meaning = '', ipa = '', pos = '', example = '';
     if (line.includes('\t')) {
-      const cells = line.split('\t').map((c) => unmark(c)).filter(Boolean);
+      const cells = tsvCells(line).map((c) => unmark(c)).filter(Boolean);
       if (isHeaderRow(cells)) continue; // hàng tiêu đề
       if (cells.length > 1 && /^\d{1,4}[.)]?$/.test(cells[0])) cells.shift();        // cột STT
       word = cells.shift() || '';

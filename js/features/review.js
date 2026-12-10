@@ -28,6 +28,9 @@
   }
 
   const itemOf = (state, it) => state.vocab.find((c) => c.id === it.id);
+  // Số thẻ đã ôn của lượt: lượt "Luyện thêm" mọi thẻ đều là học lại (stats.first = 0), đếm thẻ khác nhau,
+  // không đếm bản chèn lại của thẻ vừa quên
+  const reviewedCount = (r) => (r.practice ? new Set(r.items.map((it) => it.id)).size : r.stats.first);
 
   function start(ctx, { practice = false, limit = 0 } = {}) {
     const state = ctx.state;
@@ -46,7 +49,7 @@
     if (!items.length) { TA.ui.toast('Không có thẻ nào để ôn', { type: 'info' }); return; }
     run = {
       items, idx: 0, flipped: false, practice, quick: limit > 0,
-      startedAt: Date.now(), cardStart: Date.now(),
+      cardStart: Date.now(), seconds: 0,
       stats: { first: 0, remembered: 0, again: 0, relearned: 0, fresh: 0 },
       done: false, sessionFilter: ctx.query.session || null, played: -1,
     };
@@ -58,7 +61,9 @@
     const item = run.items[run.idx];
     const state = ctx.state;
     const card = itemOf(state, item);
-    const seconds = Math.min(60, (Date.now() - run.cardStart) / 1000);
+    // Thời gian học của thẻ: tối đa 60 s (bỏ khoảng nghỉ), không âm khi đồng hồ máy bị chỉnh lùi
+    const seconds = U.clamp((Date.now() - run.cardStart) / 1000, 0, 60);
+    run.seconds += seconds;
     if (card) {
       const wasNew = TA.srs.isNew({ srs: TA.srs.srsOf(card, item.kind) });
       TA.store.update((s) => TA.srs.answer(s, item.id, g, { relearn: item.relearn, seconds, kind: item.kind, practice: !!item.practice }), { quiet: true });
@@ -76,12 +81,9 @@
     run.idx += 1;
     run.flipped = false;
     run.cardStart = Date.now();
-    if (run.idx >= run.items.length) {
-      run.done = true;
-      run.seconds = Math.round((Date.now() - run.startedAt) / 1000);
-    }
+    if (run.idx >= run.items.length) run.done = true;
     ctx.rerender();
-    if (run && run.done) announce(`Xong lượt ôn: ${run.practice ? run.items.length : run.stats.first} thẻ`);
+    if (run && run.done) announce(`Xong lượt ôn: ${reviewedCount(run)} thẻ`);
   }
 
   // ---------- Thông báo một lần: chuyển sang FSRS ----------
@@ -158,6 +160,7 @@
             <p class="small subtle" style="margin-top:6px">Thẻ tiếp theo sẽ đến hạn theo lịch bên cạnh. Ôn thêm lúc này không làm thay đổi lịch.</p></div>
             <div class="row-wrap">
               <button type="button" class="btn" data-action="practice">${TA.icon('repeat')}Luyện thêm 20 thẻ gần đây</button>
+              ${q.totalDue > 0 && !ses ? html`<span class="small muted">Đã đạt giới hạn ${state.settings.dailyReviewLimit} lượt ôn/ngày (${q.totalDue} thẻ đến hạn chờ ôn từ ngày mai).</span>` : ''}
               ${q.totalNew > 0 && !ses ? html`<span class="small muted">Đã đạt giới hạn ${state.settings.dailyNewLimit} thẻ mới/ngày (${q.totalNew} thẻ đang chờ).</span>` : ''}
             </div>
             ${setupLine(state)}
@@ -190,9 +193,10 @@
         <div class="flash__sub"><span>Nghe rồi nhớ nghĩa</span>${pos ? html`<span>${pos.full}</span>` : ''}</div>`;
     }
     if (kind === 'cloze') {
-      const cz = TA.vocab.cloze(card.example, card.word);
-      if (cz) {
-        return html`<div class="flash__cloze" lang="en">${cz.before}<span class="cloze-blank"><span class="sr-only">chỗ trống</span></span>${cz.after}</div>
+      // Che mọi lần từ xuất hiện trong câu (lần sau không được để lộ đáp án)
+      const parts = TA.vocab.clozeParts(card.example, card.word);
+      if (parts) {
+        return html`<div class="flash__cloze" lang="en">${parts.map((p, i) => (i % 2 ? html`<span class="cloze-blank"><span class="sr-only">chỗ trống</span></span>` : p))}</div>
           <div class="flash__sub"><span>Điền từ còn thiếu</span>${pos ? html`<span>${pos.full}</span>` : ''}</div>
           <div class="flash__hint-line">Nghĩa: ${card.meaning}</div>`;
       }
@@ -215,8 +219,8 @@
     else if (kind === 'rev') main = html`${term}${emoji ? html`<div class="flash__emoji flash__emoji--solo" aria-hidden="true">${emoji}</div>` : ''}`;
     else if (kind === 'listen') main = html`${term}${meaning}`;
     else if (kind === 'cloze' && TA.vocab.cloze(card.example, card.word)) {
-      const cz = TA.vocab.cloze(card.example, card.word);
-      main = html`<div class="flash__cloze" lang="en">${cz.before}<mark>${cz.answer}</mark>${cz.after} ${sentenceSpeak(card.example)}</div>${term}${meaning}`;
+      const parts = TA.vocab.clozeParts(card.example, card.word);
+      main = html`<div class="flash__cloze" lang="en">${parts.map((p, i) => (i % 2 ? html`<mark>${p}</mark>` : p))} ${sentenceSpeak(card.example)}</div>${term}${meaning}`;
     } else if (kind === 'forms') main = html`${V.familyTable(card)}${meaning}`;
     else main = meaning;
     const showExample = card.example && !(kind === 'cloze' && TA.vocab.cloze(card.example, card.word));
@@ -287,25 +291,32 @@
     const state = ctx.state;
     const s = run.stats;
     const pct = s.first ? Math.round((s.remembered / s.first) * 100) : null;
-    const tomorrow = TA.srs.forecast(state, 2)[1]?.count || 0;
     const leftQ = TA.srs.buildQueue(state, { env: TA.speech.env() });
     const left = leftQ.due.length + leftQ.fresh.length;
+    // Còn thẻ trong giới hạn hôm nay (dừng sớm, nhịp nhanh): mời ôn tiếp; lượt theo buổi học thì không
+    const more = !run.practice && !run.sessionFilter && left > 0;
+    // Ngày mai: thẻ quá hạn còn lại cộng thẻ đến hạn ngày mai, trong giới hạn lượt ôn mỗi ngày
+    const fc = TA.srs.forecast(state, 2);
+    const byTomorrow = (fc[0]?.count || 0) + (fc[1]?.count || 0);
+    const limit = state.settings.dailyReviewLimit;
+    const tomorrow = `Ngày mai có khoảng ${Math.min(limit, byTomorrow)} thẻ đến hạn${byTomorrow > limit ? ` (còn ${byTomorrow} thẻ tồn đọng, mỗi ngày ôn tối đa ${limit} lượt)` : ''}.`;
     return html`<div class="review-shell">
       <section class="flash" style="gap:18px">
         <div class="empty__icon" style="width:56px;height:56px">${TA.icon('check')}</div>
         <h1 class="flash__prompt" style="font-family:var(--font-serif);font-size:2rem">${run.quick ? 'Đã giữ nhịp hôm nay' : 'Xong lượt ôn'}</h1>
         <div class="stat-row" style="width:100%;max-width:520px;text-align:left">
-          <div class="stat"><span class="stat__label">Thẻ đã ôn</span><span class="stat__value">${run.practice ? run.items.length : s.first}</span></div>
+          <div class="stat"><span class="stat__label">Thẻ đã ôn</span><span class="stat__value">${reviewedCount(run)}</span></div>
           <div class="stat"><span class="stat__label">Nhớ ngay lần đầu</span><span class="stat__value">${pct == null ? '—' : `${pct}%`}</span></div>
-          <div class="stat"><span class="stat__label">Thời gian</span><span class="stat__value">${Math.max(1, Math.round(run.seconds / 60))}<small>phút</small></span></div>
+          <div class="stat"><span class="stat__label">Thời gian</span><span class="stat__value">${Math.max(1, Math.round(run.seconds / 60))}<small> phút</small></span></div>
           <div class="stat"><span class="stat__label">Thẻ mới đã học</span><span class="stat__value">${s.fresh}</span></div>
         </div>
-        <p class="small subtle" style="max-width:48ch">${run.quick && left > 0
-          ? `Bạn đã hoàn thành nhịp ngắn hôm nay. Còn ${left} thẻ đến hạn — ôn tiếp hay dừng ở đây đều tốt.`
-          : run.practice ? 'Lượt luyện thêm không thay đổi lịch ôn.' : `Ngày mai có khoảng ${tomorrow} thẻ đến hạn.`}${s.again ? ` ${s.again} thẻ bạn quên sẽ quay lại sớm, đó là điều bình thường khi học.` : ''}</p>
+        <p class="small subtle" style="max-width:48ch">${more
+          ? (run.quick ? `Bạn đã hoàn thành nhịp ngắn hôm nay. Còn ${left} thẻ đến hạn — ôn tiếp hay dừng ở đây đều tốt.`
+            : `Còn ${left} thẻ cần ôn hôm nay — ôn tiếp hay để mai đều được.`)
+          : run.practice ? 'Lượt luyện thêm không thay đổi lịch ôn.' : tomorrow}${s.again ? ` ${s.again} thẻ bạn quên sẽ quay lại sớm, đó là điều bình thường khi học.` : ''}</p>
         <div class="row-wrap" style="justify-content:center">
-          ${run.quick && left > 0 ? html`<button type="button" class="btn btn--primary" data-action="continue">Ôn tiếp (${left} thẻ)</button>` : ''}
-          <a class="btn${run.quick && left > 0 ? '' : ' btn--primary'}" href="#/" data-action="finish">Về Hành trình</a>
+          ${more ? html`<button type="button" class="btn btn--primary" data-action="continue">Ôn tiếp (${left} thẻ)</button>` : ''}
+          <a class="btn${more ? '' : ' btn--primary'}" href="#/" data-action="finish">Về Hành trình</a>
           <a class="btn" href="#/vocab" data-action="finish">Sổ từ vựng</a>
         </div>
       </section>
@@ -328,7 +339,7 @@
         const from = run.idx;
         while (run.idx < run.items.length && !ids.has(run.items[run.idx].id)) run.idx += 1;
         if (run.idx >= run.items.length) {
-          if (run.stats.first) { run.done = true; run.seconds = Math.round((Date.now() - run.startedAt) / 1000); }
+          if (run.stats.first) run.done = true;
           else run = null;
         } else if (run.idx !== from) {
           run.flipped = false;
@@ -372,8 +383,11 @@
         const c = run && TA.store.get().vocab.find((x) => x.id === run.items[run.idx]?.id);
         if (c) announce(`${c.word}: ${c.meaning || ''}`);
       };
-      ctx.on('click', '[data-action="flip"]', flip);
-      ctx.on('click', '[data-grade]', (e, b) => grade(ctx, Number(b.dataset.grade)));
+      // Nút lật và nút chấm cùng chỗ: cú bấm thứ 2, 3 của một lần bấm đúp/bấm ba (e.detail > 1) rơi vào thẻ kế tiếp
+      // người học chưa thấy, nên bỏ qua. Bàn phím (e.detail = 0) và bấm đơn vẫn chạy.
+      const repeatClick = (e) => !!e && e.detail > 1;
+      ctx.on('click', '[data-action="flip"]', (e) => { if (!repeatClick(e)) flip(); });
+      ctx.on('click', '[data-grade]', (e, b) => { if (!repeatClick(e)) grade(ctx, Number(b.dataset.grade)); });
       ctx.on('click', '[data-action="speak"]', (e, b) => {
         TA.ui.speakFrom(b);
         // Bấm chuột: trả tiêu điểm về nút lật để Space/Enter vẫn lật thẻ (bàn phím: e.detail = 0, giữ nguyên)
@@ -381,7 +395,7 @@
       });
       ctx.on('click', '[data-action="finish"]', () => { run = null; });
       ctx.on('click', '[data-action="exit"]', () => {
-        if (run && run.stats.first) { run.done = true; run.seconds = Math.round((Date.now() - run.startedAt) / 1000); }
+        if (run && run.stats.first) run.done = true;
         else run = null;
         ctx.rerender();
       });

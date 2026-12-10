@@ -152,7 +152,19 @@
           </div>
         </dialog>`);
       document.body.appendChild(dlg);
-      const finish = (v) => { dlg.close(); dlg.remove(); resolve(v); };
+      // Hộp hỏi không sống lâu hơn trang của nó: Back/Forward sang trang khác thì coi như "Huỷ" (W3-V8).
+      // Vẽ lại cùng trang (đồng bộ, đổi query) thì giữ nguyên.
+      const path0 = TA.router && TA.router.current ? TA.router.current.path : null;
+      let done = false, off = null;
+      const finish = (v) => {
+        if (done) return;
+        done = true;
+        if (off) off();
+        dlg.close();
+        dlg.remove();
+        resolve(v);
+      };
+      if (TA.bus) off = TA.bus.on('route:change', (p) => { if (!p || p.path !== path0) finish(false); });
       dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(false); });
       dlg.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => finish(b.value === 'ok')));
       dlg.showModal();

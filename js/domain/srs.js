@@ -160,6 +160,19 @@
   }
 
   /**
+   * Số lượt ôn thẻ đến hạn đã làm hôm nay (theo nhật ký ôn): không tính thẻ mới (p = 0), lượt học lại trong lượt
+   * và "Luyện thêm". Giới hạn lượt ôn mỗi ngày trừ đi số này, để phần tồn đọng chia ra nhiều ngày.
+   */
+  function reviewsToday(state, today = U.todayISO()) {
+    const from = U.parseISO(today).getTime();
+    const to = U.parseISO(U.addDays(today, 1)).getTime();
+    const log = state.reviewLog || [];
+    let n = 0;
+    for (const r of log) if (r && r.t >= from && r.t < to && !r.r && !r.x && r.p > 0) n += 1;
+    return n;
+  }
+
+  /**
    * Hàng đợi ôn:
    *  - thẻ đến hạn (thẻ chính và thẻ thêm): sắp theo hạn (cũ trước)
    *  - thẻ mới: từ mới giữ theo khối ngày/buổi học (Brunmair & Richter, 2019: trộn lẫn
@@ -187,7 +200,9 @@
       (c) => `${c.date}|${c.sessionId || ''}|${c.createdAt || ''}`);
     const newExtra = U.sortBy(extras.filter(isNew), (c) => `${c.date}|${c.createdAt || ''}`);
     const fresh = [...newMain, ...newExtra].slice(0, newLeft);
-    const due = ignoreLimits ? dueAll : dueAll.slice(0, st.dailyReviewLimit);
+    // "Lượt ôn tối đa mỗi ngày": lượt đã ôn hôm nay trừ vào giới hạn (như thẻ mới trừ introducedToday)
+    const reviewLeft = ignoreLimits ? Infinity : Math.max(0, (st.dailyReviewLimit ?? Infinity) - reviewsToday(state, today));
+    const due = dueAll.slice(0, reviewLeft);
     return { due, fresh, totalDue: dueAll.length, totalNew: newMain.length + newExtra.length };
   }
 
@@ -274,7 +289,7 @@
 
   TA.srs = {
     GRADES, GRADES2, MATURE_DAYS, ENCOUNTER_TARGET, LOG_CAP, RELEARN_GAP, EXTRA_KINDS, EXTRA_LABELS,
-    algorithms, register, algo, newSrs, preview, isNew, isDue, isMature, status, introducedToday,
+    algorithms, register, algo, newSrs, preview, isNew, isDue, isMature, status, introducedToday, reviewsToday,
     gradeButtons, gradeForKey, reinsertAt, kindOf, srsOf, extraKind, extraFor,
     buildQueue, answer, forecast, retention, encounters, recall,
   };

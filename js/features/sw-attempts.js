@@ -49,7 +49,7 @@
       if (!a || typeof a !== 'object') return false;
       if (k && a.kind !== k) return false;
       if (st && (a.statusInfo ? a.statusInfo.id : TA.sw.attemptStatus(a).id) !== st) return false;
-      if (ex && a.examTitle !== ex && a.examId !== ex) return false;
+      if (ex && examKey(a) !== ex) return false;
       if (q) {
         const hay = `${fold(a.examTitle || '')} ${fold(a.id || '')} ${fold(a.examId || '')}`;
         if (!hay.includes(q)) return false;
@@ -58,20 +58,25 @@
     });
   }
 
+  // Mỗi lượt lưu tên đề lúc làm bài: đổi tên đề rồi làm tiếp thì cùng một đề mang nhiều tên.
+  // Gom theo mã đề (examId), lấy tên của lượt mới nhất (danh sách đã xếp mới → cũ) làm nhãn.
+  const examKey = (a) => a.examId || a.examTitle || '';
+
   function examFilterOptions(attempts) {
     const map = new Map();
     for (const a of Array.isArray(attempts) ? attempts : []) {
-      const key = a.examTitle || a.examId;
-      if (!key) continue;
-      map.set(key, (map.get(key) || 0) + 1);
+      const id = examKey(a);
+      if (!id) continue;
+      if (!map.has(id)) map.set(id, { id, title: a.examTitle || a.examId, count: 0 });
+      map.get(id).count += 1;
     }
-    return [...map.entries()].map(([title, count]) => ({ title, count }));
+    return [...map.values()];
   }
 
   function groupAttemptsByExam(attempts) {
     const map = new Map();
     for (const a of Array.isArray(attempts) ? attempts : []) {
-      const key = `${a.kind}|${a.examTitle}`;
+      const key = `${a.kind}|${examKey(a)}`;
       if (!map.has(key)) map.set(key, { key, label: a.examTitle, kind: a.kind, items: [] });
       map.get(key).items.push(a);
     }
@@ -205,7 +210,7 @@
       const cur = state.exam;
       sel.innerHTML = String(html`
         <option value="">Tất cả đề (${state.attempts.length})</option>
-        ${opts.map((o) => html`<option value="${o.title}" ${o.title === cur ? 'selected' : ''}>${o.title} (${o.count})</option>`)}`);
+        ${opts.map((o) => html`<option value="${o.id}" ${o.id === cur ? 'selected' : ''}>${o.title} (${o.count})</option>`)}`);
     }
 
     function updateKpis() {
@@ -273,28 +278,38 @@
       hydrateScores(shown);
     }
 
+    // Nạp điểm theo từng đợt 15 lượt cho tới hết danh sách đang hiện (không dừng ở 15 lượt đầu);
+    // lượt đang nạp dở không gọi lại khi danh sách vẽ lại giữa chừng.
+    const SCORE_BATCH = 15;
+    const scoreInflight = new Set();
     async function hydrateScores(list) {
-      const graded = list.filter((a) => a.statusInfo.id === 'graded' && !scoreCache.has(scoreKey(a))).slice(0, 15);
-      if (!graded.length) return;
-      await Promise.all(graded.map(async (a) => {
-        const key = scoreKey(a);
-        try {
-          let scoreObj = null;
-          if (a.kind === 'writing') {
-            const detail = await TA.sw.api.get(`/writing/sessions/${encodeURIComponent(a.id)}`);
-            scoreObj = detail && detail.summary && detail.summary.score ? detail.summary.score : null;
-          } else {
-            const gr = await TA.sw.api.get(`/sessions/${encodeURIComponent(a.id)}/grades`);
-            scoreObj = gr && gr.summary && gr.summary.score ? gr.summary.score : null;
+      const graded = list.filter((a) => a.statusInfo.id === 'graded'
+        && !scoreCache.has(scoreKey(a)) && !scoreInflight.has(scoreKey(a)));
+      for (let i = 0; i < graded.length && alive; i += SCORE_BATCH) {
+        const batch = graded.slice(i, i + SCORE_BATCH);
+        for (const a of batch) scoreInflight.add(scoreKey(a));
+        await Promise.all(batch.map(async (a) => {
+          const key = scoreKey(a);
+          try {
+            let scoreObj = null;
+            if (a.kind === 'writing') {
+              const detail = await TA.sw.api.get(`/writing/sessions/${encodeURIComponent(a.id)}`);
+              scoreObj = detail && detail.summary && detail.summary.score ? detail.summary.score : null;
+            } else {
+              const gr = await TA.sw.api.get(`/sessions/${encodeURIComponent(a.id)}/grades`);
+              scoreObj = gr && gr.summary && gr.summary.score ? gr.summary.score : null;
+            }
+            if (!alive) return;
+            if (scoreObj) {
+              scoreCache.set(key, scoreObj);
+              const badgeSlot = [...root.querySelectorAll('[data-sw-attempt-score]')].find((el) => el.dataset.swAttemptScore === key);
+              if (badgeSlot) badgeSlot.innerHTML = String(renderScoreBadge(a, scoreObj));
+            }
+          } catch { /* giữ trống nếu không đọc được */ } finally {
+            scoreInflight.delete(key);
           }
-          if (!alive) return;
-          if (scoreObj) {
-            scoreCache.set(key, scoreObj);
-            const badgeSlot = [...root.querySelectorAll('[data-sw-attempt-score]')].find((el) => el.dataset.swAttemptScore === key);
-            if (badgeSlot) badgeSlot.innerHTML = String(renderScoreBadge(a, scoreObj));
-          }
-        } catch { /* giữ trống nếu không đọc được */ }
-      }));
+        }));
+      }
     }
 
     async function loadAttempts({ silent = false } = {}) {
@@ -389,6 +404,13 @@
         await loadAttempts({ silent: true });
       } catch (err) {
         if (!alive) return;
+        if (err && err.status === 404) {
+          // Thẻ cũ: bài đã bị xoá ở tab khác. Làm mới để thẻ biến mất thay vì báo lỗi mãi.
+          scoreCache.delete(`${kind}:${id}`);
+          TA.ui.toast('Bài làm này đã được xoá trước đó. Đã làm mới danh sách.');
+          await loadAttempts({ silent: true });
+          return;
+        }
         btn.disabled = false;
         TA.ui.toast((err && (err.userMessage || err.message)) || 'Không xoá được bài làm.', { type: 'error' });
       }

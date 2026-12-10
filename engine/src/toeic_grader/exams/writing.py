@@ -138,7 +138,7 @@ def _gaps(data: Any) -> list[tuple[str, list[str]]]:
 def load_writing(directory: Path) -> WritingPack:
     report, data = validate_writing(directory)
     if data is None or not report.ok:
-        raise ExamError(f"Đề Writing {directory} không hợp lệ", report)
+        raise ExamError(f"Đề Writing {directory.name} chưa hoàn chỉnh", report)
     data["items"] = sorted(data["items"], key=lambda i: i["q"])
     return WritingPack(directory=directory, data=data)
 

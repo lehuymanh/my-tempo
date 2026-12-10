@@ -112,11 +112,15 @@
    * trang xem lại giữ nguyên phần tử này qua các lần vẽ lại để lượt chấm tự động đang chạy, thanh tiến độ
    * và thông báo lỗi của nó không bị xoá.
    */
-  function mountGradeBlock(container, { kind, sessionId, totalCount = 0, gradedCount = 0, ctx, onDone, showApi = isApiEnabled() }) {
+  function mountGradeBlock(container, { kind, sessionId, totalCount = 0, gradedCount = 0, ctx, onDone, showApi = isApiEnabled(), blocked = '' }) {
     if (!container) return null;
     let alive = true;
     let activeJobId = null;
     let pollTimer = null;
+    // Lý do chưa chấm tự động được (Speaking: còn câu chưa phân tích xong / phân tích lỗi — bộ máy sẽ từ chối):
+    // nút "Chấm tự động" thôi nổi bật, bị khoá và kèm lời giải thích.
+    let blockedReason = String(blocked || '');
+    let jobRunning = false;
 
     const cleanup = () => {
       alive = false;
@@ -130,6 +134,20 @@
     const copyBtn = container.querySelector('[data-sw-grade-copy-mcp]');
     const desktopStatus = container.querySelector('[data-sw-grade-desktop-status]');
     const refreshBtn = container.querySelector('[data-sw-grade-refresh]');
+
+    const applyBlocked = () => {
+      if (!autoBox) return;
+      const startBtn = autoBox.querySelector('[data-sw-cc-start]');
+      const note = autoBox.querySelector('[data-sw-cc-blocked]');
+      if (startBtn) {
+        startBtn.classList.toggle('btn--primary', !blockedReason);
+        if (!jobRunning) startBtn.disabled = Boolean(blockedReason);
+      }
+      if (note) {
+        note.textContent = blockedReason;
+        note.hidden = !blockedReason;
+      }
+    };
 
     // Tải lại bài sau khi chấm (trang xem lại truyền vào, có thể là hàm async): lỗi (bộ máy tắt) thì báo, không im lặng.
     const runDone = () => {
@@ -187,6 +205,7 @@
               <button type="button" class="btn btn--danger btn--sm" data-sw-cc-stop hidden>${TA.icon('x')}Dừng</button>
             </div>
           </div>
+          <p class="xs sw-grade-blocked" role="status" data-sw-cc-blocked hidden></p>
           <div class="sw-grade-progress" data-sw-cc-progress hidden>
             <progress class="sw-progress" max="1" value="0" data-sw-cc-bar></progress>
             <p class="xs" role="status" aria-live="polite" data-sw-cc-step></p>
@@ -198,6 +217,7 @@
       const progWrap = autoBox.querySelector('[data-sw-cc-progress]');
       const bar = autoBox.querySelector('[data-sw-cc-bar]');
       const stepEl = autoBox.querySelector('[data-sw-cc-step]');
+      applyBlocked();
 
       if (stopBtn) {
         stopBtn.addEventListener('click', async () => {
@@ -212,6 +232,8 @@
 
       if (startBtn) {
         startBtn.addEventListener('click', async () => {
+          if (blockedReason || jobRunning) return;
+          jobRunning = true;
           startBtn.disabled = true;
           if (stopBtn) { stopBtn.hidden = false; stopBtn.disabled = false; }
           if (progWrap) progWrap.hidden = false;
@@ -250,8 +272,9 @@
             }
           } finally {
             activeJobId = null;
+            jobRunning = false;
             if (alive) {
-              startBtn.disabled = false;
+              startBtn.disabled = Boolean(blockedReason);
               if (stopBtn) stopBtn.hidden = true;
             }
           }
@@ -357,6 +380,12 @@
       cleanup,
       destroy: cleanup,
       /** Cập nhật dòng tiêu đề khi đã có thêm câu được chấm (qua MCP), không dựng lại khối. */
+      /** Đổi lý do chưa chấm tự động được ('' = chấm được): bật/tắt nút "Chấm tự động" và lời giải thích. */
+      setBlocked(reason) {
+        if (!alive) return;
+        blockedReason = String(reason || '');
+        applyBlocked();
+      },
       update({ gradedCount: n } = {}) {
         if (!alive || n === undefined) return;
         const headEl = container.querySelector('[data-sw-grade-heading]');

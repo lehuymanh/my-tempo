@@ -331,6 +331,55 @@
     failed: 'Phân tích lỗi',
   });
 
+  // Bộ máy lưu lỗi phân tích dạng "<TênLỗiPython>: <thông điệp gốc>" (tiếng Anh). Màn xem lại đổi sang lời
+  // tiếng Việt dễ hiểu, chuỗi gốc chỉ để trong "Chi tiết kỹ thuật" gập lại.
+  const ANALYSIS_ERROR_HINTS = [
+    {
+      re: /LocalEntryNotFound|cached snapshot|HF_HUB_OFFLINE|hugging ?face|hf_hub|snapshot_download|huggingface\.co|hf\.co\//i,
+      text: 'Máy chưa có mô hình nhận dạng giọng nói. Lần phân tích đầu tiên Nhịp cần mạng để tải mô hình: kết nối mạng rồi bấm Phân tích lại.',
+    },
+    {
+      re: /MemoryError|out of memory|CUDA|cuBLAS|cuDNN/i,
+      text: 'Máy không đủ bộ nhớ để phân tích lúc này. Đóng bớt ứng dụng nặng rồi bấm Phân tích lại.',
+    },
+    {
+      re: /ffmpeg|LibsndfileError|Format not recognised|could not (decode|open)|invalid data found|corrupt/i,
+      text: 'Không đọc được tệp ghi âm của câu này. Bấm Phân tích lại; nếu vẫn lỗi, hãy ghi âm lại câu này.',
+    },
+  ];
+  const VI_MARKS = /[ăâđêôơưĂÂĐÊÔƠỪ-̣Ạ-ỹ]/;
+
+  /** Lỗi phân tích một câu → { message (tiếng Việt), detail (chuỗi gốc, '' nếu đã là lời tiếng Việt) }. */
+  function analysisErrorInfo(raw) {
+    const detail = String(raw ?? '').trim();
+    if (!detail) return { message: 'Phân tích thất bại.', detail: '' };
+    const hint = ANALYSIS_ERROR_HINTS.find((h) => h.re.test(detail));
+    if (hint) return { message: hint.text, detail };
+    const technical = /^[A-Za-z_][\w.]*(Error|Exception|Warning)\b|Traceback/.test(detail) || !VI_MARKS.test(detail);
+    return technical
+      ? { message: 'Phân tích gặp lỗi kỹ thuật. Bấm Phân tích lại; nếu vẫn lỗi, mở Chi tiết kỹ thuật để báo lỗi.', detail }
+      : { message: detail, detail: '' };
+  }
+
+  /**
+   * Lý do chưa chấm tự động một bài Speaking được ('' = chấm được). Bộ máy từ chối chấm khi còn câu
+   * chưa phân tích xong (chưa ghi, đang chờ, lỗi): nêu rõ câu nào và cần làm gì.
+   */
+  function speakingGradeBlock(items, analysisMap = {}) {
+    const statusOf = (it) => ((analysisMap && (analysisMap[it.q] || analysisMap[String(it.q)])) || {}).status || it.status || '';
+    const list = (Array.isArray(items) ? items : []).filter((it) => it && statusOf(it) !== 'analyzed');
+    if (!list.length) return '';
+    const qs = (arr) => arr.map((it) => it.q).join(', ');
+    const failed = list.filter((it) => statusOf(it) === 'failed');
+    const missing = list.filter((it) => !it.has_audio && statusOf(it) !== 'failed');
+    const waiting = list.filter((it) => !failed.includes(it) && !missing.includes(it));
+    const parts = [];
+    if (failed.length) parts.push(`câu ${qs(failed)} phân tích lỗi (mở câu đó, bấm Phân tích lại)`);
+    if (waiting.length) parts.push(`câu ${qs(waiting)} đang chờ phân tích`);
+    if (missing.length) parts.push(`câu ${qs(missing)} chưa có bản ghi`);
+    return `Chưa chấm tự động được: ${parts.join('; ')}. Chấm khi mọi câu đã phân tích xong.`;
+  }
+
   const FLAG_LABELS = Object.freeze({
     duration_mismatch: 'Thời lượng lệch quá 0,2 s',
     overrun: 'Nói quá giờ',
@@ -688,6 +737,7 @@
       graded7d: recentList.filter((a) => a.statusInfo.id === 'graded').length,
       recent7dCount: recentList.length,
       recentItems,
+      recentDays: [...new Set(recentList.map((a) => extractDay(a)).filter(Boolean))], // tổng kết tuần đếm mọi ngày, không chỉ 5 lượt
     };
   }
 
@@ -765,6 +815,8 @@
     CRITERION_LABELS,
     CONFIDENCE_LABELS,
     ANALYSIS_LABELS,
+    analysisErrorInfo,
+    speakingGradeBlock,
     FLAG_LABELS,
     INFO_FLAGS,
     PHONE_TIPS,

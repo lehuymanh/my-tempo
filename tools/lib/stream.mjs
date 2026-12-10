@@ -84,7 +84,7 @@ export function parseRange(header, size) {
 /**
  * Gửi `file` theo luồng (mọi tệp luôn có Accept-Ranges, Content-Length, Cache-Control: no-store, nosniff).
  * headers: Content-Type, Content-Disposition… của nơi gọi. Trả về false khi không mở được hoặc không phải tệp (nơi gọi trả 404).
- * Client đóng giữa chừng (tua video, đóng tab): luồng đọc bị huỷ, không ném lỗi.
+ * Client đóng giữa chừng (tua video, đóng tab): luồng đọc bị huỷ, không ném lỗi; FileHandle luôn được đóng.
  */
 export async function sendFile(req, res, file, headers = {}) {
   let fh;
@@ -112,8 +112,11 @@ export async function sendFile(req, res, file, headers = {}) {
     return true;
   }
   try {
-    await pipeline(fh.createReadStream({ start, end }), res); // tự đóng tệp khi xong hoặc khi bị huỷ
-  } catch { /* client ngắt (ERR_STREAM_PREMATURE_CLOSE) hoặc lỗi đọc giữa chừng: pipeline đã huỷ cả hai luồng */ }
+    await pipeline(fh.createReadStream({ start, end }), res);
+  } catch { /* client ngắt (ERR_STREAM_PREMATURE_CLOSE) hoặc lỗi đọc giữa chừng: pipeline đã huỷ cả hai luồng */ } finally {
+    // Client ngắt trước khi luồng đọc mở thì FileHandle không tự đóng; để GC đóng hộ Node ném ERR_INVALID_STATE, máy chủ chết
+    await fh.close().catch(() => {});
+  }
   return true;
 }
 

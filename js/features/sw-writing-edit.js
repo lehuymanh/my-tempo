@@ -49,6 +49,58 @@
     ].join('\n');
   }
 
+  // So sánh không phụ thuộc thứ tự khoá: JSON từ bộ máy và đối tượng sửa tại chỗ có thể khác thứ tự.
+  function stableJson(v) {
+    if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
+    if (v && typeof v === 'object') {
+      return `{${Object.keys(v).sort().filter((k) => v[k] !== undefined)
+        .map((k) => `${JSON.stringify(k)}:${stableJson(v[k])}`).join(',')}}`;
+    }
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  const cloneJson = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+
+  /**
+   * Gộp ba chiều bản đang sửa (local) với bản hiện có trên bộ máy (server), lấy bản lúc mở trang (base)
+   * làm gốc: so từng khoá cấp đầu (tên đề…) và từng câu theo q. Chỉ một bên đổi → lấy bên đó; cả hai đổi
+   * khác nhau → giữ bản đang sửa nhưng báo xung đột để hỏi trước khi ghi đè (tab khác, Claude điền đề).
+   * Trả về { data, conflicts: ['Tên đề', 'Câu 8'], adopted: [...] }.
+   */
+  function mergeDraft(base, local, server) {
+    const b = base || {};
+    const l = local || {};
+    const sv = server || {};
+    const out = {};
+    const conflicts = [];
+    const adopted = [];
+    const pick = (label, bv, lv, svv) => {
+      const bj = stableJson(bv);
+      const lj = stableJson(lv);
+      const sj = stableJson(svv);
+      if (lj === sj || sj === bj) return lv;
+      if (lj === bj) { adopted.push(label); return cloneJson(svv); }
+      conflicts.push(label);
+      return lv;
+    };
+    const keys = new Set([...Object.keys(b), ...Object.keys(l), ...Object.keys(sv)]);
+    keys.delete('items');
+    for (const k of keys) {
+      const v = pick(k === 'title' ? 'Tên đề' : k, b[k], l[k], sv[k]);
+      if (v !== undefined) out[k] = v;
+    }
+    const byQ = (arr) => new Map((Array.isArray(arr) ? arr : []).filter((it) => it && it.q != null).map((it) => [it.q, it]));
+    const bq = byQ(b.items);
+    const lq = byQ(l.items);
+    const sq = byQ(sv.items);
+    const qs = [...new Set([...bq.keys(), ...lq.keys(), ...sq.keys()])].sort((x, y) => x - y);
+    out.items = [];
+    for (const q of qs) {
+      const v = pick(`Câu ${q}`, bq.get(q), lq.get(q), sq.get(q));
+      if (v !== undefined && v !== null) out.items.push(v);
+    }
+    return { data: out, conflicts, adopted };
+  }
+
   function sourceImageUrl(examId, name, bust) {
     const query = { id: examId, name };
     if (bust != null && bust !== '') query.t = String(bust);
@@ -169,6 +221,7 @@
       let saving = false;
       let bust = Date.now();
       let serverErrors = [];
+      let base = null; // bản đề trên bộ máy lúc mở trang / lần lưu gần nhất, để gộp với sửa ở tab khác
 
       const onBeforeUnload = (e) => {
         if (dirty) e.preventDefault();
@@ -341,12 +394,43 @@
         }
         if (saveBtn) saveBtn.disabled = true;
         try {
+          // Lưu là ghi cả đề: đọc lại bản trên bộ máy trước để không đè tên/câu vừa đổi ở tab khác.
+          let adopted = [];
+          let fresh = null;
+          try {
+            const latest = await TA.sw.api.get('/writing/draft', { query: { id: examId } });
+            fresh = latest && latest.data && typeof latest.data === 'object' ? latest.data : null;
+          } catch { fresh = null; /* không đọc được thì lưu như cũ; lỗi thật sẽ hiện ở lệnh PUT */ }
+          if (!alive) return;
+          if (fresh && base) {
+            const merged = mergeDraft(base, data, fresh);
+            if (merged.conflicts.length) {
+              const ok = await TA.ui.confirm({
+                title: 'Đề vừa được sửa ở nơi khác',
+                message: `${merged.conflicts.join(', ')} đã được đổi ở tab khác (hoặc Claude vừa điền) sau khi bạn mở trang này, và bạn cũng sửa đúng chỗ đó. Ghi đè bằng bản của bạn?`,
+                confirmLabel: 'Ghi đè bằng bản của tôi',
+                cancelLabel: 'Huỷ',
+                danger: true,
+              });
+              if (!alive) return;
+              if (!ok) {
+                TA.ui.toast('Chưa lưu. Chép phần bạn vừa sửa ra ngoài rồi tải lại trang (F5) để xem bản mới nhất.');
+                return;
+              }
+            }
+            adopted = merged.adopted;
+            data = merged.data;
+            if (adopted.includes('Tên đề') && titleInput) titleInput.value = data.title || '';
+          }
           const res = await TA.sw.api.put('/writing/draft', data, { query: { id: examId } });
           if (!alive) return;
+          base = cloneJson(data);
           dirty = false;
           renderStatus((res && res.errors) || []);
-          renderTabs();
-          TA.ui.toast(res && res.ok ? 'Đã lưu. Đề đã sẵn sàng trong thư viện.' : 'Đã lưu bản nháp đề Writing.');
+          if (adopted.some((x) => /^Câu /.test(x))) renderPanel(currentQ);
+          else renderTabs();
+          const kept = adopted.length ? ` Đã giữ thay đổi mới từ nơi khác: ${adopted.join(', ')}.` : '';
+          TA.ui.toast((res && res.ok ? 'Đã lưu. Đề đã sẵn sàng trong thư viện.' : 'Đã lưu bản nháp đề Writing.') + kept);
         } catch (err) {
           if (!alive) return;
           TA.ui.toast((err && (err.userMessage || err.message)) || 'Không lưu được đề Writing.', { type: 'error' });
@@ -562,6 +646,7 @@
       TA.sw.api.get('/writing/draft', { query: { id: examId } }).then((draft) => {
         if (!alive) return;
         data = draft && draft.data ? draft.data : { title: '', items: [] };
+        base = cloneJson(data);
         data.items = (Array.isArray(data.items) ? data.items : []).slice().sort((a, b) => a.q - b.q);
         const sources = (draft && draft.sources) || { files: [], blocks: [] };
         sourceImages = (sources.blocks || []).filter((b) => b && b.image).map((b) => b.image);
@@ -588,6 +673,7 @@
   });
 
   TA.swWritingEdit = {
+    mergeDraft,
     missingFields,
     fillWritingPrompt,
     sourceImageUrl,

@@ -23,9 +23,35 @@
     return _sections.slice();
   }
 
+  // Trang xem lại bị router vẽ lại cả trang mỗi khi store đổi (thêm thẻ từ từ pill "+ Thẻ", ghi chú nhanh):
+  // nhớ các câu đang mở và vị trí cuộn theo phiên để lần vẽ lại (nạp bất đồng bộ) không đóng hết và nhảy lên đầu.
+  const reviewRows = new Map();
+  const REVIEW_ROWS_MAX = 20;
+  const REVIEW_SCROLL_MS = 5000;
+
+  function saveReviewRows(key, root) {
+    if (!key || !root || !root.querySelectorAll) return;
+    const rows = [...root.querySelectorAll('[data-sw-qrow]')];
+    if (!rows.length) return;   // chưa nạp xong: giữ bản nhớ cũ
+    const open = rows.filter((el) => el.open).map((el) => Number(el.dataset.swQrow));
+    reviewRows.delete(key);
+    reviewRows.set(key, { open, scrollY: typeof window !== 'undefined' ? window.scrollY || 0 : 0, at: Date.now() });
+    while (reviewRows.size > REVIEW_ROWS_MAX) reviewRows.delete(reviewRows.keys().next().value);
+  }
+
+  /** Lấy (và xoá) bản nhớ: { open: Set<number>, scrollY } — scrollY chỉ còn khi vừa vẽ lại (≤ 5 s). */
+  function takeReviewRows(key) {
+    const rec = reviewRows.get(key);
+    reviewRows.delete(key);
+    if (!rec) return null;
+    return { open: new Set(rec.open), scrollY: Date.now() - rec.at <= REVIEW_SCROLL_MS ? rec.scrollY : null };
+  }
+
   TA.sw = Object.assign(TA.sw || {}, {
     registerSection,
     sections,
+    saveReviewRows,
+    takeReviewRows,
   });
 
   function renderTaskList(kind) {
@@ -309,7 +335,7 @@
           const q = { ...(ctx.query || {}), tab: sec.id };
           const qs = new URLSearchParams(q).toString();
           try {
-            history.replaceState(null, '', `#/sw${qs ? `?${qs}` : ''}`);
+            history.replaceState(history.state, '', `#/sw${qs ? `?${qs}` : ''}`); // giữ nhipIdx của router.js
           } catch { /* ignore */ }
         }
       };

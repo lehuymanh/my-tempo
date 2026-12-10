@@ -9,7 +9,23 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { backupTo, exportState, isEmpty, localISO } from './db.mjs';
-import { writeJsonAtomic } from './stream.mjs';
+import { writeJsonAtomic, HttpError } from './stream.mjs';
+
+/** Nguyên nhân lỗi ghi tệp sao lưu bằng lời người học hiểu (không lộ mã lỗi tiếng Anh, đường dẫn tệp tạm). */
+export function backupErrorReason(err) {
+  const code = String((err && err.code) || '');
+  const msg = String((err && err.message) || err || '');
+  const errcode = Number(err && err.errcode) & 0xff; // node:sqlite: mã SQLite gốc
+  if (code === 'ENOSPC' || errcode === 13 || /disk is full|database or disk is full/i.test(msg)) return 'ổ đĩa đã đầy';
+  if (['EPERM', 'EACCES', 'EBUSY', 'EISDIR', 'ENOTEMPTY'].includes(code) || errcode === 5 || errcode === 8) {
+    return 'tệp sao lưu cũ đang bị chương trình khác giữ (ứng dụng đồng bộ, phần mềm diệt virus) hoặc chỉ đọc';
+  }
+  if (code === 'ENOENT') return 'không tìm thấy thư mục sao lưu (có thể đã bị xoá, đổi tên hoặc ổ đĩa đã rút ra)';
+  if (code === 'ENAMETOOLONG' || errcode === 14 || /unable to open/i.test(msg)) {
+    return 'không mở được tệp để ghi (thư mục bị khoá, hoặc đường dẫn quá dài: Windows giới hạn khoảng 260 ký tự)';
+  }
+  return `lỗi ghi tệp${code ? ` (${code})` : ''}`;
+}
 
 export const CONFIG_NAME = '.backup-sync.json';
 export const DEFAULT_KEEP = 14;
@@ -51,11 +67,20 @@ export function normalizeConfig(raw) {
   };
 }
 
-/** Đọc <dataDir>/.backup-sync.json; chưa có hoặc JSON hỏng trả mặc định sạch. */
+/**
+ * Đọc <dataDir>/.backup-sync.json; chưa có hoặc JSON hỏng trả mặc định sạch. Tạm không đọc được (tệp bị giữ) thì ném
+ * HttpError 503: coi là "chưa cấu hình" thì lần lưu sau ghi đè mặc định lên cấu hình thật.
+ */
 export function readSyncConfig(dataDir) {
+  let text;
   try {
-    const raw = JSON.parse(fs.readFileSync(path.join(dataDir, CONFIG_NAME), 'utf8'));
-    return normalizeConfig(raw);
+    text = fs.readFileSync(path.join(dataDir, CONFIG_NAME), 'utf8');
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return normalizeConfig(null);
+    throw new HttpError(503, 'Không đọc được cấu hình sao lưu đồng bộ (tệp du-lieu/.backup-sync.json đang bị chương trình khác giữ). Thử lại sau ít giây.');
+  }
+  try {
+    return normalizeConfig(JSON.parse(text));
   } catch {
     return normalizeConfig(null);
   }
@@ -91,7 +116,8 @@ export function validateSyncDir(rawDir, { root, dataDir, platform = process.plat
   if (/[\x00-\x1f\x7f]/.test(raw)) {
     return { ok: false, error: 'Đường dẫn chứa ký tự điều khiển không hợp lệ.' };
   }
-  const trimmed = raw.trim();
+  // Explorer "Copy as path" (Ctrl+Shift+chuột phải) bọc đường dẫn trong ngoặc kép: bỏ một cặp ngoặc bao ngoài
+  const trimmed = raw.trim().replace(/^(["'])(.*)\1$/s, '$2').trim();
   if (trimmed.length > 400) {
     return { ok: false, error: 'Đường dẫn quá dài (tối đa 400 ký tự).' };
   }
@@ -340,7 +366,8 @@ export function runCloudBackup({ h, dataDir, root, config = null, day = localISO
     });
     return { ok: true, skipped: false, dir, files: written, removed };
   } catch (err) {
-    const msg = err && err.message ? err.message : String(err);
+    const raw = err && err.message ? err.message : String(err);
+    const msg = `Không ghi được bản sao lưu vào thư mục đồng bộ: ${backupErrorReason(err)}. Hãy xử lý rồi bấm “Sao lưu ngay” lại.`;
     try {
       writeSyncConfig(dataDir, {
         ...cfg,
@@ -350,7 +377,7 @@ export function runCloudBackup({ h, dataDir, root, config = null, day = localISO
         lastError: msg,
       });
     } catch { /* bỏ qua */ }
-    try { log(`[nhip] không sao lưu đồng bộ được: ${msg}`); } catch { /* bỏ qua */ }
+    try { log(`[nhip] không sao lưu đồng bộ được: ${raw}`); } catch { /* bỏ qua */ }
     return { ok: false, error: msg };
   } finally {
     for (const t of temps) {

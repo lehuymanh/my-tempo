@@ -115,8 +115,12 @@ function prepare(db) {
 
 const TABLE = { sessions: 'sessions', vocab: 'cards', exercises: 'exercises', dictations: 'dictations', notes: 'notes' };
 const str = (v) => (v == null ? null : String(v));
+// Lỗi do dữ liệu gửi lên (máy chủ trả 400 kèm lời này), khác lỗi của máy chủ (500)
+const bad = (msg) => Object.assign(new Error(msg), { status: 400 });
+const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
+const list = (v) => { if (v == null) return []; if (!Array.isArray(v)) throw bad('values phải là mảng'); return v; };
 function need(rec, coll) {
-  if (!rec || typeof rec !== 'object' || rec.id == null || rec.id === '') throw new Error(`bản ghi ${coll} thiếu id`);
+  if (!rec || typeof rec !== 'object' || rec.id == null || rec.id === '') throw bad(`bản ghi ${coll} thiếu id`);
 }
 function putSession(st, s, pos) { need(s, 'sessions'); st.session.run(String(s.id), str(s.date) || '', str(s.status) || 'planned', str(s.contentId), pos, J(s)); }
 function putCard(st, c, pos) {
@@ -173,32 +177,33 @@ export function importState(h, state, { client = 'import' } = {}) {
  * Mỗi thao tác ghi một dòng vào bảng `changes` (coll, id, op) để tab khác biết có thay đổi.
  */
 export function applyOps(h, ops, client = null) {
-  if (!Array.isArray(ops)) throw new Error('ops phải là mảng');
+  if (!Array.isArray(ops)) throw bad('ops phải là mảng');
   const { db, st } = h;
   return tx(db, () => {
     const now = Date.now();
     for (const o of ops) {
-      if (!o || typeof o !== 'object') throw new Error('thao tác không hợp lệ');
-      if (o.op === 'put' && PUT[o.coll]) {
+      if (!o || typeof o !== 'object') throw bad('thao tác không hợp lệ');
+      // coll chỉ là khoá riêng của TABLE ("__proto__", "toString"… không thành tên bảng trong câu SQL)
+      if (o.op === 'put' && own(PUT, o.coll)) {
         const table = TABLE[o.coll];
         const exists = db.prepare(`SELECT pos FROM ${table} WHERE id = ?`).get(String(o.value && o.value.id));
         PUT[o.coll](st, o.value, exists ? exists.pos : st.nextPos[table].get().p);
       } else if (o.op === 'put' && o.coll === 'meta') {
-        if (!META_KEYS.includes(o.id)) throw new Error(`khoá meta lạ: ${o.id}`);
+        if (!META_KEYS.includes(o.id)) throw bad(`khoá meta lạ: ${o.id}`);
         st.meta.run(o.id, J(o.value ?? null));
       } else if (o.op === 'put' && o.coll === 'daily') {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(o.id))) throw new Error(`ngày lạ: ${o.id}`);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(o.id))) throw bad(`ngày lạ: ${o.id}`);
         st.daily.run(String(o.id), J(o.value ?? {}));
-      } else if (o.op === 'del' && TABLE[o.coll]) {
+      } else if (o.op === 'del' && own(TABLE, o.coll)) {
         st.del[TABLE[o.coll]].run(String(o.id));
       } else if (o.op === 'del' && o.coll === 'daily') {
         db.prepare('DELETE FROM daily WHERE date = ?').run(String(o.id));
       } else if (o.op === 'append' && o.coll === 'reviewLog') {
-        for (const r of o.values || []) putLog(st, r);
+        for (const r of list(o.values)) putLog(st, r);
       } else if (o.op === 'setLog' && o.coll === 'reviewLog') {
         db.exec('DELETE FROM review_log WHERE card_id NOT IN (SELECT id FROM cards)');
-        for (const r of o.values || []) putLog(st, r);
-      } else throw new Error(`thao tác không hỗ trợ: ${o.op} ${o.coll}`);
+        for (const r of list(o.values)) putLog(st, r);
+      } else throw bad(`thao tác không hỗ trợ: ${String(o.op).slice(0, 40)} ${String(o.coll).slice(0, 40)}`);
       st.change.run(now, client, String(o.coll), String(o.id ?? ''), String(o.op));
     }
     return st.rev.get().rev;
@@ -228,7 +233,8 @@ export function assembleState(h, { logWindow = LOG_WINDOW } = {}) {
  */
 export function backupTo(h, dest) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-  const tmp = path.join(path.dirname(dest), `.${path.basename(dest)}.${process.pid}-${crypto.randomBytes(4).toString('hex')}.tmp`);
+  // Tên tạm ngắn: SQLite (khác fs của Node) không mở được đường dẫn quá ~260 ký tự trên Windows (du-lieu/ nằm sâu)
+  const tmp = path.join(path.dirname(dest), `.${crypto.randomBytes(6).toString('hex')}.tmp`);
   try {
     h.db.exec(`VACUUM INTO '${String(tmp).replace(/'/g, "''")}'`);
     fs.renameSync(tmp, dest);

@@ -2,7 +2,16 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
-## [Chưa phát hành]
+## [2.2.0] — 2026-12-10
+
+### Thử nghiệm bằng 17 chân dung người học (Từ vựng, Nói & Viết)
+- **Không mất thay đổi khi lưu lỗi:** máy chủ báo lỗi, mất mạng hay mất cookie thì thay đổi được cất trong trình duyệt và tự gửi lại (cả khi tải lại trang); lời báo nói đúng nguyên nhân (tệp dữ liệu chỉ đọc, bị khoá, ổ đầy).
+- **Hai tab cùng mở** đồng bộ đúng; chỉ một hộp hỏi rời trang, nút Back không còn làm rối lịch sử; qua nửa đêm trang tự sang ngày mới.
+- **Gõ tiếng Việt bằng bộ gõ (Telex, VNI):** Enter lúc đang gõ dấu không lưu chữ gõ dở, không chạy lệnh `Ctrl K`; ô tìm từ không nhảy chữ.
+- **Từ vựng:** thẻ Điền từ che mọi lần xuất hiện của từ; không lưu từ trùng; Esc hỏi trước khi bỏ chữ đang gõ; nhập nhiều từ nhanh trên sổ hàng chục nghìn từ, bỏ số thứ tự kiểu Word và ngoặc kép của Excel; giới hạn thẻ/ngày tính cả thẻ đã ôn; số thẻ, thời gian học, tồn đọng nói đúng.
+- **Speaking:** tai nghe ngắt hay âm thanh của máy bị treo lúc trả lời được phát hiện và cho làm lại câu (trước đây lưu bản ghi im lặng); lỗi nộp tạm thời có nút thử lại, tắt micro; lỗi thiếu mô hình phân tích báo bằng tiếng Việt.
+- **Writing:** hộp xác nhận đóng khi hết giờ; nháp giữ riêng từng câu; không còn màn cụt khi bài bị xoá hay nộp lỗi (bài vẫn được lưu); trình sửa đề không ghi đè tên đề vừa đổi ở tab khác; khôi phục đề đã xoá còn sau khi tải lại.
+- **Máy chủ và sao lưu:** không sập khi trình duyệt huỷ tải tệp; bản sao lưu trước khi nhập không bị ghi đè; sao lưu hằng ngày lỗi được báo; Cài đặt nói rõ bản sao lưu JSON không gồm bài Nói & Viết, bản ghi âm, tệp đính kèm; đường dẫn dán kèm ngoặc kép được nhận.
 
 ### Rà soát ổn định & dọn mã (2026-12-10)
 - **Không mất dữ liệu khi sao lưu, nhập:** bản sao lưu ghi qua tệp tạm (ổ đầy thì bản cũ còn nguyên); "Nhập sao lưu" không chạy khi chưa sao lưu được dữ liệu hiện có.
@@ -12,6 +21,24 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Bộ máy Nói & Viết:** không bị tắt giữa lúc tải video YouTube hay tách đề; xoá bài lỗi (tệp đang mở) thì báo và giữ nguyên bài thay vì mất bài còn sót tệp; huỷ nhập đề luôn huỷ thật; tệp mốc thời gian ghi nguyên tử.
 - **Máy chủ:** sao lưu đồng bộ lỗi chờ 1 giờ mới thử lại; tệp tên `_meta.json` gửi vào hộp thư không bị ghi đè; lỗi chính tả (PowerShell) không làm sập máy chủ; MCP `nhip` không treo với yêu cầu thiếu tham số.
 - **Mã:** gỡ mã chết đã xác minh (Python, JS, công cụ, CSS); `npm run check` chạy thêm `ruff check` + `ruff format --check` cho `engine/`.
+
+### Từ điển Hình ảnh 4800 TOEIC (v6, Stage 01)
+- **Trang mới `#/visual-dict`**: đọc sách tranh từ vựng cỡ lớn (phóng to bằng phím `Z`), chuyển **Bản Việt hoá / Bản gốc**, **Tấm lọc đỏ** che nghĩa để tự kiểm tra (phím `H`), bấm vào từ để nghe, xem tranh cắt, câu ví dụ TOEIC kèm dịch, thêm một chạm vào thẻ ôn. Tranh cắt hiện ở chi tiết từ, khi tra từ điển và **chỉ ở mặt sau thẻ ôn**.
+- Sách lấy từ bản PDF của chính người học, xử lý trên máy, nằm trong `tai-lieu/` (không vào git, không vào gói cài).
+- **Tìm ảnh khớp nghĩa** cho từ tự thêm: bỏ qua từ trừu tượng, từ chức năng; đối chiếu khái niệm Anh–Việt trên Wikidata; xoá EXIF/GPS trước khi lưu.
+- **Câu ví dụ từ điển tốt hơn**: câu hoàn chỉnh, giàu ngữ cảnh lên đầu; mảnh câu cụt, văn cổ xuống cuối.
+
+### Từ điển học tập TOEIC (v6, bước 1)
+- **Định nghĩa có cấu trúc** cho 100 từ TSL đầu tiên (205 ví dụ song ngữ biên soạn mới): từ loại, lĩnh vực, nghĩa Việt, giải thích một câu, ví dụ ngay dưới nghĩa, nút **Ẩn ví dụ**, **Dùng nghĩa & VD** điền một chạm, **Cụm từ & cấu trúc TOEIC**, **Lưu ý sử dụng**; tra được cả dạng biến đổi (`reimbursed → reimburse`); chạy offline, kể cả `file://`.
+- **"Từ chính bài học của bạn"**: trích câu nguyên văn có từ đó trong buổi học, bài tập, bài chép chính tả của bạn.
+- Dải **Tra thêm** mở Cambridge Anh–Việt, Oxford Learner's, YouGlish ở tab mới (ẩn khi Thi thật và khi in).
+- Lõi từ điển offline có đủ TSL, BSL, NGSL, NAWL (11.990 từ gốc); sửa trình đọc Wiktionary khôi phục nghĩa tiếng Việt cho khoảng 40% từ TOEIC trước đây bị trống.
+
+### Giao diện máy tính mượt, ổn định hơn (audit UX)
+- Chuyển động ngắn hơn (≤ 300 ms), không còn `transition: all` hay đóng panel kiểu `ease-in`; không giật ngang khi mở panel, không nhảy bố cục khi nạp dữ liệu.
+- Phòng luyện Nói & Viết và Thi thật **tĩnh hoàn toàn**: tắt tra nhanh Merriam-Webster, bôi đen tạo thẻ và bảng lệnh `Ctrl K` trong lúc thi.
+- Hiệu ứng rê chuột chỉ trên máy có chuột; vùng bấm ≥ 24 px; chữ dài không còn tràn khung; đồng hồ cảnh báo chế độ tối đủ tương phản; `Ctrl K` bấm lần hai để đóng.
+- Sửa lỗi: tab CSV không ẩn ô dán danh sách, kéo thả CSV không phản hồi, âm thanh nhúng làm tràn trang, tìm Ghi chú không bảo vệ bài đang viết dở.
 
 ### Sửa lỗi Nói & Viết (audit 2026-12-08)
 - **Bấm đúp "Bắt đầu" không còn tạo hai lượt làm** ở phòng luyện Writing và Speaking.

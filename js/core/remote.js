@@ -9,7 +9,10 @@
  * dưới 1 ms và không tăng theo số buổi (docs/ADR-003-nhip-v2.md, quyết định 3).
  * Lưới an toàn: khi rảnh, định kỳ so dấu vân tay từng bản ghi với lần gửi trước; bản ghi đổi mà không qua update
  * (lỡ sửa ngoài update) vẫn được gửi.
- * Tab khác hoặc máy chủ đổi dữ liệu → SSE "change" → nạp lại /api/state. data/content.js đổi → SSE "content".
+ * Tab khác hoặc máy chủ đổi dữ liệu → SSE "change" → nạp lại /api/state (còn thao tác chờ gửi thì nạp ngay sau khi gửi
+ * xong). data/content.js đổi → SSE "content".
+ * Gửi lỗi (máy chủ báo lỗi, quá cỡ, mất kết nối, mất cookie): thao tác được giữ trong trang và trong hộp thư đi
+ * (localStorage 'nhip-toeic:outbox'), tự gửi lại sau 2 s, 4 s… tối đa 30 s, khi có mạng lại, và khi mở trang lần sau.
  */
 (function (TA) {
   'use strict';
@@ -185,17 +188,37 @@
 
   const tracker = makeTracker();
   const H = { 'Content-Type': 'application/json', 'X-Nhip': '1' };
+  // Hộp thư đi: thao tác chưa được máy chủ nhận (lỗi, mất kết nối, rời trang lúc đang gửi) cất ở đây để lần mở trang sau
+  // gửi lại. Gửi lại không nhân đôi: put/del ghi đè theo id, lượt ôn có khoá UNIQUE (t, thẻ, điểm) ở tools/lib/db.mjs.
+  const OUTBOX = 'nhip-toeic:outbox';
   let rev = 0, lastChars = 0, chain = Promise.resolve(), unacked = [], offline = false;
+  let started = false;   // sau ready(): SSE mới được nạp lại trạng thái
+  let stale = false;     // có thay đổi của nơi khác chưa nạp (bỏ qua lúc còn thao tác chờ gửi)
+  let resync = false;    // trạng thái trong trang thiếu thao tác gửi muộn từ hộp thư đi: nạp lại sau khi gửi xong
+  let stashed = false, retryTimer = null, retryN = 0, sends = 0;
   const seen = new Map(); // coll\u0001id → dấu vân tay lần gửi/nạp gần nhất (lưới an toàn)
 
-  function httpError(r, what) {
-    const e = new Error(`${what}: HTTP ${r.status}`);
+  /** Lỗi HTTP kèm lời cho người học theo đúng nguyên nhân; detail: thông báo lỗi máy chủ trả về (nếu có). */
+  function httpError(r, what, detail = '', write = false) {
+    const e = new Error(`${what}: HTTP ${r.status}${detail ? ` (${detail})` : ''}`);
+    e.status = r.status;
+    const why = detail ? ` (máy chủ báo: ${detail})` : '';
     e.userMessage = r.status === 401
-      ? 'Máy chủ Nhịp vừa khởi động lại: hãy tải lại trang (F5). Thay đổi chưa lưu vẫn được giữ trong trang này.'
-      : 'Không lưu được vào máy chủ Nhịp. Nhịp có thể vừa tắt: bấm biểu tượng Nhịp TOEIC để mở lại, rồi thao tác lại; hoặc xuất sao lưu.';
+      ? 'Trang này mất mã kết nối với máy chủ Nhịp (cookie bị xoá, hoặc một Nhịp khác vừa mở trên máy). Thay đổi chưa lưu đã được cất trong trình duyệt và tự gửi lại sau khi bạn tải lại trang (F5).'
+      : r.status === 413 ? 'Thay đổi quá lớn nên máy chủ Nhịp không nhận. Hãy xuất sao lưu ngay.'
+        : r.status >= 500 && write ? `Nhịp vẫn đang chạy nhưng không ghi được dữ liệu${why}. Thường do tệp du-lieu/nhip.db đang ở chế độ chỉ đọc, bị chương trình khác khoá, hoặc ổ đĩa đầy. Thay đổi đang chờ được giữ lại và tự gửi lại; lỗi kéo dài thì hãy xuất sao lưu.`
+          : r.status >= 500 ? `Máy chủ Nhịp gặp lỗi${why}. Thử lại sau ít phút; lỗi kéo dài thì hãy xuất sao lưu.`
+            : `Máy chủ Nhịp không nhận yêu cầu (HTTP ${r.status})${why}. Hãy xuất sao lưu ngay.`;
     return e;
   }
-  async function post(url, body) {
+  async function errorDetail(r) {
+    try { const j = await r.json(); return j && typeof j.error === 'string' ? j.error.slice(0, 160) : ''; } catch { return ''; }
+  }
+  /** Cookie nhip_token mất (xoá cookie, một Nhịp khác trên máy ghi đè): xin lại từ chính trang của máy chủ, như khi bấm F5. */
+  async function reauth() {
+    try { return (await fetch('/', { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' })).ok; } catch { return false; }
+  }
+  async function post(url, body, retried = false) {
     const text = JSON.stringify(body);
     let r;
     try {
@@ -203,40 +226,54 @@
     } catch (err) {
       offline = true;
       const e = new Error(`mất kết nối: ${err.message}`);
-      e.userMessage = 'Mất kết nối với máy chủ Nhịp (Nhịp đã tắt?). Bấm biểu tượng Nhịp TOEIC để mở lại; thay đổi đang chờ được giữ trong trang này và tự gửi khi kết nối lại.';
+      e.userMessage = 'Mất kết nối với máy chủ Nhịp (Nhịp đã tắt?). Bấm biểu tượng Nhịp TOEIC để mở lại; thay đổi đang chờ đã được cất trong trình duyệt và tự gửi khi kết nối lại.';
       throw e;
     }
-    if (!r.ok) throw httpError(r, url);
+    if (r.status === 401 && !retried && await reauth()) return post(url, body, true);
+    if (!r.ok) throw httpError(r, url, await errorDetail(r), true);
     offline = false;
     return r.json();
   }
   const fingerprint = (coll, rec) => { try { seen.set(`${coll}\u0001${rec.id}`, fnv(JSON.stringify(rec))); } catch { /* bỏ qua */ } };
 
+  async function fetchState() {
+    const r = await fetch('/api/state', { headers: { 'X-Nhip': '1' }, cache: 'no-store', credentials: 'same-origin' });
+    if (!r.ok) throw httpError(r, 'tải dữ liệu');
+    const text = await r.text();
+    return { rev: Number(r.headers.get('X-Rev')) || 0, chars: text.length, data: JSON.parse(text) };
+  }
+
   const main = {
     name: 'server', key: 'nhip-toeic:data',
     async load() {
-      const r = await fetch('/api/state', { headers: { 'X-Nhip': '1' }, cache: 'no-store', credentials: 'same-origin' });
-      if (!r.ok) throw httpError(r, 'tải dữ liệu');
-      const text = await r.text();
-      rev = Number(r.headers.get('X-Rev')) || 0;
-      lastChars = text.length;
-      const data = JSON.parse(text);
-      return data && data.empty ? null : data;
+      await replayOutbox();
+      const s = await fetchState();
+      rev = s.rev;
+      lastChars = s.chars;
+      return s.data && s.data.empty ? null : s.data;
     },
     /** Sau init: CSDL trống, hoặc vừa nâng schema/chuẩn hoá khác bản đã lưu → ghi cả khối một lần. */
     async ready(state, { loaded } = {}) {
       TA.store.setTracker(tracker);
       if (!loaded || loaded.version !== state.version) await main.replaceAll(state);
+      started = true;
       startScrub();
+      if (unacked.length) scheduleRetry();
     },
     save(state) {
       const p = chain.then(() => saveNow(state));
       chain = p.catch(() => {});
       return p;
     },
+    /** Rời trang hoặc ẩn tab (store.js): cất thao tác chưa được máy chủ nhận vào hộp thư đi trước khi trang đóng. */
+    stash(state) {
+      if (tracker.pending()) unacked = unacked.concat(tracker.flush(state));
+      if (unacked.length) writeOutbox();
+    },
     async replaceAll(state) {
       tracker.reset();
       unacked = [];
+      dropOutbox();
       const j = await post('/api/import', { client: api.client, data: state });
       rev = j.rev;
       seen.clear();
@@ -245,14 +282,114 @@
     async clear() {},
   };
 
+  function writeOutbox() {
+    try { localStorage.setItem(OUTBOX, JSON.stringify({ at: new Date().toISOString(), ops: unacked })); stashed = true; } catch { /* bộ nhớ đầy: vẫn giữ trong trang */ }
+  }
+  function dropOutbox() {
+    if (!stashed) return;
+    stashed = false;
+    try { localStorage.removeItem(OUTBOX); } catch { /* bỏ qua */ }
+  }
+  /** Mở trang: gửi trước thao tác lần trước chưa lưu được, để trạng thái nạp về đã có chúng. Lỗi thì giữ lại, gửi sau. */
+  let replayed = false;
+  async function replayOutbox() {
+    if (replayed) return;
+    replayed = true;
+    let box = null;
+    try { box = JSON.parse(localStorage.getItem(OUTBOX) || 'null'); } catch { box = null; }
+    if (!box || !Array.isArray(box.ops) || !box.ops.length) return;
+    stashed = true;
+    try {
+      await post('/api/tx', { client: api.client, baseRev: 0, ops: box.ops });
+      dropOutbox();
+    } catch (err) {
+      console.warn('[nhip] chưa gửi lại được thay đổi lần trước, sẽ thử lại', err);
+      unacked = box.ops.concat(unacked);
+      resync = true;
+    }
+  }
+
   async function saveNow(state) {
-    const ops = unacked.concat(tracker.flush(state));
-    unacked = ops;
-    if (!ops.length) return;
-    const j = await post('/api/tx', { client: api.client, baseRev: rev, ops });
-    rev = j.rev;
-    unacked = [];
+    const fresh = tracker.flush(state);
+    if (fresh.length) unacked = unacked.concat(fresh);
+    if (!unacked.length) return;
+    try {
+      await send(unacked.slice());
+    } catch (err) {
+      // Giữ thao tác (trong trang và trong trình duyệt), thử lại sau 2 s, 4 s, 8 s… tối đa 30 s
+      writeOutbox();
+      scheduleRetry();
+      err.retry = true;
+      throw err;
+    }
+    retryN = 0;
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    if (!unacked.length) dropOutbox();
+    if (stale || resync) catchUp();
+  }
+
+  async function send(ops) {
+    const base = rev;
+    let j;
+    try {
+      j = await post('/api/tx', { client: api.client, baseRev: base, ops });
+    } catch (err) {
+      // Quá cỡ một yêu cầu: gửi từng nửa (mỗi thao tác độc lập, thứ tự giữ nguyên)
+      if (err.status === 413 && ops.length > 1) {
+        const mid = Math.ceil(ops.length / 2);
+        await send(ops.slice(0, mid));
+        await send(ops.slice(mid));
+        return;
+      }
+      throw err;
+    }
+    // Mỗi thao tác tăng rev đúng 1: tăng hơn nghĩa là tab khác (hoặc trợ lý AI) vừa ghi xen giữa → nạp lại sau khi gửi xong
+    if (Number(j.rev) !== base + ops.length) stale = true;
+    rev = Number(j.rev) || rev;
+    sends += 1;
+    const sent = new Set(ops);
+    unacked = unacked.filter((o) => !sent.has(o));
     for (const o of ops) if (o.op === 'put' && COLLS.includes(o.coll) && o.value) fingerprint(o.coll, o.value);
+  }
+
+  function scheduleRetry() {
+    if (retryTimer) return;
+    const ms = Math.min(30000, 2000 * 2 ** Math.min(retryN, 4));
+    retryN += 1;
+    retryTimer = setTimeout(retryNow, ms);
+  }
+  function retryNow() {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    if (unacked.length || tracker.pending()) TA.store.saveNow();
+  }
+
+  /** Nạp lại trạng thái của máy chủ khi không còn thao tác nào chờ gửi; còn thì để lần gửi xong sau nạp. */
+  let catching = false, again = false;
+  async function catchUp() {
+    if (catching) { again = true; return; }
+    if (tracker.pending() || unacked.length) { stale = true; return; }
+    catching = true;
+    stale = false;
+    const sends0 = sends;
+    try {
+      const s = await fetchState();
+      // Trong lúc tải: người học sửa tiếp, hoặc chính tab này vừa gửi → bản vừa tải có thể thiếu thay đổi đó, nạp lại sau
+      if (tracker.pending() || unacked.length) { stale = true; return; }
+      if (sends !== sends0) { again = true; return; }
+      if (!s.data || s.data.empty) return;
+      rev = s.rev;
+      lastChars = s.chars;
+      resync = false;
+      TA.store.adopt(s.data, 'external');
+      seen.clear();
+    } catch {
+      stale = true; // thử lại khi có sự kiện tiếp theo hoặc sau lần gửi kế
+    } finally {
+      catching = false;
+      if (again) { again = false; catchUp(); }
+    }
   }
 
   // ---------- Lưới an toàn: so dấu vân tay từng bản ghi khi rảnh ----------
@@ -294,34 +431,39 @@
   function connect() {
     if (typeof EventSource !== 'function') return;
     const es = new EventSource('/api/events');
-    es.addEventListener('change', async (e) => {
+    // Tab khác (hoặc trợ lý AI) vừa ghi. Còn thao tác chưa gửi thì catchUp đánh dấu và nạp lại ngay sau lần gửi kế
+    // (bản ghi sau thắng), không bỏ sót thay đổi của nơi khác.
+    const onRemote = (e) => {
       let d = {};
-      try { d = JSON.parse(e.data); } catch { return; }
-      if (d.client === api.client || d.rev <= rev) return;
-      if (tracker.pending() || unacked.length) return; // đang có thay đổi chưa gửi: bản ghi sau thắng
-      const prevRev = rev;
-      try {
-        const data = await main.load();
-        if (!data || tracker.pending() || unacked.length) { rev = prevRev; return; }
-        TA.store.adopt(data, 'external');
-        seen.clear();
-      } catch { /* thử lại ở lần sau */ }
-    });
+      try { d = JSON.parse(e.data); } catch { return undefined; }
+      if (!started || d.client === api.client || !(Number(d.rev) > rev)) return undefined;
+      return catchUp();
+    };
+    es.addEventListener('change', onRemote);
+    es.addEventListener('hello', onRemote); // kết nối lại sau khi đứt: máy chủ báo rev hiện tại, đã tiến thì nạp lại
     es.addEventListener('content', () => TA.bus.emit('content:changed', { via: 'server' }));
     es.onerror = () => {
       if (!offline) {
         offline = true;
         TA.bus && TA.bus.emit('sync:state', { state: 'offline' });
       }
+      // Trình duyệt bỏ hẳn kết nối (readyState CLOSED, vd. 401 khi mất cookie) thì xin lại cookie rồi tự mở lại,
+      // để còn nhận thay đổi và biết lúc có mạng lại
+      if (es.readyState === 2) {
+        try { es.close(); } catch { /* bỏ qua */ }
+        setTimeout(() => { reauth().then(connect, connect); }, 5000);
+      }
     };
     es.onopen = () => {
       if (offline) {
         offline = false;
         TA.bus && TA.bus.emit('sync:state', { state: 'online' });
-        if (unacked.length || tracker.pending()) TA.store.saveNow();
       }
+      if (unacked.length || tracker.pending()) retryNow();
     };
   }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('online', retryNow);
+  if (doc && typeof doc.addEventListener === 'function') doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible' && unacked.length) retryNow(); });
 
   // ---------- Tệp đính kèm trên máy chủ (du-lieu/tep/) ----------
   const VIEWABLE = TA.storage.VIEWABLE;

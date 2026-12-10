@@ -1794,6 +1794,18 @@
   min-height: 24px;
 }
 
+.sw-grade-blocked {
+  margin-top: var(--sp-2);
+  color: var(--warn);
+}
+
+/* Lỗi phân tích: lời tiếng Việt hiện ngay, chuỗi kỹ thuật (đường dẫn dài) gập lại và tự xuống dòng */
+.sw-analysis-error__detail {
+  margin-top: var(--sp-1);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .sw-grade-ways {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
@@ -2701,3 +2713,11 @@
 .sw-yt-form__row select { flex: 0 1 auto; width: auto; max-width: 100%; }
 .sw-yt-form [hidden] { display: none; }
 .sw-yt-form__caps { margin: 0; }
+
+/* Màn xem lại Speaking: bài chưa có bản ghi nào (phiên dừng trước câu đầu), thay cho khối chấm điểm. */
+.sw-rev-empty {
+  padding: var(--sp-3);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-md);
+}
+.sw-rev-empty p { margin: 0; }

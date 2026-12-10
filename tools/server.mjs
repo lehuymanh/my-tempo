@@ -10,7 +10,7 @@
  * yêu cầu ghi phải có header X-Nhip: 1 (trang lạ không gửi được nếu không qua preflight, mà máy chủ không trả CORS).
  *
  * API (JSON): GET /api/health · GET /api/state · POST /api/tx {client, ops} · POST /api/import (tệp "Xuất sao lưu")
- * GET /api/export · POST /api/backup · GET /api/events (SSE: change, content) · /api/files[/id] (GET, PUT, DELETE)
+ * GET /api/export · GET /api/backup (tình trạng sao lưu tự động) · POST /api/backup · GET /api/events (SSE: change, content) · /api/files[/id] (GET, PUT, DELETE)
  * POST /api/inbox?date=YYYY-MM-DD&name=…&note=…[&kind=dictation&title=…] (tệp tải lên → content/_inbox/<ngày>/, ghi chú, loại gói tệp, tên gọi vào _meta.json);
  * GET /api/inbox (tệp trong hộp thư, đã chép vào tai-lieu/ chưa: lấy từ `node tools/content.mjs status --json`).
  * GET|POST /api/setup-ai (xem | cài máy chủ MCP nhip cho Claude Desktop, Codex: tools/lib/setup-ai.mjs).
@@ -60,7 +60,7 @@ import { creditText } from './lib/audio.mjs';
 import { createEngine, defaultCommand } from './lib/engine.mjs';
 import { createYoutubeSetup } from './lib/youtube-setup.mjs';
 import { LIMITS, HttpError, limitFor, sizeText, declaredLength, freeSpace, sendFile, receive, moveInto, writeJsonAtomic, cleanTemp, createUploads, tempName, DAY_MS } from './lib/stream.mjs';
-import { readSyncConfig, writeSyncConfig, validateSyncDir, detectCloudDirs, runCloudBackup } from './lib/cloud-backup.mjs';
+import { readSyncConfig, writeSyncConfig, validateSyncDir, detectCloudDirs, runCloudBackup, backupErrorReason } from './lib/cloud-backup.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_PORT = 5180;
@@ -157,24 +157,45 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       if (cfg.dir && cfg.autoDaily) runCloudBackup({ h, dataDir, root, config: cfg, force: false, log });
     } catch (err) { log(`[nhip] không sao lưu đồng bộ được: ${err.message}`); }
   }
+  let backupError = null; // lỗi sao lưu gần nhất { message, reason } cho Cài đặt (GET /api/backup); ghi được thì xoá
+  /** Ghi bản sao lưu vào `dest` (tệp tạm rồi đổi tên: lỗi thì bản cũ cùng tên còn nguyên). Trả dest hoặc null. */
+  function writeBackup(dest) {
+    try {
+      backupTo(h, dest);
+      backupError = null;
+      return dest;
+    } catch (err) {
+      log(`[nhip] không sao lưu được: ${err.message}`);
+      const reason = backupErrorReason(err);
+      backupError = { message: `Không ghi được bản sao lưu vào du-lieu/sao-luu/: ${reason}.`, reason };
+      return null;
+    }
+  }
+  /** Giữ `keep` bản mới nhất khớp `re` (tên xếp theo thời gian). Dọn lỗi không làm bản vừa ghi bị coi là hỏng. */
+  function rotateLocal(re, keep) {
+    try {
+      const old = fs.readdirSync(backupDir).filter((f) => re.test(f)).sort();
+      for (const f of old.slice(0, Math.max(0, old.length - keep))) fs.rmSync(path.join(backupDir, f), { force: true });
+    } catch (err) { log(`[nhip] không dọn được bản sao lưu cũ: ${err.message}`); }
+  }
   function dailyBackup(force = false) {
     if (isEmpty(h)) return null;
     const dest = path.join(backupDir, `nhip-${dayOf()}.db`);
     let saved = null;
     if (force || !fs.existsSync(dest)) {
-      try {
-        backupTo(h, dest); // tệp tạm rồi đổi tên: lỗi thì bản cũ cùng ngày còn nguyên
-        saved = dest;
-      } catch (err) { log(`[nhip] không sao lưu được: ${err.message}`); }
-      // Xoay vòng riêng: dọn bản cũ lỗi không làm bản vừa ghi bị coi là hỏng
-      if (saved) {
-        try {
-          const old = fs.readdirSync(backupDir).filter((f) => /^nhip-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
-          for (const f of old.slice(0, Math.max(0, old.length - 14))) fs.rmSync(path.join(backupDir, f), { force: true });
-        } catch (err) { log(`[nhip] không dọn được bản sao lưu cũ: ${err.message}`); }
-      }
+      saved = writeBackup(dest);
+      if (saved) rotateLocal(/^nhip-\d{4}-\d{2}-\d{2}\.db$/, 14);
     }
     maybeCloudBackup();
+    return saved;
+  }
+  /** Bản riêng trước mỗi lần "Khôi phục từ tệp" (lần nhập sau hay bản hằng ngày không ghi đè được). Giữ 14 bản. */
+  function preImportBackup() {
+    const name = `nhip-truoc-khi-nhap-${dayOf()}-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}`;
+    let dest = path.join(backupDir, `${name}.db`);
+    for (let i = 2; fs.existsSync(dest); i++) dest = path.join(backupDir, `${name}-${i}.db`);
+    const saved = writeBackup(dest);
+    if (saved) rotateLocal(/^nhip-truoc-khi-nhap-\d{4}-\d{2}-\d{2}-\d{6}(?:-\d+)?\.db$/, 14);
     return saved;
   }
   dailyBackup();
@@ -340,9 +361,11 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     }
     if (p === '/api/tx' && m === 'POST') {
       const j = await readJson(req);
+      if (!j || typeof j !== 'object' || Array.isArray(j)) return fail(res, 400, 'thân yêu cầu phải là đối tượng {client, ops}');
       const t0 = performance.now();
-      const rev = applyOps(h, j.ops || [], String(j.client || '').slice(0, 64) || null);
-      broadcast('change', { rev, client: j.client || null });
+      const ops = j.ops || [];
+      const rev = applyOps(h, ops, String(j.client || '').slice(0, 64) || null);
+      if (ops.length) broadcast('change', { rev, client: j.client || null }); // không thao tác nào: không báo tab khác
       dailyBackup();
       return send(res, 200, { ok: true, rev, ms: +(performance.now() - t0).toFixed(2) });
     }
@@ -351,7 +374,9 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       const data = j && j.app === APP_ID && j.data ? j.data : j && j.data ? j.data : j;
       if (!data || typeof data !== 'object' || !Array.isArray(data.sessions) || !Array.isArray(data.vocab)) return fail(res, 400, 'không phải dữ liệu Nhịp');
       // Nhập thay TOÀN BỘ dữ liệu: không có bản sao lưu của dữ liệu hiện có thì không nhập (không có đường lui)
-      if (!isEmpty(h) && !dailyBackup(true)) return fail(res, 500, 'Không sao lưu được dữ liệu hiện có (du-lieu/sao-luu/) nên chưa nhập gì. Kiểm tra ổ đĩa còn chỗ trống rồi thử lại.');
+      if (!isEmpty(h) && !preImportBackup()) {
+        return fail(res, 500, `Không sao lưu được dữ liệu hiện có vào du-lieu/sao-luu/ nên chưa nhập gì: ${backupError.reason}. Hãy xử lý rồi thử lại.`);
+      }
       const n = importState(h, data, { client: String(j.client || 'import') });
       let files = 0;
       for (const f of Array.isArray(j.files) ? j.files : []) {
@@ -364,9 +389,13 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (p === '/api/export' && m === 'GET') {
       return send(res, 200, exportState(h), { 'Content-Disposition': `attachment; filename="nhip-sao-luu-${dayOf()}.json"` });
     }
+    if (p === '/api/backup' && m === 'GET') {
+      return send(res, 200, { ok: true, error: backupError });
+    }
     if (p === '/api/backup' && m === 'POST') {
       const dest = dailyBackup(true);
-      return send(res, 200, { ok: !!dest, file: dest ? path.relative(root, dest).split(path.sep).join('/') : null });
+      const error = dest ? null : isEmpty(h) ? 'Chưa có dữ liệu để sao lưu.' : backupError.message;
+      return send(res, 200, { ok: !!dest, file: dest ? path.relative(root, dest).split(path.sep).join('/') : null, error });
     }
     if (p === '/api/backup-sync' && m === 'GET') {
       return send(res, 200, { ok: true, config: readSyncConfig(dataDir), suggestions: detectCloudDirs() });
@@ -378,7 +407,10 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       if (!v.ok) return fail(res, 400, v.error);
       const cur = readSyncConfig(dataDir);
       const next = { ...cur, dir: v.dir, autoDaily: !!j.autoDaily, keep: j.keep ?? cur.keep };
-      writeSyncConfig(dataDir, next);
+      try { writeSyncConfig(dataDir, next); } catch (err) {
+        log(`[nhip] không lưu được cấu hình sao lưu đồng bộ: ${err.message}`);
+        return fail(res, 503, `Không lưu được cấu hình sao lưu đồng bộ (du-lieu/.backup-sync.json): ${backupErrorReason(err)}. Thử lại sau ít giây.`);
+      }
       return send(res, 200, { ok: true, config: readSyncConfig(dataDir), suggestions: detectCloudDirs() });
     }
     if (p === '/api/backup-sync/run' && m === 'POST') {
@@ -829,7 +861,10 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       const close = err.close || (!req.complete && (len == null ? !!req.headers['transfer-encoding'] : len > DRAIN_MAX));
       const headers = { ...(err.headers || {}), ...(close ? { Connection: 'close' } : {}) };
       if (err.status) send(res, err.status, { ok: false, error: err.message, ...(err.body || {}) }, headers);
-      else send(res, 500, { ok: false, error: `lỗi máy chủ: ${err.message}` }, headers);
+      else {
+        log(`[nhip] lỗi máy chủ: ${err.message}`); // vd. nhip.db chỉ đọc: thấy được trên cửa sổ máy chủ, không chỉ ở trang
+        send(res, 500, { ok: false, error: `lỗi máy chủ: ${err.message}` }, headers);
+      }
     }
   });
 

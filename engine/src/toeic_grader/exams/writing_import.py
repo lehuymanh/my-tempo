@@ -206,17 +206,25 @@ def _page_images(page: Any) -> list[dict[str, Any]]:
     return out
 
 
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+
+
 def read_blocks(name: str, data: bytes) -> list[dict[str, Any]]:
     if len(data) > MAX_FILE_BYTES:
         raise ExamError(f"{name}: file quá lớn (tối đa 25 MB)")
     suffix = Path(name).suffix.lower()
-    if suffix == ".docx":
-        return docx_blocks(data)
-    if suffix == ".pdf":
-        return pdf_blocks(data)
+    try:  # each message names the file: several files go in one import
+        if suffix == ".docx":
+            return docx_blocks(data)
+        if suffix == ".pdf":
+            return pdf_blocks(data)
+    except ExamError as exc:
+        raise ExamError(f"{name}: {exc}", exc.report) from exc
     ext = image_ext(data)
     if ext:
         return [{"image": data, "ext": ext}]
+    if suffix in IMAGE_SUFFIXES:  # a picture by its name, not by its bytes
+        raise ExamError(f"{name}: ảnh hỏng hoặc không đọc được (cần ảnh PNG, JPG, GIF hoặc WebP)")
     raise ExamError(f"{name}: chỉ nhận file Word (.docx), PDF hoặc ảnh PNG, JPG, GIF, WebP")
 
 

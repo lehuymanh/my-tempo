@@ -238,9 +238,10 @@
   let tracker = null;
   const view = () => (tracker ? tracker.root(state) : state);
 
-  function setSaveState(st, err) {
+  /** retry: chế độ máy chủ giữ thao tác chưa lưu và tự gửi lại (js/core/remote.js), giao diện báo "đang thử lại". */
+  function setSaveState(st, err, retry = false) {
     saveState = st;
-    TA.bus.emit('store:save', { state: st, error: err });
+    TA.bus.emit('store:save', { state: st, error: err, retry });
   }
 
   const persist = TA.util.debounce(async () => {
@@ -252,7 +253,7 @@
       const quota = err && (err.name === 'QuotaExceededError' || err.code === 22);
       setSaveState('error', err && err.userMessage ? err.userMessage : quota
         ? 'Bộ nhớ trình duyệt đã đầy. Hãy xuất sao lưu và xoá bớt tệp đính kèm.'
-        : 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.');
+        : 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.', !!(err && err.retry));
     }
   }, 350);
 
@@ -291,10 +292,12 @@
       } catch { /* bỏ qua */ }
     });
     // Rời trang (F5, đóng tab) hoặc ẩn app trên điện thoại: ô gõ đang chờ ghi ('store:flush'),
-    // rồi ghi ngay phần chưa lưu. pagehide/visibilitychange đáng tin hơn beforeunload trên di động.
+    // rồi ghi ngay phần chưa lưu (cả phần lần trước gửi lỗi). pagehide/visibilitychange đáng tin hơn beforeunload trên di động.
+    // Chế độ máy chủ: stash cất thao tác chưa được máy chủ nhận vào hộp thư đi, lần mở trang sau gửi lại.
     const flushAll = () => {
       TA.bus.emit('store:flush');
-      if (saveState === 'saving') persist.flush();
+      if (saveState === 'saving' || saveState === 'error') persist.flush();
+      if (typeof TA.storage.main.stash === 'function') TA.storage.main.stash(state);
     };
     window.addEventListener('pagehide', flushAll);
     if (typeof document !== 'undefined') {
@@ -348,7 +351,8 @@
     SCHEMA, DICTATION_MODES, defaults, defaultSettings, migrations, migrate, onMigrate,
     init, get, corrupted, update, replace, reset, track, adopt,
     setTracker: (t) => { tracker = t || null; },
-    saveNow: () => persist.flush(),
+    // Gửi ngay (cũng là lần thử lại sau lỗi: giao diện báo "Đang lưu…" thay cho "Lỗi lưu" trong lúc gửi)
+    saveNow: () => { if (saveState === 'error') setSaveState('saving'); persist.flush(); },
     get saveState() { return saveState; },
   };
 })(window.TA);

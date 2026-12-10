@@ -315,8 +315,12 @@
       const videoEl = $('[data-sw-rev-video]');
       const videoTitle = $('[data-sw-rev-video-title]');
 
+      const rowsKey = `speaking:${sessionId}`;
+      let remembered = TA.sw.takeReviewRows ? TA.sw.takeReviewRows(rowsKey) : null;
+
       ctx.cleanup(() => {
         alive = false;
+        if (TA.sw.saveReviewRows) TA.sw.saveReviewRows(rowsKey, root);
         if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
         if (wordStopTimer) { clearTimeout(wordStopTimer); wordStopTimer = null; }
         while (actionToasts.length) {
@@ -495,6 +499,22 @@
           </div>`;
       }
 
+      function renderAnalysisError(raw, q) {
+        const info = TA.sw.analysisErrorInfo(raw);
+        return html`
+          <div class="stack-sm sw-analysis-error">
+            <div class="row-wrap">
+              <p class="small sw-error-text">${info.message}</p>
+              <button type="button" class="btn btn--sm" data-sw-reanalyze-q="${q}">${TA.icon('repeat')}Phân tích lại câu ${q}</button>
+            </div>
+            ${info.detail ? html`
+              <details class="sw-analysis-error__more">
+                <summary class="xs muted">Chi tiết kỹ thuật</summary>
+                <p class="xs muted sw-mono sw-analysis-error__detail" lang="en">${info.detail}</p>
+              </details>` : ''}
+          </div>`;
+      }
+
       function renderItemRow(item, openSet) {
         const g = gradesMap[item.q];
         const a = analysisMap[item.q] || {};
@@ -556,11 +576,7 @@
               ${renderPromptBlock(item, snapshot)}
               ${renderGradeCard(item, g)}
               ${a.summary ? renderAnalysisBlock(a.summary, item.q) : ''}
-              ${a.status === 'failed' ? html`
-                <div class="row-wrap">
-                  <p class="small sw-error-text">${a.error || 'Phân tích thất bại.'}</p>
-                  <button type="button" class="btn btn--sm" data-sw-reanalyze-q="${item.q}">${TA.icon('repeat')}Phân tích lại câu ${item.q}</button>
-                </div>` : ''}
+              ${a.status === 'failed' ? renderAnalysisError(a.error, item.q) : ''}
 
               ${item.has_tail && (item.flags || []).includes('overrun') ? html`
                 <details>
@@ -632,6 +648,16 @@
         const failedCount = recorded.filter((i) => ((analysisMap[i.q] || {}).status || i.status) === 'failed').length;
         const st = TA.sw.attemptStatus({ ...session, kind: 'speaking', summary: gradeSummary, analyzed_count: analyzedCount, failed_count: failedCount, recorded_count: recorded.length });
         const scSum = TA.swGuide ? TA.swGuide.summarizeSelfChecks(session.items || [], selfChecksMap) : null;
+        const failedItems = recorded.filter((i) => ((analysisMap[i.q] || {}).status || i.status) === 'failed');
+        const failCause = failedItems.length ? TA.sw.analysisErrorInfo((analysisMap[failedItems[0].q] || {}).error).message : '';
+        const gradeBlocked = TA.sw.speakingGradeBlock(session.items || [], analysisMap);
+        // Phiên dừng trước khi ghi xong câu đầu (đóng trang, rời phòng): không có gì để chấm, chỉ đường làm lại.
+        const nothingRecorded = !recorded.length && !session.completed_at && !gradeSummary;
+        const redoHref = nothingRecorded && session.exam_id
+          ? (TA.swGuide && session.practice && Array.isArray(session.questions) && session.questions.length
+            ? TA.swGuide.retryRoute('speaking', session.exam_id, session.questions, { selfStudy: false })
+            : `#/sw/speaking/${encodeURIComponent(session.exam_id)}`)
+          : '';
 
         box.innerHTML = String(html`
           <div class="stack">
@@ -648,13 +674,27 @@
               ${recorded.length ? html`<span class="chip ${analyzedCount === recorded.length ? 'chip--accent' : 'chip--info'}">Phân tích ${analyzedCount}/${recorded.length} câu</span>` : ''}
               ${scSum && scSum.checkedCount ? html`<span class="chip chip--info" data-sw-sc-summary>Tự rà ${scSum.checkedCount}/${scSum.total} câu${scSum.scoredCount ? ` · ${scSum.rawScore}/${scSum.rawMax} điểm` : ''}</span>` : ''}
             </div>
+            ${failCause ? html`<p class="small sw-error-text" data-sw-rev-fail-cause>Câu ${failedItems.map((i) => i.q).join(', ')} phân tích lỗi: ${failCause}</p>` : ''}
+            ${nothingRecorded ? html`
+              <div class="sw-rev-empty stack-sm" data-sw-rev-empty>
+                <p class="small">Bài này chưa có bản ghi nào: phiên đã dừng trước khi ghi xong câu đầu tiên, nên chưa có gì để phân tích hay chấm.</p>
+                <div class="row-wrap">
+                  ${redoHref ? html`<a class="btn btn--primary btn--sm" href="${redoHref}">${TA.icon('repeat')}Làm lại bài này</a>` : ''}
+                  <a class="btn btn--ghost btn--sm" href="#/sw?tab=attempts">Về Bài đã làm</a>
+                </div>
+              </div>` : ''}
             <div data-sw-rev-score-slot>
               ${gradeSummary ? renderScoreSummary(gradeSummary) : ''}
             </div>
           </div>`);
 
         const scoreSlot = box.querySelector('[data-sw-rev-score-slot]');
-        if (!gradeSummary && scoreSlot && TA.swGrade) {
+        if (nothingRecorded && gradeHost) {
+          if (gradeHandle) gradeHandle.destroy();
+          gradeHost = null;
+          gradeHandle = null;
+        }
+        if (!gradeSummary && !nothingRecorded && scoreSlot && TA.swGrade) {
           // Vẽ lại (poll phân tích, tự rà, Kiểm tra lại điểm) chỉ chuyển khối chấm sang ô mới, không dựng lại:
           // dựng lại sẽ xoá lượt chấm tự động đang chạy và thông báo lỗi của nó.
           const graded = Object.keys(gradesMap).length;
@@ -667,9 +707,11 @@
               gradedCount: graded,
               ctx,
               onDone: () => refresh(),
+              blocked: gradeBlocked,
             });
           } else if (gradeHandle) {
             gradeHandle.update({ gradedCount: graded });
+            gradeHandle.setBlocked(gradeBlocked);
           }
           scoreSlot.appendChild(gradeHost);
         }
@@ -706,8 +748,17 @@
       function renderItemsList() {
         const listEl = $('[data-sw-rev-items]');
         if (!listEl || !session) return;
-        const prevOpen = new Set([...listEl.querySelectorAll('[data-sw-qrow][open]')].map((el) => Number(el.dataset.swQrow)));
+        const hadRows = listEl.querySelector('[data-sw-qrow]');
+        const prevOpen = hadRows
+          ? new Set([...listEl.querySelectorAll('[data-sw-qrow][open]')].map((el) => Number(el.dataset.swQrow)))
+          : new Set(remembered ? remembered.open : []);
+        const restoreY = !hadRows && remembered ? remembered.scrollY : null;
+        remembered = null;
         listEl.innerHTML = String(html`${(session.items || []).map((item) => renderItemRow(item, prevOpen))}`);
+        const toggleBtn = $('[data-sw-rev-toggle-all]');
+        const rows = [...listEl.querySelectorAll('[data-sw-qrow]')];
+        if (toggleBtn && rows.length) toggleBtn.textContent = rows.every((r) => r.open) ? 'Đóng tất cả' : 'Mở tất cả';
+        if (restoreY != null && typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, restoreY);
       }
 
       async function refresh() {

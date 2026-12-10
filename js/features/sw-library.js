@@ -39,6 +39,27 @@
     clear() { try { sessionStorage.removeItem(YT_JOB_KEY); } catch { /* chế độ riêng tư */ } },
   };
 
+  // Mã khôi phục đề đã xoá, nhớ trên máy này để nút "Khôi phục" còn sau khi rời trang / tải lại / ở tab khác.
+  // Bộ máy giữ đề trong thùng rác 7 ngày (exams/manage.TRASH_DAYS) rồi mới dọn.
+  const TRASH_KEY = 'nhip.sw.examTrash';
+  const TRASH_KEEP_MS = 7 * 24 * 3600 * 1000;
+  const trashStore = {
+    load() {
+      try {
+        const list = JSON.parse(localStorage.getItem(TRASH_KEY) || '[]');
+        return (Array.isArray(list) ? list : [])
+          .filter((x) => x && typeof x.token === 'string' && x.token && Date.now() - (Number(x.at) || 0) < TRASH_KEEP_MS)
+          .map((x) => ({ id: String(x.id || ''), title: String(x.title || x.id || ''), token: x.token, at: Number(x.at) || 0 }));
+      } catch { return []; }
+    },
+    save(list) {
+      try {
+        if (list.length) localStorage.setItem(TRASH_KEY, JSON.stringify(list));
+        else localStorage.removeItem(TRASH_KEY);
+      } catch { /* chế độ riêng tư / đầy bộ nhớ */ }
+    },
+  };
+
   function fmtMb(bytes) {
     return (Number(bytes || 0) / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
   }
@@ -490,7 +511,7 @@
       kind: '',
       query: '',
       renamingId: '',
-      trash: [], // [{ id, title, token }]
+      trash: trashStore.load(), // [{ id, title, token, at }], nhớ cục bộ tới khi bộ máy dọn thùng rác
       openBoards: new Set(),
       boards: new Map(),
       splitJobs: new Map(),
@@ -508,6 +529,29 @@
     });
 
     // ---- Trash banner ----
+    // Gộp bản nhớ chung (tab khác vừa xoá) với bản trong trang (khi localStorage bị chặn), mới nhất trước.
+    function knownTrash() {
+      const seen = new Set();
+      return [...state.trash, ...trashStore.load()]
+        .filter((x) => !seen.has(x.token) && seen.add(x.token))
+        .sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
+    }
+    function setTrash(list) {
+      state.trash = list;
+      trashStore.save(list);
+      renderTrash();
+    }
+    // Tab khác vừa xoá / khôi phục đề: cập nhật banner theo bản nhớ chung.
+    const onStorage = (e) => {
+      if (!alive || (e && e.key && e.key !== TRASH_KEY)) return;
+      state.trash = trashStore.load();
+      renderTrash();
+    };
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('storage', onStorage);
+      ctx.cleanup(() => window.removeEventListener('storage', onStorage));
+    }
+
     function renderTrash() {
       const box = $('[data-sw-trash-banner]');
       if (!box) return;
@@ -521,7 +565,7 @@
         <div class="stack-sm">
           ${state.trash.map((item) => html`
             <div class="row-wrap sw-trash-banner__inner" data-sw-trash-item="${item.token}">
-              <span class="small">Đã chuyển đề <strong>${item.title}</strong> vào thùng rác. Các bài đã làm vẫn được giữ lại.</span>
+              <span class="small">Đã chuyển đề <strong>${item.title}</strong> vào thùng rác. Các bài đã làm vẫn được giữ lại; có thể khôi phục trong 7 ngày (bấm Đóng thì ẩn nút khôi phục).</span>
               <div class="row-wrap">
                 <button type="button" class="btn btn--primary btn--sm" data-sw-restore="${item.token}">${TA.icon('undo')}Khôi phục</button>
                 <button type="button" class="btn btn--ghost btn--sm" data-sw-trash-dismiss="${item.token}">Đóng</button>
@@ -606,6 +650,8 @@
         state.exams = Array.isArray(list) ? list : [];
         state.loaded = true;
         state.error = '';
+        state.trash = knownTrash();
+        renderTrash();
         if (!state.renamingId) renderList();
         for (const id of state.openBoards) loadBoard(id);
         if (state.exams.some((e) => e.split && e.split.state === 'running')) {
@@ -1152,6 +1198,13 @@
         await loadExams({ silent: true });
       } catch (err) {
         if (!alive) return;
+        if (err && err.status === 404) {
+          // Thẻ cũ: đề đã bị xoá ở tab khác. Đóng ô đổi tên và làm mới để thẻ biến mất.
+          state.renamingId = '';
+          TA.ui.toast('Đề này không còn trong thư viện (có thể vừa bị xoá ở tab khác). Đã làm mới danh sách.', { type: 'error' });
+          await loadExams({ silent: true });
+          return;
+        }
         if (saveBtn) saveBtn.disabled = false;
         if (errEl) errEl.textContent = (err && (err.userMessage || err.message)) || 'Không đổi tên được.';
       }
@@ -1167,13 +1220,19 @@
         const title = (exam && exam.title) || examId;
         const token = res && res.token ? String(res.token) : '';
         if (token) {
-          state.trash = [{ id: examId, title, token }, ...state.trash.filter((x) => x.token !== token)];
+          setTrash([{ id: examId, title, token, at: Date.now() }, ...knownTrash().filter((x) => x.token !== token)]);
+        } else {
+          renderTrash();
         }
-        renderTrash();
         TA.ui.toast(`Đã xoá đề "${title}".`);
         await loadExams({ silent: true });
       } catch (err) {
         if (!alive) return;
+        if (err && err.status === 404) {
+          TA.ui.toast('Đề này đã được xoá trước đó (có thể ở tab khác). Đã làm mới danh sách.');
+          await loadExams({ silent: true });
+          return;
+        }
         btn.disabled = false;
         TA.ui.toast((err && (err.userMessage || err.message)) || 'Không xoá được đề.', { type: 'error' });
       }
@@ -1187,12 +1246,18 @@
       try {
         await TA.sw.api.post('/exam/restore', { token: item.token });
         if (!alive) return;
-        state.trash = state.trash.filter((x) => x.token !== item.token);
-        renderTrash();
+        setTrash(knownTrash().filter((x) => x.token !== item.token));
         TA.ui.toast(`Đã khôi phục đề "${item.title}".`);
         await loadExams({ silent: true });
       } catch (err) {
         if (!alive) return;
+        if (err && err.status === 404) {
+          // Đã khôi phục ở tab khác hoặc thùng rác đã được dọn: bỏ nút khôi phục chết.
+          setTrash(knownTrash().filter((x) => x.token !== item.token));
+          TA.ui.toast((err && err.userMessage) || 'Không còn đề này trong thùng rác.', { type: 'error' });
+          await loadExams({ silent: true });
+          return;
+        }
         btn.disabled = false;
         TA.ui.toast((err && (err.userMessage || err.message)) || 'Không khôi phục được đề.', { type: 'error' });
       }
@@ -1200,8 +1265,7 @@
 
     ctx.on('click', '[data-sw-trash-dismiss]', (e, btn) => {
       const token = btn.dataset.swTrashDismiss || '';
-      state.trash = token ? state.trash.filter((x) => x.token !== token) : [];
-      renderTrash();
+      setTrash(token ? knownTrash().filter((x) => x.token !== token) : []);
     });
 
     ctx.on('click', '[data-sw-export]', async (e, btn) => {
@@ -1310,6 +1374,7 @@
   }
 
   TA.swLibrary = {
+    trashStore,
     filterExams,
     examMeta,
     markVideoPrompt,

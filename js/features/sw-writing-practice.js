@@ -11,6 +11,34 @@
 
   const AUTOSAVE_MS = 5000;
   const DRAFT_PREFIX = 'nhip-sw-writing-draft:';
+  // Giới hạn một câu của bộ máy (writing_sessions.MAX_ANSWER_CHARS, tính theo ký tự Unicode).
+  const MAX_ANSWER_CHARS = 20000;
+
+  const charCount = (text) => Array.from(String(text || '')).length;
+
+  // Theo ký tự Unicode như bộ máy: không cắt đôi một emoji
+  const trimToLimit = (text) => Array.from(String(text || '')).slice(0, MAX_ANSWER_CHARS).join('');
+
+  /**
+   * Vì sao một câu chưa lưu được: 'gone' (bài làm đã bị xoá, 404), 'submitted' (đã nộp ở nơi khác),
+   * 'too-long' (quá 20.000 ký tự), 'invalid' (bộ máy từ chối dữ liệu) hoặc 'retry' (lỗi kết nối, bộ máy
+   * đang khởi động… thử lại có thể được). Chỉ 'retry' mới đáng để bấm "Lưu lại".
+   */
+  function saveProblem(err, text) {
+    if (charCount(text) > MAX_ANSWER_CHARS) return 'too-long';
+    const status = Number(err && err.status) || 0;
+    const msg = String((err && (err.userMessage || err.message)) || '');
+    if (status === 404) return 'gone';
+    if (status === 409) {
+      if (/quá dài/i.test(msg)) return 'too-long';
+      if (/nộp/i.test(msg)) return 'submitted';
+      return 'invalid';
+    }
+    if (status === 422 || status === 400) return 'invalid';
+    return 'retry';
+  }
+
+  const formatCount = (n) => TA.util.fmtNum(Number(n) || 0);
 
   const WRITING_PARTS = {
     1: {
@@ -55,9 +83,12 @@
     }
   }
 
+  // Nháp khoá theo đề nhưng gộp theo từng câu: luyện Câu 1 không được xoá nháp Câu 8 của lượt trước.
   function saveLocalDraft(examId, answersMap) {
     try {
-      const payload = { updatedAt: new Date().toISOString(), answers: {} };
+      const prev = loadLocalDraft(examId);
+      const kept = prev && prev.answers && typeof prev.answers === 'object' ? prev.answers : {};
+      const payload = { updatedAt: new Date().toISOString(), answers: { ...kept } };
       for (const [q, entry] of Object.entries(answersMap || {})) {
         payload.answers[q] = String((entry && entry.text) || '');
       }
@@ -65,8 +96,42 @@
     } catch { /* localStorage đầy hoặc bị chặn */ }
   }
 
-  function clearLocalDraft(examId) {
-    try { localStorage.removeItem(draftKey(examId)); } catch { /* ignore */ }
+  /** Xoá nháp của đề; truyền `qs` thì chỉ xoá các câu đó (câu vừa nộp), giữ nháp các câu khác. */
+  function clearLocalDraft(examId, qs) {
+    try {
+      if (Array.isArray(qs)) {
+        const prev = loadLocalDraft(examId);
+        const left = { ...((prev && prev.answers) || {}) };
+        for (const q of qs) delete left[String(q)];
+        if (Object.values(left).some((v) => String(v || '').trim())) {
+          localStorage.setItem(draftKey(examId), JSON.stringify({ ...prev, answers: left }));
+          return;
+        }
+      }
+      localStorage.removeItem(draftKey(examId));
+    } catch { /* ignore */ }
+  }
+
+  /**
+   * TA.ui.confirm tự huỷ khi `signal` dừng (hết giờ phần thi, rời trang): hộp "Chuyển phần / Nộp bài"
+   * không được đè lên câu kế hay trang xem lại. Trả về true chỉ khi người học bấm đồng ý trước lúc dừng.
+   */
+  function confirmUntil(opts, signal) {
+    if (signal && signal.aborted) return Promise.resolve(false);
+    const doc = typeof document !== 'undefined' ? document : null;
+    const before = new Set(doc && doc.querySelectorAll ? doc.querySelectorAll('dialog') : []);
+    const pending = Promise.resolve(TA.ui.confirm(opts));
+    if (!signal) return pending.then(Boolean);
+    const dlg = doc && doc.querySelectorAll ? [...doc.querySelectorAll('dialog')].find((d) => !before.has(d)) : null;
+    const onAbort = () => {
+      const btn = dlg && dlg.isConnected !== false && dlg.querySelector ? dlg.querySelector('button[value=cancel]') : null;
+      if (btn) btn.click();
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    return pending.then((ok) => {
+      signal.removeEventListener('abort', onAbort);
+      return Boolean(ok) && !signal.aborted;
+    });
   }
 
   function questionsLabel(qs) {
@@ -192,6 +257,8 @@
       let autosaveTimer = null;
       let sectionAbort = null;
       let saveChain = Promise.resolve();
+      let sessionLost = null; // null | 'gone' | 'submitted': bài làm không còn nhận lưu trên bộ máy
+      let pendingAction = null; // resolve của thẻ "Lưu lại / Nộp lại / Cắt bớt" đang chờ người học bấm
       const answers = {}; // q -> { text, dirty, activeS, shownAt, clip, undo, redo, lastSnap, lastTyped }
       let targetSeed = 0;
       let targetsCollapsed = false;
@@ -252,7 +319,9 @@
           hasDirtyOrRunning()
             ? {
               title: 'Rời phòng luyện Writing?',
-              message: 'Đồng hồ vẫn chạy và bài viết chưa nộp. Bản nháp vẫn được giữ cục bộ, nhưng phiên làm bài hiện tại sẽ dừng.',
+              message: runState === 'running'
+                ? 'Đồng hồ vẫn chạy và bài viết chưa nộp. Bản nháp vẫn được giữ cục bộ, nhưng phiên làm bài hiện tại sẽ dừng.'
+                : 'Còn câu chưa lưu lên bộ máy. Bài viết vẫn nằm trong bản nháp trên máy này: lần sau mở đề, chọn “Khôi phục bản nháp” để lấy lại.',
               confirmLabel: 'Rời phòng luyện',
               cancelLabel: 'Ở lại',
               danger: true,
@@ -304,22 +373,47 @@
         a.dirty = true;
       }
 
+      function tooLongNote(q) {
+        return `Câu ${q} dài ${formatCount(charCount(answers[q] && answers[q].text))} ký tự, quá giới hạn ${formatCount(MAX_ANSWER_CHARS)} ký tự (khoảng 3.000 từ) mà bộ máy nhận. Hãy cắt bớt; bản nháp trên máy này vẫn giữ đủ.`;
+      }
+
+      // Bài làm không còn trên bộ máy (bị xoá ở tab khác…): dừng phần thi ngay, khỏi viết tiếp vô ích.
+      function noteSessionGone(kind) {
+        if (sessionLost) return;
+        sessionLost = kind;
+        if (sectionAbort) { try { sectionAbort.abort(); } catch { /* ignore */ } }
+      }
+
       async function saveOne(q, keepalive = false) {
         const a = answers[q];
-        if (!a || !a.dirty || !sessionId) return;
+        if (!a || !a.dirty || !sessionId || sessionLost) return;
+        if (charCount(a.text) > MAX_ANSWER_CHARS) {
+          // Bộ máy chắc chắn từ chối (422): không gửi, báo đúng lý do thay vì "lỗi kết nối".
+          a.problem = 'too-long';
+          if (alive) {
+            setSaveLabel('Chưa lưu được');
+            setNote(tooLongNote(q));
+          }
+          return;
+        }
         a.dirty = false;
         const body = { answer: a.text, active_s: activeSeconds(q) };
         try {
           await TA.sw.api.put(`/writing/sessions/${encodeURIComponent(sessionId)}/answers/${q}`, body, { keepalive });
+          a.problem = null;
+          a.error = '';
           if (alive) {
             setSaveLabel('Đã lưu nháp');
             setNote('');
           }
         } catch (err) {
           a.dirty = true;
+          a.problem = saveProblem(err, a.text);
+          a.error = (err && (err.userMessage || err.message)) || 'lỗi kết nối';
+          if (a.problem === 'gone' || a.problem === 'submitted') noteSessionGone(a.problem);
           if (alive) {
             setSaveLabel('Chưa lưu được');
-            setNote(`Chưa lưu được câu ${q}: ${(err && (err.userMessage || err.message)) || 'lỗi kết nối'}`);
+            setNote(a.problem === 'too-long' ? tooLongNote(q) : `Chưa lưu được câu ${q}: ${a.error}`);
           }
         }
       }
@@ -548,6 +642,7 @@
                   autocorrect="off"
                   autocapitalize="off"
                   placeholder="${item.task === 'write_sentence' ? 'Viết một câu tiếng Anh dùng đủ 2 từ cho sẵn…' : 'Nhập bài viết tiếng Anh tại đây…'}"
+                  maxlength="${MAX_ANSWER_CHARS}"
                   data-sw-wr-textarea
                 >${a.text}</textarea>
               </div>
@@ -571,6 +666,11 @@
             countEl.className = `chip ${isEssay && n >= 300 ? 'chip--accent' : 'chip--outline'} sw-wr-count`;
           }
           setSaveLabel('Chưa lưu…');
+          if (charCount(area.value) >= MAX_ANSWER_CHARS) {
+            setNote(charCount(area.value) > MAX_ANSWER_CHARS
+              ? tooLongNote(q)
+              : `Câu ${q} đã chạm giới hạn ${formatCount(MAX_ANSWER_CHARS)} ký tự (khoảng 3.000 từ); phần dán thêm bị cắt bớt.`);
+          }
           saveLocalDraft(examId, answers);
           if (TA.activeVocab && targets.length && targetsEl) {
             TA.activeVocab.updateBar(targetsEl, targets, allAnswersText());
@@ -590,7 +690,10 @@
           syncText();
         };
 
-        const replaceSelection = (txt) => {
+        const replaceSelection = (raw) => {
+          // setRangeText bỏ qua maxlength: tự cắt phần dán vượt giới hạn 20.000 ký tự.
+          const room = MAX_ANSWER_CHARS - (area.value.length - (area.selectionEnd - area.selectionStart));
+          const txt = String(raw).length > room ? String(raw).slice(0, Math.max(0, room)) : String(raw);
           remember();
           area.setRangeText(txt, area.selectionStart, area.selectionEnd, 'end');
           a.lastSnap = snap();
@@ -649,6 +752,10 @@
         let resolveDone;
         const completed = new Promise((r) => { resolveDone = r; });
         const many = sec.qs.length > 1;
+        // Tạo trước khi vẽ câu đầu: hộp xác nhận chuyển phần dùng signal này để tự đóng khi hết giờ.
+        const ctrl = new AbortController();
+        sectionAbort = ctrl;
+        let confirming = false;
 
         const showIdx = (idx) => {
           leaveQuestion(currentQ);
@@ -682,8 +789,10 @@
             if (nextBtn) nextBtn.addEventListener('click', () => showIdx(idx + 1));
             if (compBtn) {
               compBtn.addEventListener('click', async () => {
+                if (confirming || ctrl.signal.aborted) return;
+                confirming = true;
                 const isEnd = sec.qs.includes(finalQ);
-                const ok = await TA.ui.confirm({
+                const ok = await confirmUntil({
                   title: isEnd ? 'Nộp bài Writing?' : 'Chuyển sang phần tiếp theo?',
                   message: isEnd
                     ? `Bài Writing sẽ được nộp và không thể quay lại sửa ${questionsLabel(sec.qs)}.`
@@ -691,7 +800,8 @@
                   confirmLabel: isEnd ? 'Nộp bài' : 'Tiếp tục',
                   cancelLabel: 'Ở lại làm tiếp',
                   danger: false,
-                });
+                }, ctrl.signal);
+                confirming = false;
                 if (ok) resolveDone('complete');
               });
             }
@@ -699,8 +809,6 @@
         };
 
         showIdx(0);
-        const ctrl = new AbortController();
-        sectionAbort = ctrl;
         const timeUp = countdown(sec.seconds, ctrl.signal);
         await Promise.race([completed, timeUp]);
         ctrl.abort();
@@ -757,14 +865,17 @@
           let lastPart = 0;
           for (const sec of sections) {
             if (!alive) return;
+            if (sessionLost) break;
             if (withDirections && sec.part !== lastPart) {
               await showDirections(sec.part);
               if (!alive) return;
+              if (sessionLost) break;
             }
             lastPart = sec.part;
             await runSection(sec, finalQ);
             if (!alive) return;
           }
+          if (sessionLost) { showSessionLost(); return; }
 
           if (autosaveTimer) { clearInterval(autosaveTimer); autosaveTimer = null; }
           runState = 'saving';
@@ -780,38 +891,77 @@
             </section>`);
 
           await saveDirty();
-          while (alive && Object.values(answers).some((a) => a.dirty)) {
-            stageEl.innerHTML = String(html`
-              <section class="card card--roomy stack" role="alert">
-                <h2 class="card__title sw-error-text">${TA.icon('alert')}Có câu chưa lưu được lên bộ máy</h2>
-                <p class="small muted">Bài viết vẫn giữ nguyên trong trình duyệt. Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại) rồi bấm Lưu lại.</p>
-                <div class="row-wrap">
-                  <button type="button" class="btn btn--primary btn--sm" data-sw-wr-retry-save>${TA.icon('repeat')}Lưu lại</button>
-                </div>
-              </section>`);
-            await new Promise((resolve) => {
-              const btn = stageEl.querySelector('[data-sw-wr-retry-save]');
-              if (btn) btn.addEventListener('click', resolve, { once: true });
-              else resolve();
-            });
+          while (alive && !sessionLost && Object.values(answers).some((a) => a.dirty)) {
+            setPhase('Chưa lưu được', 'danger');
+            renderUnsavedCard();
+            const act = await waitAction();
+            if (!alive) return;
+            if (act === 'trim') {
+              for (const a of Object.values(answers)) {
+                if (a.dirty && charCount(a.text) > MAX_ANSWER_CHARS) {
+                  a.text = trimToLimit(a.text);
+                  a.problem = null;
+                }
+              }
+            }
+            setPhase('Đang nộp', 'info');
             await saveDirty();
           }
           if (!alive) return;
+          if (sessionLost) { showSessionLost(); return; }
 
-          await TA.sw.api.post(`/writing/sessions/${encodeURIComponent(sessionId)}/finish`, {});
+          // Nộp lỗi (bộ máy khởi động lại, mất kết nối…): mọi câu đã lưu, cho nộp lại tại chỗ
+          // hoặc nộp sau ở trang xem lại, thay vì thẻ cụt.
+          for (;;) {
+            try {
+              await TA.sw.api.post(`/writing/sessions/${encodeURIComponent(sessionId)}/finish`, {});
+              break;
+            } catch (err) {
+              if (!alive) return;
+              if (Number(err && err.status) === 404) { sessionLost = 'gone'; showSessionLost(); return; }
+              runState = 'error'; // bài đã lưu hết: rời trang không mất gì, không cần hỏi chặn
+              setHeading(exam.title, 'Bài viết đã lưu, chưa nộp');
+              setPhase('Chưa nộp', 'danger');
+              stageEl.innerHTML = String(html`
+                <section class="card card--roomy stack" role="alert" data-sw-wr-finish-failed>
+                  <h2 class="card__title sw-error-text">${TA.icon('alert')}Chưa nộp được bài Writing</h2>
+                  <p class="small">${(err && (err.userMessage || err.message)) || 'Lỗi kết nối.'}</p>
+                  <p class="small muted">Bài viết đã được lưu lên bộ máy, không mất gì. Bấm <strong>Nộp lại</strong> khi bộ máy sẵn sàng, hoặc mở <strong>Bài đã làm</strong> → bài này → <strong>Nộp bài với phần đã lưu</strong> để nộp sau.</p>
+                  <div class="row-wrap">
+                    <button type="button" class="btn btn--primary btn--sm" data-sw-wr-retry-finish>${TA.icon('repeat')}Nộp lại</button>
+                    <a class="btn btn--sm" href="#/sw/writing-review/${encodeURIComponent(sessionId)}">Xem bài đã lưu</a>
+                    <a class="btn btn--ghost btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+                  </div>
+                </section>`);
+              await waitAction();
+              if (!alive) return;
+              runState = 'saving';
+              setHeading(exam.title, 'Đang nộp bài Writing…');
+              setPhase('Đang nộp', 'info');
+            }
+          }
           if (!alive) return;
-          clearLocalDraft(examId);
+          clearLocalDraft(examId, qs);
           runState = 'done';
           TA.ui.toast('Đã nộp bài Writing.');
           TA.router.navigate(`/sw/writing-review/${encodeURIComponent(sessionId)}`, { replace: true });
         } catch (err) {
           if (!alive) return;
           runState = 'error';
+          if (autosaveTimer) { clearInterval(autosaveTimer); autosaveTimer = null; }
+          if (sessionId) {
+            saveLocalDraft(examId, answers);
+            for (const a of Object.values(answers)) a.dirty = false;
+          }
           renderTargetsBar();
+          if (clockBox) clockBox.hidden = true;
+          if (navEl) navEl.innerHTML = '';
+          setPhase('Lỗi', 'danger');
           stageEl.innerHTML = String(html`
             <section class="card card--roomy stack" role="alert">
               <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tiếp tục được phiên Writing</h2>
               <p class="small">${(err && (err.userMessage || err.message)) || String(err)}</p>
+              ${sessionId ? html`<p class="small muted">Bài viết vẫn còn trong bản nháp trên máy này: mở lại đề và chọn “Khôi phục bản nháp” để làm tiếp.</p>` : ''}
               <div class="row-wrap">
                 <a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a>
               </div>
@@ -819,8 +969,83 @@
         }
       }
 
+      // Chờ người học bấm một nút trên thẻ lỗi (Lưu lại / Cắt bớt / Nộp lại); các nút gắn qua ctx.on.
+      function waitAction() {
+        return new Promise((resolve) => { pendingAction = resolve; });
+      }
+      function resolveAction(kind) {
+        const done = pendingAction;
+        pendingAction = null;
+        if (done) done(kind);
+      }
+
+      function renderUnsavedCard() {
+        const pending = Object.entries(answers).filter(([, a]) => a.dirty);
+        const long = pending.filter(([, a]) => a.problem === 'too-long');
+        const other = pending.filter(([, a]) => a.problem !== 'too-long');
+        const offline = other.some(([, a]) => !a.problem || a.problem === 'retry');
+        stageEl.innerHTML = String(html`
+          <section class="card card--roomy stack" role="alert" data-sw-wr-unsaved>
+            <h2 class="card__title sw-error-text">${TA.icon('alert')}Có câu chưa lưu được lên bộ máy</h2>
+            ${long.map(([q]) => html`<p class="small">${tooLongNote(q)}</p>`)}
+            ${other.map(([q, a]) => html`<p class="small">Câu ${q}: ${a.error || 'lỗi kết nối'}</p>`)}
+            <p class="small muted">Bài viết vẫn giữ nguyên trong trình duyệt và trong bản nháp trên máy này.${offline ? html` Nếu Nhịp đã tắt, bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại rồi bấm Lưu lại.` : ''}</p>
+            <div class="row-wrap">
+              ${long.length ? html`<button type="button" class="btn btn--primary btn--sm" data-sw-wr-trim>Cắt phần vượt ${formatCount(MAX_ANSWER_CHARS)} ký tự rồi lưu</button>` : ''}
+              ${other.length ? html`<button type="button" class="btn ${long.length ? '' : 'btn--primary'} btn--sm" data-sw-wr-retry-save>${TA.icon('repeat')}Lưu lại</button>` : ''}
+              <a class="btn btn--ghost btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+            </div>
+          </section>`);
+      }
+
+      // Bài làm đã bị xoá / đã nộp ở nơi khác: thử lại vô ích. Báo rõ, giữ bản nháp, cho lối ra.
+      function showSessionLost() {
+        if (autosaveTimer) { clearInterval(autosaveTimer); autosaveTimer = null; }
+        saveLocalDraft(examId, answers);
+        for (const a of Object.values(answers)) a.dirty = false;
+        runState = 'error';
+        renderTargetsBar();
+        if (clockBox) clockBox.hidden = true;
+        if (navEl) navEl.innerHTML = '';
+        setSaveLabel('');
+        setNote('');
+        const submitted = sessionLost === 'submitted';
+        setHeading(exam.title, submitted ? 'Bài này đã được nộp' : 'Bài làm không còn trên bộ máy');
+        setPhase(submitted ? 'Đã nộp ở nơi khác' : 'Bài đã bị xoá', 'danger');
+        stageEl.innerHTML = String(html`
+          <section class="card card--roomy stack" role="alert" data-sw-wr-lost="${submitted ? 'submitted' : 'gone'}">
+            <h2 class="card__title sw-error-text">${TA.icon('alert')}${submitted ? 'Bài này đã được nộp ở nơi khác' : 'Bài làm này đã bị xoá'}</h2>
+            <p class="small">${submitted
+              ? 'Lượt làm bài đã được nộp (có thể ở tab khác) nên không sửa thêm được.'
+              : html`Lượt làm bài không còn trên bộ máy (có thể vừa bị xoá ở tab khác hoặc trong <strong>Bài đã làm</strong>), nên không lưu tiếp được.`}</p>
+            <p class="small muted">Bài viết của bạn vẫn còn trong bản nháp trên máy này. Bấm <strong>Làm lại với bản nháp</strong> để mở lượt mới có sẵn chữ đã viết.</p>
+            <div class="row-wrap">
+              ${submitted ? html`<a class="btn btn--primary btn--sm" href="#/sw/writing-review/${encodeURIComponent(sessionId)}">Xem bài đã nộp</a>` : ''}
+              <button type="button" class="btn ${submitted ? '' : 'btn--primary'} btn--sm" data-sw-wr-restart>${TA.icon('repeat')}Làm lại với bản nháp</button>
+              <a class="btn btn--ghost btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+            </div>
+          </section>`);
+      }
+
       // ---- Events ----
       ctx.on('click', '[data-sw-wr-begin]', () => beginExam());
+      ctx.on('click', '[data-sw-wr-retry-save]', () => resolveAction('retry'));
+      ctx.on('click', '[data-sw-wr-trim]', () => resolveAction('trim'));
+      ctx.on('click', '[data-sw-wr-retry-finish]', () => resolveAction('retry'));
+      ctx.on('click', '[data-sw-wr-restart]', () => {
+        if (runState !== 'error' || !exam) return;
+        sessionId = null;
+        sessionLost = null;
+        currentQ = null;
+        for (const k of Object.keys(answers)) delete answers[k];
+        const localDraft = loadLocalDraft(examId);
+        restoreDraft = Boolean(localDraft && localDraft.answers && Object.values(localDraft.answers).some((v) => String(v || '').trim()));
+        runState = 'ready';
+        setNote('');
+        setSaveLabel('');
+        renderTargetsBar();
+        renderStartScreen();
+      });
       ctx.on('change', '[data-sw-wr-self]', (e, el) => { selfStudy = Boolean(el.checked); });
       ctx.on('change', '[data-sw-wr-strict]', (e, el) => { strictMode = Boolean(el.checked); });
       ctx.on('change', '[data-sw-wr-directions]', (e, el) => { withDirections = Boolean(el.checked); });
@@ -901,10 +1126,14 @@
 
   TA.swWritingPractice = {
     WRITING_PARTS,
+    MAX_ANSWER_CHARS,
+    saveProblem,
+    trimToLimit,
     draftKey,
     loadLocalDraft,
     saveLocalDraft,
     clearLocalDraft,
+    confirmUntil,
     questionsLabel,
   };
 })(window.TA);

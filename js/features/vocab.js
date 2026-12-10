@@ -33,6 +33,8 @@
       const counts = {
         total: all.length,
         new: all.filter(TA.srs.isNew).length,
+        // Thẻ mới chưa có nghĩa chưa vào hàng ôn (TA.srs.buildQueue), nên Ôn tập/Hành trình đếm ít hơn: ghi rõ
+        newNoMeaning: all.filter((c) => TA.srs.isNew(c) && !String(c.meaning || '').trim()).length,
         mature: all.filter(TA.srs.isMature).length,
         due: all.filter((c) => TA.srs.isDue(c, today)).length,
       };
@@ -67,7 +69,8 @@
         <div class="card" style="margin-bottom:24px">
           <div class="stat-row">
             <div class="stat"><span class="stat__label">Tổng số từ</span><span class="stat__value">${counts.total}</span></div>
-            <div class="stat"><span class="stat__label">Chưa học</span><span class="stat__value">${counts.new}</span></div>
+            <div class="stat"><span class="stat__label">Chưa học</span><span class="stat__value">${counts.new}</span>
+              ${counts.newNoMeaning ? html`<span class="xs muted">${counts.newNoMeaning} từ chưa có nghĩa, chưa vào ôn</span>` : ''}</div>
             <div class="stat"><span class="stat__label">Đã vững (≥ 21 ngày)</span><span class="stat__value">${counts.mature}</span></div>
             <div class="stat"><span class="stat__label">Đến hạn hôm nay</span><span class="stat__value">${counts.due}</span>
               ${counts.due ? html`<a class="link-btn" href="#/review">Ôn ngay ${TA.icon('arrow-right')}</a>` : ''}</div>
@@ -101,8 +104,12 @@
     mount(root, ctx) {
       const search = root.querySelector('#vocab-search');
       // n: null → mỗi lần tìm/lọc lại bắt đầu từ trang đầu
-      const onSearch = U.debounce(() => ctx.setQuery({ q: search.value, n: null }), 220);
-      search.addEventListener('input', onSearch);
+      // Gõ IME (Telex) dở dang: vẽ lại sẽ thay ô tìm và làm hỏng chữ đang gõ, nên chỉ tìm sau compositionend
+      let composing = false;
+      const onSearch = U.debounce(() => { if (!composing) ctx.setQuery({ q: search.value, n: null }); }, 220);
+      ctx.on('compositionstart', '#vocab-search', () => { composing = true; onSearch.cancel(); });
+      ctx.on('compositionend', '#vocab-search', () => { composing = false; onSearch(); });
+      ctx.on('input', '#vocab-search', () => onSearch());
       ctx.cleanup(() => onSearch.cancel());   // rời trang trong 220 ms thì không kéo người học quay lại #/vocab
       ctx.on('click', '[data-filter]', (e, b) => ctx.setQuery({ status: b.dataset.filter, q: search.value, n: null }));
       ctx.on('click', '[data-action="more"]', () => ctx.setQuery({ q: search.value, n: Math.max(PAGE, Number(ctx.query.n) || PAGE) + PAGE }));
