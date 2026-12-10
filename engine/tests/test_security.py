@@ -52,3 +52,23 @@ def test_video_import_routes_require_origin(app):
     res = client.post("/api/videos/upload?filename=a.mp4", content=b"x", headers=evil)
     assert res.status_code == 403
     assert client.get("/api/videos/capabilities").status_code == 200
+
+
+def test_json_bodies_are_capped(app):
+    """Pentest F-14: JSON bodies are read with a cap (413), declared or chunked."""
+    client = TestClient(app, base_url="http://127.0.0.1:8765")
+    origin = {"Origin": "http://127.0.0.1:8765", "Content-Type": "application/json"}
+    big = b'{"exam_id": "' + b"x" * (1024 * 1024 + 10) + b'"}'
+    res = client.post("/api/sessions", content=big, headers=origin)
+    assert res.status_code == 413
+    assert "MB" in res.json()["detail"]
+
+    def chunks():
+        for _ in range(40):
+            yield b"x" * (64 * 1024)
+
+    res = client.post("/api/sessions", content=chunks(), headers=origin)
+    assert res.status_code == 413
+    assert client.post("/api/sessions", content=b"{oops", headers=origin).status_code == 400
+    small = client.post("/api/sessions", json={"exam_id": "khong-co"}, headers=origin)
+    assert small.status_code not in (400, 413)

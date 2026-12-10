@@ -50,8 +50,37 @@ from toeic_grader.sessions import SessionBusy, SessionError, SessionNotFound, Se
 from toeic_grader.writing_sessions import MAX_ANSWER_CHARS, WritingStore
 
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # 60 s of 16 kHz 16-bit mono is ~1.9 MB
+# JSON bodies are plain text (timings, a new session, a Writing draft): a few dozen KB at most.
+MAX_JSON_BYTES = 1024 * 1024
+MAX_DRAFT_BYTES = 2 * 1024 * 1024
 
 log = logging.getLogger(__name__)
+
+
+def _too_big(limit: int) -> HTTPException:
+    return HTTPException(413, f"Dữ liệu gửi lên lớn hơn {limit / (1024 * 1024):g} MB")
+
+
+async def _read_body(request: Request, limit: int) -> bytes:
+    """The request body, capped: a declared Content-Length over the cap is refused before
+    reading; an undeclared (chunked) body is read only up to the cap (pentest F-14)."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > limit:
+        raise _too_big(limit)
+    buf = bytearray()
+    async for chunk in request.stream():
+        buf += chunk
+        if len(buf) > limit:
+            raise _too_big(limit)
+    return bytes(buf)
+
+
+async def _read_json(request: Request, limit: int = MAX_JSON_BYTES) -> Any:
+    try:
+        return json.loads(await _read_body(request, limit))
+    except ValueError as exc:  # JSONDecodeError, UnicodeDecodeError
+        raise HTTPException(400, "JSON không hợp lệ") from exc
+
 
 _LONE_SURROGATE = re.compile("[\ud800-\udfff]")
 
@@ -432,10 +461,7 @@ async def save_timing(request: Request, id: Annotated[str, Query()]) -> dict[str
     entry = _entry(request, id)
     if entry.video is None:
         raise HTTPException(404, "Không phải đề video")
-    try:
-        data = await request.json()
-    except json.JSONDecodeError as exc:
-        raise HTTPException(400, "JSON không hợp lệ") from exc
+    data = await _read_json(request)
     if not isinstance(data, dict):
         raise HTTPException(400, "JSON phải là object")
     video = entry.video
@@ -471,9 +497,7 @@ async def save_frame(
     from toeic_grader.exams.video_tools import MAX_FRAME_BYTES, assets_dir, save_frame
 
     entry = _video_entry(request, id)
-    body = await request.body()
-    if len(body) > MAX_FRAME_BYTES:
-        raise HTTPException(413, "Ảnh quá lớn")
+    body = await _read_body(request, MAX_FRAME_BYTES)
     try:
         rel = save_frame(entry.video, q, body)  # type: ignore[arg-type]
     except ExamError as exc:
@@ -604,10 +628,7 @@ def list_sessions(request: Request) -> list[dict[str, Any]]:
 
 @router.post("/sessions")
 async def create_session(request: Request) -> dict[str, str]:
-    try:
-        body = await request.json()
-    except json.JSONDecodeError as exc:
-        raise HTTPException(400, "JSON không hợp lệ") from exc
+    body = await _read_json(request)
     exam_id = body.get("exam_id") if isinstance(body, dict) else None
     if not isinstance(exam_id, str):
         raise HTTPException(400, "thiếu exam_id")
@@ -1298,9 +1319,10 @@ async def save_writing_draft(request: Request, id: Annotated[str, Query()]) -> d
     from toeic_grader.exams import writing_import
 
     folder = _writing_folder(request, id)
+    data = await _read_json(request, MAX_DRAFT_BYTES)
     try:
-        report = writing_import.save_pack(folder, await request.json())
-    except (ExamError, json.JSONDecodeError) as exc:
+        report = writing_import.save_pack(folder, data)
+    except ExamError as exc:
         raise HTTPException(400, str(exc)) from exc
     return {"ok": report.ok, "errors": report.errors}
 
@@ -1313,7 +1335,7 @@ async def save_writing_picture(
     from toeic_grader.exams import writing_import
 
     folder = _writing_folder(request, id)
-    data = await request.body()
+    data = await _read_body(request, writing_import.MAX_FILE_BYTES)
     try:
         return {"image": writing_import.save_picture(folder, q, data)}
     except ExamError as exc:
