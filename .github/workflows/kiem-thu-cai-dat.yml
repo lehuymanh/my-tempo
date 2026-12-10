@@ -51,11 +51,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: 24
-      - uses: astral-sh/setup-uv@v10.4.2  # setup-uv chỉ có tag đủ số, không có tag gộp v10
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           version: "0.12.20"
           enable-cache: true
@@ -69,7 +69,7 @@ jobs:
         run: node tools/install-e2e.mjs --ci --noi-viet ${{ matrix.them }} --work "${{ runner.temp }}/install-e2e"
       - name: Lưu kết quả, nhật ký, ảnh lúc trượt
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6.0.0
         with:
           name: kiem-thu-cai-dat-${{ matrix.ten }}
           path: ${{ runner.temp }}/install-e2e/ket-qua
