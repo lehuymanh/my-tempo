@@ -6,7 +6,7 @@
 (function (TA) {
   'use strict';
 
-  const { html, toElement } = TA.h;
+  const { html, toElement, attr } = TA.h;
 
   // ---------- Toast ----------
   let toastHost = null;
@@ -136,7 +136,11 @@
   }
 
   // ---------- Hộp xác nhận ----------
-  function confirm({ title, message, confirmLabel = 'Đồng ý', cancelLabel = 'Huỷ', danger = false }) {
+  /**
+   * → Promise<boolean>. choices (tuỳ chọn): [{ name, label, hint?, checked? }] hiện thành ô tick dưới lời nhắn; khi đó bấm
+   * đồng ý trả về đối tượng { [name]: boolean } (truthy, nên `if (!ok) return` vẫn đúng), huỷ trả false.
+   */
+  function confirm({ title, message, confirmLabel = 'Đồng ý', cancelLabel = 'Huỷ', danger = false, choices = null }) {
     return new Promise((resolve) => {
       // Tên và mô tả cho trình đọc màn hình: đọc câu hỏi và cảnh báo trước nút
       const id = TA.util.uid('dlg');
@@ -145,6 +149,8 @@
           <div class="dialog__body">
             <h2 class="dialog__title" id="${id}-t">${title}</h2>
             ${message ? html`<p class="dialog__text" id="${id}-d">${message}</p>` : ''}
+            ${choices && choices.length ? html`<div class="dialog__choices">${choices.map((c) => html`
+              <label class="check"><input type="checkbox" data-choice="${c.name}"${attr('checked', c.checked)}><span>${c.label}${c.hint ? html`<span class="dialog__hint">${c.hint}</span>` : ''}</span></label>`)}</div>` : ''}
           </div>
           <div class="dialog__foot">
             <button type="button" class="btn btn--ghost" value="cancel">${cancelLabel}</button>
@@ -166,7 +172,12 @@
       };
       if (TA.bus) off = TA.bus.on('route:change', (p) => { if (!p || p.path !== path0) finish(false); });
       dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(false); });
-      dlg.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => finish(b.value === 'ok')));
+      const picked = () => {
+        const out = {};
+        dlg.querySelectorAll('input[data-choice]').forEach((el) => { out[el.getAttribute('data-choice')] = !!el.checked; });
+        return out;
+      };
+      dlg.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => finish(b.value === 'ok' && (choices && choices.length ? picked() : true))));
       dlg.showModal();
       dlg.querySelector(danger ? 'button[value=cancel]' : 'button[value=ok]').focus();
     });

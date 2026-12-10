@@ -278,6 +278,19 @@
       rev = j.rev;
       seen.clear();
     },
+    /**
+     * Cài đặt → Xoá dữ liệu: máy chủ xoá dữ liệu học, tệp đính kèm, và tuỳ chọn bài Nói & Viết (sw), bản sao lưu (backups)
+     * trong một yêu cầu (POST /api/reset). Trả về phản hồi của máy chủ: { removed, safetyBackup, notRemoved }.
+     */
+    async resetAll(state, { sw = false, backups = false } = {}) {
+      tracker.reset();
+      unacked = [];
+      dropOutbox();
+      const j = await post('/api/reset', { client: api.client, data: state, sw: !!sw, backups: !!backups });
+      rev = j.rev;
+      seen.clear();
+      return j;
+    },
     bytes() { return lastChars * 2; },
     async clear() {},
   };

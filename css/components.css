@@ -966,3 +966,7 @@ body:has(.exam.is-running) .toasts { bottom: 72px; }
 .spell-hint { display: flex; gap: 6px; align-items: flex-start; }
 .spell-hint + .spell-hint { margin-top: 4px; }
 .spell-hint svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--warn); }
+
+/* Hộp xác nhận có ô tick chọn phạm vi (TA.ui.confirm({ choices })): mỗi lựa chọn một dòng, dòng phụ nhỏ dưới nhãn */
+.dialog__choices { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-4); }
+.dialog__hint { display: block; color: var(--ink-3); font-size: var(--fs-xs); margin-top: 2px; }

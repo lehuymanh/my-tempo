@@ -329,11 +329,20 @@
     TA.bus.emit('store:change', { reason: 'replace' });
   }
 
-  async function reset() {
-    state = defaults();
-    if (typeof TA.storage.main.replaceAll === 'function') await TA.storage.main.replaceAll(state);
-    else await TA.storage.main.save(state);
+  /**
+   * Về trạng thái mặc định. opts { sw, backups } chỉ có nghĩa ở chế độ máy chủ (xoá thêm bài Nói & Viết, bản sao lưu;
+   * remote.js resetAll). Trả về phản hồi của máy chủ (hoặc null). Lưu không được thì ném lỗi và giữ nguyên trạng thái trong trang.
+   */
+  async function reset(opts = {}) {
+    const next = defaults();
+    const main = TA.storage.main;
+    let out = null;
+    if (typeof main.resetAll === 'function') out = await main.resetAll(next, opts);
+    else if (typeof main.replaceAll === 'function') await main.replaceAll(next);
+    else await main.save(next);
+    state = next;
     TA.bus.emit('store:change', { reason: 'reset' });
+    return out;
   }
 
   /** Chạy fn trên trạng thái (được theo dõi ở chế độ máy chủ) mà không lưu: dùng khi chỉ lưu nếu có đổi. */
