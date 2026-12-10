@@ -705,6 +705,8 @@ async def upload_item(
         )
     except SessionNotFound as exc:
         raise HTTPException(404, "Không tìm thấy bài làm hoặc câu") from exc
+    except SessionBusy as exc:  # old recording locked or read-only: nothing was changed
+        raise HTTPException(409, str(exc)) from exc
     except SessionError as exc:
         raise HTTPException(400, str(exc)) from exc
     if _config(request).pipeline.run == "immediate":

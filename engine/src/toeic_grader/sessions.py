@@ -248,14 +248,23 @@ class SessionStore:
                 if overrun > 0:
                     flags.append("overrun")
                 tail_rel = f"audio/q{q}_tail.wav"
-                (folder / tail_rel).write_bytes(tail_wav)
-
-            else:
-                # A tail left by an earlier take would make this one look over time (P6 lỗi 10).
-                (folder / "audio" / f"q{q}_tail.wav").unlink(missing_ok=True)
 
             main_rel = f"audio/q{q}.wav"
-            (folder / main_rel).write_bytes(main_wav)
+            tail_file = folder / "audio" / f"q{q}_tail.wav"
+            # Main first, overwritten in place: a locked or read-only old take fails before anything
+            # is written (no orphan tail), and the analysis worker may still have the old file open.
+            try:
+                (folder / main_rel).write_bytes(main_wav)
+                if tail_wav:
+                    tail_file.write_bytes(tail_wav)
+                else:  # an earlier take's tail would make this one look over time (P6 lỗi 10)
+                    tail_file.unlink(missing_ok=True)
+            except PermissionError as exc:  # Windows: sharing violation or read-only file
+                raise SessionBusy(
+                    "Không ghi được bản ghi âm: tệp cũ đang được mở ở chỗ khác (trình phát "
+                    "nhạc, phần mềm diệt virus) hoặc chỉ đọc. Đóng chương trình đó rồi thử nộp "
+                    "lại sau ít giây."
+                ) from exc
             with conn:
                 conn.execute(
                     "UPDATE items SET audio_path = ?, duration_s = ?, quality_flags_json = ?, "

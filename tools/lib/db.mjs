@@ -233,7 +233,8 @@ export function assembleState(h, { logWindow = LOG_WINDOW } = {}) {
  */
 export function backupTo(h, dest) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-  const tmp = path.join(path.dirname(dest), `.${path.basename(dest)}.${process.pid}-${crypto.randomBytes(4).toString('hex')}.tmp`);
+  // Tên tạm ngắn: SQLite (khác fs của Node) không mở được đường dẫn quá ~260 ký tự trên Windows (du-lieu/ nằm sâu)
+  const tmp = path.join(path.dirname(dest), `.${crypto.randomBytes(6).toString('hex')}.tmp`);
   try {
     h.db.exec(`VACUUM INTO '${String(tmp).replace(/'/g, "''")}'`);
     fs.renameSync(tmp, dest);
