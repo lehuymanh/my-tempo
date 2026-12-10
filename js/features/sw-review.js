@@ -651,6 +651,13 @@
         const failedItems = recorded.filter((i) => ((analysisMap[i.q] || {}).status || i.status) === 'failed');
         const failCause = failedItems.length ? TA.sw.analysisErrorInfo((analysisMap[failedItems[0].q] || {}).error).message : '';
         const gradeBlocked = TA.sw.speakingGradeBlock(session.items || [], analysisMap);
+        // Phiên dừng trước khi ghi xong câu đầu (đóng trang, rời phòng): không có gì để chấm, chỉ đường làm lại.
+        const nothingRecorded = !recorded.length && !session.completed_at && !gradeSummary;
+        const redoHref = nothingRecorded && session.exam_id
+          ? (TA.swGuide && session.practice && Array.isArray(session.questions) && session.questions.length
+            ? TA.swGuide.retryRoute('speaking', session.exam_id, session.questions, { selfStudy: false })
+            : `#/sw/speaking/${encodeURIComponent(session.exam_id)}`)
+          : '';
 
         box.innerHTML = String(html`
           <div class="stack">
@@ -668,13 +675,26 @@
               ${scSum && scSum.checkedCount ? html`<span class="chip chip--info" data-sw-sc-summary>Tự rà ${scSum.checkedCount}/${scSum.total} câu${scSum.scoredCount ? ` · ${scSum.rawScore}/${scSum.rawMax} điểm` : ''}</span>` : ''}
             </div>
             ${failCause ? html`<p class="small sw-error-text" data-sw-rev-fail-cause>Câu ${failedItems.map((i) => i.q).join(', ')} phân tích lỗi: ${failCause}</p>` : ''}
+            ${nothingRecorded ? html`
+              <div class="sw-rev-empty stack-sm" data-sw-rev-empty>
+                <p class="small">Bài này chưa có bản ghi nào: phiên đã dừng trước khi ghi xong câu đầu tiên, nên chưa có gì để phân tích hay chấm.</p>
+                <div class="row-wrap">
+                  ${redoHref ? html`<a class="btn btn--primary btn--sm" href="${redoHref}">${TA.icon('repeat')}Làm lại bài này</a>` : ''}
+                  <a class="btn btn--ghost btn--sm" href="#/sw?tab=attempts">Về Bài đã làm</a>
+                </div>
+              </div>` : ''}
             <div data-sw-rev-score-slot>
               ${gradeSummary ? renderScoreSummary(gradeSummary) : ''}
             </div>
           </div>`);
 
         const scoreSlot = box.querySelector('[data-sw-rev-score-slot]');
-        if (!gradeSummary && scoreSlot && TA.swGrade) {
+        if (nothingRecorded && gradeHost) {
+          if (gradeHandle) gradeHandle.destroy();
+          gradeHost = null;
+          gradeHandle = null;
+        }
+        if (!gradeSummary && !nothingRecorded && scoreSlot && TA.swGrade) {
           // Vẽ lại (poll phân tích, tự rà, Kiểm tra lại điểm) chỉ chuyển khối chấm sang ô mới, không dựng lại:
           // dựng lại sẽ xoá lượt chấm tự động đang chạy và thông báo lỗi của nó.
           const graded = Object.keys(gradesMap).length;

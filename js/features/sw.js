@@ -335,7 +335,7 @@
           const q = { ...(ctx.query || {}), tab: sec.id };
           const qs = new URLSearchParams(q).toString();
           try {
-            history.replaceState(null, '', `#/sw${qs ? `?${qs}` : ''}`);
+            history.replaceState(history.state, '', `#/sw${qs ? `?${qs}` : ''}`); // giữ nhipIdx của router.js
           } catch { /* ignore */ }
         }
       };

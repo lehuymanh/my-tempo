@@ -737,6 +737,7 @@
       graded7d: recentList.filter((a) => a.statusInfo.id === 'graded').length,
       recent7dCount: recentList.length,
       recentItems,
+      recentDays: [...new Set(recentList.map((a) => extractDay(a)).filter(Boolean))], // tổng kết tuần đếm mọi ngày, không chỉ 5 lượt
     };
   }
 

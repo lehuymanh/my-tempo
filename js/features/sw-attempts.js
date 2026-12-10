@@ -278,28 +278,38 @@
       hydrateScores(shown);
     }
 
+    // Nạp điểm theo từng đợt 15 lượt cho tới hết danh sách đang hiện (không dừng ở 15 lượt đầu);
+    // lượt đang nạp dở không gọi lại khi danh sách vẽ lại giữa chừng.
+    const SCORE_BATCH = 15;
+    const scoreInflight = new Set();
     async function hydrateScores(list) {
-      const graded = list.filter((a) => a.statusInfo.id === 'graded' && !scoreCache.has(scoreKey(a))).slice(0, 15);
-      if (!graded.length) return;
-      await Promise.all(graded.map(async (a) => {
-        const key = scoreKey(a);
-        try {
-          let scoreObj = null;
-          if (a.kind === 'writing') {
-            const detail = await TA.sw.api.get(`/writing/sessions/${encodeURIComponent(a.id)}`);
-            scoreObj = detail && detail.summary && detail.summary.score ? detail.summary.score : null;
-          } else {
-            const gr = await TA.sw.api.get(`/sessions/${encodeURIComponent(a.id)}/grades`);
-            scoreObj = gr && gr.summary && gr.summary.score ? gr.summary.score : null;
+      const graded = list.filter((a) => a.statusInfo.id === 'graded'
+        && !scoreCache.has(scoreKey(a)) && !scoreInflight.has(scoreKey(a)));
+      for (let i = 0; i < graded.length && alive; i += SCORE_BATCH) {
+        const batch = graded.slice(i, i + SCORE_BATCH);
+        for (const a of batch) scoreInflight.add(scoreKey(a));
+        await Promise.all(batch.map(async (a) => {
+          const key = scoreKey(a);
+          try {
+            let scoreObj = null;
+            if (a.kind === 'writing') {
+              const detail = await TA.sw.api.get(`/writing/sessions/${encodeURIComponent(a.id)}`);
+              scoreObj = detail && detail.summary && detail.summary.score ? detail.summary.score : null;
+            } else {
+              const gr = await TA.sw.api.get(`/sessions/${encodeURIComponent(a.id)}/grades`);
+              scoreObj = gr && gr.summary && gr.summary.score ? gr.summary.score : null;
+            }
+            if (!alive) return;
+            if (scoreObj) {
+              scoreCache.set(key, scoreObj);
+              const badgeSlot = [...root.querySelectorAll('[data-sw-attempt-score]')].find((el) => el.dataset.swAttemptScore === key);
+              if (badgeSlot) badgeSlot.innerHTML = String(renderScoreBadge(a, scoreObj));
+            }
+          } catch { /* giữ trống nếu không đọc được */ } finally {
+            scoreInflight.delete(key);
           }
-          if (!alive) return;
-          if (scoreObj) {
-            scoreCache.set(key, scoreObj);
-            const badgeSlot = [...root.querySelectorAll('[data-sw-attempt-score]')].find((el) => el.dataset.swAttemptScore === key);
-            if (badgeSlot) badgeSlot.innerHTML = String(renderScoreBadge(a, scoreObj));
-          }
-        } catch { /* giữ trống nếu không đọc được */ }
-      }));
+        }));
+      }
     }
 
     async function loadAttempts({ silent = false } = {}) {
@@ -394,6 +404,13 @@
         await loadAttempts({ silent: true });
       } catch (err) {
         if (!alive) return;
+        if (err && err.status === 404) {
+          // Thẻ cũ: bài đã bị xoá ở tab khác. Làm mới để thẻ biến mất thay vì báo lỗi mãi.
+          scoreCache.delete(`${kind}:${id}`);
+          TA.ui.toast('Bài làm này đã được xoá trước đó. Đã làm mới danh sách.');
+          await loadAttempts({ silent: true });
+          return;
+        }
         btn.disabled = false;
         TA.ui.toast((err && (err.userMessage || err.message)) || 'Không xoá được bài làm.', { type: 'error' });
       }

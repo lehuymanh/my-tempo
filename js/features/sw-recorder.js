@@ -195,6 +195,24 @@ registerProcessor("gate-recorder", GateRecorder);
     return peak < MIC_QUIET_RMS ? 'quiet' : 'ok';
   }
 
+  // Bản ghi cả lượt không có khung 20 ms nào vượt ngưỡng "mic không thu được tiếng" của bước kiểm tra mic:
+  // mic đã ngắt, tắt tiếng hoặc thiết bị ngủ (tiếng ồn phòng yên tĩnh vẫn cao hơn).
+  function isSilent(samples, frame = 320) {
+    if (!samples || !samples.length) return true;
+    const limit = MIC_QUIET_RMS * MIC_QUIET_RMS * frame;
+    for (let i = 0; i < samples.length; i += frame) {
+      const end = Math.min(samples.length, i + frame);
+      let e = 0;
+      for (let j = i; j < end; j++) e += samples[j] * samples[j];
+      if (e * (frame / (end - i)) >= limit) return false;
+    }
+    return true;
+  }
+
+  // AudioContext bị tạm dừng giữa lượt ghi (tai nghe Bluetooth ngủ, đổi thiết bị âm thanh): thử chạy lại,
+  // quá thời gian này vẫn chưa chạy thì kết thúc lượt ghi để phòng luyện báo người học thay vì treo.
+  const RESUME_WAIT_MS = 1500;
+
   function round3(x) {
     return Math.round(x * 1000) / 1000;
   }
@@ -367,6 +385,7 @@ registerProcessor("gate-recorder", GateRecorder);
       this._tickListeners = new Set();
       this.lastTick = null;
       this._closed = false;
+      this._resumeTimer = null;
     }
 
     async init() {
@@ -409,6 +428,13 @@ registerProcessor("gate-recorder", GateRecorder);
       sink.gain.value = 0;
       source.connect(this.node).connect(sink).connect(this.ctx.destination);
       this.node.port.onmessage = (event) => this._onMessage(event.data);
+      // Theo dõi sức khoẻ trong lúc ghi: mic rút / hỏng ('ended') và AudioContext bị tạm dừng ('statechange').
+      if (typeof this.ctx.addEventListener === 'function') {
+        this.ctx.addEventListener('statechange', () => this._watchState());
+      }
+      if (this.track && typeof this.track.addEventListener === 'function') {
+        this.track.addEventListener('ended', () => this._interrupt('mic_ended'));
+      }
       this.setMic(false);
     }
 
@@ -418,6 +444,65 @@ registerProcessor("gate-recorder", GateRecorder);
 
     async resume() {
       if (this.ctx && this.ctx.state !== 'running') await this.ctx.resume();
+    }
+
+    /** Lý do bộ ghi không dùng được ('' nếu ổn): mic đã ngắt, AudioContext đã đóng hoặc không chạy lại được. */
+    async ready(timeoutMs = RESUME_WAIT_MS) {
+      if (this._closed || !this.ctx) return 'closed';
+      if (this.track && this.track.readyState === 'ended') return 'mic_ended';
+      if (this.ctx.state === 'closed') return 'audio_closed';
+      if (this.ctx.state !== 'running') {
+        let timer = null;
+        await Promise.race([
+          Promise.resolve().then(() => this.ctx.resume()).catch(() => {}),
+          new Promise((r) => { timer = setTimeout(r, timeoutMs); }),
+        ]);
+        clearTimeout(timer);
+        if (this.ctx.state !== 'running') return 'audio_suspended';
+      }
+      return '';
+    }
+
+    _watchState() {
+      if (this._closed || !this.ctx) return;
+      const p = this._pending;
+      if (this.ctx.state === 'running') {
+        if (this._resumeTimer) { clearTimeout(this._resumeTimer); this._resumeTimer = null; }
+        if (p && p.suspendedAt !== null) {
+          p.suspendedMs += perfNow() - p.suspendedAt;
+          p.suspendedAt = null;
+        }
+        return;
+      }
+      if (!p) return;
+      if (this.ctx.state === 'closed') { this._interrupt('audio_closed'); return; }
+      if (p.suspendedAt === null) p.suspendedAt = perfNow();
+      try {
+        const r = this.ctx.resume();
+        if (r && typeof r.catch === 'function') r.catch(() => {});
+      } catch { /* ignore */ }
+      if (!this._resumeTimer) {
+        this._resumeTimer = setTimeout(() => {
+          this._resumeTimer = null;
+          if (this._pending === p && this.ctx && this.ctx.state !== 'running') this._interrupt('audio_suspended');
+        }, RESUME_WAIT_MS);
+      }
+    }
+
+    // Kết thúc lượt ghi đang chạy sớm, giữ phần đã ghi được; diag.interrupted cho phòng luyện biết lý do.
+    _interrupt(reason) {
+      const p = this._pending;
+      if (!p) return;
+      this._pending = null;
+      if (this._resumeTimer) { clearTimeout(this._resumeTimer); this._resumeTimer = null; }
+      try { this.node && this.node.port.postMessage({ type: 'cancel' }); } catch { /* ignore */ }
+      if (p.suspendedAt !== null) {
+        p.suspendedMs += perfNow() - p.suspendedAt;
+        p.suspendedAt = null;
+      }
+      const out = this._finish(p);
+      out.diag.interrupted = reason;
+      p.resolve(out);
     }
 
     setMic(on) {
@@ -484,6 +569,7 @@ registerProcessor("gate-recorder", GateRecorder);
           max_tick_gap_ms: Math.round(p.maxTickGapMs),
           hidden_ms: p.hiddenAtOpen !== undefined ? Math.round(hiddenMsNow() - p.hiddenAtOpen) : null,
           long_task_ms: p.longAtOpen !== undefined ? Math.round(diag.longTaskMs - p.longAtOpen) : null,
+          audio_suspended_ms: Math.round(p.suspendedMs || 0),
         },
       };
     }
@@ -492,7 +578,10 @@ registerProcessor("gate-recorder", GateRecorder);
       if (this._pending) return Promise.reject(new Error('Đang ghi âm câu khác.'));
       const rate = this.rate;
       return new Promise((resolve, reject) => {
-        this._pending = { chunks: [], resolve, seconds, opened: null, maxTickGapMs: 0, onOpen, onProgress, onMark };
+        this._pending = {
+          chunks: [], resolve, seconds, opened: null, maxTickGapMs: 0, onOpen, onProgress, onMark,
+          suspendedAt: null, suspendedMs: 0,
+        };
         if (signal) {
           const onAbort = () => {
             if (!this._pending) return;
@@ -516,12 +605,16 @@ registerProcessor("gate-recorder", GateRecorder);
           };
         }
         this.node.port.postMessage(msg);
+        // Mic đã ngắt từ trước: kết thúc ngay thay vì ghi cả lượt im lặng. AudioContext đang dừng: thử chạy lại.
+        if (this.track && this.track.readyState === 'ended') this._interrupt('mic_ended');
+        else if (this.ctx && this.ctx.state !== 'running') this._watchState();
       });
     }
 
     close() {
       if (this._closed) return;
       this._closed = true;
+      if (this._resumeTimer) { clearTimeout(this._resumeTimer); this._resumeTimer = null; }
       if (this._pending) {
         try { this.node && this.node.port.postMessage({ type: 'cancel' }); } catch { /* ignore */ }
         this._pending = null;
@@ -545,6 +638,7 @@ registerProcessor("gate-recorder", GateRecorder);
     resampleTo16k,
     countCaptureGlitches,
     speechLevelDbfs,
+    isSilent,
     micError,
     micCheckVerdict,
     pageDiagnostics,

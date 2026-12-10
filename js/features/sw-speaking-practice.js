@@ -247,6 +247,21 @@
         ? TA.activeVocab.pick(TA.store && TA.store.get ? TA.store.get() : ctx.state, { limit: 3, seed: targetSeed })
         : [];
 
+      // Phiên đã tạo ở bộ máy và số câu đã bắt đầu tải lên: rời phòng khi chưa ghi câu nào thì xoá phiên rỗng,
+      // không để "Đang làm · Đã ghi 0/11 câu" nằm mãi trong Bài đã làm.
+      let activeSessionId = null;
+      let uploadsStarted = 0;
+      const dropEmptySession = (opts) => {
+        if (!activeSessionId || uploadsStarted > 0 || runState === 'done') return;
+        const id = activeSessionId;
+        activeSessionId = null;
+        try {
+          Promise.resolve(TA.sw.api.del(`/sessions/${encodeURIComponent(id)}`, opts)).catch(() => {});
+        } catch { /* ignore */ }
+      };
+      const onPageHide = () => dropEmptySession({ keepalive: true });
+      window.addEventListener('pagehide', onPageHide);
+
       // Câu đã ghi nhưng bộ máy chưa nhận: bản ghi chỉ còn trong trang (kể cả ở màn "chưa tải lên được", runState 'error').
       const unsent = new Set();
       const leaveRisky = () => runState === 'running' || runState === 'saving' || unsent.size > 0;
@@ -292,6 +307,8 @@
         alive = false;
         cancelActive();
         window.removeEventListener('beforeunload', onBeforeUnload);
+        window.removeEventListener('pagehide', onPageHide);
+        dropEmptySession();
         for (const fn of cleanups) { try { fn(); } catch { /* ignore */ } }
         if (recorder) {
           try { recorder.close(); } catch { /* ignore */ }
@@ -600,6 +617,54 @@
         if (plan.topupS > 0) await countdown(plan.topupS, signal);
       }
 
+      // Mic rút / hỏng hoặc AudioContext không chạy lại được (câu trước bị ngắt): mở lại mic trước khi bật
+      // RESPONSE TIME, để lượt ghi lại không ghi tiếp vào mic đã chết. Không mở lại được thì báo lỗi.
+      async function ensureRecorder() {
+        if (!recorder || typeof recorder.ready !== 'function') return;
+        if (!(await recorder.ready())) return;
+        setNote('Đang mở lại mic…');
+        const old = recorder;
+        recorder = null;
+        try { old.close(); } catch { /* ignore */ }
+        const rec = new TA.swRecorder.Recorder();
+        try {
+          await rec.init();
+        } catch (err) {
+          try { rec.close(); } catch { /* ignore */ }
+          throw err;
+        }
+        if (!alive) { rec.close(); throw new DOMException('aborted', 'AbortError'); }
+        recorder = rec;
+        bindMic(rec);
+        await rec.resume();
+        setNote('');
+        if (await rec.ready()) {
+          throw new Error('Không mở lại được mic hoặc âm thanh của máy. Kiểm tra tai nghe / mic đã cắm và bật, rồi bắt đầu lại.');
+        }
+      }
+
+      function recordingProblem(diag, mainSamples, glitches) {
+        const gotS = Math.floor(mainSamples.length / TA.swRecorder.TARGET_RATE);
+        if (diag.interrupted === 'mic_ended') {
+          return `mic bị ngắt giữa lúc trả lời (tai nghe hoặc mic bị rút, hết pin hay bị tắt), chỉ ghi được ${gotS} giây`;
+        }
+        if (diag.interrupted) {
+          return `âm thanh của máy bị tạm dừng giữa lúc trả lời (tai nghe Bluetooth ngủ hoặc đổi thiết bị âm thanh), chỉ ghi được ${gotS} giây`;
+        }
+        if (speed !== 1) return null;
+        if (diag.shortfall_s !== null && diag.shortfall_s > MAX_SHORTFALL_S) {
+          if (Number(diag.audio_suspended_ms) > MAX_SHORTFALL_S * 1000) {
+            return `âm thanh của máy bị tạm dừng khoảng ${(diag.audio_suspended_ms / 1000).toFixed(1)} giây giữa lúc trả lời (tai nghe Bluetooth ngủ hoặc đổi thiết bị âm thanh)`;
+          }
+          return `trình duyệt thu thiếu khoảng ${diag.shortfall_s.toFixed(1)} giây âm thanh (máy đang bận)`;
+        }
+        if (glitches >= MAX_GLITCHES) return `bản ghi bị giật ${glitches} chỗ (trình duyệt rớt âm thanh)`;
+        if (typeof TA.swRecorder.isSilent === 'function' && TA.swRecorder.isSilent(mainSamples)) {
+          return 'bản ghi hoàn toàn không có tiếng (mic có thể đã bị ngắt, tắt tiếng hoặc chọn nhầm thiết bị)';
+        }
+        return null;
+      }
+
       async function runResponseWindow({ q, respS, graceS, sessionId, signal }) {
         if (preview) {
           setPhase('Trả lời (xem thử)', 'response');
@@ -607,6 +672,7 @@
           await countdown(respS, signal);
           return { upload: Promise.resolve(null), problem: null };
         }
+        await ensureRecorder();
         recorder.setMic(true);
         await TA.swRecorder.beep(recorder.ctx, beepLevel ? { level: beepLevel } : {});
         const beepEnd = performance.now();
@@ -653,12 +719,8 @@
           page_hidden_total_ms: Math.round(pageDiag.hiddenMs),
           page_long_task_total_ms: Math.round(pageDiag.longTaskMs),
         };
-        let problem = null;
-        if (speed === 1 && diag.shortfall_s !== null && diag.shortfall_s > MAX_SHORTFALL_S) {
-          problem = `trình duyệt thu thiếu khoảng ${diag.shortfall_s.toFixed(1)} giây âm thanh (máy đang bận)`;
-        } else if (speed === 1 && glitches >= MAX_GLITCHES) {
-          problem = `bản ghi bị giật ${glitches} chỗ (trình duyệt rớt âm thanh)`;
-        }
+        const problem = recordingProblem(diag, mainSamples, glitches);
+        uploadsStarted += 1; // phiên đã có bản ghi: rời phòng không xoá phiên
         const send = () => uploadWithRetry(() => uploadSpeakingItem(sessionId, q, mainBlob, tailBlob, meta));
         const upload = send();
         upload.retry = send; // màn "chưa tải lên được" gửi lại đúng bản ghi này (bản ghi chỉ còn trong trang)
@@ -695,7 +757,10 @@
         if (!stageEl || !exam) return;
         const items = exam.data.items || [];
         const isVideo = exam.kind === 'video';
-        const openPicker = (ctx.query && ctx.query.pick === '1') || (selectedQs.size > 0 && selectedQs.size < items.length);
+        // Khung chọn câu người học đang mở thì giữ mở qua lần vẽ lại ("Bỏ chọn hết", "Chọn cả 11 câu").
+        const pickerEl = stageEl.querySelector('[data-sw-sp-picker]');
+        const openPicker = Boolean(pickerEl && pickerEl.open) || (ctx.query && ctx.query.pick === '1')
+          || (selectedQs.size > 0 && selectedQs.size < items.length);
         const canStart = (preview || micReady) && selectedQs.size > 0;
         const srTitle = $('[data-sw-sp-sr-title]');
         if (srTitle) srTitle.textContent = `${exam.title} · Phòng luyện Speaking`;
@@ -1159,6 +1224,8 @@
             });
             if (!alive) return;
             sessionId = created.session_id;
+            activeSessionId = sessionId;
+            uploadsStarted = 0;
             if (TA.activeVocab && targets.length) {
               TA.activeVocab.saveForSession('speaking', sessionId, targets);
             }
@@ -1237,7 +1304,43 @@
             pending = pending.filter((_, i) => again[i].status === 'rejected');
           }
 
-          await TA.sw.api.post(`/sessions/${encodeURIComponent(sessionId)}/finish`, {});
+          // Nộp lỗi thoáng qua (bộ máy khởi động lại, 5xx, mất kết nối): bản ghi đã nằm trên máy, cho nộp lại.
+          if (recorder) { recorder.close(); recorder = null; }
+          for (;;) {
+            try {
+              await TA.sw.api.post(`/sessions/${encodeURIComponent(sessionId)}/finish`, {});
+              break;
+            } catch (err) {
+              if (!alive) return;
+              if (err && err.status && err.status < 500) throw err;
+              runState = 'error';
+              setHeading(exam.title, 'Chưa nộp được bài nói');
+              setPhase('Chưa nộp', 'timeup');
+              const why = err && (err.userMessage || err.message);
+              stageEl.innerHTML = String(html`
+                <section class="card card--roomy stack" role="alert">
+                  <h2 class="card__title sw-error-text">${TA.icon('alert')}Chưa nộp được bài Speaking</h2>
+                  <p class="small">Các câu đã tải lên đủ và đang lưu trên máy. Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại) rồi bấm Thử nộp lại.${why ? ` Lỗi: ${why}` : ''}</p>
+                  <div class="row-wrap">
+                    <button type="button" class="btn btn--primary btn--sm" data-sw-sp-retry-finish>${TA.icon('repeat')}Thử nộp lại</button>
+                    <a class="btn btn--ghost btn--sm" href="#/sw/review/${encodeURIComponent(sessionId)}">Mở bài làm</a>
+                  </div>
+                </section>`);
+              await new Promise((resolve) => {
+                const btn = stageEl.querySelector('[data-sw-sp-retry-finish]');
+                if (btn) btn.addEventListener('click', resolve, { once: true });
+                else resolve();
+              });
+              if (!alive) return;
+              runState = 'saving';
+              setHeading(exam.title, 'Đang nộp bài nói…');
+              setPhase('Đang lưu', 'idle');
+              stageEl.innerHTML = String(html`
+                <section class="card card--roomy stack">
+                  <h2 class="card__title">Đang nộp bài…</h2>
+                </section>`);
+            }
+          }
           if (!alive) return;
           runState = 'done';
           if (recorder) { recorder.close(); recorder = null; }
@@ -1246,15 +1349,31 @@
         } catch (err) {
           if (!alive) return;
           runState = 'error';
+          // Phiên dừng hẳn: tắt mic (không để đèn ghi âm của trình duyệt sáng mãi ở màn lỗi).
+          if (recorder) {
+            try { recorder.close(); } catch { /* ignore */ }
+            recorder = null;
+          }
           renderTargetsBar();
           if (videoWrap) videoWrap.hidden = true;
+          if (clockBox) clockBox.hidden = true;
+          if (redoBtn) redoBtn.hidden = true;
+          setVideoClockVisible(false);
+          setNote('');
+          setPhase('Lỗi', 'timeup');
+          if (subEl) subEl.textContent = 'Phiên Speaking đã dừng';
+          // Chưa tạo được phiên: cho thử lại từ màn bắt đầu. Đã có câu tải lên: mở bài làm để xem các bản ghi đó.
+          const canRestart = !sessionId && !preview;
+          const hasRecordings = Boolean(sessionId) && uploadsStarted > 0;
           stageEl.hidden = false;
           stageEl.innerHTML = String(html`
             <section class="card card--roomy stack" role="alert">
               <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tiếp tục được phiên Speaking</h2>
               <p class="small">${(err && (err.userMessage || err.message)) || String(err)}</p>
               <div class="row-wrap">
-                <a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+                ${canRestart ? html`<button type="button" class="btn btn--primary btn--sm" data-sw-sp-restart>${TA.icon('repeat')}Thử lại</button>` : ''}
+                ${hasRecordings ? html`<a class="btn btn--sm" href="#/sw/review/${encodeURIComponent(sessionId)}">Mở bài làm</a>` : ''}
+                <a class="btn ${canRestart ? 'btn--ghost' : 'btn--primary'} btn--sm" href="#/sw">Về Nói &amp; Viết</a>
               </div>
             </section>`);
         }
@@ -1263,6 +1382,12 @@
       // ---- Events ----
       ctx.on('click', '[data-sw-sp-init-mic]', () => initMic());
       ctx.on('click', '[data-sw-sp-begin]', () => startExam());
+      ctx.on('click', '[data-sw-sp-restart]', () => {
+        if (runState !== 'error' || !exam || !cfg) return;
+        runState = 'ready';
+        renderTargetsBar();
+        renderStartScreen();
+      });
       ctx.on('click', '[data-sw-sp-redo-current]', () => {
         if (activeAbort) activeAbort.abort();
       });

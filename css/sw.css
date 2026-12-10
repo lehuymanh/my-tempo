@@ -2713,3 +2713,11 @@
 .sw-yt-form__row select { flex: 0 1 auto; width: auto; max-width: 100%; }
 .sw-yt-form [hidden] { display: none; }
 .sw-yt-form__caps { margin: 0; }
+
+/* Màn xem lại Speaking: bài chưa có bản ghi nào (phiên dừng trước câu đầu), thay cho khối chấm điểm. */
+.sw-rev-empty {
+  padding: var(--sp-3);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-md);
+}
+.sw-rev-empty p { margin: 0; }
