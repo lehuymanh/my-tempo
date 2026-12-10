@@ -79,7 +79,7 @@
 
         <div class="toolbar">
           <label class="input-group"><span class="sr-only">Tìm từ</span>${TA.icon('search')}
-            <input id="vocab-search" class="input" type="search" value="${q}" placeholder="Tìm từ, nghĩa, ví dụ (gõ không dấu cũng được)" autocomplete="off"></label>
+            <input id="vocab-search" class="input" type="search" value="${q}" placeholder="Tìm từ, nghĩa, ví dụ…" title="Tìm theo từ, nghĩa, ví dụ; gõ không dấu cũng được" autocomplete="off"></label>
           <div class="segmented" role="group" aria-label="Lọc theo trạng thái">
             ${FILTERS.map((x) => html`<button type="button" data-filter="${x.id}" aria-pressed="${f === x.id}">${x.label}</button>`)}
           </div>

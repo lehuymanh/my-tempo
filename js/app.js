@@ -110,6 +110,27 @@
     });
   }
 
+  // Ô ngày (type=date) hiện theo định dạng của trình duyệt: máy đặt tiếng Anh thấy tháng/ngày/năm (UX-03). Không đổi kiểu ô
+  // (lịch chọn ngày, bàn phím vẫn như cũ), chỉ đọc lại ngày đã chọn bằng tiếng Việt ngay dưới ô để không nhầm 03/12 với 12/03.
+  function bindDateHints() {
+    const update = (el) => {
+      if (!el || el.tagName !== 'INPUT' || el.type !== 'date') return;
+      const text = el.value ? `Đã chọn: ${TA.util.fmtDate(el.value)}` : '';
+      el.title = text;
+      const field = el.closest('.field');
+      if (!field) return;
+      let hint = field.querySelector('.date-hint');
+      if (!hint) {
+        if (!text) return;
+        hint = document.createElement('span');
+        hint.className = 'field__hint date-hint';
+        el.insertAdjacentElement('afterend', hint);
+      }
+      hint.textContent = text;
+    };
+    for (const ev of ['focusin', 'input', 'change']) document.addEventListener(ev, (e) => update(e.target));
+  }
+
   function bindMenus() {
     document.addEventListener('click', (e) => {
       const toggle = e.target.closest('[data-menu-toggle]');
@@ -247,6 +268,7 @@
 
     $('#brand-mark').innerHTML = String(TA.logo(30));
     bindMenus();
+    bindDateHints();
     bindSaveState();
     // Router luôn phát route:change sau mỗi lần vẽ; thêm nav:sync & store:change để badge và giao diện đồng bộ tức thì
     TA.bus.on('route:change', renderNav);
