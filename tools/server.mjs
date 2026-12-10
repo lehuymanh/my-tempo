@@ -239,8 +239,9 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     res.end(buf);
   };
   const fail = (res, status, error) => send(res, status, { ok: false, error });
-  // Thân vượt trần: trả 413 kèm Connection: close (trình xử lý lỗi bên dưới) thay vì cắt ngang socket, để trang đọc được lý do.
-  const tooBig = (limit) => new HttpError(413, `thân yêu cầu lớn hơn ${sizeText(limit)}`, { close: true });
+  // Thân vượt trần: trả 413 có lý do thay vì cắt ngang socket. Không ép đóng kết nối: trình xử lý lỗi bên dưới chỉ đóng khi
+  // phần thân còn lại lớn hơn DRAIN_MAX, còn lại thì đọc bỏ; đóng khi client còn đang gửi làm Linux trả RST, trang mất lời báo.
+  const tooBig = (limit) => new HttpError(413, `thân yêu cầu lớn hơn ${sizeText(limit)}`);
   function readBody(req, limit) {
     return new Promise((resolve, reject) => {
       const chunks = []; let n = 0, over = false;
