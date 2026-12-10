@@ -117,9 +117,9 @@ if ($rows -eq $null) { return @{ ok = $true; supported = $false } }
 
 /**
  * Tiến trình kiểm tra chính tả sống lâu cho máy chủ (GET /api/spell). check(texts) → Promise<{ available, results }>.
- * Tự tắt sau idleMs không dùng; lỗi thì lần sau khởi động lại.
+ * Tự tắt sau idleMs không dùng; lỗi thì lần sau khởi động lại. spawn: thay child_process.spawn (test).
  */
-export function createSpellWorker({ lang = 'en-US', idleMs = 5 * 60 * 1000 } = {}) {
+export function createSpellWorker({ lang = 'en-US', idleMs = 5 * 60 * 1000, spawn: spawnFn = spawn } = {}) {
   let child = null, buf = '', seq = 0, idle = null, ready = null, starts = 0;
   const pend = new Map();
   const failAll = (msg) => { for (const [, p] of pend) p.resolve({ available: false, results: new Map(), error: msg }); pend.clear(); };
@@ -148,8 +148,16 @@ export function createSpellWorker({ lang = 'en-US', idleMs = 5 * 60 * 1000 } = {
       '  [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress -Depth 5)); [Console]::Out.Flush()',
       '}',
     ].join('\n');
-    const c = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+    const c = spawnFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
     c.stdout.setEncoding('utf8');
+    // PowerShell chết giữa chừng: ghi vào stdin lỗi EPIPE. Không bắt thì 'error' không ai nghe làm sập cả máy chủ;
+    // bắt rồi thì huỷ các yêu cầu đang chờ, bỏ tiến trình này (lần sau khởi động lại)
+    c.stdin.on('error', () => {
+      if (child !== c) return;
+      failAll('bộ kiểm tra chính tả đã dừng');
+      child = null; ready = null; buf = '';
+      try { c.kill(); } catch { /* đã tắt */ }
+    });
     ready = new Promise((resolve) => {
       c.stdout.on('data', (d) => {
         if (child !== c) return;
@@ -185,7 +193,7 @@ export function createSpellWorker({ lang = 'en-US', idleMs = 5 * 60 * 1000 } = {
     if (!list.length) return { available: isWindows, results: new Map() };
     if (!isWindows) return { available: false, results: new Map(), error: 'chỉ có trên Windows' };
     if (!child) child = start();
-    if (!(await ready)) return { available: false, results: new Map(), error: 'không khởi động được bộ kiểm tra chính tả' };
+    if (!(await ready) || !child) return { available: false, results: new Map(), error: 'không khởi động được bộ kiểm tra chính tả' };
     clearTimeout(idle);
     idle = setTimeout(stop, idleMs);
     idle.unref?.();

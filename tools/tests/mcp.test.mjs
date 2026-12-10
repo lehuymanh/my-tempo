@@ -40,7 +40,14 @@ function client(root, env = {}) {
   });
   const req = (method, params = {}) => new Promise((res) => { const n = ++id; pend.set(n, res); p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: n, method, params }) + '\n'); });
   const call = async (name, args = {}) => (await req('tools/call', { name, arguments: args })).result;
-  return { req, call, close: () => new Promise((r) => { p.on('exit', r); p.stdin.end(); }) };
+  // Gửi nguyên văn (params: null…); quá 5 giây không trả lời thì trả 'treo' thay vì chờ mãi
+  const raw = (method, params) => new Promise((res) => {
+    const n = ++id;
+    const t = setTimeout(() => { pend.delete(n); res('treo'); }, 5000);
+    pend.set(n, (m) => { clearTimeout(t); res(m); });
+    p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: n, method, params }) + '\n');
+  });
+  return { req, call, raw, close: () => new Promise((r) => { p.on('exit', r); p.stdin.end(); }) };
 }
 
 test('MCP: giao thức, luồng thêm bài học và luật trong mã', { timeout: 120000 }, async () => {
@@ -180,5 +187,28 @@ test('MCP: nhip_lookup_word tra lõi offline (chỉ đọc), trả khối dict �
   } finally {
     await c.close();
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
+
+test('MCP: "params": null không làm initialize, prompts/get, resources/read treo; mọi yêu cầu đều được trả lời', { timeout: 60000 }, async () => {
+  const { dir, root } = tmpProject();
+  const c = client(root);
+  try {
+    const init = await c.raw('initialize', null);
+    assert.notEqual(init, 'treo', 'initialize với params null phải có trả lời');
+    assert.equal(init.result.serverInfo.name, 'nhip');
+    const pr = await c.raw('prompts/get', null);
+    assert.notEqual(pr, 'treo');
+    assert.equal(pr.error.code, -32602);
+    const rr = await c.raw('resources/read', null);
+    assert.notEqual(rr, 'treo');
+    assert.equal(rr.error.code, -32002);
+    const tc = await c.raw('tools/call', null);
+    assert.notEqual(tc, 'treo');
+    assert.equal(tc.error.code, -32602);
+    assert.ok((await c.raw('ping', null)).result, 'máy chủ vẫn chạy');
+  } finally {
+    await c.close();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });

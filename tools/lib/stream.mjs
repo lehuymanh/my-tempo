@@ -381,5 +381,5 @@ export function createUploads({ dir, finish, ttl = DAY_MS, maxActive = 2, active
     return true;
   }
 
-  return { create, info, append, complete, cancel, clean, dir, active: () => busy.size };
+  return { create, info, append, complete, cancel, clean, dir };
 }

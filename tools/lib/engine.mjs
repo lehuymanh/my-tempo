@@ -30,11 +30,19 @@ export function defaultCommand(root) {
 }
 
 /**
- * opts: { command, args, cwd, env, log, startTimeoutMs, stopTimeoutMs, restartWindowMs, restartDelayMs }. Không có command: trạng thái
+ * Chuyển tiếp tới bộ máy im lặng (không byte nào đi hay về) quá chừng này thì cắt: 504 nếu chưa trả đầu mục. Thời gian
+ * CHỜ RẢNH, không phải tổng: tải lên, tải xuống, video dài vẫn chạy được vì còn dữ liệu đi. Không có đường nào của bộ máy
+ * là luồng mở lâu (SSE, long-poll; việc dài như tách đề, chấm bài là job hỏi lại). 30 phút chứ không 10: POST /exam/transcribe
+ * chạy Whisper đồng bộ trên tới 20 đoạn × 180 giây, máy chậm có thể im lặng nhiều phút trước khi trả lời.
+ */
+export const PROXY_IDLE_MS = 30 * 60 * 1000;
+
+/**
+ * opts: { command, args, cwd, env, log, startTimeoutMs, stopTimeoutMs, restartWindowMs, restartDelayMs, proxyIdleMs }. Không có command: trạng thái
  * "missing", không chạy gì. Trả về { start, stop, status, ready, proxy }.
  * Trạng thái: missing | stopped | starting | ready | error (status() kèm message, version; không lộ cổng, khoá).
  */
-export function createEngine({ command, args = [], cwd, resolveCommand = null, env = {}, log = () => {}, startTimeoutMs = 120000, stopTimeoutMs = 8000, restartWindowMs = 10 * 60 * 1000, restartDelayMs = 1000 } = {}) {
+export function createEngine({ command, args = [], cwd, resolveCommand = null, env = {}, log = () => {}, startTimeoutMs = 120000, stopTimeoutMs = 8000, restartWindowMs = 10 * 60 * 1000, restartDelayMs = 1000, proxyIdleMs = PROXY_IDLE_MS } = {}) {
   let cmd = command, cmdArgs = args, cmdCwd = cwd;
   let state = cmd ? 'stopped' : 'missing';
   let message = cmd ? '' : 'Chưa cài bộ máy Nói & Viết (engine/.venv).';
@@ -166,7 +174,8 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
     return new Promise((resolve) => {
       const headers = { host: `127.0.0.1:${port}`, [KEY_HEADER]: key };
       for (const h of FORWARD) if (req.headers[h] !== undefined) headers[h] = req.headers[h];
-      const up = http.request({ host: '127.0.0.1', port, method: req.method, path: `/api${target}`, headers }, (r) => {
+      let idle = false;
+      const up = http.request({ host: '127.0.0.1', port, method: req.method, path: `/api${target}`, headers, timeout: proxyIdleMs }, (r) => {
         const out = {};
         for (const [k, v] of Object.entries(r.headers)) if (!DROP.has(k)) out[k] = v;
         out['x-content-type-options'] = 'nosniff';
@@ -176,10 +185,17 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
         r.pipe(res);
         r.on('error', () => res.destroy());
       });
+      // Ổ cắm tới bộ máy im lặng quá proxyIdleMs: bộ máy treo thì cắt. Trừ khi trang đọc chậm (video tạm dừng, mạng
+      // chậm): luồng đứng vì res đang đầy, không phải vì bộ máy; trang đọc tiếp thì ổ cắm có dữ liệu, đồng hồ chạy lại.
+      up.on('timeout', () => {
+        if (res.headersSent && res.writableNeedDrain) return;
+        idle = true;
+        up.destroy(Object.assign(new Error('quá thời gian chờ'), { code: 'ETIMEDOUT' }));
+      });
       up.on('error', (err) => {
         if (!res.headersSent) {
-          res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Connection: 'close' });
-          res.end(JSON.stringify({ ok: false, error: `bộ máy Nói & Viết không trả lời: ${err.code || err.message}` }));
+          res.writeHead(idle ? 504 : 502, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Connection: 'close' });
+          res.end(JSON.stringify({ ok: false, error: idle ? `bộ máy Nói & Viết không trả lời sau ${Math.round(proxyIdleMs / 60000) || '<1'} phút chờ` : `bộ máy Nói & Viết không trả lời: ${err.code || err.message}` }));
         } else res.destroy();
       });
       res.on('close', () => { if (!res.writableFinished) up.destroy(); resolve(); });

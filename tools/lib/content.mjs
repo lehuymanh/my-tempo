@@ -443,8 +443,21 @@ export function formatJSON(value, indent = '', key = '') {
   return `{\n${e.map(([k, x]) => `${inner}${JSON.stringify(k)}: ${formatJSON(x, inner, childKey(key, k))}`).join(',\n')}\n${indent}}`;
 }
 
+/** Ghi tệp qua tệp tạm cùng thư mục rồi đổi tên: người đọc (máy chủ, build, trang) không bao giờ thấy tệp ghi dở. */
+export function atomicWrite(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}-${crypto.randomBytes(4).toString('hex')}.part`;
+  try {
+    fs.writeFileSync(tmp, data, { flag: 'wx' });
+    fs.renameSync(tmp, file);
+  } catch (e) {
+    try { fs.rmSync(tmp, { force: true }); } catch { /* bỏ qua */ }
+    throw e;
+  }
+}
+
 export function writeJSON(file, value) {
-  fs.writeFileSync(file, formatJSON(value) + '\n', 'utf8');
+  atomicWrite(file, formatJSON(value) + '\n');
 }
 
 /** Đọc mọi thư mục buổi học. */
@@ -1364,10 +1377,10 @@ export function compile(entries) {
 }
 
 export function writeOut(content) {
-  fs.mkdirSync(path.dirname(PATHS.out), { recursive: true });
   const body = `/* TỰ SINH bởi tools/content.mjs — KHÔNG SỬA TAY. Nguồn: content/sessions/. Chạy: npm run build */\n` +
     `window.TA_CONTENT = ${JSON.stringify(content, null, 1)};\n`;
-  fs.writeFileSync(PATHS.out, body, 'utf8');
+  // Máy chủ theo dõi tệp này mỗi giây và báo trang nạp lại: ghi nguyên tử để trang không nạp phải tệp ghi dở
+  atomicWrite(PATHS.out, body);
   return PATHS.out;
 }
 
