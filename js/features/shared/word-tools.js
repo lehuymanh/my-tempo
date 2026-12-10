@@ -78,16 +78,24 @@
   async function dict(word, pos = '', { online = false } = {}) {
     const w = String(word || '').trim();
     if (!w) return null;
+    const learnerP = TA.dict && TA.dict.ensureLearner ? TA.dict.ensureLearner().catch(() => null) : Promise.resolve(null);
+    const extra = () => ({
+      learner: TA.dict && TA.dict.lookupLearner ? TA.dict.lookupLearner(w, pos) : null,
+      sessionEx: TA.dict && TA.dict.sessionExamples && TA.store ? TA.dict.sessionExamples(w, TA.store.get()) : [],
+    });
     if (online && available()) {
       const key = `${w.toLowerCase()}|${pos}`;
-      if (dictCache.has(key)) return dictCache.get(key);
-      const j = await get(`/api/dict?${new URLSearchParams({ w, pos, online: '1' })}`);
-      const r = { word: w, core: j.core || null, merged: TA.vocab.dictOf({ dict: j.merged }), online: !!j.online, cached: !!j.cached };
+      if (dictCache.has(key)) {
+        await learnerP;
+        return { ...dictCache.get(key), ...extra() };
+      }
+      const [j] = await Promise.all([get(`/api/dict?${new URLSearchParams({ w, pos, online: '1' })}`), learnerP]);
+      const r = { word: w, core: j.core || null, merged: TA.vocab.dictOf({ dict: j.merged }), online: !!j.online, cached: !!j.cached, ...extra() };
       dictCache.set(key, r);
       return r;
     }
-    await TA.dict.ensureCore();
-    return { word: w, core: TA.dict.lookupCore(w, pos), merged: TA.dict.fromCore(w, pos, { today: TA.util.todayISO() }), online: false, cached: false };
+    await Promise.all([TA.dict.ensureCore(), learnerP]);
+    return { word: w, core: TA.dict.lookupCore(w, pos), merged: TA.dict.fromCore(w, pos, { today: TA.util.todayISO() }), online: false, cached: false, ...extra() };
   }
 
   /** Dòng gợi ý chính tả (SafeHTML) cho các lỗi của text. */

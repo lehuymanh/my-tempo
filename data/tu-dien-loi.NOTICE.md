@@ -8,10 +8,10 @@ riêng của nó. Dữ liệu chỉ là lớp tham khảo: nghĩa, ví dụ củ
 
 ## Số đếm
 
-- Lemma: 11420 (trong đó 5 từ chỉ có trong `content/`, chỉ content/examples/)
-- Có từ loại: 11331 · dạng biến đổi: 7987 (không đếm được: 981) · họ từ: 6503
-- Đồng nghĩa: 7960 · trái nghĩa: 1983 · định nghĩa: 10995 · ví dụ: 6990
-- Mức CEFR: 8833 · hạng Google Books: 7797 · phiên âm Mỹ (CMUdict): 10803 · phiên âm Anh (Britfone): 8002
+- Lemma: 11990 (trong đó 4 từ chỉ có trong `content/`, chỉ content/examples/)
+- Có từ loại: 11886 · dạng biến đổi: 8474 (không đếm được: 1020) · họ từ: 6813
+- Đồng nghĩa: 8308 · trái nghĩa: 2044 · định nghĩa: 11543 · ví dụ: 7237
+- Mức CEFR: 8833 · hạng Google Books: 7848 · phiên âm Mỹ (CMUdict): 11359 · phiên âm Anh (Britfone): 8275
 
 ## Nguồn
 
@@ -19,13 +19,14 @@ riêng của nó. Dữ liệu chỉ là lớp tham khảo: nghĩa, ví dụ củ
 - **2of12id (Alt12Dicts, Alan Beale; gói của Kevin Atkinson)** 2020.12.07. Giấy phép: thông báo bản quyền AGID (tự do, giữ thông báo). http://wordlist.aspell.net/. Tệp: `2of12id.txt` SHA-256 `3e433be47fa0fbb79acd785a65e49b9ebbe9521a2da0bd1631f89658c5a99421`.
 - **AGID, Automatically Generated Inflection Database (Kevin Atkinson)** rev. 4. Giấy phép: tự do, giữ thông báo bản quyền. http://wordlist.aspell.net/other/. Tệp: `agid-infl.txt` SHA-256 `df0c8f6edd4193d823abfad9e4ff6f42b4526211516649e1c73d4533aef749fa`.
 - **CMU Pronouncing Dictionary** cmusphinx/cmudict master. Giấy phép: BSD 2 điều khoản. https://github.com/cmusphinx/cmudict. Tệp: `cmudict.dict` SHA-256 `81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22`.
-- **Britfone (Jose Llarena)** 3.0.1. Giấy phép: MIT. https://github.com/JoseLlarena/Britfone. Tệp: `britfone-main.csv` SHA-256 `59f197e98520856d1cc88e380beb54e4314d8712efc4d588b6778819c502d920`.
-- **CEFR-J Wordlist (Tono Laboratory, TUFS; qua Open Language Profiles)** 1.5. Giấy phép: dùng tự do (cả thương mại), phải trích dẫn. https://github.com/openlanguageprofiles/olp-en-cefrj. Tệp: `cefrj.csv` SHA-256 `b0dd3c635f1c9a4fdf1490c7e5b7c48e8bbe55b652ad0c9860a95f98e10ae498`.
-- **Octanove Vocabulary Profile C1/C2 (Octanove Labs)** 1.0. Giấy phép: CC BY-SA 4.0. https://github.com/openlanguageprofiles/olp-en-cefrj. Tệp: `octanove.csv` SHA-256 `18c33a407f2f89f7b8de9671c6d45fe3ea0bce45e7d2d7dcaab48d73e0f7b380`.
+- **Britfone (Jose Llarena)** 3.0.1. Giấy phép: MIT. https://github.com/JoseLlarena/Britfone. Tệp: `britfone.main.3.0.1.csv` SHA-256 `59f197e98520856d1cc88e380beb54e4314d8712efc4d588b6778819c502d920`.
+- **CEFR-J Wordlist (Tono Laboratory, TUFS; qua Open Language Profiles)** 1.5. Giấy phép: dùng tự do (cả thương mại), phải trích dẫn. https://github.com/openlanguageprofiles/olp-en-cefrj. Tệp: `cefrj-vocabulary-profile-1.5.csv` SHA-256 `b0dd3c635f1c9a4fdf1490c7e5b7c48e8bbe55b652ad0c9860a95f98e10ae498`.
+- **Octanove Vocabulary Profile C1/C2 (Octanove Labs)** 1.0. Giấy phép: CC BY-SA 4.0. https://github.com/openlanguageprofiles/olp-en-cefrj. Tệp: `octanove-vocabulary-profile-c1c2-1.0.csv` SHA-256 `18c33a407f2f89f7b8de9671c6d45fe3ea0bce45e7d2d7dcaab48d73e0f7b380`.
 - **Google Books Ngram, 1-gram tiếng Anh, 10.000 từ đầu (orgtre/google-books-ngram-frequency)** v3 (2020). Giấy phép: CC BY 3.0 (Google Books Ngram). https://github.com/orgtre/google-books-ngram-frequency. Tệp: `1grams_english.csv` SHA-256 `f7f63aa08f0bb2f7f654cddff3a7ced4968b27887b2c0e7cd4b4d108221e197d`.
-
-**Không có trong bản dựng này** (thiếu tệp nguồn; các trường tương ứng để trống): TOEIC Service List (TSL) (https://www.newgeneralservicelist.com/toeic-service-list); New General Service List (NGSL) (https://www.newgeneralservicelist.com/new-general-service-list); Business Service List (BSL) (https://www.newgeneralservicelist.com/business-service-list); New Academic Word List (NAWL) (https://www.newgeneralservicelist.com/nawl-new-academic-word-list).
-Hạng `level.tsl`, `level.ngsl`, `level.bsl`, `level.nawl` vì thế không có. Muốn có: tải tệp .csv hoặc .xlsx của danh sách từ trang trên vào thư mục nguồn (mặc định `.tmp/dict-src/`) rồi chạy lại `node tools/dict-build.mjs`.
+- **TOEIC Service List (TSL)** 1.2. Giấy phép: CC BY-SA 4.0. https://www.newgeneralservicelist.com/toeic-service-list. Tệp: `TSL_12_stats.csv` SHA-256 `2259df25a1077b04067ef0c0e9e4c98b46c91e4d539741dfaceba88651ff486d`.
+- **New General Service List (NGSL)** 1.2. Giấy phép: CC BY 3.0. https://www.newgeneralservicelist.com/new-general-service-list. Tệp: `NGSL_12_stats.csv` SHA-256 `2098bab8955a120a9766c6282a51d7d578c6cb0a7d946600d2ffb73ba25a0b44`.
+- **Business Service List (BSL)** 1.2. Giấy phép: CC BY-SA 4.0. https://www.newgeneralservicelist.com/business-service-list. Tệp: `BSL_120_stats.csv` SHA-256 `45055265eb4e74c65f5d26edabbc1a0da38c45bbb924cd9bd01fd391b74ff157`.
+- **New Academic Word List (NAWL)** 1.2. Giấy phép: CC BY-SA 4.0. https://www.newgeneralservicelist.com/nawl-new-academic-word-list. Tệp: `NAWL_12_stats.csv` SHA-256 `4c99a9512730496fb19b7fbdd69831a1333ac3dd5f10cafb71487dd03c8f41f0`.
 
 ## Trích dẫn và thông báo bắt buộc
 

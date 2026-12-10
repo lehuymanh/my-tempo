@@ -23,7 +23,7 @@
   /** Tên hiện của nguồn (nhãn "source" trong khối dict). */
   const SOURCE = {
     oewn: 'WordNet', wiktionary: 'Wiktionary', 'vi-wiktionary': 'vi.wiktionary', datamuse: 'Datamuse', tatoeba: 'Tatoeba',
-    'tro-ly': 'trợ lý', 'tai-lieu': 'tài liệu', agid: 'AGID', cmudict: 'CMUdict', britfone: 'Britfone',
+    'tro-ly': 'trợ lý', 'tai-lieu': 'tài liệu', 'nhip-toeic': 'Nhịp TOEIC', agid: 'AGID', cmudict: 'CMUdict', britfone: 'Britfone',
   };
   const FORM_LABEL = [['plural', 'số nhiều'], ['past', 'quá khứ'], ['pastParticiple', 'phân từ II'], ['ing', 'dạng -ing'], ['comparative', 'so sánh hơn'], ['superlative', 'so sánh nhất']];
   const STATUS = {
@@ -41,6 +41,97 @@
   // Nút "Merriam-Webster" cho chính từ đó (js/features/mw.js nạp sau tệp này và lắng nghe data-mw-word); chưa nạp thì không có nút
   const mwButton = (word) => (TA.mw ? TA.mw.button(word) : '');
   const mwRow = (word) => (TA.mw ? TA.mw.row(word) : '');
+
+  // Dải liên kết hợp pháp mở tab mới tới các từ điển chuẩn & video phát âm thật (gốc cố định, chỉ gửi từ đã làm sạch, tự ẩn khi Thi thật)
+  const EXT_SITES = {
+    cambridge: { name: 'Cambridge Anh–Việt', base: 'https://dictionary.cambridge.org/dictionary/english-vietnamese/', sep: '-' },
+    oxford: { name: 'Oxford Learner\'s', base: 'https://www.oxfordlearnersdictionaries.com/definition/english/', sep: '-' },
+    youglish: { name: 'YouGlish (video thật)', base: 'https://youglish.com/pronounce/', suffix: '/english' },
+  };
+  const EXT_KEYS = Object.keys(EXT_SITES);
+  const EXT_WORD_RE = /^[A-Za-z]+(?:['\- ][A-Za-z]+)*$/;
+  function cleanExtWord(raw) {
+    const s = String(raw == null ? '' : raw).replace(/[\u2018\u2019]/g, '\'').replace(/\s+/g, ' ').trim();
+    return s && s.length <= 60 && EXT_WORD_RE.test(s) ? s : '';
+  }
+  function extUrl(raw, key) {
+    const w = cleanExtWord(raw);
+    if (!w || !EXT_KEYS.includes(key)) return '';
+    const cfg = EXT_SITES[key];
+    const slug = cfg.sep ? w.toLowerCase().replace(/\s+/g, cfg.sep) : w;
+    return `${cfg.base}${encodeURIComponent(slug)}${cfg.suffix || ''}`;
+  }
+  function extBar(word) {
+    if (!TA.mw || (TA.mw.locked && TA.mw.locked())) return '';
+    const w = cleanExtWord(word);
+    if (!w) return '';
+    return html`<div class="dict-ext" role="group" aria-label="Tra thêm trên từ điển chuẩn">
+      <span class="dict-ext__label">Tra thêm:</span>
+      ${EXT_KEYS.map((k) => html`<a class="btn btn--ghost btn--sm dict-ext__link" href="${extUrl(w, k)}" target="_blank" rel="noopener noreferrer" title="Mở “${w}” trên ${EXT_SITES[k].name} (tab mới, cần mạng)">${EXT_SITES[k].name}</a>`)}
+    </div>`;
+  }
+
+  /**
+   * Định nghĩa học tập có cấu trúc chuẩn TOEIC (data/tu-dien-hoc-tap.js):
+   * gom chặt Từ loại → Nhãn lĩnh vực → Nghĩa Việt sắc gọn → Giải thích 1 câu → Ví dụ song ngữ EN–VI ngay bên dưới,
+   * kèm nút Ẩn/Hiện ví dụ để tự ôn, mục Cụm từ & cấu trúc có nghĩa Việt, và hộp Lưu ý sử dụng.
+   */
+  function learnerSection(learner, { actions = false } = {}) {
+    if (!learner) return '';
+    const groups = [];
+    (learner.senses || []).forEach((s, idx) => {
+      const p = s.pos || '';
+      let g = groups.find((x) => x.pos === p);
+      if (!g) groups.push(g = { pos: p, list: [] });
+      g.list.push({ ...s, idx });
+    });
+    const hasEx = (learner.senses || []).some((s) => s.examples && s.examples.length);
+    return html`<div class="dict-learner" data-dict-learner-box>
+      <div class="dict-learner__head">
+        <span class="dict-learner__title">${TA.icon('sparkle', { size: 15 })}<span>Định nghĩa học tập TOEIC</span><span class="chip chip--accent dict-learner__badge">chuẩn GDEX · offline</span></span>
+        ${hasEx ? html`<button type="button" class="btn btn--ghost btn--sm dict-toggle-ex" data-dict-toggle-ex aria-pressed="false">Ẩn ví dụ</button>` : ''}
+      </div>
+      ${groups.map((g) => html`<div class="dict-learner__group">
+        ${g.pos ? html`<div class="dict-learner__pos">${posFull(g.pos)}</div>` : ''}
+        <ol class="dict-learner__senses">${g.list.map((s) => html`<li class="dict-learner__sense">
+          <div class="dict-learner__line">
+            <strong class="dict-learner__vi">${s.vi}</strong>
+            ${s.tag ? html`<span class="dict-learner__tag">${s.tag}</span>` : ''}
+            ${actions ? html`<button type="button" class="link-btn dict-act" data-dict-learner-use="${s.idx}">Dùng nghĩa &amp; VD</button>` : ''}
+          </div>
+          ${s.explain ? html`<p class="dict-learner__explain">${s.explain}</p>` : ''}
+          ${s.examples && s.examples.length ? html`<ul class="dict-learner__examples">${s.examples.map((ex, ei) => html`<li>
+            <span class="dict-learner__en" lang="en">${ex.en}</span>
+            ${ex.vi ? html`<span class="dict-learner__exvi">${ex.vi}</span>` : ''}
+            ${actions ? html`<button type="button" class="link-btn dict-act" data-dict-learner-ex="${s.idx}:${ei}">Dùng VD</button>` : ''}
+          </li>`)}</ul>` : ''}
+        </li>`)}</ol>
+      </div>`)}
+      ${learner.phrases && learner.phrases.length ? html`<div class="dict-learner__sub">
+        <div class="dict-learner__subhead">Cụm từ &amp; cấu trúc TOEIC</div>
+        <ul class="dict-learner__phrases">${learner.phrases.map((p, pi) => html`<li>
+          <span class="dict-learner__phrase-text"><b lang="en">${p.en}</b>${p.vi ? html` <span class="muted">— ${p.vi}</span>` : ''}</span>
+          ${actions ? html`<button type="button" class="link-btn dict-act" data-dict-learner-phrase="${pi}" aria-label="Dùng cụm “${p.en}”">Dùng</button>` : ''}
+        </li>`)}</ul>
+      </div>` : ''}
+      ${learner.note ? html`<div class="dict-learner__note">
+        ${TA.icon('info', { size: 15 })}
+        <div><b>Lưu ý sử dụng:</b> ${learner.note}${actions ? html` <button type="button" class="link-btn dict-act" data-dict-learner-note>Thêm vào ghi chú</button>` : ''}</div>
+      </div>` : ''}
+    </div>`;
+  }
+
+  /** Câu ví dụ nguyên văn từ chính buổi học / đề thi / bài chép chính tả của người học (source: "tai-lieu"). */
+  function sessionExSection(list, { actions = false } = {}) {
+    if (!list || !list.length) return '';
+    return html`<div class="dict-session-ex">
+      <div class="dict-learner__subhead">Từ chính bài học của bạn ${srcTag('tai-lieu')}</div>
+      <ul class="dict-list">${list.map((x, i) => html`<li>
+        <span lang="en">${x.en}</span>${x.from ? html` <span class="dict-src">${x.from}</span>` : ''}
+        ${actions ? html` <button type="button" class="link-btn dict-act" data-dict-session-ex="${i}">Dùng ví dụ này</button>` : ''}
+      </li>`)}</ul>
+    </div>`;
+  }
 
   /** Dải minh hoạ cục bộ từ bộ sách 4800 Visual TOEIC (nếu máy đã tạo tai-lieu/visual-toeic/catalog.js). */
   function visualStrip(word, { actions = false } = {}) {
@@ -157,6 +248,8 @@
    */
   function results(r, { canOnline = false } = {}) {
     const d = r && r.merged;
+    const learner = r && r.learner;
+    const sessionEx = (r && r.sessionEx) || [];
     const word = (r && r.word) || '';
     const core = r && r.core;
     const online = canOnline && !(r && r.online);
@@ -168,24 +261,29 @@
         ${online ? html`<button type="button" class="btn btn--sm" data-dict-online title="Tra Wiktionary, vi.wiktionary, Datamuse (gửi từ tiếng Anh này ra mạng)">Tra trực tuyến</button>` : ''}
         <button type="button" class="btn btn--ghost btn--icon btn--sm" data-dict-close aria-label="Đóng kết quả tra từ điển" title="Đóng">${TA.icon('x')}</button>
       </div>`;
-    if (!d) {
+    if (!d && !learner && !sessionEx.length) {
       return html`<section class="dict-entry" aria-label="Kết quả tra từ điển">${head}
         ${visualStrip(word, { actions: true })}
-        <p class="small muted">Từ điển trên máy chưa có “<span lang="en">${word}</span>”${online ? '. Bấm “Tra trực tuyến” để tìm trên Wiktionary.' : '.'}</p></section>`;
+        <p class="small muted">Từ điển trên máy chưa có “<span lang="en">${word}</span>”${online ? '. Bấm “Tra trực tuyến” để tìm trên Wiktionary.' : '.'}</p>
+        ${extBar(word)}</section>`;
     }
-    const senses = d.senses || [];
-    return html`<section class="dict-entry" aria-label="Kết quả tra từ điển cho “${word}”">${head}
-      ${visualStrip(word, { actions: true })}
-      ${senses.length ? html`<fieldset class="dict-senses">
+    const senses = (d && d.senses) || [];
+    const senseFieldset = senses.length ? html`<fieldset class="dict-senses">
         <legend>Nghĩa theo từ loại <span class="dict-aside">· chọn một nghĩa để điền từ loại và nghĩa (ô đã có chữ thì hỏi trước khi thay; nghĩa tiếng Anh chỉ điền khi ô Nghĩa còn trống)</span></legend>
         ${senses.map((s, i) => html`<label class="dict-sense">
           <input type="radio" name="dict-sense" form="${NO_FORM}" value="${i}" data-dict-sense="${i}">
           <span class="dict-pos" title="${posFull(s.pos)}">${posLabel(s.pos)}</span>
           <span class="dict-sense__text">${senseLine(s)}</span>
         </label>`)}
-      </fieldset>` : html`<p class="small muted">Chưa có nghĩa${online ? ': bấm “Tra trực tuyến” để thêm nghĩa của Wiktionary.' : '.'}</p>`}
-      ${facts(d, { actions: true })}
+      </fieldset>` : '';
+    return html`<section class="dict-entry" aria-label="Kết quả tra từ điển cho “${word}”">${head}
+      ${visualStrip(word, { actions: true })}
+      ${learnerSection(learner, { actions: true })}
+      ${sessionExSection(sessionEx, { actions: true })}
+      ${learner && senses.length ? html`<details class="dict-ref-more"><summary>Nghĩa đối chiếu (WordNet / Wiktionary · ${senses.length} nghĩa)</summary>${senseFieldset}</details>` : (senseFieldset || (!learner ? html`<p class="small muted">Chưa có nghĩa${online ? ': bấm “Tra trực tuyến” để thêm nghĩa của Wiktionary.' : '.'}</p>` : ''))}
+      ${d ? facts(d, { actions: true }) : ''}
       ${pronLine(core)}
+      ${extBar(word)}
       <p class="dict-aside">Từ điển chỉ để tham khảo: không mục nào tự thay nghĩa, ví dụ của giáo viên. Khi lưu, kết quả tra được cất cùng từ (thẻ “Dạng từ” dùng họ từ này nếu tài liệu không có). <a href="#/nguon" data-go-credits>Nguồn và giấy phép</a></p>
     </section>`;
   }
@@ -193,20 +291,22 @@
   /** Khối "Từ điển" ở chi tiết từ (card.dict), gấp sẵn; họ từ đã hiện ở bảng họ từ phía trên nên không lặp lại. */
   function block(card) {
     const d = TA.vocab.dictOf(card);
-    if (!d) return mwRow(card && card.word);   // chưa tra từ điển trên máy: vẫn có nút Merriam-Webster
+    const learner = card && card.word && TA.dict && TA.dict.lookupLearner ? TA.dict.lookupLearner(card.word, card.pos) : null;
+    if (!d && !learner) return html`${mwRow(card && card.word)}${extBar(card && card.word)}`;
     const groups = [];
-    for (const s of d.senses || []) {
+    for (const s of (d && d.senses) || []) {
       const p = s.pos || '';
       let g = groups.find((x) => x.pos === p);
       if (!g) groups.push(g = { pos: p, list: [] });
       g.list.push(s);
     }
-    const lvl = d.level && V.levelText(d.level);
+    const lvl = d && d.level && V.levelText(d.level);
     return html`<details class="dict-block">
-      <summary>${TA.icon('book')}<span>Từ điển</span>${lvl ? html`<span class="chip chip--outline level-chip" title="${V.levelTitle(d.level)}"><span class="sr-only">Mức độ: </span>${lvl}</span>` : ''}${d.retrieved ? html`<span class="dict-aside">tra ngày ${U.fmtDate(d.retrieved, 'numeric')}</span>` : ''}</summary>
+      <summary>${TA.icon('book')}<span>Từ điển</span>${lvl ? html`<span class="chip chip--outline level-chip" title="${V.levelTitle(d.level)}"><span class="sr-only">Mức độ: </span>${lvl}</span>` : ''}${d && d.retrieved ? html`<span class="dict-aside">tra ngày ${U.fmtDate(d.retrieved, 'numeric')}</span>` : ''}</summary>
+      ${learnerSection(learner, { actions: false })}
       ${groups.length ? html`<dl class="dict-facts">${groups.map((g) => row(posFull(g.pos), html`<ol class="dict-meanings">${g.list.map((s) => html`<li>${senseLine(s)}</li>`)}</ol>`))}</dl>` : ''}
-      ${facts(d, { family: false })}
-    </details>${mwRow(card.word)}`;
+      ${d ? facts(d, { family: false }) : ''}
+    </details>${mwRow(card.word)}${extBar(card.word)}`;
   }
 
   /** Tên nhân chứng đã khớp: "CMUdict (giọng Mỹ)". */
@@ -224,5 +324,5 @@
     return html`<span class="ipa-check"><span class="chip ${s.chip}">${TA.icon(s.icon)}${s.label}</span>${why ? html`<span class="ipa-check__why">${why}</span>` : ''}</span>`;
   }
 
-  TA.dictView = { SOURCE, NO_FORM, formsText, noteLine, senseOf, planSense, results, block, ipaBadge };
+  TA.dictView = { SOURCE, EXT_SITES, NO_FORM, formsText, noteLine, senseOf, planSense, extUrl, extBar, results, block, ipaBadge };
 })(window.TA);

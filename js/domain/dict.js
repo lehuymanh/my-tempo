@@ -15,6 +15,7 @@
   'use strict';
 
   const CORE_SRC = 'data/tu-dien-loi.js';
+  const LEARNER_SRC = 'data/tu-dien-hoc-tap.js';
   const POS = ['n', 'v', 'adj', 'adv', 'prep', 'conj', 'phr'];
   const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
@@ -26,7 +27,15 @@
   }
   const isLoaded = () => !!current();
 
+  /** Kho từ điển học tập có cấu trúc (data/tu-dien-hoc-tap.js: window.TA_DICT_LEARNER) hoặc null. */
+  function currentLearner() {
+    const c = window.TA_DICT_LEARNER;
+    return c && typeof c === 'object' && c.w && typeof c.w === 'object' ? c : null;
+  }
+  const isLearnerLoaded = () => !!currentLearner();
+
   let pending = null;
+  let pendingLearner = null;
   /**
    * Nạp lõi một lần → Promise của lõi: chèn <script src="data/tu-dien-loi.js" async> vào trang. Tệp thiếu hoặc hỏng thì
    * Promise bị từ chối (gỡ thẻ; lần gọi sau thử lại). Nạp xong báo TA.bus 'dict:core' để trang đang mở vẽ lại nhãn mức độ.
@@ -57,6 +66,37 @@
       (doc.head || doc.body || doc.documentElement).appendChild(s);
     });
     return pending;
+  }
+
+  /**
+   * Nạp lười kho từ điển học tập TOEIC (data/tu-dien-hoc-tap.js) bằng thẻ <script async> (chạy cả khi mở bằng file://).
+   * Thiếu tệp hoặc lỗi thì trả Promise bị từ chối gọn (caller dùng .catch(() => null) để lùi mượt về lõi mở).
+   */
+  function ensureLearner({ doc = typeof document === 'undefined' ? null : document, src = LEARNER_SRC } = {}) {
+    const ready = currentLearner();
+    if (ready) return Promise.resolve(ready);
+    if (pendingLearner) return pendingLearner;
+    if (!doc || typeof doc.createElement !== 'function') return Promise.reject(new Error('không có trang để nạp từ điển học tập'));
+    pendingLearner = new Promise((resolve, reject) => {
+      const s = doc.createElement('script');
+      const fail = (msg) => {
+        pendingLearner = null;
+        if (s.parentNode) s.parentNode.removeChild(s);
+        reject(new Error(msg));
+      };
+      s.onload = () => {
+        const c = currentLearner();
+        if (!c) { fail('tệp từ điển học tập không đúng dạng'); return; }
+        resolve(c);
+        if (TA.bus) TA.bus.emit('dict:learner', c);
+      };
+      s.onerror = () => fail(`không tải được ${src}`);
+      s.async = true;
+      s.src = src;
+      s.setAttribute('data-dict-learner', '1');
+      (doc.head || doc.body || doc.documentElement).appendChild(s);
+    });
+    return pendingLearner;
   }
 
   // ---------- Tra lõi (như tools/lib/dict-core.mjs; lõi là tham số cuối, mặc định lõi đã nạp) ----------
@@ -185,8 +225,12 @@
   const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const near = (a, b) => { const x = norm(a), y = norm(b); return x === y || (x.length > 25 && y.length > 25 && (x.startsWith(y.slice(0, 25)) || y.startsWith(x.slice(0, 25)))); };
   const ARCHAIC_EX_RE = /\b(thou|thee|thy|thine|hath|doth|shalt|ere|quoth|alas|hark|forsooth|betwixt|wherefore)\b/i;
-  const PRACTICAL_EX_RE = /\b(office|company|meeting|client|customer|schedule|flight|train|hotel|airport|report|budget|contract|manager|employee|staff|department|project|delivery|shipment|order|invoice|receipt|conference|branch|service|policy|ticket|passenger|station|street|traffic|parking|building|store|price|payment|email|document|team|work|business|travel|trip|room|fee|cost|deadline|plan|system|equipment|product)\b/i;
-  function scoreExample(text, word = '') {
+  const OFFDOMAIN_EX_RE = /\b(terrorist|terrorists|murder|murdered|parole|hijab|algeria|commute with each other|eigenvalue|polynomial|homomorphism|theorem)\b/i;
+  const GENERIC_NAME_EX_RE = /\b(Tom|Mary|Sami|Yanni|Janos|Layla)\b/;
+  const VAGUE_START_EX_RE = /^(This|That|It|They)\s+(whole\s+thing|is|was|are|were)\b/i;
+  const PRACTICAL_EX_RE = /\b(office|company|meeting|client|customer|schedule|flight|train|hotel|airport|report|budget|contract|manager|employee|staff|department|project|delivery|shipment|order|invoice|receipt|conference|branch|service|policy|ticket|passenger|station|street|traffic|parking|building|store|price|payment|email|document|team|work|business|travel|trip|room|fee|cost|deadline|plan|system|equipment|product|venue|expenses|refund|seminar|applicant|warehouse)\b/i;
+  const escRe = (s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function scoreExample(text, word = '', { forms = null, collocations = null } = {}) {
     const s = String(text || '').replace(/\s+/g, ' ').trim();
     if (!s) return -100;
     const words = s.split(/\s+/).filter(Boolean);
@@ -197,18 +241,119 @@
     else if (words.length === 5 || (words.length > 24 && words.length <= 28)) score += 1;
     else if (words.length < 5) score -= 6;
     else score -= 3;
+    const ns = norm(s);
     const w = norm(word);
-    if (w && norm(s).includes(w.length > 4 ? w.slice(0, -1) : w)) score += 2;
+    const validForms = Array.isArray(forms) && forms.length ? [...new Set(forms.map(norm).filter(Boolean))] : (w ? [w] : []);
+    if (validForms.length) {
+      const exactHit = validForms.some((f) => new RegExp(`\\b${escRe(f)}\\b`).test(ns));
+      if (exactHit) score += 4;
+      else if (w && ns.includes(w.length > 4 ? w.slice(0, -1) : w)) score += (Array.isArray(forms) && forms.length ? -4 : 1);
+    }
     if (PRACTICAL_EX_RE.test(s)) score += 3;
+    if (Array.isArray(collocations) && collocations.length) {
+      const hitCol = collocations.some((c) => {
+        const nc = norm(typeof c === 'string' ? c : c && c.text);
+        return nc && nc.includes(' ') && ns.includes(nc);
+      });
+      if (hitCol) score += 3;
+    }
     if (ARCHAIC_EX_RE.test(s)) score -= 8;
+    if (OFFDOMAIN_EX_RE.test(s)) score -= 7;
+    if (GENERIC_NAME_EX_RE.test(s)) score -= 4;
+    if (words.length < 9 && VAGUE_START_EX_RE.test(s)) score -= 3;
     if (/\[[^\]]{12,}\]|\([^)]{24,}\)/.test(s)) score -= 2;
     return score;
   }
-  function rankExamples(list, word = '') {
+  function rankExamples(list, word = '', opts = {}) {
     return [...(list || [])]
-      .map((item, idx) => ({ item, idx, sc: scoreExample(typeof item === 'string' ? item : item && item.en, word) }))
+      .map((item, idx) => ({ item, idx, sc: scoreExample(typeof item === 'string' ? item : item && item.en, word, opts) }))
       .sort((a, b) => b.sc - a.sc || a.idx - b.idx)
       .map((x) => x.item);
+  }
+
+  /**
+   * Tra kho học tập có cấu trúc (data/tu-dien-hoc-tap.js): nhận cả dạng biến đổi (reimbursed → reimburse qua lõi).
+   * Trả { word, lemma, senses: [{ pos, tag, vi, explain, examples: [{ en, vi }] }], phrases: [{ en, vi }], note } | null.
+   */
+  function lookupLearner(word, pos = '', learner = currentLearner(), core = current()) {
+    if (!learner || !learner.w) return null;
+    const key = coreKey(word);
+    if (!key) return null;
+    let lemma = Object.prototype.hasOwnProperty.call(learner.w, key) ? key : '';
+    if (!lemma && core) {
+      const hit = entryOf(word, core);
+      if (hit && Object.prototype.hasOwnProperty.call(learner.w, hit.key)) lemma = hit.key;
+    }
+    if (!lemma) return null;
+    const raw = learner.w[lemma];
+    if (!raw || typeof raw !== 'object') return null;
+    let senses = (Array.isArray(raw.s) ? raw.s : []).map((s) => ({
+      pos: POS.includes(s.p) ? s.p : '',
+      tag: String(s.t || '').trim(),
+      vi: String(s.v || '').trim(),
+      explain: String(s.d || '').trim(),
+      examples: (Array.isArray(s.x) ? s.x : [])
+        .map((pair) => (Array.isArray(pair) ? { en: String(pair[0] || '').trim(), vi: String(pair[1] || '').trim() } : null))
+        .filter((x) => x && x.en),
+    })).filter((s) => s.vi);
+    if (pos) senses = [...senses.filter((s) => s.pos === pos), ...senses.filter((s) => s.pos !== pos)];
+    const phrases = (Array.isArray(raw.c) ? raw.c : [])
+      .map((pair) => (Array.isArray(pair) ? { en: String(pair[0] || '').trim(), vi: String(pair[1] || '').trim() } : null))
+      .filter((p) => p && p.en);
+    const note = String(raw.n || '').trim();
+    if (!senses.length && !phrases.length && !note) return null;
+    return { word: String(word || '').trim(), lemma, senses, phrases, note };
+  }
+
+  /**
+   * Trích tối đa `max` câu ví dụ có thật từ chính buổi học, bài tập, bài chép chính tả của người học (source: "tai-lieu").
+   * 100% offline, tái hiện lợi thế ngữ cảnh thật kiểu eJOY từ chính tài liệu đang học.
+   */
+  function sessionExamples(word, state, { max = 2, core = current() } = {}) {
+    const w = coreKey(word);
+    if (!w || !state || typeof state !== 'object') return [];
+    const formSet = new Set([w]);
+    const cf = formsOf(word, core);
+    if (cf && Array.isArray(cf.all)) for (const f of cf.all) formSet.add(coreKey(f));
+    if (TA.vocab && typeof TA.vocab.inflections === 'function') {
+      for (const f of TA.vocab.inflections(word)) formSet.add(coreKey(f));
+    }
+    const forms = [...formSet].filter(Boolean);
+    const matchRe = new RegExp(`\\b(?:${forms.map(escRe).join('|')})\\b`, 'i');
+    const cands = [];
+    const seen = new Set();
+    const pushSent = (rawText, from) => {
+      const s = String(rawText || '').replace(/\s+/g, ' ').trim();
+      if (!s || s.length < 24 || s.length > 260) return;
+      const wc = s.split(/\s+/).length;
+      if (wc < 6 || wc > 28) return;
+      if (!matchRe.test(s)) return;
+      if (!/^[A-Z“"']/.test(s) || !/[.?!]["”']?$/.test(s)) return;
+      const k = norm(s);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      cands.push({ en: cut(s, 260), from, source: 'tai-lieu' });
+    };
+    const splitSentences = (block, from) => {
+      const clean = String(block || '').replace(/\s+/g, ' ').trim();
+      if (!clean || !matchRe.test(clean)) return;
+      for (const part of clean.split(/(?<=[.?!])\s+(?=[A-Z“"'])/)) pushSent(part, from);
+    };
+    for (const d of state.dictations || []) {
+      const label = d.title ? `Chép chính tả · ${d.title}` : 'Chép chính tả';
+      for (const seg of d.segments || []) splitSentences(seg && seg.text, label);
+    }
+    for (const ex of state.exercises || []) {
+      const label = ex.title ? `Bài tập · ${ex.title}` : 'Bài tập';
+      for (const q of ex.questions || []) {
+        if (q && q.passage) splitSentences(q.passage, label);
+        if (q && q.stem) splitSentences(q.stem, label);
+      }
+    }
+    for (const v of state.vocab || []) {
+      if (v && v.example && coreKey(v.word) !== w) pushSent(v.example, 'Sổ từ của bạn');
+    }
+    return rankExamples(cands, word, { forms }).slice(0, max);
   }
   const plainForm = (x) => (/^[A-Za-z][A-Za-z'’ -]*$/.test(String(x || '').trim()) ? String(x).trim() : '');
   const FORM_KEYS = ['plural', 'past', 'pastParticiple', 'ing', 'comparative', 'superlative'];
@@ -243,8 +388,9 @@
     const ant = list(c.antonyms).slice(0, 8);
     if (ant.length) out.antonyms = ant;
     const ex = [];
-    for (const e of rankExamples(c.examples, c.word)) if (ex.length < 4 && !ex.some((x) => near(x.en, e))) ex.push({ en: cut(e, 300), source: 'oewn' });
-    if (ex.length) out.examples = rankExamples(ex, c.word);
+    const exOpts = { forms: c.forms && c.forms.all };
+    for (const e of rankExamples(c.examples, c.word, exOpts)) if (ex.length < 4 && !ex.some((x) => near(x.en, e))) ex.push({ en: cut(e, 300), source: 'oewn' });
+    if (ex.length) out.examples = rankExamples(ex, c.word, exOpts);
     if (c.level) {
       const level = {};
       if (CEFR.includes(c.level.cefr)) level.cefr = c.level.cefr;
@@ -734,8 +880,8 @@
   }
 
   TA.dict = {
-    CORE_SRC, ensureCore, isLoaded, current,
-    coreKey, inflectionIndex, entryOf, lookupCore, formsOf, familyOf, levelOf, pronOf, fromCore,
+    CORE_SRC, LEARNER_SRC, ensureCore, isLoaded, current, ensureLearner, isLearnerLoaded, currentLearner,
+    coreKey, inflectionIndex, entryOf, lookupCore, lookupLearner, sessionExamples, formsOf, familyOf, levelOf, pronOf, fromCore,
     scoreExample, rankExamples,
     tokenizeIpa, normalizeIpa, compareIpa, validateIpa, inflectIpa, witnessesFor, crossCheck, checkIpa,
   };

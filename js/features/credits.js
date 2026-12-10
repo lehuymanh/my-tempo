@@ -78,6 +78,7 @@
             <div class="card__head"><h2 class="card__title">${TA.icon('book')}Từ điển</h2><span class="card__hint">nút “Tra từ điển”, huy hiệu phiên âm</span></div>
             <p class="small">Từ điển trên máy (tệp <code>data/tu-dien-loi.js</code>, phân phối theo <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>; thông báo bản quyền đầy đủ trong <code>data/tu-dien-loi.NOTICE.md</code>) dựng từ:</p>
             ${sourceList(DICT_CORE)}
+            <p class="small" style="margin-top:var(--sp-3)"><strong>Từ điển học tập TOEIC có cấu trúc</strong> (tệp <code>data/tu-dien-hoc-tap.js</code>, thông báo trong <code>data/tu-dien-hoc-tap.NOTICE.md</code>): giải thích dễ hiểu, ví dụ song ngữ chuẩn GDEX, cụm từ và lưu ý sử dụng do dự án Nhịp biên soạn mới nguyên bản dựa trên danh sách từ công khai TSL / BSL / NGSL và kiểm định tự động — không sao chép nội dung từ các từ điển thương mại.</p>
             <p class="small" style="margin-top:var(--sp-3)">Khi tra trực tuyến (chỉ khi mở bằng biểu tượng <strong>Nhịp TOEIC</strong>, bạn bấm “Tra trực tuyến” hoặc bật trong Cài đặt → Từ điển):</p>
             ${sourceList(DICT_ONLINE)}
             <p class="small muted">Mỗi mục trong kết quả tra ghi rõ nguồn (WordNet, Wiktionary, Datamuse…). Từ điển chỉ để tham khảo: nghĩa, ví dụ của giáo viên giữ nguyên.</p>
