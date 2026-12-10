@@ -13,6 +13,24 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Máy chủ:** sao lưu đồng bộ lỗi chờ 1 giờ mới thử lại; tệp tên `_meta.json` gửi vào hộp thư không bị ghi đè; lỗi chính tả (PowerShell) không làm sập máy chủ; MCP `nhip` không treo với yêu cầu thiếu tham số.
 - **Mã:** gỡ mã chết đã xác minh (Python, JS, công cụ, CSS); `npm run check` chạy thêm `ruff check` + `ruff format --check` cho `engine/`.
 
+### Từ điển Hình ảnh 4800 TOEIC (v6, Stage 01)
+- **Trang mới `#/visual-dict`**: đọc sách tranh từ vựng cỡ lớn (phóng to bằng phím `Z`), chuyển **Bản Việt hoá / Bản gốc**, **Tấm lọc đỏ** che nghĩa để tự kiểm tra (phím `H`), bấm vào từ để nghe, xem tranh cắt, câu ví dụ TOEIC kèm dịch, thêm một chạm vào thẻ ôn. Tranh cắt hiện ở chi tiết từ, khi tra từ điển và **chỉ ở mặt sau thẻ ôn**.
+- Sách lấy từ bản PDF của chính người học, xử lý trên máy, nằm trong `tai-lieu/` (không vào git, không vào gói cài).
+- **Tìm ảnh khớp nghĩa** cho từ tự thêm: bỏ qua từ trừu tượng, từ chức năng; đối chiếu khái niệm Anh–Việt trên Wikidata; xoá EXIF/GPS trước khi lưu.
+- **Câu ví dụ từ điển tốt hơn**: câu hoàn chỉnh, giàu ngữ cảnh lên đầu; mảnh câu cụt, văn cổ xuống cuối.
+
+### Từ điển học tập TOEIC (v6, bước 1)
+- **Định nghĩa có cấu trúc** cho 100 từ TSL đầu tiên (205 ví dụ song ngữ biên soạn mới): từ loại, lĩnh vực, nghĩa Việt, giải thích một câu, ví dụ ngay dưới nghĩa, nút **Ẩn ví dụ**, **Dùng nghĩa & VD** điền một chạm, **Cụm từ & cấu trúc TOEIC**, **Lưu ý sử dụng**; tra được cả dạng biến đổi (`reimbursed → reimburse`); chạy offline, kể cả `file://`.
+- **"Từ chính bài học của bạn"**: trích câu nguyên văn có từ đó trong buổi học, bài tập, bài chép chính tả của bạn.
+- Dải **Tra thêm** mở Cambridge Anh–Việt, Oxford Learner's, YouGlish ở tab mới (ẩn khi Thi thật và khi in).
+- Lõi từ điển offline có đủ TSL, BSL, NGSL, NAWL (11.990 từ gốc); sửa trình đọc Wiktionary khôi phục nghĩa tiếng Việt cho khoảng 40% từ TOEIC trước đây bị trống.
+
+### Giao diện máy tính mượt, ổn định hơn (audit UX)
+- Chuyển động ngắn hơn (≤ 300 ms), không còn `transition: all` hay đóng panel kiểu `ease-in`; không giật ngang khi mở panel, không nhảy bố cục khi nạp dữ liệu.
+- Phòng luyện Nói & Viết và Thi thật **tĩnh hoàn toàn**: tắt tra nhanh Merriam-Webster, bôi đen tạo thẻ và bảng lệnh `Ctrl K` trong lúc thi.
+- Hiệu ứng rê chuột chỉ trên máy có chuột; vùng bấm ≥ 24 px; chữ dài không còn tràn khung; đồng hồ cảnh báo chế độ tối đủ tương phản; `Ctrl K` bấm lần hai để đóng.
+- Sửa lỗi: tab CSV không ẩn ô dán danh sách, kéo thả CSV không phản hồi, âm thanh nhúng làm tràn trang, tìm Ghi chú không bảo vệ bài đang viết dở.
+
 ### Sửa lỗi Nói & Viết (audit 2026-12-08)
 - **Bấm đúp "Bắt đầu" không còn tạo hai lượt làm** ở phòng luyện Writing và Speaking.
 - **Tải bản ghi Speaking lỗi không còn mất bài:** màn lỗi có nút **Thử tải lại** gửi lại đúng các bản ghi còn trong trang (tắt micro trong lúc chờ) và nói rõ đừng đóng trang.
