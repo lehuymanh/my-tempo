@@ -1,10 +1,17 @@
-# Nhịp — Sổ học TOEIC (`v2.2.0`)
+# Nhịp — Sổ học TOEIC (`v2.2.1`)
 
 Sổ học cá nhân trọn vẹn **4 kỹ năng TOEIC (Listening · Reading · Speaking · Writing)** chạy hoàn toàn trên máy của bạn: **lịch buổi học**, ghi chú Cornell, **từ vựng FSRS-6** (kèm 10 bộ *4800 Visual TOEIC* offline và nhập CSV/TSV/Anki), bài tập Part 1–7, nghe chép chính tả, phòng thi thử 100/200 câu, **Mistake Drill**, **phòng luyện & tự học Nói & Viết (`#/sw`)**, và **ROI Coach** tổng hợp 4 kỹ năng. Thiết kế dựa trên các nguyên tắc học có bằng chứng (xem trang **Phương pháp** trong ứng dụng hoặc `docs/khoa-hoc-hoc-tap.md`).
 
 Xem lịch sử thay đổi chi tiết tại [CHANGELOG.md](CHANGELOG.md).
 
-## Điểm mới ở bản `2.2.0`
+## Điểm mới ở bản `2.2.1` (rà soát bảo mật)
+
+- **Xoá dữ liệu đúng như nút nói:** chế độ máy chủ hỏi xoá thêm bài Nói & Viết, bản sao lưu hay không; giữ sao lưu thì Nhịp ghi một bản ngay trước khi xoá.
+- **An toàn hơn khi mở trang lạ cùng trình duyệt:** chính sách bảo mật nội dung (CSP) đầy đủ, liên kết trong `tai-lieu/` trỏ ra ngoài không được phục vụ, máy chủ tĩnh `tools/serve.mjs` không còn lộ `du-lieu/`.
+- **Trình cài Nói & Viết** tải `uv` bản ghim và kiểm SHA-256 thay cho chạy script tải từ mạng; GitHub Actions ghim SHA.
+- Màn Từ điển Hình ảnh khi chưa nạp sách không còn chữ `undefined`; chi tiết ở [SECURITY.md](SECURITY.md) và [báo cáo rà soát](docs/bao-cao-pentest-2026-12-10.md).
+
+## Bản `2.2.0`
 
 - **Speaking:** thêm đề từ link YouTube bạn tự dán, bài mẫu vừa giờ nói tự nhiên kèm cụm thay thế, số đo độ trôi chảy; micro mất tiếng (tai nghe ngắt) được phát hiện và cho làm lại câu.
 - **Từ điển Hình ảnh 4800 TOEIC** (`#/visual-dict`, Stage 01, từ sách PDF của chính bạn) và **Từ điển học tập TOEIC** có cấu trúc (nghĩa, giải thích, ví dụ song ngữ, cụm từ, lưu ý dùng; 100 từ TSL đầu tiên).
@@ -97,6 +104,10 @@ Kiểm tra toàn bộ: `npm run check` (thêm `-- --engine` để chạy cả te
 - tra từ điển / phiên âm / ảnh minh hoạ / bản ghi từ (`--online`, Wiktionary, Datamuse, Wikimedia Commons, Openverse — chỉ gửi từ tiếng Anh cần tra);
 - trình phát YouTube nhúng của bài chép chính tả (sau khi bạn đồng ý; chỉ lưu mã video và lời thoại bạn dán);
 - tải video đề Speaking từ link YouTube bạn tự dán ở trang Nói & Viết (yt-dlp; không đọc dữ liệu đăng nhập trình duyệt), và nút Cài/Cập nhật trình tải YouTube (tải gói từ PyPI);
-- chấm điểm Nói & Viết bằng API hoặc MCP (chỉ gửi bài làm của phiên bạn chọn chấm).
+- chấm điểm Nói & Viết bằng API hoặc MCP (chỉ gửi bài làm của phiên bạn chọn chấm);
+- lần đầu phân tích bài Nói: tải mô hình nhận dạng giọng nói (HuggingFace), sau đó chạy offline;
+- trình cài: tải Node.js (nodejs.org), `uv` (bản phát hành GitHub của astral-sh) và thư viện Python (PyPI), đều theo phiên bản ghim, kiểm SHA-256 hoặc tệp khoá `engine/uv.lock`.
+
+Báo lỗi bảo mật và những gì Nhịp bảo đảm: [SECURITY.md](SECURITY.md).
 
 Video, âm thanh và tài liệu lớp của bạn luôn nằm trên máy của bạn.

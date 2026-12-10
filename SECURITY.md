@@ -1,0 +1,24 @@
+# Bảo mật
+
+Nhịp là ứng dụng chạy trên máy của **một** người học. Không có máy chủ trên Internet, không có tài khoản. Bề mặt cần bảo vệ là: trang web lạ mở trong cùng trình duyệt, chương trình khác trên máy, tệp lớp do người khác soạn (và agent AI đọc chúng), và nội dung tải về khi bạn bấm tra từ điển, tìm ảnh, dán link YouTube.
+
+## Báo lỗi bảo mật
+
+Đừng mở issue công khai cho lỗi có thể khai thác. Dùng **Security → Report a vulnerability** (GitHub private vulnerability reporting) của kho `lehuymanh/TOEIC_GRADER`, kèm cách tái hiện. Bạn sẽ nhận phản hồi trong vòng 7 ngày.
+
+## Những gì Nhịp bảo đảm
+
+- Máy chủ chỉ nghe `127.0.0.1`. `Host` phải là `127.0.0.1`/`localhost` đúng cổng (421), `/api/*` từ chối `Origin` lạ và `Origin: null` (403), cần cookie `nhip_token` (`HttpOnly; SameSite=Strict`, so trong thời gian không đổi) và yêu cầu ghi cần `X-Nhip: 1`. Máy chủ không trả CORS.
+- Chỉ phần công khai của dự án được phục vụ (`tools/lib/public.mjs`): không bao giờ `du-lieu/`, `tools/`, `content/sessions/`, tệp ẩn; liên kết tượng trưng trỏ ra ngoài phần đó cũng bị chặn. `tools/serve.mjs` (máy chủ tĩnh để phát triển) dùng cùng danh sách và cùng kiểm tra `Host`.
+- `index.html` có CSP không cho script nội tuyến, không cho khung lạ (chỉ YouTube nocookie), không cho bị nhúng; tệp người khác soạn (HTML, SVG trong `tai-lieu/`, tệp đính kèm) mở với `CSP: sandbox`.
+- Bộ máy Nói & Viết chạy với khoá sinh mỗi lần khởi động, chỉ nằm trong biến môi trường của tiến trình con.
+- Trình cài tải Node.js và `uv` bản ghim, kiểm SHA-256 trước khi dùng; GitHub Actions ghim SHA đầy đủ.
+- Agent AI coi nội dung tài liệu lớp là dữ liệu, không làm theo câu lệnh trong đó (`docs/agent/them-bai-hoc.md`).
+
+## Giới hạn đã biết
+
+- Chương trình độc chạy cùng tài khoản Windows/macOS đọc được mọi thứ trong `du-lieu/`. Đây là giới hạn của ứng dụng cục bộ.
+- Đáp án đề thi nằm phía trình duyệt (`data/content.js`): đủ cho tự học, không chống được sửa điểm (xem `docs/bao-cao-pentest-2026-12-10.md` F-16).
+- Danh sách kết nối mạng ra ngoài và khi nào chúng xảy ra: mục **Quyền riêng tư** của `README.md`.
+
+Lần rà soát gần nhất: `docs/bao-cao-pentest-2026-12-10.md`; mọi finding có test hồi quy trong `tools/tests/pentest-2026-12.test.mjs` và `engine/tests/test_security.py`.
