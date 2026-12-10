@@ -2,6 +2,7 @@
 
 - **Ngày lập & chốt:** 2026-12-08 (cập nhật theo mốc `main` @ `352016f`, sau phát hành `v2.1.0`, P5, P6 Speaking và Audit UX máy tính PR #30).
 - **Trạng thái các lộ trình trước:** v1–v2 hoàn tất, v3 đạt 95%, O1a–O1c hoàn tất, v4 (`G0–G9`) hoàn tất lõi tại `v2.0.0`, v5 (`P1–P4`) hoàn tất 100%, P5 phát hành `v2.1.0` (Windows + macOS) hoàn tất, P6 Speaking (YouTube, bài mẫu vừa giờ, số đo trôi chảy, kiểm thử đa góc nhìn) & Audit UX máy tính (#30) hoàn tất.
+- **Cập nhật 2026-12-10:** V6-VD Đợt 1 và V6-C bước 1 đã phát hành ở `v2.2.0`. Các chặng còn mở (V6-A, V6-B, V6-C bước 2+) đã gộp vào `docs/ke-hoach-v7.md`; đọc tệp đó trước.
 
 ---
 
