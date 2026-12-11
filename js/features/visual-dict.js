@@ -102,31 +102,111 @@
     return { added, skipped };
   }
 
+  const serverMode = () => !!(TA.storage && TA.storage.mode === 'server');
+  const mbText = (n) => `${(n / 1048576).toFixed(1).replace('.', ',')} MB`;
+
+  /** Gửi gói .zip tới máy chủ (thân thô, có tiến độ); trả JSON của máy chủ hoặc ném Error tiếng Việt. */
+  function uploadPackage(file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const x = new window.XMLHttpRequest();
+      x.open('POST', '/api/visual-dict/import', true);
+      x.setRequestHeader('X-Nhip', '1');
+      x.setRequestHeader('Content-Type', 'application/zip');
+      if (x.upload) x.upload.onprogress = (e) => onProgress(e.loaded, file.size);
+      x.onload = () => {
+        let j = null;
+        try { j = JSON.parse(x.responseText); } catch { /* không phải JSON */ }
+        if (x.status >= 200 && x.status < 300 && j && j.ok) resolve(j);
+        else reject(new Error(x.status === 401 ? 'Máy chủ Nhịp vừa khởi động lại: hãy tải lại trang (F5).' : (j && j.error) || `Lỗi máy chủ (HTTP ${x.status})`));
+      };
+      x.onerror = () => reject(new Error('Mất kết nối với máy chủ Nhịp (Nhịp đã tắt? Bấm biểu tượng Nhịp TOEIC để mở lại).'));
+      x.send(file);
+    });
+  }
+
+  /** Chọn tệp gói → (xác nhận nếu đã có dữ liệu) → tải lên → nạp lại danh mục. */
+  async function importPackage(replacing) {
+    const status = () => document.querySelector('[data-vd-import-status]');
+    const say = (t) => { const el = status(); if (el) el.textContent = t; };
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.zip,application/zip';
+    input.addEventListener('change', async () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (replacing) {
+        const ok = await TA.ui.confirm({
+          title: 'Thay dữ liệu sách hiện có?',
+          message: 'Dữ liệu Từ điển Hình ảnh đang dùng sẽ được thay bằng gói bạn chọn. Bản cũ không bị xoá: nó được giữ cạnh đó trong thư mục tai-lieu/ (visual-toeic.cu-ngày-giờ) để bạn tự xoá khi chắc chắn không cần.',
+          confirmLabel: 'Thay bằng gói này',
+        });
+        if (!ok) return;
+      }
+      say(`Đang gửi ${file.name} (${mbText(file.size)})… 0%`);
+      try {
+        const r = await uploadPackage(file, (done, total) => say(`Đang gửi ${file.name}… ${total ? Math.round((done / total) * 100) : 0}%`));
+        say('Đang nạp lại danh mục…');
+        const cat = await TA.visualDict.reload();
+        say('');
+        if (!cat) {
+          TA.ui.toast('Đã nhập gói nhưng chưa nạp lại được dữ liệu: tải lại trang (F5).', { type: 'error', timeout: 12000 });
+          return;
+        }
+        TA.ui.toast(`Đã nhập ${r.words} từ, ${r.files} ảnh.${r.backup ? ` Dữ liệu cũ được giữ ở ${r.backup}: xoá thủ công khi không cần.` : ''}`, { type: 'ok', timeout: 9000 });
+      } catch (e) {
+        say('');
+        TA.ui.toast(`Không nhập được gói sách: ${e.message}`, { type: 'error', timeout: 9000 });
+      }
+    });
+    input.click();
+  }
+
+  function importControls(replacing) {
+    if (!serverMode()) {
+      return html`<p class="small muted" data-vd-import-note>Nhập gói sách cần mở Nhịp bằng biểu tượng <b>Nhịp TOEIC</b> (không dùng được khi mở trực tiếp <code>index.html</code>).</p>`;
+    }
+    return html`<button type="button" class="btn ${replacing ? '' : 'btn--primary'}" data-vd-import="${replacing ? '1' : ''}">${TA.icon('upload')}Nhập gói sách…</button>`;
+  }
+
   function unavailableView() {
     return html`<section class="card vd-empty">
       <div class="empty">
         <div class="empty__icon">${TA.icon('image')}</div>
-        <h2 class="empty__title">Chưa nạp dữ liệu ảnh sách cục bộ trên máy này</h2>
-        <p class="empty__text">Để tôn trọng bản quyền và giữ gói Nhịp nhẹ, các trang minh hoạ của <b>4800 Visual TOEIC Words</b> chỉ lưu cục bộ trong thư mục <code>tai-lieu/visual-toeic/</code> trên máy bạn (không đưa lên GitHub hay bản phát hành).</p>
-        <div class="callout" style="text-align:left;max-width:640px;margin-top:var(--sp-3)">
-          ${TA.icon('info')}
-          <div>
-            <strong>Cách tạo bộ Từ điển Hình ảnh ngay trên máy của bạn:</strong>
-            <ol class="small" style="margin:6px 0 0 18px;padding:0;display:flex;flex-direction:column;gap:4px">
-              <li>Mở thư mục Nhịp trong terminal (PowerShell) và chạy: <code>node tools/visual-dict.mjs build "Đường\\dẫn\\4800 VISUAL TOEIC WORDS.pdf"</code></li>
-              <li>Tải lại trang này hoặc bấm nút <b>Kiểm tra lại</b> bên dưới.</li>
-            </ol>
-          </div>
-        </div>
+        <h2 class="empty__title">Chưa có dữ liệu sách trên máy này</h2>
+        <div class="row-wrap" style="margin-bottom:var(--sp-3)">${importControls(false)}</div>
+        <p class="small muted" style="max-width:640px">Dữ liệu lấy từ bản sách của chính bạn, chỉ nằm trên máy này (không gửi đi đâu).</p>
+        <details class="small" style="text-align:left;max-width:640px;margin-top:var(--sp-3)" data-vd-cli>
+          <summary>Tự dựng từ PDF (dành cho người dùng dòng lệnh)</summary>
+          <p style="margin:6px 0 0"><strong>Cách tạo bộ Từ điển Hình ảnh ngay trên máy của bạn:</strong></p>
+          <ol style="margin:6px 0 0 18px;padding:0;display:flex;flex-direction:column;gap:4px">
+            <li>Mở thư mục Nhịp trong terminal (PowerShell) và chạy: <code>node tools/visual-dict.mjs build "Đường\\dẫn\\4800 VISUAL TOEIC WORDS.pdf"</code></li>
+            <li>Muốn chép sang máy khác: <code>node tools/visual-dict.mjs pack</code> rồi nhập tệp .zip bằng nút ở trên.</li>
+            <li>Tải lại trang này hoặc bấm <b>Kiểm tra lại</b>.</li>
+          </ol>
+        </details>
         <div class="row-wrap" style="margin-top:var(--sp-4)">
-          <button type="button" class="btn btn--primary" data-vd-retry>${TA.icon('repeat')}Kiểm tra lại</button>
+          <button type="button" class="btn" data-vd-retry>${TA.icon('repeat')}Kiểm tra lại</button>
           <a class="btn" href="#/vocab">${TA.icon('cards')}Về Sổ từ vựng</a>
         </div>
       </div>
     </section>`;
   }
 
-  function renderInspector(selected, vmap) {
+  /** Trang chưa Việt hoá trên tranh và từ không có toạ độ ô (Stage chỉ có danh sách từ): hiện ảnh gốc, không phủ lớp bấm. */
+  function isWordOnlyPage(pageData) {
+    if (!pageData || pageData.localized !== false || !pageData.words.length) return false;
+    return pageData.words.every((w) => !w.bbox && !w.meaningBbox);
+  }
+
+  function renderInspector(selected, vmap, wordOnly) {
+    if (!selected && wordOnly) {
+      return html`<div class="vd-inspector vd-inspector--hint card">
+        <div class="vd-inspector__head">
+          <h2 class="card__title">${TA.icon('bulb')}Chọn một từ trong danh sách</h2>
+        </div>
+        <p class="small muted">Bấm một từ ở danh sách bên dưới để nghe phát âm Mỹ/Anh, xem nghĩa, ví dụ và thêm 1 chạm vào lịch ôn FSRS.</p>
+      </div>`;
+    }
     if (!selected) {
       return html`<div class="vd-inspector vd-inspector--hint card">
         <div class="vd-inspector__head">
@@ -235,7 +315,8 @@
             <p class="page-lede">Giữ nguyên tranh minh hoạ sinh động của <em>4800 Visual TOEIC Words</em> · Việt hoá tiếng Hàn theo ngữ cảnh và nối trực tiếp vào FSRS.</p>
           </div>
           ${sum ? html`<div class="page-actions">
-            <span class="chip chip--outline">${TA.icon('book')}${sum.localizedPages} trang đã Việt hoá · ${sum.wordsCount} từ · ${sum.cropsCount} tranh cắt</span>
+            <span class="chip chip--outline">${TA.icon('book')}${sum.localizedPages} trang đã Việt hoá${sum.wordOnlyPages ? ` · ${sum.wordOnlyPages} trang chỉ có danh sách từ` : ''} · ${sum.wordsCount} từ · ${sum.cropsCount} tranh cắt</span>
+            ${serverMode() ? importControls(true) : ''}
           </div>` : ''}
         </header>
 
@@ -243,7 +324,8 @@
           <a class="subnav__link" href="#/vocab">${TA.icon('cards')}Sổ từ vựng</a>
           <a class="subnav__link" href="#/visual-dict" aria-current="page">${TA.icon('image')}Từ điển Hình ảnh</a>
           <a class="subnav__link" href="#/notes">${TA.icon('pen')}Ghi chú &amp; Viết${noteCount ? html`<span class="subnav__badge subnav__badge--neutral">${noteCount}</span>` : ''}</a>
-        </nav>`;
+        </nav>
+        <p class="small muted" role="status" data-vd-import-status></p>`;
 
       if (!loaded) {
         if (unavail) return html`${header}${unavailableView()}`;
@@ -272,6 +354,7 @@
       const imgSrc = uiState.mode === 'orig' ? pageData.origSrc : pageData.viSrc;
       const pageInFsrs = pageData.words.filter((w) => !!findVocabCard(vmap, w)).length;
       const showOverlayMeanings = uiState.mode === 'vi';
+      const wordOnly = isWordOnlyPage(pageData);
 
       return html`
         ${header}
@@ -356,13 +439,14 @@
                 })}
               </div>
             </div>
+            ${wordOnly ? html`<p class="small muted vd-caption" data-vd-wordonly>${TA.icon('info', { size: 15 })} Trang này chưa Việt hoá trên tranh; danh sách từ ở bên cạnh.</p>` : ''}
             <p class="xs muted vd-caption">
               Trang ${pageData.bookPage} · Phím tắt: <kbd>←</kbd> <kbd>→</kbd> chuyển trang · <kbd>H</kbd> ẩn/hiện nghĩa Việt · <kbd>Z</kbd> phóng to trang · Bấm vào ô từ để nghe &amp; thêm FSRS.
             </p>
           </div>
 
           <aside class="vd-side" aria-label="Chi tiết từ và danh sách trang">
-            ${renderInspector(activeSel, vmap)}
+            ${renderInspector(activeSel, vmap, wordOnly)}
 
             <section class="card vd-list-card">
               <div class="vd-list-card__head">
@@ -406,6 +490,8 @@
         });
       }
       ctx.cleanup(TA.bus.on('visual-dict:ready', () => ctx.rerender()));
+
+      ctx.on('click', '[data-vd-import]', (e, el) => importPackage(el.getAttribute('data-vd-import') === '1'));
 
       ctx.on('click', '[data-vd-retry]', () => {
         TA.visualDict.ensure({ force: true }).then((cat) => {

@@ -569,8 +569,8 @@
           score: 65,
           tone: 'accent',
           icon: 'book',
-          href: '#/vocab',
-          cta: 'Mở từ vựng',
+          href: '#/vocab?packs=1',   // mở thẳng hộp thoại bộ từ (js/features/vocab.js)
+          cta: 'Chọn bộ từ',
         });
       } else {
         push({

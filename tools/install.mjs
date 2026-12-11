@@ -70,9 +70,15 @@ export function legacyGraderDir(env = process.env) {
   return path.join(local, 'toeic-grader');
 }
 
+/** Mục cấp trên cùng của thư mục Grader cũ KHÔNG phải dữ liệu học: bộ nhớ đệm của nhà phát triển (dev-cache, hàng GB), nhật ký gọi MCP cuối. */
+const legacySkip = (name, isDir) => (isDir ? /(^|[-_.])cache$/i.test(name) : /^mcp_last_call\.json$/i.test(name));
+
 /**
  * Chuyển dữ liệu TOEIC Grader cũ sang <target>\du-lieu\noi-viet (ADR-006 Q9).
  * Chỉ sao chép một chiều khi chưa có dữ liệu đích; không xoá hay sửa bản gốc.
+ * Bỏ qua (không sao chép): *-cache (dev-cache của nhà phát triển, có thể hàng GB), mcp_last_call.json, .tmp.
+ * Giữ models/: engine đọc <dữ liệu>/models (runner.models_dir), có sẵn thì khỏi tải lại mô hình (chạy offline).
+ * Trả { migrated, from, to, copied, bytes, skipped: [tên mục bỏ qua] }.
  */
 export function migrateLegacyGraderData(target, { legacyDir = null, env = process.env } = {}) {
   const src = legacyDir ? path.resolve(legacyDir) : legacyGraderDir(env);
@@ -83,25 +89,28 @@ export function migrateLegacyGraderData(target, { legacyDir = null, env = proces
   if (fs.existsSync(path.join(dest, 'toeic.sqlite3'))) {
     return { migrated: false, reason: 'already-exists', copied: 0 };
   }
-  let copied = 0;
-  const walkAndCopy = (fromDir, toDir) => {
+  let copied = 0, bytes = 0;
+  const skipped = [];
+  const walkAndCopy = (fromDir, toDir, top) => {
     fs.mkdirSync(toDir, { recursive: true });
     for (const d of fs.readdirSync(fromDir, { withFileTypes: true })) {
       if (d.name === '.tmp' || d.name.endsWith('.tmp')) continue;
+      if (top && legacySkip(d.name, d.isDirectory())) { skipped.push(d.name); continue; }
       const fromPath = path.join(fromDir, d.name);
       const toPath = path.join(toDir, d.name);
       if (d.isDirectory()) {
-        walkAndCopy(fromPath, toPath);
+        walkAndCopy(fromPath, toPath, false);
       } else if (d.isFile()) {
         if (fs.existsSync(toPath)) continue;
         fs.mkdirSync(path.dirname(toPath), { recursive: true });
         fs.copyFileSync(fromPath, toPath);
         copied++;
+        try { bytes += fs.statSync(toPath).size; } catch { /* bỏ qua */ }
       }
     }
   };
-  walkAndCopy(src, dest);
-  return { migrated: true, from: src, to: dest, copied };
+  walkAndCopy(src, dest, true);
+  return { migrated: true, from: src, to: dest, copied, bytes, skipped };
 }
 
 const rel = (p) => p.split(path.sep).join('/');
@@ -195,9 +204,16 @@ export function installRefusal(target) {
 }
 
 /** node dùng cho lối tắt và MCP: runtime\node.exe (runtime/node) của gói nếu có, không thì node trên PATH. */
-export function nodeFor(target) {
+export function nodeFor(target, { check = !isWin } = {}) {
   const rt = path.join(target, 'runtime', isWin ? 'node.exe' : 'node');
-  return fs.existsSync(rt) ? rt : 'node';
+  if (!fs.existsSync(rt)) return 'node';
+  // macOS, Linux: runtime/node tải về có thể không chạy được (macOS cũ, sai chip, tệp hỏng): khi đó dùng node trên PATH, không gắn
+  // một tệp hỏng vào ứng dụng, MCP, trình gỡ. Windows: runtime\node.exe là của gói, không thử chạy (giữ cách cũ)
+  if (check) {
+    const r = spawnSync(rt, ['-e', '0'], { stdio: 'ignore', timeout: 15000, windowsHide: true });
+    if (r.status !== 0) return 'node';
+  }
+  return rt;
 }
 /** Như nodeFor nhưng luôn là đường dẫn đầy đủ (lối tắt, ứng dụng macOS chạy không có PATH của dòng lệnh). */
 const nodeAbs = (target) => { const n = nodeFor(target); return n === 'node' ? process.execPath : n; };
@@ -273,6 +289,99 @@ export async function stopRunning(target, { timeoutMs = 25000 } = {}) {
     return 'khong-tat-duoc';
   }
   return 'khong-chay';
+}
+
+// ---------- Tiến trình còn sót của bản cài ----------
+
+/**
+ * Ghép đầu ra của hai lệnh `ps -axww -o pid=,ppid=,comm=` (tệp chạy, có thể chứa dấu cách: là phần còn lại của dòng) và
+ * `ps -axww -o pid=,args=` (dòng lệnh) thành [{ pid, ppid, exe, cmd }], cùng dạng với bản Windows. Hàm thuần (kiểm thử ở mọi hệ điều hành).
+ */
+export function parsePs(commOut, argsOut) {
+  const rows = new Map();
+  for (const line of String(commOut || '').split(/\r?\n/)) {
+    const m = line.match(/^\s*(\d+)\s+(\d+)\s+(.*\S)\s*$/);
+    if (m) rows.set(Number(m[1]), { pid: Number(m[1]), ppid: Number(m[2]), exe: m[3], cmd: '' });
+  }
+  for (const line of String(argsOut || '').split(/\r?\n/)) {
+    const m = line.match(/^\s*(\d+)\s+(.*\S)\s*$/);
+    const row = m && rows.get(Number(m[1]));
+    if (row) row.cmd = m[2];
+  }
+  return [...rows.values()];
+}
+
+/** Danh sách tiến trình: [{ pid, ppid, exe, cmd }]. Rỗng khi không hỏi được. Windows: CIM; macOS, Linux: ps. */
+export function listProcesses() {
+  if (!isWin) {
+    const ps = (cols) => spawnSync('ps', ['-axww', '-o', cols], { encoding: 'utf8', timeout: 15000, maxBuffer: 64 * 1024 * 1024 });
+    const a = ps('pid=,ppid=,comm='), b = ps('pid=,args=');
+    return a.status === 0 && b.status === 0 ? parsePs(a.stdout, b.stdout) : [];
+  }
+  const r = powershell("[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false\nGet-CimInstance Win32_Process | Select-Object @{n='pid';e={[int]$_.ProcessId}}, @{n='ppid';e={[int]$_.ParentProcessId}}, @{n='exe';e={$_.ExecutablePath}}, @{n='cmd';e={$_.CommandLine}} | ConvertTo-Json -Compress");
+  try { const j = JSON.parse(String(r.stdout || '').trim() || '[]'); return Array.isArray(j) ? j : [j]; } catch { return []; }
+}
+
+/**
+ * Tắt một tiến trình cùng cây con của nó. Windows: taskkill /T /F. macOS, Linux: SIGTERM cho cả cây (con trước), chờ tối đa
+ * waitMs, tiến trình nào còn sống thì SIGKILL. send, procs, waitMs để kiểm thử.
+ */
+export function killTree(pid, { send = (p, sig) => process.kill(p, sig), procs = listProcesses, waitMs = 2000, win = isWin } = {}) {
+  if (win) { spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: 30000 }); return; }
+  const all = procs() || [];
+  const tree = [Number(pid)];
+  for (let i = 0; i < tree.length; i++) for (const p of all) if (Number(p.ppid) === tree[i] && !tree.includes(Number(p.pid))) tree.push(Number(p.pid));
+  const order = tree.reverse();
+  const alive = (p) => { try { send(p, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+  for (const p of order) { try { send(p, 'SIGTERM'); } catch { /* đã thoát hoặc không phải của mình */ } }
+  const t0 = Date.now();
+  while (order.some(alive) && Date.now() - t0 < waitMs) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  for (const p of order) if (alive(p)) { try { send(p, 'SIGKILL'); } catch { /* bỏ qua */ } }
+}
+
+/**
+ * Tắt tiến trình còn sót của ĐÚNG bản cài này (vd. trình mở launch.mjs đang chờ hộp thoại lỗi, bộ máy Nói & Viết mồ côi): tệp
+ * chạy nằm trong thư mục cài, hoặc Node/Python (của máy) có dòng lệnh trỏ tới <cài>\tools\ (không đụng trình soạn thảo hay chương trình khác); kèm mọi tiến trình con (python.exe của .venv sinh ra
+ * Python gốc ở ngoài thư mục cài). So đường dẫn không phân biệt hoa thường, theo ranh giới thư mục (Nhip2 không dính "Nhip").
+ * Không bao giờ đụng chính mình và tiến trình cha. list, kill, self để kiểm thử. Trả danh sách pid đã tắt.
+ */
+export function stopLeftoverProcesses(target, { list = listProcesses, kill = killTree, self = process.pid } = {}) {
+  const roots = [path.resolve(target), real(target)];
+  const procs = list() || [];
+  const { hit, top } = leftoverPids(procs, roots, self);
+  for (const pid of top) { try { kill(pid); } catch { /* bỏ qua */ } }
+  return hit;
+}
+
+/**
+ * Phần thuần của stopLeftoverProcesses: từ danh sách tiến trình và các đường dẫn của thư mục cài, tính pid cần tắt (hit, gồm cả con
+ * cháu) và pid gốc của từng cây (top). Chuẩn hoá dấu phân cách về "/" và chữ thường nên dùng được cho cả đường dẫn Windows và macOS.
+ */
+export function leftoverPids(procs, rootPaths, self = process.pid) {
+  const canon = (s) => String(s || '').replace(/\\/g, '/').toLowerCase();
+  const roots = [...new Set(rootPaths.map((p) => canon(p).replace(/\/+$/, '')))];
+  const byPid = new Map(procs.map((p) => [Number(p.pid), p]));
+  const safe = new Set();
+  for (let pid = self; pid && byPid.has(pid) && !safe.has(pid); pid = Number(byPid.get(pid).ppid)) safe.add(pid);
+  safe.add(self);
+  const inside = (s) => { const t = canon(s); return roots.some((r) => t.startsWith(`${r}/`)); };
+  // Dòng lệnh trỏ tới <cài>/tools/ ở đầu dòng, sau dấu cách, nháy hoặc "=" (không phải đuôi của một đường dẫn dài hơn)
+  const refs = (s) => {
+    const t = canon(s);
+    return roots.some((r) => { const k = `${r}/tools/`; for (let i = t.indexOf(k); i >= 0; i = t.indexOf(k, i + 1)) if (i === 0 || /[\s"'=]/.test(t[i - 1])) return true; return false; });
+  };
+  // Dòng lệnh chỉ tính khi tệp chạy là runtime Nhịp tự dùng (Node, Python): trình soạn thảo mở một tệp trong tools\ không bị tắt
+  const ours = (exe) => /^(node|python[0-9.]*|pythonw)(\.exe)?$/.test(canon(exe).split('/').pop());
+  const hit = new Set(procs.filter((p) => !safe.has(Number(p.pid)) && (inside(p.exe) || (ours(p.exe) && refs(p.cmd)))).map((p) => Number(p.pid)));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const p of procs) {
+      const pid = Number(p.pid);
+      if (!hit.has(pid) && !safe.has(pid) && hit.has(Number(p.ppid))) { hit.add(pid); grew = true; }
+    }
+  }
+  const top = [...hit].filter((pid) => !hit.has(Number(byPid.get(pid)?.ppid)));
+  return { hit: [...hit], top };
 }
 
 // ---------- Windows: lối tắt, mục Ứng dụng ----------
@@ -483,7 +592,7 @@ export function makeMacApps(target, { appsDir = macAppsDir(), version = '', node
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${xml(version || '1')}</string>
   <key>CFBundleVersion</key><string>${xml(version || '1')}</string>
-  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>LSMinimumSystemVersion</key><string>13.5</string>
   <key>LSUIElement</key><true/>
   <key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
   <key>LSRequiresNativeExecution</key><true/>
@@ -511,15 +620,24 @@ export function isOurMacApp(app) {
   return !!(m && MAC_APPS.some((a) => a.id === m[1]));
 }
 
+/**
+ * Info.plist của ứng dụng (văn bản) trỏ vào thư mục cài này? Hàm thuần. strict: ứng dụng không ghi thư mục cài (bản cũ) thì KHÔNG
+ * tính là trỏ vào (dùng khi thư mục cài đã mất: chỉ dọn ứng dụng chắc chắn là của thư mục này).
+ */
+export function macAppPointsTo(plist, target, { strict = false } = {}) {
+  const m = String(plist || '').match(/<key>NhipThuMucCai<\/key>\s*<string>([^<]*)<\/string>/);
+  const where = m ? m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : '';
+  if (!where) return !strict;
+  return norm(where) === norm(target);
+}
+
 /** Gỡ hai ứng dụng macOS (chỉ khi đúng là của Nhịp và trỏ vào thư mục cài này). Trả danh sách đã gỡ. */
-export function removeMacApps(target, { appsDir = macAppsDir() } = {}) {
+export function removeMacApps(target, { appsDir = macAppsDir(), strict = false } = {}) {
   const removed = [];
   for (const a of MAC_APPS) {
     const app = path.join(appsDir, a.name);
     if (!fs.existsSync(app) || !isOurMacApp(app)) continue;
-    const m = readText(path.join(app, 'Contents', 'Info.plist')).match(/<key>NhipThuMucCai<\/key>\s*<string>([^<]*)<\/string>/);
-    const where = m ? m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : '';
-    if (where && norm(where) !== norm(target)) continue;
+    if (!macAppPointsTo(readText(path.join(app, 'Contents', 'Info.plist')), target, { strict })) continue;
     fs.rmSync(app, { recursive: true, force: true });
     removed.push(app);
   }
@@ -540,28 +658,43 @@ export function userDataSize(target) {
 }
 const mb = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(n < 104857600 ? 1 : 0).replace('.', ',')} MB`);
 
+// Thư mục rỗng bị khoá (Windows: EBUSY, ENOTEMPTY, EPERM) thì bỏ qua: không bao giờ ném lỗi ra ngoài trình gỡ
 function prune(dir, root) {
-  for (const d of fs.readdirSync(dir, { withFileTypes: true })) if (d.isDirectory()) prune(path.join(dir, d.name), root);
-  if (dir !== root && !fs.readdirSync(dir).length) fs.rmdirSync(dir);
+  let list = [];
+  try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const d of list) if (d.isDirectory()) prune(path.join(dir, d.name), root);
+  try { if (dir !== root && !fs.readdirSync(dir).length) fs.rmdirSync(dir); } catch { /* còn bị giữ: stillThere báo lại */ }
 }
+
+/** Tệp cần để THỬ LẠI việc gỡ (Windows: Go-cai-dat-Nhip.cmd, install.mjs, dialog.mjs, runtime/node.exe): xoá cuối cùng, và chỉ khi mọi tệp khác đã xoá được. */
+const RETRY_FILES = new Set(['Go-cai-dat-Nhip.cmd', 'Go-cai-dat-Nhip.command', 'tools/install.mjs', 'tools/lib/dialog.mjs', 'runtime/node.exe', 'runtime/node']);
+// Xoá cuối: tệp gỡ lại và dấu nhận bản cài (thiếu dấu thì lần gỡ lại bị uninstallRefusal từ chối)
+const isLast = (r) => RETRY_FILES.has(r) || r === MARKER;
 
 /**
  * Gỡ tệp ứng dụng (giữ dữ liệu học và dấu nhận bản cài, trừ khi wipeData: xoá vĩnh viễn cả dữ liệu học). Từ chối thư mục không
  * phải bản cài Nhịp. Tệp đang bị khoá (Windows) thì thử lại vài lần; còn không xoá được thì bỏ qua, trả trong `failed`.
+ * keepRetry: không xoá tệp gỡ lại (lượt đầu của "gỡ sạch": lượt xoá dữ liệu còn phải chạy sau, có thể hỏng và cần thử lại).
+ * Tệp gỡ lại và dấu nhận bản cài chỉ bị xoá khi mọi tệp khác thuộc phạm vi lượt này đã hết (kể cả sót từ lượt trước).
  * Trả số tệp đã xoá (thuộc tính failed: danh sách tệp không xoá được).
  */
-export function uninstall(target, { wipeData = false } = {}) {
+export function uninstall(target, { wipeData = false, keepRetry = false } = {}) {
   const refused = uninstallRefusal(target);
   if (refused) throw new Error(`không gỡ: ${refused}`);
   let removed = 0;
   const failed = [];
   // Liên kết tượng trưng: fs.rmSync chỉ xoá chính liên kết, không đụng tới tệp hay thư mục nó trỏ tới
-  for (const r of listFiles(target, target, { links: true })) {
-    if (!wipeData && isKept(r)) continue;
-    try { fs.rmSync(path.join(target, ...r.split('/')), { force: true, maxRetries: 5, retryDelay: 300 }); removed++; } catch { failed.push(r); }
+  const rm = (r) => { try { fs.rmSync(path.join(target, ...r.split('/')), { force: true, maxRetries: 5, retryDelay: 300 }); removed++; } catch { failed.push(r); } };
+  const todo = listFiles(target, target, { links: true }).filter((r) => wipeData || !isKept(r));
+  for (const r of todo) if (!isLast(r)) rm(r);
+  // Còn tệp không xoá được thì giữ tệp gỡ lại: người học thử gỡ lại được (sau khi khởi động lại máy)
+  if (!failed.length && !keepRetry) {
+    let others = [];
+    try { others = listFiles(target, target, { links: true }).filter((r) => !isLast(r) && (wipeData || !isKept(r))); } catch { others = ['?']; }
+    if (!others.length) for (const r of todo) if (isLast(r)) rm(r);
   }
   prune(target, target);
-  if (!fs.readdirSync(target).length) fs.rmdirSync(target);
+  try { if (!fs.readdirSync(target).length) fs.rmdirSync(target); } catch { /* bỏ qua */ }
   const out = new Number(removed);
   out.failed = failed;
   return out;
@@ -594,8 +727,17 @@ export function trashUserData(target, { trashFn = trash } = {}) {
     }
   } catch (e) { back(); return { ok: false, error: `không gom được dữ liệu học: ${e.message}` }; }
   const r = trashFn(stage);
-  if (!r.ok) { back(); return { ok: false, how: r.how, error: r.error }; }
+  // nuked: Windows báo đã chuyển nhưng mục không có trong Thùng rác (có thể đã xoá vĩnh viễn): không trả về chỗ cũ được nữa
+  if (r.nuked) { return { ok: false, nuked: true, how: r.how, name, error: r.error }; }
+  // unsafe: kiểm trước thấy sẽ bị xoá vĩnh viễn; chưa chuyển gì, trả mọi thứ về chỗ cũ
+  if (!r.ok) { back(); return { ok: false, how: r.how, unsafe: !!r.unsafe, error: r.error }; }
   return { ok: true, how: r.how, name };
+}
+
+/** Câu báo Nhịp đang chạy mà không tắt được. 'ban-cu': bản cũ có cửa sổ riêng; 'khong-tat-duoc': chạy ngầm (không có cửa sổ nào để đóng). */
+function runningMsg(st, then) {
+  if (st === 'ban-cu') return `Nhịp đang mở bằng bản cũ có cửa sổ riêng. Đóng cửa sổ Nhịp (cửa sổ đen) rồi ${then}.`;
+  return `Nhịp đang chạy ngầm và chưa tắt được. Đóng các thẻ trình duyệt đang mở Nhịp (hoặc khởi động lại máy) rồi ${then}.`;
 }
 
 /** Mở Nhịp sau khi cài (tools/launch.mjs, tách khỏi trình cài). */
@@ -608,8 +750,19 @@ async function runUninstall(a, target) {
   const icon = path.join(target, 'assets', 'nhip.ico');
   const refused = uninstallRefusal(target);
   if (refused) {
-    if (!fs.existsSync(target)) { console.log(`Không thấy Nhịp ở ${target}.`); return 0; }
-    if (ask) await alert(`Không gỡ: ${refused}.`, { kind: 'error' }); else console.log(`Không gỡ: ${refused}.`);
+    // Thư mục cài đã mất (hoặc không còn là bản cài): ứng dụng macOS còn sót trỏ vào đúng nó thì dọn, để không còn biểu tượng chết
+    let swept = [];
+    if (isMac && (!fs.existsSync(target) || !isNhipDir(target))) {
+      try { swept = removeMacApps(target, { strict: true }); } catch (e) { console.log(`▲ Chưa dọn hết ứng dụng còn sót: ${e.message}`); }
+    }
+    const sweptNote = swept.length ? ` Đã dọn ${swept.length} ứng dụng còn sót trong ${macAppsDir()}: ${swept.map((p) => path.basename(p)).join(', ')}.` : '';
+    if (!fs.existsSync(target)) {
+      const msg = `Không thấy Nhịp ở ${target}.${sweptNote}`;
+      console.log(msg);
+      if (ask && swept.length) await alert(msg, { kind: 'info' });
+      return 0;
+    }
+    if (ask) await alert(`Không gỡ: ${refused}.${sweptNote}`, { kind: 'error' }); else console.log(`Không gỡ: ${refused}.${sweptNote}`);
     return 1;
   }
   let wipe = !!a['xoa-du-lieu'], toTrash = !!a['thung-rac'];
@@ -624,39 +777,68 @@ async function runUninstall(a, target) {
 
   const st = await stopRunning(target);
   if (st === 'ban-cu' || st === 'khong-tat-duoc') {
-    const msg = 'Nhịp đang mở. Đóng cửa sổ Nhịp (cửa sổ đen) rồi gỡ lại.';
+    const msg = runningMsg(st, 'gỡ lại');
     if (ask) await alert(msg, { kind: 'error' }); else console.log(`▲ ${msg}`);
     return 1;
   }
   if (st === 'da-tat') console.log('  Đã tắt Nhịp đang chạy.');
-  if (isWin) { removeShortcuts(); unregisterApp(target); }
-  if (isMac) removeMacApps(target);
+  if (isWin || isMac) {
+    const left = stopLeftoverProcesses(target);
+    if (left.length) console.log(`  Đã tắt ${left.length} tiến trình còn sót của Nhịp.`);
+  }
 
-  const n = uninstall(target);
+  // "Gỡ sạch": lượt đầu giữ tệp gỡ lại (Go-cai-dat-Nhip.cmd, install.mjs…); lượt xoá dữ liệu xoá chúng và dấu nhận CUỐI CÙNG, và chỉ khi mọi thứ khác đã hết
+  const n = uninstall(target, { keepRetry: wipe });
+  const stuck = [...n.failed];
   let dataNote = `Dữ liệu học vẫn ở ${target} (cài lại là thấy).`;
   let ok = !n.failed.length;
+  let dataDone = false;
   if (wipe && fs.existsSync(target)) {
     if (toTrash) {
       const t = trashUserData(target);
       if (t.ok) {
+        const m = uninstall(target, { wipeData: true });
+        stuck.push(...m.failed);
         dataNote = `Dữ liệu học đã vào ${t.how}: mục "${t.name}". Khôi phục được tới khi bạn dọn Thùng rác.`;
-        uninstall(target, { wipeData: true });
+        dataDone = true;
+        if (m.failed.length) ok = false;
+      } else if (t.nuked) {
+        // Windows báo xong mà không thấy trong Thùng rác: KHÔNG nói khôi phục được
+        ok = false;
+        dataNote = `▲ Dữ liệu học đã rời ${target} nhưng KHÔNG thấy trong Thùng rác: ${t.error}. Mở Thùng rác tìm mục "${t.name}"; nếu không có thì dữ liệu học có thể đã mất vĩnh viễn (hãy dùng bản sao lưu nếu có).`;
+      } else if (t.unsafe) {
+        ok = false;
+        dataNote = `Dữ liệu học vẫn ở ${target}: ${t.error}, nên Windows sẽ xoá vĩnh viễn thay vì cho vào Thùng rác. Chưa xoá gì. Chọn "Gỡ, giữ dữ liệu học" rồi tự xử lý thư mục này nếu chắc chắn không cần nữa.`;
       } else {
         ok = false;
         dataNote = `Dữ liệu học vẫn ở ${target}: chưa chuyển được vào Thùng rác (${t.error}). Không có gì bị xoá.`;
       }
     } else {
       const m = uninstall(target, { wipeData: true });
-      dataNote = 'Đã xoá cả dữ liệu học.';
-      if (m.failed.length) ok = false;
+      stuck.push(...m.failed);
+      if (m.failed.length) {
+        ok = false;
+        dataNote = `Chưa xoá hết dữ liệu học: còn ${m.failed.length} tệp đang bị chương trình khác giữ (vd. ${m.failed[0]}).`;
+      } else { dataNote = 'Đã xoá cả dữ liệu học.'; dataDone = true; }
     }
   }
-  const stillThere = fs.existsSync(target) ? listFiles(target, target, { links: true }).filter((r) => !isKept(r)) : [];
-  const head = `Đã gỡ ${APP_NAME} (${n} tệp ứng dụng)${wipe && dataNote.startsWith('Đã xoá') ? ', kể cả dữ liệu học' : ''}.`;
-  const tailNote = stillThere.length ? `\n\n▲ Còn ${stillThere.length} tệp đang bị chương trình khác giữ (vd. ${stillThere[0]}): khởi động lại máy rồi gỡ lại.` : '';
-  console.log(`Đã gỡ Nhịp (${n} tệp)${wipe && dataNote.startsWith('Đã xoá') ? ', kể cả dữ liệu học.' : '.'} ${dataNote}${tailNote}`);
-  if (ask) await alert(`${head}\n\n${dataNote}${tailNote}`, { kind: ok && !stillThere.length ? 'info' : 'error', icon: '' });
-  return ok && !stillThere.length ? 0 : 1;
+  // Còn gì sót (với "gỡ sạch": kể cả dữ liệu học và dấu nhận) thì chưa xong, dù mọi lệnh xoá không báo lỗi
+  let stillThere = [];
+  try { stillThere = fs.existsSync(target) ? listFiles(target, target, { links: true }).filter((r) => wipe || !isKept(r)) : []; } catch { /* bỏ qua */ }
+  if (wipe && dataDone && stillThere.length) { dataNote = `Chưa xoá hết dữ liệu học: còn ${stillThere.length} tệp (vd. ${stillThere[0]}).`; dataDone = false; }
+  // Lối tắt, mục Cài đặt → Ứng dụng, ứng dụng macOS chỉ gỡ khi tệp ứng dụng đã hết: còn tệp thì giữ để người học gỡ lại được
+  const gone = ok && !stillThere.length;
+  if (gone) {
+    try { if (isWin) { removeShortcuts(); unregisterApp(target); } if (isMac) removeMacApps(target); } catch (e) { console.log(`▲ Chưa gỡ hết lối tắt: ${e.message}`); }
+  }
+  const kemDuLieu = wipe && dataDone ? ', kể cả dữ liệu học' : '';
+  const head = `${gone ? 'Đã gỡ' : 'Gỡ chưa xong:'} ${APP_NAME} (${n} tệp ứng dụng)${kemDuLieu}.`;
+  const tailNote = stuck.length
+    ? `\n\n▲ Còn ${stuck.length} tệp đang bị chương trình khác giữ (vd. ${stuck[0]}). Mục Nhịp TOEIC trong Cài đặt → Ứng dụng và lối tắt vẫn còn: khởi động lại máy rồi gỡ lại.`
+    : (gone ? '' : '\n\n▲ Mục Nhịp TOEIC trong Cài đặt → Ứng dụng và lối tắt vẫn còn: xử lý điều trên rồi gỡ lại.');
+  console.log(`${gone ? 'Đã gỡ Nhịp' : 'Gỡ chưa xong: Nhịp'} (${n} tệp)${kemDuLieu}. ${dataNote}${tailNote}`);
+  if (ask) await alert(`${head}\n\n${dataNote}${tailNote}`, { kind: gone ? 'info' : 'error', icon: '' });
+  return gone ? 0 : 1;
 }
 
 async function runInstall(a, target) {
@@ -669,7 +851,7 @@ async function runInstall(a, target) {
   const update = !inPlace && fs.existsSync(path.join(target, 'index.html'));
   if (update) {
     const st = await stopRunning(target);
-    if (st === 'ban-cu' || st === 'khong-tat-duoc') { console.log('▲ Nhịp đang mở. Đóng cửa sổ Nhịp (cửa sổ đen) rồi chạy lại trình cài.'); return 1; }
+    if (st === 'ban-cu' || st === 'khong-tat-duoc') { console.log(`▲ ${runningMsg(st, 'chạy lại trình cài')}`); return 1; }
     if (st === 'da-tat') console.log('  Đã tắt Nhịp đang mở để cập nhật (trang đang mở sẽ tự kết nối lại).');
   }
   if (!inPlace) {
@@ -681,7 +863,8 @@ async function runInstall(a, target) {
   try {
     const mig = migrateLegacyGraderData(target);
     if (mig.migrated) {
-      console.log(`  Đã sao chép dữ liệu Nói & Viết cũ (${mig.copied} tệp) từ ${mig.from} sang ${mig.to} (bản gốc vẫn được giữ nguyên).`);
+      const skip = mig.skipped.length ? `; bỏ qua ${mig.skipped.join(', ')} (bộ nhớ đệm của nhà phát triển, không phải dữ liệu học)` : '';
+      console.log(`  Đã sao chép dữ liệu Nói & Viết cũ (${mig.copied} tệp, ${mb(mig.bytes)}) từ ${mig.from} sang ${mig.to}${skip}. Bản gốc vẫn được giữ nguyên, không bị sửa hay xoá.`);
     }
   } catch (e) { console.log(`  ▲ Chưa sao chép được dữ liệu Nói & Viết cũ: ${e.message}`); }
   const b = rebuild(target);

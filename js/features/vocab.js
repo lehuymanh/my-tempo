@@ -125,6 +125,11 @@
         const card = ctx.state.vocab.find((v) => v.id === b.dataset.id);
         if (card) TA.forms.vocab({ card });
       });
+      // #/vocab?packs=1 (nút ở Trang chủ): mở hộp thoại bộ từ một lần rồi bỏ tham số (đặt cuối mount: setQuery có thể vẽ lại ngay), để vẽ lại hay tải lại không mở lần nữa
+      if (ctx.query.packs === '1') {
+        TA.forms.vocabPacks();
+        ctx.setQuery({ packs: null });
+      }
     },
   });
 })(window.TA);

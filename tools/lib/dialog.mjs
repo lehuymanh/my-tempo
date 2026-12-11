@@ -5,28 +5,32 @@
  *   trash(dir)                                   → chuyển thư mục vào Thùng rác (khôi phục được); { ok, how, error }
  *
  * Windows: PowerShell + WinForms (nút mang chữ tiếng Việt, cửa sổ luôn ở trên), Thùng rác bằng SHFileOperation với
- *   FOF_ALLOWUNDO | FOF_WANTNUKEWARNING: thư mục quá lớn để vào Thùng rác thì Windows hỏi lại trước khi xoá vĩnh viễn.
+ *   FOF_ALLOWUNDO | FOF_WANTNUKEWARNING. Windows vẫn có thể XOÁ VĨNH VIỄN mà báo thành công (mục lớn hơn sức chứa Thùng rác,
+ *   ổ NukeOnDelete, đường dẫn quá dài), nên trash() kiểm trước (recycleVerdict: không an toàn thì không đụng gì, unsafe: true)
+ *   và kiểm sau (mục phải thật sự nằm trong Thùng rác, không thì nuked: true).
  * macOS: osascript -l JavaScript (hộp thoại gốc), Thùng rác bằng NSFileManager trashItemAtURL (không cần quyền điều khiển Finder).
  * Linux: hỏi trên dòng lệnh; Thùng rác bằng `gio trash` nếu có.
  * Chữ (tiêu đề, nội dung, nhãn nút) đi qua biến môi trường, không ghép vào mã lệnh: không phải thoát ký tự, giữ đúng dấu.
  * NHIP_DIALOG_AUTO=<số thứ tự nút, từ 0> (kiểm thử tự động, tools/install-e2e.mjs): không hiện hộp thoại, in câu hỏi rồi chọn nút đó.
  */
 import fs from 'node:fs';
+import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import readline from 'node:readline';
 
-const isWin = process.platform === 'win32';
-const isMac = process.platform === 'darwin';
+/** Chỗ cắm cho kiểm thử (tools/tests/mac-go-cai-dat.test.mjs): thay spawnSync và hệ điều hành. Chạy thật thì để nguyên. */
+export const _seam = { spawn: (...a) => spawnSync(...a), platform: null };
+const plat = () => _seam.platform || process.platform;
 
 /** Biến môi trường cho powershell.exe: bỏ PSModulePath (thừa hưởng từ PowerShell 7 thì Windows PowerShell nạp nhầm module của bản 7). */
 const psEnv = (extra = {}) => Object.fromEntries(Object.entries({ ...process.env, ...extra }).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
-function powershell(script, env) {
-  return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
-    { encoding: 'utf8', windowsHide: true, timeout: 24 * 3600 * 1000, env: psEnv(env) });
+function powershell(script, env, timeout = 24 * 3600 * 1000) {
+  return _seam.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+    { encoding: 'utf8', windowsHide: true, timeout, env: psEnv(env) });
 }
 
-function jxa(script, env) {
-  return spawnSync('osascript', ['-l', 'JavaScript', '-e', script], { encoding: 'utf8', timeout: 24 * 3600 * 1000, env: { ...process.env, ...env } });
+function jxa(script, env, timeout = 24 * 3600 * 1000) {
+  return _seam.spawn('osascript', ['-l', 'JavaScript', '-e', script], { encoding: 'utf8', timeout, env: { ...process.env, ...env } });
 }
 
 const WIN_FORM = String.raw`
@@ -108,9 +112,10 @@ async function askConsole(msg, buttons, def) {
 
 /**
  * Hỏi người dùng. Trả nhãn nút được bấm; null khi đóng hộp thoại (Esc, nút X) mà không có nút Huỷ, hoặc không hỏi được.
- * def, cancel: số thứ tự nút mặc định (Enter) và nút huỷ (Esc, nút X).
+ * def, cancel: số thứ tự nút mặc định (Enter) và nút huỷ (Esc, nút X). timeoutMs > 0 (Windows): quá hạn thì tự đóng hộp thoại,
+ * không để tiến trình gọi chờ mãi (trình mở báo lỗi lúc không ai ngồi trước máy).
  */
-export async function choose(msg, buttons, { title = 'Nhịp TOEIC', def = 0, cancel = null, icon = '', macIcon = 'caution' } = {}) {
+export async function choose(msg, buttons, { title = 'Nhịp TOEIC', def = 0, cancel = null, icon = '', macIcon = 'caution', timeoutMs = 0 } = {}) {
   const auto = process.env.NHIP_DIALOG_AUTO;
   if (auto !== undefined && auto !== '') {
     const i = Number(auto);
@@ -119,12 +124,16 @@ export async function choose(msg, buttons, { title = 'Nhịp TOEIC', def = 0, ca
   }
   let idx = -1;
   const env = { NHIP_TITLE: title, NHIP_MSG: msg, NHIP_DEFAULT: def == null ? '' : String(def), NHIP_CANCEL: cancel == null ? '' : String(cancel) };
-  if (isWin) {
-    const r = powershell(WIN_FORM, { ...env, NHIP_BUTTONS: buttons.join('\u001f'), NHIP_ICON: icon });
-    idx = r.status === 0 ? Number(String(r.stdout).trim()) : await askConsole(msg, buttons, def);
-  } else if (isMac) {
-    const r = jxa(MAC_DIALOG, { ...env, NHIP_BUTTONS_JSON: JSON.stringify(buttons), NHIP_MAC_ICON: macIcon });
-    idx = r.status === 0 ? Number(String(r.stdout).trim()) : await askConsole(msg, buttons, def);
+  if (plat() === 'win32') {
+    const r = powershell(WIN_FORM, { ...env, NHIP_BUTTONS: buttons.join('\u001f'), NHIP_ICON: icon }, timeoutMs || undefined);
+    // Quá hạn (spawnSync: status null, signal/ETIMEDOUT): trả mặc định, không chuyển sang hỏi trên dòng lệnh (chờ mãi trên TTY)
+    const timedOut = r.status === null && (r.error?.code === 'ETIMEDOUT' || !!r.signal);
+    idx = r.status === 0 ? Number(String(r.stdout).trim()) : timedOut ? (def ?? -1) : await askConsole(msg, buttons, def);
+  } else if (plat() === 'darwin') {
+    const r = jxa(MAC_DIALOG, { ...env, NHIP_BUTTONS_JSON: JSON.stringify(buttons), NHIP_MAC_ICON: macIcon }, timeoutMs || undefined);
+    // Như Windows: quá hạn thì trả mặc định, không hỏi trên dòng lệnh (chờ mãi khi không ai ngồi trước máy)
+    const timedOut = r.status === null && (r.error?.code === 'ETIMEDOUT' || !!r.signal);
+    idx = r.status === 0 ? Number(String(r.stdout).trim()) : timedOut ? (def ?? -1) : await askConsole(msg, buttons, def);
   } else {
     idx = await askConsole(msg, buttons, def);
   }
@@ -133,10 +142,10 @@ export async function choose(msg, buttons, { title = 'Nhịp TOEIC', def = 0, ca
 }
 
 /** Thông báo một nút OK. kind: 'info' | 'error' (biểu tượng). Luôn in ra dòng lệnh; tự trả lời (kiểm thử) thì không hiện hộp thoại. */
-export async function alert(msg, { title = 'Nhịp TOEIC', kind = 'info', icon = '' } = {}) {
+export async function alert(msg, { title = 'Nhịp TOEIC', kind = 'info', icon = '', timeoutMs = 0 } = {}) {
   console.log(msg);
   if (process.env.NHIP_DIALOG_AUTO !== undefined && process.env.NHIP_DIALOG_AUTO !== '') return;
-  if (isWin || isMac) await choose(msg, ['OK'], { title, def: 0, cancel: 0, icon, macIcon: kind === 'error' ? 'stop' : 'note' });
+  if (plat() === 'win32' || plat() === 'darwin') await choose(msg, ['OK'], { title, def: 0, cancel: 0, icon, macIcon: kind === 'error' ? 'stop' : 'note', timeoutMs });
 }
 
 const WIN_RECYCLE_CS = String.raw`
@@ -159,6 +168,54 @@ namespace NhipBin {
   }
 }`;
 
+// Sức chứa Thùng rác của ổ chứa NHIP_TRASH (byte), NukeOnDelete, SID: như Get-BinLimit của tools/setup/nhip-setup.ps1
+const WIN_BIN_INFO_PS = String.raw`
+$ErrorActionPreference = 'Stop'
+$cap = [int64]0; $nuke = $false
+try {
+  $root = [IO.Path]::GetPathRoot($env:NHIP_TRASH)
+  $vol = @(Get-CimInstance Win32_Volume | Where-Object { $_.Name -eq $root })[0]
+  if ($vol) {
+    $guid = ([regex]::Match([string]$vol.DeviceID, '\{[0-9a-fA-F-]+\}')).Value
+    $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\$guid"
+    $set = $false
+    if ($guid -and (Test-Path -LiteralPath $key)) {
+      $p = Get-ItemProperty -LiteralPath $key
+      if ($p.NukeOnDelete -eq 1) { $nuke = $true; $set = $true }
+      elseif ($p.MaxCapacity) { $cap = [int64]$p.MaxCapacity * 1MB; $set = $true }
+    }
+    if (-not $set) { $cap = [int64]([double]$vol.Capacity * 0.05) }
+  }
+} catch { }
+$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+[Console]::Out.Write((@{ capacity = $cap; nuke = $nuke; sid = $sid } | ConvertTo-Json -Compress))`;
+
+// Chuyển vào Thùng rác rồi kiểm mục có thật trong đó (Shell: thư mục đặc biệt 10): khớp tên, nơi xoá và giờ xoá
+const WIN_RECYCLE_PS = String.raw`
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition $env:NHIP_BIN_CS
+$path = $env:NHIP_TRASH
+$leaf = [IO.Path]::GetFileName($path.TrimEnd('\'))
+$parent = [IO.Path]::GetDirectoryName($path.TrimEnd('\'))
+$start = Get-Date
+$res = [NhipBin.Bin]::Recycle($path)
+if ($res -ne 'ok') { [Console]::Out.Write($res); exit 0 }
+$found = 0
+if (-not [IO.Directory]::Exists($path)) {
+  try {
+    $bin = (New-Object -ComObject Shell.Application).NameSpace(10)
+    foreach ($i in $bin.Items()) {
+      if ($i.Name -ne $leaf) { continue }
+      $df = [string]$i.ExtendedProperty('System.Recycle.DeletedFrom')
+      if ($df -and $df.TrimEnd('\') -ne $parent.TrimEnd('\')) { continue }
+      $dd = $i.ExtendedProperty('System.Recycle.DateDeleted')
+      if ($dd -and [math]::Abs((([datetime]$dd) - $start).TotalHours) -gt 26) { continue }
+      $found = 1; break
+    }
+  } catch { }
+}
+[Console]::Out.Write("ok|$found")`;
+
 const MAC_TRASH = `
 ObjC.import('Foundation');
 const env = $.NSProcessInfo.processInfo.environment;
@@ -168,20 +225,76 @@ const ok = $.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError($.
 ok ? 'ok' : ('loi ' + (err[0] ? ObjC.unwrap(err[0].localizedDescription) : ''));`;
 
 /**
+ * Quyết định thuần (kiểm thử được trên mọi hệ điều hành): thư mục này vào Thùng rác Windows được không, hay Windows sẽ xoá
+ * vĩnh viễn? size: byte; capacity: sức chứa Thùng rác của ổ (0: không có/không biết); nuke: ổ đặt "xoá thẳng";
+ * longestRel: độ dài đường dẫn tương đối dài nhất bên trong; dirLen: độ dài đường dẫn thư mục; binBase: độ dài
+ * `<ổ>\$Recycle.Bin\<SID>\$Rxxxxxx`. Trả { ok, reason } (reason là tiếng Việt khi không an toàn).
+ */
+export function recycleVerdict({ size = 0, capacity = 0, nuke = false, longestRel = 0, dirLen = 0, binBase = 0 } = {}) {
+  if (nuke || !(capacity > 0)) return { ok: false, reason: 'ổ đĩa này không có Thùng rác (Windows xoá thẳng), nên không chuyển vào được' };
+  if (dirLen + 1 + longestRel >= 248 || binBase + 1 + longestRel >= 248) return { ok: false, reason: 'có đường dẫn quá dài để vào Thùng rác' };
+  if (size >= capacity * 0.9) return { ok: false, reason: `dữ liệu (${Math.round(size / 1048576)} MB) lớn hơn sức chứa Thùng rác (${Math.round(capacity / 1048576)} MB)` };
+  return { ok: true, reason: '' };
+}
+
+/** Đo thư mục (không đi theo liên kết): { size, longestRel }. */
+function measureDir(dir) {
+  let size = 0, longestRel = 0;
+  const walk = (d, relLen) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const rl = (relLen ? relLen + 1 : 0) + e.name.length;
+      if (rl > longestRel) longestRel = rl;
+      if (e.isDirectory()) walk(path.join(d, e.name), rl);
+      else if (e.isFile()) { try { size += fs.statSync(path.join(d, e.name)).size; } catch { /* bỏ qua */ } }
+    }
+  };
+  walk(dir, 0);
+  return { size, longestRel };
+}
+
+/** Kiểm trước khi chuyển vào Thùng rác Windows. Không hỏi được thông tin thì coi là không an toàn. */
+function winPrecheck(dir) {
+  let info = null;
+  try {
+    const r = powershell(WIN_BIN_INFO_PS, { NHIP_TRASH: dir }, 120 * 1000);
+    info = JSON.parse(String(r.stdout || '').trim());
+  } catch { /* xuống dưới */ }
+  if (!info || typeof info !== 'object') return { ok: false, reason: 'không xác định được sức chứa Thùng rác của ổ đĩa' };
+  let m;
+  try { m = measureDir(dir); } catch (e) { return { ok: false, reason: `không đo được dữ liệu: ${e.message}` }; }
+  const root = path.parse(path.resolve(dir)).root;
+  const binBase = root.length + '$Recycle.Bin\\'.length + String(info.sid || '').length + 1 + 8 + 4;
+  return recycleVerdict({ size: m.size, capacity: Number(info.capacity) || 0, nuke: !!info.nuke, longestRel: m.longestRel, dirLen: dir.length, binBase });
+}
+
+/**
  * Chuyển một thư mục vào Thùng rác. Chỉ trả ok khi thư mục đã thật sự rời chỗ cũ; mọi trường hợp khác (người dùng huỷ,
  * hệ điều hành không hỗ trợ, lỗi) trả ok: false và KHÔNG xoá gì.
  */
 export function trash(dir) {
   if (!fs.existsSync(dir)) return { ok: true, how: 'không có gì để chuyển' };
   let how = '', out = '';
-  if (isWin) {
-    const r = powershell("$ErrorActionPreference = 'Stop'\nAdd-Type -TypeDefinition $env:NHIP_BIN_CS\n[Console]::Out.Write([NhipBin.Bin]::Recycle($env:NHIP_TRASH))", { NHIP_BIN_CS: WIN_RECYCLE_CS, NHIP_TRASH: dir });
-    how = 'Thùng rác (Recycle Bin)'; out = `${r.stdout || ''}${r.status !== 0 ? r.stderr || '' : ''}`.trim();
-  } else if (isMac) {
-    const r = jxa(MAC_TRASH, { NHIP_TRASH: dir });
+  if (plat() === 'win32') {
+    how = 'Thùng rác (Recycle Bin)';
+    // Tên đầy đủ (không phải 8.3 như C:\Users\OMNIBO~1, %~dp0 của tệp .cmd có thể cho dạng này): Thùng rác ghi nơi xoá bằng
+    // tên đầy đủ, so với tên ngắn thì kiểm sau tưởng mục không có trong Thùng rác (báo nhầm "có thể đã xoá vĩnh viễn")
+    try { dir = fs.realpathSync.native(dir); } catch { /* giữ nguyên */ }
+    const pre = winPrecheck(dir);
+    if (!pre.ok) return { ok: false, how, unsafe: true, error: pre.reason };
+    const r = powershell(WIN_RECYCLE_PS, { NHIP_BIN_CS: WIN_RECYCLE_CS, NHIP_TRASH: dir });
+    out = `${r.stdout || ''}${r.status !== 0 ? r.stderr || '' : ''}`.trim();
+    // "ok|1": đã vào Thùng rác; "ok|0": Windows báo xong nhưng không thấy mục trong Thùng rác
+    const m = /^ok\|([01])$/.exec(out);
+    if (m) {
+      if (fs.existsSync(dir)) return { ok: false, how, error: 'không chuyển được' };
+      if (m[1] === '0') return { ok: false, how, nuked: true, error: 'Windows báo xong nhưng không thấy trong Thùng rác: có thể đã bị xoá vĩnh viễn' };
+      return { ok: true, how };
+    }
+  } else if (plat() === 'darwin') {
+    const r = jxa(MAC_TRASH, { NHIP_TRASH: dir }, 10 * 60 * 1000);
     how = 'Thùng rác (Trash)'; out = `${r.stdout || ''}${r.status !== 0 ? r.stderr || '' : ''}`.trim();
   } else {
-    const r = spawnSync('gio', ['trash', dir], { encoding: 'utf8' });
+    const r = _seam.spawn('gio', ['trash', dir], { encoding: 'utf8' });
     how = 'Thùng rác (gio trash)'; out = r.error ? `loi ${r.error.message}` : r.status === 0 ? 'ok' : `loi ${r.stderr}`;
   }
   if (out === 'huy') return { ok: false, how, error: 'bạn đã huỷ' };

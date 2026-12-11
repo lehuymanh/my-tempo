@@ -114,7 +114,7 @@ test('W4-V5 Nhập nhiều từ (form): xem trước, xem trước CSV và lưu 
   assert.ok(start > 0 && end > start);
   const bulk = src.slice(start, end);
   assert.ok(!/findDuplicate/.test(bulk), 'bulkVocab không quét cả sổ cho từng dòng');
-  assert.ok(/TA\.vocab\.wordKeys\(/.test(bulk), 'bulkVocab dùng chỉ mục TA.vocab.wordKeys');
+  assert.ok(/TA\.vocab\.wordIndex\(/.test(bulk), 'bulkVocab dùng chỉ mục TA.vocab.wordIndex (luật sameWord)');
 });
 
 test('W3-V5 / W3-V7 / W3-V4 (canh mã nguồn): Enter khi đang gõ IME không lưu; tìm từ không vẽ lại giữa lúc gõ; sửa từ đã bị xoá không báo đã lưu', () => {

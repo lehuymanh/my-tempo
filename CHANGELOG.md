@@ -2,6 +2,37 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [2.3.1] — 2026-12-11
+
+Bản sửa lỗi cho 2.3.0: cài đè lên thư mục có CSDL của bản cũ khác (lỗi `no such column: date`) nay mở được; gỡ cài đặt trung thực và gỡ lại được trên cả Windows lẫn macOS; dữ liệu học không còn có thể bị xoá vĩnh viễn khi "gỡ sạch".
+
+### An toàn dữ liệu khi gỡ, khi cài
+- **"Gỡ sạch" không còn có thể xoá vĩnh viễn mà báo khôi phục được:** Windows xoá thẳng (không vào Thùng rác) khi dữ liệu lớn hơn sức chứa Thùng rác, ổ đặt "xoá thẳng" hay đường dẫn quá dài, mà vẫn báo xong. Trình gỡ của gói zip nay kiểm trước như trình cài một tệp: không an toàn thì giữ nguyên dữ liệu học, nói lý do, không xoá gì; chuyển xong thì kiểm lại mục có thật trong Thùng rác, không thấy thì nói thẳng là có thể đã mất, không nói "khôi phục được".
+- **Chuyển dữ liệu TOEIC Grader cũ:** không còn chép bộ nhớ đệm của nhà phát triển (`dev-cache`, có máy tới 7 GB) và `mcp_last_call.json`; vẫn chép bài làm, đề, mô hình (khỏi tải lại). Bản gốc giữ nguyên.
+
+### Bộ cài macOS
+- Hộp thoại lỗi của trình mở tự đóng sau 10 phút (trước chờ tới 24 giờ); `runtime/node` tải về mà không chạy được thì bị xoá và dùng Node.js trên máy, không gắn tệp hỏng vào ứng dụng và trình gỡ; mọi bước tải, giải nén báo lỗi thật; tải có giới hạn thời gian và thử lại.
+- Gỡ: tắt tiến trình còn sót của đúng bản cài; thư mục cài đã mất thì vẫn dọn ứng dụng trong ~/Applications trỏ vào nó.
+- Máy chip Apple chạy Terminal qua Rosetta vẫn tải bản arm64; cần macOS 13.5 trở lên (Node.js 24), máy cũ hơn được báo rõ thay vì "kiểm tra kết nối mạng"; hướng dẫn mở khi macOS chặn tệp tải về (Gatekeeper) và khi Terminal hỏi quyền thư mục Downloads.
+
+### Gỡ cài đặt & khởi động trên Windows
+- **Nhịp không mở được sau khi cài đè lên bản cũ khác (lỗi `no such column: date`):** `du-lieu/nhip.db` do một bản cũ cùng thư mục tạo có bảng `notes` khác cấu trúc, máy chủ dừng ngay khi mở CSDL. Nay máy chủ tự nâng cấp mọi bảng lệch cấu trúc: giữ nguyên bản gốc thành `<bảng>_cu_<ngày giờ>`, chép lại các dòng đọc được, ghi một dòng vào nhật ký; mở chỉ đọc (MCP) không bao giờ sửa CSDL.
+- **Trình gỡ:** tắt cả tiến trình còn sót của đúng bản cài này (trình mở đang chờ hộp thoại lỗi, bộ máy Nói & Viết mồ côi) trước khi xoá; chỉ gỡ lối tắt và mục Cài đặt → Ứng dụng khi tệp ứng dụng đã xoá hết, còn tệp bị giữ thì báo "Gỡ chưa xong" và giữ tệp gỡ để thử lại sau khi khởi động lại máy; thư mục bị khoá không còn làm trình gỡ văng lỗi giữa chừng.
+- **Trình mở:** rời thư mục cài ngay khi chạy và tự đóng hộp thoại lỗi sau 10 phút, nên không còn giữ khoá `runtime\node.exe` hàng giờ.
+- Lời báo "Đóng cửa sổ Nhịp (cửa sổ đen)" chỉ còn cho bản cũ có cửa sổ; bản chạy ngầm được hướng dẫn đóng thẻ trình duyệt hoặc khởi động lại máy.
+
+### Từ điển Hình ảnh: gói sách một tệp
+- `node tools/visual-dict.mjs pack` gói dữ liệu sách bạn tự dựng thành một tệp zip; ở máy cài, **Từ điển Hình ảnh → Nhập gói sách…** nhập vào `tai-lieu/visual-toeic/` (chế độ máy chủ). Máy chủ kiểm chặt gói (danh sách tệp cho phép, chữ ký ảnh, chống zip-slip, trần 1 GB), dựng lại `catalog.js` từ JSON thay vì chạy mã trong gói, thay thư mục một lần và giữ bản cũ `visual-toeic.cu-<ngày giờ>`. Không gọi mạng.
+
+- **Trang chỉ có danh sách từ:** Stage dựng bằng cách chép từ (không đo ô trên tranh) hiện ảnh trang gốc, dòng báo "chưa Việt hoá trên tranh" và đủ danh sách từ; chip đầu trang đếm riêng trang đã Việt hoá và trang chỉ có danh sách từ.
+- **Công cụ dựng dữ liệu sách:** `node tools/visual-dict.mjs catalog` dựng lại `catalog.js` bằng Node (không cần Python, kết quả trùng khít bản Python); `… words-merge --in <thư mục lô> [--dry-run]` gộp các lô từ đã chép thành `data/stage-NN.json`, kiểm chặt trước khi ghi (từ loại, nghĩa, ví dụ, IPA, không sót chữ Hàn, trang thiếu trong Stage) và không bao giờ ghi đè Stage dựng tay có ô trên tranh.
+
+### Bộ từ có sẵn
+- **Bộ theo sách của bạn:** mỗi Stage đã dựng ở Từ điển Hình ảnh (dữ liệu sách riêng trên máy, `tai-lieu/visual-toeic/`) thành một bộ nhập được, đủ nghĩa, IPA, câu ví dụ, cụm từ; số Stage tăng theo dữ liệu bạn dựng thêm. Không gọi mạng, không đi kèm gói phát hành.
+- **Chống trùng:** "carry-on baggage" và "carry on baggage" là một từ (khoá từ `TA.vocab.wordKey`), cả khi nhập bộ, nhập nhiều từ lẫn đếm "x/N đã có".
+- **Gỡ bộ này:** gỡ thẻ do bộ tạo mà chưa ôn, chưa sửa (thẻ nhập từ bản này trở đi); thẻ đã ôn, đã sửa, tự thêm được giữ.
+- **Nhãn trung thực:** sau khi nhập báo số thẻ có IPA, có ví dụ; lõi từ điển không nạp được thì nói rõ. Nút ở Trang chủ mở thẳng hộp chọn bộ; giọng Úc dùng IPA Anh, Canada và "luân phiên" dùng IPA Mỹ.
+
 ## [2.3.0] — 2026-12-11
 
 ### Trình cài một tệp cho Windows (`docs/trinh-cai-mot-tep.md`)

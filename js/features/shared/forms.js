@@ -582,7 +582,7 @@
           if (!isEdit && st.autoLookup && form.word.value.trim() && !(looked && same(looked.word, form.word.value.trim()))) lookup({ quiet: true });
         });
         form.word.addEventListener('input', () => {
-          const d = TA.vocab.findDuplicate(TA.store.get(), form.word.value, card?.id);
+          const d = TA.vocab.findDuplicate(TA.store.get(), form.word.value, card?.id, form.pos && form.pos.value);
           dupHint.hidden = !d;
           if (d) dupHint.textContent = `“${d.word}” đã có trong sổ (thêm ngày ${U.fmtDate(d.date, 'numeric')}).`;
           // Kết quả tra của từ khác: ẩn đi (không lưu nhầm sang từ mới)
@@ -595,7 +595,7 @@
           const v = TA.ui.formValues(form);
           // Từ đã có trong sổ (không phân biệt hoa thường, dấu): hỏi trước, để Enter không lặng lẽ tạo thẻ trùng có lịch ôn
           // riêng (Nhập nhiều từ thì bỏ qua từ trùng). Vẫn cho thêm: cùng chữ có thể là nghĩa khác (book n. / v.)
-          const dup = !isEdit || !same(card.word, v.word) ? TA.vocab.findDuplicate(TA.store.get(), v.word, card?.id) : null;
+          const dup = !isEdit || !same(card.word, v.word) ? TA.vocab.findDuplicate(TA.store.get(), v.word, card?.id, v.pos) : null;
           if (dup) {
             asking = true;
             const ok = await TA.ui.confirm({
@@ -778,8 +778,8 @@
         const updatePaste = () => {
           const rows = TA.vocab.parseBulk(form.bulk.value);
           // Một chỉ mục cho cả lô: sổ hàng nghìn từ không phải quét lại cho từng dòng
-          const keys = TA.vocab.wordKeys(TA.store.get());
-          const dups = rows.filter((r) => keys.has(U.fold(r.word))).length;
+          const have = TA.vocab.wordIndex(TA.store.get().vocab);
+          const dups = rows.filter((r) => have.has(r.word, r.pos)).length;
           const noMeaning = rows.filter((r) => !r.meaning).length;
           prev.textContent = rows.length
             ? `${rows.length} từ${dups ? ` · ${dups} từ đã có (sẽ bỏ qua)` : ''}${noMeaning ? ` · ${noMeaning} từ chưa có nghĩa (chưa vào ôn tập)` : ''}`
@@ -826,15 +826,13 @@
           `);
 
           const mapped = TA.vocab.mapDelimitedRows(parsed.rows, mapping, { skipHeader: hasHdr });
-          const keys = TA.vocab.wordKeys(TA.store.get());
-          const seenBatch = new Set();
+          const have = TA.vocab.wordIndex(TA.store.get().vocab);
           let newCount = 0, dupCount = 0, noMeaning = 0;
           for (const r of mapped) {
-            const k = U.fold(r.word);
             if (!r.meaning) noMeaning += 1;
-            if ((k && keys.has(k)) || seenBatch.has(k)) dupCount += 1;
+            if (have.has(r.word, r.pos)) dupCount += 1;
             else newCount += 1;
-            seenBatch.add(k);
+            have.add(r);   // từ trùng trong cùng lô cũng là trùng
           }
           const delimName = parsed.delimiter === '\t' ? 'Tab' : parsed.delimiter === ';' ? 'Chấm phẩy (;)' : 'Phẩy (,)';
           const modeNote = dupModeOf() === 'fill' ? 'bổ sung ô trống' : 'bỏ qua';
@@ -908,12 +906,10 @@
             const rows = TA.vocab.parseBulk(v.bulk);
             let added = 0;
             TA.store.update((s) => {
-              const keys = TA.vocab.wordKeys(s);   // từ trong sổ và từ vừa thêm của lô (bỏ trùng trong cùng lô)
+              const have = TA.vocab.wordIndex(s.vocab);   // từ trong sổ và từ vừa thêm của lô (bỏ trùng trong cùng lô), cùng luật sameWord
               for (const r of rows) {
-                const k = U.fold(r.word);
-                if (k && keys.has(k)) continue;
-                TA.vocab.add(s, { ...r, date: v.date || U.todayISO(), sessionId: v.sessionId || null });
-                if (k) keys.add(k);
+                if (have.has(r.word, r.pos)) continue;
+                have.add(TA.vocab.add(s, { ...r, date: v.date || U.todayISO(), sessionId: v.sessionId || null }));
                 added += 1;
               }
             });
@@ -951,25 +947,37 @@
     });
   }
 
-  // ---------- Bộ từ gốc TOEIC (400 từ) offline ----------
+  // ---------- Bộ từ có sẵn: 400 từ gốc (tĩnh) + bộ theo sách của người học (từ TA.visualDict, nếu máy có) ----------
   function vocabPacks({ date, sessionId } = {}) {
     const state = TA.store.get();
+    const P = TA.vocabPacks;
     const openIds = new Set();
+    const fmtN = (n) => Number(n).toLocaleString('vi-VN');
+    const bookCat = () => (TA.visualDict && TA.visualDict.current ? TA.visualDict.current() : null);
+    const bookTotal = () => P.bookList(bookCat()).reduce((n, p) => n + p.count, 0);
+    const headingNow = () => {
+      const n = bookTotal();
+      return `Bộ từ có sẵn · 400 từ gốc${n ? ` + ${fmtN(n)} từ theo sách của bạn` : ''}`;
+    };
 
-    const renderList = (st) => TA.vocabPacks.PACKS.map((p) => {
-      const s = TA.vocabPacks.stats(st, p.id);
+    // Một thẻ bộ từ: chip "x/N đã có", Nhập Stage, và Gỡ bộ này khi sổ đang có thẻ do chính bộ này tạo
+    const packActions = (st, p, s) => {
+      const plan = P.removalPlan(st, p.id);
       const doneAll = s.remaining === 0;
       return html`
+        <span class="chip ${doneAll ? 'chip--accent' : ''}">${s.existing}/${s.total} đã có</span>
+        <button type="button" class="btn btn--sm ${doneAll ? '' : 'btn--primary'}" data-pack-import="${p.id}">Nhập Stage</button>
+        ${plan.total ? html`<button type="button" class="btn btn--sm btn--ghost" data-pack-remove="${p.id}" title="Gỡ các thẻ do bộ này tạo mà bạn chưa ôn và chưa sửa">Gỡ bộ này</button>` : ''}`;
+    };
+
+    const renderStatic = (st) => P.PACKS.map((p) => html`
         <article class="card card--pad-sm pack-card" data-pack-id="${p.id}">
           <div class="pack-card__head">
             <div class="pack-card__meta">
-              <h3 class="pack-card__title">${p.title}</h3>
+              <h4 class="pack-card__title">${p.title}</h4>
               <p class="xs muted">Bài ${p.units} · ${p.topics}</p>
             </div>
-            <div class="pack-card__actions">
-              <span class="chip ${doneAll ? 'chip--accent' : ''}">${s.existing}/${s.total} đã có</span>
-              <button type="button" class="btn btn--sm ${doneAll ? '' : 'btn--primary'}" data-pack-import="${p.id}">Nhập Stage</button>
-            </div>
+            <div class="pack-card__actions">${packActions(st, p, P.stats(st, p.id))}</div>
           </div>
           <details class="pack-card__details"${attr('open', openIds.has(p.id))}>
             <summary class="link-btn xs">Xem 40 từ &amp; nghĩa tiếng Việt</summary>
@@ -981,28 +989,71 @@
                 </div>`)}
             </div>
           </details>
-        </article>`;
-    });
+        </article>`);
+
+    const renderBook = (st) => {
+      const cat = bookCat();
+      const packs = P.bookList(cat);
+      if (!packs.length) {
+        return html`<div class="callout callout--quiet" data-book-empty><div>
+          <p class="small">Chưa có dữ liệu sách trên máy này. Bộ từ theo sách được dựng từ bản <i>4800 Visual TOEIC Words</i> của chính bạn qua Từ điển Hình ảnh; dữ liệu nằm ở <code>tai-lieu/visual-toeic/</code>, chỉ ở trên máy bạn, không đi kèm Nhịp và không gửi đi đâu.</p>
+          <p class="small"><a href="#/visual-dict">Mở Từ điển Hình ảnh ${TA.icon('arrow-right')}</a></p>
+        </div></div>`;
+      }
+      return packs.map((p) => html`
+        <article class="card card--pad-sm pack-card" data-pack-id="${p.id}">
+          <div class="pack-card__head">
+            <div class="pack-card__meta">
+              <h4 class="pack-card__title">${p.title}</h4>
+              <p class="xs muted">${p.subtitle ? `${p.subtitle} · ` : ''}${fmtN(p.count)} từ, đủ nghĩa, IPA, ví dụ của sách</p>
+            </div>
+            <div class="pack-card__actions">${packActions(st, p, P.stats(st, p.id, cat))}</div>
+          </div>
+        </article>`);
+    };
+
+    const renderList = (st) => html`
+      <section class="stack-sm" aria-labelledby="packs-h-static">
+        <h3 class="pack-section__title" id="packs-h-static">Bộ từ gốc TOEIC (400 từ)</h3>
+        ${renderStatic(st)}
+      </section>
+      <section class="stack-sm" aria-labelledby="packs-h-book">
+        <h3 class="pack-section__title" id="packs-h-book">Bộ từ theo sách của bạn</h3>
+        <p class="xs muted">${P.BOOK_SOURCE_LABEL}.</p>
+        ${renderBook(st)}
+      </section>`;
 
     const body = html`<form class="stack" novalidate>
-      ${TA.views.callout(html`10 Stage × 40 từ = 400 từ trọng tâm, mỗi từ có từ loại và nghĩa ngắn (chưa có ảnh, chưa có ví dụ riêng), nạp hoàn toàn trên máy. Danh sách chọn theo <i>4800 Visual TOEIC Words</i>, nhưng đây không phải trọn bộ sách: sách là tài liệu riêng của bạn, xem ở Từ điển Hình ảnh. Khi bấm <b>Nhập Stage</b>, Nhịp tự nạp lõi từ điển offline để bổ sung IPA Mỹ/Anh, từ điển Anh–Anh và ví dụ ngắn (0 gọi mạng, không đặt lại FSRS).`, { icon: 'info', tone: 'quiet' })}
+      ${TA.views.callout(html`<b>Bộ từ gốc</b>: 10 Stage × 40 từ = 400 từ trọng tâm, mỗi từ có từ loại và nghĩa ngắn (chưa có ảnh). Khi bấm <b>Nhập Stage</b>, Nhịp nạp lõi từ điển offline và bổ sung IPA, từ điển Anh–Anh, ví dụ ngắn cho những từ mà lõi có; không phải từ nào cũng có, nên sau khi nhập Nhịp báo số thật. Danh sách chọn theo <i>4800 Visual TOEIC Words</i>, nhưng đây không phải trọn bộ sách: sách là tài liệu riêng của bạn. <b>Bộ theo sách</b> chỉ hiện khi máy bạn có dữ liệu sách tự dựng (xem Từ điển Hình ảnh). Mọi thứ nạp trên máy, 0 gọi mạng, không đặt lại FSRS.`, { icon: 'info', tone: 'quiet' })}
       <div class="form-grid">
         ${field('Ngày học', html`<input class="input" type="date" name="date" value="${date || U.todayISO()}">`)}
         ${field('Buổi học', html`<select class="input" name="sessionId">${sessionOptions(state, sessionId)}</select>`)}
       </div>
-      <label class="check"><input type="checkbox" name="fillExisting"> Bổ sung IPA &amp; từ điển offline cho từ đã có (giữ nguyên FSRS)</label>
-      <div class="packs-list stack-sm" data-packs-list>${renderList(state)}</div>
+      <label class="check"><input type="checkbox" name="fillExisting"> Bổ sung ô còn trống (IPA, nghĩa, ví dụ…) cho từ đã có (giữ nguyên FSRS)</label>
+      <div class="packs-list stack" data-packs-list>${renderList(state)}</div>
     </form>`;
 
     TA.ui.panel({
-      title: 'Bộ từ gốc TOEIC (400 từ)',
+      title: headingNow(),
       body, width: 720,
       foot: html`<span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Đóng</button>`,
-      onMount(el) {
+      onMount(el, api) {
         const form = el.querySelector('form');
         const listEl = el.querySelector('[data-packs-list]');
+        const titleEl = el.querySelector('.panel__title');
         let busy = false;
+        const redraw = () => { listEl.innerHTML = String(renderList(TA.store.get())); };
 
+        // Dữ liệu sách nạp lười: có rồi thì vẽ lại danh sách và cập nhật tiêu đề
+        if (TA.visualDict && typeof TA.visualDict.ensure === 'function' && !bookCat()) {
+          TA.visualDict.ensure().then(() => {
+            if (!el.isConnected) return;
+            if (titleEl) titleEl.textContent = headingNow();
+            redraw();
+          }, () => null);
+        }
+
+        el.addEventListener('click', (e) => { if (e.target.closest('a[href^="#/"]')) api.close(); });
         listEl.addEventListener('toggle', (e) => {
           const det = e.target.closest('details');
           const card = det && det.closest('[data-pack-id]');
@@ -1011,40 +1062,54 @@
           else openIds.delete(card.dataset.packId);
         }, true);
 
-        listEl.addEventListener('click', async (e) => {
-          const btn = e.target.closest('[data-pack-import]');
-          if (!btn || busy) return;
-          const packId = btn.dataset.packImport;
+        const titleOf = (id) => {
+          const p = P.get(id) || P.bookList(bookCat()).find((x) => x.id === id);
+          return p ? String(p.title).split(' · ')[0] : 'bộ này';
+        };
+
+        const importPack = async (btn, packId) => {
           busy = true;
           btn.disabled = true;
           btn.textContent = 'Đang nhập…';
           try {
+            // Lõi từ điển chỉ để bổ sung IPA, ví dụ: không nạp được thì vẫn nhập, nhưng báo rõ phần chưa bổ sung
+            let coreOk = true;
             if (TA.dict && typeof TA.dict.ensureCore === 'function') {
-              await TA.dict.ensureCore().catch(() => null);
+              try { await TA.dict.ensureCore(); } catch { coreOk = false; }
+              if (coreOk && typeof TA.dict.current === 'function' && !TA.dict.current()) coreOk = false;
             }
             const curState = TA.store.get();
-            const accent = curState.settings?.speech?.accent === 'uk' ? 'uk' : 'us';
+            const accent = P.accentOf(curState.settings?.speech?.accent);
             const d = form.elements.date.value || U.todayISO();
             const sid = form.elements.sessionId.value || null;
             const fillExisting = !!form.elements.fillExisting.checked;
-            const items = TA.vocabPacks.materialize(packId, { accent, today: d });
+            const items = P.materialize(packId, { accent, today: d, cat: bookCat() });
+            const noMeaning = Number(items.skippedNoMeaning) || 0;   // từ sách chưa có nghĩa và lõi cũng không có: không nhập
             let res = { added: 0, updated: 0, skipped: 0, total: items.length };
+            let made = { count: 0, withIpa: 0, withExample: 0 };
+            let brk = { existing: 0, duplicates: 0 };
+            // Một lần store.update cho cả Stage (Stage sách có thể vài trăm từ)
             TA.store.update((s) => {
-              res = TA.vocab.importRows(s, items, {
-                date: d,
-                sessionId: sid,
-                duplicateMode: fillExisting ? 'fill' : 'skip',
-              });
+              made = P.summarize(P.newItems(s, items));
+              brk = P.skipBreakdown(s, items);   // trước importRows: sau khi nhập mọi từ của lô đều thành "đã có"
+              res = TA.vocab.importRows(s, items, { date: d, sessionId: sid, duplicateMode: fillExisting ? 'fill' : 'skip' });
             });
             const parts = [];
-            if (res.added) parts.push(`thêm ${res.added}`);
-            if (res.updated) parts.push(`bổ sung ${res.updated}`);
-            if (res.skipped) parts.push(`bỏ qua ${res.skipped}`);
-            TA.ui.toast(
-              res.added || res.updated ? `Đã ${parts.join(', ')} từ` : 'Tất cả 40 từ trong Stage này đã có trong sổ',
-              { type: res.added || res.updated ? 'ok' : 'info' },
-            );
-            listEl.innerHTML = String(html`${renderList(TA.store.get())}`);
+            if (res.added) parts.push(`Đã thêm ${res.added} từ · ${made.withIpa} có IPA · ${made.withExample} có ví dụ`);
+            if (res.updated) parts.push(`${res.added ? '' : 'Đã '}bổ sung ô trống cho ${res.updated} từ đã có`);
+            if (res.added && res.skipped) {
+              const sk = P.skipNotes(res.skipped, brk);
+              if (sk.already) parts.push(sk.already);
+              if (sk.merged) parts.push(sk.merged);
+            }
+            // Mục trùng trong Stage đã được gộp nghĩa ngay khi dựng thẻ (materialize)
+            if (res.added && Number(items.mergedDuplicates) > 0) parts.push(`gộp ${items.mergedDuplicates} mục trùng trong Stage (giữ đủ nghĩa)`);
+            const uniq = P.stats(TA.store.get(), packId, bookCat()).total;
+            let msg = parts.length ? parts.join(' · ') : `Tất cả ${uniq} từ trong ${titleOf(packId)} đã có trong sổ`;
+            if (noMeaning) msg += ` · bỏ qua ${noMeaning} từ chưa có nghĩa`;
+            if (!coreOk) msg += '. Lõi từ điển không nạp được nên chưa bổ sung IPA, ví dụ từ lõi';
+            TA.ui.toast(msg, { type: (res.added || res.updated) && coreOk ? 'ok' : 'info' });
+            redraw();
           } catch (err) {
             TA.ui.toast(`Không nhập được bộ từ: ${err?.message || 'lỗi'}`, { type: 'error' });
             btn.disabled = false;
@@ -1052,6 +1117,40 @@
           } finally {
             busy = false;
           }
+        };
+
+        // Gỡ bộ này: chỉ thẻ do chính bộ tạo (packId), chưa ôn, chưa sửa; xoá qua TA.store.update để máy chủ đồng bộ
+        const removePack = async (btn, packId) => {
+          const plan = P.removalPlan(TA.store.get(), packId);
+          const name = titleOf(packId);
+          if (!plan.removable) {
+            TA.ui.toast(`Không có thẻ nào của ${name} có thể gỡ: ${plan.kept} thẻ đã ôn hoặc đã sửa được giữ lại`, { type: 'info' });
+            return;
+          }
+          busy = true;
+          try {
+            const ok = await TA.ui.confirm({
+              title: `Gỡ ${name}?`,
+              message: `Gỡ ${plan.removable} thẻ chưa ôn của ${name}${plan.kept ? `; ${plan.kept} thẻ đã ôn hoặc đã sửa được giữ lại` : ''}. Thẻ bạn tự thêm không bị đụng tới. Thao tác này không hoàn tác được (nhập lại Stage để có thẻ mới).`,
+              confirmLabel: 'Gỡ',
+              danger: true,
+            });
+            if (!ok) return;
+            let out = { removed: 0, kept: 0 };
+            TA.store.update((s) => { out = P.remove(s, packId); });
+            TA.ui.toast(`Đã gỡ ${out.removed} thẻ của ${name}${out.kept ? `; giữ lại ${out.kept} thẻ đã ôn hoặc đã sửa` : ''}`);
+            redraw();
+          } finally {
+            busy = false;
+          }
+        };
+
+        listEl.addEventListener('click', (e) => {
+          if (busy) return;
+          const imp = e.target.closest('[data-pack-import]');
+          if (imp) { importPack(imp, imp.dataset.packImport); return; }
+          const rem = e.target.closest('[data-pack-remove]');
+          if (rem) removePack(rem, rem.dataset.packRemove);
         });
       },
     });

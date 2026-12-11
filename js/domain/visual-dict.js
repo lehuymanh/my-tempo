@@ -18,6 +18,8 @@
   }
 
   let pending = null;
+  let settle = null; // resolve của ensure() đang chờ, để reload() không bỏ rơi lời hứa cũ
+  let generation = 0; // tăng mỗi lần reload(): script của lượt cũ có kêu muộn cũng không đụng trạng thái mới
   let unavailable = false;
 
   const isLoaded = () => !!current();
@@ -31,10 +33,14 @@
     if (pending) return pending;
     if (!doc || typeof doc.createElement !== 'function') return Promise.resolve(null);
     if (force) unavailable = false;
+    const gen = generation;
     pending = new Promise((resolve) => {
+      settle = resolve;
       const s = doc.createElement('script');
       const finish = (cat) => {
+        if (gen !== generation) return; // đã bị reload() thay thế (và đã giải phóng lời hứa này)
         pending = null;
+        settle = null;
         if (!cat) {
           unavailable = true;
           if (s.parentNode) s.parentNode.removeChild(s);
@@ -53,6 +59,25 @@
       (doc.head || doc.body || doc.documentElement).appendChild(s);
     });
     return pending;
+  }
+
+  /**
+   * Nạp lại catalog.js sau khi nhập gói sách mới: bỏ danh mục và script cũ, tải lại với tham số chống đệm.
+   * Phát 'visual-dict:ready' (qua ensure) để Sổ từ vựng, Ôn tập vẽ lại. Trả Promise<catalog | null>.
+   */
+  function reload({ doc = typeof document === 'undefined' ? null : document } = {}) {
+    try { window.TA_VISUAL_DICT = null; } catch { /* bỏ qua */ }
+    const stale = settle;
+    generation += 1;
+    pending = null;
+    settle = null;
+    unavailable = false;
+    if (doc && typeof doc.querySelectorAll === 'function') {
+      for (const s of doc.querySelectorAll('script[data-visual-dict]')) if (s.parentNode) s.parentNode.removeChild(s);
+    }
+    const next = ensure({ doc, src: `${CATALOG_SRC}?v=${Date.now()}`, force: true });
+    if (stale) next.then(stale, () => stale(null)); // ensure() chờ từ trước nhận chính kết quả mới (hoặc null), không treo mãi
+    return next;
   }
 
   // ---------- Chuẩn hoá khoá tra từ ----------
@@ -226,7 +251,9 @@
     const idx = indexOf(cat);
     return {
       totalPages: Number(cat.totalPages) || 281,
-      localizedPages: idx ? idx.pageNums.length : 0,
+      // Trang đã Việt hoá trên tranh (localized !== false: catalog cũ không ghi cờ thì tính là có); Stage chỉ có từ ghi localized:false
+      localizedPages: idx ? idx.pageNums.filter((n) => cat.pages[String(n)].localized !== false).length : 0,
+      wordOnlyPages: idx ? idx.pageNums.filter((n) => cat.pages[String(n)].localized === false).length : 0,
       stagesCount: (cat.stages || []).length,
       unitsCount: (cat.units || []).length,
       wordsCount: (cat.words || []).length,
@@ -248,6 +275,7 @@
     isLoaded,
     isUnavailable,
     ensure,
+    reload,
     normKey,
     expandKeys,
     findWord,

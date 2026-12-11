@@ -14,6 +14,7 @@
  * --khong-mo: không mở trình duyệt (kiểm thử). --tu-tat <giây>: chuyển cho máy chủ (kiểm thử dùng số nhỏ).
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +24,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'du-lieu');
 const APP_ID = 'nhip-toeic';
 const FIRST_PORT = 5180, LAST_PORT = 5189;
+// Hộp thoại lỗi tự đóng sau ngần này: trình mở không được nằm chờ mãi (giữ khoá tệp chạy và thư mục cài) khi không ai bấm OK
+const ALERT_MS = 10 * 60 * 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function parseArgs(argv) {
@@ -57,6 +60,9 @@ function logTail(file, n = 8) {
 }
 
 async function main() {
+  // Mọi đường dẫn bên dưới là tuyệt đối (ROOT, DATA, process.execPath): rời thư mục cài ngay, để trình mở không giữ nó làm thư mục
+  // làm việc (Windows không xoá được thư mục đang là cwd của một tiến trình)
+  try { process.chdir(os.tmpdir()); } catch { /* bỏ qua */ }
   const a = parseArgs(process.argv.slice(2));
   fs.mkdirSync(path.join(DATA, 'nhat-ky'), { recursive: true });
   // Kiểm thử cài đặt tự động (tools/install-e2e.mjs) mở Nhịp bằng lối tắt, ứng dụng macOS thật, không truyền được tham số:
@@ -79,7 +85,7 @@ async function main() {
     if (port && p !== saved && p !== wanted) break; // đã có cổng trống; cổng đã lưu, cổng được chỉ định đều đã dò
   }
   if (!port) {
-    await alert(`Không mở được Nhịp: các cổng ${FIRST_PORT}–${LAST_PORT} đều đang bị chương trình khác dùng. Khởi động lại máy rồi thử lại.`, { kind: 'error' });
+    await alert(`Không mở được Nhịp: các cổng ${FIRST_PORT}–${LAST_PORT} đều đang bị chương trình khác dùng. Khởi động lại máy rồi thử lại.`, { kind: 'error', timeoutMs: ALERT_MS });
     return 1;
   }
 
@@ -101,7 +107,7 @@ async function main() {
   fs.closeSync(fd);
   if (!up) {
     if (exited === null) { try { child.kill(); } catch { /* bỏ qua */ } }
-    await alert(`Không mở được Nhịp${exited !== null ? ` (máy chủ dừng, mã ${exited})` : ' (máy chủ không trả lời sau 60 giây)'}.\n\n${logTail(log)}\n\nNhật ký: ${log}`, { kind: 'error' });
+    await alert(`Không mở được Nhịp${exited !== null ? ` (máy chủ dừng, mã ${exited})` : ' (máy chủ không trả lời sau 60 giây)'}.\n\n${logTail(log)}\n\nNhật ký: ${log}`, { kind: 'error', timeoutMs: ALERT_MS });
     return 1;
   }
   child.unref();
@@ -113,5 +119,5 @@ async function main() {
 
 const real = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };
 if (process.argv[1] && real(process.argv[1]).toLowerCase() === real(fileURLToPath(import.meta.url)).toLowerCase()) {
-  main().then((c) => { process.exitCode = c; }, async (e) => { await alert(`Không mở được Nhịp: ${e.message}`, { kind: 'error' }); process.exitCode = 1; });
+  main().then((c) => { process.exitCode = c; }, async (e) => { await alert(`Không mở được Nhịp: ${e.message}`, { kind: 'error', timeoutMs: ALERT_MS }); process.exitCode = 1; });
 }

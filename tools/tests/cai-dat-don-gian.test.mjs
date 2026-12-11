@@ -18,7 +18,7 @@ import http from 'node:http';
 import { spawnSync } from 'node:child_process';
 import {
   uninstallRefusal, installRefusal, isNhipDir, writeMarker, MARKER, USER_DATA, trashUserData, uninstall, stopRunning,
-  makeMacApps, removeMacApps, isOurMacApp, MAC_APPS, icnsFromIco, registerApp, readAppEntry, unregisterApp,
+  makeMacApps, removeMacApps, isOurMacApp, MAC_APPS, icnsFromIco, registerApp, readAppEntry, unregisterApp, stopLeftoverProcesses,
 } from '../install.mjs';
 import { probe } from '../launch.mjs';
 import { writeZip } from '../lib/zip.mjs';
@@ -299,5 +299,177 @@ test('Windows: mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng (khoá th
     spawnSync('powershell.exe', ['-NoProfile', '-Command', "Remove-Item -LiteralPath 'HKCU:\\Software\\NhipKiemThu' -Recurse -Force -ErrorAction SilentlyContinue"], { windowsHide: true });
     if (old === undefined) delete process.env.NHIP_REG_KEY; else process.env.NHIP_REG_KEY = old;
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('stopLeftoverProcesses: chỉ tiến trình của đúng thư mục cài (tệp chạy hay dòng lệnh trong tools\\), kèm cây con; không đụng "Nhip2", Node lạ, chính mình và tiến trình cha', { skip: process.platform === 'win32' ? false : 'đường dẫn Windows' }, () => {
+  const T = 'C:\\Users\\A\\AppData\\Local\\Programs\\Nhip';
+  const procs = [
+    { pid: 10, ppid: 1, exe: `${T}\\runtime\\node.exe`, cmd: `"${T}\\runtime\\node.exe" "${T}\\tools\\launch.mjs"` },
+    { pid: 11, ppid: 10, exe: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', cmd: 'powershell.exe -EncodedCommand AAA' },
+    { pid: 12, ppid: 11, exe: 'C:\\x\\conhost.exe', cmd: 'conhost.exe' },
+    { pid: 20, ppid: 1, exe: `${T.toLowerCase()}\\engine\\.venv\\scripts\\python.exe`, cmd: 'python.exe -m uvicorn' },
+    { pid: 21, ppid: 20, exe: 'C:\\Python312\\python.exe', cmd: 'python.exe -m uvicorn' },
+    { pid: 30, ppid: 1, exe: 'C:\\Program Files\\nodejs\\node.exe', cmd: `node "${T}\\tools\\server.mjs"` },
+    { pid: 40, ppid: 1, exe: `${T}2\\runtime\\node.exe`, cmd: `"${T}2\\runtime\\node.exe" "${T}2\\tools\\launch.mjs"` },
+    { pid: 41, ppid: 1, exe: 'C:\\Program Files\\nodejs\\node.exe', cmd: 'node unrelated.js' },
+    { pid: 50, ppid: 1, exe: null, cmd: null },
+    { pid: 51, ppid: 1, exe: 'C:\\Users\\A\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe', cmd: `"C:\\Users\\A\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe" "${T}\\tools\\x.mjs"` },
+    { pid: 52, ppid: 51, exe: 'C:\\Users\\A\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe', cmd: 'Code.exe --type=renderer' },
+    { pid: 60, ppid: 1, exe: `${T}\\runtime\\node.exe`, cmd: 'tien trinh cha cua trinh go' },
+    { pid: 61, ppid: 60, exe: `${T}\\runtime\\node.exe`, cmd: 'chinh trinh go' },
+  ];
+  const killed = [];
+  const stopped = stopLeftoverProcesses(T, { list: () => procs, kill: (pid) => killed.push(pid), self: 61 });
+  assert.deepEqual([...stopped].sort((a, b) => a - b), [10, 11, 12, 20, 21, 30], 'đúng bản cài này + cây con; trình soạn thảo mở tệp trong tools\\ (51, 52) không bị tắt');
+  assert.ok(!stopped.includes(60) && !stopped.includes(61), 'không đụng chính mình và tiến trình cha');
+  assert.deepEqual(killed.sort((a, b) => a - b), [10, 20, 30], 'chỉ gọi kill trên gốc cây (taskkill /T lo phần con)');
+  assert.deepEqual(stopLeftoverProcesses(T, { list: () => [], kill: () => assert.fail('không có gì để tắt') }), []);
+});
+
+/** Giữ khoá độc quyền một tệp (Windows: libuv mở tệp kèm FILE_SHARE_DELETE nên chỉ khoá kiểu này mới chặn được việc xoá). */
+async function lockFile(file) {
+  const { spawn } = await import('node:child_process');
+  const ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    `$s = [IO.File]::Open('${file.replace(/'/g, "''")}', 'Open', 'Read', 'None'); Write-Host READY; Start-Sleep -Seconds 120`], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+  await new Promise((res, rej) => { ps.stdout.on('data', (d) => { if (String(d).includes('READY')) res(); }); ps.once('exit', () => rej(new Error('khoá thất bại'))); setTimeout(() => rej(new Error('hết giờ khoá')), 20000); });
+  return ps;
+}
+
+test('Windows: hộp thoại quá hạn (timeoutMs) trả nút mặc định, không rơi sang hỏi trên dòng lệnh', { skip: process.platform === 'win32' ? false : 'chỉ Windows' }, async () => {
+  const { choose } = await import('../lib/dialog.mjs');
+  const old = process.env.NHIP_DIALOG_AUTO; delete process.env.NHIP_DIALOG_AUTO;
+  try {
+    const t0 = Date.now();
+    assert.equal(await choose('thử', ['A', 'B'], { def: 1, timeoutMs: 300 }), 'B');
+    assert.ok(Date.now() - t0 < 20000, 'không chờ mãi');
+  } finally { if (old !== undefined) process.env.NHIP_DIALOG_AUTO = old; }
+});
+
+test('uninstall(keepRetry) giữ tệp gỡ lại; lượt xoá cuối chỉ xoá tệp gỡ lại và dấu nhận bản cài khi mọi tệp khác đã hết', () => {
+  const dir = tmp('nhip-thu-lai-');
+  try {
+    const { target } = fakeInstall(dir);
+    put(target, 'Go-cai-dat-Nhip.cmd', 'rem go'); put(target, 'tools/lib/dialog.mjs'); put(target, 'package.json', '{"name":"nhip-toeic"}');
+    const n = uninstall(target, { keepRetry: true });
+    assert.equal(n.failed.length, 0);
+    for (const f of ['Go-cai-dat-Nhip.cmd', 'tools/install.mjs', 'tools/lib/dialog.mjs', MARKER]) assert.ok(fs.existsSync(path.join(target, ...f.split('/'))), `${f} còn để thử lại`);
+    assert.ok(!fs.existsSync(path.join(target, 'js', 'app.js')), 'tệp ứng dụng khác đã xoá');
+    assert.equal(uninstallRefusal(target), null, 'vẫn là bản cài Nhịp: chạy lại được');
+    // Còn một tệp khác sót lại (giả lập tệp bị khoá ở lượt trước): không được xoá tệp gỡ lại và dấu nhận
+    put(target, 'du-lieu/con-lai.db');
+    const m = uninstall(target, { wipeData: true, keepRetry: true });
+    assert.equal(m.failed.length, 0);
+    assert.ok(fs.existsSync(path.join(target, MARKER)) && fs.existsSync(path.join(target, 'Go-cai-dat-Nhip.cmd')), 'keepRetry giữ cả dấu nhận');
+    const wiped = uninstall(target, { wipeData: true });
+    assert.equal(wiped.failed.length, 0);
+    assert.ok(!fs.existsSync(target), 'mọi tệp đã hết thì xoá cả tệp gỡ lại và dấu nhận');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Windows: gỡ sạch (--xoa-du-lieu) mà một tệp trong du-lieu bị khoá → không báo "đã xoá", giữ lối tắt, mục Ứng dụng, tệp gỡ, dấu nhận; hết khoá, gỡ lại thì hết thư mục', { skip: process.platform === 'win32' ? false : 'chỉ Windows' }, async () => {
+  const dir = tmp('nhip-khoa-du-lieu-');
+  const key = 'HKCU:\\Software\\NhipKiemThu\\KhoaDuLieu\\NhipTOEIC';
+  const old = process.env.NHIP_REG_KEY;
+  process.env.NHIP_REG_KEY = key;
+  let locker = null;
+  try {
+    const { target } = fakeInstall(dir);
+    put(target, 'assets/nhip.ico'); put(target, 'Go-cai-dat-Nhip.cmd', 'rem go'); put(target, 'tools/lib/dialog.mjs'); put(target, 'du-lieu/bi-khoa.db');
+    const lnkDir = path.join(dir, 'lnk'); put(lnkDir, 'Nhịp TOEIC.lnk');
+    registerApp(target, { version: 'thu' });
+    locker = await lockFile(path.join(target, 'du-lieu', 'bi-khoa.db'));
+    const run = () => spawnSync(process.execPath, [path.join(ROOT, 'tools', 'install.mjs'), '--target', target, '--uninstall', '--yes', '--xoa-du-lieu'],
+      { encoding: 'utf8', env: { ...process.env, NHIP_LNK_DIRS: lnkDir, NHIP_REG_KEY: key }, timeout: 120000 });
+    let r = run();
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /Gỡ chưa xong/, r.stdout);
+    assert.doesNotMatch(r.stdout, /Đã xoá cả dữ liệu học|kể cả dữ liệu học/, r.stdout);
+    assert.match(r.stdout, /Chưa xoá hết dữ liệu học/, r.stdout);
+    assert.ok(readAppEntry(), 'mục Ứng dụng còn để thử lại');
+    assert.ok(fs.existsSync(path.join(lnkDir, 'Nhịp TOEIC.lnk')), 'lối tắt còn');
+    for (const f of ['Go-cai-dat-Nhip.cmd', 'tools/install.mjs', MARKER]) assert.ok(fs.existsSync(path.join(target, ...f.split('/'))), `${f} còn để thử lại`);
+    assert.equal(uninstallRefusal(target), null, 'chạy lại gỡ được');
+    locker.kill(); locker = null;
+    await sleep(500);
+    r = run();
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(readAppEntry(), null);
+    assert.ok(!fs.existsSync(path.join(lnkDir, 'Nhịp TOEIC.lnk')));
+    assert.ok(!fs.existsSync(target), 'thư mục cài đã hết');
+  } finally {
+    try { locker?.kill(); } catch { /* bỏ qua */ }
+    spawnSync('powershell.exe', ['-NoProfile', '-Command', "Remove-Item -LiteralPath 'HKCU:\\Software\\NhipKiemThu' -Recurse -Force -ErrorAction SilentlyContinue"], { windowsHide: true });
+    if (old === undefined) delete process.env.NHIP_REG_KEY; else process.env.NHIP_REG_KEY = old;
+    await sleep(300);
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  }
+});
+
+test('Windows: gỡ mà còn tệp bị khoá → giữ mục Cài đặt → Ứng dụng, lối tắt và tệp gỡ để thử lại; hết khoá, gỡ lại thì dọn sạch', { skip: process.platform === 'win32' ? false : 'chỉ Windows' }, async () => {
+  const dir = tmp('nhip-khoa-');
+  const key = 'HKCU:\\Software\\NhipKiemThu\\Khoa\\NhipTOEIC';
+  const old = process.env.NHIP_REG_KEY;
+  process.env.NHIP_REG_KEY = key;
+  let locker = null;
+  try {
+    const { target, learner } = fakeInstall(dir);
+    put(target, 'assets/nhip.ico'); put(target, 'Go-cai-dat-Nhip.cmd', 'rem go'); put(target, 'tools/lib/dialog.mjs'); put(target, 'js/bi-khoa.js');
+    const lnkDir = path.join(dir, 'lnk'); put(lnkDir, 'Nhịp TOEIC.lnk');
+    registerApp(target, { version: 'thu' });
+    locker = await lockFile(path.join(target, 'js', 'bi-khoa.js'));
+    const run = () => spawnSync(process.execPath, [path.join(ROOT, 'tools', 'install.mjs'), '--target', target, '--uninstall', '--yes'],
+      { encoding: 'utf8', env: { ...process.env, NHIP_LNK_DIRS: lnkDir, NHIP_REG_KEY: key }, timeout: 120000 });
+    let r = run();
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /khởi động lại máy/, r.stdout);
+    assert.ok(readAppEntry(), 'mục Ứng dụng còn để thử lại');
+    assert.ok(fs.existsSync(path.join(lnkDir, 'Nhịp TOEIC.lnk')), 'lối tắt còn');
+    assert.ok(fs.existsSync(path.join(target, 'Go-cai-dat-Nhip.cmd')) && fs.existsSync(path.join(target, 'tools', 'install.mjs')), 'tệp gỡ còn để thử lại');
+    locker.kill(); locker = null;
+    await sleep(500);
+    r = run();
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(readAppEntry(), null, 'đã gỡ sạch: mục Ứng dụng mất');
+    assert.ok(!fs.existsSync(path.join(lnkDir, 'Nhịp TOEIC.lnk')));
+    assert.deepEqual(filesUnder(target).sort(), [...learner, MARKER].sort());
+  } finally {
+    try { locker?.kill(); } catch { /* bỏ qua */ }
+    spawnSync('powershell.exe', ['-NoProfile', '-Command', "Remove-Item -LiteralPath 'HKCU:\\Software\\NhipKiemThu' -Recurse -Force -ErrorAction SilentlyContinue"], { windowsHide: true });
+    if (old === undefined) delete process.env.NHIP_REG_KEY; else process.env.NHIP_REG_KEY = old;
+    await sleep(300);
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  }
+});
+
+test('Windows: tiến trình còn sót của bản cài (runtime\\node.exe đang chạy, giữ khoá tệp) bị tắt trước khi gỡ; Nhịp ở thư mục khác không bị đụng', { skip: process.platform === 'win32' ? false : 'chỉ Windows' }, async () => {
+  const dir = tmp('nhip-sot-');
+  const key = 'HKCU:\\Software\\NhipKiemThu\\Sot\\NhipTOEIC';
+  const { spawn } = await import('node:child_process');
+  const kids = [];
+  try {
+    const { target, learner } = fakeInstall(dir);
+    put(target, 'js/ngu.js', 'setInterval(() => {}, 1000);');
+    fs.mkdirSync(path.join(target, 'runtime'), { recursive: true });
+    fs.copyFileSync(process.execPath, path.join(target, 'runtime', 'node.exe'));
+    const other = path.join(dir, 'Nhip2'); fs.mkdirSync(path.join(other, 'runtime'), { recursive: true });
+    fs.copyFileSync(process.execPath, path.join(other, 'runtime', 'node.exe'));
+    const mine = spawn(path.join(target, 'runtime', 'node.exe'), [path.join(target, 'js', 'ngu.js')], { cwd: target, stdio: 'ignore', windowsHide: true });
+    const sibling = spawn(path.join(other, 'runtime', 'node.exe'), ['-e', 'setInterval(() => {}, 1000)'], { cwd: other, stdio: 'ignore', windowsHide: true });
+    kids.push(mine, sibling);
+    await sleep(800);
+    assert.throws(() => fs.rmSync(path.join(target, 'runtime', 'node.exe')), 'tệp đang chạy thì khoá thật');
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'install.mjs'), '--target', target, '--uninstall', '--yes'],
+      { encoding: 'utf8', env: { ...process.env, NHIP_LNK_DIRS: path.join(dir, 'lnk'), NHIP_REG_KEY: key }, timeout: 120000 });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /Đã tắt [1-9]\d* tiến trình còn sót/, r.stdout);
+    assert.deepEqual(filesUnder(target).sort(), [...learner, MARKER].sort());
+    assert.doesNotThrow(() => process.kill(sibling.pid, 0), 'Nhip2 vẫn chạy');
+    assert.throws(() => process.kill(mine.pid, 0), 'tiến trình của bản cài đã bị tắt');
+  } finally {
+    for (const k of kids) { try { k.kill(); } catch { /* bỏ qua */ } }
+    spawnSync('powershell.exe', ['-NoProfile', '-Command', "Remove-Item -LiteralPath 'HKCU:\\Software\\NhipKiemThu' -Recurse -Force -ErrorAction SilentlyContinue"], { windowsHide: true });
+    await sleep(500);
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
   }
 });
