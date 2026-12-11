@@ -251,6 +251,6 @@ test('v7-0 2.2 Nhãn trung thực: "Bộ từ gốc TOEIC (400 từ)" thay cho "
   assert.match(read('huong-dan.html'), /Bộ từ gốc TOEIC \(400 từ\)[\s\S]{0,200}4800 Visual TOEIC Words<\/em>, sách đó là sách riêng của bạn/);
   TA.forms.vocabPacks();
   const packs = rec.panels[rec.panels.length - 1];
-  assert.equal(packs.title, 'Bộ từ gốc TOEIC (400 từ)');
+  assert.equal(packs.title, 'Bộ từ có sẵn · 400 từ gốc');
   assert.match(String(packs.body), /sách là tài liệu riêng của bạn/, 'panel nói rõ 4800 Visual TOEIC là sách riêng của người học');
 });

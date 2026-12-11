@@ -512,6 +512,76 @@
     },
   ];
 
+  // ---------- Bộ từ theo sách của người học (dữ liệu cục bộ của TA.visualDict, không đi kèm Nhịp) ----------
+  const BOOK_PREFIX = 'sach-s';
+  const BOOK_SOURCE_LABEL = 'Dữ liệu sách bạn tự dựng trên máy (tai-lieu/visual-toeic), không đi kèm Nhịp';
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const bookIdOf = (stage) => `${BOOK_PREFIX}${pad2(stage)}`;
+  const isBookId = (id) => typeof id === 'string' && id.startsWith(BOOK_PREFIX);
+
+  const VD = () => (TA.visualDict && typeof TA.visualDict.current === 'function' ? TA.visualDict.current() : null);
+
+  /** Các mục { word, pos } không trùng nhau theo luật sameWord (giữ mục đầu). */
+  function uniqueOf(items) {
+    const idx = TA.vocab.wordIndex([]);
+    const out = [];
+    for (const it of items) {
+      if (idx.has(it.word, it.pos)) continue;
+      idx.add(it);
+      out.push(it);
+    }
+    return out;
+  }
+
+  // Mục từ sách theo Stage, dựng một lượt cho mỗi catalog (catalog nạp xong không đổi nữa)
+  const BOOK_CACHE = new WeakMap();
+  function bookIndex(cat) {
+    if (!cat || !Array.isArray(cat.words)) return null;
+    if (BOOK_CACHE.has(cat)) return BOOK_CACHE.get(cat);
+    const byStage = new Map();
+    for (const w of cat.words) {
+      const st = Number(w && w.stage);
+      if (!Number.isFinite(st) || st <= 0) continue;
+      const word = String(w.word || '').replace(/[★*]/g, '').replace(/\s+/g, ' ').trim();
+      if (!word) continue;
+      if (!byStage.has(st)) byStage.set(st, []);
+      byStage.get(st).push({ ...w, word, pos: TA.vocab.normPos(w.pos) });
+    }
+    const metaByStage = new Map();
+    for (const s of Array.isArray(cat.stages) ? cat.stages : []) metaByStage.set(Number(s.stage), s);
+    const stages = [...byStage.keys()].sort((a, b) => a - b);
+    // Số từ DUY NHẤT mỗi Stage (cùng luật sameWord với stats / nhập): hai mục trùng trong một Stage chỉ nhập thành một thẻ
+    const uniqueByStage = new Map();
+    for (const [st, ws] of byStage) uniqueByStage.set(st, uniqueOf(ws));
+    const built = { byStage, uniqueByStage, metaByStage, stages };
+    BOOK_CACHE.set(cat, built);
+    return built;
+  }
+
+  /** Các bộ theo sách (mỗi Stage có từ trong catalog một bộ; số Stage tuỳ catalog); [] khi chưa có dữ liệu sách. */
+  function bookList(cat = VD()) {
+    const idx = bookIndex(cat);
+    if (!idx) return [];
+    return idx.stages.map((st) => {
+      const meta = idx.metaByStage.get(st) || {};
+      return {
+        id: bookIdOf(st),
+        stage: st,
+        kind: 'book',
+        title: `Stage ${pad2(st)}${meta.title ? ` · ${meta.title}` : ''}`,
+        subtitle: meta.subtitle || '',
+        count: idx.uniqueByStage.get(st).length,
+        source: BOOK_SOURCE_LABEL,
+      };
+    });
+  }
+
+  function bookWords(id, cat = VD()) {
+    const idx = bookIndex(cat);
+    const m = isBookId(id) ? /^sach-s(\d+)$/.exec(id) : null;
+    return idx && m ? idx.byStage.get(Number(m[1])) || null : null;
+  }
+
   function list() {
     return PACKS.map((p) => ({
       id: p.id,
@@ -527,51 +597,231 @@
     return PACKS.find((p) => p.id === id) || null;
   }
 
-  function stats(state, id) {
+  /** Các mục { word, pos } DUY NHẤT (luật sameWord) của một bộ, tĩnh hay theo sách; [] khi không có bộ. */
+  function wordsOf(id, cat) {
     const pack = get(id);
-    if (!pack) return { total: 0, existing: 0, remaining: 0 };
-    const vocab = state && Array.isArray(state.vocab) ? state.vocab : [];
-    const have = new Set(vocab.map((v) => U.fold(v.word)).filter(Boolean));
-    let existing = 0;
-    for (const [w] of pack.words) if (have.has(U.fold(w))) existing += 1;
-    return { total: pack.words.length, existing, remaining: pack.words.length - existing };
+    if (pack) return uniqueOf(pack.words.map((x) => ({ word: x[0], pos: x[1] })));
+    const bw = bookWords(id, cat);
+    return bw ? uniqueOf(bw) : [];
   }
 
+  function stats(state, id, cat) {
+    const words = wordsOf(id, cat);
+    if (!words.length) return { total: 0, existing: 0, remaining: 0 };
+    const have = TA.vocab.wordIndex(state && Array.isArray(state.vocab) ? state.vocab : []);
+    let existing = 0;
+    for (const w of words) if (have.has(w.word, w.pos)) existing += 1;
+    return { total: words.length, existing, remaining: words.length - existing };
+  }
+
+  /** Giọng IPA chính theo cài đặt phát âm: uk → Anh; au → Anh (không đọc /r/ cuối âm, gần Anh hơn Mỹ); us, ca, rotate → Mỹ. */
+  function accentOf(setting) {
+    return setting === 'uk' || setting === 'au' ? 'uk' : 'us';
+  }
+
+  const shortExample = (dict) => {
+    const ex = dict && Array.isArray(dict.examples) ? dict.examples : [];
+    if (!ex.length) return '';
+    const hit = ex.find((x) => x && x.en && x.en.length <= 160) || ex[0];
+    return hit && hit.en ? hit.en : '';
+  };
+
   /**
-   * Chuẩn bị danh sách thẻ từ một Stage, tự làm giàu offline từ lõi `TA.dict`
-   * (IPA giọng chính/phụ, khối `dict`, câu ví dụ ngắn đầu tiên nếu có) — 0 gọi mạng.
+   * Chuẩn bị danh sách thẻ từ một bộ (id 'vt-sNN' tĩnh hoặc 'sach-sNN' theo sách), mỗi thẻ mang `packId`.
+   * - Bộ tĩnh: làm giàu offline từ lõi `TA.dict` (IPA giọng chính/phụ, khối `dict`, ví dụ ngắn đầu tiên nếu có).
+   * - Bộ sách: dùng nguyên các ô của sách (nghĩa, từ loại, IPA, ví dụ, cụm từ đi kèm); IPA trống thì lấy từ lõi.
+   *   Không nhét khối `dict` vào từng thẻ (hàng nghìn thẻ sẽ phình bộ nhớ trình duyệt): "Tra từ điển" vẫn tra được khi cần.
+   *   Bản dịch câu ví dụ và ghi chú đi vào ô "Ghi chú" (thẻ chưa có ô riêng), như nút "Thêm vào sổ" ở Từ điển Hình ảnh.
+   * 0 gọi mạng.
    */
-  function materialize(id, { core, accent = 'us', today = U.todayISO() } = {}) {
-    const pack = get(id);
-    if (!pack) return [];
+  function materialize(id, { core, accent = 'us', today = U.todayISO(), cat } = {}) {
     const D = TA.dict || null;
     const dictCore = core || (D && D.current()) || null;
     const a1 = accent === 'uk' ? 'uk' : 'us';
     const a2 = a1 === 'uk' ? 'us' : 'uk';
+    const coreIpa = (word) => {
+      if (!dictCore || !D) return { ipa: '', ipa2: '' };
+      return { ipa: D.pronOf(word, a1, dictCore)[0] || '', ipa2: D.pronOf(word, a2, dictCore)[0] || '' };
+    };
 
-    return pack.words.map(([word, pos, meaning]) => {
-      let ipa = '', ipa2 = '', dict = null, example = '';
-      if (dictCore && D) {
-        ipa = D.pronOf(word, a1, dictCore)[0] || '';
-        ipa2 = D.pronOf(word, a2, dictCore)[0] || '';
-        dict = D.fromCore(word, pos, { today, core: dictCore });
-        if (dict && Array.isArray(dict.examples) && dict.examples.length) {
-          const shortEx = dict.examples.find((x) => x && x.en && x.en.length <= 160) || dict.examples[0];
-          if (shortEx && shortEx.en) example = shortEx.en;
+    const pack = get(id);
+    if (pack) {
+      return pack.words.map(([word, pos, meaning]) => {
+        const { ipa, ipa2 } = coreIpa(word);
+        let dict = null, example = '';
+        if (dictCore && D) {
+          dict = D.fromCore(word, pos, { today, core: dictCore });
+          example = shortExample(dict);
+        }
+        return {
+          word,
+          pos,
+          meaning,
+          ...(ipa ? { ipa } : {}),
+          ...(ipa2 ? { ipa2 } : {}),
+          ...(dict ? { dict } : {}),
+          ...(example ? { example } : {}),
+          tags: ['4800-toeic', id],
+          packId: id,
+        };
+      });
+    }
+
+    const bw = bookWords(id, cat);
+    if (!bw) return [];
+    let skippedNoMeaning = 0;
+    // Nghĩa trống: lấy định nghĩa tiếng Anh ngắn từ lõi (có nhãn "(EN)"); không có thì bỏ từ (thẻ không nghĩa không vào ôn tập)
+    const coreMeaning = (w) => {
+      if (!dictCore || !D || typeof D.lookupCore !== 'function') return '';
+      const hit = D.lookupCore(w.word, w.pos || '', dictCore);
+      const en = hit && hit.senses && hit.senses[0] && hit.senses[0].en;
+      const t = String(en || '').replace(/\s+/g, ' ').trim();
+      return t ? `(EN) ${t.length > 120 ? `${t.slice(0, 119).trimEnd()}…` : t}` : '';
+    };
+    // Một thẻ cho mỗi nhóm mục "cùng từ" (luật sameWord) trong Stage: nghĩa của các mục gộp lại, không mất nghĩa thứ hai
+    const groupIdx = TA.vocab.wordIndex([]);
+    const groups = [];
+    for (const w of bw) {
+      let g = groupIdx.find(w.word, w.pos);
+      if (!g) { g = { word: w.word, pos: w.pos, entries: [] }; groupIdx.add(g); groups.push(g); }
+      g.entries.push(w);
+    }
+    const mergedDuplicates = bw.length - groups.length;
+    const senseKey = (t) => U.fold(t).replace(/s+/g, ' ').trim();
+    const out = groups.map((g) => {
+      const w = g.entries[0];
+      const bookIpa = String(g.entries.map((e) => String(e.ipa || '').trim()).find(Boolean) || '');
+      const fb = coreIpa(w.word);   // ipa = giọng chính theo cài đặt, ipa2 = giọng còn lại (từ lõi)
+      // IPA của sách là kiểu Mỹ: giọng Mỹ → sách là chính, Anh của lõi là phụ; giọng Anh → Anh của lõi là chính (nếu có), sách là phụ
+      let ipa, ipa2;
+      if (!bookIpa) { ipa = fb.ipa; ipa2 = fb.ipa2; }
+      else if (a1 === 'us') { ipa = bookIpa; ipa2 = fb.ipa2; }
+      else { ipa = fb.ipa || bookIpa; ipa2 = ipa === bookIpa ? '' : bookIpa; }
+      if (bookIpa && ipa2 === ipa) ipa2 = '';
+      // Nghĩa: các nghĩa khác nhau của mọi mục trong nhóm, nối bằng "; " (nghĩa trùng nhau chỉ giữ một)
+      const senses = [];
+      const seen = new Set();
+      for (const e of g.entries) {
+        const m = String(e.vi || '').trim() || coreMeaning(e);
+        for (const piece of m.split(';')) {
+          const t = piece.trim();
+          const k = senseKey(t);
+          if (!k || seen.has(k)) continue;
+          seen.add(k);
+          senses.push(t);
         }
       }
+      const meaning = senses.join('; ');
+      if (!meaning) { skippedNoMeaning += 1; return null; }
+      const noteParts = [];
+      if (w.exampleVi) noteParts.push(`Dịch VD: ${w.exampleVi}`);
+      if (w.note) noteParts.push(w.note);
+      if (w.unit) noteParts.push(`4800 Visual TOEIC · Unit ${w.unit}${w.unitTitle ? ` (${w.unitTitle})` : ''}`);
+      // Mục gộp: cụm đi kèm và ghi chú của mục sau, ngắn gọn, ghi rõ Unit nguồn
+      for (const e of g.entries.slice(1)) {
+        const extra = [];
+        if (e.collocation) extra.push(String(e.collocation).trim());
+        if (e.note) extra.push(String(e.note).trim());
+        if (!extra.length) continue;
+        const text = extra.join(' · ');
+        noteParts.push(`Nghĩa khác${e.unit ? ` (Unit ${e.unit})` : ''}: ${text.length > 160 ? `${text.slice(0, 159).trimEnd()}…` : text}`);
+      }
       return {
-        word,
-        pos,
+        word: w.word,
+        pos: w.pos || '',
         meaning,
         ...(ipa ? { ipa } : {}),
         ...(ipa2 ? { ipa2 } : {}),
-        ...(dict ? { dict } : {}),
-        ...(example ? { example } : {}),
+        ...(w.example ? { example: w.example } : {}),
+        ...(w.collocation ? { collocations: w.collocation } : {}),
+        ...(noteParts.length ? { note: noteParts.join(' · ') } : {}),
         tags: ['4800-toeic', id],
+        packId: id,
       };
-    });
+    }).filter(Boolean);
+    out.skippedNoMeaning = skippedNoMeaning;
+    out.mergedDuplicates = mergedDuplicates;
+    return out;
   }
 
-  TA.vocabPacks = { PACKS, list, get, stats, materialize };
+  /** Những dòng trong `items` mà importRows (chế độ bỏ qua) sẽ TẠO MỚI: chưa có trong sổ, không trùng nhau trong lô. */
+  function newItems(state, items) {
+    const idx = TA.vocab.wordIndex(state && Array.isArray(state.vocab) ? state.vocab : []);
+    const out = [];
+    for (const it of items || []) {
+      if (!it || !TA.vocab.wordKey(it.word) || idx.has(it.word, it.pos)) continue;
+      idx.add(it);
+      out.push(it);
+    }
+    return out;
+  }
+
+  /**
+   * Tách các dòng  mà importRows (chế độ bỏ qua) không tạo mới thành hai loại, để câu thông báo không nói sai:
+   * existing = từ đã có sẵn trong sổ; duplicates = mục lặp lại ngay trong lô (cùng từ + loại từ với một mục đứng trước).
+   * Gọi TRƯỚC importRows (sau khi nhập, mọi từ của lô đều thành "đã có").
+   */
+  function skipBreakdown(state, items) {
+    const idx = TA.vocab.wordIndex(state && Array.isArray(state.vocab) ? state.vocab : []);
+    let existing = 0;
+    let duplicates = 0;
+    const seen = TA.vocab.wordIndex([]);
+    for (const it of items || []) {
+      if (!it || !TA.vocab.wordKey(it.word)) continue;
+      if (idx.has(it.word, it.pos)) { existing += 1; continue; }
+      if (seen.has(it.word, it.pos)) { duplicates += 1; continue; }
+      seen.add(it);
+    }
+    return { existing, duplicates };
+  }
+
+  /** Hai đoạn thông báo bỏ qua, tách bạch: từ đã có trong sổ và mục trùng trong Stage (chuỗi rỗng khi bằng 0). */
+  function skipNotes(skipped, breakdown) {
+    const total = Math.max(0, Number(skipped) || 0);
+    const merged = Math.min(total, Math.max(0, Number(breakdown && breakdown.duplicates) || 0));
+    const already = total - merged;
+    return {
+      already: already ? `bỏ qua ${already} từ đã có trong sổ` : '',
+      merged: merged ? `gộp ${merged} mục trùng trong Stage` : '',
+    };
+  }
+
+  /** Số thẻ nhập mới có IPA, có ví dụ (cho câu thông báo trung thực sau khi nhập). */
+  function summarize(items) {
+    const list = Array.isArray(items) ? items : [];
+    return {
+      count: list.length,
+      withIpa: list.filter((x) => x && x.ipa).length,
+      withExample: list.filter((x) => x && x.example).length,
+      withMeaning: list.filter((x) => x && x.meaning).length,
+    };
+  }
+
+  /**
+   * Thẻ có thể gỡ của một bộ: do chính bộ này tạo (có `packId`), CHƯA ôn lần nào (TA.srs.isNew) và chưa bị sửa
+   * (updatedAt vẫn bằng createdAt, như lúc tạo). Thẻ đã ôn, đã sửa, hay thẻ của người học (kể cả bị gắn nhãn của bộ khi
+   * bật "bổ sung từ đã có") không bao giờ bị gỡ. Thẻ nhập từ bản cũ chưa có `packId` thì không nhận ra được nên không gỡ.
+   */
+  function removalPlan(state, id) {
+    const vocab = state && Array.isArray(state.vocab) ? state.vocab : [];
+    const mine = vocab.filter((v) => v && v.packId === id);
+    const ids = mine
+      .filter((v) => TA.srs.isNew(v) && (!v.updatedAt || !v.createdAt || v.updatedAt === v.createdAt))
+      .map((v) => v.id);
+    return { total: mine.length, removable: ids.length, kept: mine.length - ids.length, ids };
+  }
+
+  /** Gỡ các thẻ của removalPlan khỏi `state.vocab` (gọi trong TA.store.update). Trả { removed, kept }. */
+  function removePack(state, id) {
+    const plan = removalPlan(state, id);
+    if (!plan.removable) return { removed: 0, kept: plan.kept };
+    const drop = new Set(plan.ids);
+    state.vocab = state.vocab.filter((v) => !drop.has(v.id));
+    return { removed: plan.removable, kept: plan.kept };
+  }
+
+  TA.vocabPacks = {
+    PACKS, BOOK_SOURCE_LABEL, list, get, bookList, bookWords, isBookId, stats, materialize, newItems, skipBreakdown, skipNotes, summarize,
+    accentOf, removalPlan, remove: removePack,
+  };
 })(window.TA);

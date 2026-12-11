@@ -1202,7 +1202,9 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
 .csv-preview__select { width: 100%; min-height: 32px; font-size: var(--fs-xs); }
 .csv-dups { display: grid; gap: var(--sp-2); }
 
-.packs-list { display: grid; gap: var(--sp-3); }
+.packs-list { display: grid; gap: var(--sp-5); }
+.packs-list section { display: grid; gap: var(--sp-3); align-content: start; }
+.pack-section__title { font-size: var(--fs-lg); font-weight: 600; margin: 0; color: var(--ink); }
 .pack-card {
   display: grid;
   gap: var(--sp-2);

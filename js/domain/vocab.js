@@ -56,10 +56,22 @@
     return card;
   }
 
+  /**
+   * Đặt updatedAt = bây giờ, và bảo đảm luôn LỚN HƠN createdAt (sửa ngay trong cùng mili giây với lúc tạo vẫn đổi được),
+   * để "thẻ đã sửa" (updatedAt !== createdAt) nhận ra được, ví dụ khi gỡ bộ từ.
+   */
+  function touch(c) {
+    let now = new Date().toISOString();
+    if (c.createdAt && now <= c.createdAt) now = new Date(Date.parse(c.createdAt) + 1).toISOString();
+    c.updatedAt = now;
+    return c;
+  }
+
   function update(state, id, patch) {
     const c = state.vocab.find((v) => v.id === id);
     if (!c) return null;
-    Object.assign(c, patch, { updatedAt: new Date().toISOString() });
+    Object.assign(c, patch);
+    touch(c);
     // Người học đặt khối dict ("Tra từ điển"): từ đó là dict của người học, không còn của nội dung lớp (content-sync giữ nó khi nguồn không có dict)
     if (patch && patch.dict) delete c.contentDict;
     return c;
@@ -72,17 +84,96 @@
     return c;
   }
 
-  function findDuplicate(state, word, exceptId) {
-    const k = U.fold(word);
-    if (!k) return null;
-    return state.vocab.find((v) => v.id !== exceptId && U.fold(v.word) === k) || null;
+  /** Loại từ nào cũng về dạng của ứng dụng ('n', 'v', 'adj'…); không nhận ra thì ''. */
+  function normPos(p) {
+    const s = String(p ?? '').trim().toLowerCase();
+    return POS.includes(s) ? s : posOf(s);
   }
 
-  /** Chỉ mục từ đã có trong sổ (U.fold: không dấu, không hoa thường), để kiểm trùng cả lô mà không quét sổ cho từng dòng. */
+  /**
+   * Hai mục (chuỗi từ, hoặc { word, pos }) có là CÙNG MỘT TỪ không: U.fold giống hệt (cách cũ), HOẶC wordKey giống nhau
+   * (gạch nối = dấu cách…) VÀ loại từ tương thích (một bên không có loại từ, hoặc hai bên bằng nhau sau chuẩn hoá).
+   * Nhờ vậy "check-in" (n) khác "check in" (v), nhưng "carry-on baggage" (n) = "carry on baggage" (n hoặc không rõ).
+   */
+  function sameWord(a, b) {
+    const x = typeof a === 'string' ? { word: a } : a || {};
+    const y = typeof b === 'string' ? { word: b } : b || {};
+    const fx = U.fold(x.word);
+    if (!fx) return false;
+    if (fx === U.fold(y.word)) return true;
+    const kx = wordKey(x.word);
+    if (!kx || kx !== wordKey(y.word)) return false;
+    const px = normPos(x.pos), py = normPos(y.pos);
+    return !px || !py || px === py;
+  }
+
+  /**
+   * Chỉ mục "từ đã có" theo luật sameWord, để kiểm cả lô mà không quét sổ cho từng dòng: theo U.fold (một mục) và theo
+   * wordKey (mảng nhỏ, rồi kiểm loại từ). find(word, pos) trả mục đã có (ưu tiên mục không phải thẻ mẫu) hoặc null; add(item).
+   */
+  function wordIndex(list) {
+    const byFold = new Map();
+    const byKey = new Map();
+    const better = (cur, c) => !cur || (cur.sample && !c.sample);
+    const idx = {
+      add(item) {
+        const f = U.fold(item && item.word);
+        if (!f) return item;
+        if (better(byFold.get(f), item)) byFold.set(f, item);
+        const k = wordKey(item.word);
+        if (k) {
+          if (!byKey.has(k)) byKey.set(k, []);
+          byKey.get(k).push(item);
+        }
+        return item;
+      },
+      find(word, pos) {
+        const f = U.fold(word);
+        if (!f) return null;
+        const hit = byFold.get(f);
+        if (hit && !hit.sample) return hit;
+        const arr = byKey.get(wordKey(word));
+        if (!arr) return hit || null;
+        const p = normPos(pos);
+        let best = null;
+        for (const c of arr) {
+          const cp = normPos(c.pos);
+          if (p && cp && p !== cp) continue;
+          if (better(best, c)) best = c;
+        }
+        return best || hit || null;
+      },
+      has(word, pos) { return !!idx.find(word, pos); },
+    };
+    for (const v of Array.isArray(list) ? list : []) idx.add(v);
+    return idx;
+  }
+
+  function findDuplicate(state, word, exceptId, pos) {
+    if (!U.fold(word)) return null;
+    return state.vocab.find((v) => v.id !== exceptId && sameWord(v, { word, pos })) || null;
+  }
+
+  /**
+   * Khoá nhận diện "cùng một từ" để chống trùng thẻ (importRows, TA.vocabPacks.stats, wordKeys). Bảo thủ:
+   * U.fold (bỏ dấu, chữ thường) + gạch nối (- ‐ ‑ – — −) và gạch dưới coi như một dấu cách + gộp khoảng trắng
+   * + bỏ dấu câu, ký hiệu sao ★ * · • ở hai đầu + nháy cong thành nháy thẳng.
+   * KHÔNG bỏ chữ trong ngoặc hay sau gạch chéo ("(hand)rail", "lofty / towering" vẫn là từ riêng), không đổi số ít/nhiều.
+   * Ví dụ: "carry-on baggage" = "Carry on  baggage". U.fold toàn cục giữ nguyên (ô tìm kiếm dùng nó).
+   */
+  function wordKey(w) {
+    return U.fold(String(w ?? '').normalize('NFKC').replace(/[\u00AD\u200B-\u200D\uFEFF]/g, ''))
+      .replace(/[’‘`´]/g, "'")
+      .replace(/[‐-―−_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^[\s★*·•.,;:!?"“”]+|[\s★*·•.,;:!?"“”]+$/g, '');
+  }
+
+  /** Chỉ mục từ đã có trong sổ (wordKey: không dấu, không hoa thường, gạch nối = dấu cách), để kiểm trùng cả lô mà không quét sổ cho từng dòng. */
   function wordKeys(state) {
     const keys = new Set();
     for (const v of state.vocab) {
-      const k = U.fold(v.word);
+      const k = wordKey(v.word);
       if (k) keys.add(k);
     }
     return keys;
@@ -485,21 +576,18 @@
     const list = Array.isArray(rows) ? rows : [];
     const mode = duplicateMode === 'fill' ? 'fill' : 'skip';
     const baseTags = (Array.isArray(tags) ? tags : []).map((t) => String(t || '').trim()).filter(Boolean);
-    const byKey = new Map();
-    for (const v of state.vocab) {
-      const k = U.fold(v.word);
-      if (k && !byKey.has(k)) byKey.set(k, v);
-    }
+    const idx = wordIndex(state.vocab);
     let added = 0, updated = 0, skipped = 0;
     for (const r of list) {
       const word = text(r && r.word, 120);
-      const k = U.fold(word);
-      if (!k) { skipped += 1; continue; }
+      if (!wordKey(word)) { skipped += 1; continue; }
       const rowTags = [...new Set([...baseTags, ...(Array.isArray(r.tags) ? r.tags : [])].map((t) => String(t || '').trim()).filter(Boolean))];
-      const existing = byKey.get(k);
+      const existing = idx.find(word, r.pos);
       if (!existing) {
         const card = add(state, { ...r, word, tags: rowTags, date, sessionId });
-        byKey.set(k, card);
+        // packId: dấu "thẻ do bộ từ này tạo" (chỉ ở thẻ mới tạo, không gắn lên thẻ có sẵn) để "Gỡ bộ này" nhận ra đúng thẻ
+        if (typeof r.packId === 'string' && r.packId) card.packId = r.packId.slice(0, 40);
+        idx.add(card);
         added += 1;
         continue;
       }
@@ -530,7 +618,7 @@
         if (merged.length > prevTags.length) { existing.tags = merged; changed = true; }
       }
       if (changed) {
-        existing.updatedAt = new Date().toISOString();
+        touch(existing);
         updated += 1;
       } else {
         skipped += 1;
@@ -814,7 +902,7 @@
 
   TA.vocab = {
     ACCENTS, MEDIA_KEYS, DICT_SOURCES,
-    add, update, remove, findDuplicate, wordKeys, parseBulk, parseDelimited, mapDelimitedRows, importRows, search, highlight,
+    add, update, remove, findDuplicate, sameWord, wordIndex, normPos, wordKey, wordKeys, parseBulk, parseDelimited, mapDelimitedRows, importRows, search, highlight,
     audioOf, hasAudio, imageOf, emojiOf, familyOf, familyFor, dictOf, contentMedia, applyMedia, credits, ipaCredits, setImageFile,
     isMistake, inflections, cloze, clozeParts, extraOk,
   };

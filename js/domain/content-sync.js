@@ -160,16 +160,16 @@
    * thay cho tìm tuyến tính từng từ. Cùng một từ: ưu tiên thẻ thật hơn thẻ mẫu.
    */
   function vocabIndex(state) {
-    const idx = { byKey: new Map(), byWord: new Map() };
+    // byWord: chỉ mục "người học đã có từ này" theo luật chung TA.vocab.sameWord (U.fold giống hệt, hoặc cùng wordKey và loại từ tương thích);
+    // khoá nhận diện thẻ lớp vẫn là contentKey (byKey), không đổi
+    const idx = { byKey: new Map(), byWord: TA.vocab.wordIndex([]) };
     for (const c of state.vocab) idxAdd(idx, c);
     return idx;
   }
 
   function idxAdd(idx, c) {
     if (c.contentKey && !idx.byKey.has(c.contentKey)) idx.byKey.set(c.contentKey, c);
-    const k = U.fold(c.word);
-    const cur = k && idx.byWord.get(k);
-    if (k && (!cur || (cur.sample && !c.sample))) idx.byWord.set(k, c);
+    idx.byWord.add(c);
   }
 
   function syncVocab(state, cs, s, report, idx) {
@@ -199,8 +199,7 @@
       if (!s) continue; // buổi đã bị xoá trong ứng dụng: chỉ cập nhật thẻ còn giữ, không thêm thẻ mới
       // Từ đã có trong sổ (người học tự thêm, hoặc từ buổi khác): bỏ qua, không chiếm thẻ.
       // Thẻ mẫu không chặn thẻ thật: thẻ lớp được thêm riêng và còn lại sau khi xoá mẫu.
-      const fk = U.fold(v.word);
-      const dup = fk ? idx.byWord.get(fk) : null;
+      const dup = U.fold(v.word) ? idx.byWord.find(v.word, v.pos) : null;
       if (dup && !dup.sample) {
         report.vocabSkipped += 1;
         continue;
