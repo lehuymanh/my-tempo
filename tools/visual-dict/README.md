@@ -41,3 +41,12 @@ Trên Windows dùng `-I`; script đã tự đặt stdout UTF-8.
 - `aliases` là khoá tìm kiếm (biến thể, chữ in sai của sách như "amubulance"), không dùng để đếm.
 - **meaningBbox:** app vẽ ô nghĩa nền đặc đúng vùng này. Phải phủ trọn nghĩa Hàn in trong ô và **không che từ/IPA** (phiên âm để nguyên).
 - **Crop** cắt từ ảnh gốc: không chứa chữ Hàn; ô từ nằm giữa cảnh thì che bằng `crop-masks.json` + `maskcrops.py`.
+## Stage chỉ có danh sách từ (Stage 04–10, không bbox, không Việt hoá trên tranh)
+
+Không cần Python, không dựng ảnh: phiên âm từng trang thành tệp lô `pAAA-BBB.json` (khuôn trong `.tmp/sach-words/HUONG-DAN-CHEP.md`), rồi:
+
+1. `node tools/visual-dict.mjs words-merge --in <thư-mục-lô> --dry-run`: kiểm (từ bắt buộc, pos, nghĩa, ví dụ, IPA trong dấu /…/, chữ Hàn, NFC, trang trùng/thiếu, mục `uncertain`). Lỗi thì thoát mã 2.
+2. Bỏ `--dry-run` để ghi `data/stage-NN.json` (stage điền từ trang bìa đứng trước). Stage đã có thì từ chối, `--force` mới thay; stage dựng tay có bbox (01–03) không bao giờ bị ghi đè.
+3. `node tools/visual-dict.mjs catalog`: dựng lại `catalog.js` từ mọi `data/stage-*.json` bằng Node (`--root`, `--out` tuỳ chọn; kết quả giống bước cuối của `render`, trừ `generatedAt`). Đối chiếu với bản Python: đặt `VD_PARITY_ROOT=<thư-mục-visual-toeic>` rồi chạy `node --test tools/tests/visual-dict-words.test.mjs`.
+
+Trang chỉ có từ hiện ảnh gốc (`pages/`), không lớp bấm; danh sách từ nằm ở cột bên cạnh.

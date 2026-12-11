@@ -39,6 +39,10 @@
  *   DELETE /api/upload/:id huỷ. Tối đa 2 phiên cùng nhận khúc (503); phiên dở quá 24 giờ bị dọn.
  * Nói & Viết (tools/lib/engine.mjs, docs/ADR-006-gop-noi-viet.md): GET /api/sw-status → { state, message, version };
  *   /api/sw/<x> (mọi phương thức) chuyển tiếp tới /api/<x> của bộ máy Python sau các kiểm tra ở trên (503 khi chưa sẵn sàng).
+ * POST /api/visual-dict/import (thân thô = tệp .zip do `node tools/visual-dict.mjs pack` xuất, ghi luồng vào tệp tạm, trần 1 GB; cần X-Nhip như mọi
+ *   yêu cầu ghi) → { ok, stages, words, files, backup, missing }: kiểm chặt gói (tools/lib/visual-dict-pack.mjs), dựng lại catalog.js từ JSON, giải vào
+ *   tai-lieu/.vd-nhap-*, rồi đổi tên: tai-lieu/visual-toeic cũ → tai-lieu/visual-toeic.cu-<YYYYMMDD-HHMMSS> (giữ, không xoá), mới → visual-toeic.
+ *   Lỗi: 400 (gói sai), 409 (đang nhập), 413, 507; không đổi gì.
  * Thiết kế và số đo: docs/ADR-003-nhip-v2.md (quyết định 3).
  */
 import http from 'node:http';
@@ -61,6 +65,7 @@ import { createEngine, defaultCommand } from './lib/engine.mjs';
 import { createYoutubeSetup } from './lib/youtube-setup.mjs';
 import { LIMITS, HttpError, limitFor, sizeText, declaredLength, freeSpace, sendFile, receive, moveInto, writeJsonAtomic, cleanTemp, createUploads, tempName, DAY_MS } from './lib/stream.mjs';
 import { TYPES, isPublicPath, SECURITY_HEADERS, APP_CSP, allowedHosts } from './lib/public.mjs';
+import { installPackage, sweepStale } from './lib/visual-dict-pack.mjs';
 import { readSyncConfig, writeSyncConfig, validateSyncDir, detectCloudDirs, runCloudBackup, backupErrorReason } from './lib/cloud-backup.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -82,6 +87,8 @@ const MAX_RESET_JSON = 1024 * 1024;
 const MAX_MOCK_JSON = 1024 * 1024;
 // Lỗi trả trước khi đọc hết thân yêu cầu: thân còn lại lớn hơn mức này (hoặc không rõ cỡ) thì đóng kết nối thay vì đọc bỏ
 const DRAIN_MAX = 64 * 1024 * 1024;
+// Gói sách Từ điển Hình ảnh (.zip, vài chục MB; ảnh webp đã nén nên zip ≈ dữ liệu): ghi luồng vào tệp tạm, trần 1 GB
+const VD_ZIP_MAX = 1024 * 1024 * 1024;
 const FILE_ID_RE = /^[\w.-]{1,80}$/;
 
 function args(argv) {
@@ -564,6 +571,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (p === '/api/word-image' && m === 'GET') return apiWordImage(res, url);
     if (p === '/api/word-image/pick' && m === 'POST') return apiWordImagePick(req, res);
     if (p === '/api/mock' && m === 'POST') return apiMock(req, res);
+    if (p === '/api/visual-dict/import' && m === 'POST') return apiVisualDictImport(req, res);
     if (p === '/api/setup-ai' && m === 'GET') return send(res, 200, { rows: setupAi.plan({ root, ...setupEnv }) });
     if (p === '/api/setup-ai' && m === 'POST') {
       await readJson(req);
@@ -638,6 +646,40 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       }
     }
     return fail(res, 404, 'không có đường dẫn này');
+  }
+
+  // ---------- Nhập gói sách Từ điển Hình ảnh (tools/lib/visual-dict-pack.mjs) ----------
+  const vdMax = upload.visualDictMax || VD_ZIP_MAX;
+  let vdBusy = false;
+  try { sweepStale(root, { maxAgeMs: 0 }); } catch { /* không dọn được thì để lần nhập sau */ } // khởi động: chưa có lần nhập nào chạy
+  async function apiVisualDictImport(req, res) {
+    if (vdBusy) throw new HttpError(409, 'đang nhập một gói sách khác, chờ xong rồi thử lại', { close: true });
+    vdBusy = true;
+    let got = null;
+    try {
+      const len = declaredLength(req);
+      if (len != null && len > vdMax) throw new HttpError(413, `gói sách lớn hơn ${sizeText(vdMax)}`, { close: true });
+      if (len != null && free(tepDir) < 2 * len) throw new HttpError(507, 'ổ đĩa không đủ chỗ trống (cần ít nhất gấp đôi cỡ gói)', { close: true });
+      got = await receive(req, tepDir, vdMax, 'sach');
+      let out;
+      // Một lần nhập một lúc (vdBusy): thư mục .vd-nhap-* còn lại là của lần chạy dở trước, dọn hết. Chỗ trống kiểm theo cỡ GIẢI NÉN
+      // sau khi nhận (kể cả khi không có Content-Length), vì tệp tạm đã nằm trên ổ.
+      try { out = await installPackage(fs.readFileSync(got.tmp), { root, free, sweepAgeMs: 0 }); } catch (e) {
+        if (e.status === 400) throw new HttpError(400, `gói sách không dùng được: ${e.message}`);
+        if (e.status === 507) throw new HttpError(507, e.message);
+        if (e.code === 'VD_RESTORE_FAILED') {
+          log(`[nhip] nhập gói sách: ${e.message}`);
+          throw new HttpError(500, e.message, { body: { backup: `tai-lieu/${e.backup}` } });
+        }
+        log(`[nhip] nhập gói sách lỗi: ${e.message}`);
+        throw new HttpError(500, 'không ghi được dữ liệu sách vào thư mục tai-lieu/ (đóng chương trình đang mở thư mục đó rồi thử lại); dữ liệu cũ vẫn nguyên');
+      }
+      log(`Nhập gói sách: ${out.words} từ, ${out.files} ảnh${out.backup ? `; bản cũ giữ ở ${out.backup}` : ''}`);
+      return send(res, 200, { ok: true, ...out });
+    } finally {
+      if (got) fs.rmSync(got.tmp, { force: true });
+      vdBusy = false;
+    }
   }
 
   // ---------- Từ điển: lõi offline, tra trực tuyến khi được phép (docs/ke-hoach-v3.md §A1) ----------
