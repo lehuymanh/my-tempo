@@ -149,11 +149,16 @@ test('nhip-setup.ps1: chỉ ASCII, cùng danh sách dữ liệu học với inst
   assert.ok(!/[^\x09\x0a\x0d\x20-\x7e]/.test(PS1), 'chỉ ASCII (Windows PowerShell 5.1 đọc tệp không BOM theo ANSI)');
   const list = PS1.match(/\$UserData = @\(([^)]*)\)/)[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1));
   assert.deepEqual(list, winData);
-  assert.match(PS1, /\/api\/shutdown" -Method Post -Headers \(\$headers \+ @\{ 'X-Nhip' = '1' \}\)/);
-  assert.match(PS1, /Cookie = "nhip_token=\$token"/);
+  // Mã thông báo đi bằng cookie của WebSession: Invoke-WebRequest (PowerShell 5.1) bỏ header Cookie đặt qua -Headers (401)
+  assert.match(PS1, /\/api\/shutdown" -Method Post -WebSession \$session -Headers @\{ 'X-Nhip' = '1' \}/);
+  assert.match(PS1, /New-Object System\.Net\.Cookie\('nhip_token', \$Token, '\/', '127\.0\.0\.1'\)/);
+  assert.ok(!/Cookie\s*=\s*"nhip_token/.test(PS1), 'không đặt cookie qua -Headers');
   assert.match(PS1, /\(5180\.\.5189\)/);
   assert.match(PS1, /\$ours = \$name -match '\^\(node\|python\|pythonw\)\(\\\.exe\)\?\$'/, 'dòng lệnh chỉ tính cho Node, Python: không tắt trình soạn thảo');
-  assert.match(PS1, /\$inside -or \(\$ours -and \$cmd\.Contains\("\$root\\tools\\"\)\)/);
+  // Tiến trình sót: so với mọi dạng đường dẫn của thư mục cài (tên đầy đủ, tên ngắn 8.3, dạng truyền vào)
+  assert.match(PS1, /\$roots = Get-TargetRoots/);
+  assert.match(PS1, /GetFolder\(\$Target\)\.ShortPath/);
+  assert.match(PS1, /\$inside -or \(\$ours -and \$refs\)/);
   assert.match(PS1, /\$safe\.Add\(\$cur\)[\s\S]*ParentProcessId/, 'không bao giờ tắt chính mình và tiến trình cha (trình gỡ)');
   // Thùng rác: kiểm trước, rồi mới chuyển, rồi kiểm lại có thật trong Thùng rác
   const mv = PS1.match(/function Move-ToTrash[\s\S]*?\n}\r?\n/)[0];

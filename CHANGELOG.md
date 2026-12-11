@@ -2,6 +2,12 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [Chưa phát hành]
+
+### Sửa lỗi
+- **Trình cài một tệp tắt Nhịp đàng hoàng trước khi cài đè, trước khi gỡ:** lệnh tắt gửi mã thông báo bằng cookie của phiên HTTP; trước đây Windows PowerShell 5.1 bỏ header Cookie nên máy chủ trả 401, Nhịp không được lưu và đóng CSDL mà bị tắt cưỡng bức.
+- **Thư mục cài có đường dẫn tên ngắn 8.3** (như `C:\Users\ABC~1\…`): Nhịp chạy từ dạng đường dẫn nào cũng được nhận là của bản cài, nên cài đè khi đang chạy không còn bị Restart Manager chặn.
+
 ## [2.3.2] — 2026-12-11
 
 ### Thay đổi
