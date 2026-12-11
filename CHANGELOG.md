@@ -2,7 +2,18 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
-## [Chưa phát hành]
+## [2.3.1] — 2026-12-11
+
+Bản sửa lỗi cho 2.3.0: cài đè lên thư mục có CSDL của bản cũ khác (lỗi `no such column: date`) nay mở được; gỡ cài đặt trung thực và gỡ lại được trên cả Windows lẫn macOS; dữ liệu học không còn có thể bị xoá vĩnh viễn khi "gỡ sạch".
+
+### An toàn dữ liệu khi gỡ, khi cài
+- **"Gỡ sạch" không còn có thể xoá vĩnh viễn mà báo khôi phục được:** Windows xoá thẳng (không vào Thùng rác) khi dữ liệu lớn hơn sức chứa Thùng rác, ổ đặt "xoá thẳng" hay đường dẫn quá dài, mà vẫn báo xong. Trình gỡ của gói zip nay kiểm trước như trình cài một tệp: không an toàn thì giữ nguyên dữ liệu học, nói lý do, không xoá gì; chuyển xong thì kiểm lại mục có thật trong Thùng rác, không thấy thì nói thẳng là có thể đã mất, không nói "khôi phục được".
+- **Chuyển dữ liệu TOEIC Grader cũ:** không còn chép bộ nhớ đệm của nhà phát triển (`dev-cache`, có máy tới 7 GB) và `mcp_last_call.json`; vẫn chép bài làm, đề, mô hình (khỏi tải lại). Bản gốc giữ nguyên.
+
+### Bộ cài macOS
+- Hộp thoại lỗi của trình mở tự đóng sau 10 phút (trước chờ tới 24 giờ); `runtime/node` tải về mà không chạy được thì bị xoá và dùng Node.js trên máy, không gắn tệp hỏng vào ứng dụng và trình gỡ; mọi bước tải, giải nén báo lỗi thật; tải có giới hạn thời gian và thử lại.
+- Gỡ: tắt tiến trình còn sót của đúng bản cài; thư mục cài đã mất thì vẫn dọn ứng dụng trong ~/Applications trỏ vào nó.
+- Máy chip Apple chạy Terminal qua Rosetta vẫn tải bản arm64; cần macOS 13.5 trở lên (Node.js 24), máy cũ hơn được báo rõ thay vì "kiểm tra kết nối mạng"; hướng dẫn mở khi macOS chặn tệp tải về (Gatekeeper) và khi Terminal hỏi quyền thư mục Downloads.
 
 ### Gỡ cài đặt & khởi động trên Windows
 - **Nhịp không mở được sau khi cài đè lên bản cũ khác (lỗi `no such column: date`):** `du-lieu/nhip.db` do một bản cũ cùng thư mục tạo có bảng `notes` khác cấu trúc, máy chủ dừng ngay khi mở CSDL. Nay máy chủ tự nâng cấp mọi bảng lệch cấu trúc: giữ nguyên bản gốc thành `<bảng>_cu_<ngày giờ>`, chép lại các dòng đọc được, ghi một dòng vào nhật ký; mở chỉ đọc (MCP) không bao giờ sửa CSDL.
