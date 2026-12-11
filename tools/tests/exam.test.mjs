@@ -167,6 +167,37 @@ test('Số phút Reading: exam.timing.reading; có khối exam mà không ghi �
   assert.equal(X.readingMinutes({ scope: 'R', exam: { timing: { reading: 900 } }, questions: qs(2) }), 75, 'giá trị sai về mặc định');
 });
 
+test('Luyện theo Part: giờ chuẩn cộng từng 5 phút; Thi thật bỏ qua phạm vi', () => {
+  const s = app();
+  const ex = mockOf(s);
+  assert.equal(X.practiceTime(null, 0, ex).minutes, 75);
+  assert.equal(X.practiceTime(null, 2, ex).minutes, 85);
+  assert.deepEqual([X.practiceTime(['5'], 0).standard, X.practiceTime(['1', '2'], 0).standard, X.practiceTime(['1', '2', '3', '4'], 0).standard], [23, 15, 45]);
+  assert.equal(X.practiceTime(['5'], 99).extra, 12, 'thêm tối đa 60 phút');
+  const opt = (n) => ({ id: `q${n}`, no: n, choices: 4 });
+  const read = { kind: 'mock', exam: {}, questions: Array.from({ length: 30 }, (_, i) => opt(101 + i)) };
+  const part = X.begin(read, { mode: 'luyen', now: T0, parts: ['5'], extra: 1 });
+  assert.equal(X.items(read, part.parts).length, 30);
+  assert.ok(X.items(read, part.parts).every((x) => x.part === '5'));
+  assert.equal(part.minutes, 28, '23 phút chuẩn + 5');
+  assert.equal(part.deadlines.reading, new Date(min(28)).toISOString());
+  read.examRun = part;
+  assert.equal(X.items(read).length, 30);
+  const listenEx = {
+    kind: 'mock', exam: {},
+    questions: [...Array.from({ length: 6 }, (_, i) => opt(1 + i)), ...Array.from({ length: 25 }, (_, i) => ({ id: `b${i}`, no: 7 + i, choices: 3 }))],
+  };
+  const listen = X.begin(listenEx, { mode: 'luyen', now: T0, parts: ['1', '2'] });
+  assert.equal(listen.section, 'listening');
+  assert.equal(listen.deadlines.listening, new Date(min(15)).toISOString());
+  assert.equal(X.tick(listen, min(14)).warn, '1');
+  assert.equal(X.tick(listen, min(16)).expired, true);
+  assert.equal(X.tick(listen, min(16)).autoSubmit, false, 'Luyện hết giờ không tự nộp phần nghe');
+  const real = X.begin(ex, { mode: 'that', now: T0, parts: ['5'], extra: 3 });
+  assert.equal(real.parts, null);
+  assert.equal(real.part, '1', 'Thi thật vẫn vào Part 1');
+});
+
 // ---------- Listening ----------
 test('Thi thật, băng một tệp có mốc: màn đi theo băng, không lùi, không Next, không nộp giữa phần nghe; hết băng → Reading', () => {
   const s = app();

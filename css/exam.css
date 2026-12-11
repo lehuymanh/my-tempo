@@ -59,7 +59,9 @@ body:has(.exam.is-running) .app-header { display: none; }
   background: var(--exam-bar-btn);
   color: var(--exam-bar-ink);
   font-weight: 600;
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
 }
+.exam-btn:active { transform: scale(0.97); }
 .exam-btn--finish { background: var(--exam-bar-ink); color: var(--exam-bar); }
 /* Hover: nền vẫn sáng (pha --exam-select vào --exam-bar-ink). --exam-select-soft ở chế độ tối là nền gần như trong suốt, chữ
    --exam-bar (xanh đậm) chìm vào thanh xanh đậm: 1,3:1 */
@@ -294,6 +296,45 @@ body:has(.exam.is-running) .app-header { display: none; }
 .exam-mode:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .exam-mode input { margin-top: 5px; accent-color: var(--accent); }
 .exam-mode__hint { display: block; color: var(--ink-2); font-size: var(--fs-sm); }
+.exam-scopes { display: grid; gap: var(--sp-3); margin: 0; padding: 0; border: 0; }
+.exam-scopes__group { display: grid; gap: var(--sp-2); }
+.exam-scopes__name { color: var(--ink-3); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.exam-scopes__row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.exam-scope {
+  display: flex; align-items: flex-start; gap: var(--sp-2);
+  min-height: 44px; padding: 8px 12px;
+  border: 1px solid var(--line-strong); border-radius: var(--r-md);
+  background: var(--surface); cursor: pointer;
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+}
+.exam-scope:active { transform: scale(0.97); }
+.exam-scope:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.exam-scope:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.exam-scope input { margin-top: 3px; accent-color: var(--accent); }
+.exam-scope__meta { display: block; color: var(--ink-2); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.exam-timepick {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-md);
+}
+.exam-timepick__label { margin: 0; font-weight: 600; }
+.exam-timepick__now { margin: 2px 0 0; font-size: var(--fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
+.exam-timepick__hint { margin: 2px 0 0; color: var(--ink-2); font-size: var(--fs-sm); }
+.exam-stepper { display: flex; align-items: center; gap: var(--sp-2); }
+.exam-stepper__count { min-width: 7ch; color: var(--ink-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-align: center; }
+.exam-step {
+  min-height: 36px; padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer;
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+.exam-step:active:not(:disabled) { transform: scale(0.97); }
+.exam-step:disabled { opacity: 0.45; cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .exam-step:hover:not(:disabled) { background: var(--surface-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exam-btn, .exam-scope, .exam-step { transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out); }
+}
 .exam-est { color: var(--ink-3); font-size: 0.4em; font-weight: 500; }
 .exam-mistakes { margin: 0; padding-left: 1.2em; }
 /* Thời gian, so với các lần trước (C3): chữ nhỏ, bảng gọn; dòng của lần đang xem đậm */

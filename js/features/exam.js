@@ -4,6 +4,7 @@
  * Back/Next, "Mark item for review" góc dưới trái, màn Review, Finish test, tự nộp khi hết giờ.
  *
  *  - Giới thiệu: số câu, thời gian, chọn Thi thật / Luyện, dự đoán điểm; thi dở thì Tiếp tục, Nộp ngay hoặc Huỷ.
+ *    Luyện thêm phạm vi (cả đề, cụm Part, từng Part) và giờ: chuẩn thi thật, cộng thêm từng 5 phút, hoặc không giới hạn.
  *  - Directions từng Part → Listening (Part 1 ảnh + A–D, Part 2 A–C, Part 3–4 ba câu một màn) → Reading (Part 6–7
  *    chia đôi màn: đoạn văn trái cuộn riêng) → Review → hộp xác nhận "N câu chưa trả lời · còn mm:ss" → kết quả.
  *  - Phiếu trả lời (đề có exam.paper): trái là đề PDF/ảnh, phải là lưới tô đáp án (375 px: ngăn kéo).
@@ -266,11 +267,12 @@
   }
 
   function clockView(run, t) {
+    const what = run.section === 'listening' ? 'phần nghe' : 'phần Reading';
     if (t.remaining == null) {
-      return html`<span class="exam-clock" role="timer" aria-label="Thời gian đã làm phần Reading"><span class="exam-clock__label">Đã làm</span> <b data-exam-clock data-mode="up">${X.clock(t.elapsed || 0)}</b></span>`;
+      return html`<span class="exam-clock" role="timer" aria-label="Thời gian đã làm ${what}"><span class="exam-clock__label">Đã làm</span> <b data-exam-clock data-mode="up">${X.clock(t.elapsed || 0)}</b></span>`;
     }
     return html`<span class="exam-clock${t.warn && !ui.hideTime ? ' is-warn' : ''}" data-exam-clockbox>
-      <span role="timer" aria-label="Thời gian còn lại"${ui.hideTime ? TA.h.raw(' style="visibility:hidden" aria-hidden="true"') : ''}><b data-exam-clock data-mode="down">${X.clock(t.remaining)}</b></span>
+      <span role="timer" aria-label="Thời gian còn lại ${what}"${ui.hideTime ? TA.h.raw(' style="visibility:hidden" aria-hidden="true"') : ''}><b data-exam-clock data-mode="down">${X.clock(t.remaining)}</b></span>
       <button type="button" class="exam-clock__toggle" data-action="toggle-time" aria-pressed="${ui.hideTime}">${ui.hideTime ? 'Hiện giờ' : 'Ẩn giờ'}</button>
     </span>`;
   }
@@ -278,6 +280,7 @@
   function barView(ex, run, its, plan, sheet, now) {
     const it = its[run.idx];
     const reading = run.section === 'reading';
+    const tickNow = X.tick(run, now);
     const pos = X.position(run, ex);
     const R = X.rules(ex, run.mode);
     const showPos = ['listening', 'reading'].includes(run.phase) || (sheet && run.phase === 'directions');
@@ -292,9 +295,11 @@
         <span class="exam-bar__part">${where}</span>
         ${showPos ? html`<span class="exam-bar__count" data-exam-position>Question ${pos.k} of ${pos.n}</span>` : ''}
         ${run.mode === 'luyen' ? html`<span class="exam-bar__mode">Luyện</span>` : ''}
+        ${run.mode === 'luyen' && run.parts ? html`<span class="exam-bar__mode">${X.scopeLabel(run.parts)}</span>` : ''}
       </div>
       <div class="exam-bar__tools">
-        ${reading ? clockView(run, X.tick(run, now)) : html`<span class="exam-bar__audio">
+        ${reading || tickNow.remaining != null ? clockView(run, tickNow) : ''}
+        ${reading ? '' : html`<span class="exam-bar__audio">
           <label class="exam-volume"><span class="exam-volume__label">Volume</span><input type="range" min="0" max="1" step="0.1" value="${volume()}" data-exam-volume aria-label="Âm lượng"></label>
           ${transportView(ex, run, plan)}
         </span>`}
@@ -312,7 +317,7 @@
     const listening = run.section === 'listening';
     const first = its.find((x) => x.section === run.section);
     const firstPart = !!first && first.part === p;
-    const minutes = X.readingMinutes(ex);
+    const minutes = run.mode === 'luyen' && run.minutes != null && !(run.deadlines && run.deadlines.listening) ? run.minutes : X.readingMinutes(ex);
     const audio = listening && plan && plan.kind !== 'none' && !ui.audioError;
     // Hướng dẫn có trong băng: tệp liền mạch (băng ETS có sẵn), hoặc đoạn directions-N của lịch phát theo câu
     const dirAudio = audio && (plan.kind === 'track' || plan.entries.some((e) => (e.kind === 'directions' || e.kind === 'tape') && e.part === p));
@@ -324,6 +329,7 @@
       <p class="exam-directions__text" lang="en">${DIRECTIONS[p] || ''}</p>
       <p class="exam-directions__vi">${DIRECTIONS_VI[p] || ''}</p>
       ${!listening && firstPart && run.deadlines && run.deadlines.reading ? html`<p class="exam-note">Đồng hồ ${minutes} phút đã bắt đầu chạy (góc trên bên phải).</p>` : ''}
+      ${listening && run.deadlines && run.deadlines.listening ? html`<p class="exam-note">Đồng hồ ${run.minutes} phút đã bắt đầu chạy. Hết giờ đồng hồ về 0, bạn vẫn nộp khi xong.</p>` : ''}
       ${listening ? listenControls(ex, run, plan) : ''}
       ${listening && audio && !nextOk && run.phase === 'directions' ? html`<p class="exam-note">${dirAudio ? 'Hướng dẫn đang phát trong băng; câu hỏi tự hiện khi băng tới.' : 'Câu hỏi tự hiện khi băng tới câu đầu của Part này.'}</p>` : ''}
       ${nextOk ? html`<div class="exam-actions"><button type="button" class="btn btn--primary btn--lg" data-cmd="next">${dirAudio ? 'Bỏ qua hướng dẫn' : 'Next'} <kbd>Enter</kbd></button></div>` : ''}
@@ -428,7 +434,7 @@
       ${run.phase === 'directions' ? html`<div class="exam-banner">
         <p><b>Part ${run.part}${PART_EN[run.part] ? `: ${PART_EN[run.part]}` : ''}</b> · <span lang="en">${DIRECTIONS[run.part] || ''}</span></p>
         ${DIRECTIONS_VI[run.part] ? html`<p class="exam-banner__vi">${DIRECTIONS_VI[run.part]}</p>` : ''}
-        ${!listening && run.deadlines && run.deadlines.reading ? html`<p class="exam-banner__vi">Đồng hồ ${X.readingMinutes(ex)} phút đã chạy.</p>` : ''}
+        ${!listening && run.deadlines && run.deadlines.reading ? html`<p class="exam-banner__vi">Đồng hồ ${run.mode === 'luyen' && run.minutes != null ? run.minutes : X.readingMinutes(ex)} phút đã chạy.</p>` : ''}
       </div>` : ''}
       <div class="exam-sheet${paper ? '' : ' exam-sheet--nopaper'}">
         ${paper ? paperView(paper) : html`<section class="exam-sheet__paper exam-sheet__paper--none"><p>Đề nằm trong sách hoặc tệp của bạn. Tô đáp án ở phiếu bên cạnh.</p></section>`}
@@ -586,8 +592,8 @@
     const it = its[run.idx];
     const t = X.tick(run, now);
     const done = Object.keys(run.answers || {}).length;
-    const time = run.section !== 'reading' ? 'băng nghe phát tiếp từ chỗ đã dừng'
-      : t.remaining == null ? 'không giới hạn thời gian'
+    const time = t.remaining == null
+      ? (run.section !== 'reading' ? 'băng nghe phát tiếp từ chỗ đã dừng' : 'không giới hạn thời gian')
       : t.expired ? 'đã hết giờ' : `còn ${X.clock(t.remaining)}, đồng hồ vẫn chạy khi bạn rời trang`;
     return V.callout(html`<strong>Bạn đang thi dở</strong> (${run.mode === 'luyen' ? 'Luyện' : 'Thi thật'}): ${run.section === 'reading' ? 'Reading' : 'Listening'}${it ? `, câu ${it.no}` : ''} · ${done}/${its.length} câu đã trả lời · ${time}.
       <div class="row-wrap" style="margin-top:12px">
@@ -595,6 +601,84 @@
         <button type="button" class="btn" data-action="submit-now">Nộp bài với các câu đã làm</button>
         <button type="button" class="btn btn--ghost" data-action="abandon">Huỷ lần thi này</button>
       </div>`, { icon: 'clock' });
+  }
+
+  function openScopes(counts) {
+    return X.PRACTICE_SCOPES.filter((s) => !s.parts || s.parts.every((p) => counts.parts[p]));
+  }
+
+  function scopeMeta(scope, ex) {
+    const n = X.items(ex, scope.parts || null).length;
+    const t = X.practiceTime(scope.parts, 0, ex);
+    return `${n} câu · ${t.standard} phút`;
+  }
+
+  function practiceScope(ex, counts) {
+    const groups = [['de', 'Đề'], ['cum', 'Cụm'], ['part', 'Từng Part']];
+    return html`<fieldset class="exam-scopes">
+      <legend class="field__label">Phạm vi luyện</legend>
+      ${groups.map(([id, label]) => {
+        const list = openScopes(counts).filter((s) => s.group === id);
+        if (!list.length) return '';
+        return html`<div class="exam-scopes__group">
+          <span class="exam-scopes__name">${label}</span>
+          <div class="exam-scopes__row" role="radiogroup" aria-label="${label}">
+            ${list.map((s) => html`<label class="exam-scope">
+              <input type="radio" name="scope" value="${s.id}" ${s.id === 'all' ? 'checked' : ''}>
+              <span><b>${s.label}</b><span class="exam-scope__meta">${scopeMeta(s, ex)}</span></span>
+            </label>`)}
+          </div>
+        </div>`;
+      })}
+    </fieldset>`;
+  }
+
+  function timeHint(t, extra) {
+    const more = extra ? `, thêm ${extra * X.EXTRA_STEP} phút` : '';
+    if (t.tape) return `Chuẩn thi thật: phần đọc ${t.standard} phút${more}. Phần nghe theo băng.`;
+    if (t.clock === 'listening') return `Chuẩn thi thật: ${t.standard} phút${more}. Băng vẫn phát; hết giờ đồng hồ về 0.`;
+    return `Chuẩn thi thật: ${t.standard} phút${more}.`;
+  }
+
+  function practiceTime(ex) {
+    const t = X.practiceTime(null, 0, ex);
+    return html`<div class="exam-timepick">
+      <div>
+        <p class="exam-timepick__label" id="exam-time-label">Thời gian</p>
+        <p class="exam-timepick__now" data-time-now aria-live="polite">${t.minutes} phút</p>
+        <p class="exam-timepick__hint" data-time-hint>${timeHint(t, 0)}</p>
+      </div>
+      <div class="exam-stepper" role="group" aria-labelledby="exam-time-label">
+        <button type="button" class="exam-step" data-extra="-1" disabled>−5 phút</button>
+        <span class="exam-stepper__count" data-extra-count>Chuẩn</span>
+        <button type="button" class="exam-step" data-extra="1">+5 phút</button>
+      </div>
+      <input type="hidden" name="extra" value="0">
+    </div>`;
+  }
+
+  function paintPractice(form) {
+    const box = form.querySelector('[data-practice]');
+    if (!box) return;
+    const luyen = form.querySelector('[name="mode"]:checked').value === 'luyen';
+    box.hidden = !luyen;
+    form.untimed.disabled = !luyen;
+    if (!luyen) return;
+    const spec = X.scopeById(form.scope && form.scope.value);
+    const extra = Math.max(0, Math.min(X.EXTRA_MAX, Number(form.extra.value) || 0));
+    form.extra.value = String(extra);
+    const time = X.practiceTime(spec.parts, extra, get());
+    const untimed = form.untimed.checked;
+    const now = form.querySelector('[data-time-now]');
+    const hint = form.querySelector('[data-time-hint]');
+    const count = form.querySelector('[data-extra-count]');
+    if (now) now.textContent = untimed ? 'Không giới hạn' : `${time.minutes} phút`;
+    if (count) count.textContent = untimed || !extra ? 'Chuẩn' : `+${extra * X.EXTRA_STEP} phút`;
+    if (hint) hint.textContent = untimed ? 'Đồng hồ không đếm. Bạn nộp khi làm xong.' : timeHint(time, extra);
+    const minus = form.querySelector('[data-extra="-1"]');
+    const plus = form.querySelector('[data-extra="1"]');
+    if (minus) minus.disabled = untimed || extra <= 0;
+    if (plus) plus.disabled = untimed || extra >= X.EXTRA_MAX;
   }
 
   function intro(ex, state, now) {
@@ -635,8 +719,12 @@
               <label class="exam-mode"><input type="radio" name="mode" value="that" ${mode === 'that' ? 'checked' : ''}>
                 <span><b>Thi thật</b><span class="exam-mode__hint">Theo luật phòng thi: băng nghe phát một lần, không dừng, không tua, không quay lại câu nghe; không xem đáp án giữa chừng; Reading đếm ngược, hết giờ tự nộp.</span></span></label>
               <label class="exam-mode"><input type="radio" name="mode" value="luyen" ${mode === 'luyen' ? 'checked' : ''}>
-                <span><b>Luyện</b><span class="exam-mode__hint">Được dừng băng, nghe lại, quay lại câu trước; xem đáp án sau mỗi Part; đánh dấu "chắc chắn"; có thể không giới hạn thời gian.</span></span></label>
+                <span><b>Luyện</b><span class="exam-mode__hint">Chọn cả đề, một cụm Part hoặc một Part. Được dừng băng, nghe lại, quay lại câu trước; xem đáp án sau mỗi Part.</span></span></label>
             </fieldset>
+            <div data-practice ${mode === 'luyen' ? '' : 'hidden'}>
+              ${practiceScope(ex, c)}
+              ${practiceTime(ex)}
+            </div>
             <label class="check"><input type="checkbox" name="untimed" ${mode === 'luyen' ? '' : 'disabled'}> Luyện không giới hạn thời gian</label>
             <label class="field" style="max-width:340px">
               <span class="field__label">${scoreMode ? 'Trước khi thi: bạn dự đoán được bao nhiêu điểm (10–990)?' : 'Trước khi thi: bạn dự đoán đúng bao nhiêu %?'}</span>
@@ -785,7 +873,7 @@
     });
     const used = TA.toeic.PARTS.filter((p) => b.parts[String(p.id)]);
     const wrongParts = used.filter((p) => b.parts[String(p.id)].total > b.parts[String(p.id)].correct);
-    const its = X.items(ex);
+    const its = X.items(ex, (attempt.exam && attempt.exam.parts) || null);
     const ses = ex.sessionId ? TA.sessions.get(state, ex.sessionId) : null;
     const diff = (a, b2) => `${a - b2 >= 0 ? '+' : ''}${a - b2}`;
     const predicted = attempt.predictedScore != null && est ? `Dự đoán ${attempt.predictedScore} → ước tính ${est.total} (${diff(est.total, attempt.predictedScore)})`
@@ -796,7 +884,7 @@
       ${crumbs(ex, state, html`<a href="#/exam/${ex.id}">Phòng thi</a>${TA.icon('chevron-right')}<span>Kết quả</span>`)}
       <section class="hero exam-result__hero" style="grid-template-columns:1fr;margin-top:14px">
         <div style="position:relative;z-index:1">
-          <div class="hero__date">Kết quả thi thử · ${ex.title}${attempt.exam.mode === 'luyen' ? ' · Luyện' : ''}${attempt.exam.auto ? ' · tự nộp khi hết giờ' : ''}</div>
+          <div class="hero__date">Kết quả thi thử · ${ex.title}${attempt.exam.mode === 'luyen' ? ' · Luyện' : ''}${attempt.exam.parts ? ` · ${X.scopeLabel(attempt.exam.parts)}` : ''}${attempt.exam.minutes != null ? ` · ${attempt.exam.minutes} phút` : ''}${attempt.exam.auto ? ' · tự nộp khi hết giờ' : ''}</div>
           <h1 class="hero__title">${est ? html`${est.total} <span class="exam-est">điểm ước tính</span>` : attempt.total ? html`${attempt.correct}/${attempt.total} câu đúng` : 'Đã lưu bài thi'}</h1>
           <div class="hero__meta">
             ${est ? html`<span>${TA.icon('headphones')}Listening ${est.listening} · ${TA.icon('reading')}Reading ${est.reading} (ước tính)</span>` : ''}
@@ -841,7 +929,7 @@
   }
 
   function answersView(ex, state, attempt, filter) {
-    const its = X.items(ex);
+    const its = X.items(ex, (attempt.exam && attempt.exam.parts) || null);
     const ans = attempt.answers || {};
     const marked = new Set(attempt.exam.marked || []);
     const plan = X.listeningPlan(ex);
@@ -1015,13 +1103,27 @@
       // ----- Giới thiệu -----
       const form = root.querySelector('[data-exam-start]');
       if (form) {
-        form.addEventListener('change', (e) => { if (e.target.name === 'mode') form.untimed.disabled = form.querySelector('[name="mode"]:checked').value !== 'luyen'; });
+        const sync = () => paintPractice(form);
+        form.addEventListener('change', sync);
+        form.addEventListener('click', (e) => {
+          const step = e.target.closest('[data-extra]');
+          if (!step || step.disabled) return;
+          form.extra.value = String((Number(form.extra.value) || 0) + Number(step.dataset.extra));
+          sync();
+        });
+        sync();
         form.addEventListener('submit', (e) => {
           e.preventDefault();
           if (!TA.ui.validate(form)) return;
           const v = TA.ui.formValues(form);
           const score = form.predicted.dataset.score === '1';
-          const run = X.begin(get(), { mode: v.mode, now: Date.now(), untimed: !!v.untimed, ...(score ? { predictedScore: v.predicted } : { predicted: v.predicted }) });
+          const luyen = v.mode === 'luyen';
+          const spec = X.scopeById(v.scope);
+          const run = X.begin(get(), {
+            mode: v.mode, now: Date.now(), untimed: luyen && !!v.untimed,
+            parts: luyen ? spec.parts : null, extra: luyen ? v.extra : 0,
+            ...(score ? { predictedScore: v.predicted } : { predicted: v.predicted }),
+          });
           if (!run) return;
           save(run);
           Object.assign(ui, fresh(exId), { attached: true });
