@@ -5,7 +5,7 @@
  *   node tools/launch.mjs [--khong-mo] [--tu-tat <giây>] [--port <cổng>]
  *
  * 1. Nhịp của thư mục này đang chạy (cổng trong du-lieu/.cong, /api/health trả lời với mã thông báo du-lieu/.token): chỉ mở
- *    trình duyệt.
+ *    cửa sổ Nhịp (Edge/Chrome chế độ ứng dụng; không có thì trình duyệt mặc định; tệp du-lieu/.mo-bang-tab: luôn thẻ thường).
  * 2. Chưa chạy: chạy `tools/server.mjs --tu-tat` ẩn, tách khỏi trình mở (nhật ký du-lieu/nhat-ky/may-chu.log), chờ máy chủ
  *    trả lời, mở trình duyệt, thoát. Máy chủ tự tắt khi không còn trang Nhịp nào mở (tools/server.mjs AUTO_EXIT_S giây) và
  *    bộ máy Nói & Viết rảnh, nên không chạy mãi.
@@ -50,10 +50,51 @@ export async function probe(port, token) {
   } catch { return 'trong'; }
 }
 
-export function openBrowser(url) {
-  const cmd = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
-  try { spawn(cmd[0], cmd[1], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch { /* bỏ qua */ }
+const hasFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
+const hasDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+
+/**
+ * Lệnh mở Nhịp: cửa sổ ứng dụng riêng (Edge, hoặc Chrome, chế độ --app) khi có, không thì trình duyệt mặc định. Hàm thuần để kiểm
+ * thử không mở cửa sổ: { platform, env, exists } thay cho process.platform, process.env, kiểm tra tệp. Trả { cmd, args, fallback }:
+ * fallback là lệnh mở trình duyệt mặc định, dùng khi không thấy Edge/Chrome hoặc khi chạy lệnh chính báo lỗi. URL luôn là MỘT phần
+ * tử argv (không qua shell). Không truyền --window-size: Edge tự nhớ cỡ cửa sổ ứng dụng, truyền mỗi lần sẽ ghi đè cỡ đã nhớ.
+ * Muốn mở thẻ trình duyệt thường: biến NHIP_MO_TAB=1 hoặc tệp du-lieu/.mo-bang-tab.
+ */
+export function appCommand(url, { platform = process.platform, env = process.env, exists = (p) => hasFile(p) || hasDir(p), home = os.homedir(), dataDir = DATA } = {}) {
+  const win = platform === 'win32';
+  const mac = platform === 'darwin';
+  const plain = win ? { cmd: 'cmd', args: ['/c', 'start', '', url] } : mac ? { cmd: 'open', args: [url] } : { cmd: 'xdg-open', args: [url] };
+  const fallback = { ...plain, args: [...plain.args] };
+  const tab = env.NHIP_MO_TAB === '1' || exists(path.join(dataDir, '.mo-bang-tab'));
+  if (tab) return { ...plain, fallback };
+  if (win) {
+    const roots = [env['ProgramFiles(x86)'], env.ProgramFiles, env.LOCALAPPDATA].filter(Boolean);
+    const exes = [['Microsoft', 'Edge', 'msedge.exe'], ['Google', 'Chrome', 'chrome.exe']].map(([a, b, f]) => roots.map((r) => path.win32.join(r, a, b, 'Application', f)));
+    const found = exes.flat().find((p) => exists(p));
+    if (found) return { cmd: found, args: [`--app=${url}`], fallback };
+  } else if (mac) {
+    const apps = ['Google Chrome', 'Microsoft Edge'].flatMap((n) => ['/Applications', path.posix.join(home, 'Applications')].map((d) => path.posix.join(d, `${n}.app`)));
+    const found = apps.find((p) => exists(p));
+    if (found) return { cmd: 'open', args: ['-na', found, '--args', `--app=${url}`], fallback };
+  }
+  return { ...plain, fallback };
 }
+
+/** Chạy một lệnh tách hẳn; onError được gọi (một lần) nếu không khởi động được. */
+function run(c, onError, spawnFn) {
+  try {
+    // windowsHide chỉ cho cmd (giấu cửa sổ đen): với Edge, Chrome, cờ này đặt SW_HIDE nên cửa sổ đầu tiên có thể bị ẩn
+    const ch = spawnFn(c.cmd, c.args, { detached: true, stdio: 'ignore', windowsHide: c.cmd === 'cmd' });
+    ch.once?.('error', () => onError?.());
+    ch.unref?.();
+  } catch { onError?.(); }
+}
+
+export function openApp(url, { spawnFn = spawn, ...opts } = {}) {
+  const c = appCommand(url, opts);
+  run(c, () => run(c.fallback, null, spawnFn), spawnFn);
+}
+export const openBrowser = openApp;
 
 function logTail(file, n = 8) {
   return readText(file).split(/\r?\n/).filter((l) => l && !/ExperimentalWarning|--trace-warnings/.test(l)).slice(-n).join('\n');
@@ -77,7 +118,7 @@ async function main() {
   for (const p of order) {
     const s = await probe(p, token);
     if (s === 'nhip') {
-      if (!a['khong-mo']) openBrowser(`http://127.0.0.1:${p}/`);
+      if (!a['khong-mo']) openApp(`http://127.0.0.1:${p}/`);
       console.log(`Nhịp đang chạy tại http://127.0.0.1:${p}/`);
       return 0;
     }
@@ -112,7 +153,7 @@ async function main() {
   }
   child.unref();
   const url = `http://127.0.0.1:${port}/`;
-  if (!a['khong-mo']) openBrowser(url);
+  if (!a['khong-mo']) openApp(url);
   console.log(`Đã mở Nhịp tại ${url} (tự tắt khi bạn đóng mọi trang Nhịp).`);
   return 0;
 }

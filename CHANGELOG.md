@@ -2,6 +2,11 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [Chưa phát hành]
+
+### Thay đổi
+- **Nhịp mở trong cửa sổ riêng thay vì thẻ trình duyệt:** lối tắt và `Nhip.cmd` mở Nhịp bằng chế độ ứng dụng của Edge (hoặc Chrome) khi máy có, không thì dùng trình duyệt mặc định như trước. Muốn dùng thẻ thường: đặt biến `NHIP_MO_TAB=1` hoặc tạo tệp trống `du-lieu/.mo-bang-tab`.
+
 ## [2.3.1] — 2026-12-11
 
 Bản sửa lỗi cho 2.3.0: cài đè lên thư mục có CSDL của bản cũ khác (lỗi `no such column: date`) nay mở được; gỡ cài đặt trung thực và gỡ lại được trên cả Windows lẫn macOS; dữ liệu học không còn có thể bị xoá vĩnh viễn khi "gỡ sạch".
