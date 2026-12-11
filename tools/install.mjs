@@ -70,9 +70,15 @@ export function legacyGraderDir(env = process.env) {
   return path.join(local, 'toeic-grader');
 }
 
+/** Mục cấp trên cùng của thư mục Grader cũ KHÔNG phải dữ liệu học: bộ nhớ đệm của nhà phát triển (dev-cache, hàng GB), nhật ký gọi MCP cuối. */
+const legacySkip = (name, isDir) => (isDir ? /(^|[-_.])cache$/i.test(name) : /^mcp_last_call\.json$/i.test(name));
+
 /**
  * Chuyển dữ liệu TOEIC Grader cũ sang <target>\du-lieu\noi-viet (ADR-006 Q9).
  * Chỉ sao chép một chiều khi chưa có dữ liệu đích; không xoá hay sửa bản gốc.
+ * Bỏ qua (không sao chép): *-cache (dev-cache của nhà phát triển, có thể hàng GB), mcp_last_call.json, .tmp.
+ * Giữ models/: engine đọc <dữ liệu>/models (runner.models_dir), có sẵn thì khỏi tải lại mô hình (chạy offline).
+ * Trả { migrated, from, to, copied, bytes, skipped: [tên mục bỏ qua] }.
  */
 export function migrateLegacyGraderData(target, { legacyDir = null, env = process.env } = {}) {
   const src = legacyDir ? path.resolve(legacyDir) : legacyGraderDir(env);
@@ -83,25 +89,28 @@ export function migrateLegacyGraderData(target, { legacyDir = null, env = proces
   if (fs.existsSync(path.join(dest, 'toeic.sqlite3'))) {
     return { migrated: false, reason: 'already-exists', copied: 0 };
   }
-  let copied = 0;
-  const walkAndCopy = (fromDir, toDir) => {
+  let copied = 0, bytes = 0;
+  const skipped = [];
+  const walkAndCopy = (fromDir, toDir, top) => {
     fs.mkdirSync(toDir, { recursive: true });
     for (const d of fs.readdirSync(fromDir, { withFileTypes: true })) {
       if (d.name === '.tmp' || d.name.endsWith('.tmp')) continue;
+      if (top && legacySkip(d.name, d.isDirectory())) { skipped.push(d.name); continue; }
       const fromPath = path.join(fromDir, d.name);
       const toPath = path.join(toDir, d.name);
       if (d.isDirectory()) {
-        walkAndCopy(fromPath, toPath);
+        walkAndCopy(fromPath, toPath, false);
       } else if (d.isFile()) {
         if (fs.existsSync(toPath)) continue;
         fs.mkdirSync(path.dirname(toPath), { recursive: true });
         fs.copyFileSync(fromPath, toPath);
         copied++;
+        try { bytes += fs.statSync(toPath).size; } catch { /* bỏ qua */ }
       }
     }
   };
-  walkAndCopy(src, dest);
-  return { migrated: true, from: src, to: dest, copied };
+  walkAndCopy(src, dest, true);
+  return { migrated: true, from: src, to: dest, copied, bytes, skipped };
 }
 
 const rel = (p) => p.split(path.sep).join('/');
@@ -718,7 +727,10 @@ export function trashUserData(target, { trashFn = trash } = {}) {
     }
   } catch (e) { back(); return { ok: false, error: `không gom được dữ liệu học: ${e.message}` }; }
   const r = trashFn(stage);
-  if (!r.ok) { back(); return { ok: false, how: r.how, error: r.error }; }
+  // nuked: Windows báo đã chuyển nhưng mục không có trong Thùng rác (có thể đã xoá vĩnh viễn): không trả về chỗ cũ được nữa
+  if (r.nuked) { return { ok: false, nuked: true, how: r.how, name, error: r.error }; }
+  // unsafe: kiểm trước thấy sẽ bị xoá vĩnh viễn; chưa chuyển gì, trả mọi thứ về chỗ cũ
+  if (!r.ok) { back(); return { ok: false, how: r.how, unsafe: !!r.unsafe, error: r.error }; }
   return { ok: true, how: r.how, name };
 }
 
@@ -790,6 +802,13 @@ async function runUninstall(a, target) {
         dataNote = `Dữ liệu học đã vào ${t.how}: mục "${t.name}". Khôi phục được tới khi bạn dọn Thùng rác.`;
         dataDone = true;
         if (m.failed.length) ok = false;
+      } else if (t.nuked) {
+        // Windows báo xong mà không thấy trong Thùng rác: KHÔNG nói khôi phục được
+        ok = false;
+        dataNote = `▲ Dữ liệu học đã rời ${target} nhưng KHÔNG thấy trong Thùng rác: ${t.error}. Mở Thùng rác tìm mục "${t.name}"; nếu không có thì dữ liệu học có thể đã mất vĩnh viễn (hãy dùng bản sao lưu nếu có).`;
+      } else if (t.unsafe) {
+        ok = false;
+        dataNote = `Dữ liệu học vẫn ở ${target}: ${t.error}, nên Windows sẽ xoá vĩnh viễn thay vì cho vào Thùng rác. Chưa xoá gì. Chọn "Gỡ, giữ dữ liệu học" rồi tự xử lý thư mục này nếu chắc chắn không cần nữa.`;
       } else {
         ok = false;
         dataNote = `Dữ liệu học vẫn ở ${target}: chưa chuyển được vào Thùng rác (${t.error}). Không có gì bị xoá.`;
@@ -844,7 +863,8 @@ async function runInstall(a, target) {
   try {
     const mig = migrateLegacyGraderData(target);
     if (mig.migrated) {
-      console.log(`  Đã sao chép dữ liệu Nói & Viết cũ (${mig.copied} tệp) từ ${mig.from} sang ${mig.to} (bản gốc vẫn được giữ nguyên).`);
+      const skip = mig.skipped.length ? `; bỏ qua ${mig.skipped.join(', ')} (bộ nhớ đệm của nhà phát triển, không phải dữ liệu học)` : '';
+      console.log(`  Đã sao chép dữ liệu Nói & Viết cũ (${mig.copied} tệp, ${mb(mig.bytes)}) từ ${mig.from} sang ${mig.to}${skip}. Bản gốc vẫn được giữ nguyên, không bị sửa hay xoá.`);
     }
   } catch (e) { console.log(`  ▲ Chưa sao chép được dữ liệu Nói & Viết cũ: ${e.message}`); }
   const b = rebuild(target);
