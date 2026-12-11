@@ -1598,6 +1598,11 @@ và chỉ khi người học đã đưa đúng đường dẫn đó.
       node tools/content.mjs spell 2026-10-02-part-6-cau-noi
 ${DICTATION_HELP}
 ${MOCK_HELP}
+  exam-pack [--session <id>] [--out <tệp.zip>]
+                             gói một buổi đề thi thử (session.json, lesson.md, tệp nghe và ảnh đang được trỏ tới)
+                             thành một zip để chép sang máy khác. Mặc định: buổi 2026-12-12-de-thi-ets-2026,
+                             tệp .tmp/goi-de-<id>.zip. Nhập trên máy cài: mở Nhịp bằng biểu tượng → Bài tập → Nhập gói đề…
+      node tools/content.mjs exam-pack --out "E:/ocar/tai-lieu/goi-de-ets-2026.zip"
   setup-ai [--apply] [--json] cài máy chủ MCP nhip cho Claude Desktop, Codex trên máy (gộp vào tệp cấu hình của chúng,
                              giữ mục khác, sao lưu tệp cũ); không --apply thì chỉ xem; SỬA TỆP NGOÀI DỰ ÁN: hỏi người học
       node tools/content.mjs setup-ai
@@ -1606,6 +1611,30 @@ ${MOCK_HELP}
       node tools/content.mjs clean
   hook                       cho hook PostToolUse của Claude Code (đọc JSON từ stdin)
       echo '{"tool_input":{"file_path":"content/sessions/x/session.json"}}' | node tools/content.mjs hook`;
+
+async function cmdExamPack(a) {
+  const id = String(a.session || '2026-12-12-de-thi-ets-2026');
+  if (!isSessionId(id)) { console.error(red(`Mã buổi "${id}" không hợp lệ.`)); return 1; }
+  const sessionDir = path.join(ROOT, 'content', 'sessions', id);
+  const mediaDir = path.join(ROOT, 'tai-lieu', id);
+  if (!fs.existsSync(path.join(sessionDir, 'session.json'))) { console.error(red(`Không có buổi ${id}.`)); return 1; }
+  const out = path.resolve(String(a.out || path.join(ROOT, '.tmp', `goi-de-${id}.zip`)));
+  const { packExam } = await import('./lib/exam-pack.mjs');
+  try {
+    const r = await packExam({
+      sessionDir, mediaDir, out,
+      onFile: (i, n, name) => { if (i === n || i % 100 === 0) console.log(dim(`${i}/${n} ${name}`)); },
+    });
+    const mb = (r.bytes / 1048576).toFixed(1);
+    console.log(`${green('✔')} Gói đề ${r.title} · ${r.exercises} bài · ${r.questions} câu · ${r.files} tệp · ${mb} MB`);
+    console.log(r.out);
+    console.log('Nhập trên máy cài: mở Nhịp bằng biểu tượng Nhịp TOEIC → Bài tập → Nhập gói đề…');
+    return 0;
+  } catch (e) {
+    console.error(red(e.message || String(e)));
+    return 1;
+  }
+}
 
 const a = args(process.argv.slice(2));
 const cmd = a._[0];
@@ -1632,6 +1661,7 @@ switch (cmd) {
   case 'dictation': code = await cmdDictation(a); break;
   // mock có cờ nhận nhiều tệp (--audio a b c): tự đọc đối số thô thay cho `a`
   case 'mock': code = await cmdMock(process.argv.slice(3)); break;
+  case 'exam-pack': code = await cmdExamPack(a); break;
   case 'dict': code = await cmdDict(a); break;
   case 'hook': code = cmdHook(); break;
   case 'help': case '--help': case '-h': case undefined: console.log(HELP); break;
