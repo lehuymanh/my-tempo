@@ -2,7 +2,7 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
-## [Chưa phát hành]
+## [2.3.3] — 2026-12-11
 
 ### Sửa lỗi
 - **Trình cài một tệp tắt Nhịp đàng hoàng trước khi cài đè, trước khi gỡ:** lệnh tắt gửi mã thông báo bằng cookie của phiên HTTP; trước đây Windows PowerShell 5.1 bỏ header Cookie nên máy chủ trả 401, Nhịp không được lưu và đóng CSDL mà bị tắt cưỡng bức.
