@@ -24,24 +24,29 @@ find_uv() {
 
 install_uv() {
   local target sha
-  case "$(uname -m)" in
+  local m; m="$(uname -m)"
+  # Terminal chạy qua Rosetta thì uname báo x86_64 dù máy là Apple Silicon
+  if [ "$m" = "x86_64" ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = "1" ]; then m="arm64"; fi
+  case "$m" in
     arm64) target="aarch64-apple-darwin"; sha="$UV_SHA256_ARM64" ;;
     x86_64) target="x86_64-apple-darwin"; sha="$UV_SHA256_X64" ;;
-    *) echo "Máy $(uname -m) chưa có bản uv ghim sẵn."; return 1 ;;
+    *) echo "Máy $m chưa có bản uv ghim sẵn."; return 1 ;;
   esac
-  local tmp; tmp="$(mktemp -d)"
+  local tmp; tmp="$(mktemp -d)" || { echo "Không tạo được thư mục tạm."; return 1; }
   local name="uv-$target.tar.gz"
   echo "Chưa có uv: đang tải uv $UV_VERSION từ GitHub và kiểm SHA-256…"
-  if ! curl -fsSL "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/$name" -o "$tmp/$name"; then rm -rf "$tmp"; return 1; fi
+  if ! curl -fsSL --connect-timeout 20 --max-time 900 --retry 2 "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/$name" -o "$tmp/$name"; then rm -rf "$tmp"; return 1; fi
   local got; got="$(shasum -a 256 "$tmp/$name" | awk '{print $1}')"
   if [ "$got" != "$sha" ]; then
     echo "SHA-256 không khớp ($got), không dùng tệp tải về."
     rm -rf "$tmp"; return 1
   fi
-  tar -xzf "$tmp/$name" -C "$tmp"
-  mkdir -p "$HOME/.local/bin"
-  install -m 755 "$tmp/uv-$target/uv" "$tmp/uv-$target/uvx" "$HOME/.local/bin/"
+  # set -e không có tác dụng trong hàm gọi từ "|| true": mỗi bước tự kiểm tra
+  tar -xzf "$tmp/$name" -C "$tmp" || { echo "Không giải nén được $name."; rm -rf "$tmp"; return 1; }
+  mkdir -p "$HOME/.local/bin" || { echo "Không tạo được $HOME/.local/bin."; rm -rf "$tmp"; return 1; }
+  install -m 755 "$tmp/uv-$target/uv" "$tmp/uv-$target/uvx" "$HOME/.local/bin/" || { echo "Không chép được uv vào $HOME/.local/bin."; rm -rf "$tmp"; return 1; }
   rm -rf "$tmp"
+  echo "Đã cài uv vào $HOME/.local/bin (SHA-256 khớp)."
 }
 
 find_uv

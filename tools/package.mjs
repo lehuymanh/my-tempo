@@ -188,7 +188,12 @@ export const MAC_UNINSTALL = `#!/bin/bash
 # Thùng rác) hay huỷ.
 D="$(cd "$(dirname "$0")" && pwd)"
 N="$D/runtime/node"
-[ -x "$N" ] || N="$(command -v node)"
+# runtime/node tải về có thể không chạy được (macOS cũ, tệp hỏng): chỉ dùng khi chạy được, không thì node trên máy
+if [ ! -x "$N" ] || ! "$N" -e 0 >/dev/null 2>&1; then N="$(command -v node || true)"; fi
+if [ -z "$N" ]; then
+  echo "Không thấy Node.js chạy được để gỡ. Cài Node.js từ https://nodejs.org rồi chạy lại, hoặc dùng ứng dụng Gỡ cài đặt Nhịp TOEIC trong ~/Applications."
+  exit 1
+fi
 exec "$N" "$D/tools/install.mjs" --target "$D" --uninstall --hoi "$@"
 `;
 /** Tệp chỉ dành cho Windows, không vào gói macOS. */
@@ -210,7 +215,10 @@ Không kèm Node.js: trình cài tự tải Node.js 24 LTS từ nodejs.org (ki�
 Số tệp: ${files}
 
 Cài: mở Terminal, gõ "bash " (có dấu cách), kéo tệp Cai-dat-Nhip.command vào cửa sổ Terminal, nhấn Enter.
-  (Hoặc nhấp đúp Cai-dat-Nhip.command; macOS có thể đòi cho phép trong Cài đặt hệ thống → Quyền riêng tư & Bảo mật.)
+  Gói giải nén bằng Archive Utility mang dấu "tải từ Internet" và không có chữ ký, nên nhấp đúp có thể bị macOS chặn. Hai cách mở:
+  1. Cài đặt hệ thống → Quyền riêng tư & Bảo mật → kéo xuống bấm "Vẫn mở" (Open Anyway) cho Cai-dat-Nhip.command, hoặc
+  2. Trong Terminal gõ: xattr -dr com.apple.quarantine <thư mục Nhip đã giải nén> rồi nhấp đúp lại (hoặc: bash Cai-dat-Nhip.command).
+  Cần macOS 13.5 trở lên (Node.js 24); thư mục nằm trong Downloads mà Terminal hỏi quyền thì bấm Cho phép.
   Cài vào ~/Nhip, tạo ứng dụng "Nhịp TOEIC" (mở) và "Gỡ cài đặt Nhịp TOEIC" (gỡ) trong ~/Applications, có trong Launchpad.
 Mở: bấm "Nhịp TOEIC". Đóng mọi trang Nhịp thì Nhịp tự tắt sau ít phút.
 Cập nhật: giải nén bản mới, cài lại như trên; dữ liệu học và bài học được giữ nguyên.

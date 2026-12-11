@@ -195,9 +195,16 @@ export function installRefusal(target) {
 }
 
 /** node dùng cho lối tắt và MCP: runtime\node.exe (runtime/node) của gói nếu có, không thì node trên PATH. */
-export function nodeFor(target) {
+export function nodeFor(target, { check = !isWin } = {}) {
   const rt = path.join(target, 'runtime', isWin ? 'node.exe' : 'node');
-  return fs.existsSync(rt) ? rt : 'node';
+  if (!fs.existsSync(rt)) return 'node';
+  // macOS, Linux: runtime/node tải về có thể không chạy được (macOS cũ, sai chip, tệp hỏng): khi đó dùng node trên PATH, không gắn
+  // một tệp hỏng vào ứng dụng, MCP, trình gỡ. Windows: runtime\node.exe là của gói, không thử chạy (giữ cách cũ)
+  if (check) {
+    const r = spawnSync(rt, ['-e', '0'], { stdio: 'ignore', timeout: 15000, windowsHide: true });
+    if (r.status !== 0) return 'node';
+  }
+  return rt;
 }
 /** Như nodeFor nhưng luôn là đường dẫn đầy đủ (lối tắt, ứng dụng macOS chạy không có PATH của dòng lệnh). */
 const nodeAbs = (target) => { const n = nodeFor(target); return n === 'node' ? process.execPath : n; };
@@ -277,16 +284,50 @@ export async function stopRunning(target, { timeoutMs = 25000 } = {}) {
 
 // ---------- Tiến trình còn sót của bản cài ----------
 
-/** Danh sách tiến trình (Windows): [{ pid, ppid, exe, cmd }]. Rỗng khi không hỏi được. */
+/**
+ * Ghép đầu ra của hai lệnh `ps -axww -o pid=,ppid=,comm=` (tệp chạy, có thể chứa dấu cách: là phần còn lại của dòng) và
+ * `ps -axww -o pid=,args=` (dòng lệnh) thành [{ pid, ppid, exe, cmd }], cùng dạng với bản Windows. Hàm thuần (kiểm thử ở mọi hệ điều hành).
+ */
+export function parsePs(commOut, argsOut) {
+  const rows = new Map();
+  for (const line of String(commOut || '').split(/\r?\n/)) {
+    const m = line.match(/^\s*(\d+)\s+(\d+)\s+(.*\S)\s*$/);
+    if (m) rows.set(Number(m[1]), { pid: Number(m[1]), ppid: Number(m[2]), exe: m[3], cmd: '' });
+  }
+  for (const line of String(argsOut || '').split(/\r?\n/)) {
+    const m = line.match(/^\s*(\d+)\s+(.*\S)\s*$/);
+    const row = m && rows.get(Number(m[1]));
+    if (row) row.cmd = m[2];
+  }
+  return [...rows.values()];
+}
+
+/** Danh sách tiến trình: [{ pid, ppid, exe, cmd }]. Rỗng khi không hỏi được. Windows: CIM; macOS, Linux: ps. */
 export function listProcesses() {
-  if (!isWin) return [];
+  if (!isWin) {
+    const ps = (cols) => spawnSync('ps', ['-axww', '-o', cols], { encoding: 'utf8', timeout: 15000, maxBuffer: 64 * 1024 * 1024 });
+    const a = ps('pid=,ppid=,comm='), b = ps('pid=,args=');
+    return a.status === 0 && b.status === 0 ? parsePs(a.stdout, b.stdout) : [];
+  }
   const r = powershell("[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false\nGet-CimInstance Win32_Process | Select-Object @{n='pid';e={[int]$_.ProcessId}}, @{n='ppid';e={[int]$_.ParentProcessId}}, @{n='exe';e={$_.ExecutablePath}}, @{n='cmd';e={$_.CommandLine}} | ConvertTo-Json -Compress");
   try { const j = JSON.parse(String(r.stdout || '').trim() || '[]'); return Array.isArray(j) ? j : [j]; } catch { return []; }
 }
 
-/** Tắt một tiến trình cùng cây con của nó (Windows). */
-export function killTree(pid) {
-  spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: 30000 });
+/**
+ * Tắt một tiến trình cùng cây con của nó. Windows: taskkill /T /F. macOS, Linux: SIGTERM cho cả cây (con trước), chờ tối đa
+ * waitMs, tiến trình nào còn sống thì SIGKILL. send, procs, waitMs để kiểm thử.
+ */
+export function killTree(pid, { send = (p, sig) => process.kill(p, sig), procs = listProcesses, waitMs = 2000, win = isWin } = {}) {
+  if (win) { spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: 30000 }); return; }
+  const all = procs() || [];
+  const tree = [Number(pid)];
+  for (let i = 0; i < tree.length; i++) for (const p of all) if (Number(p.ppid) === tree[i] && !tree.includes(Number(p.pid))) tree.push(Number(p.pid));
+  const order = tree.reverse();
+  const alive = (p) => { try { send(p, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+  for (const p of order) { try { send(p, 'SIGTERM'); } catch { /* đã thoát hoặc không phải của mình */ } }
+  const t0 = Date.now();
+  while (order.some(alive) && Date.now() - t0 < waitMs) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  for (const p of order) if (alive(p)) { try { send(p, 'SIGKILL'); } catch { /* bỏ qua */ } }
 }
 
 /**
@@ -296,16 +337,32 @@ export function killTree(pid) {
  * Không bao giờ đụng chính mình và tiến trình cha. list, kill, self để kiểm thử. Trả danh sách pid đã tắt.
  */
 export function stopLeftoverProcesses(target, { list = listProcesses, kill = killTree, self = process.pid } = {}) {
-  const roots = new Set([path.resolve(target), real(target)].map((p) => p.replace(/[\\/]+$/, '').toLowerCase()));
+  const roots = [path.resolve(target), real(target)];
   const procs = list() || [];
+  const { hit, top } = leftoverPids(procs, roots, self);
+  for (const pid of top) { try { kill(pid); } catch { /* bỏ qua */ } }
+  return hit;
+}
+
+/**
+ * Phần thuần của stopLeftoverProcesses: từ danh sách tiến trình và các đường dẫn của thư mục cài, tính pid cần tắt (hit, gồm cả con
+ * cháu) và pid gốc của từng cây (top). Chuẩn hoá dấu phân cách về "/" và chữ thường nên dùng được cho cả đường dẫn Windows và macOS.
+ */
+export function leftoverPids(procs, rootPaths, self = process.pid) {
+  const canon = (s) => String(s || '').replace(/\\/g, '/').toLowerCase();
+  const roots = [...new Set(rootPaths.map((p) => canon(p).replace(/\/+$/, '')))];
   const byPid = new Map(procs.map((p) => [Number(p.pid), p]));
   const safe = new Set();
   for (let pid = self; pid && byPid.has(pid) && !safe.has(pid); pid = Number(byPid.get(pid).ppid)) safe.add(pid);
   safe.add(self);
-  const inside = (s) => { const t = String(s || '').toLowerCase().replace(/\//g, '\\'); return [...roots].some((r) => t.startsWith(`${r}\\`)); };
-  const refs = (s) => { const t = String(s || '').toLowerCase().replace(/\//g, '\\'); return [...roots].some((r) => t.includes(`${r}\\tools\\`)); };
+  const inside = (s) => { const t = canon(s); return roots.some((r) => t.startsWith(`${r}/`)); };
+  // Dòng lệnh trỏ tới <cài>/tools/ ở đầu dòng, sau dấu cách, nháy hoặc "=" (không phải đuôi của một đường dẫn dài hơn)
+  const refs = (s) => {
+    const t = canon(s);
+    return roots.some((r) => { const k = `${r}/tools/`; for (let i = t.indexOf(k); i >= 0; i = t.indexOf(k, i + 1)) if (i === 0 || /[\s"'=]/.test(t[i - 1])) return true; return false; });
+  };
   // Dòng lệnh chỉ tính khi tệp chạy là runtime Nhịp tự dùng (Node, Python): trình soạn thảo mở một tệp trong tools\ không bị tắt
-  const ours = (exe) => /^(node|python|pythonw)(\.exe)?$/.test(String(exe || '').replace(/\//g, '\\').split('\\').pop().toLowerCase());
+  const ours = (exe) => /^(node|python[0-9.]*|pythonw)(\.exe)?$/.test(canon(exe).split('/').pop());
   const hit = new Set(procs.filter((p) => !safe.has(Number(p.pid)) && (inside(p.exe) || (ours(p.exe) && refs(p.cmd)))).map((p) => Number(p.pid)));
   for (let grew = true; grew;) {
     grew = false;
@@ -315,8 +372,7 @@ export function stopLeftoverProcesses(target, { list = listProcesses, kill = kil
     }
   }
   const top = [...hit].filter((pid) => !hit.has(Number(byPid.get(pid)?.ppid)));
-  for (const pid of top) { try { kill(pid); } catch { /* bỏ qua */ } }
-  return [...hit];
+  return { hit: [...hit], top };
 }
 
 // ---------- Windows: lối tắt, mục Ứng dụng ----------
@@ -527,7 +583,7 @@ export function makeMacApps(target, { appsDir = macAppsDir(), version = '', node
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${xml(version || '1')}</string>
   <key>CFBundleVersion</key><string>${xml(version || '1')}</string>
-  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>LSMinimumSystemVersion</key><string>13.5</string>
   <key>LSUIElement</key><true/>
   <key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
   <key>LSRequiresNativeExecution</key><true/>
@@ -555,15 +611,24 @@ export function isOurMacApp(app) {
   return !!(m && MAC_APPS.some((a) => a.id === m[1]));
 }
 
+/**
+ * Info.plist của ứng dụng (văn bản) trỏ vào thư mục cài này? Hàm thuần. strict: ứng dụng không ghi thư mục cài (bản cũ) thì KHÔNG
+ * tính là trỏ vào (dùng khi thư mục cài đã mất: chỉ dọn ứng dụng chắc chắn là của thư mục này).
+ */
+export function macAppPointsTo(plist, target, { strict = false } = {}) {
+  const m = String(plist || '').match(/<key>NhipThuMucCai<\/key>\s*<string>([^<]*)<\/string>/);
+  const where = m ? m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : '';
+  if (!where) return !strict;
+  return norm(where) === norm(target);
+}
+
 /** Gỡ hai ứng dụng macOS (chỉ khi đúng là của Nhịp và trỏ vào thư mục cài này). Trả danh sách đã gỡ. */
-export function removeMacApps(target, { appsDir = macAppsDir() } = {}) {
+export function removeMacApps(target, { appsDir = macAppsDir(), strict = false } = {}) {
   const removed = [];
   for (const a of MAC_APPS) {
     const app = path.join(appsDir, a.name);
     if (!fs.existsSync(app) || !isOurMacApp(app)) continue;
-    const m = readText(path.join(app, 'Contents', 'Info.plist')).match(/<key>NhipThuMucCai<\/key>\s*<string>([^<]*)<\/string>/);
-    const where = m ? m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : '';
-    if (where && norm(where) !== norm(target)) continue;
+    if (!macAppPointsTo(readText(path.join(app, 'Contents', 'Info.plist')), target, { strict })) continue;
     fs.rmSync(app, { recursive: true, force: true });
     removed.push(app);
   }
@@ -673,8 +738,19 @@ async function runUninstall(a, target) {
   const icon = path.join(target, 'assets', 'nhip.ico');
   const refused = uninstallRefusal(target);
   if (refused) {
-    if (!fs.existsSync(target)) { console.log(`Không thấy Nhịp ở ${target}.`); return 0; }
-    if (ask) await alert(`Không gỡ: ${refused}.`, { kind: 'error' }); else console.log(`Không gỡ: ${refused}.`);
+    // Thư mục cài đã mất (hoặc không còn là bản cài): ứng dụng macOS còn sót trỏ vào đúng nó thì dọn, để không còn biểu tượng chết
+    let swept = [];
+    if (isMac && (!fs.existsSync(target) || !isNhipDir(target))) {
+      try { swept = removeMacApps(target, { strict: true }); } catch (e) { console.log(`▲ Chưa dọn hết ứng dụng còn sót: ${e.message}`); }
+    }
+    const sweptNote = swept.length ? ` Đã dọn ${swept.length} ứng dụng còn sót trong ${macAppsDir()}: ${swept.map((p) => path.basename(p)).join(', ')}.` : '';
+    if (!fs.existsSync(target)) {
+      const msg = `Không thấy Nhịp ở ${target}.${sweptNote}`;
+      console.log(msg);
+      if (ask && swept.length) await alert(msg, { kind: 'info' });
+      return 0;
+    }
+    if (ask) await alert(`Không gỡ: ${refused}.${sweptNote}`, { kind: 'error' }); else console.log(`Không gỡ: ${refused}.${sweptNote}`);
     return 1;
   }
   let wipe = !!a['xoa-du-lieu'], toTrash = !!a['thung-rac'];
@@ -694,7 +770,7 @@ async function runUninstall(a, target) {
     return 1;
   }
   if (st === 'da-tat') console.log('  Đã tắt Nhịp đang chạy.');
-  if (isWin) {
+  if (isWin || isMac) {
     const left = stopLeftoverProcesses(target);
     if (left.length) console.log(`  Đã tắt ${left.length} tiến trình còn sót của Nhịp.`);
   }

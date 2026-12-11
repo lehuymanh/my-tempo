@@ -15,18 +15,19 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import readline from 'node:readline';
 
-const isWin = process.platform === 'win32';
-const isMac = process.platform === 'darwin';
+/** Chỗ cắm cho kiểm thử (tools/tests/mac-go-cai-dat.test.mjs): thay spawnSync và hệ điều hành. Chạy thật thì để nguyên. */
+export const _seam = { spawn: (...a) => spawnSync(...a), platform: null };
+const plat = () => _seam.platform || process.platform;
 
 /** Biến môi trường cho powershell.exe: bỏ PSModulePath (thừa hưởng từ PowerShell 7 thì Windows PowerShell nạp nhầm module của bản 7). */
 const psEnv = (extra = {}) => Object.fromEntries(Object.entries({ ...process.env, ...extra }).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
 function powershell(script, env, timeout = 24 * 3600 * 1000) {
-  return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+  return _seam.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
     { encoding: 'utf8', windowsHide: true, timeout, env: psEnv(env) });
 }
 
-function jxa(script, env) {
-  return spawnSync('osascript', ['-l', 'JavaScript', '-e', script], { encoding: 'utf8', timeout: 24 * 3600 * 1000, env: { ...process.env, ...env } });
+function jxa(script, env, timeout = 24 * 3600 * 1000) {
+  return _seam.spawn('osascript', ['-l', 'JavaScript', '-e', script], { encoding: 'utf8', timeout, env: { ...process.env, ...env } });
 }
 
 const WIN_FORM = String.raw`
@@ -120,14 +121,16 @@ export async function choose(msg, buttons, { title = 'Nhịp TOEIC', def = 0, ca
   }
   let idx = -1;
   const env = { NHIP_TITLE: title, NHIP_MSG: msg, NHIP_DEFAULT: def == null ? '' : String(def), NHIP_CANCEL: cancel == null ? '' : String(cancel) };
-  if (isWin) {
+  if (plat() === 'win32') {
     const r = powershell(WIN_FORM, { ...env, NHIP_BUTTONS: buttons.join('\u001f'), NHIP_ICON: icon }, timeoutMs || undefined);
     // Quá hạn (spawnSync: status null, signal/ETIMEDOUT): trả mặc định, không chuyển sang hỏi trên dòng lệnh (chờ mãi trên TTY)
     const timedOut = r.status === null && (r.error?.code === 'ETIMEDOUT' || !!r.signal);
     idx = r.status === 0 ? Number(String(r.stdout).trim()) : timedOut ? (def ?? -1) : await askConsole(msg, buttons, def);
-  } else if (isMac) {
-    const r = jxa(MAC_DIALOG, { ...env, NHIP_BUTTONS_JSON: JSON.stringify(buttons), NHIP_MAC_ICON: macIcon });
-    idx = r.status === 0 ? Number(String(r.stdout).trim()) : await askConsole(msg, buttons, def);
+  } else if (plat() === 'darwin') {
+    const r = jxa(MAC_DIALOG, { ...env, NHIP_BUTTONS_JSON: JSON.stringify(buttons), NHIP_MAC_ICON: macIcon }, timeoutMs || undefined);
+    // Như Windows: quá hạn thì trả mặc định, không hỏi trên dòng lệnh (chờ mãi khi không ai ngồi trước máy)
+    const timedOut = r.status === null && (r.error?.code === 'ETIMEDOUT' || !!r.signal);
+    idx = r.status === 0 ? Number(String(r.stdout).trim()) : timedOut ? (def ?? -1) : await askConsole(msg, buttons, def);
   } else {
     idx = await askConsole(msg, buttons, def);
   }
@@ -139,7 +142,7 @@ export async function choose(msg, buttons, { title = 'Nhịp TOEIC', def = 0, ca
 export async function alert(msg, { title = 'Nhịp TOEIC', kind = 'info', icon = '', timeoutMs = 0 } = {}) {
   console.log(msg);
   if (process.env.NHIP_DIALOG_AUTO !== undefined && process.env.NHIP_DIALOG_AUTO !== '') return;
-  if (isWin || isMac) await choose(msg, ['OK'], { title, def: 0, cancel: 0, icon, macIcon: kind === 'error' ? 'stop' : 'note', timeoutMs });
+  if (plat() === 'win32' || plat() === 'darwin') await choose(msg, ['OK'], { title, def: 0, cancel: 0, icon, macIcon: kind === 'error' ? 'stop' : 'note', timeoutMs });
 }
 
 const WIN_RECYCLE_CS = String.raw`
@@ -177,14 +180,14 @@ ok ? 'ok' : ('loi ' + (err[0] ? ObjC.unwrap(err[0].localizedDescription) : ''));
 export function trash(dir) {
   if (!fs.existsSync(dir)) return { ok: true, how: 'không có gì để chuyển' };
   let how = '', out = '';
-  if (isWin) {
+  if (plat() === 'win32') {
     const r = powershell("$ErrorActionPreference = 'Stop'\nAdd-Type -TypeDefinition $env:NHIP_BIN_CS\n[Console]::Out.Write([NhipBin.Bin]::Recycle($env:NHIP_TRASH))", { NHIP_BIN_CS: WIN_RECYCLE_CS, NHIP_TRASH: dir });
     how = 'Thùng rác (Recycle Bin)'; out = `${r.stdout || ''}${r.status !== 0 ? r.stderr || '' : ''}`.trim();
-  } else if (isMac) {
-    const r = jxa(MAC_TRASH, { NHIP_TRASH: dir });
+  } else if (plat() === 'darwin') {
+    const r = jxa(MAC_TRASH, { NHIP_TRASH: dir }, 10 * 60 * 1000);
     how = 'Thùng rác (Trash)'; out = `${r.stdout || ''}${r.status !== 0 ? r.stderr || '' : ''}`.trim();
   } else {
-    const r = spawnSync('gio', ['trash', dir], { encoding: 'utf8' });
+    const r = _seam.spawn('gio', ['trash', dir], { encoding: 'utf8' });
     how = 'Thùng rác (gio trash)'; out = r.error ? `loi ${r.error.message}` : r.status === 0 ? 'ok' : `loi ${r.stderr}`;
   }
   if (out === 'huy') return { ok: false, how, error: 'bạn đã huỷ' };
