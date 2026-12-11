@@ -1,6 +1,8 @@
 /**
  * Đóng gói Nhịp: `npm run package` → dist/Nhip-<phiên bản>-windows-<x64|arm64>.zip (+ .sha256); `--mac` → dist/Nhip-<phiên bản>-macos.zip.
- *   node tools/package.mjs [--mac] [--no-runtime] [--out <thư mục>]
+ * `--setup` → dist/Nhip-Setup-<phiên bản>.exe (+ .sha256): trình cài một tệp (Inno Setup 6, script sinh bởi tools/lib/setup-iss.mjs;
+ * `--setup-thu`: bản thử tên "Nhịp TOEIC (thử)", AppId và thư mục riêng; `--iss-only`: chỉ dựng thư mục và script, không gọi ISCC).
+ *   node tools/package.mjs [--mac | --setup | --setup-thu] [--iss-only] [--no-runtime] [--out <thư mục>]
  *
  * Gói gồm ứng dụng, công cụ, hướng dẫn cho trợ lý AI, và runtime\node.exe (Node.js, giấy phép MIT, chép từ Node đang chạy
  * lệnh này) để máy người dùng không cần cài gì. Người dùng giải nén rồi nhấp đúp "Cai-dat-Nhip.cmd" (hoặc "Nhip.cmd" để
@@ -17,6 +19,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { writeZip } from './lib/zip.mjs';
+import { setupIss, findIscc, SETUP_PS1, VIETNAMESE_ISL } from './lib/setup-iss.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -203,6 +206,21 @@ function sourceDate(root) {
 }
 
 function versionText({ version, arch, withRuntime, files, date, os }) {
+  if (os === 'setup') {
+    return `Nhịp, sổ học TOEIC ${version} (Windows ${arch}, trình cài một tệp)${date ? `
+Mã nguồn ngày ${date}` : ''}
+Kèm Node.js ${process.version} (runtime\\node.exe, giấy phép trong runtime\\LICENSE).
+Số tệp: ${files}
+
+Cài: nhấp đúp Nhip-Setup-${version}.exe (cài vào %LOCALAPPDATA%\\Programs\\Nhip, không cần quyền quản trị).
+Mở: bấm lối tắt "Nhịp TOEIC" ở Start Menu hoặc trên Desktop. Đóng mọi trang Nhịp thì Nhịp tự tắt sau ít phút.
+Cập nhật: chạy trình cài của bản mới; dữ liệu học, bài học và tài liệu lớp được giữ nguyên.
+Nói & Viết (tuỳ chọn): đánh dấu ô "Cài thêm Nói & Viết" ở bước cuối của trình cài, hoặc nhấp đúp "Cai-dat-Noi-Viet.cmd" trong thư mục cài.
+Gỡ: Cài đặt → Ứng dụng → Nhịp TOEIC → Gỡ cài đặt; chọn giữ dữ liệu học hay gỡ sạch (dữ liệu học vào Thùng rác).
+Windows có thể hỏi "Windows protected your PC" vì trình cài chưa có chữ ký số: bấm "More info" → "Run anyway".
+Hướng dẫn đầy đủ: huong-dan.html
+`;
+  }
   if (os === 'macos') {
     return `Nhịp, sổ học TOEIC ${version} (macOS)${date ? `
 Mã nguồn ngày ${date}` : ''}
@@ -239,8 +257,8 @@ Hướng dẫn đầy đủ: huong-dan.html
  * Đóng gói. os: 'windows' (mặc định; kèm runtime\node.exe trừ khi withRuntime: false) hoặc 'macos' (không kèm Node.js: trình
  * cài tự tải; tệp .command và tools/mac/*.sh mang quyền thực thi trong zip).
  */
-export function buildPackage({ root = ROOT, out = path.join(root, 'dist'), withRuntime = true, nodeExe = process.execPath, log = console.log, os = 'windows' } = {}) {
-  const mac = os === 'macos';
+function packageEntries({ root, withRuntime, nodeExe, os }) {
+  const mac = os === 'macos', setup = os === 'setup';
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const version = pkg.version || '0.0.0';
   const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
@@ -251,11 +269,12 @@ export function buildPackage({ root = ROOT, out = path.join(root, 'dist'), withR
     entries.push({ name: 'Nhip/Cai-dat-Nhip.command', data: MAC_INSTALL, mode: 0o755 });
     entries.push({ name: 'Nhip/Cai-dat-Noi-Viet.command', data: MAC_NOI_VIET, mode: 0o755 });
     entries.push({ name: 'Nhip/Go-cai-dat-Nhip.command', data: MAC_UNINSTALL, mode: 0o755 });
-  } else {
+  } else if (!setup) {
+    // Trình cài một tệp có cách cài, gỡ riêng (Inno Setup, unins000.exe): không kèm hai tệp .cmd của gói zip
     entries.push({ name: 'Nhip/Cai-dat-Nhip.cmd', data: INSTALL_CMD });
     entries.push({ name: 'Nhip/Go-cai-dat-Nhip.cmd', data: UNINSTALL_CMD });
   }
-  const runtime = !mac && withRuntime;
+  const runtime = !mac && (withRuntime || setup);
   if (runtime) {
     if (!fs.existsSync(nodeExe)) throw new Error(`không thấy node.exe: ${nodeExe}`);
     entries.push({ name: `Nhip/runtime/${path.basename(nodeExe)}`, file: nodeExe });
@@ -265,6 +284,12 @@ export function buildPackage({ root = ROOT, out = path.join(root, 'dist'), withR
   }
   entries.push({ name: 'Nhip/PHIEN-BAN.txt', data: versionText({ version, arch, withRuntime: runtime, files: entries.length + 1, date: sourceDate(root), os }) });
   assertClean(entries.map((e) => e.name.replace(/^Nhip\//, '')));
+  return { entries, version, arch, runtime };
+}
+
+export function buildPackage({ root = ROOT, out = path.join(root, 'dist'), withRuntime = true, nodeExe = process.execPath, log = console.log, os = 'windows' } = {}) {
+  const mac = os === 'macos';
+  const { entries, version, arch, runtime } = packageEntries({ root, withRuntime, nodeExe, os });
   fs.mkdirSync(out, { recursive: true });
   const zip = path.join(out, mac ? `Nhip-${version}-macos.zip` : `Nhip-${version}-windows-${arch}${runtime ? '' : '-khong-node'}.zip`);
   const t0 = Date.now();
@@ -278,12 +303,55 @@ export function buildPackage({ root = ROOT, out = path.join(root, 'dist'), withR
   return { zip, sha, entries: entries.length, bytes: buf.length, names: entries.map((e) => e.name) };
 }
 
+/** Ghi tệp văn bản UTF-8 có BOM (Inno Setup chỉ đọc .iss, .isl Unicode khi có BOM). */
+const writeBom = (f, text) => fs.writeFileSync(f, `﻿${text.replace(/\r?\n/g, '\r\n')}`, 'utf8');
+
+/**
+ * Trình cài một tệp (Windows): dựng cây tệp của bản cài trong <work>/stage/Nhip (cùng danh sách cho phép với gói zip, không có
+ * Cai-dat-Nhip.cmd, Go-cai-dat-Nhip.cmd), ghi <work>/nhip-setup.iss + Vietnamese.isl, rồi gọi ISCC → <out>/Nhip-Setup-<bản>.exe
+ * (+ .sha256). test: bản thử (tools/lib/setup-iss.mjs). issOnly: không gọi ISCC (máy không có Inno Setup, test). Trả
+ * { iss, stage, exe, sha, names }.
+ */
+export function buildSetup({ root = ROOT, out = path.join(root, 'dist'), work = path.join(root, '.tmp', 'setup'), nodeExe = process.execPath, log = console.log, test = false, issOnly = false } = {}) {
+  const { entries, version, arch } = packageEntries({ root, withRuntime: true, nodeExe, os: 'setup' });
+  const stageRoot = path.join(work, 'stage');
+  fs.rmSync(work, { recursive: true, force: true });
+  for (const e of entries) {
+    const to = path.join(stageRoot, ...e.name.split('/'));
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    if (e.data !== undefined) fs.writeFileSync(to, e.data); else fs.copyFileSync(e.file, to);
+  }
+  const stage = path.join(stageRoot, 'Nhip');
+  const isl = path.join(work, 'Vietnamese.isl');
+  writeBom(isl, fs.readFileSync(path.join(root, path.relative(ROOT, VIETNAMESE_ISL)), 'utf8'));
+  const iss = path.join(work, test ? 'nhip-setup-thu.iss' : 'nhip-setup.iss');
+  fs.mkdirSync(out, { recursive: true });
+  writeBom(iss, setupIss({ version, arch, stage, out: path.resolve(out), isl, icon: path.join(stage, 'assets', 'nhip.ico'),
+    ps1: fs.readFileSync(path.join(root, path.relative(ROOT, SETUP_PS1)), 'utf8'), test }));
+  const names = entries.map((e) => e.name);
+  if (issOnly) { log(`✔ ${path.relative(root, iss)} · ${entries.length} tệp trong ${path.relative(root, stage)}`); return { iss, stage, names }; }
+  const iscc = findIscc();
+  if (!iscc) throw new Error('chưa có Inno Setup 6 (ISCC.exe). Cài: winget install JRSoftware.InnoSetup, rồi chạy lại');
+  const t0 = Date.now();
+  const r = spawnSync(iscc, ['/Q', iss], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0) throw new Error(`ISCC báo lỗi (mã ${r.status}):\n${`${r.stdout || ''}${r.stderr || ''}`.trim().split('\n').slice(-15).join('\n')}`);
+  const exe = path.join(out, `Nhip-Setup-${version}${arch === 'x64' ? '' : `-${arch}`}${test ? '-thu' : ''}.exe`);
+  const buf = fs.readFileSync(exe);
+  const sha = crypto.createHash('sha256').update(buf).digest('hex');
+  fs.writeFileSync(`${exe}.sha256`, `${sha}  ${path.basename(exe)}\n`);
+  log(`✔ ${path.relative(root, exe)} · ${entries.length} tệp · ${(buf.length / 1048576).toFixed(1)} MB · ${Math.round((Date.now() - t0) / 1000)} giây`);
+  log(`  SHA-256 ${sha}`);
+  return { iss, stage, exe, sha, names };
+}
+
 const real = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };
 if (process.argv[1] && real(process.argv[1]).toLowerCase() === real(fileURLToPath(import.meta.url)).toLowerCase()) {
   const argv = process.argv.slice(2);
   const outIdx = argv.indexOf('--out');
+  const out = outIdx >= 0 ? path.resolve(argv[outIdx + 1]) : undefined;
   try {
-    buildPackage({ withRuntime: !argv.includes('--no-runtime'), out: outIdx >= 0 ? path.resolve(argv[outIdx + 1]) : undefined, os: argv.includes('--mac') ? 'macos' : 'windows' });
+    if (argv.includes('--setup') || argv.includes('--setup-thu')) buildSetup({ out, test: argv.includes('--setup-thu'), issOnly: argv.includes('--iss-only') });
+    else buildPackage({ withRuntime: !argv.includes('--no-runtime'), out, os: argv.includes('--mac') ? 'macos' : 'windows' });
   } catch (e) {
     console.error(`✖ ${e.message}`);
     process.exitCode = 1;

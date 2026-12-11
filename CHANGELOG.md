@@ -2,6 +2,15 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [2.3.0] — 2026-12-11
+
+### Trình cài một tệp cho Windows (`docs/trinh-cai-mot-tep.md`)
+- **`Nhip-Setup-<bản>.exe`:** tải một tệp, nhấp đúp, bấm Cài đặt. Không cần giải nén, không cần quyền quản trị; cài vào `%LOCALAPPDATA%\Programs\Nhip` kèm Node.js, tạo lối tắt Start Menu và Desktop, thêm mục **Nhịp TOEIC** vào Cài đặt → Ứng dụng. Bước cuối có ô **Mở Nhịp TOEIC ngay** và ô tuỳ chọn **Cài thêm Nói & Viết**. Gói zip vẫn có cho ai quen cách cũ; hai cách cài vào cùng chỗ, dùng chung dữ liệu học, và cài bằng trình mới lên bản cài zip thì mục Ứng dụng cũ được thay.
+- **Cài đè:** trình cài tự tắt Nhịp đang chạy (lưu dữ liệu đàng hoàng) và tiến trình còn sót của đúng bản cài, thay hẳn mã cũ; không bao giờ đụng `du-lieu`, `content\sessions`, `content\_inbox`, `tai-lieu` hay bộ máy Nói & Viết đã cài.
+- **Gỡ:** hộp thoại tiếng Việt "Gỡ, giữ dữ liệu học" / "Gỡ sạch (dữ liệu học vào Thùng rác)" / "Huỷ, chưa gỡ gì", có khung "Đang gỡ…" và báo cáo cuối. Còn tệp bị chương trình khác giữ thì báo đúng tệp đó, giữ lối tắt và mục Ứng dụng để gỡ lại.
+- **Thùng rác an toàn:** trước khi chuyển dữ liệu học vào Thùng rác, trình gỡ kiểm sức chứa Thùng rác và độ dài đường dẫn. Windows có thể xoá vĩnh viễn thư mục quá lớn mà vẫn báo thành công, nên khi không chắc an toàn, trình gỡ giữ nguyên dữ liệu và báo lại. Sau khi chuyển, nó kiểm mục có thật trong Thùng rác.
+- **Dựng và kiểm thử:** `npm run package -- --setup` (Inno Setup 6); `node tools/setup-e2e.mjs` kiểm cài → mở → cài đè khi đang chạy → gỡ khi tệp bị khoá → gỡ lại → cài lại → gỡ sạch; GitHub Actions dựng và kiểm thử trình cài mỗi lần phát hành. Chưa ký số: SmartScreen vẫn cảnh báo (More info → Run anyway); chi phí và lựa chọn ký số ghi trong tài liệu trên.
+
 ## [2.2.2] — 2026-12-10
 
 ### Chặng v7-0: không mất dữ liệu, nhãn trung thực, chấm đủ quy tắc (`docs/ke-hoach-v7.md` mục 2)
