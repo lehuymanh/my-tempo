@@ -20,9 +20,9 @@ const isMac = process.platform === 'darwin';
 
 /** Biến môi trường cho powershell.exe: bỏ PSModulePath (thừa hưởng từ PowerShell 7 thì Windows PowerShell nạp nhầm module của bản 7). */
 const psEnv = (extra = {}) => Object.fromEntries(Object.entries({ ...process.env, ...extra }).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
-function powershell(script, env) {
+function powershell(script, env, timeout = 24 * 3600 * 1000) {
   return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
-    { encoding: 'utf8', windowsHide: true, timeout: 24 * 3600 * 1000, env: psEnv(env) });
+    { encoding: 'utf8', windowsHide: true, timeout, env: psEnv(env) });
 }
 
 function jxa(script, env) {
@@ -108,9 +108,10 @@ async function askConsole(msg, buttons, def) {
 
 /**
  * Hỏi người dùng. Trả nhãn nút được bấm; null khi đóng hộp thoại (Esc, nút X) mà không có nút Huỷ, hoặc không hỏi được.
- * def, cancel: số thứ tự nút mặc định (Enter) và nút huỷ (Esc, nút X).
+ * def, cancel: số thứ tự nút mặc định (Enter) và nút huỷ (Esc, nút X). timeoutMs > 0 (Windows): quá hạn thì tự đóng hộp thoại,
+ * không để tiến trình gọi chờ mãi (trình mở báo lỗi lúc không ai ngồi trước máy).
  */
-export async function choose(msg, buttons, { title = 'Nhịp TOEIC', def = 0, cancel = null, icon = '', macIcon = 'caution' } = {}) {
+export async function choose(msg, buttons, { title = 'Nhịp TOEIC', def = 0, cancel = null, icon = '', macIcon = 'caution', timeoutMs = 0 } = {}) {
   const auto = process.env.NHIP_DIALOG_AUTO;
   if (auto !== undefined && auto !== '') {
     const i = Number(auto);
@@ -120,8 +121,10 @@ export async function choose(msg, buttons, { title = 'Nhịp TOEIC', def = 0, ca
   let idx = -1;
   const env = { NHIP_TITLE: title, NHIP_MSG: msg, NHIP_DEFAULT: def == null ? '' : String(def), NHIP_CANCEL: cancel == null ? '' : String(cancel) };
   if (isWin) {
-    const r = powershell(WIN_FORM, { ...env, NHIP_BUTTONS: buttons.join('\u001f'), NHIP_ICON: icon });
-    idx = r.status === 0 ? Number(String(r.stdout).trim()) : await askConsole(msg, buttons, def);
+    const r = powershell(WIN_FORM, { ...env, NHIP_BUTTONS: buttons.join('\u001f'), NHIP_ICON: icon }, timeoutMs || undefined);
+    // Quá hạn (spawnSync: status null, signal/ETIMEDOUT): trả mặc định, không chuyển sang hỏi trên dòng lệnh (chờ mãi trên TTY)
+    const timedOut = r.status === null && (r.error?.code === 'ETIMEDOUT' || !!r.signal);
+    idx = r.status === 0 ? Number(String(r.stdout).trim()) : timedOut ? (def ?? -1) : await askConsole(msg, buttons, def);
   } else if (isMac) {
     const r = jxa(MAC_DIALOG, { ...env, NHIP_BUTTONS_JSON: JSON.stringify(buttons), NHIP_MAC_ICON: macIcon });
     idx = r.status === 0 ? Number(String(r.stdout).trim()) : await askConsole(msg, buttons, def);
@@ -133,10 +136,10 @@ export async function choose(msg, buttons, { title = 'Nhịp TOEIC', def = 0, ca
 }
 
 /** Thông báo một nút OK. kind: 'info' | 'error' (biểu tượng). Luôn in ra dòng lệnh; tự trả lời (kiểm thử) thì không hiện hộp thoại. */
-export async function alert(msg, { title = 'Nhịp TOEIC', kind = 'info', icon = '' } = {}) {
+export async function alert(msg, { title = 'Nhịp TOEIC', kind = 'info', icon = '', timeoutMs = 0 } = {}) {
   console.log(msg);
   if (process.env.NHIP_DIALOG_AUTO !== undefined && process.env.NHIP_DIALOG_AUTO !== '') return;
-  if (isWin || isMac) await choose(msg, ['OK'], { title, def: 0, cancel: 0, icon, macIcon: kind === 'error' ? 'stop' : 'note' });
+  if (isWin || isMac) await choose(msg, ['OK'], { title, def: 0, cancel: 0, icon, macIcon: kind === 'error' ? 'stop' : 'note', timeoutMs });
 }
 
 const WIN_RECYCLE_CS = String.raw`

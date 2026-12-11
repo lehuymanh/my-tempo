@@ -81,15 +81,112 @@ CREATE TABLE IF NOT EXISTS files (
 CREATE TABLE IF NOT EXISTS changes (rev INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, client TEXT, coll TEXT NOT NULL, id TEXT NOT NULL, op TEXT NOT NULL);
 `;
 
+/**
+ * Cột bắt buộc của từng bảng Nhịp, đọc thẳng từ SCHEMA (CSDL tạm trong bộ nhớ) nên không thể lệch SCHEMA.
+ * → { bảng: [cột…] }; kèm tên các chỉ mục của Nhịp (để tránh trùng khi đổi tên bảng cũ).
+ */
+let schemaInfo = null;
+function readSchema() {
+  if (schemaInfo) return schemaInfo;
+  const m = new (getDatabaseSync())(':memory:');
+  try {
+    m.exec(SCHEMA);
+    const columns = {};
+    for (const { name } of m.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all()) {
+      columns[name] = m.prepare('SELECT name FROM pragma_table_info(?)').all(name).map((r) => r.name);
+    }
+    const indexes = m.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL").all().map((r) => r.name);
+    schemaInfo = { columns, indexes: new Set(indexes) };
+  } finally { m.close(); }
+  return schemaInfo;
+}
+export const requiredColumns = () => readSchema().columns;
+
+const stamp = () => new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+
+/**
+ * nhip.db có thể do ứng dụng khác (vd. MyTempo) tạo trước, bảng trùng tên nhưng khác cột: CREATE TABLE IF NOT EXISTS
+ * bỏ qua rồi CREATE INDEX báo "no such column". Với mỗi bảng thiếu cột: đổi tên thành <bảng>_cu_<ngày giờ> (không xoá
+ * dữ liệu), tạo bảng Nhịp mới, chép lại các dòng có data JSON hợp lệ và có id. Một giao dịch; lỗi thì không đổi gì.
+ * Trả về [{ table, backup, copied, total }] (rỗng nếu không có gì lệch).
+ */
+function healSchema(db) {
+  const { columns, indexes } = readSchema();
+  const findDrift = () => Object.keys(columns).filter((t) => hasTable(db, t)
+    && !columns[t].every((c) => db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(t, c)));
+  if (!findDrift().length) return [];
+  const ts = stamp();
+  const report = [];
+  // Đổi tên bảng cha (exercises) không được kéo khoá ngoại của bảng con sang tên cũ
+  db.exec('PRAGMA foreign_keys = OFF; PRAGMA legacy_alter_table = ON;');
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    // Tính lại trong giao dịch: tiến trình khác mở cùng lúc có thể đã nâng cấp xong (tránh sao lưu thừa _cu_…_2)
+    const drift = findDrift();
+    if (!drift.length) { db.exec('COMMIT'); return []; }
+    const olds = {};
+    for (const t of drift) {
+      let backup = `${t}_cu_${ts}`;
+      for (let i = 2; hasTable(db, backup); i++) backup = `${t}_cu_${ts}_${i}`;
+      // Tên chỉ mục đi theo bảng khi đổi tên: chỉ mục cũ trùng tên chỉ mục Nhịp thì bỏ (dữ liệu vẫn nguyên ở bảng sao lưu)
+      for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL AND tbl_name = ?").all(t)) {
+        if (indexes.has(name)) db.exec(`DROP INDEX "${name}"`);
+      }
+      db.exec(`ALTER TABLE "${t}" RENAME TO "${backup}"`);
+      olds[t] = backup;
+    }
+    db.exec(SCHEMA);
+    const st = prepare(db);
+    for (const t of drift) {
+      // meta, daily là WITHOUT ROWID: không có cột rowid để sắp xếp
+      const noRowid = /WITHOUT\s+ROWID/i.test(db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(olds[t])?.sql || '');
+      const rows = db.prepare(`SELECT * FROM "${olds[t]}"${noRowid ? '' : ' ORDER BY rowid'}`).all();
+      let copied = 0;
+      const coll = Object.keys(TABLE).find((k) => TABLE[k] === t);
+      if (coll) {
+        rows.forEach((r, i) => {
+          let rec; try { rec = JSON.parse(r.data); } catch { return; }
+          if (!rec || typeof rec !== 'object' || Array.isArray(rec) || rec.id == null || rec.id === '') return;
+          // Bảng cũ có cột riêng thì bù vào chỗ bản ghi thiếu (notes MyTempo: kind, updated_at → date)
+          if (t === 'notes') rec = { ...rec, date: rec.date || str(r.updated_at)?.slice(0, 10) || '', kind: rec.kind || r.kind || 'note' };
+          try { PUT[coll](st, rec, Number.isInteger(r.pos) ? r.pos : i); copied++; } catch { /* dòng hỏng ở lại bản sao lưu */ }
+        });
+      } else {
+        // Bảng không có hàm put: chép các cột chung, dòng vi phạm ràng buộc bị bỏ qua
+        const common = columns[t].filter((c) => db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(olds[t], c));
+        if (common.length) {
+          const list = common.map((c) => `"${c}"`).join(', ');
+          db.exec(`INSERT OR IGNORE INTO "${t}" (${list}) SELECT ${list} FROM "${olds[t]}"`);
+          copied = db.prepare(`SELECT count(*) AS n FROM "${t}"`).get().n;
+        }
+      }
+      report.push({ table: t, backup: olds[t], copied, total: rows.length });
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* đã huỷ */ }
+    throw err;
+  } finally { db.exec('PRAGMA legacy_alter_table = OFF; PRAGMA foreign_keys = ON;'); }
+  return report;
+}
+
 export async function openDb(file, { readOnly = false } = {}) {
   const { DatabaseSync } = await loadSqlite();
   if (!readOnly) fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file, readOnly ? { readOnly: true } : {});
-  if (!readOnly) {
-    db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
-    db.exec(SCHEMA);
-  } else db.exec('PRAGMA busy_timeout = 3000;');
-  return { db, st: readOnly ? null : prepare(db), file };
+  let migrated = [];
+  try {
+    if (!readOnly) {
+      db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
+      migrated = healSchema(db);
+      db.exec(SCHEMA);
+    } else db.exec('PRAGMA busy_timeout = 3000;'); // chỉ đọc (MCP): không bao giờ nâng cấp bảng
+  } catch (err) {
+    try { db.close(); } catch { /* đã đóng */ }
+    throw new Error(`Không mở được cơ sở dữ liệu ${file}: ${err.message}`);
+  }
+  for (const m of migrated) console.warn(`Đã nâng cấp bảng ${m.table} cũ (lưu bản gốc ở ${m.backup}; chép ${m.copied}/${m.total} dòng)`);
+  return { db, st: readOnly ? null : prepare(db), file, migrated };
 }
 
 function prepare(db) {

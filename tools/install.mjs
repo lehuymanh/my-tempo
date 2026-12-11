@@ -275,6 +275,50 @@ export async function stopRunning(target, { timeoutMs = 25000 } = {}) {
   return 'khong-chay';
 }
 
+// ---------- Tiến trình còn sót của bản cài ----------
+
+/** Danh sách tiến trình (Windows): [{ pid, ppid, exe, cmd }]. Rỗng khi không hỏi được. */
+export function listProcesses() {
+  if (!isWin) return [];
+  const r = powershell("[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false\nGet-CimInstance Win32_Process | Select-Object @{n='pid';e={[int]$_.ProcessId}}, @{n='ppid';e={[int]$_.ParentProcessId}}, @{n='exe';e={$_.ExecutablePath}}, @{n='cmd';e={$_.CommandLine}} | ConvertTo-Json -Compress");
+  try { const j = JSON.parse(String(r.stdout || '').trim() || '[]'); return Array.isArray(j) ? j : [j]; } catch { return []; }
+}
+
+/** Tắt một tiến trình cùng cây con của nó (Windows). */
+export function killTree(pid) {
+  spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: 30000 });
+}
+
+/**
+ * Tắt tiến trình còn sót của ĐÚNG bản cài này (vd. trình mở launch.mjs đang chờ hộp thoại lỗi, bộ máy Nói & Viết mồ côi): tệp
+ * chạy nằm trong thư mục cài, hoặc Node/Python (của máy) có dòng lệnh trỏ tới <cài>\tools\ (không đụng trình soạn thảo hay chương trình khác); kèm mọi tiến trình con (python.exe của .venv sinh ra
+ * Python gốc ở ngoài thư mục cài). So đường dẫn không phân biệt hoa thường, theo ranh giới thư mục (Nhip2 không dính "Nhip").
+ * Không bao giờ đụng chính mình và tiến trình cha. list, kill, self để kiểm thử. Trả danh sách pid đã tắt.
+ */
+export function stopLeftoverProcesses(target, { list = listProcesses, kill = killTree, self = process.pid } = {}) {
+  const roots = new Set([path.resolve(target), real(target)].map((p) => p.replace(/[\\/]+$/, '').toLowerCase()));
+  const procs = list() || [];
+  const byPid = new Map(procs.map((p) => [Number(p.pid), p]));
+  const safe = new Set();
+  for (let pid = self; pid && byPid.has(pid) && !safe.has(pid); pid = Number(byPid.get(pid).ppid)) safe.add(pid);
+  safe.add(self);
+  const inside = (s) => { const t = String(s || '').toLowerCase().replace(/\//g, '\\'); return [...roots].some((r) => t.startsWith(`${r}\\`)); };
+  const refs = (s) => { const t = String(s || '').toLowerCase().replace(/\//g, '\\'); return [...roots].some((r) => t.includes(`${r}\\tools\\`)); };
+  // Dòng lệnh chỉ tính khi tệp chạy là runtime Nhịp tự dùng (Node, Python): trình soạn thảo mở một tệp trong tools\ không bị tắt
+  const ours = (exe) => /^(node|python|pythonw)(\.exe)?$/.test(String(exe || '').replace(/\//g, '\\').split('\\').pop().toLowerCase());
+  const hit = new Set(procs.filter((p) => !safe.has(Number(p.pid)) && (inside(p.exe) || (ours(p.exe) && refs(p.cmd)))).map((p) => Number(p.pid)));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const p of procs) {
+      const pid = Number(p.pid);
+      if (!hit.has(pid) && !safe.has(pid) && hit.has(Number(p.ppid))) { hit.add(pid); grew = true; }
+    }
+  }
+  const top = [...hit].filter((pid) => !hit.has(Number(byPid.get(pid)?.ppid)));
+  for (const pid of top) { try { kill(pid); } catch { /* bỏ qua */ } }
+  return [...hit];
+}
+
 // ---------- Windows: lối tắt, mục Ứng dụng ----------
 
 // Lối tắt qua IShellLinkW (Unicode). WScript.Shell ghi đường dẫn bằng bảng mã ANSI: tên tài khoản có dấu
@@ -540,28 +584,43 @@ export function userDataSize(target) {
 }
 const mb = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(n < 104857600 ? 1 : 0).replace('.', ',')} MB`);
 
+// Thư mục rỗng bị khoá (Windows: EBUSY, ENOTEMPTY, EPERM) thì bỏ qua: không bao giờ ném lỗi ra ngoài trình gỡ
 function prune(dir, root) {
-  for (const d of fs.readdirSync(dir, { withFileTypes: true })) if (d.isDirectory()) prune(path.join(dir, d.name), root);
-  if (dir !== root && !fs.readdirSync(dir).length) fs.rmdirSync(dir);
+  let list = [];
+  try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const d of list) if (d.isDirectory()) prune(path.join(dir, d.name), root);
+  try { if (dir !== root && !fs.readdirSync(dir).length) fs.rmdirSync(dir); } catch { /* còn bị giữ: stillThere báo lại */ }
 }
+
+/** Tệp cần để THỬ LẠI việc gỡ (Windows: Go-cai-dat-Nhip.cmd, install.mjs, dialog.mjs, runtime/node.exe): xoá cuối cùng, và chỉ khi mọi tệp khác đã xoá được. */
+const RETRY_FILES = new Set(['Go-cai-dat-Nhip.cmd', 'Go-cai-dat-Nhip.command', 'tools/install.mjs', 'tools/lib/dialog.mjs', 'runtime/node.exe', 'runtime/node']);
+// Xoá cuối: tệp gỡ lại và dấu nhận bản cài (thiếu dấu thì lần gỡ lại bị uninstallRefusal từ chối)
+const isLast = (r) => RETRY_FILES.has(r) || r === MARKER;
 
 /**
  * Gỡ tệp ứng dụng (giữ dữ liệu học và dấu nhận bản cài, trừ khi wipeData: xoá vĩnh viễn cả dữ liệu học). Từ chối thư mục không
  * phải bản cài Nhịp. Tệp đang bị khoá (Windows) thì thử lại vài lần; còn không xoá được thì bỏ qua, trả trong `failed`.
+ * keepRetry: không xoá tệp gỡ lại (lượt đầu của "gỡ sạch": lượt xoá dữ liệu còn phải chạy sau, có thể hỏng và cần thử lại).
+ * Tệp gỡ lại và dấu nhận bản cài chỉ bị xoá khi mọi tệp khác thuộc phạm vi lượt này đã hết (kể cả sót từ lượt trước).
  * Trả số tệp đã xoá (thuộc tính failed: danh sách tệp không xoá được).
  */
-export function uninstall(target, { wipeData = false } = {}) {
+export function uninstall(target, { wipeData = false, keepRetry = false } = {}) {
   const refused = uninstallRefusal(target);
   if (refused) throw new Error(`không gỡ: ${refused}`);
   let removed = 0;
   const failed = [];
   // Liên kết tượng trưng: fs.rmSync chỉ xoá chính liên kết, không đụng tới tệp hay thư mục nó trỏ tới
-  for (const r of listFiles(target, target, { links: true })) {
-    if (!wipeData && isKept(r)) continue;
-    try { fs.rmSync(path.join(target, ...r.split('/')), { force: true, maxRetries: 5, retryDelay: 300 }); removed++; } catch { failed.push(r); }
+  const rm = (r) => { try { fs.rmSync(path.join(target, ...r.split('/')), { force: true, maxRetries: 5, retryDelay: 300 }); removed++; } catch { failed.push(r); } };
+  const todo = listFiles(target, target, { links: true }).filter((r) => wipeData || !isKept(r));
+  for (const r of todo) if (!isLast(r)) rm(r);
+  // Còn tệp không xoá được thì giữ tệp gỡ lại: người học thử gỡ lại được (sau khi khởi động lại máy)
+  if (!failed.length && !keepRetry) {
+    let others = [];
+    try { others = listFiles(target, target, { links: true }).filter((r) => !isLast(r) && (wipeData || !isKept(r))); } catch { others = ['?']; }
+    if (!others.length) for (const r of todo) if (isLast(r)) rm(r);
   }
   prune(target, target);
-  if (!fs.readdirSync(target).length) fs.rmdirSync(target);
+  try { if (!fs.readdirSync(target).length) fs.rmdirSync(target); } catch { /* bỏ qua */ }
   const out = new Number(removed);
   out.failed = failed;
   return out;
@@ -598,6 +657,12 @@ export function trashUserData(target, { trashFn = trash } = {}) {
   return { ok: true, how: r.how, name };
 }
 
+/** Câu báo Nhịp đang chạy mà không tắt được. 'ban-cu': bản cũ có cửa sổ riêng; 'khong-tat-duoc': chạy ngầm (không có cửa sổ nào để đóng). */
+function runningMsg(st, then) {
+  if (st === 'ban-cu') return `Nhịp đang mở bằng bản cũ có cửa sổ riêng. Đóng cửa sổ Nhịp (cửa sổ đen) rồi ${then}.`;
+  return `Nhịp đang chạy ngầm và chưa tắt được. Đóng các thẻ trình duyệt đang mở Nhịp (hoặc khởi động lại máy) rồi ${then}.`;
+}
+
 /** Mở Nhịp sau khi cài (tools/launch.mjs, tách khỏi trình cài). */
 function openAfterInstall(target) {
   try { spawn(nodeAbs(target), [path.join(target, 'tools', 'launch.mjs')], { cwd: target, detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch { /* bỏ qua */ }
@@ -624,39 +689,61 @@ async function runUninstall(a, target) {
 
   const st = await stopRunning(target);
   if (st === 'ban-cu' || st === 'khong-tat-duoc') {
-    const msg = 'Nhịp đang mở. Đóng cửa sổ Nhịp (cửa sổ đen) rồi gỡ lại.';
+    const msg = runningMsg(st, 'gỡ lại');
     if (ask) await alert(msg, { kind: 'error' }); else console.log(`▲ ${msg}`);
     return 1;
   }
   if (st === 'da-tat') console.log('  Đã tắt Nhịp đang chạy.');
-  if (isWin) { removeShortcuts(); unregisterApp(target); }
-  if (isMac) removeMacApps(target);
+  if (isWin) {
+    const left = stopLeftoverProcesses(target);
+    if (left.length) console.log(`  Đã tắt ${left.length} tiến trình còn sót của Nhịp.`);
+  }
 
-  const n = uninstall(target);
+  // "Gỡ sạch": lượt đầu giữ tệp gỡ lại (Go-cai-dat-Nhip.cmd, install.mjs…); lượt xoá dữ liệu xoá chúng và dấu nhận CUỐI CÙNG, và chỉ khi mọi thứ khác đã hết
+  const n = uninstall(target, { keepRetry: wipe });
+  const stuck = [...n.failed];
   let dataNote = `Dữ liệu học vẫn ở ${target} (cài lại là thấy).`;
   let ok = !n.failed.length;
+  let dataDone = false;
   if (wipe && fs.existsSync(target)) {
     if (toTrash) {
       const t = trashUserData(target);
       if (t.ok) {
+        const m = uninstall(target, { wipeData: true });
+        stuck.push(...m.failed);
         dataNote = `Dữ liệu học đã vào ${t.how}: mục "${t.name}". Khôi phục được tới khi bạn dọn Thùng rác.`;
-        uninstall(target, { wipeData: true });
+        dataDone = true;
+        if (m.failed.length) ok = false;
       } else {
         ok = false;
         dataNote = `Dữ liệu học vẫn ở ${target}: chưa chuyển được vào Thùng rác (${t.error}). Không có gì bị xoá.`;
       }
     } else {
       const m = uninstall(target, { wipeData: true });
-      dataNote = 'Đã xoá cả dữ liệu học.';
-      if (m.failed.length) ok = false;
+      stuck.push(...m.failed);
+      if (m.failed.length) {
+        ok = false;
+        dataNote = `Chưa xoá hết dữ liệu học: còn ${m.failed.length} tệp đang bị chương trình khác giữ (vd. ${m.failed[0]}).`;
+      } else { dataNote = 'Đã xoá cả dữ liệu học.'; dataDone = true; }
     }
   }
-  const stillThere = fs.existsSync(target) ? listFiles(target, target, { links: true }).filter((r) => !isKept(r)) : [];
-  const head = `Đã gỡ ${APP_NAME} (${n} tệp ứng dụng)${wipe && dataNote.startsWith('Đã xoá') ? ', kể cả dữ liệu học' : ''}.`;
-  const tailNote = stillThere.length ? `\n\n▲ Còn ${stillThere.length} tệp đang bị chương trình khác giữ (vd. ${stillThere[0]}): khởi động lại máy rồi gỡ lại.` : '';
-  console.log(`Đã gỡ Nhịp (${n} tệp)${wipe && dataNote.startsWith('Đã xoá') ? ', kể cả dữ liệu học.' : '.'} ${dataNote}${tailNote}`);
-  if (ask) await alert(`${head}\n\n${dataNote}${tailNote}`, { kind: ok && !stillThere.length ? 'info' : 'error', icon: '' });
-  return ok && !stillThere.length ? 0 : 1;
+  // Còn gì sót (với "gỡ sạch": kể cả dữ liệu học và dấu nhận) thì chưa xong, dù mọi lệnh xoá không báo lỗi
+  let stillThere = [];
+  try { stillThere = fs.existsSync(target) ? listFiles(target, target, { links: true }).filter((r) => wipe || !isKept(r)) : []; } catch { /* bỏ qua */ }
+  if (wipe && dataDone && stillThere.length) { dataNote = `Chưa xoá hết dữ liệu học: còn ${stillThere.length} tệp (vd. ${stillThere[0]}).`; dataDone = false; }
+  // Lối tắt, mục Cài đặt → Ứng dụng, ứng dụng macOS chỉ gỡ khi tệp ứng dụng đã hết: còn tệp thì giữ để người học gỡ lại được
+  const gone = ok && !stillThere.length;
+  if (gone) {
+    try { if (isWin) { removeShortcuts(); unregisterApp(target); } if (isMac) removeMacApps(target); } catch (e) { console.log(`▲ Chưa gỡ hết lối tắt: ${e.message}`); }
+  }
+  const kemDuLieu = wipe && dataDone ? ', kể cả dữ liệu học' : '';
+  const head = `${gone ? 'Đã gỡ' : 'Gỡ chưa xong:'} ${APP_NAME} (${n} tệp ứng dụng)${kemDuLieu}.`;
+  const tailNote = stuck.length
+    ? `\n\n▲ Còn ${stuck.length} tệp đang bị chương trình khác giữ (vd. ${stuck[0]}). Mục Nhịp TOEIC trong Cài đặt → Ứng dụng và lối tắt vẫn còn: khởi động lại máy rồi gỡ lại.`
+    : (gone ? '' : '\n\n▲ Mục Nhịp TOEIC trong Cài đặt → Ứng dụng và lối tắt vẫn còn: xử lý điều trên rồi gỡ lại.');
+  console.log(`${gone ? 'Đã gỡ Nhịp' : 'Gỡ chưa xong: Nhịp'} (${n} tệp)${kemDuLieu}. ${dataNote}${tailNote}`);
+  if (ask) await alert(`${head}\n\n${dataNote}${tailNote}`, { kind: gone ? 'info' : 'error', icon: '' });
+  return gone ? 0 : 1;
 }
 
 async function runInstall(a, target) {
@@ -669,7 +756,7 @@ async function runInstall(a, target) {
   const update = !inPlace && fs.existsSync(path.join(target, 'index.html'));
   if (update) {
     const st = await stopRunning(target);
-    if (st === 'ban-cu' || st === 'khong-tat-duoc') { console.log('▲ Nhịp đang mở. Đóng cửa sổ Nhịp (cửa sổ đen) rồi chạy lại trình cài.'); return 1; }
+    if (st === 'ban-cu' || st === 'khong-tat-duoc') { console.log(`▲ ${runningMsg(st, 'chạy lại trình cài')}`); return 1; }
     if (st === 'da-tat') console.log('  Đã tắt Nhịp đang mở để cập nhật (trang đang mở sẽ tự kết nối lại).');
   }
   if (!inPlace) {
