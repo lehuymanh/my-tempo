@@ -23,6 +23,54 @@
     </span>`;
   }
 
+  function importExamPack() {
+    const say = (t) => {
+      const el = document.querySelector('[data-exam-import-status]');
+      if (!el) return;
+      el.hidden = !t;
+      el.textContent = t;
+    };
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.zip,application/zip';
+    input.addEventListener('change', async () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const ok = await TA.ui.confirm({
+        title: 'Nhập gói đề vào sổ?',
+        message: 'Đề trong gói sẽ vào buổi học trên máy này. Nếu đã có buổi cùng mã, bản cũ không bị xoá: nó được giữ cạnh đó trong thư mục bắt đầu bằng _cu- để bạn tự xoá khi không cần.',
+        confirmLabel: 'Nhập gói này',
+      });
+      if (!ok) return;
+      say(`Đang gửi ${file.name}… 0%`);
+      try {
+        const r = await new Promise((resolve, reject) => {
+          const x = new window.XMLHttpRequest();
+          x.open('POST', '/api/exam-pack/import', true);
+          x.setRequestHeader('X-Nhip', '1');
+          x.setRequestHeader('Content-Type', 'application/zip');
+          if (x.upload) x.upload.onprogress = (e) => say(`Đang gửi ${file.name}… ${e.lengthComputable ? Math.round((e.loaded / e.total) * 100) : 0}%`);
+          x.onload = () => {
+            let j = null;
+            try { j = JSON.parse(x.responseText); } catch { /* không phải JSON */ }
+            if (x.status >= 200 && x.status < 300 && j && j.ok) resolve(j);
+            else reject(new Error(x.status === 401 ? 'Máy chủ Nhịp vừa khởi động lại: hãy tải lại trang (F5).' : (j && j.error) || `Lỗi máy chủ (HTTP ${x.status})`));
+          };
+          x.onerror = () => reject(new Error('Mất kết nối với máy chủ Nhịp. Bấm biểu tượng Nhịp TOEIC để mở lại.'));
+          x.send(file);
+        });
+        say('Đang nạp đề vào sổ…');
+        TA.bus.emit('content:changed', { via: 'exam-pack' });
+        say('');
+        TA.ui.toast(`Đã nhập ${r.title}: ${r.exercises} bài, ${r.questions} câu.${r.backup ? ` Bản cũ giữ ở ${r.backup}.` : ''}`, { type: 'ok', timeout: 9000 });
+      } catch (e) {
+        say('');
+        TA.ui.toast(`Không nhập được gói đề: ${e.message}`, { type: 'error', timeout: 9000 });
+      }
+    });
+    input.click();
+  }
+
   TA.registry.page({
     id: 'practice', path: '/practice', title: 'Bài tập & kết quả',
     nav: { label: 'Bài tập', icon: 'clipboard', order: 40, mobile: true, group: ['mistakes'] },
@@ -50,7 +98,11 @@
             <h1 class="page-title">Bài tập & kết quả</h1>
             <p class="page-lede">Ghi kết quả và lỗi sai để biết Part nào cần luyện tiếp.</p>
           </div>
-          <div class="page-actions"><a class="btn" href="#/mock/new">${TA.icon('clock')}Tạo đề thi thử</a><button type="button" class="btn btn--primary" data-action="new">${TA.icon('plus')}Ghi bài tập</button></div>
+          <div class="page-actions">
+            ${TA.storage && TA.storage.mode === 'server' ? html`<button type="button" class="btn" data-action="import-exam">${TA.icon('upload')}Nhập gói đề…</button><span class="small muted" data-exam-import-status hidden></span>` : ''}
+            <a class="btn" href="#/mock/new">${TA.icon('clock')}Tạo đề thi thử</a>
+            <button type="button" class="btn btn--primary" data-action="new">${TA.icon('plus')}Ghi bài tập</button>
+          </div>
         </header>
 
         <nav class="subnav" aria-label="Phân mục luyện tập">
@@ -111,6 +163,7 @@
       ctx.on('click', '[data-status]', (e, b) => ctx.setQuery({ status: b.dataset.status }));
       ctx.on('change', '[data-filter]', (e, el) => ctx.setQuery({ [el.dataset.filter]: el.value }));
       ctx.on('click', '[data-action="new"]', () => TA.forms.exercise());
+      ctx.on('click', '[data-action="import-exam"]', () => importExamPack());
       // Nút tên bài trong hàng cho phép mở bằng bàn phím; cú click của nút nổi lên tới hàng này
       ctx.on('click', 'tr[data-action="edit"]', (e, tr) => {
         if (e.target.closest('[data-stop]')) return;

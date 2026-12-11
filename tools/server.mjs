@@ -89,6 +89,7 @@ const MAX_MOCK_JSON = 1024 * 1024;
 const DRAIN_MAX = 64 * 1024 * 1024;
 // Gói sách Từ điển Hình ảnh (.zip, vài chục MB; ảnh webp đã nén nên zip ≈ dữ liệu): ghi luồng vào tệp tạm, trần 1 GB
 const VD_ZIP_MAX = 1024 * 1024 * 1024;
+const EXAM_ZIP_MAX = 2 * 1024 * 1024 * 1024;
 const FILE_ID_RE = /^[\w.-]{1,80}$/;
 
 function args(argv) {
@@ -572,6 +573,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (p === '/api/word-image/pick' && m === 'POST') return apiWordImagePick(req, res);
     if (p === '/api/mock' && m === 'POST') return apiMock(req, res);
     if (p === '/api/visual-dict/import' && m === 'POST') return apiVisualDictImport(req, res);
+    if (p === '/api/exam-pack/import' && m === 'POST') return apiExamPackImport(req, res);
     if (p === '/api/setup-ai' && m === 'GET') return send(res, 200, { rows: setupAi.plan({ root, ...setupEnv }) });
     if (p === '/api/setup-ai' && m === 'POST') {
       await readJson(req);
@@ -679,6 +681,34 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     } finally {
       if (got) fs.rmSync(got.tmp, { force: true });
       vdBusy = false;
+    }
+  }
+
+  // ---------- Nhập gói đề thi thử (tools/lib/exam-pack.mjs) ----------
+  let examPackBusy = false;
+  async function apiExamPackImport(req, res) {
+    if (examPackBusy) throw new HttpError(409, 'đang nhập một gói đề khác, chờ xong rồi thử lại', { close: true });
+    examPackBusy = true;
+    let got = null;
+    try {
+      const len = declaredLength(req);
+      if (len != null && len > EXAM_ZIP_MAX) throw new HttpError(413, `gói đề lớn hơn ${sizeText(EXAM_ZIP_MAX)}`, { close: true });
+      if (len != null && free(tepDir) < 2 * len) throw new HttpError(507, 'ổ đĩa không đủ chỗ trống (cần ít nhất gấp đôi cỡ gói)', { close: true });
+      got = await receive(req, tepDir, EXAM_ZIP_MAX, 'de');
+      const { installExamPack } = await import('./lib/exam-pack.mjs');
+      let out;
+      try {
+        out = await installExamPack(got.tmp, { root, build: buildContent });
+      } catch (e) {
+        if (e.status === 400) throw new HttpError(400, `gói đề không dùng được: ${e.message}`);
+        log(`[nhip] nhập gói đề lỗi: ${e.message}`);
+        throw new HttpError(500, 'không ghi được đề vào sổ (đóng chương trình đang mở thư mục đó rồi thử lại); dữ liệu cũ vẫn nguyên nếu chưa thay');
+      }
+      log(`Nhập gói đề: ${out.title} · ${out.exercises} bài · ${out.questions} câu · ${out.files} tệp`);
+      return send(res, 200, { ok: true, ...out });
+    } finally {
+      if (got) fs.rmSync(got.tmp, { force: true });
+      examPackBusy = false;
     }
   }
 

@@ -149,3 +149,18 @@ Cần bạn trả lời: câu 188–200 chưa có đáp án: bạn có khoá kh�
 ## 8. Không hỏi được (`claude -p`, agent con, tác vụ hẹn giờ)
 
 Không làm: đoán tệp nghe nào là Part nào, dùng `--ngoai-du-an`, đổi đáp án đã có, `mock fill --overwrite`, `mock audio --overwrite`, `mock cues --overwrite`, xoá tệp hộp thư, gọi mạng (`mock cues` chạy cục bộ nên dùng được; đừng chỉnh `--min-silence`, `--skip-intro` để ép số đoạn khớp mà không có căn cứ). Làm hết phần chắc chắn (`mock new` với tệp đã nhận dạng được, `--dry-run` cho phần còn lại), ghi từng câu cần hỏi vào "Cần bạn trả lời".
+
+## 9. Gói zip để cài sang máy khác
+
+Khi người học đã có một buổi đề trên máy (ví dụ mười đề ETS) và muốn **một tệp zip để cài lại hoặc chép sang máy khác**, làm giống gói sách 4800 từ (`tools/visual-dict.mjs pack` → nút Nhập gói sách). Không đưa zip vào git, không đưa vào `npm run package`, không đăng lên mạng.
+
+```bash
+node tools/content.mjs exam-pack --session <id-buổi>
+node tools/content.mjs exam-pack --session 2026-12-12-de-thi-ets-2026 --out "E:/ocar/tai-lieu/goi-de-ets-2026.zip"
+```
+
+- Mặc định ghi `.tmp/goi-de-<id>.zip` (lệnh `clean` xoá `.tmp/`). Người học đã có chỗ giữ gói sách (cạnh `goi-sach-visual-toeic-*.zip`) thì `--out` vào đúng chỗ đó và nói đường dẫn trong báo cáo.
+- Zip chỉ gồm `nhip-goi-de.json`, `session.json`, `lesson.md` (nếu có) và những tệp nghe/ảnh mà `session.json` đang trỏ (`tai-lieu/<id>/…`). Không gói PDF scan cả cuốn, không gói tệp không được buổi dùng.
+- Cùng lệnh cho mọi buổi đã dựng xong (mục 1–7), không chỉ một bộ ETS. Chỉ nhận ảnh và âm thanh `wav`, `mp3`, `m4a`, `png`, `jpg`, `webp`. Đường `.pdf` trong `session.json` làm lệnh từ chối cả gói: đề in scan để ngoài zip.
+- Cài: mở Nhịp bằng biểu tượng **Nhịp TOEIC** (không phải `index.html`) → **Bài tập** → **Nhập gói đề…**. Máy chủ giải vào `content/sessions/<id>/` và `tai-lieu/<id>/`, rồi `build`. Buổi cùng mã đã có thì đổi tên thành `content/sessions/_cu-<ngày-giờ>-<id>/` và `tai-lieu/_cu-…` (thư mục `_` không vào bản build); không xoá.
+- Không hỏi được: vẫn chạy `exam-pack` nếu buổi đã có trên máy; không tự nhập đè buổi của người học bằng zip. Ghi đường dẫn zip vào báo cáo.

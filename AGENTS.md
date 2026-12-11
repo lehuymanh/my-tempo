@@ -31,6 +31,7 @@ Node ≥ 18, không dependency: không `npm install`, không thêm thư viện. 
 | Âm thanh, ảnh cho từ vựng (gọi mạng) | `node tools/content.mjs audio <session-id> [--dry-run]`, `node tools/content.mjs image <session-id> --auto` |
 | Bài chép chính tả từ bài nghe, video + phụ đề, YouTube (chỉ nhúng); quy trình `docs/agent/chep-chinh-ta.md` | `node tools/content.mjs dictation new <session-id> --from <exercise-id>`, `… dictation import …`, `… dictation check <session-id>` |
 | Đề thi thử trên máy (dựng, nhập bảng đề, điền chữ, băng nghe, mốc câu); quy trình `docs/agent/de-thi.md` | `node tools/content.mjs mock new …`, `… mock import <tệp>`, `… mock fill …`, `… mock audio …`, `… mock cues …` |
+| Gói buổi đề thành zip để cài sang máy khác (không vào git); nhập trên trang Bài tập; quy trình `docs/agent/de-thi.md` mục 9 | `node tools/content.mjs exam-pack [--session <id>] [--out <tệp.zip>]` |
 | Liệt kê buổi, kiểm tra nội dung, đóng gói `data/content.js` | `npm run list`, `npm run validate`, `npm run build` |
 | Build + toàn bộ test (pytest `engine/` chỉ khi `engine/` đổi, ép bằng `npm run check -- --engine`); rồi xoá `.tmp/` | `npm run check` (**bắt buộc** trước khi báo xong), `node tools/content.mjs clean` |
 | Chạy ứng dụng (thử với dữ liệu tạm); chạy thử tĩnh không SQLite | `node tools/server.mjs [--port 5180] [--data .tmp/du-lieu]`, `node tools/launch.mjs`, `node tools/serve.mjs` |

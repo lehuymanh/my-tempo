@@ -1,0 +1,367 @@
+/**
+ * Gói đề thi thử (buổi + tệp nghe/ảnh) thành một zip để chép sang máy cài Nhịp.
+ * Không vào git, không vào gói phát hành. Nhập ở trang Bài tập → Nhập gói đề… (cần mở bằng biểu tượng Nhịp).
+ *
+ *   packExam({ sessionDir, mediaDir, out }) → { out, bytes, id, title, exercises, questions, files }
+ *   installExamPack(zipPath, { root, build }) → { id, title, exercises, questions, files, backup }
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+export const KIND = 'nhip-goi-de';
+export const MANIFEST = 'nhip-goi-de.json';
+const ID_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]{0,60}$/;
+const FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(?:wav|mp3|m4a|png|jpe?g|webp)$/i;
+const MB = 1024 * 1024;
+const MAX_SESSION = 48 * MB;
+const MAX_LESSON = 1 * MB;
+const MAX_ZIP = 2 * 1024 * MB;
+
+const bad = (msg) => { const e = new Error(msg); e.status = 400; return e; };
+
+let CRC_TABLE = null;
+function crc32(buf, crc = 0xffffffff) {
+  if (!CRC_TABLE) {
+    CRC_TABLE = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      CRC_TABLE[n] = c >>> 0;
+    }
+  }
+  for (let i = 0; i < buf.length; i++) crc = CRC_TABLE[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
+  return crc >>> 0;
+}
+const crcEnd = (crc) => (crc ^ 0xffffffff) >>> 0;
+
+function fileCrc(file) {
+  return new Promise((resolve, reject) => {
+    let crc = 0xffffffff;
+    let size = 0;
+    const rs = fs.createReadStream(file);
+    rs.on('data', (c) => { crc = crc32(c, crc); size += c.length; });
+    rs.on('error', reject);
+    rs.on('end', () => resolve({ crc: crcEnd(crc), size }));
+  });
+}
+
+function writeBuf(stream, buf) {
+  return new Promise((resolve, reject) => {
+    stream.write(buf, (e) => (e ? reject(e) : resolve()));
+  });
+}
+
+function pipeFile(stream, file) {
+  return new Promise((resolve, reject) => {
+    const rs = fs.createReadStream(file);
+    rs.on('error', reject);
+    rs.on('end', resolve);
+    rs.on('data', (c) => { if (!stream.write(c)) rs.pause(), stream.once('drain', () => rs.resume()); });
+  });
+}
+
+function magicOk(name, buf) {
+  const ext = path.extname(name).toLowerCase();
+  if (ext === '.png') return buf.length > 8 && buf[0] === 0x89 && buf.toString('latin1', 1, 4) === 'PNG';
+  if (ext === '.webp') return buf.length > 12 && buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP';
+  if (ext === '.jpg' || ext === '.jpeg') return buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (ext === '.wav') return buf.length > 12 && buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WAVE';
+  if (ext === '.mp3') return buf.length > 3 && (buf.toString('latin1', 0, 3) === 'ID3' || buf[0] === 0xff);
+  if (ext === '.m4a') return buf.length > 8 && buf.toString('latin1', 4, 8) === 'ftyp';
+  return false;
+}
+
+function collectRefs(node, id, out) {
+  if (typeof node === 'string') {
+    const m = /^tai-lieu\/([^/"\\]+)\/([^/"\\]+)$/.exec(node);
+    if (!m) return;
+    if (m[1] !== id) throw bad(`đường dẫn tai-lieu không thuộc buổi ${id}: ${node.slice(0, 160)}`);
+    if (!FILE_RE.test(m[2])) throw bad(`tên tệp không được phép: ${m[2]}`);
+    out.add(m[2]);
+    return;
+  }
+  if (Array.isArray(node)) { for (const x of node) collectRefs(x, id, out); return; }
+  if (node && typeof node === 'object') for (const v of Object.values(node)) collectRefs(v, id, out);
+}
+
+function checkSession(json, id) {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) throw bad('session.json phải là một đối tượng');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(json.date || ''))) throw bad('session.json thiếu ngày dạng YYYY-MM-DD');
+  if (typeof json.title !== 'string' || json.title.length < 3) throw bad('session.json thiếu tiêu đề');
+  if (!Array.isArray(json.exercises) || !json.exercises.length) throw bad('session.json không có bài tập');
+  const refs = new Set();
+  collectRefs(json, id, refs);
+  const questions = json.exercises.reduce((n, ex) => n + (Array.isArray(ex && ex.questions) ? ex.questions.length : 0), 0);
+  return { refs, exercises: json.exercises.length, questions, title: json.title };
+}
+
+/** Đọc thư mục trung tâm của zip trên đĩa (không nạp cả tệp). */
+function listZip(zipPath) {
+  const fd = fs.openSync(zipPath, 'r');
+  try {
+    const size = fs.fstatSync(fd).size;
+    if (size < 22 || size > MAX_ZIP) throw bad(size > MAX_ZIP ? 'gói đề lớn hơn 2 GB' : 'không phải tệp ZIP');
+    const tailLen = Math.min(size, 256 * 1024);
+    const tail = Buffer.alloc(tailLen);
+    fs.readSync(fd, tail, 0, tailLen, size - tailLen);
+    let end = -1;
+    for (let i = tail.length - 22; i >= 0; i--) if (tail.readUInt32LE(i) === 0x06054b50) { end = i; break; }
+    if (end < 0) throw bad('không phải tệp ZIP');
+    const count = tail.readUInt16LE(end + 10);
+    const cdSize = tail.readUInt32LE(end + 12);
+    const cdOff = tail.readUInt32LE(end + 16);
+    if (count > 20000) throw bad('gói đề có quá nhiều tệp');
+    const cd = Buffer.alloc(cdSize);
+    fs.readSync(fd, cd, 0, cdSize, cdOff);
+    const entries = [];
+    let p = 0;
+    for (let n = 0; n < count; n++) {
+      if (p + 46 > cd.length || cd.readUInt32LE(p) !== 0x02014b50) throw bad('thư mục zip bị hỏng');
+      const method = cd.readUInt16LE(p + 10);
+      const crc = cd.readUInt32LE(p + 16);
+      const compSize = cd.readUInt32LE(p + 20);
+      const usize = cd.readUInt32LE(p + 24);
+      const nameLen = cd.readUInt16LE(p + 28);
+      const extraLen = cd.readUInt16LE(p + 30);
+      const commentLen = cd.readUInt16LE(p + 32);
+      const localOff = cd.readUInt32LE(p + 42);
+      const name = cd.toString('utf8', p + 46, p + 46 + nameLen);
+      if (!name.endsWith('/')) entries.push({ name, method, crc, size: usize, compSize, offset: localOff });
+      p += 46 + nameLen + extraLen + commentLen;
+    }
+    return entries;
+  } finally { fs.closeSync(fd); }
+}
+
+function extractStored(zipPath, entry, dest) {
+  const fd = fs.openSync(zipPath, 'r');
+  let out = -1;
+  try {
+    out = fs.openSync(dest, 'wx');
+    const local = Buffer.alloc(30);
+    if (fs.readSync(fd, local, 0, 30, entry.offset) !== 30 || local.readUInt32LE(0) !== 0x04034b50) throw bad(`mục ${entry.name} hỏng`);
+    if (local.readUInt16LE(8) !== 0) throw bad(`mục ${entry.name} không phải dạng lưu thẳng (gói đề chỉ dùng ZIP stored)`);
+    let pos = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
+    let left = entry.size;
+    let crc = 0xffffffff;
+    const buf = Buffer.alloc(1024 * 1024);
+    while (left) {
+      const n = fs.readSync(fd, buf, 0, Math.min(buf.length, left), pos);
+      if (!n) throw bad(`mục ${entry.name} ngắn hơn khai báo`);
+      const slice = buf.subarray(0, n);
+      crc = crc32(slice, crc);
+      fs.writeSync(out, slice);
+      pos += n;
+      left -= n;
+    }
+    if (crcEnd(crc) !== entry.crc) throw bad(`mục ${entry.name} sai mã CRC`);
+  } catch (e) {
+    if (out >= 0) { fs.closeSync(out); out = -1; }
+    fs.rmSync(dest, { force: true });
+    throw e;
+  } finally {
+    fs.closeSync(fd);
+    if (out >= 0) fs.closeSync(out);
+  }
+}
+
+function readStored(zipPath, entry, max) {
+  if (entry.size > max) throw bad(`${entry.name} quá lớn`);
+  const fd = fs.openSync(zipPath, 'r');
+  try {
+    const local = Buffer.alloc(30);
+    fs.readSync(fd, local, 0, 30, entry.offset);
+    if (local.readUInt32LE(0) !== 0x04034b50 || local.readUInt16LE(8) !== 0) throw bad(`${entry.name} không đọc được`);
+    const start = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
+    const buf = Buffer.alloc(entry.size);
+    fs.readSync(fd, buf, 0, entry.size, start);
+    let crc = 0xffffffff;
+    crc = crcEnd(crc32(buf, crc));
+    if (crc !== entry.crc) throw bad(`${entry.name} sai mã CRC`);
+    return buf;
+  } finally { fs.closeSync(fd); }
+}
+
+/**
+ * Gói một buổi. sessionDir có session.json và lesson.md. mediaDir là tai-lieu/<id>/.
+ * Chỉ đưa tệp mà session.json đang trỏ tới.
+ */
+export async function packExam({ sessionDir, mediaDir, out, now = new Date(), onFile = null }) {
+  const dir = path.resolve(sessionDir);
+  const raw = fs.readFileSync(path.join(dir, 'session.json'), 'utf8');
+  if (Buffer.byteLength(raw) > MAX_SESSION) throw bad('session.json quá lớn');
+  const json = JSON.parse(raw);
+  const id = path.basename(dir);
+  if (!ID_RE.test(id)) throw bad(`mã buổi không hợp lệ: ${id}`);
+  const info = checkSession(json, id);
+  const lessonPath = path.join(dir, 'lesson.md');
+  const lesson = fs.existsSync(lessonPath) ? fs.readFileSync(lessonPath) : null;
+  if (lesson && lesson.length > MAX_LESSON) throw bad('lesson.md quá lớn');
+  const files = [];
+  for (const name of [...info.refs].sort()) {
+    const abs = path.join(mediaDir, name);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw bad(`thiếu tệp ${name} trong ${mediaDir}`);
+    const head = Buffer.alloc(16);
+    const fd = fs.openSync(abs, 'r');
+    try { fs.readSync(fd, head, 0, 16, 0); } finally { fs.closeSync(fd); }
+    if (!magicOk(name, head)) throw bad(`tệp ${name} không đúng loại (ảnh hoặc âm thanh)`);
+    files.push({ name: `media/${name}`, path: abs });
+  }
+  const manifest = {
+    kind: KIND, version: 1, id, title: info.title, exercises: info.exercises, questions: info.questions,
+    files: files.length, createdAt: now.toISOString(),
+  };
+  const textEntries = [
+    { name: MANIFEST, data: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8') },
+    { name: 'session.json', data: Buffer.from(raw.endsWith('\n') ? raw : `${raw}\n`, 'utf8') },
+  ];
+  if (lesson) textEntries.push({ name: 'lesson.md', data: lesson });
+  const dest = path.resolve(out);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  const tmp = `${dest}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  const stream = fs.createWriteStream(tmp);
+  const centrals = [];
+  let offset = 0;
+  const all = [...textEntries.map((e) => ({ ...e, path: null })), ...files];
+  try {
+    let n = 0;
+    for (const e of all) {
+      const hashed = e.path ? await fileCrc(e.path) : { crc: crcEnd(crc32(e.data)), size: e.data.length };
+      if (offset > 0xfffffff0) throw bad('gói đề vượt quá 4 GB');
+      const nameBuf = Buffer.from(e.name, 'utf8');
+      const flags = /[^\x20-\x7e]/.test(e.name) ? 0x0800 : 0;
+      const local = Buffer.alloc(30);
+      local.writeUInt32LE(0x04034b50, 0);
+      local.writeUInt16LE(20, 4);
+      local.writeUInt16LE(flags, 6);
+      local.writeUInt16LE(0, 8);
+      local.writeUInt16LE(0, 10);
+      local.writeUInt16LE(33, 12);
+      local.writeUInt32LE(hashed.crc, 14);
+      local.writeUInt32LE(hashed.size, 18);
+      local.writeUInt32LE(hashed.size, 22);
+      local.writeUInt16LE(nameBuf.length, 26);
+      local.writeUInt16LE(0, 28);
+      await writeBuf(stream, local);
+      await writeBuf(stream, nameBuf);
+      if (e.path) await pipeFile(stream, e.path);
+      else await writeBuf(stream, e.data);
+      const central = Buffer.alloc(46);
+      central.writeUInt32LE(0x02014b50, 0);
+      central.writeUInt16LE(20, 4);
+      central.writeUInt16LE(20, 6);
+      central.writeUInt16LE(flags, 8);
+      central.writeUInt16LE(0, 10);
+      central.writeUInt16LE(0, 12);
+      central.writeUInt16LE(33, 14);
+      central.writeUInt32LE(hashed.crc, 16);
+      central.writeUInt32LE(hashed.size, 20);
+      central.writeUInt32LE(hashed.size, 24);
+      central.writeUInt16LE(nameBuf.length, 28);
+      central.writeUInt32LE(offset, 42);
+      centrals.push(central, nameBuf);
+      offset += 30 + nameBuf.length + hashed.size;
+      n++;
+      if (onFile && e.path) onFile(n, all.length, e.name);
+    }
+    const cd = Buffer.concat(centrals);
+    const end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0);
+    end.writeUInt16LE(all.length, 8);
+    end.writeUInt16LE(all.length, 10);
+    end.writeUInt32LE(cd.length, 12);
+    end.writeUInt32LE(offset, 16);
+    await writeBuf(stream, cd);
+    await writeBuf(stream, end);
+    await new Promise((resolve, reject) => stream.end((e) => (e ? reject(e) : resolve())));
+    fs.renameSync(tmp, dest);
+  } catch (e) {
+    stream.destroy();
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
+  const bytes = fs.statSync(dest).size;
+  return { out: dest, bytes, id, title: info.title, exercises: info.exercises, questions: info.questions, files: files.length };
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+const stamp = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+
+/**
+ * Giải gói vào content/sessions/<id> và tai-lieu/<id>, rồi gọi build() nếu có.
+ * Buổi đã có thì đổi tên thành _cu-<ngày giờ>-<id> (thư mục _ không vào bản build).
+ */
+export async function installExamPack(zipPath, { root, build = null, now = new Date() }) {
+  const entries = listZip(zipPath);
+  const byName = new Map(entries.map((e) => [e.name, e]));
+  const manE = byName.get(MANIFEST);
+  const sesE = byName.get('session.json');
+  if (!manE || !sesE) throw bad('gói đề thiếu nhip-goi-de.json hoặc session.json');
+  let manifest;
+  try { manifest = JSON.parse(readStored(zipPath, manE, MB).toString('utf8')); } catch (e) { if (e.status) throw e; throw bad('nhip-goi-de.json không phải JSON'); }
+  if (!manifest || manifest.kind !== KIND || manifest.version !== 1) throw bad('không phải gói đề của Nhịp');
+  const id = String(manifest.id || '');
+  if (!ID_RE.test(id)) throw bad('mã buổi trong gói không hợp lệ');
+  const sessionBuf = readStored(zipPath, sesE, MAX_SESSION);
+  let json;
+  try { json = JSON.parse(sessionBuf.toString('utf8')); } catch { throw bad('session.json không phải JSON'); }
+  const info = checkSession(json, id);
+  const mediaEntries = entries.filter((e) => e.name.startsWith('media/'));
+  const names = new Set(mediaEntries.map((e) => e.name.slice('media/'.length)));
+  for (const n of names) if (!FILE_RE.test(n) || n.includes('/') || n.includes('..')) throw bad(`tên tệp không được phép: ${n}`);
+  for (const n of info.refs) if (!names.has(n)) throw bad(`gói thiếu tệp ${n}`);
+  for (const n of names) if (!info.refs.has(n)) throw bad(`gói có tệp không được buổi dùng: ${n}`);
+  const lessonE = byName.get('lesson.md');
+  const allowed = new Set([MANIFEST, 'session.json', 'lesson.md', ...[...names].map((n) => `media/${n}`)]);
+  for (const e of entries) if (!allowed.has(e.name)) throw bad(`gói có mục lạ: ${e.name}`);
+
+  const stage = path.join(root, '.tmp', `de-nhap-${crypto.randomBytes(4).toString('hex')}`);
+  const stageSession = path.join(stage, 'session');
+  const stageMedia = path.join(stage, 'media');
+  fs.mkdirSync(stageSession, { recursive: true });
+  fs.mkdirSync(stageMedia, { recursive: true });
+  const sessionDest = path.join(root, 'content', 'sessions', id);
+  const mediaDest = path.join(root, 'tai-lieu', id);
+  const mark = stamp(now);
+  const sessionBak = path.join(root, 'content', 'sessions', `_cu-${mark}-${id}`);
+  const mediaBak = path.join(root, 'tai-lieu', `_cu-${mark}-${id}`);
+  let movedSession = false;
+  let movedMedia = false;
+  let backedSession = false;
+  let backedMedia = false;
+  try {
+    fs.writeFileSync(path.join(stageSession, 'session.json'), sessionBuf);
+    if (lessonE) fs.writeFileSync(path.join(stageSession, 'lesson.md'), readStored(zipPath, lessonE, MAX_LESSON));
+    for (const e of mediaEntries) {
+      const name = e.name.slice('media/'.length);
+      await extractStored(zipPath, e, path.join(stageMedia, name));
+      const head = Buffer.alloc(16);
+      const fd = fs.openSync(path.join(stageMedia, name), 'r');
+      try { fs.readSync(fd, head, 0, 16, 0); } finally { fs.closeSync(fd); }
+      if (!magicOk(name, head)) throw bad(`tệp ${name} không đúng loại (ảnh hoặc âm thanh)`);
+    }
+    fs.mkdirSync(path.dirname(sessionDest), { recursive: true });
+    fs.mkdirSync(path.dirname(mediaDest), { recursive: true });
+    if (fs.existsSync(sessionDest)) { fs.renameSync(sessionDest, sessionBak); backedSession = true; }
+    if (fs.existsSync(mediaDest)) { fs.renameSync(mediaDest, mediaBak); backedMedia = true; }
+    fs.renameSync(stageSession, sessionDest); movedSession = true;
+    fs.renameSync(stageMedia, mediaDest); movedMedia = true;
+    if (build) {
+      const built = await build();
+      if (!built || built.ok === false) throw bad(built && built.message ? built.message : 'build nội dung thất bại');
+    }
+  } catch (e) {
+    if (movedMedia && fs.existsSync(mediaDest)) fs.rmSync(mediaDest, { recursive: true, force: true });
+    if (movedSession && fs.existsSync(sessionDest)) fs.rmSync(sessionDest, { recursive: true, force: true });
+    if (backedSession && fs.existsSync(sessionBak) && !fs.existsSync(sessionDest)) fs.renameSync(sessionBak, sessionDest);
+    if (backedMedia && fs.existsSync(mediaBak) && !fs.existsSync(mediaDest)) fs.renameSync(mediaBak, mediaDest);
+    throw e;
+  } finally {
+    fs.rmSync(stage, { recursive: true, force: true });
+  }
+  return {
+    id, title: info.title, exercises: info.exercises, questions: info.questions, files: names.size,
+    backup: backedSession || backedMedia ? `_cu-${mark}-${id}` : null,
+  };
+}
