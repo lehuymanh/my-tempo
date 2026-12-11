@@ -2,7 +2,7 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
-## [Chưa phát hành]
+## [2.3.2] — 2026-12-11
 
 ### Thay đổi
 - **Nhịp mở trong cửa sổ riêng thay vì thẻ trình duyệt:** lối tắt và `Nhip.cmd` mở Nhịp bằng chế độ ứng dụng của Edge (hoặc Chrome) khi máy có, không thì dùng trình duyệt mặc định như trước. Muốn dùng thẻ thường: đặt biến `NHIP_MO_TAB=1` hoặc tạo tệp trống `du-lieu/.mo-bang-tab`.
