@@ -1,4 +1,5 @@
-# Đóng gói Nhịp cho Windows (kèm Node.js) và macOS (tự tải Node.js khi cài) tự động (tools/package.mjs).
+# Đóng gói Nhịp cho Windows (kèm Node.js) và macOS (tự tải Node.js khi cài) tự động (tools/package.mjs), kèm trình cài một
+# tệp Nhip-Setup-<bản>.exe cho Windows (Inno Setup, npm run package -- --setup) đã qua kiểm thử cài → mở → gỡ (tools/setup-e2e.mjs).
 # - Gắn tag phiên bản (vd. git tag v2.1.0 && git push origin v2.1.0): chạy kiểm tra, đóng gói, tạo bản phát hành kèm hai tệp zip.
 #   Tạo bản phát hành trên trang Releases (tag mới khi Publish) cũng được: workflow gắn hai gói vào bản đó.
 #   Tag có dấu "-" (vd. v2.1.0-rc.1) thành Pre-release.
@@ -37,6 +38,20 @@ jobs:
         run: |
           npm run package
           node tools/package.mjs --mac
+      # Trình cài một tệp Nhip-Setup-<bản>.exe (tools/lib/setup-iss.mjs): cần Inno Setup 6. Máy windows-latest thường có sẵn;
+      # chưa có thì cài qua Chocolatey (có sẵn trên máy Actions).
+      - name: Inno Setup 6
+        shell: pwsh
+        run: |
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup -y --no-progress; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+      - name: "Trình cài một tệp (Nhip-Setup.exe)"
+        run: npm run package -- --setup
+      # Máy Actions sạch: kiểm thử bản thật (tên, AppId, lối tắt thật): cài → mở → cài đè khi đang chạy → gỡ khi tệp bị khoá
+      # (báo chưa xong, gỡ lại được) → gỡ lại → cài lại → gỡ sạch (dữ liệu học có thật trong Thùng rác)
+      - name: "Kiểm thử trình cài một tệp: cài → mở → gỡ"
+        shell: pwsh
+        run: node tools/setup-e2e.mjs --exe (Get-ChildItem dist/Nhip-Setup-*.exe | Select-Object -First 1).FullName
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: nhip-windows-macos
@@ -48,10 +63,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat <<'EOF' > release-notes.md
-          **Windows:** tải `Nhip-…-windows-x64.zip`, giải nén (chuột phải → Extract All) rồi nhấp đúp `Cai-dat-Nhip.cmd`. Xong là Nhịp tự mở; từ lần sau bấm lối tắt **Nhịp TOEIC**. Gỡ: Cài đặt → Ứng dụng → Nhịp TOEIC.
+          **Windows:** tải `Nhip-Setup-….exe` rồi nhấp đúp (không cần giải nén, không cần quyền quản trị). Bấm **Cài đặt**, xong bấm **Xong** là Nhịp mở; từ lần sau bấm lối tắt **Nhịp TOEIC**. Gỡ: Cài đặt → Ứng dụng → Nhịp TOEIC. Cách cũ vẫn dùng được: tải `Nhip-…-windows-x64.zip`, giải nén rồi nhấp đúp `Cai-dat-Nhip.cmd`.
           **macOS:** tải `Nhip-…-macos.zip` (Safari tự giải nén), mở Terminal, gõ `bash ` (có dấu cách) rồi kéo tệp `Cai-dat-Nhip.command` vào cửa sổ, nhấn Enter. Trình cài tự tải Node.js; từ lần sau bấm **Nhịp TOEIC** trong Launchpad. Gỡ: ứng dụng **Gỡ cài đặt Nhịp TOEIC**.
           - Nhịp tự tắt khi bạn đóng mọi trang Nhịp. Gỡ cài đặt hỏi giữ dữ liệu học hay gỡ sạch (dữ liệu học vào Thùng rác, khôi phục được).
-          - Nói & Viết (tuỳ chọn): Windows nhấp đúp `Cai-dat-Noi-Viet.cmd` trong thư mục Nhịp; macOS chạy `bash ~/Nhip/Cai-dat-Noi-Viet.command` (tự cài `uv` và Python 3.12), xong bấm **Kiểm tra lại** trong mục Nói & Viết.
+          - Nói & Viết (tuỳ chọn): Windows đánh dấu ô **Cài thêm Nói & Viết** ở bước cuối của trình cài, hoặc nhấp đúp `Cai-dat-Noi-Viet.cmd` trong thư mục Nhịp; macOS chạy `bash ~/Nhip/Cai-dat-Noi-Viet.command` (tự cài `uv` và Python 3.12), xong bấm **Kiểm tra lại** trong mục Nói & Viết.
           - Windows SmartScreen có thể hiện cảnh báo vì gói chưa ký số: bấm **More info** → **Run anyway**.
           - Kiểm tra toàn vẹn tệp bằng mã SHA-256 trong tệp `.sha256` đi kèm.
           EOF

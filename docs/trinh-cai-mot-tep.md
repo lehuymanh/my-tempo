@@ -1,0 +1,72 @@
+# Trình cài một tệp cho Windows (`Nhip-Setup-<bản>.exe`)
+
+Thay cho cách giải nén zip rồi nhấp đúp `Cai-dat-Nhip.cmd` (rào cản đầu tiên trong `ADR-007-phan-phoi-cong-dong.md`). Gói zip vẫn
+được dựng và vẫn dùng được; hai cách cài vào cùng thư mục, dùng chung dữ liệu học.
+
+## Dựng, kiểm thử
+
+| Việc | Lệnh |
+| --- | --- |
+| Dựng (cần Inno Setup 6: `winget install JRSoftware.InnoSetup`) | `npm run package -- --setup` → `dist/Nhip-Setup-<bản>.exe` (+ `.sha256`) |
+| Bản thử (tên "Nhịp TOEIC (thử)", AppId và thư mục riêng) | `node tools/package.mjs --setup-thu --out .tmp/dist` |
+| Chỉ dựng thư mục và script, không gọi ISCC | thêm `--iss-only` (script ở `.tmp/setup/nhip-setup.iss`) |
+| Cài → mở → cài đè → gỡ khi tệp bị khoá → gỡ lại → cài lại → gỡ sạch | `node tools/setup-e2e.mjs --exe <tệp .exe>` (`--giao-dien`: đi đường hộp thoại) |
+| Test nội dung script | `tools/tests/setup-iss.test.mjs` (trong `npm run check`) |
+
+Trên máy có bản cài thật, kiểm thử bằng bản thử: bản thật dùng chung tên lối tắt và mục Ứng dụng. `setup-e2e.mjs` luôn cài vào
+thư mục tạm và đặt `LOCALAPPDATA` riêng cho trình cài (bước sau cài chép dữ liệu TOEIC Grader cũ ở `%LOCALAPPDATA%\toeic-grader`).
+CI: `.github/workflows/dong-goi-windows.yml` (gắn tag) và job `trinh-cai-mot-tep` của `kiem-thu-cai-dat.yml` (PR đổi phần cài).
+
+## Thiết kế
+
+- **Nguồn**: `tools/lib/setup-iss.mjs` sinh `.iss` (chép cây tệp theo đúng danh sách cho phép của gói zip, bỏ hai tệp `.cmd`);
+  `tools/setup/nhip-setup.ps1` (chỉ ASCII) được nhúng nguyên văn vào `[Code]`, nên trình gỡ không cần tệp nào trong thư mục cài.
+  Giao diện tiếng Việt: `engine/scripts/installer/Vietnamese.isl` (dùng chung với trình cài Nói & Viết) + `[Messages]` riêng.
+- **Cài**: theo người dùng (`PrivilegesRequired=lowest`), `%LOCALAPPDATA%\Programs\Nhip`, kèm `runtime\node.exe`; lối tắt Start
+  Menu, Desktop (ô đánh dấu sẵn). Cài đè: tắt Nhịp của đúng thư mục đó (`/api/shutdown` như `install.mjs`, rồi tắt tiến trình còn
+  sót), xoá thư mục mã cũ (`[InstallDelete]`), không đụng `du-lieu`, `content\sessions`, `content\_inbox`, `tai-lieu`,
+  `engine\.venv`. Sau khi chép chạy `tools\install.mjs --target {app} --no-shortcuts --no-open` tại chỗ (dấu nhận bản cài, dữ liệu
+  Grader cũ, dựng lại `data\content.js`, MCP). Bản cài từ zip ở cùng thư mục: gỡ mục Ứng dụng cũ `NhipTOEIC` (chỉ khi
+  `InstallLocation` trùng) và `Go-cai-dat-Nhip.cmd`.
+- **Gỡ** (`unins000.exe`): hộp thoại "Gỡ, giữ dữ liệu học" / "Gỡ sạch (dữ liệu học vào Thùng rác)" / "Huỷ, chưa gỡ gì", không hẹn
+  giờ, không có khiên UAC. Rồi chạy lại chính trình gỡ với `/SILENT /CHEDO=giu|sach /HOI=1` và thoát ngay, vì hai lý do:
+  - Inno hỏi "có chắc gỡ" SAU `InitializeUninstall`, mà việc xoá phải làm TRONG `InitializeUninstall`: chỉ ở đó trả `False` mới
+    huỷ được cả lượt gỡ.
+  - Lượt hỏi không được chờ: nó giữ `unins000.dat`, lượt chạy lại báo "Lỗi 32".
+- **Lượt chạy lại** làm theo thứ tự:
+  1. Tắt Nhịp và tiến trình còn sót.
+  2. Xoá tệp ứng dụng, kể cả `engine\.venv`; giữ dữ liệu học, dấu nhận bản cài và `unins000.*`.
+  3. Còn tệp không xoá được: ghi báo cáo "Gỡ chưa xong: còn N tệp…" và trả `False`. Mục Ứng dụng, lối tắt, `unins000.exe` còn
+     nguyên, nên gỡ lại được. Mã thoát khác 0.
+  4. Gỡ sạch: chỉ sau khi tệp ứng dụng đã hết mới gom dữ liệu học vào một thư mục rồi chuyển vào Thùng rác.
+- **Báo cáo cuối** do một tiến trình PowerShell tách riêng hiện (`nhip-setup.ps1 -Viec BaoCao`). Hộp thoại của chính lượt im lặng
+  tự đóng sau một hai giây khi Inno chuẩn bị thoát (Inno 6.7). Nhật ký: `%TEMP%\Nhip-go-cai-dat.log`.
+- **Dòng lệnh**: `unins000.exe /VERYSILENT` gỡ, giữ dữ liệu học; thêm `/CHEDO=sach` để gỡ sạch.
+
+## Thùng rác có thể xoá vĩnh viễn mà vẫn báo thành công
+
+Khi làm thử, `SHFileOperation` (`FOF_ALLOWUNDO | FOF_WANTNUKEWARNING`, cùng cờ với `tools/lib/dialog.mjs`) gặp một thư mục lớn
+(8 GB, có đường dẫn sâu). Nó xoá vĩnh viễn thư mục đó mà không hỏi, rồi vẫn trả 0. Vì vậy `nhip-setup.ps1` làm hai việc:
+
+- **Kiểm trước** (`Test-Recyclable`): cỡ dữ liệu so với sức chứa Thùng rác của ổ đĩa (`BitBucket\Volume\{GUID}\MaxCapacity`),
+  `NukeOnDelete`, độ dài đường dẫn sau khi vào `$Recycle.Bin`. Không chắc an toàn thì không chuyển (mã 6): dữ liệu nguyên chỗ,
+  lượt gỡ dừng, báo người học.
+- **Kiểm lại** (`Test-InBin`): sau khi chuyển, xem mục có thật trong Thùng rác không. Không thấy thì báo thật (mã 5): "có thể đã bị
+  xoá vĩnh viễn", không hứa "khôi phục được".
+
+Trình gỡ của gói zip (`tools/install.mjs` → `trashUserData` → `dialog.mjs trash`) chưa có hai lớp này: việc cần làm tiếp.
+
+## Ký số (chưa làm)
+
+Chưa ký thì SmartScreen hiện "Windows protected your PC" (More info → Run anyway) cho tới khi tệp đủ "danh tiếng". Thông tin dưới
+đây theo hiểu biết đến giữa năm 2026; kiểm lại giá và điều kiện trước khi đăng ký.
+
+| Lựa chọn | Chi phí | Điều kiện, ghi chú |
+| --- | --- | --- |
+| Azure Trusted Signing (Artifact Signing) | khoảng 10 USD/tháng (gói Basic) | Cần tài khoản Azure và xác minh danh tính. Cá nhân chỉ được ở một số nước (Mỹ, Canada), tổ chức cần lịch sử kinh doanh nhất định: người phát triển ở Việt Nam có thể không đủ điều kiện. Ký trong GitHub Actions bằng action chính thức; không cần token phần cứng. |
+| SignPath Foundation | miễn phí | Chỉ cho dự án mã nguồn mở có repo công khai. Repo hiện riêng tư nên chưa dùng được. |
+| Chứng chỉ OV truyền thống (Sectigo, DigiCert…) | khoảng 200–500 USD/năm | Từ 2023 khoá phải nằm trên token phần cứng hoặc HSM đám mây (thêm phí), khó ký tự động trong CI. EV không còn cho danh tiếng SmartScreen tức thì. |
+| Không ký | 0 | Hướng dẫn người học bấm More info → Run anyway, kèm tệp `.sha256` để kiểm tệp tải về. Đây là cách hiện tại. |
+
+Khi có chứng chỉ: ký `Nhip-Setup-<bản>.exe` sau bước ISCC. Có thể dùng `SignTool=` trong `[Setup]` để ký luôn `unins000.exe`;
+việc này cần thêm một tham số dòng lệnh cho `buildSetup`.

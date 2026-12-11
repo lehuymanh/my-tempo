@@ -17,6 +17,10 @@ on:
       - 'tools/tai-node.ps1'
       - 'tools/package.mjs'
       - 'tools/install-e2e.mjs'
+      - 'tools/setup-e2e.mjs'
+      - 'tools/lib/setup-iss.mjs'
+      - 'tools/setup/**'
+      - 'engine/scripts/installer/Vietnamese.isl'
       - 'tools/features-e2e.py'
       - 'tools/server.mjs'
       - 'tools/lib/engine.mjs'
@@ -74,3 +78,25 @@ jobs:
           name: kiem-thu-cai-dat-${{ matrix.ten }}
           path: ${{ runner.temp }}/install-e2e/ket-qua
           if-no-files-found: ignore
+
+  # Trình cài một tệp Nhip-Setup.exe (Inno Setup; tools/lib/setup-iss.mjs): dựng rồi kiểm thử cài → mở → cài đè khi đang chạy →
+  # gỡ khi tệp bị khoá (báo chưa xong, gỡ lại được) → gỡ lại → cài lại → gỡ sạch (tools/setup-e2e.mjs). Chỉ Windows.
+  trinh-cai-mot-tep:
+    name: Windows (Nhip-Setup.exe)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 24
+      - name: Inno Setup 6
+        shell: pwsh
+        run: |
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup -y --no-progress; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+      - name: Dựng Nhip-Setup.exe
+        run: npm run package -- --setup --out "${{ runner.temp }}/setup-dist"
+      - name: Kiểm thử cài → mở → gỡ
+        shell: pwsh
+        run: node tools/setup-e2e.mjs --exe (Get-ChildItem "${{ runner.temp }}/setup-dist/Nhip-Setup-*.exe" | Select-Object -First 1).FullName

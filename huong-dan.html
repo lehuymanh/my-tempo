@@ -113,16 +113,17 @@
 
   <main>
     <h2 id="bat-dau">Bắt đầu</h2>
-    <p>Cách dễ nhất là dùng <strong>gói cài</strong>: một tệp zip, không cần cài thêm phần mềm nào, không cần quyền quản trị. Node.js (phần Nhịp cần để chạy) được lo sẵn: gói Windows kèm luôn, trình cài macOS tự tải từ nodejs.org và kiểm mã SHA-256. Cài một lần; từ đó chỉ cần <strong>bấm biểu tượng <span class="ui">Nhịp TOEIC</span></strong>.</p>
+    <p>Cách dễ nhất là dùng <strong>trình cài</strong>: Windows chỉ cần một tệp <code>Nhip-Setup-….exe</code>, macOS dùng gói zip. Không cần cài thêm phần mềm nào, không cần quyền quản trị. Node.js (phần Nhịp cần để chạy) được lo sẵn: bản Windows kèm luôn, trình cài macOS tự tải từ nodejs.org và kiểm mã SHA-256. Cài một lần; từ đó chỉ cần <strong>bấm biểu tượng <span class="ui">Nhịp TOEIC</span></strong>.</p>
 
     <h3 id="cai-goi">Cài trên Windows</h3>
     <ol class="steps">
-      <li><strong>Tải gói cài.</strong> Mở trang <a href="https://github.com/lehuymanh/TOEIC_GRADER/releases">Releases</a> của Nhịp trên GitHub, chọn bản mới nhất (nhãn <span class="ui">Latest</span>), kéo xuống mục <span class="ui">Assets</span> và bấm tệp <code>Nhip-…-windows-x64.zip</code>. Đừng tải <span class="ui">Source code (zip)</span>: đó là mã nguồn, không có bộ cài.</li>
-      <li><strong>Giải nén.</strong> Trong thư mục Downloads (Tải xuống), chuột phải tệp zip → <span class="ui">Extract All…</span> (Giải nén tất cả) → <span class="ui">Extract</span>. Giải nén xong mới mở tiếp; nhấp đúp ngay trong cửa sổ zip thì trình cài báo cần giải nén trước.</li>
-      <li><strong>Nhấp đúp <code>Cai-dat-Nhip.cmd</code></strong> trong thư mục vừa giải nén (có thể phải mở thêm thư mục <code>Nhip</code> bên trong).</li>
-      <li><strong>Nếu Windows cảnh báo:</strong> hộp <span class="ui">Windows protected your PC</span> hiện ra vì gói chưa có chữ ký số. Bấm <span class="ui">More info</span> → <span class="ui">Run anyway</span>. Chỉ làm vậy với gói bạn tải từ trang Releases của Nhịp hoặc nhận từ nguồn bạn tin cậy.</li>
-      <li><strong>Xong.</strong> Cửa sổ đen hiện vài dòng rồi tự đóng, và Nhịp tự mở trong trình duyệt. Trình cài chép Nhịp vào <code>%LOCALAPPDATA%\Programs\Nhip</code>, tạo lối tắt <span class="ui">Nhịp TOEIC</span> trên Desktop và Start Menu, và thêm Nhịp vào <span class="ui">Cài đặt → Ứng dụng</span> để gỡ như mọi ứng dụng. Có lỗi thì cửa sổ dừng lại để bạn đọc.</li>
+      <li><strong>Tải trình cài.</strong> Mở trang <a href="https://github.com/lehuymanh/TOEIC_GRADER/releases">Releases</a> của Nhịp trên GitHub, chọn bản mới nhất (nhãn <span class="ui">Latest</span>), kéo xuống mục <span class="ui">Assets</span> và bấm tệp <code>Nhip-Setup-….exe</code>. Đừng tải <span class="ui">Source code (zip)</span>: đó là mã nguồn, không có bộ cài.</li>
+      <li><strong>Nhấp đúp <code>Nhip-Setup-….exe</code></strong> trong thư mục Downloads (Tải xuống). Không cần giải nén gì.</li>
+      <li><strong>Nếu Windows cảnh báo:</strong> hộp <span class="ui">Windows protected your PC</span> hiện ra vì trình cài chưa có chữ ký số. Bấm <span class="ui">More info</span> → <span class="ui">Run anyway</span>. Chỉ làm vậy với tệp bạn tải từ trang Releases của Nhịp hoặc nhận từ nguồn bạn tin cậy; có thể so tệp với mã SHA-256 trong tệp <code>.sha256</code> đi kèm. Windows không hỏi quyền quản trị: Nhịp cài cho riêng tài khoản của bạn.</li>
+      <li><strong>Bấm <span class="ui">Cài đặt</span>.</strong> Ô <span class="ui">Tạo lối tắt ngoài màn hình</span> được đánh dấu sẵn (bỏ dấu nếu chỉ muốn lối tắt ở Start Menu). Trình cài chép Nhịp vào <code>%LOCALAPPDATA%\Programs\Nhip</code>, tạo lối tắt <span class="ui">Nhịp TOEIC</span>, và thêm Nhịp vào <span class="ui">Cài đặt → Ứng dụng</span> để gỡ như mọi ứng dụng.</li>
+      <li><strong>Bấm <span class="ui">Xong</span>.</strong> Ô <span class="ui">Mở Nhịp TOEIC ngay</span> đã đánh dấu: Nhịp mở trong trình duyệt. Muốn luyện Nói &amp; Viết thì đánh dấu thêm ô <span class="ui">Cài thêm Nói &amp; Viết</span> (cần mạng, tải khoảng 600 MB; để sau cũng được, xem mục Nói &amp; Viết).</li>
     </ol>
+    <p><strong>Cách cũ (gói zip) vẫn dùng được:</strong> tải <code>Nhip-…-windows-x64.zip</code>, chuột phải → <span class="ui">Extract All…</span> (Giải nén tất cả), rồi nhấp đúp <code>Cai-dat-Nhip.cmd</code> trong thư mục vừa giải nén. Hai cách cài vào cùng một chỗ và dùng chung dữ liệu học: đã cài bằng zip thì chạy <code>Nhip-Setup-….exe</code> để chuyển sang trình cài mới, dữ liệu học giữ nguyên, mục cũ trong Cài đặt → Ứng dụng được thay bằng mục mới.</p>
 
     <h3 id="cai-mac">Cài trên macOS</h3>
     <ol class="steps">
@@ -140,13 +141,13 @@
       <li>Bấm biểu tượng khi Nhịp đang chạy chỉ mở thêm một thẻ; dữ liệu vẫn là một.</li>
     </ul>
     <div class="note">
-      <p style="margin:0">Cài xong, bạn có thể xoá thư mục vừa giải nén và tệp zip (giữ tệp zip nếu muốn cài lại sau). <strong>Đã cài rồi thì đừng mở <code>Nhip.cmd</code> trong thư mục giải nén nữa</strong>: dữ liệu học nằm trong thư mục cài, mở nhầm chỗ sẽ thấy sổ trống. Tệp <code>.sha256</code> đi kèm gói dùng để kiểm tra tệp tải về đúng bản gốc.</p>
+      <p style="margin:0">Cài xong, bạn có thể xoá trình cài (hoặc thư mục vừa giải nén và tệp zip); giữ lại nếu muốn cài lại sau. <strong>Đã cài rồi thì đừng mở <code>Nhip.cmd</code> trong thư mục giải nén nữa</strong>: dữ liệu học nằm trong thư mục cài, mở nhầm chỗ sẽ thấy sổ trống. Tệp <code>.sha256</code> đi kèm gói dùng để kiểm tra tệp tải về đúng bản gốc.</p>
     </div>
 
     <h3 id="cap-nhat">Cập nhật lên bản mới</h3>
     <ol class="steps">
-      <li>Tải gói mới ở trang Releases và giải nén như trên.</li>
-      <li>Chạy trình cài của gói mới như lần đầu (Windows: nhấp đúp <code>Cai-dat-Nhip.cmd</code>; macOS: <code>bash</code> + kéo <code>Cai-dat-Nhip.command</code> vào Terminal). Nhịp đang mở thì trình cài tự tắt nó trước; thẻ Nhịp đang mở tự kết nối lại khi Nhịp mở lại. Dữ liệu học, bài học và tài liệu lớp được giữ nguyên.</li>
+      <li>Tải bản mới ở trang Releases (Windows: <code>Nhip-Setup-….exe</code>; macOS: gói zip, giải nén như trên).</li>
+      <li>Chạy trình cài của bản mới như lần đầu (Windows: nhấp đúp <code>Nhip-Setup-….exe</code>, hoặc <code>Cai-dat-Nhip.cmd</code> nếu dùng gói zip; macOS: <code>bash</code> + kéo <code>Cai-dat-Nhip.command</code> vào Terminal). Nhịp đang mở thì trình cài tự tắt nó trước; thẻ Nhịp đang mở tự kết nối lại khi Nhịp mở lại. Dữ liệu học, bài học và tài liệu lớp được giữ nguyên.</li>
     </ol>
     <p>Muốn biết đang dùng bản nào: mở tệp <code>PHIEN-BAN.txt</code> trong thư mục cài.</p>
 
@@ -156,14 +157,14 @@
       <li>Hộp thoại hỏi bạn chọn một trong ba:
         <ul>
           <li><span class="ui">Gỡ, giữ dữ liệu học</span> (mặc định): gỡ ứng dụng và biểu tượng; dữ liệu học, bài học, tài liệu lớp ở lại trong thư mục cài. Cài lại sau là thấy đủ như cũ.</li>
-          <li><span class="ui">Gỡ sạch (dữ liệu học vào Thùng rác)</span>: gỡ hết; dữ liệu học được chuyển vào Thùng rác thành một mục <code>Dữ liệu học Nhịp &lt;ngày giờ&gt;</code>. Đổi ý thì mở Thùng rác và khôi phục mục đó, cho tới khi bạn dọn Thùng rác. Không chuyển được vào Thùng rác (vd. dữ liệu quá lớn và bạn không đồng ý xoá vĩnh viễn) thì Nhịp giữ nguyên dữ liệu và báo lại: không có gì bị xoá.</li>
-          <li><span class="ui">Huỷ</span>: không gỡ gì.</li>
+          <li><span class="ui">Gỡ sạch (dữ liệu học vào Thùng rác)</span>: gỡ hết; dữ liệu học được chuyển vào Thùng rác thành một mục <code>Dữ liệu học Nhịp …&lt;ngày giờ&gt;</code>. Đổi ý thì mở Thùng rác và khôi phục mục đó, cho tới khi bạn dọn Thùng rác. Không chuyển được vào Thùng rác thì Nhịp giữ nguyên dữ liệu và báo lại: không có gì bị xoá. Trên Windows, trình cài mới kiểm trước: dữ liệu học lớn hơn sức chứa của Thùng rác (hay có đường dẫn quá dài) thì Windows sẽ xoá vĩnh viễn thay vì cho vào Thùng rác, nên trình gỡ không chuyển mà báo bạn; muốn gỡ hẳn thì gỡ lại, chọn giữ dữ liệu học, rồi tự xoá thư mục cài nếu chắc chắn không cần nữa.</li>
+          <li><span class="ui">Huỷ, chưa gỡ gì</span> (macOS: <span class="ui">Huỷ</span>): không gỡ gì.</li>
         </ul>
       </li>
-      <li>Nhịp đang mở (kể cả chạy ngầm, hay đang kẹt ở một hộp thoại báo lỗi) thì trình gỡ tự tắt nó trước. Xong, hộp thoại báo kết quả.</li>
-      <li>Còn tệp bị chương trình khác giữ thì hộp thoại báo <span class="ui">Gỡ chưa xong</span>: mục <span class="ui">Nhịp TOEIC</span> trong Cài đặt → Ứng dụng và lối tắt được giữ lại. Khởi động lại máy rồi gỡ lại từ đúng chỗ đó.</li>
+      <li>Nhịp đang mở thì trình gỡ tự tắt nó trước (kể cả phần còn chạy ngầm, hay đang kẹt ở một hộp thoại báo lỗi). Trong lúc gỡ có khung <span class="ui">Đang gỡ Nhịp TOEIC…</span>; xong, hộp thoại báo kết quả.</li>
+      <li><strong>Báo "Gỡ chưa xong: còn … tệp đang bị chương trình khác giữ":</strong> một chương trình khác (trình diệt virus, trình soạn thảo, cửa sổ thư mục đang mở) giữ tệp của Nhịp. Lối tắt và mục Nhịp TOEIC trong Cài đặt → Ứng dụng vẫn còn đúng để bạn gỡ lại: đóng chương trình đó (hoặc khởi động lại máy) rồi gỡ lại. Cần hỗ trợ thì gửi kèm tệp nhật ký <code>%TEMP%\Nhip-go-cai-dat.log</code>.</li>
     </ol>
-    <p>Trình gỡ chỉ xoá trong thư mục cài của Nhịp và chỉ xoá đúng lối tắt, ứng dụng, mục Ứng dụng của Nhịp; không đụng tới thư mục hay tệp nào khác trên máy, và từ chối chạy nếu thư mục không phải bản cài Nhịp. Dự phòng: thư mục cài có <code>Go-cai-dat-Nhip.cmd</code> (Windows) hoặc <code>Go-cai-dat-Nhip.command</code> (macOS), làm đúng như trên.</p>
+    <p>Trình gỡ chỉ xoá trong thư mục cài của Nhịp và chỉ xoá đúng lối tắt, ứng dụng, mục Ứng dụng của Nhịp; không đụng tới thư mục hay tệp nào khác trên máy, và từ chối chạy nếu thư mục không phải bản cài Nhịp. Dự phòng: thư mục cài có <code>unins000.exe</code> (cài bằng <code>Nhip-Setup-….exe</code>), <code>Go-cai-dat-Nhip.cmd</code> (cài bằng gói zip) hoặc <code>Go-cai-dat-Nhip.command</code> (macOS), làm đúng như trên.</p>
 
     <h3 id="du-lieu-o-dau">Dữ liệu của bạn nằm ở đâu</h3>
     <ul>
