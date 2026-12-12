@@ -363,6 +363,15 @@ test('Cai-dat-Noi-Viet.cmd: ASCII, CRLF, rem an toàn, kiểm engine\\pyproject.
   assert.match(cmd, /set "UV_SHA256=[0-9a-f]{64}"/);
   assert.match(cmd, /releases\/download\/%UV_VERSION%\/uv-x86_64-pc-windows-msvc\.zip/);
   assert.ok(cmd.indexOf('Get-FileHash -Algorithm SHA256') < cmd.indexOf('Expand-Archive'), 'kiểm SHA-256 trước khi giải nén');
+  // Trình cài (Inno, 32-bit) mở tệp này bằng cmd 32-bit: PROCESSOR_ARCHITECTURE=x86, kiến trúc thật ở PROCESSOR_ARCHITEW6432
+  assert.match(cmd, /if defined PROCESSOR_ARCHITEW6432 set "ARCH=%PROCESSOR_ARCHITEW6432%"/);
+  assert.match(cmd, /if \/i "%ARCH%"=="AMD64" \(/, 'tải uv bản ghim theo kiến trúc thật của máy');
+  assert.doesNotMatch(cmd, /"%PROCESSOR_ARCHITECTURE%"=="AMD64"/);
+  const ps = lines.findIndex((l) => /^\s*powershell /.test(l));
+  assert.equal(lines[ps - 1].trim(), 'set "PSModulePath="', 'bỏ PSModulePath ngay trước khi gọi powershell (Get-FileHash, Expand-Archive)');
+  // uv sync hỏng không chỉ vì mạng: Nhịp đang mở giữ tệp trong engine\.venv, uv quá cũ không đọc được uv.lock
+  assert.match(cmd, /dong Nhip/i);
+  assert.match(cmd, /uv qua cu/i);
   assert.match(cmd, /"%UV%" sync --locked --no-dev/);
   assert.match(cmd, /--yes/);
 });

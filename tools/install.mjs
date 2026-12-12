@@ -115,7 +115,15 @@ export function migrateLegacyGraderData(target, { legacyDir = null, env = proces
 
 const rel = (p) => p.split(path.sep).join('/');
 const isUserData = (r) => USER_DATA.some((d) => r === d || r.startsWith(`${d}/`));
-const isKept = (r) => isUserData(r) || r === MARKER;
+/**
+ * Thư mục gom "Dữ liệu học Nhịp …" (trashUserData; trình cài một tệp: "Dữ liệu học Nhịp TOEIC …") còn sót khi chuyển vào
+ * Thùng rác hỏng mà trả về chỗ cũ cũng hỏng, hay máy tắt giữa chừng: dữ liệu học, trình gỡ không bao giờ xoá (kể cả gỡ sạch).
+ */
+const STAGE_PREFIX = 'Dữ liệu học ';
+const isStage = (r) => r.startsWith(STAGE_PREFIX);
+const isKept = (r) => isUserData(r) || r === MARKER || isStage(r);
+/** Lượt gỡ này xoá r không: gỡ sạch (wipe) xoá cả dữ liệu học và dấu nhận, nhưng không bao giờ đụng thư mục gom còn sót. */
+const removable = (r, wipe) => !isStage(r) && (wipe || !isKept(r));
 
 /**
  * Mọi tệp của gói (đường dẫn tương đối, dấu "/"). links: kể cả liên kết tượng trưng, không đi vào chúng. Môi trường Python
@@ -685,12 +693,12 @@ export function uninstall(target, { wipeData = false, keepRetry = false } = {}) 
   const failed = [];
   // Liên kết tượng trưng: fs.rmSync chỉ xoá chính liên kết, không đụng tới tệp hay thư mục nó trỏ tới
   const rm = (r) => { try { fs.rmSync(path.join(target, ...r.split('/')), { force: true, maxRetries: 5, retryDelay: 300 }); removed++; } catch { failed.push(r); } };
-  const todo = listFiles(target, target, { links: true }).filter((r) => wipeData || !isKept(r));
+  const todo = listFiles(target, target, { links: true }).filter((r) => removable(r, wipeData));
   for (const r of todo) if (!isLast(r)) rm(r);
   // Còn tệp không xoá được thì giữ tệp gỡ lại: người học thử gỡ lại được (sau khi khởi động lại máy)
   if (!failed.length && !keepRetry) {
     let others = [];
-    try { others = listFiles(target, target, { links: true }).filter((r) => !isLast(r) && (wipeData || !isKept(r))); } catch { others = ['?']; }
+    try { others = listFiles(target, target, { links: true }).filter((r) => !isLast(r) && removable(r, wipeData)); } catch { others = ['?']; }
     if (!others.length) for (const r of todo) if (isLast(r)) rm(r);
   }
   prune(target, target);
@@ -824,8 +832,12 @@ async function runUninstall(a, target) {
   }
   // Còn gì sót (với "gỡ sạch": kể cả dữ liệu học và dấu nhận) thì chưa xong, dù mọi lệnh xoá không báo lỗi
   let stillThere = [];
-  try { stillThere = fs.existsSync(target) ? listFiles(target, target, { links: true }).filter((r) => wipe || !isKept(r)) : []; } catch { /* bỏ qua */ }
+  try { stillThere = fs.existsSync(target) ? listFiles(target, target, { links: true }).filter((r) => removable(r, wipe)) : []; } catch { /* bỏ qua */ }
   if (wipe && dataDone && stillThere.length) { dataNote = `Chưa xoá hết dữ liệu học: còn ${stillThere.length} tệp (vd. ${stillThere[0]}).`; dataDone = false; }
+  // Thư mục gom còn sót từ lượt gỡ sạch hỏng trước: trình gỡ không xoá, nói rõ để người học tự xử lý
+  let stages = [];
+  try { stages = fs.existsSync(target) ? fs.readdirSync(target).filter(isStage) : []; } catch { /* bỏ qua */ }
+  if (stages.length) dataNote += ` Còn thư mục "${stages[0]}"${stages.length > 1 ? ` (và ${stages.length - 1} thư mục giống vậy)` : ''} trong ${target}: dữ liệu học của lần gỡ trước chưa vào được Thùng rác, trình gỡ không xoá. Mở xem; không cần nữa thì tự xoá.`;
   // Lối tắt, mục Cài đặt → Ứng dụng, ứng dụng macOS chỉ gỡ khi tệp ứng dụng đã hết: còn tệp thì giữ để người học gỡ lại được
   const gone = ok && !stillThere.length;
   if (gone) {
