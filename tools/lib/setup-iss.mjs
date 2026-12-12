@@ -92,6 +92,12 @@ DisableReadyPage=yes
 DisableWelcomePage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=
+; Inno 6.7 bật RedirectionGuard cho Setup và tiến trình con thừa hưởng: Cai-dat-Noi-Viet.cmd, Nhịp mở từ trang cuối không đi
+; qua được junction do người dùng tạo (uv: %APPDATA%\\uv\\python\\cpython-3.12-… mà engine\\.venv trỏ tới) → os error 448.
+; Trình cài chạy theo người dùng, không nâng quyền, nên cơ chế chống leo thang đặc quyền này không bảo vệ thêm gì.
+#if Ver >= 0x06070000
+RedirectionGuard=no
+#endif
 ArchitecturesAllowed=${archs}
 ArchitecturesInstallIn64BitMode=${archs}
 MinVersion=10.0
@@ -150,7 +156,7 @@ Name: "{userprograms}\\{#AppName}"; Filename: "{app}\\runtime\\node.exe"; Parame
 Name: "{userdesktop}\\{#AppName}"; Filename: "{app}\\runtime\\node.exe"; Parameters: """{app}\\tools\\launch.mjs"""; WorkingDir: "{app}"; IconFilename: "{app}\\assets\\nhip.ico"; Comment: "Sổ học TOEIC"; Flags: runminimized; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\\runtime\\node.exe"; Parameters: """{app}\\tools\\install.mjs"" --target ""{app}"" --no-shortcuts --no-open"; WorkingDir: "{app}"; StatusMsg: "{cm:DungNoiDung}"; Flags: runhidden waituntilterminated
+Filename: "{app}\\runtime\\node.exe"; Parameters: """{app}\\tools\\install.mjs"" --target ""{app}"" --no-shortcuts --no-open"; WorkingDir: "{app}"; StatusMsg: "{cm:DungNoiDung}"; Flags: runhidden waituntilterminated logoutput
 Filename: "{app}\\runtime\\node.exe"; Parameters: """{app}\\tools\\launch.mjs"""; WorkingDir: "{app}"; Description: "{cm:MoNhip}"; Flags: postinstall nowait skipifsilent runminimized
 Filename: "{app}\\Cai-dat-Noi-Viet.cmd"; WorkingDir: "{app}"; Description: "{cm:CaiNoiViet}"; Flags: postinstall nowait skipifsilent shellexec unchecked
 
@@ -159,6 +165,8 @@ const
   APP_TITLE = ${pas(appName)};
   OLD_KEY = 'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\NhipTOEIC';
   MARKER = '.nhip-cai-dat.json';
+  { Tiền tố thư mục gom dữ liệu học khi gỡ sạch (giống trashUserData của install.mjs) }
+  STAGE_PREFIX = 'Dữ liệu học ';
 
 var
   Report: String;
@@ -307,9 +315,16 @@ begin
 end;
 
 { Được giữ ở lượt này: trình gỡ của Inno luôn; dữ liệu học và dấu nhận bản cài khi không gỡ sạch. }
+{ Thư mục gom còn sót từ lượt gỡ sạch hỏng trước (Thùng rác hỏng mà trả về chỗ cũ cũng hỏng, máy tắt giữa chừng): dữ liệu học.
+  Sweep chạy trước ThungRac, nên phải giữ nó ở mọi chế độ gỡ, kể cả gỡ sạch. }
+function IsStage(const R: String): Boolean;
+begin
+  Result := Pos(STAGE_PREFIX, R) = 1;
+end;
+
 function IsKept(const R: String; Wipe: Boolean): Boolean;
 begin
-  Result := IsUninstaller(R) or (not Wipe and (IsUserData(R) or (Lowercase(R) = MARKER)));
+  Result := IsUninstaller(R) or IsStage(R) or (not Wipe and (IsUserData(R) or (Lowercase(R) = MARKER)));
 end;
 
 { Thư mục chứa thứ được giữ (gốc, content khi giữ dữ liệu học): không xoá cả cây, đi vào từng mục. }
@@ -451,6 +466,21 @@ begin
     + #13#10#13#10 + 'Mục ' + APP_TITLE + ' trong Cài đặt → Ứng dụng và lối tắt vẫn còn: khởi động lại máy rồi gỡ lại.';
 end;
 
+{ Thư mục gom còn sót từ lượt gỡ sạch hỏng trước: trình gỡ không xoá, báo để người học tự xử lý. }
+function StageNote(const Dir: String): String;
+var
+  R: TFindRec;
+begin
+  Result := '';
+  if FindFirst(Dir + '\\' + STAGE_PREFIX + '*', R) then
+    try
+      Result := #13#10#13#10 + 'Còn thư mục "' + R.Name + '" trong ' + Dir + ': dữ liệu học của lần gỡ trước chưa vào được'
+        + ' Thùng rác, trình gỡ không xoá. Mở xem; không cần nữa thì tự xoá.';
+    finally
+      FindClose(R);
+    end;
+end;
+
 { Lượt gỡ thật (chạy /SILENT). Sach: gỡ sạch, dữ liệu học vào Thùng rác. True: cho Inno gỡ nốt mục Ứng dụng, lối tắt, unins000. }
 function DoUninstall(Sach, Interactive: Boolean): Boolean;
 var
@@ -474,7 +504,7 @@ begin
 
   DataNote := 'Dữ liệu học vẫn ở ' + Dir + ' (cài lại là thấy đủ như cũ).';
   if Sach then begin
-    Stage := 'Dữ liệu học ' + APP_TITLE + ' ' + GetDateTimeString('yyyy/mm/dd hh:nn', '-', '.');
+    Stage := STAGE_PREFIX + APP_TITLE + ' ' + GetDateTimeString('yyyy/mm/dd hh:nn', '-', '.');
     Code := RunHelper('-Viec ThungRac -Target "' + Dir + '" -Ten "' + Stage + '"');
     if Code = 6 then begin
       { Kiểm trước thấy không an toàn (Windows sẽ xoá vĩnh viễn thay vì cho vào Thùng rác): không chuyển gì }
@@ -501,7 +531,7 @@ begin
       DataNote := 'Dữ liệu học đã vào Thùng rác: mục "' + Stage + '". Khôi phục được tới khi bạn dọn Thùng rác.';
   end;
   PruneEmpty(Dir);
-  Report := 'Đã gỡ ' + APP_TITLE + '.' + #13#10#13#10 + DataNote;
+  Report := 'Đã gỡ ' + APP_TITLE + '.' + #13#10#13#10 + DataNote + StageNote(Dir);
   Log(Report);
   Result := True;
 end;

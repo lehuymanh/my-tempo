@@ -19,8 +19,13 @@ set "UV="
 call :find_uv
 if defined UV goto have_uv
 
-if /i "%PROCESSOR_ARCHITECTURE%"=="AMD64" (
+rem Trinh cai Nhip 32-bit mo tep nay bang cmd 32-bit: PROCESSOR_ARCHITECTURE la x86, kien truc that o PROCESSOR_ARCHITEW6432
+set "ARCH=%PROCESSOR_ARCHITECTURE%"
+if defined PROCESSOR_ARCHITEW6432 set "ARCH=%PROCESSOR_ARCHITEW6432%"
+rem Bo PSModulePath: mo tu cua so PowerShell 7 thi bien nay tro sang module cua ban 7, Windows PowerShell nap nham
+if /i "%ARCH%"=="AMD64" (
   echo Chua thay uv tren may. Dang tai uv %UV_VERSION% tu GitHub va kiem SHA-256...
+  set "PSModulePath="
   powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; $u='https://github.com/astral-sh/uv/releases/download/%UV_VERSION%/uv-x86_64-pc-windows-msvc.zip'; $z=Join-Path $env:TEMP 'nhip-uv-%UV_VERSION%.zip'; Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $z; $h=(Get-FileHash -Algorithm SHA256 -LiteralPath $z).Hash.ToLower(); if ($h -ne '%UV_SHA256%') { Remove-Item -LiteralPath $z -Force; Write-Host ('SHA-256 khong khop, khong dung tep tai ve: ' + $h); exit 2 }; $d=Join-Path $env:USERPROFILE '.local\bin'; New-Item -ItemType Directory -Force -Path $d | Out-Null; Expand-Archive -Force -LiteralPath $z -DestinationPath $d; Remove-Item -LiteralPath $z -Force"
   call :find_uv
   if defined UV goto have_uv
@@ -50,7 +55,11 @@ popd
 
 if not "%RC%"=="0" (
   echo.
-  echo Cai dat chua xong, ma loi %RC%. Hay kiem tra ket noi mang roi nhap dup lai tep nay.
+  echo Cai dat chua xong, ma loi %RC%. Xem loi cua uv o tren. Thuong gap:
+  echo  - mat mang: kiem tra ket noi mang;
+  echo  - Nhip dang mo, giu tep trong engine\.venv: dong Nhip roi chay lai;
+  echo  - uv qua cu, khong doc duoc engine\uv.lock: cap nhat uv, vd. winget upgrade astral-sh.uv hoac uv self update.
+  echo Xong thi nhap dup lai tep nay.
   if /i not "%~1"=="--yes" pause
   exit /b %RC%
 )
