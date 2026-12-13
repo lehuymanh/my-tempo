@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { collect, assertClean, buildPackage, UNINSTALL_CMD, INSTALL_CMD } from '../package.mjs';
-import { copyApp, uninstall, pointMcpToRuntime, makeShortcuts, readShortcut, USER_DATA, MARKER, writeMarker } from '../install.mjs';
+import { copyApp, writeFileRetry, uninstall, pointMcpToRuntime, makeShortcuts, readShortcut, USER_DATA, MARKER, writeMarker } from '../install.mjs';
 // Tên node kèm gói theo hệ điều hành (như nodeFor của install.mjs): gói Windows có runtime\node.exe
 const NODE_BIN = process.platform === 'win32' ? 'node.exe' : 'node';
 import { readZip } from '../lib/zip.mjs';
@@ -388,3 +388,32 @@ test('F-02: trình cài Nói & Viết macOS cũng không "curl | sh"; cùng phi�
   assert.doesNotMatch(sw, /\|\s*iex\b|install\.ps1/i);
 });
 
+
+test('Cài đè: tệp giống hệt không ghi lại (node.exe cùng bản); Windows tạm khoá tệp (EBUSY/EPERM/EACCES) thì thử lại, lỗi khác báo ngay', () => {
+  const src = tmp('nhip-inst-src-'), dir = tmp('nhip-inst-dst-');
+  const target = path.join(dir, 'Nhip');
+  try {
+    put(src, `runtime/${NODE_BIN}`, 'NODE');
+    put(src, 'index.html', 'moi');
+    copyApp(src, target);
+    const writes = [];
+    put(src, 'index.html', 'moi-hon');
+    copyApp(src, target, { write: (to, data) => { writes.push(path.basename(to)); fs.writeFileSync(to, data); } });
+    assert.deepEqual(writes, ['index.html'], 'chỉ ghi tệp đã đổi, không đụng runtime');
+    assert.equal(fs.readFileSync(path.join(target, 'index.html'), 'utf8'), 'moi-hon');
+  } finally {
+    fs.rmSync(src, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true });
+  }
+  // Thử lại: hai lần EBUSY rồi được
+  let n = 0;
+  const waits = [];
+  const busy = (code) => Object.assign(new Error(code), { code });
+  const tried = writeFileRetry('x', 'y', { win: true, wait: (ms) => waits.push(ms), write: () => { if (n++ < 2) throw busy('EBUSY'); } });
+  assert.equal(tried, 2);
+  assert.deepEqual(waits, [250, 500]);
+  // Lỗi khác (ENOSPC) và máy không phải Windows: ném ngay, không chờ
+  assert.throws(() => writeFileRetry('x', 'y', { win: true, wait: () => { throw new Error('không được chờ'); }, write: () => { throw busy('ENOSPC'); } }), /ENOSPC/);
+  assert.throws(() => writeFileRetry('x', 'y', { win: false, wait: () => { throw new Error('không được chờ'); }, write: () => { throw busy('EBUSY'); } }), /EBUSY/);
+  // Khoá mãi: hết số lần thì ném
+  assert.throws(() => writeFileRetry('x', 'y', { win: true, tries: 3, wait: () => {}, write: () => { throw busy('EPERM'); } }), /EPERM/);
+});

@@ -300,9 +300,7 @@ export function validateSyncDir(rawDir, { root, dataDir, platform = process.plat
   }
 
   if (lst) {
-    if (lst.isSymbolicLink()) {
-      return { ok: false, error: 'Không hỗ trợ thư mục sao lưu là liên kết (symlink/junction).' };
-    }
+    // Liên kết (symlink/junction, vd. ~/Dropbox trên macOS) được theo tới đường dẫn thật bên dưới; đích nguy hiểm vẫn bị chặn ở realDanger
     let st = null;
     try {
       st = fs.statSync(resolved);
@@ -335,9 +333,7 @@ export function validateSyncDir(rawDir, { root, dataDir, platform = process.plat
   } catch {
     return { ok: false, error: 'Thư mục cha chưa tồn tại. Hãy chọn thư mục có sẵn hoặc tạo thư mục cha trước.' };
   }
-  if (plst.isSymbolicLink()) {
-    return { ok: false, error: 'Không hỗ trợ thư mục cha là liên kết (symlink/junction).' };
-  }
+  // Thư mục cha là liên kết thì theo tới đường dẫn thật (parentReal) và kiểm ở realDanger
   let pst = null;
   try {
     pst = fs.statSync(parent);

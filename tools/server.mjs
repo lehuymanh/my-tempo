@@ -433,12 +433,14 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     const write = m !== 'GET' && m !== 'HEAD';
     if (write && req.headers['x-nhip'] !== '1') return fail(res, 403, 'thiếu X-Nhip');
     if (p === '/api/sw-status' && m === 'GET') {
-      if (!youtubeSetup.status().running) engine.probe?.();
+      // Không bật lại bộ máy khi đang xoá dữ liệu (tệp CSDL đang bị xoá) hay khi máy chủ đang tắt
+      if (!youtubeSetup.status().running && !resetting && !closing) engine.probe?.();
       return send(res, 200, engine.status(), { 'X-Nhip-Server': '1' });
     }
     if (p === '/api/sw-restart' && m === 'POST') {
       if (youtubeSetup.status().running) return fail(res, 409, 'Đang cài trình tải YouTube. Chờ xong rồi khởi động lại bộ máy.');
       if (resetting) return fail(res, 409, 'Đang xoá dữ liệu. Chờ xong rồi khởi động lại bộ máy.');
+      if (engine.ready() && await engine.busy()) return fail(res, 409, 'Bộ máy Nói & Viết đang phân tích hoặc chấm bài. Chờ xong rồi khởi động lại.');
       await engine.restart();
       return send(res, 200, { ok: true, ...engine.status() });
     }
@@ -1078,7 +1080,9 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     return tools;
   }
 
+  let closing = false;
   function close() {
+    closing = true;
     clearInterval(ping); clearInterval(watcher);
     try { tools && tools.stop(); } catch { /* bỏ qua */ }
     for (const res of clients) { try { res.end(); } catch { /* bỏ qua */ } }

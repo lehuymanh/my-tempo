@@ -54,7 +54,7 @@ export function explainExit(code, lines = []) {
  * "missing", không chạy gì. Trả về { start, stop, restart, status, ready, proxy, probe, busy }.
  * Trạng thái: missing | stopped | starting | ready | error (status() kèm message, version; không lộ cổng, khoá).
  */
-export function createEngine({ command, args = [], cwd, resolveCommand = null, env = {}, log = () => {}, startTimeoutMs = 120000, stopTimeoutMs = 8000, restartWindowMs = 10 * 60 * 1000, restartDelayMs = 1000, proxyIdleMs = PROXY_IDLE_MS } = {}) {
+export function createEngine({ command, args = [], cwd, resolveCommand = null, env = {}, log = () => {}, startTimeoutMs = 120000, stopTimeoutMs = 8000, restartWindowMs = 10 * 60 * 1000, restartDelayMs = 1000, proxyIdleMs = PROXY_IDLE_MS, probeRetryMs = 30000 } = {}) {
   let cmd = command, cmdArgs = args, cmdCwd = cwd, cmdEnv = null;
   let state = cmd ? 'stopped' : 'missing';
   let message = cmd ? '' : 'Chưa cài bộ máy Nói & Viết (engine/.venv).';
@@ -200,8 +200,12 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
   }
 
   /** Dò lại engine/.venv khi chưa cài, gặp lỗi hoặc đang dừng (chặn khi tiến trình đang chạy, đang tắt hay đã hẹn khởi động lại). */
+  let lastProbe = 0;
   function probe() {
     if ((state !== 'missing' && state !== 'error' && state !== 'stopped') || child || stopping || again || restarting || typeof resolveCommand !== 'function') return false;
+    // Lỗi/đã dừng: thử lại thưa (mỗi lần GET /api/sw-status gọi probe), để venv hỏng không bị chạy lại liên tục
+    if (state !== 'missing' && Date.now() - lastProbe < probeRetryMs) return false;
+    if (state !== 'missing') lastProbe = Date.now();
     const next = resolveCommand();
     if (!next || !next.command) return false;
     cmd = next.command;

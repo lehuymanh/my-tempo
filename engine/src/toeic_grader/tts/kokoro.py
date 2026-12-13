@@ -246,7 +246,10 @@ class TtsEngine:
 
         # Download state
         self._dl_lock = threading.Lock()
+        # Each run gets its own cancel Event and generation id: a cancelled worker still blocked
+        # in read() can never clear the next run's flag, overwrite its .part files or its state.
         self._dl_cancel = threading.Event()
+        self._dl_gen = 0
         self._dl_thread: threading.Thread | None = None
         self._dl_state: dict[str, Any] = {
             "running": False,
@@ -486,7 +489,10 @@ class TtsEngine:
                 raise TtsBusy("Đang tải giọng đọc tự nhiên rồi.")
             art = VARIANTS[variant]
             total = art.size + sum(v.size for v in VOICES.values())
-            self._dl_cancel.clear()
+            self._dl_gen += 1
+            gen = self._dl_gen
+            cancel = threading.Event()
+            self._dl_cancel = cancel
             self._dl_state = {
                 "running": True,
                 "variant": variant,
@@ -498,7 +504,7 @@ class TtsEngine:
             }
             t = threading.Thread(
                 target=self._download_worker,
-                args=(variant,),
+                args=(variant, cancel, gen),
                 daemon=True,
                 name="kokoro-tts-download",
             )
@@ -506,11 +512,19 @@ class TtsEngine:
             t.start()
         return self.status()
 
-    def _download_worker(self, variant: str) -> None:
+    def _set_state(self, gen: int, **fields: Any) -> None:
+        """Update the download state only if `gen` is still the current run."""
+        with self._dl_lock:
+            if gen == self._dl_gen:
+                self._dl_state.update(fields)
+
+    def _download_worker(
+        self, variant: str, cancel: threading.Event | None = None, gen: int | None = None
+    ) -> None:
+        cancel = cancel or self._dl_cancel
+        gen = self._dl_gen if gen is None else gen
         dest = user_tts_dir(self.cfg)
         voices_dir = dest / "voices"
-        dest.mkdir(parents=True, exist_ok=True)
-        voices_dir.mkdir(parents=True, exist_ok=True)
         art = VARIANTS[variant]
         targets: list[tuple[str, Path, int, str]] = [
             (art.repo_path, dest / art.filename, art.size, art.sha256),
@@ -522,28 +536,26 @@ class TtsEngine:
         done_bytes = 0
         parts: list[Path] = []
         try:
+            dest.mkdir(parents=True, exist_ok=True)
+            voices_dir.mkdir(parents=True, exist_ok=True)
             for repo_path, target, expected_size, expected_sha in targets:
-                if self._dl_cancel.is_set():
+                if cancel.is_set():
                     raise TtsError("Đã huỷ tải giọng đọc tự nhiên.")
                 if _verify_file(target, expected_size, expected_sha):
                     done_bytes += expected_size
-                    with self._dl_lock:
-                        self._dl_state["downloaded_bytes"] = done_bytes
-                        self._dl_state["file"] = target.name
+                    self._set_state(gen, downloaded_bytes=done_bytes, file=target.name)
                     continue
 
-                part = target.with_name(f"{target.name}.part")
+                part = target.with_name(f"{target.name}.{gen}.part")
                 parts.append(part)
                 url = hf_url(repo_path)
                 h = hashlib.sha256()
                 got = 0
-                with self._dl_lock:
-                    self._dl_state["file"] = target.name
-                    self._dl_state["message"] = f"Đang tải {target.name}…"
+                self._set_state(gen, file=target.name, message=f"Đang tải {target.name}…")
 
                 with self._url_opener(url, timeout=60.0) as resp, part.open("wb") as fh:
                     while True:
-                        if self._dl_cancel.is_set():
+                        if cancel.is_set():
                             raise TtsError("Đã huỷ tải giọng đọc tự nhiên.")
                         chunk = resp.read(256 * 1024)
                         if not chunk:
@@ -551,13 +563,14 @@ class TtsEngine:
                         fh.write(chunk)
                         h.update(chunk)
                         got += len(chunk)
-                        with self._dl_lock:
-                            self._dl_state["downloaded_bytes"] = done_bytes + got
+                        self._set_state(gen, downloaded_bytes=done_bytes + got)
 
                 if got != expected_size or h.hexdigest() != expected_sha:
                     raise TtsError(
                         f"Tệp {target.name} tải về bị hỏng hoặc sai mã kiểm tra SHA-256."
                     )
+                if cancel.is_set():
+                    raise TtsError("Đã huỷ tải giọng đọc tự nhiên.")
                 os.replace(part, target)
                 done_bytes += got
 
@@ -571,21 +584,21 @@ class TtsEngine:
                 self._voice_packs.clear()
                 self._verified_key = None
                 self._error = ""
-            with self._dl_lock:
-                self._dl_state["running"] = False
-                self._dl_state["message"] = f"Đã tải xong {art.label}."
-                self._dl_state["error"] = ""
+            self._set_state(gen, running=False, message=f"Đã tải xong {art.label}.", error="")
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             err_msg = f"Không tải được giọng đọc ({exc}). Kiểm tra kết nối mạng rồi thử lại."
-            with self._dl_lock:
-                self._dl_state["running"] = False
-                self._dl_state["error"] = err_msg
-                self._dl_state["message"] = err_msg
+            self._set_state(gen, running=False, error=err_msg, message=err_msg)
         except TtsError as exc:
-            with self._dl_lock:
-                self._dl_state["running"] = False
-                self._dl_state["error"] = "" if self._dl_cancel.is_set() else str(exc)
-                self._dl_state["message"] = str(exc)
+            self._set_state(
+                gen, running=False, error="" if cancel.is_set() else str(exc), message=str(exc)
+            )
+        except Exception as exc:  # e.g. http.client.IncompleteRead: never leave running=True
+            err_msg = (
+                f"Không tải được giọng đọc ({type(exc).__name__}). "
+                "Kiểm tra kết nối mạng rồi thử lại."
+            )
+            log.warning("TTS download failed: %s", type(exc).__name__)
+            self._set_state(gen, running=False, error=err_msg, message=err_msg)
         finally:
             for p in parts:
                 p.unlink(missing_ok=True)
@@ -608,7 +621,9 @@ class TtsEngine:
         dest = user_tts_dir(self.cfg)
         for art in VARIANTS.values():
             (dest / art.filename).unlink(missing_ok=True)
-            (dest / f"{art.filename}.part").unlink(missing_ok=True)
+            if dest.is_dir():
+                for p in dest.glob(f"{art.filename}*.part"):
+                    p.unlink(missing_ok=True)
         vdir = dest / "voices"
         if vdir.is_dir():
             for p in vdir.glob("*.bin*"):

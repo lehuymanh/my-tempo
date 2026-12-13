@@ -242,7 +242,8 @@
     const bar = row.querySelector('.meter');
     if (bar) {
       bar.setAttribute('aria-valuenow', String(f.loaded));
-      if (bar.firstElementChild) bar.firstElementChild.style.width = `${pctOf(f).toFixed(1)}%`;
+      // Thanh .meter vẽ bằng --pct (scaleX 0–1), không phải width
+      if (bar.firstElementChild) bar.firstElementChild.style.setProperty('--pct', (pctOf(f) / 100).toFixed(4));
     }
     const t = row.querySelector('[data-job-text]');
     if (t) t.textContent = jobText(f);

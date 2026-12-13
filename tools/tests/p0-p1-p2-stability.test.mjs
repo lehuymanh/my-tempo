@@ -204,6 +204,13 @@ test('L2.1 engine.mjs: restart() dừng sạch & khởi chạy lại; probe() ho
       await new Promise((r) => setTimeout(r, 40));
     }
     assert.equal(engErr.probe(), true, 'probe() phải khởi động lại được khi state === error');
+    // Bộ máy hỏng chết lại ngay: GET /api/sw-status gọi probe mỗi lần hỏi, không được chạy lại liên tục (thưa 30 giây)
+    const end2 = Date.now() + 10000;
+    while (engErr.status().state !== 'error') {
+      if (Date.now() > end2) throw new Error(`chưa vào error lần 2: ${JSON.stringify(engErr.status())}`);
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    assert.equal(engErr.probe(), false, 'probe() lần hai ngay sau đó bị chặn (probeRetryMs)');
   } finally {
     await engErr.stop();
   }
@@ -212,13 +219,14 @@ test('L2.1 engine.mjs: restart() dừng sạch & khởi chạy lại; probe() ho
 test('L2.2 server.mjs: header X-Nhip-Server: 1, POST /api/sw-restart bảo vệ đủ cổng + 409 khi youtubeSetup chạy, resetAll chặn 409', { skip, timeout: 20000 }, async () => {
   let ytRunning = false;
   let restarted = 0;
+  let engineBusy = false;
   const fakeEngine = {
     start() {},
     stop: async () => {},
     status: () => ({ state: 'ready', message: '', version: 'test-1' }),
     ready: () => true,
     probe: () => false,
-    busy: async () => false,
+    busy: async () => engineBusy,
     restart: async () => { restarted++; return { state: 'starting', message: '', version: '' }; },
     proxy: async () => {},
   };
@@ -249,6 +257,13 @@ test('L2.2 server.mjs: header X-Nhip-Server: 1, POST /api/sw-restart bảo vệ 
     const okJson = await ok.json();
     assert.equal(okJson.ok, true);
     assert.equal(restarted, 1, 'engine.restart() phải được gọi đúng 1 lần');
+
+    // Bộ máy đang chấm bài → 409, không giết bài đang chấm
+    engineBusy = true;
+    const rBusy = await s.write('/api/sw-restart', {});
+    assert.equal(rBusy.status, 409, 'POST /api/sw-restart phải trả 409 khi bộ máy đang phân tích/chấm');
+    assert.equal(restarted, 1, 'không gọi restart() khi bộ máy bận');
+    engineBusy = false;
 
     // Khi youtubeSetup đang chạy → cả /api/sw-restart và /api/reset đều trả 409
     ytRunning = true;
@@ -283,6 +298,17 @@ test('L2.3 cloud-backup.mjs: dùng realpathSync.native chặn symlink/junction, 
     if (linked) {
       const v = cloud.validateSyncDir(linkDir, { root, dataDir });
       assert.equal(v.ok, false, `symlink/junction trỏ tới dataDir phải bị chặn (nhận: ${JSON.stringify(v)})`);
+      // Liên kết tới thư mục bình thường (vd. ~/Dropbox trên macOS là liên kết) được nhận, trả đường dẫn thật
+      const realCloud = path.join(dir, 'CloudStorage', 'Dropbox');
+      fs.mkdirSync(realCloud, { recursive: true });
+      const cloudLink = path.join(dir, 'Dropbox');
+      fs.symlinkSync(realCloud, cloudLink, process.platform === 'win32' ? 'junction' : 'dir');
+      const okLink = cloud.validateSyncDir(cloudLink, { root, dataDir });
+      assert.equal(okLink.ok, true, JSON.stringify(okLink));
+      assert.equal(okLink.dir, fs.realpathSync.native(realCloud));
+      const okChild = cloud.validateSyncDir(path.join(cloudLink, 'Nhip-Sao-Luu'), { root, dataDir });
+      assert.equal(okChild.ok, true, JSON.stringify(okChild));
+      assert.equal(okChild.dir, path.join(fs.realpathSync.native(realCloud), 'Nhip-Sao-Luu'));
     }
   } finally {
     rm(dir);
@@ -355,6 +381,9 @@ test('L3.1 remote.js: TA.remote.reauth() single-flight, dropOutbox() xoá cả k
         text: async () => JSON.stringify({ version: 4, meta: {}, settings: {}, sessions: [], vocab: [{ id: 'w-new', word: 'newer' }], exercises: [], dictations: [], notes: [], reviewLog: [], daily: {}, contentSync: null, contentIgnore: [] }),
       };
     }
+    if (url === '/api/health') {
+      return { ok: true, status: 200, headers: { get: () => '' }, json: async () => ({ ok: true, rev: stateRev, empty: false }) };
+    }
     if (url === '/api/tx') {
       txBodies.push(JSON.parse(opts.body));
       return { ok: true, status: 200, headers: { get: () => '' }, json: async () => ({ rev: stateRev + 1 }) };
@@ -381,6 +410,10 @@ test('L3.1 remote.js: TA.remote.reauth() single-flight, dropOutbox() xoá cả k
   await env.TA.storage.main.load();
   const sentBlindZero = txBodies.some((b) => b.baseRev === 0);
   assert.equal(sentBlindZero, false, 'replayOutbox không được gửi baseRev: 0 đè mù lên server rev mới hơn');
+  // Thao tác bị bỏ không mất lặng lẽ: cất ở khoá riêng, đủ thao tác để khôi phục
+  const kept = JSON.parse(env.ls.get('nhip-toeic:outbox-bo-qua') || 'null');
+  assert.ok(kept && Array.isArray(kept.ops) && kept.ops.length === 1 && kept.ops[0].id === 'w-old', 'thao tác không gửi phải được cất ở nhip-toeic:outbox-bo-qua');
+  assert.equal(txBodies.some((b) => (b.ops || []).some((o) => o.id === 'w-old')), false, 'không gửi put cũ lên máy chủ mới hơn');
 
   // dropOutbox khi !stashed (giả lập tab khác để lại outbox trong localStorage rồi tab này gọi replaceAll)
   env.ls.set('nhip-toeic:outbox', outboxPayload);

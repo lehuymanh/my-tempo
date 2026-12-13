@@ -144,14 +144,34 @@ function listFiles(dir, base = dir, { links = false } = {}) {
  * Chép gói vào target. Tệp trong vùng dữ liệu người học: chỉ chép khi chưa có (README.md giữ chỗ).
  * data/content.js đã có (dựng từ bài của người học) thì giữ, dựng lại sau. Trả { copied, kept }.
  */
-export function copyApp(src, target) {
+/** Ngủ đồng bộ (trình cài chạy tuần tự, không có vòng sự kiện cần giữ). */
+const sleepSync = (ms) => { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch { /* bỏ qua */ } };
+
+/**
+ * Ghi tệp, thử lại khi Windows tạm khoá (EBUSY, EPERM, EACCES): phần mềm diệt virus đang quét node.exe vừa chép, hay tiến trình
+ * Nhịp vừa thoát chưa nhả ảnh tệp. Tối đa khoảng 10 giây rồi mới ném lỗi (trình cài báo chưa xong như cũ).
+ */
+export function writeFileRetry(to, data, { write = fs.writeFileSync, wait = sleepSync, win = isWin, tries = 8 } = {}) {
+  for (let i = 0; ; i++) {
+    try { write(to, data); return i; } catch (e) {
+      if (!win || i >= tries - 1 || !['EBUSY', 'EPERM', 'EACCES'].includes(e && e.code)) throw e;
+      wait(Math.min(2000, 250 * 2 ** i));
+    }
+  }
+}
+
+export function copyApp(src, target, { write } = {}) {
   let copied = 0, kept = 0;
   for (const r of listFiles(src)) {
     const to = path.join(target, ...r.split('/'));
     if ((isUserData(r) || r === 'data/content.js') && fs.existsSync(to)) { kept++; continue; }
     fs.mkdirSync(path.dirname(to), { recursive: true });
     // Chép theo nội dung, không kèm luồng dữ liệu phụ (Zone.Identifier) hay thuộc tính cách ly (com.apple.quarantine)
-    fs.writeFileSync(to, fs.readFileSync(path.join(src, ...r.split('/'))));
+    const data = fs.readFileSync(path.join(src, ...r.split('/')));
+    // Tệp đã giống hệt (vd. runtime/node.exe cùng phiên bản khi cập nhật) thì không ghi lại: khỏi đụng tệp đang bị quét/khoá
+    let same = false;
+    try { const cur = fs.readFileSync(to); same = cur.length === data.length && cur.equals(data); } catch { same = false; }
+    if (!same) writeFileRetry(to, data, write ? { write } : undefined);
     if (!isWin) { try { fs.chmodSync(to, fs.statSync(path.join(src, ...r.split('/'))).mode & 0o777); } catch { /* bỏ qua */ } }
     copied++;
   }

@@ -336,14 +336,22 @@
     stashed = true;
     const baseRev = typeof box.baseRev === 'number' && Number.isFinite(box.baseRev) ? box.baseRev : 0;
     outboxBaseRev = baseRev;
+    let retryOps = box.ops;   // lỗi mạng thì thử lại đúng các thao tác này (máy chủ mới hơn: chỉ phần an toàn)
     try {
       const health = await fetchHealth();
       const serverRev = health && typeof health.rev === 'number' && Number.isFinite(health.rev) ? health.rev : null;
       if (serverRev != null && !health.empty && serverRev > baseRev) {
         // Máy chủ đã có bản ghi mới hơn từ phiên/tab khác: không phát lại put/del/setLog đè mù; chỉ giữ append reviewLog (không ghi đè).
         const safeOps = box.ops.filter((o) => o && o.op === 'append' && o.coll === 'reviewLog');
+        const skipped = box.ops.length - safeOps.length;
+        // Không bỏ lặng lẽ: cất các thao tác không gửi vào khoá riêng trong trình duyệt (khôi phục được) và báo người học
+        if (skipped) {
+          try { localStorage.setItem(`${OUTBOX}-bo-qua`, JSON.stringify({ at: new Date().toISOString(), baseRev, serverRev, ops: box.ops })); } catch { /* đầy bộ nhớ: vẫn còn console */ }
+          setTimeout(() => { try { TA.ui && TA.ui.toast && TA.ui.toast(`Có ${skipped} thay đổi chưa lưu từ lần trước không gửi lên vì máy chủ đã có dữ liệu mới hơn; đã cất riêng trong trình duyệt (nhip-toeic:outbox-bo-qua).`, { type: 'info' }); } catch { /* chưa có giao diện */ } }, 0);
+        }
+        retryOps = safeOps;
         if (safeOps.length) await post('/api/tx', { client: api.client, baseRev: serverRev, ops: safeOps });
-        console.warn('[nhip] bỏ qua hộp thư đi cũ để không ghi đè dữ liệu mới hơn trên máy chủ', { baseRev, serverRev });
+        console.warn('[nhip] bỏ qua hộp thư đi cũ để không ghi đè dữ liệu mới hơn trên máy chủ', { baseRev, serverRev, skipped });
         dropOutbox();
         return;
       }
@@ -356,7 +364,7 @@
         return;
       }
       console.warn('[nhip] chưa gửi lại được thay đổi lần trước, sẽ thử lại', err);
-      unacked = box.ops.concat(unacked);
+      unacked = retryOps.concat(unacked);
       resync = true;
     }
   }

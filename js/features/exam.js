@@ -657,7 +657,7 @@
     </div>`;
   }
 
-  function paintPractice(form) {
+  function paintPractice(form, ex) {
     const box = form.querySelector('[data-practice]');
     if (!box) return;
     const luyen = form.querySelector('[name="mode"]:checked').value === 'luyen';
@@ -667,7 +667,7 @@
     const spec = X.scopeById(form.scope && form.scope.value);
     const extra = Math.max(0, Math.min(X.EXTRA_MAX, Number(form.extra.value) || 0));
     form.extra.value = String(extra);
-    const time = X.practiceTime(spec.parts, extra, get());
+    const time = X.practiceTime(spec.parts, extra, ex || null);
     const untimed = form.untimed.checked;
     const now = form.querySelector('[data-time-now]');
     const hint = form.querySelector('[data-time-hint]');
@@ -1103,7 +1103,7 @@
       // ----- Giới thiệu -----
       const form = root.querySelector('[data-exam-start]');
       if (form) {
-        const sync = () => paintPractice(form);
+        const sync = () => paintPractice(form, get());
         form.addEventListener('change', sync);
         form.addEventListener('click', (e) => {
           const step = e.target.closest('[data-extra]');

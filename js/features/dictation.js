@@ -1272,7 +1272,8 @@
       if (save) save.disabled = run.marks.length !== segs.length;
       if (meter) {
         meter.setAttribute('aria-valuenow', String(run.marks.length));
-        if (meter.firstElementChild) meter.firstElementChild.style.width = `${((run.marks.length / (segs.length || 1)) * 100).toFixed(1)}%`;
+        // Thanh .meter vẽ bằng --pct (scaleX 0–1), không phải width
+        if (meter.firstElementChild) meter.firstElementChild.style.setProperty('--pct', Math.min(1, run.marks.length / (segs.length || 1)).toFixed(4));
       }
     };
     if (el && time) {
