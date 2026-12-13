@@ -196,6 +196,20 @@ test('Gỡ sạch: dữ liệu học gom vào một mục "Dữ liệu học Nh�
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('Gỡ: thư mục gom "Dữ liệu học Nhịp …" còn sót từ lượt gỡ sạch hỏng trước là dữ liệu học, không bao giờ bị xoá (kể cả --xoa-du-lieu)', () => {
+  const dir = tmp('nhip-gom-sot-');
+  try {
+    const { target } = fakeInstall(dir);
+    // trashUserData: Thùng rác hỏng mà trả về chỗ cũ cũng hỏng thì dữ liệu học "để nguyên trong thư mục gom"
+    const stale = 'Dữ liệu học Nhịp 2026-12-01 10.00/du-lieu/nhip.db';
+    put(target, stale, 'HOC:con-sot');
+    uninstall(target);
+    assert.equal(fs.readFileSync(path.join(target, ...stale.split('/')), 'utf8'), 'HOC:con-sot', 'gỡ giữ dữ liệu: còn nguyên');
+    uninstall(target, { wipeData: true });
+    assert.equal(fs.readFileSync(path.join(target, ...stale.split('/')), 'utf8'), 'HOC:con-sot', 'gỡ xoá dữ liệu: thư mục gom cũ vẫn còn nguyên');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('Gỡ bằng hộp thoại: chọn "Huỷ" thì không gỡ gì; chọn "giữ dữ liệu học" thì chỉ còn dữ liệu học và dấu nhận bản cài', () => {
   const dir = tmp('nhip-hop-thoai-');
   try {

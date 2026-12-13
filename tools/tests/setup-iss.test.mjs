@@ -48,6 +48,13 @@ test('Script .iss: cài theo người dùng, không cần quyền quản trị, 
   assert.match(t, /^; TỰ SINH bởi tools\/package\.mjs --setup/m);
 });
 
+test('Script .iss: tắt RedirectionGuard (Inno ≥ 6.7) để uv, Python của Nói & Viết chạy được từ trang cuối trình cài', () => {
+  // Inno 6.7 bật RedirectionGuard cho Setup; tiến trình con ([Run] postinstall) thừa hưởng nên không đi qua được junction do
+  // người dùng tạo, như %APPDATA%\uv\python\cpython-3.12-… mà engine\.venv trỏ tới: "untrusted mount point (os error 448)".
+  const s = section(iss(), 'Setup');
+  assert.match(s, /^#if Ver >= 0x06070000\r?\nRedirectionGuard=no\r?\n#endif$/m, 'chỉ khai báo khi ISCC biết directive này');
+});
+
 test('Script .iss: bản thử có tên, AppId, thư mục, tệp riêng (không đụng lối tắt, mục Ứng dụng của bản thật)', () => {
   const t = iss({ test: true });
   assert.notEqual(APP_GUID, TEST_GUID);
@@ -66,7 +73,7 @@ test('Script .iss: kèm runtime\\node.exe; lối tắt Start Menu, Desktop (tu�
   assert.match(icons, /IconFilename: "\{app\}\\assets\\nhip\.ico"/);
   assert.match(section(t, 'Tasks'), /Name: "desktopicon"/);
   const run = section(t, 'Run');
-  assert.match(run, /tools\\install\.mjs"" --target ""\{app\}"" --no-shortcuts --no-open"; .*Flags: runhidden waituntilterminated/,
+  assert.match(run, /tools\\install\.mjs"" --target ""\{app\}"" --no-shortcuts --no-open"; .*Flags: runhidden waituntilterminated logoutput$/m,
     'install.mjs tại chỗ: dấu nhận bản cài, dữ liệu Grader cũ, dựng lại data\\content.js, MCP; không tạo lối tắt, mục Ứng dụng thứ hai');
   assert.match(run, /Description: "\{cm:MoNhip\}"; Flags: postinstall nowait skipifsilent/);
   assert.match(run, /Cai-dat-Noi-Viet\.cmd.*Flags: postinstall nowait skipifsilent shellexec unchecked/, 'Nói & Viết: ô tuỳ chọn, mặc định không đánh dấu');
@@ -98,7 +105,13 @@ test('Script .iss: gỡ giữ dữ liệu học; gỡ sạch chỉ sau khi tệp
   // Danh sách dữ liệu học trong Pascal khớp install.mjs
   const isUserData = code.match(/function IsUserData[\s\S]*?\nend;/)[0];
   for (const d of winData) assert.ok(isUserData.includes(`(L = '${d}')`) && isUserData.includes(`Pos('${d}\\', L) = 1`), `IsUserData có ${d}`);
-  assert.match(code, /function IsKept\(const R: String; Wipe: Boolean\): Boolean;\s*begin\s*Result := IsUninstaller\(R\) or \(not Wipe and \(IsUserData\(R\) or \(Lowercase\(R\) = MARKER\)\)\);/);
+  assert.match(code, /function IsKept\(const R: String; Wipe: Boolean\): Boolean;\s*begin\s*Result := IsUninstaller\(R\) or IsStage\(R\) or \(not Wipe and \(IsUserData\(R\) or \(Lowercase\(R\) = MARKER\)\)\);/,
+    'thư mục gom còn sót giữ ở mọi chế độ gỡ');
+  // Thư mục gom "Dữ liệu học …" còn sót (Thùng rác hỏng, trả về chỗ cũ cũng hỏng): Sweep chạy TRƯỚC ThungRac nên trước đây xoá vĩnh viễn nó
+  assert.match(code, /STAGE_PREFIX = 'Dữ liệu học ';/);
+  assert.match(code, /function IsStage\(const R: String\): Boolean;\s*begin\s*Result := Pos\(STAGE_PREFIX, R\) = 1;/);
+  assert.match(code, /Stage := STAGE_PREFIX \+ APP_TITLE \+ ' '/, 'tên thư mục gom dùng đúng tiền tố IsStage nhận ra');
+  assert.match(code, /function StageNote[\s\S]*FindFirst\(Dir \+ '\\' \+ STAGE_PREFIX \+ '\*', R\)/);
   assert.match(code, /function IsUninstaller[\s\S]*'\.exe'[\s\S]*'\.dat'[\s\S]*'\.msg'/, 'unins000.exe, .dat, .msg luôn giữ: Inno chỉ xoá khi lượt gỡ thành công');
   const body = code.match(/function DoUninstall[\s\S]*?\nend;/)[0];
   const at = (s) => { const i = body.indexOf(s); assert.ok(i >= 0, `DoUninstall có: ${s}`); return i; };

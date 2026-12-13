@@ -2,6 +2,11 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [Chưa phát hành]
+
+### Sửa lỗi
+- **Ô "Cài thêm Nói & Viết" ở cuối trình cài báo `os error 448` ("untrusted mount point"):** Inno Setup 6.7 bật RedirectionGuard cho trình cài, và mọi chương trình nó mở (Cai-dat-Noi-Viet.cmd, Nhịp mở từ trang cuối) bị cấm đi qua junction do người dùng tạo. uv lại để Python 3.12 sau một junction như vậy (`%APPDATA%\uv\python\cpython-3.12-…`), nên `uv sync` và bộ máy Nói & Viết hỏng. Trình cài chạy theo người dùng, không nâng quyền, nên nay tắt RedirectionGuard (`RedirectionGuard=no`, chỉ khi dựng bằng Inno ≥ 6.7). Với bản 2.3.3 đã cài: nhấp đúp `Cai-dat-Noi-Viet.cmd` trong thư mục Nhịp là cài được.
+
 ## [2.3.3] — 2026-12-11
 
 ### Sửa lỗi
