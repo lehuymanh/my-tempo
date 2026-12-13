@@ -520,6 +520,12 @@
   const isBookId = (id) => typeof id === 'string' && id.startsWith(BOOK_PREFIX);
 
   const VD = () => (TA.visualDict && typeof TA.visualDict.current === 'function' ? TA.visualDict.current() : null);
+  // Nhãn theo sách (4800 Visual TOEIC, Oxford Picture Dictionary…) do TA.visualDict quyết; thiếu module thì giữ nhãn 4800 cũ
+  const VDX = () => (TA.visualDict && typeof TA.visualDict.bookOf === 'function' ? TA.visualDict : null);
+  const stageLabelOf = (st, cat) => (VDX() ? VDX().stageLabel(st, cat) : `Stage ${pad2(st)}`);
+  const bookTagOf = (w, cat) => (VDX() ? VDX().bookOf(w, cat).tag : '4800-toeic');
+  const sourceOf = (w, cat) => (VDX() ? VDX().sourceLine(w, cat) : (w.unit ? `4800 Visual TOEIC · Unit ${w.unit}${w.unitTitle ? ` (${w.unitTitle})` : ''}` : ''));
+  const unitOf = (w, cat) => (VDX() ? VDX().unitLabel(w, cat) : (w.unit ? `Unit ${w.unit}` : ''));
 
   /** Các mục { word, pos } không trùng nhau theo luật sameWord (giữ mục đầu). */
   function uniqueOf(items) {
@@ -568,7 +574,7 @@
         id: bookIdOf(st),
         stage: st,
         kind: 'book',
-        title: `Stage ${pad2(st)}${meta.title ? ` · ${meta.title}` : ''}`,
+        title: `${stageLabelOf(st, cat)}${meta.title ? ` · ${meta.title}` : ''}`,
         subtitle: meta.subtitle || '',
         count: idx.uniqueByStage.get(st).length,
         source: BOOK_SOURCE_LABEL,
@@ -669,6 +675,7 @@
 
     const bw = bookWords(id, cat);
     if (!bw) return [];
+    const bookCat = cat || VD();
     let skippedNoMeaning = 0;
     // Nghĩa trống: lấy định nghĩa tiếng Anh ngắn từ lõi (có nhãn "(EN)"); không có thì bỏ từ (thẻ không nghĩa không vào ôn tập)
     const coreMeaning = (w) => {
@@ -687,7 +694,7 @@
       g.entries.push(w);
     }
     const mergedDuplicates = bw.length - groups.length;
-    const senseKey = (t) => U.fold(t).replace(/s+/g, ' ').trim();
+    const senseKey = (t) => U.fold(t).replace(/\s+/g, ' ').trim();
     const out = groups.map((g) => {
       const w = g.entries[0];
       const bookIpa = String(g.entries.map((e) => String(e.ipa || '').trim()).find(Boolean) || '');
@@ -716,7 +723,8 @@
       const noteParts = [];
       if (w.exampleVi) noteParts.push(`Dịch VD: ${w.exampleVi}`);
       if (w.note) noteParts.push(w.note);
-      if (w.unit) noteParts.push(`4800 Visual TOEIC · Unit ${w.unit}${w.unitTitle ? ` (${w.unitTitle})` : ''}`);
+      const src = sourceOf(w, bookCat);
+      if (src) noteParts.push(src);
       // Mục gộp: cụm đi kèm và ghi chú của mục sau, ngắn gọn, ghi rõ Unit nguồn
       for (const e of g.entries.slice(1)) {
         const extra = [];
@@ -724,7 +732,7 @@
         if (e.note) extra.push(String(e.note).trim());
         if (!extra.length) continue;
         const text = extra.join(' · ');
-        noteParts.push(`Nghĩa khác${e.unit ? ` (Unit ${e.unit})` : ''}: ${text.length > 160 ? `${text.slice(0, 159).trimEnd()}…` : text}`);
+        noteParts.push(`Nghĩa khác${unitOf(e, bookCat) ? ` (${unitOf(e, bookCat)})` : ''}: ${text.length > 160 ? `${text.slice(0, 159).trimEnd()}…` : text}`);
       }
       return {
         word: w.word,
@@ -735,7 +743,7 @@
         ...(w.example ? { example: w.example } : {}),
         ...(w.collocation ? { collocations: w.collocation } : {}),
         ...(noteParts.length ? { note: noteParts.join(' · ') } : {}),
-        tags: ['4800-toeic', id],
+        tags: [bookTagOf(w, bookCat), id],
         packId: id,
       };
     }).filter(Boolean);

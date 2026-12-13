@@ -56,6 +56,27 @@
     return html`<span class="encounters" title="Đã gặp ${n}/${target} lần">${Array.from({ length: target }, (_, i) => raw(`<i${i < on ? ' class="on"' : ''}></i>`))}<span style="margin-left:5px">${n}/${target}</span></span>`;
   }
 
+  /**
+   * "Gặp trong đề": câu thật chứa từ trong bài đã làm xong (TA.contexts), từ được đánh dấu. Chưa có câu nào thì rỗng,
+   * trừ khi emptyHint (vd. Từ điển Hình ảnh) và chưa làm bài nào.
+   */
+  function examContexts(state, word, { limit = 2, emptyHint = false } = {}) {
+    if (!TA.contexts || !word) return '';
+    const r = TA.contexts.find(state, word, { limit });
+    if (!r.items.length) {
+      return emptyHint && !r.exercises
+        ? html`<p class="ctx-ets__hint xs muted">Làm xong một đề hay bài tập, câu thật có từ này trong bài sẽ hiện ở đây.</p>`
+        : '';
+    }
+    return html`<div class="ctx-ets">
+      <div class="xs muted">Gặp trong bài đã làm · ${r.total} câu${r.total > r.items.length ? ` (hiện ${r.items.length})` : ''}</div>
+      <ul class="ctx-ets__list">
+        ${r.items.map((it) => html`<li><span class="ctx-ets__text" lang="en">${TA.contexts.parts(it.text, word).map((p, i) => (i % 2 ? html`<mark>${p}</mark>` : p))}</span>
+          <span class="ctx-ets__src xs muted">${it.label}</span></li>`)}
+      </ul>
+    </div>`;
+  }
+
   function nextReviewText(card, today = U.todayISO()) {
     if (TA.srs.isNew(card)) return 'Chưa ôn';
     const n = U.diffDays(today, card.srs.due);
@@ -244,7 +265,7 @@
   }
 
   TA.views = {
-    partChips, scopeChip, statusChip, dateBlock, empty, callout, meter, encounters,
+    partChips, scopeChip, statusChip, dateBlock, empty, callout, meter, encounters, examContexts,
     nextReviewText, wordCard, ipaText, speakButtons, familyTable, cardImage, recallText, originChip, levelOf, levelText, levelTitle, levelChip,
     scoreText, exerciseStatus, partBars,
   };

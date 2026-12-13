@@ -133,7 +133,7 @@
     </div>`;
   }
 
-  /** Dải minh hoạ cục bộ từ bộ sách 4800 Visual TOEIC (nếu máy đã tạo tai-lieu/visual-toeic/catalog.js). */
+  /** Dải minh hoạ cục bộ từ sách tranh trên máy (4800 Visual TOEIC, Oxford Picture Dictionary; tai-lieu/visual-toeic/catalog.js). */
   function visualStrip(word, { actions = false } = {}) {
     if (!word || !TA.visualDict || !TA.visualDict.isLoaded()) return '';
     const vd = TA.visualDict.findWord(word);
@@ -144,7 +144,7 @@
         <span class="dict-visual__vi">${vd.vi || vd.word}</span>
         ${vd.example ? html`<span class="dict-visual__ex"><span lang="en">${vd.example}</span>${vd.exampleVi ? html` <span class="muted">— ${vd.exampleVi}</span>` : ''}${actions ? html` <button type="button" class="link-btn dict-act" data-dict-vd-example="${vd.id}">Dùng ví dụ này</button>` : ''}</span>` : ''}
         ${vd.collocation && actions ? html`<span class="xs muted">Cụm từ sách: <span lang="en">${vd.collocation}</span> <button type="button" class="link-btn dict-act" data-dict-vd-colloc="${vd.id}">Dùng cụm từ</button></span>` : ''}
-        <span class="xs muted">4800 Visual TOEIC${vd.unit ? ` · Unit ${vd.unit}` : ''}${vd.unitTitle ? ` (${vd.unitTitle})` : ''} · <a href="${TA.visualDict.pageHref(vd)}">Xem trang sách</a></span>
+        <span class="xs muted">${TA.visualDict.sourceLine(vd) || TA.visualDict.bookOf(vd).title} · <a href="${TA.visualDict.pageHref(vd)}">Xem trang sách</a></span>
       </div>
     </div>`;
   }

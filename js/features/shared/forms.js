@@ -1005,7 +1005,7 @@
       const packs = P.bookList(cat);
       if (!packs.length) {
         return html`<div class="callout callout--quiet" data-book-empty><div>
-          <p class="small">Chưa có dữ liệu sách trên máy này. Bộ từ theo sách được dựng từ bản <i>4800 Visual TOEIC Words</i> của chính bạn qua Từ điển Hình ảnh; dữ liệu nằm ở <code>tai-lieu/visual-toeic/</code>, chỉ ở trên máy bạn, không đi kèm Nhịp và không gửi đi đâu.</p>
+          <p class="small">Chưa có dữ liệu sách trên máy này. Bộ từ theo sách được dựng từ sách tranh của chính bạn (<i>4800 Visual TOEIC Words</i>, <i>The Oxford Picture Dictionary</i>) qua Từ điển Hình ảnh; dữ liệu nằm ở <code>tai-lieu/visual-toeic/</code>, chỉ ở trên máy bạn, không đi kèm Nhịp và không gửi đi đâu.</p>
           <p class="small"><a href="#/visual-dict">Mở Từ điển Hình ảnh ${TA.icon('arrow-right')}</a></p>
         </div></div>`;
       }

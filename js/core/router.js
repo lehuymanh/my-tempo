@@ -190,10 +190,6 @@
     const ctx = buildCtx(page, params, query, path, animate);
     current = { page, params, query, path, ctx };
 
-    // Chế độ tập trung (ôn thẻ, làm bài, phòng thi/luyện)
-    let focusMode = false;
-    try { focusMode = !!(page.focus && page.focus(ctx)); } catch (err) { console.error(err); }
-
     let view;
     try {
       view = page.render(ctx);
@@ -201,6 +197,11 @@
       console.error(`[router] render ${page.id}`, err);
       view = TA.h.html`<div class="empty"><div class="empty__title">Không hiển thị được trang này</div><p class="empty__text">${err.message}</p><a class="btn" href="#/">Về trang chủ</a></div>`;
     }
+
+    // Chế độ tập trung (ôn thẻ, làm bài, phòng thi/luyện): tính SAU render, vì render có thể đổi trạng thái trang
+    // (vd. ôn tập bỏ lượt dở khi đổi buổi) mà focus() đọc
+    let focusMode = false;
+    try { focusMode = !!(page.focus && page.focus(ctx)); } catch (err) { console.error(err); }
 
     if (typeof location !== 'undefined') lastHash = location.hash || '#/';
     stampEntry();

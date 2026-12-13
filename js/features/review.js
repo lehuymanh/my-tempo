@@ -231,6 +231,7 @@
       ${main}
       ${showExample ? html`<div class="flash__example" lang="en">${isMistake ? card.example : TA.vocab.highlight(card.example, card.word)} ${isMistake ? '' : sentenceSpeak(card.example)}</div>` : ''}
       ${card.collocations ? html`<div class="small muted"><span>Cụm từ:</span> <span lang="en">${card.collocations}</span></div>` : ''}
+      ${!isMistake ? V.examContexts(state, card.word) : ''}
       ${card.note ? html`<div class="small subtle">${card.note}</div>` : ''}
       ${!isMistake && kind !== 'forms' ? V.familyTable(card) : ''}
       ${!isMistake ? V.cardImage(card) : ''}

@@ -628,6 +628,12 @@
 .flash__answer { font-size: var(--fs-xl); font-weight: 600; max-width: 32ch; }
 .flash__example { font-family: var(--font-serif); font-size: var(--fs-lg); font-style: italic; color: var(--ink-2); max-width: 46ch; line-height: 1.5; }
 .flash__example mark { background: color-mix(in srgb, var(--accent) 16%, transparent); color: inherit; border-radius: 3px; padding: 0 3px; }
+/* Gặp trong bài đã làm (TA.contexts): câu thật từ đề, từ được đánh dấu, nguồn ở dòng dưới */
+.ctx-ets { display: grid; gap: var(--sp-1); text-align: left; max-width: 60ch; }
+.ctx-ets__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.ctx-ets__list li { display: grid; gap: 2px; padding-left: var(--sp-2); border-left: 2px solid var(--line); }
+.ctx-ets__text { font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-2); }
+.ctx-ets__text mark { background: color-mix(in srgb, var(--accent) 16%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
 .flash__tag { position: absolute; top: 16px; left: 16px; display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 140px); }
 .flash__speak { position: absolute; top: 12px; right: 12px; }
 /* Thẻ nghe → nghĩa: nút nghe lớn ở giữa mặt trước */
@@ -1815,7 +1821,8 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   font-size: clamp(8px, 1.24cqi, 13.5px);
   line-height: 1.08;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  /* Xuống dòng ở khoảng trắng, không bẻ giữa chữ; cỡ chữ và bề ngang do fitMeanings (js/features/visual-dict.js) căn cho vừa */
+  overflow-wrap: normal;
   pointer-events: none;
   user-select: none;
 }
@@ -1964,6 +1971,24 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   overflow-wrap: anywhere;
 }
 .vd-inspector__note svg { flex-shrink: 0; margin-top: 2px; color: var(--info); }
+/* Cùng từ ở chỗ khác trong hai sách: mỗi dòng một nghĩa, bấm mở đúng trang */
+.vd-occ { display: grid; gap: var(--sp-1); }
+.vd-occ__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.vd-occ__list a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--sp-2);
+  padding: 4px var(--sp-2);
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  text-decoration: none;
+}
+.vd-occ__list a:focus-visible { background: var(--surface-2); }
+@media (hover: hover) and (pointer: fine) {
+  .vd-occ__list a:hover { background: var(--surface-2); }
+}
+.vd-occ__vi { font-weight: 600; }
 .vd-inspector__actions {
   display: flex;
   align-items: center;
