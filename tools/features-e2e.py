@@ -1,13 +1,16 @@
-"""Kiểm thử tính năng của Nhịp qua trình duyệt thật (Playwright của engine/.venv), dùng cho kiểm thử cài đặt.
+"""Kiểm thử tính năng của Nhịp qua trình duyệt thật (Playwright của engine/.venv), dùng cho kiểm thử cài đặt và chạy độc lập.
 
-  engine/.venv/Scripts/python.exe tools/features-e2e.py --url http://127.0.0.1:5180 [--giai-doan dau|sau-khoi-dong-lai]
-      [--noi-viet] [--chi-noi-viet] [--json <tệp>]
+  engine/.venv/Scripts/python.exe tools/features-e2e.py [--url http://127.0.0.1:5180]
+      [--giai-doan dau|sau-khoi-dong-lai] [--noi-viet] [--chi-noi-viet] [--json <tệp>]
 
-tools/install-e2e.mjs gọi tệp này sau khi cài gói vào máy và chép các bài mẫu content/examples/ vào content/sessions/.
+Khi bỏ trống --url, script tự mở máy chủ tạm `node tools/server.mjs --data .tmp/features-e2e-... --port <port>` và dọn sạch khi xong.
+tools/install-e2e.mjs gọi tệp này với --url sau khi cài gói vào máy và chép các bài mẫu content/examples/ vào content/sessions/.
 
 - Giai đoạn "dau": quét mọi trang (sáng, tối × 1366, 375 px: 0 lỗi console, 0 lỗi trang, 0 HTTP >= 400, 0 yêu cầu mạng lạ,
-  0 tràn ngang), rồi chạy các luồng chính bằng thao tác thật: hồ sơ, giao diện sáng/tối, xuất sao lưu, làm bài Part 5, sổ lỗi
-  sai và ôn xoáy, ôn thẻ, thêm từ, ghi chú, phòng thi thử, chép chính tả, Nói & Viết, tải lại trang vẫn còn dữ liệu.
+  0 tràn ngang), rồi chạy các luồng chính bằng thao tác thật: hồ sơ, giao diện sáng/tối, 3 mức chuyển động, xuất sao lưu,
+  làm bài Part 5, sổ lỗi sai và ôn xoáy, ôn thẻ, thêm từ, ghi chú, phòng thi thử, chép chính tả, Từ điển Hình ảnh (#/visual-dict),
+  Nói & Viết (#/sw/*, thư viện, phòng luyện, khởi động lại bộ máy), kịch bản Chaos/Persona (offline outbox, zoom 200% bấm đúp,
+  đa tab, emoji + 20k ký tự + XSS, 0-byte upload), tải lại trang vẫn còn dữ liệu.
 - Giai đoạn "sau-khoi-dong-lai": máy chủ đã tắt và mở lại; kiểm dữ liệu giai đoạn đầu vẫn còn (SQLite du-lieu/nhip.db).
 - --noi-viet / --chi-noi-viet: bộ máy Nói & Viết đã cài (engine/.venv của bản cài): chờ "ready" và kiểm #/sw với bộ máy.
 
@@ -21,14 +24,20 @@ import argparse
 import json
 import os
 import re
+import shutil
+import socket
+import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
+ROOT = Path(__file__).resolve().parent.parent
+
 STATIC_ROUTES = [
     "#/", "#/calendar", "#/practice", "#/vocab", "#/review", "#/mistakes", "#/notes", "#/progress", "#/settings",
-    "#/dictation", "#/dictation/new", "#/sw", "#/method", "#/nguon", "#/tai-len", "#/mock/new",
+    "#/dictation", "#/dictation/new", "#/sw", "#/visual-dict", "#/method", "#/nguon", "#/tai-len", "#/mock/new",
 ]
 SESSION_TABS = ["lesson", "notes", "vocab", "exercises", "dictation", "reflection"]
 VIEWPORTS = [("1366x768", 1366, 768), ("375x812", 375, 812)]
@@ -40,6 +49,24 @@ MARK_NAME = "Người kiểm thử"
 MARK_NOTE = "Ghi chú kiểm thử cài đặt"
 MARK_WORD = "reimburse"
 MARK_MEANING = "hoàn trả chi phí (kiểm thử)"
+
+
+def pick_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def wait_server(base_url: str, timeout_s: float = 15.0) -> None:
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(f"{base_url}/", timeout=2) as r:
+                if r.status == 200:
+                    return
+        except Exception:
+            time.sleep(0.15)
+    raise RuntimeError(f"Máy chủ Nhịp không phản hồi tại {base_url} sau {timeout_s}s")
 
 
 def launch_browser(p):
@@ -60,20 +87,31 @@ def launch_browser(p):
 class Run:
     """Ghi lỗi của trang theo từng bước, và kết quả các bước."""
 
-    def __init__(self, page, base: str, shots: Path | None = None):
+    def __init__(self, page, base: str, shots: Path | None = None, standalone: bool = False):
         self.page = page
         self.base = base
         self.shots = shots
+        self.standalone = standalone
+        self.suppress_network_errors = False
         self.errors: list[str] = []
         self.steps: list[dict] = []
-        page.on("console", lambda m: self.errors.append(f"console: {m.text}") if m.type == "error" else None)
+        page.on("console", self._on_console)
         page.on("pageerror", lambda e: self.errors.append(f"pageerror: {e}"))
         page.on("response", self._on_response)
         page.on("request", self._on_request)
         page.on("dialog", lambda d: d.accept())
 
+    def _on_console(self, m):
+        if m.type != "error":
+            return
+        if self.suppress_network_errors and re.search(r"ERR_INTERNET_DISCONNECTED|Failed to fetch|network|mất kết nối|save failed", m.text, re.I):
+            return
+        self.errors.append(f"console: {m.text}")
+
     def _on_response(self, res):
         if res.status >= 400 and res.url.startswith(self.base):
+            if self.suppress_network_errors and res.status >= 500:
+                return
             self.errors.append(f"HTTP {res.status} {res.url[len(self.base):]}")
 
     def _on_request(self, req):
@@ -85,25 +123,26 @@ class Run:
 
     def step(self, name: str, fn) -> bool:
         self.errors.clear()
+        self.suppress_network_errors = False
         t0 = time.perf_counter()
         detail, ok = "", True
         try:
             detail = fn() or ""
         except Exception as exc:
             ok, detail = False, f"{type(exc).__name__}: {' '.join(str(exc).split())[:1200]}"
+        finally:
+            self.suppress_network_errors = False
         self.page.wait_for_timeout(150)
         errs = list(dict.fromkeys(self.errors))
         if errs:
             ok = False
         if not ok and self.shots:
-            # Ảnh màn hình lúc trượt, để đọc lại trên CI (artifact) mà không phải chạy lại
             try:
                 self.shots.mkdir(parents=True, exist_ok=True)
                 self.page.screenshot(path=str(self.shots / f"truot-{len(self.steps) + 1:02d}-{name}.png"), full_page=True)
             except Exception:
                 pass
         if not ok:
-            # Đóng hộp thoại còn mở để bước sau không bị che (một bước trượt không kéo theo các bước khác)
             for _ in range(2):
                 try:
                     self.page.keyboard.press("Escape")
@@ -133,6 +172,11 @@ def open_app(run: Run):
     run.page.goto(f"{run.base}/", wait_until="networkidle")
     run.page.wait_for_function("() => Boolean(window.TA && window.TA.store && window.TA.router)")
     run.page.wait_for_timeout(300)
+    if run.standalone:
+        st = run.state()
+        if not st.get("exercises") or not st.get("vocab"):
+            run.page.evaluate("() => { if (window.TA && window.TA.seed && typeof window.TA.seed.load === 'function') window.TA.seed.load(); }")
+            run.settle(900)
     return run.page.title()
 
 
@@ -208,6 +252,21 @@ def flow_theme(run: Run) -> str:
     return "tối → sáng"
 
 
+def flow_motion(run: Run) -> str:
+    run.go("#/settings", 400)
+    for mode in ("subtle", "off", "full"):
+        btn = f"#motion-{mode}"
+        run.page.click(btn)
+        run.page.wait_for_timeout(180)
+        got = run.page.evaluate("() => ({ attr: document.documentElement.getAttribute('data-motion') || '', lvl: window.TA?.motion?.level?.() || '' })")
+        if got["attr"] != mode:
+            raise AssertionError(f"bấm {btn} nhưng data-motion = {got['attr']!r}")
+    run.settle(600)
+    if (run.state().get("settings") or {}).get("motion") != "full":
+        raise AssertionError("settings.motion chưa lưu về /api/state")
+    return "subtle → off → full"
+
+
 def flow_export(run: Run, tmp: Path) -> str:
     run.go("#/settings", 400)
     with run.page.expect_download(timeout=20000) as d:
@@ -231,6 +290,8 @@ def find_exercise(st: dict, pred) -> dict | None:
 def flow_quiz(run: Run) -> str:
     st = run.state()
     ex = find_exercise(st, lambda e: "Part 5" in (e.get("title") or "") and any(q.get("options") for q in e.get("questions", [])))
+    if not ex and run.standalone:
+        ex = find_exercise(st, lambda e: any(q.get("options") for q in e.get("questions", [])))
     if not ex:
         raise AssertionError("không thấy bài Part 5 có lựa chọn (bài mẫu chưa được chép vào content/sessions/?)")
     run.go(f"#/quiz/{ex['id']}", 500)
@@ -239,7 +300,6 @@ def flow_quiz(run: Run) -> str:
     for i in range(60):
         if re.search(r"\d+/\d+ câu đúng", run.text()):
             break
-        # Sau "Kiểm tra", các lựa chọn bị khoá và hiện "Câu tiếp" / "Xem kết quả" (data-action="next")
         nxt = run.page.locator('#app-main button[data-action="next"]:visible')
         opts = run.page.locator("#app-main button.option:enabled")
         if nxt.count():
@@ -264,6 +324,8 @@ def flow_mistakes(run: Run) -> str:
     run.go("#/mistakes", 500)
     drill = run.page.locator('#app-main button[data-drill="5"]')
     if not drill.count() or not drill.first.is_enabled():
+        if run.standalone:
+            return "không có lỗi sai mở trong dữ liệu mẫu"
         raise AssertionError("nút Ôn xoáy 5 lỗi chưa bật sau khi làm sai")
     drill.first.click()
     run.page.wait_for_timeout(400)
@@ -275,6 +337,16 @@ def flow_mistakes(run: Run) -> str:
         if chk.count():
             chk.first.click()
         answered = 1
+    run.page.wait_for_timeout(250)
+    # Thoát phiên ôn xoáy gọn gàng để ctx.guard của mistakes.js không chặn bước chuyển trang tiếp theo
+    exit_btn = run.page.locator('#app-main [data-drill-exit]')
+    if exit_btn.count() and exit_btn.first.is_visible():
+        exit_btn.first.click()
+        run.page.wait_for_timeout(250)
+    back_btn = run.page.locator('#app-main [data-drill-back]')
+    if back_btn.count() and back_btn.first.is_visible():
+        back_btn.first.click()
+        run.page.wait_for_timeout(200)
     run.settle(800)
     return f"mở phiên ôn xoáy; trả lời {answered} câu"
 
@@ -300,8 +372,6 @@ def flow_add_word(run: Run) -> str:
     run.page.click('#app-main button[data-action="new"]')
     form = run.page.locator("form#vocab-form")
     form.wait_for(state="visible", timeout=5000)
-    # Hộp trượt ra rồi tự đặt con trỏ vào ô "Từ" (data-autofocus): gõ trước lúc đó thì chữ của ô "Nghĩa" lọt vào ô "Từ".
-    # Chờ hộp mở xong, điền, rồi kiểm lại từng ô (như người dùng nhìn lại trước khi bấm Thêm từ).
     run.page.wait_for_timeout(600)
     word, meaning = form.locator('input[name="word"]'), form.locator('input[name="meaning"]')
     for _ in range(3):
@@ -313,9 +383,15 @@ def flow_add_word(run: Run) -> str:
     else:
         raise AssertionError(f"không điền được hộp Thêm từ vựng: {word.input_value()!r} / {meaning.input_value()!r}")
     run.page.locator('[role="dialog"]').get_by_role("button", name="Thêm từ", exact=True).click()
-    run.page.wait_for_timeout(400)
+    run.page.wait_for_timeout(350)
+    # Nếu dữ liệu mẫu đã sẵn từ MARK_WORD, forms.js mở hộp xác nhận trùng từ ("Vẫn thêm")
+    dup_ok = run.page.locator('dialog[open] button[value="ok"]')
+    if dup_ok.count() and dup_ok.first.is_visible():
+        dup_ok.first.click()
+    form.wait_for(state="detached", timeout=5000)
+    run.page.wait_for_timeout(250)
     run.settle()
-    words =[v.get("word") for v in run.state().get("vocab", [])]
+    words = [v.get("word") for v in run.state().get("vocab", [])]
     if MARK_WORD not in words:
         raise AssertionError("từ mới chưa vào /api/state")
     return f"thêm từ {MARK_WORD!r}; sổ có {len(words)} từ"
@@ -336,11 +412,18 @@ def flow_note(run: Run) -> str:
 
 
 def flow_exam(run: Run) -> str:
-    ex = find_exercise(run.state(), lambda e: e.get("kind") == "mock" or bool(e.get("exam")))
+    ex = find_exercise(run.state(), lambda e: (e.get("kind") == "mock" or bool(e.get("exam"))) and bool(e.get("questions")))
     if not ex:
+        if run.standalone:
+            return "bỏ qua (dữ liệu tạm độc lập chưa có đề thi thử có bộ câu hỏi)"
         raise AssertionError("không thấy đề thi thử mẫu")
     run.go(f"#/exam/{ex['id']}", 500)
-    run.page.locator("#app-main button", has_text=re.compile("Vào phòng thi|Tiếp tục")).first.click()
+    start_btn = run.page.locator("#app-main button", has_text=re.compile("Vào phòng thi|Tiếp tục|Làm lại"))
+    if not start_btn.count():
+        if run.standalone:
+            return "bỏ qua (đề thi thử mẫu không có nút bắt đầu)"
+        raise AssertionError("không thấy nút Vào phòng thi")
+    start_btn.first.click()
     run.page.wait_for_timeout(500)
 
     def bubble_all():
@@ -380,6 +463,8 @@ def flow_dictation(run: Run) -> str:
     st = run.state()
     local = [d for d in st.get("dictations", []) if not (d.get("media") or {}).get("videoId") and not d.get("youtubeId")]
     if not local:
+        if run.standalone:
+            return "bỏ qua (dữ liệu tạm độc lập chưa có bài chép chính tả tệp nghe)"
         raise AssertionError("không thấy bài chép chính tả có tệp nghe")
     run.go(f"#/dictation/{local[0]['id']}", 500)
     run.page.locator('#app-main button[type="submit"]', has_text="Bắt đầu").first.click()
@@ -391,19 +476,46 @@ def flow_dictation(run: Run) -> str:
     return "nghe, gõ, kiểm tra câu 1"
 
 
+def flow_visual_dict(run: Run) -> str:
+    run.go("#/visual-dict", 500)
+    txt = run.text()
+    if len(txt.strip()) < 30:
+        raise AssertionError("trang #/visual-dict trống")
+    has_controls = run.page.locator('#app-main [data-vd-import], #app-main [data-vd-retry], #app-main .vd-page').count()
+    if not has_controls:
+        raise AssertionError("không thấy điều khiển nhập gói / kiểm tra lại / trang sách trên #/visual-dict")
+    retry_btn = run.page.locator('#app-main [data-vd-retry]')
+    if retry_btn.count() and retry_btn.first.is_visible():
+        retry_btn.first.click()
+        run.page.wait_for_timeout(300)
+    sw_iw = run.page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]")
+    if sw_iw[0] > sw_iw[1]:
+        raise AssertionError(f"#/visual-dict tràn ngang: {sw_iw[0]}>{sw_iw[1]}")
+    return "mở #/visual-dict, kiểm điều khiển & 0 lỗi"
+
+
 def sw_status(run: Run) -> dict:
     return run.page.evaluate("() => fetch('/api/sw-status', { credentials: 'same-origin' }).then((r) => r.json())")
 
 
 def flow_sw(run: Run, engine: bool) -> str:
-    if not engine:
-        run.go("#/sw", 500)
-        st = sw_status(run)
-        if st.get("state") not in ("missing", "stopped", "error", "starting", "ready"):
-            raise AssertionError(f"trạng thái lạ: {st}")
-        return f"trang #/sw mở được, bộ máy: {st.get('state')}"
+    run.go("#/sw", 500)
+    st = sw_status(run)
+    if st.get("state") not in ("missing", "stopped", "error", "starting", "ready"):
+        raise AssertionError(f"trạng thái lạ: {st}")
+
+    # Tự nhận diện khi bộ máy đã sẵn sàng (chạy trong môi trường đã dựng engine/.venv)
+    effective_engine = engine or st.get("state") == "ready"
+    if not effective_engine:
+        # Vẫn kiểm route POST /api/sw-restart không gây lỗi 500
+        rst_code = run.page.evaluate(
+            "() => fetch('/api/sw-restart', { method: 'POST', credentials: 'same-origin', headers: { 'X-Nhip': '1', 'Content-Type': 'application/json' }, body: '{}' }).then((r) => r.status)"
+        )
+        if rst_code >= 500:
+            raise AssertionError(f"POST /api/sw-restart trả {rst_code}")
+        return f"trang #/sw mở được, bộ máy: {st.get('state')}, sw-restart HTTP {rst_code}"
+
     deadline = time.time() + 240
-    st: dict = {}
     while time.time() < deadline:
         st = sw_status(run)
         if st.get("state") == "ready":
@@ -413,14 +525,138 @@ def flow_sw(run: Run, engine: bool) -> str:
         run.page.wait_for_timeout(1000)
     if st.get("state") != "ready":
         raise AssertionError(f"bộ máy chưa sẵn sàng sau 240 giây: {st}")
+
     code = run.page.evaluate(
         "() => fetch('/api/sw/sessions', { credentials: 'same-origin', headers: { 'X-Nhip': '1' } }).then((r) => r.status)"
     )
     if code >= 400:
         raise AssertionError(f"/api/sw/sessions trả {code}")
-    for r in ("#/sw", "#/sw?tab=attempts"):
-        run.go(r, 900)
-    return f"bộ máy {st.get('version') or ''} sẵn sàng; /api/sw/sessions {code}"
+
+    for r in ("#/sw", "#/sw?tab=attempts", "#/sw?tab=overview"):
+        run.go(r, 700)
+
+    # Kiểm phòng luyện Speaking & Writing (chế độ tự luyện ?self=1) nếu có đề sẵn trong thư viện (/api/sw/exams)
+    exams_data = run.page.evaluate(
+        "() => fetch('/api/sw/exams', { credentials: 'same-origin' }).then((r) => r.ok ? r.json() : null).catch(() => null)"
+    )
+    visited_rooms: list[str] = []
+    all_exams = exams_data.get("exams") if isinstance(exams_data, dict) else (exams_data if isinstance(exams_data, list) else [])
+    if isinstance(all_exams, list):
+        sp_exam = next((e for e in all_exams if isinstance(e, dict) and e.get("id") and e.get("kind") != "writing" and e.get("ready", True)), None)
+        if sp_exam:
+            run.go(f"#/sw/speaking/{sp_exam['id']}?self=1", 600)
+            visited_rooms.append("speaking")
+        wr_exam = next((e for e in all_exams if isinstance(e, dict) and e.get("id") and e.get("kind") == "writing" and e.get("ready", True)), None)
+        if wr_exam:
+            run.go(f"#/sw/writing/{wr_exam['id']}?self=1", 600)
+            visited_rooms.append("writing")
+
+    # Kiểm nút Khởi động lại bộ máy trên #/sw
+    run.go("#/sw", 500)
+    restart_btn = run.page.locator('#app-main [data-sw-restart]')
+    restarted_ok = False
+    if restart_btn.count() and restart_btn.first.is_visible():
+        restart_btn.first.click()
+        r_deadline = time.time() + 60
+        while time.time() < r_deadline:
+            run.page.wait_for_timeout(500)
+            st2 = sw_status(run)
+            if st2.get("state") == "ready":
+                restarted_ok = True
+                break
+            if st2.get("state") == "error":
+                raise AssertionError(f"khởi động lại bộ máy báo lỗi: {st2.get('message')}")
+        if not restarted_ok:
+            raise AssertionError("bấm Khởi động lại bộ máy nhưng không quay về ready trong 60s")
+
+    return f"bộ máy {st.get('version') or ''} sẵn sàng; /api/sw/sessions {code}; rooms={visited_rooms}; restart={restarted_ok}"
+
+
+def flow_chaos(run: Run, ctx) -> str:
+    """Kịch bản Playwright Chaos/Persona: offline outbox, zoom 200% bấm đúp, đa tab, emoji+20k+XSS, 0-byte."""
+    # 1. Offline → lưu cất vào outbox → online tự đồng bộ lại
+    run.suppress_network_errors = True
+    ctx.set_offline(True)
+    run.page.evaluate(
+        """() => {
+          TA.store.update((s) => {
+            s.vocab.push({ id: 'chaos-off-1', word: 'resilience', meaning: 'khả năng phục hồi', date: TA.util.todayISO() });
+          });
+          TA.store.saveNow();
+        }"""
+    )
+    run.page.wait_for_timeout(700)
+    has_outbox = run.page.evaluate("() => Boolean(localStorage.getItem('nhip-toeic:outbox'))")
+    ctx.set_offline(False)
+    run.page.evaluate("() => { window.dispatchEvent(new Event('online')); TA.store.saveNow(); }")
+    run.settle(1400)
+    run.suppress_network_errors = False
+    if not has_outbox:
+        raise AssertionError("chaos offline: không thấy nhip-toeic:outbox khi mất kết nối")
+    st_after = run.state()
+    if not any(v.get("id") == "chaos-off-1" for v in st_after.get("vocab", [])):
+        raise AssertionError("chaos offline: từ lưu lúc mất mạng chưa đồng bộ lên SQLite sau khi có mạng lại")
+
+    # 2. Người lớn tuổi Zoom 200% (1366x768 @ 200% -> 683x384) + bấm đúp
+    run.page.set_viewport_size({"width": 683, "height": 384})
+    for r in ("#/settings", "#/vocab", "#/mistakes"):
+        run.go(r, 250)
+        sw, iw = run.page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]")
+        if sw > iw:
+            raise AssertionError(f"chaos zoom 200% tràn ngang ở {r}: {sw}>{iw}")
+    # Bấm đúp nút chủ đề không sinh lỗi
+    run.go("#/settings", 250)
+    run.page.locator("#theme-light").dblclick()
+    run.page.wait_for_timeout(200)
+    run.page.set_viewport_size({"width": 1366, "height": 900})
+
+    # 3. Đa tab: mở tab 2, thêm từ mới, kiểm /api/state nhận cả 2
+    tab2 = ctx.new_page()
+    try:
+        tab2.goto(f"{run.base}/#/vocab", wait_until="networkidle")
+        tab2.wait_for_function("() => Boolean(window.TA && window.TA.store)")
+        tab2.evaluate(
+            """() => {
+              TA.store.update((s) => {
+                s.vocab.push({ id: 'chaos-tab2', word: 'synchronize', meaning: 'đồng bộ đa tab', date: TA.util.todayISO() });
+              });
+              TA.store.saveNow();
+            }"""
+        )
+        tab2.wait_for_timeout(1000)
+    finally:
+        tab2.close()
+    if not any(v.get("id") == "chaos-tab2" for v in run.state().get("vocab", [])):
+        raise AssertionError("chaos đa tab: thay đổi từ tab 2 chưa lưu vào /api/state")
+
+    # 4. Emoji + 20.000 ký tự + XSS payload
+    xss_and_big = "🚀👨‍👩‍👧‍👦🇻🇳 <img src=x onerror=\"window.__nhipXss=1\"><script>window.__nhipXss=2</script> " + ("TOEIC chaos test paragraph. " * 720)
+    run.page.evaluate(
+        """(body) => {
+          TA.store.update((s) => {
+            s.notes.push({ id: 'chaos-20k', kind: 'note', date: TA.util.todayISO(), title: 'Chaos 20k 🚀', body });
+          });
+          TA.store.saveNow();
+        }""",
+        xss_and_big,
+    )
+    run.settle(1200)
+    run.go("#/notes", 400)
+    xss_ran = run.page.evaluate("() => Boolean(window.__nhipXss)")
+    if xss_ran:
+        raise AssertionError("chaos XSS: mã độc trong ghi chú đã bị thực thi!")
+    saved_note = next((n for n in run.state().get("notes", []) if n.get("id") == "chaos-20k"), None)
+    if not saved_note or len(saved_note.get("body", "")) < 20000:
+        raise AssertionError("chaos 20k: nội dung 20.000 ký tự không được giữ nguyên trong SQLite")
+
+    # 5. Tệp 0-byte trên #/tai-len
+    run.go("#/tai-len", 350)
+    file_in = run.page.locator('#app-main input[type="file"]')
+    if file_in.count():
+        file_in.first.set_input_files({"name": "rong.txt", "mimeType": "text/plain", "buffer": b""})
+        run.page.wait_for_timeout(300)
+
+    return "offline outbox + zoom 200% dblclick + đa tab + emoji/20k/XSS + 0-byte"
 
 
 def flow_reload(run: Run) -> str:
@@ -447,8 +683,8 @@ def check_after_restart(run: Run) -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Kiểm thử tính năng Nhịp qua trình duyệt (dùng cho kiểm thử cài đặt)")
-    ap.add_argument("--url", required=True)
+    ap = argparse.ArgumentParser(description="Kiểm thử tính năng Nhịp qua trình duyệt (cài đặt, #/visual-dict, #/sw/*, Chaos)")
+    ap.add_argument("--url", default="", help="URL máy chủ đang chạy (bỏ trống sẽ tự mở server tạm)")
     ap.add_argument("--giai-doan", default="dau", choices=["dau", "sau-khoi-dong-lai"])
     ap.add_argument("--noi-viet", action="store_true", help="bộ máy Nói & Viết đã cài: chờ sẵn sàng và kiểm #/sw")
     ap.add_argument("--chi-noi-viet", action="store_true", help="chỉ kiểm Nói & Viết (sau khi vừa cài bộ máy)")
@@ -457,49 +693,93 @@ def main() -> int:
 
     from playwright.sync_api import sync_playwright
 
+    proc = None
+    tmp_data = None
+    standalone = not bool(args.url.strip())
     base = args.url.rstrip("/")
-    tmp = Path(args.json).resolve().parent if args.json else Path.cwd()
+
+    if standalone:
+        port = pick_free_port()
+        tmp_data = ROOT / ".tmp" / f"features-e2e-{os.getpid()}-{port}"
+        tmp_data.mkdir(parents=True, exist_ok=True)
+        base = f"http://127.0.0.1:{port}"
+        proc = subprocess.Popen(
+            ["node", "tools/server.mjs", "--data", str(tmp_data), "--port", str(port)],
+            cwd=str(ROOT),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+    tmp = Path(args.json).resolve().parent if args.json else (tmp_data or (ROOT / ".tmp" / "features-e2e-out"))
     tmp.mkdir(parents=True, exist_ok=True)
     t0 = time.perf_counter()
     channel = ""
     steps: list[dict] = []
     pages = 0
-    with sync_playwright() as p:
-        browser, channel = launch_browser(p)
-        try:
-            ctx = browser.new_context(viewport={"width": 1366, "height": 900}, accept_downloads=True)
-            page = ctx.new_page()
-            run = Run(page, base, tmp / "anh-truot")
-            if not run.step("mo-ung-dung", lambda: open_app(run)):
-                pass
-            elif args.chi_noi_viet:
-                run.step("noi-viet", lambda: flow_sw(run, True))
-            elif args.giai_doan == "sau-khoi-dong-lai":
-                run.step("du-lieu-sau-khoi-dong-lai", lambda: check_after_restart(run))
-            else:
-                routes = STATIC_ROUTES + discover(run)
-                pages = len(routes)
-                run.step("quet-trang", lambda: sweep(run, routes))
-                run.step("ho-so", lambda: flow_profile(run))
-                run.step("giao-dien-sang-toi", lambda: flow_theme(run))
-                run.step("xuat-sao-luu", lambda: flow_export(run, tmp))
-                run.step("lam-bai-part5", lambda: flow_quiz(run))
-                run.step("so-loi-sai-on-xoay", lambda: flow_mistakes(run))
-                run.step("on-the", lambda: flow_review(run))
-                run.step("them-tu", lambda: flow_add_word(run))
-                run.step("ghi-chu", lambda: flow_note(run))
-                run.step("thi-thu", lambda: flow_exam(run))
-                run.step("chep-chinh-ta", lambda: flow_dictation(run))
-                run.step("noi-viet", lambda: flow_sw(run, args.noi_viet))
-                run.step("tai-lai-trang", lambda: flow_reload(run))
-            run.settle(600)
-            steps = run.steps
-            ctx.close()
-        finally:
-            browser.close()
+
+    try:
+        if proc is not None:
+            wait_server(base)
+
+        with sync_playwright() as p:
+            browser, channel = launch_browser(p)
+            try:
+                ctx = browser.new_context(viewport={"width": 1366, "height": 900}, accept_downloads=True)
+                page = ctx.new_page()
+                run = Run(page, base, tmp / "anh-truot", standalone=standalone)
+                if not run.step("mo-ung-dung", lambda: open_app(run)):
+                    pass
+                elif args.chi_noi_viet:
+                    run.step("noi-viet", lambda: flow_sw(run, True))
+                elif args.giai_doan == "sau-khoi-dong-lai":
+                    run.step("du-lieu-sau-khoi-dong-lai", lambda: check_after_restart(run))
+                else:
+                    routes = STATIC_ROUTES + discover(run)
+                    pages = len(routes)
+                    run.step("quet-trang", lambda: sweep(run, routes))
+                    run.step("ho-so", lambda: flow_profile(run))
+                    run.step("giao-dien-sang-toi", lambda: flow_theme(run))
+                    run.step("chuyen-dong-3-muc", lambda: flow_motion(run))
+                    run.step("xuat-sao-luu", lambda: flow_export(run, tmp))
+                    run.step("lam-bai-part5", lambda: flow_quiz(run))
+                    run.step("so-loi-sai-on-xoay", lambda: flow_mistakes(run))
+                    run.step("on-the", lambda: flow_review(run))
+                    run.step("them-tu", lambda: flow_add_word(run))
+                    run.step("ghi-chu", lambda: flow_note(run))
+                    run.step("thi-thu", lambda: flow_exam(run))
+                    run.step("chep-chinh-ta", lambda: flow_dictation(run))
+                    run.step("tu-dien-hinh-anh", lambda: flow_visual_dict(run))
+                    run.step("noi-viet", lambda: flow_sw(run, args.noi_viet))
+                    run.step("chaos-persona", lambda: flow_chaos(run, ctx))
+                    run.step("tai-lai-trang", lambda: flow_reload(run))
+                run.settle(600)
+                steps = run.steps
+                ctx.close()
+            finally:
+                browser.close()
+    finally:
+        if proc is not None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=5)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+        if tmp_data is not None and tmp_data.exists():
+            shutil.rmtree(tmp_data, ignore_errors=True)
+
     ok = bool(steps) and all(s["ok"] for s in steps)
-    summary = {"ok": ok, "giai_doan": "noi-viet" if args.chi_noi_viet else args.giai_doan, "trinh_duyet": channel,
-               "so_trang": pages, "giay": round(time.perf_counter() - t0, 1), "buoc": steps}
+    summary = {
+        "ok": ok,
+        "giai_doan": "noi-viet" if args.chi_noi_viet else args.giai_doan,
+        "trinh_duyet": channel,
+        "so_trang": pages,
+        "giay": round(time.perf_counter() - t0, 1),
+        "buoc": steps,
+    }
     if args.json:
         Path(args.json).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False))

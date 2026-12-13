@@ -691,9 +691,11 @@
         };
 
         const replaceSelection = (raw) => {
-          // setRangeText bỏ qua maxlength: tự cắt phần dán vượt giới hạn 20.000 ký tự.
-          const room = MAX_ANSWER_CHARS - (area.value.length - (area.selectionEnd - area.selectionStart));
-          const txt = String(raw).length > room ? String(raw).slice(0, Math.max(0, room)) : String(raw);
+          // setRangeText bỏ qua maxlength: tự cắt theo ký tự Unicode (Array.from) để không cắt đôi emoji/surrogate pair.
+          const kept = area.value.slice(0, area.selectionStart) + area.value.slice(area.selectionEnd);
+          const room = Math.max(0, MAX_ANSWER_CHARS - Array.from(kept).length);
+          const chars = Array.from(String(raw ?? ''));
+          const txt = chars.length > room ? chars.slice(0, room).join('') : String(raw ?? '');
           remember();
           area.setRangeText(txt, area.selectionStart, area.selectionEnd, 'end');
           a.lastSnap = snap();

@@ -1,6 +1,8 @@
 /**
- * Chuyển động tinh tế, luôn tôn trọng prefers-reduced-motion: reduce.
- *   TA.motion.reduced()
+ * Chuyển động 3 mức ('full' | 'subtle' | 'off'), luôn tôn trọng prefers-reduced-motion: reduce.
+ *   TA.motion.LEVELS
+ *   TA.motion.apply('full' | 'subtle' | 'off')
+ *   TA.motion.level() / isFull() / reduced()
  *   TA.motion.pulse(el, 'is-pop', 260)
  *   TA.motion.stagger(root, '[data-widget]')
  *   TA.motion.countUp(el, to, { duration: 220, suffix: '' })
@@ -8,10 +10,51 @@
 (function (TA) {
   'use strict';
 
-  function reduced() {
+  const LEVELS = Object.freeze(['full', 'subtle', 'off']);
+  const STORAGE_KEY = 'nhip-toeic:motion';
+  const normalize = (m) => (LEVELS.includes(m) ? m : 'full');
+
+  let mode = 'full';
+  try {
+    const attr = typeof document !== 'undefined' && document.documentElement && document.documentElement.getAttribute
+      ? document.documentElement.getAttribute('data-motion') : null;
+    if (LEVELS.includes(attr)) mode = attr;
+    else if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (LEVELS.includes(saved)) mode = saved;
+    }
+  } catch { /* localStorage bị chặn */ }
+
+  function osReduced() {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
     try { return !!window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
     catch { return true; }
+  }
+
+  function apply(next) {
+    mode = normalize(next);
+    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.setAttribute) {
+      document.documentElement.setAttribute('data-motion', mode);
+    }
+    try {
+      if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
+        localStorage.setItem(STORAGE_KEY, mode);
+      }
+    } catch { /* localStorage bị chặn */ }
+    return mode;
+  }
+
+  function level() {
+    if (osReduced() || mode === 'off') return 'off';
+    return mode;
+  }
+
+  function isFull() {
+    return level() === 'full';
+  }
+
+  function reduced() {
+    return level() === 'off';
   }
 
   function pulse(el, cls = 'is-pop', ms = 260) {
@@ -27,7 +70,7 @@
   }
 
   function stagger(root, selector, { step = 28, cap = 6 } = {}) {
-    if (!root || typeof root.querySelectorAll !== 'function' || reduced()) return;
+    if (!root || typeof root.querySelectorAll !== 'function' || !isFull()) return;
     const list = [...root.querySelectorAll(selector)].slice(0, cap);
     list.forEach((el, i) => {
       if (el.style && typeof el.style.setProperty === 'function') el.style.setProperty('--stagger', `${i * step}ms`);
@@ -37,10 +80,14 @@
 
   function countUp(el, to, { duration = 220, suffix = '' } = {}) {
     if (!el) return;
+    if (el._countRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(el._countRaf);
+    }
+    el._countRaf = 0;
     const target = Number(to);
     if (!Number.isFinite(target)) { el.textContent = `${to ?? ''}${suffix}`; return; }
     const end = Math.round(target);
-    if (reduced() || typeof requestAnimationFrame !== 'function' || duration <= 0 || end === 0) {
+    if (!isFull() || typeof requestAnimationFrame !== 'function' || duration <= 0 || end === 0) {
       el.textContent = `${end}${suffix}`;
       return;
     }
@@ -50,11 +97,14 @@
       const p = Math.min(1, ((now || nowFn()) - t0) / duration);
       const eased = 1 - ((1 - p) ** 3);
       el.textContent = `${Math.round(end * eased)}${suffix}`;
-      if (p < 1 && el.isConnected !== false) requestAnimationFrame(step);
-      else el.textContent = `${end}${suffix}`;
+      if (p < 1 && el.isConnected !== false) el._countRaf = requestAnimationFrame(step);
+      else {
+        el._countRaf = 0;
+        el.textContent = `${end}${suffix}`;
+      }
     };
-    requestAnimationFrame(step);
+    el._countRaf = requestAnimationFrame(step);
   }
 
-  TA.motion = { reduced, pulse, stagger, countUp };
+  TA.motion = { LEVELS, apply, level, isFull, reduced, pulse, stagger, countUp };
 })(window.TA);

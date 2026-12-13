@@ -60,7 +60,10 @@
     const bar = row.querySelector('.meter');
     if (bar) {
       bar.setAttribute('aria-valuenow', String(j.loaded));
-      if (bar.firstElementChild) bar.firstElementChild.style.width = `${pctOf(j).toFixed(1)}%`;
+      if (bar.firstElementChild) {
+        const ratio = j.size ? Math.min(1, Math.max(0, j.loaded / j.size)) : 1;
+        bar.firstElementChild.style.setProperty('--pct', ratio.toFixed(4));
+      }
     }
     const t = row.querySelector('[data-job-text]');
     if (t) t.textContent = jobText(j);
@@ -111,7 +114,10 @@
     if (!server() || loading) return;
     loading = true;
     try {
-      const r = await fetch('/api/inbox', { credentials: 'same-origin' });
+      let r = await fetch('/api/inbox', { credentials: 'same-origin' });
+      if (r.status === 401 && TA.remote && typeof TA.remote.reauth === 'function' && await TA.remote.reauth()) {
+        r = await fetch('/api/inbox', { credentials: 'same-origin' });
+      }
       inbox = r.ok ? await r.json() : { error: true, files: [] };
     } catch { inbox = { error: true, files: [] }; }
     loading = false;
@@ -227,6 +233,10 @@
         const note = form.note.value.trim();
         jobs = jobs.filter((j) => j.status === 'cho' || j.status === 'dang'); // bỏ dòng lỗi, huỷ của lần gửi trước
         for (const f of files) {
+          if (!f || !(f.size > 0)) {
+            TA.ui.toast(`Bỏ qua "${(f && f.name) || 'tệp trống'}": tệp trống (0 byte) hoặc thư mục.`, { type: 'error' });
+            continue;
+          }
           const limit = TA.upload.limitFor(f.name, f.type);
           if (f.size > limit) { TA.ui.toast(`"${f.name}" lớn hơn ${TA.upload.sizeText(limit)}`, { type: 'error' }); continue; }
           jobs.push({ id: U.uid('job'), file: f, name: f.name, size: f.size, loaded: 0, status: 'cho', error: '', date, note, ctrl: null });
@@ -243,7 +253,27 @@
       input.addEventListener('change', () => { send([...input.files]); input.value = ''; });
       drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over'); });
       drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
-      drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); send([...e.dataTransfer.files]); });
+      drop.addEventListener('drop', (e) => {
+        e.preventDefault();
+        drop.classList.remove('is-over');
+        const dt = e.dataTransfer;
+        const items = dt && dt.items ? [...dt.items] : [];
+        const list = [];
+        let skippedDirs = 0;
+        if (items.length && items.some((it) => typeof it.webkitGetAsEntry === 'function')) {
+          for (const it of items) {
+            if (it.kind !== 'file') continue;
+            const entry = typeof it.webkitGetAsEntry === 'function' ? it.webkitGetAsEntry() : null;
+            if (entry && entry.isDirectory) { skippedDirs += 1; continue; }
+            const f = it.getAsFile && it.getAsFile();
+            if (f) list.push(f);
+          }
+        } else if (dt && dt.files) {
+          list.push(...dt.files);
+        }
+        if (skippedDirs) TA.ui.toast('Không hỗ trợ kéo thả thư mục. Hãy mở thư mục rồi chọn các tệp bên trong.', { type: 'error' });
+        if (list.length) send(list);
+      });
     },
   });
 

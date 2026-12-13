@@ -6,11 +6,17 @@
  *    hình (thay cho thuộc tính onload="…" nội tuyến).
  */
 (function () {
+  var motion = 'full';
   try {
     var t = localStorage.getItem('nhip-toeic:theme');
     if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
     else if (t === 'system') document.documentElement.removeAttribute('data-theme');
+    var m = localStorage.getItem('nhip-toeic:motion');
+    if (m === 'full' || m === 'subtle' || m === 'off') motion = m;
   } catch (e) { /* localStorage bị chặn */ }
+  if (document.documentElement && document.documentElement.setAttribute) {
+    document.documentElement.setAttribute('data-motion', motion);
+  }
   var fonts = document.getElementById('nhip-fonts');
   if (fonts) {
     var on = function () { fonts.media = 'all'; };

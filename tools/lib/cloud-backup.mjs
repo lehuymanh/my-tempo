@@ -8,7 +8,7 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
-import { backupTo, exportState, isEmpty, localISO } from './db.mjs';
+import { exportState, isEmpty, localISO } from './db.mjs';
 import { writeJsonAtomic, HttpError } from './stream.mjs';
 
 /** Nguyên nhân lỗi ghi tệp sao lưu bằng lời người học hiểu (không lộ mã lỗi tiếng Anh, đường dẫn tệp tạm). */
@@ -16,6 +16,7 @@ export function backupErrorReason(err) {
   const code = String((err && err.code) || '');
   const msg = String((err && err.message) || err || '');
   const errcode = Number(err && err.errcode) & 0xff; // node:sqlite: mã SQLite gốc
+  if (code === 'ESYMLINK') return 'phát hiện liên kết (symlink/junction) trỏ ra ngoài thư mục sao lưu';
   if (code === 'ENOSPC' || errcode === 13 || /disk is full|database or disk is full/i.test(msg)) return 'ổ đĩa đã đầy';
   if (['EPERM', 'EACCES', 'EBUSY', 'EISDIR', 'ENOTEMPTY'].includes(code) || errcode === 5 || errcode === 8) {
     return 'tệp sao lưu cũ đang bị chương trình khác giữ (ứng dụng đồng bộ, phần mềm diệt virus) hoặc chỉ đọc';
@@ -36,8 +37,95 @@ export const AUTO_RETRY_MS = 60 * 60 * 1000;
 export const BACKUP_FILE_RE = /^(nhip|noi-viet)-(\d{4}-\d{2}-\d{2})\.(db|json|sqlite3)$/;
 
 const FORBIDDEN_SEGMENTS = new Set(['.git', '.ssh', '.gnupg', '.aws', '.kube']);
+const SQLITE_MAGIC = Buffer.from('SQLite format 3\0', 'ascii');
+const SLEEP_BUF = new Int32Array(new SharedArrayBuffer(4));
 const require = createRequire(import.meta.url);
 let sqliteMod = null;
+
+function sleepSync(ms) {
+  if (ms > 0) Atomics.wait(SLEEP_BUF, 0, 0, ms);
+}
+
+function safeRealpath(p) {
+  try { return fs.realpathSync.native(p); } catch { return null; }
+}
+
+/**
+ * Đổi tên nguyên tử một lần (không rename kép); thử lại ngắn khi tệp đích tạm bị khóa trên Windows (EBUSY/EPERM).
+ */
+export function renameAtomicSync(src, dest, { retries = 4, delayMs = 40 } = {}) {
+  let lastErr = null;
+  for (let i = 0; i <= retries; i++) {
+    try {
+      fs.renameSync(src, dest);
+      return;
+    } catch (err) {
+      lastErr = err;
+      const code = err && err.code;
+      const retryable = (code === 'EBUSY' || code === 'EPERM') && i < retries;
+      if (!retryable) throw err;
+      if (code === 'EPERM') {
+        try { if (fs.lstatSync(dest).isDirectory()) throw err; } catch (e) { if (e === err) throw err; }
+      }
+      sleepSync(delayMs * (i + 1));
+    }
+  }
+  throw lastErr;
+}
+
+function hasSqliteHeader(filePath) {
+  let fd;
+  try {
+    fd = fs.openSync(filePath, 'r');
+    const buf = Buffer.alloc(16);
+    const n = fs.readSync(fd, buf, 0, 16, 0);
+    return n === 16 && buf.equals(SQLITE_MAGIC);
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) {
+      try { fs.closeSync(fd); } catch { /* đã đóng */ }
+    }
+  }
+}
+
+/**
+ * Sao lưu tệp SQLite an toàn bằng VACUUM INTO (giữ đủ khung WAL, không bao giờ dùng copyFileSync trực tiếp lên .db/.sqlite3).
+ * Trả true khi ghi xong vào tmpDest; trả false khi tệp nguồn không phải CSDL SQLite hợp lệ.
+ */
+function vacuumSqliteFile(srcPath, tmpDest, log) {
+  if (!hasSqliteHeader(srcPath)) {
+    try { log(`[nhip] bỏ qua sao lưu ${path.basename(srcPath)}: không phải tệp SQLite hợp lệ`); } catch { /* bỏ qua */ }
+    return false;
+  }
+  const DatabaseSync = getDatabaseSync();
+  const escaped = String(tmpDest).replace(/'/g, "''");
+  const attempt = (readOnly) => {
+    let db = null;
+    try {
+      db = new DatabaseSync(srcPath, readOnly ? { readOnly: true } : {});
+      db.exec('PRAGMA busy_timeout = 3000;');
+      db.exec(`VACUUM INTO '${escaped}'`);
+      return true;
+    } finally {
+      if (db) {
+        try { db.close(); } catch { /* đã đóng */ }
+      }
+    }
+  };
+  try {
+    return attempt(true);
+  } catch {
+    fs.rmSync(tmpDest, { force: true });
+    // CSDL ở chế độ WAL thiếu tệp -shm không mở readOnly được: mở thường để SQLite khôi phục WAL và VACUUM INTO nguyên vẹn
+    try {
+      return attempt(false);
+    } catch (err2) {
+      fs.rmSync(tmpDest, { force: true });
+      throw err2;
+    }
+  }
+}
 
 function getDatabaseSync() {
   if (sqliteMod && sqliteMod.DatabaseSync) return sqliteMod.DatabaseSync;
@@ -107,8 +195,68 @@ function isSameOrInside(target, base, P, caseInsensitive) {
   return t.startsWith(prefix);
 }
 
+function checkDangerousPath(candidate, { root, dataDir, P, isWin, env }) {
+  if (P.parse(candidate).root === candidate) {
+    return 'Không được chọn thư mục gốc của ổ đĩa hoặc hệ thống.';
+  }
+  const segments = candidate.split(/[\\/]+/).filter(Boolean);
+  if (segments.some((s) => FORBIDDEN_SEGMENTS.has(s.toLowerCase()))) {
+    return 'Không được sao lưu vào thư mục nhạy cảm (.git, .ssh, .gnupg, .aws, .kube).';
+  }
+  const systemDirs = isWin
+    ? ['C:\\Windows', 'C:\\Program Files', 'C:\\Program Files (x86)', 'C:\\ProgramData', env.SystemRoot, env.WINDIR]
+    : ['/etc', '/usr', '/bin', '/sbin', '/System', '/proc', '/sys'];
+  for (const sysDir of systemDirs) {
+    if (sysDir && P.isAbsolute(sysDir) && isSameOrInside(candidate, sysDir, P, isWin)) {
+      return 'Không được chọn thư mục hệ thống.';
+    }
+  }
+  const roots = [root, root && safeRealpath(root)].filter(Boolean);
+  for (const r of roots) {
+    if (isSameOrInside(candidate, r, P, isWin) || isSameOrInside(r, candidate, P, isWin)) {
+      return 'Không được chọn thư mục mã nguồn Nhịp hoặc thư mục cha chứa mã nguồn.';
+    }
+  }
+  const datas = [dataDir, dataDir && safeRealpath(dataDir)].filter(Boolean);
+  for (const d of datas) {
+    if (isSameOrInside(candidate, d, P, isWin) || isSameOrInside(d, candidate, P, isWin)) {
+      return 'Không được chọn thư mục dữ liệu gốc của Nhịp hoặc thư mục cha chứa nó.';
+    }
+  }
+  return null;
+}
+
 /**
- * Kiểm tra đường dẫn thư mục sao lưu đồng bộ (an toàn hệ thống tệp, không chạm repo/dữ liệu/thư mục nhạy cảm).
+ * Kiểm đường dẫn tệp/thư mục đích nằm hoàn toàn trong thư mục thực `baseReal` (dùng fs.realpathSync.native chặn symlink/junction).
+ */
+function assertInsideRealDir(targetPath, baseReal, { allowSame = false } = {}) {
+  const ci = process.platform === 'win32';
+  const same = (a, b) => (ci ? a.toLowerCase() === b.toLowerCase() : a === b);
+  const resolved = path.resolve(targetPath);
+  if (!isSameOrInside(resolved, baseReal, path, ci) || (!allowSame && same(resolved, baseReal))) {
+    throw Object.assign(new Error('Đường dẫn đích nằm ngoài thư mục sao lưu.'), { code: 'ESYMLINK' });
+  }
+  const parentReal = safeRealpath(path.dirname(resolved));
+  if (!parentReal || !isSameOrInside(parentReal, baseReal, path, ci)) {
+    throw Object.assign(new Error('Thư mục chứa tệp đích thoát khỏi thư mục sao lưu (symlink/junction).'), { code: 'ESYMLINK' });
+  }
+  let lst = null;
+  try { lst = fs.lstatSync(resolved); } catch (err) {
+    if (err && err.code !== 'ENOENT') throw err;
+  }
+  if (lst) {
+    if (lst.isSymbolicLink()) {
+      throw Object.assign(new Error('Đích là liên kết (symlink/junction), từ chối ghi đè.'), { code: 'ESYMLINK' });
+    }
+    const targetReal = fs.realpathSync.native(resolved);
+    if (!isSameOrInside(targetReal, baseReal, path, ci) || (!allowSame && same(targetReal, baseReal))) {
+      throw Object.assign(new Error('Đường dẫn đích thoát khỏi thư mục sao lưu (symlink/junction).'), { code: 'ESYMLINK' });
+    }
+  }
+}
+
+/**
+ * Kiểm tra đường dẫn thư mục sao lưu đồng bộ (an toàn hệ thống tệp, không chạm repo/dữ liệu/thư mục nhạy cảm, chặn symlink/junction).
  * Trả { ok: true, dir: '', empty: true } khi rỗng; { ok: true, dir, exists } khi hợp lệ; { ok: false, error } khi từ chối.
  */
 export function validateSyncDir(rawDir, { root, dataDir, platform = process.platform, env = process.env } = {}) {
@@ -139,54 +287,57 @@ export function validateSyncDir(rawDir, { root, dataDir, platform = process.plat
   }
 
   const resolved = P.resolve(trimmed);
-  if (P.parse(resolved).root === resolved) {
-    return { ok: false, error: 'Không được chọn thư mục gốc của ổ đĩa hoặc hệ thống.' };
-  }
+  const danger = checkDangerousPath(resolved, { root, dataDir, P, isWin, env });
+  if (danger) return { ok: false, error: danger };
 
-  const segments = resolved.split(/[\\/]+/).filter(Boolean);
-  if (segments.some((s) => FORBIDDEN_SEGMENTS.has(s.toLowerCase()))) {
-    return { ok: false, error: 'Không được sao lưu vào thư mục nhạy cảm (.git, .ssh, .gnupg, .aws, .kube).' };
-  }
-
-  const systemDirs = isWin
-    ? ['C:\\Windows', 'C:\\Program Files', 'C:\\Program Files (x86)', 'C:\\ProgramData', env.SystemRoot, env.WINDIR]
-    : ['/etc', '/usr', '/bin', '/sbin', '/System', '/proc', '/sys'];
-
-  for (const sysDir of systemDirs) {
-    if (sysDir && P.isAbsolute(sysDir) && isSameOrInside(resolved, sysDir, P, isWin)) {
-      return { ok: false, error: 'Không được chọn thư mục hệ thống.' };
-    }
-  }
-
-  if (root && (isSameOrInside(resolved, root, P, isWin) || isSameOrInside(root, resolved, P, isWin))) {
-    return { ok: false, error: 'Không được chọn thư mục mã nguồn Nhịp hoặc thư mục cha chứa mã nguồn.' };
-  }
-  if (dataDir && (isSameOrInside(resolved, dataDir, P, isWin) || isSameOrInside(dataDir, resolved, P, isWin))) {
-    return { ok: false, error: 'Không được chọn thư mục dữ liệu gốc của Nhịp hoặc thư mục cha chứa nó.' };
-  }
-
-  let st = null;
+  let lst = null;
   try {
-    st = fs.statSync(resolved);
+    lst = fs.lstatSync(resolved);
   } catch (err) {
     if (err && err.code !== 'ENOENT') {
       return { ok: false, error: `Không kiểm tra được thư mục: ${err.message}` };
     }
   }
 
-  if (st) {
+  if (lst) {
+    if (lst.isSymbolicLink()) {
+      return { ok: false, error: 'Không hỗ trợ thư mục sao lưu là liên kết (symlink/junction).' };
+    }
+    let st = null;
+    try {
+      st = fs.statSync(resolved);
+    } catch (err) {
+      return { ok: false, error: `Không kiểm tra được thư mục: ${err.message}` };
+    }
     if (!st.isDirectory()) {
       return { ok: false, error: 'Đường dẫn đã tồn tại nhưng là tệp, không phải thư mục.' };
     }
+    let real;
     try {
-      fs.accessSync(resolved, fs.constants.W_OK);
+      real = fs.realpathSync.native(resolved);
+    } catch (err) {
+      return { ok: false, error: `Không xác định được đường dẫn thực của thư mục: ${err.message}` };
+    }
+    const realDanger = checkDangerousPath(real, { root, dataDir, P, isWin, env });
+    if (realDanger) return { ok: false, error: realDanger };
+    try {
+      fs.accessSync(real, fs.constants.W_OK);
     } catch {
       return { ok: false, error: 'Không có quyền ghi vào thư mục đã chọn.' };
     }
-    return { ok: true, dir: resolved, exists: true };
+    return { ok: true, dir: real, exists: true };
   }
 
   const parent = P.dirname(resolved);
+  let plst = null;
+  try {
+    plst = fs.lstatSync(parent);
+  } catch {
+    return { ok: false, error: 'Thư mục cha chưa tồn tại. Hãy chọn thư mục có sẵn hoặc tạo thư mục cha trước.' };
+  }
+  if (plst.isSymbolicLink()) {
+    return { ok: false, error: 'Không hỗ trợ thư mục cha là liên kết (symlink/junction).' };
+  }
   let pst = null;
   try {
     pst = fs.statSync(parent);
@@ -196,12 +347,21 @@ export function validateSyncDir(rawDir, { root, dataDir, platform = process.plat
   if (!pst.isDirectory()) {
     return { ok: false, error: 'Thư mục cha không hợp lệ.' };
   }
+  let parentReal;
   try {
-    fs.accessSync(parent, fs.constants.W_OK);
+    parentReal = fs.realpathSync.native(parent);
+  } catch (err) {
+    return { ok: false, error: `Không xác định được đường dẫn thực của thư mục cha: ${err.message}` };
+  }
+  const realTarget = P.join(parentReal, P.basename(resolved));
+  const realDanger = checkDangerousPath(realTarget, { root, dataDir, P, isWin, env });
+  if (realDanger) return { ok: false, error: realDanger };
+  try {
+    fs.accessSync(parentReal, fs.constants.W_OK);
   } catch {
     return { ok: false, error: 'Không có quyền ghi vào thư mục cha để tạo thư mục con.' };
   }
-  return { ok: true, dir: resolved, exists: false };
+  return { ok: true, dir: realTarget, exists: false };
 }
 
 /**
@@ -240,15 +400,23 @@ export function detectCloudDirs({ env = process.env, home = os.homedir(), exists
  */
 export function rotateBackups(dir, keep = DEFAULT_KEEP) {
   const k = Number.isFinite(Number(keep)) && Number(keep) >= 1 ? Math.trunc(Number(keep)) : DEFAULT_KEEP;
-  let entries;
+  let dirReal;
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
+    dirReal = fs.realpathSync.native(dir);
   } catch {
     return [];
   }
+  let entries;
+  try {
+    entries = fs.readdirSync(dirReal, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const ci = process.platform === 'win32';
+  const same = (a, b) => (ci ? a.toLowerCase() === b.toLowerCase() : a === b);
   const groups = new Map();
   for (const d of entries) {
-    if (!d.isFile()) continue;
+    if (!d.isFile() || d.isSymbolicLink()) continue;
     const m = BACKUP_FILE_RE.exec(d.name);
     if (!m) continue;
     const type = `${m[1]}.${m[3]}`;
@@ -260,15 +428,22 @@ export function rotateBackups(dir, keep = DEFAULT_KEEP) {
     list.sort((a, b) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name));
     if (list.length <= k) continue;
     for (const item of list.slice(0, list.length - k)) {
-      fs.rmSync(path.join(dir, item.name), { force: true });
-      removed.push(item.name);
+      const target = path.join(dirReal, item.name);
+      try {
+        const lst = fs.lstatSync(target);
+        if (lst.isSymbolicLink() || !lst.isFile()) continue;
+        const real = fs.realpathSync.native(target);
+        if (!isSameOrInside(real, dirReal, path, ci) || same(real, dirReal)) continue;
+        fs.rmSync(real, { force: true });
+        removed.push(item.name);
+      } catch { /* bỏ qua nếu tệp vừa biến mất hoặc không xoá được */ }
     }
   }
   return removed;
 }
 
 /**
- * Chạy sao lưu vào thư mục đồng bộ (ghi nguyên tử qua tệp tạm rồi đổi tên, xoay vòng các bản cũ).
+ * Chạy sao lưu vào thư mục đồng bộ (ghi nguyên tử qua 1 lần đổi tên từ tệp tạm, kiểm symlink/junction, xoay vòng bản cũ).
  */
 export function runCloudBackup({ h, dataDir, root, config = null, day = localISO(), force = false, log = console.log } = {}) {
   const cfg = normalizeConfig(config || readSyncConfig(dataDir));
@@ -293,19 +468,30 @@ export function runCloudBackup({ h, dataDir, root, config = null, day = localISO
 
   const dir = v.dir;
   const temps = [];
+  let dirReal = dir;
   const tmpPath = () => {
-    const p = path.join(dir, `.nhip-sync-tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
+    // Tên tạm ngắn: SQLite trên Windows giới hạn ~260 ký tự
+    const p = path.join(dirReal, `.nhip-${crypto.randomBytes(6).toString('hex')}.tmp`);
     temps.push(p);
     return p;
   };
 
   try {
     fs.mkdirSync(dir, { recursive: true });
+    if (fs.lstatSync(dir).isSymbolicLink()) {
+      throw Object.assign(new Error('Thư mục sao lưu là liên kết (symlink/junction).'), { code: 'ESYMLINK' });
+    }
+    dirReal = fs.realpathSync.native(dir);
+    const realDanger = checkDangerousPath(dirReal, { root, dataDir, P: path, isWin: process.platform === 'win32', env: process.env });
+    if (realDanger) {
+      throw Object.assign(new Error(realDanger), { code: 'ESYMLINK' });
+    }
+
     const hasMain = !!(h && !isEmpty(h));
     const dbName = `nhip-${day}.db`;
     const jsonName = `nhip-${day}.json`;
-    const dbDest = path.join(dir, dbName);
-    const jsonDest = path.join(dir, jsonName);
+    const dbDest = path.join(dirReal, dbName);
+    const jsonDest = path.join(dirReal, jsonName);
 
     if (!force && fs.existsSync(jsonDest) && (!hasMain || fs.existsSync(dbDest))) {
       return { ok: true, skipped: true, files: [], removed: [] };
@@ -313,65 +499,55 @@ export function runCloudBackup({ h, dataDir, root, config = null, day = localISO
 
     const written = [];
     if (hasMain) {
+      assertInsideRealDir(dbDest, dirReal);
       const tmpDb = tmpPath();
-      backupTo(h, tmpDb);
-      fs.renameSync(tmpDb, dbDest);
+      assertInsideRealDir(tmpDb, dirReal);
+      h.db.exec(`VACUUM INTO '${String(tmpDb).replace(/'/g, "''")}'`);
+      renameAtomicSync(tmpDb, dbDest);
       written.push(dbName);
     }
 
     if (h) {
+      assertInsideRealDir(jsonDest, dirReal);
       const tmpJson = tmpPath();
+      assertInsideRealDir(tmpJson, dirReal);
       fs.writeFileSync(tmpJson, JSON.stringify(exportState(h)), { flag: 'wx' });
-      fs.renameSync(tmpJson, jsonDest);
+      renameAtomicSync(tmpJson, jsonDest);
       written.push(jsonName);
     }
 
     const swSrc = path.join(dataDir, 'noi-viet', 'toeic.sqlite3');
     if (fs.existsSync(swSrc)) {
+      const dataReal = safeRealpath(dataDir);
       const swName = `noi-viet-${day}.sqlite3`;
+      const swDest = path.join(dirReal, swName);
+      assertInsideRealDir(swDest, dirReal);
+      if (dataReal) assertInsideRealDir(swSrc, dataReal);
       const tmpSw = tmpPath();
-      let vacuumed = false;
-      let DatabaseSync = null;
-      try { DatabaseSync = getDatabaseSync(); } catch { DatabaseSync = null; }
-      if (DatabaseSync) {
-        let swDb = null;
-        try {
-          swDb = new DatabaseSync(swSrc, { readOnly: true });
-          swDb.exec('PRAGMA busy_timeout = 3000;');
-          swDb.exec(`VACUUM INTO '${String(tmpSw).replace(/'/g, "''")}'`);
-          vacuumed = true;
-        } catch {
-          fs.rmSync(tmpSw, { force: true });
-        } finally {
-          if (swDb) {
-            try { swDb.close(); } catch { /* đã đóng */ }
-          }
-        }
+      assertInsideRealDir(tmpSw, dirReal);
+      if (vacuumSqliteFile(swSrc, tmpSw, log)) {
+        renameAtomicSync(tmpSw, swDest);
+        written.push(swName);
       }
-      if (!vacuumed) {
-        fs.copyFileSync(swSrc, tmpSw);
-      }
-      fs.renameSync(tmpSw, path.join(dir, swName));
-      written.push(swName);
     }
 
-    const removed = rotateBackups(dir, cfg.keep);
+    const removed = rotateBackups(dirReal, cfg.keep);
     writeSyncConfig(dataDir, {
       ...cfg,
-      dir,
+      dir: dirReal,
       lastRunAt: new Date().toISOString(),
       lastStatus: 'ok',
       lastError: null,
       lastFiles: written,
     });
-    return { ok: true, skipped: false, dir, files: written, removed };
+    return { ok: true, skipped: false, dir: dirReal, files: written, removed };
   } catch (err) {
     const raw = err && err.message ? err.message : String(err);
     const msg = `Không ghi được bản sao lưu vào thư mục đồng bộ: ${backupErrorReason(err)}. Hãy xử lý rồi bấm “Sao lưu ngay” lại.`;
     try {
       writeSyncConfig(dataDir, {
         ...cfg,
-        dir,
+        dir: dirReal,
         lastRunAt: new Date().toISOString(),
         lastStatus: 'error',
         lastError: msg,

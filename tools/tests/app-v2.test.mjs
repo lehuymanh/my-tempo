@@ -325,24 +325,28 @@ test('Phát âm: bảng quy đổi tốc độ cho giọng Windows (nấc SAPI) 
   assert.equal(S.rateFor(DAVID, undefined), 1);
 });
 
-test('Phát âm: chọn giọng theo lang và localService, giọng trên máy trước; trực tuyến chỉ khi bật và chỉ cho từ đơn', () => {
+test('Phát âm: chọn giọng theo chất lượng (Natural > Google > SAPI5) và localService; trực tuyến chỉ khi bật', () => {
   const list = [G_US, VI, ARIA, ZIRA, DAVID, G_UK, NATASHA];
-  // Giọng trên máy đúng vùng, không theo tên (bỏ ưu tiên Aria, Jenny)
+  // Tắt trực tuyến: chỉ chọn giọng trên máy (ZIRA/DAVID)
   assert.equal(S.pickVoice(list, 'us').voice, ZIRA);
-  assert.equal(S.pickVoice(list, 'us', { allowOnline: true, word: true }).voice, ZIRA);
+  // Bật trực tuyến + từ đơn: giọng Edge Natural (ARIA) thắng SAPI5 cũ (ZIRA)
+  assert.equal(S.pickVoice(list, 'us', { allowOnline: true, word: true }).voice, ARIA);
   // Chưa cài giọng Anh trên máy: tắt trực tuyến → giọng Mỹ thay (fallback); bật + từ đơn → Google UK
   const uk = S.pickVoice(list, 'uk');
   assert.deepEqual([uk.voice, uk.accent, uk.fallback], [ZIRA, 'us', true]);
   const ukOnline = S.pickVoice(list, 'uk', { allowOnline: true, word: true });
   assert.deepEqual([ukOnline.voice, ukOnline.accent, ukOnline.fallback], [G_UK, 'uk', false]);
-  // Câu (word: false) không bao giờ dùng giọng trực tuyến
+  // Câu (word: false) không dùng giọng trực tuyến khi allowOnlineSentences = false
   assert.equal(S.pickVoice(list, 'uk', { allowOnline: true, word: false }).voice, ZIRA);
   assert.equal(S.pickVoice(list, 'au', { allowOnline: true, word: false }).voice.localService, true);
+  // Bật allowOnlineSentences: câu ví dụ dùng được Edge Natural / Google
+  assert.equal(S.pickVoice(list, 'uk', { allowOnline: true, allowOnlineSentences: true, word: false }).voice, G_UK);
   // Giọng người học chọn cho vùng: dùng nếu còn trên máy; giọng trực tuyến đã chọn mà đang tắt thì bỏ qua
   assert.equal(S.pickVoice(list, 'us', { uri: DAVID.voiceURI }).voice, DAVID);
   assert.equal(S.pickVoice(list, 'us', { uri: ARIA.voiceURI }).voice, ZIRA);
   assert.equal(S.pickVoice(list, 'us', { uri: ARIA.voiceURI, allowOnline: true, word: true }).voice, ARIA);
-  assert.equal(S.pickVoice(list, 'us', { uri: 'giong-da-go' }).voice, ZIRA);
+  assert.equal(S.pickVoice(list, 'us', { uri: 'giong-da-go', allowOnline: true, word: true }).voice, ARIA);
+  assert.equal(S.pickVoice(list, 'us', { uri: 'giong-da-go', allowOnline: false }).voice, ZIRA);
   // Có giọng Anh trên máy thì dùng ngay; lang viết "en_GB" vẫn nhận
   assert.equal(S.pickVoice([...list, HAZEL], 'uk').voice, HAZEL);
   assert.equal(S.pickVoice([voice('X', 'en_GB')], 'uk').accent, 'uk');
@@ -361,7 +365,7 @@ test('Phát âm: chọn giọng theo lang và localService, giọng trên máy t
 
 test('Phát âm: chọn tệp ghi âm theo vùng, vùng khác kèm nhãn; tắt "ưu tiên bản ghi" hoặc đường dẫn sai thì không phát tệp', () => {
   const item = { word: 'itinerary', audio: { us: 'tai-lieu/tu-vung/itinerary.us.commons.m4a', uk: 'tai-lieu/tu-vung/itinerary.uk.commons.mp3' } };
-  assert.equal(S.audioChoice(item, 'uk'), null, 'mặc định: giọng Microsoft, không phát tệp');
+  assert.deepEqual(clone(S.audioChoice(item, 'uk')), { path: 'tai-lieu/tu-vung/itinerary.uk.commons.mp3', accent: 'uk', fallback: false }, 'mặc định: ưu tiên bản ghi người thật');
   assert.deepEqual(clone(S.audioChoice(item, 'uk', { preferRecordings: true })), { path: 'tai-lieu/tu-vung/itinerary.uk.commons.mp3', accent: 'uk', fallback: false });
   assert.deepEqual(clone(S.audioChoice(item, 'au', { preferRecordings: true })), { path: 'tai-lieu/tu-vung/itinerary.us.commons.m4a', accent: 'us', fallback: true });
   assert.equal(S.audioChoice(item, 'us', { preferRecordings: false }), null);
@@ -374,7 +378,7 @@ test('Phát âm: chọn tệp ghi âm theo vùng, vùng khác kèm nhãn; tắt 
   S.resetTurn();
   const avail = S.accentsAvailable(item, [DAVID, NATASHA], { preferRecordings: true, allowOnline: false }, true);
   assert.deepEqual(clone(avail), ['us', 'uk']);
-  assert.deepEqual(clone(S.accentsAvailable(item, [DAVID, NATASHA], { allowOnline: true }, true)), ['us', 'au']);
+  assert.deepEqual(clone(S.accentsAvailable(item, [DAVID, NATASHA], { allowOnline: true, preferRecordings: false }, true)), ['us', 'au']);
   assert.deepEqual(clone(S.accentsAvailable(item, [DAVID, NATASHA], { allowOnline: true, preferRecordings: true }, true)), ['us', 'uk', 'au']);
   assert.deepEqual([1, 2, 3, 4, 5].map(() => S.nextAccent(avail)), ['us', 'uk', 'us', 'uk', 'us']);
   assert.equal(S.nextAccent([]), 'us');
@@ -426,16 +430,16 @@ test('Phát âm: say() phát tệp đúng vùng với playbackRate = max(0,6; t�
   assert.match(r.note, /không mở được tệp/);
   const u = e.spoken[0];
   assert.deepEqual([u.text, u.lang, u.voice.name, Math.round(u.rate * 100) / 100], ['itinerary', 'en-US', DAVID.name, 0.28]);
-  // Mặc định (chưa bật bản ghi): đọc bằng giọng Microsoft trên máy, không mở tệp
+  // Mặc định (preferRecordings: true): phát bản ghi người thật ngay khi thẻ có tệp
   e = speechEnv();
   r = await e.T.speech.say(item);
-  assert.deepEqual([r.source, e.played.length, e.spoken[0].voice.name], ['tts', 0, DAVID.name]);
+  assert.deepEqual([r.source, e.played.length], ['file', 1]);
   e = speechEnv({ speech: { preferRecordings: false } });
   r = await e.T.speech.say(item);
   assert.deepEqual([r.source, e.played.length], ['tts', 0]);
 });
 
-test('Phát âm: câu ví dụ không bao giờ gửi tới giọng trực tuyến; từ đơn chỉ khi người học bật', async () => {
+test('Phát âm: câu ví dụ không gửi tới giọng trực tuyến khi chưa bật allowOnlineSentences; từ đơn ưu tiên giọng tự nhiên', async () => {
   const voices = [G_UK, DAVID];
   let e = speechEnv({ voices, speech: { accent: 'uk', allowOnline: true } });
   await e.T.speech.say('The shipment was delayed due to bad weather.', { kind: 'sentence' });
@@ -443,6 +447,9 @@ test('Phát âm: câu ví dụ không bao giờ gửi tới giọng trực tuy�
   assert.equal(e.spoken[0].lang, 'en-US');
   await e.T.speech.say({ word: 'schedule' });
   assert.equal(e.spoken[1].voice, G_UK, 'bật trực tuyến: từ đơn đọc giọng Anh của Google');
+  e = speechEnv({ voices, speech: { accent: 'uk', allowOnline: true, allowOnlineSentences: true } });
+  await e.T.speech.say('The shipment was delayed due to bad weather.', { kind: 'sentence' });
+  assert.equal(e.spoken[0].voice, G_UK, 'bật allowOnlineSentences: câu ví dụ đọc giọng Google UK');
   e = speechEnv({ voices, speech: { accent: 'uk', allowOnline: false } });
   const r = await e.T.speech.say({ word: 'schedule' });
   assert.equal(e.spoken[0].voice, DAVID);
@@ -456,20 +463,28 @@ test('Phát âm: câu ví dụ không bao giờ gửi tới giọng trực tuy�
 // ======================================================================
 // Cài đặt, nâng dữ liệu lên bản 3 (FSRS)
 // ======================================================================
-test('Cài đặt mặc định: FSRS, mục tiêu nhớ 0,9, 2 nút, không thẻ thêm, phát âm giọng Mỹ 1× trên máy; giá trị hỏng được sửa', () => {
+test('Cài đặt mặc định: FSRS, mục tiêu nhớ 0,9, 2 nút, không thẻ thêm, phát âm giọng Mỹ 1× (ưu tiên bản ghi & neural); giá trị hỏng được sửa', () => {
   const st = TA.store.defaultSettings();
   assert.equal(st.srsAlgorithm, 'fsrs');
   assert.deepEqual(clone(st.fsrs), { retention: 0.9, weights: null });
   assert.equal(st.gradeButtons, 2);
   assert.equal(st.extraCard, 'none');
-  assert.deepEqual(clone(st.speech), { accent: 'us', speed: 1, allowOnline: false, preferRecordings: false, autoIpa: false, voices: { us: null, uk: null, au: null, ca: null } });
+  assert.deepEqual(clone(st.speech), {
+    accent: 'us', speed: 1, allowOnline: false, allowOnlineSentences: false,
+    preferRecordings: true, neural: true, neuralVoices: { us: 'af_heart', uk: 'bf_emma' },
+    autoIpa: false, voices: { us: null, uk: null, au: null, ca: null },
+  });
   assert.ok(!('reviewDirection' in st));
-  const m = TA.store.migrate({ version: 3, settings: { fsrs: { retention: 0.5 }, gradeButtons: '4', extraCard: 'xyz', srsAlgorithm: 'abc', speech: { accent: 'vn', speed: 3, allowOnline: 'yes', autoIpa: 'yes', voices: { uk: 'Hazel', au: 5 } } } });
+  const m = TA.store.migrate({ version: 3, settings: { fsrs: { retention: 0.5 }, gradeButtons: '4', extraCard: 'xyz', srsAlgorithm: 'abc', speech: { accent: 'vn', speed: 3, allowOnline: 'yes', autoIpa: 'yes', neuralVoices: { us: 'hacked', uk: 'bm_george' }, voices: { uk: 'Hazel', au: 5 } } } });
   assert.equal(m.settings.fsrs.retention, 0.85);
   assert.equal(m.settings.gradeButtons, 4);
   assert.equal(m.settings.extraCard, 'none');
   assert.equal(m.settings.srsAlgorithm, 'fsrs');
-  assert.deepEqual(clone(m.settings.speech), { accent: 'us', speed: 1, allowOnline: false, preferRecordings: false, autoIpa: false, voices: { us: null, uk: 'Hazel', au: null, ca: null } });
+  assert.deepEqual(clone(m.settings.speech), {
+    accent: 'us', speed: 1, allowOnline: false, allowOnlineSentences: false,
+    preferRecordings: true, neural: true, neuralVoices: { us: 'af_heart', uk: 'bm_george' },
+    autoIpa: false, voices: { us: null, uk: 'Hazel', au: null, ca: null },
+  });
   assert.equal(TA.store.migrate({ version: 3, settings: { fsrs: { retention: 0.93 } } }).settings.fsrs.retention, 0.93);
 });
 

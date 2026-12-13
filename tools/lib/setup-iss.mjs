@@ -171,6 +171,7 @@ const
 var
   Report: String;
   ToReportFile, ReportIsError: Boolean;
+  PrevRun0, PrevRun1: Boolean;
 
 { ---------- Dùng chung ---------- }
 
@@ -184,19 +185,23 @@ ${psAsPascal(ps1)}
   Result := S;
 end;
 
-{ Chạy nhip-setup.ps1 (ghi ra thư mục tạm). Trả mã thoát; -1 khi không chạy được PowerShell. }
+{ Chạy nhip-setup.ps1 (ghi ra thư mục tạm, chạy xong dọn ngay). Trả mã thoát; -1 khi không chạy được PowerShell. }
 function RunHelper(const Args: String): Integer;
 var
   F: String;
   Code: Integer;
 begin
   F := ExpandConstant('{tmp}\\nhip-setup.ps1');
-  if not FileExists(F) then SaveStringToFile(F, SetupScript(), False);
-  if Exec(ExpandConstant('{sys}\\WindowsPowerShell\\v1.0\\powershell.exe'),
-      '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + F + '" ' + Args, '', SW_HIDE, ewWaitUntilTerminated, Code) then
-    Result := Code
-  else
-    Result := -1;
+  SaveStringToFile(F, SetupScript(), False);
+  try
+    if Exec(ExpandConstant('{sys}\\WindowsPowerShell\\v1.0\\powershell.exe'),
+        '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + F + '" ' + Args, '', SW_HIDE, ewWaitUntilTerminated, Code) then
+      Result := Code
+    else
+      Result := -1;
+  finally
+    DeleteFile(F);
+  end;
 end;
 
 function NoSlash(const P: String): String;
@@ -288,6 +293,39 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then RemoveZipEntry();
+end;
+
+{ Chống chạy song song launch.mjs (mục 0) và Cai-dat-Noi-Viet.cmd (mục 1) ở trang cuối: chọn mục này thì bỏ chọn mục kia. }
+procedure RunListClickCheck(Sender: TObject);
+begin
+  if WizardForm.RunList.Items.Count < 2 then Exit;
+  if WizardForm.RunList.Checked[1] and not PrevRun1 then
+    WizardForm.RunList.Checked[0] := False
+  else if WizardForm.RunList.Checked[0] and not PrevRun0 then
+    WizardForm.RunList.Checked[1] := False;
+  PrevRun0 := WizardForm.RunList.Checked[0];
+  PrevRun1 := WizardForm.RunList.Checked[1];
+end;
+
+procedure InitializeWizard();
+begin
+  WizardForm.RunList.OnClickCheck := @RunListClickCheck;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and (WizardForm.RunList.Items.Count >= 2) then begin
+    PrevRun0 := WizardForm.RunList.Checked[0];
+    PrevRun1 := WizardForm.RunList.Checked[1];
+  end;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if (CurPageID = wpFinished) and (WizardForm.RunList.Items.Count >= 2)
+    and WizardForm.RunList.Checked[0] and WizardForm.RunList.Checked[1] then
+    WizardForm.RunList.Checked[0] := False;
 end;
 
 { ---------- Gỡ ---------- }
@@ -446,9 +484,12 @@ begin
   SaveStringsToUTF8File(ReportFile(), A, False);
   F := AddBackslash(GetTempDir()) + 'Nhip-go-cai-dat.ps1';
   SaveStringToFile(F, SetupScript(), False);
-  Exec(ExpandConstant('{sys}\\WindowsPowerShell\\v1.0\\powershell.exe'),
+  if not Exec(ExpandConstant('{sys}\\WindowsPowerShell\\v1.0\\powershell.exe'),
     '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + F + '" -Viec BaoCao -Tep "' + ReportFile() + '"',
-    '', SW_HIDE, ewNoWait, Code);
+    '', SW_HIDE, ewNoWait, Code) then begin
+    DeleteFile(F);
+    DeleteFile(ReportFile());
+  end;
 end;
 
 procedure Say(const Msg: String; Interactive, IsError: Boolean);
@@ -504,7 +545,12 @@ begin
 
   DataNote := 'Dữ liệu học vẫn ở ' + Dir + ' (cài lại là thấy đủ như cũ).';
   if Sach then begin
-    Stage := STAGE_PREFIX + APP_TITLE + ' ' + GetDateTimeString('yyyy/mm/dd hh:nn', '-', '.');
+    Stage := STAGE_PREFIX + APP_TITLE + ' ' + GetDateTimeString('yyyy/mm/dd hh:nn:ss', '-', '.');
+    N := 2;
+    while DirExists(Dir + '\\' + Stage) do begin
+      Stage := STAGE_PREFIX + APP_TITLE + ' ' + GetDateTimeString('yyyy/mm/dd hh:nn:ss', '-', '.') + '-' + IntToStr(N);
+      N := N + 1;
+    end;
     Code := RunHelper('-Viec ThungRac -Target "' + Dir + '" -Ten "' + Stage + '"');
     if Code = 6 then begin
       { Kiểm trước thấy không an toàn (Windows sẽ xoá vĩnh viễn thay vì cho vào Thùng rác): không chuyển gì }

@@ -47,8 +47,8 @@
   }
 
   function meter(value, max, { tone = '', thin = false, label = '' } = {}) {
-    const pct = max ? U.clamp((value / max) * 100, 0, 100) : 0;
-    return html`<div class="meter${tone ? ` meter--${tone}` : ''}${thin ? ' meter--thin' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}" aria-label="${label}"><span style="width:${pct.toFixed(1)}%"></span></div>`;
+    const ratio = max ? U.clamp(value / max, 0, 1) : 0;
+    return html`<div class="meter${tone ? ` meter--${tone}` : ''}${thin ? ' meter--thin' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}" aria-label="${label}"><span style="--pct:${ratio.toFixed(4)}"></span></div>`;
   }
 
   function encounters(n, target = TA.srs.ENCOUNTER_TARGET) {
@@ -237,7 +237,7 @@
       ${rows.filter((r) => r.part.sec === sec).map((r) => html`
         <div class="bar-row" data-tip="${r.total ? `Part ${r.part.id}: ${r.correct}/${r.total} câu đúng qua ${r.n} bài` : `Part ${r.part.id}: chưa có bài`}">
           <span class="bar-row__label">P${r.part.id} · ${r.part.name}</span>
-          <span class="bar-row__track"><span class="bar-row__fill" style="width:${r.pct ?? 0}%;background:var(--viz-${sec === 'L' ? 1 : 2})"></span></span>
+          <span class="bar-row__track"><span class="bar-row__fill" style="--pct:${U.clamp((r.pct ?? 0) / 100, 0, 1).toFixed(4)};background:var(--viz-${sec === 'L' ? 1 : 2})"></span></span>
           <span class="bar-row__value">${r.pct == null ? html`<small>chưa có</small>` : html`${U.fmtPct(r.pct)} <small>${r.total}c</small>`}</span>
         </div>`)}
     `)}</div>`;

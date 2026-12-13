@@ -140,6 +140,11 @@
   }
 }
 
+:root[data-motion="off"] .sw-dot--pulse,
+:root[data-motion="subtle"] .sw-dot--pulse {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sw-dot--pulse {
     animation: none;
@@ -657,7 +662,9 @@
 
 .sw-we-sources-card {
   max-height: 75vh;
+  max-height: 75dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .sw-we-sources {
@@ -683,20 +690,28 @@
   word-break: break-word;
 }
 
-/* Hộp thoại cắt tranh */
+/* Hộp thoại cắt tranh (đồng nhất kích thước, nền mờ và hoạt ảnh vào với .vd-zoom-dialog) */
 .sw-crop-dialog {
-  max-width: min(940px, 94vw);
-  width: 100%;
+  width: min(920px, 94vw);
+  max-width: min(920px, 94vw);
+  max-height: 92vh;
+  max-height: 92dvh;
   padding: 0;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-lg);
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-3);
+  overscroll-behavior: contain;
 }
 
 .sw-crop-dialog::backdrop {
   background: var(--scrim);
+  backdrop-filter: blur(2px);
+}
+
+.sw-crop-dialog[open] {
+  animation: dialog-in var(--dur-2) var(--ease-out);
 }
 
 .sw-crop-dialog__inner {
@@ -712,7 +727,10 @@
 
 .sw-crop-canvas-wrap {
   min-height: 240px;
+  max-height: calc(92vh - 140px);
+  max-height: calc(92dvh - 140px);
   overflow: auto;
+  overscroll-behavior: contain;
   text-align: center;
   background: var(--surface-2);
   border: 1px solid var(--line);
@@ -765,9 +783,16 @@
   animation: none;
 }
 
+#app-main:has(.sw-room),
+#app-main:has(.sw-room) .page {
+  animation: none !important;
+  transition: none !important;
+}
+
 .sw-room {
   max-width: 980px;
   margin-inline: auto;
+  padding-bottom: env(safe-area-inset-bottom);
   display: flex;
   flex-direction: column;
   gap: var(--sp-5);
@@ -778,7 +803,9 @@
 }
 
 .sw-room,
-.sw-room * {
+.sw-room *,
+.sw-room *::before,
+.sw-room *::after {
   animation: none !important;
   transition: none !important;
 }
@@ -964,7 +991,7 @@
   position: relative;
   border-radius: var(--r-lg);
   overflow: hidden;
-  background: var(--surface-3);
+  background: var(--media-bg);
   border: 1px solid var(--line-strong);
 }
 
@@ -972,7 +999,8 @@
   display: block;
   width: 100%;
   max-height: 62vh;
-  background: var(--surface-3);
+  max-height: 62dvh;
+  background: var(--media-bg);
 }
 
 .sw-video-clock {
@@ -1519,7 +1547,7 @@
   width: 100%;
   max-height: 420px;
   border-radius: var(--r-md);
-  background: var(--surface-3);
+  background: var(--media-bg);
 }
 
 .sw-pre {
@@ -2166,7 +2194,7 @@
 .sw-mk-video-wrap {
   position: relative;
   width: 100%;
-  background: var(--surface-3);
+  background: var(--media-bg);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   overflow: hidden;
@@ -2177,7 +2205,7 @@
   display: block;
   width: 100%;
   max-height: 420px;
-  background: var(--ink);
+  background: var(--media-bg);
 }
 
 .sw-mk-mask-rect {
@@ -2329,16 +2357,30 @@
   position: absolute;
   top: -2px;
   bottom: -2px;
-  width: 10px;
+  width: 24px;
+  min-width: 24px;
+  min-height: 24px;
   cursor: ew-resize;
   touch-action: none;
+  background: transparent;
+  z-index: 2;
+}
+
+.sw-mk-tl-handle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 8px;
+  transform: translateX(-50%);
   background: var(--ink);
   border-radius: var(--r-xs);
   opacity: 0.85;
 }
 
-.sw-mk-tl-handle.is-start { left: -4px; }
-.sw-mk-tl-handle.is-end { right: -4px; }
+.sw-mk-tl-handle.is-start { left: -12px; }
+.sw-mk-tl-handle.is-end { right: -12px; }
 
 .sw-mk-tl-flag {
   position: absolute;
@@ -2670,10 +2712,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .sw-rev-body {
-    padding-bottom: 148px;
+    padding-bottom: calc(148px + env(safe-area-inset-bottom));
   }
   .sw-audio-bar {
-    bottom: 64px;
+    bottom: calc(64px + env(safe-area-inset-bottom));
   }
 }
 
@@ -2696,11 +2738,16 @@
 
 @media print {
   .sw-exam-card { content-visibility: visible; }
-}
-
-@media print {
   .sw-attempt-card { content-visibility: visible; }
-  .sw-audio-bar { display: none !important; }
+  .sw-audio-bar,
+  .sw-room__bar,
+  .sw-video-stage,
+  .sw-mk-video-card,
+  .sw-mk-timelines,
+  .sw-mk-auto-bar,
+  .sw-grade-box,
+  .sw-import,
+  .sw-toolbar { display: none !important; }
 }
 
 

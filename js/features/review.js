@@ -48,7 +48,7 @@
     }
     if (!items.length) { TA.ui.toast('Không có thẻ nào để ôn', { type: 'info' }); return; }
     run = {
-      items, idx: 0, flipped: false, practice, quick: limit > 0,
+      items, idx: 0, flipped: false, flipAnim: false, practice, quick: limit > 0,
       cardStart: Date.now(), seconds: 0,
       stats: { first: 0, remembered: 0, again: 0, relearned: 0, fresh: 0 },
       done: false, sessionFilter: ctx.query.session || null, played: -1,
@@ -80,6 +80,7 @@
     }
     run.idx += 1;
     run.flipped = false;
+    run.flipAnim = false;
     run.cardStart = Date.now();
     if (run.idx >= run.items.length) run.done = true;
     ctx.rerender();
@@ -264,7 +265,7 @@
         <div class="review-counts"><span>Còn <b>${remaining}</b></span>${relearnLeft ? html`<span>Học lại <b>${relearnLeft}</b></span>` : ''}</div>
       </div>
 
-      <article class="flash${run.flipped ? ' flash--static' : ''}" data-speak-scope>
+      <article class="flash${run.flipped ? (run.flipAnim ? ' flash--flip' : ' flash--static') : ''}" data-speak-scope>
         <span class="flash__tag">${tag}</span>
         ${speakTop ? html`<span class="flash__speak">${V.speakButtons(card, { size: 'md' })}</span>` : ''}
         ${frontFace(card, kind, isMistake)}
@@ -343,6 +344,7 @@
           else run = null;
         } else if (run.idx !== from) {
           run.flipped = false;
+          run.flipAnim = false;
           run.cardStart = Date.now();
         }
       }
@@ -363,7 +365,8 @@
       TA.media.hydrate(root);
       // Nạp lười Từ điển Hình ảnh cục bộ ở chế độ máy chủ để mặt sau thẻ FSRS có tranh minh hoạ (mặt trước không bao giờ hiện ảnh)
       if (TA.storage.mode === 'server' && TA.visualDict && !TA.visualDict.isLoaded() && !TA.visualDict.isUnavailable()) TA.visualDict.ensure();
-      ctx.cleanup(TA.bus.on('visual-dict:ready', () => { if (run && run.flipped) ctx.rerender(); }));
+      if (run && run.flipAnim) run.flipAnim = false;
+      ctx.cleanup(TA.bus.on('visual-dict:ready', () => { if (run && run.flipped) { run.flipAnim = false; ctx.rerender(); } }));
       // Thẻ nghe: tự phát một lần khi thẻ hiện ra (người học đã bấm "Bắt đầu" nên trình duyệt cho phát)
       if (run && !run.done && !run.flipped && run.items[run.idx]?.kind === 'listen' && run.played !== run.idx) {
         run.played = run.idx;
@@ -376,9 +379,11 @@
       ctx.on('click', '[data-action="practice"]', () => start(ctx, { practice: true }));
       ctx.on('click', '[data-dismiss-notice]', (e, b) => dismissNotice(b.dataset.dismissNotice));
       // Lật thẻ rồi đọc đáp án cho trình đọc màn hình (nút “Hiện đáp án” đã bị thay nên tiêu điểm mất)
-      const flip = () => {
+      // Chỉ gắn .flash--flip khi người học bấm chuột/chạm đơn (fromPointer); phím tắt lặp giữ tĩnh.
+      const flip = (fromPointer = false) => {
         if (!run || run.done || run.flipped) return;
         run.flipped = true;
+        run.flipAnim = Boolean(fromPointer);
         ctx.rerender();
         const c = run && TA.store.get().vocab.find((x) => x.id === run.items[run.idx]?.id);
         if (c) announce(`${c.word}: ${c.meaning || ''}`);
@@ -386,7 +391,7 @@
       // Nút lật và nút chấm cùng chỗ: cú bấm thứ 2, 3 của một lần bấm đúp/bấm ba (e.detail > 1) rơi vào thẻ kế tiếp
       // người học chưa thấy, nên bỏ qua. Bàn phím (e.detail = 0) và bấm đơn vẫn chạy.
       const repeatClick = (e) => !!e && e.detail > 1;
-      ctx.on('click', '[data-action="flip"]', (e) => { if (!repeatClick(e)) flip(); });
+      ctx.on('click', '[data-action="flip"]', (e) => { if (!repeatClick(e)) flip(Boolean(e && e.detail === 1)); });
       ctx.on('click', '[data-grade]', (e, b) => { if (!repeatClick(e)) grade(ctx, Number(b.dataset.grade)); });
       ctx.on('click', '[data-action="speak"]', (e, b) => {
         TA.ui.speakFrom(b);

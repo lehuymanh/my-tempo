@@ -116,7 +116,8 @@
     if (!container) return null;
     let alive = true;
     let activeJobId = null;
-    let pollTimer = null;
+    let ccPollTimer = null;
+    let apiPollTimer = null;
     // Lý do chưa chấm tự động được (Speaking: còn câu chưa phân tích xong / phân tích lỗi — bộ máy sẽ từ chối):
     // nút "Chấm tự động" thôi nổi bật, bị khoá và kèm lời giải thích.
     let blockedReason = String(blocked || '');
@@ -124,7 +125,8 @@
 
     const cleanup = () => {
       alive = false;
-      if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+      if (ccPollTimer) { clearTimeout(ccPollTimer); ccPollTimer = null; }
+      if (apiPollTimer) { clearTimeout(apiPollTimer); apiPollTimer = null; }
     };
     if (ctx && typeof ctx.cleanup === 'function') ctx.cleanup(cleanup);
 
@@ -237,6 +239,7 @@
           startBtn.disabled = true;
           if (stopBtn) { stopBtn.hidden = false; stopBtn.disabled = false; }
           if (progWrap) progWrap.hidden = false;
+          if (bar) { bar.hidden = false; bar.max = 1; bar.value = 0; }
           if (stepEl) { stepEl.className = 'xs'; stepEl.textContent = 'Đang bắt đầu chấm…'; }
           try {
             let job = await TA.sw.api.post('/claude-code/grade', { kind, session_id: sessionId });
@@ -250,8 +253,8 @@
                 const step = job.step || 'Đang chấm', count = `${job.done || 0}/${job.total || 0}`;
                 stepEl.textContent = `${step.includes(count) ? step : `${step} (${count})`}…`;
               }
-              await new Promise((r) => { pollTimer = setTimeout(r, 1500); });
-              pollTimer = null;
+              await new Promise((r) => { ccPollTimer = setTimeout(r, 1500); });
+              ccPollTimer = null;
               if (!alive) return;
               job = await TA.sw.api.get(`/claude-code/jobs/${encodeURIComponent(job.job_id)}`);
             }
@@ -347,8 +350,8 @@
                 });
                 while (alive && job && job.state === 'running') {
                   if (progEl) progEl.textContent = `${job.step || 'Đang chấm'}…`;
-                  await new Promise((r) => { pollTimer = setTimeout(r, 1500); });
-                  pollTimer = null;
+                  await new Promise((r) => { apiPollTimer = setTimeout(r, 1500); });
+                  apiPollTimer = null;
                   if (!alive) return;
                   job = await TA.sw.api.get(`/claude-api/jobs/${encodeURIComponent(job.job_id)}`);
                 }

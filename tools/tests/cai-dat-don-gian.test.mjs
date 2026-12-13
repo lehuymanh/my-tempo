@@ -180,7 +180,7 @@ test('Gỡ sạch: dữ liệu học gom vào một mục "Dữ liệu học Nh�
       const r = trashUserData(target, { trashFn: (stage) => { seen = stage; return fail; } });
       assert.equal(r.ok, false);
       assert.equal(r.error, fail.error);
-      assert.match(path.basename(seen), /^Dữ liệu học Nhịp \d{4}-\d{2}-\d{2} \d{2}\.\d{2}$/);
+      assert.match(path.basename(seen), /^Dữ liệu học Nhịp \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}(?:-\d+)?$/);
       assert.deepEqual(filesUnder(target).sort(), before, 'mọi tệp về nguyên chỗ');
       for (const f of learner) assert.equal(fs.readFileSync(path.join(target, ...f.split('/')), 'utf8'), `HOC:${f}`);
       assert.ok(!fs.existsSync(seen), 'không còn thư mục gom');

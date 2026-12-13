@@ -49,6 +49,8 @@
   const MW_SITES = ['mw', 'learners'];
   // Nhịp tối thiểu mỗi ngày (O1a)
   const HABIT_MINUTES = [5, 10, 15];
+  // Mức hiệu ứng chuyển động (v7-5; giữ SCHEMA = 4, normalize() điền mặc định)
+  const MOTION_MODES = ['full', 'subtle', 'off'];
 
   function defaultSettings() {
     return {
@@ -82,17 +84,24 @@
       habit: { cue: '', action: '', minMinutes: 5, reason: '' },
       notices: [],          // thông báo một lần còn chờ người học đọc (vd. 'fsrs')
       theme: 'light',       // 'light' | 'dark' | 'system' (mặc định sáng: dễ tập trung)
+      motion: 'full',       // 'full' | 'subtle' | 'off' (hiệu ứng chuyển động, v7-5)
       lastBackupAt: null,
       onboarded: false,
     };
   }
 
+  const NEURAL_US = ['af_heart', 'af_bella', 'am_michael'];
+  const NEURAL_UK = ['bf_emma', 'bm_george'];
+
   function defaultSpeech() {
     return {
       accent: 'us',            // 'us' | 'uk' | 'au' | 'ca' | 'rotate'
       speed: 1,                // 0,6 | 0,8 | 1 | 1,2
-      allowOnline: false,      // giọng trực tuyến (gửi từ cần đọc tới Google/Microsoft), chỉ cho từ đơn
-      preferRecordings: false, // mặc định giọng Microsoft trên máy; bật thì ưu tiên bản ghi người thật (vocab.audio) khi có
+      allowOnline: false,      // giọng trực tuyến (gửi chữ tới Google/Microsoft)
+      allowOnlineSentences: false, // cho phép giọng trực tuyến đọc cả câu ví dụ khi allowOnline bật
+      preferRecordings: true,  // ưu tiên bản ghi người thật (vocab.audio) khi thẻ có bản ghi
+      neural: true,            // Nhip.cmd: ưu tiên giọng neural Kokoro-82M offline khi đã tải model
+      neuralVoices: { us: 'af_heart', uk: 'bf_emma' },
       autoIpa: false,          // Nhip.cmd: tự tìm phiên âm (Wiktionary, gửi từ tiếng Anh ra mạng) khi thêm từ chưa có phiên âm
       voices: { us: null, uk: null, au: null, ca: null },  // voiceURI người học chọn cho từng vùng
     };
@@ -101,6 +110,7 @@
   /** Đưa cài đặt ôn tập, phát âm về giá trị hợp lệ (giữ nguyên giá trị đúng). */
   function cleanSettings(st) {
     const d = defaultSettings();
+    const bool = (x, dflt) => (typeof x === 'boolean' ? x : dflt);
     const f = st.fsrs && typeof st.fsrs === 'object' ? st.fsrs : {};
     const r = Number(f.retention);
     st.fsrs = {
@@ -113,18 +123,24 @@
     const sp = st.speech && typeof st.speech === 'object' ? st.speech : {};
     const ds = defaultSpeech();
     const voices = sp.voices && typeof sp.voices === 'object' ? sp.voices : {};
+    const nv = sp.neuralVoices && typeof sp.neuralVoices === 'object' ? sp.neuralVoices : {};
     st.speech = {
       accent: [...ACCENTS, 'rotate'].includes(sp.accent) ? sp.accent : ds.accent,
       speed: SPEEDS.includes(Number(sp.speed)) ? Number(sp.speed) : ds.speed,
       allowOnline: sp.allowOnline === true,
-      preferRecordings: sp.preferRecordings === true,
+      allowOnlineSentences: sp.allowOnlineSentences === true,
+      preferRecordings: bool(sp.preferRecordings, ds.preferRecordings),
+      neural: bool(sp.neural, ds.neural),
+      neuralVoices: {
+        us: NEURAL_US.includes(nv.us) ? nv.us : ds.neuralVoices.us,
+        uk: NEURAL_UK.includes(nv.uk) ? nv.uk : ds.neuralVoices.uk,
+      },
       autoIpa: sp.autoIpa === true,
       voices: Object.fromEntries(ACCENTS.map((a) => [a, typeof voices[a] === 'string' && voices[a] ? voices[a] : null])),
     };
     st.notices = Array.isArray(st.notices) ? [...new Set(st.notices.filter((x) => typeof x === 'string'))] : [];
     // Bản 4: giá trị lạ về mặc định, giữ giá trị đúng
     const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
-    const bool = (x, dflt) => (typeof x === 'boolean' ? x : dflt);
     const dc = obj(st.dictation), ex = obj(st.exam), di = obj(st.dict);
     st.dictation = {
       speed: SPEEDS.includes(Number(dc.speed)) ? Number(dc.speed) : d.dictation.speed,
@@ -157,6 +173,7 @@
     };
     st.targetSpeaking = cleanSWTarget(st.targetSpeaking, d.targetSpeaking);
     st.targetWriting = cleanSWTarget(st.targetWriting, d.targetWriting);
+    if (!MOTION_MODES.includes(st.motion)) st.motion = d.motion;
     return st;
   }
 
@@ -234,6 +251,11 @@
   let state = null;
   let saveState = 'idle';
   let corrupt = null; // xem corrupted()
+  // Đếm thế hệ thay đổi để tránh race khi ẩn/hiện tab nhanh: lần lưu cũ hoàn tất không được xoá trạng thái 'saving' của thao tác mới hơn
+  let mutGen = 0;
+  let savedGen = 0;
+  let flushing = false;
+  let listenersBound = false;
   // Chế độ máy chủ (js/core/remote.js): bộ theo dõi ghi lại bản ghi nào đổi trong mỗi lần sửa để chỉ gửi bản ghi đó
   let tracker = null;
   const view = () => (tracker ? tracker.root(state) : state);
@@ -245,9 +267,11 @@
   }
 
   const persist = TA.util.debounce(async () => {
+    const gen = mutGen;
     try {
       await TA.storage.main.save(state);
-      setSaveState('saved');
+      if (gen > savedGen) savedGen = gen;
+      if (mutGen === savedGen) setSaveState('saved');
     } catch (err) {
       console.error('[store] save failed', err);
       const quota = err && (err.name === 'QuotaExceededError' || err.code === 22);
@@ -279,29 +303,44 @@
       TA.bus.emit('store:corrupt', corrupt);
     }
     state = data ? migrate(data) : defaults();
+    mutGen = 0;
+    savedGen = 0;
     // Chế độ máy chủ: lần đầu (CSDL trống) hoặc vừa nâng schema thì ghi cả khối; rồi bắt đầu theo dõi
     if (typeof TA.storage.main.ready === 'function') await TA.storage.main.ready(state, { loaded: data });
 
-    // Đồng bộ giữa các tab cùng mở ứng dụng (localStorage; chế độ máy chủ dùng SSE trong remote.js)
-    if (TA.storage.main.name === 'localStorage') window.addEventListener('storage', async (e) => {
-      if (e.key !== TA.storage.main.key || !e.newValue) return;
-      try {
-        state = migrate(JSON.parse(e.newValue));
-        TA.bus.emit('store:change', { reason: 'external' });
-        TA.bus.emit('sync:state', { state: 'synced' });
-      } catch { /* bỏ qua */ }
-    });
-    // Rời trang (F5, đóng tab) hoặc ẩn app trên điện thoại: ô gõ đang chờ ghi ('store:flush'),
-    // rồi ghi ngay phần chưa lưu (cả phần lần trước gửi lỗi). pagehide/visibilitychange đáng tin hơn beforeunload trên di động.
-    // Chế độ máy chủ: stash cất thao tác chưa được máy chủ nhận vào hộp thư đi, lần mở trang sau gửi lại.
-    const flushAll = () => {
-      TA.bus.emit('store:flush');
-      if (saveState === 'saving' || saveState === 'error') persist.flush();
-      if (typeof TA.storage.main.stash === 'function') TA.storage.main.stash(state);
-    };
-    window.addEventListener('pagehide', flushAll);
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); });
+    if (!listenersBound) {
+      listenersBound = true;
+      // Đồng bộ giữa các tab cùng mở ứng dụng (localStorage; chế độ máy chủ dùng SSE trong remote.js)
+      if (TA.storage.main.name === 'localStorage') window.addEventListener('storage', async (e) => {
+        if (e.key !== TA.storage.main.key || !e.newValue) return;
+        // Đang có thay đổi cục bộ chưa ghi xong: không để sự kiện storage cũ ghi đè thao tác vừa phát sinh
+        if (mutGen > savedGen || saveState === 'saving') return;
+        try {
+          persist.cancel();
+          state = migrate(JSON.parse(e.newValue));
+          savedGen = mutGen;
+          TA.bus.emit('store:change', { reason: 'external' });
+          TA.bus.emit('sync:state', { state: 'synced' });
+        } catch { /* bỏ qua */ }
+      });
+      // Rời trang (F5, đóng tab) hoặc ẩn app trên điện thoại: ô gõ đang chờ ghi ('store:flush'),
+      // rồi ghi ngay phần chưa lưu (cả phần lần trước gửi lỗi). pagehide/visibilitychange đáng tin hơn beforeunload trên di động.
+      // Chế độ máy chủ: stash cất thao tác chưa được máy chủ nhận vào hộp thư đi, lần mở trang sau gửi lại.
+      const flushAll = () => {
+        if (!state || flushing) return;
+        flushing = true;
+        try {
+          TA.bus.emit('store:flush');
+          if (mutGen > savedGen || saveState === 'saving' || saveState === 'error') persist.flush();
+          if (typeof TA.storage.main.stash === 'function') TA.storage.main.stash(state);
+        } finally {
+          flushing = false;
+        }
+      };
+      window.addEventListener('pagehide', flushAll);
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); });
+      }
     }
     return state;
   }
@@ -312,6 +351,7 @@
   function corrupted() { return corrupt; }
 
   function update(mutator, opts = {}) {
+    mutGen += 1;
     mutator(view());
     state.meta.updatedAt = new Date().toISOString();
     setSaveState('saving');
@@ -320,11 +360,17 @@
   }
 
   function replace(next) {
+    mutGen += 1;
+    const gen = mutGen;
+    persist.cancel();
     state = migrate(next);
     setSaveState('saving');
     if (typeof TA.storage.main.replaceAll === 'function') {
       // Máy chủ: thay cả CSDL trong một giao dịch (khôi phục sao lưu, dữ liệu mẫu)
-      TA.storage.main.replaceAll(state).then(() => setSaveState('saved'), (err) => setSaveState('error', (err && err.userMessage) || 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.'));
+      TA.storage.main.replaceAll(state).then(() => {
+        if (gen > savedGen) savedGen = gen;
+        if (mutGen === savedGen) setSaveState('saved');
+      }, (err) => setSaveState('error', (err && err.userMessage) || 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.'));
     } else persist.flush();
     TA.bus.emit('store:change', { reason: 'replace' });
   }
@@ -337,9 +383,12 @@
     const next = defaults();
     const main = TA.storage.main;
     let out = null;
+    persist.cancel();
     if (typeof main.resetAll === 'function') out = await main.resetAll(next, opts);
     else if (typeof main.replaceAll === 'function') await main.replaceAll(next);
     else await main.save(next);
+    mutGen += 1;
+    savedGen = mutGen;
     state = next;
     TA.bus.emit('store:change', { reason: 'reset' });
     return out;
@@ -350,14 +399,21 @@
 
   /** Nhận trạng thái mới từ nơi khác (tab khác, máy chủ) mà không gửi lại. */
   function adopt(next, reason = 'external') {
+    if (reason === 'external') {
+      if (tracker && typeof tracker.pending === 'function' && tracker.pending() > 0) return false;
+      if (!tracker && mutGen > savedGen) return false;
+    }
+    persist.cancel();
     state = migrate(next);
+    savedGen = mutGen;
     if (tracker && typeof tracker.reset === 'function') tracker.reset();
     TA.bus.emit('store:change', { reason });
     if (reason === 'external') TA.bus.emit('sync:state', { state: 'synced' });
+    return true;
   }
 
   TA.store = {
-    SCHEMA, DICTATION_MODES, defaults, defaultSettings, migrations, migrate, onMigrate,
+    SCHEMA, DICTATION_MODES, MOTION_MODES, defaults, defaultSettings, migrations, migrate, onMigrate,
     init, get, corrupted, update, replace, reset, track, adopt,
     setTracker: (t) => { tracker = t || null; },
     // Gửi ngay (cũng là lần thử lại sau lỗi: giao diện báo "Đang lưu…" thay cho "Lỗi lưu" trong lúc gửi)

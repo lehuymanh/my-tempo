@@ -1,0 +1,645 @@
+"""Kokoro-82M ONNX offline neural TTS engine, SHA-256 downloader, and disk WAV cache."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import logging
+import os
+import threading
+import time
+import urllib.error
+import urllib.request
+import wave
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from toeic_grader.config import AppConfig
+from toeic_grader.paths import bundle_root
+from toeic_grader.pronunciation.engine import sha256_file
+from toeic_grader.tts.phonemize import chunk_phonemes
+
+log = logging.getLogger(__name__)
+
+MODEL_DIR_NAME = "kokoro-82m-v1"
+HF_REPO = "onnx-community/Kokoro-82M-v1.0-ONNX"
+HF_COMMIT = "1939ad2a8e416c0acfeecc08a694d14ef25f2231"
+SAMPLE_RATE = 24000
+MAX_TTS_CHARS = 800
+CACHE_MAX_FILES = 400
+VOICE_PACK_BYTES = 510 * 256 * 4  # 522240 bytes: (510, 256) float32
+
+
+@dataclass(frozen=True)
+class ModelArtifact:
+    variant: str
+    label: str
+    filename: str
+    repo_path: str
+    size: int
+    sha256: str
+
+
+@dataclass(frozen=True)
+class VoiceArtifact:
+    voice_id: str
+    label: str
+    accent: str
+    gender: str
+    repo_path: str
+    size: int
+    sha256: str
+
+
+VARIANTS: dict[str, ModelArtifact] = {
+    "int8": ModelArtifact(
+        variant="int8",
+        label="Nhẹ & nhanh (INT8, ~88 MB)",
+        filename="model_quantized.onnx",
+        repo_path="onnx/model_quantized.onnx",
+        size=92361116,
+        sha256="fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478",
+    ),
+    "fp16": ModelArtifact(
+        variant="fp16",
+        label="Chất lượng cao (FP16, ~156 MB)",
+        filename="model_fp16.onnx",
+        repo_path="onnx/model_fp16.onnx",
+        size=163234740,
+        sha256="ba4527a874b42b21e35f468c10d326fdff3c7fc8cac1f85e9eb6c0dfc35c334a",
+    ),
+}
+
+VOICES: dict[str, VoiceArtifact] = {
+    "af_heart": VoiceArtifact(
+        voice_id="af_heart",
+        label="Heart (Nữ Mỹ, tự nhiên nhất)",
+        accent="us",
+        gender="female",
+        repo_path="voices/af_heart.bin",
+        size=VOICE_PACK_BYTES,
+        sha256="d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b",
+    ),
+    "af_bella": VoiceArtifact(
+        voice_id="af_bella",
+        label="Bella (Nữ Mỹ, ấm)",
+        accent="us",
+        gender="female",
+        repo_path="voices/af_bella.bin",
+        size=VOICE_PACK_BYTES,
+        sha256="f69d836209b78eb8c66e75e3cda491e26ea838a3674257e9d4e5703cbaf55c8b",
+    ),
+    "am_michael": VoiceArtifact(
+        voice_id="am_michael",
+        label="Michael (Nam Mỹ)",
+        accent="us",
+        gender="male",
+        repo_path="voices/am_michael.bin",
+        size=VOICE_PACK_BYTES,
+        sha256="1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1",
+    ),
+    "bf_emma": VoiceArtifact(
+        voice_id="bf_emma",
+        label="Emma (Nữ Anh)",
+        accent="uk",
+        gender="female",
+        repo_path="voices/bf_emma.bin",
+        size=VOICE_PACK_BYTES,
+        sha256="669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73",
+    ),
+    "bm_george": VoiceArtifact(
+        voice_id="bm_george",
+        label="George (Nam Anh)",
+        accent="uk",
+        gender="male",
+        repo_path="voices/bm_george.bin",
+        size=VOICE_PACK_BYTES,
+        sha256="c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc",
+    ),
+}
+
+DEFAULT_VOICE_BY_ACCENT: dict[str, str] = {
+    "us": "af_heart",
+    "ca": "af_heart",
+    "uk": "bf_emma",
+    "au": "bf_emma",
+}
+
+
+class TtsError(Exception):
+    pass
+
+
+class TtsUnavailable(TtsError):
+    pass
+
+
+class TtsBusy(TtsError):
+    pass
+
+
+def hf_url(repo_path: str) -> str:
+    return f"https://huggingface.co/{HF_REPO}/resolve/{HF_COMMIT}/{repo_path}"
+
+
+def user_tts_dir(cfg: AppConfig) -> Path:
+    if cfg.tts.model_dir is not None:
+        return cfg.tts.model_dir
+    base = cfg.asr.models_dir or cfg.paths.data_dir / "models"
+    return base / MODEL_DIR_NAME
+
+
+def tts_model_dir(cfg: AppConfig) -> Path:
+    if cfg.tts.model_dir is not None:
+        return cfg.tts.model_dir
+    user = user_tts_dir(cfg)
+    if _installed_variant(user) is not None:
+        return user
+    root = bundle_root()
+    if root is not None:
+        bundled = root / "models" / MODEL_DIR_NAME
+        if _installed_variant(bundled) is not None:
+            return bundled
+    return user
+
+
+def _installed_variant(folder: Path) -> ModelArtifact | None:
+    # Prefer fp16 if both exist, else int8.
+    for key in ("fp16", "int8"):
+        art = VARIANTS[key]
+        path = folder / art.filename
+        if path.is_file() and path.stat().st_size == art.size:
+            return art
+    return None
+
+
+def _verify_file(path: Path, expected_size: int, expected_sha256: str) -> bool:
+    if not path.is_file():
+        return False
+    if path.stat().st_size != expected_size:
+        return False
+    return sha256_file(path) == expected_sha256
+
+
+def _encode_wav(samples: np.ndarray, sample_rate: int = SAMPLE_RATE) -> bytes:
+    pcm = np.asarray(samples, dtype=np.float32).reshape(-1)
+    if pcm.size == 0:
+        pcm = np.zeros(int(sample_rate * 0.1), dtype=np.float32)
+    peak = float(np.max(np.abs(pcm)))
+    if peak > 0.95:
+        pcm = pcm * (0.95 / peak)
+    int16 = np.clip(np.round(pcm * 32767.0), -32768, 32767).astype("<i2")
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(int16.tobytes())
+    return buf.getvalue()
+
+
+def _default_session_factory(model_path: Path) -> Any:
+    import onnxruntime as ort
+
+    opts = ort.SessionOptions()
+    opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+    return ort.InferenceSession(
+        str(model_path),
+        sess_options=opts,
+        providers=["CPUExecutionProvider"],
+    )
+
+
+def _default_opener(url: str, timeout: float = 30.0) -> Any:
+    req = urllib.request.Request(url, headers={"User-Agent": "Nhip-TOEIC-TTS/1.0"})
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+class TtsEngine:
+    """Thread-safe Kokoro-82M ONNX synthesizer with optional downloader and disk WAV cache."""
+
+    def __init__(
+        self,
+        cfg: AppConfig,
+        *,
+        unload_after_idle_s: float = 300.0,
+        session_factory: Callable[[Path], Any] | None = None,
+        url_opener: Callable[..., Any] | None = None,
+    ) -> None:
+        self.cfg = cfg
+        self.enabled = cfg.tts.enabled
+        self.unload_after_idle_s = unload_after_idle_s
+        self._session_factory = session_factory or _default_session_factory
+        self._url_opener = url_opener or _default_opener
+        self._lock = threading.Lock()
+        self._session: Any = None
+        self._session_variant: str | None = None
+        self._voice_packs: dict[str, np.ndarray] = {}
+        self._verified_key: tuple[str, str] | None = None
+        self._last_used = 0.0
+        self._timer: threading.Timer | None = None
+        self._error: str = ""
+
+        # Download state
+        self._dl_lock = threading.Lock()
+        self._dl_cancel = threading.Event()
+        self._dl_thread: threading.Thread | None = None
+        self._dl_state: dict[str, Any] = {
+            "running": False,
+            "variant": None,
+            "downloaded_bytes": 0,
+            "total_bytes": 0,
+            "file": "",
+            "message": "",
+            "error": "",
+        }
+
+    @property
+    def folder(self) -> Path:
+        return tts_model_dir(self.cfg)
+
+    @property
+    def cache_dir(self) -> Path:
+        return self.cfg.paths.data_dir / "tts-cache"
+
+    def _cache_stats(self) -> dict[str, int]:
+        if not self.cache_dir.is_dir():
+            return {"files": 0, "bytes": 0}
+        files = 0
+        total = 0
+        for p in self.cache_dir.glob("*.wav"):
+            if p.is_file():
+                files += 1
+                total += p.stat().st_size
+        return {"files": files, "bytes": total}
+
+    def _installed_voices(self, folder: Path) -> set[str]:
+        vdir = folder / "voices"
+        if not vdir.is_dir():
+            return set()
+        found: set[str] = set()
+        for vid, art in VOICES.items():
+            p = vdir / f"{vid}.bin"
+            if p.is_file() and p.stat().st_size == art.size:
+                found.add(vid)
+        return found
+
+    def status(self) -> dict[str, Any]:
+        folder = self.folder
+        art = _installed_variant(folder)
+        installed_voices = self._installed_voices(folder)
+        with self._dl_lock:
+            dl = dict(self._dl_state)
+        total = dl["total_bytes"]
+        dl["progress"] = round(dl["downloaded_bytes"] / total, 4) if total > 0 else 0.0
+
+        if not self.enabled:
+            state = "disabled"
+            message = "Giọng đọc tự nhiên offline đang tắt trong cấu hình."
+        elif dl["running"]:
+            state = "downloading"
+            message = dl["message"] or "Đang tải giọng đọc tự nhiên Kokoro-82M…"
+        elif art is not None and installed_voices:
+            state = "ready"
+            message = f"Sẵn sàng · {art.label} · {len(installed_voices)} giọng."
+        elif dl["error"]:
+            state = "error"
+            message = dl["error"]
+        elif self._error:
+            state = "error"
+            message = self._error
+        else:
+            state = "missing"
+            message = "Chưa tải giọng đọc tự nhiên offline (Kokoro-82M)."
+
+        return {
+            "state": state,
+            "variant": art.variant if art else None,
+            "variant_label": art.label if art else None,
+            "message": message,
+            "voices": [
+                {
+                    "id": v.voice_id,
+                    "label": v.label,
+                    "accent": v.accent,
+                    "gender": v.gender,
+                    "installed": v.voice_id in installed_voices,
+                }
+                for v in VOICES.values()
+            ],
+            "variants": [
+                {
+                    "id": v.variant,
+                    "label": v.label,
+                    "bytes": v.size + sum(va.size for va in VOICES.values()),
+                }
+                for v in VARIANTS.values()
+            ],
+            "download": dl,
+            "cache": self._cache_stats(),
+        }
+
+    def resolve_voice(self, accent: str = "us", voice: str | None = None) -> VoiceArtifact:
+        if voice and voice in VOICES:
+            return VOICES[voice]
+        vid = DEFAULT_VOICE_BY_ACCENT.get(accent, "af_heart")
+        return VOICES[vid]
+
+    def _ensure_loaded(self, voice_id: str) -> tuple[Any, np.ndarray, str]:
+        folder = self.folder
+        art = _installed_variant(folder)
+        if art is None:
+            raise TtsUnavailable("Chưa tải giọng đọc tự nhiên offline (Kokoro-82M).")
+        model_path = folder / art.filename
+        voice_art = VOICES[voice_id]
+        voice_path = folder / "voices" / f"{voice_id}.bin"
+        if not voice_path.is_file():
+            raise TtsUnavailable(f"Thiếu tệp giọng đọc {voice_id}.")
+
+        # Verify integrity lazily once per (variant, voice_id) or when file changes.
+        key = (art.variant, voice_id)
+        if self._verified_key != key:
+            if not _verify_file(model_path, art.size, art.sha256):
+                self._error = "Tệp model Kokoro bị lỗi hoặc sai SHA-256. Hãy xoá và tải lại."
+                raise TtsUnavailable(self._error)
+            if not _verify_file(voice_path, voice_art.size, voice_art.sha256):
+                self._error = f"Tệp giọng {voice_id} bị lỗi hoặc sai SHA-256."
+                raise TtsUnavailable(self._error)
+            self._verified_key = key
+
+        if self._session is None or self._session_variant != art.variant:
+            self._session = self._session_factory(model_path)
+            self._session_variant = art.variant
+        if voice_id not in self._voice_packs:
+            raw = np.fromfile(voice_path, dtype=np.float32)
+            if raw.size != 510 * 256:
+                raise TtsUnavailable(f"Tệp giọng {voice_id} sai kích thước.")
+            self._voice_packs[voice_id] = raw.reshape(510, 256)
+        self._error = ""
+        return self._session, self._voice_packs[voice_id], art.variant
+
+    def _run_chunk(
+        self, sess: Any, voice_pack: np.ndarray, ids: list[int], speed: float
+    ) -> np.ndarray:
+        tokens = np.array([[0, *ids, 0]], dtype=np.int64)
+        idx = max(0, min(len(ids) - 1, 509))
+        style = voice_pack[idx][None, :].astype(np.float32)
+
+        tokens_name = "input_ids"
+        speed_dtype: Any = np.float32
+        get_inputs = getattr(sess, "get_inputs", None)
+        if callable(get_inputs):
+            for inp in get_inputs():
+                name = getattr(inp, "name", "")
+                typ = str(getattr(inp, "type", ""))
+                if name in ("tokens", "input_ids"):
+                    tokens_name = name
+                if name == "speed" and "int32" in typ:
+                    speed_dtype = np.int32
+
+        spd = np.array([round(speed) if speed_dtype is np.int32 else speed], dtype=speed_dtype)
+        out = sess.run(None, {tokens_name: tokens, "style": style, "speed": spd})
+        return np.asarray(out[0], dtype=np.float32).reshape(-1)
+
+    def _prune_cache(self) -> None:
+        if not self.cache_dir.is_dir():
+            return
+        files = [p for p in self.cache_dir.glob("*.wav") if p.is_file()]
+        files.sort(key=lambda p: p.stat().st_mtime)
+        max_bytes = max(1, int(self.cfg.tts.cache_max_mb)) * 1024 * 1024
+        total = sum(p.stat().st_size for p in files)
+        while files and (len(files) > CACHE_MAX_FILES or total > max_bytes):
+            victim = files.pop(0)
+            sz = victim.stat().st_size
+            victim.unlink(missing_ok=True)
+            total -= sz
+
+    def synthesize(
+        self,
+        text: str,
+        *,
+        accent: str = "us",
+        voice: str | None = None,
+        speed: float = 1.0,
+    ) -> bytes:
+        if not self.enabled:
+            raise TtsUnavailable("Giọng đọc tự nhiên offline đang tắt trong cấu hình.")
+        clean = " ".join(str(text or "").split()).strip()
+        if not clean:
+            raise TtsError("Thiếu nội dung cần đọc.")
+        if len(clean) > MAX_TTS_CHARS:
+            raise TtsError(f"Đoạn văn quá dài (tối đa {MAX_TTS_CHARS} ký tự).")
+
+        sp = min(1.5, max(0.6, float(speed)))
+        voice_art = self.resolve_voice(accent=accent, voice=voice)
+        british = voice_art.accent == "uk"
+        chunks = chunk_phonemes(clean, british=british)
+        if not chunks:
+            raise TtsError("Không có nội dung tiếng Anh đọc được.")
+
+        art_info = _installed_variant(self.folder)
+        variant_tag = art_info.variant if art_info else "missing"
+        cache_key = hashlib.sha256(
+            f"{variant_tag}:{voice_art.voice_id}:{sp:.2f}:{british}:{clean}".encode()
+        ).hexdigest()
+        cache_path = self.cache_dir / f"{cache_key}.wav"
+        if art_info is not None and cache_path.is_file():
+            try:
+                os.utime(cache_path, None)
+                return cache_path.read_bytes()
+            except OSError:
+                pass
+
+        with self._lock:
+            sess, pack, _ = self._ensure_loaded(voice_art.voice_id)
+            segments: list[np.ndarray] = []
+            gap = np.zeros(int(SAMPLE_RATE * 0.15), dtype=np.float32)
+            for idx, ids in enumerate(chunks):
+                if idx > 0:
+                    segments.append(gap)
+                segments.append(self._run_chunk(sess, pack, ids, sp))
+            self._last_used = time.monotonic()
+
+        self._schedule_unload()
+        audio = np.concatenate(segments) if len(segments) > 1 else segments[0]
+        wav_bytes = _encode_wav(audio, SAMPLE_RATE)
+
+        try:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            part = self.cache_dir / f"{cache_key}.wav.part"
+            part.write_bytes(wav_bytes)
+            os.replace(part, cache_path)
+            self._prune_cache()
+        except OSError as exc:
+            log.warning("could not cache TTS audio: %s", type(exc).__name__)
+        return wav_bytes
+
+    def start_download(self, variant: str = "fp16") -> dict[str, Any]:
+        if variant not in VARIANTS:
+            raise TtsError("Chỉ hỗ trợ bản 'int8' hoặc 'fp16'.")
+        with self._dl_lock:
+            if self._dl_state["running"]:
+                raise TtsBusy("Đang tải giọng đọc tự nhiên rồi.")
+            art = VARIANTS[variant]
+            total = art.size + sum(v.size for v in VOICES.values())
+            self._dl_cancel.clear()
+            self._dl_state = {
+                "running": True,
+                "variant": variant,
+                "downloaded_bytes": 0,
+                "total_bytes": total,
+                "file": art.filename,
+                "message": f"Đang tải {art.label}…",
+                "error": "",
+            }
+            t = threading.Thread(
+                target=self._download_worker,
+                args=(variant,),
+                daemon=True,
+                name="kokoro-tts-download",
+            )
+            self._dl_thread = t
+            t.start()
+        return self.status()
+
+    def _download_worker(self, variant: str) -> None:
+        dest = user_tts_dir(self.cfg)
+        voices_dir = dest / "voices"
+        dest.mkdir(parents=True, exist_ok=True)
+        voices_dir.mkdir(parents=True, exist_ok=True)
+        art = VARIANTS[variant]
+        targets: list[tuple[str, Path, int, str]] = [
+            (art.repo_path, dest / art.filename, art.size, art.sha256),
+            *(
+                (v.repo_path, voices_dir / f"{v.voice_id}.bin", v.size, v.sha256)
+                for v in VOICES.values()
+            ),
+        ]
+        done_bytes = 0
+        parts: list[Path] = []
+        try:
+            for repo_path, target, expected_size, expected_sha in targets:
+                if self._dl_cancel.is_set():
+                    raise TtsError("Đã huỷ tải giọng đọc tự nhiên.")
+                if _verify_file(target, expected_size, expected_sha):
+                    done_bytes += expected_size
+                    with self._dl_lock:
+                        self._dl_state["downloaded_bytes"] = done_bytes
+                        self._dl_state["file"] = target.name
+                    continue
+
+                part = target.with_name(f"{target.name}.part")
+                parts.append(part)
+                url = hf_url(repo_path)
+                h = hashlib.sha256()
+                got = 0
+                with self._dl_lock:
+                    self._dl_state["file"] = target.name
+                    self._dl_state["message"] = f"Đang tải {target.name}…"
+
+                with self._url_opener(url, timeout=60.0) as resp, part.open("wb") as fh:
+                    while True:
+                        if self._dl_cancel.is_set():
+                            raise TtsError("Đã huỷ tải giọng đọc tự nhiên.")
+                        chunk = resp.read(256 * 1024)
+                        if not chunk:
+                            break
+                        fh.write(chunk)
+                        h.update(chunk)
+                        got += len(chunk)
+                        with self._dl_lock:
+                            self._dl_state["downloaded_bytes"] = done_bytes + got
+
+                if got != expected_size or h.hexdigest() != expected_sha:
+                    raise TtsError(
+                        f"Tệp {target.name} tải về bị hỏng hoặc sai mã kiểm tra SHA-256."
+                    )
+                os.replace(part, target)
+                done_bytes += got
+
+            # Remove the other variant if switching between int8 and fp16 to save disk space.
+            for other_key, other_art in VARIANTS.items():
+                if other_key != variant:
+                    (dest / other_art.filename).unlink(missing_ok=True)
+            with self._lock:
+                self._session = None
+                self._session_variant = None
+                self._voice_packs.clear()
+                self._verified_key = None
+                self._error = ""
+            with self._dl_lock:
+                self._dl_state["running"] = False
+                self._dl_state["message"] = f"Đã tải xong {art.label}."
+                self._dl_state["error"] = ""
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            err_msg = f"Không tải được giọng đọc ({exc}). Kiểm tra kết nối mạng rồi thử lại."
+            with self._dl_lock:
+                self._dl_state["running"] = False
+                self._dl_state["error"] = err_msg
+                self._dl_state["message"] = err_msg
+        except TtsError as exc:
+            with self._dl_lock:
+                self._dl_state["running"] = False
+                self._dl_state["error"] = "" if self._dl_cancel.is_set() else str(exc)
+                self._dl_state["message"] = str(exc)
+        finally:
+            for p in parts:
+                p.unlink(missing_ok=True)
+
+    def cancel_download(self) -> dict[str, Any]:
+        self._dl_cancel.set()
+        t = self._dl_thread
+        if t is not None and t.is_alive():
+            t.join(timeout=2.0)
+        with self._dl_lock:
+            self._dl_state["running"] = False
+            self._dl_state["message"] = "Đã huỷ tải."
+        return self.status()
+
+    def delete_model(self) -> dict[str, Any]:
+        with self._dl_lock:
+            if self._dl_state["running"]:
+                raise TtsBusy("Đang tải giọng đọc; hãy huỷ tải trước khi xoá.")
+        self.unload()
+        dest = user_tts_dir(self.cfg)
+        for art in VARIANTS.values():
+            (dest / art.filename).unlink(missing_ok=True)
+            (dest / f"{art.filename}.part").unlink(missing_ok=True)
+        vdir = dest / "voices"
+        if vdir.is_dir():
+            for p in vdir.glob("*.bin*"):
+                p.unlink(missing_ok=True)
+        if self.cache_dir.is_dir():
+            for p in self.cache_dir.glob("*.wav*"):
+                p.unlink(missing_ok=True)
+        self._error = ""
+        return self.status()
+
+    def unload(self) -> None:
+        with self._lock:
+            self._session = None
+            self._session_variant = None
+            self._voice_packs.clear()
+            self._verified_key = None
+            if self._timer:
+                self._timer.cancel()
+                self._timer = None
+
+    def _schedule_unload(self) -> None:
+        if self.unload_after_idle_s <= 0:
+            self.unload()
+            return
+        if self._timer:
+            self._timer.cancel()
+
+        def check() -> None:
+            if time.monotonic() - self._last_used >= self.unload_after_idle_s:
+                self.unload()
+
+        self._timer = threading.Timer(self.unload_after_idle_s + 1, check)
+        self._timer.daemon = True
+        self._timer.start()

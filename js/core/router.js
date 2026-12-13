@@ -29,7 +29,16 @@
   let navIdx = null;
   let reverting = null;   // hash đang quay về sau khi chặn Back/Forward: hashchange của lần quay về không vẽ lại trang
   let prompt = null;      // hộp hỏi rời trang đang mở: { go }. Lần rời mới trong lúc hỏi chỉ đổi đích, không mở hộp thứ hai
+  let renderSeq = 0;      // chống callback startViewTransition cũ ghi đè lần chuyển trang mới hơn
+  let currentFocusMode = false;
   const compiled = new Map();
+  // Phòng thi & phòng luyện Speaking/Writing/đánh mốc giữ tĩnh tuyệt đối (Q4): tuyệt đối không chạy View Transitions
+  const STATIC_PAGE_IDS = new Set(['exam', 'sw-speaking-practice', 'sw-writing-practice', 'sw-marker']);
+  function isStaticRoute(path, page) {
+    if (page && STATIC_PAGE_IDS.has(page.id)) return true;
+    const p = String(path || '');
+    return /^\/(?:exam|sw\/speaking|sw\/writing|sw\/marker)(?:\/|$)/.test(p);
+  }
   // Giải mã URL an toàn: '%' lẻ (vd. #/vocab?q=50%) giữ nguyên thay vì làm sập router
   const safe = (fn, s) => { try { return fn(s); } catch { return s; } };
 
@@ -161,7 +170,10 @@
     const { path, query, anchor } = parseHash();
     const { page, params } = match(path);
     if (!page) return;
+    const seq = ++renderSeq;
     const scrollY = window.scrollY;
+    const prevPage = current ? current.page : null;
+    const prevPath = current ? current.path : '';
     const sameRoute = current && current.path === path && current.page === page;
     const navigated = !!current && !keepScroll && !sameRoute;     // tính trước khi `current` đổi
     const animate = !(keepScroll || sameRoute);
@@ -169,6 +181,7 @@
     const inPage = !!a && root.contains(a);                         // gồm cả chính #app-main
     const inLayer = !!a && !!a.closest && !!a.closest('.panel, dialog, .palette'); // không giành tiêu điểm của panel/hộp thoại
     const focus = (keepScroll || sameRoute) ? focusKey(a, root) : null;
+    const prevFocusMode = currentFocusMode || !!(document.body && document.body.classList && typeof document.body.classList.contains === 'function' && document.body.classList.contains('is-focus'));
 
     runCleanups();
     const leaving = current && current.page !== page;
@@ -177,6 +190,10 @@
     const ctx = buildCtx(page, params, query, path, animate);
     current = { page, params, query, path, ctx };
 
+    // Chế độ tập trung (ôn thẻ, làm bài, phòng thi/luyện)
+    let focusMode = false;
+    try { focusMode = !!(page.focus && page.focus(ctx)); } catch (err) { console.error(err); }
+
     let view;
     try {
       view = page.render(ctx);
@@ -184,49 +201,80 @@
       console.error(`[router] render ${page.id}`, err);
       view = TA.h.html`<div class="empty"><div class="empty__title">Không hiển thị được trang này</div><p class="empty__text">${err.message}</p><a class="btn" href="#/">Về trang chủ</a></div>`;
     }
-    root.innerHTML = `<div class="page${animate ? '' : ' page--static'}" data-page="${page.id}">${view}</div>`;
-    root.firstElementChild.style.animation = animate ? '' : 'none';
-
-    try { page.mount && page.mount(root.firstElementChild, ctx); } catch (err) { console.error(`[router] mount ${page.id}`, err); }
-
-    const title = typeof page.title === 'function' ? page.title(ctx) : page.title;
-    document.title = title ? `${title} · Nhịp TOEIC` : 'Nhịp — Sổ học TOEIC';
-
-    if (keepScroll || sameRoute) window.scrollTo(0, scrollY);
-    else window.scrollTo(0, 0);
-    if (anchor && !keepScroll) {
-      requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    }
-
-    // Tiêu điểm: cùng điều khiển cũ → [data-autofocus] → chính vùng nội dung (tabindex=-1).
-    // Không để rơi về <body> khi vẽ lại hay chuyển trang. mount() đã tự đặt tiêu điểm thì giữ nguyên.
-    const now = document.activeElement;
-    const mountFocused = !!now && now !== root && root.contains(now);
-    if (!inLayer && !mountFocused) {
-      const hit = findByKey(focus, root);
-      const same = hit && !hit.disabled ? hit : null;   // nút vừa bị khoá (vd. đáp án sau Kiểm tra) không nhận tiêu điểm
-      const af = root.querySelector('[data-autofocus]');
-      let el = null;
-      if (inPage) el = same || af || root;
-      else if (navigated) el = af || root;
-      else if (!a || a === document.body) el = af;
-      if (el) {
-        el.focus({ preventScroll: true });
-        if (el === same && focus.start != null && el.setSelectionRange) {
-          try { el.setSelectionRange(focus.start, focus.end); } catch { /* input không hỗ trợ */ }
-        }
-      }
-    }
-
-    // Chế độ tập trung (ôn thẻ, làm bài)
-    let focusMode = false;
-    try { focusMode = !!(page.focus && page.focus(ctx)); } catch (err) { console.error(err); }
-    document.body.classList.toggle('is-focus', focusMode);
 
     if (typeof location !== 'undefined') lastHash = location.hash || '#/';
     stampEntry();
     bypassGuard = false;
-    TA.bus.emit('route:change', { page, params, query, path });
+
+    const commitDom = (viaVT) => {
+      const staticPage = !animate || viaVT || isStaticRoute(path, page);
+      root.innerHTML = `<div class="page${staticPage ? ' page--static' : ''}" data-page="${page.id}">${view}</div>`;
+      root.firstElementChild.style.animation = staticPage ? 'none' : '';
+
+      try { page.mount && page.mount(root.firstElementChild, ctx); } catch (err) { console.error(`[router] mount ${page.id}`, err); }
+
+      const title = typeof page.title === 'function' ? page.title(ctx) : page.title;
+      document.title = title ? `${title} · Nhịp TOEIC` : 'Nhịp — Sổ học TOEIC';
+
+      if (keepScroll || sameRoute) window.scrollTo(0, scrollY);
+      else window.scrollTo(0, 0);
+      if (anchor && !keepScroll) {
+        requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      }
+
+      // Tiêu điểm: cùng điều khiển cũ → [data-autofocus] → chính vùng nội dung (tabindex=-1).
+      // Không để rơi về <body> khi vẽ lại hay chuyển trang. mount() đã tự đặt tiêu điểm thì giữ nguyên.
+      const now = document.activeElement;
+      const mountFocused = !!now && now !== root && root.contains(now);
+      if (!inLayer && !mountFocused) {
+        const hit = findByKey(focus, root);
+        const same = hit && !hit.disabled ? hit : null;   // nút vừa bị khoá (vd. đáp án sau Kiểm tra) không nhận tiêu điểm
+        const af = root.querySelector('[data-autofocus]');
+        let el = null;
+        if (inPage) el = same || af || root;
+        else if (navigated) el = af || root;
+        else if (!a || a === document.body) el = af;
+        if (el) {
+          el.focus({ preventScroll: true });
+          if (el === same && focus.start != null && el.setSelectionRange) {
+            try { el.setSelectionRange(focus.start, focus.end); } catch { /* input không hỗ trợ */ }
+          }
+        }
+      }
+
+      currentFocusMode = focusMode;
+      document.body && document.body.classList && typeof document.body.classList.toggle === 'function' && document.body.classList.toggle('is-focus', focusMode);
+      TA.bus.emit('route:change', { page, params, query, path });
+    };
+
+    const reduced = !!(TA.motion && typeof TA.motion.reduced === 'function' && TA.motion.reduced());
+    const useVT = !!(
+      navigated && animate && !reduced
+      && !isStaticRoute(prevPath, prevPage) && !isStaticRoute(path, page)
+      && !prevFocusMode && !focusMode
+      && typeof document !== 'undefined' && typeof document.startViewTransition === 'function'
+      && document.visibilityState !== 'hidden'
+    );
+
+    if (useVT) {
+      let called = false;
+      try {
+        const vt = document.startViewTransition(() => {
+          called = true;
+          if (seq === renderSeq) commitDom(true);
+        });
+        if (vt) {
+          if (vt.ready && typeof vt.ready.catch === 'function') vt.ready.catch(() => {});
+          if (vt.updateCallbackDone && typeof vt.updateCallbackDone.catch === 'function') vt.updateCallbackDone.catch(() => {});
+          if (vt.finished && typeof vt.finished.catch === 'function') vt.finished.catch(() => {});
+        }
+        return;
+      } catch {
+        if (!called && seq === renderSeq) commitDom(false);
+        return;
+      }
+    }
+    commitDom(false);
   }
 
   function navigate(path, { replace = false } = {}) {

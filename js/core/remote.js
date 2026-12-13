@@ -178,8 +178,19 @@
     };
   }
 
+  let reauthInFlight = null;
+  /** Cookie nhip_token mất (xoá cookie, một Nhịp khác trên máy ghi đè): xin lại từ chính trang của máy chủ (single-flight). */
+  function reauth() {
+    if (!enabled) return Promise.resolve(false);
+    if (reauthInFlight) return reauthInFlight;
+    reauthInFlight = fetch('/', { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' })
+      .then((r) => !!(r && r.ok), () => false)
+      .finally(() => { reauthInFlight = null; });
+    return reauthInFlight;
+  }
+
   const api = {
-    makeTracker, fnv, enabled,
+    makeTracker, fnv, enabled, reauth,
     /** Mã phiên của tab: SSE bỏ qua thay đổi do chính tab này gửi. */
     client: `tab-${Math.random().toString(36).slice(2, 10)}`,
   };
@@ -195,7 +206,7 @@
   let started = false;   // sau ready(): SSE mới được nạp lại trạng thái
   let stale = false;     // có thay đổi của nơi khác chưa nạp (bỏ qua lúc còn thao tác chờ gửi)
   let resync = false;    // trạng thái trong trang thiếu thao tác gửi muộn từ hộp thư đi: nạp lại sau khi gửi xong
-  let stashed = false, retryTimer = null, retryN = 0, sends = 0;
+  let stashed = false, outboxBaseRev = null, retryTimer = null, retryN = 0, sends = 0;
   const seen = new Map(); // coll\u0001id → dấu vân tay lần gửi/nạp gần nhất (lưới an toàn)
 
   /** Lỗi HTTP kèm lời cho người học theo đúng nguyên nhân; detail: thông báo lỗi máy chủ trả về (nếu có). */
@@ -213,10 +224,6 @@
   }
   async function errorDetail(r) {
     try { const j = await r.json(); return j && typeof j.error === 'string' ? j.error.slice(0, 160) : ''; } catch { return ''; }
-  }
-  /** Cookie nhip_token mất (xoá cookie, một Nhịp khác trên máy ghi đè): xin lại từ chính trang của máy chủ, như khi bấm F5. */
-  async function reauth() {
-    try { return (await fetch('/', { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' })).ok; } catch { return false; }
   }
   async function post(url, body, retried = false) {
     const text = JSON.stringify(body);
@@ -296,14 +303,29 @@
   };
 
   function writeOutbox() {
-    try { localStorage.setItem(OUTBOX, JSON.stringify({ at: new Date().toISOString(), ops: unacked })); stashed = true; } catch { /* bộ nhớ đầy: vẫn giữ trong trang */ }
+    const baseRev = Number.isFinite(outboxBaseRev) && rev === 0 ? outboxBaseRev : rev;
+    try { localStorage.setItem(OUTBOX, JSON.stringify({ at: new Date().toISOString(), baseRev, ops: unacked })); stashed = true; } catch { /* bộ nhớ đầy: vẫn giữ trong trang */ }
   }
   function dropOutbox() {
-    if (!stashed) return;
     stashed = false;
+    outboxBaseRev = null;
     try { localStorage.removeItem(OUTBOX); } catch { /* bỏ qua */ }
   }
-  /** Mở trang: gửi trước thao tác lần trước chưa lưu được, để trạng thái nạp về đã có chúng. Lỗi thì giữ lại, gửi sau. */
+  async function fetchHealth(retried = false) {
+    let r;
+    try {
+      r = await fetch('/api/health', { headers: { 'X-Nhip': '1' }, cache: 'no-store', credentials: 'same-origin' });
+    } catch (err) {
+      offline = true;
+      const e = new Error(`mất kết nối: ${err.message}`);
+      e.userMessage = 'Mất kết nối với máy chủ Nhịp (Nhịp đã tắt?). Bấm biểu tượng Nhịp TOEIC để mở lại; thay đổi đang chờ đã được cất trong trình duyệt và tự gửi khi kết nối lại.';
+      throw e;
+    }
+    if (r.status === 401 && !retried && await reauth()) return fetchHealth(true);
+    if (!r.ok) return null;
+    try { return await r.json(); } catch { return null; }
+  }
+  /** Mở trang: gửi trước thao tác lần trước chưa lưu được, kiểm rev máy chủ để không đè dữ liệu mới hơn. Lỗi mạng thì giữ lại, gửi sau. */
   let replayed = false;
   async function replayOutbox() {
     if (replayed) return;
@@ -312,10 +334,27 @@
     try { box = JSON.parse(localStorage.getItem(OUTBOX) || 'null'); } catch { box = null; }
     if (!box || !Array.isArray(box.ops) || !box.ops.length) return;
     stashed = true;
+    const baseRev = typeof box.baseRev === 'number' && Number.isFinite(box.baseRev) ? box.baseRev : 0;
+    outboxBaseRev = baseRev;
     try {
-      await post('/api/tx', { client: api.client, baseRev: 0, ops: box.ops });
+      const health = await fetchHealth();
+      const serverRev = health && typeof health.rev === 'number' && Number.isFinite(health.rev) ? health.rev : null;
+      if (serverRev != null && !health.empty && serverRev > baseRev) {
+        // Máy chủ đã có bản ghi mới hơn từ phiên/tab khác: không phát lại put/del/setLog đè mù; chỉ giữ append reviewLog (không ghi đè).
+        const safeOps = box.ops.filter((o) => o && o.op === 'append' && o.coll === 'reviewLog');
+        if (safeOps.length) await post('/api/tx', { client: api.client, baseRev: serverRev, ops: safeOps });
+        console.warn('[nhip] bỏ qua hộp thư đi cũ để không ghi đè dữ liệu mới hơn trên máy chủ', { baseRev, serverRev });
+        dropOutbox();
+        return;
+      }
+      await post('/api/tx', { client: api.client, baseRev, ops: box.ops });
       dropOutbox();
     } catch (err) {
+      if (err && err.status === 409) {
+        console.warn('[nhip] máy chủ từ chối hộp thư đi cũ (409), giữ dữ liệu mới hơn trên máy chủ', err);
+        dropOutbox();
+        return;
+      }
       console.warn('[nhip] chưa gửi lại được thay đổi lần trước, sẽ thử lại', err);
       unacked = box.ops.concat(unacked);
       resync = true;

@@ -264,6 +264,12 @@ function serverOf(target) {
   return { token: readText(path.join(data, '.token')), ports: [...new Set([saved, ...Array.from({ length: 10 }, (_, i) => 5180 + i)].filter(Boolean))] };
 }
 
+const isSocketReset = (err) => {
+  const code = String(err?.cause?.code || err?.code || '');
+  const msg = String(err?.cause?.message || err?.message || '');
+  return /^(ECONNRESET|EPIPE|UND_ERR_SOCKET|UND_ERR_CLOSED)$/.test(code) || /other side closed|socket/i.test(msg);
+};
+
 /**
  * Tắt Nhịp của thư mục cài này nếu đang chạy (máy chủ chạy ẩn, không còn cửa sổ để đóng). Trả 'khong-chay' | 'da-tat' |
  * 'ban-cu' (bản cũ chưa có lệnh tắt: phải đóng cửa sổ Nhịp bằng tay) | 'khong-tat-duoc'.
@@ -271,17 +277,27 @@ function serverOf(target) {
 export async function stopRunning(target, { timeoutMs = 25000 } = {}) {
   const { token, ports } = serverOf(target);
   if (!token) return 'khong-chay';
-  const headers = { cookie: `nhip_token=${token}` };
+  // connection: 'close' tránh giữ socket keep-alive quá keepAliveTimeout (5s) trong pool undici gây ECONNRESET ở lượt gọi sau
+  const headers = { cookie: `nhip_token=${token}`, connection: 'close' };
   for (const port of ports) {
     const base = `http://127.0.0.1:${port}`;
     let ok = false;
-    try {
-      const r = await fetch(`${base}/api/health`, { headers, signal: AbortSignal.timeout(1200) });
-      ok = r.status === 200 && (await r.json().catch(() => ({}))).app === APP_ID;
-    } catch { /* không ai nghe */ }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const r = await fetch(`${base}/api/health`, { headers, signal: AbortSignal.timeout(1200) });
+        ok = r.status === 200 && (await r.json().catch(() => ({}))).app === APP_ID;
+        break;
+      } catch (err) {
+        if (attempt === 0 && isSocketReset(err)) continue;
+        break;
+      }
+    }
     if (!ok) continue;
     let r;
-    try { r = await fetch(`${base}/api/shutdown`, { method: 'POST', headers: { ...headers, 'X-Nhip': '1', 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(5000) }); } catch { r = null; }
+    try {
+      r = await fetch(`${base}/api/shutdown`, { method: 'POST', headers: { ...headers, 'X-Nhip': '1', 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(5000) });
+      await r.body?.cancel?.().catch(() => {});
+    } catch { r = null; }
     if (r && r.status === 404) return 'ban-cu';
     // Tắt xong hẳn khi cổng đã đóng VÀ du-lieu/.cong đã mất: máy chủ đóng cổng trước, rồi chờ bộ máy Nói & Viết thoát, sao lưu,
     // đóng CSDL, cuối cùng mới xoá .cong. Chỉ chờ cổng đóng thì bộ máy (Python) có thể còn ghi tệp (__pycache__) hay giữ khoá
@@ -290,7 +306,10 @@ export async function stopRunning(target, { timeoutMs = 25000 } = {}) {
     const t0 = Date.now();
     while (Date.now() - t0 < timeoutMs) {
       let up = true;
-      try { await fetch(`${base}/api/health`, { headers, signal: AbortSignal.timeout(800) }); } catch { up = false; }
+      try {
+        const hr = await fetch(`${base}/api/health`, { headers, signal: AbortSignal.timeout(800) });
+        await hr.body?.cancel?.().catch(() => {});
+      } catch { up = false; }
       if (!up && readText(portFile) !== String(port)) { await sleep(isWin ? 1000 : 200); return 'da-tat'; }
       await sleep(300);
     }
@@ -716,7 +735,9 @@ export function uninstall(target, { wipeData = false, keepRetry = false } = {}) 
 export function trashUserData(target, { trashFn = trash } = {}) {
   const d = new Date();
   const p2 = (x) => String(x).padStart(2, '0');
-  const name = `Dữ liệu học Nhịp ${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}.${p2(d.getMinutes())}`;
+  const base = `Dữ liệu học Nhịp ${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}.${p2(d.getMinutes())}.${p2(d.getSeconds())}`;
+  let name = base;
+  for (let i = 2; fs.existsSync(path.join(target, name)); i++) name = `${base}-${i}`;
   const stage = path.join(target, name);
   const moved = [];
   const back = () => {
@@ -865,6 +886,13 @@ async function runInstall(a, target) {
     const st = await stopRunning(target);
     if (st === 'ban-cu' || st === 'khong-tat-duoc') { console.log(`▲ ${runningMsg(st, 'chạy lại trình cài')}`); return 1; }
     if (st === 'da-tat') console.log('  Đã tắt Nhịp đang mở để cập nhật (trang đang mở sẽ tự kết nối lại).');
+    if (isWin || isMac) {
+      const left = stopLeftoverProcesses(target);
+      if (left.length) {
+        console.log(`  Đã tắt ${left.length} tiến trình còn sót của Nhịp.`);
+        await sleep(isWin ? 1000 : 200);
+      }
+    }
   }
   if (!inPlace) {
     fs.mkdirSync(target, { recursive: true });

@@ -212,7 +212,7 @@
         const day = isoOf(p.lastAt);
         if (!inWin(day)) continue;
         u.input += 0.5;
-        if (p.best >= 90) u.fluency += 0.5;
+        if (p.best >= 0.9) u.fluency += 0.5;
       }
     }
 

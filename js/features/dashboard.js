@@ -264,7 +264,7 @@
             <span class="strand-row__pct num">${x.pct}%</span>
           </div>
           <div class="strand-track" role="img" aria-label="${x.label}: ${x.pct}% (mục tiêu 25%)">
-            <div class="strand-track__fill${x.status === 'low' ? ' strand-track__fill--low' : ''}" style="width:${U.clamp(x.pct, 0, 100)}%"></div>
+            <div class="strand-track__fill${x.status === 'low' ? ' strand-track__fill--low' : ''}" style="--pct:${U.clamp(x.pct / 100, 0, 1).toFixed(4)}"></div>
             <span class="strand-track__mark" title="Mốc cân bằng 25%"></span>
           </div>
         </div>`)}</div>
@@ -514,6 +514,11 @@
         const el = root.querySelector(`[data-widget="${w.id}"]`);
         if (el && w.mount) w.mount(el, { state, today, ctx });
       });
+      if (ctx.animate && TA.motion && (typeof TA.motion.isFull === 'function' ? TA.motion.isFull() : !TA.motion.reduced())) {
+        const scoreEl = root.querySelector('[data-count-score]');
+        if (scoreEl) TA.motion.countUp(scoreEl, Number(scoreEl.dataset.countScore), { duration: 240 });
+        if (typeof TA.motion.stagger === 'function') TA.motion.stagger(root, '[data-widget]');
+      }
       ctx.on('click', '[data-action="new-session"]', () => TA.forms.session());
       ctx.on('click', '[data-action="new-word"]', () => TA.forms.vocab());
       ctx.on('click', '[data-action="edit-habit"]', () => openHabitPanel());

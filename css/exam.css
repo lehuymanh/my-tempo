@@ -4,14 +4,18 @@
    ========================================================================== */
 
 /* Trang thi: không hoạt ảnh; đang thi thì cả trang nền trắng và ẩn thanh đầu của ứng dụng (như phần mềm thi) */
-[data-page="exam"].page { animation: none; }
-.exam, .exam *, .exam-dialog, .exam-dialog * { animation: none !important; transition: none !important; }
+[data-page="exam"].page,
+#app-main:has(.exam),
+#app-main:has(.exam) .page { animation: none !important; transition: none !important; }
+.exam, .exam *, .exam *::before, .exam *::after,
+.exam-dialog, .exam-dialog *, .exam-dialog *::before, .exam-dialog *::after { animation: none !important; transition: none !important; }
 body:has(.exam.is-running) { background: var(--exam-bg); background-image: none; }
 body:has(.exam.is-running) .app-header { display: none; }
 
 .exam {
   display: flex;
   flex-direction: column;
+  min-height: calc(100vh - 2 * var(--sp-8));
   min-height: calc(100dvh - 2 * var(--sp-8));
   background: var(--exam-bg);
   color: var(--exam-ink);
@@ -178,7 +182,9 @@ body:has(.exam.is-running) .app-header { display: none; }
 /* ---------- Reading: Part 6–7 chia đôi màn (dùng lại .quiz.has-passage), đoạn văn bên trái cuộn riêng ---------- */
 .exam .quiz__passage {
   top: calc(var(--exam-bar-h) + var(--sp-4));
+  max-height: calc(100vh - var(--exam-bar-h) - 120px);
   max-height: calc(100dvh - var(--exam-bar-h) - 120px);
+  overscroll-behavior: contain;
   border: 1px solid var(--exam-line);
   background: var(--exam-bg);
   box-shadow: none;
@@ -193,8 +199,10 @@ body:has(.exam.is-running) .app-header { display: none; }
 .exam-sheet__paper {
   position: sticky;
   top: calc(var(--exam-bar-h) + var(--sp-4));
+  max-height: calc(100vh - var(--exam-bar-h) - 120px);
   max-height: calc(100dvh - var(--exam-bar-h) - 120px);
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--exam-line);
   background: var(--exam-bg);
 }
@@ -207,8 +215,10 @@ body:has(.exam.is-running) .app-header { display: none; }
 .exam-sheet__grid {
   position: sticky;
   top: calc(var(--exam-bar-h) + var(--sp-4));
+  max-height: calc(100vh - var(--exam-bar-h) - 120px);
   max-height: calc(100dvh - var(--exam-bar-h) - 120px);
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--exam-line);
   background: var(--exam-bg);
 }
@@ -268,7 +278,7 @@ body:has(.exam.is-running) .app-header { display: none; }
 .exam-cell__state svg { width: 16px; height: 16px; }
 
 /* ---------- Hộp xác nhận nộp bài ---------- */
-.exam-dialog { position: fixed; inset: 0; z-index: var(--z-dialog); display: grid; place-items: center; padding: var(--sp-4); background: var(--exam-scrim); }
+.exam-dialog { position: fixed; inset: 0; z-index: var(--z-dialog); display: grid; place-items: center; padding: var(--sp-4); background: var(--exam-scrim); overscroll-behavior: contain; }
 .exam-dialog__box { width: min(420px, 100%); padding: var(--sp-6); border: 1px solid var(--exam-line); border-radius: var(--r-md); background: var(--exam-bg); color: var(--exam-ink); box-shadow: var(--shadow-3); }
 .exam-dialog__title { font-size: var(--fs-xl); font-weight: 700; }
 .exam-dialog__text { margin-top: var(--sp-2); font-size: var(--exam-fs); font-variant-numeric: tabular-nums; }
@@ -368,7 +378,9 @@ body:has(.exam.is-running) .app-header { display: none; }
     bottom: 0;
     left: 0;
     z-index: var(--z-panel);
+    max-height: 64vh;
     max-height: 64dvh;
+    padding-bottom: env(safe-area-inset-bottom);
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     box-shadow: var(--shadow-3);
   }

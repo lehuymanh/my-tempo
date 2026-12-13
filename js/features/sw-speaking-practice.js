@@ -495,12 +495,20 @@
         }
         return new Promise((resolve, reject) => {
           let settled = false;
+          let watchdog = null;
           const finish = (err) => {
             if (settled) return;
             settled = true;
+            if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+            if (signal && onAbort) signal.removeEventListener('abort', onAbort);
             if (err) reject(err);
             else resolve();
           };
+          const onAbort = () => {
+            try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+            finish(new DOMException('aborted', 'AbortError'));
+          };
+          if (signal && signal.aborted) { onAbort(); return; }
           const u = new SpeechSynthesisUtterance(text);
           u.lang = 'en-US';
           const voices = window.speechSynthesis.getVoices() || [];
@@ -508,14 +516,13 @@
           if (en) u.voice = en;
           u.onend = () => finish(null);
           u.onerror = () => finish(null);
-          if (signal) {
-            const onAbort = () => {
-              try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
-              finish(new DOMException('aborted', 'AbortError'));
-            };
-            if (signal.aborted) { onAbort(); return; }
-            signal.addEventListener('abort', onAbort, { once: true });
-          }
+          if (signal) signal.addEventListener('abort', onAbort, { once: true });
+          // Watchdog chống treo vô hạn khi Web Speech của trình duyệt không bắn onend/onerror
+          const maxMs = Math.max(8000, Math.min(60000, text.length * 140 + 5000));
+          watchdog = setTimeout(() => {
+            try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+            finish(null);
+          }, maxMs);
           try {
             window.speechSynthesis.cancel();
             window.speechSynthesis.speak(u);
@@ -559,38 +566,50 @@
         await videoEl.play();
         await new Promise((resolve, reject) => {
           let finished = false;
+          let vfcId = 0;
+          const cleanupListeners = () => {
+            videoEl.pause();
+            videoEl.removeEventListener('timeupdate', onTimeUpdate);
+            videoEl.removeEventListener('error', onError);
+            if (vfcId && typeof videoEl.cancelVideoFrameCallback === 'function') {
+              try { videoEl.cancelVideoFrameCallback(vfcId); } catch { /* ignore */ }
+              vfcId = 0;
+            }
+            if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+          };
           const stop = () => {
             if (finished) return;
             finished = true;
-            videoEl.pause();
-            videoEl.removeEventListener('timeupdate', onTimeUpdate);
+            cleanupListeners();
             resolve();
+          };
+          const fail = (err) => {
+            if (finished) return;
+            finished = true;
+            cleanupListeners();
+            reject(err);
           };
           const onTimeUpdate = () => {
             if (onTime) onTime(videoEl.currentTime);
             if (videoEl.currentTime >= end - 0.02 || videoEl.ended) stop();
           };
+          const onError = () => fail(new Error('Không phát được video đề (tệp video bị lỗi hoặc bị gián đoạn khi đang phát). Kiểm tra tệp video của đề rồi mở lại phòng luyện.'));
+          const onAbort = () => fail(new DOMException('aborted', 'AbortError'));
           const onFrame = (_now, meta) => {
             if (finished) return;
             if (onTime) onTime(meta.mediaTime);
             if (meta.mediaTime >= end - (1 / 30) || videoEl.ended) stop();
             else if (typeof videoEl.requestVideoFrameCallback === 'function') {
-              videoEl.requestVideoFrameCallback(onFrame);
+              vfcId = videoEl.requestVideoFrameCallback(onFrame);
             }
           };
+          if (signal && signal.aborted) { onAbort(); return; }
+          if (videoEl.error) { onError(); return; }
           videoEl.addEventListener('timeupdate', onTimeUpdate);
+          videoEl.addEventListener('error', onError);
+          if (signal) signal.addEventListener('abort', onAbort, { once: true });
           if (typeof videoEl.requestVideoFrameCallback === 'function') {
-            videoEl.requestVideoFrameCallback(onFrame);
-          }
-          if (signal) {
-            const onAbort = () => {
-              finished = true;
-              videoEl.pause();
-              videoEl.removeEventListener('timeupdate', onTimeUpdate);
-              reject(new DOMException('aborted', 'AbortError'));
-            };
-            if (signal.aborted) { onAbort(); return; }
-            signal.addEventListener('abort', onAbort, { once: true });
+            vfcId = videoEl.requestVideoFrameCallback(onFrame);
           }
         });
       }

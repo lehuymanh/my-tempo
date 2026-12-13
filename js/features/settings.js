@@ -19,6 +19,76 @@
     ['forms', 'Dạng từ (họ từ): cho Part 5'],
   ];
   const TEST_WORD = 'schedule'; // đọc khác nhau rõ giữa giọng Mỹ và giọng Anh
+  const TEST_SENTENCE = 'Please review the updated itinerary before our quarterly meeting.';
+  let neuralState = { loaded: false, loading: false, variant: 'fp16', info: null, error: '' };
+
+  function neuralSummaryText(info) {
+    if (!info) return 'Đang kiểm tra…';
+    if (info.state === 'ready') return info.message || 'Đã sẵn sàng (chạy offline trên máy)';
+    if (info.state === 'downloading') return info.download?.message || 'Đang tải mô hình…';
+    if (info.state === 'missing') return 'Chưa tải (chỉ tải một lần, ~158 MB bản FP16)';
+    if (info.state === 'stopped') return 'Bộ máy Nói & Viết chưa chạy: bấm Kiểm tra ở trang Nói & Viết hoặc mở lại Nhịp.';
+    if (info.state === 'disabled') return 'Đang tắt trong cấu hình bộ máy.';
+    return info.message || 'Chưa sẵn sàng.';
+  }
+
+  function neuralPanel(sp) {
+    if (TA.storage.mode !== 'server' || !TA.sw || !TA.sw.enabled) return '';
+    const info = neuralState.info;
+    const st = info ? info.state : (neuralState.loading ? 'loading' : 'unknown');
+    const dl = (info && info.download) || {};
+    const isDownloading = st === 'downloading' || !!dl.running;
+    const isReady = st === 'ready';
+    const pct = Math.max(0, Math.min(1, Number(dl.progress) || 0));
+    const tone = isReady ? 'chip--accent' : isDownloading ? 'chip--info' : st === 'error' ? 'chip--danger' : 'chip--outline';
+    const badge = isReady ? 'Sẵn sàng' : isDownloading ? `${Math.round(pct * 100)}%` : st === 'error' ? 'Lỗi' : st === 'loading' ? 'Đang kiểm tra' : 'Chưa tải';
+    const usVoices = (TA.speech.NEURAL_VOICES || []).filter((v) => v.accent === 'us');
+    const ukVoices = (TA.speech.NEURAL_VOICES || []).filter((v) => v.accent === 'uk');
+    const mb = (n) => (n ? `${Math.round(n / (1024 * 1024))} MB` : '');
+    return html`<div class="tts-neural stack-sm" data-tts-neural>
+      <div class="row-wrap" style="justify-content:space-between">
+        <div>
+          <strong class="small">Giọng đọc tự nhiên offline (Kokoro-82M Neural)</strong>
+          <p class="xs muted">${neuralSummaryText(info)}</p>
+        </div>
+        <span class="chip ${tone}">${badge}</span>
+      </div>
+      ${neuralState.error ? html`<p class="xs" style="color:var(--danger)">${neuralState.error}</p>` : ''}
+      ${isDownloading ? html`<div class="stack-sm">
+        <div class="meter" role="progressbar" aria-valuenow="${Math.round(pct * 100)}" aria-valuemin="0" aria-valuemax="100"><span style="--pct:${pct.toFixed(4)}"></span></div>
+        <div class="row-wrap" style="justify-content:space-between">
+          <span class="xs muted">${dl.file || ''} ${dl.total_bytes ? `(${mb(dl.downloaded_bytes)} / ${mb(dl.total_bytes)})` : ''}</span>
+          <button type="button" class="btn btn--sm btn--ghost" data-tts-cancel>Huỷ tải</button>
+        </div>
+      </div>` : ''}
+      ${isReady ? html`
+        <label class="check"><input type="checkbox" data-speech-opt="neural"${attr('checked', sp.neural !== false)}> Dùng giọng Neural Kokoro-82M cho từ chưa có bản ghi &amp; mọi câu ví dụ</label>
+        <div class="tts-neural__voices">
+          <label class="field">
+            <span class="field__label">Giọng Mỹ (Kokoro)</span>
+            <select class="input input--sm" data-neural-voice="us">${usVoices.map((v) => html`<option value="${v.id}"${attr('selected', (sp.neuralVoices?.us || 'af_heart') === v.id)}>${v.label}</option>`)}</select>
+          </label>
+          <label class="field">
+            <span class="field__label">Giọng Anh (Kokoro)</span>
+            <select class="input input--sm" data-neural-voice="uk">${ukVoices.map((v) => html`<option value="${v.id}"${attr('selected', (sp.neuralVoices?.uk || 'bf_emma') === v.id)}>${v.label}</option>`)}</select>
+          </label>
+        </div>
+        <div class="row-wrap">
+          <button type="button" class="btn btn--sm btn--primary" data-tts-sample="us">${TA.icon('volume')}Nghe thử câu TOEIC (Mỹ)</button>
+          <button type="button" class="btn btn--sm" data-tts-sample="uk">${TA.icon('volume')}Nghe thử (Anh)</button>
+          <button type="button" class="btn btn--sm btn--ghost" data-tts-delete>Xoá model</button>
+        </div>
+      ` : !isDownloading ? html`
+        <div class="row-wrap">
+          <select class="input input--sm" data-tts-variant style="flex:1 1 210px;max-width:290px" aria-label="Chọn bản model Kokoro">
+            <option value="fp16"${attr('selected', neuralState.variant === 'fp16')}>Bản chất lượng cao (FP16, ~158 MB · khuyên dùng)</option>
+            <option value="int8"${attr('selected', neuralState.variant === 'int8')}>Bản nhẹ &amp; nhanh (INT8, ~91 MB)</option>
+          </select>
+          <button type="button" class="btn btn--sm btn--primary" data-tts-download ${st === 'stopped' || st === 'disabled' ? 'disabled' : ''}>${TA.icon('download')}Tải giọng đọc tự nhiên</button>
+        </div>
+      ` : ''}
+    </div>`;
+  }
 
   // ---------- Phát âm ----------
   function voiceRow(a, voices, sp, av) {
@@ -30,7 +100,7 @@
     return html`<div class="voice-row">
       <label class="voice-row__label" for="voice-${a}">Giọng ${S.NAME[a]} <small lang="en">${S.LANG[a]}</small></label>
       <select class="input input--sm" id="voice-${a}" data-voice="${a}">
-        <option value="">${list.length ? 'Tự động (giọng trên máy)' : 'Chưa có giọng'}</option>
+        <option value="">${list.length ? 'Tự động (ưu tiên giọng tự nhiên nhất)' : 'Chưa có giọng'}</option>
         ${list.map((v) => html`<option value="${v.voiceURI}"${attr('selected', v.voiceURI === cur)}>${v.name}${v.localService === false ? ' (trực tuyến)' : ''}</option>`)}
         ${missing ? html`<option value="${cur}" selected>Giọng đã chọn không còn dùng được</option>` : ''}
       </select>
@@ -45,31 +115,36 @@
     if (!TA.ui.canSpeak()) return TA.views.callout('Trình duyệt này không phát được âm thanh hay giọng đọc. Hãy mở Nhịp bằng Chrome hoặc Edge.', { icon: 'info', tone: 'warn' });
     const voices = S.voices();
     const av = S.availability(voices, { allowOnline: sp.allowOnline });
+    const curPick = S.pickVoice(voices, sp.accent === 'rotate' ? 'us' : sp.accent, { allowOnline: sp.allowOnline, allowOnlineSentences: sp.allowOnlineSentences, word: true });
+    const usingLegacyOnly = !(neuralState.info && neuralState.info.state === 'ready' && sp.neural !== false) && curPick.voice && S.voiceTier && S.voiceTier(curPick.voice) === 'legacy';
     return html`
+      ${usingLegacyOnly ? TA.views.callout(html`Đang rơi về giọng Windows cũ (<strong>${curPick.voice.name}</strong>) nên nghe hơi cứng. Bạn có thể tải <b>Kokoro-82M offline</b> bên dưới, hoặc dùng Edge và bật <b>Cho phép giọng trực tuyến (Natural)</b> để nghe tự nhiên hơn.`, { icon: 'info', tone: 'quiet' }) : ''}
+      ${neuralPanel(sp)}
       <div class="field"><span class="field__label" id="sp-accent">Giọng</span>
         <div class="segmented segmented--wrap" role="group" aria-labelledby="sp-accent">${[...S.ACCENTS, 'rotate'].map((a) => html`<button type="button" data-speech-accent="${a}" aria-pressed="${sp.accent === a}">${a === 'rotate' ? 'Xoay vòng' : S.NAME[a]}</button>`)}</div>
         <span class="field__hint">Xoay vòng: mỗi lần nghe đổi sang giọng khác (Mỹ, Anh, Úc, Canada) như đề TOEIC; vùng chưa có giọng và chưa có bản ghi thì bỏ qua.</span></div>
       <div class="field"><span class="field__label" id="sp-speed">Tốc độ</span>
         <div class="segmented" role="group" aria-labelledby="sp-speed">${S.SPEEDS.map((v) => html`<button type="button" data-speech-speed="${v}" aria-pressed="${sp.speed === v}">${String(v).replace('.', ',')}×</button>`)}</div>
-        <span class="field__hint">Nút “Nghe chậm” luôn đọc 0,6×. Giọng Windows chỉ đổi tốc độ theo nấc, nên 0,8× và 1,2× nghe gần đúng chứ không chính xác từng phần trăm.</span></div>
-      <div class="field"><span class="field__label">Giọng theo vùng</span>
+        <span class="field__hint">Nút “Nghe chậm” luôn đọc 0,6×. Giọng Neural &amp; Natural đổi tốc độ mượt; giọng Windows SAPI cũ chỉ đổi theo nấc gần đúng.</span></div>
+      <div class="field"><span class="field__label">Giọng trình duyệt theo vùng (dự phòng)</span>
         <div class="voice-rows">${S.ACCENTS.map((a) => voiceRow(a, voices, sp, av[a]))}</div>
         ${voices.length ? '' : html`<span class="field__hint">Đang tải danh sách giọng của trình duyệt…</span>`}</div>
-      <label class="check"><input type="checkbox" data-speech-opt="preferRecordings"${attr('checked', sp.preferRecordings)}> Dùng bản ghi giọng người thật khi từ có bản ghi (mặc định: giọng Microsoft trên máy)</label>
-      <div>
-        <label class="check"><input type="checkbox" data-speech-opt="allowOnline" aria-describedby="sp-online-note"${attr('checked', sp.allowOnline)}> Cho phép giọng trực tuyến, chỉ cho từ đơn</label>
-        <p class="field__hint" id="sp-online-note">Khi bật, từ cần đọc được gửi tới Google (Chrome) hoặc Microsoft (Edge) để đọc, và cần có mạng. Câu ví dụ và câu trong bài không bao giờ được gửi đi.</p>
+      <label class="check"><input type="checkbox" data-speech-opt="preferRecordings"${attr('checked', sp.preferRecordings !== false)}> Ưu tiên bản ghi giọng người thật khi từ có bản ghi</label>
+      <div class="stack-sm">
+        <label class="check"><input type="checkbox" data-speech-opt="allowOnline" aria-describedby="sp-online-note"${attr('checked', sp.allowOnline)}> Cho phép giọng tự nhiên trực tuyến của trình duyệt (Edge Natural / Google)</label>
+        <label class="check" style="margin-left:24px"><input type="checkbox" data-speech-opt="allowOnlineSentences"${attr('checked', sp.allowOnlineSentences)}${attr('disabled', !sp.allowOnline)}> Cho phép dùng giọng trực tuyến đọc cả câu ví dụ</label>
+        <p class="field__hint" id="sp-online-note">Khi bật, từ (hoặc câu ví dụ nếu tick mục phụ) cần đọc được gửi tới Microsoft Edge hoặc Google để tạo giọng đọc tự nhiên, cần có mạng. Không gửi dữ liệu cá nhân khác.</p>
       </div>
       ${TA.storage.mode === 'server' ? html`<div>
         <label class="check"><input type="checkbox" data-speech-opt="autoIpa" aria-describedby="sp-ipa-note"${attr('checked', sp.autoIpa)}> Tự tìm phiên âm khi thêm từ chưa có phiên âm</label>
         <p class="field__hint" id="sp-ipa-note">Phiên âm lấy từ Wiktionary (có trọng âm, theo từ loại, giọng ${sp.accent === 'uk' ? 'Anh' : 'Mỹ'} theo lựa chọn ở trên), cần có mạng; chỉ từ tiếng Anh được gửi đi. Tắt thì vẫn bấm được nút "Tìm phiên âm" từng từ. Kiểm tra chính tả luôn chạy trên máy, không cần mạng.</p>
       </div>` : ''}
       <details class="install-voices">
-        <summary>Cài thêm giọng Anh, Úc, Canada (một lần, khoảng 5 phút)</summary>
+        <summary>Cài thêm giọng Anh, Úc, Canada hoặc Natural của Windows (một lần, khoảng 5 phút)</summary>
         <ol>
           <li>Nhấn <kbd>Windows</kbd> + <kbd>I</kbd>, vào <b lang="en">Time &amp; language</b> → <b lang="en">Speech</b>.</li>
           <li>Ở mục <span lang="en">“Manage voices”</span>, bấm <b lang="en">Add voices</b>, gõ “English”, đánh dấu <b lang="en">English (United Kingdom)</b>, <b lang="en">English (Australia)</b>, <b lang="en">English (Canada)</b>, bấm <b lang="en">Add</b> và chờ tải xong.</li>
-          <li>Đóng hẳn Chrome (mọi cửa sổ, kể cả biểu tượng ở khay hệ thống) rồi mở lại Nhịp. Ở đây sẽ thấy “Có sẵn” cạnh giọng mới.</li>
+          <li>Đóng hẳn trình duyệt rồi mở lại Nhịp. Ở đây sẽ thấy “Có sẵn” cạnh giọng mới.</li>
         </ol>
       </details>`;
   }
@@ -450,7 +525,7 @@
         </section>
 
         <section class="settings-section" id="phat-am">
-          <div><h2>Phát âm</h2><p class="muted">Mặc định đọc bằng giọng Microsoft có sẵn của Windows: chạy offline, giống nhau trên Chrome và Edge. Tốc độ được quy đổi cho đúng với giọng Windows. Bật tuỳ chọn bên dưới nếu muốn phát bản ghi giọng người thật cho từ có bản ghi.</p>
+          <div><h2>Phát âm</h2><p class="muted">Ưu tiên bản ghi giọng người thật (khi từ có bản ghi), tiếp đến giọng Neural offline (Kokoro-82M nếu đã tải) và giọng tự nhiên của trình duyệt.</p>
             <p class="small" style="margin-top:10px"><a href="#/nguon">Nguồn và giấy phép</a></p></div>
           <div class="stack" data-speech>${speechBody(state)}</div>
         </section>
@@ -460,10 +535,20 @@
         ${mwSection(state)}
         ${dictationSection(state)}
 
-        <section class="settings-section">
-          <div><h2>Giao diện</h2><p class="muted">Mặc định là giao diện sáng, dễ tập trung khi học.</p></div>
-          <div class="segmented" role="group" aria-label="Chế độ màu">
-            ${[['light', 'Sáng'], ['dark', 'Tối'], ['system', 'Theo hệ thống']].map(([v, l]) => html`<button type="button" id="theme-${v}" data-theme-set="${v}" aria-pressed="${st.theme === v}">${l}</button>`)}
+        <section class="settings-section" id="giao-dien">
+          <div><h2>Giao diện</h2><p class="muted">Mặc định là giao diện sáng, dễ tập trung khi học. Chuyển động luôn tôn trọng cài đặt giảm chuyển động của hệ điều hành và luôn tắt trong phòng thi.</p></div>
+          <div class="stack">
+            <div class="field"><span class="field__label" id="theme-label">Chế độ màu</span>
+              <div class="segmented" role="group" aria-labelledby="theme-label">
+                ${[['light', 'Sáng'], ['dark', 'Tối'], ['system', 'Theo hệ thống']].map(([v, l]) => html`<button type="button" id="theme-${v}" data-theme-set="${v}" aria-pressed="${st.theme === v}">${l}</button>`)}
+              </div>
+            </div>
+            <div class="field"><span class="field__label" id="motion-label">Chuyển động</span>
+              <div class="segmented" role="group" aria-labelledby="motion-label">
+                ${[['full', 'Đầy đủ'], ['subtle', 'Nhẹ'], ['off', 'Tắt']].map(([v, l]) => html`<button type="button" id="motion-${v}" data-motion-set="${v}" aria-pressed="${(st.motion || 'full') === v}">${l}</button>`)}
+              </div>
+              <span class="field__hint">Đầy đủ: chuyển trang mượt, đếm số thống kê, lật thẻ nhẹ khi bấm chuột. Nhẹ: giữ phản hồi cơ bản, tắt đếm số và xếp tầng. Tắt: tĩnh hoàn toàn.</span>
+            </div>
           </div>
         </section>
 
@@ -637,10 +722,71 @@
         TA.store.update((s) => { fn(s.settings.speech); }, { quiet: true });
         redrawSpeech();
       };
+      let ttsPollTimer = null;
+      const stopTtsPoll = () => { if (ttsPollTimer) { clearTimeout(ttsPollTimer); ttsPollTimer = null; } };
+      ctx.cleanup(stopTtsPoll);
+      const loadNeural = async ({ force = false } = {}) => {
+        if (TA.storage.mode !== 'server' || !TA.speech || typeof TA.speech.neuralStatus !== 'function') return;
+        neuralState.loading = true;
+        if (!neuralState.loaded) redrawSpeech();
+        const info = await TA.speech.neuralStatus({ force });
+        neuralState.info = info;
+        neuralState.loading = false;
+        neuralState.loaded = true;
+        redrawSpeech();
+        stopTtsPoll();
+        if (info && info.state === 'downloading') {
+          ttsPollTimer = setTimeout(() => loadNeural({ force: true }), 800);
+        }
+      };
+      if (TA.storage.mode === 'server') loadNeural();
+
       ctx.on('click', '[data-speech-accent]', (e, b) => setSpeech((sp) => { sp.accent = b.dataset.speechAccent; }));
       ctx.on('click', '[data-speech-speed]', (e, b) => setSpeech((sp) => { sp.speed = Number(b.dataset.speechSpeed); }));
       ctx.on('change', '[data-voice]', (e, el) => setSpeech((sp) => { sp.voices = { ...sp.voices, [el.dataset.voice]: el.value || null }; }));
+      ctx.on('change', '[data-neural-voice]', (e, el) => setSpeech((sp) => { sp.neuralVoices = { ...(sp.neuralVoices || { us: 'af_heart', uk: 'bf_emma' }), [el.dataset.neuralVoice]: el.value }; }));
       ctx.on('change', '[data-speech-opt]', (e, el) => setSpeech((sp) => { sp[el.dataset.speechOpt] = el.checked; }));
+      ctx.on('change', '[data-tts-variant]', (e, el) => { neuralState.variant = el.value === 'int8' ? 'int8' : 'fp16'; });
+      ctx.on('click', '[data-tts-download]', async () => {
+        neuralState.error = '';
+        try {
+          neuralState.info = await TA.sw.ttsDownload(neuralState.variant);
+          TA.speech.resetNeuralCache?.();
+          redrawSpeech();
+          stopTtsPoll();
+          ttsPollTimer = setTimeout(() => loadNeural({ force: true }), 600);
+        } catch (err) {
+          neuralState.error = (err && (err.userMessage || err.message)) || 'Không bắt đầu tải được.';
+          redrawSpeech();
+        }
+      });
+      ctx.on('click', '[data-tts-cancel]', async () => {
+        try {
+          neuralState.info = await TA.sw.ttsCancel();
+          stopTtsPoll();
+          redrawSpeech();
+        } catch (err) {
+          TA.ui.toast((err && (err.userMessage || err.message)) || 'Không huỷ được.', { type: 'error' });
+        }
+      });
+      ctx.on('click', '[data-tts-delete]', async () => {
+        const ok = await TA.ui.confirm({ title: 'Xoá model Kokoro-82M?', message: 'Xoá tệp model và cache giọng đọc trên máy. Có thể tải lại bất kỳ lúc nào.', confirmLabel: 'Xoá', danger: true });
+        if (!ok) return;
+        try {
+          neuralState.info = await TA.sw.ttsDeleteModel();
+          TA.speech.resetNeuralCache?.();
+          redrawSpeech();
+          TA.ui.toast('Đã xoá model giọng đọc offline');
+        } catch (err) {
+          TA.ui.toast((err && (err.userMessage || err.message)) || 'Chưa xoá được.', { type: 'error' });
+        }
+      });
+      ctx.on('click', '[data-tts-sample]', (e, b) => {
+        const acc = b.dataset.ttsSample === 'uk' ? 'uk' : 'us';
+        const sp = TA.store.get().settings.speech;
+        const vid = acc === 'uk' ? (sp.neuralVoices?.uk || 'bf_emma') : (sp.neuralVoices?.us || 'af_heart');
+        TA.ui.speak(TEST_SENTENCE, { accent: acc, kind: 'sentence', anchor: b, forceNeural: true, neuralVoice: vid });
+      });
       ctx.on('click', '[data-voice-test]', (e, b) => TA.ui.speak(TEST_WORD, { accent: b.dataset.voiceTest, kind: 'word', anchor: b }));
       ctx.cleanup(TA.bus.on('speech:voices', redrawSpeech));
 
@@ -699,6 +845,12 @@
       ctx.on('click', '[data-theme-set]', (e, b) => {
         TA.store.update((s) => { s.settings.theme = b.dataset.themeSet; });
         applyTheme(b.dataset.themeSet);
+      });
+      ctx.on('click', '[data-motion-set]', (e, b) => {
+        const mode = b.dataset.motionSet;
+        if (!['full', 'subtle', 'off'].includes(mode)) return;
+        TA.store.update((s) => { s.settings.motion = mode; });
+        if (TA.motion && typeof TA.motion.apply === 'function') TA.motion.apply(mode);
       });
 
       ctx.on('click', '[data-action="resync"]', () => {

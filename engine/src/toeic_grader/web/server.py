@@ -26,6 +26,7 @@ from toeic_grader.grading.claude_code import ClaudeCodeGrader
 from toeic_grader.pipeline.evidence import Transcriber
 from toeic_grader.pipeline.runner import AnalysisQueue, Analyzer
 from toeic_grader.sessions import SessionStore
+from toeic_grader.tts.kokoro import TtsEngine
 from toeic_grader.web.api import router
 from toeic_grader.web.security import EngineOnlyMiddleware, LocalOnlyMiddleware
 from toeic_grader.writing_sessions import WritingStore
@@ -39,6 +40,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         app.state.claude_code.stop_all()
+        app.state.tts.unload()
 
 
 def create_app(
@@ -48,6 +50,7 @@ def create_app(
     ydl_factory: YdlFactory | None = None,
     config_file: Path | None = None,
     engine_key: str | None = None,
+    tts_engine: TtsEngine | None = None,
 ) -> FastAPI:
     """`ydl_factory` replaces yt-dlp in tests so that no test touches the network.
 
@@ -82,6 +85,7 @@ def create_app(
     app.state.splits = SplitJobs()
     app.state.api_grader = ApiGrader(config)
     app.state.claude_code = ClaudeCodeGrader(config, config_file)
+    app.state.tts = tts_engine or TtsEngine(config)
     # Whisper comes from the analysis worker's engine, loaded on first use.
     app.state.auto_split = AutoSplitter(
         app.state.splits,

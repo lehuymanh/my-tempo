@@ -146,11 +146,26 @@ rem node.exe dang chay thi khong tu xoa duoc, install.mjs cung bi xoa luc go: ch
 set "NODE=node"
 if exist "%~dp0runtime\\node.exe" (
   copy /y "%~dp0runtime\\node.exe" "%TEMP%\\nhip-go-cai-dat-node.exe" >nul
+  if errorlevel 1 (
+    echo Khong chep duoc sang thu muc tam. Chua go gi ca.
+    pause
+    exit /b 1
+  )
   set "NODE=%TEMP%\\nhip-go-cai-dat-node.exe"
 )
 if not exist "%TEMP%\\nhip-go-cai-dat\\lib" mkdir "%TEMP%\\nhip-go-cai-dat\\lib"
 copy /y "%~dp0tools\\install.mjs" "%TEMP%\\nhip-go-cai-dat\\install.mjs" >nul
+if errorlevel 1 (
+  echo Khong chep duoc sang thu muc tam. Chua go gi ca.
+  pause
+  exit /b 1
+)
 copy /y "%~dp0tools\\lib\\dialog.mjs" "%TEMP%\\nhip-go-cai-dat\\lib\\dialog.mjs" >nul
+if errorlevel 1 (
+  echo Khong chep duoc sang thu muc tam. Chua go gi ca.
+  pause
+  exit /b 1
+)
 rem Chep chinh tep nay sang thu muc tam roi chay ban sao, truyen thu muc cai dat, node va cach hoi
 copy /y "%~f0" "%TEMP%\\Go-cai-dat-Nhip-tam.cmd" >nul
 if errorlevel 1 (
@@ -197,6 +212,8 @@ if [ -z "$N" ]; then
   echo "Không thấy Node.js chạy được để gỡ. Cài Node.js từ https://nodejs.org rồi chạy lại, hoặc dùng ứng dụng Gỡ cài đặt Nhịp TOEIC trong ~/Applications."
   exit 1
 fi
+# Rời thư mục cài đặt trước khi gỡ để tiến trình không giữ thư mục đang xoá làm cwd
+cd /tmp || true
 exec "$N" "$D/tools/install.mjs" --target "$D" --uninstall --hoi "$@"
 `;
 /** Tệp chỉ dành cho Windows, không vào gói macOS. */

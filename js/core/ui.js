@@ -29,16 +29,56 @@
     const el = toElement(html`<div class="toast toast--${type}">${TA.icon(iconName)}<span>${message}</span>${opts.action ? html`<button type="button">${opts.action.label}</button>` : ''}</div>`);
     host().appendChild(el);
     let removed = false;
+    let remaining = opts.timeout || (opts.action ? 6000 : 2800);
+    let startedAt = 0;
+    let hideTimer = 0;
+    let hovered = false;
+    let focused = false;
+    let paused = false;
+    const clearHide = () => { if (hideTimer) { clearTimeout(hideTimer); hideTimer = 0; } };
     const remove = () => {
       if (removed) return;
       removed = true;
+      clearHide();
       el.classList.add('is-leaving');
-      setTimeout(() => el.remove(), 160);
+      el.classList.add('is-closing');
+      const exitMs = TA.motion && typeof TA.motion.reduced === 'function' && TA.motion.reduced() ? 0 : 160;
+      if (exitMs === 0) el.remove();
+      else setTimeout(() => el.remove(), exitMs);
     };
+    const schedule = () => {
+      clearHide();
+      if (removed || paused) return;
+      startedAt = Date.now();
+      hideTimer = setTimeout(remove, Math.max(0, remaining));
+    };
+    const pause = () => {
+      if (removed || paused) return;
+      paused = true;
+      clearHide();
+      if (startedAt) remaining = Math.max(0, remaining - Math.max(0, Date.now() - startedAt));
+      startedAt = 0;
+    };
+    const resume = () => {
+      if (removed || !paused) return;
+      paused = false;
+      schedule();
+    };
+    const syncPause = () => { if (hovered || focused) pause(); else resume(); };
+    if (typeof el.addEventListener === 'function') {
+      el.addEventListener('mouseenter', () => { hovered = true; syncPause(); });
+      el.addEventListener('mouseleave', () => { hovered = false; syncPause(); });
+      el.addEventListener('focusin', () => { focused = true; syncPause(); });
+      el.addEventListener('focusout', (e) => {
+        if (e && e.relatedTarget && typeof el.contains === 'function' && el.contains(e.relatedTarget)) return;
+        focused = false;
+        syncPause();
+      });
+    }
     if (opts.action) {
       el.querySelector('button').addEventListener('click', () => { opts.action.run(); remove(); });
     }
-    setTimeout(remove, opts.timeout || (opts.action ? 6000 : 2800));
+    schedule();
     return remove;
   }
 
@@ -62,8 +102,10 @@
 
   // ---------- Panel trượt ----------
   let activePanel = null;
+  let closingCleanup = null;
   function panel({ title, body, foot, width, onMount, onClose, label }) {
     if (activePanel) activePanel.close(true);
+    if (closingCleanup) closingCleanup();
     const overlay = document.createElement('div');
     overlay.className = 'overlay';
     const el = toElement(html`
@@ -88,19 +130,30 @@
 
     let closed = false;
     let focusTimer = 0;
+    let closeTimer = 0;
+    const finishDom = () => {
+      if (closeTimer) { clearTimeout(closeTimer); closeTimer = 0; }
+      if (closingCleanup === finishDom) closingCleanup = null;
+      overlay.remove();
+      el.remove();
+    };
     const api = {
       el,
       close(immediate = false) {
-        if (closed) return;
+        if (closed) {
+          if (immediate) finishDom();
+          return;
+        }
         closed = true;
         if (focusTimer) { clearTimeout(focusTimer); focusTimer = 0; }
         document.removeEventListener('keydown', onKey);
-        const done = () => { overlay.remove(); el.remove(); };
-        if (immediate) done();
+        const exitMs = immediate || (TA.motion && typeof TA.motion.reduced === 'function' && TA.motion.reduced()) ? 0 : 160;
+        if (exitMs === 0) finishDom();
         else {
           el.classList.add('is-closing');
           overlay.classList.add('is-closing');
-          setTimeout(done, 160);
+          closingCleanup = finishDom;
+          closeTimer = setTimeout(finishDom, exitMs);
         }
         document.body.style.overflow = '';
         activePanel = null;
