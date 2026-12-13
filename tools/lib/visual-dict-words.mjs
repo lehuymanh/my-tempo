@@ -59,6 +59,8 @@ export function buildCatalog(root, { now = new Date() } = {}) {
       localizedPages: stPages.length,
       wordCount: stWordCount,
     });
+    // Sách thứ hai chung thư mục (vd. "oxford"); không có trường này = 4800 Visual TOEIC
+    if (sdata.book) stages[stages.length - 1].book = sdata.book;
     for (const u of sdata.units || []) units.push({ stage: stNum, ...u });
     for (const p of sdata.pages || []) {
       const pno = parseInt(p.page, 10);

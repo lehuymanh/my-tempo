@@ -19,6 +19,8 @@ Bản tóm tắt nghiên cứu nhanh, dùng làm căn cứ thiết kế. Mọi t
 | 11 | **Ghi chép** / Cornell | Yếu – không đồng nhất. Lợi ích mã hoá vừa phải (Kobayashi, 2005). Lợi thế viết tay không được xác nhận khi làm lại (Morehead et al., 2019) | Dùng mẫu Cornell để biến câu gợi ý thành câu hỏi tự kiểm tra. Gõ phím là đủ |
 | 12 | Cấu trúc đề TOEIC L&R | Chính thức (ETS, 2022) | 7 Part: 6/25/39/30/30/16/54 câu. Mỗi phần 5–495 điểm, bước 5, tổng 10–990 |
 
+Ôn từ vựng ngoài thẻ lật (gặp lại trong đề, câu dạng Part 5, ôn trên tranh, gõ đáp án…): `docs/nghien-cuu-on-tu-vung.md`.
+
 ## Tham số mặc định trong mã
 
 | Tham số | Giá trị | Nguồn |

@@ -904,6 +904,6 @@
     ACCENTS, MEDIA_KEYS, DICT_SOURCES,
     add, update, remove, findDuplicate, sameWord, wordIndex, normPos, wordKey, wordKeys, parseBulk, parseDelimited, mapDelimitedRows, importRows, search, highlight,
     audioOf, hasAudio, imageOf, emojiOf, familyOf, familyFor, dictOf, contentMedia, applyMedia, credits, ipaCredits, setImageFile,
-    isMistake, inflections, cloze, clozeParts, extraOk,
+    isMistake, inflections, clozeRe, cloze, clozeParts, extraOk,
   };
 })(window.TA);

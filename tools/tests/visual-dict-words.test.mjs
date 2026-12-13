@@ -378,3 +378,75 @@ test('Từ điển Hình ảnh: trang chỉ có từ hiện ảnh gốc, không 
   assert.equal(sum.wordOnlyPages, 2);
   assert.match(first, /1 trang đã Việt hoá · 2 trang chỉ có danh sách từ/);
 });
+
+test('oxford-merge: gộp bản chép từng trang thành Stage có book "oxford" (trang 1000 + trang sách, ghi chú nghĩa in trong sách); thiếu trang thì không ghi gì', async () => {
+  const { mergeOxford } = await import('../visual-dict/oxford-merge.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-oxford-'));
+  try {
+    for (const d of ['data', 'pages', 'work/oxford/trang']) fs.mkdirSync(path.join(root, d), { recursive: true });
+    fs.writeFileSync(path.join(root, 'pages', 'manifest.json'), JSON.stringify({ totalPages: 281, pages: { 1002: { w: 1024, h: 1331 }, 1003: { w: 1024, h: 1331 } } }));
+    fs.writeFileSync(path.join(root, 'work/oxford/chu-de.json'), JSON.stringify({
+      parts: [{ stage: 11, no: 1, en: 'Everyday Language', vi: 'Ngôn ngữ hằng ngày', pageStart: 2, pageEnd: 3 }],
+      topics: [{ code: '001', en: 'A Classroom', vi: 'Lớp học', viSach: 'Lớp Học', pageStart: 2, pageEnd: 3 }],
+    }));
+    const word = (o) => ({ no: '1', word: 'chalkboard', viSach: 'bảng', vi: 'bảng', pos: 'n', ipa: '/ˈtʃɔkbɔrd/', example: 'The teacher wrote on the chalkboard.', exampleVi: 'Cô viết lên bảng.', section: '', note: '', ...o });
+    const put = (b, words) => fs.writeFileSync(path.join(root, `work/oxford/trang/b00${b}.json`), JSON.stringify({ bookPage: b, printedPage: b, topic: '001', words }));
+    put(2, [word(), word({ no: 'A', word: 'raise your hand', viSach: 'Giơ tay lên.', vi: 'giơ tay', pos: 'phr', ipa: '/reɪz jʊr hænd/' })]);
+
+    let plan = mergeOxford({ root });
+    assert.ok(plan.errors.some((e) => /Trang 3 .*chưa có bản chép/.test(e)), plan.errors.join('\n'));
+    assert.equal(fs.existsSync(path.join(root, 'data', 'stage-11.json')), false);
+
+    put(3, [word({ no: '8', word: 'airport', viSach: 'phi trường', vi: 'sân bay' })]);
+    plan = mergeOxford({ root });
+    assert.deepEqual(plan.errors, []);
+    const st = JSON.parse(fs.readFileSync(path.join(root, 'data', 'stage-11.json'), 'utf8'));
+    assert.equal(st.book, 'oxford');
+    assert.equal(st.title, 'Phần 1 · Ngôn ngữ hằng ngày');
+    assert.deepEqual(st.units, [{ code: '001', title: 'Lớp học – A Classroom', pageStart: 1002, pageEnd: 1003 }]);
+    assert.deepEqual(st.pages.map((p) => [p.page, p.bookPage, p.words.length]), [[1002, 2, 2], [1003, 3, 1]]);
+    assert.equal(st.pages[0].words[0].note, '');                       // nghĩa sách = nghĩa hiện đại: không ghi chú
+    assert.equal(st.pages[0].words[1].note, '');                       // chỉ khác viết hoa/dấu chấm: không ghi chú
+    assert.equal(st.pages[1].words[0].note, 'Sách in: phi trường');
+
+    const c = buildCatalog(root);
+    assert.equal(c.stages.find((s) => s.stage === 11).book, 'oxford');
+    assert.equal(c.pages['1002'].bookPage, 2);
+    assert.equal(c.pages['1002'].localized, false);
+    assert.equal(c.words[0].id, 'p1002_w01');
+    parseCatalogJs(buildCatalogJs(c));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('Từ điển Hình ảnh: "đã có trong sổ" theo luật chung sameWord (từ + loại từ), khối "Cũng có ở" liệt kê cùng từ ở chỗ khác và nút thêm nghĩa khi thẻ thiếu nghĩa này', () => {
+  const cat = wordOnlyCatalog();
+  const mkWord = (id, word, page, stage, extra = {}) => ({ ...cat.words[1], id, word, key: word, page, stage, unit: stage === 4 ? '039' : '001', bookPage: page - 1, ...extra });
+  cat.pages[11].wordIds.push('p011_w03', 'p011_w04');
+  cat.pages[3].wordIds.push('p003_w02');
+  cat.words.push(
+    mkWord('p011_w03', 'check-in', 11, 4, { pos: 'n', vi: 'quầy làm thủ tục' }),
+    mkWord('p011_w04', 'trunk', 11, 4, { pos: 'n', vi: 'cốp xe' }),
+    mkWord('p003_w02', 'trunk', 3, 1, { pos: 'n', vi: 'thân cây' }),
+  );
+  const { TA } = loadFeature(cat);
+  const page = TA.registry.pages().find((p) => p.id === 'visual-dict');
+  const vocab = [
+    { id: 'c1', word: 'check in', pos: 'v', meaning: 'làm thủ tục' },
+    { id: 'c2', word: 'Trunk', pos: 'n', meaning: 'thân cây' },
+  ];
+  const out = (word) => String(page.render({ state: { notes: [], vocab }, query: { stage: '4', page: '11', word } }));
+  // check in (động từ) không phải check-in (danh từ): chưa có trong sổ
+  assert.match(out('p011_w03'), /data-vd-add="p011_w03"/);
+  // trunk đã có (khác hoa thường), thẻ thiếu nghĩa "cốp xe" → có nút thêm nghĩa; có khối cùng từ ở trang khác
+  const t = out('p011_w04');
+  assert.match(t, /Đã có trong sổ FSRS/);
+  assert.match(t, /data-vd-add-sense="p011_w04"/);
+  assert.match(t, /Cũng có ở 1 chỗ khác/);
+  assert.match(t, /thân cây/);
+  // Thẻ đã có đủ nghĩa thì không hiện nút
+  vocab[1].meaning = 'thân cây; cốp xe';
+  assert.doesNotMatch(out('p011_w04'), /data-vd-add-sense/);
+  assert.equal(TA.visualDict.occurrences(TA.visualDict.wordById('p011_w03')).length, 0);
+});

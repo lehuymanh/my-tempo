@@ -261,6 +261,88 @@
     };
   }
 
+  /**
+   * Sách trong catalog. Mỗi Stage có thể ghi `book` (sách thứ hai chung thư mục, vd. "oxford" = The Oxford Picture
+   * Dictionary song ngữ Anh–Việt); không ghi = 4800 Visual TOEIC. Nhãn hiển thị, dòng nguồn và tag thẻ FSRS lấy theo sách,
+   * để từ Oxford không bị gắn nhãn 4800.
+   */
+  const BOOKS = {
+    4800: { id: '4800', title: '4800 Visual TOEIC', fullTitle: '4800 Visual TOEIC Words', short: '4800', tag: '4800-toeic', unitWord: 'Unit' },
+    oxford: { id: 'oxford', title: 'Oxford Picture Dictionary', fullTitle: 'The Oxford Picture Dictionary (Anh–Việt)', short: 'Oxford', tag: 'oxford-pd', unitWord: 'Chủ đề' },
+  };
+
+  function stageInfo(stage, cat = current()) {
+    const n = Number(stage && typeof stage === 'object' ? stage.stage : stage) || 0;
+    return (cat && Array.isArray(cat.stages) ? cat.stages.find((s) => Number(s.stage) === n) : null) || null;
+  }
+
+  /** Sách của một Stage, mục từ hay trang: số Stage hoặc đối tượng có .book / .stage. */
+  function bookOf(x, cat = current()) {
+    let id = x && typeof x === 'object' && x.book ? String(x.book) : '';
+    if (!id) { const st = stageInfo(x, cat); id = (st && st.book) || '4800'; }
+    return BOOKS[id] || { ...BOOKS[4800], id, title: id, fullTitle: id, short: id, tag: `sach-${id}` };
+  }
+
+  /** Các sách có trong catalog, theo thứ tự Stage. */
+  function books(cat = current()) {
+    const seen = new Map();
+    for (const s of stages(cat)) { const b = bookOf(s, cat); if (!seen.has(b.id)) seen.set(b.id, b); }
+    return [...seen.values()];
+  }
+
+  /** "Stage 03" (4800) hoặc tên ngắn của sách khác ("Oxford"); tên Stage của sách khác đã ghi số phần. */
+  function stageLabel(stage, cat = current()) {
+    const st = stageInfo(stage, cat);
+    const b = bookOf(st || stage, cat);
+    const n = Number(st ? st.stage : (stage && typeof stage === 'object' ? stage.stage : stage)) || 0;
+    return b.id === '4800' ? `Stage ${String(n).padStart(2, '0')}` : b.short;
+  }
+
+  /** "Unit 012" (4800) hoặc "Chủ đề 28" (Oxford); '' khi không có unit. */
+  function unitLabel(entry, cat = current()) {
+    if (!entry || !entry.unit || entry.unit === 'test') return '';
+    const b = bookOf(entry, cat);
+    return `${b.unitWord} ${b.id === '4800' ? entry.unit : (Number(entry.unit) || entry.unit)}`;
+  }
+
+  /** Dòng nguồn ghi vào thẻ: "4800 Visual TOEIC · Unit 001 (Khu phố)" hoặc "Oxford Picture Dictionary · Chủ đề 28 (…)". */
+  function sourceLine(entry, cat = current()) {
+    const u = unitLabel(entry, cat);
+    if (!u) return '';
+    return `${bookOf(entry, cat).title} · ${u}${entry.unitTitle ? ` (${entry.unitTitle})` : ''}`;
+  }
+
+  /** Số trang in trong sách của một trang catalog (sách thứ hai đánh số trang catalog lệch xa trang sách). */
+  function bookPageOf(pno, cat = current()) {
+    const p = cat && cat.pages ? cat.pages[String(Number(pno))] : null;
+    return p && p.bookPage != null ? p.bookPage : Number(pno) - 1;
+  }
+
+  const OCC = new WeakMap();
+  /** Từ sạch để so (bỏ dấu sao đánh dấu của sách). */
+  const plainWord = (w) => String(w || '').replace(/[★*]/g, '').replace(/\s+/g, ' ').trim();
+  /**
+   * Các mục KHÁC trong mọi sách trên máy là "cùng một từ" với entry theo luật chung TA.vocab.sameWord (từ, loại từ),
+   * vd. trunk: cốp xe (Oxford tr.109), thân cây (tr.128), vòi voi (tr.135). Theo thứ tự trang; [] khi không có.
+   */
+  function occurrences(entry, cat = current()) {
+    if (!entry || !cat || !TA.vocab || !TA.vocab.wordKey) return [];
+    let byKey = OCC.get(cat);
+    if (!byKey) {
+      byKey = new Map();
+      for (const w of cat.words || []) {
+        const k = TA.vocab.wordKey(plainWord(w.word));
+        if (!k) continue;
+        if (!byKey.has(k)) byKey.set(k, []);
+        byKey.get(k).push(w);
+      }
+      OCC.set(cat, byKey);
+    }
+    const me = { word: plainWord(entry.word), pos: entry.pos };
+    const list = byKey.get(TA.vocab.wordKey(me.word)) || [];
+    return list.filter((w) => w.id !== entry.id && TA.vocab.sameWord(me, { word: plainWord(w.word), pos: w.pos }));
+  }
+
   /** Link mở thẳng tới đúng trang và chọn sẵn từ trong #/visual-dict. */
   function pageHref(entry) {
     if (!entry || !entry.page) return '#/visual-dict';
@@ -288,5 +370,14 @@
     search,
     summary,
     pageHref,
+    BOOKS,
+    bookOf,
+    books,
+    stageLabel,
+    unitLabel,
+    sourceLine,
+    bookPageOf,
+    occurrences,
+    plainWord,
   };
 })(window.TA);

@@ -22,21 +22,37 @@
     peekId: '',          // từ đang hé lộ tạm khi ở chế độ ẩn nghĩa
   };
 
+  /** Chỉ mục sổ từ theo luật chung TA.vocab.sameWord (giống nhập bộ từ theo sách), để "đã có" ở đây khớp "đã có" ở hộp Bộ từ. */
   function inVocabMap(state) {
-    const m = new Map();
-    for (const v of state.vocab || []) {
-      const k = TA.visualDict.normKey(v.word);
-      if (k && !m.has(k)) m.set(k, v);
-    }
-    return m;
+    return TA.vocab.wordIndex(state.vocab || []);
   }
 
+  /** Thẻ đã có cho mục sách: theo từ (bỏ dấu sao) + loại từ, rồi theo các dạng viết khác (aliases) của mục. */
   function findVocabCard(vmap, entry) {
     if (!entry) return null;
-    for (const k of TA.visualDict.expandKeys(entry.word, entry.aliases)) {
-      if (vmap.has(k)) return vmap.get(k);
+    for (const w of [entry.word, ...(entry.aliases || [])]) {
+      const hit = vmap.find(TA.visualDict.plainWord(w), entry.pos);
+      if (hit) return hit;
     }
     return null;
+  }
+
+  /** Nghĩa của mục đã nằm trong nghĩa của thẻ chưa (so không dấu, theo từng nghĩa tách bởi ; , /). */
+  function hasSense(card, vi) {
+    const want = U.fold(vi).replace(/\s+/g, ' ').trim();
+    if (!want) return true;
+    const have = String(card && card.meaning || '').split(/[;,/]/).map((s) => U.fold(s).replace(/\s+/g, ' ').trim());
+    return have.some((s) => s === want || (s && want.includes(s) && s.length >= want.length - 3) || (s && s.includes(want)));
+  }
+
+  /** Thêm nghĩa của mục sách vào thẻ đã có (giữ nguyên lịch ôn FSRS), kèm nguồn ở ghi chú. */
+  function addSenseToCard(s, card, entry) {
+    if (!card || !entry || !entry.vi || hasSense(card, entry.vi)) return false;
+    const src = TA.visualDict.sourceLine(entry);
+    const meaning = card.meaning ? `${card.meaning}; ${entry.vi}` : entry.vi;
+    const note = src ? [card.note, `Nghĩa “${entry.vi}”: ${src}`].filter(Boolean).join(' · ') : card.note;
+    TA.vocab.update(s, card.id, { meaning, note });
+    return true;
   }
 
   /** Thêm một từ từ trang sách vào sổ FSRS (từ đã có thì không nhân đôi). */
@@ -50,7 +66,8 @@
     const noteParts = [];
     if (entry.exampleVi) noteParts.push(`Dịch VD: ${entry.exampleVi}`);
     if (entry.note) noteParts.push(entry.note);
-    if (entry.unit) noteParts.push(`4800 Visual TOEIC · Unit ${entry.unit}${entry.unitTitle ? ` (${entry.unitTitle})` : ''}`);
+    const src = TA.visualDict.sourceLine(entry);
+    if (src) noteParts.push(src);
     let created = null;
     TA.store.update((s) => {
       created = TA.vocab.add(s, {
@@ -62,7 +79,7 @@
         collocations: entry.collocation || '',
         note: noteParts.join(' · '),
         date: today,
-        tags: ['4800-toeic', `stage-${String(entry.stage || 1).padStart(2, '0')}`],
+        tags: [TA.visualDict.bookOf(entry).tag, `stage-${String(entry.stage || 1).padStart(2, '0')}`],
       });
     });
     return { added: true, card: created };
@@ -75,15 +92,24 @@
     const today = U.todayISO();
     let added = 0;
     let skipped = 0;
+    let merged = 0;
+    const madeNow = new Set();   // thẻ tạo trong lần bấm này: mục trùng sau đó gộp nghĩa vào, không bỏ mất
     TA.store.update((s) => {
       for (const entry of pageData.words) {
-        if (findVocabCard(vmap, entry)) { skipped += 1; continue; }
+        const hit = findVocabCard(vmap, entry);
+        if (hit && madeNow.has(hit.id)) {
+          const card = s.vocab.find((v) => v.id === hit.id);
+          if (addSenseToCard(s, card, entry)) merged += 1; else skipped += 1;
+          continue;
+        }
+        if (hit) { skipped += 1; continue; }
         const cleanWord = String(entry.word || '').replace(/[★*]/g, '').trim();
         if (!cleanWord) continue;
         const noteParts = [];
         if (entry.exampleVi) noteParts.push(`Dịch VD: ${entry.exampleVi}`);
         if (entry.note) noteParts.push(entry.note);
-        if (entry.unit) noteParts.push(`4800 Visual TOEIC · Unit ${entry.unit}${entry.unitTitle ? ` (${entry.unitTitle})` : ''}`);
+        const src = TA.visualDict.sourceLine(entry);
+        if (src) noteParts.push(src);
         const c = TA.vocab.add(s, {
           word: cleanWord,
           meaning: entry.vi || '',
@@ -93,13 +119,14 @@
           collocations: entry.collocation || '',
           note: noteParts.join(' · '),
           date: today,
-          tags: ['4800-toeic', `stage-${String(entry.stage || 1).padStart(2, '0')}`],
+          tags: [TA.visualDict.bookOf(entry).tag, `stage-${String(entry.stage || 1).padStart(2, '0')}`],
         });
-        vmap.set(TA.visualDict.normKey(cleanWord), c);
+        vmap.add(c);
+        madeNow.add(c.id);
         added += 1;
       }
     });
-    return { added, skipped };
+    return { added, skipped, merged };
   }
 
   const serverMode = () => !!(TA.storage && TA.storage.mode === 'server');
@@ -225,7 +252,7 @@
     return pageData.words.every((w) => !w.bbox && !w.meaningBbox);
   }
 
-  function renderInspector(selected, vmap, wordOnly) {
+  function renderInspector(selected, vmap, wordOnly, state) {
     if (!selected && wordOnly) {
       return html`<div class="vd-inspector vd-inspector--hint card">
         <div class="vd-inspector__head">
@@ -254,7 +281,7 @@
           <div class="vd-inspector__sub">
             ${selected.ipa ? html`<span class="word__ipa" lang="en">${selected.ipa}</span>` : ''}
             ${pos ? html`<span class="word__pos" title="${pos.full}">${pos.label}</span>` : ''}
-            ${selected.unit ? html`<span class="chip chip--outline">Unit ${selected.unit}</span>` : ''}
+            ${TA.visualDict.unitLabel(selected) ? html`<span class="chip chip--outline">${TA.visualDict.unitLabel(selected)}</span>` : ''}
           </div>
         </div>
         ${canSpeak ? html`<span class="speak-group">
@@ -287,20 +314,52 @@
         ${TA.icon('info', { size: 16 })}<span>${selected.note}</span>
       </div>` : ''}
 
+      ${renderOccurrences(selected)}
+
+      ${TA.views.examContexts(state, cleanWord, { limit: 3, emptyHint: true })}
+
       <div class="vd-inspector__actions">
         ${existing
           ? html`<span class="chip chip--accent">${TA.icon('check')}Đã có trong sổ FSRS</span>
-                 <button type="button" class="btn btn--sm" data-vd-open-card="${existing.id}">${TA.icon('pen')}Mở thẻ</button>`
+                 <button type="button" class="btn btn--sm" data-vd-open-card="${existing.id}">${TA.icon('pen')}Mở thẻ</button>
+                 ${selected.vi && !hasSense(existing, selected.vi)
+                   ? html`<button type="button" class="btn btn--sm" data-vd-add-sense="${selected.id}" title="Thẻ hiện có nghĩa: ${existing.meaning || '(trống)'}">${TA.icon('plus')}Thêm nghĩa này vào thẻ</button>`
+                   : ''}`
           : html`<button type="button" class="btn btn--primary btn--sm" data-vd-add="${selected.id}">${TA.icon('plus')}Thêm vào FSRS</button>`}
         ${TA.mw ? TA.mw.button(cleanWord) : ''}
       </div>
     </section>`;
   }
 
+  /** Cùng từ ở chỗ khác trong hai sách (nghĩa, ngữ cảnh khác): bấm để mở đúng trang. */
+  function renderOccurrences(selected) {
+    const occ = TA.visualDict.occurrences(selected);
+    if (!occ.length) return '';
+    const shown = occ.slice(0, 6);
+    return html`<div class="vd-occ">
+      <div class="xs muted">Cũng có ở ${occ.length} chỗ khác${occ.length > shown.length ? ` (hiện ${shown.length})` : ''}</div>
+      <ul class="vd-occ__list">
+        ${shown.map((w) => html`<li><a href="${TA.visualDict.pageHref(w)}">
+          <span class="vd-occ__vi">${w.vi || '…'}</span>
+          <span class="xs muted">${TA.visualDict.bookOf(w).short} · ${TA.visualDict.unitLabel(w) || TA.visualDict.stageLabel(w.stage)}${w.unitTitle ? ` ${w.unitTitle}` : ''} · tr.${w.bookPage ?? TA.visualDict.bookPageOf(w.page)}</span>
+        </a></li>`)}
+      </ul>
+    </div>`;
+  }
+
+  /** Câu giới thiệu đầu trang theo các sách có trên máy. */
+  function ledeOf(books) {
+    const has = (id) => books.some((b) => b.id === id);
+    const parts = [];
+    if (!books.length || has('4800')) parts.push(html`tranh minh hoạ của <em>4800 Visual TOEIC Words</em> (Việt hoá tiếng Hàn theo ngữ cảnh)`);
+    if (has('oxford')) parts.push(html`<em>The Oxford Picture Dictionary</em> song ngữ Anh–Việt`);
+    return html`Giữ nguyên ${parts.length > 1 ? html`${parts[0]} và ${parts[1]}` : parts[0]} · nối trực tiếp vào FSRS.`;
+  }
+
   function renderSearchHits(hits, vmap, query) {
     if (!hits.length) {
       return html`<div class="vd-search-panel card">
-        <p class="small muted">Không tìm thấy từ nào khớp “${query}” trong các Stage đã Việt hoá.</p>
+        <p class="small muted">Không tìm thấy từ nào khớp “${query}” trong sách trên máy.</p>
       </div>`;
     }
     return html`<div class="vd-search-panel card" role="region" aria-label="Kết quả tìm kiếm trong sách">
@@ -316,7 +375,7 @@
             <span class="vd-hit__body">
               <span class="vd-hit__word" lang="en">${w.word.replace(/[★*]/g, '').trim()}</span>
               <span class="vd-hit__vi">${w.vi}</span>
-              <span class="vd-hit__meta xs muted">Stage ${String(w.stage).padStart(2, '0')} · Unit ${w.unit || '—'} · tr.${w.bookPage}${has ? ' · đã trong FSRS' : ''}</span>
+              <span class="vd-hit__meta xs muted">${TA.visualDict.stageLabel(w.stage)} · ${TA.visualDict.unitLabel(w) || 'Unit —'} · tr.${w.bookPage}${has ? ' · đã trong FSRS' : ''}</span>
             </span>
           </button>`;
         })}
@@ -324,10 +383,48 @@
     </div>`;
   }
 
+  /**
+   * Nghĩa Việt phủ lên ô chữ Hàn (`.vd-meaning`, đặt theo meaningBbox): chữ Việt thường dài hơn chữ Hàn, cỡ chữ cố định thì
+   * bị cắt (khoảng 1/5 số ô ở trang rộng 1017 px). Chọn cỡ chữ lớn nhất vừa ô (xuống dòng khi ô đủ cao); ở cỡ nhỏ nhất vẫn
+   * chật thì nới ngang ô (giữ tâm, không ra ngoài trang) thay vì cắt chữ. Gọi lại khi trang đổi cỡ.
+   */
+  function fitMeanings(canvas) {
+    const cw = canvas && canvas.clientWidth;
+    if (!cw) return;
+    const maxFs = Math.min(15, Math.max(10, cw * 0.0135));
+    const minFs = Math.max(9, Math.min(11, cw * 0.0105));
+    for (const el of canvas.querySelectorAll('.vd-meaning')) {
+      if (!el.dataset.l) { el.dataset.l = el.style.left; el.dataset.w = el.style.width; }
+      el.style.left = el.dataset.l;
+      el.style.width = el.dataset.w;
+      el.style.whiteSpace = '';
+      const fits = () => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
+      let fs = Math.max(minFs, Math.min(maxFs, el.clientHeight * 0.72));
+      el.style.fontSize = `${fs}px`;
+      while (!fits() && fs > minFs) {
+        fs = Math.max(minFs, fs - 0.5);
+        el.style.fontSize = `${fs}px`;
+      }
+      if (fits()) continue;
+      // Vẫn chật: một dòng, nới ngang ô đủ chứa chữ
+      fs = Math.max(minFs, Math.min(maxFs, el.clientHeight * 0.72));
+      el.style.fontSize = `${fs}px`;
+      el.style.whiteSpace = 'nowrap';
+      // Ô căn giữa (flex) chia phần tràn ra hai bên nên scrollWidth thiếu một nửa: đo bề rộng thật của chữ bằng max-content
+      const oldW = el.offsetWidth;
+      const oldCenter = el.offsetLeft + oldW / 2;
+      el.style.width = 'max-content';
+      const need = Math.min(cw, Math.ceil(el.offsetWidth) + 4);
+      const left = Math.min(Math.max(0, oldCenter - need / 2), cw - need);
+      el.style.left = `${left}px`;
+      el.style.width = `${need}px`;
+    }
+  }
+
   TA.registry.page({
     id: 'visual-dict',
     path: '/visual-dict',
-    title: 'Từ điển Hình ảnh 4800 TOEIC',
+    title: 'Từ điển Hình ảnh',
     render(ctx) {
       const state = ctx.state;
       const noteCount = (state.notes || []).length;
@@ -339,7 +436,7 @@
         <header class="page-head">
           <div class="page-head__text">
             <h1 class="page-title">Từ điển Hình ảnh</h1>
-            <p class="page-lede">Giữ nguyên tranh minh hoạ sinh động của <em>4800 Visual TOEIC Words</em> · Việt hoá tiếng Hàn theo ngữ cảnh và nối trực tiếp vào FSRS.</p>
+            <p class="page-lede">${ledeOf(loaded ? TA.visualDict.books() : [])}</p>
           </div>
           ${sum ? html`<div class="page-actions">
             <span class="chip chip--outline">${TA.icon('book')}${sum.localizedPages} trang đã Việt hoá${sum.wordOnlyPages ? ` · ${sum.wordOnlyPages} trang chỉ có danh sách từ` : ''} · ${sum.wordsCount} từ · ${sum.cropsCount} tranh cắt</span>
@@ -382,6 +479,7 @@
       const pageInFsrs = pageData.words.filter((w) => !!findVocabCard(vmap, w)).length;
       const showOverlayMeanings = uiState.mode === 'vi';
       const wordOnly = isWordOnlyPage(pageData);
+      const book = TA.visualDict.bookOf(activeStage);
 
       return html`
         ${header}
@@ -391,14 +489,14 @@
             <label class="vd-select">
               <span class="sr-only">Chọn Stage</span>
               <select class="input" data-vd-stage aria-label="Chọn Stage">
-                ${stages.map((st) => html`<option value="${st.stage}"${st.stage === activeStage ? raw(' selected') : ''}>Stage ${String(st.stage).padStart(2, '0')} · ${st.title} (${st.localizedPages} tr.)</option>`)}
+                ${stages.map((st) => html`<option value="${st.stage}"${st.stage === activeStage ? raw(' selected') : ''}>${TA.visualDict.stageLabel(st)} · ${st.title} (${st.localizedPages} tr.)</option>`)}
               </select>
             </label>
 
             <label class="vd-select vd-select--unit">
               <span class="sr-only">Chọn Unit</span>
               <select class="input" data-vd-unit aria-label="Nhảy tới Unit">
-                ${stageUnits.map((u) => html`<option value="${u.pageStart}"${pageData.page >= u.pageStart && pageData.page <= u.pageEnd ? raw(' selected') : ''}>${u.code ? `${u.code} · ` : ''}${u.title} (tr.${u.pageStart - 1})</option>`)}
+                ${stageUnits.map((u) => html`<option value="${u.pageStart}"${pageData.page >= u.pageStart && pageData.page <= u.pageEnd ? raw(' selected') : ''}>${u.code ? `${u.code} · ` : ''}${u.title} (tr.${TA.visualDict.bookPageOf(u.pageStart)})</option>`)}
               </select>
             </label>
 
@@ -413,7 +511,7 @@
             <div class="vd-pager" role="group" aria-label="Chuyển trang">
               <button type="button" class="btn btn--sm" data-vd-go="${nav.prev || ''}"${!nav.prev ? raw(' disabled') : ''} title="Trang trước · phím ←">${TA.icon('chevron-left')}Trước</button>
               <span class="vd-pager__info tabular-nums">
-                <b>${pageData.unit ? `Unit ${pageData.unit}` : `Stage ${String(activeStage).padStart(2, '0')}`}</b>
+                <b>${TA.visualDict.unitLabel(pageData) || TA.visualDict.stageLabel(activeStage)}</b>
                 ${pageData.unitTitle ? html`<span>· ${pageData.unitTitle}</span>` : ''}
                 <span class="muted">· Tr. ${pageData.bookPage}</span>
               </span>
@@ -442,7 +540,7 @@
         <div class="vd-layout${uiState.wide ? ' is-wide' : ''}">
           <div class="vd-stage-wrap">
             <div class="vd-canvas${!uiState.showMeanings ? ' is-masked' : ''}" style="aspect-ratio:${pageData.w || 1165}/${pageData.h || 1654}">
-              <img class="vd-page-img" src="${imgSrc}" alt="4800 Visual TOEIC — Stage ${String(activeStage).padStart(2, '0')} ${pageData.unit ? `Unit ${pageData.unit} ${pageData.unitTitle}` : ''} (trang ${pageData.bookPage})" decoding="async">
+              <img class="vd-page-img" src="${imgSrc}" alt="${book.fullTitle} — ${TA.visualDict.stageLabel(activeStage)} ${pageData.unit ? `${TA.visualDict.unitLabel(pageData)} ${pageData.unitTitle}` : ''} (trang ${pageData.bookPage})" decoding="async">
               <div class="vd-overlay" aria-label="Các từ tương tác trên trang">
                 ${pageData.words.map((w) => {
                   const isSel = activeSel && activeSel.id === w.id;
@@ -466,14 +564,14 @@
                 })}
               </div>
             </div>
-            ${wordOnly ? html`<p class="small muted vd-caption" data-vd-wordonly>${TA.icon('info', { size: 15 })} Trang này chưa Việt hoá trên tranh; danh sách từ ở bên cạnh.</p>` : ''}
+            ${wordOnly ? html`<p class="small muted vd-caption" data-vd-wordonly>${TA.icon('info', { size: 15 })} ${book.id === '4800' ? 'Trang này chưa Việt hoá trên tranh; danh sách từ ở bên cạnh.' : 'Trang sách song ngữ Anh–Việt; danh sách từ ở bên cạnh, theo thứ tự số trên tranh.'}</p>` : ''}
             <p class="xs muted vd-caption">
               Trang ${pageData.bookPage} · Phím tắt: <kbd>←</kbd> <kbd>→</kbd> chuyển trang · <kbd>H</kbd> ẩn/hiện nghĩa Việt · <kbd>Z</kbd> phóng to trang · Bấm vào ô từ để nghe &amp; thêm FSRS.
             </p>
           </div>
 
           <aside class="vd-side" aria-label="Chi tiết từ và danh sách trang">
-            ${renderInspector(activeSel, vmap, wordOnly)}
+            ${renderInspector(activeSel, vmap, wordOnly, state)}
 
             <section class="card vd-list-card">
               <div class="vd-list-card__head">
@@ -629,6 +727,20 @@
         ctx.rerender();
       });
 
+      ctx.on('click', '[data-vd-add-sense]', (e, b) => {
+        const entry = TA.visualDict.wordById(b.dataset.vdAddSense);
+        if (!entry) return;
+        let ok = false;
+        let word = '';
+        TA.store.update((s) => {
+          const card = findVocabCard(inVocabMap(s), entry);
+          word = card ? card.word : '';
+          ok = addSenseToCard(s, card, entry);
+        });
+        TA.ui.toast(ok ? `Đã thêm nghĩa “${entry.vi}” vào thẻ “${word}” (lịch ôn giữ nguyên)` : 'Thẻ đã có nghĩa này', { type: ok ? 'ok' : 'info' });
+        ctx.rerender();
+      });
+
       ctx.on('click', '[data-vd-open-card]', (e, b) => {
         const card = ctx.state.vocab.find((v) => v.id === b.dataset.vdOpenCard);
         if (card) TA.forms.vocab({ card });
@@ -638,8 +750,9 @@
         const reqPage = Number(ctx.query.page) || TA.visualDict.firstPage(Number(ctx.query.stage) || 0);
         const pageData = reqPage ? TA.visualDict.page(reqPage) : null;
         if (!pageData) return;
-        const { added, skipped } = addPageToFsrs(pageData);
-        if (added) TA.ui.toast(`Đã thêm ${added} từ vào sổ FSRS${skipped ? ` (bỏ qua ${skipped} từ đã có)` : ''}`);
+        const { added, skipped, merged } = addPageToFsrs(pageData);
+        const extra = [merged ? `gộp ${merged} mục trùng trên trang (giữ đủ nghĩa)` : '', skipped ? `bỏ qua ${skipped} từ đã có` : ''].filter(Boolean).join(', ');
+        if (added) TA.ui.toast(`Đã thêm ${added} từ vào sổ FSRS${extra ? ` (${extra})` : ''}`);
         else TA.ui.toast('Toàn bộ từ của trang này đã có trong sổ FSRS', { type: 'info' });
         ctx.rerender();
       });
@@ -672,6 +785,21 @@
       };
       document.addEventListener('keydown', onKey);
       ctx.cleanup(() => document.removeEventListener('keydown', onKey));
+
+      // Nghĩa Việt trên trang sách: cỡ chữ vừa từng ô, đo lại khi trang đổi cỡ và khi phông chữ nạp xong
+      const canvas = root.querySelector('.vd-canvas');
+      if (canvas) {
+        fitMeanings(canvas);
+        let raf = 0;
+        const refit = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (canvas.isConnected) fitMeanings(canvas); }); };
+        if (typeof ResizeObserver === 'function') {
+          const ro = new ResizeObserver(refit);
+          ro.observe(canvas);
+          ctx.cleanup(() => ro.disconnect());
+        }
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
+        ctx.cleanup(() => cancelAnimationFrame(raf));
+      }
     },
   });
 })(window.TA);

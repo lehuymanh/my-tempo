@@ -106,21 +106,38 @@ def cmd_extract(args: argparse.Namespace) -> None:
 
     reader = PdfReader(str(pdf_path))
     total = len(reader.pages)
-    manifest: dict[str, Any] = {
-        "sourceName": pdf_path.name,
-        "totalPages": total,
-        "extractedAt": datetime.now(timezone.utc).isoformat(),
-        "pages": {},
-    }
+    # Sách thứ hai (vd. Oxford Picture Dictionary) nằm chung thư mục: --pages chọn trang PDF, --page-offset dời số trang
+    # trong catalog (trang = trang PDF + offset) để không trùng sách đầu; khi đó ghi gộp vào manifest đang có.
+    offset = int(getattr(args, "page_offset", 0) or 0)
+    only = set(parse_page_spec(args.pages, total)) if getattr(args, "pages", "") else None
+    manifest_path = pages_dir / "manifest.json"
+    partial = only is not None or offset != 0
+    now_iso = datetime.now(timezone.utc).isoformat()
+    if partial and manifest_path.exists():
+        manifest: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest.setdefault("pages", {})
+        extra = [s for s in manifest.get("extraSources", []) if s.get("sourceName") != pdf_path.name]
+        extra.append({"sourceName": pdf_path.name, "pdfPages": args.pages or f"1-{total}", "pageOffset": offset, "extractedAt": now_iso})
+        manifest["extraSources"] = extra
+    else:
+        manifest = {
+            "sourceName": pdf_path.name,
+            "totalPages": total,
+            "extractedAt": now_iso,
+            "pages": {},
+        }
 
     extracted = 0
     skipped = 0
     for idx, page in enumerate(reader.pages, start=1):
-        out_file = pages_dir / f"p{idx:03d}.webp"
+        if only is not None and idx not in only:
+            continue
+        pno = idx + offset
+        out_file = pages_dir / f"p{pno:03d}.webp"
         if out_file.exists() and not args.force:
             with Image.open(out_file) as im:
                 w, h = im.size
-            manifest["pages"][str(idx)] = {"w": w, "h": h}
+            manifest["pages"][str(pno)] = {"w": w, "h": h}
             skipped += 1
             continue
 
@@ -133,10 +150,10 @@ def cmd_extract(args: argparse.Namespace) -> None:
             rgb = im.convert("RGB")
             w, h = rgb.size
             rgb.save(out_file, "WEBP", quality=84, method=4)
-        manifest["pages"][str(idx)] = {"w": w, "h": h}
+        manifest["pages"][str(pno)] = {"w": w, "h": h}
         extracted += 1
 
-    (pages_dir / "manifest.json").write_text(
+    manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     print(
@@ -436,6 +453,40 @@ def fit_text(
     return font, lines, min_size * 1.22
 
 
+def grow_note_box(
+    draw: ImageDraw.ImageDraw,
+    arr: np.ndarray,
+    text: str,
+    weight: str,
+    box: tuple[int, int, int, int],
+    multiline: bool,
+    max_size: int,
+) -> int:
+    """Chữ Việt dài hơn chữ Hàn nên ô ghi chú hẹp ép chữ nhỏ hơn các ô cùng cột (vd. "tủ ngăn kéo, tủ áo").
+    Ở cỡ chữ tự nhiên của ô (theo chiều cao, như fit_text) mà một dòng không vừa: nới mép phải sang phần giấy
+    trống của trang gốc (dừng ở cột có nét mực/viền màu đầu tiên, tối đa gấp đôi bề rộng ô). Trả về x1 mới."""
+    x0, y0, x1, y1 = box
+    if "\n" in text:  # ô đã xuống dòng sẵn: giữ nguyên khung
+        return x1
+    H, W, _ = arr.shape
+    bw, bh = x1 - x0, y1 - y0
+    pad_x = max(3, int(bw * 0.04))
+    inner_h = max(10, bh - 2 * max(2, int(bh * 0.08)))
+    size = min(max_size, max(11, int(inner_h * (0.62 if multiline else 0.78))))
+    need = draw.textlength(text, font=load_font(weight, size)) + 2 * pad_x + 2
+    if need <= bw:
+        return x1
+    nx1 = int(min(W - 2, x0 + min(need, bw * 2)))
+    band = arr[max(0, y0):min(H, y1), x1:nx1].astype(np.int16)
+    if band.size == 0:
+        return x1
+    paper = np.median(band.reshape(-1, 3), axis=0)
+    ink = (np.abs(band - paper).max(axis=2) > 45).any(axis=0)
+    if ink.any():
+        nx1 = x1 + int(np.argmax(ink)) - 3
+    return max(x1, nx1)
+
+
 # Thay các ký tự CJK/biểu tượng không có trong Segoe UI bằng dạng ASCII/Unicode chuẩn để không bao giờ ra ô vuông □
 RENDER_CHAR_MAP = str.maketrans({
     "①": "(1)",
@@ -528,10 +579,9 @@ def apply_patch(
 
     style = patch.get("style", "note")
     bg_spec = patch.get("bg", "sample")
-    fill_matched_bg(im, arr, draw, x0, y0, x1, y1, style, bg_spec)
-
     text = sanitize_render_text(str(patch.get("text", "")).strip())
     if not text:
+        fill_matched_bg(im, arr, draw, x0, y0, x1, y1, style, bg_spec)
         return
 
     # Chọn màu chữ và độ đậm tự nhiên theo từng thành phần của sách
@@ -558,13 +608,16 @@ def apply_patch(
         "center" if style in ("badge", "meaning") else "right" if style == "counter" else "left"
     )
     multiline = bool(patch.get("multiline", style in ("note", "sentence", "meaning", "toc")))
+    max_sz = int(patch.get("maxSize") or (40 if style == "unit" else 28 if style == "pill" else 26 if style == "toc" else 18 if style == "badge" else 20))
+    if style == "note" and align == "left" and patch.get("grow", True):
+        x1 = grow_note_box(draw, arr, text, weight, (x0, y0, x1, y1), multiline, max_sz)
+    fill_matched_bg(im, arr, draw, x0, y0, x1, y1, style, bg_spec)
 
-    pad_x = max(3, int((x1 - x0) * (0.05 if style == "toc" else 0.04 if style != "badge" else 0.08)))
+    pad_x =max(3, int((x1 - x0) * (0.05 if style == "toc" else 0.04 if style != "badge" else 0.08)))
     pad_y = max(2, int((y1 - y0) * 0.08))
     inner_w = max(12, (x1 - x0) - 2 * pad_x)
     inner_h = max(10, (y1 - y0) - 2 * pad_y)
 
-    max_sz = int(patch.get("maxSize") or (40 if style == "unit" else 28 if style == "pill" else 26 if style == "toc" else 18 if style == "badge" else 20))
     font, lines, line_h = fit_text(draw, text, weight, inner_w, inner_h, multiline=multiline, max_size=max_sz)
     if style == "toc" and len(lines) > 1:
         # Giãn dòng thoáng cho trang mục lục Stage
@@ -606,6 +659,10 @@ def cmd_render(args: argparse.Namespace) -> None:
     if not manifest_path.exists():
         raise SystemExit("Chưa trích xuất trang PDF. Chạy lệnh extract trước.")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    masks_path = data_dir / "crop-masks.json"
+    crop_masks: dict[str, list] = {}
+    if masks_path.exists():
+        crop_masks = {k: v for k, v in json.loads(masks_path.read_text(encoding="utf-8")).items() if not k.startswith("_")}
 
     stage_files = sorted(data_dir.glob("stage-*.json"))
     if args.stage:
@@ -625,22 +682,7 @@ def cmd_render(args: argparse.Namespace) -> None:
                 continue
             with Image.open(src) as orig:
                 rgb = orig.convert("RGB")
-                # Cắt ảnh minh hoạ từ trang gốc (sạch nét vẽ, không đè lớp phủ chữ)
                 W, H = rgb.size
-                for crop in p.get("crops", []):
-                    cid = crop["id"]
-                    cx, cy, cw, ch = crop["bbox"]
-                    box = (
-                        max(0, int(round(cx * W))),
-                        max(0, int(round(cy * H))),
-                        min(W, int(round((cx + cw) * W))),
-                        min(H, int(round((cy + ch) * H))),
-                    )
-                    if box[2] - box[0] < 16 or box[3] - box[1] < 16:
-                        continue
-                    cimg = rgb.crop(box)
-                    cimg.save(crops_dir / f"{cid}.webp", "WEBP", quality=85, method=4)
-                    rendered_crops += 1
 
                 # Áp bản Việt hoá chữ Hàn lên trang gốc
                 arr = np.asarray(rgb)
@@ -648,25 +690,40 @@ def cmd_render(args: argparse.Namespace) -> None:
                 for patch in p.get("patches", []):
                     apply_patch(rgb, arr, draw, patch)
 
-                # Tuỳ chọn in luôn nghĩa Việt vào ô từ (chế độ tĩnh)
-                if args.with_meanings:
+                def print_meanings(img: Image.Image, d: ImageDraw.ImageDraw) -> None:
                     for w in p.get("words", []):
                         mb = w.get("meaningBbox")
                         if mb and w.get("vi"):
-                            apply_patch(
-                                rgb,
-                                arr,
-                                draw,
-                                {
-                                    "bbox": mb,
-                                    "text": w["vi"],
-                                    "style": "meaning",
-                                    "bg": "white",
-                                    "align": "center",
-                                    "multiline": True,
-                                    "maxSize": 17,
-                                },
-                            )
+                            apply_patch(img, arr, d, {"bbox": mb, "text": w["vi"], "style": "meaning", "bg": "white",
+                                                      "align": "center", "multiline": True, "maxSize": 17})
+
+                # Tranh minh hoạ cắt rộng (có bối cảnh, nên dính cả ô từ quanh tranh): cắt từ trang đã Việt hoá có in
+                # nghĩa Việt, không phải trang gốc còn chữ Hàn; chữ dính giữa cảnh thì che theo data/crop-masks.json.
+                crops = p.get("crops", [])
+                if crops:
+                    csrc = rgb.copy()
+                    cdraw = ImageDraw.Draw(csrc)
+                    print_meanings(csrc, cdraw)
+                    for crop in crops:
+                        for mx, my, mw, mh in crop_masks.get(crop["id"], []):
+                            cdraw.rectangle([int(mx * W), int(my * H), int((mx + mw) * W), int((my + mh) * H)], fill=(255, 255, 255))
+                    for crop in crops:
+                        cid = crop["id"]
+                        cx, cy, cw, ch = crop["bbox"]
+                        box = (
+                            max(0, int(round(cx * W))),
+                            max(0, int(round(cy * H))),
+                            min(W, int(round((cx + cw) * W))),
+                            min(H, int(round((cy + ch) * H))),
+                        )
+                        if box[2] - box[0] < 16 or box[3] - box[1] < 16:
+                            continue
+                        csrc.crop(box).save(crops_dir / f"{cid}.webp", "WEBP", quality=85, method=4)
+                        rendered_crops += 1
+
+                # Tuỳ chọn in luôn nghĩa Việt vào ô từ (chế độ tĩnh)
+                if args.with_meanings:
+                    print_meanings(rgb, draw)
 
                 rgb.save(vi_dir / f"p{pno:03d}.webp", "WEBP", quality=86, method=4)
                 rendered_pages += 1
@@ -694,6 +751,8 @@ def cmd_render(args: argparse.Namespace) -> None:
                 "wordCount": st_word_count,
             }
         )
+        if sdata.get("book"):  # sách thứ hai chung thư mục (vd. "oxford"); không có = 4800 Visual TOEIC
+            stages_out[-1]["book"] = sdata["book"]
         for u in sdata.get("units", []):
             units_out.append({"stage": st_num, **u})
         for p in sdata.get("pages", []):
@@ -796,6 +855,8 @@ def main() -> None:
     p_ext.add_argument("--pdf", required=True)
     p_ext.add_argument("--out", required=True)
     p_ext.add_argument("--force", action="store_true")
+    p_ext.add_argument("--pages", default="", help="chỉ trích các trang PDF này, vd. 12-179")
+    p_ext.add_argument("--page-offset", type=int, default=0, help="trang trong catalog = trang PDF + offset (sách thứ hai)")
 
     p_det = sub.add_parser("detect")
     p_det.add_argument("--out", required=True)

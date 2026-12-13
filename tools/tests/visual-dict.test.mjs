@@ -267,3 +267,27 @@ test('server.mjs: /tai-lieu/visual-toeic/catalog.js trả 200 text/javascript kh
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
+
+test('TA.visualDict: sách thứ hai (Oxford, Stage có book "oxford") có nhãn, dòng nguồn, tag và số trang sách riêng; 4800 giữ nhãn cũ', () => {
+  const cat = JSON.parse(JSON.stringify(SAMPLE_CATALOG));
+  cat.stages.push({ stage: 11, book: 'oxford', title: 'Phần 1 · Ngôn ngữ hằng ngày', pageStart: 1002, pageEnd: 1003, localizedPages: 2, wordCount: 1 });
+  cat.units.push({ stage: 11, code: '028', title: 'Nhà bếp – A Kitchen', pageStart: 1002, pageEnd: 1003 });
+  cat.pages['1002'] = { page: 1002, bookPage: 2, stage: 11, unit: '028', unitTitle: 'Nhà bếp – A Kitchen', kind: 'content', sections: [], w: 1024, h: 1331,
+    origSrc: 'tai-lieu/visual-toeic/pages/p1002.webp', viSrc: 'tai-lieu/visual-toeic/pages/p1002.webp', localized: false, wordIds: ['p1002_w01'], cropIds: [] };
+  const ox = { id: 'p1002_w01', word: 'refrigerator', key: 'refrigerator', ipa: '/rɪˈfrɪdʒəreɪtər/', pos: 'n', vi: 'tủ lạnh', collocation: '', example: 'Put the milk back in the refrigerator.', exampleVi: '', note: '', stage: 11, unit: '028', unitTitle: 'Nhà bếp – A Kitchen', page: 1002, bookPage: 2, bbox: null, meaningBbox: null, cropId: '' };
+  cat.words.push(ox);
+  const { TA } = loadDomain({ catalog: cat });
+  const V = TA.visualDict;
+  const w48 = cat.words.find((w) => w.stage === 1 && w.unit);
+  assert.equal(V.bookOf(w48).id, '4800');
+  assert.equal(V.stageLabel(1), 'Stage 01');
+  assert.equal(V.sourceLine(w48), `4800 Visual TOEIC · Unit ${w48.unit}${w48.unitTitle ? ` (${w48.unitTitle})` : ''}`);
+  assert.equal(V.bookOf(ox).tag, 'oxford-pd');
+  assert.equal(V.stageLabel(11), 'Oxford');
+  assert.equal(V.unitLabel(ox), 'Chủ đề 28');
+  assert.equal(V.sourceLine(ox), 'Oxford Picture Dictionary · Chủ đề 28 (Nhà bếp – A Kitchen)');
+  assert.equal(V.bookPageOf(1002), 2);
+  assert.equal(V.bookPageOf(3), cat.pages['3'] ? cat.pages['3'].bookPage ?? 2 : 2);
+  assert.equal(V.books().map((b) => b.id).join(','), '4800,oxford');
+  assert.equal(V.findWord('refrigerator').id, 'p1002_w01');
+});
