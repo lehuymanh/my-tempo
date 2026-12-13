@@ -298,6 +298,12 @@
       const ex = TA.exercises.get(ctx.state, ctx.params.id);
       if (!ex || !(ex.questions || []).length) return;
 
+      ctx.guard(() => (quiz && quiz.phase === 'q' && quiz.exId === ex.id ? {
+        title: 'Thoát bài đang làm?',
+        message: 'Các câu đã trả lời trong lượt làm này chưa được lưu. Bạn muốn rời trang?',
+        confirmLabel: 'Rời trang',
+      } : false));
+
       const form = root.querySelector('[data-start]');
       if (form) {
         form.addEventListener('submit', (e) => {
@@ -380,10 +386,11 @@
         }
       };
 
+      const repeatClick = (e) => !!e && e.detail > 1;
       ctx.on('click', '[data-opt]', (e, b) => pick(Number(b.dataset.opt)));
       ctx.on('change', '[data-confident]', (e, cb) => setConf(cb.checked));
-      ctx.on('click', '[data-action="check"]', () => check());
-      ctx.on('click', '[data-action="next"]', next);
+      ctx.on('click', '[data-action="check"]', (e) => { if (!repeatClick(e)) check(); });
+      ctx.on('click', '[data-action="next"]', (e) => { if (!repeatClick(e)) next(); });
 
       // Khôi phục audio và vị trí cuộn của cùng đoạn văn / câu hỏi sau khi vẽ lại
       const keptRates = {};

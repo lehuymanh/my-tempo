@@ -142,9 +142,11 @@
       });
       if (toggle) {
         const m = document.getElementById(toggle.getAttribute('aria-controls'));
-        m.hidden = !m.hidden;
-        toggle.setAttribute('aria-expanded', String(!m.hidden));
-        if (!m.hidden) m.querySelector('.menu__item')?.focus();
+        if (m) {
+          m.hidden = !m.hidden;
+          toggle.setAttribute('aria-expanded', String(!m.hidden));
+          if (!m.hidden) m.querySelector('.menu__item')?.focus();
+        }
       }
       const cmd = e.target.closest('[data-cmd]');
       if (cmd && cmd.closest('.menu')) {
@@ -263,6 +265,8 @@
     if (TA.store.track((s) => TA.sessions.settlePast(s))) TA.store.update(() => {}, { quiet: true, reason: 'settle-past' });
     let appliedTheme = TA.store.get().settings.theme;
     TA.theme.apply(appliedTheme);
+    let appliedMotion = TA.store.get().settings.motion;
+    TA.motion && TA.motion.apply(appliedMotion);
 
     const report = syncContent();
 
@@ -274,10 +278,16 @@
     TA.bus.on('route:change', renderNav);
     TA.bus.on('nav:sync', renderNav);
     TA.bus.on('store:change', () => {
-      const nextTheme = TA.store.get()?.settings?.theme;
+      const st = TA.store.get()?.settings;
+      const nextTheme = st?.theme;
       if (nextTheme && nextTheme !== appliedTheme) {
         appliedTheme = nextTheme;
         TA.theme.apply(appliedTheme);
+      }
+      const nextMotion = st?.motion;
+      if (nextMotion && nextMotion !== appliedMotion) {
+        appliedMotion = nextMotion;
+        TA.motion && TA.motion.apply(appliedMotion);
       }
       renderNav();
     });

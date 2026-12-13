@@ -3,6 +3,32 @@
    Đổi giao diện: chỉ sửa tệp này.
    ========================================================================== */
 
+/* Fallback cục bộ khớp metric (size-adjust) giảm CLS khi Google Fonts tải xong */
+@font-face {
+  font-family: "Be Vietnam Pro Fallback";
+  src: local("Segoe UI"), local("Arial");
+  size-adjust: 103%;
+  ascent-override: 98%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Newsreader Fallback";
+  src: local("Georgia"), local("Times New Roman");
+  size-adjust: 95%;
+  ascent-override: 96%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "JetBrains Mono Fallback";
+  src: local("Cascadia Mono"), local("Consolas"), local("Courier New");
+  size-adjust: 98%;
+  ascent-override: 102%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
 :root {
   color-scheme: light;
 
@@ -58,6 +84,7 @@
   --shade: #000000;                       /* pha tối cho nút đặc khi rê chuột */
   --btn-shine: rgb(255 255 255 / 0.18);   /* vạch sáng mép trên của nút nhấn */
   --paper: #ffffff;                       /* giấy in: luôn trắng, không theo chế độ tối */
+  --media-bg: #111316;                    /* nền khung video/media: luôn tối cố định ở cả sáng lẫn tối */
   /* Mũi tên của ô chọn (<select>): ảnh SVG không đọc được biến CSS nên màu nét (%23 = #) nằm ở đây và đổi theo chế độ; nét ≥ 3:1 so với nền ô */
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2360656d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
   /* Phần chưa đầy của thanh tiến độ: đủ thấy khi thanh còn trống (≈ 1,4:1 so với nền thẻ ở cả hai chế độ).
@@ -78,9 +105,9 @@
   --heat-4: #0d6a56;
 
   /* Chữ */
-  --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-serif: "Newsreader", "Source Serif 4", Georgia, "Times New Roman", serif;
-  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --font-sans: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader", "Newsreader Fallback", "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", "Cascadia Mono", Consolas, ui-monospace, monospace;
 
   --fs-xs: 0.75rem;   /* 12 */
   --fs-sm: 0.8125rem; /* 13 */
@@ -170,6 +197,7 @@
     --toast-ok: #0d6a56;
     --toast-err: #b24a33;
     --scrim: rgb(0 0 0 / 0.55);
+    --media-bg: #111316;
     --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%239aa0a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
     --viz-1: #1f9f80;
     --viz-2: #d57a2c;
@@ -218,6 +246,7 @@
   --toast-ok: #0d6a56;
   --toast-err: #b24a33;
   --scrim: rgb(0 0 0 / 0.55);
+  --media-bg: #111316;
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%239aa0a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
   --viz-1: #1f9f80;
   --viz-2: #d57a2c;

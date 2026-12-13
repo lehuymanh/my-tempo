@@ -1199,21 +1199,62 @@
         root.querySelectorAll('[data-confident]').forEach((cb) => { cb.checked = (r.confident || []).includes(cb.dataset.confident); });
       };
       /** Phiếu trả lời: chuyển câu hiện tại (con trỏ) tại chỗ. */
-      const patchCurrent = (r) => {
+      function patchCurrent(r) {
         const cur = its[r.idx];
         if (!cur) return;
         root.querySelectorAll('.exam-row.is-current').forEach((el) => el.classList.remove('is-current'));
         const row = [...root.querySelectorAll('[data-row]')].find((el) => el.dataset.row === cur.id);
         if (row) { row.classList.add('is-current'); row.scrollIntoView({ block: 'nearest' }); }
         const h = root.querySelector('[data-exam-current]');
-        if (h) { h.textContent = `Câu ${cur.no} · Part ${cur.part || '–'}`; h.focus({ preventScroll: true }); }
+        const draggingVolume = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('.exam-volume'));
+        if (h) {
+          h.textContent = `Câu ${cur.no} · Part ${cur.part || '–'}`;
+          if (!draggingVolume) h.focus({ preventScroll: true });
+        }
         // Thanh công cụ đi theo câu hiện tại (tô đáp án tự sang câu sau, bấm số câu, băng chuyển câu): Part, "Question k of n" và
-        // các nút phụ thuộc câu (Back chỉ có khi lùi được) vẽ lại từ barView, không vẽ lại cả trang
+        // các nút phụ thuộc câu (Back chỉ có khi lùi được) vá tại chỗ, GIỮ NGUYÊN DOM thanh âm lượng (.exam-volume) đang kéo
         const bar = root.querySelector('.exam-bar');
-        if (bar) bar.outerHTML = String(barView(get(), r, its, plan, sheet, Date.now()));
+        if (bar) {
+          const nextHtml = String(barView(get(), r, its, plan, sheet, Date.now()));
+          if (typeof bar.querySelector === 'function' && typeof document.createElement === 'function' && bar.querySelector('.exam-volume, [data-exam-volume]')) {
+            const tpl = document.createElement('div');
+            tpl.innerHTML = nextHtml;
+            const nextBar = tpl.firstElementChild;
+            if (nextBar) {
+              const curWhere = bar.querySelector('.exam-bar__where');
+              const nextWhere = nextBar.querySelector('.exam-bar__where');
+              if (curWhere && nextWhere) curWhere.innerHTML = nextWhere.innerHTML;
+              const curTools = bar.querySelector('.exam-bar__tools');
+              const nextTools = nextBar.querySelector('.exam-bar__tools');
+              if (curTools && nextTools) {
+                const curAudio = curTools.querySelector('.exam-bar__audio');
+                const nextAudio = nextTools.querySelector('.exam-bar__audio');
+                if (curAudio && nextAudio) {
+                  while (curAudio.previousSibling) curAudio.previousSibling.remove();
+                  while (curAudio.nextSibling) curAudio.nextSibling.remove();
+                  let before = true;
+                  for (const node of [...nextTools.childNodes]) {
+                    if (node === nextAudio) { before = false; continue; }
+                    if (before) curTools.insertBefore(node, curAudio);
+                    else curTools.appendChild(node);
+                  }
+                  const curTransport = curAudio.querySelector('.exam-transport');
+                  const nextTransport = nextAudio.querySelector('.exam-transport');
+                  if (curTransport && nextTransport) curTransport.replaceWith(nextTransport);
+                  else if (curTransport && !nextTransport) curTransport.remove();
+                  else if (!curTransport && nextTransport) curAudio.appendChild(nextTransport);
+                } else {
+                  curTools.innerHTML = nextTools.innerHTML;
+                }
+              }
+            }
+          } else {
+            bar.outerHTML = nextHtml;
+          }
+        }
         patchRun(r);
         ui.lastKey = `${r.phase}|${r.section}|${cur.screen}|${r.part}`;
-      };
+      }
       /**
        * Tô câu băng đang đọc tại chỗ (thuộc tính data-playing; chỉ để nhìn, không đổi câu đang làm nên luật Thi thật giữ
        * nguyên); dòng trạng thái ghi số câu; scroll: phiếu trả lời cuộn tới câu đó (khi mốc đổi).

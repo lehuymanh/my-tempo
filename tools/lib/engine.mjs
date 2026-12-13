@@ -51,15 +51,16 @@ export function explainExit(code, lines = []) {
 
 /**
  * opts: { command, args, cwd, env, log, startTimeoutMs, stopTimeoutMs, restartWindowMs, restartDelayMs, proxyIdleMs }. Không có command: trạng thái
- * "missing", không chạy gì. Trả về { start, stop, status, ready, proxy }.
+ * "missing", không chạy gì. Trả về { start, stop, restart, status, ready, proxy, probe, busy }.
  * Trạng thái: missing | stopped | starting | ready | error (status() kèm message, version; không lộ cổng, khoá).
  */
 export function createEngine({ command, args = [], cwd, resolveCommand = null, env = {}, log = () => {}, startTimeoutMs = 120000, stopTimeoutMs = 8000, restartWindowMs = 10 * 60 * 1000, restartDelayMs = 1000, proxyIdleMs = PROXY_IDLE_MS } = {}) {
-  let cmd = command, cmdArgs = args, cmdCwd = cwd;
+  let cmd = command, cmdArgs = args, cmdCwd = cwd, cmdEnv = null;
   let state = cmd ? 'stopped' : 'missing';
   let message = cmd ? '' : 'Chưa cài bộ máy Nói & Viết (engine/.venv).';
   let detail = ''; // chi tiết kỹ thuật của lỗi gần nhất (stderr), chỉ hiện khi người học mở "Xem chi tiết"
   let child = null, port = 0, version = '', key = '', timer = null, again = null, stopping = false, lastRestart = 0;
+  let stopGen = 0, restarting = null;
   const tail = []; // vài dòng stderr cuối, để báo lỗi khởi động
 
   function fail(msg, det = '') {
@@ -74,7 +75,7 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
     state = 'starting'; message = ''; detail = ''; port = 0; version = ''; tail.length = 0;
     const proc = spawn(cmd, cmdArgs, {
       cwd: cmdCwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
-      env: { ...process.env, ...env, TOEIC_ENGINE_KEY: key, PYTHONUTF8: '1' },
+      env: { ...process.env, ...env, ...(cmdEnv || {}), TOEIC_ENGINE_KEY: key, PYTHONUTF8: '1' },
     });
     child = proc;
     proc.stdin.on('error', () => { /* EPIPE khi bộ máy thoát trước */ });
@@ -130,29 +131,86 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
     timer.unref();
   }
 
-  /** Đóng stdin (bộ máy tự tắt êm), quá stopTimeoutMs thì giết. */
-  function stop() {
+  function stopProc() {
     stopping = true; clearTimeout(timer); clearTimeout(again); again = null;
     const proc = child;
-    if (!proc) { if (state !== 'missing') state = 'stopped'; return Promise.resolve(); }
+    if (!proc) {
+      if (state !== 'missing') state = 'stopped';
+      stopping = false;
+      return Promise.resolve();
+    }
     return new Promise((resolve) => {
-      const kill = setTimeout(() => { try { proc.kill(); } catch { /* đã thoát */ } setTimeout(resolve, 2000).unref(); }, stopTimeoutMs);
+      const done = () => { stopping = false; resolve(); };
+      const kill = setTimeout(() => { try { proc.kill(); } catch { /* đã thoát */ } setTimeout(done, 2000).unref(); }, stopTimeoutMs);
       kill.unref();
-      proc.once('exit', () => { clearTimeout(kill); resolve(); });
+      proc.once('exit', () => { clearTimeout(kill); done(); });
       try { proc.stdin.end(); } catch { /* đã đóng */ }
     });
   }
 
-  /** Dò lại engine/.venv nếu lúc khởi động chưa cài; thấy rồi thì khởi động luôn. */
+  /** Đóng stdin (bộ máy tự tắt êm), quá stopTimeoutMs thì giết. */
+  function stop() {
+    stopGen++;
+    return stopProc();
+  }
+
+  /** Dừng tiến trình con sạch nếu đang chạy, huỷ timer hẹn khởi động lại, dò lại lệnh (nếu có) và khởi chạy lại. */
+  function restart() {
+    if (restarting) return restarting;
+    const g = stopGen;
+    restarting = (async () => {
+      clearTimeout(timer); clearTimeout(again); again = null;
+      if (child) await stopProc();
+      else {
+        stopping = false;
+        if (state !== 'missing') state = 'stopped';
+      }
+      if (stopGen !== g) return status();
+      lastRestart = 0;
+      if (typeof resolveCommand === 'function') {
+        const next = resolveCommand();
+        if (next && next.command) {
+          cmd = next.command;
+          cmdArgs = next.args || [];
+          cmdCwd = next.cwd;
+          cmdEnv = next.env && typeof next.env === 'object' ? next.env : null;
+        } else {
+          cmd = null;
+          cmdArgs = [];
+          cmdCwd = undefined;
+          cmdEnv = null;
+          state = 'missing';
+          message = 'Chưa cài bộ máy Nói & Viết (engine/.venv).';
+          detail = '';
+          stopping = false;
+          return status();
+        }
+      }
+      if (!cmd) {
+        state = 'missing';
+        message = 'Chưa cài bộ máy Nói & Viết (engine/.venv).';
+        detail = '';
+        stopping = false;
+        return status();
+      }
+      start();
+      return status();
+    })().finally(() => { restarting = null; });
+    return restarting;
+  }
+
+  /** Dò lại engine/.venv khi chưa cài, gặp lỗi hoặc đang dừng (chặn khi tiến trình đang chạy, đang tắt hay đã hẹn khởi động lại). */
   function probe() {
-    if (state !== 'missing' || child || typeof resolveCommand !== 'function') return false;
+    if ((state !== 'missing' && state !== 'error' && state !== 'stopped') || child || stopping || again || restarting || typeof resolveCommand !== 'function') return false;
     const next = resolveCommand();
     if (!next || !next.command) return false;
     cmd = next.command;
     cmdArgs = next.args || [];
     cmdCwd = next.cwd;
+    cmdEnv = next.env && typeof next.env === 'object' ? next.env : null;
     state = 'stopped';
     message = '';
+    detail = '';
     start();
     return true;
   }
@@ -216,5 +274,5 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
     });
   }
 
-  return { start, stop, status, ready, proxy, probe, busy };
+  return { start, stop, restart, status, ready, proxy, probe, busy };
 }

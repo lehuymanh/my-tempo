@@ -24,9 +24,9 @@ set "ARCH=%PROCESSOR_ARCHITECTURE%"
 if defined PROCESSOR_ARCHITEW6432 set "ARCH=%PROCESSOR_ARCHITEW6432%"
 rem Bo PSModulePath: mo tu cua so PowerShell 7 thi bien nay tro sang module cua ban 7, Windows PowerShell nap nham
 if /i "%ARCH%"=="AMD64" (
-  echo Chua thay uv tren may. Dang tai uv %UV_VERSION% tu GitHub va kiem SHA-256...
+  echo Chua thay uv tren may. Dang tai uv %UV_VERSION% tu GitHub qua TLS 1.2 va kiem SHA-256...
   set "PSModulePath="
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; $u='https://github.com/astral-sh/uv/releases/download/%UV_VERSION%/uv-x86_64-pc-windows-msvc.zip'; $z=Join-Path $env:TEMP 'nhip-uv-%UV_VERSION%.zip'; Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $z; $h=(Get-FileHash -Algorithm SHA256 -LiteralPath $z).Hash.ToLower(); if ($h -ne '%UV_SHA256%') { Remove-Item -LiteralPath $z -Force; Write-Host ('SHA-256 khong khop, khong dung tep tai ve: ' + $h); exit 2 }; $d=Join-Path $env:USERPROFILE '.local\bin'; New-Item -ItemType Directory -Force -Path $d | Out-Null; Expand-Archive -Force -LiteralPath $z -DestinationPath $d; Remove-Item -LiteralPath $z -Force"
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $u='https://github.com/astral-sh/uv/releases/download/%UV_VERSION%/uv-x86_64-pc-windows-msvc.zip'; $z=Join-Path $env:TEMP 'nhip-uv-%UV_VERSION%.zip'; for ($i=1; $i -le 3; $i++) { try { Remove-Item -LiteralPath $z -Force -ErrorAction SilentlyContinue; Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 -Uri $u -OutFile $z; break } catch { if ($i -lt 3) { Write-Host ('Tai uv lan ' + $i + ' chua thanh cong, thu lai sau 3 giay...'); Start-Sleep -Seconds 3 } else { throw } } }; $h=(Get-FileHash -Algorithm SHA256 -LiteralPath $z).Hash.ToLower(); if ($h -ne '%UV_SHA256%') { Remove-Item -LiteralPath $z -Force; Write-Host ('SHA-256 khong khop, khong dung tep tai ve: ' + $h); exit 2 }; $d=Join-Path $env:USERPROFILE '.local\bin'; New-Item -ItemType Directory -Force -Path $d | Out-Null; Expand-Archive -Force -LiteralPath $z -DestinationPath $d; Remove-Item -LiteralPath $z -Force"
   call :find_uv
   if defined UV goto have_uv
 )
@@ -40,8 +40,10 @@ if not errorlevel 1 (
 )
 
 echo.
-echo Khong tu cai duoc uv. Hay cai uv thu cong tai https://docs.astral.sh/uv/getting-started/installation/
-echo roi dong cua so nay va nhap dup lai Cai-dat-Noi-Viet.cmd.
+echo Khong tu cai duoc uv sau khi thu tai tu GitHub va winget.
+echo Hay kiem tra ket noi mang, VPN/proxy hoac tuong lua, hoac cai uv thu cong tai:
+echo   https://docs.astral.sh/uv/getting-started/installation/
+echo Xong thi dong cua so nay va nhap dup lai Cai-dat-Noi-Viet.cmd.
 if /i not "%~1"=="--yes" pause
 exit /b 1
 
@@ -56,10 +58,10 @@ popd
 if not "%RC%"=="0" (
   echo.
   echo Cai dat chua xong, ma loi %RC%. Xem loi cua uv o tren. Thuong gap:
-  echo  - mat mang: kiem tra ket noi mang;
+  echo  - mat mang hoac mang yeu: kiem tra ket noi mang, VPN/proxy roi thu lai;
   echo  - Nhip dang mo, giu tep trong engine\.venv: dong Nhip roi chay lai;
   echo  - uv qua cu, khong doc duoc engine\uv.lock: cap nhat uv, vd. winget upgrade astral-sh.uv hoac uv self update.
-  echo Xong thi nhap dup lai tep nay.
+  echo Xong thi nhap dup lai Cai-dat-Noi-Viet.cmd.
   if /i not "%~1"=="--yes" pause
   exit /b %RC%
 )
@@ -73,7 +75,7 @@ if not exist "engine\.venv\Scripts\python.exe" (
 
 echo.
 echo Xong! Bo may Noi va Viet da san sang.
-echo Quay lai trang Nhip va bam "Kiem tra lai" trong muc Noi va Viet, hoac mo lai Nhip.cmd.
+echo Hay mo Nhip TOEIC (hoac quay lai trang Nhip dang mo) va bam "Kiem tra lai" hoac "Khoi dong lai bo may" trong muc Noi va Viet.
 if /i not "%~1"=="--yes" pause
 exit /b 0
 

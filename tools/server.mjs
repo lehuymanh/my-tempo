@@ -37,7 +37,8 @@
  *   PATCH /api/upload/:id (Upload-Offset, Content-Type: application/offset+octet-stream) → 204, Upload-Offset mới (409: lệch)
  *   HEAD /api/upload/:id → Upload-Offset, Upload-Length · POST /api/upload/:id/finish → như PUT /api/files hoặc POST /api/inbox
  *   DELETE /api/upload/:id huỷ. Tối đa 2 phiên cùng nhận khúc (503); phiên dở quá 24 giờ bị dọn.
- * Nói & Viết (tools/lib/engine.mjs, docs/ADR-006-gop-noi-viet.md): GET /api/sw-status → { state, message, version };
+ * Nói & Viết (tools/lib/engine.mjs, docs/ADR-006-gop-noi-viet.md): GET /api/sw-status → { state, message, version } (kèm header X-Nhip-Server: 1);
+ *   POST /api/sw-restart khởi động lại bộ máy (đủ kiểm tra ghi, 409 khi đang cài YouTube/xoá dữ liệu);
  *   /api/sw/<x> (mọi phương thức) chuyển tiếp tới /api/<x> của bộ máy Python sau các kiểm tra ở trên (503 khi chưa sẵn sàng).
  * POST /api/visual-dict/import (thân thô = tệp .zip do `node tools/visual-dict.mjs pack` xuất, ghi luồng vào tệp tạm, trần 1 GB; cần X-Nhip như mọi
  *   yêu cầu ghi) → { ok, stages, words, files, backup, missing }: kiểm chặt gói (tools/lib/visual-dict-pack.mjs), dựng lại catalog.js từ JSON, giải vào
@@ -164,9 +165,20 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
 
   // ---------- Bộ máy Nói & Viết: dữ liệu, cấu hình riêng ở <dataDir>/noi-viet (kế hoạch v4, Q9) ----------
   const swDir = path.join(dataDir, 'noi-viet');
-  const engine = createEngine({ ...(engineOpts || {}), log, env: { TOEIC_DATA_DIR: swDir, TOEIC_CONFIG: path.join(swDir, 'config.toml'), ...((engineOpts && engineOpts.env) || {}) } });
+  const engine = engineOpts && typeof engineOpts.status === 'function' && typeof engineOpts.start === 'function'
+    ? engineOpts
+    : createEngine({ ...(engineOpts || {}), log, env: { TOEIC_DATA_DIR: swDir, TOEIC_CONFIG: path.join(swDir, 'config.toml'), ...((engineOpts && engineOpts.env) || {}) } });
   engine.start();
-  const youtubeSetup = createYoutubeSetup({ root, engine, log, ...(ytOpts.findUv ? { find: ytOpts.findUv } : {}), ...(ytOpts.run ? { run: ytOpts.run } : {}) });
+  const rawYoutubeSetup = createYoutubeSetup({ root, engine, log, ...(ytOpts.findUv ? { find: ytOpts.findUv } : {}), ...(ytOpts.run ? { run: ytOpts.run } : {}) });
+  let ytSetupRunning = false;
+  const youtubeSetup = {
+    status: () => ({ running: ytSetupRunning || !!ytOpts.status?.()?.running || !!rawYoutubeSetup.status?.().running }),
+    async run() {
+      if (ytSetupRunning) return { status: 409, body: { ok: false, error: 'Đang cài trình tải YouTube, chờ một chút.' } };
+      ytSetupRunning = true;
+      try { return await rawYoutubeSetup.run(); } finally { ytSetupRunning = false; }
+    },
+  };
 
   // ---------- Sao lưu hằng ngày: du-lieu/sao-luu/nhip-YYYY-MM-DD.db, giữ 14 bản ----------
   const backupDir = path.join(dataDir, 'sao-luu');
@@ -337,6 +349,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.sessions) || !Array.isArray(data.vocab)) return fail(res, 400, 'cần {data} là trạng thái trống của Nhịp');
     const wantSw = j.sw === true, wantBackups = j.backups === true;
     if (resetting) return fail(res, 409, 'Đang xoá dữ liệu, chờ xong.');
+    if (youtubeSetup.status().running) return fail(res, 409, 'Đang cài trình tải YouTube. Chờ xong rồi xoá dữ liệu.');
     if (wantSw && engine.ready() && await engine.busy()) return fail(res, 409, 'Bộ máy Nói & Viết đang phân tích hoặc chấm bài. Chờ xong rồi xoá.');
     resetting = true;
     try {
@@ -419,7 +432,16 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     const p = url.pathname, m = req.method;
     const write = m !== 'GET' && m !== 'HEAD';
     if (write && req.headers['x-nhip'] !== '1') return fail(res, 403, 'thiếu X-Nhip');
-    if (p === '/api/sw-status' && m === 'GET') { engine.probe?.(); return send(res, 200, engine.status()); }
+    if (p === '/api/sw-status' && m === 'GET') {
+      if (!youtubeSetup.status().running) engine.probe?.();
+      return send(res, 200, engine.status(), { 'X-Nhip-Server': '1' });
+    }
+    if (p === '/api/sw-restart' && m === 'POST') {
+      if (youtubeSetup.status().running) return fail(res, 409, 'Đang cài trình tải YouTube. Chờ xong rồi khởi động lại bộ máy.');
+      if (resetting) return fail(res, 409, 'Đang xoá dữ liệu. Chờ xong rồi khởi động lại bộ máy.');
+      await engine.restart();
+      return send(res, 200, { ok: true, ...engine.status() });
+    }
     // Cài/cập nhật trình tải YouTube của bộ máy (P6.1): chỉ khi người học bấm; tools/lib/youtube-setup.mjs
     if (p === '/api/sw-youtube-setup' && m === 'POST') {
       const r = await youtubeSetup.run();
@@ -980,6 +1002,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       buf = Buffer.from(buf.toString('utf8').replace(/<head>/i, `<head>\n  <meta name="nhip-server" content="1">\n  <meta name="nhip-root" content="${esc(root)}">`), 'utf8');
       headers['Set-Cookie'] = cookieHeader;
       headers['Content-Security-Policy'] = APP_CSP;
+      headers['X-Nhip-Server'] = '1';
       headers['Content-Length'] = buf.length; // HEAD cũng biết cỡ (Node không tự thêm khi bỏ thân)
       return send(res, 200, buf, headers);
     }
@@ -1126,19 +1149,32 @@ function openBrowser(url) {
   try { spawn(cmd[0], cmd[1], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch { /* bỏ qua */ }
 }
 
+/** Kiểm chữ ký Nhịp tại `url` (header X-Nhip-Server: 1 hoặc <meta name="nhip-server" content="1"> trên `/`). */
+export async function isNhipRunning(url, { fetchImpl = fetch, timeoutMs = 800 } = {}) {
+  try {
+    const r = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!r.ok) { try { await r.body?.cancel?.(); } catch { /* bỏ qua */ } return false; }
+    if (r.headers?.get?.('x-nhip-server') === '1') {
+      try { await r.body?.cancel?.(); } catch { /* bỏ qua */ }
+      return true;
+    }
+    const html = typeof r.text === 'function' ? await r.text().catch(() => '') : '';
+    return /<meta\s+name=["']nhip-server["']\s+content=["']1["']\s*\/?>/i.test(html);
+  } catch {
+    return false;
+  }
+}
+
 async function main() {
   const a = args(process.argv.slice(2));
   const port = Number(a.port || process.env.NHIP_PORT || DEFAULT_PORT);
   const url = `http://127.0.0.1:${port}/`;
-  // Đã có Nhịp chạy ở cổng này: chỉ mở trình duyệt
-  try {
-    const r = await fetch(`${url}api/health`, { signal: AbortSignal.timeout(800) });
-    if (r.status === 401 || r.ok) {
-      console.log(`Nhịp đã chạy tại ${url}`);
-      if (a.open) openBrowser(url);
-      return;
-    }
-  } catch { /* chưa chạy */ }
+  // Đã có Nhịp chạy ở cổng này (đúng chữ ký Nhịp, không nhận nhầm dịch vụ lạ): chỉ mở trình duyệt
+  if (await isNhipRunning(url)) {
+    console.log(`Nhịp đã chạy tại ${url}`);
+    if (a.open) openBrowser(url);
+    return;
+  }
   let app;
   const dataDir = path.resolve(a.data || path.join(ROOT, 'du-lieu'));
   const portFile = path.join(dataDir, PORT_FILE);

@@ -75,6 +75,7 @@
   });
   let W = null;
   const st = () => (W ||= fresh());
+  let mediaSeq = 0;                      // chống race khi đổi tệp/YouTube/reset lúc probeMedia đang chạy
   let live = null;                       // { root, ctx } của lần vẽ đang hiện; null khi đã rời trang
   const refresh = () => { if (live) live.ctx.rerender(); };
   /** Video đã chọn là video YouTube (không có tệp). */
@@ -135,7 +136,9 @@
     if (!(file.size > 0)) { w.mediaError = 'Tệp trống.'; refresh(); return false; }
     dropPreview();
     w.source = 'file';
+    const seq = ++mediaSeq;
     const p = (await deps.probe(file, { ext })) || {};
+    if (seq !== mediaSeq || w !== st()) return false;
     const guessVideo = VIDEO_EXT.includes(ext);
     const kind = p.error || p.width == null ? (guessVideo ? 'video' : 'audio') : p.width > 0 ? 'video' : 'audio';
     w.media = {
@@ -171,6 +174,7 @@
       return false;
     }
     if (!(w.media && w.media.kind === 'youtube' && w.media.videoId === id)) {
+      mediaSeq += 1;
       dropPreview();
       w.media = { kind: 'youtube', videoId: id, name: `YouTube ${id}`, size: 0, type: '', ext: '', duration: null, width: 0, canPlay: '', error: '' };
       w.mediaError = '';
@@ -451,7 +455,13 @@
     if (!box || !w.busy) return;
     const total = w.busy.total || 1;
     const bar = box.querySelector('.meter');
-    if (bar) { bar.setAttribute('aria-valuenow', String(w.busy.loaded)); if (bar.firstElementChild) bar.firstElementChild.style.width = `${Math.min(100, (w.busy.loaded / total) * 100).toFixed(1)}%`; }
+    if (bar) {
+      bar.setAttribute('aria-valuenow', String(w.busy.loaded));
+      if (bar.firstElementChild) {
+        const ratio = Math.min(1, Math.max(0, w.busy.loaded / total));
+        bar.firstElementChild.style.setProperty('--pct', ratio.toFixed(4));
+      }
+    }
     const t = box.querySelector('[data-progress-text]');
     if (t) t.textContent = `${Math.floor(Math.min(100, (w.busy.loaded / total) * 100))}% · ${U.fmtBytes(w.busy.loaded)} / ${U.fmtBytes(total)}`;
   }
@@ -567,6 +577,7 @@
 
   /** Bỏ trạng thái, giải phóng tệp đang giữ (URL, phần tử) và quay về bước 1. */
   function reset() {
+    mediaSeq += 1;
     dropPreview();
     W = fresh();
     refresh();

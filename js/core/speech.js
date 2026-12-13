@@ -1,22 +1,11 @@
 /**
- * Phát âm: bản ghi người thật (tệp trong tai-lieu/, trường vocab.audio) hoặc giọng đọc của trình duyệt (Web Speech).
+ * Phát âm tự nhiên cho từ vựng & câu ví dụ:
+ *   1. Bản ghi giọng người thật (tệp trong tai-lieu/, trường vocab.audio) khi preferRecordings bật (mặc định).
+ *   2. Giọng Neural Kokoro-82M offline qua engine/ (khi mở bằng Nhip.cmd và người học đã tải model).
+ *   3. Giọng đọc của trình duyệt (Web Speech) với xếp hạng ưu tiên giọng Natural/Neural → Google → giọng hệ thống.
  *
  *   TA.speech.say(itemOrText, { speed, kind, accent }) → Promise<{ ok, source, accent, requested, note }>
- *     itemOrText: thẻ từ vựng { word, audio? } hoặc chuỗi; kind: 'word' (từ) | 'sentence' (câu, ví dụ)
  *   TA.ui.speak(...) gọi hàm này rồi hiện nhãn nhỏ khi phải đổi giọng ("giọng Mỹ thay cho giọng Úc").
- *
- * Tốc độ 0,6 / 0,8 / 1 / 1,2 được quy đổi theo nguồn (đo trên Chrome, Edge 153):
- *  - tệp: playbackRate = max(0,6; tốc độ), giữ cao độ;
- *  - giọng Windows trên máy ("Microsoft …", localService): Chromium chỉ đổi theo nấc SAPI nguyên
- *    int(10·log10 rate), mỗi nấc ≈ ×1,116, nên rate 0,8–1,25 đều đọc 1,0×. rateFor() gửi rate nằm giữa nấc
- *    gần tốc độ muốn nhất: 0,6 → 0,28 (nấc −5), 0,8 → 0,56 (−2), 1 → 1, 1,2 → 1,78 (+2);
- *  - giọng khác (Google, Edge "Online (Natural)", macOS…): đổi liên tục, kẹp trong [0,5; 2].
- * Nguồn mặc định: giọng Microsoft có sẵn của Windows (trên máy, offline; Chrome và Edge đều thấy). Chọn giọng theo
- * lang (en-US, en-GB, en-AU, en-CA) và localService; trong giọng trên máy đúng vùng, giọng "Microsoft …" trước.
- * Bản ghi người thật (vocab.audio) chỉ dùng khi người học bật speech.preferRecordings.
- * Giọng trực tuyến gửi chữ cần đọc tới Google hoặc Microsoft: chỉ dùng khi người học bật (speech.allowOnline)
- * và chỉ cho từ đơn, không bao giờ cho câu hay câu ví dụ. Trình duyệt chỉ cho đọc sau khi người học đã bấm
- * hoặc gõ phím trên trang.
  */
 (function (TA) {
   'use strict';
@@ -28,15 +17,27 @@
   const SLOW = 0.6;                   // nút "Nghe chậm"; tệp ghi âm không chậm hơn mức này (dưới 0,6× giọng méo)
   const STEP = Math.log(3) / 10;      // một nấc SAPI: tốc độ × 3^(1/10) ≈ 1,116
   const VOICE_WAIT = 1500;            // chờ danh sách giọng (voiceschanged) tối đa 1,5 s
+  const NEURAL_PROBE_TTL = 15000;
+  const BLOB_CACHE_MAX = 40;
+
+  const NEURAL_VOICES = [
+    { id: 'af_heart', label: 'Heart (Nữ Mỹ, tự nhiên nhất)', accent: 'us', gender: 'female' },
+    { id: 'af_bella', label: 'Bella (Nữ Mỹ, ấm)', accent: 'us', gender: 'female' },
+    { id: 'am_michael', label: 'Michael (Nam Mỹ)', accent: 'us', gender: 'male' },
+    { id: 'bf_emma', label: 'Emma (Nữ Anh)', accent: 'uk', gender: 'female' },
+    { id: 'bm_george', label: 'George (Nam Anh)', accent: 'uk', gender: 'male' },
+  ];
 
   const win = typeof window !== 'undefined' ? window : {};
   const synth = () => (win.speechSynthesis && typeof win.SpeechSynthesisUtterance === 'function' ? win.speechSynthesis : null);
   const hasAudio = () => typeof win.Audio === 'function';
 
-  // ---------- Quy đổi tốc độ ----------
-  /** Giọng Windows trên máy (SAPI, OneCore): Chromium quy đổi rate thành nấc nguyên. */
+  // ---------- Quy đổi tốc độ & xếp hạng chất lượng giọng ----------
+  const isNaturalName = (name) => /\b(natural|neural|multilingual|premium|enhanced|siri)\b/i.test(String(name || ''));
+
+  /** Giọng Windows SAPI5 / OneCore cũ (David, Zira, Hazel…): Chromium đổi rate theo nấc nguyên. */
   function isSapi(voice) {
-    return !!voice && voice.localService === true && /^Microsoft\s/i.test(String(voice.name || ''));
+    return !!voice && voice.localService === true && /^Microsoft\s/i.test(String(voice.name || '')) && !isNaturalName(voice.name);
   }
 
   /** rate gửi cho SpeechSynthesisUtterance để nghe đúng tốc độ `speed` với giọng `voice`. */
@@ -44,13 +45,11 @@
     const sp = Number(speed) > 0 ? Number(speed) : 1;
     if (isSapi(voice)) {
       const k = Math.round(Math.log(sp) / STEP);
-      // Giữa nấc k: int(10·log10 rate) = k dù trình duyệt làm tròn về 0
       return k === 0 ? 1 : Math.pow(10, (k + Math.sign(k) * 0.5) / 10);
     }
     return Math.min(2, Math.max(0.5, sp));
   }
 
-  // ---------- Chọn giọng ----------
   const langOf = (v) => String((v && v.lang) || '').replace('_', '-').toLowerCase();
   /** Vùng của giọng ('us' | 'uk' | 'au' | 'ca') theo lang; giọng tiếng Anh vùng khác (en-IN…) → null. */
   function accentOf(voice) {
@@ -59,58 +58,92 @@
   }
   const isEnglish = (v) => langOf(v).startsWith('en');
   const isLocal = (v) => !!v && v.localService !== false;
-  /** Giọng Microsoft có sẵn của Windows (David, Zira, Mark, Hazel…): nguồn mặc định, chạy offline trên Chrome và Edge. */
-  const isMicrosoftLocal = (v) => isLocal(v) && /^Microsoft\s/i.test(String(v.name || '')) && !/online/i.test(String(v.name || ''));
+  /** Giọng Microsoft cục bộ cũ (SAPI5): giữ API để tương thích ngược, nhưng không còn được ưu tiên trên giọng Natural. */
+  const isMicrosoftLocal = (v) => isSapi(v);
 
-  /** Một từ tiếng Anh (không phải cụm, không phải câu): chỉ loại này được đọc bằng giọng trực tuyến khi người học bật. */
+  /** Mức độ tự nhiên của giọng Web Speech: 'natural' | 'standard' | 'legacy'. */
+  const isRoboticSynth = (name) => /\b(espeak|festival|flite|pico|speechd)\b/i.test(String(name || ''));
+  function voiceTier(voice) {
+    if (!voice) return 'legacy';
+    const name = String(voice.name || '');
+    if (isNaturalName(name)) return 'natural';
+    if (isSapi(voice) || isRoboticSynth(name)) return 'legacy';
+    return 'standard';
+  }
+
+  /** Điểm xếp hạng giọng: Natural cục bộ (320) > Natural trực tuyến (300) > Google/Hệ thống mới (200/150) > SAPI5 cũ (50) > eSpeak (40). */
+  function voiceScore(voice) {
+    if (!voice) return 0;
+    const tier = voiceTier(voice);
+    const localBonus = isLocal(voice) ? 20 : 0;
+    if (tier === 'natural') return 300 + localBonus;
+    if (tier === 'standard') return (/^Google\s/i.test(String(voice.name || '')) ? 200 : 150) + localBonus;
+    return isSapi(voice) ? 50 : 40;
+  }
+
+  /** Một từ tiếng Anh (không phải cụm, không phải câu). */
   function isSingleWord(text) {
     return /^\p{L}[\p{L}'’.-]{0,31}$/u.test(String(text ?? '').trim());
   }
 
+  function bestOf(list) {
+    if (!list.length) return null;
+    let best = list[0];
+    let bestS = voiceScore(best);
+    for (let i = 1; i < list.length; i++) {
+      const s = voiceScore(list[i]);
+      if (s > bestS) {
+        best = list[i];
+        bestS = s;
+      }
+    }
+    return best;
+  }
+
   /**
-   * Chọn giọng cho vùng `accent` từ danh sách `voices`.
-   * opts: { allowOnline, word (true nếu là từ đơn), uri (voiceURI người học chọn cho vùng này) }.
-   * Thứ tự: giọng người học chọn (nếu còn và được phép) → giọng trên máy đúng vùng → giọng trực tuyến đúng vùng
-   * (chỉ khi allowOnline và word) → vùng khác theo thứ tự Mỹ, Anh, Úc, Canada → giọng tiếng Anh khác.
-   * Trả về { voice, accent, fallback }; fallback = true khi không phải vùng được hỏi.
+   * Chọn giọng Web Speech tốt nhất cho vùng `accent`:
+   * opts: { allowOnline, allowOnlineSentences, word, uri }.
+   * Khi bật allowOnline (và word=true hoặc allowOnlineSentences=true), giọng Edge Natural / Google thắng SAPI5 cũ.
    */
   function pickVoice(voices, accent, opts = {}) {
     const want = ACCENTS.includes(accent) ? accent : 'us';
     const list = (voices || []).filter((v) => v && isEnglish(v));
-    const online = !!opts.allowOnline && !!opts.word;
+    const online = !!opts.allowOnline && (!!opts.word || !!opts.allowOnlineSentences);
     const allowed = (v) => isLocal(v) || online;
     if (opts.uri) {
       const v = list.find((x) => x.voiceURI === opts.uri && allowed(x) && accentOf(x) === want);
       if (v) return { voice: v, accent: want, fallback: false };
     }
     for (const a of [want, ...ACCENTS.filter((x) => x !== want)]) {
-      const same = list.filter((x) => accentOf(x) === a);
-      const v = same.find(isMicrosoftLocal) || same.find(isLocal) || same.find(allowed);
+      const same = list.filter((x) => accentOf(x) === a && allowed(x));
+      const v = bestOf(same);
       if (v) return { voice: v, accent: a, fallback: a !== want };
     }
-    const any = list.find(isMicrosoftLocal) || list.find(isLocal) || list.find(allowed);
+    const any = bestOf(list.filter(allowed));
     return any ? { voice: any, accent: accentOf(any), fallback: true } : { voice: null, accent: want, fallback: false };
   }
 
-  /** Giọng của một vùng để chọn trong Cài đặt: giọng trên máy, và giọng trực tuyến khi người học cho phép. */
+  /** Giọng của một vùng để chọn trong Cài đặt, sắp giọng tự nhiên nhất lên đầu. */
   function voicesFor(voices, accent, { allowOnline = false } = {}) {
-    return (voices || []).filter((v) => v && accentOf(v) === accent && (isLocal(v) || allowOnline));
+    return (voices || [])
+      .filter((v) => v && accentOf(v) === accent && (isLocal(v) || allowOnline))
+      .sort((a, b) => voiceScore(b) - voiceScore(a));
   }
 
-  /** Mỗi vùng có giọng không: { us: { local, online, label } … } (label: "Có sẵn" | "Chỉ trực tuyến" | "Chưa cài"). */
+  /** Mỗi vùng có giọng không: { us: { local, online, natural, label } … }. */
   function availability(voices, { allowOnline = false } = {}) {
     const out = {};
     for (const a of ACCENTS) {
       const same = (voices || []).filter((v) => v && accentOf(v) === a);
       const local = same.filter(isLocal).length;
       const online = same.length - local;
-      out[a] = { local, online, label: local ? 'Có sẵn' : online && allowOnline ? 'Chỉ trực tuyến' : 'Chưa cài' };
+      const natural = same.some((v) => (isLocal(v) || allowOnline) && voiceTier(v) === 'natural');
+      out[a] = { local, online, natural, label: local ? 'Có sẵn' : online && allowOnline ? 'Chỉ trực tuyến' : 'Chưa cài' };
     }
     return out;
   }
 
   // ---------- Bản ghi người thật ----------
-  /** Tệp âm thanh hợp lệ của thẻ: { us: 'tai-lieu/…', … } (bỏ khoá lạ và đường dẫn sai). */
   function recordings(item) {
     const out = {};
     const a = item && item.audio;
@@ -122,12 +155,8 @@
     return out;
   }
 
-  /**
-   * Tệp nên phát cho vùng `accent`: tệp đúng vùng, không có thì tệp vùng khác (fallback: true, hiện nhãn).
-   * null khi thẻ không có tệp hoặc người học tắt "Ưu tiên bản ghi".
-   */
-  function audioChoice(item, accent, { preferRecordings = false } = {}) {
-    if (preferRecordings !== true) return null;
+  function audioChoice(item, accent, { preferRecordings = true } = {}) {
+    if (preferRecordings === false) return null;
     const files = recordings(item);
     const want = ACCENTS.includes(accent) ? accent : 'us';
     if (files[want]) return { path: files[want], accent: want, fallback: false };
@@ -137,13 +166,11 @@
 
   // ---------- Xoay vòng giọng ----------
   let turn = 0;
-  /** Các vùng nghe được cho thẻ này: có tệp (nếu ưu tiên bản ghi) hoặc có giọng đọc được phép. */
   function accentsAvailable(item, voices, cfg = {}, word = true) {
-    const files = cfg.preferRecordings === true ? recordings(item) : {};
-    const online = !!cfg.allowOnline && word;
+    const files = cfg.preferRecordings !== false ? recordings(item) : {};
+    const online = !!cfg.allowOnline && (word || !!cfg.allowOnlineSentences);
     return ACCENTS.filter((a) => files[a] || (voices || []).some((v) => accentOf(v) === a && (isLocal(v) || online)));
   }
-  /** Vùng kế tiếp khi chọn "Xoay vòng": lần lượt qua các vùng nghe được. */
   function nextAccent(available) {
     const list = available && available.length ? available : ['us'];
     const a = list[turn % list.length];
@@ -174,7 +201,6 @@
   }
   const voices = () => (cache.length ? cache : refresh());
 
-  /** Chờ danh sách giọng: Chrome trả về [] ở lần gọi đầu và báo voiceschanged khi nạp xong. */
   function loadVoices(timeout = VOICE_WAIT) {
     if (!synth()) return Promise.resolve([]);
     if (voices().length) return Promise.resolve(cache);
@@ -186,23 +212,89 @@
     });
   }
 
-  /** Máy có giọng tiếng Anh trên máy không (thẻ nghe dùng được khi từ chưa có bản ghi). */
   const hasLocalEnglish = () => voices().some((v) => isEnglish(v) && isLocal(v));
   const env = () => ({ localVoice: hasLocalEnglish() });
   const canSpeak = () => !!synth() || hasAudio();
 
   // ---------- Cài đặt ----------
-  const DEFAULTS = { accent: 'us', speed: 1, allowOnline: false, preferRecordings: false, voices: { us: null, uk: null, au: null, ca: null } };
+  const DEFAULTS = {
+    accent: 'us',
+    speed: 1,
+    allowOnline: false,
+    allowOnlineSentences: false,
+    preferRecordings: true,
+    neural: true,
+    neuralVoices: { us: 'af_heart', uk: 'bf_emma' },
+    voices: { us: null, uk: null, au: null, ca: null },
+  };
   function cfg() {
     const st = TA.store && typeof TA.store.get === 'function' ? TA.store.get() : null;
     const sp = (st && st.settings && st.settings.speech) || {};
-    return { ...DEFAULTS, ...sp, voices: { ...DEFAULTS.voices, ...(sp.voices || {}) } };
+    return {
+      ...DEFAULTS,
+      ...sp,
+      neuralVoices: { ...DEFAULTS.neuralVoices, ...(sp.neuralVoices || {}) },
+      voices: { ...DEFAULTS.voices, ...(sp.voices || {}) },
+    };
   }
   const noteText = (actual, requested) => `giọng ${NAME[actual] || actual} thay cho giọng ${NAME[requested] || requested}`;
 
+  // ---------- Bộ đệm trạng thái & Blob URL cho Kokoro-82M ----------
+  let neuralProbe = { at: 0, info: null, inflight: null };
+  const blobCache = new Map();
+
+  function resetNeuralCache() {
+    neuralProbe = { at: 0, info: null, inflight: null };
+    for (const url of blobCache.values()) {
+      try { if (win.URL && typeof win.URL.revokeObjectURL === 'function') win.URL.revokeObjectURL(url); } catch { /* bỏ qua */ }
+    }
+    blobCache.clear();
+  }
+
+  async function neuralStatus({ force = false } = {}) {
+    if (!TA.sw || !TA.sw.enabled || typeof TA.sw.ttsStatus !== 'function') {
+      return { state: 'offline', message: 'Cần mở bằng biểu tượng Nhịp TOEIC để dùng giọng offline.' };
+    }
+    const now = Date.now();
+    if (!force && neuralProbe.info && now - neuralProbe.at < NEURAL_PROBE_TTL) {
+      return neuralProbe.info;
+    }
+    if (!force && neuralProbe.inflight) return neuralProbe.inflight;
+    neuralProbe.inflight = (async () => {
+      try {
+        // Kiểm tra /api/sw-status trước (luôn HTTP 200) để không sinh lỗi đỏ 503 khi engine chưa chạy.
+        const eng = await TA.sw.status();
+        if (!eng || eng.state !== 'ready') {
+          const info = { state: eng ? eng.state : 'stopped', message: (eng && eng.message) || '' };
+          neuralProbe = { at: Date.now(), info, inflight: null };
+          return info;
+        }
+        const info = await TA.sw.ttsStatus();
+        neuralProbe = { at: Date.now(), info, inflight: null };
+        return info;
+      } catch {
+        const info = { state: 'error', message: '' };
+        neuralProbe = { at: Date.now(), info, inflight: null };
+        return info;
+      }
+    })();
+    return neuralProbe.inflight;
+  }
+
+  function rememberBlobUrl(key, url) {
+    if (blobCache.has(key)) blobCache.delete(key);
+    blobCache.set(key, url);
+    while (blobCache.size > BLOB_CACHE_MAX) {
+      const oldest = blobCache.keys().next().value;
+      const oldUrl = blobCache.get(oldest);
+      blobCache.delete(oldest);
+      try { if (win.URL && typeof win.URL.revokeObjectURL === 'function') win.URL.revokeObjectURL(oldUrl); } catch { /* bỏ qua */ }
+    }
+  }
+
   // ---------- Phát ----------
   let current = null;   // Audio đang phát
-  let utter = null;     // utterance đang đọc: Chrome có thể thu gom utterance không còn tham chiếu và bỏ sự kiện
+  let utter = null;     // utterance đang đọc: giữ tham chiếu để Chrome không GC mất
   let seq = 0;          // lần phát mới nhất: lần cũ còn đang chờ thì bỏ
 
   function stop() {
@@ -212,7 +304,7 @@
     if (s) { try { s.cancel(); } catch { /* bỏ qua */ } }
   }
 
-  /** Phát tệp; true khi bắt đầu phát, false khi lỗi (tệp thiếu, định dạng không hỗ trợ, bị chặn). */
+  /** Phát tệp hoặc Blob URL; true khi bắt đầu phát, false khi lỗi. */
   function playFile(path, speed) {
     return new Promise((resolve) => {
       let settled = false;
@@ -236,6 +328,43 @@
     });
   }
 
+  async function tryNeural(text, requested, speed, c, my, opts = {}) {
+    if (c.neural === false && !opts.forceNeural) return null;
+    if (!TA.sw || !TA.sw.enabled || typeof TA.sw.ttsSpeak !== 'function' || !hasAudio()) return null;
+    if (!win.URL || typeof win.URL.createObjectURL !== 'function') return null;
+
+    const info = await neuralStatus({ force: !!opts.forceNeural });
+    if (my !== seq) return { ok: false, cancelled: true };
+    if (!info || info.state !== 'ready') return null;
+
+    const actualAccent = (requested === 'uk' || requested === 'au') ? 'uk' : 'us';
+    const voiceId = opts.neuralVoice || (actualAccent === 'uk' ? c.neuralVoices?.uk : c.neuralVoices?.us) || (actualAccent === 'uk' ? 'bf_emma' : 'af_heart');
+    const sp = Math.min(1.5, Math.max(0.6, Number(speed) || 1));
+    const cacheKey = `${info.variant || 'v'}:${voiceId}:${sp.toFixed(2)}:${text}`;
+    let blobUrl = blobCache.get(cacheKey);
+    if (!blobUrl) {
+      try {
+        const blob = await TA.sw.ttsSpeak({ text, accent: actualAccent, voice: voiceId, speed: sp });
+        if (my !== seq) return { ok: false, cancelled: true };
+        blobUrl = win.URL.createObjectURL(blob);
+        rememberBlobUrl(cacheKey, blobUrl);
+      } catch {
+        return null;
+      }
+    } else {
+      rememberBlobUrl(cacheKey, blobUrl);
+    }
+
+    const ok = await playFile(blobUrl, 1);
+    if (my !== seq) return { ok: false, cancelled: true };
+    if (!ok) {
+      blobCache.delete(cacheKey);
+      return null;
+    }
+    const note = actualAccent !== requested ? noteText(actualAccent, requested) : '';
+    return { ok: true, source: 'neural', accent: actualAccent, requested, note, voice: voiceId };
+  }
+
   /** Đọc bằng giọng máy; luôn đặt lang, rate và voice (nếu có). true khi bắt đầu đọc. */
   function speakTTS(text, voice, speed, lang) {
     const s = synth();
@@ -249,7 +378,6 @@
       if (voice) u.voice = voice;
       u.rate = rateFor(voice, speed);
       u.onstart = () => finish(true);
-      // 'interrupted'/'canceled': người học bấm nghe lại, không phải lỗi; 'not-allowed': chưa bấm vào trang
       u.onerror = (e) => finish(!!e && (e.error === 'interrupted' || e.error === 'canceled'));
       try {
         if (s.paused) s.resume();
@@ -258,13 +386,15 @@
         finish(false);
         return;
       }
-      setTimeout(() => finish(true), VOICE_WAIT); // vài trình duyệt không báo 'start'
+      setTimeout(() => finish(true), VOICE_WAIT);
     });
   }
 
   /**
-   * Đọc một thẻ hoặc một chuỗi. Thẻ có tệp và người học ưu tiên bản ghi: phát tệp đúng vùng, không có thì
-   * tệp vùng khác (kèm nhãn), tệp lỗi thì dùng giọng máy. Câu (kind 'sentence') luôn dùng giọng trên máy.
+   * Đọc một thẻ hoặc một chuỗi theo thứ tự ưu tiên:
+   *   1. Bản ghi người thật (vocab.audio, khi preferRecordings !== false)
+   *   2. Giọng neural offline Kokoro-82M (khi mở bằng Nhip.cmd và đã tải model)
+   *   3. Giọng trình duyệt (Web Speech) ưu tiên Natural/Neural trước SAPI5 cũ.
    */
   async function say(input, opts = {}) {
     stop();
@@ -290,18 +420,49 @@
       if (ok) return { ok: true, source: 'file', accent: file.accent, requested, note: file.fallback ? noteText(file.accent, requested) : '' };
       fileNote = 'giọng máy thay cho bản ghi (không mở được tệp)';
     }
-    const pick = pickVoice(list, requested, { allowOnline: c.allowOnline, word, uri: c.voices[requested] });
+
+    const pick = pickVoice(list, requested, {
+      allowOnline: c.allowOnline,
+      allowOnlineSentences: c.allowOnlineSentences,
+      word,
+      uri: c.voices[requested],
+    });
+
+    // Giữ giọng Natural đúng vùng Úc/Canada nếu người học đã tự cài; các trường hợp còn lại ưu tiên Kokoro neural offline.
+    const exactNaturalWeb = !pick.fallback && pick.voice && voiceTier(pick.voice) === 'natural' && (requested === 'au' || requested === 'ca');
+    if (!exactNaturalWeb) {
+      const nr = await tryNeural(text, requested, speed, c, my, opts);
+      if (nr) {
+        if (nr.cancelled) return nr;
+        if (nr.ok) {
+          if (fileNote && !nr.note) nr.note = fileNote;
+          return nr;
+        }
+      }
+    }
+
     const ok = await speakTTS(text, pick.voice, speed, LANG[requested]);
     if (my !== seq) return { ok: false, cancelled: true };
     const note = fileNote || (pick.voice && pick.fallback && pick.accent ? noteText(pick.accent, requested) : '');
-    return { ok, source: ok ? 'tts' : null, accent: pick.accent || requested, requested, note, voice: pick.voice ? pick.voice.name : '', reason: ok ? '' : 'blocked' };
+    return {
+      ok,
+      source: ok ? 'tts' : null,
+      accent: pick.accent || requested,
+      requested,
+      note,
+      voice: pick.voice ? pick.voice.name : '',
+      tier: pick.voice ? voiceTier(pick.voice) : 'legacy',
+      reason: ok ? '' : 'blocked',
+    };
   }
 
   TA.speech = {
-    ACCENTS, LANG, NAME, SPEEDS, SLOW,
-    isSapi, isMicrosoftLocal, rateFor, accentOf, isSingleWord, pickVoice, voicesFor, availability,
+    ACCENTS, LANG, NAME, SPEEDS, SLOW, NEURAL_VOICES,
+    isSapi, isMicrosoftLocal, voiceTier, voiceScore, rateFor, accentOf, isSingleWord,
+    pickVoice, voicesFor, availability,
     recordings, audioChoice, accentsAvailable, nextAccent, resetTurn,
     voices, loadVoices, onVoices, hasLocalEnglish, env, canSpeak, cfg,
+    neuralStatus, resetNeuralCache,
     say, stop, playFile, speakTTS,
   };
 })(window.TA);

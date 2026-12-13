@@ -24,6 +24,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'du-lieu');
 const APP_ID = 'nhip-toeic';
 const FIRST_PORT = 5180, LAST_PORT = 5189;
+export const LAUNCH_LOCK = '.launch.lock';
+export const LOCK_STALE_MS = 90000;
+const SW_STATES = new Set(['missing', 'starting', 'ready', 'stopped', 'error', 'disabled']);
 // Hộp thoại lỗi tự đóng sau ngần này: trình mở không được nằm chờ mãi (giữ khoá tệp chạy và thư mục cài) khi không ai bấm OK
 const ALERT_MS = 10 * 60 * 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -40,13 +43,130 @@ function parseArgs(argv) {
 
 const readText = (f) => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return ''; } };
 
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+}
+
+/**
+ * Khoá chống bấm đúp (lockfile atomic cờ `wx`): kiểm PID còn sống và hạn stale timeout để bấm đúp biểu tượng không mở
+ * hai máy chủ hay hai thẻ trình duyệt trùng nhau. Trả `{ acquired, file, pid, release }`.
+ */
+export function acquireLaunchLock(dataDir = DATA, { pid = process.pid, now = Date.now, staleMs = LOCK_STALE_MS, alive = isPidAlive } = {}) {
+  fs.mkdirSync(dataDir, { recursive: true });
+  const file = path.join(dataDir, LAUNCH_LOCK);
+  const payload = `${JSON.stringify({ pid, at: now() })}\n`;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      fs.writeFileSync(file, payload, { flag: 'wx' });
+      let released = false;
+      return {
+        acquired: true,
+        file,
+        pid,
+        release: () => {
+          if (released) return;
+          released = true;
+          releaseLaunchLock(file, pid);
+        },
+      };
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+      let info = null;
+      try { info = JSON.parse(readText(file)); } catch { info = null; }
+      let mtimeMs = 0;
+      try { mtimeMs = fs.statSync(file).mtimeMs; } catch { /* vừa bị giải phóng */ }
+      const oldPid = Number(info?.pid) || 0;
+      const at = Number(info?.at) || mtimeMs || 0;
+      const age = now() - at;
+      const freshEmpty = !oldPid && age >= 0 && age < 2000;
+      const active = (oldPid > 0 && alive(oldPid) && age >= 0 && age < staleMs) || freshEmpty;
+      if (active) return { acquired: false, file, pid: oldPid, release: () => {} };
+      try { fs.rmSync(file, { force: true }); } catch { /* tiến trình khác đã dọn */ }
+    }
+  }
+  return { acquired: false, file, pid: 0, release: () => {} };
+}
+
+/** Chỉ gỡ tệp khoá nếu đúng PID đang giữ (không bao giờ xoá nhầm khoá của tiến trình khác). */
+export function releaseLaunchLock(file, pid = process.pid) {
+  try {
+    const raw = readText(file);
+    if (raw) {
+      const info = JSON.parse(raw);
+      if (info && Number(info.pid) && Number(info.pid) !== pid) return;
+    }
+    fs.rmSync(file, { force: true });
+  } catch { /* bỏ qua */ }
+}
+
+const isSocketReset = (err) => {
+  const code = String(err?.cause?.code || err?.code || '');
+  const msg = String(err?.cause?.message || err?.message || '');
+  return /^(ECONNRESET|EPIPE|UND_ERR_SOCKET|UND_ERR_CLOSED)$/.test(code) || /other side closed|socket/i.test(msg);
+};
+
+/**
+ * Xác minh chữ ký máy chủ Nhịp trên cổng đang lắng nghe: header `X-Nhip-Server: 1` trên `/` hoặc `/api/sw-status`,
+ * thẻ `<meta name="nhip-server">` trong HTML `/`, hoặc JSON `/api/sw-status` hợp lệ. Tránh nhận nhầm dịch vụ lạ trên cổng 5180.
+ */
+export async function probeNhipSignature(port, token = '') {
+  // connection: 'close' tránh để lại socket keep-alive quá hạn trong pool undici
+  const headers = token ? { cookie: `nhip_token=${token}`, connection: 'close' } : { connection: 'close' };
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/`, { headers, signal: AbortSignal.timeout(1500) });
+    if (r.headers.get('x-nhip-server') === '1') { await r.body?.cancel?.().catch(() => {}); return true; }
+    const ct = String(r.headers.get('content-type') || '');
+    if (r.status === 200 && /html/i.test(ct)) {
+      const html = await r.text().catch(() => '');
+      if (/<meta\s[^>]*name=["']nhip-server["']/i.test(html)) return true;
+    } else {
+      await r.body?.cancel?.().catch(() => {});
+    }
+  } catch { /* thử tiếp /api/sw-status */ }
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/sw-status`, { headers, signal: AbortSignal.timeout(1500) });
+    if (r.headers.get('x-nhip-server') === '1') { await r.body?.cancel?.().catch(() => {}); return true; }
+    if (r.status === 200) {
+      const j = await r.json().catch(() => null);
+      if (j && typeof j === 'object' && typeof j.state === 'string' && SW_STATES.has(j.state)) return true;
+    } else {
+      await r.body?.cancel?.().catch(() => {});
+    }
+  } catch { /* bỏ qua */ }
+  return false;
+}
+
 /** 'nhip': Nhịp của thư mục này; 'khac': cổng có chương trình khác (kể cả Nhịp của thư mục khác); 'trong': không ai nghe. */
 export async function probe(port, token) {
+  const headers = token ? { cookie: `nhip_token=${token}`, connection: 'close' } : { connection: 'close' };
+  let r = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      r = await fetch(`http://127.0.0.1:${port}/api/health`, { headers, signal: AbortSignal.timeout(1500) });
+      break;
+    } catch (err) {
+      if (attempt === 0 && isSocketReset(err)) continue;
+      return 'trong';
+    }
+  }
+  if (!r) return 'trong';
   try {
-    const r = await fetch(`http://127.0.0.1:${port}/api/health`, { headers: token ? { cookie: `nhip_token=${token}` } : {}, signal: AbortSignal.timeout(1500) });
-    if (r.status !== 200) return 'khac';
+    if (r.status !== 200) { await r.body?.cancel?.().catch(() => {}); return 'khac'; }
     const j = await r.json().catch(() => ({}));
-    return j.app === APP_ID ? 'nhip' : 'khac';
+    if (j.app !== APP_ID) return 'khac';
+    if (r.headers.get('x-nhip-server') === '1') return 'nhip';
+    if (await probeNhipSignature(port, token)) return 'nhip';
+    // Tương thích bản máy chủ cũ chưa gửi header X-Nhip-Server: bắt buộc kiểm xác thực cookie bí mật (không có cookie phải trả 401)
+    if (token) {
+      const anon = await fetch(`http://127.0.0.1:${port}/api/health`, { headers: { connection: 'close' }, signal: AbortSignal.timeout(1500) }).catch(() => null);
+      if (anon) {
+        const st = anon.status;
+        await anon.body?.cancel?.().catch(() => {});
+        if (st === 401) return 'nhip';
+      }
+    }
+    return 'khac';
   } catch { return 'trong'; }
 }
 
@@ -106,56 +226,67 @@ async function main() {
   try { process.chdir(os.tmpdir()); } catch { /* bỏ qua */ }
   const a = parseArgs(process.argv.slice(2));
   fs.mkdirSync(path.join(DATA, 'nhat-ky'), { recursive: true });
-  // Kiểm thử cài đặt tự động (tools/install-e2e.mjs) mở Nhịp bằng lối tắt, ứng dụng macOS thật, không truyền được tham số:
-  // biến NHIP_KHONG_MO=1 hoặc tệp du-lieu/.khong-mo-trinh-duyet thay cho --khong-mo (trang thật mở ra sẽ giữ máy chủ chạy mãi)
-  if (process.env.NHIP_KHONG_MO === '1' || fs.existsSync(path.join(DATA, '.khong-mo-trinh-duyet'))) a['khong-mo'] = true;
-  const token = readText(path.join(DATA, '.token'));
-  const saved = Number(readText(path.join(DATA, '.cong'))) || 0;
-  const wanted = Number(a.port) || 0;
-  const order = [...new Set([wanted, saved, ...Array.from({ length: LAST_PORT - FIRST_PORT + 1 }, (_, i) => FIRST_PORT + i)].filter(Boolean))];
+  const lock = acquireLaunchLock(DATA);
+  if (!lock.acquired) {
+    console.log('Nhịp đang được mở, bỏ qua lần bấm trùng.');
+    return 0;
+  }
+  try {
+    // Kiểm thử cài đặt tự động (tools/install-e2e.mjs) mở Nhịp bằng lối tắt, ứng dụng macOS thật, không truyền được tham số:
+    // biến NHIP_KHONG_MO=1 hoặc tệp du-lieu/.khong-mo-trinh-duyet thay cho --khong-mo (trang thật mở ra sẽ giữ máy chủ chạy mãi)
+    if (process.env.NHIP_KHONG_MO === '1' || fs.existsSync(path.join(DATA, '.khong-mo-trinh-duyet'))) a['khong-mo'] = true;
+    const token = readText(path.join(DATA, '.token'));
+    const saved = Number(readText(path.join(DATA, '.cong'))) || 0;
+    const wanted = Number(a.port) || 0;
+    const order = [...new Set([wanted, saved, ...Array.from({ length: LAST_PORT - FIRST_PORT + 1 }, (_, i) => FIRST_PORT + i)].filter(Boolean))];
 
-  let port = 0;
-  for (const p of order) {
-    const s = await probe(p, token);
-    if (s === 'nhip') {
-      if (!a['khong-mo']) openApp(`http://127.0.0.1:${p}/`);
-      console.log(`Nhịp đang chạy tại http://127.0.0.1:${p}/`);
-      return 0;
+    let port = 0;
+    for (const p of order) {
+      const s = await probe(p, token);
+      if (s === 'nhip') {
+        if (!a['khong-mo']) openApp(`http://127.0.0.1:${p}/`);
+        console.log(`Nhịp đang chạy tại http://127.0.0.1:${p}/`);
+        return 0;
+      }
+      if (s === 'trong' && !port) port = p;
+      if (port && p !== saved && p !== wanted) break; // đã có cổng trống; cổng đã lưu, cổng được chỉ định đều đã dò
     }
-    if (s === 'trong' && !port) port = p;
-    if (port && p !== saved && p !== wanted) break; // đã có cổng trống; cổng đã lưu, cổng được chỉ định đều đã dò
-  }
-  if (!port) {
-    await alert(`Không mở được Nhịp: các cổng ${FIRST_PORT}–${LAST_PORT} đều đang bị chương trình khác dùng. Khởi động lại máy rồi thử lại.`, { kind: 'error', timeoutMs: ALERT_MS });
-    return 1;
-  }
+    if (!port) {
+      lock.release();
+      await alert(`Không mở được Nhịp: các cổng ${FIRST_PORT}–${LAST_PORT} đều đang bị chương trình khác dùng. Khởi động lại máy rồi thử lại.`, { kind: 'error', timeoutMs: ALERT_MS });
+      return 1;
+    }
 
-  const log = path.join(DATA, 'nhat-ky', 'may-chu.log');
-  const fd = fs.openSync(log, 'w');
-  const args = [path.join(ROOT, 'tools', 'server.mjs'), '--port', String(port), '--tu-tat', ...(a['tu-tat'] ? [String(a['tu-tat'])] : [])];
-  // Tách hẳn khỏi trình mở: không cửa sổ (Windows), phiên riêng (macOS, Linux); trình mở thoát mà máy chủ vẫn chạy
-  const child = spawn(process.execPath, args, { cwd: ROOT, detached: true, windowsHide: true, stdio: ['ignore', fd, fd] });
-  let exited = null;
-  child.once('exit', (code) => { exited = code ?? -1; });
-  child.once('error', (err) => { exited = -1; fs.appendFileSync(log, `\n${err.message}\n`); });
+    const log = path.join(DATA, 'nhat-ky', 'may-chu.log');
+    const fd = fs.openSync(log, 'w');
+    const args = [path.join(ROOT, 'tools', 'server.mjs'), '--port', String(port), '--tu-tat', ...(a['tu-tat'] ? [String(a['tu-tat'])] : [])];
+    // Tách hẳn khỏi trình mở: không cửa sổ (Windows), phiên riêng (macOS, Linux); trình mở thoát mà máy chủ vẫn chạy
+    const child = spawn(process.execPath, args, { cwd: ROOT, detached: true, windowsHide: true, stdio: ['ignore', fd, fd] });
+    let exited = null;
+    child.once('exit', (code) => { exited = code ?? -1; });
+    child.once('error', (err) => { exited = -1; fs.appendFileSync(log, `\n${err.message}\n`); });
 
-  const t0 = Date.now();
-  let up = false;
-  while (Date.now() - t0 < 60000 && exited === null) {
-    await sleep(250);
-    if (await probe(port, readText(path.join(DATA, '.token'))) === 'nhip') { up = true; break; }
+    const t0 = Date.now();
+    let up = false;
+    while (Date.now() - t0 < 60000 && exited === null) {
+      await sleep(250);
+      if (await probe(port, readText(path.join(DATA, '.token'))) === 'nhip') { up = true; break; }
+    }
+    fs.closeSync(fd);
+    if (!up) {
+      if (exited === null) { try { child.kill(); } catch { /* bỏ qua */ } }
+      lock.release();
+      await alert(`Không mở được Nhịp${exited !== null ? ` (máy chủ dừng, mã ${exited})` : ' (máy chủ không trả lời sau 60 giây)'}.\n\n${logTail(log)}\n\nNhật ký: ${log}`, { kind: 'error', timeoutMs: ALERT_MS });
+      return 1;
+    }
+    child.unref();
+    const url = `http://127.0.0.1:${port}/`;
+    if (!a['khong-mo']) openApp(url);
+    console.log(`Đã mở Nhịp tại ${url} (tự tắt khi bạn đóng mọi trang Nhịp).`);
+    return 0;
+  } finally {
+    lock.release();
   }
-  fs.closeSync(fd);
-  if (!up) {
-    if (exited === null) { try { child.kill(); } catch { /* bỏ qua */ } }
-    await alert(`Không mở được Nhịp${exited !== null ? ` (máy chủ dừng, mã ${exited})` : ' (máy chủ không trả lời sau 60 giây)'}.\n\n${logTail(log)}\n\nNhật ký: ${log}`, { kind: 'error', timeoutMs: ALERT_MS });
-    return 1;
-  }
-  child.unref();
-  const url = `http://127.0.0.1:${port}/`;
-  if (!a['khong-mo']) openApp(url);
-  console.log(`Đã mở Nhịp tại ${url} (tự tắt khi bạn đóng mọi trang Nhịp).`);
-  return 0;
 }
 
 const real = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };

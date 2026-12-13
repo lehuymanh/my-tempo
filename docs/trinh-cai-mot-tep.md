@@ -27,7 +27,9 @@ CI: `.github/workflows/dong-goi-windows.yml` (gắn tag) và job `trinh-cai-mot-
   sót), xoá thư mục mã cũ (`[InstallDelete]`), không đụng `du-lieu`, `content\sessions`, `content\_inbox`, `tai-lieu`,
   `engine\.venv`. Sau khi chép chạy `tools\install.mjs --target {app} --no-shortcuts --no-open` tại chỗ (dấu nhận bản cài, dữ liệu
   Grader cũ, dựng lại `data\content.js`, MCP). Bản cài từ zip ở cùng thư mục: gỡ mục Ứng dụng cũ `NhipTOEIC` (chỉ khi
-  `InstallLocation` trùng) và `Go-cai-dat-Nhip.cmd`.
+  `InstallLocation` trùng) và `Go-cai-dat-Nhip.cmd`. Ở trang kết thúc (`wpFinished`), hai ô "Mở Nhịp TOEIC ngay" (`launch.mjs`) và
+  "Cài thêm Nói & Viết" (`Cai-dat-Noi-Viet.cmd`) tự bỏ chọn lẫn nhau (`RunListClickCheck`, `NextButtonClick`) để không chạy song
+  song gây tranh chấp tệp. Mỗi lần `RunHelper` chạy xong đều xoá ngay `{tmp}\nhip-setup.ps1` trong khối `finally`.
 - **Gỡ** (`unins000.exe`): hộp thoại "Gỡ, giữ dữ liệu học" / "Gỡ sạch (dữ liệu học vào Thùng rác)" / "Huỷ, chưa gỡ gì", không hẹn
   giờ, không có khiên UAC. Rồi chạy lại chính trình gỡ với `/SILENT /CHEDO=giu|sach /HOI=1` và thoát ngay, vì hai lý do:
   - Inno hỏi "có chắc gỡ" SAU `InitializeUninstall`, mà việc xoá phải làm TRONG `InitializeUninstall`: chỉ ở đó trả `False` mới
@@ -38,9 +40,11 @@ CI: `.github/workflows/dong-goi-windows.yml` (gắn tag) và job `trinh-cai-mot-
   2. Xoá tệp ứng dụng, kể cả `engine\.venv`; giữ dữ liệu học, dấu nhận bản cài và `unins000.*`.
   3. Còn tệp không xoá được: ghi báo cáo "Gỡ chưa xong: còn N tệp…" và trả `False`. Mục Ứng dụng, lối tắt, `unins000.exe` còn
      nguyên, nên gỡ lại được. Mã thoát khác 0.
-  4. Gỡ sạch: chỉ sau khi tệp ứng dụng đã hết mới gom dữ liệu học vào một thư mục rồi chuyển vào Thùng rác.
+  4. Gỡ sạch: chỉ sau khi tệp ứng dụng đã hết mới gom dữ liệu học vào một thư mục có dấu thời gian đến giây (`yyyy-mm-dd hh.mm.ss`,
+     thêm hậu tố `-2…` nếu trùng tên) rồi chuyển vào Thùng rác.
 - **Báo cáo cuối** do một tiến trình PowerShell tách riêng hiện (`nhip-setup.ps1 -Viec BaoCao`). Hộp thoại của chính lượt im lặng
-  tự đóng sau một hai giây khi Inno chuẩn bị thoát (Inno 6.7). Nhật ký: `%TEMP%\Nhip-go-cai-dat.log`.
+  tự đóng sau một hai giây khi Inno chuẩn bị thoát (Inno 6.7). Tiến trình báo cáo tự xoá `%TEMP%\Nhip-go-cai-dat.ps1` (và tệp báo
+  cáo tạm) sau khi đọc; nếu `Exec` không chạy được thì `WriteReport` dọn ngay hai tệp này. Nhật ký: `%TEMP%\Nhip-go-cai-dat.log`.
 - **Dòng lệnh**: `unins000.exe /VERYSILENT` gỡ, giữ dữ liệu học; thêm `/CHEDO=sach` để gỡ sạch.
 
 ## Thùng rác có thể xoá vĩnh viễn mà vẫn báo thành công
@@ -49,12 +53,29 @@ Khi làm thử, `SHFileOperation` (`FOF_ALLOWUNDO | FOF_WANTNUKEWARNING`, cùng 
 (8 GB, có đường dẫn sâu). Nó xoá vĩnh viễn thư mục đó mà không hỏi, rồi vẫn trả 0. Vì vậy `nhip-setup.ps1` làm hai việc:
 
 - **Kiểm trước** (`Test-Recyclable`): cỡ dữ liệu so với sức chứa Thùng rác của ổ đĩa (`BitBucket\Volume\{GUID}\MaxCapacity`),
-  `NukeOnDelete`, độ dài đường dẫn sau khi vào `$Recycle.Bin`. Không chắc an toàn thì không chuyển (mã 6): dữ liệu nguyên chỗ,
-  lượt gỡ dừng, báo người học.
-- **Kiểm lại** (`Test-InBin`): sau khi chuyển, xem mục có thật trong Thùng rác không. Không thấy thì báo thật (mã 5): "có thể đã bị
+  `NukeOnDelete`, độ dài đường dẫn sau khi vào `$Recycle.Bin`. Khi chuẩn hoá đường dẫn, duyệt tệp hoặc gom thư mục mà gặp
+  `[System.IO.PathTooLongException]` (hoặc lỗi vượt giới hạn đường dẫn Windows qua `Test-PathTooLongError`), `nhip-setup.ps1` cũng
+  bắt và trả mã thoát `6`. Không chắc an toàn thì không chuyển (mã `6`): dữ liệu nguyên chỗ, lượt gỡ dừng, báo người học.
+- **Kiểm lại** (`Test-InBin`): sau khi chuyển, xem mục có thật trong Thùng rác không. Không thấy thì báo thật (mã `5`): "có thể đã bị
   xoá vĩnh viễn", không hứa "khôi phục được".
 
-Trình gỡ của gói zip (`tools/install.mjs` → `trashUserData` → `dialog.mjs trash`) chưa có hai lớp này: việc cần làm tiếp.
+Trình gỡ của gói zip (`tools/install.mjs` → `trashUserData` → `dialog.mjs trash`) cũng đã áp dụng hai lớp kiểm tra này và đặt tên
+thư mục gom kèm giây (`HH.mm.ss` + hậu tố `-2…` nếu trùng).
+
+## Ổn định trình mở, cập nhật và gói cài
+
+- **Chống bấm đúp & xác minh cổng (`tools/launch.mjs`):** tạo khoá tệp nguyên tử `du-lieu/.launch.lock` (`wx`, kiểm PID còn sống,
+  tự coi là khoá cũ sau 90 giây) để hai lần nhấp đúp liên tiếp không khởi chạy hai máy chủ song song. Khi dò cổng 5180 (và các cổng
+  kế tiếp), trình mở xác minh đúng chữ ký Nhịp (`X-Nhip-Server: 1` trên `/` hoặc `/api/sw-status`, `<meta name="nhip-server">`, JSON
+  `/api/sw-status`, dự phòng 401 cho bản cũ) thay vì nhầm dịch vụ khác đang chiếm cổng.
+- **Cập nhật & gỡ gói zip / macOS (`tools/install.mjs`, `tools/package.mjs`):** khi cài đè/cập nhật, `runInstall` gọi thêm
+  `stopLeftoverProcesses(target)` (Windows và macOS) sau bước tắt mềm để dọn tiến trình còn sót trước khi chép tệp. Trong
+  `Go-cai-dat-Nhip.cmd` (gói zip Windows), mọi lệnh `copy /y` sang `%TEMP%` đều kiểm `if errorlevel 1` để dừng an toàn nếu không
+  chép được; trên macOS, `Go-cai-dat-Nhip.command` chạy `cd /tmp || true` trước khi gọi `install.mjs --uninstall` để không giữ thư
+  mục cài làm thư mục làm việc hiện tại.
+- **Cài thêm Nói & Viết (`Cai-dat-Noi-Viet.cmd`):** khi tự tải `uv` từ GitHub, ép TLS 1.2
+  (`[Net.ServicePointManager]::SecurityProtocol`), đặt giới hạn thời gian `-TimeoutSec 60` và thử lại 2 lần (tối đa 3 lượt tải,
+  nghỉ 3 giây giữa các lượt) trước khi chuyển sang `winget` và hướng dẫn kiểm tra mạng/VPN.
 
 ## Ký số (chưa làm)
 

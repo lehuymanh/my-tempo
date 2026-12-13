@@ -573,9 +573,15 @@
       if (wt) draft.writingTitle = String(wt.value || '');
     });
     if (typeof ctx.guard === 'function') {
-      ctx.guard(() => (tasks.upload
-        ? 'Video đề Speaking đang tải lên. Rời trang thì việc tải vẫn chạy tiếp, nhưng đóng hoặc tải lại thẻ này sẽ phải tải lại từ đầu. Vẫn rời trang?'
-        : null));
+      ctx.guard(() => {
+        if (tasks.upload) {
+          return 'Video đề Speaking đang tải lên. Rời trang thì việc tải vẫn chạy tiếp, nhưng đóng hoặc tải lại thẻ này sẽ phải tải lại từ đầu. Vẫn rời trang?';
+        }
+        if (tasks.writingSending) {
+          return 'Đề Writing đang được gửi và dựng bản nháp 8 câu. Rời trang lúc này có thể làm bạn bỏ lỡ kết quả nhập. Vẫn rời trang?';
+        }
+        return null;
+      });
     }
 
     // ---- Trash banner ----

@@ -112,7 +112,10 @@
             <span class="chip chip--accent">${TA.icon('check')}Bộ máy sẵn sàng</span>
             ${st.version ? html`<span class="xs muted sw-version">Phiên bản ${st.version}</span>` : ''}
           </div>
-          <button type="button" class="btn btn--ghost btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
+          <div class="row-wrap">
+            <button type="button" class="btn btn--ghost btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-sw-restart>${TA.icon('bolt')}Khởi động lại bộ máy</button>
+          </div>
         </div>
         ${st.message ? html`<p class="small muted sw-status__msg">${st.message}</p>` : ''}
       </section>`;
@@ -208,7 +211,8 @@
           <h2 class="sw-status__title">Bộ máy Nói &amp; Viết đang dừng</h2>
           <p class="small muted">${st.message || 'Bộ máy Nói & Viết hiện không chạy. Đóng mọi trang Nhịp, chờ khoảng 2 phút để Nhịp tự tắt, rồi bấm biểu tượng Nhịp TOEIC để mở lại và bấm Kiểm tra lại.'}</p>
           <div class="row-wrap sw-status__actions">
-            <button type="button" class="btn btn--primary btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
+            <button type="button" class="btn btn--primary btn--sm" data-sw-restart>${TA.icon('bolt')}Khởi động lại bộ máy</button>
+            <button type="button" class="btn btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
           </div>
         </section>`;
     }
@@ -227,7 +231,8 @@
         ${st.detail ? html`<details class="sw-status__detail"><summary class="xs muted">Xem chi tiết kỹ thuật</summary><pre class="prompt-box xs">${st.detail}</pre></details>` : ''}
         <p class="xs muted">Gợi ý: xem nhật ký máy chủ trong tệp <code>du-lieu/nhat-ky/may-chu.log</code> ở thư mục Nhịp.</p>
         <div class="row-wrap sw-status__actions">
-          <button type="button" class="btn btn--primary btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
+          <button type="button" class="btn btn--primary btn--sm" data-sw-restart>${TA.icon('bolt')}Khởi động lại bộ máy</button>
+          <button type="button" class="btn btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
         </div>
       </section>`;
   }
@@ -403,7 +408,63 @@
         }
       };
 
+      let restarting = false;
+      const restartEngine = async (btn) => {
+        if (!alive || restarting) return;
+        if (!TA.sw || typeof TA.sw.restart !== 'function') {
+          check();
+          return;
+        }
+        restarting = true;
+        if (btn) btn.disabled = true;
+        clearPending();
+        startingSince = Date.now();
+        paint({
+          state: 'starting',
+          message: 'Đang khởi động lại bộ máy Nói & Viết… Trang sẽ tự cập nhật khi sẵn sàng.',
+          version: '',
+        });
+        const c = new AbortController();
+        ctrl = c;
+        try {
+          const st = await TA.sw.restart({ signal: c.signal });
+          if (!alive || ctrl !== c) return;
+          if (st && st.state === 'ready') {
+            startingSince = null;
+            restarting = false;
+            paint(st);
+            if (TA.ui && TA.ui.toast) TA.ui.toast('Bộ máy Nói & Viết đã khởi động lại và sẵn sàng.', { type: 'ok' });
+            return;
+          }
+          if (st && (st.state === 'error' || st.state === 'missing' || st.state === 'offline')) {
+            startingSince = null;
+            restarting = false;
+            paint(st);
+            return;
+          }
+          paint({
+            state: 'starting',
+            message: (st && st.message) || 'Bộ máy Nói & Viết đang khởi động lại… Trang sẽ tự cập nhật mỗi 2 giây.',
+            version: (st && st.version) || '',
+          });
+          restarting = false;
+          timer = setTimeout(() => check({ polling: true }), POLL_MS);
+        } catch (err) {
+          restarting = false;
+          if (!alive || (err && err.name === 'AbortError')) return;
+          startingSince = null;
+          const msg = (err && (err.userMessage || err.message)) || 'Không khởi động lại được bộ máy Nói & Viết.';
+          if (TA.ui && TA.ui.toast) TA.ui.toast(msg, { type: 'error', timeout: 7000 });
+          if (err && err.status === 409) {
+            check({ polling: true });
+            return;
+          }
+          paint({ state: 'error', message: msg, version: '' });
+        }
+      };
+
       ctx.on('click', '[data-sw-retry]', () => check());
+      ctx.on('click', '[data-sw-restart]', (e, btn) => restartEngine(btn));
       ctx.on('click', '[data-sw-tab]', (e, btn) => {
         const id = btn.dataset.swTab;
         if (id && id !== activeTabId) mountTab(id, { syncUrl: true });

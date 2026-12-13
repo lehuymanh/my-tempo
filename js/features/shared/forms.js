@@ -186,6 +186,7 @@
         const dupHint = el.querySelector('[data-dup]');
         // Khối chi tiết: nghe, ảnh riêng (IndexedDB); vẽ lại tại chỗ sau khi thêm hoặc bỏ ảnh
         const box = el.querySelector('[data-detail-box]');
+        let onDetailFile = null;
         if (box) {
           let busy = false;
           const onFile = async (file) => {
@@ -201,6 +202,7 @@
             busy = false;
             draw();
           };
+          onDetailFile = onFile;
           const draw = () => {
             const it = TA.store.get().vocab.find((v) => v.id === card.id);
             if (!it || !box.isConnected) return;
@@ -550,7 +552,14 @@
                 imgPicker.hidden = true;
                 if (imgStatus) imgStatus.textContent = 'Đã gắn ảnh (xoá siêu dữ liệu EXIF).';
                 TA.ui.toast('Đã gắn ảnh khớp nghĩa cho mặt sau thẻ.');
-                box?.querySelector('[data-image-drop]') && (() => { const cur = TA.store.get().vocab.find((x) => x.id === card.id); if (cur) { box.innerHTML = String(wordDetail(TA.store.get(), cur)); TA.media.hydrate(box); } })();
+                box?.querySelector('[data-image-drop]') && (() => {
+                  const cur = TA.store.get().vocab.find((x) => x.id === card.id);
+                  if (cur) {
+                    box.innerHTML = String(wordDetail(TA.store.get(), cur));
+                    if (onDetailFile) TA.media.bindPicker({ zone: box.querySelector('[data-image-drop]'), input: box.querySelector('[data-image-input]'), onFile: onDetailFile });
+                    TA.media.hydrate(box);
+                  }
+                })();
               } else {
                 pendingImg = { file, credit: res.credit || '' };
                 imgPicker.innerHTML = String(html`

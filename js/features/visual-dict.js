@@ -104,9 +104,15 @@
 
   const serverMode = () => !!(TA.storage && TA.storage.mode === 'server');
   const mbText = (n) => `${(n / 1048576).toFixed(1).replace('.', ',')} MB`;
+  let importing = false;
+
+  const setImportButtonsDisabled = (disabled) => {
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('[data-vd-import]').forEach((b) => { b.disabled = !!disabled; });
+  };
 
   /** Gửi gói .zip tới máy chủ (thân thô, có tiến độ); trả JSON của máy chủ hoặc ném Error tiếng Việt. */
-  function uploadPackage(file, onProgress) {
+  function uploadPackageOnce(file, onProgress) {
     return new Promise((resolve, reject) => {
       const x = new window.XMLHttpRequest();
       x.open('POST', '/api/visual-dict/import', true);
@@ -117,15 +123,31 @@
         let j = null;
         try { j = JSON.parse(x.responseText); } catch { /* không phải JSON */ }
         if (x.status >= 200 && x.status < 300 && j && j.ok) resolve(j);
-        else reject(new Error(x.status === 401 ? 'Máy chủ Nhịp vừa khởi động lại: hãy tải lại trang (F5).' : (j && j.error) || `Lỗi máy chủ (HTTP ${x.status})`));
+        else {
+          const err = new Error(x.status === 401 ? 'Máy chủ Nhịp vừa khởi động lại: hãy tải lại trang (F5).' : (j && j.error) || `Lỗi máy chủ (HTTP ${x.status})`);
+          err.status = x.status;
+          reject(err);
+        }
       };
       x.onerror = () => reject(new Error('Mất kết nối với máy chủ Nhịp (Nhịp đã tắt? Bấm biểu tượng Nhịp TOEIC để mở lại).'));
       x.send(file);
     });
   }
 
+  async function uploadPackage(file, onProgress) {
+    try {
+      return await uploadPackageOnce(file, onProgress);
+    } catch (err) {
+      if (err && err.status === 401 && TA.remote && typeof TA.remote.reauth === 'function' && await TA.remote.reauth()) {
+        return uploadPackageOnce(file, onProgress);
+      }
+      throw err;
+    }
+  }
+
   /** Chọn tệp gói → (xác nhận nếu đã có dữ liệu) → tải lên → nạp lại danh mục. */
   async function importPackage(replacing) {
+    if (importing) return;
     const status = () => document.querySelector('[data-vd-import-status]');
     const say = (t) => { const el = status(); if (el) el.textContent = t; };
     const input = document.createElement('input');
@@ -133,7 +155,7 @@
     input.accept = '.zip,application/zip';
     input.addEventListener('change', async () => {
       const file = input.files && input.files[0];
-      if (!file) return;
+      if (!file || importing) return;
       if (replacing) {
         const ok = await TA.ui.confirm({
           title: 'Thay dữ liệu sách hiện có?',
@@ -142,6 +164,8 @@
         });
         if (!ok) return;
       }
+      importing = true;
+      setImportButtonsDisabled(true);
       say(`Đang gửi ${file.name} (${mbText(file.size)})… 0%`);
       try {
         const r = await uploadPackage(file, (done, total) => say(`Đang gửi ${file.name}… ${total ? Math.round((done / total) * 100) : 0}%`));
@@ -156,6 +180,9 @@
       } catch (e) {
         say('');
         TA.ui.toast(`Không nhập được gói sách: ${e.message}`, { type: 'error', timeout: 9000 });
+      } finally {
+        importing = false;
+        setImportButtonsDisabled(false);
       }
     });
     input.click();
@@ -165,7 +192,7 @@
     if (!serverMode()) {
       return html`<p class="small muted" data-vd-import-note>Nhập gói sách cần mở Nhịp bằng biểu tượng <b>Nhịp TOEIC</b> (không dùng được khi mở trực tiếp <code>index.html</code>).</p>`;
     }
-    return html`<button type="button" class="btn ${replacing ? '' : 'btn--primary'}" data-vd-import="${replacing ? '1' : ''}">${TA.icon('upload')}Nhập gói sách…</button>`;
+    return html`<button type="button" class="btn ${replacing ? '' : 'btn--primary'}" data-vd-import="${replacing ? '1' : ''}"${importing ? raw(' disabled') : ''}>${TA.icon('upload')}Nhập gói sách…</button>`;
   }
 
   function unavailableView() {
@@ -491,13 +518,21 @@
       }
       ctx.cleanup(TA.bus.on('visual-dict:ready', () => ctx.rerender()));
 
+      ctx.guard(() => (importing ? {
+        title: 'Đang nhập gói Từ điển Hình ảnh',
+        message: 'Gói sách đang được gửi lên và nạp lại. Bạn vẫn muốn rời trang?',
+        confirmLabel: 'Rời trang',
+      } : false));
+
       ctx.on('click', '[data-vd-import]', (e, el) => importPackage(el.getAttribute('data-vd-import') === '1'));
 
-      ctx.on('click', '[data-vd-retry]', () => {
+      ctx.on('click', '[data-vd-retry]', (e, b) => {
+        if (b.disabled) return;
+        b.disabled = true;
         TA.visualDict.ensure({ force: true }).then((cat) => {
           if (!cat) TA.ui.toast('Chưa thấy tệp tai-lieu/visual-toeic/catalog.js trên máy', { type: 'info' });
           ctx.rerender();
-        });
+        }).finally(() => { b.disabled = false; });
       });
 
       const search = root.querySelector('#vd-search');

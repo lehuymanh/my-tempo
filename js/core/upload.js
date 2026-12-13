@@ -56,6 +56,7 @@
       : (r.body && r.body.error) || `HTTP ${r.status}`;
     const e = new Error(what ? `${what}: ${msg}` : msg);
     e.status = r.status;
+    if (r.status === 401) e.keepSaved = true;
     return e;
   }
   const num = (v, dflt) => (v != null && /^\d+$/.test(String(v)) ? Number(v) : dflt);
@@ -91,6 +92,18 @@
       x.onabort = () => { done(); reject(abortError()); };
       x.send(body);
     });
+  }
+
+  async function requestWithReauth(method, url, opts = {}) {
+    let r = await request(method, url, opts);
+    if (r.status === 401 && TA.remote && typeof TA.remote.reauth === 'function') {
+      if (opts.signal && opts.signal.aborted) throw abortError();
+      if (await TA.remote.reauth()) {
+        if (opts.signal && opts.signal.aborted) throw abortError();
+        r = await request(method, url, opts);
+      }
+    }
+    return r;
   }
 
   const W = { 'X-Nhip': '1' }; // máy chủ chỉ nhận yêu cầu ghi có đầu mục này
@@ -141,7 +154,7 @@
       headers['X-File-Name'] = encodeURIComponent(o.name || 'tep');
       headers['X-Added-At'] = o.addedAt || new Date().toISOString();
     }
-    const r = await request(method, url, { body: file, headers, signal: o.signal, onProgress: progress });
+    const r = await requestWithReauth(method, url, { body: file, headers, signal: o.signal, onProgress: progress });
     if (r.status < 200 || r.status >= 300) throw httpError(r);
     progress(file.size);
     return r.body;
@@ -162,7 +175,7 @@
     try {
       if (saved) {
         // Lần gửi trước còn dở (tải lại trang, đóng trình duyệt, đứt mạng lâu): hỏi máy chủ đã nhận tới đâu rồi gửi tiếp từ đó
-        const hd = await request('HEAD', at, { headers: W, signal });
+        const hd = await requestWithReauth('HEAD', at, { headers: W, signal });
         if (hd.status === 200 && num(hd.header('Upload-Length'), -1) === total) {
           offset = Math.min(num(hd.header('Upload-Offset'), 0), total);
           if (offset > 0) {
@@ -184,7 +197,7 @@
         const meta = { name: o.name || 'tep', size: total, type: o.type || 'application/octet-stream', target: o.target };
         if (o.target === 'inbox') { if (o.date) meta.date = o.date; meta.note = o.note || ''; if (o.kind) meta.kind = o.kind; if (o.title) meta.title = o.title; }
         else { meta.id = o.id || TA.util.uid('file'); meta.addedAt = o.addedAt || new Date().toISOString(); }
-        const c = await request('POST', '/api/upload', { body: JSON.stringify(meta), headers: { ...W, 'Content-Type': 'application/json' }, signal });
+        const c = await requestWithReauth('POST', '/api/upload', { body: JSON.stringify(meta), headers: { ...W, 'Content-Type': 'application/json' }, signal });
         if (c.status !== 201 || !c.body || !c.body.id) throw httpError(c, 'không tạo được phiên tải lên');
         sid = c.body.id;
         at = c.header('Location') || `/api/upload/${sid}`;
@@ -195,7 +208,7 @@
         const from = offset;
         let r;
         try {
-          r = await request('PATCH', at, {
+          r = await requestWithReauth('PATCH', at, {
             body: file.slice(from, Math.min(from + CHUNK, total)), signal, onProgress: (n) => progress(from + n),
             headers: { ...W, 'Upload-Offset': String(from), 'Content-Type': 'application/offset+octet-stream' },
           });
@@ -203,7 +216,7 @@
           if (!err.network || retried) throw err;
           retried = true;
           await sleep(RESUME_DELAY, signal);
-          const hd = await request('HEAD', at, { headers: W, signal });
+          const hd = await requestWithReauth('HEAD', at, { headers: W, signal });
           if (hd.status !== 200) throw httpError(hd, 'không tiếp tục được');
           offset = num(hd.header('Upload-Offset'), from);
           progress(offset);
@@ -227,14 +240,14 @@
           throw httpError(r);
         }
       }
-      const f = await request('POST', `${at}/finish`, { headers: W, signal });
+      const f = await requestWithReauth('POST', `${at}/finish`, { headers: W, signal });
       if (f.status !== 200) throw httpError(f, 'không hoàn tất được');
       progress(total);
       if (fp) forget(fp);
       return f.body;
     } catch (err) {
-      // Huỷ hoặc bị máy chủ từ chối: bỏ phiên (không chờ) và quên. Mất kết nối: máy chủ giữ phiên dở 24 giờ, giữ lại để tiếp tục.
-      if (!err.network && !err.keepSaved) {
+      // Huỷ hoặc bị máy chủ từ chối: bỏ phiên (không chờ) và quên. Mất kết nối hoặc 401: máy chủ giữ phiên dở 24 giờ, giữ lại để tiếp tục.
+      if (!err.network && !err.keepSaved && err.status !== 401) {
         if (fp) forget(fp);
         if (at) request('DELETE', at, { headers: W }).catch(() => {});
       }

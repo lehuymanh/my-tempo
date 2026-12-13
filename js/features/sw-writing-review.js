@@ -1,6 +1,6 @@
 /**
  * Màn xem lại & chấm điểm rubric Writing (#/sw/writing-review/:id):
- * - Tổng kết bài viết, nút nộp bổ sung nếu bài đóng dở giữa chừng, khoảng điểm 0–200 (TA.motion.countUp khi ctx.animate),
+ * - Tổng kết bài viết, nút nộp bổ sung nếu bài đóng dở giữa chừng, khoảng điểm 0–200,
  *   3 việc nên luyện nhất, điểm mạnh, kế hoạch 7 ngày.
  * - Khối chấm điểm TA.swGrade (Claude Code tự động, MCP toeic-speaking, Claude API nếu bật).
  * - Chi tiết từng câu Q1–Q8: đề bài (tranh + 2 từ / email / câu luận), bài viết có tô sáng các đoạn trích lỗi an toàn qua TA.sw.highlightQuotes,
@@ -229,6 +229,7 @@
 
       let alive = true;
       let session = null;
+      let countedScore = false;
       const selfChecksMap = {};
       let gradeHost = null;   // khối chấm điểm: mount một lần, giữ qua các lần vẽ lại
       let gradeHandle = null;
@@ -292,6 +293,14 @@
               ${session.summary ? renderScoreSummary(session.summary) : ''}
             </div>
           </div>`);
+
+        if (session.summary && !countedScore && ctx.animate && TA.motion && (typeof TA.motion.isFull === 'function' ? TA.motion.isFull() : !TA.motion.reduced())) {
+          countedScore = true;
+          const loEl = box.querySelector('[data-sw-count-lo]');
+          const hiEl = box.querySelector('[data-sw-count-hi]');
+          if (loEl) TA.motion.countUp(loEl, Number(loEl.dataset.swCountLo), { duration: 240 });
+          if (hiEl) TA.motion.countUp(hiEl, Number(hiEl.dataset.swCountHi), { duration: 240 });
+        }
 
         const scoreSlot = box.querySelector('[data-sw-wr-score-slot]');
         if (!session.summary && done && scoreSlot && TA.swGrade) {

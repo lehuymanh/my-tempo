@@ -42,7 +42,7 @@
 .dict-keylist dd { margin: 0; color: var(--ink-2); }
 
 /* ---------- Một câu ---------- */
-.dict-shell { max-width: 760px; margin: 0 auto; }
+.dict-shell { max-width: 760px; margin: 0 auto; padding-bottom: env(safe-area-inset-bottom); }
 .dict-card { padding: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-4); }
 .dict-head { gap: var(--sp-2); min-height: 24px; }
 .dict-speaker {
@@ -71,9 +71,9 @@
 .dict-player__icon svg { width: 28px; height: 28px; transition: color var(--dur-2) var(--ease-out); }
 .dict-player.is-playing .dict-player__icon svg { color: var(--accent); }
 .dict-player .dict-media { display: none; }
-.dict-player.is-visible { background: var(--ink); }
+.dict-player.is-visible { background: var(--media-bg); }
 .dict-player.is-visible .dict-player__icon { display: none; }
-.dict-player.is-visible video.dict-media { display: block; width: 100%; max-height: 50vh; }
+.dict-player.is-visible video.dict-media { display: block; width: 100%; max-height: 50vh; max-height: 50dvh; }
 .dict-controls { gap: var(--sp-2); }
 .dict-controls kbd, .dict-actions kbd { margin-left: var(--sp-1); }
 .dict-mask {
@@ -203,7 +203,7 @@
 .dict-new__name { max-width: 100%; }
 .dict-new__preview:empty { display: none; }
 .dict-new__preview .dict-media { display: block; width: 100%; border-radius: var(--r-md); }
-.dict-new__preview.is-video .dict-media { max-height: 280px; background: var(--ink); }
+.dict-new__preview.is-video .dict-media { max-height: 280px; background: var(--media-bg); }
 .dict-new__opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-3) var(--sp-5); align-items: center; }
 .dict-new__inline { flex-direction: row; align-items: center; gap: var(--sp-2); }
 .dict-new__inline .field__label { margin: 0; white-space: nowrap; }
@@ -211,7 +211,7 @@
 .dict-new__found { display: flex; flex-direction: column; gap: var(--sp-1); }
 .dict-new__found p { display: flex; gap: var(--sp-2); align-items: flex-start; }
 .dict-new__found p svg { flex-shrink: 0; width: 14px; height: 14px; margin-top: 2px; }
-.dict-new__cues { max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md); }
+.dict-new__cues { max-height: 280px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--r-md); }
 .dict-new__cues .table { margin: 0; }
 .dict-new__cues:focus-visible { box-shadow: var(--ring); outline: none; }
 .dict-new__tools { gap: var(--sp-2); align-items: center; }
@@ -246,7 +246,7 @@
 /* ---------- YouTube nhúng (js/features/dictation-youtube.js, B3): khung 16:9 co theo chiều rộng (≥ 480×270 khi đủ chỗ), không phủ gì lên khung ---------- */
 .dict-player--yt { display: block; min-height: 0; padding: 0; background: transparent; color: inherit; overflow: visible; }
 .dict-yt { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; min-width: 0; }
-.dict-yt__frame { width: 100%; min-width: min(480px, 100%); aspect-ratio: 16 / 9; min-height: 200px; background: var(--surface-3); }
+.dict-yt__frame { width: 100%; min-width: min(480px, 100%); aspect-ratio: 16 / 9; min-height: 200px; background: var(--media-bg); }
 .dict-yt__frame iframe { display: block; width: 100%; height: 100%; border: 0; }
 .dict-yt__status:empty { display: none; }
 .dict-yt__status p { display: flex; gap: var(--sp-2); align-items: flex-start; margin: 0; }
@@ -272,3 +272,16 @@
 .dict-new__yt-row .input { flex: 1 1 240px; min-width: 0; }
 .dict-new__yt-howto { display: flex; gap: var(--sp-2); align-items: flex-start; }
 .dict-new__yt-howto svg { flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; }
+
+@media print {
+  .dict-player,
+  .dict-controls,
+  .dict-actions,
+  .dict-keys,
+  .dict-keycard,
+  .dict-nudge,
+  .dict-offset,
+  .dict-yt-gate,
+  .dict-shadow__player { display: none !important; }
+  .dict-card { box-shadow: none; border: 1px solid var(--line); }
+}

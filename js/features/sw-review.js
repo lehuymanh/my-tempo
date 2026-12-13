@@ -1,6 +1,6 @@
 /**
  * Màn xem lại & chấm điểm rubric Speaking (#/sw/review/:id):
- * - Tổng kết phiên, khoảng điểm 0–200 & cấp ETS (TA.motion.countUp khi ctx.animate), 3 việc nên luyện nhất, kế hoạch 7 ngày.
+ * - Tổng kết phiên, khoảng điểm 0–200 & cấp ETS, 3 việc nên luyện nhất, kế hoạch 7 ngày.
  * - Khối chấm điểm TA.swGrade (Claude Code tự động, MCP toeic-speaking, Claude API nếu bật).
  * - Chi tiết từng câu Q1–Q11: nghe bản ghi qua thanh phát dính đáy, đề bài, lời nhận dạng bấm được từng từ, số đo trôi chảy/phát âm,
  *   phản hồi âm vị ("Âm này đúng" / hoàn tác qua /phone-feedback), điểm rubric theo tiêu chí, nhận xét kèm mốc giây tua thẳng, bài mẫu và phân tích lại.
@@ -306,6 +306,7 @@
       let gradeSummary = null;
       let queue = { queued: [], running: null };
       let markedCorrect = new Set();
+      let countedScore = false;
       const selfChecksMap = {};
 
       const audioBar = $('[data-sw-rev-audio-bar]');
@@ -687,6 +688,14 @@
               ${gradeSummary ? renderScoreSummary(gradeSummary) : ''}
             </div>
           </div>`);
+
+        if (gradeSummary && !countedScore && ctx.animate && TA.motion && (typeof TA.motion.isFull === 'function' ? TA.motion.isFull() : !TA.motion.reduced())) {
+          countedScore = true;
+          const loEl = box.querySelector('[data-sw-count-lo]');
+          const hiEl = box.querySelector('[data-sw-count-hi]');
+          if (loEl) TA.motion.countUp(loEl, Number(loEl.dataset.swCountLo), { duration: 240 });
+          if (hiEl) TA.motion.countUp(hiEl, Number(hiEl.dataset.swCountHi), { duration: 240 });
+        }
 
         const scoreSlot = box.querySelector('[data-sw-rev-score-slot]');
         if (nothingRecorded && gradeHost) {

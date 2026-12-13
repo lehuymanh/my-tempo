@@ -31,13 +31,43 @@ if ($Viec -eq 'BaoCao') {
   Add-Type -AssemblyName System.Windows.Forms
   $lines = [IO.File]::ReadAllLines($Tep, [Text.Encoding]::UTF8)
   try { [IO.File]::Delete($Tep) } catch { }
+  if ($PSCommandPath) {
+    try {
+      $tmpDir = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+      $selfPath = [IO.Path]::GetFullPath($PSCommandPath)
+      if ($selfPath.StartsWith("$tmpDir\", [StringComparison]::OrdinalIgnoreCase) -and ([IO.Path]::GetFileName($selfPath) -ieq 'Nhip-go-cai-dat.ps1')) {
+        [IO.File]::Delete($selfPath)
+      }
+    } catch { }
+  }
   $icon = if ($lines[0] -eq 'loi') { [Windows.Forms.MessageBoxIcon]::Error } else { [Windows.Forms.MessageBoxIcon]::Information }
   $text = ($lines | Select-Object -Skip 2) -join "`r`n"
   [void][Windows.Forms.MessageBox]::Show($text, $lines[1], [Windows.Forms.MessageBoxButtons]::OK, $icon, [Windows.Forms.MessageBoxDefaultButton]::Button1, [Windows.Forms.MessageBoxOptions]::DefaultDesktopOnly)
   exit 0
 }
+function Test-PathTooLongError($Err) {
+  if (-not $Err) { return $false }
+  $ex = $Err.Exception
+  while ($ex) {
+    if ($ex -is [System.IO.PathTooLongException]) { return $true }
+    if ($ex.HResult -eq -2147024690) { return $true }
+    $ex = $ex.InnerException
+  }
+  return ($Err.Exception.Message -match 'path.*too long|exceed.*260|exceed.*248|filename or extension is too long')
+}
 $TargetArg = $Target
-$Target = [IO.Path]::GetFullPath($Target).TrimEnd('\')
+try {
+  $Target = [IO.Path]::GetFullPath($Target).TrimEnd('\')
+} catch [System.IO.PathTooLongException] {
+  [Console]::Error.WriteLine("Loi: duong dan thu muc cai qua dai (vuot gioi han Windows), khong the xu ly an toan: $($_.Exception.Message)")
+  exit 6
+} catch {
+  if (Test-PathTooLongError $_) {
+    [Console]::Error.WriteLine("Loi: duong dan thu muc cai qua dai (vuot gioi han Windows), khong the xu ly an toan: $($_.Exception.Message)")
+    exit 6
+  }
+  throw
+}
 $UserData = @('du-lieu', 'content\sessions', 'content\_inbox', 'tai-lieu')
 
 # Moi dang duong dan cua thu muc cai, chu thuong: GetFullPath tren .NET Framework doi ten ngan 8.3 (C:\Users\ABC~1\...) thanh
@@ -199,14 +229,23 @@ function Test-Recyclable([string]$Stage) {
   # Duong dan trong Thung rac: <o>\$Recycle.Bin\<SID>\$Rxxxxxx\<duong dan trong thu muc gom>
   $binBase = [IO.Path]::GetPathRoot($Target).Length + '$Recycle.Bin\'.Length + $sid.Length + 1 + 8 + 4
   $size = [int64]0
-  foreach ($u in $UserData) {
-    $from = Join-Path $Target $u
-    if (-not [IO.Directory]::Exists($from)) { continue }
-    foreach ($f in [IO.Directory]::EnumerateFiles($from, '*', [IO.SearchOption]::AllDirectories)) {
-      $rel = $u + $f.Substring($from.Length)
-      if (($Stage.Length + 1 + $rel.Length) -ge 248 -or ($binBase + $rel.Length) -ge 248) { return "duong dan qua dai: $rel" }
-      $size += ([IO.FileInfo]$f).Length
+  try {
+    foreach ($u in $UserData) {
+      $from = Join-Path $Target $u
+      if (-not [IO.Directory]::Exists($from)) { continue }
+      foreach ($f in [IO.Directory]::EnumerateFiles($from, '*', [IO.SearchOption]::AllDirectories)) {
+        $rel = $u + $f.Substring($from.Length)
+        if (($Stage.Length + 1 + $rel.Length) -ge 248 -or ($binBase + $rel.Length) -ge 248) { return "duong dan qua dai, khong an toan de chuyen vao Thung rac: $rel" }
+        $size += ([IO.FileInfo]$f).Length
+      }
     }
+  } catch [System.IO.PathTooLongException] {
+    return "duong dan qua dai vuot gioi han Windows, khong an toan de chuyen vao Thung rac: $($_.Exception.Message)"
+  } catch {
+    if (Test-PathTooLongError $_) {
+      return "duong dan qua dai vuot gioi han Windows, khong an toan de chuyen vao Thung rac: $($_.Exception.Message)"
+    }
+    throw
   }
   if ($size -ge [int64]($limit * 0.9)) { return "du lieu hoc ($([math]::Round($size / 1MB)) MB) lon hon co Thung rac ($([math]::Round($limit / 1MB)) MB)" }
   return ''
@@ -245,7 +284,18 @@ function Move-ToTrash {
       [IO.Directory]::Move($from, $to)
       [void]$moved.Add(@($from, $to))
     }
-  } catch { & $back; return 1 }
+  } catch [System.IO.PathTooLongException] {
+    & $back
+    [Console]::Error.WriteLine("Loi: duong dan qua dai vuot gioi han Windows, du lieu hoc duoc giu nguyen cho cu: $($_.Exception.Message)")
+    return 6
+  } catch {
+    & $back
+    if (Test-PathTooLongError $_) {
+      [Console]::Error.WriteLine("Loi: duong dan qua dai vuot gioi han Windows, du lieu hoc duoc giu nguyen cho cu: $($_.Exception.Message)")
+      return 6
+    }
+    return 1
+  }
   $r = 1
   try {
     Add-Type -TypeDefinition $RecycleCs
@@ -269,7 +319,14 @@ try {
     exit 0
   }
   exit (Move-ToTrash)
+} catch [System.IO.PathTooLongException] {
+  [Console]::Error.WriteLine("Loi: duong dan qua dai vuot gioi han Windows, du lieu hoc duoc giu nguyen: $($_.Exception.Message)")
+  exit 6
 } catch {
+  if (Test-PathTooLongError $_) {
+    [Console]::Error.WriteLine("Loi: duong dan qua dai vuot gioi han Windows, du lieu hoc duoc giu nguyen: $($_.Exception.Message)")
+    exit 6
+  }
   Write-Output $_.Exception.Message
   exit 1
 }

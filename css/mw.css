@@ -53,10 +53,14 @@
   color: var(--accent-ink);
   box-shadow: var(--shadow-3);
   cursor: pointer;
+  touch-action: manipulation;
   animation: mw-pop-in var(--dur-2) var(--ease-out);
 }
 .mw-sel svg { width: 18px; height: 18px; }
-@keyframes mw-pop-in { from { opacity: 0; transform: scale(0.7); } }
+@keyframes mw-pop-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
 
 /* Màn cảm ứng: nút ≥ 44 px (cả máy tính có màn cảm ứng) */
 @media (pointer: coarse), (any-pointer: coarse) {
@@ -72,7 +76,9 @@
   z-index: var(--z-dialog);
   width: min(340px, calc(100vw - 24px));
   max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
@@ -111,6 +117,7 @@
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
   text-align: left;
+  touch-action: manipulation;
   transition: transform var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
 .mw-chip:active { transform: scale(0.97); }
@@ -126,6 +133,9 @@
 .mw-aside { font-size: var(--fs-xs); color: var(--ink-3); }
 
 /* ---------- Giảm chuyển động, màu cưỡng bức, in ---------- */
+:root[data-motion="off"] .mw-fab { transition: none; }
+:root[data-motion="off"] .mw-sel,
+:root[data-motion="off"] .mw-pop { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .mw-fab { transition: none; }
   .mw-sel,

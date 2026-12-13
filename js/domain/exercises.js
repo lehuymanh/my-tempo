@@ -245,7 +245,7 @@
     if (undrilled) list = list.filter((m) => !(Number(m.drillCount) > 0));
     const rank = (m) => {
       const streak = Number(m.drillStreak) || 0;
-      if (m.confident && m.drillLastAt !== today) return 0;
+      if (m.confident && !(m.drillLastAt && m.drillLastAt >= today)) return 0;
       if (!(streak > 0)) return 1;
       if (streak === 1 && m.drillLastAt && m.drillLastAt < today) return 2;
       return 3;
@@ -267,7 +267,7 @@
     m.drillCount = (Number(m.drillCount) || 0) + 1;
     const prevStreak = Number(m.drillStreak) || 0;
     if (correct === true) {
-      if (m.drillLastAt === today && prevStreak >= 1) {
+      if (m.drillLastAt && m.drillLastAt >= today && prevStreak >= 1) {
         m.drillStreak = prevStreak;
         return { m, sameDay: true, mastered: !!m.fixed, streak: m.drillStreak };
       }

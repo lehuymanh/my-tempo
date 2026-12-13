@@ -46,7 +46,7 @@
 
   function nextRightHint(m, today) {
     const streak = Number(m.drillStreak) || 0;
-    if (m.drillLastAt === today && streak >= 1) return 'đã đúng hôm nay';
+    if (m.drillLastAt && m.drillLastAt >= today && streak >= 1) return 'đã đúng hôm nay';
     if (streak >= 1) return 'chốt vững 2/2 ngày';
     return 'đạt 1/2 ngày';
   }
@@ -316,7 +316,7 @@
           ${open.length ? html`<div class="bars">${byType.map(({ t, n }) => html`
             <button type="button" class="bar-row" data-type="${t.id}" title="${t.hint}" aria-pressed="${type === t.id}">
               <span class="bar-row__label">${t.label}</span>
-              <span class="bar-row__track"><span class="bar-row__fill" style="width:${(n / maxN) * 100}%;background:var(--accent)"></span></span>
+              <span class="bar-row__track"><span class="bar-row__fill" style="--pct:${(n / maxN).toFixed(4)};background:var(--accent)"></span></span>
               <span class="bar-row__value">${n}</span>
             </button>`)}</div>` : html`<p class="small muted">Không còn lỗi nào chưa sửa.</p>`}
         </section>
@@ -442,7 +442,21 @@
       });
 
       // ---------- Sự kiện Mistake Drill ----------
-      ctx.on('click', '[data-drill-exit]', () => { drill = null; ctx.rerender(); });
+      const exitDrill = () => {
+        if (drill && drill.results.length) {
+          drill.phase = 'done';
+          drill.seconds = Math.round((Date.now() - drill.startedAt) / 1000);
+        } else {
+          drill = null;
+        }
+        ctx.rerender();
+      };
+      ctx.guard(() => (drill && drill.phase === 'q' ? {
+        title: 'Rời phiên ôn xoáy?',
+        message: 'Bạn đang ôn xoáy lỗi sai. Các câu đã trả lời đã được lưu; rời trang sẽ kết thúc lượt này.',
+        confirmLabel: 'Rời trang',
+      } : false));
+      ctx.on('click', '[data-drill-exit]', () => exitDrill());
       ctx.on('click', '[data-drill-back]', () => { drill = null; ctx.rerender(); });
       ctx.on('click', '[data-drill-again]', () => {
         if (!drill) return;
@@ -563,12 +577,13 @@
         advance(fromKey);
       };
 
+      const repeatClick = (e) => !!e && e.detail > 1;
       ctx.on('click', '[data-drill-opt]', (e, b) => pick(Number(b.dataset.drillOpt)));
       ctx.on('change', '[data-drill-confident]', (e, cb) => setConf(cb.checked));
-      ctx.on('click', '[data-drill-check]', (e) => checkMcq(!e.detail));
-      ctx.on('click', '[data-drill-next]', (e) => advance(!e.detail));
-      ctx.on('click', '[data-drill-reveal]', (e) => reveal(!e.detail));
-      ctx.on('click', '[data-drill-grade]', (e, b) => gradeSelf(b.dataset.drillGrade === '1', !e.detail));
+      ctx.on('click', '[data-drill-check]', (e) => { if (!repeatClick(e)) checkMcq(!e.detail); });
+      ctx.on('click', '[data-drill-next]', (e) => { if (!repeatClick(e)) advance(!e.detail); });
+      ctx.on('click', '[data-drill-reveal]', (e) => { if (!repeatClick(e)) reveal(!e.detail); });
+      ctx.on('click', '[data-drill-grade]', (e, b) => { if (!repeatClick(e)) gradeSelf(b.dataset.drillGrade === '1', !e.detail); });
 
       const onKey = (e) => {
         if (!drill || drill.phase !== 'q') return;
@@ -577,8 +592,7 @@
         if (document.querySelector('.panel, .dialog[open], .palette')) return;
         if (e.key === 'Escape') {
           e.preventDefault();
-          drill = null;
-          ctx.rerender();
+          exitDrill();
           return;
         }
         const item = resolveItem(ctx.state, drill.items[drill.idx]);

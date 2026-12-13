@@ -17,6 +17,7 @@ html {
 
 body {
   margin: 0;
+  min-height: 100vh;
   min-height: 100dvh;
   font-family: var(--font-sans);
   font-size: var(--fs-md);
@@ -37,6 +38,7 @@ body {
 img, svg { display: block; max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
+button, a, summary, [role="button"], label.check { touch-action: manipulation; }
 a { color: var(--accent-text); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) {
   a:hover { text-decoration-thickness: 2px; }
@@ -243,6 +245,7 @@ p { margin: 0; text-wrap: pretty; }
   position: relative;
   z-index: 2;
   max-width: var(--container);
+  min-height: calc(100vh - var(--header-h) - 96px);
   min-height: calc(100dvh - var(--header-h) - 96px);
   margin: 0 auto;
   padding: var(--sp-8) var(--sp-6) calc(var(--sp-16) + var(--sp-6));
@@ -424,12 +427,67 @@ p { margin: 0; text-wrap: pretty; }
   .grid-12 { gap: var(--sp-4); }
 }
 
+/* ---------- View Transitions (chuyển route ngoài phòng thi/luyện) ---------- */
+::view-transition-old(root),
+::view-transition-new(root),
+:root[data-motion="full"]::view-transition-old(root),
+:root[data-motion="full"]::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: var(--ease-out);
+}
+:root[data-motion="subtle"]::view-transition-old(root),
+:root[data-motion="subtle"]::view-transition-new(root) {
+  animation-duration: 120ms;
+}
+:root[data-motion="off"]::view-transition-old(root),
+:root[data-motion="off"]::view-transition-new(root) {
+  animation: none !important;
+}
+
+/* ---------- Ba mức chuyển động: full (mặc định), subtle (nhẹ), off (tắt) ---------- */
+:root[data-motion="subtle"] .page,
+:root[data-motion="subtle"] .motion-in,
+:root[data-motion="subtle"] .is-pop,
+:root[data-motion="subtle"] .feedback,
+:root[data-motion="subtle"] .skeleton::after,
+:root[data-motion="subtle"] .save-state[data-state="saving"] .save-state__dot,
+:root[data-motion="subtle"] .save-state[data-state="offline"] .save-state__dot,
+:root[data-motion="subtle"] .sw-dot--pulse,
+:root[data-motion="subtle"] .tab[aria-selected="true"]::after,
+:root[data-motion="subtle"] .tab[aria-current="page"]::after {
+  animation: none;
+}
+:root[data-motion="subtle"] .skeleton::after {
+  opacity: 0;
+}
+
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+:root[data-motion="off"] .flash--flip,
+:root[data-motion="off"] .skeleton::after {
+  animation: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .flash--flip,
+  .skeleton::after {
+    animation: none !important;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
   }
 }
 

@@ -226,8 +226,8 @@
       if (F && a.id !== 'fsrs') Object.assign(next, F.memory(base, grade, today, opts));
     } else {
       next = { ...srs, seen: (srs.seen || 1) + 1 };
-      // Học lại ngay sau lượt chính cùng ngày: FSRS dùng công thức trong ngày (khớp phát lại nhật ký); lịch không đổi
-      if (F && !practice && srs.last === today) Object.assign(next, F.sameDay(srs, grade, schedOpts(state)));
+      // Học lại ngay sau lượt chính cùng ngày (hoặc đồng hồ lùi khi bay sang Tây): FSRS dùng công thức trong ngày; lịch không đổi
+      if (F && !practice && srs.last && srs.last >= today) Object.assign(next, F.sameDay(srs, grade, schedOpts(state)));
     }
     if (k === 'main') item.srs = next;
     else (item.cards || (item.cards = {}))[k] = next;

@@ -138,6 +138,14 @@ class PronunciationConfig(_Section):
     model_dir: Path | None = None
 
 
+class TtsConfig(_Section):
+    # Offline neural TTS (Kokoro-82M ONNX, Apache-2.0, zero GPL dependencies).
+    enabled: bool = True
+    # Folder holding model_quantized.onnx / model_fp16.onnx and voices/*.bin.
+    model_dir: Path | None = None
+    cache_max_mb: int = Field(default=80, ge=5, le=1024)
+
+
 class AppConfig(_Section):
     # `import` is a Python keyword, so the field is import_ (TOML key stays [import]).
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -153,6 +161,7 @@ class AppConfig(_Section):
     recording: RecordingConfig = Field(default_factory=RecordingConfig)
     grading: GradingConfig = Field(default_factory=GradingConfig)
     pronunciation: PronunciationConfig = Field(default_factory=PronunciationConfig)
+    tts: TtsConfig = Field(default_factory=TtsConfig)
     import_: ImportConfig = Field(default_factory=ImportConfig, alias="import")
 
 

@@ -1,0 +1,295 @@
+"""Offline tests for Kokoro-82M ONNX TTS phonemizer, engine, downloader, cache, and API."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import secrets
+import time
+import wave
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from helpers import fake_transcriber
+from toeic_grader.config import AppConfig, PathsConfig, TtsConfig
+from toeic_grader.tts.kokoro import (
+    MAX_TTS_CHARS,
+    SAMPLE_RATE,
+    VARIANTS,
+    VOICES,
+    TtsEngine,
+    TtsUnavailable,
+)
+from toeic_grader.tts.phonemize import KOKORO_VOCAB, chunk_phonemes, phonemize, text_to_ids
+from toeic_grader.web.server import create_app
+
+
+class _FakeInput:
+    def __init__(self, name: str, typ: str) -> None:
+        self.name = name
+        self.type = typ
+
+
+class _FakeSession:
+    def __init__(
+        self, *, tokens_name: str = "input_ids", speed_type: str = "tensor(float)"
+    ) -> None:
+        self.tokens_name = tokens_name
+        self.speed_type = speed_type
+        self.calls: list[dict[str, Any]] = []
+
+    def get_inputs(self) -> list[_FakeInput]:
+        return [
+            _FakeInput(self.tokens_name, "tensor(int64)"),
+            _FakeInput("style", "tensor(float)"),
+            _FakeInput("speed", self.speed_type),
+        ]
+
+    def run(self, _outputs: Any, feed: dict[str, Any]) -> list[np.ndarray]:
+        self.calls.append(feed)
+        n = max(1, int(feed[self.tokens_name].shape[1]))
+        t = np.linspace(0, 0.08, SAMPLE_RATE // 10, dtype=np.float32)
+        wave_out = 0.25 * np.sin(2 * np.pi * 220.0 * t + n * 0.01)
+        return [wave_out.astype(np.float32)]
+
+
+def _install_fake_model(
+    cfg: AppConfig, variant: str = "int8", voice_ids: tuple[str, ...] = ("af_heart", "bf_emma")
+) -> Path:
+    folder = cfg.paths.data_dir / "models" / "kokoro-82m-v1"
+    vdir = folder / "voices"
+    vdir.mkdir(parents=True, exist_ok=True)
+    art = VARIANTS[variant]
+    (folder / art.filename).write_bytes(b"\x00" * 16)
+    for vid in voice_ids:
+        vec = np.full((510, 256), 0.05, dtype=np.float32)
+        vec.tofile(vdir / f"{vid}.bin")
+    return folder
+
+
+def _install_verified_artifacts(
+    monkeypatch: pytest.MonkeyPatch,
+    cfg: AppConfig,
+    variant: str = "int8",
+) -> Path:
+    folder = _install_fake_model(cfg, variant=variant, voice_ids=tuple(VOICES.keys()))
+    monkeypatch.setattr("toeic_grader.tts.kokoro._verify_file", lambda p, *_a: p.is_file())
+    orig = VARIANTS[variant]
+    monkeypatch.setitem(
+        VARIANTS,
+        variant,
+        type(orig)(
+            variant=orig.variant,
+            label=orig.label,
+            filename=orig.filename,
+            repo_path=orig.repo_path,
+            size=(folder / orig.filename).stat().st_size,
+            sha256=orig.sha256,
+        ),
+    )
+    for vid, vart in list(VOICES.items()):
+        sz = (folder / "voices" / f"{vid}.bin").stat().st_size
+        monkeypatch.setitem(
+            VOICES,
+            vid,
+            type(vart)(
+                voice_id=vart.voice_id,
+                label=vart.label,
+                accent=vart.accent,
+                gender=vart.gender,
+                repo_path=vart.repo_path,
+                size=sz,
+                sha256=vart.sha256,
+            ),
+        )
+    return folder
+
+
+def test_phonemize_maps_english_and_numbers_into_kokoro_vocab() -> None:
+    us = phonemize("Please review the itinerary for $45.50 at 15% off on May 3rd, 2026.")
+    uk = phonemize("Go home by car and check the schedule.", british=True)
+    assert us and uk
+    assert "Q" in uk  # British goat vowel in "go" / "home"
+    assert "O" in phonemize("Go home.", british=False)
+    for txt in (us, uk, phonemize("supercalifragilistic fallback-word")):
+        for ch in txt:
+            assert ch in KOKORO_VOCAB and ch != "$"
+    ids = text_to_ids("The quarterly report is ready.")
+    assert ids and all(0 < i <= 177 for i in ids)
+
+
+def test_chunk_phonemes_respects_max_tokens_for_long_text() -> None:
+    long_text = " ".join(
+        f"Sentence number {i}: please confirm the shipping schedule before Friday."
+        for i in range(40)
+    )
+    chunks = chunk_phonemes(long_text, max_tokens=200)
+    assert len(chunks) >= 2
+    assert all(0 < len(c) <= 200 for c in chunks)
+
+
+def test_tts_engine_synthesizes_wav_caches_and_unloads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
+    _install_verified_artifacts(monkeypatch, cfg, variant="int8")
+    fake_sess = _FakeSession(tokens_name="tokens", speed_type="tensor(int32)")
+    eng = TtsEngine(cfg, unload_after_idle_s=60.0, session_factory=lambda _p: fake_sess)
+
+    st = eng.status()
+    assert st["state"] == "ready"
+    assert st["variant"] == "int8"
+
+    wav1 = eng.synthesize("Please check the itinerary.", accent="us", speed=0.8)
+    assert len(fake_sess.calls) == 1
+    assert "tokens" in fake_sess.calls[0]
+    assert fake_sess.calls[0]["tokens"][0][0] == 0 and fake_sess.calls[0]["tokens"][0][-1] == 0
+    assert fake_sess.calls[0]["speed"].dtype == np.int32
+
+    with wave.open(io.BytesIO(wav1), "rb") as wf:
+        assert (wf.getnchannels(), wf.getsampwidth(), wf.getframerate()) == (1, 2, SAMPLE_RATE)
+        assert wf.getnframes() > 0
+
+    # Disk cache hit avoids invoking ONNX session again.
+    wav2 = eng.synthesize("Please check the itinerary.", accent="us", speed=0.8)
+    assert wav1 == wav2
+    assert len(fake_sess.calls) == 1
+    assert eng.status()["cache"]["files"] == 1
+
+    eng.unload()
+    assert eng._session is None
+
+
+def test_tts_downloader_verifies_sha256_and_handles_corrupt_or_cancel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
+    payloads: dict[str, bytes] = {}
+    model_bytes = b"fake-onnx-int8-payload" * 16
+    model_sha = hashlib.sha256(model_bytes).hexdigest()
+    orig = VARIANTS["int8"]
+    monkeypatch.setitem(
+        VARIANTS,
+        "int8",
+        type(orig)(
+            variant="int8",
+            label=orig.label,
+            filename=orig.filename,
+            repo_path=orig.repo_path,
+            size=len(model_bytes),
+            sha256=model_sha,
+        ),
+    )
+    payloads[orig.repo_path] = model_bytes
+
+    for vid, vart in list(VOICES.items()):
+        vb = np.full((510, 256), 0.1, dtype=np.float32).tobytes()
+        monkeypatch.setitem(
+            VOICES,
+            vid,
+            type(vart)(
+                voice_id=vart.voice_id,
+                label=vart.label,
+                accent=vart.accent,
+                gender=vart.gender,
+                repo_path=vart.repo_path,
+                size=len(vb),
+                sha256=hashlib.sha256(vb).hexdigest(),
+            ),
+        )
+        payloads[vart.repo_path] = vb
+
+    class _FakeResp(io.BytesIO):
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *_a: Any) -> None:
+            self.close()
+
+    def opener(url: str, timeout: float = 30.0) -> _FakeResp:
+        for repo_path, data in payloads.items():
+            if url.endswith(repo_path):
+                return _FakeResp(data)
+        raise AssertionError(f"unexpected URL: {url}")
+
+    eng = TtsEngine(cfg, url_opener=opener)
+    eng.start_download("int8")
+    assert eng._dl_thread is not None
+    eng._dl_thread.join(timeout=5.0)
+    st = eng.status()
+    assert st["state"] == "ready"
+    assert st["download"]["running"] is False
+
+    # Corrupt SHA-256 must be rejected and leave no .part files.
+    eng.delete_model()
+    assert eng.status()["state"] == "missing"
+    payloads[orig.repo_path] = b"corrupt-bytes"
+    eng.start_download("int8")
+    assert eng._dl_thread is not None
+    eng._dl_thread.join(timeout=5.0)
+    st_bad = eng.status()
+    assert st_bad["state"] == "error"
+    assert "SHA-256" in st_bad["message"]
+    assert not list((cfg.paths.data_dir / "models" / "kokoro-82m-v1").glob("*.part"))
+
+
+def test_tts_missing_model_raises_unavailable(tmp_path: Path) -> None:
+    cfg = AppConfig(
+        paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"),
+        tts=TtsConfig(enabled=True),
+    )
+    eng = TtsEngine(cfg)
+    assert eng.status()["state"] == "missing"
+    with pytest.raises(TtsUnavailable):
+        eng.synthesize("Hello")
+
+
+def test_tts_routes_enforce_engine_key_and_return_wav(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
+    _install_verified_artifacts(monkeypatch, cfg, variant="int8")
+    fake_sess = _FakeSession()
+    tts = TtsEngine(cfg, session_factory=lambda _p: fake_sess)
+    key = secrets.token_urlsafe(32)
+    client = TestClient(
+        create_app(cfg, fake_transcriber(), engine_key=key, tts_engine=tts),
+        base_url="http://127.0.0.1:8765",
+    )
+    headers = {"X-Engine-Key": key}
+
+    # Key required
+    assert client.get("/api/tts/status").status_code == 401
+    assert client.post("/api/tts", json={"text": "hello"}).status_code == 401
+
+    st = client.get("/api/tts/status", headers=headers)
+    assert st.status_code == 200
+    assert st.json()["state"] == "ready"
+
+    res = client.post("/api/tts", headers=headers, json={"text": "Good morning.", "accent": "uk"})
+    assert res.status_code == 200
+    assert res.headers["content-type"].startswith("audio/wav")
+    assert res.content[:4] == b"RIFF"
+
+    too_long = client.post("/api/tts", headers=headers, json={"text": "a" * (MAX_TTS_CHARS + 1)})
+    assert too_long.status_code == 422
+
+    # Busy delete returns 409
+    with tts._dl_lock:
+        tts._dl_state["running"] = True
+    try:
+        assert client.delete("/api/tts/model", headers=headers).status_code == 409
+    finally:
+        with tts._dl_lock:
+            tts._dl_state["running"] = False
+
+    # Cancel and delete work cleanly
+    assert client.post("/api/tts/download/cancel", headers=headers).status_code == 200
+    deleted = client.delete("/api/tts/model", headers=headers)
+    assert deleted.status_code == 200
+    assert deleted.json()["state"] == "missing"
+    assert time.monotonic() > 0

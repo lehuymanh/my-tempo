@@ -1127,10 +1127,16 @@ test('20. sw-speaking-practice.js & sw-writing-practice.js: mic meter dùng scal
   assert.match(toggleBlock[0], /visibility/i, 'Ẩn giờ Writing phải dùng visibility để giữ chỗ bố cục');
 });
 
-test('21. Bỏ countUp gây rung số khi tải thường lệ ở dashboard / sw-review / sw-writing-review; charts.js tự nới pad.r cho nhãn dài', () => {
+test('21. Hợp đồng v7-5 countUp có điều kiện (ctx.animate && TA.motion.isFull()) ở dashboard / sw-review / sw-writing-review; charts.js tự nới pad.r cho nhãn dài', () => {
   for (const rel of ['js/features/dashboard.js', 'js/features/sw-review.js', 'js/features/sw-writing-review.js']) {
     const src = read(rel);
-    assert.doesNotMatch(src, /TA\.motion\.countUp\s*\(/, `${rel} không gọi TA.motion.countUp() trên tải trang thường lệ`);
+    const hasCountUp = /TA\.motion\.countUp\s*\(/.test(src);
+    assert.ok(hasCountUp, `${rel} phải dùng TA.motion.countUp(...) theo hợp đồng v7-5`);
+    assert.match(
+      src,
+      /ctx\.animate[\s\S]{0,160}isFull\s*\(\)[\s\S]{0,600}TA\.motion\.countUp\s*\(|isFull\s*\(\)[\s\S]{0,160}ctx\.animate[\s\S]{0,600}TA\.motion\.countUp\s*\(/,
+      `${rel} chỉ được gọi TA.motion.countUp() khi có điều kiện ctx.animate && TA.motion.isFull()`,
+    );
   }
 
   // Biểu đồ đường trong vm: nhãn cuối chuỗi dài không bị cắt ở mép phải SVG
