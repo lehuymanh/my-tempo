@@ -478,7 +478,7 @@ class TtsEngine:
             log.warning("could not cache TTS audio: %s", type(exc).__name__)
         return wav_bytes
 
-    def start_download(self, variant: str = "int8") -> dict[str, Any]:
+    def start_download(self, variant: str = "fp16") -> dict[str, Any]:
         if variant not in VARIANTS:
             raise TtsError("Chỉ hỗ trợ bản 'int8' hoặc 'fp16'.")
         with self._dl_lock:

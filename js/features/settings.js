@@ -20,13 +20,13 @@
   ];
   const TEST_WORD = 'schedule'; // đọc khác nhau rõ giữa giọng Mỹ và giọng Anh
   const TEST_SENTENCE = 'Please review the updated itinerary before our quarterly meeting.';
-  let neuralState = { loaded: false, loading: false, variant: 'int8', info: null, error: '' };
+  let neuralState = { loaded: false, loading: false, variant: 'fp16', info: null, error: '' };
 
   function neuralSummaryText(info) {
     if (!info) return 'Đang kiểm tra…';
     if (info.state === 'ready') return info.message || 'Đã sẵn sàng (chạy offline trên máy)';
     if (info.state === 'downloading') return info.download?.message || 'Đang tải mô hình…';
-    if (info.state === 'missing') return 'Chưa tải (chỉ tải một lần, ~91 MB bản INT8)';
+    if (info.state === 'missing') return 'Chưa tải (chỉ tải một lần, ~158 MB bản FP16)';
     if (info.state === 'stopped') return 'Bộ máy Nói & Viết chưa chạy: bấm Kiểm tra ở trang Nói & Viết hoặc mở lại Nhịp.';
     if (info.state === 'disabled') return 'Đang tắt trong cấu hình bộ máy.';
     return info.message || 'Chưa sẵn sàng.';
@@ -81,8 +81,8 @@
       ` : !isDownloading ? html`
         <div class="row-wrap">
           <select class="input input--sm" data-tts-variant style="flex:1 1 210px;max-width:290px" aria-label="Chọn bản model Kokoro">
+            <option value="fp16"${attr('selected', neuralState.variant === 'fp16')}>Bản chất lượng cao (FP16, ~158 MB · khuyên dùng)</option>
             <option value="int8"${attr('selected', neuralState.variant === 'int8')}>Bản nhẹ &amp; nhanh (INT8, ~91 MB)</option>
-            <option value="fp16"${attr('selected', neuralState.variant === 'fp16')}>Bản chất lượng cao (FP16, ~158 MB)</option>
           </select>
           <button type="button" class="btn btn--sm btn--primary" data-tts-download ${st === 'stopped' || st === 'disabled' ? 'disabled' : ''}>${TA.icon('download')}Tải giọng đọc tự nhiên</button>
         </div>
@@ -746,7 +746,7 @@
       ctx.on('change', '[data-voice]', (e, el) => setSpeech((sp) => { sp.voices = { ...sp.voices, [el.dataset.voice]: el.value || null }; }));
       ctx.on('change', '[data-neural-voice]', (e, el) => setSpeech((sp) => { sp.neuralVoices = { ...(sp.neuralVoices || { us: 'af_heart', uk: 'bf_emma' }), [el.dataset.neuralVoice]: el.value }; }));
       ctx.on('change', '[data-speech-opt]', (e, el) => setSpeech((sp) => { sp[el.dataset.speechOpt] = el.checked; }));
-      ctx.on('change', '[data-tts-variant]', (e, el) => { neuralState.variant = el.value === 'fp16' ? 'fp16' : 'int8'; });
+      ctx.on('change', '[data-tts-variant]', (e, el) => { neuralState.variant = el.value === 'int8' ? 'int8' : 'fp16'; });
       ctx.on('click', '[data-tts-download]', async () => {
         neuralState.error = '';
         try {

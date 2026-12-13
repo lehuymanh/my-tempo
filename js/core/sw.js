@@ -420,7 +420,7 @@
   }
 
   const ttsStatus = (opts) => api.get('/tts/status', opts);
-  const ttsDownload = (variant = 'int8', opts) => api.post('/tts/download', { variant }, opts);
+  const ttsDownload = (variant = 'fp16', opts) => api.post('/tts/download', { variant }, opts);
   const ttsCancel = (opts) => api.post('/tts/download/cancel', {}, opts);
   const ttsDeleteModel = (opts) => api.del('/tts/model', opts);
 

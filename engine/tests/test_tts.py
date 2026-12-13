@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 import io
 import secrets
 import time
@@ -25,6 +26,7 @@ from toeic_grader.tts.kokoro import (
     TtsUnavailable,
 )
 from toeic_grader.tts.phonemize import KOKORO_VOCAB, chunk_phonemes, phonemize, text_to_ids
+from toeic_grader.web.api import TtsDownloadBody
 from toeic_grader.web.server import create_app
 
 
@@ -286,6 +288,10 @@ def test_tts_routes_enforce_engine_key_and_return_wav(
     finally:
         with tts._dl_lock:
             tts._dl_state["running"] = False
+
+    # Default variant is fp16
+    assert TtsDownloadBody().variant == "fp16"
+    assert inspect.signature(TtsEngine.start_download).parameters["variant"].default == "fp16"
 
     # Cancel and delete work cleanly
     assert client.post("/api/tts/download/cancel", headers=headers).status_code == 200

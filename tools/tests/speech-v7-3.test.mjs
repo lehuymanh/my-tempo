@@ -161,7 +161,8 @@ test('v7-3 Giao diện Cài đặt #phat-am: có khối Kokoro-82M, chọn giọ
   assert.match(settings, /data-tts-sample/);
   assert.match(settings, /data-neural-voice/);
   assert.match(settings, /allowOnlineSentences/);
+  assert.match(settings, /variant:\s*'fp16'/);
   assert.match(sw, /ttsSpeak/);
-  assert.match(sw, /ttsDownload/);
+  assert.match(sw, /ttsDownload\s*=\s*\(variant\s*=\s*'fp16'/);
   assert.match(sw, /ttsDeleteModel/);
 });

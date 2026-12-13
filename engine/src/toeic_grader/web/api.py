@@ -1508,7 +1508,7 @@ class TtsSpeakBody(BaseModel):
 class TtsDownloadBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    variant: Literal["int8", "fp16"] = "int8"
+    variant: Literal["int8", "fp16"] = "fp16"
 
 
 @router.get("/tts/status")
