@@ -216,18 +216,37 @@
         confirmLabel: 'Rời trang',
       } : false));
 
+      const confirmDiscard = async () => {
+        if (!dirty) return true;
+        const ok = await TA.ui.confirm({
+          title: 'Chưa lưu nội dung',
+          message: 'Bạn có thay đổi chưa lưu trong ghi chú/nhật ký. Bỏ nháp này?',
+          confirmLabel: 'Bỏ nháp',
+        });
+        if (!ok) return false;
+        setDirty(false);
+        return true;
+      };
+
       const searchEl = root.querySelector('#notes-search');
       if (searchEl) {
-        const applySearch = U.debounce(() => { setDirty(false); ctx.setQuery({ q: searchEl.value.trim(), id: '', new: '' }); }, 220);
+        const applySearch = U.debounce(async () => {
+          if (!(await confirmDiscard())) return;
+          ctx.setQuery({ q: searchEl.value.trim(), id: '', new: '' });
+        }, 220);
         ctx.cleanup(() => applySearch.cancel());
         searchEl.addEventListener('input', applySearch);
       }
 
       ctx.on('click', '[data-filter]', (e, b) => { ctx.setQuery({ kind: b.dataset.filter, id: '', new: '' }); });
       ctx.on('click', '[data-new]', (e, b) => { ctx.setQuery({ new: b.dataset.new, id: '' }); });
-      ctx.on('click', '[data-set-kind]', (e, b) => {
+      ctx.on('click', '[data-set-kind]', async (e, b) => {
         const nextKind = b.dataset.setKind;
-        if (!curId) { setDirty(false); ctx.setQuery({ new: nextKind }); return; }
+        if (!curId) {
+          if (!(await confirmDiscard())) return;
+          ctx.setQuery({ new: nextKind });
+          return;
+        }
         TA.store.update((s) => N().update(s, curId, { kind: nextKind }));
         TA.ui.toast(nextKind === 'journal' ? 'Đã chuyển sang Nhật ký viết' : 'Đã chuyển sang Ghi chú');
       });
@@ -325,12 +344,17 @@
         TA.forms.vocab({ preset: { word, example: sentence }, date: form.elements.date.value || U.todayISO() });
       });
 
-      ctx.on('click', '[data-pin]', () => {
+      ctx.on('click', '[data-pin]', (e, b) => {
         if (!curId) return;
         const cur = N().get(TA.store.get(), curId);
         if (!cur) return;
-        TA.store.update((s) => N().update(s, curId, { pinned: !cur.pinned }));
-        TA.ui.toast(cur.pinned ? 'Đã bỏ ghim' : 'Đã ghim lên đầu');
+        const nextPinned = !cur.pinned;
+        TA.store.update((s) => N().update(s, curId, { pinned: nextPinned }), { quiet: true });
+        if (b && b.setAttribute) {
+          b.setAttribute('aria-pressed', String(nextPinned));
+          b.innerHTML = String(html`${TA.icon('flag', { size: 15 })}${nextPinned ? 'Bỏ ghim' : 'Ghim'}`);
+        }
+        TA.ui.toast(nextPinned ? 'Đã ghim lên đầu' : 'Đã bỏ ghim');
       });
 
       ctx.on('click', '[data-note-delete]', async () => {

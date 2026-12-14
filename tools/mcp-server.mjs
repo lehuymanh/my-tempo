@@ -71,15 +71,44 @@ const ok = (message, structured = {}) => {
   return { content: [{ type: 'text', text: cut(JSON.stringify(s)) }], structuredContent: s };
 };
 
+function normPath(p) {
+  const s = path.resolve(p);
+  return process.platform === 'win32' ? s.toLowerCase() : s;
+}
+
+function insideRoot(abs, rootReal) {
+  const a = normPath(abs);
+  const r = normPath(rootReal);
+  return a === r || a.startsWith(r + path.sep);
+}
+
 /** Đường dẫn người dùng đưa: chỉ nhận tệp trong content/_inbox/ hoặc tai-lieu/ của dự án. */
-function projectFile(p) {
+export function projectFile(p, root = ROOT) {
   const raw = String(p || '').replace(/\\/g, '/').replace(/^\.\//, '');
   if (!raw || path.isAbsolute(raw) || /^[a-z]:/i.test(raw)) return { error: `"${p}" phải là đường dẫn tương đối từ gốc dự án (vd. content/_inbox/2026-10-02/de.pdf).` };
-  const abs = path.resolve(ROOT, raw);
-  const r = relOf(abs);
+  let rootReal;
+  try { rootReal = fs.realpathSync.native(root); } catch { rootReal = path.resolve(root); }
+  const abs = path.resolve(rootReal, raw);
+  const r = path.relative(rootReal, abs).split(path.sep).join('/');
   if (r.startsWith('..') || !/^(content\/_inbox|tai-lieu)\//.test(r)) return { error: `"${p}" không nằm trong content/_inbox/ hoặc tai-lieu/.` };
-  if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) return { error: `Không thấy tệp "${r}".` };
-  return { abs, rel: r };
+  if (!fs.existsSync(abs)) {
+    let parentReal;
+    try { parentReal = fs.realpathSync.native(path.dirname(abs)); } catch { return { error: `Không thấy tệp "${r}".` }; }
+    const pr = path.relative(rootReal, parentReal).split(path.sep).join('/');
+    if (!insideRoot(parentReal, rootReal) || !/^(content\/_inbox|tai-lieu)(\/|$)/.test(pr)) {
+      return { error: `"${p}" trỏ ra ngoài thư mục cho phép.` };
+    }
+    return { error: `Không thấy tệp "${r}".` };
+  }
+  let targetReal;
+  try { targetReal = fs.realpathSync.native(abs); } catch { return { error: `Không thấy tệp "${r}".` }; }
+  if (!insideRoot(targetReal, rootReal)) return { error: `"${p}" đi qua liên kết tượng trưng ra ngoài gốc dự án.` };
+  const realRel = path.relative(rootReal, targetReal).split(path.sep).join('/');
+  if (realRel.startsWith('..') || !/^(content\/_inbox|tai-lieu)\//.test(realRel)) {
+    return { error: `"${p}" đi qua liên kết tượng trưng ra ngoài content/_inbox/ hoặc tai-lieu/.` };
+  }
+  if (!fs.statSync(targetReal).isFile()) return { error: `Không thấy tệp "${r}".` };
+  return { abs: targetReal, rel: realRel };
 }
 
 async function sessionEntry(id) {

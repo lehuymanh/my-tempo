@@ -10,6 +10,8 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { exportState, isEmpty, localISO } from './db.mjs';
 import { writeJsonAtomic, HttpError } from './stream.mjs';
+import { renameAtomicSync } from './fs-atomic.mjs';
+export { renameAtomicSync };
 
 /** Nguyên nhân lỗi ghi tệp sao lưu bằng lời người học hiểu (không lộ mã lỗi tiếng Anh, đường dẫn tệp tạm). */
 export function backupErrorReason(err) {
@@ -38,39 +40,11 @@ export const BACKUP_FILE_RE = /^(nhip|noi-viet)-(\d{4}-\d{2}-\d{2})\.(db|json|sq
 
 const FORBIDDEN_SEGMENTS = new Set(['.git', '.ssh', '.gnupg', '.aws', '.kube']);
 const SQLITE_MAGIC = Buffer.from('SQLite format 3\0', 'ascii');
-const SLEEP_BUF = new Int32Array(new SharedArrayBuffer(4));
 const require = createRequire(import.meta.url);
 let sqliteMod = null;
 
-function sleepSync(ms) {
-  if (ms > 0) Atomics.wait(SLEEP_BUF, 0, 0, ms);
-}
-
 function safeRealpath(p) {
   try { return fs.realpathSync.native(p); } catch { return null; }
-}
-
-/**
- * Đổi tên nguyên tử một lần (không rename kép); thử lại ngắn khi tệp đích tạm bị khóa trên Windows (EBUSY/EPERM).
- */
-export function renameAtomicSync(src, dest, { retries = 4, delayMs = 40 } = {}) {
-  let lastErr = null;
-  for (let i = 0; i <= retries; i++) {
-    try {
-      fs.renameSync(src, dest);
-      return;
-    } catch (err) {
-      lastErr = err;
-      const code = err && err.code;
-      const retryable = (code === 'EBUSY' || code === 'EPERM') && i < retries;
-      if (!retryable) throw err;
-      if (code === 'EPERM') {
-        try { if (fs.lstatSync(dest).isDirectory()) throw err; } catch (e) { if (e === err) throw err; }
-      }
-      sleepSync(delayMs * (i + 1));
-    }
-  }
-  throw lastErr;
 }
 
 function hasSqliteHeader(filePath) {
@@ -486,10 +460,30 @@ export function runCloudBackup({ h, dataDir, root, config = null, day = localISO
     const hasMain = !!(h && !isEmpty(h));
     const dbName = `nhip-${day}.db`;
     const jsonName = `nhip-${day}.json`;
+    const swName = `noi-viet-${day}.sqlite3`;
     const dbDest = path.join(dirReal, dbName);
     const jsonDest = path.join(dirReal, jsonName);
+    const swSrc = path.join(dataDir, 'noi-viet', 'toeic.sqlite3');
+    const swDest = path.join(dirReal, swName);
+    const hasSw = fs.existsSync(swSrc);
 
-    if (!force && fs.existsSync(jsonDest) && (!hasMain || fs.existsSync(dbDest))) {
+    let swNeedsBackup = false;
+    if (hasSw) {
+      if (!fs.existsSync(swDest)) {
+        swNeedsBackup = true;
+      } else {
+        const destMtime = fs.statSync(swDest).mtimeMs;
+        const srcMtime = fs.statSync(swSrc).mtimeMs;
+        let walMtime = 0;
+        const walSrc = `${swSrc}-wal`;
+        if (fs.existsSync(walSrc)) {
+          try { walMtime = fs.statSync(walSrc).mtimeMs; } catch { /* bỏ qua */ }
+        }
+        if (Math.max(srcMtime, walMtime) > destMtime) swNeedsBackup = true;
+      }
+    }
+
+    if (!force && fs.existsSync(jsonDest) && (!hasMain || fs.existsSync(dbDest)) && !swNeedsBackup) {
       return { ok: true, skipped: true, files: [], removed: [] };
     }
 
@@ -512,11 +506,8 @@ export function runCloudBackup({ h, dataDir, root, config = null, day = localISO
       written.push(jsonName);
     }
 
-    const swSrc = path.join(dataDir, 'noi-viet', 'toeic.sqlite3');
-    if (fs.existsSync(swSrc)) {
+    if (hasSw) {
       const dataReal = safeRealpath(dataDir);
-      const swName = `noi-viet-${day}.sqlite3`;
-      const swDest = path.join(dirReal, swName);
       assertInsideRealDir(swDest, dirReal);
       if (dataReal) assertInsideRealDir(swSrc, dataReal);
       const tmpSw = tmpPath();

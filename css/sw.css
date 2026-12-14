@@ -176,10 +176,6 @@
 }
 
 /* ---------- G5b: Tabs, thêm đề, thư viện đề, sửa đề Writing ---------- */
-.sw-body [hidden],
-.sw-we-body [hidden] {
-  display: none !important;
-}
 
 .sw-status__msg {
   margin: var(--sp-2) 0 0;
@@ -758,17 +754,6 @@
 }
 
 /* ---------- G5c + G5d: Phòng luyện Speaking/Writing, Lịch sử, Xem lại & Chấm bài ---------- */
-.sw-room [hidden],
-.sw-rev-head [hidden],
-.sw-rev-body [hidden],
-.sw-audio-bar[hidden],
-.sw-audio-bar [hidden],
-.sw-grade-box [hidden],
-.sw-attempts-wrap [hidden],
-.sw-settings-mcp [hidden],
-.sw-api-settings [hidden] {
-  display: none !important;
-}
 
 .sw-mono {
   font-family: var(--font-mono);
@@ -2429,7 +2414,6 @@
   gap: var(--sp-1);
 }
 
-/* display:flex ở trên đè thuộc tính hidden: khung "Đang chuẩn bị tách đề…" hiện cả khi chưa tách. */
 .sw-mk-split-progress[hidden] {
   display: none;
 }
@@ -2758,7 +2742,6 @@
 .sw-yt-form__row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 .sw-yt-form__row input[type="url"] { flex: 1 1 100%; min-width: 0; }
 .sw-yt-form__row select { flex: 0 1 auto; width: auto; max-width: 100%; }
-.sw-yt-form [hidden] { display: none; }
 .sw-yt-form__caps { margin: 0; }
 
 /* Màn xem lại Speaking: bài chưa có bản ghi nào (phiên dừng trước câu đầu), thay cho khối chấm điểm. */

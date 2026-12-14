@@ -175,7 +175,8 @@
 
   async function restore(parsed) {
     const { json } = parsed;
-    TA.store.replace(json.data);
+    await TA.store.replace(json.data);
+    const failedFiles = [];
     if (json.files && json.files.length) {
       for (const f of json.files) {
         try {
@@ -183,8 +184,14 @@
             { id: f.id, name: f.name, type: f.type, size: f.size, addedAt: f.addedAt },
             base64ToBlob(f.data, f.type),
           );
-        } catch (err) { console.warn('[backup] restore file', f.name, err); }
+        } catch (err) {
+          console.warn('[backup] restore file', f.name, err);
+          failedFiles.push(`${f.name || f.id}: ${(err && err.message) || err}`);
+        }
       }
+    }
+    if (failedFiles.length) {
+      throw new Error(`Đã khôi phục dữ liệu chính nhưng lỗi ${failedFiles.length} tệp đính kèm: ${failedFiles.slice(0, 3).join('; ')}`);
     }
   }
 

@@ -12,13 +12,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { ACTIVE_MIME } from './public.mjs';
 
 export const KEY_HEADER = 'x-engine-key';
 // Chỉ những đầu mục bộ máy cần; không bao giờ chuyển cookie (nhip_token), Origin, Referer, X-Nhip
 const FORWARD = ['content-type', 'content-length', 'range', 'if-range', 'accept'];
 const DROP = new Set(['set-cookie', 'connection', 'keep-alive', 'transfer-encoding', 'server', 'date']);
-// Trang lạ chạy script cùng nguồn với Nhịp (gọi /api/* kèm cookie): như tai-lieu/ ở tools/server.mjs, cho xem trong sandbox
-const ACTIVE = /^\s*(text\/html|image\/svg\+xml|application\/xhtml\+xml|text\/xml|application\/xml)\b/i;
+// Trang lạ chạy script cùng nguồn với Nhịp (gọi /api/* kèm cookie): dùng ACTIVE_MIME từ public.mjs, cho xem trong sandbox
 
 /** Lệnh mặc định: Python của engine/.venv (bản cài trỏ tới Python đi kèm ở G9). null khi chưa cài. */
 export function defaultCommand(root) {
@@ -255,7 +255,7 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
         for (const [k, v] of Object.entries(r.headers)) if (!DROP.has(k)) out[k] = v;
         out['x-content-type-options'] = 'nosniff';
         if (!out['cache-control']) out['cache-control'] = 'no-store';
-        if (ACTIVE.test(out['content-type'] || '')) out['content-security-policy'] = 'sandbox';
+        if (ACTIVE_MIME.test(out['content-type'] || '')) out['content-security-policy'] = 'sandbox';
         res.writeHead(r.statusCode, out);
         r.pipe(res);
         r.on('error', () => res.destroy());

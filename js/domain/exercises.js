@@ -326,7 +326,7 @@
     const out = TA.toeic.PARTS.map((p) => ({ part: p, correct: 0, total: 0, n: 0 }));
     for (const ex of state.exercises) {
       if (ex.status !== 'done' || doneDay(ex) < since) continue;
-      if (/^\d$/.test(String(ex.scope))) {
+      if (/^[1-7]$/.test(String(ex.scope))) {
         if (!ex.total || accuracy(ex) == null) continue; // bài chưa chấm không tính là 0%
         const row = out[Number(ex.scope) - 1];
         row.correct += Number(ex.correct) || 0;

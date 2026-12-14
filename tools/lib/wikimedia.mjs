@@ -121,7 +121,11 @@ export function createClient({
         const loc = res.headers.get('location');
         await discard(res);
         if (!loc || ++hops > 3) throw new NetError(`${hostOf(target)} chuyển hướng không hợp lệ`, { code: 'http', status: res.status });
-        target = new URL(loc, target).href; // send() kiểm tra lại máy chủ đích
+        try {
+          target = new URL(loc, target).href; // send() kiểm tra lại máy chủ đích
+        } catch {
+          throw new NetError(`${hostOf(target)} chuyển hướng không hợp lệ`, { code: 'http', status: res.status });
+        }
         continue;
       }
       if (res.status === 429 || res.status === 503) {

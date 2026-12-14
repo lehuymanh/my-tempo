@@ -65,7 +65,7 @@
             TA.store.update((st) => {
               const c = st.vocab.find((v) => v.id === added.id);
               if (c && !c.ipa) { c.ipa = r.ipa; c.ipaSource = 'wiktionary'; c.updatedAt = new Date().toISOString(); }
-            });
+            }, { quiet: true });
           }).catch(() => { /* mất mạng: để trống, người học tự thêm sau */ });
         }
         requestAnimationFrame(() => document.getElementById('quick-word')?.focus());

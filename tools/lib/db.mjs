@@ -17,6 +17,7 @@
  */
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { renameAtomicSync } from './fs-atomic.mjs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -334,7 +335,7 @@ export function backupTo(h, dest) {
   const tmp = path.join(path.dirname(dest), `.${crypto.randomBytes(6).toString('hex')}.tmp`);
   try {
     h.db.exec(`VACUUM INTO '${String(tmp).replace(/'/g, "''")}'`);
-    fs.renameSync(tmp, dest);
+    renameAtomicSync(tmp, dest);
   } catch (err) {
     fs.rmSync(tmp, { force: true });
     throw err;

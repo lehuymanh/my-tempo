@@ -22,7 +22,7 @@ import readline from 'node:readline';
 export const _seam = { spawn: (...a) => spawnSync(...a), platform: null };
 const plat = () => _seam.platform || process.platform;
 
-/** Biến môi trường cho powershell.exe: bỏ PSModulePath (thừa hưởng từ PowerShell 7 thì Windows PowerShell nạp nhầm module của bản 7). */
+/** Biến môi trường cho powershell.exe: bỏ PSModulePath (giữ nội bộ vì dialog.mjs được chép độc lập cùng install.mjs, không kèm win.mjs). */
 const psEnv = (extra = {}) => Object.fromEntries(Object.entries({ ...process.env, ...extra }).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
 function powershell(script, env, timeout = 24 * 3600 * 1000) {
   return _seam.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],

@@ -1,3 +1,5 @@
+[hidden] { display: none !important; }
+
 /* ==========================================================================
    Base — reset, chữ, khung ứng dụng (header, main, tab bar di động)
    ========================================================================== */
@@ -5,8 +7,6 @@
 *,
 *::before,
 *::after { box-sizing: border-box; }
-
-[hidden] { display: none !important; }
 
 html {
   -webkit-text-size-adjust: 100%;
@@ -203,7 +203,6 @@ p { margin: 0; text-wrap: pretty; }
   line-height: 18px;
   text-align: center;
 }
-.nav-link__badge[hidden] { display: none; }
 
 .header-actions {
   margin-left: auto;

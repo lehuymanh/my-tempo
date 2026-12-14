@@ -26,6 +26,7 @@ from toeic_grader.pipeline.evidence import (
     analyze_answer,
     validate_evidence,
 )
+from toeic_grader.sessions import SessionNotFound, session_dir
 
 log = logging.getLogger(__name__)
 
@@ -34,7 +35,7 @@ KEEP_UPLOAD_FLAGS = frozenset({"duration_mismatch", "timer_lag", "tab_hidden"})
 
 
 def _now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 def user_models_dir(cfg: AppConfig) -> Path:
@@ -116,8 +117,11 @@ class Analyzer:
         return connect(db_path(self.cfg.paths.data_dir))
 
     def analyze(self, session_id: str, q: int, timer: StageTimer | None = None) -> dict[str, Any]:
-        folder = self.root / session_id
-        if not session_id or any(c in session_id for c in "/\\.") or not folder.is_dir():
+        try:
+            folder = session_dir(self.root, session_id)
+        except SessionNotFound as exc:
+            raise AnalysisError(f"không tìm thấy session {session_id}") from exc
+        if not folder.is_dir():
             raise AnalysisError(f"không tìm thấy session {session_id}")
         snapshot = json.loads((folder / "exam.json").read_text("utf-8"))
         item = next((i for i in snapshot["data"]["items"] if int(i["q"]) == q), None)
@@ -154,6 +158,7 @@ class Analyzer:
             out.parent.mkdir(exist_ok=True)
             write_json_atomic(out, ev, indent=1)  # retries a briefly locked file, no tmp left
             if not self._mark_done(session_id, q, rel, ev, time.perf_counter() - t0, take):
+                out.unlink(missing_ok=True)
                 raise StaleRecording(f"{session_id} q{q} được ghi lại trong lúc phân tích")
         except StaleRecording:
             raise
@@ -222,27 +227,52 @@ class Analyzer:
                 "SELECT quality_flags_json, recorded_at FROM items WHERE session_id = ? AND q = ?",
                 (session_id, q),
             ).fetchone()
-            if take is not None and (row["recorded_at"] if row else None) != take[0]:
+            if row is None:
                 return False
-            upload_flags = json.loads(row["quality_flags_json"]) if row else []
+            if take is not None and row["recorded_at"] != take[0]:
+                return False
+            upload_flags = json.loads(row["quality_flags_json"])
             keep = [f for f in upload_flags if f in KEEP_UPLOAD_FLAGS]
             flags = keep + [f for f in ev["flags"] if f not in keep]
+            expected_rec = take[0] if take is not None else row["recorded_at"]
             with conn:
-                conn.execute(
-                    "UPDATE items SET status = 'analyzed', evidence_path = ?, analyzed_at = ?, "
-                    "analysis_error = NULL, pipeline_version = ?, analysis_seconds = ?, "
-                    "quality_flags_json = ?, overrun_s = ? WHERE session_id = ? AND q = ?",
-                    (
-                        rel,
-                        _now(),
-                        PIPELINE_VERSION,
-                        round(seconds, 3),
-                        json.dumps(flags),
-                        ev["timing"]["overrun_s"],
-                        session_id,
-                        q,
-                    ),
-                )
+                if expected_rec is not None:
+                    cur = conn.execute(
+                        "UPDATE items SET status = 'analyzed', evidence_path = ?, analyzed_at = ?, "
+                        "analysis_error = NULL, pipeline_version = ?, analysis_seconds = ?, "
+                        "quality_flags_json = ?, overrun_s = ? "
+                        "WHERE session_id = ? AND q = ? AND recorded_at = ?",
+                        (
+                            rel,
+                            _now(),
+                            PIPELINE_VERSION,
+                            round(seconds, 3),
+                            json.dumps(flags),
+                            ev["timing"]["overrun_s"],
+                            session_id,
+                            q,
+                            expected_rec,
+                        ),
+                    )
+                else:
+                    cur = conn.execute(
+                        "UPDATE items SET status = 'analyzed', evidence_path = ?, analyzed_at = ?, "
+                        "analysis_error = NULL, pipeline_version = ?, analysis_seconds = ?, "
+                        "quality_flags_json = ?, overrun_s = ? "
+                        "WHERE session_id = ? AND q = ? AND recorded_at IS NULL",
+                        (
+                            rel,
+                            _now(),
+                            PIPELINE_VERSION,
+                            round(seconds, 3),
+                            json.dumps(flags),
+                            ev["timing"]["overrun_s"],
+                            session_id,
+                            q,
+                        ),
+                    )
+                if cur.rowcount != 1:
+                    return False
                 left = conn.execute(
                     "SELECT COUNT(*) FROM items WHERE session_id = ? AND status != 'analyzed'",
                     (session_id,),

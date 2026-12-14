@@ -44,19 +44,58 @@ def latest_version() -> int:
     return migrations[-1].version if migrations else 0
 
 
+def _split_sql(sql: str) -> list[str]:
+    """Split SQL into individual statements without using executescript (which auto-commits)."""
+    stmts: list[str] = []
+    buf: list[str] = []
+    in_single = False
+    i = 0
+    n = len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch == "-" and not in_single and i + 1 < n and sql[i + 1] == "-":
+            nl = sql.find("\n", i)
+            if nl == -1:
+                break
+            i = nl + 1
+            continue
+        if ch == "'":
+            if in_single and i + 1 < n and sql[i + 1] == "'":
+                buf.append("''")
+                i += 2
+                continue
+            in_single = not in_single
+        elif ch == ";" and not in_single:
+            stmt = "".join(buf).strip()
+            if stmt:
+                stmts.append(stmt)
+            buf.clear()
+            i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    tail = "".join(buf).strip()
+    if tail:
+        stmts.append(tail)
+    return stmts
+
+
 def migrate(conn: sqlite3.Connection) -> list[str]:
     """Apply pending migrations. Returns the names applied (empty if already up to date)."""
     applied: list[str] = []
-    version = current_version(conn)
-    for migration in load_migrations():
-        if migration.version <= version:
-            continue
-        # Each migration runs in one transaction together with the version bump.
-        script = f"BEGIN;\n{migration.sql}\nPRAGMA user_version = {migration.version};\nCOMMIT;"
-        try:
-            conn.executescript(script)
-        except sqlite3.Error:
-            conn.rollback()
-            raise
-        applied.append(migration.name)
+    migrations = load_migrations()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        version = current_version(conn)
+        for migration in migrations:
+            if migration.version <= version:
+                continue
+            for stmt in _split_sql(migration.sql):
+                conn.execute(stmt)
+            conn.execute(f"PRAGMA user_version = {migration.version}")
+            applied.append(migration.name)
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
     return applied

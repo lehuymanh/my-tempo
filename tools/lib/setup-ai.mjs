@@ -11,6 +11,8 @@
  */
 import fs from 'node:fs';
 import os from 'node:os';
+import crypto from 'node:crypto';
+import { renameAtomicSync } from './fs-atomic.mjs';
 import path from 'node:path';
 
 const NAME = 'nhip';
@@ -81,7 +83,7 @@ function inspectJson(t, want) {
 
 // ---------- TOML (Codex) ----------
 const tomlStr = (s) => JSON.stringify(s); // chuỗi JSON (\\, \") cũng là chuỗi cơ bản hợp lệ của TOML
-const TOML_HEAD = /^\s*\[\s*mcp_servers\.(?:nhip|"nhip")(?:\.[^\]]*)?\s*\]\s*$/;
+const TOML_HEAD = /^\s*\[\s*mcp_servers\.(?:nhip|"nhip"|'nhip')(?:\.[^\]]*)?\s*\]\s*$/;
 
 /** Bỏ khối [mcp_servers.nhip] (và bảng con [mcp_servers.nhip.env]…) khỏi văn bản TOML. */
 function stripToml(text) {
@@ -105,7 +107,8 @@ function inspectToml(t, want) {
   const has = text.split(/\r?\n/).some((l) => TOML_HEAD.test(l));
   if (!has) return { status: 'missing', text };
   const block = text.split(/\r?\n/);
-  const i = block.findIndex((l) => /^\s*\[\s*mcp_servers\.(?:nhip|"nhip")\s*\]\s*$/.test(l));
+  const i = block.findIndex((l) => TOML_HEAD.test(l));
+  if (i < 0) return { status: 'missing', text };
   const body = [];
   for (let k = i + 1; k < block.length && !/^\s*\[/.test(block[k]); k++) body.push(block[k]);
   const cmd = (body.join('\n').match(/^\s*command\s*=\s*("(?:[^"\\]|\\.)*")/m) || [])[1];
@@ -130,9 +133,14 @@ function stamp(d = new Date()) {
 
 function writeAtomic(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.nhip-tmp`;
-  fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, file);
+  const tmp = `${file}.nhip-tmp-${crypto.randomBytes(6).toString('hex')}`;
+  try {
+    fs.writeFileSync(tmp, text);
+    renameAtomicSync(tmp, file);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
 }
 
 export function apply({ root, env, home, nodePath } = {}) {

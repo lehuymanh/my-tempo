@@ -371,9 +371,10 @@
     document.addEventListener('click', onAnchorClick);
     TA.bus.on('store:change', (p) => {
       if (p && p.quiet) return;
-      if (p && p.reason === 'external' && leaveGuard && leaveGuard(current ? current.path : '/')) {
+      const reason = p && p.reason;
+      if (reason !== 'replace' && reason !== 'reset' && leaveGuard && leaveGuard(current ? current.path : '/')) {
         TA.bus.emit('nav:sync');
-        if (!syncNotified) {
+        if (reason === 'external' && !syncNotified) {
           syncNotified = true;
           TA.ui && TA.ui.toast && TA.ui.toast('Tab khác vừa cập nhật dữ liệu — lưu nội dung đang soạn để đồng bộ.', { type: 'info', timeout: 5000 });
         }
@@ -395,8 +396,21 @@
     render({ keepScroll: true });
   }
 
+  /** Đang ở phòng thi chế độ Thi thật hoặc phòng luyện Speaking/Writing (giữ yên tĩnh). */
+  function isExamLocked() {
+    try {
+      if (!current || !current.page) return false;
+      if (current.page.id === 'sw-speaking-practice' || current.page.id === 'sw-writing-practice') return true;
+      if (current.page.id !== 'exam') return false;
+      const st = TA.store && TA.store.get ? TA.store.get() : null;
+      const ex = st && TA.exercises && TA.exercises.get(st, current.params && current.params.id);
+      const run = ex && ex.examRun;
+      return !!run && run.mode !== 'luyen';
+    } catch { return false; }
+  }
+
   TA.router = {
-    start, navigate, render, refresh,
+    start, navigate, render, refresh, isExamLocked,
     get current() { return current; },
     parseHash, focusKey, findByKey,
   };

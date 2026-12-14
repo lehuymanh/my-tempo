@@ -193,7 +193,7 @@
     for (const s of state.sessions) {
       if (!inWin(s.date)) continue;
       if (s.status === 'done') u.input += 2;
-      if (((s.reflection?.learned || '') + (s.reflection?.next || '') + (s.summary || '')).trim()) u.output += 2;
+      if (((s.reflection?.learned || '') + (s.reflection?.next || '') + (s.notes?.summary || s.summary || '')).trim()) u.output += 2;
     }
 
     for (const v of state.vocab) {
@@ -580,7 +580,7 @@
           minutes: 5,
           score: 55,
           tone: 'accent',
-          icon: 'edit',
+          icon: 'pen',
           href: '#/notes?new=journal',
           cta: 'Viết nhật ký',
         });

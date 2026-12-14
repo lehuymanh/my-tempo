@@ -88,7 +88,7 @@
     const hasEx = (learner.senses || []).some((s) => s.examples && s.examples.length);
     return html`<div class="dict-learner" data-dict-learner-box>
       <div class="dict-learner__head">
-        <span class="dict-learner__title">${TA.icon('sparkle', { size: 15 })}<span>Định nghĩa học tập TOEIC</span><span class="chip chip--accent dict-learner__badge">chuẩn GDEX · offline</span></span>
+        <span class="dict-learner__title">${TA.icon('spark', { size: 15 })}<span>Định nghĩa học tập TOEIC</span><span class="chip chip--accent dict-learner__badge">chuẩn GDEX · offline</span></span>
         ${hasEx ? html`<button type="button" class="btn btn--ghost btn--sm dict-toggle-ex" data-dict-toggle-ex aria-pressed="false">Ẩn ví dụ</button>` : ''}
       </div>
       ${groups.map((g) => html`<div class="dict-learner__group">
