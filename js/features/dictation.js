@@ -774,7 +774,7 @@
   /** Mốc mới từ các lần nhấn Space: [{ i, start, end }]; null khi chưa đủ hoặc không tăng dần. */
   function marksToTimes(rec, duration) {
     const segs = segList(rec);
-    if (run.marks.length !== segs.length) return null;
+    if (!run || !segs.length || run.marks.length !== segs.length) return null;
     const out = [];
     for (let k = 0; k < segs.length; k++) {
       const start = run.marks[k];
@@ -1191,6 +1191,11 @@
   }
 
   function mountDone(root, ctx, rec, rerender) {
+    ctx.cleanup(() => {
+      micPending = null;
+      stopRecording();
+      stopShadowAudio();
+    });
     ctx.on('click', '[data-action="retry-wrong"]', () => {
       const wrong = runStats().wrong;
       const o = { mode: run.mode, ratio: run.ratio, hints: run.hints, speed: run.speed };
@@ -1259,12 +1264,13 @@
 
   // ---------- Gắn sự kiện: đánh dấu câu ----------
   function mountMark(root, ctx, rec, rerender) {
+    const segs = segList(rec);
+    if (!run || !segs.length) return;
     const list = root.querySelector('[data-marks]');
     const time = root.querySelector('[data-time]');
     const count = root.querySelector('[data-mark-count]');
     const save = root.querySelector('[data-action="mark-save"]');
     const el = player.media();   // <audio>/<video>, hoặc giao diện tương tự của trình phát YouTube
-    const segs = segList(rec);
     const meter = root.querySelector('.review-top .meter');
     const redraw = () => {
       if (list) list.innerHTML = String(markList(D.get(TA.store.get(), rec.id) || rec));
@@ -1291,7 +1297,9 @@
       rerender();
     });
     ctx.on('click', '[data-action="mark-save"]', () => {
-      const times = marksToTimes(rec, el && Number.isFinite(el.duration) ? el.duration : segs[segs.length - 1].end);
+      const lastSeg = segs[segs.length - 1];
+      const fallbackEnd = lastSeg ? lastSeg.end : 0;
+      const times = marksToTimes(rec, el && Number.isFinite(el.duration) ? el.duration : fallbackEnd);
       if (!times) { toast('Chưa đủ mốc, hoặc mốc không tăng dần. Phát từ đầu và đánh dấu lại.', { type: 'error' }); return; }
       let bad = 0;
       TA.store.update((s) => {

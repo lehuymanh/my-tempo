@@ -360,19 +360,28 @@
   }
 
   function replace(next) {
-    mutGen += 1;
-    const gen = mutGen;
+    const migrated = migrate(next);
     persist.cancel();
-    state = migrate(next);
-    setSaveState('saving');
     if (typeof TA.storage.main.replaceAll === 'function') {
       // Máy chủ: thay cả CSDL trong một giao dịch (khôi phục sao lưu, dữ liệu mẫu)
-      TA.storage.main.replaceAll(state).then(() => {
-        if (gen > savedGen) savedGen = gen;
-        if (mutGen === savedGen) setSaveState('saved');
-      }, (err) => setSaveState('error', (err && err.userMessage) || 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.'));
-    } else persist.flush();
+      setSaveState('saving');
+      return TA.storage.main.replaceAll(migrated).then(() => {
+        mutGen += 1;
+        savedGen = mutGen;
+        state = migrated;
+        setSaveState('saved');
+        TA.bus.emit('store:change', { reason: 'replace' });
+      }, (err) => {
+        setSaveState('error', (err && err.userMessage) || 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.');
+        throw err;
+      });
+    }
+    mutGen += 1;
+    state = migrated;
+    setSaveState('saving');
+    const p = Promise.resolve(persist.flush());
     TA.bus.emit('store:change', { reason: 'replace' });
+    return p;
   }
 
   /**

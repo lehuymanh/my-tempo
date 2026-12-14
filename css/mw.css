@@ -20,9 +20,6 @@
 }
 .mw-fab svg,
 .mw-sel svg { pointer-events: none; }
-.mw-fab[hidden],
-.mw-sel[hidden],
-.mw-pop[hidden] { display: none; }
 
 /* Nút nổi: vị trí do mw.js đặt qua --mw-x, --mw-y (góc trên trái); thả ra thì trượt vào mép (không trượt khi đang kéo).
    Nằm trên thanh đầu trang và tab bar, dưới lớp phủ và panel: khi panel mở thì nút bị che như phần còn lại của trang. */
@@ -96,8 +93,6 @@
 .mw-pop__form { display: flex; gap: var(--sp-2); }
 .mw-pop__form .input { flex: 1; min-width: 0; }
 .mw-pop__msg { margin: calc(var(--sp-1) * -1) 0 0; font-size: var(--fs-xs); color: var(--danger); }
-.mw-pop__msg[hidden],
-.mw-recent[hidden] { display: none; }
 .mw-pop__note { margin: 0; font-size: var(--fs-xs); color: var(--ink-3); }
 
 /* Từ tra gần đây */
