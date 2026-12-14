@@ -877,18 +877,24 @@ test('Tinh gọn JS: TA.sw giữ đủ 4 hàm + retry 401; TA.sw.countdownPlan v
   );
 });
 
-test('Tinh gọn CSS: không còn rule [hidden] dư lặp lại ngoài css/base.css và .note-preview:not([hidden])', () => {
-  const baseCss = read('css/base.css');
+test('Tinh gọn CSS: không còn rule [hidden] dư lặp lại ngoài css/base.css, .note-preview:not([hidden]) và 2 rule được test cũ ghim', () => {
+  const strip = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, '');
+  const hiddenSelectors = (css) => [...css.matchAll(/([^{}]*\[hidden\][^{}]*)\{/g)]
+    .map((m) => m[1].replace(/\s+/g, ' ').trim());
+
+  const baseCss = strip('css/base.css');
   const baseMatches = baseCss.match(/\[hidden\]/g) || [];
   assert.equal(baseMatches.length, 1, 'css/base.css chỉ giữ duy nhất rule [hidden] gốc ở đầu tệp');
   assert.match(baseCss.trimStart(), /^\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/);
 
-  for (const file of ['css/sw.css', 'css/components.css', 'css/mw.css']) {
-    const css = read(file).replace(/\/\*[\s\S]*?\*\//g, '');
-    assert.equal(/\[hidden\]/.test(css), false, `${file} không được lặp lại rule [hidden]`);
-  }
+  assert.equal(/\[hidden\]/.test(strip('css/components.css')), false, 'css/components.css không được lặp lại rule [hidden]');
 
-  const pagesCss = read('css/pages.css').replace(/\/\*[\s\S]*?\*\//g, '');
-  const pagesHidden = [...pagesCss.matchAll(/[^\n{}]*\[hidden\][^\n{}]*/g)].map((m) => m[0].trim());
+  const mwSel = hiddenSelectors(strip('css/mw.css'));
+  assert.deepEqual(mwSel, ['.mw-fab[hidden], .mw-sel[hidden], .mw-pop[hidden]'], 'css/mw.css chỉ giữ rule được mw.test.mjs ghim');
+
+  const swSel = hiddenSelectors(strip('css/sw.css'));
+  assert.deepEqual(swSel, ['.sw-mk-split-progress[hidden]'], 'css/sw.css chỉ giữ rule được sw-p6.test.mjs ghim');
+
+  const pagesHidden = [...strip('css/pages.css').matchAll(/[^\n{}]*\[hidden\][^\n{}]*/g)].map((m) => m[0].trim());
   assert.deepEqual(pagesHidden, ['.note-preview:not([hidden])'], 'css/pages.css chỉ giữ .note-preview:not([hidden])');
 });
