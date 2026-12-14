@@ -16,6 +16,7 @@ import re
 import secrets
 import shutil
 import sqlite3
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -271,18 +272,23 @@ class SessionStore:
             tail_file = folder / "audio" / f"q{q}_tail.wav"
             # Main first, overwritten in place: a locked or read-only old take fails before anything
             # is written (no orphan tail), and the analysis worker may still have the old file open.
-            try:
-                (folder / main_rel).write_bytes(main_wav)
-                if tail_wav:
-                    tail_file.write_bytes(tail_wav)
-                else:  # an earlier take's tail would make this one look over time (P6 lỗi 10)
-                    tail_file.unlink(missing_ok=True)
-            except PermissionError as exc:  # Windows: sharing violation or read-only file
-                raise SessionBusy(
-                    "Không ghi được bản ghi âm: tệp cũ đang được mở ở chỗ khác (trình phát "
-                    "nhạc, phần mềm diệt virus) hoặc chỉ đọc. Đóng chương trình đó rồi thử nộp "
-                    "lại sau ít giây."
-                ) from exc
+            for attempt in range(5):
+                try:
+                    (folder / main_rel).write_bytes(main_wav)
+                    if tail_wav:
+                        tail_file.write_bytes(tail_wav)
+                    else:  # an earlier take's tail would make this one look over time (P6 lỗi 10)
+                        tail_file.unlink(missing_ok=True)
+                    break
+                except PermissionError as exc:  # Windows: sharing violation or read-only file
+                    if getattr(exc, "winerror", None) == 32 and attempt < 4:
+                        time.sleep(0.05 * (attempt + 1))
+                        continue
+                    raise SessionBusy(
+                        "Không ghi được bản ghi âm: tệp cũ đang được mở ở chỗ khác (trình phát "
+                        "nhạc, phần mềm diệt virus) hoặc chỉ đọc. Đóng chương trình đó rồi thử nộp "
+                        "lại sau ít giây."
+                    ) from exc
             now_dt = datetime.now(UTC)
             recorded_at = now_dt.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
             if row["recorded_at"] and recorded_at <= row["recorded_at"]:
