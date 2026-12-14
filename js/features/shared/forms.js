@@ -185,7 +185,7 @@
     TA.ui.panel({
       title: isEdit ? 'Chi tiết từ vựng' : 'Thêm từ vựng',
       body, foot,
-      onClose() { if (offClose) offClose(); if (offSpell) offSpell(); },
+      onClose() { if (offClose) offClose(); },
       onMount(el, api) {
         const form = el.querySelector('form');
         const dupHint = el.querySelector('[data-dup]');
@@ -698,6 +698,8 @@
         form.addEventListener('input', () => { typed = true; });
         const dirty = () => typed && snapshot() !== initial;
         offClose = askClose(el, api, { dirty, message: isEdit ? 'Thay đổi chưa được lưu.' : 'Từ này chưa được lưu vào sổ.' });
+        const rawOffClose = offClose;
+        offClose = () => { rawOffClose(); if (offSpell) offSpell(); };
         const resetDirty = () => { typed = false; initial = snapshot(); };
         el.querySelector('[data-delete]')?.addEventListener('click', async () => {
           const ok = await TA.ui.confirm({ title: `Xoá “${card.word}”?`, message: 'Tiến độ ôn tập của từ này cũng bị xoá.', confirmLabel: 'Xoá', danger: true });

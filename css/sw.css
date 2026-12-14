@@ -2414,6 +2414,10 @@
   gap: var(--sp-1);
 }
 
+.sw-mk-split-progress[hidden] {
+  display: none;
+}
+
 .sw-mk-notes:empty {
   display: none;
 }
