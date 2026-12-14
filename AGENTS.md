@@ -63,5 +63,5 @@ Không bao giờ:
 ## Đọc thêm
 
 - Đồng bộ & kiến trúc: `docs/agent/dong-bo.md`, `docs/ADR-001-kien-truc.md`, `docs/khoa-hoc-hoc-tap.md`.
-- Lộ trình & Nói/Viết: `docs/ADR-005-tu-dien-chep-chinh-ta-de-thi.md`, `docs/ADR-006-gop-noi-viet.md`, `docs/ke-hoach-v3.md`, `docs/ke-hoach-v4-gop-noi-viet.md`, `docs/ke-hoach-p6-speaking.md`, `docs/ke-hoach-v5-hoan-thien-thuc-te.md`, `docs/PROMPT-PHIEN-TIEP-THEO.md`.
+- Lộ trình & Nói/Viết: `docs/ADR-005-tu-dien-chep-chinh-ta-de-thi.md`, `docs/ADR-006-gop-noi-viet.md`, `docs/ke-hoach-v3.md`, `docs/ke-hoach-v4-gop-noi-viet.md`, `docs/ke-hoach-p6-speaking.md`, `docs/ke-hoach-v5-hoan-thien-thuc-te.md`, `docs/ke-hoach-v7.md`, `docs/ke-hoach-v8-hoan-thien-toan-dien.md`, `docs/PROMPT-PHIEN-TIEP-THEO.md`.
 - Eval sau khi sửa `AGENTS.md`, `docs/agent/`, skill, `tools/`: `tools/evals/README.md`.
