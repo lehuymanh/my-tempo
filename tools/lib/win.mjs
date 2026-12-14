@@ -19,6 +19,9 @@ import { spawnSync } from 'node:child_process';
 
 export const isWindows = process.platform === 'win32';
 
+/** Biến môi trường cho powershell.exe: bỏ PSModulePath (thừa hưởng từ PowerShell 7 thì Windows PowerShell nạp nhầm module của bản 7). */
+export const psEnv = (extra = {}) => Object.fromEntries(Object.entries({ ...process.env, ...extra }).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
+
 const psQuote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
 // Bộ mã JSON tối giản cho PowerShell 5.1 (ConvertTo-Json biến mảng một phần tử thành đối tượng, và in số theo máy)
@@ -281,7 +284,7 @@ export function runPowerShell(body, job = {}, { timeout = 60000, prelude = '' } 
   ].join('\n');
   const enc = Buffer.from(script, 'utf16le').toString('base64');
   // Kết quả đi qua tệp, không qua ống stdout/stderr: tiến trình cháu (Office) mà giữ ống thì spawnSync chờ tới khi nó thoát
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc], { stdio: 'ignore', timeout, windowsHide: true });
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc], { stdio: 'ignore', timeout, windowsHide: true, env: psEnv() });
   let out;
   try {
     if (r.error && r.error.code === 'ETIMEDOUT') {

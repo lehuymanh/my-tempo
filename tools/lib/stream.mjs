@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { renameAtomicSync } from './fs-atomic.mjs';
 import { pipeline } from 'node:stream/promises';
 
 const MB = 1024 * 1024;
@@ -201,7 +202,7 @@ export function freeName(dir, name) {
 export async function moveInto(src, dir, name) {
   try {
     const dest = freeName(dir, name);
-    fs.renameSync(src, dest);
+    renameAtomicSync(src, dest);
     return dest;
   } catch (e) {
     if (e.code !== 'EXDEV') throw e;
@@ -210,7 +211,7 @@ export async function moveInto(src, dir, name) {
   try {
     await fs.promises.copyFile(src, tmp);
     const dest = freeName(dir, name);
-    fs.renameSync(tmp, dest);
+    renameAtomicSync(tmp, dest);
     fs.rmSync(src, { force: true });
     return dest;
   } catch (e) {
@@ -224,7 +225,7 @@ export function writeJsonAtomic(file, data, space = 0) {
   const tmp = path.join(path.dirname(file), tempName(path.basename(file)));
   try {
     fs.writeFileSync(tmp, JSON.stringify(data, null, space) + (space ? '\n' : ''), { flag: 'wx' });
-    fs.renameSync(tmp, file);
+    renameAtomicSync(tmp, file);
   } catch (e) {
     fs.rmSync(tmp, { force: true });
     throw e;

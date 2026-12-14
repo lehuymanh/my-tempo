@@ -11,7 +11,7 @@ const SIG_CENTRAL = 0x02014b50;
 const SIG_END = 0x06054b50;
 
 let CRC_TABLE = null;
-function crc32(buf) {
+export function crc32Update(buf, crc = 0xffffffff) {
   if (!CRC_TABLE) {
     CRC_TABLE = new Uint32Array(256);
     for (let n = 0; n < 256; n++) {
@@ -20,18 +20,61 @@ function crc32(buf) {
       CRC_TABLE[n] = c >>> 0;
     }
   }
-  let crc = 0xffffffff;
   for (let i = 0; i < buf.length; i++) crc = CRC_TABLE[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
-  return (crc ^ 0xffffffff) >>> 0;
+  return crc >>> 0;
+}
+
+export const crc32End = (crc) => (crc ^ 0xffffffff) >>> 0;
+
+export function crc32(buf) {
+  return crc32End(crc32Update(buf));
 }
 
 /** Tìm bản ghi kết thúc thư mục trung tâm (có thể có chú thích tới 65535 byte phía sau). */
-function findEnd(buf) {
+export function findEnd(buf) {
   const min = Math.max(0, buf.length - 22 - 0xffff);
   for (let i = buf.length - 22; i >= min; i--) {
     if (buf.readUInt32LE(i) === SIG_END) return i;
   }
   return -1;
+}
+
+/** Phân tích `count` mục từ buffer thư mục trung tâm `cd`. */
+export function parseCentralDir(cd, count, { onError = (msg) => new Error(msg) } = {}) {
+  const entries = [];
+  let p = 0;
+  for (let n = 0; n < count; n++) {
+    if (p + 46 > cd.length || cd.readUInt32LE(p) !== SIG_CENTRAL) throw onError('thư mục trung tâm của ZIP bị hỏng');
+    const flags = cd.readUInt16LE(p + 8);
+    const method = cd.readUInt16LE(p + 10);
+    const crc = cd.readUInt32LE(p + 16);
+    const compSize = cd.readUInt32LE(p + 20);
+    const size = cd.readUInt32LE(p + 24);
+    const nameLen = cd.readUInt16LE(p + 28);
+    const extraLen = cd.readUInt16LE(p + 30);
+    const commentLen = cd.readUInt16LE(p + 32);
+    const localOffset = cd.readUInt32LE(p + 42);
+    if (p + 46 + nameLen > cd.length) throw onError('thư mục trung tâm của ZIP bị hỏng');
+    const name = cd.toString('utf8', p + 46, p + 46 + nameLen);
+    if (!name.endsWith('/')) entries.push({ name, flags, method, crc, size, compSize, offset: localOffset });
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+
+/** Đọc nhanh danh sách mục từ thư mục trung tâm của buffer ZIP (không giải nén). */
+export function scanZip(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 22) return [];
+  const end = findEnd(buf);
+  if (end < 0) return [];
+  const count = buf.readUInt16LE(end + 10);
+  const cdOff = buf.readUInt32LE(end + 16);
+  if (count === 0xffff || cdOff === 0xffffffff || cdOff >= buf.length) return [];
+  try {
+    return parseCentralDir(buf.subarray(cdOff), count);
+  } catch {
+    return [];
+  }
 }
 
 const MB = 1024 * 1024;

@@ -65,7 +65,8 @@ import { creditText } from './lib/audio.mjs';
 import { createEngine, defaultCommand } from './lib/engine.mjs';
 import { createYoutubeSetup } from './lib/youtube-setup.mjs';
 import { LIMITS, HttpError, limitFor, sizeText, declaredLength, freeSpace, sendFile, receive, moveInto, writeJsonAtomic, cleanTemp, createUploads, tempName, DAY_MS } from './lib/stream.mjs';
-import { TYPES, isPublicPath, SECURITY_HEADERS, APP_CSP, allowedHosts } from './lib/public.mjs';
+import { TYPES, isPublicPath, SECURITY_HEADERS, APP_CSP, allowedHosts, ACTIVE_MIME } from './lib/public.mjs';
+import { renameAtomicSync } from './lib/fs-atomic.mjs';
 import { installPackage, sweepStale } from './lib/visual-dict-pack.mjs';
 import { readSyncConfig, writeSyncConfig, validateSyncDir, detectCloudDirs, runCloudBackup, backupErrorReason } from './lib/cloud-backup.mjs';
 
@@ -88,8 +89,8 @@ const MAX_RESET_JSON = 1024 * 1024;
 const MAX_MOCK_JSON = 1024 * 1024;
 // Lỗi trả trước khi đọc hết thân yêu cầu: thân còn lại lớn hơn mức này (hoặc không rõ cỡ) thì đóng kết nối thay vì đọc bỏ
 const DRAIN_MAX = 64 * 1024 * 1024;
-// Gói sách Từ điển Hình ảnh (.zip, vài chục MB; ảnh webp đã nén nên zip ≈ dữ liệu): ghi luồng vào tệp tạm, trần 1 GB
-const VD_ZIP_MAX = 1024 * 1024 * 1024;
+// Gói sách Từ điển Hình ảnh (.zip, vài chục MB; ảnh webp đã nén nên zip ≈ dữ liệu): ghi luồng vào tệp tạm, trần 300 MB
+const VD_ZIP_MAX = 300 * 1024 * 1024;
 const EXAM_ZIP_MAX = 2 * 1024 * 1024 * 1024;
 const FILE_ID_RE = /^[\w.-]{1,80}$/;
 
@@ -172,7 +173,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
   const rawYoutubeSetup = createYoutubeSetup({ root, engine, log, ...(ytOpts.findUv ? { find: ytOpts.findUv } : {}), ...(ytOpts.run ? { run: ytOpts.run } : {}) });
   let ytSetupRunning = false;
   const youtubeSetup = {
-    status: () => ({ running: ytSetupRunning || !!ytOpts.status?.()?.running || !!rawYoutubeSetup.status?.().running }),
+    status: () => ({ running: ytSetupRunning || !!ytOpts.status?.()?.running }),
     async run() {
       if (ytSetupRunning) return { status: 409, body: { ok: false, error: 'Đang cài trình tải YouTube, chờ một chút.' } };
       ytSetupRunning = true;
@@ -210,12 +211,16 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     } catch (err) { log(`[nhip] không dọn được bản sao lưu cũ: ${err.message}`); }
   }
   function dailyBackup(force = false) {
-    if (isEmpty(h)) return null;
-    const dest = path.join(backupDir, `nhip-${dayOf()}.db`);
+    const hasMain = !isEmpty(h);
+    const hasSw = fs.existsSync(path.join(dataDir, 'noi-viet', 'toeic.sqlite3'));
+    if (!hasMain && !hasSw) return null;
     let saved = null;
-    if (force || !fs.existsSync(dest)) {
-      saved = writeBackup(dest);
-      if (saved) rotateLocal(/^nhip-\d{4}-\d{2}-\d{2}\.db$/, 14);
+    if (hasMain) {
+      const dest = path.join(backupDir, `nhip-${dayOf()}.db`);
+      if (force || !fs.existsSync(dest)) {
+        saved = writeBackup(dest);
+        if (saved) rotateLocal(/^nhip-\d{4}-\d{2}-\d{2}\.db$/, 14);
+      }
     }
     maybeCloudBackup();
     return saved;
@@ -310,8 +315,13 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     const dest = path.join(tepDir, sha);
     if (!fs.existsSync(dest)) {
       const tmp = path.join(tepDir, tempName());
-      fs.writeFileSync(tmp, buf, { flag: 'wx' });
-      fs.renameSync(tmp, dest);
+      try {
+        fs.writeFileSync(tmp, buf, { flag: 'wx' });
+        renameAtomicSync(tmp, dest);
+      } catch (e) {
+        fs.rmSync(tmp, { force: true });
+        throw e;
+      }
     }
     return upsertFile(meta, buf.length, sha);
   }
@@ -320,7 +330,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
   function storeFile(meta, src, size, sha) {
     const dest = path.join(tepDir, sha);
     if (fs.existsSync(dest)) fs.rmSync(src, { force: true });
-    else fs.renameSync(src, dest);
+    else renameAtomicSync(src, dest);
     return upsertFile(meta, size, sha);
   }
 
@@ -446,6 +456,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     }
     // Cài/cập nhật trình tải YouTube của bộ máy (P6.1): chỉ khi người học bấm; tools/lib/youtube-setup.mjs
     if (p === '/api/sw-youtube-setup' && m === 'POST') {
+      if (resetting) return fail(res, 409, 'Đang xoá dữ liệu, thử lại sau');
       const r = await youtubeSetup.run();
       return send(res, r.status, r.body);
     }
@@ -1010,7 +1021,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     }
     // tai-lieu/ chứa tệp người khác soạn: SVG, HTML mở thẳng thì script chạy cùng nguồn với ứng dụng (gọi /api/* kèm cookie).
     // sandbox: vẫn xem được, nhưng không chạy script, nguồn riêng. Không đặt cho PDF (trình xem PDF trong iframe phòng thi).
-    if (rel.startsWith('tai-lieu/') && /^(text\/html|image\/svg\+xml)\b/.test(headers['Content-Type'])) headers['Content-Security-Policy'] = 'sandbox';
+    if (rel.startsWith('tai-lieu/') && ACTIVE_MIME.test(headers['Content-Type'])) headers['Content-Security-Policy'] = 'sandbox';
     // Chỉ mục Từ điển Hình ảnh cục bộ là tuỳ chọn (không đóng gói sẵn): máy chưa nhập PDF trả script rỗng 200 để tránh lỗi 404/MIME trên bảng điều khiển
     if (rel === 'tai-lieu/visual-toeic/catalog.js' && !fs.existsSync(file)) {
       return send(res, 200, '/* Chưa nhập sách 4800 Visual TOEIC trên máy này */\nwindow.TA_VISUAL_DICT = null;\n', headers);

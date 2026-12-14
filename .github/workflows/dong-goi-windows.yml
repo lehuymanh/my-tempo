@@ -37,7 +37,9 @@ jobs:
       - name: "Đóng gói (Windows kèm Node.js, macOS tự tải Node.js khi cài)"
         run: |
           npm run package
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node tools/package.mjs --mac
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       # Trình cài một tệp Nhip-Setup-<bản>.exe (tools/lib/setup-iss.mjs): cần Inno Setup 6. Máy windows-latest thường có sẵn;
       # chưa có thì cài qua Chocolatey (có sẵn trên máy Actions).
       - name: Inno Setup 6

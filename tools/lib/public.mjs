@@ -72,3 +72,6 @@ export const APP_CSP = [
 
 /** Host:cổng được nhận (chống DNS rebinding): chỉ 127.0.0.1 và localhost đúng cổng. */
 export const allowedHosts = (port) => new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+
+/** MIME có thể chạy script hoặc nội dung hoạt động cùng nguồn: luôn gắn CSP: sandbox khi phục vụ từ tai-lieu/ hoặc proxy. */
+export const ACTIVE_MIME = /^\s*(text\/html|image\/svg\+xml|application\/xhtml\+xml|text\/xml|application\/xml|application\/ttml\+xml|application\/[^;\s]+\+xml)\b/i;

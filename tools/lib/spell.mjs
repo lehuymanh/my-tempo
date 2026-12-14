@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { runPowerShell, isWindows } from './win.mjs';
+import { runPowerShell, isWindows, psEnv } from './win.mjs';
 
 export const SPELL_CS = String.raw`
 using System;
@@ -95,7 +95,7 @@ function toMap(texts, rows) {
   const out = new Map(texts.map((t) => [t, []]));
   for (const [t, w, sug] of rows || []) {
     if (!spellTokens(w).length) continue;
-    out.get(t)?.push({ word: w, suggestions: sug ? sug.split('|').filter(Boolean) : [] });
+    out.get(t)?.push({ word: w, suggestions: Array.isArray(sug) ? sug.filter(Boolean) : sug ? String(sug).split('|').filter(Boolean) : [] });
   }
   return out;
 }
@@ -148,7 +148,7 @@ export function createSpellWorker({ lang = 'en-US', idleMs = 5 * 60 * 1000, spaw
       '  [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress -Depth 5)); [Console]::Out.Flush()',
       '}',
     ].join('\n');
-    const c = spawnFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+    const c = spawnFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, env: psEnv() });
     c.stdout.setEncoding('utf8');
     // PowerShell chết giữa chừng: ghi vào stdin lỗi EPIPE. Không bắt thì 'error' không ai nghe làm sập cả máy chủ;
     // bắt rồi thì huỷ các yêu cầu đang chờ, bỏ tiến trình này (lần sau khởi động lại)
@@ -183,8 +183,8 @@ export function createSpellWorker({ lang = 'en-US', idleMs = 5 * 60 * 1000, spaw
         }
       });
       // Chỉ tiến trình hiện hành mới được huỷ các yêu cầu đang chờ (tiến trình cũ đã dừng thoát muộn thì bỏ qua)
-      c.on('exit', () => { resolve(false); if (child === c) { failAll('bộ kiểm tra chính tả đã dừng'); child = null; ready = null; } fs.rmSync(job, { force: true }); });
-      c.on('error', () => resolve(false));
+      c.on('exit', () => { resolve(false); if (child === c) { failAll('bộ kiểm tra chính tả đã dừng'); child = null; ready = null; buf = ''; } fs.rmSync(job, { force: true }); });
+      c.on('error', () => { resolve(false); if (child === c) { failAll('không khởi động được bộ kiểm tra chính tả'); child = null; ready = null; buf = ''; } fs.rmSync(job, { force: true }); });
     });
     return c;
   }
