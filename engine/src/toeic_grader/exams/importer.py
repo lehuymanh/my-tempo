@@ -830,13 +830,20 @@ class ImportJobs:
         itself is not kept (the caller removes the download folder)."""
         from toeic_grader.exams import writing_import  # imports this module
 
+        if job.cancel.is_set():
+            raise JobCancelled
         self._update(job, state="checking", message="Đang lấy khung hình từng màn", progress=1.0)
         try:
             folder, _ = writing_import.import_video(
                 self.exams_dir, video, title, job.url, self.max_minutes
             )
         except ExamError as exc:
+            if job.cancel.is_set():
+                raise JobCancelled from exc
             raise ImportRejected(str(exc)) from exc
+        if job.cancel.is_set():
+            shutil.rmtree(self.exams_dir / folder, ignore_errors=True)
+            raise JobCancelled
         self._update(job, state="done", message="Xong", exam_id=f"writing:{folder}", title=title)
 
     def _process(self, job: JobInfo) -> None:

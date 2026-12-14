@@ -217,6 +217,13 @@ class ClaudeCodeGrader:
         with self._lock:
             return any(j.state == "running" for j in self._jobs.values())
 
+    def is_grading(self, kind: str, session_id: str) -> bool:
+        with self._lock:
+            return any(
+                j.state == "running" and j.kind == kind and j.session_id == session_id
+                for j in self._jobs.values()
+            )
+
     def get(self, job_id: str) -> dict[str, Any] | None:
         with self._lock:
             job = self._jobs.get(job_id)
@@ -268,11 +275,13 @@ class ClaudeCodeGrader:
     def stop(self, job_id: str) -> bool:
         """Kill the run (and the MCP server it started). False when nothing is running."""
         with self._lock:
-            job, proc = self._jobs.get(job_id), self._procs.get(job_id)
-            if job is None or job.state != "running" or proc is None:
+            job = self._jobs.get(job_id)
+            if job is None or job.state != "running":
                 return False
             job.stop_requested = True
-        _kill_tree(proc)
+            proc = self._procs.get(job_id)
+        if proc is not None:
+            _kill_tree(proc)
         return True
 
     def stop_all(self) -> int:
@@ -313,6 +322,12 @@ class ClaudeCodeGrader:
         tail: deque[str] = deque(maxlen=5)  # last non-JSON lines, for an error message
         proc: subprocess.Popen[str] | None = None
         try:
+            with self._lock:
+                stopped_early = job.stop_requested
+            if stopped_early:
+                self._progress(job)
+                self._finish(job, result, tail)
+                return
             mcp_config = tmp / "mcp.json"
             entry = claude_desktop.server_entry(self.config_file)
             mcp_config.write_text(json.dumps({"mcpServers": {SERVER: entry}}), "utf-8")
@@ -324,6 +339,12 @@ class ClaudeCodeGrader:
             popen_opts: dict[str, Any] = {}
             if os.name != "nt":
                 popen_opts["start_new_session"] = True
+            with self._lock:
+                stopped_early = job.stop_requested
+            if stopped_early:
+                self._progress(job)
+                self._finish(job, result, tail)
+                return
             proc = subprocess.Popen(
                 command(argv, job.kind, mcp_config),
                 cwd=tmp,

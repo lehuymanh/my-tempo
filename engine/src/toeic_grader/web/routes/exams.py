@@ -1,0 +1,461 @@
+"""Exam library, video timing/splitting/export, and video upload/YouTube import routes."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import uuid
+from pathlib import Path
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
+
+from toeic_grader.exams import importer, manage, registry
+from toeic_grader.exams.common import ExamError, ValidationReport
+from toeic_grader.exams.manifest import TestPack
+from toeic_grader.exams.timing import timing_path_for, write_timing
+from toeic_grader.exams.writing import WritingPack
+from toeic_grader.web.routes.common import (
+    _analysis,
+    _CleanJsonRoute,
+    _config,
+    _entry,
+    _loaded,
+    _read_body,
+    _read_json,
+)
+
+log = logging.getLogger(__name__)
+router = APIRouter(route_class=_CleanJsonRoute)
+
+
+def _board(request: Request, video: Path) -> dict[str, Any]:
+    from toeic_grader.exams.auto_split import exam_board
+
+    return exam_board(video, request.app.state.auto_split.status(video))
+
+
+@router.get("/exams")
+def list_exams(request: Request) -> list[dict[str, Any]]:
+    entries = registry.discover(_config(request).paths.resolved_exams_dir)
+    out = []
+    for e in entries:
+        row: dict[str, Any] = {
+            "id": e.id,
+            "kind": e.kind,
+            "title": e.title,
+            "ready": e.ready,
+            "problems": list(e.problems),
+            "video": e.video.name if e.video else None,
+            "builtin": manage.is_builtin(e),
+            # Videos keep their title in the timing file, so they need marks first.
+            "renamable": e.kind in ("pack", "writing")
+            or (e.video is not None and timing_path_for(e.video).is_file()),
+        }
+        if e.kind == "video" and e.video is not None:
+            board = _board(request, e.video)
+            row["counts"] = board["counts"]
+            row["split"] = board["split"]
+        out.append(row)
+    return out
+
+
+class RenameBody(BaseModel):
+    title: str = Field(max_length=1000)
+
+
+class RestoreBody(BaseModel):
+    token: str = Field(min_length=1, max_length=64)
+
+
+def _manage_error(exc: manage.ManageRejected) -> HTTPException:
+    return HTTPException(exc.status, str(exc))
+
+
+@router.post("/exam/rename")
+def rename_exam(request: Request, id: Annotated[str, Query()], body: RenameBody) -> dict[str, str]:
+    entry = _entry(request, id)
+    try:
+        title = manage.rename(entry, body.title)
+    except manage.ManageRejected as exc:
+        raise _manage_error(exc) from exc
+    return {"id": entry.id, "title": title}
+
+
+@router.delete("/exam")
+def delete_exam(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    """Move the exam to the trash; POST /exam/restore with the returned token undoes it.
+    Finished tests of this exam are kept."""
+    entry = _entry(request, id)
+    if request.app.state.splits.busy():
+        raise HTTPException(409, "App đang tách đề, đợi xong rồi xóa")
+    try:
+        return manage.move_to_trash(_config(request).paths.resolved_exams_dir, entry)
+    except manage.ManageRejected as exc:
+        raise _manage_error(exc) from exc
+
+
+@router.post("/exam/restore")
+def restore_exam(request: Request, body: RestoreBody) -> dict[str, Any]:
+    try:
+        return manage.restore(_config(request).paths.resolved_exams_dir, body.token)
+    except manage.ManageRejected as exc:
+        raise _manage_error(exc) from exc
+
+
+@router.get("/exam/board")
+def exam_status_board(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    """Eleven status cells of a video exam (green ready, amber worth a look, red no marks)."""
+    entry = _video_entry(request, id)
+    return {"exam_id": entry.id, "title": entry.title, **_board(request, entry.video)}  # type: ignore[arg-type]
+
+
+@router.get("/exam")
+def get_exam(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    entry = _entry(request, id)
+    exam = _loaded(entry)
+    return {"id": entry.id, "kind": entry.kind, "title": exam.title, "data": exam.data}
+
+
+@router.get("/exam/media")
+def exam_media(
+    request: Request, id: Annotated[str, Query()], name: Annotated[str, Query()]
+) -> FileResponse:
+    entry = _entry(request, id)
+    exam = _loaded(entry)
+    if not isinstance(exam, TestPack | WritingPack):
+        raise HTTPException(404, "Không có media")
+    path = exam.media_path(name)
+    if path is None or not path.is_file():
+        raise HTTPException(404, "Không tìm thấy media")
+    return FileResponse(path)
+
+
+@router.get("/exam/video")
+def exam_video(request: Request, id: Annotated[str, Query()]) -> FileResponse:
+    entry = _entry(request, id)
+    if entry.video is None or not entry.video.is_file():
+        raise HTTPException(404, "Không tìm thấy video")
+    return FileResponse(entry.video)
+
+
+@router.get("/exam/loudness")
+def exam_loudness(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    """Speech level of a video exam's prompts, so the exam page plays every video equally loud.
+
+    A sync endpoint (decoding a few minutes of sound takes a second or two): FastAPI runs it in
+    a worker thread."""
+    from toeic_grader.exams.video_tools import prompt_level_dbfs
+
+    entry = _video_entry(request, id)
+    exam = _loaded(entry)
+    try:
+        level = prompt_level_dbfs(entry.video, exam.data.get("items") or [])  # type: ignore[arg-type]
+    except ExamError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"prompt_dbfs": level}
+
+
+@router.get("/exam/timing")
+def get_timing(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    """Raw timing file for the marker screen (may be absent or invalid)."""
+    entry = _entry(request, id)
+    if entry.video is None:
+        raise HTTPException(404, "Không phải đề video")
+    path = timing_path_for(entry.video)
+    if not path.is_file():
+        return {"exists": False, "video": entry.video.name, "data": None}
+    try:
+        data = json.loads(path.read_text("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        data = None
+    return {"exists": True, "video": entry.video.name, "data": data}
+
+
+@router.put("/exam/timing")
+async def save_timing(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    from toeic_grader.web import api as web_api
+
+    entry = _entry(request, id)
+    if entry.video is None:
+        raise HTTPException(404, "Không phải đề video")
+    data = await _read_json(request)
+    if not isinstance(data, dict):
+        raise HTTPException(400, "JSON phải là object")
+    video = entry.video
+    data["video"] = video.name
+
+    def check_and_write() -> ValidationReport:  # ffprobe + file write: off the event loop
+        report = ValidationReport()
+        web_api.validate_timing_data(data, video.parent, report)
+        if report.ok:
+            write_timing(video, data)
+        return report
+
+    report = await run_in_threadpool(check_and_write)
+    if not report.ok:
+        raise HTTPException(422, {"message": "File mốc chưa hợp lệ", "errors": report.errors})
+    return {"saved": True, "warnings": report.warnings}
+
+
+def _video_entry(request: Request, exam_id: str) -> registry.ExamEntry:
+    entry = _entry(request, exam_id)
+    if entry.video is None:
+        raise HTTPException(404, "Không phải đề video")
+    return entry
+
+
+@router.post("/exam/frame")
+async def save_frame(
+    request: Request, id: Annotated[str, Query()], q: Annotated[int, Query()]
+) -> dict[str, str]:
+    from toeic_grader.exams.video_tools import MAX_FRAME_BYTES, assets_dir, save_frame
+
+    entry = _video_entry(request, id)
+    body = await _read_body(request, MAX_FRAME_BYTES)
+    try:
+        rel = save_frame(entry.video, q, body)  # type: ignore[arg-type]
+    except ExamError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    # A frame picked by hand replaces an automatic crop, so its uncropped copy goes too.
+    (assets_dir(entry.video) / f"q{q}_full.png").unlink(missing_ok=True)  # type: ignore[arg-type]
+    return {"image": rel}
+
+
+@router.get("/exam/frame")
+def get_frame(
+    request: Request,
+    id: Annotated[str, Query()],
+    q: Annotated[int, Query()],
+    full: Annotated[bool, Query()] = False,
+) -> FileResponse:
+    """The question's picture; `full=1` the uncropped frame kept next to an automatic crop."""
+    from toeic_grader.exams.video_tools import assets_dir
+
+    entry = _video_entry(request, id)
+    name = f"q{q}_full.png" if full else f"q{q}.png"
+    path = assets_dir(entry.video) / name  # type: ignore[arg-type]
+    if not path.is_file():
+        raise HTTPException(404, "Chưa chụp ảnh")
+    return FileResponse(path, media_type="image/png")
+
+
+class TranscribeBody(BaseModel):
+    segments: list[tuple[float, float]] = Field(min_length=1, max_length=20)
+
+
+@router.post("/exam/transcribe")
+def transcribe_segments(
+    request: Request, id: Annotated[str, Query()], body: TranscribeBody
+) -> dict[str, Any]:
+    """Draft transcript of marked video segments with the app's Whisper model.
+
+    A sync endpoint: FastAPI runs it in a worker thread, so the server stays responsive.
+    """
+    from toeic_grader.exams.video_tools import SAMPLE_RATE, segments_audio
+
+    entry = _video_entry(request, id)
+    segs = [[s, e] for s, e in body.segments]
+    if any(e <= s or e - s > 180 for s, e in segs):
+        raise HTTPException(400, "mỗi đoạn phải dài 0–180 giây")
+    audio = segments_audio(entry.video, segs)  # type: ignore[arg-type]
+    if len(audio) < SAMPLE_RATE // 2:
+        raise HTTPException(400, "đoạn đã đánh dấu không có tiếng")
+    result = _analysis(request).analyzer.transcribe(audio)
+    return {"text": result.text}
+
+
+@router.post("/exam/export")
+def export_video_pack(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    from toeic_grader.exams.video_tools import export_pack
+
+    entry = _video_entry(request, id)
+    try:
+        target, report = export_pack(entry.video, _config(request).paths.resolved_exams_dir)  # type: ignore[arg-type]
+    except ExamError as exc:
+        detail = {"message": str(exc), "errors": exc.report.errors if exc.report else []}
+        raise HTTPException(422, detail) from exc
+    return {"pack_id": f"pack:{target.name}", "warnings": report.warnings}
+
+
+class SplitBody(BaseModel):
+    # The page's current (possibly unsaved) marks; only the fields used here are read.
+    items: list[dict[str, Any]] = Field(min_length=1, max_length=11)
+
+
+@router.post("/exam/split")
+def split_video_exam(
+    request: Request, id: Annotated[str, Query()], body: SplitBody
+) -> dict[str, Any]:
+    """Start drafting pictures, questions and sample answers from the marks (PLAN_SPLIT_EXAM)."""
+    from toeic_grader.exams.split_exam import SplitJobs
+
+    entry = _video_entry(request, id)
+    items = []
+    for raw in body.items:
+        q = raw.get("q")
+        if not isinstance(q, int) or not 1 <= q <= 11:
+            raise HTTPException(400, "mỗi câu phải có q từ 1 đến 11")
+        items.append(raw)
+    jobs: SplitJobs = request.app.state.splits
+    analyzer = _analysis(request).analyzer
+    try:
+        job_id = jobs.submit(entry.video, items, lambda audio: analyzer.transcribe(audio).text)  # type: ignore[arg-type]
+    except ExamError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    job = jobs.get(job_id)
+    assert job is not None
+    return job
+
+
+@router.get("/exam/split/{job_id}")
+def split_job(request: Request, job_id: str) -> dict[str, Any]:
+    job = request.app.state.splits.get(job_id)
+    if job is None:
+        raise HTTPException(404, "Không tìm thấy tác vụ")
+    return job  # type: ignore[no-any-return]
+
+
+@router.post("/exam/suggest-marks")
+def suggest_video_marks(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
+    """Draft timing marks from the beeps in the video's soundtrack (nothing is saved).
+
+    A sync endpoint: decoding a 20-minute soundtrack takes seconds, so it runs in a worker thread.
+    """
+    from toeic_grader.exams.auto_apply import suggest_for_video
+
+    entry = _video_entry(request, id)
+    try:
+        return suggest_for_video(entry.video).as_dict()  # type: ignore[arg-type]
+    except ExamError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+def _imports(request: Request) -> importer.ImportJobs:
+    jobs: importer.ImportJobs = request.app.state.imports
+    return jobs
+
+
+@router.get("/videos/capabilities")
+def video_capabilities(request: Request) -> dict[str, Any]:
+    status = _imports(request).status()
+    return {
+        "upload": True,
+        "max_upload_mb": _config(request).import_.max_upload_mb,
+        "youtube": {
+            "available": status.available,
+            "yt_dlp_version": status.yt_dlp_version,
+            "js_runtime": status.js_runtime,
+            "message": status.message,
+        },
+    }
+
+
+@router.post("/videos/upload")
+async def upload_video(request: Request, filename: Annotated[str, Query()]) -> dict[str, Any]:
+    cfg = _config(request)
+    exams_dir = cfg.paths.resolved_exams_dir
+    limit = cfg.import_.max_upload_mb * 1024 * 1024
+    too_big = HTTPException(413, f"File lớn hơn giới hạn {cfg.import_.max_upload_mb} MB")
+    try:
+        title, suffix = importer.clean_upload_name(filename)
+    except importer.ImportRejected as exc:
+        raise HTTPException(400, str(exc)) from exc
+    declared = request.headers.get("content-length")
+    if declared is not None and declared.isdigit() and int(declared) > limit:
+        raise too_big
+
+    incoming = exams_dir / importer.INCOMING_DIR
+    incoming.mkdir(parents=True, exist_ok=True)
+    part = incoming / f"{uuid.uuid4().hex}.part"
+    try:
+        size = 0
+        with part.open("wb") as fh:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > limit:
+                    raise too_big
+                fh.write(chunk)
+        if size == 0:
+            raise HTTPException(400, "File rỗng")
+        result = await run_in_threadpool(
+            importer.finalize_video,
+            exams_dir,
+            part,
+            title=title,
+            suffix=suffix,
+            source={"source": "upload", "original_name": os.path.basename(filename.strip())[:200]},
+            max_minutes=cfg.import_.max_minutes,
+        )
+    except importer.ImportRejected as exc:
+        raise HTTPException(400, str(exc)) from exc
+    finally:
+        part.unlink(missing_ok=True)
+    probe = result.probe
+    marks = None
+    if cfg.import_.auto_marks:
+        from toeic_grader.exams.auto_apply import auto_mark
+
+        try:
+            marks = (await run_in_threadpool(auto_mark, result.video, title=result.title)).as_dict()
+            if marks["status"] == "saved":
+                request.app.state.auto_split.start(result.video)
+        except Exception as exc:  # a failed draft must not lose the imported video
+            log.warning("auto marks failed: %s", type(exc).__name__)
+    return {
+        "exam_id": result.exam_id,
+        "title": result.title,
+        "duration_s": round(probe.duration_s, 2),
+        "video_codec": probe.video_codec,
+        "audio_codec": probe.audio_codec,
+        "width": probe.width,
+        "height": probe.height,
+        "warnings": list(result.warnings),
+        "auto_marks": marks,
+    }
+
+
+class YoutubeImportBody(BaseModel):
+    # P6.1: one link the learner pasted; browser cookies are never read (no such field: 422).
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(min_length=1, max_length=2000)
+    quality: Literal["fast", "best"] = "fast"
+    writing: bool = False  # a TOEIC Writing video: make a Writing draft of its screens (W7)
+
+
+@router.post("/videos/import-youtube")
+def import_youtube(request: Request, body: YoutubeImportBody) -> dict[str, str]:
+    jobs = _imports(request)
+    try:
+        importer.parse_youtube_url(body.url)  # 400 for other hosts, before any capability check
+    except importer.ImportRejected as exc:
+        raise HTTPException(400, str(exc)) from exc
+    status = jobs.status()
+    if not status.available:
+        raise HTTPException(503, status.message or "Nhập từ YouTube chưa dùng được")
+    try:
+        job_id = jobs.submit(body.url, body.quality, writing=body.writing)
+    except importer.ImportRejected as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"job_id": job_id}
+
+
+@router.get("/videos/jobs/{job_id}")
+def video_job(request: Request, job_id: str) -> dict[str, Any]:
+    job = _imports(request).get(job_id)
+    if job is None:
+        raise HTTPException(404, "Không tìm thấy tác vụ")
+    return job
+
+
+@router.delete("/videos/jobs/{job_id}")
+def cancel_video_job(request: Request, job_id: str) -> dict[str, bool]:
+    cancelled = _imports(request).cancel(job_id)
+    if cancelled is None:
+        raise HTTPException(404, "Không tìm thấy tác vụ")
+    return {"cancelled": cancelled}
