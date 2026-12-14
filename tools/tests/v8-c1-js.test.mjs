@@ -19,7 +19,8 @@ import vm from 'node:vm';
 import { ROOT } from '../lib/content.mjs';
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
-const deepEq = (actual, expected, msg) => assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected, msg);
+const normVal = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+const deepEq = (actual, expected, msg) => assert.deepEqual(normVal(actual), normVal(expected), msg);
 
 function makeStorage() {
   const map = new Map();
@@ -664,7 +665,7 @@ test('Lỗi 20a & 20b: stats.js fourStrands cộng output cho s.notes.summary v�
   const journal = coach.find((x) => x.id === 'journal-write');
   assert.ok(journal, 'phải có đề xuất journal-write');
   assert.equal(journal.icon, 'pen', "roiCoach phải dùng icon 'pen' thay vì 'edit'");
-  assert.ok(Boolean(TA.icons[journal.icon]), 'icon của roiCoach phải tồn tại trong TA.icons');
+  assert.ok(TA.icon.names.includes(journal.icon), 'icon của roiCoach phải tồn tại trong TA.icon.names');
 });
 
 test('Lỗi 20c: dict-view.js dùng icon spark (không dùng sparkle)', () => {
