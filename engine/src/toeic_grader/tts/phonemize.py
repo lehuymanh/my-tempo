@@ -232,7 +232,7 @@ _ORDINALS = {
 }
 
 _TOKEN_RE = re.compile(
-    r"\$\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?%|\d+(?:st|nd|rd|th)\b|\d[\d,]*(?:\.\d+)?|"
+    r"\$\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?%|\d+(?i:st|nd|rd|th)\b|\d[\d,]*(?:\.\d+)?|"
     r"[A-Za-z]+(?:['’][A-Za-z]+)?(?:-[A-Za-z]+(?:['’][A-Za-z]+)?)*|"
     r"[;:,.\!\?—–…\"()“”]"
 )
@@ -284,6 +284,14 @@ def _ordinal_words(n: int) -> list[str]:
     if n in _ORDINALS:
         return [_ORDINALS[n]]
     words = _int_words(n)
+    rem100 = n % 100
+    rem10 = n % 10
+    if rem100 in _ORDINALS:
+        words[-1] = _ORDINALS[rem100]
+        return words
+    if rem10 in _ORDINALS and not (10 <= rem100 < 20):
+        words[-1] = _ORDINALS[rem10]
+        return words
     last = words[-1]
     if last.endswith("y"):
         words[-1] = f"{last[:-1]}ieth"
@@ -473,7 +481,69 @@ def _fallback_g2p(word: str, *, british: bool = False) -> str:
     return "".join(out)
 
 
+_COMMON_UPPER_WORDS = frozenset(
+    {
+        "IN",
+        "AT",
+        "ON",
+        "TO",
+        "OF",
+        "OR",
+        "AN",
+        "IS",
+        "IT",
+        "BE",
+        "DO",
+        "GO",
+        "NO",
+        "SO",
+        "UP",
+        "MY",
+        "BY",
+        "WE",
+        "HE",
+        "ME",
+        "AS",
+        "IF",
+        "AM",
+        "THE",
+        "AND",
+        "FOR",
+        "NOT",
+        "YOU",
+        "ARE",
+        "ALL",
+        "NEW",
+        "OLD",
+        "MAY",
+        "CAN",
+        "HAS",
+        "WAS",
+        "ONE",
+        "TWO",
+        "OUT",
+        "DAY",
+        "GET",
+        "USE",
+        "MAN",
+        "WAY",
+        "OUR",
+        "BUT",
+        "HIS",
+        "HER",
+    }
+)
+
+
 def _lookup_word(word: str, *, british: bool = False) -> str:
+    if (
+        2 <= len(word) <= 4
+        and word.isalpha()
+        and word.isupper()
+        and word not in _COMMON_UPPER_WORDS
+    ):
+        return " ".join(_lookup_word(ch, british=british) for ch in word.lower())
+
     clean = word.lower().replace("’", "'")
     variants = cmu_lookup(clean)
     if variants:
@@ -512,9 +582,6 @@ def _lookup_word(word: str, *, british: bool = False) -> str:
                         return stem + "ɪd"
                     return stem + ("t" if stem[-1] in "pkfθsʃʧ" else "d")
                 return stem + ipa_suffix
-
-    if len(clean) <= 4 and clean.isalpha() and clean.isupper() and word.isupper():
-        return " ".join(_lookup_word(ch, british=british) for ch in clean)
 
     return _fallback_g2p(clean, british=british)
 

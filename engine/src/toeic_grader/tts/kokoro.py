@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import logging
@@ -204,9 +205,13 @@ def _encode_wav(samples: np.ndarray, sample_rate: int = SAMPLE_RATE) -> bytes:
 
 
 def _default_session_factory(model_path: Path) -> Any:
+    import os
+
     import onnxruntime as ort
 
     opts = ort.SessionOptions()
+    opts.intra_op_num_threads = min(4, max(1, os.cpu_count() or 2))
+    opts.inter_op_num_threads = 1
     opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     return ort.InferenceSession(
         str(model_path),
@@ -242,6 +247,8 @@ class TtsEngine:
         self._session: Any = None
         self._session_variant: str | None = None
         self._voice_packs: dict[str, np.ndarray] = {}
+        self._verified_models: set[str] = set()
+        self._verified_keys: set[tuple[str, str]] = set()
         self._verified_key: tuple[str, str] | None = None
         self._last_used = 0.0
         self._timer: threading.Timer | None = None
@@ -374,16 +381,19 @@ class TtsEngine:
         if not voice_path.is_file():
             raise TtsUnavailable(f"Thiếu tệp giọng đọc {voice_id}.")
 
-        # Verify integrity lazily once per (variant, voice_id) or when file changes.
-        key = (art.variant, voice_id)
-        if self._verified_key != key:
+        # Verify integrity lazily once per variant / (variant, voice_id).
+        if art.variant not in self._verified_models:
             if not _verify_file(model_path, art.size, art.sha256):
                 self._error = "Tệp model Kokoro bị lỗi hoặc sai SHA-256. Hãy xoá và tải lại."
                 raise TtsUnavailable(self._error)
+            self._verified_models.add(art.variant)
+        key = (art.variant, voice_id)
+        if key not in self._verified_keys:
             if not _verify_file(voice_path, voice_art.size, voice_art.sha256):
                 self._error = f"Tệp giọng {voice_id} bị lỗi hoặc sai SHA-256."
                 raise TtsUnavailable(self._error)
-            self._verified_key = key
+            self._verified_keys.add(key)
+        self._verified_key = key
 
         if self._session is None or self._session_variant != art.variant:
             self._session = self._session_factory(model_path)
@@ -599,9 +609,13 @@ class TtsEngine:
                 self._session = None
                 self._session_variant = None
                 self._voice_packs.clear()
+                self._verified_models.clear()
+                self._verified_keys.clear()
                 self._verified_key = None
                 self._error = ""
             self._set_state(gen, running=False, message=f"Đã tải xong {art.label}.", error="")
+            with contextlib.suppress(Exception):
+                self.synthesize("Hello.")
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             err_msg = f"Không tải được giọng đọc ({exc}). Kiểm tra kết nối mạng rồi thử lại."
             self._set_state(gen, running=False, error=err_msg, message=err_msg)
@@ -656,6 +670,8 @@ class TtsEngine:
         self._session = None
         self._session_variant = None
         self._voice_packs.clear()
+        self._verified_models.clear()
+        self._verified_keys.clear()
         self._verified_key = None
         if self._timer:
             self._timer.cancel()
