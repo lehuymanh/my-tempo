@@ -14,7 +14,17 @@
   const LANG = { us: 'en-US', uk: 'en-GB', au: 'en-AU', ca: 'en-CA' };
   const NAME = { us: 'Mỹ', uk: 'Anh', au: 'Úc', ca: 'Canada' };
   const SPEEDS = [0.6, 0.8, 1, 1.2];
-  const SLOW = 0.6;                   // nút "Nghe chậm"; tệp ghi âm không chậm hơn mức này (dưới 0,6× giọng méo)
+  const SLOW = 0.85;                  // nút "Nghe chậm" mặc định; tệp ghi âm vẫn giữ sàn 0,6×
+  const SLOW_RATES = [0.75, 0.85, 0.9];
+  const slowRate = (st) => {
+    const s = st || (TA.store && typeof TA.store.get === 'function' ? TA.store.get() : null);
+    const r = Number(s && s.settings && s.settings.speechSlowRate);
+    return SLOW_RATES.includes(r) ? r : SLOW;
+  };
+  const slowLabel = (rate) => {
+    const r = rate != null ? Number(rate) : slowRate();
+    return `${String(Number.isFinite(r) ? r : SLOW).replace('.', ',')}×`;
+  };
   const STEP = Math.log(3) / 10;      // một nấc SAPI: tốc độ × 3^(1/10) ≈ 1,116
   const VOICE_WAIT = 1500;            // chờ danh sách giọng (voiceschanged) tối đa 1,5 s
   const NEURAL_PROBE_TTL = 15000;
@@ -169,7 +179,8 @@
   function accentsAvailable(item, voices, cfg = {}, word = true) {
     const files = cfg.preferRecordings !== false ? recordings(item) : {};
     const online = !!cfg.allowOnline && (word || !!cfg.allowOnlineSentences);
-    return ACCENTS.filter((a) => files[a] || (voices || []).some((v) => accentOf(v) === a && (isLocal(v) || online)));
+    const neuralOk = cfg.neural !== false && neuralProbe.info && neuralProbe.info.state === 'ready';
+    return ACCENTS.filter((a) => files[a] || (neuralOk && (a === 'us' || a === 'uk')) || (voices || []).some((v) => accentOf(v) === a && (isLocal(v) || online)));
   }
   function nextAccent(available) {
     const list = available && available.length ? available : ['us'];
@@ -213,7 +224,7 @@
   }
 
   const hasLocalEnglish = () => voices().some((v) => isEnglish(v) && isLocal(v));
-  const env = () => ({ localVoice: hasLocalEnglish() });
+  const env = () => ({ localVoice: hasLocalEnglish(), neuralReady: !!(neuralProbe.info && neuralProbe.info.state === 'ready') });
   const canSpeak = () => !!synth() || hasAudio();
 
   // ---------- Cài đặt ----------
@@ -241,9 +252,11 @@
 
   // ---------- Bộ đệm trạng thái & Blob URL cho Kokoro-82M ----------
   let neuralProbe = { at: 0, info: null, inflight: null };
+  let neuralGen = 0;
   const blobCache = new Map();
 
   function resetNeuralCache() {
+    neuralGen += 1;
     neuralProbe = { at: 0, info: null, inflight: null };
     for (const url of blobCache.values()) {
       try { if (win.URL && typeof win.URL.revokeObjectURL === 'function') win.URL.revokeObjectURL(url); } catch { /* bỏ qua */ }
@@ -260,21 +273,22 @@
       return neuralProbe.info;
     }
     if (!force && neuralProbe.inflight) return neuralProbe.inflight;
+    const gen = neuralGen;
     neuralProbe.inflight = (async () => {
       try {
         // Kiểm tra /api/sw-status trước (luôn HTTP 200) để không sinh lỗi đỏ 503 khi engine chưa chạy.
         const eng = await TA.sw.status();
         if (!eng || eng.state !== 'ready') {
           const info = { state: eng ? eng.state : 'stopped', message: (eng && eng.message) || '' };
-          neuralProbe = { at: Date.now(), info, inflight: null };
+          if (gen === neuralGen) neuralProbe = { at: Date.now(), info, inflight: null };
           return info;
         }
         const info = await TA.sw.ttsStatus();
-        neuralProbe = { at: Date.now(), info, inflight: null };
+        if (gen === neuralGen) neuralProbe = { at: Date.now(), info, inflight: null };
         return info;
       } catch {
         const info = { state: 'error', message: '' };
-        neuralProbe = { at: Date.now(), info, inflight: null };
+        if (gen === neuralGen) neuralProbe = { at: Date.now(), info, inflight: null };
         return info;
       }
     })();
@@ -311,7 +325,7 @@
       const finish = (ok) => { if (!settled) { settled = true; resolve(ok); } };
       try {
         const a = new win.Audio(path);
-        const rate = Math.max(SLOW, Number(speed) || 1);
+        const rate = Math.max(0.6, Number(speed) || 1);
         a.preservesPitch = true;
         a.mozPreservesPitch = true;
         a.webkitPreservesPitch = true;
@@ -356,10 +370,10 @@
     }
 
     const ok = await playFile(blobUrl, 1);
-    if (my !== seq) return { ok: false, cancelled: true };
-    if (!ok) {
+    if (my !== seq || !ok) {
       blobCache.delete(cacheKey);
-      return null;
+      try { if (win.URL && typeof win.URL.revokeObjectURL === 'function') win.URL.revokeObjectURL(blobUrl); } catch { /* bỏ qua */ }
+      return my !== seq ? { ok: false, cancelled: true } : null;
     }
     const note = actualAccent !== requested ? noteText(actualAccent, requested) : '';
     return { ok: true, source: 'neural', accent: actualAccent, requested, note, voice: voiceId };
@@ -406,10 +420,15 @@
     const kind = opts.kind || 'word';
     const word = kind === 'word' && isSingleWord(text);
     const speed = Number(opts.speed) > 0 ? Number(opts.speed) : (Number(c.speed) || 1);
-    const list = await loadVoices();
-    if (my !== seq) return { ok: false, cancelled: true };
     let requested = opts.accent || c.accent;
-    if (requested === 'rotate') requested = nextAccent(accentsAvailable(item, list, c, word));
+    if (requested === 'rotate') {
+      let list = voices();
+      if (!list.length) {
+        list = await loadVoices();
+        if (my !== seq) return { ok: false, cancelled: true };
+      }
+      requested = nextAccent(accentsAvailable(item, list, c, word));
+    }
     if (!ACCENTS.includes(requested)) requested = 'us';
 
     let fileNote = '';
@@ -421,15 +440,12 @@
       fileNote = 'giọng máy thay cho bản ghi (không mở được tệp)';
     }
 
-    const pick = pickVoice(list, requested, {
-      allowOnline: c.allowOnline,
-      allowOnlineSentences: c.allowOnlineSentences,
-      word,
-      uri: c.voices[requested],
-    });
-
     // Giữ giọng Natural đúng vùng Úc/Canada nếu người học đã tự cài; các trường hợp còn lại ưu tiên Kokoro neural offline.
-    const exactNaturalWeb = !pick.fallback && pick.voice && voiceTier(pick.voice) === 'natural' && (requested === 'au' || requested === 'ca');
+    const cachedVoices = voices();
+    const cachedPick = (requested === 'au' || requested === 'ca') && cachedVoices.length
+      ? pickVoice(cachedVoices, requested, { allowOnline: c.allowOnline, allowOnlineSentences: c.allowOnlineSentences, word, uri: c.voices[requested] })
+      : null;
+    const exactNaturalWeb = cachedPick && !cachedPick.fallback && cachedPick.voice && voiceTier(cachedPick.voice) === 'natural';
     if (!exactNaturalWeb) {
       const nr = await tryNeural(text, requested, speed, c, my, opts);
       if (nr) {
@@ -440,6 +456,15 @@
         }
       }
     }
+
+    const list = await loadVoices();
+    if (my !== seq) return { ok: false, cancelled: true };
+    const pick = pickVoice(list, requested, {
+      allowOnline: c.allowOnline,
+      allowOnlineSentences: c.allowOnlineSentences,
+      word,
+      uri: c.voices[requested],
+    });
 
     const ok = await speakTTS(text, pick.voice, speed, LANG[requested]);
     if (my !== seq) return { ok: false, cancelled: true };
@@ -456,13 +481,44 @@
     };
   }
 
+  /** Tải đệm Kokoro Blob URL nền cho từ/câu sắp dùng; không dừng âm đang phát, không phát tiếng. */
+  async function prefetchWord(input, opts = {}) {
+    const c = cfg();
+    if (c.neural === false && !opts.forceNeural) return null;
+    if (!TA.sw || !TA.sw.enabled || typeof TA.sw.ttsSpeak !== 'function') return null;
+    if (!win.URL || typeof win.URL.createObjectURL !== 'function') return null;
+    const item = input && typeof input === 'object' ? input : null;
+    const text = String(item ? item.word : input ?? '').trim();
+    if (!text) return null;
+    const info = await neuralStatus({ force: !!opts.forceNeural });
+    if (!info || info.state !== 'ready') return null;
+    const requested = opts.accent || c.accent || 'us';
+    const actualAccent = (requested === 'uk' || requested === 'au') ? 'uk' : 'us';
+    const voiceId = opts.neuralVoice || (actualAccent === 'uk' ? c.neuralVoices?.uk : c.neuralVoices?.us) || (actualAccent === 'uk' ? 'bf_emma' : 'af_heart');
+    const speed = Number(opts.speed) > 0 ? Number(opts.speed) : (Number(c.speed) || 1);
+    const sp = Math.min(1.5, Math.max(0.6, speed));
+    const cacheKey = `${info.variant || 'v'}:${voiceId}:${sp.toFixed(2)}:${text}`;
+    if (blobCache.has(cacheKey)) return blobCache.get(cacheKey);
+    try {
+      const blob = await TA.sw.ttsSpeak({ text, accent: actualAccent, voice: voiceId, speed: sp });
+      const blobUrl = win.URL.createObjectURL(blob);
+      rememberBlobUrl(cacheKey, blobUrl);
+      return blobUrl;
+    } catch {
+      return null;
+    }
+  }
+
+  const playWord = (w, o = {}) => say(w, { kind: 'word', ...o });
+
   TA.speech = {
-    ACCENTS, LANG, NAME, SPEEDS, SLOW, NEURAL_VOICES,
+    ACCENTS, LANG, NAME, SPEEDS, SLOW, SLOW_RATES, NEURAL_VOICES,
+    slowRate, slowLabel,
     isSapi, isMicrosoftLocal, voiceTier, voiceScore, rateFor, accentOf, isSingleWord,
     pickVoice, voicesFor, availability,
     recordings, audioChoice, accentsAvailable, nextAccent, resetTurn,
     voices, loadVoices, onVoices, hasLocalEnglish, env, canSpeak, cfg,
     neuralStatus, resetNeuralCache,
-    say, stop, playFile, speakTTS,
+    say, play: say, playWord, prefetchWord, stop, playFile, speakTTS,
   };
 })(window.TA);

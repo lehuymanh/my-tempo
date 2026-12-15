@@ -1021,3 +1021,69 @@ body:has(.exam.is-running) .toasts { bottom: 72px; }
 /* Hộp xác nhận có ô tick chọn phạm vi (TA.ui.confirm({ choices })): mỗi lựa chọn một dòng, dòng phụ nhỏ dưới nhãn */
 .dialog__choices { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-4); }
 .dialog__hint { display: block; color: var(--ink-3); font-size: var(--fs-xs); margin-top: 2px; }
+
+/* US/UK direct accent buttons & offline word-pronounce */
+.speak-accent {
+  min-width: 28px;
+  min-height: 28px;
+  padding-inline: var(--space-1, 6px);
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.wp-box {
+  margin-top: var(--space-3, 12px);
+  padding: var(--space-3, 12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface-2, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+}
+
+.wp-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 8px);
+  flex-wrap: wrap;
+}
+
+.wp-box__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  flex-wrap: wrap;
+}
+
+.wp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1, 6px);
+  margin-top: var(--space-1, 6px);
+}
+
+.wp-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm, 6px);
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 600;
+  border: 1px solid var(--border);
+}
+
+.wp-chip--ok {
+  background: var(--ok-bg, var(--surface));
+  color: var(--ok, var(--fg));
+  border-color: var(--ok, var(--border));
+}
+
+.wp-chip--warn {
+  background: var(--warn-bg, var(--surface));
+  color: var(--warn, var(--fg));
+  border-color: var(--warn, var(--border));
+}

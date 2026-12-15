@@ -286,7 +286,9 @@
         </div>
         ${canSpeak ? html`<span class="speak-group">
           <button type="button" class="btn btn--ghost btn--icon btn--sm" data-vd-speak="${cleanWord}" aria-label="Phát âm “${cleanWord}”" title="Phát âm">${TA.icon('volume')}</button>
-          <button type="button" class="btn btn--ghost btn--sm speak-slow" data-vd-speak="${cleanWord}" data-slow="1" aria-label="Nghe chậm 0,6×" title="Nghe chậm 0,6×">0,6×</button>
+          <button type="button" class="btn btn--ghost btn--sm speak-accent" data-vd-speak="${cleanWord}" data-accent="us" aria-label="Nghe giọng Mỹ (${cleanWord})" title="Giọng Mỹ">US</button>
+          <button type="button" class="btn btn--ghost btn--sm speak-accent" data-vd-speak="${cleanWord}" data-accent="uk" aria-label="Nghe giọng Anh (${cleanWord})" title="Giọng Anh">UK</button>
+          <button type="button" class="btn btn--ghost btn--sm speak-slow" data-vd-speak="${cleanWord}" data-slow="1" aria-label="Nghe chậm ${TA.speech && TA.speech.slowLabel ? TA.speech.slowLabel() : '0,85×'}" title="Nghe chậm">${TA.speech && TA.speech.slowLabel ? TA.speech.slowLabel() : '0,85×'}</button>
         </span>` : ''}
       </div>
 
@@ -300,6 +302,7 @@
       </figure>` : ''}
 
       ${selected.collocation ? html`<div class="small muted"><span>Cụm từ sách:</span> <b lang="en">${selected.collocation}</b></div>` : ''}
+      ${TA.wordPronounce ? TA.wordPronounce.render(cleanWord, { ipa: selected.ipa }) : ''}
 
       ${selected.example ? html`<div class="vd-inspector__ex">
         <div class="vd-inspector__ex-head">
@@ -635,8 +638,11 @@
 
       const search = root.querySelector('#vd-search');
       if (search) {
+        let composing = false;
         const onSearch = U.debounce(() => ctx.setQuery({ q: search.value.trim() || null }), 200);
-        search.addEventListener('input', onSearch);
+        search.addEventListener('compositionstart', () => { composing = true; });
+        search.addEventListener('compositionend', () => { composing = false; onSearch(); });
+        search.addEventListener('input', () => { if (!composing) onSearch(); });
         ctx.cleanup(() => onSearch.cancel());
       }
       ctx.on('click', '[data-vd-clear-q]', () => ctx.setQuery({ q: null }));
@@ -684,9 +690,18 @@
         ctx.rerender();
       });
 
+      const cleanupZoomDialogs = () => {
+        for (const d of document.querySelectorAll('.vd-zoom-dialog')) {
+          if (d.open) d.close();
+          d.remove();
+        }
+      };
+      ctx.cleanup(cleanupZoomDialogs);
+
       ctx.on('click', '[data-vd-zoom-src]', (e, b) => {
         const src = b.dataset.vdZoomSrc;
         if (!src) return;
+        cleanupZoomDialogs();
         const cap = b.dataset.vdZoomCap || '';
         const dlg = document.createElement('dialog');
         dlg.className = 'dialog vd-zoom-dialog';
@@ -714,7 +729,11 @@
 
       ctx.on('click', '[data-vd-speak]', (e, b) => {
         const w = b.dataset.vdSpeak;
-        if (w && TA.speech) TA.speech.speak(w, { rate: b.dataset.slow ? 0.6 : 1 });
+        if (!w) return;
+        const speed = b.dataset.slow ? (TA.speech && TA.speech.slowRate ? TA.speech.slowRate() : 0.85) : undefined;
+        const accent = b.dataset.accent || undefined;
+        if (TA.ui && TA.ui.speak) TA.ui.speak(w, { kind: 'word', speed, accent, anchor: b });
+        else if (TA.speech && TA.speech.playWord) TA.speech.playWord(w, { speed, accent });
       });
 
       ctx.on('click', '[data-vd-add], [data-vd-quick-add]', (e, b) => {
@@ -724,7 +743,6 @@
         const r = addWordToFsrs(entry);
         if (r.added) TA.ui.toast(`Đã thêm “${r.card.word}” vào sổ ôn FSRS`);
         else TA.ui.toast(`“${r.card.word}” đã có trong sổ từ vựng`, { type: 'info' });
-        ctx.rerender();
       });
 
       ctx.on('click', '[data-vd-add-sense]', (e, b) => {
@@ -738,7 +756,6 @@
           ok = addSenseToCard(s, card, entry);
         });
         TA.ui.toast(ok ? `Đã thêm nghĩa “${entry.vi}” vào thẻ “${word}” (lịch ôn giữ nguyên)` : 'Thẻ đã có nghĩa này', { type: ok ? 'ok' : 'info' });
-        ctx.rerender();
       });
 
       ctx.on('click', '[data-vd-open-card]', (e, b) => {
@@ -759,6 +776,7 @@
 
       // Phím tắt ← / → lật trang và H ẩn/hiện nghĩa Việt khi không gõ vào ô nhập
       const onKey = (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
         if (document.querySelector('.panel, .palette, .dialog[open]')) return;

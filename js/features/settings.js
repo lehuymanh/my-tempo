@@ -125,7 +125,13 @@
         <span class="field__hint">Xoay vòng: mỗi lần nghe đổi sang giọng khác (Mỹ, Anh, Úc, Canada) như đề TOEIC; vùng chưa có giọng và chưa có bản ghi thì bỏ qua.</span></div>
       <div class="field"><span class="field__label" id="sp-speed">Tốc độ</span>
         <div class="segmented" role="group" aria-labelledby="sp-speed">${S.SPEEDS.map((v) => html`<button type="button" data-speech-speed="${v}" aria-pressed="${sp.speed === v}">${String(v).replace('.', ',')}×</button>`)}</div>
-        <span class="field__hint">Nút “Nghe chậm” luôn đọc 0,6×. Giọng Neural &amp; Natural đổi tốc độ mượt; giọng Windows SAPI cũ chỉ đổi theo nấc gần đúng.</span></div>
+        <span class="field__hint">Giọng Neural &amp; Natural đổi tốc độ mượt; giọng Windows SAPI cũ chỉ đổi theo nấc gần đúng.</span></div>
+      <div class="field"><span class="field__label" id="sp-slow">Tốc độ nút “Nghe chậm”</span>
+        <div class="segmented" role="group" aria-labelledby="sp-slow">${(S.SLOW_RATES || [0.75, 0.85, 0.9]).map((v) => {
+          const curSlow = S.slowRate ? S.slowRate(state) : (Number(state.settings.speechSlowRate) || 0.85);
+          return html`<button type="button" data-speech-slow="${v}" aria-pressed="${curSlow === v}">${String(v).replace('.', ',')}×</button>`;
+        })}</div>
+        <span class="field__hint">Mặc định 0,85× giúp nghe rõ âm cuối mà không méo tiếng.</span></div>
       <div class="field"><span class="field__label">Giọng trình duyệt theo vùng (dự phòng)</span>
         <div class="voice-rows">${S.ACCENTS.map((a) => voiceRow(a, voices, sp, av[a]))}</div>
         ${voices.length ? '' : html`<span class="field__hint">Đang tải danh sách giọng của trình duyệt…</span>`}</div>
@@ -722,27 +728,34 @@
         TA.store.update((s) => { fn(s.settings.speech); }, { quiet: true });
         redrawSpeech();
       };
+      let alive = true;
       let ttsPollTimer = null;
       const stopTtsPoll = () => { if (ttsPollTimer) { clearTimeout(ttsPollTimer); ttsPollTimer = null; } };
-      ctx.cleanup(stopTtsPoll);
+      ctx.cleanup(() => { alive = false; stopTtsPoll(); });
       const loadNeural = async ({ force = false } = {}) => {
-        if (TA.storage.mode !== 'server' || !TA.speech || typeof TA.speech.neuralStatus !== 'function') return;
+        if (!alive || TA.storage.mode !== 'server' || !TA.speech || typeof TA.speech.neuralStatus !== 'function') return;
         neuralState.loading = true;
         if (!neuralState.loaded) redrawSpeech();
         const info = await TA.speech.neuralStatus({ force });
+        if (!alive) return;
         neuralState.info = info;
         neuralState.loading = false;
         neuralState.loaded = true;
         redrawSpeech();
         stopTtsPoll();
         if (info && info.state === 'downloading') {
-          ttsPollTimer = setTimeout(() => loadNeural({ force: true }), 800);
+          ttsPollTimer = setTimeout(() => { if (alive) loadNeural({ force: true }); }, 800);
         }
       };
       if (TA.storage.mode === 'server') loadNeural();
 
       ctx.on('click', '[data-speech-accent]', (e, b) => setSpeech((sp) => { sp.accent = b.dataset.speechAccent; }));
       ctx.on('click', '[data-speech-speed]', (e, b) => setSpeech((sp) => { sp.speed = Number(b.dataset.speechSpeed); }));
+      ctx.on('click', '[data-speech-slow]', (e, b) => {
+        const r = Number(b.dataset.speechSlow);
+        TA.store.update((s) => { s.settings.speechSlowRate = r; });
+        redrawSpeech();
+      });
       ctx.on('change', '[data-voice]', (e, el) => setSpeech((sp) => { sp.voices = { ...sp.voices, [el.dataset.voice]: el.value || null }; }));
       ctx.on('change', '[data-neural-voice]', (e, el) => setSpeech((sp) => { sp.neuralVoices = { ...(sp.neuralVoices || { us: 'af_heart', uk: 'bf_emma' }), [el.dataset.neuralVoice]: el.value }; }));
       ctx.on('change', '[data-speech-opt]', (e, el) => setSpeech((sp) => { sp[el.dataset.speechOpt] = el.checked; }));
@@ -750,34 +763,43 @@
       ctx.on('click', '[data-tts-download]', async () => {
         neuralState.error = '';
         try {
-          neuralState.info = await TA.sw.ttsDownload(neuralState.variant);
+          const info = await TA.sw.ttsDownload(neuralState.variant);
+          if (!alive) return;
+          neuralState.info = info;
           TA.speech.resetNeuralCache?.();
           redrawSpeech();
           stopTtsPoll();
-          ttsPollTimer = setTimeout(() => loadNeural({ force: true }), 600);
+          ttsPollTimer = setTimeout(() => { if (alive) loadNeural({ force: true }); }, 600);
         } catch (err) {
+          if (!alive) return;
           neuralState.error = (err && (err.userMessage || err.message)) || 'Không bắt đầu tải được.';
           redrawSpeech();
         }
       });
       ctx.on('click', '[data-tts-cancel]', async () => {
         try {
-          neuralState.info = await TA.sw.ttsCancel();
+          const info = await TA.sw.ttsCancel();
+          if (!alive) return;
+          neuralState.info = info;
           stopTtsPoll();
           redrawSpeech();
         } catch (err) {
+          if (!alive) return;
           TA.ui.toast((err && (err.userMessage || err.message)) || 'Không huỷ được.', { type: 'error' });
         }
       });
       ctx.on('click', '[data-tts-delete]', async () => {
         const ok = await TA.ui.confirm({ title: 'Xoá model Kokoro-82M?', message: 'Xoá tệp model và cache giọng đọc trên máy. Có thể tải lại bất kỳ lúc nào.', confirmLabel: 'Xoá', danger: true });
-        if (!ok) return;
+        if (!alive || !ok) return;
         try {
-          neuralState.info = await TA.sw.ttsDeleteModel();
+          const info = await TA.sw.ttsDeleteModel();
+          if (!alive) return;
+          neuralState.info = info;
           TA.speech.resetNeuralCache?.();
           redrawSpeech();
           TA.ui.toast('Đã xoá model giọng đọc offline');
         } catch (err) {
+          if (!alive) return;
           TA.ui.toast((err && (err.userMessage || err.message)) || 'Chưa xoá được.', { type: 'error' });
         }
       });

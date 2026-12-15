@@ -92,9 +92,12 @@
   function speakButtons(card, { size = 'sm' } = {}) {
     if (!TA.ui.canSpeak()) return '';
     const sm = size === 'sm' ? ' btn--sm' : '';
+    const slowTxt = TA.speech && TA.speech.slowLabel ? TA.speech.slowLabel() : '0,85×';
     return html`<span class="speak-group">
       <button type="button" class="btn btn--ghost btn--icon${sm}" data-action="speak" data-id="${card.id}" aria-label="Phát âm “${card.word}”" title="Phát âm">${TA.icon('volume')}</button>
-      <button type="button" class="btn btn--ghost${sm} speak-slow" data-action="speak" data-id="${card.id}" data-slow="1" aria-label="Nghe chậm 0,6× “${card.word}”" title="Nghe chậm (0,6×)">0,6×</button>
+      <button type="button" class="btn btn--ghost${sm} speak-accent" data-action="speak" data-id="${card.id}" data-accent="us" aria-label="Nghe giọng Mỹ “${card.word}”" title="Giọng Mỹ">US</button>
+      <button type="button" class="btn btn--ghost${sm} speak-accent" data-action="speak" data-id="${card.id}" data-accent="uk" aria-label="Nghe giọng Anh “${card.word}”" title="Giọng Anh">UK</button>
+      <button type="button" class="btn btn--ghost${sm} speak-slow" data-action="speak" data-id="${card.id}" data-slow="1" aria-label="Nghe chậm ${slowTxt} “${card.word}”" title="Nghe chậm (${slowTxt})">${slowTxt}</button>
     </span>`;
   }
 
