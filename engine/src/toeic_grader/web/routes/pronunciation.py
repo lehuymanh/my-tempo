@@ -4,16 +4,20 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
+import numpy as np
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
+from toeic_grader.audio.wav import WavError, frame_dbfs, read_wav
 from toeic_grader.db import connect
 from toeic_grader.paths import db_path
+from toeic_grader.pronunciation import gop, lexicon, phoneset
 from toeic_grader.sessions import SessionNotFound
 from toeic_grader.tts.kokoro import MAX_TTS_CHARS, TtsBusy, TtsEngine, TtsError, TtsUnavailable
-from toeic_grader.web.routes.common import _CleanJsonRoute, _config, _store
+from toeic_grader.tts.phonemize import phonemize as tts_phonemize
+from toeic_grader.web.routes.common import MAX_UPLOAD_BYTES, _CleanJsonRoute, _config, _store
 
 router = APIRouter(route_class=_CleanJsonRoute)
 
@@ -159,3 +163,138 @@ def tts_delete_model(request: Request) -> dict[str, Any]:
         return _tts(request).delete_model()
     except TtsBusy as exc:
         raise HTTPException(409, str(exc)) from exc
+
+
+def _phone_engine(request: Request) -> Any:
+    phones = getattr(request.app.state, "phones", None)
+    if phones is not None:
+        return phones
+    analysis = getattr(request.app.state, "analysis", None)
+    analyzer = getattr(analysis, "analyzer", None)
+    return getattr(analyzer, "phones", None)
+
+
+@router.post("/pronunciation/check-word")
+async def check_word_pronunciation(
+    request: Request,
+    audio: Annotated[UploadFile, File()],
+    word: Annotated[str, Form()],
+    accent: Annotated[Literal["us", "uk"], Form()] = "us",
+) -> dict[str, Any]:
+    clean_word = word.strip()
+    if not clean_word or len(clean_word) > 64:
+        raise HTTPException(400, "Từ cần kiểm tra phải dài từ 1 đến 64 ký tự.")
+
+    data = await audio.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "Tệp âm thanh vượt quá giới hạn dung lượng cho phép.")
+
+    try:
+        info, samples = read_wav(data)
+    except WavError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    duration_s = round(info.duration_s, 3)
+    frames = frame_dbfs(samples, rate=info.sample_rate)
+    speech_level_dbfs = round(max(frames), 1) if frames else -60.0
+    audio_info = {"duration_s": duration_s, "speech_level_dbfs": speech_level_dbfs}
+
+    wp_list = lexicon.words_with_phones([clean_word])
+    if wp_list and wp_list[0].measured:
+        expected_phones = list(wp_list[0].variants[0])
+        expected_ipa = "".join(phoneset.ipa(p) for p in expected_phones)
+    else:
+        expected_phones = []
+        expected_ipa = tts_phonemize(clean_word, british=(accent == "uk"))
+
+    phones = _phone_engine(request)
+    if phones is None or not phones.available():
+        return {
+            "status": "phoneme_model_missing",
+            "word": clean_word,
+            "accent": accent,
+            "expected_ipa": expected_ipa,
+            "phonemes": [
+                {
+                    "phone": p,
+                    "ipa": phoneset.ipa(p),
+                    "status": "ok",
+                    "heard": None,
+                    "heard_ipa": None,
+                    "score": None,
+                    "tip": None,
+                }
+                for p in expected_phones
+            ],
+            "audio": audio_info,
+            "message": "Chưa tải mô hình nhận diện âm vị (5-PA). Hãy tải mô hình để chấm từng âm.",
+        }
+
+    audio_np = np.asarray(samples, dtype=np.float32) / 32768.0
+    logits = await run_in_threadpool(phones.logits, audio_np)
+    scored = gop.score(logits, wp_list) if wp_list and wp_list[0].measured else None
+    if not scored:
+        return {
+            "status": "ok",
+            "word": clean_word,
+            "accent": accent,
+            "expected_ipa": expected_ipa,
+            "phonemes": [
+                {
+                    "phone": p,
+                    "ipa": phoneset.ipa(p),
+                    "status": "ok",
+                    "heard": None,
+                    "heard_ipa": None,
+                    "score": None,
+                    "tip": None,
+                }
+                for p in expected_phones
+            ],
+            "audio": audio_info,
+        }
+
+    flagged_ids = {id(p) for _w, p in gop.flag(scored)}
+    phonemes_out: list[dict[str, Any]] = []
+    for p in scored[0].phones:
+        p_ipa = phoneset.ipa(p.phone)
+        heard_ipa = phoneset.ipa(p.heard) if p.heard else None
+        is_flagged = id(p) in flagged_ids
+        is_mismatch = bool(p.heard and p.heard != p.phone)
+        if is_flagged:
+            status = "error"
+        elif is_mismatch:
+            status = "warn"
+        else:
+            status = "ok"
+
+        tip: str | None = None
+        if status != "ok":
+            if heard_ipa and heard_ipa != p_ipa:
+                tip = (
+                    f"Âm /{p_ipa}/ nghe giống /{heard_ipa}/; "
+                    f"hãy chú ý khẩu hình khi phát âm /{p_ipa}/."
+                )
+            else:
+                tip = f"Cần phát âm rõ âm /{p_ipa}/ hơn."
+
+        phonemes_out.append(
+            {
+                "phone": p.phone,
+                "ipa": p_ipa,
+                "status": status,
+                "heard": p.heard,
+                "heard_ipa": heard_ipa,
+                "score": round(max(0.0, min(1.0, 1.0 - (p.p_error or 0.0))), 3),
+                "tip": tip,
+            }
+        )
+
+    return {
+        "status": "ok",
+        "word": clean_word,
+        "accent": accent,
+        "expected_ipa": expected_ipa,
+        "phonemes": phonemes_out,
+        "audio": audio_info,
+    }

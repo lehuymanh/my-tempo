@@ -358,7 +358,7 @@
     const st = TA.store && TA.store.get();
     const item = d.id && st ? st.vocab.find((v) => v.id === d.id) : null;
     const input = item || d.text || '';
-    return speak(input, { speed: d.slow ? TA.speech.SLOW : undefined, kind: d.kind || (item ? 'word' : 'sentence'), accent: d.accent || undefined, anchor: button });
+    return speak(input, { speed: d.slow ? (TA.speech.slowRate ? TA.speech.slowRate() : TA.speech.SLOW) : undefined, kind: d.kind || (item ? 'word' : 'sentence'), accent: d.accent || undefined, anchor: button });
   }
 
   const canSpeak = () => !!TA.speech && TA.speech.canSpeak();

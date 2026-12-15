@@ -1021,3 +1021,69 @@ body:has(.exam.is-running) .toasts { bottom: 72px; }
 /* Hộp xác nhận có ô tick chọn phạm vi (TA.ui.confirm({ choices })): mỗi lựa chọn một dòng, dòng phụ nhỏ dưới nhãn */
 .dialog__choices { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-4); }
 .dialog__hint { display: block; color: var(--ink-3); font-size: var(--fs-xs); margin-top: 2px; }
+
+/* US/UK direct accent buttons & offline word-pronounce */
+.speak-accent {
+  min-width: 28px;
+  min-height: 28px;
+  padding-inline: var(--sp-1);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.wp-box {
+  margin-top: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.wp-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.wp-box__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.wp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin-top: var(--sp-1);
+}
+
+.wp-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  border: 1px solid var(--line);
+}
+
+.wp-chip--ok {
+  background: var(--good-soft);
+  color: var(--good);
+  border-color: var(--good);
+}
+
+.wp-chip--warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: var(--warn);
+}

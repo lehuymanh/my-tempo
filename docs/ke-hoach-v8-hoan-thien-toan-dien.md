@@ -97,6 +97,7 @@ flowchart LR
 ## 4. Chi tiết từng Chặng
 
 ### Chặng 1 — Vá 19 lỗi thật & Tinh gọn cấu trúc
+- **Trạng thái:** ✅ **Đã hoàn thành** (2026-12-15, merge cục bộ vào `main`, `81edd7d`).
 - **Nhánh:** `v8/chang-1-va-loi-tinh-gon`
 - **Chia lane (`OWNS` tách bạch):**
   - `@code-tools`: `tools/server.mjs`, `tools/serve.mjs`, `tools/mcp-server.mjs`, `tools/lib/**`, `.github/workflows/dong-goi-windows.yml`, `.github/workflows/kiem-thu-cai-dat.yml` (sửa lỗi 1, 2, 5, 8, 9-server, 11; gộp `renameAtomicSync`, `psEnv`, `scanZip`/CRC32).
@@ -107,6 +108,7 @@ flowchart LR
   - `@exec-1`: kiểm chéo `npm run check -- --engine`, `ruff check`, `pytest`, `node tools/content.mjs clean`.
 
 ### Chặng 2 — Hoàn thiện Phát âm trong Từ vựng
+- **Trạng thái:** ✅ **Đã hoàn thành** (2026-12-15, nhánh `v8/chang-2-phat-am-tu-vung`; `npm run check -- --engine`: Node `1271/1294` đạt / `0` trượt, engine `525` đạt / `3` bỏ qua / `0` trượt, `ruff` đạt; `ui-smoke.py --file-mode` `420/420` + Playwright Edge 3 viewport sáng/tối `0` lỗi).
 - **Nhánh:** `v8/chang-2-phat-am-tu-vung`
 - **Nội dung chính:**
   - Sửa `js/features/visual-dict.js` (`TA.speech.play`/`playWord`, modal chuẩn, hỗ trợ IME tiếng Việt, bỏ rerender kép).

@@ -70,6 +70,7 @@
       gradeButtons: 2,      // 2: Quên / Nhớ · 4: Quên / Khó / Được / Dễ
       extraCard: 'none',    // thẻ thứ hai của mỗi từ: 'none' | 'rev' | 'listen' | 'cloze' | 'forms'
       speech: defaultSpeech(),
+      speechSlowRate: 0.85,
       // Bản 4: chép chính tả (tốc độ 0,6 | 0,8 | 1 | 1,2; chế độ gõ; gợi ý; hiện hình video), thi thử, từ điển.
       // dictation.youtubeConsent: true khi người học đồng ý tải trình phát YouTube nhúng (chỉ khi mở bằng Nhip.cmd; Google thấy
       // địa chỉ IP); không có trường hoặc false = chưa đồng ý (Cài đặt → Chép chính tả)
@@ -120,6 +121,8 @@
     if (!['fsrs', 'sm2'].includes(st.srsAlgorithm)) st.srsAlgorithm = d.srsAlgorithm;
     st.gradeButtons = Number(st.gradeButtons) === 4 ? 4 : 2;
     if (!EXTRA_CARDS.includes(st.extraCard)) st.extraCard = d.extraCard;
+    const sr = Number(st.speechSlowRate);
+    st.speechSlowRate = [0.75, 0.85, 0.9].includes(sr) ? sr : d.speechSlowRate;
     const sp = st.speech && typeof st.speech === 'object' ? st.speech : {};
     const ds = defaultSpeech();
     const voices = sp.voices && typeof sp.voices === 'object' ? sp.voices : {};

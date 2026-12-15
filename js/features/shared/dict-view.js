@@ -66,6 +66,10 @@
     const w = cleanExtWord(word);
     if (!w) return '';
     return html`<div class="dict-ext" role="group" aria-label="Tra thêm trên từ điển chuẩn">
+      ${TA.ui && TA.ui.canSpeak && TA.ui.canSpeak() ? html`<span class="speak-group">
+        <button type="button" class="btn btn--ghost btn--sm speak-accent" data-action="speak" data-text="${w}" data-kind="word" data-accent="us" aria-label="Nghe giọng Mỹ (${w})" title="Giọng Mỹ">US</button>
+        <button type="button" class="btn btn--ghost btn--sm speak-accent" data-action="speak" data-text="${w}" data-kind="word" data-accent="uk" aria-label="Nghe giọng Anh (${w})" title="Giọng Anh">UK</button>
+      </span>` : ''}
       <span class="dict-ext__label">Tra thêm:</span>
       ${EXT_KEYS.map((k) => html`<a class="btn btn--ghost btn--sm dict-ext__link" href="${extUrl(w, k)}" target="_blank" rel="noopener noreferrer" title="Mở “${w}” trên ${EXT_SITES[k].name} (tab mới, cần mạng)">${EXT_SITES[k].name}</a>`)}
     </div>`;
