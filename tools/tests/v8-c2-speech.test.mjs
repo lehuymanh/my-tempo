@@ -422,7 +422,7 @@ test('Lỗi 12d & 12e: visual-dict không gọi ctx.rerender() dư sau TA.store.
 test('Lỗi 13a: TA.speech.say() phát bản ghi người thật và Kokoro neural tức thì (< 150 ms) không chờ loadVoices() 1,5s', async () => {
   const h = loadSpeechEnv({ voices: [], swReady: true, ttsState: 'ready' });
   const t0 = Date.now();
-  const rFile = await h.TA.speech.say({ word: 'curb', audio: { us: 'curb.mp3' } }, { kind: 'word', accent: 'us' });
+  const rFile = await h.TA.speech.say({ word: 'curb', audio: { us: 'tai-lieu/vocab/curb.mp3' } }, { kind: 'word', accent: 'us' });
   const dtFile = Date.now() - t0;
   assert.equal(rFile.ok, true);
   assert.equal(rFile.source, 'file');
@@ -440,7 +440,7 @@ test('Lỗi 13b: SLOW === 0.85, SLOW_RATES [0.75, 0.85, 0.9], slowRate() qua sto
   const h = loadSpeechEnv({ voices: [], swReady: true, ttsState: 'ready' });
   assert.equal(h.TA.store.SCHEMA, 4);
   assert.equal(h.TA.speech.SLOW, 0.85);
-  assert.deepEqual(h.TA.speech.SLOW_RATES, [0.75, 0.85, 0.9]);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.TA.speech.SLOW_RATES)), [0.75, 0.85, 0.9]);
   assert.equal(h.TA.speech.slowRate(), 0.85);
 
   // Migrate dữ liệu cũ thiếu speechSlowRate -> mặc định 0.85
@@ -532,6 +532,7 @@ test('Lỗi 13e: settings.js có tuỳ chọn 0,75× / 0,85× / 0,9× và không
   const env = loadSpeechEnv({ voices: [], swReady: true, ttsState: 'downloading' });
   const { TA, ctx } = env;
   let resolveStatus;
+  TA.storage = { ...(TA.storage || {}), mode: 'server' };
   TA.speech.neuralStatus = () => new Promise((r) => { resolveStatus = r; });
   TA.router = { focusKey: () => null, findByKey: () => null };
   TA.forms = { field: () => '' };
@@ -552,8 +553,11 @@ test('Lỗi 13e: settings.js có tuỳ chọn 0,75× / 0,85× / 0,9× và không
   root._qs.set('[data-form="habit"]', formMock);
   root._qs.set('[data-form="review"]', formMock);
   root._qs.set('[data-form="schedule"]', formMock);
+  root._qs.set('[data-form="exam"]', formMock);
+  root._qs.set('[data-form="backup"]', formMock);
   root._qs.set('[data-schedule-preview]', makeEl('div'));
   root._qs.set('[data-speech]', makeEl('div'));
+  root._qs.set('[data-import]', makeEl('input'));
 
   const mctx = makeCtx(root);
   page.mount(root, mctx);
@@ -564,8 +568,6 @@ test('Lỗi 13e: settings.js có tuỳ chọn 0,75× / 0,85× / 0,9× và không
 });
 
 test('Lỗi 13f: dict.js sessionExamples() chỉ lấy bài status === "done", đọc q.prompt & ex.passages[].text', () => {
-  const { TA, st } = loadSpeechEnv();
-  vm.runInContext(read('js/core/events.js'), vm.createContext({ window: {} }));
   const window = { addEventListener() {}, TA_CONTENT: null };
   const ctx = vm.createContext({
     window, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout,
