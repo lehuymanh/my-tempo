@@ -464,3 +464,81 @@ test('Hậu kiểm agent-browser: sửa 9 lỗi bố cục, a11y, vùng bấm v�
   assert.match(swCss, /@media print\s*\{\s*\.sw-exam-card\s*\{\s*content-visibility:\s*visible;\s*\}/);
 });
 
+
+test('router.js: ctx.guard(fn, { keepDom }) hỏi cả khi chỉ đổi query (cùng trang) và không vẽ đè khi dữ liệu đổi; guard thường giữ cách cũ', async () => {
+  const { TA, location, appMain } = loadCtx();
+  const confirms = [];
+  let answer = false;
+  const toasts = [];
+  TA.ui.confirm = async (opts) => { confirms.push(opts); return answer; };
+  TA.ui.toast = (msg) => { toasts.push(msg); };
+  TA.store.get = () => TA.store.defaults();
+
+  let renders = 0;
+  let dirty = false;
+  let keepDom = true;
+  let savedCtx = null;
+  TA.registry.page({
+    id: 'ghi', path: '/ghi', title: 'Ghi',
+    render: () => { renders += 1; return TA.h.html`<p>Ghi #${renders}</p>`; },
+    mount(_root, ctx) {
+      savedCtx = ctx;
+      ctx.guard(() => (dirty ? 'Chưa lưu.' : false), { keepDom });
+    },
+  });
+  const tick = () => new Promise((r) => setTimeout(r, 10));
+
+  location.hash = '#/ghi?id=a';
+  TA.router.start(appMain);
+  assert.equal(renders, 1);
+
+  // Chưa có chữ: đổi query vẽ lại bình thường, không hỏi
+  savedCtx.setQuery({ id: 'b' });
+  assert.equal(renders, 2);
+  assert.equal(confirms.length, 0);
+
+  // Có chữ chưa lưu: setQuery (replace) hỏi trước; Ở lại thì không vẽ lại
+  dirty = true;
+  savedCtx.setQuery({ id: 'c' });
+  await tick();
+  assert.equal(confirms.length, 1, 'đổi ghi chú cùng trang phải hỏi');
+  assert.equal(renders, 2, 'Ở lại thì không vẽ lại, chữ còn nguyên');
+  assert.equal(location.hash, '#/ghi?id=b');
+
+  // Bấm liên kết sang ghi chú khác (cùng đường dẫn): hashchange cũng hỏi, Ở lại thì giữ trang
+  location.hash = '#/ghi?id=d';
+  await tick();
+  assert.equal(confirms.length, 2, 'đổi hash cùng đường dẫn khác query phải hỏi');
+  assert.equal(renders, 2);
+
+  // Dữ liệu đổi (không quiet) khi đang có chữ: không vẽ đè, báo một lần
+  TA.bus.emit('store:change', { reason: 'update' });
+  TA.bus.emit('store:change', { reason: 'update' });
+  assert.equal(renders, 2, 'không vẽ đè ô đang gõ');
+  assert.equal(toasts.length, 1);
+
+  // Cùng query thì không hỏi (vd. setQuery không đổi gì)
+  const before = confirms.length;
+  savedCtx.setQuery({});
+  await tick();
+  assert.equal(confirms.length, before);
+
+  // Đồng ý rời: đổi query và vẽ lại
+  answer = true;
+  savedCtx.setQuery({ id: 'e' });
+  await tick();
+  assert.equal(location.hash, '#/ghi?id=e');
+  assert.ok(renders >= 3);
+
+  // Guard thường (không keepDom): đổi query vẫn vẽ lại không hỏi, như trước
+  keepDom = false;
+  savedCtx.rerender();
+  dirty = true;
+  const n = confirms.length;
+  const r0 = renders;
+  savedCtx.setQuery({ id: 'f' });
+  assert.equal(confirms.length, n);
+  assert.equal(renders, r0 + 1);
+  TA.bus.emit('store:change', { reason: 'update' });
+  assert.equal(renders, r0 + 2, 'guard thường vẫn vẽ lại khi dữ liệu đổi');
+});
