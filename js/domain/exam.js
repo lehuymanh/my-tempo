@@ -1038,10 +1038,28 @@
     return { attempt, ...b, estimate: est };
   }
 
+  /** Các lần thi trong phòng thi (lần làm có khối exam), cũ trước. Chỉ số trong mảng này là `at` của màn kết quả, xem lại. */
+  function examAttempts(ex) {
+    return ((ex && ex.attempts) || []).filter((x) => x && x.exam && typeof x.exam === 'object');
+  }
+
   /** Lần thi gần nhất trong phòng thi (lần làm có khối exam), hoặc null. */
   function lastAttempt(ex) {
-    const a = ((ex && ex.attempts) || []).filter((x) => x && x.exam && typeof x.exam === 'object');
+    const a = examAttempts(ex);
     return a.length ? a[a.length - 1] : null;
+  }
+
+  /**
+   * Lần thi để mở lại một câu (Sổ lỗi sai → "Mở bài"): lần mới nhất mà câu `qid` sai hoặc bỏ trống, không có thì lần mới nhất.
+   * Trả chỉ số trong examAttempts(ex), hoặc -1 khi chưa thi lần nào.
+   */
+  function attemptOfQuestion(ex, qid) {
+    const a = examAttempts(ex);
+    for (let i = a.length - 1; i >= 0; i--) {
+      const r = (a[i].answers || {})[qid];
+      if (r && r.correct === false) return i;
+    }
+    return a.length - 1;
   }
 
   /** Số liệu của một lần thi cho màn kết quả và xem lại: đếm theo phần, Part; điểm ước tính theo cài đặt hiện tại. */
@@ -1558,7 +1576,7 @@
     fileKind, arrangeAudio, arrangeImages, AUDIO_NAME_HELP,
     begin, startReading, next, prev, follow, endListening, continueAfterCheck, jump, jumpIdx,
     enterReview, leaveReview, requestFinish, cancelFinish, answerable, answer, toggleMark, toggleConfident,
-    tick, clock, finish, lastAttempt, breakdown, recordEstimate, rescore, resume, canNext, canPrev, keyCommand, apply, position,
+    tick, clock, finish, examAttempts, lastAttempt, attemptOfQuestion, breakdown, recordEstimate, rescore, resume, canNext, canPrev, keyCommand, apply, position,
     timing, estimateOf, scoreTimeline, compare,
   };
 })(window.TA);

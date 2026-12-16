@@ -724,7 +724,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       try {
         out = await installExamPack(got.tmp, { root, build: buildContent });
       } catch (e) {
-        if (e.status === 400) throw new HttpError(400, `gói đề không dùng được: ${e.message}`);
+        if (e.status === 400) throw new HttpError(400, `gói đề không dùng được: ${e.message}`, e.code === 'BUILD_FAILED' ? { body: { code: 'build' } } : {});
         log(`[nhip] nhập gói đề lỗi: ${e.message}`);
         throw new HttpError(500, 'không ghi được đề vào sổ (đóng chương trình đang mở thư mục đó rồi thử lại); dữ liệu cũ vẫn nguyên nếu chưa thay');
       }

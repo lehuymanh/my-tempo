@@ -57,16 +57,16 @@ test('Gói đề rồi nhập vào thư mục khác; tệp lạ và đường d�
   await assert.rejects(() => packExam({ sessionDir: bad.sessionDir, mediaDir: bad.mediaDir, out: path.join(badDir, 'x.zip') }), /không thuộc buổi/);
 });
 
-/** Trang Bài tập, đủ để vẽ nút Nhập gói đề và gọi đúng hàm bấm nút. */
+/** Trang Đề & sách, đủ để vẽ nút "+ Thêm → Nhập gói .zip" và gọi đúng hàm bấm nút. */
 function loadPractice(document) {
   const window = { addEventListener() {}, document };
   const ctx = vm.createContext({
-    window, document, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout,
+    window, document, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, TextDecoder,
     localStorage: { getItem: () => null, setItem() {} },
   });
   for (const f of [
     'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/icons.js', 'js/core/events.js', 'js/core/registry.js',
-    'js/domain/toeic.js', 'js/domain/exercises.js', 'js/features/shared/views.js', 'js/features/practice.js',
+    'js/domain/toeic.js', 'js/domain/exercises.js', 'js/domain/exam.js', 'js/features/shared/views.js', 'js/features/practice.js',
   ]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   return { TA: window.TA, window };
 }
@@ -74,7 +74,6 @@ function loadPractice(document) {
 function practicePage(TA, mode) {
   TA.storage = mode ? { mode } : {};
   TA.viz = { bindTips() {} };
-  TA.exam = { applicable: () => false, examFirst: () => false };
   const page = TA.registry.pages().find((p) => p.id === 'practice');
   const handlers = [];
   const ctx = {
@@ -84,10 +83,10 @@ function practicePage(TA, mode) {
   };
   const html = String(page.render(ctx));
   page.mount({}, ctx);
-  return { html, click: () => handlers.find((h) => h.sel === '[data-action="import-exam"]').fn() };
+  return { html, click: () => handlers.find((h) => h.sel === '[data-add]').fn({}, { dataset: { add: 'zip' } }) };
 }
 
-test('Nút Nhập gói đề chỉ hiện khi mở bằng máy chủ; bấm nút thì gửi gói và máy chủ cài được', async () => {
+test('Nút Thêm → Nhập gói .zip luôn hiện; mở thẳng index.html thì giải thích; mở bằng máy chủ thì nhận ra gói đề, gửi gói và máy chủ cài được', async () => {
   const inputs = [];
   const doc = {
     body: null,
@@ -104,11 +103,18 @@ test('Nút Nhập gói đề chỉ hiện khi mở bằng máy chủ; bấm nút
   };
   const { TA, window } = loadPractice(doc);
   const off = practicePage(TA, '');
-  assert.doesNotMatch(off.html, /data-action="import-exam"/);
-  assert.doesNotMatch(off.html, /Nhập gói đề/);
+  assert.match(off.html, /data-add="zip"/);
+  assert.match(off.html, /Nhập gói \.zip/);
+  assert.match(off.html, /Cần mở Nhịp bằng biểu tượng Nhịp TOEIC/);
+  const explained = [];
+  TA.ui = { confirm: async (o) => { explained.push(o); return false; }, toast() {} };
+  off.click();
+  assert.equal(inputs.length, 0, 'mở thẳng index.html: không mở hộp chọn tệp');
+  assert.equal(explained.length, 1);
+  assert.match(explained[0].title, /Nhập gói \.zip: cần mở Nhịp bằng biểu tượng Nhịp TOEIC/);
   const on = practicePage(TA, 'server');
-  assert.match(on.html, /data-action="import-exam"/);
-  assert.match(on.html, /Nhập gói đề…/);
+  assert.match(on.html, /data-add="zip"/);
+  assert.doesNotMatch(on.html, /Cần mở Nhịp bằng biểu tượng/);
 
   let sqliteOk = true;
   try { await import('node:sqlite'); } catch { sqliteOk = false; }
@@ -133,8 +139,7 @@ test('Nút Nhập gói đề chỉ hiện khi mở bằng máy chủ; bấm nút
     const homeHtml = await home.text();
     assert.match(homeHtml, /nhip-server/);
     const cookie = (home.headers.get('set-cookie') || '').split(';')[0];
-    const file = fs.readFileSync(zip);
-    file.name = 'goi.zip';
+    const file = new File([fs.readFileSync(zip)], 'goi.zip', { type: 'application/zip' });
     const posts = [];
     const toasts = [];
     const events = [];

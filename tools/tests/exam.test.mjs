@@ -813,7 +813,7 @@ test('Trang thi, đề mẫu phiếu trả lời: giới thiệu, thi dở, Dire
   assert.match(text(out), /Điểm quy đổi chỉ là ước tính\. ETS không công bố bảng quy đổi của từng đề/);
   assert.match(out, /href="https:\/\/github\.com\/pltmax\/cte\/blob\/main\/frontend\/src\/lib\/toeic-scoring\.ts"/);
   assert.match(out, /class="bars"/, 'V.partBars');
-  assert.match(out, /href="#\/mistakes\?scope=5"/, 'lỗi theo Part dẫn tới Sổ lỗi sai');
+  assert.match(out, /href="#\/mistakes\?scope=5&ex=[\w-]+"/, 'lỗi theo Part dẫn tới Sổ lỗi sai, chỉ lỗi của đề này');
   assert.match(text(out), /Câu đánh dấu mà sai 101/);
   s.settings.exam.showEstimate = false;
   out = render(ex, { view: 'result' });
@@ -888,13 +888,15 @@ test('Trang thi, Reading trên màn hình: Part 5 một câu; Part 6–7 chia đ
   assert.match(out, /data-cmd="prev"/);
 });
 
-test('Nút "Vào phòng thi" ở trang Bài tập (nút chính với đề thi thử) và tab Bài tập của buổi; bài một Part không có', () => {
+test('Trang Đề & sách: đề thi thử là thẻ ở tab Đề thi (Thi thật), bài Listening có nút phòng thi ở tab Bài tập buổi học; bài một Part không có', () => {
   const T = load(['js/features/shared/views.js', 'js/features/practice.js', 'js/features/session/exercises.js']);
   const s = app(T);
-  const out = String(T.registry.pages().find((p) => p.id === 'practice').render({ state: s, query: {} }));
+  const page = T.registry.pages().find((p) => p.id === 'practice');
   const mock = mockOf(s), L = listenOf(s), p5 = s.exercises.find((e) => e.scope === '5');
-  assert.ok(out.includes(`<a class="btn btn--sm btn--primary" href="#/exam/${mock.id}" data-stop>`), 'đề thi thử: nút chính');
-  assert.ok(out.includes(`href="#/quiz/${mock.id}"`), 'nút Làm vẫn còn');
+  const de = String(page.render({ state: s, query: {} }));
+  assert.ok(de.includes(`href="#/exam/${mock.id}?mode=that"`), 'đề thi thử: nút Thi thật trên thẻ');
+  const out = String(page.render({ state: s, query: { tab: 'bai' } }));
+  assert.ok(!out.includes(`#/exam/${mock.id}`), 'đề thi thử không lặp lại ở tab Bài tập buổi học');
   assert.ok(out.includes(`<a class="btn btn--sm" href="#/exam/${L.id}" data-stop>`), 'bài Listening: nút phụ');
   assert.ok(!out.includes(`#/exam/${p5.id}`));
   const sec = T.registry.sessionSections().find((x) => x.id === 'exercises');

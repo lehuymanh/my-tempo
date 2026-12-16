@@ -349,7 +349,11 @@ export async function installExamPack(zipPath, { root, build = null, now = new D
     fs.renameSync(stageMedia, mediaDest); movedMedia = true;
     if (build) {
       const built = await build();
-      if (!built || built.ok === false) throw bad(built && built.message ? built.message : 'build nội dung thất bại');
+      if (!built || built.ok === false) {
+        const e = bad(built && built.message ? built.message : 'build nội dung thất bại');
+        e.code = 'BUILD_FAILED'; // trang nhập gói báo bằng lời thường: đề trong gói có lỗi, đề cũ giữ nguyên
+        throw e;
+      }
     }
   } catch (e) {
     if (movedMedia && fs.existsSync(mediaDest)) fs.rmSync(mediaDest, { recursive: true, force: true });

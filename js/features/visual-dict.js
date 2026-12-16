@@ -172,48 +172,61 @@
     }
   }
 
-  /** Chọn tệp gói → (xác nhận nếu đã có dữ liệu) → tải lên → nạp lại danh mục. */
+  /**
+   * Nhập một tệp gói sách đã chọn: (hỏi trước nếu đã có dữ liệu) → tải lên → nạp lại danh mục. `say(t)` ghi dòng tiến độ
+   * (mặc định vào [data-vd-import-status]). Dùng ở trang này và ở nút "+ Thêm → Nhập gói .zip" của trang Đề & sách (TA.bookPack).
+   */
+  async function importBookFile(file, { replacing = !!TA.visualDict.isLoaded(), say } = {}) {
+    if (!file || importing) return false;
+    const status = () => document.querySelector('[data-vd-import-status]');
+    const tell = typeof say === 'function' ? say : (t) => { const el = status(); if (el) el.textContent = t; };
+    if (replacing) {
+      const ok = await TA.ui.confirm({
+        title: 'Thay dữ liệu sách hiện có?',
+        message: 'Dữ liệu Từ điển Hình ảnh đang dùng sẽ được thay bằng gói bạn chọn. Bản cũ không bị xoá: nó được giữ cạnh đó trong thư mục tai-lieu/ (visual-toeic.cu-ngày-giờ) để bạn tự xoá khi chắc chắn không cần.',
+        confirmLabel: 'Thay bằng gói này',
+      });
+      if (!ok) return false;
+    }
+    importing = true;
+    setImportButtonsDisabled(true);
+    tell(`Đang gửi ${file.name} (${mbText(file.size)})… 0%`);
+    try {
+      const r = await uploadPackage(file, (done, total) => tell(`Đang gửi ${file.name}… ${total ? Math.round((done / total) * 100) : 0}%`));
+      tell('Đang nạp lại danh mục…');
+      const cat = await TA.visualDict.reload();
+      tell('');
+      if (!cat) {
+        TA.ui.toast('Đã nhập gói nhưng chưa nạp lại được dữ liệu: tải lại trang (F5).', { type: 'error', timeout: 12000 });
+        return false;
+      }
+      TA.ui.toast(`Đã nhập ${r.words} từ, ${r.files} ảnh.${r.backup ? ` Dữ liệu cũ được giữ ở ${r.backup}: xoá thủ công khi không cần.` : ''}`, { type: 'ok', timeout: 9000 });
+      return true;
+    } catch (e) {
+      tell('');
+      TA.ui.toast(`Không nhập được gói sách: ${e.message}`, { type: 'error', timeout: 9000 });
+      return false;
+    } finally {
+      importing = false;
+      setImportButtonsDisabled(false);
+    }
+  }
+
+  /** Chọn tệp gói → importBookFile. */
   async function importPackage(replacing) {
     if (importing) return;
-    const status = () => document.querySelector('[data-vd-import-status]');
-    const say = (t) => { const el = status(); if (el) el.textContent = t; };
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.zip,application/zip';
     input.addEventListener('change', async () => {
       const file = input.files && input.files[0];
       if (!file || importing) return;
-      if (replacing) {
-        const ok = await TA.ui.confirm({
-          title: 'Thay dữ liệu sách hiện có?',
-          message: 'Dữ liệu Từ điển Hình ảnh đang dùng sẽ được thay bằng gói bạn chọn. Bản cũ không bị xoá: nó được giữ cạnh đó trong thư mục tai-lieu/ (visual-toeic.cu-ngày-giờ) để bạn tự xoá khi chắc chắn không cần.',
-          confirmLabel: 'Thay bằng gói này',
-        });
-        if (!ok) return;
-      }
-      importing = true;
-      setImportButtonsDisabled(true);
-      say(`Đang gửi ${file.name} (${mbText(file.size)})… 0%`);
-      try {
-        const r = await uploadPackage(file, (done, total) => say(`Đang gửi ${file.name}… ${total ? Math.round((done / total) * 100) : 0}%`));
-        say('Đang nạp lại danh mục…');
-        const cat = await TA.visualDict.reload();
-        say('');
-        if (!cat) {
-          TA.ui.toast('Đã nhập gói nhưng chưa nạp lại được dữ liệu: tải lại trang (F5).', { type: 'error', timeout: 12000 });
-          return;
-        }
-        TA.ui.toast(`Đã nhập ${r.words} từ, ${r.files} ảnh.${r.backup ? ` Dữ liệu cũ được giữ ở ${r.backup}: xoá thủ công khi không cần.` : ''}`, { type: 'ok', timeout: 9000 });
-      } catch (e) {
-        say('');
-        TA.ui.toast(`Không nhập được gói sách: ${e.message}`, { type: 'error', timeout: 9000 });
-      } finally {
-        importing = false;
-        setImportButtonsDisabled(false);
-      }
+      await importBookFile(file, { replacing });
     });
     input.click();
   }
+
+  TA.bookPack = { importFile: importBookFile };
 
   function importControls(replacing) {
     if (!serverMode()) {

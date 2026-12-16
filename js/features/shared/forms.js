@@ -1242,7 +1242,9 @@
     const attempts = isEdit ? ex.attempts || [] : [];
     // Bài làm trên giấy đã có điểm: khi đổi điểm, lưu điểm cũ thành một lần làm (quiz tự ghi lần làm của nó)
     const canArchive = isEdit && !(ex.questions || []).length && ex.status === 'done' && ex.correct != null && ex.total != null;
-
+    // Đề chấm tự động trong phòng thi (TA.exam.examFirst): điểm do lần thi ghi, ô điểm chỉ để xem (muốn đổi thì thi lại)
+    const autoGraded = isEdit && TA.exam.examFirst(ex);
+    const ro = autoGraded ? raw(' readonly aria-readonly="true"') : '';
     const body = html`<form class="stack" novalidate>
       <div class="form-grid">
         ${field('Tên bài', html`<input class="input" name="title" value="${e.title}" required data-autofocus placeholder="vd. Part 5 — 30 câu giới từ">`, { full: true, required: true })}
@@ -1259,13 +1261,14 @@
         <div class="form-grid" style="clear:both">
           ${field('Dự đoán % đúng (trước khi làm)', html`<input class="input" type="number" name="predicted" min="0" max="100" value="${e.predicted ?? ''}" placeholder="vd. 80">`, { hint: 'So sánh dự đoán với kết quả giúp tự đánh giá chính xác hơn.' })}
           ${field('Thời gian (phút)', html`<input class="input" type="number" name="minutes" min="0" value="${e.minutes ?? ''}">`)}
-          ${field('Số câu', html`<input class="input" type="number" name="total" min="1" value="${e.total ?? ''}">`)}
-          ${field('Số câu đúng', html`<input class="input" type="number" name="correct" min="0" value="${e.correct ?? ''}">`)}
+          ${field('Số câu', html`<input class="input" type="number" name="total" min="1" value="${e.total ?? ''}"${ro}>`)}
+          ${field('Số câu đúng', html`<input class="input" type="number" name="correct" min="0" value="${e.correct ?? ''}"${ro}>`)}
         </div>
         <div class="form-grid" data-mock ${e.kind === 'mock' ? '' : 'hidden'}>
-          ${field('Điểm Listening', html`<input class="input" type="number" name="listening" min="5" max="495" step="5" value="${e.listening ?? ''}">`, { hint: '5–495, bước 5' })}
-          ${field('Điểm Reading', html`<input class="input" type="number" name="reading" min="5" max="495" step="5" value="${e.reading ?? ''}">`, { hint: '5–495, bước 5' })}
+          ${field('Điểm Listening', html`<input class="input" type="number" name="listening" min="5" max="495" step="5" value="${e.listening ?? ''}"${ro}>`, { hint: '5–495, bước 5' })}
+          ${field('Điểm Reading', html`<input class="input" type="number" name="reading" min="5" max="495" step="5" value="${e.reading ?? ''}"${ro}>`, { hint: '5–495, bước 5' })}
         </div>
+        ${autoGraded ? html`<p class="small muted" data-auto-graded style="margin:0">${TA.icon('info')}Điểm của đề này do phòng thi tự chấm nên không sửa tay được. Muốn có điểm mới, hãy thi lại.</p>` : ''}
         ${canArchive ? html`<label class="check"><input type="checkbox" name="keepPrev" checked> Khi đổi điểm, giữ kết quả cũ (${ex.correct}/${ex.total}) trong “Các lần trước”</label>` : ''}
       </fieldset>
 
@@ -1290,10 +1293,10 @@
       ${open ? html`<a class="btn" href="#${open}" data-close>${TA.icon(TA.exam.examFirst(ex) ? 'clock' : 'play')}${TA.exam.examFirst(ex) ? 'Vào phòng thi' : 'Làm bài'}</a>` : ''}
       <span class="spacer"></span>
       <button type="button" class="btn btn--ghost" data-close>Huỷ</button>
-      <button type="button" class="btn btn--primary" data-save>${isEdit ? 'Lưu' : 'Thêm bài tập'}</button>`;
+      <button type="button" class="btn btn--primary" data-save>Lưu</button>`;
 
     TA.ui.panel({
-      title: isEdit ? 'Bài tập & kết quả' : 'Ghi bài tập mới',
+      title: isEdit ? 'Bài tập & kết quả' : 'Ghi bài tập',
       body, foot, width: 640,
       onMount(el, api) {
         const form = el.querySelector('form');
@@ -1364,6 +1367,8 @@
           v.sessionId = v.sessionId || null;
           v.mistakes = readMistakes().filter((m) => m.q || m.answer || m.why);
           if (v.kind !== 'mock') { v.listening = null; v.reading = null; }
+          // Đề chấm tự động: giữ đúng điểm của phòng thi dù ô bị sửa bằng cách khác (ô chỉ đọc)
+          if (autoGraded) for (const k of ['total', 'correct', 'listening', 'reading']) v[k] = ex[k] ?? null;
           const redo = canArchive && keepPrev && v.status === 'done'
             && (String(ex.correct) !== String(v.correct) || String(ex.total) !== String(v.total));
           // doneAt = ngày thật sự làm (chuỗi ngày, mục tiêu tuần tính theo ngày này); date vẫn là ngày của bài
