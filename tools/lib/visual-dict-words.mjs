@@ -90,6 +90,8 @@ export function buildCatalog(root, { now = new Date() } = {}) {
           cropId: w.cropId || '',
         };
         if (truthy(w.aliases)) entry.aliases = w.aliases.map(normWordKey);
+        // Số của từ trên tranh (Oxford): người học dò đúng hình trên trang gốc, không cần cắt ảnh
+        if (w.no != null && w.no !== '') entry.no = String(w.no);
         words.push(entry);
         pWords.push(wid);
       });

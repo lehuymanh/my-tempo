@@ -282,6 +282,7 @@
             ${selected.ipa ? html`<span class="word__ipa" lang="en">${selected.ipa}</span>` : ''}
             ${pos ? html`<span class="word__pos" title="${pos.full}">${pos.label}</span>` : ''}
             ${TA.visualDict.unitLabel(selected) ? html`<span class="chip chip--outline">${TA.visualDict.unitLabel(selected)}</span>` : ''}
+            ${selected.no ? html`<span class="chip chip--outline" title="Số in cạnh hình trên trang sách">Số ${selected.no} trên tranh</span>` : ''}
           </div>
         </div>
         ${canSpeak ? html`<span class="speak-group">

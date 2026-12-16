@@ -11,7 +11,11 @@
  * Mỗi Phần của sách là một Stage (11–22) có `book: "oxford"`; mỗi chủ đề là một unit; trang là trang "chỉ có từ" (hiện ảnh gốc
  * song ngữ, danh sách từ bên cạnh). Lỗi thì thoát mã 2 và không ghi gì. Không gọi mạng; dữ liệu sách chỉ ở trên máy.
  *
- * node tools/visual-dict/oxford-merge.mjs [--root tai-lieu/visual-toeic] [--dry-run]
+ * Mỗi từ giữ `no` (số in cạnh hình trên tranh) và có id ổn định `ox<trang>_<no>`, để chép lại hay chèn thêm từ không làm
+ * đổi id của từ khác. Không ghi đè data/stage-NN.json đã có nếu thiếu --force, và không bao giờ ghi đè Stage của sách khác
+ * (không có book "oxford"). Ghi qua tệp tạm rồi đổi tên: lỗi giữa chừng không để lại Stage dở.
+ *
+ * node tools/visual-dict/oxford-merge.mjs [--root tai-lieu/visual-toeic] [--force] [--dry-run]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -59,6 +63,8 @@ export function planOxford({ spec, pages }) {
       const unitTitle = `${t.vi} – ${t.en}`;
       const sections = [];
       const outWords = [];
+      const seenNo = new Map();
+      const bookPage = b;
       (Array.isArray(p.words) ? p.words : []).forEach((w, i) => {
         const wat = `${at}, mục ${w && w.no ? w.no : `#${i + 1}`} "${w && isStr(w.word) ? w.word : '?'}"`;
         if (!w || typeof w !== 'object') { errors.push(`${at}: mục #${i + 1} không phải đối tượng.`); return; }
@@ -88,6 +94,14 @@ export function planOxford({ spec, pages }) {
           exampleVi: clean(w.exampleVi),
           note: notes.join(' · '),
         };
+        const no = w.no == null ? '' : clean(String(w.no));
+        if (no) {
+          out.no = no;
+          const slug = no.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+          if (!slug) warnings.push(`${wat}: số trên tranh "${no}" không dùng làm id được, id theo vị trí.`);
+          else if (seenNo.has(slug)) warnings.push(`${wat}: trùng số trên tranh với "${seenNo.get(slug)}", id theo vị trí.`);
+          else { seenNo.set(slug, out.word); out.id = `ox${bookPage}_${slug}`; }
+        }
         if (w.uncertain === true) out.uncertain = true;
         outWords.push(out);
       });
@@ -125,12 +139,40 @@ export function readOxfordInput(root) {
   return { spec, pages };
 }
 
-/** Ghi data/stage-NN.json (thụt lề 2, LF). Không ghi gì khi có lỗi hoặc dryRun. */
-export function mergeOxford({ root, dryRun = false }) {
+/** Stage đã có trên đĩa: không có --force thì không ghi đè; Stage của sách khác (không phải oxford) thì không bao giờ. */
+function guardExisting(root, stages, force) {
+  const errors = [];
+  for (const st of stages.keys()) {
+    const name = `data/stage-${String(st).padStart(2, '0')}.json`;
+    const f = path.join(root, name);
+    if (!fs.existsSync(f)) continue;
+    let book = null;
+    try { book = readJson(f).book || ''; } catch { book = null; }
+    if (book !== null && book !== 'oxford') { errors.push(`${name} là Stage của sách khác: không bao giờ ghi đè, kể cả với --force.`); continue; }
+    if (!force) errors.push(`${name} đã có: không ghi đè (dùng --force nếu thật sự muốn thay).`);
+  }
+  return errors;
+}
+
+/** Ghi data/stage-NN.json (thụt lề 2, LF) qua tệp tạm rồi đổi tên. Không ghi gì khi có lỗi hoặc dryRun. */
+export function mergeOxford({ root, dryRun = false, force = false }) {
   const plan = planOxford(readOxfordInput(root));
+  plan.errors.push(...guardExisting(root, plan.stages, force));
+  plan.written = [];
   if (!plan.errors.length && !dryRun) {
-    for (const [st, data] of plan.stages) {
-      fs.writeFileSync(path.join(root, 'data', `stage-${String(st).padStart(2, '0')}.json`), `${JSON.stringify(data, null, 2)}\n`);
+    const dataDir = path.join(root, 'data');
+    fs.mkdirSync(dataDir, { recursive: true });
+    const tmps = [];
+    try {
+      for (const [st, data] of plan.stages) {
+        const dest = path.join(dataDir, `stage-${String(st).padStart(2, '0')}.json`);
+        const tmp = `${dest}.${process.pid}.tmp`;
+        fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`);
+        tmps.push([tmp, dest]);
+      }
+      for (const [tmp, dest] of tmps) { fs.renameSync(tmp, dest); plan.written.push(dest); }
+    } finally {
+      for (const [tmp] of tmps) fs.rmSync(tmp, { force: true });
     }
   }
   return plan;
@@ -140,7 +182,7 @@ function main(argv) {
   const ri = argv.indexOf('--root');
   const root = path.resolve(ri >= 0 ? argv[ri + 1] : path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'tai-lieu', 'visual-toeic'));
   const dryRun = argv.includes('--dry-run');
-  const plan = mergeOxford({ root, dryRun });
+  const plan = mergeOxford({ root, dryRun, force: argv.includes('--force') });
   for (const r of plan.report) console.log(`Stage ${r.stage} · Phần ${r.part} ${r.title}: ${r.pages} trang, ${r.topics} chủ đề, ${r.words} từ`);
   const total = plan.report.reduce((n, r) => n + r.words, 0);
   for (const w of plan.warnings.slice(0, 40)) console.log(`▲ ${w}`);

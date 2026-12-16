@@ -413,8 +413,31 @@ test('oxford-merge: gộp bản chép từng trang thành Stage có book "oxford
     assert.equal(c.stages.find((s) => s.stage === 11).book, 'oxford');
     assert.equal(c.pages['1002'].bookPage, 2);
     assert.equal(c.pages['1002'].localized, false);
-    assert.equal(c.words[0].id, 'p1002_w01');
+    assert.deepEqual(st.pages[0].words.map((w) => [w.id, w.no]), [['ox2_1', '1'], ['ox2_a', 'A']], 'giữ số trên tranh, id ổn định theo số');
+    assert.deepEqual([c.words[0].id, c.words[0].no], ['ox2_1', '1']);
     parseCatalogJs(buildCatalogJs(c));
+
+    // Gộp lại: thiếu --force thì không ghi đè; có --force thì ghi; Stage của sách khác thì không bao giờ
+    const before = fs.readFileSync(path.join(root, 'data', 'stage-11.json'), 'utf8');
+    put(3, [word({ no: '8', word: 'airport', viSach: 'phi trường', vi: 'sân bay' }), word({ no: '9', word: 'gate', viSach: 'cổng', vi: 'cổng' })]);
+    plan = mergeOxford({ root });
+    assert.ok(plan.errors.some((e) => /stage-11\.json đã có: không ghi đè/.test(e)), plan.errors.join('\n'));
+    assert.equal(fs.readFileSync(path.join(root, 'data', 'stage-11.json'), 'utf8'), before);
+    plan = mergeOxford({ root, force: true });
+    assert.deepEqual(plan.errors, []);
+    const st2 = JSON.parse(fs.readFileSync(path.join(root, 'data', 'stage-11.json'), 'utf8'));
+    assert.deepEqual(st2.pages[1].words.map((w) => w.id), ['ox3_8', 'ox3_9']);
+    assert.equal(st2.pages[0].words[0].id, 'ox2_1', 'thêm từ ở trang sau không đổi id từ cũ');
+    assert.deepEqual(fs.readdirSync(path.join(root, 'data')).filter((f) => f.endsWith('.tmp')), [], 'không để lại tệp tạm');
+    fs.writeFileSync(path.join(root, 'data', 'stage-11.json'), JSON.stringify({ stage: 11, title: '4800', pages: [] }));
+    plan = mergeOxford({ root, force: true });
+    assert.ok(plan.errors.some((e) => /sách khác: không bao giờ ghi đè/.test(e)), plan.errors.join('\n'));
+
+    // Trùng số trên một trang: cảnh báo, id theo vị trí
+    put(2, [word(), word({ word: 'board' })]);
+    const p2 = (await import('../visual-dict/oxford-merge.mjs')).planOxford((await import('../visual-dict/oxford-merge.mjs')).readOxfordInput(root));
+    assert.ok(p2.warnings.some((w) => /trùng số trên tranh/.test(w)));
+    assert.equal(p2.stages.get(11).pages[0].words[1].id, undefined);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
