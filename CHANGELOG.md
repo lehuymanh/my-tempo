@@ -17,6 +17,10 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Cookie đăng nhập theo cổng (`nhip_token_<cổng>`):** hai Nhịp ở hai cổng (vd. bản cài và bản chạy thử) không còn đăng xuất lẫn nhau; tên cũ vẫn được nhận.
 - **`tools/server.mjs --data <thư mục khác>`** không còn nhận Nhịp đang chạy ở cổng đó (của thư mục dữ liệu khác) là mình: báo và thoát 1.
 - **Cập nhật xoá tệp mã của bản trước mà bản mới đã bỏ** (gói zip, macOS), chỉ trong danh sách thư mục mã; không bao giờ đụng `du-lieu`, `tai-lieu`, bài học, `.tmp`, mô hình, `engine/.venv`; kho mã nguồn (có `.git`) không bị dọn.
+- **Cài dở không còn chặn lần cài lại (CAI-1):** trình cài ghi dấu `.nhip-cai-dat.json` (kèm `dangCai`) trước khi chép, và nhận thư mục chỉ chứa tệp của gói (kể cả tệp `.moi` chép dở) do lần cài hỏng trước để lại, nên chạy lại trình cài là chép tiếp thay vì từ chối "không phải thư mục Nhịp".
+- **Ổ đầy (CAI-2):** trình cài kiểm chỗ trống trước khi chép (phần còn thiếu cộng 32 MB dự phòng) và báo số MB cần và còn; ổ đầy giữa chừng (`ENOSPC`) thì trình cài và trình gỡ báo bằng tiếng Việt thay cho dòng lỗi Node, giữ tệp đã chép để lần sau chép tiếp.
+- **Cổng 5180 bị chương trình khác giữ (CAI-4):** `tools/server.mjs` thoát mã 3 khi cổng bận hoặc bị hệ điều hành giữ riêng (`EADDRINUSE`, `EACCES`), kèm câu báo tiếng Việt; `tools/launch.mjs` tự thử cổng trống kế tiếp trong 5180–5189, báo "Cổng X đang bận: dùng cổng Y.", hết cổng thì liệt kê các cổng bận.
+- **"node" trên PATH là tệp bọc `node.cmd` (CAI-5):** `Cai-dat-Nhip.cmd`, `Go-cai-dat-Nhip.cmd` (bước gỡ) và `Nhip.cmd` gọi node đó bằng `call`, nên không còn dừng im lặng sau khi node chạy xong; `runtime\node.exe` vẫn gọi thẳng.
 
 ## [2.4.0] — 2026-12-13
 

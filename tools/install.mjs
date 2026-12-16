@@ -248,10 +248,14 @@ export function pruneStale(src, target, { rm = (f) => fs.rmSync(f, { force: true
   return { removed, failed };
 }
 
-/** Ghi dấu nhận bản cài. */
-export function writeMarker(target, { version = '' } = {}) {
+/**
+ * Ghi dấu nhận bản cài. dangCai: lần cài đầu ghi dấu này TRƯỚC khi chép (kèm dangCai: true), để cài dở (mất điện, ổ đầy, bị tắt
+ * giữa chừng) thì chạy lại trình cài hay gỡ vẫn nhận ra thư mục là của Nhịp; cài xong ghi lại dấu đầy đủ, không còn dangCai.
+ */
+export function writeMarker(target, { version = '', dangCai = false } = {}) {
   const old = readJson(path.join(target, MARKER)) || {};
   const data = { app: APP_ID, version, installedAt: old.installedAt || new Date().toISOString(), updatedAt: new Date().toISOString(), platform: process.platform };
+  if (dangCai) data.dangCai = true;
   fs.writeFileSync(path.join(target, MARKER), `${JSON.stringify(data, null, 2)}\n`);
 }
 
@@ -292,13 +296,93 @@ export function uninstallRefusal(target) {
   return null;
 }
 
-/** Lý do không được cài vào thư mục này (null: được). Thư mục rỗng, chưa có, hay bản cài Nhịp thì được. */
-export function installRefusal(target) {
+/**
+ * Bản cài dở chưa có dấu nhận bản cài (trình cài trước 2.5 chép tệp rồi mới ghi dấu; bị tắt ngay sau khi tạo thư mục): mọi tệp
+ * trong dir nằm đúng đường dẫn của một tệp trong gói src (hoặc tệp tạm "<tệp>.moi" của writeAtomic), và có ít nhất một tệp trong
+ * thư mục mã của Nhịp (CODE_DIRS), không chỉ README.md hay index.html. Không đi vào liên kết tượng trưng; quá limit tệp thì thôi
+ * (thư mục lớn của người khác). Cài đè chỉ ghi lên đúng các đường dẫn của gói, nên không đụng tệp nào khác.
+ */
+export function isPartialCopy(dir, src = SRC, { limit = 20000 } = {}) {
+  let pkg;
+  try { pkg = new Set(listFiles(src)); } catch { return false; }
+  let own = false, n = 0;
+  const walk = (d, base) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const r = base ? `${base}/${e.name}` : e.name;
+      if (e.isDirectory()) { if (!walk(path.join(d, e.name), r)) return false; continue; }
+      if (!e.isFile() || ++n > limit) return false;
+      const f = pkg.has(r) ? r : (r.endsWith('.moi') && pkg.has(r.slice(0, -4)) ? r.slice(0, -4) : '');
+      if (!f) return false;
+      if (CODE_DIRS.some((c) => f.startsWith(`${c}/`))) own = true;
+    }
+    return true;
+  };
+  try { return walk(dir, '') && own; } catch { return false; }
+}
+
+/** Lý do không được cài vào thư mục này (null: được). Thư mục rỗng, chưa có, bản cài Nhịp hay bản cài dở thì được. */
+export function installRefusal(target, { src = SRC } = {}) {
   if (protectedDirs().has(norm(target))) return `${target} là thư mục hệ thống hoặc thư mục cá nhân: chọn một thư mục riêng cho Nhịp`;
   if (!fs.existsSync(target)) return null;
   if (!fs.statSync(target).isDirectory()) return `${target} là một tệp`;
-  if (!fs.readdirSync(target).length || isNhipDir(target)) return null;
+  if (!fs.readdirSync(target).length || isNhipDir(target) || isPartialCopy(target, src)) return null;
   return `${target} đã có tệp khác (không phải Nhịp): chọn thư mục khác bằng --target`;
+}
+
+/**
+ * Số byte sắp ghi khi chép gói src vào target: tệp chưa có hoặc khác cỡ (cập nhật); tệp cùng cỡ coi như giống, dữ liệu học đã có
+ * được giữ. Hơi dư cho bản cập nhật (tệp cũ chỉ được nhả sau khi đổi tên), như vậy là an toàn.
+ */
+export function bytesToCopy(src, target) {
+  let need = 0;
+  for (const r of listFiles(src)) {
+    const parts = r.split('/');
+    let cur = -1;
+    try { cur = fs.statSync(path.join(target, ...parts)).size; } catch { /* chưa có */ }
+    if ((isUserData(r) || r === 'data/content.js') && cur >= 0) continue;
+    const size = fs.statSync(path.join(src, ...parts)).size;
+    if (size !== cur) need += size;
+  }
+  return need;
+}
+
+/** Chừa thêm cho data/content.js dựng lại, cơ sở dữ liệu học, nhật ký những ngày đầu. */
+export const SPACE_MARGIN = 32 * 1048576;
+
+/** Chỗ trống (byte) của ổ chứa target, đo ở thư mục cha gần nhất đã có; null khi không đo được (statfs lỗi, Node quá cũ). */
+export function freeBytes(target, { statfs = fs.statfsSync } = {}) {
+  if (typeof statfs !== 'function') return null;
+  let d = path.resolve(target);
+  for (;;) {
+    try { const st = statfs(d); return Number(st.bavail) * Number(st.bsize); } catch (e) {
+      const up = path.dirname(d);
+      if (up === d || !e || e.code !== 'ENOENT') return null;
+      d = up;
+    }
+  }
+}
+
+/** Lý do không cài vì ổ không đủ chỗ (null: đủ, hoặc không đo được thì cứ cài, ổ đầy giữa chừng vẫn báo rõ). statfs để kiểm thử. */
+export function spaceRefusal(src, target, { statfs } = {}) {
+  const free = freeBytes(target, statfs ? { statfs } : undefined);
+  if (free === null || !Number.isFinite(free)) return null;
+  const need = bytesToCopy(src, target) + SPACE_MARGIN;
+  if (free >= need) return null;
+  return `ổ đĩa chứa ${target} không đủ chỗ trống: cần khoảng ${mb(need)}, còn ${mb(free)}. Dọn bớt tệp trên ổ này rồi chạy lại trình cài`;
+}
+
+/** Lời báo khi ổ đầy giữa chừng (lỗi ENOSPC lúc chép, dựng nội dung, ghi dấu): nói rõ việc cần làm, không in mã lỗi trơn. */
+export function diskFullText(target, { uninstall = false } = {}) {
+  return `Ổ đĩa chứa ${target} đã đầy giữa chừng. Dọn bớt tệp trên ổ này rồi chạy lại ${uninstall ? 'trình gỡ' : 'trình cài: tệp đã chép được giữ, trình cài chép tiếp phần còn lại'}.`;
+}
+
+/** Chạy việc cài hay gỡ (job); ổ đầy giữa chừng (ENOSPC) thì in diskFullText và trả mã 1, không in "Lỗi: ENOSPC…" trơn. log để kiểm thử. */
+export async function withDiskFullNote(target, uninstall, job, { log = console.log } = {}) {
+  try { return await job(); } catch (e) {
+    if (!e || e.code !== 'ENOSPC') throw e;
+    log(`▲ ${diskFullText(target, { uninstall })}`);
+    return 1;
+  }
 }
 
 /** node dùng cho lối tắt và MCP: runtime\node.exe (runtime/node) của gói nếu có, không thì node trên PATH. */
@@ -983,7 +1067,7 @@ async function runInstall(a, target) {
   const pkg = readJson(path.join(SRC, 'package.json')) || {};
   const version = String(pkg.version || '');
   const inPlace = norm(SRC) === norm(target);
-  const refused = inPlace ? null : installRefusal(target);
+  const refused = inPlace ? null : (installRefusal(target) || spaceRefusal(SRC, target));
   if (refused) { console.log(`▲ Không cài: ${refused}.`); return 1; }
   console.log(`Cài Nhịp ${version} vào ${target}${inPlace ? ' (đang chạy từ chính thư mục này: chỉ tạo lối tắt)' : ''}`);
   const update = !inPlace && fs.existsSync(path.join(target, 'index.html'));
@@ -1001,6 +1085,8 @@ async function runInstall(a, target) {
   }
   if (!inPlace) {
     fs.mkdirSync(target, { recursive: true });
+    // Lần cài đầu (kể cả chạy lại sau lần cài dở chưa có dấu): ghi dấu "đang cài" trước khi chép, xem writeMarker
+    if (!isNhipDir(target)) writeMarker(target, { version, dangCai: true });
     const r = copyApp(SRC, target);
     console.log(`  ${update ? 'Cập nhật' : 'Chép'} ${r.copied} tệp${r.kept ? `; giữ nguyên ${r.kept} tệp dữ liệu học và bài học của bạn` : ''}`);
     // Tệp mã của bản trước mà bản mới đã bỏ (gói zip Windows, macOS; trình cài một tệp làm việc này bằng [InstallDelete]).
@@ -1074,7 +1160,7 @@ async function main() {
   const a = args(process.argv.slice(2));
   const target = path.resolve(a.target || defaultTarget());
   if (a['chi-tat']) return stopOnly(target);
-  return a.uninstall ? runUninstall(a, target) : runInstall(a, target);
+  return withDiskFullNote(target, !!a.uninstall, () => (a.uninstall ? runUninstall(a, target) : runInstall(a, target)));
 }
 
 const real = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };
