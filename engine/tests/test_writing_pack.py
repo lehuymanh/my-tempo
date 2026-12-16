@@ -1,4 +1,5 @@
-"""TOEIC Writing packs (docs/luu-tru/PLAN_WRITING.md W0): format, checks, official timing, rubrics."""
+"""TOEIC Writing packs
+(docs/luu-tru/PLAN_WRITING.md W0): format, checks, official timing, rubrics."""
 
 from __future__ import annotations
 

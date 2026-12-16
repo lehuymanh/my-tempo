@@ -1,4 +1,5 @@
-"""Engine mode (ADR-006, docs/luu-tru/ke-hoach-v4-gop-noi-viet.md G2): the app runs behind Nhịp's server,
+"""Engine mode (ADR-006, docs/luu-tru/ke-hoach-v4-gop-noi-viet.md G2): the app runs behind Nhịp's
+server,
 JSON API only, every request needs the per-run key, browsers are refused."""
 
 from __future__ import annotations

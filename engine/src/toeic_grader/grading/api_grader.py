@@ -1,4 +1,5 @@
-"""Grading mode "api" (SPEC 9, docs/luu-tru/PLAN_WRITING.md W6): the app calls the Claude Messages API.
+"""Grading mode "api"
+(SPEC 9, docs/luu-tru/PLAN_WRITING.md W6): the app calls the Claude Messages API.
 
 One request per question, at most `grading.max_parallel_requests` at a time, then one for the
 summary; each answer must pass the same checks as an MCP grade, else it is sent back once with
