@@ -139,6 +139,8 @@ trên GitHub Actions). Lỗi đã biết được ghi là `todo` / ▲: không l
 - macOS: tài khoản thường mới (không thuộc nhóm admin) tự tải Node.js, cài vào ~/Nhip, ứng dụng ở ~/Applications, mở, gỡ, không hỏi mật khẩu quản trị.
 - Windows: tài khoản thường mới (nhóm Users) chạy Cai-dat-Nhip.cmd, cài vào `%LOCALAPPDATA%\Programs\Nhip`, lối tắt trên Desktop của người đó, mở, gỡ bằng Go-cai-dat-Nhip.cmd, không cần quyền quản trị.
 - Windows: tải Node.js qua proxy hệ thống được; proxy chặn thì báo lỗi mạng, không để bản cài dở.
+- Windows: gói tải về mang dấu Zone.Identifier (ZoneId=3) trên 570 tệp, bản cài và lối tắt không mang dấu, mở bằng lối tắt; thư mục gói có chữ Việt.
+- Windows: Node.js v16 đứng đầu PATH thì trình cài bỏ qua, tải Node.js 24 đúng chip (x64, ARM64), mã SHA-256 khớp, hai lối tắt trỏ `runtime\node.exe` của bản cài.
 - Windows 11 ARM64: trình cài Nói & Viết từ chối ngay, nói rõ các phần khác của Nhịp vẫn dùng được, không để lại bộ máy cài dở; Nhịp vẫn mở.
 - CAI-1 và CAI-2 tái hiện y như trên máy thật macOS (Apple Silicon và Intel) và Windows (Server 2022, 2025, Windows 11 ARM64).
 
