@@ -20,7 +20,7 @@ bản phát hành trước (`nang-cap`), cài đầu dừng giữa chừng (`cai
 
 ## Bảng tình huống
 
-Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đã biết (máy vẫn chạy, báo khi đã sửa). CAI-1, CAI-2, CAI-4, CAI-5 đã sửa ở PR #60 (bản 2.5.0). Phần còn lại của CAI-1 (gỡ thư mục cài dở kiểu cũ) đã sửa ở PR #63, vào bản sau 2.5.0.
+Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đã biết (máy vẫn chạy, báo khi đã sửa). CAI-1, CAI-2, CAI-4, CAI-5 đã sửa ở PR #60 (bản 2.5.0). Phần còn lại của CAI-1 (gỡ thư mục cài dở kiểu cũ) đã sửa ở PR #63, cũng vào bản 2.5.0.
 
 | Tình huống | Windows | macOS | Tự động ở đâu | Kiểm tay |
 | --- | --- | --- | --- | --- |
