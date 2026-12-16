@@ -8,7 +8,7 @@ trước khi phát hành. Lỗi đã biết của bộ cài: `docs/thu-nghiem/20
 | Lớp | Chạy khi nào | Máy | Tệp |
 | --- | --- | --- | --- |
 | 1. `npm run check` | Mọi PR (`kiem-tra.yml`) và trên máy người phát triển | Ubuntu, Windows | `tools/tests/install*.test.mjs`, `tools/tests/cai-dat-tinh-huong.test.mjs` |
-| 2. Máy thật trên GitHub Actions | PR vào main đổi phần cài đặt, đóng gói, máy chủ, Nói & Viết; hoặc chạy tay (`kiem-thu-cai-dat.yml`) | Windows Server 2022, 2025, Windows 11 ARM64; macOS 14, 15, 26 (Apple Silicon), macOS 15 Intel | job `cai-dat`: `tools/install-e2e.mjs` (luồng chính); job `tinh-huong`: `tools/install-cases-e2e.mjs`; job `trinh-cai-mot-tep`: `tools/setup-e2e.mjs` |
+| 2. Máy thật trên GitHub Actions | PR vào main đổi phần cài đặt, đóng gói, máy chủ, Nói & Viết; hoặc chạy tay (`kiem-thu-cai-dat.yml`) | Windows Server 2022, 2025, Windows 11 ARM64; macOS 15, 26 (Apple Silicon), macOS 15 Intel | job `cai-dat`: `tools/install-e2e.mjs` (luồng chính); job `tinh-huong`: `tools/install-cases-e2e.mjs`; job `trinh-cai-mot-tep`: `tools/setup-e2e.mjs` |
 | 3. Kiểm tay | Trước mỗi bản phát hành, trên máy người dùng thật | Windows 10, Windows 11, Mac Apple Silicon, Mac Intel | Danh sách cuối trang |
 
 Job `cai-dat` (luồng chính, mỗi máy): đóng gói, giải nén bằng công cụ của hệ điều hành, cài như nhấp đúp, mở bằng lối tắt hay
@@ -20,7 +20,7 @@ bản phát hành trước (`nang-cap`), cài đầu dừng giữa chừng (`cai
 
 ## Bảng tình huống
 
-Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đã biết (máy vẫn chạy, báo khi đã sửa).
+Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đã biết (CAI-1, CAI-2: máy vẫn chạy, báo khi đã sửa; CAI-4: chưa có test).
 
 | Tình huống | Windows | macOS | Tự động ở đâu | Kiểm tay |
 | --- | --- | --- | --- | --- |
@@ -32,6 +32,7 @@ Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đ
 | Cài lần đầu bị dừng giữa chừng, chạy lại trình cài | ▲ CAI-1 | ▲ CAI-1 | `cai-dat-tinh-huong.test.mjs` (todo), `tinh-huong cai-do` | |
 | Gỡ giữ dữ liệu, gỡ sạch (dữ liệu vào Thùng rác), cài lại | tự động | tự động | `cai-dat`; Nhip-Setup.exe: `trinh-cai-mot-tep` | Gỡ từ Cài đặt → Ứng dụng (Windows) |
 | Gỡ khi tệp đang bị khoá | tự động | không áp dụng | `trinh-cai-mot-tep` | |
+| Cổng 5180 đang bị chương trình khác giữ | ▲ CAI-4 | ▲ CAI-4 | chưa tự động | Mở Nhịp khi cổng 5180 bận: Nhịp phải tự dùng cổng kế (5181–5189), không đòi --port |
 | Tài khoản thường, không quyền quản trị | tự động | tự động | `tinh-huong khong-quan-tri` (tạo tài khoản thử thật) | Máy công ty có chính sách nhóm (GPO) chặn chạy `.cmd`, PowerShell |
 | Thư mục có dấu cách, chữ Việt (NFC và NFD) | tự động | tự động | `cai-dat-tinh-huong.test.mjs`; `cai-dat` windows-2025 (gói trong "Tải về thử"); `tinh-huong tai-ve` ("Người dùng thử/Nhịp") | Tên tài khoản Windows có dấu (`C:\Users\Nguyễn Văn Minh`) |
 | Ổ đĩa gần đầy | ▲ CAI-2 | ▲ CAI-2 | `tinh-huong o-nho` (ổ ảo 200 MB: diskpart, hdiutil) | Ổ C thật gần đầy khi cài Nói & Viết |
@@ -39,8 +40,8 @@ Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đ
 | Proxy | tự động (proxy hệ thống) | tự động (`HTTPS_PROXY`) | `tinh-huong proxy` | Proxy công ty có mật khẩu, tệp PAC; Windows chỉ đặt `HTTPS_PROXY` (ghi chú CAI-3) |
 | Gói tải từ mạng: SmartScreen, Gatekeeper, chưa ký | tự động một phần | tự động một phần | Bản cài không mang dấu tải về (Zone.Identifier, com.apple.quarantine): `cai-dat-tinh-huong.test.mjs`, `tinh-huong tai-ve` | Hộp SmartScreen khi nhấp đúp `Cai-dat-Nhip.cmd`, `Nhip-Setup.exe` tải bằng Edge, Chrome; Gatekeeper chặn `Cai-dat-Nhip.command` lần đầu, "Vẫn mở" trong Cài đặt hệ thống |
 | Phần mềm diệt virus | tự động một phần | không áp dụng | Defender bật sẵn trên máy CI Windows; trình cài thử lại khi tệp bị khoá | Diệt virus bên thứ ba (BKAV, Kaspersky, Avast) quét `node.exe`, chặn `.cmd` |
-| Chip: Apple Silicon và Intel | không áp dụng | tự động | `tinh-huong` trên macos-14/15/26 (Apple Silicon) và macos-15-intel: tải đúng Node.js, Nói & Viết từ chối rõ trên Intel | Mac Intel thật; Terminal chạy qua Rosetta |
-| Phiên bản macOS | không áp dụng | 14, 15, 26 tự động | `cai-dat`, `tinh-huong` | macOS 13.5 (bản thấp nhất Node.js 24 chạy), macOS 13.0–13.4 và 12: trình cài phải báo rõ |
+| Chip: Apple Silicon và Intel | không áp dụng | tự động | `tinh-huong` trên macos-15, macos-26 (Apple Silicon) và macos-15-intel: tải đúng Node.js, Nói & Viết từ chối rõ trên Intel | Mac Intel thật; Terminal chạy qua Rosetta |
+| Phiên bản macOS | không áp dụng | 15, 26 tự động | `cai-dat`, `tinh-huong` | macOS 14 (bản thấp nhất chạy Nói & Viết; GitHub đã ngừng máy macos-14), macOS 13.5 (bản thấp nhất Node.js 24 chạy), macOS 13.0–13.4 và 12: trình cài phải báo rõ |
 | Windows 10, 11 x64 | tự động một phần | không áp dụng | Windows Server 2022 (cùng gốc Windows 10 21H2), 2025 (cùng gốc Windows 11 24H2) | Windows 10 22H2 và Windows 11 Home thật (giao diện, SmartScreen, hộp thoại) |
 | Windows ARM64 | tự động | không áp dụng | `tinh-huong` trên windows-11-arm: cài, mở, Nói & Viết từ chối rõ | Gói phát hành kèm `node.exe` x64 chạy giả lập trên máy ARM64 thật |
 | Node.js có sẵn trên máy: cũ, đủ mới, không có | tự động | tự động | `tinh-huong node-cu` (Node.js 16 trên PATH); `tinh-huong proxy` (không có Node.js); `cai-dat` (Node.js 24 có sẵn) | |
@@ -84,5 +85,7 @@ Mac Apple Silicon và Mac Intel (macOS 13.5 trở lên):
 - [ ] Gói để trong Downloads: Terminal xin quyền đọc thư mục; từ chối thì trình cài báo đúng cách cấp quyền.
 - [ ] "Nhịp TOEIC" trong ~/Applications mở bằng Launchpad, Spotlight; ghim Dock được.
 - [ ] Mac Intel: Nói & Viết từ chối rõ, Nhịp vẫn dùng được; Terminal Rosetta trên Mac Apple Silicon tải đúng Node.js arm64.
+- [ ] Mac macOS 14 (máy CI không còn bản này): cài Nhịp, cài và dùng Nói & Viết.
+- [ ] Mac macOS 13.5–13.x: Nhịp cài, mở được; Nói & Viết từ chối rõ (cần macOS 14).
 - [ ] Mac macOS 13.0–13.4 (nếu còn máy): trình cài báo cần macOS 13.5.
 - [ ] VoiceOver đọc được Terminal của trình cài.

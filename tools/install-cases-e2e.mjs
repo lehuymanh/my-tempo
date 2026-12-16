@@ -42,11 +42,35 @@ const isMac = process.platform === 'darwin';
 const LNK = 'Nhịp TOEIC.lnk';
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
-/** Lỗi đã biết (docs/thu-nghiem/2026-12-16-persona/ket-qua.md, mục Bộ cài). Sửa xong thì bỏ khỏi đây. */
+/**
+ * Lỗi đã biết (docs/thu-nghiem/2026-12-16-persona/ket-qua.md, mục Bộ cài). Sửa xong thì bỏ khỏi đây.
+ * match: chỉ ghi "lỗi đã biết" khi bước trượt đúng vì lỗi đó; trượt vì lý do khác (giải nén, mạng…) vẫn là trượt.
+ */
 const KNOWN = {
-  'cai-do': 'Lỗi đã biết: lần cài đầu dừng giữa chừng thì chạy lại bị từ chối "đã có tệp khác (không phải Nhịp)", vì dấu nhận bản cài chỉ ghi sau khi chép xong',
-  'o-nho': 'Lỗi đã biết: ổ đầy thì trình cài in "Lỗi: ENOSPC" trơn, không kiểm chỗ trống trước; dọn chỗ rồi chạy lại cũng bị từ chối như lần cài dở',
+  'cai-do': {
+    text: 'Lỗi đã biết: lần cài đầu dừng giữa chừng thì chạy lại bị từ chối "đã có tệp khác (không phải Nhịp)", vì dấu nhận bản cài chỉ ghi sau khi chép xong',
+    match: /^chạy lại trình cài không cài tiếp/,
+  },
+  'o-nho': {
+    text: 'Lỗi đã biết: ổ đầy thì trình cài in "Lỗi: ENOSPC" trơn, không kiểm chỗ trống trước; dọn chỗ rồi chạy lại cũng bị từ chối như lần cài dở',
+    match: /^còn \d+ MB: /,
+  },
 };
+
+/** tar của Windows (bsdtar, có từ Windows 10 1803). Gọi theo đường dẫn: dưới bash của Git, `tar` là GNU tar, hiểu `D:\…` là máy từ xa. */
+const WIN_TAR = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+
+/** Một cổng TCP trống trên 127.0.0.1. */
+const freePort = () => new Promise((res, rej) => { const sv = net.createServer(); sv.once('error', rej); sv.listen(0, '127.0.0.1', () => { const p = sv.address().port; sv.close(() => res(p)); }); });
+
+/** Ai đang nghe cổng 5180–5189 (chẩn đoán khi Nhịp không mở được). */
+function listeners() {
+  const r = isMac ? spawnSync('lsof', ['-nP', '-iTCP:5180-5189', '-sTCP:LISTEN'], { encoding: 'utf8' })
+    : isWin ? spawnSync('powershell.exe', ['-NoProfile', '-Command', "Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -ge 5180 -and $_.LocalPort -le 5189 } | ForEach-Object { '{0}:{1} pid {2} {3}' -f $_.LocalAddress, $_.LocalPort, $_.OwningProcess, (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).Path }"], { encoding: 'utf8' })
+      : spawnSync('ss', ['-ltnp', 'sport >= :5180 and sport <= :5189'], { encoding: 'utf8' });
+  const t = String(r.stdout || '').trim();
+  return t ? `; đang nghe 5180–5189: ${t.split(/\r?\n/).slice(0, 6).join(' | ')}` : '';
+}
 
 function parseArgs(argv) {
   const out = {};
@@ -102,7 +126,7 @@ async function main() {
   /** Giải nén bằng công cụ của hệ điều hành (Windows: tar có sẵn từ Windows 10; macOS: ditto như Archive Utility). Trả thư mục gói. */
   const unpack = (zip, dest) => {
     fs.mkdirSync(dest, { recursive: true });
-    if (isWin) { const r = run('tar', ['-xf', zip, '-C', dest]); if (r.status !== 0) throw new Error(`tar: ${tail(out(r))}`); }
+    if (isWin) { const r = run(WIN_TAR, ['-xf', zip, '-C', dest]); if (r.status !== 0) throw new Error(`tar: ${tail(out(r))}`); }
     else if (isMac) { const r = run('ditto', ['-x', '-k', zip, dest]); if (r.status !== 0) throw new Error(`ditto: ${tail(out(r))}`); }
     else unzipTo(zip, dest);
     return path.join(dest, 'Nhip');
@@ -134,8 +158,10 @@ async function main() {
       const r = run('open', [path.join(appsDir, MAC_APPS[0].name)]);
       if (r.status !== 0) throw new Error(`open ứng dụng: ${tail(out(r))}`);
     } else {
-      const r = run(nodeOf(target), [path.join(target, 'tools', 'launch.mjs'), '--khong-mo', '--tu-tat', '120'], { cwd: target, env, timeout: 90000 });
-      if (r.status !== 0) throw new Error(`trình mở lỗi (mã ${r.status}): ${tail(out(r))}`);
+      // Cổng trống riêng: một máy chủ Nhịp của tình huống trước (hay của tài khoản thử) còn giữ 5180 không làm hỏng tình huống này.
+      // Trình mở không tự thử cổng khác khi máy chủ báo cổng bận (lỗi CAI-4, ket-qua.md); nhấp đúp lối tắt vẫn dùng 5180 như người dùng.
+      const r = run(nodeOf(target), [path.join(target, 'tools', 'launch.mjs'), '--khong-mo', '--tu-tat', '120', '--port', String(await freePort())], { cwd: target, env, timeout: 90000 });
+      if (r.status !== 0) throw new Error(`trình mở lỗi (mã ${r.status}): ${tail(out(r))}${listeners()}`);
     }
     const t0 = Date.now();
     while (Date.now() - t0 < 60000) {
@@ -157,7 +183,7 @@ async function main() {
   const close = async (target) => { try { await stopRunning(target); } catch { /* bỏ qua */ } };
 
   const rep = new Report({ title: 'Bộ cài Nhịp trong tình huống khó' });
-  const step = (id, name, fn) => (want(id) ? rep.step(`${name} (${id})`, fn, { known: KNOWN[id] || '' }) : null);
+  const step = (id, name, fn) => (want(id) ? rep.step(`${name} (${id})`, fn, { known: KNOWN[id]?.text || '', knownMatch: KNOWN[id]?.match || null }) : null);
   console.log(`Tình huống cài đặt Nhịp ${VERSION} trên ${process.platform} ${os.release()} ${process.arch} · Node ${process.version} · ${ci ? 'chế độ CI' : 'chế độ an toàn'}`);
 
   // 1. Gói tải từ mạng, thư mục có dấu cách và chữ Việt
@@ -304,7 +330,11 @@ async function main() {
       const r = ds([`create vdisk file="${vhd}" maximum=200 type=expandable`, `select vdisk file="${vhd}"`, 'attach vdisk', 'create partition primary', 'format fs=ntfs quick label=NhipNho', `assign letter=${letter}`]);
       if (r.status !== 0 || !fs.existsSync(`${letter}:\\`)) return { skip: `diskpart (cần quyền quản trị): ${tail(out(r), 2)}` };
       mount = `${letter}:\\`;
-      cleanup = () => { ds([`select vdisk file="${vhd}"`, 'detach vdisk']); fs.rmSync(vhd, { force: true }); };
+      // Không ném lỗi khi dọn: lỗi dọn (tệp .vhdx còn bị giữ) sẽ che mất lỗi thật của tình huống. Máy CI dùng một lần.
+      cleanup = () => {
+        ds([`select vdisk file="${vhd}"`, 'detach vdisk']);
+        try { fs.rmSync(vhd, { force: true, maxRetries: 5, retryDelay: 500 }); } catch (e) { console.log(`(không xoá được ${vhd}: ${e.code || e.message})`); }
+      };
     }
     try {
       // Chừa khoảng 40 MB: đủ chép phần lớn ứng dụng, không đủ cho Node.js (Windows: node.exe kèm gói; macOS: tải về rồi chép)
@@ -340,7 +370,7 @@ async function main() {
     const sub = [];
     for (const mode of ['cho-qua', 'chan']) {
       const log = path.join(work, `proxy-${mode}.log`);
-      const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+      const port = await freePort();
       const child = spawn(process.execPath, ['-e', PROXY_JS, String(port), mode, log], { stdio: 'ignore' });
       for (let i = 0; i < 50 && !readText(log).includes('READY'); i++) await sleep(100);
       let restore = () => {};
@@ -471,6 +501,9 @@ async function macStandardUser(zip, work) {
     if (run('sudo', ['-n', 'test', '-e', `${home}/Nhip/index.html`]).status === 0) throw new Error(`gỡ bằng tài khoản thường chưa sạch: ${tail(out(r))}`);
     return 'tài khoản thường mới (không thuộc nhóm admin): tự tải Node.js, cài vào ~/Nhip, ứng dụng ở ~/Applications, mở, gỡ; không hỏi mật khẩu quản trị';
   } finally {
+    run('sudo', ['-n', 'pkill', '-u', user]);
+    await sleep(1000);
+    run('sudo', ['-n', 'pkill', '-9', '-u', user]);
     run('sudo', ['-n', 'sysadminctl', '-deleteUser', user]);
     fs.rmSync(shared, { recursive: true, force: true });
   }
@@ -496,7 +529,8 @@ const AS_USER_CMD = [
 /** Windows: tài khoản thường mới (net user, nhóm Users), chạy Cai-dat-Nhip.cmd bằng tài khoản đó, mở, gỡ; xoá tài khoản. */
 async function winStandardUser(zip, work) {
   const user = `nhipthu${rand()}`.slice(0, 20);
-  const pw = `Nt!${crypto.randomBytes(9).toString('hex')}aA1`;
+  // 14 ký tự: dài hơn thì net user /add hỏi xác nhận (Y/N) cho máy Windows cũ và dừng vì không có ai trả lời
+  const pw = `Nt!${crypto.randomBytes(4).toString('hex')}aA1`;
   const shared = path.join(process.env.PUBLIC || 'C:\\Users\\Public', `nhip-thu-${rand()}`);
   const env = { ...process.env, U: user, PW: pw, D: shared };
   const wrapper = path.join(shared, 'chay-bang-tai-khoan-thu.cmd');
@@ -511,7 +545,7 @@ exit $p.ExitCode`, { W: wrapper, F: file, A: args, L: log });
     let r = powershell('net user $env:U $env:PW /add /comment:"Nhip kiem thu" | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE }; Start-Service seclogon -ErrorAction SilentlyContinue', { env });
     if (r.status !== 0) return { skip: `net user /add: ${tail(out(r), 2)}` };
     fs.mkdirSync(shared, { recursive: true });
-    if (run('tar', ['-xf', zip, '-C', shared]).status !== 0) throw new Error('không giải nén được gói vào thư mục chung');
+    if (run(WIN_TAR, ['-xf', zip, '-C', shared]).status !== 0) throw new Error('không giải nén được gói vào thư mục chung');
     fs.writeFileSync(wrapper, AS_USER_CMD);
     run('icacls', [shared, '/grant', '*S-1-1-0:(OI)(CI)M', '/T', '/Q']);
     const goi = path.join(shared, 'Nhip');

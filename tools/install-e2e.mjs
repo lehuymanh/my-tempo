@@ -91,19 +91,24 @@ export function withoutOnPath(env, exe) {
 }
 
 /**
- * Bảng kết quả. step(name, fn, { known }): known là mô tả một lỗi đã biết (chưa sửa); bước đó trượt thì ghi "lỗi đã biết",
+ * Bảng kết quả. step(name, fn, { known, knownMatch }): known là mô tả một lỗi đã biết (chưa sửa); bước đó trượt thì ghi "lỗi đã biết"
+ * (có knownMatch thì chỉ khi thông báo lỗi khớp mẫu đó, lỗi khác vẫn là trượt),
  * không làm cả lượt trượt; bước đó đạt thì ghi rõ là có vẻ đã sửa, để bỏ khỏi danh sách lỗi đã biết.
  */
 export class Report {
   constructor({ title = 'Kiểm thử cài đặt Nhịp' } = {}) { this.rows = []; this.t0 = Date.now(); this.title = title; }
-  async step(name, fn, { fatal = false, known = '' } = {}) {
+  async step(name, fn, { fatal = false, known = '', knownMatch = null } = {}) {
     const t = Date.now();
     let status = 'dat', detail = '';
     try {
       const r = await fn();
       if (r && typeof r === 'object' && r.skip) { status = 'bo-qua'; detail = r.skip; } else detail = r || '';
       if (known && status === 'dat') detail = `có vẻ đã sửa lỗi đã biết (bỏ khỏi danh sách): ${detail}`;
-    } catch (e) { status = known ? 'da-biet' : 'truot'; detail = known ? `${known}. Lần này: ${e.message}` : e.message; }
+    } catch (e) {
+      const isKnown = Boolean(known) && (!knownMatch || knownMatch.test(e.message));
+      status = isKnown ? 'da-biet' : 'truot';
+      detail = isKnown ? `${known}. Lần này: ${e.message}` : e.message;
+    }
     const row = { name, status, detail: String(detail).replace(/\s+/g, ' ').trim(), s: ((Date.now() - t) / 1000).toFixed(1) };
     this.rows.push(row);
     console.log(`${{ dat: '✔', truot: '✖', 'bo-qua': '•', 'da-biet': '▲' }[status]} ${name} (${row.s} s) ${row.detail}`);

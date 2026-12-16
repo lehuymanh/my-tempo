@@ -28,7 +28,7 @@ Không có lỗi P0 (mất dữ liệu, không mở được, không làm tiếp
 | Bàn phím và trình đọc màn hình (cả bốn mảng) (BP) | 0 | 9 | 7 | 16 |
 | **Cộng** | **6** | **35** | **21** | **62** |
 
-Bộ cài có thêm 2 lỗi (mục Bộ cài dưới đây), không tính trong bảng trên.
+Bộ cài và trình mở có thêm 3 lỗi (mục Bộ cài dưới đây), không tính trong bảng trên.
 
 ### P1: sửa trước
 
@@ -124,12 +124,18 @@ trên GitHub Actions). Lỗi đã biết được ghi là `todo` / ▲: không l
 | --- | --- | --- | --- |
 | CAI-1 | P1 | Lần cài đầu dừng giữa chừng (ổ đầy, đóng cửa sổ, mất điện) để lại thư mục cài dở không có `.nhip-cai-dat.json`. Chạy lại trình cài bị từ chối "đã có tệp khác (không phải Nhịp): chọn thư mục khác bằng --target"; người nhấp đúp không truyền được `--target`. Trình gỡ cũng từ chối ("không phải thư mục cài Nhịp"). Thử với 3, 10, 40, 200 tệp đã chép: lần nào cũng kẹt. Người học V5 (ổ C ít chỗ) gặp đúng lỗi này. | `tools/install.mjs`: `copyApp` chạy trước `writeMarker`; `installRefusal`, `uninstallRefusal` dựa vào `isNhipDir`. Hướng sửa: ghi dấu nhận (kiểu "đang cài") trước khi chép, xoá cờ khi xong. |
 | CAI-2 | P2 | Ổ đầy: trình cài in "Lỗi: ENOSPC: no space left on device, write", không nói cần bao nhiêu chỗ, không kiểm chỗ trống trước khi chép. | `tools/install.mjs`, `main` bắt lỗi chung `Lỗi: ${e.message}`. |
+| CAI-4 | P2 | Trên máy macOS 15 Intel của GitHub Actions (job Tình huống, 16/12), trình mở dò thấy cổng 5180 trống nhưng máy chủ dừng vì cổng bận, người dùng thấy "Cổng 5180 đang bị chương trình khác dùng. Chạy với --port <cổng khác>.", điều người nhấp đúp không làm được. Chưa rõ tiến trình nào giữ cổng (lượt sau ghi danh sách tiến trình đang nghe); điều chắc chắn là trình mở không thử cổng kế. | `tools/launch.mjs:141-151` (`probe` trả "trong" với mọi lỗi kết nối, kể cả hết giờ), `:264-281` (máy chủ dừng thì báo lỗi, không thử cổng kế); thông báo ở `tools/server.mjs:1200`. Hướng sửa: máy chủ dừng vì EADDRINUSE thì thử cổng kế (tới 5189). |
 | CAI-3 | ghi chú | Windows: `tools/tai-node.ps1` (Invoke-WebRequest của PowerShell 5.1) đi theo proxy hệ thống, không đọc biến `HTTPS_PROXY`. Máy chỉ đặt proxy bằng biến môi trường thì không tự tải được Node.js (gói kèm `runtime\node.exe` không bị). | Kiểm tay; tình huống `proxy` của `install-cases-e2e.mjs` kiểm proxy hệ thống. |
 
-Đạt (Linux trong máy kiểm thử; CI chạy lại trên Windows, macOS):
+Đạt trên máy kiểm thử (Linux) và máy macOS 15, 26 (Apple Silicon), macOS 15 Intel của GitHub Actions (16/12); kết quả Windows xem ở job "Tình huống" của PR:
 - Cập nhật bị dừng giữa chừng (ổ đầy sau 40 tệp): mỗi tệp là bản cũ hay bản mới nguyên vẹn, không còn tệp `.moi`, dữ liệu học còn; chạy lại thì xong.
 - Thư mục cài có dấu cách và chữ Việt (`Nguyễn Văn Minh/Học TOEIC (bản thử)/Nhịp`, cả NFC lẫn NFD): cài, mở, cập nhật, gỡ giữ dữ liệu.
 - Nâng cấp 2.3.3 → 2.4.0 bằng trình cài thật: ngày học, tài liệu lớp, bài học còn; máy chủ mới đọc cơ sở dữ liệu cũ.
+- macOS: gói tải về mang dấu com.apple.quarantine trên 568 tệp, bản cài và hai ứng dụng không mang dấu, mở bằng ứng dụng trong thư mục "Người dùng thử/Nhịp".
+- macOS: Node.js v16 đứng đầu PATH thì trình cài bỏ qua, tải Node.js 24 đúng chip (arm64, x64), mã SHA-256 khớp.
+- macOS: tải Node.js qua proxy `HTTPS_PROXY` được; proxy chặn thì báo lỗi mạng, không để bản cài dở.
+- macOS: tài khoản thường mới (không thuộc nhóm admin) tự tải Node.js, cài vào ~/Nhip, ứng dụng ở ~/Applications, mở, gỡ, không hỏi mật khẩu quản trị.
+- CAI-1 và CAI-2 tái hiện y như trên máy thật macOS (Apple Silicon và Intel).
 
 ## Chi tiết từng mảng
 
