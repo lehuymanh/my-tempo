@@ -20,6 +20,7 @@ Bản v8: sửa các lỗi đang làm hỏng tính năng, giọng đọc nhanh h
 - Bộ máy nạp sẵn giọng Kokoro ngay khi khởi động và giữ trong bộ nhớ 30 phút (trước là 5); mỗi tệp mô hình chỉ kiểm SHA-256 một lần cho tới khi tệp đổi; âm đã có trong bộ đệm được trả trước khi phiên âm.
 - ONNX dùng tối đa 4 luồng và không quay chờ, nên ít tranh CPU khi đang ghi âm.
 - Trình duyệt: giọng Mỹ/Anh không còn chờ danh sách giọng hệ điều hành (tới 1,5 giây trên máy không có giọng); bấm sang thẻ khác thì lượt tải cũ bị huỷ; thẻ ôn tải trước giọng của thẻ kế tiếp; đoạn dài phát câu đầu ngay rồi nối các câu sau, không còn rơi về giọng máy khi dài hơn 800 ký tự.
+- **Nạp giọng Kokoro nhanh hơn:** lần đầu nạp, bộ máy lưu bản mô hình đã tối ưu cho chính máy này (`tts-optimized/` trong thư mục dữ liệu, gắn với SHA-256 của mô hình, phiên bản onnxruntime, hệ điều hành và loại CPU), các lần sau nạp thẳng bản đó, nhanh gần gấp đôi (máy ảo 4 nhân: khoảng 0,9 s còn 0,5 s), giọng không đổi. Không lưu được hoặc bản lưu hỏng thì dùng mô hình gốc và dựng lại; xoá giọng đọc thì xoá cả bản này. fp16 vẫn là mặc định.
 
 ### Đề & sách, luyện đề (v8-2)
 - Trang **Đề & sách** thay trang Bài tập, với một nút **Thêm** (Dựng đề từ tệp, Bảng đề, Nhập gói .zip tự nhận đề hay sách, Nhờ trợ lý, Ghi điểm bài làm trên giấy) và ba tab Đề thi · Bài tập buổi học · Sách. Đường dẫn cũ `#/practice` vẫn mở được.
