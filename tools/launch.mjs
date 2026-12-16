@@ -19,6 +19,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { alert } from './lib/dialog.mjs';
+import { cookieHeaderFor } from './lib/cookie.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'du-lieu');
@@ -112,7 +113,7 @@ const isSocketReset = (err) => {
  */
 export async function probeNhipSignature(port, token = '') {
   // connection: 'close' tránh để lại socket keep-alive quá hạn trong pool undici
-  const headers = token ? { cookie: `nhip_token=${token}`, connection: 'close' } : { connection: 'close' };
+  const headers = token ? { cookie: cookieHeaderFor(port, token), connection: 'close' } : { connection: 'close' };
   try {
     const r = await fetch(`http://127.0.0.1:${port}/`, { headers, signal: AbortSignal.timeout(1500) });
     if (r.headers.get('x-nhip-server') === '1') { await r.body?.cancel?.().catch(() => {}); return true; }
@@ -139,7 +140,7 @@ export async function probeNhipSignature(port, token = '') {
 
 /** 'nhip': Nhịp của thư mục này; 'khac': cổng có chương trình khác (kể cả Nhịp của thư mục khác); 'trong': không ai nghe. */
 export async function probe(port, token) {
-  const headers = token ? { cookie: `nhip_token=${token}`, connection: 'close' } : { connection: 'close' };
+  const headers = token ? { cookie: cookieHeaderFor(port, token), connection: 'close' } : { connection: 'close' };
   let r = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {

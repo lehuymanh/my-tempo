@@ -327,10 +327,10 @@ test('P4.2 server.mjs API /api/backup-sync*: bảo vệ cookie/Origin/X-Nhip và
   await new Promise((resolve) => app.server.listen(port, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${port}`;
   try {
-    // Lấy cookie nhip_token từ GET /
+    // Lấy cookie nhip_token_<cổng> từ GET /
     const home = await fetch(`${origin}/`);
     const cookie = String(home.headers.get('set-cookie') || '').split(';')[0];
-    assert.match(cookie, /^nhip_token=/);
+    assert.match(cookie, new RegExp(`^nhip_token_${port}=`));
 
     const authHeaders = { Cookie: cookie, Origin: origin };
     // Thiếu cookie -> 401

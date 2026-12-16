@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { writeZip } from './lib/zip.mjs';
 import { setupIss, findIscc, SETUP_PS1, VIETNAMESE_ISL } from './lib/setup-iss.mjs';
+import { SELF_FILES } from './install.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -119,7 +120,8 @@ exit /b 1
 // dòng một lúc đang chạy, nên tệp bị xoá giữa chừng báo "The batch file cannot be found" và bỏ các dòng còn lại (pause): cửa sổ
 // tắt trước khi người học kịp đọc kết quả. Cách chuẩn: chạy hai giai đoạn. Tệp gốc chép chính nó sang thư mục tạm rồi chạy bản
 // sao (không dùng call nên tệp gốc dừng hẳn); bản sao gỡ, dọn tệp tạm, rồi tự xoá. Câu hỏi giữ hay gỡ sạch dữ liệu học là hộp
-// thoại của install.mjs (--hoi, tools/lib/dialog.mjs, có nút Huỷ), nên tệp này chép kèm lib\dialog.mjs. Kết quả hiện trong
+// thoại của install.mjs (--hoi, tools/lib/dialog.mjs, có nút Huỷ), nên tệp này chép kèm các mô-đun install.mjs nạp (SELF_FILES:
+// lib\dialog.mjs, lib\ps.mjs, lib\cookie.mjs). Kết quả hiện trong
 // hộp thoại; chỉ khi lỗi cửa sổ mới dừng ở pause. Mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng chạy chính tệp này (UninstallString;
 // QuietUninstallString thêm --yes). Chỉ ASCII (không dấu tiếng Việt trong .cmd), CRLF; trong dòng rem không dùng % & | < > ^ ( )
 // vì cmd vẫn đọc chúng (tools/tests/package.test.mjs kiểm). Tham số --yes: gỡ, giữ dữ liệu học, không hỏi (chạy tự động). Không
@@ -130,7 +132,7 @@ rem
 rem Tep nay nam trong thu muc cai dat ma buoc go lai xoa ca thu muc do, ke ca chinh tep nay. cmd.exe doc tep .cmd tung dong
 rem mot luc dang chay, nen tep bi xoa giua chung se bao The batch file cannot be found va bo qua cac dong con lai, ke ca
 rem pause: cua so tat truoc khi nguoi hoc kip doc ket qua. Vi vay tep chay hai giai doan.
-rem   Giai doan 1, tu thu muc cai dat: chep node.exe, tools\\install.mjs, tools\\lib\\dialog.mjs va chinh tep nay sang thu muc
+rem   Giai doan 1, tu thu muc cai dat: chep node.exe, tools\\install.mjs, cac tep tools\\lib no nap va chinh tep nay sang thu muc
 rem     tam TEMP, roi chay ban sao kem thu muc cai dat. Khong dung call, nen tep goc dung han o do. Tham so --yes: go, giu
 rem     du lieu hoc, khong hoi, dung khi chay tu dong, vi du kiem tra tren GitHub Actions.
 rem   Giai doan 2, ban sao trong TEMP, tham so 1 la --ban-sao, 2 la thu muc cai dat, 3 la node, 4 la --hoi hoac --yes: go,
@@ -160,13 +162,13 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-copy /y "%~dp0tools\\lib\\dialog.mjs" "%TEMP%\\nhip-go-cai-dat\\lib\\dialog.mjs" >nul
+${SELF_FILES.filter((f) => f.startsWith('tools/lib/')).map((f) => { const n = f.slice('tools/lib/'.length); return `copy /y "%~dp0tools\\lib\\${n}" "%TEMP%\\nhip-go-cai-dat\\lib\\${n}" >nul
 if errorlevel 1 (
   echo Khong chep duoc sang thu muc tam. Chua go gi ca.
   pause
   exit /b 1
 )
-rem Chep chinh tep nay sang thu muc tam roi chay ban sao, truyen thu muc cai dat, node va cach hoi
+`; }).join('')}rem Chep chinh tep nay sang thu muc tam roi chay ban sao, truyen thu muc cai dat, node va cach hoi
 copy /y "%~f0" "%TEMP%\\Go-cai-dat-Nhip-tam.cmd" >nul
 if errorlevel 1 (
   echo Khong chep duoc sang thu muc tam. Chua go gi ca.

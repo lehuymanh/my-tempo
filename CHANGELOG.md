@@ -11,6 +11,13 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Kiểm và công cụ soạn:** `node tools/visual-dict/oxford-check.mjs` (mỗi số có chấm, không chấm mồ côi, vùng chứa chấm, độ phủ từng trang); `#/visual-dict?toado=1` in toạ độ và đoạn JSON để chép tay, không lưu gì.
 - **Sửa nhỏ:** mỗi Phần Oxford có tên riêng ("Oxford · Phần 2 · …") và nút "Nhập Phần"; nhập bộ của sách thứ hai gộp nghĩa mới vào thẻ đã có (kèm nguồn) thay vì bỏ qua; câu ví dụ ghi "Ví dụ do trợ lý soạn".
 
+### Cài đặt chắc chắn
+- **Một chỗ tìm và tắt Nhịp đang chạy (`tools/install.mjs --chi-tat`):** trình cài và trình gỡ Nhip-Setup.exe gọi `install.mjs` (cùng `stopRunning`, `stopLeftoverProcesses` với gói zip, macOS và `--uninstall`, so cả đường dẫn 8.3) thay cho đoạn PowerShell riêng trong `nhip-setup.ps1`; không đụng chính mình và trình gỡ cha.
+- **Một chỗ gọi Windows PowerShell (`tools/lib/ps.mjs`):** trình cài, hộp thoại, OCR, Office, giọng Windows và kiểm tra chính tả đều bỏ `PSModulePath` của PowerShell 7 ở cùng một chỗ.
+- **Cookie đăng nhập theo cổng (`nhip_token_<cổng>`):** hai Nhịp ở hai cổng (vd. bản cài và bản chạy thử) không còn đăng xuất lẫn nhau; tên cũ vẫn được nhận.
+- **`tools/server.mjs --data <thư mục khác>`** không còn nhận Nhịp đang chạy ở cổng đó (của thư mục dữ liệu khác) là mình: báo và thoát 1.
+- **Cập nhật xoá tệp mã của bản trước mà bản mới đã bỏ** (gói zip, macOS), chỉ trong danh sách thư mục mã; không bao giờ đụng `du-lieu`, `tai-lieu`, bài học, `.tmp`, mô hình, `engine/.venv`; kho mã nguồn (có `.git`) không bị dọn.
+
 ## [2.4.0] — 2026-12-13
 
 ### Phát âm tự nhiên & giọng Neural offline (Kokoro-82M)

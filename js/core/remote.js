@@ -179,7 +179,7 @@
   }
 
   let reauthInFlight = null;
-  /** Cookie nhip_token mất (xoá cookie, một Nhịp khác trên máy ghi đè): xin lại từ chính trang của máy chủ (single-flight). */
+  /** Cookie nhip_token_<cổng> mất (xoá cookie, một Nhịp khác trên máy ghi đè): xin lại từ chính trang của máy chủ (single-flight). */
   function reauth() {
     if (!enabled) return Promise.resolve(false);
     if (reauthInFlight) return reauthInFlight;
