@@ -894,7 +894,7 @@ test('Lệnh Ctrl K "Tra Merriam-Webster": có trong bảng lệnh, mở ô tra;
   assert.match(String(a.TA.icon('lookup')), /<svg[^>]*stroke-width="1\.75"/);
   // Bảng lệnh lọc theo hidden() và nạp lệnh không có hidden như cũ
   const palette = read('js/features/palette.js');
-  assert.match(palette, /TA\.registry\.commands\(\)\.filter\(\(c\) => typeof c\.hidden !== 'function' \|\| !c\.hidden\(\)\)/);
+  assert.match(palette, /TA\.registry\.commands\(\)\s*\.filter\(\(c\) => \(typeof c\.hidden !== 'function' \|\| !c\.hidden\(\)\)/);
   assert.match(palette, /hidden\(\)/);
 });
 

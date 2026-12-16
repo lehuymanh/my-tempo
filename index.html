@@ -12,12 +12,7 @@
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 
-  <!-- Phông chữ có hỗ trợ tiếng Việt; khi offline sẽ dùng Segoe UI / Georgia.
-       media="print", js/boot.js đổi sang "all" khi nạp xong: không chặn hiển thị khi mạng chậm hoặc không có mạng -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=JetBrains+Mono:wght@500;600&display=swap" media="print" id="nhip-fonts">
-  <!-- Chủ đề đã chọn và phông chữ: chạy trước lần vẽ đầu tiên (không defer) -->
+  <!-- Chủ đề đã chọn: chạy trước lần vẽ đầu tiên (không defer). Phông chữ là phông của máy (css/tokens.css), không gọi mạng -->
   <script src="js/boot.js"></script>
 
   <link rel="stylesheet" href="css/tokens.css">
@@ -51,7 +46,7 @@
         </button>
 
         <div class="menu-wrap">
-          <button type="button" class="btn btn--primary btn--icon" data-menu-toggle aria-controls="menu-add" aria-expanded="false" aria-label="Thêm mới" title="Thêm mới">
+          <button type="button" class="btn btn--primary btn--icon" data-menu-toggle aria-controls="menu-add" aria-expanded="false" aria-label="Tạo mới" title="Tạo mới">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
           <div class="menu" id="menu-add" hidden>
@@ -62,27 +57,9 @@
             <button type="button" class="menu__item" data-cmd="add-exercise">Ghi bài tập</button>
             <button type="button" class="menu__item" data-cmd="add-mock">Ghi điểm bài làm trên giấy</button>
             <div class="menu__sep"></div>
-            <button type="button" class="menu__item" data-cmd="new-journal">Nhật ký viết tiếng Anh</button>
+            <button type="button" class="menu__item" data-cmd="new-journal">Nhật ký tiếng Anh</button>
             <button type="button" class="menu__item" data-cmd="new-note">Ghi chú nhanh</button>
-            <a class="menu__item" href="#/tai-len">Gửi tài liệu cho trợ lý AI</a>
-          </div>
-        </div>
-
-        <div class="menu-wrap">
-          <button type="button" class="btn btn--ghost btn--icon" data-menu-toggle aria-controls="menu-more" aria-expanded="false" aria-label="Thêm tuỳ chọn" title="Thêm">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/></svg>
-          </button>
-          <div class="menu" id="menu-more" hidden>
-            <a class="menu__item" href="#/notes">Ghi chú &amp; Nhật ký viết</a>
-            <a class="menu__item" href="#/calendar">Lịch học</a>
-            <a class="menu__item" href="#/mistakes">Sổ lỗi sai</a>
             <a class="menu__item" href="#/tai-len">Gửi tài liệu</a>
-            <div class="menu__sep"></div>
-            <a class="menu__item" href="#/method">Phương pháp học</a>
-            <a class="menu__item" href="huong-dan.html">Hướng dẫn sử dụng</a>
-            <a class="menu__item" href="#/settings">Cài đặt</a>
-            <div class="menu__sep"></div>
-            <button type="button" class="menu__item" data-cmd="backup">Xuất sao lưu</button>
           </div>
         </div>
       </div>
@@ -101,7 +78,7 @@
     <span>Nhịp · Sổ học TOEIC · Dữ liệu học chỉ lưu trên máy này, không gửi đi đâu.</span>
     <span>
       <a href="huong-dan.html">Hướng dẫn sử dụng</a> ·
-      <a href="#/method">Phương pháp</a> ·
+      <a href="#/method">Phương pháp học</a> ·
       <a href="#/settings#du-lieu">Sao lưu dữ liệu</a> ·
       <span>Tìm nhanh <kbd>Ctrl</kbd> <kbd>K</kbd></span>
     </span>
@@ -160,6 +137,7 @@
   <script src="data/content.js" defer></script>
 
   <!-- Tính năng (features) — mỗi tệp tự đăng ký qua TA.registry -->
+  <script src="js/features/shared/nav.js" defer></script>
   <script src="js/features/shared/views.js" defer></script>
   <script src="js/features/shared/media.js" defer></script>
   <script src="js/features/shared/word-tools.js" defer></script>

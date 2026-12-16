@@ -25,7 +25,7 @@ const DOMAIN = [
   'js/domain/exam.js', 'js/domain/sw.js', 'js/domain/principles.js',
 ];
 const FEATURES = [
-  'js/features/shared/views.js', 'js/features/shared/forms.js',
+  'js/features/shared/nav.js', 'js/features/shared/views.js', 'js/features/shared/forms.js',
   'js/features/dashboard.js', 'js/features/review.js', 'js/features/vocab.js',
   'js/features/notes.js', 'js/features/practice.js', 'js/features/sw.js',
   'js/features/progress.js', 'js/features/calendar.js', 'js/features/mistakes.js',
@@ -61,20 +61,19 @@ function load(extra = FEATURES, { inject = null } = {}) {
   return window.TA;
 }
 
-test('Điều hướng O1a: navItems() còn đúng 6 mục chính, allNavItems() giữ đủ 10 trang và menu #/tai-len + #/calendar + #/mistakes có trong index.html', () => {
+test('Điều hướng (O1a, nhóm lại ở v8-5): 5 nhóm, mỗi trang có mục thuộc đúng một nhóm; Lịch, Sổ lỗi sai, Gửi tài liệu không còn nằm sau ⋯', () => {
   const TA = load();
-  assert.deepEqual(
-    clone(TA.registry.navItems().map((p) => p.id)),
-    ['home', 'review', 'vocab', 'practice', 'sw', 'progress']
-  );
+  assert.deepEqual(clone(TA.nav.sections().map((s) => s.label)), ['Hôm nay', 'Luyện', 'Kho', 'Tiến độ', 'Khác']);
+  const bySection = (id) => clone(TA.nav.pagesOf(id).map((p) => p.id));
+  assert.deepEqual(bySection('hom-nay'), ['home', 'calendar']);
+  assert.deepEqual(bySection('luyen'), ['review', 'practice', 'sw', 'mistakes']);
+  assert.deepEqual(bySection('kho'), ['vocab', 'notes']);   // visual-dict.js không nạp trong test này
+  assert.deepEqual(bySection('tien-do'), ['progress']);
+  assert.deepEqual(bySection('khac'), ['upload']);           // method.js, settings.js không nạp trong test này
   assert.equal(TA.registry.navItems().find((p) => p.id === 'sw').nav.order, 55);
-  assert.equal(TA.registry.allNavItems().length, 10);
-  for (const id of ['notes', 'calendar', 'mistakes', 'upload']) {
-    assert.equal(TA.registry.allNavItems().find((p) => p.id === id).nav.secondary, true, `${id} là trang phụ`);
-  }
 
   const html = read('index.html');
-  assert.match(html, /id="menu-more"[\s\S]*href="#\/calendar"[\s\S]*href="#\/mistakes"[\s\S]*href="#\/tai-len"/);
+  assert.doesNotMatch(html, /id="menu-more"/, 'không còn menu ⋯ giấu Lịch học, Sổ lỗi sai');
   assert.match(html, /id="menu-add"[\s\S]*href="#\/tai-len"/);
 });
 
@@ -174,7 +173,7 @@ test('TA.stats.journey: phản ánh đúng 5 chặng và 4 cột mốc', () => {
   assert.equal(j.milestones[3].done, true);
 });
 
-test('Dashboard, Ôn nhanh 5 phút (review.js) và subnav Bài tập ↔ Lỗi sai', () => {
+test('Dashboard, Ôn nhanh 5 phút (review.js) và thanh nhóm Luyện: Đề & sách ↔ Sổ lỗi sai', () => {
   const TA = load(FEATURES, {
     inject: {
       'js/features/review.js': '  TA.__review = { start, getRun: () => run };',
@@ -205,8 +204,11 @@ test('Dashboard, Ôn nhanh 5 phút (review.js) và subnav Bài tập ↔ Lỗi s
   assert.equal(TA.__review.getRun().items.length, 15);
   assert.equal(TA.__review.getRun().quick, true);
 
-  const practiceHtml = String(TA.registry.pages().find((p) => p.id === 'practice').render({ state: s, query: {} }));
-  const mistakesHtml = String(TA.registry.pages().find((p) => p.id === 'mistakes').render({ state: s, query: {} }));
-  assert.match(practiceHtml, /class="subnav"[\s\S]*href="#\/mistakes"/);
-  assert.match(mistakesHtml, /class="subnav"[\s\S]*href="#\/de-sach"/);
+  const page = (id) => TA.registry.pages().find((p) => p.id === id);
+  const practiceBar = String(TA.nav.subnav(page('practice'), s));
+  const mistakesBar = String(TA.nav.subnav(page('mistakes'), s));
+  assert.match(practiceBar, /href="#\/de-sach" aria-current="page"[\s\S]*href="#\/mistakes"/);
+  assert.match(mistakesBar, /href="#\/de-sach">[\s\S]*href="#\/mistakes" aria-current="page"/);
+  // Trang không còn tự vẽ thanh chuyển mục riêng (thanh chung do app.js đặt đầu trang)
+  assert.doesNotMatch(String(page('practice').render({ state: s, query: {} })), /class="subnav"/);
 });

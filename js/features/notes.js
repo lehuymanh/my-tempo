@@ -1,5 +1,6 @@
 /**
- * Sổ Ghi chú & Nhật ký Viết tiếng Anh liên kết từ vựng FSRS (Chặng O1b).
+ * Ghi chú: ghi chú Markdown và Nhật ký tiếng Anh liên kết từ vựng FSRS (Chặng O1b; v8-5 đổi tên từ "Ghi chú & Viết"
+ * để khỏi lẫn với trang Nói & Viết).
  * URL: #/notes?id=&new=journal|note&kind=journal|note|pinned&q=
  */
 (function (TA) {
@@ -10,7 +11,7 @@
   const V = TA.views;
   const N = () => TA.notes;
 
-  TA.registry.command({ id: 'new-journal', label: 'Nhật ký viết tiếng Anh', icon: 'pen', group: 'Tạo mới', keywords: 'viet nhat ky tieng anh writing journal', run: () => TA.router.navigate('/notes?new=journal') });
+  TA.registry.command({ id: 'new-journal', label: 'Nhật ký tiếng Anh', icon: 'pen', group: 'Tạo mới', keywords: 'viet nhat ky tieng anh writing journal', run: () => TA.router.navigate('/notes?new=journal') });
   TA.registry.command({ id: 'new-note', label: 'Ghi chú nhanh', icon: 'file', group: 'Tạo mới', keywords: 'ghi chu note', run: () => TA.router.navigate('/notes?new=note') });
 
   function previewSnippet(text) {
@@ -19,8 +20,9 @@
   }
 
   TA.registry.page({
-    id: 'notes', path: '/notes', title: 'Ghi chú & Viết',
-    nav: { label: 'Ghi chú & Viết', icon: 'pen', order: 35, secondary: true },
+    id: 'notes', path: '/notes', title: 'Ghi chú',
+    nav: { section: 'kho', label: 'Ghi chú', icon: 'file', order: 35, keywords: 'ghi chu nhat ky tieng anh journal markdown',
+      badge: (state) => (state.notes || []).length, badgeTone: 'neutral' },
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
@@ -54,7 +56,7 @@
       return html`
         <header class="page-head">
           <div class="page-head__text">
-            <h1 class="page-title">Ghi chú &amp; Nhật ký Viết</h1>
+            <h1 class="page-title">Ghi chú</h1>
             <p class="page-lede">Ghi chép ngắn gọn bằng Markdown, hoặc luyện viết tiếng Anh mỗi ngày dùng chính từ vựng FSRS đang học.</p>
           </div>
           <div class="page-actions">
@@ -63,17 +65,11 @@
           </div>
         </header>
 
-        <nav class="subnav" aria-label="Phân mục từ vựng &amp; viết">
-          <a class="subnav__link" href="#/vocab">${TA.icon('cards')}Sổ từ vựng</a>
-          <a class="subnav__link" href="#/visual-dict">${TA.icon('image')}Từ điển Hình ảnh</a>
-          <a class="subnav__link" href="#/notes" aria-current="page">${TA.icon('pen')}Ghi chú &amp; Viết${all.length ? html`<span class="subnav__badge subnav__badge--neutral">${all.length}</span>` : ''}</a>
-        </nav>
-
         <div class="toolbar">
           <label class="input-group"><span class="sr-only">Tìm ghi chú</span>${TA.icon('search')}
             <input id="notes-search" class="input" type="search" value="${q}" placeholder="Tìm tiêu đề, nội dung, thẻ… (không dấu)" autocomplete="off"></label>
           <div class="segmented" role="group" aria-label="Lọc ghi chú">
-            ${[['', 'Tất cả'], ['journal', 'Nhật ký viết'], ['note', 'Ghi chú'], ['pinned', 'Đã ghim']].map(([id, lb]) => html`<button type="button" data-filter="${id}" aria-pressed="${f === id}">${lb}</button>`)}
+            ${[['', 'Tất cả'], ['journal', 'Nhật ký tiếng Anh'], ['note', 'Ghi chú'], ['pinned', 'Đã ghim']].map(([id, lb]) => html`<button type="button" data-filter="${id}" aria-pressed="${f === id}">${lb}</button>`)}
           </div>
         </div>
 
@@ -121,7 +117,7 @@
             <form id="note-form" class="stack" novalidate data-note-id="${sel ? sel.id : ''}" data-note-kind="${kind}">
               <div class="row-wrap" style="justify-content:space-between">
                 <div class="segmented" role="group" aria-label="Loại bài">
-                  <button type="button" data-set-kind="journal" aria-pressed="${kind === 'journal'}">${TA.icon('pen', { size: 14 })}Nhật ký viết</button>
+                  <button type="button" data-set-kind="journal" aria-pressed="${kind === 'journal'}">${TA.icon('pen', { size: 14 })}Nhật ký tiếng Anh</button>
                   <button type="button" data-set-kind="note" aria-pressed="${kind !== 'journal'}">${TA.icon('file', { size: 14 })}Ghi chú</button>
                 </div>
                 <div class="row-wrap">
@@ -157,7 +153,7 @@
                   </div>
                   <div class="note-targets" data-targets-box>
                     ${targets.length ? targets.map((t) => html`<button type="button" class="chip note-target${usedSet.has(t.word.toLowerCase()) ? ' is-used' : ''}" data-note-target="${t.word}" title="${t.meaning ? `${t.word}: ${t.meaning} (bấm để chèn)` : 'Bấm để chèn vào bài viết'}" lang="en">${TA.icon(usedSet.has(t.word.toLowerCase()) ? 'check' : 'plus', { size: 12 })}${t.word}</button>`)
-                      : html`<span class="xs muted">Thêm vài từ vào <a href="#/vocab">Sổ từ vựng</a> để nhận gợi ý từ cần ôn khi viết.</span>`}
+                      : html`<span class="xs muted">Thêm vài từ vào <a href="#/vocab">Từ vựng</a> để nhận gợi ý từ cần ôn khi viết.</span>`}
                   </div>
                 </div>
               ` : ''}
@@ -236,7 +232,7 @@
         if (!curId) { ctx.setQuery({ new: nextKind }); return; }
         if (saveFirst()) return;
         TA.store.update((s) => N().update(s, curId, { kind: nextKind }));
-        TA.ui.toast(nextKind === 'journal' ? 'Đã chuyển sang Nhật ký viết' : 'Đã chuyển sang Ghi chú');
+        TA.ui.toast(nextKind === 'journal' ? 'Đã chuyển sang Nhật ký tiếng Anh' : 'Đã chuyển sang Ghi chú');
       });
 
       const bodyEl = form.elements.body;
@@ -296,7 +292,7 @@
         currentTargets = next.map((x) => x.word);
         box.innerHTML = String(next.length
           ? html`${next.map((t) => html`<button type="button" class="chip note-target" data-note-target="${t.word}" title="${t.meaning ? `${t.word}: ${t.meaning} (bấm để chèn)` : 'Bấm để chèn vào bài viết'}" lang="en">${TA.icon('plus', { size: 12 })}${t.word}</button>`)}`
-          : html`<span class="xs muted">Thêm vài từ vào <a href="#/vocab">Sổ từ vựng</a> để nhận gợi ý từ cần ôn khi viết.</span>`);
+          : html`<span class="xs muted">Thêm vài từ vào <a href="#/vocab">Từ vựng</a> để nhận gợi ý từ cần ôn khi viết.</span>`);
         syncLive({ animate: false });
         setDirty(true);
       });

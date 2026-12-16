@@ -1,5 +1,5 @@
 /**
- * Sổ từ vựng — nhóm theo ngày (“từ mới mỗi hôm”), tìm kiếm không dấu, lọc theo trạng thái.
+ * Từ vựng — nhóm theo ngày (“từ mới mỗi hôm”), tìm kiếm không dấu, lọc theo trạng thái.
  * URL: #/vocab?q=&status=new|learning|mature|relearn|due&n=400
  * Chỉ vẽ `n` thẻ mới nhất (mặc định PAGE) để trang vẫn nhanh khi sổ có hàng nghìn từ.
  */
@@ -21,19 +21,18 @@
   const PAGE = 200;   // số thẻ vẽ mỗi lần; “Xem thêm” tăng thêm PAGE
 
   TA.registry.page({
-    id: 'vocab', path: '/vocab', title: 'Sổ từ vựng',
-    nav: { label: 'Từ vựng', icon: 'cards', order: 30, mobile: true, group: ['notes'] },
+    id: 'vocab', path: '/vocab', title: 'Từ vựng',
+    nav: { section: 'kho', label: 'Từ vựng', icon: 'cards', order: 30, keywords: 'so tu vung the tu moi' },
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
       const f = ctx.query.status || '';
       const q = ctx.query.q || '';
       const all = state.vocab;
-      const noteCount = (state.notes || []).length;
       const counts = {
         total: all.length,
         new: all.filter(TA.srs.isNew).length,
-        // Thẻ mới chưa có nghĩa chưa vào hàng ôn (TA.srs.buildQueue), nên Ôn tập/Hành trình đếm ít hơn: ghi rõ
+        // Thẻ mới chưa có nghĩa chưa vào hàng ôn (TA.srs.buildQueue), nên Ôn tập/Hôm nay đếm ít hơn: ghi rõ
         newNoMeaning: all.filter((c) => TA.srs.isNew(c) && !String(c.meaning || '').trim()).length,
         mature: all.filter(TA.srs.isMature).length,
         due: all.filter((c) => TA.srs.isDue(c, today)).length,
@@ -50,7 +49,7 @@
       return html`
         <header class="page-head">
           <div class="page-head__text">
-            <h1 class="page-title">Sổ từ vựng</h1>
+            <h1 class="page-title">Từ vựng</h1>
             <p class="page-lede">Mỗi từ là một thẻ ôn; lịch ôn tự giãn dần theo mức bạn nhớ.</p>
           </div>
           <div class="page-actions">
@@ -59,12 +58,6 @@
             <button type="button" class="btn btn--primary" data-action="new">${TA.icon('plus')}Thêm từ</button>
           </div>
         </header>
-
-        <nav class="subnav" aria-label="Phân mục từ vựng &amp; viết">
-          <a class="subnav__link" href="#/vocab" aria-current="page">${TA.icon('cards')}Sổ từ vựng</a>
-          <a class="subnav__link" href="#/visual-dict">${TA.icon('image')}Từ điển Hình ảnh</a>
-          <a class="subnav__link" href="#/notes">${TA.icon('pen')}Ghi chú &amp; Viết${noteCount ? html`<span class="subnav__badge subnav__badge--neutral">${noteCount}</span>` : ''}</a>
-        </nav>
 
         <div class="card" style="margin-bottom:24px">
           <div class="stat-row">
@@ -85,7 +78,7 @@
           </div>
         </div>
 
-        ${!all.length ? V.empty({ icon: 'cards', title: 'Sổ từ vựng còn trống', text: 'Thêm từ ngay sau buổi học, nhập bộ 400 từ gốc TOEIC offline hoặc dán CSV/Anki bằng “Nhập nhiều từ / CSV”.', actions: html`<button class="btn btn--primary" data-action="new">${TA.icon('plus')}Thêm từ đầu tiên</button><button class="btn" data-action="packs">${TA.icon('layers')}Bộ từ gốc TOEIC (400 từ)</button><button class="btn" data-action="bulk">Nhập nhiều từ / CSV</button>` })
+        ${!all.length ? V.empty({ icon: 'cards', title: 'Chưa có từ vựng', text: 'Thêm từ ngay sau buổi học, nhập bộ 400 từ gốc TOEIC offline hoặc dán CSV/Anki bằng “Nhập nhiều từ / CSV”.', actions: html`<button class="btn btn--primary" data-action="new">${TA.icon('plus')}Thêm từ đầu tiên</button><button class="btn" data-action="packs">${TA.icon('layers')}Bộ từ gốc TOEIC (400 từ)</button><button class="btn" data-action="bulk">Nhập nhiều từ / CSV</button>` })
           : !list.length ? V.empty({ icon: 'search', title: 'Không có từ phù hợp', text: 'Thử từ khoá khác hoặc bỏ bộ lọc.' })
           : groups.map(([day, words]) => {
             const ses = words.find((w) => w.sessionId) ? sessionsById.get(words.find((w) => w.sessionId).sessionId) : null;

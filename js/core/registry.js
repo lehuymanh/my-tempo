@@ -1,9 +1,13 @@
 /**
  * Registry — điểm mở rộng của ứng dụng. Mỗi tính năng tự đăng ký tại đây.
  *
+ *   TA.registry.section({ id: 'kho', label: 'Kho', icon: 'cards', order: 30 })   // một nhóm của thanh điều hướng
+ *
  *   TA.registry.page({
  *     id: 'vocab', path: '/vocab', title: 'Từ vựng',
- *     nav: { label: 'Từ vựng', icon: 'cards', order: 40, mobile: true },
+ *     nav: { section: 'kho', label: 'Từ vựng', icon: 'cards', order: 40,  // label trùng title: một trang một tên
+ *            also: ['visual-dict'],              // trang con: vẫn sáng mục này trên thanh điều hướng
+ *            badge(state) → number, badgeTone: 'neutral', keywords: 'tu khoa khong dau' },
  *     render(ctx) { return html`...` },      // trả về SafeHTML
  *     mount(root, ctx) { ... },              // gắn sự kiện (tuỳ chọn)
  *     focus(ctx) { return true },            // chế độ tập trung: ẩn điều hướng khi trả về true (tuỳ chọn)
@@ -19,7 +23,7 @@
 (function (TA) {
   'use strict';
 
-  const buckets = { page: [], sessionSection: [], widget: [], command: [] };
+  const buckets = { page: [], sessionSection: [], widget: [], command: [], section: [] };
 
   function add(kind, def) {
     if (!def || !def.id) throw new Error(`[registry] ${kind} thiếu id`);
@@ -36,11 +40,14 @@
     sessionSection: (def) => add('sessionSection', def),
     widget: (def) => add('widget', def),
     command: (def) => add('command', def),
+    section: (def) => add('section', def),
     pages: () => buckets.page,
     sessionSections: () => buckets.sessionSection,
     widgets: () => buckets.widget,
     commands: () => buckets.command,
-    navItems: () => buckets.page.filter((p) => p.nav && !p.nav.secondary).sort((a, b) => a.nav.order - b.nav.order),
+    sections: () => buckets.section,
+    // Mọi trang có mục điều hướng (mỗi trang thuộc một nhóm, nav.section). allNavItems giữ tên cũ cho mã đã gọi nó.
+    navItems: () => buckets.page.filter((p) => p.nav).sort((a, b) => a.nav.order - b.nav.order),
     allNavItems: () => buckets.page.filter((p) => p.nav).sort((a, b) => a.nav.order - b.nav.order),
   };
 })(window.TA);

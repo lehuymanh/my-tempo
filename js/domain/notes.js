@@ -1,5 +1,5 @@
 /**
- * Sổ Ghi chú & Nhật ký Viết tiếng Anh liên kết từ vựng FSRS (Chặng O1b).
+ * Ghi chú & Nhật ký tiếng Anh liên kết từ vựng FSRS (Chặng O1b).
  *   TA.notes.add(state, data) / update / remove / get / sorted / search
  *   TA.notes.cleanRef(raw) / refKey(ref) / findByRef(state, ref) / upsertByRef(state, ref, text, opts)
  *   TA.notes.dailyPrompt(date, offset)
