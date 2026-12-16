@@ -4,9 +4,6 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
-### Cài đặt
-- **Gỡ được thư mục cài dở của bản cũ (phần còn lại của CAI-1):** trình gỡ nhận thư mục chỉ chứa tệp của gói, chưa có dấu `.nhip-cai-dat.json`, do trình cài 2.4.0 trở về trước bị dừng giữa chừng để lại, và chỉ xoá đúng các tệp đó. Trước khi xoá, trình gỡ ghi dấu vào thư mục, nên lượt xoá dữ liệu của "gỡ sạch" và lần gỡ lại (kể cả bằng tệp gỡ cũ trong thư mục đó) vẫn nhận ra. Thư mục có tệp lạ vẫn bị từ chối như cũ.
-
 ## [2.5.0] — 2026-12-16
 
 Bản v8: sửa các lỗi đang làm hỏng tính năng, giọng đọc nhanh hơn, gom thêm đề và luyện đề vào một trang, chuẩn bị Oxford trỏ ảnh, cài đặt chắc chắn hơn và điều hướng gọn lại.
@@ -48,6 +45,8 @@ Bản v8: sửa các lỗi đang làm hỏng tính năng, giọng đọc nhanh h
 - **Ổ đầy (CAI-2):** trình cài kiểm chỗ trống trước khi chép (phần còn thiếu cộng 32 MB dự phòng) và báo số MB cần và còn; ổ đầy giữa chừng (`ENOSPC`) thì trình cài và trình gỡ báo bằng tiếng Việt thay cho dòng lỗi Node, giữ tệp đã chép để lần sau chép tiếp.
 - **Cổng 5180 bị chương trình khác giữ (CAI-4):** `tools/server.mjs` thoát mã 3 khi cổng bận hoặc bị hệ điều hành giữ riêng (`EADDRINUSE`, `EACCES`), kèm câu báo tiếng Việt; `tools/launch.mjs` tự thử cổng trống kế tiếp trong 5180–5189, báo "Cổng X đang bận: dùng cổng Y.", hết cổng thì liệt kê các cổng bận.
 - **"node" trên PATH là tệp bọc `node.cmd` (CAI-5):** `Cai-dat-Nhip.cmd`, `Go-cai-dat-Nhip.cmd` (bước gỡ) và `Nhip.cmd` gọi node đó bằng `call`, nên không còn dừng im lặng sau khi node chạy xong; `runtime\node.exe` vẫn gọi thẳng.
+- **Gỡ được thư mục cài dở của bản cũ (phần còn lại của CAI-1, #63):** trình gỡ nhận thư mục chỉ chứa tệp của gói, chưa có dấu `.nhip-cai-dat.json`, do trình cài 2.4.0 trở về trước bị dừng giữa chừng để lại, và chỉ xoá đúng các tệp đó. Trước khi xoá, trình gỡ ghi dấu vào thư mục, nên lượt xoá dữ liệu của "gỡ sạch" và lần gỡ lại (kể cả bằng tệp gỡ cũ trong thư mục đó) vẫn nhận ra. Thư mục có tệp lạ vẫn bị từ chối như cũ.
+- **Kiểm bộ cài trên nhiều máy thật hơn (#53):** CI chạy luồng cài đến gỡ trên Windows Server 2022, 2025 (thư mục có dấu cách và chữ Việt), macOS 15 và 26; job mới `tinh-huong` (`tools/install-cases-e2e.mjs`) thử gói tải từ mạng, Node.js cũ, `node.cmd`, nâng cấp từ bản trước, cài dở, ổ gần đầy, proxy, tài khoản thường và máy chưa hỗ trợ Nói & Viết (cả Windows ARM64, Mac Intel). Bảng tình huống và phần cần kiểm tay trước khi phát hành: `docs/kiem-thu-cai-dat.md`.
 
 ### Điều hướng (v8-5)
 - Năm nhóm: **Hôm nay** (Hôm nay, Lịch & buổi học) · **Luyện** (Ôn tập, Đề & sách, Nói & Viết, Sổ lỗi sai) · **Kho** (Từ vựng, Từ điển Hình ảnh, Ghi chú) · **Tiến độ** · **Khác**. Mỗi trang một tên ở thanh điều hướng, tiêu đề, Ctrl K và Hướng dẫn; đường dẫn cũ vẫn mở được, Ctrl K tìm theo tên cũ vẫn ra trang.
