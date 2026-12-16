@@ -4,6 +4,9 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+### Giọng đọc nhanh
+- **Nạp giọng Kokoro nhanh hơn:** lần đầu nạp, bộ máy lưu bản mô hình đã tối ưu cho chính máy này (`tts-optimized/` trong thư mục dữ liệu, gắn với SHA-256 của mô hình, phiên bản onnxruntime, hệ điều hành và loại CPU), các lần sau nạp thẳng bản đó, nhanh gần gấp đôi (máy ảo 4 nhân: khoảng 0,9 s còn 0,5 s), giọng không đổi. Không lưu được hoặc bản lưu hỏng thì dùng mô hình gốc và dựng lại; xoá giọng đọc thì xoá cả bản này. fp16 vẫn là mặc định.
+
 ### Từ điển Hình ảnh: Oxford trỏ ảnh (v8-3, lô 0: mã, chưa có dữ liệu)
 - **Khuôn toạ độ** (`tools/lib/oxford-geo.mjs`, `js/domain/visual-dict.js`): mỗi từ Oxford giữ `no`, id `ox<trang>_<no>`, thêm tuỳ chọn `marks` (tâm số trên tranh, 0–1, có thể ở trang đối diện) và `focus` (khung hình, cắt bằng CSS khi hiển thị, không thành tệp ảnh). `oxford-merge` và catalog (Node, Python) mang theo; ứng dụng làm sạch khi nạp, thiếu thì hiện như cũ.
 - **Trang sách:** nút tròn trên từng số, chọn từ thì khoanh số và mờ số khác, rê chuột hoặc Tab vào dòng danh sách thì số sáng lên; dùng được bằng bàn phím, tôn trọng giảm chuyển động. **Tấm lọc đỏ** ở trang Oxford ẩn danh sách từ, chỉ còn số.
