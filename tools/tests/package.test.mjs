@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { collect, assertClean, buildPackage, UNINSTALL_CMD, INSTALL_CMD } from '../package.mjs';
-import { copyApp, writeFileRetry, writeAtomic, shortPath, stopLeftoverProcesses, uninstall, pointMcpToRuntime, makeShortcuts, readShortcut, USER_DATA, MARKER, writeMarker } from '../install.mjs';
+import { copyApp, writeFileRetry, writeAtomic, shortPath, stopLeftoverProcesses, uninstall, pointMcpToRuntime, makeShortcuts, readShortcut, USER_DATA, MARKER, writeMarker, SELF_FILES } from '../install.mjs';
 // Tên node kèm gói theo hệ điều hành (như nodeFor của install.mjs): gói Windows có runtime\node.exe
 const NODE_BIN = process.platform === 'win32' ? 'node.exe' : 'node';
 import { readZip } from '../lib/zip.mjs';
@@ -230,8 +230,8 @@ test('Gỡ trên Windows thật: cmd.exe chạy Go-cai-dat-Nhip.cmd --yes trong 
     const readmes = ['content/sessions/README.md', 'content/_inbox/README.md', 'tai-lieu/README.md'];
     for (const f of ['index.html', 'Nhip.cmd', 'js/app.js', 'assets/nhip.ico', ...readmes]) put(src, f);
     fs.mkdirSync(path.join(src, 'tools', 'lib'), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, 'tools', 'install.mjs'), path.join(src, 'tools', 'install.mjs'));
-    fs.copyFileSync(path.join(ROOT, 'tools', 'lib', 'dialog.mjs'), path.join(src, 'tools', 'lib', 'dialog.mjs'));
+    // install.mjs và mọi mô-đun nó nạp (SELF_FILES): tệp gỡ chép đúng danh sách này sang thư mục tạm, thiếu tệp nào là dừng
+    for (const f of SELF_FILES) fs.copyFileSync(path.join(ROOT, f), path.join(src, f));
     copyApp(src, target);
     writeMarker(target); // như trình cài: trình gỡ chỉ chạy trên thư mục có dấu nhận bản cài
     const cmdFile = path.join(target, 'Go-cai-dat-Nhip.cmd');

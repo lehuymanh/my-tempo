@@ -1,4 +1,5 @@
-"""TOEIC Writing test packs: <dir>/writing.json plus the Q1-5 pictures (docs/luu-tru/PLAN_WRITING.md).
+"""TOEIC Writing test packs: <dir>/writing.json plus the Q1-5 pictures
+(docs/luu-tru/PLAN_WRITING.md).
 
 The official structure (ETS Global Examinee Handbook, Writing section):
 
@@ -143,7 +144,7 @@ def load_writing(directory: Path) -> WritingPack:
     return WritingPack(directory=directory, data=data)
 
 
-# --- evidence the app measures itself (docs/luu-tru/PLAN_WRITING.md §3.4) -----------------------------
+# --- evidence the app measures itself (docs/luu-tru/PLAN_WRITING.md §3.4) -------------------------
 
 _TOKEN = re.compile(r"[a-z0-9]+(?:['’-][a-z0-9]+)*")
 _SENTENCE_END = re.compile(r"(?<=[.!?])[\"'”’)]*\s+")

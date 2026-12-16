@@ -136,7 +136,9 @@ test('oxford-check.mjs: đọc Stage Oxford, in độ phủ, lỗi thì mã 2; -
     const stage = (words) => JSON.stringify({ stage: 12, book: 'oxford', title: 'Phần 2 · Giả', units: [], pages: [{ page: 1028, bookPage: 28, words }] });
     fs.writeFileSync(path.join(root, 'data/stage-12.json'), stage([{ no: '1', word: 'apple', marks: [{ x: 0.2, y: 0.2 }] }, { no: '2', word: 'banana', marks: [{ x: 0.5, y: 0.5 }] }]));
     fs.writeFileSync(path.join(root, 'data/stage-01.json'), JSON.stringify({ stage: 1, pages: [{ page: 3, words: [{ word: 'x', marks: [{ x: 9, y: 9 }] }] }] }));
-    const before = fs.readdirSync(root, { recursive: true }).sort();
+    // readdirSync trả đường dẫn theo dấu tách của hệ điều hành (\ trên Windows): đổi về / để so
+    const ls = () => fs.readdirSync(root, { recursive: true }).map((p) => p.split(path.sep).join('/')).sort();
+    const before = ls();
     let r = spawnSync(process.execPath, [path.join(ROOT, 'tools/visual-dict/oxford-check.mjs'), '--root', root], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /Tr\. 28\s+2\/2 .*100%.*đủ/);
@@ -151,7 +153,7 @@ test('oxford-check.mjs: đọc Stage Oxford, in độ phủ, lỗi thì mã 2; -
     r = spawnSync(process.execPath, [path.join(ROOT, 'tools/visual-dict/oxford-check.mjs'), '--root', root, '--trang'], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /Tổng: 2\/2 số có chấm/);
-    assert.deepEqual(fs.readdirSync(root, { recursive: true }).sort(), [...before, 'work/oxford/trang/b028.json', 'work/oxford/trang/b029.json'].sort());
+    assert.deepEqual(ls(), [...before, 'work/oxford/trang/b028.json', 'work/oxford/trang/b029.json'].sort());
   } finally {
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
