@@ -20,7 +20,14 @@ import { ROOT } from '../lib/content.mjs';
 
 const isWin = process.platform === 'win32';
 const tmp = (p) => fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), p));
-const put = (root, rel, text = 'x') => { const f = path.join(root, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f; };
+// Lệnh giả và script (bắt đầu bằng #!) phải chạy được: không dựa vào umask hay hệ tệp của máy chạy test
+const put = (root, rel, text = 'x') => {
+  const f = path.join(root, ...rel.split('/'));
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, text);
+  if (String(text).startsWith('#!')) fs.chmodSync(f, 0o755);
+  return f;
+};
 const rmrf = (d) => fs.rmSync(d, { recursive: true, force: true });
 
 // ---------- 1. dialog.mjs ----------
@@ -272,6 +279,14 @@ test('cai-noi-viet.sh: cú pháp đúng, curl có hạn, Rosetta, mỗi bước 
   assert.match(s, /tar -xzf "\$tmp\/\$name" -C "\$tmp" \|\| \{/);
   assert.match(s, /mkdir -p "\$HOME\/\.local\/bin" \|\| \{/);
   assert.match(s, /install -m 755 [^\n]+ \|\| \{/);
+  // Báo sớm máy chưa hỗ trợ (thư viện trong uv.lock chỉ có bản macOS arm64, macOS 14+)
+  assert.match(s, /check_mac \|\| exit 1/);
+  const lock = fs.readFileSync(path.join(ROOT, 'engine', 'uv.lock'), 'utf8');
+  assert.doesNotMatch(lock, /onnxruntime-[^"]+-cp312-cp312-macosx_[^"]+_x86_64\.whl/, 'nếu onnxruntime có lại bản Mac Intel thì bỏ chặn Mac Intel');
+  assert.match(lock, /onnxruntime-[^"]+-cp312-cp312-macosx_14_0_arm64\.whl/, 'mốc macOS 14 lấy theo bản onnxruntime trong uv.lock');
+  const cmd = fs.readFileSync(path.join(ROOT, 'Cai-dat-Noi-Viet.cmd'), 'latin1');
+  assert.match(cmd, /if \/i "%ARCH%"=="ARM64"/);
+  assert.doesNotMatch(lock, /ctranslate2-[^"]+-cp312-cp312-win_arm64\.whl/, 'nếu ctranslate2 có bản Windows ARM64 thì bỏ chặn');
 });
 
 // ---------- 6. cai-dat.sh chạy thật với lệnh giả ----------

@@ -10,6 +10,26 @@ if [ ! -f "$NHIP/engine/pyproject.toml" ]; then
   exit 1
 fi
 
+# Thư viện trong engine/uv.lock (onnxruntime, numba, llvmlite) chỉ có bản cho Mac chip Apple chạy macOS 14 trở lên: báo ngay,
+# không để uv tải Python rồi mới hỏng ở bước giải phụ thuộc với lỗi khó hiểu.
+check_mac() {
+  local m; m="$(uname -m)"
+  if [ "$m" = "x86_64" ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = "1" ]; then m="arm64"; fi
+  if [ "$m" != "arm64" ]; then
+    echo "Bộ máy Nói & Viết cần Mac chip Apple (M1 trở lên). Máy này là $m (Mac Intel): thư viện chấm phát âm chưa có bản cho Mac Intel."
+    echo "Các phần khác của Nhịp vẫn dùng bình thường."
+    return 1
+  fi
+  local v; v="$(sw_vers -productVersion 2>/dev/null || echo 0)"
+  local major="${v%%.*}"
+  case "$major" in ''|*[!0-9]*) major=0 ;; esac
+  if [ "$major" -lt 14 ]; then
+    echo "Bộ máy Nói & Viết cần macOS 14 (Sonoma) trở lên; máy đang chạy macOS $v. Cập nhật macOS rồi chạy lại."
+    return 1
+  fi
+}
+if [ "${NHIP_BO_QUA_KIEM_MAY:-}" != "1" ]; then check_mac || exit 1; fi
+
 # uv được ghim và SHA-256 từng tệp, đối chiếu từ tệp .sha256 của bản phát hành và API GitHub (giống Cai-dat-Noi-Viet.cmd)
 UV_VERSION="0.12.20"
 UV_SHA256_ARM64="848fdeb602ff1a1baacd4f6c8b7bdc6cf1ad026a6d9cf59475fda17c179743ca"

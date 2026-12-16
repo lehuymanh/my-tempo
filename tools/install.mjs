@@ -160,7 +160,30 @@ export function writeFileRetry(to, data, { write = fs.writeFileSync, wait = slee
   }
 }
 
-export function copyApp(src, target, { write } = {}) {
+/** Đổi tên tệp, thử lại khi Windows tạm khoá tệp đích (đang chạy, đang bị quét), như writeFileRetry. */
+export function renameRetry(from, to, { rename = fs.renameSync, wait = sleepSync, win = isWin, tries = 8 } = {}) {
+  for (let i = 0; ; i++) {
+    try { rename(from, to); return i; } catch (e) {
+      if (!win || i >= tries - 1 || !['EBUSY', 'EPERM', 'EACCES'].includes(e && e.code)) throw e;
+      wait(Math.min(2000, 250 * 2 ** i));
+    }
+  }
+}
+
+/**
+ * Ghi trọn tệp mới cạnh tệp cũ (<tệp>.moi) rồi đổi tên đè lên: mất điện hay bị tắt giữa chừng thì tệp cũ còn nguyên, không
+ * thành tệp ghi dở (index.html, node.exe cụt làm ứng dụng không mở được). Đổi tên hỏng thì xoá tệp tạm và báo lỗi như cũ.
+ */
+export function writeAtomic(to, data, { write, rename } = {}) {
+  const tmp = `${to}.moi`;
+  writeFileRetry(tmp, data, write ? { write } : undefined);
+  try { renameRetry(tmp, to, rename ? { rename } : undefined); } catch (e) {
+    try { fs.rmSync(tmp, { force: true }); } catch { /* bỏ qua */ }
+    throw e;
+  }
+}
+
+export function copyApp(src, target, { write, rename } = {}) {
   let copied = 0, kept = 0;
   for (const r of listFiles(src)) {
     const to = path.join(target, ...r.split('/'));
@@ -171,7 +194,7 @@ export function copyApp(src, target, { write } = {}) {
     // Tệp đã giống hệt (vd. runtime/node.exe cùng phiên bản khi cập nhật) thì không ghi lại: khỏi đụng tệp đang bị quét/khoá
     let same = false;
     try { const cur = fs.readFileSync(to); same = cur.length === data.length && cur.equals(data); } catch { same = false; }
-    if (!same) writeFileRetry(to, data, write ? { write } : undefined);
+    if (!same) writeAtomic(to, data, { write, rename });
     if (!isWin) { try { fs.chmodSync(to, fs.statSync(path.join(src, ...r.split('/'))).mode & 0o777); } catch { /* bỏ qua */ } }
     copied++;
   }
@@ -392,12 +415,23 @@ export function killTree(pid, { send = (p, sig) => process.kill(p, sig), procs =
  * Python gốc ở ngoài thư mục cài). So đường dẫn không phân biệt hoa thường, theo ranh giới thư mục (Nhip2 không dính "Nhip").
  * Không bao giờ đụng chính mình và tiến trình cha. list, kill, self để kiểm thử. Trả danh sách pid đã tắt.
  */
-export function stopLeftoverProcesses(target, { list = listProcesses, kill = killTree, self = process.pid } = {}) {
-  const roots = [path.resolve(target), real(target)];
+export function stopLeftoverProcesses(target, { list = listProcesses, kill = killTree, self = process.pid, short = shortPath } = {}) {
+  // Windows có thể ghi đường dẫn tiến trình ở dạng 8.3 (C:\Users\NGUYEN~1\…) khi tên có dấu hay dấu cách: so cả dạng đó
+  const roots = [path.resolve(target), real(target), short(target)].filter(Boolean);
   const procs = list() || [];
   const { hit, top } = leftoverPids(procs, roots, self);
   for (const pid of top) { try { kill(pid); } catch { /* bỏ qua */ } }
   return hit;
+}
+
+/** Dạng 8.3 của đường dẫn trên Windows (rỗng ở hệ khác, hoặc khi ổ đĩa tắt tên ngắn). run để kiểm thử. */
+export function shortPath(p, { win = isWin, run = spawnSync } = {}) {
+  if (!win) return '';
+  try {
+    const r = run('cmd.exe', ['/d', '/c', `for %I in ("${path.resolve(p)}") do @echo %~sI`], { encoding: 'utf8', windowsHide: true, timeout: 10000 });
+    const out = String((r && r.stdout) || '').trim().split(/\r?\n/).pop() || '';
+    return out && out.toLowerCase() !== path.resolve(p).toLowerCase() ? out : '';
+  } catch { return ''; }
 }
 
 /**
