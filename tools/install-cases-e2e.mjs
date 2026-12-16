@@ -20,7 +20,8 @@
  *   noi-viet-chip   máy chưa hỗ trợ Nói & Viết (Windows ARM64, Mac Intel, macOS < 14): trình cài Nói & Viết từ chối ngay, nói rõ
  *                   lý do, không để bộ máy cài dở; Nhịp vẫn mở được
  * Mặc định (an toàn trên máy thật): chỉ đụng <work> (lối tắt, ứng dụng macOS, mục Ứng dụng giả qua NHIP_LNK_DIRS, NHIP_MAC_APPS,
- * NHIP_REG_KEY); bỏ qua tình huống phải đổi máy. --ci (chỉ khi CI=true, máy dùng một lần): thêm tình huống tạo tài khoản thử,
+ * NHIP_REG_KEY); bỏ qua tình huống phải đổi máy. Windows: chế độ này không tạo lối tắt, vì install.mjs tạo lối tắt ở Desktop
+ * và Start Menu thật, không theo NHIP_LNK_DIRS (ghi chú CAI-6). --ci (chỉ khi CI=true, máy dùng một lần): thêm tình huống tạo tài khoản thử,
  * ổ đĩa ảo, đổi proxy hệ thống, và trả lại như cũ khi xong.
  * Lỗi đã biết báo ▲, không làm lượt chạy trượt; khi bước đó đạt, bảng ghi "có vẻ đã sửa" để bỏ khỏi danh sách KNOWN.
  */
@@ -146,6 +147,15 @@ async function main() {
     else r = run(process.execPath, [path.join(goi, 'tools', 'install.mjs'), ...args], { env, input: '' });
     return { code: r.status, out: out(r) };
   };
+  /**
+   * Windows: lối tắt trình cài vừa tạo, đọc từ dòng `Lối tắt "Nhịp TOEIC": a, b` của nó. install.mjs tạo lối tắt ở Desktop và Start Menu
+   * thật, không theo NHIP_LNK_DIRS (ghi chú CAI-6, ket-qua.md); vì vậy chỉ tạo lối tắt ở chế độ --ci (máy dùng một lần) và xoá sau đó.
+   */
+  const madeLinks = (text) => {
+    const m = /Lối tắt "[^"]+": (.+)/.exec(text);
+    return m ? m[1].split(', ').map((x) => x.trim()).filter((x) => /\.lnk$/i.test(x)) : [];
+  };
+  const winLinks = ci || !isWin;
   const nodeOf = (target) => (nodeFor(target) === 'node' ? process.execPath : nodeFor(target));
   /** Gỡ sạch bằng install.mjs của gói (chạy bằng Node của máy CI: node.exe của bản cài đang bị gỡ thì Windows khoá nó). */
   const wipe = (goi, target, env = env0) => {
@@ -154,11 +164,11 @@ async function main() {
     if (fs.existsSync(path.join(target, 'index.html'))) console.log(`  (dọn ${target} chưa sạch: ${tail(out(r), 3)})`);
   };
   /** Mở Nhịp (trình mở, lối tắt hay ứng dụng macOS), chờ máy chủ trả lời đúng mã thông báo; kiểm trang chính và /api/health. */
-  const openNhip = async (target, { env = env0, via = 'trinh-mo', appsDir = env0.NHIP_MAC_APPS } = {}) => {
+  const openNhip = async (target, { env = env0, via = 'trinh-mo', appsDir = env0.NHIP_MAC_APPS, lnk = '' } = {}) => {
     fs.mkdirSync(path.join(target, 'du-lieu'), { recursive: true });
     fs.writeFileSync(path.join(target, 'du-lieu', '.khong-mo-trinh-duyet'), 'kiểm thử tình huống cài đặt\n');
     if (via === 'bieu-tuong' && isWin) {
-      const r = powershell('Start-Process -FilePath $env:NHIP_LNK_FILE', { env: { ...env, NHIP_LNK_FILE: path.join(env.NHIP_LNK_DIRS, LNK) } });
+      const r = powershell('Start-Process -FilePath $env:NHIP_LNK_FILE', { env: { ...env, NHIP_LNK_FILE: lnk || path.join(env.NHIP_LNK_DIRS, LNK) } });
       if (r.status !== 0) throw new Error(`không mở được lối tắt: ${tail(r.stderr)}`);
     } else if (via === 'bieu-tuong' && isMac) {
       const r = run('open', [path.join(appsDir, MAC_APPS[0].name)]);
@@ -207,18 +217,25 @@ async function main() {
     const marked = (p) => (isWin ? fs.existsSync(`${p}:Zone.Identifier`) : run('xattr', ['-p', 'com.apple.quarantine', p]).status === 0);
     if (!marked(path.join(goi, 'index.html'))) throw new Error('gói giả không mang dấu tải về: tình huống không có ý nghĩa');
     const target = path.join(work, 'Người dùng thử', 'Nhịp');
-    const r = install(goi, target, { shortcuts: true });
+    const r = install(goi, target, { shortcuts: winLinks });
     save('tai-ve.txt', r.out);
     if (r.code !== 0 || !/Xong\./.test(r.out)) throw new Error(`trình cài không báo "Xong." (mã ${r.code}): ${tail(r.out)}`);
+    const links = isWin && winLinks ? madeLinks(r.out) : [];
+    if (isWin && winLinks && !links.length) throw new Error(`trình cài không báo đã tạo lối tắt: ${tail(r.out, 4)}`);
     const check = ['index.html', 'tools/launch.mjs', 'tools/server.mjs', isWin ? 'runtime/node.exe' : 'runtime/node'].map((f) => path.join(target, ...f.split('/')));
     if (isMac) for (const app of MAC_APPS) check.push(path.join(env0.NHIP_MAC_APPS, app.name), path.join(env0.NHIP_MAC_APPS, app.name, 'Contents', 'MacOS', app.exec));
-    if (isWin) check.push(path.join(env0.NHIP_LNK_DIRS, LNK));
+    check.push(...links);
+    const missing = check.filter((p) => !fs.existsSync(p));
+    if (missing.length) throw new Error(`thiếu sau khi cài: ${missing.join(', ')}`);
     const still = check.filter((p) => fs.existsSync(p) && marked(p));
     if (still.length) throw new Error(`còn dấu tải về (SmartScreen/Gatekeeper sẽ hỏi hay chặn): ${still.map((p) => path.relative(work, p)).join(', ')}`);
-    const o = await openNhip(target, { via: 'bieu-tuong' });
+    const via = isWin && !winLinks ? 'trinh-mo' : 'bieu-tuong';
+    const o = await openNhip(target, { via, lnk: links[0] });
     await close(target);
     wipe(goi, target);
-    return `${isWin ? 'Zone.Identifier ZoneId=3' : 'com.apple.quarantine'} trên ${listRel(goi).length} tệp gói; bản cài, ${isWin ? 'lối tắt' : 'hai ứng dụng'} không mang dấu; mở bằng ${isWin ? 'lối tắt' : 'ứng dụng'} sau ${o.secs} s; thư mục "${path.relative(work, target)}"`;
+    for (const l of links) fs.rmSync(l, { force: true });
+    const what = isWin ? (winLinks ? 'bản cài, lối tắt' : 'bản cài (chế độ an toàn: không tạo lối tắt)') : 'bản cài, hai ứng dụng';
+    return `${isWin ? 'Zone.Identifier ZoneId=3' : 'com.apple.quarantine'} trên ${listRel(goi).length} tệp gói; ${what} không mang dấu; mở bằng ${via === 'bieu-tuong' ? (isWin ? 'lối tắt' : 'ứng dụng') : 'trình mở'} sau ${o.secs} s; thư mục "${path.relative(work, target)}"`;
   });
 
   // 2. Node.js cũ trên PATH, gói không kèm Node.js
@@ -246,24 +263,30 @@ public static class NodeCu {
     const env = { ...base, [key]: `${fake}${path.delimiter}${base[key]}` };
     const goi = unpack(pkgZip(false), path.join(work, 'goi-node-cu'));
     const target = path.join(work, 'NhipNodeCu');
-    const r = install(goi, target, { env, shortcuts: true });
+    const r = install(goi, target, { env, shortcuts: winLinks });
     save('node-cu.txt', r.out);
     const dl = (r.out.match(/(?:Da tai|Đã tải) (node-v24[\d.]+-(?:win|darwin)-\w+)/) || [])[1];
     if (r.code !== 0 || !/Xong\./.test(r.out)) throw new Error(`cài lỗi (mã ${r.code}): ${tail(r.out)}`);
     if (!dl) throw new Error(`trình cài không tự tải Node.js 24 mà dùng gì đó khác: ${tail(r.out, 4)}`);
     const rt = path.join(target, 'runtime', isWin ? 'node.exe' : 'node');
     if (!fs.existsSync(rt)) throw new Error('bản cài không có runtime/node');
-    if (isWin) {
-      const [tgt] = readShortcut(path.join(env0.NHIP_LNK_DIRS, LNK));
-      if (path.resolve(tgt).toLowerCase() !== rt.toLowerCase()) throw new Error(`lối tắt chạy ${tgt}, không phải ${rt}`);
-    } else {
+    const links = isWin && winLinks ? madeLinks(r.out) : [];
+    if (isWin && winLinks) {
+      if (!links.length) throw new Error(`trình cài không báo đã tạo lối tắt: ${tail(r.out, 4)}`);
+      for (const l of links) {
+        const [tgt] = readShortcut(l);
+        if (path.resolve(tgt).toLowerCase() !== rt.toLowerCase()) throw new Error(`lối tắt ${l} chạy ${tgt}, không phải ${rt}`);
+      }
+    } else if (isMac) {
       const exe = readText(path.join(env0.NHIP_MAC_APPS, MAC_APPS[0].name, 'Contents', 'MacOS', MAC_APPS[0].exec));
       if (!exe.includes(rt)) throw new Error('ứng dụng macOS không chạy runtime/node của bản cài');
     }
     const o = await openNhip(target, { env });
     await close(target);
     wipe(goi, target);
-    return `PATH có Node.js v16 giả trước tiên: trình cài bỏ qua, tải ${dl} (SHA-256 khớp); ${isWin ? 'lối tắt' : 'ứng dụng'} trỏ runtime của bản cài; mở được sau ${o.secs} s`;
+    for (const l of links) fs.rmSync(l, { force: true });
+    const pt = isWin ? (winLinks ? `${links.length} lối tắt trỏ` : 'bản cài có') : 'ứng dụng trỏ';
+    return `PATH có Node.js v16 giả trước tiên: trình cài bỏ qua, tải ${dl} (SHA-256 khớp); ${pt} runtime của bản cài; mở được sau ${o.secs} s`;
   });
 
   // 2b. Windows: "node" đầu PATH là node.cmd (tệp bọc), không phải node.exe. Cai-dat-Nhip.cmd gọi `node -e …` không có `call`:

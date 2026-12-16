@@ -61,6 +61,8 @@ Chế độ mặc định an toàn: chỉ ghi vào `.tmp/install-cases`, lối t
 đổi máy (tạo tài khoản, ổ ảo, đổi proxy hệ thống). Chạy một vài tình huống: `--chi tai-ve,node-cu`. Thêm tình huống nâng cấp:
 `--ban-cu <thư mục mã nguồn bản trước>` (vd. `git worktree add ../ban-cu origin/release/v2.3.3`).
 `--ci` chỉ dùng trên máy dùng một lần (`CI=true`).
+Trên Windows, chế độ an toàn cài không tạo lối tắt (trình cài chưa theo `NHIP_LNK_DIRS`, ghi chú CAI-6), nên hai tình huống
+`tai-ve`, `node-cu` mở Nhịp bằng trình mở thay cho lối tắt; `--ci` tạo lối tắt thật rồi xoá khi xong.
 
 ## Đọc kết quả trên GitHub Actions
 
