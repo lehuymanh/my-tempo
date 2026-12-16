@@ -368,6 +368,14 @@
       if (TA.storage.mode === 'server' && TA.visualDict && !TA.visualDict.isLoaded() && !TA.visualDict.isUnavailable()) TA.visualDict.ensure();
       if (run && run.flipAnim) run.flipAnim = false;
       ctx.cleanup(TA.bus.on('visual-dict:ready', () => { if (run && run.flipped) { run.flipAnim = false; ctx.rerender(); } }));
+      // Tải trước giọng Kokoro của thẻ này và thẻ kế tiếp, để bấm nghe (hay lật sang thẻ sau) phát ngay
+      if (run && !run.done && TA.speech && typeof TA.speech.prefetch === 'function') {
+        const vocab = TA.store.get().vocab;
+        for (const it of [run.items[run.idx], run.items[run.idx + 1]]) {
+          const card = it && vocab.find((x) => x.id === it.id);
+          if (card) TA.speech.prefetch(card, { kind: 'word' });
+        }
+      }
       // Thẻ nghe: tự phát một lần khi thẻ hiện ra (người học đã bấm "Bắt đầu" nên trình duyệt cho phát)
       if (run && !run.done && !run.flipped && run.items[run.idx]?.kind === 'listen' && run.played !== run.idx) {
         run.played = run.idx;

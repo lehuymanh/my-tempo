@@ -202,11 +202,27 @@ def _encode_wav(samples: np.ndarray, sample_rate: int = SAMPLE_RATE) -> bytes:
     return buf.getvalue()
 
 
+# Kokoro is small: past ~4 threads ONNX gains little on a laptop CPU but takes cores away from
+# recording and Whisper. Spinning threads also burn CPU between requests, so they are turned off.
+ONNX_MAX_THREADS = 4
+# Keep the model in memory this long after the last request (was 5 minutes): reloading costs the
+# learner the whole cold start again in the middle of a study session.
+DEFAULT_IDLE_UNLOAD_S = 1800.0
+WARMUP_TEXT = "Hello."
+
+
+def _onnx_threads() -> int:
+    return max(1, min(ONNX_MAX_THREADS, os.cpu_count() or 1))
+
+
 def _default_session_factory(model_path: Path) -> Any:
     import onnxruntime as ort
 
     opts = ort.SessionOptions()
     opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+    opts.intra_op_num_threads = _onnx_threads()
+    opts.inter_op_num_threads = 1
+    opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
     return ort.InferenceSession(
         str(model_path),
         sess_options=opts,
@@ -226,7 +242,7 @@ class TtsEngine:
         self,
         cfg: AppConfig,
         *,
-        unload_after_idle_s: float = 300.0,
+        unload_after_idle_s: float = DEFAULT_IDLE_UNLOAD_S,
         session_factory: Callable[[Path], Any] | None = None,
         url_opener: Callable[..., Any] | None = None,
     ) -> None:
@@ -239,7 +255,12 @@ class TtsEngine:
         self._session: Any = None
         self._session_variant: str | None = None
         self._voice_packs: dict[str, np.ndarray] = {}
-        self._verified_key: tuple[str, str] | None = None
+        # Files whose SHA-256 already matched, by path -> (size, mtime_ns). Hashing the ~160 MB
+        # model took most of a cold start, and the old single (variant, voice) key re-hashed it
+        # on every voice switch and after every idle unload. A file that changes on disk has a
+        # new size or mtime and is hashed again; downloads and deletes clear the memo.
+        self._verified: dict[str, tuple[int, int]] = {}
+        self._warm_thread: threading.Thread | None = None
         self._last_used = 0.0
         self._timer: threading.Timer | None = None
         self._error: str = ""
@@ -344,6 +365,8 @@ class TtsEngine:
             ],
             "download": dl,
             "cache": self._cache_stats(),
+            # The model is loaded and the next request skips the cold start.
+            "warm": self._session is not None,
         }
 
     def resolve_voice(self, accent: str = "us", voice: str | None = None) -> VoiceArtifact:
@@ -363,16 +386,13 @@ class TtsEngine:
         if not voice_path.is_file():
             raise TtsUnavailable(f"Thiếu tệp giọng đọc {voice_id}.")
 
-        # Verify integrity lazily once per (variant, voice_id) or when file changes.
-        key = (art.variant, voice_id)
-        if self._verified_key != key:
-            if not _verify_file(model_path, art.size, art.sha256):
-                self._error = "Tệp model Kokoro bị lỗi hoặc sai SHA-256. Hãy xoá và tải lại."
-                raise TtsUnavailable(self._error)
-            if not _verify_file(voice_path, voice_art.size, voice_art.sha256):
-                self._error = f"Tệp giọng {voice_id} bị lỗi hoặc sai SHA-256."
-                raise TtsUnavailable(self._error)
-            self._verified_key = key
+        # Verify integrity once per file (and again only when the file changes on disk).
+        if not self._verify_once(model_path, art.size, art.sha256):
+            self._error = "Tệp model Kokoro bị lỗi hoặc sai SHA-256. Hãy xoá và tải lại."
+            raise TtsUnavailable(self._error)
+        if not self._verify_once(voice_path, voice_art.size, voice_art.sha256):
+            self._error = f"Tệp giọng {voice_id} bị lỗi hoặc sai SHA-256."
+            raise TtsUnavailable(self._error)
 
         if self._session is None or self._session_variant != art.variant:
             self._session = self._session_factory(model_path)
@@ -384,6 +404,60 @@ class TtsEngine:
             self._voice_packs[voice_id] = raw.reshape(510, 256)
         self._error = ""
         return self._session, self._voice_packs[voice_id], art.variant
+
+    def _verify_once(self, path: Path, size: int, sha256: str) -> bool:
+        try:
+            st = path.stat()
+        except OSError:
+            return False
+        stamp = (st.st_size, st.st_mtime_ns)
+        key = str(path)
+        if self._verified.get(key) == stamp:
+            return True
+        if not _verify_file(path, size, sha256):
+            self._verified.pop(key, None)
+            return False
+        self._verified[key] = stamp
+        return True
+
+    def warmup(self, accent: str = "us", voice: str | None = None) -> bool:
+        """Load the model and run one tiny synthesis so the learner's first click is fast.
+
+        Never raises: a missing or broken model just means the first click does the work (and
+        reports the error) as before. Returns True when the model is loaded and warm.
+        """
+        if not self.enabled or _installed_variant(self.folder) is None:
+            return False
+        try:
+            voice_art = self.resolve_voice(accent=accent, voice=voice)
+            ids = chunk_phonemes(WARMUP_TEXT, british=voice_art.accent == "uk")
+            with self._lock:
+                sess, pack, _ = self._ensure_loaded(voice_art.voice_id)
+                if ids:
+                    self._run_chunk(sess, pack, ids[0], 1.0)
+                self._last_used = time.monotonic()
+            self._schedule_unload()
+            return True
+        except Exception as exc:  # warm-up is best effort
+            log.info("TTS warm-up skipped: %s", type(exc).__name__)
+            return False
+
+    def warmup_in_background(self, accent: str = "us", voice: str | None = None) -> bool:
+        """Start warmup() on a daemon thread unless one is already running. True if started."""
+        t = self._warm_thread
+        if t is not None and t.is_alive():
+            return False
+        if not self.enabled or _installed_variant(self.folder) is None:
+            return False
+        t = threading.Thread(
+            target=self.warmup,
+            kwargs={"accent": accent, "voice": voice},
+            name="tts-warmup",
+            daemon=True,
+        )
+        self._warm_thread = t
+        t.start()
+        return True
 
     def _run_chunk(
         self, sess: Any, voice_pack: np.ndarray, ids: list[int], speed: float
@@ -440,10 +514,8 @@ class TtsEngine:
         sp = min(1.5, max(0.6, float(speed)))
         voice_art = self.resolve_voice(accent=accent, voice=voice)
         british = voice_art.accent == "uk"
-        chunks = chunk_phonemes(clean, british=british)
-        if not chunks:
-            raise TtsError("Không có nội dung tiếng Anh đọc được.")
 
+        # Look in the disk cache before phonemizing: a repeat costs a file read, nothing more.
         art_info = _installed_variant(self.folder)
         variant_tag = art_info.variant if art_info else "missing"
         cache_key = hashlib.sha256(
@@ -456,6 +528,10 @@ class TtsEngine:
                 return cache_path.read_bytes()
             except OSError:
                 pass
+
+        chunks = chunk_phonemes(clean, british=british)
+        if not chunks:
+            raise TtsError("Không có nội dung tiếng Anh đọc được.")
 
         with self._lock:
             sess, pack, _ = self._ensure_loaded(voice_art.voice_id)
@@ -582,7 +658,7 @@ class TtsEngine:
                 self._session = None
                 self._session_variant = None
                 self._voice_packs.clear()
-                self._verified_key = None
+                self._verified.clear()
                 self._error = ""
             self._set_state(gen, running=False, message=f"Đã tải xong {art.label}.", error="")
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -618,6 +694,8 @@ class TtsEngine:
             if self._dl_state["running"]:
                 raise TtsBusy("Đang tải giọng đọc; hãy huỷ tải trước khi xoá.")
         self.unload()
+        with self._lock:
+            self._verified.clear()
         dest = user_tts_dir(self.cfg)
         for art in VARIANTS.values():
             (dest / art.filename).unlink(missing_ok=True)
@@ -639,7 +717,6 @@ class TtsEngine:
             self._session = None
             self._session_variant = None
             self._voice_packs.clear()
-            self._verified_key = None
             if self._timer:
                 self._timer.cancel()
                 self._timer = None

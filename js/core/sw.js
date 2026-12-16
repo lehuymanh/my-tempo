@@ -422,6 +422,7 @@
   const ttsStatus = (opts) => api.get('/tts/status', opts);
   const ttsDownload = (variant = 'fp16', opts) => api.post('/tts/download', { variant }, opts);
   const ttsCancel = (opts) => api.post('/tts/download/cancel', {}, opts);
+  const ttsWarmup = (body = {}, opts) => api.post('/tts/warmup', body, opts);
   const ttsDeleteModel = (opts) => api.del('/tts/model', opts);
 
   TA.sw = Object.assign(TA.sw || {}, {
@@ -434,6 +435,7 @@
     ttsStatus,
     ttsDownload,
     ttsCancel,
+    ttsWarmup,
     ttsDeleteModel,
     ttsSpeak,
   });
