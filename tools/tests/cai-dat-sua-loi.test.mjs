@@ -1,7 +1,8 @@
 /**
  * Sửa bốn lỗi bộ cài tìm được khi kiểm thử theo vai (docs/thu-nghiem/2026-12-16-persona/ket-qua.md):
  * - CAI-1: lần cài đầu dừng giữa chừng (mất điện, ổ đầy, bị tắt) thì chạy lại trình cài bị từ chối ("đã có tệp khác"), gỡ cũng
- *   không được. Nay trình cài ghi dấu nhận bản cài "đang cài" trước khi chép, và nhận ra bản cài dở cũ chưa có dấu.
+ *   không được. Nay trình cài ghi dấu nhận bản cài "đang cài" trước khi chép, và cả trình cài lẫn trình gỡ nhận ra bản cài dở cũ
+ *   chưa có dấu (do trình cài 2.4.0 trở về trước để lại).
  * - CAI-2: ổ đầy thì trình cài in "Lỗi: ENOSPC…" trơn. Nay kiểm chỗ trống trước khi chép, đầy giữa chừng thì báo rõ việc cần làm.
  * - CAI-4: trình mở dò thấy cổng 5180 trống mà máy chủ không mở được cổng thì báo lỗi, không thử cổng kế. Nay máy chủ thoát với
  *   mã riêng (PORT_TAKEN_EXIT), trình mở thử cổng kế tới 5189.
@@ -16,7 +17,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
 import {
-  copyApp, writeMarker, isNhipDir, isPartialCopy, installRefusal, uninstallRefusal, bytesToCopy, freeBytes, spaceRefusal,
+  copyApp, writeMarker, isNhipDir, isPartialCopy, installRefusal, uninstallRefusal, uninstall, bytesToCopy, freeBytes, spaceRefusal,
   diskFullText, withDiskFullNote, SPACE_MARGIN, MARKER, SELF_FILES, copyApp as copy,
 } from '../install.mjs';
 import { startOnFreePort, PORT_TAKEN_EXIT } from '../launch.mjs';
@@ -114,6 +115,76 @@ test('CAI-1: trình cài thật ghi dấu "đang cài" TRƯỚC khi chép: chép
     assert.equal(installRefusal(target, { src: pkg }), null, 'chạy lại trình cài: được');
     assert.equal(uninstallRefusal(target), null, 'gỡ: được');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+/** Gói giả mà isNhipDir nhận là gói Nhịp (package.json tên nhip-toeic, index.html, tools/install.mjs và mô-đun nó nạp). */
+function realishPackage(dir) {
+  fakePackage(dir);
+  put(dir, 'package.json', JSON.stringify({ name: 'nhip-toeic', version: '9.9.9-thu' }));
+  for (const f of SELF_FILES) put(dir, f, fs.readFileSync(path.join(ROOT, f)));
+}
+
+/** Bản cài dở kiểu trình cài 2.4.0: chép được n tệp đầu rồi dừng, chưa có dấu nhận bản cài. */
+function oldPartial(src, target, n = 4) {
+  let i = 0;
+  assert.throws(() => copyApp(src, target, { write: (to, d) => { if (++i > n) throw Object.assign(new Error('dừng giả'), { code: 'ENOSPC' }); fs.writeFileSync(to, d); } }), /dừng giả/);
+  assert.ok(fs.readdirSync(target).length > 0 && !has(target, MARKER), 'đã chép vài tệp, chưa có dấu nhận bản cài');
+}
+
+test('CAI-1: trình gỡ nhận bản cài dở chưa có dấu của trình cài cũ và chỉ xoá tệp của gói; thư mục lạ vẫn bị từ chối, bản sao trong thư mục tạm không dò', () => {
+  const root = tmp('nhip-go-do-');
+  const src = path.join(root, 'goi');
+  try {
+    realishPackage(src);
+    const target = path.join(root, 'Nhip');
+    oldPartial(src, target);
+    assert.equal(isNhipDir(target), false);
+    assert.equal(uninstallRefusal(target, { src }), null, 'bản cài dở: gỡ được');
+    // Go-cai-dat-Nhip.cmd chạy bản sao install.mjs trong %TEMP%\nhip-go-cai-dat: src là chính %TEMP%, không phải gói, nên không dò
+    const tam = path.join(root, 'tam');
+    put(tam, 'nhip-go-cai-dat/install.mjs', 'ban sao');
+    assert.match(uninstallRefusal(target, { src: tam }), /không phải thư mục cài Nhịp/);
+    // Không nhận nhầm: có tệp không thuộc gói, hay chỉ có tệp tên chung chung
+    const la = path.join(root, 'la');
+    put(la, 'js/app.js', 'goi'); put(la, 'Bao cao.docx', 'cua toi');
+    assert.match(uninstallRefusal(la, { src }), /không phải thư mục cài Nhịp/, 'có tệp không thuộc gói');
+    assert.throws(() => uninstall(la, { src }), /không phải thư mục cài Nhịp/);
+    assert.ok(has(la, 'Bao cao.docx') && has(la, 'js/app.js'), 'từ chối thì không xoá gì');
+    const chung = path.join(root, 'chung');
+    put(chung, 'README.md'); put(chung, 'index.html');
+    assert.match(uninstallRefusal(chung, { src }), /không phải thư mục cài Nhịp/, 'không có tệp mã nào của Nhịp');
+
+    // "Gỡ sạch" hai lượt như trình gỡ: lượt đầu ghi dấu "đang cài" rồi giữ tệp gỡ lại và dấu, lượt xoá dữ liệu xoá nốt
+    uninstall(target, { src, keepRetry: true });
+    assert.ok(has(target, MARKER), 'lượt đầu ghi dấu: lượt sau, kể cả trình gỡ cũ (chỉ nhận dấu), vẫn nhận ra thư mục');
+    assert.equal(marker(target).dangCai, true);
+    assert.equal(uninstallRefusal(target, { src: path.join(root, 'khong-phai-goi') }), null, 'có dấu thì gỡ được, không cần dò theo gói');
+    uninstall(target, { src, wipeData: true });
+    assert.ok(!fs.existsSync(target), 'không còn thư mục cài dở');
+
+    // Gỡ giữ dữ liệu học: tệp ứng dụng hết, chỉ còn dấu (như mọi bản cài: gỡ sạch sau vẫn được) và tệp giữ chỗ của dữ liệu học
+    const t2 = path.join(root, 'Nhip2');
+    oldPartial(src, t2, 6);
+    uninstall(t2, { src });
+    const left = fs.existsSync(t2) ? fs.readdirSync(t2, { recursive: true }).map(String).filter((r) => fs.statSync(path.join(t2, r)).isFile()) : [];
+    for (const r of left) assert.ok(r === MARKER || r.startsWith('tai-lieu'), `còn sót ${r}`);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('CAI-1: trình gỡ thật (install.mjs --uninstall --yes --xoa-du-lieu) gỡ hết thư mục cài dở do trình cài cũ để lại', () => {
+  const root = tmp('nhip-go-do-that-');
+  const src = path.join(root, 'goi'), target = path.join(root, 'Nhip');
+  try {
+    realishPackage(src);
+    oldPartial(src, target);
+    const env = { ...process.env, NHIP_LNK_DIRS: path.join(root, 'loi-tat'), NHIP_MAC_APPS: path.join(root, 'Apps'), NHIP_REG_KEY: 'HKCU:\\Software\\NhipKiemThu\\KhongDung' };
+    delete env.NODE_TEST_CONTEXT;
+    const r = spawnSync(process.execPath, [path.join(src, 'tools', 'install.mjs'), '--uninstall', '--target', target, '--yes', '--xoa-du-lieu'],
+      { cwd: root, encoding: 'utf8', timeout: 120000, windowsHide: true, env });
+    const out = `${r.stdout}${r.stderr}`;
+    assert.equal(r.status, 0, out);
+    assert.ok(!fs.existsSync(target), `không còn thư mục cài dở\n${out}`);
+  } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
 
 // ---------- CAI-2: ổ đầy ----------

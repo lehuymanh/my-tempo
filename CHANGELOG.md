@@ -4,6 +4,33 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+### Cài đặt
+- **Gỡ được thư mục cài dở của bản cũ (phần còn lại của CAI-1):** trình gỡ nhận thư mục chỉ chứa tệp của gói, chưa có dấu `.nhip-cai-dat.json`, do trình cài 2.4.0 trở về trước bị dừng giữa chừng để lại, và chỉ xoá đúng các tệp đó. Trước khi xoá, trình gỡ ghi dấu vào thư mục, nên lượt xoá dữ liệu của "gỡ sạch" và lần gỡ lại (kể cả bằng tệp gỡ cũ trong thư mục đó) vẫn nhận ra. Thư mục có tệp lạ vẫn bị từ chối như cũ.
+
+## [2.5.0] — 2026-12-16
+
+Bản v8: sửa các lỗi đang làm hỏng tính năng, giọng đọc nhanh hơn, gom thêm đề và luyện đề vào một trang, chuẩn bị Oxford trỏ ảnh, cài đặt chắc chắn hơn và điều hướng gọn lại.
+
+### Sửa lỗi đang hỏng (v8-0)
+- **Từ điển Hình ảnh:** nút nghe, nghe chậm và nghe câu ví dụ phát lại được (trước đó gọi một hàm không tồn tại nên im lặng).
+- **Ghi chú:** không còn mất chữ chưa lưu khi bấm sang ghi chú khác, gõ ô tìm, đổi bộ lọc hay bấm Ghim lúc đang viết.
+- **Đề dạng phiếu trả lời** (đề in PDF, không có chữ): không mở quiz trống nữa; có dòng nói rõ câu hỏi nằm ở đâu.
+- **Oxford:** bước gộp giữ số chú thích trên tranh, id ổn định, không ghi đè dữ liệu Stage nếu không có `--force`.
+- **Cập nhật Nhịp** ghi tệp mới rồi mới đổi tên, bị ngắt giữa chừng không để lại tệp cụt. Trình cài Nói & Viết báo ngay máy chưa hỗ trợ (Mac Intel, macOS dưới 14, Windows ARM64) thay vì chạy rồi hỏng.
+- **Kiểm thử:** test cài đặt macOS kín (không gọi mạng thật); CI chạy trên cả Windows và Ubuntu.
+
+### Giọng đọc nhanh (v8-1)
+- Bộ máy nạp sẵn giọng Kokoro ngay khi khởi động và giữ trong bộ nhớ 30 phút (trước là 5); mỗi tệp mô hình chỉ kiểm SHA-256 một lần cho tới khi tệp đổi; âm đã có trong bộ đệm được trả trước khi phiên âm.
+- ONNX dùng tối đa 4 luồng và không quay chờ, nên ít tranh CPU khi đang ghi âm.
+- Trình duyệt: giọng Mỹ/Anh không còn chờ danh sách giọng hệ điều hành (tới 1,5 giây trên máy không có giọng); bấm sang thẻ khác thì lượt tải cũ bị huỷ; thẻ ôn tải trước giọng của thẻ kế tiếp; đoạn dài phát câu đầu ngay rồi nối các câu sau, không còn rơi về giọng máy khi dài hơn 800 ký tự.
+- **Nạp giọng Kokoro nhanh hơn:** lần đầu nạp, bộ máy lưu bản mô hình đã tối ưu cho chính máy này (`tts-optimized/` trong thư mục dữ liệu, gắn với SHA-256 của mô hình, phiên bản onnxruntime, hệ điều hành và loại CPU), các lần sau nạp thẳng bản đó, nhanh gần gấp đôi (máy ảo 4 nhân: khoảng 0,9 s còn 0,5 s), giọng không đổi. Không lưu được hoặc bản lưu hỏng thì dùng mô hình gốc và dựng lại; xoá giọng đọc thì xoá cả bản này. fp16 vẫn là mặc định.
+
+### Đề & sách, luyện đề (v8-2)
+- Trang **Đề & sách** thay trang Bài tập, với một nút **Thêm** (Dựng đề từ tệp, Bảng đề, Nhập gói .zip tự nhận đề hay sách, Nhờ trợ lý, Ghi điểm bài làm trên giấy) và ba tab Đề thi · Bài tập buổi học · Sách. Đường dẫn cũ `#/practice` vẫn mở được.
+- Mỗi đề là một thẻ: số câu, điểm lần cuối, số lỗi chưa sửa, nút **Thi thật**, **Luyện theo Part**, **Xem lại lần cuối** và menu ⋯. Từ trang Hôm nay tới câu đầu của đề chưa làm còn 2 lần bấm.
+- Xem lại được mọi lần thi; **Lỗi của đề này** mở Sổ lỗi sai đã lọc theo đề, **Mở bài** đưa về đúng câu; đề tự chấm khoá ô điểm tay; "Có giải thích ngay" là lựa chọn của Luyện, chỉ hiện khi đề có chữ.
+- Mở bằng `index.html` thì nút nhập vẫn hiện và nói rõ cần mở bằng biểu tượng Nhịp; lỗi nhập gói đề viết lại bằng lời dễ hiểu.
+
 ### Từ điển Hình ảnh: Oxford trỏ ảnh (v8-3, lô 0: mã, chưa có dữ liệu)
 - **Khuôn toạ độ** (`tools/lib/oxford-geo.mjs`, `js/domain/visual-dict.js`): mỗi từ Oxford giữ `no`, id `ox<trang>_<no>`, thêm tuỳ chọn `marks` (tâm số trên tranh, 0–1, có thể ở trang đối diện) và `focus` (khung hình, cắt bằng CSS khi hiển thị, không thành tệp ảnh). `oxford-merge` và catalog (Node, Python) mang theo; ứng dụng làm sạch khi nạp, thiếu thì hiện như cũ.
 - **Trang sách:** nút tròn trên từng số, chọn từ thì khoanh số và mờ số khác, rê chuột hoặc Tab vào dòng danh sách thì số sáng lên; dùng được bằng bàn phím, tôn trọng giảm chuyển động. **Tấm lọc đỏ** ở trang Oxford ẩn danh sách từ, chỉ còn số.
@@ -11,7 +38,7 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Kiểm và công cụ soạn:** `node tools/visual-dict/oxford-check.mjs` (mỗi số có chấm, không chấm mồ côi, vùng chứa chấm, độ phủ từng trang); `#/visual-dict?toado=1` in toạ độ và đoạn JSON để chép tay, không lưu gì.
 - **Sửa nhỏ:** mỗi Phần Oxford có tên riêng ("Oxford · Phần 2 · …") và nút "Nhập Phần"; nhập bộ của sách thứ hai gộp nghĩa mới vào thẻ đã có (kèm nguồn) thay vì bỏ qua; câu ví dụ ghi "Ví dụ do trợ lý soạn".
 
-### Cài đặt chắc chắn
+### Cài đặt chắc chắn (v8-4)
 - **Một chỗ tìm và tắt Nhịp đang chạy (`tools/install.mjs --chi-tat`):** trình cài và trình gỡ Nhip-Setup.exe gọi `install.mjs` (cùng `stopRunning`, `stopLeftoverProcesses` với gói zip, macOS và `--uninstall`, so cả đường dẫn 8.3) thay cho đoạn PowerShell riêng trong `nhip-setup.ps1`; không đụng chính mình và trình gỡ cha.
 - **Một chỗ gọi Windows PowerShell (`tools/lib/ps.mjs`):** trình cài, hộp thoại, OCR, Office, giọng Windows và kiểm tra chính tả đều bỏ `PSModulePath` của PowerShell 7 ở cùng một chỗ.
 - **Cookie đăng nhập theo cổng (`nhip_token_<cổng>`):** hai Nhịp ở hai cổng (vd. bản cài và bản chạy thử) không còn đăng xuất lẫn nhau; tên cũ vẫn được nhận.
@@ -21,6 +48,15 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Ổ đầy (CAI-2):** trình cài kiểm chỗ trống trước khi chép (phần còn thiếu cộng 32 MB dự phòng) và báo số MB cần và còn; ổ đầy giữa chừng (`ENOSPC`) thì trình cài và trình gỡ báo bằng tiếng Việt thay cho dòng lỗi Node, giữ tệp đã chép để lần sau chép tiếp.
 - **Cổng 5180 bị chương trình khác giữ (CAI-4):** `tools/server.mjs` thoát mã 3 khi cổng bận hoặc bị hệ điều hành giữ riêng (`EADDRINUSE`, `EACCES`), kèm câu báo tiếng Việt; `tools/launch.mjs` tự thử cổng trống kế tiếp trong 5180–5189, báo "Cổng X đang bận: dùng cổng Y.", hết cổng thì liệt kê các cổng bận.
 - **"node" trên PATH là tệp bọc `node.cmd` (CAI-5):** `Cai-dat-Nhip.cmd`, `Go-cai-dat-Nhip.cmd` (bước gỡ) và `Nhip.cmd` gọi node đó bằng `call`, nên không còn dừng im lặng sau khi node chạy xong; `runtime\node.exe` vẫn gọi thẳng.
+
+### Điều hướng (v8-5)
+- Năm nhóm: **Hôm nay** (Hôm nay, Lịch & buổi học) · **Luyện** (Ôn tập, Đề & sách, Nói & Viết, Sổ lỗi sai) · **Kho** (Từ vựng, Từ điển Hình ảnh, Ghi chú) · **Tiến độ** · **Khác**. Mỗi trang một tên ở thanh điều hướng, tiêu đề, Ctrl K và Hướng dẫn; đường dẫn cũ vẫn mở được, Ctrl K tìm theo tên cũ vẫn ra trang.
+- Đổi tên: Hành trình → Hôm nay, Lịch học → Lịch & buổi học, Ghi chú & Viết → Ghi chú, Nhật ký viết → Nhật ký tiếng Anh, Sổ từ vựng → Từ vựng, Lỗi sai → Sổ lỗi sai, Phương pháp → Phương pháp học, menu ⋯ → Khác, nút + → Tạo mới.
+- Lịch chọn ngày trong tháng không vẽ lại cả trang; số trên thanh điều hướng chỉ tính lại khi dữ liệu đổi; trang Tiến độ giữ chỗ trước khi số liệu về.
+- Không gọi Google Fonts nữa: chữ dùng phông của máy (Be Vietnam Pro, Newsreader, JetBrains Mono nếu máy đã cài).
+
+### Tài liệu
+- `docs/ke-hoach.md` là kế hoạch hiện hành duy nhất (v8); các kế hoạch cũ chuyển vào `docs/luu-tru/` và `engine/docs/luu-tru/`.
 
 ## [2.4.0] — 2026-12-13
 

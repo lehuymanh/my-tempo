@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import logging
 import os
+import platform
+import sys
 import threading
 import time
 import urllib.error
@@ -215,19 +218,97 @@ def _onnx_threads() -> int:
     return max(1, min(ONNX_MAX_THREADS, os.cpu_count() or 1))
 
 
-def _default_session_factory(model_path: Path) -> Any:
-    import onnxruntime as ort
-
+def _session_options(ort: Any) -> Any:
     opts = ort.SessionOptions()
     opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     opts.intra_op_num_threads = _onnx_threads()
     opts.inter_op_num_threads = 1
     opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
-    return ort.InferenceSession(
-        str(model_path),
-        sess_options=opts,
-        providers=["CPUExecutionProvider"],
-    )
+    return opts
+
+
+def _open_session(ort: Any, path: Path, opts: Any) -> Any:
+    return ort.InferenceSession(str(path), sess_options=opts, providers=["CPUExecutionProvider"])
+
+
+def _default_session_factory(model_path: Path) -> Any:
+    import onnxruntime as ort
+
+    return _open_session(ort, model_path, _session_options(ort))
+
+
+# The optimized graph that onnxruntime builds at load time is saved once (ORT format, built at
+# ORT_ENABLE_ALL) and then loaded with optimizations off, which roughly halves the load (about
+# 0.9 s down to 0.5 s for fp16 on a 4-core VM, same audio). The saved
+# graph can hold layouts for this CPU and this onnxruntime build, so it is made on the learner's
+# own machine, named after the model's SHA-256, the onnxruntime version, the OS and the CPU type,
+# and thrown away (back to the original model) if it ever fails to load.
+OPTIMIZED_DIR_NAME = "tts-optimized"
+
+
+def optimized_model_name(art: ModelArtifact, ort_version: str) -> str:
+    machine = (platform.machine() or "cpu").lower()
+    return f"{art.variant}-{art.sha256[:16]}-ort{ort_version}-{sys.platform}-{machine}.ort"
+
+
+def _remove_quietly(path: Path) -> None:
+    with contextlib.suppress(OSError):
+        path.unlink(missing_ok=True)
+
+
+def _prune_optimized(folder: Path, variant: str, keep: Path) -> None:
+    for p in folder.glob(f"{variant}-*"):
+        if p != keep:
+            _remove_quietly(p)
+
+
+def load_session_with_optimized_cache(
+    model_path: Path, art: ModelArtifact, folder: Path, ort: Any = None
+) -> tuple[Any, str]:
+    """Open an ONNX session, preferring the saved optimized graph and making it on first use.
+
+    Returns (session, source): source is "optimized" (loaded the saved graph), "optimized-new"
+    (built and saved it now) or "original" (saving failed; the plain model is used). Never
+    raises for a problem with the saved graph; only a broken original model raises.
+    """
+    if ort is None:
+        import onnxruntime as ort
+
+    cached = folder / optimized_model_name(art, ort.__version__)
+    if cached.is_file():
+        try:
+            opts = _session_options(ort)
+            # Already optimized: loading it again with optimizations on would redo the work.
+            opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+            opts.add_session_config_entry("session.load_model_format", "ORT")
+            return _open_session(ort, cached, opts), "optimized"
+        except Exception as exc:
+            log.info("Optimized Kokoro model unusable, rebuilding: %s", type(exc).__name__)
+            _remove_quietly(cached)
+
+    tmp = folder / f"{cached.name}.{os.getpid()}.tmp"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        opts = _session_options(ort)
+        opts.optimized_model_filepath = str(tmp)
+        # ORT format, not .onnx: an fp16 graph saved as .onnx after full optimization plays
+        # different audio (measured max difference 0.27-0.57); the .ort file plays the same.
+        opts.add_session_config_entry("session.save_model_format", "ORT")
+        sess = _open_session(ort, model_path, opts)
+    except Exception as exc:
+        _remove_quietly(tmp)
+        log.info("Could not save optimized Kokoro model: %s", type(exc).__name__)
+        return _open_session(ort, model_path, _session_options(ort)), "original"
+    try:
+        if tmp.is_file() and tmp.stat().st_size > 0:
+            os.replace(tmp, cached)
+            _prune_optimized(folder, art.variant, cached)
+            return sess, "optimized-new"
+    except OSError as exc:
+        log.info("Could not keep optimized Kokoro model: %s", type(exc).__name__)
+    finally:
+        _remove_quietly(tmp)
+    return sess, "original"
 
 
 def _default_opener(url: str, timeout: float = 30.0) -> Any:
@@ -249,11 +330,14 @@ class TtsEngine:
         self.cfg = cfg
         self.enabled = cfg.tts.enabled
         self.unload_after_idle_s = unload_after_idle_s
-        self._session_factory = session_factory or _default_session_factory
+        # A custom factory (tests) gets the plain model path; the default path also keeps the
+        # optimized graph described above load_session_with_optimized_cache().
+        self._session_factory = session_factory
         self._url_opener = url_opener or _default_opener
         self._lock = threading.Lock()
         self._session: Any = None
         self._session_variant: str | None = None
+        self._session_source: str | None = None
         self._voice_packs: dict[str, np.ndarray] = {}
         # Files whose SHA-256 already matched, by path -> (size, mtime_ns). Hashing the ~160 MB
         # model took most of a cold start, and the old single (variant, voice) key re-hashed it
@@ -289,6 +373,10 @@ class TtsEngine:
     @property
     def cache_dir(self) -> Path:
         return self.cfg.paths.data_dir / "tts-cache"
+
+    @property
+    def optimized_dir(self) -> Path:
+        return self.cfg.paths.data_dir / OPTIMIZED_DIR_NAME
 
     def _cache_stats(self) -> dict[str, int]:
         if not self.cache_dir.is_dir():
@@ -367,6 +455,8 @@ class TtsEngine:
             "cache": self._cache_stats(),
             # The model is loaded and the next request skips the cold start.
             "warm": self._session is not None,
+            # The loaded model came from the saved optimized graph (faster next load).
+            "optimized": self._session_source in ("optimized", "optimized-new"),
         }
 
     def resolve_voice(self, accent: str = "us", voice: str | None = None) -> VoiceArtifact:
@@ -395,7 +485,13 @@ class TtsEngine:
             raise TtsUnavailable(self._error)
 
         if self._session is None or self._session_variant != art.variant:
-            self._session = self._session_factory(model_path)
+            if self._session_factory is not None:
+                self._session = self._session_factory(model_path)
+                self._session_source = "custom"
+            else:
+                self._session, self._session_source = load_session_with_optimized_cache(
+                    model_path, art, self.optimized_dir
+                )
             self._session_variant = art.variant
         if voice_id not in self._voice_packs:
             raw = np.fromfile(voice_path, dtype=np.float32)
@@ -657,6 +753,7 @@ class TtsEngine:
             with self._lock:
                 self._session = None
                 self._session_variant = None
+                self._session_source = None
                 self._voice_packs.clear()
                 self._verified.clear()
                 self._error = ""
@@ -709,6 +806,10 @@ class TtsEngine:
         if self.cache_dir.is_dir():
             for p in self.cache_dir.glob("*.wav*"):
                 p.unlink(missing_ok=True)
+        if self.optimized_dir.is_dir():
+            for p in self.optimized_dir.iterdir():
+                if p.is_file():
+                    p.unlink(missing_ok=True)
         self._error = ""
         return self.status()
 
@@ -716,6 +817,7 @@ class TtsEngine:
         with self._lock:
             self._session = None
             self._session_variant = None
+            self._session_source = None
             self._voice_packs.clear()
             if self._timer:
                 self._timer.cancel()

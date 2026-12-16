@@ -12,17 +12,19 @@
 | Chặng | Nội dung | PR | Trạng thái |
 | --- | --- | --- | --- |
 | v8-0 | Sửa lỗi đang hỏng | #51 | Xong, đã gộp |
-| v8-1 lô A, C | Giọng đọc nhanh: nạp sẵn, cache, phát theo câu | #52 | Có PR, chờ gộp |
-| v8-1 lô B | So mô hình, giảm beam, chạy song song | | Chờ số đo độ trễ thật trên máy người học |
-| v8-2 | Trang Đề & sách, luyện đề | #54 | Có PR, chờ gộp |
-| v8-3 lô 0 | Oxford trỏ ảnh: phần mã | #55 | Có PR, chờ gộp |
+| v8-1 lô A, C | Giọng đọc nhanh: nạp sẵn, cache, phát theo câu | #52 | Xong, đã gộp |
+| v8-1 nạp nhanh | Lưu bản fp16 đã tối ưu (định dạng ORT) trên máy người học | #61 | Xong, đã gộp; chưa chạy với mô hình thật trên máy người học |
+| v8-1 lô B | So mô hình, giảm beam, chạy song song | | Chờ số đo độ trễ thật trên máy người học; số đo trên máy ảo: int8 không nhanh hơn fp16 khi mô hình đã nạp sẵn, giữ fp16 |
+| v8-2 | Trang Đề & sách, luyện đề | #54 | Xong, đã gộp |
+| v8-3 lô 0 | Oxford trỏ ảnh: phần mã | #55 | Xong, đã gộp |
 | v8-3 lô 1 | Oxford trỏ ảnh: chạy với dữ liệu thật | | Chưa bắt đầu, chạy trên máy người học |
-| v8-4 | Cài đặt chắc chắn | #56 | Có PR, chờ gộp |
-| v8-4 CI | Ma trận CI cho test cài đặt trên Windows, macOS | #53 | Thuộc việc thử chân dung, trình cài |
-| v8-5 | Điều hướng | | Chưa bắt đầu |
-| Tài liệu | Một kế hoạch, dọn kế hoạch cũ vào `luu-tru/` | | Xong trên nhánh `docs/v8-mot-ke-hoach`, chờ PR |
+| v8-4 | Cài đặt chắc chắn | #56 | Xong, đã gộp |
+| v8-4 sửa lỗi | Cài dở, ổ đầy, cổng bận, `node.cmd` (CAI-1, 2, 4, 5) | #60 | Xong, đã gộp |
+| v8-4 CI | Ma trận CI cho test cài đặt trên Windows, macOS | #53 | Có PR, chưa gộp, không thuộc `2.5.0` |
+| v8-5 | Điều hướng | #57 | Xong, đã gộp |
+| Tài liệu | Một kế hoạch, dọn kế hoạch cũ vào `luu-tru/` | #58 | Xong, đã gộp |
 | CI theo sau | Bốn việc ở mục CI bên dưới | | Chưa bắt đầu |
-| Phát hành | `2.5.0` | | Chờ mọi PR v8 gộp, người học duyệt |
+| Phát hành | `2.5.0` | #59 | Phiên bản và `CHANGELOG.md` đã gộp; chờ người học duyệt rồi gắn tag `v2.5.0` |
 
 ## Phiên bản đã phát hành
 
@@ -38,7 +40,7 @@ Bảng này thay bảng phiên bản trong kế hoạch v7 (bảng đó ghi `2.3
 | `2.3.2` | 2026-12-11 | Mở Nhịp trong cửa sổ riêng | Ngoài kế hoạch |
 | `2.3.3` | 2026-12-11 | Trình cài tắt Nhịp đàng hoàng; đường dẫn tên ngắn 8.3 | Ngoài kế hoạch |
 | `2.4.0` | 2026-12-13 | Giọng Kokoro-82M offline (v7-3); chuyển động (v7-5); nút khởi động lại bộ máy, mở rộng `ui-smoke.py`, `features-e2e.py` (v7-6); sách Oxford; "Gặp lại trong đề"; gói đề thành zip (PR #47); luyện theo Part (PR #46); sửa lỗi P0 đến P2 | v7 và ngoài kế hoạch |
-| `2.5.0` | Dự kiến | Các chặng v8 | v8 |
+| `2.5.0` | 2026-12-16 (chờ gắn tag) | Sửa lỗi đang hỏng (v8-0); giọng đọc nhanh, nạp Kokoro nhanh hơn (v8-1); Đề & sách, luyện đề (v8-2); Oxford trỏ ảnh lô 0 (v8-3); cài đặt chắc chắn và sửa 4 lỗi bộ cài (v8-4); điều hướng 5 nhóm (v8-5) | v8 |
 
 Ghi chú: gói đề zip và luyện theo Part được gộp trước tag `v2.4.0` nên có trong bản này, dù mục `2.4.0` của `CHANGELOG.md` không ghi riêng.
 
