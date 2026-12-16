@@ -286,11 +286,16 @@ export function isNhipDir(dir) {
   return !!(pkg && pkg.name === 'nhip-toeic' && fs.existsSync(path.join(dir, 'index.html')) && fs.existsSync(path.join(dir, 'tools', 'install.mjs')));
 }
 
-/** Lý do không được gỡ thư mục này (null: được). */
-export function uninstallRefusal(target) {
+/**
+ * Lý do không được gỡ thư mục này (null: được). Bản cài dở chưa có dấu nhận bản cài (trình cài 2.4.0 trở về trước bị dừng giữa
+ * lúc chép) cũng gỡ được: mọi tệp trong đó là tệp của gói src (isPartialCopy), nên trình gỡ chỉ xoá đúng tệp của Nhịp. Chỉ dò khi
+ * src là gói hay bản cài Nhịp: bản sao install.mjs trong thư mục tạm của Go-cai-dat-Nhip.cmd thì src là chính thư mục tạm, không dò.
+ */
+export function uninstallRefusal(target, { src = SRC } = {}) {
   if (protectedDirs().has(norm(target))) return `${target} là thư mục hệ thống hoặc thư mục cá nhân, không phải thư mục cài Nhịp`;
   if (!fs.existsSync(target)) return `không thấy ${target}`;
-  if (!isNhipDir(target)) return `${target} không phải thư mục cài Nhịp (không có ${MARKER})`;
+  const partial = () => norm(src) !== norm(target) && isNhipDir(src) && isPartialCopy(target, src);
+  if (!isNhipDir(target) && !partial()) return `${target} không phải thư mục cài Nhịp (không có ${MARKER})`;
   // Kho mã nguồn (git clone) có cùng cấu trúc với bản cài: không bao giờ gỡ nó
   if (fs.existsSync(path.join(target, '.git'))) return `${target} là kho mã nguồn (có .git), không phải bản cài`;
   return null;
@@ -300,7 +305,8 @@ export function uninstallRefusal(target) {
  * Bản cài dở chưa có dấu nhận bản cài (trình cài trước 2.5 chép tệp rồi mới ghi dấu; bị tắt ngay sau khi tạo thư mục): mọi tệp
  * trong dir nằm đúng đường dẫn của một tệp trong gói src (hoặc tệp tạm "<tệp>.moi" của writeAtomic), và có ít nhất một tệp trong
  * thư mục mã của Nhịp (CODE_DIRS), không chỉ README.md hay index.html. Không đi vào liên kết tượng trưng; quá limit tệp thì thôi
- * (thư mục lớn của người khác). Cài đè chỉ ghi lên đúng các đường dẫn của gói, nên không đụng tệp nào khác.
+ * (thư mục lớn của người khác). Cài đè chỉ ghi lên đúng các đường dẫn của gói, gỡ chỉ xoá đúng các tệp đó, nên không đụng tệp nào
+ * khác.
  */
 export function isPartialCopy(dir, src = SRC, { limit = 20000 } = {}) {
   let pkg;
@@ -894,9 +900,12 @@ const isLast = (r) => RETRY_FILES.has(r) || r === MARKER;
  * Tệp gỡ lại và dấu nhận bản cài chỉ bị xoá khi mọi tệp khác thuộc phạm vi lượt này đã hết (kể cả sót từ lượt trước).
  * Trả số tệp đã xoá (thuộc tính failed: danh sách tệp không xoá được).
  */
-export function uninstall(target, { wipeData = false, keepRetry = false } = {}) {
-  const refused = uninstallRefusal(target);
+export function uninstall(target, { wipeData = false, keepRetry = false, src = SRC } = {}) {
+  const refused = uninstallRefusal(target, { src });
   if (refused) throw new Error(`không gỡ: ${refused}`);
+  // Bản cài dở chưa có dấu (trình cài cũ): ghi dấu "đang cài" trước khi xoá, để lượt sau (lượt xoá dữ liệu của "gỡ sạch", gỡ lại khi
+  // còn tệp bị khoá, kể cả bằng Go-cai-dat-Nhip.cmd cũ trong thư mục đó) vẫn nhận ra thư mục là của Nhịp. Dấu được xoá như mọi bản cài.
+  if (!isNhipDir(target)) { try { writeMarker(target, { dangCai: true }); } catch { /* không ghi được thì lượt này vẫn gỡ */ } }
   let removed = 0;
   const failed = [];
   // Liên kết tượng trưng: fs.rmSync chỉ xoá chính liên kết, không đụng tới tệp hay thư mục nó trỏ tới
