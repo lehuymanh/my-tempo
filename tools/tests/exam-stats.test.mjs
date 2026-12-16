@@ -1,5 +1,5 @@
 /**
- * Hoàn thiện phòng thi, phía ứng dụng (docs/ke-hoach-v3.md §C3, mục 0.2 dòng 9):
+ * Hoàn thiện phòng thi, phía ứng dụng (docs/luu-tru/ke-hoach-v3.md §C3, mục 0.2 dòng 9):
  *  - câu băng đang đọc theo mốc (TA.exam.currentCue, playingIdxs), tô trên phiếu trả lời và màn ba câu, không đổi luật Thi thật;
  *  - thời gian một lần thi ở màn kết quả (TA.exam.timing: theo Part, câu lâu nhất, câu trả lời phút cuối, câu bỏ trống,
  *    phần đọc so với giới hạn), so với các lần trước (TA.exam.compare, scoreTimeline: cùng đề, các đề khác, điểm ghi tay),

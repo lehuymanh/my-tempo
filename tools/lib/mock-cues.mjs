@@ -1,5 +1,5 @@
 /**
- * Mốc câu (`cues`) của băng nghe suy từ khoảng lặng (docs/ke-hoach-v3.md §C3; lệnh `mock cues` của tools/lib/mock.mjs).
+ * Mốc câu (`cues`) của băng nghe suy từ khoảng lặng (docs/luu-tru/ke-hoach-v3.md §C3; lệnh `mock cues` của tools/lib/mock.mjs).
  * Hàm thuần: không đọc đĩa, không nạp mã ứng dụng; nơi gọi đưa vào danh sách khoảng lặng (TA.dictation.silenceBoundaries) và
  * cấu trúc câu của băng (từ TA.exam.items).
  *

@@ -1,5 +1,5 @@
 /**
- * Truy cập mạng của lệnh audio, image, ipa và dict (ADR-003 quyết định 2 và 6; docs/ke-hoach-v3.md §A1): Wiktionary
+ * Truy cập mạng của lệnh audio, image, ipa và dict (ADR-003 quyết định 2 và 6; docs/luu-tru/ke-hoach-v3.md §A1): Wiktionary
  * (bản ghi phát âm, phiên âm, nghĩa), vi.wiktionary (nghĩa tiếng Việt), Datamuse (đồng nghĩa, collocation), Wikimedia
  * Commons (giấy phép, tác giả, tệp), Openverse (ảnh dự phòng). Không phụ thuộc thư viện.
  *

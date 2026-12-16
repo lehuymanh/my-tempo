@@ -125,7 +125,7 @@ Chỉ dùng để đo thử ở Giai đoạn 5-PA (nhóm `pa` và `scripts/pa0_*
 Từ bản 0.5.0, bộ cài kèm bản INT8 của `wav2vec2-xlsr-53-espeak-cv-ft` (xem bảng phát hành ở trên). ZIPA và
 wav2vec2-lv-60 chỉ dùng để so sánh, không phát hành.
 
-### Thêm ở Giai đoạn W (TOEIC Writing, docs/PLAN_WRITING.md)
+### Thêm ở Giai đoạn W (TOEIC Writing, docs/luu-tru/PLAN_WRITING.md)
 
 | Gói | Phiên bản | Giấy phép | Ghi chú |
 |---|---|---|---|

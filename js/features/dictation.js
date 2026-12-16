@@ -1,5 +1,5 @@
 /**
- * Nghe chép chính tả (docs/ke-hoach-v3.md §B1; ADR-005 §2.3):
+ * Nghe chép chính tả (docs/luu-tru/ke-hoach-v3.md §B1; ADR-005 §2.3):
  *   #/dictation          danh sách mọi bài chép, câu đến lượt ôn
  *   #/dictation/:id?i=   màn giới thiệu → chép từng câu (chế độ tập trung) → kết quả; "Đánh dấu câu" sửa mốc
  * Lõi chấm, tách câu, gợi ý, lịch trong lượt: TA.dictation (js/domain/dictation-engine.js); bản ghi, tiến độ: TA.dictations.

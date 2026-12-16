@@ -1,5 +1,5 @@
 /**
- * Trang "Tạo đề thi thử" (#/mock/new, docs/ke-hoach-v3.md §C2): người học tự dựng một đề TOEIC đầy đủ cho phòng thi (#/exam), không cần
+ * Trang "Tạo đề thi thử" (#/mock/new, docs/luu-tru/ke-hoach-v3.md §C2): người học tự dựng một đề TOEIC đầy đủ cho phòng thi (#/exam), không cần
  * trợ lý. Bốn bước: 1 Thông tin (tên, ngày, nguồn, phần thi) · 2 Chọn tệp (kéo thả MP3 một hoặc nhiều, PDF đề in, ảnh) · 3 Đáp án
  * (dán khoá, xem lưới câu) · 4 Tạo đề → POST /api/mock (tools/lib/mock.mjs createMock: cùng lõi với `node tools/content.mjs mock new`).
  *

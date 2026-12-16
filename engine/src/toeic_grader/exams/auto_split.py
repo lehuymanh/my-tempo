@@ -3,7 +3,7 @@
 `AutoSplitter.start` runs the split job of `split_exam` (pictures of Q3-4 and Q8, Whisper drafts
 of the questions, sample answers and Q1-2 passages) in the background once the marks are saved,
 then writes what it found into the timing file. Only empty fields are filled; whatever the user
-typed is kept (docs/PLAN_UI_REDESIGN.md §4.3, decision A).
+typed is kept (docs/luu-tru/PLAN_UI_REDESIGN.md §4.3, decision A).
 
 `exam_board` is the "11 cells" board of the import card and the home page: per question, green
 (ready), amber (worth a look, with short reasons) or red (no marks yet).

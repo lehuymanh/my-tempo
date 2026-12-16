@@ -18,11 +18,11 @@
  * GET /api/spell?w= (chính tả, bộ kiểm tra của Windows, offline) · GET /api/ipa?w=&pos=&accent= (phiên âm Wiktionary, GỌI MẠNG:
  *   ứng dụng chỉ gọi khi người học bấm "Tìm phiên âm" hoặc bật tự tìm; trả thêm ipa2 (giọng còn lại) và check: kiểm chéo
  *   với lõi từ điển data/tu-dien-loi.js, tools/lib/ipa.mjs crossCheck).
- * GET /api/dict?w=&pos=&online=0|1 → { word, core, online, merged } (docs/ke-hoach-v3.md §A1): core = tra lõi offline
+ * GET /api/dict?w=&pos=&online=0|1 → { word, core, online, merged } (docs/luu-tru/ke-hoach-v3.md §A1): core = tra lõi offline
  *   data/tu-dien-loi.js; online = Wiktionary, vi.wiktionary, Datamuse (GỌI MẠNG, chỉ khi online=1: người học bấm "Tra trực
  *   tuyến" hoặc bật trong Cài đặt; đệm trong bảng SQLite dict_cache 180 ngày); merged = khối "dict" đúng schema.
  * POST /api/mock {date, title, parts?, cau?, docPhut?, source?, time?, key?, sessionId?, dryRun?, files: [{path: 'content/_inbox/<ngày>/<tên>',
- *   role: audio|pdf|image|key, name?}]} → dựng đề thi thử (docs/ke-hoach-v3.md §C2; tools/lib/mock.mjs createMock, cùng lõi với
+ *   role: audio|pdf|image|key, name?}]} → dựng đề thi thử (docs/luu-tru/ke-hoach-v3.md §C2; tools/lib/mock.mjs createMock, cùng lõi với
  *   `node tools/content.mjs mock new`; parts: full|L|R|mini, cau: dải số câu của đề gốc "1-4,7-19,101-115", docPhut: số phút phần Đọc: mini
  *   test và đề có cấu trúc riêng): tệp phải nằm trong content/_inbox/ (trang gửi tệp lên bằng /api/upload trước), `name` là tên
  *   gốc để xếp tệp nghe, ảnh theo tên (hộp thư thêm -2 khi trùng tên); xong thì chạy build để SSE `content` báo trang nạp lại.
@@ -31,7 +31,7 @@
  *   role "table": bảng đề (.csv, .tsv, .xlsx theo mẫu docs/mau/de-thi.csv, Aiken, GIFT; một bảng, tối đa 8 MB) → importMock, cùng lõi với
  *   `node tools/content.mjs mock import`: số câu, Part, đáp án, chữ đề theo bảng (không kèm parts, cau); kết quả thêm format, sheet; lỗi của bảng
  *   (từng hàng) trả 400 và không ghi gì; tệp cột audio, image của bảng cũng chỉ nhận trong content/_inbox/.
- * Tệp lớn theo luồng (tools/lib/stream.mjs, docs/ke-hoach-v3.md §2.1): tệp tĩnh và GET|HEAD /api/files/:id hỗ trợ Range
+ * Tệp lớn theo luồng (tools/lib/stream.mjs, docs/luu-tru/ke-hoach-v3.md §2.1): tệp tĩnh và GET|HEAD /api/files/:id hỗ trợ Range
  * (206, 416); PUT /api/files/:id và POST /api/inbox ghi luồng vào tệp tạm ẩn rồi đổi tên, trần 4 GB cho âm thanh, video,
  * 200 MB cho tệp khác (413), ổ đĩa còn dưới 2 × cỡ tệp thì 507. Tải lên chia khúc kiểu tus, tiếp tục được:
  *   POST /api/upload {name, size, type, target: 'files'|'inbox', date?, note?, kind?, title?, id?, addedAt?} → 201 {id, offset}, Location
@@ -741,7 +741,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     }
   }
 
-  // ---------- Từ điển: lõi offline, tra trực tuyến khi được phép (docs/ke-hoach-v3.md §A1) ----------
+  // ---------- Từ điển: lõi offline, tra trực tuyến khi được phép (docs/luu-tru/ke-hoach-v3.md §A1) ----------
   const cacheGet = h.db.prepare('SELECT json, fetched_at AS at FROM dict_cache WHERE word = ? AND pos = ?');
   const cachePut = h.db.prepare('INSERT INTO dict_cache (word, pos, json, fetched_at) VALUES (?, ?, ?, ?) ON CONFLICT(word, pos) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at');
   async function dictOnline(w, pos) {
@@ -890,7 +890,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     }
   }
 
-  // ---------- Đề thi thử: POST /api/mock (docs/ke-hoach-v3.md §C2; lõi tools/lib/mock.mjs, cùng lệnh `mock new` của CLI) ----------
+  // ---------- Đề thi thử: POST /api/mock (docs/luu-tru/ke-hoach-v3.md §C2; lõi tools/lib/mock.mjs, cùng lệnh `mock new` của CLI) ----------
   const MOCK_ROLES = ['audio', 'pdf', 'image', 'key', 'table'];
   let mockChain = Promise.resolve(); // mỗi lần một yêu cầu: hai lần "Tạo" cùng lúc không giẫm lên nhau
   /** Đường dẫn trong hộp thư → tệp thật đã qua realpath: nằm trong content/_inbox/, không phải tệp ẩn, tệp tạm hay _meta.json. */

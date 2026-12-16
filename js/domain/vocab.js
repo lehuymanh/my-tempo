@@ -781,7 +781,7 @@
 
   /**
    * Họ từ để hiện (bảng họ từ) và làm thẻ "Dạng từ": họ từ của tài liệu (family); không có thì họ từ trong khối tra từ điển
-   * (dict.family, liên kết phái sinh của WordNet) với chính từ đó ở đầu (docs/ke-hoach-v3.md §A1: không chép sang family).
+   * (dict.family, liên kết phái sinh của WordNet) với chính từ đó ở đầu (docs/luu-tru/ke-hoach-v3.md §A1: không chép sang family).
    */
   function familyFor(item) {
     const own = familyOf(item);

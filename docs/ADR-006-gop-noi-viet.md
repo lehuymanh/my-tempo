@@ -6,7 +6,7 @@ chỉnh lại sao cho mượt mà, chuyển động hiệu ứng đẹp, sinh đ
 **Deciders:** người học (chủ dự án).
 **Liên quan:** ADR-001 (script cổ điển, không ES modules), ADR-003 (máy chủ SQLite, MCP, không API trả phí trong
 app), ADR-004 (gói cài), ADR-005 (phòng thi không hoạt ảnh). Dữ kiện: `docs/nghien-cuu-gop-toeic-grader.md`;
-các bước: `docs/ke-hoach-v4-gop-noi-viet.md`.
+các bước: `docs/luu-tru/ke-hoach-v4-gop-noi-viet.md`.
 
 ## Context
 
@@ -40,7 +40,7 @@ các bước: `docs/ke-hoach-v4-gop-noi-viet.md`.
 6. **Màn thi L&R và S&W không hoạt ảnh**, như máy thi thật (Q4, ADR-005).
 7. **Nói & Viết chỉ chạy khi mở bằng `Nhip.cmd`** (ghi âm cần máy chủ); đường `file://` không có phần này (Q5).
 8. **Bỏ tải video YouTube** (yt-dlp, deno); vẫn nhận tệp video người học tự đưa vào (Q6).
-   *Đổi ngày 2026-12-08 (P6.1, `docs/ke-hoach-p6-speaking.md`, người học duyệt):* trang Thêm đề Speaking tải video
+   *Đổi ngày 2026-12-08 (P6.1, `docs/luu-tru/ke-hoach-p6-speaking.md`, người học duyệt):* trang Thêm đề Speaking tải video
    YouTube khi người học tự dán link (yt-dlp, deno; mỗi lần một video, không playlist, kênh; không đọc cookie trình
    duyệt). Agent vẫn không tự tải; chép chính tả vẫn chỉ nhúng.
 9. **Chấm:** cách chính là Claude Code tự động (`claude -p` với các cờ đã chốt ở Grader 0.7.1), rồi dán lời nhắn;
@@ -83,4 +83,4 @@ Chi tiết và nguồn: nghiên cứu §5.
 
 ## Action Items
 
-Theo các phase G1–G9 của `docs/ke-hoach-v4-gop-noi-viet.md`, mỗi phase dừng chờ duyệt.
+Theo các phase G1–G9 của `docs/luu-tru/ke-hoach-v4-gop-noi-viet.md`, mỗi phase dừng chờ duyệt.

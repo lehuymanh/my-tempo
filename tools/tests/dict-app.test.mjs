@@ -1,5 +1,5 @@
 /**
- * Từ điển trong ứng dụng (docs/ke-hoach-v3.md §A1, §A2): js/domain/dict.js (TA.dict: nạp lười lõi bằng thẻ <script>, tra lõi,
+ * Từ điển trong ứng dụng (docs/luu-tru/ke-hoach-v3.md §A1, §A2): js/domain/dict.js (TA.dict: nạp lười lõi bằng thẻ <script>, tra lõi,
  * khối dict từ lõi, kiểm chéo phiên âm), TA.vocab (inflections dùng lõi đã nạp, add giữ ipa2/dict, familyFor), giao diện
  * (js/features/shared/dict-view.js, nhãn mức độ trong views.js, TA.wordTools.dict), Cài đặt → Từ điển, trang Nguồn.
  * Hàm nào chép từ phía Node thì so với bản Node (tools/lib/dict-core.mjs, dict.mjs, ipa.mjs) trên lõi thật

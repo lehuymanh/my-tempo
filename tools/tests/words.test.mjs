@@ -189,7 +189,7 @@ test('Schema và kiểm tra: "ipaSource" chỉ nhận "wiktionary"; có ipaSourc
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-// ---------- Phiên âm chuẩn xác (docs/ke-hoach-v3.md §A2) ----------
+// ---------- Phiên âm chuẩn xác (docs/luu-tru/ke-hoach-v3.md §A2) ----------
 // Dòng thật của CMUdict (cmusphinx/cmudict, BSD) và Britfone 3.0.1 (MIT), chép nguyên văn
 const CMU = {
   record: 'R AH0 K AO1 R D', 'record(2)': 'R EH1 K ER0 D', schedule: 'S K EH1 JH UH0 L', 'schedule(2)': 'S K EH1 JH UW0 L',

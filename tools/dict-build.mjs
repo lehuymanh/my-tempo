@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Dựng lõi từ điển offline data/tu-dien-loi.js và data/tu-dien-loi.NOTICE.md (docs/ke-hoach-v3.md §A1, ADR-005 §1.5
+ * Dựng lõi từ điển offline data/tu-dien-loi.js và data/tu-dien-loi.NOTICE.md (docs/luu-tru/ke-hoach-v3.md §A1, ADR-005 §1.5
  * phương án C). Chạy một lần (hoặc khi muốn cập nhật nguồn); hai tệp sinh ra được commit và vào gói Windows.
  *
  *   node tools/dict-build.mjs [--src <thư mục nguồn>] [--yes] [--no-download] [--khong-bai-hoc] [--out <tệp.js>]

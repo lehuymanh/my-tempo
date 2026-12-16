@@ -1,5 +1,5 @@
 /**
- * Chặng P6.2 + P6.4 bước 1 (docs/ke-hoach-p6-speaking.md):
+ * Chặng P6.2 + P6.4 bước 1 (docs/luu-tru/ke-hoach-p6-speaking.md):
  *   11. Trang đánh mốc kiểm như bộ máy (exams/timing.py): đoạn đề chồng sang câu trước, đoạn đề chồng
  *       "Trả lời mẫu"/"Giáo viên chữa" của bất kỳ câu nào, mốc Chuẩn bị ngoài đoạn đề cuối, mốc Đọc tài
  *       liệu sai chỗ: đều là lỗi chặn lưu (trước đây trang báo hợp lệ rồi bộ máy trả 422).

@@ -7,7 +7,7 @@
 
 ## 0. Tóm tắt điều ảnh hưởng quyết định
 
-1. **Hai chương trình gần như không trùng tính năng:** Nhịp là sổ học + Listening & Reading (Part 1–7, `js/domain/toeic.js:1-17`); TOEIC Grader là Speaking & Writing (`G/src/toeic_grader/exams/timings.py:29-41`, `G/README.md:421-429`). Nhịp không có Speaking/Writing; chỉ có ghi âm "Đọc theo" không chấm trong chép chính tả (`js/features/dictation.js:1175-1180`, `docs/ke-hoach-v3.md:306`).
+1. **Hai chương trình gần như không trùng tính năng:** Nhịp là sổ học + Listening & Reading (Part 1–7, `js/domain/toeic.js:1-17`); TOEIC Grader là Speaking & Writing (`G/src/toeic_grader/exams/timings.py:29-41`, `G/README.md:421-429`). Nhịp không có Speaking/Writing; chỉ có ghi âm "Đọc theo" không chấm trong chép chính tả (`js/features/dictation.js:1175-1180`, `docs/luu-tru/ke-hoach-v3.md:306`).
 2. **Khác runtime tận gốc:** Nhịp = Node, 0 dependency, không `npm install` (`AGENTS.md:17`); Grader = Python 3.12 + faster-whisper, librosa, webrtcvad, onnxruntime, PyAV (`G/pyproject.toml:6-24`). Pipeline âm thanh không có bản Node tương đương sẵn (mục 5.3).
 3. **Harness trưởng thành nằm ở Nhịp:** AGENTS.md dạng bản đồ, skill, hook PostToolUse, quyền deny, eval chấm bằng mã, CI Windows (`docs/harness.html:233-280`, `.github/workflows/dong-goi-windows.yml:7-36`). Grader không có `AGENTS.md`, `CLAUDE.md`, `.github/` (đã `ls`), chỉ có 8 skill trong `G/.claude/skills/` (chưa commit, `git status`).
 4. **Xung đột chính sách cứng:** Nhịp cấm tải video/phụ đề YouTube (`AGENTS.md:86`); Grader tải YouTube bằng yt-dlp + deno (`G/pyproject.toml:27-40`, `G/README.md:527-535`). Nhịp cấm ES modules và framework (`AGENTS.md:87`); trang của Grader là `<script type="module">` (`G/src/toeic_grader/web/static/index.html:24`).
@@ -23,11 +23,11 @@
 | Mảng | Có gì | Nguồn |
 | --- | --- | --- |
 | Sổ học | Lịch buổi học, ghi chú Cornell, tự đánh giá, sổ lỗi sai, tiến độ so với điểm mục tiêu, chuỗi ngày học | `README.md:3`, `README.md:25-33`, `js/domain/stats.js:21-22` |
-| Từ vựng | Ôn giãn cách FSRS-6 (SM-2 cũ được chuyển), từ điển offline 11.420 từ, phiên âm kiểm chéo CMUdict/Britfone | `AGENTS.md:7`, `docs/ke-hoach-v3.md:31`, `data/tu-dien-loi.NOTICE.md:11-14` |
+| Từ vựng | Ôn giãn cách FSRS-6 (SM-2 cũ được chuyển), từ điển offline 11.420 từ, phiên âm kiểm chéo CMUdict/Britfone | `AGENTS.md:7`, `docs/luu-tru/ke-hoach-v3.md:31`, `data/tu-dien-loi.NOTICE.md:11-14` |
 | Bài tập | Làm bài có chấm, "Chấm lại theo đáp án mới" | `AGENTS.md:9`, `README.md:56` |
-| Nghe chép chính tả | Từ âm thanh lớp, video + phụ đề (15 định dạng), YouTube nhúng (chỉ mã video + lời thoại người học dán) | `docs/ke-hoach-v3.md:28`, `docs/ke-hoach-v3.md:32`, `docs/ke-hoach-v3.md:34` |
-| Phòng thi L&R | `#/exam/:id`: Thi thật/Luyện, băng nghe, đếm ngược, Review, Mark, phiếu trả lời, điểm quy đổi ước tính, mini test 100 câu | `docs/ke-hoach-v3.md:29-30`, `docs/ke-hoach-v3.md:40` |
-| Tạo đề | Trang Tạo đề thi thử, `mock new/import/fill/audio/cues` | `AGENTS.md:32`, `docs/ke-hoach-v3.md:33` |
+| Nghe chép chính tả | Từ âm thanh lớp, video + phụ đề (15 định dạng), YouTube nhúng (chỉ mã video + lời thoại người học dán) | `docs/luu-tru/ke-hoach-v3.md:28`, `docs/luu-tru/ke-hoach-v3.md:32`, `docs/luu-tru/ke-hoach-v3.md:34` |
+| Phòng thi L&R | `#/exam/:id`: Thi thật/Luyện, băng nghe, đếm ngược, Review, Mark, phiếu trả lời, điểm quy đổi ước tính, mini test 100 câu | `docs/luu-tru/ke-hoach-v3.md:29-30`, `docs/luu-tru/ke-hoach-v3.md:40` |
+| Tạo đề | Trang Tạo đề thi thử, `mock new/import/fill/audio/cues` | `AGENTS.md:32`, `docs/luu-tru/ke-hoach-v3.md:33` |
 | Speaking/Writing | **Không có.** ADR-005 chỉ nhắc một trình mô phỏng Speaking nguồn mở khi khảo sát | `docs/ADR-005-tu-dien-chep-chinh-ta-de-thi.md:435` |
 
 ### 1.2 Công nghệ và runtime
@@ -72,7 +72,7 @@ Bảng SQLite: `meta, sessions, cards, exercises, dictations, mistakes, review_l
 ### 1.7 Đóng gói và cài đặt (ADR-004)
 
 - Chọn **zip kèm Node.js + trình cài riêng**; Inno Setup, NSIS, WiX, MSIX "Không chọn" (`docs/ADR-004-phien-am-anh-dong-goi.md:80-85`).
-- `npm run package` → `dist/Nhip-<phiên bản>-windows-x64.zip` + `.sha256`, chỉ chép theo danh sách cho phép, không bao giờ có `du-lieu/`, bài học, tài liệu lớp (`tools/package.mjs:1-12`, `tools/package.mjs:25-31`). Lần CI gần nhất: 297 tệp, 37,9 MB (`docs/ke-hoach-v3.md:54`).
+- `npm run package` → `dist/Nhip-<phiên bản>-windows-x64.zip` + `.sha256`, chỉ chép theo danh sách cho phép, không bao giờ có `du-lieu/`, bài học, tài liệu lớp (`tools/package.mjs:1-12`, `tools/package.mjs:25-31`). Lần CI gần nhất: 297 tệp, 37,9 MB (`docs/luu-tru/ke-hoach-v3.md:54`).
 - `tools/install.mjs`: cài vào `%LOCALAPPDATA%\Programs\Nhip`, không quyền quản trị, không registry/PATH; dữ liệu học nằm **trong thư mục cài** (`du-lieu`, `content/sessions`, …) và được giữ khi cài đè/gỡ (`tools/install.mjs:5-12`, `tools/install.mjs:22`).
 - CI: tag `v*` → `npm run check` → `npm run package` → GitHub Release (`.github/workflows/dong-goi-windows.yml:7-36`).
 
@@ -172,7 +172,7 @@ Ràng buộc của chủ dự án ghi trong SPEC: Claude không nhận âm thanh
 
 | Dữ kiện | Nhịp | TOEIC Grader |
 | --- | --- | --- |
-| Mốc thời gian | ADR 2026-09-24 … kế hoạch cập nhật 2026-10-03 (`docs/ADR-001-kien-truc.md:4`, `docs/ke-hoach-v3.md:18`) | commit 2026-11-24 … 2026-12-05 (`git log`) |
+| Mốc thời gian | ADR 2026-09-24 … kế hoạch cập nhật 2026-10-03 (`docs/ADR-001-kien-truc.md:4`, `docs/luu-tru/ke-hoach-v3.md:18`) | commit 2026-11-24 … 2026-12-05 (`git log`) |
 | Harness cho agent | Đủ 5 lớp, CI (mục 1.8) | Không `AGENTS.md`/`CLAUDE.md`/CI; 8 skill chưa commit |
 | Kiến trúc tầng, registry | Có, có test thứ tự tầng (`docs/agent/sua-ma.md:8-9`) | Gói Python theo mô-đun (`G/docs/SPEC.md:136-140`); trang HTML riêng mỗi màn (`G/src/toeic_grader/web/static/`) |
 | Hướng giao diện đã ghi | Sáng, nền tĩnh, ít trang trí (`docs/agent/sua-ma.md:32`) | GOV.UK hiện tại; kế hoạch Duolingo D1–D6 đã duyệt, chưa làm (`G/docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md:3-11`, `:104-112`) |
@@ -186,12 +186,12 @@ Ràng buộc của chủ dự án ghi trong SPEC: Claude không nhận âm thanh
 | Màn thi | `#/exam` L&R kiểu IIG, không hoạt ảnh (`css/exam.css:1-8`) | `exam.html` S&W kiểu ETS, không hoạt ảnh (`G/DESIGN.md:19-20`) | Cùng nguyên tắc; khác bộ token (`--exam-*` vs khối `.exam-page`) |
 | Từ "session" | Buổi học (`tools/lib/db.mjs:38-40`) | Một lần làm bài (`G/src/toeic_grader/db/migrations/0001_initial.sql:9-18`) | **Trùng tên, khác nghĩa** |
 | Kết quả làm bài | `exercises` + `attempts[]` + `mistakes` (`docs/ADR-001-kien-truc.md:103-108`) | `items`, `item_grades`, `writing_*`, `grade_history` (`G/src/toeic_grader/db/migrations/`) | Hai mô hình khác hẳn |
-| Điểm quy đổi | `estimateScaled` L&R 10–990 (`docs/ke-hoach-v3.md:29`) | `scale.py` 0–200 dạng khoảng (`G/README.md:348-357`) | Bổ sung nhau |
+| Điểm quy đổi | `estimateScaled` L&R 10–990 (`docs/luu-tru/ke-hoach-v3.md:29`) | `scale.py` 0–200 dạng khoảng (`G/README.md:348-357`) | Bổ sung nhau |
 | Điểm mục tiêu, chuỗi ngày | Có (`docs/khoa-hoc-hoc-tap.md:17`, `js/features/dashboard.js:75`) | Điểm mục tiêu trong kế hoạch 0.8; người học **không** chọn chuỗi ngày (`G/docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md:9-11`) | Cần chốt |
 | Lịch sử người học cho AI | `nhip_learner_insights` (chỉ đọc) | `get_learner_history` | Hai nguồn |
 | Đọc tài liệu | `tools/lib/docx.mjs`, `pdf.mjs` (pdftotext) (`AGENTS.md:22`) | zipfile/xml, pypdf (`G/LICENSES.md:143-145`) | Trùng chức năng |
 | CMUdict | Trong lõi từ điển (BSD-2) | Âm tiết, âm vị (BSD-2) (`G/LICENSES.md:268`) | Cùng nguồn |
-| YouTube | Chỉ nhúng, không tải (`AGENTS.md:86`, `docs/ke-hoach-v3.md:34`) | Tải bằng yt-dlp (`G/README.md:527-535`) | **Trái chính sách** |
+| YouTube | Chỉ nhúng, không tải (`AGENTS.md:86`, `docs/luu-tru/ke-hoach-v3.md:34`) | Tải bằng yt-dlp (`G/README.md:527-535`) | **Trái chính sách** |
 | AI | MCP + một cú nhấp; không có API trong app (`docs/ADR-003-nhip-v2.md:175-177`) | MCP + Claude Code + Claude API trả phí | Thêm dịch vụ mạng = "hỏi trước" (`AGENTS.md:77`) |
 | Mã giao diện | Script cổ điển, chạy được `file://` (`AGENTS.md:7`) | ES modules (`G/src/toeic_grader/web/static/index.html:24`), đường dẫn tuyệt đối `/api/…`, `/css/…` (`G/src/toeic_grader/web/static/index.html:6`) | Cấm ES modules (`AGENTS.md:87`) |
 

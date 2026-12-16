@@ -10,7 +10,7 @@
  *
  * RIÊNG TƯ: chỉ chép theo DANH SÁCH CHO PHÉP; dữ liệu học (du-lieu/), bài học (content/sessions/), tệp gửi lên
  * (content/_inbox/), tài liệu lớp (tai-lieu/) không bao giờ vào gói; data/content.js được dựng lại RỖNG. Trong data/ chỉ
- * thêm lõi từ điển data/tu-dien-loi.js kèm NOTICE (nguồn mở, docs/ke-hoach-v3.md §A1). Kiểm tra lần hai trước khi ghi
+ * thêm lõi từ điển data/tu-dien-loi.js kèm NOTICE (nguồn mở, docs/luu-tru/ke-hoach-v3.md §A1). Kiểm tra lần hai trước khi ghi
  * (assertClean): có đường dẫn cấm là dừng.
  */
 import fs from 'node:fs';

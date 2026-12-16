@@ -143,7 +143,7 @@ Mở thẳng `index.html` cũng chạy được phần Listening, Reading và T�
 | `tools/` | Máy chủ SQLite, trình cài và đóng gói, CLI nội dung, máy chủ MCP, test |
 | `engine/` | Bộ máy Nói & Viết (Python 3.12, FastAPI, MCP) |
 | `content/` | Nội dung lớp (`sessions/`, `_inbox/`, mẫu, schema) |
-| `docs/` | Quyết định kiến trúc (ADR), kế hoạch, cơ sở khoa học, quy trình cho agent |
+| `docs/` | Quyết định kiến trúc (ADR), kế hoạch hiện hành (`docs/ke-hoach.md`), cơ sở khoa học, quy trình cho agent; kế hoạch cũ ở `docs/luu-tru/` |
 
 Nguyên tắc: không thêm thư viện ngoài, không chuyển sang ES modules hay framework; chạy `npm run check` trước mỗi thay đổi. Bản đồ cho agent lập trình: [`AGENTS.md`](AGENTS.md). Kiến trúc: [`docs/ADR-001-kien-truc.md`](docs/ADR-001-kien-truc.md).
 

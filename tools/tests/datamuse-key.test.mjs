@@ -1,5 +1,5 @@
 /**
- * Khoá API Datamuse từ 2027 (docs/ke-hoach-v3.md mục 10, quyết định 10): người học tạo khoá, lưu ở du-lieu/.datamuse-key; công cụ
+ * Khoá API Datamuse từ 2027 (docs/luu-tru/ke-hoach-v3.md mục 10, quyết định 10): người học tạo khoá, lưu ở du-lieu/.datamuse-key; công cụ
  * (lệnh dict, MCP nhip_lookup_word, máy chủ Nhip.cmd) đọc tệp và gửi khoá tới api.datamuse.com trong tham số truy vấn, KHÔNG BAO
  * GIỜ in ra nhật ký hay báo cáo, không đưa vào bộ đệm, header hay lời nhắn lỗi. Đọc tệp bằng fs giả; mạng giả (fixtureFetch, fetch
  * tiêm); không gọi mạng, không đọc du-lieu/ thật.

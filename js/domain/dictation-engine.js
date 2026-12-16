@@ -1,5 +1,5 @@
 /**
- * Lõi chép chính tả (docs/ke-hoach-v3.md §B1): hàm thuần, không đụng DOM, kho dữ liệu hay mạng.
+ * Lõi chép chính tả (docs/luu-tru/ke-hoach-v3.md §B1): hàm thuần, không đụng DOM, kho dữ liệu hay mạng.
  * Trang chép (js/features/dictation.js), tab "Chép chính tả" của buổi học và lệnh `node tools/content.mjs dictation`
  * (tools/lib/dictation.mjs nạp CHÍNH tệp này qua tools/lib/domain-loader.mjs) dùng chung một mã: sửa ở đây là sửa cả ba.
  * Bản ghi bài chép và tiến độ: js/domain/dictations.js (TA.dictations).
@@ -27,7 +27,7 @@
 (function (TA) {
   'use strict';
 
-  // ---------- Tham số (docs/ke-hoach-v3.md §B2: stable-ts, subs2srs, Whisper) ----------
+  // ---------- Tham số (docs/luu-tru/ke-hoach-v3.md §B2: stable-ts, subs2srs, Whisper) ----------
   const PARAMS = Object.freeze({
     GAP_BREAK: 1.0,        // giây: hai cue cách nhau hơn mức này thì ngắt câu (B2, phụ đề)
     MAX_DUR: 12,           // giây: câu dài hơn thì tách ở dấu phẩy, liên từ (B2)

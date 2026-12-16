@@ -183,7 +183,7 @@
   }
 
   /**
-   * Mức độ của từ (docs/ke-hoach-v3.md §A1): khối tra từ điển của thẻ (dict.level); chưa có thì lõi từ điển nếu lõi đã nạp
+   * Mức độ của từ (docs/luu-tru/ke-hoach-v3.md §A1): khối tra từ điển của thẻ (dict.level); chưa có thì lõi từ điển nếu lõi đã nạp
    * (TA.dict). → { cefr?, gb?, tsl?, ngsl?, bsl?, nawl? } | null.
    */
   function levelOf(card) {

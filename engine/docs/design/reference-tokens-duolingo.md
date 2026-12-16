@@ -2,7 +2,7 @@
 
 Đo ngày 05/12/2026 trên duolingo.com (trang chủ và trang `/courses`, chế độ sáng) bằng `getComputedStyle`
 của phần tử và của lớp giả `::before`, cửa sổ 1024 px, tỉ lệ điểm ảnh 1,5. Kế hoạch:
-[../PLAN_0_8_AUTOGRADE_DUOLINGO.md](../PLAN_0_8_AUTOGRADE_DUOLINGO.md) (B, D0). Chỉ lấy số đo; không dùng
+[../luu-tru/PLAN_0_8_AUTOGRADE_DUOLINGO.md](../luu-tru/PLAN_0_8_AUTOGRADE_DUOLINGO.md) (B, D0). Chỉ lấy số đo; không dùng
 logo, linh vật, hình minh họa hay font riêng của Duolingo (Feather, duolingo-sans).
 
 Số đo trước của app (GOV.UK) vẫn ở [reference-tokens.md](reference-tokens.md); file đó thành lịch sử khi

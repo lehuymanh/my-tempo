@@ -10,7 +10,7 @@
  * Tầng domain đổi dữ liệu của mình ở cùng bản nâng bằng TA.store.onMigrate(n, fn) (vd. fsrs.js
  * tính trạng thái nhớ cho thẻ cũ ở bản 3), để lõi không gọi lên tầng trên.
  *
- * Bản 4 (docs/ke-hoach-v3.md §2.2): mảng `dictations` (bài nghe chép chính tả, hình bản ghi ở js/domain/dictations.js),
+ * Bản 4 (docs/luu-tru/ke-hoach-v3.md §2.2): mảng `dictations` (bài nghe chép chính tả, hình bản ghi ở js/domain/dictations.js),
  * cài đặt `dictation`, `exam`, `dict`. Lần thi đang dở (`examRun`) nằm trong bản ghi bài tập nên không cần vùng mới.
  * Cài đặt `mw` (tra nhanh Merriam-Webster) thêm sau bản 4 mà không đổi SCHEMA: normalize() điền mặc định khi thiếu.
  */

@@ -1,5 +1,5 @@
 /**
- * Giao diện từ điển (docs/ke-hoach-v3.md §A1, §A2). Chỉ trả SafeHTML; panel từ (js/features/shared/forms.js) gắn sự kiện.
+ * Giao diện từ điển (docs/luu-tru/ke-hoach-v3.md §A1, §A2). Chỉ trả SafeHTML; panel từ (js/features/shared/forms.js) gắn sự kiện.
  *  - results(r): thẻ kết quả "Tra từ điển" dưới ô "Từ": nghĩa theo từ loại (chọn một nghĩa để điền từ loại và nghĩa), dạng
  *    từ, họ từ, đồng nghĩa, trái nghĩa, "Đi với" (cụm từ hay đi kèm, có thanh điểm), ví dụ ("Dùng ví dụ này"), mức độ, phiên
  *    âm đối chiếu; nút "Tra trực tuyến" khi mở bằng Nhip.cmd; nút "Merriam-Webster" (js/features/mw.js).

@@ -19,10 +19,10 @@
 | 5 | Tùy chọn: bộ cài Windows | xong bộ cài và smoke test trên máy bạn; chờ bạn thử trên một máy khác |
 | 5-PA | Phát âm theo âm (model âm vị chạy trên máy) | PA0–PA4 xong: có trong phân tích, evidence gửi Claude và trang Xem lại; PA5 (hiệu chỉnh bằng bộ câu người Việt) chờ dữ liệu |
 | 5 | Tùy chọn còn lại (MCP App, hiệu chỉnh bằng điểm thật) | chưa làm |
-| UI | Giao diện theo GOV.UK Design System ([docs/PLAN_TASTE_UI.md](docs/PLAN_TASTE_UI.md)) | T0–T9 xong: mọi trang trừ màn thi; quy tắc trong [DESIGN.md](DESIGN.md), thư viện component ở `/styleguide.html` |
-| 0.7 | Luyện câu lẻ và luyện nối nhiều đề, cân lại giao diện ([docs/PLAN_0_7_PRACTICE.md](docs/PLAN_0_7_PRACTICE.md)) | P1–P5 xong phần code và test; chờ bạn luyện thử với mic thật |
-| 0.7.1 | Chấm tự động qua Claude Code từ trang Xem lại ([docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md](docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md) phần A) | Xong; đã chấm thật một bài Writing. Giao diện mới (phần D) để cho 0.8.0 |
-| W | Luyện và chấm TOEIC Writing ([docs/PLAN_WRITING.md](docs/PLAN_WRITING.md)) | W0–W7 xong phần code và test: gói đề, màn thi, trang xem lại, chấm qua MCP và qua API, thêm đề từ Word, PDF, ảnh và video YouTube; chờ bạn thử chấm bằng API key thật và thêm đề từ một video thật |
+| UI | Giao diện theo GOV.UK Design System ([docs/luu-tru/PLAN_TASTE_UI.md](docs/luu-tru/PLAN_TASTE_UI.md)) | T0–T9 xong: mọi trang trừ màn thi; quy tắc trong [DESIGN.md](DESIGN.md), thư viện component ở `/styleguide.html` |
+| 0.7 | Luyện câu lẻ và luyện nối nhiều đề, cân lại giao diện ([docs/luu-tru/PLAN_0_7_PRACTICE.md](docs/luu-tru/PLAN_0_7_PRACTICE.md)) | P1–P5 xong phần code và test; chờ bạn luyện thử với mic thật |
+| 0.7.1 | Chấm tự động qua Claude Code từ trang Xem lại ([docs/luu-tru/PLAN_0_8_AUTOGRADE_DUOLINGO.md](docs/luu-tru/PLAN_0_8_AUTOGRADE_DUOLINGO.md) phần A) | Xong; đã chấm thật một bài Writing. Giao diện mới (phần D) để cho 0.8.0 |
+| W | Luyện và chấm TOEIC Writing ([docs/luu-tru/PLAN_WRITING.md](docs/luu-tru/PLAN_WRITING.md)) | W0–W7 xong phần code và test: gói đề, màn thi, trang xem lại, chấm qua MCP và qua API, thêm đề từ Word, PDF, ảnh và video YouTube; chờ bạn thử chấm bằng API key thật và thêm đề từ một video thật |
 
 ## Cài bằng bộ cài Windows (cho người dùng)
 
@@ -191,7 +191,7 @@ uv run toeic-app asr-eval <thư mục>        # đo WER của small và small.en
 
 `asr-eval` cần các cặp `x.wav` (16 kHz mono) + `x.txt` (lời bạn **thật sự nói**, chép nguyên văn).
 Tên file bắt đầu bằng `A_` (đọc to), `B_` (nói tự do) hoặc `C_` (nói tiếng Việt / lẫn Việt–Anh, chỉ để
-kiểm tra cờ ngôn ngữ). Xem `docs/PLAN_PHASE_2.md` mục 8.
+kiểm tra cờ ngôn ngữ). Xem `docs/luu-tru/PLAN_PHASE_2.md` mục 8.
 
 ### Hiệu năng đo trên máy bạn (25/11/2026)
 
@@ -640,7 +640,7 @@ video. Khi thi, app phủ đồng hồ của chính nó lên đúng chỗ đó.
   hỏi câu 5–11.
 
 Bấm "Xem thử" để chạy bản đã cắt mà không ghi âm. Định dạng file: xem
-`src/toeic_grader/schemas/timing.schema.json`, `docs/PLAN_PHASE_1.md` mục 2 và `docs/PLAN_PHASE_2.md`
+`src/toeic_grader/schemas/timing.schema.json`, `docs/luu-tru/PLAN_PHASE_1.md` mục 2 và `docs/luu-tru/PLAN_PHASE_2.md`
 mục 12.
 
 Khi đánh dấu mốc, nên tắt bộ gõ tiếng Việt (Unikey/EVKey: chuyển sang chữ E). App vẫn hiểu `ư`/`ơ`

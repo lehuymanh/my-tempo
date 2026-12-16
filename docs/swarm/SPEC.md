@@ -60,7 +60,7 @@ Không agent nào đụng tới, trừ khi người học giao việc theo `docs
    - `AGENTS.md`: luật dự án, Antigravity tự nạp;
    - `docs/swarm/SPEC.md` và `docs/swarm/QUY-TAC-TOOL.md`;
    - `docs/swarm/BO-NHO.md`: bộ nhớ chung;
-   - spec của việc được giao (với G5 là `docs/ke-hoach-v4-gop-noi-viet.md` mục 10).
+   - spec của việc được giao (với G5 là `docs/luu-tru/ke-hoach-v4-gop-noi-viet.md` mục 10).
 
    Trong một lần chạy, board là nơi trao đổi duy nhất (PDF §II-C). Các tệp trên giữ nguyên trong suốt lần chạy để mọi
    thành viên có chung một phần đầu ngữ cảnh và được cache (PDF §XI: cache với phần đầu từ 4.096 token).
