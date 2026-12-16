@@ -10,11 +10,11 @@
  *                   Việt, cài vào "Người dùng thử/Nhịp"; bản cài không mang dấu tải về; mở bằng lối tắt (Windows) hay ứng dụng (macOS)
  *   node-cu         gói không kèm Node.js, trên PATH là Node.js 16 cũ: trình cài không dùng nó, tự tải Node.js 24 (kiểm SHA-256);
  *                   lối tắt, ứng dụng trỏ vào runtime của bản cài
- *   node-cmd        Windows: "node" đầu PATH là node.cmd (tệp bọc), không phải node.exe (lỗi đã biết CAI-5)
+ *   node-cmd        Windows: "node" đầu PATH là node.cmd (tệp bọc), không phải node.exe (CAI-5, đã sửa ở PR #60)
  *   nang-cap        cài bản phát hành trước (--ban-cu), học (ghi dữ liệu qua /api/tx, thêm tài liệu, bài học), cập nhật lên bản
  *                   này bằng trình cài thật: dữ liệu còn, máy chủ mới đọc được cơ sở dữ liệu cũ
- *   cai-do          lần cài đầu bị dừng giữa chừng rồi chạy lại trình cài (lỗi đã biết)
- *   o-nho           ổ đĩa gần đầy (ổ ảo nhỏ: Windows diskpart, macOS hdiutil): trình cài báo rõ; dọn chỗ rồi cài lại được (lỗi đã biết)
+ *   cai-do          lần cài đầu bị dừng giữa chừng rồi chạy lại trình cài (CAI-1, đã sửa ở PR #60)
+ *   o-nho           ổ đĩa gần đầy (ổ ảo nhỏ: Windows diskpart, macOS hdiutil): trình cài báo rõ; dọn chỗ rồi cài lại được (CAI-2, đã sửa ở PR #60)
  *   proxy           mạng qua proxy (macOS: HTTPS_PROXY; Windows: proxy hệ thống): tải Node.js qua proxy; proxy chặn thì báo lỗi mạng rõ
  *   khong-quan-tri  tài khoản thường (không quản trị) cài, mở, gỡ được, không cần mật khẩu quản trị
  *   noi-viet-chip   máy chưa hỗ trợ Nói & Viết (Windows ARM64, Mac Intel, macOS < 14): trình cài Nói & Viết từ chối ngay, nói rõ
@@ -45,23 +45,12 @@ const LNK = 'Nhịp TOEIC.lnk';
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
 /**
- * Lỗi đã biết (docs/thu-nghiem/2026-12-16-persona/ket-qua.md, mục Bộ cài). Sửa xong thì bỏ khỏi đây.
+ * Lỗi đã biết (docs/thu-nghiem/2026-12-16-persona/ket-qua.md, mục Bộ cài). Sửa xong thì bỏ khỏi đây: CAI-1 (cai-do), CAI-2 (o-nho),
+ * CAI-5 (node-cmd) đã sửa ở PR #60, nên danh sách đang trống. Dạng một mục:
+ *   'ma-tinh-huong': { text: 'Lỗi đã biết: …', match: /^đầu thông báo lỗi khi bước trượt vì lỗi đó/ },
  * match: chỉ ghi "lỗi đã biết" khi bước trượt đúng vì lỗi đó; trượt vì lý do khác (giải nén, mạng…) vẫn là trượt.
  */
-const KNOWN = {
-  'cai-do': {
-    text: 'Lỗi đã biết: lần cài đầu dừng giữa chừng thì chạy lại bị từ chối "đã có tệp khác (không phải Nhịp)", vì dấu nhận bản cài chỉ ghi sau khi chép xong',
-    match: /^chạy lại trình cài không cài tiếp/,
-  },
-  'o-nho': {
-    text: 'Lỗi đã biết: ổ đầy thì trình cài in "Lỗi: ENOSPC" trơn, không kiểm chỗ trống trước; dọn chỗ rồi chạy lại cũng bị từ chối như lần cài dở',
-    match: /^còn \d+ MB: /,
-  },
-  'node-cmd': {
-    text: 'Lỗi đã biết (CAI-5): Cai-dat-Nhip.cmd gọi "node -e" không có "call"; "node" đầu PATH là node.cmd hay node.bat thì trình cài dừng luôn, không in gì, không cài',
-    match: /^trình cài thoát im lặng/,
-  },
-};
+const KNOWN = {};
 
 /** tar của Windows (bsdtar, có từ Windows 10 1803). Gọi theo đường dẫn: dưới bash của Git, `tar` là GNU tar, hiểu `D:\…` là máy từ xa. */
 const WIN_TAR = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
@@ -72,7 +61,7 @@ const freePort = () => new Promise((res, rej) => { const sv = net.createServer()
 /** Ai đang nghe cổng 5180–5189 (chẩn đoán khi Nhịp không mở được). */
 function listeners() {
   const r = isMac ? spawnSync('lsof', ['-nP', '-iTCP:5180-5189', '-sTCP:LISTEN'], { encoding: 'utf8' })
-    : isWin ? spawnSync('powershell.exe', ['-NoProfile', '-Command', "Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -ge 5180 -and $_.LocalPort -le 5189 } | ForEach-Object { '{0}:{1} pid {2} {3}' -f $_.LocalAddress, $_.LocalPort, $_.OwningProcess, (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).Path }"], { encoding: 'utf8' })
+    : isWin ? powershell("Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -ge 5180 -and $_.LocalPort -le 5189 } | ForEach-Object { '{0}:{1} pid {2} {3}' -f $_.LocalAddress, $_.LocalPort, $_.OwningProcess, (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).Path }", { timeout: 30000 })
       : spawnSync('ss', ['-ltnp', 'sport >= :5180 and sport <= :5189'], { encoding: 'utf8' });
   const t = String(r.stdout || '').trim();
   return t ? `; đang nghe 5180–5189: ${t.split(/\r?\n/).slice(0, 6).join(' | ')}` : '';
@@ -175,7 +164,7 @@ async function main() {
       if (r.status !== 0) throw new Error(`open ứng dụng: ${tail(out(r))}`);
     } else {
       // Cổng trống riêng: một máy chủ Nhịp của tình huống trước (hay của tài khoản thử) còn giữ 5180 không làm hỏng tình huống này.
-      // Trình mở không tự thử cổng khác khi máy chủ báo cổng bận (lỗi CAI-4, ket-qua.md); nhấp đúp lối tắt vẫn dùng 5180 như người dùng.
+      // Trình mở nay tự thử cổng kế khi máy chủ báo cổng bận (CAI-4, đã sửa ở PR #60); nhấp đúp lối tắt vẫn dùng 5180 như người dùng.
       const r = run(nodeOf(target), [path.join(target, 'tools', 'launch.mjs'), '--khong-mo', '--tu-tat', '120', '--port', String(await freePort())], { cwd: target, env, timeout: 90000 });
       if (r.status !== 0) throw new Error(`trình mở lỗi (mã ${r.status}): ${tail(out(r))}${listeners()}`);
     }
@@ -289,8 +278,8 @@ public static class NodeCu {
     return `PATH có Node.js v16 giả trước tiên: trình cài bỏ qua, tải ${dl} (SHA-256 khớp); ${pt} runtime của bản cài; mở được sau ${o.secs} s`;
   });
 
-  // 2b. Windows: "node" đầu PATH là node.cmd (tệp bọc), không phải node.exe. Cai-dat-Nhip.cmd gọi `node -e …` không có `call`:
-  // .cmd gọi .cmd mà thiếu call thì không quay lại (lỗi CAI-5, ket-qua.md).
+  // 2b. Windows: "node" đầu PATH là node.cmd (tệp bọc), không phải node.exe. Cai-dat-Nhip.cmd phải gọi nó bằng `call`:
+  // .cmd gọi .cmd mà thiếu call thì không quay lại (CAI-5, đã sửa ở PR #60).
   await step('node-cmd', 'node.cmd đứng đầu PATH', async () => {
     if (!isWin) return { skip: 'chỉ Windows: tệp .cmd gọi tệp .cmd' };
     const fake = path.join(work, 'node-cmd');
@@ -361,7 +350,7 @@ public static class NodeCu {
     return `${oldVer} → ${VERSION}: ngày học, tài liệu lớp${firstEx ? ', bài học' : ''} còn; máy chủ mới đọc cơ sở dữ liệu cũ; dấu nhận bản cài giữ ngày cài đầu`;
   });
 
-  // 4. Lần cài đầu bị dừng giữa chừng rồi chạy lại (lỗi đã biết)
+  // 4. Lần cài đầu bị dừng giữa chừng rồi chạy lại (CAI-1): bản cài dở kiểu trình cài cũ, chưa có dấu nhận bản cài
   await step('cai-do', 'Cài đầu dừng giữa chừng rồi chạy lại', async () => {
     const goi = unpack(pkgZip(isWin), path.join(work, 'goi-cai-do'));
     const target = path.join(work, 'NhipCaiDo');
@@ -375,7 +364,7 @@ public static class NodeCu {
     } finally { fs.rmSync(target, { recursive: true, force: true }); }
   });
 
-  // 5. Ổ đĩa gần đầy (lỗi đã biết)
+  // 5. Ổ đĩa gần đầy (CAI-2)
   await step('o-nho', 'Ổ đĩa gần đầy', async () => {
     if (!ci) return { skip: 'cần --ci: tạo ổ đĩa ảo' };
     if (!isWin && !isMac) return { skip: 'chỉ Windows (diskpart) và macOS (hdiutil)' };

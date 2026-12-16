@@ -87,9 +87,7 @@ function runInstaller(src, target, { fullAfter = null, extra = [] } = {}) {
   return { code: r.status, out: `${r.stdout || ''}${r.stderr || ''}` };
 }
 
-test('Cài lần đầu bị dừng giữa chừng (ổ đầy, tắt máy, đóng cửa sổ) → chạy lại trình cài thì cài tiếp được, không bắt chọn thư mục khác', {
-  todo: 'lỗi đã biết: dấu nhận bản cài chỉ ghi sau khi chép xong, nên thư mục cài dở bị coi là "đã có tệp khác (không phải Nhịp)"',
-}, () => {
+test('Cài lần đầu bị dừng giữa chừng (ổ đầy, tắt máy, đóng cửa sổ) → chạy lại trình cài thì cài tiếp được, không bắt chọn thư mục khác (CAI-1, PR #60)', () => {
   const dir = tmp('nhip-cai-do-');
   const target = path.join(dir, 'Nhip');
   // Chép được 20 tệp đầu rồi dừng (như trình cài bị đóng hay ổ đầy giữa chừng)
@@ -104,7 +102,7 @@ test('Cài lần đầu bị dừng giữa chừng (ổ đầy, tắt máy, đó
 });
 
 test('Cài lần đầu bị dừng giữa chừng → gỡ được thư mục cài dở bằng trình gỡ (không phải tự xoá tay)', {
-  todo: 'lỗi đã biết: thư mục cài dở không có dấu nhận bản cài nên trình gỡ từ chối',
+  todo: 'lỗi còn lại của CAI-1: thư mục cài dở do trình cài 2.4.0 trở về trước để lại (chưa có dấu nhận bản cài) thì trình gỡ vẫn từ chối; chạy lại trình cài 2.5 thì được, và trình cài 2.5 ghi dấu trước khi chép (cai-dat-sua-loi.test.mjs)',
 }, () => {
   const dir = tmp('nhip-go-do-');
   const target = path.join(dir, 'Nhip');
@@ -150,10 +148,7 @@ test('Cập nhật bị dừng giữa chừng (ổ đầy) → mỗi tệp là b
   for (const [f, t] of Object.entries(LEARNER)) assert.equal(fs.readFileSync(path.join(target, ...f.split('/')), 'utf8'), t, `${f} còn nguyên sau khi cài lại`);
 });
 
-test('Ổ đĩa đầy: trình cài báo bằng tiếng Việt là không đủ chỗ trống (và cần khoảng bao nhiêu), không in mã lỗi trơn ENOSPC', {
-  skip: needImport,
-  todo: 'lỗi đã biết: trình cài in "Lỗi: ENOSPC: no space left on device", không kiểm chỗ trống trước khi chép',
-}, () => {
+test('Ổ đĩa đầy: trình cài báo bằng tiếng Việt là không đủ chỗ trống (và cần khoảng bao nhiêu), không in mã lỗi trơn ENOSPC (CAI-2, PR #60)', { skip: needImport }, () => {
   const dir = tmp('nhip-day-');
   const r = runInstaller(pkg(), path.join(dir, 'Nhip'), { fullAfter: 10 });
   assert.notEqual(r.code, 0);

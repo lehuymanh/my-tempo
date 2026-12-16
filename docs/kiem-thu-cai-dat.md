@@ -20,7 +20,7 @@ bản phát hành trước (`nang-cap`), cài đầu dừng giữa chừng (`cai
 
 ## Bảng tình huống
 
-Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đã biết (CAI-1, CAI-2, CAI-5: máy vẫn chạy, báo khi đã sửa; CAI-4: chưa có test).
+Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đã biết (máy vẫn chạy, báo khi đã sửa). CAI-1, CAI-2, CAI-4, CAI-5 đã sửa ở PR #60 (bản 2.5.0).
 
 | Tình huống | Windows | macOS | Tự động ở đâu | Kiểm tay |
 | --- | --- | --- | --- | --- |
@@ -29,13 +29,13 @@ Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đ
 | Cập nhật lên bản mới, cài đè khi Nhịp đang mở | tự động | tự động | `cai-dat` | |
 | Nâng cấp từ bản phát hành trước, dữ liệu học còn | tự động | tự động | `tinh-huong nang-cap` (nhánh `release/*` mới nhất) | Nâng cấp từ bản rất cũ người dùng còn giữ |
 | Cập nhật bị dừng giữa chừng (mất điện, ổ đầy) | tự động | tự động | `cai-dat-tinh-huong.test.mjs` | |
-| Cài lần đầu bị dừng giữa chừng, chạy lại trình cài | ▲ CAI-1 | ▲ CAI-1 | `cai-dat-tinh-huong.test.mjs` (todo), `tinh-huong cai-do` | |
+| Cài lần đầu bị dừng giữa chừng, chạy lại trình cài | tự động | tự động | `cai-dat-tinh-huong.test.mjs`, `cai-dat-sua-loi.test.mjs`, `tinh-huong cai-do` | Gỡ thư mục cài dở do trình cài 2.4.0 trở về trước để lại: trình gỡ còn từ chối (todo), chạy lại trình cài thì được |
 | Gỡ giữ dữ liệu, gỡ sạch (dữ liệu vào Thùng rác), cài lại | tự động | tự động | `cai-dat`; Nhip-Setup.exe: `trinh-cai-mot-tep` | Gỡ từ Cài đặt → Ứng dụng (Windows) |
 | Gỡ khi tệp đang bị khoá | tự động | không áp dụng | `trinh-cai-mot-tep` | |
-| Cổng 5180 đang bị chương trình khác giữ | ▲ CAI-4 | ▲ CAI-4 | chưa tự động | Mở Nhịp khi cổng 5180 bận: Nhịp phải tự dùng cổng kế (5181–5189), không đòi --port |
+| Cổng 5180 đang bị chương trình khác giữ | tự động | tự động | `cai-dat-sua-loi.test.mjs` (máy chủ thật gặp cổng bận, trình mở thử cổng kế) | Mở Nhịp bằng lối tắt khi cổng 5180 bận: Nhịp tự dùng cổng kế (5181–5189), không đòi --port |
 | Tài khoản thường, không quyền quản trị | tự động | tự động | `tinh-huong khong-quan-tri` (tạo tài khoản thử thật) | Máy công ty có chính sách nhóm (GPO) chặn chạy `.cmd`, PowerShell |
 | Thư mục có dấu cách, chữ Việt (NFC và NFD) | tự động | tự động | `cai-dat-tinh-huong.test.mjs`; `cai-dat` windows-2025 (gói trong "Tải về thử"); `tinh-huong tai-ve` ("Người dùng thử/Nhịp") | Tên tài khoản Windows có dấu (`C:\Users\Nguyễn Văn Minh`) |
-| Ổ đĩa gần đầy | ▲ CAI-2 | ▲ CAI-2 | `tinh-huong o-nho` (ổ ảo 200 MB: diskpart, hdiutil) | Ổ C thật gần đầy khi cài Nói & Viết |
+| Ổ đĩa gần đầy | tự động | tự động | `tinh-huong o-nho` (ổ ảo 200 MB: diskpart, hdiutil) | Ổ C thật gần đầy khi cài Nói & Viết |
 | Không có mạng | tự động một phần | tự động một phần | `tinh-huong proxy` (proxy chặn: báo lỗi mạng, không cài dở) | Tắt Wi-Fi rồi cài. Windows: gói kèm Node.js cài được; macOS chưa có Node.js: báo cần mạng. Nói & Viết không mạng: báo rõ |
 | Proxy | tự động (proxy hệ thống) | tự động (`HTTPS_PROXY`) | `tinh-huong proxy` | Proxy công ty có mật khẩu, tệp PAC; Windows chỉ đặt `HTTPS_PROXY` (ghi chú CAI-3) |
 | Gói tải từ mạng: SmartScreen, Gatekeeper, chưa ký | tự động một phần | tự động một phần | Bản cài không mang dấu tải về (Zone.Identifier, com.apple.quarantine): `cai-dat-tinh-huong.test.mjs`, `tinh-huong tai-ve` | Hộp SmartScreen khi nhấp đúp `Cai-dat-Nhip.cmd`, `Nhip-Setup.exe` tải bằng Edge, Chrome; Gatekeeper chặn `Cai-dat-Nhip.command` lần đầu, "Vẫn mở" trong Cài đặt hệ thống |
@@ -45,7 +45,7 @@ Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đ
 | Windows 10, 11 x64 | tự động một phần | không áp dụng | Windows Server 2022 (cùng gốc Windows 10 21H2), 2025 (cùng gốc Windows 11 24H2) | Windows 10 22H2 và Windows 11 Home thật (giao diện, SmartScreen, hộp thoại) |
 | Windows ARM64 | tự động | không áp dụng | `tinh-huong` trên windows-11-arm: cài, mở, Nói & Viết từ chối rõ | Gói phát hành kèm `node.exe` x64 chạy giả lập trên máy ARM64 thật |
 | Node.js có sẵn trên máy: cũ, đủ mới, không có | tự động | tự động | `tinh-huong node-cu` (Node.js 16 trên PATH); `tinh-huong proxy` (không có Node.js); `cai-dat` (Node.js 24 có sẵn) | |
-| "node" trên PATH là tệp bọc `node.cmd`, `node.bat` | ▲ CAI-5 | không áp dụng | `tinh-huong node-cmd` | |
+| "node" trên PATH là tệp bọc `node.cmd`, `node.bat` | tự động | không áp dụng | `tinh-huong node-cmd`, `cai-dat-sua-loi.test.mjs` (cmd.exe thật) | |
 | Python, uv cho Nói & Viết | tự động | tự động | `cai-dat` (Windows: `--uv-tu-cai`, trình cài tự tải uv) | Máy không có Python; uv sau proxy |
 | Dữ liệu học giữ nguyên qua cập nhật, gỡ | tự động | tự động | `cai-dat`, `tinh-huong nang-cap`, `cai-dat-tinh-huong.test.mjs` | |
 | Trình cài một tệp Nhip-Setup.exe | tự động | không áp dụng | `trinh-cai-mot-tep` | SmartScreen với tệp chưa ký |

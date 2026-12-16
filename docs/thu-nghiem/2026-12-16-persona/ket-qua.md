@@ -120,6 +120,9 @@ Chỗ trong mã:
 Kiểm bằng `tools/tests/cai-dat-tinh-huong.test.mjs` (trong `npm run check`) và `tools/install-cases-e2e.mjs` (máy Windows, macOS thật
 trên GitHub Actions). Lỗi đã biết được ghi là `todo` / ▲: không làm lượt kiểm trượt, tự báo khi đã sửa.
 
+Trạng thái (16/12): CAI-1, CAI-2, CAI-4, CAI-5 đã sửa ở PR #60, vào bản 2.5.0. Còn một phần của CAI-1: thư mục cài dở do trình cài
+2.4.0 trở về trước để lại thì trình gỡ vẫn từ chối; chạy lại trình cài 2.5 thì cài tiếp được. CAI-3, CAI-6 vẫn là ghi chú.
+
 | Mã | Mức | Lỗi | Chỗ trong mã |
 | --- | --- | --- | --- |
 | CAI-1 | P1 | Lần cài đầu dừng giữa chừng (ổ đầy, đóng cửa sổ, mất điện) để lại thư mục cài dở không có `.nhip-cai-dat.json`. Chạy lại trình cài bị từ chối "đã có tệp khác (không phải Nhịp): chọn thư mục khác bằng --target"; người nhấp đúp không truyền được `--target`. Trình gỡ cũng từ chối ("không phải thư mục cài Nhịp"). Thử với 3, 10, 40, 200 tệp đã chép: lần nào cũng kẹt. Người học V5 (ổ C ít chỗ) gặp đúng lỗi này. | `tools/install.mjs`: `copyApp` chạy trước `writeMarker`; `installRefusal`, `uninstallRefusal` dựa vào `isNhipDir`. Hướng sửa: ghi dấu nhận (kiểu "đang cài") trước khi chép, xoá cờ khi xong. |
