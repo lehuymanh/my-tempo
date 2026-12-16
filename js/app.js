@@ -12,12 +12,6 @@
   const { html } = TA.h;
   const $ = (sel) => document.querySelector(sel);
 
-  function badgeText(page, state) {
-    if (!page.nav.badge) return '';
-    const n = page.nav.badge(state);
-    return n ? (n > 99 ? '99+' : String(n)) : '';
-  }
-
   function patchBadge(el, txt, animate) {
     let b = el.querySelector('.nav-link__badge');
     if (!txt) {
@@ -38,12 +32,40 @@
     }
   }
 
+  /** Số trên thanh các trang cùng nhóm (đầu trang): vá tại chỗ khi dữ liệu đổi mà trang không vẽ lại. */
+  function patchSubnav(state) {
+    const main = $('#app-main');
+    const bar = main && main.querySelector ? main.querySelector('.section-nav') : null;
+    if (!bar) return;
+    bar.querySelectorAll('[data-nav-id]').forEach((a) => {
+      const b = a.querySelector('.subnav__badge');
+      if (!b) return;
+      const page = TA.registry.pages().find((p) => p.id === a.dataset.navId);
+      const txt = TA.nav.badgeText(TA.nav.badge(page, state));
+      b.hidden = !txt;
+      if (b.textContent !== txt) b.textContent = txt;
+    });
+  }
+
+  function khacMenu() {
+    return html`${TA.nav.khacItems().map((i) => (i.sep ? html`<div class="menu__sep"></div>`
+      : i.cmd ? html`<button type="button" class="menu__item" data-cmd="${i.cmd}">${TA.icon(i.icon)}${i.label}</button>`
+        : html`<a class="menu__item" href="${i.href}">${TA.icon(i.icon)}${i.label}</a>`))}`;
+  }
+
+  /**
+   * Thanh điều hướng theo nhóm (TA.nav): Hôm nay · Luyện · Kho · Tiến độ · Khác. Bấm tên nhóm mở trang đầu của nhóm; các
+   * trang khác trong nhóm nằm ở thanh đầu trang. Khác là menu thả (máy tính) hoặc bảng trượt (điện thoại).
+   */
   function renderNav() {
     const state = TA.store.get();
     const cur = TA.router.current?.page?.id;
-    const items = TA.registry.navItems();
-    const isActive = (p) => cur === p.id || (Array.isArray(p.nav.group) && p.nav.group.includes(cur));
-    const sig = items.map((p) => p.id).join(',');
+    const curSection = TA.nav.sectionOf(cur);
+    const sections = TA.nav.sections();
+    const sig = sections.map((s) => `${s.id}:${s.menu ? '' : TA.nav.entry(s.id)}`).join(',')
+      + `|${TA.nav.khacItems().map((i) => i.label || '-').join(',')}`;
+    const badgeOf = (s) => TA.nav.badgeText(TA.nav.sectionBadge(s, state));
+    const mark = (el, on) => { if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); };
 
     // Vá tại chỗ aria-current & badge để giữ nguyên nút <a> và tránh nhấp nháy khi chuyển trang/đồng bộ
     const mainEl = $('#main-nav');
@@ -51,63 +73,68 @@
       const initial = mainEl.dataset.navSig !== sig;
       if (initial) {
         mainEl.dataset.navSig = sig;
-        mainEl.innerHTML = String(html`${items.map((p) => html`
-          <a class="nav-link" data-nav-id="${p.id}" href="#${p.path}" title="${p.nav.label}">${TA.icon(p.nav.icon)}<span class="nav-label">${p.nav.label}</span></a>`)}`);
+        mainEl.innerHTML = String(html`${sections.map((s) => (s.menu
+          ? html`<div class="menu-wrap"><button type="button" class="nav-link" data-nav-id="${s.id}" data-menu-toggle aria-controls="menu-khac" aria-expanded="false" title="${s.label}">${TA.icon(s.icon)}<span class="nav-label">${s.label}</span></button>
+            <div class="menu menu--start" id="menu-khac" hidden>${khacMenu()}</div></div>`
+          : html`<a class="nav-link" data-nav-id="${s.id}" href="#${TA.nav.entry(s.id)}" title="${s.label}">${TA.icon(s.icon)}<span class="nav-label">${s.label}</span></a>`))}`);
       }
-      items.forEach((p) => {
-        const a = mainEl.querySelector(`[data-nav-id="${p.id}"]`);
+      sections.forEach((s) => {
+        const a = mainEl.querySelector(`[data-nav-id="${s.id}"]`);
         if (!a) return;
-        if (isActive(p)) a.setAttribute('aria-current', 'page');
-        else a.removeAttribute('aria-current');
-        patchBadge(a, badgeText(p, state), !initial);
+        mark(a, curSection === s.id);
+        if (!s.menu) patchBadge(a, badgeOf(s), !initial);
       });
     }
 
-    const mobile = items.filter((p) => p.nav.mobile).slice(0, 4);
-    const mSig = mobile.map((p) => p.id).join(',');
-    const moreActive = cur && !mobile.some(isActive);
     const tabEl = $('#tabbar');
     if (tabEl) {
-      const initialM = tabEl.dataset.navSig !== mSig;
+      const initialM = tabEl.dataset.navSig !== sig;
       if (initialM) {
-        tabEl.dataset.navSig = mSig;
+        tabEl.dataset.navSig = sig;
         tabEl.innerHTML = String(html`<div class="tabbar__inner">
-          ${mobile.map((p) => html`<a class="tab-link" data-nav-id="${p.id}" href="#${p.path}">${TA.icon(p.nav.icon)}<span>${p.nav.label}</span></a>`)}
-          <button type="button" class="tab-link" data-more-sheet>${TA.icon('more')}<span>Thêm</span></button>
+          ${sections.map((s) => (s.menu
+            ? html`<button type="button" class="tab-link" data-nav-id="${s.id}" data-khac-sheet>${TA.icon(s.icon)}<span>${s.label}</span></button>`
+            : html`<a class="tab-link" data-nav-id="${s.id}" href="#${TA.nav.entry(s.id)}">${TA.icon(s.icon)}<span>${s.label}</span></a>`))}
         </div>`);
       }
-      mobile.forEach((p) => {
-        const a = tabEl.querySelector(`[data-nav-id="${p.id}"]`);
+      sections.forEach((s) => {
+        const a = tabEl.querySelector(`[data-nav-id="${s.id}"]`);
         if (!a) return;
-        if (isActive(p)) a.setAttribute('aria-current', 'page');
-        else a.removeAttribute('aria-current');
-        patchBadge(a, badgeText(p, state), !initialM);
+        mark(a, curSection === s.id);
+        if (!s.menu) patchBadge(a, badgeOf(s), !initialM);
       });
-      const moreBtn = tabEl.querySelector('[data-more-sheet]');
-      if (moreBtn) {
-        if (moreActive) moreBtn.setAttribute('aria-current', 'page');
-        else moreBtn.removeAttribute('aria-current');
-      }
     }
+
+    patchSubnav(state);
   }
 
-  function moreSheet() {
-    const allNav = TA.registry.allNavItems ? TA.registry.allNavItems() : TA.registry.navItems();
-    const items = [
-      ...allNav.filter((p) => !p.nav.mobile || p.nav.secondary).map((p) => ({ href: `#${p.path}`, icon: p.nav.icon, label: p.nav.label })),
-      { href: '#/method', icon: 'flask', label: 'Phương pháp học' },
-      { href: 'huong-dan.html', icon: 'book', label: 'Hướng dẫn sử dụng' },
-      { href: '#/settings', icon: 'sliders', label: 'Cài đặt' },
-    ];
+  function khacSheet() {
     TA.ui.panel({
-      title: 'Thêm',
-      body: html`<nav class="stack-sm">${items.map((i) => html`<a class="menu__item" href="${i.href}" data-close style="padding:12px">${TA.icon(i.icon)}${i.label}</a>`)}
+      title: 'Khác',
+      body: html`<nav class="stack-sm" aria-label="Khác">${TA.nav.khacItems().map((i) => (i.sep ? html`<div class="menu__sep"></div>`
+        : i.cmd ? html`<button type="button" class="menu__item" data-close data-sheet-cmd="${i.cmd}" style="padding:12px">${TA.icon(i.icon)}${i.label}</button>`
+          : html`<a class="menu__item" href="${i.href}" data-close style="padding:12px">${TA.icon(i.icon)}${i.label}</a>`))}
         <div class="menu__sep"></div>
-        <button type="button" class="menu__item" data-close data-cmd="search" style="padding:12px">${TA.icon('search')}Tìm kiếm</button></nav>`,
+        <button type="button" class="menu__item" data-close data-sheet-cmd="search" style="padding:12px">${TA.icon('search')}Tìm kiếm</button></nav>`,
       onMount(el) {
-        el.querySelector('[data-cmd="search"]').addEventListener('click', () => setTimeout(TA.palette.open, 50));
+        el.querySelectorAll('[data-sheet-cmd]').forEach((b) => b.addEventListener('click', () => {
+          const id = b.dataset.sheetCmd;
+          if (id === 'search') { setTimeout(TA.palette.open, 50); return; }
+          const c = TA.registry.commands().find((x) => x.id === id);
+          if (c) setTimeout(() => c.run(), 50);
+        }));
       },
     });
+  }
+
+  // Dữ liệu đổi khi đang gõ (lưu lặng lẽ từng phím): gom lại, chỉ tính lại số trên thanh điều hướng sau khi ngừng gõ
+  const NAV_QUIET_MS = 400;
+  let navTimer = 0;
+  function navAfterChange(quiet) {
+    clearTimeout(navTimer);
+    navTimer = 0;
+    if (!quiet) { renderNav(); return; }
+    navTimer = setTimeout(() => { navTimer = 0; TA.nav.invalidate(); renderNav(); }, NAV_QUIET_MS);
   }
 
   // Ô ngày (type=date) hiện theo định dạng của trình duyệt: máy đặt tiếng Anh thấy tháng/ngày/năm (UX-03). Không đổi kiểu ô
@@ -155,7 +182,7 @@
         const c = TA.registry.commands().find((x) => x.id === cmd.dataset.cmd);
         if (c) c.run();
       }
-      if (e.target.closest('[data-more-sheet]')) moreSheet();
+      if (e.target.closest('[data-khac-sheet]')) khacSheet();
       if (e.target.closest('[data-open-palette]')) TA.palette.open();
     });
     document.addEventListener('keydown', (e) => {
@@ -277,7 +304,8 @@
     // Router luôn phát route:change sau mỗi lần vẽ; thêm nav:sync & store:change để badge và giao diện đồng bộ tức thì
     TA.bus.on('route:change', renderNav);
     TA.bus.on('nav:sync', renderNav);
-    TA.bus.on('store:change', () => {
+    TA.router.setPageTop((page) => TA.nav.subnav(page, TA.store.get()));
+    TA.bus.on('store:change', (p) => {
       const st = TA.store.get()?.settings;
       const nextTheme = st?.theme;
       if (nextTheme && nextTheme !== appliedTheme) {
@@ -289,7 +317,7 @@
         appliedMotion = nextMotion;
         TA.motion && TA.motion.apply(appliedMotion);
       }
-      renderNav();
+      navAfterChange(!!(p && p.quiet));
     });
 
     TA.router.start($('#app-main'));

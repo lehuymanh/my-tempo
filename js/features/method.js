@@ -15,7 +15,8 @@
   ];
 
   TA.registry.page({
-    id: 'method', path: '/method', title: 'Phương pháp',
+    id: 'method', path: '/method', title: 'Phương pháp học',
+    nav: { section: 'khac', label: 'Phương pháp học', icon: 'flask', order: 80, keywords: 'khoa hoc nguyen tac' },
     render() {
       const { PRINCIPLES, REFS } = TA.principles;
       const used = [...new Set(PRINCIPLES.flatMap((p) => p.refs))];

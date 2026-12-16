@@ -313,7 +313,7 @@ test('dashboard.js & progress.js: hợp đồng v7-5 — animate=false và mức
 test('app.js, store.js & remote.js: vá nav tại chỗ, xung nhịp badge, pill #save-state & đồng bộ theme đa tab', async () => {
   const { TA, ctx, document, location, mainNav, saveState, saveLabel } = loadCtx([
     ...CORE_BASE, 'js/core/charts.js', ...DOMAIN,
-    'js/features/shared/views.js', 'js/features/shared/forms.js',
+    'js/features/shared/nav.js', 'js/features/shared/views.js', 'js/features/shared/forms.js',
     'js/features/dashboard.js', 'js/features/review.js', 'js/features/vocab.js',
     'js/features/notes.js', 'js/features/practice.js', 'js/features/progress.js',
     'js/features/settings.js', 'js/app.js',
@@ -339,8 +339,9 @@ test('app.js, store.js & remote.js: vá nav tại chỗ, xung nhịp badge, pill
   TA.store.adopt(clone(s), 'external');
   await new Promise((r) => setTimeout(r, 10));
 
-  const homeAnchor = mainNav.querySelector('[data-nav-id="home"]');
-  const revAnchor = mainNav.querySelector('[data-nav-id="review"]');
+  // v8-5: thanh trên cùng là các nhóm; số thẻ cần ôn hiện ở nhóm Luyện
+  const homeAnchor = mainNav.querySelector('[data-nav-id="hom-nay"]');
+  const revAnchor = mainNav.querySelector('[data-nav-id="luyen"]');
   assert.ok(homeAnchor && revAnchor);
   assert.equal(revAnchor.querySelector('.nav-link__badge').textContent, '1');
 
@@ -349,7 +350,7 @@ test('app.js, store.js & remote.js: vá nav tại chỗ, xung nhịp badge, pill
   TA.vocab.add(s2, { word: 'approve', meaning: 'phê duyệt', date: today });
   s2.settings.theme = 'dark';
   TA.store.adopt(s2, 'external');
-  assert.equal(mainNav.querySelector('[data-nav-id="home"]'), homeAnchor, 'Giữ nguyên node DOM <a>');
+  assert.equal(mainNav.querySelector('[data-nav-id="hom-nay"]'), homeAnchor, 'Giữ nguyên node DOM <a>');
   assert.equal(revAnchor.querySelector('.nav-link__badge').textContent, '2');
   assert.ok(pulses.includes('2'), 'Badge rung nhẹ khi số thay đổi sau lần dựng đầu');
   assert.equal(themes[themes.length - 1], 'dark', 'Theme tự đồng bộ khi tab khác đổi');
@@ -383,16 +384,16 @@ test('app.js, store.js & remote.js: vá nav tại chỗ, xung nhịp badge, pill
 });
 
 test('UX & tài liệu: .flash__back, .subnav__badge--neutral, [data-note-dirty] và huong-dan.html', () => {
-  const { TA } = loadCtx([...CORE_BASE, ...DOMAIN, 'js/features/shared/views.js', 'js/features/shared/forms.js', 'js/features/review.js', 'js/features/vocab.js', 'js/features/notes.js']);
+  const { TA } = loadCtx([...CORE_BASE, ...DOMAIN, 'js/features/shared/nav.js', 'js/features/shared/views.js', 'js/features/shared/forms.js', 'js/features/review.js', 'js/features/vocab.js', 'js/features/notes.js']);
   const s = TA.store.defaults();
   const today = TA.util.todayISO();
   TA.vocab.add(s, { word: 'deadline', meaning: 'hạn chót', example: 'Meet the deadline.', date: today });
   TA.notes.add(s, { kind: 'note', date: today, title: 'N1', body: 'Hello' });
 
-  const vocabHtml = String(TA.registry.pages().find((p) => p.id === 'vocab').render({ state: s, query: {} }));
-  assert.match(vocabHtml, /subnav__badge subnav__badge--neutral/);
+  // Thanh nhóm Kho (đầu trang Từ vựng, Ghi chú): số ghi chú là số trung tính
+  const vocabBar = String(TA.nav.subnav(TA.registry.pages().find((p) => p.id === 'vocab'), s));
+  assert.match(vocabBar, /data-nav-id="notes"[^>]*>[\s\S]*?subnav__badge subnav__badge--neutral">1</);
   const notesHtml = String(TA.registry.pages().find((p) => p.id === 'notes').render({ state: s, query: {} }));
-  assert.match(notesHtml, /subnav__badge subnav__badge--neutral/);
   assert.match(notesHtml, /data-note-dirty hidden>Chưa lưu</);
 
   const reviewHtml = String(TA.registry.pages().find((p) => p.id === 'review').render({ state: s, query: {} }));
@@ -402,8 +403,12 @@ test('UX & tài liệu: .flash__back, .subnav__badge--neutral, [data-note-dirty]
   assert.match(reviewSrc, /class="flash__back"/);
 
   const guide = read('huong-dan.html');
-  for (const needle of ['Hành trình', 'Nhịp nhanh 5 phút', 'Nếu–Thì', '4 mạch học Nation', 'Ghi chú &amp; Viết', '+ Thẻ', 'Ctrl</kbd> <kbd>S', 'Tra nhanh Merriam-Webster', 'Nói &amp; Viết', 'Nguồn và giấy phép']) {
+  for (const needle of ['5 nhóm', 'Lịch &amp; buổi học', 'Nhịp nhanh 5 phút', 'Nếu–Thì', '4 mạch học Nation', 'Nhật ký tiếng Anh', '+ Thẻ', 'Ctrl</kbd> <kbd>S', 'Tra nhanh Merriam-Webster', 'Nói &amp; Viết', 'Nguồn và giấy phép']) {
     assert.ok(guide.includes(needle), `huong-dan.html phải chứa "${needle}"`);
+  }
+  // v8-5: một tên cho mỗi trang, hướng dẫn không còn tên cũ
+  for (const old of ['Hành trình', 'Ghi chú &amp; Viết', 'Nhật ký viết', 'menu <kbd>⋯</kbd>', '>Lịch học<']) {
+    assert.ok(!guide.includes(old), `huong-dan.html không còn tên cũ "${old}"`);
   }
 });
 
@@ -432,9 +437,10 @@ test('Hậu kiểm agent-browser: sửa 9 lỗi bố cục, a11y, vùng bấm v�
   ]);
   const s = TA.store.defaults();
   const calHtml = String(TA.registry.pages().find((p) => p.id === 'calendar').render({ state: s, query: {} }));
-  assert.match(calHtml, /<nav class="crumbs" aria-label="Đường dẫn">/);
+  // v8-5: đường dẫn "Hành trình › Lịch học" thay bằng thanh nhóm Hôm nay (Hôm nay · Lịch & buổi học) đặt đầu trang
+  assert.doesNotMatch(calHtml, /<nav class="crumbs"/);
   assert.match(calHtml, /<h2 class="day-panel__date">/);
-  assert.doesNotMatch(calHtml, /Về Hành trình/);
+  assert.doesNotMatch(calHtml, /Hành trình/);
   const examHtml = String(TA.registry.pages().find((p) => p.id === 'exam').render({ state: s, params: { id: 'missing' }, query: {} }));
   assert.match(examHtml, /<h1 class="sr-only">Phòng thi<\/h1>/);
 

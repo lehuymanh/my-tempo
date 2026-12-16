@@ -190,6 +190,27 @@
 }
 .subnav__badge--neutral { background: var(--surface-3); color: var(--ink-2); }
 .subnav__link[aria-current="page"] .subnav__badge--neutral { background: var(--accent-soft); color: var(--accent-text); }
+.subnav__badge[hidden] { display: none; }
+
+/* Thanh các trang cùng nhóm điều hướng (TA.nav.subnav), đặt đầu trang. Điện thoại: một hàng cuộn ngang, không xuống dòng. */
+.section-nav { display: flex; width: fit-content; max-width: 100%; }
+@media (max-width: 640px) {
+  .section-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-bottom: var(--sp-5);
+  }
+  .section-nav::-webkit-scrollbar { display: none; }
+  .section-nav .subnav__link { flex-shrink: 0; white-space: nowrap; }
+}
+
+/* Giữ chỗ cho biểu đồ vẽ sau khi trang hiện (Tiến độ): khung đã cao đúng nên các khối bên dưới không bị xô */
+.chart-slot { min-height: var(--chart-h, 200px); }
+.chart-slot--heat { min-height: 200px; }
+@media (max-width: 860px) { .chart-slot--heat { min-height: 136px; } }
+@media (max-width: 640px) { .chart-slot--heat { min-height: 88px; } }
+.stat__skeleton { display: inline-block; width: 3.5ch; height: 0.9em; vertical-align: -0.05em; }
 
 .list--grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-6); }
 

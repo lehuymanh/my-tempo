@@ -241,7 +241,10 @@
     id: 'sw',
     path: '/sw',
     title: 'Nói & Viết',
-    nav: { label: 'Nói & Viết', icon: 'mic', order: 55 },
+    nav: {
+      section: 'luyen', label: 'Nói & Viết', icon: 'mic', order: 55, keywords: 'speaking writing luyen noi luyen viet',
+      also: ['sw-review', 'sw-writing-review', 'sw-writing-edit', 'sw-writing-practice', 'sw-speaking-practice', 'sw-marker'],
+    },
     render() {
       const initial = TA.sw && TA.sw.enabled
         ? { state: 'loading', message: '', version: '' }
@@ -495,7 +498,8 @@
 
   TA.registry.command({
     id: 'open-sw',
-    label: 'Nói & Viết (Speaking & Writing)',
+    label: 'Nói & Viết',
+    page: 'sw',
     icon: 'mic',
     group: 'Đi tới',
     keywords: 'noi viet speaking writing sw luyen noi luyen viet',

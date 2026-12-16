@@ -1,5 +1,5 @@
 /**
- * Hành trình — “Hôm nay làm gì?” + bản đồ chặng/cột mốc + 4 mạch Nation + Nếu–Thì.
+ * Hôm nay (trang chủ, trước v8-5 tên Hành trình) — “Hôm nay làm gì?” + bản đồ chặng/cột mốc + 4 mạch Nation + Nếu–Thì.
  * Các khối là widget đăng ký qua TA.registry.widget → thêm khối mới không cần sửa tệp này.
  */
 (function (TA) {
@@ -329,7 +329,7 @@
         ${day ? html`<p class="small muted" style="margin-bottom:8px">Mới nhất · ${U.relativeDay(day, today)}</p>
           <div class="row-wrap">${words.slice(0, 12).map((w) => html`<button type="button" class="chip chip--outline" data-action="edit-word" data-id="${w.id}" lang="en" style="cursor:pointer;border:0">${w.word}</button>`)}${words.length > 12 ? html`<span class="small muted">+${words.length - 12}</span>` : ''}</div>
           <div class="row-wrap" style="margin-top:14px;justify-content:space-between">
-            <a class="link-btn" href="#/vocab">Mở sổ từ vựng ${TA.icon('arrow-right')}</a>
+            <a class="link-btn" href="#/vocab">Mở Từ vựng ${TA.icon('arrow-right')}</a>
             <a class="link-btn" href="#/notes?new=journal">Viết với từ vừa học ${TA.icon('arrow-right')}</a>
           </div>`
           : html`<p class="small muted">Chưa có từ nào. Thêm từ mới ngay sau mỗi buổi học để bắt đầu lịch ôn.</p>`}
@@ -357,7 +357,7 @@
         </a>`;
       };
       return html`<section class="card" aria-labelledby="s-title">
-        <div class="card__head"><h2 class="card__title" id="s-title">Buổi học</h2><div class="row"><a class="link-btn" href="#/tai-len">Gửi tài liệu</a><a class="link-btn" href="#/calendar">Mở lịch ${TA.icon('arrow-right')}</a></div></div>
+        <div class="card__head"><h2 class="card__title" id="s-title">Buổi học</h2><div class="row"><a class="link-btn" href="#/tai-len">Gửi tài liệu</a><a class="link-btn" href="#/calendar">Mở Lịch &amp; buổi học ${TA.icon('arrow-right')}</a></div></div>
         ${rows.length ? html`<div class="list list--grid">${rows.map(row)}</div>` : V.empty({ icon: 'calendar', title: 'Chưa có buổi học', text: 'Tạo buổi học đầu tiên, hoặc đặt lịch lớp trong Cài đặt để tạo cả khoá một lần.', actions: html`<button class="btn btn--primary btn--sm" data-action="new-session">${TA.icon('plus')}Tạo buổi học</button><a class="btn btn--sm" href="#/settings#lich-lop">Đặt lịch lớp</a>` })}
       </section>`;
     },
@@ -500,8 +500,8 @@
   }
 
   TA.registry.page({
-    id: 'home', path: '/', title: 'Hành trình',
-    nav: { label: 'Hành trình', icon: 'home', order: 10, mobile: true, group: ['calendar'] },
+    id: 'home', path: '/', title: 'Hôm nay',
+    nav: { section: 'hom-nay', label: 'Hôm nay', icon: 'home', order: 10, keywords: 'trang chu hanh trinh viec hom nay' },
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();

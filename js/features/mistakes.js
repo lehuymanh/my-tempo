@@ -322,11 +322,6 @@
         </div>
       </header>
 
-      <nav class="subnav" aria-label="Phân mục luyện tập">
-        <a class="subnav__link" href="#/de-sach">${TA.icon('clipboard')}Đề & sách</a>
-        <a class="subnav__link" href="#/mistakes" aria-current="page">${TA.icon('flag')}Sổ lỗi sai${open.length ? html`<span class="subnav__badge">${open.length}</span>` : ''}</a>
-      </nav>
-
       <div class="grid-12" style="margin-bottom:26px">
         <section class="span-7 card">
           <div class="card__head"><h2 class="card__title">Lỗi chưa sửa theo loại</h2><span class="card__hint">${open.length} lỗi</span></div>
@@ -407,7 +402,8 @@
 
   TA.registry.page({
     id: 'mistakes', path: '/mistakes', title: 'Sổ lỗi sai',
-    nav: { label: 'Lỗi sai', icon: 'flag', order: 60, secondary: true },
+    nav: { section: 'luyen', label: 'Sổ lỗi sai', icon: 'flag', order: 60, keywords: 'loi sai on xoay',
+      badge: (state) => TA.exercises.allMistakes(state).filter((m) => !m.fixed).length },
     focus: () => !!drill && drill.phase === 'q',
     render(ctx) {
       if (drill && drill.phase === 'q') {

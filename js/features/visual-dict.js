@@ -248,7 +248,7 @@
         </details>
         <div class="row-wrap" style="margin-top:var(--sp-4)">
           <button type="button" class="btn" data-vd-retry>${TA.icon('repeat')}Kiểm tra lại</button>
-          <a class="btn" href="#/vocab">${TA.icon('cards')}Về Sổ từ vựng</a>
+          <a class="btn" href="#/vocab">${TA.icon('cards')}Về Từ vựng</a>
         </div>
       </div>
     </section>`;
@@ -513,9 +513,9 @@
     id: 'visual-dict',
     path: '/visual-dict',
     title: 'Từ điển Hình ảnh',
+    nav: { section: 'kho', label: 'Từ điển Hình ảnh', icon: 'image', order: 32, keywords: 'tu dien hinh anh 4800 visual toeic oxford picture dictionary sach tranh' },
     render(ctx) {
       const state = ctx.state;
-      const noteCount = (state.notes || []).length;
       const loaded = TA.visualDict.isLoaded();
       const unavail = TA.visualDict.isUnavailable();
       const sum = loaded ? TA.visualDict.summary() : null;
@@ -532,11 +532,6 @@
           </div>` : ''}
         </header>
 
-        <nav class="subnav" aria-label="Phân mục từ vựng &amp; viết">
-          <a class="subnav__link" href="#/vocab">${TA.icon('cards')}Sổ từ vựng</a>
-          <a class="subnav__link" href="#/visual-dict" aria-current="page">${TA.icon('image')}Từ điển Hình ảnh</a>
-          <a class="subnav__link" href="#/notes">${TA.icon('pen')}Ghi chú &amp; Viết${noteCount ? html`<span class="subnav__badge subnav__badge--neutral">${noteCount}</span>` : ''}</a>
-        </nav>
         <p class="small muted" role="status" data-vd-import-status></p>`;
 
       if (!loaded) {

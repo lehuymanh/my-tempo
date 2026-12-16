@@ -36,13 +36,13 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parent.parent
 
 STATIC_ROUTES = [
-    "#/", "#/calendar", "#/practice", "#/vocab", "#/review", "#/mistakes", "#/notes", "#/progress", "#/settings",
+    "#/", "#/calendar", "#/de-sach", "#/practice", "#/vocab", "#/review", "#/mistakes", "#/notes", "#/progress", "#/settings",
     "#/dictation", "#/dictation/new", "#/sw", "#/visual-dict", "#/method", "#/nguon", "#/tai-len", "#/mock/new",
 ]
 SESSION_TABS = ["lesson", "notes", "vocab", "exercises", "dictation", "reflection"]
 VIEWPORTS = [("1366x768", 1366, 768), ("375x812", 375, 812)]
 THEMES = ["light", "dark"]
-ALLOWED_EXTERNAL_HOSTS = {"fonts.googleapis.com", "fonts.gstatic.com"}
+ALLOWED_EXTERNAL_HOSTS: set[str] = set()  # v8-5: không còn gọi Google Fonts
 
 # Dấu vết giai đoạn đầu ghi vào dữ liệu, giai đoạn sau khởi động lại tìm lại
 MARK_NAME = "Người kiểm thử"
