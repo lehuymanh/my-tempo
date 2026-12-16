@@ -4,6 +4,9 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+### Cài đặt
+- **Gỡ được thư mục cài dở của bản cũ (phần còn lại của CAI-1):** trình gỡ nhận thư mục chỉ chứa tệp của gói, chưa có dấu `.nhip-cai-dat.json`, do trình cài 2.4.0 trở về trước bị dừng giữa chừng để lại, và chỉ xoá đúng các tệp đó. Trước khi xoá, trình gỡ ghi dấu vào thư mục, nên lượt xoá dữ liệu của "gỡ sạch" và lần gỡ lại (kể cả bằng tệp gỡ cũ trong thư mục đó) vẫn nhận ra. Thư mục có tệp lạ vẫn bị từ chối như cũ.
+
 ## [2.5.0] — 2026-12-16
 
 Bản v8: sửa các lỗi đang làm hỏng tính năng, giọng đọc nhanh hơn, gom thêm đề và luyện đề vào một trang, chuẩn bị Oxford trỏ ảnh, cài đặt chắc chắn hơn và điều hướng gọn lại.
