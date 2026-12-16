@@ -208,5 +208,5 @@ test('Dashboard, Ôn nhanh 5 phút (review.js) và subnav Bài tập ↔ Lỗi s
   const practiceHtml = String(TA.registry.pages().find((p) => p.id === 'practice').render({ state: s, query: {} }));
   const mistakesHtml = String(TA.registry.pages().find((p) => p.id === 'mistakes').render({ state: s, query: {} }));
   assert.match(practiceHtml, /class="subnav"[\s\S]*href="#\/mistakes"/);
-  assert.match(mistakesHtml, /class="subnav"[\s\S]*href="#\/practice"/);
+  assert.match(mistakesHtml, /class="subnav"[\s\S]*href="#\/de-sach"/);
 });

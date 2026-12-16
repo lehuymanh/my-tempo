@@ -341,9 +341,9 @@
     const e = W.errors;
     return html`<form class="stack" data-info-form novalidate>
       ${field('mk-title', 'Tên đề', html`<input class="input" id="mk-title" name="title" maxlength="120" value="${W.title}" placeholder="ETS 2024 Test 1" autocomplete="off" required data-autofocus${e.title ? raw(' aria-invalid="true"') : ''}>`,
-        { hint: 'Hiện trong Bài tập và trên phòng thi.', error: e.title, req: true })}
-      ${field('mk-date', 'Ngày làm đề', html`<input class="input" type="date" id="mk-date" name="date" value="${W.date}" required${e.date ? raw(' aria-invalid="true"') : ''}>`,
-        { hint: 'Đề nằm trong buổi học của ngày này. Ngày đó đã có buổi thì ở bước 4 bạn chọn thêm đề vào buổi đó.', error: e.date, req: true })}
+        { hint: 'Hiện trên thẻ đề ở trang Đề & sách và trong phòng thi.', error: e.title, req: true })}
+      ${field('mk-date', 'Ngày', html`<input class="input" type="date" id="mk-date" name="date" value="${W.date}" required${e.date ? raw(' aria-invalid="true"') : ''}>`,
+        { hint: 'Mặc định là hôm nay. Đề không cần buổi học: Nhịp chỉ dùng ngày này để cất đề, bạn mở đề ở trang Đề & sách.', error: e.date, req: true })}
       ${field('mk-source', 'Nguồn (tuỳ chọn)', html`<input class="input" id="mk-source" name="source" maxlength="200" value="${W.source}" placeholder="ETS 2024, sách của tôi" autocomplete="off">`)}
       <div class="field">
         <span class="field__label" id="mk-scope-label">Phần thi</span>
@@ -448,7 +448,7 @@
   function conflictView(d) {
     if (!d.conflict || W.into) return '';
     return html`<div class="callout callout--warn">${TA.icon('alert')}<div>
-      <p style="margin:0 0 8px">Ngày ${U.fmtDate(W.date, 'short')} đã có buổi học. Thêm đề này vào buổi đó, hoặc đổi ngày ở bước 1.</p>
+      <p style="margin:0 0 8px">Ngày ${U.fmtDate(W.date, 'short')} đã có một buổi học, nên Nhịp cất đề chung chỗ với buổi đó (đề vẫn hiện riêng ở trang Đề & sách). Bấm nút bên dưới, hoặc đổi sang ngày khác ở bước 1.</p>
       <div class="row-wrap">${d.conflict.sessions.map((id) => html`<button type="button" class="btn btn--sm" data-into="${id}">Thêm vào ${sessionName(id)}</button>`)}
         <button type="button" class="btn btn--ghost btn--sm" data-goto="1">Đổi ngày</button></div></div></div>`;
   }
@@ -622,8 +622,10 @@
   // ---------- Trang ----------
   TA.registry.page({
     id: 'mock-new', path: '/mock/new', title: 'Tạo đề thi thử',
-    render() {
+    render(ctx) {
       if (!W.date) W.date = U.todayISO();
+      // Đến từ "+ Thêm → Bảng đề (Excel)" ở trang Đề & sách: nhắc bảng thả ở bước 2
+      const bang = ctx && ctx.query && ctx.query.nguon === 'bang';
       return html`
         <header class="page-head">
           <div class="page-head__text">
@@ -631,6 +633,7 @@
             <p class="page-lede">Dựng một đề TOEIC đầy đủ cho phòng thi trên máy: tệp nghe, đề in, đáp án. Làm xong có điểm ước tính, lỗi sai vào sổ lỗi sai.</p>
           </div>
         </header>
+        ${bang && server() && W.step <= 2 ? html`<div style="margin-bottom:16px">${V.callout(html`<strong>Đề từ bảng Excel:</strong> ghi tên đề ở bước 1, rồi thả tệp bảng (theo mẫu <code>docs/mau/de-thi.xlsx</code>) ở bước 2. Bảng quyết định số câu, Part và đáp án.`, { icon: 'grid' })}</div>` : ''}
         ${server() ? wizard() : offline()}`;
     },
     mount(root, ctx) {

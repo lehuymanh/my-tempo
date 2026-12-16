@@ -16,7 +16,7 @@
       return html`<div class="stack" style="gap:16px">
         <div class="row-wrap" style="justify-content:space-between">
           <p class="small muted" style="max-width:54ch">Trước khi làm, ghi dự đoán % đúng. Sau khi làm, ghi từng câu sai kèm lý do. Đây là nguồn phản hồi quý nhất của bạn.</p>
-          <button type="button" class="btn btn--primary" data-action="new-ex">${TA.icon('plus')}Thêm bài tập</button>
+          <button type="button" class="btn btn--primary" data-action="new-ex">${TA.icon('plus')}Ghi bài tập</button>
         </div>
         ${list.length ? html`<div class="stack-sm">${list.map((e) => {
           const nq = (e.questions || []).length;

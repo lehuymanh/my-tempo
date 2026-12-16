@@ -56,7 +56,17 @@
         items.push(html`<li class="today-item"><span class="today-item__icon">${TA.icon('clipboard')}</span>
           <div class="today-item__text"><div class="today-item__title truncate">${pend.length} bài tập chưa làm</div>
           <div class="today-item__sub truncate">${first.title}${first.dueDate ? ` · hạn ${U.relativeDay(first.dueDate, today).toLowerCase()}` : ''}</div></div>
-          <a class="btn btn--sm" href="${open ? `#${open}` : '#/practice?status=todo'}">${!open ? 'Xem' : TA.exam.examFirst(first) ? 'Vào phòng thi' : 'Làm bài'}</a></li>`);
+          <a class="btn btn--sm" href="${open ? `#${open}` : '#/de-sach?tab=bai&status=todo'}">${!open ? 'Xem' : TA.exam.examFirst(first) ? 'Vào phòng thi' : 'Làm bài'}</a></li>`);
+      }
+      // Lối tắt vào đề: đề đang thi dở, nếu không thì đề chưa thi lần nào (bỏ qua khi dòng trên đã là đề đó)
+      const exams = state.exercises.filter((e) => TA.exam.examFirst(e));
+      const examNext = exams.find((e) => e.examRun) || exams.find((e) => !TA.exam.examAttempts(e).length);
+      if (examNext && !(pend[0] && pend[0].id === examNext.id)) {
+        const run = !!examNext.examRun;
+        items.push(html`<li class="today-item" data-exam-shortcut><span class="today-item__icon">${TA.icon('clipboard')}</span>
+          <div class="today-item__text"><div class="today-item__title truncate">${run ? 'Đề đang thi dở' : 'Đề chưa thi'}: ${examNext.title}</div>
+          <div class="today-item__sub">${run ? 'Thi tiếp từ chỗ đã dừng' : 'Thi trọn đề như thi thật, có bấm giờ'}</div></div>
+          <a class="btn btn--sm" href="#/exam/${examNext.id}${run ? '' : '?mode=that'}">${run ? 'Thi tiếp' : 'Thi thật'}</a></li>`);
       }
       if (recall.length) {
         const r = recall[0];
