@@ -2,6 +2,15 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [Chưa phát hành]
+
+### Từ điển Hình ảnh: Oxford trỏ ảnh (v8-3, lô 0: mã, chưa có dữ liệu)
+- **Khuôn toạ độ** (`tools/lib/oxford-geo.mjs`, `js/domain/visual-dict.js`): mỗi từ Oxford giữ `no`, id `ox<trang>_<no>`, thêm tuỳ chọn `marks` (tâm số trên tranh, 0–1, có thể ở trang đối diện) và `focus` (khung hình, cắt bằng CSS khi hiển thị, không thành tệp ảnh). `oxford-merge` và catalog (Node, Python) mang theo; ứng dụng làm sạch khi nạp, thiếu thì hiện như cũ.
+- **Trang sách:** nút tròn trên từng số, chọn từ thì khoanh số và mờ số khác, rê chuột hoặc Tab vào dòng danh sách thì số sáng lên; dùng được bằng bàn phím, tôn trọng giảm chuyển động. **Tấm lọc đỏ** ở trang Oxford ẩn danh sách từ, chỉ còn số.
+- **Mặt sau thẻ ôn:** tra đúng mục nguồn của thẻ (`vdRefs`, nhãn sách, nghĩa) thay vì mục đầu cùng chính tả, ghi đúng tên sách; mục Oxford có vùng thì hiện khung nhỏ của trang với vùng được viền.
+- **Kiểm và công cụ soạn:** `node tools/visual-dict/oxford-check.mjs` (mỗi số có chấm, không chấm mồ côi, vùng chứa chấm, độ phủ từng trang); `#/visual-dict?toado=1` in toạ độ và đoạn JSON để chép tay, không lưu gì.
+- **Sửa nhỏ:** mỗi Phần Oxford có tên riêng ("Oxford · Phần 2 · …") và nút "Nhập Phần"; nhập bộ của sách thứ hai gộp nghĩa mới vào thẻ đã có (kèm nguồn) thay vì bỏ qua; câu ví dụ ghi "Ví dụ do trợ lý soạn".
+
 ## [2.4.0] — 2026-12-13
 
 ### Phát âm tự nhiên & giọng Neural offline (Kokoro-82M)

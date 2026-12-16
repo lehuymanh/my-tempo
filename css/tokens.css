@@ -293,6 +293,16 @@
   --vd-mask-ink: #992235;       /* dấu ? trên tấm lọc đỏ */
   --vd-hotspot-hover: rgb(15 122 99 / 0.12);
   --vd-hotspot-active: rgb(15 122 99 / 0.18);
+  /* Trỏ ảnh (Oxford): số và vùng vẽ trên giấy trắng của trang sách, nên giữ nguyên ở chế độ tối */
+  --vd-mark-bg: #ffffff;
+  --vd-mark-ink: #0d6a56;       /* số trên nền giấy (≥ 6:1) */
+  --vd-mark-line: #0f7a63;
+  --vd-mark-sel-bg: #0d6a56;    /* số đang chọn: nền đặc */
+  --vd-mark-sel-ink: #ffffff;
+  --vd-mark-hot: #d6ede4;       /* số của dòng đang rê chuột */
+  --vd-mark-shadow: 0 1px 3px rgb(20 30 25 / 0.35);
+  --vd-focus-line: #b8293d;     /* viền vùng tranh, cùng tông mực đỏ của sách */
+  --vd-coord-dot: #b8293d;
 }
 
 @media (prefers-color-scheme: dark) {

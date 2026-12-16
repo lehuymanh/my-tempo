@@ -7,7 +7,9 @@
  *    (trang catalog = 1000 + trang in trong sách, không trùng 4800);
  *  - chủ đề: work/oxford/chu-de.json = { parts: [{ stage, no, en, vi, pageStart, pageEnd }], topics: [{ code, en, vi, viSach, pageStart, pageEnd }] }
  *    (theo Mục lục trang ix–xi; pageStart/pageEnd là trang in);
- *  - từ: work/oxford/trang/bNNN.json mỗi trang một tệp { bookPage, topic, words: [{ no, word, viSach, vi, pos, ipa, example, exampleVi, section, note }] }.
+ *  - từ: work/oxford/trang/bNNN.json mỗi trang một tệp { bookPage, topic, words: [{ no, word, viSach, vi, pos, ipa, example, exampleVi, section, note,
+ *    marks?, focus? }] }; marks = [{ x, y, bookPage? }] chấm tâm con số trên tranh, focus = { x, y, w, h, bookPage? } vùng hình
+ *    của từ, chuẩn hoá 0–1 theo ảnh trang; bookPage chỉ ghi khi số/hình nằm ở trang đối diện (khuôn: tools/lib/oxford-geo.mjs).
  * Mỗi Phần của sách là một Stage (11–22) có `book: "oxford"`; mỗi chủ đề là một unit; trang là trang "chỉ có từ" (hiện ảnh gốc
  * song ngữ, danh sách từ bên cạnh). Lỗi thì thoát mã 2 và không ghi gì. Không gọi mạng; dữ liệu sách chỉ ở trên máy.
  *
@@ -21,6 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { POS } from '../lib/visual-dict-words.mjs';
+import { checkGeo, fromBookRefs, wordGeo } from '../lib/oxford-geo.mjs';
 
 export const PAGE_BASE = 1000;
 const IPA_RE = /^\/[^/]+\/(?:,\s*\/[^/]+\/)*$/;
@@ -103,6 +106,16 @@ export function planOxford({ spec, pages }) {
           else { seenNo.set(slug, out.word); out.id = `ox${bookPage}_${slug}`; }
         }
         if (w.uncertain === true) out.uncertain = true;
+        // Toạ độ trỏ ảnh (tuỳ chọn): đổi trang in sang trang catalog, làm sạch; lỗi toạ độ là lỗi gộp
+        if (w.marks != null || w.focus != null) {
+          const g = wordGeo({
+            marks: Array.isArray(w.marks) ? w.marks.map((m) => fromBookRefs(m, PAGE_BASE)) : w.marks,
+            focus: w.focus == null ? null : fromBookRefs(w.focus, PAGE_BASE),
+          }, PAGE_BASE + bookPage);
+          for (const e of g.errors) errors.push(`${wat}: ${e}.`);
+          if (g.marks.length) out.marks = g.marks;
+          if (g.focus) out.focus = g.focus;
+        }
         outWords.push(out);
       });
       if (!outWords.length) warnings.push(`${at}: không có từ nào.`);
@@ -126,7 +139,12 @@ export function planOxford({ spec, pages }) {
     report.push({ stage: part.stage, part: part.no, title: part.vi, pages: outPages.length, topics: units.length, words });
   }
   for (const b of byBook.keys()) if (!(spec.parts || []).some((pt) => b >= pt.pageStart && b <= pt.pageEnd)) warnings.push(`Trang ${b}: có bản chép nhưng nằm ngoài các Phần.`);
-  return { stages, errors, warnings, report };
+  // Chấm mồ côi, vùng không chứa chấm, chấm sang trang không có: lỗi. Trang trỏ dở: chỉ cảnh báo (đang chép dần)
+  const geo = checkGeo([...stages.values()].flatMap((s) => s.pages), { partial: 'warn' });
+  // (chấm, vùng sai khuôn đã báo ở trên và bị bỏ khỏi bản gộp, nên ở đây chỉ còn lỗi về quan hệ giữa số, chấm và vùng)
+  errors.push(...geo.errors);
+  warnings.push(...geo.warnings);
+  return { stages, errors, warnings, report, geo: geo.totals };
 }
 
 export function readOxfordInput(root) {
@@ -185,6 +203,7 @@ function main(argv) {
   const plan = mergeOxford({ root, dryRun, force: argv.includes('--force') });
   for (const r of plan.report) console.log(`Stage ${r.stage} · Phần ${r.part} ${r.title}: ${r.pages} trang, ${r.topics} chủ đề, ${r.words} từ`);
   const total = plan.report.reduce((n, r) => n + r.words, 0);
+  if (plan.geo && (plan.geo.marked || plan.geo.focus)) console.log(`Trỏ ảnh: ${plan.geo.marked}/${plan.geo.nos} số có chấm, ${plan.geo.focus} vùng tranh, ${plan.geo.pagesDone}/${plan.geo.pages} trang đủ (chi tiết: node tools/visual-dict/oxford-check.mjs)`);
   for (const w of plan.warnings.slice(0, 40)) console.log(`▲ ${w}`);
   if (plan.errors.length) {
     for (const e of plan.errors.slice(0, 60)) console.error(`✖ ${e}`);

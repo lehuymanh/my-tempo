@@ -139,7 +139,7 @@
     const vd = TA.visualDict.findWord(word);
     if (!vd) return '';
     return html`<div class="dict-visual">
-      ${vd.crop ? html`<img class="dict-visual__img" src="${vd.crop.src}" alt="Minh hoạ 4800 Visual TOEIC cho “${word}”" decoding="async">` : ''}
+      ${vd.crop ? html`<img class="dict-visual__img" src="${vd.crop.src}" alt="Minh hoạ ${TA.visualDict.bookOf(vd).title} cho “${word}”" decoding="async">` : ''}
       <div class="dict-visual__body">
         <span class="dict-visual__vi">${vd.vi || vd.word}</span>
         ${vd.example ? html`<span class="dict-visual__ex"><span lang="en">${vd.example}</span>${vd.exampleVi ? html` <span class="muted">— ${vd.exampleVi}</span>` : ''}${actions ? html` <button type="button" class="link-btn dict-act" data-dict-vd-example="${vd.id}">Dùng ví dụ này</button>` : ''}</span>` : ''}

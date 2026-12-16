@@ -523,6 +523,9 @@
   // Nhãn theo sách (4800 Visual TOEIC, Oxford Picture Dictionary…) do TA.visualDict quyết; thiếu module thì giữ nhãn 4800 cũ
   const VDX = () => (TA.visualDict && typeof TA.visualDict.bookOf === 'function' ? TA.visualDict : null);
   const stageLabelOf = (st, cat) => (VDX() ? VDX().stageLabel(st, cat) : `Stage ${pad2(st)}`);
+  // Tên đầy đủ ("Oxford · Phần 2 · Nhà cửa") và nhãn nút ("Nhập Phần"); module cũ thiếu hàm thì giữ cách cũ
+  const stageNameOf = (st, cat, title) => (VDX() && VDX().stageName ? VDX().stageName(st, cat) : `${stageLabelOf(st, cat)}${title ? ` · ${title}` : ''}`);
+  const importLabelOf = (st, cat) => (VDX() && VDX().importLabel ? VDX().importLabel(st, cat) : 'Nhập Stage');
   const bookTagOf = (w, cat) => (VDX() ? VDX().bookOf(w, cat).tag : '4800-toeic');
   const sourceOf = (w, cat) => (VDX() ? VDX().sourceLine(w, cat) : (w.unit ? `4800 Visual TOEIC · Unit ${w.unit}${w.unitTitle ? ` (${w.unitTitle})` : ''}` : ''));
   const unitOf = (w, cat) => (VDX() ? VDX().unitLabel(w, cat) : (w.unit ? `Unit ${w.unit}` : ''));
@@ -574,7 +577,9 @@
         id: bookIdOf(st),
         stage: st,
         kind: 'book',
-        title: `${stageLabelOf(st, cat)}${meta.title ? ` · ${meta.title}` : ''}`,
+        title: stageNameOf(st, cat, meta.title),
+        label: stageLabelOf(st, cat),          // tên ngắn riêng từng bộ ("Stage 03", "Oxford · Phần 2") cho câu thông báo
+        importLabel: importLabelOf(st, cat),
         subtitle: meta.subtitle || '',
         count: idx.uniqueByStage.get(st).length,
         source: BOOK_SOURCE_LABEL,
@@ -734,10 +739,13 @@
         const text = extra.join(' · ');
         noteParts.push(`Nghĩa khác${unitOf(e, bookCat) ? ` (${unitOf(e, bookCat)})` : ''}: ${text.length > 160 ? `${text.slice(0, 159).trimEnd()}…` : text}`);
       }
+      // Id các mục sách của nhóm: mặt sau thẻ tìm đúng hình, đúng sách (TA.visualDict.entryForCard)
+      const vdRefs = g.entries.map((e) => e.id).filter(Boolean);
       return {
         word: w.word,
         pos: w.pos || '',
         meaning,
+        ...(vdRefs.length ? { vdRefs } : {}),
         ...(ipa ? { ipa } : {}),
         ...(ipa2 ? { ipa2 } : {}),
         ...(w.example ? { example: w.example } : {}),
@@ -750,6 +758,36 @@
     out.skippedNoMeaning = skippedNoMeaning;
     out.mergedDuplicates = mergedDuplicates;
     return out;
+  }
+
+  /**
+   * Bộ theo sách: từ ĐÃ CÓ trong sổ trước khi nhập (thường do sách kia, hay Stage khác tạo) không bị bỏ qua lặng lẽ nữa.
+   * Nghĩa của bộ mới được gộp vào thẻ như một nghĩa riêng, kèm dòng nguồn ở ghi chú và id mục sách (vdRefs); lịch ôn giữ
+   * nguyên. `before` = các thẻ có trong sổ trước lượt nhập (Set id), để không gộp lại vào thẻ vừa tạo. Gọi trong
+   * TA.store.update, sau importRows. Trả { merged: số thẻ có thêm nghĩa, senses: số nghĩa thêm }.
+   */
+  function mergeSenses(state, items, before, cat = VD()) {
+    let merged = 0;
+    let senses = 0;
+    const idx = TA.vocab.wordIndex((state.vocab || []).filter((v) => before.has(v.id)));
+    for (const it of items || []) {
+      if (!it || !Array.isArray(it.vdRefs) || !it.meaning) continue;
+      const hit = idx.find(it.word, it.pos);
+      if (!hit) continue;
+      const card = state.vocab.find((v) => v.id === hit.id);
+      const entry = cat && TA.visualDict && TA.visualDict.wordById ? TA.visualDict.wordById(it.vdRefs[0], cat) : null;
+      const n = TA.vocab.addSense(state, card, {
+        vi: it.meaning,
+        source: entry ? sourceOf(entry, cat) : '',
+        ref: it.vdRefs[0],
+        tags: (it.tags || []).slice(0, 1),
+      });
+      // Các mục còn lại của nhóm: chỉ ghi id (nghĩa đã gộp sẵn trong it.meaning)
+      const allRefs = TA.vocab.refsOf([...(card.vdRefs || []), ...it.vdRefs]);
+      if (allRefs.length !== (card.vdRefs || []).length) TA.vocab.update(state, card.id, { vdRefs: allRefs });
+      if (n) { merged += 1; senses += n; }
+    }
+    return { merged, senses };
   }
 
   /** Những dòng trong `items` mà importRows (chế độ bỏ qua) sẽ TẠO MỚI: chưa có trong sổ, không trùng nhau trong lô. */
@@ -829,7 +867,7 @@
   }
 
   TA.vocabPacks = {
-    PACKS, BOOK_SOURCE_LABEL, list, get, bookList, bookWords, isBookId, stats, materialize, newItems, skipBreakdown, skipNotes, summarize,
+    PACKS, BOOK_SOURCE_LABEL, list, get, bookList, bookWords, isBookId, stats, materialize, mergeSenses, newItems, skipBreakdown, skipNotes, summarize,
     accentOf, removalPlan, remove: removePack,
   };
 })(window.TA);

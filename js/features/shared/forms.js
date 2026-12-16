@@ -975,7 +975,7 @@
       const doneAll = s.remaining === 0;
       return html`
         <span class="chip ${doneAll ? 'chip--accent' : ''}">${s.existing}/${s.total} đã có</span>
-        <button type="button" class="btn btn--sm ${doneAll ? '' : 'btn--primary'}" data-pack-import="${p.id}">Nhập Stage</button>
+        <button type="button" class="btn btn--sm ${doneAll ? '' : 'btn--primary'}" data-pack-import="${p.id}" data-label="${p.importLabel || 'Nhập Stage'}">${p.importLabel || 'Nhập Stage'}</button>
         ${plan.total ? html`<button type="button" class="btn btn--sm btn--ghost" data-pack-remove="${p.id}" title="Gỡ các thẻ do bộ này tạo mà bạn chưa ôn và chưa sửa">Gỡ bộ này</button>` : ''}`;
     };
 
@@ -1073,7 +1073,7 @@
 
         const titleOf = (id) => {
           const p = P.get(id) || P.bookList(bookCat()).find((x) => x.id === id);
-          return p ? String(p.title).split(' · ')[0] : 'bộ này';
+          return p ? (p.label || String(p.title).split(' · ')[0]) : 'bộ này';
         };
 
         const importPack = async (btn, packId) => {
@@ -1097,15 +1097,22 @@
             let res = { added: 0, updated: 0, skipped: 0, total: items.length };
             let made = { count: 0, withIpa: 0, withExample: 0 };
             let brk = { existing: 0, duplicates: 0 };
+            let mergedSenses = { merged: 0, senses: 0 };
             // Một lần store.update cho cả Stage (Stage sách có thể vài trăm từ)
             TA.store.update((s) => {
               made = P.summarize(P.newItems(s, items));
               brk = P.skipBreakdown(s, items);   // trước importRows: sau khi nhập mọi từ của lô đều thành "đã có"
+              const before = new Set((s.vocab || []).map((v) => v.id));
               res = TA.vocab.importRows(s, items, { date: d, sessionId: sid, duplicateMode: fillExisting ? 'fill' : 'skip' });
+              // Bộ theo sách: từ đã có (sách kia, Stage khác) nhận nghĩa của bộ này như một nghĩa riêng, không bị bỏ qua
+              if (P.isBookId(packId)) mergedSenses = P.mergeSenses(s, items, before, bookCat());
+              // Thẻ vừa nhận nghĩa mới không còn là "bỏ qua"
+              res = { ...res, skipped: Math.max(0, res.skipped - mergedSenses.merged) };
             });
             const parts = [];
             if (res.added) parts.push(`Đã thêm ${res.added} từ · ${made.withIpa} có IPA · ${made.withExample} có ví dụ`);
             if (res.updated) parts.push(`${res.added ? '' : 'Đã '}bổ sung ô trống cho ${res.updated} từ đã có`);
+            if (mergedSenses.merged) parts.push(`${parts.length ? '' : 'Đã '}gộp nghĩa mới vào ${mergedSenses.merged} thẻ đã có (lịch ôn giữ nguyên)`);
             if (res.added && res.skipped) {
               const sk = P.skipNotes(res.skipped, brk);
               if (sk.already) parts.push(sk.already);
@@ -1117,12 +1124,12 @@
             let msg = parts.length ? parts.join(' · ') : `Tất cả ${uniq} từ trong ${titleOf(packId)} đã có trong sổ`;
             if (noMeaning) msg += ` · bỏ qua ${noMeaning} từ chưa có nghĩa`;
             if (!coreOk) msg += '. Lõi từ điển không nạp được nên chưa bổ sung IPA, ví dụ từ lõi';
-            TA.ui.toast(msg, { type: (res.added || res.updated) && coreOk ? 'ok' : 'info' });
+            TA.ui.toast(msg, { type: (res.added || res.updated || mergedSenses.merged) && coreOk ? 'ok' : 'info' });
             redraw();
           } catch (err) {
             TA.ui.toast(`Không nhập được bộ từ: ${err?.message || 'lỗi'}`, { type: 'error' });
             btn.disabled = false;
-            btn.textContent = 'Nhập Stage';
+            btn.textContent = btn.dataset.label || 'Nhập Stage';
           } finally {
             busy = false;
           }
