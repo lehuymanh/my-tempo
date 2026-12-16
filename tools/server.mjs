@@ -1200,6 +1200,20 @@ export async function runningInstance(port, dataDir, { fetchImpl = fetch } = {})
   return (await servesDataDir(port, dataDir, { fetchImpl })) ? 'mo' : 'khac';
 }
 
+/**
+ * Mã thoát khi cổng không dùng được: đã có chương trình khác (kể cả Nhịp của thư mục dữ liệu khác) hay hệ điều hành không cho mở
+ * (EACCES: cổng nằm trong dải Windows giữ riêng cho Hyper-V, WSL, Docker). Trình mở (tools/launch.mjs) gặp mã này thì thử cổng kế.
+ */
+export const PORT_TAKEN_EXIT = 3;
+
+/** Lời báo khi mở cổng lỗi, kèm mã thoát: cổng bận hay bị chặn thì PORT_TAKEN_EXIT, lỗi khác thì 1. Hàm thuần. */
+export function listenFailure(err, port) {
+  const code = err && err.code;
+  if (code === 'EADDRINUSE') return { exit: PORT_TAKEN_EXIT, text: `Cổng ${port} đang bị chương trình khác dùng. Chạy với --port <cổng khác>.` };
+  if (code === 'EACCES') return { exit: PORT_TAKEN_EXIT, text: `Hệ điều hành không cho mở cổng ${port} (cổng được giữ riêng cho chương trình khác). Chạy với --port <cổng khác>.` };
+  return { exit: 1, text: (err && err.message) || String(err) };
+}
+
 async function main() {
   const a = args(process.argv.slice(2));
   const port = Number(a.port || process.env.NHIP_PORT || DEFAULT_PORT);
@@ -1215,7 +1229,7 @@ async function main() {
   }
   if (running === 'khac') {
     console.error(`Cổng ${port} đang có một Nhịp khác chạy (dùng thư mục dữ liệu khác, không phải ${dataDir}). Chạy với --port <cổng khác>.`);
-    process.exitCode = 1;
+    process.exitCode = PORT_TAKEN_EXIT;
     return;
   }
   let app;
@@ -1235,8 +1249,11 @@ async function main() {
     return;
   }
   app.server.on('error', (err) => {
-    console.error(err.code === 'EADDRINUSE' ? `Cổng ${port} đang bị chương trình khác dùng. Chạy với --port <cổng khác>.` : err.message);
-    process.exit(1);
+    const f = listenFailure(err, port);
+    console.error(f.text);
+    // Chưa mở được cổng: đóng CSDL vừa mở rồi thoát (trình mở thử cổng kế với cùng thư mục dữ liệu)
+    try { app.db.db.close(); } catch { /* đã đóng */ }
+    process.exit(f.exit);
   });
   app.server.listen(port, '127.0.0.1', () => {
     console.log(`Nhịp đang chạy tại ${url}  (dữ liệu: ${path.relative(ROOT, app.db.file) || app.db.file}; Ctrl+C để dừng)`);

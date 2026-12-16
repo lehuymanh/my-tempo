@@ -9,7 +9,8 @@
  * 2. Chưa chạy: chạy `tools/server.mjs --tu-tat` ẩn, tách khỏi trình mở (nhật ký du-lieu/nhat-ky/may-chu.log), chờ máy chủ
  *    trả lời, mở trình duyệt, thoát. Máy chủ tự tắt khi không còn trang Nhịp nào mở (tools/server.mjs AUTO_EXIT_S giây) và
  *    bộ máy Nói & Viết rảnh, nên không chạy mãi.
- * 3. Cổng 5180 đang bị chương trình khác (hay một bản Nhịp khác) dùng: dùng cổng trống tiếp theo, tới 5189.
+ * 3. Cổng 5180 đang bị chương trình khác (hay một bản Nhịp khác) dùng: dùng cổng trống tiếp theo, tới 5189. Dò thấy trống mà máy
+ *    chủ vẫn không mở được cổng (chương trình khác nghe mà không trả lời kịp, cổng Windows giữ riêng): thử cổng kế (startOnFreePort).
  * Lỗi: hộp thoại của hệ điều hành kèm vài dòng cuối nhật ký (tools/lib/dialog.mjs).
  * --khong-mo: không mở trình duyệt (kiểm thử). --tu-tat <giây>: chuyển cho máy chủ (kiểm thử dùng số nhỏ).
  */
@@ -25,6 +26,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'du-lieu');
 const APP_ID = 'nhip-toeic';
 const FIRST_PORT = 5180, LAST_PORT = 5189;
+/** Mã thoát của máy chủ khi cổng bận hay bị chặn (tools/server.mjs PORT_TAKEN_EXIT; test kiểm hai số khớp nhau). */
+export const PORT_TAKEN_EXIT = 3;
 export const LAUNCH_LOCK = '.launch.lock';
 export const LOCK_STALE_MS = 90000;
 const SW_STATES = new Set(['missing', 'starting', 'ready', 'stopped', 'error', 'disabled']);
@@ -217,6 +220,32 @@ export function openApp(url, { spawnFn = spawn, ...opts } = {}) {
 }
 export const openBrowser = openApp;
 
+/**
+ * Chạy máy chủ ở cổng trống: thử từng cổng trong order từ vị trí from (cổng đã chọn); máy chủ thoát với PORT_TAKEN_EXIT (cổng
+ * bận dù dò thấy trống) thì dò tiếp các cổng sau nó, gặp Nhịp của thư mục này thì dùng luôn. probe(p) → 'nhip' | 'khac' | 'trong';
+ * start(p) → { up, exited } (up: máy chủ đã trả lời; exited: mã thoát, null nếu chưa thoát). Trả
+ * { port, state: 'chay' | 'nhip' | 'loi' | 'het-cong', exited, taken }: taken là các cổng máy chủ báo bận.
+ */
+export async function startOnFreePort(order, from, { probe: probeFn, start }) {
+  const taken = [];
+  let i = from;
+  while (i >= 0 && i < order.length) {
+    const port = order[i];
+    const r = await start(port);
+    if (r.up) return { port, state: 'chay', exited: null, taken };
+    if (r.exited !== PORT_TAKEN_EXIT) return { port, state: 'loi', exited: r.exited, taken };
+    taken.push(port);
+    let next = -1;
+    for (let k = i + 1; k < order.length && next < 0; k++) {
+      const s = await probeFn(order[k]);
+      if (s === 'nhip') return { port: order[k], state: 'nhip', exited: null, taken };
+      if (s === 'trong') next = k;
+    }
+    i = next;
+  }
+  return { port: 0, state: 'het-cong', exited: PORT_TAKEN_EXIT, taken };
+}
+
 function logTail(file, n = 8) {
   return readText(file).split(/\r?\n/).filter((l) => l && !/ExperimentalWarning|--trace-warnings/.test(l)).slice(-n).join('\n');
 }
@@ -241,45 +270,61 @@ async function main() {
     const wanted = Number(a.port) || 0;
     const order = [...new Set([wanted, saved, ...Array.from({ length: LAST_PORT - FIRST_PORT + 1 }, (_, i) => FIRST_PORT + i)].filter(Boolean))];
 
-    let port = 0;
-    for (const p of order) {
+    let port = 0, from = -1;
+    for (let i = 0; i < order.length; i++) {
+      const p = order[i];
       const s = await probe(p, token);
       if (s === 'nhip') {
         if (!a['khong-mo']) openApp(`http://127.0.0.1:${p}/`);
         console.log(`Nhịp đang chạy tại http://127.0.0.1:${p}/`);
         return 0;
       }
-      if (s === 'trong' && !port) port = p;
+      if (s === 'trong' && !port) { port = p; from = i; }
       if (port && p !== saved && p !== wanted) break; // đã có cổng trống; cổng đã lưu, cổng được chỉ định đều đã dò
     }
-    if (!port) {
+    const allTaken = async (extra = '') => {
       lock.release();
-      await alert(`Không mở được Nhịp: các cổng ${FIRST_PORT}–${LAST_PORT} đều đang bị chương trình khác dùng. Khởi động lại máy rồi thử lại.`, { kind: 'error', timeoutMs: ALERT_MS });
+      await alert(`Không mở được Nhịp: các cổng ${FIRST_PORT}–${LAST_PORT} đều đang bị chương trình khác dùng.${extra} Khởi động lại máy rồi thử lại.`, { kind: 'error', timeoutMs: ALERT_MS });
       return 1;
-    }
+    };
+    if (!port) return allTaken();
 
     const log = path.join(DATA, 'nhat-ky', 'may-chu.log');
-    const fd = fs.openSync(log, 'w');
-    const args = [path.join(ROOT, 'tools', 'server.mjs'), '--port', String(port), '--tu-tat', ...(a['tu-tat'] ? [String(a['tu-tat'])] : [])];
-    // Tách hẳn khỏi trình mở: không cửa sổ (Windows), phiên riêng (macOS, Linux); trình mở thoát mà máy chủ vẫn chạy
-    const child = spawn(process.execPath, args, { cwd: ROOT, detached: true, windowsHide: true, stdio: ['ignore', fd, fd] });
-    let exited = null;
-    child.once('exit', (code) => { exited = code ?? -1; });
-    child.once('error', (err) => { exited = -1; fs.appendFileSync(log, `\n${err.message}\n`); });
-
-    const t0 = Date.now();
-    let up = false;
-    while (Date.now() - t0 < 60000 && exited === null) {
-      await sleep(250);
-      if (await probe(port, readText(path.join(DATA, '.token'))) === 'nhip') { up = true; break; }
+    let child = null;
+    // Một lần chạy máy chủ ở cổng p: chờ nó trả lời (tối đa 60 giây) hay thoát. Nhật ký ghi lại từ đầu mỗi lần thử
+    const start = async (p) => {
+      const fd = fs.openSync(log, 'w');
+      const args = [path.join(ROOT, 'tools', 'server.mjs'), '--port', String(p), '--tu-tat', ...(a['tu-tat'] ? [String(a['tu-tat'])] : [])];
+      // Tách hẳn khỏi trình mở: không cửa sổ (Windows), phiên riêng (macOS, Linux); trình mở thoát mà máy chủ vẫn chạy
+      child = spawn(process.execPath, args, { cwd: ROOT, detached: true, windowsHide: true, stdio: ['ignore', fd, fd] });
+      let exited = null;
+      child.once('exit', (code) => { exited = code ?? -1; });
+      child.once('error', (err) => { exited = -1; fs.appendFileSync(log, `\n${err.message}\n`); });
+      const t0 = Date.now();
+      let up = false;
+      while (Date.now() - t0 < 60000 && exited === null) {
+        await sleep(250);
+        if (await probe(p, readText(path.join(DATA, '.token'))) === 'nhip') { up = true; break; }
+      }
+      fs.closeSync(fd);
+      if (!up && exited === null) { try { child.kill(); } catch { /* bỏ qua */ } }
+      return { up, exited };
+    };
+    const res = await startOnFreePort(order, from, { probe: (p) => probe(p, readText(path.join(DATA, '.token'))), start });
+    if (res.state === 'nhip') {
+      if (!a['khong-mo']) openApp(`http://127.0.0.1:${res.port}/`);
+      console.log(`Nhịp đang chạy tại http://127.0.0.1:${res.port}/`);
+      return 0;
     }
-    fs.closeSync(fd);
-    if (!up) {
-      if (exited === null) { try { child.kill(); } catch { /* bỏ qua */ } }
+    if (res.state === 'het-cong') return allTaken(` Máy chủ báo cổng bận ở ${res.taken.join(', ')}.`);
+    if (res.state === 'loi') {
       lock.release();
+      const exited = res.exited;
       await alert(`Không mở được Nhịp${exited !== null ? ` (máy chủ dừng, mã ${exited})` : ' (máy chủ không trả lời sau 60 giây)'}.\n\n${logTail(log)}\n\nNhật ký: ${log}`, { kind: 'error', timeoutMs: ALERT_MS });
       return 1;
     }
+    port = res.port;
+    if (res.taken.length) console.log(`Cổng ${res.taken.join(', ')} đang bận: dùng cổng ${port}.`);
     child.unref();
     const url = `http://127.0.0.1:${port}/`;
     if (!a['khong-mo']) openApp(url);
