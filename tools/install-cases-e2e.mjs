@@ -361,7 +361,10 @@ public static class NodeCu {
     try {
       if (r.code !== 0 || !/Xong\./.test(r.out)) throw new Error(`chạy lại trình cài không cài tiếp (mã ${r.code}): ${tail(r.out, 3)}`);
       return '30 tệp đã chép, chạy lại trình cài: cài tiếp xong';
-    } finally { fs.rmSync(target, { recursive: true, force: true }); }
+    } finally {
+      // Không ném lỗi khi dọn: Windows có thể còn giữ tệp vừa chép một lúc (trình quét virus), lỗi EPERM khi dọn sẽ che mất kết quả thật.
+      try { fs.rmSync(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch (e) { console.log(`  (không xoá được ${target}: ${e.code || e.message})`); }
+    }
   });
 
   // 5. Ổ đĩa gần đầy (CAI-2)
