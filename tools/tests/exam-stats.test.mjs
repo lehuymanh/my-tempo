@@ -553,3 +553,38 @@ test('Trang chủ: chế độ máy chủ không hiện nhắc sao lưu trình d
   const dictHtml = String(home.render({ state: onlyDict }));
   assert.doesNotMatch(dictHtml, /Xem thử với dữ liệu mẫu/);
 });
+
+test('Đề phiếu trả lời mở "Làm từng câu": mỗi câu trống có dòng nhắc câu nằm ở đâu (đề in thì có liên kết), nút ở màn giới thiệu nói rõ', () => {
+  const T = load(['js/features/shared/views.js', 'js/features/shared/forms.js', 'js/features/quiz.js', 'js/features/exam.js']);
+  const s = app(T);
+  T.store.get = () => s;
+  T.store.update = (fn) => fn(s);
+  const bare = (n) => Array.from({ length: n }, (_, i) => ({ id: `q${i + 1}`, no: 101 + i, part: 5, answer: 'A' }));
+  const ets = { id: 'ets1', title: 'ETS Test 1', kind: 'mock', scope: 'R', questions: bare(3) };
+  s.exercises.push(ets);
+  assert.equal(T.exam.isAnswerSheet(ets), true);
+
+  const examPage = T.registry.pages().find((p) => p.id === 'exam');
+  const intro = String(examPage.render({ state: s, params: { id: 'ets1' }, query: {}, path: '/exam/ets1' }));
+  assert.match(intro, /href="#\/quiz\/ets1">Chấm từng câu \(đọc câu trong sách\)</);
+
+  const quizPage = T.registry.pages().find((p) => p.id === 'quiz');
+  const ctx = { state: s, params: { id: 'ets1' }, query: {} };
+  // Bắt đầu lượt làm như bấm nút Bắt đầu
+  const form = { predicted: { value: '' }, addEventListener(t, fn) { if (t === 'submit') this.submit = fn; } };
+  const root = { querySelector: (sel) => (sel === '[data-start]' ? form : null), querySelectorAll: () => [] };
+  quizPage.mount(root, { ...ctx, guard() {}, cleanup() {}, on() {}, rerender() {}, setQuery() {} });
+  form.submit({ preventDefault() {} });
+  const q1 = String(quizPage.render(ctx));
+  assert.match(q1, /data-sheet-hint/);
+  assert.match(text(q1), /Câu 101 nằm trong sách hoặc đề của bạn/);
+
+  const typed = s.exercises.find((e) => (e.questions || []).some((q) => q.prompt));
+  if (typed) {
+    const c2 = { state: s, params: { id: typed.id }, query: {} };
+    quizPage.mount(root, { ...c2, guard() {}, cleanup() {}, on() {}, rerender() {}, setQuery() {} });
+    form.submit({ preventDefault() {} });
+    const html2 = String(quizPage.render(c2));
+    if (/q-prompt/.test(html2)) assert.doesNotMatch(html2, /data-sheet-hint/, 'câu có chữ không hiện dòng nhắc');
+  }
+});

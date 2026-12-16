@@ -733,7 +733,7 @@
               <span class="field__error"></span>
             </label>
             <div class="row-wrap"><button class="btn btn--primary btn--lg" type="submit" data-autofocus>${TA.icon('play')}Vào phòng thi</button>
-              <a class="btn btn--lg btn--ghost" href="#/quiz/${ex.id}">Làm từng câu (có giải thích ngay)</a></div>
+              <a class="btn btn--lg btn--ghost" href="#/quiz/${ex.id}">${sheet ? 'Chấm từng câu (đọc câu trong sách)' : 'Làm từng câu (có giải thích ngay)'}</a></div>
           </form>`}
         </section>
         <aside class="span-5 stack">

@@ -169,6 +169,18 @@
     });
   }
 
+  /** Câu chỉ có số và đáp án (đề phiếu trả lời): chữ của câu nằm trên đề in hoặc trong sách. */
+  const bareQ = (q) => !q.prompt && !(Array.isArray(q.options) && q.options.length) && !q.image && !q.audio && !q.passage;
+
+  /** Dòng nhắc cho câu trống: không để người học nhìn bốn nút A–D mà không biết câu ở đâu. */
+  function sheetHint(ex, q, idx) {
+    const paper = TA.exam && TA.exam.paperOf ? TA.exam.paperOf(ex) : null;
+    const no = q.no ?? idx + 1;
+    return html`<p class="small muted quiz-sheet-hint" data-sheet-hint>${paper
+      ? html`Câu ${no} nằm trên đề in. <a href="${TA.util.safeUrl(paper.src)}" target="_blank" rel="noopener">Mở đề in</a>, đọc câu rồi chọn đáp án bên dưới.`
+      : html`Câu ${no} nằm trong sách hoặc đề của bạn. Đọc câu ở đó rồi chọn đáp án bên dưới.`}</p>`;
+  }
+
   function question(ex, state) {
     const qid = quiz.order[quiz.idx];
     const q = qById(ex, qid);
@@ -204,6 +216,7 @@
           <div class="row-wrap xs muted" style="margin-bottom:10px">${V.scopeChip(q.part ?? ex.scope)}<span>Câu ${q.no ?? quiz.idx + 1}</span>${graded && q.answerSource === 'tro-ly' ? html`<span class="chip chip--warn" title="Không phải đáp án của giáo viên. Hãy đối chiếu khi chữa bài.">Đáp án do trợ lý đề xuất</span>` : ''}</div>
           ${audioEl(q.audio, `q-audio-${q.id}`, 'Âm thanh câu hỏi')}${imgEl(q.image, `Tranh câu ${q.no ?? quiz.idx + 1}`)}
           ${q.prompt ? html`<div class="q-prompt prose" lang="en" data-sel-ctx>${TA.markdown.render(q.prompt)}</div>` : ''}
+          ${bareQ(q) ? sheetHint(ex, q, quiz.idx) : ''}
           <div class="options" role="radiogroup" aria-label="Đáp án">
             ${Array.from({ length: n }, (_, i) => {
               const cls = quiz.checked && graded ? (i === ansIdx ? ' is-correct' : i === chosen ? ' is-wrong' : '') : '';
