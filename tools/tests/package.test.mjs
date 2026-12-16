@@ -114,13 +114,15 @@ test('Gỡ cài đặt: Go-cai-dat-Nhip.cmd chép install.mjs, lib\\dialog.mjs, 
   assert.equal(lines[selfCopy + 1], 'if errorlevel 1 (', 'chép chính nó không được thì dừng, chưa gỡ gì');
   assert.equal(lines[run + 1], 'exit /b');
   assert.equal(count(/^\s*call\s/i), 0, 'không dùng call: call quay lại tệp gốc đã bị xoá');
+  assert.ok(lines.slice(0, label).every((l) => !/%GOI%/.test(l)), 'giai đoạn 1 không gọi qua %GOI% (call)');
   assert.ok(lines.slice(0, label).every((l) => !/--uninstall/.test(l)), 'giai đoạn 1 chưa gỡ gì');
   // Thư mục cài truyền đi dưới dạng "%~dp0." (có dấu chấm): "…\Nhip\" làm \" thành dấu nháy thoát trong dòng lệnh của node
   assert.ok(!/%~dp0"/.test(cmd), 'không truyền "%~dp0" trơn (kết thúc bằng dấu gạch chéo ngược)');
 
   // Giai đoạn 2 (sau nhãn): rời thư mục cài, gỡ bằng bản sao (kèm cách hỏi), dọn tệp tạm, pause chỉ khi lỗi, tự xoá ở dòng cuối
   const cd = at(/^cd \/d "%TEMP%"$/, label);
-  const un = at(/^"%~3" "%TEMP%\\nhip-go-cai-dat\\install\.mjs" --target "%~2" --uninstall %4$/, label);
+  // node trên PATH có thể là node.cmd: bản sao gọi nó bằng call (%GOI%) để quay lại dọn tệp tạm (lỗi CAI-5)
+  const un = at(/^%GOI% "%~3" "%TEMP%\\nhip-go-cai-dat\\install\.mjs" --target "%~2" --uninstall %4$/, label);
   assert.equal(lines[un + 1], 'set "RC=%ERRORLEVEL%"', 'giữ mã thoát của trình gỡ trước khi dọn');
   const rmTmp = at(/^rmdir \/s \/q "%TEMP%\\nhip-go-cai-dat" >nul 2>nul$/, label);
   const delNode = at(/^if \/i not "%~3"=="node" del "%~3" >nul 2>nul$/, label);
@@ -148,12 +150,12 @@ test('Cai-dat-Nhip.cmd: ASCII, CRLF, rem an toàn; chưa giải nén thì chỉ 
   for (const l of lines.filter((x) => /^\s*rem(\s|$)/i.test(x))) assert.ok(!/[%&|<>^()]/.test(l.replace(/^\s*rem/i, '')), `dòng rem có ký tự đặc biệt: ${l}`);
   const notExtracted = at(/^if not exist "tools\\install\.mjs" goto chua_giai_nen$/);
   const rt = at(/^if exist "runtime\\node\.exe" set "NODE=runtime\\node\.exe"$/);
-  const ver = at(/^node -e ".*process\.versions\.node.*a>22\|\|\(a===22&&b>=13\).*" >nul 2>nul$/);
+  const ver = at(/^call node -e ".*process\.versions\.node.*a>22\|\|\(a===22&&b>=13\).*" >nul 2>nul$/);
   const dl = at(/^powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\\tai-node\.ps1"$/);
   const run = at(/^:co_node$/);
   assert.ok(notExtracted < rt && rt < ver && ver < dl && dl < run, 'thứ tự: đã giải nén chưa, Node kèm gói, Node trên máy, tự tải');
-  assert.equal(lines[run + 1], '"%NODE%" tools\\install.mjs %*');
-  assert.deepEqual(lines.slice(run + 2, run + 4), ['if errorlevel 1 goto loi', 'exit /b 0'], 'cài xong thì thoát ngay, không pause');
+  assert.deepEqual(lines.slice(run + 1, run + 4), ['set "GOI="', 'if "%NODE%"=="node" set "GOI=call"', '%GOI% "%NODE%" tools\\install.mjs %*'], 'node trên PATH (có thể là node.cmd) gọi bằng call');
+  assert.deepEqual(lines.slice(run + 4, run + 6), ['if errorlevel 1 goto loi', 'exit /b 0'], 'cài xong thì thoát ngay, không pause');
   assert.ok(lines.indexOf(':chua_giai_nen') > 0 && /Extract All/.test(cmd), 'chạy thẳng trong tệp zip thì chỉ cách giải nén');
   assert.ok(!/^\s*\(/m.test(cmd.replace(/\r/g, '')), 'không dùng khối ( ) (dòng node -e có ngoặc trong chuỗi)');
   const ps = fs.readFileSync(path.join(ROOT, 'tools', 'tai-node.ps1'), 'latin1');

@@ -256,7 +256,7 @@ test('Hai Nhịp ở hai cổng trong cùng trình duyệt: không đá nhau ra 
 
 // ---------- server.mjs --data ----------
 
-test('server.mjs --data <thư mục khác>: không nhận Nhịp đang chạy ở cổng đó là mình (thoát 1, báo); cùng thư mục dữ liệu thì chỉ báo đã chạy', { skip: needSqlite }, async () => {
+test('server.mjs --data <thư mục khác>: không nhận Nhịp đang chạy ở cổng đó là mình (thoát với mã cổng bận để trình mở thử cổng kế, báo); cùng thư mục dữ liệu thì chỉ báo đã chạy', { skip: needSqlite }, async () => {
   const dir = tmp('nhip-data-khac-');
   const port = await freePort();
   const a = await realServer(dir, 'mac-dinh', port);
@@ -271,7 +271,7 @@ test('server.mjs --data <thư mục khác>: không nhận Nhịp đang chạy �
     const env = minimalEnv(dir);
     const server = path.join(ROOT, 'tools', 'server.mjs');
     const r1 = await runNode([server, '--port', String(port), '--data', other], { env });
-    assert.equal(r1.code, 1, r1.out + r1.err);
+    assert.equal(r1.code, srv.PORT_TAKEN_EXIT, r1.out + r1.err);
     assert.match(r1.err, /Nhịp khác/);
     assert.ok(!fs.existsSync(path.join(other, '.cong')), 'không ghi tệp cổng cho thư mục dữ liệu đó');
     const r2 = await runNode([server, '--port', String(port), '--data', a.dataDir], { env });
