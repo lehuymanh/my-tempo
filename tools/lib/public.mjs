@@ -49,7 +49,7 @@ export const SECURITY_HEADERS = {
 };
 
 /**
- * CSP của index.html (F-08). Không có script nội tuyến (chủ đề, phông chữ nạp trong js/boot.js); blob: cho AudioWorklet
+ * CSP của index.html (F-08). Không có script nội tuyến (chủ đề áp trong js/boot.js), phông chữ là phông của máy; blob: cho AudioWorklet
  * ghi âm (js/features/sw-recorder.js), media/ảnh/khung từ tệp trong trình duyệt. Ảnh ngoài chỉ là ảnh thu nhỏ khi tìm ảnh
  * từ vựng (Commons, Openverse); khung ngoài chỉ YouTube nocookie (chép chính tả). Mọi gọi mạng khác đi qua máy chủ.
  * style 'unsafe-inline': giao diện dùng nhiều thuộc tính style="…" do mã tạo ra.
@@ -57,8 +57,8 @@ export const SECURITY_HEADERS = {
 export const APP_CSP = [
   "default-src 'self'",
   "script-src 'self' blob:",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
   "img-src 'self' data: blob: https://upload.wikimedia.org https://api.openverse.org",
   "media-src 'self' data: blob:",
   "frame-src 'self' blob: https://www.youtube-nocookie.com",

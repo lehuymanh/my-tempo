@@ -444,6 +444,7 @@
 
   TA.registry.page({
     id: 'settings', path: '/settings', title: 'Cài đặt',
+    nav: { section: 'khac', label: 'Cài đặt', icon: 'sliders', order: 90, keywords: 'muc tieu lich lop giao dien du lieu sao luu', also: ['credits'] },
     render(ctx) {
       const state = ctx.state;
       const st = state.settings;

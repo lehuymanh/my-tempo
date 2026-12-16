@@ -393,7 +393,6 @@
     const state = ctx.state;
     const q = ctx.query || {};
     const tab = tabOf(q);
-    const openMistakes = TA.exercises.allMistakes(state).filter((m) => !m.fixed).length;
     const count = {
       de: exams(state).length,
       bai: state.exercises.filter((e) => e.kind !== 'mock').length,
@@ -410,11 +409,6 @@
           ${addMenu()}
         </div>
       </header>
-
-      <nav class="subnav" aria-label="Phân mục luyện tập">
-        <a class="subnav__link" href="#/de-sach" aria-current="page">${TA.icon('clipboard')}Đề & sách</a>
-        <a class="subnav__link" href="#/mistakes">${TA.icon('flag')}Sổ lỗi sai${openMistakes ? html`<span class="subnav__badge">${openMistakes}</span>` : ''}</a>
-      </nav>
 
       <nav class="tabs" aria-label="Đề thi, bài tập, sách">
         ${TABS.map((t) => html`<a class="tab" href="#/de-sach?tab=${t.id}"${t.id === tab ? raw(' aria-current="page"') : ''}>${TA.icon(t.icon)}${t.label}${count[t.id] ? html`<span class="tab__count">${count[t.id]}</span>` : ''}</a>`)}
@@ -482,10 +476,13 @@
   const page = { title: 'Đề & sách', render, mount };
   TA.registry.page({
     id: 'practice', path: '/de-sach', ...page,
-    nav: { label: 'Đề & sách', icon: 'clipboard', order: 40, mobile: true, group: ['mistakes', 'practice-cu'] },
+    nav: {
+      section: 'luyen', label: 'Đề & sách', icon: 'clipboard', order: 40, keywords: 'bai tap de thi sach practice',
+      also: ['quiz', 'exam', 'mock-new', 'dictations', 'dictation', 'dictation-new'],
+    },
   });
   // Đường cũ #/practice (liên kết đã lưu, gợi ý của trang chủ): cùng trang, không có mục điều hướng riêng
-  TA.registry.page({ id: 'practice-cu', path: '/practice', ...page });
+  TA.registry.page({ id: 'practice-cu', path: '/practice', aliasOf: 'practice', ...page });
 
   TA.deSach = { packKind, zipNames, examPackError, importExamFile, pickZip, runAdd, ADD, tabOf };
 })(window.TA);

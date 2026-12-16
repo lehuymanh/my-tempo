@@ -228,7 +228,7 @@
 
     const defs = [
       { id: 'input', label: 'Đầu vào có nghĩa', short: 'Đầu vào', hint: 'Nghe & Đọc hiểu nội dung' },
-      { id: 'output', label: 'Đầu ra có nghĩa', short: 'Đầu ra', hint: 'Nhật ký viết, đặt câu & Nói & Viết' },
+      { id: 'output', label: 'Đầu ra có nghĩa', short: 'Đầu ra', hint: 'Nhật ký tiếng Anh, đặt câu & Nói & Viết' },
       { id: 'language', label: 'Học chủ đích', short: 'Học chủ đích', hint: 'Ôn thẻ FSRS, ngữ pháp Part 5 & sửa lỗi' },
       { id: 'fluency', label: 'Luyện trôi chảy', short: 'Trôi chảy', hint: 'Thi thử bấm giờ, thẻ vững & nghe trôi chảy' },
     ];

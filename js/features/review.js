@@ -318,8 +318,8 @@
           : run.practice ? 'Lượt luyện thêm không thay đổi lịch ôn.' : tomorrow}${s.again ? ` ${s.again} thẻ bạn quên sẽ quay lại sớm, đó là điều bình thường khi học.` : ''}</p>
         <div class="row-wrap" style="justify-content:center">
           ${more ? html`<button type="button" class="btn btn--primary" data-action="continue">Ôn tiếp (${left} thẻ)</button>` : ''}
-          <a class="btn${more ? '' : ' btn--primary'}" href="#/" data-action="finish">Về Hành trình</a>
-          <a class="btn" href="#/vocab" data-action="finish">Sổ từ vựng</a>
+          <a class="btn${more ? '' : ' btn--primary'}" href="#/" data-action="finish">Về Hôm nay</a>
+          <a class="btn" href="#/vocab" data-action="finish">Từ vựng</a>
         </div>
       </section>
     </div>`;
@@ -327,7 +327,7 @@
 
   TA.registry.page({
     id: 'review', path: '/review', title: 'Ôn tập',
-    nav: { label: 'Ôn tập', icon: 'repeat', order: 20, mobile: true, badge: (state) => {
+    nav: { section: 'luyen', label: 'Ôn tập', icon: 'repeat', order: 20, keywords: 'on the flashcard fsrs', badge: (state) => {
       const q = TA.srs.buildQueue(state);
       return q.due.length + q.fresh.length;
     } },

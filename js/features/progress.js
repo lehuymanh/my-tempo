@@ -72,7 +72,11 @@
     return { label: it.label || (def && def.label) || String(code), count: Number(it.count ?? it.n) || 0 };
   }
 
-  function renderWeeklyDigestBody(d) {
+  /**
+   * swPending: đang chờ số liệu Nói & Viết từ máy chủ. Giữ sẵn ô của nó (khung chờ) để khi số về, hàng số liệu không
+   * đổi bố cục (không xô các khối bên dưới).
+   */
+  function renderWeeklyDigestBody(d, { swPending = false } = {}) {
     if (!d) return html`<p class="small muted">Chưa có dữ liệu tổng kết tuần.</p>`;
     const m = d.mistakes || {};
     const topErrors = Array.isArray(m.topErrorTypes) ? m.topErrorTypes.map(formatErrorType).filter((x) => x.label) : [];
@@ -94,7 +98,7 @@
         <div class="stat">
           <span class="stat__label">Thời gian học</span>
           <span class="stat__value num">~${U.fmtNum(d.totalMinutes ?? 0)}<small> phút</small></span>
-          ${d.journalEntries ? html`<span class="stat__delta">${U.fmtNum(d.journalEntries)} nhật ký viết</span>` : ''}
+          ${d.journalEntries ? html`<span class="stat__delta">${U.fmtNum(d.journalEntries)} nhật ký tiếng Anh</span>` : ''}
         </div>
         <div class="stat">
           <span class="stat__label">Lượt ôn thẻ</span>
@@ -106,6 +110,11 @@
           <span class="stat__value num">${U.fmtNum(d.exercisesDone ?? 0)}<small> bài</small></span>
           <span class="stat__delta">${U.fmtNum(d.dictationSegments ?? 0)} đoạn chép chính tả</span>
         </div>
+        ${!hasSw && swPending ? html`<div class="stat" aria-busy="true">
+          <span class="stat__label">Nói &amp; Viết (7 ngày)</span>
+          <span class="stat__value num"><span class="skeleton stat__skeleton" aria-hidden="true"></span><span class="sr-only">Đang tải</span></span>
+          <span class="stat__delta">&nbsp;</span>
+        </div>` : ''}
         ${hasSw ? html`<div class="stat">
           <span class="stat__label">Nói &amp; Viết (7 ngày)</span>
           <span class="stat__value num">${U.fmtNum(swTotal7d)}<small> bài</small></span>
@@ -140,6 +149,13 @@
       </div>`;
   }
 
+  /** Thay nội dung khối khi số liệu về mà khối không co lại rồi giãn ra (giữ chiều cao cũ làm mức tối thiểu). */
+  function swap(el, view) {
+    const h = el.offsetHeight;
+    if (h) el.style.minHeight = `${h}px`;
+    el.innerHTML = String(view);
+  }
+
   async function copyText(text) {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       try {
@@ -164,7 +180,7 @@
 
   TA.registry.page({
     id: 'progress', path: '/progress', title: 'Tiến độ',
-    nav: { label: 'Tiến độ', icon: 'chart', order: 70 },
+    nav: { section: 'tien-do', label: 'Tiến độ', icon: 'chart', order: 70, keywords: 'diem thi thu thong ke' },
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
@@ -218,16 +234,16 @@
               </div>
               <button type="button" class="btn btn--sm" data-action="copy-digest">${TA.icon('copy')}Sao chép tóm tắt tuần</button>
             </div>
-            <div data-weekly-digest>${renderWeeklyDigestBody(digest)}</div>
+            <div data-weekly-digest>${renderWeeklyDigestBody(digest, { swPending: swOnline })}</div>
           </section>
 
           <section class="span-7 card">
             <div class="card__head"><h2 class="card__title">Tổng điểm thi thử</h2><span class="card__hint">thang 10–990</span></div>
-            ${mocks.length ? html`<div data-chart="total"></div>` : V.empty({ icon: 'chart', title: 'Chưa có đề thi thử', text: 'Ghi điểm Listening và Reading của mỗi đề thi thử để thấy đường tiến bộ.', actions: html`<button class="btn btn--sm btn--primary" data-action="new-mock">${TA.icon('plus')}Ghi đề thi thử</button>` })}
+            ${mocks.length ? html`<div class="chart-slot" style="--chart-h:240px" data-chart="total"></div>` : V.empty({ icon: 'chart', title: 'Chưa có đề thi thử', text: 'Ghi điểm Listening và Reading của mỗi đề thi thử để thấy đường tiến bộ.', actions: html`<button class="btn btn--sm btn--primary" data-action="new-mock">${TA.icon('plus')}Ghi đề thi thử</button>` })}
           </section>
           <section class="span-5 card">
             <div class="card__head"><h2 class="card__title">Listening và Reading</h2><span class="card__hint">thang 5–495</span></div>
-            ${mocks.length ? html`<div class="legend" style="margin-bottom:8px"><span><i class="line" style="background:var(--viz-1)"></i>Listening</span><span><i class="line" style="background:var(--viz-2)"></i>Reading</span></div><div data-chart="lr"></div>` : html`<p class="small muted">Chưa có dữ liệu.</p>`}
+            ${mocks.length ? html`<div class="legend" style="margin-bottom:8px"><span><i class="line" style="background:var(--viz-1)"></i>Listening</span><span><i class="line" style="background:var(--viz-2)"></i>Reading</span></div><div class="chart-slot" style="--chart-h:212px" data-chart="lr"></div>` : html`<p class="small muted">Chưa có dữ liệu.</p>`}
           </section>
 
           <section class="span-7 card">
@@ -236,12 +252,12 @@
           </section>
           <section class="span-5 card">
             <div class="card__head"><h2 class="card__title">Từ vựng tích luỹ</h2><span class="card__hint">60 ngày</span></div>
-            <div data-chart="vocab"></div>
+            <div class="chart-slot" style="--chart-h:200px" data-chart="vocab"></div>
           </section>
 
           <section class="span-12 card">
             <div class="card__head"><h2 class="card__title">Nhịp học 26 tuần</h2><span class="card__hint">lượt ôn, từ mới, bài tập, buổi học</span></div>
-            <div data-chart="heat" style="overflow-x:auto"></div>
+            <div class="chart-slot chart-slot--heat" data-chart="heat" style="overflow-x:auto"></div>
           </section>
 
           ${mocks.length ? html`<section class="span-12 card">
@@ -306,14 +322,18 @@
           if (!root.isConnected) return;
           const skillsEl = root.querySelector('[data-progress-skills]');
           if (skillsEl && TA.stats && typeof TA.stats.fourSkills === 'function') {
-            skillsEl.innerHTML = String(renderFourSkillsGrid(TA.stats.fourSkills(state, { swSummary, today }), true));
+            swap(skillsEl, renderFourSkillsGrid(TA.stats.fourSkills(state, { swSummary, today }), true));
           }
           const digestEl = root.querySelector('[data-weekly-digest]');
           if (digestEl && TA.stats && typeof TA.stats.weeklyDigest === 'function') {
             currentDigest = TA.stats.weeklyDigest(state, { swSummary, today });
-            digestEl.innerHTML = String(renderWeeklyDigestBody(currentDigest));
+            swap(digestEl, renderWeeklyDigestBody(currentDigest));
           }
-        }).catch(() => { /* giữ nguyên dữ liệu cục bộ nếu bộ máy Nói & Viết chưa sẵn sàng */ });
+        }).catch(() => {
+          // Bộ máy Nói & Viết chưa sẵn sàng: giữ dữ liệu cục bộ, bỏ ô chờ
+          const digestEl = root.isConnected && root.querySelector('[data-weekly-digest]');
+          if (digestEl && currentDigest) swap(digestEl, renderWeeklyDigestBody(currentDigest));
+        });
       }
 
       ctx.on('click', '[data-action="copy-digest"]', async () => {
