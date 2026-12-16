@@ -61,4 +61,19 @@ Sách song ngữ in sẵn nghĩa Việt nên không Việt hoá trên tranh: tra
 - **Chủ đề:** `work/oxford/chu-de.json` (12 Phần, 128 chủ đề theo Mục lục trang ix–xi: tên Anh, tên Việt hiện đại, tên in trong sách, trang).
 - **Từ:** chép từng trang thành `work/oxford/trang/bNNN.json` (`no`, `word` đúng như in, `viSach` nghĩa in trong sách, `vi` nghĩa hiện đại, `pos`, `ipa` giọng Mỹ, `example`/`exampleVi` tự soạn, `section`, `note`). Bỏ khung bài tập cuối trang và chữ không có số/chữ cái. Nghĩa in khác hẳn nghĩa hiện đại thì giữ ở ghi chú "Sách in: …".
 - **Gộp:** `node tools/visual-dict/oxford-merge.mjs --dry-run` (kiểm pos, IPA trong /…/, nghĩa, ví dụ, NFC, trang thiếu/trùng; lỗi thì mã 2, không ghi gì) → bỏ `--dry-run` để ghi `data/stage-11…22.json` (đã có thì thêm `--force` để ghi lại; Stage của 4800 không bao giờ bị ghi đè; mỗi từ giữ số trên tranh `no` và id `ox<trang>_<no>`) → `node tools/visual-dict.mjs catalog` → `pack`.
-- Phiên âm và câu ví dụ do trợ lý soạn (sách chỉ có phiên âm kiểu riêng ở Phụ lục); nghĩa `vi` là bản hiện đại của nghĩa in trong sách.
+- Phiên âm và câu ví dụ do trợ lý soạn (sách chỉ có phiên âm kiểu riêng ở Phụ lục); nghĩa `vi` là bản hiện đại của nghĩa in trong sách. Ứng dụng ghi câu ví dụ là "Ví dụ do trợ lý soạn" (cả hai sách: câu ví dụ không chép từ sách).
+
+### Trỏ ảnh (v8-3): số trên tranh và vùng hình
+
+Oxford không có ô từ như 4800: số in cạnh hình. Mỗi từ trong bản chép trang có thể thêm (đều tuỳ chọn, thiếu thì ứng dụng hiện như cũ):
+
+```json
+{ "no": "3", "word": "…", "marks": [{ "x": 0.4123, "y": 0.2231 }], "focus": { "x": 0.33, "y": 0.15, "w": 0.21, "h": 0.18 } }
+```
+
+- `marks`: tâm con số in trên tranh, `x`, `y` chuẩn hoá 0–1 theo ảnh trang (gốc trên trái). Một số in hai chỗ thì hai chấm. Số in ở trang đối diện: thêm `"bookPage": <trang in>` vào chấm đó (chỉ trang liền kề).
+- `focus`: khung chữ nhật của hình liên quan (0–1, nằm trọn trong trang, phải chứa ít nhất một chấm của chính từ). Ứng dụng cắt bằng CSS khi hiển thị (ô chi tiết từ, mặt sau thẻ ôn), không bao giờ ghi thành tệp ảnh.
+- `oxford-merge` đổi `bookPage` thành `page` (trang catalog = 1000 + trang in) và kiểm khuôn; khuôn và luật nằm ở `tools/lib/oxford-geo.mjs` (ứng dụng làm sạch lại cùng luật khi nạp, mục sai khuôn bị bỏ chứ không văng lỗi).
+- **Kiểm:** `node tools/visual-dict/oxford-check.mjs` (đọc Stage đã gộp; `--trang` đọc bản chép, `--strict` coi trang chưa trỏ là lỗi, `--json`): mỗi số có chấm khi trang đã bắt đầu trỏ, không chấm mồ côi (từ không có số), vùng chứa chấm, chấm trùng chỗ (cảnh báo), bảng độ phủ từng trang. Lỗi thì mã 2. Chỉ đọc.
+- **Lấy toạ độ:** mở ứng dụng ở `#/visual-dict?page=<trang catalog>&toado=1`, chọn từ trong danh sách, bấm lên tranh để chấm số, giữ Shift và kéo để vẽ vùng; lật sang trang đối diện vẫn giữ từ đích. Bảng bên dưới in toạ độ và đoạn JSON (đã có `bookPage` khi cần) để chép tay vào `work/oxford/trang/bNNN.json`. Công cụ không lưu gì, không ghi vào `du-lieu/` hay `tai-lieu/`.
+- Toạ độ là dữ liệu của sách: chỉ nằm trong `tai-lieu/visual-toeic/` trên máy, không đưa vào git, test hay mẫu.
