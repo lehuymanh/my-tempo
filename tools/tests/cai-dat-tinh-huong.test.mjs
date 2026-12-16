@@ -101,9 +101,7 @@ test('Cài lần đầu bị dừng giữa chừng (ổ đầy, tắt máy, đó
   assert.ok(fs.existsSync(path.join(target, 'index.html')));
 });
 
-test('Cài lần đầu bị dừng giữa chừng → gỡ được thư mục cài dở bằng trình gỡ (không phải tự xoá tay)', {
-  todo: 'lỗi còn lại của CAI-1: thư mục cài dở do trình cài 2.4.0 trở về trước để lại (chưa có dấu nhận bản cài) thì trình gỡ vẫn từ chối; chạy lại trình cài 2.5 thì được, và trình cài 2.5 ghi dấu trước khi chép (cai-dat-sua-loi.test.mjs)',
-}, () => {
+test('Cài lần đầu bị dừng giữa chừng → gỡ được thư mục cài dở bằng trình gỡ (không phải tự xoá tay; CAI-1, PR #63)', () => {
   const dir = tmp('nhip-go-do-');
   const target = path.join(dir, 'Nhip');
   let n = 0;

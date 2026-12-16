@@ -20,7 +20,7 @@ bản phát hành trước (`nang-cap`), cài đầu dừng giữa chừng (`cai
 
 ## Bảng tình huống
 
-Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đã biết (máy vẫn chạy, báo khi đã sửa). CAI-1, CAI-2, CAI-4, CAI-5 đã sửa ở PR #60 (bản 2.5.0).
+Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đã biết (máy vẫn chạy, báo khi đã sửa). CAI-1, CAI-2, CAI-4, CAI-5 đã sửa ở PR #60 (bản 2.5.0). Phần còn lại của CAI-1 (gỡ thư mục cài dở kiểu cũ) đã sửa ở PR #63, vào bản sau 2.5.0.
 
 | Tình huống | Windows | macOS | Tự động ở đâu | Kiểm tay |
 | --- | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đ
 | Cập nhật lên bản mới, cài đè khi Nhịp đang mở | tự động | tự động | `cai-dat` | |
 | Nâng cấp từ bản phát hành trước, dữ liệu học còn | tự động | tự động | `tinh-huong nang-cap` (nhánh `release/*` mới nhất) | Nâng cấp từ bản rất cũ người dùng còn giữ |
 | Cập nhật bị dừng giữa chừng (mất điện, ổ đầy) | tự động | tự động | `cai-dat-tinh-huong.test.mjs` | |
-| Cài lần đầu bị dừng giữa chừng, chạy lại trình cài | tự động | tự động | `cai-dat-tinh-huong.test.mjs`, `cai-dat-sua-loi.test.mjs`, `tinh-huong cai-do` | Gỡ thư mục cài dở do trình cài 2.4.0 trở về trước để lại: trình gỡ còn từ chối (todo), chạy lại trình cài thì được |
+| Cài lần đầu bị dừng giữa chừng, chạy lại trình cài | tự động | tự động | `cai-dat-tinh-huong.test.mjs`, `cai-dat-sua-loi.test.mjs`, `tinh-huong cai-do` | Thư mục cài dở do trình cài 2.4.0 trở về trước để lại: trình gỡ nhận và gỡ được (PR #63), chạy lại trình cài cũng cài tiếp được |
 | Gỡ giữ dữ liệu, gỡ sạch (dữ liệu vào Thùng rác), cài lại | tự động | tự động | `cai-dat`; Nhip-Setup.exe: `trinh-cai-mot-tep` | Gỡ từ Cài đặt → Ứng dụng (Windows) |
 | Gỡ khi tệp đang bị khoá | tự động | không áp dụng | `trinh-cai-mot-tep` | |
 | Cổng 5180 đang bị chương trình khác giữ | tự động | tự động | `cai-dat-sua-loi.test.mjs` (máy chủ thật gặp cổng bận, trình mở thử cổng kế) | Mở Nhịp bằng lối tắt khi cổng 5180 bận: Nhịp tự dùng cổng kế (5181–5189), không đòi --port |

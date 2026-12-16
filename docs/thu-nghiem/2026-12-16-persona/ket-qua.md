@@ -120,8 +120,8 @@ Chỗ trong mã:
 Kiểm bằng `tools/tests/cai-dat-tinh-huong.test.mjs` (trong `npm run check`) và `tools/install-cases-e2e.mjs` (máy Windows, macOS thật
 trên GitHub Actions). Lỗi đã biết được ghi là `todo` / ▲: không làm lượt kiểm trượt, tự báo khi đã sửa.
 
-Trạng thái (16/12): CAI-1, CAI-2, CAI-4, CAI-5 đã sửa ở PR #60, vào bản 2.5.0. Còn một phần của CAI-1: thư mục cài dở do trình cài
-2.4.0 trở về trước để lại thì trình gỡ vẫn từ chối; chạy lại trình cài 2.5 thì cài tiếp được. CAI-3, CAI-6 vẫn là ghi chú.
+Trạng thái (16/12): CAI-1, CAI-2, CAI-4, CAI-5 đã sửa ở PR #60, vào bản 2.5.0. Phần còn lại của CAI-1 (trình gỡ từ chối thư mục cài dở do
+trình cài 2.4.0 trở về trước để lại) đã sửa ở PR #63, vào bản sau 2.5.0. CAI-3, CAI-6 vẫn là ghi chú.
 
 | Mã | Mức | Lỗi | Chỗ trong mã |
 | --- | --- | --- | --- |
