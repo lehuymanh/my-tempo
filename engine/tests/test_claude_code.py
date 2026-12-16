@@ -1,4 +1,5 @@
-"""Grading through the learner's Claude Code (docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md A3), with a
+"""Grading through the learner's Claude Code
+(docs/luu-tru/PLAN_0_8_AUTOGRADE_DUOLINGO.md A3), with a
 fake `claude` CLI (tests/fake_claude.py): no network and no Claude plan used."""
 
 from __future__ import annotations

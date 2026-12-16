@@ -1,6 +1,6 @@
 /**
  * Tóm tắt chép chính tả trong nhip_learner_insights (tools/lib/db.mjs learnerInsights, tools/mcp-server.mjs);
- * docs/ke-hoach-v3.md mục 0.2, dòng 10. Dữ liệu từ bảng `dictations` của một nhip.db TẠM (không bao giờ đọc du-lieu/ thật):
+ * docs/luu-tru/ke-hoach-v3.md mục 0.2, dòng 10. Dữ liệu từ bảng `dictations` của một nhip.db TẠM (không bao giờ đọc du-lieu/ thật):
  * số bài, số bài đã chép, câu đến hạn hôm nay, điểm trung bình gần đây, câu khó nhất. "Đến hạn" là hàm của chính ứng dụng
  * (TA.dictations.dueSegments, nạp bằng tools/lib/domain-loader.mjs): test canh ngưỡng "xong" 0,95 của db.mjs khớp với nó.
  * Cả đường qua máy chủ MCP thật (stdio): ngày theo NHIP_TODAY, js/ đổi thì thấy ngay (không khởi động lại), thiếu js/ thì dueToday null.

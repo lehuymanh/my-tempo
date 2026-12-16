@@ -190,6 +190,27 @@
 }
 .subnav__badge--neutral { background: var(--surface-3); color: var(--ink-2); }
 .subnav__link[aria-current="page"] .subnav__badge--neutral { background: var(--accent-soft); color: var(--accent-text); }
+.subnav__badge[hidden] { display: none; }
+
+/* Thanh các trang cùng nhóm điều hướng (TA.nav.subnav), đặt đầu trang. Điện thoại: một hàng cuộn ngang, không xuống dòng. */
+.section-nav { display: flex; width: fit-content; max-width: 100%; }
+@media (max-width: 640px) {
+  .section-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-bottom: var(--sp-5);
+  }
+  .section-nav::-webkit-scrollbar { display: none; }
+  .section-nav .subnav__link { flex-shrink: 0; white-space: nowrap; }
+}
+
+/* Giữ chỗ cho biểu đồ vẽ sau khi trang hiện (Tiến độ): khung đã cao đúng nên các khối bên dưới không bị xô */
+.chart-slot { min-height: var(--chart-h, 200px); }
+.chart-slot--heat { min-height: 200px; }
+@media (max-width: 860px) { .chart-slot--heat { min-height: 136px; } }
+@media (max-width: 640px) { .chart-slot--heat { min-height: 88px; } }
+.stat__skeleton { display: inline-block; width: 3.5ch; height: 0.9em; vertical-align: -0.05em; }
 
 .list--grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-6); }
 
@@ -1837,6 +1858,153 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
 .vd-caption {
   margin-top: var(--sp-2);
   text-align: center;
+}
+
+/* Trỏ ảnh (Oxford, v8-3): nút tròn đặt đúng tâm con số in trên tranh */
+.vd-mark {
+  position: absolute;
+  width: clamp(24px, 2.6cqi, 32px);
+  height: clamp(24px, 2.6cqi, 32px);
+  margin: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--vd-mark-line);
+  border-radius: 999px;
+  background: var(--vd-mark-bg);
+  color: var(--vd-mark-ink);
+  font-size: clamp(11px, 1.2cqi, 14px);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--vd-mark-shadow);
+  cursor: pointer;
+  transition: opacity 160ms ease-out, background-color 140ms ease-out, transform 140ms ease-out;
+}
+.vd-mark.is-foreign { border-style: dashed; }
+.vd-mark.is-hot { background: var(--vd-mark-hot); transform: translate(-50%, -50%) scale(1.12); }
+.vd-mark.is-selected {
+  background: var(--vd-mark-sel-bg);
+  color: var(--vd-mark-sel-ink);
+  box-shadow: 0 0 0 3px var(--vd-mark-bg), 0 0 0 6px var(--vd-mark-line);
+  z-index: 2;
+}
+.vd-canvas.has-mark-sel .vd-mark:not(.is-selected):not(.is-hot):not(:focus-visible) { opacity: 0.35; }
+.vd-mark:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--vd-mark-bg), 0 0 0 6px var(--accent);
+  z-index: 3;
+}
+.vd-mark:active { transform: translate(-50%, -50%) scale(0.97); }
+@media (hover: hover) and (pointer: fine) {
+  .vd-mark:hover { background: var(--vd-mark-hot); }
+  .vd-mark.is-selected:hover { background: var(--vd-mark-sel-bg); }
+}
+:root[data-motion="off"] .vd-mark { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .vd-mark { transition: none; }
+  .vd-mark.is-hot { transform: translate(-50%, -50%); }
+}
+.vd-wordrow__no {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 6px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Tấm lọc đỏ ở trang Oxford: danh sách từ ẩn, chỉ còn các số */
+.vd-numgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 6px;
+}
+.vd-numgrid__btn {
+  min-height: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.vd-numgrid__btn.is-selected { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.vd-numgrid__btn:focus-visible { outline: none; box-shadow: var(--ring); }
+
+/* Khung nhỏ quanh vùng tranh (ô chi tiết từ, mặt sau thẻ ôn): cắt ảnh trang bằng CSS, không có tệp ảnh cắt */
+.vd-thumb { margin: 0; }
+.vd-thumb__frame {
+  position: relative;
+  /* --ar = rộng/cao của khung nhìn (đặt trong style): khung cao tối đa 260 px mà không méo tỉ lệ */
+  aspect-ratio: var(--ar, 1);
+  width: min(280px, 100%, calc(260px * var(--ar, 1)));
+  overflow: hidden;
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper);
+}
+.vd-thumb__frame img {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  object-fit: fill;
+  border-radius: 0;
+  background: none;
+  user-select: none;
+}
+.vd-thumb__box {
+  position: absolute;
+  border: 2px solid var(--vd-focus-line);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.vd-thumb__ring {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--vd-mark-line);
+  border-radius: 999px;
+  pointer-events: none;
+}
+.vd-thumb figcaption {
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  text-align: center;
+}
+.vd-focus { display: flex; flex-direction: column; gap: var(--sp-2); align-items: flex-start; }
+.vd-focus .vd-thumb { width: 100%; }
+
+/* Công cụ lấy toạ độ (?toado=1, chỉ để soạn dữ liệu) */
+.vd-canvas.is-coord { cursor: crosshair; touch-action: none; }
+.vd-canvas.is-coord .vd-overlay { pointer-events: none; }
+.vd-canvas.is-coord .vd-page-img { -webkit-user-drag: none; }
+.vd-coord-layer { position: absolute; inset: 0; pointer-events: none; }
+.vd-coord-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--vd-mark-bg);
+  border-radius: 999px;
+  background: var(--vd-coord-dot);
+}
+.vd-coord-box { position: absolute; border: 2px dashed var(--vd-focus-line); }
+.vd-coord { margin-top: var(--sp-3); padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); }
+.vd-coord__out {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: var(--fs-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .vd-side {

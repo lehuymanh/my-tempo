@@ -1,5 +1,5 @@
 /**
- * Tạo bài chép chính tả từ video (hoặc âm thanh) + phụ đề: #/dictation/new (docs/ke-hoach-v3.md §B2; ADR-005).
+ * Tạo bài chép chính tả từ video (hoặc âm thanh) + phụ đề: #/dictation/new (docs/luu-tru/ke-hoach-v3.md §B2; ADR-005).
  * Bốn bước:
  *   1. Tệp phương tiện: đọc thời lượng, canPlayType, gợi ý chuyển sang MP4 khi trình duyệt không phát được.
  *   2. Phụ đề: kéo thả tệp hoặc dán lời thoại; nhận dạng định dạng, bảng mã; xem 10 cue đầu; chọn cách ghép câu, bỏ thẻ âm thanh,

@@ -3,6 +3,7 @@
  * "Gỡ cài đặt Nhịp TOEIC"):
  *   node tools/install.mjs [--target <thư mục>] [--no-shortcuts] [--no-open]
  *   node tools/install.mjs --uninstall [--target <thư mục>] [--hoi | --yes] [--xoa-du-lieu [--thung-rac]]
+ *   node tools/install.mjs --chi-tat [--target <thư mục>]   (chỉ tắt Nhịp của thư mục cài này; mã thoát 0, 3, 4: xem stopOnly)
  *
  * Cài (cho riêng người dùng này, không cần quyền quản trị, không sửa PATH):
  * - Thư mục: Windows %LOCALAPPDATA%\Programs\Nhip; macOS, Linux ~/Nhip. Thư mục đã có tệp khác (không phải Nhịp) thì từ chối.
@@ -29,6 +30,8 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { alert, choose, trash } from './lib/dialog.mjs';
+import { runPs } from './lib/ps.mjs';
+import { cookieHeaderFor } from './lib/cookie.mjs';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Dữ liệu của người học trong thư mục cài: không ghi đè, không xoá khi cập nhật hay gỡ (trừ khi người học chọn gỡ sạch). */
@@ -46,7 +49,7 @@ function args(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) { out._.push(a); continue; }
     const k = a.slice(2);
-    if (['no-shortcuts', 'no-open', 'uninstall', 'xoa-du-lieu', 'thung-rac', 'yes', 'hoi'].includes(k)) out[k] = true; else out[k] = argv[++i];
+    if (['no-shortcuts', 'no-open', 'uninstall', 'xoa-du-lieu', 'thung-rac', 'yes', 'hoi', 'chi-tat'].includes(k)) out[k] = true; else out[k] = argv[++i];
   }
   return out;
 }
@@ -201,10 +204,58 @@ export function copyApp(src, target, { write, rename } = {}) {
   return { copied, kept };
 }
 
-/** Ghi dấu nhận bản cài. */
-export function writeMarker(target, { version = '' } = {}) {
+/**
+ * Thư mục mã của gói (cùng danh sách cho phép với INCLUDE_DIRS của tools/package.mjs và APP_DIRS của trình cài một tệp): khi
+ * cập nhật, tệp trong các thư mục này mà gói mới không còn thì bị xoá (pruneStale). Ngoài các thư mục này không xoá gì.
+ */
+export const CODE_DIRS = ['assets', 'css', 'js', 'tools', 'docs', 'content/schema', 'content/examples', 'engine/src', '.claude/skills/them-bai-hoc'];
+/** Đoạn đường dẫn không bao giờ dọn, dù nằm trong thư mục mã: dữ liệu học, tệp tạm, mô hình, môi trường Python, kho git. */
+const NEVER_PRUNE_SEGMENTS = new Set(['du-lieu', 'tai-lieu', '.tmp', 'models', '.venv', 'node_modules', '__pycache__', '.git']);
+/** Tệp riêng của người học hay của máy (gói không bao giờ mang, tools/package.mjs EXCLUDE): không dọn. */
+const NEVER_PRUNE = [/\.private\.json$/, /(^|\/)settings\.local\.json$/, /^docs\/thu-nghiem\//];
+
+/** Tệp r (tương đối, dấu "/") được phép dọn khi cập nhật: nằm trong thư mục mã, không chạm vùng cấm. Hàm thuần. */
+export function prunable(r) {
+  const parts = String(r).split('/');
+  if (parts.some((p) => !p || p === '.' || p === '..')) return false;
+  if (!CODE_DIRS.some((d) => r.startsWith(`${d}/`))) return false;
+  if (parts.some((p) => NEVER_PRUNE_SEGMENTS.has(p))) return false;
+  if (NEVER_PRUNE.some((re) => re.test(r))) return false;
+  return !isKept(r);
+}
+
+/**
+ * Cập nhật: xoá tệp mã của bản trước mà gói mới (src) không còn, để không sót tệp đã bỏ (một mô-đun cũ còn được nạp, một công
+ * cụ cũ chạy nhầm). Chỉ đi trong CODE_DIRS của thư mục cài, không theo liên kết tượng trưng (xoá liên kết là xoá chính nó), không
+ * bao giờ đụng dữ liệu học, du-lieu, tai-lieu, .tmp, models, engine/.venv. Tệp đang bị khoá thì bỏ qua (trả trong failed).
+ * Trả { removed, failed } (đường dẫn tương đối). rm để kiểm thử.
+ */
+export function pruneStale(src, target, { rm = (f) => fs.rmSync(f, { force: true, maxRetries: 3, retryDelay: 200 }) } = {}) {
+  const fresh = new Set(listFiles(src));
+  const removed = [], failed = [];
+  for (const d of CODE_DIRS) {
+    const dir = path.join(target, ...d.split('/'));
+    let st = null;
+    try { st = fs.lstatSync(dir); } catch { /* chưa có */ }
+    if (!st || !st.isDirectory()) continue; // liên kết tượng trưng tới thư mục khác: không đi vào
+    for (const sub of listFiles(dir, dir, { links: true })) {
+      const r = `${d}/${sub}`;
+      if (fresh.has(r) || !prunable(r)) continue;
+      try { rm(path.join(target, ...r.split('/'))); removed.push(r); } catch { failed.push(r); }
+    }
+    prune(dir, dir);
+  }
+  return { removed, failed };
+}
+
+/**
+ * Ghi dấu nhận bản cài. dangCai: lần cài đầu ghi dấu này TRƯỚC khi chép (kèm dangCai: true), để cài dở (mất điện, ổ đầy, bị tắt
+ * giữa chừng) thì chạy lại trình cài hay gỡ vẫn nhận ra thư mục là của Nhịp; cài xong ghi lại dấu đầy đủ, không còn dangCai.
+ */
+export function writeMarker(target, { version = '', dangCai = false } = {}) {
   const old = readJson(path.join(target, MARKER)) || {};
   const data = { app: APP_ID, version, installedAt: old.installedAt || new Date().toISOString(), updatedAt: new Date().toISOString(), platform: process.platform };
+  if (dangCai) data.dangCai = true;
   fs.writeFileSync(path.join(target, MARKER), `${JSON.stringify(data, null, 2)}\n`);
 }
 
@@ -245,13 +296,93 @@ export function uninstallRefusal(target) {
   return null;
 }
 
-/** Lý do không được cài vào thư mục này (null: được). Thư mục rỗng, chưa có, hay bản cài Nhịp thì được. */
-export function installRefusal(target) {
+/**
+ * Bản cài dở chưa có dấu nhận bản cài (trình cài trước 2.5 chép tệp rồi mới ghi dấu; bị tắt ngay sau khi tạo thư mục): mọi tệp
+ * trong dir nằm đúng đường dẫn của một tệp trong gói src (hoặc tệp tạm "<tệp>.moi" của writeAtomic), và có ít nhất một tệp trong
+ * thư mục mã của Nhịp (CODE_DIRS), không chỉ README.md hay index.html. Không đi vào liên kết tượng trưng; quá limit tệp thì thôi
+ * (thư mục lớn của người khác). Cài đè chỉ ghi lên đúng các đường dẫn của gói, nên không đụng tệp nào khác.
+ */
+export function isPartialCopy(dir, src = SRC, { limit = 20000 } = {}) {
+  let pkg;
+  try { pkg = new Set(listFiles(src)); } catch { return false; }
+  let own = false, n = 0;
+  const walk = (d, base) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const r = base ? `${base}/${e.name}` : e.name;
+      if (e.isDirectory()) { if (!walk(path.join(d, e.name), r)) return false; continue; }
+      if (!e.isFile() || ++n > limit) return false;
+      const f = pkg.has(r) ? r : (r.endsWith('.moi') && pkg.has(r.slice(0, -4)) ? r.slice(0, -4) : '');
+      if (!f) return false;
+      if (CODE_DIRS.some((c) => f.startsWith(`${c}/`))) own = true;
+    }
+    return true;
+  };
+  try { return walk(dir, '') && own; } catch { return false; }
+}
+
+/** Lý do không được cài vào thư mục này (null: được). Thư mục rỗng, chưa có, bản cài Nhịp hay bản cài dở thì được. */
+export function installRefusal(target, { src = SRC } = {}) {
   if (protectedDirs().has(norm(target))) return `${target} là thư mục hệ thống hoặc thư mục cá nhân: chọn một thư mục riêng cho Nhịp`;
   if (!fs.existsSync(target)) return null;
   if (!fs.statSync(target).isDirectory()) return `${target} là một tệp`;
-  if (!fs.readdirSync(target).length || isNhipDir(target)) return null;
+  if (!fs.readdirSync(target).length || isNhipDir(target) || isPartialCopy(target, src)) return null;
   return `${target} đã có tệp khác (không phải Nhịp): chọn thư mục khác bằng --target`;
+}
+
+/**
+ * Số byte sắp ghi khi chép gói src vào target: tệp chưa có hoặc khác cỡ (cập nhật); tệp cùng cỡ coi như giống, dữ liệu học đã có
+ * được giữ. Hơi dư cho bản cập nhật (tệp cũ chỉ được nhả sau khi đổi tên), như vậy là an toàn.
+ */
+export function bytesToCopy(src, target) {
+  let need = 0;
+  for (const r of listFiles(src)) {
+    const parts = r.split('/');
+    let cur = -1;
+    try { cur = fs.statSync(path.join(target, ...parts)).size; } catch { /* chưa có */ }
+    if ((isUserData(r) || r === 'data/content.js') && cur >= 0) continue;
+    const size = fs.statSync(path.join(src, ...parts)).size;
+    if (size !== cur) need += size;
+  }
+  return need;
+}
+
+/** Chừa thêm cho data/content.js dựng lại, cơ sở dữ liệu học, nhật ký những ngày đầu. */
+export const SPACE_MARGIN = 32 * 1048576;
+
+/** Chỗ trống (byte) của ổ chứa target, đo ở thư mục cha gần nhất đã có; null khi không đo được (statfs lỗi, Node quá cũ). */
+export function freeBytes(target, { statfs = fs.statfsSync } = {}) {
+  if (typeof statfs !== 'function') return null;
+  let d = path.resolve(target);
+  for (;;) {
+    try { const st = statfs(d); return Number(st.bavail) * Number(st.bsize); } catch (e) {
+      const up = path.dirname(d);
+      if (up === d || !e || e.code !== 'ENOENT') return null;
+      d = up;
+    }
+  }
+}
+
+/** Lý do không cài vì ổ không đủ chỗ (null: đủ, hoặc không đo được thì cứ cài, ổ đầy giữa chừng vẫn báo rõ). statfs để kiểm thử. */
+export function spaceRefusal(src, target, { statfs } = {}) {
+  const free = freeBytes(target, statfs ? { statfs } : undefined);
+  if (free === null || !Number.isFinite(free)) return null;
+  const need = bytesToCopy(src, target) + SPACE_MARGIN;
+  if (free >= need) return null;
+  return `ổ đĩa chứa ${target} không đủ chỗ trống: cần khoảng ${mb(need)}, còn ${mb(free)}. Dọn bớt tệp trên ổ này rồi chạy lại trình cài`;
+}
+
+/** Lời báo khi ổ đầy giữa chừng (lỗi ENOSPC lúc chép, dựng nội dung, ghi dấu): nói rõ việc cần làm, không in mã lỗi trơn. */
+export function diskFullText(target, { uninstall = false } = {}) {
+  return `Ổ đĩa chứa ${target} đã đầy giữa chừng. Dọn bớt tệp trên ổ này rồi chạy lại ${uninstall ? 'trình gỡ' : 'trình cài: tệp đã chép được giữ, trình cài chép tiếp phần còn lại'}.`;
+}
+
+/** Chạy việc cài hay gỡ (job); ổ đầy giữa chừng (ENOSPC) thì in diskFullText và trả mã 1, không in "Lỗi: ENOSPC…" trơn. log để kiểm thử. */
+export async function withDiskFullNote(target, uninstall, job, { log = console.log } = {}) {
+  try { return await job(); } catch (e) {
+    if (!e || e.code !== 'ENOSPC') throw e;
+    log(`▲ ${diskFullText(target, { uninstall })}`);
+    return 1;
+  }
 }
 
 /** node dùng cho lối tắt và MCP: runtime\node.exe (runtime/node) của gói nếu có, không thì node trên PATH. */
@@ -321,9 +452,10 @@ export async function stopRunning(target, { timeoutMs = 25000 } = {}) {
   const { token, ports } = serverOf(target);
   if (!token) return 'khong-chay';
   // connection: 'close' tránh giữ socket keep-alive quá keepAliveTimeout (5s) trong pool undici gây ECONNRESET ở lượt gọi sau
-  const headers = { cookie: `nhip_token=${token}`, connection: 'close' };
   for (const port of ports) {
     const base = `http://127.0.0.1:${port}`;
+    // Cookie tên theo cổng kèm tên cũ (tools/lib/cookie.mjs): tắt được cả máy chủ bản trước khi cài đè
+    const headers = { cookie: cookieHeaderFor(port, token), connection: 'close' };
     let ok = false;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
@@ -516,12 +648,8 @@ namespace NhipLink {
   }
 }`;
 
-/** Biến môi trường cho powershell.exe: bỏ PSModulePath (thừa hưởng từ PowerShell 7 thì Windows PowerShell nạp nhầm module của bản 7). */
-const psEnv = (extra = {}) => Object.fromEntries(Object.entries({ ...process.env, ...extra }).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
-function powershell(script, env = {}) {
-  return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
-    { encoding: 'utf8', windowsHide: true, timeout: 60000, env: psEnv(env) });
-}
+/** powershell.exe qua tools/lib/ps.mjs (bỏ PSModulePath ở một chỗ). */
+const powershell = (script, env = {}) => runPs(script, { env });
 
 function runLinkScript(body, env) {
   const r = powershell(`$ErrorActionPreference = 'Stop'\nAdd-Type -TypeDefinition $env:NHIP_LINK_CS\n[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false\n${body}`, { NHIP_LINK_CS: SHELL_LINK_CS, ...env });
@@ -747,8 +875,15 @@ function prune(dir, root) {
   try { if (dir !== root && !fs.readdirSync(dir).length) fs.rmdirSync(dir); } catch { /* còn bị giữ: stillThere báo lại */ }
 }
 
-/** Tệp cần để THỬ LẠI việc gỡ (Windows: Go-cai-dat-Nhip.cmd, install.mjs, dialog.mjs, runtime/node.exe): xoá cuối cùng, và chỉ khi mọi tệp khác đã xoá được. */
-const RETRY_FILES = new Set(['Go-cai-dat-Nhip.cmd', 'Go-cai-dat-Nhip.command', 'tools/install.mjs', 'tools/lib/dialog.mjs', 'runtime/node.exe', 'runtime/node']);
+/**
+ * install.mjs và mọi mô-đun nó nạp (tương đối với thư mục cài): đủ để chạy install.mjs từ một bản sao ở nơi khác.
+ * Go-cai-dat-Nhip.cmd chép chúng sang %TEMP% rồi gỡ; trình cài một tệp giải chúng ra thư mục tạm để tắt Nhịp bản cũ (--chi-tat).
+ * tools/tests/cai-dat-chac.test.mjs kiểm danh sách này khớp đúng các import của install.mjs.
+ */
+export const SELF_FILES = ['tools/install.mjs', 'tools/lib/dialog.mjs', 'tools/lib/ps.mjs', 'tools/lib/cookie.mjs'];
+
+/** Tệp cần để THỬ LẠI việc gỡ (Windows: Go-cai-dat-Nhip.cmd, install.mjs và mô-đun của nó, runtime/node.exe): xoá cuối cùng, và chỉ khi mọi tệp khác đã xoá được. */
+const RETRY_FILES = new Set(['Go-cai-dat-Nhip.cmd', 'Go-cai-dat-Nhip.command', ...SELF_FILES, 'runtime/node.exe', 'runtime/node']);
 // Xoá cuối: tệp gỡ lại và dấu nhận bản cài (thiếu dấu thì lần gỡ lại bị uninstallRefusal từ chối)
 const isLast = (r) => RETRY_FILES.has(r) || r === MARKER;
 
@@ -932,7 +1067,7 @@ async function runInstall(a, target) {
   const pkg = readJson(path.join(SRC, 'package.json')) || {};
   const version = String(pkg.version || '');
   const inPlace = norm(SRC) === norm(target);
-  const refused = inPlace ? null : installRefusal(target);
+  const refused = inPlace ? null : (installRefusal(target) || spaceRefusal(SRC, target));
   if (refused) { console.log(`▲ Không cài: ${refused}.`); return 1; }
   console.log(`Cài Nhịp ${version} vào ${target}${inPlace ? ' (đang chạy từ chính thư mục này: chỉ tạo lối tắt)' : ''}`);
   const update = !inPlace && fs.existsSync(path.join(target, 'index.html'));
@@ -950,8 +1085,17 @@ async function runInstall(a, target) {
   }
   if (!inPlace) {
     fs.mkdirSync(target, { recursive: true });
+    // Lần cài đầu (kể cả chạy lại sau lần cài dở chưa có dấu): ghi dấu "đang cài" trước khi chép, xem writeMarker
+    if (!isNhipDir(target)) writeMarker(target, { version, dangCai: true });
     const r = copyApp(SRC, target);
     console.log(`  ${update ? 'Cập nhật' : 'Chép'} ${r.copied} tệp${r.kept ? `; giữ nguyên ${r.kept} tệp dữ liệu học và bài học của bạn` : ''}`);
+    // Tệp mã của bản trước mà bản mới đã bỏ (gói zip Windows, macOS; trình cài một tệp làm việc này bằng [InstallDelete]).
+    // Kho mã nguồn (có .git) không bao giờ bị dọn
+    if (update && !fs.existsSync(path.join(target, '.git'))) {
+      const p = pruneStale(SRC, target);
+      if (p.removed.length) console.log(`  Đã xoá ${p.removed.length} tệp của bản trước không còn dùng`);
+      if (p.failed.length) console.log(`  ▲ Chưa xoá được ${p.failed.length} tệp cũ đang bị giữ (vd. ${p.failed[0]}); không ảnh hưởng dữ liệu học`);
+    }
   }
   writeMarker(target, { version });
   try {
@@ -990,10 +1134,33 @@ async function runInstall(a, target) {
   return 0;
 }
 
+/** Mã thoát của --chi-tat (trình cài, trình gỡ một tệp đọc; giống mã của nhip-setup.ps1 -Viec Dung trước 2.5). */
+export const STOP_CODES = { 'khong-chay': 0, 'da-tat': 0, 'ban-cu': 3, 'khong-tat-duoc': 4 };
+
+/**
+ * --chi-tat: một chỗ duy nhất tìm và tắt Nhịp của thư mục cài này (trình cài, trình gỡ Nhip-Setup.exe gọi trước khi cài đè hay
+ * xoá tệp; trình cài zip, macOS và --uninstall dùng cùng stopRunning, stopLeftoverProcesses). Tắt đàng hoàng qua /api/shutdown
+ * (sao lưu, đóng CSDL), rồi tắt tiến trình còn sót, so cả đường dẫn 8.3 của thư mục cài. Không bao giờ đụng chính mình và tiến
+ * trình cha (trình cài, trình gỡ). Trả mã thoát: 0 đã tắt hoặc không chạy; 3 bản cũ có cửa sổ riêng; 4 chạy ngầm mà không tắt được.
+ * stop, leftovers, wait để kiểm thử.
+ */
+export async function stopOnly(target, { stop = stopRunning, leftovers = (isWin || isMac) ? stopLeftoverProcesses : () => [], wait = sleep, log = console.log } = {}) {
+  const st = await stop(target);
+  if (st === 'ban-cu' || st === 'khong-tat-duoc') { log(`▲ ${runningMsg(st, 'thử lại')}`); return STOP_CODES[st]; }
+  if (st === 'da-tat') log('Đã tắt Nhịp đang chạy.');
+  const left = leftovers(target) || [];
+  if (left.length) {
+    log(`Đã tắt ${left.length} tiến trình còn sót của Nhịp.`);
+    await wait(isWin ? 1000 : 200); // Windows nhả ảnh tệp (node.exe, python.exe) chậm một nhịp sau khi tiến trình thoát
+  }
+  return 0;
+}
+
 async function main() {
   const a = args(process.argv.slice(2));
   const target = path.resolve(a.target || defaultTarget());
-  return a.uninstall ? runUninstall(a, target) : runInstall(a, target);
+  if (a['chi-tat']) return stopOnly(target);
+  return withDiskFullNote(target, !!a.uninstall, () => (a.uninstall ? runUninstall(a, target) : runInstall(a, target)));
 }
 
 const real = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };

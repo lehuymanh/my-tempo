@@ -1,5 +1,5 @@
 /**
- * v7-0 (docs/ke-hoach-v7.md §2.1 #5–6, §2.2, §2.3): không mất chữ đang nhập, nhãn trung thực, "Tìm ảnh" dễ thấy.
+ * v7-0 (docs/luu-tru/ke-hoach-v7.md §2.1 #5–6, §2.2, §2.3): không mất chữ đang nhập, nhãn trung thực, "Tìm ảnh" dễ thấy.
  * - Panel "Nhập nhiều từ" (TA.forms.bulkVocab): Esc / bấm nền khi đã dán chữ thì hỏi trước (askClose dùng chung với "Thêm từ").
  * - #/tai-len: ô "Ghi chú cho trợ lý" còn nguyên sau khi trang vẽ lại.
  * - Form Thêm từ: nút "Tìm ảnh" cạnh "Tra từ điển" (ngoài mục "Thêm chi tiết" đang gấp); tra offline nói rõ phạm vi từ điển

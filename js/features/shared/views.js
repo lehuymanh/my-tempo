@@ -125,11 +125,37 @@
       // Không dùng loading="lazy": trong panel cuộn, ảnh lười có thể không bao giờ tải (và không báo lỗi tệp thiếu)
       return html`<figure class="card-img"><img data-media src="${src}" alt="Ảnh minh hoạ cho “${card.word}”" decoding="async">${card.imageCredit ? html`<figcaption>${card.imageCredit}</figcaption>` : ''}</figure>`;
     }
-    const vd = TA.visualDict && TA.visualDict.isLoaded() && card && card.word ? TA.visualDict.findWord(card.word) : null;
-    if (vd && vd.crop) {
-      return html`<figure class="card-img card-img--visual"><img data-media src="${vd.crop.src}" alt="Minh hoạ 4800 Visual TOEIC cho “${card.word}”" decoding="async"><figcaption><span>4800 Visual TOEIC${vd.unit ? ` · Unit ${vd.unit}` : ''}${vd.unitTitle ? ` (${vd.unitTitle})` : ''}</span> · <a href="${TA.visualDict.pageHref(vd)}">Xem trang sách</a></figcaption></figure>`;
+    // Mục sách đúng nguồn của thẻ (vdRefs, nhãn sách, nghĩa), không phải mục đầu tiên trùng chính tả
+    const VD = TA.visualDict;
+    const vd = VD && VD.isLoaded() && card && card.word ? (VD.entryForCard ? VD.entryForCard(card) : VD.findWord(card.word)) : null;
+    if (!vd) return '';
+    const book = VD.bookOf(vd);
+    const where = html`<span>${VD.sourceLine(vd) || book.title}</span> · <a href="${VD.pageHref(vd)}">Xem trang sách</a>`;
+    if (vd.crop) {
+      return html`<figure class="card-img card-img--visual"><img data-media src="${vd.crop.src}" alt="Minh hoạ ${book.title} cho “${card.word}”" decoding="async"><figcaption>${where}</figcaption></figure>`;
     }
-    return '';
+    // Oxford (trỏ ảnh): ảnh trang gốc thu nhỏ quanh vùng tranh của từ, viền vùng; mục chưa có toạ độ thì không có ảnh
+    const view = VD.focusView ? VD.focusView(vd) : null;
+    return view ? focusThumb(view, { alt: `Vùng tranh của “${card.word}” trong ${book.title}`, caption: where, cls: 'card-img' }) : '';
+  }
+
+  /**
+   * Khung nhỏ cắt ảnh trang bằng CSS theo TA.visualDict.focusView (không tạo tệp ảnh): ảnh phóng sao cho phần `view`
+   * lấp đầy khung, viền quanh vùng `box`, vòng quanh chấm số `ring`. img[data-media]: ảnh hỏng thì cả khung ẩn.
+   */
+  function focusThumb(view, { alt = '', caption = '', cls = '' } = {}) {
+    if (!view || !view.src) return '';
+    const pc = (n) => `${(n * 100).toFixed(2)}%`;
+    const v = view.view;
+    const imgStyle = `width:${pc(1 / v.w)};height:${pc(1 / v.h)};left:${pc(-v.x / v.w)};top:${pc(-v.y / v.h)}`;
+    return html`<figure class="vd-thumb${cls ? ` ${cls}` : ''}">
+      <div class="vd-thumb__frame" style="--ar:${view.aspect}">
+        <img data-media src="${view.src}" alt="${alt}" decoding="async" draggable="false" style="${imgStyle}">
+        ${view.box ? html`<span class="vd-thumb__box" aria-hidden="true" style="left:${pc(view.box.x)};top:${pc(view.box.y)};width:${pc(view.box.w)};height:${pc(view.box.h)}"></span>` : ''}
+        ${view.ring ? html`<span class="vd-thumb__ring" aria-hidden="true" style="left:${pc(view.ring.x)};top:${pc(view.ring.y)}"></span>` : ''}
+      </div>
+      ${caption ? html`<figcaption>${caption}</figcaption>` : ''}
+    </figure>`;
   }
 
   /** "Khả năng nhớ bây giờ: 87%" (FSRS) cho thẻ đã ôn; thẻ mới thì rỗng. */
@@ -157,7 +183,7 @@
   }
 
   /**
-   * Mức độ của từ (docs/ke-hoach-v3.md §A1): khối tra từ điển của thẻ (dict.level); chưa có thì lõi từ điển nếu lõi đã nạp
+   * Mức độ của từ (docs/luu-tru/ke-hoach-v3.md §A1): khối tra từ điển của thẻ (dict.level); chưa có thì lõi từ điển nếu lõi đã nạp
    * (TA.dict). → { cefr?, gb?, tsl?, ngsl?, bsl?, nawl? } | null.
    */
   function levelOf(card) {
@@ -266,7 +292,7 @@
 
   TA.views = {
     partChips, scopeChip, statusChip, dateBlock, empty, callout, meter, encounters, examContexts,
-    nextReviewText, wordCard, ipaText, speakButtons, familyTable, cardImage, recallText, originChip, levelOf, levelText, levelTitle, levelChip,
+    nextReviewText, wordCard, ipaText, speakButtons, familyTable, cardImage, focusThumb, recallText, originChip, levelOf, levelText, levelTitle, levelChip,
     scoreText, exerciseStatus, partBars,
   };
 })(window.TA);

@@ -263,7 +263,7 @@
 
   // ---------- Từ điển ----------
   /**
-   * Cài đặt → Từ điển (docs/ke-hoach-v3.md §A1): settings.dict = { online, autoLookup }. Tra trực tuyến chỉ có khi mở bằng
+   * Cài đặt → Từ điển (docs/luu-tru/ke-hoach-v3.md §A1): settings.dict = { online, autoLookup }. Tra trực tuyến chỉ có khi mở bằng
    * Nhip.cmd (máy chủ gọi Wiktionary, Datamuse); tự tra chỉ dùng lõi trên máy, trừ khi bật cả tra trực tuyến.
    */
   function dictSection(state) {
@@ -426,7 +426,7 @@
 
   // ---------- Chép chính tả ----------
   /**
-   * Cài đặt → Chép chính tả (settings.dictation): cho phép nhúng YouTube (youtubeConsent, docs/ke-hoach-v3.md §B3; chỉ khi mở bằng
+   * Cài đặt → Chép chính tả (settings.dictation): cho phép nhúng YouTube (youtubeConsent, docs/luu-tru/ke-hoach-v3.md §B3; chỉ khi mở bằng
    * Nhip.cmd). Tốc độ, chế độ gõ, gợi ý, hiện hình chọn ở màn giới thiệu của bài chép và được nhớ tại đây.
    */
   function dictationSection(state) {
@@ -444,6 +444,7 @@
 
   TA.registry.page({
     id: 'settings', path: '/settings', title: 'Cài đặt',
+    nav: { section: 'khac', label: 'Cài đặt', icon: 'sliders', order: 90, keywords: 'muc tieu lich lop giao dien du lieu sao luu', also: ['credits'] },
     render(ctx) {
       const state = ctx.state;
       const st = state.settings;

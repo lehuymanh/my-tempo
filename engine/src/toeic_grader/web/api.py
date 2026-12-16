@@ -1151,7 +1151,7 @@ def cancel_video_job(request: Request, job_id: str) -> dict[str, bool]:
     return {"cancelled": cancelled}
 
 
-# --- TOEIC Writing sessions (docs/PLAN_WRITING.md W1) ------------------------------------------
+# --- TOEIC Writing sessions (docs/luu-tru/PLAN_WRITING.md W1) -------------------------------------
 
 
 class WritingStart(BaseModel):
@@ -1263,7 +1263,7 @@ def delete_writing_session(request: Request, session_id: str) -> dict[str, bool]
     return {"deleted": True}
 
 
-# --- adding and editing Writing tests (docs/PLAN_WRITING.md W4-W5) ----------------------------
+# --- adding and editing Writing tests (docs/luu-tru/PLAN_WRITING.md W4-W5) ------------------------
 
 
 def _writing_folder(request: Request, exam_id: str) -> Path:
@@ -1362,7 +1362,7 @@ def writing_source(
     return FileResponse(path)
 
 
-# --- grading through the Claude API (SPEC 9, docs/PLAN_WRITING.md W6) --------------------------
+# --- grading through the Claude API (SPEC 9, docs/luu-tru/PLAN_WRITING.md W6) ---------------------
 
 
 def _api_grader(request: Request) -> ApiGrader:
@@ -1441,7 +1441,7 @@ def claude_api_job(request: Request, job_id: str) -> dict[str, Any]:
     return job
 
 
-# --- grading through the learner's Claude Code (docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md A3) ---------
+# --- grading through the learner's Claude Code (docs/luu-tru/PLAN_0_8_AUTOGRADE_DUOLINGO.md A3) ---
 
 
 def _claude_code(request: Request) -> ClaudeCodeGrader:
@@ -1536,6 +1536,20 @@ async def tts_speak(request: Request, body: TtsSpeakBody) -> Response:
         media_type="audio/wav",
         headers={"Cache-Control": "private, max-age=3600"},
     )
+
+
+class TtsWarmupBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    accent: Literal["us", "uk", "au", "ca"] = "us"
+    voice: str | None = Field(default=None, max_length=40)
+
+
+@router.post("/tts/warmup")
+def tts_warmup(request: Request, body: TtsWarmupBody) -> dict[str, Any]:
+    """Load the model (and the chosen voice) in the background; returns at once."""
+    started = _tts(request).warmup_in_background(accent=body.accent, voice=body.voice)
+    return {"started": started}
 
 
 @router.post("/tts/download")

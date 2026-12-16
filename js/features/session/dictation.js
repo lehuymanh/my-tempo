@@ -1,5 +1,5 @@
 /**
- * Tab “Chép chính tả” của buổi học (docs/ke-hoach-v3.md §B1): bài chép của buổi kèm tiến độ, và nút “Tạo bài chép” cho bài
+ * Tab “Chép chính tả” của buổi học (docs/luu-tru/ke-hoach-v3.md §B1): bài chép của buổi kèm tiến độ, và nút “Tạo bài chép” cho bài
  * nghe có âm thanh + lời thoại (câu Part 1–2 có `audio` + `transcript`; đoạn Part 3–4 có `audio`, lời thoại chung của các câu).
  * Nút "Tạo từ video và phụ đề" mở #/dictation/new (js/features/dictation-new.js, B2) với buổi này đã chọn sẵn.
  * Bài tạo ở đây là của người học (source.kind 'file'): câu tách từ lời thoại bằng TA.dictation.segmentsFromTranscript, mốc

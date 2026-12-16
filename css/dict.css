@@ -1,4 +1,4 @@
-/* Từ điển (docs/ke-hoach-v3.md §A1, §A2): thẻ kết quả "Tra từ điển" trong panel từ, khối "Từ điển" ở chi tiết từ,
+/* Từ điển (docs/luu-tru/ke-hoach-v3.md §A1, §A2): thẻ kết quả "Tra từ điển" trong panel từ, khối "Từ điển" ở chi tiết từ,
    huy hiệu kiểm chéo phiên âm, nhãn mức độ trên thẻ từ. Màu, cỡ chữ, khoảng cách lấy từ css/tokens.css.
    Mọi tệp css/ nạp chung vào một trang: tên lớp dict-* của màn chép chính tả nằm ở css/dictation.css, không đặt trùng ở đây
    (dict-card, dict-note từng trùng nên thẻ từ điển có đệm 24 px và thẻ chép chính tả bị nhuốm nền thẻ từ điển). */

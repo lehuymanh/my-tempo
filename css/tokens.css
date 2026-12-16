@@ -3,10 +3,11 @@
    Đổi giao diện: chỉ sửa tệp này.
    ========================================================================== */
 
-/* Fallback cục bộ khớp metric (size-adjust) giảm CLS khi Google Fonts tải xong */
+/* Phông chữ: không tải từ mạng (v8-5, mở ứng dụng không gọi Google Fonts). Máy đã cài Be Vietnam Pro, Newsreader,
+   JetBrains Mono thì dùng chúng; không thì dùng phông hệ thống chỉnh cỡ (size-adjust) cho gần dáng ba phông đó. */
 @font-face {
   font-family: "Be Vietnam Pro Fallback";
-  src: local("Segoe UI"), local("Arial");
+  src: local("Segoe UI"), local("Helvetica Neue"), local("Arial");
   size-adjust: 103%;
   ascent-override: 98%;
   descent-override: 24%;
@@ -14,7 +15,7 @@
 }
 @font-face {
   font-family: "Newsreader Fallback";
-  src: local("Georgia"), local("Times New Roman");
+  src: local("Georgia"), local("Charter"), local("Times New Roman");
   size-adjust: 95%;
   ascent-override: 96%;
   descent-override: 25%;
@@ -22,7 +23,7 @@
 }
 @font-face {
   font-family: "JetBrains Mono Fallback";
-  src: local("Cascadia Mono"), local("Consolas"), local("Courier New");
+  src: local("Cascadia Mono"), local("Consolas"), local("SF Mono"), local("Menlo"), local("Courier New");
   size-adjust: 98%;
   ascent-override: 102%;
   descent-override: 30%;
@@ -293,6 +294,16 @@
   --vd-mask-ink: #992235;       /* dấu ? trên tấm lọc đỏ */
   --vd-hotspot-hover: rgb(15 122 99 / 0.12);
   --vd-hotspot-active: rgb(15 122 99 / 0.18);
+  /* Trỏ ảnh (Oxford): số và vùng vẽ trên giấy trắng của trang sách, nên giữ nguyên ở chế độ tối */
+  --vd-mark-bg: #ffffff;
+  --vd-mark-ink: #0d6a56;       /* số trên nền giấy (≥ 6:1) */
+  --vd-mark-line: #0f7a63;
+  --vd-mark-sel-bg: #0d6a56;    /* số đang chọn: nền đặc */
+  --vd-mark-sel-ink: #ffffff;
+  --vd-mark-hot: #d6ede4;       /* số của dòng đang rê chuột */
+  --vd-mark-shadow: 0 1px 3px rgb(20 30 25 / 0.35);
+  --vd-focus-line: #b8293d;     /* viền vùng tranh, cùng tông mực đỏ của sách */
+  --vd-coord-dot: #b8293d;
 }
 
 @media (prefers-color-scheme: dark) {

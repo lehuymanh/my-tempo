@@ -8,7 +8,7 @@ Nhịp là ứng dụng chạy trên máy của **một** người học. Không
 
 ## Những gì Nhịp bảo đảm
 
-- Máy chủ chỉ nghe `127.0.0.1`. `Host` phải là `127.0.0.1`/`localhost` đúng cổng (421), `/api/*` từ chối `Origin` lạ và `Origin: null` (403), cần cookie `nhip_token` (`HttpOnly; SameSite=Strict`, so trong thời gian không đổi) và yêu cầu ghi cần `X-Nhip: 1`. Máy chủ không trả CORS.
+- Máy chủ chỉ nghe `127.0.0.1`. `Host` phải là `127.0.0.1`/`localhost` đúng cổng (421), `/api/*` từ chối `Origin` lạ và `Origin: null` (403), cần cookie `nhip_token_<cổng>` (`HttpOnly; SameSite=Strict`, so trong thời gian không đổi; tên theo cổng vì cookie không phân biệt cổng, hai Nhịp ở hai cổng không đè mã của nhau; tên cũ `nhip_token` vẫn được nhận) và yêu cầu ghi cần `X-Nhip: 1`. Máy chủ không trả CORS.
 - Chỉ phần công khai của dự án được phục vụ (`tools/lib/public.mjs`): không bao giờ `du-lieu/`, `tools/`, `content/sessions/`, tệp ẩn; liên kết tượng trưng trỏ ra ngoài phần đó cũng bị chặn. `tools/serve.mjs` (máy chủ tĩnh để phát triển) dùng cùng danh sách và cùng kiểm tra `Host`.
 - `index.html` có CSP không cho script nội tuyến, không cho khung lạ (chỉ YouTube nocookie), không cho bị nhúng; tệp người khác soạn (HTML, SVG trong `tai-lieu/`, tệp đính kèm) mở với `CSP: sandbox`.
 - Bộ máy Nói & Viết chạy với khoá sinh mỗi lần khởi động, chỉ nằm trong biến môi trường của tiến trình con.

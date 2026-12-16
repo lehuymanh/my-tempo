@@ -1,7 +1,8 @@
 /**
  * Sổ lỗi sai — học từ lỗi có phản hồi sửa sai (Metcalfe, 2017) & Mistake Drill (ôn xoáy 2 ngày khác nhau).
  * Lọc theo loại lỗi, Part, “rất chắc mà vẫn sai”, “chưa ôn lại”; ôn xoáy 5 hoặc 10 lỗi ngay tại chỗ; chuyển lỗi thành thẻ ôn.
- * URL: #/mistakes?view=open|all|fixed&type=grammar&scope=5&confident=1&undrilled=1&n=60
+ * URL: #/mistakes?view=open|all|fixed&type=grammar&scope=5&ex=<id bài>&confident=1&undrilled=1&n=60 (ex: chỉ lỗi của một đề, từ nút
+ * "Lỗi của đề này" ở trang Đề & sách).
  * Vẽ PAGE lỗi mỗi lần ("Xem thêm" tăng n): sổ lỗi lớn dần theo số buổi, vẽ hết một lúc thì chậm (ADR-003).
  */
 (function (TA) {
@@ -56,6 +57,7 @@
     const filter = overrideFilter || {
       type: q.type || '',
       scope: q.scope || '',
+      exId: q.ex || '',
       confident: !!q.confident,
       undrilled: q.undrilled === '1',
     };
@@ -256,9 +258,23 @@
     </div>`;
   }
 
+  /**
+   * Đường mở một lỗi: đề làm trong phòng thi (TA.exam.routeFor ra /exam/) có lần thi thì tới màn xem lại của lần câu đó sai, cuộn tới
+   * đúng câu (#q-<id câu>); còn lại như TA.exam.routeFor.
+   */
+  function openRoute(m) {
+    const route = TA.exam.routeFor(m.exercise);
+    if (!route || !m.qid || !route.startsWith('/exam/')) return route;
+    const at = TA.exam.attemptOfQuestion(m.exercise, m.qid);
+    if (at < 0) return route;
+    // Mã câu chỉ chữ, số, gạch: dùng làm neo cuộn (#q-…, id của thẻ câu ở màn xem lại); mã lạ thì chỉ mở màn xem lại
+    return `${route}?view=review&at=${at}${/^[\w-]+$/.test(String(m.qid)) ? `#q-${m.qid}` : ''}`;
+  }
+
   function listView(ctx) {
     const state = ctx.state;
-    const { view = 'open', type = '', scope = '', confident = '', undrilled = '', n = '' } = ctx.query || {};
+    const { view = 'open', type = '', scope = '', ex: exId = '', confident = '', undrilled = '', n = '' } = ctx.query || {};
+    const exOnly = exId ? TA.exercises.get(state, exId) : null;
     const isUndrilled = undrilled === '1';
     const shown = Math.max(PAGE, Number(n) || PAGE);
     const all = TA.exercises.allMistakes(state);
@@ -269,6 +285,7 @@
     if (type) list = list.filter((m) => m.errorType === type);
     // m.scope = Part của câu hỏi; lọc theo phạm vi của bài (L, R, mix…) vẫn được
     if (scope) list = list.filter((m) => m.scope === scope || String(m.exercise.scope) === scope);
+    if (exId) list = list.filter((m) => m.exercise.id === exId);
     if (confident) list = list.filter((m) => m.confident);
     if (isUndrilled) list = list.filter((m) => !(Number(m.drillCount) > 0));
     // Lỗi “rất chắc mà sai” chưa sửa lên đầu, sau đó mới nhất trước
@@ -277,7 +294,7 @@
 
     const open = all.filter((m) => !m.fixed);
     const drillAvail = TA.exercises.mistakeDrillQueue(state, {
-      type, scope, confident: !!confident, undrilled: isUndrilled, limit: null,
+      type, scope, exId, confident: !!confident, undrilled: isUndrilled, limit: null,
     }).length;
     const byType = T.ERROR_TYPES.map((t) => ({ t, n: open.filter((m) => m.errorType === t.id).length }));
     const maxN = Math.max(1, ...byType.map((x) => x.n));
@@ -304,11 +321,6 @@
           </button>` : ''}
         </div>
       </header>
-
-      <nav class="subnav" aria-label="Phân mục luyện tập">
-        <a class="subnav__link" href="#/practice">${TA.icon('clipboard')}Bài tập</a>
-        <a class="subnav__link" href="#/mistakes" aria-current="page">${TA.icon('flag')}Sổ lỗi sai${open.length ? html`<span class="subnav__badge">${open.length}</span>` : ''}</a>
-      </nav>
 
       <div class="grid-12" style="margin-bottom:26px">
         <section class="span-7 card">
@@ -339,16 +351,18 @@
         <select id="m-scope" class="input input--sm" style="width:auto" data-filter="scope"><option value="">Mọi Part</option>${T.SCOPES.map((s) => html`<option value="${s.id}"${attr('selected', scope === s.id)}>${s.label}</option>`)}</select>
         <label class="check"><input type="checkbox" data-confident${attr('checked', !!confident)}> Chỉ lỗi rất chắc mà sai</label>
         <label class="check"><input type="checkbox" data-undrilled${attr('checked', isUndrilled)}> Chưa ôn lại</label>
+        ${exId ? html`<span class="chip chip--accent" data-ex-filter>${TA.icon('clipboard')}Chỉ lỗi của đề: ${exOnly ? exOnly.title : 'đề đã xoá'}
+          <button type="button" class="link-btn" data-clear-ex aria-label="Bỏ lọc theo đề, xem lỗi của mọi bài">${TA.icon('x')}</button></span>` : ''}
       </div>
 
-      ${!all.length ? V.empty({ icon: 'flag', title: 'Chưa có lỗi nào được ghi', text: 'Khi ghi kết quả bài tập, thêm từng câu sai kèm đáp án đúng và lý do. Bài làm trong ứng dụng tự thêm câu sai vào đây.', actions: html`<a class="btn btn--primary" href="#/practice">Đến bài tập</a>` })
+      ${!all.length ? V.empty({ icon: 'flag', title: 'Chưa có lỗi nào được ghi', text: 'Khi ghi kết quả bài tập, thêm từng câu sai kèm đáp án đúng và lý do. Bài làm trong ứng dụng tự thêm câu sai vào đây.', actions: html`<a class="btn btn--primary" href="#/de-sach">Đến Đề & sách</a>` })
         : !list.length ? V.empty({ icon: 'check', title: 'Không có lỗi phù hợp bộ lọc' })
         : html`<div class="stack">${page.map((m) => {
           const et = T.errorType(m.errorType);
           // Đáp án của bài đã đổi mà chưa chấm lại: lỗi này có thể không còn là lỗi
           const isStale = !m.fixed && !!m.qid && stale(m.exercise);
-          // "Mở bài": đề thi thử vào phòng thi (xem lại, thi lại), bài khác làm từng câu (TA.exam.routeFor)
-          const route = TA.exam.routeFor(m.exercise);
+          // "Mở bài": đề thi thử mở đúng câu đó ở màn xem lại của lần thi câu ấy sai, bài khác làm từng câu (TA.exam.routeFor)
+          const route = openRoute(m);
           const streak = Number(m.drillStreak) || 0;
           const drillCount = Number(m.drillCount) || 0;
           return html`<article class="mistake${m.fixed ? ' is-fixed' : ''}">
@@ -388,7 +402,8 @@
 
   TA.registry.page({
     id: 'mistakes', path: '/mistakes', title: 'Sổ lỗi sai',
-    nav: { label: 'Lỗi sai', icon: 'flag', order: 60, secondary: true },
+    nav: { section: 'luyen', label: 'Sổ lỗi sai', icon: 'flag', order: 60, keywords: 'loi sai on xoay',
+      badge: (state) => TA.exercises.allMistakes(state).filter((m) => !m.fixed).length },
     focus: () => !!drill && drill.phase === 'q',
     render(ctx) {
       if (drill && drill.phase === 'q') {
@@ -418,6 +433,7 @@
       ctx.on('click', '[data-type]', (e, b) => ctx.setQuery({ type: ctx.query.type === b.dataset.type ? '' : b.dataset.type, view: 'open', n: '' }));
       ctx.on('change', '[data-filter]', (e, el) => ctx.setQuery({ [el.dataset.filter]: el.value, n: '' }));
       ctx.on('change', '[data-confident]', (e, el) => ctx.setQuery({ confident: el.checked ? '1' : '', n: '' }));
+      ctx.on('click', '[data-clear-ex]', () => ctx.setQuery({ ex: '', n: '' }));
       ctx.on('change', '[data-undrilled]', (e, el) => ctx.setQuery({ undrilled: el.checked ? '1' : '', n: '' }));
       ctx.on('click', '[data-drill]', (e, b) => startDrill(ctx, Number(b.dataset.drill) || 5));
       ctx.on('click', '[data-fix]', (e, b) => {

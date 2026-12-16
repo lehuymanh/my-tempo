@@ -1,0 +1,146 @@
+# Kế hoạch Nhịp (v8)
+
+Đây là kế hoạch hiện hành duy nhất của Nhịp. Các kế hoạch cũ (v3 đến v7, P5, P6, kế hoạch của TOEIC Grader trước khi gộp, các prompt bàn giao) nằm ở `docs/luu-tru/` và `engine/docs/luu-tru/`, chỉ để tra lịch sử, không làm theo.
+
+- **Ngày lập:** 2026-12-16, sau bản phát hành `2.4.0` (2026-12-13).
+- **Bản sắp tới:** việc của v8 nằm ở mục "Chưa phát hành" của `CHANGELOG.md` và dự kiến phát hành thành `2.5.0`.
+- **Vì sao có kế hoạch mới:** các bản `2.3.0` đến `2.4.0` có nhiều việc nằm ngoài kế hoạch v7 (trình cài một tệp, sách Oxford, gói đề zip, "Gặp lại trong đề", luyện theo Part), bảng phiên bản trong kế hoạch v7 không còn đúng, và repo có hơn 20 tệp kế hoạch cũ nên không ai biết tệp nào đang dùng.
+- **Cách giữ tệp này đúng:** việc mới chưa có trong kế hoạch thì thêm một dòng vào bảng Trạng thái trước khi làm; PR gộp xong thì sửa cột Trạng thái; phát hành xong thì thêm một dòng vào bảng Phiên bản. Không mở tệp kế hoạch thứ hai.
+
+## Trạng thái
+
+| Chặng | Nội dung | PR | Trạng thái |
+| --- | --- | --- | --- |
+| v8-0 | Sửa lỗi đang hỏng | #51 | Xong, đã gộp |
+| v8-1 lô A, C | Giọng đọc nhanh: nạp sẵn, cache, phát theo câu | #52 | Có PR, chờ gộp |
+| v8-1 lô B | So mô hình, giảm beam, chạy song song | | Chờ số đo độ trễ thật trên máy người học |
+| v8-2 | Trang Đề & sách, luyện đề | #54 | Có PR, chờ gộp |
+| v8-3 lô 0 | Oxford trỏ ảnh: phần mã | #55 | Có PR, chờ gộp |
+| v8-3 lô 1 | Oxford trỏ ảnh: chạy với dữ liệu thật | | Chưa bắt đầu, chạy trên máy người học |
+| v8-4 | Cài đặt chắc chắn | #56 | Có PR, chờ gộp |
+| v8-4 CI | Ma trận CI cho test cài đặt trên Windows, macOS | #53 | Thuộc việc thử chân dung, trình cài |
+| v8-5 | Điều hướng | | Chưa bắt đầu |
+| Tài liệu | Một kế hoạch, dọn kế hoạch cũ vào `luu-tru/` | | Xong trên nhánh `docs/v8-mot-ke-hoach`, chờ PR |
+| CI theo sau | Bốn việc ở mục CI bên dưới | | Chưa bắt đầu |
+| Phát hành | `2.5.0` | | Chờ mọi PR v8 gộp, người học duyệt |
+
+## Phiên bản đã phát hành
+
+Bảng này thay bảng phiên bản trong kế hoạch v7 (bảng đó ghi `2.3.0` là v7-1, v7-5, v7-6; thực tế khác). Nguồn: `CHANGELOG.md` và tag git.
+
+| Bản | Ngày | Nội dung chính | Thuộc |
+| --- | --- | --- | --- |
+| `2.2.0` | 2026-12-10 | Thử nghiệm 17 chân dung, Từ điển Hình ảnh Stage 01, từ điển học tập, sửa Nói & Viết | v6 |
+| `2.2.1` | 2026-12-10 | Rà soát bảo mật, pentest | Ngoài kế hoạch |
+| `2.2.2` | 2026-12-10 | Không mất dữ liệu khi đổi tab, nhãn trung thực, chấm đủ quy tắc | v7-0 |
+| `2.3.0` | 2026-12-11 | Trình cài một tệp `Nhip-Setup.exe` cho Windows | Ngoài kế hoạch |
+| `2.3.1` | 2026-12-11 | Sửa gỡ, cài; CSDL tự nâng cấp; bộ cài macOS; gói sách Từ điển Hình ảnh; bộ từ theo sách | Ngoài kế hoạch |
+| `2.3.2` | 2026-12-11 | Mở Nhịp trong cửa sổ riêng | Ngoài kế hoạch |
+| `2.3.3` | 2026-12-11 | Trình cài tắt Nhịp đàng hoàng; đường dẫn tên ngắn 8.3 | Ngoài kế hoạch |
+| `2.4.0` | 2026-12-13 | Giọng Kokoro-82M offline (v7-3); chuyển động (v7-5); nút khởi động lại bộ máy, mở rộng `ui-smoke.py`, `features-e2e.py` (v7-6); sách Oxford; "Gặp lại trong đề"; gói đề thành zip (PR #47); luyện theo Part (PR #46); sửa lỗi P0 đến P2 | v7 và ngoài kế hoạch |
+| `2.5.0` | Dự kiến | Các chặng v8 | v8 |
+
+Ghi chú: gói đề zip và luyện theo Part được gộp trước tag `v2.4.0` nên có trong bản này, dù mục `2.4.0` của `CHANGELOG.md` không ghi riêng.
+
+## Thứ tự
+
+Sửa cái đang hỏng trước, rồi giọng đọc nhanh, gộp "Đề & sách" với luyện đề, Oxford trỏ ảnh, cài đặt chắc chắn, điều hướng. Sau `2.5.0` mới quay lại hiệu chuẩn điểm.
+
+```mermaid
+flowchart LR
+    A["v8-0 Sửa lỗi đang hỏng"] --> B["v8-1 Giọng đọc nhanh"]
+    B --> C["v8-2 Đề & sách, luyện đề"]
+    C --> D["v8-3 Oxford trỏ ảnh"]
+    D --> E["v8-4 Cài đặt chắc chắn"]
+    E --> F["v8-5 Điều hướng"]
+    F --> G["Phát hành 2.5.0"]
+    G --> H["Sau đó: hiệu chuẩn điểm"]
+```
+
+## v8-0: Sửa lỗi đang hỏng (xong, PR #51)
+
+- Nút nghe trong Từ điển Hình ảnh.
+- Ghi chú không mất chữ chưa lưu khi đổi ghi chú, lọc, tìm hay khi dữ liệu đổi.
+- Đề phiếu trả lời: "Làm từng câu" nói rõ câu nằm ở đâu.
+- `oxford-merge` không làm mất số trên tranh; id ổn định, không ghi đè khi gộp lại.
+- Cập nhật nguyên tử: không để tệp ghi dở.
+- Báo sớm "chưa hỗ trợ" trên Mac Intel, macOS dưới 14 và Windows ARM64.
+- Test cài đặt kín (không phụ thuộc máy), chạy được trên macOS, Linux.
+- CI chạy cả trên Ubuntu bên cạnh Windows.
+
+## v8-1: Giọng đọc nhanh
+
+**Ngân sách độ trễ:** khi đã nạp sẵn, từ lúc bấm tới lúc có tiếng dưới 300 ms cho một từ và dưới 600 ms cho câu đầu; lần đầu sau khi mở ứng dụng dưới 2 giây.
+
+**Lô A (PR #52):** nạp sẵn Kokoro lúc khởi động; băm mô hình một lần cho mỗi tệp; giữ phiên 30 phút; tra cache trước khi phiên âm; không chờ danh sách giọng của hệ điều hành; huỷ yêu cầu đã cũ; tải trước thẻ kế tiếp; giới hạn ONNX 4 luồng, không quay chờ.
+
+**Lô C (PR #52):** phát đoạn dài theo từng câu, bỏ đường lùi 800 ký tự.
+
+**Lô B (chờ số đo thật):** so int8, fp16, fp32 trên máy người học và cho người học chọn; Speaking ASR giảm `beam_size` từ 5 xuống 1 sau khi đo WER; phân tích cao độ chạy song song với ASR; chỉ hạ độ ưu tiên của luồng phân tích.
+
+**Đo:** script `do-tre-giong-doc.py` (người học chạy trên máy mình, không nằm trong repo); Speaking dùng `engine/scripts/bench_pipeline.py`.
+
+## v8-2: Đề & sách, luyện đề (PR #54)
+
+- Một trang với một nút "+ Thêm", ba tab: Đề thi, Bài tập buổi học, Sách.
+- Thẻ đề có: Thi thật, Luyện theo Part, Xem lại lần cuối, nút ⋯.
+- Xem lại được mọi lần làm; lỗi sai lọc theo đề; điểm nhập tay bị khoá khi đề đã chấm tự động.
+
+**Xong khi:** từ lúc mở ứng dụng tới câu đầu tiên của một đề ETS chỉ mất 2 lần bấm.
+
+## v8-3: Oxford trỏ ảnh
+
+**Lô 0, mã (PR #55):** lược đồ `marks` và `focus`; nút số trên tranh; ảnh nhỏ trên thẻ ôn có viền vùng hình; tấm lọc đỏ; kiểm tự động (`tools/visual-dict/oxford-check.mjs`); công cụ lấy toạ độ (`#/visual-dict?toado=1`).
+
+**Lô 1, dữ liệu thật:** chạy thử Stage 11 trên máy người học và đo tỉ lệ nhận ra số (Windows OCR cho chữ và số, bộ dò vết mực nhỏ cho số bị sót, bảng rà soát); đạt thì làm tiếp từng Phần.
+
+Dữ liệu sách không bao giờ vào repo.
+
+## v8-4: Cài đặt chắc chắn (PR #56)
+
+- Một chỗ tắt Nhịp: `tools/install.mjs --chi-tat`, trình cài Inno gọi lệnh này.
+- Một chỗ gọi Windows PowerShell: `tools/lib/ps.mjs`.
+- Cookie đăng nhập theo cổng.
+- `tools/server.mjs --data` không nhận nhầm Nhịp của thư mục dữ liệu khác.
+- Cập nhật xoá tệp mã cũ mà bản mới đã bỏ.
+
+Ma trận CI cho test trình cài trên Windows, macOS do việc thử chân dung, trình cài (PR #53) phụ trách.
+
+## v8-5: Điều hướng
+
+- Nhóm thanh điều hướng: Hôm nay, Luyện, Kho, Tiến độ, Khác.
+- Mỗi trang một tên, dùng thống nhất ở mọi chỗ.
+- Vài sửa nhỏ về hiệu năng.
+
+**Xong khi:** mỗi trang chỉ có một tên; `tools/ui-smoke.py` đạt.
+
+## Thu nhỏ hoặc hoãn từ v7
+
+| Chặng v7 | Quyết định | Phần vẫn giữ |
+| --- | --- | --- |
+| v7-1 Chấm bài đáng tin | Hoãn thang 0–200 mới và bộ mẫu vàng tới sau `2.5.0` | Kiểm trong mã: `quote` phải có trong lời nói, bài viết và `timestamp_s` nằm trong độ dài câu trả lời; một nguồn cho `WORD_BUDGETS`; lỗi báo đúng tên (hết giờ, hết lượt, MCP không chạy) |
+| v7-2 Nhận diện phát âm | Hoãn tín hiệu GOP thứ hai và bộ phát hiện âm cuối | Không có |
+| v7-3 Giọng đọc tự nhiên | Xong ở `2.4.0`; tăng tốc ở v8-1 | |
+| v7-4 Bộ từ tự soạn 4.000 từ | Dừng mở rộng | Trọng tâm từ vựng chuyển sang Oxford và 4800 có trỏ ảnh (v8-3) |
+| v7-5 Chuyển động | Xong ở `2.4.0` | |
+| v7-6 Ổn định và E2E | Phần lớn xong ở `2.4.0` | Chạy E2E trên CI chuyển sang mục CI theo sau |
+
+Chi tiết từng chặng v7 vẫn đọc được ở `docs/luu-tru/ke-hoach-v7.md`; quyết định ở bảng trên là bản đang dùng.
+
+## CI theo sau
+
+- Thêm job macOS cho test cài đặt.
+- Bật `NHIP_TEST_WINDOWS` trên một job Windows.
+- Thêm job Ubuntu chạy `tools/ui-smoke.py` và `tools/features-e2e.py`.
+- Chặn phát hành gói macOS khi test macOS chưa đạt ở đúng commit được gắn tag.
+
+## Phát hành 2.5.0
+
+Phát hành `2.5.0` sau khi mọi PR v8 đã gộp. Người học duyệt trước khi đăng bản phát hành.
+
+## Không làm
+
+- Không dùng dịch vụ chấm hay giọng đọc trên mây trong bản phát hành; giọng nói người học không rời máy.
+- Không phát hành bất cứ thứ gì trích từ sách (4800 Visual TOEIC Words, The Oxford Picture Dictionary): ảnh, trang, danh sách từ kèm nghĩa. Dữ liệu sách chỉ ở máy người học.
+- Không dùng thư viện GPL, LGPL hay phi thương mại.
+- Không quy điểm âm vị ra điểm 0–200.

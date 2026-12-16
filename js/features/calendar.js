@@ -1,5 +1,5 @@
 /**
- * Lịch học — lưới tháng (Thứ Hai đầu tuần) + bảng chi tiết ngày.
+ * Lịch & buổi học — lưới tháng (Thứ Hai đầu tuần) + bảng chi tiết ngày.
  * URL: #/calendar?m=2026-09&d=2026-09-24
  */
 (function (TA) {
@@ -83,8 +83,8 @@
   }
 
   TA.registry.page({
-    id: 'calendar', path: '/calendar', title: 'Lịch học',
-    nav: { label: 'Lịch học', icon: 'calendar', order: 25, secondary: true },
+    id: 'calendar', path: '/calendar', title: 'Lịch & buổi học',
+    nav: { section: 'hom-nay', label: 'Lịch & buổi học', icon: 'calendar', order: 15, also: ['session'], keywords: 'lich hoc buoi hoc thang ngay' },
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
@@ -101,13 +101,12 @@
       const doneN = inMonth.filter((s) => s.status === 'done').length;
 
       return html`
-        <nav class="crumbs" aria-label="Đường dẫn"><a href="#/">Hành trình</a>${TA.icon('chevron-right')}<span>Lịch học</span></nav>
         <header class="page-head">
           <div class="page-head__text">
             <div class="cal-toolbar" style="margin-top:4px">
               <h1 class="cal-month">${U.monthLabel(y, month)}</h1>
               <button type="button" class="btn btn--icon" id="cal-prev" data-nav="-1" aria-label="Tháng trước">${TA.icon('chevron-left')}</button>
-              <button type="button" class="btn btn--sm" id="cal-today" data-nav="0">Hôm nay</button>
+              <button type="button" class="btn btn--sm" id="cal-today" data-nav="0" title="Về tháng này, chọn ngày hôm nay">Tháng này</button>
               <button type="button" class="btn btn--icon" id="cal-next" data-nav="1" aria-label="Tháng sau">${TA.icon('chevron-right')}</button>
             </div>
             <p class="page-lede small">${inMonth.length ? `${inMonth.length} buổi trong tháng · đã học ${doneN}` : 'Chưa có buổi học trong tháng này.'}</p>
@@ -147,7 +146,37 @@
         const first = U.toISO(new Date(y, m - 1 + n, 1));
         ctx.setQuery({ m: first.slice(0, 7), d: first.slice(0, 7) === today.slice(0, 7) ? today : first });
       });
-      ctx.on('click', '[data-day]', (e, b) => ctx.setQuery({ d: b.dataset.day }));
+      // Chọn ngày trong tháng đang xem: chỉ đổi ô được chọn và bảng chi tiết ngày, không vẽ lại cả trang (phím mũi tên
+      // giữ được nhịp nhanh). Địa chỉ vẫn ghi ?d= (thay mục lịch sử, không thêm) để tải lại hay chia sẻ mở đúng ngày.
+      let selDay = sel;
+      let data = null;
+      function selectInPlace(iso) {
+        const grid = root.querySelector('.cal');
+        const next = grid && grid.querySelector(`[data-day="${iso}"]`);
+        const panel = root.querySelector('.day-panel');
+        if (!next || !panel) return false;
+        if (iso === selDay) return true;
+        const prev = grid.querySelector(`[data-day="${selDay}"]`) || grid.querySelector('.is-selected');
+        if (prev) {
+          prev.classList.remove('is-selected');
+          prev.setAttribute('aria-pressed', 'false');
+          prev.setAttribute('tabindex', '-1');
+        }
+        next.classList.add('is-selected');
+        next.setAttribute('aria-pressed', 'true');
+        next.setAttribute('tabindex', '0');
+        if (!data) data = dayData(ctx.state);
+        panel.outerHTML = String(dayPanel(ctx.state, iso, today, data));
+        const create = root.querySelector('.page-actions [data-action="new-session"]');
+        if (create) create.dataset.date = iso;
+        selDay = iso;
+        if (typeof history !== 'undefined' && history.replaceState) {
+          const qs = new URLSearchParams({ ...ctx.query, m: cur, d: iso }).toString();
+          try { history.replaceState(history.state, '', `#${ctx.path}?${qs}`); } catch { /* bỏ qua */ }
+        }
+        return true;
+      }
+      ctx.on('click', '[data-day]', (e, b) => { if (!selectInPlace(b.dataset.day)) ctx.setQuery({ d: b.dataset.day }); });
       ctx.on('dblclick', '[data-day]', (e, b) => {
         const s = TA.sessions.byDate(ctx.state, b.dataset.day)[0];
         if (s) ctx.navigate(`/session/${s.id}`);
@@ -158,7 +187,12 @@
         if (!(e.key in map)) return;
         e.preventDefault();
         const next = U.addDays(b.dataset.day, map[e.key]);
-        ctx.setQuery({ d: next, m: next.slice(0, 7) });   // vẽ lại ngay (đồng bộ)
+        if (next.slice(0, 7) === cur && selectInPlace(next)) {
+          root.querySelector(`[data-day="${next}"]`)?.focus();
+          return;
+        }
+        // Sang tháng khác: lưới đổi nên vẽ lại trang (đồng bộ)
+        ctx.setQuery({ d: next, m: next.slice(0, 7) });
         const focusNext = () => document.getElementById(`day-${next}`)?.focus();
         focusNext();
         requestAnimationFrame(focusNext);   // phòng khi router trả focus về ô cũ sau khi vẽ

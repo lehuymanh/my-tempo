@@ -1,5 +1,5 @@
 /**
- * Thời lượng và PCM của tệp nghe, không thư viện ngoài (cho lệnh `dictation`, docs/ke-hoach-v3.md §B1).
+ * Thời lượng và PCM của tệp nghe, không thư viện ngoài (cho lệnh `dictation`, docs/luu-tru/ke-hoach-v3.md §B1).
  *
  *   mediaDuration(file)          → giây | null (WAV, MP3, MP4/M4A/MOV, FLAC, WebM/MKV; định dạng khác hoặc tệp hỏng: null)
  *   wavDuration(buf, size?)      → giây | null (đầu RIFF: kích thước khối data / byteRate)

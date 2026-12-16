@@ -786,6 +786,10 @@ def cmd_render(args: argparse.Namespace) -> None:
                     entry["aliases"] = [norm_word_key(a) for a in w["aliases"]]
                 if w.get("no") not in (None, ""):
                     entry["no"] = str(w["no"])
+                if isinstance(w.get("marks"), list) and w["marks"]:
+                    entry["marks"] = w["marks"]
+                if isinstance(w.get("focus"), dict):
+                    entry["focus"] = w["focus"]
                 words_out.append(entry)
                 p_words.append(wid)
 

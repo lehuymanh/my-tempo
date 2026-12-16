@@ -299,3 +299,133 @@ def test_tts_routes_enforce_engine_key_and_return_wav(
     assert deleted.status_code == 200
     assert deleted.json()["state"] == "missing"
     assert time.monotonic() > 0
+
+
+# ---------- v8-1 Giọng đọc nhanh ----------
+
+
+def test_tts_warmup_loads_model_and_status_reports_warm(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
+    _install_verified_artifacts(monkeypatch, cfg, variant="int8")
+    fake_sess = _FakeSession()
+    eng = TtsEngine(cfg, session_factory=lambda _p: fake_sess)
+    assert eng.status()["warm"] is False
+    assert eng.warmup(accent="uk") is True
+    assert eng.status()["warm"] is True
+    assert len(fake_sess.calls) == 1, (
+        "one tiny synthesis so the first real click skips the cold start"
+    )
+    # Warm-up writes nothing to the learner's cache.
+    assert eng.status()["cache"]["files"] == 0
+    eng.unload()
+    assert eng.status()["warm"] is False
+
+
+def test_tts_warmup_never_raises_and_skips_without_model(tmp_path: Path) -> None:
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
+    eng = TtsEngine(cfg, session_factory=lambda _p: _FakeSession())
+    assert eng.warmup() is False
+    assert eng.warmup_in_background() is False
+
+
+def test_tts_warmup_in_background_runs_once_at_a_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
+    _install_verified_artifacts(monkeypatch, cfg, variant="int8")
+    gate = threading.Event()
+    fake_sess = _FakeSession()
+
+    def slow_factory(_p: Path) -> _FakeSession:
+        gate.wait(5)
+        return fake_sess
+
+    eng = TtsEngine(cfg, session_factory=slow_factory)
+    assert eng.warmup_in_background() is True
+    assert eng.warmup_in_background() is False, (
+        "a second call while loading does not start another thread"
+    )
+    gate.set()
+    assert eng._warm_thread is not None
+    eng._warm_thread.join(5)
+    assert eng.status()["warm"] is True
+
+
+def test_tts_hashes_model_once_until_file_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
+    folder = _install_verified_artifacts(monkeypatch, cfg, variant="int8")
+    checked: list[str] = []
+
+    def counting_verify(p: Path, *_a: Any) -> bool:
+        checked.append(p.name)
+        return p.is_file()
+
+    monkeypatch.setattr("toeic_grader.tts.kokoro._verify_file", counting_verify)
+    eng = TtsEngine(cfg, session_factory=lambda _p: _FakeSession())
+    eng.synthesize("First sentence.", accent="us")
+    first = len(checked)
+    assert first >= 2  # model + voice
+    # Reload after unload (idle timeout) no longer re-hashes 80-160 MB of model.
+    eng.unload()
+    eng.synthesize("Second sentence.", accent="us")
+    assert len(checked) == first
+    # A changed file is checked again.
+    model = folder / VARIANTS["int8"].filename
+    before = model.stat()
+    model.write_bytes(b"\x01" * 16)
+    # Coarse file-system clocks may keep the same mtime: move it on explicitly.
+    import os
+
+    os.utime(model, ns=(before.st_atime_ns, before.st_mtime_ns + 2_000_000_000))
+    eng.unload()
+    eng.synthesize("Third sentence.", accent="us")
+    assert len(checked) == first + 1
+
+
+def test_tts_disk_cache_hit_skips_phonemizer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
+    _install_verified_artifacts(monkeypatch, cfg, variant="int8")
+    eng = TtsEngine(cfg, session_factory=lambda _p: _FakeSession())
+    wav1 = eng.synthesize("The invoice is attached.", accent="us")
+
+    def boom(*_a: Any, **_k: Any) -> Any:
+        raise AssertionError("phonemizer should not run on a cache hit")
+
+    monkeypatch.setattr("toeic_grader.tts.kokoro.chunk_phonemes", boom)
+    assert eng.synthesize("The invoice is attached.", accent="us") == wav1
+
+
+def test_tts_onnx_threads_are_capped() -> None:
+    from toeic_grader.tts.kokoro import ONNX_MAX_THREADS, _onnx_threads
+
+    assert 1 <= _onnx_threads() <= ONNX_MAX_THREADS
+
+
+def test_tts_warmup_route_needs_key_and_validates_body(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
+    _install_verified_artifacts(monkeypatch, cfg, variant="int8")
+    tts = TtsEngine(cfg, session_factory=lambda _p: _FakeSession())
+    key = secrets.token_urlsafe(32)
+    client = TestClient(
+        create_app(cfg, fake_transcriber(), engine_key=key, tts_engine=tts),
+        base_url="http://127.0.0.1:8765",
+    )
+    headers = {"X-Engine-Key": key}
+    assert client.post("/api/tts/warmup", json={}).status_code == 401
+    assert client.post("/api/tts/warmup", headers=headers, json={"accent": "fr"}).status_code == 422
+    res = client.post("/api/tts/warmup", headers=headers, json={"accent": "uk", "voice": "bf_emma"})
+    assert res.status_code == 200
+    assert res.json()["started"] in (True, False)
+    if tts._warm_thread is not None:
+        tts._warm_thread.join(5)
+    assert tts.status()["warm"] is True

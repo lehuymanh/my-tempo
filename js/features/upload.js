@@ -150,7 +150,7 @@
 
   TA.registry.page({
     id: 'upload', path: '/tai-len', title: 'Gửi tài liệu',
-    nav: { label: 'Gửi tài liệu', icon: 'upload', order: 75, secondary: true },
+    nav: { section: 'khac', label: 'Gửi tài liệu', icon: 'upload', order: 75, keywords: 'tai len inbox tro ly ai' },
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
@@ -278,7 +278,7 @@
   });
 
   TA.registry.command({
-    id: 'upload', label: 'Gửi tài liệu cho trợ lý', icon: 'upload', group: 'Đi tới', keywords: 'tai len gui tai lieu inbox tro ly ai',
+    id: 'upload', label: 'Gửi tài liệu', page: 'upload', icon: 'upload', group: 'Đi tới', keywords: 'tai len gui tai lieu inbox tro ly ai',
     run() { location.hash = '#/tai-len'; },
   });
 })(window.TA);

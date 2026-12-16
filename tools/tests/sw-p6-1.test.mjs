@@ -1,5 +1,5 @@
 /**
- * Chặng P6.1 (docs/ke-hoach-p6-speaking.md): nhập đề Speaking từ link YouTube.
+ * Chặng P6.1 (docs/luu-tru/ke-hoach-p6-speaking.md): nhập đề Speaking từ link YouTube.
  *   - tools/lib/youtube-setup.mjs: dò uv như trình cài Nói & Viết; lệnh cài/cập nhật trình tải YouTube.
  *   - POST /api/sw-youtube-setup (máy chủ Nhịp, chỉ khi người học bấm): đủ kiểm tra cookie, X-Nhip; từ chối khi bộ máy
  *     đang bận hoặc không có uv; dừng bộ máy, chạy uv trong engine/, khởi động lại bộ máy kể cả khi uv lỗi; một lượt mỗi lúc.

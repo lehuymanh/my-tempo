@@ -119,7 +119,7 @@
     const stale = staleCount(ex);
     const ses = ex.sessionId ? TA.sessions.get(state, ex.sessionId) : null;
     return html`
-      <nav class="crumbs">${ses ? html`<a href="#/session/${ses.id}?tab=exercises">${TA.sessions.label(state, ses)}</a>${TA.icon('chevron-right')}` : html`<a href="#/practice">Bài tập</a>${TA.icon('chevron-right')}`}<span>Làm bài</span></nav>
+      <nav class="crumbs">${ses ? html`<a href="#/session/${ses.id}?tab=exercises">${TA.sessions.label(state, ses)}</a>${TA.icon('chevron-right')}` : html`<a href="#/de-sach">Đề & sách</a>${TA.icon('chevron-right')}`}<span>Làm bài</span></nav>
       <div class="grid-12" style="margin-top:18px">
         <section class="span-7 card card--roomy">
           <div class="row-wrap">${V.scopeChip(ex.scope)}<span class="chip">${TA.toeic.kind(ex.kind)?.label || ''}</span>${V.originChip ? V.originChip(ex) : ''}${ex.dueDate ? html`<span class="chip chip--outline">Hạn ${U.fmtDate(ex.dueDate, 'dow-short')}</span>` : ''}</div>
@@ -272,7 +272,7 @@
           <div class="row-wrap" style="margin-top:22px">
             ${wrong.length ? html`<button class="btn btn--primary" data-action="retry">${TA.icon('undo')}Làm lại ${wrong.length} câu sai</button>` : ''}
             <a class="btn" href="#/mistakes">${TA.icon('flag')}Sổ lỗi sai</a>
-            ${ses ? html`<a class="btn" href="#/session/${ses.id}?tab=exercises" data-action="leave">Về buổi học</a>` : html`<a class="btn" href="#/practice" data-action="leave">Về danh sách bài tập</a>`}
+            ${ses ? html`<a class="btn" href="#/session/${ses.id}?tab=exercises" data-action="leave">Về buổi học</a>` : html`<a class="btn" href="#/de-sach" data-action="leave">Về Đề & sách</a>`}
           </div>
         </div>
       </section>
@@ -301,7 +301,7 @@
     render(ctx) {
       const ex = TA.exercises.get(ctx.state, ctx.params.id);
       if (!ex || !(ex.questions || []).length) {
-        return V.empty({ icon: 'clipboard', title: 'Bài này chưa có câu hỏi trong ứng dụng', text: 'Bạn vẫn có thể ghi kết quả làm trên giấy.', actions: html`<a class="btn btn--primary" href="#/practice">Về bài tập</a>` });
+        return V.empty({ icon: 'clipboard', title: 'Bài này chưa có câu hỏi trong ứng dụng', text: 'Bạn vẫn có thể ghi kết quả làm trên giấy.', actions: html`<a class="btn btn--primary" href="#/de-sach">Về Đề & sách</a>` });
       }
       if (!quiz || quiz.exId !== ex.id || quiz.phase === 'intro') return intro(ex, ctx.state);
       if (quiz.phase === 'done') return done(ex, ctx.state);

@@ -654,7 +654,7 @@ def build_server(config: AppConfig) -> MCPServer:
             raise ToolError(str(exc)) from exc
         return SummarySaved(**res)
 
-    # --- TOEIC Writing (docs/PLAN_WRITING.md W3) -------------------------------------------
+    # --- TOEIC Writing (docs/luu-tru/PLAN_WRITING.md W3) ------------------------------------------
 
     def writing_or_error(session_id: str) -> dict[str, Any]:
         try:

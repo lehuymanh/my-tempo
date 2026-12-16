@@ -4,8 +4,8 @@
  *     data/tu-dien-loi.js và du-lieu/**, bật đủ MCP nhip + toeic-speaking;
  *   - .agents/agents/*.md & docs/swarm/QUY-TAC-TOOL.md: không gọi tool ảo grep_search,
  *     không hardcode đường dẫn máy Windows cá nhân, chuẩn frontmatter và NFC;
- *   - AGENTS.md, CLAUDE.md, docs/agent/*.md, docs/ke-hoach-v5-hoan-thien-thuc-te.md,
- *     docs/PROMPT-PHIEN-TIEP-THEO.md: giữ giới hạn dòng AGENTS.md <= 110 và chuẩn NFC.
+ *   - AGENTS.md, CLAUDE.md, docs/agent/*.md, kế hoạch hiện hành docs/ke-hoach.md và
+ *     docs/luu-tru/README.md: giữ giới hạn dòng AGENTS.md <= 110 và chuẩn NFC.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -95,8 +95,7 @@ test('Harness v5: AGENTS.md giữ <= 110 dòng và đồng bộ tài liệu hư�
     'notes',
     'principles',
     'shared/selection-card.js',
-    'docs/ke-hoach-v5-hoan-thien-thuc-te.md',
-    'docs/PROMPT-PHIEN-TIEP-THEO.md',
+    'docs/ke-hoach.md',
   ]) {
     assert.ok(agents.includes(token), `AGENTS.md thiếu mục cập nhật "${token}"`);
   }
@@ -117,8 +116,8 @@ test('Harness v5: AGENTS.md giữ <= 110 dòng và đồng bộ tài liệu hư�
     '.claude/skills/them-bai-hoc/SKILL.md',
     'docs/agent/sua-ma.md',
     'docs/agent/noi-viet.md',
-    'docs/ke-hoach-v5-hoan-thien-thuc-te.md',
-    'docs/PROMPT-PHIEN-TIEP-THEO.md',
+    'docs/ke-hoach.md',
+    'docs/luu-tru/README.md',
   ]) {
     const content = readUtf8(docPath);
     assert.ok(content.trim().length > 0, `${docPath} không được rỗng`);

@@ -15,6 +15,9 @@
  *
  * Trang có thể khai báo `focus(ctx) → boolean`: true thì bật chế độ tập trung
  * (body.is-focus ẩn điều hướng, chân trang, tab bar).
+ *
+ * TA.router.setPageTop(fn(page, ctx) → SafeHTML|''): phần chung đặt đầu mọi trang (app.js: thanh các trang cùng nhóm
+ * điều hướng). Không gọi khi trang ở chế độ tập trung.
  */
 (function (TA) {
   'use strict';
@@ -34,6 +37,7 @@
   let prompt = null;      // hộp hỏi rời trang đang mở: { go }. Lần rời mới trong lúc hỏi chỉ đổi đích, không mở hộp thứ hai
   let renderSeq = 0;      // chống callback startViewTransition cũ ghi đè lần chuyển trang mới hơn
   let currentFocusMode = false;
+  let pageTop = null;
   const compiled = new Map();
   // Phòng thi & phòng luyện Speaking/Writing/đánh mốc giữ tĩnh tuyệt đối (Q4): tuyệt đối không chạy View Transitions
   const STATIC_PAGE_IDS = new Set(['exam', 'sw-speaking-practice', 'sw-writing-practice', 'sw-marker']);
@@ -218,7 +222,7 @@
       view = page.render(ctx);
     } catch (err) {
       console.error(`[router] render ${page.id}`, err);
-      view = TA.h.html`<div class="empty"><div class="empty__title">Không hiển thị được trang này</div><p class="empty__text">${err.message}</p><a class="btn" href="#/">Về trang chủ</a></div>`;
+      view = TA.h.html`<div class="empty"><div class="empty__title">Không hiển thị được trang này</div><p class="empty__text">${err.message}</p><a class="btn" href="#/">Về Hôm nay</a></div>`;
     }
 
     // Chế độ tập trung (ôn thẻ, làm bài, phòng thi/luyện): tính SAU render, vì render có thể đổi trạng thái trang
@@ -226,13 +230,18 @@
     let focusMode = false;
     try { focusMode = !!(page.focus && page.focus(ctx)); } catch (err) { console.error(err); }
 
+    let top = '';
+    if (pageTop && !focusMode) {
+      try { top = pageTop(page, ctx) || ''; } catch (err) { console.error('[router] pageTop', err); }
+    }
+
     if (typeof location !== 'undefined') lastHash = location.hash || '#/';
     stampEntry();
     bypassGuard = false;
 
     const commitDom = (viaVT) => {
       const staticPage = !animate || viaVT || isStaticRoute(path, page);
-      root.innerHTML = `<div class="page${staticPage ? ' page--static' : ''}" data-page="${page.id}">${view}</div>`;
+      root.innerHTML = `<div class="page${staticPage ? ' page--static' : ''}" data-page="${page.id}">${top}${view}</div>`;
       root.firstElementChild.style.animation = staticPage ? 'none' : '';
 
       try { page.mount && page.mount(root.firstElementChild, ctx); } catch (err) { console.error(`[router] mount ${page.id}`, err); }
@@ -426,6 +435,7 @@
 
   TA.router = {
     start, navigate, render, refresh,
+    setPageTop(fn) { pageTop = typeof fn === 'function' ? fn : null; },
     get current() { return current; },
     parseHash, focusKey, findByKey,
   };

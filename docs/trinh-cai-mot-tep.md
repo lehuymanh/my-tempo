@@ -20,10 +20,13 @@ CI: `.github/workflows/dong-goi-windows.yml` (gắn tag) và job `trinh-cai-mot-
 ## Thiết kế
 
 - **Nguồn**: `tools/lib/setup-iss.mjs` sinh `.iss` (chép cây tệp theo đúng danh sách cho phép của gói zip, bỏ hai tệp `.cmd`);
-  `tools/setup/nhip-setup.ps1` (chỉ ASCII) được nhúng nguyên văn vào `[Code]`, nên trình gỡ không cần tệp nào trong thư mục cài.
+  `tools/setup/nhip-setup.ps1` (chỉ ASCII, chỉ còn Thùng rác và báo cáo cuối) được nhúng nguyên văn vào `[Code]`. Tắt Nhịp đang
+  chạy ở MỘT chỗ: `tools\install.mjs --chi-tat` (mã 0 đã tắt hoặc không chạy, 3 bản cũ có cửa sổ riêng, 4 không tắt được), so cả
+  đường dẫn 8.3. Trình cài giải `install.mjs` của bản mới cùng các mô-đun nó nạp (`SELF_FILES`) ra `{tmp}\nhip-tat` (`dontcopy`,
+  đứng đầu `[Files]`); trình gỡ chạy `{app}\runtime\node.exe {app}\tools\install.mjs`. Thiếu tệp thì bỏ qua, Restart Manager là dự phòng.
   Giao diện tiếng Việt: `engine/scripts/installer/Vietnamese.isl` (dùng chung với trình cài Nói & Viết) + `[Messages]` riêng.
 - **Cài**: theo người dùng (`PrivilegesRequired=lowest`), `%LOCALAPPDATA%\Programs\Nhip`, kèm `runtime\node.exe`; lối tắt Start
-  Menu, Desktop (ô đánh dấu sẵn). Cài đè: tắt Nhịp của đúng thư mục đó (`/api/shutdown` như `install.mjs`, rồi tắt tiến trình còn
+  Menu, Desktop (ô đánh dấu sẵn). Cài đè: tắt Nhịp của đúng thư mục đó (`install.mjs --chi-tat`: `/api/shutdown`, rồi tắt tiến trình còn
   sót), xoá thư mục mã cũ (`[InstallDelete]`), không đụng `du-lieu`, `content\sessions`, `content\_inbox`, `tai-lieu`,
   `engine\.venv`. Sau khi chép chạy `tools\install.mjs --target {app} --no-shortcuts --no-open` tại chỗ (dấu nhận bản cài, dữ liệu
   Grader cũ, dựng lại `data\content.js`, MCP). Bản cài từ zip ở cùng thư mục: gỡ mục Ứng dụng cũ `NhipTOEIC` (chỉ khi

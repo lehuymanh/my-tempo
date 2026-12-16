@@ -92,6 +92,9 @@ export function buildCatalog(root, { now = new Date() } = {}) {
         if (truthy(w.aliases)) entry.aliases = w.aliases.map(normWordKey);
         // Số của từ trên tranh (Oxford): người học dò đúng hình trên trang gốc, không cần cắt ảnh
         if (w.no != null && w.no !== '') entry.no = String(w.no);
+        // Toạ độ trỏ ảnh (Oxford, v8-3; khuôn ở tools/lib/oxford-geo.mjs): chép nguyên, ứng dụng làm sạch lại khi nạp
+        if (Array.isArray(w.marks) && w.marks.length) entry.marks = w.marks;
+        if (w.focus && typeof w.focus === 'object') entry.focus = w.focus;
         words.push(entry);
         pWords.push(wid);
       });

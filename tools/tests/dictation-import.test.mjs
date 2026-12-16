@@ -1,5 +1,5 @@
 /**
- * Bài chép chính tả từ video + phụ đề (docs/ke-hoach-v3.md §B2): lệnh `dictation import` và `dictation check` trên bản sao tạm
+ * Bài chép chính tả từ video + phụ đề (docs/luu-tru/ke-hoach-v3.md §B2): lệnh `dictation import` và `dictation check` trên bản sao tạm
  * của dự án (phương tiện là WAV im lặng, không cần MP4 thật), thời lượng WebM/MKV, đối chiếu `text` với phụ đề gốc bằng `verify`,
  * máy chủ MCP (nhip_create_dictation, nhip_save_draft không ghi đè text), siêu dữ liệu gói tệp của máy chủ cục bộ, `.gitignore`,
  * gói Windows không bao giờ mang tài liệu lớp, và "không gọi mạng" (fetch, http, https, net, dns bị thay bằng bản giả ghi lại).

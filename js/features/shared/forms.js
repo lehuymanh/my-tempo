@@ -975,7 +975,7 @@
       const doneAll = s.remaining === 0;
       return html`
         <span class="chip ${doneAll ? 'chip--accent' : ''}">${s.existing}/${s.total} đã có</span>
-        <button type="button" class="btn btn--sm ${doneAll ? '' : 'btn--primary'}" data-pack-import="${p.id}">Nhập Stage</button>
+        <button type="button" class="btn btn--sm ${doneAll ? '' : 'btn--primary'}" data-pack-import="${p.id}" data-label="${p.importLabel || 'Nhập Stage'}">${p.importLabel || 'Nhập Stage'}</button>
         ${plan.total ? html`<button type="button" class="btn btn--sm btn--ghost" data-pack-remove="${p.id}" title="Gỡ các thẻ do bộ này tạo mà bạn chưa ôn và chưa sửa">Gỡ bộ này</button>` : ''}`;
     };
 
@@ -1073,7 +1073,7 @@
 
         const titleOf = (id) => {
           const p = P.get(id) || P.bookList(bookCat()).find((x) => x.id === id);
-          return p ? String(p.title).split(' · ')[0] : 'bộ này';
+          return p ? (p.label || String(p.title).split(' · ')[0]) : 'bộ này';
         };
 
         const importPack = async (btn, packId) => {
@@ -1097,15 +1097,22 @@
             let res = { added: 0, updated: 0, skipped: 0, total: items.length };
             let made = { count: 0, withIpa: 0, withExample: 0 };
             let brk = { existing: 0, duplicates: 0 };
+            let mergedSenses = { merged: 0, senses: 0 };
             // Một lần store.update cho cả Stage (Stage sách có thể vài trăm từ)
             TA.store.update((s) => {
               made = P.summarize(P.newItems(s, items));
               brk = P.skipBreakdown(s, items);   // trước importRows: sau khi nhập mọi từ của lô đều thành "đã có"
+              const before = new Set((s.vocab || []).map((v) => v.id));
               res = TA.vocab.importRows(s, items, { date: d, sessionId: sid, duplicateMode: fillExisting ? 'fill' : 'skip' });
+              // Bộ theo sách: từ đã có (sách kia, Stage khác) nhận nghĩa của bộ này như một nghĩa riêng, không bị bỏ qua
+              if (P.isBookId(packId)) mergedSenses = P.mergeSenses(s, items, before, bookCat());
+              // Thẻ vừa nhận nghĩa mới không còn là "bỏ qua"
+              res = { ...res, skipped: Math.max(0, res.skipped - mergedSenses.merged) };
             });
             const parts = [];
             if (res.added) parts.push(`Đã thêm ${res.added} từ · ${made.withIpa} có IPA · ${made.withExample} có ví dụ`);
             if (res.updated) parts.push(`${res.added ? '' : 'Đã '}bổ sung ô trống cho ${res.updated} từ đã có`);
+            if (mergedSenses.merged) parts.push(`${parts.length ? '' : 'Đã '}gộp nghĩa mới vào ${mergedSenses.merged} thẻ đã có (lịch ôn giữ nguyên)`);
             if (res.added && res.skipped) {
               const sk = P.skipNotes(res.skipped, brk);
               if (sk.already) parts.push(sk.already);
@@ -1117,12 +1124,12 @@
             let msg = parts.length ? parts.join(' · ') : `Tất cả ${uniq} từ trong ${titleOf(packId)} đã có trong sổ`;
             if (noMeaning) msg += ` · bỏ qua ${noMeaning} từ chưa có nghĩa`;
             if (!coreOk) msg += '. Lõi từ điển không nạp được nên chưa bổ sung IPA, ví dụ từ lõi';
-            TA.ui.toast(msg, { type: (res.added || res.updated) && coreOk ? 'ok' : 'info' });
+            TA.ui.toast(msg, { type: (res.added || res.updated || mergedSenses.merged) && coreOk ? 'ok' : 'info' });
             redraw();
           } catch (err) {
             TA.ui.toast(`Không nhập được bộ từ: ${err?.message || 'lỗi'}`, { type: 'error' });
             btn.disabled = false;
-            btn.textContent = 'Nhập Stage';
+            btn.textContent = btn.dataset.label || 'Nhập Stage';
           } finally {
             busy = false;
           }
@@ -1242,7 +1249,9 @@
     const attempts = isEdit ? ex.attempts || [] : [];
     // Bài làm trên giấy đã có điểm: khi đổi điểm, lưu điểm cũ thành một lần làm (quiz tự ghi lần làm của nó)
     const canArchive = isEdit && !(ex.questions || []).length && ex.status === 'done' && ex.correct != null && ex.total != null;
-
+    // Đề chấm tự động trong phòng thi (TA.exam.examFirst): điểm do lần thi ghi, ô điểm chỉ để xem (muốn đổi thì thi lại)
+    const autoGraded = isEdit && TA.exam.examFirst(ex);
+    const ro = autoGraded ? raw(' readonly aria-readonly="true"') : '';
     const body = html`<form class="stack" novalidate>
       <div class="form-grid">
         ${field('Tên bài', html`<input class="input" name="title" value="${e.title}" required data-autofocus placeholder="vd. Part 5 — 30 câu giới từ">`, { full: true, required: true })}
@@ -1259,13 +1268,14 @@
         <div class="form-grid" style="clear:both">
           ${field('Dự đoán % đúng (trước khi làm)', html`<input class="input" type="number" name="predicted" min="0" max="100" value="${e.predicted ?? ''}" placeholder="vd. 80">`, { hint: 'So sánh dự đoán với kết quả giúp tự đánh giá chính xác hơn.' })}
           ${field('Thời gian (phút)', html`<input class="input" type="number" name="minutes" min="0" value="${e.minutes ?? ''}">`)}
-          ${field('Số câu', html`<input class="input" type="number" name="total" min="1" value="${e.total ?? ''}">`)}
-          ${field('Số câu đúng', html`<input class="input" type="number" name="correct" min="0" value="${e.correct ?? ''}">`)}
+          ${field('Số câu', html`<input class="input" type="number" name="total" min="1" value="${e.total ?? ''}"${ro}>`)}
+          ${field('Số câu đúng', html`<input class="input" type="number" name="correct" min="0" value="${e.correct ?? ''}"${ro}>`)}
         </div>
         <div class="form-grid" data-mock ${e.kind === 'mock' ? '' : 'hidden'}>
-          ${field('Điểm Listening', html`<input class="input" type="number" name="listening" min="5" max="495" step="5" value="${e.listening ?? ''}">`, { hint: '5–495, bước 5' })}
-          ${field('Điểm Reading', html`<input class="input" type="number" name="reading" min="5" max="495" step="5" value="${e.reading ?? ''}">`, { hint: '5–495, bước 5' })}
+          ${field('Điểm Listening', html`<input class="input" type="number" name="listening" min="5" max="495" step="5" value="${e.listening ?? ''}"${ro}>`, { hint: '5–495, bước 5' })}
+          ${field('Điểm Reading', html`<input class="input" type="number" name="reading" min="5" max="495" step="5" value="${e.reading ?? ''}"${ro}>`, { hint: '5–495, bước 5' })}
         </div>
+        ${autoGraded ? html`<p class="small muted" data-auto-graded style="margin:0">${TA.icon('info')}Điểm của đề này do phòng thi tự chấm nên không sửa tay được. Muốn có điểm mới, hãy thi lại.</p>` : ''}
         ${canArchive ? html`<label class="check"><input type="checkbox" name="keepPrev" checked> Khi đổi điểm, giữ kết quả cũ (${ex.correct}/${ex.total}) trong “Các lần trước”</label>` : ''}
       </fieldset>
 
@@ -1290,10 +1300,10 @@
       ${open ? html`<a class="btn" href="#${open}" data-close>${TA.icon(TA.exam.examFirst(ex) ? 'clock' : 'play')}${TA.exam.examFirst(ex) ? 'Vào phòng thi' : 'Làm bài'}</a>` : ''}
       <span class="spacer"></span>
       <button type="button" class="btn btn--ghost" data-close>Huỷ</button>
-      <button type="button" class="btn btn--primary" data-save>${isEdit ? 'Lưu' : 'Thêm bài tập'}</button>`;
+      <button type="button" class="btn btn--primary" data-save>Lưu</button>`;
 
     TA.ui.panel({
-      title: isEdit ? 'Bài tập & kết quả' : 'Ghi bài tập mới',
+      title: isEdit ? 'Bài tập & kết quả' : 'Ghi bài tập',
       body, foot, width: 640,
       onMount(el, api) {
         const form = el.querySelector('form');
@@ -1364,6 +1374,8 @@
           v.sessionId = v.sessionId || null;
           v.mistakes = readMistakes().filter((m) => m.q || m.answer || m.why);
           if (v.kind !== 'mock') { v.listening = null; v.reading = null; }
+          // Đề chấm tự động: giữ đúng điểm của phòng thi dù ô bị sửa bằng cách khác (ô chỉ đọc)
+          if (autoGraded) for (const k of ['total', 'correct', 'listening', 'reading']) v[k] = ex[k] ?? null;
           const redo = canArchive && keepPrev && v.status === 'done'
             && (String(ex.correct) !== String(v.correct) || String(ex.total) !== String(v.total));
           // doneAt = ngày thật sự làm (chuỗi ngày, mục tiêu tuần tính theo ngày này); date vẫn là ngày của bài

@@ -341,7 +341,8 @@ test('Giao diện Sổ ghi chú & Nhật ký (#/notes): liên kết điều hư�
   const { TA, document, docListeners } = load();
   const html = read('index.html');
   assert.match(html, /id="menu-add"[\s\S]*data-cmd="new-journal"[\s\S]*data-cmd="new-note"/);
-  assert.match(html, /id="menu-more"[\s\S]*href="#\/notes"/);
+  // v8-5: Ghi chú nằm trong nhóm Kho của thanh điều hướng (không còn menu ⋯)
+  assert.equal(TA.registry.pages().find((p) => p.id === 'notes').nav.section, 'kho');
 
   const s = TA.store.defaults();
   TA.vocab.add(s, { word: 'negotiate', meaning: 'đàm phán', date: TA.util.todayISO() });
@@ -351,12 +352,9 @@ test('Giao diện Sổ ghi chú & Nhật ký (#/notes): liên kết điều hư�
     notes: { cues: 'Clause vs Phrase', main: 'Although vs Despite', summary: 'Check verb' },
   });
 
-  const vocabHtml = String(TA.registry.pages().find((p) => p.id === 'vocab').render({ state: s, query: {} }));
-  assert.match(vocabHtml, /class="subnav"[\s\S]*href="#\/notes"/);
 
   const notesPage = TA.registry.pages().find((p) => p.id === 'notes');
   const notesHtml = String(notesPage.render({ state: s, query: { new: 'journal' } }));
-  assert.match(notesHtml, /class="subnav"[\s\S]*href="#\/vocab"/);
   assert.match(notesHtml, /data-note-target="negotiate"/);
   assert.match(notesHtml, /Ghi chú Cornell từ buổi học \(1\)/);
   assert.match(notesHtml, /data-note-to-card/);

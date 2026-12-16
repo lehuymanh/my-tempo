@@ -697,7 +697,7 @@ export function missingMauHeadings(lesson) {
 }
 
 /**
- * Phiên âm của một từ ("ipa", "ipa2") theo quy ước đích kiểu Oxford Learner's (tools/lib/ipa.mjs validateIpa, docs/ke-hoach-v3.md
+ * Phiên âm của một từ ("ipa", "ipa2") theo quy ước đích kiểu Oxford Learner's (tools/lib/ipa.mjs validateIpa, docs/luu-tru/ke-hoach-v3.md
  * §A2): ký hiệu ngoài bảng, dấu dài hay dấu trọng âm sai chỗ, thiếu trọng âm ở từ nhiều âm tiết… Mọi vấn đề, cả mức error lẫn
  * warn của validateIpa, chỉ là lưu ý ▲ (không bao giờ lỗi ✖) và phiên âm không bao giờ bị sửa: phiên âm của tài liệu là của giáo
  * viên, chỉ báo. Không rõ giọng nên kiểm theo bảng chung của hai giọng (''): "ipaSource" chỉ ghi nguồn, phiên âm của tài liệu
@@ -758,7 +758,7 @@ function checkVocabV2(v, where, root, E, W) {
   }
 }
 
-// ---------- Bản dữ liệu 4 (docs/ke-hoach-v3.md §2.3): bài chép chính tả, đề thi thử ----------
+// ---------- Bản dữ liệu 4 (docs/luu-tru/ke-hoach-v3.md §2.3): bài chép chính tả, đề thi thử ----------
 /** Đuôi tệp của bài chép chính tả mà ứng dụng phát được (TA.util.MEDIA_EXT: audio và video). */
 export const DICTATION_MEDIA_EXT = ['mp3', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'webm', 'flac', 'mp4', 'mkv', 'mov', 'm4v'];
 const PAPER_EXT = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif'];

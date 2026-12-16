@@ -1,5 +1,5 @@
 /**
- * Dựng đề thi thử (docs/ke-hoach-v3.md §C2): lõi tools/lib/mock.mjs (createMock, quy ước tên tệp nghe và ảnh, khoá đáp án,
+ * Dựng đề thi thử (docs/luu-tru/ke-hoach-v3.md §C2): lõi tools/lib/mock.mjs (createMock, quy ước tên tệp nghe và ảnh, khoá đáp án,
  * parseQuestionBlocks, mock import XLSX/CSV/Aiken/GIFT, mock fill), lệnh `mock` của tools/content.mjs trên bản sao tạm của dự án,
  * POST /api/mock trên máy chủ tạm, công cụ MCP nhip_create_mock và trang #/mock/new (trong vm).
  */
@@ -1833,7 +1833,7 @@ test('Trang #/mock/new: bước 3, 4 gọi /api/mock (dryRun) đúng nội dung;
   await M.preview({ force: true });
   out = P.render();
   assert.match(pageText(out), /4\. Tạo đề/);
-  assert.match(pageText(out), /Ngày .* đã có buổi học\. Thêm đề này vào buổi đó, hoặc đổi ngày ở bước 1/);
+  assert.match(pageText(out), /Ngày .* đã có một buổi học, nên Nhịp cất đề chung chỗ với buổi đó \(đề vẫn hiện riêng ở trang Đề & sách\)\. Bấm nút bên dưới, hoặc đổi sang ngày khác ở bước 1/);
   assert.match(out, /data-into="2026-10-12-buoi-cu"/);
   assert.match(out, /data-create disabled>/, 'chưa chọn buổi: chưa tạo được');
   assert.match(pageText(out), /Một tệp nghe|Băng theo Part: phát nối tiếp từng Part/);

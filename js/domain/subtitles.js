@@ -1,5 +1,5 @@
 /**
- * Bộ phân tích phụ đề (docs/ke-hoach-v3.md §B2): tệp phụ đề hoặc lời thoại dán → câu chép chính tả có mốc thời gian.
+ * Bộ phân tích phụ đề (docs/luu-tru/ke-hoach-v3.md §B2): tệp phụ đề hoặc lời thoại dán → câu chép chính tả có mốc thời gian.
  * MỘT mã cho ba nơi: màn "Tạo bài chép chính tả" (js/features/dictation-new.js), lệnh `node tools/content.mjs dictation
  * import` và công cụ MCP nhip_create_dictation (hai nơi sau nạp tệp này qua tools/lib/domain-loader.mjs, loadDomain(SUBTITLE_FILES)).
  * Không đụng DOM, kho dữ liệu hay mạng; không dùng TextDecoder (vm của Node không có): bảng mã tự giải.

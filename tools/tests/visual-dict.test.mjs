@@ -283,7 +283,12 @@ test('TA.visualDict: sách thứ hai (Oxford, Stage có book "oxford") có nhãn
   assert.equal(V.stageLabel(1), 'Stage 01');
   assert.equal(V.sourceLine(w48), `4800 Visual TOEIC · Unit ${w48.unit}${w48.unitTitle ? ` (${w48.unitTitle})` : ''}`);
   assert.equal(V.bookOf(ox).tag, 'oxford-pd');
-  assert.equal(V.stageLabel(11), 'Oxford');
+  // v8-3: mỗi Phần có tên riêng (12 Phần không cùng một tên "Oxford"); tên đầy đủ không lặp "Phần 1"
+  assert.equal(V.stageLabel(11), 'Oxford · Phần 1');
+  assert.equal(V.stageName(11), 'Oxford · Phần 1 · Ngôn ngữ hằng ngày');
+  assert.equal(V.stageName(1), 'Stage 01 · Đô thị, Giao thông & Du lịch');
+  assert.equal(V.importLabel(11), 'Nhập Phần');
+  assert.equal(V.importLabel(1), 'Nhập Stage');
   assert.equal(V.unitLabel(ox), 'Chủ đề 28');
   assert.equal(V.sourceLine(ox), 'Oxford Picture Dictionary · Chủ đề 28 (Nhà bếp – A Kitchen)');
   assert.equal(V.bookPageOf(1002), 2);

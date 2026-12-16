@@ -1,5 +1,5 @@
 /**
- * Hoàn thiện phòng thi, phía ứng dụng (docs/ke-hoach-v3.md §C3, mục 0.2 dòng 9):
+ * Hoàn thiện phòng thi, phía ứng dụng (docs/luu-tru/ke-hoach-v3.md §C3, mục 0.2 dòng 9):
  *  - câu băng đang đọc theo mốc (TA.exam.currentCue, playingIdxs), tô trên phiếu trả lời và màn ba câu, không đổi luật Thi thật;
  *  - thời gian một lần thi ở màn kết quả (TA.exam.timing: theo Part, câu lâu nhất, câu trả lời phút cuối, câu bỏ trống,
  *    phần đọc so với giới hạn), so với các lần trước (TA.exam.compare, scoreTimeline: cùng đề, các đề khác, điểm ghi tay),
@@ -405,7 +405,7 @@ test('Mở bài ở trang chủ, Ctrl K, Sổ lỗi sai, trang Bài tập, tab B
   assert.match(out, new RegExp(`<a class="btn btn--sm" href="#/quiz/${p5.id}">Làm bài</a>`));
   p5.dueDate = '2026-12-31';
   typed.dueDate = '2026-10-01';
-  assert.match(String(hero.render({ state: s, today })), /<a class="btn btn--sm" href="#\/practice\?status=todo">Xem<\/a>/);
+  assert.match(String(hero.render({ state: s, today })), /<a class="btn btn--sm" href="#\/de-sach\?tab=bai&amp;status=todo">Xem<\/a>/);
   // Ctrl K
   const nav = [], opened = [];
   T.router = { navigate: (p) => nav.push(p) };
@@ -421,13 +421,17 @@ test('Mở bài ở trang chủ, Ctrl K, Sổ lỗi sai, trang Bài tập, tab B
   T.exam.finish(s, mock, at(600));
   T.exercises.applyMistakes(s, p5, { [p5.questions[0].id]: { chosen: (T.exercises.keyIdx(p5.questions[0]) + 1) % 4, correct: false } });
   out = String(T.registry.pages().find((p) => p.id === 'mistakes').render({ state: s, query: { view: 'all', n: '200' } }));
-  assert.match(out, new RegExp(`href="#/exam/${mock.id}">`));
+  // Đề thi thử: "Mở bài" mở màn xem lại của lần thi có lỗi đó, cuộn tới đúng câu
+  assert.match(out, new RegExp(`href="#/exam/${mock.id}\\?view=review&amp;at=0#q-[\\w-]+">`));
   assert.match(out, new RegExp(`href="#/quiz/${p5.id}">`));
   assert.doesNotMatch(out, new RegExp(`#/quiz/${mock.id}`));
   // Trang Bài tập, tab Bài tập: phòng thi là nút chính của đề thi thử (TA.exam.examFirst), "Làm" từng câu vẫn còn
   out = String(T.registry.pages().find((p) => p.id === 'practice').render({ state: s, query: {} }));
-  assert.ok(out.includes(`<a class="btn btn--sm btn--primary" href="#/exam/${mock.id}" data-stop>`));
-  assert.ok(out.includes(`href="#/quiz/${mock.id}" data-stop>`));
+  assert.ok(out.includes(`href="#/exam/${mock.id}?mode=that"`), 'tab Đề thi: thẻ đề có nút Thi thật');
+  // Tab Bài tập buổi học: đề thi thử ở tab Đề thi, không lặp lại; bài Part 5 vẫn có "Làm" từng câu
+  out = String(T.registry.pages().find((p) => p.id === 'practice').render({ state: s, query: { tab: 'bai' } }));
+  assert.ok(!out.includes(`#/exam/${mock.id}`));
+  assert.ok(out.includes(`href="#/quiz/${p5.id}" data-stop>`));
   const sec = T.registry.sessionSections().find((x) => x.id === 'exercises');
   out = String(sec.render({ state: s, session: s.sessions.find((x) => x.id === mock.sessionId), today }));
   assert.ok(out.includes(`<a class="btn btn--sm btn--primary" href="#/exam/${mock.id}">`));

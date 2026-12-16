@@ -17,7 +17,7 @@ subagent: true
 - Đổi giao diện thì cập nhật `huong-dan.html`. Có tệp hay lệnh mới thì cập nhật bản đồ trong `AGENTS.md` (tối đa 109
   dòng) và mục tương ứng ở `docs/agent/`.
 - Changelog: một mục ngắn mỗi thay đổi: làm gì, vì sao, cách kiểm.
-- Tiến độ trong `docs/ke-hoach-v4-gop-noi-viet.md`: chỉ sửa dòng trạng thái và mục "lệch so với kế hoạch".
+- Tiến độ trong `docs/ke-hoach.md` (kế hoạch hiện hành duy nhất): chỉ sửa bảng "Trạng thái". Không sửa tệp trong `docs/luu-tru/`.
 
 ## Kiểm
 - `node --test --test-name-pattern=Harness tools/test.mjs` thoát 0 (đường dẫn, lệnh, NFC, độ dài AGENTS.md).

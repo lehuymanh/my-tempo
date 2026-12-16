@@ -1,5 +1,5 @@
 /**
- * Lõi từ điển offline phía Node (docs/ke-hoach-v3.md §A1): đọc data/tu-dien-loi.js (do tools/dict-build.mjs sinh) và tra.
+ * Lõi từ điển offline phía Node (docs/luu-tru/ke-hoach-v3.md §A1): đọc data/tu-dien-loi.js (do tools/dict-build.mjs sinh) và tra.
  * Cùng hình dữ liệu và cùng cách tra với js/domain/dict.js trong ứng dụng (test "Từ điển: ứng dụng và Node tra giống nhau").
  *
  * Tệp: `window.TA_DICT_CORE = {…};` (JSON rút gọn, một dòng; khoá ngắn để nhẹ):

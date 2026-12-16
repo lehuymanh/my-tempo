@@ -2,6 +2,26 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [Chưa phát hành]
+
+### Từ điển Hình ảnh: Oxford trỏ ảnh (v8-3, lô 0: mã, chưa có dữ liệu)
+- **Khuôn toạ độ** (`tools/lib/oxford-geo.mjs`, `js/domain/visual-dict.js`): mỗi từ Oxford giữ `no`, id `ox<trang>_<no>`, thêm tuỳ chọn `marks` (tâm số trên tranh, 0–1, có thể ở trang đối diện) và `focus` (khung hình, cắt bằng CSS khi hiển thị, không thành tệp ảnh). `oxford-merge` và catalog (Node, Python) mang theo; ứng dụng làm sạch khi nạp, thiếu thì hiện như cũ.
+- **Trang sách:** nút tròn trên từng số, chọn từ thì khoanh số và mờ số khác, rê chuột hoặc Tab vào dòng danh sách thì số sáng lên; dùng được bằng bàn phím, tôn trọng giảm chuyển động. **Tấm lọc đỏ** ở trang Oxford ẩn danh sách từ, chỉ còn số.
+- **Mặt sau thẻ ôn:** tra đúng mục nguồn của thẻ (`vdRefs`, nhãn sách, nghĩa) thay vì mục đầu cùng chính tả, ghi đúng tên sách; mục Oxford có vùng thì hiện khung nhỏ của trang với vùng được viền.
+- **Kiểm và công cụ soạn:** `node tools/visual-dict/oxford-check.mjs` (mỗi số có chấm, không chấm mồ côi, vùng chứa chấm, độ phủ từng trang); `#/visual-dict?toado=1` in toạ độ và đoạn JSON để chép tay, không lưu gì.
+- **Sửa nhỏ:** mỗi Phần Oxford có tên riêng ("Oxford · Phần 2 · …") và nút "Nhập Phần"; nhập bộ của sách thứ hai gộp nghĩa mới vào thẻ đã có (kèm nguồn) thay vì bỏ qua; câu ví dụ ghi "Ví dụ do trợ lý soạn".
+
+### Cài đặt chắc chắn
+- **Một chỗ tìm và tắt Nhịp đang chạy (`tools/install.mjs --chi-tat`):** trình cài và trình gỡ Nhip-Setup.exe gọi `install.mjs` (cùng `stopRunning`, `stopLeftoverProcesses` với gói zip, macOS và `--uninstall`, so cả đường dẫn 8.3) thay cho đoạn PowerShell riêng trong `nhip-setup.ps1`; không đụng chính mình và trình gỡ cha.
+- **Một chỗ gọi Windows PowerShell (`tools/lib/ps.mjs`):** trình cài, hộp thoại, OCR, Office, giọng Windows và kiểm tra chính tả đều bỏ `PSModulePath` của PowerShell 7 ở cùng một chỗ.
+- **Cookie đăng nhập theo cổng (`nhip_token_<cổng>`):** hai Nhịp ở hai cổng (vd. bản cài và bản chạy thử) không còn đăng xuất lẫn nhau; tên cũ vẫn được nhận.
+- **`tools/server.mjs --data <thư mục khác>`** không còn nhận Nhịp đang chạy ở cổng đó (của thư mục dữ liệu khác) là mình: báo và thoát 1.
+- **Cập nhật xoá tệp mã của bản trước mà bản mới đã bỏ** (gói zip, macOS), chỉ trong danh sách thư mục mã; không bao giờ đụng `du-lieu`, `tai-lieu`, bài học, `.tmp`, mô hình, `engine/.venv`; kho mã nguồn (có `.git`) không bị dọn.
+- **Cài dở không còn chặn lần cài lại (CAI-1):** trình cài ghi dấu `.nhip-cai-dat.json` (kèm `dangCai`) trước khi chép, và nhận thư mục chỉ chứa tệp của gói (kể cả tệp `.moi` chép dở) do lần cài hỏng trước để lại, nên chạy lại trình cài là chép tiếp thay vì từ chối "không phải thư mục Nhịp".
+- **Ổ đầy (CAI-2):** trình cài kiểm chỗ trống trước khi chép (phần còn thiếu cộng 32 MB dự phòng) và báo số MB cần và còn; ổ đầy giữa chừng (`ENOSPC`) thì trình cài và trình gỡ báo bằng tiếng Việt thay cho dòng lỗi Node, giữ tệp đã chép để lần sau chép tiếp.
+- **Cổng 5180 bị chương trình khác giữ (CAI-4):** `tools/server.mjs` thoát mã 3 khi cổng bận hoặc bị hệ điều hành giữ riêng (`EADDRINUSE`, `EACCES`), kèm câu báo tiếng Việt; `tools/launch.mjs` tự thử cổng trống kế tiếp trong 5180–5189, báo "Cổng X đang bận: dùng cổng Y.", hết cổng thì liệt kê các cổng bận.
+- **"node" trên PATH là tệp bọc `node.cmd` (CAI-5):** `Cai-dat-Nhip.cmd`, `Go-cai-dat-Nhip.cmd` (bước gỡ) và `Nhip.cmd` gọi node đó bằng `call`, nên không còn dừng im lặng sau khi node chạy xong; `runtime\node.exe` vẫn gọi thẳng.
+
 ## [2.4.0] — 2026-12-13
 
 ### Phát âm tự nhiên & giọng Neural offline (Kokoro-82M)
@@ -96,7 +116,7 @@ Bản sửa lỗi cho 2.3.0: cài đè lên thư mục có CSDL của bản cũ 
 
 ## [2.2.2] — 2026-12-10
 
-### Chặng v7-0: không mất dữ liệu, nhãn trung thực, chấm đủ quy tắc (`docs/ke-hoach-v7.md` mục 2)
+### Chặng v7-0: không mất dữ liệu, nhãn trung thực, chấm đủ quy tắc (`docs/luu-tru/ke-hoach-v7.md` mục 2)
 - **Nói & Viết → Thư viện & Thêm đề:** tải video Speaking lên không còn bị huỷ khi đổi tab con hay rời trang (quay lại thấy tiến độ; rời `#/sw` lúc đang tải thì hỏi trước); link YouTube, tên đề, tệp Writing đang chọn còn nguyên sau khi đổi tab; gửi link rồi rời trang vẫn theo dõi được lượt tải; nhập đề Writing xong lúc đã rời trang thì có thông báo kèm nút "Xem & sửa đề".
 - **Từ vựng:** "Nhập nhiều từ" hỏi trước khi Esc bỏ chữ đã dán; ô "Ghi chú cho trợ lý" ở Tải lên còn sau khi trang vẽ lại; nút **Tìm ảnh** nằm ngay cạnh "Tra từ điển"; tra từ chưa có ví dụ chuẩn thì nói rõ phạm vi; lỗi mạng khi tìm ảnh, tra trực tuyến báo bằng tiếng Việt kèm gợi ý thử lại.
 - **Nhãn trung thực:** "Bộ từ 4800 TOEIC" đổi thành **"Bộ từ gốc TOEIC (400 từ)"**; "4800 Visual TOEIC Words" là sách riêng của người học, xem ở Từ điển Hình ảnh.

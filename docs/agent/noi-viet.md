@@ -1,8 +1,8 @@
 # Nói & Viết (bộ máy `engine/`)
 
 Đọc khi việc liên quan tới Speaking, Writing: chấm bài làm, hoàn thiện đề Writing từ tệp gốc, đánh mốc video đề
-Speaking, hoặc sửa mã `engine/`. Kiến trúc và lý do: `docs/ADR-006-gop-noi-viet.md`; tiến độ gộp:
-`docs/ke-hoach-v4-gop-noi-viet.md`.
+Speaking, hoặc sửa mã `engine/`. Kiến trúc và lý do: `docs/ADR-006-gop-noi-viet.md`; kế hoạch hiện hành:
+`docs/ke-hoach.md` (lịch sử gộp: `docs/luu-tru/ke-hoach-v4-gop-noi-viet.md`).
 
 ## Bộ máy chạy thế nào
 
@@ -63,7 +63,7 @@ Khi chấm:
 - Không ghi lời làm bài vào log; không lưu khoá API dạng chữ thường.
 - Thêm thư viện Python: hỏi trước; không thành phần GPL, LGPL, NC; ghi vào `engine/LICENSES.md`.
 - Mã ở `engine/src/toeic_grader/`, test ở `engine/tests/` (e2e trong `engine/tests/e2e/` cần Chromium, đặt
-  `TOEIC_E2E_CHROMIUM`), đặc tả và kế hoạch cũ của Grader ở `engine/docs/`.
+  `TOEIC_E2E_CHROMIUM`), đặc tả của Grader ở `engine/docs/SPEC.md`, kế hoạch cũ ở `engine/docs/luu-tru/`.
 
 Kiểm tra trước khi báo xong:
 - `npm run check` tự chạy pytest của engine khi `engine/` có thay đổi chưa commit (khoảng 5–6 phút); ép chạy:

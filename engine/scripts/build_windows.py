@@ -1,5 +1,5 @@
 # ruff: noqa: E501  (the Inno Setup template and its long lines are kept verbatim)
-"""Build the Windows installer: dist/TOEIC-Speaking-Setup-<version>.exe (docs/PLAN_PACKAGING.md).
+"""Build the Windows installer: dist/TOEIC-Speaking-Setup-<version>.exe (docs/luu-tru/PLAN_PACKAGING.md).
 
 Layout of the installed app (also the staging folder build/win/app):
 

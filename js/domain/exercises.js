@@ -235,10 +235,12 @@
    * Hàng đợi ôn xoáy lỗi sai (Mistake Drill): lọc lỗi chưa sửa theo bộ lọc hiện tại,
    * xếp ưu tiên: (0) rất chắc mà sai chưa ôn hôm nay → (1) chưa đúng ngày nào →
    * (2) đã đúng 1 ngày trước hôm nay (sẵn sàng chốt 2/2) → (3) còn lại, rồi ngày bài mới nhất trước.
+   * `exId`: chỉ lỗi của một bài (Sổ lỗi sai lọc theo đề, nút "Lỗi của đề này" ở trang Đề & sách).
    */
-  function mistakeDrillQueue(state, { type = '', scope = '', confident = false, undrilled = false, limit = 10, today = U.todayISO() } = {}) {
+  function mistakeDrillQueue(state, { type = '', scope = '', exId = '', confident = false, undrilled = false, limit = 10, today = U.todayISO() } = {}) {
     const sc = scope ? String(scope) : '';
     let list = allMistakes(state).filter(mistakeDrillEligible);
+    if (exId) list = list.filter((m) => m.exercise.id === exId);
     if (type) list = list.filter((m) => m.errorType === type);
     if (sc) list = list.filter((m) => m.scope === sc || String(m.exercise.scope) === sc);
     if (confident) list = list.filter((m) => !!m.confident);

@@ -159,7 +159,7 @@
       en: 'The Four Strands',
       finding: 'Khoá học ngoại ngữ hiệu quả khi thời lượng chia đều cho 4 mạch: Đầu vào có nghĩa (nghe/đọc), Đầu ra có nghĩa (nói/viết), Học chủ đích (từ vựng/ngữ pháp), và Luyện trôi chảy với kiến thức quen.',
       inApp: [
-        'Trang Hành trình theo dõi tỉ lệ 4 mạch trong 14 ngày gần nhất quanh mốc 25%.',
+        'Trang Hôm nay theo dõi tỉ lệ 4 mạch trong 14 ngày gần nhất quanh mốc 25%.',
         'Khi một mạch quá mỏng (vd. thiếu Đầu ra), ứng dụng gợi ý đúng bước tiếp theo để bù.',
       ],
       refs: ['nation2007', 'nation2013'],
@@ -170,7 +170,7 @@
       en: 'Implementation intentions',
       finding: 'Đặt trước kế hoạch “Nếu gặp tình huống X thì tôi sẽ làm Y” tăng tỉ lệ thực hiện đều đặn (d = 0,65 qua 94 nghiên cứu) mà không phụ thuộc ý chí nhất thời.',
       inApp: [
-        'Bạn đặt câu Nếu–Thì và chọn mức tối thiểu 5–15 phút/ngày ngay trên Hành trình hoặc trong Cài đặt.',
+        'Bạn đặt câu Nếu–Thì và chọn mức tối thiểu 5–15 phút/ngày ngay trên Hôm nay hoặc trong Cài đặt.',
         'Trang Ôn tập có nút “Nhịp nhanh 5 phút” giúp bạn giữ chuỗi ngay cả trong ngày bận.',
       ],
       refs: ['gollwitzer1999', 'gollwitzer2006'],

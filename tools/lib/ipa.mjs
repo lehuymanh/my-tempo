@@ -1,5 +1,5 @@
 /**
- * Phiên âm IPA tự động cho từ vựng (ADR-004 quyết định 1; ADR-005 §1.6 và docs/ke-hoach-v3.md §A2: phiên âm chuẩn xác).
+ * Phiên âm IPA tự động cho từ vựng (ADR-004 quyết định 1; ADR-005 §1.6 và docs/luu-tru/ke-hoach-v3.md §A2: phiên âm chuẩn xác).
  *
  * Nguồn chính: mục "Pronunciation" tiếng Anh trên Wiktionary (cùng trang mà lệnh audio đã đọc; 50 từ một yêu cầu):
  * có trọng âm, ghi rõ giọng (RP/UK, GA/US) và nhiều khi tách theo loại từ (record: danh từ /ˈrekɔːd/, động từ /rɪˈkɔːd/).

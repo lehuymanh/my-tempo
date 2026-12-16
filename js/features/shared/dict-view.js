@@ -1,5 +1,5 @@
 /**
- * Giao diện từ điển (docs/ke-hoach-v3.md §A1, §A2). Chỉ trả SafeHTML; panel từ (js/features/shared/forms.js) gắn sự kiện.
+ * Giao diện từ điển (docs/luu-tru/ke-hoach-v3.md §A1, §A2). Chỉ trả SafeHTML; panel từ (js/features/shared/forms.js) gắn sự kiện.
  *  - results(r): thẻ kết quả "Tra từ điển" dưới ô "Từ": nghĩa theo từ loại (chọn một nghĩa để điền từ loại và nghĩa), dạng
  *    từ, họ từ, đồng nghĩa, trái nghĩa, "Đi với" (cụm từ hay đi kèm, có thanh điểm), ví dụ ("Dùng ví dụ này"), mức độ, phiên
  *    âm đối chiếu; nút "Tra trực tuyến" khi mở bằng Nhip.cmd; nút "Merriam-Webster" (js/features/mw.js).
@@ -139,7 +139,7 @@
     const vd = TA.visualDict.findWord(word);
     if (!vd) return '';
     return html`<div class="dict-visual">
-      ${vd.crop ? html`<img class="dict-visual__img" src="${vd.crop.src}" alt="Minh hoạ 4800 Visual TOEIC cho “${word}”" decoding="async">` : ''}
+      ${vd.crop ? html`<img class="dict-visual__img" src="${vd.crop.src}" alt="Minh hoạ ${TA.visualDict.bookOf(vd).title} cho “${word}”" decoding="async">` : ''}
       <div class="dict-visual__body">
         <span class="dict-visual__vi">${vd.vi || vd.word}</span>
         ${vd.example ? html`<span class="dict-visual__ex"><span lang="en">${vd.example}</span>${vd.exampleVi ? html` <span class="muted">— ${vd.exampleVi}</span>` : ''}${actions ? html` <button type="button" class="link-btn dict-act" data-dict-vd-example="${vd.id}">Dùng ví dụ này</button>` : ''}</span>` : ''}

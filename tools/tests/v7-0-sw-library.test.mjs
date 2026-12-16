@@ -1,5 +1,5 @@
 /**
- * v7-0 (docs/ke-hoach-v7.md mục 2.1, dòng 1–4): trang Nói & Viết, tab "Thư viện & Thêm đề" không làm mất dữ liệu khi
+ * v7-0 (docs/luu-tru/ke-hoach-v7.md mục 2.1, dòng 1–4): trang Nói & Viết, tab "Thư viện & Thêm đề" không làm mất dữ liệu khi
  * đổi tab con của #/sw, khi trang vẽ lại (store.update) hay khi rời trang rồi quay lại. Mỗi lần như vậy sw.js chạy dọn
  * dẹp của panel rồi gắn panel mới (DOM mới); test mô phỏng đúng việc đó: gỡ panel (chạy cleanup) rồi gắn lại với DOM mới
  * trong cùng vm (trạng thái cấp module còn nguyên, như trong trình duyệt).

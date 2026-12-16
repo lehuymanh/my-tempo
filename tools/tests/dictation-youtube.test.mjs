@@ -1,5 +1,5 @@
 /**
- * YouTube nhúng cho bài chép chính tả (docs/ke-hoach-v3.md §B3): mã video từ địa chỉ người học dán (TA.dictations.youtubeId), bảng
+ * YouTube nhúng cho bài chép chính tả (docs/luu-tru/ke-hoach-v3.md §B3): mã video từ địa chỉ người học dán (TA.dictations.youtubeId), bảng
  * "Show transcript" (TA.subtitles.fromPaste, detect), trình phát nhúng điều khiển bằng postMessage (js/features/dictation-youtube.js)
  * với cửa sổ, iframe, đồng hồ giả: bắt tay "listening", infoDelivery, dừng ở cuối câu, bỏ tin sai nguồn gốc hoặc sai iframe, báo lỗi
  * sau thời gian chờ, gỡ listener khi huỷ, giữ iframe qua lần vẽ lại (moveBefore); không tạo iframe khi chưa đồng ý hoặc mở bằng

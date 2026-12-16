@@ -36,6 +36,9 @@ log = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    # Load Kokoro in the background so the learner's first "listen" does not pay the cold start.
+    # No-op when the model is not downloaded or TTS is off.
+    app.state.tts.warmup_in_background()
     try:
         yield
     finally:

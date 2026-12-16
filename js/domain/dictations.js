@@ -1,6 +1,6 @@
 /**
  * Bài nghe chép chính tả (bản dữ liệu 4): bản ghi trong state.dictations và các hàm thêm, sửa, xoá, ghi tiến độ.
- * Chấm từng từ, tách câu, xếp lịch ôn là mô-đun khác (docs/ke-hoach-v3.md §B1); tệp này chỉ giữ hình dữ liệu.
+ * Chấm từng từ, tách câu, xếp lịch ôn là mô-đun khác (docs/luu-tru/ke-hoach-v3.md §B1); tệp này chỉ giữ hình dữ liệu.
  *
  * Bản ghi:
  *   {
@@ -304,7 +304,7 @@
   }
 
   /**
-   * Câu đến lượt ôn chép (docs/ke-hoach-v3.md §B1): [{ dictation, i }] theo thứ tự bài, câu. Câu đã chép mà điểm cao nhất
+   * Câu đến lượt ôn chép (docs/luu-tru/ke-hoach-v3.md §B1): [{ dictation, i }] theo thứ tự bài, câu. Câu đã chép mà điểm cao nhất
    * (`best`) dưới 0,8 đến hạn từ hôm sau lần chép gần nhất (`lastAt`); 0,8 đến dưới 0,95 thì sau 3 ngày; từ 0,95 là xong.
    * Câu chưa chép lần nào không tính là đến hạn. Ngày tính theo giờ máy (như lịch ôn thẻ).
    */

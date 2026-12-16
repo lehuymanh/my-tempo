@@ -14,5 +14,8 @@ if "%NODE%"=="node" (
     exit /b 1
   )
 )
-"%NODE%" tools\launch.mjs
+rem Node.js tren may co the la tep boc node.cmd hay node.bat: goi bang call de quay lai day, loi thi dung lai cho ban doc
+set "GOI="
+if "%NODE%"=="node" set "GOI=call"
+%GOI% "%NODE%" tools\launch.mjs
 if errorlevel 1 pause

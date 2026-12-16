@@ -1,5 +1,5 @@
 /**
- * Từ điển Hình ảnh "4800 Visual TOEIC Words" (docs/ke-hoach-v6.md §2).
+ * Từ điển Hình ảnh "4800 Visual TOEIC Words" (docs/luu-tru/ke-hoach-v6.md §2).
  *  - Dữ liệu & ảnh trích từ PDF lưu cục bộ ở tai-lieu/visual-toeic/ (đã .gitignore, không vào gói phát hành).
  *  - Nạp lười tai-lieu/visual-toeic/catalog.js bằng thẻ <script async> giống TA.dict.ensureCore, nên chạy đồng nhất
  *    trên cả Nhip.cmd (http://127.0.0.1) lẫn mở trực tiếp index.html (file://), không bị lỗi CORS.
@@ -123,6 +123,52 @@
     return [...out];
   }
 
+  // ---------- Toạ độ trỏ ảnh (Oxford, v8-3) ----------
+  /*
+   * Mỗi mục từ có thể có (đều tuỳ chọn, catalog hiện nay chưa có thì mọi thứ dưới đây trả rỗng):
+   *   marks: [{ x, y, page? }]      chấm tâm con số in trên tranh, x/y chuẩn hoá 0–1 theo ảnh trang (gốc trên trái)
+   *   focus: { x, y, w, h, page? }  khung hình liên quan, chuẩn hoá 0–1; chỉ cắt bằng CSS lúc hiển thị, không thành tệp ảnh
+   *   page: trang catalog khi số/hình nằm ở trang đối diện (chỉ nhận trang của từ hoặc ±1).
+   * Luật làm sạch giống tools/lib/oxford-geo.mjs (bản Node cho công cụ dựng và kiểm): mục sai khuôn bị bỏ, không văng lỗi.
+   */
+  const GEO_EPS = 1e-6;
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
+  const in01 = (v) => v >= -GEO_EPS && v <= 1 + GEO_EPS;
+  const clamp01 = (v) => Math.min(1, Math.max(0, v));
+  const r4 = (n) => Math.round(n * 10000) / 10000;
+  function geoPage(o, wordPage) {
+    if (o.page == null || o.page === '') return wordPage;
+    const p = Number(o.page);
+    return Number.isInteger(p) && Math.abs(p - wordPage) <= 1 ? p : null;
+  }
+  /** Một chấm số hợp lệ → { x, y, page? } | null. */
+  function cleanMark(m, wordPage) {
+    if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
+    const x = num(m.x);
+    const y = num(m.y);
+    if (!in01(x) || !in01(y)) return null;
+    const page = geoPage(m, wordPage);
+    if (page == null) return null;
+    const out = { x: r4(clamp01(x)), y: r4(clamp01(y)) };
+    if (page !== wordPage) out.page = page;
+    return out;
+  }
+  /** Khung vùng tranh hợp lệ → { x, y, w, h, page? } | null. */
+  function cleanFocus(f, wordPage) {
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+    const x = num(f.x); const y = num(f.y); const w = num(f.w); const h = num(f.h);
+    if (![x, y, w, h].every(Number.isFinite) || !(w > GEO_EPS) || !(h > GEO_EPS)) return null;
+    if (!in01(x) || !in01(y) || x + w > 1 + GEO_EPS || y + h > 1 + GEO_EPS) return null;
+    const page = geoPage(f, wordPage);
+    if (page == null) return null;
+    const out = { x: r4(clamp01(x)), y: r4(clamp01(y)), w: r4(w), h: r4(h) };
+    if (page !== wordPage) out.page = page;
+    return out;
+  }
+  function cleanMarks(list, wordPage) {
+    return Array.isArray(list) ? list.map((m) => cleanMark(m, wordPage)).filter(Boolean) : [];
+  }
+
   const CACHE = new WeakMap();
   function indexOf(cat = current()) {
     if (!cat) return null;
@@ -130,8 +176,28 @@
     const byId = new Map();
     const byKey = new Map();
     const byPage = new Map();
+    const geo = new Map();        // id → { marks, focus } đã làm sạch (chỉ mục có toạ độ)
+    const marksByPage = new Map(); // trang → [{ id, no, x, y, home }] (home = trang của từ)
+    let geoDropped = 0;
     for (const w of cat.words || []) {
       byId.set(w.id, w);
+      if (w.marks != null || w.focus != null) {
+        const wp = Number(w.page);
+        const marks = cleanMarks(w.marks, wp);
+        const focus = w.focus != null ? cleanFocus(w.focus, wp) : null;
+        geoDropped += (Array.isArray(w.marks) ? w.marks.length : (w.marks != null ? 1 : 0)) - marks.length + (w.focus != null && !focus ? 1 : 0);
+        // Chấm của từ không có số trên tranh là chấm mồ côi: bỏ (oxford-check báo lỗi)
+        const hasNo = w.no != null && String(w.no) !== '';
+        if (!hasNo) geoDropped += marks.length + (focus ? 1 : 0);
+        if (hasNo && (marks.length || focus)) {
+          geo.set(w.id, { marks, focus });
+          for (const m of marks) {
+            const pg = m.page ?? wp;
+            if (!marksByPage.has(pg)) marksByPage.set(pg, []);
+            marksByPage.get(pg).push({ id: w.id, no: String(w.no), x: m.x, y: m.y, home: wp });
+          }
+        }
+      }
       const list = byPage.get(w.page) || [];
       list.push(w);
       byPage.set(w.page, list);
@@ -145,7 +211,7 @@
       }
     }
     const pageNums = Object.keys(cat.pages || {}).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
-    const built = { byId, byKey, byPage, pageNums };
+    const built = { byId, byKey, byPage, pageNums, geo, marksByPage, geoDropped };
     CACHE.set(cat, built);
     return built;
   }
@@ -154,7 +220,10 @@
     if (!w || !cat) return null;
     const crop = w.cropId && cat.crops ? cat.crops[w.cropId] || null : null;
     const pageInfo = cat.pages ? cat.pages[String(w.page)] || null : null;
-    return { ...w, crop, pageInfo };
+    const idx = indexOf(cat);
+    const g = idx && idx.geo.get(w.id);
+    // marks/focus luôn là bản đã làm sạch: [] và null khi mục không có toạ độ hay toạ độ sai khuôn
+    return { ...w, crop, pageInfo, marks: g ? g.marks : [], focus: g ? g.focus : null };
   }
 
   /** Tra một từ tiếng Anh trong Từ điển Hình ảnh → entry kèm crop & pageInfo | null. */
@@ -290,12 +359,38 @@
     return [...seen.values()];
   }
 
-  /** "Stage 03" (4800) hoặc tên ngắn của sách khác ("Oxford"); tên Stage của sách khác đã ghi số phần. */
+  const PART_RE = /^\s*Phần\s+(\d+)\s*(?:·\s*)?/;
+  /** Số Phần của Stage sách khác: trường `part`, không có thì đọc "Phần N" đầu tên Stage; null khi không rõ. */
+  function partOf(st) {
+    if (!st) return null;
+    if (Number.isInteger(Number(st.part)) && Number(st.part) > 0) return Number(st.part);
+    const m = PART_RE.exec(String(st.title || ''));
+    return m ? Number(m[1]) : null;
+  }
+
+  /** "Stage 03" (4800) hoặc tên sách kèm Phần ("Oxford · Phần 2"), để 12 Phần của Oxford không cùng một tên. */
   function stageLabel(stage, cat = current()) {
     const st = stageInfo(stage, cat);
     const b = bookOf(st || stage, cat);
     const n = Number(st ? st.stage : (stage && typeof stage === 'object' ? stage.stage : stage)) || 0;
-    return b.id === '4800' ? `Stage ${String(n).padStart(2, '0')}` : b.short;
+    if (b.id === '4800') return `Stage ${String(n).padStart(2, '0')}`;
+    const part = partOf(st);
+    return part ? `${b.short} · Phần ${part}` : b.short;
+  }
+
+  /** Tên đầy đủ của Stage: "Stage 03 · Tiếp thị…" hoặc "Oxford · Phần 2 · Nhà cửa" (không lặp "Phần 2"). */
+  function stageName(stage, cat = current()) {
+    const st = stageInfo(stage, cat);
+    const label = stageLabel(stage, cat);
+    const title = String((st && st.title) || '').trim();
+    const rest = partOf(st) ? title.replace(PART_RE, '').trim() : title;
+    return rest ? `${label} · ${rest}` : label;
+  }
+
+  /** Nhãn nút nhập bộ từ của một Stage: "Nhập Stage" (4800) hoặc "Nhập Phần" (sách chia theo Phần). */
+  function importLabel(stage, cat = current()) {
+    const st = stageInfo(stage, cat);
+    return bookOf(st || stage, cat).id !== '4800' && partOf(st) ? 'Nhập Phần' : 'Nhập Stage';
   }
 
   /** "Unit 012" (4800) hoặc "Chủ đề 28" (Oxford); '' khi không có unit. */
@@ -327,6 +422,12 @@
    */
   function occurrences(entry, cat = current()) {
     if (!entry || !cat || !TA.vocab || !TA.vocab.wordKey) return [];
+    return sameWordEntries({ word: plainWord(entry.word), pos: entry.pos }, cat).filter((w) => w.id !== entry.id);
+  }
+
+  /** Mọi mục (thô, chưa hydrate) là "cùng một từ" với { word, pos } theo TA.vocab.sameWord, theo thứ tự sách. */
+  function sameWordEntries(me, cat = current()) {
+    if (!me || !cat || !TA.vocab || !TA.vocab.wordKey) return [];
     let byKey = OCC.get(cat);
     if (!byKey) {
       byKey = new Map();
@@ -338,9 +439,138 @@
       }
       OCC.set(cat, byKey);
     }
-    const me = { word: plainWord(entry.word), pos: entry.pos };
-    const list = byKey.get(TA.vocab.wordKey(me.word)) || [];
-    return list.filter((w) => w.id !== entry.id && TA.vocab.sameWord(me, { word: plainWord(w.word), pos: w.pos }));
+    const list = byKey.get(TA.vocab.wordKey(plainWord(me.word))) || [];
+    return list.filter((w) => TA.vocab.sameWord(me, { word: plainWord(w.word), pos: w.pos }));
+  }
+
+  /** Chấm số trên trang `pno`: của từ trên trang này và của từ trang đối diện chấm sang đây. [{ id, no, x, y, home }]. */
+  function marksOn(pno, cat = current()) {
+    const idx = indexOf(cat);
+    return idx ? (idx.marksByPage.get(Number(pno)) || []).slice() : [];
+  }
+
+  /** Số chấm/vùng bị bỏ vì sai khuôn hay mồ côi (0 khi catalog sạch hoặc chưa có toạ độ). */
+  function geoDropped(cat = current()) {
+    const idx = indexOf(cat);
+    return idx ? idx.geoDropped : 0;
+  }
+
+  /**
+   * Khung nhìn nhỏ quanh vùng tranh của một mục (thẻ ôn, ô chi tiết): cắt ảnh trang gốc bằng CSS, không tạo tệp ảnh.
+   * Có `focus` thì nới khung ra mỗi bên `margin` lần cỡ vùng; chỉ có chấm số thì lấy một ô quanh chấm. Không có gì → null.
+   * Trả { page, src, w, h, view, box, ring, aspect }: view là phần trang được hiện (0–1 theo trang), box/ring là toạ độ
+   * vùng/chấm tính theo khung nhìn (0–1) để vẽ viền; aspect = tỉ lệ rộng/cao của khung nhìn theo điểm ảnh thật.
+   */
+  function focusView(entry, { margin = 0.35, cat = current() } = {}) {
+    if (!entry || !cat || !cat.pages) return null;
+    const idx = indexOf(cat);
+    const g = idx && idx.geo.get(entry.id);
+    if (!g) return null;
+    const home = Number(entry.page);
+    let page;
+    let box = null;
+    let mark = null;
+    if (g.focus) {
+      page = g.focus.page ?? home;
+      box = g.focus;
+      mark = g.marks.find((m) => (m.page ?? home) === page) || null;
+    } else if (g.marks.length) {
+      mark = g.marks.find((m) => (m.page ?? home) === home) || g.marks[0];
+      page = mark.page ?? home;
+    } else return null;
+    const info = cat.pages[String(page)];
+    if (!info) return null;
+    const W = Number(info.w) || 1165;
+    const H = Number(info.h) || 1654;
+    const area = box || { x: mark.x, y: mark.y, w: 0, h: 0 };
+    const vw = Math.min(1, Math.max(area.w * (1 + 2 * margin), 0.24));
+    const vh = Math.min(1, Math.max(area.h * (1 + 2 * margin), 0.17));
+    const vx = Math.min(Math.max(0, area.x + area.w / 2 - vw / 2), 1 - vw);
+    const vy = Math.min(Math.max(0, area.y + area.h / 2 - vh / 2), 1 - vh);
+    const rel = (x, y) => ({ x: r4((x - vx) / vw), y: r4((y - vy) / vh) });
+    return {
+      page,
+      src: info.origSrc,
+      w: W,
+      h: H,
+      view: { x: r4(vx), y: r4(vy), w: r4(vw), h: r4(vh) },
+      box: box ? { ...rel(box.x, box.y), w: r4(box.w / vw), h: r4(box.h / vh) } : null,
+      ring: mark ? rel(mark.x, mark.y) : null,
+      aspect: r4((vw * W) / (vh * H)),
+    };
+  }
+
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const hasVisual = (w, idx) => !!(w && (w.cropId || (idx && idx.geo.has(w.id))));
+  /**
+   * Mục sách đúng nguồn của một thẻ ôn, để mặt sau hiện đúng hình và đúng tên sách:
+   *  1. thẻ ghi `vdRefs` (id mục đã tạo hay bổ sung nghĩa cho thẻ): mục đầu có hình, không thì mục đầu;
+   *  2. thẻ cũ chưa ghi: trong các mục cùng từ (luật sameWord: từ + loại từ) chọn mục khớp nhãn sách (oxford-pd,
+   *     4800-toeic), nhãn Stage, dòng nguồn trong ghi chú và nghĩa của thẻ; hoà thì mục có hình, rồi theo thứ tự sách;
+   *  3. không có mục cùng từ: như trước, tra theo chính tả (findWord, có dạng số nhiều, chia động từ).
+   */
+  function entryForCard(card, cat = current()) {
+    const idx = indexOf(cat);
+    if (!idx || !card) return null;
+    const refs = (Array.isArray(card.vdRefs) ? card.vdRefs : []).map((id) => idx.byId.get(id)).filter(Boolean);
+    if (refs.length) return hydrateWord(refs.find((w) => hasVisual(w, idx)) || refs[0], cat);
+    const word = plainWord(card.word);
+    if (!word) return null;
+    const cands = TA.vocab && TA.vocab.sameWord ? sameWordEntries({ word, pos: card.pos }, cat) : [];
+    if (!cands.length) return findWord(word, cat);
+    const tags = new Set(Array.isArray(card.tags) ? card.tags : []);
+    const note = String(card.note || '');
+    const score = (w) => {
+      let n = 0;
+      if (tags.has(bookOf(w, cat).tag)) n += 4;
+      if (tags.has(`stage-${pad2(w.stage)}`) || tags.has(`sach-s${pad2(w.stage)}`)) n += 2;
+      const src = sourceLine(w, cat);
+      if (src && note.includes(src)) n += 3;
+      if (w.vi && TA.vocab.hasSense && TA.vocab.hasSense(card, w.vi)) n += 2;
+      if (hasVisual(w, idx)) n += 0.5;
+      return n;
+    };
+    let best = null;
+    let bestScore = -1;
+    for (const w of cands) { const n = score(w); if (n > bestScore) { best = w; bestScore = n; } }
+    return hydrateWord(best, cat);
+  }
+
+  /** Đổi điểm bấm trên ảnh (toạ độ màn hình) sang toạ độ chuẩn hoá 0–1, 4 chữ số; ngoài ảnh → null. */
+  function toNorm(clientX, clientY, rect) {
+    if (!rect || !(rect.width > 0) || !(rect.height > 0)) return null;
+    const x = (clientX - rect.left) / rect.width;
+    const y = (clientY - rect.top) / rect.height;
+    if (x < 0 || y < 0 || x > 1 || y > 1) return null;
+    return { x: r4(x), y: r4(y) };
+  }
+
+  /** Khung chữ nhật chuẩn hoá từ hai góc kéo chuột (thứ tự bất kỳ). */
+  function rectFrom(a, b) {
+    if (!a || !b) return null;
+    const x = Math.min(a.x, b.x); const y = Math.min(a.y, b.y);
+    const w = Math.abs(a.x - b.x); const h = Math.abs(a.y - b.y);
+    return w > 0.002 && h > 0.002 ? { x: r4(x), y: r4(y), w: r4(w), h: r4(h) } : null;
+  }
+
+  /**
+   * Đoạn JSON cho bản chép trang work/oxford/trang/bNNN.json (công cụ lấy toạ độ, chỉ để chép tay; không lưu đâu cả).
+   * marks/focus mang `bookPage` (trang in) khi nằm ở trang khác trang của từ. entry: { no, word, bookPage }.
+   */
+  function geoSnippet(entry, { marks = [], focus = null } = {}) {
+    const home = entry && entry.bookPage != null ? Number(entry.bookPage) : null;
+    const ref = (o) => {
+      const out = { ...o };
+      delete out.bookPage;
+      if (o.bookPage != null && Number(o.bookPage) !== home) out.bookPage = Number(o.bookPage);
+      return out;
+    };
+    const obj = {};
+    if (entry && entry.no != null) obj.no = String(entry.no);
+    if (entry && entry.word) obj.word = String(entry.word);
+    if (marks.length) obj.marks = marks.map(ref);
+    if (focus) obj.focus = ref(focus);
+    return JSON.stringify(obj);
   }
 
   /** Link mở thẳng tới đúng trang và chọn sẵn từ trong #/visual-dict. */
@@ -374,10 +604,22 @@
     bookOf,
     books,
     stageLabel,
+    stageName,
+    importLabel,
+    partOf,
     unitLabel,
     sourceLine,
     bookPageOf,
     occurrences,
     plainWord,
+    cleanMark,
+    cleanFocus,
+    marksOn,
+    geoDropped,
+    focusView,
+    entryForCard,
+    toNorm,
+    rectFrom,
+    geoSnippet,
   };
 })(window.TA);

@@ -2,7 +2,7 @@
 
 ## Chưa phát hành – gộp vào Nhịp TOEIC 2.0 (nhánh feat/2.0-nhip)
 
-Theo ADR-006 và kế hoạch v4 (`../docs/ke-hoach-v4-gop-noi-viet.md`).
+Theo ADR-006 và kế hoạch v4 (`../docs/luu-tru/ke-hoach-v4-gop-noi-viet.md`).
 
 - **G1:** mã nằm ở `engine/` của repo gộp; Nhịp ở gốc.
 - **G2:** `toeic-app serve --engine`: chế độ bộ máy chỉ có API, cổng tự chọn, in một dòng JSON khi sẵn sàng; mọi
@@ -19,10 +19,10 @@ Theo ADR-006 và kế hoạch v4 (`../docs/ke-hoach-v4-gop-noi-viet.md`).
 
 ## 0.7.1 – Chấm tự động qua Claude Code (05/12/2026)
 
-Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D) để cho 0.8.0.
+Phần A của docs/luu-tru/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D) để cho 0.8.0.
 
 ### Thêm
-- **Chấm tự động qua Claude Code, phần backend** (docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md A1): app tự chạy
+- **Chấm tự động qua Claude Code, phần backend** (docs/luu-tru/PLAN_0_8_AUTOGRADE_DUOLINGO.md A1): app tự chạy
   `claude -p` của máy, đăng nhập bằng gói Claude, chấm cả bài rồi viết tổng kết. Chỉ nạp MCP server của
   app (`--strict-mcp-config`), chỉ cho phép các tool đọc bài và gửi điểm (`--permission-mode dontAsk` từ
   chối mọi tool khác), không lưu bản ghi phiên (`--no-session-persistence`), bỏ `ANTHROPIC_API_KEY` khỏi
@@ -37,7 +37,7 @@ Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D)
 ## 0.7.0 – Luyện câu lẻ, luyện nối nhiều đề, giao diện mới (05/12/2026)
 
 ### Thêm
-- **Luyện câu** (docs/PLAN_0_7_PRACTICE.md): trang mới (mục "Luyện câu" trên thanh điều hướng, nút
+- **Luyện câu** (docs/luu-tru/PLAN_0_7_PRACTICE.md): trang mới (mục "Luyện câu" trên thanh điều hướng, nút
   "Luyện câu" ở mỗi đề) để chọn một câu, một phần hay nhiều câu ở nhiều đề, sắp thứ tự rồi luyện liên tiếp;
   mỗi câu có lối tắt "Luyện ngay".
   - Màn thi (gói đề, video, Writing) chạy đúng các câu đã chọn, giữ màn Directions trước mỗi phần và thời
@@ -49,8 +49,8 @@ Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D)
     từng câu và tổng điểm thô, **không quy đổi 0–200**. API nhận thêm `questions`; MCP, prompt chấm và báo
     cáo làm theo các câu của bài thay vì cứng 11/8 câu.
 - `DESIGN.md`: quy tắc giao diện (token đo từ GOV.UK Design System, component, cách dùng) và trang
-  `/styleguide.html` bày mọi component ở mọi trạng thái (docs/PLAN_TASTE_UI.md).
-- Trang **Cài đặt** làm lại (docs/PLAN_UX_MCP.md): kết nối Claude Desktop theo 4 bước có dấu xong/chưa và
+  `/styleguide.html` bày mọi component ở mọi trạng thái (docs/luu-tru/PLAN_TASTE_UI.md).
+- Trang **Cài đặt** làm lại (docs/luu-tru/PLAN_UX_MCP.md): kết nối Claude Desktop theo 4 bước có dấu xong/chưa và
   giờ Claude gọi app gần nhất; lệnh `claude mcp add` điền sẵn cho Claude Code; bảng "Dữ liệu và cấu hình
   nằm ở đâu" (thư mục dữ liệu, đề, CSDL, mô hình, `config.toml`, cấu hình Claude Desktop, API key trong
   Windows Credential Manager) với nút Chép và Mở thư mục; đoạn cấu hình thủ công để tự dán.
@@ -92,7 +92,7 @@ Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D)
 ## 0.6.0 – Luyện Writing, chấm qua Claude API (03/12/2026)
 
 ### Thêm
-- **Luyện TOEIC Writing** (docs/PLAN_WRITING.md, bước W0–W7):
+- **Luyện TOEIC Writing** (docs/luu-tru/PLAN_WRITING.md, bước W0–W7):
   - Gói đề Writing (`writing.json` + tranh câu 1–5) có bộ kiểm tra, và đề mẫu tự soạn `writing-001`.
   - Màn thi Writing trong khung 16:9 giống máy thi: 8 câu, câu 1–5 chung 8 phút đi qua lại bằng Back/Next,
     câu 6–7 mỗi câu 10 phút, câu 8 30 phút; cảnh báo trước khi rời câu không quay lại được; tự chuyển khi
@@ -173,7 +173,7 @@ Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D)
   - Nhóm thư viện `pa` chỉ dùng khi phát triển: torch, torchaudio, transformers, onnx.
   - Đo hai model wav2vec2 âm vị và ZIPA-CR small, mỗi model bản fp32 và INT8, trên speechocean762 và bài thi
     của bạn: tốc độ, RAM, độ lệch âm vị, và độ khớp của 4 cách tính GOP với điểm chuyên gia.
-  - Kết quả (`docs/PLAN_PHASE_5PA.md` mục 6b): chọn wav2vec2-xlsr-53 INT8 với GOP theo xác suất; bỏ ZIPA.
+  - Kết quả (`docs/luu-tru/PLAN_PHASE_5PA.md` mục 6b): chọn wav2vec2-xlsr-53 INT8 với GOP theo xác suất; bỏ ZIPA.
 - Giai đoạn 5-PA, bước PA1: phiên âm chuẩn (`src/toeic_grader/pronunciation/`, chưa nối vào phân tích).
   - `lexicon`: mọi cách đọc của từ trong từ điển CMU (126.052 từ), dựng bằng `scripts/build_cmu_phones.py`.
   - Không đoán: số viết bằng chữ số, từ không có trong từ điển và từ đệm được ghi lý do "không đo".
@@ -186,7 +186,7 @@ Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D)
   - `pronunciation/acoustic.py`: chạy model ONNX, cắt đoạn dài 15 s.
   - Biến thể bình thường của tiếng Anh nói liền không bị tính là lỗi.
   - Ngưỡng hiệu chỉnh trên tập train của speechocean762. Trên tập test, 56,9 % số âm bị báo là lỗi thật (đoán
-    ngẫu nhiên: 5 %). Chi tiết ở `docs/PLAN_PHASE_5PA.md` mục 6c.
+    ngẫu nhiên: 5 %). Chi tiết ở `docs/luu-tru/PLAN_PHASE_5PA.md` mục 6c.
   - /r/ sau nguyên âm không bắt buộc (giọng Anh–Anh không bị báo); độ chính xác trên test lên 59,1 %.
 - Giai đoạn 5-PA, bước PA3: phát âm theo âm có trong phân tích.
   - Evidence có thêm `pronunciation.phone_level`: tối đa 3 âm "có thể chưa chuẩn" mỗi câu, kèm âm nghe được
@@ -208,7 +208,7 @@ Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D)
   - Xóa đề chuyển file vào `exams/.trash/` (`DELETE /api/exam`); Hoàn tác khôi phục thật trên server
     (`POST /api/exam/restore`). Thùng rác quá 7 ngày được dọn khi mở app. Không xóa được đề mẫu có sẵn,
     và không xóa khi đang tách đề. `GET /api/exams` có thêm `builtin` và `renamable`.
-- Thiết kế lại giao diện, bước R5: trang **Xem lại** gọn và rà soát truy cập (`docs/PLAN_UI_REDESIGN.md`
+- Thiết kế lại giao diện, bước R5: trang **Xem lại** gọn và rà soát truy cập (`docs/luu-tru/PLAN_UI_REDESIGN.md`
   §4.6):
   - Đầu trang: khoảng điểm, cấp ETS và **3 việc nên luyện nhất**; chưa chấm thì có nút **Chấm bằng
     Claude** chép sẵn lời nhắn (hoặc chỉ sang Cài đặt khi Claude Desktop chưa kết nối).
@@ -218,7 +218,7 @@ Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D)
     rộng và ô nhập), sửa tràn ngang ở 375 px (trang ổn định ghi âm, xem lại, thi video), `lang="en"` cho
     chữ đề tiếng Anh để trình đọc màn hình đọc đúng giọng.
 - Thiết kế lại giao diện, bước R4: màn hình **Xem & sửa đề** thay cho "Đánh dấu mốc"
-  (`docs/PLAN_UI_REDESIGN.md` §4.4):
+  (`docs/luu-tru/PLAN_UI_REDESIGN.md` §4.4):
   - Hai trục thời gian: cả đề (bấm để tua và chọn câu) và câu đang chọn phóng to (kéo hai đầu đoạn, cờ
     P/R để chỉnh). Nút tua −1 s / −0,1 s / Phát / +0,1 s / +1 s.
   - Mỗi mốc có −0,5 s, +0,5 s, Đặt ở đây; mốc sai (kết thúc trước bắt đầu) bị từ chối ngay tại chỗ.
@@ -228,7 +228,7 @@ Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D)
   - Ô chữ có nhãn theo dạng câu; **Tách lại câu này**; nút Thi ngay / Xem thử sau khi lưu.
   - Phím tắt gom vào nút "?"; tên đề, thời gian tùy chỉnh, khung che đồng hồ, xuất gói đề vào mục
     "Nâng cao" đóng sẵn. Bảng tách đề cũ bỏ (bảng 11 ô ở trang chủ thay thế).
-- Thiết kế lại giao diện, bước R3: trang chủ mới và tách đề tự chạy (`docs/PLAN_UI_REDESIGN.md` §4.2–4.3):
+- Thiết kế lại giao diện, bước R3: trang chủ mới và tách đề tự chạy (`docs/luu-tru/PLAN_UI_REDESIGN.md` §4.2–4.3):
   - Trang chủ mở đầu bằng **Thi tiếp** (đề chưa làm, một nút Làm bài) và **Bài vừa làm**. Mỗi đề có chip
     trạng thái (Sẵn sàng / Đang tách đề 3/12 / Cần xem N câu / Chưa có đủ mốc) và một nút chính. Thẻ
     "Chấm bằng Claude" chuyển hẳn sang Cài đặt.
@@ -240,7 +240,7 @@ Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D)
   - **Bảng 11 ô** (`GET /api/exam/board`, `board.js`): mỗi câu xanh / vàng kèm lý do / đỏ / đang tách;
     bấm ô mở màn hình đánh dấu đúng câu (`marker.html?...&q=N`). `GET /api/exams` có thêm `counts` và
     `split` cho đề video.
-- Thiết kế lại giao diện, bước R2: màn thi mô phỏng bài thi thật (`docs/PLAN_UI_REDESIGN.md` §4.5):
+- Thiết kế lại giao diện, bước R2: màn thi mô phỏng bài thi thật (`docs/luu-tru/PLAN_UI_REDESIGN.md` §4.5):
   - Khung toàn màn hình: thanh **Question N of 11**, đề ở giữa, ô **PREPARATION TIME / RESPONSE TIME**
     dạng `00:00:45` ở dưới; chấm đỏ khi đang ghi. Trạng thái tiếng Việt vẫn có cho trình đọc màn hình.
   - Đề gói: màn **Directions** trước mỗi phần, đọc to, nêu đúng thời gian của đề; câu 5 đọc tình huống;
@@ -252,7 +252,7 @@ Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D)
 - Sửa: khi phát một đoạn video, app gắn nhầm hàm theo dõi thời gian, nên hàm của đoạn trước vẫn chạy ở
   các đoạn sau (đồng hồ có thể nhảy số) và cách dừng dự phòng khi trình duyệt không có
   `requestVideoFrameCallback` không hoạt động.
-- Thiết kế lại giao diện, bước R1 (`docs/PLAN_UI_REDESIGN.md`, duyệt 26/11/2026):
+- Thiết kế lại giao diện, bước R1 (`docs/luu-tru/PLAN_UI_REDESIGN.md`, duyệt 26/11/2026):
   - Hệ token CSS (`--color-*`, `--space-*`, `--radius-*`, `--dur-*`): chàm cho hành động chính, xanh lá
     cho đã xong, hổ phách cho cần xem, đỏ cho lỗi và ghi âm. Mọi cặp chữ/nền đạt tương phản ≥ 4,5:1, có
     test kiểm tra (`tests/test_ui_tokens.py`).
@@ -273,7 +273,7 @@ Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D)
     thêm bước `marking`; kết quả nằm ở trường `auto_marks` của API upload và tác vụ.
 - MCP: tool `suggest_video_marks` (chỉ đọc) và `save_video_marks` (lưu đủ 11 câu, `replace=true` mới thay
   mốc cũ, giữ chữ đề, ảnh, phần chữa). `get_video_frame` với `at_s` chạy được khi video chưa có mốc.
-- Bộ cài Windows (Giai đoạn 5, `docs/PLAN_PACKAGING.md`, quyết định A1):
+- Bộ cài Windows (Giai đoạn 5, `docs/luu-tru/PLAN_PACKAGING.md`, quyết định A1):
   - `scripts/build_windows.py` dựng `dist\TOEIC-Speaking-Setup-<phiên bản>.exe` (khoảng 650 MB) bằng
     Inno Setup. Bộ cài gồm Python 3.12 dựng sẵn, đúng các gói trong `uv.lock` (gồm nhóm `youtube`),
     model Whisper `small` và giấy phép của từng gói.
@@ -333,7 +333,7 @@ Phần A của docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md; giao diện mới (phần D)
 - Tách đề tự động (`exams/split_exam.py`, `POST /api/exam/split`, `GET /api/exam/split/{id}`): chạy
   nền, có thanh tiến độ; chụp ảnh câu 3, 4, 8 từ video, chép lời câu hỏi câu 5–11 và trả lời mẫu, lấy
   lời đọc mẫu làm đoạn văn câu 1–2; không ghi đè ô đã điền. Màn hình đánh dấu có thẻ "Tách đề tự
-  động" với bảng 11 câu. Kế hoạch: `docs/PLAN_SPLIT_EXAM.md`.
+  động" với bảng 11 câu. Kế hoạch: `docs/luu-tru/PLAN_SPLIT_EXAM.md`.
 
 - Trang xem lại tô vàng các từ máy nghe không chắc (độ tin cậy dưới `[asr] low_conf_p`), ghi số từ
   không chắc của mỗi câu; bấm vào một từ để nghe lại đoạn quanh từ đó. API `/analysis` trả thêm

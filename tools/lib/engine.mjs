@@ -1,5 +1,5 @@
 /**
- * Bộ máy Nói & Viết (engine/, Python; docs/ADR-006-gop-noi-viet.md, docs/ke-hoach-v4-gop-noi-viet.md G3).
+ * Bộ máy Nói & Viết (engine/, Python; docs/ADR-006-gop-noi-viet.md, docs/luu-tru/ke-hoach-v4-gop-noi-viet.md G3).
  * Máy chủ Nhịp khởi động tiến trình `toeic-app serve --engine --exit-on-stdin-close`, đọc dòng JSON sẵn sàng
  * {"engine":"ready","port":…,"version":…}, theo dõi, tự khởi động lại một lần nếu nó chết, tắt khi máy chủ tắt.
  * Chuyển tiếp /api/sw/<x> → http://127.0.0.1:<cổng>/api/<x>, máy chủ-tới-máy chủ, kèm khoá X-Engine-Key sinh mỗi lần

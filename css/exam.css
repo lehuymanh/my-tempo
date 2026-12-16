@@ -450,3 +450,26 @@ body:has(.exam.is-running) .app-header { display: none; }
   .mock-sum > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .mock-grid { grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); }
 }
+
+/* ---------------------------------------------------------------------------
+   Trang Đề & sách (#/de-sach, js/features/practice.js): thẻ đề, thẻ sách. Lần thi bấm được ở màn giới thiệu của phòng thi.
+   --------------------------------------------------------------------------- */
+.exam-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--sp-4); }
+.exam-card { display: flex; flex-direction: column; gap: var(--sp-3); }
+.exam-card__head { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.exam-card__title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-md); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.exam-card__title a { color: inherit; }
+.exam-card__meta { margin: 0; }
+.exam-card__facts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); margin: 0; }
+.exam-card__facts dt { color: var(--ink-3); font-size: var(--fs-xs); }
+.exam-card__facts dd { margin: 2px 0 0; font-size: var(--fs-sm); }
+.exam-card__run { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--warn); }
+.exam-card__run svg { width: 16px; height: 16px; }
+.exam-card__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: auto; }
+
+.exam-attempt { display: flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: 9px 6px; border-radius: var(--r-sm); color: inherit; text-decoration: none; }
+.exam-attempt svg { width: 16px; height: 16px; color: var(--ink-3); }
+@media (hover: hover) and (pointer: fine) {
+  .exam-attempt:hover { background: var(--surface-2); text-decoration: none; }
+}
+.exam-attempt:focus-visible { outline-offset: -2px; }
