@@ -28,7 +28,7 @@ Không có lỗi P0 (mất dữ liệu, không mở được, không làm tiếp
 | Bàn phím và trình đọc màn hình (cả bốn mảng) (BP) | 0 | 9 | 7 | 16 |
 | **Cộng** | **6** | **35** | **21** | **62** |
 
-Bộ cài và trình mở có thêm 3 lỗi (mục Bộ cài dưới đây), không tính trong bảng trên.
+Bộ cài và trình mở có thêm 4 lỗi (1 P1, 2 P2, 1 P3; mục Bộ cài dưới đây), không tính trong bảng trên.
 
 ### P1: sửa trước
 
@@ -125,9 +125,10 @@ trên GitHub Actions). Lỗi đã biết được ghi là `todo` / ▲: không l
 | CAI-1 | P1 | Lần cài đầu dừng giữa chừng (ổ đầy, đóng cửa sổ, mất điện) để lại thư mục cài dở không có `.nhip-cai-dat.json`. Chạy lại trình cài bị từ chối "đã có tệp khác (không phải Nhịp): chọn thư mục khác bằng --target"; người nhấp đúp không truyền được `--target`. Trình gỡ cũng từ chối ("không phải thư mục cài Nhịp"). Thử với 3, 10, 40, 200 tệp đã chép: lần nào cũng kẹt. Người học V5 (ổ C ít chỗ) gặp đúng lỗi này. | `tools/install.mjs`: `copyApp` chạy trước `writeMarker`; `installRefusal`, `uninstallRefusal` dựa vào `isNhipDir`. Hướng sửa: ghi dấu nhận (kiểu "đang cài") trước khi chép, xoá cờ khi xong. |
 | CAI-2 | P2 | Ổ đầy: trình cài in "Lỗi: ENOSPC: no space left on device, write", không nói cần bao nhiêu chỗ, không kiểm chỗ trống trước khi chép. | `tools/install.mjs`, `main` bắt lỗi chung `Lỗi: ${e.message}`. |
 | CAI-4 | P2 | Trên máy macOS 15 Intel của GitHub Actions (job Tình huống, 16/12), trình mở dò thấy cổng 5180 trống nhưng máy chủ dừng vì cổng bận, người dùng thấy "Cổng 5180 đang bị chương trình khác dùng. Chạy với --port <cổng khác>.", điều người nhấp đúp không làm được. Chưa rõ tiến trình nào giữ cổng (lượt sau ghi danh sách tiến trình đang nghe); điều chắc chắn là trình mở không thử cổng kế. | `tools/launch.mjs:141-151` (`probe` trả "trong" với mọi lỗi kết nối, kể cả hết giờ), `:264-281` (máy chủ dừng thì báo lỗi, không thử cổng kế); thông báo ở `tools/server.mjs:1200`. Hướng sửa: máy chủ dừng vì EADDRINUSE thì thử cổng kế (tới 5189). |
+| CAI-5 | P3 | Windows: "node" đầu tiên trên PATH là tệp bọc `node.cmd` hay `node.bat` (không phải `node.exe`) thì Cai-dat-Nhip.cmd dừng ngay ở dòng kiểm phiên bản Node.js: không in dòng nào, không cài, cửa sổ nhấp đúp đóng luôn. Ít gặp: Node.js cài từ nodejs.org hay winget là `node.exe`. Thấy khi chạy tình huống Node.js cũ trên máy Windows của GitHub Actions (16/12). | `tools/package.mjs:92` (mẫu Cai-dat-Nhip.cmd gọi thẳng `node -e "…"`; tệp .cmd gọi tệp .cmd mà thiếu `call` thì không quay lại). Hướng sửa: `call node -e "…"`. |
 | CAI-3 | ghi chú | Windows: `tools/tai-node.ps1` (Invoke-WebRequest của PowerShell 5.1) đi theo proxy hệ thống, không đọc biến `HTTPS_PROXY`. Máy chỉ đặt proxy bằng biến môi trường thì không tự tải được Node.js (gói kèm `runtime\node.exe` không bị). | Kiểm tay; tình huống `proxy` của `install-cases-e2e.mjs` kiểm proxy hệ thống. |
 
-Đạt trên máy kiểm thử (Linux) và máy macOS 15, 26 (Apple Silicon), macOS 15 Intel của GitHub Actions (16/12); kết quả Windows xem ở job "Tình huống" của PR:
+Đạt trên máy kiểm thử (Linux) và máy thật của GitHub Actions (16/12): macOS 15, 26 (Apple Silicon), macOS 15 Intel, Windows Server 2022, 2025, Windows 11 ARM64:
 - Cập nhật bị dừng giữa chừng (ổ đầy sau 40 tệp): mỗi tệp là bản cũ hay bản mới nguyên vẹn, không còn tệp `.moi`, dữ liệu học còn; chạy lại thì xong.
 - Thư mục cài có dấu cách và chữ Việt (`Nguyễn Văn Minh/Học TOEIC (bản thử)/Nhịp`, cả NFC lẫn NFD): cài, mở, cập nhật, gỡ giữ dữ liệu.
 - Nâng cấp 2.3.3 → 2.4.0 bằng trình cài thật: ngày học, tài liệu lớp, bài học còn; máy chủ mới đọc cơ sở dữ liệu cũ.
@@ -135,7 +136,10 @@ trên GitHub Actions). Lỗi đã biết được ghi là `todo` / ▲: không l
 - macOS: Node.js v16 đứng đầu PATH thì trình cài bỏ qua, tải Node.js 24 đúng chip (arm64, x64), mã SHA-256 khớp.
 - macOS: tải Node.js qua proxy `HTTPS_PROXY` được; proxy chặn thì báo lỗi mạng, không để bản cài dở.
 - macOS: tài khoản thường mới (không thuộc nhóm admin) tự tải Node.js, cài vào ~/Nhip, ứng dụng ở ~/Applications, mở, gỡ, không hỏi mật khẩu quản trị.
-- CAI-1 và CAI-2 tái hiện y như trên máy thật macOS (Apple Silicon và Intel).
+- Windows: tài khoản thường mới (nhóm Users) chạy Cai-dat-Nhip.cmd, cài vào `%LOCALAPPDATA%\Programs\Nhip`, lối tắt trên Desktop của người đó, mở, gỡ bằng Go-cai-dat-Nhip.cmd, không cần quyền quản trị.
+- Windows: tải Node.js qua proxy hệ thống được; proxy chặn thì báo lỗi mạng, không để bản cài dở.
+- Windows 11 ARM64: trình cài Nói & Viết từ chối ngay, nói rõ các phần khác của Nhịp vẫn dùng được, không để lại bộ máy cài dở; Nhịp vẫn mở.
+- CAI-1 và CAI-2 tái hiện y như trên máy thật macOS (Apple Silicon và Intel) và Windows (Server 2022, 2025, Windows 11 ARM64).
 
 ## Chi tiết từng mảng
 

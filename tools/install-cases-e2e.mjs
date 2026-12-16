@@ -10,6 +10,7 @@
  *                   Việt, cài vào "Người dùng thử/Nhịp"; bản cài không mang dấu tải về; mở bằng lối tắt (Windows) hay ứng dụng (macOS)
  *   node-cu         gói không kèm Node.js, trên PATH là Node.js 16 cũ: trình cài không dùng nó, tự tải Node.js 24 (kiểm SHA-256);
  *                   lối tắt, ứng dụng trỏ vào runtime của bản cài
+ *   node-cmd        Windows: "node" đầu PATH là node.cmd (tệp bọc), không phải node.exe (lỗi đã biết CAI-5)
  *   nang-cap        cài bản phát hành trước (--ban-cu), học (ghi dữ liệu qua /api/tx, thêm tài liệu, bài học), cập nhật lên bản
  *                   này bằng trình cài thật: dữ liệu còn, máy chủ mới đọc được cơ sở dữ liệu cũ
  *   cai-do          lần cài đầu bị dừng giữa chừng rồi chạy lại trình cài (lỗi đã biết)
@@ -54,6 +55,10 @@ const KNOWN = {
   'o-nho': {
     text: 'Lỗi đã biết: ổ đầy thì trình cài in "Lỗi: ENOSPC" trơn, không kiểm chỗ trống trước; dọn chỗ rồi chạy lại cũng bị từ chối như lần cài dở',
     match: /^còn \d+ MB: /,
+  },
+  'node-cmd': {
+    text: 'Lỗi đã biết (CAI-5): Cai-dat-Nhip.cmd gọi "node -e" không có "call"; "node" đầu PATH là node.cmd hay node.bat thì trình cài dừng luôn, không in gì, không cài',
+    match: /^trình cài thoát im lặng/,
   },
 };
 
@@ -126,7 +131,8 @@ async function main() {
   /** Giải nén bằng công cụ của hệ điều hành (Windows: tar có sẵn từ Windows 10; macOS: ditto như Archive Utility). Trả thư mục gói. */
   const unpack = (zip, dest) => {
     fs.mkdirSync(dest, { recursive: true });
-    if (isWin) { const r = run(WIN_TAR, ['-xf', zip, '-C', dest]); if (r.status !== 0) throw new Error(`tar: ${tail(out(r))}`); }
+    // tar.exe nhận tham số theo bảng mã ANSI (chữ Việt thành "?"): thư mục đích đưa vào làm thư mục làm việc, Windows giữ nguyên Unicode
+    if (isWin) { const r = run(WIN_TAR, ['-xf', zip], { cwd: dest }); if (r.status !== 0) throw new Error(`tar: ${tail(out(r))}`); }
     else if (isMac) { const r = run('ditto', ['-x', '-k', zip, dest]); if (r.status !== 0) throw new Error(`ditto: ${tail(out(r))}`); }
     else unzipTo(zip, dest);
     return path.join(dest, 'Nhip');
@@ -220,8 +226,21 @@ async function main() {
     if (!isWin && !isMac) return { skip: 'chỉ Windows và macOS có trình cài tự tải Node.js' };
     const fake = path.join(work, 'node-cu');
     fs.mkdirSync(fake, { recursive: true });
-    if (isWin) fs.writeFileSync(path.join(fake, 'node.cmd'), '@echo off\r\necho v16.20.2\r\nexit /b 1\r\n');
-    else { fs.writeFileSync(path.join(fake, 'node'), '#!/bin/sh\necho v16.20.2\nexit 1\n'); fs.chmodSync(path.join(fake, 'node'), 0o755); }
+    if (isWin) {
+      // node.exe thật nhỏ (C#, biên dịch bằng Add-Type của Windows PowerShell) đóng vai Node.js 16: in v16.20.2, chạy -e thì thoát mã 1
+      // như Node.js 16 chạy dòng kiểm phiên bản của Cai-dat-Nhip.cmd. Không dùng node.cmd: xem tình huống node-cmd.
+      const exe = path.join(fake, 'node.exe');
+      const c = powershell(`Add-Type -OutputType ConsoleApplication -OutputAssembly $env:OUT -TypeDefinition @'
+public static class NodeCu {
+  public static int Main(string[] a) {
+    if (a.Length > 0 && (a[0] == "--version" || a[0] == "-v")) { System.Console.WriteLine("v16.20.2"); return 0; }
+    return 1;
+  }
+}
+'@`, { env: { ...process.env, OUT: exe } });
+      const v = fs.existsSync(exe) ? run(exe, ['--version']) : null;
+      if (!v || !/^v16\./.test(v.stdout || '')) throw new Error(`không tạo được node.exe giả: ${tail(out(c))}`);
+    } else { fs.writeFileSync(path.join(fake, 'node'), '#!/bin/sh\necho v16.20.2\nexit 1\n'); fs.chmodSync(path.join(fake, 'node'), 0o755); }
     const base = withoutOnPath(env0, isWin ? 'node.exe' : 'node');
     const key = Object.keys(base).find((k) => k.toLowerCase() === 'path') || 'PATH';
     const env = { ...base, [key]: `${fake}${path.delimiter}${base[key]}` };
@@ -245,6 +264,31 @@ async function main() {
     await close(target);
     wipe(goi, target);
     return `PATH có Node.js v16 giả trước tiên: trình cài bỏ qua, tải ${dl} (SHA-256 khớp); ${isWin ? 'lối tắt' : 'ứng dụng'} trỏ runtime của bản cài; mở được sau ${o.secs} s`;
+  });
+
+  // 2b. Windows: "node" đầu PATH là node.cmd (tệp bọc), không phải node.exe. Cai-dat-Nhip.cmd gọi `node -e …` không có `call`:
+  // .cmd gọi .cmd mà thiếu call thì không quay lại (lỗi CAI-5, ket-qua.md).
+  await step('node-cmd', 'node.cmd đứng đầu PATH', async () => {
+    if (!isWin) return { skip: 'chỉ Windows: tệp .cmd gọi tệp .cmd' };
+    const fake = path.join(work, 'node-cmd');
+    fs.mkdirSync(fake, { recursive: true });
+    fs.writeFileSync(path.join(fake, 'node.cmd'), '@echo off\r\nif "%~1"=="--version" (echo v16.20.2& exit /b 0)\r\nexit /b 1\r\n');
+    const base = withoutOnPath(env0, 'node.exe');
+    const key = Object.keys(base).find((k) => k.toLowerCase() === 'path') || 'PATH';
+    const env = { ...base, [key]: `${fake}${path.delimiter}${base[key]}` };
+    const goi = unpack(pkgZip(false), path.join(work, 'goi-node-cmd'));
+    const target = path.join(work, 'NhipNodeCmd');
+    try {
+      const r = install(goi, target, { env });
+      save('node-cmd.txt', r.out);
+      if (r.code !== 0 || !/Xong\./.test(r.out)) {
+        if (!r.out.trim()) throw new Error(`trình cài thoát im lặng (mã ${r.code}): không in dòng nào, không cài`);
+        throw new Error(`cài lỗi (mã ${r.code}): ${tail(r.out)}`);
+      }
+      return 'node.cmd của Node.js 16 đứng đầu PATH: trình cài vẫn tự tải Node.js 24 và cài xong';
+    } finally {
+      wipe(goi, target);
+    }
   });
 
   // 3. Cập nhật từ bản phát hành trước, dữ liệu học còn
@@ -545,7 +589,7 @@ exit $p.ExitCode`, { W: wrapper, F: file, A: args, L: log });
     let r = powershell('net user $env:U $env:PW /add /comment:"Nhip kiem thu" | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE }; Start-Service seclogon -ErrorAction SilentlyContinue', { env });
     if (r.status !== 0) return { skip: `net user /add: ${tail(out(r), 2)}` };
     fs.mkdirSync(shared, { recursive: true });
-    if (run(WIN_TAR, ['-xf', zip, '-C', shared]).status !== 0) throw new Error('không giải nén được gói vào thư mục chung');
+    if (run(WIN_TAR, ['-xf', zip], { cwd: shared }).status !== 0) throw new Error('không giải nén được gói vào thư mục chung');
     fs.writeFileSync(wrapper, AS_USER_CMD);
     run('icacls', [shared, '/grant', '*S-1-1-0:(OI)(CI)M', '/T', '/Q']);
     const goi = path.join(shared, 'Nhip');

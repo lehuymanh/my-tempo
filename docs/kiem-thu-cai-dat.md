@@ -14,13 +14,13 @@ trước khi phát hành. Lỗi đã biết của bộ cài: `docs/thu-nghiem/20
 Job `cai-dat` (luồng chính, mỗi máy): đóng gói, giải nén bằng công cụ của hệ điều hành, cài như nhấp đúp, mở bằng lối tắt hay
 ứng dụng, kiểm tính năng qua trình duyệt thật, cài Nói & Viết, cài đè khi đang mở, cập nhật, gỡ, cài lại, gỡ sạch.
 
-Job `tinh-huong` (mỗi máy, mã tình huống trong ngoặc): gói tải từ mạng (`tai-ve`), Node.js cũ trên PATH (`node-cu`), nâng cấp từ
+Job `tinh-huong` (mỗi máy, mã tình huống trong ngoặc): gói tải từ mạng (`tai-ve`), Node.js cũ trên PATH (`node-cu`), `node.cmd` trên PATH (`node-cmd`, Windows), nâng cấp từ
 bản phát hành trước (`nang-cap`), cài đầu dừng giữa chừng (`cai-do`), ổ gần đầy (`o-nho`), proxy (`proxy`), tài khoản thường
 (`khong-quan-tri`), máy chưa hỗ trợ Nói & Viết (`noi-viet-chip`).
 
 ## Bảng tình huống
 
-Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đã biết (CAI-1, CAI-2: máy vẫn chạy, báo khi đã sửa; CAI-4: chưa có test).
+Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đã biết (CAI-1, CAI-2, CAI-5: máy vẫn chạy, báo khi đã sửa; CAI-4: chưa có test).
 
 | Tình huống | Windows | macOS | Tự động ở đâu | Kiểm tay |
 | --- | --- | --- | --- | --- |
@@ -45,6 +45,7 @@ Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đ
 | Windows 10, 11 x64 | tự động một phần | không áp dụng | Windows Server 2022 (cùng gốc Windows 10 21H2), 2025 (cùng gốc Windows 11 24H2) | Windows 10 22H2 và Windows 11 Home thật (giao diện, SmartScreen, hộp thoại) |
 | Windows ARM64 | tự động | không áp dụng | `tinh-huong` trên windows-11-arm: cài, mở, Nói & Viết từ chối rõ | Gói phát hành kèm `node.exe` x64 chạy giả lập trên máy ARM64 thật |
 | Node.js có sẵn trên máy: cũ, đủ mới, không có | tự động | tự động | `tinh-huong node-cu` (Node.js 16 trên PATH); `tinh-huong proxy` (không có Node.js); `cai-dat` (Node.js 24 có sẵn) | |
+| "node" trên PATH là tệp bọc `node.cmd`, `node.bat` | ▲ CAI-5 | không áp dụng | `tinh-huong node-cmd` | |
 | Python, uv cho Nói & Viết | tự động | tự động | `cai-dat` (Windows: `--uv-tu-cai`, trình cài tự tải uv) | Máy không có Python; uv sau proxy |
 | Dữ liệu học giữ nguyên qua cập nhật, gỡ | tự động | tự động | `cai-dat`, `tinh-huong nang-cap`, `cai-dat-tinh-huong.test.mjs` | |
 | Trình cài một tệp Nhip-Setup.exe | tự động | không áp dụng | `trinh-cai-mot-tep` | SmartScreen với tệp chưa ký |
