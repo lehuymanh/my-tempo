@@ -5,7 +5,8 @@
  *   gỡ sạch chỉ chuyển vào Thùng rác SAU KHI tệp ứng dụng đã hết, và kiểm trước (tránh Windows xoá vĩnh viễn thư mục quá lớn).
  * - Gỡ báo thật, gỡ lại được: còn tệp thì InitializeUninstall trả False (Inno giữ mục Ứng dụng, lối tắt, unins000.exe).
  * - Hộp thoại chọn giữ hay gỡ sạch không hẹn giờ, không có khiên UAC, nhãn tiếng Việt cả nút Huỷ.
- * - nhip-setup.ps1: chỉ ASCII, cùng danh sách dữ liệu học với install.mjs, tắt tiến trình còn sót đúng quy tắc của install.mjs.
+ * - nhip-setup.ps1: chỉ ASCII, cùng danh sách dữ liệu học với install.mjs; tắt Nhịp không ở đây mà ở install.mjs --chi-tat
+ *   (tools/tests/cai-dat-chac.test.mjs).
  * Chạy ở mọi nơi; trên Windows thêm: PowerShell phân tích được script, bước kiểm trước Thùng rác giữ nguyên dữ liệu khi đường dẫn
  * quá dài, và ISCC biên dịch được script (khi máy có Inno Setup 6). Cài → mở → gỡ thật: tools/setup-e2e.mjs.
  */
@@ -95,7 +96,7 @@ test('Script .iss: cài đè không bao giờ xoá dữ liệu học hay bộ m�
   for (const p of ['content\\sessions', 'content\\_inbox', 'tai-lieu']) {
     assert.ok(files.includes(`DestDir: "{app}\\${p}"; Flags: onlyifdoesntexist uninsneveruninstall`), `tệp giữ chỗ ${p}`);
   }
-  assert.match(section(t, 'Code'), /function PrepareToInstall[\s\S]*StopNhip\(Dir, 'chạy lại trình cài'\)/, 'tắt Nhịp đang chạy trước khi chép');
+  assert.match(section(t, 'Code'), /function PrepareToInstall[\s\S]*StopNhip\(Dir, 'chạy lại trình cài', True\)/, 'tắt Nhịp đang chạy trước khi chép');
   assert.match(t, /RegDeleteKeyIncludingSubkeys\(HKCU, OLD_KEY\)/, 'gỡ mục Ứng dụng của bản cài từ zip (chỉ khi trỏ đúng thư mục này)');
   assert.match(t, /CompareText\(NoSlash\(Loc\), NoSlash\(ExpandConstant\('\{app\}'\)\)\) = 0/);
 });
@@ -116,7 +117,7 @@ test('Script .iss: gỡ giữ dữ liệu học; gỡ sạch chỉ sau khi tệp
   const body = code.match(/function DoUninstall[\s\S]*?\nend;/)[0];
   const at = (s) => { const i = body.indexOf(s); assert.ok(i >= 0, `DoUninstall có: ${s}`); return i; };
   // Thứ tự: tắt Nhịp → xoá tệp ứng dụng → còn sót thì dừng → (gỡ sạch) Thùng rác → xoá dấu nhận
-  assert.ok(at("StopNhip(Dir, 'gỡ lại')") < at("Sweep(Dir, '', False)"));
+  assert.ok(at("StopNhip(Dir, 'gỡ lại', False)") < at("Sweep(Dir, '', False)"));
   assert.ok(at("Sweep(Dir, '', False)") < at("CountLeft(Dir, '', False, N, First)"));
   assert.ok(at("if N > 0 then begin Say(StuckMsg(N, First), Interactive, True); Exit; end;") < at('-Viec ThungRac'));
   assert.ok(at('-Viec ThungRac') < at("Sweep(Dir, '', True)"));
@@ -158,21 +159,14 @@ test('Script .iss: [Code] không có dòng bắt đầu bằng "[" (Inno hiểu 
   assert.equal(numericVersion('2.3.0-rc.1'), '2.3.0.0');
 });
 
-test('nhip-setup.ps1: chỉ ASCII, cùng danh sách dữ liệu học với install.mjs, tắt Nhịp như stopRunning, tiến trình sót như stopLeftoverProcesses', () => {
+test('nhip-setup.ps1: chỉ ASCII, cùng danh sách dữ liệu học với install.mjs; không còn cách tắt Nhịp riêng (một chỗ: install.mjs --chi-tat)', () => {
   assert.ok(!/[^\x09\x0a\x0d\x20-\x7e]/.test(PS1), 'chỉ ASCII (Windows PowerShell 5.1 đọc tệp không BOM theo ANSI)');
   const list = PS1.match(/\$UserData = @\(([^)]*)\)/)[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1));
   assert.deepEqual(list, winData);
-  // Mã thông báo đi bằng cookie của WebSession: Invoke-WebRequest (PowerShell 5.1) bỏ header Cookie đặt qua -Headers (401)
-  assert.match(PS1, /\/api\/shutdown" -Method Post -WebSession \$session -Headers @\{ 'X-Nhip' = '1' \}/);
-  assert.match(PS1, /New-Object System\.Net\.Cookie\('nhip_token', \$Token, '\/', '127\.0\.0\.1'\)/);
-  assert.ok(!/Cookie\s*=\s*"nhip_token/.test(PS1), 'không đặt cookie qua -Headers');
-  assert.match(PS1, /\(5180\.\.5189\)/);
-  assert.match(PS1, /\$ours = \$name -match '\^\(node\|python\|pythonw\)\(\\\.exe\)\?\$'/, 'dòng lệnh chỉ tính cho Node, Python: không tắt trình soạn thảo');
-  // Tiến trình sót: so với mọi dạng đường dẫn của thư mục cài (tên đầy đủ, tên ngắn 8.3, dạng truyền vào)
-  assert.match(PS1, /\$roots = Get-TargetRoots/);
-  assert.match(PS1, /GetFolder\(\$Target\)\.ShortPath/);
-  assert.match(PS1, /\$inside -or \(\$ours -and \$refs\)/);
-  assert.match(PS1, /\$safe\.Add\(\$cur\)[\s\S]*ParentProcessId/, 'không bao giờ tắt chính mình và tiến trình cha (trình gỡ)');
+  assert.match(PS1, /\[ValidateSet\('ThungRac', 'BaoCao'\)\]/, 'không còn -Viec Dung');
+  for (const gone of ['Stop-Nhip', 'Stop-Leftovers', 'Get-TargetRoots', '/api/shutdown', 'Win32_Process', 'taskkill', 'nhip_token']) {
+    assert.ok(!PS1.includes(gone), `không còn ${gone}: tắt Nhịp chỉ ở tools/install.mjs`);
+  }
   // Thùng rác: kiểm trước, rồi mới chuyển, rồi kiểm lại có thật trong Thùng rác
   const mv = PS1.match(/function Move-ToTrash[\s\S]*?\n}\r?\n/)[0];
   assert.ok(mv.indexOf('Test-Recyclable') < mv.indexOf('::Recycle('), 'kiểm trước khi chuyển');
@@ -215,9 +209,6 @@ test('nhip-setup.ps1 (Windows): PowerShell phân tích được; đường dẫn
     assert.equal(r.status, 6, `${r.stdout}${r.stderr}`);
     assert.ok(fs.existsSync(path.join(deep, 'tep.txt')) && fs.existsSync(path.join(work, 'du-lieu', 'nhip.db')), 'dữ liệu học nguyên chỗ');
     assert.ok(!fs.existsSync(path.join(work, 'Du lieu hoc thu')), 'không để lại thư mục gom');
-    // Thư mục không có dữ liệu Nhịp: tắt Nhịp là việc rỗng, mã 0
-    const s = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', SETUP_PS1, '-Viec', 'Dung', '-Target', path.join(work, 'khong-co')], { encoding: 'utf8', windowsHide: true, timeout: 120000 });
-    assert.equal(s.status, 0, `${s.stdout}${s.stderr}`);
   } finally { fs.rmSync(work, { recursive: true, force: true }); }
 });
 

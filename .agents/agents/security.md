@@ -17,7 +17,7 @@ tools:
 của task.
 
 ## Soát (Nhịp)
-- **Máy chủ** `tools/server.mjs`: không nới các kiểm tra Host 421, Origin 403, cookie `nhip_token` 401, `X-Nhip` 403.
+- **Máy chủ** `tools/server.mjs`: không nới các kiểm tra Host 421, Origin 403, cookie `nhip_token_<cổng>` (hoặc tên cũ `nhip_token`) 401, `X-Nhip` 403.
   Chỉ nghe trên 127.0.0.1.
 - **Bộ máy:**
   - khoá `X-Engine-Key` chỉ đi qua biến môi trường;

@@ -6,8 +6,11 @@
  *   runtime\node.exe. Lối tắt "Nhịp TOEIC" (Start Menu, Desktop tuỳ chọn) chạy runtime\node.exe tools\launch.mjs như
  *   install.mjs; mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng là của Inno (HKCU\…\Uninstall\{AppId}_is1). Giao diện tiếng Việt:
  *   engine/scripts/installer/Vietnamese.isl (dùng chung với trình cài Nói & Viết) + [Messages] riêng của Nhịp bên dưới.
- * - Cài đè: trước khi chép, tắt Nhịp của đúng thư mục cài (tools/setup/nhip-setup.ps1 -Viec Dung: POST /api/shutdown rồi tắt
- *   tiến trình còn sót), xoá thư mục mã cũ (js, css, tools…) để không sót tệp của bản trước; KHÔNG BAO GIỜ đụng du-lieu\,
+ * - Tắt Nhịp đang chạy (trước khi cài đè, trước khi gỡ) ở MỘT chỗ: tools\install.mjs --chi-tat (POST /api/shutdown rồi tắt
+ *   tiến trình còn sót, so cả đường dẫn 8.3), như trình cài zip, macOS. Cài đè: install.mjs của bản MỚI (bản cũ có thể chưa có
+ *   --chi-tat) cùng các mô-đun nó nạp (SELF_FILES) được giải ra {tmp}\nhip-tat, chạy bằng runtime\node.exe đang cài (không có
+ *   thì node.exe của gói). Gỡ: runtime\node.exe và tools\install.mjs trong thư mục cài (cùng bản với trình gỡ).
+ * - Cài đè: trước khi chép, tắt Nhịp của đúng thư mục cài, xoá thư mục mã cũ (js, css, tools…) để không sót tệp của bản trước; KHÔNG BAO GIỜ đụng du-lieu\,
  *   content\sessions\, content\_inbox\, tai-lieu\ (tệp README giữ chỗ chỉ chép khi chưa có, data\content.js cũng vậy). Xong
  *   chạy tools\install.mjs tại chỗ (--no-shortcuts --no-open): ghi dấu nhận bản cài, chuyển dữ liệu TOEIC Grader cũ, dựng lại
  *   data\content.js từ bài học của máy, trỏ MCP tới Node kèm gói. Bản cài từ zip ở cùng thư mục: gỡ mục Ứng dụng cũ (NhipTOEIC)
@@ -15,7 +18,7 @@
  * - Gỡ: hộp thoại "Gỡ, giữ dữ liệu học" / "Gỡ sạch (dữ liệu học vào Thùng rác)" / Huỷ (không hẹn giờ: hết giờ là bấm nút mặc
  *   định, có thể mất dữ liệu học). Rồi chạy lại chính trình gỡ ở chế độ /SILENT với lựa chọn đó: Inno chỉ hỏi "có chắc gỡ"
  *   SAU InitializeUninstall, mà việc xoá phải làm TRONG InitializeUninstall (chỉ ở đó mới huỷ được cả lượt gỡ). Lượt chạy lại:
- *   tắt Nhịp + tiến trình còn sót, xoá tệp ứng dụng (kể cả engine\.venv của Nói & Viết), giữ dữ liệu học và dấu nhận bản cài.
+ *   tắt Nhịp + tiến trình còn sót (install.mjs --chi-tat), xoá tệp ứng dụng (kể cả engine\.venv của Nói & Viết), giữ dữ liệu học và dấu nhận bản cài.
  *   Còn tệp không xoá được (bị khoá) thì báo đúng tệp đó và trả False: Inno huỷ lượt gỡ nên mục Ứng dụng, lối tắt, unins000.exe
  *   còn nguyên, khởi động lại máy rồi gỡ lại được. Gỡ sạch: sau khi tệp ứng dụng đã hết mới gom dữ liệu học vào một thư mục rồi
  *   chuyển vào Thùng rác (lỗi thì trả về chỗ cũ, báo lại, không xoá gì).
@@ -28,6 +31,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SELF_FILES } from '../install.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SETUP_PS1 = path.resolve(HERE, '..', 'setup', 'nhip-setup.ps1');
@@ -37,6 +41,9 @@ export const VIETNAMESE_ISL = path.resolve(HERE, '..', '..', 'engine', 'scripts'
 export const APP_GUID = '7E4B2C1A-5D3F-4A8E-9B6C-2F1D0E8A7C35';
 /** Bản thử (--setup-thu): tên, AppId, thư mục riêng, để kiểm thử cài → gỡ trên máy có bản cài thật mà không đụng tới nó. */
 export const TEST_GUID = '7E4B2C1A-5D3F-4A8E-9B6C-2F1D0E8A7C36';
+
+/** Tệp trình cài giải ra thư mục tạm để chạy install.mjs --chi-tat của bản mới (ExtractTemporaryFile tìm theo tên tệp: phải duy nhất trong gói). */
+export const STOPPER_FILES = [...SELF_FILES.map((f) => f.replace(/\//g, '\\')), 'runtime\\node.exe'];
 
 /** Thư mục mã của bản cài: xoá trước khi chép bản mới (không bao giờ là dữ liệu học). */
 export const APP_DIRS = ['assets', 'css', 'js', 'tools', 'docs', 'content\\schema', 'content\\examples', 'engine\\src', '.claude\\skills\\them-bai-hoc'];
@@ -146,6 +153,9 @@ ${APP_DIRS.map((d) => `Type: filesandordirs; Name: "{app}\\${d}"`).join('\n')}
 ${ZIP_ONLY_FILES.map((f) => `Type: files; Name: "{app}\\${f}"`).join('\n')}
 
 [Files]
+; Giải ra thư mục tạm khi cài đè (PrepareToInstall: tắt Nhịp bằng install.mjs --chi-tat của bản mới). Đặt đầu tiên: nén liền khối
+; (SolidCompression) thì tệp ở đầu giải nhanh, không phải giải cả gói
+${STOPPER_FILES.map((f) => `Source: "${stage}\\${f}"; DestDir: "{tmp}"; Flags: dontcopy`).join('\n')}
 Source: "${stage}\\*"; DestDir: "{app}"; Excludes: "\\data\\content.js,${PLACEHOLDERS.map((p) => `\\${p}`).join(',')}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; data\\content.js đã có là bản dựng từ bài học của máy: giữ, tools\\install.mjs dựng lại sau khi chép
 Source: "${stage}\\data\\content.js"; DestDir: "{app}\\data"; Flags: onlyifdoesntexist
@@ -239,7 +249,7 @@ begin
   end;
 end;
 
-{ Câu báo Nhịp đang chạy mà không tắt được (mã 3, 4 của nhip-setup.ps1 -Viec Dung), như runningMsg của install.mjs. }
+{ Câu báo Nhịp đang chạy mà không tắt được (mã 3, 4 của install.mjs --chi-tat), như runningMsg của install.mjs. }
 function RunningMsg(Code: Integer; const Next: String): String;
 begin
   if Code = 3 then
@@ -248,15 +258,74 @@ begin
     Result := 'Nhịp đang chạy ngầm và chưa tắt được. Đóng các thẻ trình duyệt đang mở Nhịp (hoặc khởi động lại máy) rồi ' + Next + '.';
 end;
 
-{ Tắt Nhịp của đúng thư mục này. '' khi đã tắt hoặc không chạy; còn lại là câu báo lỗi. }
-function StopNhip(const Dir, Next: String): String;
+{ Chạy Node với install.mjs --chi-tat cho thư mục Dir (thư mục làm việc: thư mục tạm, không giữ thư mục cài). Trả mã thoát của
+  install.mjs (0 đã tắt hoặc không chạy, 3 bản cũ có cửa sổ riêng, 4 không tắt được); -1 không chạy được; -2 thiếu tệp. }
+function RunStopper(const Node, Script, Dir: String): Integer;
+var
+  Code: Integer;
+begin
+  if (Node = '') or (Script = '') or not FileExists(Node) or not FileExists(Script) then begin
+    Result := -2;
+    Exit;
+  end;
+  if Exec(Node, '"' + Script + '" --chi-tat --target "' + Dir + '"', GetTempDir(), SW_HIDE, ewWaitUntilTerminated, Code) then
+    Result := Code
+  else
+    Result := -1;
+end;
+
+{ Trình cài: giải một tệp của gói ra thư mục tạm rồi chép vào chỗ của nó trong thư mục nhip-tat. }
+function PlaceTemp(const Name, Dest: String): Boolean;
+begin
+  ExtractTemporaryFile(Name);
+  Result := FileCopy(ExpandConstant('{tmp}\\') + Name, Dest, False);
+end;
+
+{ Trình cài: install.mjs của BẢN MỚI cùng các mô-đun nó nạp, giải ra thư mục tạm nhip-tat (bản đã cài có thể là bản cũ chưa có
+  --chi-tat). Trả đường dẫn install.mjs; rỗng khi không giải được. }
+function NewStopper(): String;
+var
+  D: String;
+begin
+  Result := '';
+  D := ExpandConstant('{tmp}\\nhip-tat');
+  try
+    ForceDirectories(D + '\\lib');
+${SELF_FILES.map((f) => { const n = f.split('/').pop(); return `    if not PlaceTemp(${pas(n)}, D + ${pas(f === 'tools/install.mjs' ? `\\${n}` : `\\lib\\${n}`)}) then Exit;`; }).join('\n')}
+    Result := D + '\\install.mjs';
+  except
+    Log('Không giải được install.mjs của bản mới: ' + GetExceptionMessage);
+  end;
+end;
+
+{ Trình cài: Node chạy install.mjs: runtime\\node.exe của bản đang cài nếu có, không thì node.exe của gói (giải ra thư mục tạm). }
+function SetupNode(const Dir: String): String;
+begin
+  Result := Dir + '\\runtime\\node.exe';
+  if FileExists(Result) then Exit;
+  Result := '';
+  try
+    ExtractTemporaryFile('node.exe');
+    Result := ExpandConstant('{tmp}\\node.exe');
+  except
+    Log('Không giải được node.exe: ' + GetExceptionMessage);
+  end;
+end;
+
+{ Tắt Nhịp của đúng thư mục này (install.mjs --chi-tat). Installing: trình cài (install.mjs bản mới, giải ra thư mục tạm); không
+  thì trình gỡ (runtime\\node.exe, tools\\install.mjs trong thư mục cài, cùng bản với trình gỡ). Rỗng khi đã tắt hoặc không chạy;
+  còn lại là câu báo lỗi. Thiếu Node hay install.mjs (thư mục cài hỏng) thì bỏ qua: Restart Manager là dự phòng. }
+function StopNhip(const Dir, Next: String; Installing: Boolean): String;
 var
   Code: Integer;
 begin
   Result := '';
-  Code := RunHelper('-Viec Dung -Target "' + Dir + '"');
+  if Installing then
+    Code := RunStopper(SetupNode(Dir), NewStopper(), Dir)
+  else
+    Code := RunStopper(Dir + '\\runtime\\node.exe', Dir + '\\tools\\install.mjs', Dir);
   if (Code = 3) or (Code = 4) then Result := RunningMsg(Code, Next)
-  else if Code <> 0 then Log('nhip-setup.ps1 -Viec Dung: mã ' + IntToStr(Code) + ' (bỏ qua, Restart Manager là dự phòng)');
+  else if Code <> 0 then Log('install.mjs --chi-tat: mã ' + IntToStr(Code) + ' (bỏ qua, Restart Manager là dự phòng)');
 end;
 
 { ---------- Cài ---------- }
@@ -277,7 +346,7 @@ begin
     Exit;
   end;
   WizardForm.PreparingLabel.Caption := CustomMessage('DungCai');
-  Result := StopNhip(Dir, 'chạy lại trình cài');
+  Result := StopNhip(Dir, 'chạy lại trình cài', True);
 end;
 
 { Bản cài từ zip ở đúng thư mục này có mục Ứng dụng riêng (NhipTOEIC, gỡ bằng Go-cai-dat-Nhip.cmd): gỡ mục đó, chỉ còn mục của Inno. }
@@ -535,7 +604,7 @@ begin
     Say('Không gỡ: ' + Dir + ' không phải thư mục cài Nhịp.', Interactive, True);
     Exit;
   end;
-  Msg := StopNhip(Dir, 'gỡ lại');
+  Msg := StopNhip(Dir, 'gỡ lại', False);
   if Msg <> '' then begin Say(Msg, Interactive, True); Exit; end;
 
   Sweep(Dir, '', False);

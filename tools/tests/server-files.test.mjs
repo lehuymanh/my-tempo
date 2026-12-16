@@ -193,7 +193,7 @@ test('Tệp tĩnh theo luồng: 206 đầu, cuối, hậu tố; 416; HEAD; nhi�
     r = await s.req('/', { method: 'HEAD' });
     assert.equal(r.status, 200);
     assert.ok(Number(r.headers.get('content-length')) > 0);
-    assert.match(r.headers.get('set-cookie'), /^nhip_token=/);
+    assert.match(r.headers.get('set-cookie'), new RegExp(`^nhip_token_${s.port}=`), 'cookie tên theo cổng');
   } finally { await s.close(); }
 });
 

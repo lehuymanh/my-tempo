@@ -27,6 +27,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildPackage } from './package.mjs';
 import { readZip } from './lib/zip.mjs';
+import { runPs } from './lib/ps.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const isWin = process.platform === 'win32';
@@ -57,11 +58,9 @@ function runCmd(file, args = [], opts = {}) {
   return spawnSync('cmd.exe', ['/d', '/s', '/c', line], { encoding: 'utf8', windowsHide: true, windowsVerbatimArguments: true, timeout: 20 * 60000, ...opts });
 }
 
-/** Biến môi trường cho powershell.exe: bỏ PSModulePath (thừa hưởng từ PowerShell 7 thì Windows PowerShell nạp nhầm module của bản 7). */
-const psEnv = (extra = {}) => Object.fromEntries(Object.entries({ ...process.env, ...extra }).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
+/** powershell.exe qua tools/lib/ps.mjs (bỏ PSModulePath ở một chỗ). */
 function powershell(script, opts = {}) {
-  return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
-    { encoding: 'utf8', windowsHide: true, timeout: 120000, ...opts, env: psEnv(opts.env || {}) });
+  return runPs(script, { timeout: 120000, ...opts });
 }
 
 /** data/content.js → số buổi học (đọc khối JSON sau "window.TA_CONTENT ="). */

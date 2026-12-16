@@ -6,7 +6,8 @@
  *   node tools/server.mjs [--port 5180] [--data du-lieu] [--open]
  *
  * Chỉ nghe 127.0.0.1. Bảo vệ: Host phải là 127.0.0.1/localhost đúng cổng (421); /api/* từ chối Origin lạ và
- * Origin: null (403); cần cookie nhip_token (HttpOnly, SameSite=Strict) do chính trang của máy chủ nhận (401);
+ * Origin: null (403); cần cookie nhip_token_<cổng> (HttpOnly, SameSite=Strict; tên cũ nhip_token vẫn nhận) do chính trang của
+ * máy chủ nhận (401);
  * yêu cầu ghi phải có header X-Nhip: 1 (trang lạ không gửi được nếu không qua preflight, mà máy chủ không trả CORS).
  *
  * API (JSON): GET /api/health · GET /api/state · POST /api/tx {client, ops} · POST /api/import (tệp "Xuất sao lưu")
@@ -66,6 +67,7 @@ import { createEngine, defaultCommand } from './lib/engine.mjs';
 import { createYoutubeSetup } from './lib/youtube-setup.mjs';
 import { LIMITS, HttpError, limitFor, sizeText, declaredLength, freeSpace, sendFile, receive, moveInto, writeJsonAtomic, cleanTemp, createUploads, tempName, DAY_MS } from './lib/stream.mjs';
 import { TYPES, isPublicPath, SECURITY_HEADERS, APP_CSP, allowedHosts } from './lib/public.mjs';
+import { tokenCookie, cookieHeaderFor, LEGACY_COOKIE } from './lib/cookie.mjs';
 import { installPackage, sweepStale } from './lib/visual-dict-pack.mjs';
 import { readSyncConfig, writeSyncConfig, validateSyncDir, detectCloudDirs, runCloudBackup, backupErrorReason } from './lib/cloud-backup.mjs';
 
@@ -282,7 +284,10 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     try { return JSON.parse(buf.toString('utf8')); } catch { throw Object.assign(new Error('JSON hỏng'), { status: 400 }); }
   }
   const cookies = (req) => Object.fromEntries(String(req.headers.cookie || '').split(';').map((x) => x.trim().split('=')).filter((x) => x[0]).map(([k, ...v]) => [k, v.join('=')]));
-  const cookieHeader = `nhip_token=${token}; HttpOnly; SameSite=Strict; Path=/`;
+  // Tên cookie theo cổng (tools/lib/cookie.mjs): hai Nhịp ở hai cổng không ghi đè mã của nhau. Tên cũ nhip_token vẫn được nhận
+  // (trang mở từ bản trước chưa tải lại); tải lại trang thì nhận cookie tên mới
+  const cookieName = tokenCookie(port);
+  const cookieHeader = `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/`;
   // So mã thông báo trong thời gian không đổi (timingSafeEqual cần hai bộ đệm cùng độ dài)
   const tokenBuf = Buffer.from(token);
   const tokenOk = (v) => { const b = Buffer.from(String(v ?? '')); return b.length === tokenBuf.length && crypto.timingSafeEqual(b, tokenBuf); };
@@ -1033,7 +1038,8 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
         const origin = req.headers.origin;
         // Origin của trang mình luôn là "http://" + máy:cổng (trình duyệt không bao giờ gửi thiếu scheme)
         if (origin !== undefined && !(String(origin).startsWith('http://') && hosts.has(String(origin).slice(7).toLowerCase()))) return fail(res, 403, 'Origin không được phép');
-        if (!tokenOk(cookies(req).nhip_token)) return fail(res, 401, 'thiếu mã thông báo: tải lại trang');
+        const jar = cookies(req);
+        if (!(tokenOk(jar[cookieName]) || tokenOk(jar[LEGACY_COOKIE]))) return fail(res, 401, 'thiếu mã thông báo: tải lại trang');
         return await api(req, res, url);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'chỉ GET');
@@ -1169,18 +1175,50 @@ export async function isNhipRunning(url, { fetchImpl = fetch, timeoutMs = 800 } 
   }
 }
 
+/**
+ * Nhịp đang nghe ở cổng này có phải của thư mục dữ liệu này không: nó nhận mã thông báo trong <dataDir>/.token (mỗi thư mục dữ
+ * liệu một mã riêng). Không có mã (thư mục dữ liệu mới) thì chắc chắn không phải.
+ */
+export async function servesDataDir(port, dataDir, { fetchImpl = fetch, timeoutMs = 1500 } = {}) {
+  let token = '';
+  try { token = fs.readFileSync(path.join(dataDir, '.token'), 'utf8').trim(); } catch { return false; }
+  if (!/^[0-9a-f]{64}$/.test(token)) return false;
+  try {
+    const r = await fetchImpl(`http://127.0.0.1:${port}/api/health`, { headers: { cookie: cookieHeaderFor(port, token), connection: 'close' }, signal: AbortSignal.timeout(timeoutMs) });
+    const j = r.status === 200 ? await r.json().catch(() => ({})) : (await r.body?.cancel?.().catch(() => {}), {});
+    return j.app === APP_ID;
+  } catch { return false; }
+}
+
+/**
+ * Việc cần làm khi cổng đã có Nhịp chạy: 'mo' (đúng Nhịp của thư mục dữ liệu này: chỉ mở trình duyệt), 'khac' (Nhịp của thư mục
+ * dữ liệu khác, vd. bản cài ở 5180 khi chạy thử với --data .tmp/du-lieu: không nhận nó là mình), null (cổng chưa có Nhịp).
+ */
+export async function runningInstance(port, dataDir, { fetchImpl = fetch } = {}) {
+  const url = `http://127.0.0.1:${port}/`;
+  if (!(await isNhipRunning(url, { fetchImpl }))) return null;
+  return (await servesDataDir(port, dataDir, { fetchImpl })) ? 'mo' : 'khac';
+}
+
 async function main() {
   const a = args(process.argv.slice(2));
   const port = Number(a.port || process.env.NHIP_PORT || DEFAULT_PORT);
   const url = `http://127.0.0.1:${port}/`;
-  // Đã có Nhịp chạy ở cổng này (đúng chữ ký Nhịp, không nhận nhầm dịch vụ lạ): chỉ mở trình duyệt
-  if (await isNhipRunning(url)) {
+  const dataDir = path.resolve(a.data || path.join(ROOT, 'du-lieu'));
+  // Đã có Nhịp chạy ở cổng này (đúng chữ ký Nhịp, không nhận nhầm dịch vụ lạ). Của chính thư mục dữ liệu này thì chỉ mở trình
+  // duyệt; của thư mục dữ liệu khác thì báo, không mở trang của nó như thể là mình
+  const running = await runningInstance(port, dataDir);
+  if (running === 'mo') {
     console.log(`Nhịp đã chạy tại ${url}`);
     if (a.open) openBrowser(url);
     return;
   }
+  if (running === 'khac') {
+    console.error(`Cổng ${port} đang có một Nhịp khác chạy (dùng thư mục dữ liệu khác, không phải ${dataDir}). Chạy với --port <cổng khác>.`);
+    process.exitCode = 1;
+    return;
+  }
   let app;
-  const dataDir = path.resolve(a.data || path.join(ROOT, 'du-lieu'));
   const portFile = path.join(dataDir, PORT_FILE);
   // Tắt một lần (Ctrl+C, đóng cửa sổ, lệnh tắt, tự tắt): đóng máy chủ, bộ máy, sao lưu hằng ngày, CSDL; xoá tệp cổng của mình.
   // Ctrl+C lần nữa khi đang tắt dở: đóng CSDL, xoá tệp cổng rồi thoát ngay.

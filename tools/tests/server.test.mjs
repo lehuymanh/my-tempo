@@ -164,7 +164,7 @@ test('Máy chủ: bảo vệ (Host, Origin, mã thông báo, X-Nhip, Content-Typ
     r.end();
   });
   try {
-    assert.match(s.cookie, /^nhip_token=[0-9a-f]{64}$/);
+    assert.match(s.cookie, new RegExp(`^nhip_token_${s.port}=[0-9a-f]{64}$`), 'cookie tên theo cổng (tools/lib/cookie.mjs)');
     assert.match(s.html, /<meta name="nhip-server" content="1">/);
     assert.equal(await raw({ Host: 'evil.example:80', Cookie: s.cookie }), 421, 'Host lạ (DNS rebinding)');
     assert.equal((await fetch(`${s.base}/api/health`)).status, 401, 'thiếu cookie');
