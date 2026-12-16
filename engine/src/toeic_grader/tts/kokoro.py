@@ -237,8 +237,9 @@ def _default_session_factory(model_path: Path) -> Any:
     return _open_session(ort, model_path, _session_options(ort))
 
 
-# The optimized graph that onnxruntime builds at load time is saved once and loaded from then on,
-# which roughly halves the load (about 0.9 s down to 0.5 s for fp16 on a 4-core VM). The saved
+# The optimized graph that onnxruntime builds at load time is saved once (ORT format, built at
+# ORT_ENABLE_ALL) and then loaded with optimizations off, which roughly halves the load (about
+# 0.9 s down to 0.5 s for fp16 on a 4-core VM, same audio). The saved
 # graph can hold layouts for this CPU and this onnxruntime build, so it is made on the learner's
 # own machine, named after the model's SHA-256, the onnxruntime version, the OS and the CPU type,
 # and thrown away (back to the original model) if it ever fails to load.
@@ -247,7 +248,7 @@ OPTIMIZED_DIR_NAME = "tts-optimized"
 
 def optimized_model_name(art: ModelArtifact, ort_version: str) -> str:
     machine = (platform.machine() or "cpu").lower()
-    return f"{art.variant}-{art.sha256[:16]}-ort{ort_version}-{sys.platform}-{machine}.onnx"
+    return f"{art.variant}-{art.sha256[:16]}-ort{ort_version}-{sys.platform}-{machine}.ort"
 
 
 def _remove_quietly(path: Path) -> None:
@@ -279,6 +280,7 @@ def load_session_with_optimized_cache(
             opts = _session_options(ort)
             # Already optimized: loading it again with optimizations on would redo the work.
             opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+            opts.add_session_config_entry("session.load_model_format", "ORT")
             return _open_session(ort, cached, opts), "optimized"
         except Exception as exc:
             log.info("Optimized Kokoro model unusable, rebuilding: %s", type(exc).__name__)
@@ -289,6 +291,9 @@ def load_session_with_optimized_cache(
         folder.mkdir(parents=True, exist_ok=True)
         opts = _session_options(ort)
         opts.optimized_model_filepath = str(tmp)
+        # ORT format, not .onnx: an fp16 graph saved as .onnx after full optimization plays
+        # different audio (measured max difference 0.27-0.57); the .ort file plays the same.
+        opts.add_session_config_entry("session.save_model_format", "ORT")
         sess = _open_session(ort, model_path, opts)
     except Exception as exc:
         _remove_quietly(tmp)

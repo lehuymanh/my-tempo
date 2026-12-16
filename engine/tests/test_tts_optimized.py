@@ -106,6 +106,8 @@ def test_builds_once_then_reuses_with_same_output(tmp_path: Path, model: Path) -
     saved = folder / optimized_model_name(ART, ort.__version__)
     assert saved.is_file() and saved.stat().st_size > 0
     assert not list(folder.glob("*.tmp"))
+    # Saved in ORT format (flatbuffer with the "ORTM" identifier), not as an .onnx protobuf.
+    assert saved.read_bytes()[4:8] == b"ORTM"
     np.testing.assert_allclose(_run(sess), _plain(model), rtol=1e-6, atol=1e-6)
 
     sess2, source2 = load_session_with_optimized_cache(model, ART, folder)
@@ -116,7 +118,7 @@ def test_builds_once_then_reuses_with_same_output(tmp_path: Path, model: Path) -
 def test_name_ties_file_to_model_runtime_and_machine() -> None:
     name = optimized_model_name(ART, "1.2.3")
     assert name.startswith("fp16-" + "ab" * 8 + "-ort1.2.3-")
-    assert name.endswith(".onnx")
+    assert name.endswith(".ort")
     other = ModelArtifact(**{**ART.__dict__, "sha256": "cd" * 32})
     assert optimized_model_name(other, "1.2.3") != name
     assert optimized_model_name(ART, "1.2.4") != name
@@ -140,7 +142,7 @@ def test_older_saved_graphs_of_the_variant_are_removed(tmp_path: Path, model: Pa
     old.write_bytes(b"old")
     leftover = folder / f"{optimized_model_name(ART, ort.__version__)}.999.tmp"
     leftover.write_bytes(b"half")
-    other_variant = folder / "int8-0000-ort0.0.1-x-y.onnx"
+    other_variant = folder / "int8-0000-ort0.0.1-x-y.ort"
     other_variant.write_bytes(b"keep")
     load_session_with_optimized_cache(model, ART, folder)
     assert not old.exists() and not leftover.exists()
@@ -161,7 +163,7 @@ def test_delete_model_removes_saved_graphs(tmp_path: Path) -> None:
     folder = eng.optimized_dir
     assert folder == cfg.paths.data_dir / OPTIMIZED_DIR_NAME
     folder.mkdir(parents=True)
-    (folder / "fp16-x.onnx").write_bytes(b"x")
+    (folder / "fp16-x.ort").write_bytes(b"x")
     eng.delete_model()
     assert not list(folder.iterdir())
     assert eng.status()["optimized"] is False
