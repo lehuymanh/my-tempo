@@ -1,5 +1,5 @@
 /**
- * Bộ phân tích phụ đề TA.subtitles (js/domain/subtitles.js, docs/ke-hoach-v3.md §B2): bảng mã, từng định dạng, nhận dạng,
+ * Bộ phân tích phụ đề TA.subtitles (js/domain/subtitles.js, docs/luu-tru/ke-hoach-v3.md §B2): bảng mã, từng định dạng, nhận dạng,
  * dọn cue (cuộn của YouTube, chồng lấn, thẻ âm thanh, người nói), tách câu, nhóm, độ khó, dán lời thoại, WebVTT.
  * Nạp qua tools/lib/domain-loader.mjs như lệnh CLI và MCP (cùng một mã với ứng dụng). Fixture tự soạn, không chép phụ đề thật,
  * không tải gì từ mạng.

@@ -2,8 +2,8 @@
 
 Nguồn sự thật cho mọi trang **ngoài màn thi**. Mọi lần sửa giao diện đọc file này trước. Tham chiếu:
 **GOV.UK Design System**, số đo ở [docs/design/reference-tokens.md](docs/design/reference-tokens.md); kế
-hoạch ở [docs/PLAN_TASTE_UI.md](docs/PLAN_TASTE_UI.md). Thay cho §3 của
-[docs/PLAN_UI_REDESIGN.md](docs/PLAN_UI_REDESIGN.md).
+hoạch ở [docs/luu-tru/PLAN_TASTE_UI.md](docs/luu-tru/PLAN_TASTE_UI.md). Thay cho §3 của
+[docs/luu-tru/PLAN_UI_REDESIGN.md](docs/luu-tru/PLAN_UI_REDESIGN.md).
 
 ## 1. Phong cách
 

@@ -1,5 +1,5 @@
 /**
- * Lõi từ điển offline (docs/ke-hoach-v3.md §A1): bộ dựng tools/dict-build.mjs (đọc nguồn, tất định, tải qua createClient
+ * Lõi từ điển offline (docs/luu-tru/ke-hoach-v3.md §A1): bộ dựng tools/dict-build.mjs (đọc nguồn, tất định, tải qua createClient
  * với dữ liệu giả), cách tra tools/lib/dict-core.mjs, và lõi thật data/tu-dien-loi.js đã commit (dạng bất quy tắc, họ
  * từ, danh từ không đếm được, phiên âm hợp lệ). Không gọi mạng.
  */

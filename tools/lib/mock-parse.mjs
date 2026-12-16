@@ -1,5 +1,5 @@
 /**
- * Bộ phân tích chữ cho đề thi thử (docs/ke-hoach-v3.md §C2; quy trình: docs/agent/de-thi.md). Hàm thuần, không đụng đĩa:
+ * Bộ phân tích chữ cho đề thi thử (docs/luu-tru/ke-hoach-v3.md §C2; quy trình: docs/agent/de-thi.md). Hàm thuần, không đụng đĩa:
  *
  *   parseQuestionBlocks(markdown)       → [{ no, prompt, options }]  khối đề "101. … (A) … (B) … (C) … (D) …" từ chữ của lệnh read
  *   parseQuestionBlocksReport(markdown) → { blocks, skipped, notes, duplicates }  như trên, kèm các khối bị bỏ và lý do, và các số câu

@@ -1,5 +1,5 @@
 /**
- * YouTube nhúng cho bài chép chính tả (docs/ke-hoach-v3.md §B3, §9): chỉ khi mở Nhịp bằng Nhip.cmd (http://127.0.0.1).
+ * YouTube nhúng cho bài chép chính tả (docs/luu-tru/ke-hoach-v3.md §B3, §9): chỉ khi mở Nhịp bằng Nhip.cmd (http://127.0.0.1).
  *
  * An toàn và riêng tư:
  *   - Không nạp script của bên thứ ba (không có iframe_api). Một <iframe> tới www.youtube-nocookie.com/embed/<id>?enablejsapi=1&origin=…

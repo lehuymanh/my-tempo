@@ -1,4 +1,4 @@
-"""Smoke-test the Windows installer as a fresh machine would see it (docs/PLAN_PACKAGING.md §8).
+"""Smoke-test the Windows installer as a fresh machine would see it (docs/luu-tru/PLAN_PACKAGING.md §8).
 
     uv run python scripts/smoke_windows.py dist/TOEIC-Speaking-Setup-<version>.exe
 

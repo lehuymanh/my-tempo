@@ -1,5 +1,5 @@
 /**
- * Dựng đề thi thử (docs/ke-hoach-v3.md §C2): lõi tools/lib/mock.mjs (createMock, quy ước tên tệp nghe và ảnh, khoá đáp án,
+ * Dựng đề thi thử (docs/luu-tru/ke-hoach-v3.md §C2): lõi tools/lib/mock.mjs (createMock, quy ước tên tệp nghe và ảnh, khoá đáp án,
  * parseQuestionBlocks, mock import XLSX/CSV/Aiken/GIFT, mock fill), lệnh `mock` của tools/content.mjs trên bản sao tạm của dự án,
  * POST /api/mock trên máy chủ tạm, công cụ MCP nhip_create_mock và trang #/mock/new (trong vm).
  */

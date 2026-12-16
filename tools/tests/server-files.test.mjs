@@ -1,5 +1,5 @@
 /**
- * Máy chủ cục bộ: tệp lớn theo luồng (tools/server.mjs, tools/lib/stream.mjs; docs/ke-hoach-v3.md §2.1).
+ * Máy chủ cục bộ: tệp lớn theo luồng (tools/server.mjs, tools/lib/stream.mjs; docs/luu-tru/ke-hoach-v3.md §2.1).
  * Range cho tệp tĩnh và /api/files/:id (206 đầu, cuối, hậu tố; 416; HEAD; nhiều vùng → 200); tải lên không đệm
  * (ghi dần ra đĩa, SHA-256 khớp, RSS không phình, tệp tạm không bao giờ được liệt kê); tải lên chia khúc kiểu tus (tạo,
  * PATCH, HEAD, 409, finish vào kho tệp hoặc hộp thư, huỷ, tối đa 2 phiên cùng nhận, dọn phiên cũ); trần 413, ổ đầy 507;

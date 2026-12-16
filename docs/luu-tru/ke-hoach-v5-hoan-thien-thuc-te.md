@@ -3,7 +3,7 @@
 - **Ngày lập:** 2026-12-06 (cập nhật hoàn tất toàn bộ lộ trình P1–P4 & phát hành `v2.0.0`: 2026-12-08)
 - **Mốc nền hiện tại:** hoàn tất đủ **P1a** (PR #15), **P1b** (PR #16), chuẩn UI Emil (PR #17), **P2** (PR #18), **P3** (PR #19, `e7c3a83`) và **P4** (`feat/p4-marker-backup-v2`, nâng bản `v2.0.0`)
 - **Chuẩn UI & kiểm chứng trình duyệt:** bộ skill `emil` (`https://github.com/emilkowalski/skills`, commit `f2a50de0df80`, tập con Web/CSS/UX, ưu tiên `AGENTS.md` + `docs/agent/sua-ma.md`); kiểm chứng giao diện mặc định bằng **Playwright 1-shot (`engine/.venv`, `tools/ui-smoke.py`)** — tiết kiệm ~6–30× token và khớp CI hơn `agent-browser`
-- **Tài liệu liên quan:** `AGENTS.md`, `docs/ke-hoach-v4-gop-noi-viet.md`, `docs/agent/noi-viet.md`, `docs/agent/sua-ma.md`, `docs/PROMPT-PHIEN-TIEP-THEO.md`
+- **Tài liệu liên quan:** `AGENTS.md`, `docs/luu-tru/ke-hoach-v4-gop-noi-viet.md`, `docs/agent/noi-viet.md`, `docs/agent/sua-ma.md`, `docs/luu-tru/PROMPT-PHIEN-TIEP-THEO.md`
 
 ---
 
@@ -46,7 +46,7 @@ Từ đối chiếu trên và thói quen học thực tế của người tự h
 
 ### Chặng P1a — Khép kín vòng luyện & chấm Nói & Viết (`G5c + G5d`) — ✅ Hoàn thành (PR #15, `c7b14d2`)
 
-- **Phạm vi đã hoàn thành (nối tiếp `docs/ke-hoach-v4-gop-noi-viet.md`):**
+- **Phạm vi đã hoàn thành (nối tiếp `docs/luu-tru/ke-hoach-v4-gop-noi-viet.md`):**
   - `G5c` (Phòng luyện tập): phòng luyện Speaking bấm giờ chuẩn bị/nói theo từng câu (`Q1–Q11`, thu âm `AudioWorklet` 16 kHz WAV, phát audio/video đề có mốc thời gian, nộp bài qua `/api/sw/*`); phòng luyện Writing (`Q1–Q8`, đồng hồ theo part, đếm từ, lưu nháp cục bộ + `ctx.guard`, nộp bài vào bộ máy Python).
   - `G5d` (Lịch sử & chấm điểm): danh sách lượt làm theo đề (`#/sw?tab=attempts`), màn xem điểm từng tiêu chí rubric TOEIC SW và nhận xét theo câu (`sw-review.js`, `sw-writing-review.js`), trạng thái chờ chấm/đã chấm qua MCP `toeic-speaking`, mục Cài đặt `#noi-viet`.
 - **Kết quả kiểm chứng:** `sw-p1a.test.mjs` `11/11`, `npm run check` `780/794` đạt (`0` trượt), duyệt trình duyệt Chromium thật (sáng/tối × `1366`/`1920`/`375`), CI `windows-latest` xanh, đã merge về `main`.
@@ -125,7 +125,7 @@ Từ đối chiếu trên và thói quen học thực tế của người tự h
 2. **P4.2 — Sao lưu vào thư mục đồng bộ đám mây trên máy (0 gọi mạng):** dựng `tools/lib/cloud-backup.mjs` (cấu hình riêng máy `<dataDir>/.backup-sync.json`, giữ `SCHEMA = 4`, kiểm đường dẫn an toàn chặn UNC/`..`/hệ thống/`root`/`dataDir`/`.git`, ghi nguyên tử `.db` + `.json` + `noi-viet-*.sqlite3`, xoay vòng 14 bản), 3 route `/api/backup-sync*` trong `tools/server.mjs` + tự chạy hằng ngày khi bật, File System Access API ở `file://` (`js/domain/backup.js`, `js/features/settings.js`).
 3. **P4.3 — Gỡ Web tĩnh Grader cũ, chuyển dữ liệu cũ (Q9) & phát hành `v2.0.0` (`G9`):** gỡ toàn bộ 44 tệp `engine/src/toeic_grader/web/static/`, thư mục trùng `engine/toeic-coach-skill/`, và các test HTML tĩnh cũ; thu gọn `engine/` thành JSON API + MCP thuần; thêm `migrateLegacyGraderData` (Q9) vào `tools/install.mjs`; nâng `package.json` lên `2.0.0`, thêm `CHANGELOG.md` vào `tools/package.mjs`, cập nhật `README.md` và `huong-dan.html`.
 
-**Sau P4:** cài, mở, gỡ đơn giản trên Windows và macOS (PR #21, `8e16ef5`); chặng tiếp theo **P5** (phát hành `v2.1.0`, nút cài Nói & Viết, bền vững PowerShell và Mac Intel) ở `docs/ke-hoach-p5-phat-hanh-va-dung-that.md`.
+**Sau P4:** cài, mở, gỡ đơn giản trên Windows và macOS (PR #21, `8e16ef5`); chặng tiếp theo **P5** (phát hành `v2.1.0`, nút cài Nói & Viết, bền vững PowerShell và Mac Intel) ở `docs/luu-tru/ke-hoach-p5-phat-hanh-va-dung-that.md`.
 
 ---
 

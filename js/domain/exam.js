@@ -1,6 +1,6 @@
 /**
  * Thi thử trên máy (#/exam/:id): máy trạng thái thuần của một lần thi, lưu trong `exercise.examRun` (dữ liệu của người
- * học; docs/ke-hoach-v3.md §2.2, §C1; ADR-005 §3.1, §3.3). Giao diện ở js/features/exam.js.
+ * học; docs/luu-tru/ke-hoach-v3.md §2.2, §C1; ADR-005 §3.1, §3.3). Giao diện ở js/features/exam.js.
  *
  *   giới thiệu → directions(Part) → listening(câu) → directions(Part 5) → reading(câu) ⇄ review → confirm → kết quả
  *
@@ -25,7 +25,7 @@
  * đề thi thử mang điểm ước tính trong khối `estimate` (recordEstimate). Mọi lần làm được giữ trong `attempts`, nên lịch sử
  * để so sánh (compare, scoreTimeline) đọc thẳng từ đó, không cần vùng dữ liệu riêng.
  *
- * Màn kết quả (C3, docs/ke-hoach-v3.md §C3): timing() (thời gian từng câu theo mốc chọn đáp án, câu trả lời phút cuối, câu
+ * Màn kết quả (C3, docs/luu-tru/ke-hoach-v3.md §C3): timing() (thời gian từng câu theo mốc chọn đáp án, câu trả lời phút cuối, câu
  * bỏ trống, thời gian phần đọc so với giới hạn), compare() (so với các lần trước của đề, và điểm thi thử theo thời gian).
  * Phòng thi tô câu băng đang đọc theo mốc (currentCue, playingIdxs). Đường mở bài dùng chung: routeFor(), examFirst().
  * Luyện: vào một màn của phần nghe bằng thao tác tay (Next, Back, bấm số câu, Tiếp tục sau màn đáp án Part) thì băng tới chỗ của

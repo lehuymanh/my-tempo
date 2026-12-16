@@ -1,5 +1,5 @@
 /**
- * Thi thử trên máy (docs/ke-hoach-v3.md §C1): máy trạng thái TA.exam (js/domain/exam.js) với đồng hồ giả — thứ tự câu,
+ * Thi thử trên máy (docs/luu-tru/ke-hoach-v3.md §C1): máy trạng thái TA.exam (js/domain/exam.js) với đồng hồ giả — thứ tự câu,
  * màn, Listening theo băng (một tệp có mốc, nhiều tệp có khoảng nghỉ), Reading có hạn chót tuyệt đối, Review, đánh dấu,
  * nộp bài (sớm, hết giờ), tải lại trang giữa chừng, điểm ước tính bật/tắt, chế độ Luyện, chỉ dùng bàn phím; trang
  * #/exam/:id (js/features/exam.js) vẽ được mọi màn với bài mẫu đề thi thử và bài mẫu nghe Part 1–4; nút "Vào phòng thi",

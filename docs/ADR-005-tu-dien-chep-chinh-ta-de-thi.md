@@ -1,6 +1,6 @@
 # ADR-005: Từ điển tự động, nghe chép chính tả, đề thi thử trên máy
 
-**Status:** Đang thực hiện (từ 2026-10-02): người học chọn các phương án khuyến nghị; đợt 0, B1, C1, A1 + A2 đã vào `main`, B2 và C2 dở dang. Tiến độ, tồn đọng và cách tiếp tục: `docs/ke-hoach-v3.md` mục 0; phần còn lại của tệp này là nghiên cứu và lý do chọn.
+**Status:** Đang thực hiện (từ 2026-10-02): người học chọn các phương án khuyến nghị; đợt 0, B1, C1, A1 + A2 đã vào `main`, B2 và C2 dở dang. Tiến độ, tồn đọng và cách tiếp tục: `docs/luu-tru/ke-hoach-v3.md` mục 0; phần còn lại của tệp này là nghiên cứu và lý do chọn.
 **Deciders:** người học (chủ dự án).
 **Liên quan:** ADR-003 (giọng đọc, máy chủ SQLite, MCP), ADR-004 (phiên âm Wiktionary, chính tả Windows, ảnh, gói Windows).
 
@@ -200,7 +200,7 @@ Nguyên tắc: **từ điển là lớp tham khảo, không thay nghĩa của gi
 | Phương án | Chuẩn xác | Offline | Công làm | Ghi chú |
 | --- | --- | --- | --- | --- |
 | A. Giữ Wiktionary, chỉ sửa bộ chuẩn hoá (tách ký hiệu, một quy ước đích) | nhất quán hơn, nhưng vẫn không biết lúc nào sai | như nay | 2 ngày | thiếu nhân chứng |
-| **B. Wiktionary + quy ước OALD + kiểm chéo offline (CMUdict cho Mỹ, Britfone cho Anh, OEWN làm bộ đệm có từ loại) + kiểm tra hợp lệ + bộ vàng 300 mục** | cao: tự chấp nhận 90–96%, phần còn lại có cờ với lý do | kiểm chéo offline cho tập từ TOEIC | 5–7 ngày | **Khuyên.** Chi tiết ở `docs/ke-hoach-v3.md` §A2 |
+| **B. Wiktionary + quy ước OALD + kiểm chéo offline (CMUdict cho Mỹ, Britfone cho Anh, OEWN làm bộ đệm có từ loại) + kiểm tra hợp lệ + bộ vàng 300 mục** | cao: tự chấp nhận 90–96%, phần còn lại có cờ với lý do | kiểm chéo offline cho tập từ TOEIC | 5–7 ngày | **Khuyên.** Chi tiết ở `docs/luu-tru/ke-hoach-v3.md` §A2 |
 | C. Thay Wiktionary bằng Merriam-Webster Learner's (API) | tốt cho Mỹ, không có Anh, không được lưu | không | 2 ngày | trái mục tiêu offline và hai giọng |
 | D. Thêm bộ đoán phát âm (eSpeak NG) cho từ lạ | kém (không có số đo; GPL) | có | 2 ngày | không hợp quy tắc "không bịa" |
 | E. Từ điển thương mại (Oxford, Cambridge, Longman) | chuẩn nhất | — | — | không có giấy phép dữ liệu; chỉ dùng để gõ bộ vàng kiểm thử riêng |
@@ -336,7 +336,7 @@ Căn chỉnh bằng công cụ ngoài (aeneas, WhisperX, echogarden) để trợ
 
 ### 2.5 Tải video kèm phụ đề, tự tạo bài chép chính tả, có trợ lý (yêu cầu bổ sung ngày 2026-10-02)
 
-**Yêu cầu.** Người học tải lên một video và tệp phụ đề theo chuẩn phổ biến; hệ thống tự tạo bài chép chính tả, hoặc kết hợp trợ lý AI. Thiết kế chi tiết (bộ phân tích, màn hình, lệnh, kiểm thử) ở `docs/ke-hoach-v3.md` §B2; mục này ghi điều đã tra cứu và phương án.
+**Yêu cầu.** Người học tải lên một video và tệp phụ đề theo chuẩn phổ biến; hệ thống tự tạo bài chép chính tả, hoặc kết hợp trợ lý AI. Thiết kế chi tiết (bộ phân tích, màn hình, lệnh, kiểm thử) ở `docs/luu-tru/ke-hoach-v3.md` §B2; mục này ghi điều đã tra cứu và phương án.
 
 **Định dạng phụ đề phổ biến và đặc điểm** (đối chiếu đặc tả W3C trên GitHub, mã nguồn FFmpeg, pysubs2, Subtitle Edit, whisper):
 

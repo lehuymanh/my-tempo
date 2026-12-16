@@ -323,7 +323,7 @@ test('Sao lưu hỏng bị từ chối trước khi hỏi; dữ liệu hỏng đ
   assert.ok(ok.summary.vocab > 0);
 });
 
-// ---------- Bản dữ liệu 4: chép chính tả, thi thử, từ điển (docs/ke-hoach-v3.md §2.2) ----------
+// ---------- Bản dữ liệu 4: chép chính tả, thi thử, từ điển (docs/luu-tru/ke-hoach-v3.md §2.2) ----------
 test('Bản 4: mảng dictations, cài đặt chép chính tả, thi thử, từ điển; dữ liệu bản 3 giữ nguyên; giá trị hỏng về mặc định', () => {
   const d = TA.store.defaults();
   assert.deepEqual(clone(d.dictations), []);
@@ -1584,7 +1584,7 @@ test('check(): audio/ảnh sai định dạng hoặc đặt nhầm trường đ�
   assert.match(w(3), /\.heic/);
 });
 
-// ---------- Schema nội dung bản 4: chép chính tả, đề thi thử, từ điển (docs/ke-hoach-v3.md §2.3) ----------
+// ---------- Schema nội dung bản 4: chép chính tả, đề thi thử, từ điển (docs/luu-tru/ke-hoach-v3.md §2.3) ----------
 test('check(): bài chép chính tả (dictations): id, nguồn và tệp, mốc tăng dần, chồng lấn ≤ 0,2 s là lỗi; câu dài, nhiều từ, focus ngoài bài là lưu ý', () => {
   const WAV = 'content/examples/2026-10-02-vi-du-nghe-part1-4/media/p3-hoi-thoai-1.wav';
   const seg = (start, end, text = 'Did you call the caterer?') => ({ start, end, text });
@@ -3531,7 +3531,7 @@ test('TA.toeic.partOfNo theo đề 200 câu (1–6, 7–31, 32–70, 71–100, 1
   assert.deepEqual(['1', 4, '5', 7, '8', null].map(T.sectionOfPart), ['L', 'L', 'R', 'R', null, null]);
 });
 
-// ---------- Chép chính tả: câu đến lượt ôn (TA.dictations.dueSegments, docs/ke-hoach-v3.md §B1) ----------
+// ---------- Chép chính tả: câu đến lượt ôn (TA.dictations.dueSegments, docs/luu-tru/ke-hoach-v3.md §B1) ----------
 test('dueSegments: câu chưa đạt 0,8 đến hạn từ hôm sau, 0,8–0,95 sau 3 ngày, từ 0,95 là xong; câu chưa chép không đến hạn', () => {
   const s = TA.store.defaults();
   const D = TA.dictations;

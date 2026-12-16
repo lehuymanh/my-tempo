@@ -1,6 +1,6 @@
 /**
  * Lỗi tìm được khi chạy thử đầu cuối trong trình duyệt thật (Chromium; Nhip.cmd và index.html) cho chép chính tả từ video,
- * từ điển, phòng thi và trang Tạo đề thi thử (docs/ke-hoach-v3.md mục 0.2, việc 1b). Mỗi test dưới đây tái hiện đúng một lỗi đã sửa:
+ * từ điển, phòng thi và trang Tạo đề thi thử (docs/luu-tru/ke-hoach-v3.md mục 0.2, việc 1b). Mỗi test dưới đây tái hiện đúng một lỗi đã sửa:
  *   - Phòng thi, Luyện, phiếu trả lời: Next, Back, bấm số câu trong phần nghe không tua băng (js/features/exam.js withAudio, nay theo
  *     quy tắc chung TA.exam.navAudio cho cả ba kiểu băng: tools/tests/exam-nav-audio.test.mjs).
  *   - Chép chính tả: bấm X ở lượt ôn mở từ "Ôn ngay" (?on=1) khi chưa kiểm tra câu nào không thoát được (js/features/dictation.js).

@@ -1,4 +1,4 @@
-"""TOEIC Writing practice sessions (docs/PLAN_WRITING.md W1): create, autosave answers, finish.
+"""TOEIC Writing practice sessions (docs/luu-tru/PLAN_WRITING.md W1): create, autosave answers, finish.
 
 Disk layout: <data_dir>/writing_sessions/<session_id>/
     exam.json   snapshot of the writing.json used (the test may later be edited or deleted)

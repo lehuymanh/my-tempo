@@ -2,7 +2,7 @@
 
 Đo ngày 04/12/2026 trên design-system.service.gov.uk (GOV.UK Frontend v5, giao diện mới 2025) bằng
 `getComputedStyle` và đọc luật CSS của trang, cửa sổ 1000 px (desktop, ≥ 641 px) và 375 px (điện thoại).
-Kế hoạch: [../PLAN_TASTE_UI.md](../PLAN_TASTE_UI.md). Chỉ lấy số đo; không dùng logo vương miện, font GDS
+Kế hoạch: [../luu-tru/PLAN_TASTE_UI.md](../luu-tru/PLAN_TASTE_UI.md). Chỉ lấy số đo; không dùng logo vương miện, font GDS
 Transport (font riêng) hay chữ của họ.
 
 Ghi chú đo: màn hình đo có tỉ lệ điểm ảnh 1,5 nên viền hiện thành 0,67 / 2,67 / 4,67 px. Giá trị CSS gốc

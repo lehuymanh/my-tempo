@@ -1,5 +1,5 @@
 /**
- * Validator nội dung gọi validateIpa (docs/ke-hoach-v3.md mục 0.2, tồn đọng 5): phiên âm của từ vựng ("ipa", "ipa2") sai ký
+ * Validator nội dung gọi validateIpa (docs/luu-tru/ke-hoach-v3.md mục 0.2, tồn đọng 5): phiên âm của từ vựng ("ipa", "ipa2") sai ký
  * hiệu hoặc thiếu trọng âm thành lưu ý ▲, không bao giờ thành lỗi ✖, và không bao giờ bị sửa (phiên âm của tài liệu là của
  * giáo viên: chỉ báo). Hàm kiểm tra chạy trực tiếp; lệnh validate, build và hook chạy trên bản sao tạm của dự án
  * (tools/tests/mock-env.mjs). Không gọi mạng.

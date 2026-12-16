@@ -14,7 +14,7 @@ Chia việc theo kế hoạch v4 mục 11:
 ## Bước 1: G5a (nền móng)
 
 ```
-/swarm Làm G5a theo docs/ke-hoach-v4-gop-noi-viet.md mục 10.2, chỉ G5a, theo docs/swarm/SPEC.md.
+/swarm Làm G5a theo docs/luu-tru/ke-hoach-v4-gop-noi-viet.md mục 10.2, chỉ G5a, theo docs/swarm/SPEC.md.
 Duyệt Q12–Q16: theo đề xuất ở mục 10.5.
 Bạn là @coordinator: chỉ chia việc, quyết, tổng hợp. Ghim model: @code @test @security @docs @ui = Gemini 4 Neon; @exec-1 = Gemini 4 Hydrogen.
 Lane:
@@ -31,7 +31,7 @@ Không push, không merge, không tag. Xong: tổng hợp, git diff --stat, nhá
 ## Bước 2: G5b, thư viện đề và thêm đề (sau khi tôi duyệt G5a)
 
 ```
-/swarm Làm G5b theo docs/ke-hoach-v4-gop-noi-viet.md mục 10.2, theo docs/swarm/SPEC.md. Đọc docs/swarm/BO-NHO.md trước.
+/swarm Làm G5b theo docs/luu-tru/ke-hoach-v4-gop-noi-viet.md mục 10.2, theo docs/swarm/SPEC.md. Đọc docs/swarm/BO-NHO.md trước.
 Ghim model: @code @test @security @docs @ui = Gemini 4 Neon; @exec-1 = Gemini 4 Hydrogen.
 Lane:
 - @code owns js/features/sw-library.js, js/features/sw-writing-edit.js, css/sw.css, index.html
@@ -46,7 +46,7 @@ Tiết kiệm như bước 1. Không push, không merge. Xong: tổng hợp, ghi
 ## Bước 3: G5c, bài đã làm và xem lại (sau khi tôi duyệt G5b)
 
 ```
-/swarm Làm G5c theo docs/ke-hoach-v4-gop-noi-viet.md mục 10.2, theo docs/swarm/SPEC.md. Đọc docs/swarm/BO-NHO.md trước.
+/swarm Làm G5c theo docs/luu-tru/ke-hoach-v4-gop-noi-viet.md mục 10.2, theo docs/swarm/SPEC.md. Đọc docs/swarm/BO-NHO.md trước.
 Ghim model: @code @test @security @docs @ui = Gemini 4 Neon; @exec-1 = Gemini 4 Hydrogen.
 Lane:
 - @code owns js/features/sw-attempts.js, js/features/sw-review.js, js/features/sw-writing-review.js, js/domain/sw.js, css/sw.css, index.html
@@ -61,7 +61,7 @@ Tiết kiệm như bước 1. Không push, không merge. Xong: tổng hợp, ghi
 ## Bước 4: G5d, chấm và cài đặt (sau khi tôi duyệt G5c)
 
 ```
-/swarm Làm G5d theo docs/ke-hoach-v4-gop-noi-viet.md mục 10.2, theo docs/swarm/SPEC.md. Đọc docs/swarm/BO-NHO.md trước.
+/swarm Làm G5d theo docs/luu-tru/ke-hoach-v4-gop-noi-viet.md mục 10.2, theo docs/swarm/SPEC.md. Đọc docs/swarm/BO-NHO.md trước.
 Ghim model: @code @test @security @docs @ui = Gemini 4 Neon; @exec-1 = Gemini 4 Hydrogen.
 Lane:
 - @code owns js/features/sw-grade.js, phần Nói & Viết trong js/features/settings.js

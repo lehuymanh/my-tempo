@@ -1,4 +1,4 @@
-"""Grading through Claude Code (docs/PLAN_0_8_AUTOGRADE_DUOLINGO.md A3).
+"""Grading through Claude Code (docs/luu-tru/PLAN_0_8_AUTOGRADE_DUOLINGO.md A3).
 
 The app runs the learner's own `claude` CLI headless (`claude -p`), logged in with their Claude
 plan, against this app's MCP server only: `--strict-mcp-config` loads no other server, only the

@@ -1,7 +1,7 @@
 /**
  * tools/lib/domain-loader.mjs: bộ đệm loadDomain theo gốc dự án + danh sách tệp + dấu (mtimeMs, cỡ) của từng tệp.
  * Không tệp nào đổi thì mọi lần gọi trả cùng một đối tượng và không đọc lại tệp; tệp js/ đổi thì lần gọi sau nạp lại
- * (máy chủ chạy lâu như MCP, Nhip.cmd không cần khởi động lại). docs/ke-hoach-v3.md mục 0.2, dòng 1(d).
+ * (máy chủ chạy lâu như MCP, Nhip.cmd không cần khởi động lại). docs/luu-tru/ke-hoach-v3.md mục 0.2, dòng 1(d).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

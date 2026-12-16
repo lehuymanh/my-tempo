@@ -1,7 +1,7 @@
 # Kế hoạch: nâng cấp toàn bộ giao diện theo quy trình "taste"
 
 Trạng thái: **tham chiếu C (GOV.UK Design System)**, bạn chọn và xác nhận lại ngày 04/12/2026. T0 xong
-([design/reference-tokens.md](design/reference-tokens.md)); T1 xong ([../DESIGN.md](../DESIGN.md), token trong
+([design/reference-tokens.md](../design/reference-tokens.md)); T1 xong ([../DESIGN.md](../../DESIGN.md), token trong
 `app.css`). T2 xong (`/styleguide.html`, component theo GOV.UK). T3 xong (thanh đầu trang, điều hướng,
 thông báo). T4 xong (trang chủ). T5 xong (Xem lại Speaking). T6 xong (Xem lại và
 Xem & sửa đề Writing). T7 xong (Cài đặt). T8 xong (Xem & sửa đề video,
@@ -121,16 +121,16 @@ màn 1280×800 (thu nhỏ một nửa) và 375×812.
 
 | Trang | Màn rộng | Điện thoại |
 |---|---|---|
-| Trang chủ | [home](design/shots/home.png) | [home](design/shots/home-mobile.png) |
-| Xem lại Speaking | [review](design/shots/review.png) | [review](design/shots/review-mobile.png) |
-| Xem lại Writing | [writing-review](design/shots/writing-review.png) | [writing-review](design/shots/writing-review-mobile.png) |
-| Xem & sửa đề Writing | [writing-edit](design/shots/writing-edit.png) | [writing-edit](design/shots/writing-edit-mobile.png) |
-| Cài đặt | [settings](design/shots/settings.png) | [settings](design/shots/settings-mobile.png) |
-| Xem & sửa đề video | [marker](design/shots/marker.png) | [marker](design/shots/marker-mobile.png) |
-| Kiểm tra mic | [mic-check](design/shots/mic-check.png) | [mic-check](design/shots/mic-check-mobile.png) |
-| Màn thi (không đổi) | [exam](design/shots/exam.png) | |
+| Trang chủ | [home](../design/shots/home.png) | [home](../design/shots/home-mobile.png) |
+| Xem lại Speaking | [review](../design/shots/review.png) | [review](../design/shots/review-mobile.png) |
+| Xem lại Writing | [writing-review](../design/shots/writing-review.png) | [writing-review](../design/shots/writing-review-mobile.png) |
+| Xem & sửa đề Writing | [writing-edit](../design/shots/writing-edit.png) | [writing-edit](../design/shots/writing-edit-mobile.png) |
+| Cài đặt | [settings](../design/shots/settings.png) | [settings](../design/shots/settings-mobile.png) |
+| Xem & sửa đề video | [marker](../design/shots/marker.png) | [marker](../design/shots/marker-mobile.png) |
+| Kiểm tra mic | [mic-check](../design/shots/mic-check.png) | [mic-check](../design/shots/mic-check-mobile.png) |
+| Màn thi (không đổi) | [exam](../design/shots/exam.png) | |
 
-![Trang chủ trước và sau](design/shots/home.png)
+![Trang chủ trước và sau](../design/shots/home.png)
 
 Kiểm tra:
 - `impeccable detect` sạch ở mọi trang trên, desktop và 375 px, trừ 3 cảnh báo cố ý ở Xem & sửa đề video

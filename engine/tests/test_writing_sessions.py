@@ -1,4 +1,4 @@
-"""TOEIC Writing sessions through the API (docs/PLAN_WRITING.md W1): start, autosave, submit."""
+"""TOEIC Writing sessions through the API (docs/luu-tru/PLAN_WRITING.md W1): start, autosave, submit."""
 
 from __future__ import annotations
 

@@ -25,7 +25,7 @@ Ba nguyên tắc cho mọi màn hình:
 
 ## 3. Hướng thiết kế (tra bằng skill ui-ux-pro-max, đã lọc cho hợp app)
 
-> Đã được thay bằng [DESIGN.md](../DESIGN.md) (giao diện theo GOV.UK, 04/12/2026). Phần dưới giữ để tra lịch sử.
+> Đã được thay bằng [DESIGN.md](../../DESIGN.md) (giao diện theo GOV.UK, 04/12/2026). Phần dưới giữ để tra lịch sử.
 
 - **Phong cách:** tối giản kiểu Swiss: nền sáng, nhiều khoảng trắng, chữ rõ, lưới đều. Hợp công cụ luyện
   tập dùng lâu; rủi ro truy cập thấp. Bỏ gợi ý landing page/testimonial và font trẻ em của công cụ (không hợp).

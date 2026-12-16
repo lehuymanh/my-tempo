@@ -1,5 +1,5 @@
 /**
- * Khối "dict" của từ vựng (ADR-005 §1.3, docs/ke-hoach-v3.md §A1): đọc mục từ Wiktionary tiếng Anh, vi.wiktionary,
+ * Khối "dict" của từ vựng (ADR-005 §1.3, docs/luu-tru/ke-hoach-v3.md §A1): đọc mục từ Wiktionary tiếng Anh, vi.wiktionary,
  * kết quả Datamuse, rồi hợp nhất với lõi offline (tools/lib/dict-core.mjs lookupCore) thành đúng hình vocab[].dict của
  * content/schema/session.schema.json (mỗi nghĩa, dạng, collocation, ví dụ mang "source"). Hàm thuần trên chuỗi và đối
  * tượng: không đọc tệp, không gọi mạng (phần gọi mạng: tools/lib/dict-online.mjs).

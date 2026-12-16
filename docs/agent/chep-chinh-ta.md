@@ -1,6 +1,6 @@
 # Bài nghe chép chính tả: âm thanh lớp, video kèm phụ đề
 
-Quy trình cho agent khi người học muốn chép chính tả: từ bài nghe của lớp (Part 1–4 có tệp nghe kèm lời thoại, đợt B1 của `docs/ke-hoach-v3.md`), từ **video (hay âm thanh) kèm phụ đề** do chính người học đưa (đợt B2: `dictation import`, `dictation check`, công cụ MCP `nhip_create_dictation`), hoặc từ **video YouTube** người học dán địa chỉ và lời thoại (đợt B3, chỉ khi mở bằng Nhip.cmd: mục "Từ YouTube" bên dưới).
+Quy trình cho agent khi người học muốn chép chính tả: từ bài nghe của lớp (Part 1–4 có tệp nghe kèm lời thoại, đợt B1 của `docs/luu-tru/ke-hoach-v3.md`), từ **video (hay âm thanh) kèm phụ đề** do chính người học đưa (đợt B2: `dictation import`, `dictation check`, công cụ MCP `nhip_create_dictation`), hoặc từ **video YouTube** người học dán địa chỉ và lời thoại (đợt B3, chỉ khi mở bằng Nhip.cmd: mục "Từ YouTube" bên dưới).
 
 Thêm tài liệu lớp nói chung (đọc tệp, tạo buổi, đáp án): `docs/agent/them-bai-hoc.md`. Tệp này chỉ nói phần chép chính tả.
 

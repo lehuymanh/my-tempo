@@ -112,7 +112,7 @@ Bản sửa lỗi cho 2.3.0: cài đè lên thư mục có CSDL của bản cũ 
 
 ## [2.2.2] — 2026-12-10
 
-### Chặng v7-0: không mất dữ liệu, nhãn trung thực, chấm đủ quy tắc (`docs/ke-hoach-v7.md` mục 2)
+### Chặng v7-0: không mất dữ liệu, nhãn trung thực, chấm đủ quy tắc (`docs/luu-tru/ke-hoach-v7.md` mục 2)
 - **Nói & Viết → Thư viện & Thêm đề:** tải video Speaking lên không còn bị huỷ khi đổi tab con hay rời trang (quay lại thấy tiến độ; rời `#/sw` lúc đang tải thì hỏi trước); link YouTube, tên đề, tệp Writing đang chọn còn nguyên sau khi đổi tab; gửi link rồi rời trang vẫn theo dõi được lượt tải; nhập đề Writing xong lúc đã rời trang thì có thông báo kèm nút "Xem & sửa đề".
 - **Từ vựng:** "Nhập nhiều từ" hỏi trước khi Esc bỏ chữ đã dán; ô "Ghi chú cho trợ lý" ở Tải lên còn sau khi trang vẽ lại; nút **Tìm ảnh** nằm ngay cạnh "Tra từ điển"; tra từ chưa có ví dụ chuẩn thì nói rõ phạm vi; lỗi mạng khi tìm ảnh, tra trực tuyến báo bằng tiếng Việt kèm gợi ý thử lại.
 - **Nhãn trung thực:** "Bộ từ 4800 TOEIC" đổi thành **"Bộ từ gốc TOEIC (400 từ)"**; "4800 Visual TOEIC Words" là sách riêng của người học, xem ở Từ điển Hình ảnh.

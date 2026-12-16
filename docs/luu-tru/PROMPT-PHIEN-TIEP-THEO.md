@@ -1,15 +1,15 @@
 # Prompt sẵn dùng cho phiên tiếp theo (Nhịp v5)
 
-Tài liệu này gom sẵn các mẫu prompt để bắt đầu ngay từng chặng trong `docs/ke-hoach-v5-hoan-thien-thuc-te.md`. Chỉ cần sao chép đúng khối prompt của chặng muốn làm vào phiên mới.
+Tài liệu này gom sẵn các mẫu prompt để bắt đầu ngay từng chặng trong `docs/luu-tru/ke-hoach-v5-hoan-thien-thuc-te.md`. Chỉ cần sao chép đúng khối prompt của chặng muốn làm vào phiên mới.
 
 ---
 
 ## 0. Phiên tiếp theo sau P6 (soạn ngày 2026-12-09): audit UX máy tính, audit mã theo `ponytail`, phát hành `v2.2.0`
 
-Tình trạng: P6.2 + P6.4 bước 1 (PR #25), P6.3 (PR #26), P6.1 nhập YouTube (PR #27) đã merge; PR #28 (kiểm thử Speaking đa góc nhìn, lỗi 20–23) và PR #29 (AGENTS.md gọn lại) mở ngày 2026-12-09. P6.4 bước 2 chờ bộ mẫu chấm tay. Chi tiết: `docs/ke-hoach-p6-speaking.md`, `CHANGELOG.md` mục [Chưa phát hành].
+Tình trạng: P6.2 + P6.4 bước 1 (PR #25), P6.3 (PR #26), P6.1 nhập YouTube (PR #27) đã merge; PR #28 (kiểm thử Speaking đa góc nhìn, lỗi 20–23) và PR #29 (AGENTS.md gọn lại) mở ngày 2026-12-09. P6.4 bước 2 chờ bộ mẫu chấm tay. Chi tiết: `docs/luu-tru/ke-hoach-p6-speaking.md`, `CHANGELOG.md` mục [Chưa phát hành].
 
 ```text
-Đọc AGENTS.md, docs/agent/sua-ma.md, docs/agent/noi-viet.md, docs/ke-hoach-p6-speaking.md, CHANGELOG.md (mục Chưa phát hành) và .agents/agents/ui.md.
+Đọc AGENTS.md, docs/agent/sua-ma.md, docs/agent/noi-viet.md, docs/luu-tru/ke-hoach-p6-speaking.md, CHANGELOG.md (mục Chưa phát hành) và .agents/agents/ui.md.
 
 0. PR lehuymanh/TOEIC_GRADER#28 (kiểm thử đa góc nhìn) và #29 (AGENTS.md gọn): còn mở thì xem CI; xanh thì merge (squash), đỏ thì sửa. Mỗi chặng dưới đây là một PR, CI xanh (kiem-tra; kiểm thử cài đặt Windows, macOS khi chạm trình cài) mới sang chặng sau. Mỗi lỗi sửa có test trượt trên mã cũ, đạt trên mã mới, rồi chạy thật trên máy chủ thử `node tools/server.mjs --data .tmp/du-lieu --port <cổng>` bằng Playwright; không đụng du-lieu/.
 
@@ -29,7 +29,7 @@ Cuối mỗi chặng: `node tools/content.mjs clean`, dừng đúng máy chủ t
 
 ## 1. Checklist bắt buộc cho mọi phiên làm việc
 
-- Luôn đọc `AGENTS.md`, `docs/ke-hoach-v5-hoan-thien-thuc-te.md` và `docs/swarm/BO-NHO.md` trước khi lên kế hoạch.
+- Luôn đọc `AGENTS.md`, `docs/luu-tru/ke-hoach-v5-hoan-thien-thuc-te.md` và `docs/swarm/BO-NHO.md` trước khi lên kế hoạch.
 - Tuân thủ `docs/agent/sua-ma.md` (script cổ điển `window.TA`, không ES modules/dependency mới, chuẩn UI `emilkowalski/skills` tập con Web/CSS/UX ưu tiên `AGENTS.md` & `sua-ma.md`, dùng `TA.motion` và `ctx.guard`, giữ sáng mặc định, `375 px` không cuộn ngang) và `docs/agent/noi-viet.md` khi chạm `engine/` hoặc `/api/sw/*`.
 - Mọi lệnh `node --test`, `npm run check`, `git push`, `gh` trên bash phải kèm `< /dev/null` để tránh treo chờ stdin.
 - Mọi test chạm SQLite tạm trên máy phải đóng kết nối trước khi xoá thư mục tạm (`try { ... } finally { h?.db?.close(); }`) để không lỗi `EBUSY` trên CI `windows-latest`.
@@ -43,7 +43,7 @@ Cuối mỗi chặng: `node tools/content.mjs clean`, dừng đúng máy chủ t
 ### 2A. Mẫu dùng với luồng 1 agent (Plan → Execute)
 
 ```text
-Đọc `AGENTS.md`, `docs/ke-hoach-v5-hoan-thien-thuc-te.md` (mục P1a), `docs/ke-hoach-v4-gop-noi-viet.md` (G5c và G5d), `docs/agent/sua-ma.md`, `docs/agent/noi-viet.md` và `docs/swarm/BO-NHO.md`.
+Đọc `AGENTS.md`, `docs/luu-tru/ke-hoach-v5-hoan-thien-thuc-te.md` (mục P1a), `docs/luu-tru/ke-hoach-v4-gop-noi-viet.md` (G5c và G5d), `docs/agent/sua-ma.md`, `docs/agent/noi-viet.md` và `docs/swarm/BO-NHO.md`.
 
 Thực hiện trọn vẹn Chặng P1a (`G5c + G5d`) trên nhánh mới tạo từ `main`:
 1. `G5c` — Phòng luyện Nói & Viết trong `#/sw`:
@@ -61,7 +61,7 @@ Thực hiện trọn vẹn Chặng P1a (`G5c + G5d`) trên nhánh mới tạo t�
 ### 2B. Mẫu dùng với `/swarm`
 
 ```text
-/swarm Đọc `AGENTS.md`, `docs/swarm/SPEC.md`, `docs/swarm/QUY-TAC-TOOL.md`, `docs/swarm/BO-NHO.md`, `docs/ke-hoach-v5-hoan-thien-thuc-te.md` (P1a) và `docs/ke-hoach-v4-gop-noi-viet.md` (G5c, G5d).
+/swarm Đọc `AGENTS.md`, `docs/swarm/SPEC.md`, `docs/swarm/QUY-TAC-TOOL.md`, `docs/swarm/BO-NHO.md`, `docs/luu-tru/ke-hoach-v5-hoan-thien-thuc-te.md` (P1a) và `docs/luu-tru/ke-hoach-v4-gop-noi-viet.md` (G5c, G5d).
 
 Triển khai Chặng P1a (`G5c + G5d`) trên nhánh mới từ `main` và điều phối các thành viên theo đúng `QUY-TAC-TOOL.md` (dùng `rg` qua `run_command`, tuyệt đối không gọi `grep_search`):
 - `@code`: hoàn thiện phòng luyện Speaking (`Q1–Q11`), Writing (`Q1–Q8`) và màn lịch sử + xem điểm rubric `#/sw/...` đúng chuẩn `window.TA`, `TA.motion`, `ctx.guard`, giữ nguyên kiểm tra `Host`/`Origin`/`X-Engine-Key`.
@@ -79,7 +79,7 @@ Chỉ báo cáo hoàn tất sau khi `npm run check` đạt, mở PR, CI `Kiểm 
 ## 3. Chặng P1b — Tự học Nói & Viết không cần AI (`G6`)
 
 ```text
-Đọc `AGENTS.md`, `docs/ke-hoach-v5-hoan-thien-thuc-te.md` (mục P1b — G6), `docs/ke-hoach-v4-gop-noi-viet.md`, `docs/agent/sua-ma.md`, `docs/agent/noi-viet.md` và `docs/swarm/BO-NHO.md`.
+Đọc `AGENTS.md`, `docs/luu-tru/ke-hoach-v5-hoan-thien-thuc-te.md` (mục P1b — G6), `docs/luu-tru/ke-hoach-v4-gop-noi-viet.md`, `docs/agent/sua-ma.md`, `docs/agent/noi-viet.md` và `docs/swarm/BO-NHO.md`.
 
 Thực hiện Chặng P1b (`G6`) trên nhánh mới từ `main`:
 1. Bổ sung chế độ tự luyện Nói & Viết không cần bật trợ lý AI: hiển thị gợi ý khung trả lời, cụm từ trọng tâm và bài mẫu đối chiếu theo câu trong phòng luyện `#/sw`.
@@ -93,7 +93,7 @@ Thực hiện Chặng P1b (`G6`) trên nhánh mới từ `main`:
 ## 4. Chặng P2 — Nâng cấp vòng lặp tự học hằng ngày (Listening · Reading · Từ vựng)
 
 ```text
-Đọc `AGENTS.md`, `docs/ke-hoach-v5-hoan-thien-thuc-te.md` (mục P2), `docs/agent/sua-ma.md` (gồm chuẩn UI `emilkowalski/skills`), `docs/agent/dong-bo.md` và `docs/swarm/BO-NHO.md`.
+Đọc `AGENTS.md`, `docs/luu-tru/ke-hoach-v5-hoan-thien-thuc-te.md` (mục P2), `docs/agent/sua-ma.md` (gồm chuẩn UI `emilkowalski/skills`), `docs/agent/dong-bo.md` và `docs/swarm/BO-NHO.md`.
 
 Thực hiện Chặng P2 trên nhánh mới từ `main` (giữ tương thích cả `Nhip.cmd` lẫn mở trực tiếp `index.html` qua `file://`, không gọi mạng nền, không tăng `SCHEMA`, giữ parity `parseVocabLines` app ↔ CLI):
 1. **P2.1 — Mistake Drill (`mistakes`)**: lọc theo Part / loại lỗi / "rất chắc mà sai" / "chưa ôn lại" và chạy phiên ôn 5 hoặc 10 câu ngay tại chỗ (câu trắc nghiệm thật nếu có `m.qid` + `options`, thẻ tự nhớ nếu ghi tay); lưu `drillStreak`/`drillLastAt`/`drillCount` trên lỗi sai, đúng 2 lần ở 2 ngày khác nhau mới đánh dấu `fixed = true`.

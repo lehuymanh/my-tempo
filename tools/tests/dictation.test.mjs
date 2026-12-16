@@ -1,5 +1,5 @@
 /**
- * Chép chính tả (docs/ke-hoach-v3.md §B1): lõi TA.dictation (js/domain/dictation-engine.js, nạp qua tools/lib/domain-loader.mjs
+ * Chép chính tả (docs/luu-tru/ke-hoach-v3.md §B1): lõi TA.dictation (js/domain/dictation-engine.js, nạp qua tools/lib/domain-loader.mjs
  * như lệnh CLI), thời lượng và PCM tệp nghe (tools/lib/media-info.mjs), lệnh `dictation new` trên bản sao tạm của dự án,
  * và màn chép, tab buổi học vẽ được trong vm (kể cả khi mở bằng index.html: không fetch).
  */

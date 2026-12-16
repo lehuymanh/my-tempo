@@ -7,6 +7,7 @@ Bản đồ cho agent lập trình (Claude Code, Codex, Cursor…). Tệp này n
 - Web tĩnh, offline-first cho **một** người học TOEIC: lịch buổi học, bài học, từ vựng ôn giãn cách (FSRS-6), bài tập có chấm điểm, sổ lỗi sai, tiến độ, chép chính tả, đề thi thử. Mở bằng biểu tượng Nhịp TOEIC (`Nhip.cmd` → `tools/launch.mjs` → máy chủ cục bộ `tools/server.mjs`, http://127.0.0.1:5180) hoặc nhấp đúp `index.html` (`file://`). Vì chạy được cả `file://` nên mã là script cổ điển trong namespace `window.TA`, không ES modules.
 - **Nói & Viết** (Speaking, Writing: phòng luyện, ghi âm, phân tích, chấm rubric qua MCP `toeic-speaking`) là bộ máy Python `engine/` do máy chủ chạy ngầm; chỉ có khi mở qua máy chủ, cài bằng `Cai-dat-Noi-Viet.cmd` (macOS: `tools/mac/cai-noi-viet.sh`).
 - Dữ liệu cá nhân: qua máy chủ thì ở `du-lieu/` (SQLite `nhip.db`, tệp đính kèm, sao lưu, `noi-viet/`); qua `index.html` thì ở trình duyệt. **Agent không đọc, không ghi `du-lieu/`**, trừ khi người học yêu cầu rõ.
+- **Kế hoạch hiện hành duy nhất:** `docs/ke-hoach.md` (đang làm gì, làm gì tiếp, bảng Trạng thái). Kế hoạch cũ ở `docs/luu-tru/` chỉ để tra lịch sử.
 - Nội dung lớp đi một đường: `content/sessions/` → `npm run build` → `data/content.js`; người học mở lại ứng dụng thì đồng bộ vào buổi học (bài đã làm có đáp án mới thì ứng dụng báo để chấm lại).
 
 ## Việc thường gặp
@@ -58,7 +59,7 @@ data/                    content.js và tu-dien-loi.js TỰ SINH (npm run build,
 tools/                   content.mjs (CLI), server.mjs, mcp-server.mjs, package.mjs, install.mjs, lib/, tests/, evals/
 engine/                  bộ máy Nói & Viết (Python 3.12, FastAPI); máy chủ Nhịp chạy nó và chuyển tiếp /api/sw/*
 du-lieu/                 DỮ LIỆU HỌC của người học (không vào git, agent không đụng)
-docs/                    ADR, kế hoạch; docs/agent/ là quy trình cho agent; docs/mau/ là bảng mẫu
+docs/                    ADR, kế hoạch hiện hành ke-hoach.md; agent/ quy trình cho agent; mau/ bảng mẫu; luu-tru/ kế hoạch cũ
 ```
 
 ## Ranh giới
@@ -97,7 +98,9 @@ Không bao giờ:
 | --- | --- |
 | Đồng bộ content → trình duyệt: trường nào của ai, khoá, mục bị gỡ | `docs/agent/dong-bo.md` |
 | Kiến trúc, vì sao không ES modules | `docs/ADR-001-kien-truc.md` |
-| Nói & Viết: quyết định gộp, kế hoạch, Speaking P6 | `docs/ADR-006-gop-noi-viet.md`, `docs/ke-hoach-v4-gop-noi-viet.md`, `docs/ke-hoach-p6-speaking.md` |
-| Lộ trình đã qua (v2–v5, P5 phát hành), lời dặn phiên sau | `docs/ADR-005-tu-dien-chep-chinh-ta-de-thi.md`, `docs/ke-hoach-v3.md`, `docs/ke-hoach-v5-hoan-thien-thuc-te.md`, `docs/PROMPT-PHIEN-TIEP-THEO.md` |
+| Đang làm gì, làm gì tiếp (kế hoạch hiện hành duy nhất, có bảng Trạng thái) | `docs/ke-hoach.md` |
+| Nói & Viết: quyết định gộp | `docs/ADR-006-gop-noi-viet.md` |
+| Từ điển, chép chính tả, đề thi thử: quyết định | `docs/ADR-005-tu-dien-chep-chinh-ta-de-thi.md` |
+| Kế hoạch cũ (v3–v7, P5, P6, kế hoạch của Grader): chỉ để tra lịch sử, không làm theo | `docs/luu-tru/README.md` |
 | Thiết kế tính năng học tập | `docs/khoa-hoc-hoc-tap.md` |
 | Sau khi sửa `AGENTS.md`, `docs/agent/`, skill hoặc `tools/` | `tools/evals/README.md` (chạy eval) |

@@ -1,4 +1,4 @@
-"""Writing tests from Word files and pictures (docs/PLAN_WRITING.md W4)."""
+"""Writing tests from Word files and pictures (docs/luu-tru/PLAN_WRITING.md W4)."""
 
 from __future__ import annotations
 
