@@ -46,20 +46,21 @@ function parseArgs(argv) {
   return out;
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Các hàm dưới đây cũng được tools/install-cases-e2e.mjs dùng lại (tình huống khó trên máy thật)
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const exists = (...p) => fs.existsSync(path.join(...p));
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 16);
-const tail = (s, n = 6) => String(s || '').trim().split(/\r?\n/).filter((l) => !/ExperimentalWarning|--trace-warnings/.test(l)).slice(-n).join(' ⏎ ');
-const readText = (f) => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return ''; } };
+export const tail = (s, n = 6) => String(s || '').trim().split(/\r?\n/).filter((l) => !/ExperimentalWarning|--trace-warnings/.test(l)).slice(-n).join(' ⏎ ');
+export const readText = (f) => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return ''; } };
 
 /** Chạy tệp .cmd bằng cmd.exe như khi nhấp đúp (đường dẫn trong ngoặc kép, tham số giữ nguyên). */
-function runCmd(file, args = [], opts = {}) {
+export function runCmd(file, args = [], opts = {}) {
   const line = `"${[`"${file}"`, ...args.map((a) => (/[\s&()^|<>"]/.test(a) ? `"${a}"` : a))].join(' ')}"`;
   return spawnSync('cmd.exe', ['/d', '/s', '/c', line], { encoding: 'utf8', windowsHide: true, windowsVerbatimArguments: true, timeout: 20 * 60000, ...opts });
 }
 
-/** powershell.exe qua tools/lib/ps.mjs (bỏ PSModulePath ở một chỗ). */
-function powershell(script, opts = {}) {
+/** powershell.exe qua tools/lib/ps.mjs (bỏ PSModulePath ở một chỗ). Xuất cho tools/install-cases-e2e.mjs. */
+export function powershell(script, opts = {}) {
   return runPs(script, { timeout: 120000, ...opts });
 }
 
@@ -71,7 +72,7 @@ function contentSessions(file) {
   return JSON.parse(t.slice(i + 1, j)).sessions.length;
 }
 
-function listRel(dir, base = dir) {
+export function listRel(dir, base = dir) {
   const out = [];
   if (!fs.existsSync(dir)) return out;
   for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -83,33 +84,43 @@ function listRel(dir, base = dir) {
 }
 
 /** Bỏ thư mục chứa tệp chạy (vd. node.exe, uv.exe) khỏi PATH: giả lập máy chưa cài chương trình đó. */
-function withoutOnPath(env, exe) {
+export function withoutOnPath(env, exe) {
   const key = Object.keys(env).find((k) => k.toLowerCase() === 'path') || 'PATH';
   return { ...env, [key]: String(env[key] || '').split(path.delimiter).filter((d) => d && !fs.existsSync(path.join(d, exe))).join(path.delimiter) };
 }
 
-class Report {
-  constructor() { this.rows = []; this.t0 = Date.now(); }
-  async step(name, fn, { fatal = false } = {}) {
+/**
+ * Bảng kết quả. step(name, fn, { known, knownMatch }): known là mô tả một lỗi đã biết (chưa sửa); bước đó trượt thì ghi "lỗi đã biết"
+ * (có knownMatch thì chỉ khi thông báo lỗi khớp mẫu đó, lỗi khác vẫn là trượt),
+ * không làm cả lượt trượt; bước đó đạt thì ghi rõ là có vẻ đã sửa, để bỏ khỏi danh sách lỗi đã biết.
+ */
+export class Report {
+  constructor({ title = 'Kiểm thử cài đặt Nhịp' } = {}) { this.rows = []; this.t0 = Date.now(); this.title = title; }
+  async step(name, fn, { fatal = false, known = '', knownMatch = null } = {}) {
     const t = Date.now();
     let status = 'dat', detail = '';
     try {
       const r = await fn();
       if (r && typeof r === 'object' && r.skip) { status = 'bo-qua'; detail = r.skip; } else detail = r || '';
-    } catch (e) { status = 'truot'; detail = e.message; }
+      if (known && status === 'dat') detail = `có vẻ đã sửa lỗi đã biết (bỏ khỏi danh sách): ${detail}`;
+    } catch (e) {
+      const isKnown = Boolean(known) && (!knownMatch || knownMatch.test(e.message));
+      status = isKnown ? 'da-biet' : 'truot';
+      detail = isKnown ? `${known}. Lần này: ${e.message}` : e.message;
+    }
     const row = { name, status, detail: String(detail).replace(/\s+/g, ' ').trim(), s: ((Date.now() - t) / 1000).toFixed(1) };
     this.rows.push(row);
-    console.log(`${{ dat: '✔', truot: '✖', 'bo-qua': '•' }[status]} ${name} (${row.s} s) ${row.detail}`);
+    console.log(`${{ dat: '✔', truot: '✖', 'bo-qua': '•', 'da-biet': '▲' }[status]} ${name} (${row.s} s) ${row.detail}`);
     if (status === 'truot' && fatal) throw new Error(`dừng: ${name} trượt`);
     return status === 'dat';
   }
   get ok() { return this.rows.every((r) => r.status !== 'truot'); }
   markdown(meta) {
-    const icon = { dat: '✅ đạt', truot: '❌ trượt', 'bo-qua': '➖ bỏ qua' };
+    const icon = { dat: '✅ đạt', truot: '❌ trượt', 'bo-qua': '➖ bỏ qua', 'da-biet': '⚠️ lỗi đã biết' };
     const esc = (s) => s.replace(/\|/g, '\\|');
     const n = (st) => this.rows.filter((r) => r.status === st).length;
-    return [`### Kiểm thử cài đặt Nhịp trên ${OS_NAME} (${meta})`, '',
-      `${n('dat')} đạt · ${n('truot')} trượt · ${n('bo-qua')} bỏ qua · ${Math.round((Date.now() - this.t0) / 1000)} giây`, '',
+    return [`### ${this.title} trên ${OS_NAME} (${meta})`, '',
+      `${n('dat')} đạt · ${n('truot')} trượt · ${n('da-biet') ? `${n('da-biet')} lỗi đã biết · ` : ''}${n('bo-qua')} bỏ qua · ${Math.round((Date.now() - this.t0) / 1000)} giây`, '',
       '| Bước | Kết quả | Chi tiết | Giây |', '| --- | --- | --- | --- |',
       ...this.rows.map((r) => `| ${r.name} | ${icon[r.status]} | ${esc(r.detail)} | ${r.s} |`), ''].join('\n');
   }
@@ -556,4 +567,8 @@ async function main() {
   return rep.ok ? 0 : 1;
 }
 
-main().then((c) => { process.exitCode = c; }, (e) => { console.error(`Lỗi: ${e.stack || e.message}`); process.exitCode = 1; });
+// Chỉ chạy khi gọi trực tiếp (node tools/install-e2e.mjs); tools/install-cases-e2e.mjs nhập các hàm ở trên mà không chạy main
+const real = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };
+if (process.argv[1] && real(process.argv[1]).toLowerCase() === real(fileURLToPath(import.meta.url)).toLowerCase()) {
+  main().then((c) => { process.exitCode = c; }, (e) => { console.error(`Lỗi: ${e.stack || e.message}`); process.exitCode = 1; });
+}
