@@ -291,3 +291,10 @@ test('TA.visualDict: sách thứ hai (Oxford, Stage có book "oxford") có nhãn
   assert.equal(V.books().map((b) => b.id).join(','), '4800,oxford');
   assert.equal(V.findWord('refrigerator').id, 'p1002_w01');
 });
+
+test('Nút nghe trong Từ điển Hình ảnh gọi TA.ui.speak (Kokoro rồi giọng hệ thống), không gọi hàm TA.speech.speak không tồn tại', () => {
+  const src = read('js/features/visual-dict.js');
+  assert.doesNotMatch(src, /TA\.speech\.speak\(/, 'TA.speech không có hàm speak: nút nghe sẽ im lặng');
+  assert.match(src, /'\[data-vd-speak\]'[\s\S]{0,200}TA\.ui\.speak\(/, 'nút data-vd-speak phải đi qua TA.ui.speak');
+  assert.match(src, /data-vd-speak="\$\{selected\.example\}" data-kind="sentence"/, 'câu ví dụ đọc theo kiểu câu');
+});

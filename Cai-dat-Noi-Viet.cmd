@@ -15,13 +15,20 @@ if not exist "engine\pyproject.toml" (
   exit /b 1
 )
 
-set "UV="
-call :find_uv
-if defined UV goto have_uv
-
 rem Trinh cai Nhip 32-bit mo tep nay bang cmd 32-bit: PROCESSOR_ARCHITECTURE la x86, kien truc that o PROCESSOR_ARCHITEW6432
 set "ARCH=%PROCESSOR_ARCHITECTURE%"
 if defined PROCESSOR_ARCHITEW6432 set "ARCH=%PROCESSOR_ARCHITEW6432%"
+rem Thu vien nhan dang giong noi ctranslate2 trong engine\uv.lock chua co ban cho Windows ARM64: bao ngay, khong de uv hong giua chung
+if /i "%ARCH%"=="ARM64" if not "%NHIP_BO_QUA_KIEM_MAY%"=="1" (
+  echo Bo may Noi va Viet chua chay duoc tren Windows ARM64 ^(vd. Surface Pro X, Snapdragon^): thu vien nhan dang giong noi chua co ban cho may nay.
+  echo Cac phan khac cua Nhip van dung binh thuong.
+  if /i not "%~1"=="--yes" pause
+  exit /b 1
+)
+
+set "UV="
+call :find_uv
+if defined UV goto have_uv
 rem Bo PSModulePath: mo tu cua so PowerShell 7 thi bien nay tro sang module cua ban 7, Windows PowerShell nap nham
 if /i "%ARCH%"=="AMD64" (
   echo Chua thay uv tren may. Dang tai uv %UV_VERSION% tu GitHub qua TLS 1.2 va kiem SHA-256...

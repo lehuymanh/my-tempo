@@ -282,6 +282,7 @@
             ${selected.ipa ? html`<span class="word__ipa" lang="en">${selected.ipa}</span>` : ''}
             ${pos ? html`<span class="word__pos" title="${pos.full}">${pos.label}</span>` : ''}
             ${TA.visualDict.unitLabel(selected) ? html`<span class="chip chip--outline">${TA.visualDict.unitLabel(selected)}</span>` : ''}
+            ${selected.no ? html`<span class="chip chip--outline" title="Số in cạnh hình trên trang sách">Số ${selected.no} trên tranh</span>` : ''}
           </div>
         </div>
         ${canSpeak ? html`<span class="speak-group">
@@ -304,7 +305,7 @@
       ${selected.example ? html`<div class="vd-inspector__ex">
         <div class="vd-inspector__ex-head">
           <span class="xs muted">Ví dụ thực tế (TOEIC)</span>
-          ${canSpeak ? html`<button type="button" class="btn btn--ghost btn--icon btn--sm" data-vd-speak="${selected.example}" aria-label="Nghe câu ví dụ" title="Nghe câu ví dụ">${TA.icon('volume', { size: 15 })}</button>` : ''}
+          ${canSpeak ? html`<button type="button" class="btn btn--ghost btn--icon btn--sm" data-vd-speak="${selected.example}" data-kind="sentence" aria-label="Nghe câu ví dụ" title="Nghe câu ví dụ">${TA.icon('volume', { size: 15 })}</button>` : ''}
         </div>
         <p lang="en">${selected.example}</p>
         ${selected.exampleVi ? html`<p class="vd-inspector__ex-vi xs muted">${selected.exampleVi}</p>` : ''}
@@ -714,7 +715,12 @@
 
       ctx.on('click', '[data-vd-speak]', (e, b) => {
         const w = b.dataset.vdSpeak;
-        if (w && TA.speech) TA.speech.speak(w, { rate: b.dataset.slow ? 0.6 : 1 });
+        if (!w) return;
+        TA.ui.speak(w, {
+          kind: b.dataset.kind || 'word',
+          speed: b.dataset.slow ? TA.speech.SLOW : undefined,
+          anchor: b,
+        });
       });
 
       ctx.on('click', '[data-vd-add], [data-vd-quick-add]', (e, b) => {

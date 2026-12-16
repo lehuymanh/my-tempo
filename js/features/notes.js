@@ -210,15 +210,21 @@
       const curId = form.dataset.noteId || '';
       let currentTargets = [...root.querySelectorAll('[data-note-target]')].map((b) => b.dataset.noteTarget);
 
+      // keepDom: chữ đang gõ chỉ nằm trong ô, nên đổi ghi chú, lọc, tìm (cùng trang, khác query) cũng hỏi trước
       ctx.guard(() => (dirty ? {
         title: 'Chưa lưu nội dung',
         message: 'Bạn có thay đổi chưa lưu trong ghi chú/nhật ký. Rời trang mà không lưu?',
         confirmLabel: 'Rời trang',
-      } : false));
+      } : false), { keepDom: true });
+      const saveFirst = () => {
+        if (!dirty) return false;
+        TA.ui.toast('Lưu nội dung đang viết trước đã', { type: 'info' });
+        return true;
+      };
 
       const searchEl = root.querySelector('#notes-search');
       if (searchEl) {
-        const applySearch = U.debounce(() => { setDirty(false); ctx.setQuery({ q: searchEl.value.trim(), id: '', new: '' }); }, 220);
+        const applySearch = U.debounce(() => { ctx.setQuery({ q: searchEl.value.trim(), id: '', new: '' }); }, 220);
         ctx.cleanup(() => applySearch.cancel());
         searchEl.addEventListener('input', applySearch);
       }
@@ -227,7 +233,8 @@
       ctx.on('click', '[data-new]', (e, b) => { ctx.setQuery({ new: b.dataset.new, id: '' }); });
       ctx.on('click', '[data-set-kind]', (e, b) => {
         const nextKind = b.dataset.setKind;
-        if (!curId) { setDirty(false); ctx.setQuery({ new: nextKind }); return; }
+        if (!curId) { ctx.setQuery({ new: nextKind }); return; }
+        if (saveFirst()) return;
         TA.store.update((s) => N().update(s, curId, { kind: nextKind }));
         TA.ui.toast(nextKind === 'journal' ? 'Đã chuyển sang Nhật ký viết' : 'Đã chuyển sang Ghi chú');
       });
@@ -326,7 +333,7 @@
       });
 
       ctx.on('click', '[data-pin]', () => {
-        if (!curId) return;
+        if (!curId || saveFirst()) return;
         const cur = N().get(TA.store.get(), curId);
         if (!cur) return;
         TA.store.update((s) => N().update(s, curId, { pinned: !cur.pinned }));

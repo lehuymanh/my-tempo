@@ -10,6 +10,8 @@
  *   ctx.rerender()                     — vẽ lại trang hiện tại
  *   ctx.navigate(path, {replace})      — chuyển trang
  *   ctx.setQuery(obj)                  — đổi query, giữ nguyên trang
+ *   ctx.guard(fn, { keepDom })         — hỏi trước khi rời trang khi fn() trả về lời nhắn. keepDom: nội dung chưa lưu nằm
+ *                                        trong ô gõ, nên đổi query (vẽ lại cùng trang) cũng hỏi, và dữ liệu đổi không vẽ đè
  *
  * Trang có thể khai báo `focus(ctx) → boolean`: true thì bật chế độ tập trung
  * (body.is-focus ẩn điều hướng, chân trang, tab bar).
@@ -21,6 +23,7 @@
   let current = null;       // { page, params, query, path }
   let cleanups = [];
   let leaveGuard = null;
+  let guardKeepDom = false; // ctx.guard(fn, { keepDom: true }): chữ chưa lưu nằm trong DOM, vẽ lại cùng trang cũng làm mất
   let bypassGuard = false;
   let syncNotified = false;
   let lastHash = typeof location !== 'undefined' ? (location.hash || '#/') : '#/';
@@ -97,6 +100,22 @@
     return { path: path || '/', query, anchor };
   }
 
+  /**
+   * Đích `dest` ('/notes?id=a') có cần hỏi trang đang mở (ctx.guard) không. Khác đường dẫn: luôn hỏi. Cùng đường dẫn
+   * nhưng khác query: chỉ hỏi khi trang khai báo keepDom, vì lần vẽ lại sẽ xoá chữ đang gõ trong ô.
+   */
+  function leavesPage(dest) {
+    if (!current) return true;
+    const [main] = String(dest || '/').split('#');
+    const [p, qs = ''] = main.split('?');
+    if ((p || '/') !== current.path) return true;
+    if (!guardKeepDom) return false;
+    const a = Object.fromEntries(new URLSearchParams(safe(decodeURI, qs)));
+    const b = current.query || {};
+    const ka = Object.keys(a);
+    return ka.length !== Object.keys(b).length || ka.some((k) => a[k] !== b[k]);
+  }
+
   function match(path) {
     for (const page of TA.registry.pages()) {
       if (!page.path) continue;
@@ -114,6 +133,7 @@
 
   function runCleanups() {
     leaveGuard = null;
+    guardKeepDom = false;
     syncNotified = false;
     for (const fn of cleanups) { try { fn(); } catch (e) { console.error(e); } }
     cleanups = [];
@@ -132,7 +152,10 @@
         cleanups.push(() => root.removeEventListener(event, listener, opts));
       },
       cleanup(fn) { cleanups.push(fn); },
-      guard(fn) { leaveGuard = typeof fn === 'function' ? fn : null; },
+      guard(fn, { keepDom = false } = {}) {
+        leaveGuard = typeof fn === 'function' ? fn : null;
+        guardKeepDom = !!(leaveGuard && keepDom);
+      },
       rerender: () => render({ keepScroll: true }),
       navigate,
       setQuery(patch, { replace = true } = {}) {
@@ -281,7 +304,9 @@
   function navigate(path, { replace = false } = {}) {
     const target = `#${path}`;
     const nextPath = String(path || '/').split('?')[0].split('#')[0] || '/';
-    if (!replace && !bypassGuard && leaveGuard && (!current || nextPath !== current.path)) {
+    // Thay mục lịch sử (setQuery) vẫn vẽ lại trang: trang keepDom có chữ chưa lưu thì cũng hỏi
+    const risky = replace ? (guardKeepDom && leavesPage(path)) : (!current || nextPath !== current.path || leavesPage(path));
+    if (!bypassGuard && leaveGuard && risky) {
       const msg = leaveGuard(path);
       if (msg) {
         ask(msg, () => navigate(path, { replace }));
@@ -307,8 +332,7 @@
     const href = a && a.getAttribute('href');
     if (!href) return;
     if (href.startsWith('#/')) {
-      const destPath = href.slice(1).split('?')[0].split('#')[0] || '/';
-      if (!bypassGuard && leaveGuard && (!current || destPath !== current.path)) {
+      if (!bypassGuard && leaveGuard && leavesPage(href.slice(1))) {
         const msg = leaveGuard(href.slice(1));
         if (msg) {
           e.preventDefault();
@@ -336,8 +360,9 @@
         if (location.hash === back) return;   // chính lần quay về sau khi chặn: trang đang mở giữ nguyên, không vẽ lại
       }
       if (!bypassGuard && leaveGuard) {
-        const { path } = parseHash();
-        if (!current || path !== current.path) {
+        const { path, query } = parseHash();
+        const qs = new URLSearchParams(query).toString();
+        if (leavesPage(path + (qs ? `?${qs}` : ''))) {
           const msg = leaveGuard(path);
           if (msg) {
             const nextHash = location.hash;
@@ -371,11 +396,15 @@
     document.addEventListener('click', onAnchorClick);
     TA.bus.on('store:change', (p) => {
       if (p && p.quiet) return;
-      if (p && p.reason === 'external' && leaveGuard && leaveGuard(current ? current.path : '/')) {
+      // Đồng bộ từ tab khác, hoặc trang keepDom đang có chữ chưa lưu: không vẽ đè, chỉ cập nhật điều hướng
+      const external = !!(p && p.reason === 'external');
+      if ((external || guardKeepDom) && leaveGuard && leaveGuard(current ? current.path : '/')) {
         TA.bus.emit('nav:sync');
         if (!syncNotified) {
           syncNotified = true;
-          TA.ui && TA.ui.toast && TA.ui.toast('Tab khác vừa cập nhật dữ liệu — lưu nội dung đang soạn để đồng bộ.', { type: 'info', timeout: 5000 });
+          TA.ui && TA.ui.toast && TA.ui.toast(external
+            ? 'Tab khác vừa cập nhật dữ liệu — lưu nội dung đang soạn để đồng bộ.'
+            : 'Dữ liệu vừa cập nhật — lưu nội dung đang soạn để trang hiện bản mới.', { type: 'info', timeout: 5000 });
         }
         return;
       }
