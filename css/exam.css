@@ -295,6 +295,32 @@ body:has(.exam.is-running) .app-header { display: none; }
 .exam-answer__why { margin-top: var(--sp-2); }
 .exam-answer__more { margin-top: var(--sp-2); font-size: var(--fs-sm); }
 .exam-answer__more summary { cursor: pointer; color: var(--accent-text); }
+/* Lời thoại bài nghe trong phần đáp án: khung giấy nhạt, đọc dễ; số câu sách đánh dấu chỗ chứa đáp án */
+.exam-script > summary { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.exam-script > .prose {
+  margin-top: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  max-width: 72ch;
+  line-height: 1.6;
+}
+.exam-script > .prose p + p { margin-top: var(--sp-2); }
+.exam-script__mark {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 4px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: var(--ink-2);
+  font: 600 var(--fs-xs)/1.5 var(--font-sans);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.exam-script__mark.is-this { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
 /* ---------- Giới thiệu, kết quả ---------- */
 .exam-intro .exam-facts { display: grid; gap: var(--sp-2); margin: var(--sp-4) 0 0; }

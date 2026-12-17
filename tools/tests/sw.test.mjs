@@ -478,13 +478,13 @@ test('domain/sw: formatScoreRange cho full Speaking (1 và 2 cấp), full Writin
   // Full Speaking cùng cấp
   deepEq(
     formatScoreRange({ scaled_range: [130, 150], ets_levels: [6, 6], raw_total: 28, raw_max: 41 }),
-    { range: '130–150', levels: 'Cấp 6 ETS', text: '130–150 (Cấp 6 ETS)', raw: '28/41', practice: false },
+    { range: '130–150', levels: 'Cấp 6', text: '130–150 (Cấp 6)', raw: '28/41', practice: false },
   );
 
   // Full Speaking 2 cấp (camelCase)
   deepEq(
     formatScoreRange({ range: [110, 130], etsLevels: [5, 6], rawTotal: 25, rawMax: 41 }),
-    { range: '110–130', levels: 'Cấp 5–6 ETS', text: '110–130 (Cấp 5–6 ETS)', raw: '25/41', practice: false },
+    { range: '110–130', levels: 'Cấp 5–6', text: '110–130 (Cấp 5–6)', raw: '25/41', practice: false },
   );
 
   // Full Writing (không hiện cấp ETS)

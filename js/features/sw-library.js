@@ -757,7 +757,7 @@
           videoResult.hidden = false;
           videoResult.innerHTML = String(html`
             ${adj.length ? html`
-              <p class="xs muted">Thời gian trong video khác chuẩn ETS, bộ máy tự căn chỉnh khi thi:</p>
+              <p class="xs muted">Thời gian trong video khác chuẩn TOEIC, bộ máy tự căn chỉnh khi thi:</p>
               <ul class="xs muted">${adj.map((a) => html`<li>${a.text || String(a)}</li>`)}</ul>` : html`
               <p class="xs muted">Đề đã sẵn sàng trong thư viện bên dưới.</p>`}`);
         }

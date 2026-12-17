@@ -465,6 +465,12 @@
       });
 
       ctx.on('click', '[data-sw-wr-submit-now]', async (e, btn) => {
+        const ok = await TA.ui.confirm({
+          title: 'Nộp bài Writing?',
+          message: 'Nộp xong bạn không viết thêm được nữa. Bài sẽ được nộp với phần đã lưu.',
+          confirmLabel: 'Nộp bài',
+        });
+        if (!ok || !alive) return;
         btn.disabled = true;
         try {
           await TA.sw.api.post(`/writing/sessions/${encodeURIComponent(sessionId)}/finish`, {});

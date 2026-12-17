@@ -1373,6 +1373,97 @@ export function applyAnswers(ex, keys, { source = 'tai-lieu', overwrite = false,
   return res;
 }
 
+// ---------- Lời giải (explain) theo số câu ----------
+/** Phần lời giải thật của explain (bỏ tiền tố trợ lý nếu có). */
+const explainBody = (q) => {
+  const t = String(q.explain || '');
+  return (t.startsWith(TRO_LY_MARK) ? t.slice(TRO_LY_MARK.length).replace(/^[^)]*\)/, '') : t).trim();
+};
+const EXPLAIN_MAX = 2000;
+
+/**
+ * Đọc tệp lời giải: mỗi câu mở bằng "101: …" (cũng "101. …", "Câu 101: …"); dòng tiếp theo không mở bằng số câu
+ * thuộc câu đang đọc (lời giải nhiều dòng, Markdown). Dòng trống giữa hai câu bỏ qua. Trả { items: Map<no, text>, errors }.
+ */
+export function parseExplainText(text) {
+  const items = new Map();
+  const errors = [];
+  let cur = null;
+  const lines = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+  lines.forEach((line, i) => {
+    const m = line.match(/^\s*(?:câu|cau|q)?\s*(\d{1,3})\s*[:.)]\s*(.*)$/i);
+    if (m) {
+      const no = Number(m[1]);
+      if (items.has(no)) errors.push(`dòng ${i + 1}: câu ${no} có hai lời giải`);
+      cur = no;
+      items.set(no, m[2]);
+    } else if (cur != null) items.set(cur, `${items.get(cur)}\n${line}`);
+    else if (line.trim()) errors.push(`dòng ${i + 1}: chưa có số câu ("101: …") trước dòng này`);
+  });
+  for (const [no, t] of items) {
+    const v = t.replace(/\n+$/, '').trim().normalize('NFC');
+    if (!v) errors.push(`câu ${no}: lời giải trống`);
+    else if (v.length > EXPLAIN_MAX) errors.push(`câu ${no}: lời giải dài ${v.length} ký tự (tối đa ${EXPLAIN_MAX})`);
+    items.set(no, v);
+  }
+  return { items, errors };
+}
+
+/**
+ * Điền explain cho các câu theo số câu. Không viết cho câu chưa có đáp án (lời giải của câu null là đáp án chưa ai kiểm);
+ * câu đã có lời giải giữ nguyên trừ khi overwrite; đáp án trợ lý giữ tiền tố trợ lý trước lời giải.
+ * Trả { exercise, added, replaced, kept, noAnswer, unmatched, missing } (missing: câu có đáp án còn thiếu lời giải).
+ */
+export function applyExplains(ex, items, { overwrite = false } = {}) {
+  const res = { added: [], replaced: [], kept: [], noAnswer: [], unmatched: [], missing: [] };
+  const byNo = new Map();
+  (ex.questions || []).forEach((q, i) => { if (q && q.no != null) byNo.set(Number(q.no), i); });
+  const questions = [...(ex.questions || [])];
+  for (const [no, text] of items) {
+    if (!byNo.has(no)) { res.unmatched.push(no); continue; }
+    const i = byNo.get(no);
+    const q = questions[i];
+    if (q.answer == null) { res.noAnswer.push(no); continue; }
+    const had = explainBody(q);
+    if (had && !overwrite) { res.kept.push(no); continue; }
+    const explain = q.answerSource === 'tro-ly' ? `${TRO_LY_PREFIX}${text}` : text;
+    questions[i] = { ...q, explain };
+    (had ? res.replaced : res.added).push(no);
+  }
+  res.exercise = { ...ex, questions };
+  res.missing = questions.filter((q) => q && q.answer != null && !explainBody(q)).map((q) => q.no);
+  return res;
+}
+
+/**
+ * Danh sách việc (Markdown) cho người/AI viết lời giải: câu có đáp án mà chưa có explain, kèm Part, đề, lựa chọn,
+ * đáp án, lời thoại (Part 1–4) và đoạn văn (Part 6–7, in một lần mỗi đoạn). parts: Set chuỗi Part cần lấy, rỗng = mọi Part.
+ */
+export function explainWorklist(ex, { parts = null } = {}) {
+  const passages = new Map((ex.passages || []).map((p) => [p.id, p]));
+  const shownPassage = new Set();
+  const shownScript = new Map(); // lời thoại chung của một đoạn Part 3–4: in ở câu đầu, câu sau trỏ về
+  const out = [`# Lời giải còn thiếu: ${ex.title || ex.id}`, ''];
+  for (const q of ex.questions || []) {
+    if (!q || q.answer == null || explainBody(q)) continue;
+    if (parts && parts.size && !parts.has(String(q.part || ''))) continue;
+    if (q.passage && passages.has(q.passage) && !shownPassage.has(q.passage)) {
+      const p = passages.get(q.passage);
+      shownPassage.add(q.passage);
+      if (p.text) out.push(`## Đoạn ${q.passage}`, '', p.text, '');
+    }
+    out.push(`### ${q.no} (Part ${q.part || '?'})`);
+    if (q.prompt) out.push(`Đề: ${q.prompt}`);
+    const opts = Array.isArray(q.options) ? q.options : [];
+    if (opts.length) out.push(opts.map((o, k) => `(${LETTERS[k]}) ${o}`).join('\n'));
+    out.push(`Đáp án: ${q.answer}`);
+    if (q.transcript && shownScript.has(q.transcript)) out.push(`Lời thoại: như câu ${shownScript.get(q.transcript)}`);
+    else if (q.transcript) { shownScript.set(q.transcript, q.no); out.push(`Lời thoại:\n${q.transcript}`); }
+    out.push('');
+  }
+  return out.join('\n');
+}
+
 // ---------- Tóm tắt một buổi ----------
 export function sessionStats(e) {
   const j = e.json && typeof e.json === 'object' ? e.json : {};

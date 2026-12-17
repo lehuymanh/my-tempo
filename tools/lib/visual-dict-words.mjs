@@ -99,6 +99,8 @@ export function buildCatalog(root, { now = new Date() } = {}) {
         pWords.push(wid);
       });
       for (const c of p.crops || []) {
+        // Khung hình trên trang (0–1): bboxGoc là khung sát hình, bbox là khung cắt rộng; ứng dụng tô sáng vùng này
+        const box = get(c, 'bboxGoc', null) || get(c, 'bbox', null);
         crops[c.id] = {
           id: c.id,
           page: pno,
@@ -106,6 +108,7 @@ export function buildCatalog(root, { now = new Date() } = {}) {
           unitTitle: get(p, 'unitTitle', ''),
           caption: get(c, 'caption', ''),
           src: `${PREFIX}/crops/${c.id}.webp`,
+          ...(box ? { box } : {}),
         };
       }
       pages[String(pno)] = {

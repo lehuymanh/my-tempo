@@ -11,7 +11,7 @@
  *   sweepStale(root, { now, maxAgeMs })      → số thư mục tạm .vd-nhap-* đã dọn
  *
  * Nội dung zip (chỉ phần ứng dụng cần lúc chạy, danh sách cho phép chặt):
- *   nhip-goi-sach.json  { kind: 'nhip-visual-dict', version: 1, source, stages, words, files, createdAt }
+ *   nhip-goi-sach.json  { kind: 'nhip-visual-dict', version: 1 | 2, source, stages, words, files, createdAt }   2 = gói MỘT sách: thêm book ('4800' | 'oxford')
  *   catalog.js          window.TA_VISUAL_DICT = {…};   (khi nhập, máy chủ DỰNG LẠI từ JSON, không tin mã trong tệp)
  *   vi/*.webp  crops/*.webp  pages/*.webp   (cũng nhận .png, .jpg; mỗi tệp phải đúng chữ ký ảnh)
  * Không đưa work/, data/ (nguồn dựng), pages/manifest.json: ứng dụng không tải chúng.
@@ -160,7 +160,10 @@ export function validatePackage(entries) {
   let manifest;
   try { manifest = JSON.parse(entries.get(MANIFEST).toString('utf8')); } catch { throw bad(`${MANIFEST} không phải JSON`); }
   if (!plainObj(manifest) || manifest.kind !== KIND) throw bad(`${MANIFEST}: không phải gói "${KIND}"`);
-  if (manifest.version !== 1) throw bad(`${MANIFEST}: phiên bản gói ${String(manifest.version)} chưa được hỗ trợ`);
+  // Phiên bản 1: gói đủ (thay cả thư mục sách). Phiên bản 2: gói MỘT sách ("book"), nhập thì gộp với sách kia đang có.
+  // Gói một sách mang số 2 để Nhịp bản cũ (chỉ biết 1) từ chối rõ ràng thay vì thay cả thư mục và làm mất sách kia.
+  if (manifest.version !== 1 && manifest.version !== 2) throw bad(`${MANIFEST}: phiên bản gói ${String(manifest.version)} chưa được hỗ trợ (cập nhật Nhịp rồi nhập lại)`);
+  if ((manifest.version === 2) !== (manifest.book != null)) throw bad(`${MANIFEST}: gói một sách phải là phiên bản 2 và có "book"`);
   if (!entries.has('catalog.js')) throw bad('gói thiếu catalog.js');
   const seen = new Set();
   const files = [];
@@ -184,7 +187,59 @@ export function validatePackage(entries) {
   for (const p of Object.values(catalog.pages)) for (const f of ['origSrc', 'viSrc']) if (p[f]) want.add(p[f].toLowerCase());
   for (const c of Object.values(catalog.crops)) if (c.src) want.add(c.src.toLowerCase());
   for (const s of want) if (!have.has(s)) missing++;
+  // Gói một sách ("book": "4800" | "oxford"): mọi Stage trong catalog phải thuộc đúng sách đó
+  if (manifest.book != null) {
+    if (!BOOKS.includes(manifest.book)) throw bad(`${MANIFEST}: sách "${String(manifest.book)}" không có (chỉ ${BOOKS.join(', ')})`);
+    if (catalog.stages.some((st) => bookOf(st) !== manifest.book)) throw bad(`${MANIFEST}: gói ghi sách "${manifest.book}" nhưng catalog có Stage của sách khác`);
+  }
   return { catalog, manifest, files, stages: catalog.stages.map((s) => s.stage), words: catalog.words.length, missing };
+}
+
+// ---------- Theo sách (gói một sách, nhập gộp) ----------
+/** Các sách có thể chung thư mục visual-toeic: Stage không ghi "book" là 4800. */
+export const BOOKS = Object.freeze(['4800', 'oxford']);
+const BOOK_TITLES = { 4800: '4800 Visual TOEIC Words', oxford: 'The Oxford Picture Dictionary (Second Edition)' };
+const bookOf = (st) => String((st && st.book) || '4800');
+
+/** Phần catalog của một sách (keep = true) hoặc mọi sách trừ sách đó (keep = false). Trang, tranh cắt, từ, unit theo Stage. */
+export function catalogPart(cat, book, keep = true) {
+  const stages = cat.stages.filter((st) => (bookOf(st) === book) === keep);
+  const S = new Set(stages.map((st) => Number(st.stage)));
+  const pages = {};
+  for (const [k, p] of Object.entries(cat.pages)) if (S.has(Number(p.stage))) pages[k] = p;
+  const crops = {};
+  for (const [k, c] of Object.entries(cat.crops)) if (pages[String(c.page)]) crops[k] = c;
+  return { ...cat, stages, units: cat.units.filter((u) => S.has(Number(u.stage))), pages, crops, words: cat.words.filter((w) => S.has(Number(w.stage))) };
+}
+
+/** Đường dẫn ảnh (tương đối thư mục visual-toeic: "pages/p150.webp") mà một catalog dùng. */
+function imagesOf(cat) {
+  const out = new Set();
+  const add = (src) => { if (typeof src === 'string' && src.startsWith('tai-lieu/visual-toeic/')) out.add(src.slice('tai-lieu/visual-toeic/'.length)); };
+  for (const p of Object.values(cat.pages)) { add(p.origSrc); add(p.viSrc); }
+  for (const c of Object.values(cat.crops)) add(c.src);
+  return out;
+}
+
+/** Ghép catalog sách đang có (bỏ Stage trùng số với gói) với catalog của gói một sách. */
+function mergeCatalog(other, incoming, now) {
+  const taken = new Set(incoming.stages.map((st) => Number(st.stage)));
+  const S = new Set(other.stages.map((st) => Number(st.stage)).filter((n) => !taken.has(n)));
+  const pick = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => S.has(Number(v.stage))));
+  const pages = pick(other.pages);
+  const crops = Object.fromEntries(Object.entries(other.crops).filter(([, c]) => pages[String(c.page)]));
+  const stages = [...other.stages.filter((st) => S.has(Number(st.stage))), ...incoming.stages].sort((a, b) => Number(a.stage) - Number(b.stage));
+  return {
+    ...incoming,
+    source: [...new Set(stages.map(bookOf))].map((b) => BOOK_TITLES[b] || b).join(' + '),
+    generatedAt: now.toISOString(),
+    totalPages: Math.max(Number(other.totalPages) || 0, Number(incoming.totalPages) || 0),
+    stages,
+    units: [...other.units.filter((u) => S.has(Number(u.stage))), ...incoming.units],
+    pages: { ...pages, ...incoming.pages },
+    crops: { ...crops, ...incoming.crops },
+    words: [...other.words.filter((w) => S.has(Number(w.stage))), ...incoming.words],
+  };
 }
 
 // ---------- Xuất (CLI) ----------
@@ -200,20 +255,30 @@ function listImages(dir) {
   return { out, skipped };
 }
 
-export function packVisualDict({ from, out, now = new Date() }) {
+export function packVisualDict({ from, out, book = null, now = new Date() }) {
   const srcDir = path.resolve(from);
   const catFile = path.join(srcDir, 'catalog.js');
   if (!fs.existsSync(catFile)) throw bad(`Không thấy catalog.js trong ${srcDir}. Chạy "node tools/visual-dict.mjs build <pdf>" trước, hoặc chỉ --from tới thư mục visual-toeic.`);
-  const catalog = parseCatalogJs(fs.readFileSync(catFile, 'utf8'));
+  if (book != null && !BOOKS.includes(String(book))) throw bad(`--book phải là một trong: ${BOOKS.join(', ')}`);
+  let catalog = parseCatalogJs(fs.readFileSync(catFile, 'utf8'));
+  // Gói một sách: chỉ Stage, trang, từ và ảnh của sách đó (nhập vào máy đã có sách kia thì sách kia giữ nguyên)
+  if (book != null) {
+    catalog = { ...catalogPart(catalog, String(book)), source: BOOK_TITLES[book] };
+    if (!catalog.stages.length) throw bad(`catalog.js không có Stage nào của sách "${book}"`);
+  }
+  const only = book != null ? imagesOf(catalog) : null;
   const entries = [];
   let skipped = 0;
   for (const dir of DIRS) {
     const r = listImages(path.join(srcDir, dir));
     skipped += r.skipped;
-    for (const n of r.out) entries.push({ name: `${dir}/${n}`, data: fs.readFileSync(path.join(srcDir, dir, n)) });
+    for (const n of r.out) {
+      if (only && !only.has(`${dir}/${n}`)) continue;
+      entries.push({ name: `${dir}/${n}`, data: fs.readFileSync(path.join(srcDir, dir, n)) });
+    }
   }
   const manifest = {
-    kind: KIND, version: 1, source: String(catalog.source || '4800 Visual TOEIC Words'),
+    kind: KIND, version: book != null ? 2 : 1, source: String(catalog.source || '4800 Visual TOEIC Words'), ...(book != null ? { book: String(book) } : {}),
     stages: catalog.stages.map((s) => s.stage), words: catalog.words.length, files: entries.length, createdAt: now.toISOString(),
   };
   const all = [
@@ -288,6 +353,22 @@ export async function installPackage(buf, { root, now = new Date(), free = null,
   } catch (e) { e.status = 400; throw e; }
   const lieu = path.join(root, 'tai-lieu');
   fs.mkdirSync(lieu, { recursive: true });
+  // Gói một sách và máy đã có dữ liệu sách: giữ phần của sách kia (đọc catalog đang dùng; hỏng thì thay cả như gói đủ)
+  let merge = null;
+  if (v.manifest.book != null) {
+    const curFile = path.join(lieu, 'visual-toeic', 'catalog.js');
+    let cur = null;
+    try { if (fs.existsSync(curFile)) { cur = parseCatalogJs(fs.readFileSync(curFile, 'utf8')); checkCatalog(cur); } } catch { cur = null; }
+    if (cur) {
+      const other = catalogPart(cur, v.manifest.book, false);
+      if (other.stages.length) {
+        let extra = 0;
+        for (const rel of imagesOf(other)) { try { extra += fs.statSync(path.join(lieu, 'visual-toeic', ...rel.split('/'))).size; } catch { /* thiếu ảnh: bỏ */ } }
+        merge = { other, kept: [...new Set(other.stages.map(bookOf))], extra };
+        bytes += extra;
+      }
+    }
+  }
   if (typeof free === 'function') {
     const need = bytes + 32 * MB;
     const have = free(lieu);
@@ -311,8 +392,19 @@ export async function installPackage(buf, { root, now = new Date(), free = null,
       fs.writeFileSync(f, data, { flag: 'wx' });
     };
     for (const f of v.files) put(f.name, f.data);
-    put('catalog.js', buildCatalogJs(v.catalog));
-    put(MANIFEST, `${JSON.stringify({ ...v.manifest, importedAt: now.toISOString() }, null, 2)}\n`);
+    let catalog = v.catalog;
+    if (merge) {
+      // Gói một sách: chép ảnh của sách kia từ thư mục đang dùng sang, ghép catalog (sách trong gói thay phần cùng sách)
+      for (const rel of imagesOf(merge.other)) {
+        const from = path.join(dest, ...rel.split('/'));
+        const to = path.join(stage, ...rel.split('/'));
+        if (fs.existsSync(from) && !fs.existsSync(to)) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); }
+      }
+      catalog = mergeCatalog(merge.other, v.catalog, now);
+      checkCatalog(catalog);
+    }
+    put('catalog.js', buildCatalogJs(catalog));
+    put(MANIFEST, `${JSON.stringify({ ...v.manifest, ...(merge ? { kept: merge.kept } : {}), importedAt: now.toISOString() }, null, 2)}\n`);
     if (fs.existsSync(dest) || isLink(dest)) {
       let name = `visual-toeic.cu-${stamp(now)}`;
       for (let i = 2; fs.existsSync(path.join(lieu, name)); i++) name = `visual-toeic.cu-${stamp(now)}-${i}`;
@@ -339,6 +431,6 @@ export async function installPackage(buf, { root, now = new Date(), free = null,
     if (!keep) fs.rmSync(stage, { recursive: true, force: true });
     throw e;
   }
-  return { stages: v.stages, words: v.words, files: v.files.length, backup: backup ? `tai-lieu/${backup}` : null, missing: v.missing, bytes };
+  return { stages: v.stages, words: v.words, files: v.files.length, backup: backup ? `tai-lieu/${backup}` : null, missing: v.missing, bytes, book: v.manifest.book || null, kept: merge ? merge.kept : [] };
 }
 const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };

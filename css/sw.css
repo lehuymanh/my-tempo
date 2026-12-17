@@ -823,6 +823,14 @@
   box-shadow: var(--shadow-1);
 }
 
+/* Phòng Writing cuộn dài: thanh đồng hồ dính đầu trang, nền đặc để chữ bên dưới không lộ qua. */
+.sw-room--writing .sw-room__bar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  background: var(--surface);
+}
+
 .sw-room__bar-left,
 .sw-room__bar-right {
   display: flex;

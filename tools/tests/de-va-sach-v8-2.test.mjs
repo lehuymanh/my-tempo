@@ -155,7 +155,7 @@ test('Thẻ đề: tên, số câu, điểm lần gần nhất, lỗi chưa sử
   mock.examRun = T.exam.begin(mock, { now: T0 + 3600000 });
   out = render(T, s, 'practice');
   assert.match(out, new RegExp(`href="#/exam/${mock.id}"[^>]*>[\\s\\S]*?Thi tiếp`));
-  assert.match(text(out), /Bạn đang thi dở đề này/);
+  assert.match(text(out), /Bạn đang làm dở đề này \(Thi thật\)/);
 });
 
 test('Màn giới thiệu chọn sẵn chế độ, Part từ nút trên thẻ; "Có giải thích ngay" là lựa chọn của Luyện, chỉ với đề có chữ', () => {

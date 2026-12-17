@@ -198,6 +198,38 @@ test('oxford-merge: marks/focus theo trang in thành trang catalog; sai khuôn, 
   }
 });
 
+test('oxford-merge: khung nhãn bbox và ô nghĩa meaningBbox (đo từ OCR) được chép, làm tròn; sai khuôn là lỗi', async () => {
+  const { mergeOxford } = await import('../visual-dict/oxford-merge.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-oxbbox-'));
+  try {
+    for (const d of ['data', 'pages', 'work/oxford/trang']) fs.mkdirSync(path.join(root, d), { recursive: true });
+    fs.writeFileSync(path.join(root, 'pages', 'manifest.json'), JSON.stringify({ totalPages: 10, pages: { 1028: { w: 1000, h: 1300 } } }));
+    fs.writeFileSync(path.join(root, 'work/oxford/chu-de.json'), JSON.stringify({
+      parts: [{ stage: 12, no: 2, en: 'Fake Fruit', vi: 'Trái cây giả', pageStart: 28, pageEnd: 28 }],
+      topics: [{ code: '050', en: 'Fruit', vi: 'Trái cây', viSach: '', pageStart: 28, pageEnd: 28 }],
+    }));
+    const wd = (o) => ({ word: 'apple', viSach: '', vi: 'táo', pos: 'n', ipa: '/ˈæpəl/', example: 'An apple a day.', exampleVi: '', ...o });
+    const put = (words) => fs.writeFileSync(path.join(root, 'work/oxford/trang/b028.json'), JSON.stringify({ bookPage: 28, topic: '050', words }));
+    put([wd({ no: '1', bbox: [0.1, 0.2, 1.3, 0.02] }), wd({ no: '2', word: 'pear', meaningBbox: 'dưới nhãn' })]);
+    let plan = mergeOxford({ root });
+    assert.ok(plan.errors.some((e) => /apple.*bbox phải là/.test(e)), plan.errors.join('\n'));
+    assert.ok(plan.errors.some((e) => /pear.*meaningBbox phải là/.test(e)), plan.errors.join('\n'));
+    assert.equal(fs.existsSync(path.join(root, 'data/stage-12.json')), false, 'có lỗi thì không ghi');
+
+    put([wd({ no: '1', bbox: [0.123456, 0.2, 0.15, 0.02], meaningBbox: [0.15, 0.222, 0.14, 0.017] }), wd({ no: '2', word: 'pear' })]);
+    plan = mergeOxford({ root });
+    assert.deepEqual(plan.errors, []);
+    const st = JSON.parse(fs.readFileSync(path.join(root, 'data/stage-12.json'), 'utf8'));
+    assert.deepEqual(st.pages[0].words[0].bbox, [0.1235, 0.2, 0.15, 0.02]);
+    assert.deepEqual(st.pages[0].words[0].meaningBbox, [0.15, 0.222, 0.14, 0.017]);
+    assert.equal('bbox' in st.pages[0].words[1], false, 'từ chưa đo: không có trường bbox');
+    const cat = buildCatalog(root);
+    assert.deepEqual(cat.words.find((w) => w.id === 'ox28_1').meaningBbox, [0.15, 0.222, 0.14, 0.017]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  }
+});
+
 test('Python render chép marks/focus vào catalog như bản Node', () => {
   const py = read('tools/lib/visual-dict-render.py');
   assert.match(py, /entry\["marks"\] = w\["marks"\]/);
@@ -327,6 +359,9 @@ test('Mặt sau thẻ: tra đúng mục nguồn (vdRefs, nhãn sách, nghĩa), k
   assert.equal(V.entryForCard({ word: 'trunk', meaning: 'thân cây' }).id, 'ox29_5', 'không nhãn: theo nghĩa của thẻ');
   assert.equal(V.entryForCard({ word: 'apples' }).id, 'ox28_1', 'không mục cùng từ: vẫn tra theo chính tả (số nhiều)');
   assert.equal(V.entryForCard({ word: 'zzz' }), null);
+  // Mã mục cũ trỏ sang từ khác (nhập bản sách mới, đánh số lại): bỏ mã, tra theo chữ của thẻ
+  assert.equal(V.entryForCard({ word: 'trunk', pos: 'n', vdRefs: ['ox28_1'], meaning: 'thân cây' }).id, 'ox29_5');
+  assert.equal(V.entryForCard({ word: 'Apple', vdRefs: ['ox28_1'] }).id, 'ox28_1', 'khác hoa thường vẫn là cùng từ');
 
   const oxHtml = String(TA.views.cardImage({ word: 'trunk', pos: 'n', vdRefs: ['ox29_5'] }));
   assert.match(oxHtml, /class="vd-thumb card-img"/);
@@ -339,6 +374,23 @@ test('Mặt sau thẻ: tra đúng mục nguồn (vdRefs, nhãn sách, nghĩa), k
   // Oxford chưa có toạ độ: không ảnh, không nhãn 4800 sai
   const bare = load(fakeCatalog({ geo: false })).TA;
   assert.equal(String(bare.views.cardImage({ word: 'trunk', pos: 'n', vdRefs: ['ox29_5'] })), '');
+  // Khung vùng tranh bấm được: mở trang sách và tô sáng đúng từ
+  assert.match(oxHtml, /<a class="vd-thumb__link" href="#\/visual-dict\?page=1029&(amp;)?word=ox29_5" aria-label="Mở trang sách, tô sáng “trunk”">/);
+  assert.match(oxHtml, /Mở trang sách, tô sáng từ này<\/a>/);
+  assert.match(old, /<a href="#\/visual-dict\?page=3&(amp;)?word=p003_w01" class="vd-thumb__link"/, 'ảnh cắt 4800 cũng bấm được');
+  // Chưa có chấm số, vùng hình nhưng có khung chữ đã đo (bbox): khung quanh chỗ in từ trên trang, cũng bấm được
+  const lab = fakeCatalog({ geo: false });
+  lab.words.find((x) => x.id === 'ox29_5').bbox = [0.6, 0.4, 0.1, 0.02];
+  const L = load(lab).TA;
+  assert.equal(L.visualDict.focusView(L.visualDict.wordById('ox29_5')), null, 'mặc định (ô chi tiết trên trang sách) không lấy khung chữ');
+  const lv = plain(L.visualDict.focusView(L.visualDict.wordById('ox29_5'), { label: true }));
+  assert.equal(lv.kind, 'label');
+  assert.equal(lv.page, 1029);
+  assert.equal(lv.ring, null);
+  assert.ok(lv.box && lv.box.x > 0 && lv.box.x + lv.box.w < 1, 'khung chữ nằm trong khung nhìn');
+  const labHtml = String(L.views.cardImage({ word: 'trunk', pos: 'n', vdRefs: ['ox29_5'] }));
+  assert.match(labHtml, /class="vd-thumb__link" href="#\/visual-dict\?page=1029&(amp;)?word=ox29_5"/);
+  assert.match(labHtml, /alt="Chỗ in “trunk” trên trang Oxford Picture Dictionary"/);
 });
 
 // ---------- 6. Thẻ và bộ từ ----------

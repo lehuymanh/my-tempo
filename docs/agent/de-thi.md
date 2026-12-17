@@ -163,4 +163,45 @@ node tools/content.mjs exam-pack --session 2026-12-12-de-thi-ets-2026 --out "E:/
 - Zip chỉ gồm `nhip-goi-de.json`, `session.json`, `lesson.md` (nếu có) và những tệp nghe/ảnh mà `session.json` đang trỏ (`tai-lieu/<id>/…`). Không gói PDF scan cả cuốn, không gói tệp không được buổi dùng.
 - Cùng lệnh cho mọi buổi đã dựng xong (mục 1–7), không chỉ một bộ ETS. Chỉ nhận ảnh và âm thanh `wav`, `mp3`, `m4a`, `png`, `jpg`, `webp`. Đường `.pdf` trong `session.json` làm lệnh từ chối cả gói: đề in scan để ngoài zip.
 - Cài: mở Nhịp bằng biểu tượng **Nhịp TOEIC** (không phải `index.html`) → **Bài tập** → **Nhập gói đề…**. Máy chủ giải vào `content/sessions/<id>/` và `tai-lieu/<id>/`, rồi `build`. Buổi cùng mã đã có thì đổi tên thành `content/sessions/_cu-<ngày-giờ>-<id>/` và `tai-lieu/_cu-…` (thư mục `_` không vào bản build); không xoá.
+- Nhập lại (cập nhật, cài đè) vào buổi đã có: gói là bản chính, nhưng câu mà gói để trống `explain`, `transcript` hay `answer` còn máy đã có thì giữ phần của máy (lời giải AI viết sau khi đóng gói không mất); gói khác đáp án thì theo gói, thông báo nêu số câu (ứng dụng báo chấm lại). Bài chỉ có trên máy không vào bản mới, nằm trong `_cu-…`. Tiến độ học ở `du-lieu/` không bị đụng; mã bài, mã câu phải giữ nguyên giữa các lần đóng gói.
 - Không hỏi được: vẫn chạy `exam-pack` nếu buổi đã có trên máy; không tự nhập đè buổi của người học bằng zip. Ghi đường dẫn zip vào báo cáo.
+
+## 10. Hoàn thiện bộ đề có sẵn: lời thoại, lời giải (chuẩn cho mọi AI)
+
+Dùng khi một buổi đề đã dựng xong (mục 1–7, ví dụ `2026-12-12-de-thi-ets-2026`: 10 đề, 2000 câu) nhưng còn thiếu lời giải hoặc lời thoại. Mọi AI (Claude Code, Codex, Claude Desktop qua MCP, agent con) làm theo đúng khuôn dưới đây; khuôn lấy từ mẫu `content/examples/2026-10-02-vi-du-nghe-part1-4/` và `…-vi-du-de-thi-thu/`. Không đổi `answer`, `id` bài, `id` câu, tên thư mục; không sửa tay `data/content.js`.
+
+**Lời thoại** (`transcript`, chỉ câu Listening; chữ tiếng Anh nguyên văn bản lời thoại, không dịch, không kèm từ vựng, tối đa 4000 ký tự):
+
+| Part | Khuôn |
+| --- | --- |
+| 1 | `(A) …\n(B) …\n(C) …\n(D) …`, mỗi lựa chọn một dòng |
+| 2 | câu hỏi/câu nói một dòng, rồi `(A) …\n(B) …\n(C) …`; không ghi nhãn người nói |
+| 3 | mỗi lượt nói một dòng `**M-Au:** …`, `**W-Br:** …`; nhãn đúng như sách in (`M-Cn`, `W-Am`…; sách in `M1`/`M2`, `W1`/`W2`, `M`, `W` thì giữ đúng nhãn đó, không đoán giọng); mọi câu của đoạn cùng một lời thoại |
+| 4 | như Part 3: dòng đầu có nhãn người đọc (`**W-Am:** …`), mỗi đoạn văn một dòng |
+
+Sách đánh số câu ngay trước chỗ chứa đáp án thì giữ dấu đó dạng `**[33]**` (chỉ khi sách có, không tự đoán): phần đáp án tô số đó cho đúng câu đang xem. Lời thoại mở sẵn ở câu đầu đoạn, câu sau ghi "giống câu 32".
+
+**Lời giải** (`explain`, tiếng Việt, Markdown đơn giản, 1–4 câu): vì sao đáp án đúng, vì sao lựa chọn nhiễu sai. Trích cụm then chốt bằng *nghiêng*, nhấn ý bằng **đậm**. Theo Part:
+
+- Part 1: tranh có gì, chỗ sai của từng lựa chọn nhiễu (sai hành động, vật không có trong tranh).
+- Part 2: dạng câu hỏi (Wh-, Yes/No, gợi ý…) và vì sao câu đáp hợp; bẫy lặp âm, lặp từ.
+- Part 3–4: trích lượt nói chứa đáp án (chỗ có dấu `[n]`) và cách diễn đạt lại trong lựa chọn đúng.
+- Part 5: điểm ngữ pháp hoặc từ loại, dấu hiệu trong câu.
+- Part 6: ngữ cảnh câu trước/sau trong đoạn; câu chèn thì nêu câu nối.
+- Part 7: câu dẫn chứng trong đoạn (trích ngắn), câu hỏi NOT/suy luận thì nêu từng chỗ.
+
+Không tự chọn hay đổi đáp án (mục 6 và `them-bai-hoc.md`). Câu chưa có đáp án thì không viết lời giải. Đáp án trợ lý (`answerSource: "tro-ly"`) giữ tiền tố trợ lý, lệnh tự thêm.
+
+**Cách làm** (lệnh `explain`, không sửa tay `session.json` 2000 câu):
+
+```bash
+node tools/content.mjs explain 2026-12-12-de-thi-ets-2026 de-thi-ets-2026-test-1 --missing --parts 5 --out .tmp/giai-thich/t01-p5.md
+# viết .tmp/giai-thich/t01-p5.txt: mỗi câu mở bằng "101: …" (dòng sau không có số thuộc câu đó)
+node tools/content.mjs explain 2026-12-12-de-thi-ets-2026 de-thi-ets-2026-test-1 .tmp/giai-thich/t01-p5.txt
+npm run check
+```
+
+- Tệp `--missing` liệt kê câu có đáp án mà chưa có lời giải: đề, lựa chọn, đáp án, lời thoại (in một lần mỗi đoạn), đoạn văn Part 6–7.
+- Lệnh chỉ điền câu chưa có lời giải; câu đã có thì giữ (`--overwrite` chỉ khi người học yêu cầu). In số câu còn thiếu.
+- Chia việc nhiều agent: mỗi agent một đề và một nhóm Part, **chỉ viết tệp `.txt`** trong `.tmp/giai-thich/`; người điều phối chạy lệnh ghi **lần lượt** (hai lệnh ghi cùng lúc vào một `session.json` sẽ mất phần của nhau), kiểm thử một tệp trước khi giao hàng loạt.
+- Tiến độ: `npm run validate` đếm ▲ `có đáp án nhưng chưa có "explain"`. Xong thì `exam-pack` lại (mục 9) để gói zip có lời giải mới.

@@ -803,6 +803,9 @@ def cmd_render(args: argparse.Namespace) -> None:
                     "caption": c.get("caption", ""),
                     "src": f"tai-lieu/visual-toeic/crops/{cid}.webp",
                 }
+                # Khung hình trên trang (0–1): bboxGoc sát hình, bbox cắt rộng; ứng dụng tô sáng vùng này
+                if c.get("bboxGoc") or c.get("bbox"):
+                    crops_out[cid]["box"] = c.get("bboxGoc") or c.get("bbox")
 
             pages_out[str(pno)] = {
                 "page": pno,

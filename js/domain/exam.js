@@ -166,8 +166,9 @@
   }
 
   /** Số câu theo phần thi và theo Part. */
-  function counts(ex) {
-    const its = items(ex);
+  /** parts như items(): bỏ trống = theo lần thi đang dở; null = cả đề (thẻ đề ở trang Đề & sách). */
+  function counts(ex, scopeParts) {
+    const its = items(ex, scopeParts);
     const parts = {};
     for (const it of its) if (it.part) parts[it.part] = (parts[it.part] || 0) + 1;
     return {

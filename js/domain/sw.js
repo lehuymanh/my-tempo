@@ -110,12 +110,12 @@
       if (opts.kind !== 'writing' && rawEts !== null) {
         if (Array.isArray(rawEts) && rawEts.length >= 2 && Number.isFinite(rawEts[0]) && Number.isFinite(rawEts[1])) {
           const [l1, l2] = rawEts;
-          levels = l1 === l2 ? `Cấp ${l1} ETS` : `Cấp ${l1}–${l2} ETS`;
+          levels = l1 === l2 ? `Cấp ${l1}` : `Cấp ${l1}–${l2}`;
         } else if (typeof rawEts === 'number' && Number.isFinite(rawEts)) {
-          levels = `Cấp ${rawEts} ETS`;
+          levels = `Cấp ${rawEts}`;
         } else {
           const lr = etsLevelRange(lo, hi);
-          levels = lr ? `${lr.label} ETS` : '';
+          levels = lr ? `${lr.label}` : '';
         }
       }
       const text = levels ? `${rangeStr} (${levels})` : rangeStr;
@@ -809,7 +809,15 @@
     }
   }
 
+  /** Lời nhắn thường kèm lời báo "chưa cài bộ máy": cách cài cho người học. Chuỗi rỗng nếu lỗi khác. */
+  function engineInstallHint(message) {
+    return /Chưa cài bộ máy/.test(String(message || ''))
+      ? 'Cài bằng Cai-dat-Noi-Viet.cmd trong thư mục Nhịp, rồi mở lại.'
+      : '';
+  }
+
   TA.sw = Object.assign(TA.sw || {}, {
+    engineInstallHint,
     ETS_LEVELS,
     RAW_MAX,
     TASKS,

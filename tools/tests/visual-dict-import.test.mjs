@@ -215,6 +215,73 @@ test('pack: gói thư mục mẫu (bỏ work/, data/, manifest.json), nhập và
   } finally { rm(d); }
 });
 
+/** Thư mục nguồn có hai sách: 4800 (Stage 1, trang 2) và Oxford (Stage 11, trang 1002). */
+function makeTwoBooks(dir) {
+  makeSource(dir);
+  const cat = catalog();
+  cat.stages.push({ stage: 11, book: 'oxford', title: 'Phần 1', pageStart: 1002, pageEnd: 1002 });
+  cat.units.push({ stage: 11, code: '001', title: 'Lớp học', pageStart: 1002, pageEnd: 1002 });
+  cat.pages[1002] = { page: 1002, stage: 11, origSrc: `${P}/pages/p1002.webp`, viSrc: `${P}/pages/p1002.webp`, wordIds: ['ox2_1'], cropIds: [] };
+  cat.words.push({ id: 'ox2_1', word: 'chalkboard', page: 1002, stage: 11, vi: 'bảng đen', no: '1', bbox: [0.1, 0.2, 0.1, 0.02] });
+  fs.writeFileSync(path.join(dir, 'catalog.js'), buildCatalogJs(cat));
+  fs.writeFileSync(path.join(dir, 'pages', 'p1002.webp'), webp('ox'));
+  return dir;
+}
+
+test('pack --book: gói một sách chỉ có Stage, trang, từ, ảnh của sách đó; manifest ghi "book"; sách lạ bị từ chối', () => {
+  const d = tmp();
+  try {
+    const src = makeTwoBooks(path.join(d, 'nguon'));
+    const out = path.join(d, 'ox.zip');
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'visual-dict.mjs'), 'pack', '--from', src, '--out', out, '--book', 'oxford'], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    const z = readZip(fs.readFileSync(out));
+    assert.deepEqual([...z.keys()].sort(), ['catalog.js', MANIFEST, 'pages/p1002.webp']);
+    const m = JSON.parse(z.get(MANIFEST).toString());
+    assert.equal(m.book, 'oxford');
+    assert.equal(m.version, 2, 'gói một sách là phiên bản 2: Nhịp bản cũ từ chối thay vì thay cả thư mục sách');
+    assert.deepEqual(m.stages, [11]);
+    const cat = parseCatalogJs(z.get('catalog.js').toString());
+    assert.deepEqual(cat.words.map((w) => w.id), ['ox2_1']);
+    assert.deepEqual(Object.keys(cat.pages), ['1002']);
+    assert.deepEqual(Object.keys(cat.crops), []);
+    assert.throws(() => packVisualDict({ from: src, out: path.join(d, 'x.zip'), book: 'abc' }), /--book phải là/);
+    // gói ghi "book" mà catalog có Stage của sách khác: cổng kiểm từ chối
+    reject(zipOf({ [MANIFEST]: manifest({ version: 2, book: 'oxford' }) }), /catalog có Stage của sách khác/);
+    reject(zipOf({ [MANIFEST]: manifest({ book: '4800' }) }), /phải là phiên bản 2/);
+    reject(zipOf({ [MANIFEST]: manifest({ version: 2 }) }), /phải là phiên bản 2 và có "book"/);
+    reject(zipOf({ [MANIFEST]: manifest({ version: 3, book: '4800' }) }), /phiên bản gói 3 chưa được hỗ trợ \(cập nhật Nhịp/);
+  } finally { rm(d); }
+});
+
+test('installPackage gói một sách: sách kia đang có được giữ (catalog ghép, ảnh chép sang), bản cũ vẫn để cạnh; nhập lại thay đúng sách đó', async () => {
+  const d = tmp();
+  try {
+    const src = makeTwoBooks(path.join(d, 'nguon'));
+    const z48 = packVisualDict({ from: src, out: path.join(d, '4800.zip'), book: '4800' });
+    const zox = packVisualDict({ from: src, out: path.join(d, 'ox.zip'), book: 'oxford' });
+    const root = path.join(d, 'goc');
+    const dest = path.join(root, 'tai-lieu', 'visual-toeic');
+    let r = await installPackage(fs.readFileSync(z48.out), { root, now: new Date(2026, 11, 17, 9, 0, 0) });
+    assert.deepEqual(r.kept, [], 'máy chưa có sách: không có gì để giữ');
+    r = await installPackage(fs.readFileSync(zox.out), { root, now: new Date(2026, 11, 17, 9, 1, 0) });
+    assert.deepEqual(r.kept, ['4800']);
+    assert.equal(r.book, 'oxford');
+    assert.ok(r.backup, 'bản cũ vẫn được giữ cạnh đó');
+    let cat = parseCatalogJs(fs.readFileSync(path.join(dest, 'catalog.js'), 'utf8'));
+    assert.deepEqual(cat.stages.map((s) => s.stage), [1, 11]);
+    assert.deepEqual(cat.words.map((w) => w.id).sort(), ['ox2_1', 'p002_w01']);
+    assert.equal(cat.source, '4800 Visual TOEIC Words + The Oxford Picture Dictionary (Second Edition)');
+    for (const f of ['vi/p002.webp', 'crops/c1.webp', 'pages/p002.webp', 'pages/p1002.webp']) assert.ok(fs.existsSync(path.join(dest, f)), f);
+    // nhập lại gói 4800: Oxford vẫn còn, từ 4800 không nhân đôi
+    r = await installPackage(fs.readFileSync(z48.out), { root, now: new Date(2026, 11, 17, 9, 2, 0) });
+    assert.deepEqual(r.kept, ['oxford']);
+    cat = parseCatalogJs(fs.readFileSync(path.join(dest, 'catalog.js'), 'utf8'));
+    assert.deepEqual(cat.words.map((w) => w.id).sort(), ['ox2_1', 'p002_w01']);
+    assert.ok(fs.existsSync(path.join(dest, 'pages', 'p1002.webp')));
+  } finally { rm(d); }
+});
+
 test('pack: thiếu catalog.js → lỗi tiếng Việt, mã thoát 1', () => {
   const d = tmp();
   try {

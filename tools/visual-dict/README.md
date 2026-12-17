@@ -50,16 +50,25 @@ Không cần Python, không dựng ảnh: phiên âm từng trang thành tệp l
 2. Bỏ `--dry-run` để ghi `data/stage-NN.json` (stage điền từ trang bìa đứng trước). Stage đã có thì từ chối, `--force` mới thay; stage dựng tay có bbox (01–03) không bao giờ bị ghi đè.
 3. `node tools/visual-dict.mjs catalog`: dựng lại `catalog.js` từ mọi `data/stage-*.json` bằng Node (`--root`, `--out` tuỳ chọn; kết quả giống bước cuối của `render`, trừ `generatedAt`). Đối chiếu với bản Python: đặt `VD_PARITY_ROOT=<thư-mục-visual-toeic>` rồi chạy `node --test tools/tests/visual-dict-words.test.mjs`.
 
-Trang chỉ có từ hiện ảnh gốc (`pages/`), không lớp bấm; danh sách từ nằm ở cột bên cạnh.
+Trang chỉ có từ hiện ảnh gốc (`pages/`) kèm dòng "chưa Việt hoá trên tranh"; danh sách từ nằm ở cột bên cạnh.
 
-## Sách thứ hai: The Oxford Picture Dictionary (Anh–Việt)
+**Khung từ đầu mục (2026-12-17):** 3066/3624 từ đầu mục của Stage 04–10 có `bbox` đo trên ảnh trang (OCR + màu, độ đậm chữ; công cụ `work/oxford-cong-cu/bbox48d.py`, bản trước khi thêm ở `work/sao-luu-2026-12-17/`). Bấm từ thì trang tô sáng chỗ in; thẻ ôn hiện khung quanh chỗ in. Không có `meaningBbox`, nên trang vẫn là trang chỉ có từ (không Việt hoá trên tranh). Từ không đo được thì không bịa khung.
 
-Sách song ngữ in sẵn nghĩa Việt nên không Việt hoá trên tranh: trang Oxford là trang "chỉ có từ" (ảnh gốc + danh sách từ bên cạnh), nằm chung thư mục `tai-lieu/visual-toeic/`, chung `catalog.js` và chung gói sách với 4800.
+## Gói sách: cả hai sách hoặc từng sách
+
+- `node tools/visual-dict.mjs pack` → một gói chứa mọi Stage (manifest phiên bản 1); nhập thì thay cả thư mục `visual-toeic`.
+- `pack --book 4800` / `pack --book oxford` → gói một sách (manifest phiên bản 2, có `book`; chỉ Stage, trang, từ, ảnh của sách đó). Nhập vào máy đã có sách kia: máy chủ chép ảnh của sách kia từ thư mục đang dùng, ghép `catalog.js` (sách trong gói thay phần cùng sách), rồi hoán đổi như cũ; bản cũ vẫn giữ ở `visual-toeic.cu-<ngày-giờ>`. Nhịp bản cũ (chỉ biết phiên bản 1) từ chối gói một sách, không đụng sách đang có.
+- Thẻ từ lưu mã mục `vdRefs`; nhập bản sách mới mà mã đó thành từ khác thì ứng dụng bỏ mã cũ, tra theo chữ của thẻ (`entryForCard`). Lịch ôn, thẻ, dữ liệu học không nằm trong gói.
+
+## Sách thứ hai: The Oxford Picture Dictionary (Second Edition)
+
+Bản 2 (2008, sách tiếng Anh; thay bản Anh–Việt 1998 từ 2026-12-17, bản cũ giữ ở `work/oxford-ban-1998/`). Ảnh trang để nguyên, không vẽ lại: nghĩa Việt hiện bằng lớp HTML dưới từng nhãn in (`meaningBbox`), bấm nhãn hay số thì tô sáng (`bbox`, `marks`, `focus`). Nằm chung thư mục `tai-lieu/visual-toeic/` và chung `catalog.js` với 4800; gói riêng bằng `pack --book oxford`.
 
 - **Đánh số:** trang catalog = 1000 + trang in (trang sách 2 → `pages/p1002.webp`), mỗi Phần của sách là một Stage 11–22 ghi `"book": "oxford"` trong `data/stage-NN.json` (bộ dựng catalog Node và Python đều chép trường này sang `catalog.stages[]`). Ứng dụng lấy nhãn theo sách qua `TA.visualDict.bookOf/stageLabel/unitLabel/sourceLine` (Oxford: "Oxford · Phần 1 · …", "Chủ đề 28", tag thẻ `oxford-pd`).
-- **Trang ảnh:** `node tools/visual-dict.mjs extract "<oxford>.pdf" --pages 12-179 --page-offset 990` (trang PDF 12 = trang sách 2). Có `--pages`/`--page-offset` thì ghi gộp vào `pages/manifest.json` (thêm `extraSources`), không xoá trang 4800.
-- **Chủ đề:** `work/oxford/chu-de.json` (12 Phần, 128 chủ đề theo Mục lục trang ix–xi: tên Anh, tên Việt hiện đại, tên in trong sách, trang).
-- **Từ:** chép từng trang thành `work/oxford/trang/bNNN.json` (`no`, `word` đúng như in, `viSach` nghĩa in trong sách, `vi` nghĩa hiện đại, `pos`, `ipa` giọng Mỹ, `example`/`exampleVi` tự soạn, `section`, `note`). Bỏ khung bài tập cuối trang và chữ không có số/chữ cái. Nghĩa in khác hẳn nghĩa hiện đại thì giữ ở ghi chú "Sách in: …".
+- **Trang ảnh:** `node tools/visual-dict.mjs extract "<oxford-2e>.pdf" --pages 10-249 --page-offset 992 --force` (trang PDF 10 = trang sách 2; 240 trang). Có `--pages`/`--page-offset` thì ghi gộp vào `pages/manifest.json` (thêm `extraSources`), không xoá trang 4800.
+- **Chủ đề:** `work/oxford/chu-de.json` (12 Phần, 166 chủ đề theo Mục lục: tên Anh, tên Việt, trang).
+- **Khung nhãn, chấm số (bản 2):** công cụ dựng ở `work/oxford-cong-cu/` (OCR nhãn in → `bbox`, ô nghĩa ngay dưới nhãn → `meaningBbox`, dò số trên tranh → `marks`, vùng hình → `focus`). Kết quả 2026-12-17: 4078 từ, 3854 có `bbox`, 3789 có `meaningBbox`, 3213 có `marks` + `focus` (khoảng 79% số trên tranh có chấm; số còn lại chỉ tô sáng nhãn). `oxford-merge` nhận `bbox`, `meaningBbox` dạng `[x, y, w, h]` 0–1.
+- **Từ:** chép từng trang thành `work/oxford/trang/bNNN.json` (`no`, `word` đúng như in, `vi` nghĩa tiếng Việt (bản 1998 còn `viSach` nghĩa in trong sách), `pos`, `ipa` giọng Mỹ, `example`/`exampleVi` tự soạn, `section`, `note`). Bỏ khung bài tập cuối trang và chữ không có số/chữ cái. Nghĩa in khác hẳn nghĩa hiện đại thì giữ ở ghi chú "Sách in: …".
 - **Gộp:** `node tools/visual-dict/oxford-merge.mjs --dry-run` (kiểm pos, IPA trong /…/, nghĩa, ví dụ, NFC, trang thiếu/trùng; lỗi thì mã 2, không ghi gì) → bỏ `--dry-run` để ghi `data/stage-11…22.json` (đã có thì thêm `--force` để ghi lại; Stage của 4800 không bao giờ bị ghi đè; mỗi từ giữ số trên tranh `no` và id `ox<trang>_<no>`) → `node tools/visual-dict.mjs catalog` → `pack`.
 - Phiên âm và câu ví dụ do trợ lý soạn (sách chỉ có phiên âm kiểu riêng ở Phụ lục); nghĩa `vi` là bản hiện đại của nghĩa in trong sách. Ứng dụng ghi câu ví dụ là "Ví dụ do trợ lý soạn" (cả hai sách: câu ví dụ không chép từ sách).
 

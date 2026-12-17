@@ -155,6 +155,15 @@
                   : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}Bắt đầu ôn <kbd style="margin-left:6px">Enter</kbd></button>
                     <button type="button" class="btn btn--lg" data-action="quick">${TA.icon('clock')}Nhịp nhanh ${minM} phút (${cap} thẻ)</button>`}</div>`
               : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}Bắt đầu ôn <kbd style="margin-left:6px">Enter</kbd></button>`}
+          ` : !ses && !(state.vocab || []).length ? html`
+            <div class="empty__icon">${TA.icon('book')}</div>
+            <div><div class="section-title">Chưa có từ nào để ôn</div>
+            <p class="small subtle" style="margin-top:6px">Thêm từ vào sổ (gõ tay, chọn bộ từ có sẵn, hoặc bấm từ trong Từ điển Hình ảnh) rồi quay lại đây: Nhịp sẽ xếp lịch ôn cho bạn.</p></div>
+            <div class="row-wrap">
+              <a class="btn btn--primary" href="#/vocab">${TA.icon('plus')}Thêm từ vào sổ</a>
+              <a class="btn" href="#/visual-dict">${TA.icon('book')}Mở Từ điển Hình ảnh</a>
+            </div>
+            ${setupLine(state)}
           ` : html`
             <div class="empty__icon">${TA.icon('check')}</div>
             <div><div class="section-title">${ses ? 'Các từ của buổi này chưa đến hạn' : 'Hôm nay đã ôn xong'}</div>

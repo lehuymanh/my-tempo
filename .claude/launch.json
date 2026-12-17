@@ -11,6 +11,18 @@
       "port": 5174
     },
     {
+      "name": "nhip-server",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/server.mjs",
+        "--port",
+        "5188",
+        "--data",
+        ".tmp/du-lieu-thu"
+      ],
+      "port": 5188
+    },
+    {
       "name": "toeic-dev",
       "runtimeExecutable": "E:/TOEIC_GRADER/engine/.venv/Scripts/python.exe",
       "runtimeArgs": [

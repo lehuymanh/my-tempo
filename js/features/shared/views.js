@@ -130,30 +130,36 @@
     const vd = VD && VD.isLoaded() && card && card.word ? (VD.entryForCard ? VD.entryForCard(card) : VD.findWord(card.word)) : null;
     if (!vd) return '';
     const book = VD.bookOf(vd);
-    const where = html`<span>${VD.sourceLine(vd) || book.title}</span> · <a href="${VD.pageHref(vd)}">Xem trang sách</a>`;
+    const href = VD.pageHref(vd);
+    const where = html`<span>${VD.sourceLine(vd) || book.title}</span> · <a href="${href}">Mở trang sách, tô sáng từ này</a>`;
     if (vd.crop) {
-      return html`<figure class="card-img card-img--visual"><img data-media src="${vd.crop.src}" alt="Minh hoạ ${book.title} cho “${card.word}”" decoding="async"><figcaption>${where}</figcaption></figure>`;
+      return html`<figure class="card-img card-img--visual"><a href="${href}" class="vd-thumb__link" aria-label="Mở trang sách, tô sáng “${card.word}”"><img data-media src="${vd.crop.src}" alt="Minh hoạ ${book.title} cho “${card.word}”" decoding="async"></a><figcaption>${where}</figcaption></figure>`;
     }
-    // Oxford (trỏ ảnh): ảnh trang gốc thu nhỏ quanh vùng tranh của từ, viền vùng; mục chưa có toạ độ thì không có ảnh
-    const view = VD.focusView ? VD.focusView(vd) : null;
-    return view ? focusThumb(view, { alt: `Vùng tranh của “${card.word}” trong ${book.title}`, caption: where, cls: 'card-img' }) : '';
+    // Ảnh trang gốc thu nhỏ quanh chủ thể của từ: vùng hình + vòng quanh số in (Oxford), hoặc khung chữ đã đo trên trang
+    // (từ đầu mục 4800, nhãn chưa có chấm số); bấm khung là mở trang sách và tô sáng từ đó. Chưa có toạ độ thì không có ảnh.
+    const view = VD.focusView ? VD.focusView(vd, { label: true }) : null;
+    if (!view) return '';
+    const alt = view.kind === 'label' ? `Chỗ in “${card.word}” trên trang ${book.title}` : `Vùng tranh của “${card.word}” trong ${book.title}`;
+    return focusThumb(view, { alt, caption: where, cls: 'card-img', href, label: `Mở trang sách, tô sáng “${card.word}”` });
   }
 
   /**
    * Khung nhỏ cắt ảnh trang bằng CSS theo TA.visualDict.focusView (không tạo tệp ảnh): ảnh phóng sao cho phần `view`
    * lấp đầy khung, viền quanh vùng `box`, vòng quanh chấm số `ring`. img[data-media]: ảnh hỏng thì cả khung ẩn.
    */
-  function focusThumb(view, { alt = '', caption = '', cls = '' } = {}) {
+  function focusThumb(view, { alt = '', caption = '', cls = '', href = '', label = '' } = {}) {
     if (!view || !view.src) return '';
     const pc = (n) => `${(n * 100).toFixed(2)}%`;
     const v = view.view;
     const imgStyle = `width:${pc(1 / v.w)};height:${pc(1 / v.h)};left:${pc(-v.x / v.w)};top:${pc(-v.y / v.h)}`;
-    return html`<figure class="vd-thumb${cls ? ` ${cls}` : ''}">
-      <div class="vd-thumb__frame" style="--ar:${view.aspect}">
+    const frame = html`<div class="vd-thumb__frame" style="--ar:${view.aspect}">
         <img data-media src="${view.src}" alt="${alt}" decoding="async" draggable="false" style="${imgStyle}">
         ${view.box ? html`<span class="vd-thumb__box" aria-hidden="true" style="left:${pc(view.box.x)};top:${pc(view.box.y)};width:${pc(view.box.w)};height:${pc(view.box.h)}"></span>` : ''}
         ${view.ring ? html`<span class="vd-thumb__ring" aria-hidden="true" style="left:${pc(view.ring.x)};top:${pc(view.ring.y)}"></span>` : ''}
-      </div>
+      </div>`;
+    // href: bấm khung để mở trang sách và tô sáng từ (phần từ vựng); không có thì khung tĩnh như cũ
+    return html`<figure class="vd-thumb${cls ? ` ${cls}` : ''}">
+      ${href ? html`<a class="vd-thumb__link" href="${href}" aria-label="${label || alt}">${frame}</a>` : frame}
       ${caption ? html`<figcaption>${caption}</figcaption>` : ''}
     </figure>`;
   }

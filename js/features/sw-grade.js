@@ -55,7 +55,7 @@
   function gradeHeading(gradedCount, totalCount) {
     return gradedCount > 0
       ? `Đã chấm ${gradedCount}/${totalCount} câu, chưa có tổng kết`
-      : 'Chưa chấm điểm rubric';
+      : 'Bài chưa được chấm điểm';
   }
 
   function renderGradeShell({ kind, sessionId, totalCount, gradedCount, showApi }) {
@@ -79,13 +79,13 @@
 
         <div class="sw-grade-ways">
           <div class="sw-grade-way">
-            <h3 class="sw-grade-way__title">Chấm qua MCP <code>toeic-speaking</code></h3>
-            <p class="xs muted">Dùng gói Claude Desktop hoặc Claude Code của bạn, không tốn phí API. Chép lời nhắn bên dưới, dán vào Claude rồi bấm <strong>Kiểm tra lại điểm</strong> sau khi chấm xong.</p>
+            <h3 class="sw-grade-way__title">Nhờ Claude chấm giúp</h3>
+            <p class="xs muted">Chép lời nhắn rồi dán vào Claude (Claude Desktop hoặc Claude Code, không tốn phí API). Chấm xong thì bấm <strong>Kiểm tra lại điểm</strong>.</p>
             <div class="row-wrap">
               <button type="button" class="btn btn--primary btn--sm" data-sw-grade-copy-mcp>${TA.icon('copy')}Chép lời nhắn chấm bài</button>
             </div>
             <details class="sw-grade-preview">
-              <summary class="xs muted">Xem nội dung lời nhắn MCP</summary>
+              <summary class="xs muted">Xem nội dung lời nhắn (công cụ <code>toeic-speaking</code>)</summary>
               <pre class="prompt-box sw-cmd-box">${promptText}</pre>
             </details>
             <p class="xs muted" data-sw-grade-desktop-status></p>

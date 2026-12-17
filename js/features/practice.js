@@ -124,7 +124,15 @@
       say('Đang nạp đề vào sổ…');
       TA.bus.emit('content:changed', { via: 'exam-pack' });
       say('');
-      TA.ui.toast(`Đã nhập ${r.title}: ${r.exercises} bài, ${r.questions} câu.${r.backup ? ` Bản cũ giữ ở ${r.backup}.` : ''}`, { type: 'ok', timeout: 9000 });
+      // Nhập lại vào buổi đã có: phần máy có mà gói để trống được giữ; gói khác đáp án thì gói thắng (ứng dụng báo chấm lại)
+      const k = r.kept || {};
+      const keptParts = [k.explain ? `${k.explain} lời giải` : '', k.transcript ? `${k.transcript} lời thoại` : '', k.answer ? `${k.answer} đáp án` : ''].filter(Boolean);
+      const extra = [
+        keptParts.length ? `Giữ ${keptParts.join(', ')} đã có trên máy mà gói chưa có.` : '',
+        r.answersChanged ? `${r.answersChanged} câu đổi đáp án theo gói.` : '',
+        Array.isArray(r.localOnly) && r.localOnly.length ? `${r.localOnly.length} bài chỉ có trên máy nằm trong bản cũ.` : '',
+      ].filter(Boolean).join(' ');
+      TA.ui.toast(`Đã nhập ${r.title}: ${r.exercises} bài, ${r.questions} câu.${extra ? ` ${extra}` : ''}${r.backup ? ` Bản cũ giữ ở ${r.backup}.` : ''}`, { type: 'ok', timeout: 12000 });
       return true;
     } catch (e) {
       say('');
@@ -214,7 +222,9 @@
   }
 
   function examCard(ex, i) {
-    const c = X.counts(ex);
+    const c = X.counts(ex, null); // cả đề, kể cả khi đang thi dở một Part (lần thi dở chỉ đếm Part đã chọn)
+    const run = ex.examRun || null;
+    const runScope = run ? `${run.mode === 'luyen' ? 'Luyện' : 'Thi thật'}${run.parts ? ` · ${X.scopeLabel(run.parts)}` : ''}` : '';
     const last = X.lastAttempt(ex);
     const score = lastScore(ex);
     const open = openMistakesOf(ex);
@@ -237,16 +247,20 @@
         <div><dt>Lần gần nhất</dt><dd>${score ? html`<b class="num">${score.text}</b> <span class="xs muted">${score.hint}</span>` : html`<span class="muted">Chưa thi</span>`}</dd></div>
         <div><dt>Lỗi chưa sửa</dt><dd>${open ? html`<b class="num">${open}</b>` : html`<span class="muted">0</span>`}</dd></div>
       </dl>
-      ${ex.examRun ? html`<p class="small exam-card__run">${TA.icon('clock')}Bạn đang thi dở đề này.</p>` : ''}
+      ${run ? html`<p class="small exam-card__run">${TA.icon('clock')}Bạn đang làm dở đề này (${runScope}). Làm tiếp hoặc nộp, huỷ lần đó rồi mới chọn phạm vi khác.</p>` : ''}
       <div class="exam-card__actions">
-        ${ex.examRun ? html`<a class="btn btn--primary btn--sm" href="#/exam/${ex.id}">${TA.icon('play')}Thi tiếp</a>`
+        ${run ? html`<a class="btn btn--primary btn--sm" href="#/exam/${ex.id}">${TA.icon('play')}Thi tiếp</a>`
           : html`<a class="btn btn--primary btn--sm" href="#/exam/${ex.id}?mode=that">${TA.icon('clock')}Thi thật</a>`}
-        <div class="menu-wrap">
+        ${run ? '' : html`<div class="menu-wrap">
           <button type="button" class="btn btn--sm" data-menu-toggle aria-controls="de-luyen-${i}" aria-expanded="false">Luyện theo Part ▾</button>
           <div class="menu menu--start" id="de-luyen-${i}" hidden>
-            ${scopes.map((s) => html`<a class="menu__item" href="#/exam/${ex.id}?mode=luyen&scope=${s.id}">${s.label}<span class="menu__hint menu__hint--end">${X.items(ex, s.parts || null).length} câu</span></a>`)}
+            ${scopes.map((s) => {
+              const n = X.items(ex, s.parts || null).length;
+              const t = X.practiceTime(s.parts, 0, ex);
+              return html`<a class="menu__item" href="#/exam/${ex.id}?mode=luyen&scope=${s.id}">${s.label}<span class="menu__hint menu__hint--end">${n} câu · ${t.tape ? `~${45 + t.standard}` : t.standard} phút</span></a>`;
+            })}
           </div>
-        </div>
+        </div>`}
         ${last ? html`<a class="btn btn--ghost btn--sm" href="#/exam/${ex.id}?view=review">${TA.icon('eye')}Xem lại lần cuối</a>` : ''}
         ${open ? html`<a class="btn btn--ghost btn--sm" href="#/mistakes?ex=${ex.id}">${TA.icon('flag')}Lỗi của đề này</a>` : ''}
       </div>

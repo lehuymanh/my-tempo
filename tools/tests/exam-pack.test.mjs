@@ -8,7 +8,7 @@ import path from 'node:path';
 import os from 'node:os';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { packExam, installExamPack } from '../lib/exam-pack.mjs';
+import { packExam, installExamPack, mergeLocalSession } from '../lib/exam-pack.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -55,6 +55,42 @@ test('Gói đề rồi nhập vào thư mục khác; tệp lạ và đường d�
   json.exercises[0].questions[0].audio = 'tai-lieu/khac/q01.wav';
   fs.writeFileSync(path.join(bad.sessionDir, 'session.json'), JSON.stringify(json));
   await assert.rejects(() => packExam({ sessionDir: bad.sessionDir, mediaDir: bad.mediaDir, out: path.join(badDir, 'x.zip') }), /không thuộc buổi/);
+});
+
+test('Nhập lại gói vào buổi đã có: giữ lời giải, lời thoại, đáp án máy có mà gói để trống; gói khác đáp án thì gói thắng và có đếm', async () => {
+  const src = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-de-src-'));
+  const dst = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-de-dst-'));
+  try {
+    const built = tree(src);
+    const zip = path.join(src, 'goi.zip');
+    await packExam({ sessionDir: built.sessionDir, mediaDir: built.mediaDir, out: zip });
+    await installExamPack(zip, { root: dst });
+    // Trên máy nhận: AI viết thêm lời giải, lời thoại; người học điền đáp án; thêm một bài riêng
+    const file = path.join(dst, 'content', 'sessions', built.id, 'session.json');
+    const local = JSON.parse(fs.readFileSync(file, 'utf8'));
+    Object.assign(local.exercises[0].questions[0], { answer: 'B', answerSource: 'nguoi-hoc', explain: 'Tranh có người *đứng*.', transcript: '(A) a\n(B) b\n(C) c\n(D) d' });
+    local.exercises.push({ id: 'bai-rieng', title: 'Riêng', questions: [] });
+    fs.writeFileSync(file, JSON.stringify(local));
+    const r = await installExamPack(zip, { root: dst });
+    assert.deepEqual(r.kept, { explain: 1, transcript: 1, answer: 1 });
+    assert.equal(r.answersChanged, 0);
+    assert.deepEqual(r.localOnly, ['bai-rieng'], 'bài chỉ có trên máy: báo lại, vẫn nằm trong bản _cu-');
+    const now = JSON.parse(fs.readFileSync(file, 'utf8')).exercises[0].questions[0];
+    assert.equal(now.answer, 'B');
+    assert.equal(now.answerSource, 'nguoi-hoc');
+    assert.equal(now.explain, 'Tranh có người *đứng*.');
+    assert.ok(r.backup && fs.existsSync(path.join(dst, 'content', 'sessions', r.backup, 'session.json')));
+  } finally {
+    fs.rmSync(src, { recursive: true, force: true });
+    fs.rmSync(dst, { recursive: true, force: true });
+  }
+  // Gói có đáp án khác máy: gói thắng (bản chính), đếm để báo; gói có lời giải thì không bị thay bằng của máy
+  const pack = { exercises: [{ id: 'e', questions: [{ id: 'q', answer: 'C', explain: 'Mới.' }] }] };
+  const m = mergeLocalSession(pack, { exercises: [{ id: 'e', questions: [{ id: 'q', answer: 'A', explain: 'Cũ.' }] }] });
+  assert.equal(m.answersChanged, 1);
+  assert.deepEqual(m.kept, { explain: 0, transcript: 0, answer: 0 });
+  assert.equal(pack.exercises[0].questions[0].answer, 'C');
+  assert.equal(pack.exercises[0].questions[0].explain, 'Mới.');
 });
 
 /** Trang Đề & sách, đủ để vẽ nút "+ Thêm → Nhập gói .zip" và gọi đúng hàm bấm nút. */

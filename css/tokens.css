@@ -13,10 +13,12 @@
   descent-override: 24%;
   line-gap-override: 0%;
 }
+/* Không dùng Georgia, Charter: thiếu chữ Việt dựng sẵn (ề, ế, ổ…), trình duyệt tách thành chữ + dấu rời ("Đê` & sách").
+   Cambria (Windows) và Times New Roman (Windows, macOS) có đủ bộ chữ Việt. */
 @font-face {
   font-family: "Newsreader Fallback";
-  src: local("Georgia"), local("Charter"), local("Times New Roman");
-  size-adjust: 95%;
+  src: local("Cambria"), local("Times New Roman");
+  size-adjust: 100%;
   ascent-override: 96%;
   descent-override: 25%;
   line-gap-override: 0%;
@@ -107,7 +109,7 @@
 
   /* Chữ */
   --font-sans: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-serif: "Newsreader", "Newsreader Fallback", "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-serif: "Newsreader", "Newsreader Fallback", "Source Serif 4", Cambria, "Times New Roman", serif;
   --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", "Cascadia Mono", Consolas, ui-monospace, monospace;
 
   --fs-xs: 0.75rem;   /* 12 */
@@ -304,6 +306,13 @@
   --vd-mark-shadow: 0 1px 3px rgb(20 30 25 / 0.35);
   --vd-focus-line: #b8293d;     /* viền vùng tranh, cùng tông mực đỏ của sách */
   --vd-coord-dot: #b8293d;
+  /* Tô sáng từ đang chọn: làm tối dịu phần còn lại của trang giấy (trang luôn sáng, nên dùng chung cho chế độ tối) */
+  --vd-spot-dim: rgb(22 26 24 / 0.5);
+  --vd-spot-tag-ink: #ffffff;   /* chữ trên thẻ tên của vùng hình (nền --vd-focus-line, ≥ 6:1) */
+  --vd-spot-halo: rgb(255 255 255 / 0.9);          /* viền sáng quanh khung đỏ, tách khỏi tranh */
+  --vd-spot-tag-shadow: rgb(20 30 25 / 0.3);
+  --vd-pulse-from: rgb(15 122 99 / 0.5);           /* nhịp sáng khi chọn ô từ (màu --accent) */
+  --vd-pulse-to: rgb(15 122 99 / 0);
 }
 
 @media (prefers-color-scheme: dark) {

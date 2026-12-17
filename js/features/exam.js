@@ -473,7 +473,29 @@
   }
 
   /** Một câu đã chấm (màn đáp án sau mỗi Part, Xem lại): lựa chọn của bạn, đáp án, giải thích, lời thoại, nghe lại. */
-  function answerCard(ex, it, a, { marked = false, plan = null, passage = true, state = null, review = false } = {}) {
+  /**
+   * Lời thoại bài nghe trong phần đáp án: mở sẵn; câu sau trong cùng đoạn Part 3–4 (prevNo) thì thu gọn, ghi "giống câu N".
+   * Dấu **[n]** của sách (chỗ chứa đáp án câu n) được tô riêng cho câu đang xem.
+   */
+  function scriptBlock(q, no, prevNo) {
+    if (!q.transcript) return '';
+    const body = String(TA.markdown.render(q.transcript))
+      .replace(/<strong>\[(\d{1,3})\]<\/strong>/g, (m, n) => `<mark class="exam-script__mark${Number(n) === Number(no) ? ' is-this' : ''}" title="Chỗ chứa đáp án câu ${n}">${n}</mark>`);
+    const open = prevNo == null;
+    return html`<details class="exam-answer__more exam-script"${open ? TA.h.raw(' open') : ''}>
+      <summary>${TA.icon('headphones', { size: 15 })}Lời thoại bài nghe${prevNo != null ? ` (giống câu ${prevNo})` : ''}</summary>
+      <div class="prose small" lang="en" data-sel-ctx>${TA.h.raw(body)}</div>
+    </details>`;
+  }
+  /** Câu đầu của chuỗi câu liền nhau có cùng lời thoại (cùng đoạn Part 3–4) đứng trước câu i: trả số câu đó, không thì null. */
+  const sameScriptAs = (list, i) => {
+    const t = list[i].q.transcript;
+    let j = i;
+    while (t && j > 0 && list[j - 1].q.transcript === t) j -= 1;
+    return j < i ? list[j].no : null;
+  };
+
+  function answerCard(ex, it, a, { marked = false, plan = null, passage = true, state = null, review = false, prevNo = null } = {}) {
     const q = it.q;
     const k = keyIdx(q);
     const chosen = a && a.chosen >= 0 ? a.chosen : -1;
@@ -499,7 +521,7 @@
       </div>`)}</div>
       <p class="exam-answer__line">Bạn chọn <b>${chosen >= 0 ? LETTERS[chosen] : '(bỏ trống)'}</b> · đáp án <b>${k >= 0 ? LETTERS[k] : 'chưa có'}</b></p>
       ${k >= 0 && q.explain ? html`<div class="prose small exam-answer__why" data-sel-ctx>${TA.markdown.render(q.explain)}</div>` : ''}
-      ${q.transcript ? html`<details class="exam-answer__more"><summary>Lời thoại</summary><div class="prose small" lang="en" data-sel-ctx>${TA.markdown.render(q.transcript)}</div></details>` : ''}
+      ${scriptBlock(q, it.no, prevNo)}
       ${review && state && TA.quickNote ? TA.quickNote.render(state, {
         ref: {
           kind: 'exam',
@@ -523,7 +545,7 @@
     return html`<section class="exam-check" aria-labelledby="exam-check-h">
       <h2 class="exam-check__title" id="exam-check-h" data-exam-heading tabindex="-1">Đáp án Part ${run.part}${PART_EN[run.part] ? `: ${PART_EN[run.part]}` : ''}</h2>
       <p>Đúng <b>${right}/${keyed.length}</b> câu có đáp án. Câu của Part này đã khoá; phần tiếp theo bắt đầu khi bạn bấm Tiếp tục.</p>
-      <div class="stack">${list.map((it) => answerCard(ex, it, ans[it.id], { plan }))}</div>
+      <div class="stack">${list.map((it, i) => answerCard(ex, it, ans[it.id], { plan, prevNo: sameScriptAs(list, i) }))}</div>
       <div class="exam-actions"><button type="button" class="btn btn--primary btn--lg" data-cmd="next">Tiếp tục <kbd>Enter</kbd></button></div>
     </section>`;
   }
@@ -535,7 +557,7 @@
     return html`<div class="exam-dialog" role="alertdialog" aria-modal="true" aria-labelledby="exam-confirm-t" aria-describedby="exam-confirm-d" data-exam-dialog>
       <div class="exam-dialog__box">
         <h2 class="exam-dialog__title" id="exam-confirm-t">Nộp bài?</h2>
-        <p class="exam-dialog__text" id="exam-confirm-d">${left} câu chưa trả lời${t.remaining != null ? html` · còn <b data-exam-clock data-mode="down">${X.clock(t.remaining)}</b>` : ''}</p>
+        <p class="exam-dialog__text" id="exam-confirm-d">${left} câu chưa trả lời${t.remaining != null ? html` · còn <b data-exam-clock data-mode="down">${X.clock(t.remaining)}</b>` : ''}. Nộp xong không làm tiếp được; câu bỏ trống tính là sai.</p>
         <div class="exam-dialog__foot">
           <button type="button" class="btn" data-cmd="cancel">Quay lại <kbd>Esc</kbd></button>
           <button type="button" class="btn btn--primary" data-action="finish" data-dialog-ok>Nộp bài <kbd>Enter</kbd></button>
@@ -624,7 +646,8 @@
   function scopeMeta(scope, ex) {
     const n = X.items(ex, scope.parts || null).length;
     const t = X.practiceTime(scope.parts, 0, ex);
-    return `${n} câu · ${t.standard} phút`;
+    // Cả đề: đồng hồ chỉ chạy cho phần đọc, phần nghe theo độ dài băng (~45 phút)
+    return t.tape ? `${n} câu · nghe theo băng + đọc ${t.standard} phút` : `${n} câu · ${t.standard} phút`;
   }
 
   function practiceScope(ex, counts, picked = 'all') {
@@ -747,7 +770,7 @@
                 <span><b>Luyện</b><span class="exam-mode__hint">Chọn cả đề, một cụm Part hoặc một Part. Được dừng băng, nghe lại, quay lại câu trước; xem đáp án sau mỗi Part.</span></span></label>
             </fieldset>
             <div data-practice ${mode === 'luyen' ? '' : 'hidden'}>
-              ${canExplain ? html`<label class="check" style="margin-bottom:12px"><input type="checkbox" name="explain"> Có giải thích ngay: làm từng câu của cả đề, xem đáp án và giải thích sau mỗi câu, không bấm giờ</label>` : ''}
+              ${canExplain ? html`<label class="check" style="margin-bottom:12px"><input type="checkbox" name="explain"> Có giải thích ngay: làm từng câu của cả đề, xem đáp án và giải thích sau mỗi câu, không bấm giờ. Kết quả chỉ được lưu khi làm tới câu cuối; tải lại trang giữa chừng là mất phần đã làm.</label>` : ''}
               <div data-practice-opts>
                 ${practiceScope(ex, c, query.scope)}
                 ${practiceTime(ex)}
@@ -980,7 +1003,7 @@
           <p class="page-lede">Đọc giải thích, nghe lại đoạn băng, rồi tự giải thích lại câu sai bằng lời của bạn trong Sổ lỗi sai.</p></div>
       </header>
       <div class="toolbar"><div class="segmented" role="group" aria-label="Lọc câu">${FILTERS.map(([id, lb]) => html`<button type="button" data-filter="${id}" aria-pressed="${f === id}">${lb} (${its.filter(keep[id]).length})</button>`)}</div></div>
-      ${list.length ? html`<div class="stack">${list.map((it) => answerCard(ex, it, ans[it.id], { marked: marked.has(it.id), plan, state, review: true }))}</div>` : V.empty({ icon: 'check', title: 'Không có câu nào trong mục này' })}
+      ${list.length ? html`<div class="stack">${list.map((it, i) => answerCard(ex, it, ans[it.id], { marked: marked.has(it.id), plan, state, review: true, prevNo: sameScriptAs(list, i) }))}</div>` : V.empty({ icon: 'check', title: 'Không có câu nào trong mục này' })}
     </div>`;
   }
 
@@ -1162,6 +1185,7 @@
           save(run);
           Object.assign(ui, fresh(exId), { attached: true });
           ctx.navigate(`/exam/${exId}`, { replace: true });
+          window.scrollTo(0, 0); // cùng trang nên router giữ vị trí cuộn của màn thiết lập: về đầu để thấy câu đầu tiên
         });
       }
       ctx.on('click', '[data-action="resume"]', () => {
@@ -1172,6 +1196,7 @@
         if (r && r.run.section === 'listening' && r.audioAt) save(X.setAudioAt(r.run, r.audioAt));
         Object.assign(ui, { attached: true, lastKey: '', needsTap: false, paused: false, audioError: '', hold: r ? r.hold : null });
         ctx.navigate(`/exam/${exId}`, { replace: true });
+        window.scrollTo(0, 0);
       });
       ctx.on('click', '[data-action="submit-now"]', async () => {
         const ok = await TA.ui.confirm({ title: 'Nộp bài ngay?', message: 'Câu chưa trả lời được tính là sai.', confirmLabel: 'Nộp bài' });
@@ -1432,7 +1457,16 @@
           btns[(i + (e.shiftKey ? btns.length - 1 : 1)) % btns.length].focus();
           return;
         }
-        if (t && t.closest && t.closest('input, textarea, select') && e.key !== 'Escape') return;
+        // Ô gõ chữ không nhận phím tắt. Ô tích ("Mình chắc chắn") và thanh âm lượng vẫn nhận A–D, N, S…: ô tích chỉ giữ
+        // Space, thanh âm lượng giữ phím mũi tên, Home/End, PageUp/PageDown để chỉnh âm lượng
+        const field = t && t.closest ? t.closest('input, textarea, select') : null;
+        if (field && e.key !== 'Escape') {
+          const type = field.tagName === 'INPUT' ? String(field.type || '').toLowerCase() : '';
+          const toggle = type === 'checkbox' || type === 'radio';
+          const range = type === 'range' && !/^(Arrow|Home$|End$|Page)/.test(e.key);
+          if (!toggle && !range) return;
+        }
+        if (e.repeat && e.key === 'Enter') return; // giữ Enter: không để phím lặp rơi vào nút Nộp bài vừa nhận tiêu điểm
         if ((e.key === 'Enter' || e.key === ' ') && t && t.closest && t.closest('a, button, summary, label')) return;
         const group = t && t.closest ? t.closest('[data-qgroup]') : null;
         const cmd = X.keyCommand(r, ex, e.key, { target: group ? group.dataset.qgroup : null, plan: ui.audioError ? NO_AUDIO : plan });
@@ -1443,8 +1477,9 @@
       document.addEventListener('keydown', onKey);
       ctx.cleanup(() => document.removeEventListener('keydown', onKey));
 
-      // Đồng hồ Reading: cập nhật tại chỗ mỗi giây; cảnh báo 5 phút, 1 phút (vùng thông báo); hết giờ tự nộp (Thi thật)
-      if (run.section === 'reading') {
+      // Đồng hồ Reading, và đồng hồ Luyện phần nghe (Part 1–4, cụm nghe): cập nhật tại chỗ mỗi giây; cảnh báo 5 phút,
+      // 1 phút (vùng thông báo); hết giờ tự nộp chỉ ở Reading Thi thật (X.tick không bao giờ tự nộp phần nghe)
+      if (run.section === 'reading' || (run.deadlines && run.deadlines.listening)) {
         let timer = null;
         const tickUI = () => {
           const ex = get();
