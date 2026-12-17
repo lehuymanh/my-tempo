@@ -110,7 +110,7 @@ test('3. attemptStatus: câu phân tích hỏng → "Lỗi phân tích" khi mọ
 test('4. Khối chấm điểm: mount một lần, update() đổi tiêu đề, destroy() khi đã có tổng kết', () => {
   const TA = loadTA([...CORE, 'js/features/sw-grade.js']);
   const g = TA.swGrade;
-  assert.equal(g.gradeHeading(0, 11), 'Chưa chấm điểm rubric');
+  assert.equal(g.gradeHeading(0, 11), 'Bài chưa được chấm điểm');
   assert.equal(g.gradeHeading(3, 11), 'Đã chấm 3/11 câu, chưa có tổng kết');
   const shell = String(g.renderGradeShell({ kind: 'speaking', sessionId: 's1', totalCount: 11, gradedCount: 2, showApi: false }));
   assert.match(shell, /<span data-sw-grade-heading>Đã chấm 2\/11 câu, chưa có tổng kết<\/span>/);

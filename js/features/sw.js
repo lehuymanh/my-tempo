@@ -75,7 +75,7 @@
             <h2 class="card__title">${TA.icon('mic')}TOEIC Speaking</h2>
             <span class="chip chip--accent">11 câu · tối đa ${TA.sw.RAW_MAX.speaking} điểm thô</span>
           </div>
-          <p class="small muted sw-overview__desc">Thang điểm quy đổi 0–200 (8 cấp ETS). Gồm 5 dạng bài nói theo đúng cấu trúc và thời gian chuẩn ETS.</p>
+          <p class="small muted sw-overview__desc">Thang điểm quy đổi 0–200 (8 cấp). Gồm 5 dạng bài nói theo đúng cấu trúc và thời gian chuẩn TOEIC.</p>
           ${renderTaskList('speaking')}
         </section>
         <section class="span-6 card">
@@ -96,7 +96,7 @@
       ...regs,
       {
         id: 'overview',
-        label: 'Cấu trúc ETS',
+        label: 'Cấu trúc chuẩn TOEIC',
         icon: 'list',
         order: 999,
         render: () => renderOverview(),
@@ -253,7 +253,7 @@
         <header class="page-head">
           <div class="page-head__text">
             <h1 class="page-title">Nói &amp; Viết</h1>
-            <p class="page-lede">Luyện TOEIC Speaking &amp; Writing ngay trên máy của bạn: thư viện đề, phòng luyện bấm giờ, lịch sử bài làm và chấm điểm theo rubric ETS.</p>
+            <p class="page-lede">Luyện TOEIC Speaking &amp; Writing ngay trên máy của bạn: thư viện đề, phòng luyện bấm giờ, lịch sử bài làm và chấm điểm theo tiêu chí chuẩn TOEIC.</p>
           </div>
         </header>
         <div class="stack sw-body" data-sw-body>

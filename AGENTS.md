@@ -27,6 +27,7 @@ Node ≥ 18, không dependency: không `npm install`, không thêm thư viện. 
 | Đối chiếu chữ AI ghi với tệp gốc, kiểm cấu trúc (**bắt buộc** khi có tệp gốc) | `node tools/content.mjs verify <session-id>` |
 | Tạo buổi (từ chối nếu ngày đã có buổi); chép tệp gốc vào `tai-lieu/<id>/` | `node tools/content.mjs new --date 2026-10-02 --title "…" --parts 6`, `… attach <session-id> <tệp…> [--no-resource]` |
 | Điền đáp án theo số câu; nguồn `tai-lieu` (mặc định), `nguoi-hoc`, `tro-ly`; đổi đáp án đã có cần `--overwrite` | `node tools/content.mjs answers <session-id> <exercise-id> <tệp-khoá> [--source <nguồn>]` |
+| Lời giải theo số câu cho bộ đề có sẵn: xuất câu còn thiếu, điền "101: …" (khuôn: `docs/agent/de-thi.md` mục 10) | `node tools/content.mjs explain <session-id> <exercise-id> --missing [--parts 5]`, `… explain <session-id> <exercise-id> <tệp>` |
 | Thêm từ vựng (từ đã có thì bỏ qua), kiểm chính tả | `node tools/content.mjs vocab <session-id> <tệp>`, `… spell <session-id>` |
 | Phiên âm IPA (gọi mạng); khối từ điển `dict` (mặc định chỉ lõi offline, `--online` gọi mạng) | `node tools/content.mjs ipa <session-id>`, `… dict <session-id> [--online]` |
 | Âm thanh, ảnh cho từ vựng (gọi mạng) | `node tools/content.mjs audio <session-id> [--dry-run]`, `node tools/content.mjs image <session-id> --auto` |

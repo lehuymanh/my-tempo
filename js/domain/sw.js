@@ -110,12 +110,12 @@
       if (opts.kind !== 'writing' && rawEts !== null) {
         if (Array.isArray(rawEts) && rawEts.length >= 2 && Number.isFinite(rawEts[0]) && Number.isFinite(rawEts[1])) {
           const [l1, l2] = rawEts;
-          levels = l1 === l2 ? `Cấp ${l1} ETS` : `Cấp ${l1}–${l2} ETS`;
+          levels = l1 === l2 ? `Cấp ${l1}` : `Cấp ${l1}–${l2}`;
         } else if (typeof rawEts === 'number' && Number.isFinite(rawEts)) {
-          levels = `Cấp ${rawEts} ETS`;
+          levels = `Cấp ${rawEts}`;
         } else {
           const lr = etsLevelRange(lo, hi);
-          levels = lr ? `${lr.label} ETS` : '';
+          levels = lr ? `${lr.label}` : '';
         }
       }
       const text = levels ? `${rangeStr} (${levels})` : rangeStr;
@@ -809,7 +809,74 @@
     }
   }
 
+  /** Lời nhắn thường kèm lời báo "chưa cài bộ máy": cách cài cho người học. Chuỗi rỗng nếu lỗi khác. */
+  function engineInstallHint(message) {
+    return /Chưa cài bộ máy/.test(String(message || ''))
+      ? 'Cài bằng Cai-dat-Noi-Viet.cmd trong thư mục Nhịp, rồi mở lại.'
+      : '';
+  }
+
+  /** Điểm một câu từ bản chấm: g.score; không có thì điểm holistic; không có nữa thì trung bình các tiêu chí. */
+  function questionScore(g) {
+    if (!g || typeof g !== 'object') return null;
+    if (typeof g.score === 'number' && Number.isFinite(g.score)) return g.score;
+    const sc = (Array.isArray(g.scores) ? g.scores : []).filter((s) => s && typeof s.score === 'number' && Number.isFinite(s.score));
+    const hol = sc.find((s) => s.criterion === 'holistic');
+    if (hol) return hol.score;
+    return sc.length ? sc.reduce((t, s) => t + s.score, 0) / sc.length : null;
+  }
+
+  /**
+   * Tổng quan Nói & Viết theo dạng câu (TASKS) và theo thời gian, từ các lượt đã chấm (tab Bài đã làm).
+   * attempts: đã normalize; grades: Map `${kind}:${id}` → { [số câu]: bản chấm }; scores: Map cùng khoá → summary.score.
+   * → { graded: số lượt đã chấm,
+   *     tasks: [{ id, kind, label, qRange, maxScore, n (câu đã chấm), runs (lượt có dạng này), avg (điểm TB một câu),
+   *               pct (avg / maxScore, %), trend: [{ pct, day }] ≤ 12 lượt cũ → mới, last, prev: { pct, avg, day } | null }],
+   *     timeline: { speaking: [{ day, mid, title }], writing: [...] } điểm quy đổi 0–200, cũ → mới }
+   */
+  function attemptsOverview(attempts, grades, scores) {
+    const graded = (Array.isArray(attempts) ? attempts : [])
+      .filter((a) => a && a.statusInfo && a.statusInfo.id === 'graded')
+      .slice()
+      .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+    const acc = TASKS.map((t) => ({ t, n: 0, sum: 0, list: [] }));
+    const timeline = { speaking: [], writing: [] };
+    for (const a of graded) {
+      const key = `${a.kind}:${a.id}`;
+      const day = extractDay(a) || '';
+      const g = grades && typeof grades.get === 'function' ? grades.get(key) : null;
+      if (g && typeof g === 'object') {
+        for (const x of acc) {
+          if (x.t.kind !== a.kind) continue;
+          const vals = x.t.questions.map((q) => questionScore(g[q])).filter((v) => v != null);
+          if (!vals.length) continue;
+          const sum = vals.reduce((s, v) => s + v, 0);
+          x.n += vals.length;
+          x.sum += sum;
+          const avg = sum / vals.length;
+          x.list.push({ pct: Math.round((avg / x.t.maxScore) * 100), avg: Math.round(avg * 10) / 10, day });
+        }
+      }
+      const sc = scores && typeof scores.get === 'function' ? scores.get(key) : null;
+      const info = sc ? extractScoreInfo({ kind: a.kind, summary: { score: sc } }) : null;
+      if (info && info.midpoint != null) timeline[a.kind === 'writing' ? 'writing' : 'speaking'].push({ day, mid: info.midpoint, title: a.examTitle });
+    }
+    const tasks = acc.map((x) => ({
+      id: x.t.id, kind: x.t.kind, label: x.t.label, qRange: x.t.qRange, maxScore: x.t.maxScore,
+      n: x.n, runs: x.list.length,
+      avg: x.n ? Math.round((x.sum / x.n) * 10) / 10 : null,
+      pct: x.n ? Math.round((x.sum / x.n / x.t.maxScore) * 100) : null,
+      trend: x.list.slice(-12).map((r) => ({ pct: r.pct, day: r.day })),
+      last: x.list.length ? x.list[x.list.length - 1] : null,
+      prev: x.list.length > 1 ? x.list[x.list.length - 2] : null,
+    }));
+    return { graded: graded.length, tasks, timeline };
+  }
+
   TA.sw = Object.assign(TA.sw || {}, {
+    questionScore,
+    attemptsOverview,
+    engineInstallHint,
     ETS_LEVELS,
     RAW_MAX,
     TASKS,

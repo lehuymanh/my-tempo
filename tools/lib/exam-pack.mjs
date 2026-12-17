@@ -3,7 +3,8 @@
  * Không vào git, không vào gói phát hành. Nhập ở trang Bài tập → Nhập gói đề… (cần mở bằng biểu tượng Nhịp).
  *
  *   packExam({ sessionDir, mediaDir, out }) → { out, bytes, id, title, exercises, questions, files }
- *   installExamPack(zipPath, { root, build }) → { id, title, exercises, questions, files, backup }
+ *   installExamPack(zipPath, { root, build }) → { id, title, exercises, questions, files, backup, kept, answersChanged, localOnly }
+ *   mergeLocalSession(pack, local)            nhập lại vào buổi đã có: giữ lời giải, lời thoại, đáp án máy có mà gói để trống
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -285,6 +286,35 @@ export async function packExam({ sessionDir, mediaDir, out, now = new Date(), on
   return { out: dest, bytes, id, title: info.title, exercises: info.exercises, questions: info.questions, files: files.length };
 }
 
+/**
+ * Nhập lại gói đề vào buổi đã có (cập nhật, cài đè): gói là bản chính, nhưng phần máy đã có mà gói để trống thì GIỮ
+ * (lời giải, lời thoại AI viết thêm sau khi đóng gói; đáp án người học tự điền). Khớp câu theo id bài + id câu.
+ * Đổi `pack` tại chỗ. → { kept: { explain, transcript, answer }, answersChanged, localOnly: [id bài chỉ có trên máy] }.
+ */
+export function mergeLocalSession(pack, local) {
+  const kept = { explain: 0, transcript: 0, answer: 0 };
+  let answersChanged = 0;
+  const has = (v) => v != null && String(v).trim() !== '';
+  const mine = new Map();
+  for (const ex of (local && local.exercises) || []) for (const q of ex.questions || []) mine.set(`${ex.id}\u0000${q.id}`, q);
+  const packIds = new Set();
+  for (const ex of pack.exercises || []) {
+    packIds.add(ex.id);
+    for (const q of ex.questions || []) {
+      const o = mine.get(`${ex.id}\u0000${q.id}`);
+      if (!o) continue;
+      for (const k of ['explain', 'transcript']) if (!has(q[k]) && has(o[k])) { q[k] = o[k]; kept[k] += 1; }
+      if (q.answer == null && o.answer != null) {
+        q.answer = o.answer;
+        if (o.answerSource) q.answerSource = o.answerSource;
+        kept.answer += 1;
+      } else if (q.answer != null && o.answer != null && JSON.stringify(q.answer) !== JSON.stringify(o.answer)) answersChanged += 1;
+    }
+  }
+  const localOnly = ((local && local.exercises) || []).map((ex) => ex.id).filter((x) => !packIds.has(x));
+  return { kept, answersChanged, localOnly };
+}
+
 const pad = (n) => String(n).padStart(2, '0');
 const stamp = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 
@@ -330,8 +360,19 @@ export async function installExamPack(zipPath, { root, build = null, now = new D
   let movedMedia = false;
   let backedSession = false;
   let backedMedia = false;
+  let mergeInfo = null;
   try {
-    fs.writeFileSync(path.join(stageSession, 'session.json'), sessionBuf);
+    // Buổi đã có trên máy: gộp phần máy có mà gói để trống (bản cũ nguyên vẹn vẫn được đổi tên thành _cu-… như trước)
+    let merge = null;
+    const localFile = path.join(sessionDest, 'session.json');
+    if (fs.existsSync(localFile)) {
+      let local = null;
+      try { local = JSON.parse(fs.readFileSync(localFile, 'utf8')); } catch { local = null; }
+      if (local) merge = mergeLocalSession(json, local);
+    }
+    const keptAny = merge && (merge.kept.explain || merge.kept.transcript || merge.kept.answer);
+    fs.writeFileSync(path.join(stageSession, 'session.json'), keptAny ? `${JSON.stringify(json, null, 2)}\n` : sessionBuf);
+    mergeInfo = merge;
     if (lessonE) fs.writeFileSync(path.join(stageSession, 'lesson.md'), readStored(zipPath, lessonE, MAX_LESSON));
     for (const e of mediaEntries) {
       const name = e.name.slice('media/'.length);
@@ -367,5 +408,8 @@ export async function installExamPack(zipPath, { root, build = null, now = new D
   return {
     id, title: info.title, exercises: info.exercises, questions: info.questions, files: names.size,
     backup: backedSession || backedMedia ? `_cu-${mark}-${id}` : null,
+    kept: mergeInfo ? mergeInfo.kept : { explain: 0, transcript: 0, answer: 0 },
+    answersChanged: mergeInfo ? mergeInfo.answersChanged : 0,
+    localOnly: mergeInfo ? mergeInfo.localOnly : [],
   };
 }

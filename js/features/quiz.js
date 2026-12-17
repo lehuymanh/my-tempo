@@ -316,6 +316,12 @@
         message: 'Các câu đã trả lời trong lượt làm này chưa được lưu. Bạn muốn rời trang?',
         confirmLabel: 'Rời trang',
       } : false));
+      // Tải lại, đóng tab: lượt làm chỉ nằm trong bộ nhớ (lưu khi làm tới câu cuối), nên trình duyệt hỏi lại trước
+      const onUnload = (e) => {
+        if (quiz && quiz.phase === 'q' && quiz.exId === ex.id && Object.keys(quiz.answers || {}).length) { e.preventDefault(); e.returnValue = ''; }
+      };
+      window.addEventListener('beforeunload', onUnload);
+      ctx.cleanup(() => window.removeEventListener('beforeunload', onUnload));
 
       const form = root.querySelector('[data-start]');
       if (form) {

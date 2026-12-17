@@ -30,18 +30,24 @@
     const a = items[0] || { prep_s: 45, resp_s: 45 };
     const c = items[items.length - 1] || a;
     let text = '';
+    let vi = '';
     if (task === 'read_aloud') {
       text = `In this part of the test, you will read aloud the text on the screen. You will have ${Number(a.prep_s)} seconds to prepare. Then you will have ${Number(a.resp_s)} seconds to read the text aloud.`;
+      vi = `Ở phần này, bạn đọc to đoạn văn trên màn hình. Bạn có ${Number(a.prep_s)} giây để chuẩn bị, rồi ${Number(a.resp_s)} giây để đọc to.`;
     } else if (task === 'describe_picture') {
       text = `In this part of the test, you will describe the picture on your screen in as much detail as you can. You will have ${Number(a.prep_s)} seconds to prepare your response. Then you will have ${Number(a.resp_s)} seconds to speak about the picture.`;
+      vi = `Ở phần này, bạn tả bức tranh trên màn hình càng chi tiết càng tốt. Bạn có ${Number(a.prep_s)} giây chuẩn bị, rồi ${Number(a.resp_s)} giây để nói về bức tranh.`;
     } else if (task === 'respond_questions') {
       text = `In this part of the test, you will answer three questions. You will have ${Number(a.prep_s)} seconds to prepare after you hear each question. You will have ${Number(a.resp_s)} seconds to respond to Questions ${qs[0]} and ${qs[1] || qs[0]}, and ${Number(c.resp_s)} seconds to respond to Question ${qs[qs.length - 1]}.`;
+      vi = `Ở phần này, bạn trả lời ba câu hỏi. Sau mỗi câu hỏi bạn có ${Number(a.prep_s)} giây chuẩn bị. Câu ${qs[0]} và ${qs[1] || qs[0]} có ${Number(a.resp_s)} giây để trả lời; câu ${qs[qs.length - 1]} có ${Number(c.resp_s)} giây.`;
     } else if (task === 'respond_info') {
       text = `In this part of the test, you will answer three questions based on the information provided. You will have ${Number(readingS)} seconds to read the information before the questions begin. You will have ${Number(a.prep_s)} seconds to prepare and ${Number(a.resp_s)} seconds to respond to Questions ${qs[0]} and ${qs[1] || qs[0]}. You will hear Question ${qs[qs.length - 1]} two times. You will have ${Number(c.prep_s)} seconds to prepare and ${Number(c.resp_s)} seconds to respond to Question ${qs[qs.length - 1]}.`;
+      vi = `Ở phần này, bạn trả lời ba câu hỏi dựa trên thông tin được cho. Bạn có ${Number(readingS)} giây đọc thông tin trước khi các câu hỏi bắt đầu. Câu ${qs[0]} và ${qs[1] || qs[0]} có ${Number(a.prep_s)} giây chuẩn bị và ${Number(a.resp_s)} giây trả lời. Câu ${qs[qs.length - 1]} được đọc hai lần, có ${Number(c.prep_s)} giây chuẩn bị và ${Number(c.resp_s)} giây trả lời.`;
     } else {
       text = `In this part of the test, you will give your opinion about a specific topic. Be sure to say as much as you can in the time allowed. You will have ${Number(a.prep_s)} seconds to prepare. Then you will have ${Number(a.resp_s)} seconds to speak.`;
+      vi = `Ở phần này, bạn nêu ý kiến về một chủ đề. Hãy nói được càng nhiều càng tốt trong thời gian cho phép. Bạn có ${Number(a.prep_s)} giây chuẩn bị, rồi ${Number(a.resp_s)} giây để nói.`;
     }
-    return { title: `${range}: ${PART_TITLES[task] || task}`, text };
+    return { title: `${range}: ${PART_TITLES[task] || task}`, text, vi };
   }
 
   function mediaUrl(examId, name) {
@@ -114,7 +120,7 @@
 
         <div class="sw-room__stage" data-sw-sp-stage>
           <section class="card card--roomy stack">
-            <p class="small muted">Đang tải đề Speaking và cấu hình thời gian ETS…</p>
+            <p class="small muted">Đang tải đề Speaking và cấu hình thời gian…</p>
           </section>
         </div>
 
@@ -170,6 +176,17 @@
           </tbody>
         </table>
       </div>`;
+  }
+
+  // Selector (theo thuộc tính data-sw-*) của phần tử đang focus trong `box`, để đặt lại focus sau khi vẽ lại.
+  function focusSelectorWithin(box) {
+    const el = document.activeElement;
+    if (!box || !el || el === document.body || !box.contains(el)) return '';
+    for (const a of Array.from(el.attributes)) {
+      if (!a.name.startsWith('data-sw-')) continue;
+      return a.value && /^[\w-]+$/.test(a.value) ? `[${a.name}="${a.value}"]` : `[${a.name}]`;
+    }
+    return '[data-sw-sp-begin]';
   }
 
   function renderQuestionPicker(items, selectedSet, openPicker) {
@@ -788,25 +805,27 @@
         if (videoWrap) videoWrap.hidden = true;
         if (clockBox) clockBox.hidden = true;
         if (redoBtn) redoBtn.hidden = true;
-        setHeading(exam.title, isVideo ? 'Speaking · Video theo mốc thời gian' : 'Speaking · Gói đề chuẩn ETS');
+        setHeading(exam.title, isVideo ? 'Speaking · Video theo mốc thời gian' : 'Speaking · Gói đề chuẩn TOEIC');
         setPhase(preview ? 'Xem thử' : 'Sẵn sàng', 'idle');
 
+        // Vẽ lại làm mất focus: ghi lại nút đang focus để đặt lại sau khi vẽ.
+        const focusSel = focusSelectorWithin(stageEl);
         stageEl.innerHTML = String(html`
           <section class="card card--roomy stack sw-start-card">
             <div class="card__head">
               <h2 class="card__title">${TA.icon('mic')}${exam.title}${preview ? ' (Xem thử)' : ''}</h2>
-              <span class="chip chip--outline">${isVideo ? 'Video có mốc' : 'Gói đề ETS'}</span>
+              <span class="chip chip--outline">${isVideo ? 'Video có mốc' : 'Gói đề chuẩn TOEIC'}</span>
             </div>
 
             <ul class="sw-start-bullets small">
               ${preview
                 ? html`<li>Chế độ xem thử chạy đúng mốc đề và đồng hồ nhưng không ghi âm và không tạo bài làm.</li>`
                 : html`
-                  <li>Mỗi câu gồm thời gian chuẩn bị và trả lời theo đúng cấu trúc ETS từ bộ máy; nghe tiếng bíp thì bắt đầu nói.</li>
+                  <li>Mỗi câu gồm thời gian chuẩn bị và trả lời theo đúng cấu trúc bài thi TOEIC; nghe tiếng bíp thì bắt đầu nói.</li>
                   <li>Mic chỉ bật khi đồng hồ chuyển sang <strong>RESPONSE TIME</strong>. Âm thanh chỉ lưu cục bộ trên máy.</li>
                   ${isVideo
                     ? html`<li>Video chỉ phát các đoạn đề đã đánh mốc; phần đáp án mẫu và chữa bài chỉ xem được sau khi nộp.</li>`
-                    : html`<li>Trước mỗi dạng câu có màn hướng dẫn chuẩn ETS; câu 8–10 có thời gian đọc tài liệu, câu 10 nghe 2 lần.</li>`}
+                    : html`<li>Trước mỗi dạng câu có màn hướng dẫn như bài thi trên máy; câu 8–10 có thời gian đọc tài liệu, câu 10 nghe 2 lần.</li>`}
                   <li>Đừng đóng hay tải lại trang trong lúc đang thi.</li>`}
             </ul>
 
@@ -841,9 +860,14 @@
               <button type="button" class="btn btn--primary" data-sw-sp-begin ${canStart ? '' : 'disabled'}>
                 ${TA.icon('play')}${preview ? 'Bắt đầu xem thử' : selectedQs.size === items.length ? 'Bắt đầu làm đủ 11 câu' : `Bắt đầu luyện ${selectedQs.size} câu`}
               </button>
+              ${!preview && micErrorMsg ? html`<a class="btn btn--ghost" href="#/sw/speaking/${encodeURIComponent(examId)}?preview=1">${TA.icon('eye')}Xem thử đề, không ghi âm</a>` : ''}
               <a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>
             </div>
           </section>`);
+        if (focusSel) {
+          const again = stageEl.querySelector(focusSel) || stageEl.querySelector('[data-sw-sp-begin]');
+          if (again && !again.disabled) again.focus({ preventScroll: true });
+        }
       }
 
       // Bấm lại trong lúc trình duyệt còn hỏi quyền mic (hoặc đang kiểm tra) thì dùng chung lượt đang chạy:
@@ -1016,6 +1040,7 @@
               <section class="card card--roomy stack sw-directions" lang="en">
                 <h2>${d.title}</h2>
                 <p><strong>Directions:</strong> ${d.text}</p>
+                ${d.vi ? html`<details lang="vi" class="sw-directions__vi"><summary>Xem bản tiếng Việt</summary><p>${d.vi}</p></details>` : ''}
                 <div class="row-wrap" lang="vi">
                   <button type="button" class="btn btn--sm" data-sw-sp-skip-dir>Bỏ qua hướng dẫn</button>
                 </div>
@@ -1389,6 +1414,7 @@
             <section class="card card--roomy stack" role="alert">
               <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tiếp tục được phiên Speaking</h2>
               <p class="small">${(err && (err.userMessage || err.message)) || String(err)}</p>
+              ${TA.sw.engineInstallHint(err && (err.userMessage || err.message)) ? html`<p class="small muted">${TA.sw.engineInstallHint(err && (err.userMessage || err.message))}</p>` : ''}
               <div class="row-wrap">
                 ${canRestart ? html`<button type="button" class="btn btn--primary btn--sm" data-sw-sp-restart>${TA.icon('repeat')}Thử lại</button>` : ''}
                 ${hasRecordings ? html`<a class="btn btn--sm" href="#/sw/review/${encodeURIComponent(sessionId)}">Mở bài làm</a>` : ''}
@@ -1407,8 +1433,10 @@
         renderTargetsBar();
         renderStartScreen();
       });
-      ctx.on('click', '[data-sw-sp-redo-current]', () => {
-        if (activeAbort) activeAbort.abort();
+      ctx.on('click', '[data-sw-sp-redo-current]', async () => {
+        if (!activeAbort) return;
+        const ok = await TA.ui.confirm({ title: 'Làm lại câu này?', message: 'Phần đang ghi của câu này sẽ bị bỏ.', confirmLabel: 'Làm lại', danger: true });
+        if (ok && activeAbort) activeAbort.abort();
       });
 
       ctx.on('change', '[data-sw-sp-self]', (e, input) => {

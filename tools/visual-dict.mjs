@@ -6,7 +6,7 @@
  *   node tools/visual-dict.mjs render [--stage 1] [--with-meanings]
  *   node tools/visual-dict.mjs build <đường-dẫn-pdf> [--stage 1]
  *   node tools/visual-dict.mjs status
- *   node tools/visual-dict.mjs pack [--from <thư-mục-có-catalog.js>] [--out <tệp.zip>]   gói dữ liệu sách thành một tệp .zip để nhập vào Nhịp đã cài
+ *   node tools/visual-dict.mjs pack [--from <thư-mục-có-catalog.js>] [--out <tệp.zip>] [--book 4800|oxford]   gói dữ liệu sách (cả hai hoặc một sách) thành một tệp .zip
  *   node tools/visual-dict.mjs catalog [--root <thư-mục-visual-toeic>] [--out <tệp>]      dựng lại catalog.js từ data/stage-*.json (Node thuần, không cần Python, không dựng ảnh)
  *   node tools/visual-dict.mjs words-merge --in <thư-mục-lô> [--root <thư-mục>] [--force] [--dry-run]   gộp lô từ (Stage chỉ có từ) thành data/stage-NN.json
  */
@@ -65,15 +65,18 @@ const mb = (n) => `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
 
 function runPack(rest) {
   let from = OUT_DIR;
-  let out = path.join(ROOT, '.tmp', 'goi-sach-visual-toeic.zip');
+  let out = null;
+  let book = null;
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === '--from' && rest[i + 1]) from = rest[++i];
     else if (rest[i] === '--out' && rest[i + 1]) out = rest[++i];
-    else { console.error(`Tham số không hợp lệ: ${rest[i]}. Dùng: pack [--from <thư-mục>] [--out <tệp.zip>]`); process.exit(1); }
+    else if (rest[i] === '--book' && rest[i + 1]) book = rest[++i];
+    else { console.error(`Tham số không hợp lệ: ${rest[i]}. Dùng: pack [--from <thư-mục>] [--out <tệp.zip>] [--book 4800|oxford]`); process.exit(1); }
   }
+  out = out || path.join(ROOT, '.tmp', book ? `goi-sach-${book}.zip` : 'goi-sach-visual-toeic.zip');
   try {
-    const r = packVisualDict({ from, out });
-    console.log(`Đã gói: ${r.out}`);
+    const r = packVisualDict({ from, out, book });
+    console.log(`Đã gói: ${r.out}${book ? ` (chỉ sách ${book}; nhập vào máy đã có sách kia thì sách kia giữ nguyên)` : ''}`);
     console.log(`Dung lượng: ${mb(r.bytes)} · ${r.files} tệp ảnh · ${r.words} từ · Stage ${r.stages.join(', ')}`);
     if (r.skipped) console.log(`Bỏ qua ${r.skipped} mục không thuộc gói (không phải ảnh .webp/.png/.jpg hoặc tên lạ).`);
     if (r.missing) console.log(`Cảnh báo: ${r.missing} ảnh mà catalog.js nhắc tới không có trong thư mục nguồn.`);
@@ -128,7 +131,7 @@ function main() {
   const argv = process.argv.slice(2);
   const cmd = argv[0] || 'status';
   if (cmd === 'help' || cmd === '--help' || cmd === '-h') {
-    console.log('Cách dùng:\n  node tools/visual-dict.mjs extract <pdf> [--force]\n  node tools/visual-dict.mjs detect --pages 2-25 [--debug-dir <dir>] [--json-out <file>]\n  node tools/visual-dict.mjs render [--stage 1] [--with-meanings]\n  node tools/visual-dict.mjs build <pdf> [--stage 1]\n  node tools/visual-dict.mjs status\n  node tools/visual-dict.mjs pack [--from <thư-mục-có-catalog.js>] [--out <tệp.zip>]\n  node tools/visual-dict.mjs catalog [--root <thư-mục>] [--out <tệp>]\n  node tools/visual-dict.mjs words-merge --in <thư-mục-lô> [--root <thư-mục>] [--force] [--dry-run]\n\nLệnh catalog: dựng lại catalog.js từ data/stage-*.json + pages/manifest.json bằng Node thuần (giống bước cuối của render, không dựng ảnh).\n  Mặc định --root tai-lieu/visual-toeic của dự án, --out <root>/catalog.js.\nLệnh words-merge: gộp các tệp lô từ (pAAA-BBB.json) của Stage chỉ có từ (không toạ độ, không ảnh Việt hoá) thành data/stage-NN.json.\n  Điền stage cho trang nội dung từ trang bìa đứng trước, kiểm bắt buộc/chữ Hàn/NFC/trang thiếu; lỗi thì thoát mã 2 và không ghi gì.\n  Không ghi đè stage đã có nếu thiếu --force (stage có toạ độ dựng tay không bao giờ bị ghi đè). --dry-run chỉ kiểm tra.\n\nLệnh pack: gói catalog.js, vi/, crops/, pages/ (không có work/, data/) thành MỘT tệp zip kèm nhip-goi-sach.json.\n  Mặc định --from tai-lieu/visual-toeic của dự án, --out .tmp/goi-sach-visual-toeic.zip.\n  Chép tệp sang máy cài Nhịp, mở Từ điển Hình ảnh → "Nhập gói sách…" (dữ liệu chỉ ở trên máy, không gửi đi đâu).');
+    console.log('Cách dùng:\n  node tools/visual-dict.mjs extract <pdf> [--force]\n  node tools/visual-dict.mjs detect --pages 2-25 [--debug-dir <dir>] [--json-out <file>]\n  node tools/visual-dict.mjs render [--stage 1] [--with-meanings]\n  node tools/visual-dict.mjs build <pdf> [--stage 1]\n  node tools/visual-dict.mjs status\n  node tools/visual-dict.mjs pack [--from <thư-mục-có-catalog.js>] [--out <tệp.zip>] [--book 4800|oxford]\n  node tools/visual-dict.mjs catalog [--root <thư-mục>] [--out <tệp>]\n  node tools/visual-dict.mjs words-merge --in <thư-mục-lô> [--root <thư-mục>] [--force] [--dry-run]\n\nLệnh catalog: dựng lại catalog.js từ data/stage-*.json + pages/manifest.json bằng Node thuần (giống bước cuối của render, không dựng ảnh).\n  Mặc định --root tai-lieu/visual-toeic của dự án, --out <root>/catalog.js.\nLệnh words-merge: gộp các tệp lô từ (pAAA-BBB.json) của Stage chỉ có từ (không toạ độ, không ảnh Việt hoá) thành data/stage-NN.json.\n  Điền stage cho trang nội dung từ trang bìa đứng trước, kiểm bắt buộc/chữ Hàn/NFC/trang thiếu; lỗi thì thoát mã 2 và không ghi gì.\n  Không ghi đè stage đã có nếu thiếu --force (stage có toạ độ dựng tay không bao giờ bị ghi đè). --dry-run chỉ kiểm tra.\n\nLệnh pack: gói catalog.js, vi/, crops/, pages/ (không có work/, data/) thành MỘT tệp zip kèm nhip-goi-sach.json.\n  Mặc định --from tai-lieu/visual-toeic của dự án, --out .tmp/goi-sach-visual-toeic.zip (--book: .tmp/goi-sach-<sách>.zip, chỉ một sách; nhập vào máy đã có sách kia thì sách kia giữ nguyên).\n  Chép tệp sang máy cài Nhịp, mở Từ điển Hình ảnh → "Nhập gói sách…" (dữ liệu chỉ ở trên máy, không gửi đi đâu).');
     return;
   }
   if (cmd === 'status') { showStatus(); return; }

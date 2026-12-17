@@ -868,6 +868,25 @@ test('Trang thi, bài nghe Part 1–4 trên màn hình: Part 1 ảnh + chữ cá
   assert.match(out, /data-replay="0"/);
 });
 
+test('Xem lại bài nghe: lời thoại mở sẵn ở câu đầu đoạn Part 3–4, câu sau thu gọn "giống câu N"; dấu **[n]** của sách tô riêng câu đang xem', () => {
+  const { T, s, E, render } = loadPage();
+  const L = listenOf(s);
+  const head = L.questions.find((q) => q.id === 'q3');
+  const group = L.questions.filter((q) => q.passage && q.passage === head.passage);
+  assert.equal(group.length, 3);
+  for (const q of group) q.transcript = '**W-Am** Hello. **[33]** We need a caterer by Friday.\n\n**M-Cn** I can call one.';
+  L.examRun = E.begin(L, { now: Date.now() });
+  T.__exam.attach(L.id);
+  E.finish(s, L, Date.now());
+  T.__exam.detach();
+  const out = render(L, { view: 'review' });
+  assert.equal(count(out, /<details class="exam-answer__more exam-script" open>/g) >= 1, true, 'câu đầu đoạn: lời thoại mở sẵn');
+  assert.equal(count(out, /Lời thoại bài nghe \(giống câu 32\)/g), 2, 'câu 33, 34 thu gọn, trỏ về câu đầu đoạn');
+  assert.equal(count(out, /<mark class="exam-script__mark is-this" title="Chỗ chứa đáp án câu 33">33<\/mark>/g), 1, 'chỉ câu 33 tô dấu 33');
+  assert.equal(count(out, /<mark class="exam-script__mark" title="Chỗ chứa đáp án câu 33">33<\/mark>/g), 2);
+  assert.doesNotMatch(out, /<strong>\[33\]<\/strong>/, 'dấu số của sách không hiện dạng chữ đậm thô');
+});
+
 test('Trang thi, Reading trên màn hình: Part 5 một câu; Part 6–7 chia đôi màn (đoạn văn trái cuộn riêng, dùng lại .quiz.has-passage)', () => {
   const { T, s, E, render } = loadPage();
   const p6 = s.exercises.find((e) => e.contentKey && e.contentKey.endsWith(':p6-memo-cham-cong'));

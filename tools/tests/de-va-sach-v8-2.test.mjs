@@ -155,7 +155,7 @@ test('Thẻ đề: tên, số câu, điểm lần gần nhất, lỗi chưa sử
   mock.examRun = T.exam.begin(mock, { now: T0 + 3600000 });
   out = render(T, s, 'practice');
   assert.match(out, new RegExp(`href="#/exam/${mock.id}"[^>]*>[\\s\\S]*?Thi tiếp`));
-  assert.match(text(out), /Bạn đang thi dở đề này/);
+  assert.match(text(out), /Bạn đang làm dở đề này \(Thi thật\)/);
 });
 
 test('Màn giới thiệu chọn sẵn chế độ, Part từ nút trên thẻ; "Có giải thích ngay" là lựa chọn của Luyện, chỉ với đề có chữ', () => {
@@ -186,6 +186,7 @@ test('Các lần thi bấm được: mở kết quả, xem lại của đúng l�
   assert.match(out, new RegExp(`<a class="list-item exam-attempt" href="#/exam/${mock.id}\\?view=result&at=1">`));
   assert.match(out, new RegExp(`<a class="list-item exam-attempt" href="#/exam/${mock.id}\\?view=result&at=0">`));
   assert.match(out, new RegExp(`href="#/exam/${mock.id}\\?view=review&at=1">Xem lại lần cuối`));
+  assert.equal((text(out).match(/(\d+ phút|dưới 1 phút) làm bài/g) || []).length, 2, 'mỗi lần thi ghi thời gian làm bài');
   out = render(T, s, 'exam', { view: 'result', at: '0' }, { id: mock.id });
   assert.match(out, /exam-result/);
   assert.match(out, new RegExp(`view=review&at=0`), 'xem lại của lần 1');

@@ -332,12 +332,12 @@
 
   /**
    * Sách trong catalog. Mỗi Stage có thể ghi `book` (sách thứ hai chung thư mục, vd. "oxford" = The Oxford Picture
-   * Dictionary song ngữ Anh–Việt); không ghi = 4800 Visual TOEIC. Nhãn hiển thị, dòng nguồn và tag thẻ FSRS lấy theo sách,
-   * để từ Oxford không bị gắn nhãn 4800.
+   * Dictionary, Second Edition, bản tiếng Anh); không ghi = 4800 Visual TOEIC. Nhãn hiển thị, dòng nguồn và tag thẻ FSRS
+   * lấy theo sách, để từ Oxford không bị gắn nhãn 4800.
    */
   const BOOKS = {
     4800: { id: '4800', title: '4800 Visual TOEIC', fullTitle: '4800 Visual TOEIC Words', short: '4800', tag: '4800-toeic', unitWord: 'Unit' },
-    oxford: { id: 'oxford', title: 'Oxford Picture Dictionary', fullTitle: 'The Oxford Picture Dictionary (Anh–Việt)', short: 'Oxford', tag: 'oxford-pd', unitWord: 'Chủ đề' },
+    oxford: { id: 'oxford', title: 'Oxford Picture Dictionary', fullTitle: 'The Oxford Picture Dictionary (Second Edition)', short: 'Oxford', tag: 'oxford-pd', unitWord: 'Chủ đề' },
   };
 
   function stageInfo(stage, cat = current()) {
@@ -457,26 +457,33 @@
 
   /**
    * Khung nhìn nhỏ quanh vùng tranh của một mục (thẻ ôn, ô chi tiết): cắt ảnh trang gốc bằng CSS, không tạo tệp ảnh.
-   * Có `focus` thì nới khung ra mỗi bên `margin` lần cỡ vùng; chỉ có chấm số thì lấy một ô quanh chấm. Không có gì → null.
+   * Có `focus` thì nới khung ra mỗi bên `margin` lần cỡ vùng; chỉ có chấm số thì lấy một ô quanh chấm; `label: true` mà chưa có
+   * cả hai thì lấy ô quanh khung chữ đã đo (`bbox`: từ đầu mục 4800, nhãn in Oxford), `kind: 'label'`. Không có gì → null.
    * Trả { page, src, w, h, view, box, ring, aspect }: view là phần trang được hiện (0–1 theo trang), box/ring là toạ độ
-   * vùng/chấm tính theo khung nhìn (0–1) để vẽ viền; aspect = tỉ lệ rộng/cao của khung nhìn theo điểm ảnh thật.
+   * vùng/chấm tính theo khung nhìn (0–1) để vẽ viền; aspect = tỉ lệ rộng/cao của khung nhìn theo điểm ảnh thật; kind = 'picture' | 'label'.
    */
-  function focusView(entry, { margin = 0.35, cat = current() } = {}) {
+  function focusView(entry, { margin = 0.35, cat = current(), label = false } = {}) {
     if (!entry || !cat || !cat.pages) return null;
     const idx = indexOf(cat);
     const g = idx && idx.geo.get(entry.id);
-    if (!g) return null;
     const home = Number(entry.page);
+    // label: chưa có chấm số/vùng hình thì lấy khung chữ đã đo trên trang (từ đầu mục 4800, nhãn in của Oxford)
+    const bb = label && Array.isArray(entry.bbox) && entry.bbox.length === 4 && entry.bbox.every(Number.isFinite) ? entry.bbox : null;
     let page;
     let box = null;
     let mark = null;
-    if (g.focus) {
+    let kind = 'picture';
+    if (g && g.focus) {
       page = g.focus.page ?? home;
       box = g.focus;
       mark = g.marks.find((m) => (m.page ?? home) === page) || null;
-    } else if (g.marks.length) {
+    } else if (g && g.marks.length) {
       mark = g.marks.find((m) => (m.page ?? home) === home) || g.marks[0];
       page = mark.page ?? home;
+    } else if (bb) {
+      page = home;
+      box = { x: bb[0], y: bb[1], w: bb[2], h: bb[3] };
+      kind = 'label';
     } else return null;
     const info = cat.pages[String(page)];
     if (!info) return null;
@@ -497,7 +504,34 @@
       box: box ? { ...rel(box.x, box.y), w: r4(box.w / vw), h: r4(box.h / vh) } : null,
       ring: mark ? rel(mark.x, mark.y) : null,
       aspect: r4((vw * W) / (vh * H)),
+      kind,
     };
+  }
+
+  /**
+   * Chỗ cần tô sáng của một mục trên trang `pno` (mặc định trang của mục): { label, picture, marks } hoặc null khi không có gì.
+   *  - label: ô chữ in trên trang [x, y, w, h] (bbox, chỉ khi `pno` là trang của mục)
+   *  - picture: { x, y, w, h } vùng hình: `focus` (Oxford) trên trang này, không thì khung tranh cắt của 4800 (crop.box)
+   *  - marks: [{ x, y }] chấm số của mục nằm trên trang này
+   * Toạ độ 0–1 theo trang; mục chưa có toạ độ thì null (ứng dụng ghi rõ "chưa đánh dấu trên tranh").
+   */
+  function spotOf(entry, pno, cat = current()) {
+    if (!entry || !cat) return null;
+    const home = Number(entry.page);
+    const p = pno == null ? home : Number(pno);
+    const idx = indexOf(cat);
+    const g = idx && idx.geo.get(entry.id);
+    const box = (b) => (Array.isArray(b) && b.length === 4 && b.every((v) => Number.isFinite(v)) && b[2] > 0 && b[3] > 0 ? b.map(r4) : null);
+    const label = p === home ? box(entry.bbox) : null;
+    let picture = null;
+    if (g && g.focus && (g.focus.page ?? home) === p) picture = { x: g.focus.x, y: g.focus.y, w: g.focus.w, h: g.focus.h };
+    else if (p === home && entry.cropId && cat.crops && cat.crops[entry.cropId]) {
+      const b = box(cat.crops[entry.cropId].box);
+      if (b) picture = { x: b[0], y: b[1], w: b[2], h: b[3] };
+    }
+    const marks = g ? g.marks.filter((m) => (m.page ?? home) === p).map((m) => ({ x: m.x, y: m.y })) : [];
+    if (!label && !picture && !marks.length) return null;
+    return { label, picture, marks };
   }
 
   const pad2 = (n) => String(n).padStart(2, '0');
@@ -512,7 +546,16 @@
   function entryForCard(card, cat = current()) {
     const idx = indexOf(cat);
     if (!idx || !card) return null;
-    const refs = (Array.isArray(card.vdRefs) ? card.vdRefs : []).map((id) => idx.byId.get(id)).filter(Boolean);
+    // Mã mục chỉ đáng tin khi từ ở mục đó khớp chữ với thẻ: nhập bản sách mới (vd. Oxford 1998 → 2e, đánh số lại trang)
+    // thì cùng mã có thể là từ khác; khi đó bỏ mã cũ, tra theo chữ như thẻ chưa có vdRefs.
+    const fits = (w) => {
+      if (!TA.vocab || !TA.vocab.sameWord || !TA.vocab.wordKey) return true;
+      const ew = plainWord(w.word);
+      if (TA.vocab.sameWord({ word: card.word, pos: card.pos }, { word: ew, pos: w.pos })) return true;
+      const k = TA.vocab.wordKey(card.word);
+      return !!k && ew.split(/\s*\/\s*/).some((p) => TA.vocab.wordKey(p) === k);
+    };
+    const refs = (Array.isArray(card.vdRefs) ? card.vdRefs : []).map((id) => idx.byId.get(id)).filter((w) => w && fits(w));
     if (refs.length) return hydrateWord(refs.find((w) => hasVisual(w, idx)) || refs[0], cat);
     const word = plainWord(card.word);
     if (!word) return null;
@@ -617,6 +660,7 @@
     marksOn,
     geoDropped,
     focusView,
+    spotOf,
     entryForCard,
     toNorm,
     rectFrom,

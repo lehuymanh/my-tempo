@@ -116,6 +116,16 @@ export function planOxford({ spec, pages }) {
           if (g.marks.length) out.marks = g.marks;
           if (g.focus) out.focus = g.focus;
         }
+        // Khung nhãn in trên trang (bbox) và dải giấy trắng ngay dưới nhãn (meaningBbox, nơi ứng dụng viết nghĩa Việt):
+        // [x, y, w, h] chuẩn hoá 0–1 theo ảnh trang của chính từ, đo từ OCR, tuỳ chọn
+        for (const k of ['bbox', 'meaningBbox']) {
+          if (w[k] == null) continue;
+          const b = w[k];
+          const ok = Array.isArray(b) && b.length === 4 && b.every((v) => typeof v === 'number' && v >= 0 && v <= 1)
+            && b[2] > 0 && b[3] > 0 && b[0] + b[2] <= 1.0001 && b[1] + b[3] <= 1.0001;
+          if (!ok) errors.push(`${wat}: ${k} phải là [x, y, w, h] trong 0–1.`);
+          else out[k] = b.map((v) => Math.round(v * 10000) / 10000);
+        }
         outWords.push(out);
       });
       if (!outWords.length) warnings.push(`${at}: không có từ nào.`);

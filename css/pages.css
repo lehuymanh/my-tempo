@@ -1817,6 +1817,61 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   border-color: var(--accent);
   background: var(--vd-hotspot-active);
 }
+/* Tô sáng từ đang chọn: trang tối dịu, chỉ còn sáng ô chữ, vùng hình và con số (lỗ khoét trong mặt nạ SVG) */
+.vd-spot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: vd-spot-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.vd-spot__dim { fill: var(--vd-spot-dim); }
+@keyframes vd-spot-in { from { opacity: 0; } to { opacity: 1; } }
+.vd-canvas.has-spot .vd-hotspot.is-selected {
+  border-width: 2.5px;
+  border-color: var(--accent);
+  background: transparent;
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 5.5px var(--accent);
+  animation: vd-sel-pulse 900ms cubic-bezier(0.16, 1, 0.3, 1) 120ms 1 both;
+}
+@keyframes vd-sel-pulse {
+  0% { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5.5px var(--accent), 0 0 0 5.5px var(--vd-pulse-from); }
+  100% { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5.5px var(--accent), 0 0 0 18px var(--vd-pulse-to); }
+}
+.vd-spot-box {
+  position: absolute;
+  border: 2.5px solid var(--vd-focus-line);
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--vd-spot-halo);
+  pointer-events: none;
+  animation: vd-spot-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.vd-spot-box__tag {
+  position: absolute;
+  left: -2.5px;
+  bottom: 100%;
+  margin-bottom: 3px;
+  max-width: 220px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--vd-focus-line);
+  color: var(--vd-spot-tag-ink);
+  font: 600 12px/1.5 var(--font-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 1px 3px var(--vd-spot-tag-shadow);
+}
+/* Vùng hình sát mép trên của trang: thẻ tên nằm trong khung */
+.vd-spot-box.is-top .vd-spot-box__tag { bottom: auto; top: 3px; left: 3px; margin: 0; }
+.vd-nospot { display: flex; align-items: center; gap: 6px; margin: 0; }
+:root[data-motion="off"] .vd-spot,
+:root[data-motion="off"] .vd-spot-box,
+:root[data-motion="off"] .vd-canvas.has-spot .vd-hotspot.is-selected { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .vd-spot, .vd-spot-box, .vd-canvas.has-spot .vd-hotspot.is-selected { animation: none; }
+}
 .vd-hotspot__dot {
   position: absolute;
   top: 3px;
@@ -1854,6 +1909,11 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
 }
 .vd-meaning.is-selected {
   box-shadow: inset 0 0 0 1px var(--accent);
+}
+/* Oxford: nghĩa Việt viết ở dải giấy trắng ngay dưới nhãn tiếng Anh, canh trái theo chữ nhãn (mực đỏ như 4800) */
+.vd-canvas.is-oxford .vd-meaning {
+  justify-content: flex-start;
+  text-align: left;
 }
 .vd-caption {
   margin-top: var(--sp-2);
@@ -1978,6 +2038,15 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   color: var(--ink-3);
   text-align: center;
 }
+/* Phần từ vựng: khung chủ thể bấm được → mở trang sách, tô sáng từ */
+.vd-thumb__link { display: block; border-radius: var(--r-md); }
+/* Khung tính bề rộng theo phần trăm: liên kết bọc ngoài cần bề rộng riêng, nếu không khung co về 0 trong figure flex */
+.vd-thumb > .vd-thumb__link { width: min(280px, 100%); }
+@media (hover: hover) and (pointer: fine) {
+  .vd-thumb__link:hover .vd-thumb__frame,
+  .vd-thumb__link:hover img:only-child { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+}
+.vd-thumb__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .vd-focus { display: flex; flex-direction: column; gap: var(--sp-2); align-items: flex-start; }
 .vd-focus .vd-thumb { width: 100%; }
 
@@ -2325,3 +2394,140 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   .vd-side { position: static; }
   .vd-wordlist { max-height: 360px; }
 }
+
+/* ---------- Tiến độ: Lịch sử làm bài (gần nhất, theo Part, theo bộ đề) ---------- */
+.hist-summary { margin-bottom: var(--sp-4); }
+.hist-tabs { margin-bottom: var(--sp-4); }
+.hist-note { margin: var(--sp-3) 0 0; }
+.hist-day + .hist-day, .hist-sec + .hist-sec { margin-top: var(--sp-5); }
+.hist-label { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
+.hist-runs, .hist-parts, .hist-tests { list-style: none; margin: 0; padding: 0; }
+.hist-title {
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.hist-title a { color: inherit; }
+/* Huy hiệu tỉ lệ đúng: màu theo mức */
+.hist-badge {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  min-width: 54px;
+  height: 54px;
+  padding: 0 6px;
+  border-radius: var(--r-md);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hist-badge--sm { min-width: 46px; height: 28px; border-radius: 999px; font-size: var(--fs-sm); }
+.hist-band--good { background: var(--good-soft); color: var(--good); }
+.hist-band--mid { background: var(--warn-soft); color: var(--warn); }
+.hist-band--low { background: var(--danger-soft); color: var(--danger); }
+.hist-band--none { background: var(--surface-2); color: var(--ink-3); }
+.hist-band-text--good { color: var(--good); }
+.hist-band-text--mid { color: var(--warn); }
+.hist-band-text--low { color: var(--danger); }
+/* Gần nhất: dòng thời gian theo ngày */
+.hist-runs { display: flex; flex-direction: column; gap: 6px; }
+.hist-run {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.hist-run__main { flex: 1 1 auto; min-width: 0; }
+.hist-run__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.hist-stats { display: flex; gap: var(--sp-4); margin: 0; flex-shrink: 0; }
+.hist-stats > div { display: flex; flex-direction: column; align-items: flex-end; }
+.hist-stats dt { font-size: var(--fs-xs); color: var(--ink-3); }
+.hist-stats dd { margin: 0; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Theo Part: ô từng Part, sọc màu theo phần thi, số và thanh theo mức */
+.hist-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: var(--sp-3); }
+.hist-part {
+  --band: var(--ink-3);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  --stripe: var(--line-strong);
+  /* Sọc màu phần thi ở mép trên: bóng trong đi theo góc bo (viền trên dày làm góc bo vuốt nhọn) */
+  box-shadow: inset 0 3px 0 0 var(--stripe);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.hist-sec--L .hist-part { --stripe: var(--viz-1); }
+.hist-sec--R .hist-part { --stripe: var(--viz-2); }
+.hist-part.hist-band-good { --band: var(--good); }
+.hist-part.hist-band-mid { --band: var(--warn); }
+.hist-part.hist-band-low { --band: var(--danger); }
+.hist-part.is-empty { background: var(--surface-2); }
+.hist-part.is-weakest { box-shadow: inset 0 3px 0 0 var(--stripe), 0 0 0 2px var(--warn); }
+.hist-part__head { min-width: 0; overflow-wrap: anywhere; }
+.hist-part__flag { align-self: flex-start; }
+.hist-part__pct { font-size: 1.75rem; font-weight: 700; line-height: 1.15; color: var(--band); font-variant-numeric: tabular-nums; }
+.hist-part__bar { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.hist-part__bar span { display: block; height: 100%; border-radius: inherit; background: var(--band); }
+.hist-part__meta { display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.hist-trend { font-weight: 600; white-space: nowrap; }
+.hist-trend--up { color: var(--good); }
+.hist-trend--down { color: var(--danger); }
+/* Theo bộ đề: thẻ có đường xu hướng */
+.hist-tests { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--sp-3); }
+.hist-test {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.hist-test__head { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.hist-test__head .hist-title { flex: 1 1 auto; }
+.hist-test__body { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2); }
+.hist-test__body .hist-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.hist-test__body .hist-stats > div { align-items: flex-start; }
+.hist-spark { flex-shrink: 0; color: var(--accent); overflow: visible; }
+.hist-spark polyline { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.hist-spark circle { fill: currentColor; }
+.hist-spark__goal { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+.hist-more { margin-top: var(--sp-3); }
+.hist-more > summary { cursor: pointer; color: var(--accent-text); font-weight: 600; }
+.hist-more .hist-tests { margin-top: var(--sp-3); }
+@media (max-width: 640px) {
+  .hist-run { flex-wrap: wrap; }
+  .hist-stats { width: 100%; justify-content: flex-start; }
+  .hist-stats > div { align-items: flex-start; }
+}
+/* Lịch sử làm bài: đường xu hướng trong ô Part, biểu đồ tuần, tab Hay sai */
+.hist-part__spark { color: var(--band); }
+.hist-part__spark .hist-spark { color: inherit; }
+.hist-weeks { margin-bottom: var(--sp-5); }
+.hist-errbars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.hist-errbars li { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); }
+.hist-errbars__name { min-width: 0; overflow-wrap: anywhere; }
+.hist-errbars__bar { height: 10px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.hist-errbars__bar span { display: block; height: 100%; border-radius: inherit; background: var(--danger); }
+.hist-errbars__val { font-size: var(--fs-sm); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.card__head .btn[data-action="copy-history-ai"] { flex-shrink: 0; }
+.hist-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Nói & Viết: tổng quan theo dạng câu (dùng chung ô .hist-part) */
+.hist-sec--speaking .hist-part { --stripe: var(--accent); }
+.hist-sec--writing .hist-part { --stripe: var(--info); }
+.hist-part__max { font-size: var(--fs-sm); font-weight: 500; color: var(--ink-3); margin-left: 2px; }
+.sw-overview { display: flex; flex-direction: column; gap: var(--sp-4); }
+.sw-overview[hidden] { display: none; }
+.sw-ov-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--sp-4); }
