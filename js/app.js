@@ -297,7 +297,7 @@
 
     const report = syncContent();
 
-    $('#brand-mark').innerHTML = String(TA.logo(30));
+    $('#brand-mark').innerHTML = String(TA.logo(32)); // đúng khung 32 của SVG: không co lẻ điểm ảnh (vỡ nét ở màn tỉ lệ 100%)
     bindMenus();
     bindDateHints();
     bindSaveState();

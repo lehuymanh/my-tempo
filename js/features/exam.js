@@ -792,7 +792,8 @@
             <div class="card__head"><h2 class="card__title">Các lần thi</h2>${atts.length ? html`<span class="card__hint">${atts.length} lần</span>` : ''}</div>
             ${atts.length ? html`<p class="small muted" style="margin:0 0 4px">Bấm một lần thi để xem kết quả và xem lại từng câu của lần đó.</p>
               <div class="list exam-attempts">${atts.map((a, i) => ({ a, i })).reverse().map(({ a, i }) => html`<a class="list-item exam-attempt" href="#/exam/${ex.id}?view=result&at=${i}">
-                <div class="list-item__main"><div class="small">${new Date(a.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}${a.exam.mode === 'luyen' ? ` · Luyện${a.exam.parts ? ` ${X.scopeLabel(a.exam.parts)}` : ''}` : ' · Thi thật'}${a.exam.auto ? ' · tự nộp' : ''}</div></div>
+                <div class="list-item__main"><div class="small">${new Date(a.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}${a.exam.mode === 'luyen' ? ` · Luyện${a.exam.parts ? ` ${X.scopeLabel(a.exam.parts)}` : ''}` : ' · Thi thật'}${a.exam.auto ? ' · tự nộp' : ''}</div>
+                ${a.seconds != null ? html`<div class="list-item__meta">${minutesText(a.seconds)} làm bài${a.exam.readingSeconds != null && a.exam.readingSeconds < a.seconds ? ` · phần đọc ${minutesText(a.exam.readingSeconds)}` : ''}</div>` : ''}</div>
                 <b class="num">${attemptScore(a)}</b>${TA.icon('chevron-right')}
               </a>`)}</div>
               ${last ? html`<div class="row-wrap" style="margin-top:10px"><a class="btn btn--sm" href="#/exam/${ex.id}?view=review&at=${atts.length - 1}">Xem lại lần cuối</a></div>` : ''}`
@@ -856,8 +857,21 @@
     </section>`;
   }
 
+  /** "47 phút", "dưới 1 phút" từ số giây. */
+  function minutesText(secs) {
+    const m = Math.round(Number(secs) / 60);
+    return m >= 1 ? `${m} phút` : 'dưới 1 phút';
+  }
+  /** Ngày của một lần làm trong bảng "Mọi lần làm đề này": lần khác thì là liên kết mở lần đó (phòng thi: màn kết quả ?at=; làm từng câu: trang bài). */
+  function attemptLink(ex, x) {
+    const day = U.fmtDate(U.toISO(new Date(x.at)), 'short');
+    if (x.current) return day;
+    const href = x.examAt != null ? `#/exam/${ex.id}?view=result&at=${x.examAt}` : `#/quiz/${encodeURIComponent(ex.id)}`;
+    return html`<a href="${href}">${day}</a>`;
+  }
+
   /** So với lần làm trước của cùng đề: số câu đúng, điểm (khi bật ước tính), từng Part; bảng mọi lần làm. */
-  function sameExamCard(cmp, showEst) {
+  function sameExamCard(ex, cmp, showEst) {
     const cur = cmp.same.find((x) => x.current);
     if (!cur) return '';
     const prev = cmp.prevSame, d = cmp.deltaSame;
@@ -875,14 +889,16 @@
             return html`<tr><td class="nowrap">Part ${p}</td><td class="r num">${q && q.total ? `${q.correct}/${q.total}` : '–'}</td><td class="r num">${c.correct}/${c.total}</td><td class="r num">${d.parts[p] != null ? signed(d.parts[p]) : '–'}</td></tr>`;
           })}</tbody>
         </table></div>` : ''}`
-        : html`<p class="small muted">Đây là lần đầu bạn làm đề này. Làm lại sau vài ngày, khi không còn nhớ đáp án, để so từng Part.</p>`}
+        : cmp.same.length > 1
+          ? html`<p class="small muted">Đây là lần đầu bạn làm đề này. Các lần sau ở bảng "Mọi lần làm đề này" bên dưới; mở lần sau để so từng Part.</p>`
+          : html`<p class="small muted">Đây là lần đầu bạn làm đề này. Làm lại sau vài ngày, khi không còn nhớ đáp án, để so từng Part.</p>`}
       ${cmp.same.length > 1 ? html`<details class="exam-compare__all"><summary>Mọi lần làm đề này</summary>
         <div class="table-wrap"><table class="table">
           <thead><tr><th>Ngày</th><th>Cách làm</th><th class="r">Đúng</th>${showEst ? html`<th class="r">Điểm</th>` : ''}<th class="r">Phút</th></tr></thead>
           <tbody>${[...cmp.same].reverse().map((x) => html`<tr class="${x.current ? 'is-current' : ''}" aria-current="${x.current}">
-            <td class="nowrap">${U.fmtDate(U.toISO(new Date(x.at)), 'short')}</td><td>${MODE_LABEL[x.mode]}${x.current ? ' (lần này)' : ''}</td><td class="r num">${score(x)}</td>
+            <td class="nowrap">${attemptLink(ex, x)}</td><td>${MODE_LABEL[x.mode]}${x.current ? ' (lần này)' : ''}</td><td class="r num">${score(x)}</td>
             ${showEst ? html`<td class="r num">${x.score ?? '–'}</td>` : ''}<td class="r num">${x.seconds != null ? Math.max(1, Math.round(x.seconds / 60)) : '–'}</td></tr>`)}</tbody>
-        </table></div></details>` : ''}
+        </table></div><p class="xs muted" style="margin:6px 0 0">Bấm ngày để mở lần làm đó (lần thi trong phòng thi: kết quả và xem lại từng câu).</p></details>` : ''}
     </section>`;
   }
 
@@ -975,7 +991,7 @@
             <p class="small">${b.markedWrong.map((i) => its[i].no).join(', ')} · <a href="#/exam/${ex.id}?view=review&at=${at}&filter=marked">xem lại</a></p></div>` : ''}
         </section>
         ${timingCard(ex, st.timing)}
-        ${sameExamCard(st.compare, !!est)}
+        ${sameExamCard(ex, st.compare, !!est)}
         ${est ? timelineCard(st.compare) : ''}
       </div>
     </div>`;

@@ -279,6 +279,10 @@ test('compare: lần trước của cùng đề (câu đúng, điểm ước tí
   const c = X.compare(s, ex, r2.attempt);
   assert.deepEqual(clone(c.same.map((x) => [x.mode, x.correct, x.total, x.score, x.current])), [['that', 2, 10, r1.estimate.total, false], ['luyen', 5, 10, r2.estimate.total, true]]);
   assert.equal(c.prevSame.at, r1.attempt.at);
+  assert.deepEqual(clone(c.same.map((x) => x.examAt)), [0, 1], 'chỉ số trong examAttempts để mở đúng lần (?at=)');
+  ex.attempts.push({ at: iso(3 * DAY), answers: { q1: { chosen: 1, correct: true } }, correct: 1, total: 1, seconds: 60 });
+  assert.equal(X.compare(s, ex, r2.attempt).same[2].examAt, null, 'làm từng câu (#/quiz): không có ?at=');
+  ex.attempts.pop();
   assert.deepEqual(clone(c.same[1].parts), { 1: { correct: 1, total: 1 }, 2: { correct: 2, total: 2 }, 3: { correct: 0, total: 2 }, 4: { correct: 0, total: 1 }, 5: { correct: 2, total: 2 }, 6: { correct: 0, total: 1 }, 7: { correct: 0, total: 1 } });
   assert.deepEqual(clone(c.deltaSame), {
     correct: 3, listening: r2.estimate.listening - r1.estimate.listening, reading: r2.estimate.reading - r1.estimate.reading,
@@ -339,6 +343,14 @@ test('Màn kết quả: thẻ Thời gian (phần đọc, phút cuối, bỏ tr�
   const html = render(ex, { view: 'result' });
   assert.match(html, /data-chart="exam-history"/);
   assert.match(html, /<tr class="is-current" aria-current="true">/);
+  // Mọi lần làm đề này: ngày của lần khác mở kết quả lần đó; lần đang xem không là liên kết
+  assert.match(html, new RegExp(`<td class="nowrap"><a href="#/exam/${ex.id}\\?view=result&(amp;)?at=0">`));
+  assert.doesNotMatch(html, new RegExp(`view=result&(amp;)?at=1"`), 'không tự trỏ về lần đang xem');
+  assert.match(text(html), /Bấm ngày để mở lần làm đó/);
+  // Mở lần đầu khi đã có lần sau: chỉ về bảng, không khuyên "làm lại sau vài ngày"
+  const first = text(render(ex, { view: 'result', at: '0' }));
+  assert.match(first, /Đây là lần đầu bạn làm đề này\. Các lần sau ở bảng "Mọi lần làm đề này" bên dưới/);
+  assert.doesNotMatch(first, /Làm lại sau vài ngày/);
   assert.match(html, /<span class="chip chip--accent">lần này<\/span>/);
   assert.match(html, new RegExp(`<b>${r2.estimate.total}</b><span class="exam-lr-inline">L ${r2.estimate.listening} · R ${r2.estimate.reading}</span>`), 'màn hẹp: L, R dưới tổng');
   // Ghi nhớ: cùng dữ liệu → cùng kết quả; có lần làm mới → tính lại

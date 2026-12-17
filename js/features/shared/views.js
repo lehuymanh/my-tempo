@@ -296,7 +296,26 @@
     `)}</div>`;
   }
 
+  /**
+   * Đường xu hướng nhỏ của tỉ lệ đúng/điểm % (0–100), cũ → mới; vạch đứt là mức 80%, chấm ở lượt mới nhất. Màu theo
+   * currentColor (đặt màu ở phần tử bao). Dùng ở Tiến độ (lịch sử làm bài) và Nói & Viết (tổng quan theo dạng câu).
+   */
+  function sparkline(trend, { w = 132, h = 36 } = {}) {
+    if (!trend || !trend.length) return html`<span class="xs muted">Chưa có lượt chấm điểm</span>`;
+    const W = w, H = h, pad = 4;
+    const x = (i) => (trend.length === 1 ? W / 2 : pad + (i * (W - 2 * pad)) / (trend.length - 1));
+    const y = (p) => pad + (1 - Math.max(0, Math.min(100, Number(p) || 0)) / 100) * (H - 2 * pad);
+    const pts = trend.map((t, i) => `${x(i).toFixed(1)},${y(t.pct).toFixed(1)}`).join(' ');
+    const last = trend[trend.length - 1];
+    return html`<svg class="hist-spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Tỉ lệ đúng ${trend.length} lượt gần nhất: ${trend.map((t) => (t.pct == null ? '–' : `${Math.round(t.pct)}%`)).join(', ')}">
+      <line class="hist-spark__goal" x1="0" x2="${W}" y1="${y(80).toFixed(1)}" y2="${y(80).toFixed(1)}"></line>
+      ${trend.length > 1 ? html`<polyline points="${pts}"></polyline>` : ''}
+      <circle cx="${x(trend.length - 1).toFixed(1)}" cy="${y(last.pct).toFixed(1)}" r="3.5"></circle>
+    </svg>`;
+  }
+
   TA.views = {
+    sparkline,
     partChips, scopeChip, statusChip, dateBlock, empty, callout, meter, encounters, examContexts,
     nextReviewText, wordCard, ipaText, speakButtons, familyTable, cardImage, focusThumb, recallText, originChip, levelOf, levelText, levelTitle, levelChip,
     scoreText, exerciseStatus, partBars,

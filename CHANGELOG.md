@@ -4,6 +4,31 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+## [2.6.0] — 2026-12-17
+
+Lịch sử làm bài trực quan cho cả bốn kỹ năng, lời thoại bài nghe ở phần đáp án, gói sách tách theo từng sách, nhập lại gói không xung đột, và sửa chữ, logo vỡ nét trên màn rời tỉ lệ 100%.
+
+### Lịch sử làm bài và tiến bộ
+- **Tiến độ → Lịch sử làm bài:** tóm tắt 90 ngày (lượt, câu, tỉ lệ đúng, thời gian luyện) và bốn tab: **Gần nhất** (dòng thời gian theo ngày, huy hiệu tỉ lệ đúng theo màu), **Theo Part** (ô từng Part có đường xu hướng, chênh so với lượt trước, thời gian mỗi câu, Part "Nên luyện", biểu đồ Listening và Reading theo tuần), **Theo bộ đề** (thẻ có đường xu hướng, lượt gần nhất, tốt nhất, tổng thời gian), **Hay sai** (Part sai nhiều nhất, câu sai từ 2 lượt trở lên, bấm để xem lại đúng câu).
+- **Nhờ AI phân tích:** sao chép bản tóm tắt số liệu (không chép chữ của đề) để dán cho Claude, ChatGPT… nhờ chỉ điểm yếu và lập kế hoạch luyện.
+- **Nói & Viết → Bài đã làm:** khung **Tổng quan theo dạng câu** (điểm trung bình một câu theo thang rubric của từng dạng Q1–11, Q1–8, đường xu hướng, dạng nên luyện), biểu đồ điểm quy đổi Speaking và Writing theo thời gian, nút nhờ AI phân tích.
+- **Phòng thi:** danh sách "Các lần thi" ghi số phút làm bài; bảng "Mọi lần làm đề này" bấm ngày để mở lần đó.
+- Mỗi lượt tính tối đa 3 giờ vào tổng thời gian luyện, để lượt bỏ quên không nộp không làm phình số giờ.
+
+### Đề thi và đáp án
+- Màn đáp án và xem lại hiện **lời thoại bài nghe**: mở sẵn ở câu đầu đoạn Part 3–4, câu sau ghi "giống câu N", số câu đánh dấu trong lời thoại tô đúng câu đang xem.
+- Lệnh `content.mjs explain` để AI khác hoàn thiện lời giải theo số câu; khuôn lời thoại, lời giải ở `docs/agent/de-thi.md` mục 10.
+- Nhập lại gói đề vào buổi đã có: giữ lời giải, lời thoại, đáp án máy có mà gói để trống; gói khác đáp án thì theo gói và báo số câu.
+
+### Từ điển Hình ảnh và từ vựng
+- Chọn từ thì tô sáng trên tranh (mặt nạ, khung, thẻ tên) và tự cuộn tới chỗ đó; The Oxford Picture Dictionary bản 2 với nghĩa Việt dưới từng nhãn.
+- Thẻ ôn và chi tiết từ có khung ảnh nhỏ khoanh số hoặc chỗ in của từ, bấm để mở trang sách và tô sáng.
+- Gói sách tách theo từng sách (`visual-dict.mjs pack --book 4800|oxford`); nhập gói một sách giữ nguyên sách kia; thẻ tạo từ bản sách cũ tự tra lại theo chữ.
+
+### Giao diện và sửa lỗi
+- Màn rời tỉ lệ 100% (22–27 inch) và khi bật giảm trong suốt: thanh đầu trang dùng nền đặc, chữ và logo không còn mờ hay vỡ nét (một số card AMD); logo vẽ đúng 32 px. Phông dự phòng có chân dùng Cambria thay Georgia (Georgia tách dấu tiếng Việt).
+- Audit UI/UX phòng thi, luyện theo Part, Nói & Viết: đồng hồ khi luyện phần nghe, phím tắt, cảnh báo khi rời bài đang làm, bỏ chữ ETS trên giao diện, hộp xác nhận làm lại câu, trang Ôn tập rỗng có lối thêm từ.
+
 ## [2.5.0] — 2026-12-16
 
 Bản v8: sửa các lỗi đang làm hỏng tính năng, giọng đọc nhanh hơn, gom thêm đề và luyện đề vào một trang, chuẩn bị Oxford trỏ ảnh, cài đặt chắc chắn hơn và điều hướng gọn lại.

@@ -27,6 +27,75 @@
 
   const fold = (s) => TA.util.fold(s);
 
+  // ---------- Tổng quan theo dạng câu (TA.sw.attemptsOverview): ô từng dạng, đường xu hướng, điểm theo thời gian ----------
+  const dec = (v) => (v == null ? '–' : String(v).replace('.', ','));
+  const bandOf = (p) => (p == null ? 'none' : p >= 80 ? 'good' : p >= 60 ? 'mid' : 'low');
+
+  function overviewTile(t, weakest) {
+    const head = html`<div class="hist-part__head"><b>${t.qRange}</b> <span class="muted small">${t.label}</span></div>`;
+    if (!t.n) return html`<li class="hist-part is-empty">${head}<p class="small muted">Chưa có câu được chấm</p></li>`;
+    const d = t.last && t.prev ? Math.round((t.last.avg - t.prev.avg) * 10) / 10 : null;
+    return html`<li class="hist-part hist-band-${bandOf(t.pct)}${weakest ? ' is-weakest' : ''}">
+      ${head}${weakest ? html`<span class="chip chip--warn hist-part__flag">Nên luyện</span>` : ''}
+      <div class="hist-part__pct num">${dec(t.avg)}<span class="hist-part__max">/${t.maxScore}</span></div>
+      <div class="hist-part__bar" role="img" aria-label="Điểm trung bình một câu ${dec(t.avg)} trên ${t.maxScore}"><span style="width:${Math.max(0, Math.min(100, t.pct || 0))}%"></span></div>
+      ${t.trend.length > 1 ? html`<div class="hist-part__spark">${TA.views.sparkline(t.trend, { w: 148, h: 30 })}</div>` : ''}
+      <div class="hist-part__meta xs">
+        <span>${t.runs} lượt · ${t.n} câu</span>
+        ${d != null ? html`<span class="hist-trend hist-trend--${d > 0 ? 'up' : d < 0 ? 'down' : 'flat'}" title="Lượt gần nhất so với lượt trước, điểm trung bình một câu">${d > 0 ? `▲ +${dec(d)}` : d < 0 ? `▼ −${dec(-d)}` : '= 0'}</span>` : ''}
+      </div>
+    </li>`;
+  }
+
+  function overviewHtml(ov) {
+    const group = (kind, label) => {
+      const ts = ov.tasks.filter((t) => t.kind === kind);
+      const done = ts.filter((t) => t.n >= 2 && t.pct != null);
+      const low = done.length > 1 ? done.reduce((a, b) => (b.pct < a.pct ? b : a)) : null;
+      const weakest = low && low.pct < 80 ? low : null; // đã tốt cả (từ 80% thang) thì không gắn "Nên luyện"
+      return html`<section class="hist-sec hist-sec--${kind}"><h3 class="hist-label">${label}</h3><ol class="hist-parts">${ts.map((t) => overviewTile(t, t === weakest))}</ol></section>`;
+    };
+    const chart = (kind, label) => (ov.timeline[kind].length
+      ? html`<div class="sw-ov-chart"><div class="hist-label">${label} theo thời gian <span class="muted">(điểm quy đổi 0–200)</span></div><div class="chart-slot" style="--chart-h:170px" data-chart="sw-${kind}"></div></div>`
+      : '');
+    return html`<div class="card__head"><div><h2 class="card__title">Tổng quan theo dạng câu</h2><span class="card__hint">từ ${ov.graded} lượt đã chấm rubric</span></div>
+        <button type="button" class="btn btn--sm" data-sw-ov-ai title="Sao chép điểm theo dạng câu và điểm quy đổi gần đây (không chép bài nói, bài viết) để dán cho Claude, ChatGPT… nhờ phân tích.">${TA.icon('spark')}Nhờ AI phân tích</button></div>
+      ${ov.timeline.speaking.length || ov.timeline.writing.length ? html`<div class="sw-ov-charts">${chart('speaking', 'Speaking')}${chart('writing', 'Writing')}</div>` : ''}
+      ${group('speaking', 'Speaking · 11 câu')}${group('writing', 'Writing · 8 câu')}
+      <p class="xs muted hist-note">Điểm trung bình một câu theo thang rubric của dạng đó (Q1–10 Speaking: 0–3, Q11: 0–5; Writing Q1–5: 0–3, Q6–7: 0–4, Q8: 0–5). Màu: từ 80% thang tốt, từ 60% khá, dưới 60% nên luyện thêm. Đường nhỏ: điểm từng lượt, cũ → mới.</p>`;
+  }
+
+  function overviewAiText(ov) {
+    const L = [`Kết quả luyện TOEIC Speaking & Writing của tôi (xuất từ ứng dụng Nhịp ngày ${TA.util.fmtDate(TA.util.todayISO(), 'numeric')}): ${ov.graded} lượt đã chấm rubric.`];
+    for (const [kind, label] of [['speaking', 'Speaking'], ['writing', 'Writing']]) {
+      L.push('', `${label} theo dạng câu (điểm trung bình một câu / tối đa, lượt gần nhất so với lượt trước):`);
+      for (const t of ov.tasks.filter((x) => x.kind === kind)) {
+        if (!t.n) { L.push(`- ${t.qRange} ${t.label}: chưa có câu được chấm`); continue; }
+        const d = t.last && t.prev ? Math.round((t.last.avg - t.prev.avg) * 10) / 10 : null;
+        L.push(`- ${t.qRange} ${t.label}: ${dec(t.avg)}/${t.maxScore} (${t.n} câu, ${t.runs} lượt)${d != null ? `, lượt gần nhất ${d >= 0 ? '+' : '−'}${dec(Math.abs(d))}` : ''}`);
+      }
+      const tl = ov.timeline[kind].slice(-6);
+      if (tl.length) L.push(`Điểm quy đổi ${label} gần đây: ${tl.map((x) => `${x.mid} (${TA.util.fmtDate(x.day, 'short')})`).join(', ')}`);
+    }
+    L.push('', 'Nhờ bạn: 1) chỉ ra dạng câu tôi yếu nhất và nguyên nhân có thể (phát âm, ngữ pháp, ý, tổ chức bài); 2) lập kế hoạch luyện 2 tuần cho Speaking và Writing, mỗi ngày 30 phút; 3) với mỗi dạng yếu, cho một khung trả lời mẫu và lỗi hay gặp cần tránh. Trả lời bằng tiếng Việt.');
+    return L.join('\n');
+  }
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch { /* thử cách cũ */ }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
   function mergeAttempts(speakingList, writingList) {
     const out = [];
     for (const r of Array.isArray(speakingList) ? speakingList : []) {
@@ -147,6 +216,8 @@
           <div class="stat"><span class="stat__label">Chờ chấm / Phân tích</span><span class="stat__value num" data-sw-kpi-pending>0</span></div>
         </div>
 
+        <section class="card sw-overview" data-sw-overview hidden aria-label="Tổng quan theo dạng câu"></section>
+
         <div class="sw-toolbar sw-attempts-toolbar">
           <div class="sw-filter-group" role="group" aria-label="Lọc kỹ năng">
             ${KIND_FILTERS.map((f) => html`
@@ -184,6 +255,8 @@
     let alive = true;
     let pollTimer = null;
     const scoreCache = new Map();
+    const gradeCache = new Map(); // `${kind}:${id}` → { [số câu]: bản chấm } cho tổng quan theo dạng câu
+    let ovCleanups = [];
 
     const state = {
       attempts: [],
@@ -285,9 +358,11 @@
     async function hydrateScores(list) {
       const graded = list.filter((a) => a.statusInfo.id === 'graded'
         && !scoreCache.has(scoreKey(a)) && !scoreInflight.has(scoreKey(a)));
+      // Giữ chỗ cả danh sách ngay từ đầu: lời gọi khác chen vào giữa các đợt (danh sách vẽ lại, khung tổng quan nạp
+      // 40 lượt gần nhất) không nạp lại những lượt của đợt sau
+      for (const a of graded) scoreInflight.add(scoreKey(a));
       for (let i = 0; i < graded.length && alive; i += SCORE_BATCH) {
         const batch = graded.slice(i, i + SCORE_BATCH);
-        for (const a of batch) scoreInflight.add(scoreKey(a));
         await Promise.all(batch.map(async (a) => {
           const key = scoreKey(a);
           try {
@@ -295,9 +370,11 @@
             if (a.kind === 'writing') {
               const detail = await TA.sw.api.get(`/writing/sessions/${encodeURIComponent(a.id)}`);
               scoreObj = detail && detail.summary && detail.summary.score ? detail.summary.score : null;
+              if (detail && detail.grades && typeof detail.grades === 'object') gradeCache.set(key, detail.grades);
             } else {
               const gr = await TA.sw.api.get(`/sessions/${encodeURIComponent(a.id)}/grades`);
               scoreObj = gr && gr.summary && gr.summary.score ? gr.summary.score : null;
+              if (gr && Array.isArray(gr.grades)) gradeCache.set(key, Object.fromEntries(gr.grades.filter((g) => g && g.q != null).map((g) => [g.q, g])));
             }
             if (!alive) return;
             if (scoreObj) {
@@ -310,7 +387,41 @@
           }
         }));
       }
+      if (alive) renderOverview();
     }
+
+    /** Tổng quan theo dạng câu: nạp điểm 40 lượt đã chấm gần nhất (dùng chung bộ đệm điểm của danh sách) rồi vẽ. */
+    function hydrateForOverview() {
+      hydrateScores(state.attempts.filter((a) => a.statusInfo.id === 'graded').slice(0, 40));
+    }
+
+    function renderOverview() {
+      const box = $('[data-sw-overview]');
+      if (!box) return;
+      for (const c of ovCleanups) c();
+      ovCleanups = [];
+      const ov = TA.sw.attemptsOverview(state.attempts, gradeCache, scoreCache);
+      if (!ov.tasks.some((t) => t.n) && !ov.timeline.speaking.length && !ov.timeline.writing.length) {
+        box.hidden = true;
+        box.innerHTML = '';
+        return;
+      }
+      box.hidden = false;
+      box.innerHTML = String(overviewHtml(ov));
+      for (const kind of ['speaking', 'writing']) {
+        const slot = box.querySelector(`[data-chart="sw-${kind}"]`);
+        const tl = ov.timeline[kind];
+        if (!slot || !tl.length) continue;
+        ovCleanups.push(TA.viz.line(slot, {
+          labels: tl.map((x) => TA.util.fmtDate(x.day, 'short')),
+          tipLabel: (i) => `${tl[i].title} · ${TA.util.fmtDate(tl[i].day, 'numeric')}`,
+          aria: `Điểm quy đổi ${kind === 'writing' ? 'Writing' : 'Speaking'} theo thời gian`,
+          series: [{ name: kind === 'writing' ? 'W' : 'S', color: kind === 'writing' ? 'var(--info)' : 'var(--accent)', values: tl.map((x) => x.mid) }],
+          yMin: 0, yMax: 200, height: 170,
+        }));
+      }
+    }
+    ctx.cleanup(() => { for (const c of ovCleanups) c(); ovCleanups = []; });
 
     async function loadAttempts({ silent = false } = {}) {
       if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
@@ -326,6 +437,7 @@
         state.error = '';
         updateExamSelect();
         renderList();
+        hydrateForOverview();
         if (state.attempts.some((a) => a.statusInfo.id === 'analyzing')) {
           pollTimer = setTimeout(() => loadAttempts({ silent: true }), 4000);
         }
@@ -375,8 +487,14 @@
       renderList();
     });
 
+    ctx.on('click', '[data-sw-ov-ai]', async () => {
+      const ok = await copyText(overviewAiText(TA.sw.attemptsOverview(state.attempts, gradeCache, scoreCache)));
+      TA.ui.toast(ok ? 'Đã sao chép tóm tắt. Dán vào Claude, ChatGPT… để nhờ phân tích và lập kế hoạch luyện.' : 'Không sao chép được, thử lại.', { type: ok ? 'ok' : 'error', timeout: 7000 });
+    });
+
     ctx.on('click', '[data-sw-att-refresh]', () => {
       scoreCache.clear();
+      gradeCache.clear();
       loadAttempts();
     });
 
@@ -431,6 +549,8 @@
   }
 
   TA.swAttempts = {
+    overviewHtml,
+    overviewAiText,
     mergeAttempts,
     filterAttempts,
     examFilterOptions,

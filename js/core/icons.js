@@ -79,9 +79,10 @@
   }
 
   /** Logo: chấm ôn tập với khoảng cách giãn dần — hình ảnh của lặp lại ngắt quãng. */
-  function logo(size = 30) {
+  function logo(size = 32) {
+    // Cỡ mặc định bằng khung 32: hình không bị co lẻ điểm ảnh, mép chấm và góc bo nét trên màn tỉ lệ 100%
     return TA.h.raw(
-      `<svg class="brand__mark" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true">` +
+      `<svg class="brand__mark" width="${size}" height="${size}" viewBox="0 0 32 32" shape-rendering="geometricPrecision" aria-hidden="true">` +
       `<rect width="32" height="32" rx="9" fill="var(--accent)"/>` +
       `<path d="M5.5 23.5C8 20 9.5 18.6 11.5 17.2S16.5 14 19 12.8 24.5 10.4 27 9.8" fill="none" stroke="var(--accent-ink)" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/>` +
       `<circle cx="6.2" cy="22.6" r="2.1" fill="var(--accent-ink)"/>` +
