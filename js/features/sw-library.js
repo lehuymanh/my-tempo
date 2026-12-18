@@ -66,7 +66,7 @@
 
   // ---- Giữ qua các lần vẽ lại, đổi tab con của #/sw, rời trang rồi quay lại (cùng thẻ trình duyệt) ----
   // Chữ đang gõ dở và tệp Writing đã chọn (mẫu W của dictation-new.js). Lưu khi gỡ panel, nạp lại khi gắn.
-  const draft = { ytUrl: '', ytQuality: 'fast', writingTitle: '', writingFiles: [] };
+  const draft = { ytUrl: '', ytQuality: '720', writingTitle: '', writingFiles: [] };
   // Việc chạy ngầm, không phụ thuộc panel đang hiện (mẫu jobs của upload.js):
   //   upload: lượt tải video lên { name, loaded, total, sent, abort }, null khi không tải;
   //   ytSending: đã gửi link YouTube, chờ máy chủ trả job_id; writingSending: đang gửi tệp đề Writing.
@@ -374,8 +374,8 @@
               <input id="sw-yt-url" type="url" class="input input--sm" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="https://www.youtube.com/watch?v=…" data-sw-yt-url>
               <label class="sr-only" for="sw-yt-quality">Chất lượng video</label>
               <select id="sw-yt-quality" class="input input--sm" data-sw-yt-quality>
-                <option value="fast">Nhanh (360p)</option>
-                <option value="best">Rõ chữ (tới 1080p, lâu hơn)</option>
+                <option value="720">720p (nhanh hơn)</option>
+                <option value="1080">1080p (rõ chữ nhỏ, lâu hơn)</option>
               </select>
               <button type="submit" class="btn btn--sm" data-sw-yt-submit>${TA.icon('download')}Tải đề</button>
               <button type="button" class="btn btn--danger btn--sm" data-sw-yt-cancel hidden>${TA.icon('x')}Huỷ</button>
@@ -1015,7 +1015,7 @@
       tasks.ytSending = true;
       let res;
       try {
-        res = await TA.sw.api.post('/videos/import-youtube', { url, quality: (ytQuality && ytQuality.value) || 'fast' });
+        res = await TA.sw.api.post('/videos/import-youtube', { url, quality: (ytQuality && ytQuality.value) || '720' });
       } catch (err) {
         tasks.ytSending = false;
         if (live) live.ytSendFailed(err);

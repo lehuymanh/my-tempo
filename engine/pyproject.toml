@@ -28,8 +28,11 @@ dependencies = [
 youtube = [
     # Not "yt-dlp[default]": that extra adds mutagen (GPL-2.0+), which we never need
     # (no tag/thumbnail embedding). The rest of [default] is listed explicitly.
-    "yt-dlp>=2026.11.23",
-    "yt-dlp-ejs==0.8.0",
+    "yt-dlp>=2026.12.6",
+    # Not pinned with ==: each yt-dlp release supports one challenge-solver version
+    # (2026.12.6 needs 0.9.0; with 0.8.0 YouTube hides formats and downloads fail). The
+    # "Update YouTube downloader" button upgrades both packages together.
+    "yt-dlp-ejs>=0.9.0",
     "brotli>=1.2.1",
     "pycryptodomex>=3.24.2",
     "requests>=2.32.2,<3",

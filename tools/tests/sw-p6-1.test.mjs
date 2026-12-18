@@ -188,3 +188,12 @@ test('CSS: mọi var(--…) không có giá trị dự phòng đều được đ
   for (const [f, s] of css) for (const m of s.matchAll(/var\((--[\w-]+)\s*\)/g)) if (!defined.has(m[1])) missing.push(`${f}: ${m[1]}`);
   assert.deepEqual([...new Set(missing)], []);
 });
+
+test('Tải đề YouTube chỉ có 720p (mặc định) và 1080p: YouTube không còn cấp tệp 360p gộp sẵn hình và tiếng', () => {
+  const src = read('js/features/sw-library.js');
+  const sel = src.slice(src.indexOf('<select id="sw-yt-quality"'), src.indexOf('</select>', src.indexOf('<select id="sw-yt-quality"')));
+  assert.deepEqual([...sel.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]), ['720', '1080']);
+  assert.match(src, /ytQuality: '720'/);
+  assert.doesNotMatch(src, /360p/);
+  assert.match(read('engine/src/toeic_grader/web/api.py'), /quality: Literal\["720", "1080", "fast", "best"\] = "720"/);
+});

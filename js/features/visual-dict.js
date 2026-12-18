@@ -3,7 +3,7 @@
  * Giữ nguyên cốt lõi tranh minh hoạ sinh động & thiết kế sách gốc:
  *  - Hiển thị trang sách đã Việt hoá phần chữ Hàn (chuyển nhanh Bản Việt hoá / Bản gốc).
  *  - Công tắc "Tấm lọc đỏ": Hiện / Ẩn nghĩa tiếng Việt trong chính khoảng trắng từng ô từ để tự nhớ.
- *  - Bấm trực tiếp vào bất kỳ từ tiếng Anh nào trên trang → nghe phát âm Mỹ/Anh/0,6×, xem tranh cắt phóng to,
+ *  - Bấm trực tiếp vào bất kỳ từ tiếng Anh nào trên trang → nghe phát âm Mỹ/Anh/chậm, xem tranh cắt phóng to,
  *    ghi chú ngữ pháp/dễ nhầm và thêm 1 chạm vào sổ ôn tập FSRS.
  * URL: #/visual-dict?stage=1&page=3&word=p003_w01&q=...
  */
@@ -335,7 +335,7 @@
         </div>
         ${canSpeak ? html`<span class="speak-group">
           <button type="button" class="btn btn--ghost btn--icon btn--sm" data-vd-speak="${cleanWord}" aria-label="Phát âm “${cleanWord}”" title="Phát âm">${TA.icon('volume')}</button>
-          <button type="button" class="btn btn--ghost btn--sm speak-slow" data-vd-speak="${cleanWord}" data-slow="1" aria-label="Nghe chậm 0,6×" title="Nghe chậm 0,6×">0,6×</button>
+          <button type="button" class="btn btn--ghost btn--sm speak-slow" data-vd-speak="${cleanWord}" data-slow="1" aria-label="Nghe chậm ${TA.speech.slowLabel()}" title="Nghe chậm ${TA.speech.slowLabel()}">${TA.speech.slowLabel()}</button>
         </span>` : ''}
       </div>
 
@@ -963,7 +963,7 @@
         if (!w) return;
         TA.ui.speak(w, {
           kind: b.dataset.kind || 'word',
-          speed: b.dataset.slow ? TA.speech.SLOW : undefined,
+          speed: b.dataset.slow ? TA.speech.slowSpeed() : undefined,
           anchor: b,
         });
       });

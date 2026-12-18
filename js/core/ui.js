@@ -333,7 +333,7 @@
 
   /**
    * Đọc một thẻ từ vựng (dùng bản ghi nếu có) hoặc một chuỗi.
-   * opts: { speed (0,6 cho "Nghe chậm"), kind: 'word' | 'sentence', accent, anchor (nút vừa bấm, để hiện nhãn) }.
+   * opts: { speed (TA.speech.slowSpeed() cho "Nghe chậm"), kind: 'word' | 'sentence', accent, anchor (nút vừa bấm, để hiện nhãn) }.
    */
   function speak(input, opts = {}) {
     if (!TA.speech || !TA.speech.canSpeak()) {
@@ -351,14 +351,14 @@
     }).catch((err) => { console.error('[speak]', err); return null; });
   }
 
-  /** Nút nghe trong trang: data-id (thẻ từ vựng) hoặc data-text, data-slow (0,6×), data-kind ('sentence'). */
+  /** Nút nghe trong trang: data-id (thẻ từ vựng) hoặc data-text, data-slow (tốc độ Nghe chậm trong Cài đặt), data-kind ('sentence'). */
   function speakFrom(button) {
     if (!button) return Promise.resolve(null);
     const d = button.dataset;
     const st = TA.store && TA.store.get();
     const item = d.id && st ? st.vocab.find((v) => v.id === d.id) : null;
     const input = item || d.text || '';
-    return speak(input, { speed: d.slow ? TA.speech.SLOW : undefined, kind: d.kind || (item ? 'word' : 'sentence'), accent: d.accent || undefined, anchor: button });
+    return speak(input, { speed: d.slow ? TA.speech.slowSpeed() : undefined, kind: d.kind || (item ? 'word' : 'sentence'), accent: d.accent || undefined, anchor: button });
   }
 
   const canSpeak = () => !!TA.speech && TA.speech.canSpeak();

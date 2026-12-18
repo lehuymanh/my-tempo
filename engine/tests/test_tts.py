@@ -23,6 +23,7 @@ from toeic_grader.tts.kokoro import (
     VARIANTS,
     VOICES,
     TtsEngine,
+    TtsError,
     TtsUnavailable,
 )
 from toeic_grader.tts.phonemize import KOKORO_VOCAB, chunk_phonemes, phonemize, text_to_ids
@@ -429,3 +430,58 @@ def test_tts_warmup_route_needs_key_and_validates_body(
     if tts._warm_thread is not None:
         tts._warm_thread.join(5)
     assert tts.status()["warm"] is True
+
+
+# ---------- Giọng nam câm: model fp16 trả NaN (2026-12-18) ----------
+
+
+class _NanSession(_FakeSession):
+    """Returns NaN for every speed listed in `bad`, like the fp16 model on a few inputs."""
+
+    def __init__(self, bad: set[float]) -> None:
+        super().__init__()
+        self.bad = bad
+
+    def run(self, outputs: Any, feed: dict[str, Any]) -> list[np.ndarray]:
+        out = super().run(outputs, feed)[0]
+        if round(float(feed["speed"][0]), 2) in self.bad:
+            out = np.full_like(out, np.nan)
+        return [out]
+
+
+def test_tts_nan_chunk_is_retried_at_a_nearby_speed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
+    _install_verified_artifacts(monkeypatch, cfg, variant="fp16")
+    sess = _NanSession({0.8})
+    eng = TtsEngine(cfg, session_factory=lambda _p: sess)
+    wav = eng.synthesize("invoice", voice="bm_george", speed=0.8)
+    with wave.open(io.BytesIO(wav)) as w:
+        pcm = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+    assert np.abs(pcm).max() > 0, "the learner hears the word, not silence"
+    speeds = [round(float(c["speed"][0]), 2) for c in sess.calls]
+    assert speeds == [0.8, 0.82]
+
+
+def test_tts_all_nan_refuses_and_caches_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
+    _install_verified_artifacts(monkeypatch, cfg, variant="fp16")
+    sess = _NanSession({0.76, 0.78, 0.8, 0.82, 0.84, 0.86})
+    eng = TtsEngine(cfg, session_factory=lambda _p: sess)
+    with pytest.raises(TtsError):
+        eng.synthesize("invoice", voice="am_michael", speed=0.8)
+    assert eng.status()["cache"]["files"] == 0, "silence must never be cached"
+
+
+def test_tts_session_options_avoid_enable_all() -> None:
+    import onnxruntime as ort
+
+    from toeic_grader.tts.kokoro import _session_options, optimized_model_name
+
+    opts = _session_options(ort)
+    assert opts.graph_optimization_level == ort.GraphOptimizationLevel.ORT_ENABLE_EXTENDED
+    # Graphs saved at ORT_ENABLE_ALL by older versions have another name, so they are not reused.
+    assert "-ext-" in optimized_model_name(VARIANTS["fp16"], "1.2.3")

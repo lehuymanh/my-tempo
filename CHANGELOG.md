@@ -4,6 +4,14 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+### Sửa lỗi
+- **Giọng nam Kokoro (Michael, George) không đọc:** model FP16 trả âm thanh câm (NaN) với nhiều câu khi ONNX Runtime tối ưu ở mức cao nhất. Bộ máy nay tối ưu ở mức EXTENDED, câu nào vẫn ra NaN thì đọc lại ở tốc độ lệch ±0,02 (không nghe ra khác); hỏng hẳn thì báo để ứng dụng dùng giọng trình duyệt thay vì phát im lặng. Bộ đệm âm thanh cũ (có thể chứa tệp câm) được bỏ.
+- **Tải đề Speaking từ YouTube luôn lỗi ở chế độ "Nhanh (360p)":** YouTube không còn cấp tệp gộp sẵn hình và tiếng cho hầu hết video. Nay chỉ có hai mức **720p** (mặc định) và **1080p**, đều tải hình và tiếng riêng rồi ghép (không mã hoá lại); 1080p không tải được thì tự dùng 720p và báo. Nguyên nhân chính: bản 2.6.0 ghép yt-dlp 2026.12.6 với bộ giải thử thách yt-dlp-ejs 0.8.0 (bản đó cần 0.9.0) nên YouTube giấu định dạng và lượt tải hỏng thất thường; nay dùng 0.9.0 và bỏ ghim cứng để nút Cập nhật trình tải YouTube nâng cả hai cùng lúc. Đã tải thử đề thi thử Speaking của Gwen TV, Summer TOEIC, Summit TOEIC, TOEIC thầy Long (720p và 1080p) và Liên TOEIC (50 phút): cả 5 đạt.
+- **Xoá dữ liệu còn sót ảnh từ vựng:** thêm hai lựa chọn xoá sách Từ điển Hình ảnh đã nhập (kể cả các bản sách cũ) và bài học, bộ đề đã thêm; trang tự tải lại sau khi xoá.
+
+### Phát âm
+- **Cài đặt → Phát âm → Nút "Nghe chậm":** chọn 0,6×, 0,7×, 0,8× hoặc 0,9× (mặc định 0,8×, trước luôn là 0,6×); nút chậm ở thẻ từ, ôn tập, Từ điển Hình ảnh ghi đúng tốc độ đã chọn. Tốc độ đọc thường có thêm 0,9×.
+
 ## [2.6.0] — 2026-12-17
 
 Lịch sử làm bài trực quan cho cả bốn kỹ năng, lời thoại bài nghe ở phần đáp án, gói sách tách theo từng sách, nhập lại gói không xung đột, và sửa chữ, logo vỡ nét trên màn rời tỉ lệ 100%.
