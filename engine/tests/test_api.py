@@ -693,7 +693,7 @@ def test_youtube_import_job_flow(vclient: TestClient):
     assert len(done["warnings"]) == 2  # the test clip is short and low-resolution
     assert done["exam_id"] in {e["id"] for e in vclient.get("/api/exams").json()}
     factory = vclient.factory  # type: ignore[attr-defined]
-    assert factory.urls == [WATCH_URL]  # playlist parameter dropped
+    assert factory.urls == [WATCH_URL, WATCH_URL]  # picture, sound; playlist parameter dropped
     assert all(call["noplaylist"] is True for call in factory.calls)
 
 

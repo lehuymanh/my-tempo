@@ -13,8 +13,10 @@
   const ACCENTS = ['us', 'uk', 'au', 'ca'];
   const LANG = { us: 'en-US', uk: 'en-GB', au: 'en-AU', ca: 'en-CA' };
   const NAME = { us: 'Mỹ', uk: 'Anh', au: 'Úc', ca: 'Canada' };
-  const SPEEDS = [0.6, 0.8, 1, 1.2];
-  const SLOW = 0.6;                   // nút "Nghe chậm"; tệp ghi âm không chậm hơn mức này (dưới 0,6× giọng méo)
+  const SPEEDS = [0.6, 0.8, 0.9, 1, 1.2];
+  const SLOW = 0.6;                   // sàn tốc độ: tệp ghi âm không chậm hơn mức này (dưới 0,6× giọng méo)
+  const SLOW_SPEEDS = [0.6, 0.7, 0.8, 0.9];   // nút "Nghe chậm", chọn trong Cài đặt → Phát âm
+  const SLOW_DEFAULT = 0.8;
   const STEP = Math.log(3) / 10;      // một nấc SAPI: tốc độ × 3^(1/10) ≈ 1,116
   const VOICE_WAIT = 1500;            // chờ danh sách giọng (voiceschanged) tối đa 1,5 s
   const NEURAL_PROBE_TTL = 15000;       // hỏi lại trạng thái bộ máy khi chưa sẵn sàng
@@ -222,6 +224,7 @@
   const DEFAULTS = {
     accent: 'us',
     speed: 1,
+    slowSpeed: SLOW_DEFAULT,
     allowOnline: false,
     allowOnlineSentences: false,
     preferRecordings: true,
@@ -239,6 +242,13 @@
       voices: { ...DEFAULTS.voices, ...(sp.voices || {}) },
     };
   }
+  /** Tốc độ nút "Nghe chậm" theo Cài đặt (0,6 | 0,7 | 0,8 | 0,9). */
+  function slowSpeed() {
+    const v = Number(cfg().slowSpeed);
+    return SLOW_SPEEDS.includes(v) ? v : SLOW_DEFAULT;
+  }
+  const speedText = (v) => `${String(v).replace('.', ',')}×`;
+  const slowLabel = () => speedText(slowSpeed());
   const noteText = (actual, requested) => `giọng ${NAME[actual] || actual} thay cho giọng ${NAME[requested] || requested}`;
 
   // ---------- Bộ đệm trạng thái & Blob URL cho Kokoro-82M ----------
@@ -634,7 +644,7 @@
   }
 
   TA.speech = {
-    ACCENTS, LANG, NAME, SPEEDS, SLOW, NEURAL_VOICES,
+    ACCENTS, LANG, NAME, SPEEDS, SLOW, SLOW_SPEEDS, NEURAL_VOICES, slowSpeed, slowLabel, speedText,
     isSapi, isMicrosoftLocal, voiceTier, voiceScore, rateFor, accentOf, isSingleWord,
     pickVoice, voicesFor, availability,
     recordings, audioChoice, accentsAvailable, nextAccent, resetTurn,

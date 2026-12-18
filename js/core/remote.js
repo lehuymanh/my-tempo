@@ -287,13 +287,13 @@
     },
     /**
      * Cài đặt → Xoá dữ liệu: máy chủ xoá dữ liệu học, tệp đính kèm, và tuỳ chọn bài Nói & Viết (sw), bản sao lưu (backups)
-     * trong một yêu cầu (POST /api/reset). Trả về phản hồi của máy chủ: { removed, safetyBackup, notRemoved }.
+     * trong một yêu cầu (POST /api/reset); books: sách Từ điển Hình ảnh đã nhập; content: bài học, bộ đề đã thêm. Trả về phản hồi của máy chủ: { removed, safetyBackup, notRemoved }.
      */
-    async resetAll(state, { sw = false, backups = false } = {}) {
+    async resetAll(state, { sw = false, backups = false, books = false, content = false } = {}) {
       tracker.reset();
       unacked = [];
       dropOutbox();
-      const j = await post('/api/reset', { client: api.client, data: state, sw: !!sw, backups: !!backups });
+      const j = await post('/api/reset', { client: api.client, data: state, sw: !!sw, backups: !!backups, books: !!books, content: !!content });
       rev = j.rev;
       seen.clear();
       return j;

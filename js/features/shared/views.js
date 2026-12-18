@@ -86,15 +86,16 @@
   }
 
   /**
-   * Nút nghe cho một từ: phát âm (tệp ghi âm nếu có, không thì giọng máy) và "Nghe chậm" 0,6×.
+   * Nút nghe cho một từ: phát âm (tệp ghi âm nếu có, không thì giọng máy) và "Nghe chậm" (tốc độ chọn trong Cài đặt → Phát âm).
    * Trang gắn sự kiện: ctx.on('click', '[data-action="speak"]', (e, b) => TA.ui.speakFrom(b)).
    */
   function speakButtons(card, { size = 'sm' } = {}) {
     if (!TA.ui.canSpeak()) return '';
     const sm = size === 'sm' ? ' btn--sm' : '';
+    const slowLbl = () => (TA.speech && TA.speech.slowLabel ? TA.speech.slowLabel() : '0,8×');
     return html`<span class="speak-group">
       <button type="button" class="btn btn--ghost btn--icon${sm}" data-action="speak" data-id="${card.id}" aria-label="Phát âm “${card.word}”" title="Phát âm">${TA.icon('volume')}</button>
-      <button type="button" class="btn btn--ghost${sm} speak-slow" data-action="speak" data-id="${card.id}" data-slow="1" aria-label="Nghe chậm 0,6× “${card.word}”" title="Nghe chậm (0,6×)">0,6×</button>
+      <button type="button" class="btn btn--ghost${sm} speak-slow" data-action="speak" data-id="${card.id}" data-slow="1" aria-label="Nghe chậm ${slowLbl()} “${card.word}”" title="Nghe chậm (${slowLbl()})">${slowLbl()}</button>
     </span>`;
   }
 

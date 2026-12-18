@@ -340,20 +340,39 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     }
   }
   let resetting = false;
+  const lieuDir = path.join(root, 'tai-lieu');
+  const sessionsDir = path.join(root, 'content', 'sessions');
+  const BOOK_DIR = /^(visual-toeic(\.cu-[\w-]+)?|\.vd-nhap-[0-9a-f]+)$/;
+  /** Xoá các mục con của dir khớp pick; mục không xoá được ghi vào miss (đường dẫn tính từ gốc dự án). */
+  function removeIn(dir, pick, miss) {
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch (err) { if (err.code !== 'ENOENT') miss.push(path.relative(root, dir).split(path.sep).join('/')); return 0; }
+    let n = 0;
+    for (const name of names) {
+      if (!pick(name)) continue;
+      try { fs.rmSync(path.join(dir, name), { recursive: true, force: true, maxRetries: 3 }); n += 1; } catch { miss.push(path.relative(root, path.join(dir, name)).split(path.sep).join('/')); }
+    }
+    return n;
+  }
   /**
-   * POST /api/reset {client, data, sw?, backups?}: data là trạng thái mặc định của ứng dụng (TA.store.defaults()).
+   * POST /api/reset {client, data, sw?, backups?, books?, content?}: data là trạng thái mặc định của ứng dụng (TA.store.defaults()).
    * Luôn xoá: dữ liệu học trong nhip.db, tệp đính kèm, ảnh từ vựng (du-lieu/tep/), bộ đệm tra từ điển.
    * sw: thêm bài Nói & Viết (du-lieu/noi-viet/: bản ghi âm, bài viết, điểm, đề tự thêm; giữ config.toml và model; đề mẫu được
    *   bộ máy cài lại khi khởi động). backups: thêm bản sao lưu trong du-lieu/sao-luu/. Giữ sao lưu thì ghi trước một bản
    *   nhip-truoc-khi-xoa-…db để lỡ tay còn khôi phục được; không ghi được bản đó thì không xoá gì (500).
+   * books: thêm sách Từ điển Hình ảnh đã nhập (tai-lieu/visual-toeic, các bản cũ visual-toeic.cu-*, thư mục nhập dở .vd-nhap-*).
+   * content: thêm bài học, bộ đề đã thêm vào sổ (content/sessions/*, tai-lieu/* trừ README.md và sách), rồi dựng lại data/content.js.
+   *   Bản mã nguồn (có .git) từ chối content (400): nội dung lớp ở đó là của dự án.
    * Bản sao lưu trong thư mục đồng bộ (OneDrive…) và bản xuất .json người học đã tải về không bị đụng tới.
    */
   async function resetAll(req, res) {
     const j = await readJson(req, MAX_RESET_JSON);
     const data = j && j.data;
     if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.sessions) || !Array.isArray(data.vocab)) return fail(res, 400, 'cần {data} là trạng thái trống của Nhịp');
-    const wantSw = j.sw === true, wantBackups = j.backups === true;
+    const wantSw = j.sw === true, wantBackups = j.backups === true, wantBooks = j.books === true, wantContent = j.content === true;
     if (resetting) return fail(res, 409, 'Đang xoá dữ liệu, chờ xong.');
+    if (wantContent && fs.existsSync(path.join(root, '.git'))) return fail(res, 400, 'Đây là bản mã nguồn (có .git): bài học, bộ đề trong content/ là của dự án nên không xoá từ ứng dụng. Bỏ ô đó rồi xoá lại.');
+    if ((wantBooks && vdBusy) || (wantContent && examPackBusy)) return fail(res, 409, 'Đang nhập một gói sách hoặc gói đề. Chờ xong rồi xoá.');
     if (youtubeSetup.status().running) return fail(res, 409, 'Đang cài trình tải YouTube. Chờ xong rồi xoá dữ liệu.');
     if (wantSw && engine.ready() && await engine.busy()) return fail(res, 409, 'Bộ máy Nói & Viết đang phân tích hoặc chấm bài. Chờ xong rồi xoá.');
     resetting = true;
@@ -379,9 +398,17 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
         removed.sw = true;
       }
       if (wantBackups) { emptyDir(backupDir, miss); removed.backups = true; backupError = null; }
+      if (wantBooks) { removeIn(lieuDir, (n) => BOOK_DIR.test(n), miss); removed.books = true; }
+      if (wantContent) {
+        removeIn(sessionsDir, (n) => n !== 'README.md', miss);
+        removeIn(lieuDir, (n) => n !== 'README.md' && !BOOK_DIR.test(n), miss);
+        const built = await buildContent();
+        if (!built.ok) miss.push('data/content.js (dựng lại không được)');
+        removed.content = true;
+      }
       const rev = currentRev(h);
       broadcast('change', { rev, client: j.client || null, full: true });
-      log(`[nhip] đã xoá dữ liệu (Nói & Viết: ${wantSw ? 'có' : 'không'}, sao lưu: ${wantBackups ? 'có' : 'không'})${miss.length ? `; chưa xoá được: ${miss.join(', ')}` : ''}`);
+      log(`[nhip] đã xoá dữ liệu (Nói & Viết: ${wantSw ? 'có' : 'không'}, sao lưu: ${wantBackups ? 'có' : 'không'}, sách: ${wantBooks ? 'có' : 'không'}, bài học & bộ đề: ${wantContent ? 'có' : 'không'})${miss.length ? `; chưa xoá được: ${miss.join(', ')}` : ''}`);
       return send(res, 200, { ok: true, rev, removed, safetyBackup: safety ? path.relative(root, safety).split(path.sep).join('/') : null, notRemoved: miss });
     } finally { resetting = false; }
   }

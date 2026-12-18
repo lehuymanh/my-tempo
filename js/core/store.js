@@ -39,7 +39,8 @@
 
   // Giá trị hợp lệ của cài đặt ôn tập và phát âm (dữ liệu sửa tay hoặc bản cũ được đưa về giá trị gần nhất)
   const ACCENTS = ['us', 'uk', 'au', 'ca'];
-  const SPEEDS = [0.6, 0.8, 1, 1.2];
+  const SPEEDS = [0.6, 0.8, 0.9, 1, 1.2];
+  const SLOW_SPEEDS = [0.6, 0.7, 0.8, 0.9];   // nút "Nghe chậm" (Cài đặt → Phát âm)
   const EXTRA_CARDS = ['none', 'rev', 'listen', 'cloze', 'forms'];
   // Chép chính tả: gõ hết · chữ cái đầu · điền khuyết
   const DICTATION_MODES = ['full', 'first', 'cloze'];
@@ -96,7 +97,8 @@
   function defaultSpeech() {
     return {
       accent: 'us',            // 'us' | 'uk' | 'au' | 'ca' | 'rotate'
-      speed: 1,                // 0,6 | 0,8 | 1 | 1,2
+      speed: 1,                // 0,6 | 0,8 | 0,9 | 1 | 1,2
+      slowSpeed: 0.8,          // nút "Nghe chậm": 0,6 | 0,7 | 0,8 | 0,9
       allowOnline: false,      // giọng trực tuyến (gửi chữ tới Google/Microsoft)
       allowOnlineSentences: false, // cho phép giọng trực tuyến đọc cả câu ví dụ khi allowOnline bật
       preferRecordings: true,  // ưu tiên bản ghi người thật (vocab.audio) khi thẻ có bản ghi
@@ -127,6 +129,7 @@
     st.speech = {
       accent: [...ACCENTS, 'rotate'].includes(sp.accent) ? sp.accent : ds.accent,
       speed: SPEEDS.includes(Number(sp.speed)) ? Number(sp.speed) : ds.speed,
+      slowSpeed: SLOW_SPEEDS.includes(Number(sp.slowSpeed)) ? Number(sp.slowSpeed) : ds.slowSpeed,
       allowOnline: sp.allowOnline === true,
       allowOnlineSentences: sp.allowOnlineSentences === true,
       preferRecordings: bool(sp.preferRecordings, ds.preferRecordings),

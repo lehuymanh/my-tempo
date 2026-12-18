@@ -198,7 +198,7 @@
     if (kind === 'listen') {
       return html`<div class="flash__listen">
           <button type="button" class="btn btn--primary btn--lg listen-btn" data-action="speak" data-id="${card.id}" aria-label="Nghe từ" title="Nghe · R">${TA.icon('volume')}Nghe</button>
-          <button type="button" class="btn btn--lg speak-slow" data-action="speak" data-id="${card.id}" data-slow="1" aria-label="Nghe chậm 0,6×" title="Nghe chậm · Shift R">0,6×</button>
+          <button type="button" class="btn btn--lg speak-slow" data-action="speak" data-id="${card.id}" data-slow="1" aria-label="Nghe chậm ${TA.speech.slowLabel()}" title="Nghe chậm · Shift R">${TA.speech.slowLabel()}</button>
         </div>
         <div class="flash__sub"><span>Nghe rồi nhớ nghĩa</span>${pos ? html`<span>${pos.full}</span>` : ''}</div>`;
     }

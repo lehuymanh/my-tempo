@@ -323,6 +323,11 @@
     TA.router.start($('#app-main'));
     document.documentElement.classList.remove('is-loading');
 
+    // Lời báo để lại trước khi tải lại trang (Cài đặt → Xoá dữ liệu có xoá sách, bài học: nội dung trong trang đã cũ)
+    let flash = null;
+    try { flash = sessionStorage.getItem('nhip:flash'); sessionStorage.removeItem('nhip:flash'); } catch { /* chế độ riêng tư */ }
+    if (flash) TA.ui.toast(flash, { timeout: 9000 });
+
     // Đã có dữ liệu tự nhập (không tính dữ liệu mẫu): xin trình duyệt giữ lâu dài, để không bị xoá khi máy
     // thiếu dung lượng. Chrome, Edge tự quyết không hỏi; không hỗ trợ (vd. file:// ở vài trình duyệt) thì bỏ qua.
     const cur = TA.store.get();

@@ -34,6 +34,10 @@ HF_COMMIT = "1939ad2a8e416c0acfeecc08a694d14ef25f2231"
 SAMPLE_RATE = 24000
 MAX_TTS_CHARS = 800
 CACHE_MAX_FILES = 400
+# Part of the WAV cache key: "v2" drops audio cached before the NaN fix (some of it was silent).
+CACHE_TAG = "v2"
+# Speed offsets tried when the fp16 model returns NaN for a chunk (see TtsEngine._speak_chunk).
+NAN_SPEED_NUDGES = (0.02, -0.02, 0.04, -0.04, 0.06)
 VOICE_PACK_BYTES = 510 * 256 * 4  # 522240 bytes: (510, 256) float32
 
 
@@ -220,7 +224,10 @@ def _onnx_threads() -> int:
 
 def _session_options(ort: Any) -> Any:
     opts = ort.SessionOptions()
-    opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+    # Not ORT_ENABLE_ALL: its layout passes (NchwcTransformer) made the fp16 model return NaN, which
+    # plays as silence, for most sentences with the male voices on a learner's machine (8 of 8 test
+    # sentences, against 1 of 8 at EXTENDED; measured 2026-12-18 on x86-64 Windows).
+    opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_EXTENDED
     opts.intra_op_num_threads = _onnx_threads()
     opts.inter_op_num_threads = 1
     opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
@@ -238,8 +245,8 @@ def _default_session_factory(model_path: Path) -> Any:
 
 
 # The optimized graph that onnxruntime builds at load time is saved once (ORT format, built at
-# ORT_ENABLE_ALL) and then loaded with optimizations off, which roughly halves the load (about
-# 0.9 s down to 0.5 s for fp16 on a 4-core VM, same audio). The saved
+# ORT_ENABLE_EXTENDED, see _session_options) and then loaded with optimizations off, which
+# roughly halves the load (about 0.9 s down to 0.5 s for fp16 on a 4-core VM, same audio). The saved
 # graph can hold layouts for this CPU and this onnxruntime build, so it is made on the learner's
 # own machine, named after the model's SHA-256, the onnxruntime version, the OS and the CPU type,
 # and thrown away (back to the original model) if it ever fails to load.
@@ -248,7 +255,8 @@ OPTIMIZED_DIR_NAME = "tts-optimized"
 
 def optimized_model_name(art: ModelArtifact, ort_version: str) -> str:
     machine = (platform.machine() or "cpu").lower()
-    return f"{art.variant}-{art.sha256[:16]}-ort{ort_version}-{sys.platform}-{machine}.ort"
+    # "ext": built at ORT_ENABLE_EXTENDED. Graphs saved at ORT_ENABLE_ALL (no tag) are pruned.
+    return f"{art.variant}-{art.sha256[:16]}-ort{ort_version}-ext-{sys.platform}-{machine}.ort"
 
 
 def _remove_quietly(path: Path) -> None:
@@ -578,6 +586,23 @@ class TtsEngine:
         out = sess.run(None, {tokens_name: tokens, "style": style, "speed": spd})
         return np.asarray(out[0], dtype=np.float32).reshape(-1)
 
+    def _speak_chunk(
+        self, sess: Any, voice_pack: np.ndarray, ids: list[int], speed: float
+    ) -> np.ndarray:
+        """One chunk of audio that is not NaN: the fp16 model overflows on a few inputs.
+
+        The same input gives the same NaN every time, so a run that fails is tried again at a
+        speed a little off (not audible); if every try fails the request is refused, so the app
+        falls back to the browser voice instead of playing (and caching) silence.
+        """
+        for nudge in (0.0, *NAN_SPEED_NUDGES):
+            sp = min(1.5, max(0.6, speed + nudge))
+            out = self._run_chunk(sess, voice_pack, ids, sp)
+            if out.size and np.isfinite(out).all():
+                return out
+        log.warning("Kokoro returned NaN for one chunk at every speed tried")
+        raise TtsError("Giọng này chưa đọc được câu này. Thử giọng hoặc tốc độ khác.")
+
     def _prune_cache(self) -> None:
         if not self.cache_dir.is_dir():
             return
@@ -615,7 +640,7 @@ class TtsEngine:
         art_info = _installed_variant(self.folder)
         variant_tag = art_info.variant if art_info else "missing"
         cache_key = hashlib.sha256(
-            f"{variant_tag}:{voice_art.voice_id}:{sp:.2f}:{british}:{clean}".encode()
+            f"{CACHE_TAG}:{variant_tag}:{voice_art.voice_id}:{sp:.2f}:{british}:{clean}".encode()
         ).hexdigest()
         cache_path = self.cache_dir / f"{cache_key}.wav"
         if art_info is not None and cache_path.is_file():
@@ -636,7 +661,7 @@ class TtsEngine:
             for idx, ids in enumerate(chunks):
                 if idx > 0:
                     segments.append(gap)
-                segments.append(self._run_chunk(sess, pack, ids, sp))
+                segments.append(self._speak_chunk(sess, pack, ids, sp))
             self._last_used = time.monotonic()
 
         self._schedule_unload()
