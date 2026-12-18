@@ -548,3 +548,18 @@ def test_challenge_solver_matches_yt_dlp():
     assert importlib.metadata.version("yt-dlp-ejs") == vendor.VERSION
     pyproject = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text("utf-8")
     assert '"yt-dlp-ejs==' not in pyproject, "a hard pin blocks the in-app updater"
+
+
+def test_status_asks_to_update_when_solver_does_not_match(monkeypatch: pytest.MonkeyPatch):
+    """A machine updated from 2.6.0 keeps yt-dlp-ejs 0.8.0: say so before any download fails."""
+    monkeypatch.setattr(importer, "solver_mismatch", lambda: ("0.8.0", "0.9.0"))
+    monkeypatch.setattr(importer.importlib.util, "find_spec", lambda name: object())
+    status = importer.youtube_status()
+    assert status.available is False
+    assert "0.8.0" in (status.message or "") and "0.9.0" in (status.message or "")
+    assert "Cập nhật trình tải YouTube" in (status.message or "")
+
+
+def test_solver_mismatch_is_none_when_versions_agree():
+    pytest.importorskip("yt_dlp.extractor.youtube.jsc._builtin.vendor._info")
+    assert importer.solver_mismatch() is None

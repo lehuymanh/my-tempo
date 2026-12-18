@@ -409,6 +409,25 @@ def find_js_runtime() -> str | None:
     return shutil.which("deno")
 
 
+def solver_mismatch() -> tuple[str, str] | None:
+    """(installed, wanted) yt-dlp-ejs versions when they differ, else None.
+
+    Each yt-dlp release accepts one challenge-solver version; with another one YouTube hides
+    formats and downloads fail at random (2.6.0 shipped yt-dlp 2026.12.6 with yt-dlp-ejs 0.8.0).
+    An update keeps engine/.venv, so a machine updated from 2.6.0 still has the old pair until
+    the learner runs the updater.
+    """
+    try:
+        from yt_dlp.extractor.youtube.jsc._builtin.vendor import _info
+    except Exception:  # an older or newer yt-dlp without this module: nothing to compare
+        return None
+    want = getattr(_info, "VERSION", None)
+    have = _pkg_version("yt-dlp-ejs")
+    if isinstance(want, str) and have and have != want:
+        return have, want
+    return None
+
+
 def youtube_status(enabled: bool = True) -> YoutubeStatus:
     if not enabled:
         return YoutubeStatus(
@@ -427,6 +446,16 @@ def youtube_status(enabled: bool = True) -> YoutubeStatus:
             "thử lại",
         )
     version = _pkg_version("yt-dlp")
+    mismatch = solver_mismatch()
+    if mismatch is not None:
+        have, want = mismatch
+        return YoutubeStatus(
+            False,
+            version,
+            None,
+            f"Trình tải YouTube cần cập nhật (bộ giải mã của YouTube đang là bản {have}, bản "
+            f"yt-dlp này cần {want}). Bấm Cập nhật trình tải YouTube (cần mạng) rồi thử lại",
+        )
     runtime = find_js_runtime()
     if runtime is None:
         return YoutubeStatus(

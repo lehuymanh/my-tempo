@@ -916,7 +916,8 @@
       ytCaps.hidden = ok;
       ytCaps.textContent = ok ? '' : ((yt && yt.message) || 'Chưa dùng được nhập từ YouTube.');
       ytCaps.className = 'xs sw-yt-form__caps sw-warn-text';
-      showYtSetup(ok ? '' : 'Cài trình tải YouTube');
+      // Đã có yt-dlp mà vẫn chưa dùng được (bộ giải mã lệch bản, thiếu deno): việc cần làm là cập nhật
+      showYtSetup(ok ? '' : (yt && yt.yt_dlp_version ? 'Cập nhật trình tải YouTube' : 'Cài trình tải YouTube'));
     }
 
     function ytProgressText(job) {
