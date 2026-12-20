@@ -829,6 +829,10 @@
 .q-dot.is-bad { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
 .q-dot.is-answered { background: var(--surface-3); }
 @media (pointer: coarse) { .q-dot { width: 36px; height: 36px; } }
+/* q-dot dùng cho <button> (quiz cho bấm nhảy câu): bỏ kiểu nút mặc định của trình duyệt */
+button.q-dot { font-family: inherit; padding: 0; cursor: pointer; }
+/* Cảnh báo audio lỗi (tệp hỏng/mất) cạnh nút nghe — P1-5 */
+.audio-err { color: var(--danger); margin: 4px 0; }
 
 /* ---------- Lỗi sai ---------- */
 .mistake {

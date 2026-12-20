@@ -473,12 +473,18 @@
         if (id && id !== activeTabId) mountTab(id, { syncUrl: true });
       });
       ctx.on('keydown', '[data-sw-tabs]', (e) => {
-        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        // P1-11: đủ ArrowLeft/Right + Home/End theo chuẩn tablist
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
         const btns = [...body.querySelectorAll('[data-sw-tab]')];
         if (!btns.length) return;
         const cur = btns.findIndex((b) => b.dataset.swTab === activeTabId);
-        const step = e.key === 'ArrowRight' ? 1 : -1;
-        const next = btns[((cur < 0 ? 0 : cur) + step + btns.length) % btns.length];
+        let next;
+        if (e.key === 'Home') next = btns[0];
+        else if (e.key === 'End') next = btns[btns.length - 1];
+        else {
+          const step = e.key === 'ArrowRight' ? 1 : -1;
+          next = btns[((cur < 0 ? 0 : cur) + step + btns.length) % btns.length];
+        }
         e.preventDefault();
         mountTab(next.dataset.swTab, { syncUrl: true });
         next.focus();

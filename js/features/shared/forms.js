@@ -1324,6 +1324,8 @@
               why: q('m_why').value.trim(),
               confident: q('m_confident').checked,
               fixed: q('m_fixed').checked,
+              // P1-10: giữ mốc đã sửa cũ nếu vẫn tick; lần đầu tick thì ghi thời điểm; bỏ tick thì xoá mốc
+              fixedAt: q('m_fixed').checked ? ((old && old.fixed && old.fixedAt) || new Date().toISOString()) : null,
             };
           });
           return mistakes;

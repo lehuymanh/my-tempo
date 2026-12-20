@@ -772,19 +772,25 @@
 
       async function refresh() {
         if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+        // P1-9: chỉ nhánh phiên chính ném lỗi (để vòng poll thử lại); nhánh phân tích/điểm lỗi thoáng qua
+        // thì giữ dữ liệu cũ thay vì làm sập cả vùng tổng kết
         const [ses, an, gr, fb, sc] = await Promise.all([
           TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}`),
-          TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/analysis`),
-          TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/grades`),
+          TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/analysis`).catch(() => null),
+          TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/grades`).catch(() => null),
           TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/phone-feedback`).catch(() => ({ correct: [] })),
           TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/self-checks`).catch(() => ({ items: {} })),
         ]);
         if (!alive) return;
         session = ses;
-        analysisMap = Object.fromEntries((an.items || []).map((i) => [i.q, i]));
-        gradesMap = Object.fromEntries((gr.grades || []).map((g) => [g.q, g]));
-        gradeSummary = gr.summary || null;
-        queue = an.queue || { queued: [], running: null };
+        if (an) {
+          analysisMap = Object.fromEntries((an.items || []).map((i) => [i.q, i]));
+          queue = an.queue || { queued: [], running: null };
+        }
+        if (gr) {
+          gradesMap = Object.fromEntries((gr.grades || []).map((g) => [g.q, g]));
+          gradeSummary = gr.summary || null;
+        }
         markedCorrect = new Set((fb.correct || []).map((c) => flagKey(c.q, c)));
         for (const k of Object.keys(selfChecksMap)) delete selfChecksMap[k];
         for (const [k, v] of Object.entries((sc && sc.items) || {})) selfChecksMap[Number(k)] = v;
@@ -809,6 +815,8 @@
 
         if (queue.running !== null || (Array.isArray(queue.queued) && queue.queued.length > 0)) {
           schedulePoll(3000);
+        } else if (!an) {
+          schedulePoll(8000); // P1-9: nhánh phân tích vừa lỗi thoáng qua — thử lại thay vì kẹt ở "Đang phân tích…"
         }
       }
 

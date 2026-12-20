@@ -104,7 +104,7 @@
             <span class="chip chip--outline" data-sw-sp-phase>Đang tải</span>
             <span class="sw-mic-pill" data-sw-sp-mic>
               <span class="sw-mic-pill__dot" aria-hidden="true"></span>
-              <span class="xs" data-sw-sp-mic-label>Mic tắt</span>
+              <span class="xs" role="status" data-sw-sp-mic-label>Mic tắt</span>
               <span class="sw-mic-meter" aria-hidden="true"><span class="sw-mic-meter__fill" data-sw-sp-meter></span></span>
             </span>
             <div class="sw-clock" data-sw-sp-clock-box hidden>
@@ -116,6 +116,7 @@
         </div>
 
         <p class="small sw-room__note" role="status" aria-live="polite" data-sw-sp-note hidden></p>
+        <div data-sw-sp-recovery hidden></div>
         <div data-sw-sp-targets hidden></div>
 
         <div class="sw-room__stage" data-sw-sp-stage>
@@ -156,6 +157,61 @@
     form.append('meta', JSON.stringify(meta));
     return TA.sw.api.post(`/sessions/${encodeURIComponent(sessionId)}/items/${q}`, form);
   }
+
+  // ---------- Khôi phục bản ghi dở (P0-3) ----------
+  // Mỗi câu ghi xong được lưu blob vào IndexedDB TRƯỚC khi tải lên; tải lên thành công thì xoá bản lưu.
+  // Tải lại/đóng tab giữa chừng không còn mất bản ghi: mở lại phòng luyện thấy banner khôi phục.
+  const RECOVERY_DB = 'nhip-sw-recovery';
+  const RECOVERY_STORE = 'recordings';
+  let recoveryDbPromise = null;
+  function recoveryDb() {
+    if (recoveryDbPromise) return recoveryDbPromise;
+    recoveryDbPromise = new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') return reject(new Error('Trình duyệt không hỗ trợ IndexedDB'));
+      const req = indexedDB.open(RECOVERY_DB, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(RECOVERY_STORE)) db.createObjectStore(RECOVERY_STORE, { keyPath: 'key' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    recoveryDbPromise.catch(() => { recoveryDbPromise = null; });
+    return recoveryDbPromise;
+  }
+  function recoveryTx(mode, fn) {
+    return recoveryDb().then((db) => new Promise((resolve, reject) => {
+      const t = db.transaction(RECOVERY_STORE, mode);
+      const store = t.objectStore(RECOVERY_STORE);
+      let result;
+      Promise.resolve(fn(store)).then((r) => { result = r; });
+      t.oncomplete = () => resolve(result);
+      t.onerror = () => reject(t.error);
+      t.onabort = () => reject(t.error);
+    }));
+  }
+  const recoveryReq = (req) => new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const recoveryKey = (sessionId, q) => `${sessionId}:${q}`;
+  const recovery = {
+    /** Lưu bản ghi dở; lỗi IndexedDB (chế độ riêng tư, đầy bộ nhớ) thì bỏ qua, không chặn luồng ghi. */
+    async put(sessionId, q, examId, meta, mainBlob, tailBlob) {
+      const rec = { key: recoveryKey(sessionId, q), sessionId, q, examId: examId || '', meta: meta || {}, mainBlob, tailBlob: tailBlob || null, at: new Date().toISOString() };
+      await recoveryTx('readwrite', (s) => recoveryReq(s.put(rec)));
+    },
+    async del(sessionId, q) {
+      await recoveryTx('readwrite', (s) => recoveryReq(s.delete(recoveryKey(sessionId, q))));
+    },
+    async all() {
+      const list = await recoveryTx('readonly', (s) => recoveryReq(s.getAll()));
+      return (Array.isArray(list) ? list : []).sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+    },
+    async clear() {
+      await recoveryTx('readwrite', (s) => recoveryReq(s.clear()));
+    },
+  };
 
   function renderDocumentHtml(examId, items) {
     const withDoc = (items || []).find((i) => i && (i.document_image || i.document_data));
@@ -293,7 +349,7 @@
               title: 'Rời phòng luyện Speaking?',
               message: runState === 'running' || runState === 'saving'
                 ? 'Phiên Speaking đang chạy. Nếu rời bây giờ, bài làm sẽ chưa được nộp.'
-                : `Còn ${unsent.size} câu chưa tải lên được. Nếu rời bây giờ, các bản ghi này sẽ mất.`,
+                : `Còn ${unsent.size} câu chưa tải lên được. Bản ghi đã lưu tạm trên máy — mở lại phòng luyện để tải lên lại.`,
               confirmLabel: 'Rời phòng luyện',
               cancelLabel: 'Ở lại',
               danger: true,
@@ -301,6 +357,54 @@
             : null
         ));
       }
+
+      // ---- Banner khôi phục bản ghi dở từ lượt trước (P0-3) ----
+      const renderRecoveryBanner = (list) => {
+        const box = $('[data-sw-sp-recovery]');
+        if (!box) return;
+        if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
+        box.hidden = false;
+        box.innerHTML = String(html`
+          <section class="card card--roomy stack" role="status">
+            <h2 class="card__title">${TA.icon('alert')}Có ${list.length} bản ghi nói chưa tải lên</h2>
+            <p class="small">Các bản ghi này được lưu tạm trên máy từ lượt trước (có thể do tải lại trang giữa chừng). Tải lên lại để ghép vào bài làm, hoặc xoá nếu không cần.</p>
+            <p class="xs muted">${list.map((r) => `Câu ${r.q} · ${new Date(r.at || Date.now()).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}`).join(' · ')}</p>
+            <div class="row-wrap">
+              <button type="button" class="btn btn--primary btn--sm" data-sw-sp-recovery-upload>${TA.icon('repeat')}Tải lên lại ${list.length} bản ghi</button>
+              <button type="button" class="btn btn--sm" data-sw-sp-recovery-clear>Xoá các bản ghi này</button>
+            </div>
+          </section>`);
+      };
+      recovery.all().then((list) => { if (alive) renderRecoveryBanner(list); }).catch(() => {});
+      ctx.on('click', '[data-sw-sp-recovery-upload]', async (e, btn) => {
+        btn.disabled = true;
+        const list = await recovery.all().catch(() => []);
+        let okCount = 0;
+        const failed = [];
+        for (const r of list) {
+          try {
+            await uploadWithRetry(() => uploadSpeakingItem(r.sessionId, r.q, r.mainBlob, r.tailBlob, r.meta || {}));
+            await recovery.del(r.sessionId, r.q).catch(() => {});
+            okCount += 1;
+          } catch { failed.push(r); }
+        }
+        if (!alive) return;
+        btn.disabled = false;
+        if (failed.length) {
+          TA.ui.toast(`Đã tải lên ${okCount}/${list.length} bản ghi; ${failed.length} câu vẫn lỗi — kiểm tra Nhịp còn mở không rồi thử lại.`, { type: 'error', timeout: 8000 });
+          renderRecoveryBanner(failed);
+        } else {
+          TA.ui.toast(`Đã tải lên lại ${okCount} bản ghi nói. Mở bài làm để xem.`, { type: 'ok' });
+          renderRecoveryBanner([]);
+        }
+      });
+      ctx.on('click', '[data-sw-sp-recovery-clear]', async () => {
+        const ok = await TA.ui.confirm({ title: 'Xoá các bản ghi dở?', message: 'Các bản ghi chưa tải lên sẽ bị xoá khỏi máy, không khôi phục được.', confirmLabel: 'Xoá', danger: true });
+        if (!ok) return;
+        await recovery.clear().catch(() => {});
+        renderRecoveryBanner([]);
+        TA.ui.toast('Đã xoá các bản ghi dở.', { type: 'info' });
+      });
 
       const stopAudio = () => {
         if (currentAudio) {
@@ -759,8 +863,11 @@
         uploadsStarted += 1; // phiên đã có bản ghi: rời phòng không xoá phiên
         const send = () => uploadWithRetry(() => uploadSpeakingItem(sessionId, q, mainBlob, tailBlob, meta));
         const upload = send();
-        upload.retry = send; // màn "chưa tải lên được" gửi lại đúng bản ghi này (bản ghi chỉ còn trong trang)
+        upload.retry = send; // màn "chưa tải lên được" gửi lại đúng bản ghi này
         upload.q = q;
+        // P0-3: lưu bản ghi vào IndexedDB ngay khi ghi xong; tải lên thành công thì xoá bản lưu
+        recovery.put(sessionId, q, examId, meta, mainBlob, tailBlob).catch(() => {});
+        upload.then(() => recovery.del(sessionId, q).catch(() => {}), () => {});
         unsent.add(q); // bảo vệ rời trang cho tới khi bộ máy nhận bản ghi
         upload.then(() => unsent.delete(q), () => {});
         return { upload, problem, meta };
@@ -772,9 +879,9 @@
           if (videoWrap) videoWrap.hidden = true;
           stageEl.hidden = false;
           stageEl.innerHTML = String(html`
-            <section class="card card--roomy stack sw-redo-card" role="alertdialog" aria-labelledby="sw-redo-title">
+            <section class="card card--roomy stack sw-redo-card" role="alertdialog" aria-modal="true" aria-labelledby="sw-redo-title" aria-describedby="sw-redo-desc">
               <h2 class="card__title" id="sw-redo-title">${TA.icon('alert')}Bản ghi câu ${q} có vấn đề</h2>
-              <p class="small">Câu ${q} ghi âm bị lỗi: ${problem}. Bạn có muốn làm lại câu này không?</p>
+              <p class="small" id="sw-redo-desc">Câu ${q} ghi âm bị lỗi: ${problem}. Bạn có muốn làm lại câu này không?</p>
               <div class="row-wrap">
                 <button type="button" class="btn btn--primary btn--sm" data-sw-redo-yes>${TA.icon('repeat')}Làm lại câu này</button>
                 <button type="button" class="btn btn--sm" data-sw-redo-no>Giữ bản ghi, làm tiếp</button>
@@ -782,8 +889,23 @@
             </section>`);
           const yes = stageEl.querySelector('[data-sw-redo-yes]');
           const no = stageEl.querySelector('[data-sw-redo-no]');
-          if (yes) yes.addEventListener('click', () => resolve(true), { once: true });
-          if (no) no.addEventListener('click', () => resolve(false), { once: true });
+          // P1-1: hộp thoại đúng chuẩn — aria-modal, bẫy Tab giữa hai nút, Esc = giữ bản ghi (không mất dữ liệu)
+          const done = (v) => {
+            document.removeEventListener('keydown', onKey, true);
+            resolve(v);
+          };
+          const onKey = (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); return; }
+            if (e.key !== 'Tab') return;
+            const f = [yes, no].filter(Boolean);
+            if (!f.length) return;
+            const i = f.indexOf(document.activeElement);
+            if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+            else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+          };
+          document.addEventListener('keydown', onKey, true);
+          if (yes) yes.addEventListener('click', () => done(true), { once: true });
+          if (no) no.addEventListener('click', () => done(false), { once: true });
           if (yes) yes.focus();
         });
       }
@@ -1304,8 +1426,7 @@
             return;
           }
 
-          // Câu tải lên lỗi: bản ghi chỉ còn trong trang này và bộ máy chỉ nhận "Nộp" khi đủ bản ghi, nên cho
-          // thử tải lại ngay tại đây cho tới khi đủ. Rời trang là mất các câu chưa tải lên: nói rõ điều đó.
+          // Câu tải lên lỗi: bản ghi đã lưu tạm vào IndexedDB (P0-3) nên tải lại trang không mất; cho thử tải lại ngay tại đây.
           let pending = uploads.filter((_, i) => settled[i].status === 'rejected');
           let lastErr = (settled.find((r) => r.status === 'rejected') || {}).reason;
           if (pending.length && recorder) {
@@ -1319,7 +1440,7 @@
             stageEl.innerHTML = String(html`
               <section class="card card--roomy stack" role="alert">
                 <h2 class="card__title sw-error-text">${TA.icon('alert')}Có ${pending.length} câu chưa tải lên được</h2>
-                <p class="small">Bản ghi vẫn còn trong trang này. <strong>Đừng đóng hay tải lại trang</strong>: rời trang là mất các câu chưa tải lên.</p>
+                <p class="small">Bản ghi đã được <strong>lưu tạm trên máy</strong> — tải lại trang cũng không mất. Bấm Thử tải lại, hoặc rời phòng và mở lại sau để khôi phục từ banner đầu trang.</p>
                 <p class="small muted">Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại) rồi bấm Thử tải lại.${why ? ` Lỗi: ${why}` : ''}</p>
                 <div class="row-wrap">
                   <button type="button" class="btn btn--primary btn--sm" data-sw-sp-retry-upload>${TA.icon('repeat')}Thử tải lại</button>

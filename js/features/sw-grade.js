@@ -178,7 +178,11 @@
         desktopStatus.innerHTML = String(html`Claude Desktop chưa kết nối <code>toeic-speaking</code>. <a href="#/settings#tro-ly">Kết nối trong Cài đặt</a>.`);
       }
     }).catch(() => {
-      if (desktopStatus) desktopStatus.textContent = '';
+      // P1-2: lỗi mạng không xoá trắng trạng thái — báo rõ để người học biết vì sao
+      if (desktopStatus) {
+        desktopStatus.className = 'xs sw-error-text';
+        desktopStatus.textContent = 'Không kiểm tra được trạng thái kết nối Claude Desktop (mất kết nối tới bộ máy?). Tải lại trang để thử lại.';
+      }
     });
 
     // 2. Chấm tự động qua Claude Code
@@ -288,7 +292,15 @@
         });
       }
     }).catch(() => {
-      if (alive && autoBox) autoBox.hidden = true;
+      // P1-2: lỗi mạng không làm biến mất cả khối chấm tự động — hiện lỗi ngay trong khối
+      if (alive && autoBox) {
+        autoBox.hidden = false;
+        autoBox.innerHTML = String(html`
+          <p class="xs sw-error-text">
+            <strong>Chấm tự động (Claude Code):</strong> không kiểm tra được trạng thái — có thể mất kết nối tới bộ máy Nhịp.
+            Kiểm tra Nhịp còn mở không rồi tải lại trang. Các cách chấm khác (MCP, tự rà) vẫn dùng được.
+          </p>`);
+      }
     });
 
     // 3. Chấm qua Claude API (chỉ khi người học bật trong Cài đặt)
