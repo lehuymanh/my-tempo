@@ -4,6 +4,31 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+## [2.6.2] — 2026-12-20
+
+Bản sửa lỗi sau đợt rà soát QA toàn bộ giao diện (28 phát hiện, trọng tâm Nói & Viết và Nghe & Đọc): không còn mất bài làm dở, mất bản ghi nói hay mất đường khôi phục đề đã xoá; nhiều lỗi trước đây im lặng nay báo rõ.
+
+### Sửa lỗi mất dữ liệu
+- **Làm bài từng câu (quiz) không còn mất lượt làm dở khi tải lại hay đóng tab:** lượt dở được lưu vào bài sau mỗi thao tác; mở lại bài thấy lời nhắc **"Tiếp tục lượt dở"** (hoặc **"Bỏ lượt dở"** có xác nhận). Đồng bộ nội dung lớp cũng không dọn bài đang làm dở.
+- **Xoá đề Nói & Viết nay hỏi xác nhận trước;** nút **"Đóng"** trên thông báo thùng rác chỉ ẩn thông báo trong phiên — đề vẫn khôi phục được trong 7 ngày (trước đây bấm Đóng là mất nút khôi phục).
+- **Ghi Speaking không còn mất bản ghi khi tải lại trang giữa chừng:** mỗi câu ghi xong được lưu tạm trên máy trước khi tải lên; mở lại phòng luyện thấy banner khôi phục với nút **Tải lên lại** / **Xoá**.
+
+### Sửa lỗi im lặng và trải nghiệm
+- **Lỗi mạng không còn xoá mất khối chấm điểm tự động** hay làm điểm của bài đã làm biến mất im lặng: lỗi hiện ngay trong khối kèm hướng dẫn; danh sách bài đã làm báo bằng toast một lần.
+- **Audio hỏng trong quiz và ôn xoáy lỗi sai** hiện cảnh báo rõ cạnh nút nghe thay vì im lặng.
+- **Xem lại bài Speaking:** một endpoint lỗi thoáng qua không còn làm sập cả vùng tổng kết; trang tự thử lại.
+- **Nháp Writing mở ở 2 tab:** tab đang soạn được cảnh báo khi tab kia vừa ghi nháp (trước đây ghi đè im lặng).
+- **Tra từ Merriam-Webster khi offline** báo "không có kết nối mạng" thay vì mở cửa sổ chết.
+
+### Giao diện và trợ năng
+- **Trạng thái mic khi ghi Speaking** được trình đọc màn hình thông báo (Mic tắt / Đang thu âm / Mic sẵn sàng); hộp hỏi "làm lại câu này" giữ tiêu điểm bên trong và đóng được bằng **Esc**.
+- **Danh sách câu trong quiz bấm nhảy tới câu được,** có nhãn trạng thái cho trình đọc màn hình; tab Nói & Viết hỗ trợ thêm phím **Home/End**.
+- **Sổ lỗi sai ghi thời điểm đã sửa:** chip "Đã sửa" hiện ngày sửa khi rê chuột; làm sai lại thì bỏ mốc. Đây là dữ liệu nền cho thống kê tiến bộ ở các bản sau.
+
+### Kiểm thử
+- Bộ test case QA/QC **89 case** (`docs/kiem-thu-qa-qc.md`) kèm ma trận truy xuất từng lỗi → case; test tự động mới cho mốc thời điểm sửa lỗi.
+- Kiểm thử cài đặt toàn bộ đạt (17/17 bước trình duyệt trên 53 trang) và UI smoke Playwright 546 kiểm tra × 15 viewport không lỗi.
+
 ## [2.6.1] — 2026-12-18
 
 Sửa giọng nam đọc câm, tải đề Speaking từ YouTube, chọn tốc độ nghe chậm và xoá dữ liệu cho sạch hẳn.
