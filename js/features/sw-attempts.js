@@ -355,12 +355,14 @@
     // lượt đang nạp dở không gọi lại khi danh sách vẽ lại giữa chừng.
     const SCORE_BATCH = 15;
     const scoreInflight = new Set();
+    let scoreWarnShown = false; // P1-3: báo lỗi nạp điểm một lần mỗi lần gắn trang, không spam
     async function hydrateScores(list) {
       const graded = list.filter((a) => a.statusInfo.id === 'graded'
         && !scoreCache.has(scoreKey(a)) && !scoreInflight.has(scoreKey(a)));
       // Giữ chỗ cả danh sách ngay từ đầu: lời gọi khác chen vào giữa các đợt (danh sách vẽ lại, khung tổng quan nạp
       // 40 lượt gần nhất) không nạp lại những lượt của đợt sau
       for (const a of graded) scoreInflight.add(scoreKey(a));
+      let failedCount = 0;
       for (let i = 0; i < graded.length && alive; i += SCORE_BATCH) {
         const batch = graded.slice(i, i + SCORE_BATCH);
         await Promise.all(batch.map(async (a) => {
@@ -382,10 +384,14 @@
               const badgeSlot = [...root.querySelectorAll('[data-sw-attempt-score]')].find((el) => el.dataset.swAttemptScore === key);
               if (badgeSlot) badgeSlot.innerHTML = String(renderScoreBadge(a, scoreObj));
             }
-          } catch { /* giữ trống nếu không đọc được */ } finally {
+          } catch { failedCount += 1; } finally { // P1-3: đếm lỗi thay vì nuốt im lặng
             scoreInflight.delete(key);
           }
         }));
+      }
+      if (alive && failedCount > 0 && !scoreWarnShown) {
+        scoreWarnShown = true;
+        TA.ui.toast(`Không đọc được điểm của ${failedCount} lượt (mất kết nối tới bộ máy?). Tải lại trang để thử lại.`, { type: 'error', timeout: 8000 });
       }
       if (alive) renderOverview();
     }

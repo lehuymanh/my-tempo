@@ -325,6 +325,18 @@
       window.addEventListener('beforeunload', onBeforeUnload);
       window.addEventListener('pagehide', onPageHide);
 
+      // P1-8: tab khác vừa ghi nháp cùng đề → cảnh báo, tránh hai tab ghi đè lên nhau trong im lặng
+      let draftWarnAt = 0;
+      const onDraftStorage = (e) => {
+        if (!alive || !e || e.key !== draftKey(examId)) return;
+        if (!hasDirtyOrRunning()) return;
+        const now = Date.now();
+        if (now - draftWarnAt < 10000) return; // không spam mỗi lần tab kia gõ
+        draftWarnAt = now;
+        TA.ui.toast('Nháp của đề này vừa được cập nhật ở một tab khác. Nội dung tab này có thể ghi đè lên — nếu đang sửa song song, hãy hợp nhất tay trước khi nộp.', { type: 'info', timeout: 9000 });
+      };
+      window.addEventListener('storage', onDraftStorage);
+
       if (typeof ctx.guard === 'function') {
         ctx.guard(() => (
           hasDirtyOrRunning()
@@ -347,6 +359,7 @@
         if (sectionAbort) { try { sectionAbort.abort(); } catch { /* ignore */ } sectionAbort = null; }
         window.removeEventListener('beforeunload', onBeforeUnload);
         window.removeEventListener('pagehide', onPageHide);
+        window.removeEventListener('storage', onDraftStorage);
       });
 
       const setHeading = (title, sub = '') => {

@@ -59,6 +59,9 @@
       } catch { /* chế độ riêng tư / đầy bộ nhớ */ }
     },
   };
+  // "Đóng" trên banner thùng rác chỉ ẩn thông báo trong phiên trang này, KHÔNG xoá token khôi phục (P0-2):
+  // token vẫn nằm trong localStorage tới 7 ngày; tải lại trang banner hiện lại.
+  const trashHidden = new Set();
 
   function fmtMb(bytes) {
     return (Number(bytes || 0) / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
@@ -611,7 +614,8 @@
     function renderTrash() {
       const box = $('[data-sw-trash-banner]');
       if (!box) return;
-      if (!state.trash.length) {
+      const shown = state.trash.filter((x) => !trashHidden.has(x.token));
+      if (!shown.length) {
         box.hidden = true;
         box.innerHTML = '';
         return;
@@ -619,9 +623,9 @@
       box.hidden = false;
       box.innerHTML = String(html`
         <div class="stack-sm">
-          ${state.trash.map((item) => html`
+          ${shown.map((item) => html`
             <div class="row-wrap sw-trash-banner__inner" data-sw-trash-item="${item.token}">
-              <span class="small">Đã chuyển đề <strong>${item.title}</strong> vào thùng rác. Các bài đã làm vẫn được giữ lại; có thể khôi phục trong 7 ngày (bấm Đóng thì ẩn nút khôi phục).</span>
+              <span class="small">Đã chuyển đề <strong>${item.title}</strong> vào thùng rác. Các bài đã làm vẫn được giữ lại; có thể khôi phục trong 7 ngày (Đóng chỉ ẩn thông báo này, đề vẫn trong thùng rác).</span>
               <div class="row-wrap">
                 <button type="button" class="btn btn--primary btn--sm" data-sw-restore="${item.token}">${TA.icon('undo')}Khôi phục</button>
                 <button type="button" class="btn btn--ghost btn--sm" data-sw-trash-dismiss="${item.token}">Đóng</button>
@@ -1325,11 +1329,19 @@
     ctx.on('click', '[data-sw-delete]', async (e, btn) => {
       const examId = btn.dataset.swDelete;
       const exam = state.exams.find((x) => x.id === examId);
+      const title = (exam && exam.title) || examId;
+      // Hỏi trước khi xoá (P0-2): bấm nhầm là mất đề khỏi thư viện
+      const ok = await TA.ui.confirm({
+        title: 'Xoá đề khỏi thư viện?',
+        message: `Đề "${title}" sẽ chuyển vào thùng rác và khôi phục được trong 7 ngày. Các bài đã làm vẫn được giữ.`,
+        confirmLabel: 'Xoá đề',
+        danger: true,
+      });
+      if (!ok || !alive) return;
       btn.disabled = true;
       try {
         const res = await TA.sw.api.del('/exam', { query: { id: examId } });
         if (!alive) return;
-        const title = (exam && exam.title) || examId;
         const token = res && res.token ? String(res.token) : '';
         if (token) {
           setTrash([{ id: examId, title, token, at: Date.now() }, ...knownTrash().filter((x) => x.token !== token)]);
@@ -1377,7 +1389,9 @@
 
     ctx.on('click', '[data-sw-trash-dismiss]', (e, btn) => {
       const token = btn.dataset.swTrashDismiss || '';
-      setTrash(token ? knownTrash().filter((x) => x.token !== token) : []);
+      // Chỉ ẩn banner trong phiên này; giữ token trong trashStore để còn khôi phục được (P0-2)
+      if (token) trashHidden.add(token);
+      renderTrash();
     });
 
     ctx.on('click', '[data-sw-export]', async (e, btn) => {

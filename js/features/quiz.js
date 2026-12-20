@@ -7,6 +7,8 @@
  *  - “Làm lại câu sai”: câu đúng lần này được đánh dấu “đã sửa”
  *  - “Chấm lại theo đáp án mới”: khi đáp án đến sau, đổi hoặc bị rút lại, chấm lại lần làm gần nhất;
  *    lỗi không còn sai theo đáp án mới được gỡ khỏi sổ lỗi sai
+ *  - Lượt làm dở tự lưu vào bài (`e.quizRun`) sau mỗi thao tác: tải lại/đóng tab không mất bài,
+ *    mở lại bài thấy lời nhắc “Tiếp tục lượt dở” (P0-1)
  *  - Đề thi thử (kind 'mock') làm từng câu: lần làm chính cập nhật điểm quy đổi ước tính như phòng thi
  *    (TA.exam.recordEstimate: khối `estimate` của lần làm, listening, reading của bài cho Tiến độ)
  * Phím: A–D hoặc 1–4 chọn · S bật “chắc chắn” · Enter kiểm tra / câu tiếp
@@ -43,7 +45,29 @@
     const order = retry ? wrongIds(ex) : ex.questions.map((q) => q.id);
     if (retry && !order.length) { TA.ui.toast('Không có câu sai để làm lại', { type: 'info' }); return false; }
     quiz = { exId: ex.id, order, idx: 0, answers: {}, checked: false, startedAt: Date.now(), predicted, retry, phase: 'q' };
+    saveRun();
     return true;
+  }
+
+  // ---------- Lượt làm dở: lưu vào bài (e.quizRun, cùng mẫu examRun của phòng thi) sau mỗi thao tác ----------
+  function saveRun() {
+    if (!quiz || quiz.phase !== 'q') return;
+    const snapshot = {
+      v: 1, order: quiz.order, idx: quiz.idx, answers: quiz.answers, checked: !!quiz.checked,
+      pending: quiz.pending || null, startedAt: quiz.startedAt, predicted: quiz.predicted ?? null,
+      retry: !!quiz.retry, savedAt: new Date().toISOString(),
+    };
+    TA.store.update((s) => {
+      const e = TA.exercises.get(s, quiz.exId);
+      if (e) e.quizRun = snapshot;
+    }, { quiet: true });
+  }
+
+  function clearRun(exId) {
+    TA.store.update((s) => {
+      const e = TA.exercises.get(s, exId);
+      if (e && e.quizRun) delete e.quizRun;
+    }, { quiet: true });
   }
 
   function finish() {
@@ -54,6 +78,7 @@
     TA.store.update((s) => {
       const e = TA.exercises.get(s, quiz.exId);
       if (!e) return;
+      if (e.quizRun) delete e.quizRun; // lượt dở đã thành lượt chính thức
       e.attempts = [...(e.attempts || []), attempt];
       if (!quiz.retry) {
         Object.assign(e, {
@@ -110,7 +135,7 @@
     </div>`;
   }
 
-  function intro(ex, state) {
+  function intro(ex, state, run) {
     const n = ex.questions.length;
     const keyed = ex.questions.filter((q) => q.answer).length;
     const suggested = ex.questions.filter((q) => q.answer && q.answerSource === 'tro-ly').length;
@@ -129,6 +154,11 @@
           ${stale ? html`<div style="margin-top:16px">${V.callout(html`Đáp án đã thay đổi ở ${stale} câu bạn làm lần trước.
             <div style="margin-top:10px"><button class="btn btn--sm" type="button" data-action="regrade">${TA.icon('check')}Chấm lại theo đáp án mới</button></div>`, { icon: 'info' })}</div>` : ''}
           ${ex.instructions ? html`<div class="prose" style="margin-top:18px">${TA.markdown.render(ex.instructions)}</div>` : ''}
+          ${run ? html`<div style="margin-top:16px">${V.callout(html`<strong>Bạn có lượt làm dở</strong> từ ${new Date(run.savedAt || run.startedAt || Date.now()).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })} — đã trả lời ${Object.keys(run.answers || {}).length}/${(run.order || []).length} câu.
+            <div class="row-wrap" style="margin-top:10px">
+              <button class="btn btn--sm btn--primary" type="button" data-action="resume">${TA.icon('play')}Tiếp tục lượt dở</button>
+              <button class="btn btn--sm" type="button" data-action="discard-run">Bỏ lượt dở</button>
+            </div>`, { icon: 'info' })}</div>` : ''}
           <hr>
           <form class="stack" data-start novalidate>
             <label class="field" style="max-width:320px">
@@ -245,7 +275,9 @@
       <div class="q-nav" style="margin-top:18px" aria-label="Danh sách câu">${quiz.order.map((id, i) => {
         const ans = quiz.answers[id];
         const cls = i === quiz.idx ? ' is-current' : ans ? (ans.correct === true ? ' is-ok' : ans.correct === false ? ' is-bad' : ' is-answered') : '';
-        return html`<span class="q-dot${cls}" style="display:inline-grid;place-items:center">${i + 1}</span>`;
+        const stateText = ans ? (ans.correct === true ? 'đúng' : ans.correct === false ? 'sai' : 'đã chọn, chưa chấm') : 'chưa làm';
+        // Nút bấm được (P1-6): bấm để nhảy tới câu đó; aria-current cho câu đang mở
+        return html`<button type="button" class="q-dot${cls}" data-goto="${i}" style="display:inline-grid;place-items:center" aria-current="${i === quiz.idx ? 'true' : 'false'}" aria-label="Câu ${i + 1}: ${stateText}">${i + 1}</button>`;
       })}</div>`;
   }
 
@@ -303,7 +335,10 @@
       if (!ex || !(ex.questions || []).length) {
         return V.empty({ icon: 'clipboard', title: 'Bài này chưa có câu hỏi trong ứng dụng', text: 'Bạn vẫn có thể ghi kết quả làm trên giấy.', actions: html`<a class="btn btn--primary" href="#/de-sach">Về Đề & sách</a>` });
       }
-      if (!quiz || quiz.exId !== ex.id || quiz.phase === 'intro') return intro(ex, ctx.state);
+      if (!quiz || quiz.exId !== ex.id || quiz.phase === 'intro') {
+        const run = (!quiz || quiz.exId !== ex.id) && ex.quizRun && Array.isArray(ex.quizRun.order) && ex.quizRun.order.length ? ex.quizRun : null;
+        return intro(ex, ctx.state, run);
+      }
       if (quiz.phase === 'done') return done(ex, ctx.state);
       return question(ex, ctx.state);
     },
@@ -311,17 +346,12 @@
       const ex = TA.exercises.get(ctx.state, ctx.params.id);
       if (!ex || !(ex.questions || []).length) return;
 
+      // Lượt làm dở được lưu vào bài sau mỗi thao tác (e.quizRun): rời trang/tải lại không mất bài
       ctx.guard(() => (quiz && quiz.phase === 'q' && quiz.exId === ex.id ? {
-        title: 'Thoát bài đang làm?',
-        message: 'Các câu đã trả lời trong lượt làm này chưa được lưu. Bạn muốn rời trang?',
+        title: 'Rời bài đang làm?',
+        message: 'Lượt làm dở được giữ lại trên máy — mở lại bài này để tiếp tục từ câu đang làm.',
         confirmLabel: 'Rời trang',
       } : false));
-      // Tải lại, đóng tab: lượt làm chỉ nằm trong bộ nhớ (lưu khi làm tới câu cuối), nên trình duyệt hỏi lại trước
-      const onUnload = (e) => {
-        if (quiz && quiz.phase === 'q' && quiz.exId === ex.id && Object.keys(quiz.answers || {}).length) { e.preventDefault(); e.returnValue = ''; }
-      };
-      window.addEventListener('beforeunload', onUnload);
-      ctx.cleanup(() => window.removeEventListener('beforeunload', onUnload));
 
       const form = root.querySelector('[data-start]');
       if (form) {
@@ -333,6 +363,23 @@
         });
       }
       ctx.on('click', '[data-action="retry"]', () => { if (begin(ex, { retry: true })) ctx.rerender(); });
+      ctx.on('click', '[data-action="resume"]', () => {
+        const run = ex.quizRun;
+        if (!run || !Array.isArray(run.order) || !run.order.length) return;
+        quiz = {
+          exId: ex.id, order: run.order, idx: U.clamp(Number(run.idx) || 0, 0, run.order.length - 1),
+          answers: run.answers || {}, checked: !!run.checked, pending: run.pending || null,
+          startedAt: Number(run.startedAt) || Date.now(), predicted: run.predicted ?? null,
+          retry: !!run.retry, phase: 'q', noAnim: true,
+        };
+        ctx.rerender();
+      });
+      ctx.on('click', '[data-action="discard-run"]', async () => {
+        const ok = await TA.ui.confirm({ title: 'Bỏ lượt làm dở?', message: 'Các câu đã trả lời trong lượt dở sẽ bị xoá, không khôi phục được.', confirmLabel: 'Bỏ lượt dở', danger: true });
+        if (!ok) return;
+        clearRun(ex.id);
+        ctx.rerender();
+      });
       ctx.on('click', '[data-action="leave"]', () => { quiz = null; });
       ctx.on('click', '[data-action="regrade"]', () => {
         const r = regrade(ex.id);
@@ -343,8 +390,8 @@
       });
       ctx.on('click', '[data-action="quit"]', async (e) => {
         e.preventDefault();
-        if (quiz && Object.keys(quiz.answers).length) {
-          const ok = await TA.ui.confirm({ title: 'Thoát bài đang làm?', message: 'Các câu đã trả lời sẽ không được lưu.', confirmLabel: 'Thoát', danger: true });
+        if (quiz && quiz.phase === 'q') {
+          const ok = await TA.ui.confirm({ title: 'Thoát bài đang làm?', message: 'Lượt làm dở được giữ lại trên máy — mở lại bài này để tiếp tục.', confirmLabel: 'Thoát' });
           if (!ok) return;
         }
         quiz = null;
@@ -361,12 +408,14 @@
         });
         const btn = root.querySelector('[data-action="check"]');
         if (btn) btn.disabled = false;
+        saveRun();
       };
       const setConf = (on) => {
         if (!quiz || quiz.checked || quiz.phase !== 'q') return;
         quiz.pending = { ...(quiz.pending || {}), confident: on };
         const cb = root.querySelector('[data-confident]');
         if (cb) cb.checked = on;
+        saveRun();
       };
       // Ghi lại vị trí nghe / cuộn trước khi vẽ lại; mount() khôi phục bên dưới
       const keepMedia = () => {
@@ -385,6 +434,7 @@
         quiz.checked = true;
         quiz.noAnim = !!(opts && opts.noAnim);
         quiz.pending = null;
+        saveRun();
         keepMedia();
         // Đáp án sẽ bị khoá (disabled): bỏ tiêu điểm khỏi nó để router chuyển sang nút “Câu tiếp”
         if (document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-opt]')) document.activeElement.blur();
@@ -397,7 +447,7 @@
         quiz.noAnim = false;
         const last = quiz.idx + 1 >= quiz.order.length;
         if (last) finish();
-        else { quiz.idx += 1; keepMedia(); }
+        else { quiz.idx += 1; keepMedia(); saveRun(); }
         ctx.rerender();
         if (last && quiz && quiz.result) {
           const r = quiz.result;
@@ -410,6 +460,19 @@
       ctx.on('change', '[data-confident]', (e, cb) => setConf(cb.checked));
       ctx.on('click', '[data-action="check"]', (e) => { if (!repeatClick(e)) check(); });
       ctx.on('click', '[data-action="next"]', (e) => { if (!repeatClick(e)) next(); });
+      // Nhảy tới một câu bất kỳ qua q-nav (P1-6): câu đã chấm hiện lại phản hồi, câu chưa làm hiện lựa chọn trống
+      ctx.on('click', '[data-goto]', (e, b) => {
+        if (!quiz || quiz.phase !== 'q' || quiz.exId !== ex.id) return;
+        const i = Number(b.dataset.goto);
+        if (!Number.isInteger(i) || i < 0 || i >= quiz.order.length || i === quiz.idx) return;
+        keepMedia();
+        quiz.idx = i;
+        quiz.checked = !!quiz.answers[quiz.order[i]];
+        quiz.pending = null;
+        quiz.noAnim = true;
+        saveRun();
+        ctx.rerender();
+      });
 
       // Khôi phục audio và vị trí cuộn của cùng đoạn văn / câu hỏi sau khi vẽ lại
       const keptRates = {};
@@ -435,6 +498,20 @@
           }
         });
       }
+      // Audio lỗi (tệp hỏng/mất — P1-5): báo rõ thay vì để nút nghe im lặng
+      root.querySelectorAll('[data-quiz-audio] audio').forEach((a) => {
+        const onErr = () => {
+          const wrap = a.closest('[data-quiz-audio]');
+          if (!wrap || wrap.querySelector('.audio-err')) return;
+          const p = document.createElement('p');
+          p.className = 'small audio-err';
+          p.setAttribute('role', 'alert');
+          p.textContent = 'Không tải được tệp âm thanh. Kiểm tra tệp đính kèm của bài hoặc thử lại sau.';
+          wrap.appendChild(p);
+        };
+        a.addEventListener('error', onErr);
+        ctx.cleanup(() => a.removeEventListener('error', onErr));
+      });
       if (TA.quickNote) TA.quickNote.bind(root, ctx);
 
       const timer = root.querySelector('[data-timer]');

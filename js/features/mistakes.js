@@ -372,7 +372,7 @@
               ${m.voided ? html`<span class="chip" title="Theo đáp án hiện tại, lựa chọn của bạn không bị tính là sai">${TA.icon('info')}Đáp án đã đổi</span>`
                 : html`${m.confident ? html`<span class="chip chip--warn" title="Lúc làm bạn rất chắc chắn">${TA.icon('flag')}Rất chắc mà sai</span>` : ''}
               ${!m.fixed && streak === 1 ? html`<span class="chip chip--info" title="Đúng thêm 1 ngày khác để tự chốt đã vững">${TA.icon('repeat')}Đúng 1/2 ngày</span>` : ''}
-              ${m.fixed ? html`<span class="chip chip--accent">${TA.icon('check')}Đã sửa</span>` : ''}`}
+              ${m.fixed ? html`<span class="chip chip--accent" title="${m.fixedAt ? `Đã sửa ngày ${new Date(m.fixedAt).toLocaleDateString('vi-VN')}` : 'Đã đánh dấu đã sửa'}">${TA.icon('check')}Đã sửa</span>` : ''}`}
               <span class="spacer"></span>
               <span class="mistake__source" style="min-width:0;overflow-wrap:anywhere">${m.exercise.title} · ${U.fmtDate(m.exercise.date, 'short')}${!m.fixed && drillCount > 0 && streak !== 1 ? ` · Đã ôn ${drillCount} lần` : ''}</span>
             </div>
@@ -442,6 +442,7 @@
           const m = TA.exercises.get(s, exId)?.mistakes.find((x) => x.id === mId);
           if (m) {
             m.fixed = !m.fixed;
+            m.fixedAt = m.fixed ? new Date().toISOString() : null; // P1-10: ghi thời điểm sửa lỗi
             if (!m.fixed && (Number(m.drillStreak) || 0) >= 2) m.drillStreak = 0;
           }
         });
@@ -455,6 +456,20 @@
       ctx.on('click', '[data-edit]', (e, b) => {
         const ex = TA.exercises.get(ctx.state, b.dataset.edit);
         if (ex) TA.forms.exercise({ ex });
+      });
+
+      // Audio lỗi trong phiên ôn xoáy (P1-5): báo rõ thay vì để nút nghe im lặng
+      root.querySelectorAll('audio[data-keep]').forEach((a) => {
+        const onErr = () => {
+          if (!a.parentElement || a.parentElement.querySelector('.audio-err')) return;
+          const p = document.createElement('p');
+          p.className = 'small audio-err';
+          p.setAttribute('role', 'alert');
+          p.textContent = 'Không tải được tệp âm thanh. Kiểm tra tệp đính kèm của bài hoặc thử lại sau.';
+          a.insertAdjacentElement('afterend', p);
+        };
+        a.addEventListener('error', onErr);
+        ctx.cleanup(() => a.removeEventListener('error', onErr));
       });
 
       // ---------- Sự kiện Mistake Drill ----------
