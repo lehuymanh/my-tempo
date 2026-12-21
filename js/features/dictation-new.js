@@ -49,6 +49,7 @@
     ['standard', 'Cân bằng'],
     ['accurate', 'Chính xác nhất'],
   ];
+  const normQuality = (q) => (WHISPER_QUALITIES.some(([k]) => k === q) ? q : 'standard');
   const DEFAULTS = { merge: true, dropSound: true, speakers: true, dropShort: true, group: 10, offset: 0, fps: '', encoding: '' };
 
   const extOf = (name) => ((/\.([A-Za-z0-9]+)$/.exec(String(name || '')) || [])[1] || '').toLowerCase();
@@ -102,7 +103,7 @@
       const fd = new FormData();
       fd.append('file', file);
       if (opts && opts.mode) fd.append('mode', opts.mode);
-      fd.append('quality', (opts && opts.quality) || 'standard');
+      fd.append('quality', normQuality(opts && opts.quality));
       return TA.sw.api.post('/dictation/extract-subtitles', fd);
     },
     installYoutube: async () => {
@@ -340,7 +341,7 @@
     w.extractError = '';
     refresh();
     try {
-      const quality = opts.quality || w.extractQuality || 'standard';
+      const quality = normQuality(opts.quality || w.extractQuality);
       const res = await deps.extractSubtitles(w.media.file, { mode: opts.mode || 'auto', quality });
       if (seq !== subSeq || w !== st()) return null;
       w.extractSource = (res && res.source) || 'whisper';
@@ -1191,12 +1192,11 @@
       ctx.on('click', '[data-yt-sub-refetch]', () => fetchYoutubeSubtitles());
       ctx.on('click', '[data-yt-track]', (e, b) => fetchYoutubeSubtitles({ lang: b.dataset.ytTrackLang || '', kind: b.dataset.ytTrackKind || '' }));
       ctx.on('change', '[data-sub-quality]', (e, el) => {
-        const v = el && el.value;
-        st().extractQuality = WHISPER_QUALITIES.some(([k]) => k === v) ? v : 'standard';
+        st().extractQuality = normQuality(el && el.value);
       });
       ctx.on('click', '[data-sub-extract]', () => {
         const q = root.querySelector('[data-sub-quality]');
-        extractSubtitles({ quality: (q && q.value) || st().extractQuality || 'standard' });
+        extractSubtitles({ quality: normQuality((q && q.value) || st().extractQuality) });
       });
       ctx.on('toggle', '[data-sub-fallback]', (e, el) => { st().subFallbackOpen = !!el.open; });
       ctx.on('click', '[data-yt-consent]', () => { if (YT()) YT().setConsent(true); refresh(); });
