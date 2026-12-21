@@ -289,3 +289,30 @@ test('js/features/session/notes.js: có nút Xem trước (data-preview) render 
   assert.match(previewHtml, /data-file="img_01\.webp"/, 'Chế độ xem trước phải render ảnh nhip-file://');
   assert.match(previewHtml, /class="md-mermaid"/, 'Chế độ xem trước phải render sơ đồ Mermaid');
 });
+
+test('CSS giấy vở & Cornell chính xác toán học và không lặp icon lịch ở .note-props__date', () => {
+  const css = read('css/pages.css');
+  const notePageRule = css.match(/\.note-page\s*\{[^}]*\}/);
+  assert.ok(notePageRule, 'Phải có quy tắc .note-page');
+  assert.doesNotMatch(notePageRule[0], /background-image\s*:/, '.note-page không được đặt background-image');
+  assert.doesNotMatch(notePageRule[0], /26%/, '.note-page không được dùng vạch cứng 26%');
+  assert.doesNotMatch(css, /\.note-page\[data-paper="lined"\]\s*\{[^}]*background-image\s*:/, '.note-page[data-paper="lined"] không đặt background-image trên chính .note-page');
+  assert.doesNotMatch(css, /\.note-page\[data-paper="cornell"\]\s*\{[^}]*(?:background-image\s*:|26%)/, '.note-page[data-paper="cornell"] không đặt background-image hoặc vạch 26% trên chính .note-page');
+
+  for (const sel of [
+    /\.note-page\[data-paper="lined"\]\s+\.note-body\s*\{([^}]*)\}/,
+    /\.note-page\[data-paper="cornell"\]\s+\.note-body\s*\{([^}]*)\}/,
+    /\.cornell--paper\s+\.writing\s*\{([^}]*)\}/,
+  ]) {
+    const m = css.match(sel);
+    assert.ok(m, `Thiếu quy tắc CSS khớp ${sel}`);
+    assert.match(m[1], /background-attachment\s*:\s*local/, `${sel} thiếu background-attachment: local`);
+    assert.match(m[1], /background-origin\s*:\s*content-box/, `${sel} thiếu background-origin: content-box`);
+    assert.match(m[1], /padding\s*:\s*0\b/, `${sel} thiếu padding-top: 0`);
+  }
+
+  const notesJs = read('js/features/notes.js');
+  const dateBlock = notesJs.match(/note-props__date"[\s\S]{0,240}/);
+  assert.ok(dateBlock, 'Thiếu khối .note-props__date trong js/features/notes.js');
+  assert.doesNotMatch(dateBlock[0], /TA\.icon\(['"]calendar['"]/, '.note-props__date không được chèn icon calendar thừa cạnh <input type="date">');
+});

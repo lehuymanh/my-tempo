@@ -218,3 +218,74 @@ test('fallback dán/tải tệp phụ đề nằm trong <details> và chạy t�
   const ok = TA.dictationNew.setSubtitleText('0:01\nWelcome to the class.\n0:04\nLet us begin.');
   assert.equal(ok, true, 'Dán lời thoại thủ công vẫn phải hoạt động trên file://');
 });
+
+test('nhãn chất lượng phụ đề YouTube (manual/auto + nút chuyển sang gốc) và tách lại bằng Whisper từ embedded', async () => {
+  const { TA, state, rerender, pageDef } = loadDictationNew({ server: true });
+  const handlers = [];
+  const root = { querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
+  pageDef.mount(root, {
+    state, query: {}, params: {}, rerender, cleanup() {},
+    on(ev, sel, fn) { handlers.push({ ev, sel, fn }); },
+  });
+
+  // 1) Track thủ công: hiện data-yt-quality-badge="manual"
+  const ytCalls = [];
+  TA.dictationNew.deps.fetchYoutubeSubtitles = async (payload) => {
+    ytCalls.push(payload);
+    const pickManual = payload.kind === 'manual';
+    return {
+      video_id: 'dQw4w9WgXcQ',
+      title: 'Quality Badge Talk',
+      duration_s: 60,
+      tracks: [
+        { lang: 'en-US', kind: 'manual', label: 'English (US)', formats: ['vtt'] },
+        { lang: 'en', kind: 'auto', label: 'English (Auto)', formats: ['vtt'] },
+      ],
+      selected_track: pickManual
+        ? { lang: 'en-US', kind: 'manual', label: 'English (US)' }
+        : { lang: 'en', kind: 'auto', label: 'English (Auto)' },
+      format: 'vtt',
+      content: SAMPLE_VTT,
+    };
+  };
+  TA.dictationNew.reset();
+  TA.dictationNew.setYoutube('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  await new Promise((r) => setTimeout(r, 20));
+  TA.dictationNew.go(2);
+  let html2 = rerender();
+  assert.match(html2, /data-yt-quality-badge="auto"/, 'Khi selected_track là auto phải hiện badge auto');
+  assert.match(html2, /data-yt-use-manual/, 'Khi có sẵn track manual phải hiện nút chuyển sang phụ đề gốc');
+
+  const useManualH = handlers.find((h) => h.ev === 'click' && h.sel === '[data-yt-use-manual]');
+  assert.ok(useManualH, 'Phải có listener click [data-yt-use-manual]');
+  useManualH.fn({ preventDefault() {} }, {});
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(ytCalls.at(-1).kind, 'manual');
+  html2 = rerender();
+  assert.match(html2, /data-yt-quality-badge="manual"/, 'Sau khi chuyển sang gốc phải hiện badge manual');
+
+  // 2) Tệp cục bộ có extractSource === 'embedded': hiện nút data-sub-extract-whisper gọi mode: 'whisper'
+  const extractCalls = [];
+  TA.dictationNew.deps.extractSubtitles = async (_file, opts) => {
+    extractCalls.push(opts);
+    return {
+      source: extractCalls.length === 1 ? 'embedded' : 'whisper',
+      format: 'vtt',
+      duration_s: 60,
+      content: SAMPLE_VTT,
+    };
+  };
+  TA.dictationNew.reset();
+  await TA.dictationNew.setMedia({ name: 'clip.mp4', size: 1024, type: 'video/mp4' });
+  TA.dictationNew.go(2);
+  await TA.dictationNew.extractSubtitles();
+  html2 = rerender();
+  assert.match(html2, /data-sub-extract-whisper/, 'Nguồn embedded phải hiện nút tách lại bằng Whisper');
+
+  const reExtractH = handlers.find((h) => h.ev === 'click' && h.sel === '[data-sub-extract-whisper]');
+  assert.ok(reExtractH, 'Phải có listener click [data-sub-extract-whisper]');
+  reExtractH.fn({ preventDefault() {} }, {});
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(extractCalls.length, 2);
+  assert.equal(extractCalls[1].mode, 'whisper', 'Nút tách lại phải truyền mode: "whisper"');
+});

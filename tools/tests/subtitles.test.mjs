@@ -817,3 +817,29 @@ test('Không gọi mạng, không dùng TextDecoder, không ES modules; nạp đ
   assert.deepEqual(Object.keys(plain(S)).sort(), [...Object.keys(plain(S))].sort());
   for (const fn of ['detect', 'decode', 'parse', 'clean', 'toSentences', 'group', 'difficulty', 'fromPaste', 'toVtt', 'load', 'analyze']) assert.equal(typeof S[fn], 'function', fn);
 });
+
+test('json3: 1 cue không dấu câu nhưng có khoảng nghỉ giữa 2 từ > gapBreak (1,5 s) tách thành 2 câu', () => {
+  const payload = JSON.stringify({
+    events: [
+      {
+        tStartMs: 0,
+        dDurationMs: 5000,
+        segs: [
+          { utf8: 'Welcome ', tOffsetMs: 0 },
+          { utf8: 'everyone ', tOffsetMs: 500 },
+          { utf8: 'here', tOffsetMs: 900 },
+          { utf8: ' Now ', tOffsetMs: 2800 },
+          { utf8: 'let ', tOffsetMs: 3200 },
+          { utf8: 'us ', tOffsetMs: 3600 },
+          { utf8: 'begin', tOffsetMs: 4000 },
+        ],
+      },
+    ],
+  });
+  const cues = S.parse(payload, 'json3');
+  assert.equal(cues.length, 1, 'json3 đầu vào có đúng 1 cue');
+  const segs = plain(S.toSentences(cues, { gapBreak: 1.0 }));
+  assert.equal(segs.length, 2, `Kỳ vọng tách thành 2 câu theo khoảng nghỉ giữa từ, nhận ${JSON.stringify(segs)}`);
+  assert.equal(segs[0].text, 'Welcome everyone here');
+  assert.equal(segs[1].text, 'Now let us begin');
+});
