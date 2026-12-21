@@ -734,7 +734,8 @@
       form.addEventListener('input', (e) => {
         const inMm = !!(mmBox && typeof mmBox.contains === 'function' && e.target && mmBox.contains(e.target));
         const isPartOpt = !!(e.target && e.target.dataset && 'partOpt' in e.target.dataset);
-        if (e.target && e.target.closest && e.target.closest('input, textarea') && !inMm && !isPartOpt) setDirty(true);
+        const isCheckToggle = !!(e.target && e.target.closest && e.target.closest('[data-check-toggle]'));
+        if (e.target && e.target.closest && e.target.closest('input, textarea') && !inMm && !isPartOpt && !isCheckToggle) setDirty(true);
         if (e.target === titleEl) autoSizeTextarea(titleEl);
         if (e.target === bodyEl) syncLive({ animate: true });
       });

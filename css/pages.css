@@ -1636,7 +1636,10 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   font-size: var(--fs-md);
   line-height: 32px;
 }
-.note-body:focus {
+.note-body:focus,
+.note-page .note-body:hover,
+.note-page .note-body:focus {
+  background: transparent;
   outline: none;
   box-shadow: none;
 }
@@ -1664,6 +1667,7 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   border-top: 1px solid var(--line);
 }
 .note-save-hint, [data-note-dirty] { display: inline-block; color: var(--warn); font-weight: 500; white-space: nowrap; }
+.note-save-hint[hidden], [data-note-dirty][hidden] { display: none; }
 [data-note-wc] { white-space: nowrap; flex: none; }
 
 /* Mermaid SVG, Ảnh ghi chú, Lightbox & Checklist trong Markdown */
