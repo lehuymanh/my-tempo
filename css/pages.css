@@ -1637,11 +1637,17 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   line-height: 32px;
 }
 .note-body:focus,
-.note-page .note-body:hover,
 .note-page .note-body:focus {
   background: transparent;
   outline: none;
   box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .note-page .note-body:hover {
+    background: transparent;
+    outline: none;
+    box-shadow: none;
+  }
 }
 .note-workspace[data-workspace-mode="split"] .note-body {
   padding-right: var(--sp-3);
