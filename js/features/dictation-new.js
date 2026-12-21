@@ -867,6 +867,24 @@
     </div>`;
   }
 
+  function ytQualityNotice() {
+    const w = st();
+    if (!deps.server() || !isYt() || !w.ytSelectedTrack) return '';
+    if (w.ytSelectedTrack.kind === 'manual') {
+      return html`<p class="dict-new__quality-note is-manual xs" data-yt-quality-badge="manual">${TA.icon('check')}<span>Phụ đề gốc (thủ công) — độ chính xác cao.</span></p>`;
+    }
+    if (w.ytSelectedTrack.kind !== 'auto') return '';
+    const lowConfCount = w.analysis && Array.isArray(w.analysis.segments)
+      ? w.analysis.segments.filter((s) => Array.isArray(s.flags) && s.flags.includes('lowconf')).length
+      : 0;
+    const manualTrack = (w.ytTracks || []).find((t) => t && t.kind === 'manual');
+    return html`<div class="dict-new__quality-note is-auto" data-yt-quality-badge="auto">
+      ${V.callout(html`Phụ đề tự động của YouTube thường thiếu dấu câu và có thể nghe nhầm từ đồng âm hoặc tên riêng. Nhịp đã tự tách câu theo khoảng nghỉ giữa các từ${lowConfCount ? ` (có ${lowConfCount} câu độ tin cậy thấp)` : ''} để bạn rà nhanh ở bước 3.${manualTrack ? html` <button type="button" class="btn btn--sm btn--primary" data-yt-use-manual${attr('disabled', !!w.ytSubBusy)}>Chuyển sang phụ đề gốc (thủ công)</button>` : ''}`, { icon: 'alert', tone: 'warn' })}
+    </div>`;
+  }
+
+  const extractSourceLabel = (src) => (src === 'embedded' ? 'phụ đề nhúng sẵn trong video' : src === 'whisper' ? 'Whisper offline' : src);
+
   /** Thẻ "Từ YouTube": ô dán địa chỉ, khung xem trước (chỉ khi mở bằng Nhip.cmd). */
   function youtubePanel() {
     const w = st();
@@ -974,14 +992,16 @@
       ${server && yt ? html`
         ${ytAutoStatus()}
         ${ytTrackSelector()}
+        ${ytQualityNotice()}
         ${!w.ytSubBusy && !w.ytTracks.length ? html`<div class="row-wrap"><button type="button" class="btn btn--sm" data-yt-sub-refetch>${TA.icon('repeat')}Tự lấy lại phụ đề từ YouTube</button></div>` : ''}
       ` : ''}
       ${server && !yt ? html`<div class="dict-new__auto">
         <div class="row-wrap dict-new__extract-row">
           <label class="field dict-new__inline dict-new__quality"><span class="field__label">Chất lượng Whisper</span><select class="input input--sm" data-sub-quality${attr('disabled', !!w.extractBusy)}>${WHISPER_QUALITIES.map(([v, label]) => html`<option value="${v}"${attr('selected', (w.extractQuality || 'standard') === v)}>${label}</option>`)}</select></label>
           <button type="button" class="btn btn--primary" data-sub-extract${attr('disabled', !!w.extractBusy)}>${TA.icon('spark')}${w.extractBusy ? 'Đang tách phụ đề offline…' : 'Tự tách phụ đề từ video (offline)'}</button>
-          ${w.extractSource ? html`<span class="xs muted">Nguồn: ${w.extractSource}</span>` : ''}
+          ${w.extractSource ? html`<span class="xs muted">Nguồn: ${extractSourceLabel(w.extractSource)}</span>` : ''}
         </div>
+        ${w.extractSource === 'embedded' ? html`<div class="row-wrap"><button type="button" class="btn btn--sm" data-sub-extract-whisper${attr('disabled', !!w.extractBusy)}>${TA.icon('spark')}Phụ đề nhúng chưa chuẩn? Tách lại bằng Whisper</button></div>` : ''}
         ${w.extractError ? V.callout(w.extractError, { icon: 'alert', tone: 'warn' }) : ''}
       </div>` : ''}
       <details class="dict-new__fallback" data-sub-fallback${attr('open', openFallback)}>
@@ -1191,12 +1211,20 @@
       ctx.on('click', '[data-yt-sub-install]', () => installYoutube());
       ctx.on('click', '[data-yt-sub-refetch]', () => fetchYoutubeSubtitles());
       ctx.on('click', '[data-yt-track]', (e, b) => fetchYoutubeSubtitles({ lang: b.dataset.ytTrackLang || '', kind: b.dataset.ytTrackKind || '' }));
+      ctx.on('click', '[data-yt-use-manual]', () => {
+        const manual = (st().ytTracks || []).find((t) => t && t.kind === 'manual');
+        if (manual) fetchYoutubeSubtitles({ lang: manual.lang || '', kind: 'manual' });
+      });
       ctx.on('change', '[data-sub-quality]', (e, el) => {
         st().extractQuality = normQuality(el && el.value);
       });
       ctx.on('click', '[data-sub-extract]', () => {
         const q = root.querySelector('[data-sub-quality]');
         extractSubtitles({ quality: normQuality((q && q.value) || st().extractQuality) });
+      });
+      ctx.on('click', '[data-sub-extract-whisper]', () => {
+        const q = root.querySelector('[data-sub-quality]');
+        extractSubtitles({ mode: 'whisper', quality: normQuality((q && q.value) || st().extractQuality) });
       });
       ctx.on('toggle', '[data-sub-fallback]', (e, el) => { st().subFallbackOpen = !!el.open; });
       ctx.on('click', '[data-yt-consent]', () => { if (YT()) YT().setConsent(true); refresh(); });

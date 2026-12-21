@@ -1255,7 +1255,7 @@
     return toks;
   }
 
-  /** Đoạn liền mạch: ngắt khi đổi người nói, mở lượt mới, hoặc hai cue cách nhau hơn gapBreak (câu kết thúc dù chưa có dấu). */
+  /** Đoạn liền mạch: ngắt khi đổi người nói, mở lượt mới, hai cue cách nhau hơn gapBreak, hoặc khoảng nghỉ giữa 2 từ có mốc chính xác trong cùng cue. */
   function splitRuns(toks, timed, o) {
     const runs = [];
     let run = null;
@@ -1265,6 +1265,9 @@
         const c = t.cue;
         const brk = o.byCue || !run || c.turn || (c.speaker || '') !== (prev.cue.speaker || '') || (timed && c.start - prev.cue.end > o.gapBreak);
         if (brk) { run = []; runs.push(run); }
+      } else if (!o.byCue && timed && prev.exact && t.exact && (t.s - prev.e) > o.gapBreak) {
+        run = [];
+        runs.push(run);
       }
       run.push(t);
     }
