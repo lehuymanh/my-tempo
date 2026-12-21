@@ -416,7 +416,6 @@
               </div>
 
               <label class="note-props__item note-props__date">
-                ${TA.icon('calendar', { size: 13 })}
                 <span class="sr-only">Ngày ghi</span>
                 <input class="note-prop-input" type="date" name="date" value="${date}">
               </label>
