@@ -286,7 +286,7 @@ def test_extract_subtitles_embedded_and_whisper_fallback(
     monkeypatch.setattr(
         subtitles,
         "transcribe_video_to_whisper_json",
-        lambda _path, _analyzer=None: (
+        lambda _path, _analyzer=None, quality="standard": (
             {
                 "segments": [
                     {

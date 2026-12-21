@@ -1,7 +1,8 @@
 """Red tests (Step 1) — Contract 3 (v2.7.1): Whisper dictation accuracy & subtitle pipeline.
 
 Covers:
-  - AsrEngine.transcribe() (Speaking) stays unchanged (vad_filter=False, condition_on_previous_text=False).
+  - AsrEngine.transcribe() (Speaking) stays unchanged
+    (vad_filter=False, condition_on_previous_text=False).
   - DICTATION_INITIAL_PROMPT exists and is clean (no "Um, uh, er, hmm").
   - AsrEngine.transcribe_dictation(audio, *, quality="standard", initial_prompt=None):
       * vad_filter=True, condition_on_previous_text=True, hallucination_silence_threshold,
@@ -11,13 +12,15 @@ Covers:
       * each segment dict includes "text".
   - toeic_grader.exams.subtitles:
       * preprocess_dictation_audio(audio, sr=16000): DC removal, Butterworth 80 Hz HPF,
-        RMS norm ~ -20 dBFS (gain <= +24 dB), limiter <= 0.95, float32, finite, safe on silent/short.
+        RMS norm ~ -20 dBFS (gain <= +24 dB), limiter <= 0.95, float32, finite,
+        safe on silent/short arrays.
       * split_whisper_sentences(segments, *, pause_s=0.7, max_words=22): hallucination filtering,
         splitting on .?! / pause_s / max_words, preserves word start/end/probability.
       * transcribe_video_to_whisper_json(path, analyzer=..., quality="standard") calls
         preprocess_dictation_audio, transcribe_dictation(..., quality=quality) with fallback
         to transcribe(), and split_whisper_sentences.
-  - POST /api/dictation/extract-subtitles accepts Form param `quality`, returns 400 on invalid value.
+  - POST /api/dictation/extract-subtitles accepts Form param `quality`,
+    returns 400 on invalid value.
 """
 
 from __future__ import annotations
@@ -153,7 +156,9 @@ def test_preprocess_dictation_audio_signal_quality() -> None:
     assert silent.dtype == np.float32 and np.all(np.isfinite(silent))
     assert float(np.max(np.abs(silent))) == 0.0
 
-    short = subtitles.preprocess_dictation_audio(np.array([0.1, -0.1, 0.2], dtype=np.float32), sr=sr)
+    short = subtitles.preprocess_dictation_audio(
+        np.array([0.1, -0.1, 0.2], dtype=np.float32), sr=sr
+    )
     assert short.dtype == np.float32 and np.all(np.isfinite(short))
 
     # Loud signal clipped/limited safely <= 0.95
@@ -248,13 +253,18 @@ def test_transcribe_video_to_whisper_json_uses_preprocess_and_quality(
     monkeypatch.setattr(subtitles, "split_whisper_sentences", spy_split)
 
     class DictationAnalyzer:
-        def transcribe_dictation(self, _audio: np.ndarray, *, quality: str = "standard") -> AsrResult:
+        def transcribe_dictation(
+            self, _audio: np.ndarray, *, quality: str = "standard"
+        ) -> AsrResult:
             calls.append(f"dictation:{quality}")
             return AsrResult(
                 language="en",
                 language_probability=0.99,
                 text="Good morning.",
-                words=[{"w": "Good", "start": 0.0, "end": 0.4, "p": 0.95}, {"w": "morning.", "start": 0.4, "end": 0.9, "p": 0.97}],
+                words=[
+                    {"w": "Good", "start": 0.0, "end": 0.4, "p": 0.95},
+                    {"w": "morning.", "start": 0.4, "end": 0.9, "p": 0.97},
+                ],
                 segments=[{"start": 0.0, "end": 0.9, "text": "Good morning."}],
             )
 
@@ -275,7 +285,10 @@ def test_transcribe_video_to_whisper_json_uses_preprocess_and_quality(
                 language="en",
                 language_probability=0.99,
                 text="Fallback line.",
-                words=[{"w": "Fallback", "start": 0.0, "end": 0.4, "p": 0.9}, {"w": "line.", "start": 0.4, "end": 0.8, "p": 0.9}],
+                words=[
+                    {"w": "Fallback", "start": 0.0, "end": 0.4, "p": 0.9},
+                    {"w": "line.", "start": 0.4, "end": 0.8, "p": 0.9},
+                ],
                 segments=[{"start": 0.0, "end": 0.8}],
             )
 
@@ -298,7 +311,9 @@ def test_api_extract_subtitles_quality_param(
     monkeypatch.setattr(subtitles, "extract_embedded_vtt", lambda _p: (None, 10.0))
     seen_quality: list[str] = []
 
-    def fake_tx(_path: Path, _analyzer: Any = None, quality: str = "standard") -> tuple[dict[str, Any], float]:
+    def fake_tx(
+        _path: Path, _analyzer: Any = None, quality: str = "standard"
+    ) -> tuple[dict[str, Any], float]:
         seen_quality.append(quality)
         return {"segments": [{"start": 0.0, "end": 1.0, "text": "Hi.", "words": []}]}, 10.0
 
@@ -329,3 +344,35 @@ def test_api_extract_subtitles_quality_param(
         data={"mode": "whisper", "quality": "invalid"},
     )
     assert r_bad.status_code == 400, f"quality không hợp lệ phải trả 400, nhận {r_bad.status_code}"
+
+
+def test_subtitles_security_regressions() -> None:
+    import time
+    import warnings
+
+    from toeic_grader.exams import subtitles
+
+    # ReDoS: decorative characters followed by non-matching token must finish quickly
+    t0 = time.perf_counter()
+    assert subtitles._is_hallucination_text("♪ " * 10000 + "x") is False
+    elapsed = time.perf_counter() - t0
+    assert elapsed < 0.5, f"_is_hallucination_text chậm bất thường: {elapsed:.3f}s"
+
+    # Empty-channel 2D array (N, 0) must not emit RuntimeWarning or crash
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        empty_ch = subtitles.preprocess_dictation_audio(
+            np.zeros((160, 0), dtype=np.float32), sr=16000
+        )
+    assert empty_ch.dtype == np.float32
+    assert empty_ch.shape == (0,)
+
+    # Huge finite float32 values (~1e38) must stay finite and not collapse to zero
+    sr = 16000
+    t = np.arange(sr, dtype=np.float32) / sr
+    huge = (1e38 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)
+    out_huge = subtitles.preprocess_dictation_audio(huge, sr=sr)
+    assert out_huge.dtype == np.float32
+    assert np.all(np.isfinite(out_huge))
+    assert float(np.max(np.abs(out_huge))) > 0.0
+    assert float(np.max(np.abs(out_huge))) <= 0.95 + 1e-5
