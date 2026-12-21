@@ -1,6 +1,6 @@
 /**
- * Cuốn vở Ghi chú & Nhật ký tiếng Anh liên kết từ vựng FSRS.
- * URL: #/notes?id=&new=journal|note&kind=all|lesson|journal|vocab|pinned&q=&word=&tags=&paper=
+ * Ghi chép — Mục Ghi chép (kiểu Notion, nhóm theo ngày) & Trang Ghi chép (đọc/sửa, giấy vở, checklist tương tác).
+ * URL: #/notes?id=&new=journal|note|1&kind=all|lesson|journal|vocab|pinned&part=&topic=&sort=&q=&word=&tags=&paper=
  */
 (function (TA) {
   'use strict';
@@ -11,13 +11,13 @@
   const N = () => TA.notes;
 
   TA.registry.command({ id: 'new-journal', label: 'Nhật ký tiếng Anh', icon: 'pen', group: 'Tạo mới', keywords: 'viet nhat ky tieng anh writing journal', run: () => TA.router.navigate('/notes?new=journal') });
-  TA.registry.command({ id: 'new-note', label: 'Ghi chú nhanh', icon: 'file', group: 'Tạo mới', keywords: 'ghi chu note', run: () => TA.router.navigate('/notes?new=note') });
+  TA.registry.command({ id: 'new-note', label: 'Ghi chú nhanh', icon: 'file', group: 'Tạo mới', keywords: 'ghi chu ghi chep note', run: () => TA.router.navigate('/notes?new=note') });
 
   const TABS = [
     { id: 'all', label: 'Tất cả', icon: 'book' },
-    { id: 'lesson', label: 'Ghi chú bài học', icon: 'file' },
-    { id: 'journal', label: 'Nhật ký viết', icon: 'pen' },
-    { id: 'vocab', label: 'Ghi chú từ vựng', icon: 'cards' },
+    { id: 'lesson', label: 'Bài học', icon: 'file' },
+    { id: 'journal', label: 'Nhật ký', icon: 'pen' },
+    { id: 'vocab', label: 'Từ vựng', icon: 'cards' },
     { id: 'pinned', label: 'Đã ghim', icon: 'flag' },
   ];
 
@@ -28,20 +28,33 @@
     { id: 'plain', label: 'Trơn' },
   ];
 
+  const SORTS = [
+    { id: 'date-desc', label: 'Mới nhất' },
+    { id: 'date-asc', label: 'Cũ nhất' },
+    { id: 'updated-desc', label: 'Vừa sửa' },
+    { id: 'title-asc', label: 'Tên A–Z' },
+  ];
+
+  const partOptions = () => (N().PART_OPTIONS || []);
+  const partMap = () => Object.fromEntries(partOptions().map((p) => [p.id, p]));
+  const paperLabel = (id) => (PAPERS.find((p) => p.id === id) || PAPERS[0]).label;
+
   function previewSnippet(text) {
     const clean = String(text || '')
       .replace(/```[\s\S]*?```/g, ' [Sơ đồ] ')
       .replace(/!\[[^\]]*\]\([^)]*\)/g, ' [Ảnh] ')
-      .replace(/[#*`>=_~-]+/g, ' ')
+      .replace(/^\s*[-*+]\s+\[[ xX]\]\s+/gm, '☐ ')
+      .replace(/[#*`>=_~]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
-    return clean.length > 100 ? `${clean.slice(0, 97)}…` : clean;
+    return clean.length > 110 ? `${clean.slice(0, 107)}…` : clean;
   }
 
-  function noteBadge(item) {
-    if (item.kind === 'journal') return { cls: 'chip--accent', label: 'Nhật ký' };
-    if (N().isVocabNote && N().isVocabNote(item)) return { cls: 'chip--info', label: 'Từ vựng' };
-    return { cls: 'chip--outline', label: 'Bài học' };
+  function sourceBadge(item) {
+    if (item.source === 'session') return { cls: 'chip--warn', label: 'Cornell buổi học', icon: 'book' };
+    if (item.kind === 'journal') return { cls: 'chip--accent', label: 'Nhật ký', icon: 'pen' };
+    if (N().isVocabNote && N().isVocabNote(item)) return { cls: 'chip--info', label: 'Từ vựng', icon: 'cards' };
+    return { cls: 'chip--outline', label: 'Bài học', icon: 'file' };
   }
 
   function normalizeTab(raw) {
@@ -51,15 +64,45 @@
     return 'all';
   }
 
-  function countTabs(all) {
-    const counts = { all: all.length, lesson: 0, journal: 0, vocab: 0, pinned: 0 };
-    for (const n of all) {
+  function normalizeSort(raw) {
+    const k = String(raw || '').toLowerCase();
+    return SORTS.some((s) => s.id === k) ? k : 'date-desc';
+  }
+
+  function countTabs(entries) {
+    const counts = { all: entries.length, lesson: 0, journal: 0, vocab: 0, pinned: 0 };
+    for (const n of entries) {
       if (n.pinned) counts.pinned += 1;
       if (n.kind === 'journal') counts.journal += 1;
       else if (N().isVocabNote && N().isVocabNote(n)) counts.vocab += 1;
       else counts.lesson += 1;
     }
     return counts;
+  }
+
+  function filterQS(qState, extra = {}) {
+    const merged = {
+      kind: qState.kind && qState.kind !== 'all' ? qState.kind : '',
+      part: qState.part && qState.part !== 'all' ? qState.part : '',
+      topic: qState.topic && qState.topic !== 'all' ? qState.topic : '',
+      sort: qState.sort && qState.sort !== 'date-desc' ? qState.sort : '',
+      q: qState.q || '',
+      ...extra,
+    };
+    const sp = new URLSearchParams();
+    for (const [k, v] of Object.entries(merged)) {
+      if (v) sp.set(k, String(v));
+    }
+    const s = sp.toString();
+    return s ? `?${s}` : '';
+  }
+
+  function groupHeading(iso, today) {
+    if (!U.isISODate(iso)) return 'Chưa rõ ngày';
+    const rel = U.relativeDay(iso, today);
+    const full = U.fmtDate(iso, 'numeric');
+    if (rel === 'Hôm nay' || rel === 'Hôm qua' || rel === 'Ngày mai') return `${rel} · ${full}`;
+    return U.fmtDate(iso, 'long');
   }
 
   function buildMindmapTemplate(rootText, branches) {
@@ -87,9 +130,7 @@
       selStart = start + wrapBefore.length;
       selEnd = selStart + inner.length;
     } else {
-      const before = el.value.slice(0, start);
-      const lead = before && text.startsWith('\n') && before.endsWith('\n') ? '' : '';
-      ins = `${lead}${text}`;
+      ins = text;
       selStart = start + ins.length;
       selEnd = selStart;
     }
@@ -98,303 +139,503 @@
     if (typeof el.setSelectionRange === 'function') el.setSelectionRange(selStart, selEnd);
   }
 
-  TA.registry.page({
-    id: 'notes', path: '/notes', title: 'Ghi chú',
-    nav: { section: 'kho', label: 'Ghi chú', icon: 'file', order: 35, keywords: 'ghi chu nhat ky tieng anh journal markdown cuon vo mermaid',
-      badge: (state) => (state.notes || []).length, badgeTone: 'neutral' },
-    render(ctx) {
-      const state = ctx.state;
-      const today = U.todayISO();
-      const q = ctx.query.q || '';
-      const tab = normalizeTab(ctx.query.kind);
-      const presetWord = String(ctx.query.word || '').trim();
-      const modeNew = ctx.query.new === 'journal' ? 'journal' : ctx.query.new === 'note' ? 'note' : '';
-      const all = N().sorted(state);
-      const tabCounts = countTabs(all);
-      const searched = N().search(all, q);
-      const list = N().filterByTab ? N().filterByTab(searched, tab) : searched;
+  function autoSizeTextarea(el) {
+    if (!el || !el.style) return;
+    el.style.height = 'auto';
+    if (el.scrollHeight) el.style.height = `${el.scrollHeight}px`;
+  }
 
-      const sel = !modeNew && ctx.query.id ? all.find((x) => x.id === ctx.query.id) : (!modeNew ? list[0] || null : null);
-      const isNew = !!modeNew || !sel;
-      const kind = modeNew || (sel ? sel.kind : (tab === 'journal' ? 'journal' : 'note'));
-      const paper = N().cleanPaper
-        ? N().cleanPaper(sel ? sel.paper : (ctx.query.paper || (tab === 'vocab' ? 'cornell' : 'lined')))
-        : 'lined';
-      const date = sel ? sel.date : today;
-      const promptObj = kind === 'journal' ? N().dailyPrompt(date) : null;
-      const promptText = sel ? (sel.prompt || '') : (promptObj ? promptObj.prompt : '');
-      const targets = sel && Array.isArray(sel.targetWords) && sel.targetWords.length
-        ? sel.targetWords.map((w) => {
-            const card = state.vocab.find((v) => v.word.toLowerCase() === String(w).toLowerCase());
-            return { word: w, meaning: card?.meaning || '' };
-          })
-        : (kind === 'journal' ? N().suggestWords(state, { today, limit: 5 }) : []);
-      const usedSet = new Set(N().matchUsedWords(sel ? sel.body : '', targets).map((w) => w.toLowerCase()));
-      const cornell = state.sessions
-        .filter((s) => ((s.notes?.main || '') + (s.notes?.cues || '') + (s.notes?.summary || '')).trim())
-        .sort((a, b) => String(b.date).localeCompare(String(a.date)))
-        .slice(0, 8);
+  function renderNoteRow(item, qState, today) {
+    const badge = sourceBadge(item);
+    const pm = partMap();
+    const parts = Array.isArray(item.parts) ? item.parts : [];
+    const chk = item.checklist || { done: 0, total: 0 };
+    const tgtN = (item.targetWords || []).length;
+    const hitN = (item.usedWords || []).length;
+    const href = item.source === 'session'
+      ? `#/session/${item.sessionId}?tab=notes`
+      : `#/notes${filterQS(qState, { id: item.id })}`;
+    const title = item.title || (item.kind === 'journal' ? `Nhật ký ${U.fmtDate(item.date, 'short')}` : 'Chưa đặt tiêu đề');
+    const snip = previewSnippet(item.body);
 
-      const defaultTitle = sel ? sel.title : (presetWord || '');
-      const defaultTags = sel
-        ? (sel.tags || []).join(', ')
-        : (ctx.query.tags || (tab === 'vocab' || presetWord ? 'từ vựng' : ''));
-      const matchedVocab = presetWord
-        ? state.vocab.find((v) => U.fold(v.word) === U.fold(presetWord))
-        : null;
-      const defaultBody = sel
-        ? sel.body
-        : (matchedVocab
-          ? `## ${matchedVocab.word}${matchedVocab.ipa ? ` ${matchedVocab.ipa}` : ''}\n- **Nghĩa:** ${matchedVocab.meaning || ''}\n${matchedVocab.collocations ? `- **Cụm từ:** ${matchedVocab.collocations}\n` : ''}${matchedVocab.example ? `- **Ví dụ:** ${matchedVocab.example}\n` : ''}${matchedVocab.note ? `- **Mẹo nhớ / Bẫy:** ${matchedVocab.note}\n` : ''}\n- [ ] Tự đặt 1 câu mới với "${matchedVocab.word}"`
-          : '');
+    return html`<a class="note-row${item.pinned ? ' is-pinned' : ''}" href="${href}">
+      <span class="note-row__icon" aria-hidden="true">${TA.icon(item.pinned ? 'flag' : badge.icon, { size: 15 })}</span>
+      <div class="note-row__main">
+        <div class="note-row__head">
+          <span class="note-row__title">${title}</span>
+          ${item.pinned ? html`<span class="xs muted" title="Đã ghim">${TA.icon('flag', { size: 12 })}</span>` : ''}
+        </div>
+        ${snip ? html`<div class="note-row__snip">${snip}</div>` : ''}
+      </div>
+      <div class="note-row__meta">
+        ${parts.map((id) => {
+          const info = pm[id];
+          return info ? html`<span class="note-part-badge">${info.short || info.label}</span>` : '';
+        })}
+        ${item.topic ? html`<span class="note-topic-badge">${item.topic}</span>` : ''}
+        ${chk.total > 0 ? html`<span class="note-check-badge num${chk.done === chk.total ? ' is-complete' : ''}" title="Tiến độ checklist">${TA.icon('check', { size: 12 })}${chk.done}/${chk.total}</span>` : ''}
+        ${item.kind === 'journal' && tgtN ? html`<span class="xs muted num">${hitN}/${tgtN} FSRS</span>` : ''}
+        <span class="note-row__wc xs muted num">${item.wordCount || 0} từ</span>
+        <span class="chip ${badge.cls}">${badge.label}</span>
+        ${item.source === 'session' ? html`<span class="xs muted" aria-hidden="true">${TA.icon('arrow-right', { size: 13 })}</span>` : ''}
+      </div>
+    </a>`;
+  }
 
-      return html`
-        <header class="page-head">
-          <div class="page-head__text">
-            <h1 class="page-title">Ghi chú</h1>
-            <p class="page-lede">Cuốn vở cá nhân hỗ trợ 4 kiểu giấy, dán ảnh bài giảng nhanh, sơ đồ Mermaid offline và nhật ký từ vựng FSRS.</p>
-          </div>
-          <div class="page-actions">
-            <button type="button" class="btn" data-new="note">${TA.icon('plus')}Trang mới</button>
-            <button type="button" class="btn btn--primary" data-new="journal">${TA.icon('pen')}Viết nhật ký</button>
-          </div>
-        </header>
+  function renderIndex(ctx) {
+    const state = ctx.state;
+    const today = U.todayISO();
+    const tab = normalizeTab(ctx.query.kind);
+    const part = String(ctx.query.part || '').trim();
+    const topic = String(ctx.query.topic || '').trim();
+    const sort = normalizeSort(ctx.query.sort);
+    const q = String(ctx.query.q || '').trim();
+    const qState = { kind: tab, part, topic, sort, q };
 
-        <div class="notebook-tabs" role="tablist" aria-label="Phân loại cuốn vở">
+    const allEntries = N().unifiedEntries ? N().unifiedEntries(state) : N().sorted(state);
+    const tabCounts = countTabs(allEntries);
+    const allTopics = N().collectTopics ? N().collectTopics(allEntries) : [];
+    const filtered = N().filterNotes
+      ? N().filterNotes(allEntries, { tab, part, topic, q })
+      : N().filterByTab(N().search(allEntries, q), tab);
+    const sorted = N().sortNotes ? N().sortNotes(filtered, sort) : filtered;
+    const hasFilters = tab !== 'all' || !!part || !!topic || !!q;
+
+    const groups = [];
+    if (sort === 'date-desc' || sort === 'date-asc') {
+      const pinned = sorted.filter((e) => e.pinned);
+      const rest = sorted.filter((e) => !e.pinned);
+      if (pinned.length) groups.push({ key: 'pinned', label: 'Đã ghim', items: pinned });
+      const byDate = new Map();
+      for (const item of rest) {
+        const key = item.date || 'unknown';
+        if (!byDate.has(key)) byDate.set(key, []);
+        byDate.get(key).push(item);
+      }
+      for (const [dateKey, items] of byDate.entries()) {
+        groups.push({ key: dateKey, label: groupHeading(dateKey, today), items });
+      }
+    }
+
+    return html`
+      <header class="page-head">
+        <div class="page-head__text">
+          <h1 class="page-title">Ghi chép</h1>
+          <p class="page-lede">Mục ghi chép cá nhân, nhật ký tiếng Anh và ghi chú Cornell từ buổi học ở cùng một nơi.</p>
+        </div>
+        <div class="page-actions">
+          <span class="xs note-save-hint" data-note-dirty hidden>Chưa lưu</span>
+          <button type="button" class="btn" data-new="note">${TA.icon('plus')}Ghi chép mới</button>
+          <button type="button" class="btn btn--primary" data-new="journal">${TA.icon('pen')}Nhật ký</button>
+        </div>
+      </header>
+
+      <div class="notes-index">
+        <div class="notes-tabs" role="tablist" aria-label="Phân loại ghi chép">
           ${TABS.map((t) => html`
-            <button type="button" role="tab" class="notebook-tab${tab === t.id ? ' is-active' : ''}" data-filter="${t.id}" aria-selected="${tab === t.id}" aria-pressed="${tab === t.id}">
+            <button type="button" role="tab" class="notes-tab${tab === t.id ? ' is-active' : ''}" data-filter="${t.id}" aria-selected="${tab === t.id}" aria-pressed="${tab === t.id}">
               ${TA.icon(t.icon, { size: 14 })}
               <span>${t.label}</span>
-              <span class="notebook-tab__count num">${tabCounts[t.id] || 0}</span>
+              <span class="notes-tab__count num">${tabCounts[t.id] || 0}</span>
             </button>
           `)}
         </div>
 
-        <div class="notebook">
-          <div class="notebook__spine" aria-hidden="true">
-            <span class="notebook__ring"></span>
-            <span class="notebook__ring"></span>
-            <span class="notebook__ring"></span>
-            <span class="notebook__ring"></span>
-            <span class="notebook__ring"></span>
-            <span class="notebook__ring"></span>
-            <span class="notebook__ring"></span>
-            <span class="notebook__ring"></span>
+        <div class="notes-filter-bar">
+          <label class="input-group notes-filter-bar__search">
+            <span class="sr-only">Tìm ghi chép</span>
+            ${TA.icon('search')}
+            <input id="notes-search" class="input input--sm" type="search" value="${q}" placeholder="Tìm tiêu đề, nội dung, chủ đề…" autocomplete="off">
+          </label>
+          <div class="notes-filter-bar__selects">
+            <label class="sr-only" for="notes-part-filter">Lọc theo Part</label>
+            <select id="notes-part-filter" class="input input--sm" data-part-filter aria-label="Lọc theo Part">
+              <option value="">Tất cả Part</option>
+              ${partOptions().map((p) => html`<option value="${p.id}"${part === p.id ? TA.h.raw(' selected') : ''}>${p.label}</option>`)}
+            </select>
+
+            <label class="sr-only" for="notes-topic-filter">Lọc theo chủ đề</label>
+            <select id="notes-topic-filter" class="input input--sm" data-topic-filter aria-label="Lọc theo chủ đề">
+              <option value="">Tất cả chủ đề</option>
+              ${allTopics.map((t) => html`<option value="${t}"${topic && U.fold(topic) === U.fold(t) ? TA.h.raw(' selected') : ''}>${t}</option>`)}
+            </select>
+
+            <label class="sr-only" for="notes-sort">Sắp xếp</label>
+            <select id="notes-sort" class="input input--sm" data-sort aria-label="Sắp xếp">
+              ${SORTS.map((s) => html`<option value="${s.id}"${sort === s.id ? TA.h.raw(' selected') : ''}>${s.label}</option>`)}
+            </select>
           </div>
+          ${hasFilters ? html`<button type="button" class="btn btn--ghost btn--sm" data-clear-filters>${TA.icon('x', { size: 13 })}Xoá lọc</button>` : ''}
+        </div>
 
-          <div class="notes-layout notebook__spread">
-            <aside class="stack notes-side" aria-label="Mục lục cuốn vở">
-              <label class="input-group"><span class="sr-only">Tìm ghi chú</span>${TA.icon('search')}
-                <input id="notes-search" class="input input--sm" type="search" value="${q}" placeholder="Tìm tiêu đề, nội dung, thẻ…" autocomplete="off"></label>
-
-              <div class="notes-toc">
-                <div class="notes-toc__head">
-                  <h2 class="xs muted" style="font-weight:600;text-transform:uppercase;letter-spacing:0.04em">Mục lục (${list.length})</h2>
+        ${sorted.length ? (groups.length ? html`
+          <div class="notes-groups">
+            ${groups.map((g) => html`
+              <section class="notes-group">
+                <h2 class="notes-group__head">
+                  <span>${g.label}</span>
+                  <span class="xs muted num">${g.items.length}</span>
+                </h2>
+                <div class="notes-group__list">
+                  ${g.items.map((item) => renderNoteRow(item, qState, today))}
                 </div>
-                ${list.length ? html`<div class="notes-list">${list.map((item) => {
-                  const active = !isNew && sel && sel.id === item.id;
-                  const tgtN = (item.targetWords || []).length;
-                  const hitN = (item.usedWords || []).length;
-                  const badge = noteBadge(item);
-                  return html`<a class="note-item${active ? ' is-active' : ''}" href="#/notes?id=${item.id}${q ? `&q=${encodeURIComponent(q)}` : ''}${tab !== 'all' ? `&kind=${tab}` : ''}"${active ? TA.h.raw(' aria-current="page"') : ''}>
-                    <div class="note-item__top">
-                      <span class="chip ${badge.cls}">${badge.label}</span>
-                      <span class="xs muted">${U.relativeDay(item.date, today)}</span>
-                      ${item.pinned ? html`<span class="xs muted" title="Đã ghim">${TA.icon('flag', { size: 12 })}</span>` : ''}
-                    </div>
-                    <div class="note-item__title">${item.title || (item.kind === 'journal' ? `Nhật ký ${U.fmtDate(item.date, 'short')}` : 'Trang chưa đặt tiêu đề')}</div>
-                    ${item.body ? html`<div class="note-item__snip">${previewSnippet(item.body)}</div>` : ''}
-                    <div class="note-item__meta xs muted">
-                      <span>${item.wordCount || 0} từ</span>
-                      ${item.kind === 'journal' && tgtN ? html`<span>· ${hitN}/${tgtN} từ FSRS</span>` : ''}
-                      ${item.ref && item.ref.label ? html`<span class="note-item__ref truncate">· ${TA.icon('link', { size: 11 })}${item.ref.label}</span>` : ''}
-                    </div>
-                  </a>`;
-                })}</div>` : V.empty({ icon: 'pen', title: all.length ? 'Chưa có trang nào trong mục này' : 'Cuốn vở còn trống', text: all.length ? 'Thử chuyển thẻ phân loại hoặc xoá từ tìm kiếm.' : 'Hãy viết ghi chú bài học đầu tiên hoặc nhật ký 5 phút.' })}
-              </div>
-
-              ${cornell.length ? html`<details class="note-cornell"${!all.length ? ' open' : ''}>
-                <summary class="small" style="font-weight:600;cursor:pointer">Ghi chú Cornell từ buổi học (${cornell.length})</summary>
-                <div class="stack-sm" style="margin-top:8px">${cornell.map((s) => html`
-                  <a class="list-item" href="#/session/${s.id}?tab=notes" style="padding:8px 4px">
-                    <div class="list-item__main">
-                      <div class="small truncate" style="font-weight:500">${TA.sessions.label(state, s)}</div>
-                      <div class="xs muted">${U.fmtDate(s.date, 'short')}</div>
-                    </div>
-                    ${TA.icon('arrow-right', { size: 15 })}
-                  </a>`)}</div>
-              </details>` : ''}
-            </aside>
-
-            <section class="note-editor note-page" data-paper="${paper}" aria-label="${isNew ? 'Tạo trang mới' : 'Chỉnh sửa trang'}">
-              <form id="note-form" class="stack" novalidate data-note-id="${sel ? sel.id : ''}" data-note-kind="${kind}" data-note-paper="${paper}">
-                <div class="note-head-bar">
-                  <div class="segmented" role="group" aria-label="Loại trang">
-                    <button type="button" data-set-kind="note" aria-pressed="${kind !== 'journal'}">${TA.icon('file', { size: 14 })}Ghi chú</button>
-                    <button type="button" data-set-kind="journal" aria-pressed="${kind === 'journal'}">${TA.icon('pen', { size: 14 })}Nhật ký</button>
-                  </div>
-
-                  <div class="note-paper-pick" role="group" aria-label="Kiểu giấy vở">
-                    ${PAPERS.map((p) => html`<button type="button" class="note-paper-btn${paper === p.id ? ' is-active' : ''}" data-set-paper="${p.id}" aria-pressed="${paper === p.id}" title="Giấy ${p.label}">${p.label}</button>`)}
-                  </div>
-
-                  ${!isNew ? html`<button type="button" class="btn btn--sm btn--ghost" data-pin aria-pressed="${!!sel.pinned}">${TA.icon('flag', { size: 15 })}${sel.pinned ? 'Bỏ ghim' : 'Ghim'}</button>` : ''}
-                </div>
-
-                ${!isNew && sel && sel.ref && sel.ref.href ? html`
-                  <div class="note-source">
-                    <span class="xs muted">Gắn với nguồn:</span>
-                    <a class="chip chip--info note-source__link" href="${U.safeUrl(sel.ref.href)}">${TA.icon('arrow-up-right', { size: 12 })}${sel.ref.label || 'Mở nguồn'}</a>
-                  </div>` : ''}
-
-                ${kind === 'journal' ? html`
-                  <div class="note-prompt">
-                    <div class="note-prompt__head">
-                      <span class="eyebrow">${promptObj ? promptObj.topic : 'Gợi ý viết hôm nay'}</span>
-                      <button type="button" class="btn btn--ghost btn--sm" data-next-prompt>${TA.icon('repeat', { size: 14 })}Đổi gợi ý</button>
-                    </div>
-                    <p class="note-prompt__q" lang="en" data-prompt-text>${promptText || (promptObj && promptObj.prompt) || ''}</p>
-                    ${promptObj ? html`<p class="xs muted" data-prompt-tip>${promptObj.tip}</p>` : ''}
-                    <input type="hidden" name="prompt" value="${promptText || (promptObj && promptObj.prompt) || ''}">
-                  </div>
-
-                  <div class="note-targets-wrap">
-                    <div class="note-targets__head">
-                      <span class="small" style="font-weight:500">Từ FSRS nên dùng thử <span class="muted num" data-note-hit-count>(Đã dùng ${usedSet.size}/${targets.length})</span></span>
-                      <button type="button" class="btn btn--ghost btn--sm" data-refresh-targets>${TA.icon('spark', { size: 14 })}Đổi từ gợi ý</button>
-                    </div>
-                    <div class="note-targets" data-targets-box>
-                      ${targets.length ? targets.map((t) => html`<button type="button" class="chip note-target${usedSet.has(t.word.toLowerCase()) ? ' is-used' : ''}" data-note-target="${t.word}" title="${t.meaning ? `${t.word}: ${t.meaning} (bấm để chèn)` : 'Bấm để chèn vào bài viết'}" lang="en">${TA.icon(usedSet.has(t.word.toLowerCase()) ? 'check' : 'plus', { size: 12 })}${t.word}</button>`)
-                        : html`<span class="xs muted">Thêm vài từ vào <a href="#/vocab">Sổ từ vựng</a> để nhận gợi ý từ cần ôn khi viết.</span>`}
-                    </div>
-                  </div>
-                ` : ''}
-
-                <div class="note-title-block">
-                  <label class="sr-only" for="note-title">Tiêu đề</label>
-                  <input id="note-title" class="note-title-input" name="title" value="${defaultTitle}" placeholder="${kind === 'journal' ? 'vd. A busy day at the office' : 'Tiêu đề trang vở…'}">
-                  <div class="note-meta-grid">
-                    <label class="field">
-                      <span class="field__label">Ngày ghi</span>
-                      <input class="input input--sm" type="date" name="date" value="${date}">
-                    </label>
-                    <label class="field">
-                      <span class="field__label">Thẻ (cách nhau dấu phẩy)</span>
-                      <input class="input input--sm" name="tags" value="${defaultTags}" placeholder="vd. part5, ngữ pháp, từ vựng">
-                    </label>
-                  </div>
-                </div>
-
-                <div class="note-toolbar" role="toolbar" aria-label="Công cụ định dạng trang vở">
-                  <div class="note-toolbar__tools">
-                    <button type="button" class="note-tool" data-md-fmt="bold" title="Đậm (**chữ**)" aria-label="Đậm"><b>B</b></button>
-                    <button type="button" class="note-tool" data-md-fmt="italic" title="Nghiêng (*chữ*)" aria-label="Nghiêng"><i>I</i></button>
-                    <button type="button" class="note-tool" data-md-fmt="mark" title="Highlight (==chữ==)" aria-label="Tô sáng"><mark>H</mark></button>
-                    <span class="note-toolbar__sep" aria-hidden="true"></span>
-                    <button type="button" class="note-tool" data-md-fmt="list" title="Danh sách gạch đầu dòng" aria-label="Danh sách">${TA.icon('list', { size: 15 })}</button>
-                    <button type="button" class="note-tool" data-md-fmt="check" title="Checklist (- [ ])" aria-label="Checklist">${TA.icon('check', { size: 15 })}</button>
-                    <span class="note-toolbar__sep" aria-hidden="true"></span>
-                    <label class="note-tool" title="Chèn ảnh (cũng có thể Ctrl+V hoặc kéo thả)" aria-label="Chèn ảnh">
-                      ${TA.icon('image', { size: 15 })}
-                      <span class="note-tool__lbl">Chèn ảnh</span>
-                      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" data-note-img-input>
-                    </label>
-                    <button type="button" class="note-tool" data-mm-toggle aria-expanded="false" title="Chèn sơ đồ tư duy Mermaid" aria-label="Chèn Mind map">
-                      ${TA.icon('layers', { size: 15 })}
-                      <span class="note-tool__lbl">Mind map</span>
-                    </button>
-                  </div>
-
-                  <div class="segmented note-toolbar__modes" role="group" aria-label="Chế độ xem">
-                    <button type="button" data-view-mode="write" aria-pressed="true">Viết</button>
-                    <button type="button" data-view-mode="split" aria-pressed="false">Song song</button>
-                    <button type="button" data-view-mode="read" aria-pressed="false">Đọc</button>
-                  </div>
-                </div>
-
-                <div class="note-mm-builder" data-mm-builder hidden>
-                  <div class="note-mm-builder__head">
-                    <span class="small" style="font-weight:600">Tạo nhanh sơ đồ tư duy (Mind map offline)</span>
-                    <button type="button" class="btn btn--ghost btn--sm" data-mm-close aria-label="Đóng">${TA.icon('x', { size: 14 })}</button>
-                  </div>
-                  <div class="note-mm-grid">
-                    <label class="field">
-                      <span class="field__label">Chủ đề trung tâm</span>
-                      <input class="input input--sm" type="text" data-mm-root placeholder="vd. Thì trong TOEIC">
-                    </label>
-                    <label class="field">
-                      <span class="field__label">Các nhánh (mỗi dòng 1 nhánh)</span>
-                      <textarea class="input input--sm" rows="3" data-mm-branches placeholder="Hiện tại đơn&#10;Quá khứ đơn&#10;Hiện tại hoàn thành"></textarea>
-                    </label>
-                  </div>
-                  <div class="row-wrap" style="justify-content:flex-end;gap:8px">
-                    <button type="button" class="btn btn--sm" data-mm-add-branch>${TA.icon('plus', { size: 14 })}Thêm nhánh</button>
-                    <button type="button" class="btn btn--primary btn--sm" data-mm-insert>${TA.icon('check', { size: 14 })}Chèn sơ đồ vào trang</button>
-                  </div>
-                </div>
-
-                <div class="note-workspace" data-workspace-mode="write" data-note-drop>
-                  <div class="note-pane note-pane--write">
-                    <div class="note-pane__meta">
-                      <label class="xs muted" for="note-body">${kind === 'journal' ? 'Bài viết tiếng Anh (dán Ctrl+V hoặc kéo thả ảnh)' : 'Nội dung Markdown (dán Ctrl+V hoặc kéo thả ảnh slide)'}</label>
-                      <div class="row-wrap" style="gap:10px">
-                        <span class="xs note-save-hint" data-note-dirty hidden>Chưa lưu</span>
-                        <span class="xs muted num" data-note-wc>${sel ? sel.wordCount || 0 : 0} từ</span>
-                      </div>
-                    </div>
-                    <textarea id="note-body" name="body" class="writing note-body" rows="12"${kind === 'journal' ? TA.h.raw(' lang="en"') : ''} placeholder="${kind === 'journal' ? 'Write 3–6 English sentences here. Try weaving in your FSRS target words above…' : 'Viết ghi chú bằng chữ thường hoặc Markdown (**đậm**, ==tô sáng==, - [ ] checklist, ```mermaid…)…'}">${defaultBody}</textarea>
-                  </div>
-                  <div class="note-pane note-pane--read" data-note-preview-wrap hidden>
-                    <div class="note-pane__meta"><span class="xs muted">Xem trước trang vở</span></div>
-                    <div class="prose note-preview" data-note-preview>${TA.markdown.render(defaultBody)}</div>
-                  </div>
-                </div>
-
-                <div class="note-foot row-wrap" style="justify-content:space-between">
-                  <div class="row-wrap">
-                    <button type="button" class="btn btn--sm" data-note-to-card>${TA.icon('plus')}Lưu chữ đang chọn thành thẻ</button>
-                    ${!isNew ? html`<button type="button" class="btn btn--danger btn--sm" data-note-delete>${TA.icon('trash')}Xoá</button>` : ''}
-                  </div>
-                  <button type="submit" class="btn btn--primary" data-note-save>${TA.icon('check')}Lưu <kbd style="margin-left:6px">Ctrl S</kbd></button>
-                </div>
-              </form>
-            </section>
+              </section>
+            `)}
           </div>
+        ` : html`
+          <div class="notes-group__list">
+            ${sorted.map((item) => renderNoteRow(item, qState, today))}
+          </div>
+        `) : V.empty({
+          icon: 'pen',
+          title: allEntries.length ? 'Không tìm thấy ghi chép phù hợp' : 'Chưa có ghi chép nào',
+          text: allEntries.length ? 'Thử đổi bộ lọc Part, chủ đề hoặc từ khoá tìm kiếm.' : 'Tạo trang ghi chép đầu tiên hoặc viết nhật ký tiếng Anh ngắn mỗi ngày.',
+        })}
+      </div>
+    `;
+  }
+
+  function renderDetail(ctx) {
+    const state = ctx.state;
+    const today = U.todayISO();
+    const tab = normalizeTab(ctx.query.kind);
+    const qState = {
+      kind: tab,
+      part: String(ctx.query.part || '').trim(),
+      topic: String(ctx.query.topic || '').trim(),
+      sort: normalizeSort(ctx.query.sort),
+      q: String(ctx.query.q || '').trim(),
+    };
+    const presetWord = String(ctx.query.word || '').trim();
+    const modeNew = ctx.query.new === 'journal' ? 'journal' : (ctx.query.new === 'note' || ctx.query.new === '1') ? 'note' : '';
+    const all = N().sorted(state);
+    const sel = !modeNew && ctx.query.id ? all.find((x) => x.id === ctx.query.id) : null;
+
+    if (!modeNew && ctx.query.id && !sel) {
+      return html`
+        <div class="note-detail-shell">
+          <div class="note-detail-bar">
+            <a class="btn btn--ghost btn--sm" href="#/notes${filterQS(qState)}" data-back-index>← Mục Ghi chép</a>
+          </div>
+          ${V.empty({ icon: 'file', title: 'Không tìm thấy trang ghi chép này', text: 'Ghi chép có thể đã bị xoá hoặc liên kết không còn hợp lệ.' })}
         </div>
       `;
+    }
+
+    const isNew = !!modeNew || !sel;
+    const kind = modeNew || (sel ? sel.kind : (tab === 'journal' ? 'journal' : 'note'));
+    const paper = N().cleanPaper
+      ? N().cleanPaper(sel ? sel.paper : (ctx.query.paper || (tab === 'vocab' ? 'cornell' : 'lined')))
+      : 'lined';
+    const initialMode = isNew ? 'write' : 'read';
+    const date = sel ? sel.date : today;
+    const promptObj = kind === 'journal' ? N().dailyPrompt(date) : null;
+    const promptText = sel ? (sel.prompt || '') : (promptObj ? promptObj.prompt : '');
+    const targets = sel && Array.isArray(sel.targetWords) && sel.targetWords.length
+      ? sel.targetWords.map((w) => {
+          const card = state.vocab.find((v) => v.word.toLowerCase() === String(w).toLowerCase());
+          return { word: w, meaning: card?.meaning || '' };
+        })
+      : (kind === 'journal' ? N().suggestWords(state, { today, limit: 5 }) : []);
+    const usedSet = new Set(N().matchUsedWords(sel ? sel.body : '', targets).map((w) => w.toLowerCase()));
+
+    const defaultTitle = sel ? sel.title : (presetWord || '');
+    const defaultTags = sel
+      ? (sel.tags || []).join(', ')
+      : (ctx.query.tags || (tab === 'vocab' || presetWord ? 'từ vựng' : ''));
+    const defaultParts = sel
+      ? (N().cleanParts ? N().cleanParts(sel.parts) : [])
+      : (qState.part && N().cleanParts ? N().cleanParts(qState.part) : []);
+    const defaultTopic = sel ? (sel.topic || '') : (qState.topic || '');
+    const matchedVocab = presetWord
+      ? state.vocab.find((v) => U.fold(v.word) === U.fold(presetWord))
+      : null;
+    const defaultBody = sel
+      ? sel.body
+      : (matchedVocab
+        ? `## ${matchedVocab.word}${matchedVocab.ipa ? ` ${matchedVocab.ipa}` : ''}\n- **Nghĩa:** ${matchedVocab.meaning || ''}\n${matchedVocab.collocations ? `- **Cụm từ:** ${matchedVocab.collocations}\n` : ''}${matchedVocab.example ? `- **Ví dụ:** ${matchedVocab.example}\n` : ''}${matchedVocab.note ? `- **Mẹo nhớ / Bẫy:** ${matchedVocab.note}\n` : ''}\n- [ ] Tự đặt 1 câu mới với "${matchedVocab.word}"`
+        : '');
+
+    const allEntries = N().unifiedEntries ? N().unifiedEntries(state) : all;
+    const topicSuggestions = [...new Set([
+      ...(N().TOPIC_SUGGESTIONS || []),
+      ...(N().collectTopics ? N().collectTopics(allEntries) : []),
+    ])];
+    const chkStats = N().checklistStats ? N().checklistStats(defaultBody) : { done: 0, total: 0 };
+    const pm = partMap();
+    const backHref = `#/notes${filterQS(qState)}`;
+
+    return html`
+      <div class="note-detail-shell">
+        <div class="note-detail-bar">
+          <a class="btn btn--ghost btn--sm note-back-link" href="${backHref}" data-back-index>← Mục Ghi chép</a>
+          <div class="note-detail-bar__right">
+            <span class="xs note-save-hint" data-note-dirty hidden>Chưa lưu</span>
+            <div class="segmented note-view-modes" role="group" aria-label="Chế độ xem">
+              <button type="button" data-view-mode="read" aria-pressed="${initialMode === 'read'}">Đọc</button>
+              <button type="button" data-view-mode="split" aria-pressed="${initialMode === 'split'}">Song song</button>
+              <button type="button" data-view-mode="write" aria-pressed="${initialMode === 'write'}">Viết</button>
+            </div>
+            <details class="note-paper-menu">
+              <summary class="btn btn--sm btn--ghost" aria-label="Chọn kiểu giấy">
+                ${TA.icon('layers', { size: 14 })}
+                <span data-paper-label>${paperLabel(paper)}</span>
+                ${TA.icon('chevron-down', { size: 13 })}
+              </summary>
+              <div class="note-paper-menu__pop" role="group" aria-label="Kiểu giấy vở">
+                ${PAPERS.map((p) => html`
+                  <button type="button" class="note-paper-btn${paper === p.id ? ' is-active' : ''}" data-set-paper="${p.id}" aria-pressed="${paper === p.id}">
+                    <span>${p.label}</span>
+                    ${paper === p.id ? TA.icon('check', { size: 13 }) : ''}
+                  </button>
+                `)}
+              </div>
+            </details>
+            ${!isNew ? html`<button type="button" class="btn btn--sm btn--ghost" data-pin aria-pressed="${!!sel.pinned}" title="${sel.pinned ? 'Bỏ ghim' : 'Ghim'}" aria-label="${sel.pinned ? 'Bỏ ghim' : 'Ghim'}">${TA.icon('flag', { size: 15 })}</button>` : ''}
+            ${!isNew ? html`<button type="button" class="btn btn--sm btn--ghost note-del-btn" data-note-delete title="Xoá ghi chép" aria-label="Xoá ghi chép">${TA.icon('trash', { size: 15 })}</button>` : ''}
+          </div>
+        </div>
+
+        <section class="note-page" data-paper="${paper}" aria-label="${isNew ? 'Tạo ghi chép mới' : 'Trang ghi chép'}">
+          <form id="note-form" class="note-form" novalidate data-note-id="${sel ? sel.id : ''}" data-note-kind="${kind}" data-note-paper="${paper}" data-note-parts="${defaultParts.join(',')}" data-initial-mode="${initialMode}">
+            ${!isNew && sel && sel.ref && sel.ref.href ? html`
+              <div class="note-source">
+                <span class="xs muted">Nguồn:</span>
+                <a class="chip chip--info note-source__link" href="${U.safeUrl(sel.ref.href)}">${TA.icon('arrow-up-right', { size: 12 })}${sel.ref.label || 'Mở nguồn'}</a>
+              </div>` : ''}
+
+            <label class="sr-only" for="note-title">Tiêu đề</label>
+            <textarea id="note-title" class="note-title-input" name="title" rows="1" placeholder="${kind === 'journal' ? 'vd. A busy day at the office' : 'Tiêu đề ghi chép…'}">${defaultTitle}</textarea>
+
+            <div class="note-props" aria-label="Thuộc tính ghi chép">
+              <div class="note-props__item">
+                <div class="segmented segmented--sm" role="group" aria-label="Loại trang">
+                  <button type="button" data-set-kind="note" aria-pressed="${kind !== 'journal'}">${TA.icon('file', { size: 13 })}Ghi chép</button>
+                  <button type="button" data-set-kind="journal" aria-pressed="${kind === 'journal'}">${TA.icon('pen', { size: 13 })}Nhật ký</button>
+                </div>
+              </div>
+
+              <label class="note-props__item note-props__date">
+                ${TA.icon('calendar', { size: 13 })}
+                <span class="sr-only">Ngày ghi</span>
+                <input class="note-prop-input" type="date" name="date" value="${date}">
+              </label>
+
+              <div class="note-props__item">
+                <details class="note-part-menu">
+                  <summary class="note-prop-btn" aria-label="Chọn Part TOEIC">
+                    ${TA.icon('target', { size: 13 })}
+                    <span data-parts-summary>${defaultParts.length ? defaultParts.map((id) => pm[id]?.short || id).join(', ') : 'Chọn Part'}</span>
+                  </summary>
+                  <div class="note-part-menu__pop" role="group" aria-label="Danh sách Part">
+                    ${partOptions().map((p) => html`
+                      <label class="note-part-opt">
+                        <input type="checkbox" value="${p.id}" data-part-opt${defaultParts.includes(p.id) ? TA.h.raw(' checked') : ''}>
+                        <span>${p.label}</span>
+                      </label>
+                    `)}
+                  </div>
+                </details>
+                <input type="hidden" name="parts" value="${defaultParts.join(',')}">
+              </div>
+
+              <label class="note-props__item note-props__topic">
+                ${TA.icon('book', { size: 13 })}
+                <span class="sr-only">Chủ đề</span>
+                <input class="note-prop-input" type="text" name="topic" list="note-topic-list" value="${defaultTopic}" placeholder="Chủ đề…">
+                <datalist id="note-topic-list">
+                  ${topicSuggestions.map((t) => html`<option value="${t}"></option>`)}
+                </datalist>
+              </label>
+
+              <label class="note-props__item note-props__tags">
+                ${TA.icon('clip', { size: 13 })}
+                <span class="sr-only">Thẻ</span>
+                <input class="note-prop-input" type="text" name="tags" value="${defaultTags}" placeholder="Thẻ (dấu phẩy)…">
+              </label>
+            </div>
+
+            ${kind === 'journal' ? html`
+              <div class="note-prompt">
+                <div class="note-prompt__head">
+                  <span class="eyebrow">${promptObj ? promptObj.topic : 'Gợi ý viết hôm nay'}</span>
+                  <button type="button" class="btn btn--ghost btn--sm" data-next-prompt>${TA.icon('repeat', { size: 14 })}Đổi gợi ý</button>
+                </div>
+                <p class="note-prompt__q" lang="en" data-prompt-text>${promptText || (promptObj && promptObj.prompt) || ''}</p>
+                ${promptObj ? html`<p class="xs muted" data-prompt-tip>${promptObj.tip}</p>` : ''}
+                <input type="hidden" name="prompt" value="${promptText || (promptObj && promptObj.prompt) || ''}">
+              </div>
+
+              <div class="note-targets-wrap">
+                <div class="note-targets__head">
+                  <span class="small" style="font-weight:500">Từ FSRS nên dùng thử <span class="muted num" data-note-hit-count>(Đã dùng ${usedSet.size}/${targets.length})</span></span>
+                  <button type="button" class="btn btn--ghost btn--sm" data-refresh-targets>${TA.icon('spark', { size: 14 })}Đổi từ gợi ý</button>
+                </div>
+                <div class="note-targets" data-targets-box>
+                  ${targets.length ? targets.map((t) => html`<button type="button" class="chip note-target${usedSet.has(t.word.toLowerCase()) ? ' is-used' : ''}" data-note-target="${t.word}" title="${t.meaning ? `${t.word}: ${t.meaning} (bấm để chèn)` : 'Bấm để chèn vào bài viết'}" lang="en">${TA.icon(usedSet.has(t.word.toLowerCase()) ? 'check' : 'plus', { size: 12 })}${t.word}</button>`)
+                    : html`<span class="xs muted">Thêm vài từ vào <a href="#/vocab">Từ vựng</a> để nhận gợi ý từ cần ôn khi viết.</span>`}
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="note-toolbar" role="toolbar" aria-label="Công cụ định dạng" data-note-toolbar${initialMode === 'read' ? TA.h.raw(' hidden') : ''}>
+              <div class="note-toolbar__tools">
+                <button type="button" class="note-tool" data-md-fmt="bold" title="Đậm (**chữ**)" aria-label="Đậm"><b>B</b></button>
+                <button type="button" class="note-tool" data-md-fmt="italic" title="Nghiêng (*chữ*)" aria-label="Nghiêng"><i>I</i></button>
+                <button type="button" class="note-tool" data-md-fmt="mark" title="Highlight (==chữ==)" aria-label="Tô sáng"><mark>H</mark></button>
+                <span class="note-toolbar__sep" aria-hidden="true"></span>
+                <button type="button" class="note-tool" data-md-fmt="h2" title="Tiêu đề mục (##)" aria-label="Tiêu đề mục">H2</button>
+                <button type="button" class="note-tool" data-md-fmt="list" title="Danh sách gạch đầu dòng" aria-label="Danh sách">${TA.icon('list', { size: 15 })}</button>
+                <button type="button" class="note-tool" data-md-fmt="check" title="Checklist (- [ ])" aria-label="Checklist">${TA.icon('check', { size: 15 })}</button>
+                <span class="note-toolbar__sep" aria-hidden="true"></span>
+                <label class="note-tool" title="Chèn ảnh (cũng có thể Ctrl+V hoặc kéo thả)" aria-label="Chèn ảnh">
+                  ${TA.icon('image', { size: 15 })}
+                  <span class="note-tool__lbl">Ảnh</span>
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" data-note-img-input>
+                </label>
+                <button type="button" class="note-tool" data-mm-toggle aria-expanded="false" title="Chèn sơ đồ tư duy Mermaid" aria-label="Chèn Mind map">
+                  ${TA.icon('layers', { size: 15 })}
+                  <span class="note-tool__lbl">Mind map</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="note-mm-builder" data-mm-builder hidden>
+              <div class="note-mm-builder__head">
+                <span class="small" style="font-weight:600">Tạo nhanh sơ đồ tư duy (Mind map offline)</span>
+                <button type="button" class="btn btn--ghost btn--sm" data-mm-close aria-label="Đóng">${TA.icon('x', { size: 14 })}</button>
+              </div>
+              <div class="note-mm-grid">
+                <label class="field">
+                  <span class="field__label">Chủ đề trung tâm</span>
+                  <input class="input input--sm" type="text" data-mm-root placeholder="vd. Thì trong TOEIC">
+                </label>
+                <label class="field">
+                  <span class="field__label">Các nhánh (mỗi dòng 1 nhánh)</span>
+                  <textarea class="input input--sm" rows="3" data-mm-branches placeholder="Hiện tại đơn&#10;Quá khứ đơn&#10;Hiện tại hoàn thành"></textarea>
+                </label>
+              </div>
+              <div class="row-wrap" style="justify-content:flex-end;gap:8px">
+                <button type="button" class="btn btn--sm" data-mm-add-branch>${TA.icon('plus', { size: 14 })}Thêm nhánh</button>
+                <button type="button" class="btn btn--primary btn--sm" data-mm-insert>${TA.icon('check', { size: 14 })}Chèn sơ đồ</button>
+              </div>
+            </div>
+
+            <div class="note-workspace" data-workspace-mode="${initialMode}" data-note-drop>
+              <div class="note-pane note-pane--write"${initialMode === 'read' ? TA.h.raw(' hidden') : ''}>
+                <textarea id="note-body" name="body" class="writing note-body" rows="14"${kind === 'journal' ? TA.h.raw(' lang="en"') : ''} placeholder="${kind === 'journal' ? 'Write 3–6 English sentences here. Try weaving in your FSRS target words above…' : 'Viết ghi chép bằng chữ thường hoặc Markdown (**đậm**, ==tô sáng==, - [ ] checklist, ```mermaid…)…'}">${defaultBody}</textarea>
+              </div>
+              <div class="note-pane note-pane--read" data-note-preview-wrap${initialMode === 'write' ? TA.h.raw(' hidden') : ''}>
+                <div class="prose note-preview" data-note-preview>${defaultBody.trim() ? TA.markdown.render(defaultBody, { interactive: true }) : html`<p class="muted">Trang chưa có nội dung. Bấm <b>Viết</b> (hoặc nhấp đúp) để bắt đầu.</p>`}</div>
+              </div>
+            </div>
+
+            <div class="note-foot">
+              <div class="row-wrap" style="gap:8px">
+                <button type="button" class="btn btn--sm btn--ghost" data-note-to-card>${TA.icon('plus', { size: 14 })}Lưu chữ đang chọn thành thẻ</button>
+                <span class="note-check-badge num" data-note-check-stats${chkStats.total ? '' : TA.h.raw(' hidden')}>${TA.icon('check', { size: 12 })}${chkStats.done}/${chkStats.total}</span>
+                <span class="xs muted num" data-note-wc>${sel ? sel.wordCount || 0 : 0} từ</span>
+              </div>
+              <button type="submit" class="btn btn--primary btn--sm" data-note-save>${TA.icon('check', { size: 14 })}Lưu <kbd style="margin-left:4px">Ctrl S</kbd></button>
+            </div>
+          </form>
+        </section>
+      </div>
+    `;
+  }
+
+  TA.registry.page({
+    id: 'notes', path: '/notes', title: 'Ghi chép',
+    nav: { section: 'kho', label: 'Ghi chép', icon: 'file', order: 35, keywords: 'ghi chep ghi chu nhat ky tieng anh journal markdown cuon vo mermaid notion',
+      badge: (state) => (state.notes || []).length, badgeTone: 'neutral' },
+    render(ctx) {
+      const hasDetail = !!(ctx.query.id || ctx.query.new);
+      return hasDetail ? renderDetail(ctx) : renderIndex(ctx);
     },
     mount(root, ctx) {
       const form = root.querySelector('#note-form');
-      if (!form) return;
+
+      // --- Màn 1: Mục Ghi chép ---
+      if (!form) {
+        const searchEl = root.querySelector('#notes-search');
+        if (searchEl) {
+          const applySearch = U.debounce(() => { ctx.setQuery({ q: searchEl.value.trim(), id: '', new: '', word: '' }); }, 220);
+          ctx.cleanup(() => applySearch.cancel());
+          searchEl.addEventListener('input', applySearch);
+        }
+        ctx.on('click', '[data-filter]', (e, b) => {
+          const nextTab = b.dataset.filter;
+          ctx.setQuery({ kind: nextTab === 'all' ? '' : nextTab, id: '', new: '', word: '' });
+        });
+        ctx.on('click', '[data-new]', (e, b) => {
+          ctx.setQuery({ new: b.dataset.new, id: '', word: '' });
+        });
+        ctx.on('change', '[data-part-filter]', (e, el) => {
+          ctx.setQuery({ part: el.value || '', id: '', new: '' });
+        });
+        ctx.on('change', '[data-topic-filter]', (e, el) => {
+          ctx.setQuery({ topic: el.value || '', id: '', new: '' });
+        });
+        ctx.on('change', '[data-sort]', (e, el) => {
+          ctx.setQuery({ sort: el.value && el.value !== 'date-desc' ? el.value : '', id: '', new: '' });
+        });
+        ctx.on('click', '[data-clear-filters]', () => {
+          ctx.setQuery({ kind: '', part: '', topic: '', q: '', sort: '' });
+        });
+        return;
+      }
+
+      // --- Màn 2: Trang Ghi chép ---
       const pageEl = root.querySelector('.note-page');
       const wsEl = root.querySelector('.note-workspace');
+      const toolbarEl = form.querySelector('[data-note-toolbar]');
+      const titleEl = form.elements.title;
       const bodyEl = form.elements.body;
+      const partsHidden = form.elements.parts;
+      const partsSummary = form.querySelector('[data-parts-summary]');
       const previewWrap = form.querySelector('[data-note-preview-wrap]');
       const previewEl = form.querySelector('[data-note-preview]');
       const dirtyEl = root.querySelector('[data-note-dirty]');
       const wcEl = form.querySelector('[data-note-wc]');
+      const chkEl = form.querySelector('[data-note-check-stats]');
       const hitEl = form.querySelector('[data-note-hit-count]');
       const mmBox = form.querySelector('[data-mm-builder]');
       const mmToggle = form.querySelector('[data-mm-toggle]');
+      const paperMenu = root.querySelector('.note-paper-menu');
+      const paperLbl = root.querySelector('[data-paper-label]');
 
       let dirty = false;
-      let viewMode = 'write';
+      let viewMode = form.dataset.initialMode || (form.dataset.noteId ? 'read' : 'write');
       let promptOffset = 0;
       const curId = form.dataset.noteId || '';
       let currentTargets = [...root.querySelectorAll('[data-note-target]')].map((b) => b.dataset.noteTarget);
 
+      autoSizeTextarea(titleEl);
+
       const setDirty = (v) => { dirty = !!v; if (dirtyEl) dirtyEl.hidden = !dirty; };
+
+      const updateCheckStats = () => {
+        if (!chkEl || !bodyEl || !N().checklistStats) return;
+        const st = N().checklistStats(bodyEl.value);
+        chkEl.hidden = !st.total;
+        chkEl.textContent = `${st.done}/${st.total}`;
+      };
 
       const refreshPreview = () => {
         if (!previewEl || !bodyEl) return;
-        previewEl.innerHTML = String(TA.markdown.render(bodyEl.value));
+        const raw = bodyEl.value;
+        previewEl.innerHTML = String(raw.trim()
+          ? TA.markdown.render(raw, { interactive: true })
+          : html`<p class="muted">Trang chưa có nội dung. Bấm <b>Viết</b> (hoặc nhấp đúp) để bắt đầu.</p>`);
         if (TA.media && TA.media.hydrate) TA.media.hydrate(previewEl);
+        updateCheckStats();
       };
 
       const applyViewMode = (mode) => {
         viewMode = ['write', 'split', 'read'].includes(mode) ? mode : 'write';
         if (wsEl) wsEl.dataset.workspaceMode = viewMode;
-        form.querySelectorAll('[data-view-mode]').forEach((x) => {
+        if (toolbarEl) toolbarEl.hidden = viewMode === 'read';
+        root.querySelectorAll('[data-view-mode]').forEach((x) => {
           x.setAttribute('aria-pressed', String(x.dataset.viewMode === viewMode));
         });
         const writePane = wsEl?.querySelector('.note-pane--write');
@@ -407,50 +648,64 @@
       // keepDom: chữ đang gõ chỉ nằm trong ô, nên đổi ghi chú, lọc, tìm (cùng trang, khác query) cũng hỏi trước
       ctx.guard(() => (dirty ? {
         title: 'Chưa lưu nội dung',
-        message: 'Bạn có thay đổi chưa lưu trong ghi chú/nhật ký. Rời trang mà không lưu?',
+        message: 'Bạn có thay đổi chưa lưu trong ghi chép. Rời trang mà không lưu?',
         confirmLabel: 'Rời trang',
       } : false), { keepDom: true });
+
       const saveFirst = () => {
         if (!dirty) return false;
         TA.ui.toast('Lưu nội dung đang viết trước đã', { type: 'info' });
         return true;
       };
 
-      const searchEl = root.querySelector('#notes-search');
-      if (searchEl) {
-        const applySearch = U.debounce(() => { ctx.setQuery({ q: searchEl.value.trim(), id: '', new: '', word: '' }); }, 220);
-        ctx.cleanup(() => applySearch.cancel());
-        searchEl.addEventListener('input', applySearch);
-      }
-
-      ctx.on('click', '[data-filter]', (e, b) => {
-        const nextTab = b.dataset.filter;
-        ctx.setQuery({ kind: nextTab === 'all' ? '' : nextTab, id: '', new: '', word: '' });
-      });
-      ctx.on('click', '[data-new]', (e, b) => { ctx.setQuery({ new: b.dataset.new, id: '', word: '' }); });
       ctx.on('click', '[data-set-kind]', (e, b) => {
         const nextKind = b.dataset.setKind;
         if (!curId) { ctx.setQuery({ new: nextKind }); return; }
         if (saveFirst()) return;
         TA.store.update((s) => N().update(s, curId, { kind: nextKind }));
-        TA.ui.toast(nextKind === 'journal' ? 'Đã chuyển sang Nhật ký tiếng Anh' : 'Đã chuyển sang Ghi chú');
+        TA.ui.toast(nextKind === 'journal' ? 'Đã chuyển sang Nhật ký tiếng Anh' : 'Đã chuyển sang Ghi chép');
       });
 
       ctx.on('click', '[data-set-paper]', (e, b) => {
         const nextPaper = N().cleanPaper ? N().cleanPaper(b.dataset.setPaper) : b.dataset.setPaper;
         form.dataset.notePaper = nextPaper;
         if (pageEl) pageEl.dataset.paper = nextPaper;
-        form.querySelectorAll('[data-set-paper]').forEach((x) => {
+        if (paperLbl) paperLbl.textContent = paperLabel(nextPaper);
+        root.querySelectorAll('[data-set-paper]').forEach((x) => {
           const on = x.dataset.setPaper === nextPaper;
           x.classList.toggle('is-active', on);
           x.setAttribute('aria-pressed', String(on));
         });
+        if (paperMenu) paperMenu.open = false;
         if (curId) {
           TA.store.update((s) => N().update(s, curId, { paper: nextPaper }), { quiet: true });
         } else {
           setDirty(true);
         }
       });
+
+      // Chọn nhiều Part trong popover
+      ctx.on('change', '[data-part-opt]', () => {
+        const boxes = [...form.querySelectorAll('[data-part-opt]')];
+        const picked = N().cleanParts(boxes.filter((c) => c.checked).map((c) => c.value));
+        form.dataset.noteParts = picked.join(',');
+        if (partsHidden) partsHidden.value = picked.join(',');
+        if (partsSummary) {
+          const pm = partMap();
+          partsSummary.textContent = picked.length ? picked.map((id) => pm[id]?.short || id).join(', ') : 'Chọn Part';
+        }
+        setDirty(true);
+      });
+
+      // Đóng popover giấy/part khi bấm ra ngoài
+      const onDocClick = (e) => {
+        if (!e.target || !e.target.closest) return;
+        if (paperMenu && paperMenu.open && !e.target.closest('.note-paper-menu')) paperMenu.open = false;
+        const partMenu = form.querySelector('.note-part-menu');
+        if (partMenu && partMenu.open && !e.target.closest('.note-part-menu')) partMenu.open = false;
+      };
+      document.addEventListener('click', onDocClick);
+      ctx.cleanup(() => document.removeEventListener('click', onDocClick));
 
       const syncPreviewDebounced = U.debounce(() => {
         if (viewMode === 'split') refreshPreview();
@@ -461,6 +716,7 @@
         if (!bodyEl) return;
         const text = bodyEl.value;
         if (wcEl) wcEl.textContent = `${N().wordCount(text)} từ`;
+        updateCheckStats();
         const used = new Set(N().matchUsedWords(text, currentTargets).map((w) => w.toLowerCase()));
         form.querySelectorAll('[data-note-target]').forEach((chip) => {
           const w = (chip.dataset.noteTarget || '').toLowerCase();
@@ -477,32 +733,52 @@
 
       form.addEventListener('input', (e) => {
         const inMm = !!(mmBox && typeof mmBox.contains === 'function' && e.target && mmBox.contains(e.target));
-        if (e.target && e.target.closest && e.target.closest('input, textarea') && !inMm) setDirty(true);
+        const isPartOpt = !!(e.target && e.target.dataset && 'partOpt' in e.target.dataset);
+        if (e.target && e.target.closest && e.target.closest('input, textarea') && !inMm && !isPartOpt) setDirty(true);
+        if (e.target === titleEl) autoSizeTextarea(titleEl);
         if (e.target === bodyEl) syncLive({ animate: true });
       });
 
-      ctx.on('click', '[data-view-mode]', (e, b) => applyViewMode(b.dataset.viewMode));
+      // Checklist tương tác ở chế độ Đọc / Song song
       if (previewEl) {
+        previewEl.addEventListener('change', (e) => {
+          const inp = e.target && e.target.closest ? e.target.closest('[data-check-toggle]') : null;
+          if (!inp || !bodyEl || !N().toggleChecklistLine) return;
+          const idx = Number(inp.dataset.checkIdx);
+          if (!Number.isInteger(idx) || idx < 0) return;
+          bodyEl.value = N().toggleChecklistLine(bodyEl.value, idx);
+          if (wcEl) wcEl.textContent = `${N().wordCount(bodyEl.value)} từ`;
+          if (curId && !dirty) {
+            TA.store.update((s) => N().update(s, curId, { body: bodyEl.value }), { quiet: true });
+          } else {
+            setDirty(true);
+          }
+          refreshPreview();
+        });
         previewEl.addEventListener('dblclick', (e) => {
-          if (e.target && e.target.closest('.note-img, details, summary, a, button')) return;
+          if (e.target && e.target.closest('.note-img, details, summary, a, button, input, label')) return;
           applyViewMode('write');
         });
       }
+
+      ctx.on('click', '[data-view-mode]', (e, b) => applyViewMode(b.dataset.viewMode));
 
       // Thanh công cụ Markdown
       ctx.on('click', '[data-md-fmt]', (e, b) => {
         const fmt = b.dataset.mdFmt;
         if (!bodyEl) return;
+        const needNl = bodyEl.value && !bodyEl.value.endsWith('\n') ? '\n' : '';
         if (fmt === 'bold') insertAtCursor(bodyEl, '', { wrapBefore: '**', wrapAfter: '**', placeholder: 'chữ đậm' });
         else if (fmt === 'italic') insertAtCursor(bodyEl, '', { wrapBefore: '*', wrapAfter: '*', placeholder: 'chữ nghiêng' });
         else if (fmt === 'mark') insertAtCursor(bodyEl, '', { wrapBefore: '==', wrapAfter: '==', placeholder: 'ý quan trọng' });
-        else if (fmt === 'list') insertAtCursor(bodyEl, `${bodyEl.value && !bodyEl.value.endsWith('\n') ? '\n' : ''}- Ý chính`);
-        else if (fmt === 'check') insertAtCursor(bodyEl, `${bodyEl.value && !bodyEl.value.endsWith('\n') ? '\n' : ''}- [ ] Việc cần ôn`);
+        else if (fmt === 'h2') insertAtCursor(bodyEl, `${needNl}## Tiêu đề mục`);
+        else if (fmt === 'list') insertAtCursor(bodyEl, `${needNl}- Ý chính`);
+        else if (fmt === 'check') insertAtCursor(bodyEl, `${needNl}- [ ] Việc cần ôn`);
         setDirty(true);
         syncLive({ animate: false });
       });
 
-      // Dán ảnh Ctrl+V, kéo thả hoặc bấm nút Chèn ảnh
+      // Dán ảnh Ctrl+V, kéo thả hoặc bấm nút Ảnh
       let uploadingImg = false;
       const insertNoteImage = async (file) => {
         if (uploadingImg || !bodyEl) return;
@@ -518,7 +794,7 @@
           setDirty(true);
           syncLive({ animate: false });
           if (viewMode === 'split' || viewMode === 'read') refreshPreview();
-          TA.ui.toast('Đã chèn ảnh vào trang vở');
+          TA.ui.toast('Đã chèn ảnh vào ghi chép');
         } catch (err) {
           TA.ui.toast(err.message || 'Không chèn được ảnh', { type: 'error' });
         } finally {
@@ -556,7 +832,7 @@
         brEl.focus();
       });
       ctx.on('click', '[data-mm-insert]', () => {
-        const rootTxt = mmBox?.querySelector('[data-mm-root]')?.value || form.elements.title?.value || 'Chủ đề';
+        const rootTxt = mmBox?.querySelector('[data-mm-root]')?.value || titleEl?.value || 'Chủ đề';
         const brLines = (mmBox?.querySelector('[data-mm-branches]')?.value || '').split('\n');
         const snippet = buildMindmapTemplate(rootTxt, brLines);
         const prefix = bodyEl.value && !/\n\n$/.test(bodyEl.value.slice(0, bodyEl.selectionStart ?? bodyEl.value.length)) ? '\n\n' : '';
@@ -596,6 +872,7 @@
       ctx.on('click', '[data-note-target]', (e, b) => {
         const w = b.dataset.noteTarget;
         if (!w || !bodyEl) return;
+        if (viewMode === 'read') applyViewMode('write');
         const start = bodyEl.selectionStart ?? bodyEl.value.length;
         const end = bodyEl.selectionEnd ?? bodyEl.value.length;
         const before = bodyEl.value.slice(0, start);
@@ -634,7 +911,7 @@
 
       ctx.on('click', '[data-note-delete]', async () => {
         if (!curId) return;
-        const ok = await TA.ui.confirm({ title: 'Xoá trang vở này?', message: 'Nội dung đã viết sẽ bị xoá vĩnh viễn.', confirmLabel: 'Xoá', danger: true });
+        const ok = await TA.ui.confirm({ title: 'Xoá ghi chép này?', message: 'Nội dung đã viết sẽ bị xoá vĩnh viễn.', confirmLabel: 'Xoá', danger: true });
         if (!ok) return;
         setDirty(false);
         TA.store.update((s) => N().remove(s, curId));
@@ -643,19 +920,25 @@
       });
 
       const save = () => {
+        const curNote = curId ? N().get(TA.store.get(), curId) : null;
+        const rawParts = partsHidden
+          ? partsHidden.value
+          : (form.dataset.noteParts || (curNote && curNote.parts) || '');
         const data = {
           kind: form.dataset.noteKind === 'journal' ? 'journal' : 'note',
           paper: N().cleanPaper ? N().cleanPaper(form.dataset.notePaper) : 'lined',
           date: form.elements.date.value || U.todayISO(),
-          title: form.elements.title.value,
-          tags: form.elements.tags.value,
-          body: bodyEl.value,
+          title: titleEl ? titleEl.value : '',
+          tags: form.elements.tags ? form.elements.tags.value : '',
+          parts: N().cleanParts ? N().cleanParts(rawParts) : [],
+          topic: form.elements.topic ? form.elements.topic.value : (curNote ? curNote.topic || '' : ''),
+          body: bodyEl ? bodyEl.value : '',
           prompt: form.elements.prompt ? form.elements.prompt.value : '',
           targetWords: currentTargets,
         };
         if (!data.body.trim() && !data.title.trim()) {
           TA.ui.toast('Viết vài chữ trước khi lưu', { type: 'info' });
-          bodyEl.focus();
+          bodyEl?.focus();
           return;
         }
         let saved = null;
@@ -663,7 +946,7 @@
         TA.store.update((s) => {
           saved = curId ? N().update(s, curId, data) : N().add(s, data);
         });
-        TA.ui.toast(data.kind === 'journal' ? 'Đã lưu nhật ký' : 'Đã lưu trang vở');
+        TA.ui.toast(data.kind === 'journal' ? 'Đã lưu nhật ký' : 'Đã lưu ghi chép');
         if (!curId && saved) ctx.setQuery({ id: saved.id, new: '', word: '' });
       };
 

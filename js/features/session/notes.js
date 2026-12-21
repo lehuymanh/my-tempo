@@ -14,12 +14,19 @@
     render({ session: s, query, today }) {
       const n = s.notes || {};
       const quiz = query.quiz === '1';
+      const preview = !quiz && query.preview === '1';
       const recall = TA.sessions.recallDue(TA.store.get(), today).find((r) => r.session.id === s.id);
       const cues = (n.cues || '').split('\n').map((x) => x.trim()).filter(Boolean);
+      const cuesText = n.cues || '';
+      const mainText = n.main || '';
+      const summaryText = n.summary || '';
       return html`<div class="stack" style="gap:18px">
-        <div class="row-wrap" style="justify-content:space-between">
+        <div class="row-wrap" style="justify-content:space-between;gap:12px">
           <p class="small muted" style="max-width:56ch">Cột trái: câu hỏi hoặc từ khoá. Cột phải: ghi chú trong giờ. Cuối cùng tóm tắt 2–3 câu. Khi ôn, che cột phải và tự trả lời các câu hỏi gợi ý.</p>
-          <button type="button" class="btn ${quiz ? 'btn--primary' : ''}" data-quiz aria-pressed="${quiz}">${TA.icon(quiz ? 'eye' : 'eye-off')}${quiz ? 'Hiện ghi chú' : 'Tự kiểm tra'}</button>
+          <div class="row-wrap" style="gap:8px">
+            <button type="button" class="btn ${preview ? 'btn--primary' : ''}" data-preview aria-pressed="${preview}">${TA.icon(preview ? 'pen' : 'eye')}${preview ? 'Soạn thảo' : 'Xem trước'}</button>
+            <button type="button" class="btn ${quiz ? 'btn--primary' : ''}" data-quiz aria-pressed="${quiz}">${TA.icon(quiz ? 'eye' : 'eye-off')}${quiz ? 'Hiện ghi chú' : 'Tự kiểm tra'}</button>
+          </div>
         </div>
 
         ${quiz ? html`<div class="callout">${TA.icon('brain')}<div>
@@ -27,22 +34,35 @@
           ${cues.length ? html`<ol style="margin:10px 0 0;padding-left:1.2em">${cues.map((c) => html`<li>${c}</li>`)}</ol>` : html`<p style="margin-top:6px">Chưa có câu gợi ý. Hãy viết vài câu hỏi ở cột trái.</p>`}
         </div></div>` : ''}
 
-        <div class="cornell cornell--paper${quiz ? ' is-quiz' : ''}" data-paper="cornell">
+        ${preview ? html`<div class="cornell cornell--paper cornell--preview" data-paper="cornell">
+          <div>
+            <div class="cornell__label"><span>Câu hỏi gợi ý / từ khoá</span></div>
+            <div class="prose cornell__md">${cuesText.trim() ? TA.markdown.render(cuesText) : html`<p class="small muted">Chưa có câu hỏi gợi ý.</p>`}</div>
+          </div>
+          <div>
+            <div class="cornell__label"><span>Ghi chú chính</span></div>
+            <div class="prose cornell__md">${mainText.trim() ? TA.markdown.render(mainText) : html`<p class="small muted">Chưa có nội dung ghi chú.</p>`}</div>
+          </div>
+          <div class="cornell__summary">
+            <div class="cornell__label"><span>Tóm tắt</span></div>
+            <div class="prose cornell__md">${summaryText.trim() ? TA.markdown.render(summaryText) : html`<p class="small muted">Chưa có tóm tắt.</p>`}</div>
+          </div>
+        </div>` : html`<div class="cornell cornell--paper${quiz ? ' is-quiz' : ''}" data-paper="cornell">
           <div>
             <label class="cornell__label" for="f-cues"><span>Câu hỏi gợi ý / từ khoá</span></label>
-            <textarea id="f-cues" class="writing" data-field="notes.cues" placeholder="Giữa be và V3 cần từ loại gì?&#10;3 hậu tố danh từ?">${n.cues || ''}</textarea>
+            <textarea id="f-cues" class="writing" data-field="notes.cues" placeholder="Giữa be và V3 cần từ loại gì?&#10;3 hậu tố danh từ?">${cuesText}</textarea>
           </div>
           <div class="cornell__hide"${attr('inert', quiz)}>
-            <label class="cornell__label" for="f-main"><span>Ghi chú (hỗ trợ dán ảnh Ctrl+V)</span></label>
-            <textarea id="f-main" class="writing" data-field="notes.main" placeholder="Ghi ý chính, ví dụ của thầy cô, mẹo làm bài…">${n.main || ''}</textarea>
+            <label class="cornell__label" for="f-main"><span>Ghi chú (hỗ trợ Markdown & dán ảnh Ctrl+V)</span></label>
+            <textarea id="f-main" class="writing" data-field="notes.main" placeholder="Ghi ý chính, ví dụ của thầy cô, mẹo làm bài…">${mainText}</textarea>
             <div class="cornell__veil">${TA.icon('eye-off')}<span>Nhớ lại trước, xem sau.</span></div>
           </div>
           <div class="cornell__summary cornell__hide"${attr('inert', quiz)}>
             <label class="cornell__label" for="f-summary"><span>Tóm tắt (2–3 câu, bằng lời của bạn)</span></label>
-            <textarea id="f-summary" class="writing" data-field="notes.summary" placeholder="Điều quan trọng nhất của buổi hôm nay là…">${n.summary || ''}</textarea>
+            <textarea id="f-summary" class="writing" data-field="notes.summary" placeholder="Điều quan trọng nhất của buổi hôm nay là…">${summaryText}</textarea>
             <div class="cornell__veil"></div>
           </div>
-        </div>
+        </div>`}
 
         ${s.status === 'done' ? html`<div class="row-wrap">
           <button type="button" class="btn ${recall ? 'btn--primary' : ''}" data-recall>${TA.icon('check')}Đã tự kiểm tra hôm nay</button>
@@ -51,9 +71,15 @@
       </div>`;
     },
     mount(root, ctx, s) {
-      root.querySelector('[data-quiz]').addEventListener('click', () => {
-        ctx.setQuery({ quiz: ctx.query.quiz === '1' ? '' : '1' });
+      root.querySelector('[data-preview]')?.addEventListener('click', () => {
+        ctx.setQuery({ preview: ctx.query.preview === '1' ? '' : '1', quiz: '' });
       });
+      root.querySelector('[data-quiz]')?.addEventListener('click', () => {
+        ctx.setQuery({ quiz: ctx.query.quiz === '1' ? '' : '1', preview: '' });
+      });
+      if (ctx.query.preview === '1' && TA.media && TA.media.hydrate) {
+        TA.media.hydrate(root);
+      }
       const mainEl = root.querySelector('#f-main');
       if (mainEl && TA.media && TA.media.bindPicker && TA.media.putNoteImage) {
         const off = TA.media.bindPicker({

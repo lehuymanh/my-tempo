@@ -63,18 +63,24 @@
     return out;
   }
 
-  function render(src) {
+  function render(src, opts = {}) {
+    const interactive = !!(opts && opts.interactive);
     const lines = esc(String(src || '')).replace(/\r\n?/g, '\n').split('\n');
     const out = [];
+    let checkIdx = 0;
     let i = 0;
     while (i < lines.length) {
       const line = lines[i];
 
-      if (/^```/.test(line)) {
-        const lang = line.slice(3).trim().toLowerCase();
+      const fenceMatch = /^(`{3,}|~{3,})/.exec(line);
+      if (fenceMatch) {
+        const ch = fenceMatch[1][0];
+        const len = fenceMatch[1].length;
+        const lang = line.slice(len).trim().toLowerCase();
+        const closeRe = new RegExp(`^${ch}{${len},}\\s*$`);
         const buf = [];
         i++;
-        while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+        while (i < lines.length && !closeRe.test(lines[i])) buf.push(lines[i++]);
         i++;
         const rawCode = buf.join('\n');
         if (lang === 'mermaid' && TA.mermaidLite && typeof TA.mermaidLite.render === 'function') {
@@ -119,13 +125,17 @@
       if (/^\s*[-*+]\s+/.test(line)) {
         const buf = [];
         while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) buf.push(lines[i++].replace(/^\s*[-*+]\s+/, ''));
-        const isChecklist = buf.some((b) => /^\[([ xX])\]\s+/.test(b));
+        const isChecklist = buf.some((b) => /^\[([ xX])\](?:\s+|$)/.test(b));
         if (isChecklist) {
           out.push('<ul class="md-checklist">' + buf.map((b) => {
-            const cm = /^\[([ xX])\]\s+(.*)$/.exec(b);
+            const cm = /^\[([ xX])\](?:\s+(.*))?$/.exec(b);
             if (!cm) return `<li>${inline(b)}</li>`;
             const done = cm[1].toLowerCase() === 'x';
-            return `<li class="md-check md-check--${done ? 'done' : 'todo'}"><label class="md-check__label"><input type="checkbox"${done ? ' checked' : ''} disabled><span>${inline(cm[2])}</span></label></li>`;
+            const idx = checkIdx++;
+            const attrs = interactive
+              ? ` data-check-idx="${idx}" data-check-toggle`
+              : ' disabled';
+            return `<li class="md-check md-check--${done ? 'done' : 'todo'}"><label class="md-check__label"><input type="checkbox"${done ? ' checked' : ''}${attrs}><span>${inline(cm[2] || '')}</span></label></li>`;
           }).join('') + '</ul>');
         } else {
           out.push('<ul>' + buf.map((b) => `<li>${inline(b)}</li>`).join('') + '</ul>');
@@ -152,7 +162,7 @@
 
       const buf = [];
       // Dừng đoạn văn ở dòng --- / *** ngay dưới chữ (không cần dòng trống) để thành <hr>
-      while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|```|&gt;|\s*[-*+]\s|\s*\d+[.)]\s|\||(-{3,}|\*{3,})\s*$|!\[[^[\]]*\]\([^)\s[]+\)\s*$)/.test(lines[i])) buf.push(lines[i++]);
+      while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|`{3,}|~{3,}|&gt;|\s*[-*+]\s|\s*\d+[.)]\s|\||(-{3,}|\*{3,})\s*$|!\[[^[\]]*\]\([^)\s[]+\)\s*$)/.test(lines[i])) buf.push(lines[i++]);
       if (!buf.length) { buf.push(lines[i++]); }
       out.push(`<p>${inline(buf.join('<br>'))}</p>`);
     }
