@@ -354,9 +354,13 @@ test('Giao diện Sổ ghi chú & Nhật ký (#/notes): liên kết điều hư�
 
 
   const notesPage = TA.registry.pages().find((p) => p.id === 'notes');
+  // Mục Ghi chép hợp nhất ghi chú Cornell từ buổi học
+  const indexHtml = String(notesPage.render({ state: s, query: {} }));
+  assert.match(indexHtml, /Part 5/);
+  assert.match(indexHtml, /session\/ss_1\?tab=notes/);
+  // Trang Ghi chép (soạn nhật ký mới) giữ chip từ FSRS & nút tạo thẻ nhanh
   const notesHtml = String(notesPage.render({ state: s, query: { new: 'journal' } }));
   assert.match(notesHtml, /data-note-target="negotiate"/);
-  assert.match(notesHtml, /Ghi chú Cornell từ buổi học \(1\)/);
   assert.match(notesHtml, /data-note-to-card/);
 
   // Mô phỏng mount + live FSRS + guard + Ctrl+S

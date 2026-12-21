@@ -58,7 +58,7 @@ test('Nhóm điều hướng: 5 nhóm, đủ trang trong từng nhóm, trang con
   const by = (id) => clone(TA.nav.pagesOf(id).map((p) => p.nav.label));
   assert.deepEqual(by('hom-nay'), ['Hôm nay', 'Lịch & buổi học']);
   assert.deepEqual(by('luyen'), ['Ôn tập', 'Đề & sách', 'Nói & Viết', 'Sổ lỗi sai']);
-  assert.deepEqual(by('kho'), ['Từ vựng', 'Từ điển Hình ảnh', 'Ghi chú']);
+  assert.deepEqual(by('kho'), ['Từ vựng', 'Từ điển Hình ảnh', 'Ghi chép']);
   assert.deepEqual(by('tien-do'), ['Tiến độ']);
   assert.deepEqual(by('khac'), ['Gửi tài liệu', 'Phương pháp học', 'Cài đặt']);
   // Mỗi trang có mục điều hướng thuộc đúng một nhóm đã khai
@@ -123,7 +123,7 @@ test('Một trang một tên: nhãn điều hướng = tiêu đề trang, không
   const hit = (q) => TA.palette.entries(q).map((e) => e.label);
   assert.ok(hit('hanh trinh').includes('Hôm nay'));
   assert.ok(hit('lich hoc').includes('Lịch & buổi học'));
-  assert.ok(hit('nhat ky').some((l) => /Nhật ký tiếng Anh|Ghi chú/.test(l)));
+  assert.ok(hit('nhat ky').some((l) => /Nhật ký tiếng Anh|Ghi chép/.test(l)));
 
   // index.html: nút + là "Tạo mới", không còn menu ⋯ "Thêm"
   const index = read('index.html');
