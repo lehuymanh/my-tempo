@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import inspect
 import json
 import logging
 import os
@@ -1657,16 +1656,9 @@ async def dictation_extract_subtitles(
                 raise HTTPException(404, "Video không có phụ đề nhúng.")
 
         analyzer = _analysis(request).analyzer
-        tx_fn = subtitles.transcribe_video_to_whisper_json
-        tx_params = inspect.signature(tx_fn).parameters
-        if "quality" in tx_params or any(
-            p.kind is inspect.Parameter.VAR_KEYWORD for p in tx_params.values()
-        ):
-            whisper_data, whisper_dur = await run_in_threadpool(
-                tx_fn, tmp_path, analyzer, quality=quality
-            )
-        else:
-            whisper_data, whisper_dur = await run_in_threadpool(tx_fn, tmp_path, analyzer)
+        whisper_data, whisper_dur = await run_in_threadpool(
+            subtitles.transcribe_video_to_whisper_json, tmp_path, analyzer, quality=quality
+        )
         return {
             "source": "whisper",
             "format": "whisper-json",

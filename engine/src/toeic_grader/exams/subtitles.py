@@ -27,14 +27,17 @@ FORMAT_PRIORITY = ("json3", "srv3", "vtt")
 TIMEOUT_S = 20.0
 MAX_REDIRECTS = 3
 DICTATION_QUALITIES = ("fast", "standard", "accurate")
+MAX_DICTATION_AUDIO_S = 3600  # 60 minutes cap to avoid excessive RAM in sosfiltfilt/Whisper
 
 _TARGET_RMS = 10.0 ** (-20.0 / 20.0)  # -20 dBFS = 0.1
 _MAX_GAIN = 10.0 ** (24.0 / 20.0)  # +24 dB cap
 _LIMITER_CEIL = 0.95
 _SILENCE_RMS_FLOOR = 1e-6
+_DECORATIVE_CHARS = " \t\r\n.!?,;:-♪♫"
 
+# Anchored without overlapping decorative prefixes/suffixes (callers strip them first).
 _HALLUCINATION_CLAUSE_RE = re.compile(
-    r"^\s*(?:"
+    r"^(?:"
     r"thanks?(?:\s+you)?\s+for\s+watching"
     r"|please\s+(?:like\s+and\s+)?subscribe"
     r"|subscribe(?:\s+to\s+(?:my|the)\s+channel)?"
@@ -46,9 +49,9 @@ _HALLUCINATION_CLAUSE_RE = re.compile(
     r"|captions?\s+by\s+\S+"
     r"|www\.\S+"
     r"|https?://\S+"
-    r"|\[[^\]]*\]|\([^)]*\)"
-    r"|[♪♫\s.!?,;:\-]+"
-    r")[\s.!?,;:♪♫]*$",
+    r"|\[[^\]]*\]"
+    r"|\([^)]*\)"
+    r")$",
     re.IGNORECASE,
 )
 
@@ -496,6 +499,8 @@ def preprocess_dictation_audio(audio: Any, sr: int = 16000) -> Any:
     if x.ndim == 0:
         return np.zeros(0, dtype=np.float32)
     if x.ndim == 2:
+        if x.shape[1] == 0:
+            return np.zeros(0, dtype=np.float32)
         x = np.mean(x, axis=-1, dtype=np.float32)
     elif x.ndim > 2:
         x = x.reshape(-1)
@@ -504,7 +509,7 @@ def preprocess_dictation_audio(audio: Any, sr: int = 16000) -> Any:
         return x
 
     x = np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0)
-    x = x - np.float32(np.mean(x))
+    x = x - np.float32(np.mean(x, dtype=np.float64))
 
     if sr > 0 and sr / 2.0 > 80.0:
         sos = butter(4, 80.0, btype="highpass", fs=sr, output="sos")
@@ -514,10 +519,13 @@ def preprocess_dictation_audio(audio: Any, sr: int = 16000) -> Any:
             x = np.asarray(sosfiltfilt(sos, x), dtype=np.float32)
             x = np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0)
 
-    rms = float(np.sqrt(np.mean(x * x)))
+    rms = float(np.sqrt(np.mean(np.square(x, dtype=np.float64))))
     if rms >= _SILENCE_RMS_FLOOR:
         gain = min(_TARGET_RMS / rms, _MAX_GAIN)
-        x = x * np.float32(gain)
+        if rms > 1e15:
+            x = (x.astype(np.float64) * gain).astype(np.float32)
+        else:
+            x = x * np.float32(gain)
 
     peak = float(np.max(np.abs(x)))
     if peak > _LIMITER_CEIL:
@@ -529,11 +537,13 @@ def preprocess_dictation_audio(audio: Any, sr: int = 16000) -> Any:
 
 def _is_hallucination_text(text: str) -> bool:
     stripped = text.strip()
-    if not stripped:
+    if not stripped or not stripped.strip(_DECORATIVE_CHARS):
         return True
-    if _HALLUCINATION_CLAUSE_RE.match(stripped):
+    cleaned = stripped.strip(_DECORATIVE_CHARS)
+    if _HALLUCINATION_CLAUSE_RE.match(cleaned):
         return True
-    clauses = [c.strip() for c in re.split(r"[.?!]+", stripped) if c.strip()]
+    clauses = [c.strip(_DECORATIVE_CHARS) for c in re.split(r"[.?!]+", stripped)]
+    clauses = [c for c in clauses if c]
     return bool(clauses) and all(_HALLUCINATION_CLAUSE_RE.match(c) for c in clauses)
 
 
@@ -721,7 +731,7 @@ def transcribe_video_to_whisper_json(
     if analyzer is None:
         raise SubtitleError("Chưa sẵn sàng bộ máy nhận dạng giọng nói offline.", status=503)
     try:
-        audio = extract_audio(path, 0.0, float("inf"))
+        audio = extract_audio(path, 0.0, float(MAX_DICTATION_AUDIO_S + 1))
     except ExamError as exc:
         raise SubtitleError(str(exc), status=400) from exc
     except Exception as exc:
@@ -730,6 +740,10 @@ def transcribe_video_to_whisper_json(
     duration_s = round(len(audio) / SAMPLE_RATE, 3) if len(audio) else 0.0
     if len(audio) < SAMPLE_RATE // 4:
         raise SubtitleError("Tệp không có đủ âm thanh để tạo phụ đề.", status=400)
+    if len(audio) > MAX_DICTATION_AUDIO_S * SAMPLE_RATE:
+        raise SubtitleError(
+            "Tệp âm thanh dài quá 60 phút, hãy cắt nhỏ trước khi tạo phụ đề.", status=400
+        )
 
     audio = preprocess_dictation_audio(audio, sr=SAMPLE_RATE)
     dictation_fn = getattr(analyzer, "transcribe_dictation", None)
