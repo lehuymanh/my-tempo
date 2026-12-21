@@ -26,6 +26,67 @@ MAX_SUBTITLE_BYTES = 8 * 1024 * 1024
 FORMAT_PRIORITY = ("json3", "srv3", "vtt")
 TIMEOUT_S = 20.0
 MAX_REDIRECTS = 3
+DICTATION_QUALITIES = ("fast", "standard", "accurate")
+
+_TARGET_RMS = 10.0 ** (-20.0 / 20.0)  # -20 dBFS = 0.1
+_MAX_GAIN = 10.0 ** (24.0 / 20.0)  # +24 dB cap
+_LIMITER_CEIL = 0.95
+_SILENCE_RMS_FLOOR = 1e-6
+
+_HALLUCINATION_CLAUSE_RE = re.compile(
+    r"^\s*(?:"
+    r"thanks?(?:\s+you)?\s+for\s+watching"
+    r"|please\s+(?:like\s+and\s+)?subscribe"
+    r"|subscribe(?:\s+to\s+(?:my|the)\s+channel)?"
+    r"|like\s+and\s+subscribe"
+    r"|don'?t\s+forget\s+to\s+subscribe"
+    r"|see\s+you\s+(?:in\s+the\s+next\s+video|next\s+time)"
+    r"|subtitles?\s+by\s+\S+"
+    r"|transcribed\s+by\s+\S+"
+    r"|captions?\s+by\s+\S+"
+    r"|www\.\S+"
+    r"|https?://\S+"
+    r"|\[[^\]]*\]|\([^)]*\)"
+    r"|[♪♫\s.!?,;:\-]+"
+    r")[\s.!?,;:♪♫]*$",
+    re.IGNORECASE,
+)
+
+_ABBREVIATIONS = frozenset(
+    {
+        "mr.",
+        "mrs.",
+        "ms.",
+        "dr.",
+        "prof.",
+        "sr.",
+        "jr.",
+        "st.",
+        "ave.",
+        "inc.",
+        "ltd.",
+        "co.",
+        "corp.",
+        "dept.",
+        "ext.",
+        "vs.",
+        "etc.",
+        "e.g.",
+        "i.e.",
+        "a.m.",
+        "p.m.",
+        "no.",
+        "jan.",
+        "feb.",
+        "mar.",
+        "apr.",
+        "aug.",
+        "sept.",
+        "oct.",
+        "nov.",
+        "dec.",
+    }
+)
 
 ALLOWED_TIMEDTEXT_HOSTS = frozenset(
     {
@@ -426,12 +487,237 @@ def extract_embedded_vtt(path: Path) -> tuple[str | None, float | None]:
         raise SubtitleError("Không đọc được tệp video/âm thanh.", status=400) from exc
 
 
+def preprocess_dictation_audio(audio: Any, sr: int = 16000) -> Any:
+    """Clean mono dictation audio: NaN/Inf guard, DC removal, 80 Hz HPF, RMS norm, limiter."""
+    import numpy as np
+    from scipy.signal import butter, sosfiltfilt
+
+    x = np.asarray(audio, dtype=np.float32)
+    if x.ndim == 0:
+        return np.zeros(0, dtype=np.float32)
+    if x.ndim == 2:
+        x = np.mean(x, axis=-1, dtype=np.float32)
+    elif x.ndim > 2:
+        x = x.reshape(-1)
+    x = np.ascontiguousarray(x, dtype=np.float32)
+    if x.size == 0:
+        return x
+
+    x = np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0)
+    x = x - np.float32(np.mean(x))
+
+    if sr > 0 and sr / 2.0 > 80.0:
+        sos = butter(4, 80.0, btype="highpass", fs=sr, output="sos")
+        # sosfiltfilt requires len(x) > padlen (default 3 * (2 * n_sections + 1 - n_zeros)).
+        padlen = 3 * (2 * sos.shape[0] + 1)
+        if x.size > padlen:
+            x = np.asarray(sosfiltfilt(sos, x), dtype=np.float32)
+            x = np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0)
+
+    rms = float(np.sqrt(np.mean(x * x)))
+    if rms >= _SILENCE_RMS_FLOOR:
+        gain = min(_TARGET_RMS / rms, _MAX_GAIN)
+        x = x * np.float32(gain)
+
+    peak = float(np.max(np.abs(x)))
+    if peak > _LIMITER_CEIL:
+        x = _LIMITER_CEIL * np.tanh(x / _LIMITER_CEIL)
+        x = np.clip(x, -_LIMITER_CEIL, _LIMITER_CEIL)
+
+    return np.ascontiguousarray(np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0), dtype=np.float32)
+
+
+def _is_hallucination_text(text: str) -> bool:
+    stripped = text.strip()
+    if not stripped:
+        return True
+    if _HALLUCINATION_CLAUSE_RE.match(stripped):
+        return True
+    clauses = [c.strip() for c in re.split(r"[.?!]+", stripped) if c.strip()]
+    return bool(clauses) and all(_HALLUCINATION_CLAUSE_RE.match(c) for c in clauses)
+
+
+def _is_repeated_nonsense(text: str) -> bool:
+    tokens = re.findall(r"[a-z0-9']+", text.lower())
+    if len(tokens) < 4:
+        return False
+    # Same single token dominates or identical short phrase loops back-to-back.
+    if len(set(tokens)) == 1:
+        return True
+    for size in (2, 3):
+        if len(tokens) >= size * 3 and len(tokens) % size == 0:
+            unit = tokens[:size]
+            if all(tokens[i : i + size] == unit for i in range(0, len(tokens), size)):
+                return True
+    return False
+
+
+def _normalize_word(
+    raw: dict[str, Any], default_start: float, default_end: float
+) -> dict[str, Any] | None:
+    word_text = str(raw.get("word") if "word" in raw else raw.get("w", "")).strip()
+    if not word_text:
+        return None
+    entry: dict[str, Any] = {
+        "start": round(float(raw.get("start", default_start)), 3),
+        "end": round(float(raw.get("end", default_end)), 3),
+        "word": word_text,
+    }
+    prob = raw.get("probability") if "probability" in raw else raw.get("p")
+    if prob is not None:
+        entry["probability"] = round(float(prob), 3)
+    return entry
+
+
+def _is_sentence_end(word: str, next_word: str | None) -> bool:
+    core = word.rstrip("\"'”’)]}")
+    if not core:
+        return False
+    if core.endswith(("?", "!")):
+        return True
+    if not core.endswith(".") or core.endswith(".."):
+        return False
+    low = core.lower()
+    if low in _ABBREVIATIONS:
+        return False
+    # Single-letter initial like "A." or decimal number fragment followed by a digit.
+    if len(core) == 2 and core[0].isalpha():
+        return False
+    return not (next_word and core[:-1].isdigit() and next_word[:1].isdigit())
+
+
+def _build_sentence(words: list[dict[str, Any]]) -> dict[str, Any]:
+    joined = " ".join(w["word"] for w in words)
+    text = re.sub(r"\s+([.,!?;:])", r"\1", joined).strip()
+    return {
+        "start": words[0]["start"],
+        "end": words[-1]["end"],
+        "text": text,
+        "words": words,
+    }
+
+
+def _should_drop_segment(
+    seg: dict[str, Any],
+    seg_text: str,
+    seg_words: list[dict[str, Any]],
+    last_norm_text: str,
+    repeat_count: int,
+) -> bool:
+    if not seg_text:
+        return True
+    no_speech = float(seg.get("no_speech_prob") or 0.0)
+    avg_logprob = seg.get("avg_logprob")
+    compression = seg.get("compression_ratio")
+    probs = [float(w["probability"]) for w in seg_words if "probability" in w]
+    mean_prob = sum(probs) / len(probs) if probs else None
+
+    if _is_hallucination_text(seg_text) and (
+        no_speech >= 0.5 or (mean_prob is not None and mean_prob < 0.5) or len(seg_words) <= 6
+    ):
+        return True
+    if no_speech >= 0.85 and (
+        (avg_logprob is not None and float(avg_logprob) < -0.5)
+        or (mean_prob is not None and mean_prob < 0.35)
+    ):
+        return True
+    if compression is not None and float(compression) > 2.6 and _is_repeated_nonsense(seg_text):
+        return True
+    norm = re.sub(r"\s+", " ", seg_text.lower()).strip()
+    return bool(
+        norm
+        and norm == last_norm_text
+        and len(seg_words) <= 8
+        and (
+            repeat_count >= 3
+            or (
+                repeat_count >= 2
+                and (no_speech >= 0.4 or (mean_prob is not None and mean_prob < 0.6))
+            )
+        )
+    )
+
+
+def split_whisper_sentences(
+    segments: list[dict[str, Any]],
+    *,
+    pause_s: float = 0.7,
+    max_words: int = 22,
+) -> list[dict[str, Any]]:
+    """Filter common hallucinations and regroup Whisper words into dictation sentences."""
+    out: list[dict[str, Any]] = []
+    current: list[dict[str, Any]] = []
+    last_norm = ""
+    repeat_count = 0
+
+    def flush() -> None:
+        if current:
+            out.append(_build_sentence(list(current)))
+            current.clear()
+
+    # Collect items as either normalized word dicts or standalone text-only segments.
+    items: list[tuple[str, dict[str, Any]]] = []
+    for seg in segments:
+        seg_start = round(float(seg.get("start", 0.0)), 3)
+        seg_end = round(float(seg.get("end", seg_start)), 3)
+        seg_words = [
+            nw
+            for raw_w in (seg.get("words") or [])
+            if (nw := _normalize_word(raw_w, seg_start, seg_end)) is not None
+        ]
+        seg_text = str(seg.get("text") or "").strip() or " ".join(w["word"] for w in seg_words)
+        norm = re.sub(r"\s+", " ", seg_text.lower()).strip()
+        if norm and norm == last_norm:
+            repeat_count += 1
+        else:
+            last_norm = norm
+            repeat_count = 1
+        if _should_drop_segment(seg, seg_text, seg_words, last_norm, repeat_count):
+            continue
+        if seg_words:
+            for w in seg_words:
+                items.append(("word", w))
+        else:
+            items.append(
+                (
+                    "seg",
+                    {"start": seg_start, "end": seg_end, "text": seg_text, "words": []},
+                )
+            )
+
+    for idx, (kind, payload) in enumerate(items):
+        if kind == "seg":
+            flush()
+            out.append(payload)
+            continue
+        if current:
+            gap = float(payload["start"]) - float(current[-1]["end"])
+            if gap >= pause_s or (max_words > 0 and len(current) >= max_words):
+                flush()
+        current.append(payload)
+        next_word = (
+            items[idx + 1][1]["word"]
+            if idx + 1 < len(items) and items[idx + 1][0] == "word"
+            else None
+        )
+        if _is_sentence_end(payload["word"], next_word):
+            flush()
+
+    flush()
+    return out
+
+
 def transcribe_video_to_whisper_json(
-    path: Path, analyzer: Any = None
+    path: Path, analyzer: Any = None, quality: str = "standard"
 ) -> tuple[dict[str, Any], float | None]:
-    """Decode audio (16 kHz mono) and run offline Whisper to produce segments+words JSON."""
+    """Decode audio (16 kHz mono), preprocess, and run offline Whisper for dictation JSON."""
     from toeic_grader.exams.video_tools import SAMPLE_RATE, extract_audio
 
+    if quality not in DICTATION_QUALITIES:
+        raise SubtitleError(
+            f"Mức chất lượng Whisper không hợp lệ: {quality} (chọn fast, standard, accurate).",
+            status=400,
+        )
     if analyzer is None:
         raise SubtitleError("Chưa sẵn sàng bộ máy nhận dạng giọng nói offline.", status=503)
     try:
@@ -445,18 +731,30 @@ def transcribe_video_to_whisper_json(
     if len(audio) < SAMPLE_RATE // 4:
         raise SubtitleError("Tệp không có đủ âm thanh để tạo phụ đề.", status=400)
 
-    res = analyzer.transcribe(audio)
-    raw_words = [
-        {
+    audio = preprocess_dictation_audio(audio, sr=SAMPLE_RATE)
+    dictation_fn = getattr(analyzer, "transcribe_dictation", None)
+    if callable(dictation_fn):
+        res = dictation_fn(audio, quality=quality)
+    else:
+        res = analyzer.transcribe(audio)
+
+    raw_words: list[dict[str, Any]] = []
+    for w in getattr(res, "words", None) or []:
+        word_text = str(w.get("word") if "word" in w else w.get("w", "")).strip()
+        if not word_text:
+            continue
+        entry: dict[str, Any] = {
             "start": round(float(w["start"]), 3),
             "end": round(float(w["end"]), 3),
-            "word": str(w.get("word") if "word" in w else w.get("w", "")).strip(),
+            "word": word_text,
         }
-        for w in (getattr(res, "words", None) or [])
-        if str(w.get("word") if "word" in w else w.get("w", "")).strip()
-    ]
+        prob = w.get("probability") if "probability" in w else w.get("p")
+        if prob is not None:
+            entry["probability"] = round(float(prob), 3)
+        raw_words.append(entry)
+
     raw_segs = list(getattr(res, "segments", None) or [])
-    out_segments: list[dict[str, Any]] = []
+    grouped_segments: list[dict[str, Any]] = []
     if raw_segs:
         word_idx = 0
         for s_idx, seg in enumerate(raw_segs):
@@ -472,16 +770,18 @@ def transcribe_video_to_whisper_json(
                 else:
                     break
             text = str(seg.get("text") or "").strip() or " ".join(w["word"] for w in seg_words)
-            out_segments.append(
-                {
-                    "start": seg_start,
-                    "end": seg_end,
-                    "text": text,
-                    "words": seg_words,
-                }
-            )
+            item: dict[str, Any] = {
+                "start": seg_start,
+                "end": seg_end,
+                "text": text,
+                "words": seg_words,
+            }
+            for key in ("avg_logprob", "no_speech_prob", "compression_ratio"):
+                if key in seg:
+                    item[key] = seg[key]
+            grouped_segments.append(item)
     elif raw_words:
-        out_segments.append(
+        grouped_segments.append(
             {
                 "start": raw_words[0]["start"],
                 "end": raw_words[-1]["end"],
@@ -490,4 +790,4 @@ def transcribe_video_to_whisper_json(
                 "words": raw_words,
             }
         )
-    return {"segments": out_segments}, duration_s
+    return {"segments": split_whisper_sentences(grouped_segments)}, duration_s

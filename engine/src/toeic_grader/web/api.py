@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import inspect
 import json
 import logging
 import os
@@ -1608,10 +1609,15 @@ async def dictation_extract_subtitles(
     request: Request,
     file: UploadFile = File(...),  # noqa: B008
     mode: str = Form("auto"),
+    quality: str = Form("standard"),
 ) -> dict[str, Any]:
     """Extract embedded subtitles (VTT) via PyAV, or fall back to offline Whisper JSON."""
     if mode not in ("auto", "embedded", "whisper"):
         raise HTTPException(400, "Chế độ trích phụ đề không hợp lệ (chọn auto, embedded, whisper)")
+    if quality not in subtitles.DICTATION_QUALITIES:
+        raise HTTPException(
+            400, "Mức chất lượng Whisper không hợp lệ (chọn fast, standard, accurate)"
+        )
 
     cfg = _config(request)
     limit = cfg.import_.max_upload_mb * 1024 * 1024
@@ -1651,9 +1657,16 @@ async def dictation_extract_subtitles(
                 raise HTTPException(404, "Video không có phụ đề nhúng.")
 
         analyzer = _analysis(request).analyzer
-        whisper_data, whisper_dur = await run_in_threadpool(
-            subtitles.transcribe_video_to_whisper_json, tmp_path, analyzer
-        )
+        tx_fn = subtitles.transcribe_video_to_whisper_json
+        tx_params = inspect.signature(tx_fn).parameters
+        if "quality" in tx_params or any(
+            p.kind is inspect.Parameter.VAR_KEYWORD for p in tx_params.values()
+        ):
+            whisper_data, whisper_dur = await run_in_threadpool(
+                tx_fn, tmp_path, analyzer, quality=quality
+            )
+        else:
+            whisper_data, whisper_dur = await run_in_threadpool(tx_fn, tmp_path, analyzer)
         return {
             "source": "whisper",
             "format": "whisper-json",
