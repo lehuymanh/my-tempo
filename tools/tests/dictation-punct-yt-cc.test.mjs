@@ -43,7 +43,8 @@ test('dictation-engine: tách dấu câu dính liền giữa 2 chữ cái, nhưn
     ['a:b', ['a', 'b']],
     ['what?really', ['what', 'really']],
     ['hi!there', ['hi', 'there']],
-    ['one—two', ['one', 'two']],
+    ['alpha—beta', ['alpha', 'beta']],
+    ['one—two', ['1', '2']],
     ['a–b', ['a', 'b']],
   ];
   for (const [input, expected] of splitCases) {

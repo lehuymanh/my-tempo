@@ -747,7 +747,7 @@ test('Màn chép (vm, mở bằng index.html): giới thiệu → câu → kiể
   const res = P.check(rec);
   assert.equal(res.score.typo, 1);
   out = String(page.render(c));
-  assert.match(out, /class="dw dw--typo">ready\?<span class="dw__typed" lang="en"><span class="sr-only">, bạn gõ <\/span>reddy/);
+  assert.match(out, /class="dw dw--typo">ready<span class="dw__typed" lang="en"><span class="sr-only">, bạn gõ <\/span>reddy[\s\S]*?<\/span><span class="dw-punct">\?<\/span>/);
   assert.match(text(out), /88% từ đúng · 1 lỗi chính tả/);
   assert.match(out, /data-add-word="ready"/);
   assert.match(out, /Câu tiếp <kbd/);
