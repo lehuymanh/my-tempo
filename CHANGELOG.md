@@ -4,6 +4,28 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+## [2.7.0] — 2026-12-21
+
+Nâng cấp ba mảng lớn: tự lấy phụ đề Chép chính tả (YouTube & offline), sửa Speaking video ngắn/chống lọt tiếng, và làm mới trang Ghi chú thành cuốn vở thật kèm ảnh nhanh & sơ đồ Mermaid SVG offline.
+
+### Chép chính tả tự lấy phụ đề
+- **Tự lấy phụ đề YouTube (`POST /api/dictation/youtube-subtitles`, `#/dictation/new`):** khi mở qua `Nhip.cmd`, dán link YouTube sẽ tự lấy trọn bộ track tiếng Anh (`manual > auto`, ưu tiên `accent` Anh-Mỹ / Anh-Anh / tự động, định dạng `json3 → srv3 → vtt`), tự điền tiêu đề & thời lượng và phân tích câu ngay; bộ chọn track nhanh ở bước 2. Chỉ dùng `yt-dlp` với `skip_download=True`, không tải video/âm thanh, không đọc cookie; chỉ tải HTTPS từ allowlist timedtext của YouTube/Google (≤ 8 MB). Khi thiếu `yt-dlp` (HTTP 503), hiện nút cài 1 chạm gọi `POST /api/sw-youtube-setup`.
+- **Tách phụ đề video/âm thanh cục bộ offline (`POST /api/dictation/extract-subtitles`):** tách phụ đề nhúng qua PyAV (`vtt`) trước, nếu không có thì fallback `faster-whisper` offline (`whisper-json` có mốc từng từ `words`). Kiểm sớm `Content-Length`, lọc đuôi tệp chống NTFS ADS và xoá tệp tạm trong `finally`.
+- **Dự phòng thủ công:** khu vực dán/kéo thả phụ đề thu gọn trong `<details>`, vẫn dùng tốt ở `file://`.
+
+### Speaking video ngắn & chống lọt tiếng
+- **Tự đánh mốc thông minh (`auto_marks.py`, `auto_apply.py`):** `_gap_score()` chấp nhận cửa sổ trả lời ngắn hơn `resp_s` (xuống `max(5.0, 0.3 * resp_s)`) thay vì phạt cứng gây lệch dây chuyền; `suggest_marks()` giới hạn cửa sổ theo tiếng bíp câu kế tiếp + dò khoảng lặng cuối lời mẫu vào `sample_answer`; `trim_prompt_starts()` đảm bảo `play` không chồng lên `sample_answer`/`teacher_review`.
+- **Phòng luyện Speaking (`sw-speaking-practice.js`):** thêm ô mặc định **Tắt tiếng video ở câu nhìn đề (Q1–4) & pha chuẩn bị** và nút bật/tắt tiếng video ngay trên thanh trên cùng (`sw-room__bar`); tự tắt tiếng trong pha `reading`, `prep`, `response` và Q1–4; đóng băng khung đề & đếm bù đủ thời gian chuẩn ETS khi video ngắn hơn giờ thi (cả luyện lẻ lẫn đủ 11 câu); sửa luyện lẻ Q9–10 không phát nhầm cuối câu trước; chặn phát lấn sang `sample_answer`/`teacher_review`. Giữ phòng thi tĩnh 100%.
+
+### Cuốn vở, ảnh nhanh, Mermaid SVG offline & Sổ từ vựng
+- **Sơ đồ Mermaid 100% offline (`js/domain/mermaid-lite.js`, 0 dependency):** render SVG an toàn (escape XML/HTML, chống XSS, dùng biến CSS đổi theo sáng/tối, tự wrap chuỗi dài) cho `mindmap`, `flowchart`/`graph` (`TD`/`TB`/`LR`/`RL`) và `timeline`.
+- **Mở rộng Markdown (`js/core/markdown.js`) & Ảnh nhanh (`js/features/shared/media.js`):** hỗ trợ khối ```` ```mermaid ```` (kèm mã nguồn thu gọn), ảnh `![alt](nhip-file://<id>)`, checklist `- [ ]` / `- [x]`; nén ảnh ≤ 1280px WebP/JPEG (`putNoteImage`), hỗ trợ dán `Ctrl+V`, kéo thả, nút chèn ảnh và phóng to lightbox có kiểm tra an toàn scheme.
+- **Giao diện cuốn vở (`#/notes`, `#/session/:id?tab=notes`):** gáy lò xo, 5 bookmark tab phân loại (*Tất cả · Ghi chú bài học · Nhật ký viết · Ghi chú từ vựng · Đã ghim*), 4 kiểu giấy (**Kẻ ngang · Chấm bi · Cornell · Trơn**, giữ `SCHEMA = 4`), thanh công cụ 1 hàng gọn (xuống hàng sạch ở `375 px`) kèm trình tạo nhanh Mind map, 3 chế độ Viết / Song song / Đọc, sửa dứt điểm vỡ hàng ô `date`/`tags`.
+- **Sổ từ vựng (`views.js`, `forms.js`, `vocab.js`, `pages.css`):** bỏ `position: absolute` ở `.word__actions` và thêm `flex-wrap: wrap` ở `.word__top` để không đè hoặc ép gãy giữa từ; hiển thị `card.note`, cụm từ, họ từ, bẫy TOEIC và nối mượt sang **Ghi chú từ vựng** trong vở; cho dán ảnh nhanh ngay khi thêm từ mới.
+
+### Kiểm thử & Tài liệu
+- Thêm 5 bộ test mới (`dictation-autosub.test.mjs`, `sw-speaking-video-fixes.test.mjs`, `notebook-ui.test.mjs`, `test_dictation_subtitles.py`, `test_speaking_short_video_marks.py`) và cập nhật `AGENTS.md`, `docs/agent/chep-chinh-ta.md`, `docs/agent/noi-viet.md`, `huong-dan.html`.
+
 ## [2.6.2] — 2026-12-20
 
 Bản sửa lỗi sau đợt rà soát QA toàn bộ giao diện (28 phát hiện, trọng tâm Nói & Viết và Nghe & Đọc): không còn mất bài làm dở, mất bản ghi nói hay mất đường khôi phục đề đã xoá; nhiều lỗi trước đây im lặng nay báo rõ.
