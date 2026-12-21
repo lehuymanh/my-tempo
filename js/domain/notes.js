@@ -126,11 +126,11 @@
 
   const CHECK_LINE_RE = /^(\s*[-*+]\s+\[)([ xX])(\](?:\s+|$))/;
   function parseFenceOpen(line) {
-    const m = /^(\s*)(`{3,}|~{3,})/.exec(line);
+    const m = /^(\s{0,3})(`{3,}|~{3,})/.exec(line);
     return m ? { ch: m[2][0], len: m[2].length } : null;
   }
   function isFenceClose(line, fence) {
-    const m = new RegExp(`^\\s*${fence.ch}{${fence.len},}\\s*$`);
+    const m = new RegExp(`^\\s{0,3}${fence.ch}{${fence.len},}\\s*$`);
     return m.test(line);
   }
 

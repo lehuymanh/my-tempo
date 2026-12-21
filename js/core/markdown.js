@@ -72,12 +72,12 @@
     while (i < lines.length) {
       const line = lines[i];
 
-      const fenceMatch = /^(`{3,}|~{3,})/.exec(line);
+      const fenceMatch = /^(\s{0,3})(`{3,}|~{3,})/.exec(line);
       if (fenceMatch) {
-        const ch = fenceMatch[1][0];
-        const len = fenceMatch[1].length;
-        const lang = line.slice(len).trim().toLowerCase();
-        const closeRe = new RegExp(`^${ch}{${len},}\\s*$`);
+        const ch = fenceMatch[2][0];
+        const len = fenceMatch[2].length;
+        const lang = line.slice(fenceMatch[0].length).trim().toLowerCase();
+        const closeRe = new RegExp(`^\\s{0,3}${ch}{${len},}\\s*$`);
         const buf = [];
         i++;
         while (i < lines.length && !closeRe.test(lines[i])) buf.push(lines[i++]);
@@ -162,7 +162,7 @@
 
       const buf = [];
       // Dừng đoạn văn ở dòng --- / *** ngay dưới chữ (không cần dòng trống) để thành <hr>
-      while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|`{3,}|~{3,}|&gt;|\s*[-*+]\s|\s*\d+[.)]\s|\||(-{3,}|\*{3,})\s*$|!\[[^[\]]*\]\([^)\s[]+\)\s*$)/.test(lines[i])) buf.push(lines[i++]);
+      while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|\s{0,3}(?:`{3,}|~{3,})|&gt;|\s*[-*+]\s|\s*\d+[.)]\s|\||(-{3,}|\*{3,})\s*$|!\[[^[\]]*\]\([^)\s[]+\)\s*$)/.test(lines[i])) buf.push(lines[i++]);
       if (!buf.length) { buf.push(lines[i++]); }
       out.push(`<p>${inline(buf.join('<br>'))}</p>`);
     }
