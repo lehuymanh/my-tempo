@@ -610,6 +610,28 @@
       let currentTargets = [...root.querySelectorAll('[data-note-target]')].map((b) => b.dataset.noteTarget);
 
       autoSizeTextarea(titleEl);
+      if (titleEl && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        let titleRaf = 0;
+        const onTitleResize = () => {
+          if (typeof window.requestAnimationFrame === 'function') {
+            if (titleRaf) return;
+            titleRaf = window.requestAnimationFrame(() => {
+              titleRaf = 0;
+              autoSizeTextarea(titleEl);
+            });
+          } else {
+            autoSizeTextarea(titleEl);
+          }
+        };
+        window.addEventListener('resize', onTitleResize);
+        ctx.cleanup(() => {
+          window.removeEventListener('resize', onTitleResize);
+          if (titleRaf && typeof window.cancelAnimationFrame === 'function') {
+            window.cancelAnimationFrame(titleRaf);
+            titleRaf = 0;
+          }
+        });
+      }
 
       const setDirty = (v) => { dirty = !!v; if (dirtyEl) dirtyEl.hidden = !dirty; };
 

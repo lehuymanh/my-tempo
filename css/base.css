@@ -31,6 +31,7 @@ body {
   background-size: 28px 28px;
   background-position: -1px -1px;
   -webkit-font-smoothing: antialiased;
+  font-synthesis-weight: none;
   text-rendering: optimizeLegibility;
   transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
 }

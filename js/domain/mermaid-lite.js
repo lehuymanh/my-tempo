@@ -103,7 +103,7 @@
   function svgWrap(w, h, label, body) {
     const vw = Math.max(180, Math.ceil(w));
     const vh = Math.max(80, Math.ceil(h));
-    return `<svg xmlns="http://www.w3.org/2000/svg" class="mm-svg" viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" role="img" aria-label="${escapeSvg(label)}" style="max-width:100%;height:auto;display:block;font-family:var(--font-sans,sans-serif)">${body}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" class="mm-svg" viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" font-family="var(--font-sans)" role="img" aria-label="${escapeSvg(label)}" style="max-width:100%;height:auto;display:block;font-family:var(--font-sans)">${body}</svg>`;
   }
 
   // ---------- 1. MINDMAP ----------

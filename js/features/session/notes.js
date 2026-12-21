@@ -80,7 +80,121 @@
       if (ctx.query.preview === '1' && TA.media && TA.media.hydrate) {
         TA.media.hydrate(root);
       }
+      const cuesEl = root.querySelector('#f-cues');
       const mainEl = root.querySelector('#f-main');
+      if (cuesEl && mainEl) {
+        const LINE = 28;
+        const MIN_H = 224;
+        const mq = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+          ? window.matchMedia('(min-width: 721px)')
+          : null;
+        const isDesktop = () => (mq ? mq.matches : (typeof window !== 'undefined' ? window.innerWidth >= 721 : true));
+        const snap = (px) => Math.max(MIN_H, Math.ceil(px / LINE) * LINE);
+        let syncing = false;
+        let lastH = 0;
+
+        const clearPair = () => {
+          syncing = true;
+          try {
+            cuesEl.style.height = '';
+            mainEl.style.height = '';
+            lastH = 0;
+          } finally {
+            syncing = false;
+          }
+        };
+
+        const applyHeight = (targetPx) => {
+          const next = snap(targetPx);
+          const nextStr = `${next}px`;
+          lastH = next;
+          if (cuesEl.style.height === nextStr && mainEl.style.height === nextStr) return;
+          syncing = true;
+          try {
+            cuesEl.style.height = nextStr;
+            mainEl.style.height = nextStr;
+          } finally {
+            syncing = false;
+          }
+        };
+
+        const syncPair = (mode = 'auto') => {
+          if (syncing) return;
+          if (!isDesktop()) {
+            if (cuesEl.style.height || mainEl.style.height || lastH) clearPair();
+            return;
+          }
+          const cScroll = cuesEl.scrollHeight || 0;
+          const mScroll = mainEl.scrollHeight || 0;
+          const cOff = Math.round(cuesEl.offsetHeight || 0);
+          const mOff = Math.round(mainEl.offsetHeight || 0);
+          if (mode === 'input') {
+            applyHeight(Math.max(MIN_H, lastH, cScroll, mScroll));
+            return;
+          }
+          if (mode === 'resize') {
+            const changed = [];
+            if (lastH && cOff && cOff !== lastH) changed.push(cOff);
+            if (lastH && mOff && mOff !== lastH) changed.push(mOff);
+            if (!changed.length) return;
+            const draggedH = Math.max(...changed);
+            if (draggedH < lastH) {
+              const tryH = snap(draggedH);
+              syncing = true;
+              try {
+                cuesEl.style.height = `${tryH}px`;
+                mainEl.style.height = `${tryH}px`;
+                const needC = cuesEl.scrollHeight > cuesEl.clientHeight + 1
+                  ? cuesEl.scrollHeight + (cuesEl.offsetHeight - cuesEl.clientHeight) : tryH;
+                const needM = mainEl.scrollHeight > mainEl.clientHeight + 1
+                  ? mainEl.scrollHeight + (mainEl.offsetHeight - mainEl.clientHeight) : tryH;
+                const finalH = snap(Math.max(MIN_H, needC, needM));
+                lastH = finalH;
+                cuesEl.style.height = `${finalH}px`;
+                mainEl.style.height = `${finalH}px`;
+              } finally {
+                syncing = false;
+              }
+              return;
+            }
+            applyHeight(Math.max(MIN_H, cScroll, mScroll, draggedH));
+            return;
+          }
+          applyHeight(Math.max(MIN_H, cScroll, mScroll, cOff, mOff));
+        };
+
+        syncPair('init');
+
+        const onInput = () => syncPair('input');
+        const onViewport = () => syncPair(isDesktop() ? 'init' : 'mobile');
+        cuesEl.addEventListener('input', onInput);
+        mainEl.addEventListener('input', onInput);
+        if (mq && typeof mq.addEventListener === 'function') mq.addEventListener('change', onViewport);
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener('resize', onViewport);
+        }
+
+        let ro = null;
+        if (typeof ResizeObserver === 'function') {
+          ro = new ResizeObserver(() => {
+            if (!syncing) syncPair('resize');
+          });
+          ro.observe(cuesEl);
+          ro.observe(mainEl);
+        }
+
+        if (ctx.cleanup) {
+          ctx.cleanup(() => {
+            if (ro) ro.disconnect();
+            cuesEl.removeEventListener('input', onInput);
+            mainEl.removeEventListener('input', onInput);
+            if (mq && typeof mq.removeEventListener === 'function') mq.removeEventListener('change', onViewport);
+            if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+              window.removeEventListener('resize', onViewport);
+            }
+          });
+        }
+      }
       if (mainEl && TA.media && TA.media.bindPicker && TA.media.putNoteImage) {
         const off = TA.media.bindPicker({
           scope: mainEl,

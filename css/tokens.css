@@ -115,8 +115,8 @@
   --heat-4: #0d6a56;
 
   /* Chữ */
-  --font-sans: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-serif: "Newsreader", "Newsreader Fallback", "Source Serif 4", Cambria, "Times New Roman", serif;
+  --font-sans: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", "Cascadia Mono", Consolas, ui-monospace, monospace;
 
   --fs-xs: 0.75rem;   /* 12 */

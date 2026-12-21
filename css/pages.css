@@ -482,6 +482,16 @@
   background: var(--nb-paper);
   box-shadow: inset 3px 0 0 var(--nb-paper-edge), var(--shadow-1);
 }
+.cornell--paper > div,
+.cornell--paper .cornell__hide {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+.cornell--paper > div > .writing {
+  flex: 1 0 auto;
+}
 .cornell--paper > .cornell__hide:not(.cornell__summary),
 .cornell--preview > :nth-child(2) {
   border-left: 2px solid var(--nb-margin);
@@ -499,7 +509,7 @@
   background-color: transparent;
   background-origin: content-box;
   background-attachment: local;
-  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--cornell-line) - 1px), var(--nb-rule) calc(var(--cornell-line) - 1px), var(--nb-rule) var(--cornell-line));
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--cornell-line) - 5px), var(--nb-rule) calc(var(--cornell-line) - 5px), var(--nb-rule) calc(var(--cornell-line) - 4px), transparent calc(var(--cornell-line) - 4px), transparent var(--cornell-line));
   background-size: 100% var(--cornell-line);
 }
 .cornell--paper .writing:focus {
@@ -528,7 +538,7 @@
   font-weight: 600;
   color: var(--ink-3);
 }
-.cornell .writing { min-height: 220px; }
+.cornell .writing { min-height: 224px; }
 .cornell__summary .writing { min-height: 100px; }
 .cornell.is-quiz .cornell__hide { position: relative; }
 .cornell.is-quiz .cornell__hide .writing { filter: blur(7px); pointer-events: none; user-select: none; }
@@ -1460,15 +1470,17 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   padding: 0 2px var(--nb-line);
   background-origin: content-box;
   background-attachment: local;
-  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--nb-line) - 1px), var(--nb-rule) calc(var(--nb-line) - 1px), var(--nb-rule) var(--nb-line));
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--nb-line) - 6px), var(--nb-rule) calc(var(--nb-line) - 6px), var(--nb-rule) calc(var(--nb-line) - 5px), transparent calc(var(--nb-line) - 5px), transparent var(--nb-line));
   background-size: 100% var(--nb-line);
 }
-.note-page[data-paper="dot"] .note-workspace,
 .note-page[data-paper="dot"] .note-body {
+  font-size: var(--fs-md);
+  line-height: var(--nb-line);
+  padding: 0 2px var(--nb-line);
+  background-origin: content-box;
   background-attachment: local;
-  background-image: radial-gradient(circle, var(--nb-dot) 1.15px, transparent 1.15px);
-  background-size: var(--nb-dot-step) var(--nb-dot-step);
-  background-position: 10px 10px;
+  background-image: radial-gradient(circle at 10px calc(var(--nb-line) - 6px), var(--nb-dot) 1.25px, transparent 1.25px);
+  background-size: var(--nb-dot-step) var(--nb-line);
 }
 .note-page[data-paper="cornell"] .note-props {
   border-bottom: 2px solid var(--nb-margin);
@@ -1488,8 +1500,32 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   padding: 0 2px var(--nb-line);
   background-origin: content-box;
   background-attachment: local;
-  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--nb-line) - 1px), var(--nb-rule) calc(var(--nb-line) - 1px), var(--nb-rule) var(--nb-line));
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--nb-line) - 6px), var(--nb-rule) calc(var(--nb-line) - 6px), var(--nb-rule) calc(var(--nb-line) - 5px), transparent calc(var(--nb-line) - 5px), transparent var(--nb-line));
   background-size: 100% var(--nb-line);
+}
+.note-page[data-paper="lined"] .note-preview > p,
+.note-page[data-paper="lined"] .note-preview > h2,
+.note-page[data-paper="lined"] .note-preview > h3,
+.note-page[data-paper="lined"] .note-preview li,
+.note-page[data-paper="cornell"] .note-preview > p,
+.note-page[data-paper="cornell"] .note-preview > h2,
+.note-page[data-paper="cornell"] .note-preview > h3,
+.note-page[data-paper="cornell"] .note-preview li {
+  line-height: var(--nb-line);
+  background-origin: content-box;
+  background-attachment: local;
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--nb-line) - 6px), var(--nb-rule) calc(var(--nb-line) - 6px), var(--nb-rule) calc(var(--nb-line) - 5px), transparent calc(var(--nb-line) - 5px), transparent var(--nb-line));
+  background-size: 100% var(--nb-line);
+}
+.note-page[data-paper="dot"] .note-preview > p,
+.note-page[data-paper="dot"] .note-preview > h2,
+.note-page[data-paper="dot"] .note-preview > h3,
+.note-page[data-paper="dot"] .note-preview li {
+  line-height: var(--nb-line);
+  background-origin: content-box;
+  background-attachment: local;
+  background-image: radial-gradient(circle at 10px calc(var(--nb-line) - 6px), var(--nb-dot) 1.25px, transparent 1.25px);
+  background-size: var(--nb-dot-step) var(--nb-line);
 }
 .note-page[data-paper="cornell"] .note-foot {
   border-top: 2px solid var(--nb-margin);
@@ -1728,8 +1764,15 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   border: 0;
   border-radius: 0;
   background: transparent;
+  background-image: none;
   overflow-wrap: anywhere;
   line-height: 1.75;
+}
+.note-preview .md-mermaid,
+.note-preview .note-figure,
+.note-preview pre,
+.note-preview blockquote {
+  background-image: none;
 }
 .note-preview:not([hidden]) { animation: motion-in var(--dur-1) var(--ease-out) both; }
 .note-foot {
