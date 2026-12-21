@@ -123,6 +123,8 @@
   text-decoration: line-through;
   text-align: center;
 }
+.dw-punct { color: var(--ink-2); }
+.dict-punct-tip { margin: 0; color: var(--ink-3); }
 .dict-legend { margin-top: var(--sp-2); display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .dict-legend .dw { font-size: var(--fs-xs); }
 .dict-note { display: flex; gap: var(--sp-2); align-items: flex-start; margin-top: var(--sp-2); color: var(--ink-2); }
@@ -273,6 +275,8 @@
 .dict-new__yt-howto { display: flex; gap: var(--sp-2); align-items: flex-start; }
 .dict-new__yt-howto svg { flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; }
 .dict-new__auto { display: flex; flex-direction: column; gap: var(--sp-2); }
+.dict-new__extract-row { gap: var(--sp-3); align-items: center; }
+.dict-new__quality .input { max-width: 180px; }
 .dict-new__tracks { display: flex; flex-direction: column; gap: var(--sp-2); }
 .dict-new__fallback {
   border: 1px solid var(--line);

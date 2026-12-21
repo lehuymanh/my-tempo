@@ -44,6 +44,11 @@
   };
   const GROUP_SIZES = [5, 8, 10, 12, 15, 20];
   const LEVEL = { de: 'Dễ', vua: 'Vừa', kho: 'Khó' };
+  const WHISPER_QUALITIES = [
+    ['fast', 'Nhanh'],
+    ['standard', 'Cân bằng'],
+    ['accurate', 'Chính xác nhất'],
+  ];
   const DEFAULTS = { merge: true, dropSound: true, speakers: true, dropShort: true, group: 10, offset: 0, fps: '', encoding: '' };
 
   const extOf = (name) => ((/\.([A-Za-z0-9]+)$/.exec(String(name || '')) || [])[1] || '').toLowerCase();
@@ -72,7 +77,7 @@
     step: 1, source: 'file', media: null, mediaError: '', ytInput: '', ytError: '', sub: null, subError: '', pasteText: '', opts: { ...DEFAULTS },
     analysis: null, setCount: 0, selected: new Set(), open: new Set(), edits: new Map(), editing: null, title: '', autoTitle: '', sessionId: '', busy: null,
     ytTracks: [], ytSelectedTrack: null, ytSubBusy: false, ytSubError: '', ytNeedSetup: false, ytSetupBusy: false, ytSetupMsg: '',
-    extractBusy: false, extractError: '', extractSource: '', subFallbackOpen: false,
+    extractBusy: false, extractError: '', extractSource: '', extractQuality: 'standard', subFallbackOpen: false,
     assist: null, error: '',
   });
   let W = null;
@@ -97,6 +102,7 @@
       const fd = new FormData();
       fd.append('file', file);
       if (opts && opts.mode) fd.append('mode', opts.mode);
+      fd.append('quality', (opts && opts.quality) || 'standard');
       return TA.sw.api.post('/dictation/extract-subtitles', fd);
     },
     installYoutube: async () => {
@@ -334,7 +340,8 @@
     w.extractError = '';
     refresh();
     try {
-      const res = await deps.extractSubtitles(w.media.file, { mode: opts.mode || 'auto' });
+      const quality = opts.quality || w.extractQuality || 'standard';
+      const res = await deps.extractSubtitles(w.media.file, { mode: opts.mode || 'auto', quality });
       if (seq !== subSeq || w !== st()) return null;
       w.extractSource = (res && res.source) || 'whisper';
       applyAutoSubtitle(res, { nameFallback: `${stem(w.media.name)}.json` });
@@ -969,7 +976,8 @@
         ${!w.ytSubBusy && !w.ytTracks.length ? html`<div class="row-wrap"><button type="button" class="btn btn--sm" data-yt-sub-refetch>${TA.icon('repeat')}Tự lấy lại phụ đề từ YouTube</button></div>` : ''}
       ` : ''}
       ${server && !yt ? html`<div class="dict-new__auto">
-        <div class="row-wrap">
+        <div class="row-wrap dict-new__extract-row">
+          <label class="field dict-new__inline dict-new__quality"><span class="field__label">Chất lượng Whisper</span><select class="input input--sm" data-sub-quality${attr('disabled', !!w.extractBusy)}>${WHISPER_QUALITIES.map(([v, label]) => html`<option value="${v}"${attr('selected', (w.extractQuality || 'standard') === v)}>${label}</option>`)}</select></label>
           <button type="button" class="btn btn--primary" data-sub-extract${attr('disabled', !!w.extractBusy)}>${TA.icon('spark')}${w.extractBusy ? 'Đang tách phụ đề offline…' : 'Tự tách phụ đề từ video (offline)'}</button>
           ${w.extractSource ? html`<span class="xs muted">Nguồn: ${w.extractSource}</span>` : ''}
         </div>
@@ -1182,7 +1190,14 @@
       ctx.on('click', '[data-yt-sub-install]', () => installYoutube());
       ctx.on('click', '[data-yt-sub-refetch]', () => fetchYoutubeSubtitles());
       ctx.on('click', '[data-yt-track]', (e, b) => fetchYoutubeSubtitles({ lang: b.dataset.ytTrackLang || '', kind: b.dataset.ytTrackKind || '' }));
-      ctx.on('click', '[data-sub-extract]', () => extractSubtitles());
+      ctx.on('change', '[data-sub-quality]', (e, el) => {
+        const v = el && el.value;
+        st().extractQuality = WHISPER_QUALITIES.some(([k]) => k === v) ? v : 'standard';
+      });
+      ctx.on('click', '[data-sub-extract]', () => {
+        const q = root.querySelector('[data-sub-quality]');
+        extractSubtitles({ quality: (q && q.value) || st().extractQuality || 'standard' });
+      });
       ctx.on('toggle', '[data-sub-fallback]', (e, el) => { st().subFallbackOpen = !!el.open; });
       ctx.on('click', '[data-yt-consent]', () => { if (YT()) YT().setConsent(true); refresh(); });
       ctx.on('click', '[data-yt-retry]', () => { if (pv.yt) pv.yt.retry(); });

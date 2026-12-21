@@ -375,12 +375,24 @@
 
   // ---------- Kết quả một câu ----------
   const STATUS_SR = { wrong: 'sai', missing: 'thiếu', typo: 'lỗi chính tả', ok: 'đúng' };
+  /** Tách dấu câu đầu/cuối từ để hiển thị trung tính bên ngoài thẻ lỗi (.dw--wrong / .dw--typo). */
+  function splitPunct(word) {
+    const s = String(word ?? '');
+    const lead = (s.match(/^["'“‘(\[]+/) || [''])[0];
+    const rest = s.slice(lead.length);
+    const trail = (rest.match(/["'”’)\],.!?;:…]+$/) || [''])[0];
+    const core = trail ? rest.slice(0, rest.length - trail.length) : rest;
+    return core ? { lead, core, trail } : { lead: '', core: s, trail: '' };
+  }
   function wordsView(res) {
     const extrasAt = new Map();
     for (const x of res.extras) { if (!extrasAt.has(x.after)) extrasAt.set(x.after, []); extrasAt.get(x.after).push(x.typed); }
     const extra = (k) => (extrasAt.get(k) || []).map((t) => html` <span class="dw dw--extra"><s>${t}</s><span class="sr-only"> (thừa)</span></span>`);
-    return html`${extra(-1)}${res.marks.map((m, k) => html`${k ? ' ' : ''}<span class="dw dw--${m.status}">${m.word}${(m.status === 'wrong' || m.status === 'typo') && m.typed.length
-      ? html`<span class="dw__typed" lang="en"><span class="sr-only">, bạn gõ </span>${m.typed.join(' ')}</span>` : ''}${STATUS_SR[m.status] && m.status !== 'ok' ? html`<span class="sr-only"> (${STATUS_SR[m.status]})</span>` : ''}</span>${extra(k)}`)}`;
+    return html`${extra(-1)}${res.marks.map((m, k) => {
+      const sp = splitPunct(m.word);
+      return html`${k ? ' ' : ''}${sp.lead ? html`<span class="dw-punct">${sp.lead}</span>` : ''}<span class="dw dw--${m.status}">${sp.core}${(m.status === 'wrong' || m.status === 'typo') && m.typed.length
+        ? html`<span class="dw__typed" lang="en"><span class="sr-only">, bạn gõ </span>${m.typed.join(' ')}</span>` : ''}${STATUS_SR[m.status] && m.status !== 'ok' ? html`<span class="sr-only"> (${STATUS_SR[m.status]})</span>` : ''}</span>${sp.trail ? html`<span class="dw-punct">${sp.trail}</span>` : ''}${extra(k)}`;
+    })}`;
   }
 
   function resultView(rec, seg, state) {
@@ -606,6 +618,7 @@
           ${hint && !run.checked ? html`<div class="dict-hint" data-hint aria-live="polite"><span class="xs muted">Gợi ý ${hint.level}/4 · ${hint.words} từ${hint.slow ? ' · vừa phát chậm 0,6×' : ''}</span><p lang="en">${hint.mask}</p></div>` : ''}
           <label class="sr-only" for="dict-input">${placeholder}</label>
           <textarea id="dict-input" class="input dict-input" data-typed data-autosize rows="2" lang="en" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="${placeholder}"${run.checked ? raw(' readonly') : ''} data-autofocus>${run.typed}</textarea>
+          <p class="dict-punct-tip xs muted">Chấm theo từ — không cần gõ dấu phẩy, dấu chấm, dấu câu hay viết hoa.</p>
           ${run.checked ? resultView(rec, seg, ctx.state) : html`
             <div class="row-wrap dict-actions">
               <button type="button" class="btn btn--primary" data-action="check">Kiểm tra <kbd style="margin-left:6px">Enter</kbd></button>
