@@ -928,7 +928,7 @@ test('15. js/features/palette.js: chặn khi Thi thật / phòng luyện SW, Ctr
   assert.equal(input.getAttribute('aria-activedescendant'), 'pal-opt-0', 'ArrowUp phải quay lại pal-opt-0');
 });
 
-test('16. js/features/notes.js: dọn debounce applySearch qua ctx.cleanup và không xoá cờ dirty sớm ở [data-filter]/[data-new]', () => {
+test('16. js/features/notes.js: dọn debounce applySearch ở Mục Ghi chép và giữ cờ dirty ở Trang Ghi chép', () => {
   const clock = makeFakeClock();
   const doc = makeFakeDoc();
   const win = new FakeTarget();
@@ -945,58 +945,79 @@ test('16. js/features/notes.js: dọn debounce applySearch qua ctx.cleanup và k
   const page = win.TA.registry.pages().find((p) => p.id === 'notes');
   assert.ok(page, 'Tìm thấy trang notes');
 
-  const root = doc.createElement('div');
-  const form = doc.createElement('form');
-  form.id = 'note-form';
-  const bodyInput = doc.createElement('textarea');
-  bodyInput.name = 'body';
-  form.elements = { body: bodyInput };
-  form.appendChild(bodyInput);
+  // 1) Màn 1 — Mục Ghi chép (không có #note-form): đăng ký [data-filter], [data-new] và huỷ debounce applySearch qua cleanup
+  const indexRoot = doc.createElement('div');
   const search = doc.createElement('input');
   search.id = 'notes-search';
   const filterBtn = doc.createElement('button');
   filterBtn.setAttribute('data-filter', 'note');
   const newBtn = doc.createElement('button');
   newBtn.setAttribute('data-new', 'note');
-  root.append(search, filterBtn, newBtn, form);
-  doc.body.appendChild(root);
+  indexRoot.append(search, filterBtn, newBtn);
+  doc.body.appendChild(indexRoot);
 
-  let guardFn = null;
-  const cleanups = [];
-  const queries = [];
-  const handlers = [];
-  const routerCtx = {
+  const indexCleanups = [];
+  const indexQueries = [];
+  const indexHandlers = [];
+  page.mount(indexRoot, {
     state: { notes: [], vocab: [], sessions: [] },
     query: {},
-    guard(fn) { guardFn = fn; },
-    cleanup(fn) { cleanups.push(fn); },
-    setQuery(q) { queries.push(q); },
-    on(ev, sel, fn) { handlers.push({ ev, sel, fn }); },
-  };
+    guard() {},
+    cleanup(fn) { indexCleanups.push(fn); },
+    setQuery(q) { indexQueries.push(q); },
+    on(ev, sel, fn) { indexHandlers.push({ ev, sel, fn }); },
+  });
 
-  page.mount(root, routerCtx);
-
-  // 1) Nhập ô tìm kiếm rồi rời trang trước 220ms: cleanup phải huỷ applySearch để không gọi setQuery muộn
   search.value = 'test';
   dispatch(search, 'input');
-  assert.ok(cleanups.length > 0, 'notes.js phải đăng ký ctx.cleanup để huỷ applySearch');
-  for (const fn of cleanups) fn();
+  assert.ok(indexCleanups.length > 0, 'Mục Ghi chép phải đăng ký ctx.cleanup để huỷ applySearch');
+  for (const fn of indexCleanups) fn();
   clock.advance(500);
-  assert.equal(queries.length, 0, 'Sau khi gọi ctx.cleanup(), applySearch đã debounce không được gọi ctx.setQuery');
+  assert.equal(indexQueries.length, 0, 'Sau khi gọi ctx.cleanup(), applySearch đã debounce không được gọi ctx.setQuery');
 
-  // 2) Đánh dấu form đang dở (dirty), bấm [data-filter] và [data-new]: không được tắt dirty trước khi router hỏi guard
+  const filterH = indexHandlers.find((h) => h.ev === 'click' && h.sel === '[data-filter]');
+  const newH = indexHandlers.find((h) => h.ev === 'click' && h.sel === '[data-new]');
+  assert.ok(filterH && newH, 'Mục Ghi chép có listener cho [data-filter] và [data-new]');
+
+  // 2) Màn 2 — Trang Ghi chép (có #note-form): sau khi gõ bài, guard báo dirty và đổi chế độ xem không xoá cờ dirty sớm
+  const detailRoot = doc.createElement('div');
+  const form = doc.createElement('form');
+  form.id = 'note-form';
+  form.dataset = { noteId: '', initialMode: 'write' };
+  const bodyInput = doc.createElement('textarea');
+  bodyInput.name = 'body';
+  form.elements = { body: bodyInput };
+  form.appendChild(bodyInput);
+  const viewModeBtn = doc.createElement('button');
+  viewModeBtn.setAttribute('data-view-mode', 'split');
+  viewModeBtn.dataset = { viewMode: 'split' };
+  form.appendChild(viewModeBtn);
+  detailRoot.appendChild(form);
+  doc.body.appendChild(detailRoot);
+
+  let guardFn = null;
+  let guardOpts = null;
+  const detailCleanups = [];
+  const detailHandlers = [];
+  page.mount(detailRoot, {
+    state: { notes: [], vocab: [], sessions: [] },
+    query: { new: 'note' },
+    guard(fn, opts) { guardFn = fn; guardOpts = opts; },
+    cleanup(fn) { detailCleanups.push(fn); },
+    setQuery() {},
+    on(ev, sel, fn) { detailHandlers.push({ ev, sel, fn }); },
+  });
+
   dispatch(bodyInput, 'input');
   assert.ok(guardFn && guardFn(), 'Sau khi gõ bài, guard phải báo có thay đổi chưa lưu');
+  assert.equal(guardOpts && guardOpts.keepDom, true, 'Guard phải giữ keepDom: true');
 
-  const filterH = handlers.find((h) => h.ev === 'click' && h.sel === '[data-filter]');
-  const newH = handlers.find((h) => h.ev === 'click' && h.sel === '[data-new]');
-  assert.ok(filterH && newH, 'Có listener cho [data-filter] và [data-new]');
+  const viewModeH = detailHandlers.find((h) => h.ev === 'click' && h.sel === '[data-view-mode]');
+  assert.ok(viewModeH, 'Trang Ghi chép có listener cho [data-view-mode]');
+  viewModeH.fn({ preventDefault() {} }, viewModeBtn);
+  assert.ok(guardFn(), 'Chuyển chế độ xem không được xoá cờ dirty làm mất bảo vệ ctx.guard');
 
-  filterH.fn({ preventDefault() {} }, filterBtn);
-  assert.ok(guardFn(), 'Bấm [data-filter] không được gọi setDirty(false) làm mất bảo vệ ctx.guard');
-
-  newH.fn({ preventDefault() {} }, newBtn);
-  assert.ok(guardFn(), 'Bấm [data-new] không được gọi setDirty(false) làm mất bảo vệ ctx.guard');
+  for (const fn of detailCleanups) fn();
 });
 
 test('17. js/core/ui.js: panel.close() huỷ focusTimer và đồng bộ thời gian gỡ DOM của panel & toast với CSS (≤ 190ms)', () => {
