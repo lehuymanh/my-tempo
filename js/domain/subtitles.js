@@ -300,7 +300,9 @@
     fillTimes(words, cueStart, cueEnd);
     words.forEach((w, i) => {
       const part = parts[w.part];
-      w.e = lastWord[w.part] === i && isNum(part.e) ? part.e : i + 1 < words.length ? words[i + 1].t : cueEnd;
+      const realEnd = lastWord[w.part] === i && isNum(part.e);
+      w.e = realEnd ? part.e : i + 1 < words.length ? words[i + 1].t : cueEnd;
+      if (!realEnd) w.eEst = true;
       if (!isNum(w.e) || w.e < w.t) w.e = w.t;
       w.t = r3(w.t);
       w.e = r3(w.e);
@@ -1000,7 +1002,7 @@
     }
     if (hit < toks.length * 0.8) return undefined;
     fillTimes(out, start, end);
-    out.forEach((w, i) => { w.t = r3(w.t); w.e = r3(i + 1 < out.length ? out[i + 1].t : end); });
+    out.forEach((w, i) => { w.t = r3(w.t); w.e = r3(i + 1 < out.length ? out[i + 1].t : end); w.eEst = true; });
     return out;
   }
 
@@ -1237,10 +1239,11 @@
       const total = Math.max(1, ws.join(' ').length);
       let acc = 0;   // vị trí ký tự của từ trong chữ của cue: mốc nội suy theo tỉ lệ ký tự, từ đầu bắt đầu ở start, từ cuối kết thúc ở end
       ws.forEach((w, k) => {
-        let s = null, e = null, p;
+        let s = null, e = null, p, hasEnd = false;
         if (exact) {
           const x = c.words[k];
           s = x.t;
+          hasEnd = isNum(x.e) && !x.eEst;
           e = isNum(x.e) ? x.e : k + 1 < ws.length ? c.words[k + 1].t : c.end;
           if (e < s) e = s;
           p = x.p;
@@ -1249,7 +1252,7 @@
           e = c.start + (dur * (acc + w.length)) / total;
         }
         acc += w.length + 1;
-        toks.push({ w, s, e, exact, p, ci, cue: c });
+        toks.push({ w, s, e, exact, hasEnd, p, ci, cue: c });
       });
     });
     return toks;
@@ -1265,9 +1268,12 @@
         const c = t.cue;
         const brk = o.byCue || !run || c.turn || (c.speaker || '') !== (prev.cue.speaker || '') || (timed && c.start - prev.cue.end > o.gapBreak);
         if (brk) { run = []; runs.push(run); }
-      } else if (!o.byCue && timed && prev.exact && t.exact && (t.s - prev.e) > o.gapBreak) {
-        run = [];
-        runs.push(run);
+      } else if (!o.byCue && timed && prev.exact && t.exact) {
+        const prevEnd = prev.hasEnd ? prev.e : prev.s + Math.min(0.65, Math.max(0.2, prev.w.length * 0.065));
+        if ((t.s - prevEnd) > o.gapBreak) {
+          run = [];
+          runs.push(run);
+        }
       }
       run.push(t);
     }
