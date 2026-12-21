@@ -168,20 +168,37 @@ def trim_prompt_starts(video: Path, items: list[dict[str, Any]]) -> dict[int, fl
                         break
                 return out
 
-            for item in items:
-                if item["q"] == QUESTIONS[0]:
-                    continue  # nothing of an earlier answer comes before Q1
-                start = float(item["play"][0][0])
-                mark = _countdown_mark(item)
-                if mark - start < MIN_PROMPT_S:
-                    continue
-                ref = thumbs(mark + 0.3, mark + 0.3)
-                if not ref:
-                    continue
-                found = steady_start(thumbs(start, min(mark, start + MAX_SCAN_S)), ref[0][1])
-                if found is not None and found - start >= 0.2 and found <= mark - MIN_PROMPT_S:
-                    item["play"][0][0] = round(found, 2)
-                    cut[int(item["q"])] = round(found - start, 1)
+            prev_sample_end = 0.0
+            for item in sorted(items, key=lambda i: int(i["q"])):
+                if item["q"] != QUESTIONS[0]:
+                    raw_start = float(item["play"][0][0])
+                    floor_start = max(raw_start, prev_sample_end)
+                    seg_end = float(item["play"][0][1])
+                    mark = _countdown_mark(item)
+                    new_start = floor_start
+                    if mark - floor_start >= MIN_PROMPT_S:
+                        ref = thumbs(mark + 0.3, mark + 0.3)
+                        if ref:
+                            found = steady_start(
+                                thumbs(floor_start, min(mark, floor_start + MAX_SCAN_S)),
+                                ref[0][1],
+                            )
+                            if (
+                                found is not None
+                                and found >= floor_start
+                                and found <= mark - MIN_PROMPT_S
+                            ):
+                                new_start = found
+                    if new_start - raw_start >= 0.2 and new_start < seg_end - 0.1:
+                        item["play"][0][0] = round(new_start, 2)
+                        cut[int(item["q"])] = round(new_start - raw_start, 1)
+                    elif floor_start > raw_start and floor_start < seg_end - 0.05:
+                        item["play"][0][0] = round(floor_start, 2)
+                        if floor_start - raw_start >= 0.2:
+                            cut[int(item["q"])] = round(floor_start - raw_start, 1)
+                for kind in ("sample_answer", "teacher_review"):
+                    for _s, e in item.get(kind) or []:
+                        prev_sample_end = max(prev_sample_end, float(e))
     except (av.error.FFmpegError, OSError):
         return {}
     return cut

@@ -29,6 +29,11 @@
       const f = ctx.query.status || '';
       const q = ctx.query.q || '';
       const all = state.vocab;
+      const vocabNoteWords = new Set(
+        (state.notes || [])
+          .filter((n) => TA.notes && TA.notes.isVocabNote && TA.notes.isVocabNote(n))
+          .map((n) => U.fold(n.title || '')),
+      );
       const counts = {
         total: all.length,
         new: all.filter(TA.srs.isNew).length,
@@ -88,7 +93,7 @@
                 <span class="small muted">${perDay.get(day).length} từ · ${U.relativeDay(day, today)}</span>
                 ${ses ? html`<a class="small" href="#/session/${ses.id}?tab=vocab">${TA.sessions.label(state, ses)}</a>` : ''}
               </div>
-              <div class="word-grid">${words.map((w) => V.wordCard(w, { today }))}</div>
+              <div class="word-grid">${words.map((w) => V.wordCard(w, { today, hasNote: vocabNoteWords.has(U.fold(w.word)) }))}</div>
             </section>`;
           })}
         ${list.length > limit ? html`<div class="row-wrap" style="justify-content:center;margin-top:var(--sp-6)">
@@ -114,6 +119,14 @@
       if (TA.storage.mode === 'server' && TA.visualDict && !TA.visualDict.isLoaded() && !TA.visualDict.isUnavailable()) TA.visualDict.ensure();
       ctx.cleanup(TA.bus.on('dict:core', () => ctx.rerender()));
       ctx.cleanup(TA.bus.on('visual-dict:ready', () => ctx.rerender()));
+      ctx.on('click', '[data-action="word-note"]', (e, b) => {
+        const card = ctx.state.vocab.find((v) => v.id === b.dataset.id);
+        if (!card) return;
+        const targetFold = U.fold(card.word);
+        const existing = (ctx.state.notes || []).find((n) => TA.notes && TA.notes.isVocabNote && TA.notes.isVocabNote(n) && U.fold(n.title || '') === targetFold);
+        if (existing) TA.router.navigate(`/notes?id=${encodeURIComponent(existing.id)}&kind=vocab`);
+        else TA.router.navigate(`/notes?new=note&kind=vocab&word=${encodeURIComponent(card.word)}`);
+      });
       ctx.on('click', '[data-action="edit-word"]', (e, b) => {
         const card = ctx.state.vocab.find((v) => v.id === b.dataset.id);
         if (card) TA.forms.vocab({ card });

@@ -6,16 +6,11 @@ Speaking, hoặc sửa mã `engine/`. Kiến trúc và lý do: `docs/ADR-006-gop
 
 ## Bộ máy chạy thế nào
 
-- `engine/` là TOEIC Grader cũ (Python 3.12, FastAPI, faster-whisper, …): ngoại lệ dependency duy nhất của dự án
-  (ADR-006). Phần Nhịp vẫn 0 dependency, script cổ điển.
-- `tools/server.mjs` (mở bằng `Nhip.cmd`) chạy `serve --engine --exit-on-stdin-close` bằng Python của
-  `engine/.venv` (cài một nhấp bằng `Cai-dat-Noi-Viet.cmd`), khoá mới mỗi lần, rồi chuyển tiếp `/api/sw/<x>` tới `/api/<x>` của bộ máy sau các kiểm tra Host,
-  Origin, cookie, `X-Nhip` của Nhịp (`tools/lib/engine.mjs`). Trạng thái: `GET /api/sw-status` (tự dò `engine/.venv` qua `probe()` nếu mới cài xong mà chưa khởi động lại `Nhip.cmd`). Mở bằng
-  `index.html` (`file://`) thì không có Nói & Viết.
-- Dữ liệu (đề, bản ghi âm, bài làm, điểm) nằm ở `du-lieu/noi-viet/`. Như mọi thứ trong `du-lieu/`, agent không đọc,
-  không ghi thẳng; xem và ghi điểm qua MCP `toeic-speaking`.
-- Giao diện web cũ của TOEIC Grader (`uv run toeic-app serve` trong `engine/`) vẫn chạy, với dữ liệu riêng của nó,
-  cho tới khi màn mới trong Nhịp xong (G9).
+- `engine/` là bộ máy Python 3.12 (FastAPI, faster-whisper, …): ngoại lệ dependency duy nhất của dự án (ADR-006). Phần Nhịp vẫn 0 dependency, script cổ điển.
+- `tools/server.mjs` (mở bằng `Nhip.cmd`) chạy `serve --engine --exit-on-stdin-close` bằng Python của `engine/.venv` (cài một nhấp bằng `Cai-dat-Noi-Viet.cmd`), khoá mới mỗi lần, rồi chuyển tiếp `/api/sw/<x>` tới `/api/<x>` sau kiểm tra Host, Origin, cookie, `X-Nhip` (`tools/lib/engine.mjs`). Trạng thái: `GET /api/sw-status` (tự dò `engine/.venv` qua `probe()`). Khởi động lại bộ máy từ giao diện: `POST /api/sw-restart` (`409` khi bộ máy bận/đang tải YouTube/xoá dữ liệu). Mở `file://` thì không có Nói & Viết.
+- **TTS offline** (`engine/src/toeic_grader/tts/`: `kokoro.py`, `phonemize.py`): Kokoro-82M ONNX (`fp16`/`int8`), 5 route `/api/tts*` qua `/api/sw/tts*`.
+- **Phụ đề Chép chính tả** (`exams/subtitles.py`, `web/api.py`, `/api/sw/dictation/*`): `POST /api/dictation/youtube-subtitles` dùng `yt-dlp` chỉ lấy phụ đề (`skip_download=True`, `noplaylist=True`, không tải video/cookie), allowlist timedtext HTTPS ≤ 8 MB, `json3→srv3→vtt`, `manual>auto`, `accent` (`auto`/`us`/`uk`); `400` host lạ, `404` thiếu track `en`, `422` trường thừa, `503` thiếu `yt-dlp` (`/api/sw-youtube-setup`). `POST /api/dictation/extract-subtitles` (`file`, `mode`: `auto`/`embedded`/`whisper`): PyAV (`vtt`) rồi fallback `faster-whisper` offline (`whisper-json`).
+- Dữ liệu nằm ở `du-lieu/noi-viet/`. Agent không đọc, không ghi thẳng; xem và ghi điểm qua MCP `toeic-speaking`.
 
 ## Việc cho agent
 
@@ -40,30 +35,20 @@ Mỗi prompt mang sẵn đủ quy trình; làm đúng theo nó. `toeic-speaking`
 cùng dữ liệu: báo lại, đừng đoán đường dẫn.
 
 Khi chấm:
-- Điểm chỉ ghi qua các tool `submit_*` của MCP, không sửa SQLite. Tool từ chối điểm sai quy định: sửa đúng trường
-  được báo.
+- Điểm chỉ ghi qua các tool `submit_*` của MCP, không sửa SQLite. Tool từ chối điểm sai quy định: sửa đúng trường được báo.
 - Không bịa điểm hay nhận xét ngoài bằng chứng (`get_item_evidence`); thiếu bằng chứng thì nói rõ.
-- Bản ghi âm không rời máy: MCP chỉ đưa bằng chứng (lời nhận dạng, số đo, ảnh đề), không đưa tệp âm thanh. Không
-  gửi âm thanh, video hay bài làm của người học đi đâu.
-- Đề Speaking từ YouTube: chỉ người học tự dán link trong trang Thêm đề (`#/sw`). Agent không gọi
-  `/videos/import-youtube`, không chạy `yt-dlp`, không bấm Cài/Cập nhật trình tải YouTube thay người học.
-- Nhận xét bằng tiếng Việt (mặc định `feedback_language: vi`).
-- Không hỏi được (`claude -p`, agent con): chỉ chấm bài người học đã chỉ định, ghi câu hỏi vào báo cáo.
+- Bản ghi âm không rời máy: MCP chỉ đưa bằng chứng (lời nhận dạng, số đo, ảnh đề), không đưa tệp âm thanh. Không gửi âm thanh, video hay bài làm đi đâu.
+- Đề Speaking từ YouTube và tự lấy phụ đề Chép chính tả: chỉ người học kích hoạt trong ứng dụng (`#/sw`, `#/dictation/new`). Agent không gọi `/videos/import-youtube`, `/dictation/youtube-subtitles`, không chạy `yt-dlp`, không bấm Cài/Cập nhật trình tải YouTube thay người học.
+- Nhận xét bằng tiếng Việt (mặc định `feedback_language: vi`). Không hỏi được (`claude -p`, agent con): chỉ chấm bài được chỉ định, ghi câu hỏi vào báo cáo.
 
 ## Sửa mã `engine/`
 
-- Thời gian thi theo đúng ETS. Nguồn duy nhất: `engine/src/toeic_grader/exams/timings.py`, dùng cho cả máy chủ lẫn
-  giao diện; không chép số giây sang chỗ khác. Màn thi không có hoạt ảnh, giống máy thi thật.
-- Chế độ bộ máy: không nới kiểm tra khoá `X-Engine-Key`, `Origin`, `Host` trong
-  `engine/src/toeic_grader/web/security.py`. Khoá chỉ đi qua biến môi trường `TOEIC_ENGINE_KEY`, không vào dòng lệnh
-  hay log. Phía Node không chuyển cookie, Origin, Referer sang bộ máy.
-- Chấm qua Claude Code (`engine/src/toeic_grader/grading/claude_code.py`) giữ nguyên các cờ của
-  `claude -p --strict-mcp-config --allowedTools … --permission-mode dontAsk --no-session-persistence --setting-sources project`
-  (`--allowedTools` chỉ gồm tool của ứng dụng) và bỏ `ANTHROPIC_API_KEY` khỏi môi trường.
-- Không ghi lời làm bài vào log; không lưu khoá API dạng chữ thường.
-- Thêm thư viện Python: hỏi trước; không thành phần GPL, LGPL, NC; ghi vào `engine/LICENSES.md`.
-- Mã ở `engine/src/toeic_grader/`, test ở `engine/tests/` (e2e trong `engine/tests/e2e/` cần Chromium, đặt
-  `TOEIC_E2E_CHROMIUM`), đặc tả của Grader ở `engine/docs/SPEC.md`, kế hoạch cũ ở `engine/docs/luu-tru/`.
+- Thời gian thi theo đúng ETS. Nguồn duy nhất: `engine/src/toeic_grader/exams/timings.py`; màn thi giữ tĩnh hoàn toàn.
+- **Speaking video ngắn & tắt tiếng**: `auto_marks.py` cho phép `resp_s` ngắn (`≥ max(5, 0.3·resp_s)`), chặn `resp.end` trước tiếng bíp câu sau, dò khoảng lặng lời mẫu vào `sample_answer`; `auto_apply.py` (`trim_prompt_starts()`) tránh chồng `sample_answer`. Giao diện (`sw-speaking-practice.js`, `TA.swSpeaking`): mặc định tắt tiếng pha đọc/chuẩn bị/trả lời và Q1–4 (`data-sw-sp-mute-visual`) kèm nút `data-sw-sp-mute-toggle`, đóng băng khung & đếm bù đủ ETS khi video ngắn, `sanitizePlaySegments()` chặn lấn `sample_answer`.
+- Chế độ bộ máy: không nới kiểm tra `X-Engine-Key`, `Origin`, `Host` trong `engine/src/toeic_grader/web/security.py`. Khoá chỉ đi qua biến môi trường `TOEIC_ENGINE_KEY`, không vào CLI hay log; Node không chuyển cookie, Origin, Referer sang bộ máy.
+- Chấm qua Claude Code (`engine/src/toeic_grader/grading/claude_code.py`) giữ nguyên các cờ `claude -p --strict-mcp-config --allowedTools … --permission-mode dontAsk --no-session-persistence --setting-sources project` và bỏ `ANTHROPIC_API_KEY` khỏi môi trường.
+- Không ghi lời làm bài vào log; không lưu khoá API dạng chữ thường. Thêm thư viện Python: hỏi trước; cấm GPL, LGPL, NC; ghi vào `engine/LICENSES.md`.
+- Mã ở `engine/src/toeic_grader/`, test ở `engine/tests/` (e2e cần Chromium, đặt `TOEIC_E2E_CHROMIUM`), đặc tả Grader ở `engine/docs/SPEC.md`, kế hoạch cũ ở `engine/docs/luu-tru/`.
 
 Kiểm tra trước khi báo xong:
 - `npm run check` tự chạy pytest của engine khi `engine/` có thay đổi chưa commit (khoảng 5–6 phút); ép chạy:

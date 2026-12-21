@@ -154,6 +154,14 @@
       <p class="field__hint spell-line" data-spell hidden aria-live="polite"></p>
       <p class="field__hint" data-ipa-note hidden aria-live="polite"></p>
       <div data-dict-box hidden></div>
+      ${!isEdit ? html`<div class="vocab-quick-img" data-new-image-wrap>
+        <div class="vocab-quick-img__preview" data-new-image-preview hidden></div>
+        <label class="dropzone dropzone--sm" data-new-image-drop>
+          ${TA.icon('image')}
+          <span><b>Ảnh nhanh (tuỳ chọn)</b>: bấm chọn, kéo thả hoặc dán ảnh (<kbd>Ctrl V</kbd>)</span>
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" data-new-image-input>
+        </label>
+      </div>` : ''}
       ${TA.wordTools.available() ? html`<p class="xs muted word-img-status" data-img-status aria-live="polite"></p>
       <div class="word-img-picker" data-img-picker hidden></div>` : ''}
       <details${attr('open', showMore)}>
@@ -466,6 +474,35 @@
 
         // Bộ tìm ảnh khớp nghĩa song ngữ Anh–Việt (Wikidata/Commons qua Nhip.cmd; tự bỏ qua từ trừu tượng)
         let pendingImg = null; // { file, credit } cho từ đang tạo mới
+        let pendingUrl = '';
+        const newImgDrop = el.querySelector('[data-new-image-drop]');
+        const newImgInput = el.querySelector('[data-new-image-input]');
+        const newImgPrev = el.querySelector('[data-new-image-preview]');
+        const clearNewImg = () => {
+          pendingImg = null;
+          if (pendingUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) { URL.revokeObjectURL(pendingUrl); pendingUrl = ''; }
+          if (newImgPrev) { newImgPrev.innerHTML = ''; newImgPrev.hidden = true; }
+        };
+        const setNewImg = (file, credit = '') => {
+          clearNewImg();
+          pendingImg = { file, credit };
+          if (newImgPrev && typeof URL !== 'undefined' && URL.createObjectURL) {
+            pendingUrl = URL.createObjectURL(file);
+            newImgPrev.innerHTML = String(html`
+              <div class="row-wrap" style="align-items:center;gap:10px">
+                <img src="${pendingUrl}" alt="Ảnh xem trước" style="width:72px;height:54px;object-fit:cover;border-radius:var(--r-sm);border:1px solid var(--line)">
+                <span class="xs muted">Đã chọn ảnh nhanh — sẽ lưu cùng từ khi bấm <b>Thêm từ</b>.</span>
+                <button type="button" class="btn btn--ghost btn--sm" data-new-image-clear>${TA.icon('trash', { size: 14 })}Bỏ ảnh</button>
+              </div>
+            `);
+            newImgPrev.hidden = false;
+          }
+        };
+        let offNewImg = null;
+        if (!isEdit && (newImgDrop || newImgInput) && TA.media && typeof TA.media.bindPicker === 'function') {
+          offNewImg = TA.media.bindPicker({ scope: el, zone: newImgDrop, input: newImgInput, onFile: (f) => setNewImg(f) });
+          newImgPrev?.addEventListener('click', (ev) => { if (ev.target.closest('[data-new-image-clear]')) clearNewImg(); });
+        }
         const imgBtn = el.querySelector('[data-find-image]');
         const imgStatus = el.querySelector('[data-img-status]');
         const imgPicker = el.querySelector('[data-img-picker]');
@@ -663,6 +700,7 @@
             ipaNote.hidden = true;
             other = null; serverCheck = null; looked = null; autoMeaning = ''; autoPos = ''; autoMeaningEn = false;
             pendingImg = null;
+            clearNewImg();
             if (imgPicker) imgPicker.hidden = true;
             if (imgStatus) imgStatus.textContent = '';
             showMeaningNote();
@@ -687,6 +725,8 @@
         form.addEventListener('input', () => { typed = true; });
         const dirty = () => typed && snapshot() !== initial;
         offClose = askClose(el, api, { dirty, message: isEdit ? 'Thay đổi chưa được lưu.' : 'Từ này chưa được lưu vào sổ.' });
+        const rawOffClose = offClose;
+        offClose = () => { rawOffClose(); if (offNewImg) offNewImg(); clearNewImg(); };
         const resetDirty = () => { typed = false; initial = snapshot(); };
         el.querySelector('[data-delete]')?.addEventListener('click', async () => {
           const ok = await TA.ui.confirm({ title: `Xoá “${card.word}”?`, message: 'Tiến độ ôn tập của từ này cũng bị xoá.', confirmLabel: 'Xoá', danger: true });

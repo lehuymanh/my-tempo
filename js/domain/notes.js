@@ -32,6 +32,20 @@
   const WORD_RE = /^[A-Za-z]+(?:['\- ][A-Za-z]+)*$/;
   const EDGE_RE = /^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/gu;
   const REF_KINDS = new Set(['quiz', 'exam', 'dictation', 'sw-speaking', 'sw-writing', 'mistake']);
+  const PAPERS = new Set(['lined', 'dot', 'cornell', 'plain']);
+  const VOCAB_TAGS = new Set(['từ vựng', 'tu vung', 'tu-vung', 'vocab']);
+  const cleanPaper = (p) => (PAPERS.has(p) ? p : 'lined');
+  const isVocabNote = (n) => !!(n && Array.isArray(n.tags) && n.tags.some((t) => VOCAB_TAGS.has(String(t || '').toLowerCase())));
+  function filterByTab(list, tab) {
+    const arr = Array.isArray(list) ? list : [];
+    const k = String(tab || '').toLowerCase();
+    if (!k || k === 'all') return arr;
+    if (k === 'journal') return arr.filter((n) => n && n.kind === 'journal');
+    if (k === 'vocab') return arr.filter((n) => isVocabNote(n));
+    if (k === 'pinned') return arr.filter((n) => n && n.pinned);
+    if (k === 'lesson' || k === 'note') return arr.filter((n) => n && n.kind !== 'journal' && !isVocabNote(n));
+    return arr;
+  }
   const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   function dailyPrompt(date = U.todayISO(), offset = 0) {
@@ -302,6 +316,7 @@
       usedWords: matchUsedWords(body, targetWords),
       wordCount: wordCount(body),
       sessionId: data.sessionId || null,
+      paper: cleanPaper(data.paper),
       pinned: !!data.pinned,
       createdAt: now,
       updatedAt: now,
@@ -324,6 +339,7 @@
     if ('tags' in patch) rec.tags = cleanTags(patch.tags);
     if ('targetWords' in patch) rec.targetWords = cleanTargets(patch.targetWords);
     if ('sessionId' in patch) rec.sessionId = patch.sessionId || null;
+    if ('paper' in patch) rec.paper = cleanPaper(patch.paper);
     if ('pinned' in patch) rec.pinned = !!patch.pinned;
     if ('ref' in patch) {
       const ref = cleanRef(patch.ref);
@@ -364,7 +380,8 @@
   }
 
   TA.notes = {
-    PROMPTS, dailyPrompt, wordCount, cleanTags, cleanSelection, extractSentence,
+    PROMPTS, PAPERS: [...PAPERS], cleanPaper, isVocabNote, filterByTab,
+    dailyPrompt, wordCount, cleanTags, cleanSelection, extractSentence,
     cleanRef, refKey, findByRef, upsertByRef,
     suggestWords, activeTargets, matchUsedWords, add, update, remove, get, sorted, search,
   };

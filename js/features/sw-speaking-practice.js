@@ -24,6 +24,82 @@
     express_opinion: 'Express an Opinion',
   };
 
+  function shouldMuteVideo({ phase, task, q, muteVisualTasks = true, userMuted = false } = {}) {
+    if (userMuted) return true;
+    if (phase === 'reading' || phase === 'prep' || phase === 'response') return true;
+    const nq = Number(q);
+    const isVisual = task === 'read_aloud' || task === 'describe_picture' || (nq >= 1 && nq <= 4);
+    return Boolean(muteVisualTasks && isVisual);
+  }
+
+  function mergeRanges(ranges) {
+    const valid = (Array.isArray(ranges) ? ranges : [])
+      .filter((r) => Array.isArray(r) && r.length >= 2)
+      .map((r) => [Number(r[0]), Number(r[1])])
+      .filter(([s, e]) => Number.isFinite(s) && Number.isFinite(e) && e > s)
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const out = [];
+    for (const [s, e] of valid) {
+      if (out.length && s <= out[out.length - 1][1]) {
+        out[out.length - 1][1] = Math.max(out[out.length - 1][1], e);
+      } else {
+        out.push([s, e]);
+      }
+    }
+    return out;
+  }
+
+  function sanitizePlaySegments(item) {
+    if (!item || !Array.isArray(item.play)) return [];
+    const play = item.play
+      .filter((r) => Array.isArray(r) && r.length >= 2)
+      .map((r) => [Number(r[0]), Number(r[1])])
+      .filter(([s, e]) => Number.isFinite(s) && Number.isFinite(e) && e > s);
+    const forbidden = mergeRanges([
+      ...(Array.isArray(item.sample_answer) ? item.sample_answer : []),
+      ...(Array.isArray(item.teacher_review) ? item.teacher_review : []),
+    ]);
+    if (!forbidden.length) return play;
+    let current = play;
+    for (const [fs, fe] of forbidden) {
+      const next = [];
+      for (const [s, e] of current) {
+        if (fe <= s || fs >= e) {
+          next.push([s, e]);
+        } else {
+          if (fs > s) next.push([s, fs]);
+          if (fe < e) next.push([fe, e]);
+        }
+      }
+      current = next;
+    }
+    return current.filter(([s, e]) => e - s > 1e-6);
+  }
+
+  function singleQuestionReadingPlan(items, qs, readingS = 45) {
+    const list = Array.isArray(items) ? items : [];
+    const picked = Array.isArray(qs) ? qs.map(Number) : [];
+    if (!picked.length || picked.includes(8)) return null;
+    const hasInfoQ = picked.some((q) => q === 9 || q === 10);
+    if (!hasInfoQ) return null;
+    const q8 = list.find((it) => it && Number(it.q) === 8);
+    const firstPicked = list.find((it) => it && picked.includes(Number(it.q)) && (Number(it.q) === 9 || Number(it.q) === 10));
+    let frameAt = null;
+    if (q8 && Number.isFinite(Number(q8.reading_video_start))) {
+      frameAt = Number(q8.reading_video_start);
+    } else if (q8 && Array.isArray(q8.play) && q8.play.length) {
+      frameAt = Number(q8.play[0][0]);
+    } else if (firstPicked && Array.isArray(firstPicked.play) && firstPicked.play.length) {
+      frameAt = Number(firstPicked.play[0][0]);
+    }
+    return {
+      targetQ: firstPicked ? Number(firstPicked.q) : picked[0],
+      frameAt: Number.isFinite(frameAt) ? frameAt : null,
+      readingS: Math.max(0, Number(readingS) || 0),
+      skipQuestionAudio: true,
+    };
+  }
+
   function directionsFor(task, items, readingS) {
     const qs = items.map((i) => i.q);
     const range = qs.length > 1 ? `Questions ${qs[0]}-${qs[qs.length - 1]}` : `Question ${qs[0]}`;
@@ -111,6 +187,7 @@
               <span class="xs sw-clock__label" data-sw-sp-clock-label>Thời gian</span>
               <span class="sw-clock__time" data-sw-sp-timer>00:00</span>
             </div>
+            <button type="button" class="btn btn--ghost btn--sm" data-sw-sp-mute-toggle aria-pressed="false" hidden>${TA.icon('volume')}<span data-sw-sp-mute-label>Tắt tiếng</span></button>
             <button type="button" class="btn btn--ghost btn--sm" data-sw-sp-redo-current hidden>${TA.icon('repeat')}Làm lại câu này</button>
           </div>
         </div>
@@ -306,6 +383,11 @@
       let currentAudio = null;
       let beepLevel;
       let overlayClock = true;
+      let muteVisualTasks = true;
+      let userMuted = false;
+      let currentPhaseKind = 'idle';
+      let currentTask = '';
+      let currentQ = 0;
       let selectedQs = new Set();
       let withDirections = !directionsOff;
       let selfStudy = selfParam;
@@ -470,12 +552,30 @@
       };
       renderTargetsBar();
       const redoBtn = $('[data-sw-sp-redo-current]');
+      const muteToggleBtn = $('[data-sw-sp-mute-toggle]');
       const videoWrap = $('[data-sw-sp-video-wrap]');
       const videoEl = $('[data-sw-sp-video]');
       const videoClock = $('[data-sw-sp-video-clock]');
       const videoClockLabel = $('[data-sw-sp-video-clock-label]');
       const videoClockTime = $('[data-sw-sp-video-clock-time]');
       const timerMask = $('[data-sw-sp-timer-mask]');
+
+      const syncVideoMute = () => {
+        if (videoEl) {
+          videoEl.muted = shouldMuteVideo({
+            phase: currentPhaseKind,
+            task: currentTask,
+            q: currentQ,
+            muteVisualTasks,
+            userMuted,
+          });
+        }
+        if (muteToggleBtn) {
+          muteToggleBtn.setAttribute('aria-pressed', userMuted ? 'true' : 'false');
+          const lbl = muteToggleBtn.querySelector('[data-sw-sp-mute-label]');
+          if (lbl) lbl.textContent = userMuted ? 'Đang tắt tiếng' : 'Tắt tiếng';
+        }
+      };
 
       const setHeading = (title, sub = '') => {
         if (headingEl) {
@@ -486,11 +586,13 @@
       };
 
       const setPhase = (label, kind = 'idle') => {
+        currentPhaseKind = kind;
+        syncVideoMute();
         if (phaseEl) {
           phaseEl.textContent = label;
           phaseEl.className = 'chip ' + (
             kind === 'response' ? 'chip--danger'
-              : kind === 'prep' ? 'chip--warn'
+              : (kind === 'prep' || kind === 'reading') ? 'chip--warn'
                 : kind === 'prompt' ? 'chip--info'
                   : kind === 'timeup' ? 'chip--danger'
                     : 'chip--outline'
@@ -498,7 +600,7 @@
         }
         if (clockLabel) {
           clockLabel.textContent = kind === 'response' ? 'RESPONSE TIME'
-            : kind === 'prep' ? 'PREPARATION TIME'
+            : (kind === 'prep' || kind === 'reading') ? 'PREPARATION TIME'
               : kind === 'timeup' ? 'TIME UP'
                 : 'Thời gian';
         }
@@ -691,6 +793,7 @@
           const cleanupListeners = () => {
             videoEl.pause();
             videoEl.removeEventListener('timeupdate', onTimeUpdate);
+            videoEl.removeEventListener('ended', stop);
             videoEl.removeEventListener('error', onError);
             if (vfcId && typeof videoEl.cancelVideoFrameCallback === 'function') {
               try { videoEl.cancelVideoFrameCallback(vfcId); } catch { /* ignore */ }
@@ -727,6 +830,7 @@
           if (signal && signal.aborted) { onAbort(); return; }
           if (videoEl.error) { onError(); return; }
           videoEl.addEventListener('timeupdate', onTimeUpdate);
+          videoEl.addEventListener('ended', stop);
           videoEl.addEventListener('error', onError);
           if (signal) signal.addEventListener('abort', onAbort, { once: true });
           if (typeof videoEl.requestVideoFrameCallback === 'function') {
@@ -742,6 +846,7 @@
           return;
         }
         let started = false;
+        let lastT = mark;
         const begin = () => {
           started = true;
           setPhase(phase.label, phase.kind);
@@ -750,11 +855,20 @@
         };
         await playVideoSegment(seg[0], plan.cutAt ?? seg[1], signal, (t) => {
           if (t < mark) return;
+          if (t > lastT) lastT = t;
           if (!started) begin();
-          showClockTime(targetS - (t - mark));
+          showClockTime(Math.max(0, targetS - (t - mark)));
         });
         if (!started) begin();
-        if (plan.topupS > 0) await countdown(plan.topupS, signal);
+        const endedEarly = Boolean(videoEl && videoEl.ended) || (plan.cutAt == null && lastT < seg[1] - 0.1);
+        const topupS = Math.max(plan.topupS || 0, endedEarly ? Math.max(0, targetS - Math.max(0, lastT - mark)) : 0);
+        if (topupS > 0) {
+          if (videoEl) {
+            videoEl.pause();
+            videoEl.muted = true;
+          }
+          await countdown(topupS, signal);
+        }
       }
 
       // Mic rút / hỏng hoặc AudioContext không chạy lại được (câu trước bị ngắt): mở lại mic trước khi bật
@@ -806,6 +920,10 @@
       }
 
       async function runResponseWindow({ q, respS, graceS, sessionId, signal }) {
+        if (videoEl) {
+          try { videoEl.pause(); } catch { /* ignore */ }
+          videoEl.muted = true;
+        }
         if (preview) {
           setPhase('Trả lời (xem thử)', 'response');
           setVideoClockVisible(true);
@@ -927,6 +1045,7 @@
         if (videoWrap) videoWrap.hidden = true;
         if (clockBox) clockBox.hidden = true;
         if (redoBtn) redoBtn.hidden = true;
+        if (muteToggleBtn) muteToggleBtn.hidden = true;
         setHeading(exam.title, isVideo ? 'Speaking · Video theo mốc thời gian' : 'Speaking · Gói đề chuẩn TOEIC');
         setPhase(preview ? 'Xem thử' : 'Sẵn sàng', 'idle');
 
@@ -971,11 +1090,15 @@
                 <input type="checkbox" data-sw-sp-self ${selfStudy ? 'checked' : ''}>
                 Chế độ tự luyện (không cần AI): hiện khung trả lời &amp; cụm từ ăn điểm theo từng câu
               </label>
-              ${!isVideo ? html`
+              ${isVideo ? html`
+                <label class="check small">
+                  <input type="checkbox" data-sw-sp-mute-visual ${muteVisualTasks ? 'checked' : ''}>
+                  Tắt tiếng video ở câu nhìn đề (Q1–4) &amp; pha chuẩn bị
+                </label>` : html`
                 <label class="check small">
                   <input type="checkbox" data-sw-sp-directions ${withDirections ? 'checked' : ''}>
                   Hiển thị màn hướng dẫn (Directions) trước mỗi dạng câu
-                </label>` : ''}
+                </label>`}
             </div>
 
             <div class="row-wrap sw-start-actions">
@@ -1232,13 +1355,15 @@
 
       // ---- Run Video exam ----
       async function runVideoExam(qs, sessionId) {
-        const items = (exam.data.items || []).filter((i) => qs.includes(i.q));
-        const firstInfo = items.find((i) => i.task === 'respond_info');
+        const allItems = exam.data.items || [];
+        const items = allItems.filter((i) => qs.includes(i.q));
         const graceS = Number(cfg.recording && cfg.recording.grace_s) || 0;
         const readingS = Number(cfg.structure && cfg.structure.info_reading_s) || 45;
+        const readingPlan = singleQuestionReadingPlan(allItems, qs, readingS);
 
         if (videoWrap) videoWrap.hidden = false;
         if (stageEl) stageEl.hidden = true;
+        if (muteToggleBtn) muteToggleBtn.hidden = false;
         if (videoEl) {
           videoEl.controls = false;
           if (!videoEl.getAttribute('src')) videoEl.src = videoUrl(examId);
@@ -1257,8 +1382,8 @@
         const uploads = [];
         for (const item of items) {
           if (!alive) return null;
-          const readFirst = item === firstInfo && item.q !== 8;
-          // Luyện lẻ câu 9–10: đọc tài liệu một lần; làm lại câu thì không chờ lại 45 giây (P6 lỗi 12).
+          const readFirst = Boolean(readingPlan && item.q === readingPlan.targetQ);
+          // Luyện lẻ câu 9–10: đọc tài liệu một lần từ khung Q8 (tắt tiếng); làm lại câu thì không chờ lại 45 giây.
           let readDone = false;
           for (;;) {
             if (!alive) return null;
@@ -1267,6 +1392,8 @@
             if (redoBtn) redoBtn.hidden = false;
             try {
               const q = item.q;
+              currentTask = item.task;
+              currentQ = q;
               setHeading(`Câu ${q} / 11`, TA.sw.taskLabel(item.task));
               setPhase('Xem đề', 'prompt');
               setVideoClockVisible(false);
@@ -1280,17 +1407,21 @@
                 }
               }
 
-              if (readFirst && !readDone && item.play && item.play.length) {
-                await seekVideo(item.play[0][0], ctrl.signal);
-                setPhase('Đọc tài liệu', 'prep');
+              if (readFirst && !readDone && readingPlan && readingPlan.frameAt != null) {
+                await seekVideo(readingPlan.frameAt, ctrl.signal);
+                if (videoEl) {
+                  videoEl.pause();
+                  videoEl.muted = true;
+                }
+                setPhase('Đọc tài liệu', 'reading');
                 setVideoClockVisible(true);
-                await countdown(readingS, ctrl.signal);
+                await countdown(readingPlan.readingS, ctrl.signal);
                 setVideoClockVisible(false);
                 readDone = true;
-                setPhase('Xem đề', 'prompt'); // video câu 9 phát tiếp: nhãn không còn "Đọc tài liệu"
+                setPhase('Xem đề', 'prompt');
               }
 
-              const playSegs = Array.isArray(item.play) ? item.play : [];
+              const playSegs = sanitizePlaySegments(item);
               const lastIdx = playSegs.length - 1;
               let prepDone = false;
               for (let i = 0; i <= lastIdx; i++) {
@@ -1298,7 +1429,7 @@
                 const inSeg = (m) => typeof m === 'number' && m >= seg[0] - 1e-6 && m < seg[1];
                 if (q === 8 && inSeg(item.reading_video_start)) {
                   await playVideoWithCountdown(seg, item.reading_video_start, readingS,
-                    { label: 'Đọc tài liệu', kind: 'prep' }, ctrl.signal);
+                    { label: 'Đọc tài liệu', kind: 'reading' }, ctrl.signal);
                   setPhase('Xem đề', 'prompt');
                   setVideoClockVisible(false);
                 } else if (i === lastIdx && Number(item.prep_s) > 0 && inSeg(item.prep_video_start)) {
@@ -1306,11 +1437,16 @@
                     { label: 'Chuẩn bị', kind: 'prep' }, ctrl.signal);
                   prepDone = true;
                 } else {
+                  syncVideoMute();
                   await playVideoSegment(seg[0], seg[1], ctrl.signal);
                 }
               }
 
               if (Number(item.prep_s) > 0 && !prepDone) {
+                if (videoEl) {
+                  videoEl.pause();
+                  videoEl.muted = true;
+                }
                 setPhase('Chuẩn bị', 'prep');
                 setVideoClockVisible(true);
                 await countdown(Number(item.prep_s), ctrl.signal);
@@ -1405,6 +1541,7 @@
           runState = 'saving';
           renderTargetsBar();
           if (redoBtn) redoBtn.hidden = true;
+          if (muteToggleBtn) muteToggleBtn.hidden = true;
           if (videoWrap) videoWrap.hidden = true;
           if (clockBox) clockBox.hidden = true;
           setVideoClockVisible(false);
@@ -1523,6 +1660,7 @@
           if (videoWrap) videoWrap.hidden = true;
           if (clockBox) clockBox.hidden = true;
           if (redoBtn) redoBtn.hidden = true;
+          if (muteToggleBtn) muteToggleBtn.hidden = true;
           setVideoClockVisible(false);
           setNote('');
           setPhase('Lỗi', 'timeup');
@@ -1566,6 +1704,16 @@
 
       ctx.on('change', '[data-sw-sp-directions]', (e, input) => {
         withDirections = Boolean(input.checked);
+      });
+
+      ctx.on('change', '[data-sw-sp-mute-visual]', (e, input) => {
+        muteVisualTasks = Boolean(input.checked);
+        syncVideoMute();
+      });
+
+      ctx.on('click', '[data-sw-sp-mute-toggle]', () => {
+        userMuted = !userMuted;
+        syncVideoMute();
       });
 
       ctx.on('click', '[data-sw-sp-q]', (e, btn) => {
@@ -1670,6 +1818,12 @@
       });
     },
   });
+
+  TA.swSpeaking = {
+    shouldMuteVideo,
+    sanitizePlaySegments,
+    singleQuestionReadingPlan,
+  };
 
   TA.swSpeakingPractice = {
     directionsFor,

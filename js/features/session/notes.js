@@ -27,13 +27,13 @@
           ${cues.length ? html`<ol style="margin:10px 0 0;padding-left:1.2em">${cues.map((c) => html`<li>${c}</li>`)}</ol>` : html`<p style="margin-top:6px">Chưa có câu gợi ý. Hãy viết vài câu hỏi ở cột trái.</p>`}
         </div></div>` : ''}
 
-        <div class="cornell${quiz ? ' is-quiz' : ''}">
+        <div class="cornell cornell--paper${quiz ? ' is-quiz' : ''}" data-paper="cornell">
           <div>
             <label class="cornell__label" for="f-cues"><span>Câu hỏi gợi ý / từ khoá</span></label>
             <textarea id="f-cues" class="writing" data-field="notes.cues" placeholder="Giữa be và V3 cần từ loại gì?&#10;3 hậu tố danh từ?">${n.cues || ''}</textarea>
           </div>
           <div class="cornell__hide"${attr('inert', quiz)}>
-            <label class="cornell__label" for="f-main"><span>Ghi chú</span></label>
+            <label class="cornell__label" for="f-main"><span>Ghi chú (hỗ trợ dán ảnh Ctrl+V)</span></label>
             <textarea id="f-main" class="writing" data-field="notes.main" placeholder="Ghi ý chính, ví dụ của thầy cô, mẹo làm bài…">${n.main || ''}</textarea>
             <div class="cornell__veil">${TA.icon('eye-off')}<span>Nhớ lại trước, xem sau.</span></div>
           </div>
@@ -54,6 +54,28 @@
       root.querySelector('[data-quiz]').addEventListener('click', () => {
         ctx.setQuery({ quiz: ctx.query.quiz === '1' ? '' : '1' });
       });
+      const mainEl = root.querySelector('#f-main');
+      if (mainEl && TA.media && TA.media.bindPicker && TA.media.putNoteImage) {
+        const off = TA.media.bindPicker({
+          scope: mainEl,
+          zone: mainEl,
+          onFile: async (file) => {
+            try {
+              const meta = await TA.media.putNoteImage(file);
+              const start = mainEl.selectionStart ?? mainEl.value.length;
+              const end = mainEl.selectionEnd ?? mainEl.value.length;
+              const lead = mainEl.value.slice(0, start) && !/\n$/.test(mainEl.value.slice(0, start)) ? '\n' : '';
+              const ins = `${lead}![ảnh bài học](nhip-file://${meta.id})\n`;
+              mainEl.value = mainEl.value.slice(0, start) + ins + mainEl.value.slice(end);
+              mainEl.dispatchEvent(new Event('input', { bubbles: true }));
+              TA.ui.toast('Đã chèn ảnh vào ghi chú Cornell');
+            } catch (err) {
+              TA.ui.toast(err.message || 'Không chèn được ảnh', { type: 'error' });
+            }
+          },
+        });
+        if (ctx.cleanup) ctx.cleanup(() => off && off());
+      }
       root.querySelector('[data-recall]')?.addEventListener('click', () => {
         const today = U.todayISO();
         const already = (s.recalls || []).includes(today);

@@ -227,18 +227,30 @@
     return t ? html`<span class="chip chip--outline level-chip" title="${levelTitle(level)}"><span class="sr-only">Mức độ: </span>${t}</span>` : '';
   }
 
-  function wordCard(card, { actions = true, today = U.todayISO() } = {}) {
+  function wordCard(card, { actions = true, today = U.todayISO(), hasNote = false } = {}) {
     const st = TA.srs.status(card);
     const pos = T.pos(card.pos);
+    const fam = TA.vocab.familyFor(card).slice(0, 4);
+    const noteText = String(card.note || '').trim();
+    const isTrap = /bẫy|nhầm|dễ sai|phân biệt|cẩn thận/i.test(noteText);
     return html`<article class="word" data-word="${card.id}" data-speak-scope>
-      <div class="word__head">
-        <span class="word__term" lang="en">${card.word}</span>
-        ${ipaText(card)}
-        ${pos ? html`<span class="word__pos" title="${pos.full}">${pos.label}</span>` : ''}
+      <div class="word__top">
+        <div class="word__head">
+          <span class="word__term" lang="en">${card.word}</span>
+          ${ipaText(card)}
+          ${pos ? html`<span class="word__pos" title="${pos.full}">${pos.label}</span>` : ''}
+        </div>
+        ${actions ? html`<div class="word__actions">
+          ${speakButtons(card)}
+          <button type="button" class="btn btn--ghost btn--icon btn--sm" data-action="word-note" data-id="${card.id}" aria-label="${hasNote ? 'Mở ghi chú từ vựng' : 'Tạo ghi chú từ vựng'} cho “${card.word}”" title="${hasNote ? 'Mở ghi chú trong vở' : 'Ghi chú từ vựng trong vở'}">${TA.icon(hasNote ? 'book' : 'file')}</button>
+          <button type="button" class="btn btn--ghost btn--icon btn--sm" data-action="edit-word" data-id="${card.id}" aria-label="Chi tiết và sửa “${card.word}”" title="Chi tiết, sửa">${TA.icon('pen')}</button>
+        </div>` : ''}
       </div>
       <div class="word__meaning">${card.meaning || html`<span class="muted">Chưa có nghĩa</span>`}</div>
       ${card.example ? html`<div class="word__example" lang="en">${TA.vocab.highlight(card.example, card.word)}</div>` : ''}
-      ${card.collocations ? html`<div class="xs muted"><span>Cụm từ:</span> <span lang="en">${card.collocations}</span></div>` : ''}
+      ${card.collocations ? html`<div class="word__meta-line xs muted"><span class="word__meta-lbl">Cụm từ:</span> <span lang="en">${card.collocations}</span></div>` : ''}
+      ${fam.length > 1 ? html`<div class="word__meta-line xs muted"><span class="word__meta-lbl">Họ từ:</span> <span lang="en">${fam.map((f, i) => html`${i ? ' · ' : ''}${f.word}${f.pos ? ` (${f.pos})` : ''}`)}</span></div>` : ''}
+      ${noteText ? html`<div class="word__note${isTrap ? ' is-trap' : ''}">${isTrap ? html`<span class="word__trap-lbl">${TA.icon('alert', { size: 12 })}Bẫy/Mẹo:</span> ` : html`<span class="word__meta-lbl">Ghi chú:</span> `}${noteText}</div>` : ''}
       <div class="word__foot">
         <span class="chip ${st.chip}">${st.label}</span>
         ${levelChip(card)}
@@ -247,10 +259,6 @@
         ${(card.tags || []).includes('lỗi sai') ? html`<span class="chip chip--warn">${TA.icon('flag')}Lỗi sai</span>` : ''}
         <span class="speak-note" data-speak-note hidden></span>
       </div>
-      ${actions ? html`<div class="word__actions">
-        ${speakButtons(card)}
-        <button type="button" class="btn btn--ghost btn--icon btn--sm" data-action="edit-word" data-id="${card.id}" aria-label="Chi tiết và sửa “${card.word}”" title="Chi tiết, sửa">${TA.icon('pen')}</button>
-      </div>` : ''}
     </article>`;
   }
 
