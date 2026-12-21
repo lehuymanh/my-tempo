@@ -26,11 +26,58 @@ Không phải lúc nào cũng cần chạy Whisper. Thứ tự chất lượng v
 | 3 | **Phụ đề tự động YouTube** | `yt-dlp` (`skip_download=True`, không cookie) lấy `automatic_captions` | Trung bình–khá; hay thiếu dấu câu, dạng cue "cuộn" | Có ở `json3`/`srv3` | `TA.subtitles` khử trùng lặp cuộn và tách theo khoảng nghỉ |
 | 4 | **Whisper offline (`faster-whisper`)** | Giải mã 16 kHz mono → tiền xử lý → `transcribe_dictation` → lọc ảo giác & tách câu | Tốt (có dấu câu, viết hoa, chịu được giọng đa dạng) | Có (`word_timestamps=True`, kèm `probability`) | Dùng được cho mọi video/âm thanh trên máy, không cần mạng sau khi đã có model |
 
-Nguyên tắc của `POST /api/dictation/extract-subtitles` là thử **phụ đề nhúng (PyAV)** trước (`mode=auto`), không có mới rơi về **Whisper offline**.
+Nguyên tắc của `POST /api/dictation/extract-subtitles` là thử **phụ đề nhúng (PyAV)** trước (`mode=auto`), không có mới rơi về **Whisper offline**; người học cũng có thể ép chạy lại bằng `mode=whisper` khi phụ đề nhúng kém chất lượng.
 
 ---
 
-## 3. Tiền xử lý âm thanh (`preprocess_dictation_audio`)
+## 3. Chiến lược xử lý theo 4 trường hợp phụ đề (Gốc chuẩn vs Nhúng vs Tự động YouTube vs Whisper offline)
+
+Nhịp xử lý thống nhất theo hai kênh:
+- **YouTube:** dùng `yt-dlp` với `skip_download=True`, không đọc cookie trình duyệt; ưu tiên định dạng `json3` → `srv3` → `vtt` và luôn ưu tiên track **`manual > auto`**.
+- **Tệp video/âm thanh trên máy:** dùng PyAV (`extract_embedded_vtt`) tách phụ đề nhúng trước; nếu không có hoặc phụ đề nhúng chưa đạt, chạy Whisper offline (`mode="whisper"`).
+
+### Trường hợp 1 — Phụ đề gốc chuẩn (thủ công YouTube)
+
+- Tự động chọn trước mọi track tự động khi video có phụ đề thủ công (`manual`).
+- Giữ nguyên văn kịch bản, dấu câu và cách viết hoa của biên tập viên (không biến đổi chữ).
+- Hiển thị nhãn dịu `data-yt-quality-badge="manual"` (*"Phụ đề gốc (thủ công) — độ chính xác cao."*).
+
+### Trường hợp 2 — Phụ đề nhúng trong tệp video
+
+- PyAV tách stream phụ đề chữ sang WebVTT hoàn toàn offline và rất nhanh.
+- Hiển thị nguồn bằng nhãn thân thiện (`"phụ đề nhúng sẵn trong video"`).
+- Nếu phụ đề nhúng thiếu dấu câu, bị rút gọn hoặc lệch lời nói, người học bấm nút **"Phụ đề nhúng chưa chuẩn? Tách lại bằng Whisper"** (`data-sub-extract-whisper`) để ép gọi lại `mode="whisper"` kèm preset `fast` / `standard` / `accurate`.
+
+### Trường hợp 3 — Phụ đề tự động YouTube (độ chính xác thấp)
+
+Khi video chỉ có track tự động (`auto`), vẫn giữ nguyên nguyên tắc **`skip_download=True`** (không tải video/âm thanh từ YouTube) và xử lý theo **3 tầng**:
+
+1. **Tự động làm sạch ngay trong Nhịp:**
+   - Ưu tiên `json3` để giữ mốc từng từ (`tOffsetMs`) và điểm tin cậy ASR (`acAsrConf`, quy đổi về `0–1`).
+   - Khử cue "cuộn" trùng lặp trong `js/domain/subtitles.js`.
+   - Ngắt đoạn ngay khi có khoảng nghỉ thật **giữa 2 từ bên trong cùng một cue có mốc từ chính xác** (`!o.byCue && timed && prev && prev.exact && t.exact && prev.ci === t.ci && (t.s - prev.e) > o.gapBreak` tại `splitRuns`, mặc định `gapBreak = 1,0 s`), giúp câu không dính liền dù phụ đề thiếu dấu chấm.
+   - Hiện hộp cảnh báo `data-yt-quality-badge="auto"` (tone `warn`) giải thích phụ đề tự động dễ thiếu dấu câu, nhầm từ đồng âm/tên riêng, kèm **số câu `lowconf`** (nếu `> 0`) để người học rà nhanh ở bước 3; nếu video có sẵn bản `manual`, hiện nút **1 chạm** `data-yt-use-manual` (**"Chuyển sang phụ đề gốc (thủ công)"**).
+2. **Rà soát bằng trợ lý cục bộ (không đổi mốc thời gian):**
+   - Dùng **Gửi cho trợ lý** để soát dấu câu, lỗi từ đồng âm và những chỗ nghi sai trong bản chép thô trước khi người học duyệt tạo bài (trợ lý không tự sửa đè chữ gốc hay đổi mốc thời gian nếu người học chưa duyệt).
+3. **Phương án chính xác cao hơn khi cần:**
+   - Với video/âm thanh hợp lệ đã có sẵn trên máy, chạy **Whisper offline** preset `accurate` (và hướng nâng cấp tuỳ chọn `small.en` / `medium.en` / `large-v3-turbo` hoặc forced alignment ở mục 9).
+
+### Trường hợp 4 — Chưa có phụ đề / tệp cục bộ
+
+- Giải mã 16 kHz mono float32 → `preprocess_dictation_audio` → Silero VAD (`vad_filter=True`) → `DICTATION_INITIAL_PROMPT` sạch → `transcribe_dictation` → lọc ảo giác → `split_whisper_sentences` (trình bày chi tiết ở mục 4–7).
+
+### Ma trận quyết định nhanh cho người học
+
+| Tình huống | Nhịp tự làm gì | Bạn nên làm gì nếu thấy chưa ổn |
+| --- | --- | --- |
+| YouTube có phụ đề thủ công | Tự chọn `manual`, giữ nguyên dấu câu, gắn `data-yt-quality-badge="manual"` | Tạo bài luôn; chỉ kiểm tra nếu phụ đề rút gọn ý (cờ `slow`) |
+| YouTube chỉ có phụ đề tự động | Lấy `json3` (mốc từng từ + `acAsrConf`), khử cuộn, tách theo khoảng nghỉ giữa từ, cảnh báo `auto` + đếm `lowconf` | Nếu có nút chuyển sang bản gốc thì bấm; rà câu `lowconf` ở bước 3 hoặc gửi trợ lý soát lỗi trước khi chốt |
+| Video trên máy có phụ đề nhúng | Tách nhanh bằng PyAV offline | Nếu chữ kém chuẩn/rút gọn, bấm **"Phụ đề nhúng chưa chuẩn? Tách lại bằng Whisper"** (`standard`/`accurate`) |
+| Video/âm thanh chưa có phụ đề | Tiền xử lý + chạy `faster-whisper` offline theo preset bạn chọn | Bài khó/nói nhanh thì chọn `accurate`, rà nhanh câu có cờ `lowconf` |
+
+---
+
+## 4. Tiền xử lý âm thanh (`preprocess_dictation_audio`)
 
 Âm thanh lấy từ video thực tế (YouTube, bài giảng, phim ngắn, quay màn hình) thường có tiếng ù trầm, độ lớn chênh lệch mạnh hoặc nhiễu DC. Tiền xử lý giúp Silero VAD và Whisper ổn định hơn mà không cần thêm dependency mới:
 
@@ -42,9 +89,9 @@ Nguyên tắc của `POST /api/dictation/extract-subtitles` là thử **phụ đ
 
 ---
 
-## 4. Cấu hình `faster-whisper 1.2.1` cho Chép chính tả
+## 5. Cấu hình `faster-whisper 1.2.1` cho Chép chính tả
 
-### 4.1. So sánh với cấu hình Speaking
+### 5.1. So sánh với cấu hình Speaking
 
 | Tham số | Speaking (`transcribe`) | Chép chính tả (`transcribe_dictation`) | Lý do khác biệt |
 | --- | --- | --- | --- |
@@ -61,7 +108,7 @@ Nguyên tắc của `POST /api/dictation/extract-subtitles` là thử **phụ đ
 
 > **Lưu ý về cấu trúc trả về:** mỗi phần tử trong `result.segments` của `transcribe_dictation` giữ thêm khoá `"text"` bên cạnh `start`, `end`, `avg_logprob`, `no_speech_prob`, `compression_ratio` để bước lọc ảo giác và tách câu làm việc trực tiếp.
 
-### 4.2. Ba mức chất lượng (preset)
+### 5.2. Ba mức chất lượng (preset)
 
 Người học chọn ngay ở bước 2 trang `#/dictation/new` (`data-sub-quality`), gửi kèm `FormData` trường `quality`:
 
@@ -75,7 +122,7 @@ Giá trị `quality` không thuộc `{"fast", "standard", "accurate"}` bị từ
 
 ---
 
-## 5. Lọc ảo giác (hallucination)
+## 6. Lọc ảo giác (hallucination)
 
 Whisper được huấn luyện trên nhiều dữ liệu phụ đề web nên dễ tự bịa câu ở đoạn im lặng, nhạc nền hoặc cuối video. Các quy tắc lọc chính trong `split_whisper_sentences`:
 
@@ -85,7 +132,7 @@ Whisper được huấn luyện trên nhiều dữ liệu phụ đề web nên d
 
 ---
 
-## 6. Tách câu tối ưu cho bài Chép chính tả (`split_whisper_sentences`)
+## 7. Tách câu tối ưu cho bài Chép chính tả (`split_whisper_sentences`)
 
 Một câu dài 40 từ khiến người học gõ mệt và khó nhớ lại toàn bộ, còn một cue ngắn 2 từ lại cắt vụn ngữ cảnh. Thuật toán tách câu dựa trên mốc từng từ với ba tiêu chí:
 
@@ -96,7 +143,7 @@ Một câu dài 40 từ khiến người học gõ mệt và khó nhớ lại to
 
 ---
 
-## 7. Đánh đổi mô hình Whisper trên CPU `int8` (Windows phổ thông)
+## 8. Đánh đổi mô hình Whisper trên CPU `int8` (Windows phổ thông)
 
 | Mô hình | Ngôn ngữ | Dung lượng xấp xỉ | Tốc độ CPU `int8` | Chất lượng cho Chép chính tả TOEIC | Vai trò trong Nhịp |
 | --- | --- | --- | --- | --- | --- |
@@ -110,7 +157,7 @@ Một câu dài 40 từ khiến người học gõ mệt và khó nhớ lại to
 
 ---
 
-## 8. Giới hạn hiện tại & hướng nâng cấp tiếp theo
+## 9. Giới hạn hiện tại & hướng nâng cấp tiếp theo
 
 ### Giới hạn hiện tại
 
@@ -127,7 +174,7 @@ Một câu dài 40 từ khiến người học gõ mệt và khó nhớ lại to
 
 ---
 
-## 9. Tham chiếu kỹ thuật & giấy phép
+## 10. Tham chiếu kỹ thuật & giấy phép
 
 - `engine/src/toeic_grader/pipeline/asr.py` — wrapper `faster-whisper 1.2.1` (MIT), `AsrEngine.transcribe` & `AsrEngine.transcribe_dictation`.
 - `engine/src/toeic_grader/exams/subtitles.py` — `fetch_youtube_subtitles`, `extract_embedded_vtt`, `preprocess_dictation_audio`, `split_whisper_sentences`, `transcribe_video_to_whisper_json`.
