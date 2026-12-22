@@ -1,6 +1,6 @@
 /**
  * Sao lưu kèm tệp (js/domain/backup.js) và kho tệp (js/core/storage.js, js/core/remote.js, js/core/upload.js);
- * docs/ke-hoach-v3.md mục 0.2, dòng 1(c) và 10.
+ * docs/luu-tru/ke-hoach-v3.md mục 0.2, dòng 1(c) và 10.
  *  - exportData({ includeFiles }): tệp lớn, video, phần vượt tổng bị bỏ qua và ghi vào filesSkipped, KHÔNG BAO GIỜ bị đọc blob;
  *    hỏi lại trước khi đọc tệp nào; parse nhận bản sao lưu có filesSkipped; hộp thoại khôi phục nêu số bài chép và tệp thiếu.
  *  - TA.storage.files.list(): chỉ siêu dữ liệu, ở cả IndexedDB (giả lập) lẫn chế độ máy chủ.

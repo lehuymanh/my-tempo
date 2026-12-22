@@ -1,6 +1,6 @@
 /**
  * Thi thử trên máy (#/exam/:id): máy trạng thái thuần của một lần thi, lưu trong `exercise.examRun` (dữ liệu của người
- * học; docs/ke-hoach-v3.md §2.2, §C1; ADR-005 §3.1, §3.3). Giao diện ở js/features/exam.js.
+ * học; docs/luu-tru/ke-hoach-v3.md §2.2, §C1; ADR-005 §3.1, §3.3). Giao diện ở js/features/exam.js.
  *
  *   giới thiệu → directions(Part) → listening(câu) → directions(Part 5) → reading(câu) ⇄ review → confirm → kết quả
  *
@@ -25,7 +25,7 @@
  * đề thi thử mang điểm ước tính trong khối `estimate` (recordEstimate). Mọi lần làm được giữ trong `attempts`, nên lịch sử
  * để so sánh (compare, scoreTimeline) đọc thẳng từ đó, không cần vùng dữ liệu riêng.
  *
- * Màn kết quả (C3, docs/ke-hoach-v3.md §C3): timing() (thời gian từng câu theo mốc chọn đáp án, câu trả lời phút cuối, câu
+ * Màn kết quả (C3, docs/luu-tru/ke-hoach-v3.md §C3): timing() (thời gian từng câu theo mốc chọn đáp án, câu trả lời phút cuối, câu
  * bỏ trống, thời gian phần đọc so với giới hạn), compare() (so với các lần trước của đề, và điểm thi thử theo thời gian).
  * Phòng thi tô câu băng đang đọc theo mốc (currentCue, playingIdxs). Đường mở bài dùng chung: routeFor(), examFirst().
  * Luyện: vào một màn của phần nghe bằng thao tác tay (Next, Back, bấm số câu, Tiếp tục sau màn đáp án Part) thì băng tới chỗ của
@@ -166,8 +166,9 @@
   }
 
   /** Số câu theo phần thi và theo Part. */
-  function counts(ex) {
-    const its = items(ex);
+  /** parts như items(): bỏ trống = theo lần thi đang dở; null = cả đề (thẻ đề ở trang Đề & sách). */
+  function counts(ex, scopeParts) {
+    const its = items(ex, scopeParts);
     const parts = {};
     for (const it of its) if (it.part) parts[it.part] = (parts[it.part] || 0) + 1;
     return {
@@ -1038,10 +1039,28 @@
     return { attempt, ...b, estimate: est };
   }
 
+  /** Các lần thi trong phòng thi (lần làm có khối exam), cũ trước. Chỉ số trong mảng này là `at` của màn kết quả, xem lại. */
+  function examAttempts(ex) {
+    return ((ex && ex.attempts) || []).filter((x) => x && x.exam && typeof x.exam === 'object');
+  }
+
   /** Lần thi gần nhất trong phòng thi (lần làm có khối exam), hoặc null. */
   function lastAttempt(ex) {
-    const a = ((ex && ex.attempts) || []).filter((x) => x && x.exam && typeof x.exam === 'object');
+    const a = examAttempts(ex);
     return a.length ? a[a.length - 1] : null;
+  }
+
+  /**
+   * Lần thi để mở lại một câu (Sổ lỗi sai → "Mở bài"): lần mới nhất mà câu `qid` sai hoặc bỏ trống, không có thì lần mới nhất.
+   * Trả chỉ số trong examAttempts(ex), hoặc -1 khi chưa thi lần nào.
+   */
+  function attemptOfQuestion(ex, qid) {
+    const a = examAttempts(ex);
+    for (let i = a.length - 1; i >= 0; i--) {
+      const r = (a[i].answers || {})[qid];
+      if (r && r.correct === false) return i;
+    }
+    return a.length - 1;
   }
 
   /** Số liệu của một lần thi cho màn kết quả và xem lại: đếm theo phần, Part; điểm ước tính theo cài đặt hiện tại. */
@@ -1180,6 +1199,172 @@
    * thi thử chỉ có điểm ghi tay (không lần làm nào có điểm ước tính) là một mục vào giữa ngày làm. Mục: { exId, title, at (ms),
    * day, mode: 'that' | 'luyen' | 'quiz' | 'tay', listening, reading, total, attempt (lần làm; null với điểm ghi tay) }.
    */
+  /**
+   * Tổng quan lịch sử làm bài (trang Tiến độ, khung "Lịch sử làm bài"): mọi lượt làm của mọi bài, ba cách xem → {
+   *   recent: lượt làm mới → cũ, tối đa `limit`: { exId, title, kind, at (ms), day, mode: 'that' | 'luyen' | 'quiz' | 'retry'
+   *           (làm lại câu sai) | 'paper' (ghi trên giấy), scope ('Cả đề', 'Part 5', 'Listening'…), correct, total, pct,
+   *           seconds, score (điểm ước tính L + R) | null, parts: { [Part]: { correct, total } }, href (mở lượt đó) | null },
+   *   total: tổng số lượt làm, summary: { days, runs, seconds (mỗi lượt tối đa 3 giờ), answered, correct, pct } của `days` ngày (câu theo byPart),
+   *   byPart: Part 1–7, chỉ lượt trong `days` ngày, bỏ làm lại câu sai và ghi trên giấy (không theo từng câu):
+   *           { part, runs, answered, correct, pct, last: { pct, day, title, href } | null, prev: pct của lượt trước đó | null,
+   *             avg: giây/câu (Part 5–7, đo ở phòng thi theo lúc chọn đáp án) | null, trend: [{ pct, day }] tối đa 12 lượt, cũ → mới },
+   *   byTest: mỗi bài có lượt làm (bỏ làm lại câu sai), lượt gần nhất trước: { exId, title, kind, runs, last (một mục như
+   *           recent), best: { pct, score }, seconds (tổng thời gian, mỗi lượt tối đa 3 giờ), href (phòng thi hoặc trang bài),
+   *           trend: [{ pct, day }] cũ → mới, tối đa 12 lượt có kết quả (đường xu hướng) },
+   *   weekly: 12 tuần gần nhất (bắt đầu thứ Hai): { start, runs, L, R } tỉ lệ đúng phần nghe, phần đọc | null,
+   *   hot: câu sai từ 2 lượt trở lên, tối đa 20: { exId, title, qid, no, part, done, wrong, lastWrong, day, href (xem lại câu) },
+   * }
+   */
+  /** Một lượt tính tối đa 3 giờ vào tổng thời gian: phòng thi, bài tập bỏ quên không nộp không làm phình số giờ luyện. */
+  const HISTORY_CAP_SECONDS = 3 * 3600;
+  const capped = (s) => Math.min(Number(s) || 0, HISTORY_CAP_SECONDS);
+
+  function history(state, { today = U.todayISO(), days = 90, limit = 15 } = {}) {
+    const rows = [];
+    const roomRuns = [];
+    const qstats = new Map();
+    for (const e of state && Array.isArray(state.exercises) ? state.exercises : []) {
+      if (!e || typeof e !== 'object' || !Array.isArray(e.attempts) || !e.attempts.length) continue;
+      const rooms = examAttempts(e);
+      const digit = /^[1-7]$/.test(String(e.scope || '')) ? String(e.scope) : null;
+      const hasQs = Array.isArray(e.questions) && e.questions.length > 0;
+      const partOf = (qid) => {
+        const q = TA.exercises.qById(e, qid);
+        const p = q && q.part != null ? String(q.part) : digit;
+        return /^[1-7]$/.test(p || '') ? p : null;
+      };
+      for (const a of e.attempts) {
+        if (!a || typeof a !== 'object') continue;
+        const t = ms(a.at);
+        if (!Number.isFinite(t)) continue;
+        const room = !!(a.exam && typeof a.exam === 'object');
+        const mode = a.paper ? 'paper' : a.retry ? 'retry' : modeOf(a);
+        const parts = {};
+        for (const [qid, x] of Object.entries(a.answers && typeof a.answers === 'object' ? a.answers : {})) {
+          const p = partOf(qid);
+          if (!p || !x || x.correct == null) continue;
+          const r = parts[p] || (parts[p] = { correct: 0, total: 0 });
+          r.total += 1;
+          if (x.correct) r.correct += 1;
+        }
+        const present = Object.keys(parts).sort();
+        const scope = room ? (a.exam.parts ? scopeLabel(a.exam.parts) : 'Cả đề')
+          : present.length === 7 ? 'Cả đề'
+          : present.length ? scopeLabel(present)
+          : digit ? `Part ${digit}` : e.scope === 'full' ? 'Cả đề' : '';
+        const correct = Number.isFinite(Number(a.correct)) && a.correct !== null ? Number(a.correct) : null;
+        const total = Number(a.total) > 0 ? Number(a.total) : null;
+        const s = estimateOf(a);
+        const at = room ? rooms.indexOf(a) : -1;
+        const row = {
+          exId: e.id, title: e.title || '', kind: e.kind || '', at: t, day: U.toISO(new Date(t)), mode, scope,
+          correct, total, pct: correct != null && total ? U.pct(correct, total) : null,
+          seconds: Number(a.seconds) > 0 ? Math.round(Number(a.seconds)) : null,
+          score: s ? s.listening + s.reading : null, parts,
+          href: at >= 0 ? `#/exam/${e.id}?view=result&at=${at}` : hasQs ? `#/quiz/${encodeURIComponent(e.id)}` : null,
+        };
+        rows.push(row);
+        if (room) roomRuns.push({ e, a, row });
+        if (mode !== 'paper') {
+          for (const [qid, x] of Object.entries(a.answers && typeof a.answers === 'object' ? a.answers : {})) {
+            if (!x || x.correct == null) continue;
+            const key = `${e.id}\u0000${qid}`;
+            let w = qstats.get(key);
+            if (!w) {
+              const q = TA.exercises.qById(e, qid);
+              w = { exId: e.id, title: e.title || '', qid, no: q && q.no != null ? q.no : null, part: partOf(qid), done: 0, wrong: 0, lastAt: 0, lastWrong: null, href: null, hrefAt: -1 };
+              qstats.set(key, w);
+            }
+            w.done += 1;
+            if (!x.correct) w.wrong += 1;
+            if (t >= w.lastAt) {
+              w.lastAt = t;
+              w.lastWrong = !x.correct;
+              w.href = at >= 0 ? `#/exam/${e.id}?view=review&at=${at}#q-${qid}` : hasQs ? `#/quiz/${encodeURIComponent(e.id)}` : null;
+            }
+          }
+        }
+      }
+    }
+    rows.sort((x, y) => y.at - x.at);
+
+    // Theo Part: cộng mọi lượt làm theo từng câu trong cửa sổ ngày; lượt gần nhất và lượt trước đó có Part này
+    const since = U.addDays(today, -days);
+    const acc = new Map(TA.toeic.PARTS.map((p) => [String(p.id), { part: String(p.id), runs: 0, answered: 0, correct: 0, list: [], secs: 0, timed: 0 }]));
+    for (const r of rows) {
+      if (r.mode === 'retry' || r.mode === 'paper' || r.day < since) continue;
+      for (const [p, x] of Object.entries(r.parts)) {
+        const g = acc.get(p);
+        if (!g || !x.total) continue;
+        g.runs += 1;
+        g.answered += x.total;
+        g.correct += x.correct;
+        g.list.push({ pct: U.pct(x.correct, x.total), day: r.day, title: r.title, href: r.href });
+      }
+    }
+    for (const { e, a, row } of roomRuns) {
+      if (row.mode === 'retry' || row.day < since) continue;
+      const tm = timing(e, a);
+      for (const p of (tm && tm.parts) || []) {
+        const g = acc.get(String(p.part));
+        if (!g || !p.answered) continue;
+        g.secs += p.seconds;
+        g.timed += p.answered;
+      }
+    }
+    const byPart = [...acc.values()].map((g) => ({
+      part: g.part, runs: g.runs, answered: g.answered, correct: g.correct, pct: U.pct(g.correct, g.answered),
+      last: g.list[0] || null, prev: g.list[1] ? g.list[1].pct : null,
+      trend: g.list.slice(0, 12).reverse().map((x) => ({ pct: x.pct, day: x.day })),
+      avg: g.timed ? Math.round(g.secs / g.timed) : null,
+    }));
+
+    // Theo bộ đề / bài: lượt gần nhất, tốt nhất, tổng thời gian
+    const tests = new Map();
+    for (const r of rows) {
+      if (r.mode === 'retry') continue;
+      let g = tests.get(r.exId);
+      if (!g) {
+        const e = state.exercises.find((x) => x && x.id === r.exId);
+        const room = e && examAttempts(e).length;
+        const hasQs = e && Array.isArray(e.questions) && e.questions.length > 0;
+        g = { exId: r.exId, title: r.title, kind: r.kind, runs: 0, last: r, best: { pct: null, score: null }, seconds: 0, trend: [],
+          href: room ? `#/exam/${r.exId}` : hasQs ? `#/quiz/${encodeURIComponent(r.exId)}` : null };
+        tests.set(r.exId, g);
+      }
+      g.runs += 1;
+      if (r.pct != null && (g.best.pct == null || r.pct > g.best.pct)) g.best.pct = r.pct;
+      if (r.score != null && (g.best.score == null || r.score > g.best.score)) g.best.score = r.score;
+      g.seconds += capped(r.seconds);
+      if (r.pct != null) g.trend.push({ pct: r.pct, day: r.day });
+    }
+    for (const g of tests.values()) g.trend = g.trend.slice(0, 12).reverse(); // cũ → mới, tối đa 12 lượt gần nhất
+    // Tỉ lệ đúng Listening, Reading theo tuần (12 tuần gần nhất, tuần bắt đầu thứ Hai)
+    const firstWeek = U.addDays(U.startOfWeek(today), -7 * 11);
+    const weeks = Array.from({ length: 12 }, (_, i) => ({ start: U.addDays(firstWeek, 7 * i), L: [0, 0], R: [0, 0], runs: 0 }));
+    for (const r of rows) {
+      if (r.mode === 'retry' || r.mode === 'paper' || r.day < firstWeek) continue;
+      const w = weeks[Math.floor(U.diffDays(firstWeek, r.day) / 7)];
+      if (!w) continue;
+      w.runs += 1;
+      for (const [p, x] of Object.entries(r.parts)) {
+        const sec = Number(p) <= 4 ? w.L : w.R;
+        sec[0] += x.correct;
+        sec[1] += x.total;
+      }
+    }
+    const whole = (v) => (v == null ? null : Math.round(v)); // số nguyên: nhãn biểu đồ không hiện "23.5"
+    const weekly = weeks.map((w) => ({ start: w.start, runs: w.runs, L: whole(U.pct(w.L[0], w.L[1])), R: whole(U.pct(w.R[0], w.R[1])) }));
+    // Câu hay sai: sai từ 2 lượt trở lên (kể cả làm lại câu sai), nhiều lần sai trước, rồi tỉ lệ sai, rồi mới gần đây
+    const hot = [...qstats.values()].filter((w) => w.wrong >= 2)
+      .sort((a, b) => b.wrong - a.wrong || b.wrong / b.done - a.wrong / a.done || b.lastAt - a.lastAt)
+      .slice(0, 20).map(({ hrefAt, lastAt, ...w }) => ({ ...w, day: U.toISO(new Date(lastAt)) }));
+    const inWin = rows.filter((r) => r.day >= since);
+    const answered = U.sum(byPart, (p) => p.answered), correct = U.sum(byPart, (p) => p.correct);
+    const summary = { days, runs: inWin.length, seconds: U.sum(inWin, (r) => capped(r.seconds)), answered, correct, pct: U.pct(correct, answered) };
+    return { recent: rows.slice(0, Math.max(0, limit)), total: rows.length, summary, byPart, byTest: [...tests.values()], weekly, hot };
+  }
+
   function scoreTimeline(state) {
     const out = [];
     for (const e of state && Array.isArray(state.exercises) ? state.exercises : []) {
@@ -1206,7 +1391,8 @@
   /**
    * So sánh một lần thi với các lần trước (màn kết quả; giao diện tính một lần rồi ghi nhớ) → {
    *   same: các lần làm cùng đề (phòng thi và làm từng câu; không tính làm lại câu sai, kết quả ghi trên giấy), cũ → mới:
-   *         { at, mode, correct, total, seconds, listening, reading, score, parts: { [Part]: { correct, total } }, current },
+   *         { at, mode, correct, total, seconds, listening, reading, score, parts: { [Part]: { correct, total } }, current,
+   *           examAt: chỉ số trong examAttempts (lần thi ở phòng thi) | null (lần làm từng câu) },
    *   prevSame: lần ngay trước lần đang xem trong same (null: lần đầu), deltaSame: { correct, listening, reading, score,
    *         parts: { [Part]: chênh số câu đúng } } | null; số câu đúng chỉ so khi hai lần chấm cùng số câu (đáp án không đổi),
    *         điểm chỉ so khi cả hai lần có điểm ước tính,
@@ -1218,13 +1404,17 @@
   function compare(state, ex, attempt) {
     const runs = (ex && Array.isArray(ex.attempts) ? ex.attempts : [])
       .filter((a) => a && typeof a === 'object' && !a.retry && !a.paper && a.answers && typeof a.answers === 'object');
+    const rooms = examAttempts(ex);
     const same = runs.map((a) => {
       const b = breakdownOf(items(ex, (a.exam && a.exam.parts) || null), a.answers);
       const s = estimateOf(a);
       const parts = {};
       for (const [p, r] of Object.entries(b.parts)) parts[p] = { correct: r.correct, total: r.total };
+      // examAt: chỉ số trong examAttempts (mở màn kết quả ?at=); null: lần làm từng câu ở #/quiz
+      const ix = a.exam && typeof a.exam === 'object' ? rooms.indexOf(a) : -1;
       return { at: a.at, mode: modeOf(a), correct: a.correct ?? null, total: a.total ?? null, seconds: a.seconds ?? null,
-        listening: s ? s.listening : null, reading: s ? s.reading : null, score: s ? s.listening + s.reading : null, parts, current: a === attempt };
+        listening: s ? s.listening : null, reading: s ? s.reading : null, score: s ? s.listening + s.reading : null, parts, current: a === attempt,
+        examAt: ix >= 0 ? ix : null };
     });
     const k = runs.indexOf(attempt);
     const cur = k >= 0 ? same[k] : null;
@@ -1551,14 +1741,14 @@
 
   TA.exam = {
     READING_MINUTES, GAP, PART_MIN, EXTRA_STEP, EXTRA_MAX, PRACTICE_SCOPES, LAST_MINUTE, MINI, parseCau,
-    cleanParts, scopeById, scopeLabel, practiceTime,
+    cleanParts, scopeById, scopeLabel, practiceTime, history,
     items, screenIdxs, partOf, optionCount, counts, applicable, examFirst, routeFor, isAnswerSheet, paperOf, mediaSrc, rules, readingMinutes,
     listeningPlan, audioDriven, cuesOf, cueIndexAt, currentCue, playingIdxs, replaySegment, tapeFollow, audioPoint, setAudioAt,
     TAPE_START, screenKey, audioRegion, followAt, screenPlace, navAudio,
     fileKind, arrangeAudio, arrangeImages, AUDIO_NAME_HELP,
     begin, startReading, next, prev, follow, endListening, continueAfterCheck, jump, jumpIdx,
     enterReview, leaveReview, requestFinish, cancelFinish, answerable, answer, toggleMark, toggleConfident,
-    tick, clock, finish, lastAttempt, breakdown, recordEstimate, rescore, resume, canNext, canPrev, keyCommand, apply, position,
+    tick, clock, finish, examAttempts, lastAttempt, attemptOfQuestion, breakdown, recordEstimate, rescore, resume, canNext, canPrev, keyCommand, apply, position,
     timing, estimateOf, scoreTimeline, compare,
   };
 })(window.TA);

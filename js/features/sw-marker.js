@@ -289,7 +289,8 @@
       window.addEventListener('beforeunload', onBeforeUnload);
 
       if (typeof ctx.guard === 'function') {
-        ctx.guard(() => (dirty ? 'Các thay đổi mốc video chưa được lưu. Bạn có chắc muốn rời trang?' : null));
+        // keepDom: nháp chỉ nằm trong trang đang mở, nên dữ liệu đổi (thêm từ, đồng bộ…) không được vẽ đè
+        ctx.guard(() => (dirty ? 'Các thay đổi mốc video chưa được lưu. Bạn có chắc muốn rời trang?' : null), { keepDom: true });
       }
 
       function stopPlayback() {

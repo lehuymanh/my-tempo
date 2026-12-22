@@ -1,5 +1,5 @@
 /**
- * Tệp lớn theo luồng cho máy chủ cục bộ (tools/server.mjs), 0 thư viện. Thiết kế: docs/ke-hoach-v3.md §2.1.
+ * Tệp lớn theo luồng cho máy chủ cục bộ (tools/server.mjs), 0 thư viện. Thiết kế: docs/luu-tru/ke-hoach-v3.md §2.1.
  *
  *  - sendFile: phục vụ tệp bằng luồng đọc (không đọc cả tệp vào bộ nhớ); Range một vùng → 206, vùng ngoài tệp → 416,
  *    nhiều vùng hoặc sai cú pháp → bỏ qua, gửi cả tệp (200); HEAD chỉ gửi đầu mục. Trình duyệt cần 206 để tua video.

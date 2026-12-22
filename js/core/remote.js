@@ -179,7 +179,7 @@
   }
 
   let reauthInFlight = null;
-  /** Cookie nhip_token mất (xoá cookie, một Nhịp khác trên máy ghi đè): xin lại từ chính trang của máy chủ (single-flight). */
+  /** Cookie nhip_token_<cổng> mất (xoá cookie, một Nhịp khác trên máy ghi đè): xin lại từ chính trang của máy chủ (single-flight). */
   function reauth() {
     if (!enabled) return Promise.resolve(false);
     if (reauthInFlight) return reauthInFlight;
@@ -294,12 +294,12 @@
     },
     /**
      * Cài đặt → Xoá dữ liệu: máy chủ xoá dữ liệu học, tệp đính kèm, và tuỳ chọn bài Nói & Viết (sw), bản sao lưu (backups)
-     * trong một yêu cầu (POST /api/reset). Trả về phản hồi của máy chủ: { removed, safetyBackup, notRemoved }.
+     * trong một yêu cầu (POST /api/reset); books: sách Từ điển Hình ảnh đã nhập; content: bài học, bộ đề đã thêm. Trả về phản hồi của máy chủ: { removed, safetyBackup, notRemoved }.
      */
-    resetAll(state, { sw = false, backups = false } = {}) {
+    resetAll(state, { sw = false, backups = false, books = false, content = false } = {}) {
       queuedFull += 1;
       const p = chain.then(async () => {
-        const j = await post('/api/reset', { client: api.client, data: state, sw: !!sw, backups: !!backups });
+        const j = await post('/api/reset', { client: api.client, data: state, sw: !!sw, backups: !!backups, books: !!books, content: !!content });
         tracker.reset();
         unacked = [];
         dropOutbox();

@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 import {
   PATHS, ROOT, rel, loadAll, check, compile, writeOut, slugify, slugFile, fold, parseVocabText, sessionTemplate, readJSON,
   writeJSON, realDate, localToday, weekday, guessDate, closestExamples, parseAnswerKey, applyAnswers, sessionStats,
+  parseExplainText, applyExplains, explainWorklist,
   buildState, ANSWER_SOURCES, realPath, findProjectRoot, isSessionId, isInside, vocabRowProblem, COPY_MARKER, todaySource, scratchRefs,
 } from './lib/content.mjs';
 import { docxToMarkdown, isOle } from './lib/docx.mjs';
@@ -36,7 +37,7 @@ const tty = process.stdout.isTTY;
 const c = (code) => (s) => (tty ? `\x1b[${code}m${s}\x1b[0m` : s);
 const red = c('31'), yellow = c('33'), green = c('32'), dim = c('2'), bold = c('1');
 
-const BOOL_FLAGS = new Set(['json', 'force', 'no-resource', 'examples', 'overwrite', 'by-position', 'hidden', 'ngoai-du-an', 'sapi', 'dry-run', 'list', 'no-ocr', 'apply', 'auto', 'xem', 'tach-khoang-lang', 'strict', 'online', 'yes', 'no-copy']);
+const BOOL_FLAGS = new Set(['json', 'force', 'no-resource', 'examples', 'overwrite', 'by-position', 'missing', 'hidden', 'ngoai-du-an', 'sapi', 'dry-run', 'list', 'no-ocr', 'apply', 'auto', 'xem', 'tach-khoang-lang', 'strict', 'online', 'yes', 'no-copy']);
 
 function args(argv) {
   const out = { _: [] };
@@ -871,6 +872,64 @@ function cmdAnswers(a) {
   return 0;
 }
 
+// ---------- explain ----------
+/**
+ * explain <session-id> <exercise-id> --missing [--parts 5,6-7] [--out <tệp.md>]   in danh sách câu còn thiếu lời giải
+ * explain <session-id> <exercise-id> <tệp | -> [--overwrite]                      điền lời giải theo số câu ("101: …")
+ */
+function cmdExplain(a) {
+  const [rawId, exId, src] = a._.slice(1);
+  const usage = 'Dùng: node tools/content.mjs explain <session-id> <exercise-id> --missing [--parts 1-4] [--out .tmp/x.md]\n'
+    + '      node tools/content.mjs explain <session-id> <exercise-id> <tệp-lời-giải | -> [--overwrite]';
+  if (!rawId || !exId || (!src && !a.missing)) { console.error(red(usage)); return 1; }
+  const s = openSession(rawId);
+  if (!s) return 1;
+  const exercises = Array.isArray(s.json.exercises) ? s.json.exercises : [];
+  const i = exercises.findIndex((x) => x && x.id === exId);
+  if (i < 0) {
+    const ids = exercises.map((x) => x && x.id).filter(Boolean);
+    console.error(red(`Buổi ${s.id} không có bài "${exId}".${ids.length ? ` Các bài: ${ids.join(', ')}` : ''}`));
+    return 1;
+  }
+  if (a.missing) {
+    const parts = new Set();
+    for (const tok of String(a.parts && a.parts !== true ? a.parts : '').split(/[,\s]+/).filter(Boolean)) {
+      const r = tok.match(/^(\d)(?:-(\d))?$/);
+      if (!r) { console.error(red(`--parts không hợp lệ: "${tok}" (vd. 5 hoặc 1-4 hoặc 6,7)`)); return 1; }
+      for (let p = Number(r[1]); p <= Number(r[2] || r[1]); p++) parts.add(String(p));
+    }
+    const md = explainWorklist(exercises[i], { parts });
+    const n = (md.match(/^### /gm) || []).length;
+    if (a.out && a.out !== true) {
+      const out = path.resolve(String(a.out));
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, `${md}\n`);
+      console.log(`${green('✔')} ${n} câu còn thiếu lời giải → ${shown(out)}`);
+    } else console.log(md);
+    return 0;
+  }
+  const input = readInput(src, a);
+  if (!input) return 1;
+  const parsed = parseExplainText(input.text);
+  if (parsed.errors.length) {
+    for (const e of parsed.errors) console.error(red(`✖ ${e}`));
+    console.error(red('Không ghi gì. Sửa tệp lời giải rồi chạy lại.'));
+    return 1;
+  }
+  const res = applyExplains(exercises[i], parsed.items, { overwrite: !!a.overwrite });
+  if (res.added.length || res.replaced.length) {
+    s.json.exercises[i] = res.exercise;
+    writeJSON(s.file, s.json);
+  }
+  console.log(`${green('✔')} ${exId} (${s.id}): ghi ${res.added.length} lời giải mới${res.replaced.length ? `, thay ${res.replaced.length}` : ''}`);
+  if (res.kept.length) console.log(yellow(`▲ Giữ lời giải đã có (thay cần --overwrite, hỏi người học trước): ${res.kept.join(', ')}`));
+  if (res.noAnswer.length) console.log(yellow(`▲ Câu chưa có đáp án, không viết lời giải: ${res.noAnswer.join(', ')}`));
+  if (res.unmatched.length) console.log(yellow(`▲ Số câu không có trong bài, đã bỏ qua: ${res.unmatched.join(', ')}`));
+  console.log(res.missing.length ? yellow(`▲ Còn ${res.missing.length} câu có đáp án chưa có lời giải`) : green('✔ Mọi câu có đáp án đã có lời giải.'));
+  console.log(dim('Chạy npm run check để cập nhật data/content.js.'));
+  return 0;
+}
+
 // ---------- status ----------
 // _meta.json: ghi chú người học gửi kèm khi tải lên bằng ứng dụng (tools/server.mjs, POST /api/inbox)
 const SKIP_INBOX = new Set(['readme.md', 'thumbs.db', 'desktop.ini', '.gitkeep', '.ds_store', '_meta.json']);
@@ -1543,6 +1602,14 @@ và chỉ khi người học đã đưa đúng đường dẫn đó.
                              trừ khi có --overwrite (hỏi người học trước); đáp án đổi thì explain cũ bị xoá, viết lại;
                              khoá 1–4 cho bài có câu 101–108 cần --by-position
       node tools/content.mjs answers 2026-10-02-part-6-cau-noi p6-tu-noi .tmp/dap-an.txt
+  explain <session-id> <exercise-id> --missing [--parts 1-4] [--out <tệp.md>]
+  explain <session-id> <exercise-id> <tệp-lời-giải | -> [--overwrite]
+                             --missing: in câu có đáp án mà chưa có lời giải (đề, lựa chọn, đáp án, lời thoại, đoạn văn);
+                             tệp lời giải: mỗi câu mở bằng "101: …" (dòng sau không có số thuộc câu đó, Markdown);
+                             chỉ điền câu đã có đáp án, giữ lời giải đã có (--overwrite: hỏi người học trước);
+                             đáp án trợ lý tự giữ tiền tố trợ lý; quy ước viết: docs/agent/de-thi.md mục "Hoàn thiện bộ đề"
+      node tools/content.mjs explain 2026-12-12-de-thi-ets-2026 de-thi-ets-2026-test-1 --missing --parts 5 --out .tmp/giai-thich/t1-p5.md
+      node tools/content.mjs explain 2026-12-12-de-thi-ets-2026 de-thi-ets-2026-test-1 .tmp/giai-thich/t1-p5.txt
   vocab <session-id> <tệp.txt | tệp.csv | ->
                              thêm nhiều từ: dòng "word (pos) /ipa/ - nghĩa", cột cách bằng tab, bảng Markdown (read in ra)
                              hoặc CSV (dấu {màu …: } của read được bỏ); từ đã có trong buổi thì bỏ qua (in tên, ▲ nếu nghĩa
@@ -1652,6 +1719,7 @@ switch (cmd) {
   case 'render': code = cmdRender(a); break;
   case 'verify': code = cmdVerify(a); break;
   case 'answers': code = cmdAnswers(a); break;
+  case 'explain': code = cmdExplain(a); break;
   case 'audio': code = await cmdAudio(a); break;
   case 'image': code = await cmdImage(a); break;
   case 'clean': code = cmdClean(); break;

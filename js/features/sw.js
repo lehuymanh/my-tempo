@@ -75,7 +75,7 @@
             <h2 class="card__title">${TA.icon('mic')}TOEIC Speaking</h2>
             <span class="chip chip--accent">11 câu · tối đa ${TA.sw.RAW_MAX.speaking} điểm thô</span>
           </div>
-          <p class="small muted sw-overview__desc">Thang điểm quy đổi 0–200 (8 cấp ETS). Gồm 5 dạng bài nói theo đúng cấu trúc và thời gian chuẩn ETS.</p>
+          <p class="small muted sw-overview__desc">Thang điểm quy đổi 0–200 (8 cấp). Gồm 5 dạng bài nói theo đúng cấu trúc và thời gian chuẩn TOEIC.</p>
           ${renderTaskList('speaking')}
         </section>
         <section class="span-6 card">
@@ -96,7 +96,7 @@
       ...regs,
       {
         id: 'overview',
-        label: 'Cấu trúc ETS',
+        label: 'Cấu trúc chuẩn TOEIC',
         icon: 'list',
         order: 999,
         render: () => renderOverview(),
@@ -241,7 +241,10 @@
     id: 'sw',
     path: '/sw',
     title: 'Nói & Viết',
-    nav: { label: 'Nói & Viết', icon: 'mic', order: 55 },
+    nav: {
+      section: 'luyen', label: 'Nói & Viết', icon: 'mic', order: 55, keywords: 'speaking writing luyen noi luyen viet',
+      also: ['sw-review', 'sw-writing-review', 'sw-writing-edit', 'sw-writing-practice', 'sw-speaking-practice', 'sw-marker'],
+    },
     render() {
       const initial = TA.sw && TA.sw.enabled
         ? { state: 'loading', message: '', version: '' }
@@ -250,7 +253,7 @@
         <header class="page-head">
           <div class="page-head__text">
             <h1 class="page-title">Nói &amp; Viết</h1>
-            <p class="page-lede">Luyện TOEIC Speaking &amp; Writing ngay trên máy của bạn: thư viện đề, phòng luyện bấm giờ, lịch sử bài làm và chấm điểm theo rubric ETS.</p>
+            <p class="page-lede">Luyện TOEIC Speaking &amp; Writing ngay trên máy của bạn: thư viện đề, phòng luyện bấm giờ, lịch sử bài làm và chấm điểm theo tiêu chí chuẩn TOEIC.</p>
           </div>
         </header>
         <div class="stack sw-body" data-sw-body>
@@ -470,12 +473,18 @@
         if (id && id !== activeTabId) mountTab(id, { syncUrl: true });
       });
       ctx.on('keydown', '[data-sw-tabs]', (e) => {
-        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        // P1-11: đủ ArrowLeft/Right + Home/End theo chuẩn tablist
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
         const btns = [...body.querySelectorAll('[data-sw-tab]')];
         if (!btns.length) return;
         const cur = btns.findIndex((b) => b.dataset.swTab === activeTabId);
-        const step = e.key === 'ArrowRight' ? 1 : -1;
-        const next = btns[((cur < 0 ? 0 : cur) + step + btns.length) % btns.length];
+        let next;
+        if (e.key === 'Home') next = btns[0];
+        else if (e.key === 'End') next = btns[btns.length - 1];
+        else {
+          const step = e.key === 'ArrowRight' ? 1 : -1;
+          next = btns[((cur < 0 ? 0 : cur) + step + btns.length) % btns.length];
+        }
         e.preventDefault();
         mountTab(next.dataset.swTab, { syncUrl: true });
         next.focus();
@@ -495,7 +504,8 @@
 
   TA.registry.command({
     id: 'open-sw',
-    label: 'Nói & Viết (Speaking & Writing)',
+    label: 'Nói & Viết',
+    page: 'sw',
     icon: 'mic',
     group: 'Đi tới',
     keywords: 'noi viet speaking writing sw luyen noi luyen viet',

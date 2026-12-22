@@ -238,6 +238,11 @@
       return false;
     }
     if (locked()) { notifyLocked(); return false; }
+    // P1-7: đang offline thì báo ngay, không mở cửa sổ chết
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      TA.ui.toast('Đang không có kết nối mạng — tra Merriam-Webster cần Internet. Khi có mạng trở lại hãy thử lại.', { type: 'info', timeout: 6000 });
+      return false;
+    }
     const url = urlFor(word, settings().site);
     remember(word);
     let w = null;

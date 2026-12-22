@@ -43,6 +43,9 @@ function fakeInstall(dir) {
   return { target, learner };
 }
 
+/** Cookie của yêu cầu thành { tên: giá trị }. */
+const jar = (req) => Object.fromEntries(String(req.headers.cookie || '').split(';').map((x) => x.trim().split('=')).filter((x) => x[0]).map(([k, ...v]) => [k, v.join('=')]));
+
 test('--tu-tat (watchIdle): còn trang mở hay yêu cầu đang xử lý thì chờ; không còn gì suốt idleMs thì tắt; bộ máy Nói & Viết bận thì hoãn', { skip: needSqlite }, async () => {
   let pages = 1, inflight = 0, busy = false, stopped = 0, asked = 0;
   const app = { activity: () => ({ pages, inflight }), engine: { busy: async () => { asked++; return busy; } } };
@@ -91,7 +94,8 @@ test('POST /api/shutdown: cần cookie, X-Nhip, Origin của mình; máy chủ k
 
 test('Trình mở (probe): Nhịp đúng mã thông báo → "nhip"; chương trình khác hay Nhịp của thư mục khác → "khac"; không ai nghe → "trong"', async () => {
   const nhip = http.createServer((req, res) => {
-    const ok = (req.headers.cookie || '') === 'nhip_token=dung';
+    // Như máy chủ thật từ 2.5: cookie tên theo cổng (tools/lib/cookie.mjs)
+    const ok = jar(req)[`nhip_token_${req.socket.localPort}`] === 'dung';
     res.writeHead(ok ? 200 : 401, { 'content-type': 'application/json' });
     res.end(ok ? JSON.stringify({ app: 'nhip-toeic' }) : '{}');
   });
@@ -116,7 +120,8 @@ test('stopRunning: chờ cả cổng đóng lẫn du-lieu/.cong mất (máy ch�
       put(target, 'du-lieu/.token', 'tok');
       const cong = path.join(target, 'du-lieu', '.cong');
       const s = http.createServer((req, res) => {
-        if (req.headers.cookie !== 'nhip_token=tok') { res.writeHead(401); res.end(); return; }
+        // Máy chủ bản trước 2.5 chỉ đọc tên cũ nhip_token: trình cài mới vẫn phải tắt được nó khi cài đè
+        if (jar(req).nhip_token !== 'tok') { res.writeHead(401); res.end(); return; }
         if (req.url === '/api/shutdown' && req.method === 'POST') {
           if (old) { res.writeHead(404); res.end('{}'); return; }
           res.writeHead(200, { 'content-type': 'application/json' });

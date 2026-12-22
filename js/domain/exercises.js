@@ -76,6 +76,7 @@
       why: (data.why || '').trim(),       // vì sao đúng (tự giải thích)
       confident: !!data.confident,        // đã rất chắc chắn khi chọn sai
       fixed: !!data.fixed,                // đã làm lại đúng
+      fixedAt: data.fixedAt || null,      // ISO thời điểm đánh dấu đã sửa (P1-10; bản ghi cũ không có → null)
       cardId: data.cardId || null,
     };
   }
@@ -144,7 +145,7 @@
       const explain = plain(q.explain);
       if (existing && ('explain' in existing || !existing.why)) key.explain = explain;
       if (!a.correct) {
-        const data = { chosen: optLabel(q, a.chosen), confident: !!a.confident, fixed: false, drillStreak: 0, ...key };
+        const data = { chosen: optLabel(q, a.chosen), confident: !!a.confident, fixed: false, fixedAt: null, drillStreak: 0, ...key };
         if (existing) {
           Object.assign(existing, data);
           delete existing.voided;
@@ -159,7 +160,8 @@
           });
         }
       } else if (existing) {
-        Object.assign(existing, key, { fixed: true });
+        // Đúng lại → đã sửa; giữ fixedAt cũ nếu đã sửa từ trước, lần đầu sửa thì ghi thời điểm (P1-10)
+        Object.assign(existing, key, { fixed: true, fixedAt: existing.fixedAt || new Date().toISOString() });
       }
       if (existing) refreshCard(s, existing, prev);
     }
@@ -235,10 +237,12 @@
    * Hàng đợi ôn xoáy lỗi sai (Mistake Drill): lọc lỗi chưa sửa theo bộ lọc hiện tại,
    * xếp ưu tiên: (0) rất chắc mà sai chưa ôn hôm nay → (1) chưa đúng ngày nào →
    * (2) đã đúng 1 ngày trước hôm nay (sẵn sàng chốt 2/2) → (3) còn lại, rồi ngày bài mới nhất trước.
+   * `exId`: chỉ lỗi của một bài (Sổ lỗi sai lọc theo đề, nút "Lỗi của đề này" ở trang Đề & sách).
    */
-  function mistakeDrillQueue(state, { type = '', scope = '', confident = false, undrilled = false, limit = 10, today = U.todayISO() } = {}) {
+  function mistakeDrillQueue(state, { type = '', scope = '', exId = '', confident = false, undrilled = false, limit = 10, today = U.todayISO() } = {}) {
     const sc = scope ? String(scope) : '';
     let list = allMistakes(state).filter(mistakeDrillEligible);
+    if (exId) list = list.filter((m) => m.exercise.id === exId);
     if (type) list = list.filter((m) => m.errorType === type);
     if (sc) list = list.filter((m) => m.scope === sc || String(m.exercise.scope) === sc);
     if (confident) list = list.filter((m) => !!m.confident);
@@ -273,12 +277,13 @@
       }
       m.drillStreak = prevStreak + 1;
       m.drillLastAt = today;
-      if (m.drillStreak >= 2) m.fixed = true;
+      if (m.drillStreak >= 2) { m.fixed = true; if (!m.fixedAt) m.fixedAt = new Date().toISOString(); } // P1-10
       return { m, sameDay: false, mastered: !!m.fixed, streak: m.drillStreak };
     }
     m.drillStreak = 0;
     m.drillLastAt = today;
     m.fixed = false;
+    m.fixedAt = null; // P1-10: sai lại thì bỏ mốc đã sửa
     return { m, sameDay: false, mastered: false, streak: 0 };
   }
 

@@ -123,6 +123,8 @@
   text-decoration: line-through;
   text-align: center;
 }
+.dw-punct { color: var(--ink-2); }
+.dict-punct-tip { margin: 0; color: var(--ink-3); }
 .dict-legend { margin-top: var(--sp-2); display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .dict-legend .dw { font-size: var(--fs-xs); }
 .dict-note { display: flex; gap: var(--sp-2); align-items: flex-start; margin-top: var(--sp-2); color: var(--ink-2); }
@@ -272,6 +274,42 @@
 .dict-new__yt-row .input { flex: 1 1 240px; min-width: 0; }
 .dict-new__yt-howto { display: flex; gap: var(--sp-2); align-items: flex-start; }
 .dict-new__yt-howto svg { flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; }
+.dict-new__auto { display: flex; flex-direction: column; gap: var(--sp-2); }
+.dict-new__extract-row { gap: var(--sp-3); align-items: center; }
+.dict-new__quality .input { max-width: 180px; }
+.dict-new__tracks { display: flex; flex-direction: column; gap: var(--sp-2); }
+.dict-new__quality-note { display: flex; align-items: flex-start; gap: var(--sp-2); margin: 0; }
+.dict-new__quality-note.is-manual {
+  align-items: center;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--good-soft);
+  color: var(--good);
+  font-weight: 500;
+}
+.dict-new__quality-note.is-manual svg { flex-shrink: 0; width: 14px; height: 14px; }
+.dict-new__quality-note.is-auto { display: block; }
+.dict-new__fallback {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  padding: var(--sp-3) var(--sp-4);
+}
+.dict-new__fallback summary {
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--ink-2);
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+}
+.dict-new__fallback-body { margin-top: var(--sp-3); }
+.dict-new__auto .btn:active,
+.dict-new__tracks .btn:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) {
+  .dict-new__fallback summary:hover { color: var(--ink); }
+}
 
 @media print {
   .dict-player,

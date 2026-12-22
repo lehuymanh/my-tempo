@@ -72,7 +72,11 @@
     return { label: it.label || (def && def.label) || String(code), count: Number(it.count ?? it.n) || 0 };
   }
 
-  function renderWeeklyDigestBody(d) {
+  /**
+   * swPending: đang chờ số liệu Nói & Viết từ máy chủ. Giữ sẵn ô của nó (khung chờ) để khi số về, hàng số liệu không
+   * đổi bố cục (không xô các khối bên dưới).
+   */
+  function renderWeeklyDigestBody(d, { swPending = false } = {}) {
     if (!d) return html`<p class="small muted">Chưa có dữ liệu tổng kết tuần.</p>`;
     const m = d.mistakes || {};
     const topErrors = Array.isArray(m.topErrorTypes) ? m.topErrorTypes.map(formatErrorType).filter((x) => x.label) : [];
@@ -94,7 +98,7 @@
         <div class="stat">
           <span class="stat__label">Thời gian học</span>
           <span class="stat__value num">~${U.fmtNum(d.totalMinutes ?? 0)}<small> phút</small></span>
-          ${d.journalEntries ? html`<span class="stat__delta">${U.fmtNum(d.journalEntries)} nhật ký viết</span>` : ''}
+          ${d.journalEntries ? html`<span class="stat__delta">${U.fmtNum(d.journalEntries)} nhật ký tiếng Anh</span>` : ''}
         </div>
         <div class="stat">
           <span class="stat__label">Lượt ôn thẻ</span>
@@ -106,6 +110,11 @@
           <span class="stat__value num">${U.fmtNum(d.exercisesDone ?? 0)}<small> bài</small></span>
           <span class="stat__delta">${U.fmtNum(d.dictationSegments ?? 0)} đoạn chép chính tả</span>
         </div>
+        ${!hasSw && swPending ? html`<div class="stat" aria-busy="true">
+          <span class="stat__label">Nói &amp; Viết (7 ngày)</span>
+          <span class="stat__value num"><span class="skeleton stat__skeleton" aria-hidden="true"></span><span class="sr-only">Đang tải</span></span>
+          <span class="stat__delta">&nbsp;</span>
+        </div>` : ''}
         ${hasSw ? html`<div class="stat">
           <span class="stat__label">Nói &amp; Viết (7 ngày)</span>
           <span class="stat__value num">${U.fmtNum(swTotal7d)}<small> bài</small></span>
@@ -140,6 +149,213 @@
       </div>`;
   }
 
+  /** Thay nội dung khối khi số liệu về mà khối không co lại rồi giãn ra (giữ chiều cao cũ làm mức tối thiểu). */
+  // ---------- Lịch sử làm bài: gần nhất, theo Part, theo bộ đề (TA.exam.history) ----------
+  const HIST_TABS = [
+    { id: 'recent', label: 'Gần nhất' },
+    { id: 'part', label: 'Theo Part' },
+    { id: 'test', label: 'Theo bộ đề' },
+    { id: 'hot', label: 'Hay sai' },
+  ];
+  const HIST_MODE = { that: 'Thi thật', luyen: 'Luyện', quiz: 'Làm từng câu', retry: 'Làm lại câu sai', paper: 'Trên giấy' };
+  const HIST_DAYS = 90;
+  const TEST_SHOW = 12;
+  /** "45 phút", "3 giờ 10 phút", "dưới 1 phút"; không có → ''. */
+  function durText(s) {
+    if (s == null || !(Number(s) > 0)) return ''; // không đo được (ghi trên giấy): để trống, không phải "dưới 1 phút"
+    const m = Math.round(Number(s) / 60);
+    if (m < 1) return 'dưới 1 phút';
+    if (m < 60) return `${m} phút`;
+    const h = Math.floor(m / 60), r = m % 60;
+    return r ? `${h} giờ ${r} phút` : `${h} giờ`;
+  }
+  const pctText = (p) => (p == null ? '–' : `${Math.round(p)}%`);
+  /** Mức của tỉ lệ đúng (tô huy hiệu, ô Part): từ 80% tốt, từ 60% khá, dưới 60% cần luyện; chưa chấm thì xám. */
+  const bandOf = (p) => (p == null ? 'none' : p >= 80 ? 'good' : p >= 60 ? 'mid' : 'low');
+  const BAND_LABEL = { good: 'tốt', mid: 'khá', low: 'cần luyện', none: 'chưa chấm' };
+  /** Tên bài (dài thì cắt 2 dòng, rê chuột xem đủ): liên kết khi mở được. */
+  const titleLink = (href, t) => {
+    const title = t || 'Bài không tên';
+    return href ? html`<a href="${href}" title="${title}">${title}</a>` : html`<span title="${title}">${title}</span>`;
+  };
+
+  function historyRecent(h, showEst, today) {
+    const days = [];
+    for (const r of h.recent) {
+      const g = days[days.length - 1];
+      if (g && g.day === r.day) g.rows.push(r);
+      else days.push({ day: r.day, rows: [r] });
+    }
+    const dayName = (d) => {
+      const rel = U.relativeDay(d, today);
+      return rel === 'Hôm nay' || rel === 'Hôm qua' ? `${rel} · ${U.fmtDate(d, 'dow-short')}` : U.fmtDate(d, 'long');
+    };
+    return html`<div class="hist-days">${days.map((g) => html`<section class="hist-day">
+        <h3 class="hist-label">${dayName(g.day)} <span class="muted">· ${g.rows.length} lượt</span></h3>
+        <ol class="hist-runs">${g.rows.map((r) => {
+          const band = bandOf(r.pct);
+          const at = r.mode === 'paper' ? '' : new Date(r.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+          return html`<li class="hist-run">
+            <span class="hist-badge hist-band--${band}" title="${r.pct == null ? 'Chưa chấm' : `Đúng ${pctText(r.pct)}: ${BAND_LABEL[band]}`}">${pctText(r.pct)}</span>
+            <div class="hist-run__main">
+              <div class="hist-title">${titleLink(r.href, r.title)}</div>
+              <div class="hist-run__chips"><span class="chip chip--outline">${HIST_MODE[r.mode] || r.mode}</span>${r.scope ? html`<span class="chip">${r.scope}</span>` : ''}${at ? html`<span class="xs muted">${at}</span>` : ''}</div>
+            </div>
+            <dl class="hist-stats">
+              <div><dt>Đúng</dt><dd class="num">${r.correct != null && r.total ? `${r.correct}/${r.total}` : '–'}</dd></div>
+              ${showEst && r.score != null ? html`<div><dt>Điểm</dt><dd class="num">${r.score}</dd></div>` : ''}
+              <div><dt>Thời gian</dt><dd class="num">${durText(r.seconds) || '–'}</dd></div>
+            </dl>
+          </li>`;
+        })}</ol></section>`)}</div>
+      <p class="xs muted hist-note">${h.total > h.recent.length ? `${h.recent.length} trong ${h.total} lượt, mới nhất trước. ` : ''}Bấm tên bài để mở lượt đó: lần thi trong phòng thi mở kết quả và xem lại từng câu.</p>`;
+  }
+
+  function historyByPart(h) {
+    const P = TA.toeic.PARTS;
+    const metaOf = (p) => P.find((x) => String(x.id) === p) || {};
+    const done = h.byPart.filter((p) => p.pct != null && p.answered >= 5);
+    const low = done.length > 1 ? done.reduce((a, b) => (b.pct < a.pct ? b : a)) : null;
+    const weakest = low && low.pct < 80 ? low : null; // đã tốt cả (từ 80%) thì không gắn "Nên luyện"
+    const tile = (p) => {
+      const meta = metaOf(p.part);
+      const head = html`<div class="hist-part__head"><b>Part ${p.part}</b> <span class="muted small">${meta.name || ''}</span></div>`;
+      if (!p.runs) return html`<li class="hist-part is-empty">${head}<p class="small muted">Chưa làm trong ${HIST_DAYS} ngày</p></li>`;
+      const band = bandOf(p.pct);
+      const d = p.last && p.last.pct != null && p.prev != null ? Math.round(p.last.pct - p.prev) : null;
+      const w = Math.max(0, Math.min(100, Number(p.pct) || 0));
+      return html`<li class="hist-part hist-band-${band}${weakest === p ? ' is-weakest' : ''}">
+        ${head}${weakest === p ? html`<span class="chip chip--warn hist-part__flag">Nên luyện</span>` : ''}
+        <div class="hist-part__pct num">${pctText(p.pct)}</div>
+        <div class="hist-part__bar" role="img" aria-label="Đúng ${pctText(p.pct)} trên ${p.answered} câu"><span style="width:${w}%"></span></div>
+        ${p.trend && p.trend.length > 1 ? html`<div class="hist-part__spark">${sparkline(p.trend, { w: 148, h: 30 })}</div>` : ''}
+        <div class="hist-part__meta xs">
+          <span>${p.runs} lượt · ${p.answered} câu</span>
+          ${d != null ? html`<span class="hist-trend hist-trend--${d > 0 ? 'up' : d < 0 ? 'down' : 'flat'}" title="Lượt gần nhất so với lượt trước, điểm phần trăm">${d > 0 ? `▲ +${d}` : d < 0 ? `▼ −${-d}` : '= 0'}</span>` : ''}
+          ${p.avg != null ? html`<span title="Thời gian trung bình mỗi câu (phòng thi)">${TA.exam.clock(p.avg)}/câu</span>` : ''}
+        </div>
+        ${p.last ? html`<div class="xs muted">Gần nhất ${p.last.href ? html`<a href="${p.last.href}">${pctText(p.last.pct)} · ${U.fmtDate(p.last.day, 'short')}</a>` : `${pctText(p.last.pct)} · ${U.fmtDate(p.last.day, 'short')}`}</div>` : ''}
+      </li>`;
+    };
+    const group = (sec, label) => html`<section class="hist-sec hist-sec--${sec}"><h3 class="hist-label">${label}</h3>
+      <ol class="hist-parts">${h.byPart.filter((p) => metaOf(p.part).sec === sec).map(tile)}</ol></section>`;
+    const anyWeek = (h.weekly || []).some((x) => x.L != null || x.R != null);
+    return html`${anyWeek ? html`<section class="hist-sec hist-weeks"><h3 class="hist-label">Tiến bộ 12 tuần: tỉ lệ đúng mỗi tuần</h3>
+        <div class="legend" style="margin-bottom:6px"><span><i class="line" style="background:var(--viz-1)"></i>Listening</span><span><i class="line" style="background:var(--viz-2)"></i>Reading</span></div>
+        <div class="chart-slot" style="--chart-h:200px" data-chart="hist-weeks"></div></section>` : ''}
+      ${group('L', 'Listening · Part 1–4')}${group('R', 'Reading · Part 5–7')}
+      <p class="xs muted hist-note">Cộng mọi lượt làm trong ${HIST_DAYS} ngày, theo từng câu; không tính làm lại câu sai và điểm ghi trên giấy. Màu: từ 80% tốt, từ 60% khá, dưới 60% cần luyện. Thời gian mỗi câu chỉ có ở Part 5–7 khi làm trong phòng thi (phần nghe chạy theo băng).</p>`;
+  }
+
+  const sparkline = (trend, opts) => V.sparkline(trend, opts);
+
+  function historyByTest(h, showEst) {
+    const card = (t) => html`<li class="hist-test">
+        <div class="hist-test__head">
+          <div class="hist-title">${titleLink(t.href, t.title)}</div>
+          <span class="hist-badge hist-badge--sm hist-band--${bandOf(t.last.pct)}" title="Lượt gần nhất">${pctText(t.last.pct)}</span>
+        </div>
+        <div class="hist-test__body">${sparkline(t.trend)}
+          <dl class="hist-stats">
+            <div><dt>Lượt</dt><dd class="num">${t.runs}</dd></div>
+            <div><dt>Tốt nhất</dt><dd class="num">${pctText(t.best.pct)}${showEst && t.best.score != null ? html`<span class="muted"> · ${t.best.score}</span>` : ''}</dd></div>
+            <div><dt>Thời gian</dt><dd class="num">${durText(t.seconds) || '–'}</dd></div>
+          </dl>
+        </div>
+        <div class="xs muted">Gần nhất ${t.last.href ? html`<a href="${t.last.href}">${U.fmtDate(t.last.day, 'short')}</a>` : U.fmtDate(t.last.day, 'short')} · ${HIST_MODE[t.last.mode] || ''}${t.last.scope ? ` · ${t.last.scope}` : ''}</div>
+      </li>`;
+    const head = h.byTest.slice(0, TEST_SHOW), rest = h.byTest.slice(TEST_SHOW);
+    return html`<ol class="hist-tests">${head.map(card)}</ol>
+      ${rest.length ? html`<details class="hist-more"><summary>Xem thêm ${rest.length} bộ đề, bài</summary><ol class="hist-tests">${rest.map(card)}</ol></details>` : ''}
+      <p class="xs muted hist-note">Bộ làm gần nhất trước. Đường xu hướng: tỉ lệ đúng của tối đa 12 lượt gần nhất, vạch đứt là mức 80%. Thời gian cộng mọi lượt, mỗi lượt tính tối đa 3 giờ. Bấm tên để mở phòng thi (hoặc trang bài), bấm ngày để mở lượt gần nhất.</p>`;
+  }
+
+  const partName = (p) => (TA.toeic.PARTS.find((x) => String(x.id) === String(p)) || {}).name || '';
+
+  function historyHot(h) {
+    const parts = h.byPart.filter((p) => p.answered)
+      .map((p) => ({ ...p, wrong: p.answered - p.correct, rate: U.pct(p.answered - p.correct, p.answered) }))
+      .sort((a, b) => b.rate - a.rate || b.wrong - a.wrong);
+    return html`<section class="hist-sec"><h3 class="hist-label">Part sai nhiều nhất (${HIST_DAYS} ngày)</h3>
+        ${parts.length ? html`<ol class="hist-errbars">${parts.map((p) => html`<li>
+          <span class="hist-errbars__name"><b>Part ${p.part}</b> <span class="muted small">${partName(p.part)}</span></span>
+          <span class="hist-errbars__bar" role="img" aria-label="Sai ${pctText(p.rate)}"><span style="width:${Math.max(0, Math.min(100, p.rate || 0))}%"></span></span>
+          <span class="hist-errbars__val num">${p.wrong}/${p.answered} câu sai · ${pctText(p.rate)}</span></li>`)}</ol>`
+          : html`<p class="small muted">Chưa có câu nào được chấm trong ${HIST_DAYS} ngày.</p>`}
+      </section>
+      <section class="hist-sec"><h3 class="hist-label">Câu sai từ 2 lượt trở lên</h3>
+        ${h.hot && h.hot.length ? html`<ol class="hist-runs">${h.hot.map((w) => html`<li class="hist-run">
+            <span class="hist-badge hist-badge--sm hist-band--low" title="Số lượt sai / số lượt làm câu này">${w.wrong}/${w.done}</span>
+            <div class="hist-run__main">
+              <div class="hist-title">${titleLink(w.href, `Câu ${w.no ?? '?'}`)}</div>
+              <div class="hist-sub small muted" title="${w.title || 'Bài không tên'}">${w.title || 'Bài không tên'}</div>
+              <div class="hist-run__chips">${w.part ? html`<span class="chip">Part ${w.part}</span>` : ''}${w.lastWrong
+                ? html`<span class="chip chip--warn">Lần gần nhất vẫn sai</span>` : html`<span class="chip chip--accent">Lần gần nhất đã đúng</span>`}<span class="xs muted">${U.fmtDate(w.day, 'short')}</span></div>
+            </div>
+          </li>`)}</ol>`
+          : html`<p class="small muted">Chưa có câu nào sai từ 2 lượt trở lên. Câu sai lần đầu nằm trong <a href="#/mistakes">Sổ lỗi sai</a>.</p>`}
+      </section>
+      <p class="xs muted hist-note">Câu sai gom theo bài và số câu, kể cả lượt làm lại câu sai. Bấm tên câu để xem lại đúng lượt gần nhất; ôn từng câu trong <a href="#/mistakes">Sổ lỗi sai</a>.</p>`;
+  }
+
+  /** Bản tóm tắt để dán cho AI (Claude, ChatGPT…): số liệu theo Part, theo tuần, câu hay sai (không chép chữ của đề). */
+  function historyAiText(h, today) {
+    const s = h.summary;
+    const L = [];
+    L.push(`Lịch sử luyện TOEIC Listening & Reading của tôi (${s.days} ngày gần nhất, xuất từ ứng dụng Nhịp ngày ${U.fmtDate(today, 'numeric')}):`);
+    L.push(`- ${s.runs} lượt làm, ${s.answered} câu, đúng ${pctText(s.pct)}, thời gian luyện ${durText(s.seconds) || 'không rõ'}.`);
+    L.push('', 'Theo Part (tỉ lệ đúng, số câu, lượt gần nhất so với lượt trước, thời gian mỗi câu):');
+    for (const p of h.byPart) {
+      if (!p.runs) { L.push(`- Part ${p.part} (${partName(p.part)}): chưa làm`); continue; }
+      const d = p.last && p.last.pct != null && p.prev != null ? Math.round(p.last.pct - p.prev) : null;
+      L.push(`- Part ${p.part} (${partName(p.part)}): ${pctText(p.pct)} trên ${p.answered} câu, ${p.runs} lượt${d != null ? `, lượt gần nhất ${d >= 0 ? '+' : '−'}${Math.abs(d)} điểm %` : ''}${p.avg != null ? `, ${TA.exam.clock(p.avg)} mỗi câu` : ''}`);
+    }
+    const weeks = (h.weekly || []).filter((w) => w.L != null || w.R != null);
+    if (weeks.length) {
+      L.push('', 'Tỉ lệ đúng theo tuần (Listening / Reading):');
+      for (const w of weeks) L.push(`- Tuần từ ${U.fmtDate(w.start, 'numeric')}: ${pctText(w.L)} / ${pctText(w.R)} (${w.runs} lượt)`);
+    }
+    if (h.hot && h.hot.length) {
+      L.push('', 'Câu tôi hay sai (sai từ 2 lượt trở lên):');
+      for (const w of h.hot.slice(0, 12)) L.push(`- ${w.title || 'Bài không tên'}, câu ${w.no ?? '?'}${w.part ? ` (Part ${w.part})` : ''}: sai ${w.wrong}/${w.done} lượt, lần gần nhất ${w.lastWrong ? 'vẫn sai' : 'đã đúng'}`);
+    }
+    L.push('', 'Nhờ bạn: 1) chỉ ra 3 điểm yếu chính và nguyên nhân có thể (kỹ năng, dạng câu, quản lý thời gian); 2) lập kế hoạch luyện 2 tuần, mỗi ngày 30–45 phút, ưu tiên các Part yếu; 3) gợi ý cách ôn những câu hay sai ở trên. Trả lời bằng tiếng Việt.');
+    return L.join('\n');
+  }
+
+  /** Khung "Lịch sử làm bài": tóm tắt 90 ngày + ba tab đổi bằng ?ls= (giữ vị trí cuộn); chưa có lượt nào thì trạng thái rỗng. */
+  function historyCard(state, query, today) {
+    const tab = HIST_TABS.some((t) => t.id === query.ls) ? query.ls : 'recent';
+    const h = TA.exam && TA.exam.history ? TA.exam.history(state, { today, days: HIST_DAYS, limit: 15 }) : { total: 0 };
+    const showEst = ((state.settings && state.settings.exam) || {}).showEstimate !== false;
+    if (!h.total) {
+      return html`<section class="span-12 card" id="lich-su-lam-bai" aria-labelledby="ls-title">
+        <div class="card__head"><h2 class="card__title" id="ls-title">Lịch sử làm bài</h2></div>
+        ${V.empty({ icon: 'chart', title: 'Chưa có lượt làm nào', text: 'Làm một đề trong phòng thi hoặc một bài tập: mỗi lượt làm hiện ở đây, xem được theo Part và theo bộ đề.' })}
+      </section>`;
+    }
+    const s = h.summary;
+    const body = tab === 'part' ? historyByPart(h) : tab === 'test' ? historyByTest(h, showEst) : tab === 'hot' ? historyHot(h) : historyRecent(h, showEst, today);
+    return html`<section class="span-12 card" id="lich-su-lam-bai" aria-labelledby="ls-title">
+      <div class="card__head"><div><h2 class="card__title" id="ls-title">Lịch sử làm bài</h2><span class="card__hint">${h.total} lượt từ trước tới nay</span></div>
+        <button type="button" class="btn btn--sm" data-action="copy-history-ai" title="Sao chép số liệu theo Part, theo tuần và các câu hay sai (không chép chữ của đề) để dán cho Claude, ChatGPT… nhờ phân tích. Claude Desktop có cài Nhịp (MCP) thì đọc thẳng được, không cần dán.">${TA.icon('spark')}Nhờ AI phân tích</button></div>
+      <div class="stat-row hist-summary">
+        <div class="stat"><span class="stat__label">Lượt làm (${s.days} ngày)</span><span class="stat__value">${s.runs}</span></div>
+        <div class="stat"><span class="stat__label">Câu đã làm</span><span class="stat__value">${s.answered}</span></div>
+        <div class="stat"><span class="stat__label">Tỉ lệ đúng</span><span class="stat__value hist-band-text--${bandOf(s.pct)}">${pctText(s.pct)}</span></div>
+        <div class="stat"><span class="stat__label" title="Mỗi lượt tính tối đa 3 giờ (lượt bỏ quên không nộp không làm phình số giờ)">Thời gian luyện</span><span class="stat__value">${durText(s.seconds) || '–'}</span></div>
+      </div>
+      <div class="tabs hist-tabs" role="tablist" aria-label="Cách xem lịch sử làm bài">${HIST_TABS.map((t) => html`<button type="button" class="tab" role="tab" id="ls-tab-${t.id}" data-ls="${t.id}" aria-selected="${t.id === tab ? 'true' : 'false'}" aria-controls="ls-panel">${t.label}</button>`)}</div>
+      <div id="ls-panel" role="tabpanel" aria-labelledby="ls-tab-${tab}">${body}</div>
+    </section>`;
+  }
+
+  function swap(el, view) {
+    const h = el.offsetHeight;
+    if (h) el.style.minHeight = `${h}px`;
+    el.innerHTML = String(view);
+  }
+
   async function copyText(text) {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       try {
@@ -164,7 +380,7 @@
 
   TA.registry.page({
     id: 'progress', path: '/progress', title: 'Tiến độ',
-    nav: { label: 'Tiến độ', icon: 'chart', order: 70 },
+    nav: { section: 'tien-do', label: 'Tiến độ', icon: 'chart', order: 70, keywords: 'diem thi thu thong ke' },
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
@@ -218,16 +434,18 @@
               </div>
               <button type="button" class="btn btn--sm" data-action="copy-digest">${TA.icon('copy')}Sao chép tóm tắt tuần</button>
             </div>
-            <div data-weekly-digest>${renderWeeklyDigestBody(digest)}</div>
+            <div data-weekly-digest>${renderWeeklyDigestBody(digest, { swPending: swOnline })}</div>
           </section>
+
+          ${historyCard(state, ctx.query || {}, today)}
 
           <section class="span-7 card">
             <div class="card__head"><h2 class="card__title">Tổng điểm thi thử</h2><span class="card__hint">thang 10–990</span></div>
-            ${mocks.length ? html`<div data-chart="total"></div>` : V.empty({ icon: 'chart', title: 'Chưa có đề thi thử', text: 'Ghi điểm Listening và Reading của mỗi đề thi thử để thấy đường tiến bộ.', actions: html`<button class="btn btn--sm btn--primary" data-action="new-mock">${TA.icon('plus')}Ghi đề thi thử</button>` })}
+            ${mocks.length ? html`<div class="chart-slot" style="--chart-h:240px" data-chart="total"></div>` : V.empty({ icon: 'chart', title: 'Chưa có đề thi thử', text: 'Ghi điểm Listening và Reading của mỗi đề thi thử để thấy đường tiến bộ.', actions: html`<button class="btn btn--sm btn--primary" data-action="new-mock">${TA.icon('plus')}Ghi đề thi thử</button>` })}
           </section>
           <section class="span-5 card">
             <div class="card__head"><h2 class="card__title">Listening và Reading</h2><span class="card__hint">thang 5–495</span></div>
-            ${mocks.length ? html`<div class="legend" style="margin-bottom:8px"><span><i class="line" style="background:var(--viz-1)"></i>Listening</span><span><i class="line" style="background:var(--viz-2)"></i>Reading</span></div><div data-chart="lr"></div>` : html`<p class="small muted">Chưa có dữ liệu.</p>`}
+            ${mocks.length ? html`<div class="legend" style="margin-bottom:8px"><span><i class="line" style="background:var(--viz-1)"></i>Listening</span><span><i class="line" style="background:var(--viz-2)"></i>Reading</span></div><div class="chart-slot" style="--chart-h:212px" data-chart="lr"></div>` : html`<p class="small muted">Chưa có dữ liệu.</p>`}
           </section>
 
           <section class="span-7 card">
@@ -236,12 +454,12 @@
           </section>
           <section class="span-5 card">
             <div class="card__head"><h2 class="card__title">Từ vựng tích luỹ</h2><span class="card__hint">60 ngày</span></div>
-            <div data-chart="vocab"></div>
+            <div class="chart-slot" style="--chart-h:200px" data-chart="vocab"></div>
           </section>
 
           <section class="span-12 card">
             <div class="card__head"><h2 class="card__title">Nhịp học 26 tuần</h2><span class="card__hint">lượt ôn, từ mới, bài tập, buổi học</span></div>
-            <div data-chart="heat" style="overflow-x:auto"></div>
+            <div class="chart-slot chart-slot--heat" data-chart="heat" style="overflow-x:auto"></div>
           </section>
 
           ${mocks.length ? html`<section class="span-12 card">
@@ -306,14 +524,18 @@
           if (!root.isConnected) return;
           const skillsEl = root.querySelector('[data-progress-skills]');
           if (skillsEl && TA.stats && typeof TA.stats.fourSkills === 'function') {
-            skillsEl.innerHTML = String(renderFourSkillsGrid(TA.stats.fourSkills(state, { swSummary, today }), true));
+            swap(skillsEl, renderFourSkillsGrid(TA.stats.fourSkills(state, { swSummary, today }), true));
           }
           const digestEl = root.querySelector('[data-weekly-digest]');
           if (digestEl && TA.stats && typeof TA.stats.weeklyDigest === 'function') {
             currentDigest = TA.stats.weeklyDigest(state, { swSummary, today });
-            digestEl.innerHTML = String(renderWeeklyDigestBody(currentDigest));
+            swap(digestEl, renderWeeklyDigestBody(currentDigest));
           }
-        }).catch(() => { /* giữ nguyên dữ liệu cục bộ nếu bộ máy Nói & Viết chưa sẵn sàng */ });
+        }).catch(() => {
+          // Bộ máy Nói & Viết chưa sẵn sàng: giữ dữ liệu cục bộ, bỏ ô chờ
+          const digestEl = root.isConnected && root.querySelector('[data-weekly-digest]');
+          if (digestEl && currentDigest) swap(digestEl, renderWeeklyDigestBody(currentDigest));
+        });
       }
 
       ctx.on('click', '[data-action="copy-digest"]', async () => {
@@ -330,6 +552,37 @@
       });
 
       ctx.on('click', '[data-action="new-mock"]', () => TA.forms.exercise({ preset: { kind: 'mock', scope: 'full', title: 'Đề thi thử' } }));
+      // Lịch sử làm bài: biểu đồ tỉ lệ đúng theo tuần (tab Theo Part), nút sao chép cho AI
+      const hw = root.querySelector('[data-chart="hist-weeks"]');
+      if (hw) {
+        const hist = TA.exam.history(state, { today, days: HIST_DAYS, limit: 0 });
+        const wk = hist.weekly;
+        ctx.cleanup(TA.viz.line(hw, {
+          labels: wk.map((w) => U.fmtDate(w.start, 'short')),
+          tipLabel: (i) => `Tuần từ ${U.fmtDate(wk[i].start, 'numeric')} · ${wk[i].runs} lượt`,
+          aria: 'Tỉ lệ đúng Listening và Reading theo tuần, 12 tuần gần nhất',
+          series: [
+            { name: 'L', color: 'var(--viz-1)', values: wk.map((w) => w.L) },
+            { name: 'R', color: 'var(--viz-2)', values: wk.map((w) => w.R) },
+          ],
+          yMin: 0, yMax: 100, height: 200,
+        }));
+      }
+      ctx.on('click', '[data-action="copy-history-ai"]', async () => {
+        const hist = TA.exam.history(state, { today, days: HIST_DAYS, limit: 0 });
+        const ok = await copyText(historyAiText(hist, today));
+        TA.ui.toast(ok ? 'Đã sao chép tóm tắt. Dán vào Claude, ChatGPT… để nhờ phân tích và lập kế hoạch luyện.' : 'Không sao chép được, thử lại.', { type: ok ? 'ok' : 'error', timeout: 7000 });
+      });
+      // Lịch sử làm bài: đổi tab bằng query (giữ vị trí cuộn vì cùng trang), mũi tên trái/phải chuyển tab
+      ctx.on('click', '[data-ls]', (e, b) => ctx.setQuery({ ls: b.dataset.ls === 'recent' ? null : b.dataset.ls }));
+      ctx.on('keydown', '[data-ls]', (e, b) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const ids = HIST_TABS.map((t) => t.id);
+        const i = ids.indexOf(b.dataset.ls);
+        const next = ids[(i + (e.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length];
+        e.preventDefault();
+        ctx.setQuery({ ls: next === 'recent' ? null : next });
+      });
       // Nút tên đề trong hàng cho phép mở bằng bàn phím; cú click của nút nổi lên tới hàng này
       ctx.on('click', 'tr[data-action="edit"]', (e, tr) => {
         const ex = TA.exercises.get(ctx.state, tr.dataset.edit);

@@ -283,11 +283,23 @@ test('TA.visualDict: sách thứ hai (Oxford, Stage có book "oxford") có nhãn
   assert.equal(V.stageLabel(1), 'Stage 01');
   assert.equal(V.sourceLine(w48), `4800 Visual TOEIC · Unit ${w48.unit}${w48.unitTitle ? ` (${w48.unitTitle})` : ''}`);
   assert.equal(V.bookOf(ox).tag, 'oxford-pd');
-  assert.equal(V.stageLabel(11), 'Oxford');
+  // v8-3: mỗi Phần có tên riêng (12 Phần không cùng một tên "Oxford"); tên đầy đủ không lặp "Phần 1"
+  assert.equal(V.stageLabel(11), 'Oxford · Phần 1');
+  assert.equal(V.stageName(11), 'Oxford · Phần 1 · Ngôn ngữ hằng ngày');
+  assert.equal(V.stageName(1), 'Stage 01 · Đô thị, Giao thông & Du lịch');
+  assert.equal(V.importLabel(11), 'Nhập Phần');
+  assert.equal(V.importLabel(1), 'Nhập Stage');
   assert.equal(V.unitLabel(ox), 'Chủ đề 28');
   assert.equal(V.sourceLine(ox), 'Oxford Picture Dictionary · Chủ đề 28 (Nhà bếp – A Kitchen)');
   assert.equal(V.bookPageOf(1002), 2);
   assert.equal(V.bookPageOf(3), cat.pages['3'] ? cat.pages['3'].bookPage ?? 2 : 2);
   assert.equal(V.books().map((b) => b.id).join(','), '4800,oxford');
   assert.equal(V.findWord('refrigerator').id, 'p1002_w01');
+});
+
+test('Nút nghe trong Từ điển Hình ảnh gọi TA.ui.speak (Kokoro rồi giọng hệ thống), không gọi hàm TA.speech.speak không tồn tại', () => {
+  const src = read('js/features/visual-dict.js');
+  assert.doesNotMatch(src, /TA\.speech\.speak\(/, 'TA.speech không có hàm speak: nút nghe sẽ im lặng');
+  assert.match(src, /'\[data-vd-speak\]'[\s\S]{0,200}TA\.ui\.speak\(/, 'nút data-vd-speak phải đi qua TA.ui.speak');
+  assert.match(src, /data-vd-speak="\$\{selected\.example\}" data-kind="sentence"/, 'câu ví dụ đọc theo kiểu câu');
 });

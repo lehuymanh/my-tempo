@@ -14,7 +14,7 @@ tools:
 Đọc trước: `AGENTS.md` (Ranh giới), `docs/swarm/SPEC.md`, `docs/swarm/QUY-TAC-TOOL.md`, `docs/swarm/BO-NHO.md`, diff. Tìm mã bằng `rg`.
 
 ## Soát
-- **Máy chủ** `tools/server.mjs`: giữ Host 421, Origin 403, cookie `nhip_token` 401, `X-Nhip` 403; chỉ nghe `127.0.0.1`.
+- **Máy chủ** `tools/server.mjs`: giữ Host 421, Origin 403, cookie `nhip_token_<cổng>` (hoặc tên cũ `nhip_token`) 401, `X-Nhip` 403; chỉ nghe `127.0.0.1`.
 - **Engine:** `X-Engine-Key` qua env; `tools/lib/engine.mjs` không chuyển cookie/Origin/Referer; HTML/SVG kèm `Content-Security-Policy: sandbox`.
 - **UI:** HTML dùng `` html`…` ``; `raw()` chỉ chuỗi mã tạo; link qua `TA.util.safeUrl`; không `innerHTML` dữ liệu ngoài.
 - **Tệp/dữ liệu:** chặn path traversal (`..`, `%2F`, `\`); không log bí mật/lời làm bài; audio/video ở lại máy; mạng chỉ qua `tools/lib/wikimedia.mjs`.

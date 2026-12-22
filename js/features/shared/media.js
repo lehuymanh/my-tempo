@@ -12,6 +12,7 @@
   'use strict';
 
   const MAX = 320;
+  const NOTE_MAX = 1280;
   const ACCEPT = /^image\/(png|jpe?g|webp|gif|bmp|avif)$/i;
   const urls = new Map(); // id tệp → object URL (dùng lại khi trang vẽ lại, không nháy ảnh)
 
@@ -30,7 +31,7 @@
   const toBlob = (canvas, type, quality) => new Promise((resolve) => canvas.toBlob((b) => resolve(b), type, quality));
 
   /** Thu nhỏ ảnh để cạnh dài ≤ max px → { blob (image/webp hoặc image/jpeg), width, height }. */
-  async function shrink(file, max = MAX) {
+  async function shrink(file, max = MAX, quality = {}) {
     if (!file || !ACCEPT.test(file.type || '')) throw new Error('Chỉ nhận ảnh JPG, PNG, WebP hoặc GIF.');
     const src = await decode(file);
     const w0 = src.width || src.naturalWidth, h0 = src.height || src.naturalHeight;
@@ -43,17 +44,70 @@
     const g = canvas.getContext('2d');
     g.imageSmoothingQuality = 'high';
     g.drawImage(src, 0, 0, w, h);
-    let blob = await toBlob(canvas, 'image/webp', 0.82);
+    let blob = await toBlob(canvas, 'image/webp', quality.webp ?? 0.82);
     if (!blob || blob.type !== 'image/webp') {
       // JPEG không có nền trong suốt: vẽ lại trên nền trắng
       g.fillStyle = '#ffffff';
       g.fillRect(0, 0, w, h);
       g.drawImage(src, 0, 0, w, h);
-      blob = await toBlob(canvas, 'image/jpeg', 0.85);
+      blob = await toBlob(canvas, 'image/jpeg', quality.jpeg ?? 0.85);
     }
     if (typeof src.close === 'function') src.close();
     if (!blob) throw new Error('Không thu nhỏ được ảnh này.');
     return { blob, width: w, height: h };
+  }
+
+  /** Lưu ảnh đính kèm vào trang vở (cạnh dài ≤ 1280 px giữ rõ chữ slide). Trả metadata { id, name, type, size }. */
+  async function putNoteImage(file) {
+    if (!(await TA.storage.files.available())) throw new Error('Không lưu được ảnh trên trình duyệt này.');
+    const { blob, width, height } = await shrink(file, NOTE_MAX, { webp: 0.86, jpeg: 0.88 });
+    const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+    const name = `ghi-chu-${Date.now()}.${ext}`;
+    const f = typeof File === 'function' ? new File([blob], name, { type: blob.type }) : Object.assign(blob, { name });
+    const meta = await TA.storage.files.put(f);
+    return { ...meta, width, height };
+  }
+
+  function safeLightboxSrc(raw) {
+    const s = String(raw || '').trim();
+    if (!s || /[\u0000-\u001F\u007F]/.test(s)) return '';
+    if (/^blob:/i.test(s)) return s;
+    if (/^data:image\/(?:png|jpe?g|webp|gif|bmp|avif)[;,]/i.test(s)) return s;
+    // Đường dẫn tương đối cùng nguồn: chặn scheme lạ (`https:`, `javascript:`) và protocol-relative (`//evil.com`, `/\evil.com`)
+    if (/^[a-z][a-z0-9+.-]*:/i.test(s) || /^\/[\/\\]/.test(s) || /^\\/.test(s)) return '';
+    return s;
+  }
+
+  /** Mở hộp xem phóng to ảnh ghi chú (đóng bằng Esc, bấm nền hoặc nút đóng). */
+  function openLightbox(src, alt = '') {
+    const safeSrc = safeLightboxSrc(src);
+    if (!safeSrc || typeof document === 'undefined' || !document.createElement) return;
+    document.querySelectorAll('.note-lightbox').forEach((d) => d.remove());
+    const dlg = document.createElement('dialog');
+    dlg.className = 'note-lightbox';
+    dlg.setAttribute('aria-label', alt || 'Xem ảnh phóng to');
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn btn--ghost btn--icon note-lightbox__close';
+    closeBtn.setAttribute('aria-label', 'Đóng ảnh');
+    closeBtn.innerHTML = String(TA.icon ? TA.icon('x') : '×');
+    const img = document.createElement('img');
+    img.className = 'note-lightbox__img';
+    img.src = safeSrc;
+    img.alt = alt || '';
+    const cap = document.createElement('p');
+    cap.className = 'note-lightbox__cap small';
+    cap.textContent = alt || '';
+    dlg.appendChild(closeBtn);
+    dlg.appendChild(img);
+    if (alt) dlg.appendChild(cap);
+    document.body.appendChild(dlg);
+    const cleanup = () => { if (dlg.isConnected) dlg.remove(); };
+    closeBtn.addEventListener('click', () => { if (typeof dlg.close === 'function') dlg.close(); else cleanup(); });
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) { if (typeof dlg.close === 'function') dlg.close(); else cleanup(); } });
+    dlg.addEventListener('close', cleanup, { once: true });
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
   }
 
   function forget(id) {
@@ -107,6 +161,13 @@
     });
     root.querySelectorAll('img[data-file]').forEach(async (img) => {
       const drop = () => { const f = img.closest('figure'); if (f) f.remove(); };
+      if (img.classList && img.classList.contains('note-img') && !img.dataset.lbBound) {
+        img.dataset.lbBound = '1';
+        img.title = img.title || 'Bấm để phóng to';
+        img.addEventListener('click', () => {
+          if (img.getAttribute('src')) openLightbox(img.src, img.alt || '');
+        });
+      }
       try {
         const u = await urlFor(img.dataset.file);
         if (!img.isConnected) return;
@@ -144,5 +205,5 @@
     return () => { if (scope) scope.removeEventListener('paste', onPaste); };
   }
 
-  TA.media = { MAX, shrink, setImage, clearImage, removeFile, urlFor, hydrate, bindPicker, forget };
+  TA.media = { MAX, NOTE_MAX, shrink, setImage, clearImage, putNoteImage, openLightbox, removeFile, urlFor, hydrate, bindPicker, forget };
 })(window.TA);

@@ -1,5 +1,5 @@
 /**
- * Chặng P6.1 (docs/ke-hoach-p6-speaking.md): nhập đề Speaking từ link YouTube.
+ * Chặng P6.1 (docs/luu-tru/ke-hoach-p6-speaking.md): nhập đề Speaking từ link YouTube.
  *   - tools/lib/youtube-setup.mjs: dò uv như trình cài Nói & Viết; lệnh cài/cập nhật trình tải YouTube.
  *   - POST /api/sw-youtube-setup (máy chủ Nhịp, chỉ khi người học bấm): đủ kiểm tra cookie, X-Nhip; từ chối khi bộ máy
  *     đang bận hoặc không có uv; dừng bộ máy, chạy uv trong engine/, khởi động lại bộ máy kể cả khi uv lỗi; một lượt mỗi lúc.
@@ -187,4 +187,13 @@ test('CSS: mọi var(--…) không có giá trị dự phòng đều được đ
   const missing = [];
   for (const [f, s] of css) for (const m of s.matchAll(/var\((--[\w-]+)\s*\)/g)) if (!defined.has(m[1])) missing.push(`${f}: ${m[1]}`);
   assert.deepEqual([...new Set(missing)], []);
+});
+
+test('Tải đề YouTube chỉ có 720p (mặc định) và 1080p: YouTube không còn cấp tệp 360p gộp sẵn hình và tiếng', () => {
+  const src = read('js/features/sw-library.js');
+  const sel = src.slice(src.indexOf('<select id="sw-yt-quality"'), src.indexOf('</select>', src.indexOf('<select id="sw-yt-quality"')));
+  assert.deepEqual([...sel.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]), ['720', '1080']);
+  assert.match(src, /ytQuality: '720'/);
+  assert.doesNotMatch(src, /360p/);
+  assert.match(read('engine/src/toeic_grader/web/routes/exams.py'), /quality: Literal\["720", "1080", "fast", "best"\] = "720"/);
 });

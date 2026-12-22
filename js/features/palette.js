@@ -2,6 +2,10 @@
  * Bảng lệnh (Ctrl/⌘ K hoặc phím /): tìm trang, buổi học, từ vựng, bài tập; chạy lệnh nhanh.
  * Lệnh tĩnh đăng ký qua TA.registry.command — tính năng mới có thể tự thêm lệnh. Lệnh có thể kèm hidden(): trả về true thì
  * bảng lệnh không liệt kê lúc đó (vd. "Tra Merriam-Webster" khi đang thi ở chế độ Thi thật).
+ *
+ * Trang: lấy từ mục điều hướng (nhãn = tên trang, kèm tên nhóm Hôm nay · Luyện · Kho · Tiến độ · Khác). Lệnh chỉ mở một
+ * trang đã có mục điều hướng khai `page: '<id>'`: bảng lệnh không liệt kê lệnh đó lần nữa, chỉ gộp từ khoá vào mục trang,
+ * để mỗi trang có đúng một dòng và một tên.
  */
 (function (TA) {
   'use strict';
@@ -15,24 +19,18 @@
     { id: 'add-word', label: 'Thêm từ vựng', icon: 'plus', group: 'Tạo mới', keywords: 'tu moi vocab', run: () => TA.forms.vocab() },
     { id: 'bulk-words', label: 'Nhập nhiều từ', icon: 'list', group: 'Tạo mới', keywords: 'dan danh sach', run: () => TA.forms.bulkVocab() },
     { id: 'add-session', label: 'Tạo buổi học', icon: 'calendar', group: 'Tạo mới', keywords: 'buoi hoc lop', run: () => TA.forms.session() },
-    { id: 'add-exercise', label: 'Ghi bài tập / kết quả', icon: 'clipboard', group: 'Tạo mới', keywords: 'bai tap diem', run: () => TA.forms.exercise() },
-    { id: 'add-mock', label: 'Ghi điểm thi thử', icon: 'cap', group: 'Tạo mới', keywords: 'de thi thu mock', run: () => TA.forms.exercise({ preset: { kind: 'mock', scope: 'full', title: 'Đề thi thử' } }) },
+    { id: 'add-exercise', label: 'Ghi bài tập', icon: 'clipboard', group: 'Tạo mới', keywords: 'bai tap diem ket qua', run: () => TA.forms.exercise() },
+    { id: 'add-mock', label: 'Ghi điểm bài làm trên giấy', icon: 'cap', group: 'Tạo mới', keywords: 'de thi thu mock diem giay', run: () => TA.forms.exercise({ preset: { kind: 'mock', scope: 'full', title: 'Đề thi thử' } }) },
     { id: 'start-review', label: 'Bắt đầu ôn tập', icon: 'repeat', group: 'Đi tới', keywords: 'on the flashcard', run: go('/review') },
-    { id: 'visual-dict', label: 'Từ điển Hình ảnh', icon: 'image', group: 'Đi tới', keywords: 'tu dien hinh anh 4800 visual toeic oxford picture dictionary sach tranh', run: go('/visual-dict') },
     { id: 'backup', label: 'Xuất sao lưu', icon: 'download', group: 'Dữ liệu', keywords: 'backup export', run: async () => { await TA.backup.exportData(); TA.ui.toast('Đã xuất tệp sao lưu'); } },
-    { id: 'method', label: 'Phương pháp học', icon: 'flask', group: 'Đi tới', keywords: 'khoa hoc nguyen tac', run: go('/method') },
     { id: 'guide', label: 'Hướng dẫn sử dụng', icon: 'book', group: 'Đi tới', keywords: 'huong dan tro giup cach dung help', run: () => { location.href = 'huong-dan.html'; } },
-    { id: 'settings', label: 'Cài đặt', icon: 'sliders', group: 'Đi tới', keywords: 'muc tieu lich', run: go('/settings') },
   ].forEach((c, i) => TA.registry.command({ order: i, ...c }));
 
   function dynamicItems(q) {
     const state = TA.store.get();
     const k = U.fold(q);
     const out = [];
-    const pages = TA.registry.allNavItems ? TA.registry.allNavItems() : TA.registry.navItems();
-    for (const p of pages) {
-      out.push({ group: 'Trang', label: p.nav.label, icon: p.nav.icon, run: go(p.path), key: U.fold(p.nav.label) });
-    }
+    for (const p of pageItems()) out.push(p);
     if (k.length >= 1 && state) {
       for (const s of U.sortBy(state.sessions, (x) => x.date, -1)) {
         const label = TA.sessions.label(state, s);
@@ -50,6 +48,33 @@
       }
     }
     return out;
+  }
+
+  /** Một dòng cho mỗi trang có mục điều hướng; gợi ý bên phải là tên nhóm. */
+  function pageItems() {
+    const sections = new Map((TA.registry.sections ? TA.registry.sections() : []).map((s) => [s.id, s]));
+    const extra = new Map();
+    for (const c of TA.registry.commands()) if (c.page) extra.set(c.page, `${extra.get(c.page) || ''} ${c.label} ${c.keywords || ''}`);
+    return TA.registry.navItems().map((p) => {
+      const sec = sections.get(p.nav.section);
+      return {
+        group: 'Trang', label: p.nav.label, hint: sec ? sec.label : '', icon: p.nav.icon, run: go(p.path), pageId: p.id,
+        key: U.fold(`${p.nav.label} ${sec ? sec.label : ''} ${p.nav.keywords || ''} ${extra.get(p.id) || ''}`),
+      };
+    });
+  }
+
+  /** Mọi mục của bảng lệnh cho chuỗi tìm q (đã lọc): lệnh trước, rồi trang, buổi học, từ vựng, bài tập. */
+  function entries(q) {
+    const k = U.fold(String(q || '').trim());
+    const navIds = new Set(TA.registry.navItems().map((p) => p.id));
+    const cmds = TA.registry.commands()
+      .filter((c) => (typeof c.hidden !== 'function' || !c.hidden()) && !(c.page && navIds.has(c.page)))
+      .map((c) => ({ ...c, key: U.fold(`${c.label} ${c.keywords || ''}`) }));
+    let all = [...cmds, ...dynamicItems(String(q || '').trim())];
+    if (k) all = all.filter((x) => k.split(/\s+/).every((t) => x.key.includes(t)));
+    else all = all.filter((x) => x.group !== 'Buổi học' && x.group !== 'Từ vựng' && x.group !== 'Bài tập');
+    return all;
   }
 
   function isLocked() {
@@ -100,13 +125,7 @@
 
     function draw() {
       const q = input.value.trim();
-      const k = U.fold(q);
-      const cmds = TA.registry.commands().filter((c) => typeof c.hidden !== 'function' || !c.hidden())
-        .map((c) => ({ ...c, key: U.fold(`${c.label} ${c.keywords || ''}`) }));
-      let all = [...cmds, ...dynamicItems(q)];
-      if (k) all = all.filter((x) => k.split(/\s+/).every((t) => x.key.includes(t)));
-      else all = all.filter((x) => x.group !== 'Buổi học' && x.group !== 'Từ vựng' && x.group !== 'Bài tập');
-      items = all.slice(0, 40);
+      items = entries(q).slice(0, 40);
       sel = Math.min(sel, Math.max(0, items.length - 1));
       if (!items.length) {
         list.innerHTML = `<div class="palette__empty">Không tìm thấy “${esc(q)}”</div>`;
@@ -160,5 +179,5 @@
     }
   });
 
-  TA.palette = { open: openPalette };
+  TA.palette = { open: openPalette, entries };
 })(window.TA);

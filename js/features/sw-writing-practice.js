@@ -192,6 +192,17 @@
       </div>`;
   }
 
+  // Selector (theo thuộc tính data-sw-*) của phần tử đang focus trong `box`, để đặt lại focus sau khi vẽ lại.
+  function focusSelectorWithin(box) {
+    const el = document.activeElement;
+    if (!box || !el || el === document.body || !box.contains(el)) return '';
+    for (const a of Array.from(el.attributes)) {
+      if (!a.name.startsWith('data-sw-')) continue;
+      return a.value && /^[\w-]+$/.test(a.value) ? `[${a.name}="${a.value}"]` : `[${a.name}]`;
+    }
+    return '[data-sw-wr-begin]';
+  }
+
   function renderQuestionPicker(items, selectedSet, openPicker) {
     const groups = (TA.sw.TASKS || []).filter((t) => t.kind === 'writing');
     return html`
@@ -314,7 +325,20 @@
       window.addEventListener('beforeunload', onBeforeUnload);
       window.addEventListener('pagehide', onPageHide);
 
+      // P1-8: tab khác vừa ghi nháp cùng đề → cảnh báo, tránh hai tab ghi đè lên nhau trong im lặng
+      let draftWarnAt = 0;
+      const onDraftStorage = (e) => {
+        if (!alive || !e || e.key !== draftKey(examId)) return;
+        if (!hasDirtyOrRunning()) return;
+        const now = Date.now();
+        if (now - draftWarnAt < 10000) return; // không spam mỗi lần tab kia gõ
+        draftWarnAt = now;
+        TA.ui.toast('Nháp của đề này vừa được cập nhật ở một tab khác. Nội dung tab này có thể ghi đè lên — nếu đang sửa song song, hãy hợp nhất tay trước khi nộp.', { type: 'info', timeout: 9000 });
+      };
+      window.addEventListener('storage', onDraftStorage);
+
       if (typeof ctx.guard === 'function') {
+        // keepDom: nháp chỉ nằm trong trang đang mở, nên dữ liệu đổi (thêm từ, đồng bộ…) không được vẽ đè
         ctx.guard(() => (
           hasDirtyOrRunning()
             ? {
@@ -327,7 +351,7 @@
               danger: true,
             }
             : null
-        ));
+        ), { keepDom: true });
       }
 
       ctx.cleanup(() => {
@@ -336,6 +360,7 @@
         if (sectionAbort) { try { sectionAbort.abort(); } catch { /* ignore */ } sectionAbort = null; }
         window.removeEventListener('beforeunload', onBeforeUnload);
         window.removeEventListener('pagehide', onPageHide);
+        window.removeEventListener('storage', onDraftStorage);
       });
 
       const setHeading = (title, sub = '') => {
@@ -472,10 +497,11 @@
 
         if (clockBox) clockBox.hidden = true;
         if (navEl) navEl.innerHTML = '';
-        setHeading(exam.title, 'Writing · 8 câu chuẩn ETS');
+        setHeading(exam.title, 'Writing · 8 câu chuẩn TOEIC');
         setPhase('Sẵn sàng', 'outline');
         setSaveLabel('');
 
+        const focusSel = focusSelectorWithin(stageEl);
         stageEl.innerHTML = String(html`
           <section class="card card--roomy stack sw-start-card">
             <div class="card__head">
@@ -484,7 +510,7 @@
             </div>
 
             <ul class="sw-start-bullets small">
-              <li>Thời gian chuẩn ETS: <strong>Câu 1–5</strong> chung 8 phút (tự chia 96 giây/tranh khi luyện câu lẻ), <strong>Câu 6</strong> 10 phút, <strong>Câu 7</strong> 10 phút, <strong>Câu 8</strong> 30 phút.</li>
+              <li>Thời gian chuẩn TOEIC: <strong>Câu 1–5</strong> chung 8 phút (tự chia 96 giây/tranh khi luyện câu lẻ), <strong>Câu 6</strong> 10 phút, <strong>Câu 7</strong> 10 phút, <strong>Câu 8</strong> 30 phút.</li>
               <li>Câu 1–5 qua lại tự do bằng <strong>Back / Next</strong>. Từ câu 6 trở đi, rời phần là không quay lại được.</li>
               <li>Tự đếm từ theo thời gian thực, tự lưu nháp cục bộ trên máy và lưu về bộ máy Python mỗi 5 giây.</li>
             </ul>
@@ -507,7 +533,7 @@
               </label>
               <label class="check small">
                 <input type="checkbox" data-sw-wr-strict ${strictMode ? 'checked' : ''}>
-                Chế độ Thi thật (tắt Ctrl+C/V/Z và tắt kiểm chính tả, dùng thanh Copy/Cut/Paste/Undo/Redo như phòng thi ETS)
+                Chế độ Thi thật (tắt Ctrl+C/V/Z và tắt kiểm chính tả, dùng thanh Copy/Cut/Paste/Undo/Redo như bài thi trên máy)
               </label>
               <label class="check small">
                 <input type="checkbox" data-sw-wr-directions ${withDirections ? 'checked' : ''}>
@@ -522,6 +548,10 @@
               <a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>
             </div>
           </section>`);
+        if (focusSel) {
+          const again = stageEl.querySelector(focusSel) || stageEl.querySelector('[data-sw-wr-begin]');
+          if (again && !again.disabled) again.focus({ preventScroll: true });
+        }
       }
 
       // ---- Directions screen ----
@@ -715,7 +745,8 @@
         if (strictMode) {
           area.addEventListener('keydown', (ev) => {
             const key = String(ev.key || '').toLowerCase();
-            const combo = (ev.ctrlKey || ev.metaKey) && !ev.altKey && key.length === 1;
+            // Chỉ chặn cắt/dán/hoàn tác như máy thi; để yên Ctrl +/-/0 (thu phóng), Ctrl F...
+            const combo = (ev.ctrlKey || ev.metaKey) && !ev.altKey && ['c', 'x', 'v', 'z', 'y', 'a'].includes(key);
             const legacy = (key === 'insert' && (ev.ctrlKey || ev.shiftKey)) || (key === 'delete' && ev.shiftKey);
             if (combo || legacy) ev.preventDefault();
           });
@@ -963,9 +994,11 @@
             <section class="card card--roomy stack" role="alert">
               <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tiếp tục được phiên Writing</h2>
               <p class="small">${(err && (err.userMessage || err.message)) || String(err)}</p>
+              ${TA.sw.engineInstallHint(err && (err.userMessage || err.message)) ? html`<p class="small muted">${TA.sw.engineInstallHint(err && (err.userMessage || err.message))}</p>` : ''}
               ${sessionId ? html`<p class="small muted">Bài viết vẫn còn trong bản nháp trên máy này: mở lại đề và chọn “Khôi phục bản nháp” để làm tiếp.</p>` : ''}
               <div class="row-wrap">
-                <a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+                ${exam ? html`<button type="button" class="btn btn--primary btn--sm" data-sw-wr-restart>${TA.icon('repeat')}Thử lại</button>` : ''}
+                <a class="btn ${exam ? 'btn--ghost' : 'btn--primary'} btn--sm" href="#/sw">Về Nói &amp; Viết</a>
               </div>
             </section>`);
         }
@@ -1091,6 +1124,7 @@
       });
 
       // ---- Load exam ----
+      function loadExam() {
       TA.sw.api.get('/exam', { query: { id: examId } }).then((examData) => {
         if (!alive) return;
         if (!examData || examData.kind !== 'writing') {
@@ -1117,12 +1151,21 @@
             <section class="card card--roomy stack" role="alert">
               <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tải được đề Writing</h2>
               <p class="small">${(err && (err.userMessage || err.message)) || 'Không tìm thấy đề.'}</p>
+              ${TA.sw.engineInstallHint(err && (err.userMessage || err.message)) ? html`<p class="small muted">${TA.sw.engineInstallHint(err && (err.userMessage || err.message))}</p>` : ''}
               <div class="row-wrap">
-                <a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+                <button type="button" class="btn btn--primary btn--sm" data-sw-wr-reload>${TA.icon('repeat')}Thử lại</button>
+                <a class="btn btn--ghost btn--sm" href="#/sw">Về Nói &amp; Viết</a>
               </div>
             </section>`);
         }
       });
+      }
+      ctx.on('click', '[data-sw-wr-reload]', () => {
+        if (runState !== 'error' || exam) return;
+        runState = 'ready';
+        loadExam();
+      });
+      loadExam();
     },
   });
 

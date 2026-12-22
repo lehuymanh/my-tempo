@@ -200,7 +200,7 @@ function loadFiles(files, {
 // Lỗi 6: router.js, session/vocab.js, notes.js
 // ============================================================================
 
-test('Lỗi 6a: router.js khi leaveGuard truthy, store:change cục bộ (không replace/reset) KHÔNG render() phá DOM mà chỉ phát nav:sync', () => {
+test('Lỗi 6a: router.js khi guard keepDom truthy, store:change cục bộ (không replace/reset) KHÔNG render() phá DOM mà chỉ phát nav:sync', () => {
   const { TA, document } = loadFiles([
     'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js',
     'js/core/events.js', 'js/core/registry.js', 'js/core/router.js',
@@ -219,7 +219,8 @@ test('Lỗi 6a: router.js khi leaveGuard truthy, store:change cục bộ (không
   TA.registry.page({
     id: 'notes', path: '/notes', title: 'Ghi chú',
     render: () => { renders += 1; return '<textarea id="draft"></textarea>'; },
-    mount(_el, ctx) { ctx.guard(() => ({ title: 'Chưa lưu', message: 'Đang soạn' })); },
+    // 2.7.2: chỉ trang khai báo keepDom (chữ chưa lưu nằm trong ô) mới giữ DOM; guard thường vẫn vẽ lại (ui-sync-o1c.test.mjs)
+    mount(_el, ctx) { ctx.guard(() => ({ title: 'Chưa lưu', message: 'Đang soạn' }), { keepDom: true }); },
   });
 
   const root = makeEl('main');
@@ -341,20 +342,22 @@ test('Lỗi 6c: notes.js không tự setDirty(false) phá nháp khi gõ #notes-s
     root._qs.set('[data-note-hit-count]', makeEl('span'));
     root._qs.set('[data-note-preview]', makeEl('div'));
     let guardFn = null;
+    let keepDom = false;
     const handlers = [];
     const setQueries = [];
     const ctx = {
       state: st,
       query: curId ? { id: curId } : { new: curKind },
-      guard(fn) { guardFn = fn; },
+      guard(fn, opts) { guardFn = fn; keepDom = !!(opts && opts.keepDom); },
       cleanup() {},
       on(type, sel, fn) { handlers.push({ type, sel, fn }); },
-      setQuery(q) { setQueries.push(q); },
+      // Như router thật: trang keepDom đang có chữ chưa lưu thì đổi query phải hỏi trước, chưa đồng ý thì không đổi
+      setQuery(q) { if (keepDom && guardFn()) { confirms += 1; return; } setQueries.push(q); },
       rerender() {},
     };
     page.mount(root, ctx);
     // Giả lập người học đã gõ vào form -> dirty = true
-    form.dispatch('input', { target: { closest: () => bodyEl } });
+    form.dispatch('input', { target: { closest: (sel) => (/textarea/.test(sel) ? bodyEl : null) } });
     return { form, searchEl, guardFn: () => guardFn(), handlers, setQueries };
   };
 

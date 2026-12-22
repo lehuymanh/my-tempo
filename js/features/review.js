@@ -155,6 +155,15 @@
                   : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}Bắt đầu ôn <kbd style="margin-left:6px">Enter</kbd></button>
                     <button type="button" class="btn btn--lg" data-action="quick">${TA.icon('clock')}Nhịp nhanh ${minM} phút (${cap} thẻ)</button>`}</div>`
               : html`<button type="button" class="btn btn--primary btn--lg" data-action="start" data-autofocus>${TA.icon('play')}Bắt đầu ôn <kbd style="margin-left:6px">Enter</kbd></button>`}
+          ` : !ses && !(state.vocab || []).length ? html`
+            <div class="empty__icon">${TA.icon('book')}</div>
+            <div><div class="section-title">Chưa có từ nào để ôn</div>
+            <p class="small subtle" style="margin-top:6px">Thêm từ vào sổ (gõ tay, chọn bộ từ có sẵn, hoặc bấm từ trong Từ điển Hình ảnh) rồi quay lại đây: Nhịp sẽ xếp lịch ôn cho bạn.</p></div>
+            <div class="row-wrap">
+              <a class="btn btn--primary" href="#/vocab">${TA.icon('plus')}Thêm từ vào sổ</a>
+              <a class="btn" href="#/visual-dict">${TA.icon('book')}Mở Từ điển Hình ảnh</a>
+            </div>
+            ${setupLine(state)}
           ` : html`
             <div class="empty__icon">${TA.icon('check')}</div>
             <div><div class="section-title">${ses ? 'Các từ của buổi này chưa đến hạn' : 'Hôm nay đã ôn xong'}</div>
@@ -187,7 +196,7 @@
       return html`<div class="flash__prompt">${card.meaning}</div><div class="flash__sub">${pos ? html`<span>${pos.full}</span>` : ''}<span>Từ tiếng Anh là gì?</span></div>`;
     }
     if (kind === 'listen') {
-      const slowTxt = TA.speech && TA.speech.slowLabel ? TA.speech.slowLabel() : '0,85×';
+      const slowTxt = TA.speech.slowLabel();
       return html`<div class="flash__listen">
           <button type="button" class="btn btn--primary btn--lg listen-btn" data-action="speak" data-id="${card.id}" aria-label="Nghe từ" title="Nghe · R">${TA.icon('volume')}Nghe</button>
           <button type="button" class="btn btn--lg speak-accent" data-action="speak" data-id="${card.id}" data-accent="us" aria-label="Nghe giọng Mỹ" title="Giọng Mỹ">US</button>
@@ -322,8 +331,8 @@
           : run.practice ? 'Lượt luyện thêm không thay đổi lịch ôn.' : tomorrow}${s.again ? ` ${s.again} thẻ bạn quên sẽ quay lại sớm, đó là điều bình thường khi học.` : ''}</p>
         <div class="row-wrap" style="justify-content:center">
           ${more ? html`<button type="button" class="btn btn--primary" data-action="continue">Ôn tiếp (${left} thẻ)</button>` : ''}
-          <a class="btn${more ? '' : ' btn--primary'}" href="#/" data-action="finish">Về Hành trình</a>
-          <a class="btn" href="#/vocab" data-action="finish">Sổ từ vựng</a>
+          <a class="btn${more ? '' : ' btn--primary'}" href="#/" data-action="finish">Về Hôm nay</a>
+          <a class="btn" href="#/vocab" data-action="finish">Từ vựng</a>
         </div>
       </section>
     </div>`;
@@ -331,7 +340,7 @@
 
   TA.registry.page({
     id: 'review', path: '/review', title: 'Ôn tập',
-    nav: { label: 'Ôn tập', icon: 'repeat', order: 20, mobile: true, badge: (state) => {
+    nav: { section: 'luyen', label: 'Ôn tập', icon: 'repeat', order: 20, keywords: 'on the flashcard fsrs', badge: (state) => {
       const q = TA.srs.buildQueue(state);
       return q.due.length + q.fresh.length;
     } },
@@ -369,14 +378,18 @@
       }
       TA.media.hydrate(root);
       if (TA.wordPronounce) TA.wordPronounce.mount(root, ctx);
-      if (run && run.items && run.items[run.idx + 1] && TA.speech && typeof TA.speech.prefetchWord === 'function') {
-        const nextCard = itemOf(ctx.state, run.items[run.idx + 1]);
-        if (nextCard) TA.speech.prefetchWord(nextCard);
-      }
       // Nạp lười Từ điển Hình ảnh cục bộ ở chế độ máy chủ để mặt sau thẻ FSRS có tranh minh hoạ (mặt trước không bao giờ hiện ảnh)
       if (TA.storage.mode === 'server' && TA.visualDict && !TA.visualDict.isLoaded() && !TA.visualDict.isUnavailable()) TA.visualDict.ensure();
       if (run && run.flipAnim) run.flipAnim = false;
       ctx.cleanup(TA.bus.on('visual-dict:ready', () => { if (run && run.flipped) { run.flipAnim = false; ctx.rerender(); } }));
+      // Tải trước giọng Kokoro của thẻ này và thẻ kế tiếp, để bấm nghe (hay lật sang thẻ sau) phát ngay
+      if (run && !run.done && TA.speech && typeof TA.speech.prefetch === 'function') {
+        const vocab = TA.store.get().vocab;
+        for (const it of [run.items[run.idx], run.items[run.idx + 1]]) {
+          const card = it && vocab.find((x) => x.id === it.id);
+          if (card) TA.speech.prefetch(card, { kind: 'word' });
+        }
+      }
       // Thẻ nghe: tự phát một lần khi thẻ hiện ra (người học đã bấm "Bắt đầu" nên trình duyệt cho phát)
       if (run && !run.done && !run.flipped && run.items[run.idx]?.kind === 'listen' && run.played !== run.idx) {
         run.played = run.idx;

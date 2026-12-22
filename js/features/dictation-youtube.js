@@ -1,5 +1,5 @@
 /**
- * YouTube nhúng cho bài chép chính tả (docs/ke-hoach-v3.md §B3, §9): chỉ khi mở Nhịp bằng Nhip.cmd (http://127.0.0.1).
+ * YouTube nhúng cho bài chép chính tả (docs/luu-tru/ke-hoach-v3.md §B3, §9): chỉ khi mở Nhịp bằng Nhip.cmd (http://127.0.0.1).
  *
  * An toàn và riêng tư:
  *   - Không nạp script của bên thứ ba (không có iframe_api). Một <iframe> tới www.youtube-nocookie.com/embed/<id>?enablejsapi=1&origin=…
@@ -105,7 +105,7 @@
 
   // ---------- Địa chỉ, tốc độ ----------
   /** Địa chỉ nhúng (chế độ không cookie): enablejsapi=1 để điều khiển bằng postMessage, origin là trang này (Nhip.cmd). */
-  const embedUrl = (videoId, origin) => `${ORIGIN}/embed/${encodeURIComponent(videoId)}?enablejsapi=1&origin=${encodeURIComponent(origin || '')}&controls=1&rel=0&playsinline=1&modestbranding=1`;
+  const embedUrl = (videoId, origin) => `${ORIGIN}/embed/${encodeURIComponent(videoId)}?enablejsapi=1&origin=${encodeURIComponent(origin || '')}&controls=1&rel=0&playsinline=1&modestbranding=1&cc_load_policy=0&iv_load_policy=3`;
   /** Liên kết thường để mở video trên YouTube (khi không nhúng được). */
   const watchUrl = (videoId) => `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
   /** Danh sách tốc độ trình phát trả về: số dương ≤ 16, không trùng, tăng dần (tối đa 20 mức). */
@@ -190,6 +190,12 @@
       try { w.postMessage(JSON.stringify({ ...msg, id: ctl.id, channel: 'widget' }), ORIGIN); return true; } catch { return false; }
     }
     const command = (func, args = []) => post({ event: 'command', func, args });
+    function disableCaptions() {
+      for (const mod of ['captions', 'cc']) {
+        command('unloadModule', [mod]);
+        command('setOption', [mod, 'track', {}]);
+      }
+    }
 
     // ----- Dòng trạng thái dưới khung (không phủ lên khung) -----
     function statusView() {
@@ -236,8 +242,9 @@
       if (ctl.error && ctl.error.code !== 'timeout') return;
       ctl.error = null;
       setStatus('ready');
-      for (const ev of ['onStateChange', 'onError', 'onPlaybackRateChange']) command('addEventListener', [ev]);
+      for (const ev of ['onStateChange', 'onError', 'onPlaybackRateChange', 'onApiChange']) command('addEventListener', [ev]);
       command('getAvailablePlaybackRates');
+      disableCaptions();
       emit('ready');
       if (pending) { const p = pending; pending = null; p.run(); }
     }
@@ -306,6 +313,7 @@
     function setState(v) {
       const was = ctl.state;
       ctl.state = v;
+      if (v === 1 || v === 5) disableCaptions();
       if (v === 1) {
         if (ctl.playing) {
           started = true;
@@ -363,6 +371,7 @@
         case 'onStateChange': if (isState(d.info)) setState(d.info); break;
         case 'onError': if (d.info == null || isNum(d.info) || typeof d.info === 'string') fail(isNum(d.info) ? d.info : String(d.info ?? '').slice(0, 20)); break;
         case 'onPlaybackRateChange': if (isRate(d.info)) ctl.rate = d.info; break;
+        case 'onApiChange': disableCaptions(); break;
         default: break;
       }
     }
@@ -442,6 +451,7 @@
       if (destroyed || !shown() || !isNum(from) || !isNum(stopAt) || !(stopAt > from)) return Promise.resolve(false);
       reset();
       return whenReady(() => {
+        disableCaptions();
         setRate(rate);
         const start = Math.max(0, from);
         seg = { from: start, stopAt, window: Math.min(1, Math.max(0.25, (stopAt - start) / 2)), confirmed: false };
@@ -461,6 +471,7 @@
       if (destroyed || !shown()) return Promise.resolve(false);
       reset();
       return whenReady(() => {
+        disableCaptions();
         setRate(1);
         if (isNum(from)) { const t = Math.max(0, from); command('seekTo', [t, true]); ctl.time = t; ctl.timeAt = env.now(); }
         command('playVideo');

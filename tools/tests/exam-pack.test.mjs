@@ -8,7 +8,7 @@ import path from 'node:path';
 import os from 'node:os';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { packExam, installExamPack } from '../lib/exam-pack.mjs';
+import { packExam, installExamPack, mergeLocalSession } from '../lib/exam-pack.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -57,16 +57,52 @@ test('Gói đề rồi nhập vào thư mục khác; tệp lạ và đường d�
   await assert.rejects(() => packExam({ sessionDir: bad.sessionDir, mediaDir: bad.mediaDir, out: path.join(badDir, 'x.zip') }), /không thuộc buổi/);
 });
 
-/** Trang Bài tập, đủ để vẽ nút Nhập gói đề và gọi đúng hàm bấm nút. */
+test('Nhập lại gói vào buổi đã có: giữ lời giải, lời thoại, đáp án máy có mà gói để trống; gói khác đáp án thì gói thắng và có đếm', async () => {
+  const src = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-de-src-'));
+  const dst = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-de-dst-'));
+  try {
+    const built = tree(src);
+    const zip = path.join(src, 'goi.zip');
+    await packExam({ sessionDir: built.sessionDir, mediaDir: built.mediaDir, out: zip });
+    await installExamPack(zip, { root: dst });
+    // Trên máy nhận: AI viết thêm lời giải, lời thoại; người học điền đáp án; thêm một bài riêng
+    const file = path.join(dst, 'content', 'sessions', built.id, 'session.json');
+    const local = JSON.parse(fs.readFileSync(file, 'utf8'));
+    Object.assign(local.exercises[0].questions[0], { answer: 'B', answerSource: 'nguoi-hoc', explain: 'Tranh có người *đứng*.', transcript: '(A) a\n(B) b\n(C) c\n(D) d' });
+    local.exercises.push({ id: 'bai-rieng', title: 'Riêng', questions: [] });
+    fs.writeFileSync(file, JSON.stringify(local));
+    const r = await installExamPack(zip, { root: dst });
+    assert.deepEqual(r.kept, { explain: 1, transcript: 1, answer: 1 });
+    assert.equal(r.answersChanged, 0);
+    assert.deepEqual(r.localOnly, ['bai-rieng'], 'bài chỉ có trên máy: báo lại, vẫn nằm trong bản _cu-');
+    const now = JSON.parse(fs.readFileSync(file, 'utf8')).exercises[0].questions[0];
+    assert.equal(now.answer, 'B');
+    assert.equal(now.answerSource, 'nguoi-hoc');
+    assert.equal(now.explain, 'Tranh có người *đứng*.');
+    assert.ok(r.backup && fs.existsSync(path.join(dst, 'content', 'sessions', r.backup, 'session.json')));
+  } finally {
+    fs.rmSync(src, { recursive: true, force: true });
+    fs.rmSync(dst, { recursive: true, force: true });
+  }
+  // Gói có đáp án khác máy: gói thắng (bản chính), đếm để báo; gói có lời giải thì không bị thay bằng của máy
+  const pack = { exercises: [{ id: 'e', questions: [{ id: 'q', answer: 'C', explain: 'Mới.' }] }] };
+  const m = mergeLocalSession(pack, { exercises: [{ id: 'e', questions: [{ id: 'q', answer: 'A', explain: 'Cũ.' }] }] });
+  assert.equal(m.answersChanged, 1);
+  assert.deepEqual(m.kept, { explain: 0, transcript: 0, answer: 0 });
+  assert.equal(pack.exercises[0].questions[0].answer, 'C');
+  assert.equal(pack.exercises[0].questions[0].explain, 'Mới.');
+});
+
+/** Trang Đề & sách, đủ để vẽ nút "+ Thêm → Nhập gói .zip" và gọi đúng hàm bấm nút. */
 function loadPractice(document) {
   const window = { addEventListener() {}, document };
   const ctx = vm.createContext({
-    window, document, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout,
+    window, document, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, TextDecoder,
     localStorage: { getItem: () => null, setItem() {} },
   });
   for (const f of [
     'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/icons.js', 'js/core/events.js', 'js/core/registry.js',
-    'js/domain/toeic.js', 'js/domain/exercises.js', 'js/features/shared/views.js', 'js/features/practice.js',
+    'js/domain/toeic.js', 'js/domain/exercises.js', 'js/domain/exam.js', 'js/features/shared/views.js', 'js/features/practice.js',
   ]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   return { TA: window.TA, window };
 }
@@ -74,7 +110,6 @@ function loadPractice(document) {
 function practicePage(TA, mode) {
   TA.storage = mode ? { mode } : {};
   TA.viz = { bindTips() {} };
-  TA.exam = { applicable: () => false, examFirst: () => false };
   const page = TA.registry.pages().find((p) => p.id === 'practice');
   const handlers = [];
   const ctx = {
@@ -84,10 +119,10 @@ function practicePage(TA, mode) {
   };
   const html = String(page.render(ctx));
   page.mount({}, ctx);
-  return { html, click: () => handlers.find((h) => h.sel === '[data-action="import-exam"]').fn() };
+  return { html, click: () => handlers.find((h) => h.sel === '[data-add]').fn({}, { dataset: { add: 'zip' } }) };
 }
 
-test('Nút Nhập gói đề chỉ hiện khi mở bằng máy chủ; bấm nút thì gửi gói và máy chủ cài được', async () => {
+test('Nút Thêm → Nhập gói .zip luôn hiện; mở thẳng index.html thì giải thích; mở bằng máy chủ thì nhận ra gói đề, gửi gói và máy chủ cài được', async () => {
   const inputs = [];
   const doc = {
     body: null,
@@ -104,11 +139,18 @@ test('Nút Nhập gói đề chỉ hiện khi mở bằng máy chủ; bấm nút
   };
   const { TA, window } = loadPractice(doc);
   const off = practicePage(TA, '');
-  assert.doesNotMatch(off.html, /data-action="import-exam"/);
-  assert.doesNotMatch(off.html, /Nhập gói đề/);
+  assert.match(off.html, /data-add="zip"/);
+  assert.match(off.html, /Nhập gói \.zip/);
+  assert.match(off.html, /Cần mở Nhịp bằng biểu tượng Nhịp TOEIC/);
+  const explained = [];
+  TA.ui = { confirm: async (o) => { explained.push(o); return false; }, toast() {} };
+  off.click();
+  assert.equal(inputs.length, 0, 'mở thẳng index.html: không mở hộp chọn tệp');
+  assert.equal(explained.length, 1);
+  assert.match(explained[0].title, /Nhập gói \.zip: cần mở Nhịp bằng biểu tượng Nhịp TOEIC/);
   const on = practicePage(TA, 'server');
-  assert.match(on.html, /data-action="import-exam"/);
-  assert.match(on.html, /Nhập gói đề…/);
+  assert.match(on.html, /data-add="zip"/);
+  assert.doesNotMatch(on.html, /Cần mở Nhịp bằng biểu tượng/);
 
   let sqliteOk = true;
   try { await import('node:sqlite'); } catch { sqliteOk = false; }
@@ -133,8 +175,7 @@ test('Nút Nhập gói đề chỉ hiện khi mở bằng máy chủ; bấm nút
     const homeHtml = await home.text();
     assert.match(homeHtml, /nhip-server/);
     const cookie = (home.headers.get('set-cookie') || '').split(';')[0];
-    const file = fs.readFileSync(zip);
-    file.name = 'goi.zip';
+    const file = new File([fs.readFileSync(zip)], 'goi.zip', { type: 'application/zip' });
     const posts = [];
     const toasts = [];
     const events = [];

@@ -38,7 +38,7 @@
     const { prev, next } = TA.sessions.neighbors(state, s.id);
     return html`
       <nav class="crumbs" aria-label="Đường dẫn">
-        <a href="#/calendar?d=${s.date}">Lịch học</a>${TA.icon('chevron-right')}<span>${n ? `Buổi ${n}` : 'Buổi học'}</span>
+        <a href="#/calendar?d=${s.date}">Lịch &amp; buổi học</a>${TA.icon('chevron-right')}<span>${n ? `Buổi ${n}` : 'Buổi học'}</span>
         <span class="spacer"></span>
         <a class="btn btn--ghost btn--sm" ${prev ? html`href="#/session/${prev.id}"` : raw('aria-disabled="true"')} title="${prev ? TA.sessions.label(state, prev) : ''}">${TA.icon('chevron-left')}Buổi trước</a>
         <a class="btn btn--ghost btn--sm" ${next ? html`href="#/session/${next.id}"` : raw('aria-disabled="true"')} title="${next ? TA.sessions.label(state, next) : ''}">Buổi sau${TA.icon('chevron-right')}</a>
@@ -111,7 +111,7 @@
       const state = ctx.state;
       const s = TA.sessions.get(state, ctx.params.id);
       if (!s) {
-        return V.empty({ icon: 'calendar', title: 'Không tìm thấy buổi học', text: 'Buổi học này có thể đã bị xoá.', actions: html`<a class="btn btn--primary" href="#/calendar">Về lịch học</a>` });
+        return V.empty({ icon: 'calendar', title: 'Không tìm thấy buổi học', text: 'Buổi học này có thể đã bị xoá.', actions: html`<a class="btn btn--primary" href="#/calendar">Về Lịch &amp; buổi học</a>` });
       }
       const today = U.todayISO();
       const sections = TA.registry.sessionSections();

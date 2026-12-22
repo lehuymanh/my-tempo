@@ -59,6 +59,9 @@
       } catch { /* chế độ riêng tư / đầy bộ nhớ */ }
     },
   };
+  // "Đóng" trên banner thùng rác chỉ ẩn thông báo trong phiên trang này, KHÔNG xoá token khôi phục (P0-2):
+  // token vẫn nằm trong localStorage tới 7 ngày; tải lại trang banner hiện lại.
+  const trashHidden = new Set();
 
   function fmtMb(bytes) {
     return (Number(bytes || 0) / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
@@ -66,7 +69,7 @@
 
   // ---- Giữ qua các lần vẽ lại, đổi tab con của #/sw, rời trang rồi quay lại (cùng thẻ trình duyệt) ----
   // Chữ đang gõ dở và tệp Writing đã chọn (mẫu W của dictation-new.js). Lưu khi gỡ panel, nạp lại khi gắn.
-  const draft = { ytUrl: '', ytQuality: 'fast', writingTitle: '', writingFiles: [] };
+  const draft = { ytUrl: '', ytQuality: '720', writingTitle: '', writingFiles: [] };
   // Việc chạy ngầm, không phụ thuộc panel đang hiện (mẫu jobs của upload.js):
   //   upload: lượt tải video lên { name, loaded, total, sent, abort }, null khi không tải;
   //   ytSending: đã gửi link YouTube, chờ máy chủ trả job_id; writingSending: đang gửi tệp đề Writing.
@@ -420,8 +423,8 @@
               <input id="sw-yt-url" type="url" class="input input--sm" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="https://www.youtube.com/watch?v=…" data-sw-yt-url>
               <label class="sr-only" for="sw-yt-quality">Chất lượng video</label>
               <select id="sw-yt-quality" class="input input--sm" data-sw-yt-quality>
-                <option value="fast">Nhanh (360p)</option>
-                <option value="best">Rõ chữ (tới 1080p, lâu hơn)</option>
+                <option value="720">720p (nhanh hơn)</option>
+                <option value="1080">1080p (rõ chữ nhỏ, lâu hơn)</option>
               </select>
               <button type="submit" class="btn btn--sm" data-sw-yt-submit>${TA.icon('download')}Tải đề</button>
               <button type="button" class="btn btn--danger btn--sm" data-sw-yt-cancel hidden>${TA.icon('x')}Huỷ</button>
@@ -657,7 +660,8 @@
     function renderTrash() {
       const box = $('[data-sw-trash-banner]');
       if (!box) return;
-      if (!state.trash.length) {
+      const shown = state.trash.filter((x) => !trashHidden.has(x.token));
+      if (!shown.length) {
         box.hidden = true;
         box.innerHTML = '';
         return;
@@ -665,9 +669,9 @@
       box.hidden = false;
       box.innerHTML = String(html`
         <div class="stack-sm">
-          ${state.trash.map((item) => html`
+          ${shown.map((item) => html`
             <div class="row-wrap sw-trash-banner__inner" data-sw-trash-item="${item.token}">
-              <span class="small">Đã chuyển đề <strong>${item.title}</strong> vào thùng rác. Các bài đã làm vẫn được giữ lại; có thể khôi phục trong 7 ngày (bấm Đóng thì ẩn nút khôi phục).</span>
+              <span class="small">Đã chuyển đề <strong>${item.title}</strong> vào thùng rác. Các bài đã làm vẫn được giữ lại; có thể khôi phục trong 7 ngày (Đóng chỉ ẩn thông báo này, đề vẫn trong thùng rác).</span>
               <div class="row-wrap">
                 <button type="button" class="btn btn--primary btn--sm" data-sw-restore="${item.token}">${TA.icon('undo')}Khôi phục</button>
                 <button type="button" class="btn btn--ghost btn--sm" data-sw-trash-dismiss="${item.token}">Đóng</button>
@@ -803,7 +807,7 @@
           videoResult.hidden = false;
           videoResult.innerHTML = String(html`
             ${adj.length ? html`
-              <p class="xs muted">Thời gian trong video khác chuẩn ETS, bộ máy tự căn chỉnh khi thi:</p>
+              <p class="xs muted">Thời gian trong video khác chuẩn TOEIC, bộ máy tự căn chỉnh khi thi:</p>
               <ul class="xs muted">${adj.map((a) => html`<li>${a.text || String(a)}</li>`)}</ul>` : html`
               <p class="xs muted">Đề đã sẵn sàng trong thư viện bên dưới.</p>`}`);
         }
@@ -962,7 +966,8 @@
       ytCaps.hidden = ok;
       ytCaps.textContent = ok ? '' : ((yt && yt.message) || 'Chưa dùng được nhập từ YouTube.');
       ytCaps.className = 'xs sw-yt-form__caps sw-warn-text';
-      showYtSetup(ok ? '' : 'Cài trình tải YouTube');
+      // Đã có yt-dlp mà vẫn chưa dùng được (bộ giải mã lệch bản, thiếu deno): việc cần làm là cập nhật
+      showYtSetup(ok ? '' : (yt && yt.yt_dlp_version ? 'Cập nhật trình tải YouTube' : 'Cài trình tải YouTube'));
     }
 
     function ytProgressText(job) {
@@ -1061,7 +1066,7 @@
       tasks.ytSending = true;
       let res;
       try {
-        res = await TA.sw.api.post('/videos/import-youtube', { url, quality: (ytQuality && ytQuality.value) || 'fast' });
+        res = await TA.sw.api.post('/videos/import-youtube', { url, quality: (ytQuality && ytQuality.value) || '720' });
       } catch (err) {
         tasks.ytSending = false;
         if (live) live.ytSendFailed(err);
@@ -1373,11 +1378,19 @@
     ctx.on('click', '[data-sw-delete]', async (e, btn) => {
       const examId = btn.dataset.swDelete;
       const exam = state.exams.find((x) => x.id === examId);
+      const title = (exam && exam.title) || examId;
+      // Hỏi trước khi xoá (P0-2): bấm nhầm là mất đề khỏi thư viện
+      const ok = await TA.ui.confirm({
+        title: 'Xoá đề khỏi thư viện?',
+        message: `Đề "${title}" sẽ chuyển vào thùng rác và khôi phục được trong 7 ngày. Các bài đã làm vẫn được giữ.`,
+        confirmLabel: 'Xoá đề',
+        danger: true,
+      });
+      if (!ok || !alive) return;
       btn.disabled = true;
       try {
         const res = await TA.sw.api.del('/exam', { query: { id: examId } });
         if (!alive) return;
-        const title = (exam && exam.title) || examId;
         const token = res && res.token ? String(res.token) : '';
         if (token) {
           setTrash([{ id: examId, title, token, at: Date.now() }, ...knownTrash().filter((x) => x.token !== token)]);
@@ -1425,7 +1438,9 @@
 
     ctx.on('click', '[data-sw-trash-dismiss]', (e, btn) => {
       const token = btn.dataset.swTrashDismiss || '';
-      setTrash(token ? knownTrash().filter((x) => x.token !== token) : []);
+      // Chỉ ẩn banner trong phiên này; giữ token trong trashStore để còn khôi phục được (P0-2)
+      if (token) trashHidden.add(token);
+      renderTrash();
     });
 
     ctx.on('click', '[data-sw-export]', async (e, btn) => {

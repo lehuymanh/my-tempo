@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.metadata
 import importlib.util
 import json
 import shutil
@@ -223,11 +224,12 @@ def test_job_runs_through_states(jobs, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(ImportJobs, "_update", spy)
     job_id = mgr.submit(WATCH + "&list=PL123", "fast")
     done = _wait_for(mgr, job_id, "done")
-    assert done["exam_id"] == "video:mau-de-so-1-doc-to/mau-de-so-1-doc-to.webm"
+    # Picture and sound come separately and are merged into one mp4
+    assert done["exam_id"] == "video:mau-de-so-1-doc-to/mau-de-so-1-doc-to.mp4"
     assert done["title"].startswith("Mẫu đề số 1")
     assert seen[0] == "downloading" and seen[-1] == "done"
     assert seen.index("downloading") < seen.index("checking") < seen.index("done")
-    assert factory.urls == [WATCH]  # playlist parameters dropped
+    assert factory.urls == [WATCH, WATCH]  # picture, sound; playlist parameters dropped
     assert all(p["noplaylist"] is True for p in factory.calls)
     assert not (mgr.exams_dir / ".incoming" / job_id).exists()
     meta = json.loads((mgr.exams_dir / "mau-de-so-1-doc-to" / "source.json").read_text("utf-8"))
@@ -245,7 +247,7 @@ def test_job_queued_then_second_job_waits(jobs):
     factory.gate.set()
     _wait_for(mgr, second, "done")
     assert mgr.get(first)["state"] == "done"
-    assert mgr.get(second)["exam_id"].endswith("-2.webm")
+    assert mgr.get(second)["exam_id"].endswith("-2.mp4")
 
 
 def test_progress_is_reported(jobs):
@@ -260,7 +262,7 @@ def test_progress_is_reported(jobs):
             break
         pause.wait(0.01)
     assert info["state"] == "downloading"
-    assert info["progress"] == pytest.approx(1 / 3, abs=0.01)
+    assert info["progress"] == pytest.approx(0.9 / 3, abs=0.01)  # picture is the first 90 %
     assert info["total_mb"] == pytest.approx(2.9, abs=0.1)
     factory.gate.set()
     _wait_for(mgr, job_id, "done")
@@ -278,12 +280,21 @@ def test_no_browser_cookies_are_ever_read(jobs):
     assert "cookie" not in " ".join(inspect.signature(importer.download_youtube).parameters)
 
 
-def test_best_quality_merges_video_and_audio(jobs):
+@pytest.mark.parametrize(
+    ("quality", "video_format"),
+    [
+        ("1080", importer.FORMAT_VIDEO_1080),
+        ("720", importer.FORMAT_VIDEO_720),
+        ("best", importer.FORMAT_VIDEO_1080),  # older pages and MCP clients
+        ("fast", importer.FORMAT_VIDEO_720),
+    ],
+)
+def test_quality_merges_video_and_audio(jobs, quality: str, video_format: str):
     mgr, factory = jobs
-    job_id = mgr.submit(WATCH, "best")
+    job_id = mgr.submit(WATCH, quality)
     done = _wait_for(mgr, job_id, "done")
     formats = [c["format"] for c in factory.calls]
-    assert formats == [importer.FORMAT_VIDEO, importer.FORMAT_AUDIO]
+    assert formats == [video_format, importer.FORMAT_AUDIO]
     assert "+" not in "".join(formats)  # nothing that needs ffmpeg to merge
     video = mgr.exams_dir / done["exam_id"].split(":", 1)[1]
     assert video.suffix == ".mp4"
@@ -291,13 +302,32 @@ def test_best_quality_merges_video_and_audio(jobs):
     assert info.audio_codec == "opus" and info.video_codec == "vp9"
 
 
-def test_best_falls_back_to_fast_with_warning(tmp_path: Path):
-    factory = video_gen.FakeYdlFactory(fail_formats=(importer.FORMAT_VIDEO,))
+def test_1080_falls_back_to_720_with_warning(tmp_path: Path):
+    factory = video_gen.FakeYdlFactory(fail_formats=(importer.FORMAT_VIDEO_1080,))
     mgr = ImportJobs(tmp_path / "exams", ydl_factory=factory)
-    job_id = mgr.submit(WATCH, "best")
+    job_id = mgr.submit(WATCH, "1080")
     done = _wait_for(mgr, job_id, "done")
-    assert [c["format"] for c in factory.calls] == [importer.FORMAT_VIDEO, importer.FORMAT_FAST]
-    assert "bản nhanh" in done["message"]
+    assert [c["format"] for c in factory.calls] == [
+        importer.FORMAT_VIDEO_1080,
+        importer.FORMAT_VIDEO_720,
+        importer.FORMAT_AUDIO,
+    ]
+    assert "720p" in done["message"]
+
+
+def test_720_failure_is_an_error_not_a_lower_quality(tmp_path: Path):
+    factory = video_gen.FakeYdlFactory(fail_formats=(importer.FORMAT_VIDEO_720,))
+    mgr = ImportJobs(tmp_path / "exams", ydl_factory=factory)
+    info = _wait_for(mgr, mgr.submit(WATCH, "720"), "error")
+    assert [c["format"] for c in factory.calls] == [importer.FORMAT_VIDEO_720]
+    assert info["error_kind"] == "format"
+
+
+def test_formats_never_ask_for_a_progressive_file():
+    """YouTube stopped serving picture+sound (format 18) for most videos: never need one."""
+    for fmt in (importer.FORMAT_VIDEO_720, importer.FORMAT_VIDEO_1080):
+        assert fmt.startswith("bv[") and "acodec!=none" not in fmt
+    assert importer.normalize_quality("garbage") == "720"
 
 
 def test_cancel_leaves_no_files(jobs):
@@ -449,7 +479,7 @@ def test_rejected_download_becomes_error(tmp_path: Path):
     assert not [p for p in (tmp_path / "exams").iterdir() if not p.name.startswith(".")]
 
 
-@pytest.mark.parametrize("quality", ["fast", "best"])
+@pytest.mark.parametrize("quality", ["720", "1080"])
 def test_too_long_video_is_refused_before_downloading(tmp_path: Path, quality: str):
     """P6.1: a 3-hour link is refused from YouTube's own duration, not after a full download."""
     factory = video_gen.FakeYdlFactory(meta={"duration": 3 * 3600})
@@ -459,7 +489,7 @@ def test_too_long_video_is_refused_before_downloading(tmp_path: Path, quality: s
     assert "chưa tải" in info["message"]
     assert factory.downloaded == 0
     assert info["downloaded_mb"] is None
-    assert len(factory.calls) == 1  # "best" does not fall back to "fast" for a refusal
+    assert len(factory.calls) == 1  # 1080 does not fall back to 720 for a refusal
 
 
 @pytest.mark.parametrize("status", ["is_live", "is_upcoming"])
@@ -482,7 +512,7 @@ def test_short_video_still_downloads_with_a_warning(tmp_path: Path):
         if info["state"] not in importer.ACTIVE_STATES:
             break
         time.sleep(0.05)
-    assert factory.downloaded == 1
+    assert factory.downloaded == 2  # picture, then sound
     assert "trước khi tải" not in (info["message"] or "")
 
 
@@ -507,3 +537,29 @@ def test_writing_video_becomes_a_writing_draft(jobs):
     assert mgr.wait_idle()
     left = {p.suffix for p in mgr.exams_dir.rglob("*") if p.is_file()}
     assert left <= {".png", ".json"}
+
+
+def test_challenge_solver_matches_yt_dlp():
+    """2.6.0 shipped yt-dlp 2026.12.6 with yt-dlp-ejs 0.8.0: YouTube hid formats, downloads failed.
+
+    Each yt-dlp release supports exactly one yt-dlp-ejs version; the lock must pair them.
+    """
+    vendor = pytest.importorskip("yt_dlp.extractor.youtube.jsc._builtin.vendor._info")
+    assert importlib.metadata.version("yt-dlp-ejs") == vendor.VERSION
+    pyproject = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text("utf-8")
+    assert '"yt-dlp-ejs==' not in pyproject, "a hard pin blocks the in-app updater"
+
+
+def test_status_asks_to_update_when_solver_does_not_match(monkeypatch: pytest.MonkeyPatch):
+    """A machine updated from 2.6.0 keeps yt-dlp-ejs 0.8.0: say so before any download fails."""
+    monkeypatch.setattr(importer, "solver_mismatch", lambda: ("0.8.0", "0.9.0"))
+    monkeypatch.setattr(importer.importlib.util, "find_spec", lambda name: object())
+    status = importer.youtube_status()
+    assert status.available is False
+    assert "0.8.0" in (status.message or "") and "0.9.0" in (status.message or "")
+    assert "Cập nhật trình tải YouTube" in (status.message or "")
+
+
+def test_solver_mismatch_is_none_when_versions_agree():
+    pytest.importorskip("yt_dlp.extractor.youtube.jsc._builtin.vendor._info")
+    assert importer.solver_mismatch() is None

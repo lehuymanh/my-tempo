@@ -7,6 +7,8 @@ import hashlib
 import io
 import logging
 import os
+import platform
+import sys
 import threading
 import time
 import urllib.error
@@ -33,6 +35,11 @@ HF_COMMIT = "1939ad2a8e416c0acfeecc08a694d14ef25f2231"
 SAMPLE_RATE = 24000
 MAX_TTS_CHARS = 800
 CACHE_MAX_FILES = 400
+# Part of the WAV cache key: "v2" dropped audio cached before the NaN fix (some of it was silent);
+# "v3" drops audio cached before acronyms (KPI) and ordinals (21st) were phonemized correctly.
+CACHE_TAG = "v3"
+# Speed offsets tried when the fp16 model returns NaN for a chunk (see TtsEngine._speak_chunk).
+NAN_SPEED_NUDGES = (0.02, -0.02, 0.04, -0.04, 0.06)
 VOICE_PACK_BYTES = 510 * 256 * 4  # 522240 bytes: (510, 256) float32
 
 
@@ -204,20 +211,114 @@ def _encode_wav(samples: np.ndarray, sample_rate: int = SAMPLE_RATE) -> bytes:
     return buf.getvalue()
 
 
-def _default_session_factory(model_path: Path) -> Any:
-    import os
+# Kokoro is small: past ~4 threads ONNX gains little on a laptop CPU but takes cores away from
+# recording and Whisper. Spinning threads also burn CPU between requests, so they are turned off.
+ONNX_MAX_THREADS = 4
+# Keep the model in memory this long after the last request (was 5 minutes): reloading costs the
+# learner the whole cold start again in the middle of a study session.
+DEFAULT_IDLE_UNLOAD_S = 1800.0
+WARMUP_TEXT = "Hello."
 
+
+def _onnx_threads() -> int:
+    return max(1, min(ONNX_MAX_THREADS, os.cpu_count() or 1))
+
+
+def _session_options(ort: Any) -> Any:
+    opts = ort.SessionOptions()
+    # Not ORT_ENABLE_ALL: its layout passes (NchwcTransformer) made the fp16 model return NaN, which
+    # plays as silence, for most sentences with the male voices on a learner's machine (8 of 8 test
+    # sentences, against 1 of 8 at EXTENDED; measured 2026-12-18 on x86-64 Windows).
+    opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_EXTENDED
+    opts.intra_op_num_threads = _onnx_threads()
+    opts.inter_op_num_threads = 1
+    opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    return opts
+
+
+def _open_session(ort: Any, path: Path, opts: Any) -> Any:
+    return ort.InferenceSession(str(path), sess_options=opts, providers=["CPUExecutionProvider"])
+
+
+def _default_session_factory(model_path: Path) -> Any:
     import onnxruntime as ort
 
-    opts = ort.SessionOptions()
-    opts.intra_op_num_threads = min(4, max(1, os.cpu_count() or 2))
-    opts.inter_op_num_threads = 1
-    opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-    return ort.InferenceSession(
-        str(model_path),
-        sess_options=opts,
-        providers=["CPUExecutionProvider"],
-    )
+    return _open_session(ort, model_path, _session_options(ort))
+
+
+# The optimized graph that onnxruntime builds at load time is saved once (ORT format, built at
+# ORT_ENABLE_EXTENDED, see _session_options) and then loaded with optimizations off, which
+# roughly halves the load (about 0.9 s down to 0.5 s for fp16 on a 4-core VM, same audio). The saved
+# graph can hold layouts for this CPU and this onnxruntime build, so it is made on the learner's
+# own machine, named after the model's SHA-256, the onnxruntime version, the OS and the CPU type,
+# and thrown away (back to the original model) if it ever fails to load.
+OPTIMIZED_DIR_NAME = "tts-optimized"
+
+
+def optimized_model_name(art: ModelArtifact, ort_version: str) -> str:
+    machine = (platform.machine() or "cpu").lower()
+    # "ext": built at ORT_ENABLE_EXTENDED. Graphs saved at ORT_ENABLE_ALL (no tag) are pruned.
+    return f"{art.variant}-{art.sha256[:16]}-ort{ort_version}-ext-{sys.platform}-{machine}.ort"
+
+
+def _remove_quietly(path: Path) -> None:
+    with contextlib.suppress(OSError):
+        path.unlink(missing_ok=True)
+
+
+def _prune_optimized(folder: Path, variant: str, keep: Path) -> None:
+    for p in folder.glob(f"{variant}-*"):
+        if p != keep:
+            _remove_quietly(p)
+
+
+def load_session_with_optimized_cache(
+    model_path: Path, art: ModelArtifact, folder: Path, ort: Any = None
+) -> tuple[Any, str]:
+    """Open an ONNX session, preferring the saved optimized graph and making it on first use.
+
+    Returns (session, source): source is "optimized" (loaded the saved graph), "optimized-new"
+    (built and saved it now) or "original" (saving failed; the plain model is used). Never
+    raises for a problem with the saved graph; only a broken original model raises.
+    """
+    if ort is None:
+        import onnxruntime as ort
+
+    cached = folder / optimized_model_name(art, ort.__version__)
+    if cached.is_file():
+        try:
+            opts = _session_options(ort)
+            # Already optimized: loading it again with optimizations on would redo the work.
+            opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+            opts.add_session_config_entry("session.load_model_format", "ORT")
+            return _open_session(ort, cached, opts), "optimized"
+        except Exception as exc:
+            log.info("Optimized Kokoro model unusable, rebuilding: %s", type(exc).__name__)
+            _remove_quietly(cached)
+
+    tmp = folder / f"{cached.name}.{os.getpid()}.tmp"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        opts = _session_options(ort)
+        opts.optimized_model_filepath = str(tmp)
+        # ORT format, not .onnx: an fp16 graph saved as .onnx after full optimization plays
+        # different audio (measured max difference 0.27-0.57); the .ort file plays the same.
+        opts.add_session_config_entry("session.save_model_format", "ORT")
+        sess = _open_session(ort, model_path, opts)
+    except Exception as exc:
+        _remove_quietly(tmp)
+        log.info("Could not save optimized Kokoro model: %s", type(exc).__name__)
+        return _open_session(ort, model_path, _session_options(ort)), "original"
+    try:
+        if tmp.is_file() and tmp.stat().st_size > 0:
+            os.replace(tmp, cached)
+            _prune_optimized(folder, art.variant, cached)
+            return sess, "optimized-new"
+    except OSError as exc:
+        log.info("Could not keep optimized Kokoro model: %s", type(exc).__name__)
+    finally:
+        _remove_quietly(tmp)
+    return sess, "original"
 
 
 def _default_opener(url: str, timeout: float = 30.0) -> Any:
@@ -232,24 +333,31 @@ class TtsEngine:
         self,
         cfg: AppConfig,
         *,
-        unload_after_idle_s: float = 300.0,
+        unload_after_idle_s: float = DEFAULT_IDLE_UNLOAD_S,
         session_factory: Callable[[Path], Any] | None = None,
         url_opener: Callable[..., Any] | None = None,
     ) -> None:
         self.cfg = cfg
         self.enabled = cfg.tts.enabled
         self.unload_after_idle_s = unload_after_idle_s
-        self._session_factory = session_factory or _default_session_factory
+        # A custom factory (tests) gets the plain model path; the default path also keeps the
+        # optimized graph described above load_session_with_optimized_cache().
+        self._session_factory = session_factory
         self._url_opener = url_opener or _default_opener
+        # Reentrant: _schedule_unload() and unload() also run while the lock is already held.
         self._lock = threading.RLock()
         self._busy_lock = threading.Lock()
         self._synthesizing = 0
         self._session: Any = None
         self._session_variant: str | None = None
+        self._session_source: str | None = None
         self._voice_packs: dict[str, np.ndarray] = {}
-        self._verified_models: set[str] = set()
-        self._verified_keys: set[tuple[str, str]] = set()
-        self._verified_key: tuple[str, str] | None = None
+        # Files whose SHA-256 already matched, by path -> (size, mtime_ns). Hashing the ~160 MB
+        # model took most of a cold start, and the old single (variant, voice) key re-hashed it
+        # on every voice switch and after every idle unload. A file that changes on disk has a
+        # new size or mtime and is hashed again; downloads and deletes clear the memo.
+        self._verified: dict[str, tuple[int, int]] = {}
+        self._warm_thread: threading.Thread | None = None
         self._last_used = 0.0
         self._timer: threading.Timer | None = None
         self._error: str = ""
@@ -286,6 +394,10 @@ class TtsEngine:
     @property
     def cache_dir(self) -> Path:
         return self.cfg.paths.data_dir / "tts-cache"
+
+    @property
+    def optimized_dir(self) -> Path:
+        return self.cfg.paths.data_dir / OPTIMIZED_DIR_NAME
 
     def _cache_stats(self) -> dict[str, int]:
         if not self.cache_dir.is_dir():
@@ -362,6 +474,10 @@ class TtsEngine:
             ],
             "download": dl,
             "cache": self._cache_stats(),
+            # The model is loaded and the next request skips the cold start.
+            "warm": self._session is not None,
+            # The loaded model came from the saved optimized graph (faster next load).
+            "optimized": self._session_source in ("optimized", "optimized-new"),
         }
 
     def resolve_voice(self, accent: str = "us", voice: str | None = None) -> VoiceArtifact:
@@ -381,22 +497,22 @@ class TtsEngine:
         if not voice_path.is_file():
             raise TtsUnavailable(f"Thiếu tệp giọng đọc {voice_id}.")
 
-        # Verify integrity lazily once per variant / (variant, voice_id).
-        if art.variant not in self._verified_models:
-            if not _verify_file(model_path, art.size, art.sha256):
-                self._error = "Tệp model Kokoro bị lỗi hoặc sai SHA-256. Hãy xoá và tải lại."
-                raise TtsUnavailable(self._error)
-            self._verified_models.add(art.variant)
-        key = (art.variant, voice_id)
-        if key not in self._verified_keys:
-            if not _verify_file(voice_path, voice_art.size, voice_art.sha256):
-                self._error = f"Tệp giọng {voice_id} bị lỗi hoặc sai SHA-256."
-                raise TtsUnavailable(self._error)
-            self._verified_keys.add(key)
-        self._verified_key = key
+        # Verify integrity once per file (and again only when the file changes on disk).
+        if not self._verify_once(model_path, art.size, art.sha256):
+            self._error = "Tệp model Kokoro bị lỗi hoặc sai SHA-256. Hãy xoá và tải lại."
+            raise TtsUnavailable(self._error)
+        if not self._verify_once(voice_path, voice_art.size, voice_art.sha256):
+            self._error = f"Tệp giọng {voice_id} bị lỗi hoặc sai SHA-256."
+            raise TtsUnavailable(self._error)
 
         if self._session is None or self._session_variant != art.variant:
-            self._session = self._session_factory(model_path)
+            if self._session_factory is not None:
+                self._session = self._session_factory(model_path)
+                self._session_source = "custom"
+            else:
+                self._session, self._session_source = load_session_with_optimized_cache(
+                    model_path, art, self.optimized_dir
+                )
             self._session_variant = art.variant
         if voice_id not in self._voice_packs:
             raw = np.fromfile(voice_path, dtype=np.float32)
@@ -405,6 +521,60 @@ class TtsEngine:
             self._voice_packs[voice_id] = raw.reshape(510, 256)
         self._error = ""
         return self._session, self._voice_packs[voice_id], art.variant
+
+    def _verify_once(self, path: Path, size: int, sha256: str) -> bool:
+        try:
+            st = path.stat()
+        except OSError:
+            return False
+        stamp = (st.st_size, st.st_mtime_ns)
+        key = str(path)
+        if self._verified.get(key) == stamp:
+            return True
+        if not _verify_file(path, size, sha256):
+            self._verified.pop(key, None)
+            return False
+        self._verified[key] = stamp
+        return True
+
+    def warmup(self, accent: str = "us", voice: str | None = None) -> bool:
+        """Load the model and run one tiny synthesis so the learner's first click is fast.
+
+        Never raises: a missing or broken model just means the first click does the work (and
+        reports the error) as before. Returns True when the model is loaded and warm.
+        """
+        if not self.enabled or _installed_variant(self.folder) is None:
+            return False
+        try:
+            voice_art = self.resolve_voice(accent=accent, voice=voice)
+            ids = chunk_phonemes(WARMUP_TEXT, british=voice_art.accent == "uk")
+            with self._lock:
+                sess, pack, _ = self._ensure_loaded(voice_art.voice_id)
+                if ids:
+                    self._run_chunk(sess, pack, ids[0], 1.0)
+                self._last_used = time.monotonic()
+            self._schedule_unload()
+            return True
+        except Exception as exc:  # warm-up is best effort
+            log.info("TTS warm-up skipped: %s", type(exc).__name__)
+            return False
+
+    def warmup_in_background(self, accent: str = "us", voice: str | None = None) -> bool:
+        """Start warmup() on a daemon thread unless one is already running. True if started."""
+        t = self._warm_thread
+        if t is not None and t.is_alive():
+            return False
+        if not self.enabled or _installed_variant(self.folder) is None:
+            return False
+        t = threading.Thread(
+            target=self.warmup,
+            kwargs={"accent": accent, "voice": voice},
+            name="tts-warmup",
+            daemon=True,
+        )
+        self._warm_thread = t
+        t.start()
+        return True
 
     def _run_chunk(
         self, sess: Any, voice_pack: np.ndarray, ids: list[int], speed: float
@@ -428,6 +598,23 @@ class TtsEngine:
         spd = np.array([round(speed) if speed_dtype is np.int32 else speed], dtype=speed_dtype)
         out = sess.run(None, {tokens_name: tokens, "style": style, "speed": spd})
         return np.asarray(out[0], dtype=np.float32).reshape(-1)
+
+    def _speak_chunk(
+        self, sess: Any, voice_pack: np.ndarray, ids: list[int], speed: float
+    ) -> np.ndarray:
+        """One chunk of audio that is not NaN: the fp16 model overflows on a few inputs.
+
+        The same input gives the same NaN every time, so a run that fails is tried again at a
+        speed a little off (not audible); if every try fails the request is refused, so the app
+        falls back to the browser voice instead of playing (and caching) silence.
+        """
+        for nudge in (0.0, *NAN_SPEED_NUDGES):
+            sp = min(1.5, max(0.6, speed + nudge))
+            out = self._run_chunk(sess, voice_pack, ids, sp)
+            if out.size and np.isfinite(out).all():
+                return out
+        log.warning("Kokoro returned NaN for one chunk at every speed tried")
+        raise TtsError("Giọng này chưa đọc được câu này. Thử giọng hoặc tốc độ khác.")
 
     def _prune_cache(self) -> None:
         if not self.cache_dir.is_dir():
@@ -461,14 +648,12 @@ class TtsEngine:
         sp = min(1.5, max(0.6, float(speed)))
         voice_art = self.resolve_voice(accent=accent, voice=voice)
         british = voice_art.accent == "uk"
-        chunks = chunk_phonemes(clean, british=british)
-        if not chunks:
-            raise TtsError("Không có nội dung tiếng Anh đọc được.")
 
+        # Look in the disk cache before phonemizing: a repeat costs a file read, nothing more.
         art_info = _installed_variant(self.folder)
         variant_tag = art_info.variant if art_info else "missing"
         cache_key = hashlib.sha256(
-            f"{variant_tag}:{voice_art.voice_id}:{sp:.2f}:{british}:{clean}".encode()
+            f"{CACHE_TAG}:{variant_tag}:{voice_art.voice_id}:{sp:.2f}:{british}:{clean}".encode()
         ).hexdigest()
         cache_path = self.cache_dir / f"{cache_key}.wav"
         if art_info is not None and cache_path.is_file():
@@ -477,6 +662,10 @@ class TtsEngine:
                 return cache_path.read_bytes()
             except OSError:
                 pass
+
+        chunks = chunk_phonemes(clean, british=british)
+        if not chunks:
+            raise TtsError("Không có nội dung tiếng Anh đọc được.")
 
         with self._busy_lock:
             self._synthesizing += 1
@@ -488,7 +677,7 @@ class TtsEngine:
                 for idx, ids in enumerate(chunks):
                     if idx > 0:
                         segments.append(gap)
-                    segments.append(self._run_chunk(sess, pack, ids, sp))
+                    segments.append(self._speak_chunk(sess, pack, ids, sp))
                 self._last_used = time.monotonic()
                 self._schedule_unload()
         finally:
@@ -497,6 +686,7 @@ class TtsEngine:
         audio = np.concatenate(segments) if len(segments) > 1 else segments[0]
         wav_bytes = _encode_wav(audio, SAMPLE_RATE)
 
+        # Unique name: two requests for the same sentence must not write the same .part file.
         part = self.cache_dir / f"{cache_key}.{uuid.uuid4().hex[:8]}.wav.part"
         try:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -504,7 +694,7 @@ class TtsEngine:
             os.replace(part, cache_path)
             self._prune_cache()
         except OSError as exc:
-            part.unlink(missing_ok=True)
+            _remove_quietly(part)
             log.warning("could not cache TTS audio: %s", type(exc).__name__)
         return wav_bytes
 
@@ -608,14 +798,12 @@ class TtsEngine:
             with self._lock:
                 self._session = None
                 self._session_variant = None
+                self._session_source = None
                 self._voice_packs.clear()
-                self._verified_models.clear()
-                self._verified_keys.clear()
-                self._verified_key = None
+                self._verified.clear()
                 self._error = ""
             self._set_state(gen, running=False, message=f"Đã tải xong {art.label}.", error="")
-            with contextlib.suppress(Exception):
-                self.synthesize("Hello.")
+            self.warmup()  # never raises; the first "listen" after a download is then fast
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             err_msg = f"Không tải được giọng đọc ({exc}). Kiểm tra kết nối mạng rồi thử lại."
             self._set_state(gen, running=False, error=err_msg, message=err_msg)
@@ -648,8 +836,10 @@ class TtsEngine:
         with self._dl_lock:
             if self._dl_state["running"]:
                 raise TtsBusy("Đang tải giọng đọc; hãy huỷ tải trước khi xoá.")
+            # Both locks: no download can start and no synthesis can load a file being deleted.
             with self._lock:
                 self._unload_locked()
+                self._verified.clear()
                 dest = user_tts_dir(self.cfg)
                 for art in VARIANTS.values():
                     (dest / art.filename).unlink(missing_ok=True)
@@ -663,16 +853,18 @@ class TtsEngine:
                 if self.cache_dir.is_dir():
                     for p in self.cache_dir.glob("*.wav*"):
                         p.unlink(missing_ok=True)
+                if self.optimized_dir.is_dir():
+                    for p in self.optimized_dir.iterdir():
+                        if p.is_file():
+                            p.unlink(missing_ok=True)
                 self._error = ""
         return self.status()
 
     def _unload_locked(self) -> None:
         self._session = None
         self._session_variant = None
+        self._session_source = None
         self._voice_packs.clear()
-        self._verified_models.clear()
-        self._verified_keys.clear()
-        self._verified_key = None
         if self._timer:
             self._timer.cancel()
             self._timer = None

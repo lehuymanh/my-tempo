@@ -142,6 +142,20 @@ async def tts_speak(request: Request, body: TtsSpeakBody) -> Response:
     )
 
 
+class TtsWarmupBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    accent: Literal["us", "uk", "au", "ca"] = "us"
+    voice: str | None = Field(default=None, max_length=40)
+
+
+@router.post("/tts/warmup")
+def tts_warmup(request: Request, body: TtsWarmupBody) -> dict[str, Any]:
+    """Load the model (and the chosen voice) in the background; returns at once."""
+    started = _tts(request).warmup_in_background(accent=body.accent, voice=body.voice)
+    return {"started": started}
+
+
 @router.post("/tts/download")
 def tts_download(request: Request, body: TtsDownloadBody) -> dict[str, Any]:
     try:

@@ -17,16 +17,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import readline from 'node:readline';
+import { runPs } from './ps.mjs';
 
 /** Chỗ cắm cho kiểm thử (tools/tests/mac-go-cai-dat.test.mjs): thay spawnSync và hệ điều hành. Chạy thật thì để nguyên. */
 export const _seam = { spawn: (...a) => spawnSync(...a), platform: null };
 const plat = () => _seam.platform || process.platform;
 
-/** Biến môi trường cho powershell.exe: bỏ PSModulePath (giữ nội bộ vì dialog.mjs được chép độc lập cùng install.mjs, không kèm win.mjs). */
-const psEnv = (extra = {}) => Object.fromEntries(Object.entries({ ...process.env, ...extra }).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
+/** powershell.exe qua tools/lib/ps.mjs (bỏ PSModulePath ở một chỗ); spawn qua _seam để kiểm thử. */
 function powershell(script, env, timeout = 24 * 3600 * 1000) {
-  return _seam.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
-    { encoding: 'utf8', windowsHide: true, timeout, env: psEnv(env) });
+  return runPs(script, { env, timeout, spawn: _seam.spawn });
 }
 
 function jxa(script, env, timeout = 24 * 3600 * 1000) {

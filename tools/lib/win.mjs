@@ -16,11 +16,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { runPs } from './ps.mjs';
 
 export const isWindows = process.platform === 'win32';
-
-/** Biến môi trường cho powershell.exe: bỏ PSModulePath (thừa hưởng từ PowerShell 7 thì Windows PowerShell nạp nhầm module của bản 7). */
-export const psEnv = (extra = {}) => Object.fromEntries(Object.entries({ ...process.env, ...extra }).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
+/** Chỗ cắm cho kiểm thử (tools/tests/ps.test.mjs): thay spawnSync của powershell.exe và hệ điều hành. Chạy thật thì để nguyên. */
+export const _seam = { spawn: (...a) => spawnSync(...a), windows: null };
 
 const psQuote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
@@ -262,7 +262,7 @@ $res
  * { ok, result } hoặc { ok: false, code: 'NOT_WINDOWS' | 'TIMEOUT' | 'PS_FAILED', error, pids }
  */
 export function runPowerShell(body, job = {}, { timeout = 60000, prelude = '' } = {}) {
-  if (!isWindows) return { ok: false, code: 'NOT_WINDOWS', error: 'chỉ chạy trên Windows' };
+  if (!(_seam.windows ?? isWindows)) return { ok: false, code: 'NOT_WINDOWS', error: 'chỉ chạy trên Windows' };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-ps-'));
   const jobFile = path.join(dir, 'job.json'), resultFile = path.join(dir, 'result.json'), pidFile = path.join(dir, 'pid.txt');
   fs.writeFileSync(jobFile, JSON.stringify({ ...job, pidFile }), 'utf8');
@@ -282,9 +282,8 @@ export function runPowerShell(body, job = {}, { timeout = 60000, prelude = '' } 
     "  [IO.File]::WriteAllText($ResultPath, (J @{ ok = $false; code = 'PS_FAILED'; error = $_.Exception.Message }), $utf8NoBom)",
     '}',
   ].join('\n');
-  const enc = Buffer.from(script, 'utf16le').toString('base64');
   // Kết quả đi qua tệp, không qua ống stdout/stderr: tiến trình cháu (Office) mà giữ ống thì spawnSync chờ tới khi nó thoát
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc], { stdio: 'ignore', timeout, windowsHide: true, env: psEnv() });
+  const r = runPs(script, { stdio: 'ignore', timeout, encoding: undefined, spawn: _seam.spawn });
   let out;
   try {
     if (r.error && r.error.code === 'ETIMEDOUT') {

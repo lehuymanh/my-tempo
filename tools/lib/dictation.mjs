@@ -1,9 +1,9 @@
 /**
- * Lệnh `node tools/content.mjs dictation …` (docs/ke-hoach-v3.md §B1, quy trình: docs/agent/chep-chinh-ta.md).
+ * Lệnh `node tools/content.mjs dictation …` (docs/luu-tru/ke-hoach-v3.md §B1, quy trình: docs/agent/chep-chinh-ta.md).
  *
  *   dictation new <session-id> --from <exercise-id> [--group 10] [--tach-khoang-lang] [--duration <giây>] [--dry-run] [--overwrite]
  *   dictation import <session-id> <video|âm thanh> <phụ-đề|-> [--group 10] [--min-words 3] [--select 1,3-5] [--offset -0.4]
- *                    [--fps 23.976] [--duration <giây>] [--title "…"] [--slug <tên>] [--no-copy] [--dry-run] [--json] [--ngoai-du-an]   (docs/ke-hoach-v3.md §B2)
+ *                    [--fps 23.976] [--duration <giây>] [--title "…"] [--slug <tên>] [--no-copy] [--dry-run] [--json] [--ngoai-du-an]   (docs/luu-tru/ke-hoach-v3.md §B2)
  *   dictation import <session-id> --youtube <địa chỉ|mã video> <lời-thoại|-> [cùng các cờ]   (§B3: chỉ lưu mã video, không có tệp)
  *   dictation check <session-id>
  *

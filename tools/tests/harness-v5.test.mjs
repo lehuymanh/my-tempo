@@ -5,7 +5,8 @@
  *   - .agents/agents/*.md & docs/swarm/*.md: giới hạn byte UTF-8, gỡ hardcode model/PDF §,
  *     không gọi grep_search, không hardcode đường dẫn Windows, chuẩn frontmatter và NFC;
  *   - AGENTS.md, CLAUDE.md, SKILL.md, docs/agent/*.md: giới hạn byte UTF-8 (chống phình token),
- *     hết mâu thuẫn (@media hover+pointer: fine, bỏ câu web cũ G9, nhắc tts & /api/sw-restart) và NFC.
+ *     hết mâu thuẫn (@media hover+pointer: fine, bỏ câu web cũ G9, nhắc tts & /api/sw-restart) và NFC;
+ *   - kế hoạch hiện hành docs/ke-hoach.md và docs/luu-tru/README.md: có nội dung và chuẩn NFC.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -182,8 +183,7 @@ test('Harness v5/v6: tài liệu hướng dẫn gọn byte UTF-8, hết mâu thu
     'notes',
     'principles',
     'shared/selection-card.js',
-    'docs/ke-hoach-v5-hoan-thien-thuc-te.md',
-    'docs/PROMPT-PHIEN-TIEP-THEO.md',
+    'docs/ke-hoach.md',
   ]) {
     assert.ok(agents.includes(token), `AGENTS.md thiếu mục cập nhật "${token}"`);
   }
@@ -224,8 +224,8 @@ test('Harness v5/v6: tài liệu hướng dẫn gọn byte UTF-8, hết mâu thu
     '.claude/skills/them-bai-hoc/SKILL.md',
     'docs/agent/sua-ma.md',
     'docs/agent/noi-viet.md',
-    'docs/ke-hoach-v5-hoan-thien-thuc-te.md',
-    'docs/PROMPT-PHIEN-TIEP-THEO.md',
+    'docs/ke-hoach.md',
+    'docs/luu-tru/README.md',
   ]) {
     const content = readUtf8(docPath);
     assert.ok(content.trim().length > 0, `${docPath} không được rỗng`);

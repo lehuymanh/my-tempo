@@ -1,7 +1,7 @@
 # Kế hoạch v4: gộp TOEIC Grader (Nói & Viết) vào Nhịp, giao diện sống động
 
 **Trạng thái:** đã duyệt theo đề xuất (2026-12-05): Q1–Q11 lấy đúng cột "Đề xuất" ở mục 8. **G0 xong:**
-[ADR-006-gop-noi-viet.md](ADR-006-gop-noi-viet.md). **G1 xong** (nhánh `feat/2.0-nhip` của repo `TOEIC_GRADER`): Nhịp
+[ADR-006-gop-noi-viet.md](../ADR-006-gop-noi-viet.md). **G1 xong** (nhánh `feat/2.0-nhip` của repo `TOEIC_GRADER`): Nhịp
 ở gốc, Grader ở `engine/` (giữ lịch sử git); test engine 417 qua; test Nhịp qua hết trừ 3 test harness cần
 `.claude/settings.json` (xem dưới). **G2 xong:** `toeic-app serve --engine` (chỉ API, cổng tự chọn, dòng JSON
 sẵn sàng, khoá `X-Engine-Key` từ biến môi trường `TOEIC_ENGINE_KEY`, từ chối `Origin` và `Host` lạ); API hiện có đã đủ
@@ -41,7 +41,7 @@ Lệch so với kế hoạch ở G1:
   không commit `.claude/`).
 - Chạy test Nhịp với stdin đã đóng (`npm run check < /dev/null` hoặc từ PowerShell bình thường): khi stdin là một
   ống không bao giờ đóng, một test trong `tools/test.mjs` chờ mãi.
-**Dữ kiện:** [nghien-cuu-gop-toeic-grader.md](nghien-cuu-gop-toeic-grader.md) (gọi tắt "NC", trích `tệp:dòng`).
+**Dữ kiện:** [nghien-cuu-gop-toeic-grader.md](../nghien-cuu-gop-toeic-grader.md) (gọi tắt "NC", trích `tệp:dòng`).
 **Thay thế:** phần D (giao diện kiểu Duolingo, D1–D6) của `E:\TOEIC_GRADER\docs\PLAN_0_8_AUTOGRADE_DUOLINGO.md`.
 Phần A (chấm tự động qua Claude Code) đã phát hành ở TOEIC Grader 0.7.1 và được giữ.
 
@@ -203,7 +203,7 @@ Trong G1–G6, giao diện cũ của Grader vẫn chạy được để không m
 | Q3 | Mức "như game" | Chuyển động ở chuyển trang và mọi khoảnh khắc phản hồi (mục 5.2); **không** XP, huy hiệu, bảng xếp hạng; chuỗi ngày giữ như Nhịp đang có |
 | Q4 | Màn thi L&R và S&W giữ tĩnh như máy thi thật? | **Có** |
 | Q5 | Nói & Viết chỉ chạy khi mở bằng `Nhip.cmd` (không chạy ở `file://`)? | **Chấp nhận** (ghi âm cần máy chủ) |
-| Q6 | Nhập video đề từ YouTube (yt-dlp) trái luật Nhịp (`AGENTS.md:86`) | **Bỏ tải YouTube**; vẫn nhận tệp video bạn tự đưa vào. *Đổi ở P6.1 (2026-12-08): tải khi bạn tự dán link, `docs/ke-hoach-p6-speaking.md`* |
+| Q6 | Nhập video đề từ YouTube (yt-dlp) trái luật Nhịp (`AGENTS.md:86`) | **Bỏ tải YouTube**; vẫn nhận tệp video bạn tự đưa vào. *Đổi ở P6.1 (2026-12-08): tải khi bạn tự dán link, `docs/luu-tru/ke-hoach-p6-speaking.md`* |
 | Q7 | Chấm qua Claude API trả phí | **Giữ** nhưng để trong Cài đặt, mặc định ẩn; cách chính là Claude Code tự động, rồi dán lời nhắn |
 | Q8 | Repo chung đặt ở đâu | **Repo private `lehuymanh/TOEIC_GRADER`**, tái cấu trúc theo bố cục mục 3 (mã Grader chưa có giấy phép, FFmpeg GPL chỉ duyệt phạm vi "bạn và người quen", NC §4.4); repo Nhịp công khai (nếu có) giữ nguyên |
 | Q9 | Bộ cài và chỗ để dữ liệu | **Một bộ cài Inno Setup** (Node + Nhịp + Python + model, khoảng 900 MB, chỉ phạm vi bạn và người quen); dữ liệu cả hai phần ở `%LOCALAPPDATA%\Nhip\du-lieu`, ngoài thư mục cài để cài đè không mất |

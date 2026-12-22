@@ -55,7 +55,7 @@
 .btn--sm svg { width: 15px; height: 15px; }
 .btn--lg { min-height: 48px; padding: 0 22px; font-size: var(--fs-md); border-radius: var(--r-md); }
 .btn--icon { width: 40px; padding: 0; }
-.btn--icon.btn--sm { width: 32px; }
+.btn--icon.btn--sm { width: 32px; min-width: 32px; flex: none; }
 .btn--block { width: 100%; }
 /* Nhãn bọc input tệp ẩn (sr-only): giữ input trong khung nút, hiện viền khi Tab tới */
 label.btn { position: relative; }
@@ -829,6 +829,12 @@ body:has(.exam.is-running) .toasts { bottom: 72px; }
 .menu__item:focus-visible { background: var(--surface-2); text-decoration: none; outline-offset: -2px; }   /* viền nằm trong mục, không đè mục bên cạnh */
 .menu__item kbd { margin-left: auto; }
 .menu__sep { height: 1px; margin: 6px 4px; background: var(--line); }
+/* Menu mở sang phải (nút nằm sát mép trái, như "Luyện theo Part" trên thẻ đề); mục hai dòng: tên + dòng gợi ý nhỏ */
+.menu--start { right: auto; left: 0; transform-origin: top left; }
+.menu--wide { min-width: 280px; }
+.menu__text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.menu__hint { color: var(--ink-3); font-size: var(--fs-xs); }
+.menu__hint--end { margin-left: auto; padding-left: var(--sp-3); white-space: nowrap; }
 
 /* ---------- Bảng lệnh (Ctrl K) ---------- */
 .palette {

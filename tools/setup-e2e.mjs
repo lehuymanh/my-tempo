@@ -24,6 +24,8 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { APP_GUID, TEST_GUID } from './lib/setup-iss.mjs';
+import { runPs, startPs } from './lib/ps.mjs';
+import { cookieHeaderFor } from './lib/cookie.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const readText = (f) => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return ''; } };
@@ -38,9 +40,7 @@ function args(argv) {
 }
 
 function ps(script) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand',
-    Buffer.from(`[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false\n${script}`, 'utf16le').toString('base64')], { encoding: 'utf8', windowsHide: true, timeout: 600000, env });
+  const r = runPs(`[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false\n${script}`, { timeout: 600000 });
   return String(r.stdout || '').trim();
 }
 const psq = (s) => `'${String(s).replace(/'/g, "''")}'`;
@@ -68,7 +68,7 @@ async function health(dir, want = true, ms = 60000) {
     const token = readText(path.join(dir, 'du-lieu', '.token'));
     let up = false;
     if (port && token) {
-      try { const r = await fetch(`http://127.0.0.1:${port}/api/health`, { headers: { cookie: `nhip_token=${token}` }, signal: AbortSignal.timeout(1500) }); up = r.status === 200 && (await r.json()).app === 'nhip-toeic'; } catch { up = false; }
+      try { const r = await fetch(`http://127.0.0.1:${port}/api/health`, { headers: { cookie: cookieHeaderFor(port, token) }, signal: AbortSignal.timeout(1500) }); up = r.status === 200 && (await r.json()).app === 'nhip-toeic'; } catch { up = false; }
     }
     if (up === want) return true;
     await sleep(500);
@@ -83,7 +83,7 @@ function openNhip(dir) {
 
 /** Tiến trình khác khoá tệp (FileShare.None) như phần mềm diệt virus, trình soạn thảo. Trả hàm thả khoá. */
 async function lockFile(file) {
-  const child = spawn('powershell.exe', ['-NoProfile', '-Command', `$f = [IO.File]::Open(${psq(file)}, 'Open', 'ReadWrite', 'None'); Write-Output 'da-khoa'; Start-Sleep -Seconds 600`], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+  const child = startPs(`$f = [IO.File]::Open(${psq(file)}, 'Open', 'ReadWrite', 'None'); Write-Output 'da-khoa'; Start-Sleep -Seconds 600`, { stdio: ['ignore', 'pipe', 'ignore'] });
   await new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('không khoá được tệp')), 30000);
     child.stdout.on('data', (d) => { if (String(d).includes('da-khoa')) { clearTimeout(t); resolve(); } });

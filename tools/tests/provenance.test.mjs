@@ -1,5 +1,5 @@
 /**
- * verify đối chiếu lời thoại (docs/ke-hoach-v3.md mục 0.2 việc 3; docs/agent/them-bai-hoc.md mục 7): questions[].transcript (lời đọc
+ * verify đối chiếu lời thoại (docs/luu-tru/ke-hoach-v3.md mục 0.2 việc 3; docs/agent/them-bai-hoc.md mục 7): questions[].transcript (lời đọc
  * "(A) …" của Part 1–2, lượt nói của Part 3–4) phải có nguyên văn trong một tệp gốc nào đó của buổi (kể cả tệp đính kèm bằng
  * `attach --no-resource`), cùng cách chuẩn hoá như đề và lựa chọn (khoảng trắng, xuống dòng, nháy cong). Buổi không có tệp gốc thì bỏ qua
  * như các trường khác; có tệp gốc mà không thấy thì ▲ kèm cách sửa. Chữ trong test là chữ tự soạn, không chép đề thật.

@@ -346,8 +346,9 @@
     // Thẻ người học đã thêm ảnh riêng (imageFile) cũng là đã đụng tới: giữ lại
     state.vocab = state.vocab.filter((c) => !(c.contentOwned && stale(c)
       && !(c.srs && (c.srs.reps || c.srs.last)) && !(c.note || '').trim() && !c.imageFile));
-    // Bài có contentKey luôn do đồng bộ tạo (kể cả dữ liệu cũ chưa có cờ contentOwned); bài đang thi dở (examRun) là đã đụng tới
-    state.exercises = state.exercises.filter((e) => !(stale(e) && e.status === 'todo' && !e.examRun
+    // Bài có contentKey luôn do đồng bộ tạo (kể cả dữ liệu cũ chưa có cờ contentOwned); bài đang thi dở (examRun)
+    // hay đang làm dở quiz (quizRun, P0-1) là đã đụng tới: không bị dọn khi nội dung đổi
+    state.exercises = state.exercises.filter((e) => !(stale(e) && e.status === 'todo' && !e.examRun && !e.quizRun
       && !(e.attempts || []).length && !(e.mistakes || []).length
       && e.correct == null && e.predicted == null && e.minutes == null && !(e.note || '').trim()));
     report.vocabRemoved = before.v - state.vocab.length;

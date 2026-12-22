@@ -90,10 +90,17 @@ export function buildCatalog(root, { now = new Date() } = {}) {
           cropId: w.cropId || '',
         };
         if (truthy(w.aliases)) entry.aliases = w.aliases.map(normWordKey);
+        // Số của từ trên tranh (Oxford): người học dò đúng hình trên trang gốc, không cần cắt ảnh
+        if (w.no != null && w.no !== '') entry.no = String(w.no);
+        // Toạ độ trỏ ảnh (Oxford, v8-3; khuôn ở tools/lib/oxford-geo.mjs): chép nguyên, ứng dụng làm sạch lại khi nạp
+        if (Array.isArray(w.marks) && w.marks.length) entry.marks = w.marks;
+        if (w.focus && typeof w.focus === 'object') entry.focus = w.focus;
         words.push(entry);
         pWords.push(wid);
       });
       for (const c of p.crops || []) {
+        // Khung hình trên trang (0–1): bboxGoc là khung sát hình, bbox là khung cắt rộng; ứng dụng tô sáng vùng này
+        const box = get(c, 'bboxGoc', null) || get(c, 'bbox', null);
         crops[c.id] = {
           id: c.id,
           page: pno,
@@ -101,6 +108,7 @@ export function buildCatalog(root, { now = new Date() } = {}) {
           unitTitle: get(p, 'unitTitle', ''),
           caption: get(c, 'caption', ''),
           src: `${PREFIX}/crops/${c.id}.webp`,
+          ...(box ? { box } : {}),
         };
       }
       pages[String(pno)] = {

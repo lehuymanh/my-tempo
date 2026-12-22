@@ -1,5 +1,5 @@
 /**
- * Sổ Ghi chú & Nhật ký Viết tiếng Anh liên kết từ vựng FSRS (Chặng O1b).
+ * Ghi chú & Nhật ký tiếng Anh liên kết từ vựng FSRS (Chặng O1b).
  *   TA.notes.add(state, data) / update / remove / get / sorted / search
  *   TA.notes.cleanRef(raw) / refKey(ref) / findByRef(state, ref) / upsertByRef(state, ref, text, opts)
  *   TA.notes.dailyPrompt(date, offset)
@@ -32,6 +32,168 @@
   const WORD_RE = /^[A-Za-z]+(?:['\- ][A-Za-z]+)*$/;
   const EDGE_RE = /^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/gu;
   const REF_KINDS = new Set(['quiz', 'exam', 'dictation', 'sw-speaking', 'sw-writing', 'mistake']);
+  const PAPERS = new Set(['lined', 'dot', 'cornell', 'plain']);
+  const PART_OPTIONS = [
+    { id: 'p1', label: 'Part 1', short: 'P1' },
+    { id: 'p2', label: 'Part 2', short: 'P2' },
+    { id: 'p3', label: 'Part 3', short: 'P3' },
+    { id: 'p4', label: 'Part 4', short: 'P4' },
+    { id: 'p5', label: 'Part 5', short: 'P5' },
+    { id: 'p6', label: 'Part 6', short: 'P6' },
+    { id: 'p7', label: 'Part 7', short: 'P7' },
+    { id: 'sw', label: 'Speaking & Writing', short: 'S&W' },
+    { id: 'general', label: 'Tổng hợp', short: 'Chung' },
+  ];
+  const PART_IDS = new Set(PART_OPTIONS.map((p) => p.id));
+  const PART_LABEL = Object.fromEntries(PART_OPTIONS.map((p) => [p.id, p.label]));
+  const TOPIC_SUGGESTIONS = [
+    'Ngữ pháp',
+    'Từ vựng',
+    'Nghe hiểu',
+    'Đọc hiểu',
+    'Chiến thuật',
+    'Email công sở',
+    'Công sở',
+    'Lỗi hay sai',
+    'Nhật ký',
+    'Speaking & Writing',
+  ];
+  const VOCAB_TAGS = new Set(['từ vựng', 'tu vung', 'tu-vung', 'vocab']);
+  const cleanPaper = (p) => (PAPERS.has(p) ? p : 'lined');
+  const cleanTopic = (raw) => String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+
+  function normalizePartToken(raw) {
+    const k = U.fold(raw).replace(/\s+/g, '');
+    if (!k) return '';
+    if (PART_IDS.has(k)) return k;
+    const pm = /^(?:part|p)([1-7])$/.exec(k);
+    if (pm) return `p${pm[1]}`;
+    if (k === 's&w' || k === 'speaking&writing' || k === 'speaking' || k === 'writing' || k === 'noi&viet' || k === 'noiviet') return 'sw';
+    if (k === 'tonghop' || k === 'chung' || k === 'all') return 'general';
+    return '';
+  }
+
+  function cleanParts(raw) {
+    const arr = Array.isArray(raw) ? raw : String(raw || '').split(/[,;\n]+/);
+    const out = [];
+    const seen = new Set();
+    for (const item of arr) {
+      const id = normalizePartToken(item);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      out.push(id);
+    }
+    return out;
+  }
+
+  function inferParts(item = {}) {
+    if (!item || typeof item !== 'object') return [];
+    const explicit = cleanParts(item.parts);
+    if (explicit.length) return explicit;
+    const found = new Set();
+    if (item.part != null && item.part !== '') {
+      const direct = normalizePartToken(typeof item.part === 'number' ? `p${item.part}` : String(item.part));
+      if (direct) found.add(direct);
+    }
+    const tags = Array.isArray(item.tags) ? item.tags.join(' ') : String(item.tags || '');
+    const text = U.fold([item.title || '', item.body || '', tags, item.prompt || '', item.topic || '', (item.ref && item.ref.label) || ''].join(' '));
+    const pRe = /\b(?:part\s*([1-7])|p([1-7]))\b/g;
+    let m;
+    while ((m = pRe.exec(text))) {
+      found.add(`p${m[1] || m[2]}`);
+    }
+    if (/\b(?:speaking|writing|s&w|noi\s*&\s*viet|q8\s+opinion|opinion\s+essay|email\s+writing)\b/.test(text)) {
+      found.add('sw');
+    }
+    return PART_OPTIONS.map((p) => p.id).filter((id) => found.has(id));
+  }
+
+  function collectTopics(list) {
+    const arr = Array.isArray(list) ? list : [];
+    const out = [];
+    const seen = new Set();
+    for (const item of arr) {
+      if (!item) continue;
+      const t = cleanTopic(item.topic);
+      if (!t) continue;
+      const k = U.fold(t);
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      out.push(t);
+    }
+    return out.sort((a, b) => a.localeCompare(b, 'vi'));
+  }
+
+  const CHECK_LINE_RE = /^(\s*[-*+]\s+\[)([ xX])(\](?:\s+|$))/;
+  function parseFenceOpen(line) {
+    const m = /^(\s{0,3})(`{3,}|~{3,})/.exec(line);
+    return m ? { ch: m[2][0], len: m[2].length } : null;
+  }
+  function isFenceClose(line, fence) {
+    const m = new RegExp(`^\\s{0,3}${fence.ch}{${fence.len},}\\s*$`);
+    return m.test(line);
+  }
+
+  function checklistStats(body) {
+    const lines = String(body || '').replace(/\r\n?/g, '\n').split('\n');
+    let fence = null;
+    let done = 0;
+    let total = 0;
+    for (const line of lines) {
+      if (fence) {
+        if (isFenceClose(line, fence)) fence = null;
+        continue;
+      }
+      const open = parseFenceOpen(line);
+      if (open) { fence = open; continue; }
+      const m = CHECK_LINE_RE.exec(line);
+      if (m) {
+        total += 1;
+        if (m[2].toLowerCase() === 'x') done += 1;
+      }
+    }
+    return { done, total };
+  }
+
+  function toggleChecklistLine(body, targetIdx) {
+    const src = String(body || '');
+    const idxWant = Number(targetIdx);
+    if (!Number.isInteger(idxWant) || idxWant < 0) return src;
+    const eol = src.includes('\r\n') ? '\r\n' : '\n';
+    const lines = src.replace(/\r\n?/g, '\n').split('\n');
+    let fence = null;
+    let idx = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (fence) {
+        if (isFenceClose(line, fence)) fence = null;
+        continue;
+      }
+      const open = parseFenceOpen(line);
+      if (open) { fence = open; continue; }
+      const m = CHECK_LINE_RE.exec(line);
+      if (!m) continue;
+      if (idx === idxWant) {
+        const nextMark = m[2].toLowerCase() === 'x' ? ' ' : 'x';
+        lines[i] = line.replace(CHECK_LINE_RE, `$1${nextMark}$3`);
+        return lines.join(eol);
+      }
+      idx += 1;
+    }
+    return src;
+  }
+
+  const isVocabNote = (n) => !!(n && Array.isArray(n.tags) && n.tags.some((t) => VOCAB_TAGS.has(String(t || '').toLowerCase())));
+  function filterByTab(list, tab) {
+    const arr = Array.isArray(list) ? list : [];
+    const k = String(tab || '').toLowerCase();
+    if (!k || k === 'all') return arr;
+    if (k === 'journal') return arr.filter((n) => n && n.kind === 'journal');
+    if (k === 'vocab') return arr.filter((n) => isVocabNote(n));
+    if (k === 'pinned') return arr.filter((n) => n && n.pinned);
+    if (k === 'lesson' || k === 'note') return arr.filter((n) => n && n.kind !== 'journal' && !isVocabNote(n));
+    return arr;
+  }
   const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   function dailyPrompt(date = U.todayISO(), offset = 0) {
@@ -298,10 +460,13 @@
       body,
       prompt: String(data.prompt || '').trim(),
       tags: cleanTags(data.tags),
+      parts: cleanParts(data.parts),
+      topic: cleanTopic(data.topic),
       targetWords,
       usedWords: matchUsedWords(body, targetWords),
       wordCount: wordCount(body),
       sessionId: data.sessionId || null,
+      paper: cleanPaper(data.paper),
       pinned: !!data.pinned,
       createdAt: now,
       updatedAt: now,
@@ -322,8 +487,11 @@
     if ('body' in patch) rec.body = String(patch.body || '');
     if ('prompt' in patch) rec.prompt = String(patch.prompt || '').trim();
     if ('tags' in patch) rec.tags = cleanTags(patch.tags);
+    if ('parts' in patch) rec.parts = cleanParts(patch.parts);
+    if ('topic' in patch) rec.topic = cleanTopic(patch.topic);
     if ('targetWords' in patch) rec.targetWords = cleanTargets(patch.targetWords);
     if ('sessionId' in patch) rec.sessionId = patch.sessionId || null;
+    if ('paper' in patch) rec.paper = cleanPaper(patch.paper);
     if ('pinned' in patch) rec.pinned = !!patch.pinned;
     if ('ref' in patch) {
       const ref = cleanRef(patch.ref);
@@ -363,8 +531,134 @@
     });
   }
 
+  function unifiedEntries(state) {
+    const out = [];
+    const notes = (state && Array.isArray(state.notes)) ? state.notes : [];
+    for (const n of notes) {
+      if (!n) continue;
+      const parts = cleanParts(n.parts);
+      const inferred = parts.length ? parts : inferParts(n);
+      const sourceLabel = n.kind === 'journal' ? 'Nhật ký' : (isVocabNote(n) ? 'Từ vựng' : 'Bài học');
+      out.push({
+        id: n.id,
+        source: 'note',
+        sourceLabel,
+        kind: n.kind === 'journal' ? 'journal' : 'note',
+        date: n.date || '',
+        title: n.title || '',
+        body: n.body || '',
+        prompt: n.prompt || '',
+        tags: Array.isArray(n.tags) ? n.tags : [],
+        parts: inferred,
+        topic: cleanTopic(n.topic),
+        targetWords: Array.isArray(n.targetWords) ? n.targetWords : [],
+        usedWords: Array.isArray(n.usedWords) ? n.usedWords : [],
+        wordCount: Number.isFinite(n.wordCount) ? n.wordCount : wordCount(n.body),
+        checklist: checklistStats(n.body),
+        paper: cleanPaper(n.paper),
+        pinned: !!n.pinned,
+        ref: n.ref || null,
+        sessionId: n.sessionId || null,
+        createdAt: n.createdAt || '',
+        updatedAt: n.updatedAt || n.createdAt || n.date || '',
+        href: `#/notes?id=${n.id}`,
+      });
+    }
+    const sessions = (state && Array.isArray(state.sessions)) ? state.sessions : [];
+    for (const s of sessions) {
+      if (!s || !s.notes) continue;
+      const cues = String(s.notes.cues || s.notes.cue || '').trim();
+      const main = String(s.notes.main || s.notes.notes || '').trim();
+      const summary = String(s.notes.summary || '').trim();
+      if (!(cues || main || summary)) continue;
+      const body = [cues, main, summary].filter(Boolean).join('\n\n');
+      const label = (TA.sessions && TA.sessions.label) ? TA.sessions.label(state, s) : (s.title || 'Buổi học');
+      out.push({
+        id: `session:${s.id}`,
+        sessionId: s.id,
+        source: 'session',
+        sourceLabel: 'Cornell buổi học',
+        kind: 'note',
+        date: s.date || '',
+        title: label,
+        body,
+        prompt: '',
+        tags: [],
+        parts: inferParts({ part: s.part, title: label, body }),
+        topic: '',
+        targetWords: [],
+        usedWords: [],
+        wordCount: wordCount(body),
+        checklist: checklistStats(main),
+        paper: 'cornell',
+        pinned: false,
+        ref: null,
+        createdAt: s.date || '',
+        updatedAt: s.updatedAt || s.date || '',
+        href: `#/session/${s.id}?tab=notes`,
+      });
+    }
+    return out;
+  }
+
+  function filterNotes(list, opts = {}) {
+    let arr = Array.isArray(list) ? list : [];
+    const { tab, part, topic, q } = opts || {};
+    if (tab && tab !== 'all') arr = filterByTab(arr, tab);
+    if (part && part !== 'all') {
+      const want = normalizePartToken(part);
+      if (want) {
+        arr = arr.filter((item) => {
+          const ps = Array.isArray(item.parts) && item.parts.length ? item.parts : inferParts(item);
+          return ps.includes(want);
+        });
+      }
+    }
+    if (topic && topic !== 'all') {
+      const wantTopic = U.fold(topic);
+      arr = arr.filter((item) => U.fold(item.topic || '') === wantTopic);
+    }
+    const k = U.fold(q || '');
+    if (k) {
+      const terms = k.split(/\s+/).filter(Boolean);
+      arr = arr.filter((n) => {
+        const partText = (Array.isArray(n.parts) ? n.parts : []).map((id) => `${id} ${PART_LABEL[id] || ''}`).join(' ');
+        const hay = U.fold(`${n.title || ''} ${n.body || ''} ${(n.tags || []).join(' ')} ${n.prompt || ''} ${n.topic || ''} ${n.sourceLabel || ''} ${partText} ${(n.ref && n.ref.label) || ''}`);
+        return terms.every((t) => hay.includes(t));
+      });
+    }
+    return arr;
+  }
+
+  function sortNotes(list, mode = 'date-desc') {
+    const arr = Array.isArray(list) ? [...list] : [];
+    const key = String(mode || 'date-desc');
+    return arr.sort((a, b) => {
+      if (key === 'updated-desc') {
+        return String(b.updatedAt || b.createdAt || b.date || '').localeCompare(String(a.updatedAt || a.createdAt || a.date || ''));
+      }
+      const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+      if (pinDiff) return pinDiff;
+      if (key === 'date-asc') {
+        return String(a.date || '').localeCompare(String(b.date || ''))
+          || String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''));
+      }
+      if (key === 'title-asc') {
+        return String(a.title || '').localeCompare(String(b.title || ''), 'vi')
+          || String(b.date || '').localeCompare(String(a.date || ''));
+      }
+      return String(b.date || '').localeCompare(String(a.date || ''))
+        || String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''));
+    });
+  }
+
   TA.notes = {
-    PROMPTS, dailyPrompt, wordCount, cleanTags, cleanSelection, extractSentence,
+    PROMPTS, PAPERS: [...PAPERS], PART_OPTIONS, TOPIC_SUGGESTIONS,
+    cleanPaper, cleanParts, inferParts, collectTopics, cleanTopic,
+    checklistStats, toggleChecklistLine,
+    unifiedEntries, filterNotes, sortNotes,
+    isVocabNote, filterByTab,
+    dailyPrompt, wordCount, cleanTags, cleanSelection, extractSentence,
     cleanRef, refKey, findByRef, upsertByRef,
     suggestWords, activeTargets, matchUsedWords, add, update, remove, get, sorted, search,
   };

@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { collect, assertClean, buildPackage, UNINSTALL_CMD, INSTALL_CMD } from '../package.mjs';
-import { copyApp, writeFileRetry, uninstall, pointMcpToRuntime, makeShortcuts, readShortcut, USER_DATA, MARKER, writeMarker } from '../install.mjs';
+import { copyApp, writeFileRetry, writeAtomic, shortPath, stopLeftoverProcesses, uninstall, pointMcpToRuntime, makeShortcuts, readShortcut, USER_DATA, MARKER, writeMarker, SELF_FILES } from '../install.mjs';
 // Tên node kèm gói theo hệ điều hành (như nodeFor của install.mjs): gói Windows có runtime\node.exe
 const NODE_BIN = process.platform === 'win32' ? 'node.exe' : 'node';
 import { readZip } from '../lib/zip.mjs';
@@ -114,13 +114,15 @@ test('Gỡ cài đặt: Go-cai-dat-Nhip.cmd chép install.mjs, lib\\dialog.mjs, 
   assert.equal(lines[selfCopy + 1], 'if errorlevel 1 (', 'chép chính nó không được thì dừng, chưa gỡ gì');
   assert.equal(lines[run + 1], 'exit /b');
   assert.equal(count(/^\s*call\s/i), 0, 'không dùng call: call quay lại tệp gốc đã bị xoá');
+  assert.ok(lines.slice(0, label).every((l) => !/%GOI%/.test(l)), 'giai đoạn 1 không gọi qua %GOI% (call)');
   assert.ok(lines.slice(0, label).every((l) => !/--uninstall/.test(l)), 'giai đoạn 1 chưa gỡ gì');
   // Thư mục cài truyền đi dưới dạng "%~dp0." (có dấu chấm): "…\Nhip\" làm \" thành dấu nháy thoát trong dòng lệnh của node
   assert.ok(!/%~dp0"/.test(cmd), 'không truyền "%~dp0" trơn (kết thúc bằng dấu gạch chéo ngược)');
 
   // Giai đoạn 2 (sau nhãn): rời thư mục cài, gỡ bằng bản sao (kèm cách hỏi), dọn tệp tạm, pause chỉ khi lỗi, tự xoá ở dòng cuối
   const cd = at(/^cd \/d "%TEMP%"$/, label);
-  const un = at(/^"%~3" "%TEMP%\\nhip-go-cai-dat\\install\.mjs" --target "%~2" --uninstall %4$/, label);
+  // node trên PATH có thể là node.cmd: bản sao gọi nó bằng call (%GOI%) để quay lại dọn tệp tạm (lỗi CAI-5)
+  const un = at(/^%GOI% "%~3" "%TEMP%\\nhip-go-cai-dat\\install\.mjs" --target "%~2" --uninstall %4$/, label);
   assert.equal(lines[un + 1], 'set "RC=%ERRORLEVEL%"', 'giữ mã thoát của trình gỡ trước khi dọn');
   const rmTmp = at(/^rmdir \/s \/q "%TEMP%\\nhip-go-cai-dat" >nul 2>nul$/, label);
   const delNode = at(/^if \/i not "%~3"=="node" del "%~3" >nul 2>nul$/, label);
@@ -148,12 +150,12 @@ test('Cai-dat-Nhip.cmd: ASCII, CRLF, rem an toàn; chưa giải nén thì chỉ 
   for (const l of lines.filter((x) => /^\s*rem(\s|$)/i.test(x))) assert.ok(!/[%&|<>^()]/.test(l.replace(/^\s*rem/i, '')), `dòng rem có ký tự đặc biệt: ${l}`);
   const notExtracted = at(/^if not exist "tools\\install\.mjs" goto chua_giai_nen$/);
   const rt = at(/^if exist "runtime\\node\.exe" set "NODE=runtime\\node\.exe"$/);
-  const ver = at(/^node -e ".*process\.versions\.node.*a>22\|\|\(a===22&&b>=13\).*" >nul 2>nul$/);
+  const ver = at(/^call node -e ".*process\.versions\.node.*a>22\|\|\(a===22&&b>=13\).*" >nul 2>nul$/);
   const dl = at(/^powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\\tai-node\.ps1"$/);
   const run = at(/^:co_node$/);
   assert.ok(notExtracted < rt && rt < ver && ver < dl && dl < run, 'thứ tự: đã giải nén chưa, Node kèm gói, Node trên máy, tự tải');
-  assert.equal(lines[run + 1], '"%NODE%" tools\\install.mjs %*');
-  assert.deepEqual(lines.slice(run + 2, run + 4), ['if errorlevel 1 goto loi', 'exit /b 0'], 'cài xong thì thoát ngay, không pause');
+  assert.deepEqual(lines.slice(run + 1, run + 4), ['set "GOI="', 'if "%NODE%"=="node" set "GOI=call"', '%GOI% "%NODE%" tools\\install.mjs %*'], 'node trên PATH (có thể là node.cmd) gọi bằng call');
+  assert.deepEqual(lines.slice(run + 4, run + 6), ['if errorlevel 1 goto loi', 'exit /b 0'], 'cài xong thì thoát ngay, không pause');
   assert.ok(lines.indexOf(':chua_giai_nen') > 0 && /Extract All/.test(cmd), 'chạy thẳng trong tệp zip thì chỉ cách giải nén');
   assert.ok(!/^\s*\(/m.test(cmd.replace(/\r/g, '')), 'không dùng khối ( ) (dòng node -e có ngoặc trong chuỗi)');
   const ps = fs.readFileSync(path.join(ROOT, 'tools', 'tai-node.ps1'), 'latin1');
@@ -230,8 +232,8 @@ test('Gỡ trên Windows thật: cmd.exe chạy Go-cai-dat-Nhip.cmd --yes trong 
     const readmes = ['content/sessions/README.md', 'content/_inbox/README.md', 'tai-lieu/README.md'];
     for (const f of ['index.html', 'Nhip.cmd', 'js/app.js', 'assets/nhip.ico', ...readmes]) put(src, f);
     fs.mkdirSync(path.join(src, 'tools', 'lib'), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, 'tools', 'install.mjs'), path.join(src, 'tools', 'install.mjs'));
-    fs.copyFileSync(path.join(ROOT, 'tools', 'lib', 'dialog.mjs'), path.join(src, 'tools', 'lib', 'dialog.mjs'));
+    // install.mjs và mọi mô-đun nó nạp (SELF_FILES): tệp gỡ chép đúng danh sách này sang thư mục tạm, thiếu tệp nào là dừng
+    for (const f of SELF_FILES) fs.copyFileSync(path.join(ROOT, f), path.join(src, f));
     copyApp(src, target);
     writeMarker(target); // như trình cài: trình gỡ chỉ chạy trên thư mục có dấu nhận bản cài
     const cmdFile = path.join(target, 'Go-cai-dat-Nhip.cmd');
@@ -278,6 +280,8 @@ test('Cài: chép ứng dụng, giữ dữ liệu học và bài học khi cài 
   const target = path.join(dir, 'Nhip');
   try {
     for (const f of ['index.html', 'Nhip.cmd', 'tools/content.mjs', 'content/sessions/README.md', 'tai-lieu/README.md', 'data/content.js', `runtime/${NODE_BIN}`]) put(src, f, `moi:${f}`);
+    // macOS, Linux: pointMcpToRuntime chỉ trỏ tới runtime/node khi nó chạy được, nên Node giả phải là script chạy được
+    if (process.platform !== 'win32') { put(src, `runtime/${NODE_BIN}`, '#!/bin/sh\nexit 0\n'); fs.chmodSync(path.join(src, 'runtime', NODE_BIN), 0o755); }
     put(src, '.mcp.json', JSON.stringify({ mcpServers: { nhip: { command: 'node', args: ['tools/mcp-server.mjs'] } } }));
     put(src, '.vscode/mcp.json', JSON.stringify({ servers: { nhip: { type: 'stdio', command: 'node', args: ['x'] } } }));
     let r = copyApp(src, target);
@@ -399,7 +403,8 @@ test('Cài đè: tệp giống hệt không ghi lại (node.exe cùng bản); Wi
     const writes = [];
     put(src, 'index.html', 'moi-hon');
     copyApp(src, target, { write: (to, data) => { writes.push(path.basename(to)); fs.writeFileSync(to, data); } });
-    assert.deepEqual(writes, ['index.html'], 'chỉ ghi tệp đã đổi, không đụng runtime');
+    assert.deepEqual(writes, ['index.html.moi'], 'chỉ ghi tệp đã đổi (qua tệp tạm), không đụng runtime');
+    assert.equal(fs.existsSync(path.join(target, 'index.html.moi')), false, 'đổi tên xong không còn tệp tạm');
     assert.equal(fs.readFileSync(path.join(target, 'index.html'), 'utf8'), 'moi-hon');
   } finally {
     fs.rmSync(src, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true });
@@ -416,4 +421,35 @@ test('Cài đè: tệp giống hệt không ghi lại (node.exe cùng bản); Wi
   assert.throws(() => writeFileRetry('x', 'y', { win: false, wait: () => { throw new Error('không được chờ'); }, write: () => { throw busy('EBUSY'); } }), /EBUSY/);
   // Khoá mãi: hết số lần thì ném
   assert.throws(() => writeFileRetry('x', 'y', { win: true, tries: 3, wait: () => {}, write: () => { throw busy('EPERM'); } }), /EPERM/);
+});
+
+test('Cập nhật: ghi qua tệp .moi rồi đổi tên; đổi tên hỏng thì tệp cũ còn nguyên và không để lại tệp tạm', () => {
+  const dir = tmp('nhip-atomic-');
+  try {
+    const to = path.join(dir, 'index.html');
+    fs.writeFileSync(to, 'cu');
+    const err = Object.assign(new Error('khoá'), { code: 'ENOSPC' });
+    assert.throws(() => writeAtomic(to, 'moi', { rename: () => { throw err; } }), /khoá/);
+    assert.equal(fs.readFileSync(to, 'utf8'), 'cu', 'tệp cũ còn nguyên');
+    assert.equal(fs.existsSync(`${to}.moi`), false, 'xoá tệp tạm');
+    writeAtomic(to, 'moi');
+    assert.equal(fs.readFileSync(to, 'utf8'), 'moi');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Tắt tiến trình sót: so cả đường dẫn 8.3 của Windows (NGUYEN~1) với thư mục cài', () => {
+  assert.equal(shortPath('C:\\x', { win: false }), '');
+  const run = () => ({ stdout: 'C:\\Users\\NGUYEN~1\\AppData\\Local\\Nhip\r\n' });
+  assert.equal(shortPath('C:\\Users\\Nguyễn Văn\\AppData\\Local\\Nhip', { win: true, run }), 'C:\\Users\\NGUYEN~1\\AppData\\Local\\Nhip');
+  const target = path.join(os.tmpdir(), 'Nguyễn Văn', 'Nhip');
+  const procs = [
+    { pid: 10, ppid: 1, exe: 'C:\\Users\\NGUYEN~1\\AppData\\Local\\Nhip\\runtime\\node.exe', cmd: 'node.exe tools\\server.mjs' },
+    { pid: 11, ppid: 1, exe: 'C:\\Program Files\\Other\\app.exe', cmd: 'app.exe' },
+  ];
+  const killed = [];
+  const hit = stopLeftoverProcesses(target, { list: () => procs, kill: (pid) => killed.push(pid), self: 999, short: () => 'C:\\Users\\NGUYEN~1\\AppData\\Local\\Nhip' });
+  assert.deepEqual([...hit], [10]);
+  assert.deepEqual(killed, [10]);
 });

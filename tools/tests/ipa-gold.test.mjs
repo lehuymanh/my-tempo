@@ -1,5 +1,5 @@
 /**
- * Bộ vàng phiên âm riêng (docs/ke-hoach-v3.md §A2, "Bộ vàng 300 mục và nghiệm thu"). Người học gõ phiên âm từ từ điển
+ * Bộ vàng phiên âm riêng (docs/luu-tru/ke-hoach-v3.md §A2, "Bộ vàng 300 mục và nghiệm thu"). Người học gõ phiên âm từ từ điển
  * in đang có (OALD hoặc Cambridge; ghi rõ ấn bản) vào tools/tests/fixtures/ipa-gold.private.json. Tệp này git-ignore
  * (.gitignore: tools/tests/fixtures/*.private.json) và không vào gói Windows (tools/package.mjs bỏ *.private.json).
  * Không có tệp thì test bỏ qua, kèm lý do.

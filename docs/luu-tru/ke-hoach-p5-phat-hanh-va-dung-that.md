@@ -2,7 +2,7 @@
 
 - **Ngày lập:** 2026-12-08
 - **Mốc nền:** `main` tại `8e16ef5` (PR #21: cài, mở, gỡ đơn giản trên Windows và macOS). Bản phát hành mới nhất vẫn là `v2.0.0` (bản cũ: cửa sổ đen chạy suốt, chỉ có gói Windows).
-- **Nối tiếp:** `docs/ke-hoach-v5-hoan-thien-thuc-te.md` (P1–P4). Liên quan: `docs/ke-hoach-v4-gop-noi-viet.md` (tồn đọng mục 10.6), `docs/agent/noi-viet.md`, `docs/agent/sua-ma.md`, `tools/install-e2e.mjs`, `.github/workflows/kiem-thu-cai-dat.yml`, `.github/workflows/dong-goi-windows.yml`.
+- **Nối tiếp:** `docs/luu-tru/ke-hoach-v5-hoan-thien-thuc-te.md` (P1–P4). Liên quan: `docs/luu-tru/ke-hoach-v4-gop-noi-viet.md` (tồn đọng mục 10.6), `docs/agent/noi-viet.md`, `docs/agent/sua-ma.md`, `tools/install-e2e.mjs`, `.github/workflows/kiem-thu-cai-dat.yml`, `.github/workflows/dong-goi-windows.yml`.
 
 ---
 
@@ -41,7 +41,7 @@ Việc làm (một PR nhỏ; CI xanh thì merge, rồi gắn tag):
 3. `README.md`: tiêu đề và mục "Điểm nổi bật" theo `v2.1.0`.
 4. `tools/tests/p4-marker-backup-release.test.mjs`: bỏ so cứng `2.0.0`, thay bằng kiểm phiên bản trong `package.json` có mục tương ứng trong `CHANGELOG.md`, để lần phát hành sau không phải sửa test.
 5. `.github/workflows/dong-goi-windows.yml`: nếu bản phát hành đã có (người học tạo tag qua trang Releases), tải gói lên bằng `gh release upload --clobber` thay vì báo lỗi ở `gh release create`. Nhờ vậy cả hai cách phát hành ở bước 7 đều ra đủ hai gói.
-6. Kế hoạch này vào cùng PR, kèm liên kết từ `docs/ke-hoach-v5-hoan-thien-thuc-te.md` mục 3 và bảng "Đọc thêm" của `AGENTS.md`.
+6. Kế hoạch này vào cùng PR, kèm liên kết từ `docs/luu-tru/ke-hoach-v5-hoan-thien-thuc-te.md` mục 3 và bảng "Đọc thêm" của `AGENTS.md`.
 7. Gắn tag `v2.1.0` trên `main` → workflow chạy `npm run check`, đóng gói Windows (kèm Node.js) và macOS, tạo bản phát hành kèm tệp `.sha256`. Nếu phiên agent không được phép đẩy tag, người học bấm **Releases → Draft a new release → Choose a tag: gõ `v2.1.0` (Create new tag on publish), Target `main` → Publish release**; workflow tự gắn hai gói vào bản phát hành đó (nhờ bước 5).
 8. Chạy tay workflow "Kiểm thử cài đặt" (`workflow_dispatch`) trên `main` sau khi merge, vì PR P5.0 không chạm đường dẫn nào trong bộ lọc của workflow đó.
 
@@ -89,10 +89,10 @@ Quyết định của người học trong đợt này:
 
 ### P5.3: Đồng bộ tài liệu
 
-- `docs/ke-hoach-v5-hoan-thien-thuc-te.md`: sửa dòng "Mốc nền" (P4 đã merge qua PR #20, không còn "trên nhánh `feat/p4-marker-backup-v2`"), thêm mục "Cài, mở, gỡ đơn giản (PR #21)".
+- `docs/luu-tru/ke-hoach-v5-hoan-thien-thuc-te.md`: sửa dòng "Mốc nền" (P4 đã merge qua PR #20, không còn "trên nhánh `feat/p4-marker-backup-v2`"), thêm mục "Cài, mở, gỡ đơn giản (PR #21)".
 - `docs/swarm/BO-NHO.md`: bỏ ghi chú "chưa đẩy tag `v2.0.0`"; thêm dòng nhật ký PR #21 và các bài học: `PSModulePath` thừa hưởng từ PowerShell 7, ứng dụng dạng script chạy dưới Rosetta, chờ tệp `.cong` biến mất rồi mới gỡ, `Expand-Archive` hỏng khi mở từ PowerShell 7.
-- `docs/PROMPT-PHIEN-TIEP-THEO.md`: thêm prompt sẵn dùng cho P5.1–P5.4, bỏ phần đã xong.
-- `docs/ke-hoach-v4-gop-noi-viet.md` mục 10.6: đánh dấu mục đã xong, chuyển mục còn lại sang P5.4.
+- `docs/luu-tru/PROMPT-PHIEN-TIEP-THEO.md`: thêm prompt sẵn dùng cho P5.1–P5.4, bỏ phần đã xong.
+- `docs/luu-tru/ke-hoach-v4-gop-noi-viet.md` mục 10.6: đánh dấu mục đã xong, chuyển mục còn lại sang P5.4.
 
 ### P5.4: Công cụ kiểm tra cho Nói & Viết (tồn đọng v4 mục 10.6)
 

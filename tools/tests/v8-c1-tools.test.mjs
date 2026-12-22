@@ -24,7 +24,7 @@ import { installExamPack, packExam } from '../lib/exam-pack.mjs';
 import { writeZip } from '../lib/zip.mjs';
 import { createEngine } from '../lib/engine.mjs';
 import * as pub from '../lib/public.mjs';
-import * as win from '../lib/win.mjs';
+import * as ps from '../lib/ps.mjs';
 import * as cloud from '../lib/cloud-backup.mjs';
 import { createStaticServer } from '../serve.mjs';
 import { windowsSapi } from '../lib/audio.mjs';
@@ -627,8 +627,8 @@ test('Lỗi 11a: renameAtomicSync được export từ tools/lib/fs-atomic.mjs v
   }
 });
 
-test('Lỗi 11b: psEnv gỡ PSModulePath không phân biệt hoa/thường; win, audio, spell, dialog dùng psEnv; nhip-setup.ps1 xử lý PSModulePath thuần ASCII', () => {
-  assert.equal(typeof win.psEnv, 'function', 'win.mjs phải export psEnv');
+test('Lỗi 11b: psEnv gỡ PSModulePath không phân biệt hoa/thường; win, audio, spell, dialog đi qua ps.mjs; nhip-setup.ps1 xử lý PSModulePath thuần ASCII', () => {
+  assert.equal(typeof ps.psEnv, 'function', 'ps.mjs phải export psEnv');
 
   const savedKeys = Object.keys(process.env).filter((k) => k.toLowerCase() === 'psmodulepath');
   const savedVals = Object.fromEntries(savedKeys.map((k) => [k, process.env[k]]));
@@ -636,7 +636,7 @@ test('Lỗi 11b: psEnv gỡ PSModulePath không phân biệt hoa/thường; win,
   process.env.PSModulePath = 'C:\\ps7\\Modules';
   process.env.psmodulepath = 'C:\\ps7\\Lower';
   try {
-    const cleaned = win.psEnv({ CUSTOM_VAR: '1', PsModulePath: 'C:\\ps7\\Extra' });
+    const cleaned = ps.psEnv({ CUSTOM_VAR: '1', PsModulePath: 'C:\\ps7\\Extra' });
     assert.equal(cleaned.CUSTOM_VAR, '1');
     for (const k of Object.keys(cleaned)) {
       assert.notEqual(k.toLowerCase(), 'psmodulepath', `psEnv không được giữ ${k}`);
@@ -662,13 +662,12 @@ test('Lỗi 11b: psEnv gỡ PSModulePath không phân biệt hoa/thường; win,
     for (const [k, v] of Object.entries(savedVals)) process.env[k] = v;
   }
 
-  // spell.mjs phải truyền env không chứa PSModulePath
-  const spellSrc = fs.readFileSync(path.join(ROOT, 'tools', 'lib', 'spell.mjs'), 'utf8');
-  const winSrc = fs.readFileSync(path.join(ROOT, 'tools', 'lib', 'win.mjs'), 'utf8');
-  const dialogSrc = fs.readFileSync(path.join(ROOT, 'tools', 'lib', 'dialog.mjs'), 'utf8');
-  assert.match(winSrc, /psEnv\(/, 'win.mjs phải dùng psEnv');
-  assert.match(spellSrc, /psEnv\(/, 'spell.mjs phải dùng psEnv');
-  assert.match(dialogSrc, /psEnv\(/, 'dialog.mjs phải dùng psEnv');
+  // Bốn mô-đun gọi powershell.exe đều qua tools/lib/ps.mjs (2.7.2: psEnv chỉ còn ở một chỗ, xem thêm ps.test.mjs)
+  for (const [name, call] of [['win', 'runPs'], ['audio', 'runPs'], ['dialog', 'runPs'], ['spell', 'startPs']]) {
+    const src = fs.readFileSync(path.join(ROOT, 'tools', 'lib', `${name}.mjs`), 'utf8');
+    assert.match(src, new RegExp(`import \\{[^}]*\\b${call}\\b[^}]*\\} from '\\./ps\\.mjs'`), `${name}.mjs phải nạp ${call} từ ps.mjs`);
+    assert.match(src, new RegExp(`\\b${call}\\(`), `${name}.mjs phải gọi ${call}`);
+  }
 
   const ps1 = fs.readFileSync(path.join(ROOT, 'tools', 'setup', 'nhip-setup.ps1'), 'utf8');
   assert.match(ps1, /PSModulePath/i, 'nhip-setup.ps1 phải xử lý PSModulePath');

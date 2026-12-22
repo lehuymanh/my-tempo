@@ -3,26 +3,29 @@
    Đổi giao diện: chỉ sửa tệp này.
    ========================================================================== */
 
-/* Fallback cục bộ khớp metric (size-adjust) giảm CLS khi Google Fonts tải xong */
+/* Phông chữ: không tải từ mạng (v8-5, mở ứng dụng không gọi Google Fonts). Máy đã cài Be Vietnam Pro, Newsreader,
+   JetBrains Mono thì dùng chúng; không thì dùng phông hệ thống chỉnh cỡ (size-adjust) cho gần dáng ba phông đó. */
 @font-face {
   font-family: "Be Vietnam Pro Fallback";
-  src: local("Segoe UI"), local("Arial");
+  src: local("Segoe UI"), local("Helvetica Neue"), local("Arial");
   size-adjust: 103%;
   ascent-override: 98%;
   descent-override: 24%;
   line-gap-override: 0%;
 }
+/* Không dùng Georgia, Charter: thiếu chữ Việt dựng sẵn (ề, ế, ổ…), trình duyệt tách thành chữ + dấu rời ("Đê` & sách").
+   Cambria (Windows) và Times New Roman (Windows, macOS) có đủ bộ chữ Việt. */
 @font-face {
   font-family: "Newsreader Fallback";
-  src: local("Georgia"), local("Times New Roman");
-  size-adjust: 95%;
+  src: local("Cambria"), local("Times New Roman");
+  size-adjust: 100%;
   ascent-override: 96%;
   descent-override: 25%;
   line-gap-override: 0%;
 }
 @font-face {
   font-family: "JetBrains Mono Fallback";
-  src: local("Cascadia Mono"), local("Consolas"), local("Courier New");
+  src: local("Cascadia Mono"), local("Consolas"), local("SF Mono"), local("Menlo"), local("Courier New");
   size-adjust: 98%;
   ascent-override: 102%;
   descent-override: 30%;
@@ -85,6 +88,13 @@
   --btn-shine: rgb(255 255 255 / 0.18);   /* vạch sáng mép trên của nút nhấn */
   --paper: #ffffff;                       /* giấy in: luôn trắng, không theo chế độ tối */
   --media-bg: #111316;                    /* nền khung video/media: luôn tối cố định ở cả sáng lẫn tối */
+  --nb-paper: #fffdf7;                    /* trang vở sáng ấm dịu mắt */
+  --nb-paper-edge: #f3eee3;               /* mép chồng giấy cạnh gáy */
+  --nb-spine: #e8e1d2;                    /* gáy vở lò xo */
+  --nb-coil: #7c828c;                     /* nét vòng lò xo */
+  --nb-rule: rgb(70 115 160 / 0.14);      /* dòng kẻ ngang */
+  --nb-dot: rgb(70 85 105 / 0.22);        /* lưới chấm bi */
+  --nb-margin: rgb(190 78 60 / 0.26);     /* vạch lề đỏ Cornell */
   /* Mũi tên của ô chọn (<select>): ảnh SVG không đọc được biến CSS nên màu nét (%23 = #) nằm ở đây và đổi theo chế độ; nét ≥ 3:1 so với nền ô */
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2360656d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
   /* Phần chưa đầy của thanh tiến độ: đủ thấy khi thanh còn trống (≈ 1,4:1 so với nền thẻ ở cả hai chế độ).
@@ -105,8 +115,8 @@
   --heat-4: #0d6a56;
 
   /* Chữ */
-  --font-sans: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-serif: "Newsreader", "Newsreader Fallback", "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-sans: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", "Cascadia Mono", Consolas, ui-monospace, monospace;
 
   --fs-xs: 0.75rem;   /* 12 */
@@ -198,6 +208,13 @@
     --toast-err: #b24a33;
     --scrim: rgb(0 0 0 / 0.55);
     --media-bg: #111316;
+    --nb-paper: #1e2022;
+    --nb-paper-edge: #17191b;
+    --nb-spine: #25282c;
+    --nb-coil: #6b7178;
+    --nb-rule: rgb(180 200 220 / 0.10);
+    --nb-dot: rgb(200 210 220 / 0.18);
+    --nb-margin: rgb(234 140 117 / 0.24);
     --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%239aa0a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
     --viz-1: #1f9f80;
     --viz-2: #d57a2c;
@@ -247,6 +264,13 @@
   --toast-err: #b24a33;
   --scrim: rgb(0 0 0 / 0.55);
   --media-bg: #111316;
+  --nb-paper: #1e2022;
+  --nb-paper-edge: #17191b;
+  --nb-spine: #25282c;
+  --nb-coil: #6b7178;
+  --nb-rule: rgb(180 200 220 / 0.10);
+  --nb-dot: rgb(200 210 220 / 0.18);
+  --nb-margin: rgb(234 140 117 / 0.24);
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%239aa0a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
   --viz-1: #1f9f80;
   --viz-2: #d57a2c;
@@ -293,6 +317,23 @@
   --vd-mask-ink: #992235;       /* dấu ? trên tấm lọc đỏ */
   --vd-hotspot-hover: rgb(15 122 99 / 0.12);
   --vd-hotspot-active: rgb(15 122 99 / 0.18);
+  /* Trỏ ảnh (Oxford): số và vùng vẽ trên giấy trắng của trang sách, nên giữ nguyên ở chế độ tối */
+  --vd-mark-bg: #ffffff;
+  --vd-mark-ink: #0d6a56;       /* số trên nền giấy (≥ 6:1) */
+  --vd-mark-line: #0f7a63;
+  --vd-mark-sel-bg: #0d6a56;    /* số đang chọn: nền đặc */
+  --vd-mark-sel-ink: #ffffff;
+  --vd-mark-hot: #d6ede4;       /* số của dòng đang rê chuột */
+  --vd-mark-shadow: 0 1px 3px rgb(20 30 25 / 0.35);
+  --vd-focus-line: #b8293d;     /* viền vùng tranh, cùng tông mực đỏ của sách */
+  --vd-coord-dot: #b8293d;
+  /* Tô sáng từ đang chọn: làm tối dịu phần còn lại của trang giấy (trang luôn sáng, nên dùng chung cho chế độ tối) */
+  --vd-spot-dim: rgb(22 26 24 / 0.5);
+  --vd-spot-tag-ink: #ffffff;   /* chữ trên thẻ tên của vùng hình (nền --vd-focus-line, ≥ 6:1) */
+  --vd-spot-halo: rgb(255 255 255 / 0.9);          /* viền sáng quanh khung đỏ, tách khỏi tranh */
+  --vd-spot-tag-shadow: rgb(20 30 25 / 0.3);
+  --vd-pulse-from: rgb(15 122 99 / 0.5);           /* nhịp sáng khi chọn ô từ (màu --accent) */
+  --vd-pulse-to: rgb(15 122 99 / 0);
 }
 
 @media (prefers-color-scheme: dark) {

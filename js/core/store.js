@@ -10,7 +10,7 @@
  * Tầng domain đổi dữ liệu của mình ở cùng bản nâng bằng TA.store.onMigrate(n, fn) (vd. fsrs.js
  * tính trạng thái nhớ cho thẻ cũ ở bản 3), để lõi không gọi lên tầng trên.
  *
- * Bản 4 (docs/ke-hoach-v3.md §2.2): mảng `dictations` (bài nghe chép chính tả, hình bản ghi ở js/domain/dictations.js),
+ * Bản 4 (docs/luu-tru/ke-hoach-v3.md §2.2): mảng `dictations` (bài nghe chép chính tả, hình bản ghi ở js/domain/dictations.js),
  * cài đặt `dictation`, `exam`, `dict`. Lần thi đang dở (`examRun`) nằm trong bản ghi bài tập nên không cần vùng mới.
  * Cài đặt `mw` (tra nhanh Merriam-Webster) thêm sau bản 4 mà không đổi SCHEMA: normalize() điền mặc định khi thiếu.
  */
@@ -39,7 +39,8 @@
 
   // Giá trị hợp lệ của cài đặt ôn tập và phát âm (dữ liệu sửa tay hoặc bản cũ được đưa về giá trị gần nhất)
   const ACCENTS = ['us', 'uk', 'au', 'ca'];
-  const SPEEDS = [0.6, 0.8, 1, 1.2];
+  const SPEEDS = [0.6, 0.8, 0.9, 1, 1.2];
+  const SLOW_SPEEDS = [0.6, 0.7, 0.75, 0.8, 0.85, 0.9];   // nút "Nghe chậm" (Cài đặt → Phát âm)
   const EXTRA_CARDS = ['none', 'rev', 'listen', 'cloze', 'forms'];
   // Chép chính tả: gõ hết · chữ cái đầu · điền khuyết
   const DICTATION_MODES = ['full', 'first', 'cloze'];
@@ -70,7 +71,6 @@
       gradeButtons: 2,      // 2: Quên / Nhớ · 4: Quên / Khó / Được / Dễ
       extraCard: 'none',    // thẻ thứ hai của mỗi từ: 'none' | 'rev' | 'listen' | 'cloze' | 'forms'
       speech: defaultSpeech(),
-      speechSlowRate: 0.85,
       // Bản 4: chép chính tả (tốc độ 0,6 | 0,8 | 1 | 1,2; chế độ gõ; gợi ý; hiện hình video), thi thử, từ điển.
       // dictation.youtubeConsent: true khi người học đồng ý tải trình phát YouTube nhúng (chỉ khi mở bằng Nhip.cmd; Google thấy
       // địa chỉ IP); không có trường hoặc false = chưa đồng ý (Cài đặt → Chép chính tả)
@@ -97,7 +97,8 @@
   function defaultSpeech() {
     return {
       accent: 'us',            // 'us' | 'uk' | 'au' | 'ca' | 'rotate'
-      speed: 1,                // 0,6 | 0,8 | 1 | 1,2
+      speed: 1,                // 0,6 | 0,8 | 0,9 | 1 | 1,2
+      slowSpeed: 0.8,          // nút "Nghe chậm": một trong SLOW_SPEEDS
       allowOnline: false,      // giọng trực tuyến (gửi chữ tới Google/Microsoft)
       allowOnlineSentences: false, // cho phép giọng trực tuyến đọc cả câu ví dụ khi allowOnline bật
       preferRecordings: true,  // ưu tiên bản ghi người thật (vocab.audio) khi thẻ có bản ghi
@@ -121,15 +122,17 @@
     if (!['fsrs', 'sm2'].includes(st.srsAlgorithm)) st.srsAlgorithm = d.srsAlgorithm;
     st.gradeButtons = Number(st.gradeButtons) === 4 ? 4 : 2;
     if (!EXTRA_CARDS.includes(st.extraCard)) st.extraCard = d.extraCard;
-    const sr = Number(st.speechSlowRate);
-    st.speechSlowRate = [0.75, 0.85, 0.9].includes(sr) ? sr : d.speechSlowRate;
     const sp = st.speech && typeof st.speech === 'object' ? st.speech : {};
+    // speechSlowRate: tên trường cũ của bản thử v8 trên nhánh main; giữ lựa chọn đó rồi bỏ trường
+    const slow = [sp.slowSpeed, st.speechSlowRate].map(Number).find((v) => SLOW_SPEEDS.includes(v));
+    delete st.speechSlowRate;
     const ds = defaultSpeech();
     const voices = sp.voices && typeof sp.voices === 'object' ? sp.voices : {};
     const nv = sp.neuralVoices && typeof sp.neuralVoices === 'object' ? sp.neuralVoices : {};
     st.speech = {
       accent: [...ACCENTS, 'rotate'].includes(sp.accent) ? sp.accent : ds.accent,
       speed: SPEEDS.includes(Number(sp.speed)) ? Number(sp.speed) : ds.speed,
+      slowSpeed: slow || ds.slowSpeed,
       allowOnline: sp.allowOnline === true,
       allowOnlineSentences: sp.allowOnlineSentences === true,
       preferRecordings: bool(sp.preferRecordings, ds.preferRecordings),

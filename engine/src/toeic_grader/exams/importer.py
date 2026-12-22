@@ -70,11 +70,30 @@ WINDOWS_RESERVED = frozenset(
 )
 # The updater (Nhịp's tools/lib/youtube-setup.mjs, only when the learner clicks) runs in engine/:
 #   uv sync --inexact --no-dev --extra youtube --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs
-# "fast": one progressive file that already has picture and sound (no merging needed).
-FORMAT_FAST = "b[ext=mp4][vcodec^=avc1][acodec!=none]/b[ext=mp4][acodec!=none]"
-# "best": H.264 picture only (<= 1080p) and AAC sound only, merged by remux_av (stream copy).
-FORMAT_VIDEO = "bv[ext=mp4][vcodec^=avc1][height<=1080]"
-FORMAT_AUDIO = "ba[ext=m4a]"
+# Picture only (H.264 first, then any mp4 codec) up to the chosen height, and sound only, merged
+# by remux_av (stream copy, no ffmpeg). YouTube no longer serves a progressive file (picture and
+# sound together, format 18) for most videos (checked 2026-12-18 on five TOEIC Speaking channels),
+# so the old 360p "fast" choice failed every time; only 720p and 1080p are offered.
+QUALITIES = ("720", "1080")
+# Values from older pages and MCP clients.
+LEGACY_QUALITY = {"fast": "720", "best": "1080"}
+
+
+def video_format(height: int) -> str:
+    return f"bv[ext=mp4][vcodec^=avc1][height<={height}]/bv[ext=mp4][height<={height}]"
+
+
+FORMAT_VIDEO_720 = video_format(720)
+FORMAT_VIDEO_1080 = video_format(1080)
+FORMAT_AUDIO = "ba[ext=m4a]/ba"
+
+
+def normalize_quality(quality: str) -> str:
+    """Return "720" or "1080"; the old "fast" and "best" map to them, anything else is 720."""
+    q = LEGACY_QUALITY.get(str(quality), str(quality))
+    return q if q in QUALITIES else "720"
+
+
 MAX_JOBS_KEPT = 50
 
 
@@ -390,6 +409,25 @@ def find_js_runtime() -> str | None:
     return shutil.which("deno")
 
 
+def solver_mismatch() -> tuple[str, str] | None:
+    """(installed, wanted) yt-dlp-ejs versions when they differ, else None.
+
+    Each yt-dlp release accepts one challenge-solver version; with another one YouTube hides
+    formats and downloads fail at random (2.6.0 shipped yt-dlp 2026.12.6 with yt-dlp-ejs 0.8.0).
+    An update keeps engine/.venv, so a machine updated from 2.6.0 still has the old pair until
+    the learner runs the updater.
+    """
+    try:
+        from yt_dlp.extractor.youtube.jsc._builtin.vendor import _info
+    except Exception:  # an older or newer yt-dlp without this module: nothing to compare
+        return None
+    want = getattr(_info, "VERSION", None)
+    have = _pkg_version("yt-dlp-ejs")
+    if isinstance(want, str) and have and have != want:
+        return have, want
+    return None
+
+
 def youtube_status(enabled: bool = True) -> YoutubeStatus:
     if not enabled:
         return YoutubeStatus(
@@ -408,6 +446,16 @@ def youtube_status(enabled: bool = True) -> YoutubeStatus:
             "thử lại",
         )
     version = _pkg_version("yt-dlp")
+    mismatch = solver_mismatch()
+    if mismatch is not None:
+        have, want = mismatch
+        return YoutubeStatus(
+            False,
+            version,
+            None,
+            f"Trình tải YouTube cần cập nhật (bộ giải mã của YouTube đang là bản {have}, bản "
+            f"yt-dlp này cần {want}). Bấm Cập nhật trình tải YouTube (cần mạng) rồi thử lại",
+        )
     runtime = find_js_runtime()
     if runtime is None:
         return YoutubeStatus(
@@ -531,7 +579,7 @@ def download_youtube(
     ydl_factory: YdlFactory | None = None,
     max_minutes: float | None = None,
 ) -> DownloadResult:
-    """Download one video into `dest_dir`; "best" falls back to "fast" with a warning.
+    """Download one video into `dest_dir` at "720" or "1080"; 1080 falls back to 720 with a warning.
 
     Links that are too long (over `max_minutes`) or still live are refused from YouTube's own
     metadata through yt-dlp's `match_filter`, before anything is downloaded (P6.1).
@@ -607,12 +655,10 @@ def download_youtube(
             raise RuntimeError("yt-dlp finished without a file")
         return path, str((info or {}).get("title") or ""), (info or {}).get("id")
 
-    final: Path
-    title: str
-    video_id: str | None
-    if quality == "best":
+    heights = (1080, 720) if normalize_quality(quality) == "1080" else (720,)
+    for n, height in enumerate(heights):
         try:
-            vpath, title, video_id = run(FORMAT_VIDEO, "video", 0.0, 0.9)
+            vpath, title, video_id = run(video_format(height), "video", 0.0, 0.9)
             apath, _, _ = run(FORMAT_AUDIO, "audio", 0.9, 1.0)
             on_progress("merging", None, None, None)
             final = dest_dir / "merged.mp4"
@@ -625,14 +671,13 @@ def download_youtube(
         except Exception as exc:
             if cancel_event.is_set():
                 raise JobCancelled from exc
-            log.info("best quality failed (%s), falling back to fast", type(exc).__name__)
+            if n == len(heights) - 1:
+                raise
+            log.info("%sp failed (%s), falling back to 720p", height, type(exc).__name__)
             for leftover in dest_dir.iterdir():
                 leftover.unlink(missing_ok=True)
-            warnings.append(
-                "Không tải được chất lượng cao, đã dùng bản nhanh (360p), chữ tài liệu khó đọc"
-            )
-    final, title, video_id = run(FORMAT_FAST, "fast", 0.0, 1.0)
-    return DownloadResult(final, title, video_id, warnings)
+            warnings.append("Không tải được bản 1080p, đã dùng bản 720p")
+    raise RuntimeError("no quality to download")  # unreachable: heights is never empty
 
 
 def refuse_before_download(info: dict[str, Any], max_minutes: float | None) -> str | None:
@@ -751,7 +796,7 @@ class ImportJobs:
         """Queue a download; raises ImportRejected for a bad URL. `writing`: make a TOEIC Writing
         draft from the video's screens instead of a Speaking video exam."""
         canonical = parse_youtube_url(url)
-        job = JobInfo(uuid.uuid4().hex, canonical, quality, writing=writing)
+        job = JobInfo(uuid.uuid4().hex, canonical, normalize_quality(quality), writing=writing)
         with self._lock:
             self._jobs[job.job_id] = job
             self._prune()

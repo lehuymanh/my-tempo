@@ -118,7 +118,7 @@ def _wait_sw_ready(base_url: str, proc: subprocess.Popen[bytes], timeout_s: floa
             if not has_cookie:
                 with opener.open(f"{base_url}/", timeout=5) as res:
                     res.read()
-                has_cookie = any(c.name == "nhip_token" for c in jar)
+                has_cookie = any(c.name.startswith("nhip_token") for c in jar)
             if has_cookie:
                 with opener.open(f"{base_url}/api/sw-status", timeout=5) as res:
                     payload = json.loads(res.read().decode("utf-8"))

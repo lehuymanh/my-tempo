@@ -1,7 +1,7 @@
 # Kế hoạch Nhịp `v2.2.2 → v2.4` — Lộ trình v7 (Chỉn chu cho cộng đồng)
 
 - **Ngày lập:** 2026-12-10, trên `main` @ `f132f92` (sau phát hành `v2.2.0`).
-- **Thay thế:** các chặng còn mở của `docs/ke-hoach-v6.md` (V6-A, V6-B, V6-C bước 2+) được gộp vào đây. V6-VD (Từ điển Hình ảnh từ PDF của chính người học) giữ nguyên là việc riêng trên máy người học, không phát hành.
+- **Thay thế:** các chặng còn mở của `docs/luu-tru/ke-hoach-v6.md` (V6-A, V6-B, V6-C bước 2+) được gộp vào đây. V6-VD (Từ điển Hình ảnh từ PDF của chính người học) giữ nguyên là việc riêng trên máy người học, không phát hành.
 - **Căn cứ:** 4 cuộc điều tra ngày 2026-12-10: (1) chạy thật ứng dụng tìm chỗ mất dữ liệu, bộ từ, ví dụ/ảnh, chuyển động; (2) rà chuỗi chấm Speaking/Writing, chạy 66 test chấm (đạt); (3) nghiên cứu nhận diện phát âm; (4) nghiên cứu giọng đọc. Các phát hiện then chốt đã được phiên chính đối chiếu lại với mã (ghi `đã xác minh`); số liệu từ web chưa đọc được nguồn gốc ghi `chưa xác minh`.
 - **Thước đo "chỉn chu":** người học không mất chữ đã gõ hay tác vụ đang chạy; con số nào hiện ra cũng nói đúng sự thật (400 từ là 400 từ; điểm 0–200 là ước tính có căn cứ); chấm bài cho cùng kết quả dù đi đường nào; phát âm chỉ báo lỗi khi đủ chắc; mọi thứ chạy offline, không gửi giọng nói ra ngoài.
 - **Ghi chú phiên bản:** số `v2.2.1` đã dùng cho bản sửa rà soát bảo mật & pentest (`docs/bao-cao-pentest-2026-12-10.md`), nên v7-0 phát hành là `v2.2.2`.
@@ -55,7 +55,7 @@ Test: mỗi dòng 1–6 một test vm (đổi tab → quay lại → giá trị/
 
 ### 2.2 Nhãn trung thực về bộ từ (đã xác minh)
 
-- `js/domain/vocab-packs.js` có **10 Stage × 40 = 400 từ**, mỗi từ chỉ `[từ, loại, nghĩa ngắn]`, không ảnh, không ví dụ riêng. Nút ghi **"Bộ từ 4800 TOEIC"** (`js/features/vocab.js:57, 88`) là nguồn hiểu nhầm "4000 từ"; "4.000 từ" chỉ là mục tiêu lộ trình (`docs/ke-hoach-v6.md` §5), chưa làm.
+- `js/domain/vocab-packs.js` có **10 Stage × 40 = 400 từ**, mỗi từ chỉ `[từ, loại, nghĩa ngắn]`, không ảnh, không ví dụ riêng. Nút ghi **"Bộ từ 4800 TOEIC"** (`js/features/vocab.js:57, 88`) là nguồn hiểu nhầm "4000 từ"; "4.000 từ" chỉ là mục tiêu lộ trình (`docs/luu-tru/ke-hoach-v6.md` §5), chưa làm.
 - Ảnh không có vì gói từ không mang ảnh; ảnh chỉ gắn khi máy người học có catalog trích từ PDF "4800 Visual TOEIC Words" (sách có bản quyền, chỉ Stage 01, không phát hành).
 - Sửa: đổi nhãn thành **"Bộ từ gốc TOEIC (400 từ)"** ở `vocab.js`, `forms.js:964`, `README.md`, `huong-dan.html`, `js/domain/stats.js:566`; ghi rõ "4800 Visual TOEIC" là sách riêng của người học. Bộ ~4.000 từ thật làm ở v7-4.
 

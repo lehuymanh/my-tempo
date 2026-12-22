@@ -97,7 +97,7 @@ def test_switching_us_uk_does_not_rehash_the_onnx_model(
         eng.unload()
 
 
-def test_verification_cache_is_dropped_by_unload_and_delete_model(
+def test_verification_cache_survives_unload_but_not_a_changed_or_deleted_model(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cfg = _config(tmp_path)
@@ -110,10 +110,18 @@ def test_verification_cache_is_dropped_by_unload_and_delete_model(
         eng.synthesize("Second sentence for the cache.", voice="bf_emma")
         assert seen.count(model) == 1
 
+        # 2.7.2: nhả model khi rảnh không băm lại 80-160 MB; chỉ băm lại khi tệp trên đĩa đổi.
         eng.unload()
         eng.synthesize("Third sentence after unload.", voice="af_heart")
-        assert seen.count(model) == 2, "sau unload() phải xác minh lại model"
-        assert seen.count("af_heart.bin") == 2
+        assert seen.count(model) == 1, "sau unload() không băm lại model chưa đổi"
+        assert seen.count("af_heart.bin") == 1
+
+        model_file = eng.folder / model
+        st = model_file.stat()
+        os.utime(model_file, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
+        eng.unload()
+        eng.synthesize("Another sentence after the file changed.", voice="af_heart")
+        assert seen.count(model) == 2, "tệp model đổi trên đĩa thì phải xác minh lại"
 
         eng.delete_model()
         assert eng.status()["state"] == "missing"
@@ -135,10 +143,11 @@ def test_default_session_factory_sets_reasonable_intra_op_threads(
     captured: dict[str, Any] = {}
 
     class _Options:
-        pass
+        def add_session_config_entry(self, _key: str, _value: str) -> None:
+            pass
 
     class _Level:
-        ORT_ENABLE_ALL = "all"
+        ORT_ENABLE_EXTENDED = "extended"  # 2.7.2: not ORT_ENABLE_ALL (NaN with the fp16 model)
 
     class _Session:
         def __init__(self, path: str, sess_options: Any = None, providers: Any = None) -> None:
@@ -154,6 +163,7 @@ def test_default_session_factory_sets_reasonable_intra_op_threads(
     threads = getattr(captured["options"], "intra_op_num_threads", None)
     assert isinstance(threads, int), "phải đặt intra_op_num_threads cho session ONNX"
     assert 1 <= threads <= max(1, os.cpu_count() or 1)
+    assert captured["options"].graph_optimization_level == "extended"
     assert captured["providers"] == ["CPUExecutionProvider"]
 
 

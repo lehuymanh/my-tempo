@@ -31,6 +31,7 @@ body {
   background-size: 28px 28px;
   background-position: -1px -1px;
   -webkit-font-smoothing: antialiased;
+  font-synthesis-weight: none;
   text-rendering: optimizeLegibility;
   transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
 }
@@ -118,6 +119,16 @@ p { margin: 0; text-wrap: pretty; }
   -webkit-backdrop-filter: saturate(1.4) blur(14px);
   border-bottom: 1px solid var(--line);
 }
+/* Màn mật độ thấp (màn rời 22–27 inch ở tỉ lệ 100%) và khi hệ thống bật giảm trong suốt: nền đặc, bỏ làm mờ phía sau.
+   Nền trong mờ + backdrop-filter khiến Chromium vẽ chữ và logo của thanh đầu trang không có ClearType; trên một số card
+   AMD chữ và logo còn vỡ nét. Màn mật độ cao (laptop 125–200%) vẫn giữ hiệu ứng kính. */
+@media (max-resolution: 1.2dppx), (prefers-reduced-transparency: reduce) {
+  .app-header {
+    background: var(--bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
 
 .app-header__inner {
   max-width: var(--container);
@@ -138,7 +149,7 @@ p { margin: 0; text-wrap: pretty; }
   flex-shrink: 0;
 }
 .brand:hover { text-decoration: none; }
-.brand__mark { width: 30px; height: 30px; }
+.brand__mark { width: 32px; height: 32px; flex-shrink: 0; }
 .brand__name {
   font-family: var(--font-serif);
   font-size: 1.375rem;
@@ -161,10 +172,10 @@ p { margin: 0; text-wrap: pretty; }
   align-items: center;
   gap: 2px;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
-.main-nav::-webkit-scrollbar { display: none; }
+/* Nút Khác là nút mở menu: cùng dáng mục điều hướng */
+.main-nav button.nav-link { border: 0; background: none; font: inherit; font-size: var(--fs-sm); font-weight: 500; cursor: pointer; }
+.main-nav button.nav-link[aria-expanded="true"] { background: var(--surface-3); color: var(--ink); }
 
 .nav-link {
   position: relative;

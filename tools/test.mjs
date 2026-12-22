@@ -30,7 +30,9 @@ const FILES = [
   'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/markdown.js', 'js/core/icons.js',
   'js/core/events.js', 'js/core/storage.js', 'js/core/store.js', 'js/core/remote.js', 'js/core/registry.js', 'js/core/router.js', 'js/core/motion.js', 'js/core/sw.js',
   'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js',
-  'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/notes.js', 'js/domain/stats.js', 'js/domain/backup.js', 'js/domain/content-sync.js',
+  'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/notes.js',
+  ...(fs.existsSync(path.join(ROOT, 'js/domain/mermaid-lite.js')) ? ['js/domain/mermaid-lite.js'] : []),
+  'js/domain/stats.js', 'js/domain/backup.js', 'js/domain/content-sync.js',
   'js/domain/seed.js', 'js/domain/exam.js', 'js/domain/dictation-engine.js', 'js/domain/dict.js', 'js/domain/vocab-packs.js', 'js/domain/visual-dict.js', 'js/domain/contexts.js', 'js/domain/subtitles.js', 'js/domain/sw.js', 'js/domain/sw-guide.js', 'js/domain/sw-marker.js',
 ];
 
@@ -323,7 +325,7 @@ test('Sao lưu hỏng bị từ chối trước khi hỏi; dữ liệu hỏng đ
   assert.ok(ok.summary.vocab > 0);
 });
 
-// ---------- Bản dữ liệu 4: chép chính tả, thi thử, từ điển (docs/ke-hoach-v3.md §2.2) ----------
+// ---------- Bản dữ liệu 4: chép chính tả, thi thử, từ điển (docs/luu-tru/ke-hoach-v3.md §2.2) ----------
 test('Bản 4: mảng dictations, cài đặt chép chính tả, thi thử, từ điển; dữ liệu bản 3 giữ nguyên; giá trị hỏng về mặc định', () => {
   const d = TA.store.defaults();
   assert.deepEqual(clone(d.dictations), []);
@@ -1584,7 +1586,7 @@ test('check(): audio/ảnh sai định dạng hoặc đặt nhầm trường đ�
   assert.match(w(3), /\.heic/);
 });
 
-// ---------- Schema nội dung bản 4: chép chính tả, đề thi thử, từ điển (docs/ke-hoach-v3.md §2.3) ----------
+// ---------- Schema nội dung bản 4: chép chính tả, đề thi thử, từ điển (docs/luu-tru/ke-hoach-v3.md §2.3) ----------
 test('check(): bài chép chính tả (dictations): id, nguồn và tệp, mốc tăng dần, chồng lấn ≤ 0,2 s là lỗi; câu dài, nhiều từ, focus ngoài bài là lưu ý', () => {
   const WAV = 'content/examples/2026-10-02-vi-du-nghe-part1-4/media/p3-hoi-thoai-1.wav';
   const seg = (start, end, text = 'Did you call the caterer?') => ({ start, end, text });
@@ -3531,7 +3533,7 @@ test('TA.toeic.partOfNo theo đề 200 câu (1–6, 7–31, 32–70, 71–100, 1
   assert.deepEqual(['1', 4, '5', 7, '8', null].map(T.sectionOfPart), ['L', 'L', 'R', 'R', null, null]);
 });
 
-// ---------- Chép chính tả: câu đến lượt ôn (TA.dictations.dueSegments, docs/ke-hoach-v3.md §B1) ----------
+// ---------- Chép chính tả: câu đến lượt ôn (TA.dictations.dueSegments, docs/luu-tru/ke-hoach-v3.md §B1) ----------
 test('dueSegments: câu chưa đạt 0,8 đến hạn từ hôm sau, 0,8–0,95 sau 3 ngày, từ 0,95 là xong; câu chưa chép không đến hạn', () => {
   const s = TA.store.defaults();
   const D = TA.dictations;

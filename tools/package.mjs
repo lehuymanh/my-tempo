@@ -10,7 +10,7 @@
  *
  * RIÊNG TƯ: chỉ chép theo DANH SÁCH CHO PHÉP; dữ liệu học (du-lieu/), bài học (content/sessions/), tệp gửi lên
  * (content/_inbox/), tài liệu lớp (tai-lieu/) không bao giờ vào gói; data/content.js được dựng lại RỖNG. Trong data/ chỉ
- * thêm lõi từ điển data/tu-dien-loi.js kèm NOTICE (nguồn mở, docs/ke-hoach-v3.md §A1). Kiểm tra lần hai trước khi ghi
+ * thêm lõi từ điển data/tu-dien-loi.js kèm NOTICE (nguồn mở, docs/luu-tru/ke-hoach-v3.md §A1). Kiểm tra lần hai trước khi ghi
  * (assertClean): có đường dẫn cấm là dừng.
  */
 import fs from 'node:fs';
@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { writeZip } from './lib/zip.mjs';
 import { setupIss, findIscc, SETUP_PS1, VIETNAMESE_ISL } from './lib/setup-iss.mjs';
+import { SELF_FILES } from './install.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -80,6 +81,9 @@ const CRLF = (s) => s.replace(/\r?\n/g, '\r\n');
 // "bấm phím bất kỳ"); lỗi thì dừng lại để người học đọc. Không có runtime\node.exe (gói --no-runtime, bản git clone) và máy
 // không có Node.js đủ mới (>= 22.13, có node:sqlite): tự tải Node.js 24 LTS từ nodejs.org (tools\tai-node.ps1, kiểm SHA-256).
 // Dùng nhãn và goto thay cho khối ( ) lồng nhau: dòng `node -e "…"` có ngoặc trong chuỗi, để ngoài khối cho chắc.
+// "node" trên PATH có thể là node.cmd, node.bat (tệp bọc của nvm, trình quản lý phiên bản): .cmd gọi .cmd mà thiếu call thì không
+// quay lại, tệp cài dừng im lặng sau lệnh đó (lỗi CAI-5). Nên gọi node trên PATH bằng call; runtime\node.exe gọi thẳng như cũ
+// (call nhân đôi dấu ^ trong tham số).
 export const INSTALL_CMD = CRLF(`@echo off
 rem Cai Nhip vao may cho rieng nguoi dung nay, khong can quyen quan tri. Nhap dup de chay.
 rem Xong thi cua so tu dong va Nhip tu mo. Loi thi cua so dung lai de ban doc.
@@ -89,7 +93,8 @@ if not exist "tools\\install.mjs" goto chua_giai_nen
 set "NODE="
 if exist "runtime\\node.exe" set "NODE=runtime\\node.exe"
 if defined NODE goto co_node
-node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)" >nul 2>nul
+rem Node.js tren may co the la tep boc node.cmd hay node.bat, vi du cua nvm: goi bang call de chay tiep cac dong sau
+call node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)" >nul 2>nul
 if not errorlevel 1 set "NODE=node"
 if defined NODE goto co_node
 echo Chua co Node.js: dang tai Node.js 24 LTS tu nodejs.org, kiem ma SHA-256...
@@ -102,7 +107,9 @@ echo Khong tai duoc Node.js. Kiem tra ket noi mang roi chay lai, hoac cai Node.j
 pause
 exit /b 1
 :co_node
-"%NODE%" tools\\install.mjs %*
+set "GOI="
+if "%NODE%"=="node" set "GOI=call"
+%GOI% "%NODE%" tools\\install.mjs %*
 if errorlevel 1 goto loi
 exit /b 0
 :loi
@@ -119,7 +126,8 @@ exit /b 1
 // dòng một lúc đang chạy, nên tệp bị xoá giữa chừng báo "The batch file cannot be found" và bỏ các dòng còn lại (pause): cửa sổ
 // tắt trước khi người học kịp đọc kết quả. Cách chuẩn: chạy hai giai đoạn. Tệp gốc chép chính nó sang thư mục tạm rồi chạy bản
 // sao (không dùng call nên tệp gốc dừng hẳn); bản sao gỡ, dọn tệp tạm, rồi tự xoá. Câu hỏi giữ hay gỡ sạch dữ liệu học là hộp
-// thoại của install.mjs (--hoi, tools/lib/dialog.mjs, có nút Huỷ), nên tệp này chép kèm lib\dialog.mjs. Kết quả hiện trong
+// thoại của install.mjs (--hoi, tools/lib/dialog.mjs, có nút Huỷ), nên tệp này chép kèm các mô-đun install.mjs nạp (SELF_FILES:
+// lib\dialog.mjs, lib\ps.mjs, lib\cookie.mjs). Kết quả hiện trong
 // hộp thoại; chỉ khi lỗi cửa sổ mới dừng ở pause. Mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng chạy chính tệp này (UninstallString;
 // QuietUninstallString thêm --yes). Chỉ ASCII (không dấu tiếng Việt trong .cmd), CRLF; trong dòng rem không dùng % & | < > ^ ( )
 // vì cmd vẫn đọc chúng (tools/tests/package.test.mjs kiểm). Tham số --yes: gỡ, giữ dữ liệu học, không hỏi (chạy tự động). Không
@@ -130,7 +138,7 @@ rem
 rem Tep nay nam trong thu muc cai dat ma buoc go lai xoa ca thu muc do, ke ca chinh tep nay. cmd.exe doc tep .cmd tung dong
 rem mot luc dang chay, nen tep bi xoa giua chung se bao The batch file cannot be found va bo qua cac dong con lai, ke ca
 rem pause: cua so tat truoc khi nguoi hoc kip doc ket qua. Vi vay tep chay hai giai doan.
-rem   Giai doan 1, tu thu muc cai dat: chep node.exe, tools\\install.mjs, tools\\lib\\dialog.mjs va chinh tep nay sang thu muc
+rem   Giai doan 1, tu thu muc cai dat: chep node.exe, tools\\install.mjs, cac tep tools\\lib no nap va chinh tep nay sang thu muc
 rem     tam TEMP, roi chay ban sao kem thu muc cai dat. Khong dung call, nen tep goc dung han o do. Tham so --yes: go, giu
 rem     du lieu hoc, khong hoi, dung khi chay tu dong, vi du kiem tra tren GitHub Actions.
 rem   Giai doan 2, ban sao trong TEMP, tham so 1 la --ban-sao, 2 la thu muc cai dat, 3 la node, 4 la --hoi hoac --yes: go,
@@ -160,13 +168,13 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-copy /y "%~dp0tools\\lib\\dialog.mjs" "%TEMP%\\nhip-go-cai-dat\\lib\\dialog.mjs" >nul
+${SELF_FILES.filter((f) => f.startsWith('tools/lib/')).map((f) => { const n = f.slice('tools/lib/'.length); return `copy /y "%~dp0tools\\lib\\${n}" "%TEMP%\\nhip-go-cai-dat\\lib\\${n}" >nul
 if errorlevel 1 (
   echo Khong chep duoc sang thu muc tam. Chua go gi ca.
   pause
   exit /b 1
 )
-rem Chep chinh tep nay sang thu muc tam roi chay ban sao, truyen thu muc cai dat, node va cach hoi
+`; }).join('')}rem Chep chinh tep nay sang thu muc tam roi chay ban sao, truyen thu muc cai dat, node va cach hoi
 copy /y "%~f0" "%TEMP%\\Go-cai-dat-Nhip-tam.cmd" >nul
 if errorlevel 1 (
   echo Khong chep duoc sang thu muc tam. Chua go gi ca.
@@ -180,7 +188,10 @@ rem ---------- Giai doan 2: ban sao trong thu muc tam ----------
 :ban_sao
 rem Roi khoi thu muc cai dat: thu muc dang la thu muc hien tai cua mot tien trinh thi khong xoa duoc
 cd /d "%TEMP%"
-"%~3" "%TEMP%\\nhip-go-cai-dat\\install.mjs" --target "%~2" --uninstall %4
+rem Node.js tren may co the la tep boc node.cmd: goi bang call de quay lai day don tep tam
+set "GOI="
+if /i "%~3"=="node" set "GOI=call"
+%GOI% "%~3" "%TEMP%\\nhip-go-cai-dat\\install.mjs" --target "%~2" --uninstall %4
 set "RC=%ERRORLEVEL%"
 rmdir /s /q "%TEMP%\\nhip-go-cai-dat" >nul 2>nul
 if /i not "%~3"=="node" del "%~3" >nul 2>nul

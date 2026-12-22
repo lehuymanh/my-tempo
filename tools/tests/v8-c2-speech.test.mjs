@@ -1,20 +1,20 @@
 /**
  * Nhịp 1 Chặng 2 v8 — Bộ test ĐỎ cho "Hoàn thiện Phát âm trong Từ vựng":
- *   - Lỗi 12: visual-dict.js (bấm [data-vd-speak] không lỗi TA.speech.speak, truyền slowRate/accent,
+ *   - Lỗi 12: visual-dict.js (bấm [data-vd-speak] không lỗi TA.speech.speak, truyền slowSpeed/accent,
  *             dialog zoom dọn sạch khi mở lại/rời trang, onKey & #vd-search chặn khi IME/dialog[open],
  *             không rerender kép sau TA.store.update, có nút chọn giọng US/UK trực tiếp).
  *   - Lỗi 13: speech.js + ui.js + store.js + settings.js + dict.js:
  *             (a) say() phát bản ghi người thật & Kokoro neural tức thì (< 150 ms) không chờ loadVoices() 1,5 s;
- *             (b) SLOW === 0.85, SLOW_RATES chứa [0.75, 0.85, 0.9], slowRate() qua settings.speechSlowRate (SCHEMA === 4),
- *                 TA.ui.speakFrom() dùng slowRate() khi data-slow="1";
- *             (c) play() & playWord() tồn tại; prefetchWord() tải trước Blob URL không gọi stop()/không phát tiếng;
+ *             (b) nút "Nghe chậm": một cơ chế của 2.7.2 (settings.speech.slowSpeed, mặc định 0,8) có thêm mức 0,75× và 0,85×;
+ *                 settings.speechSlowRate của bản thử v8 được chuyển sang slowSpeed; TA.ui.speakFrom() dùng slowSpeed();
+ *             (c) play() & playWord() tồn tại; prefetch() tải trước Blob URL không gọi stop()/không phát tiếng;
  *             (d) accentsAvailable() & env() tính cả Kokoro ready; neuralStatus() gộp gọi song song;
  *                 tryNeural() thu hồi Blob URL khi playFile lỗi/huỷ; resetNeuralCache() vô hiệu hoá probe đang bay;
  *             (e) settings.js có tuỳ chọn 0,75× / 0,85× / 0,9× và cleanup không rò rỉ poll 800 ms;
  *             (f) dict.js sessionExamples() chỉ lấy status === 'done', đọc q.prompt & ex.passages[].text.
  *   - UI US/UK & Tập phát âm offline:
  *             (a) Nút chọn US/UK trực tiếp trên review.js, vocab.js/views.js, shared/dict-view.js, visual-dict.js;
- *                 review.js gọi prefetchWord cho thẻ kế tiếp;
+ *                 review.js gọi TA.speech.prefetch cho thẻ đang ôn và thẻ kế tiếp;
  *             (b) shared/word-pronounce.js tồn tại, nạp trong index.html, xuất TA.wordPronounce,
  *                 gọi /pronunciation/check-word qua TA.sw.api.post offline (0 gọi mạng ngoài, báo rõ ở file://).
  */
@@ -151,7 +151,7 @@ function makeDoc({ hasServerMeta = true } = {}) {
     },
     querySelector(sel) {
       if (hasServerMeta && sel === 'meta[name="nhip-server"]') return { content: '1' };
-      if (sel === '.dialog[open]' || sel === '.panel, .palette, .dialog[open]') {
+      if (/(^|,\s*)\.?dialog\[open\]/.test(sel)) {
         return body.children.find((c) => c.localName === 'dialog' && c.open) || null;
       }
       return this._qs.get(sel) || null;
@@ -339,7 +339,7 @@ function loadVisualDictEnv() {
   return { ...env, page };
 }
 
-test('Lỗi 12a: visual-dict [data-vd-speak] gọi phát âm thành công, không gọi TA.speech.speak, truyền slowRate và accent', async () => {
+test('Lỗi 12a: visual-dict [data-vd-speak] gọi phát âm thành công, không gọi TA.speech.speak, truyền slowSpeed và accent', async () => {
   const { TA, page } = loadVisualDictEnv();
   const root = makeEl('div');
   const mctx = makeCtx(root);
@@ -353,7 +353,7 @@ test('Lỗi 12a: visual-dict [data-vd-speak] gọi phát âm thành công, khôn
   assert.equal(speakCalls.length, 1, 'phải gọi phát âm 1 lần');
   assert.equal(speakCalls[0].text, 'curb');
   assert.equal(speakCalls[0].opts.accent, 'uk');
-  assert.equal(speakCalls[0].opts.speed, 0.85, 'khi data-slow="1" phải truyền slowRate() (0.85)');
+  assert.equal(speakCalls[0].opts.speed, 0.8, 'khi data-slow="1" phải truyền slowSpeed() (mặc định 0,8)');
 });
 
 test('Lỗi 12b: visual-dict dialog zoom được dọn sạch khi mở lại và khi rời trang (ctx.cleanup)', async () => {
@@ -436,41 +436,47 @@ test('Lỗi 13a: TA.speech.say() phát bản ghi người thật và Kokoro neur
   assert.ok(dtNeural < 150, `phát Kokoro neural mất ${dtNeural}ms (phải < 150ms)`);
 });
 
-test('Lỗi 13b: SLOW === 0.85, SLOW_RATES [0.75, 0.85, 0.9], slowRate() qua store.migrate() (SCHEMA === 4) & ui.speakFrom()', async () => {
+test('Lỗi 13b: SLOW_SPEEDS có 0,75 / 0,85 / 0,9, slowSpeed() qua store.migrate() (SCHEMA === 4) & ui.speakFrom()', async () => {
   const h = loadSpeechEnv({ voices: [], swReady: true, ttsState: 'ready' });
   assert.equal(h.TA.store.SCHEMA, 4);
-  assert.equal(h.TA.speech.SLOW, 0.85);
-  assert.deepEqual(JSON.parse(JSON.stringify(h.TA.speech.SLOW_RATES)), [0.75, 0.85, 0.9]);
-  assert.equal(h.TA.speech.slowRate(), 0.85);
+  assert.equal(h.TA.speech.SLOW, 0.6, 'sàn tốc độ của tệp ghi âm');
+  for (const v of [0.75, 0.85, 0.9]) assert.ok(h.TA.speech.SLOW_SPEEDS.includes(v), `phải chọn được ${v}×`);
+  assert.equal(h.TA.speech.slowSpeed(), 0.8);
 
-  // Migrate dữ liệu cũ thiếu speechSlowRate -> mặc định 0.85
-  const migrated = h.TA.store.migrate({ version: 4, settings: { speech: { accent: 'us', speed: 1 } }, vocab: [], sessions: [], exercises: [], dictations: [], notes: [] });
-  assert.equal(migrated.settings.speechSlowRate, 0.85);
+  // Mọi mức trong SLOW_SPEEDS qua được store.migrate(); thiếu thì 0,8; speechSlowRate (bản thử v8) chuyển sang slowSpeed rồi bỏ
+  const migrate = (settings) => h.TA.store.migrate({ version: 4, settings, vocab: [], sessions: [], exercises: [], dictations: [], notes: [] }).settings;
+  assert.equal(migrate({ speech: { accent: 'us', speed: 1 } }).speech.slowSpeed, 0.8);
+  for (const v of h.TA.speech.SLOW_SPEEDS) assert.equal(migrate({ speech: { slowSpeed: v } }).speech.slowSpeed, v);
+  const old = migrate({ speech: { accent: 'us', speed: 1 }, speechSlowRate: 0.75 });
+  assert.equal(old.speech.slowSpeed, 0.75);
+  assert.equal('speechSlowRate' in old, false);
+  assert.equal(migrate({ speech: { slowSpeed: 0.9 }, speechSlowRate: 0.75 }).speech.slowSpeed, 0.9, 'lựa chọn mới thắng trường cũ');
 
-  h.st.settings.speechSlowRate = 0.75;
-  assert.equal(h.TA.speech.slowRate(), 0.75);
+  h.st.settings.speech.slowSpeed = 0.75;
+  assert.equal(h.TA.speech.slowSpeed(), 0.75);
 
   let capturedSpeed = null;
   h.TA.speech.say = async (_in, opts) => { capturedSpeed = opts.speed; return { ok: true }; };
   const btn = makeEl('button', { dataset: { text: 'schedule', slow: '1' } });
   await h.TA.ui.speakFrom(btn);
-  assert.equal(capturedSpeed, 0.75, 'TA.ui.speakFrom() phải dùng TA.speech.slowRate() khi data-slow="1"');
+  assert.equal(capturedSpeed, 0.75, 'TA.ui.speakFrom() phải dùng TA.speech.slowSpeed() khi data-slow="1"');
 });
 
-test('Lỗi 13c: play/playWord tồn tại; prefetchWord() tải trước Blob URL vào cache mà không gọi stop() hay phát tiếng', async () => {
+test('Lỗi 13c: play/playWord tồn tại; prefetch() tải trước Blob URL vào cache mà không gọi stop() hay phát tiếng', async () => {
   const h = loadSpeechEnv({ voices: [], swReady: true, ttsState: 'ready' });
   assert.equal(typeof h.TA.speech.play, 'function');
   assert.equal(typeof h.TA.speech.playWord, 'function');
-  assert.equal(typeof h.TA.speech.prefetchWord, 'function');
+  assert.equal(typeof h.TA.speech.prefetch, 'function');
 
   let stopCalls = 0;
   const origStop = h.TA.speech.stop;
   h.TA.speech.stop = () => { stopCalls += 1; return origStop(); };
 
-  await h.TA.speech.prefetchWord('itinerary', { accent: 'us' });
-  assert.equal(stopCalls, 0, 'prefetchWord() không được gọi stop()');
-  assert.equal(h.calls.played.length, 0, 'prefetchWord() không được phát âm thanh');
-  assert.equal(h.calls.ttsSpeak.length, 1, 'prefetchWord() phải tải trước qua /api/sw/tts');
+  await h.TA.speech.neuralStatus();   // 2.7.2: prefetch() chỉ chạy khi đã biết bộ máy sẵn sàng, không tự hỏi trạng thái
+  await h.TA.speech.prefetch('itinerary', { accent: 'us' });
+  assert.equal(stopCalls, 0, 'prefetch() không được gọi stop()');
+  assert.equal(h.calls.played.length, 0, 'prefetch() không được phát âm thanh');
+  assert.equal(h.calls.ttsSpeak.length, 1, 'prefetch() phải tải trước qua /api/sw/tts');
 
   // Lần đọc tiếp theo dùng cache, không gọi lại /api/sw/tts
   const res = await h.TA.speech.say('itinerary', { kind: 'word', accent: 'us' });
@@ -523,10 +529,8 @@ test('Lỗi 13d: accentsAvailable() & env() tính cả Kokoro ready; neuralStatu
 });
 
 test('Lỗi 13e: settings.js có tuỳ chọn 0,75× / 0,85× / 0,9× và không rò rỉ setTimeout poll 800ms sau cleanup', async () => {
-  const settingsSrc = read('js/features/settings.js');
-  assert.match(settingsSrc, /0[.,]75/, 'settings.js phải có tuỳ chọn 0,75×');
-  assert.match(settingsSrc, /0[.,]85/, 'settings.js phải có tuỳ chọn 0,85×');
-  assert.match(settingsSrc, /0[.,]9/, 'settings.js phải có tuỳ chọn 0,9×');
+  // Các mức của nút "Nghe chậm" lấy từ TA.speech.SLOW_SPEEDS (có 0,75 / 0,85 / 0,9: xem Lỗi 13b)
+  assert.match(read('js/features/settings.js'), /S\.SLOW_SPEEDS\.map\([^\n]*data-speech-slow=/, 'settings.js phải có nút chọn mọi mức SLOW_SPEEDS');
 
   // Kiểm tra hành vi không rò rỉ poll timer khi rời trang giữa lúc loadNeural() đang chờ
   const env = loadSpeechEnv({ voices: [], swReady: true, ttsState: 'downloading' });
@@ -611,13 +615,13 @@ test('Lỗi 13f: dict.js sessionExamples() chỉ lấy bài status === "done", �
 // UI US/UK & Tập phát âm offline (word-pronounce.js)
 // ============================================================================
 
-test('UI US/UK: review.js, vocab.js/views.js, shared/dict-view.js, visual-dict.js có nút US/UK trực tiếp & review.js gọi prefetchWord', () => {
+test('UI US/UK: review.js, vocab.js/views.js, shared/dict-view.js, visual-dict.js có nút US/UK trực tiếp & review.js gọi TA.speech.prefetch', () => {
   const reviewSrc = read('js/features/review.js');
   const viewsSrc = read('js/features/shared/views.js');
   const dictViewSrc = read('js/features/shared/dict-view.js');
   const visualDictSrc = read('js/features/visual-dict.js');
 
-  assert.match(reviewSrc, /prefetchWord/, 'review.js phải gọi TA.speech.prefetchWord cho thẻ kế tiếp');
+  assert.match(reviewSrc, /run\.items\[run\.idx \+ 1\][\s\S]{0,200}TA\.speech\.prefetch\(/, 'review.js phải gọi TA.speech.prefetch cho thẻ kế tiếp');
   for (const [name, src] of [
     ['review.js', reviewSrc],
     ['views.js', viewsSrc],

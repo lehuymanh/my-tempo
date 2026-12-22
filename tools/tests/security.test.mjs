@@ -88,7 +88,7 @@ test('Bảo mật: tệp tĩnh không vượt danh sách PUBLIC bằng %2F, %5C 
     assert.equal((await raw(s.port, `/tai-lieu/buoi/${encodeURIComponent('Đề 1.mp3')}`)).status, 200);
     const idx = await raw(s.port, '/');
     assert.equal(idx.status, 200);
-    assert.match(String(idx.headers['set-cookie']), /^nhip_token=/);
+    assert.match(String(idx.headers['set-cookie']), new RegExp(`^nhip_token_${s.port}=`));
   } finally { await s.close(); }
 });
 
@@ -128,6 +128,7 @@ test('Bảo mật: Origin phải đúng http://127.0.0.1:<cổng> hoặc http://
     const flip = (t, i) => t.slice(0, i) + (t[i] === 'a' ? 'b' : 'a') + t.slice(i + 1);
     for (const t of ['', token.slice(0, 63), `${token}0`, flip(token, 0), flip(token, 63), token.toUpperCase(), `${token.slice(0, 32)}é${token.slice(33)}`]) {
       assert.equal((await raw(s.port, '/api/health', { Cookie: `nhip_token=${t}` })).status, 401, `mã "${t}"`);
+      assert.equal((await raw(s.port, '/api/health', { Cookie: `nhip_token_${s.port}=${t}` })).status, 401, `mã "${t}" (tên theo cổng)`);
     }
   } finally { await s.close(); }
 });

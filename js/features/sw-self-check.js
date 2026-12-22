@@ -123,9 +123,9 @@
       <div class="sw-selfcheck" data-sw-sc-box="${q}" data-sw-sc-task="${item.task}">
         <div class="sw-selfcheck__head">
           <div>
-            <h4 class="sw-rev-subhead">Tự rà rubric ETS (không cần AI)</h4>
+            <h4 class="sw-rev-subhead">Tự rà theo tiêu chí chấm (không cần AI)</h4>
             <p class="xs muted">
-              Tự kiểm tra câu trả lời theo đúng tiêu chí ETS và lưu vào máy để theo dõi tiến bộ
+              Tự kiểm tra câu trả lời theo đúng tiêu chí chấm và lưu vào máy để theo dõi tiến bộ
               ${record && record.updated_at ? ` · Lưu lúc ${TA.sw.formatDateTime(record.updated_at)}` : ''}.
             </p>
           </div>

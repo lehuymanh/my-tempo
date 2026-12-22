@@ -155,7 +155,8 @@ class _FakeYdl:
         if fmt in owner.fail_formats:
             raise RuntimeError("ERROR: Requested format is not available")
         src = {
-            owner.importer.FORMAT_VIDEO: vp9_video_only,
+            owner.importer.FORMAT_VIDEO_1080: vp9_video_only,
+            owner.importer.FORMAT_VIDEO_720: vp9_video_only,
             owner.importer.FORMAT_AUDIO: opus_audio_only,
         }.get(fmt, webm_clip)()
         stem = params["outtmpl"]["default"].split(".")[0]

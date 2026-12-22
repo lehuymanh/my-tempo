@@ -12,7 +12,8 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { runPowerShell, isWindows, psEnv } from './win.mjs';
+import { runPowerShell, isWindows } from './win.mjs';
+import { startPs } from './ps.mjs';
 
 export const SPELL_CS = String.raw`
 using System;
@@ -117,9 +118,9 @@ if ($rows -eq $null) { return @{ ok = $true; supported = $false } }
 
 /**
  * Tiến trình kiểm tra chính tả sống lâu cho máy chủ (GET /api/spell). check(texts) → Promise<{ available, results }>.
- * Tự tắt sau idleMs không dùng; lỗi thì lần sau khởi động lại. spawn: thay child_process.spawn (test).
+ * Tự tắt sau idleMs không dùng; lỗi thì lần sau khởi động lại. spawn: thay child_process.spawn, windows: thay hệ điều hành (test).
  */
-export function createSpellWorker({ lang = 'en-US', idleMs = 5 * 60 * 1000, spawn: spawnFn = spawn } = {}) {
+export function createSpellWorker({ lang = 'en-US', idleMs = 5 * 60 * 1000, spawn: spawnFn = spawn, windows = isWindows } = {}) {
   let child = null, buf = '', seq = 0, idle = null, ready = null, starts = 0;
   const pend = new Map();
   const failAll = (msg) => { for (const [, p] of pend) p.resolve({ available: false, results: new Map(), error: msg }); pend.clear(); };
@@ -128,7 +129,7 @@ export function createSpellWorker({ lang = 'en-US', idleMs = 5 * 60 * 1000, spaw
     child = null; ready = null; buf = '';
   };
   function start() {
-    if (!isWindows) return null;
+    if (!windows) return null;
     const job = path.join(os.tmpdir(), `nhip-spell-job-${process.pid}-${++starts}.json`);
     fs.writeFileSync(job, JSON.stringify({ cs: SPELL_CS, dll: DLL }), 'utf8');
     const script = [
@@ -148,7 +149,7 @@ export function createSpellWorker({ lang = 'en-US', idleMs = 5 * 60 * 1000, spaw
       '  [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress -Depth 5)); [Console]::Out.Flush()',
       '}',
     ].join('\n');
-    const c = spawnFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, env: psEnv() });
+    const c = startPs(script, { spawn: spawnFn, stdio: ['pipe', 'pipe', 'ignore'] });
     c.stdout.setEncoding('utf8');
     // PowerShell chết giữa chừng: ghi vào stdin lỗi EPIPE. Không bắt thì 'error' không ai nghe làm sập cả máy chủ;
     // bắt rồi thì huỷ các yêu cầu đang chờ, bỏ tiến trình này (lần sau khởi động lại)
@@ -190,8 +191,8 @@ export function createSpellWorker({ lang = 'en-US', idleMs = 5 * 60 * 1000, spaw
   }
   async function check(texts) {
     const list = [...new Set(texts.map((t) => String(t || '').trim()).filter(Boolean))];
-    if (!list.length) return { available: isWindows, results: new Map() };
-    if (!isWindows) return { available: false, results: new Map(), error: 'chỉ có trên Windows' };
+    if (!list.length) return { available: windows, results: new Map() };
+    if (!windows) return { available: false, results: new Map(), error: 'chỉ có trên Windows' };
     if (!child) child = start();
     if (!(await ready) || !child) return { available: false, results: new Map(), error: 'không khởi động được bộ kiểm tra chính tả' };
     clearTimeout(idle);

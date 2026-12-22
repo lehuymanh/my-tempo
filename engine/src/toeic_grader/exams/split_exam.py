@@ -1,4 +1,4 @@
-"""Split a marked sample-exam video into its parts (docs/PLAN_SPLIT_EXAM.md §3, step 2).
+"""Split a marked sample-exam video into its parts (docs/luu-tru/PLAN_SPLIT_EXAM.md §3, step 2).
 
 From the marks of each question this fills, in one go, what the marker page could only do one
 button at a time:

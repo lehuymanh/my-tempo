@@ -2,6 +2,202 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [Chưa phát hành]
+
+Gộp hai chặng v8 làm trên nhánh `main` (14–15/12) vào nền 2.7.2.
+
+### Phát âm từ vựng
+- Nút chọn giọng **US / UK** trực tiếp trên thẻ ôn, bảng từ, khối từ điển và Từ điển Hình ảnh; nút "Nghe chậm" có thêm mức `0,75×` và `0,85×`.
+- **Tập phát âm từ offline** (`js/features/shared/word-pronounce.js`, `POST /api/pronunciation/check-word`): ghi âm một từ, bộ máy trên máy chỉ ra âm chưa đúng.
+- Giọng Kokoro đọc đúng số thứ tự từ 21 trở lên (`21st`) và đánh vần chữ viết tắt (`KPI`, `HR`); âm đã lưu của bản cũ được tạo lại.
+- "Gặp lại trong đề" chỉ lấy câu của bài đã làm xong, đọc cả đề bài và đoạn văn.
+
+### Bảo mật và chống mất dữ liệu
+- Tệp `.ttml`, `.dfxp` và mọi `+xml` trong `tai-lieu/` mở trong sandbox; gói zip khai cỡ sai, quá lớn hoặc trùng tên bị từ chối; MCP `nhip` chặn liên kết trỏ ra ngoài dự án; bộ máy chặn mã phiên kiểu `D:tên` và giới hạn mọi thân JSON ở 1 MB.
+- Khôi phục sao lưu và xoá dữ liệu xếp hàng sau các thao tác đang gửi, báo lỗi thay vì im lặng; nháp ở trang đánh mốc, sửa đề Writing và hai phòng luyện không bị vẽ đè khi dữ liệu đổi; tách đề vẫn chạy khi rời trang.
+- Sao lưu lên thư mục đồng bộ gồm cả người chỉ dùng Nói & Viết; đổi tên tệp nguyên tử có thử lại khi Windows đang khoá tệp.
+- Bộ máy: chấm bằng Claude API, Claude Code và xoá bài không chạy chồng nhau; hai tiến trình mở CSDL mới cùng lúc không còn lỗi `database is locked`.
+
+### Cấu trúc
+- `web/api.py` tách thành các router trong `web/routes/`; gộp hàm zip, đổi tên tệp; AGENTS.md, skill và vai trò agent gọn lại.
+
+## [2.7.2] — 2026-12-22
+
+Ra mắt **Studio Sơ đồ Mermaid 2 cột (Mẫu 2)** kèm thẻ **Framed Studio Block** trong Ghi chép & Cornell buổi học; hoàn tất **QA/QC 6 Persona** vá toàn bộ lỗi bảo mật ReDoS, race condition, hiển thị mobile `320px/375px`, A11y/bàn phím và Chép chính tả/Speaking.
+
+### Studio Sơ đồ Mermaid 2 cột (Mẫu 2) & Framed Studio Block
+- **Modal Studio 2 cột (`js/features/shared/mermaid-studio.js`, `index.html`, `huong-dan.html`):** dùng native `<dialog closedby="any">` + `showModal()` (fallback `pointerdown`/`pointerup` có reset `pointercancel`, tự đóng khi chuyển route). Cột trái hỗ trợ đặt tiêu đề (lưu bằng comment `%% title:` không đổi `SCHEMA = 4`), nhập tệp `.mmd`/`.txt`/`.md` (tự tách nhiều khối, chặn tệp nhị phân có null byte và `> 256 KB`), chuyển **Mã Mermaid / Nhánh nhanh** (giữ nguyên độ sâu `mindmap` ≥ 3 tầng & hình tròn `circle`), 3 mẫu TOEIC 1 chạm. Cột phải xem trước SVG sống, đổi hướng `TD ↔ LR`, zoom kích thước thực `55%–180%`, phím tắt `Ctrl+Enter`.
+- **Thẻ Framed Studio Block & Lightbox (`js/core/markdown.js`, `js/features/notes.js`, `js/features/session/notes.js`, `css/pages.css`):** khung `.md-mermaid` có badge loại sơ đồ, tiêu đề, nền chấm bi, nút **Phóng to** (`60%–200%`), **Sao chép**, và **Mở Studio sửa** / **Xoá** (chế độ `mermaidEdit: true`), giữ nguyên `<details class="md-mermaid__src">`. Tích hợp ở cả trang `#/notes` lẫn tab Ghi chú Cornell buổi học (`?tab=notes` & `?preview=1`).
+
+### Tăng tốc, Bảo mật, Race condition & A11y sau QA 6 Persona
+- **Lõi `mermaid-lite.js` tuyến tính $O(n)$:** thay `DANGEROUS_RE` (200k khoảng trắng: `10,950 ms → 4.73 ms`) và `EDGE_PAT` (80k khoảng trắng: `1,852 ms → 1.95 ms`) bằng bộ quét tuyến tính; xoá trọn thẻ XSS lồng nhau; hỗ trợ nút stadium `A([...])`, cạnh nối chuỗi `A --> B --> C`, nhãn chứa `|` và back-edge chu trình (DFS trước BFS); sinh `marker id` duy nhất & chiều cao Timeline động.
+- **Chống race & toàn vẹn trạng thái (`mermaid-studio.js`, `ui.js`, `notes.js`):** khoá cờ `committing`/`isClosed` (chống triple-click / triple `Ctrl+Enter` chèn trùng), khoá `deleting` (chống double-click `Xoá` mất khối kế), đóng modal cũ trước khi mở mới, sinh ID nút `S<k>` nhỏ nhất chưa dùng (hết self-loop `S3 --> S3`), chặn chuyển `Nhánh nhanh` khi mã không nhận diện được; `TA.ui.panel` tự đóng khi đổi route khác `path0`; cập nhật đếm từ FSRS khi sửa/xoá sơ đồ ở chế độ Đọc (`!dirty`) và làm dịu nút `Lưu` khi `!dirty`.
+- **Mobile `320px/375px` & Bàn phím/A11y (`css/pages.css`, `css/components.css`, `session/notes.js`):** sơ đồ rộng giữ `scale=1` cuộn ngang mượt trong `.md-mermaid__stage`; Lightbox `200%` & Studio `180%` cuộn trọn mép trái; Cornell mobile (`≤ 720px`) tự giãn theo nội dung thay vì kẹp `224px`; thu gọn header/footer Studio trên `320px` (`43% → 28%`). `Esc` đóng popover giấy/Part; trả focus sau sửa/xoá sơ đồ cuối; vòng focus 3 nút Zoom đủ 4 cạnh (`outline-offset: -2px`); vòng focus cho nút `Ảnh`; nút xoá `Nhánh nhanh` giữ `32×32px` và đủ `aria-label`.
+
+### Chép chính tả, Speaking & Kiểm thử
+- **Chép chính tả (`js/domain/dictation-engine.js`, `dictation-new.js`, `dictation-youtube.js`):** chấp nhận `Ph.D.`/`PhD`, `U.S.`/`US`, `M.S.`, `B.A.`, `M.A.`, `U.K.`, `D.C.` và giờ dính `3:30p.m.`/`3:30 pm` (`100%`) mà vẫn tách đúng từ thường dính dấu chấm; gọi `disableCaptions()` trong `playAll()`; tự thu gọn fallback sau cài `yt-dlp` và xoá nhãn `extractSource` khi đổi sang dán/tải tệp thủ công.
+- **Speaking video ngắn (`js/features/sw-speaking-practice.js`, `css/sw.css`):** nút tắt tiếng phản ánh đúng trạng thái hiệu lực (`autoMuted || userMuted` → `Đang tắt tiếng`, `aria-pressed="true"`); giữ nhãn `PREPARATION TIME` gọn 1 dòng.
+- **Kiểm thử:** thêm `tools/tests/mermaid-studio.test.mjs`, cập nhật selector trong `tools/features-e2e.py`, sửa mock `ctx.cleanup` ở `tools/tests/notes-o1b.test.mjs`, bổ sung test hồi quy ở `dictation-punct-yt-cc.test.mjs` và `sw-speaking-video-fixes.test.mjs`.
+
+## [2.7.1] — 2026-12-22
+
+Nâng cấp lớn trang **Ghi chép** kiểu Notion kèm căn chuẩn dòng kẻ giấy vở/Cornell & đồng bộ phông chữ toàn dự án; chấm **Chép chính tả theo từ** (không bắt gõ dấu câu) kèm tự tắt CC YouTube & chiến lược xử lý 4 trường hợp phụ đề; tối ưu bộ máy **Whisper offline** chính xác cao và vá lỗi sau QA đa Persona.
+
+### Ghi chép kiểu Notion, Giấy vở/Cornell chuẩn & Đồng bộ phông chữ
+- **Mục Ghi chép & Trang Ghi chép (`js/domain/notes.js`, `js/features/notes.js`, `js/core/markdown.js`):** đổi nhãn điều hướng `Kho` → **Ghi chép** (giữ `SCHEMA = 4`). Màn 1 (**Mục Ghi chép**) gộp cả ghi chú Cornell buổi học theo nhóm ngày, lọc **Part · Chủ đề · Phân loại · Tìm kiếm không dấu · Sắp xếp**. Màn 2 (**Trang Ghi chép**) mặc định mở chế độ **Đọc** với checklist bấm được tự lưu vào SQLite (giữ nguyên code fence thụt `0–3` dấu cách), chế độ **Sửa** viết liền mạch trên mặt giấy không còn hộp trắng khi focus, tiêu đề `<textarea>` tự co giãn cả khi resize cửa sổ, giữ guard `keepDom: true`.
+- **Tab Ghi chú buổi học (`js/features/session/notes.js`, `css/pages.css`):** thêm nút **Xem trước** Markdown (hỗ trợ ảnh `nhip-file://` & Mermaid); vạch Cornell bằng `border` CSS Grid thật (gập sạch 1 cột ở `≤ 720px`); **đồng bộ chiều cao hai chiều** giữa `#f-cues` và `#f-main` trên desktop (`≥ 721px`, bội `28px`, tối thiểu `224px`, kéo giãn hay thu nhỏ đều khớp `0px` lệch).
+- **Chân chữ nằm đúng trên dòng kẻ / hàng chấm bi (`css/pages.css`):** gỡ gradient khỏi `.note-page`; đặt đường kẻ `1px` ngay dưới baseline chữ (`32px` ở Ghi chép, `28px` ở Cornell buổi học) và lưới chấm bi khớp nhịp `32px` bằng `background-origin: content-box` + `background-attachment: local` ở cả Viết và Đọc (không cắt ngang Mermaid/ảnh). Bỏ icon lịch trùng lặp, thêm `tabular-nums` và `transform-origin` chuẩn cho popover.
+- **Đồng bộ phông chữ toàn dự án (`css/tokens.css`, `css/base.css`, `js/domain/mermaid-lite.js`):** hợp nhất `--font-sans` và `--font-serif` về hệ sans-serif `Be Vietnam Pro` + fallback hệ thống (loại bỏ `Cambria`/`Times New Roman`, giữ `--font-mono` cho mã/IPA/timestamp), thêm `font-synthesis-weight: none;` và `font-family="var(--font-sans)"` trong SVG Mermaid.
+
+### Chép chính tả theo từ, tự tắt CC YouTube & 4 trường hợp phụ đề
+- **Chấm theo từ (`js/domain/dictation-engine.js`, `js/features/dictation.js`):** người học không cần gõ dấu phẩy, chấm, hỏi, chấm than, chấm phẩy, hai chấm, ngoặc kép, gạch ngang dài (`—`, `–`) hay viết hoa; tách dấu câu dính giữa chữ cái mà giữ nguyên số/giờ/tiền/phần trăm/viết tắt; tha bỏ dấu nháy đơn cho 30 dạng rút gọn không mơ hồ (vẫn bắt lỗi từ mơ hồ như `its`, `well`, `ill`, `were`, `hell`, `shed`, `shell`, `wed`, `id`). Dấu câu hiển thị trung tính ngoài `.dw--wrong`/`.dw--typo` kèm dòng hướng dẫn rõ ràng.
+- **Tự tắt CC YouTube (`js/features/dictation-youtube.js`):** thêm `cc_load_policy=0&iv_load_policy=3` vào `embedUrl` và gửi `unloadModule`/`setOption` (`captions`/`cc`) qua `postMessage` khi `ready`, `onApiChange`, `play` và `onStateChange` (`1`/`5`).
+- **Xử lý 4 trường hợp phụ đề (`js/domain/subtitles.js`, `js/features/dictation-new.js`):** gắn nhãn **Phụ đề gốc (thủ công)** vs cảnh báo **Phụ đề tự động** kèm đếm `lowconf` và nút 1 chạm chuyển sang bản gốc (`data-yt-use-manual`); bổ sung cờ `eEst`/`hasEnd` để ngắt câu theo khoảng nghỉ giữa 2 từ ngay trong cùng cue `json3`/`srv3`; thêm nút **"Phụ đề nhúng chưa chuẩn? Tách lại bằng Whisper"** (`mode="whisper"`). Tài liệu nghiên cứu chi tiết tại `docs/nghien-cuu-phu-de-whisper.md`.
+
+### Whisper offline chính xác cao & Bảo mật
+- **Tách riêng `AsrEngine.transcribe_dictation()` (`engine/src/toeic_grader/pipeline/asr.py`):** giữ nguyên `transcribe()` cho Speaking; bổ sung `vad_filter=True`, `condition_on_previous_text=True`, `DICTATION_INITIAL_PROMPT` sạch, 3 mức chất lượng **`fast` / `standard` / `accurate`** chọn ngay ở `#/dictation/new` (`FormData` `quality`, API trả HTTP `400` nếu sai).
+- **Tiền xử lý & tách câu (`engine/src/toeic_grader/exams/subtitles.py`, `web/api.py`):** khử DC offset, lọc thông cao Butterworth 80 Hz (`sosfiltfilt`), chuẩn hoá RMS `-20 dBFS` (tính trong `float64`, trần `+24 dB`, limiter `≤ 0.95`, xử lý an toàn `NaN`/`Inf`/`(N, 0)`/`float64 1e100`), trần thời lượng 60 phút, lọc ảo giác (đã vá **P1 ReDoS** từ `4,05 s → 0,432 ms`), bổ sung viết tắt nhiều dấu chấm (`u.s.`, `u.s.a.`, `u.k.`, `ph.d.`, `m.s.`, `b.a.`, `m.a.`, `d.c.`), chặn ký tự điều khiển đầu/cuối URL trước `.strip()`, bỏ `inspect.signature` trong `api.py`.
+
+### Kiểm thử & Tài liệu
+- Thêm các bộ test `notes-notion-ui.test.mjs`, `dictation-punct-yt-cc.test.mjs`, `test_whisper_subtitles_accuracy.py`, cập nhật `dieu-huong-v8-5.test.mjs`, `dictation-youtube.test.mjs`, `dictation.test.mjs`, `notes-o1b.test.mjs`, `ux-audit-desktop.test.mjs`, `subtitles.test.mjs`, `dictation-autosub.test.mjs`, `test_dictation_subtitles.py`. Cập nhật `docs/agent/chep-chinh-ta.md`, `huong-dan.html`.
+
+## [2.7.0] — 2026-12-21
+
+Nâng cấp ba mảng lớn: tự lấy phụ đề Chép chính tả (YouTube & offline), sửa Speaking video ngắn/chống lọt tiếng, và làm mới trang Ghi chú thành cuốn vở thật kèm ảnh nhanh & sơ đồ Mermaid SVG offline.
+
+### Chép chính tả tự lấy phụ đề
+- **Tự lấy phụ đề YouTube (`POST /api/dictation/youtube-subtitles`, `#/dictation/new`):** khi mở qua `Nhip.cmd`, dán link YouTube sẽ tự lấy trọn bộ track tiếng Anh (`manual > auto`, ưu tiên `accent` Anh-Mỹ / Anh-Anh / tự động, định dạng `json3 → srv3 → vtt`), tự điền tiêu đề & thời lượng và phân tích câu ngay; bộ chọn track nhanh ở bước 2. Chỉ dùng `yt-dlp` với `skip_download=True`, không tải video/âm thanh, không đọc cookie; chỉ tải HTTPS từ allowlist timedtext của YouTube/Google (≤ 8 MB). Khi thiếu `yt-dlp` (HTTP 503), hiện nút cài 1 chạm gọi `POST /api/sw-youtube-setup`.
+- **Tách phụ đề video/âm thanh cục bộ offline (`POST /api/dictation/extract-subtitles`):** tách phụ đề nhúng qua PyAV (`vtt`) trước, nếu không có thì fallback `faster-whisper` offline (`whisper-json` có mốc từng từ `words`). Kiểm sớm `Content-Length`, lọc đuôi tệp chống NTFS ADS và xoá tệp tạm trong `finally`.
+- **Dự phòng thủ công:** khu vực dán/kéo thả phụ đề thu gọn trong `<details>`, vẫn dùng tốt ở `file://`.
+
+### Speaking video ngắn & chống lọt tiếng
+- **Tự đánh mốc thông minh (`auto_marks.py`, `auto_apply.py`):** `_gap_score()` chấp nhận cửa sổ trả lời ngắn hơn `resp_s` (xuống `max(5.0, 0.3 * resp_s)`) thay vì phạt cứng gây lệch dây chuyền; `suggest_marks()` giới hạn cửa sổ theo tiếng bíp câu kế tiếp + dò khoảng lặng cuối lời mẫu vào `sample_answer`; `trim_prompt_starts()` đảm bảo `play` không chồng lên `sample_answer`/`teacher_review`.
+- **Phòng luyện Speaking (`sw-speaking-practice.js`):** thêm ô mặc định **Tắt tiếng video ở câu nhìn đề (Q1–4) & pha chuẩn bị** và nút bật/tắt tiếng video ngay trên thanh trên cùng (`sw-room__bar`); tự tắt tiếng trong pha `reading`, `prep`, `response` và Q1–4; đóng băng khung đề & đếm bù đủ thời gian chuẩn ETS khi video ngắn hơn giờ thi (cả luyện lẻ lẫn đủ 11 câu); sửa luyện lẻ Q9–10 không phát nhầm cuối câu trước; chặn phát lấn sang `sample_answer`/`teacher_review`. Giữ phòng thi tĩnh 100%.
+
+### Cuốn vở, ảnh nhanh, Mermaid SVG offline & Sổ từ vựng
+- **Sơ đồ Mermaid 100% offline (`js/domain/mermaid-lite.js`, 0 dependency):** render SVG an toàn (escape XML/HTML, chống XSS, dùng biến CSS đổi theo sáng/tối, tự wrap chuỗi dài) cho `mindmap`, `flowchart`/`graph` (`TD`/`TB`/`LR`/`RL`) và `timeline`.
+- **Mở rộng Markdown (`js/core/markdown.js`) & Ảnh nhanh (`js/features/shared/media.js`):** hỗ trợ khối ```` ```mermaid ```` (kèm mã nguồn thu gọn), ảnh `![alt](nhip-file://<id>)`, checklist `- [ ]` / `- [x]`; nén ảnh ≤ 1280px WebP/JPEG (`putNoteImage`), hỗ trợ dán `Ctrl+V`, kéo thả, nút chèn ảnh và phóng to lightbox có kiểm tra an toàn scheme.
+- **Giao diện cuốn vở (`#/notes`, `#/session/:id?tab=notes`):** gáy lò xo, 5 bookmark tab phân loại (*Tất cả · Ghi chú bài học · Nhật ký viết · Ghi chú từ vựng · Đã ghim*), 4 kiểu giấy (**Kẻ ngang · Chấm bi · Cornell · Trơn**, giữ `SCHEMA = 4`), thanh công cụ 1 hàng gọn (xuống hàng sạch ở `375 px`) kèm trình tạo nhanh Mind map, 3 chế độ Viết / Song song / Đọc, sửa dứt điểm vỡ hàng ô `date`/`tags`.
+- **Sổ từ vựng (`views.js`, `forms.js`, `vocab.js`, `pages.css`):** bỏ `position: absolute` ở `.word__actions` và thêm `flex-wrap: wrap` ở `.word__top` để không đè hoặc ép gãy giữa từ; hiển thị `card.note`, cụm từ, họ từ, bẫy TOEIC và nối mượt sang **Ghi chú từ vựng** trong vở; cho dán ảnh nhanh ngay khi thêm từ mới.
+
+### Kiểm thử & Tài liệu
+- Thêm 5 bộ test mới (`dictation-autosub.test.mjs`, `sw-speaking-video-fixes.test.mjs`, `notebook-ui.test.mjs`, `test_dictation_subtitles.py`, `test_speaking_short_video_marks.py`) và cập nhật `AGENTS.md`, `docs/agent/chep-chinh-ta.md`, `docs/agent/noi-viet.md`, `huong-dan.html`.
+
+## [2.6.2] — 2026-12-20
+
+Bản sửa lỗi sau đợt rà soát QA toàn bộ giao diện (28 phát hiện, trọng tâm Nói & Viết và Nghe & Đọc): không còn mất bài làm dở, mất bản ghi nói hay mất đường khôi phục đề đã xoá; nhiều lỗi trước đây im lặng nay báo rõ.
+
+### Sửa lỗi mất dữ liệu
+- **Làm bài từng câu (quiz) không còn mất lượt làm dở khi tải lại hay đóng tab:** lượt dở được lưu vào bài sau mỗi thao tác; mở lại bài thấy lời nhắc **"Tiếp tục lượt dở"** (hoặc **"Bỏ lượt dở"** có xác nhận). Đồng bộ nội dung lớp cũng không dọn bài đang làm dở.
+- **Xoá đề Nói & Viết nay hỏi xác nhận trước;** nút **"Đóng"** trên thông báo thùng rác chỉ ẩn thông báo trong phiên — đề vẫn khôi phục được trong 7 ngày (trước đây bấm Đóng là mất nút khôi phục).
+- **Ghi Speaking không còn mất bản ghi khi tải lại trang giữa chừng:** mỗi câu ghi xong được lưu tạm trên máy trước khi tải lên; mở lại phòng luyện thấy banner khôi phục với nút **Tải lên lại** / **Xoá**.
+
+### Sửa lỗi im lặng và trải nghiệm
+- **Lỗi mạng không còn xoá mất khối chấm điểm tự động** hay làm điểm của bài đã làm biến mất im lặng: lỗi hiện ngay trong khối kèm hướng dẫn; danh sách bài đã làm báo bằng toast một lần.
+- **Audio hỏng trong quiz và ôn xoáy lỗi sai** hiện cảnh báo rõ cạnh nút nghe thay vì im lặng.
+- **Xem lại bài Speaking:** một endpoint lỗi thoáng qua không còn làm sập cả vùng tổng kết; trang tự thử lại.
+- **Nháp Writing mở ở 2 tab:** tab đang soạn được cảnh báo khi tab kia vừa ghi nháp (trước đây ghi đè im lặng).
+- **Tra từ Merriam-Webster khi offline** báo "không có kết nối mạng" thay vì mở cửa sổ chết.
+
+### Giao diện và trợ năng
+- **Trạng thái mic khi ghi Speaking** được trình đọc màn hình thông báo (Mic tắt / Đang thu âm / Mic sẵn sàng); hộp hỏi "làm lại câu này" giữ tiêu điểm bên trong và đóng được bằng **Esc**.
+- **Danh sách câu trong quiz bấm nhảy tới câu được,** có nhãn trạng thái cho trình đọc màn hình; tab Nói & Viết hỗ trợ thêm phím **Home/End**.
+- **Sổ lỗi sai ghi thời điểm đã sửa:** chip "Đã sửa" hiện ngày sửa khi rê chuột; làm sai lại thì bỏ mốc. Đây là dữ liệu nền cho thống kê tiến bộ ở các bản sau.
+
+### Kiểm thử
+- Bộ test case QA/QC **89 case** (`docs/kiem-thu-qa-qc.md`) kèm ma trận truy xuất từng lỗi → case; test tự động mới cho mốc thời điểm sửa lỗi.
+- Kiểm thử cài đặt toàn bộ đạt (17/17 bước trình duyệt trên 53 trang) và UI smoke Playwright 546 kiểm tra × 15 viewport không lỗi.
+
+## [2.6.1] — 2026-12-18
+
+Sửa giọng nam đọc câm, tải đề Speaking từ YouTube, chọn tốc độ nghe chậm và xoá dữ liệu cho sạch hẳn.
+
+### Sửa lỗi
+- **Giọng nam Kokoro (Michael, George) không đọc:** model FP16 trả âm thanh câm (NaN) với nhiều câu khi ONNX Runtime tối ưu ở mức cao nhất. Bộ máy nay tối ưu ở mức EXTENDED, câu nào vẫn ra NaN thì đọc lại ở tốc độ lệch ±0,02 (không nghe ra khác); hỏng hẳn thì báo để ứng dụng dùng giọng trình duyệt thay vì phát im lặng. Bộ đệm âm thanh cũ (có thể chứa tệp câm) được bỏ.
+- **Tải đề Speaking từ YouTube luôn lỗi ở chế độ "Nhanh (360p)":** YouTube không còn cấp tệp gộp sẵn hình và tiếng cho hầu hết video. Nay chỉ có hai mức **720p** (mặc định) và **1080p**, đều tải hình và tiếng riêng rồi ghép (không mã hoá lại); 1080p không tải được thì tự dùng 720p và báo. Nguyên nhân chính: bản 2.6.0 ghép yt-dlp 2026.12.6 với bộ giải thử thách yt-dlp-ejs 0.8.0 (bản đó cần 0.9.0) nên YouTube giấu định dạng và lượt tải hỏng thất thường; nay dùng 0.9.0 và bỏ ghim cứng để nút Cập nhật trình tải YouTube nâng cả hai cùng lúc. Đã tải thử đề thi thử Speaking của Gwen TV, Summer TOEIC, Summit TOEIC, TOEIC thầy Long (720p và 1080p) và Liên TOEIC (50 phút): cả 5 đạt. Máy nâng từ 2.6.0 lên vẫn giữ bộ máy cũ: trang Thêm đề báo ngay "Trình tải YouTube cần cập nhật", bấm **Cập nhật trình tải YouTube** một lần (cần mạng).
+- **Xoá dữ liệu còn sót ảnh từ vựng:** thêm hai lựa chọn xoá sách Từ điển Hình ảnh đã nhập (kể cả các bản sách cũ) và bài học, bộ đề đã thêm; trang tự tải lại sau khi xoá.
+
+### Phát âm
+- **Cài đặt → Phát âm → Nút "Nghe chậm":** chọn 0,6×, 0,7×, 0,8× hoặc 0,9× (mặc định 0,8×, trước luôn là 0,6×); nút chậm ở thẻ từ, ôn tập, Từ điển Hình ảnh ghi đúng tốc độ đã chọn. Tốc độ đọc thường có thêm 0,9×.
+
+## [2.6.0] — 2026-12-17
+
+Lịch sử làm bài trực quan cho cả bốn kỹ năng, lời thoại bài nghe ở phần đáp án, gói sách tách theo từng sách, nhập lại gói không xung đột, và sửa chữ, logo vỡ nét trên màn rời tỉ lệ 100%.
+
+### Lịch sử làm bài và tiến bộ
+- **Tiến độ → Lịch sử làm bài:** tóm tắt 90 ngày (lượt, câu, tỉ lệ đúng, thời gian luyện) và bốn tab: **Gần nhất** (dòng thời gian theo ngày, huy hiệu tỉ lệ đúng theo màu), **Theo Part** (ô từng Part có đường xu hướng, chênh so với lượt trước, thời gian mỗi câu, Part "Nên luyện", biểu đồ Listening và Reading theo tuần), **Theo bộ đề** (thẻ có đường xu hướng, lượt gần nhất, tốt nhất, tổng thời gian), **Hay sai** (Part sai nhiều nhất, câu sai từ 2 lượt trở lên, bấm để xem lại đúng câu).
+- **Nhờ AI phân tích:** sao chép bản tóm tắt số liệu (không chép chữ của đề) để dán cho Claude, ChatGPT… nhờ chỉ điểm yếu và lập kế hoạch luyện.
+- **Nói & Viết → Bài đã làm:** khung **Tổng quan theo dạng câu** (điểm trung bình một câu theo thang rubric của từng dạng Q1–11, Q1–8, đường xu hướng, dạng nên luyện), biểu đồ điểm quy đổi Speaking và Writing theo thời gian, nút nhờ AI phân tích.
+- **Phòng thi:** danh sách "Các lần thi" ghi số phút làm bài; bảng "Mọi lần làm đề này" bấm ngày để mở lần đó.
+- Mỗi lượt tính tối đa 3 giờ vào tổng thời gian luyện, để lượt bỏ quên không nộp không làm phình số giờ.
+
+### Đề thi và đáp án
+- Màn đáp án và xem lại hiện **lời thoại bài nghe**: mở sẵn ở câu đầu đoạn Part 3–4, câu sau ghi "giống câu N", số câu đánh dấu trong lời thoại tô đúng câu đang xem.
+- Lệnh `content.mjs explain` để AI khác hoàn thiện lời giải theo số câu; khuôn lời thoại, lời giải ở `docs/agent/de-thi.md` mục 10.
+- Nhập lại gói đề vào buổi đã có: giữ lời giải, lời thoại, đáp án máy có mà gói để trống; gói khác đáp án thì theo gói và báo số câu.
+
+### Từ điển Hình ảnh và từ vựng
+- Chọn từ thì tô sáng trên tranh (mặt nạ, khung, thẻ tên) và tự cuộn tới chỗ đó; The Oxford Picture Dictionary bản 2 với nghĩa Việt dưới từng nhãn.
+- Thẻ ôn và chi tiết từ có khung ảnh nhỏ khoanh số hoặc chỗ in của từ, bấm để mở trang sách và tô sáng.
+- Gói sách tách theo từng sách (`visual-dict.mjs pack --book 4800|oxford`); nhập gói một sách giữ nguyên sách kia; thẻ tạo từ bản sách cũ tự tra lại theo chữ.
+
+### Giao diện và sửa lỗi
+- Màn rời tỉ lệ 100% (22–27 inch) và khi bật giảm trong suốt: thanh đầu trang dùng nền đặc, chữ và logo không còn mờ hay vỡ nét (một số card AMD); logo vẽ đúng 32 px. Phông dự phòng có chân dùng Cambria thay Georgia (Georgia tách dấu tiếng Việt).
+- Audit UI/UX phòng thi, luyện theo Part, Nói & Viết: đồng hồ khi luyện phần nghe, phím tắt, cảnh báo khi rời bài đang làm, bỏ chữ ETS trên giao diện, hộp xác nhận làm lại câu, trang Ôn tập rỗng có lối thêm từ.
+
+## [2.5.0] — 2026-12-16
+
+Bản v8: sửa các lỗi đang làm hỏng tính năng, giọng đọc nhanh hơn, gom thêm đề và luyện đề vào một trang, chuẩn bị Oxford trỏ ảnh, cài đặt chắc chắn hơn và điều hướng gọn lại.
+
+### Sửa lỗi đang hỏng (v8-0)
+- **Từ điển Hình ảnh:** nút nghe, nghe chậm và nghe câu ví dụ phát lại được (trước đó gọi một hàm không tồn tại nên im lặng).
+- **Ghi chú:** không còn mất chữ chưa lưu khi bấm sang ghi chú khác, gõ ô tìm, đổi bộ lọc hay bấm Ghim lúc đang viết.
+- **Đề dạng phiếu trả lời** (đề in PDF, không có chữ): không mở quiz trống nữa; có dòng nói rõ câu hỏi nằm ở đâu.
+- **Oxford:** bước gộp giữ số chú thích trên tranh, id ổn định, không ghi đè dữ liệu Stage nếu không có `--force`.
+- **Cập nhật Nhịp** ghi tệp mới rồi mới đổi tên, bị ngắt giữa chừng không để lại tệp cụt. Trình cài Nói & Viết báo ngay máy chưa hỗ trợ (Mac Intel, macOS dưới 14, Windows ARM64) thay vì chạy rồi hỏng.
+- **Kiểm thử:** test cài đặt macOS kín (không gọi mạng thật); CI chạy trên cả Windows và Ubuntu.
+
+### Giọng đọc nhanh (v8-1)
+- Bộ máy nạp sẵn giọng Kokoro ngay khi khởi động và giữ trong bộ nhớ 30 phút (trước là 5); mỗi tệp mô hình chỉ kiểm SHA-256 một lần cho tới khi tệp đổi; âm đã có trong bộ đệm được trả trước khi phiên âm.
+- ONNX dùng tối đa 4 luồng và không quay chờ, nên ít tranh CPU khi đang ghi âm.
+- Trình duyệt: giọng Mỹ/Anh không còn chờ danh sách giọng hệ điều hành (tới 1,5 giây trên máy không có giọng); bấm sang thẻ khác thì lượt tải cũ bị huỷ; thẻ ôn tải trước giọng của thẻ kế tiếp; đoạn dài phát câu đầu ngay rồi nối các câu sau, không còn rơi về giọng máy khi dài hơn 800 ký tự.
+- **Nạp giọng Kokoro nhanh hơn:** lần đầu nạp, bộ máy lưu bản mô hình đã tối ưu cho chính máy này (`tts-optimized/` trong thư mục dữ liệu, gắn với SHA-256 của mô hình, phiên bản onnxruntime, hệ điều hành và loại CPU), các lần sau nạp thẳng bản đó, nhanh gần gấp đôi (máy ảo 4 nhân: khoảng 0,9 s còn 0,5 s), giọng không đổi. Không lưu được hoặc bản lưu hỏng thì dùng mô hình gốc và dựng lại; xoá giọng đọc thì xoá cả bản này. fp16 vẫn là mặc định.
+
+### Đề & sách, luyện đề (v8-2)
+- Trang **Đề & sách** thay trang Bài tập, với một nút **Thêm** (Dựng đề từ tệp, Bảng đề, Nhập gói .zip tự nhận đề hay sách, Nhờ trợ lý, Ghi điểm bài làm trên giấy) và ba tab Đề thi · Bài tập buổi học · Sách. Đường dẫn cũ `#/practice` vẫn mở được.
+- Mỗi đề là một thẻ: số câu, điểm lần cuối, số lỗi chưa sửa, nút **Thi thật**, **Luyện theo Part**, **Xem lại lần cuối** và menu ⋯. Từ trang Hôm nay tới câu đầu của đề chưa làm còn 2 lần bấm.
+- Xem lại được mọi lần thi; **Lỗi của đề này** mở Sổ lỗi sai đã lọc theo đề, **Mở bài** đưa về đúng câu; đề tự chấm khoá ô điểm tay; "Có giải thích ngay" là lựa chọn của Luyện, chỉ hiện khi đề có chữ.
+- Mở bằng `index.html` thì nút nhập vẫn hiện và nói rõ cần mở bằng biểu tượng Nhịp; lỗi nhập gói đề viết lại bằng lời dễ hiểu.
+
+### Từ điển Hình ảnh: Oxford trỏ ảnh (v8-3, lô 0: mã, chưa có dữ liệu)
+- **Khuôn toạ độ** (`tools/lib/oxford-geo.mjs`, `js/domain/visual-dict.js`): mỗi từ Oxford giữ `no`, id `ox<trang>_<no>`, thêm tuỳ chọn `marks` (tâm số trên tranh, 0–1, có thể ở trang đối diện) và `focus` (khung hình, cắt bằng CSS khi hiển thị, không thành tệp ảnh). `oxford-merge` và catalog (Node, Python) mang theo; ứng dụng làm sạch khi nạp, thiếu thì hiện như cũ.
+- **Trang sách:** nút tròn trên từng số, chọn từ thì khoanh số và mờ số khác, rê chuột hoặc Tab vào dòng danh sách thì số sáng lên; dùng được bằng bàn phím, tôn trọng giảm chuyển động. **Tấm lọc đỏ** ở trang Oxford ẩn danh sách từ, chỉ còn số.
+- **Mặt sau thẻ ôn:** tra đúng mục nguồn của thẻ (`vdRefs`, nhãn sách, nghĩa) thay vì mục đầu cùng chính tả, ghi đúng tên sách; mục Oxford có vùng thì hiện khung nhỏ của trang với vùng được viền.
+- **Kiểm và công cụ soạn:** `node tools/visual-dict/oxford-check.mjs` (mỗi số có chấm, không chấm mồ côi, vùng chứa chấm, độ phủ từng trang); `#/visual-dict?toado=1` in toạ độ và đoạn JSON để chép tay, không lưu gì.
+- **Sửa nhỏ:** mỗi Phần Oxford có tên riêng ("Oxford · Phần 2 · …") và nút "Nhập Phần"; nhập bộ của sách thứ hai gộp nghĩa mới vào thẻ đã có (kèm nguồn) thay vì bỏ qua; câu ví dụ ghi "Ví dụ do trợ lý soạn".
+
+### Cài đặt chắc chắn (v8-4)
+- **Một chỗ tìm và tắt Nhịp đang chạy (`tools/install.mjs --chi-tat`):** trình cài và trình gỡ Nhip-Setup.exe gọi `install.mjs` (cùng `stopRunning`, `stopLeftoverProcesses` với gói zip, macOS và `--uninstall`, so cả đường dẫn 8.3) thay cho đoạn PowerShell riêng trong `nhip-setup.ps1`; không đụng chính mình và trình gỡ cha.
+- **Một chỗ gọi Windows PowerShell (`tools/lib/ps.mjs`):** trình cài, hộp thoại, OCR, Office, giọng Windows và kiểm tra chính tả đều bỏ `PSModulePath` của PowerShell 7 ở cùng một chỗ.
+- **Cookie đăng nhập theo cổng (`nhip_token_<cổng>`):** hai Nhịp ở hai cổng (vd. bản cài và bản chạy thử) không còn đăng xuất lẫn nhau; tên cũ vẫn được nhận.
+- **`tools/server.mjs --data <thư mục khác>`** không còn nhận Nhịp đang chạy ở cổng đó (của thư mục dữ liệu khác) là mình: báo và thoát 1.
+- **Cập nhật xoá tệp mã của bản trước mà bản mới đã bỏ** (gói zip, macOS), chỉ trong danh sách thư mục mã; không bao giờ đụng `du-lieu`, `tai-lieu`, bài học, `.tmp`, mô hình, `engine/.venv`; kho mã nguồn (có `.git`) không bị dọn.
+- **Cài dở không còn chặn lần cài lại (CAI-1):** trình cài ghi dấu `.nhip-cai-dat.json` (kèm `dangCai`) trước khi chép, và nhận thư mục chỉ chứa tệp của gói (kể cả tệp `.moi` chép dở) do lần cài hỏng trước để lại, nên chạy lại trình cài là chép tiếp thay vì từ chối "không phải thư mục Nhịp".
+- **Ổ đầy (CAI-2):** trình cài kiểm chỗ trống trước khi chép (phần còn thiếu cộng 32 MB dự phòng) và báo số MB cần và còn; ổ đầy giữa chừng (`ENOSPC`) thì trình cài và trình gỡ báo bằng tiếng Việt thay cho dòng lỗi Node, giữ tệp đã chép để lần sau chép tiếp.
+- **Cổng 5180 bị chương trình khác giữ (CAI-4):** `tools/server.mjs` thoát mã 3 khi cổng bận hoặc bị hệ điều hành giữ riêng (`EADDRINUSE`, `EACCES`), kèm câu báo tiếng Việt; `tools/launch.mjs` tự thử cổng trống kế tiếp trong 5180–5189, báo "Cổng X đang bận: dùng cổng Y.", hết cổng thì liệt kê các cổng bận.
+- **"node" trên PATH là tệp bọc `node.cmd` (CAI-5):** `Cai-dat-Nhip.cmd`, `Go-cai-dat-Nhip.cmd` (bước gỡ) và `Nhip.cmd` gọi node đó bằng `call`, nên không còn dừng im lặng sau khi node chạy xong; `runtime\node.exe` vẫn gọi thẳng.
+- **Gỡ được thư mục cài dở của bản cũ (phần còn lại của CAI-1, #63):** trình gỡ nhận thư mục chỉ chứa tệp của gói, chưa có dấu `.nhip-cai-dat.json`, do trình cài 2.4.0 trở về trước bị dừng giữa chừng để lại, và chỉ xoá đúng các tệp đó. Trước khi xoá, trình gỡ ghi dấu vào thư mục, nên lượt xoá dữ liệu của "gỡ sạch" và lần gỡ lại (kể cả bằng tệp gỡ cũ trong thư mục đó) vẫn nhận ra. Thư mục có tệp lạ vẫn bị từ chối như cũ.
+- **Kiểm bộ cài trên nhiều máy thật hơn (#53):** CI chạy luồng cài đến gỡ trên Windows Server 2022, 2025 (thư mục có dấu cách và chữ Việt), macOS 15 và 26; job mới `tinh-huong` (`tools/install-cases-e2e.mjs`) thử gói tải từ mạng, Node.js cũ, `node.cmd`, nâng cấp từ bản trước, cài dở, ổ gần đầy, proxy, tài khoản thường và máy chưa hỗ trợ Nói & Viết (cả Windows ARM64, Mac Intel). Bảng tình huống và phần cần kiểm tay trước khi phát hành: `docs/kiem-thu-cai-dat.md`.
+
+### Điều hướng (v8-5)
+- Năm nhóm: **Hôm nay** (Hôm nay, Lịch & buổi học) · **Luyện** (Ôn tập, Đề & sách, Nói & Viết, Sổ lỗi sai) · **Kho** (Từ vựng, Từ điển Hình ảnh, Ghi chú) · **Tiến độ** · **Khác**. Mỗi trang một tên ở thanh điều hướng, tiêu đề, Ctrl K và Hướng dẫn; đường dẫn cũ vẫn mở được, Ctrl K tìm theo tên cũ vẫn ra trang.
+- Đổi tên: Hành trình → Hôm nay, Lịch học → Lịch & buổi học, Ghi chú & Viết → Ghi chú, Nhật ký viết → Nhật ký tiếng Anh, Sổ từ vựng → Từ vựng, Lỗi sai → Sổ lỗi sai, Phương pháp → Phương pháp học, menu ⋯ → Khác, nút + → Tạo mới.
+- Lịch chọn ngày trong tháng không vẽ lại cả trang; số trên thanh điều hướng chỉ tính lại khi dữ liệu đổi; trang Tiến độ giữ chỗ trước khi số liệu về.
+- Không gọi Google Fonts nữa: chữ dùng phông của máy (Be Vietnam Pro, Newsreader, JetBrains Mono nếu máy đã cài).
+
+### Tài liệu
+- `docs/ke-hoach.md` là kế hoạch hiện hành duy nhất (v8); các kế hoạch cũ chuyển vào `docs/luu-tru/` và `engine/docs/luu-tru/`.
+
 ## [2.4.0] — 2026-12-13
 
 ### Phát âm tự nhiên & giọng Neural offline (Kokoro-82M)
@@ -96,7 +292,7 @@ Bản sửa lỗi cho 2.3.0: cài đè lên thư mục có CSDL của bản cũ 
 
 ## [2.2.2] — 2026-12-10
 
-### Chặng v7-0: không mất dữ liệu, nhãn trung thực, chấm đủ quy tắc (`docs/ke-hoach-v7.md` mục 2)
+### Chặng v7-0: không mất dữ liệu, nhãn trung thực, chấm đủ quy tắc (`docs/luu-tru/ke-hoach-v7.md` mục 2)
 - **Nói & Viết → Thư viện & Thêm đề:** tải video Speaking lên không còn bị huỷ khi đổi tab con hay rời trang (quay lại thấy tiến độ; rời `#/sw` lúc đang tải thì hỏi trước); link YouTube, tên đề, tệp Writing đang chọn còn nguyên sau khi đổi tab; gửi link rồi rời trang vẫn theo dõi được lượt tải; nhập đề Writing xong lúc đã rời trang thì có thông báo kèm nút "Xem & sửa đề".
 - **Từ vựng:** "Nhập nhiều từ" hỏi trước khi Esc bỏ chữ đã dán; ô "Ghi chú cho trợ lý" ở Tải lên còn sau khi trang vẽ lại; nút **Tìm ảnh** nằm ngay cạnh "Tra từ điển"; tra từ chưa có ví dụ chuẩn thì nói rõ phạm vi; lỗi mạng khi tìm ảnh, tra trực tuyến báo bằng tiếng Việt kèm gợi ý thử lại.
 - **Nhãn trung thực:** "Bộ từ 4800 TOEIC" đổi thành **"Bộ từ gốc TOEIC (400 từ)"**; "4800 Visual TOEIC Words" là sách riêng của người học, xem ở Từ điển Hình ảnh.

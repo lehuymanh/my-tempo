@@ -131,6 +131,7 @@
     let closed = false;
     let focusTimer = 0;
     let closeTimer = 0;
+    let offRoute = null;
     const finishDom = () => {
       if (closeTimer) { clearTimeout(closeTimer); closeTimer = 0; }
       if (closingCleanup === finishDom) closingCleanup = null;
@@ -146,6 +147,7 @@
         }
         closed = true;
         if (focusTimer) { clearTimeout(focusTimer); focusTimer = 0; }
+        if (offRoute) { offRoute(); offRoute = null; }
         document.removeEventListener('keydown', onKey);
         const exitMs = immediate || (TA.motion && typeof TA.motion.reduced === 'function' && TA.motion.reduced()) ? 0 : 160;
         if (exitMs === 0) finishDom();
@@ -169,7 +171,11 @@
       if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) { e.preventDefault(); api.close(); }
       if (e.key === 'Tab') trapFocus(e, el);
     };
+    const path0 = TA.router && TA.router.current ? TA.router.current.path : null;
     document.addEventListener('keydown', onKey);
+    if (TA.bus && typeof TA.bus.on === 'function') {
+      offRoute = TA.bus.on('route:change', (p) => { if (!p || p.path !== path0) api.close(true); });
+    }
     overlay.addEventListener('click', () => api.close());
     el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => api.close()));
     activePanel = api;
@@ -333,7 +339,7 @@
 
   /**
    * Đọc một thẻ từ vựng (dùng bản ghi nếu có) hoặc một chuỗi.
-   * opts: { speed (0,6 cho "Nghe chậm"), kind: 'word' | 'sentence', accent, anchor (nút vừa bấm, để hiện nhãn) }.
+   * opts: { speed (TA.speech.slowSpeed() cho "Nghe chậm"), kind: 'word' | 'sentence', accent, anchor (nút vừa bấm, để hiện nhãn) }.
    */
   function speak(input, opts = {}) {
     if (!TA.speech || !TA.speech.canSpeak()) {
@@ -351,14 +357,14 @@
     }).catch((err) => { console.error('[speak]', err); return null; });
   }
 
-  /** Nút nghe trong trang: data-id (thẻ từ vựng) hoặc data-text, data-slow (0,6×), data-kind ('sentence'). */
+  /** Nút nghe trong trang: data-id (thẻ từ vựng) hoặc data-text, data-slow (tốc độ Nghe chậm trong Cài đặt), data-kind ('sentence'). */
   function speakFrom(button) {
     if (!button) return Promise.resolve(null);
     const d = button.dataset;
     const st = TA.store && TA.store.get();
     const item = d.id && st ? st.vocab.find((v) => v.id === d.id) : null;
     const input = item || d.text || '';
-    return speak(input, { speed: d.slow ? (TA.speech.slowRate ? TA.speech.slowRate() : TA.speech.SLOW) : undefined, kind: d.kind || (item ? 'word' : 'sentence'), accent: d.accent || undefined, anchor: button });
+    return speak(input, { speed: d.slow ? TA.speech.slowSpeed() : undefined, kind: d.kind || (item ? 'word' : 'sentence'), accent: d.accent || undefined, anchor: button });
   }
 
   const canSpeak = () => !!TA.speech && TA.speech.canSpeak();

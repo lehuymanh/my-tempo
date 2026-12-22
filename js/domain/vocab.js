@@ -32,6 +32,7 @@
     // Giọng còn lại (ipa2, chỉ nguồn "wiktionary") và khối tra từ điển (đã kiểm tra bằng dictOf): chỉ ghi khi có
     const ipa2 = text(data.ipa2, 80);
     const dict = data.dict ? dictOf({ dict: data.dict }) : null;
+    const vdRefs = refsOf(data.vdRefs);
     const card = {
       id: U.uid('w'),
       word: (data.word || '').trim(),
@@ -48,12 +49,53 @@
       date: data.date || U.todayISO(),
       sessionId: data.sessionId || null,
       source: data.source || null,        // { exerciseId, mistakeId } khi tạo từ lỗi sai
+      ...(vdRefs.length ? { vdRefs } : {}), // id mục Từ điển Hình ảnh đã tạo/bổ sung nghĩa cho thẻ (mục đầu = nguồn chính)
       srs: TA.srs.newSrs(data.date || U.todayISO()),
       createdAt: now,
       updatedAt: now,
     };
     state.vocab.push(card);
     return card;
+  }
+
+  /** Id mục sách (Từ điển Hình ảnh) hợp lệ, không trùng, tối đa 20 (vd. "p003_w01", "ox1028_3"). */
+  function refsOf(v) {
+    if (!Array.isArray(v)) return [];
+    return [...new Set(v.map((x) => String(x ?? '').trim().slice(0, 40)).filter((x) => /^[\w-]+$/.test(x)))].slice(0, 20);
+  }
+
+  const senseKey = (t) => U.fold(t).replace(/\s+/g, ' ').trim();
+
+  /** Nghĩa `vi` đã nằm trong nghĩa của thẻ chưa (so không dấu, theo từng nghĩa tách bởi ; , /). */
+  function hasSense(card, vi) {
+    const want = senseKey(vi);
+    if (!want) return true;
+    const have = String(card && card.meaning || '').split(/[;,/]/).map(senseKey);
+    return have.some((s) => s === want || (s && want.includes(s) && s.length >= want.length - 3) || (s && s.includes(want)));
+  }
+
+  /**
+   * Gộp một nghĩa từ nguồn khác (sách thứ hai, Stage khác) vào thẻ đã có như một nghĩa riêng, giữ nguyên lịch ôn:
+   * nối nghĩa bằng "; ", ghi nguồn của nghĩa ở ghi chú, thêm id mục sách (vdRefs) và nhãn. Nghĩa đã có thì chỉ thêm
+   * id mục và nhãn (không đụng nghĩa, ghi chú). Trả số nghĩa mới đã thêm (0 khi không có nghĩa mới).
+   */
+  function addSense(state, card, { vi = '', source = '', ref = '', tags = [] } = {}) {
+    if (!card) return 0;
+    const patch = {};
+    const pieces = String(vi || '').split(';').map((t) => t.trim()).filter(Boolean);
+    const fresh = [];
+    for (const p of pieces) if (!hasSense({ meaning: [card.meaning, ...fresh].filter(Boolean).join('; ') }, p)) fresh.push(p);
+    if (fresh.length) {
+      patch.meaning = [card.meaning, ...fresh].filter(Boolean).join('; ').slice(0, 500);
+      if (source) patch.note = [card.note, `Nghĩa “${fresh.join('; ')}”: ${source}`].filter(Boolean).join(' · ').slice(0, 1000);
+    }
+    const refs = refsOf([...(card.vdRefs || []), ref]);
+    if (refs.length !== (card.vdRefs || []).length) patch.vdRefs = refs;
+    const prevTags = Array.isArray(card.tags) ? card.tags : [];
+    const mergedTags = [...new Set([...prevTags, ...(tags || []).map((t) => String(t || '').trim()).filter(Boolean)])];
+    if (mergedTags.length > prevTags.length) patch.tags = mergedTags;
+    if (Object.keys(patch).length) update(state, card.id, patch);
+    return fresh.length;
   }
 
   /**
@@ -739,7 +781,7 @@
 
   /**
    * Họ từ để hiện (bảng họ từ) và làm thẻ "Dạng từ": họ từ của tài liệu (family); không có thì họ từ trong khối tra từ điển
-   * (dict.family, liên kết phái sinh của WordNet) với chính từ đó ở đầu (docs/ke-hoach-v3.md §A1: không chép sang family).
+   * (dict.family, liên kết phái sinh của WordNet) với chính từ đó ở đầu (docs/luu-tru/ke-hoach-v3.md §A1: không chép sang family).
    */
   function familyFor(item) {
     const own = familyOf(item);
@@ -902,7 +944,7 @@
 
   TA.vocab = {
     ACCENTS, MEDIA_KEYS, DICT_SOURCES,
-    add, update, remove, findDuplicate, sameWord, wordIndex, normPos, wordKey, wordKeys, parseBulk, parseDelimited, mapDelimitedRows, importRows, search, highlight,
+    add, update, remove, hasSense, addSense, refsOf, findDuplicate, sameWord, wordIndex, normPos, wordKey, wordKeys, parseBulk, parseDelimited, mapDelimitedRows, importRows, search, highlight,
     audioOf, hasAudio, imageOf, emojiOf, familyOf, familyFor, dictOf, contentMedia, applyMedia, credits, ipaCredits, setImageFile,
     isMistake, inflections, clozeRe, cloze, clozeParts, extraOk,
   };

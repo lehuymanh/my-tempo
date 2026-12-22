@@ -89,6 +89,7 @@ function load(extra = FEATURES, { reduced = false } = {}) {
     innerWidth: 1366,
     innerHeight: 768,
     addEventListener() {},
+    removeEventListener() {},
     TA_CONTENT: null,
     matchMedia: (q) => ({ matches: q.includes('prefers-reduced-motion') ? reduced : false }),
   };
@@ -341,7 +342,8 @@ test('Giao diện Sổ ghi chú & Nhật ký (#/notes): liên kết điều hư�
   const { TA, document, docListeners } = load();
   const html = read('index.html');
   assert.match(html, /id="menu-add"[\s\S]*data-cmd="new-journal"[\s\S]*data-cmd="new-note"/);
-  assert.match(html, /id="menu-more"[\s\S]*href="#\/notes"/);
+  // v8-5: Ghi chú nằm trong nhóm Kho của thanh điều hướng (không còn menu ⋯)
+  assert.equal(TA.registry.pages().find((p) => p.id === 'notes').nav.section, 'kho');
 
   const s = TA.store.defaults();
   TA.vocab.add(s, { word: 'negotiate', meaning: 'đàm phán', date: TA.util.todayISO() });
@@ -351,14 +353,15 @@ test('Giao diện Sổ ghi chú & Nhật ký (#/notes): liên kết điều hư�
     notes: { cues: 'Clause vs Phrase', main: 'Although vs Despite', summary: 'Check verb' },
   });
 
-  const vocabHtml = String(TA.registry.pages().find((p) => p.id === 'vocab').render({ state: s, query: {} }));
-  assert.match(vocabHtml, /class="subnav"[\s\S]*href="#\/notes"/);
 
   const notesPage = TA.registry.pages().find((p) => p.id === 'notes');
+  // Mục Ghi chép hợp nhất ghi chú Cornell từ buổi học
+  const indexHtml = String(notesPage.render({ state: s, query: {} }));
+  assert.match(indexHtml, /Part 5/);
+  assert.match(indexHtml, /session\/ss_1\?tab=notes/);
+  // Trang Ghi chép (soạn nhật ký mới) giữ chip từ FSRS & nút tạo thẻ nhanh
   const notesHtml = String(notesPage.render({ state: s, query: { new: 'journal' } }));
-  assert.match(notesHtml, /class="subnav"[\s\S]*href="#\/vocab"/);
   assert.match(notesHtml, /data-note-target="negotiate"/);
-  assert.match(notesHtml, /Ghi chú Cornell từ buổi học \(1\)/);
   assert.match(notesHtml, /data-note-to-card/);
 
   // Mô phỏng mount + live FSRS + guard + Ctrl+S
@@ -388,13 +391,13 @@ test('Giao diện Sổ ghi chú & Nhật ký (#/notes): liên kết điều hư�
   root.querySelectorAll = (sel) => (sel === '[data-note-target]' ? [chipNeg, chipBud] : []);
 
   let guardFn = () => false;
-  let cleanupFn = null;
+  const cleanups = [];
   let navQuery = null;
   notesPage.mount(root, {
     state: s,
     query: { new: 'journal' },
     guard(fn) { guardFn = fn; },
-    cleanup(fn) { cleanupFn = fn; },
+    cleanup(fn) { cleanups.push(fn); },
     on() {},
     setQuery(q) { navQuery = q; },
   });
@@ -416,6 +419,6 @@ test('Giao diện Sổ ghi chú & Nhật ký (#/notes): liên kết điều hư�
   assert.deepEqual(clone(s.notes[0].usedWords), ['negotiate', 'budget']);
   assert.equal(navQuery.id, s.notes[0].id);
 
-  cleanupFn();
+  for (const fn of cleanups) fn();
   assert.equal((docListeners.get('keydown') || []).length, 0);
 });

@@ -36,7 +36,10 @@ DEFAULT_ROUTES = [
     "#/mistakes",
     "#/notes",
     "#/dictation",
-    "#/practice",
+    "#/de-sach",
+    "#/practice",  # tên cũ, vẫn mở Đề & sách
+    "#/calendar",
+    "#/review",
     "#/settings",
     "#/sw",
     "#/visual-dict",
@@ -66,7 +69,7 @@ MOTION_VIEWPORTS = {"1366x768", "1920x1080", "375x812"}
 THEMES = ["light", "dark"]
 MOTIONS = ["full", "subtle", "off"]
 CLS_LIMIT = 0.05
-ALLOWED_EXTERNAL_HOSTS = {"fonts.googleapis.com", "fonts.gstatic.com"}
+ALLOWED_EXTERNAL_HOSTS: set[str] = set()  # v8-5: không còn gọi Google Fonts
 
 CLS_INIT_SCRIPT = """
 (() => {

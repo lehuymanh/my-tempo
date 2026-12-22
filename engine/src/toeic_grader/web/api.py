@@ -16,6 +16,7 @@ from toeic_grader.web.routes.common import (
     _scrub,
     _too_big,
 )
+from toeic_grader.web.routes.dictation import DictationYoutubeBody
 from toeic_grader.web.routes.exams import (
     RenameBody,
     RestoreBody,
@@ -33,6 +34,7 @@ from toeic_grader.web.routes.pronunciation import (
     PhoneFeedbackBody,
     TtsDownloadBody,
     TtsSpeakBody,
+    TtsWarmupBody,
 )
 from toeic_grader.web.routes.writing import WritingAnswer, WritingStart
 
@@ -43,6 +45,7 @@ __all__ = [
     "ApiGradeBody",
     "ApiKeyBody",
     "CodeGradeBody",
+    "DictationYoutubeBody",
     "OpenFolderBody",
     "PhoneFeedbackBody",
     "RenameBody",
@@ -52,6 +55,7 @@ __all__ = [
     "TranscribeBody",
     "TtsDownloadBody",
     "TtsSpeakBody",
+    "TtsWarmupBody",
     "WritingAnswer",
     "WritingStart",
     "YoutubeImportBody",

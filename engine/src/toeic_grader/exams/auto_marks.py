@@ -243,8 +243,15 @@ def _gap_score(prev: _Label, prev_ev: ToneEvent, cur: _Label, cur_ev: ToneEvent)
     """Score of placing `cur` on `cur_ev` right after `prev` on `prev_ev`."""
     gap = cur_ev.start - prev_ev.end
     if prev.kind == "resp":
-        # Nothing of the schedule happens inside the video's own answer window.
-        return 0.0 if gap >= STANDARD[prev.q].resp_s - 1.5 else BAD_GAP
+        resp_s = float(STANDARD[prev.q].resp_s)
+        min_gap = max(5.0, 0.3 * resp_s)
+        if gap < min_gap:
+            return BAD_GAP
+        if gap >= resp_s - 1.5:
+            return 0.0
+        # Smooth preference toward the standard response window for short sample answers.
+        span = max(1.0, (resp_s - 1.5) - min_gap)
+        return -0.5 * (1.0 - min(1.0, (gap - min_gap) / span))
     if prev.kind == "prep":
         if cur.kind != "resp" or cur.q != prev.q:
             return BAD_GAP
@@ -480,6 +487,54 @@ def steady_start(samples: list[tuple[float, np.ndarray]], ref: np.ndarray) -> fl
     return None
 
 
+def _sample_answer_bounds(
+    level: np.ndarray,
+    start: float,
+    upper_bound: float,
+    speech_db: float,
+    *,
+    has_next: bool,
+) -> tuple[float, float]:
+    """Find (answer_end, next_start) in [start, upper_bound] when resp.end is None.
+
+    When a sustained silence (>= 0.8 s) separates earlier speech from the next prompt's speech
+    (>= 1.0 s), cut the sample answer at the silence start and begin the next prompt after it.
+    Otherwise trim trailing silence back from upper_bound.
+    """
+    if upper_bound <= start:
+        return start, start
+    a, b = round(start * 100), round(upper_bound * 100)
+    seg = level[a:b]
+    if len(seg) == 0:
+        return upper_bound, upper_bound
+    active = seg > speech_db
+    if has_next and float(np.mean(active)) > 0.3:
+        min_gap = 80
+        min_prompt = 100
+        min_answer = 300
+        best_gap: tuple[int, int] | None = None
+        i = min(min_answer, len(active))
+        n = len(active)
+        while i < n:
+            if active[i]:
+                i += 1
+                continue
+            j = i
+            while j < n and not active[j]:
+                j += 1
+            if j - i >= min_gap and int(np.sum(active[j:])) >= min_prompt:
+                best_gap = (i, j)
+            i = j
+        if best_gap is not None:
+            g_start, g_end = best_gap
+            return round(start + g_start / 100.0, 2), round(start + g_end / 100.0, 2)
+    voiced = np.flatnonzero(active)
+    if len(voiced) == 0:
+        return upper_bound, upper_bound
+    end = min(upper_bound, start + (int(voiced[-1]) + 1) / 100.0 + 0.1)
+    return round(max(start, end), 2), round(upper_bound, 2)
+
+
 def _speech_share(level: np.ndarray, start: float, end: float, threshold_db: float) -> float:
     a, b = int(start * 100), int(end * 100)
     seg = level[a:b]
@@ -543,7 +598,10 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
             result.missing.append(q)
             notes.append("không thấy tiếng bíp bắt đầu trả lời; đánh dấu tay")
             continue
-        play_end = round(max(prompt_start + 0.5, resp.start.start - EDGE_S), 2)
+        cut_before_beep = round(resp.start.start - EDGE_S, 2)
+        play_end = (
+            cut_before_beep if cut_before_beep > prompt_start else round(prompt_start + 0.5, 2)
+        )
         item: dict[str, Any] = {
             "q": q,
             "task": spec.task,
@@ -585,14 +643,40 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
                 notes.append(
                     f"cửa sổ trả lời trong video dài {resp.length:.0f} s (chuẩn {spec.resp_s} s)"
                 )
+            answer_end, next_start = min(duration, answer_end), min(duration, next_start)
         else:
-            answer_end = next_start = resp.start.end + spec.resp_s
-        answer_end, next_start = min(duration, answer_end), min(duration, next_start)
-        if _speech_share(level, resp.start.end, answer_end, speech_db) > 0.3:
-            item["sample_answer"] = [[round(resp.start.end, 2), round(answer_end, 2)]]
-            notes.append("cửa sổ trả lời trong video có tiếng nói, đánh dấu là trả lời mẫu")
+            upper_bound = min(duration, resp.start.end + spec.resp_s)
+            next_starts = [
+                p.start.start
+                for q_next in QUESTIONS
+                if q_next > q
+                for p in by_q.get(q_next, {}).values()
+            ]
+            if next_starts:
+                upper_bound = min(upper_bound, max(resp.start.end, min(next_starts) - EDGE_S))
+            answer_end, next_start = _sample_answer_bounds(
+                level,
+                resp.start.end,
+                upper_bound,
+                speech_db,
+                has_next=bool(next_starts),
+            )
+            if answer_end < resp.start.end + spec.resp_s - 2.0:
+                notes.append(
+                    f"cửa sổ trả lời ngắn hơn chuẩn: {answer_end - resp.start.end:.0f} s "
+                    f"(chuẩn {spec.resp_s} s)"
+                )
+        if (
+            answer_end > resp.start.end
+            and _speech_share(level, resp.start.end, answer_end, speech_db) > 0.3
+        ):
+            sa_start = round(max(resp.start.end, play_end), 2)
+            sa_end = round(min(answer_end, next_start), 2)
+            if sa_end > sa_start:
+                item["sample_answer"] = [[sa_start, sa_end]]
+                notes.append("cửa sổ trả lời trong video có tiếng nói, đánh dấu là trả lời mẫu")
         result.items.append(item)
-        prompt_start = next_start
+        prompt_start = max(next_start, answer_end)
     for q in result.missing:
         # With a beep missing, a neighbour may have taken its place (e.g. Q5 and Q6 both answer
         # for 15 s, so their beeps look alike).

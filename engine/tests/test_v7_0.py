@@ -1,4 +1,4 @@
-"""v7-0 grading fixes (docs/ke-hoach-v7.md 2.4, 2.5).
+"""v7-0 grading fixes (docs/luu-tru/ke-hoach-v7.md 2.4, 2.5).
 
 - 2.4: the get_grading_guide tool hands the pasted-message way the same grading guide that the
   Claude Code and MCP-prompt ways use (grading_prompt()).

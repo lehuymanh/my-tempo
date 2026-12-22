@@ -85,7 +85,7 @@ Quy tắc (SPEC mục 5, 14.3): không đưa vào thành phần GPL hoặc NC n�
 | Gói | Phiên bản | Giấy phép | Ghi chú |
 |---|---|---|---|
 | yt-dlp | 2026.11.23 | Unlicense | Gói PyPI chỉ có code Unlicense. Bản `.exe` đóng gói sẵn của yt-dlp có kèm GPL, app không dùng |
-| yt-dlp-ejs | 0.8.0 | Unlicense AND MIT AND ISC | Bộ giải thử thách JavaScript của YouTube |
+| yt-dlp-ejs | 0.9.0 | Unlicense AND MIT AND ISC | Bộ giải thử thách JavaScript của YouTube |
 | deno | 2.9.8 | MIT | Bản Deno chính thức đóng gói cho pip; trình chạy JavaScript yt-dlp cần cho YouTube |
 | brotli | 1.2.1 | MIT | yt-dlp |
 | pycryptodomex | 3.24.2 | BSD-2-Clause, Public Domain | yt-dlp |
@@ -125,7 +125,7 @@ Chỉ dùng để đo thử ở Giai đoạn 5-PA (nhóm `pa` và `scripts/pa0_*
 Từ bản 0.5.0, bộ cài kèm bản INT8 của `wav2vec2-xlsr-53-espeak-cv-ft` (xem bảng phát hành ở trên). ZIPA và
 wav2vec2-lv-60 chỉ dùng để so sánh, không phát hành.
 
-### Thêm ở Giai đoạn W (TOEIC Writing, docs/PLAN_WRITING.md)
+### Thêm ở Giai đoạn W (TOEIC Writing, docs/luu-tru/PLAN_WRITING.md)
 
 | Gói | Phiên bản | Giấy phép | Ghi chú |
 |---|---|---|---|

@@ -1,5 +1,5 @@
 /**
- * Lõi chép chính tả (docs/ke-hoach-v3.md §B1): hàm thuần, không đụng DOM, kho dữ liệu hay mạng.
+ * Lõi chép chính tả (docs/luu-tru/ke-hoach-v3.md §B1): hàm thuần, không đụng DOM, kho dữ liệu hay mạng.
  * Trang chép (js/features/dictation.js), tab "Chép chính tả" của buổi học và lệnh `node tools/content.mjs dictation`
  * (tools/lib/dictation.mjs nạp CHÍNH tệp này qua tools/lib/domain-loader.mjs) dùng chung một mã: sửa ở đây là sửa cả ba.
  * Bản ghi bài chép và tiến độ: js/domain/dictations.js (TA.dictations).
@@ -27,7 +27,7 @@
 (function (TA) {
   'use strict';
 
-  // ---------- Tham số (docs/ke-hoach-v3.md §B2: stable-ts, subs2srs, Whisper) ----------
+  // ---------- Tham số (docs/luu-tru/ke-hoach-v3.md §B2: stable-ts, subs2srs, Whisper) ----------
   const PARAMS = Object.freeze({
     GAP_BREAK: 1.0,        // giây: hai cue cách nhau hơn mức này thì ngắt câu (B2, phụ đề)
     MAX_DUR: 12,           // giây: câu dài hơn thì tách ở dấu phẩy, liên từ (B2)
@@ -60,6 +60,19 @@
   for (const p of ['you', 'we', 'they', 'who', 'what', 'there']) CONTRACTIONS[`${p}'re`] = [p, 'are'];
   for (const v of ['is', 'are', 'was', 'were', 'do', 'does', 'did', 'have', 'has', 'had', 'would', 'could', 'should', 'must', 'need', 'might']) {
     CONTRACTIONS[`${v}n't`] = [v, 'not'];
+  }
+  /** Tha bỏ dấu nháy đơn cho dạng rút gọn KHÔNG mơ hồ (KHÔNG bao gồm its, well, ill, were, hell, shed, shell, wed, id). */
+  for (const [plain, ap] of [
+    ['dont', "don't"], ['cant', "can't"], ['wont', "won't"], ['im', "i'm"],
+    ['didnt', "didn't"], ['doesnt', "doesn't"], ['isnt', "isn't"], ['arent', "aren't"],
+    ['wasnt', "wasn't"], ['werent', "weren't"], ['hasnt', "hasn't"], ['havent', "haven't"],
+    ['hadnt', "hadn't"], ['wouldnt', "wouldn't"], ['couldnt', "couldn't"], ['shouldnt', "shouldn't"],
+    ['thats', "that's"], ['theres', "there's"], ['whats', "what's"],
+    ['youre', "you're"], ['youve', "you've"], ['youll', "you'll"],
+    ['theyre', "they're"], ['theyve', "they've"], ['theyll', "they'll"],
+    ['weve', "we've"], ['hes', "he's"], ['shes', "she's"], ['whos', "who's"], ['lets', "let's"],
+  ]) {
+    CONTRACTIONS[plain] = CONTRACTIONS[ap];
   }
   /** Từ đứng trước 's mà 's là is/has (không phải sở hữu cách). Từ khác giữ nguyên, chỉ bỏ dấu nháy. */
   const S_STEMS = new Set(['it', 'he', 'she', 'that', 'what', 'there', 'here', 'who', 'where', 'how', 'when', 'why',
@@ -243,13 +256,27 @@
     if (m) return [{ t: numStr(m[2]) }, { t: CURRENCY[m[1]] }];
     m = s.match(/^(\d[\d,]*(?:\.\d+)?)%$/);
     if (m) return [{ t: numStr(m[1]) }, { t: 'percent' }];
-    m = s.match(/^(\d{1,2}):(\d{2})$/);
-    if (m) return [{ t: String(Number(m[1])) }, { t: m[2] === '00' ? 'oclock' : String(Number(m[2])) }];
+    m = s.match(/^(\d{1,2}):(\d{2})(?:([ap])\.?m\.?)?$/);
+    if (m) {
+      const toks = [{ t: String(Number(m[1])) }, { t: m[2] === '00' ? 'oclock' : String(Number(m[2])) }];
+      if (m[3]) toks.push({ t: `${m[3]}m` });
+      return toks;
+    }
     const out = [];
-    for (let part of s.split(/[-/]+/)) {
+    const DOTTED_ABBR = /^(?:\p{L}{1,2}\.)+\p{L}\.?$/u;
+    const splitParts = s.split(/(?:[-/‐‑‒–—−]+|(?<=\p{L})(?:[,;:?!"]+|\.{2,})(?=\p{L}))/u);
+    for (let part of splitParts) {
       if (!part) continue;
       if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(part)) part = numStr(part);
-      if (/^[\p{L}.]+$/u.test(part) && part.includes('.')) part = part.replace(/\./g, '');   // a.m. → am, U.S. → us
+      if (/^[\p{L}.]+$/u.test(part) && part.includes('.')) {
+        if (DOTTED_ABBR.test(part) || /^\p{L}+\.$/u.test(part)) part = part.replace(/\./g, '');   // a.m. → am, U.S. → us, Mr. → mr
+        else {
+          for (const sub of part.split(/\.+/)) {
+            if (sub) out.push(...expand(sub));
+          }
+          continue;
+        }
+      }
       part = part.replace(/[^\p{L}\p{N}'.&]/gu, '').replace(/(?<!\d)\.|\.(?!\d)/g, '').replace(/^'+|'+$/g, '');
       if (!part) continue;
       if (part.includes('&')) {

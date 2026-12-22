@@ -1,5 +1,5 @@
 /**
- * `mock fill` mở rộng (docs/ke-hoach-v3.md mục 0.2 việc 2; docs/agent/de-thi.md mục 4): lời thoại Part 3–4 từ bản lời thoại (khối
+ * `mock fill` mở rộng (docs/luu-tru/ke-hoach-v3.md mục 0.2 việc 2; docs/agent/de-thi.md mục 4): lời thoại Part 3–4 từ bản lời thoại (khối
  * "Questions 32-34 refer to the following conversation." rồi các lượt nói; mỗi câu của khối nhận cùng một `transcript`), và đoạn kép,
  * đoạn ba Part 7 tách bằng tiêu đề "### Văn bản 1", "### Văn bản 2" (một passage, đúng quy ước schema). Kiểm: bộ phân tích thuần
  * (parseConversation, parsePassagesReport), fillMock (gán, cảnh báo và không gán khi mơ hồ, không ghi đè), lệnh trên bản sao tạm của dự án

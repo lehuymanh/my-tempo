@@ -424,7 +424,8 @@ class YoutubeImportBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     url: str = Field(min_length=1, max_length=2000)
-    quality: Literal["fast", "best"] = "fast"
+    # "720" | "1080"; "fast" and "best" from older pages still work (720, 1080).
+    quality: Literal["720", "1080", "fast", "best"] = "720"
     writing: bool = False  # a TOEIC Writing video: make a Writing draft of its screens (W7)
 
 

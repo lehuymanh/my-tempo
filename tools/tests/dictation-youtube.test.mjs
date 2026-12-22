@@ -1,5 +1,5 @@
 /**
- * YouTube nhúng cho bài chép chính tả (docs/ke-hoach-v3.md §B3): mã video từ địa chỉ người học dán (TA.dictations.youtubeId), bảng
+ * YouTube nhúng cho bài chép chính tả (docs/luu-tru/ke-hoach-v3.md §B3): mã video từ địa chỉ người học dán (TA.dictations.youtubeId), bảng
  * "Show transcript" (TA.subtitles.fromPaste, detect), trình phát nhúng điều khiển bằng postMessage (js/features/dictation-youtube.js)
  * với cửa sổ, iframe, đồng hồ giả: bắt tay "listening", infoDelivery, dừng ở cuối câu, bỏ tin sai nguồn gốc hoặc sai iframe, báo lỗi
  * sau thời gian chờ, gỡ listener khi huỷ, giữ iframe qua lần vẽ lại (moveBefore); không tạo iframe khi chưa đồng ý hoặc mở bằng
@@ -251,7 +251,7 @@ test('Trình phát YouTube: không tạo iframe khi mở bằng index.html hoặ
   const src = new URL(fr.attrs.src);
   assert.equal(src.origin, ORIGIN);
   assert.equal(src.pathname, `/embed/${VID}`);
-  assert.deepEqual(Object.fromEntries(src.searchParams), { enablejsapi: '1', origin: 'http://127.0.0.1:5180', controls: '1', rel: '0', playsinline: '1', modestbranding: '1' });
+  assert.deepEqual(Object.fromEntries(src.searchParams), { enablejsapi: '1', origin: 'http://127.0.0.1:5180', controls: '1', rel: '0', playsinline: '1', modestbranding: '1', cc_load_policy: '0', iv_load_policy: '3' });
   assert.equal(fr.attrs.allow, 'autoplay; encrypted-media; picture-in-picture');
   assert.equal(fr.attrs.referrerpolicy, 'strict-origin-when-cross-origin');
   assert.equal(fr.attrs.sandbox, undefined, 'không sandbox: trình phát cần script của chính nó');
@@ -293,7 +293,16 @@ test('Trình phát YouTube: bắt tay "listening" tới khi có onReady; bỏ ti
   // onReady: thôi gửi "listening", đăng ký sự kiện như iframe_api
   A.say({ event: 'onReady' });
   assert.equal(y.status, 'ready');
-  assert.deepEqual(funcs(A.sent()), [['addEventListener', 'onStateChange'], ['addEventListener', 'onError'], ['addEventListener', 'onPlaybackRateChange'], ['getAvailablePlaybackRates']]);
+  const readyCmds = funcs(A.sent());
+  assert.ok(readyCmds.some((c) => c[0] === 'addEventListener' && c[1] === 'onStateChange'));
+  assert.ok(readyCmds.some((c) => c[0] === 'addEventListener' && c[1] === 'onError'));
+  assert.ok(readyCmds.some((c) => c[0] === 'addEventListener' && c[1] === 'onPlaybackRateChange'));
+  assert.ok(readyCmds.some((c) => c[0] === 'addEventListener' && c[1] === 'onApiChange'));
+  assert.ok(readyCmds.some((c) => c[0] === 'getAvailablePlaybackRates'));
+  assert.ok(readyCmds.some((c) => c[0] === 'unloadModule' && c[1] === 'captions'));
+  assert.ok(readyCmds.some((c) => c[0] === 'unloadModule' && c[1] === 'cc'));
+  assert.ok(readyCmds.some((c) => c[0] === 'setOption' && c[1] === 'captions' && c[2] === 'track' && JSON.stringify(c[3]) === '{}'));
+  assert.ok(readyCmds.some((c) => c[0] === 'setOption' && c[1] === 'cc' && c[2] === 'track' && JSON.stringify(c[3]) === '{}'));
   const n = listening().length;
   A.clock.advance(2000);
   assert.equal(listening().length, n, 'đã bắt tay: không gửi lại');
@@ -308,7 +317,10 @@ test('Trình phát YouTube: bắt tay "listening" tới khi có onReady; bỏ ti
   A.player().contentWindow.posted.length = 0;
   let ok;
   y.play(4.8, 7.95, 0.8).then((v) => { ok = v; });
-  assert.deepEqual(funcs(A.sent()), [['setPlaybackRate', 0.75], ['seekTo', 4.8, true], ['playVideo']]);
+  const playCmds = funcs(A.sent());
+  const nonCc = playCmds.filter((c) => c[0] !== 'unloadModule' && c[0] !== 'setOption');
+  assert.deepEqual(nonCc, [['setPlaybackRate', 0.75], ['seekTo', 4.8, true], ['playVideo']]);
+  assert.ok(playCmds.some((c) => c[0] === 'unloadModule' && c[1] === 'captions'));
   assert.equal(y.playing, true);
   // Tin cũ (vị trí trước lệnh tua) không làm dừng
   A.say({ event: 'infoDelivery', info: { currentTime: 12.3, playerState: 1 } });
@@ -471,7 +483,7 @@ test('Trình phát YouTube: qua lần vẽ lại trang, iframe được đỗ ng
   assert.ok(!funcs(A.sent()).some((f) => f[0] === 'playVideo'), 'chờ trình phát mới sẵn sàng');
   A.player().dispatch('load');
   A.say({ event: 'onReady' });
-  assert.deepEqual(funcs(A.sent()).slice(-3), [['setPlaybackRate', 1], ['seekTo', 2, true], ['playVideo']]);
+  assert.deepEqual(funcs(A.sent()).filter((c) => c[0] !== 'unloadModule' && c[0] !== 'setOption').slice(-3), [['setPlaybackRate', 1], ['seekTo', 2, true], ['playVideo']]);
   // Tải lại bất ngờ (load khi đang sẵn sàng): bắt tay lại
   A.player().dispatch('load');
   assert.equal(y.status, 'loading');
@@ -491,7 +503,7 @@ test('Trình phát YouTube: giao diện như <video> cho Đánh dấu câu (curr
   const fn = (e) => ticks.push(e.currentTime);
   m.addEventListener('timeupdate', fn);
   y.playAll(0);
-  assert.deepEqual(funcs(A.sent()).slice(-2), [['seekTo', 0, true], ['playVideo']]);
+  assert.deepEqual(funcs(A.sent()).filter((c) => c[0] !== 'unloadModule' && c[0] !== 'setOption').slice(-2), [['seekTo', 0, true], ['playVideo']]);
   assert.equal(m.paused, false);
   A.say({ event: 'onStateChange', info: 1 });
   A.say({ event: 'infoDelivery', info: { currentTime: 3 } });
@@ -600,7 +612,7 @@ test('Trang #/dictation/:id với bài YouTube: index.html báo cần Nhip.cmd; 
   assert.equal(A.iframes().length, 1, 'cùng một iframe (không tạo lại)');
   assert.equal(box2.children[0], P.player.yt.wrap);
   await new Promise((r) => setTimeout(r, 90));   // câu mới tự phát một lần
-  assert.deepEqual(funcs(A.sent()).slice(-3), [['setPlaybackRate', 1], ['seekTo', 0.8, true], ['playVideo']]);
+  assert.deepEqual(funcs(A.sent()).filter((c) => c[0] !== 'unloadModule' && c[0] !== 'setOption').slice(-3), [['setPlaybackRate', 1], ['seekTo', 0.8, true], ['playVideo']]);
   // Nghe lại, nghe chậm (0,8× → 0,75×), lùi 2 giây
   c.fire('click', '[data-action="replay"]');
   await settle();
@@ -639,7 +651,7 @@ test('Trang #/dictation/:id với bài YouTube: index.html báo cần Nhip.cmd; 
   page.mount(fakeRoot({ '[data-player]': A.doc.box(), '[data-time]': timeEl }), c);
   c.fire('click', '[data-action="mark-start"]');
   await settle();
-  assert.deepEqual(funcs(A.sent()).slice(-2), [['seekTo', 0, true], ['playVideo']]);
+  assert.deepEqual(funcs(A.sent()).filter((c) => c[0] !== 'unloadModule' && c[0] !== 'setOption').slice(-2), [['seekTo', 0, true], ['playVideo']]);
   A.say({ event: 'onStateChange', info: 1 });
   A.say({ event: 'infoDelivery', info: { currentTime: 1.05 } });
   assert.equal(timeEl.textContent, '0:01,1', 'đồng hồ của màn Đánh dấu câu theo trình phát YouTube');

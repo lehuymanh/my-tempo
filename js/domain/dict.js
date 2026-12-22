@@ -1,5 +1,5 @@
 /**
- * Từ điển trong ứng dụng (docs/ke-hoach-v3.md §A1, §A2).
+ * Từ điển trong ứng dụng (docs/luu-tru/ke-hoach-v3.md §A1, §A2).
  *  - Lõi offline data/tu-dien-loi.js (tools/dict-build.mjs sinh, khoảng 3,6 MB; hình dữ liệu ở đầu tools/lib/dict-core.mjs):
  *    nạp lười bằng một thẻ <script> chèn vào trang lần đầu cần (ensureCore, khi mở panel từ), nên chạy cả khi mở bằng
  *    index.html (file://), không dùng fetch. Chưa nạp thì các hàm tra trả rỗng hoặc null ngay, không chờ.

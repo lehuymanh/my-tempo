@@ -124,14 +124,11 @@
         <div class="segmented segmented--wrap" role="group" aria-labelledby="sp-accent">${[...S.ACCENTS, 'rotate'].map((a) => html`<button type="button" data-speech-accent="${a}" aria-pressed="${sp.accent === a}">${a === 'rotate' ? 'Xoay vòng' : S.NAME[a]}</button>`)}</div>
         <span class="field__hint">Xoay vòng: mỗi lần nghe đổi sang giọng khác (Mỹ, Anh, Úc, Canada) như đề TOEIC; vùng chưa có giọng và chưa có bản ghi thì bỏ qua.</span></div>
       <div class="field"><span class="field__label" id="sp-speed">Tốc độ</span>
-        <div class="segmented" role="group" aria-labelledby="sp-speed">${S.SPEEDS.map((v) => html`<button type="button" data-speech-speed="${v}" aria-pressed="${sp.speed === v}">${String(v).replace('.', ',')}×</button>`)}</div>
-        <span class="field__hint">Giọng Neural &amp; Natural đổi tốc độ mượt; giọng Windows SAPI cũ chỉ đổi theo nấc gần đúng.</span></div>
-      <div class="field"><span class="field__label" id="sp-slow">Tốc độ nút “Nghe chậm”</span>
-        <div class="segmented" role="group" aria-labelledby="sp-slow">${(S.SLOW_RATES || [0.75, 0.85, 0.9]).map((v) => {
-          const curSlow = S.slowRate ? S.slowRate(state) : (Number(state.settings.speechSlowRate) || 0.85);
-          return html`<button type="button" data-speech-slow="${v}" aria-pressed="${curSlow === v}">${String(v).replace('.', ',')}×</button>`;
-        })}</div>
-        <span class="field__hint">Mặc định 0,85× giúp nghe rõ âm cuối mà không méo tiếng.</span></div>
+        <div class="segmented" role="group" aria-labelledby="sp-speed">${S.SPEEDS.map((v) => html`<button type="button" data-speech-speed="${v}" aria-pressed="${sp.speed === v}">${S.speedText(v)}</button>`)}</div>
+        <span class="field__hint">Tốc độ đọc thường. Giọng Neural &amp; Natural đổi tốc độ mượt; giọng Windows SAPI cũ chỉ đổi theo nấc gần đúng.</span></div>
+      <div class="field"><span class="field__label" id="sp-slow">Nút “Nghe chậm”</span>
+        <div class="segmented" role="group" aria-labelledby="sp-slow">${S.SLOW_SPEEDS.map((v) => html`<button type="button" data-speech-slow="${v}" aria-pressed="${S.slowSpeed() === v}">${S.speedText(v)}</button>`)}</div>
+        <span class="field__hint">Tốc độ của nút chậm cạnh nút nghe ở thẻ từ, ôn tập, Từ điển Hình ảnh và bài chữa Nói. Bản ghi giọng người thật không chậm hơn 0,6×.</span></div>
       <div class="field"><span class="field__label">Giọng trình duyệt theo vùng (dự phòng)</span>
         <div class="voice-rows">${S.ACCENTS.map((a) => voiceRow(a, voices, sp, av[a]))}</div>
         ${voices.length ? '' : html`<span class="field__hint">Đang tải danh sách giọng của trình duyệt…</span>`}</div>
@@ -269,7 +266,7 @@
 
   // ---------- Từ điển ----------
   /**
-   * Cài đặt → Từ điển (docs/ke-hoach-v3.md §A1): settings.dict = { online, autoLookup }. Tra trực tuyến chỉ có khi mở bằng
+   * Cài đặt → Từ điển (docs/luu-tru/ke-hoach-v3.md §A1): settings.dict = { online, autoLookup }. Tra trực tuyến chỉ có khi mở bằng
    * Nhip.cmd (máy chủ gọi Wiktionary, Datamuse); tự tra chỉ dùng lõi trên máy, trừ khi bật cả tra trực tuyến.
    */
   function dictSection(state) {
@@ -432,7 +429,7 @@
 
   // ---------- Chép chính tả ----------
   /**
-   * Cài đặt → Chép chính tả (settings.dictation): cho phép nhúng YouTube (youtubeConsent, docs/ke-hoach-v3.md §B3; chỉ khi mở bằng
+   * Cài đặt → Chép chính tả (settings.dictation): cho phép nhúng YouTube (youtubeConsent, docs/luu-tru/ke-hoach-v3.md §B3; chỉ khi mở bằng
    * Nhip.cmd). Tốc độ, chế độ gõ, gợi ý, hiện hình chọn ở màn giới thiệu của bài chép và được nhớ tại đây.
    */
   function dictationSection(state) {
@@ -450,6 +447,7 @@
 
   TA.registry.page({
     id: 'settings', path: '/settings', title: 'Cài đặt',
+    nav: { section: 'khac', label: 'Cài đặt', icon: 'sliders', order: 90, keywords: 'muc tieu lich lop giao dien du lieu sao luu', also: ['credits'] },
     render(ctx) {
       const state = ctx.state;
       const st = state.settings;
@@ -751,11 +749,7 @@
 
       ctx.on('click', '[data-speech-accent]', (e, b) => setSpeech((sp) => { sp.accent = b.dataset.speechAccent; }));
       ctx.on('click', '[data-speech-speed]', (e, b) => setSpeech((sp) => { sp.speed = Number(b.dataset.speechSpeed); }));
-      ctx.on('click', '[data-speech-slow]', (e, b) => {
-        const r = Number(b.dataset.speechSlow);
-        TA.store.update((s) => { s.settings.speechSlowRate = r; });
-        redrawSpeech();
-      });
+      ctx.on('click', '[data-speech-slow]', (e, b) => setSpeech((sp) => { sp.slowSpeed = Number(b.dataset.speechSlow); }));
       ctx.on('change', '[data-voice]', (e, el) => setSpeech((sp) => { sp.voices = { ...sp.voices, [el.dataset.voice]: el.value || null }; }));
       ctx.on('change', '[data-neural-voice]', (e, el) => setSpeech((sp) => { sp.neuralVoices = { ...(sp.neuralVoices || { us: 'af_heart', uk: 'bf_emma' }), [el.dataset.neuralVoice]: el.value }; }));
       ctx.on('change', '[data-speech-opt]', (e, el) => setSpeech((sp) => { sp[el.dataset.speechOpt] = el.checked; }));
@@ -1100,6 +1094,8 @@
           message: 'Buổi học, ghi chú, từ vựng, tiến độ ôn, bài tập, tệp đính kèm và ảnh từ vựng trong thư mục du-lieu/ sẽ bị xoá. Hồ sơ và cài đặt về mặc định. Không hoàn tác được trong ứng dụng.',
           choices: [
             { name: 'sw', label: 'Xoá cả bài Nói & Viết', hint: 'Bản ghi âm, bài viết, điểm và đề bạn tự thêm (du-lieu/noi-viet/). Cấu hình và model giữ nguyên; đề mẫu được cài lại.' },
+            { name: 'books', label: 'Xoá cả sách Từ điển Hình ảnh đã nhập', hint: 'Ảnh trang sách và danh sách từ của các gói sách (tai-lieu/visual-toeic), kể cả các bản sách cũ Nhịp giữ lại sau mỗi lần nhập. Muốn dùng lại thì nhập lại tệp gói sách.' },
+            { name: 'content', label: 'Xoá cả bài học và bộ đề đã thêm', hint: 'Bài học, bộ đề đã nhập và tệp gốc của chúng (content/sessions/, tai-lieu/). Muốn dùng lại thì nhập lại tệp gói đề.' },
             { name: 'backups', label: 'Xoá cả bản sao lưu trên máy', hint: 'Các tệp trong du-lieu/sao-luu/. Không tick thì Nhịp giữ chúng và ghi thêm một bản dữ liệu học (không gồm tệp đính kèm) ngay trước khi xoá. Bản trong thư mục đồng bộ (OneDrive…) và tệp .json đã xuất không bị đụng tới.' },
           ],
           confirmLabel: 'Xoá', danger: true,
@@ -1112,17 +1108,25 @@
         let out = null;
         try {
           if (!server) { try { await TA.storage.files.clear(); } catch { /* không có IndexedDB */ } }
-          out = await TA.store.reset(server ? { sw: !!ok.sw, backups: !!ok.backups } : {});
+          out = await TA.store.reset(server ? { sw: !!ok.sw, backups: !!ok.backups, books: !!ok.books, content: !!ok.content } : {});
         } catch (err) {
           TA.ui.toast(`Chưa xoá được: ${(err && (err.userMessage || err.message)) || 'lỗi không rõ'}`, { type: 'error', timeout: 8000 });
           return;
         }
         ctx.navigate('/');
         if (!server || !out) { TA.ui.toast('Đã xoá toàn bộ dữ liệu'); return; }
-        const parts = ['dữ liệu học và tệp đính kèm', out.removed && out.removed.sw ? 'bài Nói & Viết' : '', out.removed && out.removed.backups ? 'bản sao lưu trên máy' : ''].filter(Boolean);
+        const rm = out.removed || {};
+        const parts = ['dữ liệu học và tệp đính kèm', rm.sw ? 'bài Nói & Viết' : '', rm.books ? 'sách Từ điển Hình ảnh' : '', rm.content ? 'bài học và bộ đề đã thêm' : '', rm.backups ? 'bản sao lưu trên máy' : ''].filter(Boolean);
         const kept = out.safetyBackup ? ` Bản dữ liệu học ngay trước khi xoá: ${out.safetyBackup}.` : '';
         const miss = (out.notRemoved || []).length ? ` Chưa xoá được (đang bị chương trình khác giữ): ${out.notRemoved.slice(0, 3).join(', ')}${out.notRemoved.length > 3 ? '…' : ''}.` : '';
-        TA.ui.toast(`Đã xoá ${parts.join(', ')}.${kept}${miss}`, { type: miss ? 'error' : undefined, timeout: kept || miss ? 9000 : undefined });
+        const msg = `Đã xoá ${parts.join(', ')}.${kept}${miss}`;
+        // Sách, bài học đã nạp sẵn trong trang (data/content.js, catalog sách): tải lại để trang không còn hiện chúng
+        if ((rm.books || rm.content) && !miss) {
+          try { sessionStorage.setItem('nhip:flash', msg); } catch { /* chế độ riêng tư */ }
+          location.reload();
+          return;
+        }
+        TA.ui.toast(msg, { type: miss ? 'error' : undefined, timeout: kept || miss ? 9000 : undefined });
       });
 
     },

@@ -1,5 +1,5 @@
 /**
- * Tạo bài chép chính tả từ video (hoặc âm thanh) + phụ đề: #/dictation/new (docs/ke-hoach-v3.md §B2; ADR-005).
+ * Tạo bài chép chính tả từ video (hoặc âm thanh) + phụ đề: #/dictation/new (docs/luu-tru/ke-hoach-v3.md §B2; ADR-005).
  * Bốn bước:
  *   1. Tệp phương tiện: đọc thời lượng, canPlayType, gợi ý chuyển sang MP4 khi trình duyệt không phát được.
  *   2. Phụ đề: kéo thả tệp hoặc dán lời thoại; nhận dạng định dạng, bảng mã; xem 10 cue đầu; chọn cách ghép câu, bỏ thẻ âm thanh,
@@ -44,6 +44,12 @@
   };
   const GROUP_SIZES = [5, 8, 10, 12, 15, 20];
   const LEVEL = { de: 'Dễ', vua: 'Vừa', kho: 'Khó' };
+  const WHISPER_QUALITIES = [
+    ['fast', 'Nhanh'],
+    ['standard', 'Cân bằng'],
+    ['accurate', 'Chính xác nhất'],
+  ];
+  const normQuality = (q) => (WHISPER_QUALITIES.some(([k]) => k === q) ? q : 'standard');
   const DEFAULTS = { merge: true, dropSound: true, speakers: true, dropShort: true, group: 10, offset: 0, fps: '', encoding: '' };
 
   const extOf = (name) => ((/\.([A-Za-z0-9]+)$/.exec(String(name || '')) || [])[1] || '').toLowerCase();
@@ -70,18 +76,21 @@
    */
   const fresh = () => ({
     step: 1, source: 'file', media: null, mediaError: '', ytInput: '', ytError: '', sub: null, subError: '', pasteText: '', opts: { ...DEFAULTS },
-    analysis: null, setCount: 0, selected: new Set(), open: new Set(), edits: new Map(), editing: null, title: '', sessionId: '', busy: null,
+    analysis: null, setCount: 0, selected: new Set(), open: new Set(), edits: new Map(), editing: null, title: '', autoTitle: '', sessionId: '', busy: null,
+    ytTracks: [], ytSelectedTrack: null, ytSubBusy: false, ytSubError: '', ytNeedSetup: false, ytSetupBusy: false, ytSetupMsg: '',
+    extractBusy: false, extractError: '', extractSource: '', extractQuality: 'standard', subFallbackOpen: false,
     assist: null, error: '',
   });
   let W = null;
   const st = () => (W ||= fresh());
   let mediaSeq = 0;                      // chống race khi đổi tệp/YouTube/reset lúc probeMedia đang chạy
+  let subSeq = 0;                        // chống race khi đổi URL/track/tệp lúc tự lấy phụ đề đang chạy
   let live = null;                       // { root, ctx } của lần vẽ đang hiện; null khi đã rời trang
   const refresh = () => { if (live) live.ctx.rerender(); };
   /** Video đã chọn là video YouTube (không có tệp). */
   const isYt = () => { const w = st(); return !!(w.media && w.media.kind === 'youtube'); };
 
-  /** Phần chạy ngoài trình duyệt thật (đo tệp, gửi tệp, lưu tệp) để kiểm thử thay được. */
+  /** Phần chạy ngoài trình duyệt thật (đo tệp, gửi tệp, lưu tệp, tự lấy phụ đề) để kiểm thử thay được. */
   const deps = {
     probe: probeMedia,
     server: () => !!(TA.storage && TA.storage.mode === 'server'),
@@ -89,6 +98,29 @@
     putFile: (file) => TA.storage.files.put(file),
     filesAvailable: () => TA.storage.files.available(),
     removeFile: (id) => TA.storage.files.remove(id),
+    fetchYoutubeSubtitles: (payload) => TA.sw.api.post('/dictation/youtube-subtitles', payload),
+    extractSubtitles: (file, opts) => {
+      const fd = new FormData();
+      fd.append('file', file);
+      if (opts && opts.mode) fd.append('mode', opts.mode);
+      fd.append('quality', normQuality(opts && opts.quality));
+      return TA.sw.api.post('/dictation/extract-subtitles', fd);
+    },
+    installYoutube: async () => {
+      const res = await fetch('/api/sw-youtube-setup', {
+        method: 'POST',
+        headers: { 'X-Nhip': '1' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        const err = new Error((body && body.error) || `Lỗi ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return body || { ok: true };
+    },
   };
 
   // ---------- Bước 1: tệp phương tiện ----------
@@ -136,6 +168,9 @@
     if (!(file.size > 0)) { w.mediaError = 'Tệp trống.'; refresh(); return false; }
     dropPreview();
     w.source = 'file';
+    subSeq += 1;
+    w.ytTracks = []; w.ytSelectedTrack = null; w.ytSubBusy = false; w.ytSubError = ''; w.ytNeedSetup = false; w.ytSetupMsg = '';
+    w.extractBusy = false; w.extractError = ''; w.extractSource = '';
     const seq = ++mediaSeq;
     const p = (await deps.probe(file, { ext })) || {};
     if (seq !== mediaSeq || w !== st()) return false;
@@ -175,14 +210,162 @@
     }
     if (!(w.media && w.media.kind === 'youtube' && w.media.videoId === id)) {
       mediaSeq += 1;
+      subSeq += 1;
       dropPreview();
       w.media = { kind: 'youtube', videoId: id, name: `YouTube ${id}`, size: 0, type: '', ext: '', duration: null, width: 0, canPlay: '', error: '' };
       w.mediaError = '';
+      w.ytTracks = [];
+      w.ytSelectedTrack = null;
+      w.ytSubBusy = false;
+      w.ytSubError = '';
+      w.ytNeedSetup = false;
+      w.ytSetupMsg = '';
+      w.extractBusy = false;
+      w.extractError = '';
+      w.extractSource = '';
+      if (w.title && w.title === w.autoTitle) { w.title = ''; w.autoTitle = ''; }
       if (w.sub) { parseSub(); analyze(); }
       announce(`Đã chọn video YouTube ${id}`);
+      if (deps.server() && typeof deps.fetchYoutubeSubtitles === 'function') {
+        fetchYoutubeSubtitles().catch(() => {});
+      }
     }
     refresh();
     return true;
+  }
+
+  // ---------- Tự lấy phụ đề (YouTube / offline Whisper) ----------
+  const trackKey = (t) => (t ? `${t.lang || ''}:${t.kind || ''}` : '');
+  function trackDisplayLabel(t) {
+    if (!t) return '';
+    const lang = String(t.lang || '').toLowerCase();
+    if (t.kind === 'auto') return `Phụ đề tự động (${t.label || t.lang || 'auto'})`;
+    if (lang === 'en-us') return `Anh-Mỹ (${t.label || 'English (US)'})`;
+    if (lang === 'en-gb') return `Anh-Anh (${t.label || 'English (UK)'})`;
+    return String(t.label || t.lang || 'Track');
+  }
+
+  function applyAutoSubtitle(res, { nameFallback } = {}) {
+    const w = st();
+    if (!res || typeof res !== 'object') return false;
+    if (res.title && (!w.title || w.title === w.autoTitle)) {
+      w.title = String(res.title).trim().slice(0, 120);
+      w.autoTitle = w.title;
+    }
+    if (Number(res.duration_s) > 0 && w.media) {
+      w.media.duration = Number(res.duration_s);
+    }
+    if (Array.isArray(res.tracks)) w.ytTracks = res.tracks;
+    if (res.selected_track) w.ytSelectedTrack = res.selected_track;
+    if (!res.content) return false;
+    const fmt = String(res.format || '').toLowerCase();
+    const ext = fmt === 'whisper-json' || fmt === 'whisper' ? 'json' : fmt === 'json3' ? 'json3' : fmt === 'srv3' ? 'srv3' : fmt === 'srt' ? 'srt' : 'vtt';
+    const subName = nameFallback || `phu-de.${ext}`;
+    w.sub = { src: { text: String(res.content), name: subName, fromAuto: true, rawFormat: fmt }, loaded: null, needFps: false };
+    w.opts.encoding = '';
+    parseSub();
+    analyze();
+    if (w.analysis && w.analysis.segments.length) w.subFallbackOpen = false;
+    return !!w.analysis;
+  }
+
+  async function fetchYoutubeSubtitles(opts = {}) {
+    const w = st();
+    if (!deps.server() || !isYt() || !w.media) return null;
+    const seq = ++subSeq;
+    const url = w.ytInput || (YT() ? YT().watchUrl(w.media.videoId) : `https://www.youtube.com/watch?v=${w.media.videoId}`);
+    const payload = { url };
+    if (opts.accent) payload.accent = opts.accent;
+    if (opts.lang) payload.lang = opts.lang;
+    if (opts.kind) payload.kind = opts.kind;
+    w.ytSubBusy = true;
+    w.ytSubError = '';
+    w.ytNeedSetup = false;
+    refresh();
+    try {
+      const res = await deps.fetchYoutubeSubtitles(payload);
+      if (seq !== subSeq || w !== st()) return null;
+      applyAutoSubtitle(res, { nameFallback: `${w.media.videoId}.${res && res.format === 'srt' ? 'srt' : res && res.format === 'json3' ? 'json3' : 'vtt'}` });
+      if (res && res.content && w.analysis && w.analysis.segments.length) {
+        announce(`Đã lấy phụ đề YouTube (${w.analysis.segments.length} câu)`);
+      } else if (!w.subError) {
+        w.ytSubError = 'Video này chưa có phụ đề phù hợp. Bạn có thể dán lời thoại thủ công ở bước 2.';
+        w.subFallbackOpen = true;
+      }
+      return res;
+    } catch (err) {
+      if (seq !== subSeq || w !== st()) return null;
+      const status = err && Number(err.status);
+      w.ytNeedSetup = status === 503;
+      w.ytSubError = (err && (err.userMessage || err.message)) || 'Không lấy được phụ đề tự động từ YouTube.';
+      w.subFallbackOpen = true;
+      return null;
+    } finally {
+      if (seq === subSeq && w === st()) {
+        w.ytSubBusy = false;
+        refresh();
+      }
+    }
+  }
+
+  async function installYoutube() {
+    const w = st();
+    if (w.ytSetupBusy) return null;
+    w.ytSetupBusy = true;
+    w.ytSetupMsg = 'Đang cài trình tải phụ đề YouTube…';
+    refresh();
+    try {
+      const res = await deps.installYoutube();
+      w.ytNeedSetup = false;
+      w.ytSubError = '';
+      w.ytSetupMsg = (res && res.message) || 'Đã cài xong trình tải phụ đề YouTube.';
+      if (isYt() && deps.server()) {
+        w.ytSetupBusy = false;
+        refresh();
+        await fetchYoutubeSubtitles();
+        if (w.analysis && w.analysis.segments.length) w.subFallbackOpen = false;
+      }
+      return res;
+    } catch (err) {
+      w.ytSetupMsg = (err && (err.userMessage || err.message)) || 'Cài đặt chưa thành công.';
+      return null;
+    } finally {
+      w.ytSetupBusy = false;
+      refresh();
+    }
+  }
+
+  async function extractSubtitles(opts = {}) {
+    const w = st();
+    if (!deps.server() || !w.media || w.media.kind === 'youtube' || !w.media.file || w.extractBusy) return null;
+    const seq = ++subSeq;
+    w.extractBusy = true;
+    w.extractError = '';
+    refresh();
+    try {
+      const quality = normQuality(opts.quality || w.extractQuality);
+      const res = await deps.extractSubtitles(w.media.file, { mode: opts.mode || 'auto', quality });
+      if (seq !== subSeq || w !== st()) return null;
+      w.extractSource = (res && res.source) || 'whisper';
+      applyAutoSubtitle(res, { nameFallback: `${stem(w.media.name)}.json` });
+      if (w.analysis && w.analysis.segments.length) {
+        announce(`Đã tách phụ đề (${w.analysis.segments.length} câu)`);
+      } else if (!w.subError) {
+        w.extractError = 'Không nhận được câu nào từ video. Hãy thử nạp tệp phụ đề thủ công.';
+        w.subFallbackOpen = true;
+      }
+      return res;
+    } catch (err) {
+      if (seq !== subSeq || w !== st()) return null;
+      w.extractError = (err && (err.userMessage || err.message)) || 'Không tách được phụ đề từ video.';
+      w.subFallbackOpen = true;
+      return null;
+    } finally {
+      if (seq === subSeq && w === st()) {
+        w.extractBusy = false;
+        refresh();
+      }
+    }
   }
 
   // ---------- Bước 2: phụ đề ----------
@@ -194,6 +377,7 @@
     try {
       let loaded;
       if (src.bytes) loaded = S.load(src.bytes, src.name, { encoding: w.opts.encoding || undefined, fps: Number(w.opts.fps) || undefined });
+      else if (src.fromAuto) loaded = S.load(src.text, src.name, { encoding: w.opts.encoding || undefined, fps: Number(w.opts.fps) || undefined });
       else {
         const r = S.fromPaste(src.text);
         if (r.error) throw Object.assign(new Error(r.error), { code: r.code });
@@ -222,6 +406,7 @@
     let bytes;
     try { bytes = new Uint8Array(await file.arrayBuffer()); } catch { w.subError = `Không đọc được ${file.name}.`; refresh(); return false; }
     w.sub = { src: { bytes, name: file.name, file }, loaded: null, needFps: false };
+    w.extractSource = '';
     w.opts.encoding = '';
     if (!w.title) w.title = titleFromName(file.name);
     parseSub();
@@ -236,6 +421,7 @@
     w.pasteText = String(text ?? '');
     if (!w.pasteText.trim()) { w.subError = 'Chưa có chữ nào để dùng. Dán phụ đề hoặc lời thoại vào ô trên.'; refresh(); return false; }
     w.sub = { src: { text: w.pasteText, name: 'lời thoại dán' }, loaded: null, needFps: false };
+    w.extractSource = '';
     w.opts.encoding = '';
     parseSub();
     analyze();
@@ -544,7 +730,7 @@
       subtitle: { name: w.sub.src.name, format: w.sub.loaded ? w.sub.loaded.format : null, encoding: w.sub.loaded ? w.sub.loaded.encoding : null },
       options: { ...w.opts }, groups: items.map((it) => ({ k: it.k, title: it.title, level: it.set.difficulty.label, sentences: it.set.segments.map((s) => ({ ...s, ...(w.edits.has(s.text) ? { learnerEdit: w.edits.get(s.text) } : {}) })) })),
     };
-    const subFile = w.sub.src.file || makeFile([w.sub.src.text], 'phu-de-dan.txt', 'text/plain');
+    const subFile = w.sub.src.file || makeFile([w.sub.src.text], w.sub.src.fromAuto ? w.sub.src.name : 'phu-de-dan.txt', 'text/plain');
     const jsonFile = makeFile([JSON.stringify(payload, null, 2)], `${slugOf(title)}-cau.json`, 'application/json');
     // YouTube: chỉ mã video (trong .json), lời thoại và câu đã tách; không có video
     const list = yt ? [subFile, jsonFile] : [w.media.file, subFile, jsonFile];
@@ -578,6 +764,7 @@
   /** Bỏ trạng thái, giải phóng tệp đang giữ (URL, phần tử) và quay về bước 1. */
   function reset() {
     mediaSeq += 1;
+    subSeq += 1;
     dropPreview();
     W = fresh();
     refresh();
@@ -659,7 +846,50 @@
         : 'Khi bạn bấm Tạo bài, tệp được lưu trong trình duyệt (IndexedDB) của máy này. Không gửi lên mạng.'}</p>`;
   }
 
-  /** Thẻ "Từ YouTube": ô dán địa chỉ, khung xem trước (chỉ khi mở bằng Nhip.cmd). Không có nút tải video, phụ đề. */
+  function ytAutoStatus() {
+    const w = st();
+    if (!deps.server() || !isYt()) return '';
+    return html`<div class="dict-new__auto">
+      ${w.ytSubBusy ? html`<p class="small muted" role="status">${TA.icon('spark')}Đang tự lấy phụ đề từ YouTube…</p>` : ''}
+      ${w.ytSubError ? V.callout(html`${w.ytSubError}${w.ytNeedSetup ? html` <button type="button" class="btn btn--primary btn--sm" data-yt-sub-install${attr('disabled', !!w.ytSetupBusy)}>${w.ytSetupBusy ? 'Đang cài…' : 'Cài yt-dlp (1 chạm)'}</button>` : ''}`, { icon: 'alert', tone: 'warn' }) : ''}
+      ${w.ytSetupMsg ? html`<p class="xs muted" role="status">${w.ytSetupMsg}</p>` : ''}
+    </div>`;
+  }
+
+  function ytTrackSelector() {
+    const w = st();
+    if (!deps.server() || !isYt() || !w.ytTracks.length) return '';
+    const cur = trackKey(w.ytSelectedTrack);
+    return html`<div class="dict-new__tracks" role="group" aria-label="Chọn bản phụ đề YouTube">
+      <span class="field__label">Bản phụ đề</span>
+      <div class="row-wrap">
+        ${w.ytTracks.map((t) => {
+          const on = trackKey(t) === cur;
+          return html`<button type="button" class="btn btn--sm${on ? ' btn--primary' : ''}" data-yt-track data-yt-track-lang="${t.lang || ''}" data-yt-track-kind="${t.kind || ''}" aria-pressed="${on}"${attr('disabled', !!w.ytSubBusy)}>${trackDisplayLabel(t)}</button>`;
+        })}
+      </div>
+    </div>`;
+  }
+
+  function ytQualityNotice() {
+    const w = st();
+    if (!deps.server() || !isYt() || !w.ytSelectedTrack) return '';
+    if (w.ytSelectedTrack.kind === 'manual') {
+      return html`<p class="dict-new__quality-note is-manual xs" data-yt-quality-badge="manual">${TA.icon('check')}<span>Phụ đề gốc (thủ công) — độ chính xác cao.</span></p>`;
+    }
+    if (w.ytSelectedTrack.kind !== 'auto') return '';
+    const lowConfCount = w.analysis && Array.isArray(w.analysis.segments)
+      ? w.analysis.segments.filter((s) => Array.isArray(s.flags) && s.flags.includes('lowconf')).length
+      : 0;
+    const manualTrack = (w.ytTracks || []).find((t) => t && t.kind === 'manual');
+    return html`<div class="dict-new__quality-note is-auto" data-yt-quality-badge="auto">
+      ${V.callout(html`Phụ đề tự động của YouTube thường thiếu dấu câu và có thể nghe nhầm từ đồng âm hoặc tên riêng. Nhịp đã tự tách câu theo khoảng nghỉ giữa các từ${lowConfCount ? ` (có ${lowConfCount} câu độ tin cậy thấp)` : ''} để bạn rà nhanh ở bước 3.${manualTrack ? html` <button type="button" class="btn btn--sm btn--primary" data-yt-use-manual${attr('disabled', !!w.ytSubBusy)}>Chuyển sang phụ đề gốc (thủ công)</button>` : ''}`, { icon: 'alert', tone: 'warn' })}
+    </div>`;
+  }
+
+  const extractSourceLabel = (src) => (src === 'embedded' ? 'phụ đề nhúng sẵn trong video' : src === 'whisper' ? 'Whisper offline' : src);
+
+  /** Thẻ "Từ YouTube": ô dán địa chỉ, khung xem trước (chỉ khi mở bằng Nhip.cmd). */
   function youtubePanel() {
     const w = st();
     const m = w.media && w.media.kind === 'youtube' ? w.media : null;
@@ -674,13 +904,14 @@
             placeholder="https://www.youtube.com/watch?v=… hoặc https://youtu.be/…" value="${w.ytInput}">
           <button type="button" class="btn" data-yt-use>Dùng video này</button>
         </div>
-        <p class="field__hint">Nhịp chỉ lưu mã video và lời thoại bạn dán; không tải video hay phụ đề về máy. Video bị chủ kênh cấm nhúng thì không chép được trong Nhịp.</p>
+        <p class="field__hint">Nhịp chỉ lưu mã video và lời thoại bạn dán; không tải video hay phụ đề về máy (khi dán link ở chế độ máy chủ, Nhịp tự lấy phụ đề rời để bạn chọn nhanh). Video bị chủ kênh cấm nhúng thì không chép được trong Nhịp.</p>
       </div>
       ${w.ytError ? V.callout(w.ytError, { icon: 'alert', tone: 'warn' }) : ''}
+      ${ytAutoStatus()}
       ${m ? html`<div class="dict-new__file">
         <div class="row-wrap">
           <span class="chip">${TA.icon('play')}YouTube</span>
-          <strong class="truncate dict-new__name" title="${m.videoId}">${m.videoId}</strong>
+          <strong class="truncate dict-new__name" title="${m.videoId}">${w.title || m.videoId}</strong>
           ${m.duration ? html`<span class="xs muted">${dur(m.duration)}</span>` : ''}
           ${Y ? html`<a class="xs" href="${U.safeUrl(Y.watchUrl(m.videoId))}" target="_blank" rel="noopener noreferrer">Mở trên YouTube ${TA.icon('arrow-up-right', { size: 12 })}</a>` : ''}
         </div>
@@ -757,17 +988,40 @@
   function subtitleStep() {
     const w = st();
     const L = w.sub && w.sub.loaded;
+    const server = deps.server();
+    const yt = isYt();
+    const openFallback = !server || !!w.subFallbackOpen || !!w.ytSubError || !!w.extractError || (!yt && !L);
     return html`<section class="card dict-new__card" aria-labelledby="dn-h2">
       <div class="card__head"><h2 class="card__title" id="dn-h2">${TA.icon('message')}2. Phụ đề hoặc lời thoại</h2></div>
-      <label class="dropzone" data-drop="sub">${TA.icon('upload')}
-        <span><b>Kéo thả tệp phụ đề vào đây</b> hoặc bấm để chọn · SRT, VTT, ASS, TTML, SBV, json3, srv3, Whisper JSON, LRC, SAMI, MicroDVD</span>
-        <input type="file" class="sr-only" accept="${SUB_ACCEPT}" data-sub-input></label>
-      ${isYt() ? html`<p class="small muted dict-new__yt-howto">${TA.icon('info')}<span>Lời thoại của video YouTube: trên trang video, mở phần mô tả, bấm <b>Hiện bản chép lời</b> (Show transcript), bôi đen cả bảng (mốc và chữ), <kbd>Ctrl</kbd> <kbd>C</kbd> rồi dán vào ô dưới. Tiêu đề chương lẫn trong bảng thì xoá đi trước khi dán. Có tệp SRT, VTT thì kéo thả vào ô trên.</span></p>` : ''}
-      <div class="field">
-        <label class="field__label" for="dn-paste">Hoặc dán phụ đề, lời thoại</label>
-        <textarea class="input" id="dn-paste" rows="5" data-paste lang="en" spellcheck="false" placeholder="Dán nội dung tệp SRT, VTT…, bảng &quot;Show transcript&quot; của YouTube (0:12 chữ), hoặc lời thoại thường (chia theo độ dài chữ trên thời lượng tệp)">${w.pasteText}</textarea>
-        <div class="row-wrap" style="margin-top:6px"><button type="button" class="btn btn--sm" data-use-paste>Dùng chữ đã dán</button></div>
-      </div>
+      ${server && yt ? html`
+        ${ytAutoStatus()}
+        ${ytTrackSelector()}
+        ${ytQualityNotice()}
+        ${!w.ytSubBusy && !w.ytTracks.length ? html`<div class="row-wrap"><button type="button" class="btn btn--sm" data-yt-sub-refetch>${TA.icon('repeat')}Tự lấy lại phụ đề từ YouTube</button></div>` : ''}
+      ` : ''}
+      ${server && !yt ? html`<div class="dict-new__auto">
+        <div class="row-wrap dict-new__extract-row">
+          <label class="field dict-new__inline dict-new__quality"><span class="field__label">Chất lượng Whisper</span><select class="input input--sm" data-sub-quality${attr('disabled', !!w.extractBusy)}>${WHISPER_QUALITIES.map(([v, label]) => html`<option value="${v}"${attr('selected', (w.extractQuality || 'standard') === v)}>${label}</option>`)}</select></label>
+          <button type="button" class="btn btn--primary" data-sub-extract${attr('disabled', !!w.extractBusy)}>${TA.icon('spark')}${w.extractBusy ? 'Đang tách phụ đề offline…' : 'Tự tách phụ đề từ video (offline)'}</button>
+          ${w.extractSource ? html`<span class="xs muted">Nguồn: ${extractSourceLabel(w.extractSource)}</span>` : ''}
+        </div>
+        ${w.extractSource === 'embedded' ? html`<div class="row-wrap"><button type="button" class="btn btn--sm" data-sub-extract-whisper${attr('disabled', !!w.extractBusy)}>${TA.icon('spark')}Phụ đề nhúng chưa chuẩn? Tách lại bằng Whisper</button></div>` : ''}
+        ${w.extractError ? V.callout(w.extractError, { icon: 'alert', tone: 'warn' }) : ''}
+      </div>` : ''}
+      <details class="dict-new__fallback" data-sub-fallback${attr('open', openFallback)}>
+        <summary>Nạp tệp phụ đề hoặc dán lời thoại thủ công (dự phòng)</summary>
+        <div class="stack-sm dict-new__fallback-body">
+          <label class="dropzone" data-drop="sub">${TA.icon('upload')}
+            <span><b>Kéo thả tệp phụ đề vào đây</b> hoặc bấm để chọn · SRT, VTT, ASS, TTML, SBV, json3, srv3, Whisper JSON, LRC, SAMI, MicroDVD</span>
+            <input type="file" class="sr-only" accept="${SUB_ACCEPT}" data-sub-input></label>
+          ${yt ? html`<p class="small muted dict-new__yt-howto">${TA.icon('info')}<span>Lời thoại của video YouTube: trên trang video, mở phần mô tả, bấm <b>Hiện bản chép lời</b> (Show transcript), bôi đen cả bảng (mốc và chữ), <kbd>Ctrl</kbd> <kbd>C</kbd> rồi dán vào ô dưới. Tiêu đề chương lẫn trong bảng thì xoá đi trước khi dán. Có tệp SRT, VTT thì kéo thả vào ô trên.</span></p>` : ''}
+          <div class="field">
+            <label class="field__label" for="dn-paste">Hoặc dán phụ đề, lời thoại</label>
+            <textarea class="input" id="dn-paste" rows="5" data-paste lang="en" spellcheck="false" placeholder="Dán nội dung tệp SRT, VTT…, bảng &quot;Show transcript&quot; của YouTube (0:12 chữ), hoặc lời thoại thường (chia theo độ dài chữ trên thời lượng tệp)">${w.pasteText}</textarea>
+            <div class="row-wrap" style="margin-top:6px"><button type="button" class="btn btn--sm" data-use-paste>Dùng chữ đã dán</button></div>
+          </div>
+        </div>
+      </details>
       ${w.subError ? V.callout(w.subError, { icon: 'alert', tone: 'warn' }) : ''}
       ${subInfo()}
       ${w.sub ? optsForm() : ''}
@@ -950,9 +1204,33 @@
       }
       ctx.cleanup(() => { if (pv.yt) pv.yt.park(); });
       ctx.on('click', '[data-src]', (e, b) => setSource(b.dataset.src));
-      ctx.on('input', '[data-yt-input]', (e, el) => { st().ytInput = el.value; });
+      ctx.on('input', '[data-yt-input]', (e, el) => {
+        st().ytInput = el.value;
+        const id = D.youtubeId(el.value);
+        const cur = st().media;
+        if (id && !(cur && cur.kind === 'youtube' && cur.videoId === id)) setYoutube(el.value);
+      });
       ctx.on('keydown', '[data-yt-input]', (e, el) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); setYoutube(el.value); } });
       ctx.on('click', '[data-yt-use]', () => { const t = root.querySelector('[data-yt-input]'); setYoutube(t ? t.value : st().ytInput); });
+      ctx.on('click', '[data-yt-sub-install]', () => installYoutube());
+      ctx.on('click', '[data-yt-sub-refetch]', () => fetchYoutubeSubtitles());
+      ctx.on('click', '[data-yt-track]', (e, b) => fetchYoutubeSubtitles({ lang: b.dataset.ytTrackLang || '', kind: b.dataset.ytTrackKind || '' }));
+      ctx.on('click', '[data-yt-use-manual]', () => {
+        const manual = (st().ytTracks || []).find((t) => t && t.kind === 'manual');
+        if (manual) fetchYoutubeSubtitles({ lang: manual.lang || '', kind: 'manual' });
+      });
+      ctx.on('change', '[data-sub-quality]', (e, el) => {
+        st().extractQuality = normQuality(el && el.value);
+      });
+      ctx.on('click', '[data-sub-extract]', () => {
+        const q = root.querySelector('[data-sub-quality]');
+        extractSubtitles({ quality: normQuality((q && q.value) || st().extractQuality) });
+      });
+      ctx.on('click', '[data-sub-extract-whisper]', () => {
+        const q = root.querySelector('[data-sub-quality]');
+        extractSubtitles({ mode: 'whisper', quality: normQuality((q && q.value) || st().extractQuality) });
+      });
+      ctx.on('toggle', '[data-sub-fallback]', (e, el) => { st().subFallbackOpen = !!el.open; });
       ctx.on('click', '[data-yt-consent]', () => { if (YT()) YT().setConsent(true); refresh(); });
       ctx.on('click', '[data-yt-retry]', () => { if (pv.yt) pv.yt.retry(); });
 
@@ -1004,7 +1282,8 @@
 
   /** Cho kiểm thử (tools/tests/dictation-import.test.mjs) và các trang khác. */
   TA.dictationNew = {
-    deps, state: st, reset, setMedia, setSource, setYoutube, setSubtitleFile, setSubtitleText, setOptions, analyze, pickGroup, pickAll, editText,
+    deps, state: st, reset, setMedia, setSource, setYoutube, fetchYoutubeSubtitles, extractSubtitles, installYoutube,
+    setSubtitleFile, setSubtitleText, setOptions, analyze, pickGroup, pickAll, editText,
     plan, create, sendToAssistant, go, canGo, playRange, preview: pv, titleFromName, convertAdvice, MEDIA_EXT, GROUP_SIZES,
   };
 })(window.TA);

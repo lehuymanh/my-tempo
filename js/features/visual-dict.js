@@ -3,7 +3,7 @@
  * Giữ nguyên cốt lõi tranh minh hoạ sinh động & thiết kế sách gốc:
  *  - Hiển thị trang sách đã Việt hoá phần chữ Hàn (chuyển nhanh Bản Việt hoá / Bản gốc).
  *  - Công tắc "Tấm lọc đỏ": Hiện / Ẩn nghĩa tiếng Việt trong chính khoảng trắng từng ô từ để tự nhớ.
- *  - Bấm trực tiếp vào bất kỳ từ tiếng Anh nào trên trang → nghe phát âm Mỹ/Anh/0,6×, xem tranh cắt phóng to,
+ *  - Bấm trực tiếp vào bất kỳ từ tiếng Anh nào trên trang → nghe phát âm Mỹ/Anh/chậm, xem tranh cắt phóng to,
  *    ghi chú ngữ pháp/dễ nhầm và thêm 1 chạm vào sổ ôn tập FSRS.
  * URL: #/visual-dict?stage=1&page=3&word=p003_w01&q=...
  */
@@ -20,7 +20,48 @@
     showMeanings: true,  // true = hiện nghĩa Việt trong ô từ; false = chế độ Tấm lọc đỏ (ẩn để tự nhớ)
     wide: false,         // true = phóng to trang sách tối đa tới cỡ gốc 1165px (đưa cột chi tiết xuống dưới)
     peekId: '',          // từ đang hé lộ tạm khi ở chế độ ẩn nghĩa
+    // Công cụ lấy toạ độ (#/visual-dict?…&toado=1, chỉ để soạn dữ liệu): chấm và vùng đang vẽ cho một từ, không lưu đâu cả
+    coord: { targetId: '', marks: [], focus: null, last: null },
+    // Chọn từ: chọn từ danh sách/ô tìm thì cuộn tới chỗ tô sáng trên tranh; chọn trên tranh (cột đơn) thì cuộn tới khung chi tiết
+    selFrom: '',
+    listTop: null,       // { page, top } vị trí cuộn của danh sách từ, giữ qua lần vẽ lại
   };
+
+  /**
+   * Tô sáng từ đang chọn trên trang: làm tối dịu cả trang, khoét sáng ô chữ (kèm ô nghĩa), vùng hình và con số trên tranh.
+   * SVG viewBox 0–1000 kéo giãn theo trang; lỗ tròn quanh số là elip để trông tròn trên trang không vuông.
+   */
+  function renderSpot(spot, sel, pageData) {
+    if (!spot) return '';
+    const k = (pageData.w || 1165) / (pageData.h || 1654);
+    const u = (n) => (n * 1000).toFixed(1);
+    const grow = (r, px) => {
+      const py = px * k;
+      const x = Math.max(0, r.x - px), y = Math.max(0, r.y - py);
+      return { x, y, w: Math.min(1 - x, r.w + 2 * px), h: Math.min(1 - y, r.h + 2 * py) };
+    };
+    const rect = (b) => ({ x: b[0], y: b[1], w: b[2], h: b[3] });
+    const union = (a, b) => {
+      if (!b) return a;
+      const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+      return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+    };
+    const holes = [];
+    if (spot.label) holes.push(grow(union(rect(spot.label), Array.isArray(sel.meaningBbox) ? rect(sel.meaningBbox) : null), 0.006));
+    if (spot.picture) holes.push(grow(spot.picture, 0.004));
+    const cleanWord = String(sel.word || '').replace(/[★*]/g, '').trim();
+    const pct = (n) => `${(n * 100).toFixed(2)}%`;
+    const pic = spot.picture;
+    return html`<svg class="vd-spot" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <defs><mask id="vd-spot-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
+          <rect x="0" y="0" width="1000" height="1000" fill="#fff"></rect>
+          ${holes.map((r) => html`<rect x="${u(r.x)}" y="${u(r.y)}" width="${u(r.w)}" height="${u(r.h)}" rx="6" fill="#000"></rect>`)}
+          ${spot.marks.map((m) => html`<ellipse cx="${u(m.x)}" cy="${u(m.y)}" rx="${u(0.028)}" ry="${u(0.028 * k)}" fill="#000"></ellipse>`)}
+        </mask></defs>
+        <rect class="vd-spot__dim" x="0" y="0" width="1000" height="1000" mask="url(#vd-spot-mask)"></rect>
+      </svg>
+      ${pic ? html`<span class="vd-spot-box${pic.y < 0.035 ? ' is-top' : ''}" aria-hidden="true" style="left:${pct(pic.x)};top:${pct(pic.y)};width:${pct(pic.w)};height:${pct(pic.h)}"><span class="vd-spot-box__tag" lang="en">${cleanWord}</span></span>` : ''}`;
+  }
 
   /** Chỉ mục sổ từ theo luật chung TA.vocab.sameWord (giống nhập bộ từ theo sách), để "đã có" ở đây khớp "đã có" ở hộp Bộ từ. */
   function inVocabMap(state) {
@@ -37,22 +78,13 @@
     return null;
   }
 
-  /** Nghĩa của mục đã nằm trong nghĩa của thẻ chưa (so không dấu, theo từng nghĩa tách bởi ; , /). */
-  function hasSense(card, vi) {
-    const want = U.fold(vi).replace(/\s+/g, ' ').trim();
-    if (!want) return true;
-    const have = String(card && card.meaning || '').split(/[;,/]/).map((s) => U.fold(s).replace(/\s+/g, ' ').trim());
-    return have.some((s) => s === want || (s && want.includes(s) && s.length >= want.length - 3) || (s && s.includes(want)));
-  }
+  /** Nghĩa của mục đã nằm trong nghĩa của thẻ chưa (luật chung TA.vocab.hasSense). */
+  const hasSense = (card, vi) => TA.vocab.hasSense(card, vi);
 
-  /** Thêm nghĩa của mục sách vào thẻ đã có (giữ nguyên lịch ôn FSRS), kèm nguồn ở ghi chú. */
+  /** Thêm nghĩa của mục sách vào thẻ đã có (giữ nguyên lịch ôn FSRS), kèm nguồn ở ghi chú và id mục (vdRefs). */
   function addSenseToCard(s, card, entry) {
-    if (!card || !entry || !entry.vi || hasSense(card, entry.vi)) return false;
-    const src = TA.visualDict.sourceLine(entry);
-    const meaning = card.meaning ? `${card.meaning}; ${entry.vi}` : entry.vi;
-    const note = src ? [card.note, `Nghĩa “${entry.vi}”: ${src}`].filter(Boolean).join(' · ') : card.note;
-    TA.vocab.update(s, card.id, { meaning, note });
-    return true;
+    if (!card || !entry || !entry.vi) return false;
+    return TA.vocab.addSense(s, card, { vi: entry.vi, source: TA.visualDict.sourceLine(entry), ref: entry.id, tags: [TA.visualDict.bookOf(entry).tag] }) > 0;
   }
 
   /** Thêm một từ từ trang sách vào sổ FSRS (từ đã có thì không nhân đôi). */
@@ -80,6 +112,7 @@
         note: noteParts.join(' · '),
         date: today,
         tags: [TA.visualDict.bookOf(entry).tag, `stage-${String(entry.stage || 1).padStart(2, '0')}`],
+        vdRefs: [entry.id],
       });
     });
     return { added: true, card: created };
@@ -120,6 +153,7 @@
           note: noteParts.join(' · '),
           date: today,
           tags: [TA.visualDict.bookOf(entry).tag, `stage-${String(entry.stage || 1).padStart(2, '0')}`],
+          vdRefs: [entry.id],
         });
         vmap.add(c);
         madeNow.add(c.id);
@@ -172,48 +206,62 @@
     }
   }
 
-  /** Chọn tệp gói → (xác nhận nếu đã có dữ liệu) → tải lên → nạp lại danh mục. */
+  /**
+   * Nhập một tệp gói sách đã chọn: (hỏi trước nếu đã có dữ liệu) → tải lên → nạp lại danh mục. `say(t)` ghi dòng tiến độ
+   * (mặc định vào [data-vd-import-status]). Dùng ở trang này và ở nút "+ Thêm → Nhập gói .zip" của trang Đề & sách (TA.bookPack).
+   */
+  async function importBookFile(file, { replacing = !!TA.visualDict.isLoaded(), say } = {}) {
+    if (!file || importing) return false;
+    const status = () => document.querySelector('[data-vd-import-status]');
+    const tell = typeof say === 'function' ? say : (t) => { const el = status(); if (el) el.textContent = t; };
+    if (replacing) {
+      const ok = await TA.ui.confirm({
+        title: 'Nhập gói vào dữ liệu sách hiện có?',
+        message: 'Sách có trong gói được thay bằng bản trong gói. Gói chỉ có một sách (vd. chỉ Oxford) thì sách kia đang có được giữ nguyên. Bản cũ không bị xoá: nó được giữ cạnh đó trong thư mục tai-lieu/ (visual-toeic.cu-ngày-giờ) để bạn tự xoá khi chắc chắn không cần.',
+        confirmLabel: 'Nhập gói này',
+      });
+      if (!ok) return false;
+    }
+    importing = true;
+    setImportButtonsDisabled(true);
+    tell(`Đang gửi ${file.name} (${mbText(file.size)})… 0%`);
+    try {
+      const r = await uploadPackage(file, (done, total) => tell(`Đang gửi ${file.name}… ${total ? Math.round((done / total) * 100) : 0}%`));
+      tell('Đang nạp lại danh mục…');
+      const cat = await TA.visualDict.reload();
+      tell('');
+      if (!cat) {
+        TA.ui.toast('Đã nhập gói nhưng chưa nạp lại được dữ liệu: tải lại trang (F5).', { type: 'error', timeout: 12000 });
+        return false;
+      }
+      const kept = Array.isArray(r.kept) && r.kept.length ? ` Giữ nguyên sách đang có: ${r.kept.map((b) => (b === 'oxford' ? 'Oxford' : '4800')).join(', ')}.` : '';
+      TA.ui.toast(`Đã nhập ${r.words} từ, ${r.files} ảnh.${kept}${r.backup ? ` Dữ liệu cũ được giữ ở ${r.backup}: xoá thủ công khi không cần.` : ''}`, { type: 'ok', timeout: 9000 });
+      return true;
+    } catch (e) {
+      tell('');
+      TA.ui.toast(`Không nhập được gói sách: ${e.message}`, { type: 'error', timeout: 9000 });
+      return false;
+    } finally {
+      importing = false;
+      setImportButtonsDisabled(false);
+    }
+  }
+
+  /** Chọn tệp gói → importBookFile. */
   async function importPackage(replacing) {
     if (importing) return;
-    const status = () => document.querySelector('[data-vd-import-status]');
-    const say = (t) => { const el = status(); if (el) el.textContent = t; };
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.zip,application/zip';
     input.addEventListener('change', async () => {
       const file = input.files && input.files[0];
       if (!file || importing) return;
-      if (replacing) {
-        const ok = await TA.ui.confirm({
-          title: 'Thay dữ liệu sách hiện có?',
-          message: 'Dữ liệu Từ điển Hình ảnh đang dùng sẽ được thay bằng gói bạn chọn. Bản cũ không bị xoá: nó được giữ cạnh đó trong thư mục tai-lieu/ (visual-toeic.cu-ngày-giờ) để bạn tự xoá khi chắc chắn không cần.',
-          confirmLabel: 'Thay bằng gói này',
-        });
-        if (!ok) return;
-      }
-      importing = true;
-      setImportButtonsDisabled(true);
-      say(`Đang gửi ${file.name} (${mbText(file.size)})… 0%`);
-      try {
-        const r = await uploadPackage(file, (done, total) => say(`Đang gửi ${file.name}… ${total ? Math.round((done / total) * 100) : 0}%`));
-        say('Đang nạp lại danh mục…');
-        const cat = await TA.visualDict.reload();
-        say('');
-        if (!cat) {
-          TA.ui.toast('Đã nhập gói nhưng chưa nạp lại được dữ liệu: tải lại trang (F5).', { type: 'error', timeout: 12000 });
-          return;
-        }
-        TA.ui.toast(`Đã nhập ${r.words} từ, ${r.files} ảnh.${r.backup ? ` Dữ liệu cũ được giữ ở ${r.backup}: xoá thủ công khi không cần.` : ''}`, { type: 'ok', timeout: 9000 });
-      } catch (e) {
-        say('');
-        TA.ui.toast(`Không nhập được gói sách: ${e.message}`, { type: 'error', timeout: 9000 });
-      } finally {
-        importing = false;
-        setImportButtonsDisabled(false);
-      }
+      await importBookFile(file, { replacing });
     });
     input.click();
   }
+
+  TA.bookPack = { importFile: importBookFile };
 
   function importControls(replacing) {
     if (!serverMode()) {
@@ -240,7 +288,7 @@
         </details>
         <div class="row-wrap" style="margin-top:var(--sp-4)">
           <button type="button" class="btn" data-vd-retry>${TA.icon('repeat')}Kiểm tra lại</button>
-          <a class="btn" href="#/vocab">${TA.icon('cards')}Về Sổ từ vựng</a>
+          <a class="btn" href="#/vocab">${TA.icon('cards')}Về Từ vựng</a>
         </div>
       </div>
     </section>`;
@@ -282,17 +330,22 @@
             ${selected.ipa ? html`<span class="word__ipa" lang="en">${selected.ipa}</span>` : ''}
             ${pos ? html`<span class="word__pos" title="${pos.full}">${pos.label}</span>` : ''}
             ${TA.visualDict.unitLabel(selected) ? html`<span class="chip chip--outline">${TA.visualDict.unitLabel(selected)}</span>` : ''}
+            ${selected.no ? html`<span class="chip chip--outline" title="Số in cạnh hình trên trang sách">Số ${selected.no} trên tranh</span>` : ''}
           </div>
         </div>
         ${canSpeak ? html`<span class="speak-group">
           <button type="button" class="btn btn--ghost btn--icon btn--sm" data-vd-speak="${cleanWord}" aria-label="Phát âm “${cleanWord}”" title="Phát âm">${TA.icon('volume')}</button>
           <button type="button" class="btn btn--ghost btn--sm speak-accent" data-vd-speak="${cleanWord}" data-accent="us" aria-label="Nghe giọng Mỹ (${cleanWord})" title="Giọng Mỹ">US</button>
           <button type="button" class="btn btn--ghost btn--sm speak-accent" data-vd-speak="${cleanWord}" data-accent="uk" aria-label="Nghe giọng Anh (${cleanWord})" title="Giọng Anh">UK</button>
-          <button type="button" class="btn btn--ghost btn--sm speak-slow" data-vd-speak="${cleanWord}" data-slow="1" aria-label="Nghe chậm ${TA.speech && TA.speech.slowLabel ? TA.speech.slowLabel() : '0,85×'}" title="Nghe chậm">${TA.speech && TA.speech.slowLabel ? TA.speech.slowLabel() : '0,85×'}</button>
+          <button type="button" class="btn btn--ghost btn--sm speak-slow" data-vd-speak="${cleanWord}" data-slow="1" aria-label="Nghe chậm ${TA.speech.slowLabel()}" title="Nghe chậm ${TA.speech.slowLabel()}">${TA.speech.slowLabel()}</button>
         </span>` : ''}
       </div>
 
       <div class="vd-inspector__vi">${selected.vi || html`<span class="muted">Đang cập nhật nghĩa</span>`}</div>
+
+      ${TA.visualDict.spotOf(selected) ? '' : html`<p class="xs muted vd-nospot">${TA.icon('info', { size: 14 })}Từ này chưa được đánh dấu vị trí trên tranh; nghĩa, phát âm và ví dụ vẫn ở đây.</p>`}
+
+      ${!selected.crop ? renderFocus(selected, cleanWord) : ''}
 
       ${selected.crop ? html`<figure class="vd-crop">
         <button type="button" class="vd-crop__btn" data-vd-zoom-src="${selected.crop.src}" data-vd-zoom-cap="${selected.crop.caption || cleanWord}" aria-label="Phóng to tranh minh hoạ">
@@ -306,8 +359,8 @@
 
       ${selected.example ? html`<div class="vd-inspector__ex">
         <div class="vd-inspector__ex-head">
-          <span class="xs muted">Ví dụ thực tế (TOEIC)</span>
-          ${canSpeak ? html`<button type="button" class="btn btn--ghost btn--icon btn--sm" data-vd-speak="${selected.example}" aria-label="Nghe câu ví dụ" title="Nghe câu ví dụ">${TA.icon('volume', { size: 15 })}</button>` : ''}
+          <span class="xs muted" title="Câu ví dụ không lấy từ sách: trợ lý soạn theo văn phong TOEIC">Ví dụ do trợ lý soạn</span>
+          ${canSpeak ? html`<button type="button" class="btn btn--ghost btn--icon btn--sm" data-vd-speak="${selected.example}" data-kind="sentence" aria-label="Nghe câu ví dụ" title="Nghe câu ví dụ">${TA.icon('volume', { size: 15 })}</button>` : ''}
         </div>
         <p lang="en">${selected.example}</p>
         ${selected.exampleVi ? html`<p class="vd-inspector__ex-vi xs muted">${selected.exampleVi}</p>` : ''}
@@ -334,6 +387,24 @@
     </section>`;
   }
 
+  /**
+   * Oxford (trỏ ảnh): khung nhỏ cắt bằng CSS quanh vùng tranh của từ (focus), không có tệp ảnh cắt; số nằm ở trang đối
+   * diện thì có nút mở trang đó. Mục chưa có toạ độ: không hiện gì.
+   */
+  function renderFocus(selected, cleanWord) {
+    const view = TA.visualDict.focusView(selected);
+    const home = Number(selected.page);
+    const away = (selected.marks || []).find((m) => m.page != null && m.page !== home);
+    const awayBtn = away && !(selected.marks || []).some((m) => m.page == null)
+      ? html`<button type="button" class="btn btn--sm" data-vd-jump-page="${away.page}" data-vd-jump-word="${selected.id}">${TA.icon('arrow-right', { size: 15 })}Số ${selected.no} ở trang bên (tr. ${TA.visualDict.bookPageOf(away.page)})</button>`
+      : '';
+    if (!view) return awayBtn ? html`<div>${awayBtn}</div>` : '';
+    return html`<div class="vd-focus">
+      ${TA.views.focusThumb(view, { alt: `Vùng tranh của “${cleanWord}” trên trang sách`, caption: html`Vùng tranh trên trang ${TA.visualDict.bookPageOf(view.page)}` })}
+      ${awayBtn}
+    </div>`;
+  }
+
   /** Cùng từ ở chỗ khác trong hai sách (nghĩa, ngữ cảnh khác): bấm để mở đúng trang. */
   function renderOccurrences(selected) {
     const occ = TA.visualDict.occurrences(selected);
@@ -355,7 +426,7 @@
     const has = (id) => books.some((b) => b.id === id);
     const parts = [];
     if (!books.length || has('4800')) parts.push(html`tranh minh hoạ của <em>4800 Visual TOEIC Words</em> (Việt hoá tiếng Hàn theo ngữ cảnh)`);
-    if (has('oxford')) parts.push(html`<em>The Oxford Picture Dictionary</em> song ngữ Anh–Việt`);
+    if (has('oxford')) parts.push(html`<em>The Oxford Picture Dictionary</em> (nghĩa Việt viết ngay dưới nhãn tiếng Anh)`);
     return html`Giữ nguyên ${parts.length > 1 ? html`${parts[0]} và ${parts[1]}` : parts[0]} · nối trực tiếp vào FSRS.`;
   }
 
@@ -418,19 +489,80 @@
       const oldCenter = el.offsetLeft + oldW / 2;
       el.style.width = 'max-content';
       const need = Math.min(cw, Math.ceil(el.offsetWidth) + 4);
-      const left = Math.min(Math.max(0, oldCenter - need / 2), cw - need);
+      // Oxford canh trái theo chữ nhãn: chỉ nới sang phải; 4800 giữ tâm ô chữ Hàn
+      const anchorLeft = canvas.classList.contains('is-oxford');
+      const left = Math.min(Math.max(0, anchorLeft ? oldCenter - oldW / 2 : oldCenter - need / 2), cw - need);
       el.style.left = `${left}px`;
       el.style.width = `${need}px`;
     }
+  }
+
+  /**
+   * Một chấm số trên tranh (trỏ ảnh). Số của từ trang này: bấm để chọn từ. Số của từ trang đối diện chấm sang đây: bấm
+   * để mở trang có từ đó. Ở Tấm lọc đỏ chỉ đọc số, không đọc từ (để còn tự nhớ).
+   */
+  function renderMark(m, pageData, markSelId, masked) {
+    const own = m.home === pageData.page;
+    const entry = own ? pageData.words.find((w) => w.id === m.id) : TA.visualDict.wordById(m.id);
+    const word = entry ? String(entry.word || '').replace(/[★*]/g, '').trim() : '';
+    const isSel = markSelId === m.id;
+    const name = masked || !word ? `Số ${m.no}` : `Số ${m.no}: ${word}${entry && entry.vi ? `, ${entry.vi}` : ''}`;
+    const label = own ? name : `${name} (từ ở trang ${entry ? TA.visualDict.bookPageOf(m.home) : ''}, bấm để mở)`;
+    const cls = `vd-mark${isSel ? ' is-selected' : ''}${own ? '' : ' is-foreign'}`;
+    const pos = `left:${(m.x * 100).toFixed(2)}%;top:${(m.y * 100).toFixed(2)}%`;
+    return own
+      ? html`<button type="button" class="${cls}" style="${pos}" data-vd-mark-id="${m.id}" data-vd-select="${m.id}" aria-pressed="${isSel}" aria-label="${label}" title="${label}"><span aria-hidden="true">${m.no}</span></button>`
+      : html`<button type="button" class="${cls}" style="${pos}" data-vd-mark-id="${m.id}" data-vd-jump-page="${m.home}" data-vd-jump-word="${m.id}" aria-label="${label}" title="${label}"><span aria-hidden="true">${m.no}</span></button>`;
+  }
+
+  /** Tấm lọc đỏ ở trang Oxford: thay danh sách từ bằng các nút số (vẫn dùng được khi trang chưa có chấm trên tranh). */
+  function renderNumberGrid(pageData, activeSel) {
+    return html`<div class="vd-numgrid" role="group" aria-label="Các số trên tranh">
+      ${pageData.words.map((w, i) => {
+        const isSel = activeSel && activeSel.id === w.id;
+        const n = w.no || String(i + 1);
+        return html`<button type="button" class="vd-numgrid__btn${isSel ? ' is-selected' : ''}" data-vd-select="${w.id}" data-vd-mark-id="${w.id}" aria-pressed="${!!isSel}" aria-label="Số ${n}">${n}</button>`;
+      })}
+    </div>
+    <p class="xs muted">${pageData.words.length} số · danh sách từ đang ẩn</p>`;
+  }
+
+  /** Lớp vẽ của công cụ lấy toạ độ: chấm và vùng đang soạn cho từ đích, trên đúng trang đang xem. */
+  function renderCoordLayer(pageData) {
+    const c = uiState.coord;
+    const here = (o) => Number(o.bookPage) === Number(pageData.bookPage);
+    return html`<div class="vd-coord-layer" aria-hidden="true">
+      ${c.marks.filter(here).map((m) => html`<span class="vd-coord-dot" style="left:${(m.x * 100).toFixed(2)}%;top:${(m.y * 100).toFixed(2)}%"></span>`)}
+      ${c.focus && here(c.focus) ? html`<span class="vd-coord-box" style="left:${(c.focus.x * 100).toFixed(2)}%;top:${(c.focus.y * 100).toFixed(2)}%;width:${(c.focus.w * 100).toFixed(2)}%;height:${(c.focus.h * 100).toFixed(2)}%"></span>` : ''}
+    </div>`;
+  }
+
+  /** Bảng của công cụ lấy toạ độ (?toado=1): toạ độ chuẩn hoá và đoạn JSON để chép tay vào bản chép trang. Không lưu gì. */
+  function renderCoordPanel(target, pageData) {
+    const c = uiState.coord;
+    const snippet = target ? TA.visualDict.geoSnippet(target, c) : '';
+    return html`<section class="card vd-coord" aria-label="Công cụ lấy toạ độ">
+      <h2 class="card__title">${TA.icon('grid', { size: 16 })}Lấy toạ độ (công cụ soạn dữ liệu)</h2>
+      <p class="xs muted">Chọn một từ trong danh sách, rồi bấm lên tranh để chấm tâm con số; giữ <kbd>Shift</kbd> và kéo để vẽ vùng hình. Số ở trang đối diện: lật trang rồi bấm tiếp, từ đích vẫn giữ. Công cụ chỉ in toạ độ để bạn chép vào <code>work/oxford/trang/b${String(pageData.bookPage).padStart(3, '0')}.json</code>, không lưu gì.</p>
+      <p class="small" data-vd-coord-last>${c.last ? html`Điểm vừa bấm: <code>x ${c.last.x}, y ${c.last.y}</code> (tr. ${c.last.bookPage})` : 'Chưa bấm điểm nào.'}</p>
+      ${target
+        ? html`<p class="small">Từ đích: <b lang="en">${target.word}</b>${target.no ? ` · số ${target.no}` : ' · chưa có số trên tranh'} · tr. ${target.bookPage}</p>
+          <pre class="vd-coord__out" data-vd-coord-out>${snippet}</pre>
+          <div class="row-wrap">
+            <button type="button" class="btn btn--sm btn--primary" data-vd-coord-copy>${TA.icon('copy', { size: 15 })}Chép đoạn JSON</button>
+            <button type="button" class="btn btn--sm" data-vd-coord-reset>${TA.icon('x', { size: 15 })}Xoá chấm và vùng</button>
+          </div>`
+        : html`<p class="small muted">Chưa chọn từ đích: bấm một từ trong danh sách.</p>`}
+    </section>`;
   }
 
   TA.registry.page({
     id: 'visual-dict',
     path: '/visual-dict',
     title: 'Từ điển Hình ảnh',
+    nav: { section: 'kho', label: 'Từ điển Hình ảnh', icon: 'image', order: 32, keywords: 'tu dien hinh anh 4800 visual toeic oxford picture dictionary sach tranh' },
     render(ctx) {
       const state = ctx.state;
-      const noteCount = (state.notes || []).length;
       const loaded = TA.visualDict.isLoaded();
       const unavail = TA.visualDict.isUnavailable();
       const sum = loaded ? TA.visualDict.summary() : null;
@@ -447,11 +579,6 @@
           </div>` : ''}
         </header>
 
-        <nav class="subnav" aria-label="Phân mục từ vựng &amp; viết">
-          <a class="subnav__link" href="#/vocab">${TA.icon('cards')}Sổ từ vựng</a>
-          <a class="subnav__link" href="#/visual-dict" aria-current="page">${TA.icon('image')}Từ điển Hình ảnh</a>
-          <a class="subnav__link" href="#/notes">${TA.icon('pen')}Ghi chú &amp; Viết${noteCount ? html`<span class="subnav__badge subnav__badge--neutral">${noteCount}</span>` : ''}</a>
-        </nav>
         <p class="small muted" role="status" data-vd-import-status></p>`;
 
       if (!loaded) {
@@ -483,6 +610,18 @@
       const showOverlayMeanings = uiState.mode === 'vi';
       const wordOnly = isWordOnlyPage(pageData);
       const book = TA.visualDict.bookOf(activeStage);
+      // Trỏ ảnh (Oxford): chấm số trên tranh; chọn từ thì khoanh số của nó, làm mờ số khác
+      const pageMarks = TA.visualDict.marksOn(pageData.page);
+      const markSelId = selectedWord && pageMarks.some((m) => m.id === selectedWord.id) ? selectedWord.id : '';
+      // Tấm lọc đỏ ở trang Oxford: che nghĩa Việt dưới nhãn, ẩn danh sách từ, chỉ còn số trên tranh
+      const numberMask = !uiState.showMeanings && book.id !== '4800';
+      const coordOn = ctx.query.toado === '1';
+      if (coordOn && selectedWord && selectedWord.id !== uiState.coord.targetId) {
+        uiState.coord = { targetId: selectedWord.id, marks: [], focus: null, last: null };
+      }
+      const coordTarget = coordOn && uiState.coord.targetId ? TA.visualDict.wordById(uiState.coord.targetId) : null;
+      // Tô sáng: từ của trang này, hoặc từ trang đối diện có số/vùng hình nằm trên trang này
+      const spot = selectedWord && !coordOn ? TA.visualDict.spotOf(selectedWord, pageData.page) : null;
 
       return html`
         ${header}
@@ -492,7 +631,7 @@
             <label class="vd-select">
               <span class="sr-only">Chọn Stage</span>
               <select class="input" data-vd-stage aria-label="Chọn Stage">
-                ${stages.map((st) => html`<option value="${st.stage}"${st.stage === activeStage ? raw(' selected') : ''}>${TA.visualDict.stageLabel(st)} · ${st.title} (${st.localizedPages} tr.)</option>`)}
+                ${stages.map((st) => html`<option value="${st.stage}"${st.stage === activeStage ? raw(' selected') : ''}>${TA.visualDict.stageName(st)} (${st.localizedPages} tr.)</option>`)}
               </select>
             </label>
 
@@ -532,7 +671,9 @@
               </button>
               <button type="button" class="btn btn--sm${uiState.showMeanings ? '' : ' btn--primary'}" data-vd-toggle-meanings aria-pressed="${!uiState.showMeanings}" title="Bật/tắt chế độ Tấm lọc đỏ (phím H)">
                 ${TA.icon(uiState.showMeanings ? 'eye-off' : 'eye')}
-                ${uiState.showMeanings ? 'Ẩn nghĩa (Tự nhớ)' : 'Hiện lại nghĩa Việt'}
+                ${book.id === '4800'
+                  ? (uiState.showMeanings ? 'Ẩn nghĩa (Tự nhớ)' : 'Hiện lại nghĩa Việt')
+                  : (uiState.showMeanings ? 'Ẩn danh sách từ (Tự nhớ)' : 'Hiện lại danh sách từ')}
               </button>
             </div>
           </div>
@@ -542,39 +683,53 @@
 
         <div class="vd-layout${uiState.wide ? ' is-wide' : ''}">
           <div class="vd-stage-wrap">
-            <div class="vd-canvas${!uiState.showMeanings ? ' is-masked' : ''}" style="aspect-ratio:${pageData.w || 1165}/${pageData.h || 1654}">
+            <div class="vd-canvas${!uiState.showMeanings ? ' is-masked' : ''}${markSelId ? ' has-mark-sel' : ''}${coordOn ? ' is-coord' : ''}${spot ? ' has-spot' : ''}${book.id === 'oxford' ? ' is-oxford' : ''}" style="aspect-ratio:${pageData.w || 1165}/${pageData.h || 1654}"${coordOn ? raw(' data-vd-coord-canvas') : ''}>
               <img class="vd-page-img" src="${imgSrc}" alt="${book.fullTitle} — ${TA.visualDict.stageLabel(activeStage)} ${pageData.unit ? `${TA.visualDict.unitLabel(pageData)} ${pageData.unitTitle}` : ''} (trang ${pageData.bookPage})" decoding="async">
               <div class="vd-overlay" aria-label="Các từ tương tác trên trang">
                 ${pageData.words.map((w) => {
+                  // Ô nghĩa vẽ trước lớp tô sáng (bị làm tối cùng trang), ô bấm và số vẽ sau (luôn bấm được)
+                  const isSel = activeSel && activeSel.id === w.id;
+                  const revealed = uiState.showMeanings || isSel || uiState.peekId === w.id;
+                  return showOverlayMeanings && w.meaningBbox && w.vi ? html`<span
+                    class="vd-meaning${revealed ? '' : ' is-hidden'}${isSel ? ' is-selected' : ''}"
+                    style="left:${(w.meaningBbox[0] * 100).toFixed(2)}%;top:${(w.meaningBbox[1] * 100).toFixed(2)}%;width:${(w.meaningBbox[2] * 100).toFixed(2)}%;height:${(w.meaningBbox[3] * 100).toFixed(2)}%"
+                    aria-hidden="true">${revealed ? w.vi : '?'}</span>` : '';
+                })}
+                ${renderSpot(spot, selectedWord, pageData)}
+                ${pageData.words.map((w) => {
+                  if (!w.bbox) return '';
                   const isSel = activeSel && activeSel.id === w.id;
                   const isSaved = !!findVocabCard(vmap, w);
                   const cleanW = String(w.word || '').replace(/[★*]/g, '').trim();
-                  const hotspot = w.bbox ? html`<button type="button"
+                  // Tấm lọc đỏ: nhãn đọc màn hình chỉ nói từ, không đọc lộ nghĩa (trừ từ đang chọn)
+                  const said = uiState.showMeanings || isSel ? `${cleanW}: ${w.vi || 'xem chi tiết'}` : cleanW;
+                  return html`<button type="button"
                     class="vd-hotspot${isSel ? ' is-selected' : ''}${isSaved ? ' is-saved' : ''}"
                     style="left:${(w.bbox[0] * 100).toFixed(2)}%;top:${(w.bbox[1] * 100).toFixed(2)}%;width:${(w.bbox[2] * 100).toFixed(2)}%;height:${(w.bbox[3] * 100).toFixed(2)}%"
                     data-vd-select="${w.id}"
                     aria-pressed="${!!isSel}"
-                    aria-label="${cleanW}: ${w.vi || 'xem chi tiết'}"
-                    title="${cleanW}${uiState.showMeanings && w.vi ? ` — ${w.vi}` : ' (bấm để xem nghĩa & nghe)'}">${isSaved ? html`<span class="vd-hotspot__dot" aria-hidden="true"></span>` : ''}</button>` : '';
-
-                  const revealed = uiState.showMeanings || isSel || uiState.peekId === w.id;
-                  const meaning = showOverlayMeanings && w.meaningBbox && w.vi ? html`<span
-                    class="vd-meaning${revealed ? '' : ' is-hidden'}${isSel ? ' is-selected' : ''}"
-                    style="left:${(w.meaningBbox[0] * 100).toFixed(2)}%;top:${(w.meaningBbox[1] * 100).toFixed(2)}%;width:${(w.meaningBbox[2] * 100).toFixed(2)}%;height:${(w.meaningBbox[3] * 100).toFixed(2)}%"
-                    aria-hidden="true">${revealed ? w.vi : '?'}</span>` : '';
-
-                  return html`${meaning}${hotspot}`;
+                    aria-label="${said}"
+                    title="${cleanW}${uiState.showMeanings && w.vi ? ` — ${w.vi}` : ' (bấm để xem nghĩa & nghe)'}">${isSaved ? html`<span class="vd-hotspot__dot" aria-hidden="true"></span>` : ''}</button>`;
                 })}
+                ${pageMarks.map((m) => renderMark(m, pageData, markSelId, numberMask))}
               </div>
+              ${coordOn ? renderCoordLayer(pageData) : ''}
             </div>
-            ${wordOnly ? html`<p class="small muted vd-caption" data-vd-wordonly>${TA.icon('info', { size: 15 })} ${book.id === '4800' ? 'Trang này chưa Việt hoá trên tranh; danh sách từ ở bên cạnh.' : 'Trang sách song ngữ Anh–Việt; danh sách từ ở bên cạnh, theo thứ tự số trên tranh.'}</p>` : ''}
+            ${wordOnly ? html`<p class="small muted vd-caption" data-vd-wordonly>${TA.icon('info', { size: 15 })} ${book.id === '4800' ? 'Trang này chưa Việt hoá trên tranh; danh sách từ ở bên cạnh.' : 'Trang sách tiếng Anh; danh sách từ ở bên cạnh, theo thứ tự số trên tranh.'}</p>`
+              : book.id === '4800' && pageData.localized === false ? html`<p class="small muted vd-caption" data-vd-notlocalized>${TA.icon('info', { size: 15 })} Trang này chưa Việt hoá trên tranh: bấm từ đầu mục trên trang hoặc trong danh sách bên cạnh để xem nghĩa.</p>` : ''}
+            ${coordOn ? renderCoordPanel(coordTarget, pageData) : ''}
             <p class="xs muted vd-caption">
               Trang ${pageData.bookPage} · Phím tắt: <kbd>←</kbd> <kbd>→</kbd> chuyển trang · <kbd>H</kbd> ẩn/hiện nghĩa Việt · <kbd>Z</kbd> phóng to trang · Bấm vào ô từ để nghe &amp; thêm FSRS.
             </p>
           </div>
 
           <aside class="vd-side" aria-label="Chi tiết từ và danh sách trang">
-            ${renderInspector(activeSel, vmap, wordOnly, state)}
+            ${numberMask && !activeSel
+              ? html`<div class="vd-inspector vd-inspector--hint card" data-vd-number-mask>
+                  <div class="vd-inspector__head"><h2 class="card__title">${TA.icon('eye-off')}Tấm lọc đỏ: tự nhớ theo số</h2></div>
+                  <p class="small muted">Nhìn từng số trên tranh, tự nói từ tiếng Anh và nghĩa của nó, rồi bấm số để kiểm tra. Bấm <b>Hiện lại danh sách từ</b> hoặc phím <kbd>H</kbd> để xem lại cả danh sách.</p>
+                </div>`
+              : renderInspector(activeSel, vmap, wordOnly, state)}
 
             <section class="card vd-list-card">
               <div class="vd-list-card__head">
@@ -587,7 +742,7 @@
                   : ''}
               </div>
 
-              ${!pageData.words.length
+              ${numberMask && pageData.words.length ? renderNumberGrid(pageData, activeSel) : !pageData.words.length
                 ? html`<p class="small muted">${pageData.kind === 'divider' ? 'Đây là trang mục lục đầu Stage. Dùng nút Sau hoặc chọn Unit phía trên để bắt đầu học.' : 'Trang ôn tập / kiểm tra tổng hợp.'}</p>`
                 : html`<ul class="vd-wordlist">
                   ${pageData.words.map((w) => {
@@ -595,9 +750,9 @@
                     const saved = findVocabCard(vmap, w);
                     const cleanW = String(w.word || '').replace(/[★*]/g, '').trim();
                     const revealed = uiState.showMeanings || isSel;
-                    return html`<li class="vd-wordrow${isSel ? ' is-selected' : ''}">
+                    return html`<li class="vd-wordrow${isSel ? ' is-selected' : ''}" data-vd-row="${w.id}">
                       <button type="button" class="vd-wordrow__main" data-vd-select="${w.id}" aria-pressed="${!!isSel}">
-                        <span class="vd-wordrow__term" lang="en">${cleanW}</span>
+                        <span class="vd-wordrow__term" lang="en">${w.no ? html`<span class="vd-wordrow__no"><span class="sr-only">Số </span>${w.no}</span>` : ''}${cleanW}</span>
                         <span class="vd-wordrow__vi${revealed ? '' : ' is-masked'}">${revealed ? w.vi : 'Bấm để hiện nghĩa'}</span>
                       </button>
                       ${saved
@@ -638,12 +793,44 @@
 
       const search = root.querySelector('#vd-search');
       if (search) {
+        // Gõ IME (Telex) dở dang: vẽ lại sẽ thay ô tìm và làm hỏng chữ đang gõ, nên chỉ tìm sau compositionend (như #/vocab)
         let composing = false;
-        const onSearch = U.debounce(() => ctx.setQuery({ q: search.value.trim() || null }), 200);
-        search.addEventListener('compositionstart', () => { composing = true; });
+        const onSearch = U.debounce(() => { if (!composing) ctx.setQuery({ q: search.value.trim() || null }); }, 200);
+        search.addEventListener('compositionstart', () => { composing = true; onSearch.cancel(); });
         search.addEventListener('compositionend', () => { composing = false; onSearch(); });
-        search.addEventListener('input', () => { if (!composing) onSearch(); });
+        search.addEventListener('input', onSearch);
         ctx.cleanup(() => onSearch.cancel());
+      }
+
+      // Sau mỗi lần vẽ: giữ vị trí cuộn của danh sách từ, đưa dòng đang chọn vào khung danh sách, và cuộn tới chỗ tô sáng
+      // (chọn từ danh sách, ô tìm) hoặc tới khung chi tiết (chọn trên tranh khi bố cục một cột). Chạy sau khung hình kế tiếp
+      // vì router đặt lại vị trí cuộn của cửa sổ sau mount.
+      {
+        const curPage = Number(ctx.query.page) || 0;
+        const list = root.querySelector('.vd-wordlist');
+        if (list && uiState.listTop && uiState.listTop.page === curPage) list.scrollTop = uiState.listTop.top;
+        const row = list && list.querySelector('.vd-wordrow.is-selected');
+        if (row) {
+          const top = row.offsetTop - list.offsetTop;
+          if (top < list.scrollTop) list.scrollTop = top - 8;
+          else if (top + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + row.offsetHeight - list.clientHeight + 8;
+        }
+        // Từ đổi mà không qua nút chọn (kết quả tìm, liên kết "Gặp lại", mở từ thẻ ôn): coi như chọn từ danh sách
+        const changed = !!ctx.query.word && ctx.query.word !== uiState.lastWord;
+        uiState.lastWord = ctx.query.word || '';
+        const from = uiState.selFrom || (changed ? 'list' : '');
+        uiState.selFrom = '';
+        if (from && ctx.query.word) {
+          const raf = requestAnimationFrame(() => {
+            const smooth = TA.motion && TA.motion.reduced && TA.motion.reduced() ? 'auto' : 'smooth';
+            const inView = (el) => { const r = el.getBoundingClientRect(); return r.top >= 64 && r.bottom <= window.innerHeight - 8; };
+            const target = from === 'canvas'
+              ? root.querySelector('.vd-inspector')
+              : root.querySelector('.vd-spot-box') || root.querySelector('.vd-hotspot.is-selected') || root.querySelector('.vd-mark.is-selected');
+            if (target && !inView(target)) target.scrollIntoView({ block: from === 'canvas' ? 'nearest' : 'center', behavior: smooth });
+          });
+          ctx.cleanup(() => cancelAnimationFrame(raf));
+        }
       }
       ctx.on('click', '[data-vd-clear-q]', () => ctx.setQuery({ q: null }));
 
@@ -724,16 +911,74 @@
         const wid = b.dataset.vdSelect;
         if (!wid) return;
         uiState.peekId = wid;
+        const list = root.querySelector('.vd-wordlist');
+        if (list) uiState.listTop = { page: Number(ctx.query.page) || 0, top: list.scrollTop };
+        // Chọn trên tranh: chỉ cần thấy khung chi tiết khi nó nằm dưới tranh; chọn ở chỗ khác: đưa tranh tới chỗ tô sáng
+        uiState.selFrom = b.closest('.vd-canvas') ? (window.matchMedia && window.matchMedia('(max-width: 1040px)').matches ? 'canvas' : '') : 'list';
         ctx.setQuery({ word: wid });
+      });
+
+      // Rê chuột hoặc Tab vào một dòng danh sách: sáng số của từ đó trên tranh (không vẽ lại trang)
+      const hot = (id, on) => {
+        if (!id) return;
+        root.querySelectorAll('.vd-mark[data-vd-mark-id]').forEach((el) => { if (el.dataset.vdMarkId === id) el.classList.toggle('is-hot', on); });
+      };
+      ctx.on('mouseover', '[data-vd-row]', (e, li) => hot(li.dataset.vdRow, true));
+      ctx.on('mouseout', '[data-vd-row]', (e, li) => { if (!li.contains(e.relatedTarget)) hot(li.dataset.vdRow, false); });
+      ctx.on('focusin', '[data-vd-row]', (e, li) => hot(li.dataset.vdRow, true));
+      ctx.on('focusout', '[data-vd-row]', (e, li) => { if (!li.contains(e.relatedTarget)) hot(li.dataset.vdRow, false); });
+
+      // Công cụ lấy toạ độ (?toado=1): bấm = chấm số, Shift + kéo = vùng hình. Chỉ đổi uiState, không lưu đâu cả.
+      const coordCanvas = root.querySelector('[data-vd-coord-canvas]');
+      if (coordCanvas) {
+        let start = null;
+        const img = coordCanvas.querySelector('.vd-page-img');
+        const pointOf = (e) => TA.visualDict.toNorm(e.clientX, e.clientY, (img || coordCanvas).getBoundingClientRect());
+        const onDown = (e) => { if (e.button !== 0) return; e.preventDefault(); start = { p: pointOf(e), shift: e.shiftKey }; };
+        const onUp = (e) => {
+          if (!start) return;
+          const a = start;
+          start = null;
+          const b = pointOf(e);
+          if (!b) return;
+          const pd = TA.visualDict.page(Number(ctx.query.page) || TA.visualDict.firstPage(Number(ctx.query.stage) || 0));
+          const bookPage = pd ? pd.bookPage : null;
+          const c = uiState.coord;
+          c.last = { ...b, bookPage };
+          if (a.shift && a.p) {
+            const r = TA.visualDict.rectFrom(a.p, b);
+            if (r) c.focus = { ...r, bookPage };
+          } else if (c.targetId) {
+            c.marks.push({ ...b, bookPage });
+          }
+          ctx.rerender();
+        };
+        coordCanvas.addEventListener('pointerdown', onDown);
+        coordCanvas.addEventListener('pointerup', onUp);
+        ctx.cleanup(() => { coordCanvas.removeEventListener('pointerdown', onDown); coordCanvas.removeEventListener('pointerup', onUp); });
+      }
+      ctx.on('click', '[data-vd-coord-reset]', () => {
+        uiState.coord = { ...uiState.coord, marks: [], focus: null, last: null };
+        ctx.rerender();
+      });
+      ctx.on('click', '[data-vd-coord-copy]', () => {
+        const out = root.querySelector('[data-vd-coord-out]');
+        const text = out ? out.textContent : '';
+        if (!text) return;
+        const done = () => TA.ui.toast('Đã chép đoạn JSON (chưa lưu vào đâu: dán vào bản chép trang)', { type: 'ok' });
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => TA.ui.toast('Không chép được: chọn đoạn JSON rồi Ctrl C', { type: 'info' }));
+        else TA.ui.toast('Trình duyệt không cho chép tự động: chọn đoạn JSON rồi Ctrl C', { type: 'info' });
       });
 
       ctx.on('click', '[data-vd-speak]', (e, b) => {
         const w = b.dataset.vdSpeak;
         if (!w) return;
-        const speed = b.dataset.slow ? (TA.speech && TA.speech.slowRate ? TA.speech.slowRate() : 0.85) : undefined;
-        const accent = b.dataset.accent || undefined;
-        if (TA.ui && TA.ui.speak) TA.ui.speak(w, { kind: 'word', speed, accent, anchor: b });
-        else if (TA.speech && TA.speech.playWord) TA.speech.playWord(w, { speed, accent });
+        TA.ui.speak(w, {
+          kind: b.dataset.kind || 'word',
+          speed: b.dataset.slow ? TA.speech.slowSpeed() : undefined,
+          accent: b.dataset.accent || undefined,
+          anchor: b,
+        });
       });
 
       ctx.on('click', '[data-vd-add], [data-vd-quick-add]', (e, b) => {
@@ -779,8 +1024,22 @@
         if (e.isComposing || e.keyCode === 229) return;
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
-        if (document.querySelector('.panel, .palette, .dialog[open]')) return;
+        if (document.querySelector('.panel, .palette, .dialog[open], dialog[open]')) return;
         if (!TA.visualDict.isLoaded()) return;
+        // Esc: bỏ chọn từ, tắt tô sáng
+        if (e.key === 'Escape' && ctx.query.word) { e.preventDefault(); ctx.setQuery({ word: null }); return; }
+        // Đang đứng ở một ô từ / con số trên tranh: phím mũi tên đi sang ô kế bên (theo thứ tự đọc), không lật trang
+        const spotEl = e.target && e.target.closest ? e.target.closest('.vd-hotspot, .vd-mark') : null;
+        if (spotEl && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) {
+          const all = [...root.querySelectorAll('.vd-canvas .vd-hotspot, .vd-canvas .vd-mark')]
+            .map((el) => ({ el, r: el.getBoundingClientRect() }))
+            .sort((a, b) => (Math.abs(a.r.top - b.r.top) > 8 ? a.r.top - b.r.top : a.r.left - b.r.left));
+          const i = all.findIndex((x) => x.el === spotEl);
+          const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+          const next = all[(i + step + all.length) % all.length];
+          if (next) { e.preventDefault(); next.el.focus(); }
+          return;
+        }
         const curP = Number(ctx.query.page) || TA.visualDict.firstPage(Number(ctx.query.stage) || 0);
         if (!curP) return;
         const nav = TA.visualDict.neighbors(curP);

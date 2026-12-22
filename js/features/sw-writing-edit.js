@@ -235,7 +235,8 @@
       window.addEventListener('beforeunload', onBeforeUnload);
       document.addEventListener('keydown', onKeyDown);
       if (typeof ctx.guard === 'function') {
-        ctx.guard(() => (dirty ? 'Các thay đổi của đề Writing chưa được lưu. Bạn có chắc muốn rời trang?' : null));
+        // keepDom: nháp chỉ nằm trong trang đang mở, nên dữ liệu đổi (thêm từ, đồng bộ…) không được vẽ đè
+        ctx.guard(() => (dirty ? 'Các thay đổi của đề Writing chưa được lưu. Bạn có chắc muốn rời trang?' : null), { keepDom: true });
       }
       ctx.cleanup(() => {
         alive = false;

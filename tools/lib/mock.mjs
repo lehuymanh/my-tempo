@@ -1,5 +1,5 @@
 /**
- * Dựng đề thi thử (docs/ke-hoach-v3.md §C2; quy trình: docs/agent/de-thi.md). Một lõi cho bốn đường vào: lệnh `mock` của
+ * Dựng đề thi thử (docs/luu-tru/ke-hoach-v3.md §C2; quy trình: docs/agent/de-thi.md). Một lõi cho bốn đường vào: lệnh `mock` của
  * tools/content.mjs, POST /api/mock của tools/server.mjs (trang #/mock/new), công cụ MCP nhip_create_mock và test.
  *
  *   createMock({ root, date, title, source?, time?, parts: 'full'|'L'|'R'|'mini', cau?, docPhut?, audio: [tệp…], pdf?, images?: [], key?, sessionId?, dryRun? })

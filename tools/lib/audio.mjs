@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { ROOT, ACCENTS, VOCAB_AUDIO_EXT, readJSON, writeJSON, atomicWrite, fold, localToday, wordProblem } from './content.mjs';
 import { createClient, NetError, wiktionaryPages, pageRecordings, commonsFiles, audioKind } from './wikimedia.mjs';
-import { psEnv } from './win.mjs';
+import { runPs } from './ps.mjs';
 
 /** Thư mục tệp từ vựng (tương đối từ gốc dự án) và tệp ghi công trong đó. */
 export const TU_VUNG = 'tai-lieu/tu-vung';
@@ -199,15 +199,12 @@ const SAPI_PS = [
 
 /**
  * Bộ tạo giọng Windows: voices() → [{ name, culture }]; synth([{ i, voice, out, text }]) → Map(i → { ok, error }).
- * Chạy powershell.exe con (không cần mạng). Test tiêm bộ giả thay cho hàm này.
+ * Chạy powershell.exe con qua tools/lib/ps.mjs (không cần mạng). Test tiêm bộ giả thay cho spawnSync.
  */
 export function windowsSapi({ spawn = spawnSync, platform = process.platform } = {}) {
   const run = (mode, jobs = '') => {
     if (platform !== 'win32') throw new Error('giọng Windows (System.Speech) chỉ có trên Windows');
-    const r = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(SAPI_PS, 'utf16le').toString('base64')], {
-      encoding: 'utf8', windowsHide: true, timeout: 180000, maxBuffer: 4 * 1024 * 1024,
-      env: psEnv({ NHIP_SAPI_MODE: mode, NHIP_SAPI_JOBS: jobs }),
-    });
+    const r = runPs(SAPI_PS, { spawn, timeout: 180000, maxBuffer: 4 * 1024 * 1024, env: { NHIP_SAPI_MODE: mode, NHIP_SAPI_JOBS: jobs } });
     if (r.error) throw new Error(`không chạy được powershell.exe (${r.error.code || r.error.message})`);
     if (r.status !== 0) throw new Error(`powershell.exe thoát mã ${r.status}: ${cut(String(r.stderr || '').replace(/#< CLIXML[\s\S]*/, '').trim(), 200)}`);
     return String(r.stdout || '');

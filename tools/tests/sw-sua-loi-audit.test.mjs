@@ -110,7 +110,7 @@ test('3. attemptStatus: câu phân tích hỏng → "Lỗi phân tích" khi mọ
 test('4. Khối chấm điểm: mount một lần, update() đổi tiêu đề, destroy() khi đã có tổng kết', () => {
   const TA = loadTA([...CORE, 'js/features/sw-grade.js']);
   const g = TA.swGrade;
-  assert.equal(g.gradeHeading(0, 11), 'Chưa chấm điểm rubric');
+  assert.equal(g.gradeHeading(0, 11), 'Bài chưa được chấm điểm');
   assert.equal(g.gradeHeading(3, 11), 'Đã chấm 3/11 câu, chưa có tổng kết');
   const shell = String(g.renderGradeShell({ kind: 'speaking', sessionId: 's1', totalCount: 11, gradedCount: 2, showApi: false }));
   assert.match(shell, /<span data-sw-grade-heading>Đã chấm 2\/11 câu, chưa có tổng kết<\/span>/);
@@ -158,7 +158,9 @@ test('2. Tải bản ghi Speaking lỗi: nút "Thử tải lại" gửi lại đ
   assert.match(src, /const send = \(\) => uploadWithRetry\(\(\) => uploadSpeakingItem\(sessionId, q, mainBlob, tailBlob, meta\)\);\s*const upload = send\(\);\s*upload\.retry = send;/);
   const block = src.slice(src.indexOf('let pending = uploads.filter'), src.indexOf('/finish`'));
   assert.match(block, /data-sw-sp-retry-upload/);
-  assert.match(block, /Đừng đóng hay tải lại trang/);
+  // P0-3 (2026-12-20): bản ghi dở nay lưu tạm vào IndexedDB nên tải lại trang KHÔNG mất —
+  // câu cảnh báo cũ "Đừng đóng hay tải lại trang" đã được thay bằng thông báo bản ghi đã lưu tạm trên máy
+  assert.match(block, /lưu tạm trên máy/);
   assert.match(block, /recorder\.close\(\)/, 'đã ghi xong thì tắt mic trong lúc chờ');
   assert.match(block, /while \(pending\.length\) \{/, 'lặp tới khi đủ (bộ máy chỉ nhận Nộp khi đủ bản ghi)');
   assert.match(block, /p\.retry\(\)/);

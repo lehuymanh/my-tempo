@@ -808,6 +808,14 @@
   box-shadow: var(--shadow-1);
 }
 
+/* Phòng Writing cuộn dài: thanh đồng hồ dính đầu trang, nền đặc để chữ bên dưới không lộ qua. */
+.sw-room--writing .sw-room__bar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  background: var(--surface);
+}
+
 .sw-room__bar-left,
 .sw-room__bar-right {
   display: flex;
@@ -994,7 +1002,10 @@
   right: var(--sp-3);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--sp-2);
+  min-width: fit-content;
+  max-width: calc(100% - var(--sp-4));
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-md);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
@@ -1007,6 +1018,7 @@
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--ink-2);
+  white-space: nowrap;
 }
 
 .sw-video-clock__time {
@@ -1014,6 +1026,20 @@
   font-size: var(--fs-xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .sw-video-clock {
+    gap: var(--sp-1);
+    padding: var(--sp-1) var(--sp-2);
+  }
+  .sw-video-clock__label {
+    font-size: clamp(0.625rem, 2.2vw, var(--fs-xs));
+  }
+  .sw-video-clock__time {
+    font-size: clamp(var(--fs-sm), 3.6vw, var(--fs-xl));
+  }
 }
 
 .sw-timer-mask {

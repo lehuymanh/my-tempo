@@ -2,8 +2,11 @@
 # hệ điều hành → cài (Windows: Cai-dat-Nhip.cmd, lối tắt Desktop + Start Menu) → mở Nhịp (Windows: bằng lối tắt) → kiểm thử
 # tính năng qua trình duyệt (tools/features-e2e.py) → tắt, mở lại → cài Nói & Viết (Windows: Cai-dat-Noi-Viet.cmd tự tải uv)
 # → cài đè khi đang mở → cập nhật → gỡ (Windows: Go-cai-dat-Nhip.cmd) → cài lại → gỡ sạch.
-# Máy macOS tính phút Actions gấp 10, Windows gấp 2 (repo private): chỉ chạy khi PR vào main đổi phần cài đặt, đóng gói, máy
-# chủ, bộ máy Nói & Viết, hoặc chạy tay (tab Actions → "Kiểm thử cài đặt" → Run workflow).
+# Job tinh-huong (tools/install-cases-e2e.mjs --ci): gói tải từ mạng, Node.js cũ, nâng cấp từ bản phát hành trước, cài dở, ổ gần
+# đầy, proxy, tài khoản thường, chip chưa hỗ trợ Nói & Viết. Danh sách đủ, phần kiểm tay: docs/kiem-thu-cai-dat.md.
+# Mỗi bản Windows, macOS có tên riêng (không dùng -latest) để biết bản nào trượt. Repo công khai: phút Actions của máy chuẩn
+# miễn phí; vẫn chỉ chạy khi PR vào main đổi phần cài đặt, đóng gói, máy chủ, bộ máy Nói & Viết, hoặc chạy tay (tab Actions →
+# "Kiểm thử cài đặt" → Run workflow).
 name: Kiểm thử cài đặt
 
 on:
@@ -17,6 +20,7 @@ on:
       - 'tools/tai-node.ps1'
       - 'tools/package.mjs'
       - 'tools/install-e2e.mjs'
+      - 'tools/install-cases-e2e.mjs'
       - 'tools/setup-e2e.mjs'
       - 'tools/lib/setup-iss.mjs'
       - 'tools/setup/**'
@@ -47,12 +51,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            ten: Windows
+          - os: windows-2022
+            ten: Windows Server 2022
             them: --uv-tu-cai
-          - os: macos-latest
-            ten: macOS
+            work: install-e2e
+          # Gói nằm trong thư mục có dấu cách và chữ Việt (như "Tải về" của máy tiếng Việt)
+          - os: windows-2025
+            ten: Windows Server 2025, thư mục chữ Việt
+            them: --uv-tu-cai
+            work: Tải về thử/install-e2e
+          - os: macos-15
+            ten: macOS 15
             them: ''
+            work: install-e2e
+          - os: macos-26
+            ten: macOS 26
+            them: ''
+            work: install-e2e
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -71,13 +86,50 @@ jobs:
         working-directory: engine
         run: uv sync --locked
       - name: Kiểm thử từ cài đặt đến gỡ cài đặt
-        run: node tools/install-e2e.mjs --ci --noi-viet ${{ matrix.them }} --work "${{ runner.temp }}/install-e2e"
+        run: node tools/install-e2e.mjs --ci --noi-viet ${{ matrix.them }} --work "${{ runner.temp }}/${{ matrix.work }}"
       - name: Lưu kết quả, nhật ký, ảnh lúc trượt
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: kiem-thu-cai-dat-${{ matrix.ten }}
-          path: ${{ runner.temp }}/install-e2e/ket-qua
+          name: kiem-thu-cai-dat-${{ matrix.os }}
+          path: ${{ runner.temp }}/${{ matrix.work }}/ket-qua
+          if-no-files-found: ignore
+
+  # Tình huống khó trên máy thật (tools/install-cases-e2e.mjs --ci). Máy dùng một lần: được tạo tài khoản thử, ổ đĩa ảo, đổi
+  # proxy hệ thống rồi trả lại. Có cả Windows ARM64 và Mac Intel (Nói & Viết chưa hỗ trợ: trình cài phải từ chối rõ ràng).
+  # Lỗi đã biết báo ▲, không làm job trượt (danh sách KNOWN trong tệp).
+  tinh-huong:
+    name: Tình huống, ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm, macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 24
+      # Tình huống nâng cấp: mã nguồn của nhánh release/* mới nhất, đặt cạnh (worktree), không đụng bản đang kiểm thử
+      - name: Mã nguồn bản phát hành trước
+        shell: bash
+        run: |
+          nhanh="$(git ls-remote --heads origin 'refs/heads/release/*' | awk '{print $2}' | sed 's#^refs/heads/##' | sort -V | tail -n 1)"
+          if [ -z "$nhanh" ]; then echo "Không có nhánh release/*: bỏ qua tình huống nâng cấp."; exit 0; fi
+          git fetch --no-tags --depth=1 origin "refs/heads/$nhanh"
+          git worktree add --detach "$RUNNER_TEMP/ban-cu" FETCH_HEAD
+          echo "BAN_CU=$RUNNER_TEMP/ban-cu" >> "$GITHUB_ENV"
+          echo "Bản trước: $nhanh"
+      - name: Chạy các tình huống
+        shell: bash
+        run: node tools/install-cases-e2e.mjs --ci --work "$RUNNER_TEMP/tinh-huong" ${BAN_CU:+--ban-cu "$BAN_CU"}
+      - name: Lưu kết quả
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: kiem-thu-tinh-huong-${{ matrix.os }}
+          path: ${{ runner.temp }}/tinh-huong/ket-qua
           if-no-files-found: ignore
 
   # Trình cài một tệp Nhip-Setup.exe (Inno Setup; tools/lib/setup-iss.mjs): dựng rồi kiểm thử cài → mở → cài đè khi đang chạy →

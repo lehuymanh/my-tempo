@@ -705,7 +705,9 @@ test('router.guard & sw-writing-edit: chặn chuyển trang khi chưa lưu và c
 
 test('swLibrary: xoá nhiều đề giữ đủ nút khôi phục và tách đề cập nhật DOM tại chỗ', async () => {
   const { TA } = loadSwVm({ hasServerMeta: true });
-  TA.ui = { toast() {} };
+  // P0-2 (2026-12-20): xoá đề nay hỏi xác nhận trước (TA.ui.confirm) — test stub confirm = đồng ý và đếm số lần hỏi
+  let deleteConfirms = 0;
+  TA.ui = { toast() {}, async confirm() { deleteConfirms += 1; return true; } };
 
   const restoredTokens = [];
   let exams = [
@@ -775,6 +777,7 @@ test('swLibrary: xoá nhiều đề giữ đủ nút khôi phục và tách đ�
   // 1. Xoá 2 đề liên tiếp -> cả 2 token khôi phục vẫn còn trong banner
   await handlers.get('click:[data-sw-delete]')({}, makeDomNode({ swDelete: 'writing:a' }));
   await handlers.get('click:[data-sw-delete]')({}, makeDomNode({ swDelete: 'writing:b' }));
+  assert.equal(deleteConfirms, 2, 'P0-2: mỗi lần xoá đề phải hỏi xác nhận trước');
   assert.equal(trashBanner.hidden, false);
   assert.ok(String(trashBanner.innerHTML).includes('data-sw-restore="tok-writing:a"'));
   assert.ok(String(trashBanner.innerHTML).includes('data-sw-restore="tok-writing:b"'));

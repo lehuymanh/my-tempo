@@ -55,7 +55,7 @@
   function gradeHeading(gradedCount, totalCount) {
     return gradedCount > 0
       ? `Đã chấm ${gradedCount}/${totalCount} câu, chưa có tổng kết`
-      : 'Chưa chấm điểm rubric';
+      : 'Bài chưa được chấm điểm';
   }
 
   function renderGradeShell({ kind, sessionId, totalCount, gradedCount, showApi }) {
@@ -79,13 +79,13 @@
 
         <div class="sw-grade-ways">
           <div class="sw-grade-way">
-            <h3 class="sw-grade-way__title">Chấm qua MCP <code>toeic-speaking</code></h3>
-            <p class="xs muted">Dùng gói Claude Desktop hoặc Claude Code của bạn, không tốn phí API. Chép lời nhắn bên dưới, dán vào Claude rồi bấm <strong>Kiểm tra lại điểm</strong> sau khi chấm xong.</p>
+            <h3 class="sw-grade-way__title">Nhờ Claude chấm giúp</h3>
+            <p class="xs muted">Chép lời nhắn rồi dán vào Claude (Claude Desktop hoặc Claude Code, không tốn phí API). Chấm xong thì bấm <strong>Kiểm tra lại điểm</strong>.</p>
             <div class="row-wrap">
               <button type="button" class="btn btn--primary btn--sm" data-sw-grade-copy-mcp>${TA.icon('copy')}Chép lời nhắn chấm bài</button>
             </div>
             <details class="sw-grade-preview">
-              <summary class="xs muted">Xem nội dung lời nhắn MCP</summary>
+              <summary class="xs muted">Xem nội dung lời nhắn (công cụ <code>toeic-speaking</code>)</summary>
               <pre class="prompt-box sw-cmd-box">${promptText}</pre>
             </details>
             <p class="xs muted" data-sw-grade-desktop-status></p>
@@ -178,7 +178,11 @@
         desktopStatus.innerHTML = String(html`Claude Desktop chưa kết nối <code>toeic-speaking</code>. <a href="#/settings#tro-ly">Kết nối trong Cài đặt</a>.`);
       }
     }).catch(() => {
-      if (desktopStatus) desktopStatus.textContent = '';
+      // P1-2: lỗi mạng không xoá trắng trạng thái — báo rõ để người học biết vì sao
+      if (desktopStatus) {
+        desktopStatus.className = 'xs sw-error-text';
+        desktopStatus.textContent = 'Không kiểm tra được trạng thái kết nối Claude Desktop (mất kết nối tới bộ máy?). Tải lại trang để thử lại.';
+      }
     });
 
     // 2. Chấm tự động qua Claude Code
@@ -288,7 +292,15 @@
         });
       }
     }).catch(() => {
-      if (alive && autoBox) autoBox.hidden = true;
+      // P1-2: lỗi mạng không làm biến mất cả khối chấm tự động — hiện lỗi ngay trong khối
+      if (alive && autoBox) {
+        autoBox.hidden = false;
+        autoBox.innerHTML = String(html`
+          <p class="xs sw-error-text">
+            <strong>Chấm tự động (Claude Code):</strong> không kiểm tra được trạng thái — có thể mất kết nối tới bộ máy Nhịp.
+            Kiểm tra Nhịp còn mở không rồi tải lại trang. Các cách chấm khác (MCP, tự rà) vẫn dùng được.
+          </p>`);
+      }
     });
 
     // 3. Chấm qua Claude API (chỉ khi người học bật trong Cài đặt)

@@ -1,5 +1,5 @@
 /**
- * Hoàn thiện phòng thi, phía ứng dụng (docs/ke-hoach-v3.md §C3, mục 0.2 dòng 9):
+ * Hoàn thiện phòng thi, phía ứng dụng (docs/luu-tru/ke-hoach-v3.md §C3, mục 0.2 dòng 9):
  *  - câu băng đang đọc theo mốc (TA.exam.currentCue, playingIdxs), tô trên phiếu trả lời và màn ba câu, không đổi luật Thi thật;
  *  - thời gian một lần thi ở màn kết quả (TA.exam.timing: theo Part, câu lâu nhất, câu trả lời phút cuối, câu bỏ trống,
  *    phần đọc so với giới hạn), so với các lần trước (TA.exam.compare, scoreTimeline: cùng đề, các đề khác, điểm ghi tay),
@@ -279,6 +279,10 @@ test('compare: lần trước của cùng đề (câu đúng, điểm ước tí
   const c = X.compare(s, ex, r2.attempt);
   assert.deepEqual(clone(c.same.map((x) => [x.mode, x.correct, x.total, x.score, x.current])), [['that', 2, 10, r1.estimate.total, false], ['luyen', 5, 10, r2.estimate.total, true]]);
   assert.equal(c.prevSame.at, r1.attempt.at);
+  assert.deepEqual(clone(c.same.map((x) => x.examAt)), [0, 1], 'chỉ số trong examAttempts để mở đúng lần (?at=)');
+  ex.attempts.push({ at: iso(3 * DAY), answers: { q1: { chosen: 1, correct: true } }, correct: 1, total: 1, seconds: 60 });
+  assert.equal(X.compare(s, ex, r2.attempt).same[2].examAt, null, 'làm từng câu (#/quiz): không có ?at=');
+  ex.attempts.pop();
   assert.deepEqual(clone(c.same[1].parts), { 1: { correct: 1, total: 1 }, 2: { correct: 2, total: 2 }, 3: { correct: 0, total: 2 }, 4: { correct: 0, total: 1 }, 5: { correct: 2, total: 2 }, 6: { correct: 0, total: 1 }, 7: { correct: 0, total: 1 } });
   assert.deepEqual(clone(c.deltaSame), {
     correct: 3, listening: r2.estimate.listening - r1.estimate.listening, reading: r2.estimate.reading - r1.estimate.reading,
@@ -339,6 +343,14 @@ test('Màn kết quả: thẻ Thời gian (phần đọc, phút cuối, bỏ tr�
   const html = render(ex, { view: 'result' });
   assert.match(html, /data-chart="exam-history"/);
   assert.match(html, /<tr class="is-current" aria-current="true">/);
+  // Mọi lần làm đề này: ngày của lần khác mở kết quả lần đó; lần đang xem không là liên kết
+  assert.match(html, new RegExp(`<td class="nowrap"><a href="#/exam/${ex.id}\\?view=result&(amp;)?at=0">`));
+  assert.doesNotMatch(html, new RegExp(`view=result&(amp;)?at=1"`), 'không tự trỏ về lần đang xem');
+  assert.match(text(html), /Bấm ngày để mở lần làm đó/);
+  // Mở lần đầu khi đã có lần sau: chỉ về bảng, không khuyên "làm lại sau vài ngày"
+  const first = text(render(ex, { view: 'result', at: '0' }));
+  assert.match(first, /Đây là lần đầu bạn làm đề này\. Các lần sau ở bảng "Mọi lần làm đề này" bên dưới/);
+  assert.doesNotMatch(first, /Làm lại sau vài ngày/);
   assert.match(html, /<span class="chip chip--accent">lần này<\/span>/);
   assert.match(html, new RegExp(`<b>${r2.estimate.total}</b><span class="exam-lr-inline">L ${r2.estimate.listening} · R ${r2.estimate.reading}</span>`), 'màn hẹp: L, R dưới tổng');
   // Ghi nhớ: cùng dữ liệu → cùng kết quả; có lần làm mới → tính lại
@@ -405,7 +417,7 @@ test('Mở bài ở trang chủ, Ctrl K, Sổ lỗi sai, trang Bài tập, tab B
   assert.match(out, new RegExp(`<a class="btn btn--sm" href="#/quiz/${p5.id}">Làm bài</a>`));
   p5.dueDate = '2026-12-31';
   typed.dueDate = '2026-10-01';
-  assert.match(String(hero.render({ state: s, today })), /<a class="btn btn--sm" href="#\/practice\?status=todo">Xem<\/a>/);
+  assert.match(String(hero.render({ state: s, today })), /<a class="btn btn--sm" href="#\/de-sach\?tab=bai&amp;status=todo">Xem<\/a>/);
   // Ctrl K
   const nav = [], opened = [];
   T.router = { navigate: (p) => nav.push(p) };
@@ -421,13 +433,17 @@ test('Mở bài ở trang chủ, Ctrl K, Sổ lỗi sai, trang Bài tập, tab B
   T.exam.finish(s, mock, at(600));
   T.exercises.applyMistakes(s, p5, { [p5.questions[0].id]: { chosen: (T.exercises.keyIdx(p5.questions[0]) + 1) % 4, correct: false } });
   out = String(T.registry.pages().find((p) => p.id === 'mistakes').render({ state: s, query: { view: 'all', n: '200' } }));
-  assert.match(out, new RegExp(`href="#/exam/${mock.id}">`));
+  // Đề thi thử: "Mở bài" mở màn xem lại của lần thi có lỗi đó, cuộn tới đúng câu
+  assert.match(out, new RegExp(`href="#/exam/${mock.id}\\?view=review&amp;at=0#q-[\\w-]+">`));
   assert.match(out, new RegExp(`href="#/quiz/${p5.id}">`));
   assert.doesNotMatch(out, new RegExp(`#/quiz/${mock.id}`));
   // Trang Bài tập, tab Bài tập: phòng thi là nút chính của đề thi thử (TA.exam.examFirst), "Làm" từng câu vẫn còn
   out = String(T.registry.pages().find((p) => p.id === 'practice').render({ state: s, query: {} }));
-  assert.ok(out.includes(`<a class="btn btn--sm btn--primary" href="#/exam/${mock.id}" data-stop>`));
-  assert.ok(out.includes(`href="#/quiz/${mock.id}" data-stop>`));
+  assert.ok(out.includes(`href="#/exam/${mock.id}?mode=that"`), 'tab Đề thi: thẻ đề có nút Thi thật');
+  // Tab Bài tập buổi học: đề thi thử ở tab Đề thi, không lặp lại; bài Part 5 vẫn có "Làm" từng câu
+  out = String(T.registry.pages().find((p) => p.id === 'practice').render({ state: s, query: { tab: 'bai' } }));
+  assert.ok(!out.includes(`#/exam/${mock.id}`));
+  assert.ok(out.includes(`href="#/quiz/${p5.id}" data-stop>`));
   const sec = T.registry.sessionSections().find((x) => x.id === 'exercises');
   out = String(sec.render({ state: s, session: s.sessions.find((x) => x.id === mock.sessionId), today }));
   assert.ok(out.includes(`<a class="btn btn--sm btn--primary" href="#/exam/${mock.id}">`));
@@ -552,4 +568,39 @@ test('Trang chủ: chế độ máy chủ không hiện nhắc sao lưu trình d
   T.dictations.add(onlyDict, { title: 'Nghe 1', media: { path: 'tai-lieu/b1/a.mp3' }, segments: [{ start: 0, end: 1, text: 'Hello' }] });
   const dictHtml = String(home.render({ state: onlyDict }));
   assert.doesNotMatch(dictHtml, /Xem thử với dữ liệu mẫu/);
+});
+
+test('Đề phiếu trả lời mở "Làm từng câu": mỗi câu trống có dòng nhắc câu nằm ở đâu (đề in thì có liên kết), nút ở màn giới thiệu nói rõ', () => {
+  const T = load(['js/features/shared/views.js', 'js/features/shared/forms.js', 'js/features/quiz.js', 'js/features/exam.js']);
+  const s = app(T);
+  T.store.get = () => s;
+  T.store.update = (fn) => fn(s);
+  const bare = (n) => Array.from({ length: n }, (_, i) => ({ id: `q${i + 1}`, no: 101 + i, part: 5, answer: 'A' }));
+  const ets = { id: 'ets1', title: 'ETS Test 1', kind: 'mock', scope: 'R', questions: bare(3) };
+  s.exercises.push(ets);
+  assert.equal(T.exam.isAnswerSheet(ets), true);
+
+  const examPage = T.registry.pages().find((p) => p.id === 'exam');
+  const intro = String(examPage.render({ state: s, params: { id: 'ets1' }, query: {}, path: '/exam/ets1' }));
+  assert.match(intro, /href="#\/quiz\/ets1">Chấm từng câu \(đọc câu trong sách\)</);
+
+  const quizPage = T.registry.pages().find((p) => p.id === 'quiz');
+  const ctx = { state: s, params: { id: 'ets1' }, query: {} };
+  // Bắt đầu lượt làm như bấm nút Bắt đầu
+  const form = { predicted: { value: '' }, addEventListener(t, fn) { if (t === 'submit') this.submit = fn; } };
+  const root = { querySelector: (sel) => (sel === '[data-start]' ? form : null), querySelectorAll: () => [] };
+  quizPage.mount(root, { ...ctx, guard() {}, cleanup() {}, on() {}, rerender() {}, setQuery() {} });
+  form.submit({ preventDefault() {} });
+  const q1 = String(quizPage.render(ctx));
+  assert.match(q1, /data-sheet-hint/);
+  assert.match(text(q1), /Câu 101 nằm trong sách hoặc đề của bạn/);
+
+  const typed = s.exercises.find((e) => (e.questions || []).some((q) => q.prompt));
+  if (typed) {
+    const c2 = { state: s, params: { id: typed.id }, query: {} };
+    quizPage.mount(root, { ...c2, guard() {}, cleanup() {}, on() {}, rerender() {}, setQuery() {} });
+    form.submit({ preventDefault() {} });
+    const html2 = String(quizPage.render(c2));
+    if (/q-prompt/.test(html2)) assert.doesNotMatch(html2, /data-sheet-hint/, 'câu có chữ không hiện dòng nhắc');
+  }
 });

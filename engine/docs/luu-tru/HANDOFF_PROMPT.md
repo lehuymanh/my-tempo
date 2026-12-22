@@ -10,13 +10,13 @@ Bạn tiếp tục xây dự án TOEIC Speaking Grader trong thư mục hiện t
 
 ## Đọc trước khi làm gì
 1. docs/SPEC.md: đặc tả gốc, là nguồn sự thật. Làm đúng mục 0 (quy tắc làm việc).
-2. docs/PLAN_PHASE_0.md và docs/PLAN_PHASE_1.md: kế hoạch đã duyệt của hai giai đoạn đã làm.
+2. docs/luu-tru/PLAN_PHASE_0.md và docs/luu-tru/PLAN_PHASE_1.md: kế hoạch đã duyệt của hai giai đoạn đã làm.
 3. README.md, CHANGELOG.md, LICENSES.md: trạng thái hiện tại.
 
 ## Quy tắc bắt buộc (SPEC mục 0)
 - Làm từng giai đoạn ở mục 13. Không nhảy giai đoạn, không gộp giai đoạn.
 - Trước khi code một giai đoạn: viết kế hoạch ngắn (file sẽ tạo, thư viện, cách kiểm thử) vào
-  docs/PLAN_PHASE_<n>.md rồi DỪNG chờ tôi duyệt.
+  docs/luu-tru/PLAN_PHASE_<n>.md rồi DỪNG chờ tôi duyệt.
 - Hết giai đoạn: chạy toàn bộ test, cập nhật README.md và CHANGELOG.md (và LICENSES.md nếu thêm
   dependency), liệt kê tiêu chí nghiệm thu đạt/chưa đạt, rồi DỪNG.
 - Gặp quyết định trong mục 14.1 thì hỏi tôi, không tự chọn.
@@ -74,7 +74,7 @@ Bạn tiếp tục xây dự án TOEIC Speaking Grader trong thư mục hiện t
    `uv run toeic-app serve`, làm trọn đề mock-001 trên Chrome hoặc Edge, rồi
    `uv run toeic-app session-info <mã bài>` (cột "Lệch" phải trong ±0,20 s). Tôi cũng sẽ thử màn
    hình "Đánh dấu mốc" với video đề thật của tôi. Sửa những gì tôi báo lỗi.
-3. Khi tôi xác nhận Giai đoạn 1 đạt: viết docs/PLAN_PHASE_2.md cho Giai đoạn 2 (pipeline bằng chứng,
+3. Khi tôi xác nhận Giai đoạn 1 đạt: viết docs/luu-tru/PLAN_PHASE_2.md cho Giai đoạn 2 (pipeline bằng chứng,
    SPEC mục 7) và DỪNG chờ duyệt. Trong kế hoạch phải hỏi tôi chọn small hay small.en (14.1), đề xuất
    cách đo WER trên giọng Việt, và kiểm tra API hiện hành của faster-whisper, librosa.pyin, webrtcvad
    (cùng giấy phép của chúng và của model weights) trước khi đưa vào kế hoạch.

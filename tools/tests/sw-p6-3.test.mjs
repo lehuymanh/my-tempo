@@ -1,5 +1,5 @@
 /**
- * Chặng P6.3 (docs/ke-hoach-p6-speaking.md): bài mẫu Speaking vừa thời gian thật, giọng nói, nhiều ví dụ.
+ * Chặng P6.3 (docs/luu-tru/ke-hoach-p6-speaking.md): bài mẫu Speaking vừa thời gian thật, giọng nói, nhiều ví dụ.
  *   - Bài mẫu trong hướng dẫn (js/domain/sw-guide.js) không vượt hạn mức số từ của bộ máy
  *     (15 giây ≤ 35 từ, 30 giây ≤ 68, 60 giây ≤ 135; khoảng 118 từ/phút), nhãn ghi đúng số từ.
  *   - Mục tiêu từng dạng câu dùng hạn mức mới (không còn 60–80, 30–40, 110–140 từ).

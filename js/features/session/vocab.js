@@ -74,7 +74,7 @@
       form.word.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); form.meaning.focus(); } });
       root.querySelector('[data-action="detail"]').addEventListener('click', () => TA.forms.vocab({ date: s.date, sessionId: s.id }));
       root.querySelector('[data-action="bulk"]').addEventListener('click', () => TA.forms.bulkVocab({ date: s.date, sessionId: s.id }));
-      ctx.on('click', '[data-action="speak"]', (e, b) => TA.ui.speakFrom(b)); // data-slow: "Nghe chậm" 0,6×
+      ctx.on('click', '[data-action="speak"]', (e, b) => TA.ui.speakFrom(b)); // data-slow: "Nghe chậm" theo Cài đặt
       ctx.on('click', '[data-action="edit-word"]', (e, b) => {
         const card = TA.store.get().vocab.find((v) => v.id === b.dataset.id);
         if (card) TA.forms.vocab({ card });

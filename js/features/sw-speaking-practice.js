@@ -24,24 +24,130 @@
     express_opinion: 'Express an Opinion',
   };
 
+  function shouldMuteVideo({ phase, task, q, muteVisualTasks = true, userMuted = false } = {}) {
+    if (userMuted) return true;
+    if (phase === 'reading' || phase === 'prep' || phase === 'response') return true;
+    const nq = Number(q);
+    const isVisual = task === 'read_aloud' || task === 'describe_picture' || (nq >= 1 && nq <= 4);
+    return Boolean(muteVisualTasks && isVisual);
+  }
+
+  function muteButtonState({ phase, task, q, muteVisualTasks = true, userMuted = false } = {}) {
+    const autoMuted = shouldMuteVideo({ phase, task, q, muteVisualTasks, userMuted: false });
+    const muted = Boolean(autoMuted || userMuted);
+    let title = 'Bấm để tắt tiếng video.';
+    if (autoMuted && userMuted) {
+      title = 'Đang tắt tiếng (tự động chống lọt tiếng và tắt thủ công). Bấm để bỏ tắt thủ công.';
+    } else if (autoMuted) {
+      const reason = phase === 'reading' || phase === 'prep' || phase === 'response'
+        ? 'tự động tắt tiếng ở pha đọc, chuẩn bị và trả lời để chống lọt tiếng'
+        : 'tự động tắt tiếng ở câu nhìn đề (Q1–4) để chống lọt tiếng';
+      title = `Đang ${reason}. Bấm để tắt tiếng cả ở câu nghe đề.`;
+    } else if (userMuted) {
+      title = 'Đang tắt tiếng thủ công. Bấm để bật tiếng.';
+    }
+    return {
+      muted,
+      autoMuted,
+      userMuted: Boolean(userMuted),
+      ariaPressed: muted ? 'true' : 'false',
+      label: muted ? 'Đang tắt tiếng' : 'Tắt tiếng',
+      title,
+    };
+  }
+
+  function mergeRanges(ranges) {
+    const valid = (Array.isArray(ranges) ? ranges : [])
+      .filter((r) => Array.isArray(r) && r.length >= 2)
+      .map((r) => [Number(r[0]), Number(r[1])])
+      .filter(([s, e]) => Number.isFinite(s) && Number.isFinite(e) && e > s)
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const out = [];
+    for (const [s, e] of valid) {
+      if (out.length && s <= out[out.length - 1][1]) {
+        out[out.length - 1][1] = Math.max(out[out.length - 1][1], e);
+      } else {
+        out.push([s, e]);
+      }
+    }
+    return out;
+  }
+
+  function sanitizePlaySegments(item) {
+    if (!item || !Array.isArray(item.play)) return [];
+    const play = item.play
+      .filter((r) => Array.isArray(r) && r.length >= 2)
+      .map((r) => [Number(r[0]), Number(r[1])])
+      .filter(([s, e]) => Number.isFinite(s) && Number.isFinite(e) && e > s);
+    const forbidden = mergeRanges([
+      ...(Array.isArray(item.sample_answer) ? item.sample_answer : []),
+      ...(Array.isArray(item.teacher_review) ? item.teacher_review : []),
+    ]);
+    if (!forbidden.length) return play;
+    let current = play;
+    for (const [fs, fe] of forbidden) {
+      const next = [];
+      for (const [s, e] of current) {
+        if (fe <= s || fs >= e) {
+          next.push([s, e]);
+        } else {
+          if (fs > s) next.push([s, fs]);
+          if (fe < e) next.push([fe, e]);
+        }
+      }
+      current = next;
+    }
+    return current.filter(([s, e]) => e - s > 1e-6);
+  }
+
+  function singleQuestionReadingPlan(items, qs, readingS = 45) {
+    const list = Array.isArray(items) ? items : [];
+    const picked = Array.isArray(qs) ? qs.map(Number) : [];
+    if (!picked.length || picked.includes(8)) return null;
+    const hasInfoQ = picked.some((q) => q === 9 || q === 10);
+    if (!hasInfoQ) return null;
+    const q8 = list.find((it) => it && Number(it.q) === 8);
+    const firstPicked = list.find((it) => it && picked.includes(Number(it.q)) && (Number(it.q) === 9 || Number(it.q) === 10));
+    let frameAt = null;
+    if (q8 && Number.isFinite(Number(q8.reading_video_start))) {
+      frameAt = Number(q8.reading_video_start);
+    } else if (q8 && Array.isArray(q8.play) && q8.play.length) {
+      frameAt = Number(q8.play[0][0]);
+    } else if (firstPicked && Array.isArray(firstPicked.play) && firstPicked.play.length) {
+      frameAt = Number(firstPicked.play[0][0]);
+    }
+    return {
+      targetQ: firstPicked ? Number(firstPicked.q) : picked[0],
+      frameAt: Number.isFinite(frameAt) ? frameAt : null,
+      readingS: Math.max(0, Number(readingS) || 0),
+      skipQuestionAudio: true,
+    };
+  }
+
   function directionsFor(task, items, readingS) {
     const qs = items.map((i) => i.q);
     const range = qs.length > 1 ? `Questions ${qs[0]}-${qs[qs.length - 1]}` : `Question ${qs[0]}`;
     const a = items[0] || { prep_s: 45, resp_s: 45 };
     const c = items[items.length - 1] || a;
     let text = '';
+    let vi = '';
     if (task === 'read_aloud') {
       text = `In this part of the test, you will read aloud the text on the screen. You will have ${Number(a.prep_s)} seconds to prepare. Then you will have ${Number(a.resp_s)} seconds to read the text aloud.`;
+      vi = `Ở phần này, bạn đọc to đoạn văn trên màn hình. Bạn có ${Number(a.prep_s)} giây để chuẩn bị, rồi ${Number(a.resp_s)} giây để đọc to.`;
     } else if (task === 'describe_picture') {
       text = `In this part of the test, you will describe the picture on your screen in as much detail as you can. You will have ${Number(a.prep_s)} seconds to prepare your response. Then you will have ${Number(a.resp_s)} seconds to speak about the picture.`;
+      vi = `Ở phần này, bạn tả bức tranh trên màn hình càng chi tiết càng tốt. Bạn có ${Number(a.prep_s)} giây chuẩn bị, rồi ${Number(a.resp_s)} giây để nói về bức tranh.`;
     } else if (task === 'respond_questions') {
       text = `In this part of the test, you will answer three questions. You will have ${Number(a.prep_s)} seconds to prepare after you hear each question. You will have ${Number(a.resp_s)} seconds to respond to Questions ${qs[0]} and ${qs[1] || qs[0]}, and ${Number(c.resp_s)} seconds to respond to Question ${qs[qs.length - 1]}.`;
+      vi = `Ở phần này, bạn trả lời ba câu hỏi. Sau mỗi câu hỏi bạn có ${Number(a.prep_s)} giây chuẩn bị. Câu ${qs[0]} và ${qs[1] || qs[0]} có ${Number(a.resp_s)} giây để trả lời; câu ${qs[qs.length - 1]} có ${Number(c.resp_s)} giây.`;
     } else if (task === 'respond_info') {
       text = `In this part of the test, you will answer three questions based on the information provided. You will have ${Number(readingS)} seconds to read the information before the questions begin. You will have ${Number(a.prep_s)} seconds to prepare and ${Number(a.resp_s)} seconds to respond to Questions ${qs[0]} and ${qs[1] || qs[0]}. You will hear Question ${qs[qs.length - 1]} two times. You will have ${Number(c.prep_s)} seconds to prepare and ${Number(c.resp_s)} seconds to respond to Question ${qs[qs.length - 1]}.`;
+      vi = `Ở phần này, bạn trả lời ba câu hỏi dựa trên thông tin được cho. Bạn có ${Number(readingS)} giây đọc thông tin trước khi các câu hỏi bắt đầu. Câu ${qs[0]} và ${qs[1] || qs[0]} có ${Number(a.prep_s)} giây chuẩn bị và ${Number(a.resp_s)} giây trả lời. Câu ${qs[qs.length - 1]} được đọc hai lần, có ${Number(c.prep_s)} giây chuẩn bị và ${Number(c.resp_s)} giây trả lời.`;
     } else {
       text = `In this part of the test, you will give your opinion about a specific topic. Be sure to say as much as you can in the time allowed. You will have ${Number(a.prep_s)} seconds to prepare. Then you will have ${Number(a.resp_s)} seconds to speak.`;
+      vi = `Ở phần này, bạn nêu ý kiến về một chủ đề. Hãy nói được càng nhiều càng tốt trong thời gian cho phép. Bạn có ${Number(a.prep_s)} giây chuẩn bị, rồi ${Number(a.resp_s)} giây để nói.`;
     }
-    return { title: `${range}: ${PART_TITLES[task] || task}`, text };
+    return { title: `${range}: ${PART_TITLES[task] || task}`, text, vi };
   }
 
   function mediaUrl(examId, name) {
@@ -98,23 +204,25 @@
             <span class="chip chip--outline" data-sw-sp-phase>Đang tải</span>
             <span class="sw-mic-pill" data-sw-sp-mic>
               <span class="sw-mic-pill__dot" aria-hidden="true"></span>
-              <span class="xs" data-sw-sp-mic-label>Mic tắt</span>
+              <span class="xs" role="status" data-sw-sp-mic-label>Mic tắt</span>
               <span class="sw-mic-meter" aria-hidden="true"><span class="sw-mic-meter__fill" data-sw-sp-meter></span></span>
             </span>
             <div class="sw-clock" data-sw-sp-clock-box hidden>
               <span class="xs sw-clock__label" data-sw-sp-clock-label>Thời gian</span>
               <span class="sw-clock__time" data-sw-sp-timer>00:00</span>
             </div>
+            <button type="button" class="btn btn--ghost btn--sm" data-sw-sp-mute-toggle aria-pressed="false" hidden>${TA.icon('volume')}<span data-sw-sp-mute-label>Tắt tiếng</span></button>
             <button type="button" class="btn btn--ghost btn--sm" data-sw-sp-redo-current hidden>${TA.icon('repeat')}Làm lại câu này</button>
           </div>
         </div>
 
         <p class="small sw-room__note" role="status" aria-live="polite" data-sw-sp-note hidden></p>
+        <div data-sw-sp-recovery hidden></div>
         <div data-sw-sp-targets hidden></div>
 
         <div class="sw-room__stage" data-sw-sp-stage>
           <section class="card card--roomy stack">
-            <p class="small muted">Đang tải đề Speaking và cấu hình thời gian ETS…</p>
+            <p class="small muted">Đang tải đề Speaking và cấu hình thời gian…</p>
           </section>
         </div>
 
@@ -151,6 +259,61 @@
     return TA.sw.api.post(`/sessions/${encodeURIComponent(sessionId)}/items/${q}`, form);
   }
 
+  // ---------- Khôi phục bản ghi dở (P0-3) ----------
+  // Mỗi câu ghi xong được lưu blob vào IndexedDB TRƯỚC khi tải lên; tải lên thành công thì xoá bản lưu.
+  // Tải lại/đóng tab giữa chừng không còn mất bản ghi: mở lại phòng luyện thấy banner khôi phục.
+  const RECOVERY_DB = 'nhip-sw-recovery';
+  const RECOVERY_STORE = 'recordings';
+  let recoveryDbPromise = null;
+  function recoveryDb() {
+    if (recoveryDbPromise) return recoveryDbPromise;
+    recoveryDbPromise = new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') return reject(new Error('Trình duyệt không hỗ trợ IndexedDB'));
+      const req = indexedDB.open(RECOVERY_DB, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(RECOVERY_STORE)) db.createObjectStore(RECOVERY_STORE, { keyPath: 'key' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    recoveryDbPromise.catch(() => { recoveryDbPromise = null; });
+    return recoveryDbPromise;
+  }
+  function recoveryTx(mode, fn) {
+    return recoveryDb().then((db) => new Promise((resolve, reject) => {
+      const t = db.transaction(RECOVERY_STORE, mode);
+      const store = t.objectStore(RECOVERY_STORE);
+      let result;
+      Promise.resolve(fn(store)).then((r) => { result = r; });
+      t.oncomplete = () => resolve(result);
+      t.onerror = () => reject(t.error);
+      t.onabort = () => reject(t.error);
+    }));
+  }
+  const recoveryReq = (req) => new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const recoveryKey = (sessionId, q) => `${sessionId}:${q}`;
+  const recovery = {
+    /** Lưu bản ghi dở; lỗi IndexedDB (chế độ riêng tư, đầy bộ nhớ) thì bỏ qua, không chặn luồng ghi. */
+    async put(sessionId, q, examId, meta, mainBlob, tailBlob) {
+      const rec = { key: recoveryKey(sessionId, q), sessionId, q, examId: examId || '', meta: meta || {}, mainBlob, tailBlob: tailBlob || null, at: new Date().toISOString() };
+      await recoveryTx('readwrite', (s) => recoveryReq(s.put(rec)));
+    },
+    async del(sessionId, q) {
+      await recoveryTx('readwrite', (s) => recoveryReq(s.delete(recoveryKey(sessionId, q))));
+    },
+    async all() {
+      const list = await recoveryTx('readonly', (s) => recoveryReq(s.getAll()));
+      return (Array.isArray(list) ? list : []).sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+    },
+    async clear() {
+      await recoveryTx('readwrite', (s) => recoveryReq(s.clear()));
+    },
+  };
+
   function renderDocumentHtml(examId, items) {
     const withDoc = (items || []).find((i) => i && (i.document_image || i.document_data));
     if (!withDoc) return html`<p class="small muted">(Đề không có tài liệu đính kèm)</p>`;
@@ -170,6 +333,17 @@
           </tbody>
         </table>
       </div>`;
+  }
+
+  // Selector (theo thuộc tính data-sw-*) của phần tử đang focus trong `box`, để đặt lại focus sau khi vẽ lại.
+  function focusSelectorWithin(box) {
+    const el = document.activeElement;
+    if (!box || !el || el === document.body || !box.contains(el)) return '';
+    for (const a of Array.from(el.attributes)) {
+      if (!a.name.startsWith('data-sw-')) continue;
+      return a.value && /^[\w-]+$/.test(a.value) ? `[${a.name}="${a.value}"]` : `[${a.name}]`;
+    }
+    return '[data-sw-sp-begin]';
   }
 
   function renderQuestionPicker(items, selectedSet, openPicker) {
@@ -233,6 +407,11 @@
       let currentAudio = null;
       let beepLevel;
       let overlayClock = true;
+      let muteVisualTasks = true;
+      let userMuted = false;
+      let currentPhaseKind = 'idle';
+      let currentTask = '';
+      let currentQ = 0;
       let selectedQs = new Set();
       let withDirections = !directionsOff;
       let selfStudy = selfParam;
@@ -270,20 +449,69 @@
       };
       window.addEventListener('beforeunload', onBeforeUnload);
       if (typeof ctx.guard === 'function') {
+        // keepDom: nháp chỉ nằm trong trang đang mở, nên dữ liệu đổi (thêm từ, đồng bộ…) không được vẽ đè
         ctx.guard(() => (
           leaveRisky()
             ? {
               title: 'Rời phòng luyện Speaking?',
               message: runState === 'running' || runState === 'saving'
                 ? 'Phiên Speaking đang chạy. Nếu rời bây giờ, bài làm sẽ chưa được nộp.'
-                : `Còn ${unsent.size} câu chưa tải lên được. Nếu rời bây giờ, các bản ghi này sẽ mất.`,
+                : `Còn ${unsent.size} câu chưa tải lên được. Bản ghi đã lưu tạm trên máy — mở lại phòng luyện để tải lên lại.`,
               confirmLabel: 'Rời phòng luyện',
               cancelLabel: 'Ở lại',
               danger: true,
             }
             : null
-        ));
+        ), { keepDom: true });
       }
+
+      // ---- Banner khôi phục bản ghi dở từ lượt trước (P0-3) ----
+      const renderRecoveryBanner = (list) => {
+        const box = $('[data-sw-sp-recovery]');
+        if (!box) return;
+        if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
+        box.hidden = false;
+        box.innerHTML = String(html`
+          <section class="card card--roomy stack" role="status">
+            <h2 class="card__title">${TA.icon('alert')}Có ${list.length} bản ghi nói chưa tải lên</h2>
+            <p class="small">Các bản ghi này được lưu tạm trên máy từ lượt trước (có thể do tải lại trang giữa chừng). Tải lên lại để ghép vào bài làm, hoặc xoá nếu không cần.</p>
+            <p class="xs muted">${list.map((r) => `Câu ${r.q} · ${new Date(r.at || Date.now()).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}`).join(' · ')}</p>
+            <div class="row-wrap">
+              <button type="button" class="btn btn--primary btn--sm" data-sw-sp-recovery-upload>${TA.icon('repeat')}Tải lên lại ${list.length} bản ghi</button>
+              <button type="button" class="btn btn--sm" data-sw-sp-recovery-clear>Xoá các bản ghi này</button>
+            </div>
+          </section>`);
+      };
+      recovery.all().then((list) => { if (alive) renderRecoveryBanner(list); }).catch(() => {});
+      ctx.on('click', '[data-sw-sp-recovery-upload]', async (e, btn) => {
+        btn.disabled = true;
+        const list = await recovery.all().catch(() => []);
+        let okCount = 0;
+        const failed = [];
+        for (const r of list) {
+          try {
+            await uploadWithRetry(() => uploadSpeakingItem(r.sessionId, r.q, r.mainBlob, r.tailBlob, r.meta || {}));
+            await recovery.del(r.sessionId, r.q).catch(() => {});
+            okCount += 1;
+          } catch { failed.push(r); }
+        }
+        if (!alive) return;
+        btn.disabled = false;
+        if (failed.length) {
+          TA.ui.toast(`Đã tải lên ${okCount}/${list.length} bản ghi; ${failed.length} câu vẫn lỗi — kiểm tra Nhịp còn mở không rồi thử lại.`, { type: 'error', timeout: 8000 });
+          renderRecoveryBanner(failed);
+        } else {
+          TA.ui.toast(`Đã tải lên lại ${okCount} bản ghi nói. Mở bài làm để xem.`, { type: 'ok' });
+          renderRecoveryBanner([]);
+        }
+      });
+      ctx.on('click', '[data-sw-sp-recovery-clear]', async () => {
+        const ok = await TA.ui.confirm({ title: 'Xoá các bản ghi dở?', message: 'Các bản ghi chưa tải lên sẽ bị xoá khỏi máy, không khôi phục được.', confirmLabel: 'Xoá', danger: true });
+        if (!ok) return;
+        await recovery.clear().catch(() => {});
+        renderRecoveryBanner([]);
+        TA.ui.toast('Đã xoá các bản ghi dở.', { type: 'info' });
+      });
 
       const stopAudio = () => {
         if (currentAudio) {
@@ -349,12 +577,32 @@
       };
       renderTargetsBar();
       const redoBtn = $('[data-sw-sp-redo-current]');
+      const muteToggleBtn = $('[data-sw-sp-mute-toggle]');
       const videoWrap = $('[data-sw-sp-video-wrap]');
       const videoEl = $('[data-sw-sp-video]');
       const videoClock = $('[data-sw-sp-video-clock]');
       const videoClockLabel = $('[data-sw-sp-video-clock-label]');
       const videoClockTime = $('[data-sw-sp-video-clock-time]');
       const timerMask = $('[data-sw-sp-timer-mask]');
+
+      const syncVideoMute = () => {
+        const ms = muteButtonState({
+          phase: currentPhaseKind,
+          task: currentTask,
+          q: currentQ,
+          muteVisualTasks,
+          userMuted,
+        });
+        if (videoEl) {
+          videoEl.muted = ms.muted;
+        }
+        if (muteToggleBtn) {
+          muteToggleBtn.setAttribute('aria-pressed', ms.ariaPressed);
+          muteToggleBtn.setAttribute('title', ms.title);
+          const lbl = muteToggleBtn.querySelector('[data-sw-sp-mute-label]');
+          if (lbl) lbl.textContent = ms.label;
+        }
+      };
 
       const setHeading = (title, sub = '') => {
         if (headingEl) {
@@ -365,11 +613,13 @@
       };
 
       const setPhase = (label, kind = 'idle') => {
+        currentPhaseKind = kind;
+        syncVideoMute();
         if (phaseEl) {
           phaseEl.textContent = label;
           phaseEl.className = 'chip ' + (
             kind === 'response' ? 'chip--danger'
-              : kind === 'prep' ? 'chip--warn'
+              : (kind === 'prep' || kind === 'reading') ? 'chip--warn'
                 : kind === 'prompt' ? 'chip--info'
                   : kind === 'timeup' ? 'chip--danger'
                     : 'chip--outline'
@@ -377,7 +627,7 @@
         }
         if (clockLabel) {
           clockLabel.textContent = kind === 'response' ? 'RESPONSE TIME'
-            : kind === 'prep' ? 'PREPARATION TIME'
+            : (kind === 'prep' || kind === 'reading') ? 'PREPARATION TIME'
               : kind === 'timeup' ? 'TIME UP'
                 : 'Thời gian';
         }
@@ -570,6 +820,7 @@
           const cleanupListeners = () => {
             videoEl.pause();
             videoEl.removeEventListener('timeupdate', onTimeUpdate);
+            videoEl.removeEventListener('ended', stop);
             videoEl.removeEventListener('error', onError);
             if (vfcId && typeof videoEl.cancelVideoFrameCallback === 'function') {
               try { videoEl.cancelVideoFrameCallback(vfcId); } catch { /* ignore */ }
@@ -606,6 +857,7 @@
           if (signal && signal.aborted) { onAbort(); return; }
           if (videoEl.error) { onError(); return; }
           videoEl.addEventListener('timeupdate', onTimeUpdate);
+          videoEl.addEventListener('ended', stop);
           videoEl.addEventListener('error', onError);
           if (signal) signal.addEventListener('abort', onAbort, { once: true });
           if (typeof videoEl.requestVideoFrameCallback === 'function') {
@@ -621,6 +873,7 @@
           return;
         }
         let started = false;
+        let lastT = mark;
         const begin = () => {
           started = true;
           setPhase(phase.label, phase.kind);
@@ -629,11 +882,20 @@
         };
         await playVideoSegment(seg[0], plan.cutAt ?? seg[1], signal, (t) => {
           if (t < mark) return;
+          if (t > lastT) lastT = t;
           if (!started) begin();
-          showClockTime(targetS - (t - mark));
+          showClockTime(Math.max(0, targetS - (t - mark)));
         });
         if (!started) begin();
-        if (plan.topupS > 0) await countdown(plan.topupS, signal);
+        const endedEarly = Boolean(videoEl && videoEl.ended) || (plan.cutAt == null && lastT < seg[1] - 0.1);
+        const topupS = Math.max(plan.topupS || 0, endedEarly ? Math.max(0, targetS - Math.max(0, lastT - mark)) : 0);
+        if (topupS > 0) {
+          if (videoEl) {
+            videoEl.pause();
+            videoEl.muted = true;
+          }
+          await countdown(topupS, signal);
+        }
       }
 
       // Mic rút / hỏng hoặc AudioContext không chạy lại được (câu trước bị ngắt): mở lại mic trước khi bật
@@ -685,6 +947,10 @@
       }
 
       async function runResponseWindow({ q, respS, graceS, sessionId, signal }) {
+        if (videoEl) {
+          try { videoEl.pause(); } catch { /* ignore */ }
+          videoEl.muted = true;
+        }
         if (preview) {
           setPhase('Trả lời (xem thử)', 'response');
           setVideoClockVisible(true);
@@ -742,8 +1008,11 @@
         uploadsStarted += 1; // phiên đã có bản ghi: rời phòng không xoá phiên
         const send = () => uploadWithRetry(() => uploadSpeakingItem(sessionId, q, mainBlob, tailBlob, meta));
         const upload = send();
-        upload.retry = send; // màn "chưa tải lên được" gửi lại đúng bản ghi này (bản ghi chỉ còn trong trang)
+        upload.retry = send; // màn "chưa tải lên được" gửi lại đúng bản ghi này
         upload.q = q;
+        // P0-3: lưu bản ghi vào IndexedDB ngay khi ghi xong; tải lên thành công thì xoá bản lưu
+        recovery.put(sessionId, q, examId, meta, mainBlob, tailBlob).catch(() => {});
+        upload.then(() => recovery.del(sessionId, q).catch(() => {}), () => {});
         unsent.add(q); // bảo vệ rời trang cho tới khi bộ máy nhận bản ghi
         upload.then(() => unsent.delete(q), () => {});
         return { upload, problem, meta };
@@ -755,9 +1024,9 @@
           if (videoWrap) videoWrap.hidden = true;
           stageEl.hidden = false;
           stageEl.innerHTML = String(html`
-            <section class="card card--roomy stack sw-redo-card" role="alertdialog" aria-labelledby="sw-redo-title">
+            <section class="card card--roomy stack sw-redo-card" role="alertdialog" aria-modal="true" aria-labelledby="sw-redo-title" aria-describedby="sw-redo-desc">
               <h2 class="card__title" id="sw-redo-title">${TA.icon('alert')}Bản ghi câu ${q} có vấn đề</h2>
-              <p class="small">Câu ${q} ghi âm bị lỗi: ${problem}. Bạn có muốn làm lại câu này không?</p>
+              <p class="small" id="sw-redo-desc">Câu ${q} ghi âm bị lỗi: ${problem}. Bạn có muốn làm lại câu này không?</p>
               <div class="row-wrap">
                 <button type="button" class="btn btn--primary btn--sm" data-sw-redo-yes>${TA.icon('repeat')}Làm lại câu này</button>
                 <button type="button" class="btn btn--sm" data-sw-redo-no>Giữ bản ghi, làm tiếp</button>
@@ -765,8 +1034,23 @@
             </section>`);
           const yes = stageEl.querySelector('[data-sw-redo-yes]');
           const no = stageEl.querySelector('[data-sw-redo-no]');
-          if (yes) yes.addEventListener('click', () => resolve(true), { once: true });
-          if (no) no.addEventListener('click', () => resolve(false), { once: true });
+          // P1-1: hộp thoại đúng chuẩn — aria-modal, bẫy Tab giữa hai nút, Esc = giữ bản ghi (không mất dữ liệu)
+          const done = (v) => {
+            document.removeEventListener('keydown', onKey, true);
+            resolve(v);
+          };
+          const onKey = (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); return; }
+            if (e.key !== 'Tab') return;
+            const f = [yes, no].filter(Boolean);
+            if (!f.length) return;
+            const i = f.indexOf(document.activeElement);
+            if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+            else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+          };
+          document.addEventListener('keydown', onKey, true);
+          if (yes) yes.addEventListener('click', () => done(true), { once: true });
+          if (no) no.addEventListener('click', () => done(false), { once: true });
           if (yes) yes.focus();
         });
       }
@@ -788,25 +1072,28 @@
         if (videoWrap) videoWrap.hidden = true;
         if (clockBox) clockBox.hidden = true;
         if (redoBtn) redoBtn.hidden = true;
-        setHeading(exam.title, isVideo ? 'Speaking · Video theo mốc thời gian' : 'Speaking · Gói đề chuẩn ETS');
+        if (muteToggleBtn) muteToggleBtn.hidden = true;
+        setHeading(exam.title, isVideo ? 'Speaking · Video theo mốc thời gian' : 'Speaking · Gói đề chuẩn TOEIC');
         setPhase(preview ? 'Xem thử' : 'Sẵn sàng', 'idle');
 
+        // Vẽ lại làm mất focus: ghi lại nút đang focus để đặt lại sau khi vẽ.
+        const focusSel = focusSelectorWithin(stageEl);
         stageEl.innerHTML = String(html`
           <section class="card card--roomy stack sw-start-card">
             <div class="card__head">
               <h2 class="card__title">${TA.icon('mic')}${exam.title}${preview ? ' (Xem thử)' : ''}</h2>
-              <span class="chip chip--outline">${isVideo ? 'Video có mốc' : 'Gói đề ETS'}</span>
+              <span class="chip chip--outline">${isVideo ? 'Video có mốc' : 'Gói đề chuẩn TOEIC'}</span>
             </div>
 
             <ul class="sw-start-bullets small">
               ${preview
                 ? html`<li>Chế độ xem thử chạy đúng mốc đề và đồng hồ nhưng không ghi âm và không tạo bài làm.</li>`
                 : html`
-                  <li>Mỗi câu gồm thời gian chuẩn bị và trả lời theo đúng cấu trúc ETS từ bộ máy; nghe tiếng bíp thì bắt đầu nói.</li>
+                  <li>Mỗi câu gồm thời gian chuẩn bị và trả lời theo đúng cấu trúc bài thi TOEIC; nghe tiếng bíp thì bắt đầu nói.</li>
                   <li>Mic chỉ bật khi đồng hồ chuyển sang <strong>RESPONSE TIME</strong>. Âm thanh chỉ lưu cục bộ trên máy.</li>
                   ${isVideo
                     ? html`<li>Video chỉ phát các đoạn đề đã đánh mốc; phần đáp án mẫu và chữa bài chỉ xem được sau khi nộp.</li>`
-                    : html`<li>Trước mỗi dạng câu có màn hướng dẫn chuẩn ETS; câu 8–10 có thời gian đọc tài liệu, câu 10 nghe 2 lần.</li>`}
+                    : html`<li>Trước mỗi dạng câu có màn hướng dẫn như bài thi trên máy; câu 8–10 có thời gian đọc tài liệu, câu 10 nghe 2 lần.</li>`}
                   <li>Đừng đóng hay tải lại trang trong lúc đang thi.</li>`}
             </ul>
 
@@ -830,20 +1117,29 @@
                 <input type="checkbox" data-sw-sp-self ${selfStudy ? 'checked' : ''}>
                 Chế độ tự luyện (không cần AI): hiện khung trả lời &amp; cụm từ ăn điểm theo từng câu
               </label>
-              ${!isVideo ? html`
+              ${isVideo ? html`
+                <label class="check small">
+                  <input type="checkbox" data-sw-sp-mute-visual ${muteVisualTasks ? 'checked' : ''}>
+                  Tắt tiếng video ở câu nhìn đề (Q1–4) &amp; pha chuẩn bị
+                </label>` : html`
                 <label class="check small">
                   <input type="checkbox" data-sw-sp-directions ${withDirections ? 'checked' : ''}>
                   Hiển thị màn hướng dẫn (Directions) trước mỗi dạng câu
-                </label>` : ''}
+                </label>`}
             </div>
 
             <div class="row-wrap sw-start-actions">
               <button type="button" class="btn btn--primary" data-sw-sp-begin ${canStart ? '' : 'disabled'}>
                 ${TA.icon('play')}${preview ? 'Bắt đầu xem thử' : selectedQs.size === items.length ? 'Bắt đầu làm đủ 11 câu' : `Bắt đầu luyện ${selectedQs.size} câu`}
               </button>
+              ${!preview && micErrorMsg ? html`<a class="btn btn--ghost" href="#/sw/speaking/${encodeURIComponent(examId)}?preview=1">${TA.icon('eye')}Xem thử đề, không ghi âm</a>` : ''}
               <a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>
             </div>
           </section>`);
+        if (focusSel) {
+          const again = stageEl.querySelector(focusSel) || stageEl.querySelector('[data-sw-sp-begin]');
+          if (again && !again.disabled) again.focus({ preventScroll: true });
+        }
       }
 
       // Bấm lại trong lúc trình duyệt còn hỏi quyền mic (hoặc đang kiểm tra) thì dùng chung lượt đang chạy:
@@ -1016,6 +1312,7 @@
               <section class="card card--roomy stack sw-directions" lang="en">
                 <h2>${d.title}</h2>
                 <p><strong>Directions:</strong> ${d.text}</p>
+                ${d.vi ? html`<details lang="vi" class="sw-directions__vi"><summary>Xem bản tiếng Việt</summary><p>${d.vi}</p></details>` : ''}
                 <div class="row-wrap" lang="vi">
                   <button type="button" class="btn btn--sm" data-sw-sp-skip-dir>Bỏ qua hướng dẫn</button>
                 </div>
@@ -1085,13 +1382,15 @@
 
       // ---- Run Video exam ----
       async function runVideoExam(qs, sessionId) {
-        const items = (exam.data.items || []).filter((i) => qs.includes(i.q));
-        const firstInfo = items.find((i) => i.task === 'respond_info');
+        const allItems = exam.data.items || [];
+        const items = allItems.filter((i) => qs.includes(i.q));
         const graceS = Number(cfg.recording && cfg.recording.grace_s) || 0;
         const readingS = Number(cfg.structure && cfg.structure.info_reading_s) || 45;
+        const readingPlan = singleQuestionReadingPlan(allItems, qs, readingS);
 
         if (videoWrap) videoWrap.hidden = false;
         if (stageEl) stageEl.hidden = true;
+        if (muteToggleBtn) muteToggleBtn.hidden = false;
         if (videoEl) {
           videoEl.controls = false;
           if (!videoEl.getAttribute('src')) videoEl.src = videoUrl(examId);
@@ -1110,8 +1409,8 @@
         const uploads = [];
         for (const item of items) {
           if (!alive) return null;
-          const readFirst = item === firstInfo && item.q !== 8;
-          // Luyện lẻ câu 9–10: đọc tài liệu một lần; làm lại câu thì không chờ lại 45 giây (P6 lỗi 12).
+          const readFirst = Boolean(readingPlan && item.q === readingPlan.targetQ);
+          // Luyện lẻ câu 9–10: đọc tài liệu một lần từ khung Q8 (tắt tiếng); làm lại câu thì không chờ lại 45 giây.
           let readDone = false;
           for (;;) {
             if (!alive) return null;
@@ -1120,6 +1419,8 @@
             if (redoBtn) redoBtn.hidden = false;
             try {
               const q = item.q;
+              currentTask = item.task;
+              currentQ = q;
               setHeading(`Câu ${q} / 11`, TA.sw.taskLabel(item.task));
               setPhase('Xem đề', 'prompt');
               setVideoClockVisible(false);
@@ -1133,17 +1434,21 @@
                 }
               }
 
-              if (readFirst && !readDone && item.play && item.play.length) {
-                await seekVideo(item.play[0][0], ctrl.signal);
-                setPhase('Đọc tài liệu', 'prep');
+              if (readFirst && !readDone && readingPlan && readingPlan.frameAt != null) {
+                await seekVideo(readingPlan.frameAt, ctrl.signal);
+                if (videoEl) {
+                  videoEl.pause();
+                  videoEl.muted = true;
+                }
+                setPhase('Đọc tài liệu', 'reading');
                 setVideoClockVisible(true);
-                await countdown(readingS, ctrl.signal);
+                await countdown(readingPlan.readingS, ctrl.signal);
                 setVideoClockVisible(false);
                 readDone = true;
-                setPhase('Xem đề', 'prompt'); // video câu 9 phát tiếp: nhãn không còn "Đọc tài liệu"
+                setPhase('Xem đề', 'prompt');
               }
 
-              const playSegs = Array.isArray(item.play) ? item.play : [];
+              const playSegs = sanitizePlaySegments(item);
               const lastIdx = playSegs.length - 1;
               let prepDone = false;
               for (let i = 0; i <= lastIdx; i++) {
@@ -1151,7 +1456,7 @@
                 const inSeg = (m) => typeof m === 'number' && m >= seg[0] - 1e-6 && m < seg[1];
                 if (q === 8 && inSeg(item.reading_video_start)) {
                   await playVideoWithCountdown(seg, item.reading_video_start, readingS,
-                    { label: 'Đọc tài liệu', kind: 'prep' }, ctrl.signal);
+                    { label: 'Đọc tài liệu', kind: 'reading' }, ctrl.signal);
                   setPhase('Xem đề', 'prompt');
                   setVideoClockVisible(false);
                 } else if (i === lastIdx && Number(item.prep_s) > 0 && inSeg(item.prep_video_start)) {
@@ -1159,11 +1464,16 @@
                     { label: 'Chuẩn bị', kind: 'prep' }, ctrl.signal);
                   prepDone = true;
                 } else {
+                  syncVideoMute();
                   await playVideoSegment(seg[0], seg[1], ctrl.signal);
                 }
               }
 
               if (Number(item.prep_s) > 0 && !prepDone) {
+                if (videoEl) {
+                  videoEl.pause();
+                  videoEl.muted = true;
+                }
                 setPhase('Chuẩn bị', 'prep');
                 setVideoClockVisible(true);
                 await countdown(Number(item.prep_s), ctrl.signal);
@@ -1258,6 +1568,7 @@
           runState = 'saving';
           renderTargetsBar();
           if (redoBtn) redoBtn.hidden = true;
+          if (muteToggleBtn) muteToggleBtn.hidden = true;
           if (videoWrap) videoWrap.hidden = true;
           if (clockBox) clockBox.hidden = true;
           setVideoClockVisible(false);
@@ -1279,8 +1590,7 @@
             return;
           }
 
-          // Câu tải lên lỗi: bản ghi chỉ còn trong trang này và bộ máy chỉ nhận "Nộp" khi đủ bản ghi, nên cho
-          // thử tải lại ngay tại đây cho tới khi đủ. Rời trang là mất các câu chưa tải lên: nói rõ điều đó.
+          // Câu tải lên lỗi: bản ghi đã lưu tạm vào IndexedDB (P0-3) nên tải lại trang không mất; cho thử tải lại ngay tại đây.
           let pending = uploads.filter((_, i) => settled[i].status === 'rejected');
           let lastErr = (settled.find((r) => r.status === 'rejected') || {}).reason;
           if (pending.length && recorder) {
@@ -1294,7 +1604,7 @@
             stageEl.innerHTML = String(html`
               <section class="card card--roomy stack" role="alert">
                 <h2 class="card__title sw-error-text">${TA.icon('alert')}Có ${pending.length} câu chưa tải lên được</h2>
-                <p class="small">Bản ghi vẫn còn trong trang này. <strong>Đừng đóng hay tải lại trang</strong>: rời trang là mất các câu chưa tải lên.</p>
+                <p class="small">Bản ghi đã được <strong>lưu tạm trên máy</strong> — tải lại trang cũng không mất. Bấm Thử tải lại, hoặc rời phòng và mở lại sau để khôi phục từ banner đầu trang.</p>
                 <p class="small muted">Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại) rồi bấm Thử tải lại.${why ? ` Lỗi: ${why}` : ''}</p>
                 <div class="row-wrap">
                   <button type="button" class="btn btn--primary btn--sm" data-sw-sp-retry-upload>${TA.icon('repeat')}Thử tải lại</button>
@@ -1377,6 +1687,7 @@
           if (videoWrap) videoWrap.hidden = true;
           if (clockBox) clockBox.hidden = true;
           if (redoBtn) redoBtn.hidden = true;
+          if (muteToggleBtn) muteToggleBtn.hidden = true;
           setVideoClockVisible(false);
           setNote('');
           setPhase('Lỗi', 'timeup');
@@ -1389,6 +1700,7 @@
             <section class="card card--roomy stack" role="alert">
               <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tiếp tục được phiên Speaking</h2>
               <p class="small">${(err && (err.userMessage || err.message)) || String(err)}</p>
+              ${TA.sw.engineInstallHint(err && (err.userMessage || err.message)) ? html`<p class="small muted">${TA.sw.engineInstallHint(err && (err.userMessage || err.message))}</p>` : ''}
               <div class="row-wrap">
                 ${canRestart ? html`<button type="button" class="btn btn--primary btn--sm" data-sw-sp-restart>${TA.icon('repeat')}Thử lại</button>` : ''}
                 ${hasRecordings ? html`<a class="btn btn--sm" href="#/sw/review/${encodeURIComponent(sessionId)}">Mở bài làm</a>` : ''}
@@ -1407,8 +1719,10 @@
         renderTargetsBar();
         renderStartScreen();
       });
-      ctx.on('click', '[data-sw-sp-redo-current]', () => {
-        if (activeAbort) activeAbort.abort();
+      ctx.on('click', '[data-sw-sp-redo-current]', async () => {
+        if (!activeAbort) return;
+        const ok = await TA.ui.confirm({ title: 'Làm lại câu này?', message: 'Phần đang ghi của câu này sẽ bị bỏ.', confirmLabel: 'Làm lại', danger: true });
+        if (ok && activeAbort) activeAbort.abort();
       });
 
       ctx.on('change', '[data-sw-sp-self]', (e, input) => {
@@ -1417,6 +1731,16 @@
 
       ctx.on('change', '[data-sw-sp-directions]', (e, input) => {
         withDirections = Boolean(input.checked);
+      });
+
+      ctx.on('change', '[data-sw-sp-mute-visual]', (e, input) => {
+        muteVisualTasks = Boolean(input.checked);
+        syncVideoMute();
+      });
+
+      ctx.on('click', '[data-sw-sp-mute-toggle]', () => {
+        userMuted = !userMuted;
+        syncVideoMute();
       });
 
       ctx.on('click', '[data-sw-sp-q]', (e, btn) => {
@@ -1521,6 +1845,13 @@
       });
     },
   });
+
+  TA.swSpeaking = {
+    shouldMuteVideo,
+    muteButtonState,
+    sanitizePlaySegments,
+    singleQuestionReadingPlan,
+  };
 
   TA.swSpeakingPractice = {
     directionsFor,

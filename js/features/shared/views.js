@@ -86,13 +86,13 @@
   }
 
   /**
-   * Nút nghe cho một từ: phát âm (tệp ghi âm nếu có, không thì giọng máy) và "Nghe chậm" 0,6×.
+   * Nút nghe cho một từ: phát âm (tệp ghi âm nếu có, không thì giọng máy) và "Nghe chậm" (tốc độ chọn trong Cài đặt → Phát âm).
    * Trang gắn sự kiện: ctx.on('click', '[data-action="speak"]', (e, b) => TA.ui.speakFrom(b)).
    */
   function speakButtons(card, { size = 'sm' } = {}) {
     if (!TA.ui.canSpeak()) return '';
     const sm = size === 'sm' ? ' btn--sm' : '';
-    const slowTxt = TA.speech && TA.speech.slowLabel ? TA.speech.slowLabel() : '0,85×';
+    const slowTxt = TA.speech && TA.speech.slowLabel ? TA.speech.slowLabel() : '0,8×';
     return html`<span class="speak-group">
       <button type="button" class="btn btn--ghost btn--icon${sm}" data-action="speak" data-id="${card.id}" aria-label="Phát âm “${card.word}”" title="Phát âm">${TA.icon('volume')}</button>
       <button type="button" class="btn btn--ghost${sm} speak-accent" data-action="speak" data-id="${card.id}" data-accent="us" aria-label="Nghe giọng Mỹ “${card.word}”" title="Giọng Mỹ">US</button>
@@ -128,11 +128,43 @@
       // Không dùng loading="lazy": trong panel cuộn, ảnh lười có thể không bao giờ tải (và không báo lỗi tệp thiếu)
       return html`<figure class="card-img"><img data-media src="${src}" alt="Ảnh minh hoạ cho “${card.word}”" decoding="async">${card.imageCredit ? html`<figcaption>${card.imageCredit}</figcaption>` : ''}</figure>`;
     }
-    const vd = TA.visualDict && TA.visualDict.isLoaded() && card && card.word ? TA.visualDict.findWord(card.word) : null;
-    if (vd && vd.crop) {
-      return html`<figure class="card-img card-img--visual"><img data-media src="${vd.crop.src}" alt="Minh hoạ 4800 Visual TOEIC cho “${card.word}”" decoding="async"><figcaption><span>4800 Visual TOEIC${vd.unit ? ` · Unit ${vd.unit}` : ''}${vd.unitTitle ? ` (${vd.unitTitle})` : ''}</span> · <a href="${TA.visualDict.pageHref(vd)}">Xem trang sách</a></figcaption></figure>`;
+    // Mục sách đúng nguồn của thẻ (vdRefs, nhãn sách, nghĩa), không phải mục đầu tiên trùng chính tả
+    const VD = TA.visualDict;
+    const vd = VD && VD.isLoaded() && card && card.word ? (VD.entryForCard ? VD.entryForCard(card) : VD.findWord(card.word)) : null;
+    if (!vd) return '';
+    const book = VD.bookOf(vd);
+    const href = VD.pageHref(vd);
+    const where = html`<span>${VD.sourceLine(vd) || book.title}</span> · <a href="${href}">Mở trang sách, tô sáng từ này</a>`;
+    if (vd.crop) {
+      return html`<figure class="card-img card-img--visual"><a href="${href}" class="vd-thumb__link" aria-label="Mở trang sách, tô sáng “${card.word}”"><img data-media src="${vd.crop.src}" alt="Minh hoạ ${book.title} cho “${card.word}”" decoding="async"></a><figcaption>${where}</figcaption></figure>`;
     }
-    return '';
+    // Ảnh trang gốc thu nhỏ quanh chủ thể của từ: vùng hình + vòng quanh số in (Oxford), hoặc khung chữ đã đo trên trang
+    // (từ đầu mục 4800, nhãn chưa có chấm số); bấm khung là mở trang sách và tô sáng từ đó. Chưa có toạ độ thì không có ảnh.
+    const view = VD.focusView ? VD.focusView(vd, { label: true }) : null;
+    if (!view) return '';
+    const alt = view.kind === 'label' ? `Chỗ in “${card.word}” trên trang ${book.title}` : `Vùng tranh của “${card.word}” trong ${book.title}`;
+    return focusThumb(view, { alt, caption: where, cls: 'card-img', href, label: `Mở trang sách, tô sáng “${card.word}”` });
+  }
+
+  /**
+   * Khung nhỏ cắt ảnh trang bằng CSS theo TA.visualDict.focusView (không tạo tệp ảnh): ảnh phóng sao cho phần `view`
+   * lấp đầy khung, viền quanh vùng `box`, vòng quanh chấm số `ring`. img[data-media]: ảnh hỏng thì cả khung ẩn.
+   */
+  function focusThumb(view, { alt = '', caption = '', cls = '', href = '', label = '' } = {}) {
+    if (!view || !view.src) return '';
+    const pc = (n) => `${(n * 100).toFixed(2)}%`;
+    const v = view.view;
+    const imgStyle = `width:${pc(1 / v.w)};height:${pc(1 / v.h)};left:${pc(-v.x / v.w)};top:${pc(-v.y / v.h)}`;
+    const frame = html`<div class="vd-thumb__frame" style="--ar:${view.aspect}">
+        <img data-media src="${view.src}" alt="${alt}" decoding="async" draggable="false" style="${imgStyle}">
+        ${view.box ? html`<span class="vd-thumb__box" aria-hidden="true" style="left:${pc(view.box.x)};top:${pc(view.box.y)};width:${pc(view.box.w)};height:${pc(view.box.h)}"></span>` : ''}
+        ${view.ring ? html`<span class="vd-thumb__ring" aria-hidden="true" style="left:${pc(view.ring.x)};top:${pc(view.ring.y)}"></span>` : ''}
+      </div>`;
+    // href: bấm khung để mở trang sách và tô sáng từ (phần từ vựng); không có thì khung tĩnh như cũ
+    return html`<figure class="vd-thumb${cls ? ` ${cls}` : ''}">
+      ${href ? html`<a class="vd-thumb__link" href="${href}" aria-label="${label || alt}">${frame}</a>` : frame}
+      ${caption ? html`<figcaption>${caption}</figcaption>` : ''}
+    </figure>`;
   }
 
   /** "Khả năng nhớ bây giờ: 87%" (FSRS) cho thẻ đã ôn; thẻ mới thì rỗng. */
@@ -160,7 +192,7 @@
   }
 
   /**
-   * Mức độ của từ (docs/ke-hoach-v3.md §A1): khối tra từ điển của thẻ (dict.level); chưa có thì lõi từ điển nếu lõi đã nạp
+   * Mức độ của từ (docs/luu-tru/ke-hoach-v3.md §A1): khối tra từ điển của thẻ (dict.level); chưa có thì lõi từ điển nếu lõi đã nạp
    * (TA.dict). → { cefr?, gb?, tsl?, ngsl?, bsl?, nawl? } | null.
    */
   function levelOf(card) {
@@ -197,18 +229,30 @@
     return t ? html`<span class="chip chip--outline level-chip" title="${levelTitle(level)}"><span class="sr-only">Mức độ: </span>${t}</span>` : '';
   }
 
-  function wordCard(card, { actions = true, today = U.todayISO() } = {}) {
+  function wordCard(card, { actions = true, today = U.todayISO(), hasNote = false } = {}) {
     const st = TA.srs.status(card);
     const pos = T.pos(card.pos);
+    const fam = TA.vocab.familyFor(card).slice(0, 4);
+    const noteText = String(card.note || '').trim();
+    const isTrap = /bẫy|nhầm|dễ sai|phân biệt|cẩn thận/i.test(noteText);
     return html`<article class="word" data-word="${card.id}" data-speak-scope>
-      <div class="word__head">
-        <span class="word__term" lang="en">${card.word}</span>
-        ${ipaText(card)}
-        ${pos ? html`<span class="word__pos" title="${pos.full}">${pos.label}</span>` : ''}
+      <div class="word__top">
+        <div class="word__head">
+          <span class="word__term" lang="en">${card.word}</span>
+          ${ipaText(card)}
+          ${pos ? html`<span class="word__pos" title="${pos.full}">${pos.label}</span>` : ''}
+        </div>
+        ${actions ? html`<div class="word__actions">
+          ${speakButtons(card)}
+          <button type="button" class="btn btn--ghost btn--icon btn--sm" data-action="word-note" data-id="${card.id}" aria-label="${hasNote ? 'Mở ghi chú từ vựng' : 'Tạo ghi chú từ vựng'} cho “${card.word}”" title="${hasNote ? 'Mở ghi chú trong vở' : 'Ghi chú từ vựng trong vở'}">${TA.icon(hasNote ? 'book' : 'file')}</button>
+          <button type="button" class="btn btn--ghost btn--icon btn--sm" data-action="edit-word" data-id="${card.id}" aria-label="Chi tiết và sửa “${card.word}”" title="Chi tiết, sửa">${TA.icon('pen')}</button>
+        </div>` : ''}
       </div>
       <div class="word__meaning">${card.meaning || html`<span class="muted">Chưa có nghĩa</span>`}</div>
       ${card.example ? html`<div class="word__example" lang="en">${TA.vocab.highlight(card.example, card.word)}</div>` : ''}
-      ${card.collocations ? html`<div class="xs muted"><span>Cụm từ:</span> <span lang="en">${card.collocations}</span></div>` : ''}
+      ${card.collocations ? html`<div class="word__meta-line xs muted"><span class="word__meta-lbl">Cụm từ:</span> <span lang="en">${card.collocations}</span></div>` : ''}
+      ${fam.length > 1 ? html`<div class="word__meta-line xs muted"><span class="word__meta-lbl">Họ từ:</span> <span lang="en">${fam.map((f, i) => html`${i ? ' · ' : ''}${f.word}${f.pos ? ` (${f.pos})` : ''}`)}</span></div>` : ''}
+      ${noteText ? html`<div class="word__note${isTrap ? ' is-trap' : ''}">${isTrap ? html`<span class="word__trap-lbl">${TA.icon('alert', { size: 12 })}Bẫy/Mẹo:</span> ` : html`<span class="word__meta-lbl">Ghi chú:</span> `}${noteText}</div>` : ''}
       <div class="word__foot">
         <span class="chip ${st.chip}">${st.label}</span>
         ${levelChip(card)}
@@ -217,10 +261,6 @@
         ${(card.tags || []).includes('lỗi sai') ? html`<span class="chip chip--warn">${TA.icon('flag')}Lỗi sai</span>` : ''}
         <span class="speak-note" data-speak-note hidden></span>
       </div>
-      ${actions ? html`<div class="word__actions">
-        ${speakButtons(card)}
-        <button type="button" class="btn btn--ghost btn--icon btn--sm" data-action="edit-word" data-id="${card.id}" aria-label="Chi tiết và sửa “${card.word}”" title="Chi tiết, sửa">${TA.icon('pen')}</button>
-      </div>` : ''}
     </article>`;
   }
 
@@ -267,9 +307,28 @@
     `)}</div>`;
   }
 
+  /**
+   * Đường xu hướng nhỏ của tỉ lệ đúng/điểm % (0–100), cũ → mới; vạch đứt là mức 80%, chấm ở lượt mới nhất. Màu theo
+   * currentColor (đặt màu ở phần tử bao). Dùng ở Tiến độ (lịch sử làm bài) và Nói & Viết (tổng quan theo dạng câu).
+   */
+  function sparkline(trend, { w = 132, h = 36 } = {}) {
+    if (!trend || !trend.length) return html`<span class="xs muted">Chưa có lượt chấm điểm</span>`;
+    const W = w, H = h, pad = 4;
+    const x = (i) => (trend.length === 1 ? W / 2 : pad + (i * (W - 2 * pad)) / (trend.length - 1));
+    const y = (p) => pad + (1 - Math.max(0, Math.min(100, Number(p) || 0)) / 100) * (H - 2 * pad);
+    const pts = trend.map((t, i) => `${x(i).toFixed(1)},${y(t.pct).toFixed(1)}`).join(' ');
+    const last = trend[trend.length - 1];
+    return html`<svg class="hist-spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Tỉ lệ đúng ${trend.length} lượt gần nhất: ${trend.map((t) => (t.pct == null ? '–' : `${Math.round(t.pct)}%`)).join(', ')}">
+      <line class="hist-spark__goal" x1="0" x2="${W}" y1="${y(80).toFixed(1)}" y2="${y(80).toFixed(1)}"></line>
+      ${trend.length > 1 ? html`<polyline points="${pts}"></polyline>` : ''}
+      <circle cx="${x(trend.length - 1).toFixed(1)}" cy="${y(last.pct).toFixed(1)}" r="3.5"></circle>
+    </svg>`;
+  }
+
   TA.views = {
+    sparkline,
     partChips, scopeChip, statusChip, dateBlock, empty, callout, meter, encounters, examContexts,
-    nextReviewText, wordCard, ipaText, speakButtons, familyTable, cardImage, recallText, originChip, levelOf, levelText, levelTitle, levelChip,
+    nextReviewText, wordCard, ipaText, speakButtons, familyTable, cardImage, focusThumb, recallText, originChip, levelOf, levelText, levelTitle, levelChip,
     scoreText, exerciseStatus, partBars,
   };
 })(window.TA);

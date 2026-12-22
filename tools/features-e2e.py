@@ -36,13 +36,13 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parent.parent
 
 STATIC_ROUTES = [
-    "#/", "#/calendar", "#/practice", "#/vocab", "#/review", "#/mistakes", "#/notes", "#/progress", "#/settings",
+    "#/", "#/calendar", "#/de-sach", "#/practice", "#/vocab", "#/review", "#/mistakes", "#/notes", "#/progress", "#/settings",
     "#/dictation", "#/dictation/new", "#/sw", "#/visual-dict", "#/method", "#/nguon", "#/tai-len", "#/mock/new",
 ]
 SESSION_TABS = ["lesson", "notes", "vocab", "exercises", "dictation", "reflection"]
 VIEWPORTS = [("1366x768", 1366, 768), ("375x812", 375, 812)]
 THEMES = ["light", "dark"]
-ALLOWED_EXTERNAL_HOSTS = {"fonts.googleapis.com", "fonts.gstatic.com"}
+ALLOWED_EXTERNAL_HOSTS: set[str] = set()  # v8-5: không còn gọi Google Fonts
 
 # Dấu vết giai đoạn đầu ghi vào dữ liệu, giai đoạn sau khởi động lại tìm lại
 MARK_NAME = "Người kiểm thử"
@@ -399,9 +399,9 @@ def flow_add_word(run: Run) -> str:
 
 def flow_note(run: Run) -> str:
     run.go("#/notes", 400)
-    run.page.locator("#app-main button", has_text="Ghi chú mới").first.click()
+    run.page.locator("#app-main button", has_text="Ghi chép mới").first.click()
     run.page.wait_for_timeout(300)
-    run.page.fill('#app-main input[name="title"]', MARK_NOTE)
+    run.page.fill('#app-main textarea[name="title"]', MARK_NOTE)
     run.page.fill('#app-main textarea[name="body"]', "Nội dung **kiểm thử** sau khi cài đặt.")
     run.page.locator('#app-main button[type="submit"]', has_text="Lưu").first.click()
     run.page.wait_for_timeout(400)

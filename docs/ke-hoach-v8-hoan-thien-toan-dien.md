@@ -1,8 +1,10 @@
 # Kế hoạch Nhịp `v2.5.0` — Lộ trình v8 (Hoàn thiện toàn diện)
 
+> Phụ lục chi tiết của [`docs/ke-hoach.md`](ke-hoach.md). Trạng thái từng chặng chỉ ghi ở đó. Tệp này lập trước bản 2.5.0, nên số dòng, phiên bản dự kiến và một số quyết định (vd. tốc độ "Nghe chậm" mặc định) đã khác mã hiện tại.
+
 - **Ngày lập:** 2026-12-14, trên nhánh `plan_luyen_noi_viet` @ `6bdbfda` (sau phát hành `v2.4.0`).
 - **Mục tiêu:** Khép kín ứng dụng luyện TOEIC 4 kỹ năng (Từ vựng · Listening & Đề thi · Speaking & Writing) trên nền tảng kiến trúc sạch, vá dứt điểm toàn bộ lỗi bảo mật/dữ liệu/đồng thời phát hiện trong audit mã nguồn, và điều phối **Gemini 4 Hydrogen** qua `/swarm` (`@coordinator` = **Gemini 4 Neon**).
-- **Đối chiếu lộ trình `docs/ke-hoach-v7.md` (dừng ở `v2.2.0`):**
+- **Đối chiếu lộ trình `docs/luu-tru/ke-hoach-v7.md` (dừng ở `v2.2.0`):**
   - **Đã hoàn thành (`v2.2.2 → v2.4.0`):** `v7-0` (bản vá không mất dữ liệu, nhãn bộ từ trung thực, `get_grading_guide`, Q8 Writing ~300 từ); `v7-3` (Kokoro-82M ONNX offline + G2P CMUdict thuần Python, 0 GPL); `v7-5` (chuyển động 3 mức, lật thẻ, `countUp`, `scaleX`, View Transitions); phần lớn `v7-6` (`POST /api/sw-restart`, bảo toàn âm lượng `exam.js`, `tools/ui-smoke.py`, `tools/features-e2e.py`).
   - **Gộp vào lộ trình v8:** `v7-1` (chấm bài đáng tin, bộ mẫu vàng, thang 0–200 ETS), `v7-2` (5-PA 355 MB tải từ UI, phát hiện âm cuối VN, tín hiệu GOP thứ hai, độ dễ hiểu Q1–2, Top âm vị hay sai), `v6-B` (hàng đợi nhiều đề `#/sw/practice`), phần còn lại của `v7-6` (Playwright E2E trên CI, tính S&W vào `streak`/`activeDays`, đồng bộ tài liệu).
   - **Tách riêng sau `v2.5.0`:** `v7-4` (biên soạn ~4.000 từ học tập có nghĩa Việt + 2 ví dụ; hiện tại `data/tu-dien-hoc-tap.js` có 100 từ) là giai đoạn mở rộng nội dung, không chặn phát hành `v2.5.0`.
