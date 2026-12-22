@@ -602,14 +602,15 @@
   /**
    * Đường nối vuông góc (elbow connector) từ viền của từ tới mép vùng hình: { points: [{ x, y }…] } hoặc null.
    * Chỉ có đoạn ngang, dọc; điểm cuối nằm sát ngoài mép hình (đầu mũi tên). Tìm đường ngắn nhất, ít khúc gập nhất trên lưới các khe
-   * trống; không bao giờ cắt chữ, nghĩa, thẻ tên hay hình của từ khác. Không có lối như vậy (tối đa 4 khúc) thì không vẽ.
+   * trống; không bao giờ cắt chữ, nghĩa, thẻ tên hay con số in trên tranh. Hình của từ khác (đang được làm tối) thì né khi vòng gần,
+   * đi thẳng qua khi phải vòng xa. Không có lối nào (tối đa 4 khúc) thì không vẽ.
    */
   function connectorOf(spot, entry, pageData) {
     if (!spot || !entry || !(spot.picture || (spot.marks && spot.marks.length))) return null;
     const frames = labelFrames(entry, pageData);
     if (!frames.length) return null;
     const { W, H } = pageSize(pageData);
-    const PAD = 4, STUB = 11, BEND = 60, MAX_BENDS = 4;
+    const PAD = 4, STUB = 11, BEND = 60, MAX_BENDS = 4, OVER_ART = 1.8;
     const px = (r) => ({ l: r.x * W, t: r.y * H, r: (r.x + r.w) * W, b: (r.y + r.h) * H });
     const m0 = spot.marks && spot.marks[0];
     const pic = spot.target || spot.picture || { x: m0.x - 16 / W, y: m0.y - 16 / H, w: 32 / W, h: 32 / H };
@@ -617,7 +618,8 @@
     const P = px(pic);
     const F = frames.map(px);
 
-    // Vật cản: chữ, nghĩa của từ khác; hình của từ khác (trừ hình trùng/ôm vùng đang nối và hình mà ô từ in ngay trên đó); thẻ tên trên khung hình
+    // Vật cản cứng: chữ, nghĩa, con số của từ khác, thẻ tên trên khung hình. Vật cản mềm (đi qua thì tính đường dài gấp OVER_ART):
+    // hình của từ khác, trừ hình trùng/ôm vùng đang nối và hình mà ô từ in ngay trên đó
     const own = Number(pageData && pageData.page);
     const art = [];
     for (const w of (pageData && pageData.words) || []) {
@@ -632,8 +634,11 @@
     });
     const box = spot.picture && px(spot.picture);
     const tag = box ? [{ l: box.l, t: box.t - 24, r: box.l + Math.min(220, 16 + 8 * plainWord(entry.word).length), b: box.t }] : [];
-    const block = [...F, P, ...otherText(entry, pageData).map(px), ...freeArt.map(px), ...tag]
-      .map((r) => ({ l: r.l - PAD, t: r.t - PAD, r: r.r + PAD, b: r.b + PAD }));
+    const nums = ((pageData && pageData.words) || []).filter((w) => w.id !== entry.id).flatMap((w) => (w.marks || []).filter((m) => Number(m.page ?? w.page) === own))
+      .map((m) => ({ l: m.x * W - 14, t: m.y * H - 14, r: m.x * W + 14, b: m.y * H + 14 }));
+    const pad = (r) => ({ l: r.l - PAD, t: r.t - PAD, r: r.r + PAD, b: r.b + PAD });
+    const block = [...F, P, ...otherText(entry, pageData).map(px), ...nums, ...tag].map(pad);
+    const soft = freeArt.map(px).map(pad);
     const inside = (x, y) => x < 2 || y < 2 || x > W - 2 || y > H - 2 || block.some((r) => x > r.l && x < r.r && y > r.t && y < r.b);
 
     // Cổng ra (viền từ) và cổng vào (mép hình): điểm trên mép, điểm chờ cách mép STUB, hướng 0 phải, 1 xuống, 2 trái, 3 lên
@@ -656,8 +661,9 @@
       return out.sort((a, b) => a - b);
     };
     const gates = [...starts, ...ends];
-    const X = lines(gates.map((g) => g.sx), block.flatMap((r) => [r.l, r.r]), W);
-    const Y = lines(gates.map((g) => g.sy), block.flatMap((r) => [r.t, r.b]), H);
+    const X = lines(gates.map((g) => g.sx), [...block, ...soft].flatMap((r) => [r.l, r.r]), W);
+    const Y = lines(gates.map((g) => g.sy), [...block, ...soft].flatMap((r) => [r.t, r.b]), H);
+    const weight = (x, y) => (soft.some((r) => x > r.l && x < r.r && y > r.t && y < r.b) ? OVER_ART : 1);
     const nx = X.length, ny = Y.length;
     const openH = new Uint8Array(nx * ny), openV = new Uint8Array(nx * ny);   // đoạn tới nút kế bên phải / bên dưới có trống không
     for (let j = 0; j < ny; j++) {
@@ -694,10 +700,10 @@
         if (turn && bends[k] >= MAX_BENDS) continue;
         let m = n, step = 0;
         if (!turn) {
-          if (d === 0) { if (i + 1 >= nx || !openH[n]) continue; m = n + 1; step = X[i + 1] - X[i]; }
-          else if (d === 2) { if (!i || !openH[n - 1]) continue; m = n - 1; step = X[i] - X[i - 1]; }
-          else if (d === 1) { if (j + 1 >= ny || !openV[n]) continue; m = n + nx; step = Y[j + 1] - Y[j]; }
-          else { if (!j || !openV[n - nx]) continue; m = n - nx; step = Y[j] - Y[j - 1]; }
+          if (d === 0) { if (i + 1 >= nx || !openH[n]) continue; m = n + 1; step = (X[i + 1] - X[i]) * weight(mid(X[i], X[i + 1]), Y[j]); }
+          else if (d === 2) { if (!i || !openH[n - 1]) continue; m = n - 1; step = (X[i] - X[i - 1]) * weight(mid(X[i], X[i - 1]), Y[j]); }
+          else if (d === 1) { if (j + 1 >= ny || !openV[n]) continue; m = n + nx; step = (Y[j + 1] - Y[j]) * weight(X[i], mid(Y[j], Y[j + 1])); }
+          else { if (!j || !openV[n - nx]) continue; m = n - nx; step = (Y[j] - Y[j - 1]) * weight(X[i], mid(Y[j], Y[j - 1])); }
         }
         const q = m * 4 + t, v = c + step + (turn ? BEND : 0);
         if (v < cost[q] - 1e-6) { cost[q] = v; from[q] = k; bends[q] = bends[k] + (turn ? 1 : 0); push(v, q); }

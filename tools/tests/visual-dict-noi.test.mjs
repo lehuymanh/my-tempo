@@ -132,6 +132,21 @@ test('connectorOf: hình thẳng hàng vẫn nối được bằng đường th�
   assert.equal(load(catalog([{ id: 'a', bbox: [0.2, 0.2, 0.1, 0.03], cropId: 'c1' }], { c1: [0.1, 0.1, 0.5, 0.5] })).link('a'), null, 'ô từ nằm trong hình');
 });
 
+test('connectorOf: đi qua hình (đang tối) của từ khác khi đường vòng quá xa, nhưng tránh nếu vòng gần; không bao giờ qua số in trên tranh', () => {
+  const oxford = (id, bbox, focus, mark) => ({ id, no: id, bbox, focus: { x: focus[0], y: focus[1], w: focus[2], h: focus[3] }, marks: [{ x: mark[0], y: mark[1] }] });
+  const crosses = (c, r) => segs(c.points).some((s) => hit(s, R(r)));
+  const len = (c) => c.points.slice(1).reduce((n, p, i) => n + Math.abs(p.x - c.points[i].x) + Math.abs(p.y - c.points[i].y), 0);
+  // Hình của b chắn gần hết trang giữa nhãn a và hình a: đi thẳng qua, né con số của b
+  const wall = [0.3, 0.02, 0.2, 0.96];
+  const far = load(catalog([oxford('a', [0.05, 0.5, 0.1, 0.03], [0.6, 0.45, 0.2, 0.13], [0.7, 0.5]), oxford('b', [0.05, 0.9, 0.1, 0.03], wall, [0.4, 0.515])])).link('a');
+  assert.ok(far && crosses(far, wall) && len(far) < 0.75, 'đi qua thay vì vòng cả trang');
+  assert.ok(!crosses(far, [0.387, 0.502, 0.026, 0.026]), 'không đi qua con số của từ khác');
+  // Hai lối dài như nhau, một lối đi qua hình của b: chọn lối kia
+  const low = [0.3, 0.42, 0.2, 0.2];
+  const near = load(catalog([oxford('a', [0.05, 0.5, 0.1, 0.03], [0.6, 0.1, 0.2, 0.13], [0.7, 0.15]), oxford('b', [0.05, 0.9, 0.1, 0.03], low, [0.4, 0.45])])).link('a');
+  assert.ok(near && !crosses(near, low), 'vòng gần thì né');
+});
+
 test('target (4800): cảnh có nhiều từ, đường nối đi thẳng tới đúng vật của từ kể cả khi vật nằm trong tranh; sai khuôn thì bỏ, về mép tranh', () => {
   const words = [
     { id: 'a', bbox: [0.05, 0.1, 0.12, 0.04], cropId: 'c1', target: { x: 0.5, y: 0.5, w: 0.08, h: 0.06 } },
