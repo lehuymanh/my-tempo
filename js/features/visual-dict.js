@@ -745,7 +745,7 @@
                   return room ? html`<span
                     class="vd-meaning${revealed ? '' : ' is-hidden'}${isSel ? ' is-selected' : ''}" data-room="${room.l},${room.r}"
                     style="left:${(w.meaningBbox[0] * 100).toFixed(2)}%;top:${(w.meaningBbox[1] * 100).toFixed(2)}%;width:${(w.meaningBbox[2] * 100).toFixed(2)}%;height:${(w.meaningBbox[3] * 100).toFixed(2)}%"
-                    aria-hidden="true">${revealed ? w.vi : '?'}</span>` : '';
+                    aria-hidden="true">${revealed ? w.viGon || w.vi : '?'}</span>` : '';
                 })}
                 ${renderSpot(spot, selectedWord, pageData)}
                 ${pageData.words.map((w) => {

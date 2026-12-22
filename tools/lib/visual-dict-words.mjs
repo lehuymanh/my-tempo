@@ -99,6 +99,9 @@ export function buildCatalog(root, { now = new Date() } = {}) {
         // Đúng vật của từ trong tranh 4800 có nhiều từ: đích của đường nối (khuôn như focus, luôn trên trang của từ)
         const target = w.target && !w.target.page ? cleanFocus(w.target, pno).value : null;
         if (target) entry.target = target;
+        // Nghĩa gọn để viết vừa ô trên trang; danh sách từ, thẻ học và tìm kiếm vẫn dùng `vi` đầy đủ
+        const viGon = typeof w.viGon === 'string' ? w.viGon.trim() : '';
+        if (viGon && viGon !== entry.vi) entry.viGon = viGon;
         words.push(entry);
         pWords.push(wid);
       });

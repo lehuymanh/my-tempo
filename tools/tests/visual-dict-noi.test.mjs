@@ -198,3 +198,25 @@ test('Trang sách: từ đang chọn có đúng một lớp viền mảnh, ô b�
   // fitMeanings đổi cỡ chữ rồi đo ngay: luật giảm chuyển động đặt transition cho mọi phần tử sẽ làm số đo bị cũ
   assert.match(css, /\.vd-meaning,\n\.vd-frame \{ transition-property: none; \}/);
 });
+
+test('Nghĩa gọn (viGon) chỉ dùng để viết lên trang; danh sách, thẻ học và chi tiết vẫn dùng nghĩa đầy đủ', async () => {
+  const { buildCatalog } = await import('../lib/visual-dict-words.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vd-gon-'));
+  try {
+    for (const d of ['data', 'pages']) fs.mkdirSync(path.join(dir, d));
+    fs.writeFileSync(path.join(dir, 'pages', 'manifest.json'), JSON.stringify({ pages: [{ page: 3, width: 1000, height: 1000, file: 'p003.webp' }] }));
+    fs.writeFileSync(path.join(dir, 'pages', 'p003.webp'), 'x');
+    const w = (word, viGon) => ({ word, pos: 'n', vi: 'tài liệu tham khảo; thư giới thiệu', viGon, bbox: [0.1, 0.1, 0.1, 0.1] });
+    fs.writeFileSync(path.join(dir, 'data', 'stage-01.json'), JSON.stringify({ stage: 1, title: 'T', subtitle: '', units: [], pages: [{ page: 3, bookPage: 2, unit: '001', unitTitle: 'U', kind: 'content', sections: [], patches: [], crops: [],
+      words: [w('a', ' tài liệu tham khảo '), w('b', ''), w('c', { x: 1 }), w('d', 'tài liệu tham khảo; thư giới thiệu')] }] }));
+    const r = await buildCatalog(dir);
+    const words = (r.catalog || r).words;
+    assert.deepEqual(['a', 'b', 'c', 'd'].map((k) => words.find((x) => x.word === k).viGon), ['tài liệu tham khảo', undefined, undefined, undefined]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  const t = load(catalog([{ id: 'a', vi: 'NGHIA DAY DU', viGon: 'NGHIA GON', bbox: [0.05, 0.1, 0.15, 0.03], meaningBbox: [0.05, 0.13, 0.15, 0.02] }], {}));
+  const h = t.render({ page: '3', word: 'a' });
+  const overlay = h.match(/<span\s+class="vd-meaning[^>]*>([^<]*)<\/span>/);
+  assert.equal(overlay && overlay[1].trim(), 'NGHIA GON');
+  assert.match(h, /vd-inspector__vi">NGHIA DAY DU/);
+  assert.match(h, /vd-wordrow__vi">NGHIA DAY DU/);
+});
