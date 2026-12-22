@@ -588,9 +588,12 @@
     if (!m) return null;
     const { W } = pageSize(pageData);
     const mid = m.x + m.w / 2;
+    // Nghĩa sát dưới nhãn thì viền ôm cả hai hàng: xét cả từ bên cạnh hàng nhãn
+    const b = asRect(entry.bbox);
+    const y = b && m.y >= b.y && m.y - b.y - b.h < 0.012 && m.x < b.x + b.w + 0.04 && b.x < m.x + m.w ? b.y : m.y;
     let l = 0, r = 1;
     for (const o of otherText(entry, pageData)) {
-      if (Math.min(o.y + o.h, m.y + m.h) - Math.max(o.y, m.y) <= 0.0015) continue;
+      if (Math.min(o.y + o.h, m.y + m.h) - Math.max(o.y, y) <= 0.0015) continue;
       if (o.x + o.w / 2 < mid) l = Math.max(l, o.x + o.w + 3 / W); else r = Math.min(r, o.x - 3 / W);
     }
     return { l: r4(Math.min(l, m.x)), r: r4(Math.max(r, m.x + m.w)) };

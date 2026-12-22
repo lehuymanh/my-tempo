@@ -485,11 +485,17 @@
     if (!cw) return;
     const maxFs = Math.min(15, Math.max(10, cw * 0.0135));
     const minFs = Math.max(9, Math.min(11, cw * 0.0105));
-    for (const el of canvas.querySelectorAll('.vd-meaning')) {
+    const all = [...canvas.querySelectorAll('.vd-meaning')];
+    const spots = new Map();   // chỗ đang chiếm của từng ô: ô nới sau thấy ô đã nới trước, hai ô không cùng lấn vào một khe
+    const take = (el) => spots.set(el, { l: el.offsetLeft, r: el.offsetLeft + el.offsetWidth, t: el.offsetTop, b: el.offsetTop + el.offsetHeight });
+    for (const el of all) {
       if (!el.dataset.l) { el.dataset.l = el.style.left; el.dataset.w = el.style.width; }
       el.style.left = el.dataset.l;
       el.style.width = el.dataset.w;
       el.style.whiteSpace = '';
+      take(el);
+    }
+    for (const el of all) {
       const fits = () => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
       let fs = Math.max(minFs, Math.min(maxFs, el.clientHeight * 0.72));
       el.style.fontSize = `${fs}px`;
@@ -497,9 +503,19 @@
         fs = Math.max(minFs, fs - 0.5);
         el.style.fontSize = `${fs}px`;
       }
+      // Ô cao đủ hai dòng (nhãn hẹp, nhãn in dọc): thu chữ tiếp trong ô, không nới ngang
+      while (!fits() && el.clientHeight >= 2.2 * minFs && fs > 7.5) {
+        fs = Math.max(7.5, fs - 0.5);
+        el.style.fontSize = `${fs}px`;
+      }
       if (fits()) continue;
       // Vẫn chật: một dòng, nới ngang ô trong khoảng trống giữa hai từ bên cạnh; hết chỗ thì thu chữ (tới 7,5 px)
-      const [roomL, roomR] = (el.dataset.room || '0,1').split(',').map((v) => Number(v) * cw);
+      let [roomL, roomR] = (el.dataset.room || '0,1').split(',').map((v) => Number(v) * cw);
+      const me = spots.get(el);
+      for (const [o, q] of spots) {
+        if (o === el || Math.min(q.b, me.b) - Math.max(q.t, me.t) <= 1) continue;
+        if (q.l + q.r < me.l + me.r) roomL = Math.min(me.l, Math.max(roomL, q.r + 2)); else roomR = Math.max(me.r, Math.min(roomR, q.l - 2));
+      }
       const oldW = el.offsetWidth;
       const oldLeft = el.offsetLeft;
       el.style.whiteSpace = 'nowrap';
@@ -513,6 +529,7 @@
       const want = canvas.classList.contains('is-oxford') ? oldLeft : oldLeft + oldW / 2 - need / 2;
       el.style.left = `${Math.min(Math.max(roomL, want), roomR - need)}px`;
       el.style.width = `${need}px`;
+      take(el);
     }
     // Viền từ đang chọn ôm cả phần nghĩa vừa nới
     const m = canvas.querySelector('.vd-meaning.is-selected');
@@ -522,7 +539,8 @@
       f.style.left = f.dataset.l;
       f.style.width = f.dataset.w;
     }
-    const f = frames.find((x) => x.offsetTop <= m.offsetTop + 2 && x.offsetTop + x.offsetHeight >= m.offsetTop + m.offsetHeight - 4);
+    const my = m ? m.offsetTop + m.offsetHeight / 2 : 0, mx = m ? m.offsetLeft + m.offsetWidth / 2 : 0;
+    const f = frames.find((x) => my > x.offsetTop && my < x.offsetTop + x.offsetHeight && mx > x.offsetLeft - 8 && mx < x.offsetLeft + x.offsetWidth + 8 && (frames.length === 1 || Math.abs(x.offsetTop - m.offsetTop) < 8));
     if (f) {
       const l = Math.min(f.offsetLeft, m.offsetLeft - 2), r = Math.max(f.offsetLeft + f.offsetWidth, m.offsetLeft + m.offsetWidth + 2);
       f.style.left = `${l}px`;

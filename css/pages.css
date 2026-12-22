@@ -2985,6 +2985,9 @@ dialog.mm-lightbox-dialog::backdrop {
   pointer-events: none;
   user-select: none;
 }
+/* Cỡ chữ, bề ngang được đo ngay sau khi đổi: không cho chuyển tiếp nào (kể cả 0,01 ms của chế độ giảm chuyển động) */
+.vd-meaning,
+.vd-frame { transition-property: none; }
 .vd-meaning.is-hidden {
   background: var(--vd-mask);
   color: var(--vd-mask-ink);

@@ -95,6 +95,14 @@ test('meaningRoom: ô nghĩa dài chỉ được nới tới sát từ, nghĩa b
   assert.match(t.render({ page: '3' }), /class="vd-meaning"[^>]*data-room="0\.30\d+,0\.57\d+"/);
 });
 
+test('meaningRoom: nghĩa ngay dưới nhãn nằm chung viền với nhãn, nên cũng không nới quá nhãn bên cạnh ở hàng trên', () => {
+  const t = load(catalog([
+    { id: 'a', bbox: [0.1, 0.1, 0.1, 0.02], meaningBbox: [0.12, 0.12, 0.1, 0.02] },
+    { id: 'b', bbox: [0.4, 0.1, 0.1, 0.02], meaningBbox: [0.43, 0.12, 0.1, 0.02] },   // nhãn bắt đầu trước nghĩa (có số thứ tự)
+  ]));
+  assert.ok(t.V.meaningRoom(t.by('a'), t.page).r <= 0.398);
+});
+
 test('connectorOf: đường vuông góc từ viền từ tới mép vùng hình, có khúc gập, né chữ, nghĩa và hình của từ khác', () => {
   const words = [
     { id: 'a', bbox: [0.05, 0.1, 0.15, 0.03], meaningBbox: [0.05, 0.13, 0.15, 0.02], cropId: 'c1' },
@@ -172,4 +180,6 @@ test('Trang sách: từ đang chọn có đúng một lớp viền mảnh, ô b�
   assert.match(rule('.vd-hotspot.is-selected'), /border-color: transparent/);
   assert.doesNotMatch(rule('.vd-meaning.is-selected'), /box-shadow: inset|border/);
   assert.doesNotMatch(css, /vd-sel-pulse|0 0 0 5\.5px/);
+  // fitMeanings đổi cỡ chữ rồi đo ngay: luật giảm chuyển động đặt transition cho mọi phần tử sẽ làm số đo bị cũ
+  assert.match(css, /\.vd-meaning,\n\.vd-frame \{ transition-property: none; \}/);
 });
