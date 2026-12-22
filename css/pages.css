@@ -2821,6 +2821,9 @@ dialog.mm-lightbox-dialog::backdrop {
 .vd-hit__vi { font-size: var(--fs-xs); color: var(--ink-2); overflow-wrap: anywhere; }
 .vd-hit__meta { overflow-wrap: anywhere; }
 
+/* Dòng tổng quan dài: xuống dòng trên màn hình hẹp thay vì đẩy cả trang tràn ngang */
+.vd-sum { height: auto; min-width: 0; max-width: 100%; padding-block: 3px; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+
 /* Mở rộng khung chứa khi xem sách tranh để trang minh hoạ lớn và sắc nét hơn trên màn hình 1366/1920 */
 .app-main:has(.vd-layout) {
   max-width: min(1480px, 100%);

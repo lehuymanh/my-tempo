@@ -607,7 +607,7 @@
             <p class="page-lede">${ledeOf(loaded ? TA.visualDict.books() : [])}</p>
           </div>
           ${sum ? html`<div class="page-actions">
-            <span class="chip chip--outline">${TA.icon('book')}${sum.localizedPages} trang đã Việt hoá${sum.wordOnlyPages ? ` · ${sum.wordOnlyPages} trang chỉ có danh sách từ` : ''} · ${sum.wordsCount} từ · ${sum.cropsCount} tranh cắt</span>
+            <span class="chip chip--outline vd-sum">${TA.icon('book')}${sum.localizedPages} trang đã Việt hoá${sum.wordOnlyPages ? ` · ${sum.wordOnlyPages} trang chỉ có danh sách từ` : ''} · ${sum.wordsCount} từ · ${sum.cropsCount} tranh cắt</span>
             ${serverMode() ? importControls(true) : ''}
           </div>` : ''}
         </header>
