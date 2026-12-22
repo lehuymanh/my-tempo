@@ -513,6 +513,7 @@
    *  - label: ô chữ in trên trang [x, y, w, h] (bbox, chỉ khi `pno` là trang của mục)
    *  - picture: { x, y, w, h } vùng hình: `focus` (Oxford) trên trang này, không thì khung tranh cắt của 4800 (crop.box)
    *  - marks: [{ x, y }] chấm số của mục nằm trên trang này
+   *  - target: { x, y, w, h } đúng vật của từ trong tranh 4800 có nhiều từ (tuỳ chọn): cả cảnh vẫn sáng, đường nối chỉ vào vật này
    * Toạ độ 0–1 theo trang; mục chưa có toạ độ thì null (ứng dụng ghi rõ "chưa đánh dấu trên tranh").
    */
   function spotOf(entry, pno, cat = current()) {
@@ -531,7 +532,177 @@
     }
     const marks = g ? g.marks.filter((m) => (m.page ?? home) === p).map((m) => ({ x: m.x, y: m.y })) : [];
     if (!label && !picture && !marks.length) return null;
-    return { label, picture, marks };
+    const target = picture && p === home && entry.target ? cleanFocus(entry.target, home) : null;
+    return { label, picture, marks, ...(target ? { target } : {}) };
+  }
+
+  // ---------- Viền từ đang chọn và đường nối tới hình ----------
+  const asRect = (b) => (Array.isArray(b) && b.length === 4 && b.every(Number.isFinite) && b[2] > 0 && b[3] > 0 ? { x: b[0], y: b[1], w: b[2], h: b[3] } : null);
+  const overlapOf = (a, b) => {
+    const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+    const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    return w > 1e-9 && h > 1e-9 ? { w, h, area: w * h } : null;
+  };
+  const pageSize = (pageData) => ({ W: Number(pageData && pageData.w) || 1165, H: Number(pageData && pageData.h) || 1654 });
+  /** Ô chữ và ô nghĩa của mọi từ khác trên trang. */
+  const otherText = (entry, pageData) => ((pageData && pageData.words) || []).filter((w) => w.id !== entry.id)
+    .flatMap((w) => [asRect(w.bbox), asRect(w.meaningBbox)]).filter(Boolean);
+
+  /**
+   * Viền của từ đang chọn: [{ x, y, w, h }] (0–1 theo trang). Từ và nghĩa nằm chung MỘT viền; viền chung mà chạm từ khác,
+   * hoặc nghĩa ở xa (cột nghĩa của bảng), thì tách hai viền rời nhau. Viền không bao giờ đè lên từ hay nghĩa của mục khác.
+   */
+  function labelFrames(entry, pageData) {
+    const label = entry && asRect(entry.bbox);
+    if (!label) return [];
+    const { W, H } = pageSize(pageData);
+    const mean = asRect(entry.meaningBbox);
+    const others = otherText(entry, pageData);
+    const grow = (r) => {
+      const x = Math.max(0, r.x - 3 / W), y = Math.max(0, r.y - 3 / H);
+      return { x, y, w: Math.min(1, r.x + r.w + 3 / W) - x, h: Math.min(1, r.y + r.h + 3 / H) - y };
+    };
+    // Cắt bớt phần chồng lên ô khác theo chiều lấn ít nhất
+    const cut = (r, list) => list.reduce((a, o) => {
+      const v = overlapOf(a, o);
+      if (!v || v.w >= a.w * 0.6 && v.h >= a.h * 0.6) return a;
+      if (v.h / a.h <= v.w / a.w) return o.y + o.h / 2 > a.y + a.h / 2 ? { ...a, h: o.y - a.y } : { ...a, y: o.y + o.h, h: a.y + a.h - o.y - o.h };
+      return o.x + o.w / 2 > a.x + a.w / 2 ? { ...a, w: o.x - a.x } : { ...a, x: o.x + o.w, w: a.x + a.w - o.x - o.w };
+    }, r);
+    const round = (r) => ({ x: r4(r.x), y: r4(r.y), w: r4(r.w), h: r4(r.h) });
+    if (!mean) return [round(cut(grow(label), others))];
+    const x = Math.min(label.x, mean.x), y = Math.min(label.y, mean.y);
+    const both = { x, y, w: Math.max(label.x + label.w, mean.x + mean.w) - x, h: Math.max(label.y + label.h, mean.y + mean.h) - y };
+    const gapX = Math.max(mean.x - label.x - label.w, label.x - mean.x - mean.w), gapY = Math.max(mean.y - label.y - label.h, label.y - mean.y - mean.h);
+    const area = (a, o) => { const v = overlapOf(a, o); return v ? v.area : 0; };
+    const swallows = others.some((o) => (area(both, o) - area(label, o) - area(mean, o)) * W * H > 12);
+    if (gapX * W <= 40 && gapY * H <= 20 && !swallows) return [round(cut(grow(both), others))];
+    const a = cut(grow(label), others);
+    const b = cut(grow(mean), [...others, a]);
+    return [a, b].filter((r) => r.w > 0 && r.h > 0).map(round);
+  }
+
+  /**
+   * Đường nối vuông góc (elbow connector) từ viền của từ tới mép vùng hình: { points: [{ x, y }…] } hoặc null.
+   * Chỉ có đoạn ngang, dọc; điểm cuối nằm sát ngoài mép hình (đầu mũi tên). Tìm đường ngắn nhất, ít khúc gập nhất trên lưới các khe
+   * trống; không bao giờ cắt chữ, nghĩa, thẻ tên hay hình của từ khác. Không có lối như vậy (tối đa 4 khúc) thì không vẽ.
+   */
+  function connectorOf(spot, entry, pageData) {
+    if (!spot || !entry || !(spot.picture || (spot.marks && spot.marks.length))) return null;
+    const frames = labelFrames(entry, pageData);
+    if (!frames.length) return null;
+    const { W, H } = pageSize(pageData);
+    const PAD = 4, STUB = 11, BEND = 60, MAX_BENDS = 4;
+    const px = (r) => ({ l: r.x * W, t: r.y * H, r: (r.x + r.w) * W, b: (r.y + r.h) * H });
+    const m0 = spot.marks && spot.marks[0];
+    const pic = spot.target || spot.picture || { x: m0.x - 16 / W, y: m0.y - 16 / H, w: 32 / W, h: 32 / H };
+    if (frames.some((f) => overlapOf(f, pic))) return null;
+    const P = px(pic);
+    const F = frames.map(px);
+
+    // Vật cản: chữ, nghĩa của từ khác; hình của từ khác (trừ hình trùng/ôm vùng đang nối và hình mà ô từ in ngay trên đó); thẻ tên trên khung hình
+    const own = Number(pageData && pageData.page);
+    const art = [];
+    for (const w of (pageData && pageData.words) || []) {
+      if (w.id === entry.id) continue;
+      if (w.focus && Number(w.focus.page ?? w.page) === own) art.push(w.focus);
+      else if (spot.target && w.target) { const t = cleanFocus(w.target, own); if (t) art.push(t); }
+    }
+    for (const c of (pageData && pageData.crops) || []) { const b = asRect(c && c.box); if (b) art.push(b); }
+    const freeArt = art.filter((a) => {
+      const v = overlapOf(a, pic);
+      return !(v && v.area > Math.min(pic.w * pic.h, a.w * a.h) * 0.5) && !frames.some((f) => overlapOf(a, f));
+    });
+    const box = spot.picture && px(spot.picture);
+    const tag = box ? [{ l: box.l, t: box.t - 24, r: box.l + Math.min(220, 16 + 8 * plainWord(entry.word).length), b: box.t }] : [];
+    const block = [...F, P, ...otherText(entry, pageData).map(px), ...freeArt.map(px), ...tag]
+      .map((r) => ({ l: r.l - PAD, t: r.t - PAD, r: r.r + PAD, b: r.b + PAD }));
+    const inside = (x, y) => x < 2 || y < 2 || x > W - 2 || y > H - 2 || block.some((r) => x > r.l && x < r.r && y > r.t && y < r.b);
+
+    // Cổng ra (viền từ) và cổng vào (mép hình): điểm trên mép, điểm chờ cách mép STUB, hướng 0 phải, 1 xuống, 2 trái, 3 lên
+    const DIR = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    const ports = (r, ys, xs, gap) => [...ys.map((y) => [r.r + gap, y, 0]), ...ys.map((y) => [r.l - gap, y, 2]), ...xs.map((x) => [x, r.b + gap, 1]), ...xs.map((x) => [x, r.t - gap, 3])]
+      .map(([x, y, d]) => ({ x, y, d, sx: x + DIR[d][0] * STUB, sy: y + DIR[d][1] * STUB })).filter((p) => !inside(p.sx, p.sy));
+    const mid = (a, b) => (a + b) / 2;
+    const starts = F.flatMap((f) => ports(f, [mid(f.t, f.b)], [mid(f.l, f.r)], 0));
+    const fy = mid(F[0].t, F[0].b), fx = mid(F[0].l, F[0].r), pw = P.r - P.l, ph = P.b - P.t;
+    const ends = ports(P, [clamp(fy, P.t + ph * 0.15, P.b - ph * 0.15), mid(P.t, P.b)], [clamp(fx, P.l + pw * 0.15, P.r - pw * 0.15), mid(P.l, P.r)], 2);
+    if (!starts.length || !ends.length) return null;
+
+    // Lưới: toạ độ các cổng, mép vật cản và giữa các khe
+    const lines = (keep, edges, max) => {
+      const out = [...new Set(keep)].sort((a, b) => a - b);
+      const s = [...new Set(edges.filter((v) => v > 2 && v < max - 2))].sort((a, b) => a - b);
+      const all = s.flatMap((v, i) => (i && v - s[i - 1] > 10 ? [mid(s[i - 1], v), v] : [v]));
+      for (const v of all) if (!out.some((o) => Math.abs(o - v) < 3)) out.push(v);
+      return out.sort((a, b) => a - b);
+    };
+    const gates = [...starts, ...ends];
+    const X = lines(gates.map((g) => g.sx), block.flatMap((r) => [r.l, r.r]), W);
+    const Y = lines(gates.map((g) => g.sy), block.flatMap((r) => [r.t, r.b]), H);
+    const nx = X.length, ny = Y.length;
+    const openH = new Uint8Array(nx * ny), openV = new Uint8Array(nx * ny);   // đoạn tới nút kế bên phải / bên dưới có trống không
+    for (let j = 0; j < ny; j++) {
+      const row = block.filter((r) => Y[j] > r.t && Y[j] < r.b);
+      for (let i = 0; i + 1 < nx; i++) openH[j * nx + i] = row.some((r) => X[i + 1] > r.l && X[i] < r.r) ? 0 : 1;
+    }
+    for (let i = 0; i < nx; i++) {
+      const col = block.filter((r) => X[i] > r.l && X[i] < r.r);
+      for (let j = 0; j + 1 < ny; j++) openV[j * nx + i] = col.some((r) => Y[j + 1] > r.t && Y[j] < r.b) ? 0 : 1;
+    }
+
+    // Dijkstra trên (nút, hướng): giá = độ dài + BEND mỗi khúc gập
+    const node = (x, y) => Y.indexOf(y) * nx + X.indexOf(x);
+    const cost = new Float64Array(nx * ny * 4).fill(Infinity), from = new Int32Array(nx * ny * 4).fill(-1), bends = new Uint8Array(nx * ny * 4);
+    const heap = [];
+    const push = (c, k) => { let i = heap.push([c, k]) - 1; while (i) { const q = (i - 1) >> 1; if (heap[q][0] <= heap[i][0]) break; [heap[q], heap[i]] = [heap[i], heap[q]]; i = q; } };
+    const pop = () => {
+      const top = heap[0], last = heap.pop();
+      if (heap.length) { heap[0] = last; for (let i = 0; ;) { const l = 2 * i + 1; if (l >= heap.length) break; const m = l + 1 < heap.length && heap[l + 1][0] < heap[l][0] ? l + 1 : l; if (heap[i][0] <= heap[m][0]) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } }
+      return top;
+    };
+    const root = new Map(), goal = new Map();
+    for (const s of starts) { const k = node(s.sx, s.sy) * 4 + s.d; if (cost[k]) { cost[k] = 0; root.set(k, s); push(0, k); } }
+    for (const e of ends) goal.set(node(e.sx, e.sy) * 4 + ((e.d + 2) % 4), e);   // đi vào hình: ngược hướng cổng
+    let found = -1;
+    while (heap.length) {
+      const [c, k] = pop();
+      if (c > cost[k]) continue;
+      if (goal.has(k)) { found = k; break; }
+      const n = k >> 2, d = k & 3, i = n % nx, j = (n - i) / nx;
+      for (let t = 0; t < 4; t++) {
+        if (t === (d + 2) % 4) continue;
+        const turn = t !== d;
+        if (turn && bends[k] >= MAX_BENDS) continue;
+        let m = n, step = 0;
+        if (!turn) {
+          if (d === 0) { if (i + 1 >= nx || !openH[n]) continue; m = n + 1; step = X[i + 1] - X[i]; }
+          else if (d === 2) { if (!i || !openH[n - 1]) continue; m = n - 1; step = X[i] - X[i - 1]; }
+          else if (d === 1) { if (j + 1 >= ny || !openV[n]) continue; m = n + nx; step = Y[j + 1] - Y[j]; }
+          else { if (!j || !openV[n - nx]) continue; m = n - nx; step = Y[j] - Y[j - 1]; }
+        }
+        const q = m * 4 + t, v = c + step + (turn ? BEND : 0);
+        if (v < cost[q] - 1e-6) { cost[q] = v; from[q] = k; bends[q] = bends[k] + (turn ? 1 : 0); push(v, q); }
+      }
+    }
+    if (found < 0) return null;
+    const pts = [];
+    let k = found;
+    for (; from[k] >= 0; k = from[k]) { const n = k >> 2; pts.push([X[n % nx], Y[Math.floor(n / nx)]]); }
+    const n0 = k >> 2, s0 = root.get(k), e0 = goal.get(found);
+    pts.push([X[n0 % nx], Y[Math.floor(n0 / nx)]], [s0.x, s0.y]);
+    pts.reverse();
+    pts.push([e0.x, e0.y]);
+    // Bỏ điểm trùng và điểm nằm giữa đoạn thẳng
+    const out = [];
+    for (const p of pts) {
+      const a = out[out.length - 1], z = out[out.length - 2];
+      if (a && Math.abs(a[0] - p[0]) < 0.01 && Math.abs(a[1] - p[1]) < 0.01) continue;
+      if (z && ((Math.abs(z[0] - a[0]) < 0.01 && Math.abs(a[0] - p[0]) < 0.01) || (Math.abs(z[1] - a[1]) < 0.01 && Math.abs(a[1] - p[1]) < 0.01))) out.pop();
+      out.push(p);
+    }
+    return { points: out.map(([x, y]) => ({ x: x / W, y: y / H })) };
   }
 
   const pad2 = (n) => String(n).padStart(2, '0');
@@ -661,6 +832,8 @@
     geoDropped,
     focusView,
     spotOf,
+    labelFrames,
+    connectorOf,
     entryForCard,
     toNorm,
     rectFrom,

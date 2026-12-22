@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildCatalogJs } from './visual-dict-pack.mjs';
+import { cleanFocus } from './oxford-geo.mjs';
 
 const PREFIX = 'tai-lieu/visual-toeic';
 export const POS = Object.freeze(['n', 'v', 'adj', 'adv', 'prep', 'conj', 'phr']);
@@ -95,6 +96,9 @@ export function buildCatalog(root, { now = new Date() } = {}) {
         // Toạ độ trỏ ảnh (Oxford, v8-3; khuôn ở tools/lib/oxford-geo.mjs): chép nguyên, ứng dụng làm sạch lại khi nạp
         if (Array.isArray(w.marks) && w.marks.length) entry.marks = w.marks;
         if (w.focus && typeof w.focus === 'object') entry.focus = w.focus;
+        // Đúng vật của từ trong tranh 4800 có nhiều từ: đích của đường nối (khuôn như focus, luôn trên trang của từ)
+        const target = w.target && !w.target.page ? cleanFocus(w.target, pno).value : null;
+        if (target) entry.target = target;
         words.push(entry);
         pWords.push(wid);
       });

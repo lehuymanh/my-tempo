@@ -332,8 +332,6 @@
   --vd-spot-tag-ink: #ffffff;   /* chữ trên thẻ tên của vùng hình (nền --vd-focus-line, ≥ 6:1) */
   --vd-spot-halo: rgb(255 255 255 / 0.9);          /* viền sáng quanh khung đỏ, tách khỏi tranh */
   --vd-spot-tag-shadow: rgb(20 30 25 / 0.3);
-  --vd-pulse-from: rgb(15 122 99 / 0.5);           /* nhịp sáng khi chọn ô từ (màu --accent) */
-  --vd-pulse-to: rgb(15 122 99 / 0);
 }
 
 @media (prefers-color-scheme: dark) {

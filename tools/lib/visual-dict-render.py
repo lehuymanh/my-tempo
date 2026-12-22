@@ -790,6 +790,10 @@ def cmd_render(args: argparse.Namespace) -> None:
                     entry["marks"] = w["marks"]
                 if isinstance(w.get("focus"), dict):
                     entry["focus"] = w["focus"]
+                t = w.get("target")
+                if isinstance(t, dict) and all(isinstance(t.get(k), (int, float)) for k in "xywh"):
+                    if t["x"] >= 0 and t["y"] >= 0 and t["w"] > 0 and t["h"] > 0 and t["x"] + t["w"] <= 1 and t["y"] + t["h"] <= 1:
+                        entry["target"] = {k: round(t[k], 4) for k in "xywh"}
                 words_out.append(entry)
                 p_words.append(wid)
 

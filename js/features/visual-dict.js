@@ -30,6 +30,7 @@
   /**
    * Tô sáng từ đang chọn trên trang: làm tối dịu cả trang, khoét sáng ô chữ (kèm ô nghĩa), vùng hình và con số trên tranh.
    * SVG viewBox 0–1000 kéo giãn theo trang; lỗ tròn quanh số là elip để trông tròn trên trang không vuông.
+   * Một lớp viền mảnh quanh từ + nghĩa (labelFrames) và đường nối vuông góc tới hình (connectorOf, chỉ khi có lối sạch).
    */
   function renderSpot(spot, sel, pageData) {
     if (!spot) return '';
@@ -40,18 +41,15 @@
       const x = Math.max(0, r.x - px), y = Math.max(0, r.y - py);
       return { x, y, w: Math.min(1 - x, r.w + 2 * px), h: Math.min(1 - y, r.h + 2 * py) };
     };
-    const rect = (b) => ({ x: b[0], y: b[1], w: b[2], h: b[3] });
-    const union = (a, b) => {
-      if (!b) return a;
-      const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
-      return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
-    };
+    const frames = spot.label ? TA.visualDict.labelFrames(sel, pageData) : [];
+    const link = TA.visualDict.connectorOf(spot, sel, pageData);
     const holes = [];
-    if (spot.label) holes.push(grow(union(rect(spot.label), Array.isArray(sel.meaningBbox) ? rect(sel.meaningBbox) : null), 0.006));
-    if (spot.picture) holes.push(grow(spot.picture, 0.004));
+    holes.push(...frames);
+    if (spot.picture) holes.push(grow(spot.picture, 0.002));
     const cleanWord = String(sel.word || '').replace(/[★*]/g, '').trim();
     const pct = (n) => `${(n * 100).toFixed(2)}%`;
     const pic = spot.picture;
+    const place = (r) => `left:${pct(r.x)};top:${pct(r.y)};width:${pct(r.w)};height:${pct(r.h)}`;
     return html`<svg class="vd-spot" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <defs><mask id="vd-spot-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
           <rect x="0" y="0" width="1000" height="1000" fill="#fff"></rect>
@@ -60,7 +58,27 @@
         </mask></defs>
         <rect class="vd-spot__dim" x="0" y="0" width="1000" height="1000" mask="url(#vd-spot-mask)"></rect>
       </svg>
-      ${pic ? html`<span class="vd-spot-box${pic.y < 0.035 ? ' is-top' : ''}" aria-hidden="true" style="left:${pct(pic.x)};top:${pct(pic.y)};width:${pct(pic.w)};height:${pct(pic.h)}"><span class="vd-spot-box__tag" lang="en">${cleanWord}</span></span>` : ''}`;
+      ${pic ? html`<span class="vd-spot-box${pic.y < 0.035 ? ' is-top' : ''}" aria-hidden="true" style="${place(pic)}"><span class="vd-spot-box__tag" lang="en">${cleanWord}</span></span>` : ''}
+      ${frames.map((r) => html`<span class="vd-frame" aria-hidden="true" style="${place(r)}"></span>`)}
+      ${link ? html`<svg class="vd-link" viewBox="0 0 ${pageData.w || 1165} ${pageData.h || 1654}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <defs><marker id="vd-link-arrow" markerWidth="12" markerHeight="10" refX="11" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path class="vd-link__arrow" d="M0 0L12 5L0 10z"></path></marker></defs>
+        <path class="vd-link__halo" d="${linkPath(link.points, pageData)}"></path>
+        <path class="vd-link__line" d="${linkPath(link.points, pageData)}" marker-end="url(#vd-link-arrow)"></path>
+      </svg>` : ''}`;
+  }
+
+  /** Đường gấp khúc → chuỗi path theo px trang, bo nhẹ ở khúc gập. */
+  function linkPath(points, pageData) {
+    const W = pageData.w || 1165, H = pageData.h || 1654;
+    const p = points.map((q) => [q.x * W, q.y * H]);
+    const xy = (q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
+    const toward = (a, b, r) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [a[0] + (b[0] - a[0]) * r / d, a[1] + (b[1] - a[1]) * r / d]; };
+    let d = `M${xy(p[0])}`;
+    for (let i = 1; i < p.length - 1; i++) {
+      const r = Math.min(7, Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) / 2, Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) / 2);
+      d += `L${xy(toward(p[i], p[i - 1], r))}Q${xy(p[i])} ${xy(toward(p[i], p[i + 1], r))}`;
+    }
+    return `${d}L${xy(p[p.length - 1])}`;
   }
 
   /** Chỉ mục sổ từ theo luật chung TA.vocab.sameWord (giống nhập bộ từ theo sách), để "đã có" ở đây khớp "đã có" ở hộp Bộ từ. */
