@@ -4,6 +4,24 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+## [2.7.2] — 2026-12-22
+
+Ra mắt **Studio Sơ đồ Mermaid 2 cột (Mẫu 2)** kèm thẻ **Framed Studio Block** trong Ghi chép & Cornell buổi học; hoàn tất **QA/QC 6 Persona** vá toàn bộ lỗi bảo mật ReDoS, race condition, hiển thị mobile `320px/375px`, A11y/bàn phím và Chép chính tả/Speaking.
+
+### Studio Sơ đồ Mermaid 2 cột (Mẫu 2) & Framed Studio Block
+- **Modal Studio 2 cột (`js/features/shared/mermaid-studio.js`, `index.html`, `huong-dan.html`):** dùng native `<dialog closedby="any">` + `showModal()` (fallback `pointerdown`/`pointerup` có reset `pointercancel`, tự đóng khi chuyển route). Cột trái hỗ trợ đặt tiêu đề (lưu bằng comment `%% title:` không đổi `SCHEMA = 4`), nhập tệp `.mmd`/`.txt`/`.md` (tự tách nhiều khối, chặn tệp nhị phân có null byte và `> 256 KB`), chuyển **Mã Mermaid / Nhánh nhanh** (giữ nguyên độ sâu `mindmap` ≥ 3 tầng & hình tròn `circle`), 3 mẫu TOEIC 1 chạm. Cột phải xem trước SVG sống, đổi hướng `TD ↔ LR`, zoom kích thước thực `55%–180%`, phím tắt `Ctrl+Enter`.
+- **Thẻ Framed Studio Block & Lightbox (`js/core/markdown.js`, `js/features/notes.js`, `js/features/session/notes.js`, `css/pages.css`):** khung `.md-mermaid` có badge loại sơ đồ, tiêu đề, nền chấm bi, nút **Phóng to** (`60%–200%`), **Sao chép**, và **Mở Studio sửa** / **Xoá** (chế độ `mermaidEdit: true`), giữ nguyên `<details class="md-mermaid__src">`. Tích hợp ở cả trang `#/notes` lẫn tab Ghi chú Cornell buổi học (`?tab=notes` & `?preview=1`).
+
+### Tăng tốc, Bảo mật, Race condition & A11y sau QA 6 Persona
+- **Lõi `mermaid-lite.js` tuyến tính $O(n)$:** thay `DANGEROUS_RE` (200k khoảng trắng: `10,950 ms → 4.73 ms`) và `EDGE_PAT` (80k khoảng trắng: `1,852 ms → 1.95 ms`) bằng bộ quét tuyến tính; xoá trọn thẻ XSS lồng nhau; hỗ trợ nút stadium `A([...])`, cạnh nối chuỗi `A --> B --> C`, nhãn chứa `|` và back-edge chu trình (DFS trước BFS); sinh `marker id` duy nhất & chiều cao Timeline động.
+- **Chống race & toàn vẹn trạng thái (`mermaid-studio.js`, `ui.js`, `notes.js`):** khoá cờ `committing`/`isClosed` (chống triple-click / triple `Ctrl+Enter` chèn trùng), khoá `deleting` (chống double-click `Xoá` mất khối kế), đóng modal cũ trước khi mở mới, sinh ID nút `S<k>` nhỏ nhất chưa dùng (hết self-loop `S3 --> S3`), chặn chuyển `Nhánh nhanh` khi mã không nhận diện được; `TA.ui.panel` tự đóng khi đổi route khác `path0`; cập nhật đếm từ FSRS khi sửa/xoá sơ đồ ở chế độ Đọc (`!dirty`) và làm dịu nút `Lưu` khi `!dirty`.
+- **Mobile `320px/375px` & Bàn phím/A11y (`css/pages.css`, `css/components.css`, `session/notes.js`):** sơ đồ rộng giữ `scale=1` cuộn ngang mượt trong `.md-mermaid__stage`; Lightbox `200%` & Studio `180%` cuộn trọn mép trái; Cornell mobile (`≤ 720px`) tự giãn theo nội dung thay vì kẹp `224px`; thu gọn header/footer Studio trên `320px` (`43% → 28%`). `Esc` đóng popover giấy/Part; trả focus sau sửa/xoá sơ đồ cuối; vòng focus 3 nút Zoom đủ 4 cạnh (`outline-offset: -2px`); vòng focus cho nút `Ảnh`; nút xoá `Nhánh nhanh` giữ `32×32px` và đủ `aria-label`.
+
+### Chép chính tả, Speaking & Kiểm thử
+- **Chép chính tả (`js/domain/dictation-engine.js`, `dictation-new.js`, `dictation-youtube.js`):** chấp nhận `Ph.D.`/`PhD`, `U.S.`/`US`, `M.S.`, `B.A.`, `M.A.`, `U.K.`, `D.C.` và giờ dính `3:30p.m.`/`3:30 pm` (`100%`) mà vẫn tách đúng từ thường dính dấu chấm; gọi `disableCaptions()` trong `playAll()`; tự thu gọn fallback sau cài `yt-dlp` và xoá nhãn `extractSource` khi đổi sang dán/tải tệp thủ công.
+- **Speaking video ngắn (`js/features/sw-speaking-practice.js`, `css/sw.css`):** nút tắt tiếng phản ánh đúng trạng thái hiệu lực (`autoMuted || userMuted` → `Đang tắt tiếng`, `aria-pressed="true"`); giữ nhãn `PREPARATION TIME` gọn 1 dòng.
+- **Kiểm thử:** thêm `tools/tests/mermaid-studio.test.mjs`, cập nhật selector trong `tools/features-e2e.py`, sửa mock `ctx.cleanup` ở `tools/tests/notes-o1b.test.mjs`, bổ sung test hồi quy ở `dictation-punct-yt-cc.test.mjs` và `sw-speaking-video-fixes.test.mjs`.
+
 ## [2.7.1] — 2026-12-22
 
 Nâng cấp lớn trang **Ghi chép** kiểu Notion kèm căn chuẩn dòng kẻ giấy vở/Cornell & đồng bộ phông chữ toàn dự án; chấm **Chép chính tả theo từ** (không bắt gõ dấu câu) kèm tự tắt CC YouTube & chiến lược xử lý 4 trường hợp phụ đề; tối ưu bộ máy **Whisper offline** chính xác cao và vá lỗi sau QA đa Persona.

@@ -131,6 +131,7 @@
     let closed = false;
     let focusTimer = 0;
     let closeTimer = 0;
+    let offRoute = null;
     const finishDom = () => {
       if (closeTimer) { clearTimeout(closeTimer); closeTimer = 0; }
       if (closingCleanup === finishDom) closingCleanup = null;
@@ -146,6 +147,7 @@
         }
         closed = true;
         if (focusTimer) { clearTimeout(focusTimer); focusTimer = 0; }
+        if (offRoute) { offRoute(); offRoute = null; }
         document.removeEventListener('keydown', onKey);
         const exitMs = immediate || (TA.motion && typeof TA.motion.reduced === 'function' && TA.motion.reduced()) ? 0 : 160;
         if (exitMs === 0) finishDom();
@@ -169,7 +171,11 @@
       if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) { e.preventDefault(); api.close(); }
       if (e.key === 'Tab') trapFocus(e, el);
     };
+    const path0 = TA.router && TA.router.current ? TA.router.current.path : null;
     document.addEventListener('keydown', onKey);
+    if (TA.bus && typeof TA.bus.on === 'function') {
+      offRoute = TA.bus.on('route:change', (p) => { if (!p || p.path !== path0) api.close(true); });
+    }
     overlay.addEventListener('click', () => api.close());
     el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => api.close()));
     activePanel = api;

@@ -32,6 +32,30 @@
     return Boolean(muteVisualTasks && isVisual);
   }
 
+  function muteButtonState({ phase, task, q, muteVisualTasks = true, userMuted = false } = {}) {
+    const autoMuted = shouldMuteVideo({ phase, task, q, muteVisualTasks, userMuted: false });
+    const muted = Boolean(autoMuted || userMuted);
+    let title = 'Bấm để tắt tiếng video.';
+    if (autoMuted && userMuted) {
+      title = 'Đang tắt tiếng (tự động chống lọt tiếng và tắt thủ công). Bấm để bỏ tắt thủ công.';
+    } else if (autoMuted) {
+      const reason = phase === 'reading' || phase === 'prep' || phase === 'response'
+        ? 'tự động tắt tiếng ở pha đọc, chuẩn bị và trả lời để chống lọt tiếng'
+        : 'tự động tắt tiếng ở câu nhìn đề (Q1–4) để chống lọt tiếng';
+      title = `Đang ${reason}. Bấm để tắt tiếng cả ở câu nghe đề.`;
+    } else if (userMuted) {
+      title = 'Đang tắt tiếng thủ công. Bấm để bật tiếng.';
+    }
+    return {
+      muted,
+      autoMuted,
+      userMuted: Boolean(userMuted),
+      ariaPressed: muted ? 'true' : 'false',
+      label: muted ? 'Đang tắt tiếng' : 'Tắt tiếng',
+      title,
+    };
+  }
+
   function mergeRanges(ranges) {
     const valid = (Array.isArray(ranges) ? ranges : [])
       .filter((r) => Array.isArray(r) && r.length >= 2)
@@ -561,19 +585,21 @@
       const timerMask = $('[data-sw-sp-timer-mask]');
 
       const syncVideoMute = () => {
+        const ms = muteButtonState({
+          phase: currentPhaseKind,
+          task: currentTask,
+          q: currentQ,
+          muteVisualTasks,
+          userMuted,
+        });
         if (videoEl) {
-          videoEl.muted = shouldMuteVideo({
-            phase: currentPhaseKind,
-            task: currentTask,
-            q: currentQ,
-            muteVisualTasks,
-            userMuted,
-          });
+          videoEl.muted = ms.muted;
         }
         if (muteToggleBtn) {
-          muteToggleBtn.setAttribute('aria-pressed', userMuted ? 'true' : 'false');
+          muteToggleBtn.setAttribute('aria-pressed', ms.ariaPressed);
+          muteToggleBtn.setAttribute('title', ms.title);
           const lbl = muteToggleBtn.querySelector('[data-sw-sp-mute-label]');
-          if (lbl) lbl.textContent = userMuted ? 'Đang tắt tiếng' : 'Tắt tiếng';
+          if (lbl) lbl.textContent = ms.label;
         }
       };
 
@@ -1821,6 +1847,7 @@
 
   TA.swSpeaking = {
     shouldMuteVideo,
+    muteButtonState,
     sanitizePlaySegments,
     singleQuestionReadingPlan,
   };

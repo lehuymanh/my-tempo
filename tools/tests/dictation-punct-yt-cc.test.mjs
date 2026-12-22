@@ -294,3 +294,89 @@ test('js/features/dictation-new.js: có bộ chọn chất lượng Whisper (fas
   assert.equal(postedPath, '/dictation/extract-subtitles');
   assert.equal(postedBody.get('quality'), 'accurate', 'FormData phải truyền quality');
 });
+
+test('dictation-engine: viết tắt nhiều cụm chữ (Ph.D., U.S., M.S., B.A., M.A., U.S.A., U.K., D.C.) và không phá từ thường', () => {
+  const E = loadEngine();
+  const pairs = [
+    ['Ph.D.', 'PhD'],
+    ['M.S.', 'MS'],
+    ['B.A.', 'BA'],
+    ['M.A.', 'MA'],
+    ['U.S.', 'US'],
+    ['U.S.A.', 'USA'],
+    ['U.K.', 'UK'],
+    ['D.C.', 'DC'],
+    ['She earned a Ph.D. in the U.S.', 'She earned a PhD in the US'],
+  ];
+  for (const [ref, typed] of pairs) {
+    const res = E.compare(ref, typed, { mode: 'full' });
+    assert.equal(res.score.ratio, 1, `Phải khớp 100%: "${typed}" ↔ "${ref}" (got ${res.score.ratio}, ops=${JSON.stringify(res.ops)})`);
+  }
+  assert.deepEqual(plain(E.normalize('end.')), ['end']);
+  assert.deepEqual(plain(E.normalize('word.')), ['word']);
+  assert.deepEqual(plain(E.normalize('hello.world')), ['hello', 'world']);
+  assert.deepEqual(plain(E.normalize('end.next')), ['end', 'next']);
+  assert.deepEqual(plain(E.normalize('go.to')), ['go', 'to']);
+  assert.deepEqual(plain(E.normalize('it.is')), ['it', 'is']);
+});
+
+test('dictation-engine: giờ dính hậu tố 3:30p.m./3:30am khớp với 3:30 pm / 3:30 p.m.', () => {
+  const E = loadEngine();
+  assert.deepEqual(plain(E.normalize('3:30p.m.')), ['3', '30', 'pm']);
+  assert.deepEqual(plain(E.normalize('3:30a.m.')), ['3', '30', 'am']);
+  assert.deepEqual(plain(E.normalize('3:30pm')), ['3', '30', 'pm']);
+  assert.deepEqual(plain(E.normalize('3:00p.m.')), ['3', 'oclock', 'pm']);
+  assert.equal(E.compare('Meet at 3:30p.m.', 'Meet at 3:30 pm', { mode: 'full' }).score.ratio, 1);
+  assert.equal(E.compare('Meet at 3:30p.m.', 'Meet at 3:30 p.m.', { mode: 'full' }).score.ratio, 1);
+  assert.equal(E.compare('Meet at 3:30 a.m.', 'Meet at 3:30a.m.', { mode: 'full' }).score.ratio, 1);
+});
+
+test('dictation-youtube.js: playAll() gọi tắt CC trước khi seekTo/playVideo', () => {
+  const A = loadApp({ consent: true });
+  const y = A.T.dictationYoutube.create('abcDEF12345');
+  y.attach(A.box());
+  A.say({ event: 'onReady' });
+  A.clearSent();
+  y.playAll(5);
+  const cmds = A.sentCmds();
+  const unloadIdx = cmds.findIndex((c) => c[0] === 'unloadModule' && c[1] === 'captions');
+  const ccIdx = cmds.findIndex((c) => c[0] === 'setOption' && c[1] === 'cc' && c[2] === 'track');
+  const seekIdx = cmds.findIndex((c) => c[0] === 'seekTo');
+  const playIdx = cmds.findIndex((c) => c[0] === 'playVideo');
+  assert.ok(unloadIdx >= 0 && ccIdx >= 0, `playAll() phải gọi tắt CC: ${JSON.stringify(cmds)}`);
+  assert.ok(unloadIdx < seekIdx && unloadIdx < playIdx, `playAll() phải tắt CC trước seekTo/playVideo: ${JSON.stringify(cmds)}`);
+  y.destroy();
+});
+
+test('dictation-new.js: reset subFallbackOpen khi nạp phụ đề tự động xong và xoá extractSource khi chuyển sang thủ công', async () => {
+  const A = loadApp({ consent: true });
+  const N = A.T.dictationNew;
+  N.reset();
+  N.deps.server = () => true;
+  N.deps.probe = async () => ({ duration: 20, width: 640, height: 360, canPlay: 'probably' });
+  const vtt = 'WEBVTT\n\n00:00:00.000 --> 00:00:03.000\nHello everyone welcome to the meeting today.\n';
+
+  // YouTube: installYoutube + auto subtitle thành công phải đóng details dán tay
+  N.deps.installYoutube = async () => ({ ok: true, message: 'Đã cài yt-dlp' });
+  N.deps.fetchYoutubeSubtitles = async () => ({
+    format: 'vtt',
+    content: vtt,
+    tracks: [{ lang: 'en', kind: 'manual', label: 'English' }],
+    selected_track: { lang: 'en', kind: 'manual', label: 'English' },
+  });
+  N.setYoutube('https://www.youtube.com/watch?v=abcDEF12345');
+  N.state().subFallbackOpen = true;
+  await N.installYoutube();
+  assert.equal(N.state().subFallbackOpen, false, 'Sau khi installYoutube + nạp phụ đề thành công phải đóng subFallbackOpen');
+
+  // Local file: tách Whisper rồi chuyển sang dán/tải tệp thủ công phải xoá extractSource
+  await N.setMedia({ name: 'clip.mp4', size: 1024, type: 'video/mp4' });
+  N.state().extractSource = 'whisper';
+  N.setSubtitleText(vtt);
+  assert.equal(N.state().extractSource, '', 'setSubtitleText phải xoá extractSource cũ');
+
+  N.state().extractSource = 'whisper';
+  const bytes = new TextEncoder().encode(vtt);
+  await N.setSubtitleFile({ name: 'manual.vtt', size: bytes.length, arrayBuffer: async () => bytes.buffer });
+  assert.equal(N.state().extractSource, '', 'setSubtitleFile phải xoá extractSource cũ');
+});

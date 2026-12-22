@@ -399,9 +399,9 @@ def flow_add_word(run: Run) -> str:
 
 def flow_note(run: Run) -> str:
     run.go("#/notes", 400)
-    run.page.locator("#app-main button", has_text="Ghi chú mới").first.click()
+    run.page.locator("#app-main button", has_text="Ghi chép mới").first.click()
     run.page.wait_for_timeout(300)
-    run.page.fill('#app-main input[name="title"]', MARK_NOTE)
+    run.page.fill('#app-main textarea[name="title"]', MARK_NOTE)
     run.page.fill('#app-main textarea[name="body"]', "Nội dung **kiểm thử** sau khi cài đặt.")
     run.page.locator('#app-main button[type="submit"]', has_text="Lưu").first.click()
     run.page.wait_for_timeout(400)

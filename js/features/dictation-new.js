@@ -265,6 +265,7 @@
     w.opts.encoding = '';
     parseSub();
     analyze();
+    if (w.analysis && w.analysis.segments.length) w.subFallbackOpen = false;
     return !!w.analysis;
   }
 
@@ -322,6 +323,7 @@
         w.ytSetupBusy = false;
         refresh();
         await fetchYoutubeSubtitles();
+        if (w.analysis && w.analysis.segments.length) w.subFallbackOpen = false;
       }
       return res;
     } catch (err) {
@@ -404,6 +406,7 @@
     let bytes;
     try { bytes = new Uint8Array(await file.arrayBuffer()); } catch { w.subError = `Không đọc được ${file.name}.`; refresh(); return false; }
     w.sub = { src: { bytes, name: file.name, file }, loaded: null, needFps: false };
+    w.extractSource = '';
     w.opts.encoding = '';
     if (!w.title) w.title = titleFromName(file.name);
     parseSub();
@@ -418,6 +421,7 @@
     w.pasteText = String(text ?? '');
     if (!w.pasteText.trim()) { w.subError = 'Chưa có chữ nào để dùng. Dán phụ đề hoặc lời thoại vào ô trên.'; refresh(); return false; }
     w.sub = { src: { text: w.pasteText, name: 'lời thoại dán' }, loaded: null, needFps: false };
+    w.extractSource = '';
     w.opts.encoding = '';
     parseSub();
     analyze();

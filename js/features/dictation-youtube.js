@@ -471,6 +471,7 @@
       if (destroyed || !shown()) return Promise.resolve(false);
       reset();
       return whenReady(() => {
+        disableCaptions();
         setRate(1);
         if (isNum(from)) { const t = Math.max(0, from); command('seekTo', [t, true]); ctl.time = t; ctl.timeAt = env.now(); }
         command('playVideo');

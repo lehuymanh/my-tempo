@@ -55,7 +55,7 @@
 .btn--sm svg { width: 15px; height: 15px; }
 .btn--lg { min-height: 48px; padding: 0 22px; font-size: var(--fs-md); border-radius: var(--r-md); }
 .btn--icon { width: 40px; padding: 0; }
-.btn--icon.btn--sm { width: 32px; }
+.btn--icon.btn--sm { width: 32px; min-width: 32px; flex: none; }
 .btn--block { width: 100%; }
 /* Nhãn bọc input tệp ẩn (sr-only): giữ input trong khung nút, hiện viền khi Tab tới */
 label.btn { position: relative; }

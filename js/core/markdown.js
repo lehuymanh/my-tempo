@@ -65,9 +65,11 @@
 
   function render(src, opts = {}) {
     const interactive = !!(opts && opts.interactive);
+    const mermaidEdit = !!(opts && opts.mermaidEdit);
     const lines = esc(String(src || '')).replace(/\r\n?/g, '\n').split('\n');
     const out = [];
     let checkIdx = 0;
+    let mmIdx = 0;
     let i = 0;
     while (i < lines.length) {
       const line = lines[i];
@@ -84,10 +86,28 @@
         i++;
         const rawCode = buf.join('\n');
         if (lang === 'mermaid' && TA.mermaidLite && typeof TA.mermaidLite.render === 'function') {
+          const M = TA.mermaidLite;
+          const idx = mmIdx++;
+          const plainCode = unescHtml(rawCode);
           let svg = '';
-          try { svg = TA.mermaidLite.render(unescHtml(rawCode)); } catch { svg = ''; }
+          try { svg = M.render(plainCode); } catch { svg = ''; }
+          const type = typeof M.detectType === 'function' ? M.detectType(plainCode) : '';
+          const typeLabel = (M.TYPE_LABELS && M.TYPE_LABELS[type]) || (type ? type : 'Sơ đồ');
+          const title = typeof M.extractTitle === 'function' ? M.extractTitle(plainCode) : 'Sơ đồ Mermaid';
+          const actions = [
+            mermaidEdit ? `<button type="button" class="btn btn--primary btn--sm" data-mm-action="edit" data-mm-idx="${idx}">Mở Studio sửa</button>` : '',
+            svg ? `<button type="button" class="btn btn--sm" data-mm-action="zoom" data-mm-idx="${idx}">Phóng to</button>` : '',
+            `<button type="button" class="btn btn--sm" data-mm-action="copy" data-mm-idx="${idx}">Sao chép</button>`,
+            mermaidEdit ? `<button type="button" class="btn btn--sm btn--danger" data-mm-action="delete" data-mm-idx="${idx}">Xoá</button>` : '',
+          ].filter(Boolean).join('');
+          const head = `<div class="md-mermaid__head"><div class="md-mermaid__meta"><span class="md-mermaid__badge">${esc(typeLabel)}</span><span class="md-mermaid__title">${esc(title)}</span></div><div class="md-mermaid__actions">${actions}</div></div>`;
           if (svg) {
-            out.push(`<div class="md-mermaid"><div class="md-mermaid__svg">${svg}</div><details class="md-mermaid__src"><summary>Xem mã Mermaid</summary><pre><code>${rawCode}</code></pre></details></div>`);
+            out.push(`<div class="md-mermaid" data-mm-idx="${idx}">${head}<div class="md-mermaid__stage"><div class="md-mermaid__svg">${svg}</div></div><details class="md-mermaid__src"><summary>Xem mã Mermaid</summary><pre><code>${rawCode}</code></pre></details></div>`);
+            continue;
+          }
+          if (mermaidEdit) {
+            const msg = typeof M.analyze === 'function' ? M.analyze(plainCode).message : 'Mã Mermaid chưa hợp lệ.';
+            out.push(`<div class="md-mermaid is-invalid" data-mm-idx="${idx}">${head}<div class="md-mermaid__error">${esc(msg)}</div><details class="md-mermaid__src"><summary>Xem mã Mermaid</summary><pre><code>${rawCode}</code></pre></details></div>`);
             continue;
           }
         }

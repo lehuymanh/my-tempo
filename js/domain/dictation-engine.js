@@ -256,10 +256,14 @@
     if (m) return [{ t: numStr(m[2]) }, { t: CURRENCY[m[1]] }];
     m = s.match(/^(\d[\d,]*(?:\.\d+)?)%$/);
     if (m) return [{ t: numStr(m[1]) }, { t: 'percent' }];
-    m = s.match(/^(\d{1,2}):(\d{2})$/);
-    if (m) return [{ t: String(Number(m[1])) }, { t: m[2] === '00' ? 'oclock' : String(Number(m[2])) }];
+    m = s.match(/^(\d{1,2}):(\d{2})(?:([ap])\.?m\.?)?$/);
+    if (m) {
+      const toks = [{ t: String(Number(m[1])) }, { t: m[2] === '00' ? 'oclock' : String(Number(m[2])) }];
+      if (m[3]) toks.push({ t: `${m[3]}m` });
+      return toks;
+    }
     const out = [];
-    const DOTTED_ABBR = /^(?:\p{L}\.)+\p{L}\.?$/u;
+    const DOTTED_ABBR = /^(?:\p{L}{1,2}\.)+\p{L}\.?$/u;
     const splitParts = s.split(/(?:[-/‐‑‒–—−]+|(?<=\p{L})(?:[,;:?!"]+|\.{2,})(?=\p{L}))/u);
     for (let part of splitParts) {
       if (!part) continue;

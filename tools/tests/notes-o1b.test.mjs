@@ -89,6 +89,7 @@ function load(extra = FEATURES, { reduced = false } = {}) {
     innerWidth: 1366,
     innerHeight: 768,
     addEventListener() {},
+    removeEventListener() {},
     TA_CONTENT: null,
     matchMedia: (q) => ({ matches: q.includes('prefers-reduced-motion') ? reduced : false }),
   };
@@ -390,13 +391,13 @@ test('Giao diện Sổ ghi chú & Nhật ký (#/notes): liên kết điều hư�
   root.querySelectorAll = (sel) => (sel === '[data-note-target]' ? [chipNeg, chipBud] : []);
 
   let guardFn = () => false;
-  let cleanupFn = null;
+  const cleanups = [];
   let navQuery = null;
   notesPage.mount(root, {
     state: s,
     query: { new: 'journal' },
     guard(fn) { guardFn = fn; },
-    cleanup(fn) { cleanupFn = fn; },
+    cleanup(fn) { cleanups.push(fn); },
     on() {},
     setQuery(q) { navQuery = q; },
   });
@@ -418,6 +419,6 @@ test('Giao diện Sổ ghi chú & Nhật ký (#/notes): liên kết điều hư�
   assert.deepEqual(clone(s.notes[0].usedWords), ['negotiate', 'budget']);
   assert.equal(navQuery.id, s.notes[0].id);
 
-  cleanupFn();
+  for (const fn of cleanups) fn();
   assert.equal((docListeners.get('keydown') || []).length, 0);
 });

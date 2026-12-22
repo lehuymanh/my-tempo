@@ -122,3 +122,54 @@ test('sw-speaking-practice.js có checkbox tắt tiếng Q1–4 mặc định ch
   assert.match(src, /videoEl\.muted\s*=/, 'Phải cập nhật videoEl.muted theo pha/tác vụ');
   assert.match(src, /sanitizePlaySegments/, 'Phải dùng sanitizePlaySegments trước khi phát video');
 });
+
+test('muteButtonState: nút tắt tiếng phản ánh đúng trạng thái hiệu lực (autoMuted || userMuted)', () => {
+  const TA = loadSwSpeaking();
+  assert.equal(typeof TA.swSpeaking?.muteButtonState, 'function', 'Thiếu TA.swSpeaking.muteButtonState');
+  const fn = TA.swSpeaking.muteButtonState;
+
+  // Pha đọc/chuẩn bị/trả lời: auto-mute bật → aria-pressed="true", nhãn "Đang tắt tiếng", tooltip nêu rõ chống lọt tiếng
+  for (const phase of ['reading', 'prep', 'response']) {
+    const st = fn({ phase, task: 'respond_questions', q: 5, muteVisualTasks: true, userMuted: false });
+    assert.equal(st.muted, true);
+    assert.equal(st.autoMuted, true);
+    assert.equal(st.ariaPressed, 'true');
+    assert.equal(st.label, 'Đang tắt tiếng');
+    assert.match(st.title, /tự động tắt tiếng/i);
+    assert.match(st.title, /chống lọt tiếng/i);
+  }
+
+  // Câu nhìn đề Q1–4 khi muteVisualTasks bật: cũng phải phản ánh đang tắt tiếng
+  const q1 = fn({ phase: 'prompt', task: 'read_aloud', q: 1, muteVisualTasks: true, userMuted: false });
+  assert.equal(q1.muted, true);
+  assert.equal(q1.ariaPressed, 'true');
+  assert.equal(q1.label, 'Đang tắt tiếng');
+  assert.match(q1.title, /Q1–4/);
+
+  // Câu nghe đề Q5 khi không mute thủ công: nút ở trạng thái không tắt tiếng
+  const q5 = fn({ phase: 'prompt', task: 'respond_questions', q: 5, muteVisualTasks: true, userMuted: false });
+  assert.equal(q5.muted, false);
+  assert.equal(q5.ariaPressed, 'false');
+  assert.equal(q5.label, 'Tắt tiếng');
+
+  // Bật mute thủ công trên Q5
+  const q5m = fn({ phase: 'prompt', task: 'respond_questions', q: 5, muteVisualTasks: true, userMuted: true });
+  assert.equal(q5m.muted, true);
+  assert.equal(q5m.autoMuted, false);
+  assert.equal(q5m.ariaPressed, 'true');
+  assert.equal(q5m.label, 'Đang tắt tiếng');
+
+  // Cả auto-mute lẫn mute thủ công
+  const both = fn({ phase: 'prep', task: 'read_aloud', q: 1, muteVisualTasks: true, userMuted: true });
+  assert.equal(both.muted, true);
+  assert.equal(both.ariaPressed, 'true');
+  assert.match(both.title, /chống lọt tiếng/i);
+  assert.match(both.title, /thủ công/i);
+});
+
+test('css/sw.css: nhãn .sw-video-clock__label giữ trên 1 dòng gọn', () => {
+  const css = read('css/sw.css');
+  const block = css.match(/\.sw-video-clock__label\s*\{([^}]*)\}/);
+  assert.ok(block, 'Thiếu rule .sw-video-clock__label trong css/sw.css');
+  assert.match(block[1], /white-space:\s*nowrap/);
+});

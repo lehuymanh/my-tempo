@@ -105,17 +105,6 @@
     return U.fmtDate(iso, 'long');
   }
 
-  function buildMindmapTemplate(rootText, branches) {
-    const root = String(rootText || '').replace(/[()[\]{}]/g, '').trim() || 'Chủ đề TOEIC';
-    const items = (branches || []).map((b) => String(b || '').trim()).filter(Boolean);
-    const lines = ['```mermaid', 'mindmap', `  root((${root}))`];
-    for (const br of (items.length ? items : ['Ý chính 1', 'Ý chính 2', 'Mẹo nhớ'])) {
-      lines.push(`    ${br}`);
-    }
-    lines.push('```');
-    return lines.join('\n');
-  }
-
   function insertAtCursor(el, text, { wrapBefore = '', wrapAfter = '', placeholder = '' } = {}) {
     if (!el) return;
     const start = el.selectionStart ?? el.value.length;
@@ -492,31 +481,10 @@
                   <span class="note-tool__lbl">Ảnh</span>
                   <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" data-note-img-input>
                 </label>
-                <button type="button" class="note-tool" data-mm-toggle aria-expanded="false" title="Chèn sơ đồ tư duy Mermaid" aria-label="Chèn Mind map">
+                <button type="button" class="note-tool" data-mm-toggle title="Mở Studio Sơ đồ Mermaid (nhập .mmd/.md, Mindmap, Flowchart, Timeline)" aria-label="Sơ đồ Mermaid">
                   ${TA.icon('layers', { size: 15 })}
-                  <span class="note-tool__lbl">Mind map</span>
+                  <span class="note-tool__lbl">Sơ đồ Mermaid</span>
                 </button>
-              </div>
-            </div>
-
-            <div class="note-mm-builder" data-mm-builder hidden>
-              <div class="note-mm-builder__head">
-                <span class="small" style="font-weight:600">Tạo nhanh sơ đồ tư duy (Mind map offline)</span>
-                <button type="button" class="btn btn--ghost btn--sm" data-mm-close aria-label="Đóng">${TA.icon('x', { size: 14 })}</button>
-              </div>
-              <div class="note-mm-grid">
-                <label class="field">
-                  <span class="field__label">Chủ đề trung tâm</span>
-                  <input class="input input--sm" type="text" data-mm-root placeholder="vd. Thì trong TOEIC">
-                </label>
-                <label class="field">
-                  <span class="field__label">Các nhánh (mỗi dòng 1 nhánh)</span>
-                  <textarea class="input input--sm" rows="3" data-mm-branches placeholder="Hiện tại đơn&#10;Quá khứ đơn&#10;Hiện tại hoàn thành"></textarea>
-                </label>
-              </div>
-              <div class="row-wrap" style="justify-content:flex-end;gap:8px">
-                <button type="button" class="btn btn--sm" data-mm-add-branch>${TA.icon('plus', { size: 14 })}Thêm nhánh</button>
-                <button type="button" class="btn btn--primary btn--sm" data-mm-insert>${TA.icon('check', { size: 14 })}Chèn sơ đồ</button>
               </div>
             </div>
 
@@ -525,7 +493,7 @@
                 <textarea id="note-body" name="body" class="writing note-body" rows="14"${kind === 'journal' ? TA.h.raw(' lang="en"') : ''} placeholder="${kind === 'journal' ? 'Write 3–6 English sentences here. Try weaving in your FSRS target words above…' : 'Viết ghi chép bằng chữ thường hoặc Markdown (**đậm**, ==tô sáng==, - [ ] checklist, ```mermaid…)…'}">${defaultBody}</textarea>
               </div>
               <div class="note-pane note-pane--read" data-note-preview-wrap${initialMode === 'write' ? TA.h.raw(' hidden') : ''}>
-                <div class="prose note-preview" data-note-preview>${defaultBody.trim() ? TA.markdown.render(defaultBody, { interactive: true }) : html`<p class="muted">Trang chưa có nội dung. Bấm <b>Viết</b> (hoặc nhấp đúp) để bắt đầu.</p>`}</div>
+                <div class="prose note-preview" data-note-preview>${defaultBody.trim() ? TA.markdown.render(defaultBody, { interactive: true, mermaidEdit: true }) : html`<p class="muted">Trang chưa có nội dung. Bấm <b>Viết</b> (hoặc nhấp đúp) để bắt đầu.</p>`}</div>
               </div>
             </div>
 
@@ -535,7 +503,7 @@
                 <span class="note-check-badge num" data-note-check-stats${chkStats.total ? '' : TA.h.raw(' hidden')}>${TA.icon('check', { size: 12 })}${chkStats.done}/${chkStats.total}</span>
                 <span class="xs muted num" data-note-wc>${sel ? sel.wordCount || 0 : 0} từ</span>
               </div>
-              <button type="submit" class="btn btn--primary btn--sm" data-note-save>${TA.icon('check', { size: 14 })}Lưu <kbd style="margin-left:4px">Ctrl S</kbd></button>
+              <button type="submit" class="btn ${initialMode === 'read' ? 'btn--ghost' : 'btn--primary'} btn--sm" data-note-save>${TA.icon('check', { size: 14 })}Lưu <kbd style="margin-left:4px">Ctrl S</kbd></button>
             </div>
           </form>
         </section>
@@ -598,8 +566,6 @@
       const wcEl = form.querySelector('[data-note-wc]');
       const chkEl = form.querySelector('[data-note-check-stats]');
       const hitEl = form.querySelector('[data-note-hit-count]');
-      const mmBox = form.querySelector('[data-mm-builder]');
-      const mmToggle = form.querySelector('[data-mm-toggle]');
       const paperMenu = root.querySelector('.note-paper-menu');
       const paperLbl = root.querySelector('[data-paper-label]');
 
@@ -633,7 +599,14 @@
         });
       }
 
-      const setDirty = (v) => { dirty = !!v; if (dirtyEl) dirtyEl.hidden = !dirty; };
+      const saveBtn = form.querySelector('[data-note-save]');
+      const syncSaveBtn = () => {
+        if (!saveBtn) return;
+        const subtle = viewMode === 'read' && !dirty;
+        saveBtn.classList.toggle('btn--primary', !subtle);
+        saveBtn.classList.toggle('btn--ghost', subtle);
+      };
+      const setDirty = (v) => { dirty = !!v; if (dirtyEl) dirtyEl.hidden = !dirty; syncSaveBtn(); };
 
       const updateCheckStats = () => {
         if (!chkEl || !bodyEl || !N().checklistStats) return;
@@ -646,7 +619,7 @@
         if (!previewEl || !bodyEl) return;
         const raw = bodyEl.value;
         previewEl.innerHTML = String(raw.trim()
-          ? TA.markdown.render(raw, { interactive: true })
+          ? TA.markdown.render(raw, { interactive: true, mermaidEdit: true })
           : html`<p class="muted">Trang chưa có nội dung. Bấm <b>Viết</b> (hoặc nhấp đúp) để bắt đầu.</p>`);
         if (TA.media && TA.media.hydrate) TA.media.hydrate(previewEl);
         updateCheckStats();
@@ -663,6 +636,7 @@
         if (writePane) writePane.hidden = viewMode === 'read';
         if (previewWrap) previewWrap.hidden = viewMode === 'write';
         if (viewMode !== 'write') refreshPreview();
+        syncSaveBtn();
         if (viewMode === 'write' && bodyEl) bodyEl.focus();
       };
 
@@ -718,15 +692,35 @@
         setDirty(true);
       });
 
-      // Đóng popover giấy/part khi bấm ra ngoài
+      // Đóng popover giấy/part khi bấm ra ngoài hoặc nhấn Esc
       const onDocClick = (e) => {
         if (!e.target || !e.target.closest) return;
         if (paperMenu && paperMenu.open && !e.target.closest('.note-paper-menu')) paperMenu.open = false;
         const partMenu = form.querySelector('.note-part-menu');
         if (partMenu && partMenu.open && !e.target.closest('.note-part-menu')) partMenu.open = false;
       };
+      const onMenuEsc = (e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        if (document.querySelector('dialog[open], .panel')) return;
+        const partMenu = form.querySelector('.note-part-menu');
+        if (partMenu && partMenu.open) {
+          e.preventDefault();
+          partMenu.open = false;
+          partMenu.querySelector('summary')?.focus();
+          return;
+        }
+        if (paperMenu && paperMenu.open) {
+          e.preventDefault();
+          paperMenu.open = false;
+          paperMenu.querySelector('summary')?.focus();
+        }
+      };
       document.addEventListener('click', onDocClick);
-      ctx.cleanup(() => document.removeEventListener('click', onDocClick));
+      document.addEventListener('keydown', onMenuEsc);
+      ctx.cleanup(() => {
+        document.removeEventListener('click', onDocClick);
+        document.removeEventListener('keydown', onMenuEsc);
+      });
 
       const syncPreviewDebounced = U.debounce(() => {
         if (viewMode === 'split') refreshPreview();
@@ -753,10 +747,9 @@
       };
 
       form.addEventListener('input', (e) => {
-        const inMm = !!(mmBox && typeof mmBox.contains === 'function' && e.target && mmBox.contains(e.target));
         const isPartOpt = !!(e.target && e.target.dataset && 'partOpt' in e.target.dataset);
         const isCheckToggle = !!(e.target && e.target.closest && e.target.closest('[data-check-toggle]'));
-        if (e.target && e.target.closest && e.target.closest('input, textarea') && !inMm && !isPartOpt && !isCheckToggle) setDirty(true);
+        if (e.target && e.target.closest && e.target.closest('input, textarea') && !isPartOpt && !isCheckToggle) setDirty(true);
         if (e.target === titleEl) autoSizeTextarea(titleEl);
         if (e.target === bodyEl) syncLive({ animate: true });
       });
@@ -778,9 +771,28 @@
           refreshPreview();
         });
         previewEl.addEventListener('dblclick', (e) => {
-          if (e.target && e.target.closest('.note-img, details, summary, a, button, input, label')) return;
+          if (e.target && e.target.closest('.note-img, .md-mermaid__head, .md-mermaid__actions, details, summary, a, button, input, label')) return;
           applyViewMode('write');
         });
+        if (TA.mermaidStudio && TA.mermaidStudio.bindEditable) {
+          const offMm = TA.mermaidStudio.bindEditable({
+            container: previewEl,
+            getMarkdown: () => (bodyEl ? bodyEl.value : ''),
+            setMarkdown: (nextMd) => {
+              if (!bodyEl) return;
+              bodyEl.value = nextMd;
+              if (wcEl) wcEl.textContent = `${N().wordCount(nextMd)} từ`;
+              if (curId && !dirty) {
+                TA.store.update((s) => N().update(s, curId, { body: nextMd }), { quiet: true });
+              } else {
+                setDirty(true);
+              }
+              syncLive({ animate: false });
+              refreshPreview();
+            },
+          });
+          ctx.cleanup(() => offMm && offMm());
+        }
       }
 
       ctx.on('click', '[data-view-mode]', (e, b) => applyViewMode(b.dataset.viewMode));
@@ -833,37 +845,24 @@
         ctx.cleanup(() => offPick && offPick());
       }
 
-      // Trình tạo nhanh Mind map Mermaid
-      const closeMm = () => {
-        if (mmBox) mmBox.hidden = true;
-        if (mmToggle) mmToggle.setAttribute('aria-expanded', 'false');
-      };
+      // Studio Sơ đồ Mermaid 2 cột (Mẫu 2)
       ctx.on('click', '[data-mm-toggle]', () => {
-        if (!mmBox) return;
-        const willOpen = mmBox.hidden;
-        mmBox.hidden = !willOpen;
-        if (mmToggle) mmToggle.setAttribute('aria-expanded', String(willOpen));
-        if (willOpen) mmBox.querySelector('[data-mm-root]')?.focus();
-      });
-      ctx.on('click', '[data-mm-close]', closeMm);
-      ctx.on('click', '[data-mm-add-branch]', () => {
-        const brEl = mmBox?.querySelector('[data-mm-branches]');
-        if (!brEl) return;
-        const idx = brEl.value.split('\n').filter((x) => x.trim()).length + 1;
-        brEl.value = `${brEl.value.trim() ? `${brEl.value.trim()}\n` : ''}Nhánh ${idx}`;
-        brEl.focus();
-      });
-      ctx.on('click', '[data-mm-insert]', () => {
-        const rootTxt = mmBox?.querySelector('[data-mm-root]')?.value || titleEl?.value || 'Chủ đề';
-        const brLines = (mmBox?.querySelector('[data-mm-branches]')?.value || '').split('\n');
-        const snippet = buildMindmapTemplate(rootTxt, brLines);
-        const prefix = bodyEl.value && !/\n\n$/.test(bodyEl.value.slice(0, bodyEl.selectionStart ?? bodyEl.value.length)) ? '\n\n' : '';
-        insertAtCursor(bodyEl, `${prefix}${snippet}\n`);
-        closeMm();
-        setDirty(true);
-        syncLive({ animate: false });
-        if (viewMode === 'write') applyViewMode('split');
-        else refreshPreview();
+        if (!TA.mermaidStudio || !TA.mermaidStudio.open || !TA.mermaidLite || !bodyEl) return;
+        TA.mermaidStudio.open({
+          mode: 'create',
+          title: '',
+          onCommit(fullCode) {
+            const pos = bodyEl.selectionStart ?? bodyEl.value.length;
+            const before = bodyEl.value.slice(0, pos);
+            const prefix = before && !/\n\n$/.test(before) ? (before.endsWith('\n') ? '\n' : '\n\n') : '';
+            insertAtCursor(bodyEl, `${prefix}${TA.mermaidLite.wrapFence(fullCode)}\n`);
+            setDirty(true);
+            syncLive({ animate: false });
+            if (viewMode === 'write') applyViewMode('split');
+            else refreshPreview();
+            TA.ui.toast('Đã nhúng sơ đồ vào ghi chép');
+          },
+        });
       });
 
       ctx.on('click', '[data-next-prompt]', () => {

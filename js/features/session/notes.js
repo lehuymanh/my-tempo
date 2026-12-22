@@ -24,6 +24,7 @@
         <div class="row-wrap" style="justify-content:space-between;gap:12px">
           <p class="small muted" style="max-width:56ch">Cột trái: câu hỏi hoặc từ khoá. Cột phải: ghi chú trong giờ. Cuối cùng tóm tắt 2–3 câu. Khi ôn, che cột phải và tự trả lời các câu hỏi gợi ý.</p>
           <div class="row-wrap" style="gap:8px">
+            ${!quiz ? html`<button type="button" class="btn" data-session-mm>${TA.icon('layers')}Sơ đồ Mermaid</button>` : ''}
             <button type="button" class="btn ${preview ? 'btn--primary' : ''}" data-preview aria-pressed="${preview}">${TA.icon(preview ? 'pen' : 'eye')}${preview ? 'Soạn thảo' : 'Xem trước'}</button>
             <button type="button" class="btn ${quiz ? 'btn--primary' : ''}" data-quiz aria-pressed="${quiz}">${TA.icon(quiz ? 'eye' : 'eye-off')}${quiz ? 'Hiện ghi chú' : 'Tự kiểm tra'}</button>
           </div>
@@ -41,7 +42,7 @@
           </div>
           <div>
             <div class="cornell__label"><span>Ghi chú chính</span></div>
-            <div class="prose cornell__md">${mainText.trim() ? TA.markdown.render(mainText) : html`<p class="small muted">Chưa có nội dung ghi chú.</p>`}</div>
+            <div class="prose cornell__md" data-cornell-main-preview>${mainText.trim() ? TA.markdown.render(mainText, { mermaidEdit: true }) : html`<p class="small muted">Chưa có nội dung ghi chú.</p>`}</div>
           </div>
           <div class="cornell__summary">
             <div class="cornell__label"><span>Tóm tắt</span></div>
@@ -82,6 +83,56 @@
       }
       const cuesEl = root.querySelector('#f-cues');
       const mainEl = root.querySelector('#f-main');
+      const mainPreviewEl = root.querySelector('[data-cornell-main-preview]');
+
+      root.querySelector('[data-session-mm]')?.addEventListener('click', () => {
+        if (!TA.mermaidStudio || !TA.mermaidStudio.open || !TA.mermaidLite) return;
+        TA.mermaidStudio.open({
+          mode: 'create',
+          title: '',
+          onCommit(fullCode) {
+            const fence = TA.mermaidLite.wrapFence(fullCode);
+            if (mainEl) {
+              const start = mainEl.selectionStart ?? mainEl.value.length;
+              const end = mainEl.selectionEnd ?? mainEl.value.length;
+              const before = mainEl.value.slice(0, start);
+              const lead = before && !/\n\n$/.test(before) ? (before.endsWith('\n') ? '\n' : '\n\n') : '';
+              mainEl.value = mainEl.value.slice(0, start) + `${lead}${fence}\n` + mainEl.value.slice(end);
+              mainEl.dispatchEvent(new Event('input', { bubbles: true }));
+              TA.ui.toast('Đã nhúng sơ đồ vào ghi chú Cornell');
+              return;
+            }
+            const cur = (s.notes && s.notes.main) || '';
+            const lead = cur && !/\n\n$/.test(cur) ? (cur.endsWith('\n') ? '\n' : '\n\n') : '';
+            const next = `${cur}${lead}${fence}\n`;
+            TA.store.update((st) => {
+              const ss = st.sessions.find((x) => x.id === s.id);
+              if (ss) {
+                ss.notes = ss.notes || { cues: '', main: '', summary: '' };
+                ss.notes.main = next;
+              }
+            });
+            TA.ui.toast('Đã nhúng sơ đồ vào ghi chú Cornell');
+          },
+        });
+      });
+
+      if (mainPreviewEl && TA.mermaidStudio && TA.mermaidStudio.bindEditable) {
+        const offMm = TA.mermaidStudio.bindEditable({
+          container: mainPreviewEl,
+          getMarkdown: () => ((s.notes && s.notes.main) || ''),
+          setMarkdown: (nextMd) => {
+            TA.store.update((st) => {
+              const ss = st.sessions.find((x) => x.id === s.id);
+              if (ss) {
+                ss.notes = ss.notes || { cues: '', main: '', summary: '' };
+                ss.notes.main = nextMd;
+              }
+            });
+          },
+        });
+        if (ctx.cleanup) ctx.cleanup(() => offMm && offMm());
+      }
       if (cuesEl && mainEl) {
         const LINE = 28;
         const MIN_H = 224;
@@ -93,12 +144,19 @@
         let syncing = false;
         let lastH = 0;
 
-        const clearPair = () => {
+        const sizeSingle = (el) => {
+          if (!el) return;
+          el.style.height = 'auto';
+          const need = Math.max(MIN_H, el.scrollHeight || 0);
+          el.style.height = `${need}px`;
+        };
+
+        const syncMobile = () => {
           syncing = true;
           try {
-            cuesEl.style.height = '';
-            mainEl.style.height = '';
             lastH = 0;
+            sizeSingle(cuesEl);
+            sizeSingle(mainEl);
           } finally {
             syncing = false;
           }
@@ -121,7 +179,8 @@
         const syncPair = (mode = 'auto') => {
           if (syncing) return;
           if (!isDesktop()) {
-            if (cuesEl.style.height || mainEl.style.height || lastH) clearPair();
+            if (mode === 'resize') return;
+            syncMobile();
             return;
           }
           const cScroll = cuesEl.scrollHeight || 0;
