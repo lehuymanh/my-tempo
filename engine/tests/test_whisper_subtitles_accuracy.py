@@ -376,3 +376,55 @@ def test_subtitles_security_regressions() -> None:
     assert np.all(np.isfinite(out_huge))
     assert float(np.max(np.abs(out_huge))) > 0.0
     assert float(np.max(np.abs(out_huge))) <= 0.95 + 1e-5
+
+
+def test_abbreviations_do_not_split_sentences() -> None:
+    from toeic_grader.exams import subtitles
+
+    for sentence in (
+        "The U.S. economy grew.",
+        "In the U.K. market.",
+        "A Ph.D. candidate.",
+        "She moved to Washington D.C. last year.",
+        "He earned a B.A. and an M.S. degree.",
+    ):
+        tokens = sentence.split()
+        words = [
+            {"start": i * 0.3, "end": (i + 1) * 0.3, "word": tok, "probability": 0.95}
+            for i, tok in enumerate(tokens)
+        ]
+        out = subtitles.split_whisper_sentences([{"start": 0.0, "end": 3.0, "words": words}])
+        assert len(out) == 1, f"Tách sai câu '{sentence}': {out}"
+        assert out[0]["text"] == sentence
+
+
+def test_is_allowed_timedtext_url_rejects_edge_control_chars() -> None:
+    from toeic_grader.exams import subtitles
+
+    base = "https://www.youtube.com/api/timedtext?v=abc"
+    assert subtitles.is_allowed_timedtext_url(base) is True
+    for bad in (
+        f"\n{base}",
+        f"{base}\n",
+        f"\r\n{base}",
+        f"{base}\r\n",
+        f"\t{base}",
+        f"{base}\r",
+        f"{base}\x00",
+        f"\\{base}",
+    ):
+        assert subtitles.is_allowed_timedtext_url(bad) is False, f"Phải chặn {bad!r}"
+
+
+def test_preprocess_dictation_audio_huge_float64_no_overflow_warning() -> None:
+    import warnings
+
+    from toeic_grader.exams import subtitles
+
+    huge64 = np.array([1e100, -1e100, 0.5e100], dtype=np.float64)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        out = subtitles.preprocess_dictation_audio(huge64, sr=16000)
+    assert out.dtype == np.float32
+    assert np.all(np.isfinite(out))
+    assert float(np.max(np.abs(out))) <= 0.95 + 1e-5

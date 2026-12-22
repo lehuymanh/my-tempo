@@ -88,6 +88,14 @@ _ABBREVIATIONS = frozenset(
         "oct.",
         "nov.",
         "dec.",
+        "u.s.",
+        "u.s.a.",
+        "u.k.",
+        "ph.d.",
+        "m.s.",
+        "b.a.",
+        "m.a.",
+        "d.c.",
     }
 )
 
@@ -149,10 +157,10 @@ class SubtitleTrack:
 
 def is_allowed_timedtext_url(url: str) -> bool:
     """Allow only HTTPS URLs on YouTube/Google timedtext hosts without credentials."""
-    if not isinstance(url, str):
+    if not isinstance(url, str) or _CTRL_OR_BACKSLASH_RE.search(url):
         return False
     cleaned = url.strip()
-    if not cleaned or _CTRL_OR_BACKSLASH_RE.search(cleaned):
+    if not cleaned:
         return False
     try:
         parts = urlparse(cleaned)
@@ -495,16 +503,29 @@ def preprocess_dictation_audio(audio: Any, sr: int = 16000) -> Any:
     import numpy as np
     from scipy.signal import butter, sosfiltfilt
 
-    x = np.asarray(audio, dtype=np.float32)
-    if x.ndim == 0:
+    raw = np.asarray(audio)
+    if raw.ndim == 0 or raw.size == 0:
         return np.zeros(0, dtype=np.float32)
-    if x.ndim == 2:
-        if x.shape[1] == 0:
-            return np.zeros(0, dtype=np.float32)
-        x = np.mean(x, axis=-1, dtype=np.float32)
-    elif x.ndim > 2:
-        x = x.reshape(-1)
-    x = np.ascontiguousarray(x, dtype=np.float32)
+    if raw.ndim == 2 and raw.shape[1] == 0:
+        return np.zeros(0, dtype=np.float32)
+
+    if np.issubdtype(raw.dtype, np.floating) and raw.dtype.itemsize > 4:
+        x64 = np.nan_to_num(raw.astype(np.float64, copy=False), nan=0.0, posinf=0.0, neginf=0.0)
+        peak_f64 = float(np.max(np.abs(x64)))
+        if peak_f64 > 1e30:
+            x64 = x64 / peak_f64
+        if x64.ndim == 2:
+            x64 = np.mean(x64, axis=-1, dtype=np.float64)
+        elif x64.ndim > 2:
+            x64 = x64.reshape(-1)
+        x = np.ascontiguousarray(x64, dtype=np.float32)
+    else:
+        x = np.asarray(raw, dtype=np.float32)
+        if x.ndim == 2:
+            x = np.mean(x, axis=-1, dtype=np.float32)
+        elif x.ndim > 2:
+            x = x.reshape(-1)
+        x = np.ascontiguousarray(x, dtype=np.float32)
     if x.size == 0:
         return x
 
