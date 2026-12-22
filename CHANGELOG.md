@@ -4,6 +4,28 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+## [2.7.1] — 2026-12-22
+
+Nâng cấp lớn trang **Ghi chép** kiểu Notion kèm căn chuẩn dòng kẻ giấy vở/Cornell & đồng bộ phông chữ toàn dự án; chấm **Chép chính tả theo từ** (không bắt gõ dấu câu) kèm tự tắt CC YouTube & chiến lược xử lý 4 trường hợp phụ đề; tối ưu bộ máy **Whisper offline** chính xác cao và vá lỗi sau QA đa Persona.
+
+### Ghi chép kiểu Notion, Giấy vở/Cornell chuẩn & Đồng bộ phông chữ
+- **Mục Ghi chép & Trang Ghi chép (`js/domain/notes.js`, `js/features/notes.js`, `js/core/markdown.js`):** đổi nhãn điều hướng `Kho` → **Ghi chép** (giữ `SCHEMA = 4`). Màn 1 (**Mục Ghi chép**) gộp cả ghi chú Cornell buổi học theo nhóm ngày, lọc **Part · Chủ đề · Phân loại · Tìm kiếm không dấu · Sắp xếp**. Màn 2 (**Trang Ghi chép**) mặc định mở chế độ **Đọc** với checklist bấm được tự lưu vào SQLite (giữ nguyên code fence thụt `0–3` dấu cách), chế độ **Sửa** viết liền mạch trên mặt giấy không còn hộp trắng khi focus, tiêu đề `<textarea>` tự co giãn cả khi resize cửa sổ, giữ guard `keepDom: true`.
+- **Tab Ghi chú buổi học (`js/features/session/notes.js`, `css/pages.css`):** thêm nút **Xem trước** Markdown (hỗ trợ ảnh `nhip-file://` & Mermaid); vạch Cornell bằng `border` CSS Grid thật (gập sạch 1 cột ở `≤ 720px`); **đồng bộ chiều cao hai chiều** giữa `#f-cues` và `#f-main` trên desktop (`≥ 721px`, bội `28px`, tối thiểu `224px`, kéo giãn hay thu nhỏ đều khớp `0px` lệch).
+- **Chân chữ nằm đúng trên dòng kẻ / hàng chấm bi (`css/pages.css`):** gỡ gradient khỏi `.note-page`; đặt đường kẻ `1px` ngay dưới baseline chữ (`32px` ở Ghi chép, `28px` ở Cornell buổi học) và lưới chấm bi khớp nhịp `32px` bằng `background-origin: content-box` + `background-attachment: local` ở cả Viết và Đọc (không cắt ngang Mermaid/ảnh). Bỏ icon lịch trùng lặp, thêm `tabular-nums` và `transform-origin` chuẩn cho popover.
+- **Đồng bộ phông chữ toàn dự án (`css/tokens.css`, `css/base.css`, `js/domain/mermaid-lite.js`):** hợp nhất `--font-sans` và `--font-serif` về hệ sans-serif `Be Vietnam Pro` + fallback hệ thống (loại bỏ `Cambria`/`Times New Roman`, giữ `--font-mono` cho mã/IPA/timestamp), thêm `font-synthesis-weight: none;` và `font-family="var(--font-sans)"` trong SVG Mermaid.
+
+### Chép chính tả theo từ, tự tắt CC YouTube & 4 trường hợp phụ đề
+- **Chấm theo từ (`js/domain/dictation-engine.js`, `js/features/dictation.js`):** người học không cần gõ dấu phẩy, chấm, hỏi, chấm than, chấm phẩy, hai chấm, ngoặc kép, gạch ngang dài (`—`, `–`) hay viết hoa; tách dấu câu dính giữa chữ cái mà giữ nguyên số/giờ/tiền/phần trăm/viết tắt; tha bỏ dấu nháy đơn cho 30 dạng rút gọn không mơ hồ (vẫn bắt lỗi từ mơ hồ như `its`, `well`, `ill`, `were`, `hell`, `shed`, `shell`, `wed`, `id`). Dấu câu hiển thị trung tính ngoài `.dw--wrong`/`.dw--typo` kèm dòng hướng dẫn rõ ràng.
+- **Tự tắt CC YouTube (`js/features/dictation-youtube.js`):** thêm `cc_load_policy=0&iv_load_policy=3` vào `embedUrl` và gửi `unloadModule`/`setOption` (`captions`/`cc`) qua `postMessage` khi `ready`, `onApiChange`, `play` và `onStateChange` (`1`/`5`).
+- **Xử lý 4 trường hợp phụ đề (`js/domain/subtitles.js`, `js/features/dictation-new.js`):** gắn nhãn **Phụ đề gốc (thủ công)** vs cảnh báo **Phụ đề tự động** kèm đếm `lowconf` và nút 1 chạm chuyển sang bản gốc (`data-yt-use-manual`); bổ sung cờ `eEst`/`hasEnd` để ngắt câu theo khoảng nghỉ giữa 2 từ ngay trong cùng cue `json3`/`srv3`; thêm nút **"Phụ đề nhúng chưa chuẩn? Tách lại bằng Whisper"** (`mode="whisper"`). Tài liệu nghiên cứu chi tiết tại `docs/nghien-cuu-phu-de-whisper.md`.
+
+### Whisper offline chính xác cao & Bảo mật
+- **Tách riêng `AsrEngine.transcribe_dictation()` (`engine/src/toeic_grader/pipeline/asr.py`):** giữ nguyên `transcribe()` cho Speaking; bổ sung `vad_filter=True`, `condition_on_previous_text=True`, `DICTATION_INITIAL_PROMPT` sạch, 3 mức chất lượng **`fast` / `standard` / `accurate`** chọn ngay ở `#/dictation/new` (`FormData` `quality`, API trả HTTP `400` nếu sai).
+- **Tiền xử lý & tách câu (`engine/src/toeic_grader/exams/subtitles.py`, `web/api.py`):** khử DC offset, lọc thông cao Butterworth 80 Hz (`sosfiltfilt`), chuẩn hoá RMS `-20 dBFS` (tính trong `float64`, trần `+24 dB`, limiter `≤ 0.95`, xử lý an toàn `NaN`/`Inf`/`(N, 0)`/`float64 1e100`), trần thời lượng 60 phút, lọc ảo giác (đã vá **P1 ReDoS** từ `4,05 s → 0,432 ms`), bổ sung viết tắt nhiều dấu chấm (`u.s.`, `u.s.a.`, `u.k.`, `ph.d.`, `m.s.`, `b.a.`, `m.a.`, `d.c.`), chặn ký tự điều khiển đầu/cuối URL trước `.strip()`, bỏ `inspect.signature` trong `api.py`.
+
+### Kiểm thử & Tài liệu
+- Thêm các bộ test `notes-notion-ui.test.mjs`, `dictation-punct-yt-cc.test.mjs`, `test_whisper_subtitles_accuracy.py`, cập nhật `dieu-huong-v8-5.test.mjs`, `dictation-youtube.test.mjs`, `dictation.test.mjs`, `notes-o1b.test.mjs`, `ux-audit-desktop.test.mjs`, `subtitles.test.mjs`, `dictation-autosub.test.mjs`, `test_dictation_subtitles.py`. Cập nhật `docs/agent/chep-chinh-ta.md`, `huong-dan.html`.
+
 ## [2.7.0] — 2026-12-21
 
 Nâng cấp ba mảng lớn: tự lấy phụ đề Chép chính tả (YouTube & offline), sửa Speaking video ngắn/chống lọt tiếng, và làm mới trang Ghi chú thành cuốn vở thật kèm ảnh nhanh & sơ đồ Mermaid SVG offline.
