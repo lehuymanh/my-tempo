@@ -578,7 +578,8 @@
     const swallows = others.some((o) => (area(both, o) - area(label, o) - area(mean, o)) * W * H > 12);
     if (gapX * W <= 40 && gapY * H <= 20 && !swallows) return [round(cut(grow(both), others))];
     const a = cut(grow(label), others);
-    const b = cut(grow(mean), [...others, a]);
+    // Hai viền rời nhau thật: chừa 2px quanh viền của từ
+    const b = cut(grow(mean), [...others, { x: a.x - 2 / W, y: a.y - 2 / H, w: a.w + 4 / W, h: a.h + 4 / H }]);
     return [a, b].filter((r) => r.w > 0 && r.h > 0).map(round);
   }
 
@@ -595,6 +596,11 @@
     for (const o of otherText(entry, pageData)) {
       if (Math.min(o.y + o.h, m.y + m.h) - Math.max(o.y, y) <= 0.0015) continue;
       if (o.x + o.w / 2 < mid) l = Math.max(l, o.x + o.w + 3 / W); else r = Math.min(r, o.x - 3 / W);
+    }
+    // Từ của chính mục nằm cạnh nghĩa (cùng hàng): cũng không nới đè lên, chừa 6px cho hai viền rời nhau
+    if (b && Math.min(b.y + b.h, m.y + m.h) - Math.max(b.y, m.y) > 0.0015) {
+      if (b.x + b.w <= m.x + 0.002) l = Math.max(l, b.x + b.w + 6 / W);
+      else if (b.x >= m.x + m.w - 0.002) r = Math.min(r, b.x - 6 / W);
     }
     return { l: r4(Math.min(l, m.x)), r: r4(Math.max(r, m.x + m.w)) };
   }

@@ -541,8 +541,13 @@
     }
     const my = m ? m.offsetTop + m.offsetHeight / 2 : 0, mx = m ? m.offsetLeft + m.offsetWidth / 2 : 0;
     const f = frames.find((x) => my > x.offsetTop && my < x.offsetTop + x.offsetHeight && mx > x.offsetLeft - 8 && mx < x.offsetLeft + x.offsetWidth + 8 && (frames.length === 1 || Math.abs(x.offsetTop - m.offsetTop) < 8));
-    if (f) {
-      const l = Math.min(f.offsetLeft, m.offsetLeft - 2), r = Math.max(f.offsetLeft + f.offsetWidth, m.offsetLeft + m.offsetWidth + 2);
+    if (f && (m.style.left !== m.dataset.l || m.style.width !== m.dataset.w)) {   // ô nghĩa không nới thì giữ viền đã tính (đã cắt phần chạm từ bên)
+      let l = Math.min(f.offsetLeft, m.offsetLeft - 2), r = Math.max(f.offsetLeft + f.offsetWidth, m.offsetLeft + m.offsetWidth + 2);
+      // Viền của chính từ nằm cạnh: dừng cách 2px, hai viền không dính nhau
+      for (const g of frames) {
+        if (g === f || Math.min(g.offsetTop + g.offsetHeight, f.offsetTop + f.offsetHeight) - Math.max(g.offsetTop, f.offsetTop) <= 1) continue;
+        if (g.offsetLeft < f.offsetLeft) l = Math.max(l, g.offsetLeft + g.offsetWidth + 2); else r = Math.min(r, g.offsetLeft - 2);
+      }
       f.style.left = `${l}px`;
       f.style.width = `${r - l}px`;
     }

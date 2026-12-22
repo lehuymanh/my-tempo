@@ -11,7 +11,7 @@ Gộp hai chặng v8 làm trên nhánh `main` (14–15/12) vào nền 2.7.2.
 - **Đường nối vuông góc** từ ô từ tới đúng hình, không bao giờ cắt chữ, nghĩa hay con số; hình của từ khác (đang tối) thì né khi vòng gần. Gói sách 4800 mới có thêm `target` (đúng vật của từ trong tranh lớn); bản Nhịp cũ bỏ qua trường này.
 - Sửa cỡ chữ nghĩa bị tính sai khi máy bật "giảm chuyển động" (nghĩa và viền lấn sang từ bên cạnh).
 - Trang sách viết **nghĩa gọn** (`viGon`, gói 4800 mới) cho vừa ô; danh sách từ, thẻ học và tìm kiếm vẫn giữ nghĩa đầy đủ.
-- Nghĩa Việt dài không nới đè sang từ bên cạnh; dòng tổng quan không còn làm trang tràn ngang trên điện thoại.
+- Nghĩa Việt dài không nới đè sang từ bên cạnh hay lên chính từ của nó; dòng tổng quan không còn làm trang tràn ngang trên điện thoại.
 
 ### Phát âm từ vựng
 - Nút chọn giọng **US / UK** trực tiếp trên thẻ ôn, bảng từ, khối từ điển và Từ điển Hình ảnh; nút "Nghe chậm" có thêm mức `0,75×` và `0,85×`.

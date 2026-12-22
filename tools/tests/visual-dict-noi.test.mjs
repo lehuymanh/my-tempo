@@ -95,6 +95,35 @@ test('meaningRoom: ô nghĩa dài chỉ được nới tới sát từ, nghĩa b
   assert.match(t.render({ page: '3' }), /class="vd-meaning"[^>]*data-room="0\.30\d+,0\.57\d+"/);
 });
 
+test('labelFrames: nghĩa sát ngay cạnh từ thì hai viền vẫn cách nhau, không dính mép', () => {
+  const t = load(catalog([
+    { id: 'a', bbox: [0.2, 0.3, 0.1, 0.02], meaningBbox: [0.303, 0.301, 0.1, 0.018] },
+    { id: 'b', bbox: [0.2, 0.3215, 0.15, 0.02], meaningBbox: [0.5, 0.3215, 0.1, 0.02] },   // chạm viền chung nên phải tách
+    { id: 'c', bbox: [0.36, 0.285, 0.1, 0.0155] },
+  ]));
+  const f = t.V.labelFrames(t.by('a'), t.page);
+  if (f.length === 2) assert.ok(f[1].x - f[0].x - f[0].w >= 0.0015, JSON.stringify(f)); else assert.equal(f.length, 1);
+  const g = load(catalog([
+    { id: 'a', bbox: [0.2, 0.3, 0.1, 0.03], meaningBbox: [0.303, 0.302, 0.1, 0.012] },
+    { id: 'd', bbox: [0.31, 0.317, 0.09, 0.012] },                                          // nằm lọt trong viền chung
+  ]));
+  const h = g.V.labelFrames(g.by('a'), g.page);
+  assert.equal(h.length, 2);
+  assert.ok(h[1].x - h[0].x - h[0].w >= 0.0015, JSON.stringify(h));
+});
+
+test('meaningRoom: nghĩa nằm cạnh từ (cùng hàng) không nới đè lên chính từ của nó, chừa chỗ cho hai viền rời nhau', () => {
+  const t = load(catalog([
+    { id: 'a', bbox: [0.2, 0.3, 0.1, 0.02], meaningBbox: [0.32, 0.301, 0.1, 0.015] },
+    { id: 'b', bbox: [0.6, 0.5, 0.1, 0.02], meaningBbox: [0.45, 0.501, 0.1, 0.015] },
+    { id: 'c', bbox: [0.2, 0.7, 0.1, 0.02], meaningBbox: [0.302, 0.701, 0.1, 0.015] },
+  ]));
+  const { W } = { W: 1000 };
+  assert.ok(t.V.meaningRoom(t.by('a'), t.page).l >= 0.3 + 6 / W, 'từ ở bên trái');
+  assert.ok(t.V.meaningRoom(t.by('b'), t.page).r <= 0.6 - 6 / W, 'từ ở bên phải');
+  assert.equal(t.V.meaningRoom(t.by('c'), t.page).l, 0.302, 'ô nghĩa sẵn sát từ thì giữ nguyên mép, không thu ô');
+});
+
 test('meaningRoom: nghĩa ngay dưới nhãn nằm chung viền với nhãn, nên cũng không nới quá nhãn bên cạnh ở hàng trên', () => {
   const t = load(catalog([
     { id: 'a', bbox: [0.1, 0.1, 0.1, 0.02], meaningBbox: [0.12, 0.12, 0.1, 0.02] },
