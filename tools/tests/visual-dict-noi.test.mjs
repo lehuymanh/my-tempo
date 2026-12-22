@@ -83,6 +83,18 @@ test('labelFrames: viền chung chạm từ khác thì tách hai viền rời nh
   }
 });
 
+test('meaningRoom: ô nghĩa dài chỉ được nới tới sát từ, nghĩa bên cạnh cùng hàng; trang sách ghi giới hạn này cho bước căn cỡ chữ', () => {
+  const t = load(catalog([
+    { id: 'a', bbox: [0.4, 0.1, 0.1, 0.03], meaningBbox: [0.4, 0.13, 0.1, 0.02] },
+    { id: 'b', bbox: [0.2, 0.12, 0.1, 0.03] },                                            // trái, cùng hàng
+    { id: 'c', bbox: [0.6, 0.1, 0.1, 0.03], meaningBbox: [0.58, 0.13, 0.14, 0.02] },       // phải, nghĩa gần hơn từ
+    { id: 'd', bbox: [0.35, 0.5, 0.3, 0.03] },                                             // khác hàng
+  ]));
+  const r = t.V.meaningRoom(t.by('a'), t.page);
+  assert.ok(r.l >= 0.3 && r.l < 0.31 && r.r <= 0.58 && r.r > 0.57, JSON.stringify(r));
+  assert.match(t.render({ page: '3' }), /class="vd-meaning"[^>]*data-room="0\.30\d+,0\.57\d+"/);
+});
+
 test('connectorOf: đường vuông góc từ viền từ tới mép vùng hình, có khúc gập, né chữ, nghĩa và hình của từ khác', () => {
   const words = [
     { id: 'a', bbox: [0.05, 0.1, 0.15, 0.03], meaningBbox: [0.05, 0.13, 0.15, 0.02], cropId: 'c1' },

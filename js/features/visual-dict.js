@@ -475,7 +475,7 @@
   /**
    * Nghĩa Việt phủ lên ô chữ Hàn (`.vd-meaning`, đặt theo meaningBbox): chữ Việt thường dài hơn chữ Hàn, cỡ chữ cố định thì
    * bị cắt (khoảng 1/5 số ô ở trang rộng 1017 px). Chọn cỡ chữ lớn nhất vừa ô (xuống dòng khi ô đủ cao); ở cỡ nhỏ nhất vẫn
-   * chật thì nới ngang ô (giữ tâm, không ra ngoài trang) thay vì cắt chữ. Gọi lại khi trang đổi cỡ.
+   * chật thì nới ngang ô (giữ tâm) nhưng không chạm từ, nghĩa bên cạnh (data-room), rồi mới thu chữ tiếp. Gọi lại khi trang đổi cỡ.
    */
   function fitMeanings(canvas) {
     const cw = canvas && canvas.clientWidth;
@@ -495,20 +495,35 @@
         el.style.fontSize = `${fs}px`;
       }
       if (fits()) continue;
-      // Vẫn chật: một dòng, nới ngang ô đủ chứa chữ
-      fs = Math.max(minFs, Math.min(maxFs, el.clientHeight * 0.72));
-      el.style.fontSize = `${fs}px`;
+      // Vẫn chật: một dòng, nới ngang ô trong khoảng trống giữa hai từ bên cạnh; hết chỗ thì thu chữ (tới 7,5 px)
+      const [roomL, roomR] = (el.dataset.room || '0,1').split(',').map((v) => Number(v) * cw);
+      const oldW = el.offsetWidth;
+      const oldLeft = el.offsetLeft;
       el.style.whiteSpace = 'nowrap';
       // Ô căn giữa (flex) chia phần tràn ra hai bên nên scrollWidth thiếu một nửa: đo bề rộng thật của chữ bằng max-content
-      const oldW = el.offsetWidth;
-      const oldCenter = el.offsetLeft + oldW / 2;
       el.style.width = 'max-content';
-      const need = Math.min(cw, Math.ceil(el.offsetWidth) + 4);
+      fs = Math.max(minFs, Math.min(maxFs, el.clientHeight * 0.72));
+      el.style.fontSize = `${fs}px`;
+      while (el.offsetWidth + 4 > roomR - roomL && fs > 7.5) { fs = Math.max(7.5, fs - 0.5); el.style.fontSize = `${fs}px`; }
+      const need = Math.min(roomR - roomL, Math.max(oldW, Math.ceil(el.offsetWidth) + 4));
       // Oxford canh trái theo chữ nhãn: chỉ nới sang phải; 4800 giữ tâm ô chữ Hàn
-      const anchorLeft = canvas.classList.contains('is-oxford');
-      const left = Math.min(Math.max(0, anchorLeft ? oldCenter - oldW / 2 : oldCenter - need / 2), cw - need);
-      el.style.left = `${left}px`;
+      const want = canvas.classList.contains('is-oxford') ? oldLeft : oldLeft + oldW / 2 - need / 2;
+      el.style.left = `${Math.min(Math.max(roomL, want), roomR - need)}px`;
       el.style.width = `${need}px`;
+    }
+    // Viền từ đang chọn ôm cả phần nghĩa vừa nới
+    const m = canvas.querySelector('.vd-meaning.is-selected');
+    const frames = m ? [...canvas.querySelectorAll('.vd-frame')] : [];
+    for (const f of frames) {
+      if (!f.dataset.l) { f.dataset.l = f.style.left; f.dataset.w = f.style.width; }
+      f.style.left = f.dataset.l;
+      f.style.width = f.dataset.w;
+    }
+    const f = frames.find((x) => x.offsetTop <= m.offsetTop + 2 && x.offsetTop + x.offsetHeight >= m.offsetTop + m.offsetHeight - 4);
+    if (f) {
+      const l = Math.min(f.offsetLeft, m.offsetLeft - 2), r = Math.max(f.offsetLeft + f.offsetWidth, m.offsetLeft + m.offsetWidth + 2);
+      f.style.left = `${l}px`;
+      f.style.width = `${r - l}px`;
     }
   }
 
@@ -705,8 +720,9 @@
                   // Ô nghĩa vẽ trước lớp tô sáng (bị làm tối cùng trang), ô bấm và số vẽ sau (luôn bấm được)
                   const isSel = activeSel && activeSel.id === w.id;
                   const revealed = uiState.showMeanings || isSel || uiState.peekId === w.id;
-                  return showOverlayMeanings && w.meaningBbox && w.vi ? html`<span
-                    class="vd-meaning${revealed ? '' : ' is-hidden'}${isSel ? ' is-selected' : ''}"
+                  const room = showOverlayMeanings && w.vi ? TA.visualDict.meaningRoom(w, pageData) : null;
+                  return room ? html`<span
+                    class="vd-meaning${revealed ? '' : ' is-hidden'}${isSel ? ' is-selected' : ''}" data-room="${room.l},${room.r}"
                     style="left:${(w.meaningBbox[0] * 100).toFixed(2)}%;top:${(w.meaningBbox[1] * 100).toFixed(2)}%;width:${(w.meaningBbox[2] * 100).toFixed(2)}%;height:${(w.meaningBbox[3] * 100).toFixed(2)}%"
                     aria-hidden="true">${revealed ? w.vi : '?'}</span>` : '';
                 })}

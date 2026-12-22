@@ -582,6 +582,20 @@
     return [a, b].filter((r) => r.w > 0 && r.h > 0).map(round);
   }
 
+  /** Khoảng ngang { l, r } mà ô nghĩa của mục được nới tới khi chữ dài: dừng cách từ, nghĩa bên cạnh cùng hàng 3px. */
+  function meaningRoom(entry, pageData) {
+    const m = asRect(entry && entry.meaningBbox);
+    if (!m) return null;
+    const { W } = pageSize(pageData);
+    const mid = m.x + m.w / 2;
+    let l = 0, r = 1;
+    for (const o of otherText(entry, pageData)) {
+      if (Math.min(o.y + o.h, m.y + m.h) - Math.max(o.y, m.y) <= 0.0015) continue;
+      if (o.x + o.w / 2 < mid) l = Math.max(l, o.x + o.w + 3 / W); else r = Math.min(r, o.x - 3 / W);
+    }
+    return { l: r4(Math.min(l, m.x)), r: r4(Math.max(r, m.x + m.w)) };
+  }
+
   /**
    * Đường nối vuông góc (elbow connector) từ viền của từ tới mép vùng hình: { points: [{ x, y }…] } hoặc null.
    * Chỉ có đoạn ngang, dọc; điểm cuối nằm sát ngoài mép hình (đầu mũi tên). Tìm đường ngắn nhất, ít khúc gập nhất trên lưới các khe
@@ -833,6 +847,7 @@
     focusView,
     spotOf,
     labelFrames,
+    meaningRoom,
     connectorOf,
     entryForCard,
     toNorm,
