@@ -13,6 +13,7 @@ Gộp hai chặng v8 làm trên nhánh `main` (14–15/12) vào nền 2.7.2.
 
 ### Phát âm từ vựng
 - Nút chọn giọng **US / UK** trực tiếp trên thẻ ôn, bảng từ, khối từ điển và Từ điển Hình ảnh; nút "Nghe chậm" có thêm mức `0,75×` và `0,85×`.
+- Nút "Nghe chậm" mặc định **0,9×** (trước là 0,8×); đổi trong Cài đặt → Phát âm (0,6× đến 0,9×). Mức đã tự chọn được giữ.
 - **Tập phát âm từ offline** (`js/features/shared/word-pronounce.js`, `POST /api/pronunciation/check-word`): ghi âm một từ, bộ máy trên máy chỉ ra âm chưa đúng.
 - Giọng Kokoro đọc đúng số thứ tự từ 21 trở lên (`21st`) và đánh vần chữ viết tắt (`KPI`, `HR`); âm đã lưu của bản cũ được tạo lại.
 - "Gặp lại trong đề" chỉ lấy câu của bài đã làm xong, đọc cả đề bài và đoạn văn.

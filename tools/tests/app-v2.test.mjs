@@ -470,7 +470,7 @@ test('Cài đặt mặc định: FSRS, mục tiêu nhớ 0,9, 2 nút, không th�
   assert.equal(st.gradeButtons, 2);
   assert.equal(st.extraCard, 'none');
   assert.deepEqual(clone(st.speech), {
-    accent: 'us', speed: 1, slowSpeed: 0.8, allowOnline: false, allowOnlineSentences: false,
+    accent: 'us', speed: 1, slowSpeed: 0.9, allowOnline: false, allowOnlineSentences: false,
     preferRecordings: true, neural: true, neuralVoices: { us: 'af_heart', uk: 'bf_emma' },
     autoIpa: false, voices: { us: null, uk: null, au: null, ca: null },
   });
@@ -481,15 +481,21 @@ test('Cài đặt mặc định: FSRS, mục tiêu nhớ 0,9, 2 nút, không th�
   assert.equal(m.settings.extraCard, 'none');
   assert.equal(m.settings.srsAlgorithm, 'fsrs');
   assert.deepEqual(clone(m.settings.speech), {
-    accent: 'us', speed: 1, slowSpeed: 0.8, allowOnline: false, allowOnlineSentences: false,
+    accent: 'us', speed: 1, slowSpeed: 0.9, allowOnline: false, allowOnlineSentences: false,
     preferRecordings: true, neural: true, neuralVoices: { us: 'af_heart', uk: 'bm_george' },
     autoIpa: false, voices: { us: null, uk: 'Hazel', au: null, ca: null },
   });
   assert.equal(TA.store.migrate({ version: 3, settings: { fsrs: { retention: 0.93 } } }).settings.fsrs.retention, 0.93);
-  // Nút "Nghe chậm": 0,6 | 0,7 | 0,8 | 0,9 (mặc định 0,8); tốc độ thường có thêm 0,9
+  // Nút "Nghe chậm": 0,6 | 0,7 | 0,8 | 0,9 (mặc định 0,9); tốc độ thường có thêm 0,9
   const sp = (x) => TA.store.migrate({ version: 3, settings: { speech: x } }).settings.speech;
   assert.equal(sp({ slowSpeed: 0.9 }).slowSpeed, 0.9);
-  assert.equal(sp({ slowSpeed: 0.5 }).slowSpeed, 0.8);
+  assert.equal(sp({ slowSpeed: 0.5 }).slowSpeed, 0.9);
+  assert.equal(sp({ slowSpeed: 0.7 }).slowSpeed, 0.7, 'mức khác mặc định cũ là do người học chọn: giữ');
+  // 0,8 là mặc định cũ, app tự lưu: theo mặc định mới; đã bấm chọn trong Cài đặt (slowPicked) thì giữ
+  assert.equal(sp({ slowSpeed: 0.8 }).slowSpeed, 0.9);
+  assert.deepEqual([sp({ slowSpeed: 0.8, slowPicked: true }).slowSpeed, sp({ slowSpeed: 0.8, slowPicked: true }).slowPicked], [0.8, true]);
+  assert.ok(!('slowPicked' in sp({ slowSpeed: 0.9 })));
+  assert.match(read('js/features/settings.js'), /data-speech-slow\]'[^\n]*slowPicked = true/, 'bấm chọn trong Cài đặt phải đánh dấu là tự chọn');
   assert.equal(sp({ speed: 0.9 }).speed, 0.9);
 });
 

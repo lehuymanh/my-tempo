@@ -63,6 +63,7 @@ vào cuối các mục. Không sửa dòng cũ.
 - Khối `@media print` trong `css/sw.css` phải giữ `.sw-exam-card { content-visibility: visible; }` đầu khối để khớp regex hậu kiểm ở `tools/tests/ui-sync-o1c.test.mjs:455`.
 - Worktree tạo mới từ git không chứa sẵn `engine/.venv` (vì bị gitignore ở repo gốc `E:/TOEIC_GRADER`); khi kiểm thử Python trong worktree, kiểm `engine/.venv/Scripts/python.exe` trước, thiếu thì fallback `uv run --project engine pytest|ruff`, không tự cài dependency mới hay gọi mạng.
 - Chạy toàn bộ `node --test tools/test.mjs` qua pipe trên PowerShell 5.1 có thể treo do đệm stdout/stdin; luôn lặp bằng test hẹp (`cmd /c "node --test tools/tests/<tệp>.test.mjs < NUL"`) và chốt cuối bằng `cmd /c "npm run check -- --engine < NUL"`.
+- Nút "Nghe chậm" (người học chốt 2026-12-22): mặc định `0,9×`, chỉnh được ở Cài đặt → Phát âm. Thay cho mức 0,8× (2.7.2) và 0,85× (14/12). `slowPicked: true` = người học tự chọn, không đổi theo mặc định.
 
 ## Nhật ký lần chạy
 
