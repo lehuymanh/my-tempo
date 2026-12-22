@@ -490,7 +490,7 @@
   min-width: 0;
 }
 .cornell--paper > div > .writing {
-  flex: 1 0 auto;
+  flex: 0 0 auto;
 }
 .cornell--paper > .cornell__hide:not(.cornell__summary),
 .cornell--preview > :nth-child(2) {
