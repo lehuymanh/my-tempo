@@ -338,6 +338,7 @@
       window.addEventListener('storage', onDraftStorage);
 
       if (typeof ctx.guard === 'function') {
+        // keepDom: nháp chỉ nằm trong trang đang mở, nên dữ liệu đổi (thêm từ, đồng bộ…) không được vẽ đè
         ctx.guard(() => (
           hasDirtyOrRunning()
             ? {
@@ -350,7 +351,7 @@
               danger: true,
             }
             : null
-        ));
+        ), { keepDom: true });
       }
 
       ctx.cleanup(() => {

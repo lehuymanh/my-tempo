@@ -419,7 +419,7 @@ function mediaName(ctx, target) {
     let old;
     try { old = fs.readFileSync(path.join(ctx.mediaDir, name)); } catch (e) {
       if (e.code === 'ENOENT') return name; // chưa có tệp này
-      continue; // thư mục hoặc tệp không đọc được: chọn tên khác
+      throw e;
     }
     if (data && old.equals(data)) return name;
   }

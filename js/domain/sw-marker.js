@@ -272,10 +272,13 @@
   }
 
   function countdownPlan(playSegments, startAt, targetS) {
+    if (TA.sw && typeof TA.sw.countdownPlan === 'function') {
+      return TA.sw.countdownPlan(playSegments, startAt, targetS);
+    }
     if (!Array.isArray(playSegments)) return null;
     const mark = Number(startAt);
     const target = Number(targetS);
-    if (!Number.isFinite(mark) || !Number.isFinite(target)) return null;
+    if (startAt == null || startAt === '' || !Number.isFinite(mark) || !Number.isFinite(target) || !(target > 0)) return null;
     for (let i = 0; i < playSegments.length; i++) {
       const seg = playSegments[i];
       if (!Array.isArray(seg) || seg.length < 2) continue;
@@ -283,14 +286,10 @@
       const e = Number(seg[1]);
       if (s - EPS <= mark && mark < e) {
         const shown = e - mark;
-        const topup = Math.max(0, target - shown);
-        const cutAt = shown > target + 0.05 ? roundTime(mark + target) : null;
-        return {
-          segment: i,
-          shownS: roundTime(shown),
-          topupS: roundTime(topup),
-          cutAt,
-        };
+        if (shown > target) {
+          return { segment: i, shownS: target, topupS: 0, cutAt: roundTime(mark + target) };
+        }
+        return { segment: i, shownS: roundTime(shown), topupS: roundTime(target - shown), cutAt: null };
       }
     }
     return null;

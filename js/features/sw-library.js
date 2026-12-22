@@ -73,7 +73,7 @@
   // Việc chạy ngầm, không phụ thuộc panel đang hiện (mẫu jobs của upload.js):
   //   upload: lượt tải video lên { name, loaded, total, sent, abort }, null khi không tải;
   //   ytSending: đã gửi link YouTube, chờ máy chủ trả job_id; writingSending: đang gửi tệp đề Writing.
-  const tasks = { upload: null, ytSending: false, writingSending: false };
+  const tasks = { upload: null, ytSending: false, writingSending: false, splitJobs: new Map() };
   let live = null; // giao diện của lần gắn panel đang hiện (mountLibrary); null khi đã rời tab con / trang
 
   const navTo = (p) => () => TA.router.navigate(p);
@@ -84,6 +84,52 @@
     window.addEventListener('beforeunload', (e) => {
       if (tasks.upload || tasks.writingSending) { e.preventDefault(); e.returnValue = ''; }
     });
+  }
+
+  async function runSplitJob(examId) {
+    const curJob = tasks.splitJobs.get(examId);
+    if (curJob && curJob.running) return;
+    const setSplit = async (patch, doneOpts) => {
+      tasks.splitJobs.set(examId, { ...(tasks.splitJobs.get(examId) || {}), ...patch });
+      if (live && typeof live.splitUpdated === 'function') await live.splitUpdated(examId, doneOpts);
+    };
+    setSplit({ running: true, done: 0, total: 1, tone: '', message: 'Đang chuẩn bị tách đề…' });
+    try {
+      const timingRes = await TA.sw.api.get('/exam/timing', { query: { id: examId } });
+      const timingData = timingRes && timingRes.data ? timingRes.data : null;
+      if (!timingData || !Array.isArray(timingData.items)) {
+        throw new Error('Đề chưa có tệp mốc hợp lệ để tách.');
+      }
+      const wanted = timingData.items.filter((i) => i && Array.isArray(i.play) && i.play.length);
+      let job = await TA.sw.api.post('/exam/split', { items: wanted }, { query: { id: examId } });
+      while (job && job.state === 'running') {
+        setSplit({
+          running: true,
+          done: Number(job.done) || 0,
+          total: Math.max(1, Number(job.total) || 1),
+          tone: '',
+          message: `${job.step || 'Đang tách đề'} (${job.done || 0}/${job.total || 0})`,
+        });
+        await new Promise((r) => setTimeout(r, SPLIT_POLL_MS));
+        job = await TA.sw.api.get(`/exam/split/${encodeURIComponent(job.job_id)}`);
+      }
+      if (!job || job.state === 'failed') {
+        throw new Error((job && job.error) || 'Tách đề thất bại.');
+      }
+      const { data: merged, filled } = mergeSplitResult(timingData, job.items || []);
+      if (filled > 0) {
+        await TA.sw.api.put('/exam/timing', merged, { query: { id: examId } });
+      }
+      const msg = job.total === 0
+        ? 'Không còn mục nào cần tách: các câu đã đủ ảnh và chữ.'
+        : `Đã tách đề, điền thêm ${filled} mục.`;
+      await setSplit({ running: false, done: job.total || 1, total: job.total || 1, tone: '', message: msg }, { reload: true });
+      TA.ui.toast(msg);
+    } catch (err) {
+      const msg = (err && (err.userMessage || err.message)) || 'Tách đề không thành công.';
+      setSplit({ running: false, tone: 'error', message: msg });
+      TA.ui.toast(msg, { type: 'error' });
+    }
   }
 
   /** Lượt tải video kết thúc: panel đang hiện thì báo trong thẻ, không thì báo bằng toast (kèm lối tới đề). */
@@ -558,7 +604,7 @@
       trash: trashStore.load(), // [{ id, title, token, at }], nhớ cục bộ tới khi bộ máy dọn thùng rác
       openBoards: new Set(),
       boards: new Map(),
-      splitJobs: new Map(),
+      splitJobs: tasks.splitJobs,
     };
 
     const $ = (sel) => root.querySelector(sel);
@@ -1169,8 +1215,11 @@
       if (!alive || !e.clipboardData || !e.clipboardData.files) return;
       const pics = [...e.clipboardData.files].filter((f) => f && f.type && f.type.startsWith('image/'));
       if (!pics.length) return;
+      if (document.querySelector('.panel, dialog[open], .dialog[open], .palette')) return;
       const target = e.target;
-      if (target && target.closest && target.closest('input, textarea') && target !== writingTitle) return;
+      const isEditing = target && (target.isContentEditable || (target.closest && target.closest('input, textarea, select, [contenteditable]')));
+      const hasText = typeof e.clipboardData.getData === 'function' && Boolean(e.clipboardData.getData('text/plain'));
+      if (isEditing && (target !== writingTitle || hasText)) return;
       e.preventDefault();
       const named = pics.map((f, i) => {
         const ext = (f.type.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '') || 'png';
@@ -1423,60 +1472,15 @@
       return true;
     }
 
-    ctx.on('click', '[data-sw-split]', async (e, btn) => {
+    view.splitUpdated = (examId, opts) => {
+      if (!alive) return;
+      if (!updateSplitDom(examId) && !state.renamingId) renderList();
+      if (opts && opts.reload) return loadExams({ silent: true });
+    };
+
+    ctx.on('click', '[data-sw-split]', (e, btn) => {
       const examId = btn.dataset.swSplit;
-      if (!examId) return;
-      const curJob = state.splitJobs.get(examId);
-      if (curJob && curJob.running) return;
-
-      const setSplit = (patch) => {
-        state.splitJobs.set(examId, { ...(state.splitJobs.get(examId) || {}), ...patch });
-        if (!updateSplitDom(examId) && !state.renamingId) renderList();
-      };
-
-      setSplit({ running: true, done: 0, total: 1, tone: '', message: 'Đang chuẩn bị tách đề…' });
-      try {
-        const timingRes = await TA.sw.api.get('/exam/timing', { query: { id: examId } });
-        if (!alive) return;
-        const timingData = timingRes && timingRes.data ? timingRes.data : null;
-        if (!timingData || !Array.isArray(timingData.items)) {
-          throw new Error('Đề chưa có tệp mốc hợp lệ để tách.');
-        }
-        const wanted = timingData.items.filter((i) => i && Array.isArray(i.play) && i.play.length);
-        let job = await TA.sw.api.post('/exam/split', { items: wanted }, { query: { id: examId } });
-        while (alive && job && job.state === 'running') {
-          setSplit({
-            running: true,
-            done: Number(job.done) || 0,
-            total: Math.max(1, Number(job.total) || 1),
-            tone: '',
-            message: `${job.step || 'Đang tách đề'} (${job.done || 0}/${job.total || 0})`,
-          });
-          await new Promise((r) => setTimeout(r, SPLIT_POLL_MS));
-          if (!alive) return;
-          job = await TA.sw.api.get(`/exam/split/${encodeURIComponent(job.job_id)}`);
-        }
-        if (!alive) return;
-        if (!job || job.state === 'failed') {
-          throw new Error((job && job.error) || 'Tách đề thất bại.');
-        }
-        const { data: merged, filled } = mergeSplitResult(timingData, job.items || []);
-        if (filled > 0) {
-          await TA.sw.api.put('/exam/timing', merged, { query: { id: examId } });
-        }
-        if (!alive) return;
-        const msg = job.total === 0
-          ? 'Không còn mục nào cần tách: các câu đã đủ ảnh và chữ.'
-          : `Đã tách đề, điền thêm ${filled} mục.`;
-        setSplit({ running: false, done: job.total || 1, total: job.total || 1, tone: '', message: msg });
-        TA.ui.toast(msg);
-        await loadExams({ silent: true });
-      } catch (err) {
-        if (!alive) return;
-        const msg = (err && (err.userMessage || err.message)) || 'Tách đề không thành công.';
-        setSplit({ running: false, tone: 'error', message: msg });
-        TA.ui.toast(msg, { type: 'error' });
-      }
+      if (examId) return runSplitJob(examId);
     });
 
     // ---- Initial fetch ----

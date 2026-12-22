@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT } from './lib/content.mjs';
-import { TYPES, isPublicPath, SECURITY_HEADERS, APP_CSP, allowedHosts } from './lib/public.mjs';
+import { TYPES, isPublicPath, SECURITY_HEADERS, APP_CSP, allowedHosts, ACTIVE_MIME } from './lib/public.mjs';
 
 /** Tạo máy chủ (chưa nghe). opts: { root, port }: port là cổng sẽ nghe, để kiểm Host (0: lấy cổng thật sau listen, cho test). */
 export function createStaticServer({ root = ROOT, port = 5173 } = {}) {
@@ -39,8 +39,8 @@ export function createStaticServer({ root = ROOT, port = 5173 } = {}) {
       if (err) { text(res, 404, '404'); return; }
       const headers = { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store', ...SECURITY_HEADERS };
       if (rel === 'index.html') headers['Content-Security-Policy'] = APP_CSP;
-      // Tệp người khác soạn trong tai-lieu/: SVG, HTML không chạy script cùng nguồn với ứng dụng
-      if (rel.startsWith('tai-lieu/') && /^(text\/html|image\/svg\+xml)\b/.test(headers['Content-Type'])) headers['Content-Security-Policy'] = 'sandbox';
+      // Tệp người khác soạn trong tai-lieu/: SVG, HTML, XML/TTML không chạy script cùng nguồn với ứng dụng
+      if (rel.startsWith('tai-lieu/') && ACTIVE_MIME.test(headers['Content-Type'])) headers['Content-Security-Policy'] = 'sandbox';
       res.writeHead(200, headers);
       res.end(req.method === 'HEAD' ? undefined : buf);
     });

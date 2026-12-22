@@ -343,8 +343,13 @@
       for (const seg of d.segments || []) splitSentences(seg && seg.text, label);
     }
     for (const ex of state.exercises || []) {
+      if (!ex || ex.status !== 'done') continue;
       const label = ex.title ? `Bài tập · ${ex.title}` : 'Bài tập';
+      for (const p of ex.passages || []) {
+        if (p && p.text) splitSentences(p.text, label);
+      }
       for (const q of ex.questions || []) {
+        if (q && q.prompt) splitSentences(q.prompt, label);
         if (q && q.passage) splitSentences(q.passage, label);
         if (q && q.stem) splitSentences(q.stem, label);
       }

@@ -449,6 +449,7 @@
       };
       window.addEventListener('beforeunload', onBeforeUnload);
       if (typeof ctx.guard === 'function') {
+        // keepDom: nháp chỉ nằm trong trang đang mở, nên dữ liệu đổi (thêm từ, đồng bộ…) không được vẽ đè
         ctx.guard(() => (
           leaveRisky()
             ? {
@@ -461,7 +462,7 @@
               danger: true,
             }
             : null
-        ));
+        ), { keepDom: true });
       }
 
       // ---- Banner khôi phục bản ghi dở từ lượt trước (P0-3) ----

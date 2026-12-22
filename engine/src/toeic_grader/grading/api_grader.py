@@ -294,6 +294,13 @@ class ApiGrader:
         with self._lock:
             return any(j.state == "running" for j in self._jobs.values())
 
+    def is_grading(self, kind: str, session_id: str) -> bool:
+        with self._lock:
+            return any(
+                j.state == "running" and j.kind == kind and j.session_id == session_id
+                for j in self._jobs.values()
+            )
+
     def get(self, job_id: str) -> dict[str, Any] | None:
         with self._lock:
             job = self._jobs.get(job_id)
@@ -340,9 +347,13 @@ class ApiGrader:
                 job.state, job.error = "failed", api_error_text(exc)
             return
         with self._lock:
-            job.state, job.step = "done", "Xong"
             if job.failed and len(job.failed) >= job.total - 1:  # not one question went through
-                job.state, job.error = "failed", next(iter(job.failed.values()))
+                job.state, job.step = "failed", "Chưa xong"
+                job.error = next(iter(job.failed.values()))
+            elif job.total == 1 and not job.summary_saved:
+                job.state, job.step = "failed", "Chưa xong"
+            else:
+                job.state, job.step = "done", "Xong"
 
     def _record_usage(self, job: GradeJob, q: int | None, usage: Usage) -> float:
         cost = usage.cost(job.model)

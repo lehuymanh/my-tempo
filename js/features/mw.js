@@ -139,6 +139,7 @@
 
   /** Đang ở phòng thi ở chế độ Thi thật hoặc phòng luyện Speaking/Writing (giữ yên tĩnh, không tra từ điển). */
   function locked() {
+    if (TA.router && typeof TA.router.isExamLocked === 'function') return TA.router.isExamLocked();
     try {
       const cur = TA.router && TA.router.current;
       if (!cur || !cur.page) return false;

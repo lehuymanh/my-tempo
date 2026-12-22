@@ -922,12 +922,19 @@
         TA.forms.vocab({ preset: { word, example: sentence }, date: form.elements.date.value || U.todayISO() });
       });
 
-      ctx.on('click', '[data-pin]', () => {
-        if (!curId || saveFirst()) return;
+      ctx.on('click', '[data-pin]', (e, b) => {
+        if (!curId) return;
         const cur = N().get(TA.store.get(), curId);
         if (!cur) return;
-        TA.store.update((s) => N().update(s, curId, { pinned: !cur.pinned }));
-        TA.ui.toast(cur.pinned ? 'Đã bỏ ghim' : 'Đã ghim lên đầu');
+        const nextPinned = !cur.pinned;
+        // quiet: không vẽ lại trang nên ghim được cả khi đang có chữ chưa lưu; chỉ cập nhật nút
+        TA.store.update((s) => N().update(s, curId, { pinned: nextPinned }), { quiet: true });
+        if (b && b.setAttribute) {
+          b.setAttribute('aria-pressed', String(nextPinned));
+          b.setAttribute('title', nextPinned ? 'Bỏ ghim' : 'Ghim');
+          b.setAttribute('aria-label', nextPinned ? 'Bỏ ghim' : 'Ghim');
+        }
+        TA.ui.toast(nextPinned ? 'Đã ghim lên đầu' : 'Đã bỏ ghim');
       });
 
       ctx.on('click', '[data-note-delete]', async () => {

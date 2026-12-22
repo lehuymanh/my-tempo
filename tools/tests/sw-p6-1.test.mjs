@@ -195,5 +195,5 @@ test('Tải đề YouTube chỉ có 720p (mặc định) và 1080p: YouTube khô
   assert.deepEqual([...sel.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]), ['720', '1080']);
   assert.match(src, /ytQuality: '720'/);
   assert.doesNotMatch(src, /360p/);
-  assert.match(read('engine/src/toeic_grader/web/api.py'), /quality: Literal\["720", "1080", "fast", "best"\] = "720"/);
+  assert.match(read('engine/src/toeic_grader/web/routes/exams.py'), /quality: Literal\["720", "1080", "fast", "best"\] = "720"/);
 });

@@ -198,7 +198,43 @@
     }
   }
 
-  async function request(method, path, body, opts = {}, _retried = false) {
+  async function req(url, fetchOpts, _retried = false) {
+    let res;
+    try {
+      res = await fetch(url, fetchOpts);
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw err;
+      throw makeError(NETWORK_MSG, { status: 0, code: 'network' });
+    }
+    if (res.status === 401 && !_retried && TA.remote && typeof TA.remote.reauth === 'function' && await TA.remote.reauth()) {
+      return req(url, fetchOpts, true);
+    }
+    if (!res.ok) {
+      const payload = await readErrorPayload(res);
+      const t = translateError(res.status, payload);
+      throw makeError(t.message, {
+        status: t.status,
+        code: (t.engine && t.engine.state) || ('http_' + t.status),
+        errors: t.errors,
+        engine: t.engine,
+      });
+    }
+    return res;
+  }
+
+  async function readJson(res, fallback = null) {
+    try {
+      if (typeof res.text === 'function') {
+        const text = await res.text();
+        return text && text.trim() ? JSON.parse(text) : fallback;
+      }
+      return await res.json();
+    } catch {
+      throw makeError(INVALID_JSON_MSG, { status: res.status, code: 'invalid_json' });
+    }
+  }
+
+  async function request(method, path, body, opts = {}) {
     if (!enabled) {
       throw makeError(OFFLINE_MSG, { status: 0, code: 'offline' });
     }
@@ -234,37 +270,9 @@
       }
     }
 
-    let res;
-    try {
-      res = await fetch(url, fetchOpts);
-    } catch (err) {
-      if (err && err.name === 'AbortError') throw err;
-      throw makeError(NETWORK_MSG, { status: 0, code: 'network' });
-    }
-
-    if (res.status === 401 && !_retried && TA.remote && typeof TA.remote.reauth === 'function' && await TA.remote.reauth()) {
-      return request(method, path, body, opts, true);
-    }
-
-    if (!res.ok) {
-      const payload = await readErrorPayload(res);
-      const t = translateError(res.status, payload);
-      throw makeError(t.message, {
-        status: t.status,
-        code: (t.engine && t.engine.state) || ('http_' + t.status),
-        errors: t.errors,
-        engine: t.engine,
-      });
-    }
-
+    const res = await req(url, fetchOpts);
     if (res.status === 204) return null;
-    const text = await res.text();
-    if (!text || !text.trim()) return null;
-    try {
-      return JSON.parse(text);
-    } catch {
-      throw makeError(INVALID_JSON_MSG, { status: res.status, code: 'invalid_json' });
-    }
+    return readJson(res, null);
   }
 
   const api = {
@@ -276,48 +284,14 @@
     url: buildUrl,
   };
 
-  async function status(opts = {}, _retried = false) {
+  async function status(opts = {}) {
     if (!enabled) {
       return { state: 'offline', message: OFFLINE_MSG, version: '' };
     }
     const fetchOpts = { credentials: 'same-origin', cache: 'no-store' };
     if (opts && opts.signal) fetchOpts.signal = opts.signal;
-
-    let res;
-    try {
-      res = await fetch('/api/sw-status', fetchOpts);
-    } catch (err) {
-      if (err && err.name === 'AbortError') throw err;
-      throw makeError(NETWORK_MSG, { status: 0, code: 'network' });
-    }
-
-    if (res.status === 401 && !_retried && TA.remote && typeof TA.remote.reauth === 'function' && await TA.remote.reauth()) {
-      return status(opts, true);
-    }
-
-    if (!res.ok) {
-      const payload = await readErrorPayload(res);
-      const t = translateError(res.status, payload);
-      throw makeError(t.message, {
-        status: t.status,
-        code: (t.engine && t.engine.state) || ('http_' + t.status),
-        errors: t.errors,
-        engine: t.engine,
-      });
-    }
-
-    let data;
-    try {
-      if (typeof res.text === 'function') {
-        const text = await res.text();
-        data = text && text.trim() ? JSON.parse(text) : {};
-      } else {
-        data = await res.json();
-      }
-    } catch {
-      throw makeError(INVALID_JSON_MSG, { status: res.status, code: 'invalid_json' });
-    }
-
+    const res = await req('/api/sw-status', fetchOpts);
+    const data = await readJson(res, {});
     return {
       state: (data && data.state) || 'error',
       message: String((data && data.message) || ''),
@@ -325,7 +299,7 @@
     };
   }
 
-  async function restart(opts = {}, _retried = false) {
+  async function restart(opts = {}) {
     if (!enabled) {
       throw makeError(OFFLINE_MSG, { status: 0, code: 'offline' });
     }
@@ -336,42 +310,8 @@
       cache: 'no-store',
     };
     if (opts && opts.signal) fetchOpts.signal = opts.signal;
-
-    let res;
-    try {
-      res = await fetch('/api/sw-restart', fetchOpts);
-    } catch (err) {
-      if (err && err.name === 'AbortError') throw err;
-      throw makeError(NETWORK_MSG, { status: 0, code: 'network' });
-    }
-
-    if (res.status === 401 && !_retried && TA.remote && typeof TA.remote.reauth === 'function' && await TA.remote.reauth()) {
-      return restart(opts, true);
-    }
-
-    if (!res.ok) {
-      const payload = await readErrorPayload(res);
-      const t = translateError(res.status, payload);
-      throw makeError(t.message, {
-        status: t.status,
-        code: (t.engine && t.engine.state) || ('http_' + t.status),
-        errors: t.errors,
-        engine: t.engine,
-      });
-    }
-
-    let data;
-    try {
-      if (typeof res.text === 'function') {
-        const text = await res.text();
-        data = text && text.trim() ? JSON.parse(text) : {};
-      } else {
-        data = await res.json();
-      }
-    } catch {
-      throw makeError(INVALID_JSON_MSG, { status: res.status, code: 'invalid_json' });
-    }
-
+    const res = await req('/api/sw-restart', fetchOpts);
+    const data = await readJson(res, {});
     return {
       ok: Boolean(data && data.ok !== false),
       state: (data && data.state) || 'error',
@@ -380,7 +320,7 @@
     };
   }
 
-  async function ttsSpeak(payload, opts = {}, _retried = false) {
+  async function ttsSpeak(payload, opts = {}) {
     if (!enabled) {
       throw makeError(OFFLINE_MSG, { status: 0, code: 'offline' });
     }
@@ -392,30 +332,7 @@
       cache: 'no-store',
     };
     if (opts && opts.signal) fetchOpts.signal = opts.signal;
-
-    let res;
-    try {
-      res = await fetch(buildUrl('/tts'), fetchOpts);
-    } catch (err) {
-      if (err && err.name === 'AbortError') throw err;
-      throw makeError(NETWORK_MSG, { status: 0, code: 'network' });
-    }
-
-    if (res.status === 401 && !_retried && TA.remote && typeof TA.remote.reauth === 'function' && await TA.remote.reauth()) {
-      return ttsSpeak(payload, opts, true);
-    }
-
-    if (!res.ok) {
-      const errPayload = await readErrorPayload(res);
-      const t = translateError(res.status, errPayload);
-      throw makeError(t.message, {
-        status: t.status,
-        code: (t.engine && t.engine.state) || ('http_' + t.status),
-        errors: t.errors,
-        engine: t.engine,
-      });
-    }
-
+    const res = await req(buildUrl('/tts'), fetchOpts);
     return res.blob();
   }
 

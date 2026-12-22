@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { readZip, writeZip } from './zip.mjs';
+import { readZip, writeZip, scanZip } from './zip.mjs';
 
 export const KIND = 'nhip-visual-dict';
 export const MANIFEST = 'nhip-goi-sach.json';
@@ -96,24 +96,6 @@ export function buildCatalogJs(cat) {
   return `${HEADER}window.TA_VISUAL_DICT = ${JSON.stringify(cat).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')};\n`;
 }
 
-/** Đọc thư mục trung tâm (không giải nén): [{ name, size, compSize }] theo cỡ KHAI. Sai cấu trúc thì để readZip báo lỗi chi tiết. */
-function scanZip(buf) {
-  const out = [];
-  if (!Buffer.isBuffer(buf) || buf.length < 22) return out;
-  let end = -1;
-  for (let i = buf.length - 22, min = Math.max(0, buf.length - 22 - 0xffff); i >= min; i--) if (buf.readUInt32LE(i) === 0x06054b50) { end = i; break; }
-  if (end < 0) return out;
-  const count = buf.readUInt16LE(end + 10);
-  let p = buf.readUInt32LE(end + 16);
-  for (let n = 0; n < count; n++) {
-    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) break;
-    const nameLen = buf.readUInt16LE(p + 28);
-    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
-    if (!name.endsWith('/')) out.push({ name, size: buf.readUInt32LE(p + 24), compSize: buf.readUInt32LE(p + 20) });
-    p += 46 + nameLen + buf.readUInt16LE(p + 30) + buf.readUInt16LE(p + 32);
-  }
-  return out;
-}
 const capFor = (name, lim) => (name === MANIFEST ? lim.manifest : name === 'catalog.js' ? lim.catalog : /^(?:vi|crops|pages)\/[^/]+\.(?:webp|png|jpe?g)$/i.test(name) ? lim.image : lim.manifest);
 
 /**

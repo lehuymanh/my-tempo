@@ -196,9 +196,12 @@
       return html`<div class="flash__prompt">${card.meaning}</div><div class="flash__sub">${pos ? html`<span>${pos.full}</span>` : ''}<span>Từ tiếng Anh là gì?</span></div>`;
     }
     if (kind === 'listen') {
+      const slowTxt = TA.speech.slowLabel();
       return html`<div class="flash__listen">
           <button type="button" class="btn btn--primary btn--lg listen-btn" data-action="speak" data-id="${card.id}" aria-label="Nghe từ" title="Nghe · R">${TA.icon('volume')}Nghe</button>
-          <button type="button" class="btn btn--lg speak-slow" data-action="speak" data-id="${card.id}" data-slow="1" aria-label="Nghe chậm ${TA.speech.slowLabel()}" title="Nghe chậm · Shift R">${TA.speech.slowLabel()}</button>
+          <button type="button" class="btn btn--lg speak-accent" data-action="speak" data-id="${card.id}" data-accent="us" aria-label="Nghe giọng Mỹ" title="Giọng Mỹ">US</button>
+          <button type="button" class="btn btn--lg speak-accent" data-action="speak" data-id="${card.id}" data-accent="uk" aria-label="Nghe giọng Anh" title="Giọng Anh">UK</button>
+          <button type="button" class="btn btn--lg speak-slow" data-action="speak" data-id="${card.id}" data-slow="1" aria-label="Nghe chậm ${slowTxt}" title="Nghe chậm · Shift R">${slowTxt}</button>
         </div>
         <div class="flash__sub"><span>Nghe rồi nhớ nghĩa</span>${pos ? html`<span>${pos.full}</span>` : ''}</div>`;
     }
@@ -242,6 +245,7 @@
       ${card.collocations ? html`<div class="small muted"><span>Cụm từ:</span> <span lang="en">${card.collocations}</span></div>` : ''}
       ${!isMistake ? V.examContexts(state, card.word) : ''}
       ${card.note ? html`<div class="small subtle">${card.note}</div>` : ''}
+      ${!isMistake && TA.wordPronounce ? TA.wordPronounce.render(card.word, { ipa: card.ipa2 || card.ipa }) : ''}
       ${!isMistake && kind !== 'forms' ? V.familyTable(card) : ''}
       ${!isMistake ? V.cardImage(card) : ''}
       <div class="flash__meta xs muted">${recall}${V.encounters(TA.srs.encounters(card) + 1)}</div>
@@ -373,6 +377,7 @@
         }));
       }
       TA.media.hydrate(root);
+      if (TA.wordPronounce) TA.wordPronounce.mount(root, ctx);
       // Nạp lười Từ điển Hình ảnh cục bộ ở chế độ máy chủ để mặt sau thẻ FSRS có tranh minh hoạ (mặt trước không bao giờ hiện ảnh)
       if (TA.storage.mode === 'server' && TA.visualDict && !TA.visualDict.isLoaded() && !TA.visualDict.isUnavailable()) TA.visualDict.ensure();
       if (run && run.flipAnim) run.flipAnim = false;

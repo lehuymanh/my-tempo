@@ -726,21 +726,23 @@
         TA.store.update((s) => { fn(s.settings.speech); }, { quiet: true });
         redrawSpeech();
       };
+      let alive = true;
       let ttsPollTimer = null;
       const stopTtsPoll = () => { if (ttsPollTimer) { clearTimeout(ttsPollTimer); ttsPollTimer = null; } };
-      ctx.cleanup(stopTtsPoll);
+      ctx.cleanup(() => { alive = false; stopTtsPoll(); });
       const loadNeural = async ({ force = false } = {}) => {
-        if (TA.storage.mode !== 'server' || !TA.speech || typeof TA.speech.neuralStatus !== 'function') return;
+        if (!alive || TA.storage.mode !== 'server' || !TA.speech || typeof TA.speech.neuralStatus !== 'function') return;
         neuralState.loading = true;
         if (!neuralState.loaded) redrawSpeech();
         const info = await TA.speech.neuralStatus({ force });
+        if (!alive) return;
         neuralState.info = info;
         neuralState.loading = false;
         neuralState.loaded = true;
         redrawSpeech();
         stopTtsPoll();
         if (info && info.state === 'downloading') {
-          ttsPollTimer = setTimeout(() => loadNeural({ force: true }), 800);
+          ttsPollTimer = setTimeout(() => { if (alive) loadNeural({ force: true }); }, 800);
         }
       };
       if (TA.storage.mode === 'server') loadNeural();
@@ -755,34 +757,43 @@
       ctx.on('click', '[data-tts-download]', async () => {
         neuralState.error = '';
         try {
-          neuralState.info = await TA.sw.ttsDownload(neuralState.variant);
+          const info = await TA.sw.ttsDownload(neuralState.variant);
+          if (!alive) return;
+          neuralState.info = info;
           TA.speech.resetNeuralCache?.();
           redrawSpeech();
           stopTtsPoll();
-          ttsPollTimer = setTimeout(() => loadNeural({ force: true }), 600);
+          ttsPollTimer = setTimeout(() => { if (alive) loadNeural({ force: true }); }, 600);
         } catch (err) {
+          if (!alive) return;
           neuralState.error = (err && (err.userMessage || err.message)) || 'Không bắt đầu tải được.';
           redrawSpeech();
         }
       });
       ctx.on('click', '[data-tts-cancel]', async () => {
         try {
-          neuralState.info = await TA.sw.ttsCancel();
+          const info = await TA.sw.ttsCancel();
+          if (!alive) return;
+          neuralState.info = info;
           stopTtsPoll();
           redrawSpeech();
         } catch (err) {
+          if (!alive) return;
           TA.ui.toast((err && (err.userMessage || err.message)) || 'Không huỷ được.', { type: 'error' });
         }
       });
       ctx.on('click', '[data-tts-delete]', async () => {
         const ok = await TA.ui.confirm({ title: 'Xoá model Kokoro-82M?', message: 'Xoá tệp model và cache giọng đọc trên máy. Có thể tải lại bất kỳ lúc nào.', confirmLabel: 'Xoá', danger: true });
-        if (!ok) return;
+        if (!alive || !ok) return;
         try {
-          neuralState.info = await TA.sw.ttsDeleteModel();
+          const info = await TA.sw.ttsDeleteModel();
+          if (!alive) return;
+          neuralState.info = info;
           TA.speech.resetNeuralCache?.();
           redrawSpeech();
           TA.ui.toast('Đã xoá model giọng đọc offline');
         } catch (err) {
+          if (!alive) return;
           TA.ui.toast((err && (err.userMessage || err.message)) || 'Chưa xoá được.', { type: 'error' });
         }
       });

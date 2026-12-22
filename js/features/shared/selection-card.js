@@ -69,6 +69,7 @@
 
   function isLocked() {
     if (TA.mw && TA.mw.locked && TA.mw.locked()) return true;
+    if (TA.router && typeof TA.router.isExamLocked === 'function') return TA.router.isExamLocked();
     try {
       const cur = TA.router && TA.router.current;
       if (!cur || !cur.page) return false;

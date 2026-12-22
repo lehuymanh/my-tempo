@@ -62,20 +62,24 @@
     const ask = async () => {
       if (asking) return;
       asking = true;
-      const ok = await TA.ui.confirm({
-        title: 'Bỏ nội dung đang nhập?', message,
-        confirmLabel: 'Bỏ', cancelLabel: 'Tiếp tục nhập', danger: true,
-      });
-      asking = false;
-      if (ok) api.close();
+      let ok = false;
+      try {
+        ok = await TA.ui.confirm({
+          title: 'Bỏ nội dung đang nhập?', message,
+          confirmLabel: 'Bỏ', cancelLabel: 'Tiếp tục nhập', danger: true,
+        });
+      } finally {
+        asking = false;
+      }
+      if (ok && el.isConnected) api.close();
     };
     const onKeyCap = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || !el.isConnected || doc.querySelector('dialog[open]') || !dirty()) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || !el.isConnected || (!asking && (doc.querySelector('dialog[open]') || !dirty()))) return;
       e.preventDefault();
       ask();
     };
     const onClickCap = (e) => {
-      if (!overlay || e.target !== overlay || !el.isConnected || !dirty()) return;
+      if (!overlay || e.target !== overlay || !el.isConnected || (!asking && !dirty())) return;
       e.stopPropagation();
       ask();
     };
@@ -185,6 +189,7 @@
       <button type="button" class="btn btn--primary" data-save>${isEdit ? 'Lưu thay đổi' : 'Thêm từ'}</button>`;
 
     let offClose = null;   // gỡ trình nghe chặn đóng khi form còn chữ (đặt trong onMount)
+    let offSpell = null;
     TA.ui.panel({
       title: isEdit ? 'Chi tiết từ vựng' : 'Thêm từ vựng',
       body, foot,
@@ -252,7 +257,7 @@
         let autoIpa = isEdit && c.ipaSource === 'wiktionary' ? c.ipa : ''; // phiên âm đang có là tự lấy
         let other = null;        // { word, ipa2 }: giọng còn lại vừa tìm được (lưu thành ipa2, nguồn wiktionary)
         let serverCheck = null;  // { word, ipa, check }: kiểm chéo của máy chủ cho phiên âm vừa tìm
-        W.bindSpell(form.word, el.querySelector('[data-spell]'));
+        offSpell = W.bindSpell(form.word, el.querySelector('[data-spell]'));
         // Huy hiệu cạnh ô "Phiên âm": kiểm chéo của máy chủ (phiên âm vừa tìm), không thì đối chiếu với lõi từ điển trên máy
         const showIpaCheck = () => {
           if (!form.isConnected) return; // panel đã đóng
@@ -292,7 +297,12 @@
         el.querySelector('[data-find-ipa]')?.addEventListener('click', () => findIpa());
         const recheck = U.debounce(showIpaCheck, 350);
         form.ipa.addEventListener('input', () => { if (form.ipa.value.trim() !== autoIpa) ipaNote.hidden = true; recheck(); });
-        form.pos.addEventListener('change', showIpaCheck);
+        const checkDup = () => {
+          const d = TA.vocab.findDuplicate(TA.store.get(), form.word.value, card?.id, form.pos && form.pos.value);
+          dupHint.hidden = !d;
+          if (d) dupHint.textContent = `“${d.word}” đã có trong sổ (thêm ngày ${U.fmtDate(d.date, 'numeric')}).`;
+        };
+        form.pos.addEventListener('change', () => { checkDup(); showIpaCheck(); });
 
         // Từ điển: lõi trên máy (nạp lười khi mở panel lần đầu, chạy cả khi mở bằng index.html); tra trực tuyến qua máy chủ khi
         // người học bấm "Tra trực tuyến" hoặc bật trong Cài đặt → Từ điển. Chỉ điền ô khi người học chọn; ô đã có chữ thì hỏi.
@@ -628,9 +638,7 @@
           if (!isEdit && st.autoLookup && form.word.value.trim() && !(looked && same(looked.word, form.word.value.trim()))) lookup({ quiet: true });
         });
         form.word.addEventListener('input', () => {
-          const d = TA.vocab.findDuplicate(TA.store.get(), form.word.value, card?.id, form.pos && form.pos.value);
-          dupHint.hidden = !d;
-          if (d) dupHint.textContent = `“${d.word}” đã có trong sổ (thêm ngày ${U.fmtDate(d.date, 'numeric')}).`;
+          checkDup();
           // Kết quả tra của từ khác: ẩn đi (không lưu nhầm sang từ mới)
           if (looked && !same(looked.word, form.word.value.trim())) dictBox.hidden = true;
           recheck();
@@ -641,7 +649,10 @@
           const v = TA.ui.formValues(form);
           // Từ đã có trong sổ (không phân biệt hoa thường, dấu): hỏi trước, để Enter không lặng lẽ tạo thẻ trùng có lịch ôn
           // riêng (Nhập nhiều từ thì bỏ qua từ trùng). Vẫn cho thêm: cùng chữ có thể là nghĩa khác (book n. / v.)
-          const dup = !isEdit || !same(card.word, v.word) ? TA.vocab.findDuplicate(TA.store.get(), v.word, card?.id, v.pos) : null;
+          const posChanged = isEdit && ((card.pos || '') !== (v.pos || ''));
+          const dup = !isEdit || !same(card.word, v.word) || posChanged
+            ? TA.vocab.findDuplicate(TA.store.get(), v.word, card?.id, v.pos)
+            : null;
           if (dup) {
             asking = true;
             const ok = await TA.ui.confirm({
@@ -726,7 +737,7 @@
         const dirty = () => typed && snapshot() !== initial;
         offClose = askClose(el, api, { dirty, message: isEdit ? 'Thay đổi chưa được lưu.' : 'Từ này chưa được lưu vào sổ.' });
         const rawOffClose = offClose;
-        offClose = () => { rawOffClose(); if (offNewImg) offNewImg(); clearNewImg(); };
+        offClose = () => { rawOffClose(); if (offSpell) offSpell(); if (offNewImg) offNewImg(); clearNewImg(); };
         const resetDirty = () => { typed = false; initial = snapshot(); };
         el.querySelector('[data-delete]')?.addEventListener('click', async () => {
           const ok = await TA.ui.confirm({ title: `Xoá “${card.word}”?`, message: 'Tiến độ ôn tập của từ này cũng bị xoá.', confirmLabel: 'Xoá', danger: true });

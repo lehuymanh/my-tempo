@@ -96,8 +96,6 @@
 .mw-pop__form { display: flex; gap: var(--sp-2); }
 .mw-pop__form .input { flex: 1; min-width: 0; }
 .mw-pop__msg { margin: calc(var(--sp-1) * -1) 0 0; font-size: var(--fs-xs); color: var(--danger); }
-.mw-pop__msg[hidden],
-.mw-recent[hidden] { display: none; }
 .mw-pop__note { margin: 0; font-size: var(--fs-xs); color: var(--ink-3); }
 
 /* Từ tra gần đây */

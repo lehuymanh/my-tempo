@@ -4,6 +4,23 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+Gộp hai chặng v8 làm trên nhánh `main` (14–15/12) vào nền 2.7.2.
+
+### Phát âm từ vựng
+- Nút chọn giọng **US / UK** trực tiếp trên thẻ ôn, bảng từ, khối từ điển và Từ điển Hình ảnh; nút "Nghe chậm" có thêm mức `0,75×` và `0,85×`.
+- **Tập phát âm từ offline** (`js/features/shared/word-pronounce.js`, `POST /api/pronunciation/check-word`): ghi âm một từ, bộ máy trên máy chỉ ra âm chưa đúng.
+- Giọng Kokoro đọc đúng số thứ tự từ 21 trở lên (`21st`) và đánh vần chữ viết tắt (`KPI`, `HR`); âm đã lưu của bản cũ được tạo lại.
+- "Gặp lại trong đề" chỉ lấy câu của bài đã làm xong, đọc cả đề bài và đoạn văn.
+
+### Bảo mật và chống mất dữ liệu
+- Tệp `.ttml`, `.dfxp` và mọi `+xml` trong `tai-lieu/` mở trong sandbox; gói zip khai cỡ sai, quá lớn hoặc trùng tên bị từ chối; MCP `nhip` chặn liên kết trỏ ra ngoài dự án; bộ máy chặn mã phiên kiểu `D:tên` và giới hạn mọi thân JSON ở 1 MB.
+- Khôi phục sao lưu và xoá dữ liệu xếp hàng sau các thao tác đang gửi, báo lỗi thay vì im lặng; nháp ở trang đánh mốc, sửa đề Writing và hai phòng luyện không bị vẽ đè khi dữ liệu đổi; tách đề vẫn chạy khi rời trang.
+- Sao lưu lên thư mục đồng bộ gồm cả người chỉ dùng Nói & Viết; đổi tên tệp nguyên tử có thử lại khi Windows đang khoá tệp.
+- Bộ máy: chấm bằng Claude API, Claude Code và xoá bài không chạy chồng nhau; hai tiến trình mở CSDL mới cùng lúc không còn lỗi `database is locked`.
+
+### Cấu trúc
+- `web/api.py` tách thành các router trong `web/routes/`; gộp hàm zip, đổi tên tệp; AGENTS.md, skill và vai trò agent gọn lại.
+
 ## [2.7.2] — 2026-12-22
 
 Ra mắt **Studio Sơ đồ Mermaid 2 cột (Mẫu 2)** kèm thẻ **Framed Studio Block** trong Ghi chép & Cornell buổi học; hoàn tất **QA/QC 6 Persona** vá toàn bộ lỗi bảo mật ReDoS, race condition, hiển thị mobile `320px/375px`, A11y/bàn phím và Chép chính tả/Speaking.

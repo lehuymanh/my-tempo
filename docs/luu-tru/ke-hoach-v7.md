@@ -6,6 +6,12 @@
 - **Thước đo "chỉn chu":** người học không mất chữ đã gõ hay tác vụ đang chạy; con số nào hiện ra cũng nói đúng sự thật (400 từ là 400 từ; điểm 0–200 là ước tính có căn cứ); chấm bài cho cùng kết quả dù đi đường nào; phát âm chỉ báo lỗi khi đủ chắc; mọi thứ chạy offline, không gửi giọng nói ra ngoài.
 - **Ghi chú phiên bản:** số `v2.2.1` đã dùng cho bản sửa rà soát bảo mật & pentest (`docs/bao-cao-pentest-2026-12-10.md`), nên v7-0 phát hành là `v2.2.2`.
 
+> [!NOTE]
+> **Cập nhật trạng thái (2026-12-14, nền `v2.4.0`):**
+> - **Đã hoàn thành (`v2.2.2 → v2.4.0`):** `v7-0` (`v2.2.2`), `v7-3` (Kokoro-82M ONNX offline + CMUdict G2P thuần Python), `v7-5` (chuyển động 3 mức), phần lớn `v7-6` (`/api/sw-restart`, giữ âm lượng `exam.js`, `tools/ui-smoke.py`, `tools/features-e2e.py`).
+> - **Đã gộp vào lộ trình v8:** các mục còn mở (`v7-1`, `v7-2`, `v6-B`, phần còn lại của `v7-6`) được hợp nhất cùng kết quả audit toàn bộ mã nguồn và các nâng cấp Phát âm Từ vựng + Luyện đề/Listening/Transcript tại [`docs/ke-hoach-v8-hoan-thien-toan-dien.md`](./ke-hoach-v8-hoan-thien-toan-dien.md).
+> - **Tách riêng sau `v2.5.0`:** `v7-4` (~4.000 từ học tập có nghĩa Việt + 2 ví dụ; hiện có 100 từ) chuyển sang giai đoạn mở rộng nội dung riêng.
+
 ---
 
 ## 1. Thứ tự triển khai đề xuất

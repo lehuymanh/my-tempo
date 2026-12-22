@@ -15,7 +15,7 @@
   const NAME = { us: 'Mỹ', uk: 'Anh', au: 'Úc', ca: 'Canada' };
   const SPEEDS = [0.6, 0.8, 0.9, 1, 1.2];
   const SLOW = 0.6;                   // sàn tốc độ: tệp ghi âm không chậm hơn mức này (dưới 0,6× giọng méo)
-  const SLOW_SPEEDS = [0.6, 0.7, 0.8, 0.9];   // nút "Nghe chậm", chọn trong Cài đặt → Phát âm
+  const SLOW_SPEEDS = [0.6, 0.7, 0.75, 0.8, 0.85, 0.9];   // nút "Nghe chậm", chọn trong Cài đặt → Phát âm
   const SLOW_DEFAULT = 0.8;
   const STEP = Math.log(3) / 10;      // một nấc SAPI: tốc độ × 3^(1/10) ≈ 1,116
   const VOICE_WAIT = 1500;            // chờ danh sách giọng (voiceschanged) tối đa 1,5 s
@@ -173,7 +173,8 @@
   function accentsAvailable(item, voices, cfg = {}, word = true) {
     const files = cfg.preferRecordings !== false ? recordings(item) : {};
     const online = !!cfg.allowOnline && (word || !!cfg.allowOnlineSentences);
-    return ACCENTS.filter((a) => files[a] || (voices || []).some((v) => accentOf(v) === a && (isLocal(v) || online)));
+    const neuralOk = cfg.neural !== false && neuralReady();
+    return ACCENTS.filter((a) => files[a] || (neuralOk && (a === 'us' || a === 'uk')) || (voices || []).some((v) => accentOf(v) === a && (isLocal(v) || online)));
   }
   function nextAccent(available) {
     const list = available && available.length ? available : ['us'];
@@ -217,7 +218,7 @@
   }
 
   const hasLocalEnglish = () => voices().some((v) => isEnglish(v) && isLocal(v));
-  const env = () => ({ localVoice: hasLocalEnglish() });
+  const env = () => ({ localVoice: hasLocalEnglish(), neuralReady: neuralReady() });
   const canSpeak = () => !!synth() || hasAudio();
 
   // ---------- Cài đặt ----------
@@ -242,7 +243,7 @@
       voices: { ...DEFAULTS.voices, ...(sp.voices || {}) },
     };
   }
-  /** Tốc độ nút "Nghe chậm" theo Cài đặt (0,6 | 0,7 | 0,8 | 0,9). */
+  /** Tốc độ nút "Nghe chậm" theo Cài đặt (một trong SLOW_SPEEDS). */
   function slowSpeed() {
     const v = Number(cfg().slowSpeed);
     return SLOW_SPEEDS.includes(v) ? v : SLOW_DEFAULT;
@@ -253,17 +254,22 @@
 
   // ---------- Bộ đệm trạng thái & Blob URL cho Kokoro-82M ----------
   let neuralProbe = { at: 0, info: null, inflight: null };
+  let neuralGen = 0;                // tăng mỗi lần xoá đệm: lượt hỏi trạng thái cũ còn đang bay không ghi đè
+  const neuralReady = () => !!(neuralProbe.info && neuralProbe.info.state === 'ready');
   const blobCache = new Map();
   const blobInflight = new Map();   // cacheKey → Promise<blob URL>: lần bấm dùng lại lượt tải trước đang chạy
   let warmAsked = false;
 
+  const revokeUrl = (url) => {
+    try { if (win.URL && typeof win.URL.revokeObjectURL === 'function') win.URL.revokeObjectURL(url); } catch { /* bỏ qua */ }
+  };
+
   function resetNeuralCache() {
+    neuralGen += 1;
     neuralProbe = { at: 0, info: null, inflight: null };
     blobInflight.clear();
     warmAsked = false;
-    for (const url of blobCache.values()) {
-      try { if (win.URL && typeof win.URL.revokeObjectURL === 'function') win.URL.revokeObjectURL(url); } catch { /* bỏ qua */ }
-    }
+    for (const url of blobCache.values()) revokeUrl(url);
     blobCache.clear();
   }
 
@@ -277,22 +283,25 @@
       return neuralProbe.info;
     }
     if (!force && neuralProbe.inflight) return neuralProbe.inflight;
+    const gen = neuralGen;
     neuralProbe.inflight = (async () => {
       try {
         // Kiểm tra /api/sw-status trước (luôn HTTP 200) để không sinh lỗi đỏ 503 khi engine chưa chạy.
         const eng = await TA.sw.status();
         if (!eng || eng.state !== 'ready') {
           const info = { state: eng ? eng.state : 'stopped', message: (eng && eng.message) || '' };
-          neuralProbe = { at: Date.now(), info, inflight: null };
+          if (gen === neuralGen) neuralProbe = { at: Date.now(), info, inflight: null };
           return info;
         }
         const info = await TA.sw.ttsStatus();
-        neuralProbe = { at: Date.now(), info, inflight: null };
-        maybeWarm(info);
+        if (gen === neuralGen) {
+          neuralProbe = { at: Date.now(), info, inflight: null };
+          maybeWarm(info);
+        }
         return info;
       } catch {
         const info = { state: 'error', message: '' };
-        neuralProbe = { at: Date.now(), info, inflight: null };
+        if (gen === neuralGen) neuralProbe = { at: Date.now(), info, inflight: null };
         return info;
       }
     })();
@@ -325,8 +334,13 @@
       const oldest = blobCache.keys().next().value;
       const oldUrl = blobCache.get(oldest);
       blobCache.delete(oldest);
-      try { if (win.URL && typeof win.URL.revokeObjectURL === 'function') win.URL.revokeObjectURL(oldUrl); } catch { /* bỏ qua */ }
+      revokeUrl(oldUrl);
     }
+  }
+  /** Tệp không phát được: bỏ khỏi bộ đệm và thu hồi URL để lần bấm sau tải lại. */
+  function dropBlobUrl({ key, url }) {
+    blobCache.delete(key);
+    revokeUrl(url);
   }
 
   // ---------- Phát ----------
@@ -484,7 +498,7 @@
     const ok = await playFile(first.url, 1);
     if (my !== seq) return { ok: false, cancelled: true };
     if (!ok) {
-      blobCache.delete(first.key);
+      dropBlobUrl(first);
       return null;
     }
     if (pieces.length > 1) {
@@ -497,7 +511,8 @@
           if (my !== seq || !got) return;
           next = i + 1 < pieces.length ? fetchPiece(i + 1).catch(() => null) : null;
           const fine = await playFile(got.url, 1);
-          if (my !== seq || !fine) return;
+          if (my !== seq) return;
+          if (!fine) { dropBlobUrl(got); return; }
         }
         if (pending === ctrl) pending = null;
       })();
@@ -643,6 +658,8 @@
     };
   }
 
+  const playWord = (w, o = {}) => say(w, { kind: 'word', ...o });
+
   TA.speech = {
     ACCENTS, LANG, NAME, SPEEDS, SLOW, SLOW_SPEEDS, NEURAL_VOICES, slowSpeed, slowLabel, speedText,
     isSapi, isMicrosoftLocal, voiceTier, voiceScore, rateFor, accentOf, isSingleWord,
@@ -650,6 +667,6 @@
     recordings, audioChoice, accentsAvailable, nextAccent, resetTurn,
     voices, loadVoices, onVoices, hasLocalEnglish, env, canSpeak, cfg,
     neuralStatus, resetNeuralCache, splitSentences,
-    say, stop, playFile, speakTTS, prefetch,
+    say, play: say, playWord, stop, playFile, speakTTS, prefetch,
   };
 })(window.TA);

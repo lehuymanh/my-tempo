@@ -405,9 +405,12 @@
     document.addEventListener('click', onAnchorClick);
     TA.bus.on('store:change', (p) => {
       if (p && p.quiet) return;
-      // Đồng bộ từ tab khác, hoặc trang keepDom đang có chữ chưa lưu: không vẽ đè, chỉ cập nhật điều hướng
-      const external = !!(p && p.reason === 'external');
-      if ((external || guardKeepDom) && leaveGuard && leaveGuard(current ? current.path : '/')) {
+      const reason = p && p.reason;
+      // Đồng bộ từ tab khác, hoặc trang keepDom đang có chữ chưa lưu: không vẽ đè, chỉ cập nhật điều hướng.
+      // Thay hoặc xoá cả dữ liệu (khôi phục sao lưu, Xoá dữ liệu) thì luôn vẽ lại: nội dung cũ không còn nữa.
+      const external = reason === 'external';
+      const keepDom = guardKeepDom && reason !== 'replace' && reason !== 'reset';
+      if ((external || keepDom) && leaveGuard && leaveGuard(current ? current.path : '/')) {
         TA.bus.emit('nav:sync');
         if (!syncNotified) {
           syncNotified = true;
@@ -433,8 +436,21 @@
     render({ keepScroll: true });
   }
 
+  /** Đang ở phòng thi chế độ Thi thật hoặc phòng luyện Speaking/Writing (giữ yên tĩnh). */
+  function isExamLocked() {
+    try {
+      if (!current || !current.page) return false;
+      if (current.page.id === 'sw-speaking-practice' || current.page.id === 'sw-writing-practice') return true;
+      if (current.page.id !== 'exam') return false;
+      const st = TA.store && TA.store.get ? TA.store.get() : null;
+      const ex = st && TA.exercises && TA.exercises.get(st, current.params && current.params.id);
+      const run = ex && ex.examRun;
+      return !!run && run.mode !== 'luyen';
+    } catch { return false; }
+  }
+
   TA.router = {
-    start, navigate, render, refresh,
+    start, navigate, render, refresh, isExamLocked,
     setPageTop(fn) { pageTop = typeof fn === 'function' ? fn : null; },
     get current() { return current; },
     parseHash, focusKey, findByKey,

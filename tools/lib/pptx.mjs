@@ -59,7 +59,7 @@ function mediaName(dir, target, data, used) {
     if (used.has(name) && used.get(name) !== target) continue;
     if (!dir) return name;
     let old;
-    try { old = fs.readFileSync(path.join(dir, name)); } catch (e) { if (e.code === 'ENOENT') return name; continue; }
+    try { old = fs.readFileSync(path.join(dir, name)); } catch (e) { if (e.code === 'ENOENT') return name; throw e; }
     if (data && old.equals(data)) return name;
   }
 }

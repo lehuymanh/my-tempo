@@ -438,19 +438,22 @@
    * Trả về { segment, shownS, topupS, cutAt } hoặc null nếu mark không thuộc đoạn nào.
    */
   function countdownPlan(play, mark, targetS) {
-    if (!Array.isArray(play) || typeof mark !== 'number' || !Number.isFinite(mark) || !(targetS > 0)) {
+    const m = Number(mark);
+    const t = Number(targetS);
+    if (!Array.isArray(play) || mark == null || mark === '' || !Number.isFinite(m) || !Number.isFinite(t) || !(t > 0)) {
       return null;
     }
     for (let i = 0; i < play.length; i++) {
       const seg = play[i];
       if (!Array.isArray(seg) || seg.length < 2) continue;
-      const [start, end] = seg;
-      if (mark >= start - 1e-6 && mark < end) {
-        const shown = end - mark;
-        if (shown > targetS) {
-          return { segment: i, shownS: targetS, topupS: 0, cutAt: mark + targetS };
+      const start = Number(seg[0]);
+      const end = Number(seg[1]);
+      if (m >= start - 1e-6 && m < end) {
+        const shown = end - m;
+        if (shown > t) {
+          return { segment: i, shownS: t, topupS: 0, cutAt: Math.round((m + t) * 100) / 100 };
         }
-        return { segment: i, shownS: shown, topupS: targetS - shown, cutAt: null };
+        return { segment: i, shownS: Math.round(shown * 100) / 100, topupS: Math.round((t - shown) * 100) / 100, cutAt: null };
       }
     }
     return null;

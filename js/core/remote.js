@@ -202,7 +202,7 @@
   // Hộp thư đi: thao tác chưa được máy chủ nhận (lỗi, mất kết nối, rời trang lúc đang gửi) cất ở đây để lần mở trang sau
   // gửi lại. Gửi lại không nhân đôi: put/del ghi đè theo id, lượt ôn có khoá UNIQUE (t, thẻ, điểm) ở tools/lib/db.mjs.
   const OUTBOX = 'nhip-toeic:outbox';
-  let rev = 0, lastChars = 0, chain = Promise.resolve(), unacked = [], offline = false;
+  let rev = 0, lastChars = 0, chain = Promise.resolve(), unacked = [], offline = false, queuedFull = 0;
   let started = false;   // sau ready(): SSE mới được nạp lại trạng thái
   let stale = false;     // có thay đổi của nơi khác chưa nạp (bỏ qua lúc còn thao tác chờ gửi)
   let resync = false;    // trạng thái trong trang thiếu thao tác gửi muộn từ hộp thư đi: nạp lại sau khi gửi xong
@@ -277,26 +277,40 @@
       if (tracker.pending()) unacked = unacked.concat(tracker.flush(state));
       if (unacked.length) writeOutbox();
     },
-    async replaceAll(state) {
-      tracker.reset();
-      unacked = [];
-      dropOutbox();
-      const j = await post('/api/import', { client: api.client, data: state });
-      rev = j.rev;
-      seen.clear();
+    replaceAll(state) {
+      queuedFull += 1;
+      const p = chain.then(async () => {
+        const j = await post('/api/import', { client: api.client, data: state });
+        tracker.reset();
+        unacked = [];
+        dropOutbox();
+        rev = j.rev;
+        stale = false;
+        resync = false;
+        seen.clear();
+      }).finally(() => { queuedFull -= 1; });
+      chain = p.catch(() => {});
+      return p;
     },
     /**
      * Cài đặt → Xoá dữ liệu: máy chủ xoá dữ liệu học, tệp đính kèm, và tuỳ chọn bài Nói & Viết (sw), bản sao lưu (backups)
      * trong một yêu cầu (POST /api/reset); books: sách Từ điển Hình ảnh đã nhập; content: bài học, bộ đề đã thêm. Trả về phản hồi của máy chủ: { removed, safetyBackup, notRemoved }.
      */
-    async resetAll(state, { sw = false, backups = false, books = false, content = false } = {}) {
-      tracker.reset();
-      unacked = [];
-      dropOutbox();
-      const j = await post('/api/reset', { client: api.client, data: state, sw: !!sw, backups: !!backups, books: !!books, content: !!content });
-      rev = j.rev;
-      seen.clear();
-      return j;
+    resetAll(state, { sw = false, backups = false, books = false, content = false } = {}) {
+      queuedFull += 1;
+      const p = chain.then(async () => {
+        const j = await post('/api/reset', { client: api.client, data: state, sw: !!sw, backups: !!backups, books: !!books, content: !!content });
+        tracker.reset();
+        unacked = [];
+        dropOutbox();
+        rev = j.rev;
+        stale = false;
+        resync = false;
+        seen.clear();
+        return j;
+      }).finally(() => { queuedFull -= 1; });
+      chain = p.catch(() => {});
+      return p;
     },
     bytes() { return lastChars * 2; },
     async clear() {},
@@ -386,7 +400,7 @@
     clearTimeout(retryTimer);
     retryTimer = null;
     if (!unacked.length) dropOutbox();
-    if (stale || resync) catchUp();
+    if ((stale || resync) && !queuedFull) catchUp();
   }
 
   async function send(ops) {

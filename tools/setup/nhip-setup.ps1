@@ -23,6 +23,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+if (Test-Path Env:\PSModulePath) { Remove-Item Env:\PSModulePath -ErrorAction SilentlyContinue }
 if ($Viec -eq 'BaoCao') {
   Add-Type -AssemblyName System.Windows.Forms
   $lines = [IO.File]::ReadAllLines($Tep, [Text.Encoding]::UTF8)

@@ -40,7 +40,7 @@
   // Giá trị hợp lệ của cài đặt ôn tập và phát âm (dữ liệu sửa tay hoặc bản cũ được đưa về giá trị gần nhất)
   const ACCENTS = ['us', 'uk', 'au', 'ca'];
   const SPEEDS = [0.6, 0.8, 0.9, 1, 1.2];
-  const SLOW_SPEEDS = [0.6, 0.7, 0.8, 0.9];   // nút "Nghe chậm" (Cài đặt → Phát âm)
+  const SLOW_SPEEDS = [0.6, 0.7, 0.75, 0.8, 0.85, 0.9];   // nút "Nghe chậm" (Cài đặt → Phát âm)
   const EXTRA_CARDS = ['none', 'rev', 'listen', 'cloze', 'forms'];
   // Chép chính tả: gõ hết · chữ cái đầu · điền khuyết
   const DICTATION_MODES = ['full', 'first', 'cloze'];
@@ -98,7 +98,7 @@
     return {
       accent: 'us',            // 'us' | 'uk' | 'au' | 'ca' | 'rotate'
       speed: 1,                // 0,6 | 0,8 | 0,9 | 1 | 1,2
-      slowSpeed: 0.8,          // nút "Nghe chậm": 0,6 | 0,7 | 0,8 | 0,9
+      slowSpeed: 0.8,          // nút "Nghe chậm": một trong SLOW_SPEEDS
       allowOnline: false,      // giọng trực tuyến (gửi chữ tới Google/Microsoft)
       allowOnlineSentences: false, // cho phép giọng trực tuyến đọc cả câu ví dụ khi allowOnline bật
       preferRecordings: true,  // ưu tiên bản ghi người thật (vocab.audio) khi thẻ có bản ghi
@@ -123,13 +123,16 @@
     st.gradeButtons = Number(st.gradeButtons) === 4 ? 4 : 2;
     if (!EXTRA_CARDS.includes(st.extraCard)) st.extraCard = d.extraCard;
     const sp = st.speech && typeof st.speech === 'object' ? st.speech : {};
+    // speechSlowRate: tên trường cũ của bản thử v8 trên nhánh main; giữ lựa chọn đó rồi bỏ trường
+    const slow = [sp.slowSpeed, st.speechSlowRate].map(Number).find((v) => SLOW_SPEEDS.includes(v));
+    delete st.speechSlowRate;
     const ds = defaultSpeech();
     const voices = sp.voices && typeof sp.voices === 'object' ? sp.voices : {};
     const nv = sp.neuralVoices && typeof sp.neuralVoices === 'object' ? sp.neuralVoices : {};
     st.speech = {
       accent: [...ACCENTS, 'rotate'].includes(sp.accent) ? sp.accent : ds.accent,
       speed: SPEEDS.includes(Number(sp.speed)) ? Number(sp.speed) : ds.speed,
-      slowSpeed: SLOW_SPEEDS.includes(Number(sp.slowSpeed)) ? Number(sp.slowSpeed) : ds.slowSpeed,
+      slowSpeed: slow || ds.slowSpeed,
       allowOnline: sp.allowOnline === true,
       allowOnlineSentences: sp.allowOnlineSentences === true,
       preferRecordings: bool(sp.preferRecordings, ds.preferRecordings),
@@ -363,19 +366,28 @@
   }
 
   function replace(next) {
-    mutGen += 1;
-    const gen = mutGen;
+    const migrated = migrate(next);
     persist.cancel();
-    state = migrate(next);
-    setSaveState('saving');
     if (typeof TA.storage.main.replaceAll === 'function') {
       // Máy chủ: thay cả CSDL trong một giao dịch (khôi phục sao lưu, dữ liệu mẫu)
-      TA.storage.main.replaceAll(state).then(() => {
-        if (gen > savedGen) savedGen = gen;
-        if (mutGen === savedGen) setSaveState('saved');
-      }, (err) => setSaveState('error', (err && err.userMessage) || 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.'));
-    } else persist.flush();
+      setSaveState('saving');
+      return TA.storage.main.replaceAll(migrated).then(() => {
+        mutGen += 1;
+        savedGen = mutGen;
+        state = migrated;
+        setSaveState('saved');
+        TA.bus.emit('store:change', { reason: 'replace' });
+      }, (err) => {
+        setSaveState('error', (err && err.userMessage) || 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.');
+        throw err;
+      });
+    }
+    mutGen += 1;
+    state = migrated;
+    setSaveState('saving');
+    const p = Promise.resolve(persist.flush());
     TA.bus.emit('store:change', { reason: 'replace' });
+    return p;
   }
 
   /**

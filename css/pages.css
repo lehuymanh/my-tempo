@@ -190,7 +190,6 @@
 }
 .subnav__badge--neutral { background: var(--surface-3); color: var(--ink-2); }
 .subnav__link[aria-current="page"] .subnav__badge--neutral { background: var(--accent-soft); color: var(--accent-text); }
-.subnav__badge[hidden] { display: none; }
 
 /* Thanh các trang cùng nhóm điều hướng (TA.nav.subnav), đặt đầu trang. Điện thoại: một hàng cuộn ngang, không xuống dòng. */
 .section-nav { display: flex; width: fit-content; max-width: 100%; }
@@ -769,7 +768,6 @@
 .review-notice { margin-bottom: var(--sp-6); }
 /* Ảnh ở mặt sau thẻ và trong chi tiết từ: nhỏ, sau khi đã tự nhớ */
 .card-img { margin: var(--sp-2) 0 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.card-img[hidden] { display: none; }
 .card-img img { display: block; max-width: min(380px, 100%); max-height: 280px; width: auto; height: auto; border-radius: var(--r-md); background: var(--surface-2); object-fit: contain; }
 .card-img figcaption { max-width: 40ch; font-size: var(--fs-xs); color: var(--ink-3); text-align: center; overflow-wrap: anywhere; }
 /* Họ từ (vocab.family) */
@@ -1637,7 +1635,6 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   min-width: 0;
 }
 .note-toolbar::-webkit-scrollbar { display: none; }
-.note-toolbar[hidden] { display: none; }
 .note-toolbar__tools {
   display: inline-flex;
   align-items: center;
@@ -1684,7 +1681,6 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
 .note-workspace { display: grid; gap: var(--sp-4); min-width: 0; }
 .note-workspace[data-workspace-mode="split"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-6); align-items: start; }
 .note-pane { display: grid; gap: 6px; min-width: 0; }
-.note-pane[hidden] { display: none; }
 
 .note-prompt {
   padding: var(--sp-3) var(--sp-4);
@@ -1774,7 +1770,6 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   border-top: 1px solid var(--line);
 }
 .note-save-hint, [data-note-dirty] { display: inline-block; color: var(--warn); font-weight: 500; white-space: nowrap; }
-.note-save-hint[hidden], [data-note-dirty][hidden] { display: none; }
 [data-note-wc] { white-space: nowrap; flex: none; font-variant-numeric: tabular-nums; }
 
 /* Mermaid SVG Framed Studio Block (Mẫu 2), Ảnh ghi chú, Lightbox & Checklist trong Markdown */
@@ -2151,7 +2146,6 @@ dialog.mm-lightbox-dialog::backdrop {
   .sel-card-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
 }
 .sel-card-btn:focus-visible { outline: none; box-shadow: var(--shadow-2), var(--ring); }
-.sel-card-btn[hidden] { display: none; }
 
 @media (max-width: 960px) {
   .note-row { grid-template-columns: 22px minmax(0, 1fr); gap: 6px var(--sp-2); }
@@ -2277,7 +2271,6 @@ dialog.mm-lightbox-dialog::backdrop {
   color: var(--accent-text);
   min-height: 24px;
 }
-.quick-note__status[hidden] { display: none !important; }
 .quick-note__link {
   display: inline-flex;
   align-items: center;
@@ -2431,9 +2424,7 @@ dialog.mm-lightbox-dialog::backdrop {
   color: var(--accent-text);
 }
 .ab-loop__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ab-loop__clear[hidden] { display: none !important; }
 .ab-loop__range { white-space: nowrap; }
-.exam-review-replay[hidden] { display: none !important; }
 .exam-review-replay__bar audio { flex: 1 1 220px; min-width: 0; max-width: 100%; }
 
 @media (hover: hover) and (pointer: fine) {
@@ -3618,5 +3609,4 @@ dialog.mm-lightbox-dialog::backdrop {
 .hist-sec--writing .hist-part { --stripe: var(--info); }
 .hist-part__max { font-size: var(--fs-sm); font-weight: 500; color: var(--ink-3); margin-left: 2px; }
 .sw-overview { display: flex; flex-direction: column; gap: var(--sp-4); }
-.sw-overview[hidden] { display: none; }
 .sw-ov-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--sp-4); }

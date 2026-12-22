@@ -13,6 +13,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 import wave
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -34,8 +35,9 @@ HF_COMMIT = "1939ad2a8e416c0acfeecc08a694d14ef25f2231"
 SAMPLE_RATE = 24000
 MAX_TTS_CHARS = 800
 CACHE_MAX_FILES = 400
-# Part of the WAV cache key: "v2" drops audio cached before the NaN fix (some of it was silent).
-CACHE_TAG = "v2"
+# Part of the WAV cache key: "v2" dropped audio cached before the NaN fix (some of it was silent);
+# "v3" drops audio cached before acronyms (KPI) and ordinals (21st) were phonemized correctly.
+CACHE_TAG = "v3"
 # Speed offsets tried when the fp16 model returns NaN for a chunk (see TtsEngine._speak_chunk).
 NAN_SPEED_NUDGES = (0.02, -0.02, 0.04, -0.04, 0.06)
 VOICE_PACK_BYTES = 510 * 256 * 4  # 522240 bytes: (510, 256) float32
@@ -342,7 +344,10 @@ class TtsEngine:
         # optimized graph described above load_session_with_optimized_cache().
         self._session_factory = session_factory
         self._url_opener = url_opener or _default_opener
-        self._lock = threading.Lock()
+        # Reentrant: _schedule_unload() and unload() also run while the lock is already held.
+        self._lock = threading.RLock()
+        self._busy_lock = threading.Lock()
+        self._synthesizing = 0
         self._session: Any = None
         self._session_variant: str | None = None
         self._session_source: str | None = None
@@ -373,6 +378,14 @@ class TtsEngine:
             "message": "",
             "error": "",
         }
+
+    def busy(self) -> bool:
+        """True while downloading model files or synthesizing audio."""
+        with self._dl_lock:
+            if self._dl_state["running"]:
+                return True
+        with self._busy_lock:
+            return self._synthesizing > 0
 
     @property
     def folder(self) -> Path:
@@ -654,27 +667,34 @@ class TtsEngine:
         if not chunks:
             raise TtsError("Không có nội dung tiếng Anh đọc được.")
 
-        with self._lock:
-            sess, pack, _ = self._ensure_loaded(voice_art.voice_id)
-            segments: list[np.ndarray] = []
-            gap = np.zeros(int(SAMPLE_RATE * 0.15), dtype=np.float32)
-            for idx, ids in enumerate(chunks):
-                if idx > 0:
-                    segments.append(gap)
-                segments.append(self._speak_chunk(sess, pack, ids, sp))
-            self._last_used = time.monotonic()
-
-        self._schedule_unload()
+        with self._busy_lock:
+            self._synthesizing += 1
+        try:
+            with self._lock:
+                sess, pack, _ = self._ensure_loaded(voice_art.voice_id)
+                segments: list[np.ndarray] = []
+                gap = np.zeros(int(SAMPLE_RATE * 0.15), dtype=np.float32)
+                for idx, ids in enumerate(chunks):
+                    if idx > 0:
+                        segments.append(gap)
+                    segments.append(self._speak_chunk(sess, pack, ids, sp))
+                self._last_used = time.monotonic()
+                self._schedule_unload()
+        finally:
+            with self._busy_lock:
+                self._synthesizing -= 1
         audio = np.concatenate(segments) if len(segments) > 1 else segments[0]
         wav_bytes = _encode_wav(audio, SAMPLE_RATE)
 
+        # Unique name: two requests for the same sentence must not write the same .part file.
+        part = self.cache_dir / f"{cache_key}.{uuid.uuid4().hex[:8]}.wav.part"
         try:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
-            part = self.cache_dir / f"{cache_key}.wav.part"
             part.write_bytes(wav_bytes)
             os.replace(part, cache_path)
             self._prune_cache()
         except OSError as exc:
+            _remove_quietly(part)
             log.warning("could not cache TTS audio: %s", type(exc).__name__)
         return wav_bytes
 
@@ -783,6 +803,7 @@ class TtsEngine:
                 self._verified.clear()
                 self._error = ""
             self._set_state(gen, running=False, message=f"Đã tải xong {art.label}.", error="")
+            self.warmup()  # never raises; the first "listen" after a download is then fast
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             err_msg = f"Không tải được giọng đọc ({exc}). Kiểm tra kết nối mạng rồi thử lại."
             self._set_state(gen, running=False, error=err_msg, message=err_msg)
@@ -815,50 +836,55 @@ class TtsEngine:
         with self._dl_lock:
             if self._dl_state["running"]:
                 raise TtsBusy("Đang tải giọng đọc; hãy huỷ tải trước khi xoá.")
-        self.unload()
-        with self._lock:
-            self._verified.clear()
-        dest = user_tts_dir(self.cfg)
-        for art in VARIANTS.values():
-            (dest / art.filename).unlink(missing_ok=True)
-            if dest.is_dir():
-                for p in dest.glob(f"{art.filename}*.part"):
-                    p.unlink(missing_ok=True)
-        vdir = dest / "voices"
-        if vdir.is_dir():
-            for p in vdir.glob("*.bin*"):
-                p.unlink(missing_ok=True)
-        if self.cache_dir.is_dir():
-            for p in self.cache_dir.glob("*.wav*"):
-                p.unlink(missing_ok=True)
-        if self.optimized_dir.is_dir():
-            for p in self.optimized_dir.iterdir():
-                if p.is_file():
-                    p.unlink(missing_ok=True)
-        self._error = ""
+            # Both locks: no download can start and no synthesis can load a file being deleted.
+            with self._lock:
+                self._unload_locked()
+                self._verified.clear()
+                dest = user_tts_dir(self.cfg)
+                for art in VARIANTS.values():
+                    (dest / art.filename).unlink(missing_ok=True)
+                    if dest.is_dir():
+                        for p in dest.glob(f"{art.filename}*.part"):
+                            p.unlink(missing_ok=True)
+                vdir = dest / "voices"
+                if vdir.is_dir():
+                    for p in vdir.glob("*.bin*"):
+                        p.unlink(missing_ok=True)
+                if self.cache_dir.is_dir():
+                    for p in self.cache_dir.glob("*.wav*"):
+                        p.unlink(missing_ok=True)
+                if self.optimized_dir.is_dir():
+                    for p in self.optimized_dir.iterdir():
+                        if p.is_file():
+                            p.unlink(missing_ok=True)
+                self._error = ""
         return self.status()
+
+    def _unload_locked(self) -> None:
+        self._session = None
+        self._session_variant = None
+        self._session_source = None
+        self._voice_packs.clear()
+        if self._timer:
+            self._timer.cancel()
+            self._timer = None
 
     def unload(self) -> None:
         with self._lock:
-            self._session = None
-            self._session_variant = None
-            self._session_source = None
-            self._voice_packs.clear()
-            if self._timer:
-                self._timer.cancel()
-                self._timer = None
+            self._unload_locked()
 
     def _schedule_unload(self) -> None:
-        if self.unload_after_idle_s <= 0:
-            self.unload()
-            return
-        if self._timer:
-            self._timer.cancel()
+        with self._lock:
+            if self.unload_after_idle_s <= 0:
+                self._unload_locked()
+                return
+            if self._timer:
+                self._timer.cancel()
 
-        def check() -> None:
-            if time.monotonic() - self._last_used >= self.unload_after_idle_s:
-                self.unload()
+            def check() -> None:
+                if time.monotonic() - self._last_used >= self.unload_after_idle_s:
+                    self.unload()
 
-        self._timer = threading.Timer(self.unload_after_idle_s + 1, check)
-        self._timer.daemon = True
-        self._timer.start()
+            self._timer = threading.Timer(self.unload_after_idle_s + 1, check)
+            self._timer.daemon = True
+            self._timer.start()

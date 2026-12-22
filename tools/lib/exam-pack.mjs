@@ -9,6 +9,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { crc32Update, crc32End, findEnd, parseCentralDir } from './zip.mjs';
+import { renameAtomicSync } from './fs-atomic.mjs';
 
 export const KIND = 'nhip-goi-de';
 export const MANIFEST = 'nhip-goi-de.json';
@@ -21,29 +23,14 @@ const MAX_ZIP = 2 * 1024 * MB;
 
 const bad = (msg) => { const e = new Error(msg); e.status = 400; return e; };
 
-let CRC_TABLE = null;
-function crc32(buf, crc = 0xffffffff) {
-  if (!CRC_TABLE) {
-    CRC_TABLE = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-      CRC_TABLE[n] = c >>> 0;
-    }
-  }
-  for (let i = 0; i < buf.length; i++) crc = CRC_TABLE[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
-  return crc >>> 0;
-}
-const crcEnd = (crc) => (crc ^ 0xffffffff) >>> 0;
-
 function fileCrc(file) {
   return new Promise((resolve, reject) => {
     let crc = 0xffffffff;
     let size = 0;
     const rs = fs.createReadStream(file);
-    rs.on('data', (c) => { crc = crc32(c, crc); size += c.length; });
+    rs.on('data', (c) => { crc = crc32Update(c, crc); size += c.length; });
     rs.on('error', reject);
-    rs.on('end', () => resolve({ crc: crcEnd(crc), size }));
+    rs.on('end', () => resolve({ crc: crc32End(crc), size }));
   });
 }
 
@@ -105,33 +92,19 @@ function listZip(zipPath) {
     if (size < 22 || size > MAX_ZIP) throw bad(size > MAX_ZIP ? 'gói đề lớn hơn 2 GB' : 'không phải tệp ZIP');
     const tailLen = Math.min(size, 256 * 1024);
     const tail = Buffer.alloc(tailLen);
-    fs.readSync(fd, tail, 0, tailLen, size - tailLen);
-    let end = -1;
-    for (let i = tail.length - 22; i >= 0; i--) if (tail.readUInt32LE(i) === 0x06054b50) { end = i; break; }
+    if (fs.readSync(fd, tail, 0, tailLen, size - tailLen) !== tailLen) throw bad('không đọc được cuối tệp ZIP');
+    const end = findEnd(tail);
     if (end < 0) throw bad('không phải tệp ZIP');
     const count = tail.readUInt16LE(end + 10);
     const cdSize = tail.readUInt32LE(end + 12);
     const cdOff = tail.readUInt32LE(end + 16);
+    if (count === 0xffff || cdOff === 0xffffffff) throw bad('tệp ZIP64 chưa được hỗ trợ');
     if (count > 20000) throw bad('gói đề có quá nhiều tệp');
+    const MAX_CD = 64 * MB;
+    if (cdSize > MAX_CD || cdOff > size || cdSize > size - cdOff) throw bad('thư mục zip bị hỏng');
     const cd = Buffer.alloc(cdSize);
-    fs.readSync(fd, cd, 0, cdSize, cdOff);
-    const entries = [];
-    let p = 0;
-    for (let n = 0; n < count; n++) {
-      if (p + 46 > cd.length || cd.readUInt32LE(p) !== 0x02014b50) throw bad('thư mục zip bị hỏng');
-      const method = cd.readUInt16LE(p + 10);
-      const crc = cd.readUInt32LE(p + 16);
-      const compSize = cd.readUInt32LE(p + 20);
-      const usize = cd.readUInt32LE(p + 24);
-      const nameLen = cd.readUInt16LE(p + 28);
-      const extraLen = cd.readUInt16LE(p + 30);
-      const commentLen = cd.readUInt16LE(p + 32);
-      const localOff = cd.readUInt32LE(p + 42);
-      const name = cd.toString('utf8', p + 46, p + 46 + nameLen);
-      if (!name.endsWith('/')) entries.push({ name, method, crc, size: usize, compSize, offset: localOff });
-      p += 46 + nameLen + extraLen + commentLen;
-    }
-    return entries;
+    if (fs.readSync(fd, cd, 0, cdSize, cdOff) !== cdSize) throw bad('thư mục zip bị hỏng');
+    return parseCentralDir(cd, count, { onError: (msg) => bad(msg) });
   } finally { fs.closeSync(fd); }
 }
 
@@ -151,12 +124,12 @@ function extractStored(zipPath, entry, dest) {
       const n = fs.readSync(fd, buf, 0, Math.min(buf.length, left), pos);
       if (!n) throw bad(`mục ${entry.name} ngắn hơn khai báo`);
       const slice = buf.subarray(0, n);
-      crc = crc32(slice, crc);
+      crc = crc32Update(slice, crc);
       fs.writeSync(out, slice);
       pos += n;
       left -= n;
     }
-    if (crcEnd(crc) !== entry.crc) throw bad(`mục ${entry.name} sai mã CRC`);
+    if (crc32End(crc) !== entry.crc) throw bad(`mục ${entry.name} sai mã CRC`);
   } catch (e) {
     if (out >= 0) { fs.closeSync(out); out = -1; }
     fs.rmSync(dest, { force: true });
@@ -171,14 +144,16 @@ function readStored(zipPath, entry, max) {
   if (entry.size > max) throw bad(`${entry.name} quá lớn`);
   const fd = fs.openSync(zipPath, 'r');
   try {
+    const fileSize = fs.fstatSync(fd).size;
+    if (entry.offset + 30 > fileSize) throw bad(`${entry.name} bị cắt cụt`);
     const local = Buffer.alloc(30);
-    fs.readSync(fd, local, 0, 30, entry.offset);
+    if (fs.readSync(fd, local, 0, 30, entry.offset) !== 30) throw bad(`${entry.name} không đọc được`);
     if (local.readUInt32LE(0) !== 0x04034b50 || local.readUInt16LE(8) !== 0) throw bad(`${entry.name} không đọc được`);
     const start = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
+    if (start + entry.size > fileSize) throw bad(`${entry.name} ngắn hơn khai báo`);
     const buf = Buffer.alloc(entry.size);
-    fs.readSync(fd, buf, 0, entry.size, start);
-    let crc = 0xffffffff;
-    crc = crcEnd(crc32(buf, crc));
+    if (fs.readSync(fd, buf, 0, entry.size, start) !== entry.size) throw bad(`${entry.name} ngắn hơn khai báo`);
+    const crc = crc32End(crc32Update(buf));
     if (crc !== entry.crc) throw bad(`${entry.name} sai mã CRC`);
     return buf;
   } finally { fs.closeSync(fd); }
@@ -228,7 +203,7 @@ export async function packExam({ sessionDir, mediaDir, out, now = new Date(), on
   try {
     let n = 0;
     for (const e of all) {
-      const hashed = e.path ? await fileCrc(e.path) : { crc: crcEnd(crc32(e.data)), size: e.data.length };
+      const hashed = e.path ? await fileCrc(e.path) : { crc: crc32End(crc32Update(e.data)), size: e.data.length };
       if (offset > 0xfffffff0) throw bad('gói đề vượt quá 4 GB');
       const nameBuf = Buffer.from(e.name, 'utf8');
       const flags = /[^\x20-\x7e]/.test(e.name) ? 0x0800 : 0;
@@ -276,7 +251,7 @@ export async function packExam({ sessionDir, mediaDir, out, now = new Date(), on
     await writeBuf(stream, cd);
     await writeBuf(stream, end);
     await new Promise((resolve, reject) => stream.end((e) => (e ? reject(e) : resolve())));
-    fs.renameSync(tmp, dest);
+    renameAtomicSync(tmp, dest);
   } catch (e) {
     stream.destroy();
     fs.rmSync(tmp, { force: true });
@@ -324,6 +299,15 @@ const stamp = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate(
  */
 export async function installExamPack(zipPath, { root, build = null, now = new Date() }) {
   const entries = listZip(zipPath);
+  let totalUncompressed = 0;
+  const seenLower = new Set();
+  for (const e of entries) {
+    totalUncompressed += e.size;
+    if (totalUncompressed > MAX_ZIP) throw bad('gói đề giải nén vượt quá 2 GB');
+    const low = e.name.toLowerCase();
+    if (seenLower.has(low)) throw bad(`gói có mục trùng tên (không phân biệt hoa/thường): ${e.name}`);
+    seenLower.add(low);
+  }
   const byName = new Map(entries.map((e) => [e.name, e]));
   const manE = byName.get(MANIFEST);
   const sesE = byName.get('session.json');
@@ -384,10 +368,10 @@ export async function installExamPack(zipPath, { root, build = null, now = new D
     }
     fs.mkdirSync(path.dirname(sessionDest), { recursive: true });
     fs.mkdirSync(path.dirname(mediaDest), { recursive: true });
-    if (fs.existsSync(sessionDest)) { fs.renameSync(sessionDest, sessionBak); backedSession = true; }
-    if (fs.existsSync(mediaDest)) { fs.renameSync(mediaDest, mediaBak); backedMedia = true; }
-    fs.renameSync(stageSession, sessionDest); movedSession = true;
-    fs.renameSync(stageMedia, mediaDest); movedMedia = true;
+    if (fs.existsSync(sessionDest)) { renameAtomicSync(sessionDest, sessionBak); backedSession = true; }
+    if (fs.existsSync(mediaDest)) { renameAtomicSync(mediaDest, mediaBak); backedMedia = true; }
+    renameAtomicSync(stageSession, sessionDest); movedSession = true;
+    renameAtomicSync(stageMedia, mediaDest); movedMedia = true;
     if (build) {
       const built = await build();
       if (!built || built.ok === false) {
@@ -397,10 +381,10 @@ export async function installExamPack(zipPath, { root, build = null, now = new D
       }
     }
   } catch (e) {
-    if (movedMedia && fs.existsSync(mediaDest)) fs.rmSync(mediaDest, { recursive: true, force: true });
-    if (movedSession && fs.existsSync(sessionDest)) fs.rmSync(sessionDest, { recursive: true, force: true });
-    if (backedSession && fs.existsSync(sessionBak) && !fs.existsSync(sessionDest)) fs.renameSync(sessionBak, sessionDest);
-    if (backedMedia && fs.existsSync(mediaBak) && !fs.existsSync(mediaDest)) fs.renameSync(mediaBak, mediaDest);
+    try { if (movedMedia && fs.existsSync(mediaDest)) fs.rmSync(mediaDest, { recursive: true, force: true }); } catch { /* giữ luồng khôi phục */ }
+    try { if (movedSession && fs.existsSync(sessionDest)) fs.rmSync(sessionDest, { recursive: true, force: true }); } catch { /* giữ luồng khôi phục */ }
+    try { if (backedSession && fs.existsSync(sessionBak) && !fs.existsSync(sessionDest)) renameAtomicSync(sessionBak, sessionDest); } catch { /* không để lỗi chặn khôi phục mediaBak */ }
+    try { if (backedMedia && fs.existsSync(mediaBak) && !fs.existsSync(mediaDest)) renameAtomicSync(mediaBak, mediaDest); } catch { /* giữ luồng khôi phục */ }
     throw e;
   } finally {
     fs.rmSync(stage, { recursive: true, force: true });

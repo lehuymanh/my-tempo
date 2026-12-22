@@ -27,6 +27,7 @@ on:
       - 'engine/scripts/installer/Vietnamese.isl'
       - 'tools/features-e2e.py'
       - 'tools/server.mjs'
+      - 'tools/lib/**'
       - 'tools/lib/engine.mjs'
       - 'tools/lib/zip.mjs'
       - 'Nhip.cmd'
