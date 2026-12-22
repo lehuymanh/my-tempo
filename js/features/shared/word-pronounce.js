@@ -1,6 +1,6 @@
 (function (TA) {
   'use strict';
-  const html = (...args) => (TA.html ? TA.html(...args) : args[0].reduce((a, s, i) => a + s + (args[i + 1] ?? ''), ''));
+  const { html } = TA.h;
 
   /** Chuyển Float32Array PCM sang WAV 16-bit mono 16 kHz. */
   function encodeWav16k(samples, inputRate) {
@@ -70,19 +70,21 @@
     return TA.sw.api.post('/pronunciation/check-word', fd);
   }
 
+  /** Kết quả của POST /pronunciation/check-word (engine web/routes/pronunciation.py): từng âm có status ok | warn | error và tip. */
   function renderResult(res) {
     if (!res) return '';
-    const score = res.score != null ? Math.round(Number(res.score)) : null;
-    const phones = Array.isArray(res.phonemes) ? res.phonemes : [];
+    const scored = res.status === 'ok';   // 'phoneme_model_missing': chưa chấm âm nào, chỉ có phiên âm chuẩn và lời nhắn
+    const phones = scored && Array.isArray(res.phonemes) ? res.phonemes : [];
+    const tips = [...new Set(phones.map((p) => p.tip).filter(Boolean))];
     return String(html`
       <div class="wp-res">
-        ${score != null ? html`<div class="wp-res__score">Điểm phát âm: <strong>${score}/100</strong></div>` : ''}
-        ${res.ipa ? html`<div class="small">IPA chuẩn: <span class="word__ipa" lang="en">${res.ipa}</span></div>` : ''}
+        ${res.expected_ipa ? html`<div class="small">IPA chuẩn: <span class="word__ipa" lang="en">${res.expected_ipa}</span></div>` : ''}
         ${phones.length ? html`<div class="wp-chips">${phones.map((p) => {
-          const ok = p.ok !== false && (p.score == null || p.score >= 70);
-          return html`<span class="wp-chip ${ok ? 'wp-chip--ok' : 'wp-chip--warn'}" lang="en">${p.phoneme || p.ipa || p.symbol || ''}</span>`;
+          const ok = p.status === 'ok';
+          return html`<span class="wp-chip ${ok ? 'wp-chip--ok' : 'wp-chip--warn'}" lang="en" title="${ok ? 'Đúng' : 'Cần luyện thêm'}">${p.ipa || p.phone || ''}</span>`;
         })}</div>` : ''}
-        ${res.hint || res.feedback ? html`<p class="small wp-res__hint">${res.hint || res.feedback}</p>` : ''}
+        ${tips.map((t) => html`<p class="small wp-res__hint">${t}</p>`)}
+        ${res.message ? html`<p class="small wp-res__hint">${res.message}</p>` : ''}
       </div>
     `);
   }
@@ -165,5 +167,5 @@
     });
   }
 
-  TA.wordPronounce = { render, mount, check, encodeWav16k };
+  TA.wordPronounce = { render, mount, check, renderResult, encodeWav16k };
 })(window.TA);

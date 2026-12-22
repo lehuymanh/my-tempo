@@ -637,6 +637,7 @@ test('Tập phát âm offline: word-pronounce.js tồn tại, nạp trong index.
   const wpPath = path.join(ROOT, 'js/features/shared/word-pronounce.js');
   assert.equal(fs.existsSync(wpPath), true, 'phải có tệp js/features/shared/word-pronounce.js');
 
+  const visualDictMount = read('js/features/visual-dict.js');
   const indexHtml = read('index.html');
   assert.match(indexHtml, /js\/features\/shared\/word-pronounce\.js/, 'index.html phải nạp word-pronounce.js');
 
@@ -654,6 +655,23 @@ test('Tập phát âm offline: word-pronounce.js tồn tại, nạp trong index.
   await h.TA.wordPronounce.check('curb', new h.ctx.Blob(['wav'], { type: 'audio/wav' }));
   assert.equal(posted.length, 1);
   assert.equal(posted[0].p, '/pronunciation/check-word');
+
+  // render() trả SafeHTML của TA.h.html: nhúng vào trang khác không hiện thành mã HTML thô, và chữ của thẻ được thoát ký tự
+  const embedded = String(h.TA.h.html`<div>${h.TA.wordPronounce.render('a<b')}</div>`);
+  assert.match(embedded, /<div class="wp-box" /);
+  assert.match(embedded, /data-wp-word="a&lt;b"/);
+
+  // Hiện kết quả đúng dạng bộ máy trả về (web/routes/pronunciation.py): âm theo status, điểm là 0–1, chưa tải mô hình thì không tô âm nào
+  const phone = (ipa, status, score, tip = null) => ({ phone: ipa, ipa, status, heard: null, heard_ipa: null, score, tip });
+  const ok = h.TA.wordPronounce.renderResult({ status: 'ok', word: 'curb', expected_ipa: 'kɜːrb', phonemes: [phone('k', 'ok', 0.97), phone('b', 'error', 0.2, 'Cần phát âm rõ âm /b/ hơn.')] });
+  assert.equal((ok.match(/wp-chip--ok/g) || []).length, 1, 'âm đúng (điểm 0,97) phải là đạt');
+  assert.equal((ok.match(/wp-chip--warn/g) || []).length, 1);
+  assert.match(ok, /kɜːrb/);
+  assert.match(ok, /Cần phát âm rõ âm/);
+  const missing = h.TA.wordPronounce.renderResult({ status: 'phoneme_model_missing', word: 'curb', expected_ipa: 'kɜːrb', phonemes: [phone('k', 'ok', null)], message: 'Chưa tải mô hình nhận diện âm vị.' });
+  assert.doesNotMatch(missing, /wp-chip/, 'chưa chấm thì không báo âm nào đúng');
+  assert.match(missing, /Chưa tải mô hình/);
+  assert.match(visualDictMount, /TA\.wordPronounce\.mount\(root, ctx\)/, 'Từ điển Hình ảnh phải gắn sự kiện cho ô Tập phát âm nó vẽ ra');
 
   // Kiểm tra trong file:// mode: báo rõ không dùng được ở file://
   const hFile = loadSpeechEnv({ mode: 'file' });

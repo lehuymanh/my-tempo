@@ -981,6 +981,10 @@
         });
       });
 
+      // Ô "Tập phát âm" trong khung chi tiết: nút US/UK và nút ghi âm
+      ctx.on('click', '[data-action="speak"]', (e, b) => TA.ui.speakFrom(b));
+      if (TA.wordPronounce) TA.wordPronounce.mount(root, ctx);
+
       ctx.on('click', '[data-vd-add], [data-vd-quick-add]', (e, b) => {
         const wid = b.dataset.vdAdd || b.dataset.vdQuickAdd;
         const entry = TA.visualDict.wordById(wid);
