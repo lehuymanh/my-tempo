@@ -27,7 +27,7 @@
 | Lộ trình toàn diện, chặng 1 | Vá 19 lỗi (bảo mật, mất nháp và sao lưu, đua luồng, Windows/CI), tách `web/api.py` thành `web/routes/` | | Xong trên `main`, gộp cùng 2.7.2 |
 | Lộ trình toàn diện, chặng 2 | Phát âm US/UK trực tiếp, tập phát âm từ offline, đọc đúng số thứ tự và chữ viết tắt | | Xong trên `main`, gộp cùng 2.7.2; nút "Nghe chậm" theo 2.7.2 (mặc định 0,8×) |
 | Lộ trình toàn diện, chặng 3–5 | Luyện đề & Listening; Nói & Viết; khép kín bốn kỹ năng (chi tiết: `docs/ke-hoach-v8-hoan-thien-toan-dien.md` mục 4) | | Chưa gộp; đối chiếu lại với các bản 2.5.0–2.7.2 trước khi làm |
-| Trợ lý AI: một đường ghi | Claude Code trong dự án ghi bằng lệnh, MCP `nhip` chỉ đọc (`--chi-doc`); sửa lệnh eval | | Đang làm trên nhánh `claude/danh-gia-kien-truc-doi-thu` |
+| Trợ lý AI: một đường ghi | Claude Code trong dự án ghi bằng lệnh, MCP `nhip` chỉ đọc (`--chi-doc`); sửa lệnh eval | | Xong trên nhánh `claude/danh-gia-kien-truc-doi-thu`, chưa gộp; eval S1, S4, S13 đạt |
 | Gỡ bộ 400 từ | Bỏ danh sách từ chọn theo sách 4800 khỏi mã phát hành | | Xong trên nhánh trên, chưa gộp |
 | CI theo sau | Bốn việc ở mục CI bên dưới | | Chưa bắt đầu |
 | Phát hành | `2.5.0` | #59 | Phiên bản và `CHANGELOG.md` đã gộp; chờ người học duyệt rồi gắn tag `v2.5.0` |

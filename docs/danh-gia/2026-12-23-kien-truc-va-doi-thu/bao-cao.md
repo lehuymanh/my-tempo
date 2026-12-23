@@ -38,6 +38,8 @@ Selftest của bộ chấm: 12/12 kịch bản ổn, chạy 11 giây. Sau đó c
 
 Tám lượt tốn khoảng 2 USD.
 
+> **Sau khi sửa (cùng ngày).** MCP `nhip` trong dự án chỉ còn tool đọc, lệnh eval thêm đủ quyền. Chạy lại đúng lệnh trong README, vẫn bật MCP: S1 15/15, S4 12/12, S13 15/15, mỗi kịch bản một lượt. Vấn đề 1 và 2 bên dưới đã xử lý; 3, 4 và lỗ hổng của S7 thì chưa.
+
 ### 2.2 Đọc kết quả
 
 **Phần làm tốt**
