@@ -271,7 +271,9 @@ Mã A–D chỉ dùng trong báo cáo này.
 1. Bộ 400 từ: xoá. Đã gỡ khỏi mã.
 2. Người dùng chính: phục vụ cả hai nhóm. Màn hình đầu cần một câu hỏi rẽ nhánh "Tôi tự học" hoặc "Tôi đang có lớp".
 3. Ký số Windows: có. Lưu ý trước khi mua: theo kết quả tìm kiếm (mức B), mọi loại chứng chỉ giờ đều phải tích luỹ uy tín với SmartScreen, nên cảnh báo có thể chưa hết ngay. Chưa xác minh được loại nào nhận cá nhân ở Việt Nam. Vẫn cần ảnh hướng dẫn ở A6.
-4. Người duyệt câu hỏi tự soạn: chưa chốt.
+4. Câu hỏi tự soạn: không làm theo hướng này. Nhịp phục vụ người có tài liệu, có AI hỗ trợ đưa vào ứng dụng. Người chưa có tài liệu thì AI gợi ý và tìm bộ đề cho họ.
+
+**Hệ quả với danh sách việc:** đường AI trở thành trục chính, trái với đồng thuận của các vai ở mục 6. B2 và A8 (sửa đường MCP và eval) thành việc phải làm trước phát hành. A5 và phần câu tự soạn của A2 tạm bỏ; thay bằng luồng "Nhờ AI tìm đề". Cần nói rõ ở README là phải có trợ lý AI.
 
 ## 9. Giới hạn của bản đánh giá
 
