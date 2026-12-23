@@ -22,6 +22,8 @@ Nhịp không nên đua kho đề. Chỗ đáng giữ là miễn phí, chạy of
 
 **Bốn quyết định chờ chủ dự án** nằm ở mục 8.
 
+> **Cập nhật sau báo cáo.** Theo quyết định của chủ dự án, bộ 400 từ có sẵn đã được gỡ khỏi mã. Việc số 1, mục A1 và quyết định 1 ở mục 8 vì vậy đã xong phần gỡ; phần soạn bộ từ thay thế vẫn để ngỏ. Hệ quả: người mới giờ không có cả từ vựng lẫn câu hỏi để học ngay, nên việc số 2 thành việc gấp nhất, và 5 thẻ từ của phiên đầu cần nguồn khác (vd. danh sách mở TSL với nghĩa tự soạn). Các số liệu bên dưới mô tả bản trước khi gỡ.
+
 ## 2. Kiểm thử harness
 
 ### 2.1 Kết quả
@@ -263,6 +265,13 @@ Mã A–D chỉ dùng trong báo cáo này.
 2. **Người dùng chính là ai: người tự học, hay người đang có lớp và tài liệu?** Tôi đề xuất phục vụ cả hai ở màn hình đầu bằng một câu hỏi, nhưng ưu tiên người tự học.
 3. **Có trả tiền ký số cho bản Windows không?** Có thì bớt cảnh báo lúc cài. Không thì cần ảnh hướng dẫn rõ hơn. ADR-007 ước tính 10 USD/tháng, giá này chưa kiểm lại.
 4. **Ai duyệt câu hỏi tự soạn?** Trợ lý có thể viết nháp, nhưng câu sai kiến thức còn hại hơn thiếu câu.
+
+**Chủ dự án đã trả lời (23/12/2026)**
+
+1. Bộ 400 từ: xoá. Đã gỡ khỏi mã.
+2. Người dùng chính: phục vụ cả hai nhóm. Màn hình đầu cần một câu hỏi rẽ nhánh "Tôi tự học" hoặc "Tôi đang có lớp".
+3. Ký số Windows: có. Lưu ý trước khi mua: theo kết quả tìm kiếm (mức B), mọi loại chứng chỉ giờ đều phải tích luỹ uy tín với SmartScreen, nên cảnh báo có thể chưa hết ngay. Chưa xác minh được loại nào nhận cá nhân ở Việt Nam. Vẫn cần ảnh hướng dẫn ở A6.
+4. Người duyệt câu hỏi tự soạn: chưa chốt.
 
 ## 9. Giới hạn của bản đánh giá
 

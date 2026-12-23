@@ -5,7 +5,7 @@
  *   2. P2.2 TA.notes (ref) & TA.selCard / TA.quickNote: cleanRef, upsertByRef, findByRef,
  *      kiểm tra nguồn selection-card.js (TA.mw.locked(), TA.selCard.placePill, không chạy khi Thi thật);
  *   3. P2.3 Nhập CSV/TSV/Anki (TA.vocab: parseDelimited, mapDelimitedRows, importRows skip/fill)
- *      & Bộ từ gốc TOEIC (400 từ) (TA.vocabPacks: 10 Stage × 40 từ, NFC, làm giàu offline từ data/tu-dien-loi.js);
+ *      (bộ từ theo sách của người học: vocab-packs.test.mjs);
  *   4. P2.4 Audio Loop A–B (TA.audioLoop) & Bất biến phòng thi Thi thật (Q4) trên js/features/exam.js;
  *   5. Tương thích SQLite (tools/lib/db.mjs, không tăng SCHEMA): giữ nguyên drillStreak/drillLastAt/drillCount và notes.ref.
  */
@@ -370,7 +370,7 @@ test('P2.2 TA.selCard & TA.quickNote: selection-card.js gọi TA.mw.locked(), TA
 });
 
 // ============================================================================
-// 3. P2.3 Nhập CSV/TSV/Anki (TA.vocab) & Bộ từ gốc TOEIC (400 từ) (TA.vocabPacks)
+// 3. P2.3 Nhập CSV/TSV/Anki (TA.vocab)
 // ============================================================================
 
 test('P2.3 TA.vocab.parseDelimited: CSV RFC-4180 (ngoặc kép thoát, dấu phẩy, xuống dòng) & Anki HTML', () => {
@@ -517,50 +517,6 @@ test('P2.3 TA.vocab.mapDelimitedRows & importRows: skipHeader và duplicateMode 
   assert.equal(filled.createdAt, '2026-09-01T10:00:00.000Z');
   assert.equal(filled.date, '2026-09-01');
   assert.equal(filled.contentKey, 'ck-allocate');
-});
-
-test('P2.3 TA.vocabPacks: 10 Stage (400 từ), sạch dữ liệu NFC & làm giàu >= 280/400 từ từ data/tu-dien-loi.js offline', () => {
-  const { TA } = loadCtx({ withDictCore: true });
-  const packs = TA.vocabPacks.PACKS;
-
-  assert.equal(packs.length, 10);
-  deepEq(packs.map((p) => p.id), [
-    'vt-s01', 'vt-s02', 'vt-s03', 'vt-s04', 'vt-s05',
-    'vt-s06', 'vt-s07', 'vt-s08', 'vt-s09', 'vt-s10',
-  ]);
-
-  const seenWords = new Set();
-  let totalWords = 0;
-  let enrichedBoth = 0;
-
-  for (let i = 0; i < packs.length; i++) {
-    const p = packs[i];
-    assert.equal(p.stage, i + 1);
-    assert.equal(p.words.length, 40, `${p.id} phải có đúng 40 từ`);
-    assert.equal(p.title, p.title.normalize('NFC'));
-    assert.equal(p.topics, p.topics.normalize('NFC'));
-
-    for (const [word, pos, meaning] of p.words) {
-      totalWords += 1;
-      assert.ok(word && word.trim().length > 0, `${p.id} có từ rỗng`);
-      assert.ok(meaning && meaning.trim().length > 0, `${p.id} (${word}) có nghĩa rỗng`);
-      assert.ok(!word.includes('~') && !meaning.includes('~'), `${p.id} (${word}) chứa ký tự ~`);
-      assert.equal(word, word.normalize('NFC'), `${word} không chuẩn NFC`);
-      assert.equal(meaning, meaning.normalize('NFC'), `Nghĩa của ${word} không chuẩn NFC`);
-      const k = TA.util.fold(word);
-      assert.ok(!seenWords.has(k), `Trùng từ giữa các Stage: ${word}`);
-      seenWords.add(k);
-    }
-
-    const items = TA.vocabPacks.materialize(p.id, { accent: 'us', today: '2026-10-10' });
-    assert.equal(items.length, 40);
-    for (const item of items) {
-      if (item.ipa && item.dict) enrichedBoth += 1;
-    }
-  }
-
-  assert.equal(totalWords, 400);
-  assert.ok(enrichedBoth >= 280, `Kỳ vọng làm giàu >= 280/400 từ có cả ipa và dict offline, thực tế ${enrichedBoth}/400`);
 });
 
 // ============================================================================

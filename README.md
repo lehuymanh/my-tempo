@@ -33,7 +33,7 @@ Nhịp là cuốn sổ học TOEIC cho **một người học**: ghi lại từn
 | Nhóm | Bạn làm được gì |
 | --- | --- |
 | **Lịch & buổi học** | Lịch lớp theo tuần, mục tiêu trước buổi, ghi chú Cornell, tự đánh giá cuối buổi |
-| **Từ vựng** | Thẻ ôn giãn cách **FSRS-6**; **Bộ từ có sẵn** 400 từ gốc TOEIC; nhập CSV/TSV/Anki; bôi đen để tạo thẻ ngay trong bài; từ điển offline 11.420 từ (IPA Mỹ/Anh, họ từ, CEFR) |
+| **Từ vựng** | Thẻ ôn giãn cách **FSRS-6**; nhập CSV/TSV/Anki; bôi đen để tạo thẻ ngay trong bài; từ điển offline 11.420 từ (IPA Mỹ/Anh, họ từ, CEFR) |
 | **Listening & Reading** | Bài tập Part 1–7 có chấm điểm; lặp đoạn nghe A–B ở 0,75× / 1× / 1,15×; sổ lỗi sai và **Mistake Drill** (đúng ở 2 ngày khác nhau mới tính là đã vững) |
 | **Chép chính tả** | Nghe chép từng câu từ bài nghe, video kèm phụ đề hoặc YouTube nhúng |
 | **Thi thử** | Phòng thi 100/200 câu giống thi thật, dựng đề từ PDF, khoá đáp án, xuất CSV/XLSX |

@@ -1007,17 +1007,16 @@
     });
   }
 
-  // ---------- Bộ từ có sẵn: 400 từ gốc (tĩnh) + bộ theo sách của người học (từ TA.visualDict, nếu máy có) ----------
+  // ---------- Bộ từ theo sách của người học (từ TA.visualDict, nếu máy có) ----------
   function vocabPacks({ date, sessionId } = {}) {
     const state = TA.store.get();
     const P = TA.vocabPacks;
-    const openIds = new Set();
     const fmtN = (n) => Number(n).toLocaleString('vi-VN');
     const bookCat = () => (TA.visualDict && TA.visualDict.current ? TA.visualDict.current() : null);
     const bookTotal = () => P.bookList(bookCat()).reduce((n, p) => n + p.count, 0);
     const headingNow = () => {
       const n = bookTotal();
-      return `Bộ từ có sẵn · 400 từ gốc${n ? ` + ${fmtN(n)} từ theo sách của bạn` : ''}`;
+      return `Bộ từ theo sách của bạn${n ? ` · ${fmtN(n)} từ` : ''}`;
     };
 
     // Một thẻ bộ từ: chip "x/N đã có", Nhập Stage, và Gỡ bộ này khi sổ đang có thẻ do chính bộ này tạo
@@ -1029,27 +1028,6 @@
         <button type="button" class="btn btn--sm ${doneAll ? '' : 'btn--primary'}" data-pack-import="${p.id}" data-label="${p.importLabel || 'Nhập Stage'}">${p.importLabel || 'Nhập Stage'}</button>
         ${plan.total ? html`<button type="button" class="btn btn--sm btn--ghost" data-pack-remove="${p.id}" title="Gỡ các thẻ do bộ này tạo mà bạn chưa ôn và chưa sửa">Gỡ bộ này</button>` : ''}`;
     };
-
-    const renderStatic = (st) => P.PACKS.map((p) => html`
-        <article class="card card--pad-sm pack-card" data-pack-id="${p.id}">
-          <div class="pack-card__head">
-            <div class="pack-card__meta">
-              <h4 class="pack-card__title">${p.title}</h4>
-              <p class="xs muted">Bài ${p.units} · ${p.topics}</p>
-            </div>
-            <div class="pack-card__actions">${packActions(st, p, P.stats(st, p.id))}</div>
-          </div>
-          <details class="pack-card__details"${attr('open', openIds.has(p.id))}>
-            <summary class="link-btn xs">Xem 40 từ &amp; nghĩa tiếng Việt</summary>
-            <div class="pack-card__words">
-              ${p.words.map(([w, pos, m]) => html`
-                <div class="pack-card__word">
-                  <span lang="en"><b>${w}</b> <span class="muted xs">(${pos}.)</span></span>
-                  <span class="muted">${m}</span>
-                </div>`)}
-            </div>
-          </details>
-        </article>`);
 
     const renderBook = (st) => {
       const cat = bookCat();
@@ -1073,18 +1051,13 @@
     };
 
     const renderList = (st) => html`
-      <section class="stack-sm" aria-labelledby="packs-h-static">
-        <h3 class="pack-section__title" id="packs-h-static">Bộ từ gốc TOEIC (400 từ)</h3>
-        ${renderStatic(st)}
-      </section>
-      <section class="stack-sm" aria-labelledby="packs-h-book">
-        <h3 class="pack-section__title" id="packs-h-book">Bộ từ theo sách của bạn</h3>
+      <section class="stack-sm" aria-label="Bộ từ theo sách của bạn">
         <p class="xs muted">${P.BOOK_SOURCE_LABEL}.</p>
         ${renderBook(st)}
       </section>`;
 
     const body = html`<form class="stack" novalidate>
-      ${TA.views.callout(html`<b>Bộ từ gốc</b>: 10 Stage × 40 từ = 400 từ trọng tâm, mỗi từ có từ loại và nghĩa ngắn (chưa có ảnh). Khi bấm <b>Nhập Stage</b>, Nhịp nạp lõi từ điển offline và bổ sung IPA, từ điển Anh–Anh, ví dụ ngắn cho những từ mà lõi có; không phải từ nào cũng có, nên sau khi nhập Nhịp báo số thật. Danh sách chọn theo <i>4800 Visual TOEIC Words</i>, nhưng đây không phải trọn bộ sách: sách là tài liệu riêng của bạn. <b>Bộ theo sách</b> chỉ hiện khi máy bạn có dữ liệu sách tự dựng (xem Từ điển Hình ảnh). Mọi thứ nạp trên máy, 0 gọi mạng, không đặt lại FSRS.`, { icon: 'info', tone: 'quiet' })}
+      ${TA.views.callout(html`Mỗi Stage bạn đã dựng ở <b>Từ điển Hình ảnh</b> là một bộ. Nhịp không kèm sẵn bộ từ nào: sách là tài liệu riêng của bạn. Nhập trên máy, 0 gọi mạng, không đặt lại FSRS.`, { icon: 'info', tone: 'quiet' })}
       <div class="form-grid">
         ${field('Ngày học', html`<input class="input" type="date" name="date" value="${date || U.todayISO()}">`)}
         ${field('Buổi học', html`<select class="input" name="sessionId">${sessionOptions(state, sessionId)}</select>`)}
@@ -1114,16 +1087,8 @@
         }
 
         el.addEventListener('click', (e) => { if (e.target.closest('a[href^="#/"]')) api.close(); });
-        listEl.addEventListener('toggle', (e) => {
-          const det = e.target.closest('details');
-          const card = det && det.closest('[data-pack-id]');
-          if (!card) return;
-          if (det.open) openIds.add(card.dataset.packId);
-          else openIds.delete(card.dataset.packId);
-        }, true);
-
         const titleOf = (id) => {
-          const p = P.get(id) || P.bookList(bookCat()).find((x) => x.id === id);
+          const p = P.bookList(bookCat()).find((x) => x.id === id);
           return p ? (p.label || String(p.title).split(' · ')[0]) : 'bộ này';
         };
 
@@ -1143,7 +1108,7 @@
             const d = form.elements.date.value || U.todayISO();
             const sid = form.elements.sessionId.value || null;
             const fillExisting = !!form.elements.fillExisting.checked;
-            const items = P.materialize(packId, { accent, today: d, cat: bookCat() });
+            const items = P.materialize(packId, { accent, cat: bookCat() });
             const noMeaning = Number(items.skippedNoMeaning) || 0;   // từ sách chưa có nghĩa và lõi cũng không có: không nhập
             let res = { added: 0, updated: 0, skipped: 0, total: items.length };
             let made = { count: 0, withIpa: 0, withExample: 0 };
@@ -1156,7 +1121,7 @@
               const before = new Set((s.vocab || []).map((v) => v.id));
               res = TA.vocab.importRows(s, items, { date: d, sessionId: sid, duplicateMode: fillExisting ? 'fill' : 'skip' });
               // Bộ theo sách: từ đã có (sách kia, Stage khác) nhận nghĩa của bộ này như một nghĩa riêng, không bị bỏ qua
-              if (P.isBookId(packId)) mergedSenses = P.mergeSenses(s, items, before, bookCat());
+              mergedSenses = P.mergeSenses(s, items, before, bookCat());
               // Thẻ vừa nhận nghĩa mới không còn là "bỏ qua"
               res = { ...res, skipped: Math.max(0, res.skipped - mergedSenses.merged) };
             });

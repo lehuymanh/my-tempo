@@ -1,9 +1,9 @@
 /**
- * Bộ từ có sẵn (TA.vocabPacks) và chống trùng thẻ (TA.vocab.wordKey):
+ * Bộ từ theo sách (TA.vocabPacks) và chống trùng thẻ (TA.vocab.wordKey):
  *   1. wordKey: "carry-on baggage" = "carry on baggage" trong importRows, stats, wordKeys; U.fold không đổi;
  *   2. packId đánh dấu thẻ do bộ tạo; "Gỡ bộ này" chỉ gỡ thẻ của bộ còn mới và chưa sửa;
  *   3. bộ theo sách dựng từ catalog của TA.visualDict (fixture, không dùng dữ liệu thật của người học), số Stage tuỳ ý;
- *   4. giọng IPA theo cài đặt phát âm, câu thông báo trung thực, CTA Trang chủ mở thẳng hộp thoại;
+ *   4. giọng IPA theo cài đặt phát âm, câu thông báo trung thực; Nhịp không kèm sẵn danh sách từ trích từ sách;
  *   5. Stage lớn (700 từ) dựng nhanh, một lượt.
  */
 import { test } from 'node:test';
@@ -91,54 +91,49 @@ test('importRows chống trùng biến thể dấu gạch nối, kể cả trong
 
 test('stats đếm "đã có" qua biến thể gạch nối và không đếm hai lần', () => {
   const { TA } = load({ catalog: fixtureCatalog() });
-  const st = fresh();
-  const first = TA.vocabPacks.PACKS[0].words[0][0];
-  TA.vocab.add(st, { word: first.toUpperCase(), meaning: 'm' });
-  const s0 = TA.vocabPacks.stats(st, 'vt-s01');
-  assert.equal(s0.total, 40);
-  assert.equal(s0.existing, 1);
   // bộ sách: "★ carry-on baggage" (bỏ ★) ~ thẻ "Carry on baggage"
   const st2 = fresh();
-  TA.vocab.add(st2, { word: 'Carry on baggage', meaning: 'm' });
+  TA.vocab.add(st2, { word: 'Carry on BAGGAGE', meaning: 'm' });
   deepEq(TA.vocabPacks.stats(st2, 'sach-s01'), { total: 3, existing: 1, remaining: 2 });
 });
 
 test('packId: nhập bộ đánh dấu thẻ mới tạo, không gắn lên thẻ có sẵn kể cả chế độ fill', () => {
-  const { TA } = load();
+  const { TA } = load({ catalog: fixtureCatalog({ 1: 40 }) });
   const st = fresh();
-  TA.vocab.add(st, { word: TA.vocabPacks.PACKS[0].words[0][0], meaning: '' });
-  const items = TA.vocabPacks.materialize('vt-s01', { accent: 'us', today: '2026-10-10' });
+  TA.vocab.add(st, { word: 'carry on baggage', meaning: '' });
+  const items = TA.vocabPacks.materialize('sach-s01', { accent: 'us' });
   assert.equal(items.length, 40);
-  assert.ok(items.every((x) => x.packId === 'vt-s01'));
+  assert.ok(items.every((x) => x.packId === 'sach-s01'));
   const res = TA.vocab.importRows(st, items, { duplicateMode: 'fill' });
   assert.equal(res.added, 39);
-  assert.equal(st.vocab.filter((v) => v.packId === 'vt-s01').length, 39);
+  assert.equal(st.vocab.filter((v) => v.packId === 'sach-s01').length, 39);
   assert.ok(!st.vocab[0].packId, 'thẻ của người học không bị gắn packId');
-  deepEq(st.vocab[0].tags, ['4800-toeic', 'vt-s01']);
+  deepEq(st.vocab[0].tags, ['4800-toeic', 'sach-s01']);
 });
 
 test('Gỡ bộ này: chỉ gỡ thẻ của bộ còn mới và chưa sửa; thẻ đã ôn, đã sửa, của người học được giữ', () => {
-  const { TA } = load();
+  const { TA } = load({ catalog: fixtureCatalog({ 1: 40, 2: 40 }) });
   const st = fresh();
-  const own = TA.vocab.add(st, { word: 'my own word', meaning: 'm', tags: ['4800-toeic', 'vt-s01'] });
-  TA.vocab.importRows(st, TA.vocabPacks.materialize('vt-s01', { today: '2026-10-10' }));
-  const packCards = st.vocab.filter((v) => v.packId === 'vt-s01');
+  const own = TA.vocab.add(st, { word: 'my own word', meaning: 'm', tags: ['4800-toeic', 'sach-s01'] });
+  TA.vocab.importRows(st, TA.vocabPacks.materialize('sach-s01', {}));
+  const packCards = st.vocab.filter((v) => v.packId === 'sach-s01');
   assert.equal(packCards.length, 40);
   // một thẻ đã ôn, một thẻ đã sửa
   packCards[0].srs = { ...packCards[0].srs, reps: 2, last: '2026-10-11' };
   TA.vocab.update(st, packCards[1].id, { note: 'tự ghi' });
   packCards[1].updatedAt = new Date(Date.parse(packCards[1].createdAt) + 5000).toISOString();
   // thẻ của bộ khác không bị đụng
-  TA.vocab.importRows(st, TA.vocabPacks.materialize('vt-s02', { today: '2026-10-10' }));
+  // (Stage 2 cũng có "carry-on baggage" nên chỉ tạo 39 thẻ mới)
+  TA.vocab.importRows(st, TA.vocabPacks.materialize('sach-s02', {}));
 
-  const plan = TA.vocabPacks.removalPlan(st, 'vt-s01');
+  const plan = TA.vocabPacks.removalPlan(st, 'sach-s01');
   deepEq({ t: plan.total, r: plan.removable, k: plan.kept }, { t: 40, r: 38, k: 2 });
-  const out = TA.vocabPacks.remove(st, 'vt-s01');
+  const out = TA.vocabPacks.remove(st, 'sach-s01');
   deepEq(out, { removed: 38, kept: 2 });
-  assert.equal(st.vocab.filter((v) => v.packId === 'vt-s01').length, 2);
-  assert.equal(st.vocab.filter((v) => v.packId === 'vt-s02').length, 40);
+  assert.equal(st.vocab.filter((v) => v.packId === 'sach-s01').length, 2);
+  assert.equal(st.vocab.filter((v) => v.packId === 'sach-s02').length, 39);
   assert.ok(st.vocab.includes(own), 'thẻ người học còn nguyên');
-  assert.equal(TA.vocabPacks.remove(st, 'vt-s01').removed, 0, 'gỡ lần hai không gỡ thêm');
+  assert.equal(TA.vocabPacks.remove(st, 'sach-s01').removed, 0, 'gỡ lần hai không gỡ thêm');
   assert.equal(TA.vocabPacks.removalPlan(st, 'khong-co').total, 0);
 });
 
@@ -190,10 +185,10 @@ test('accentOf: uk, au → Anh; us, ca, rotate và giá trị lạ → Mỹ', ()
 });
 
 test('summarize và newItems cho câu thông báo "x có IPA · y có ví dụ" đúng số thẻ vừa tạo', () => {
-  const { TA } = load({ withDictCore: true });
+  const { TA } = load({ withDictCore: true, catalog: fixtureCatalog({ 1: 40 }) });
   const st = fresh();
-  TA.vocab.add(st, { word: TA.vocabPacks.PACKS[0].words[0][0], meaning: '' });
-  const items = TA.vocabPacks.materialize('vt-s01', {});
+  TA.vocab.add(st, { word: 'carry on baggage', meaning: '' });
+  const items = TA.vocabPacks.materialize('sach-s01', {});
   const fresh39 = TA.vocabPacks.newItems(st, items);
   assert.equal(fresh39.length, 39);
   const s = TA.vocabPacks.summarize(fresh39);
@@ -214,12 +209,26 @@ test('Stage lớn (700 từ) dựng và nhập trong một lượt, nhanh', () =
   assert.ok(ms < 1500, `700 từ mất ${ms} ms`);
 });
 
-test('CTA Trang chủ "Nạp Bộ từ gốc" mở thẳng hộp thoại (#/vocab?packs=1) và trang Từ vựng xử lý tham số', () => {
-  const stats = read('js/domain/stats.js');
-  assert.match(stats, /href: '#\/vocab\?packs=1'/);
-  const page = read('js/features/vocab.js');
-  assert.match(page, /ctx\.query\.packs/);
-  assert.match(page, /TA\.forms\.vocabPacks\(/);
+test('Nhịp không kèm sẵn bộ từ nào: không có danh sách từ trích từ sách trong mã, sổ trống không mời nạp bộ từ', () => {
+  const { TA } = load();
+  assert.ok(!('PACKS' in TA.vocabPacks), 'không còn bộ tĩnh');
+  deepEq(TA.vocabPacks.bookList(), []);
+  for (const id of ['vt-s01', 'vt-s10']) assert.equal(TA.vocabPacks.materialize(id).length, 0, id);
+  assert.ok(!/^\s*\['[^']+', '[a-z]+', '/m.test(read('js/domain/vocab-packs.js')), 'không có dòng [từ, loại từ, nghĩa]');
+  for (const f of ['js/domain/stats.js', 'js/features/vocab.js', 'js/features/shared/forms.js', 'README.md', 'huong-dan.html']) {
+    assert.ok(!/400 từ|Bộ từ gốc|Bộ từ có sẵn|packs=1/.test(read(f)), `${f} không còn nhắc bộ 400 từ`);
+  }
+  assert.match(read('js/features/vocab.js'), /TA\.forms\.vocabPacks\(/, 'bộ theo sách của người học vẫn mở được');
+});
+
+test('thẻ đã nhập từ bộ 400 từ của bản cũ (packId vt-sNN) còn nguyên thẻ và lịch ôn', () => {
+  const { TA } = load({ catalog: fixtureCatalog() });
+  const st = fresh();
+  TA.vocab.importRows(st, [{ word: 'fixold', pos: 'n', meaning: 'nghĩa cũ', tags: ['4800-toeic', 'vt-s01'], packId: 'vt-s01' }]);
+  st.vocab[0].srs = { ...st.vocab[0].srs, reps: 3, last: '2026-12-01' };
+  const before = JSON.parse(JSON.stringify(st.vocab[0]));
+  TA.vocab.importRows(st, TA.vocabPacks.materialize('sach-s01', {}));
+  deepEq(st.vocab[0], before);
 });
 
 test('hộp thoại bộ từ (canh mã nguồn): báo lõi từ điển không nạp được, đếm thật, nhãn không nói quá, có Gỡ bộ này qua TA.store.update', () => {
@@ -233,6 +242,7 @@ test('hộp thoại bộ từ (canh mã nguồn): báo lõi từ điển không 
   assert.ok(f.includes('P.accentOf('), 'giọng IPA qua accentOf');
   assert.ok(f.includes('TA.store.update((s) => { out = P.remove('), 'gỡ bộ qua TA.store.update');
   assert.match(f, /Bộ từ theo sách của bạn/);
+  assert.match(f, /Nhịp không kèm sẵn bộ từ nào/);
   assert.match(f, /#\/visual-dict/);
 });
 
@@ -367,17 +377,17 @@ test('bộ theo sách: nghĩa trống lấy định nghĩa EN từ lõi (nhãn "
 });
 
 test('Gỡ bộ này: thẻ sửa bằng TA.vocab.update ngay trong cùng mili giây với lúc tạo vẫn không bị gỡ', () => {
-  const { TA } = load();
+  const { TA } = load({ catalog: fixtureCatalog({ 1: 40 }) });
   const st = fresh();
-  TA.vocab.importRows(st, TA.vocabPacks.materialize('vt-s01', { today: '2026-10-10' }));
+  TA.vocab.importRows(st, TA.vocabPacks.materialize('sach-s01', {}));
   const c = st.vocab[0];
   c.updatedAt = c.createdAt = '2099-01-01T00:00:00.000Z';   // "bây giờ" <= createdAt: mô phỏng cùng mili giây
   TA.vocab.update(st, c.id, { note: 'tự ghi' });
   assert.ok(c.updatedAt > c.createdAt, 'update luôn đẩy updatedAt qua createdAt');
-  const plan = TA.vocabPacks.removalPlan(st, 'vt-s01');
+  const plan = TA.vocabPacks.removalPlan(st, 'sach-s01');
   assert.equal(plan.removable, 39);
   assert.ok(!plan.ids.includes(c.id));
-  assert.equal(TA.vocabPacks.remove(st, 'vt-s01').kept, 1);
+  assert.equal(TA.vocabPacks.remove(st, 'sach-s01').kept, 1);
 });
 
 test('content-sync: từ của buổi "carry on baggage" không tạo thẻ trùng với thẻ bộ "carry-on baggage"; "check in" (v) vẫn thêm khi có "check-in" (n)', () => {
