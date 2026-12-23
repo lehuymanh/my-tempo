@@ -749,7 +749,7 @@
 
       ctx.on('click', '[data-speech-accent]', (e, b) => setSpeech((sp) => { sp.accent = b.dataset.speechAccent; }));
       ctx.on('click', '[data-speech-speed]', (e, b) => setSpeech((sp) => { sp.speed = Number(b.dataset.speechSpeed); }));
-      ctx.on('click', '[data-speech-slow]', (e, b) => setSpeech((sp) => { sp.slowSpeed = Number(b.dataset.speechSlow); }));
+      ctx.on('click', '[data-speech-slow]', (e, b) => setSpeech((sp) => { sp.slowSpeed = Number(b.dataset.speechSlow); sp.slowPicked = true; }));
       ctx.on('change', '[data-voice]', (e, el) => setSpeech((sp) => { sp.voices = { ...sp.voices, [el.dataset.voice]: el.value || null }; }));
       ctx.on('change', '[data-neural-voice]', (e, el) => setSpeech((sp) => { sp.neuralVoices = { ...(sp.neuralVoices || { us: 'af_heart', uk: 'bf_emma' }), [el.dataset.neuralVoice]: el.value }; }));
       ctx.on('change', '[data-speech-opt]', (e, el) => setSpeech((sp) => { sp[el.dataset.speechOpt] = el.checked; }));

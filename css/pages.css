@@ -2821,6 +2821,9 @@ dialog.mm-lightbox-dialog::backdrop {
 .vd-hit__vi { font-size: var(--fs-xs); color: var(--ink-2); overflow-wrap: anywhere; }
 .vd-hit__meta { overflow-wrap: anywhere; }
 
+/* Dòng tổng quan dài: xuống dòng trên màn hình hẹp thay vì đẩy cả trang tràn ngang */
+.vd-sum { height: auto; min-width: 0; max-width: 100%; padding-block: 3px; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+
 /* Mở rộng khung chứa khi xem sách tranh để trang minh hoạ lớn và sắc nét hơn trên màn hình 1366/1920 */
 .app-main:has(.vd-layout) {
   max-width: min(1480px, 100%);
@@ -2877,14 +2880,14 @@ dialog.mm-lightbox-dialog::backdrop {
   transition: background-color 140ms ease-out, border-color 140ms ease-out;
 }
 .vd-hotspot:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: var(--ring);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
   background: var(--vd-hotspot-hover);
 }
+/* Từ đang chọn: viền do .vd-frame vẽ (một lớp, ôm cả từ và nghĩa), ô bấm không vẽ viền riêng */
 .vd-hotspot.is-selected {
-  border-color: var(--accent);
-  background: var(--vd-hotspot-active);
+  border-color: transparent;
+  background: transparent;
 }
 /* Tô sáng từ đang chọn: trang tối dịu, chỉ còn sáng ô chữ, vùng hình và con số (lỗ khoét trong mặt nạ SVG) */
 .vd-spot {
@@ -2897,28 +2900,38 @@ dialog.mm-lightbox-dialog::backdrop {
 }
 .vd-spot__dim { fill: var(--vd-spot-dim); }
 @keyframes vd-spot-in { from { opacity: 0; } to { opacity: 1; } }
-.vd-canvas.has-spot .vd-hotspot.is-selected {
-  border-width: 2.5px;
-  border-color: var(--accent);
-  background: transparent;
-  box-shadow: 0 0 0 3px var(--paper), 0 0 0 5.5px var(--accent);
-  animation: vd-sel-pulse 900ms cubic-bezier(0.16, 1, 0.3, 1) 120ms 1 both;
+.vd-frame {
+  position: absolute;
+  border: 1.5px solid var(--accent);
+  border-radius: 5px;
+  pointer-events: none;
+  animation: vd-spot-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-@keyframes vd-sel-pulse {
-  0% { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5.5px var(--accent), 0 0 0 5.5px var(--vd-pulse-from); }
-  100% { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5.5px var(--accent), 0 0 0 18px var(--vd-pulse-to); }
+/* Đường nối vuông góc từ ô từ tới hình: nét mảnh, viền sáng vừa đủ tách khỏi tranh */
+.vd-link {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: vd-spot-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+.vd-link__halo,
+.vd-link__line { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.vd-link__halo { stroke: var(--vd-spot-halo); stroke-width: 4px; }
+.vd-link__line { stroke: var(--vd-focus-line); stroke-width: 1.75px; }
+.vd-link__arrow { fill: var(--vd-focus-line); }
 .vd-spot-box {
   position: absolute;
-  border: 2.5px solid var(--vd-focus-line);
-  border-radius: 8px;
-  box-shadow: 0 0 0 2px var(--vd-spot-halo);
+  border: 1.5px solid var(--vd-focus-line);
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--vd-spot-halo);
   pointer-events: none;
   animation: vd-spot-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .vd-spot-box__tag {
   position: absolute;
-  left: -2.5px;
+  left: -1.5px;
   bottom: 100%;
   margin-bottom: 3px;
   max-width: 220px;
@@ -2937,9 +2950,10 @@ dialog.mm-lightbox-dialog::backdrop {
 .vd-nospot { display: flex; align-items: center; gap: 6px; margin: 0; }
 :root[data-motion="off"] .vd-spot,
 :root[data-motion="off"] .vd-spot-box,
-:root[data-motion="off"] .vd-canvas.has-spot .vd-hotspot.is-selected { animation: none; }
+:root[data-motion="off"] .vd-frame,
+:root[data-motion="off"] .vd-link { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .vd-spot, .vd-spot-box, .vd-canvas.has-spot .vd-hotspot.is-selected { animation: none; }
+  .vd-spot, .vd-spot-box, .vd-frame, .vd-link { animation: none; }
 }
 .vd-hotspot__dot {
   position: absolute;
@@ -2971,13 +2985,16 @@ dialog.mm-lightbox-dialog::backdrop {
   pointer-events: none;
   user-select: none;
 }
+/* Cỡ chữ, bề ngang được đo ngay sau khi đổi: không cho chuyển tiếp nào (kể cả 0,01 ms của chế độ giảm chuyển động) */
+.vd-meaning,
+.vd-frame { transition-property: none; }
 .vd-meaning.is-hidden {
   background: var(--vd-mask);
   color: var(--vd-mask-ink);
   font-weight: 700;
 }
 .vd-meaning.is-selected {
-  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 700;
 }
 /* Oxford: nghĩa Việt viết ở dải giấy trắng ngay dưới nhãn tiếng Anh, canh trái theo chữ nhãn (mực đỏ như 4800) */
 .vd-canvas.is-oxford .vd-meaning {
@@ -3017,7 +3034,7 @@ dialog.mm-lightbox-dialog::backdrop {
 .vd-mark.is-selected {
   background: var(--vd-mark-sel-bg);
   color: var(--vd-mark-sel-ink);
-  box-shadow: 0 0 0 3px var(--vd-mark-bg), 0 0 0 6px var(--vd-mark-line);
+  box-shadow: 0 0 0 2px var(--vd-mark-bg), 0 0 0 3.5px var(--vd-mark-line);
   z-index: 2;
 }
 .vd-canvas.has-mark-sel .vd-mark:not(.is-selected):not(.is-hot):not(:focus-visible) { opacity: 0.35; }

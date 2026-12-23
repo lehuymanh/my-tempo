@@ -98,7 +98,7 @@
     return {
       accent: 'us',            // 'us' | 'uk' | 'au' | 'ca' | 'rotate'
       speed: 1,                // 0,6 | 0,8 | 0,9 | 1 | 1,2
-      slowSpeed: 0.8,          // nút "Nghe chậm": một trong SLOW_SPEEDS
+      slowSpeed: 0.9,          // nút "Nghe chậm": một trong SLOW_SPEEDS (kèm slowPicked: true khi người học tự chọn trong Cài đặt)
       allowOnline: false,      // giọng trực tuyến (gửi chữ tới Google/Microsoft)
       allowOnlineSentences: false, // cho phép giọng trực tuyến đọc cả câu ví dụ khi allowOnline bật
       preferRecordings: true,  // ưu tiên bản ghi người thật (vocab.audio) khi thẻ có bản ghi
@@ -132,7 +132,9 @@
     st.speech = {
       accent: [...ACCENTS, 'rotate'].includes(sp.accent) ? sp.accent : ds.accent,
       speed: SPEEDS.includes(Number(sp.speed)) ? Number(sp.speed) : ds.speed,
-      slowSpeed: slow || ds.slowSpeed,
+      // 0,8 là mặc định trước 2026-12-22, được lưu tự động: chưa tự chọn thì theo mặc định mới
+      slowSpeed: slow && (slow !== 0.8 || sp.slowPicked === true) ? slow : ds.slowSpeed,
+      ...(sp.slowPicked === true ? { slowPicked: true } : {}),
       allowOnline: sp.allowOnline === true,
       allowOnlineSentences: sp.allowOnlineSentences === true,
       preferRecordings: bool(sp.preferRecordings, ds.preferRecordings),

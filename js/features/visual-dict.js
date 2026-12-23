@@ -30,6 +30,7 @@
   /**
    * Tô sáng từ đang chọn trên trang: làm tối dịu cả trang, khoét sáng ô chữ (kèm ô nghĩa), vùng hình và con số trên tranh.
    * SVG viewBox 0–1000 kéo giãn theo trang; lỗ tròn quanh số là elip để trông tròn trên trang không vuông.
+   * Một lớp viền mảnh quanh từ + nghĩa (labelFrames) và đường nối vuông góc tới hình (connectorOf, chỉ khi có lối sạch).
    */
   function renderSpot(spot, sel, pageData) {
     if (!spot) return '';
@@ -40,18 +41,15 @@
       const x = Math.max(0, r.x - px), y = Math.max(0, r.y - py);
       return { x, y, w: Math.min(1 - x, r.w + 2 * px), h: Math.min(1 - y, r.h + 2 * py) };
     };
-    const rect = (b) => ({ x: b[0], y: b[1], w: b[2], h: b[3] });
-    const union = (a, b) => {
-      if (!b) return a;
-      const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
-      return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
-    };
+    const frames = spot.label ? TA.visualDict.labelFrames(sel, pageData) : [];
+    const link = TA.visualDict.connectorOf(spot, sel, pageData);
     const holes = [];
-    if (spot.label) holes.push(grow(union(rect(spot.label), Array.isArray(sel.meaningBbox) ? rect(sel.meaningBbox) : null), 0.006));
-    if (spot.picture) holes.push(grow(spot.picture, 0.004));
+    holes.push(...frames);
+    if (spot.picture) holes.push(grow(spot.picture, 0.002));
     const cleanWord = String(sel.word || '').replace(/[★*]/g, '').trim();
     const pct = (n) => `${(n * 100).toFixed(2)}%`;
     const pic = spot.picture;
+    const place = (r) => `left:${pct(r.x)};top:${pct(r.y)};width:${pct(r.w)};height:${pct(r.h)}`;
     return html`<svg class="vd-spot" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <defs><mask id="vd-spot-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
           <rect x="0" y="0" width="1000" height="1000" fill="#fff"></rect>
@@ -60,7 +58,27 @@
         </mask></defs>
         <rect class="vd-spot__dim" x="0" y="0" width="1000" height="1000" mask="url(#vd-spot-mask)"></rect>
       </svg>
-      ${pic ? html`<span class="vd-spot-box${pic.y < 0.035 ? ' is-top' : ''}" aria-hidden="true" style="left:${pct(pic.x)};top:${pct(pic.y)};width:${pct(pic.w)};height:${pct(pic.h)}"><span class="vd-spot-box__tag" lang="en">${cleanWord}</span></span>` : ''}`;
+      ${pic ? html`<span class="vd-spot-box${pic.y < 0.035 ? ' is-top' : ''}" aria-hidden="true" style="${place(pic)}"><span class="vd-spot-box__tag" lang="en">${cleanWord}</span></span>` : ''}
+      ${frames.map((r) => html`<span class="vd-frame" aria-hidden="true" style="${place(r)}"></span>`)}
+      ${link ? html`<svg class="vd-link" viewBox="0 0 ${pageData.w || 1165} ${pageData.h || 1654}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <defs><marker id="vd-link-arrow" markerWidth="12" markerHeight="10" refX="11" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path class="vd-link__arrow" d="M0 0L12 5L0 10z"></path></marker></defs>
+        <path class="vd-link__halo" d="${linkPath(link.points, pageData)}"></path>
+        <path class="vd-link__line" d="${linkPath(link.points, pageData)}" marker-end="url(#vd-link-arrow)"></path>
+      </svg>` : ''}`;
+  }
+
+  /** Đường gấp khúc → chuỗi path theo px trang, bo nhẹ ở khúc gập. */
+  function linkPath(points, pageData) {
+    const W = pageData.w || 1165, H = pageData.h || 1654;
+    const p = points.map((q) => [q.x * W, q.y * H]);
+    const xy = (q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
+    const toward = (a, b, r) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [a[0] + (b[0] - a[0]) * r / d, a[1] + (b[1] - a[1]) * r / d]; };
+    let d = `M${xy(p[0])}`;
+    for (let i = 1; i < p.length - 1; i++) {
+      const r = Math.min(7, Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) / 2, Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) / 2);
+      d += `L${xy(toward(p[i], p[i - 1], r))}Q${xy(p[i])} ${xy(toward(p[i], p[i + 1], r))}`;
+    }
+    return `${d}L${xy(p[p.length - 1])}`;
   }
 
   /** Chỉ mục sổ từ theo luật chung TA.vocab.sameWord (giống nhập bộ từ theo sách), để "đã có" ở đây khớp "đã có" ở hộp Bộ từ. */
@@ -460,18 +478,24 @@
   /**
    * Nghĩa Việt phủ lên ô chữ Hàn (`.vd-meaning`, đặt theo meaningBbox): chữ Việt thường dài hơn chữ Hàn, cỡ chữ cố định thì
    * bị cắt (khoảng 1/5 số ô ở trang rộng 1017 px). Chọn cỡ chữ lớn nhất vừa ô (xuống dòng khi ô đủ cao); ở cỡ nhỏ nhất vẫn
-   * chật thì nới ngang ô (giữ tâm, không ra ngoài trang) thay vì cắt chữ. Gọi lại khi trang đổi cỡ.
+   * chật thì nới ngang ô (giữ tâm) nhưng không chạm từ, nghĩa bên cạnh (data-room), rồi mới thu chữ tiếp. Gọi lại khi trang đổi cỡ.
    */
   function fitMeanings(canvas) {
     const cw = canvas && canvas.clientWidth;
     if (!cw) return;
     const maxFs = Math.min(15, Math.max(10, cw * 0.0135));
     const minFs = Math.max(9, Math.min(11, cw * 0.0105));
-    for (const el of canvas.querySelectorAll('.vd-meaning')) {
+    const all = [...canvas.querySelectorAll('.vd-meaning')];
+    const spots = new Map();   // chỗ đang chiếm của từng ô: ô nới sau thấy ô đã nới trước, hai ô không cùng lấn vào một khe
+    const take = (el) => spots.set(el, { l: el.offsetLeft, r: el.offsetLeft + el.offsetWidth, t: el.offsetTop, b: el.offsetTop + el.offsetHeight });
+    for (const el of all) {
       if (!el.dataset.l) { el.dataset.l = el.style.left; el.dataset.w = el.style.width; }
       el.style.left = el.dataset.l;
       el.style.width = el.dataset.w;
       el.style.whiteSpace = '';
+      take(el);
+    }
+    for (const el of all) {
       const fits = () => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
       let fs = Math.max(minFs, Math.min(maxFs, el.clientHeight * 0.72));
       el.style.fontSize = `${fs}px`;
@@ -479,21 +503,53 @@
         fs = Math.max(minFs, fs - 0.5);
         el.style.fontSize = `${fs}px`;
       }
+      // Ô cao đủ hai dòng (nhãn hẹp, nhãn in dọc): thu chữ tiếp trong ô, không nới ngang
+      while (!fits() && el.clientHeight >= 2.2 * minFs && fs > 7.5) {
+        fs = Math.max(7.5, fs - 0.5);
+        el.style.fontSize = `${fs}px`;
+      }
       if (fits()) continue;
-      // Vẫn chật: một dòng, nới ngang ô đủ chứa chữ
-      fs = Math.max(minFs, Math.min(maxFs, el.clientHeight * 0.72));
-      el.style.fontSize = `${fs}px`;
+      // Vẫn chật: một dòng, nới ngang ô trong khoảng trống giữa hai từ bên cạnh; hết chỗ thì thu chữ (tới 7,5 px)
+      let [roomL, roomR] = (el.dataset.room || '0,1').split(',').map((v) => Number(v) * cw);
+      const me = spots.get(el);
+      for (const [o, q] of spots) {
+        if (o === el || Math.min(q.b, me.b) - Math.max(q.t, me.t) <= 1) continue;
+        if (q.l + q.r < me.l + me.r) roomL = Math.min(me.l, Math.max(roomL, q.r + 2)); else roomR = Math.max(me.r, Math.min(roomR, q.l - 2));
+      }
+      const oldW = el.offsetWidth;
+      const oldLeft = el.offsetLeft;
       el.style.whiteSpace = 'nowrap';
       // Ô căn giữa (flex) chia phần tràn ra hai bên nên scrollWidth thiếu một nửa: đo bề rộng thật của chữ bằng max-content
-      const oldW = el.offsetWidth;
-      const oldCenter = el.offsetLeft + oldW / 2;
       el.style.width = 'max-content';
-      const need = Math.min(cw, Math.ceil(el.offsetWidth) + 4);
+      fs = Math.max(minFs, Math.min(maxFs, el.clientHeight * 0.72));
+      el.style.fontSize = `${fs}px`;
+      while (el.offsetWidth + 4 > roomR - roomL && fs > 7.5) { fs = Math.max(7.5, fs - 0.5); el.style.fontSize = `${fs}px`; }
+      const need = Math.min(roomR - roomL, Math.max(oldW, Math.ceil(el.offsetWidth) + 4));
       // Oxford canh trái theo chữ nhãn: chỉ nới sang phải; 4800 giữ tâm ô chữ Hàn
-      const anchorLeft = canvas.classList.contains('is-oxford');
-      const left = Math.min(Math.max(0, anchorLeft ? oldCenter - oldW / 2 : oldCenter - need / 2), cw - need);
-      el.style.left = `${left}px`;
+      const want = canvas.classList.contains('is-oxford') ? oldLeft : oldLeft + oldW / 2 - need / 2;
+      el.style.left = `${Math.min(Math.max(roomL, want), roomR - need)}px`;
       el.style.width = `${need}px`;
+      take(el);
+    }
+    // Viền từ đang chọn ôm cả phần nghĩa vừa nới
+    const m = canvas.querySelector('.vd-meaning.is-selected');
+    const frames = m ? [...canvas.querySelectorAll('.vd-frame')] : [];
+    for (const f of frames) {
+      if (!f.dataset.l) { f.dataset.l = f.style.left; f.dataset.w = f.style.width; }
+      f.style.left = f.dataset.l;
+      f.style.width = f.dataset.w;
+    }
+    const my = m ? m.offsetTop + m.offsetHeight / 2 : 0, mx = m ? m.offsetLeft + m.offsetWidth / 2 : 0;
+    const f = frames.find((x) => my > x.offsetTop && my < x.offsetTop + x.offsetHeight && mx > x.offsetLeft - 8 && mx < x.offsetLeft + x.offsetWidth + 8 && (frames.length === 1 || Math.abs(x.offsetTop - m.offsetTop) < 8));
+    if (f && (m.style.left !== m.dataset.l || m.style.width !== m.dataset.w)) {   // ô nghĩa không nới thì giữ viền đã tính (đã cắt phần chạm từ bên)
+      let l = Math.min(f.offsetLeft, m.offsetLeft - 2), r = Math.max(f.offsetLeft + f.offsetWidth, m.offsetLeft + m.offsetWidth + 2);
+      // Viền của chính từ nằm cạnh: dừng cách 2px, hai viền không dính nhau
+      for (const g of frames) {
+        if (g === f || Math.min(g.offsetTop + g.offsetHeight, f.offsetTop + f.offsetHeight) - Math.max(g.offsetTop, f.offsetTop) <= 1) continue;
+        if (g.offsetLeft < f.offsetLeft) l = Math.max(l, g.offsetLeft + g.offsetWidth + 2); else r = Math.min(r, g.offsetLeft - 2);
+      }
+      f.style.left = `${l}px`;
+      f.style.width = `${r - l}px`;
     }
   }
 
@@ -574,7 +630,7 @@
             <p class="page-lede">${ledeOf(loaded ? TA.visualDict.books() : [])}</p>
           </div>
           ${sum ? html`<div class="page-actions">
-            <span class="chip chip--outline">${TA.icon('book')}${sum.localizedPages} trang đã Việt hoá${sum.wordOnlyPages ? ` · ${sum.wordOnlyPages} trang chỉ có danh sách từ` : ''} · ${sum.wordsCount} từ · ${sum.cropsCount} tranh cắt</span>
+            <span class="chip chip--outline vd-sum">${TA.icon('book')}${sum.localizedPages} trang đã Việt hoá${sum.wordOnlyPages ? ` · ${sum.wordOnlyPages} trang chỉ có danh sách từ` : ''} · ${sum.wordsCount} từ · ${sum.cropsCount} tranh cắt</span>
             ${serverMode() ? importControls(true) : ''}
           </div>` : ''}
         </header>
@@ -690,10 +746,11 @@
                   // Ô nghĩa vẽ trước lớp tô sáng (bị làm tối cùng trang), ô bấm và số vẽ sau (luôn bấm được)
                   const isSel = activeSel && activeSel.id === w.id;
                   const revealed = uiState.showMeanings || isSel || uiState.peekId === w.id;
-                  return showOverlayMeanings && w.meaningBbox && w.vi ? html`<span
-                    class="vd-meaning${revealed ? '' : ' is-hidden'}${isSel ? ' is-selected' : ''}"
+                  const room = showOverlayMeanings && w.vi ? TA.visualDict.meaningRoom(w, pageData) : null;
+                  return room ? html`<span
+                    class="vd-meaning${revealed ? '' : ' is-hidden'}${isSel ? ' is-selected' : ''}" data-room="${room.l},${room.r}"
                     style="left:${(w.meaningBbox[0] * 100).toFixed(2)}%;top:${(w.meaningBbox[1] * 100).toFixed(2)}%;width:${(w.meaningBbox[2] * 100).toFixed(2)}%;height:${(w.meaningBbox[3] * 100).toFixed(2)}%"
-                    aria-hidden="true">${revealed ? w.vi : '?'}</span>` : '';
+                    aria-hidden="true">${revealed ? w.viGon || w.vi : '?'}</span>` : '';
                 })}
                 ${renderSpot(spot, selectedWord, pageData)}
                 ${pageData.words.map((w) => {

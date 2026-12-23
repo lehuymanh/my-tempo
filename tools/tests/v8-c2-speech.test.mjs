@@ -5,7 +5,7 @@
  *             không rerender kép sau TA.store.update, có nút chọn giọng US/UK trực tiếp).
  *   - Lỗi 13: speech.js + ui.js + store.js + settings.js + dict.js:
  *             (a) say() phát bản ghi người thật & Kokoro neural tức thì (< 150 ms) không chờ loadVoices() 1,5 s;
- *             (b) nút "Nghe chậm": một cơ chế của 2.7.2 (settings.speech.slowSpeed, mặc định 0,8) có thêm mức 0,75× và 0,85×;
+ *             (b) nút "Nghe chậm": một cơ chế của 2.7.2 (settings.speech.slowSpeed, mặc định 0,9) có thêm mức 0,75× và 0,85×;
  *                 settings.speechSlowRate của bản thử v8 được chuyển sang slowSpeed; TA.ui.speakFrom() dùng slowSpeed();
  *             (c) play() & playWord() tồn tại; prefetch() tải trước Blob URL không gọi stop()/không phát tiếng;
  *             (d) accentsAvailable() & env() tính cả Kokoro ready; neuralStatus() gộp gọi song song;
@@ -353,7 +353,7 @@ test('Lỗi 12a: visual-dict [data-vd-speak] gọi phát âm thành công, khôn
   assert.equal(speakCalls.length, 1, 'phải gọi phát âm 1 lần');
   assert.equal(speakCalls[0].text, 'curb');
   assert.equal(speakCalls[0].opts.accent, 'uk');
-  assert.equal(speakCalls[0].opts.speed, 0.8, 'khi data-slow="1" phải truyền slowSpeed() (mặc định 0,8)');
+  assert.equal(speakCalls[0].opts.speed, 0.9, 'khi data-slow="1" phải truyền slowSpeed() (mặc định 0,9)');
 });
 
 test('Lỗi 12b: visual-dict dialog zoom được dọn sạch khi mở lại và khi rời trang (ctx.cleanup)', async () => {
@@ -441,12 +441,12 @@ test('Lỗi 13b: SLOW_SPEEDS có 0,75 / 0,85 / 0,9, slowSpeed() qua store.migrat
   assert.equal(h.TA.store.SCHEMA, 4);
   assert.equal(h.TA.speech.SLOW, 0.6, 'sàn tốc độ của tệp ghi âm');
   for (const v of [0.75, 0.85, 0.9]) assert.ok(h.TA.speech.SLOW_SPEEDS.includes(v), `phải chọn được ${v}×`);
-  assert.equal(h.TA.speech.slowSpeed(), 0.8);
+  assert.equal(h.TA.speech.slowSpeed(), 0.9);
 
-  // Mọi mức trong SLOW_SPEEDS qua được store.migrate(); thiếu thì 0,8; speechSlowRate (bản thử v8) chuyển sang slowSpeed rồi bỏ
+  // Mọi mức trong SLOW_SPEEDS qua được store.migrate(); thiếu thì 0,9; speechSlowRate (bản thử v8) chuyển sang slowSpeed rồi bỏ
   const migrate = (settings) => h.TA.store.migrate({ version: 4, settings, vocab: [], sessions: [], exercises: [], dictations: [], notes: [] }).settings;
-  assert.equal(migrate({ speech: { accent: 'us', speed: 1 } }).speech.slowSpeed, 0.8);
-  for (const v of h.TA.speech.SLOW_SPEEDS) assert.equal(migrate({ speech: { slowSpeed: v } }).speech.slowSpeed, v);
+  assert.equal(migrate({ speech: { accent: 'us', speed: 1 } }).speech.slowSpeed, 0.9);
+  for (const v of h.TA.speech.SLOW_SPEEDS) assert.equal(migrate({ speech: { slowSpeed: v, slowPicked: true } }).speech.slowSpeed, v);
   const old = migrate({ speech: { accent: 'us', speed: 1 }, speechSlowRate: 0.75 });
   assert.equal(old.speech.slowSpeed, 0.75);
   assert.equal('speechSlowRate' in old, false);

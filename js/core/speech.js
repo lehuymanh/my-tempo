@@ -16,7 +16,7 @@
   const SPEEDS = [0.6, 0.8, 0.9, 1, 1.2];
   const SLOW = 0.6;                   // sàn tốc độ: tệp ghi âm không chậm hơn mức này (dưới 0,6× giọng méo)
   const SLOW_SPEEDS = [0.6, 0.7, 0.75, 0.8, 0.85, 0.9];   // nút "Nghe chậm", chọn trong Cài đặt → Phát âm
-  const SLOW_DEFAULT = 0.8;
+  const SLOW_DEFAULT = 0.9;
   const STEP = Math.log(3) / 10;      // một nấc SAPI: tốc độ × 3^(1/10) ≈ 1,116
   const VOICE_WAIT = 1500;            // chờ danh sách giọng (voiceschanged) tối đa 1,5 s
   const NEURAL_PROBE_TTL = 15000;       // hỏi lại trạng thái bộ máy khi chưa sẵn sàng
