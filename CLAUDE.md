@@ -7,5 +7,5 @@
 - Tệp do `node tools/content.mjs` vừa tạo/sửa (`new`, `attach`, `answers`, `vocab`, `ipa`, `audio`, `image`): `Read` lại trước khi `Write`/`Edit`.
 - Quyền `.claude/settings.json`: chặn `data/content.js`, `data/tu-dien-loi.js`, `du-lieu/**`; hỏi với `--ngoai-du-an`, `ipa`, `audio`, `image`, `dict --online`, `setup-ai --apply`.
 - Chạy `node tools/content.mjs` và `npm` qua Bash (Git Bash), tránh PowerShell 5.1 làm hỏng dấu tiếng Việt UTF-8.
-- MCP `nhip` và `toeic-speaking` (`.mcp.json`): `nhip` chạy `--chi-doc`: 3 tool đọc (`nhip_status`, `nhip_list_sessions`, `nhip_get_session`) được phép sẵn, `nhip_learner_insights` hỏi trước. Đọc tài liệu, thêm và sửa nội dung bằng lệnh `node tools/content.mjs`. Bản cài trên máy không có Node trên PATH thì MCP có đủ tool ghi: dùng các tool đó, hỏi quyền khi cần.
+- MCP `nhip` và `toeic-speaking` (`.mcp.json`): `nhip` ở đây chỉ đọc: 3 tool đọc (`nhip_status`, `nhip_list_sessions`, `nhip_get_session`) được phép sẵn, `nhip_learner_insights` hỏi trước. Đọc tài liệu, thêm và sửa nội dung bằng lệnh `node tools/content.mjs`. Bản cài trên máy không có Node trên PATH thì MCP có đủ tool ghi: dùng các tool đó, hỏi quyền khi cần.
 - `image --xem` ghép bảng ảnh `.tmp/xem-anh/<từ>.png` để mở bằng `Read`; xem trước giao diện qua `nhip-dev` (`.claude/launch.json`, cổng 5174).
