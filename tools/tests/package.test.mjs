@@ -282,7 +282,7 @@ test('Cài: chép ứng dụng, giữ dữ liệu học và bài học khi cài 
     for (const f of ['index.html', 'Nhip.cmd', 'tools/content.mjs', 'content/sessions/README.md', 'tai-lieu/README.md', 'data/content.js', `runtime/${NODE_BIN}`]) put(src, f, `moi:${f}`);
     // macOS, Linux: pointMcpToRuntime chỉ trỏ tới runtime/node khi nó chạy được, nên Node giả phải là script chạy được
     if (process.platform !== 'win32') { put(src, `runtime/${NODE_BIN}`, '#!/bin/sh\nexit 0\n'); fs.chmodSync(path.join(src, 'runtime', NODE_BIN), 0o755); }
-    put(src, '.mcp.json', JSON.stringify({ mcpServers: { nhip: { command: 'node', args: ['tools/mcp-server.mjs'] } } }));
+    put(src, '.mcp.json', JSON.stringify({ mcpServers: { nhip: { command: 'node', args: ['tools/mcp-server.mjs', '--chi-doc'] } } }));
     put(src, '.vscode/mcp.json', JSON.stringify({ servers: { nhip: { type: 'stdio', command: 'node', args: ['x'] } } }));
     let r = copyApp(src, target);
     assert.equal(r.kept, 0);
@@ -300,8 +300,11 @@ test('Cài: chép ứng dụng, giữ dữ liệu học và bài học khi cài 
     assert.equal(fs.readFileSync(path.join(target, 'content', 'sessions', 'README.md'), 'utf8'), 'README cu');
     assert.equal(r.kept, 3, "README giữ chỗ và data/content.js đã có");
     assert.equal(pointMcpToRuntime(target, { onPath: true }), 0, 'máy có node trên PATH: giữ "node"');
+    assert.ok(JSON.parse(fs.readFileSync(path.join(target, '.mcp.json'), 'utf8')).mcpServers.nhip.args.includes('--chi-doc'), 'có node trên PATH: giữ --chi-doc');
     assert.equal(pointMcpToRuntime(target, { onPath: false }), 2);
     assert.equal(JSON.parse(fs.readFileSync(path.join(target, '.mcp.json'), 'utf8')).mcpServers.nhip.command, path.join(target, 'runtime', NODE_BIN));
+    // Không có node trên PATH thì lệnh `node …` không chạy: MCP phải đủ tool ghi
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(target, '.mcp.json'), 'utf8')).mcpServers.nhip.args, ['tools/mcp-server.mjs']);
     assert.throws(() => uninstall(target), /không phải thư mục cài Nhịp/, 'không có dấu nhận bản cài: từ chối gỡ');
     writeMarker(target, { version: '9.9.9' });
     assert.equal(JSON.parse(fs.readFileSync(path.join(target, MARKER), 'utf8')).app, 'nhip-toeic');

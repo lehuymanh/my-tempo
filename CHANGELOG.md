@@ -16,6 +16,9 @@ Gộp hai chặng v8 làm trên nhánh `main` (14–15/12) vào nền 2.7.2.
 ### Từ vựng
 - **Gỡ bộ 400 từ có sẵn** (10 Stage chọn theo sách *4800 Visual TOEIC Words*): Nhịp không phát hành danh sách từ kèm nghĩa theo sách. Từ bạn đã nhập vào sổ và lịch ôn được giữ nguyên. Vẫn nhập được CSV/Anki và bộ từ theo sách của chính bạn.
 
+### Trợ lý AI
+- Claude Code thêm bài không còn dừng giữa chừng vì công cụ MCP bị chặn quyền: trong thư mục Nhịp, MCP `nhip` chỉ để xem, việc ghi làm bằng lệnh. Claude Desktop, Codex, Cursor, VS Code và máy không cài Node.js vẫn có đủ công cụ.
+
 ### Phát âm từ vựng
 - Nút chọn giọng **US / UK** trực tiếp trên thẻ ôn, bảng từ, khối từ điển và Từ điển Hình ảnh; nút "Nghe chậm" có thêm mức `0,75×` và `0,85×`.
 - Nút "Nghe chậm" mặc định **0,9×** (trước là 0,8×); đổi trong Cài đặt → Phát âm (0,6× đến 0,9×). Mức đã tự chọn được giữ.
