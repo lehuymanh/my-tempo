@@ -9,6 +9,9 @@
  * ghi, bị chặn quyền rồi dừng (docs/danh-gia/2026-12-23-kien-truc-va-doi-thu/bao-cao.md mục 2).
  * Máy không có Node trên PATH thì lệnh không chạy được: trình cài bỏ cờ này (tools/install.mjs, pointMcpToRuntime).
  *
+ * --soan-bai: cho nút "Nhờ AI soạn bài" (tools/lib/ai-compose.mjs). Chỉ còn COMPOSE_TOOLS, và chỉ đọc, chép được đúng các tệp người
+ * học đã đồng ý gửi (biến NHIP_SOAN_TEP: mảng JSON đường dẫn tương đối); thiếu hay hỏng biến này thì không tệp nào được phép.
+ *
  * Lớp mỏng: mọi thao tác ghi gọi đúng lệnh đã kiểm tra `node tools/content.mjs …` (new, attach, answers, build, read)
  * hoặc hàm kiểm tra của tools/lib/content.mjs, nên luật của dự án nằm trong mã, không nằm trong lời nhắc:
  * - Không có công cụ xoá; không ghi đè: đáp án tài liệu/người học đã có thì `answers` từ chối (không bao giờ --overwrite).
@@ -37,6 +40,12 @@ const SUPPORTED = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_TEXT = 12000; // ký tự mỗi kết quả: xa ngưỡng MAX_MCP_OUTPUT_TOKENS (25.000 token) của Claude Code
 const VERSION = '1.0.0';
 const READ_ONLY = process.argv.slice(2).includes('--chi-doc');
+const COMPOSE = process.argv.slice(2).includes('--soan-bai');
+/** Tool của nút "Nhờ AI soạn bài": thêm nội dung, không gọi mạng, không đọc dữ liệu học, không ghi đè. */
+export const COMPOSE_TOOLS = ['nhip_list_sessions', 'nhip_get_session', 'nhip_read_material', 'nhip_create_session', 'nhip_save_draft', 'nhip_set_answers', 'nhip_publish'];
+const COMPOSE_FILES = (() => { try { const x = JSON.parse(process.env.NHIP_SOAN_TEP || '[]'); return new Set(Array.isArray(x) ? x.map(String) : []); } catch { return new Set(); } })();
+const composedWords = new Set(); // từ thêm trong lượt soạn này ("<buổi>|<từ>"): chỉ các thẻ này được máy bỏ ví dụ lộ đáp án
+const available = (name) => (READ_ONLY ? !CLI_FOR[name] : COMPOSE ? COMPOSE_TOOLS.includes(name) : true);
 
 /** Tool ẩn ở chế độ --chi-doc → cách làm bằng lệnh (thay tên tool trong mọi chỉ dẫn gửi trợ lý). */
 const CLI_FOR = {
@@ -136,6 +145,7 @@ export function projectFile(p, root = ROOT) {
     return { error: `"${p}" đi qua liên kết tượng trưng ra ngoài content/_inbox/ hoặc tai-lieu/.` };
   }
   if (!fs.statSync(targetReal).isFile()) return { error: `Không thấy tệp "${r}".` };
+  if (COMPOSE && !COMPOSE_FILES.has(realRel)) return { error: `Người học chưa đồng ý gửi "${r}". Chỉ dùng: ${[...COMPOSE_FILES].join(', ') || '(không có tệp nào)'}.` };
   return { abs: targetReal, rel: realRel };
 }
 
@@ -307,7 +317,7 @@ const TOOLS = [
   },
 ];
 
-const listedTools = () => (READ_ONLY ? TOOLS.filter((t) => !CLI_FOR[t.name]).map((t) => ({ ...t, description: toCli(t.description) })) : TOOLS);
+const listedTools = () => TOOLS.filter((t) => available(t.name)).map((t) => ({ ...t, description: toCli(t.description) }));
 
 function nextFromStatus(s) {
   const n = [];
@@ -401,12 +411,13 @@ async function callTool(name, a = {}) {
       const r = cli(['read', f.rel, '--out', relOf(out), '--force']);
       if (r.code !== 0 || !fs.existsSync(out)) return toolError(`read lỗi (mã ${r.code}): ${cut(cliText(r), 800)}`, 'Xem thông báo; PDF scan thì dùng render.');
       const text = fs.readFileSync(out, 'utf8');
+      if (COMPOSE) fs.rmSync(out, { force: true }); // không có ai chạy lệnh clean sau lượt soạn từ ứng dụng
       const offset = a.offset ?? 0;
       const chunk = text.slice(offset, offset + MAX_TEXT - 1500);
       const more = offset + chunk.length < text.length ? offset + chunk.length : null;
       const notes = r.err.split('\n').filter((l) => /▲|✖|trang|scan|OCR/i.test(l)).slice(0, 12);
       return ok(chunk, {
-        file: f.rel, cache: relOf(out), length: text.length, offset, nextOffset: more, notes,
+        file: f.rel, ...(COMPOSE ? {} : { cache: relOf(out) }), length: text.length, offset, nextOffset: more, notes,
         next: [...(more != null ? [`Đọc tiếp: offset ${more}.`] : []), 'Chép nguyên văn đề và lựa chọn; tóm tắt, trọng tâm viết vào lessonAppend; chỗ không chắc ghi flags.'],
       });
     }
@@ -512,7 +523,16 @@ async function callTool(name, a = {}) {
       // Ghi thử rồi kiểm tra bằng đúng validator; lỗi thì trả lại nguyên trạng
       lib.writeJSON(jf, j);
       if (lesson !== oldLesson) fs.writeFileSync(lf, lesson);
-      const after = lib.check(lib.loadAll(lib.PATHS.sessions)).find((x) => x.id === e.id);
+      const recheck = () => lib.check(lib.loadAll(lib.PATHS.sessions)).find((x) => x.id === e.id);
+      let after = recheck();
+      if (COMPOSE && after && !after.errors.length) {
+        // Không có người xem lại trước khi học: ví dụ lấy từ câu bài tập đã điền lựa chọn (thẻ từ lộ đáp án) thì bỏ luôn
+        for (const w of report.vocabAdded) composedWords.add(`${e.id}|${w}`);
+        const leaks = after.warnings.filter((x) => /lộ đáp án/.test(x.msg)).map((x) => /^\/vocab\/(\d+):/.exec(x.msg)).filter(Boolean)
+          .map((x) => j.vocab[Number(x[1])]).filter((v) => v && v.example && composedWords.has(`${e.id}|${v.word}`));
+        for (const v of leaks) delete v.example;
+        if (leaks.length) { report.examplesDropped = leaks.map((v) => v.word); lib.writeJSON(jf, j); after = recheck(); }
+      }
       if (!after || after.errors.length) {
         fs.writeFileSync(jf, oldJson);
         if (oldLesson == null) { if (lesson != null) fs.rmSync(lf, { force: true }); } else fs.writeFileSync(lf, oldLesson);
@@ -848,6 +868,7 @@ async function handle(msg) {
     case 'tools/list': return reply({ tools: listedTools() });
     case 'tools/call': {
       try {
+        if (COMPOSE && !available(params.name)) return reply(toolError(`Công cụ "${params.name}" không được dùng khi soạn bài từ ứng dụng.`, `Chỉ dùng: ${COMPOSE_TOOLS.join(', ')}.`));
         if (READ_ONLY && CLI_FOR[params.name]) return reply(toolError('Công cụ này không bật ở đây; trong dự án làm bằng lệnh.', `${CLI_FOR[params.name]} (docs/agent/them-bai-hoc.md).`));
         const res = cliResult(await callTool(params.name, params.arguments || {}));
         return res ? reply(res) : fail(-32602, `Không có công cụ "${params.name}". Có: ${listedTools().map((t) => t.name).join(', ')}`);
@@ -862,7 +883,7 @@ async function handle(msg) {
   }
 }
 
-export { TOOLS, PROMPTS, callTool }; // cho test
+export { TOOLS, PROMPTS, TEMPLATE, callTool }; // cho test
 
 function main() {
   if (!fs.existsSync(TOOL)) { log(`Không thấy ${TOOL}.`); process.exit(1); }

@@ -14,6 +14,8 @@
  * GET /api/export · GET /api/backup (tình trạng sao lưu tự động) · POST /api/backup · GET /api/events (SSE: change, content) · /api/files[/id] (GET, PUT, DELETE)
  * POST /api/inbox?date=YYYY-MM-DD&name=…&note=…[&kind=dictation&title=…] (tệp tải lên → content/_inbox/<ngày>/, ghi chú, loại gói tệp, tên gọi vào _meta.json);
  * GET /api/inbox (tệp trong hộp thư, đã chép vào tai-lieu/ chưa: lấy từ `node tools/content.mjs status --json`).
+ * GET|POST /api/ai-soan (trạng thái | nhờ Claude Code của người học soạn bài từ tệp trong hộp thư, cần consent: true), POST
+ *   /api/ai-soan/dung (dừng): tools/lib/ai-compose.mjs.
  * GET|POST /api/setup-ai (xem | cài máy chủ MCP nhip cho Claude Desktop, Codex: tools/lib/setup-ai.mjs).
  * GET /api/spell?w= (chính tả, bộ kiểm tra của Windows, offline) · GET /api/ipa?w=&pos=&accent= (phiên âm Wiktionary, GỌI MẠNG:
  *   ứng dụng chỉ gọi khi người học bấm "Tìm phiên âm" hoặc bật tự tìm; trả thêm ipa2 (giọng còn lại) và check: kiểm chéo
@@ -65,6 +67,7 @@ import { resolveConcept, rankCandidates, autoChoice, cleanImage, assessVisualiza
 import { creditText } from './lib/audio.mjs';
 import { createEngine, defaultCommand } from './lib/engine.mjs';
 import { createYoutubeSetup } from './lib/youtube-setup.mjs';
+import { createAiCompose, COMPOSE_EXT, MAX_FILES as COMPOSE_MAX_FILES } from './lib/ai-compose.mjs';
 import { LIMITS, HttpError, limitFor, sizeText, declaredLength, freeSpace, sendFile, receive, moveInto, writeJsonAtomic, cleanTemp, createUploads, tempName, DAY_MS } from './lib/stream.mjs';
 import { TYPES, isPublicPath, SECURITY_HEADERS, APP_CSP, allowedHosts, ACTIVE_MIME } from './lib/public.mjs';
 import { renameAtomicSync } from './lib/fs-atomic.mjs';
@@ -147,9 +150,10 @@ export const safeName = (s) => {
 // engine: { command, args, cwd, env, … } của bộ máy Nói & Viết (tools/lib/engine.mjs createEngine); không có thì không chạy bộ máy
 //   (test), main() truyền defaultCommand(ROOT)
 // youtubeSetup: { findUv, run } thay cho dò uv và chạy uv thật của POST /api/sw-youtube-setup (test; tools/lib/youtube-setup.mjs)
+// aiCompose: { find, check, timeoutMs, model } thay cho Claude Code thật của nút "Nhờ AI soạn bài" (test; tools/lib/ai-compose.mjs)
 // onShutdown(): có thì POST /api/shutdown (đủ kiểm tra như mọi /api/*) gọi nó sau khi trả lời; main() truyền hàm tắt máy chủ.
 // closeGraceMs: close() chờ các kết nối đang mở tự xong chừng này, quá thì cắt hết (server.closeAllConnections)
-export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null, onShutdown = null, youtubeSetup: ytOpts = {}, closeGraceMs = 5000 } = {}) {
+export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null, aiCompose: aiOpts = {}, onShutdown = null, youtubeSetup: ytOpts = {}, closeGraceMs = 5000 } = {}) {
   fs.mkdirSync(path.join(dataDir, 'tep'), { recursive: true });
   const limits = { ...LIMITS, ...(upload.limits || {}) };
   const free = upload.freeSpace || freeSpace;
@@ -182,6 +186,8 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       try { return await rawYoutubeSetup.run(); } finally { ytSetupRunning = false; }
     },
   };
+
+  const aiCompose = createAiCompose({ root, log, ...aiOpts });
 
   // ---------- Sao lưu hằng ngày: du-lieu/sao-luu/nhip-YYYY-MM-DD.db, giữ 14 bản ----------
   const backupDir = path.join(dataDir, 'sao-luu');
@@ -297,6 +303,13 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
   const tokenBuf = Buffer.from(token);
   const tokenOk = (v) => { const b = Buffer.from(String(v ?? '')); return b.length === tokenBuf.length && crypto.timingSafeEqual(b, tokenBuf); };
 
+  /** Kết quả `status --json` (hộp thư, ghi chú người học); null khi lệnh lỗi. */
+  async function inboxStatus() {
+    const out = await new Promise((resolve) => execFile(process.execPath, [path.join(root, 'tools', 'content.mjs'), 'status', '--json'],
+      { cwd: root, timeout: 30000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => resolve(err ? null : stdout)));
+    try { return JSON.parse(out); } catch { return null; }
+  }
+
   // ---------- Tệp đính kèm: byte ở du-lieu/tep/<sha256>, thông tin trong bảng files ----------
   const tepDir = path.join(dataDir, 'tep');
   const fileMeta = (id) => h.db.prepare('SELECT id, name, type, size, sha256, added_at AS addedAt FROM files WHERE id = ?').get(id);
@@ -384,6 +397,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (wantContent && fs.existsSync(path.join(root, '.git'))) return fail(res, 400, 'Đây là bản mã nguồn (có .git): bài học, bộ đề trong content/ là của dự án nên không xoá từ ứng dụng. Bỏ ô đó rồi xoá lại.');
     if ((wantBooks && vdBusy) || (wantContent && examPackBusy)) return fail(res, 409, 'Đang nhập một gói sách hoặc gói đề. Chờ xong rồi xoá.');
     if (youtubeSetup.status().running) return fail(res, 409, 'Đang cài trình tải YouTube. Chờ xong rồi xoá dữ liệu.');
+    if (wantContent && aiCompose.busy()) return fail(res, 409, 'AI đang soạn bài. Chờ xong hoặc bấm Dừng rồi xoá.');
     if (wantSw && engine.ready() && await engine.busy()) return fail(res, 409, 'Bộ máy Nói & Viết đang phân tích hoặc chấm bài. Chờ xong rồi xoá.');
     resetting = true;
     try {
@@ -648,11 +662,30 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       log(`Trợ lý AI: ${rows.map((r) => `${r.label} ${r.changed ? 'đã cài' : r.status}`).join(', ') || 'không thấy trợ lý nào'}`);
       return send(res, 200, { rows });
     }
+    if (p === '/api/ai-soan' && m === 'GET') return send(res, 200, { claude: await aiCompose.claude(url.searchParams.get('moi') === '1'), job: aiCompose.job() });
+    if (p === '/api/ai-soan' && m === 'POST') {
+      const j = await readJson(req);
+      if (!j || typeof j !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(j.date || '')) || !Array.isArray(j.files)) return fail(res, 400, 'cần JSON {date: YYYY-MM-DD, files: [tên trong hộp thư], consent: true}');
+      if (resetting) return fail(res, 409, 'Đang xoá dữ liệu, thử lại sau');
+      const names = [...new Set(j.files.map(String))];
+      if (!names.length) return fail(res, 400, 'Chọn ít nhất một tệp.');
+      if (names.length > COMPOSE_MAX_FILES) return fail(res, 400, `Mỗi lượt tối đa ${COMPOSE_MAX_FILES} tệp.`);
+      // Chỉ nhận đúng tên đang có trong hộp thư: không có đường dẫn nào khác lọt vào danh sách AI được đọc
+      const st = await inboxStatus();
+      if (!st) return fail(res, 500, 'không đọc được hộp thư (node tools/content.mjs status)');
+      const files = [];
+      for (const n of names) {
+        const f = st.inbox.files.find((x) => x.name === n);
+        if (!f) return fail(res, 404, `Không thấy "${n.slice(0, 120)}" trong hộp thư. Bấm Làm mới.`);
+        if (!COMPOSE_EXT.includes(path.extname(n).toLowerCase())) return fail(res, 400, `"${n}": chưa hỗ trợ loại tệp này.`);
+        files.push({ path: `content/_inbox/${n}`, note: f.learnerNote || '' });
+      }
+      const r = await aiCompose.start({ date: j.date, files, consent: j.consent });
+      return send(res, r.status, r.body);
+    }
+    if (p === '/api/ai-soan/dung' && m === 'POST') return send(res, 200, { ok: aiCompose.stop(), job: aiCompose.job() });
     if (p === '/api/inbox' && m === 'GET') {
-      const out = await new Promise((resolve) => execFile(process.execPath, [path.join(root, 'tools', 'content.mjs'), 'status', '--json'],
-        { cwd: root, timeout: 30000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => resolve(err ? null : stdout)));
-      let st = null;
-      try { st = JSON.parse(out); } catch { /* status lỗi */ }
+      const st = await inboxStatus();
       if (!st) return fail(res, 500, 'không đọc được hộp thư (node tools/content.mjs status)');
       return send(res, 200, { today: st.today, files: st.inbox.files.map((x) => ({ name: x.name, size: x.size, date: x.date, note: x.learnerNote || '', kind: x.kind || '', title: x.learnerTitle || '', done: (x.attached || []).length > 0 })), skipped: st.inbox.skipped });
     }
@@ -1138,14 +1171,14 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       cut.unref();
       server.close(() => { clearTimeout(cut); resolve(); });
     }) : Promise.resolve();
-    return Promise.all([engine.stop(), stopHttp]).then(() => {
+    return Promise.all([engine.stop(), aiCompose.close(), stopHttp]).then(() => {
       try { dailyBackup(); } catch { /* bỏ qua */ }
       try { h.db.close(); } catch { /* bỏ qua */ }
     });
   }
   /** Trang Nhịp đang mở (kết nối /api/events) và yêu cầu đang xử lý: --tu-tat dựa vào đây. */
   const activity = () => ({ pages: clients.size, inflight });
-  return { server, close, token, db: h, engine, activity };
+  return { server, close, token, db: h, engine, aiCompose, activity };
 }
 
 /**
@@ -1161,6 +1194,7 @@ export function watchIdle(app, { idleMs = AUTO_EXIT_S * 1000, everyMs = 2000, bu
     if (now() - since < idleMs) return;
     checking = true;
     try {
+      if (app.aiCompose && app.aiCompose.busy()) { since = now() - idleMs + busyRetryMs; return; }
       if (app.engine && typeof app.engine.busy === 'function' && await app.engine.busy()) { since = now() - idleMs + busyRetryMs; return; }
       if (app.activity().pages > 0) { since = now(); return; } // trang vừa mở lại trong lúc hỏi bộ máy
       clearInterval(timer);
