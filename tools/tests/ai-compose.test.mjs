@@ -9,7 +9,8 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { ROOT, PATHS } from '../lib/content.mjs';
-import { createAiCompose, findClaude, checkClaude, composeArgs, composePrompt, childEnv, COMPOSE_EXT } from '../lib/ai-compose.mjs';
+import { createAiCompose, composeArgs, composePrompt, COMPOSE_EXT } from '../lib/ai-compose.mjs';
+import { findClaude, checkClaude, childEnv } from '../lib/claude-code.mjs';
 import { COMPOSE_TOOLS } from '../mcp-server.mjs';
 
 let sqliteOk = true;

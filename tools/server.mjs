@@ -16,6 +16,8 @@
  * GET /api/inbox (tệp trong hộp thư, đã chép vào tai-lieu/ chưa: lấy từ `node tools/content.mjs status --json`).
  * GET|POST /api/ai-soan (trạng thái | nhờ Claude Code của người học soạn bài từ tệp trong hộp thư, cần consent: true), POST
  *   /api/ai-soan/dung (dừng): tools/lib/ai-compose.mjs.
+ * GET|POST /api/ai-tim (trạng thái | nhờ Claude Code tìm đề trên web: {need, level, consent: true}), POST /api/ai-tim/dung (dừng):
+ *   tools/lib/ai-find.mjs.
  * GET|POST /api/setup-ai (xem | cài máy chủ MCP nhip cho Claude Desktop, Codex: tools/lib/setup-ai.mjs).
  * GET /api/spell?w= (chính tả, bộ kiểm tra của Windows, offline) · GET /api/ipa?w=&pos=&accent= (phiên âm Wiktionary, GỌI MẠNG:
  *   ứng dụng chỉ gọi khi người học bấm "Tìm phiên âm" hoặc bật tự tìm; trả thêm ipa2 (giọng còn lại) và check: kiểm chéo
@@ -67,6 +69,8 @@ import { resolveConcept, rankCandidates, autoChoice, cleanImage, assessVisualiza
 import { creditText } from './lib/audio.mjs';
 import { createEngine, defaultCommand } from './lib/engine.mjs';
 import { createYoutubeSetup } from './lib/youtube-setup.mjs';
+import { createAiFind } from './lib/ai-find.mjs';
+import { findClaude } from './lib/claude-code.mjs';
 import { createAiCompose, COMPOSE_EXT, MAX_FILES as COMPOSE_MAX_FILES } from './lib/ai-compose.mjs';
 import { LIMITS, HttpError, limitFor, sizeText, declaredLength, freeSpace, sendFile, receive, moveInto, writeJsonAtomic, cleanTemp, createUploads, tempName, DAY_MS } from './lib/stream.mjs';
 import { TYPES, isPublicPath, SECURITY_HEADERS, APP_CSP, allowedHosts, ACTIVE_MIME } from './lib/public.mjs';
@@ -188,6 +192,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
   };
 
   const aiCompose = createAiCompose({ root, log, ...aiOpts });
+  const aiFind = createAiFind({ log, find: aiOpts.find || findClaude, status: aiCompose.claude, ...(aiOpts.timeoutMs ? { timeoutMs: aiOpts.timeoutMs } : {}), model: aiOpts.model || null });
 
   // ---------- Sao lưu hằng ngày: du-lieu/sao-luu/nhip-YYYY-MM-DD.db, giữ 14 bản ----------
   const backupDir = path.join(dataDir, 'sao-luu');
@@ -683,6 +688,13 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       const r = await aiCompose.start({ date: j.date, files, consent: j.consent });
       return send(res, r.status, r.body);
     }
+    if (p === '/api/ai-tim' && m === 'GET') return send(res, 200, { claude: await aiCompose.claude(url.searchParams.get('moi') === '1'), job: aiFind.job() });
+    if (p === '/api/ai-tim' && m === 'POST') {
+      const j = await readJson(req);
+      const r = await aiFind.start(j && typeof j === 'object' ? j : {});
+      return send(res, r.status, r.body);
+    }
+    if (p === '/api/ai-tim/dung' && m === 'POST') return send(res, 200, { ok: aiFind.stop(), job: aiFind.job() });
     if (p === '/api/ai-soan/dung' && m === 'POST') return send(res, 200, { ok: aiCompose.stop(), job: aiCompose.job() });
     if (p === '/api/inbox' && m === 'GET') {
       const st = await inboxStatus();
@@ -1171,14 +1183,14 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       cut.unref();
       server.close(() => { clearTimeout(cut); resolve(); });
     }) : Promise.resolve();
-    return Promise.all([engine.stop(), aiCompose.close(), stopHttp]).then(() => {
+    return Promise.all([engine.stop(), aiCompose.close(), aiFind.close(), stopHttp]).then(() => {
       try { dailyBackup(); } catch { /* bỏ qua */ }
       try { h.db.close(); } catch { /* bỏ qua */ }
     });
   }
   /** Trang Nhịp đang mở (kết nối /api/events) và yêu cầu đang xử lý: --tu-tat dựa vào đây. */
   const activity = () => ({ pages: clients.size, inflight });
-  return { server, close, token, db: h, engine, aiCompose, activity };
+  return { server, close, token, db: h, engine, aiCompose, aiFind, activity };
 }
 
 /**
@@ -1194,7 +1206,7 @@ export function watchIdle(app, { idleMs = AUTO_EXIT_S * 1000, everyMs = 2000, bu
     if (now() - since < idleMs) return;
     checking = true;
     try {
-      if (app.aiCompose && app.aiCompose.busy()) { since = now() - idleMs + busyRetryMs; return; }
+      if ([app.aiCompose, app.aiFind].some((x) => x && x.busy())) { since = now() - idleMs + busyRetryMs; return; }
       if (app.engine && typeof app.engine.busy === 'function' && await app.engine.busy()) { since = now() - idleMs + busyRetryMs; return; }
       if (app.activity().pages > 0) { since = now(); return; } // trang vừa mở lại trong lúc hỏi bộ máy
       clearInterval(timer);

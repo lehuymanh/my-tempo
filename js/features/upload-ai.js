@@ -3,7 +3,7 @@
  * để đọc tệp trong hộp thư và thêm bài vào buổi (GET|POST /api/ai-soan, POST /api/ai-soan/dung; tools/lib/ai-compose.mjs).
  * - Nội dung tệp được gửi tới Claude: hỏi đồng ý lần đầu (settings.ai.composeConsent), nút luôn ghi rõ điều này.
  * - Lượt soạn chạy ở máy chủ: rời trang rồi quay lại vẫn thấy tiến độ, báo cáo.
- * TA.aiCompose: { card(ctx, { date, inbox }), mount(root, ctx, { date(), refresh() }) }
+ * TA.aiCompose: { call(url, body?) (dùng chung với upload-find.js), card(ctx, { date, inbox }), mount(root, ctx, { date(), refresh() }) }
  */
 (function (TA) {
   'use strict';
@@ -152,5 +152,5 @@
     load();
   }
 
-  TA.aiCompose = { card, mount, repaint };
+  TA.aiCompose = { card, mount, repaint, call };
 })(window.TA);

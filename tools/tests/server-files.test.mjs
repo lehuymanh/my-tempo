@@ -1011,7 +1011,7 @@ test('TA.upload: máy chủ khởi động lại giữa chừng → phiên còn 
 test('Trang Gửi tài liệu: vẽ được ở chế độ máy chủ (trần 4 GB âm thanh, video; chỗ hiện tiến độ) và khi mở bằng index.html (hướng dẫn chép tay)', () => {
   const files = ['js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/markdown.js', 'js/core/icons.js', 'js/core/events.js',
     'js/core/storage.js', 'js/core/store.js', 'js/core/registry.js', 'js/core/upload.js', 'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js',
-    'js/domain/sessions.js', 'js/domain/vocab.js', 'js/domain/exercises.js', 'js/domain/stats.js', 'js/domain/seed.js', 'js/features/shared/views.js', 'js/features/upload-ai.js', 'js/features/upload.js'];
+    'js/domain/sessions.js', 'js/domain/vocab.js', 'js/domain/exercises.js', 'js/domain/stats.js', 'js/domain/seed.js', 'js/features/shared/views.js', 'js/features/upload-ai.js', 'js/features/upload-find.js', 'js/features/upload.js'];
   const listeners = [];
   const window = { addEventListener: (type) => listeners.push(type), TA_CONTENT: null };
   const ctx = vm.createContext({ window, console, Intl, URL, URLSearchParams, setTimeout, clearTimeout, Blob: class {}, localStorage: { getItem: () => null, setItem() {} }, location: { hash: '' } });

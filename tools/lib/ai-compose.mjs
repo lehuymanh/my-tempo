@@ -14,7 +14,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, spawnSync, execFile } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { checkClaude, failureText, findClaude, killTree, runClaude } from './claude-code.mjs';
 import { COMPOSE_TOOLS, TEMPLATE } from '../mcp-server.mjs';
 
 /** Loại tệp nhip_read_material bóc được chữ. Ảnh, PDF scan, âm thanh, video: bản này chưa hỗ trợ. */
@@ -23,54 +24,6 @@ export const MAX_FILES = 10;
 export const TIMEOUT_MS = 20 * 60 * 1000;
 const MAX_TURNS = 80;
 const STATUS_TTL_MS = 30 * 1000;
-const isWin = process.platform === 'win32';
-
-/** Lệnh chạy Claude Code: [chương trình, ...đối số], hoặc null khi máy chưa cài. */
-export function findClaude({ platform = process.platform, env = process.env, home = os.homedir(), exists = fs.existsSync, node = process.execPath } = {}) {
-  const win = platform === 'win32';
-  const P = win ? path.win32 : path.posix;
-  const dirs = String(env.PATH || env.Path || '').split(win ? ';' : ':').filter(Boolean);
-  // Trình cài của Claude Code đặt ở ~/.local/bin, có thể thiếu trong PATH khi Nhịp mở từ lối tắt
-  dirs.push(P.join(home, '.local', 'bin'));
-  if (!win) dirs.push('/opt/homebrew/bin', '/usr/local/bin');
-  for (const dir of dirs) {
-    const exe = P.join(dir, win ? 'claude.exe' : 'claude');
-    if (exists(exe)) return [exe];
-    // Cài bằng npm trên Windows: claude.cmd không chạy trực tiếp được (cần shell), nên gọi thẳng chương trình bên trong
-    if (win && exists(P.join(dir, 'claude.cmd'))) {
-      const pkg = P.join(dir, 'node_modules', '@anthropic-ai', 'claude-code');
-      if (exists(P.join(pkg, 'bin', 'claude.exe'))) return [P.join(pkg, 'bin', 'claude.exe')];
-      if (exists(P.join(pkg, 'cli.js'))) return [node, P.join(pkg, 'cli.js')];
-    }
-  }
-  return null;
-}
-
-export function childEnv(env = process.env) {
-  const out = { ...env };
-  for (const k of Object.keys(out)) if (k.toUpperCase() === 'ANTHROPIC_API_KEY') delete out[k];
-  return out;
-}
-
-/** Claude Code đã cài và đăng nhập bằng gói Claude chưa. Không bao giờ trả thông tin tài khoản. */
-export function checkClaude(argv, { runFile = execFile } = {}) {
-  const out = { installed: !!argv, loggedIn: false, problem: null };
-  if (!argv) return Promise.resolve({ ...out, problem: 'Máy chưa cài Claude Code.' });
-  return new Promise((resolve) => {
-    runFile(argv[0], [...argv.slice(1), 'auth', 'status', '--json'], { timeout: 30000, windowsHide: true, env: childEnv(), encoding: 'utf8' }, (err, stdout) => {
-      let info = null;
-      try { info = JSON.parse(stdout); } catch { /* bản cũ hoặc lỗi */ }
-      if (!info || typeof info !== 'object') {
-        return resolve({ ...out, problem: err && err.code === 'ENOENT' ? 'Máy chưa cài Claude Code.' : 'Không kiểm tra được Claude Code. Cập nhật Claude Code lên bản mới rồi thử lại.' });
-      }
-      if (!info.loggedIn) return resolve({ ...out, problem: 'Claude Code chưa đăng nhập. Mở PowerShell (hoặc Terminal), gõ claude rồi đăng nhập.' });
-      if (/api.?key/i.test(String(info.authMethod || ''))) {
-        return resolve({ ...out, problem: 'Claude Code đang dùng khoá API (tính phí theo lượt), không phải gói Claude. Đăng nhập lại bằng tài khoản claude.ai.' });
-      }
-      return resolve({ ...out, loggedIn: true });
-    });
-  });
-}
 
 export function composeArgs(mcpConfig) {
   return ['-p', '--tools', '', '--strict-mcp-config', '--mcp-config', mcpConfig,
@@ -108,14 +61,6 @@ const STEPS = {
   nhip_create_session: 'Đang tạo buổi học', nhip_save_draft: 'Đang soạn bài', nhip_set_answers: 'Đang điền đáp án', nhip_publish: 'Đang kiểm tra',
 };
 const WRITES = new Set(['nhip_create_session', 'nhip_save_draft', 'nhip_set_answers']);
-
-function killTree(proc) {
-  if (!proc || proc.exitCode !== null || proc.signalCode !== null) return;
-  try {
-    if (isWin) spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: 15000 });
-    else process.kill(-proc.pid, 'SIGKILL'); // nhóm tiến trình riêng (detached): cả máy chủ MCP con
-  } catch { try { proc.kill('SIGKILL'); } catch { /* đã thoát */ } }
-}
 
 /** find, check, timeoutMs, model thay được khi test. Mỗi lúc một lượt; giữ lượt gần nhất trong bộ nhớ. */
 export function createAiCompose({ root, log = () => {}, find = findClaude, check = checkClaude, timeoutMs = TIMEOUT_MS, model = null }) {
@@ -162,37 +107,15 @@ export function createAiCompose({ root, log = () => {}, find = findClaude, check
 
   async function run(j, argv) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-soan-'));
-    let tail = '', timedOut = false;
     try {
       const cwd = path.join(tmp, 'trong');
       fs.mkdirSync(cwd);
       const cfg = path.join(tmp, 'mcp.json');
       fs.writeFileSync(cfg, JSON.stringify({ mcpServers: { nhip: { command: process.execPath, args: [path.join(root, 'tools', 'mcp-server.mjs'), '--soan-bai'], env: { NHIP_SOAN_TEP: JSON.stringify(j.files.map((f) => f.path)) } } } }));
-      const code = await new Promise((resolve) => {
-        if (j.stopRequested) { resolve(-1); return; }
-        const args = composeArgs(cfg);
-        if (model) args.push('--model', model);
-        proc = spawn(argv[0], [...argv.slice(1), ...args], { cwd, windowsHide: true, detached: !isWin, env: childEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
-        const timer = setTimeout(() => { timedOut = true; killTree(proc); }, timeoutMs);
-        const pending = new Map();
-        let buf = '';
-        proc.stdout.setEncoding('utf8');
-        proc.stderr.setEncoding('utf8');
-        proc.stdout.on('data', (s) => {
-          buf += s;
-          let i;
-          while ((i = buf.indexOf('\n')) >= 0) {
-            const line = buf.slice(0, i); buf = buf.slice(i + 1);
-            if (!line.trim()) continue;
-            try { onEvent(j, JSON.parse(line), pending); } catch { tail = (tail + line).slice(-600); }
-          }
-        });
-        proc.stderr.on('data', (s) => { tail = (tail + s).slice(-600); });
-        proc.stdin.on('error', () => { /* claude thoát sớm: lỗi hiện ở mã thoát */ });
-        proc.on('error', (err) => { clearTimeout(timer); tail = err.message; resolve(-1); });
-        proc.on('close', (c) => { clearTimeout(timer); resolve(c ?? -1); });
-        proc.stdin.end(composePrompt(j));
-      });
+      const args = composeArgs(cfg);
+      if (model) args.push('--model', model);
+      const pending = new Map();
+      const out = await runClaude({ argv, args, prompt: composePrompt(j), cwd, timeoutMs, onEvent: (d) => onEvent(j, d, pending), onSpawn: (p) => { proc = p; }, stopped: () => j.stopRequested });
       if (j.wrote) {
         // Dừng giữa chừng hay AI quên đóng gói: phần đã ghi đều qua validator, đóng gói lại để ứng dụng thấy đúng như trên đĩa
         j.step = 'Đang kiểm tra';
@@ -201,17 +124,14 @@ export function createAiCompose({ root, log = () => {}, find = findClaude, check
       }
       const r = j.result;
       if (j.stopRequested) { j.state = 'stopped'; j.step = 'Đã dừng'; return; }
-      if (code === 0 && r && r.subtype === 'success' && !r.is_error) {
+      if (out.code === 0 && r && r.subtype === 'success' && !r.is_error) {
         j.report = String(r.result || '').slice(0, 20000);
         j.state = 'done'; j.step = 'Xong';
         return;
       }
       j.state = 'failed';
-      j.error = timedOut ? `Quá ${Math.round(timeoutMs / 60000)} phút chưa xong nên Nhịp đã dừng.`
-        : r && r.subtype === 'error_max_turns' ? 'Tài liệu quá dài để soạn một lần. Gửi ít tệp hơn rồi thử lại.'
-          : /limit/i.test(String((r && r.result) || tail)) ? 'Gói Claude của bạn đã hết lượt dùng. Đợi đến giờ được làm mới rồi thử lại.'
-            : 'Claude Code dừng vì lỗi. Thử lại; vẫn lỗi thì cập nhật Claude Code.';
-      log(`[nhip] soạn bài lỗi (mã ${code}): ${(r && r.subtype) || ''} ${tail.replace(/\s+/g, ' ').slice(-300)}`);
+      j.error = failureText({ ...out, result: r, timeoutMs, tooLong: 'Tài liệu quá dài để soạn một lần. Gửi ít tệp hơn rồi thử lại.' });
+      log(`[nhip] soạn bài lỗi (mã ${out.code}): ${(r && r.subtype) || ''} ${out.tail.replace(/\s+/g, ' ').slice(-300)}`);
     } catch (err) {
       j.state = 'failed';
       j.error = 'Không chạy được Claude Code.';

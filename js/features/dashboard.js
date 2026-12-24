@@ -479,6 +479,7 @@
           ${full ? html`<button type="button" class="btn btn--lg" data-action="load-sample">${TA.icon('spark')}Xem thử với dữ liệu mẫu</button>`
             : html`<button type="button" class="btn btn--lg btn--ghost" data-action="dismiss-welcome">Để sau</button>`}
         </div>
+        <p style="margin-top:16px"><strong>Bạn đã có tài liệu chưa?</strong> <a href="#/tai-len">Có, gửi tệp cho AI soạn bài</a> · <a href="#/tai-len?tim=1">Chưa, nhờ AI tìm đề</a></p>
         ${full ? html`<p class="xs muted" style="margin-top:12px">Dữ liệu mẫu có thể xoá bất cứ lúc nào trong Cài đặt.</p>` : ''}
         ${full && !(TA.storage && TA.storage.mode === 'server') ? html`<div style="margin-top:16px">${V.callout(html`<strong>Sổ này nằm riêng trong trình duyệt.</strong> Khi mở thẳng tệp index.html, Nhịp dùng một bộ dữ liệu khác với khi mở bằng biểu tượng Nhịp TOEIC. Nếu bạn đã học bằng biểu tượng đó, hãy mở lại bằng biểu tượng: từ vựng và bài học vẫn còn nguyên ở đó. <a href="#/settings#du-lieu">Xem Cài đặt → Dữ liệu</a>`, { icon: 'info' })}</div>` : ''}
       </div>

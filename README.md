@@ -121,6 +121,7 @@ Nhịp chỉ kết nối mạng khi bạn chủ động dùng:
 - `Alt M`: tra nhanh Merriam-Webster trong một cửa sổ nhỏ (cần mạng, chỉ từ tra được gửi đi);
 - tra từ trực tuyến, ảnh minh hoạ, YouTube nhúng, chấm bằng AI (chỉ từ tiếng Anh cần tra, hoặc bài bạn chọn chấm, được gửi đi);
 - **Nhờ AI soạn bài** (trang Gửi tài liệu): nội dung các tệp bạn chọn và ghi chú kèm theo được gửi tới Claude (Anthropic) bằng tài khoản Claude Code trên máy bạn. Nhịp hỏi đồng ý lần đầu, không gửi ghi chú học, kết quả hay tiến độ ôn. Các trợ lý AI khác bạn tự mở cũng nhận nội dung mà bạn nhờ chúng đọc;
+- **Nhờ AI tìm đề** (trang Gửi tài liệu): chỉ phần muốn luyện và mức điểm bạn chọn được gửi tới Claude để tìm trên web. Nhịp hỏi đồng ý lần đầu và không tự tải đề;
 - tải mô hình nhận dạng giọng nói lần đầu; trình cài tải Node.js và Python theo phiên bản ghim, có kiểm SHA-256.
 
 Chi tiết và cách báo lỗi bảo mật: [SECURITY.md](SECURITY.md).

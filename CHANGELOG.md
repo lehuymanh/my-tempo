@@ -17,6 +17,7 @@ Gộp hai chặng v8 làm trên nhánh `main` (14–15/12) vào nền 2.7.2.
 - **Gỡ bộ 400 từ có sẵn** (10 Stage chọn theo sách *4800 Visual TOEIC Words*): Nhịp không phát hành danh sách từ kèm nghĩa theo sách. Từ bạn đã nhập vào sổ và lịch ôn được giữ nguyên. Vẫn nhập được CSV/Anki và bộ từ theo sách của chính bạn.
 
 ### Trợ lý AI
+- **Nút "Nhờ AI tìm đề"** cho người chưa có tài liệu: chọn phần muốn luyện và mức điểm, AI tìm trên web và gợi ý tối đa 8 đề có nhãn Chính thức, Miễn phí hoặc Chưa rõ nguồn. Nhịp bỏ liên kết không có trong kết quả tìm kiếm và bản chép của sách đang bán; không tự tải đề.
 - **Nút "Nhờ AI soạn bài"** ở trang Gửi tài liệu: Nhịp gọi Claude Code trên máy bạn (gói Claude của bạn) đọc tệp Word, PDF có chữ, Excel, PowerPoint, văn bản rồi thêm bài học, từ vựng, bài tập vào đúng buổi. Có tiến độ, nút Dừng, báo cáo và đối chiếu với tệp gốc. Hỏi đồng ý trước khi gửi; AI chỉ đọc được tệp bạn chọn, không chạy lệnh, không ghi đè đáp án.
 - Claude Code thêm bài không còn dừng giữa chừng vì công cụ MCP bị chặn quyền: trong thư mục Nhịp, MCP `nhip` chỉ để xem, việc ghi làm bằng lệnh. Claude Desktop, Codex, Cursor, VS Code và máy không cài Node.js vẫn có đủ công cụ.
 

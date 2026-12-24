@@ -83,7 +83,8 @@
       mw: { fab: true, selection: true, site: 'mw' },
       // Kế hoạch Nếu–Thì (Gollwitzer, 1999) & nhịp tối thiểu mỗi ngày (O1a; không đổi SCHEMA, normalize() điền mặc định)
       habit: { cue: '', action: '', minMinutes: 5, reason: '' },
-      ai: { composeConsent: false }, // đã đồng ý gửi nội dung tệp tới Claude khi bấm "Nhờ AI soạn bài" (js/features/upload-ai.js)
+      // Đã đồng ý gửi tới Claude: nội dung tệp ("Nhờ AI soạn bài", upload-ai.js); phần muốn luyện, mức điểm ("Nhờ AI tìm đề", upload-find.js)
+      ai: { composeConsent: false, findConsent: false },
       notices: [],          // thông báo một lần còn chờ người học đọc (vd. 'fsrs')
       theme: 'light',       // 'light' | 'dark' | 'system' (mặc định sáng: dễ tập trung)
       motion: 'full',       // 'full' | 'subtle' | 'off' (hiệu ứng chuyển động, v7-5)
@@ -164,7 +165,7 @@
       strict: bool(ex.strict, d.exam.strict),
     };
     st.dict = { online: di.online === true, autoLookup: di.autoLookup === true };
-    st.ai = { composeConsent: obj(st.ai).composeConsent === true };
+    st.ai = { composeConsent: obj(st.ai).composeConsent === true, findConsent: obj(st.ai).findConsent === true };
     const mw = obj(st.mw);
     st.mw = { fab: bool(mw.fab, d.mw.fab), selection: bool(mw.selection, d.mw.selection), site: MW_SITES.includes(mw.site) ? mw.site : d.mw.site };
     const hb = obj(st.habit);

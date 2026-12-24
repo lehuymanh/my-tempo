@@ -29,7 +29,7 @@ const FEATURES = [
   'js/features/dashboard.js', 'js/features/review.js', 'js/features/vocab.js',
   'js/features/notes.js', 'js/features/practice.js', 'js/features/sw.js',
   'js/features/progress.js', 'js/features/calendar.js', 'js/features/mistakes.js',
-  'js/features/upload-ai.js', 'js/features/upload.js',
+  'js/features/upload-ai.js', 'js/features/upload-find.js', 'js/features/upload.js',
 ];
 
 function load(extra = FEATURES, { inject = null } = {}) {

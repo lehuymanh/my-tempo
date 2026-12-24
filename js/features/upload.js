@@ -148,6 +148,9 @@
       </div>`)}</div>`;
   }
 
+  /** Chưa có tài liệu (#/tai-len?tim=1): hiện "Nhờ AI tìm đề" thay cho phần gửi tệp. */
+  const finding = (ctx) => !!(ctx.query && ctx.query.tim === '1');
+
   /** Cách làm bằng tay: chép lời nhắn cho trợ lý AI bất kỳ. */
   const manual = (date) => html`
     <p class="small" style="margin-top:8px">Mở trợ lý AI trong thư mục Nhịp rồi gửi lời nhắn này:</p>
@@ -174,7 +177,14 @@
             <p class="page-lede">Gửi đề, bài về nhà, đáp án, ảnh bảng của buổi học. Trợ lý AI đọc tài liệu, soạn bài học, từ vựng và bài tập vào đúng buổi; đáp án chỉ lấy từ tài liệu của giáo viên.</p>
           </div>
         </header>
-        <div class="grid-12">
+        <div class="row-wrap" style="margin-bottom:var(--sp-4)">
+          <strong id="up-have">Bạn đã có tài liệu chưa?</strong>
+          <div class="segmented" role="group" aria-labelledby="up-have">
+            <button type="button" data-have="1" aria-pressed="${!finding(ctx)}">Có, tôi có tệp</button>
+            <button type="button" data-have="0" aria-pressed="${finding(ctx)}">Chưa, tìm giúp tôi</button>
+          </div>
+        </div>
+        ${finding(ctx) ? TA.aiFind.card() : html`<div class="grid-12">
           <section class="span-7 card">
             <div class="card__head"><h2 class="card__title">${TA.icon('upload')}1. Chọn tệp</h2></div>
             ${server() ? html`
@@ -210,11 +220,13 @@
             ${inboxList()}
             <p class="xs muted" style="margin-top:8px">"Đã soạn": trợ lý đã chép tệp này vào tài liệu của một buổi. Tệp trong hộp thư không bị xoá tự động.</p>
           </section>` : ''}
-        </div>`;
+        </div>`}`;
     },
     mount(root, ctx) {
       live = { root, ctx };
       ctx.cleanup(() => { if (live && live.root === root) live = null; });
+      ctx.on('click', '[data-have]', (e, b) => ctx.setQuery({ tim: b.dataset.have === '0' ? '1' : null }));
+      if (finding(ctx)) { TA.aiFind.mount(root, ctx); return; }
       if (server() && !inbox) loadInbox(ctx.rerender);
       const form = root.querySelector('[data-upload-form]');
       const promptEl = root.querySelector('[data-prompt]');
