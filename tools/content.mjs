@@ -21,7 +21,7 @@ import { runAudio, UsageError, ACCENT_LABEL } from './lib/audio.mjs';
 import { listImages, pickImage, autoImages, reviewSheet } from './lib/images.mjs';
 import { createClient, NetError, fixtureFetch } from './lib/wikimedia.mjs';
 import { detectKind, extractFile, pageCorpus, stemName } from './lib/extract.mjs';
-import { buildCorpus, verifySession } from './lib/provenance.mjs';
+import { buildCorpus, verifySession, isDocKeyed } from './lib/provenance.mjs';
 import { reconcile } from './lib/reconcile.mjs';
 import { renderPages, officeConvert, OFFICE_APP, OFFICE_EXT, isWindows } from './lib/win.mjs';
 import * as setupAi from './lib/setup-ai.mjs';
@@ -634,16 +634,12 @@ function verifySources(id, a) {
   return [...new Set(files)].filter((f) => !AUDIO_EXT.has(path.extname(f).toLowerCase()) && !path.basename(f).startsWith('_'));
 }
 
-function cmdVerify(a) {
-  const id = sessionIdArg(a._[1]);
-  if (!id) return 1;
-  const file = path.join(PATHS.sessions, id, 'session.json');
-  let session;
-  try { session = readJSON(file); } catch (e) { console.error(red(`Không đọc được ${shown(file)}: ${e.message}`)); return 1; }
+/** Đối chiếu một buổi với các tệp nguồn (dùng chung cho lệnh verify và hook). Trả { res, sources, used, notes, recon }. */
+function compareSession(id, session, files) {
   const sources = [], notes = [], recon = [], scanFiles = new Set(), used = [];
   const readTxt = (p) => { try { return fs.readFileSync(p, 'utf8').replace(/^﻿/, ''); } catch { return null; } };
   const readJ = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8').replace(/^﻿/, '')); } catch { return null; } };
-  for (const f of verifySources(id, a)) {
+  for (const f of files) {
     const name = path.basename(f), stem = stemName(name);
     // Phụ đề của bài chép chính tả: dọc bằng TA.subtitles (mỗi cue một dòng), để đối chiếu "text" của dictations
     if (isSubtitleFile(f.split(path.sep).join('/'))) {
@@ -681,6 +677,16 @@ function cmdVerify(a) {
     }
   }
   const res = verifySession(session, buildCorpus(sources), { scanFiles, hasSources: sources.length > 0, id });
+  return { res, sources, used, notes, recon };
+}
+
+function cmdVerify(a) {
+  const id = sessionIdArg(a._[1]);
+  if (!id) return 1;
+  const file = path.join(PATHS.sessions, id, 'session.json');
+  let session;
+  try { session = readJSON(file); } catch (e) { console.error(red(`Không đọc được ${shown(file)}: ${e.message}`)); return 1; }
+  const { res, sources, used, notes, recon } = compareSession(id, session, verifySources(id, a));
   if (a.json) {
     console.log(JSON.stringify({ id, sources: used, errors: res.errors, flags: res.flags, reconcile: recon, notes, info: res.info, counts: res.counts }, null, 1));
     return res.errors.length ? 2 : 0;
@@ -1320,6 +1326,31 @@ function sameTools(other) {
   });
 }
 
+// Tệp gốc lớn hơn thế này thì hook không đọc (hook chạy sau mỗi lần sửa, hết giờ sau 30 giây); lệnh verify vẫn đọc
+const HOOK_SOURCE_MAX = 20 * 1024 * 1024;
+
+/**
+ * Hook: đối chiếu đáp án ghi nguồn "tai-lieu" của buổi vừa sửa với khoá trong tệp gốc. Chỉ đáp án khác khoá mới là lỗi (bài đang
+ * chép dở thì thiếu câu là bình thường). Trả { wrong: [{ file, msg }], note }: note luôn nói rõ bao nhiêu câu đã, chưa đối chiếu.
+ */
+function hookAnswers(id) {
+  const session = readJSON(path.join(PATHS.sessions, id, 'session.json'));
+  const total = (session.exercises || []).flatMap((x) => (x && x.questions) || []).filter(isDocKeyed).length;
+  if (!total) return { wrong: [], note: '' };
+  const skipped = (why) => ({ wrong: [], note: `▲ CHƯA đối chiếu ${total} đáp án "tai-lieu" với tệp gốc: ${why}` });
+  const files = verifySources(id, {});
+  if (!files.length) return skipped(`không có tệp trong tai-lieu/${id}/ (attach tệp gốc)`);
+  const size = files.reduce((n, f) => n + fs.statSync(f).size, 0);
+  if (size > HOOK_SOURCE_MAX) return skipped(`tệp gốc quá lớn cho hook, chạy node tools/content.mjs verify ${id}`);
+  const { res, notes } = compareSession(id, session, files);
+  const wrong = res.errors.filter((e) => e.kind === 'key' && /\/answer$/.test(e.path || '')).map((e) => ({ file: shown(path.join(PATHS.sessions, id, 'session.json')), msg: `${e.where}: ${e.why}` }));
+  const left = total - res.keyed.checked;
+  if (!left) return { wrong, note: `đã đối chiếu ${total}/${total} đáp án với tệp gốc` };
+  const two = res.flags.find((f) => f.kind === 'key' && /hai khoá khác nhau/.test(f.why));
+  const why = two ? cut(`${two.where}: ${two.why}`, 160) : notes.length ? cut(notes[0], 160) : 'không thấy khoá dạng "101 A" cho các câu này; tự đối chiếu từng câu';
+  return { wrong, note: `▲ CHƯA đối chiếu ${left}/${total} đáp án "tai-lieu" với tệp gốc: ${why}` };
+}
+
 /**
  * PostToolUse hook: chỉ chạy khi tệp vừa sửa nằm trong content/. Lỗi → exit 2 để agent tự sửa.
  * Tệp nằm trong content/ của một bản sao eval (có tệp COPY_MARKER do tools/evals/grade.mjs setup ghi) mà
@@ -1383,6 +1414,16 @@ function cmdHook() {
     const ws = res.entries.flatMap((e) => e.warnings.map((w) => cut(`${e.id}: ${w.msg}`, 160)));
     let line = `✔ build · ${n.sessions} buổi · ${n.vocab} từ · ${n.exercises} bài · ${n.questions} câu · ${ws.length} lưu ý`;
     if (ws.length) line += `: ${ws.slice(0, 3).join('; ')}${ws.length > 3 ? `; +${ws.length - 3}` : ''}`;
+    const id = path.relative(realPath(PATHS.sessions), real).split(path.sep)[0];
+    if (under(PATHS.sessions) && fs.existsSync(path.join(PATHS.sessions, id, 'session.json'))) {
+      let a;
+      try { a = hookAnswers(id); } catch (e) { a = { wrong: [], note: `▲ CHƯA đối chiếu đáp án với tệp gốc: ${cut(e.message, 160)}` }; }
+      if (a.wrong.length) {
+        return hookFail(`[content hook] ${id}: ${a.wrong.length} đáp án ghi "tai-lieu" khác khoá trong tệp gốc (data/content.js đã đóng gói bản này):`, a.wrong,
+          `chạy node tools/content.mjs verify ${id} để xem hết`, 'Sửa đáp án theo tệp gốc. Người học nói rõ đáp án khác tài liệu thì ghi "answerSource": "nguoi-hoc".');
+      }
+      if (a.note) line += ` · ${a.note}`;
+    }
     process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: line } }) + '\n');
     return 0;
   } catch (e) {

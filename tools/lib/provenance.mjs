@@ -218,17 +218,21 @@ const isOptionLine = (raw) => {
   return !!m && !VN.test(m[1]) && (m[1].match(/[A-Za-z]{2,}/g) || []).length >= 3;
 };
 
+/** Câu có đáp án ghi là lấy từ tài liệu. */
+export const isDocKeyed = (q) => !!q && q.answer != null && q.answerSource === 'tai-lieu';
+
 // ---------- Kiểm tra một buổi ----------
 /**
  * session: nội dung session.json. corpus: buildCorpus(...). Tuỳ chọn:
  *   scanFiles: Set tên tệp chỉ có chữ từ ảnh (khoá đọc từ đó cần người học xác nhận)
  *   hasSources: có tệp nguồn nào không (không có thì chỉ kiểm cấu trúc)
  *   id: mã buổi (tên thư mục), chỉ để lời nhắc ghi đúng lệnh "attach <id> <tệp> --no-resource"
- * Trả về { errors, flags, info, counts } — mỗi mục { kind, where, path, why, file?, page?, text? }.
+ * Trả về { errors, flags, info, counts, keyed } (keyed: { total, checked } số đáp án "tai-lieu", số câu trong đó có khoá để so) — mỗi mục { kind, where, path, why, file?, page?, text? }.
  */
 export function verifySession(session, corpus, { scanFiles = new Set(), hasSources = corpus.length > 0, id = '' } = {}) {
   const errors = [], flags = [], info = [];
   const counts = { exact: 0, skeleton: 0, fuzzy: 0, missing: 0, short: 0 };
+  const keyed = { total: 0, checked: 0 };
   const arr = (x) => (Array.isArray(x) ? x : []);
   const exercises = arr(session && session.exercises).filter((x) => x && typeof x === 'object');
   const known = new Set(exercises.flatMap((ex) => arr(ex.questions).map((q) => q && q.no).filter(Number.isInteger)));
@@ -319,8 +323,11 @@ export function verifySession(session, corpus, { scanFiles = new Set(), hasSourc
       if (isOptionLine(srcLines[k.line - 1])) continue;
       const have = key.get(k.no);
       const scan = e.kind === 'transcript' || scanFiles.has(e.file);
-      if (!have) key.set(k.no, { letter: k.letter, file: e.file, page: e.page, label: e.label, scan });
-      else if (have.letter !== k.letter && !have.conflict) have.conflict = `${k.letter} (${where(e)})`;
+      if (!have) key.set(k.no, { letter: k.letter, file: e.file, page: e.page, label: e.label, scan, letters: new Set([k.letter]) });
+      else {
+        have.letters.add(k.letter);
+        if (have.letter !== k.letter && !have.conflict) have.conflict = `${k.letter} (${where(e)})`;
+      }
     }
   }
 
@@ -429,6 +436,7 @@ export function verifySession(session, corpus, { scanFiles = new Set(), hasSourc
     }
 
     // ----- Khoá đáp án -----
+    keyed.total += qs.filter(isDocKeyed).length;
     const nos = qs.map((q) => q.no).filter(Number.isInteger);
     if (!nos.length) return;
     const lo = Math.min(...nos), hi = Math.max(...nos);
@@ -444,7 +452,11 @@ export function verifySession(session, corpus, { scanFiles = new Set(), hasSourc
       const label = `${exWhere} câu ${q.no}`;
       const k = key.get(q.no);
       if (k) {
+        // Hai tệp cùng số câu mà khác khoá (hai bài tập đều đánh số từ 1): khớp một trong hai thì chưa kết luận được, đã có lưu ý ở trên
+        const unsure = k.conflict && k.letters.has(q.answer);
+        if (isDocKeyed(q) && !unsure) keyed.checked++;
         if (q.answer == null) push(flags, { kind: 'key', where: label, path: P, why: `khoá trong tài liệu ghi ${k.letter} (${k.label || k.file}) nhưng câu chưa có đáp án: điền bằng lệnh answers`, file: k.file, page: k.page });
+        else if (unsure) { /* đã có lưu ý: hai khoá khác nhau */ }
         else if (q.answer !== k.letter && q.answerSource === 'tai-lieu') push(errors, { kind: 'key', where: label, path: P, why: `đáp án ${q.answer} (tai-lieu) khác khoá trong tài liệu: ${k.letter} (${k.label || k.file})`, file: k.file, page: k.page });
         else if (q.answer !== k.letter) push(flags, { kind: 'key', where: label, path: P, why: `đáp án ${q.answer} (${q.answerSource || 'chưa ghi nguồn'}) khác khoá trong tài liệu: ${k.letter}; hỏi người học đáp án nào đúng`, file: k.file, page: k.page });
         if (k.scan && q.answer != null && q.answerSource === 'tai-lieu') scanKeyed.push(q.no);
@@ -547,5 +559,5 @@ export function verifySession(session, corpus, { scanFiles = new Set(), hasSourc
       }
     }
   }
-  return { errors, flags, info, counts };
+  return { errors, flags, info, counts, keyed };
 }
