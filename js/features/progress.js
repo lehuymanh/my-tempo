@@ -134,7 +134,7 @@
           ${topErrors.length ? html`<div class="row-wrap">${topErrors.slice(0, 4).map((e) => html`<span class="chip chip--warn">${e.label}: ${e.count}</span>`)}</div>` : ''}
         </div>
         <div class="digest-box">
-          <div class="digest-box__title">Việc ROI cao nhất tiếp theo</div>
+          <div class="digest-box__title">Việc nên làm tiếp</div>
           ${roiList.length ? html`<div class="digest-roi">${roiList.slice(0, 2).map((roi, idx) => html`
             <div class="digest-roi__item">
               <div class="roi-item__title">${roi.title}</div>

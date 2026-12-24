@@ -4,6 +4,7 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+- **Tên dễ hiểu hơn:** các chữ "ROI", "FSRS", "Cornell", "Studio" trên màn hình và trong hướng dẫn được thay bằng tiếng Việt: "Gợi ý hôm nay", "Lịch ôn", "Từ đang học", "Ghi chú buổi học", "Sửa sơ đồ". Mục chọn thuật toán trong Cài đặt và trang Phương pháp học giữ tên gốc. Dữ liệu và cách tính không đổi.
 - **Gói tải về gọn hơn:** không còn kèm bài kiểm thử, eval và tài liệu nội bộ. Cập nhật từ bản cũ thì các tệp này được dọn khỏi thư mục cài; dữ liệu học không bị đụng tới. `npm run check` trong bản cài chỉ kiểm nội dung bài học.
 
 ## [2.8.0] — 2026-12-24

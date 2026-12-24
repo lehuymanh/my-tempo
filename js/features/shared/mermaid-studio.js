@@ -245,7 +245,7 @@
       <dialog class="mm-studio-dialog" closedby="any" aria-labelledby="${headingId}">
         <div class="mm-studio__head">
           <div class="mm-studio__head-text">
-            <h2 class="mm-studio__title" id="${headingId}">Studio Sơ đồ Mermaid · ${isEdit ? 'Chỉnh sửa' : 'Tạo mới'}</h2>
+            <h2 class="mm-studio__title" id="${headingId}">${isEdit ? 'Sửa sơ đồ' : 'Vẽ sơ đồ'}</h2>
             <p class="xs muted">Không gian 2 cột — kiểm lỗi live, nhập tệp .mmd/.md, zoom &amp; đổi hướng trực tiếp.</p>
           </div>
           <button type="button" class="btn btn--sm btn--ghost" data-mm-close aria-label="Đóng">${TA.icon('x', { size: 16 })}Đóng</button>

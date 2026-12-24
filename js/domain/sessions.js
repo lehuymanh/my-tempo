@@ -114,7 +114,7 @@
     const steps = [
       { id: 'goal', label: 'Mục tiêu buổi học', done: !!(s.goal || '').trim(), tab: 'lesson' },
       { id: 'lesson', label: 'Nội dung bài học', done: !!(s.lesson?.content || s.material?.content || '').trim() || (s.attachments || []).length > 0, tab: 'lesson' },
-      { id: 'notes', label: 'Ghi chú Cornell', done: !!((s.notes?.main || '') + (s.notes?.cues || '')).trim(), tab: 'notes' },
+      { id: 'notes', label: 'Ghi chú', done: !!((s.notes?.main || '') + (s.notes?.cues || '')).trim(), tab: 'notes' },
       { id: 'vocab', label: `Từ vựng mới (${vocab})`, done: vocab > 0, tab: 'vocab' },
       { id: 'exercises', label: `Bài tập (${ex.filter((e) => e.status === 'done').length}/${ex.length})`, done: ex.length > 0 && ex.every((e) => e.status === 'done'), tab: 'exercises' },
       { id: 'reflection', label: 'Tự đánh giá cuối buổi', done: !!(r.learned || r.unclear || r.next || '').trim(), tab: 'reflection' },

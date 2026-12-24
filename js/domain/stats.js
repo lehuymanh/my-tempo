@@ -229,7 +229,7 @@
     const defs = [
       { id: 'input', label: 'Đầu vào có nghĩa', short: 'Đầu vào', hint: 'Nghe & Đọc hiểu nội dung' },
       { id: 'output', label: 'Đầu ra có nghĩa', short: 'Đầu ra', hint: 'Nhật ký tiếng Anh, đặt câu & Nói & Viết' },
-      { id: 'language', label: 'Học chủ đích', short: 'Học chủ đích', hint: 'Ôn thẻ FSRS, ngữ pháp Part 5 & sửa lỗi' },
+      { id: 'language', label: 'Học chủ đích', short: 'Học chủ đích', hint: 'Ôn từ, ngữ pháp Part 5 và sửa lỗi' },
       { id: 'fluency', label: 'Luyện trôi chảy', short: 'Trôi chảy', hint: 'Thi thử bấm giờ, thẻ vững & nghe trôi chảy' },
     ];
     const total = defs.reduce((a, x) => a + u[x.id], 0);
@@ -287,7 +287,7 @@
     const milestones = [
       { id: 'plan', label: 'Đặt mục tiêu & Nếu–Thì', done: !!(hb.cue && hb.action), detail: hb.cue ? hb.cue : 'Chưa đặt' },
       { id: 'rhythm', label: '7 ngày giữ nhịp', done: activeTotal >= 7, detail: `${Math.min(activeTotal, 7)}/7 ngày` },
-      { id: 'vocab', label: '100 từ vững FSRS', done: mature >= 100, detail: `${mature}/100 từ` },
+      { id: 'vocab', label: '100 từ đã nhớ vững', done: mature >= 100, detail: `${mature}/100 từ` },
       { id: 'target', label: `Chạm mốc ${target} điểm`, done: !!(latest && latest.value >= target), detail: latest ? `${latest.value}/${target}` : 'Chưa thi thử' },
     ];
     return { stage, activeTotal, activeWeek, mature, latest, target, milestones };
@@ -457,7 +457,7 @@
         id: 'srs-due',
         title: big ? `Ôn nhanh ${quick} thẻ từ vựng (${due} thẻ đến hạn hôm nay)` : `Ôn ${due} thẻ từ vựng đến hạn`,
         reason: big
-          ? 'Tồn đọng nhiều — giải quyết một lượt ngắn để giữ nhịp FSRS mà không bị quá tải.'
+          ? 'Tồn đọng nhiều — giải quyết một lượt ngắn để giữ nhịp ôn mà không bị quá tải.'
           : 'Ôn đúng thời điểm sắp quên giúp giữ tỉ lệ nhớ với ít thời gian nhất.',
         minutes: big ? minM : Math.max(1, Math.round((due * 9) / 60)),
         score: Math.min(94, 72 + Math.min(22, due)),
@@ -756,7 +756,7 @@
     }
 
     if (Array.isArray(d.roiNext) && d.roiNext.length) {
-      lines.push('**Ưu tiên ROI tuần tới:**');
+      lines.push('**Nên làm tuần tới:**');
       for (const act of d.roiNext.slice(0, 2)) {
         lines.push(`- ${act.title} (~${act.minutes} phút) — ${act.reason}`);
       }

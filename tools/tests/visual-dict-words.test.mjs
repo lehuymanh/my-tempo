@@ -464,7 +464,7 @@ test('Từ điển Hình ảnh: "đã có trong sổ" theo luật chung sameWord
   assert.match(out('p011_w03'), /data-vd-add="p011_w03"/);
   // trunk đã có (khác hoa thường), thẻ thiếu nghĩa "cốp xe" → có nút thêm nghĩa; có khối cùng từ ở trang khác
   const t = out('p011_w04');
-  assert.match(t, /Đã có trong sổ FSRS/);
+  assert.match(t, /Đã có trong lịch ôn/);
   assert.match(t, /data-vd-add-sense="p011_w04"/);
   assert.match(t, /Cũng có ở 1 chỗ khác/);
   assert.match(t, /thân cây/);

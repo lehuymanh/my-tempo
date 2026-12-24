@@ -577,7 +577,7 @@
         id: `session:${s.id}`,
         sessionId: s.id,
         source: 'session',
-        sourceLabel: 'Cornell buổi học',
+        sourceLabel: 'Ghi chú buổi học',
         kind: 'note',
         date: s.date || '',
         title: label,

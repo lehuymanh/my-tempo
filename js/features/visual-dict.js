@@ -99,7 +99,7 @@
   /** Nghĩa của mục đã nằm trong nghĩa của thẻ chưa (luật chung TA.vocab.hasSense). */
   const hasSense = (card, vi) => TA.vocab.hasSense(card, vi);
 
-  /** Thêm nghĩa của mục sách vào thẻ đã có (giữ nguyên lịch ôn FSRS), kèm nguồn ở ghi chú và id mục (vdRefs). */
+  /** Thêm nghĩa của mục sách vào thẻ đã có (giữ nguyên lịch ôn), kèm nguồn ở ghi chú và id mục (vdRefs). */
   function addSenseToCard(s, card, entry) {
     if (!card || !entry || !entry.vi) return false;
     return TA.vocab.addSense(s, card, { vi: entry.vi, source: TA.visualDict.sourceLine(entry), ref: entry.id, tags: [TA.visualDict.bookOf(entry).tag] }) > 0;
@@ -324,7 +324,7 @@
         <div class="vd-inspector__head">
           <h2 class="card__title">${TA.icon('bulb')}Chọn một từ trong danh sách</h2>
         </div>
-        <p class="small muted">Bấm một từ ở danh sách bên dưới để nghe phát âm Mỹ/Anh, xem nghĩa, ví dụ và thêm 1 chạm vào lịch ôn FSRS.</p>
+        <p class="small muted">Bấm một từ ở danh sách bên dưới để nghe phát âm Mỹ/Anh, xem nghĩa, ví dụ và thêm 1 chạm vào lịch ôn.</p>
       </div>`;
     }
     if (!selected) {
@@ -332,7 +332,7 @@
         <div class="vd-inspector__head">
           <h2 class="card__title">${TA.icon('bulb')}Chạm vào bất kỳ từ nào trên trang</h2>
         </div>
-        <p class="small muted">Bấm thẳng vào thẻ từ tiếng Anh trên trang sách bên trái (hoặc chọn từ danh sách bên dưới) để nghe phát âm Mỹ/Anh, xem tranh minh hoạ phóng to và thêm 1 chạm vào lịch ôn FSRS.</p>
+        <p class="small muted">Bấm thẳng vào thẻ từ tiếng Anh trên trang sách bên trái (hoặc chọn từ danh sách bên dưới) để nghe phát âm Mỹ/Anh, xem tranh minh hoạ phóng to và thêm 1 chạm vào lịch ôn.</p>
         <p class="xs muted" style="margin-top:var(--sp-2)">Mẹo tự học: bấm <b>Ẩn nghĩa (Tấm lọc đỏ)</b> hoặc phím <kbd>H</kbd> để nhìn tranh tự nhớ trước rồi mới bấm vào ô từ kiểm tra đáp án.</p>
       </div>`;
     }
@@ -394,12 +394,12 @@
 
       <div class="vd-inspector__actions">
         ${existing
-          ? html`<span class="chip chip--accent">${TA.icon('check')}Đã có trong sổ FSRS</span>
+          ? html`<span class="chip chip--accent">${TA.icon('check')}Đã có trong lịch ôn</span>
                  <button type="button" class="btn btn--sm" data-vd-open-card="${existing.id}">${TA.icon('pen')}Mở thẻ</button>
                  ${selected.vi && !hasSense(existing, selected.vi)
                    ? html`<button type="button" class="btn btn--sm" data-vd-add-sense="${selected.id}" title="Thẻ hiện có nghĩa: ${existing.meaning || '(trống)'}">${TA.icon('plus')}Thêm nghĩa này vào thẻ</button>`
                    : ''}`
-          : html`<button type="button" class="btn btn--primary btn--sm" data-vd-add="${selected.id}">${TA.icon('plus')}Thêm vào FSRS</button>`}
+          : html`<button type="button" class="btn btn--primary btn--sm" data-vd-add="${selected.id}">${TA.icon('plus')}Thêm vào lịch ôn</button>`}
         ${TA.mw ? TA.mw.button(cleanWord) : ''}
       </div>
     </section>`;
@@ -445,7 +445,7 @@
     const parts = [];
     if (!books.length || has('4800')) parts.push(html`tranh minh hoạ của <em>4800 Visual TOEIC Words</em> (Việt hoá tiếng Hàn theo ngữ cảnh)`);
     if (has('oxford')) parts.push(html`<em>The Oxford Picture Dictionary</em> (nghĩa Việt viết ngay dưới nhãn tiếng Anh)`);
-    return html`Giữ nguyên ${parts.length > 1 ? html`${parts[0]} và ${parts[1]}` : parts[0]} · nối trực tiếp vào FSRS.`;
+    return html`Giữ nguyên ${parts.length > 1 ? html`${parts[0]} và ${parts[1]}` : parts[0]} · thêm thẳng vào lịch ôn.`;
   }
 
   function renderSearchHits(hits, vmap, query) {
@@ -467,7 +467,7 @@
             <span class="vd-hit__body">
               <span class="vd-hit__word" lang="en">${w.word.replace(/[★*]/g, '').trim()}</span>
               <span class="vd-hit__vi">${w.vi}</span>
-              <span class="vd-hit__meta xs muted">${TA.visualDict.stageLabel(w.stage)} · ${TA.visualDict.unitLabel(w) || 'Unit —'} · tr.${w.bookPage}${has ? ' · đã trong FSRS' : ''}</span>
+              <span class="vd-hit__meta xs muted">${TA.visualDict.stageLabel(w.stage)} · ${TA.visualDict.unitLabel(w) || 'Unit —'} · tr.${w.bookPage}${has ? ' · đã có trong lịch ôn' : ''}</span>
             </span>
           </button>`;
         })}
@@ -776,7 +776,7 @@
               : book.id === '4800' && pageData.localized === false ? html`<p class="small muted vd-caption" data-vd-notlocalized>${TA.icon('info', { size: 15 })} Trang này chưa Việt hoá trên tranh: bấm từ đầu mục trên trang hoặc trong danh sách bên cạnh để xem nghĩa.</p>` : ''}
             ${coordOn ? renderCoordPanel(coordTarget, pageData) : ''}
             <p class="xs muted vd-caption">
-              Trang ${pageData.bookPage} · Phím tắt: <kbd>←</kbd> <kbd>→</kbd> chuyển trang · <kbd>H</kbd> ẩn/hiện nghĩa Việt · <kbd>Z</kbd> phóng to trang · Bấm vào ô từ để nghe &amp; thêm FSRS.
+              Trang ${pageData.bookPage} · Phím tắt: <kbd>←</kbd> <kbd>→</kbd> chuyển trang · <kbd>H</kbd> ẩn/hiện nghĩa Việt · <kbd>Z</kbd> phóng to trang · Bấm vào ô từ để nghe &amp; thêm vào lịch ôn.
             </p>
           </div>
 
@@ -792,7 +792,7 @@
               <div class="vd-list-card__head">
                 <div>
                   <h2 class="card__title">Từ trên trang này</h2>
-                  <p class="xs muted tabular-nums">${pageData.words.length} mục từ · ${pageInFsrs} đã trong sổ FSRS</p>
+                  <p class="xs muted tabular-nums">${pageData.words.length} mục từ · ${pageInFsrs} đã có trong lịch ôn</p>
                 </div>
                 ${pageData.words.length && pageInFsrs < pageData.words.length
                   ? html`<button type="button" class="btn btn--sm" data-vd-add-page>${TA.icon('plus')}Thêm cả trang</button>`
@@ -813,8 +813,8 @@
                         <span class="vd-wordrow__vi${revealed ? '' : ' is-masked'}">${revealed ? w.vi : 'Bấm để hiện nghĩa'}</span>
                       </button>
                       ${saved
-                        ? html`<span class="vd-wordrow__badge" title="Đã có trong sổ FSRS" aria-label="Đã có trong sổ FSRS">${TA.icon('check', { size: 15 })}</span>`
-                        : html`<button type="button" class="btn btn--ghost btn--icon btn--sm" data-vd-quick-add="${w.id}" aria-label="Thêm “${cleanW}” vào FSRS" title="Thêm vào FSRS">${TA.icon('plus', { size: 15 })}</button>`}
+                        ? html`<span class="vd-wordrow__badge" title="Đã có trong lịch ôn" aria-label="Đã có trong lịch ôn">${TA.icon('check', { size: 15 })}</span>`
+                        : html`<button type="button" class="btn btn--ghost btn--icon btn--sm" data-vd-quick-add="${w.id}" aria-label="Thêm “${cleanW}” vào lịch ôn" title="Thêm vào lịch ôn">${TA.icon('plus', { size: 15 })}</button>`}
                     </li>`;
                   })}
                 </ul>`}
@@ -1047,7 +1047,7 @@
         const entry = TA.visualDict.wordById(wid);
         if (!entry) return;
         const r = addWordToFsrs(entry);
-        if (r.added) TA.ui.toast(`Đã thêm “${r.card.word}” vào sổ ôn FSRS`);
+        if (r.added) TA.ui.toast(`Đã thêm “${r.card.word}” vào lịch ôn`);
         else TA.ui.toast(`“${r.card.word}” đã có trong sổ từ vựng`, { type: 'info' });
       });
 
@@ -1075,8 +1075,8 @@
         if (!pageData) return;
         const { added, skipped, merged } = addPageToFsrs(pageData);
         const extra = [merged ? `gộp ${merged} mục trùng trên trang (giữ đủ nghĩa)` : '', skipped ? `bỏ qua ${skipped} từ đã có` : ''].filter(Boolean).join(', ');
-        if (added) TA.ui.toast(`Đã thêm ${added} từ vào sổ FSRS${extra ? ` (${extra})` : ''}`);
-        else TA.ui.toast('Toàn bộ từ của trang này đã có trong sổ FSRS', { type: 'info' });
+        if (added) TA.ui.toast(`Đã thêm ${added} từ vào lịch ôn${extra ? ` (${extra})` : ''}`);
+        else TA.ui.toast('Toàn bộ từ của trang này đã có trong lịch ôn', { type: 'info' });
         ctx.rerender();
       });
 

@@ -172,7 +172,7 @@
     const r = TA.srs.recall(state, card, kind, today);
     if (r == null) return '';
     const pct = Math.round(r * 100);
-    return html`<span class="recall" title="Ước lượng của FSRS: xác suất bạn nhớ được thẻ này vào hôm nay">Khả năng nhớ bây giờ: <b>${pct}%</b></span>`;
+    return html`<span class="recall" title="Ước lượng: xác suất bạn nhớ được thẻ này vào hôm nay">Khả năng nhớ bây giờ: <b>${pct}%</b></span>`;
   }
 
   /** Nhãn cho bài do trợ lý soạn thêm (exercise.origin = 'tro-ly'). */
