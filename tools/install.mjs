@@ -447,7 +447,7 @@ function rebuild(target) {
 function serverOf(target) {
   const data = path.join(target, 'du-lieu');
   const saved = Number(readText(path.join(data, '.cong'))) || 0;
-  return { token: readText(path.join(data, '.token')), ports: [...new Set([saved, ...Array.from({ length: 10 }, (_, i) => 5180 + i)].filter(Boolean))] };
+  return { token: readText(path.join(data, '.token')), saved, ports: [...new Set([saved, ...Array.from({ length: 10 }, (_, i) => 5180 + i)].filter(Boolean))] };
 }
 
 const isSocketReset = (err) => {
@@ -456,30 +456,51 @@ const isSocketReset = (err) => {
   return /^(ECONNRESET|EPIPE|UND_ERR_SOCKET|UND_ERR_CLOSED)$/.test(code) || /other side closed|socket/i.test(msg);
 };
 
+const isTimeout = (err) => err?.name === 'TimeoutError' || err?.name === 'AbortError';
+
+/** Còn tiến trình nào của bản cài này không (không tắt gì). Không hỏi được danh sách tiến trình thì coi là còn. */
+function stillRunning(target) {
+  const procs = listProcesses();
+  return !procs.length || stopLeftoverProcesses(target, { list: () => procs, kill: () => {} }).length > 0;
+}
+
+/**
+ * Cổng này có Nhịp của mã thông báo này không: 'nhip' | 'khong' | 'im-lang' (nhận kết nối mà quá hạn không trả lời).
+ * waitMs > 0: chưa trả lời kịp thì hỏi lại tới hết hạn (máy chậm, ổ đĩa bận, Nhịp đang sao lưu).
+ */
+async function askHealth(base, headers, waitMs) {
+  const end = Date.now() + waitMs;
+  for (let resets = 0; ;) {
+    try {
+      const r = await fetch(`${base}/api/health`, { headers, signal: AbortSignal.timeout(Math.max(1200, waitMs / 4)) });
+      if (r.status !== 200) { await r.body?.cancel?.().catch(() => {}); return 'khong'; }
+      const j = await r.json().catch((err) => { if (isTimeout(err)) throw err; return {}; });
+      return j?.app === APP_ID ? 'nhip' : 'khong';
+    } catch (err) {
+      if (isTimeout(err)) { if (Date.now() < end) continue; return 'im-lang'; }
+      if (isSocketReset(err) && resets++ === 0) continue;
+      return 'khong';
+    }
+  }
+}
+
 /**
  * Tắt Nhịp của thư mục cài này nếu đang chạy (máy chủ chạy ẩn, không còn cửa sổ để đóng). Trả 'khong-chay' | 'da-tat' |
  * 'ban-cu' (bản cũ chưa có lệnh tắt: phải đóng cửa sổ Nhịp bằng tay) | 'khong-tat-duoc'.
+ * Cổng ghi trong du-lieu/.cong được đợi tới probeMs. Hết hạn mà tiến trình của bản cài vẫn còn (alive) thì trả 'khong-tat-duoc', để
+ * nơi gọi báo người học đóng Nhịp chứ không tắt cứng (stopLeftoverProcesses) một máy chủ có thể đang ghi CSDL.
  */
-export async function stopRunning(target, { timeoutMs = 25000 } = {}) {
-  const { token, ports } = serverOf(target);
+export async function stopRunning(target, { timeoutMs = 25000, probeMs = 20000, alive = stillRunning } = {}) {
+  const { token, saved, ports } = serverOf(target);
   if (!token) return 'khong-chay';
   // connection: 'close' tránh giữ socket keep-alive quá keepAliveTimeout (5s) trong pool undici gây ECONNRESET ở lượt gọi sau
   for (const port of ports) {
     const base = `http://127.0.0.1:${port}`;
     // Cookie tên theo cổng kèm tên cũ (tools/lib/cookie.mjs): tắt được cả máy chủ bản trước khi cài đè
     const headers = { cookie: cookieHeaderFor(port, token), connection: 'close' };
-    let ok = false;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const r = await fetch(`${base}/api/health`, { headers, signal: AbortSignal.timeout(1200) });
-        ok = r.status === 200 && (await r.json().catch(() => ({}))).app === APP_ID;
-        break;
-      } catch (err) {
-        if (attempt === 0 && isSocketReset(err)) continue;
-        break;
-      }
-    }
-    if (!ok) continue;
+    const st = await askHealth(base, headers, port === saved ? probeMs : 0);
+    if (st === 'im-lang' && port === saved && alive(target)) return 'khong-tat-duoc';
+    if (st !== 'nhip') continue;
     let r;
     try {
       r = await fetch(`${base}/api/shutdown`, { method: 'POST', headers: { ...headers, 'X-Nhip': '1', 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(5000) });

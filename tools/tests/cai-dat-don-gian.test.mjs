@@ -321,6 +321,36 @@ test('Windows: mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng (khoá th
   }
 });
 
+test('stopRunning: Nhịp trả lời chậm vẫn được tắt đàng hoàng; im lặng quá hạn mà tiến trình còn thì "khong-tat-duoc", không coi là không chạy', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-cham-'));
+  const run = async (name, reply, opts) => {
+    const target = path.join(dir, name), data = path.join(target, 'du-lieu');
+    fs.mkdirSync(data, { recursive: true });
+    fs.writeFileSync(path.join(data, '.token'), 'a'.repeat(64));
+    const calls = [];
+    const s = http.createServer((req, res) => { calls.push(`${req.method} ${req.url}`); reply(req, res, calls.length, () => { fs.rmSync(path.join(data, '.cong'), { force: true }); s.close(); s.closeAllConnections?.(); }); });
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    fs.writeFileSync(path.join(data, '.cong'), String(s.address().port));
+    try { return { st: await stopRunning(target, opts), calls }; } finally { s.closeAllConnections?.(); s.close(); }
+  };
+  const health = (res) => res.writeHead(200, { 'content-type': 'application/json', connection: 'close' }).end('{"app":"nhip-toeic"}');
+  try {
+    const slow = await run('cham', (req, res, n, stop) => {
+      if (req.url === '/api/shutdown') { res.writeHead(200, { connection: 'close' }).end('{}'); setTimeout(stop, 50); return; }
+      setTimeout(() => health(res), n === 1 ? 2000 : 0);
+    }, { timeoutMs: 5000 });
+    assert.equal(slow.st, 'da-tat');
+    assert.ok(slow.calls.includes('POST /api/shutdown'));
+    const mute = () => {};
+    let asked = 0;
+    const hung = await run('treo', mute, { probeMs: 1500, alive: () => { asked++; return true; } });
+    assert.equal(hung.st, 'khong-tat-duoc');
+    assert.equal(asked, 1);
+    assert.ok(hung.calls.length >= 2, 'có hỏi lại');
+    assert.equal((await run('cong-cu', mute, { probeMs: 0, alive: () => false })).st, 'khong-chay', '.cong cũ, cổng do chương trình khác giữ: vẫn cài được');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('stopLeftoverProcesses: chỉ tiến trình của đúng thư mục cài (tệp chạy hay dòng lệnh trong tools\\), kèm cây con; không đụng "Nhip2", Node lạ, chính mình và tiến trình cha', { skip: process.platform === 'win32' ? false : 'đường dẫn Windows' }, () => {
   const T = 'C:\\Users\\A\\AppData\\Local\\Programs\\Nhip';
   const procs = [
