@@ -16,6 +16,10 @@ Người mới có bài để làm ngay, và AI giúp đưa tài liệu của b�
 - **Nút "Nhờ AI soạn bài"** ở trang Gửi tài liệu: Nhịp gọi Claude Code trên máy bạn (gói Claude của bạn) đọc tệp Word, PDF (cả bản scan), Excel, PowerPoint, văn bản, ảnh chụp đề rồi thêm bài học, từ vựng, bài tập vào đúng buổi. Có tiến độ, nút Dừng, báo cáo và đối chiếu với tệp gốc. Hỏi đồng ý trước khi gửi; AI chỉ đọc được tệp bạn chọn, không chạy lệnh, không ghi đè đáp án.
 - Claude Code thêm bài không còn dừng giữa chừng vì công cụ MCP bị chặn quyền: trong thư mục Nhịp, MCP `nhip` chỉ để xem, việc ghi làm bằng lệnh. Claude Desktop, Codex, Cursor, VS Code và máy không cài Node.js vẫn có đủ công cụ.
 
+### Điểm và phiên bản
+- Điểm thi thử ở trang chủ, danh sách bài và trang Tiến độ ghi rõ là **ước tính**; điểm đầu vào bạn tự nhập thì không.
+- Hiện **số phiên bản** ở chân trang và cuối trang Cài đặt, kèm nút sao chép để gửi khi báo lỗi.
+
 ### Từ điển Hình ảnh
 - **Một viền mảnh** ôm cả từ lẫn nghĩa của từ đang chọn (thay viền kép dày); không còn đè lên từ hay nghĩa bên cạnh.
 - **Đường nối vuông góc** từ ô từ tới đúng hình, không bao giờ cắt chữ, nghĩa hay con số; hình của từ khác (đang tối) thì né khi vòng gần. Gói sách 4800 mới có thêm `target` (đúng vật của từ trong tranh lớn); bản Nhịp cũ bỏ qua trường này.

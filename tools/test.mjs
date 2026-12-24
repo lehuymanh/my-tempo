@@ -1468,8 +1468,8 @@ test('views.scoreText: chưa chấm hiện "–", đề thi thử một phần h
   assert.equal(s({ status: 'done', total: null, correct: null, questions: [{}] }), 'chưa chấm');
   assert.equal(s({ status: 'done', total: null, correct: null }), '—');
   assert.equal(s({ status: 'done', total: 10, correct: 7 }), '7/10 70%');
-  assert.equal(s({ kind: 'mock', listening: 320, reading: null, status: 'done' }), '320 chỉ Listening');
-  assert.equal(s({ kind: 'mock', listening: 300, reading: 280, status: 'done' }), '580 L 300 · R 280');
+  assert.equal(s({ kind: 'mock', listening: 320, reading: null, status: 'done' }), '320 chỉ Listening · ước tính');
+  assert.equal(s({ kind: 'mock', listening: 300, reading: 280, status: 'done' }), '580 L 300 · R 280 · ước tính');
   assert.equal(s({ status: 'todo', total: 10, correct: 7 }), '—');
 });
 

@@ -31,6 +31,7 @@
 | Trợ lý AI: nút "Nhờ AI soạn bài" | Trang Gửi tài liệu gọi Claude Code trên máy người học (`tools/lib/ai-compose.mjs`, `js/features/upload-ai.js`). Đọc được cả ảnh và PDF scan; chưa thử trên Windows, macOS thật | #69 | Xong, đã gộp |
 | Trợ lý AI: "Nhờ AI tìm đề" | Ưu tiên nguồn chính thức; gợi ý cả đề sưu tầm chưa rõ nguồn, có nhãn "chưa rõ nguồn"; không dẫn tới bản chép sách đang bán; Nhịp không phát hành kèm đề nào (`tools/lib/ai-find.mjs`, `js/features/upload-find.js`); chưa thử trên Windows, macOS thật | #69 | Xong, đã gộp |
 | Phiên học đầu cho người mới | `#/bat-dau`: 3 câu hỏi, 8 câu Part 5 tự soạn có sẵn, 5 từ, bước tiếp theo (`js/domain/first-session.js`, `js/features/first-session.js`) | #70 | Xong, đã gộp |
+| Điểm "ước tính", số phiên bản | Ghi "ước tính" cạnh mọi điểm thi thử; hiện phiên bản ở chân trang, Cài đặt | | Xong, đi cùng `2.8.0` |
 | Gỡ bộ 400 từ | Bỏ danh sách từ chọn theo sách 4800 khỏi mã phát hành | #69 | Xong, đã gộp |
 | CI theo sau | Bốn việc ở mục CI bên dưới | | Chưa bắt đầu |
 | Phát hành | `2.5.0` | #59 | Phiên bản và `CHANGELOG.md` đã gộp; chờ người học duyệt rồi gắn tag `v2.5.0` |

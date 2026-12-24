@@ -337,7 +337,7 @@
       target: lrTarget,
       pct: lScore != null ? Math.round((lScore / 495) * 100) : lParts.pct,
       detail: latestMock
-        ? `Thi thử ${U.fmtDate(latestMock.date, 'short')}`
+        ? `Thi thử ${U.fmtDate(latestMock.date, 'short')} · ước tính`
         : (lParts.total ? `${lParts.correct}/${lParts.total} câu đúng Part 1–4 (90 ngày)` : 'Chưa có bài Nghe hoặc thi thử'),
       href: '#/practice?scope=L',
       available: true,
@@ -352,7 +352,7 @@
       target: lrTarget,
       pct: rScore != null ? Math.round((rScore / 495) * 100) : rParts.pct,
       detail: latestMock
-        ? `Thi thử ${U.fmtDate(latestMock.date, 'short')}`
+        ? `Thi thử ${U.fmtDate(latestMock.date, 'short')} · ước tính`
         : (rParts.total ? `${rParts.correct}/${rParts.total} câu đúng Part 5–7 (90 ngày)` : 'Chưa có bài Đọc hoặc thi thử'),
       href: '#/practice?scope=R',
       available: true,

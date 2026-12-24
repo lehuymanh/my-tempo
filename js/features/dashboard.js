@@ -104,7 +104,7 @@
         </div>
         <aside class="score-card" aria-label="Điểm số và cột mốc">
           <div class="row"><span class="stat__label">${latest?.date ? `Thi thử gần nhất · ${U.fmtDate(latest.date, 'short')}` : 'Điểm đầu vào'}</span></div>
-          <div class="score-card__value">${latest ? html`<span data-count-score="${latest.value}">${latest.value}</span>` : '—'}<small>/ 990</small></div>
+          <div class="score-card__value">${latest ? html`<span data-count-score="${latest.value}">${latest.value}</span>` : '—'}<small>/ 990${latest?.date ? ' · ước tính' : ''}</small></div>
           ${latest ? html`
             <div class="score-track">
               <span class="score-track__pin" style="left:${pos(target)}%;${pos(target) > 80 ? 'transform:translateX(-100%)' : pos(target) < 20 ? 'transform:none' : ''}">Mục tiêu ${target}</span>
@@ -113,6 +113,7 @@
             </div>
             <p class="small subtle">${latest.value >= target ? 'Đã đạt mục tiêu. Hãy cân nhắc đặt mục tiêu cao hơn.' : html`Còn <b>${target - latest.value}</b> điểm${base && latest.value > base ? html` · đã tăng <b>${latest.value - base}</b> từ đầu vào` : ''}.`}</p>
           ` : html`<p class="small muted">Ghi điểm thi thử để theo dõi khoảng cách đến mục tiêu.</p>`}
+          ${latest?.date ? html`<p class="xs muted">ETS không công bố bảng quy đổi, nên điểm thi thật có thể lệch vài chục điểm.</p>` : ''}
           <a class="link-btn" href="#/progress">Xem tiến độ ${TA.icon('arrow-right')}</a>
           <div class="journey-steps" aria-label="Các cột mốc hành trình">
             ${j.milestones.map((m) => html`<div class="journey-step${m.done ? ' is-done' : ''}">

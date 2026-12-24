@@ -287,6 +287,8 @@
   }
 
   async function boot() {
+    const ver = $('[data-app-version]');
+    if (ver) ver.textContent = TA.version;
     await TA.store.init();
     // Buổi “Sắp học” đã qua ngày → coi như đã học (người học vẫn đổi được sang Vắng/Nghỉ)
     if (TA.store.track((s) => TA.sessions.settlePast(s))) TA.store.update(() => {}, { quiet: true, reason: 'settle-past' });
