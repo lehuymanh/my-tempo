@@ -12,6 +12,11 @@ Gộp hai chặng v8 làm trên nhánh `main` (14–15/12) vào nền 2.7.2.
 - **Buổi học mới không bị thêm hai lần** khi đang mở hai cửa sổ: buổi, từ, bài tập, bài chép từ nội dung lớp có id cố định theo nội dung.
 - **Chép chính tả có mục riêng trong nhóm Luyện**; `Ctrl K` tìm được bằng "shadowing", "đọc theo", "nói theo"; lệnh cũ đổi tên thành "Chép tiếp bài đang dở". Trên điện thoại thanh trang của nhóm tự cuộn tới trang đang mở.
 
+### Sửa mindmap ngay trên sơ đồ (24/12)
+- Trong Studio Sơ đồ, mindmap **bấm, bấm đúp và kéo thả được trực tiếp** (`js/features/shared/mindmap-canvas.js`, `js/domain/mindmap-edit.js`): thêm ý con, thêm ngang hàng, sửa chữ trên ô, đổi thứ tự, chuyển cả nhánh, xoá, hoàn tác; có phím tắt và chạm giữ trên điện thoại. Không giới hạn số tầng. Mã và form Nhánh nhanh tự đổi theo.
+- Chữ có ngoặc trong ô, vd. "noun (danh từ)", không còn bị cắt mất phần ngoài ngoặc khi dùng Nhánh nhanh.
+- Đóng Studio (Esc, bấm ra ngoài, nút Đóng) khi đã sửa mà chưa lưu thì hỏi trước.
+
 ### Từ điển Hình ảnh
 - **Một viền mảnh** ôm cả từ lẫn nghĩa của từ đang chọn (thay viền kép dày); không còn đè lên từ hay nghĩa bên cạnh.
 - **Đường nối vuông góc** từ ô từ tới đúng hình, không bao giờ cắt chữ, nghĩa hay con số; hình của từ khác (đang tối) thì né khi vòng gần. Gói sách 4800 mới có thêm `target` (đúng vật của từ trong tranh lớn); bản Nhịp cũ bỏ qua trường này.

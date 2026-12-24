@@ -411,6 +411,59 @@ def flow_note(run: Run) -> str:
     return "tạo ghi chú Markdown"
 
 
+def flow_mindmap(run: Run) -> str:
+    """Sửa mindmap ngay trên sơ đồ: thêm, gõ chữ, kéo thành ý con, kéo đổi thứ tự, hoàn tác, lưu."""
+    pg = run.page
+    code = "mindmap\n  root((Part 5))\n    Từ loại\n      Danh từ\n    Chia thì"
+    nid = pg.evaluate(
+        "(b) => { let id; TA.store.update((s) => { id = TA.notes.add(s, { title: 'E2E mindmap', body: b }).id; }); return id; }",
+        f"```mermaid\n%% title: E2E\n{code}\n```",
+    )
+    run.go(f"#/notes?id={nid}", 600)
+    pg.locator('[data-mm-action="edit"]').first.click()
+    pg.wait_for_selector("dialog.mm-studio-dialog[open] .mm-node")
+
+    def center(label: str, part: float = 0.5):
+        b = pg.locator(f'.mm-node[aria-label="{label}"] rect:not(.mm-node__ring)').bounding_box()
+        return b["x"] + b["width"] / 2, b["y"] + b["height"] * part
+
+    def drag(a: str, b: str, part: float = 0.5):
+        x, y = center(a)
+        u, v = center(b, part)
+        pg.mouse.move(x, y)
+        pg.mouse.down()
+        pg.mouse.move(x + 10, y + 4)
+        pg.mouse.move(u, v, steps=8)
+        pg.mouse.up()
+        pg.wait_for_timeout(120)
+
+    def expect(want: str, step: str):
+        got = pg.input_value("[data-mm-code]")
+        if got != want:
+            raise AssertionError(f"{step}: {got!r}")
+
+    pg.locator('.mm-node[aria-label="Từ loại"]').click()
+    pg.click('[data-mm-act="child"]')
+    pg.keyboard.type("adj (tính từ)")
+    pg.keyboard.press("Enter")
+    expect('mindmap\n  root((Part 5))\n    Từ loại\n      Danh từ\n      ["adj (tính từ)"]\n    Chia thì', "thêm ý con")
+    drag("Chia thì", "Danh từ")
+    expect('mindmap\n  root((Part 5))\n    Từ loại\n      Danh từ\n        Chia thì\n      ["adj (tính từ)"]', "kéo thành ý con")
+    drag("adj (tính từ)", "Danh từ", 0.05)
+    want = 'mindmap\n  root((Part 5))\n    Từ loại\n      ["adj (tính từ)"]\n      Danh từ\n        Chia thì'
+    expect(want, "kéo đổi thứ tự")
+    pg.keyboard.press("Delete")
+    pg.keyboard.press("Control+z")
+    expect(want, "xoá rồi hoàn tác")
+    pg.click("[data-mm-commit]")
+    pg.wait_for_timeout(300)
+    run.settle()
+    body = next((n["body"] for n in run.state().get("notes", []) if n.get("id") == nid), "")
+    if want not in body:
+        raise AssertionError(f"ghi chép chưa nhận sơ đồ: {body!r}")
+    return "sửa mindmap bằng bấm và kéo thả"
+
+
 def flow_exam(run: Run) -> str:
     ex = find_exercise(run.state(), lambda e: (e.get("kind") == "mock" or bool(e.get("exam"))) and bool(e.get("questions")))
     if not ex:
@@ -747,6 +800,7 @@ def main() -> int:
                     run.step("on-the", lambda: flow_review(run))
                     run.step("them-tu", lambda: flow_add_word(run))
                     run.step("ghi-chu", lambda: flow_note(run))
+                    run.step("mindmap", lambda: flow_mindmap(run))
                     run.step("thi-thu", lambda: flow_exam(run))
                     run.step("chep-chinh-ta", lambda: flow_dictation(run))
                     run.step("tu-dien-hinh-anh", lambda: flow_visual_dict(run))
