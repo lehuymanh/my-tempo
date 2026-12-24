@@ -424,7 +424,7 @@
       push({
         id: 'mistake-drill',
         title: `Sửa ${confidentOpen.length} lỗi “rất chắc mà vẫn sai”`,
-        reason: 'Hiệu ứng sửa lỗi tự tin (hypercorrection): xử lý nhóm này mang lại mức nhớ sâu nhất.',
+        reason: 'Câu bạn chắc chắn mà vẫn sai: sửa kỹ thì nhớ lâu.',
         minutes: 10,
         score: 92,
         tone: 'warn',

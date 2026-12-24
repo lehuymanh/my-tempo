@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../lib/content.mjs';
 
-const TERMS = /\bROI\b|Mistake Drill|\bFSRS\b|\bCornell\b|\bStudio\b/;
+const TERMS = /\bROI\b|hypercorrection|Mistake Drill|\bFSRS\b|\bCornell\b|\bStudio\b/;
 const SKIP = new Set(['js/domain/fsrs.js', 'js/domain/srs.js', 'js/domain/principles.js', 'js/features/method.js']);
 const ALLOW = /FSRS-6|id: 'cornell', label: 'Cornell'/g;
 
