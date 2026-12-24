@@ -658,7 +658,7 @@ test('P3.5 TA.stats.weeklyDigest & formatWeeklyDigestText: tính đúng cửa s�
   assert.match(md, /61 phút/);
   assert.match(md, /Part 5/);
   assert.match(md, /Ngữ pháp/);
-  assert.match(md, /Ưu tiên ROI tuần tới/);
+  assert.match(md, /Nên làm tuần tới/);
   assert.ok(md.includes(dg.roiNext[0].title));
 });
 
@@ -752,7 +752,7 @@ test('P3.6 TA.activeVocab: lưu/đọc localStorage theo sessionId, match chia �
     'The manager reimbursed the expense and applied the new rule.'
   ));
   assert.match(reviewHtml, /sw-targets-review/);
-  assert.match(reviewHtml, /Từ mục tiêu FSRS đã vận dụng/);
+  assert.match(reviewHtml, /Từ đang học đã dùng/);
   assert.match(reviewHtml, /2\/4/);
   assert.match(reviewHtml, /reimburse/);
   assert.match(reviewHtml, /apply/);

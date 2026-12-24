@@ -95,7 +95,7 @@
           const typeLabel = (M.TYPE_LABELS && M.TYPE_LABELS[type]) || (type ? type : 'Sơ đồ');
           const title = typeof M.extractTitle === 'function' ? M.extractTitle(plainCode) : 'Sơ đồ Mermaid';
           const actions = [
-            mermaidEdit ? `<button type="button" class="btn btn--primary btn--sm" data-mm-action="edit" data-mm-idx="${idx}">Mở Studio sửa</button>` : '',
+            mermaidEdit ? `<button type="button" class="btn btn--primary btn--sm" data-mm-action="edit" data-mm-idx="${idx}">Sửa sơ đồ</button>` : '',
             svg ? `<button type="button" class="btn btn--sm" data-mm-action="zoom" data-mm-idx="${idx}">Phóng to</button>` : '',
             `<button type="button" class="btn btn--sm" data-mm-action="copy" data-mm-idx="${idx}">Sao chép</button>`,
             mermaidEdit ? `<button type="button" class="btn btn--sm btn--danger" data-mm-action="delete" data-mm-idx="${idx}">Xoá</button>` : '',

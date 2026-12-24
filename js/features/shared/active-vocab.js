@@ -120,11 +120,11 @@
     const hasHits = hitCount > 0;
 
     return html`
-      <section class="sw-targets${collapsed ? ' is-collapsed' : ''}" aria-label="Từ mục tiêu FSRS">
+      <section class="sw-targets${collapsed ? ' is-collapsed' : ''}" aria-label="Từ đang học">
         <div class="sw-targets__head">
           <div class="sw-targets__title">
             ${TA.icon('target', { size: 14 })}
-            <span class="xs">Từ mục tiêu (FSRS)</span>
+            <span class="xs">Từ đang học</span>
             <span
               class="chip ${hasHits ? 'chip--accent' : 'chip--outline'} sw-targets__count"
               data-sw-targets-count
@@ -201,11 +201,11 @@
     const hitCount = items.filter((w) => usedSet.has(w.word.toLowerCase())).length;
 
     return html`
-      <section class="card sw-targets-review" aria-label="Từ mục tiêu FSRS đã vận dụng">
+      <section class="card sw-targets-review" aria-label="Từ đang học đã dùng">
         <div class="sw-targets-review__head">
           <span class="small sw-targets-review__label">
             ${TA.icon('target', { size: 14 })}
-            <span>Từ mục tiêu FSRS đã vận dụng: <strong>${hitCount}/${items.length}</strong></span>
+            <span>Từ đang học đã dùng: <strong>${hitCount}/${items.length}</strong></span>
           </span>
         </div>
         <div class="row-wrap sw-targets-review__chips">

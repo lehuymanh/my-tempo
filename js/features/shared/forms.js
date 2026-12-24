@@ -800,8 +800,8 @@
         <div class="table-wrap csv-preview" data-csv-preview hidden></div>
         <div class="csv-dups stack-sm">
           <span class="field__label">Khi gặp từ đã có trong sổ</span>
-          <label class="check"><input type="radio" name="dupMode" value="skip" checked> Bỏ qua từ đã có (giữ nguyên FSRS)</label>
-          <label class="check"><input type="radio" name="dupMode" value="fill"> Chỉ bổ sung ô còn trống (giữ nguyên FSRS)</label>
+          <label class="check"><input type="radio" name="dupMode" value="skip" checked> Bỏ qua từ đã có (giữ nguyên lịch ôn)</label>
+          <label class="check"><input type="radio" name="dupMode" value="fill"> Chỉ bổ sung ô còn trống (giữ nguyên lịch ôn)</label>
         </div>
         <p class="small muted" data-csv-summary>Chưa có dữ liệu bảng.</p>
       </div>
@@ -1057,12 +1057,12 @@
       </section>`;
 
     const body = html`<form class="stack" novalidate>
-      ${TA.views.callout(html`Mỗi Stage bạn đã dựng ở <b>Từ điển Hình ảnh</b> là một bộ. Nhịp không kèm sẵn bộ từ nào: sách là tài liệu riêng của bạn. Nhập trên máy, 0 gọi mạng, không đặt lại FSRS.`, { icon: 'info', tone: 'quiet' })}
+      ${TA.views.callout(html`Mỗi Stage bạn đã dựng ở <b>Từ điển Hình ảnh</b> là một bộ. Nhịp không kèm sẵn bộ từ nào: sách là tài liệu riêng của bạn. Nhập trên máy, 0 gọi mạng, không đặt lại lịch ôn.`, { icon: 'info', tone: 'quiet' })}
       <div class="form-grid">
         ${field('Ngày học', html`<input class="input" type="date" name="date" value="${date || U.todayISO()}">`)}
         ${field('Buổi học', html`<select class="input" name="sessionId">${sessionOptions(state, sessionId)}</select>`)}
       </div>
-      <label class="check"><input type="checkbox" name="fillExisting"> Bổ sung ô còn trống (IPA, nghĩa, ví dụ…) cho từ đã có (giữ nguyên FSRS)</label>
+      <label class="check"><input type="checkbox" name="fillExisting"> Bổ sung ô còn trống (IPA, nghĩa, ví dụ…) cho từ đã có (giữ nguyên lịch ôn)</label>
       <div class="packs-list stack" data-packs-list>${renderList(state)}</div>
     </form>`;
 
