@@ -459,6 +459,8 @@ def lam_het(t: ThoBam, so: SoTay) -> None:
             continue
         try:
             r, moi = t.quet_dau(man) if n is None else t.xet(man, duong, n, so)
+            if n is None and t.may:  # các bước mở màn hình (vd. làm hết bài) cũng ghi dữ liệu
+                t.may.lam_sach(any("sw-sp-begin" in b or "sw-wr-begin" in b for b in man.get("buoc", [])))
         except Exception as e:  # máy thử hỏng giữa chừng: ghi lại, dựng máy mới, không để các luồng kia chờ mãi
             r, moi = {"man": man["ma"], "mang": man.get("mang", ""), "nut": n["ten"] if n else "(mở màn hình)", "duong": duong or [], "ket_qua": "loi", "bang_chung": [f"script: {str(e)[:240]}"]}, []
             print(f"máy thử hỏng: {str(e)[:200]}", file=sys.stderr, flush=True)
