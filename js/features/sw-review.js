@@ -294,6 +294,7 @@
 
       let alive = true;
       let pollTimer = null;
+      let asr = null;   // mô hình nghe: lần phân tích đầu tiên phải tải về
       let wordStopTimer = null;
       let videoStopAt = null;
       const actionToasts = [];
@@ -401,6 +402,8 @@
         return html`
           <p class="sw-transcript" lang="en" data-sel-ctx style="user-select:text;-webkit-user-select:text">
             ${summary.words.map((w, idx) => {
+              // Không có tiếng nào ứng với từ này: không phát được, cũng không tính là lời người học
+              if (w.unheard) return html`${idx ? ' ' : ''}<span class="sw-word is-unheard" title="Không nghe thấy từ này trong bản ghi, có thể máy tự thêm.">${w.w}</span>`;
               const pct = Math.round((Number(w.p) || 0) * 100);
               const low = Number(w.p) < Number(summary.low_conf_p || 0.6);
               const phones = flagged.get(idx);
@@ -466,6 +469,8 @@
       function renderAnalysisBlock(summary, q) {
         // Tốc độ và từ đệm đã có trong khối "Độ trôi chảy" thì không lặp lại thành chip.
         const inFluency = TA.sw.fluencyLines(summary).length > 0;
+        const flags = Array.isArray(summary.flags) ? summary.flags : [];
+        const unheard = (summary.words || []).filter((w) => w.unheard).length;
         const metrics = [
           summary.response_latency_s != null && `Bắt đầu sau ${fmt1(summary.response_latency_s)} s`,
           !inFluency && summary.speech_rate_wpm != null && `Tốc độ ${Math.round(summary.speech_rate_wpm)} từ/phút`,
@@ -479,7 +484,9 @@
         return html`
           <div class="sw-analysis-block">
             <h4 class="sw-rev-subhead">${summary.transcript ? 'Máy nghe được (bấm từ để nghe lại)' : 'Chỉ số phân tích'}</h4>
-            ${summary.transcript ? renderTranscript(summary, q) : ''}
+            ${flags.includes('noisy') ? html`<p class="small callout callout--warn" data-sw-noisy>Bản ghi rất ồn nên lời chép và các chỉ số dưới đây có thể sai. Hãy nghe lại bản ghi; lần sau ghi ở chỗ yên hơn hoặc để mic gần miệng hơn.</p>` : ''}
+            ${summary.transcript ? renderTranscript(summary, q) : summary.status === 'ok' ? html`<p class="small muted" data-sw-no-words>Máy không nghe ra từ nào trong bản ghi này.</p>` : ''}
+            ${unheard ? html`<p class="xs muted">Chữ gạch ngang (${unheard} từ): không nghe thấy trong bản ghi, có thể máy tự thêm; không tính vào tốc độ nói.</p>` : ''}
             ${summary.low_conf_count ? html`<p class="xs muted">Từ tô màu (${summary.low_conf_count}/${summary.words.length} từ): máy nghe chưa chắc chắn.</p>` : ''}
             ${renderPhoneFlags(summary, q)}
             ${metrics.length ? html`<div class="row-wrap sw-metric-chips">${metrics.map((m) => html`<span class="chip chip--outline">${m}</span>`)}</div>` : ''}
@@ -651,6 +658,7 @@
         const scSum = TA.swGuide ? TA.swGuide.summarizeSelfChecks(session.items || [], selfChecksMap) : null;
         const failedItems = recorded.filter((i) => ((analysisMap[i.q] || {}).status || i.status) === 'failed');
         const failCause = failedItems.length ? TA.sw.analysisErrorInfo((analysisMap[failedItems[0].q] || {}).error).message : '';
+        const waiting = queue.running !== null || (Array.isArray(queue.queued) && queue.queued.length > 0);
         const gradeBlocked = TA.sw.speakingGradeBlock(session.items || [], analysisMap);
         // Phiên dừng trước khi ghi xong câu đầu (đóng trang, rời phòng): không có gì để chấm, chỉ đường làm lại.
         const nothingRecorded = !recorded.length && !session.completed_at && !gradeSummary;
@@ -676,6 +684,7 @@
               ${scSum && scSum.checkedCount ? html`<span class="chip chip--info" data-sw-sc-summary>Tự rà ${scSum.checkedCount}/${scSum.total} câu${scSum.scoredCount ? ` · ${scSum.rawScore}/${scSum.rawMax} điểm` : ''}</span>` : ''}
             </div>
             ${failCause ? html`<p class="small sw-error-text" data-sw-rev-fail-cause>Câu ${failedItems.map((i) => i.q).join(', ')} phân tích lỗi: ${failCause}</p>` : ''}
+            ${waiting && TA.sw.asrText(asr) ? html`<p class="small muted" data-sw-rev-asr role="status">${TA.sw.asrText(asr)}</p>` : ''}
             ${nothingRecorded ? html`
               <div class="sw-rev-empty stack-sm" data-sw-rev-empty>
                 <p class="small">Bài này chưa có bản ghi nào: phiên đã dừng trước khi ghi xong câu đầu tiên, nên chưa có gì để phân tích hay chấm.</p>
@@ -774,15 +783,17 @@
         if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
         // P1-9: chỉ nhánh phiên chính ném lỗi (để vòng poll thử lại); nhánh phân tích/điểm lỗi thoáng qua
         // thì giữ dữ liệu cũ thay vì làm sập cả vùng tổng kết
-        const [ses, an, gr, fb, sc] = await Promise.all([
+        const [ses, an, gr, fb, sc, asrNow] = await Promise.all([
           TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}`),
           TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/analysis`).catch(() => null),
           TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/grades`).catch(() => null),
           TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/phone-feedback`).catch(() => ({ correct: [] })),
           TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/self-checks`).catch(() => ({ items: {} })),
+          asr && asr.ready ? asr : TA.sw.api.get('/asr').catch(() => null),
         ]);
         if (!alive) return;
         session = ses;
+        asr = asrNow;
         if (an) {
           analysisMap = Object.fromEntries((an.items || []).map((i) => [i.q, i]));
           queue = an.queue || { queued: [], running: null };

@@ -415,6 +415,7 @@
       // Chọn đáp án và “chắc chắn” sửa DOM tại chỗ: không vẽ lại nên audio vẫn phát, đoạn văn giữ vị trí cuộn
       const pick = (i) => {
         if (!quiz || quiz.checked || quiz.phase !== 'q') return;
+        announce(`Đã chọn ${LETTERS[i] || i + 1}`);
         quiz.pending = { ...(quiz.pending || {}), chosen: i };
         root.querySelectorAll('[data-opt]').forEach((b) => {
           const on = String(Number(b.dataset.opt) === i);

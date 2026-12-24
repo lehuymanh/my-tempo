@@ -195,7 +195,7 @@
     const segments = cleanSegments(data.segments, { timed: media.kind !== 'tts' });
     const contentKey = typeof data.contentKey === 'string' && data.contentKey ? data.contentKey : '';
     const rec = {
-      id: U.uid('d'),
+      id: data.id || U.uid('d'),
       title: str(data.title, 200) || 'Bài chép chính tả',
       sessionId: typeof data.sessionId === 'string' && data.sessionId ? data.sessionId : null,
       ...(contentKey ? { contentKey } : {}),

@@ -672,6 +672,34 @@
         rec.onMicChange(false);
       };
 
+      /**
+       * Chờ người học bấm nút thử lại, hoặc bộ máy chạy lại thì tự thử (Nhịp vừa được mở lại). Lỗi do chính yêu cầu (4xx) thì
+       * chỉ chờ bấm. Mỗi lần tự thử không xong, lần sau chờ lâu gấp đôi (tối đa 1 phút).
+       */
+      let autoRetryMs = 5000;
+      function waitRetry(btn, err) {
+        return new Promise((resolve) => {
+          if (!btn) { resolve(); return; }
+          let timer = null;
+          const done = (auto) => {
+            clearTimeout(timer);
+            autoRetryMs = auto ? Math.min(60000, autoRetryMs * 2) : 5000;
+            resolve();
+          };
+          btn.addEventListener('click', () => done(false), { once: true });
+          if (err && err.status && err.status < 500) return;
+          const look = async () => {
+            if (!alive || !btn.isConnected) return;
+            let st = null;
+            try { st = await TA.sw.status(); } catch { /* Nhịp vẫn đang tắt */ }
+            if (!alive || !btn.isConnected) return;
+            if (st && st.state === 'ready') { done(true); return; }
+            timer = setTimeout(look, autoRetryMs);
+          };
+          timer = setTimeout(look, autoRetryMs);
+        });
+      }
+
       // ---- Timers & Media helpers ----
       function countdown(seconds, signal) {
         const dur = Math.max(0, Number(seconds) || 0) / speed;
@@ -732,9 +760,43 @@
         });
       }
 
+      // Máy không đọc được tiếng Anh: báo một dòng dưới đề, hiện chữ (nếu màn chưa có) và chờ theo tốc độ đọc.
+      function readAlone(text, signal) {
+        return new Promise((resolve, reject) => {
+          const shown = (stageEl.textContent || '').replace(/\s+/g, ' ').includes(text.trim().replace(/\s+/g, ' ').slice(-60));
+          const box = document.createElement('div');
+          box.className = 'callout stack-sm sw-no-voice';
+          box.setAttribute('role', 'status');
+          box.dataset.swNoVoice = '';
+          box.innerHTML = String(html`
+            <p class="small">Máy này chưa có giọng đọc tiếng Anh, hãy tự đọc ${shown ? 'phần chữ ở trên' : 'câu dưới đây'}.</p>
+            ${shown ? '' : html`<p class="sw-question" lang="en">${text}</p>`}
+            ${stageEl.querySelector('[data-sw-sp-skip-dir]') ? '' : html`<div data-sw-read-row><button type="button" class="btn btn--sm" data-sw-read-done>Đọc xong, tiếp tục</button></div>`}`);
+          // Câu hỏi chưa có trên màn (câu 8–10 chỉ nghe): đặt trên cùng, trước tài liệu, để thấy ngay
+          const card = stageEl.firstElementChild || stageEl;
+          if (!shown && card.prepend) card.prepend(box); else card.appendChild(box);
+          if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
+          let timer = null;
+          const finish = (err) => {
+            clearTimeout(timer);
+            if (signal) signal.removeEventListener('abort', onAbort);
+            const row = box.querySelector('[data-sw-read-row]');
+            if (row) row.hidden = true;
+            if (err) reject(err); else resolve();
+          };
+          const onAbort = () => finish(new DOMException('aborted', 'AbortError'));
+          if (signal && signal.aborted) { onAbort(); return; }
+          if (signal) signal.addEventListener('abort', onAbort, { once: true });
+          const done = box.querySelector('[data-sw-read-done]');
+          if (done) done.addEventListener('click', () => finish(null), { once: true });
+          timer = setTimeout(() => finish(null), TA.sw.readAloneMs(text));
+        });
+      }
+
       function speakText(text, signal) {
         if (!text) return Promise.resolve();
-        if (speed > 1 || typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
+        if (speed <= 1 && (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined')) return readAlone(text, signal);
+        if (speed > 1) {
           return new Promise((resolve, reject) => {
             const ms = Math.max(150, Math.min(4000, text.length * 35)) / speed;
             const t = setTimeout(resolve, ms);
@@ -746,13 +808,15 @@
         return new Promise((resolve, reject) => {
           let settled = false;
           let watchdog = null;
-          const finish = (err) => {
+          let startTimer = null;
+          const finish = (err, next) => {
             if (settled) return;
             settled = true;
             if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+            clearTimeout(startTimer);
             if (signal && onAbort) signal.removeEventListener('abort', onAbort);
             if (err) reject(err);
-            else resolve();
+            else resolve(next);
           };
           const onAbort = () => {
             try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
@@ -763,9 +827,19 @@
           u.lang = 'en-US';
           const voices = window.speechSynthesis.getVoices() || [];
           const en = voices.find((v) => /^en[-_]/i.test(v.lang));
+          // Không đọc được (máy không có giọng tiếng Anh, giọng lỗi, bấm đọc mà im): hiện chữ đủ lâu để tự đọc
+          const noVoice = () => {
+            if (settled) return;
+            finish(null, readAlone(text, signal));
+            try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+          };
+          if (voices.length && !en) { noVoice(); return; }
           if (en) u.voice = en;
-          u.onend = () => finish(null);
-          u.onerror = () => finish(null);
+          let started = false;
+          u.onstart = () => { started = true; clearTimeout(startTimer); };
+          u.onend = () => { if (started) finish(null); else noVoice(); };
+          u.onerror = (e) => { if (e && /^(interrupted|canceled)$/.test(e.error)) finish(null); else noVoice(); };
+          startTimer = setTimeout(() => { if (!started) noVoice(); }, 4000);
           if (signal) signal.addEventListener('abort', onAbort, { once: true });
           // Watchdog chống treo vô hạn khi Web Speech của trình duyệt không bắn onend/onerror
           const maxMs = Math.max(8000, Math.min(60000, text.length * 140 + 5000));
@@ -777,7 +851,7 @@
             window.speechSynthesis.cancel();
             window.speechSynthesis.speak(u);
           } catch {
-            finish(null);
+            noVoice();
           }
         });
       }
@@ -1022,6 +1096,13 @@
         return new Promise((resolve) => {
           if (!stageEl) { resolve(false); return; }
           if (videoWrap) videoWrap.hidden = true;
+          // Đã thôi ghi: thanh trên cùng không được còn "Đang ghi âm", đồng hồ đứng hay "Mic sẵn sàng"
+          setPhase('Đã dừng ghi', 'timeup');
+          setNote('');
+          setVideoClockVisible(false);
+          if (clockBox) clockBox.hidden = true;
+          if (micPill) micPill.classList.remove('is-live');
+          if (micLabel) micLabel.textContent = 'Mic đang tắt';
           stageEl.hidden = false;
           stageEl.innerHTML = String(html`
             <section class="card card--roomy stack sw-redo-card" role="alertdialog" aria-modal="true" aria-labelledby="sw-redo-title" aria-describedby="sw-redo-desc">
@@ -1604,18 +1685,14 @@
             stageEl.innerHTML = String(html`
               <section class="card card--roomy stack" role="alert">
                 <h2 class="card__title sw-error-text">${TA.icon('alert')}Có ${pending.length} câu chưa tải lên được</h2>
-                <p class="small">Bản ghi đã được <strong>lưu tạm trên máy</strong> — tải lại trang cũng không mất. Bấm Thử tải lại, hoặc rời phòng và mở lại sau để khôi phục từ banner đầu trang.</p>
-                <p class="small muted">Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại) rồi bấm Thử tải lại.${why ? ` Lỗi: ${why}` : ''}</p>
+                <p class="small">Bản ghi đã được <strong>lưu tạm trên máy</strong> — tải lại trang cũng không mất. Nhịp chạy lại thì các câu này tự tải lên; muốn làm sau thì rời phòng, mở lại và khôi phục từ khung ở đầu trang.</p>
+                <p class="small muted">Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại).${why ? ` Lỗi: ${why}` : ''}</p>
                 <div class="row-wrap">
                   <button type="button" class="btn btn--primary btn--sm" data-sw-sp-retry-upload>${TA.icon('repeat')}Thử tải lại</button>
                   <a class="btn btn--ghost btn--sm" href="#/sw/review/${encodeURIComponent(sessionId)}">Mở bài làm</a>
                 </div>
               </section>`);
-            await new Promise((resolve) => {
-              const btn = stageEl.querySelector('[data-sw-sp-retry-upload]');
-              if (btn) btn.addEventListener('click', resolve, { once: true });
-              else resolve();
-            });
+            await waitRetry(stageEl.querySelector('[data-sw-sp-retry-upload]'), lastErr);
             if (!alive) return;
             runState = 'saving';
             renderTargetsBar();
@@ -1649,17 +1726,13 @@
               stageEl.innerHTML = String(html`
                 <section class="card card--roomy stack" role="alert">
                   <h2 class="card__title sw-error-text">${TA.icon('alert')}Chưa nộp được bài Speaking</h2>
-                  <p class="small">Các câu đã tải lên đủ và đang lưu trên máy. Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại) rồi bấm Thử nộp lại.${why ? ` Lỗi: ${why}` : ''}</p>
+                  <p class="small">Các câu đã tải lên đủ và đang lưu trên máy. Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại): Nhịp chạy lại thì bài tự nộp.${why ? ` Lỗi: ${why}` : ''}</p>
                   <div class="row-wrap">
                     <button type="button" class="btn btn--primary btn--sm" data-sw-sp-retry-finish>${TA.icon('repeat')}Thử nộp lại</button>
                     <a class="btn btn--ghost btn--sm" href="#/sw/review/${encodeURIComponent(sessionId)}">Mở bài làm</a>
                   </div>
                 </section>`);
-              await new Promise((resolve) => {
-                const btn = stageEl.querySelector('[data-sw-sp-retry-finish]');
-                if (btn) btn.addEventListener('click', resolve, { once: true });
-                else resolve();
-              });
+              await waitRetry(stageEl.querySelector('[data-sw-sp-retry-finish]'), err);
               if (!alive) return;
               runState = 'saving';
               setHeading(exam.title, 'Đang nộp bài nói…');

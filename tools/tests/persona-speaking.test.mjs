@@ -320,6 +320,8 @@ test('W4-S2: mic ngắt giữa lúc trả lời → hỏi làm lại; làm lại
   await begin(m);
   assert.ok(await until(() => /có vấn đề/.test(m.stage.innerHTML)), 'hiện hộp "Bản ghi câu có vấn đề"');
   assert.match(m.stage.innerHTML, /mic bị ngắt/i);
+  assert.equal(m.root.querySelector('[data-sw-sp-phase]').textContent, 'Đã dừng ghi', 'thanh trên cùng không kẹt ở "Đang ghi âm" (M37)');
+  assert.equal(m.root.querySelector('[data-sw-sp-mic-label]').textContent, 'Mic đang tắt');
   const recsBefore = swRec.recs.length;
   m.stage.querySelector('[data-sw-redo-yes]').fire('click');
   assert.ok(await until(() => m.navs.length > 0), 'làm lại xong thì nộp bài');
@@ -360,6 +362,33 @@ test('W3-S2: nộp bài (finish) lỗi tạm thời → tắt mic, cho "Thử n�
   failFinish = false;
   m.stage.querySelector('[data-sw-sp-retry-finish]').fire('click');
   assert.ok(await until(() => m.navs.includes('/sw/review/s1')), 'nộp lại được thì chuyển sang màn xem lại');
+});
+
+test('M39: Nhịp tắt rồi chạy lại: bản ghi tự tải lên và bài tự nộp, không phải bấm; lỗi do yêu cầu (4xx) thì chờ bấm', async () => {
+  const swRec = fakeSwRecorder();
+  let down = true;
+  let asked = 0;
+  const post = async (p) => {
+    if (p === '/sessions') return { session_id: 's1' };
+    if (down) { const e = new Error('Mất kết nối tới bộ máy'); e.status = 0; throw e; }
+    return {};
+  };
+  const m = mountSpeaking({ post, swRec });
+  m.TA.sw.status = async () => { asked += 1; if (down) throw new Error('tắt'); return { state: 'ready' }; };
+  await begin(m);
+  assert.ok(await until(() => /data-sw-sp-retry-upload/.test(m.stage.innerHTML)), 'hiện màn chưa tải lên được');
+  assert.ok(await until(() => asked >= 3), 'hỏi lại đều đặn khi Nhịp còn tắt');
+  assert.equal(m.navs.length, 0);
+  down = false;
+  assert.ok(await until(() => m.navs.includes('/sw/review/s1')), 'Nhịp chạy lại thì tự tải lên rồi nộp');
+
+  const m2 = mountSpeaking({ swRec: fakeSwRecorder(), post: async (p) => { if (p === '/sessions') return { session_id: 's2' }; const e = new Error('Tệp hỏng'); e.status = 422; throw e; } });
+  let asked2 = 0;
+  m2.TA.sw.status = async () => { asked2 += 1; return { state: 'ready' }; };
+  await begin(m2);
+  assert.ok(await until(() => /data-sw-sp-retry-upload/.test(m2.stage.innerHTML)));
+  await new Promise((res) => realSetTimeout(res, 60));
+  assert.equal(asked2, 0, 'gửi lại vô ích thì không tự thử');
 });
 
 test('W3-S2: tạo phiên (POST /sessions) lỗi → tắt mic, có nút Thử lại đưa về màn bắt đầu', async () => {

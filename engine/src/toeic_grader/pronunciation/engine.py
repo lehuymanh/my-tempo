@@ -80,7 +80,8 @@ class PhoneEngine:
         if self._verified is not None:
             return self._verified
         if not self.path.is_file():
-            self.problem = f"chưa có model âm vị ({self.path})"
+            log.info("no phone model at %s", self.path)
+            self.problem = "máy này chưa cài mô hình phân tích từng âm"
             self._verified = False
             return False
         cal = gop.load_calibration()

@@ -244,11 +244,11 @@ Ngoài ra:
 - Tất cả được chép từ bản sao về nhánh `claude/clever-curie-rn21sy` và đẩy lên; không mở PR khi chưa được yêu cầu.
 
 **Xong khi:**
-- [ ] Mọi nút ở mục 6 có trong bảng độ phủ, kèm kết quả hoặc lý do không bấm.
-- [ ] Mọi kịch bản ở mục 7 có một trong ba kết quả.
-- [ ] Mọi lỗi P0, P1 đã được agent kiểm chứng tái hiện, hoặc ghi "chưa xác nhận".
-- [ ] `git diff` không có thay đổi nào ở `js/`, `css/`, `engine/`, `index.html`.
-- [ ] `npm run check` không trượt thêm so với mốc đo ở bước 0 (lần đo 23/12 trên máy cloud Linux: 1.425 đạt, 34 bỏ qua, 5 bị huỷ, đều ở `v8-c2-speech.test.mjs`);
+- [x] Mọi nút ở mục 6 có trong bảng độ phủ, kèm kết quả hoặc lý do không bấm.
+- [x] Mọi kịch bản ở mục 7 có một trong ba kết quả.
+- [x] Mọi lỗi P0, P1 đã được agent kiểm chứng tái hiện, hoặc ghi "chưa xác nhận".
+- [x] `git diff` không có thay đổi nào ở `js/`, `css/`, `engine/`, `index.html`.
+- [x] `npm run check` không trượt thêm so với mốc đo ở bước 0 (lần đo 23/12 trên máy cloud Linux: 1.425 đạt, 34 bỏ qua, 5 bị huỷ, đều ở `v8-c2-speech.test.mjs`);
   `node tools/content.mjs clean` đã chạy.
 
 ## 12. Người thực hiện tự quyết

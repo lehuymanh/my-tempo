@@ -270,7 +270,8 @@ function loadSpeechEnv({
     URLSearchParams,
     Blob: class FakeBlob { constructor(parts = [], opts = {}) { this.parts = parts; this.type = opts.type || ''; } },
     FormData: class FakeFormData { constructor() { this.rows = []; } append(k, v, n) { this.rows.push([k, v, n]); } },
-    setTimeout: (fn, ms, ...a) => { const t = setTimeout(fn, ms, ...a); if (ms >= 1000) t.unref?.(); return t; },
+    // Không unref: bài chờ một hẹn giờ ≥ 1 giây thì tiến trình thoát sớm, các bài sau bị huỷ (thấy trên Linux, M43)
+    setTimeout,
     clearTimeout,
     fetch: fetchImpl || defaultFetch,
   });

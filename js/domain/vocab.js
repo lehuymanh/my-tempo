@@ -34,7 +34,7 @@
     const dict = data.dict ? dictOf({ dict: data.dict }) : null;
     const vdRefs = refsOf(data.vdRefs);
     const card = {
-      id: U.uid('w'),
+      id: data.id || U.uid('w'),
       word: (data.word || '').trim(),
       meaning: (data.meaning || '').trim(),
       ipa: (data.ipa || '').trim(),

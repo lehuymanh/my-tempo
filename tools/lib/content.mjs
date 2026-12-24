@@ -1207,7 +1207,7 @@ export function parseAnswerKey(text) {
       return;
     }
     const pairs = [];
-    let rest = line, m;
+    let rest = line, m, told = false;
     KEY_PAIR.lastIndex = 0;
     while ((m = KEY_PAIR.exec(line))) {
       if (KEY_NOT_QUESTION.test(fold(line.slice(0, m.index)))) continue;
@@ -1215,7 +1215,7 @@ export function parseAnswerKey(text) {
       if (/[a-z]/.test(m[2]) && /^\s+\p{Ll}{2,}/u.test(line.slice(KEY_PAIR.lastIndex))) continue;
       rest = rest.replace(m[0], ' ');
       if (/[A-Da-d]/.test(m[2])) pairs.push({ no: Number(m[1]), letter: m[2].toUpperCase(), line: n });
-      else if (/[E-Z]/.test(m[2])) warnings.push(`dòng ${n}: bỏ qua "${m[0].trim()}" (đáp án chỉ là A–D)`);
+      else if (/[E-Z]/.test(m[2])) { told = true; warnings.push(`dòng ${n}: bỏ qua "${m[0].trim()}" (đáp án chỉ là A–D)`); }
     }
     // Còn lựa chọn "(B)" không đi kèm số câu: dòng đề "101. (A) arrive (B) arrival", không phải khoá
     if (pairs.length && /\([A-Da-d]\)/.test(rest)) {
@@ -1226,7 +1226,7 @@ export function parseAnswerKey(text) {
     const words = fold(rest).match(/\p{L}{2,}/gu) || [];
     if (pairs.length && words.some((w) => !KEY_WORDS.has(w))) {
       warnings.push(`dòng ${n} có chữ ngoài khoá ("${shownLine}"); đã đọc: ${pairs.map((p) => `${p.no}${p.letter}`).join(' ')}. Đối chiếu với khoá gốc`);
-    } else if (!pairs.length && /^(?:c[aâ]u\s*)?\(?\d{1,3}\b/i.test(line)) {
+    } else if (!pairs.length && !told && /^(?:c[aâ]u\s*)?\(?\d{1,3}\b/i.test(line)) {
       warnings.push(`dòng ${n}: không đọc được đáp án từ "${shownLine}"`);
     }
   });

@@ -235,7 +235,7 @@ Mỗi câu tạo ra `evidence/q<n>.json`. Mọi con số phải ghi rõ đơn v�
 5. **Ngữ điệu:**
    - Đường F0 (pyin) đổi sang semitone so với trung vị của người nói.
    - Mỗi câu: hướng cao độ cuối câu (độ dốc trong 300 ms cuối), dải cao độ p10–p90.
-   - Cờ `possible_monotone` khi dải cao độ dưới ngưỡng cấu hình.
+   - Cờ `possible_monotone` khi dải cao độ dưới ngưỡng cấu hình; không gắn khi bản ghi có cờ `noisy` hoặc ASR không nghe ra từ nào.
    - Câu 1–2: so chỗ ngắt thực tế với `phrase_breaks` và dấu câu (precision và recall); kiểm tra ngữ điệu danh sách ba mục và ngữ điệu câu hỏi nếu đề có đánh dấu.
    - Ghi rõ trong `measurement_limits`: đây là chỉ báo thô, chưa kiểm chứng với điểm của giám khảo; trọng âm từ không đo được tin cậy.
 6. **Phát âm:**

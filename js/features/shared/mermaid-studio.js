@@ -23,7 +23,7 @@
   }
 
   // Fallback light-dismiss cho trình duyệt chưa hỗ trợ closedby="any" (kiểm pointerdown+pointerup tránh đóng nhầm khi bôi đen)
-  function attachLightDismissFallback(dlg) {
+  function attachLightDismissFallback(dlg, onOutside) {
     if (!dlg || supportsClosedBy() || typeof dlg.addEventListener !== 'function') return;
     const isOutside = (e) => {
       const r = dlg.getBoundingClientRect();
@@ -32,7 +32,7 @@
     let pressedOutside = false;
     dlg.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e); });
     dlg.addEventListener('pointerup', (e) => {
-      if (pressedOutside && isOutside(e) && typeof dlg.close === 'function') dlg.close();
+      if (pressedOutside && isOutside(e)) onOutside();
       pressedOutside = false;
     });
     dlg.addEventListener('pointercancel', () => { pressedOutside = false; });
@@ -62,9 +62,12 @@
     }
   }
 
-  function mountModal(dlg) {
+  /** `beforeClose()` trả true thì Esc, bấm ra ngoài không đóng ngay (nơi gọi tự hỏi). */
+  function mountModal(dlg, { beforeClose = () => false } = {}) {
     if (typeof document === 'undefined' || !document.body) return () => {};
-    attachLightDismissFallback(dlg);
+    attachLightDismissFallback(dlg, () => { if (!beforeClose()) close(); });
+    // Chỉ sự kiện của chính hộp: ô chọn tệp cũng bắn 'cancel' và nổi lên tới đây
+    dlg.addEventListener('cancel', (e) => { if (e.target === dlg && beforeClose()) e.preventDefault(); });
     document.body.appendChild(dlg);
     let closed = false;
     let offRoute = null;
@@ -117,7 +120,7 @@
 
   function renderDiagHtml(code) {
     const info = M().analyze(code);
-    const tone = info.valid ? 'is-valid' : 'is-invalid';
+    const tone = info.valid && !info.partial ? 'is-valid' : 'is-invalid';
     return html`
       <div class="mm-studio__diag ${tone}">
         <span class="mm-studio__dot" aria-hidden="true"></span>
@@ -230,6 +233,7 @@
     const state = {
       title: String(title || (rawIn ? ml.extractTitle(rawIn) : defPreset.title)).slice(0, 80),
       code: rawIn ? ml.stripTitleComment(rawIn) : defPreset.code,
+      sampleCode: rawIn ? '' : defPreset.code,   // tiêu đề đang là của mẫu này: sửa mã thì tiêu đề đi theo sơ đồ
       leftMode: 'code',
       zoom: 100,
       quick: null,
@@ -246,9 +250,9 @@
         <div class="mm-studio__head">
           <div class="mm-studio__head-text">
             <h2 class="mm-studio__title" id="${headingId}">Studio Sơ đồ Mermaid · ${isEdit ? 'Chỉnh sửa' : 'Tạo mới'}</h2>
-            <p class="xs muted">Không gian 2 cột — kiểm lỗi live, nhập tệp .mmd/.md, zoom &amp; đổi hướng trực tiếp.</p>
+            <p class="xs muted">Sửa mindmap ngay trên sơ đồ, hoặc soạn mã, dùng Nhánh nhanh, nhập tệp .mmd/.md.</p>
           </div>
-          <button type="button" class="btn btn--sm btn--ghost" data-mm-close aria-label="Đóng">${TA.icon('x', { size: 16 })}Đóng</button>
+          <button type="button" class="btn btn--sm btn--ghost" data-mm-close="ask" aria-label="Đóng">${TA.icon('x', { size: 16 })}Đóng</button>
         </div>
 
         <div class="mm-studio__body">
@@ -282,7 +286,7 @@
 
           <div class="mm-studio__right">
             <div class="mm-studio__preview-bar">
-              <span class="small" style="font-weight:600">Xem trước trực tiếp</span>
+              <span class="small" style="font-weight:600" data-mm-caption>Xem trước trực tiếp</span>
               <div class="mm-studio__preview-tools">
                 <button type="button" class="btn btn--sm" data-mm-dir-toggle>TD ↔ LR (Flowchart)</button>
                 <div class="mm-zoom-ctrl" role="group" aria-label="Thu phóng xem trước">
@@ -293,9 +297,11 @@
               </div>
             </div>
 
+            <div class="mm-tools" role="group" aria-label="Sửa ô đang chọn trên mindmap" data-mm-tools hidden>${TA.mindmapCanvas ? TA.mindmapCanvas.toolsHtml() : ''}</div>
             <div class="mm-studio__canvas">
               <div class="mm-studio__stage" data-mm-preview-slot></div>
             </div>
+            <p class="sr-only" aria-live="polite" data-mm-live></p>
           </div>
         </div>
 
@@ -316,12 +322,39 @@
     const dirBtn = dlg.querySelector('[data-mm-dir-toggle]');
     const zoomVal = dlg.querySelector('[data-mm-zoom-reset]');
 
+    const byTouch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    // Mindmap sửa được ngay trên hình (mindmap-canvas.js); loại khác chỉ xem
+    const canvas = TA.mindmapCanvas && previewSlot ? TA.mindmapCanvas.attach({
+      dlg, stage: previewSlot, tools: dlg.querySelector('[data-mm-tools]'), live: dlg.querySelector('[data-mm-live]'),
+      scrollers: [dlg.querySelector('.mm-studio__canvas'), dlg.querySelector('.mm-studio__body')],
+      onCode(code) {
+        state.code = code;
+        state.quick = ml.getQuickModel(code);
+        renderLeftEditor();
+        refreshPreview();
+      },
+    }) : null;
+
+    const syncTitle = () => {
+      if (!state.sampleCode || state.code === state.sampleCode) return;
+      const own = ml.extractTitle(state.code);
+      state.title = own === 'Sơ đồ Mermaid' ? '' : own.slice(0, 80);
+      if (titleEl) titleEl.value = state.title;
+    };
+
     const refreshPreview = () => {
-      const svg = ml.render(state.code);
+      syncTitle();
       if (previewSlot) {
-        previewSlot.innerHTML = svg
-          ? String(raw(svg))
-          : String(html`<span class="small muted">Chưa có sơ đồ hợp lệ để hiển thị.</span>`);
+        const editable = !!canvas && canvas.draw(state.code);
+        const caption = dlg.querySelector('[data-mm-caption]');
+        if (caption) caption.textContent = !editable ? 'Xem trước trực tiếp'
+          : byTouch ? 'Chạm để chọn, giữ rồi kéo để chuyển chỗ' : 'Bấm để chọn, bấm đúp để sửa chữ, kéo để chuyển chỗ';
+        if (!editable) {
+          const svg = ml.render(state.code);
+          previewSlot.innerHTML = svg
+            ? String(raw(svg))
+            : String(html`<span class="small muted">Chưa có sơ đồ hợp lệ để hiển thị.</span>`);
+        }
         applySvgZoom(previewSlot, state.zoom);
       }
       const diagSlot = leftSlot && leftSlot.querySelector('[data-mm-diag]');
@@ -332,6 +365,7 @@
         const dir = ml.detectDirection(state.code);
         const isHoriz = dir === 'LR' || dir === 'RL';
         dirBtn.disabled = type !== 'flowchart';
+        dirBtn.hidden = type === 'mindmap';
         dirBtn.textContent = type === 'flowchart'
           ? (isHoriz ? 'Hướng: LR → TD' : 'Hướng: TD → LR')
           : 'TD ↔ LR (Flowchart)';
@@ -365,7 +399,17 @@
       }
     };
 
-    const close = mountModal(dlg);
+    // Đã sửa mà đóng nhầm (Esc, bấm ra ngoài, nút Đóng) thì hỏi trước; nút Huỷ đóng ngay
+    const opened = { code: state.code, title: state.title };
+    const askClose = () => {
+      if (state.code === opened.code && state.title === opened.title) return false;
+      TA.ui.confirm({
+        title: 'Đóng mà không lưu sơ đồ?', message: 'Phần vừa sửa chưa được lưu vào ghi chép.',
+        confirmLabel: 'Đóng, không lưu', cancelLabel: 'Ở lại', danger: true,
+      }).then((ok) => { if (ok) close(); });
+      return true;
+    };
+    const close = mountModal(dlg, { beforeClose: askClose });
     let committing = false;
     let isClosed = false;
     dlg.addEventListener('close', () => { isClosed = true; }, { once: true });
@@ -397,6 +441,7 @@
       if (!el) return;
       if (el.hasAttribute && el.hasAttribute('data-mm-title')) {
         state.title = el.value;
+        state.sampleCode = '';
         return;
       }
       if (el.hasAttribute && el.hasAttribute('data-mm-code')) {
@@ -480,7 +525,7 @@
     dlg.addEventListener('click', (e) => {
       const btn = e.target && e.target.closest ? e.target.closest('button') : null;
       if (!btn) return;
-      if (btn.hasAttribute('data-mm-close')) { close(); return; }
+      if (btn.hasAttribute('data-mm-close')) { if (btn.dataset.mmClose !== 'ask' || !askClose()) close(); return; }
       if (btn.hasAttribute('data-mm-commit')) { doCommit(); return; }
       if (btn.hasAttribute('data-mm-copy-draft')) { copyCode(ml.applyTitle(state.code, state.title)); return; }
 
@@ -507,6 +552,7 @@
         if (!p) return;
         state.title = p.title;
         state.code = p.code;
+        state.sampleCode = p.code;
         state.quick = ml.getQuickModel(p.code);
         state.importedFileName = '';
         state.importedCandidates = [];
@@ -525,6 +571,7 @@
         if (!picked) return;
         state.pickedIdx = idx;
         state.code = ml.stripTitleComment(picked);
+        state.sampleCode = '';
         const nextTitle = ml.extractTitle(picked);
         state.title = (nextTitle && nextTitle !== 'Sơ đồ Mermaid' ? nextTitle : `Khối ${idx + 1}`).slice(0, 80);
         if (titleEl) titleEl.value = state.title;

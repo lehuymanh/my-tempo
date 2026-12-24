@@ -84,16 +84,33 @@
   }
 
   // Nháp khoá theo đề nhưng gộp theo từng câu: luyện Câu 1 không được xoá nháp Câu 8 của lượt trước.
-  function saveLocalDraft(examId, answersMap) {
+  // clock: { key: 'các câu của phần', left: giây còn lại } để làm tiếp đúng giờ.
+  function saveLocalDraft(examId, answersMap, clock) {
     try {
       const prev = loadLocalDraft(examId);
       const kept = prev && prev.answers && typeof prev.answers === 'object' ? prev.answers : {};
-      const payload = { updatedAt: new Date().toISOString(), answers: { ...kept } };
+      const payload = { updatedAt: new Date().toISOString(), answers: { ...kept }, left: { ...((prev && prev.left) || {}) } };
+      if (clock && clock.key) payload.left[clock.key] = Math.max(0, Math.round(clock.left));
       for (const [q, entry] of Object.entries(answersMap || {})) {
         payload.answers[q] = String((entry && entry.text) || '');
       }
       localStorage.setItem(draftKey(examId), JSON.stringify(payload));
     } catch { /* localStorage đầy hoặc bị chặn */ }
+  }
+
+  /** Các câu có chữ trong nháp: [{ q, words }] theo thứ tự câu. */
+  function draftQuestions(draft) {
+    return Object.entries((draft && draft.answers) || {})
+      .filter(([, v]) => String(v || '').trim())
+      .map(([q, v]) => ({ q: Number(q), words: TA.sw.countWords(v) }))
+      .sort((a, b) => a.q - b.q);
+  }
+
+  /** Giờ còn lại đã lưu của một phần (đúng các câu đó); null: tính giờ từ đầu. Dưới 1 phút thì cho đủ 1 phút để kịp nộp. */
+  function draftClock(draft, qs, full) {
+    if (!draftQuestions(draft).some((x) => qs.includes(x.q))) return null;
+    const s = draft.left ? Number(draft.left[qs.join(',')]) : NaN;
+    return Number.isFinite(s) && s < full ? Math.max(60, s) : null;
   }
 
   /** Xoá nháp của đề; truyền `qs` thì chỉ xoá các câu đó (câu vừa nộp), giữ nháp các câu khác. */
@@ -103,8 +120,9 @@
         const prev = loadLocalDraft(examId);
         const left = { ...((prev && prev.answers) || {}) };
         for (const q of qs) delete left[String(q)];
+        const clocks = Object.fromEntries(Object.entries((prev && prev.left) || {}).filter(([k]) => !k.split(',').some((q) => qs.includes(Number(q)))));
         if (Object.values(left).some((v) => String(v || '').trim())) {
-          localStorage.setItem(draftKey(examId), JSON.stringify({ ...prev, answers: left }));
+          localStorage.setItem(draftKey(examId), JSON.stringify({ ...prev, answers: left, left: clocks }));
           return;
         }
       }
@@ -263,6 +281,9 @@
       let selfStudy = selfParam;
       let withDirections = !directionsOff;
       let restoreDraft = false;
+      let keepClock = true;   // làm tiếp nháp thì đồng hồ chạy tiếp
+      let clockNow = null;    // { key, left } của phần đang làm
+      let startDraft = null;  // bản nháp lúc bấm Bắt đầu (nháp trên máy bị ghi đè dần khi làm)
       let hideTime = false;
       let currentQ = null;
       let autosaveTimer = null;
@@ -319,7 +340,7 @@
       const onPageHide = () => {
         if (runState !== 'running' || !sessionId) return;
         leaveQuestion(currentQ);
-        saveLocalDraft(examId, answers);
+        saveLocalDraft(examId, answers, clockNow);
         for (const q of Object.keys(answers)) saveOne(Number(q), true);
       };
       window.addEventListener('beforeunload', onBeforeUnload);
@@ -345,7 +366,7 @@
               title: 'Rời phòng luyện Writing?',
               message: runState === 'running'
                 ? 'Đồng hồ vẫn chạy và bài viết chưa nộp. Bản nháp vẫn được giữ cục bộ, nhưng phiên làm bài hiện tại sẽ dừng.'
-                : 'Còn câu chưa lưu lên bộ máy. Bài viết vẫn nằm trong bản nháp trên máy này: lần sau mở đề, chọn “Khôi phục bản nháp” để lấy lại.',
+                : 'Còn câu chưa lưu lên bộ máy. Bài viết vẫn nằm trong bản nháp trên máy này: lần sau mở đề, chọn “Khôi phục nháp” để lấy lại.',
               confirmLabel: 'Rời phòng luyện',
               cancelLabel: 'Ở lại',
               danger: true,
@@ -444,7 +465,7 @@
       }
 
       function saveDirty() {
-        saveLocalDraft(examId, answers);
+        saveLocalDraft(examId, answers, clockNow);
         saveChain = saveChain.then(() => Promise.all(Object.keys(answers).map((q) => saveOne(Number(q), false))));
         return saveChain;
       }
@@ -455,6 +476,7 @@
         const paintClock = (remReal) => {
           if (!timerEl) return;
           timerEl.textContent = TA.sw.formatTimer(remReal);
+          if (clockNow) clockNow.left = remReal;
           timerEl.classList.toggle('is-low', remReal <= 60);
         };
         paintClock(seconds);
@@ -488,9 +510,12 @@
         if (!stageEl || !exam) return;
         const items = exam.data.items || [];
         const localDraft = loadLocalDraft(examId);
-        const hasDraftText = Boolean(localDraft && localDraft.answers && Object.values(localDraft.answers).some((v) => String(v || '').trim()));
+        const drafted = draftQuestions(localDraft);
+        const draftQs = drafted.map((x) => x.q);
+        const onlyDraft = drafted.length > 0 && drafted.length < items.length && !(selectedQs.size === draftQs.length && draftQs.every((q) => selectedQs.has(q)));
         const openPicker = (ctx.query && ctx.query.pick === '1') || (selectedQs.size > 0 && selectedQs.size < items.length);
         const sections = TA.sw.writingSectionsFor([...selectedQs]);
+        const clocks = sections.map((sec) => ({ sec, left: draftClock(localDraft, sec.qs, sec.seconds) })).filter((x) => x.left != null);
         const totalMin = Math.round(sections.reduce((s, sec) => s + sec.seconds, 0) / 60);
         const srTitle = $('[data-sw-wr-sr-title]');
         if (srTitle) srTitle.textContent = `${exam.title} · Phòng luyện Writing`;
@@ -515,13 +540,23 @@
               <li>Tự đếm từ theo thời gian thực, tự lưu nháp cục bộ trên máy và lưu về bộ máy Python mỗi 5 giây.</li>
             </ul>
 
-            ${hasDraftText ? html`
+            ${drafted.length ? html`
               <div class="sw-draft-banner">
-                <label class="check small">
-                  <input type="checkbox" data-sw-wr-restore ${restoreDraft ? 'checked' : ''}>
-                  Khôi phục bản nháp cục bộ gần nhất (${TA.sw.formatDateTime(localDraft.updatedAt)})
-                </label>
-                <button type="button" class="btn btn--ghost btn--sm" data-sw-wr-clear-draft>Xoá nháp cũ</button>
+                <div class="stack-sm">
+                  <label class="check small">
+                    <input type="checkbox" data-sw-wr-restore ${restoreDraft ? 'checked' : ''}>
+                    <span>Khôi phục nháp ${drafted.map((x) => `Câu ${x.q} (${x.words} từ)`).join(', ')}, lưu lúc ${TA.sw.formatDateTime(localDraft.updatedAt)}</span>
+                  </label>
+                  ${clocks.length ? html`
+                    <label class="check small">
+                      <input type="checkbox" data-sw-wr-keep-clock ${keepClock ? 'checked' : ''}>
+                      <span>Đồng hồ chạy tiếp: ${clocks.map((x) => `${questionsLabel(x.sec.qs)} còn ${TA.sw.formatTimer(x.left)}`).join(', ')}</span>
+                    </label>` : ''}
+                </div>
+                <div class="row-wrap">
+                  ${onlyDraft ? html`<button type="button" class="btn btn--sm" data-sw-wr-draft-only>Chỉ làm tiếp Câu ${draftQs.join(', ')}</button>` : ''}
+                  <button type="button" class="btn btn--ghost btn--sm" data-sw-wr-clear-draft>Xoá nháp cũ</button>
+                </div>
               </div>` : ''}
 
             ${renderQuestionPicker(items, selectedQs, openPicker)}
@@ -533,7 +568,7 @@
               </label>
               <label class="check small">
                 <input type="checkbox" data-sw-wr-strict ${strictMode ? 'checked' : ''}>
-                Chế độ Thi thật (tắt Ctrl+C/V/Z và tắt kiểm chính tả, dùng thanh Copy/Cut/Paste/Undo/Redo như bài thi trên máy)
+                Chế độ Thi thật (tắt phím Ctrl C, X, V, Z, Y và tắt kiểm chính tả, dùng thanh Copy/Cut/Paste/Undo/Redo như bài thi trên máy)
               </label>
               <label class="check small">
                 <input type="checkbox" data-sw-wr-directions ${withDirections ? 'checked' : ''}>
@@ -701,7 +736,7 @@
               ? tooLongNote(q)
               : `Câu ${q} đã chạm giới hạn ${formatCount(MAX_ANSWER_CHARS)} ký tự (khoảng 3.000 từ); phần dán thêm bị cắt bớt.`);
           }
-          saveLocalDraft(examId, answers);
+          saveLocalDraft(examId, answers, clockNow);
           if (TA.activeVocab && targets.length && targetsEl) {
             TA.activeVocab.updateBar(targetsEl, targets, allAnswersText());
           }
@@ -746,7 +781,7 @@
           area.addEventListener('keydown', (ev) => {
             const key = String(ev.key || '').toLowerCase();
             // Chỉ chặn cắt/dán/hoàn tác như máy thi; để yên Ctrl +/-/0 (thu phóng), Ctrl F...
-            const combo = (ev.ctrlKey || ev.metaKey) && !ev.altKey && ['c', 'x', 'v', 'z', 'y', 'a'].includes(key);
+            const combo = (ev.ctrlKey || ev.metaKey) && !ev.altKey && ['c', 'x', 'v', 'z', 'y'].includes(key);
             const legacy = (key === 'insert' && (ev.ctrlKey || ev.shiftKey)) || (key === 'delete' && ev.shiftKey);
             if (combo || legacy) ev.preventDefault();
           });
@@ -842,7 +877,9 @@
         };
 
         showIdx(0);
-        const timeUp = countdown(sec.seconds, ctrl.signal);
+        const saved = restoreDraft && keepClock ? draftClock(startDraft, sec.qs, sec.seconds) : null;
+        clockNow = { key: sec.qs.join(','), left: saved ?? sec.seconds };
+        const timeUp = countdown(clockNow.left, ctrl.signal);
         await Promise.race([completed, timeUp]);
         ctrl.abort();
         sectionAbort = null;
@@ -865,6 +902,7 @@
         const sections = TA.sw.writingSectionsFor(qs);
         const finalQ = qs[qs.length - 1];
         const localDraft = restoreDraft ? loadLocalDraft(examId) : null;
+        startDraft = localDraft;
 
         try {
           const created = await TA.sw.api.post('/writing/sessions', {
@@ -995,7 +1033,7 @@
               <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tiếp tục được phiên Writing</h2>
               <p class="small">${(err && (err.userMessage || err.message)) || String(err)}</p>
               ${TA.sw.engineInstallHint(err && (err.userMessage || err.message)) ? html`<p class="small muted">${TA.sw.engineInstallHint(err && (err.userMessage || err.message))}</p>` : ''}
-              ${sessionId ? html`<p class="small muted">Bài viết vẫn còn trong bản nháp trên máy này: mở lại đề và chọn “Khôi phục bản nháp” để làm tiếp.</p>` : ''}
+              ${sessionId ? html`<p class="small muted">Bài viết vẫn còn trong bản nháp trên máy này: mở lại đề và chọn “Khôi phục nháp” để làm tiếp.</p>` : ''}
               <div class="row-wrap">
                 ${exam ? html`<button type="button" class="btn btn--primary btn--sm" data-sw-wr-restart>${TA.icon('repeat')}Thử lại</button>` : ''}
                 <a class="btn ${exam ? 'btn--ghost' : 'btn--primary'} btn--sm" href="#/sw">Về Nói &amp; Viết</a>
@@ -1084,6 +1122,12 @@
       ctx.on('change', '[data-sw-wr-self]', (e, el) => { selfStudy = Boolean(el.checked); });
       ctx.on('change', '[data-sw-wr-strict]', (e, el) => { strictMode = Boolean(el.checked); });
       ctx.on('change', '[data-sw-wr-directions]', (e, el) => { withDirections = Boolean(el.checked); });
+      ctx.on('change', '[data-sw-wr-keep-clock]', (e, el) => { keepClock = Boolean(el.checked); });
+      ctx.on('click', '[data-sw-wr-draft-only]', () => {
+        selectedQs = new Set(draftQuestions(loadLocalDraft(examId)).map((x) => x.q));
+        restoreDraft = true;
+        renderStartScreen();
+      });
       ctx.on('change', '[data-sw-wr-restore]', (e, el) => { restoreDraft = Boolean(el.checked); });
       ctx.on('click', '[data-sw-wr-clear-draft]', () => {
         clearLocalDraft(examId);
@@ -1180,5 +1224,7 @@
     clearLocalDraft,
     confirmUntil,
     questionsLabel,
+    draftQuestions,
+    draftClock,
   };
 })(window.TA);

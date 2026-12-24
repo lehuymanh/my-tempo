@@ -335,7 +335,7 @@
   // tiếng Việt dễ hiểu, chuỗi gốc chỉ để trong "Chi tiết kỹ thuật" gập lại.
   const ANALYSIS_ERROR_HINTS = [
     {
-      re: /LocalEntryNotFound|cached snapshot|HF_HUB_OFFLINE|hugging ?face|hf_hub|snapshot_download|huggingface\.co|hf\.co\//i,
+      re: /ModelUnavailable|LocalEntryNotFound|cached snapshot|HF_HUB_OFFLINE|hugging ?face|hf_hub|snapshot_download|huggingface\.co|hf\.co\//i,
       text: 'Máy chưa có mô hình nhận dạng giọng nói. Lần phân tích đầu tiên Nhịp cần mạng để tải mô hình: kết nối mạng rồi bấm Phân tích lại.',
     },
     {
@@ -359,6 +359,16 @@
     return technical
       ? { message: 'Phân tích gặp lỗi kỹ thuật. Bấm Phân tích lại; nếu vẫn lỗi, mở Chi tiết kỹ thuật để báo lỗi.', detail }
       : { message: detail, detail: '' };
+  }
+
+  /**
+   * Trạng thái mô hình nghe (GET /asr) → lời cho người học; đã có trên máy (hoặc chưa biết) thì ''.
+   * Lần đầu tách phụ đề hay phân tích bài Nói, bộ máy tải mô hình về: phải nói trước và cho thấy đang tải tới đâu.
+   */
+  function asrText(a) {
+    if (!a || a.ready) return '';
+    if (a.downloading) return `Đang tải mô hình nghe về máy (chỉ lần đầu): ${a.done_mb}/${a.total_mb} MB. Cứ để Nhịp mở, xong sẽ tự làm tiếp.`;
+    return `Lần đầu dùng, Nhịp tải mô hình nghe khoảng ${a.total_mb} MB về máy nên cần Internet. Từ lần sau không cần mạng.`;
   }
 
   /**
@@ -391,6 +401,7 @@
     beep_tail_trimmed: 'Đã cắt đuôi tiếng bíp',
     non_english_suspected: 'Có thể không nói tiếng Anh',
     possible_monotone: 'Giọng có thể đều đều',
+    unheard_words: 'Có từ không nghe thấy trong bản ghi',
     timer_lag: 'Trình duyệt thu thiếu âm thanh (máy bận)',
     tab_hidden: 'Cửa sổ thi bị ẩn khi đang ghi',
   });
@@ -812,11 +823,30 @@
     }
   }
 
-  /** Lời nhắn thường kèm lời báo "chưa cài bộ máy": cách cài cho người học. Chuỗi rỗng nếu lỗi khác. */
-  function engineInstallHint(message) {
-    return /Chưa cài bộ máy/.test(String(message || ''))
-      ? 'Cài bằng Cai-dat-Noi-Viet.cmd trong thư mục Nhịp, rồi mở lại.'
-      : '';
+  /** Thời gian (ms) để tự đọc một đoạn tiếng Anh khi máy không có giọng đọc: khoảng 150 từ/phút, 2,5 đến 60 giây. */
+  function readAloneMs(text) {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+    return Math.max(2500, Math.min(60000, words * 400 + 1000));
+  }
+
+  /** Hệ điều hành đang mở trang: 'mac' | 'win' | 'other'. */
+  function osName(ua = (typeof navigator !== 'undefined' && navigator && navigator.userAgent) || '') {
+    if (/Macintosh|Mac OS X/.test(ua)) return 'mac';
+    if (/Windows/.test(ua)) return 'win';
+    return 'other';
+  }
+
+  // Tệp cài bộ máy và lệnh tương ứng. Trình cài của Nhịp: uv bản ghim, kiểm SHA-256, không chạy script tải từ mạng (F-02).
+  const ENGINE_INSTALL = Object.freeze({
+    win: Object.freeze({ file: 'Cai-dat-Noi-Viet.cmd', cmd: '.\\Cai-dat-Noi-Viet.cmd --yes' }),
+    mac: Object.freeze({ file: 'Cai-dat-Noi-Viet.command', cmd: 'bash ~/Nhip/Cai-dat-Noi-Viet.command' }),
+  });
+
+  /** Lời nhắn thường kèm lời báo "chưa cài bộ máy": cách cài theo máy đang dùng. Chuỗi rỗng nếu lỗi khác. */
+  function engineInstallHint(message, os = osName()) {
+    if (!/Chưa cài bộ máy/.test(String(message || ''))) return '';
+    const files = os === 'other' ? `${ENGINE_INSTALL.win.file} (Windows) hoặc ${ENGINE_INSTALL.mac.file} (macOS)` : ENGINE_INSTALL[os].file;
+    return `Cài bằng ${files} trong thư mục Nhịp, rồi mở lại.`;
   }
 
   /** Điểm một câu từ bản chấm: g.score; không có thì điểm holistic; không có nữa thì trung bình các tiêu chí. */
@@ -879,6 +909,9 @@
   TA.sw = Object.assign(TA.sw || {}, {
     questionScore,
     attemptsOverview,
+    readAloneMs,
+    osName,
+    ENGINE_INSTALL,
     engineInstallHint,
     ETS_LEVELS,
     RAW_MAX,
@@ -887,7 +920,7 @@
     CRITERION_LABELS,
     CONFIDENCE_LABELS,
     ANALYSIS_LABELS,
-    analysisErrorInfo,
+    analysisErrorInfo, asrText,
     speakingGradeBlock,
     FLAG_LABELS,
     INFO_FLAGS,

@@ -4,10 +4,10 @@
  * An toàn XSS: chỉ sinh thẻ SVG tĩnh, thoát toàn bộ văn bản, không <script>/<foreignObject>/on*=/javascript:/data:.
  *
  *   TA.mermaidLite = {
- *     render(code), detectType(code), escapeSvg(s),
+ *     render(code, { edit }), detectType(code), escapeSvg(s),   // edit: mindmap có vị trí từng ô để sửa trên sơ đồ
  *     PRESETS, TYPE_LABELS, sanitizeText, countDangerous,
  *     detectDirection, setFlowchartDirection,
- *     parseMindmapItems, parseFlowchartGraph, parseTimelineData,
+ *     parseMindmapItems, mindmapTree, mindmapToken, parseFlowchartGraph, parseTimelineData,
  *     analyze, extractTitle, stripTitleComment, applyTitle,
  *     extractMermaidBlocks, getQuickModel, buildCodeFromQuickModel,
  *     wrapFence, listMarkdownBlocks, replaceMarkdownBlock, removeMarkdownBlock,
@@ -303,10 +303,10 @@
     return out.slice(0, maxLines);
   }
 
-  function svgWrap(w, h, label, body) {
+  function svgWrap(w, h, label, body, { edit = false } = {}) {
     const vw = Math.max(180, Math.ceil(w));
     const vh = Math.max(80, Math.ceil(h));
-    return `<svg xmlns="http://www.w3.org/2000/svg" class="mm-svg" viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" font-family="var(--font-sans)" role="img" aria-label="${escapeSvg(label)}" style="height:auto;display:block;font-family:var(--font-sans)">${body}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" class="mm-svg${edit ? ' mm-svg--edit' : ''}" viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" font-family="var(--font-sans)" role="${edit ? 'tree' : 'img'}" aria-label="${escapeSvg(label)}" style="height:auto;display:block;font-family:var(--font-sans)">${body}</svg>`;
   }
 
   // ---------- 1. MINDMAP ----------
@@ -327,17 +327,15 @@
       const line = lines[i];
       if (!line.trim()) continue;
       const indent = (line.match(/^\s*/) || [''])[0].replace(/\t/g, '  ').length;
-      items.push({ indent, label: parseMindmapLabel(line), children: [] });
+      items.push({ indent, label: parseMindmapLabel(line), raw: line.trim(), children: [] });
     }
     return items;
   }
 
-  function renderMindmap(code) {
+  /** Cây mindmap theo thụt dòng: ô gốc { label, raw, children }, null khi chưa có ô nào. `raw` là chữ gốc của ô trong mã. */
+  function mindmapTree(code) {
     const items = parseMindmapItems(code);
-    if (!items.length) {
-      return svgWrap(260, 80, 'Mind map trống', `<text x="130" y="44" text-anchor="middle" font-size="13" fill="var(--ink-3)">Chưa có nhánh mind map</text>`);
-    }
-
+    if (!items.length) return null;
     const root = items[0];
     const stack = [{ node: root, indent: root.indent }];
     for (let i = 1; i < items.length; i++) {
@@ -345,6 +343,29 @@
       while (stack.length > 1 && it.indent <= stack[stack.length - 1].indent) stack.pop();
       stack[stack.length - 1].node.children.push(it);
       stack.push({ node: it, indent: it.indent });
+    }
+    return root;
+  }
+
+  const SHAPES = [['((', '))'], ['{{', '}}'], ['(', ')'], ['[', ']'], [')', '(']];
+
+  /**
+   * Chữ của một ô khi viết ra mã, sao cho đọc lại đúng `label`. Ô cũ (`raw`) có hình thì giữ hình. Chữ dễ bị hiểu là hình
+   * hay chú thích (ngoặc, dấu nháy ở hai đầu, %%) được bọc trong dấu nháy.
+   */
+  function mindmapToken(label, raw = '') {
+    const m = /^([A-Za-z0-9_-]+\s*)?(\(\(|\{\{|\(|\[|\))/.exec(raw);
+    const shape = m && SHAPES.find(([o, c]) => o === m[2] && raw.endsWith(c));
+    const tries = shape
+      ? [`${m[1] || ''}${shape[0]}${label}${shape[1]}`, `${m[1] || ''}${shape[0]}"${label}"${shape[1]}`]
+      : [label];
+    return tries.find((t) => !/^%%/.test(t) && parseMindmapLabel(t) === label) || `["${label}"]`;
+  }
+
+  function renderMindmap(code, { edit = false } = {}) {
+    const root = mindmapTree(code);
+    if (!root) {
+      return svgWrap(260, 80, 'Mind map trống', `<text x="130" y="44" text-anchor="middle" font-size="13" fill="var(--ink-3)">Chưa có nhánh mind map</text>`);
     }
 
     const BRANCH_COLORS = [
@@ -392,7 +413,7 @@
     const edges = [];
     const nodes = [];
 
-    function layout(node, yTop, colorIdx) {
+    function layout(node, yTop, colorIdx, at = '') {
       node.x = colX[node.depth];
       node.y = yTop + (node.subH - node.h) / 2;
       const palette = node.depth === 0
@@ -407,14 +428,16 @@
       const startY = cy - ((node.lines.length - 1) * lineH) / 2 + 4.5;
       const textEl = node.lines.map((ln, idx) => `<text x="${cx}" y="${startY + idx * lineH}" text-anchor="middle" font-size="${fs}" font-weight="${fw}" fill="${palette.text}">${escapeSvg(ln)}</text>`).join('');
       nodes.push(
-        `<g><rect x="${node.x}" y="${node.y}" width="${node.w}" height="${node.h}" rx="${rx}" fill="${palette.bg}" stroke="${palette.stroke}" stroke-width="${node.depth === 0 ? 0 : 1.5}"/>${textEl}</g>`
+        `${edit
+          ? `<g class="mm-node" data-mm-node="${at}" role="treeitem" tabindex="-1" aria-selected="false" aria-level="${node.depth + 1}" aria-label="${escapeSvg(node.label)}"><rect class="mm-node__ring" x="${node.x - 4}" y="${node.y - 4}" width="${node.w + 8}" height="${node.h + 8}" rx="${rx + 4}" fill="none"/>`
+          : '<g>'}<rect x="${node.x}" y="${node.y}" width="${node.w}" height="${node.h}" rx="${rx}" fill="${palette.bg}" stroke="${palette.stroke}" stroke-width="${node.depth === 0 ? 0 : 1.5}"/>${textEl}</g>`
       );
 
       let childY = yTop;
       node.children.forEach((child, idx) => {
         const nextColor = node.depth === 0 ? idx : colorIdx;
         const cEdge = BRANCH_COLORS[nextColor % BRANCH_COLORS.length].stroke;
-        layout(child, childY, nextColor);
+        layout(child, childY, nextColor, at ? `${at}.${idx}` : String(idx));
         const x1 = node.x + node.w;
         const y1 = node.y + node.h / 2;
         const x2 = child.x;
@@ -426,7 +449,7 @@
     }
     layout(root, 20, 0);
 
-    return svgWrap(totalW, totalH, `Mind map: ${root.label}`, edges.join('') + nodes.join(''));
+    return svgWrap(totalW, totalH, `Mind map: ${root.label}`, edges.join('') + nodes.join(''), { edit });
   }
 
   // ---------- 2. FLOWCHART / GRAPH ----------
@@ -443,11 +466,38 @@
     return null;
   }
 
+  const CLOSER = { '[': ']', '(': ')', '{': '}' };
+  /** Dấu nháy đơn chỉ mở chuỗi khi đứng ngay sau ngoặc hoặc dấu |: "Don't" trong nhãn là dấu lược. */
+  const opensQuote = (s, i) => s[i] === '"' || (s[i] === '\'' && /[[({|]\s*$/.test(s.slice(Math.max(0, i - 3), i)));
+
+  /** Dấu đóng còn thiếu của một dòng flowchart (bỏ qua chữ trong nháy); đủ thì ''. */
+  function missingCloser(line) {
+    const open = [];
+    let quote = '';
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quote) { if (ch === quote) quote = ''; continue; }
+      if (opensQuote(line, i)) { quote = ch; continue; }
+      if (CLOSER[ch]) open.push(CLOSER[ch]);
+      else if (open.includes(ch)) {
+        if (open[open.length - 1] !== ch) return open[open.length - 1];
+        open.pop();
+      }
+    }
+    return quote || open[open.length - 1] || '';
+  }
+
+  /**
+   * Nút, mũi tên của flowchart, và những dòng không vẽ được:
+   * issues: [{ line (từ 1), text, why, broken }], broken: mã viết hỏng (thiếu dấu đóng, mũi tên cụt); còn lại là cú pháp chưa hỗ trợ.
+   */
   function parseFlowchartGraph(code) {
-    const lines = cleanLines(code);
-    const startIdx = lines.findIndex((l) => /^\s*(?:flowchart|graph)\b/i.test(l));
-    if (startIdx < 0) return { dir: 'TD', nodes: [], edges: [], nodeMap: new Map() };
-    const dirMatch = /\b(TD|TB|LR|RL)\b/i.exec(lines[startIdx] || '');
+    const lines = String(code || '').replace(/\r\n?/g, '\n').split('\n')
+      .map((text, k) => ({ text, n: k + 1 })).filter((l) => !/^\s*%%/.test(l.text));
+    const startIdx = lines.findIndex((l) => /^\s*(?:flowchart|graph)\b/i.test(l.text));
+    const issues = [];
+    if (startIdx < 0) return { dir: 'TD', nodes: [], edges: [], nodeMap: new Map(), issues };
+    const dirMatch = /\b(TD|TB|LR|RL)\b/i.exec(lines[startIdx].text);
     const dir = dirMatch ? dirMatch[1].toUpperCase() : 'TD';
     const nodeMap = new Map();
     const edges = [];
@@ -475,7 +525,7 @@
           if (ch === quote) quote = '';
           continue;
         }
-        if (ch === '"' || ch === '\'') { quote = ch; continue; }
+        if (opensQuote(s, i)) { quote = ch; continue; }
         if (ch === '[' || ch === '(' || ch === '{') { depth++; continue; }
         if (ch === ']' || ch === ')' || ch === '}') { if (depth > 0) depth--; continue; }
         if (depth !== 0) continue;
@@ -511,7 +561,7 @@
           if (ch === quote) quote = '';
           continue;
         }
-        if (ch === '"' || ch === '\'') { quote = ch; continue; }
+        if (opensQuote(s, i)) { quote = ch; continue; }
         if (ch === '[' || ch === '(' || ch === '{') { depth++; continue; }
         if (ch === ']' || ch === ')' || ch === '}') { if (depth > 0) depth--; continue; }
         if (depth === 0 && ch === '|') pipes.push(i);
@@ -519,13 +569,21 @@
       return pipes;
     }
 
-    function parseEdgeLine(line) {
+    function parseEdgeLine(line, n) {
+      const issue = (why, broken) => { if (!issues.some((x) => x.line === n)) issues.push({ line: n, text: line, why, broken }); };
+      const readNode = (tok) => {
+        const node = upsert(parseNodeToken(tok));
+        if (!node) issue(tok.trim() ? 'chưa đọc được' : 'mũi tên thiếu ô ở một đầu', !tok.trim());
+        return node;
+      };
+      const closer = missingCloser(line);
+      if (closer) issue(`thiếu dấu ${closer}`, true);
       const firstArrow = findNextArrow(line, 0);
       if (!firstArrow) {
-        upsert(parseNodeToken(line));
+        readNode(line);
         return;
       }
-      let prevNode = upsert(parseNodeToken(line.slice(0, firstArrow.pos)));
+      let prevNode = readNode(line.slice(0, firstArrow.pos));
       let arrow = firstArrow;
       while (arrow) {
         let label = '';
@@ -546,12 +604,13 @@
             label = line.slice(nodeStart, chosenPipe);
             nodeStart = chosenPipe + 1;
           } else {
+            issue(pipes.length ? 'mũi tên thiếu ô ở một đầu' : 'thiếu dấu |', true);
             break;
           }
         } else if (arrow.kind === 'label') {
           label = arrow.label || '';
         }
-        const curNode = upsert(parseNodeToken(line.slice(nodeStart, segEnd)));
+        const curNode = readNode(line.slice(nodeStart, segEnd));
         if (prevNode && curNode) {
           edges.push({ from: prevNode.id, to: curNode.id, label: sanitizeText(label) });
         }
@@ -561,12 +620,12 @@
     }
 
     for (let i = startIdx + 1; i < lines.length; i++) {
-      const line = lines[i].trim().replace(/;+$/, '');
-      if (!line || /^(?:subgraph|end|style|classDef|class|linkStyle)\b/i.test(line)) continue;
-      parseEdgeLine(line);
+      const line = lines[i].text.trim().replace(/;+$/, '');
+      if (!line || /^(?:subgraph|end|style|classDef|class|linkStyle|direction|click)\b/i.test(line)) continue;
+      parseEdgeLine(line, lines[i].n);
     }
 
-    return { dir, nodes: [...nodeMap.values()], edges, nodeMap };
+    return { dir, nodes: [...nodeMap.values()], edges, nodeMap, issues };
   }
 
   function renderFlowchart(code) {
@@ -820,9 +879,9 @@
     return svgWrap(totalW, totalH, title ? `Timeline: ${title}` : 'Timeline', body);
   }
 
-  function render(code) {
+  function render(code, opts = {}) {
     const type = detectType(code);
-    if (type === 'mindmap') return renderMindmap(code);
+    if (type === 'mindmap') return renderMindmap(code, opts);
     if (type === 'flowchart') return renderFlowchart(code);
     if (type === 'timeline') return renderTimeline(code);
     return '';
@@ -903,11 +962,19 @@
       };
     }
     if (type === 'flowchart') {
-      const g = parseFlowchartGraph(raw);
+      const g = parseFlowchartGraph(code);   // chưa cắt dòng trống ở đầu: số dòng khớp ô mã
+      const broken = g.issues.find((x) => x.broken);
+      const first = broken || g.issues[0];
+      const short = first && (first.text.length > 48 ? `${first.text.slice(0, 47)}…` : first.text);
+      const drawn = `${g.nodes.length} nút, ${g.edges.length} mũi tên (${g.dir})`;
       return {
         type,
-        valid: g.nodes.length > 0,
-        message: g.nodes.length ? `Hợp lệ · ${g.nodes.length} nút, ${g.edges.length} mũi tên (${g.dir})` : 'Chưa tìm thấy nút hợp lệ (ví dụ: A[Bước 1] --> B[Bước 2]).',
+        valid: g.nodes.length > 0 && !broken,
+        partial: g.issues.length > 0,
+        message: broken ? `Dòng ${first.line} chưa đúng: ${first.why} ở “${short}”.`
+          : !g.nodes.length ? 'Chưa tìm thấy nút hợp lệ (ví dụ: A[Bước 1] --> B[Bước 2]).'
+            : first ? `Vẽ được ${drawn}, bỏ qua ${g.issues.length} dòng chưa đọc được: dòng ${first.line} “${short}”.`
+              : `Hợp lệ · ${drawn}`,
         nodeCount: g.nodes.length,
         edgeCount: g.edges.length,
         sanitizedCount,
@@ -1018,16 +1085,16 @@
   function buildCodeFromQuickModel(model) {
     const m = model || { type: 'mindmap', root: 'Chủ đề', branches: [] };
     if (m.type === 'mindmap') {
-      const lines = ['mindmap', `  root((${sanitizeText(m.root) || 'Chủ đề'}))`];
+      const lines = ['mindmap', `  ${mindmapToken(sanitizeText(m.root) || 'Chủ đề', 'root((x))')}`];
       (m.branches || []).forEach((b) => {
         const lbl = sanitizeText(b.label);
         if (!lbl) return;
-        lines.push(`    ${lbl}`);
+        lines.push(`    ${mindmapToken(lbl)}`);
         (b.kids || []).forEach((k, ki) => {
           const kl = sanitizeText(k);
           if (!kl) return;
           const relDepth = b.kidDepths && Number.isFinite(b.kidDepths[ki]) ? Math.max(0, b.kidDepths[ki]) : 0;
-          lines.push(`${'  '.repeat(3 + relDepth)}${kl}`);
+          lines.push(`${'  '.repeat(3 + relDepth)}${mindmapToken(kl)}`);
         });
       });
       return lines.join('\n');
@@ -1163,7 +1230,7 @@
     countDangerous,
     detectDirection,
     setFlowchartDirection,
-    parseMindmapItems,
+    parseMindmapItems, mindmapTree, mindmapToken,
     parseFlowchartGraph,
     parseTimelineData,
     analyze,

@@ -57,7 +57,7 @@ test('Nhóm điều hướng: 5 nhóm, đủ trang trong từng nhóm, trang con
   ]);
   const by = (id) => clone(TA.nav.pagesOf(id).map((p) => p.nav.label));
   assert.deepEqual(by('hom-nay'), ['Hôm nay', 'Lịch & buổi học']);
-  assert.deepEqual(by('luyen'), ['Ôn tập', 'Đề & sách', 'Nói & Viết', 'Sổ lỗi sai']);
+  assert.deepEqual(by('luyen'), ['Ôn tập', 'Đề & sách', 'Chép chính tả', 'Nói & Viết', 'Sổ lỗi sai']);
   assert.deepEqual(by('kho'), ['Từ vựng', 'Từ điển Hình ảnh', 'Ghi chép']);
   assert.deepEqual(by('tien-do'), ['Tiến độ']);
   assert.deepEqual(by('khac'), ['Gửi tài liệu', 'Phương pháp học', 'Cài đặt']);

@@ -261,11 +261,11 @@ p { margin: 0; text-wrap: pretty; }
   padding: var(--sp-8) var(--sp-6) calc(var(--sp-16) + var(--sp-6));
 }
 /* Router chuyển tiêu điểm vào vùng nội dung khi đổi trang: không vẽ viền quanh cả trang */
-.app-main:focus, .app-main:focus-visible { outline: none; }
+.app-main:focus, .app-main:focus-visible, [data-focus-rest]:focus { outline: none; }
 
 .app-footer {
   position: relative;
-  z-index: 2;
+  z-index: 1;   /* dưới vùng nội dung: menu mở từ thẻ cuối trang phủ lên chân trang, không bị che */
   max-width: var(--container);
   margin: 0 auto;
   padding: var(--sp-6) var(--sp-6) var(--sp-10);

@@ -156,16 +156,22 @@ registerProcessor("gate-recorder", GateRecorder);
     return { hiddenMs: hiddenMsNow(), longTaskMs: diag.longTaskMs, hiddenEvents: diag.hiddenEvents };
   }
 
-  function osName() {
-    const ua = (typeof navigator !== 'undefined' && navigator && navigator.userAgent) || '';
-    if (/Macintosh|Mac OS X/.test(ua)) return 'mac';
-    if (/Windows/.test(ua)) return 'win';
-    return 'other';
+  /** Nhịp mở bằng biểu tượng là cửa sổ riêng (`--app`): không có thanh địa chỉ, không có nút menu của trình duyệt. */
+  function isAppWindow() {
+    return typeof matchMedia === 'function' && ['standalone', 'minimal-ui', 'window-controls-overlay'].some((m) => {
+      const q = matchMedia(`(display-mode: ${m})`);
+      return !!(q && q.matches);
+    });
   }
 
   // Lời báo theo hệ điều hành (P6, kiểm thử đa góc nhìn): macOS, Windows còn chặn micro ở cài đặt quyền riêng tư của máy.
-  function micError(err, os = osName()) {
-    const blocked = 'Trình duyệt đang chặn mic. Bấm biểu tượng ổ khoá cạnh thanh địa chỉ, cho phép Micrô rồi thử lại.';
+  function micError(err, os = TA.sw.osName(), appWindow = isAppWindow()) {
+    const allow = 'bấm biểu tượng ở bên trái thanh địa chỉ, chọn cho phép Micrô';
+    const address = (typeof location !== 'undefined' && location && location.origin && location.origin !== 'null' && location.origin) || 'http://127.0.0.1:5180';
+    // Cùng một trình duyệt nên quyền cho phép ở thẻ thường dùng được ngay cho cửa sổ Nhịp
+    const blocked = appWindow
+      ? `Trình duyệt đang chặn mic, mà cửa sổ này không có thanh địa chỉ để mở lại. Mở một cửa sổ Chrome hoặc Edge bình thường, vào ${address}, ${allow}. Xong quay lại đây thử lại.`
+      : `Trình duyệt đang chặn mic. ${allow[0].toUpperCase()}${allow.slice(1)}, rồi thử lại.`;
     const osPrivacy = {
       mac: ' Vẫn bị chặn thì mở Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Micrô, bật cho trình duyệt.',
       win: ' Vẫn bị chặn thì mở Cài đặt → Quyền riêng tư & bảo mật → Micrô, bật cho trình duyệt.',
@@ -640,6 +646,7 @@ registerProcessor("gate-recorder", GateRecorder);
     speechLevelDbfs,
     isSilent,
     micError,
+    isAppWindow,
     micCheckVerdict,
     pageDiagnostics,
   };

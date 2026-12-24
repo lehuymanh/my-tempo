@@ -10,6 +10,7 @@ API checked against faster-whisper 1.2.1:
 
 from __future__ import annotations
 
+import contextlib
 import os
 import threading
 import time
@@ -27,6 +28,20 @@ MODEL_REPOS = {
     "base": "Systran/faster-whisper-base",
     "base.en": "Systran/faster-whisper-base.en",
 }
+
+# Download size of each model, for the "first use" message (MB, measured on Hugging Face).
+MODEL_MB = {"small": 484, "small.en": 484, "base": 145, "base.en": 145}
+
+
+class ModelUnavailable(RuntimeError):
+    """The speech model is not on this machine and could not be downloaded."""
+
+    def __init__(self, model: str) -> None:
+        super().__init__(
+            f"Chưa tải được mô hình nghe (khoảng {MODEL_MB.get(model, 484)} MB). Lần đầu dùng cần "
+            "Internet: kiểm tra mạng rồi thử lại. Sau lần đó không cần mạng nữa."
+        )
+
 
 DICTATION_INITIAL_PROMPT = (
     "Welcome to the morning briefing. Please review the quarterly report, "
@@ -112,6 +127,34 @@ class AsrEngine:
         self._lock = threading.Lock()
         self._last_used = 0.0
         self._timer: threading.Timer | None = None
+        self._fetching = False
+
+    def _cache_dir(self) -> Path:
+        repo = MODEL_REPOS.get(self.cfg.model, self.cfg.model)
+        return self.models_dir / ("models--" + repo.replace("/", "--"))
+
+    def model_ready(self) -> bool:
+        """The model is on disk (or is a folder the user pointed to): no download needed."""
+        if Path(self.cfg.model).is_dir():
+            return True
+        return any(self._cache_dir().glob("snapshots/*/model.bin"))
+
+    def status(self) -> dict[str, Any]:
+        """For the UI: is the model here, is it being downloaded, how far. Takes no lock."""
+        ready = self._model is not None or self.model_ready()
+        done = 0
+        if not ready:
+            for f in self._cache_dir().glob("blobs/*"):
+                with contextlib.suppress(OSError):
+                    done += f.stat().st_size
+        total = MODEL_MB.get(self.cfg.model, 484)
+        return {
+            "model": self.cfg.model,
+            "ready": ready,
+            "downloading": self._fetching and not ready,
+            "total_mb": total,
+            "done_mb": min(total, round(done / 1e6)),
+        }
 
     @property
     def multilingual(self) -> bool:
@@ -123,14 +166,23 @@ class AsrEngine:
         from faster_whisper import WhisperModel
 
         self.models_dir.mkdir(parents=True, exist_ok=True)
-        return WhisperModel(
-            self.cfg.model,
-            device=self.cfg.device,
-            compute_type=self.cfg.compute_type,
-            cpu_threads=resolve_threads(self.cfg),
-            download_root=str(self.models_dir),
-            local_files_only=local_only,
-        )
+        missing = not self.model_ready()
+        self._fetching = missing and not local_only
+        try:
+            return WhisperModel(
+                self.cfg.model,
+                device=self.cfg.device,
+                compute_type=self.cfg.compute_type,
+                cpu_threads=resolve_threads(self.cfg),
+                download_root=str(self.models_dir),
+                local_files_only=local_only,
+            )
+        except Exception as exc:
+            if missing and not self.model_ready():
+                raise ModelUnavailable(self.cfg.model) from exc
+            raise
+        finally:
+            self._fetching = False
 
     def ensure_loaded(self) -> float:
         """Load the model if needed; returns seconds spent loading."""
@@ -177,29 +229,30 @@ class AsrEngine:
                 language, prob, all_probs = model.detect_language(audio)
                 table = dict(all_probs)
                 lang_probs = {k: round(float(table.get(k, 0.0)), 3) for k in ("en", "vi")}
-            segments, _info = model.transcribe(
-                audio,
-                language="en",
-                beam_size=self.cfg.beam_size,
-                condition_on_previous_text=False,
-                initial_prompt=self.cfg.initial_prompt,
-                word_timestamps=True,
-                vad_filter=False,
-            )
-            segs = list(segments)  # the generator does the actual decoding
+
+            def decode(prompt: str | None) -> tuple[list[Any], list[dict[str, Any]]]:
+                segments, _info = model.transcribe(
+                    audio,
+                    language="en",
+                    beam_size=self.cfg.beam_size,
+                    condition_on_previous_text=False,
+                    initial_prompt=prompt,
+                    word_timestamps=True,
+                    vad_filter=False,
+                )
+                found = list(segments)  # the generator does the actual decoding
+                return found, mark_unheard(_word_dicts(found))
+
+            segs, words = decode(self.cfg.initial_prompt)
+            lost = sum(1 for w in words if w.get("unheard"))
+            if lost and self.cfg.initial_prompt:
+                # The prompt (there to keep "um, uh") can make Whisper open an answer that starts
+                # mid-sentence with a whole invented sentence. Without it the text is right.
+                segs2, words2 = decode(None)
+                if sum(1 for w in words2 if w.get("unheard")) < lost:
+                    segs, words = segs2, words2
             self._last_used = time.monotonic()
         self._schedule_unload()
-        words = [
-            {
-                "w": w.word.strip(),
-                "start": round(w.start, 3),
-                "end": round(w.end, 3),
-                "p": round(w.probability, 3),
-            }
-            for s in segs
-            for w in (s.words or [])
-            if w.word.strip()
-        ]
         return AsrResult(
             language=language,
             language_probability=round(float(prob), 3) if prob is not None else None,
@@ -247,17 +300,28 @@ class AsrEngine:
             segs = list(segments)
             self._last_used = time.monotonic()
         self._schedule_unload()
-        words = [
-            {
-                "w": w.word.strip(),
-                "start": round(w.start, 3),
-                "end": round(w.end, 3),
-                "p": round(w.probability, 3),
-            }
-            for s in segs
-            for w in (s.words or [])
-            if w.word.strip()
-        ]
+        words: list[dict[str, Any]] = []
+        for s in segs:
+            first = True
+            for w in s.words or []:
+                raw = w.word
+                if not raw.strip():
+                    continue
+                # Whisper starts a new word with a space: ".m." after " p", "-up" after " follow"
+                # are the rest of the same word.
+                if not first and raw[0] in ".-'’:" and len(raw.strip()) > 1:
+                    words[-1]["w"] += raw.strip()
+                    words[-1]["end"] = round(w.end, 3)
+                    continue
+                first = False
+                words.append(
+                    {
+                        "w": raw.strip(),
+                        "start": round(w.start, 3),
+                        "end": round(w.end, 3),
+                        "p": round(w.probability, 3),
+                    }
+                )
         language = getattr(info, "language", None) or "en"
         prob = getattr(info, "language_probability", None)
         return AsrResult(
@@ -277,6 +341,39 @@ class AsrEngine:
                 for s in segs
             ],
         )
+
+
+def _word_dicts(segs: list[Any]) -> list[dict[str, Any]]:
+    return [
+        {
+            "w": w.word.strip(),
+            "start": round(w.start, 3),
+            "end": round(w.end, 3),
+            "p": round(w.probability, 3),
+        }
+        for s in segs
+        for w in (s.words or [])
+        if w.word.strip()
+    ]
+
+
+def mark_unheard(words: list[dict[str, Any]], min_run: int = 3) -> list[dict[str, Any]]:
+    """Mark runs of `min_run` or more consecutive words that take no time (`unheard: True`).
+
+    Whisper always places a word somewhere; words that are in its text but not in the audio pile up
+    on one instant. One or two such words are ordinary rounding, three in a row cannot be spoken.
+    """
+    out = [dict(w) for w in words]
+    i = 0
+    while i < len(out):
+        j = i
+        while j < len(out) and out[j]["end"] - out[j]["start"] <= 0.01:
+            j += 1
+        if j - i >= min_run:
+            for w in out[i:j]:
+                w["unheard"] = True
+        i = max(j, i + 1)
+    return out
 
 
 def asr_evidence(res: AsrResult, offset_s: float, low_conf_p: float) -> dict[str, Any]:

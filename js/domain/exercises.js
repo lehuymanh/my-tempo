@@ -13,7 +13,7 @@
   function add(state, data) {
     const now = new Date().toISOString();
     const ex = {
-      id: U.uid('ex'),
+      id: data.id || U.uid('ex'),
       date: data.date || U.todayISO(),
       sessionId: data.sessionId || null,
       title: (data.title || '').trim(),

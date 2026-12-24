@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -232,14 +232,19 @@ def get_frame(
     id: Annotated[str, Query()],
     q: Annotated[int, Query()],
     full: Annotated[bool, Query()] = False,
-) -> FileResponse:
-    """The question's picture; `full=1` the uncropped frame kept next to an automatic crop."""
+) -> Response:
+    """The question's picture; `full=1` the uncropped frame kept next to an automatic crop.
+
+    Most pictures have no uncropped copy, and the page asks to know: 204, not an error.
+    """
     from toeic_grader.exams.video_tools import assets_dir
 
     entry = _video_entry(request, id)
     name = f"q{q}_full.png" if full else f"q{q}.png"
     path = assets_dir(entry.video) / name  # type: ignore[arg-type]
     if not path.is_file():
+        if full:
+            return Response(status_code=204)
         raise HTTPException(404, "Chưa chụp ảnh")
     return FileResponse(path, media_type="image/png")
 

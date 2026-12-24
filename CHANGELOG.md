@@ -4,7 +4,67 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+### Gói tải về
 - **Gói tải về gọn hơn:** không còn kèm bài kiểm thử, eval và tài liệu nội bộ. Cập nhật từ bản cũ thì các tệp này được dọn khỏi thư mục cài; dữ liệu học không bị đụng tới. `npm run check` trong bản cài chỉ kiểm nội dung bài học.
+
+### Sáu lỗi nặng từ đợt thử người học mới (24/12)
+- **Ghi chép không mất chữ:** đang viết dở mà tải lại hoặc đóng cửa sổ thì trình duyệt hỏi trước; hai cửa sổ cùng sửa một ghi chép thì bản lưu sau thành ghi chép riêng thay vì đè lên bản trước; ghi chép đã bị xoá ở cửa sổ khác thì chữ đang viết được lưu thành ghi chép mới.
+- **Đọc theo (shadowing) ghi âm được trở lại:** trước đây bấm Ghi âm là tự dừng ngay, bản ghi rỗng. Bấm ghi câu khác khi câu trước chưa dừng thì câu trước được giữ.
+- **Buổi học mới không bị thêm hai lần** khi đang mở hai cửa sổ: buổi, từ, bài tập, bài chép từ nội dung lớp có id cố định theo nội dung.
+- **Chép chính tả có mục riêng trong nhóm Luyện**; `Ctrl K` tìm được bằng "shadowing", "đọc theo", "nói theo"; lệnh cũ đổi tên thành "Chép tiếp bài đang dở". Trên điện thoại thanh trang của nhóm tự cuộn tới trang đang mở.
+
+### Hai mươi lỗi mức vừa từ đợt thử người học mới (24/12)
+**Thay đổi cách tính, cách làm việc cần biết:**
+- **Chép chính tả: từ gõ thừa nay trừ điểm** như từ sai (trước đây gõ thừa bao nhiêu vẫn 100%). Lần làm cũ giữ nguyên điểm.
+- **Gói đề `.zip` nay mang cả PDF mà đề dùng làm đề in**; tài liệu đính kèm buổi mà đề không dùng thì bỏ ra và nói tên. Nhịp bản cũ không nhập được gói có PDF.
+- **Ô chọn chất lượng Whisper khi tách phụ đề** trước đây không có tác dụng, nay chạy đúng mức đã chọn.
+
+**Ghi chép và dùng chung**
+- Lọc theo Part ra đúng ghi chép của buổi đã chọn Part đó.
+- Sơ đồ Flowchart sai mã thì nói dòng nào sai, không còn báo "Hợp lệ".
+- Bấm nút xong, con trỏ bàn phím ở lại chỗ đang làm thay vì về đầu trang (`js/core/focus-keep.js`); khung nhích mốc của Chép chính tả không tự đóng.
+- Không còn báo nhầm "Có N thay đổi chưa lưu" khi tải lại trang ngay sau khi sửa.
+
+**Chép chính tả**
+- Tách lời tự động không cắt đôi "3:30 p.m."; ở bước xem trước có **Gộp với câu sau**, **Bỏ câu**, **Hoàn tác**.
+- Lần đầu dùng, Nhịp nói trước là phải tải mô hình nghe (khoảng 484 MB) và báo tiến độ; mất mạng thì nói là mất mạng, kể cả khi dán địa chỉ YouTube.
+
+**Nghe và đọc**
+- Máy trống có nút **Thử đề mẫu** (15 câu Reading tự soạn, 12 phút).
+- **Xuất gói** tải thẳng tệp `.zip` (`POST /api/exam-pack/export`), không phải gõ lệnh.
+- Menu **Luyện theo Part** không còn bị chân trang che; số phút ở menu khớp với phòng thi.
+- Phòng thi bằng bàn phím: mỗi câu một điểm dừng `Tab`, mũi tên đi giữa A–D, trình đọc màn hình đọc đáp án vừa chọn.
+
+**Nói và Viết**
+- **Lời chép không còn từ bịa:** khi bản ghi bắt đầu giữa câu, Whisper hay thêm cả câu người học không nói (11–20 từ, làm tốc độ nói sai). Nhịp phát hiện và nghe lại không kèm câu mồi; từ nào vẫn không có tiếng tương ứng thì gạch ngang và không tính.
+- Bản ghi rất ồn có cờ "Nhiều tiếng ồn" kể cả khi không có khoảng lặng, kèm lời dặn; không còn nhận xét "giọng đều đều" hay "nói quá giờ" từ tiếng ồn.
+- Máy không có giọng đọc tiếng Anh: hiện chữ của hướng dẫn và câu hỏi đủ lâu để tự đọc (trước đây câu 8–10 trôi qua mà không ai thấy câu hỏi).
+- Lời chỉ cài bộ máy theo đúng Windows hoặc macOS; mic bị chặn thì chỉ cách làm được trong cửa sổ Nhịp; tải giọng đọc bị đứt mạng thì nói rõ, không còn "sai SHA-256" hay `urlopen error`.
+
+### Mười lăm lỗi nhỏ từ đợt thử người học mới (24/12)
+**Ghi chép và từ vựng**
+- Ở chế độ Đọc, nhấp đúp một từ thì chọn từ đó (tạo thẻ, tra từ), không còn nhảy sang Viết; cả ở tab Bài học của buổi học. Nút "Lưu chữ đang chọn thành thẻ" dùng được khi đang đọc.
+- Câu đề còn chỗ trống ("(131) ___") không bị lấy làm ví dụ của thẻ từ.
+- Sơ đồ tự gõ lấy tiêu đề theo nội dung, không mang tiêu đề của mẫu.
+
+**Chép chính tả và đề thi**
+- Phụ đề bị lưu sai mã chữ ("Iâ€™m") được sửa lại ("I’m") và báo số chỗ đã sửa; bảng xem trước theo mốc đã chỉnh lệch.
+- Ghi vào sổ lỗi sai lần hai thì báo là đã có. Khoá đáp án sai một dòng chỉ báo một lần.
+- Đóng hộp "Nộp bài?" thì con trỏ về nút Finish test.
+- Lời báo ảnh hỏng và lỗi mic nói rõ nguyên nhân và cách xử lý.
+
+**Nói và Viết**
+- Hai phòng luyện không còn tràn ngang khi cửa sổ hẹp.
+- Nhịp bị tắt giữa bài Nói: mở lại thì các câu đang chờ **tự tải lên và nộp**, không phải bấm.
+- Nháp Viết nói rõ câu nào, bao nhiêu từ, có nút làm tiếp đúng câu đó và **đồng hồ chạy tiếp** từ lúc dừng (bỏ tick được).
+- Thi thật ở phòng Viết không còn chặn `Ctrl A`.
+- Mất mic giữa lúc nói: thanh trên cùng ghi "Đã dừng ghi", không kẹt ở "Đang ghi âm".
+- Trang xem lại không còn hiện đường dẫn tệp trên máy; lời báo về Claude Code chỉ một việc cần làm và chỉ sang khung tự rà không cần AI.
+
+### Sửa mindmap ngay trên sơ đồ (24/12)
+- Trong Studio Sơ đồ, mindmap **bấm, bấm đúp và kéo thả được trực tiếp** (`js/features/shared/mindmap-canvas.js`, `js/domain/mindmap-edit.js`): thêm ý con, thêm ngang hàng, sửa chữ trên ô, đổi thứ tự, chuyển cả nhánh, xoá, hoàn tác; có phím tắt và chạm giữ trên điện thoại. Không giới hạn số tầng. Mã và form Nhánh nhanh tự đổi theo.
+- Chữ có ngoặc trong ô, vd. "noun (danh từ)", không còn bị cắt mất phần ngoài ngoặc khi dùng Nhánh nhanh.
+- Đóng Studio (Esc, bấm ra ngoài, nút Đóng) khi đã sửa mà chưa lưu thì hỏi trước.
 
 ## [2.8.0] — 2026-12-24
 

@@ -246,19 +246,21 @@
    * Giờ luyện: chuẩn thi thật của phạm vi, cộng thêm `extra` lần 5 phút (tối đa EXTRA_MAX).
    * parts null và đề có cả hai phần: đồng hồ chỉ cho phần đọc (readingMinutes), phần nghe vẫn theo băng.
    * Một Part hoặc cụm: phút chuẩn của Part, nhân với số câu đề đang có so với đề đủ.
-   * Chỉ Part nghe: đồng hồ cho phần đó. Chỉ Part đọc: đồng hồ đọc.
+   * Chỉ Part nghe: đồng hồ cho phần đó. Chỉ Part đọc: đồng hồ đọc; cả phần Reading (hoặc đủ mọi Part đọc của đề có
+   * ghi giờ) thì đúng bằng phút phần đọc khi thi cả đề (readingMinutes). listen: phút nghe ước theo số câu (45 phút cho 100 câu), để cộng khi luyện cả đề.
    */
   function practiceTime(parts, extra = 0, ex = null) {
     const steps = Math.max(0, Math.min(EXTRA_MAX, Math.floor(Number(extra) || 0)));
     const clean = cleanParts(parts);
-    const pack = (standard, clock, tape) => ({ minutes: standard + steps * EXTRA_STEP, standard, extra: steps, clock, tape });
+    const pack = (standard, clock, tape, listen = 0) => ({ minutes: standard + steps * EXTRA_STEP, standard, extra: steps, clock, tape, listen });
     if (!clean) {
       const its = ex ? items(ex, null) : null;
       const readN = its ? its.filter((x) => x.section === 'reading').length : 1;
       const listenN = its ? its.filter((x) => x.section === 'listening').length : 1;
       const standard = ex ? readingMinutes(ex) : READING_MINUTES;
       if (listenN && !readN) return pack(Math.max(1, Math.round(45 * listenN / 100)), 'listening', false);
-      return pack(readN ? standard : READING_MINUTES, 'reading', !!(listenN && readN));
+      const both = !!(listenN && readN);
+      return pack(readN ? standard : READING_MINUTES, 'reading', both, both ? (ex ? Math.max(1, Math.round(45 * listenN / 100)) : 45) : 0);
     }
     const counts = {};
     if (ex) for (const it of items(ex, null)) if (it.part) counts[it.part] = (counts[it.part] || 0) + 1;
@@ -268,6 +270,9 @@
       standard += PART_MIN[p] * (PART_SIZE[p] ? have / PART_SIZE[p] : 1);
     }
     standard = Math.max(1, Math.round(standard));
+    const reads = Object.keys(counts).filter((p) => Number(p) >= 5);
+    const wholeReading = reads.length > 0 && clean.every((p) => Number(p) >= 5) && reads.every((p) => clean.includes(p));
+    if (wholeReading && (clean.length === 3 || (examOf(ex).timing || {}).reading)) standard = readingMinutes(ex);
     const listen = clean.some((p) => Number(p) <= 4);
     const read = clean.some((p) => Number(p) >= 5);
     return pack(standard, listen && !read ? 'listening' : 'reading', false);

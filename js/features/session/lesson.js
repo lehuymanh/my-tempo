@@ -91,7 +91,12 @@
         prev.hidden = !read;
         if (!read) { ta.focus(); ta.dispatchEvent(new Event('input')); }
       });
-      prev.addEventListener('dblclick', () => root.querySelector('[data-mode="write"]').click());
+      prev.addEventListener('dblclick', () => {
+        // Nhấp đúp vào chữ là để chọn từ (tạo thẻ, tra từ); nhấp đúp vào chỗ trống mới sang Viết
+        const sel = window.getSelection && window.getSelection();
+        if (sel && String(sel).trim()) return;
+        root.querySelector('[data-mode="write"]').click();
+      });
 
       root.querySelector('[data-res-form]').addEventListener('submit', (e) => {
         e.preventDefault();

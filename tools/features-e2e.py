@@ -8,7 +8,7 @@ tools/install-e2e.mjs gọi tệp này với --url sau khi cài gói vào máy v
 
 - Giai đoạn "dau": quét mọi trang (sáng, tối × 1366, 375 px: 0 lỗi console, 0 lỗi trang, 0 HTTP >= 400, 0 yêu cầu mạng lạ,
   0 tràn ngang), rồi chạy các luồng chính bằng thao tác thật: hồ sơ, giao diện sáng/tối, 3 mức chuyển động, xuất sao lưu,
-  làm bài Part 5, sổ lỗi sai và ôn xoáy, ôn thẻ, thêm từ, ghi chú, phòng thi thử, chép chính tả, Từ điển Hình ảnh (#/visual-dict),
+  làm bài Part 5, sổ lỗi sai và ôn xoáy, ôn thẻ, thêm từ, ghi chú, mindmap, con trỏ bàn phím, chọn từ ở chế độ Đọc, phòng thi thử (cả bằng bàn phím), chép chính tả, Từ điển Hình ảnh (#/visual-dict),
   Nói & Viết (#/sw/*, thư viện, phòng luyện, khởi động lại bộ máy), kịch bản Chaos/Persona (offline outbox, zoom 200% bấm đúp,
   đa tab, emoji + 20k ký tự + XSS, 0-byte upload), tải lại trang vẫn còn dữ liệu.
 - Giai đoạn "sau-khoi-dong-lai": máy chủ đã tắt và mở lại; kiểm dữ liệu giai đoạn đầu vẫn còn (SQLite du-lieu/nhip.db).
@@ -31,7 +31,7 @@ import sys
 import time
 import urllib.request
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -411,6 +411,59 @@ def flow_note(run: Run) -> str:
     return "tạo ghi chú Markdown"
 
 
+def flow_mindmap(run: Run) -> str:
+    """Sửa mindmap ngay trên sơ đồ: thêm, gõ chữ, kéo thành ý con, kéo đổi thứ tự, hoàn tác, lưu."""
+    pg = run.page
+    code = "mindmap\n  root((Part 5))\n    Từ loại\n      Danh từ\n    Chia thì"
+    nid = pg.evaluate(
+        "(b) => { let id; TA.store.update((s) => { id = TA.notes.add(s, { title: 'E2E mindmap', body: b }).id; }); return id; }",
+        f"```mermaid\n%% title: E2E\n{code}\n```",
+    )
+    run.go(f"#/notes?id={nid}", 600)
+    pg.locator('[data-mm-action="edit"]').first.click()
+    pg.wait_for_selector("dialog.mm-studio-dialog[open] .mm-node")
+
+    def center(label: str, part: float = 0.5):
+        b = pg.locator(f'.mm-node[aria-label="{label}"] rect:not(.mm-node__ring)').bounding_box()
+        return b["x"] + b["width"] / 2, b["y"] + b["height"] * part
+
+    def drag(a: str, b: str, part: float = 0.5):
+        x, y = center(a)
+        u, v = center(b, part)
+        pg.mouse.move(x, y)
+        pg.mouse.down()
+        pg.mouse.move(x + 10, y + 4)
+        pg.mouse.move(u, v, steps=8)
+        pg.mouse.up()
+        pg.wait_for_timeout(120)
+
+    def expect(want: str, step: str):
+        got = pg.input_value("[data-mm-code]")
+        if got != want:
+            raise AssertionError(f"{step}: {got!r}")
+
+    pg.locator('.mm-node[aria-label="Từ loại"]').click()
+    pg.click('[data-mm-act="child"]')
+    pg.keyboard.type("adj (tính từ)")
+    pg.keyboard.press("Enter")
+    expect('mindmap\n  root((Part 5))\n    Từ loại\n      Danh từ\n      ["adj (tính từ)"]\n    Chia thì', "thêm ý con")
+    drag("Chia thì", "Danh từ")
+    expect('mindmap\n  root((Part 5))\n    Từ loại\n      Danh từ\n        Chia thì\n      ["adj (tính từ)"]', "kéo thành ý con")
+    drag("adj (tính từ)", "Danh từ", 0.05)
+    want = 'mindmap\n  root((Part 5))\n    Từ loại\n      ["adj (tính từ)"]\n      Danh từ\n        Chia thì'
+    expect(want, "kéo đổi thứ tự")
+    pg.keyboard.press("Delete")
+    pg.keyboard.press("Control+z")
+    expect(want, "xoá rồi hoàn tác")
+    pg.click("[data-mm-commit]")
+    pg.wait_for_timeout(300)
+    run.settle()
+    body = next((n["body"] for n in run.state().get("notes", []) if n.get("id") == nid), "")
+    if want not in body:
+        raise AssertionError(f"ghi chép chưa nhận sơ đồ: {body!r}")
+    return "sửa mindmap bằng bấm và kéo thả"
+
+
 def flow_exam(run: Run) -> str:
     ex = find_exercise(run.state(), lambda e: (e.get("kind") == "mock" or bool(e.get("exam"))) and bool(e.get("questions")))
     if not ex:
@@ -459,6 +512,120 @@ def flow_exam(run: Run) -> str:
     return f"nộp đề thi thử; {len(ex2.get('attempts', []))} lượt"
 
 
+def flow_exam_keyboard(run: Run) -> str:
+    """Đề mẫu: menu Luyện theo Part bấm được hết, phòng thi dùng được bằng bàn phím và có báo cho trình đọc màn hình."""
+    page = run.page
+    exam_id = page.evaluate("() => { let id; TA.store.update((s) => { id = TA.sampleExam.add(s).id; }); return id; }")
+    try:
+        run.go("#/", 200)
+        run.go("#/de-sach", 500)
+        page.evaluate("() => document.querySelectorAll('.toast').forEach((t) => t.remove())")
+        page.locator(".exam-card", has_text="Đề mẫu").locator("[data-menu-toggle]", has_text="Luyện theo Part").click()
+        page.wait_for_timeout(300)
+        hidden = page.evaluate("""() => [...document.querySelectorAll('.menu:not([hidden]) .menu__item')].filter((a) => {
+          a.scrollIntoView({ block: 'nearest' });
+          const b = a.getBoundingClientRect();
+          return !a.contains(document.elementFromPoint(b.left + 20, b.top + b.height / 2));
+        }).map((a) => a.innerText)""")
+        if hidden:
+            raise AssertionError(f"mục menu bị che: {hidden}")
+        page.keyboard.press("Escape")
+
+        run.go(f"#/exam/{exam_id}?mode=luyen&scope=5", 500)
+        page.locator("#app-main button", has_text="Vào phòng thi").first.click()
+        page.wait_for_timeout(400)
+        for _ in range(3):
+            if page.locator("[data-answer]").count():
+                break
+            page.keyboard.press("Enter")
+            page.wait_for_timeout(300)
+        stops, groups = page.evaluate("""() => [[...document.querySelectorAll('[data-answer]')].filter((b) => b.tabIndex >= 0).length,
+          document.querySelectorAll('[role=radiogroup]').length]""")
+        if stops != groups:
+            raise AssertionError(f"{groups} câu nhưng có {stops} điểm dừng Tab")
+        for _ in range(60):
+            page.keyboard.press("Tab")
+            if page.evaluate("() => document.activeElement.matches('[data-answer]')"):
+                break
+        page.keyboard.press("ArrowRight")
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(250)
+        picked = page.evaluate("() => [...document.querySelectorAll('[data-answer][aria-checked=true]')].map((b) => b.dataset.opt)")
+        said = page.evaluate("() => [...document.querySelectorAll('[aria-live], [role=status]')].map((e) => e.textContent).join(' | ')")
+        if picked != ["1"] or "Đã chọn B" not in said:
+            raise AssertionError(f"mũi tên rồi Enter phải chọn B và báo; đã chọn {picked}, báo {said[:160]!r}")
+        page.locator('[data-cmd="ask"]').first.focus()
+        page.keyboard.press("Enter")
+        page.locator("[data-exam-dialog]").wait_for(timeout=3000)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(300)
+        if not page.evaluate("() => document.activeElement.matches('[data-cmd=\"ask\"]')"):
+            raise AssertionError("đóng hộp Nộp bài, con trỏ phải về nút Finish test")
+    finally:
+        run.go("#/", 300)
+        page.evaluate("(id) => TA.store.update((s) => { s.exercises = s.exercises.filter((e) => e.id !== id); })", exam_id)
+        run.settle(700)
+    return "menu Part không bị che; mũi tên, Enter, lời báo đúng; đóng hộp Nộp bài về nút Finish test"
+
+
+def flow_focus(run: Run) -> str:
+    """Bấm nút bằng bàn phím làm trang vẽ lại: con trỏ phải ở lại chỗ vừa bấm, không về đầu trang."""
+    page = run.page
+    note_id = page.evaluate(
+        "(b) => { let id; TA.store.update((s) => { id = TA.notes.add(s, { title: 'E2E checklist', body: b }).id; }); return id; }",
+        "- [ ] một\n- [ ] hai\n- [ ] ba",
+    )
+    try:
+        run.go(f"#/notes?id={note_id}", 600)
+        page.locator("[data-check-toggle]").nth(1).focus()
+        page.keyboard.press("Space")
+        page.wait_for_timeout(500)
+        at = page.evaluate("() => [...document.querySelectorAll('[data-check-toggle]')].indexOf(document.activeElement)")
+        if at != 1:
+            raise AssertionError(f"tích ô thứ hai xong, con trỏ phải ở lại ô đó; đang ở {page.evaluate('() => document.activeElement.outerHTML.slice(0, 120)')}")
+    finally:
+        run.go("#/", 300)
+        page.evaluate("(id) => TA.store.update((s) => { s.notes = s.notes.filter((n) => n.id !== id); })", note_id)
+        run.settle(700)
+    return "con trỏ ở lại sau khi trang vẽ lại"
+
+
+def flow_read_select(run: Run) -> str:
+    """Chế độ Đọc của ghi chép: nhấp đúp một từ thì chọn từ và tạo được thẻ, không nhảy sang Viết."""
+    page = run.page
+    note_id = page.evaluate(
+        "(b) => { let id; TA.store.update((s) => { id = TA.notes.add(s, { title: 'E2E đọc', body: b }).id; }); return id; }",
+        "We should reimburse the travel costs today.",
+    )
+    try:
+        run.go(f"#/notes?id={note_id}", 600)
+        x, y = page.evaluate("""() => {
+          const t = document.querySelector('[data-note-preview] p').firstChild;
+          const r = document.createRange();
+          const i = t.data.indexOf('reimburse');
+          r.setStart(t, i); r.setEnd(t, i + 9);
+          const b = r.getBoundingClientRect();
+          return [b.x + b.width / 2, b.y + b.height / 2];
+        }""")
+        page.mouse.dblclick(x, y)
+        page.wait_for_timeout(400)
+        picked = page.evaluate("() => getSelection().toString().trim()")
+        if picked != "reimburse" or not page.locator("[data-note-preview]").is_visible():
+            raise AssertionError(f"nhấp đúp phải chọn từ và ở lại chế độ Đọc; đang chọn {picked!r}")
+        page.locator("[data-note-to-card]").click()
+        page.locator("#vocab-form").wait_for(timeout=3000)
+        word, example = page.evaluate("() => { const f = document.getElementById('vocab-form').elements; return [f.word.value, f.example.value]; }")
+        if [word, example] != ["reimburse", "We should reimburse the travel costs today."]:
+            raise AssertionError(f"thẻ phải lấy từ và câu đang bôi đen: {word!r}, {example!r}")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(300)
+    finally:
+        run.go("#/", 300)
+        page.evaluate("(id) => TA.store.update((s) => { s.notes = s.notes.filter((n) => n.id !== id); })", note_id)
+        run.settle(700)
+    return "nhấp đúp chọn từ, tạo thẻ từ chế độ Đọc"
+
+
 def flow_dictation(run: Run) -> str:
     st = run.state()
     local = [d for d in st.get("dictations", []) if not (d.get("media") or {}).get("videoId") and not d.get("youtubeId")]
@@ -496,6 +663,25 @@ def flow_visual_dict(run: Run) -> str:
 
 def sw_status(run: Run) -> dict:
     return run.page.evaluate("() => fetch('/api/sw-status', { credentials: 'same-origin' }).then((r) => r.json())")
+
+
+def room_narrow(run: Run, exam_id: str) -> None:
+    """Đang làm bài (xem thử, không ghi âm) ở cửa sổ hẹp: thanh trên cùng không đẩy trang tràn ngang."""
+    page = run.page.context.new_page()   # tab riêng: đóng tab là rời phòng, không gặp hộp hỏi rời bài
+    try:
+        page.set_viewport_size({"width": 375, "height": 812})
+        page.goto(run.base + f"/#/sw/speaking/{quote(exam_id, safe='')}?preview=1&q=3&directions=0")
+        page.locator("[data-sw-sp-begin]").click(timeout=20000)
+        page.locator(".sw-room__bar-right").wait_for(timeout=10000)
+        page.wait_for_timeout(600)
+        for width in (320, 375, 600):
+            page.set_viewport_size({"width": width, "height": 812})
+            page.wait_for_timeout(150)
+            over = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
+            if over > 0:
+                raise AssertionError(f"phòng Nói tràn ngang {over} px ở cửa sổ {width} px")
+    finally:
+        page.close()
 
 
 def flow_sw(run: Run, engine: bool) -> str:
@@ -546,6 +732,7 @@ def flow_sw(run: Run, engine: bool) -> str:
         if sp_exam:
             run.go(f"#/sw/speaking/{sp_exam['id']}?self=1", 600)
             visited_rooms.append("speaking")
+            room_narrow(run, sp_exam["id"])
         wr_exam = next((e for e in all_exams if isinstance(e, dict) and e.get("id") and e.get("kind") == "writing" and e.get("ready", True)), None)
         if wr_exam:
             run.go(f"#/sw/writing/{wr_exam['id']}?self=1", 600)
@@ -747,7 +934,11 @@ def main() -> int:
                     run.step("on-the", lambda: flow_review(run))
                     run.step("them-tu", lambda: flow_add_word(run))
                     run.step("ghi-chu", lambda: flow_note(run))
+                    run.step("mindmap", lambda: flow_mindmap(run))
+                    run.step("con-tro-ban-phim", lambda: flow_focus(run))
+                    run.step("doc-chon-tu", lambda: flow_read_select(run))
                     run.step("thi-thu", lambda: flow_exam(run))
+                    run.step("thi-ban-phim", lambda: flow_exam_keyboard(run))
                     run.step("chep-chinh-ta", lambda: flow_dictation(run))
                     run.step("tu-dien-hinh-anh", lambda: flow_visual_dict(run))
                     run.step("noi-viet", lambda: flow_sw(run, args.noi_viet))

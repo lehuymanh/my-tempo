@@ -126,7 +126,8 @@
         message = (obj && obj.error) || (obj && typeof obj.detail === 'string' && obj.detail.trim()) || 'Bộ máy Nói & Viết chưa sẵn sàng.';
       }
     } else if (codeNum === 502) {
-      message = 'Bộ máy Nói & Viết không trả lời. Hãy thử lại hoặc mở lại Nhịp.';
+      // Bộ máy trả lời rằng nó không lấy được gì từ bên ngoài (vd. mất Internet khi lấy phụ đề): lời đúng nằm trong "detail"
+      message = (obj && typeof obj.detail === 'string' && obj.detail.trim()) || 'Bộ máy Nói & Viết không trả lời. Hãy thử lại hoặc mở lại Nhịp.';
     } else if (codeNum === 413) {
       const candidate = obj && (
         (typeof obj.message === 'string' && obj.message.trim()) ||

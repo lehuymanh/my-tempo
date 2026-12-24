@@ -402,7 +402,7 @@
     const wrongWords = [...new Set(res.marks.filter((m) => ['wrong', 'missing', 'typo'].includes(m.status)).map((m) => m.word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}']+$/gu, '')).filter(Boolean))];
     const last = run.pos + 1 >= run.queue.length;
     return html`<div class="feedback dict-result ${ok ? 'feedback--ok' : 'feedback--bad'}">
-      <div class="feedback__title">${ok ? TA.icon('check') : TA.icon(run.revealed ? 'eye' : 'x')}${run.revealed ? 'Đã hiện đáp án: câu này quay lại sau vài câu' : `${pct(sc.ratio)}% từ đúng`}${!run.revealed && sc.typo ? ` · ${sc.typo} lỗi chính tả` : ''}${!run.revealed && sc.extra ? ` · ${sc.extra} từ thừa` : ''}</div>
+      <div class="feedback__title">${ok ? TA.icon('check') : TA.icon(run.revealed ? 'eye' : 'x')}${run.revealed ? 'Đã hiện đáp án: câu này quay lại sau vài câu' : `${pct(sc.ratio)}% từ đúng`}${!run.revealed && sc.typo ? ` · ${sc.typo} lỗi chính tả` : ''}${!run.revealed && sc.extra ? ` · ${sc.extra} từ thừa${sc.ratio < 1 ? ' (tính như từ sai)' : ''}` : ''}</div>
       <p class="dict-answer" lang="en" data-sel-ctx>${seg.speaker ? html`<span class="dict-speaker">${seg.speaker}</span> ` : ''}${wordsView(res)}</p>
       ${run.mode !== 'full' ? html`<p class="xs muted">${run.mode === 'first' ? 'Chế độ chữ cái đầu: chấm chữ cái đầu của từng từ.' : 'Điền khuyết: chỉ chấm các từ bị che.'}</p>` : ''}
       <p class="dict-legend xs muted" aria-hidden="true"><span class="dw dw--ok">đúng</span> <span class="dw dw--wrong">sai</span> <span class="dw dw--missing">thiếu</span> <span class="dw dw--extra"><s>thừa</s></span> <span class="dw dw--typo">lỗi chính tả</span></p>
@@ -458,9 +458,10 @@
   const sgn = (d) => `${d > 0 ? '+' : '−'}${String(Math.abs(d)).replace('.', ',')} s`;
   const retimed = (rec, i) => !!(rec.overrides && rec.overrides[i] && (rec.overrides[i].start != null || rec.overrides[i].end != null));
 
+  let offsetOpen = '';   // bài đang mở khung lệch mốc: bấm nhích thì khung không đóng lại
   function offsetPanel(rec) {
     const edited = segList(rec).some((s) => retimed(rec, s.i));
-    return html`<details class="dict-offset"><summary>Câu nghe bị cắt hoặc lệch so với tiếng?</summary>
+    return html`<details class="dict-offset"${attr('open', offsetOpen === rec.id)}><summary>Câu nghe bị cắt hoặc lệch so với tiếng?</summary>
       <div class="dict-offset__body">
         <p class="xs muted">Dịch mọi mốc câu sớm hơn (−) hoặc muộn hơn (+). Mốc gốc và lời thoại giữ nguyên, chỉ mốc của riêng bạn thay đổi. Lệch một vài câu thì chỉnh từng câu ngay khi đang chép.</p>
         <div class="row-wrap">${SHIFTS.map((d) => html`<button type="button" class="btn btn--sm" data-shift-all="${d}" title="Dịch mọi mốc ${d < 0 ? 'sớm hơn' : 'muộn hơn'} ${String(Math.abs(d)).replace('.', ',')} giây">${sgn(d)}</button>`)}
@@ -807,7 +808,7 @@
       <header class="page-head">
         <div class="page-head__text">
           <h1 class="page-title">Chép chính tả</h1>
-          <p class="page-lede">Nghe từng câu, gõ lại, so từng từ. Câu chưa đạt quay lại hôm sau.</p>
+          <p class="page-lede">Nghe từng câu, gõ lại, so từng từ. Câu chưa đạt quay lại hôm sau. Chép xong một bài có mục Đọc theo (shadowing): nói theo, ghi âm rồi nghe lại.</p>
         </div>
         <div class="row-wrap"><a class="btn btn--primary" href="#/dictation/new">${TA.icon('plus')}Tạo từ video và phụ đề</a></div>
       </header>
@@ -888,7 +889,12 @@
         if (!seg) continue;
         const chosen = run.lastTyped[i] || '(không gõ)';
         const m = ex.mistakes.find((x) => x.dictation && x.dictation.id === rec.id && x.dictation.i === i);
-        if (m) { Object.assign(m, { q: seg.text, chosen, answer: seg.text, fixed: false }); updated += 1; } else {
+        if (m) {
+          const was = `${m.q}|${m.chosen}`;
+          const reopened = m.fixed && (run.best[i] ?? 0) < E.PARAMS.PASS;
+          Object.assign(m, { q: seg.text, chosen, answer: seg.text, fixed: false });
+          if (reopened || was !== `${m.q}|${m.chosen}`) updated += 1;
+        } else {
           ex.mistakes.push({ ...TA.exercises.newMistake({ q: seg.text, errorType: 'listening', chosen, answer: seg.text }), dictation: { id: rec.id, i } });
           added += 1;
         }
@@ -898,13 +904,17 @@
       ex.doneAt = today;
       ex.updatedAt = new Date().toISOString();
     }, { quiet: true });
-    toast(`Đã ghi ${added + updated} lỗi nghe vào Sổ lỗi sai`, { action: { label: 'Mở sổ', run: () => TA.router.navigate('/mistakes') } });
+    toast(added + updated ? `Đã ghi ${added + updated} lỗi nghe vào Sổ lỗi sai` : 'Các lỗi của lượt này đã có trong Sổ lỗi sai', { action: { label: 'Mở sổ', run: () => TA.router.navigate('/mistakes') } });
     return { added, updated };
   }
 
   // ---------- Đăng ký trang ----------
   TA.registry.page({
     id: 'dictations', path: '/dictation', title: 'Chép chính tả',
+    nav: {
+      section: 'luyen', label: 'Chép chính tả', icon: 'headphones', order: 50, also: ['dictation', 'dictation-new'],
+      keywords: 'nghe chep dictation listening shadowing doc theo noi theo nhai giong',
+    },
     render: (ctx) => hubPage(ctx),
   });
 
@@ -928,6 +938,8 @@
       return segScreen(rec, ctx);
     },
     mount(root, ctx) {
+      // Vẽ lại màn Đọc theo (bắt đầu, dừng ghi; cửa sổ khác đồng bộ) không được tắt mic: chỉ dừng khi đã sang màn hay bài khác
+      if (!run || run.id !== ctx.params.id || run.phase !== 'done' || !run.shadow) stopShadow();
       const rec = D.get(ctx.state, ctx.params.id);
       if (!rec || !segList(rec).length) return;
       const rerender = () => ctx.rerender();
@@ -970,6 +982,7 @@
         toast(bad ? `Đã dịch mốc, ${bad} câu không lưu được` : `Đã dịch mọi mốc ${sgn(Number(b.dataset.shiftAll))}`, { type: bad ? 'info' : 'ok' });
         rerender();
       });
+      ctx.on('toggle', '.dict-offset', (e, d) => { offsetOpen = d.open ? rec.id : ''; }, true);
       ctx.on('click', '[data-shift-reset]', () => {
         TA.store.update((s) => { for (const x of segList(rec)) D.setOverride(s, rec.id, x.i, { start: null, end: null }); }, { quiet: true });
         toast('Đã bỏ mốc bạn sửa: dùng lại mốc gốc');
@@ -1012,9 +1025,7 @@
     },
     unmount() {
       player.dispose();
-      micPending = null;
-      stopRecording();
-      stopShadowAudio();
+      stopShadow();
       if (run && (run.phase === 'done' || run.phase === 'mark')) { revokeRecordings(); run = null; }
     },
   });
@@ -1203,12 +1214,14 @@
     if (run && run.recordings) for (const u of Object.values(run.recordings)) { try { URL.revokeObjectURL(u); } catch { /* bỏ qua */ } }
   }
 
+  /** Tắt mic, bản ghi và bản đang phát lại. */
+  function stopShadow() {
+    micPending = null;
+    stopRecording();
+    stopShadowAudio();
+  }
+
   function mountDone(root, ctx, rec, rerender) {
-    ctx.cleanup(() => {
-      micPending = null;
-      stopRecording();
-      stopShadowAudio();
-    });
     ctx.on('click', '[data-action="retry-wrong"]', () => {
       const wrong = runStats().wrong;
       const o = { mode: run.mode, ratio: run.ratio, hints: run.hints, speed: run.speed };
@@ -1247,9 +1260,9 @@
       const token = {};
       micPending = token;
       let stream;
-      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (err) {
         if (micPending === token) micPending = null;
-        toast('Không mở được micro. Cho phép trình duyệt dùng micro rồi thử lại.', { type: 'error', timeout: 6000 });
+        toast(TA.swRecorder ? TA.swRecorder.micError(err).message : 'Không mở được mic.', { type: 'error', timeout: 6000 });
         return;
       }
       // Rời trang (unmount huỷ token) hoặc lượt đã đổi trong lúc chờ quyền mic: tắt mic vừa được cấp, không ghi
@@ -1258,15 +1271,16 @@
       if (stale) { stream.getTracks().forEach((t) => t.stop()); return; }
       const chunks = [];
       const r = new MediaRecorder(stream);
+      const mine = run;
       recorder = r;
       r.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
       r.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
         if (recorder === r) recorder = null;
-        if (!run || run.id !== rec.id) return;
+        if (!run || run !== mine) return;
         if (run.recordings[i]) URL.revokeObjectURL(run.recordings[i]);
         if (chunks.length) run.recordings[i] = URL.createObjectURL(new Blob(chunks, { type: r.mimeType || 'audio/webm' }));
-        run.recording = null;
+        if (run.recording === i) run.recording = null;   // đã chuyển sang ghi câu khác thì giữ trạng thái của câu đó
         rerender();
       };
       r.start();
@@ -1408,7 +1422,9 @@
   });
 
   TA.registry.command({
-    id: 'dictation', label: 'Chép chính tả', icon: 'headphones', group: 'Đi tới', order: 21,
+    // Trang Chép chính tả đã có dòng riêng (mục điều hướng); lệnh này đi thẳng vào câu đến hạn hoặc bài dở, không có thì ẩn
+    id: 'dictation', label: 'Chép tiếp bài đang dở', icon: 'headphones', group: 'Đi tới', order: 21,
+    hidden: () => { const st = TA.store.get(); return !st || (!D.dueSegments(st).length && !unfinished(st)); },
     keywords: 'chep chinh ta nghe dictation listening go lai',
     run() {
       const state = TA.store.get();

@@ -39,7 +39,7 @@ def test_phone_evidence_without_words_or_audio():
 
 def test_engine_refuses_missing_or_other_model(tmp_path):
     missing = PhoneEngine(tmp_path / "nothing")
-    assert not missing.available() and "chưa có model" in missing.problem
+    assert not missing.available() and "chưa cài mô hình" in missing.problem
     (tmp_path / "other").mkdir()
     (tmp_path / "other" / engine.MODEL_FILE).write_bytes(b"not the calibrated model")
     other = PhoneEngine(tmp_path / "other")
@@ -75,7 +75,7 @@ def test_analysis_without_the_model_says_why(tmp_path):
     sid = analyzed_session(config)
     ev = _evidence(config, sid)
     level = ev["pronunciation"]["phone_level"]
-    assert level["status"] == "unavailable" and "chưa có model" in level["reason"]
+    assert level["status"] == "unavailable" and "chưa cài mô hình" in level["reason"]
     assert NO_PHONE_LEVEL in ev["measurement_limits"]
     assert ev["tools"].get("phone_model") is None
 
