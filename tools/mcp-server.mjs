@@ -29,6 +29,7 @@
  * Đầu ra thoát ASCII (\uXXXX) để trang mã console Windows không làm hỏng tiếng Việt. Nhật ký chỉ ra stderr.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -44,6 +45,7 @@ const COMPOSE = process.argv.slice(2).includes('--soan-bai');
 /** Tool của nút "Nhờ AI soạn bài": thêm nội dung, không gọi mạng, không đọc dữ liệu học, không ghi đè. */
 export const COMPOSE_TOOLS = ['nhip_list_sessions', 'nhip_get_session', 'nhip_read_material', 'nhip_create_session', 'nhip_save_draft', 'nhip_set_answers', 'nhip_publish'];
 const COMPOSE_FILES = (() => { try { const x = JSON.parse(process.env.NHIP_SOAN_TEP || '[]'); return new Set(Array.isArray(x) ? x.map(String) : []); } catch { return new Set(); } })();
+const COMPOSE_MAX_IMAGE = 10 * 1024 * 1024;
 const composedWords = new Set(); // từ thêm trong lượt soạn này ("<buổi>|<từ>"): chỉ các thẻ này được máy bỏ ví dụ lộ đáp án
 const available = (name) => (READ_ONLY ? !CLI_FOR[name] : COMPOSE ? COMPOSE_TOOLS.includes(name) : true);
 
@@ -335,6 +337,43 @@ function nextFromStatus(s) {
 const TEXT_EXT = new Set(['.docx', '.pdf', '.xlsx', '.pptx', '.txt', '.md']);
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.tif', '.tiff', '.heic']);
 
+if (COMPOSE) {
+  const t = TOOLS.find((x) => x.name === 'nhip_read_material');
+  t.description = 'Đọc một tệp người học đã gửi. DOCX, XLSX, PPTX, TXT, MD, PDF có chữ: trả chữ, phân trang theo ký tự (offset). Ảnh: trả chính ảnh đó. PDF scan: gọi với page (từ 1) để xem ảnh từng trang.';
+  t.inputSchema.properties.page = { type: 'integer', minimum: 1, maximum: 999, description: 'chỉ cho PDF: xem ảnh của trang này' };
+}
+
+/** Loại ảnh theo byte đầu tệp (đuôi tệp có thể sai); chỉ các loại Claude đọc được. */
+const imageMime = (b) => (b.length > 12 && b.readUInt16BE(0) === 0xffd8 ? 'image/jpeg' : b.length > 12 && b.readUInt32BE(0) === 0x89504e47 ? 'image/png'
+  : b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : '');
+function imageResult(message, buf) {
+  const mimeType = imageMime(buf);
+  if (!mimeType) return toolError('Không phải ảnh JPG, PNG hay WEBP.', 'Bỏ qua tệp này và nêu trong báo cáo: người học đổi sang JPG rồi gửi lại.');
+  if (buf.length > COMPOSE_MAX_IMAGE) return toolError('Ảnh lớn hơn 10 MB.', 'Bỏ qua và nêu trong báo cáo: người học thu nhỏ ảnh rồi gửi lại.');
+  // Không kèm structuredContent: có nó thì Claude Code chỉ đưa phần đó cho mô hình, mất ảnh
+  return { content: [{ type: 'text', text: message }, { type: 'image', data: buf.toString('base64'), mimeType }] };
+}
+
+/** Ảnh một trang PDF. Windows: bộ dựng PDF của Windows; máy khác: pdftoppm đi cùng pdftotext (Poppler). → { buf, pageCount? } | { error } */
+async function pdfPage(file, page) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-trang-'));
+  try {
+    if (process.platform === 'win32') {
+      const { renderPages } = await import(pathToFileURL(path.join(ROOT, 'tools', 'lib', 'win.mjs')).href);
+      const r = renderPages({ pdf: file, outDir: dir, pages: [page], dpi: 150, ocr: false });
+      if (r.ok && r.pageCount && page > r.pageCount) return { error: `Tệp chỉ có ${r.pageCount} trang.` };
+      const pg = r.ok && (r.pages || [])[0];
+      return pg ? { buf: fs.readFileSync(path.join(dir, pg.png)), pageCount: r.pageCount } : { error: `Không dựng được trang ${page}: ${cut(r.error || r.code || 'không rõ', 200)}` };
+    }
+    const { findPdftotext } = await import(pathToFileURL(path.join(ROOT, 'tools', 'lib', 'pdf.mjs')).href);
+    const exe = findPdftotext() && path.join(path.dirname(findPdftotext()), 'pdftoppm');
+    if (!exe || !fs.existsSync(exe)) return { error: 'Máy này chưa có công cụ dựng trang PDF.' };
+    spawnSync(exe, ['-png', '-r', '150', '-f', String(page), '-l', String(page), file, path.join(dir, 'p')], { timeout: 60000, stdio: 'ignore' });
+    const png = fs.readdirSync(dir)[0];
+    return png ? { buf: fs.readFileSync(path.join(dir, png)) } : { error: `Không có trang ${page} (đã hết tệp), hoặc tệp hỏng.` };
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+}
+
 async function callTool(name, a = {}) {
   switch (name) {
     case 'nhip_status': {
@@ -404,11 +443,22 @@ async function callTool(name, a = {}) {
       const f = projectFile(a.file);
       if (f.error) return toolError(f.error, 'Lấy đường dẫn từ nhip_status (inbox.files[].name nằm dưới content/_inbox/).');
       const ext = path.extname(f.abs).toLowerCase();
+      if (COMPOSE && IMAGE_EXT.has(ext)) return fs.statSync(f.abs).size > COMPOSE_MAX_IMAGE ? toolError('Ảnh lớn hơn 10 MB.', 'Bỏ qua và nêu trong báo cáo.') : imageResult(`${f.rel}: ảnh dưới đây. Chép NGUYÊN VĂN; chỗ mờ ghi vào flags.`, fs.readFileSync(f.abs));
+      if (COMPOSE && a.page != null) {
+        if (ext !== '.pdf') return toolError('"page" chỉ dùng cho PDF.', 'Bỏ "page" rồi gọi lại.');
+        const r = await pdfPage(f.abs, a.page);
+        return r.error ? toolError(r.error, 'Hết trang thì làm tiếp với các trang đã đọc. Không xem được trang nào thì nêu trong báo cáo: người học chụp từng trang thành ảnh JPG rồi gửi lại.')
+          : imageResult(`${f.rel}, trang ${a.page}${r.pageCount ? `/${r.pageCount}` : ''}: ảnh dưới đây. Chép NGUYÊN VĂN; chỗ mờ ghi vào flags.`, r.buf);
+      }
       if (IMAGE_EXT.has(ext)) return ok(`${f.rel} là ảnh: đọc trực tiếp bằng công cụ đọc ảnh của bạn, chép NGUYÊN VĂN; chỗ mờ ghi vào flags.`, { file: f.rel, kind: 'image', next: [`Tuỳ chọn: node tools/content.mjs render "${f.rel}" để có OCR đối chiếu (.tmp/render/).`] });
       if (['.doc', '.xls', '.ppt'].includes(ext)) return ok(`${f.rel} là định dạng Office cũ.`, { file: f.rel, kind: 'legacy', next: [`Chạy node tools/content.mjs convert "${f.rel}" rồi đọc tệp trong .tmp/convert/.`] });
       if (!TEXT_EXT.has(ext)) return toolError(`Chưa đọc được đuôi ${ext}.`, 'Hỏi người học bản DOCX/PDF, hoặc đính kèm nguyên tệp bằng nhip_create_session.');
       const out = path.join(ROOT, '.tmp', 'mcp', `${path.basename(f.abs, ext).replace(/[^\w.-]+/g, '-').slice(0, 60) || 'tai-lieu'}.md`);
       const r = cli(['read', f.rel, '--out', relOf(out), '--force']);
+      if (COMPOSE && ext === '.pdf' && (r.code !== 0 || !fs.existsSync(out))) {
+        // Máy không có pdftotext (Windows thiếu Git for Windows, macOS thiếu Poppler): đọc bằng ảnh trang
+        return ok(`Không lấy được chữ từ ${f.rel}. Xem ảnh từng trang: gọi lại với page 1, 2… cho đến khi báo hết trang.`, { file: f.rel, next: ['nhip_read_material với page: 1'] });
+      }
       if (r.code !== 0 || !fs.existsSync(out)) return toolError(`read lỗi (mã ${r.code}): ${cut(cliText(r), 800)}`, 'Xem thông báo; PDF scan thì dùng render.');
       const text = fs.readFileSync(out, 'utf8');
       if (COMPOSE) fs.rmSync(out, { force: true }); // không có ai chạy lệnh clean sau lượt soạn từ ứng dụng
@@ -416,6 +466,8 @@ async function callTool(name, a = {}) {
       const chunk = text.slice(offset, offset + MAX_TEXT - 1500);
       const more = offset + chunk.length < text.length ? offset + chunk.length : null;
       const notes = r.err.split('\n').filter((l) => /▲|✖|trang|scan|OCR/i.test(l)).slice(0, 12);
+      const scans = COMPOSE && ext === '.pdf' ? ((/trang không có lớp chữ \(([\d, ]+)\)/.exec(r.err) || [])[1] || '').split(',').map(Number).filter(Boolean) : [];
+      if (scans.length) return ok(chunk, { file: f.rel, length: text.length, offset, nextOffset: more, imagePages: scans, next: [`Trang ${scans.join(', ')} là ảnh: gọi lại với page để xem từng trang.`, ...(more != null ? [`Đọc tiếp phần chữ: offset ${more}.`] : [])] });
       return ok(chunk, {
         file: f.rel, ...(COMPOSE ? {} : { cache: relOf(out) }), length: text.length, offset, nextOffset: more, notes,
         next: [...(more != null ? [`Đọc tiếp: offset ${more}.`] : []), 'Chép nguyên văn đề và lựa chọn; tóm tắt, trọng tâm viết vào lessonAppend; chỗ không chắc ghi flags.'],

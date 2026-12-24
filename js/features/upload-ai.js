@@ -10,7 +10,7 @@
 
   const { html, attr } = TA.h;
   const V = TA.views;
-  const EXT = /\.(docx|pdf|xlsx|pptx|txt|md)$/i; // như COMPOSE_EXT của tools/lib/ai-compose.mjs
+  const EXT = /\.(docx|pdf|xlsx|pptx|txt|md|jpg|jpeg|png|webp)$/i; // như COMPOSE_EXT của tools/lib/ai-compose.mjs
   const MAX = 10;
   const POLL_MS = 1500;
 
@@ -49,9 +49,11 @@
     }
     return html`
       <p><strong>${job.wrote ? 'AI đã soạn xong.' : 'AI đã đọc nhưng chưa thêm gì.'}</strong></p>
-      ${v && v.errors ? V.callout(html`Nhịp đối chiếu với tệp gốc và thấy <strong>${v.errors} chỗ sai</strong> (ví dụ đáp án khác khoá). Kiểm lại trước khi học.`, { icon: 'alert', tone: 'danger' })
+      ${v && v.errors ? V.callout(html`Nhịp đối chiếu với tệp gốc và thấy <strong>${v.errors} chỗ sai</strong> cần kiểm lại trước khi học:<ul style="margin:6px 0 0;padding-left:18px">${(v.items || []).map((x) => html`<li>${x}</li>`)}</ul>`, { icon: 'alert', tone: 'danger' })
+        : job.images ? ''
         : v && v.warnings ? V.callout(html`Nhịp đối chiếu với tệp gốc: <strong>${v.warnings} chỗ chưa khớp</strong>, nên xem lại.`, { icon: 'alert', tone: 'warn' })
           : v ? html`<p class="small muted">${TA.icon('check')} Nhịp đã đối chiếu với tệp gốc: không thấy chỗ sai.</p>` : ''}
+      ${job.images ? V.callout(html`AI đọc <strong>${job.images} ảnh</strong>. Nhịp không tự đối chiếu được chữ trong ảnh, nên bạn so lại đề và đáp án với ảnh gốc.`, { icon: 'alert', tone: 'warn' }) : ''}
       <div class="prose small">${TA.markdown.render(job.report || '')}</div>
       <div class="row-wrap" style="margin-top:12px">${open}${again}</div>`;
   }
@@ -75,7 +77,7 @@
       ${ok.length ? html`<div class="stack-sm">${ok.map((f) => html`
         <label class="check"><input type="checkbox" data-ai-file="${f.name}"${attr('checked', !skipped.has(f.name))}> <span style="overflow-wrap:anywhere">${f.name.split('/').pop()}</span></label>`)}</div>`
         : html`<p class="small muted">Chưa có tệp nào chờ soạn cho ngày này. Gửi tệp ở bước 1 trước.</p>`}
-      ${other.length ? html`<p class="xs muted">${other.length} tệp khác (ảnh, âm thanh, video…) chưa dùng được với nút này.</p>` : ''}
+      ${other.length ? html`<p class="xs muted">${other.length} tệp khác (âm thanh, video, ảnh HEIC…) chưa dùng được với nút này.</p>` : ''}
       <button type="button" class="btn btn--primary" style="margin-top:12px" data-ai-start${attr('disabled', !n || n > MAX)}>${TA.icon('spark')}Nhờ AI soạn bài${n ? ` (${n} tệp)` : ''}</button>
       ${n > MAX ? html`<p class="xs muted">Mỗi lượt tối đa ${MAX} tệp. Bỏ chọn bớt rồi soạn tiếp lượt sau.</p>` : ''}
       <p class="xs muted" style="margin-top:8px">Nội dung các tệp đã chọn được gửi tới Claude và tính vào gói Claude của bạn. Ghi chú học, kết quả và tiến độ ôn không được gửi.</p>`;

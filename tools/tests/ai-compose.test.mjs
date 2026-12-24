@@ -61,6 +61,7 @@ function project() {
   fs.writeFileSync(path.join(box, 'btvn.txt'), '101. The report is due ___ Friday.\n(A) by (B) until (C) within (D) since\n\nĐáp án: 101 A\n');
   fs.writeFileSync(path.join(box, 'rieng-tu.txt'), 'không được gửi');
   fs.writeFileSync(path.join(box, 'bang.jpg'), 'x');
+  fs.writeFileSync(path.join(box, 'ghi-am.mp3'), 'x');
   fs.writeFileSync(path.join(box, '_meta.json'), JSON.stringify({ date: '2026-10-01', files: [{ name: 'btvn.txt', note: 'Bài về nhà' }] }));
   const fake = path.join(dir, 'claude-gia.mjs');
   fs.writeFileSync(fake, FAKE);
@@ -125,7 +126,7 @@ test('một lượt soạn: đọc tệp được chọn, thêm bài, đáp án 
   assert.equal(j.state, 'done', j.error);
   assert.equal(j.wrote, true);
   assert.equal(j.report, '**Đã thêm** 1 câu Part 5.');
-  assert.deepEqual(j.verify, { errors: 0, warnings: 0 });
+  assert.deepEqual(j.verify, { errors: 0, warnings: 0, items: [] });
   const s = JSON.parse(fs.readFileSync(path.join(root, 'content', 'sessions', j.sessionId, 'session.json'), 'utf8'));
   assert.equal(s.exercises[0].questions[0].answer, 'A');
   assert.equal(s.exercises[0].questions[0].answerSource, 'tai-lieu');
@@ -145,6 +146,7 @@ test('AI điền sai khoá mà ghi là từ tài liệu: máy đối chiếu bá
   await go(); await ai.idle();
   assert.equal(ai.job().state, 'done');
   assert.ok(ai.job().verify.errors >= 1);
+  assert.match(ai.job().verify.items[0], /101/, 'nói rõ câu nào');
 }));
 
 test('AI quên đóng gói: Nhịp tự đóng gói để bài hiện trong ứng dụng', { timeout: 60000 }, () => withFake('quen-dong-goi', async ({ ai, go, root }) => {
@@ -197,6 +199,42 @@ test('MCP --soan-bai: chỉ COMPOSE_TOOLS, chỉ đọc và chép được đún
   } finally { clean(p); }
 });
 
+test('MCP --soan-bai, ảnh: trả chính ảnh cho mô hình (không kèm structuredContent); tệp giả đuôi ảnh, "page" ngoài PDF bị từ chối', { timeout: 60000 }, async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { findPdftotext } = await import('../lib/pdf.mjs');
+  const p = project();
+  try {
+    const box = path.join(p.root, 'content', '_inbox', '2026-10-01');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    fs.writeFileSync(path.join(box, 'bang.png'), png);
+    fs.writeFileSync(path.join(box, 'de.jpg'), png); // PNG mang đuôi .jpg
+    // PDF một trang không có chữ (như bản scan), có bảng xref đúng: bộ dựng PDF của Windows đòi đủ
+    const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>'];
+    let pdf = '%PDF-1.4\n';
+    const at = objs.map((o, i) => { const pos = pdf.length; pdf += `${i + 1} 0 obj${o}endobj\n`; return pos; });
+    pdf += `xref\n0 4\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer<</Size 4/Root 1 0 R>>\nstartxref\n${pdf.length}\n%%EOF\n`;
+    fs.writeFileSync(path.join(box, 'scan.pdf'), pdf);
+    const names = ['bang.png', 'de.jpg', 'bang.jpg', 'btvn.txt', 'scan.pdf'].map((x) => `content/_inbox/2026-10-01/${x}`);
+    const read = (file, page) => ({ method: 'tools/call', params: { name: 'nhip_read_material', arguments: { file, ...(page ? { page } : {}) } } });
+    const reqs = [read(names[0]), read(names[1]), read(names[2]), read(names[3], 1), read(names[4]), read(names[4], 1), read(names[4], 9)];
+    const out = spawnSync(process.execPath, [path.join(p.root, 'tools', 'mcp-server.mjs'), '--soan-bai'], {
+      cwd: p.root, encoding: 'utf8', env: { ...process.env, NHIP_SOAN_TEP: JSON.stringify(names) }, input: reqs.map((r, i) => JSON.stringify({ jsonrpc: '2.0', id: i + 1, ...r })).join('\n') + '\n',
+    }).stdout.trim().split('\n').map((x) => JSON.parse(x).result);
+    assert.deepEqual(out[0].content[1], { type: 'image', data: png.toString('base64'), mimeType: 'image/png' });
+    assert.equal(out[0].structuredContent, undefined);
+    assert.equal(out[1].content[1].mimeType, 'image/png', 'theo nội dung, không theo đuôi');
+    assert.ok(out[2].isError);
+    assert.ok(out[3].isError);
+    assert.ok(!out[4].isError);
+    assert.match(out[4].content[0].text, /page/, 'PDF không có chữ: chỉ cách xem ảnh trang');
+    if (process.platform === 'win32' || findPdftotext()) {
+      assert.ok(!out[5].isError, out[5].content[0].text);
+      assert.equal(out[5].content[1].mimeType, 'image/png');
+      assert.ok(out[6].isError, 'trang không có');
+    }
+  } finally { clean(p); }
+});
+
 test('/api/ai-soan: cần X-Nhip, đồng ý, tên có thật trong hộp thư, đúng loại tệp; chạy trọn một lượt', { skip: sqliteOk ? false : 'cần node:sqlite', timeout: 60000 }, () => withFake('soan', async ({ root, dir, fake }) => {
   const app = await srv.createServer({ root, dataDir: path.join(dir, 'du-lieu-thu'), port: 0, log: () => {}, aiCompose: { find: () => [process.execPath, fake], check: okCheck } });
   await new Promise((res) => app.server.listen(0, '127.0.0.1', res));
@@ -212,7 +250,7 @@ test('/api/ai-soan: cần X-Nhip, đồng ý, tên có thật trong hộp thư, 
     assert.equal((await req('POST', '/api/ai-soan', ok, { 'X-Nhip': '' })).status, 403);
     assert.equal((await req('POST', '/api/ai-soan', { ...ok, consent: undefined })).status, 400);
     assert.equal((await req('POST', '/api/ai-soan', { ...ok, files: ['../../du-lieu/nhip.db'] })).status, 404);
-    assert.equal((await req('POST', '/api/ai-soan', { ...ok, files: ['2026-10-01/bang.jpg'] })).status, 400);
+    assert.equal((await req('POST', '/api/ai-soan', { ...ok, files: ['2026-10-01/ghi-am.mp3'] })).status, 400);
     assert.equal((await req('POST', '/api/ai-soan', { ...ok, files: [] })).status, 400);
     const st = await req('GET', '/api/ai-soan');
     assert.deepEqual(st.body, { claude: { installed: true, loggedIn: true, problem: null }, job: null });

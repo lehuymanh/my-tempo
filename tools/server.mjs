@@ -71,7 +71,7 @@ import { createEngine, defaultCommand } from './lib/engine.mjs';
 import { createYoutubeSetup } from './lib/youtube-setup.mjs';
 import { createAiFind } from './lib/ai-find.mjs';
 import { findClaude } from './lib/claude-code.mjs';
-import { createAiCompose, COMPOSE_EXT, MAX_FILES as COMPOSE_MAX_FILES } from './lib/ai-compose.mjs';
+import { createAiCompose, COMPOSE_EXT, IMAGE_EXT as COMPOSE_IMAGE_EXT, MAX_FILES as COMPOSE_MAX_FILES, MAX_IMAGE_BYTES } from './lib/ai-compose.mjs';
 import { LIMITS, HttpError, limitFor, sizeText, declaredLength, freeSpace, sendFile, receive, moveInto, writeJsonAtomic, cleanTemp, createUploads, tempName, DAY_MS } from './lib/stream.mjs';
 import { TYPES, isPublicPath, SECURITY_HEADERS, APP_CSP, allowedHosts, ACTIVE_MIME } from './lib/public.mjs';
 import { renameAtomicSync } from './lib/fs-atomic.mjs';
@@ -683,6 +683,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
         const f = st.inbox.files.find((x) => x.name === n);
         if (!f) return fail(res, 404, `Không thấy "${n.slice(0, 120)}" trong hộp thư. Bấm Làm mới.`);
         if (!COMPOSE_EXT.includes(path.extname(n).toLowerCase())) return fail(res, 400, `"${n}": chưa hỗ trợ loại tệp này.`);
+        if (COMPOSE_IMAGE_EXT.includes(path.extname(n).toLowerCase()) && f.size > MAX_IMAGE_BYTES) return fail(res, 400, `"${n}": ảnh lớn hơn ${sizeText(MAX_IMAGE_BYTES)}. Thu nhỏ rồi gửi lại.`);
         files.push({ path: `content/_inbox/${n}`, note: f.learnerNote || '' });
       }
       const r = await aiCompose.start({ date: j.date, files, consent: j.consent });

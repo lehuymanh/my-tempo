@@ -212,7 +212,7 @@
           <section class="span-5 card">
             <div class="card__head"><h2 class="card__title">${TA.icon('spark')}2. Nhờ AI soạn bài</h2></div>
             ${server() ? html`${TA.aiCompose.card(ctx, { date, inbox })}
-            <details style="margin-top:16px"><summary class="small">Dùng trợ lý AI khác, hoặc gửi ảnh, âm thanh</summary>${manual(date)}</details>` : manual(date)}
+            <details style="margin-top:16px"><summary class="small">Dùng trợ lý AI khác, hoặc gửi âm thanh, video</summary>${manual(date)}</details>` : manual(date)}
           </section>
           ${server() ? html`<section class="span-12 card">
             <div class="card__head"><h2 class="card__title">${TA.icon('inbox')}Hộp thư</h2>
