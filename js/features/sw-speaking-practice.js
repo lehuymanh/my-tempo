@@ -672,6 +672,34 @@
         rec.onMicChange(false);
       };
 
+      /**
+       * Chờ người học bấm nút thử lại, hoặc bộ máy chạy lại thì tự thử (Nhịp vừa được mở lại). Lỗi do chính yêu cầu (4xx) thì
+       * chỉ chờ bấm. Mỗi lần tự thử không xong, lần sau chờ lâu gấp đôi (tối đa 1 phút).
+       */
+      let autoRetryMs = 5000;
+      function waitRetry(btn, err) {
+        return new Promise((resolve) => {
+          if (!btn) { resolve(); return; }
+          let timer = null;
+          const done = (auto) => {
+            clearTimeout(timer);
+            autoRetryMs = auto ? Math.min(60000, autoRetryMs * 2) : 5000;
+            resolve();
+          };
+          btn.addEventListener('click', () => done(false), { once: true });
+          if (err && err.status && err.status < 500) return;
+          const look = async () => {
+            if (!alive || !btn.isConnected) return;
+            let st = null;
+            try { st = await TA.sw.status(); } catch { /* Nhịp vẫn đang tắt */ }
+            if (!alive || !btn.isConnected) return;
+            if (st && st.state === 'ready') { done(true); return; }
+            timer = setTimeout(look, autoRetryMs);
+          };
+          timer = setTimeout(look, autoRetryMs);
+        });
+      }
+
       // ---- Timers & Media helpers ----
       function countdown(seconds, signal) {
         const dur = Math.max(0, Number(seconds) || 0) / speed;
@@ -1068,6 +1096,13 @@
         return new Promise((resolve) => {
           if (!stageEl) { resolve(false); return; }
           if (videoWrap) videoWrap.hidden = true;
+          // Đã thôi ghi: thanh trên cùng không được còn "Đang ghi âm", đồng hồ đứng hay "Mic sẵn sàng"
+          setPhase('Đã dừng ghi', 'timeup');
+          setNote('');
+          setVideoClockVisible(false);
+          if (clockBox) clockBox.hidden = true;
+          if (micPill) micPill.classList.remove('is-live');
+          if (micLabel) micLabel.textContent = 'Mic đang tắt';
           stageEl.hidden = false;
           stageEl.innerHTML = String(html`
             <section class="card card--roomy stack sw-redo-card" role="alertdialog" aria-modal="true" aria-labelledby="sw-redo-title" aria-describedby="sw-redo-desc">
@@ -1650,18 +1685,14 @@
             stageEl.innerHTML = String(html`
               <section class="card card--roomy stack" role="alert">
                 <h2 class="card__title sw-error-text">${TA.icon('alert')}Có ${pending.length} câu chưa tải lên được</h2>
-                <p class="small">Bản ghi đã được <strong>lưu tạm trên máy</strong> — tải lại trang cũng không mất. Bấm Thử tải lại, hoặc rời phòng và mở lại sau để khôi phục từ banner đầu trang.</p>
-                <p class="small muted">Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại) rồi bấm Thử tải lại.${why ? ` Lỗi: ${why}` : ''}</p>
+                <p class="small">Bản ghi đã được <strong>lưu tạm trên máy</strong> — tải lại trang cũng không mất. Nhịp chạy lại thì các câu này tự tải lên; muốn làm sau thì rời phòng, mở lại và khôi phục từ khung ở đầu trang.</p>
+                <p class="small muted">Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại).${why ? ` Lỗi: ${why}` : ''}</p>
                 <div class="row-wrap">
                   <button type="button" class="btn btn--primary btn--sm" data-sw-sp-retry-upload>${TA.icon('repeat')}Thử tải lại</button>
                   <a class="btn btn--ghost btn--sm" href="#/sw/review/${encodeURIComponent(sessionId)}">Mở bài làm</a>
                 </div>
               </section>`);
-            await new Promise((resolve) => {
-              const btn = stageEl.querySelector('[data-sw-sp-retry-upload]');
-              if (btn) btn.addEventListener('click', resolve, { once: true });
-              else resolve();
-            });
+            await waitRetry(stageEl.querySelector('[data-sw-sp-retry-upload]'), lastErr);
             if (!alive) return;
             runState = 'saving';
             renderTargetsBar();
@@ -1695,17 +1726,13 @@
               stageEl.innerHTML = String(html`
                 <section class="card card--roomy stack" role="alert">
                   <h2 class="card__title sw-error-text">${TA.icon('alert')}Chưa nộp được bài Speaking</h2>
-                  <p class="small">Các câu đã tải lên đủ và đang lưu trên máy. Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại) rồi bấm Thử nộp lại.${why ? ` Lỗi: ${why}` : ''}</p>
+                  <p class="small">Các câu đã tải lên đủ và đang lưu trên máy. Kiểm tra Nhịp còn mở không (bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại): Nhịp chạy lại thì bài tự nộp.${why ? ` Lỗi: ${why}` : ''}</p>
                   <div class="row-wrap">
                     <button type="button" class="btn btn--primary btn--sm" data-sw-sp-retry-finish>${TA.icon('repeat')}Thử nộp lại</button>
                     <a class="btn btn--ghost btn--sm" href="#/sw/review/${encodeURIComponent(sessionId)}">Mở bài làm</a>
                   </div>
                 </section>`);
-              await new Promise((resolve) => {
-                const btn = stageEl.querySelector('[data-sw-sp-retry-finish]');
-                if (btn) btn.addEventListener('click', resolve, { once: true });
-                else resolve();
-              });
+              await waitRetry(stageEl.querySelector('[data-sw-sp-retry-finish]'), err);
               if (!alive) return;
               runState = 'saving';
               setHeading(exam.title, 'Đang nộp bài nói…');

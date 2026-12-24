@@ -1022,11 +1022,12 @@
   function cuePreview(L) {
     const rows = (L.cues || []).slice(0, 10);
     if (!rows.length) return '';
+    const lag = Number(st().opts.offset) || 0;   // mốc đã chỉnh lệch, như câu sẽ được tạo
     const timed = L.format !== 'text';
     return html`<div class="dict-new__cues" role="region" aria-label="10 dòng đầu của phụ đề" tabindex="0">
       <table class="table"><caption class="sr-only">10 dòng đầu của phụ đề</caption>
         <thead><tr><th scope="col">Lúc</th><th scope="col">Chữ</th></tr></thead>
-        <tbody>${rows.map((c) => html`<tr><td class="num nowrap">${timed ? clock(c.start) : '–'}</td><td lang="en">${String(c.text).replace(/\s+/g, ' ')}</td></tr>`)}</tbody></table>
+        <tbody>${rows.map((c) => html`<tr><td class="num nowrap">${timed ? clock(Math.max(0, c.start + lag)) : '–'}</td><td lang="en">${String(c.text).replace(/\s+/g, ' ')}</td></tr>`)}</tbody></table>
     </div>`;
   }
 
@@ -1043,6 +1044,7 @@
       if (s.overlaps) notes.push(`${s.overlaps} chỗ cue chồng lấn nhau: đã cắt mốc kết thúc của cue trước (cờ "chồng lấn" ở bước 3).`);
       if (a.dropped.length) notes.push(`${a.dropped.length} câu dưới 3 từ bị bỏ.`);
     }
+    if (L.repaired) notes.push(`Tệp bị lưu sai mã chữ (“${L.repaired.from}”): Nhịp đã sửa ${L.repaired.count} chỗ thành dạng đúng (“${L.repaired.to}”). Xem lại 10 dòng đầu.`);
     if (L.encoding !== 'utf-8') notes.push(`Bảng mã ${L.encodingLabel}${L.bom ? ' (có BOM)' : ''}: kiểm tra dấu nháy cong, dấu ba chấm, chữ có dấu trong 10 dòng đầu; sai thì chọn lại bảng mã ở dưới.`);
     if (L.format === 'text') notes.push('Lời thoại không có mốc thời gian: chia theo độ dài chữ trên thời lượng tệp (độ tin cậy 0,3). Nghe thử ở bước 3; lệch thì chỉnh bằng "Đánh dấu câu" sau khi tạo bài.');
     return html`<div class="dict-new__found" role="status">

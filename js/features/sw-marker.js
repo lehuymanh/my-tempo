@@ -823,9 +823,10 @@
         fetch(url, { credentials: 'same-origin', cache: 'no-store' })
           .then((res) => {
             if (!alive || seq !== frameCheckSeq || q !== currentQ) return;
-            fullFrameCache[q] = res.ok;
+            const has = res.status === 200;   // 204: ảnh này không có bản nguyên khung
+            fullFrameCache[q] = has;
             const btn = editorEl && editorEl.querySelector('[data-mk-full-frame]');
-            if (btn) btn.hidden = !res.ok;
+            if (btn) btn.hidden = !has;
           })
           .catch(() => {
             if (!alive || seq !== frameCheckSeq || q !== currentQ) return;

@@ -192,9 +192,9 @@
         autoBox.innerHTML = String(html`
           <p class="xs muted">
             <strong>Chấm tự động (Claude Code):</strong> ${(info && info.problem) || 'Chưa sẵn sàng.'}
-            Khi đã cài và đăng nhập Claude Code, Nhịp tự chấm cả bài ngay tại đây.
-            <a href="#/settings#tro-ly">Xem hướng dẫn trong Cài đặt</a>.
-          </p>`);
+            ${info && info.logged_in ? '' : html`Cài và đăng nhập Claude Code thì Nhịp tự chấm cả bài ngay tại đây. `}<a href="#/settings#tro-ly">Xem hướng dẫn trong Cài đặt</a>.
+          </p>
+          <p class="xs muted">Không cần AI vẫn chấm được: mở từng câu bên dưới, dùng khung <strong>Tự rà theo tiêu chí chấm</strong>.</p>`);
         return;
       }
       if (copyBtn) copyBtn.classList.remove('btn--primary');

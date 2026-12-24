@@ -160,9 +160,9 @@
         rec.timer = setTimeout(() => {
           if (activeRec === rec) btn.click();
         }, 6000);
-      } catch {
+      } catch (err) {
         stopRec();
-        if (statusEl) statusEl.textContent = 'Không mở được micro.';
+        if (statusEl) statusEl.textContent = TA.swRecorder ? TA.swRecorder.micError(err).message : 'Không mở được mic.';
       }
     });
   }

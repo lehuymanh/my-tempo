@@ -233,6 +233,7 @@
     const state = {
       title: String(title || (rawIn ? ml.extractTitle(rawIn) : defPreset.title)).slice(0, 80),
       code: rawIn ? ml.stripTitleComment(rawIn) : defPreset.code,
+      sampleCode: rawIn ? '' : defPreset.code,   // tiêu đề đang là của mẫu này: sửa mã thì tiêu đề đi theo sơ đồ
       leftMode: 'code',
       zoom: 100,
       quick: null,
@@ -334,7 +335,15 @@
       },
     }) : null;
 
+    const syncTitle = () => {
+      if (!state.sampleCode || state.code === state.sampleCode) return;
+      const own = ml.extractTitle(state.code);
+      state.title = own === 'Sơ đồ Mermaid' ? '' : own.slice(0, 80);
+      if (titleEl) titleEl.value = state.title;
+    };
+
     const refreshPreview = () => {
+      syncTitle();
       if (previewSlot) {
         const editable = !!canvas && canvas.draw(state.code);
         const caption = dlg.querySelector('[data-mm-caption]');
@@ -432,6 +441,7 @@
       if (!el) return;
       if (el.hasAttribute && el.hasAttribute('data-mm-title')) {
         state.title = el.value;
+        state.sampleCode = '';
         return;
       }
       if (el.hasAttribute && el.hasAttribute('data-mm-code')) {
@@ -542,6 +552,7 @@
         if (!p) return;
         state.title = p.title;
         state.code = p.code;
+        state.sampleCode = p.code;
         state.quick = ml.getQuickModel(p.code);
         state.importedFileName = '';
         state.importedCandidates = [];
@@ -560,6 +571,7 @@
         if (!picked) return;
         state.pickedIdx = idx;
         state.code = ml.stripTitleComment(picked);
+        state.sampleCode = '';
         const nextTitle = ml.extractTitle(picked);
         state.title = (nextTitle && nextTitle !== 'Sơ đồ Mermaid' ? nextTitle : `Khối ${idx + 1}`).slice(0, 80);
         if (titleEl) titleEl.value = state.title;

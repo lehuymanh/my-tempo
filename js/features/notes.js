@@ -568,6 +568,16 @@
       const hitEl = form.querySelector('[data-note-hit-count]');
       const paperMenu = root.querySelector('.note-paper-menu');
       const paperLbl = root.querySelector('[data-paper-label]');
+      // Cửa sổ hẹp: khung chọn thò ra ngoài mép phải thì dịch vào trong
+      for (const menu of root.querySelectorAll('.note-paper-menu, .note-part-menu')) {
+        menu.addEventListener('toggle', () => {
+          const pop = menu.querySelector('.note-paper-menu__pop, .note-part-menu__pop');
+          if (!pop || !menu.open) return;
+          pop.style.left = '';
+          const over = menu.getBoundingClientRect().left + pop.offsetLeft + pop.offsetWidth + 8 - document.body.getBoundingClientRect().right;
+          if (over > 0) pop.style.left = `${pop.offsetLeft - Math.ceil(over)}px`;
+        });
+      }
 
       let dirty = false;
       let viewMode = form.dataset.initialMode || (form.dataset.noteId ? 'read' : 'write');
@@ -788,6 +798,8 @@
           refreshPreview();
         });
         previewEl.addEventListener('dblclick', (e) => {
+          // Nhấp đúp vào chữ là để chọn từ (tạo thẻ, tra từ); chỉ nhấp đúp vào chỗ trống mới sang Viết
+          if (pickedInPreview().word) return;
           if (e.target && e.target.closest('.note-img, .md-mermaid__head, .md-mermaid__actions, details, summary, a, button, input, label')) return;
           applyViewMode('write');
         });
@@ -925,7 +937,22 @@
         syncLive({ animate: true });
       });
 
+      /** Chữ đang bôi đen ở khung Đọc: { word, sentence }. */
+      function pickedInPreview() {
+        const sel = window.getSelection && window.getSelection();
+        if (!previewEl || !sel || !sel.rangeCount || sel.isCollapsed || !previewEl.contains(sel.anchorNode)) return { word: '', sentence: '' };
+        const word = N().cleanSelection(sel.toString());
+        return { word, sentence: word && TA.selCard ? TA.selCard.contextText(sel.getRangeAt(0), word) : '' };
+      }
+      const toCardBtn = form.querySelector('[data-note-to-card]');
+      if (toCardBtn && toCardBtn.addEventListener) toCardBtn.addEventListener('mousedown', (e) => e.preventDefault());   // giữ chữ đang bôi đen
       ctx.on('click', '[data-note-to-card]', () => {
+        if (viewMode === 'read') {
+          const p = pickedInPreview();
+          if (!p.word) { TA.ui.toast('Bôi đen 1–4 từ tiếng Anh trong bài trước đã', { type: 'info' }); return; }
+          TA.forms.vocab({ preset: { word: p.word, example: p.sentence }, date: form.elements.date.value || U.todayISO() });
+          return;
+        }
         const start = bodyEl ? bodyEl.selectionStart : 0;
         const end = bodyEl ? bodyEl.selectionEnd : 0;
         const selected = bodyEl && end > start ? bodyEl.value.slice(start, end) : '';

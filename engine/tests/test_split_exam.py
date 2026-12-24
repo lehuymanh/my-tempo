@@ -180,5 +180,5 @@ def test_full_frame_kept_beside_a_crop_and_dropped_by_a_manual_capture(video: Pa
     assert save_frame(video, 4, png, full=True) == "mock_assets/q4_full.png"
     assert client.get("/api/exam/frame", params={**params, "full": 1}).status_code == 200
     assert client.post("/api/exam/frame", params=params, content=png).status_code == 200
-    assert client.get("/api/exam/frame", params={**params, "full": 1}).status_code == 404
+    assert client.get("/api/exam/frame", params={**params, "full": 1}).status_code == 204
     assert client.get("/api/exam/frame", params=params).status_code == 200

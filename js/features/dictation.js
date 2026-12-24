@@ -889,7 +889,12 @@
         if (!seg) continue;
         const chosen = run.lastTyped[i] || '(không gõ)';
         const m = ex.mistakes.find((x) => x.dictation && x.dictation.id === rec.id && x.dictation.i === i);
-        if (m) { Object.assign(m, { q: seg.text, chosen, answer: seg.text, fixed: false }); updated += 1; } else {
+        if (m) {
+          const was = `${m.q}|${m.chosen}`;
+          const reopened = m.fixed && (run.best[i] ?? 0) < E.PARAMS.PASS;
+          Object.assign(m, { q: seg.text, chosen, answer: seg.text, fixed: false });
+          if (reopened || was !== `${m.q}|${m.chosen}`) updated += 1;
+        } else {
           ex.mistakes.push({ ...TA.exercises.newMistake({ q: seg.text, errorType: 'listening', chosen, answer: seg.text }), dictation: { id: rec.id, i } });
           added += 1;
         }
@@ -899,7 +904,7 @@
       ex.doneAt = today;
       ex.updatedAt = new Date().toISOString();
     }, { quiet: true });
-    toast(`Đã ghi ${added + updated} lỗi nghe vào Sổ lỗi sai`, { action: { label: 'Mở sổ', run: () => TA.router.navigate('/mistakes') } });
+    toast(added + updated ? `Đã ghi ${added + updated} lỗi nghe vào Sổ lỗi sai` : 'Các lỗi của lượt này đã có trong Sổ lỗi sai', { action: { label: 'Mở sổ', run: () => TA.router.navigate('/mistakes') } });
     return { added, updated };
   }
 
@@ -1255,9 +1260,9 @@
       const token = {};
       micPending = token;
       let stream;
-      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (err) {
         if (micPending === token) micPending = null;
-        toast('Không mở được micro. Cho phép trình duyệt dùng micro rồi thử lại.', { type: 'error', timeout: 6000 });
+        toast(TA.swRecorder ? TA.swRecorder.micError(err).message : 'Không mở được mic.', { type: 'error', timeout: 6000 });
         return;
       }
       // Rời trang (unmount huỷ token) hoặc lượt đã đổi trong lúc chờ quyền mic: tắt mic vừa được cấp, không ghi

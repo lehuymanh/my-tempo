@@ -1649,12 +1649,14 @@
         root.querySelectorAll('[data-keep]').forEach((el) => { if (keep[el.dataset.keep] != null) el.scrollTop = keep[el.dataset.keep]; });
       }
 
-      // Tiêu điểm: đổi màn (câu, Part, Directions, Review…) thì về tiêu đề câu; hộp xác nhận: nút Nộp bài
+      // Tiêu điểm: đổi màn (câu, Part, Directions, Review…) thì về tiêu đề câu; hộp xác nhận: nút Nộp bài; đóng hộp: nút Finish test
       const cur = its[run.idx];
       const key = `${run.phase}|${run.section}|${cur ? cur.screen : ''}|${run.part}`;
       if (key !== ui.lastKey) {
+        const back = String(ui.lastKey || '').startsWith('confirm|');   // vừa đóng hộp "Nộp bài?": về nút Finish test đã mở nó
         ui.lastKey = key;
-        const el = run.phase === 'confirm' ? root.querySelector('[data-dialog-ok]') : root.querySelector('[data-exam-heading]');
+        const el = run.phase === 'confirm' ? root.querySelector('[data-dialog-ok]')
+          : (back && root.querySelector('[data-cmd="ask"]')) || root.querySelector('[data-exam-heading]');
         if (el) el.focus({ preventScroll: true });
       }
     },

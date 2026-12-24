@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Annotated, Any
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
@@ -245,7 +246,8 @@ def _phone_summary(level: dict[str, Any] | None, raw_words: list[dict[str, Any]]
         flags.append({**f, "heard_ipa": heard_ipa, "word_pos": position.get(f.get("word_index"))})
     return {
         "status": level.get("status"),
-        "reason": level.get("reason"),
+        # Analyses saved by older versions carry the model's path on this computer.
+        "reason": re.sub(r"\s*\([^()]*[/\\][^()]*\)", "", level.get("reason") or "") or None,
         "coverage": level.get("coverage"),
         "precision": (level.get("calibration") or {}).get("flag_precision"),
         "flags": flags,

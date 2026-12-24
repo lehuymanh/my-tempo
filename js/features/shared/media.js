@@ -13,6 +13,7 @@
 
   const MAX = 320;
   const NOTE_MAX = 1280;
+  const BAD_IMAGE = 'Tệp này không phải ảnh hoặc đã hỏng. Chọn ảnh JPG, PNG hoặc WebP khác.';
   const ACCEPT = /^image\/(png|jpe?g|webp|gif|bmp|avif)$/i;
   const urls = new Map(); // id tệp → object URL (dùng lại khi trang vẽ lại, không nháy ảnh)
 
@@ -24,7 +25,7 @@
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Không đọc được ảnh này.')); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(BAD_IMAGE)); };
       img.src = url;
     });
   }
@@ -35,7 +36,7 @@
     if (!file || !ACCEPT.test(file.type || '')) throw new Error('Chỉ nhận ảnh JPG, PNG, WebP hoặc GIF.');
     const src = await decode(file);
     const w0 = src.width || src.naturalWidth, h0 = src.height || src.naturalHeight;
-    if (!w0 || !h0) throw new Error('Không đọc được ảnh này.');
+    if (!w0 || !h0) throw new Error(BAD_IMAGE);
     const k = Math.min(1, max / Math.max(w0, h0));
     const w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
     const canvas = document.createElement('canvas');

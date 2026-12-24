@@ -56,6 +56,7 @@ UNATTENDED = (
     "reply with one short line in Vietnamese."
 )
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+TERMINAL = "PowerShell" if os.name == "nt" else "Terminal"
 
 Argv = list[str]
 
@@ -121,11 +122,12 @@ def status(argv: Argv | None) -> dict[str, Any]:
     info = info if isinstance(info, dict) else {}
     out["logged_in"] = bool(info.get("loggedIn"))
     if not out["logged_in"]:
-        out["problem"] = "Claude Code chưa đăng nhập. Mở PowerShell, gõ claude rồi đăng nhập."
+        out["problem"] = f"Claude Code chưa đăng nhập. Mở {TERMINAL}, gõ claude rồi đăng nhập."
     elif info.get("authMethod") != "claude.ai":
         out["problem"] = (
-            "Claude Code đang đăng nhập bằng tài khoản API (tính phí), không phải gói Claude. "
-            "Đăng nhập lại bằng tài khoản claude.ai để chấm theo gói."
+            "Claude Code trên máy đang đăng nhập bằng tài khoản API (tính phí theo lượt), nên Nhịp "
+            f"không tự chấm. Muốn chấm bằng gói Claude: mở {TERMINAL}, gõ claude auth login và "
+            "chọn tài khoản claude.ai."
         )
     else:
         out["plan"] = info.get("subscriptionType")

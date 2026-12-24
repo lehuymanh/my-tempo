@@ -782,7 +782,7 @@ test('Màn chép (vm, mở bằng index.html): giới thiệu → câu → kiể
   const m1 = ex.mistakes.find((m) => m.dictation.i === 1);
   assert.deepEqual([m1.q, m1.chosen, m1.answer, m1.errorType, m1.fixed], ['Almost. The chairs just arrived.', "I'm sorry", 'Almost. The chairs just arrived.', 'listening', true]);
   assert.equal(ex.mistakes.find((m) => m.dictation.i === 0).chosen, 'is the venue reddy');
-  P.logMistakes(rec);
+  assert.deepEqual(plain(P.logMistakes(rec)), { added: 0, updated: 0 }, 'bấm lần hai: không có gì mới (M31)');
   assert.equal(st().exercises.filter((e) => e.title === ex.title).length, 1, 'ghi lại thì cập nhật, không tạo bài thứ hai');
   assert.equal(ex.mistakes.length, 2);
   // Mở lại #/dictation/:id (không ?i=): về màn giới thiệu
