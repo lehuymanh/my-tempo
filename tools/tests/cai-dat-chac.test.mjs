@@ -290,7 +290,7 @@ test('Danh sách thư mục mã: một danh sách cho gói zip, trình cài mộ
 });
 
 test('prunable: chỉ tệp trong thư mục mã; không bao giờ dữ liệu học, tệp tạm, mô hình, môi trường Python, tệp riêng', () => {
-  for (const r of ['js/cu.js', 'tools/cu.mjs', 'docs/cu.md', 'engine/src/cu.py', 'content/schema/cu.json', 'assets/cu.png', '.claude/skills/them-bai-hoc/cu.md']) assert.equal(prunable(r), true, r);
+  for (const r of ['js/cu.js', 'tools/cu.mjs', 'docs/cu.md', 'tools/evals/golden/x/tai-lieu/b/de.pdf', 'engine/src/cu.py', 'content/schema/cu.json', 'assets/cu.png', '.claude/skills/them-bai-hoc/cu.md']) assert.equal(prunable(r), true, r);
   for (const r of ['index.html', 'README.md', 'data/content.js', 'du-lieu/nhip.db', 'tai-lieu/a.pdf', 'content/sessions/a/session.json', 'content/_inbox/x.pdf',
     'engine/.venv/lib/x.py', 'engine/src/__pycache__/x.pyc', 'engine/src/models/m.bin', 'js/du-lieu/x', 'tools/.tmp/x', 'tools/node_modules/a.js',
     'js/a.private.json', '.claude/settings.local.json', 'docs/thu-nghiem/a.md', 'js/../du-lieu/nhip.db', 'js//x', '.nhip-cai-dat.json', 'jsx/a.js', 'engine/data/x']) {
