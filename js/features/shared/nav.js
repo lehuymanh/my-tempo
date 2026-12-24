@@ -13,6 +13,7 @@
  *   TA.nav.badge(page, state)      số trên mục (đã nhớ đệm, xem dưới)
  *   TA.nav.invalidate()            dữ liệu vừa đổi: tính lại số ở lần hỏi sau
  *   TA.nav.subnav(page, state)     thanh các trang cùng nhóm, đặt đầu trang (app.js qua TA.router.setPageTop)
+ *   TA.nav.reveal(bar)             màn hẹp: cuộn thanh đó tới trang đang mở (app.js gọi sau mỗi lần vẽ trang)
  *   TA.nav.khacItems()             mục của menu Khác: trang của nhóm Khác, rồi hướng dẫn và sao lưu
  *
  * Số trên mục (thẻ cần ôn, lỗi chưa sửa…) tính từ cả kho dữ liệu, nên nhớ đệm theo phiên bản dữ liệu và ngày: vẽ lại
@@ -109,6 +110,15 @@
     </nav>`;
   }
 
+  /** Màn hẹp: thanh cuộn ngang và về đầu mỗi lần vẽ trang. Đưa trang đang mở vào giữa để thấy nó và các mục hai bên. */
+  function reveal(bar) {
+    const cur = bar && bar.querySelector('[aria-current="page"]');
+    if (!cur || bar.scrollWidth <= bar.clientWidth) return;
+    const a = cur.getBoundingClientRect();
+    const left = a.left - bar.getBoundingClientRect().left + bar.scrollLeft;
+    bar.scrollLeft = Math.max(0, left - (bar.clientWidth - a.width) / 2);
+  }
+
   // ---------- Menu Khác ----------
   const EXTRAS = [
     { href: 'huong-dan.html', icon: 'book', label: 'Hướng dẫn sử dụng' },
@@ -123,5 +133,5 @@
     ];
   }
 
-  TA.nav = { sections, pagesOf, ownerOf, sectionOf, entry, badge, badgeText, sectionBadge, invalidate, subnav, khacItems };
+  TA.nav = { sections, pagesOf, ownerOf, sectionOf, entry, badge, badgeText, sectionBadge, invalidate, subnav, reveal, khacItems };
 })(window.TA);

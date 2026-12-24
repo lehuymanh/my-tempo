@@ -27,7 +27,7 @@
 | Lộ trình toàn diện, chặng 1 | Vá 19 lỗi (bảo mật, mất nháp và sao lưu, đua luồng, Windows/CI), tách `web/api.py` thành `web/routes/` | | Xong trên `main`, gộp cùng 2.7.2 |
 | Lộ trình toàn diện, chặng 2 | Phát âm US/UK trực tiếp, tập phát âm từ offline, đọc đúng số thứ tự và chữ viết tắt | | Xong trên `main`, gộp cùng 2.7.2; nút "Nghe chậm" theo 2.7.2 (mặc định 0,8×) |
 | Lộ trình toàn diện, chặng 3–5 | Luyện đề & Listening; Nói & Viết; khép kín bốn kỹ năng (chi tiết: `docs/ke-hoach-v8-hoan-thien-toan-dien.md` mục 4) | | Chưa gộp; đối chiếu lại với các bản 2.5.0–2.7.2 trước khi làm |
-| Kiểm thử người học mới | Bấm mọi nút, 43 kịch bản theo 6 vai cho Ghi chép, Chép chính tả & shadowing, Luyện đề & Nói Viết; chỉ tìm lỗi, chưa sửa (`docs/thu-nghiem/2026-12-23-nguoi-hoc-moi/ket-qua.md`) | | Xong phần tìm lỗi (24/12): 3 P0, 3 P1, 20 P2, 17 P3; chưa sửa |
+| Kiểm thử người học mới | Bấm mọi nút, 43 kịch bản theo 6 vai cho Ghi chép, Chép chính tả & shadowing, Luyện đề & Nói Viết; chỉ tìm lỗi, chưa sửa (`docs/thu-nghiem/2026-12-23-nguoi-hoc-moi/ket-qua.md`) | | Xong phần tìm lỗi (24/12): 3 P0, 3 P1, 20 P2, 17 P3; đã sửa 6 lỗi P0, P1 (M1–M6), còn P2, P3 |
 | CI theo sau | Bốn việc ở mục CI bên dưới | | Chưa bắt đầu |
 | Phát hành | `2.5.0` | #59 | Phiên bản và `CHANGELOG.md` đã gộp; chờ người học duyệt rồi gắn tag `v2.5.0` |
 

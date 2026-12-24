@@ -492,7 +492,7 @@
     id: 'practice', path: '/de-sach', ...page,
     nav: {
       section: 'luyen', label: 'Đề & sách', icon: 'clipboard', order: 40, keywords: 'bai tap de thi sach practice',
-      also: ['quiz', 'exam', 'mock-new', 'dictations', 'dictation', 'dictation-new'],
+      also: ['quiz', 'exam', 'mock-new'],
     },
   });
   // Đường cũ #/practice (liên kết đã lưu, gợi ý của trang chủ): cùng trang, không có mục điều hướng riêng

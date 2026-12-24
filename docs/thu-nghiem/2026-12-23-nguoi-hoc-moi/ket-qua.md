@@ -2,6 +2,8 @@
 
 Ngày 23–24/12/2026, trên commit `35e1789` (Nhịp 2.7.2 và phần "Chưa phát hành"). Đợt này **chỉ tìm lỗi, chưa sửa mã**. Thiết kế: `thiet-ke.md`; kịch bản: `README.md`.
 
+> **Cập nhật 24/12:** M1–M6 đã sửa, có bài kiểm thử ở `tools/tests/nguoi-hoc-moi.test.mjs` và đã thử lại trên trình duyệt thật (máy chủ và `index.html`). Phần dưới mô tả bản trước khi sửa. M7–M43 chưa sửa.
+
 ## 1. Kết luận
 
 **Chưa nên đưa bản này cho người học khác.** Có ba lỗi làm mất chữ trong Ghi chép, ghi âm shadowing không hoạt động, và người mới mở ra không có đề nào để làm.

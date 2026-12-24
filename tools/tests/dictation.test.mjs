@@ -803,7 +803,9 @@ test('Màn chép (vm, mở bằng index.html): giới thiệu → câu → kiể
   T.dictations.setProgress(st(), fresh.id, 0, { score: 0.5, at: `${T.util.addDays(today, -1)}T08:00:00` });
   assert.match(text(widget.render({ state: st(), today })), /1 câu đến lượt chép lại .*Ôn ngay/);
   assert.match(String(widget.render({ state: st(), today })), new RegExp(`href="#/dictation/${fresh.id}\\?on=1"`));
-  assert.ok(T.registry.commands().some((x) => x.id === 'dictation' && x.label === 'Chép chính tả'));
+  // Trang có mục điều hướng riêng; lệnh Ctrl K đi thẳng vào câu đến hạn hoặc bài dở (hai mục, hai tên)
+  assert.ok(T.registry.navItems().some((x) => x.id === 'dictations' && x.nav.label === 'Chép chính tả'));
+  assert.ok(T.registry.commands().some((x) => x.id === 'dictation' && x.label === 'Chép tiếp bài đang dở'));
   assert.deepEqual(fetched, [], 'mở bằng index.html: không fetch');
 });
 

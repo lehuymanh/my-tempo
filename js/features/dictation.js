@@ -807,7 +807,7 @@
       <header class="page-head">
         <div class="page-head__text">
           <h1 class="page-title">Chép chính tả</h1>
-          <p class="page-lede">Nghe từng câu, gõ lại, so từng từ. Câu chưa đạt quay lại hôm sau.</p>
+          <p class="page-lede">Nghe từng câu, gõ lại, so từng từ. Câu chưa đạt quay lại hôm sau. Chép xong một bài có mục Đọc theo (shadowing): nói theo, ghi âm rồi nghe lại.</p>
         </div>
         <div class="row-wrap"><a class="btn btn--primary" href="#/dictation/new">${TA.icon('plus')}Tạo từ video và phụ đề</a></div>
       </header>
@@ -905,6 +905,10 @@
   // ---------- Đăng ký trang ----------
   TA.registry.page({
     id: 'dictations', path: '/dictation', title: 'Chép chính tả',
+    nav: {
+      section: 'luyen', label: 'Chép chính tả', icon: 'headphones', order: 50, also: ['dictation', 'dictation-new'],
+      keywords: 'nghe chep dictation listening shadowing doc theo noi theo nhai giong',
+    },
     render: (ctx) => hubPage(ctx),
   });
 
@@ -928,6 +932,8 @@
       return segScreen(rec, ctx);
     },
     mount(root, ctx) {
+      // Vẽ lại màn Đọc theo (bắt đầu, dừng ghi; cửa sổ khác đồng bộ) không được tắt mic: chỉ dừng khi đã sang màn hay bài khác
+      if (!run || run.id !== ctx.params.id || run.phase !== 'done' || !run.shadow) stopShadow();
       const rec = D.get(ctx.state, ctx.params.id);
       if (!rec || !segList(rec).length) return;
       const rerender = () => ctx.rerender();
@@ -1012,9 +1018,7 @@
     },
     unmount() {
       player.dispose();
-      micPending = null;
-      stopRecording();
-      stopShadowAudio();
+      stopShadow();
       if (run && (run.phase === 'done' || run.phase === 'mark')) { revokeRecordings(); run = null; }
     },
   });
@@ -1203,12 +1207,14 @@
     if (run && run.recordings) for (const u of Object.values(run.recordings)) { try { URL.revokeObjectURL(u); } catch { /* bỏ qua */ } }
   }
 
+  /** Tắt mic, bản ghi và bản đang phát lại. */
+  function stopShadow() {
+    micPending = null;
+    stopRecording();
+    stopShadowAudio();
+  }
+
   function mountDone(root, ctx, rec, rerender) {
-    ctx.cleanup(() => {
-      micPending = null;
-      stopRecording();
-      stopShadowAudio();
-    });
     ctx.on('click', '[data-action="retry-wrong"]', () => {
       const wrong = runStats().wrong;
       const o = { mode: run.mode, ratio: run.ratio, hints: run.hints, speed: run.speed };
@@ -1258,15 +1264,16 @@
       if (stale) { stream.getTracks().forEach((t) => t.stop()); return; }
       const chunks = [];
       const r = new MediaRecorder(stream);
+      const mine = run;
       recorder = r;
       r.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
       r.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
         if (recorder === r) recorder = null;
-        if (!run || run.id !== rec.id) return;
+        if (!run || run !== mine) return;
         if (run.recordings[i]) URL.revokeObjectURL(run.recordings[i]);
         if (chunks.length) run.recordings[i] = URL.createObjectURL(new Blob(chunks, { type: r.mimeType || 'audio/webm' }));
-        run.recording = null;
+        if (run.recording === i) run.recording = null;   // đã chuyển sang ghi câu khác thì giữ trạng thái của câu đó
         rerender();
       };
       r.start();
@@ -1408,7 +1415,9 @@
   });
 
   TA.registry.command({
-    id: 'dictation', label: 'Chép chính tả', icon: 'headphones', group: 'Đi tới', order: 21,
+    // Trang Chép chính tả đã có dòng riêng (mục điều hướng); lệnh này đi thẳng vào câu đến hạn hoặc bài dở, không có thì ẩn
+    id: 'dictation', label: 'Chép tiếp bài đang dở', icon: 'headphones', group: 'Đi tới', order: 21,
+    hidden: () => { const st = TA.store.get(); return !st || (!D.dueSegments(st).length && !unfinished(st)); },
     keywords: 'chep chinh ta nghe dictation listening go lai',
     run() {
       const state = TA.store.get();

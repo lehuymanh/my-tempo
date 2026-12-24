@@ -646,6 +646,23 @@
         message: 'Bạn có thay đổi chưa lưu trong ghi chép. Rời trang mà không lưu?',
         confirmLabel: 'Rời trang',
       } : false), { keepDom: true });
+      // ctx.guard chỉ chặn chuyển trang trong ứng dụng; tải lại hoặc đóng cửa sổ thì trình duyệt hỏi
+      const onBeforeUnload = (e) => { if (dirty) e.preventDefault(); };
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('beforeunload', onBeforeUnload);
+        ctx.cleanup(() => window.removeEventListener('beforeunload', onBeforeUnload));
+      }
+
+      // Nội dung ghi chép lúc cửa sổ này bắt đầu sửa: tới lúc lưu mà bản trong kho đã khác thì cửa sổ khác vừa lưu.
+      // Ghim và kiểu giấy lưu ngay cả khi đang có chữ chưa lưu, nên không tính.
+      const contentOf = (n) => (n ? JSON.stringify(['kind', 'date', 'title', 'body', 'prompt', 'tags', 'parts', 'topic', 'targetWords'].map((k) => n[k] ?? '')) : '');
+      const stored = () => (curId ? N().get(TA.store.get(), curId) : null);
+      let base = contentOf(stored());
+      /** Lưu ngay phần thân (tích checklist, sửa sơ đồ) khi không có chữ chưa lưu. */
+      const saveBodyNow = (body) => {
+        TA.store.update((s) => N().update(s, curId, { body }), { quiet: true });
+        base = contentOf(stored());
+      };
 
       const saveFirst = () => {
         if (!dirty) return false;
@@ -764,7 +781,7 @@
           bodyEl.value = N().toggleChecklistLine(bodyEl.value, idx);
           if (wcEl) wcEl.textContent = `${N().wordCount(bodyEl.value)} từ`;
           if (curId && !dirty) {
-            TA.store.update((s) => N().update(s, curId, { body: bodyEl.value }), { quiet: true });
+            saveBodyNow(bodyEl.value);
           } else {
             setDirty(true);
           }
@@ -783,7 +800,7 @@
               bodyEl.value = nextMd;
               if (wcEl) wcEl.textContent = `${N().wordCount(nextMd)} từ`;
               if (curId && !dirty) {
-                TA.store.update((s) => N().update(s, curId, { body: nextMd }), { quiet: true });
+                saveBodyNow(nextMd);
               } else {
                 setDirty(true);
               }
@@ -948,7 +965,7 @@
       });
 
       const save = () => {
-        const curNote = curId ? N().get(TA.store.get(), curId) : null;
+        const curNote = stored();
         const rawParts = partsHidden
           ? partsHidden.value
           : (form.dataset.noteParts || (curNote && curNote.parts) || '');
@@ -969,13 +986,30 @@
           bodyEl?.focus();
           return;
         }
-        let saved = null;
-        setDirty(false);
-        TA.store.update((s) => {
-          saved = curId ? N().update(s, curId, data) : N().add(s, data);
-        });
-        TA.ui.toast(data.kind === 'journal' ? 'Đã lưu nhật ký' : 'Đã lưu ghi chép');
-        if (!curId && saved) ctx.setQuery({ id: saved.id, new: '', word: '' });
+        const write = (patch, msg, { asNew = !curId } = {}) => {
+          let saved = null;
+          setDirty(false);
+          TA.store.update((s) => { saved = asNew ? N().add(s, patch) : N().update(s, curId, patch); });
+          base = contentOf(stored());
+          TA.ui.toast(msg);
+          if (asNew && saved) ctx.setQuery({ id: saved.id, new: '', word: '' });
+        };
+        if (curId && !curNote) {
+          write(data, 'Ghi chép này đã bị xoá ở cửa sổ khác. Chữ của bạn được lưu thành ghi chép mới.', { asNew: true });
+          return;
+        }
+        if (curId && contentOf(curNote) !== base) {
+          TA.ui.confirm({
+            title: 'Ghi chép này vừa được sửa ở cửa sổ khác',
+            message: 'Bản sửa ở cửa sổ kia đã lưu. Lưu chữ bạn đang viết thành một ghi chép riêng để giữ cả hai bản?',
+            confirmLabel: 'Lưu thành bản riêng', cancelLabel: 'Để sau',
+          }).then((ok) => {
+            if (!ok) return;
+            write({ ...data, title: `${data.title.trim() || 'Ghi chép'} (bản thứ hai)`, sessionId: curNote.sessionId }, 'Đã lưu thành ghi chép riêng. Bản sửa ở cửa sổ kia vẫn còn.', { asNew: true });
+          });
+          return;
+        }
+        write(data, data.kind === 'journal' ? 'Đã lưu nhật ký' : 'Đã lưu ghi chép');
       };
 
       form.addEventListener('submit', (e) => { e.preventDefault(); save(); });

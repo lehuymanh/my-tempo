@@ -6,6 +6,12 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 Gộp hai chặng v8 làm trên nhánh `main` (14–15/12) vào nền 2.7.2.
 
+### Sáu lỗi nặng từ đợt thử người học mới (24/12)
+- **Ghi chép không mất chữ:** đang viết dở mà tải lại hoặc đóng cửa sổ thì trình duyệt hỏi trước; hai cửa sổ cùng sửa một ghi chép thì bản lưu sau thành ghi chép riêng thay vì đè lên bản trước; ghi chép đã bị xoá ở cửa sổ khác thì chữ đang viết được lưu thành ghi chép mới.
+- **Đọc theo (shadowing) ghi âm được trở lại:** trước đây bấm Ghi âm là tự dừng ngay, bản ghi rỗng. Bấm ghi câu khác khi câu trước chưa dừng thì câu trước được giữ.
+- **Buổi học mới không bị thêm hai lần** khi đang mở hai cửa sổ: buổi, từ, bài tập, bài chép từ nội dung lớp có id cố định theo nội dung.
+- **Chép chính tả có mục riêng trong nhóm Luyện**; `Ctrl K` tìm được bằng "shadowing", "đọc theo", "nói theo"; lệnh cũ đổi tên thành "Chép tiếp bài đang dở". Trên điện thoại thanh trang của nhóm tự cuộn tới trang đang mở.
+
 ### Từ điển Hình ảnh
 - **Một viền mảnh** ôm cả từ lẫn nghĩa của từ đang chọn (thay viền kép dày); không còn đè lên từ hay nghĩa bên cạnh.
 - **Đường nối vuông góc** từ ô từ tới đúng hình, không bao giờ cắt chữ, nghĩa hay con số; hình của từ khác (đang tối) thì né khi vòng gần. Gói sách 4800 mới có thêm `target` (đúng vật của từ trong tranh lớn); bản Nhịp cũ bỏ qua trường này.
