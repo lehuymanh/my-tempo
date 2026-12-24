@@ -33,7 +33,7 @@ const FILES = [
   'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/notes.js',
   ...(fs.existsSync(path.join(ROOT, 'js/domain/mermaid-lite.js')) ? ['js/domain/mermaid-lite.js'] : []),
   'js/domain/stats.js', 'js/domain/backup.js', 'js/domain/content-sync.js',
-  'js/domain/seed.js', 'js/domain/exam.js', 'js/domain/dictation-engine.js', 'js/domain/dict.js', 'js/domain/vocab-packs.js', 'js/domain/visual-dict.js', 'js/domain/contexts.js', 'js/domain/subtitles.js', 'js/domain/sw.js', 'js/domain/sw-guide.js', 'js/domain/sw-marker.js',
+  'js/domain/seed.js', 'js/domain/first-session.js', 'js/domain/exam.js', 'js/domain/dictation-engine.js', 'js/domain/dict.js', 'js/domain/vocab-packs.js', 'js/domain/visual-dict.js', 'js/domain/contexts.js', 'js/domain/subtitles.js', 'js/domain/sw.js', 'js/domain/sw-guide.js', 'js/domain/sw-marker.js',
 ];
 
 const RUN = new WeakMap(); // TA → hàm chạy thêm mã trong cùng ngữ cảnh vm
