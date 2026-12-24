@@ -1235,8 +1235,10 @@ export async function selftest(only = []) {
 
 // ---------- CLI ----------
 // Bản sao mới chưa được tin cậy: `claude -p` bỏ qua permissions.allow trong .claude/settings.json của nó
-// (hook và allowed-tools của skill vẫn chạy), còn acceptEdits chỉ cho sửa tệp. Lệnh được phép truyền bằng --allowedTools.
-export const ALLOWED_TOOLS = ['Bash(node tools/content.mjs *)', 'Bash(npm run *)', 'Bash(npm test)'];
+// (hook vẫn chạy; lời gọi skill và tool MCP thì bị từ chối), còn acceptEdits chỉ cho sửa tệp. Quyền truyền bằng --allowedTools,
+// đúng những gì .claude/settings.json của dự án cho sẵn, cộng skill them-bai-hoc.
+export const ALLOWED_TOOLS = ['Bash(node tools/content.mjs *)', 'Bash(npm run *)', 'Bash(npm test)',
+  'Skill(them-bai-hoc)', 'mcp__nhip__nhip_status', 'mcp__nhip__nhip_list_sessions', 'mcp__nhip__nhip_get_session'];
 const HELP =`Eval cho harness agent (Nhịp TOEIC). Hướng dẫn: tools/evals/README.md
 
   node tools/evals/grade.mjs list

@@ -13,6 +13,14 @@ Gộp hai chặng v8 làm trên nhánh `main` (14–15/12) vào nền 2.7.2.
 - Trang sách viết **nghĩa gọn** (`viGon`, gói 4800 mới) cho vừa ô; danh sách từ, thẻ học và tìm kiếm vẫn giữ nghĩa đầy đủ.
 - Nghĩa Việt dài không nới đè sang từ bên cạnh hay lên chính từ của nó; dòng tổng quan không còn làm trang tràn ngang trên điện thoại.
 
+### Từ vựng
+- **Gỡ bộ 400 từ có sẵn** (10 Stage chọn theo sách *4800 Visual TOEIC Words*): Nhịp không phát hành danh sách từ kèm nghĩa theo sách. Từ bạn đã nhập vào sổ và lịch ôn được giữ nguyên. Vẫn nhập được CSV/Anki và bộ từ theo sách của chính bạn.
+
+### Trợ lý AI
+- **Nút "Nhờ AI tìm đề"** cho người chưa có tài liệu: chọn phần muốn luyện và mức điểm, AI tìm trên web và gợi ý tối đa 8 đề có nhãn Chính thức, Miễn phí hoặc Chưa rõ nguồn. Nhịp bỏ liên kết không có trong kết quả tìm kiếm và bản chép của sách đang bán; không tự tải đề.
+- **Nút "Nhờ AI soạn bài"** ở trang Gửi tài liệu: Nhịp gọi Claude Code trên máy bạn (gói Claude của bạn) đọc tệp Word, PDF (cả bản scan), Excel, PowerPoint, văn bản, ảnh chụp đề rồi thêm bài học, từ vựng, bài tập vào đúng buổi. Có tiến độ, nút Dừng, báo cáo và đối chiếu với tệp gốc. Hỏi đồng ý trước khi gửi; AI chỉ đọc được tệp bạn chọn, không chạy lệnh, không ghi đè đáp án.
+- Claude Code thêm bài không còn dừng giữa chừng vì công cụ MCP bị chặn quyền: trong thư mục Nhịp, MCP `nhip` chỉ để xem, việc ghi làm bằng lệnh. Claude Desktop, Codex, Cursor, VS Code và máy không cài Node.js vẫn có đủ công cụ.
+
 ### Phát âm từ vựng
 - Nút chọn giọng **US / UK** trực tiếp trên thẻ ôn, bảng từ, khối từ điển và Từ điển Hình ảnh; nút "Nghe chậm" có thêm mức `0,75×` và `0,85×`.
 - Nút "Nghe chậm" mặc định **0,9×** (trước là 0,8×); đổi trong Cài đặt → Phát âm (0,6× đến 0,9×). Mức đã tự chọn được giữ.

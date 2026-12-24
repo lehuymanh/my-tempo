@@ -2197,7 +2197,7 @@ dialog.mm-lightbox-dialog::backdrop {
 }
 
 /* ==========================================================================
-   Chặng P2 — Mistake Drill, Ghi chú 1 dòng, Audio Loop A–B, CSV/Anki & Bộ từ gốc TOEIC (400 từ)
+   Chặng P2 — Mistake Drill, Ghi chú 1 dòng, Audio Loop A–B, CSV/Anki & bộ từ theo sách
    (tuân chuẩn emilkowalski/skills: chỉ dùng token, ease-out <= 300 ms,
    @media (hover: hover), phản hồi nhấn scale(0.97), 375 px không tràn ngang)
    ========================================================================== */
@@ -2304,7 +2304,7 @@ dialog.mm-lightbox-dialog::backdrop {
 }
 .note-source__link svg { flex: none; }
 
-/* P2.3 Nhập CSV/TSV/Anki có xem trước cột & Bộ từ gốc TOEIC (400 từ) */
+/* P2.3 Nhập CSV/TSV/Anki có xem trước cột & bộ từ theo sách */
 .csv-preview {
   border: 1px solid var(--line);
   border-radius: var(--r-md);
@@ -2333,7 +2333,6 @@ dialog.mm-lightbox-dialog::backdrop {
 
 .packs-list { display: grid; gap: var(--sp-5); }
 .packs-list section { display: grid; gap: var(--sp-3); align-content: start; }
-.pack-section__title { font-size: var(--fs-lg); font-weight: 600; margin: 0; color: var(--ink); }
 .pack-card {
   display: grid;
   gap: var(--sp-2);
@@ -2354,28 +2353,6 @@ dialog.mm-lightbox-dialog::backdrop {
 .pack-card__meta { flex: 1 1 220px; min-width: 0; display: grid; gap: 3px; }
 .pack-card__title { font-size: var(--fs-md); font-weight: 600; margin: 0; color: var(--ink); }
 .pack-card__actions { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
-.pack-card__details summary {
-  cursor: pointer;
-  min-height: 28px;
-  display: inline-flex;
-  align-items: center;
-  color: var(--accent-text);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-}
-.pack-card__words {
-  margin-top: var(--sp-2);
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--sp-1) var(--sp-3);
-  padding-top: var(--sp-2);
-  border-top: 1px solid var(--line);
-}
-.pack-card__word {
-  font-size: var(--fs-xs);
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
 
 /* P2.4 Thanh tốc độ & lặp đoạn Audio Loop A–B */
 .ab-loop {
@@ -2435,7 +2412,6 @@ dialog.mm-lightbox-dialog::backdrop {
 @media (max-width: 480px) {
   .quick-note__row { flex-wrap: wrap; }
   .quick-note__input { flex: 1 1 180px; }
-  .pack-card__words { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ==========================================================================

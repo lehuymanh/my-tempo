@@ -23,8 +23,8 @@ function tmpProject() {
   return { dir, root };
 }
 
-function client(root, env = {}) {
-  const p = spawn(process.execPath, [path.join(root, 'tools', 'mcp-server.mjs')], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, NHIP_TODAY: '2026-10-01', ...env } });
+function client(root, env = {}, args = []) {
+  const p = spawn(process.execPath, [path.join(root, 'tools', 'mcp-server.mjs'), ...args], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, NHIP_TODAY: '2026-10-01', ...env } });
   let buf = '', id = 0;
   const pend = new Map();
   p.stdout.setEncoding('utf8');
@@ -211,4 +211,45 @@ test('MCP: "params": null không làm initialize, prompts/get, resources/read tr
     await c.close();
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
+});
+
+test('MCP --chi-doc (Claude Code trong dự án): chỉ còn tool được phép sẵn và nhip_learner_insights; mọi chỉ dẫn trỏ tới lệnh, không nhắc tool ghi', { timeout: 60000 }, async () => {
+  const { dir, root } = tmpProject();
+  const c = client(root, {}, ['--chi-doc']);
+  try {
+    const init = await c.req('initialize', { protocolVersion: '2025-06-18' });
+    assert.match(init.result.instructions, /node tools\/content\.mjs/);
+    const tools = (await c.req('tools/list')).result.tools;
+    assert.deepEqual(tools.map((t) => t.name), ['nhip_status', 'nhip_list_sessions', 'nhip_get_session', 'nhip_learner_insights']);
+    assert.ok(tools.every((t) => t.annotations.readOnlyHint === true));
+
+    // Tool bị ẩn mà vẫn gọi: không ghi gì, lỗi nêu đúng lệnh thay thế
+    const r = await c.call('nhip_create_session', { date: '2026-10-01', title: 'Thử' });
+    assert.equal(r.isError, true);
+    assert.match(r.content[0].text, /node tools\/content\.mjs new/);
+    assert.deepEqual(fs.readdirSync(path.join(root, 'content', 'sessions')), []);
+
+    // Gợi ý bước tiếp và prompt không dẫn tới tool đã ẩn
+    const inbox = path.join(root, 'content', '_inbox', '2026-10-01');
+    fs.mkdirSync(inbox, { recursive: true });
+    fs.writeFileSync(path.join(inbox, 'btvn.txt'), '101. The report is due ___ Friday.\n');
+    const st = await c.call('nhip_status');
+    assert.ok(st.structuredContent.next.length);
+    assert.deepEqual(JSON.parse(st.content[0].text), st.structuredContent, 'text vẫn là đúng JSON của structuredContent');
+    const texts = [init.result.instructions, st.structuredContent.next.join(' ')];
+    for (const p of (await c.req('prompts/list')).result.prompts) texts.push((await c.req('prompts/get', { name: p.name })).result.messages[0].content.text);
+    for (const t of tools) texts.push(t.description);
+    const hidden = /nhip_(read_material|create_session|save_draft|set_answers|publish|lookup_word|create_dictation|create_mock|fill_mock)/;
+    for (const t of texts) assert.doesNotMatch(t, hidden);
+  } finally {
+    await c.close();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('.mcp.json của dự án chạy nhip với --chi-doc, và mọi tool nó đưa ra đều được phép sẵn (trừ nhip_learner_insights: đọc dữ liệu học, phải hỏi)', () => {
+  const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, '.mcp.json'), 'utf8')).mcpServers.nhip;
+  assert.deepEqual(cfg.args, ['tools/mcp-server.mjs', '--chi-doc']);
+  const allow = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8')).permissions.allow;
+  assert.deepEqual(allow.filter((x) => x.startsWith('mcp__nhip__')).sort(), ['mcp__nhip__nhip_get_session', 'mcp__nhip__nhip_list_sessions', 'mcp__nhip__nhip_status']);
 });
