@@ -34,12 +34,12 @@ Nhịp là cuốn sổ học TOEIC cho **một người học**: ghi lại từn
 | --- | --- |
 | **Lịch & buổi học** | Lịch lớp theo tuần, mục tiêu trước buổi, ghi chú Cornell, tự đánh giá cuối buổi |
 | **Từ vựng** | Thẻ ôn giãn cách **FSRS-6**; nhập CSV/TSV/Anki; bôi đen để tạo thẻ ngay trong bài; từ điển offline 11.420 từ (IPA Mỹ/Anh, họ từ, CEFR) |
-| **Listening & Reading** | Bài tập Part 1–7 có chấm điểm; lặp đoạn nghe A–B ở 0,75× / 1× / 1,15×; sổ lỗi sai và **Mistake Drill** (đúng ở 2 ngày khác nhau mới tính là đã vững) |
+| **Listening & Reading** | Bài tập Part 1–7 có chấm điểm; lặp đoạn nghe A–B ở 0,75× / 1× / 1,15×; sổ lỗi sai và **Luyện lại câu sai** (đúng ở 2 ngày khác nhau mới tính là đã vững) |
 | **Chép chính tả** | Nghe chép từng câu từ bài nghe, video kèm phụ đề hoặc YouTube nhúng |
 | **Thi thử** | Phòng thi 100/200 câu giống thi thật, dựng đề từ PDF, khoá đáp án, xuất CSV/XLSX |
 | **Nói & Viết** | Phòng luyện Speaking Q1–Q11 (ghi âm 16 kHz) và Writing Q1–Q8; tự chấm theo rubric ETS hoặc nhờ trợ lý AI chấm; dựng đề Speaking từ video bạn có |
 | **Từ điển Hình ảnh** | Xem trang sách *4800 Visual TOEIC Words* của chính bạn đã Việt hoá, thêm từ trên tranh vào thẻ ôn; nhập cả cuốn bằng một tệp gói |
-| **Tiến độ** | Điểm ước tính L/R (`/495`), S/W (`/200`); **ROI Coach** gợi ý 1–2 việc tăng điểm nhiều nhất hôm nay; tổng kết tuần |
+| **Tiến độ** | Điểm ước tính L/R (`/495`), S/W (`/200`); **Gợi ý hôm nay** chọn 1–2 việc nên làm trước; tổng kết tuần |
 | **An toàn dữ liệu** | Tự sao lưu mỗi ngày, xuất/nhập bản sao lưu, tuỳ chọn sao lưu vào thư mục OneDrive/Google Drive trên máy |
 
 ## Cài đặt
@@ -93,7 +93,7 @@ Xong, mở mục **Nói & Viết** và bấm **Kiểm tra lại**.
 
 1. **Thiết lập (2 phút):** vào **Cài đặt**, đặt điểm mục tiêu, ngày thi và lịch lớp (ví dụ T2–T4–T6, 19:00), rồi bấm **Tạo lịch buổi học**.
 2. **Mỗi buổi học:** mở buổi trên **Lịch học**, ghi mục tiêu, ghi chú Cornell, thêm từ mới, làm bài tập; cuối buổi tự đánh giá.
-3. **Mỗi ngày (15–30 phút):** xem gợi ý của **ROI Coach** ở Trang chủ, ôn thẻ từ đến hạn trong **Ôn tập**, xử lý câu hay sai ở **Mistake Drill**, luyện thêm **Nói & Viết**.
+3. **Mỗi ngày (15–30 phút):** xem **Gợi ý hôm nay** ở Trang chủ, ôn thẻ từ đến hạn trong **Ôn tập**, xử lý câu hay sai ở **Sổ lỗi sai**, luyện thêm **Nói & Viết**.
 4. **Muốn xem thử trước:** bấm **Xem thử với dữ liệu mẫu** ở Trang chủ (xoá được trong Cài đặt).
 
 **Phím tắt hay dùng:** `Ctrl K` hoặc `/` tìm nhanh · `Alt M` tra từ · khi ôn thẻ `Space` lật, `1`–`4` chấm · khi làm bài `A`–`D` chọn, `Enter` kiểm tra.

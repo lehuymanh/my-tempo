@@ -51,7 +51,7 @@
   }
 
   function sourceBadge(item) {
-    if (item.source === 'session') return { cls: 'chip--warn', label: 'Cornell buổi học', icon: 'book' };
+    if (item.source === 'session') return { cls: 'chip--warn', label: 'Ghi chú buổi học', icon: 'book' };
     if (item.kind === 'journal') return { cls: 'chip--accent', label: 'Nhật ký', icon: 'pen' };
     if (N().isVocabNote && N().isVocabNote(item)) return { cls: 'chip--info', label: 'Từ vựng', icon: 'cards' };
     return { cls: 'chip--outline', label: 'Bài học', icon: 'file' };
@@ -163,7 +163,7 @@
         })}
         ${item.topic ? html`<span class="note-topic-badge">${item.topic}</span>` : ''}
         ${chk.total > 0 ? html`<span class="note-check-badge num${chk.done === chk.total ? ' is-complete' : ''}" title="Tiến độ checklist">${TA.icon('check', { size: 12 })}${chk.done}/${chk.total}</span>` : ''}
-        ${item.kind === 'journal' && tgtN ? html`<span class="xs muted num">${hitN}/${tgtN} FSRS</span>` : ''}
+        ${item.kind === 'journal' && tgtN ? html`<span class="xs muted num">đã dùng ${hitN}/${tgtN} từ đang học</span>` : ''}
         <span class="note-row__wc xs muted num">${item.wordCount || 0} từ</span>
         <span class="chip ${badge.cls}">${badge.label}</span>
         ${item.source === 'session' ? html`<span class="xs muted" aria-hidden="true">${TA.icon('arrow-right', { size: 13 })}</span>` : ''}
@@ -210,7 +210,7 @@
       <header class="page-head">
         <div class="page-head__text">
           <h1 class="page-title">Ghi chép</h1>
-          <p class="page-lede">Mục ghi chép cá nhân, nhật ký tiếng Anh và ghi chú Cornell từ buổi học ở cùng một nơi.</p>
+          <p class="page-lede">Mục ghi chép cá nhân, nhật ký tiếng Anh và ghi chú từ buổi học ở cùng một nơi.</p>
         </div>
         <div class="page-actions">
           <span class="xs note-save-hint" data-note-dirty hidden>Chưa lưu</span>
@@ -456,7 +456,7 @@
 
               <div class="note-targets-wrap">
                 <div class="note-targets__head">
-                  <span class="small" style="font-weight:500">Từ FSRS nên dùng thử <span class="muted num" data-note-hit-count>(Đã dùng ${usedSet.size}/${targets.length})</span></span>
+                  <span class="small" style="font-weight:500">Từ đang học nên dùng thử <span class="muted num" data-note-hit-count>(Đã dùng ${usedSet.size}/${targets.length})</span></span>
                   <button type="button" class="btn btn--ghost btn--sm" data-refresh-targets>${TA.icon('spark', { size: 14 })}Đổi từ gợi ý</button>
                 </div>
                 <div class="note-targets" data-targets-box>
@@ -481,7 +481,7 @@
                   <span class="note-tool__lbl">Ảnh</span>
                   <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" data-note-img-input>
                 </label>
-                <button type="button" class="note-tool" data-mm-toggle title="Mở Studio Sơ đồ Mermaid (nhập .mmd/.md, Mindmap, Flowchart, Timeline)" aria-label="Sơ đồ Mermaid">
+                <button type="button" class="note-tool" data-mm-toggle title="Vẽ sơ đồ (nhập .mmd/.md, Mindmap, Flowchart, Timeline)" aria-label="Sơ đồ Mermaid">
                   ${TA.icon('layers', { size: 15 })}
                   <span class="note-tool__lbl">Sơ đồ Mermaid</span>
                 </button>
@@ -490,7 +490,7 @@
 
             <div class="note-workspace" data-workspace-mode="${initialMode}" data-note-drop>
               <div class="note-pane note-pane--write"${initialMode === 'read' ? TA.h.raw(' hidden') : ''}>
-                <textarea id="note-body" name="body" class="writing note-body" rows="14"${kind === 'journal' ? TA.h.raw(' lang="en"') : ''} placeholder="${kind === 'journal' ? 'Write 3–6 English sentences here. Try weaving in your FSRS target words above…' : 'Viết ghi chép bằng chữ thường hoặc Markdown (**đậm**, ==tô sáng==, - [ ] checklist, ```mermaid…)…'}">${defaultBody}</textarea>
+                <textarea id="note-body" name="body" class="writing note-body" rows="14"${kind === 'journal' ? TA.h.raw(' lang="en"') : ''} placeholder="${kind === 'journal' ? 'Write 3–6 English sentences here. Try weaving in the words above…' : 'Viết ghi chép bằng chữ thường hoặc Markdown (**đậm**, ==tô sáng==, - [ ] checklist, ```mermaid…)…'}">${defaultBody}</textarea>
               </div>
               <div class="note-pane note-pane--read" data-note-preview-wrap${initialMode === 'write' ? TA.h.raw(' hidden') : ''}>
                 <div class="prose note-preview" data-note-preview>${defaultBody.trim() ? TA.markdown.render(defaultBody, { interactive: true, mermaidEdit: true }) : html`<p class="muted">Trang chưa có nội dung. Bấm <b>Viết</b> (hoặc nhấp đúp) để bắt đầu.</p>`}</div>

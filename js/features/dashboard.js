@@ -202,8 +202,8 @@
         <div class="roi-grid">
           <div class="roi-col">
             <div class="roi-col__head">
-              <h2 class="roi-col__title" id="roi-title">Gợi ý ROI cao nhất hôm nay</h2>
-              <span class="card__hint">Ưu tiên điểm tăng / phút</span>
+              <h2 class="roi-col__title" id="roi-title">Gợi ý hôm nay</h2>
+              <span class="card__hint">Việc nên làm trước</span>
             </div>
             <div data-roi-slot>${renderRoiSlot(roiItems)}</div>
           </div>

@@ -213,13 +213,13 @@ test('markdown.js: thẻ Framed Studio Block (Mẫu 2) với mermaidEdit và l�
   assert.match(readHtml, /Quy trình Part 7/);
   assert.match(readHtml, /data-mm-action="zoom"/);
   assert.match(readHtml, /data-mm-action="copy"/);
-  assert.doesNotMatch(readHtml, /data-mm-action="edit"/, 'Chế độ thường không hiện nút Mở Studio sửa');
+  assert.doesNotMatch(readHtml, /data-mm-action="edit"/, 'Chế độ thường không hiện nút Sửa sơ đồ');
   assert.doesNotMatch(readHtml, /data-mm-action="delete"/, 'Chế độ thường không hiện nút Xoá');
   assert.match(readHtml, /<details[^>]*class="md-mermaid__src"/);
 
   const editHtml = String(markdown.render(src, { mermaidEdit: true }));
   assert.match(editHtml, /data-mm-action="edit"/);
-  assert.match(editHtml, /Mở Studio sửa/);
+  assert.match(editHtml, /Sửa sơ đồ/);
   assert.match(editHtml, /data-mm-action="delete"/);
 
   // Khối lỗi cú pháp khi mermaidEdit = true vẫn hiện khung cảnh báo để sửa lại
@@ -279,7 +279,7 @@ test('tích hợp mermaid-studio.js trong index.html, notes.js, session/notes.js
   const notesPage = TA.registry.pages().find((p) => p.id === 'notes');
   const detailOut = String(notesPage.render({ state: st, query: { id: n.id } }));
   assert.match(detailOut, /Sơ đồ Mermaid/);
-  assert.match(detailOut, /Mở Studio sửa/);
+  assert.match(detailOut, /Sửa sơ đồ/);
   assert.match(detailOut, /Sơ đồ học/);
 });
 

@@ -32,9 +32,10 @@
 | Trợ lý AI: "Nhờ AI tìm đề" | Ưu tiên nguồn chính thức; gợi ý cả đề sưu tầm chưa rõ nguồn, có nhãn "chưa rõ nguồn"; không dẫn tới bản chép sách đang bán; Nhịp không phát hành kèm đề nào (`tools/lib/ai-find.mjs`, `js/features/upload-find.js`); đã thử trên Windows thật, chưa thử trên macOS thật | #69 | Xong, đã gộp |
 | Phiên học đầu cho người mới | `#/bat-dau`: 3 câu hỏi, 8 câu Part 5 tự soạn có sẵn, 5 từ, bước tiếp theo (`js/domain/first-session.js`, `js/features/first-session.js`) | #70 | Xong, đã gộp |
 | Điểm "ước tính", số phiên bản | Ghi "ước tính" cạnh mọi điểm thi thử; hiện phiên bản ở chân trang, Cài đặt | | Xong, đi cùng `2.8.0` |
+| Tên dễ hiểu hơn | Thay "ROI", "FSRS", "Cornell", "Studio" trên màn hình, hướng dẫn, README | #74 | Xong, đã gộp |
 | Gói tải về gọn hơn | Bỏ bài kiểm thử, eval, tài liệu nội bộ khỏi gói (`tools/package.mjs`) | #73 | Xong, đã gộp |
 | Gỡ bộ 400 từ | Bỏ danh sách từ chọn theo sách 4800 khỏi mã phát hành | #69 | Xong, đã gộp |
-| Sửa mindmap trên sơ đồ | Bấm, bấm đúp, kéo thả, bàn phím, hoàn tác trong Studio Sơ đồ (`docs/superpowers/specs/2026-12-24-sua-mindmap-tren-so-do-design.md`) | #72 | Xong, đã gộp; Flowchart, Timeline chưa làm |
+| Sửa mindmap trên sơ đồ | Bấm, bấm đúp, kéo thả, bàn phím, hoàn tác trong cửa sổ Sửa sơ đồ (`docs/superpowers/specs/2026-12-24-sua-mindmap-tren-so-do-design.md`) | #72 | Xong, đã gộp; Flowchart, Timeline chưa làm |
 | Kiểm thử người học mới | Bấm mọi nút, 43 kịch bản theo 6 vai cho Ghi chép, Chép chính tả & shadowing, Luyện đề & Nói Viết; chỉ tìm lỗi, chưa sửa (`docs/thu-nghiem/2026-12-23-nguoi-hoc-moi/ket-qua.md`) | #72 | Xong phần tìm lỗi (24/12): 3 P0, 3 P1, 20 P2, 17 P3; đã sửa 6 lỗi P0, P1 (M1–M6), 20 lỗi P2 (M7–M26) và 17 lỗi P3 (M27–M43): xong cả 43 lỗi; góp ý giao diện (mục 3 của báo cáo) chưa làm |
 | CI theo sau | Bốn việc ở mục CI bên dưới | | Chưa bắt đầu |
 | Phát hành | `2.5.0` | #59 | Phiên bản và `CHANGELOG.md` đã gộp; chờ người học duyệt rồi gắn tag `v2.5.0` |
@@ -57,7 +58,7 @@ Bảng này thay bảng phiên bản trong kế hoạch v7 (bảng đó ghi `2.3
 | `2.4.0` | 2026-12-13 | Giọng Kokoro-82M offline (v7-3); chuyển động (v7-5); nút khởi động lại bộ máy, mở rộng `ui-smoke.py`, `features-e2e.py` (v7-6); sách Oxford; "Gặp lại trong đề"; gói đề thành zip (PR #47); luyện theo Part (PR #46); sửa lỗi P0 đến P2 | v7 và ngoài kế hoạch |
 | `2.5.0` | 2026-12-16 (chờ gắn tag) | Sửa lỗi đang hỏng (v8-0); giọng đọc nhanh, nạp Kokoro nhanh hơn (v8-1); Đề & sách, luyện đề (v8-2); Oxford trỏ ảnh lô 0 (v8-3); cài đặt chắc chắn và sửa 4 lỗi bộ cài, CI bộ cài trên nhiều máy (v8-4); điều hướng 5 nhóm (v8-5) | v8 |
 | `2.8.0` | 2026-12-24 | Phiên học đầu cho người mới; "Nhờ AI soạn bài", "Nhờ AI tìm đề"; gỡ bộ 400 từ; gộp hai chặng v8 của `main` | v8 |
-| `2.9.0` | 2026-12-24 (chờ gắn tag) | Sửa 43 lỗi từ đợt thử người học mới; sửa mindmap ngay trên sơ đồ; gói tải về gọn hơn | v8 |
+| `2.9.0` | 2026-12-24 (chờ gắn tag) | Sửa 43 lỗi từ đợt thử người học mới; sửa mindmap ngay trên sơ đồ; tên dễ hiểu trên màn hình; gói tải về gọn hơn | v8 |
 
 Ghi chú: gói đề zip và luyện theo Part được gộp trước tag `v2.4.0` nên có trong bản này, dù mục `2.4.0` của `CHANGELOG.md` không ghi riêng.
 

@@ -13,10 +13,13 @@ Bản này sửa 43 lỗi tìm được khi thử Nhịp với vai một ngườ
 - **Gói đề `.zip` nay mang cả PDF mà đề dùng làm đề in**; tài liệu đính kèm buổi mà đề không dùng thì bỏ ra và nói tên. Nhịp 2.8.0 trở về trước không nhập được gói có PDF.
 - **Gói tải về gọn hơn:** không còn kèm bài kiểm thử, eval và tài liệu nội bộ. Cập nhật từ bản cũ thì các tệp này được dọn khỏi thư mục cài; dữ liệu học không bị đụng tới. `npm run check` trong bản cài chỉ kiểm nội dung bài học.
 
+### Tên gọi
+- **Tên dễ hiểu hơn:** các chữ "ROI", "FSRS", "Cornell", "Studio" trên màn hình và trong hướng dẫn được thay bằng tiếng Việt: "Gợi ý hôm nay", "Lịch ôn", "Từ đang học", "Ghi chú buổi học", "Sửa sơ đồ". Mục chọn thuật toán trong Cài đặt và trang Phương pháp học giữ tên gốc. Dữ liệu và cách tính không đổi.
+
 ### Sửa mindmap ngay trên sơ đồ
-- Trong Studio Sơ đồ, mindmap **bấm, bấm đúp và kéo thả được trực tiếp** (`js/features/shared/mindmap-canvas.js`, `js/domain/mindmap-edit.js`): thêm ý con, thêm ngang hàng, sửa chữ trên ô, đổi thứ tự, chuyển cả nhánh, xoá, hoàn tác; có phím tắt và chạm giữ trên điện thoại. Không giới hạn số tầng. Mã và form Nhánh nhanh tự đổi theo.
+- Trong cửa sổ Sửa sơ đồ, mindmap **bấm, bấm đúp và kéo thả được trực tiếp** (`js/features/shared/mindmap-canvas.js`, `js/domain/mindmap-edit.js`): thêm ý con, thêm ngang hàng, sửa chữ trên ô, đổi thứ tự, chuyển cả nhánh, xoá, hoàn tác; có phím tắt và chạm giữ trên điện thoại. Không giới hạn số tầng. Mã và form Nhánh nhanh tự đổi theo.
 - Chữ có ngoặc trong ô, vd. "noun (danh từ)", không còn bị cắt mất phần ngoài ngoặc khi dùng Nhánh nhanh.
-- Đóng Studio (Esc, bấm ra ngoài, nút Đóng) khi đã sửa mà chưa lưu thì hỏi trước.
+- Đóng cửa sổ Sửa sơ đồ (Esc, bấm ra ngoài, nút Đóng) khi đã sửa mà chưa lưu thì hỏi trước.
 
 ### Ghi chép và từ vựng
 - **Ghi chép không mất chữ:** đang viết dở mà tải lại hoặc đóng cửa sổ thì trình duyệt hỏi trước; hai cửa sổ cùng sửa một ghi chép thì bản lưu sau thành ghi chép riêng thay vì đè lên bản trước; ghi chép đã bị xoá ở cửa sổ khác thì chữ đang viết được lưu thành ghi chép mới.

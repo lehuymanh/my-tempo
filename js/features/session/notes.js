@@ -99,7 +99,7 @@
               const lead = before && !/\n\n$/.test(before) ? (before.endsWith('\n') ? '\n' : '\n\n') : '';
               mainEl.value = mainEl.value.slice(0, start) + `${lead}${fence}\n` + mainEl.value.slice(end);
               mainEl.dispatchEvent(new Event('input', { bubbles: true }));
-              TA.ui.toast('Đã nhúng sơ đồ vào ghi chú Cornell');
+              TA.ui.toast('Đã thêm sơ đồ vào ghi chú');
               return;
             }
             const cur = (s.notes && s.notes.main) || '';
@@ -112,7 +112,7 @@
                 ss.notes.main = next;
               }
             });
-            TA.ui.toast('Đã nhúng sơ đồ vào ghi chú Cornell');
+            TA.ui.toast('Đã thêm sơ đồ vào ghi chú');
           },
         });
       });
@@ -267,7 +267,7 @@
               const ins = `${lead}![ảnh bài học](nhip-file://${meta.id})\n`;
               mainEl.value = mainEl.value.slice(0, start) + ins + mainEl.value.slice(end);
               mainEl.dispatchEvent(new Event('input', { bubbles: true }));
-              TA.ui.toast('Đã chèn ảnh vào ghi chú Cornell');
+              TA.ui.toast('Đã chèn ảnh vào ghi chú');
             } catch (err) {
               TA.ui.toast(err.message || 'Không chèn được ảnh', { type: 'error' });
             }
