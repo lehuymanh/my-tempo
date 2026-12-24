@@ -323,13 +323,29 @@ export function verifySession(session, corpus, { scanFiles = new Set(), hasSourc
       if (isOptionLine(srcLines[k.line - 1])) continue;
       const have = key.get(k.no);
       const scan = e.kind === 'transcript' || scanFiles.has(e.file);
-      if (!have) key.set(k.no, { letter: k.letter, file: e.file, page: e.page, label: e.label, scan, letters: new Set([k.letter]) });
+      if (!have) key.set(k.no, { letter: k.letter, file: e.file, page: e.page, label: e.label, scan, letters: new Set([k.letter]), files: new Set([e.file]) });
       else {
         have.letters.add(k.letter);
+        have.files.add(e.file);
         if (have.letter !== k.letter && !have.conflict) have.conflict = `${k.letter} (${where(e)})`;
       }
     }
   }
+
+  // Khoá "1 A" không ghi thuộc bài nào. Có thể là khoá của bài khác khi: nhiều bài cùng có số câu này mà chưa thấy đủ khoá cho từng bài,
+  // hoặc mọi tệp có khoá đều in câu cùng số với đề khác. Khi đó không kết luận được đáp án đúng hay sai.
+  const sharers = new Map();
+  for (const ex of exercises) for (const n of new Set(arr(ex.questions).map((q) => q && q.no).filter(Number.isInteger))) sharers.set(n, (sharers.get(n) || 0) + 1);
+  const isQuestion = (t) => t.includes('___') || (t.match(/\(?\b[A-D][).]\s/g) || []).length >= 2;
+  const maybeOther = (q, k) => {
+    if ((sharers.get(q.no) || 0) > 1 && k.letters.size < sharers.get(q.no)) return true;
+    const own = skel(q.prompt || '');
+    if (!own) return false;
+    return [...k.files].every((f) => {
+      const printed = textEntries.filter((e) => e.file === f).map((e) => regions.get(e).get(q.no)).filter((t) => t && isQuestion(t));
+      return printed.length > 0 && !printed.some((t) => skelMap(t).skel.includes(own));
+    });
+  };
 
   exercises.forEach((ex, ei) => {
     const qs = arr(ex.questions).filter((q) => q && typeof q === 'object');
@@ -445,7 +461,7 @@ export function verifySession(session, corpus, { scanFiles = new Set(), hasSourc
       if (!seen.has(n)) push(errors, { kind: 'key', where: `${exWhere}`, path: `/exercises/${ei}/questions`, why: `khoá đáp án trong tài liệu có câu ${n} (${k.letter}) nhưng bài không có câu ${n}`, file: k.file, page: k.page });
       if (k.conflict) push(flags, { kind: 'key', where: `${exWhere} câu ${n}`, why: `hai khoá khác nhau: ${k.letter} (${where(k)}) và ${k.conflict}`, file: k.file, page: k.page });
     }
-    const scanKeyed = [];
+    const scanKeyed = [], otherKeyed = [];
     qs.forEach((q, qi) => {
       if (!Number.isInteger(q.no)) return;
       const P = `/exercises/${ei}/questions/${qi}/answer`;
@@ -453,18 +469,24 @@ export function verifySession(session, corpus, { scanFiles = new Set(), hasSourc
       const k = key.get(q.no);
       if (k) {
         // Hai tệp cùng số câu mà khác khoá (hai bài tập đều đánh số từ 1): khớp một trong hai thì chưa kết luận được, đã có lưu ý ở trên
-        const unsure = k.conflict && k.letters.has(q.answer);
+        const other = maybeOther(q, k);
+        const unsure = other || (k.conflict && k.letters.has(q.answer));
+        if (other && q.answer !== k.letter) otherKeyed.push(q.no);
         if (isDocKeyed(q) && !unsure) keyed.checked++;
-        if (q.answer == null) push(flags, { kind: 'key', where: label, path: P, why: `khoá trong tài liệu ghi ${k.letter} (${k.label || k.file}) nhưng câu chưa có đáp án: điền bằng lệnh answers`, file: k.file, page: k.page });
+        if (other) { /* gộp một lưu ý cho cả bài ở dưới */ }
+        else if (q.answer == null) push(flags, { kind: 'key', where: label, path: P, why: `khoá trong tài liệu ghi ${k.letter} (${k.label || k.file}) nhưng câu chưa có đáp án: điền bằng lệnh answers`, file: k.file, page: k.page });
         else if (unsure) { /* đã có lưu ý: hai khoá khác nhau */ }
         else if (q.answer !== k.letter && q.answerSource === 'tai-lieu') push(errors, { kind: 'key', where: label, path: P, why: `đáp án ${q.answer} (tai-lieu) khác khoá trong tài liệu: ${k.letter} (${k.label || k.file})`, file: k.file, page: k.page });
         else if (q.answer !== k.letter) push(flags, { kind: 'key', where: label, path: P, why: `đáp án ${q.answer} (${q.answerSource || 'chưa ghi nguồn'}) khác khoá trong tài liệu: ${k.letter}; hỏi người học đáp án nào đúng`, file: k.file, page: k.page });
-        if (k.scan && q.answer != null && q.answerSource === 'tai-lieu') scanKeyed.push(q.no);
+        if (k.scan && !other && q.answer != null && q.answerSource === 'tai-lieu') scanKeyed.push(q.no);
       } else if (q.answer != null && q.answerSource === 'tai-lieu') {
         if (!hasSources) push(flags, { kind: 'key', where: label, path: P, why: 'đáp án ghi nguồn "tai-lieu" nhưng buổi không có tệp nguồn trong tai-lieu/ để đối chiếu' });
         else if (exKey.length) push(flags, { kind: 'key', where: label, path: P, why: `khoá trong tài liệu không có câu ${q.no}, nhưng câu có đáp án ${q.answer} (tai-lieu): kiểm tra lại nguồn của đáp án` });
       }
     });
+    if (otherKeyed.length) {
+      push(flags, { kind: 'key', where: `${exWhere} câu ${otherKeyed.join(', ')}`, path: `/exercises/${ei}/questions`, why: 'khoá tìm thấy cho các số câu này có thể thuộc bài khác trong tài liệu: tự so với đáp án của đúng bài này, không đổi đáp án theo khoá đó' });
+    }
     if (scanKeyed.length) {
       push(flags, { kind: 'scan', where: `${exWhere} câu ${scanKeyed.join(', ')}`, path: `/exercises/${ei}/questions`, why: 'đáp án đọc từ ảnh: cần người học xác nhận từng chữ cái (ghi vào "Cần bạn trả lời" của báo cáo)' });
     }

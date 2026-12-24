@@ -20,17 +20,18 @@ function project() {
   const file = path.join(root, 'content', 'sessions', ID, 'session.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(path.join(path.dirname(file), 'lesson.md'), 'Bài học\n');
-  const run = (answers, docs = {}, source = 'tai-lieu') => {
+  const runAll = (exercises, docs = {}) => {
     const dir = path.join(root, 'tai-lieu', ID);
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     for (const [n, text] of Object.entries(docs)) fs.writeFileSync(path.join(dir, n), text);
-    fs.writeFileSync(file, JSON.stringify({ date: '2026-10-01', title: 'Part 5', exercises: [{ id: 'p5', title: 'Bài', kind: 'homework', scope: '5',
-      questions: answers.map((answer, i) => ({ id: `q${i + 1}`, no: 101 + i, prompt: `The report ${i + 1} is due ___ Friday.`, options: ['by', 'until', 'within', 'since'].map((w) => w + (i + 1)), answer, answerSource: source, explain: 'Vì sao.' })) }] }));
+    fs.writeFileSync(file, JSON.stringify({ date: '2026-10-01', title: 'Part 5', exercises }));
     const r = spawnSync(process.execPath, [path.join(root, 'tools', 'content.mjs'), 'hook'], { cwd: root, encoding: 'utf8', input: JSON.stringify({ tool_input: { file_path: file } }) });
     return { code: r.status, err: r.stderr, line: r.status === 0 ? JSON.parse(r.stdout).hookSpecificOutput.additionalContext : '' };
   };
-  return { run, done: () => fs.rmSync(root, { recursive: true, force: true }) };
+  const run = (answers, docs = {}, source = 'tai-lieu') => runAll([{ id: 'p5', title: 'Bài', kind: 'homework', scope: '5',
+    questions: answers.map((answer, i) => ({ id: `q${i + 1}`, no: 101 + i, prompt: `The report ${i + 1} is due ___ Friday.`, options: ['by', 'until', 'within', 'since'].map((w) => w + (i + 1)), answer, answerSource: source, explain: 'Vì sao.' })) }], docs);
+  return { run, runAll, done: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
 test('Hook đối chiếu đáp án "tai-lieu" với khoá trong tệp gốc', () => {
@@ -64,5 +65,34 @@ test('Hook đối chiếu đáp án "tai-lieu" với khoá trong tệp gốc', (
     assert.equal(r.code, 0, r.err);
     assert.match(r.line, /▲ CHƯA đối chiếu 1\/3.*hai khoá khác nhau/);
     assert.equal(run(['B', 'B', 'C'], { 'a.txt': key, 'b.txt': other }).code, 2, 'không khớp khoá nào');
+  } finally { done(); }
+});
+
+test('Hook không chặn đáp án đúng khi khoá tìm thấy là của bài khác cùng số câu; đủ khoá mà vẫn sai thì vẫn chặn', () => {
+  const { runAll, done } = project();
+  const text = (w) => [1, 2, 3].map((i) => `${i}. The ${w} ${i} is due ___ Friday.\n(A) ${w}A${i} (B) ${w}B${i} (C) ${w}C${i} (D) ${w}D${i}`).join('\n');
+  const ex = (w, answers) => ({ id: w, title: w, kind: 'homework', scope: '5', questions: answers.map((answer, i) => ({ id: `${w}${i + 1}`, no: i + 1,
+    prompt: `The ${w} ${i + 1} is due ___ Friday.`, options: [...'ABCD'].map((l) => `${w}${l}${i + 1}`), answer, answerSource: 'tai-lieu', explain: 'Vì sao.' })) });
+  const a = `${text('alpha')}\n\nĐáp án\n1 A\n2 B\n3 C\n`, bWords = `${text('beta')}\n\nĐáp án bài 2: betaD1, betaD2, betaB3\n`;
+  try {
+    let r = runAll([ex('alpha', ['A', 'B', 'C']), ex('beta', ['D', 'D', 'B'])], { 'a.txt': a, 'b.txt': bWords });
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.line, /▲ CHƯA đối chiếu.*có thể thuộc bài khác/);
+
+    r = runAll([ex('beta', ['D', 'D', 'B'])], { 'a.txt': a, 'b.txt': bWords });
+    assert.equal(r.code, 0, `mới chép bài 2: ${r.err}`);
+    assert.match(r.line, /▲ CHƯA đối chiếu 3\/3/);
+
+    const both = { 'a.txt': a, 'b.txt': `${text('beta')}\n\nĐáp án\n1 D\n2 D\n3 B\n` };
+    assert.equal(runAll([ex('alpha', ['A', 'B', 'C']), ex('beta', ['D', 'D', 'B'])], both).code, 0);
+    r = runAll([ex('alpha', ['A', 'B', 'C']), ex('beta', ['D', 'C', 'B'])], both);
+    assert.equal(r.code, 2);
+    assert.match(r.err, /bài beta câu 2: đáp án C/);
+    assert.match(r.err, /Khoá đó là của bài khác thì giữ đáp án/);
+
+    // Khoá nằm ở tệp riêng, không in đề: vẫn đối chiếu và vẫn bắt lỗi
+    const split = { 'de.txt': text('alpha'), 'khoa.txt': 'Đáp án\n1 A\n2 B\n3 C\n' };
+    assert.match(runAll([ex('alpha', ['A', 'B', 'C'])], split).line, /đã đối chiếu 3\/3/);
+    assert.equal(runAll([ex('alpha', ['A', 'B', 'D'])], split).code, 2);
   } finally { done(); }
 });

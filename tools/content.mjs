@@ -1346,7 +1346,7 @@ function hookAnswers(id) {
   const wrong = res.errors.filter((e) => e.kind === 'key' && /\/answer$/.test(e.path || '')).map((e) => ({ file: shown(path.join(PATHS.sessions, id, 'session.json')), msg: `${e.where}: ${e.why}` }));
   const left = total - res.keyed.checked;
   if (!left) return { wrong, note: `đã đối chiếu ${total}/${total} đáp án với tệp gốc` };
-  const two = res.flags.find((f) => f.kind === 'key' && /hai khoá khác nhau/.test(f.why));
+  const two = res.flags.find((f) => f.kind === 'key' && /hai khoá khác nhau|có thể thuộc bài khác/.test(f.why));
   const why = two ? cut(`${two.where}: ${two.why}`, 160) : notes.length ? cut(notes[0], 160) : 'không thấy khoá dạng "101 A" cho các câu này; tự đối chiếu từng câu';
   return { wrong, note: `▲ CHƯA đối chiếu ${left}/${total} đáp án "tai-lieu" với tệp gốc: ${why}` };
 }
@@ -1420,7 +1420,7 @@ function cmdHook() {
       try { a = hookAnswers(id); } catch (e) { a = { wrong: [], note: `▲ CHƯA đối chiếu đáp án với tệp gốc: ${cut(e.message, 160)}` }; }
       if (a.wrong.length) {
         return hookFail(`[content hook] ${id}: ${a.wrong.length} đáp án ghi "tai-lieu" khác khoá trong tệp gốc (data/content.js đã đóng gói bản này):`, a.wrong,
-          `chạy node tools/content.mjs verify ${id} để xem hết`, 'Sửa đáp án theo tệp gốc. Người học nói rõ đáp án khác tài liệu thì ghi "answerSource": "nguoi-hoc".');
+          `chạy node tools/content.mjs verify ${id} để xem hết`, 'Mở tệp gốc xem lại câu đó rồi sửa cho khớp. Khoá đó là của bài khác thì giữ đáp án, nêu trong báo cáo. Người học nói rõ đáp án khác tài liệu thì ghi "answerSource": "nguoi-hoc".');
       }
       if (a.note) line += ` · ${a.note}`;
     }
