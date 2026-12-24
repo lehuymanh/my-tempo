@@ -18,9 +18,9 @@ import http from 'node:http';
 import { spawnSync } from 'node:child_process';
 import {
   uninstallRefusal, installRefusal, isNhipDir, writeMarker, MARKER, USER_DATA, trashUserData, uninstall, stopRunning,
-  makeMacApps, removeMacApps, isOurMacApp, MAC_APPS, icnsFromIco, registerApp, readAppEntry, unregisterApp, stopLeftoverProcesses,
+  serverRunning, makeMacApps, removeMacApps, isOurMacApp, MAC_APPS, icnsFromIco, registerApp, readAppEntry, unregisterApp, stopLeftoverProcesses,
 } from '../install.mjs';
-import { probe } from '../launch.mjs';
+import { probe, probeSaved } from '../launch.mjs';
 import { writeZip } from '../lib/zip.mjs';
 import { ROOT } from '../lib/content.mjs';
 
@@ -319,6 +319,31 @@ test('Windows: mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng (khoá th
     if (old === undefined) delete process.env.NHIP_REG_KEY; else process.env.NHIP_REG_KEY = old;
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('Trình mở (probeSaved): máy chủ của thư mục này còn chạy mà im lặng thì đợi, vẫn im thì "dung-im" (không mở bản thứ hai); .cong cũ thì "trong"', async () => {
+  let n = 0;
+  const s = http.createServer((req, res) => { if (++n >= 3) res.writeHead(200, { 'content-type': 'application/json', 'x-nhip-server': '1', connection: 'close' }).end('{"app":"nhip-toeic"}'); });
+  await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  const port = s.address().port;
+  const quick = (p, t, o) => probe(p, t, { ...o, timeoutMs: 300 });
+  try {
+    assert.equal(await probeSaved(port, 'x', { alive: () => true, ask: quick }), 'nhip', 'trả lời ở lần hỏi thứ ba');
+    n = -1000;
+    assert.equal(await probeSaved(port, 'x', { waitMs: 700, alive: () => true, ask: quick }), 'dung-im');
+    const before = n;
+    assert.equal(await probeSaved(port, 'x', { alive: () => false, ask: quick }), 'trong', 'cổng do chương trình khác giữ, máy chủ đã tắt: không đợi');
+    assert.equal(n, before + 1);
+  } finally { s.closeAllConnections?.(); s.close(); }
+  assert.equal(await probeSaved(port, 'x', { alive: () => assert.fail('không ai nghe thì không cần hỏi tiến trình') }), 'trong');
+});
+
+test('serverRunning: chỉ tính máy chủ của đúng thư mục; trình mở đang hiện hộp thoại không tính; không liệt kê được thì coi là còn', () => {
+  const T = path.resolve(os.tmpdir(), 'Nhip'), at = (dir, f) => ({ pid: 77, ppid: 1, exe: process.execPath, cmd: `node ${path.join(dir, 'tools', f)}` });
+  assert.equal(serverRunning(T, { list: () => [at(T, 'server.mjs')] }), true);
+  assert.equal(serverRunning(T, { list: () => [at(T, 'launch.mjs')] }), false);
+  assert.equal(serverRunning(T, { list: () => [at(`${T}2`, 'server.mjs')] }), false);
+  assert.equal(serverRunning(T, { list: () => [] }), true);
 });
 
 test('stopRunning: Nhịp trả lời chậm vẫn được tắt đàng hoàng; im lặng quá hạn mà tiến trình còn thì "khong-tat-duoc", không coi là không chạy', async () => {

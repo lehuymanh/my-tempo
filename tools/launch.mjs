@@ -110,15 +110,17 @@ const isSocketReset = (err) => {
   return /^(ECONNRESET|EPIPE|UND_ERR_SOCKET|UND_ERR_CLOSED)$/.test(code) || /other side closed|socket/i.test(msg);
 };
 
+const isTimeout = (err) => err?.name === 'TimeoutError' || err?.name === 'AbortError';
+
 /**
  * Xác minh chữ ký máy chủ Nhịp trên cổng đang lắng nghe: header `X-Nhip-Server: 1` trên `/` hoặc `/api/sw-status`,
  * thẻ `<meta name="nhip-server">` trong HTML `/`, hoặc JSON `/api/sw-status` hợp lệ. Tránh nhận nhầm dịch vụ lạ trên cổng 5180.
  */
-export async function probeNhipSignature(port, token = '') {
+export async function probeNhipSignature(port, token = '', timeoutMs = 1500) {
   // connection: 'close' tránh để lại socket keep-alive quá hạn trong pool undici
   const headers = token ? { cookie: cookieHeaderFor(port, token), connection: 'close' } : { connection: 'close' };
   try {
-    const r = await fetch(`http://127.0.0.1:${port}/`, { headers, signal: AbortSignal.timeout(1500) });
+    const r = await fetch(`http://127.0.0.1:${port}/`, { headers, signal: AbortSignal.timeout(timeoutMs) });
     if (r.headers.get('x-nhip-server') === '1') { await r.body?.cancel?.().catch(() => {}); return true; }
     const ct = String(r.headers.get('content-type') || '');
     if (r.status === 200 && /html/i.test(ct)) {
@@ -129,7 +131,7 @@ export async function probeNhipSignature(port, token = '') {
     }
   } catch { /* thử tiếp /api/sw-status */ }
   try {
-    const r = await fetch(`http://127.0.0.1:${port}/api/sw-status`, { headers, signal: AbortSignal.timeout(1500) });
+    const r = await fetch(`http://127.0.0.1:${port}/api/sw-status`, { headers, signal: AbortSignal.timeout(timeoutMs) });
     if (r.headers.get('x-nhip-server') === '1') { await r.body?.cancel?.().catch(() => {}); return true; }
     if (r.status === 200) {
       const j = await r.json().catch(() => null);
@@ -141,29 +143,30 @@ export async function probeNhipSignature(port, token = '') {
   return false;
 }
 
-/** 'nhip': Nhịp của thư mục này; 'khac': cổng có chương trình khác (kể cả Nhịp của thư mục khác); 'trong': không ai nghe. */
-export async function probe(port, token) {
+/** 'nhip': Nhịp của thư mục này; 'khac': cổng có chương trình khác (kể cả Nhịp của thư mục khác); 'trong': không ai nghe,
+ * hoặc quá timeoutMs không trả lời (silent: giá trị trả cho trường hợp này). */
+export async function probe(port, token, { timeoutMs = 1500, silent = 'trong' } = {}) {
   const headers = token ? { cookie: cookieHeaderFor(port, token), connection: 'close' } : { connection: 'close' };
   let r = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      r = await fetch(`http://127.0.0.1:${port}/api/health`, { headers, signal: AbortSignal.timeout(1500) });
+      r = await fetch(`http://127.0.0.1:${port}/api/health`, { headers, signal: AbortSignal.timeout(timeoutMs) });
       break;
     } catch (err) {
       if (attempt === 0 && isSocketReset(err)) continue;
-      return 'trong';
+      return isTimeout(err) ? silent : 'trong';
     }
   }
   if (!r) return 'trong';
   try {
     if (r.status !== 200) { await r.body?.cancel?.().catch(() => {}); return 'khac'; }
-    const j = await r.json().catch(() => ({}));
+    const j = await r.json().catch((err) => { if (isTimeout(err)) throw err; return {}; });
     if (j.app !== APP_ID) return 'khac';
     if (r.headers.get('x-nhip-server') === '1') return 'nhip';
-    if (await probeNhipSignature(port, token)) return 'nhip';
+    if (await probeNhipSignature(port, token, timeoutMs)) return 'nhip';
     // Tương thích bản máy chủ cũ chưa gửi header X-Nhip-Server: bắt buộc kiểm xác thực cookie bí mật (không có cookie phải trả 401)
     if (token) {
-      const anon = await fetch(`http://127.0.0.1:${port}/api/health`, { headers: { connection: 'close' }, signal: AbortSignal.timeout(1500) }).catch(() => null);
+      const anon = await fetch(`http://127.0.0.1:${port}/api/health`, { headers: { connection: 'close' }, signal: AbortSignal.timeout(timeoutMs) }).catch(() => null);
       if (anon) {
         const st = anon.status;
         await anon.body?.cancel?.().catch(() => {});
@@ -171,7 +174,30 @@ export async function probe(port, token) {
       }
     }
     return 'khac';
-  } catch { return 'trong'; }
+  } catch (err) { return isTimeout(err) ? silent : 'trong'; }
+}
+
+/**
+ * Dò cổng ghi trong du-lieu/.cong. Như probe, nhưng cổng im lặng mà máy chủ của thư mục này còn chạy (máy chậm, ổ đĩa bận) thì
+ * đợi tới waitMs; vẫn im lặng thì trả 'dung-im' để trình mở báo người học, không mở máy chủ thứ hai trên cùng du-lieu/.
+ * alive() → có còn tiến trình máy chủ của thư mục này không.
+ */
+export async function probeSaved(port, token, { waitMs = 20000, stepMs = 5000, alive = ownServerRunning, ask = probe } = {}) {
+  let s = await ask(port, token, { silent: 'im-lang' });
+  if (s !== 'im-lang') return s;
+  const end = Date.now() + waitMs;
+  while (await alive()) {
+    if (Date.now() >= end) return 'dung-im';
+    s = await ask(port, token, { timeoutMs: stepMs, silent: 'im-lang' });
+    if (s !== 'im-lang') return s;
+  }
+  return 'trong';
+}
+
+// install.mjs chỉ nạp khi cần: mở Nhịp bình thường không phải đọc nó
+async function ownServerRunning() {
+  const { serverRunning } = await import('./install.mjs');
+  return serverRunning(ROOT);
 }
 
 const hasFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
@@ -273,7 +299,12 @@ async function main() {
     let port = 0, from = -1;
     for (let i = 0; i < order.length; i++) {
       const p = order[i];
-      const s = await probe(p, token);
+      const s = await (p === saved ? probeSaved : probe)(p, token);
+      if (s === 'dung-im') {
+        lock.release();
+        await alert('Nhịp đang chạy nhưng không phản hồi. Nhịp không mở thêm bản thứ hai, để tránh hỏng dữ liệu học.\n\nĐợi một phút rồi mở lại. Nếu vẫn vậy, khởi động lại máy.', { kind: 'error', timeoutMs: ALERT_MS });
+        return 1;
+      }
       if (s === 'nhip') {
         if (!a['khong-mo']) openApp(`http://127.0.0.1:${p}/`);
         console.log(`Nhịp đang chạy tại http://127.0.0.1:${p}/`);

@@ -5,6 +5,7 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 ## [Chưa phát hành]
 
 ### Cài đặt
+- **Không còn mở hai bản Nhịp cùng lúc:** khi Nhịp đang chạy nhưng bị đứng, bấm mở lần nữa sẽ đợi tới 20 giây. Vẫn đứng thì Nhịp báo bạn, thay vì mở bản thứ hai trên cùng dữ liệu học.
 - **Cập nhật an toàn hơn trên máy chậm:** trước khi cập nhật hoặc gỡ, trình cài đợi Nhịp trả lời tới 20 giây (trước là 1,2 giây) rồi mới kết luận Nhịp không chạy. Nhịp vẫn mở mà không trả lời thì trình cài báo bạn đóng Nhịp, thay vì tắt cứng.
 
 ### Tên gọi

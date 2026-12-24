@@ -33,6 +33,7 @@
 | Phiên học đầu cho người mới | `#/bat-dau`: 3 câu hỏi, 8 câu Part 5 tự soạn có sẵn, 5 từ, bước tiếp theo (`js/domain/first-session.js`, `js/features/first-session.js`) | #70 | Xong, đã gộp |
 | Điểm "ước tính", số phiên bản | Ghi "ước tính" cạnh mọi điểm thi thử; hiện phiên bản ở chân trang, Cài đặt | | Xong, đi cùng `2.8.0` |
 | Trình cài nhận ra Nhịp đang chạy trên máy chậm | `stopRunning` đợi cổng đã ghi tới 20 giây, không tắt cứng khi Nhịp im lặng (`tools/install.mjs`) | | Xong trên nhánh, chưa gộp |
+| Không mở hai bản Nhịp trên cùng dữ liệu | Trình mở đợi bản đang đứng tới 20 giây rồi báo (`tools/launch.mjs` `probeSaved`) | | Xong trên nhánh, chưa gộp |
 | Tên dễ hiểu hơn | Thay "ROI", "FSRS", "Cornell", "Studio" trên màn hình, hướng dẫn, README | | Đã gộp (#74) |
 | Gói tải về gọn hơn | Bỏ bài kiểm thử, eval, tài liệu nội bộ khỏi gói (`tools/package.mjs`) | | Đã gộp (#73) |
 | Gỡ bộ 400 từ | Bỏ danh sách từ chọn theo sách 4800 khỏi mã phát hành | #69 | Xong, đã gộp |

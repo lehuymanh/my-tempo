@@ -464,6 +464,14 @@ function stillRunning(target) {
   return !procs.length || stopLeftoverProcesses(target, { list: () => procs, kill: () => {} }).length > 0;
 }
 
+/** Còn tiến trình máy chủ (tools/server.mjs) của thư mục này không; trình mở (launch.mjs) hỏi trước khi mở thêm máy chủ. */
+export function serverRunning(target, { list = listProcesses } = {}) {
+  const procs = list() || [];
+  if (!procs.length) return true; // không hỏi được: coi là còn
+  const servers = procs.filter((p) => /tools[\\/]server\.mjs/i.test(p.cmd || ''));
+  return stopLeftoverProcesses(target, { list: () => servers, kill: () => {} }).length > 0;
+}
+
 /**
  * Cổng này có Nhịp của mã thông báo này không: 'nhip' | 'khong' | 'im-lang' (nhận kết nối mà quá hạn không trả lời).
  * waitMs > 0: chưa trả lời kịp thì hỏi lại tới hết hạn (máy chậm, ổ đĩa bận, Nhịp đang sao lưu).
