@@ -40,6 +40,26 @@ Gộp hai chặng v8 làm trên nhánh `main` (14–15/12) vào nền 2.7.2.
 - Máy không có giọng đọc tiếng Anh: hiện chữ của hướng dẫn và câu hỏi đủ lâu để tự đọc (trước đây câu 8–10 trôi qua mà không ai thấy câu hỏi).
 - Lời chỉ cài bộ máy theo đúng Windows hoặc macOS; mic bị chặn thì chỉ cách làm được trong cửa sổ Nhịp; tải giọng đọc bị đứt mạng thì nói rõ, không còn "sai SHA-256" hay `urlopen error`.
 
+### Mười lăm lỗi nhỏ từ đợt thử người học mới (24/12)
+**Ghi chép và từ vựng**
+- Ở chế độ Đọc, nhấp đúp một từ thì chọn từ đó (tạo thẻ, tra từ), không còn nhảy sang Viết; cả ở tab Bài học của buổi học. Nút "Lưu chữ đang chọn thành thẻ" dùng được khi đang đọc.
+- Câu đề còn chỗ trống ("(131) ___") không bị lấy làm ví dụ của thẻ từ.
+- Sơ đồ tự gõ lấy tiêu đề theo nội dung, không mang tiêu đề của mẫu.
+
+**Chép chính tả và đề thi**
+- Phụ đề bị lưu sai mã chữ ("Iâ€™m") được sửa lại ("I’m") và báo số chỗ đã sửa; bảng xem trước theo mốc đã chỉnh lệch.
+- Ghi vào sổ lỗi sai lần hai thì báo là đã có. Khoá đáp án sai một dòng chỉ báo một lần.
+- Đóng hộp "Nộp bài?" thì con trỏ về nút Finish test.
+- Lời báo ảnh hỏng và lỗi mic nói rõ nguyên nhân và cách xử lý.
+
+**Nói và Viết**
+- Hai phòng luyện không còn tràn ngang khi cửa sổ hẹp.
+- Nhịp bị tắt giữa bài Nói: mở lại thì các câu đang chờ **tự tải lên và nộp**, không phải bấm.
+- Nháp Viết nói rõ câu nào, bao nhiêu từ, có nút làm tiếp đúng câu đó và **đồng hồ chạy tiếp** từ lúc dừng (bỏ tick được).
+- Thi thật ở phòng Viết không còn chặn `Ctrl A`.
+- Mất mic giữa lúc nói: thanh trên cùng ghi "Đã dừng ghi", không kẹt ở "Đang ghi âm".
+- Trang xem lại không còn hiện đường dẫn tệp trên máy; lời báo về Claude Code chỉ một việc cần làm và chỉ sang khung tự rà không cần AI.
+
 ### Sửa mindmap ngay trên sơ đồ (24/12)
 - Trong Studio Sơ đồ, mindmap **bấm, bấm đúp và kéo thả được trực tiếp** (`js/features/shared/mindmap-canvas.js`, `js/domain/mindmap-edit.js`): thêm ý con, thêm ngang hàng, sửa chữ trên ô, đổi thứ tự, chuyển cả nhánh, xoá, hoàn tác; có phím tắt và chạm giữ trên điện thoại. Không giới hạn số tầng. Mã và form Nhánh nhanh tự đổi theo.
 - Chữ có ngoặc trong ô, vd. "noun (danh từ)", không còn bị cắt mất phần ngoài ngoặc khi dùng Nhánh nhanh.

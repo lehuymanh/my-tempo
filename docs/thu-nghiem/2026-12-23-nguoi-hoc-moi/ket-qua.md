@@ -9,7 +9,9 @@ Ngày 23–24/12/2026, trên commit `35e1789` (Nhịp 2.7.2 và phần "Chưa ph
 > - **M24:** câu 8–10 chỉ đọc câu hỏi bằng giọng máy, nên máy không có giọng thì người học không biết câu hỏi là gì.
 > - **M11:** ô chọn chất lượng Whisper không có tác dụng (luôn chạy một mức).
 >
-> Chưa kiểm được: M14 chỉ thử với lời đáp giả lập (không gọi YouTube); M22 thử trên Chromium của Linux, chưa thử trên Edge, Chrome của Windows và macOS. Còn lại P3: M27, M29–M42.
+> Chưa kiểm được: M14 chỉ thử với lời đáp giả lập (không gọi YouTube); M22 thử trên Chromium của Linux, chưa thử trên Edge, Chrome của Windows và macOS. Lúc đó còn P3: M27, M29–M42.
+>
+> **Cập nhật 24/12, đợt ba:** 15 lỗi P3 còn lại (M27, M29–M42) đã sửa, nên cả 43 lỗi đã xong. Bài kiểm thử ở `tools/tests/nguoi-hoc-moi-p3.test.mjs`, `tools/tests/persona-speaking.test.mjs`, `engine/tests/test_small_learner_fixes.py` và `tools/features-e2e.py` (bước `doc-chon-tu`, thêm phần kiểm ở `thi-ban-phim` và `noi-viet`); đã thử lại trên trình duyệt thật, so với bản cũ. M29 còn nằm ở tab Bài học của buổi học, đã sửa cùng lúc. Mục 3 (giao diện và trải nghiệm) là góp ý riêng, chưa làm.
 
 ## 1. Kết luận
 
