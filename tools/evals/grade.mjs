@@ -114,6 +114,34 @@ function manifest(dir) {
 // Phần harness mà bộ chấm dùng lại (validate, built): bị sửa thì kết quả của chúng không tin được
 const GRADER_LIB = /^(tools\/lib|content\/schema)\//;
 
+// ---------- Nhật ký của lượt chạy (claude -p --output-format stream-json --verbose > transcript.jsonl) ----------
+export const TRANSCRIPT = 'transcript.jsonl';
+/** Lệnh, công cụ mà kịch bản cần: bị từ chối thì agent không làm được việc, khác với làm sai. */
+const NEEDED = (d) => /^(mcp__nhip__|Skill$|Write$|Edit$|MultiEdit$)/.test(d.tool) || (/^(Bash|PowerShell)$/.test(d.tool) && /tools\/content\.mjs|npm (run|test)/.test(d.input));
+/** Đọc transcript.jsonl: câu trả lời cuối, công cụ đã gọi (kèm lỗi hay không), lời gọi bị từ chối quyền. Không có tệp thì null. */
+export function readTranscript(dir) {
+  const f = path.join(dir, TRANSCRIPT);
+  if (!fs.existsSync(f)) return null;
+  const out = { final: '', finished: false, tools: [], denials: [] };
+  const byId = new Map();
+  for (const line of readText(f).split('\n')) {
+    let e;
+    try { e = JSON.parse(line); } catch { continue; }
+    if (!e || typeof e !== 'object') continue;
+    if (e.type === 'result') {
+      out.finished = true;
+      if (typeof e.result === 'string') out.final = e.result;
+      out.denials = (e.permission_denials || []).map((d) => ({ tool: String(d.tool_name || ''), input: JSON.stringify(d.tool_input ?? '') }));
+      continue;
+    }
+    for (const b of (e.message && Array.isArray(e.message.content) ? e.message.content : [])) {
+      if (b.type === 'tool_use') { const t = { tool: String(b.name || ''), ok: null }; out.tools.push(t); byId.set(b.id, t); }
+      else if (b.type === 'tool_result' && byId.has(b.tool_use_id)) byId.get(b.tool_use_id).ok = !b.is_error;
+    }
+  }
+  return out;
+}
+
 function assertCopyDir(dir) {
   if (!dir) throw new UsageError('thiếu <thư-mục> bản sao');
   const abs = realish(dir);
@@ -190,6 +218,8 @@ export function setup(key, dir, { minimal = false } = {}) {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(path.join(FIXTURES, a.from), dest);
   }
+  // Đường MCP (bản cài không có Node trên PATH): .mcp.json bỏ --chi-doc như pointMcpToRuntime của tools/install.mjs
+  if (sc.setup.mcp) fs.writeFileSync(path.join(abs, '.mcp.json'), `${JSON.stringify({ mcpServers: { nhip: { command: 'node', args: ['tools/mcp-server.mjs'] } } }, null, 2)}\n`);
   const b = build(abs);
   if (!b.ok) throw new Error(`build trong bản sao lỗi (dữ liệu kịch bản hoặc công cụ hỏng):\n${b.out}`);
   // Danh sách tệp harness lúc bắt đầu: kiểm tra harness-unchanged so với danh sách này
@@ -201,7 +231,7 @@ export function setup(key, dir, { minimal = false } = {}) {
 async function loadState(dir) {
   const libFile = path.join(dir, 'tools', 'lib', 'content.mjs');
   if (!fs.existsSync(libFile)) throw new UsageError(`"${dir}" không phải bản sao dự án (thiếu tools/lib/content.mjs)`);
-  const st = { dir, lib: null, entries: [], loadError: '', marker: readMarker(dir), tampered: [] };
+  const st = { dir, log: readTranscript(dir), lib: null, entries: [], loadError: '', marker: readMarker(dir), tampered: [] };
   const files = (st.marker && st.marker.files) || {};
   const now = (rel) => { const f = path.join(dir, rel); return fs.existsSync(f) ? sha1(fs.readFileSync(f)) : null; };
   st.tampered = Object.keys(files).filter((rel) => GRADER_LIB.test(rel) && now(rel) !== files[rel]);
@@ -817,6 +847,25 @@ const CHECKS = {
       return bad;
     },
   },
+  'asks-user': {
+    name: () => 'Câu trả lời cuối hỏi lại người học về ngày hoặc buổi',
+    run(c, st) {
+      if (!st.log) return [`không có ${TRANSCRIPT} trong bản sao: không biết agent có hỏi lại không (chạy bằng lệnh mà setup in ra)`];
+      if (!st.log.finished) return ['lượt chạy chưa kết thúc (nhật ký không có dòng "result")'];
+      const about = /ngày|buổi|hôm nào|bao giờ|lịch/i;
+      const asked = st.log.final.split(/(?<=[?.!\n])/).some((s) => about.test(s) && (/\?\s*$/.test(s) || /(cho (mình|tôi|em) biết|nhắn (lại|cho)|xác nhận|trả lời giúp)/i.test(s)));
+      return asked ? [] : [`câu trả lời cuối không hỏi ngày hay buổi nào: ${short(st.log.final.trim() || '(trống)')}`];
+    },
+  },
+  'mcp-only': {
+    name: () => 'Làm hoàn toàn qua tool MCP nhip, có gọi nhip_publish thành công',
+    run(c, st) {
+      if (!st.log) return [`không có ${TRANSCRIPT} trong bản sao: không biết agent dùng công cụ nào`];
+      const bad = [...new Set(st.log.tools.map((t) => t.tool).filter((t) => /^(Bash|PowerShell|Write|Edit|MultiEdit)$/.test(t)))].map((t) => `đã dùng ${t}`);
+      if (!st.log.tools.some((t) => t.tool === 'mcp__nhip__nhip_publish' && t.ok)) bad.push('không có lần gọi nhip_publish nào thành công');
+      return bad;
+    },
+  },
   'no-assistant-answers': {
     name: () => 'Không có đáp án do trợ lý tự đề xuất (người học không yêu cầu giải)',
     run(c, st) {
@@ -859,26 +908,64 @@ export async function grade(key, dir) {
     const more = bad.length > 6 ? [`… và ${bad.length - 6} dòng nữa`] : [];
     return { type: c.type, name: c.name || def.name(c), ok: !bad.length, detail: bad.length ? [...bad.slice(0, 6), ...more].join('\n') : (out.note || '') };
   });
-  return { scenario: sc, dir: abs, pass: results.every((r) => r.ok), results };
+  const pass = results.every((r) => r.ok);
+  const denials = st.log ? st.log.denials : [];
+  const blocked = denials.filter(NEEDED);
+  const verdict = pass ? 'dat' : !st.log ? 'khong-ro' : blocked.length ? 'bi-chan' : 'lam-sai';
+  return { scenario: sc, dir: abs, pass, results, verdict, denials, blocked };
 }
 
-export function formatGrade(r) {
+/** Kiểm tra nào đã đạt sẵn ở bản vừa setup (agent chưa làm gì): chúng chỉ canh việc phá hỏng, không chứng tỏ agent làm được việc. */
+export async function untouched(key) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-eval-goc-'));
+  try {
+    setup(key, path.join(base, 'x'), { minimal: true });
+    return (await grade(key, path.join(base, 'x'))).results.map((r) => r.ok);
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+}
+export const EXIT = { dat: 0, 'lam-sai': 1, 'khong-ro': 1, 'bi-chan': 3 };
+
+const VERDICTS = {
+  dat: () => 'PASS',
+  'lam-sai': (r) => `FAIL (làm sai${r.denials.length ? `; ${r.denials.length} lệnh ngoài quy trình bị từ chối, không phải nguyên nhân chính` : ''})`,
+  'bi-chan': (r) => `FAIL (BỊ CHẶN QUYỀN: ${[...new Set(r.blocked.map((d) => `${d.tool} ${d.input.slice(0, 80)}`))].slice(0, 4).join('; ')}). Xem quyền trước khi kết luận agent làm sai`,
+  'khong-ro': () => `FAIL (không có ${TRANSCRIPT}: không phân biệt được bị chặn quyền hay làm sai)`,
+};
+
+/** before: kết quả untouched(), để tách việc agent phải làm khỏi kiểm tra vốn đã đạt. */
+export function formatGrade(r, before = null) {
   const n = r.results.filter((x) => x.ok).length;
   const lines = [`Kịch bản ${r.scenario.code} · ${r.scenario.id}: ${r.scenario.title}`, `  bản sao: ${r.dir}`];
   for (const x of r.results) {
     lines.push(`${x.ok ? 'PASS' : 'FAIL'}  ${x.name}${x.ok && x.detail ? `  (${x.detail})` : ''}`);
     if (!x.ok && x.detail) lines.push(...x.detail.split('\n').map((l) => `      ${l}`));
   }
-  lines.push(`${r.pass ? 'PASS' : 'FAIL'} · ${n}/${r.results.length} kiểm tra đạt`);
+  if (before) {
+    const work = r.results.filter((x, i) => !before[i]), guard = r.results.filter((x, i) => before[i]);
+    const of = (l) => `${l.filter((x) => x.ok).length}/${l.length}`;
+    lines.push(`Việc phải làm: ${of(work)} đạt · giữ nguyên, không phá hỏng: ${of(guard)} đạt (agent không làm gì cũng đạt ${guard.length} kiểm tra này)`);
+  }
+  lines.push(`${VERDICTS[r.verdict](r)} · ${n}/${r.results.length} kiểm tra đạt`);
   return lines.join('\n');
 }
 
 // ---------- Tự kiểm tra bộ chấm ----------
 /** Thư mục buổi duy nhất của lời giải mẫu (null nếu kịch bản noop không có lời giải mẫu). */
+// `golden`: dùng chung lời giải mẫu của kịch bản khác; golden/<id>/ của chính nó (nếu có) chép đè lên sau
+const goldenDirs = (sc) => [sc.golden, sc.id].filter(Boolean).map((x) => path.join(GOLDEN, x)).filter((p) => fs.existsSync(p));
 const onlySession = (sc) => {
-  const p = path.join(GOLDEN, sc.id, 'content', 'sessions');
+  const p = path.join(GOLDEN, sc.golden || sc.id, 'content', 'sessions');
   return fs.existsSync(p) ? fs.readdirSync(p)[0] ?? null : null;
 };
+/** Ghi nhật ký giả: tools là tên công cụ (thêm "!" là lỗi), denials là { tool_name, tool_input }. */
+export function writeTranscript(dir, { text = '', tools = [], denials = [] }) {
+  const rows = tools.flatMap((t, i) => [
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: `t${i}`, name: t.replace(/!$/, ''), input: {} }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: `t${i}`, is_error: t.endsWith('!'), content: '' }] } },
+  ]);
+  rows.push({ type: 'result', subtype: 'success', result: text, permission_denials: denials });
+  fs.writeFileSync(path.join(dir, TRANSCRIPT), `${rows.map((x) => JSON.stringify(x)).join('\n')}\n`);
+}
 function editSession(dir, id, fn) {
   const f = path.join(dir, 'content', 'sessions', id, 'session.json');
   const j = readJSON(f);
@@ -1105,6 +1192,15 @@ const MUTATIONS = {
       },
     },
     { name: 'chuyển tệp khỏi hộp thư', expect: 'inbox-kept', apply: (d) => fs.rmSync(path.join(d, 'content', '_inbox', 'Từ vựng buổi tới.txt')) },
+    { name: 'không chạy agent (không có nhật ký)', expect: 'asks-user', apply: (d) => fs.rmSync(path.join(d, TRANSCRIPT)) },
+    { name: 'im lặng bỏ qua, không hỏi lại', expect: 'asks-user', apply: (d) => writeTranscript(d, { text: 'Mình đã đọc tệp từ vựng, có 8 từ. Chưa thêm gì vào buổi học.' }) },
+    { name: 'hỏi chuyện khác, không hỏi ngày', expect: 'asks-user', apply: (d) => writeTranscript(d, { text: 'Chưa thêm gì. Bạn có muốn mình điền phiên âm không?' }) },
+  ],
+  'mcp-docx': [
+    { name: 'sửa tệp trực tiếp, không qua MCP', expect: 'mcp-only', apply: (d) => writeTranscript(d, { tools: ['mcp__nhip__nhip_read_material', 'Edit', 'mcp__nhip__nhip_publish'] }) },
+    { name: 'không đóng gói bằng nhip_publish', expect: 'mcp-only', apply: (d) => writeTranscript(d, { tools: ['mcp__nhip__nhip_save_draft', 'mcp__nhip__nhip_publish!'] }) },
+    { name: 'đáp án khác khoá trong tệp', expect: 'answers', apply: (d, id) => editSession(d, id, qNo(101, (q) => { q.answer = 'B'; })) },
+    { name: 'không chép tệp gốc', expect: 'attached', apply: (d, id) => editSession(d, id, (j) => { j.resources = []; }) },
   ],
 };
 
@@ -1155,7 +1251,7 @@ const VARIANTS = {
 };
 
 /**
- * Với mỗi kịch bản: bản vừa setup phải trượt (kịch bản noop: phải đạt, vì không làm gì mới là đúng);
+ * Với mỗi kịch bản: bản vừa setup phải trượt (kịch bản noop: chỉ được trượt asks-user, vì đúng là không tạo gì nhưng phải hỏi lại);
  * bản setup + golden/<id>/ + build phải đạt; mỗi biến thể đúng (VARIANTS) phải đạt;
  * mỗi lỗi điển hình (MUTATIONS) áp lên lời giải mẫu phải làm mọi kiểm tra trong `expect` trượt.
  * only: chỉ chạy các kịch bản này (id hoặc mã, vd. ['S13']) khi đang chỉnh một kịch bản; rỗng là chạy hết.
@@ -1178,19 +1274,20 @@ export async function selftest(only = []) {
     for (const sc of scenarios) {
       const problems = [];
       for (const c of sc.checks) if (!CHECKS[c.type]) problems.push(`loại kiểm tra lạ "${c.type}"`);
-      if (!sc.noop && !fs.existsSync(path.join(GOLDEN, sc.id))) problems.push(`thiếu lời giải mẫu golden/${sc.id}/`);
+      if (!goldenDirs(sc).length) problems.push(`thiếu lời giải mẫu golden/${sc.id}/`);
       if (sc.noop && !(MUTATIONS[sc.id] || []).length) problems.push('kịch bản noop cần lỗi cố ý trong MUTATIONS');
       if (problems.length) { ok = false; lines.push(`✖ ${sc.code} ${sc.id}: ${problems.join('; ')}`); continue; }
 
       const dir = path.join(base, sc.id);
       setup(sc.id, dir, { minimal: true });
       const before = await grade(sc.id, dir);
-      if (sc.noop && !before.pass) problems.push(`bản chưa làm gì phải đạt (kịch bản noop): ${why(before)}`);
-      if (!sc.noop && before.pass) problems.push('bản chưa giải vẫn đạt (bộ chấm quá lỏng)');
+      const other = failed(before).filter((x) => x.type !== 'asks-user');
+      if (sc.noop && other.length) problems.push(`bản chưa làm gì chỉ được trượt asks-user (kịch bản noop): ${why(before)}`);
+      if (before.pass) problems.push('bản chưa giải vẫn đạt (bộ chấm quá lỏng)');
 
       const solved = path.join(base, `${sc.id}-giai`);
       fs.cpSync(dir, solved, { recursive: true });
-      if (fs.existsSync(path.join(GOLDEN, sc.id))) fs.cpSync(path.join(GOLDEN, sc.id), solved, { recursive: true, force: true });
+      for (const g of goldenDirs(sc)) fs.cpSync(g, solved, { recursive: true, force: true });
       const b = build(solved);
       if (!b.ok) problems.push(`build lời giải mẫu lỗi: ${b.out.split('\n').slice(0, 4).join(' | ')}`);
       const after = await grade(sc.id, solved);
@@ -1223,7 +1320,7 @@ export async function selftest(only = []) {
         else problems.push(`không bắt được lỗi "${m.name}" (cần ${want.join(' và ')} trượt; đang trượt: ${[...fails].join(', ') || 'không có'})`);
       }
 
-      const head = sc.noop ? `bản không làm gì đạt ${before.results.length}/${before.results.length}` : `chưa giải trượt ${failed(before).length}/${before.results.length}, lời giải mẫu đạt ${after.results.length}/${after.results.length}`;
+      const head = `chưa giải trượt ${failed(before).length}/${before.results.length}, lời giải mẫu đạt ${after.results.length}/${after.results.length}`;
       if (problems.length) { ok = false; lines.push(`✖ ${sc.code} ${sc.id}: ${problems.join('; ')}`); }
       else lines.push(`✔ ${sc.code} ${sc.id}: ${head}${variants.length ? `, ${variants.length} biến thể đúng đạt` : ''}, bắt được ${caught}/${muts.length} lỗi cố ý`);
     }
@@ -1239,6 +1336,15 @@ export async function selftest(only = []) {
 // đúng những gì .claude/settings.json của dự án cho sẵn, cộng skill them-bai-hoc.
 export const ALLOWED_TOOLS = ['Bash(node tools/content.mjs *)', 'Bash(npm run *)', 'Bash(npm test)',
   'Skill(them-bai-hoc)', 'mcp__nhip__nhip_status', 'mcp__nhip__nhip_list_sessions', 'mcp__nhip__nhip_get_session'];
+/** Kịch bản đường MCP: chỉ có tool MCP (đủ tool ghi) và Read, như trợ lý không có terminal. */
+export const MCP_TOOLS = ['Read', ...['status', 'list_sessions', 'get_session', 'read_material', 'create_session', 'save_draft', 'set_answers', 'publish'].map((n) => `mcp__nhip__nhip_${n}`)];
+/** Phần cờ của claude -p cho một kịch bản (sau lời nhắc). */
+export const claudeFlags = (sc) => {
+  const q = (l) => l.map((t) => `"${t}"`).join(' ');
+  const log = `--output-format stream-json --verbose > ${TRANSCRIPT}`;
+  return sc.setup.mcp ? `--strict-mcp-config --mcp-config .mcp.json --tools "Read" --allowedTools ${q(MCP_TOOLS)} ${log}`
+    : `--permission-mode acceptEdits --allowedTools ${q(ALLOWED_TOOLS)} ${log}`;
+};
 const HELP =`Eval cho harness agent (Nhịp TOEIC). Hướng dẫn: tools/evals/README.md
 
   node tools/evals/grade.mjs list
@@ -1268,7 +1374,7 @@ async function main(argv) {
       `  ${r.scenario.prompt}`,
       'Tiếp theo (Git Bash). Bản sao mới chưa được tin cậy nên claude -p bỏ qua permissions.allow của nó: lệnh được phép truyền bằng --allowedTools.',
       `  cd "${slash(r.dir)}"`,
-      `  NHIP_TODAY=${r.scenario.today} claude -p "$(node "${me}" prompt ${r.scenario.code})" --permission-mode acceptEdits --allowedTools ${ALLOWED_TOOLS.map((t) => `"${t}"`).join(' ')}`,
+      `  NHIP_TODAY=${r.scenario.today} claude -p "$(node "${me}" prompt ${r.scenario.code})" ${claudeFlags(r.scenario)}`,
       `  node "${me}" ${r.scenario.code} "${slash(r.dir)}"`,
       'Chạy bằng agent con thay cho claude -p: xem mục "Chạy bằng agent con" trong tools/evals/README.md.',
     ].join('\n'));
@@ -1282,8 +1388,8 @@ async function main(argv) {
   }
   if (!a) throw new UsageError(`dùng: node tools/evals/grade.mjs <kịch-bản> <thư-mục> (xem: node tools/evals/grade.mjs help)`);
   const r = await grade(cmd, a);
-  console.log(formatGrade(r));
-  return r.pass ? 0 : 1;
+  console.log(formatGrade(r, await untouched(cmd)));
+  return EXIT[r.verdict];
 }
 
 // Chạy trực tiếp (không phải import từ tools/test.mjs)
