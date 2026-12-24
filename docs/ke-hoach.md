@@ -30,6 +30,7 @@
 | Trợ lý AI: một đường ghi | Claude Code trong dự án ghi bằng lệnh, MCP `nhip` chỉ đọc (`--chi-doc`); sửa lệnh eval | | Xong trên nhánh `claude/danh-gia-kien-truc-doi-thu`, chưa gộp; eval S1, S4, S13 đạt |
 | Trợ lý AI: nút "Nhờ AI soạn bài" | Trang Gửi tài liệu gọi Claude Code trên máy người học (`tools/lib/ai-compose.mjs`, `js/features/upload-ai.js`). Đọc được cả ảnh và PDF scan; chưa thử trên Windows, macOS thật | #69 | Xong bản đầu |
 | Trợ lý AI: "Nhờ AI tìm đề" | Ưu tiên nguồn chính thức; gợi ý cả đề sưu tầm chưa rõ nguồn, có nhãn "chưa rõ nguồn"; không dẫn tới bản chép sách đang bán; Nhịp không phát hành kèm đề nào (`tools/lib/ai-find.mjs`, `js/features/upload-find.js`); chưa thử trên Windows, macOS thật | #69 | Xong bản đầu |
+| Phiên học đầu cho người mới | `#/bat-dau`: 3 câu hỏi, 8 câu Part 5 tự soạn có sẵn, 5 từ, bước tiếp theo (`js/domain/first-session.js`, `js/features/first-session.js`) | | Xong trên nhánh `claude/phien-hoc-dau`, chưa gộp |
 | Gỡ bộ 400 từ | Bỏ danh sách từ chọn theo sách 4800 khỏi mã phát hành | | Xong trên nhánh trên, chưa gộp |
 | CI theo sau | Bốn việc ở mục CI bên dưới | | Chưa bắt đầu |
 | Phát hành | `2.5.0` | #59 | Phiên bản và `CHANGELOG.md` đã gộp; chờ người học duyệt rồi gắn tag `v2.5.0` |
