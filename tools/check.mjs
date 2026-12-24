@@ -6,6 +6,7 @@
  * Bộ máy Nói & Viết (engine/, Python): chạy thêm pytest khi engine/ có thay đổi chưa commit, khi gõ
  * `npm run check -- --engine`, hoặc trên CI (biến CI); không thì dòng cuối ghi "engine: không đổi" (kế hoạch v4, G4).
  * Cùng lúc chạy ruff (lint + định dạng) của engine/: lỗi ruff làm check trượt như test trượt.
+ * Bản cài (gói phát hành không kèm bài kiểm thử): chỉ build và kiểm tra nội dung.
  * Xem từng test: npm test. Mã thoát: 0 đạt · 1 không đạt.
  */
 import fs from 'node:fs';
@@ -116,11 +117,18 @@ export function testFiles(root = ROOT) {
   return [path.join('tools', 'test.mjs'), ...extra];
 }
 
+/**
+ * Bản cài từ gói phát hành: có PHIEN-BAN.txt (tools/package.mjs ghi), không có tools/test.mjs. Kho mã thiếu tools/test.mjs vì lý do
+ * khác thì không tính, để check vẫn trượt.
+ */
+export const isInstalled = (root = ROOT) => fs.existsSync(path.join(root, 'PHIEN-BAN.txt')) && !fs.existsSync(path.join(root, 'tools', 'test.mjs')) && !fs.existsSync(path.join(root, '.git'));
+
 function main() {
   // NODE_TEST_CONTEXT (có khi check.mjs được chạy từ trong một test) đổi cách node --test in kết quả: bỏ đi
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
   if (process.argv.includes('--test')) {
+    if (isInstalled()) { console.log('Bản cài không kèm bài kiểm thử. Kiểm nội dung: npm run check.'); return 0; }
     // npm test: chỉ chạy test, in đầy đủ từng test
     const r = spawnSync(process.execPath, ['--test', ...testFiles()], { cwd: ROOT, stdio: 'inherit', env });
     return r.status ?? 1;
@@ -132,6 +140,11 @@ function main() {
   if (b.status !== 0) {
     console.log('✖ check KHÔNG đạt · build lỗi (danh sách ở trên), data/content.js chưa được ghi, chưa chạy test');
     return 1;
+  }
+  if (isInstalled()) {
+    const s = buildSummary(bOut);
+    console.log(`✔ check đạt · build: ${s.counts || '?'} · ${s.warnings} lưu ý${s.warnings ? ' (xem ▲ ở trên)' : ''} · bản cài không kèm bài kiểm thử (không phải lỗi)`);
+    return 0;
   }
   // Đầu ra bị thu (không phải TTY) thì node --test mặc định in TAP, không có đoạn "✖ failing tests" để trích: ép spec
   // (--test-reporter có từ Node 18.15; bản cũ hơn giữ mặc định, bộ đọc tóm tắt hiểu cả hai dạng)

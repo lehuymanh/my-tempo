@@ -4,6 +4,9 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+### Gói tải về
+- **Gói tải về gọn hơn:** không còn kèm bài kiểm thử, eval và tài liệu nội bộ. Cập nhật từ bản cũ thì các tệp này được dọn khỏi thư mục cài; dữ liệu học không bị đụng tới. `npm run check` trong bản cài chỉ kiểm nội dung bài học.
+
 ### Sáu lỗi nặng từ đợt thử người học mới (24/12)
 - **Ghi chép không mất chữ:** đang viết dở mà tải lại hoặc đóng cửa sổ thì trình duyệt hỏi trước; hai cửa sổ cùng sửa một ghi chép thì bản lưu sau thành ghi chép riêng thay vì đè lên bản trước; ghi chép đã bị xoá ở cửa sổ khác thì chữ đang viết được lưu thành ghi chép mới.
 - **Đọc theo (shadowing) ghi âm được trở lại:** trước đây bấm Ghi âm là tự dừng ngay, bản ghi rỗng. Bấm ghi câu khác khi câu trước chưa dừng thì câu trước được giữ.
