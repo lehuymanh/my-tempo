@@ -4,7 +4,7 @@
  * - #/tai-len: ô "Ghi chú cho trợ lý" còn nguyên sau khi trang vẽ lại.
  * - Form Thêm từ: nút "Tìm ảnh" cạnh "Tra từ điển" (ngoài mục "Thêm chi tiết" đang gấp); tra offline nói rõ phạm vi từ điển
  *   học tập (số từ lấy từ data/tu-dien-hoc-tap.js); lỗi mạng khi tìm ảnh, tra trực tuyến báo tiếng Việt, gợi ý thử lại.
- * - Nhãn "Bộ từ gốc TOEIC (400 từ)" thay cho "Bộ từ 4800 TOEIC".
+ * - Nhãn trung thực: hộp bộ từ nói rõ sách là của người học, Nhịp không kèm sẵn bộ từ nào.
  * Nạp js/ vào ngữ cảnh vm như tools/tests/dict-app.test.mjs; DOM giả tối thiểu, không trình duyệt, không gọi mạng.
  */
 import { test } from 'node:test';
@@ -23,7 +23,7 @@ const FILES = [
   'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/stats.js', 'js/domain/backup.js', 'js/domain/content-sync.js',
   'js/domain/seed.js', 'js/domain/dict.js', 'js/domain/vocab-packs.js',
   'js/features/shared/views.js', 'js/features/shared/word-tools.js', 'js/features/shared/dict-view.js',
-  'js/features/shared/forms.js', 'js/features/upload.js',
+  'js/features/shared/forms.js', 'js/features/upload-ai.js', 'js/features/upload-find.js', 'js/features/upload.js',
 ];
 
 /** Ứng dụng trong vm, chế độ máy chủ (có "Tìm ảnh", tra trực tuyến, gửi tệp); kho giả; TA.ui ghi lại panel, toast, hỏi. */
@@ -241,16 +241,15 @@ test('v7-0 2.3 Lỗi mạng khi tìm ảnh, tải ảnh, tra trực tuyến: bá
   assert.match(last()[0], /^Không tìm được ảnh: quá 90 giây chưa có trả lời, thử lại sau\. Kiểm tra kết nối mạng rồi thử lại/);
 });
 
-test('v7-0 2.2 Nhãn trung thực: "Bộ từ gốc TOEIC (400 từ)" thay cho "Bộ từ 4800 TOEIC" ở giao diện, Trang chủ, README, Hướng dẫn', () => {
+test('v7-0 2.2 Nhãn trung thực: hộp "Bộ từ theo sách của bạn" nói rõ sách là của người học, không còn nhãn "Bộ từ 4800 TOEIC"', () => {
   const { TA, rec } = load();
   for (const f of ['js/features/vocab.js', 'js/features/shared/forms.js', 'js/domain/stats.js', 'README.md', 'huong-dan.html']) {
     assert.ok(!/Bộ từ (gốc )?4800 TOEIC|10 bộ \*?4800/.test(read(f)), `${f} không còn nhãn cũ`);
   }
-  assert.match(read('js/features/vocab.js'), /\}Bộ từ gốc TOEIC \(400 từ\)<\/button>/);
-  assert.match(read('js/domain/stats.js'), /title: 'Nạp Bộ từ gốc TOEIC \(400 từ\) để bắt đầu ôn'/);
-  assert.match(read('huong-dan.html'), /Bộ từ gốc TOEIC \(400 từ\)[\s\S]{0,200}4800 Visual TOEIC Words<\/em>, sách đó là sách riêng của bạn/);
+  assert.match(read('js/features/vocab.js'), /\}Bộ từ theo sách<\/button>/);
+  assert.match(read('huong-dan.html'), /<span class="ui">Bộ từ theo sách<\/span>/);
   TA.forms.vocabPacks();
   const packs = rec.panels[rec.panels.length - 1];
-  assert.equal(packs.title, 'Bộ từ có sẵn · 400 từ gốc');
-  assert.match(String(packs.body), /sách là tài liệu riêng của bạn/, 'panel nói rõ 4800 Visual TOEIC là sách riêng của người học');
+  assert.equal(packs.title, 'Bộ từ theo sách của bạn');
+  assert.match(String(packs.body), /sách là tài liệu riêng của bạn/, 'panel nói rõ sách là của người học');
 });

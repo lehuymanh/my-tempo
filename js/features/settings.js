@@ -445,6 +445,15 @@
     </section>`;
   }
 
+  /** Dòng gửi kèm khi báo lỗi: phiên bản, cách mở, trình duyệt. Không có dữ liệu học, đường dẫn hay tên. */
+  function versionInfo() {
+    const ua = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+    const os = /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /Android/.test(ua) ? 'Android' : /Linux/.test(ua) ? 'Linux' : 'hệ khác';
+    const b = /(Edg|Firefox|Chrome|Version)\/(\d+)/.exec(ua.replace(/Chrome\/\d+(?=.*Edg\/)/, ''));
+    const browser = b ? `${{ Edg: 'Edge', Version: 'Safari' }[b[1]] || b[1]} ${b[2]}` : 'trình duyệt khác';
+    return `Nhịp ${TA.version} · ${TA.storage.mode === 'server' ? 'ứng dụng' : 'mở bằng index.html'} · ${os} · ${browser}`;
+  }
+
   TA.registry.page({
     id: 'settings', path: '/settings', title: 'Cài đặt',
     nav: { section: 'khac', label: 'Cài đặt', icon: 'sliders', order: 90, keywords: 'muc tieu lich lop giao dien du lieu sao luu', also: ['credits'] },
@@ -611,6 +620,12 @@
               <button type="button" class="btn btn--danger" data-action="reset">${TA.icon('trash')}${TA.storage.mode === 'server' ? 'Xoá dữ liệu…' : 'Xoá toàn bộ dữ liệu'}</button>
             </div>
           </div>
+        </section>
+
+        <section class="settings-section" id="phien-ban">
+          <div><h2>Phiên bản</h2><p class="muted">Khi báo lỗi, gửi kèm dòng này. Không có dữ liệu học trong đó.</p></div>
+          <div class="row-wrap"><code data-version-info>${versionInfo()}</code>
+            <button type="button" class="btn btn--sm" data-copy-version>${TA.icon('copy')}Sao chép</button></div>
         </section>`;
     },
     mount(root, ctx) {
@@ -628,6 +643,10 @@
         await loadAiRows(updateAiSlot, 'POST');
         const bad = (aiRows || []).filter((x) => x.status === 'error');
         TA.ui.toast(bad.length ? `Chưa cài được: ${bad.map((x) => x.label).join(', ')}` : 'Đã cài máy chủ nhip cho trợ lý AI', { type: bad.length ? 'error' : 'ok', timeout: 6000 });
+      });
+      ctx.on('click', '[data-copy-version]', async () => {
+        try { await navigator.clipboard.writeText(versionInfo()); TA.ui.toast('Đã sao chép'); }
+        catch { TA.ui.toast('Không sao chép được: bôi đen dòng phiên bản rồi nhấn Ctrl C', { type: 'error' }); }
       });
       ctx.on('click', '[data-copy-snippet]', async (e, b) => {
         const pre = root.querySelector(`[data-snippet="${b.dataset.copySnippet}"]`);

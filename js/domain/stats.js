@@ -337,7 +337,7 @@
       target: lrTarget,
       pct: lScore != null ? Math.round((lScore / 495) * 100) : lParts.pct,
       detail: latestMock
-        ? `Thi thử ${U.fmtDate(latestMock.date, 'short')}`
+        ? `Thi thử ${U.fmtDate(latestMock.date, 'short')} · ước tính`
         : (lParts.total ? `${lParts.correct}/${lParts.total} câu đúng Part 1–4 (90 ngày)` : 'Chưa có bài Nghe hoặc thi thử'),
       href: '#/practice?scope=L',
       available: true,
@@ -352,7 +352,7 @@
       target: lrTarget,
       pct: rScore != null ? Math.round((rScore / 495) * 100) : rParts.pct,
       detail: latestMock
-        ? `Thi thử ${U.fmtDate(latestMock.date, 'short')}`
+        ? `Thi thử ${U.fmtDate(latestMock.date, 'short')} · ước tính`
         : (rParts.total ? `${rParts.correct}/${rParts.total} câu đúng Part 5–7 (90 ngày)` : 'Chưa có bài Đọc hoặc thi thử'),
       href: '#/practice?scope=R',
       available: true,
@@ -563,14 +563,14 @@
       if (!state.vocab || state.vocab.length === 0) {
         push({
           id: 'vocab-seed',
-          title: 'Nạp Bộ từ gốc TOEIC (400 từ) để bắt đầu ôn',
-          reason: 'Chưa có từ vựng trong sổ — nạp bộ từ nền tảng để khởi động lịch FSRS.',
+          title: 'Thêm những từ đầu tiên để bắt đầu ôn',
+          reason: 'Chưa có từ vựng trong sổ — thêm vài từ của buổi học hoặc nhập danh sách CSV/Anki để có lịch ôn.',
           minutes: 5,
           score: 65,
           tone: 'accent',
           icon: 'book',
-          href: '#/vocab?packs=1',   // mở thẳng hộp thoại bộ từ (js/features/vocab.js)
-          cta: 'Chọn bộ từ',
+          href: '#/vocab',
+          cta: 'Thêm từ',
         });
       } else {
         push({

@@ -103,7 +103,7 @@
     running = false;
     jobs = jobs.filter((j) => j.status !== 'xong'); // tệp đã gửi hiện ngay trong Hộp thư; lỗi, huỷ giữ lại để xem
     if (sent) {
-      TA.ui.toast(`Đã gửi ${sent} tệp vào hộp thư. Giờ nhờ trợ lý soạn bài (bước 2).`, { timeout: 6000 });
+      TA.ui.toast(`Đã gửi ${sent} tệp vào hộp thư. Giờ bấm "Nhờ AI soạn bài" (bước 2).`, { timeout: 6000 });
       inbox = null;
       if (noteDraft.trim() === sentNote) noteDraft = ''; // ghi chú mới gõ trong lúc gửi thì giữ
       if (live) live.ctx.rerender(); // vẽ lại: ô ghi chú trống, đọc lại hộp thư
@@ -148,6 +148,20 @@
       </div>`)}</div>`;
   }
 
+  /** Chưa có tài liệu (#/tai-len?tim=1): hiện "Nhờ AI tìm đề" thay cho phần gửi tệp. */
+  const finding = (ctx) => !!(ctx.query && ctx.query.tim === '1');
+
+  /** Cách làm bằng tay: chép lời nhắn cho trợ lý AI bất kỳ. */
+  const manual = (date) => html`
+    <p class="small" style="margin-top:8px">Mở trợ lý AI trong thư mục Nhịp rồi gửi lời nhắn này:</p>
+    <pre class="prompt-box" data-prompt>${PROMPT(date)}</pre>
+    <div class="row-wrap"><button type="button" class="btn btn--sm" data-copy>${TA.icon('copy')}Sao chép lời nhắn</button></div>
+    <ul class="small muted" style="margin:10px 0 0;padding-left:18px">
+      <li><strong>Claude Code:</strong> gõ <code>/them-bai-hoc</code> là đủ.</li>
+      <li><strong>Claude Desktop, Codex, Cursor, VS Code:</strong> dùng máy chủ MCP <code>nhip</code> (cài một lần, xem Hướng dẫn → Nhờ AI).</li>
+      <li>Xong việc, trợ lý đóng gói bài; ${server() ? 'Nhịp tự báo có nội dung mới.' : 'bạn tải lại trang (F5).'}</li>
+    </ul>`;
+
   TA.registry.page({
     id: 'upload', path: '/tai-len', title: 'Gửi tài liệu',
     nav: { section: 'khac', label: 'Gửi tài liệu', icon: 'upload', order: 75, keywords: 'tai len inbox tro ly ai' },
@@ -163,7 +177,14 @@
             <p class="page-lede">Gửi đề, bài về nhà, đáp án, ảnh bảng của buổi học. Trợ lý AI đọc tài liệu, soạn bài học, từ vựng và bài tập vào đúng buổi; đáp án chỉ lấy từ tài liệu của giáo viên.</p>
           </div>
         </header>
-        <div class="grid-12">
+        <div class="row-wrap" style="margin-bottom:var(--sp-4)">
+          <strong id="up-have">Bạn đã có tài liệu chưa?</strong>
+          <div class="segmented" role="group" aria-labelledby="up-have">
+            <button type="button" data-have="1" aria-pressed="${!finding(ctx)}">Có, tôi có tệp</button>
+            <button type="button" data-have="0" aria-pressed="${finding(ctx)}">Chưa, tìm giúp tôi</button>
+          </div>
+        </div>
+        ${finding(ctx) ? TA.aiFind.card() : html`<div class="grid-12">
           <section class="span-7 card">
             <div class="card__head"><h2 class="card__title">${TA.icon('upload')}1. Chọn tệp</h2></div>
             ${server() ? html`
@@ -183,21 +204,15 @@
                 <span><b>Kéo thả tệp vào đây</b> hoặc bấm để chọn · Word, PDF, Excel, PowerPoint, ảnh, audio, video, phụ đề</span>
                 <input type="file" multiple class="sr-only" data-file-input>
               </label>
-              <p class="xs muted">Tệp được chép vào <code>content/_inbox/&lt;ngày&gt;/</code> trên máy này, không gửi lên mạng. Tối đa 4 GB mỗi tệp âm thanh, video; 200 MB với tệp khác.</p>
+              <p class="xs muted">Tệp được chép vào <code>content/_inbox/&lt;ngày&gt;/</code> trên máy này, không gửi lên mạng ở bước này. Tối đa 4 GB mỗi tệp âm thanh, video; 200 MB với tệp khác.</p>
               <div data-jobs>${jobList()}</div>
             </form>` : html`
             ${V.callout(html`Mở Nhịp bằng biểu tượng <strong>Nhịp TOEIC</strong> để gửi tệp ngay tại đây. Đang mở bằng <code>index.html</code> thì chép tệp vào thư mục <code>content/_inbox/</code> trong thư mục Nhịp (bằng File Explorer), đặt tên có ngày buổi học, ví dụ <code>2026-10-02 BTVN.docx</code>.`, { icon: 'info' })}`}
           </section>
           <section class="span-5 card">
-            <div class="card__head"><h2 class="card__title">${TA.icon('spark')}2. Nhờ trợ lý</h2></div>
-            <p class="small">Mở trợ lý AI trong thư mục Nhịp rồi gửi lời nhắn này:</p>
-            <pre class="prompt-box" data-prompt>${PROMPT(date)}</pre>
-            <div class="row-wrap"><button type="button" class="btn btn--primary btn--sm" data-copy>${TA.icon('copy')}Sao chép lời nhắn</button></div>
-            <ul class="small muted" style="margin:10px 0 0;padding-left:18px">
-              <li><strong>Claude Code:</strong> gõ <code>/them-bai-hoc</code> là đủ.</li>
-              <li><strong>Claude Desktop, Codex, Cursor, VS Code:</strong> dùng máy chủ MCP <code>nhip</code> (cài một lần, xem Hướng dẫn → Nhờ AI).</li>
-              <li>Xong việc, trợ lý đóng gói bài; ${server() ? 'Nhịp tự báo có nội dung mới.' : 'bạn tải lại trang (F5).'}</li>
-            </ul>
+            <div class="card__head"><h2 class="card__title">${TA.icon('spark')}2. Nhờ AI soạn bài</h2></div>
+            ${server() ? html`${TA.aiCompose.card(ctx, { date, inbox })}
+            <details style="margin-top:16px"><summary class="small">Dùng trợ lý AI khác, hoặc gửi âm thanh, video</summary>${manual(date)}</details>` : manual(date)}
           </section>
           ${server() ? html`<section class="span-12 card">
             <div class="card__head"><h2 class="card__title">${TA.icon('inbox')}Hộp thư</h2>
@@ -205,15 +220,17 @@
             ${inboxList()}
             <p class="xs muted" style="margin-top:8px">"Đã soạn": trợ lý đã chép tệp này vào tài liệu của một buổi. Tệp trong hộp thư không bị xoá tự động.</p>
           </section>` : ''}
-        </div>`;
+        </div>`}`;
     },
     mount(root, ctx) {
       live = { root, ctx };
       ctx.cleanup(() => { if (live && live.root === root) live = null; });
+      ctx.on('click', '[data-have]', (e, b) => ctx.setQuery({ tim: b.dataset.have === '0' ? '1' : null }));
+      if (finding(ctx)) { TA.aiFind.mount(root, ctx); return; }
       if (server() && !inbox) loadInbox(ctx.rerender);
       const form = root.querySelector('[data-upload-form]');
       const promptEl = root.querySelector('[data-prompt]');
-      const syncPrompt = () => { if (form) { chosen = form.date.value; promptEl.textContent = PROMPT(chosen); } };
+      const syncPrompt = () => { if (form) { chosen = form.date.value; promptEl.textContent = PROMPT(chosen); TA.aiCompose.repaint(); } };
       ctx.on('click', '[data-pick-date]', (e, b) => { form.date.value = b.dataset.pickDate; syncPrompt(); });
       ctx.on('click', '[data-refresh]', () => { inbox = null; ctx.rerender(); });
       ctx.on('click', '[data-copy]', async () => {
@@ -221,6 +238,7 @@
         catch { TA.ui.toast('Không sao chép được: hãy bôi đen lời nhắn và nhấn Ctrl C', { type: 'error' }); }
       });
       if (!form) return;
+      TA.aiCompose.mount(root, ctx, { date: () => form.date.value, inbox: () => inbox, refresh: () => { inbox = null; ctx.rerender(); } });
       form.date.addEventListener('change', syncPrompt);
       form.note.addEventListener('input', () => { noteDraft = form.note.value; });
       const drop = root.querySelector('[data-drop]');

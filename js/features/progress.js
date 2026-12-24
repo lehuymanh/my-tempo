@@ -440,11 +440,11 @@
           ${historyCard(state, ctx.query || {}, today)}
 
           <section class="span-7 card">
-            <div class="card__head"><h2 class="card__title">Tổng điểm thi thử</h2><span class="card__hint">thang 10–990</span></div>
+            <div class="card__head"><h2 class="card__title">Tổng điểm thi thử</h2><span class="card__hint">ước tính · thang 10–990</span></div>
             ${mocks.length ? html`<div class="chart-slot" style="--chart-h:240px" data-chart="total"></div>` : V.empty({ icon: 'chart', title: 'Chưa có đề thi thử', text: 'Ghi điểm Listening và Reading của mỗi đề thi thử để thấy đường tiến bộ.', actions: html`<button class="btn btn--sm btn--primary" data-action="new-mock">${TA.icon('plus')}Ghi đề thi thử</button>` })}
           </section>
           <section class="span-5 card">
-            <div class="card__head"><h2 class="card__title">Listening và Reading</h2><span class="card__hint">thang 5–495</span></div>
+            <div class="card__head"><h2 class="card__title">Listening và Reading</h2><span class="card__hint">ước tính · thang 5–495</span></div>
             ${mocks.length ? html`<div class="legend" style="margin-bottom:8px"><span><i class="line" style="background:var(--viz-1)"></i>Listening</span><span><i class="line" style="background:var(--viz-2)"></i>Reading</span></div><div class="chart-slot" style="--chart-h:212px" data-chart="lr"></div>` : html`<p class="small muted">Chưa có dữ liệu.</p>`}
           </section>
 
@@ -463,7 +463,7 @@
           </section>
 
           ${mocks.length ? html`<section class="span-12 card">
-            <div class="card__head"><h2 class="card__title">Bảng điểm thi thử</h2></div>
+            <div class="card__head"><h2 class="card__title">Bảng điểm thi thử</h2><span class="card__hint">điểm ước tính</span></div>
             <div class="table-wrap"><table class="table table--cards">
               <thead><tr><th>Ngày</th><th>Đề</th><th class="r">Listening</th><th class="r">Reading</th><th class="r">Tổng</th><th class="r">So với lần trước</th></tr></thead>
               <tbody>${mocks.map((m, i) => {

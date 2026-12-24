@@ -83,7 +83,7 @@
     ],
   ];
 
-  /** Câu hỏi Part 5 tự soạn (không sao chép đề ETS) — minh hoạ tính năng làm bài. */
+  /** Câu hỏi Part 5 tự soạn (không sao chép đề ETS) — minh hoạ tính năng làm bài, và phiên học đầu (js/domain/first-session.js). */
   const QUIZ = [
     { id: 'q1', no: 101, prompt: 'The quarterly report must be submitted ___ Friday at 5 p.m.', options: ['by', 'until', 'within', 'since'], answer: 'A', errorType: 'grammar',
       explain: '**by + mốc thời gian** = hạn chót, không muộn hơn mốc đó. *until* diễn tả hành động kéo dài liên tục đến mốc (vd. *The office is open until 6 p.m.*).' },
@@ -363,5 +363,5 @@
     || state.exercises.some((e) => e.sample) || (state.notes || []).some((n) => n.sample)
     || Object.keys((state.settings || {}).sampleSettings || {}).length > 0;
 
-  TA.seed = { build, load, removeSample, hasSample };
+  TA.seed = { QUIZ, build, load, removeSample, hasSample };
 })(window.TA);

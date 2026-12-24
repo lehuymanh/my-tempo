@@ -104,7 +104,7 @@
         </div>
         <aside class="score-card" aria-label="Điểm số và cột mốc">
           <div class="row"><span class="stat__label">${latest?.date ? `Thi thử gần nhất · ${U.fmtDate(latest.date, 'short')}` : 'Điểm đầu vào'}</span></div>
-          <div class="score-card__value">${latest ? html`<span data-count-score="${latest.value}">${latest.value}</span>` : '—'}<small>/ 990</small></div>
+          <div class="score-card__value">${latest ? html`<span data-count-score="${latest.value}">${latest.value}</span>` : '—'}<small>/ 990${latest?.date ? ' · ước tính' : ''}</small></div>
           ${latest ? html`
             <div class="score-track">
               <span class="score-track__pin" style="left:${pos(target)}%;${pos(target) > 80 ? 'transform:translateX(-100%)' : pos(target) < 20 ? 'transform:none' : ''}">Mục tiêu ${target}</span>
@@ -113,6 +113,7 @@
             </div>
             <p class="small subtle">${latest.value >= target ? 'Đã đạt mục tiêu. Hãy cân nhắc đặt mục tiêu cao hơn.' : html`Còn <b>${target - latest.value}</b> điểm${base && latest.value > base ? html` · đã tăng <b>${latest.value - base}</b> từ đầu vào` : ''}.`}</p>
           ` : html`<p class="small muted">Ghi điểm thi thử để theo dõi khoảng cách đến mục tiêu.</p>`}
+          ${latest?.date ? html`<p class="xs muted">ETS không công bố bảng quy đổi, nên điểm thi thật có thể lệch vài chục điểm.</p>` : ''}
           <a class="link-btn" href="#/progress">Xem tiến độ ${TA.icon('arrow-right')}</a>
           <div class="journey-steps" aria-label="Các cột mốc hành trình">
             ${j.milestones.map((m) => html`<div class="journey-step${m.done ? ' is-done' : ''}">
@@ -462,6 +463,8 @@
   }
 
   // ---------- Trang ----------
+  const firstStage = (state) => (TA.firstSession ? TA.firstSession.stage(state) : 'chua');
+
   /**
    * Lời chào lần đầu. full = true: trang trống (có nút dữ liệu mẫu).
    * full = false: đã có nội dung lớp nhưng chưa đặt mục tiêu → hiện phía trên các khối, có nút “Để sau”,
@@ -469,23 +472,25 @@
    */
   function welcome(full = true) {
     const title = 'Học đều, ôn đúng lúc, sửa từng lỗi.';
+    const stage = firstStage(TA.store.get());
     return html`<section class="welcome">
       <div>
         <div class="eyebrow">Sổ học TOEIC dựa trên khoa học về trí nhớ</div>
         ${full ? html`<h1 style="margin:8px 0 16px">${title}</h1>` : html`<h2 style="margin:8px 0 16px">${title}</h2>`}
         <p class="subtle" style="max-width:52ch">Nhịp lưu mọi buổi học, từ vựng, bài tập và lỗi sai ngay trên máy của bạn, rồi nhắc bạn ôn đúng thời điểm sắp quên.</p>
         <div class="row-wrap" style="margin-top:24px">
-          <a class="btn btn--primary btn--lg" href="#/settings">${TA.icon('target')}Đặt mục tiêu & lịch lớp</a>
-          ${full ? html`<button type="button" class="btn btn--lg" data-action="load-sample">${TA.icon('spark')}Xem thử với dữ liệu mẫu</button>`
+          <a class="btn btn--primary btn--lg" href="#/bat-dau">${TA.icon('play')}${stage === 'chua' ? 'Bắt đầu (khoảng 5 phút)' : 'Học tiếp phiên đầu'}</a>
+          ${full ? html`<button type="button" class="btn btn--lg btn--ghost" data-action="load-sample">${TA.icon('spark')}Xem thử với dữ liệu mẫu</button>`
             : html`<button type="button" class="btn btn--lg btn--ghost" data-action="dismiss-welcome">Để sau</button>`}
         </div>
+        <p style="margin-top:16px"><strong>Bạn đã có tài liệu chưa?</strong> <a href="#/tai-len">Có, gửi tệp cho AI soạn bài</a> · <a href="#/tai-len?tim=1">Chưa, nhờ AI tìm đề</a></p>
         ${full ? html`<p class="xs muted" style="margin-top:12px">Dữ liệu mẫu có thể xoá bất cứ lúc nào trong Cài đặt.</p>` : ''}
         ${full && !(TA.storage && TA.storage.mode === 'server') ? html`<div style="margin-top:16px">${V.callout(html`<strong>Sổ này nằm riêng trong trình duyệt.</strong> Khi mở thẳng tệp index.html, Nhịp dùng một bộ dữ liệu khác với khi mở bằng biểu tượng Nhịp TOEIC. Nếu bạn đã học bằng biểu tượng đó, hãy mở lại bằng biểu tượng: từ vựng và bài học vẫn còn nguyên ở đó. <a href="#/settings#du-lieu">Xem Cài đặt → Dữ liệu</a>`, { icon: 'info' })}</div>` : ''}
       </div>
       <ol class="welcome__steps">
-        <li><div><b>Đặt mục tiêu</b><p class="small muted">Điểm mục tiêu, ngày thi, lịch lớp. Ứng dụng tạo sẵn các buổi học trên lịch.</p></div></li>
-        <li><div><b>Sau mỗi buổi</b><p class="small muted">Ghi chú kiểu Cornell, thêm từ mới, ghi kết quả bài tập và các lỗi sai.</p></div></li>
-        <li><div><b>Mỗi ngày 5 phút</b><p class="small muted">Ôn thẻ đến hạn. Lịch ôn giãn dần theo mức bạn nhớ từng từ.</p></div></li>
+        <li><div><b>Làm thử 8 câu</b><p class="small muted">Biết ngay đúng sai và vì sao. Câu sai được giữ lại để luyện.</p></div></li>
+        <li><div><b>Học 5 từ trong bài</b><p class="small muted">Nhịp hỏi lại từng từ vào lúc bạn sắp quên.</p></div></li>
+        <li><div><b>Mỗi ngày 5 phút</b><p class="small muted">Ôn thẻ đến hạn, rồi học tiếp bằng tài liệu của bạn hoặc đề AI tìm giúp.</p></div></li>
       </ol>
     </section>`;
   }
@@ -509,7 +514,9 @@
       if (isEmpty) return html`${welcome()}`;
       // Nội dung lớp có thể đã được đồng bộ trước lần mở đầu tiên → vẫn chào và mời đặt mục tiêu.
       // reviewLog/classDays: người học cũ (onboarded vẫn là false) không bị hiện lại lời chào.
-      const intro = !state.settings.onboarded && !state.reviewLog.length && !state.settings.classDays.length;
+      // Đang dở phiên học đầu (có thể đã chọn lịch lớp ở đó) thì vẫn mời học tiếp cho tới khi xong hoặc bấm “Để sau”.
+      const midFirst = ['lam', 'tu'].includes(firstStage(state));
+      const intro = !state.settings.onboarded && !state.reviewLog.length && (midFirst || !state.settings.classDays.length);
       const wctx = { state, today, ctx };
       return html`<div class="grid-12">
         ${intro ? html`<div class="span-12">${welcome(false)}</div>` : ''}

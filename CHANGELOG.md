@@ -4,8 +4,6 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
-Gộp hai chặng v8 làm trên nhánh `main` (14–15/12) vào nền 2.7.2.
-
 ### Sáu lỗi nặng từ đợt thử người học mới (24/12)
 - **Ghi chép không mất chữ:** đang viết dở mà tải lại hoặc đóng cửa sổ thì trình duyệt hỏi trước; hai cửa sổ cùng sửa một ghi chép thì bản lưu sau thành ghi chép riêng thay vì đè lên bản trước; ghi chép đã bị xoá ở cửa sổ khác thì chữ đang viết được lưu thành ghi chép mới.
 - **Đọc theo (shadowing) ghi âm được trở lại:** trước đây bấm Ghi âm là tự dừng ngay, bản ghi rỗng. Bấm ghi câu khác khi câu trước chưa dừng thì câu trước được giữ.
@@ -65,12 +63,31 @@ Gộp hai chặng v8 làm trên nhánh `main` (14–15/12) vào nền 2.7.2.
 - Chữ có ngoặc trong ô, vd. "noun (danh từ)", không còn bị cắt mất phần ngoài ngoặc khi dùng Nhánh nhanh.
 - Đóng Studio (Esc, bấm ra ngoài, nút Đóng) khi đã sửa mà chưa lưu thì hỏi trước.
 
+## [2.8.0] — 2026-12-24
+
+Người mới có bài để làm ngay, và AI giúp đưa tài liệu của bạn vào Nhịp hoặc tìm đề khi chưa có. Hai nút AI cần Claude Code và gói Claude của bạn; phần còn lại dùng được không cần AI. Bản này cũng gộp hai chặng v8 làm trên nhánh `main` (14–15/12).
+
+### Người mới bắt đầu
+- **Phiên học đầu khoảng 5 phút** (`#/bat-dau`): ba câu hỏi ngắn bỏ qua được, làm thử 8 câu Part 5 có giải thích, học 5 từ trong bài rồi chọn bước tiếp theo. Dùng cho cả người tự học lẫn người học lớp, không cần mạng hay AI. Thoát giữa chừng thì lần sau làm tiếp; người đang dùng Nhịp không bị hiện lại.
+
+### Trợ lý AI
+- **Nút "Nhờ AI tìm đề"** cho người chưa có tài liệu: chọn phần muốn luyện và mức điểm, AI tìm trên web và gợi ý tối đa 8 đề có nhãn Chính thức, Miễn phí hoặc Chưa rõ nguồn. Nhịp bỏ liên kết không có trong kết quả tìm kiếm và bản chép của sách đang bán; không tự tải đề.
+- **Nút "Nhờ AI soạn bài"** ở trang Gửi tài liệu: Nhịp gọi Claude Code trên máy bạn (gói Claude của bạn) đọc tệp Word, PDF (cả bản scan), Excel, PowerPoint, văn bản, ảnh chụp đề rồi thêm bài học, từ vựng, bài tập vào đúng buổi. Có tiến độ, nút Dừng, báo cáo và đối chiếu với tệp gốc. Hỏi đồng ý trước khi gửi; AI chỉ đọc được tệp bạn chọn, không chạy lệnh, không ghi đè đáp án.
+- Claude Code thêm bài không còn dừng giữa chừng vì công cụ MCP bị chặn quyền: trong thư mục Nhịp, MCP `nhip` chỉ để xem, việc ghi làm bằng lệnh. Claude Desktop, Codex, Cursor, VS Code và máy không cài Node.js vẫn có đủ công cụ.
+
+### Điểm và phiên bản
+- Điểm thi thử ở trang chủ, danh sách bài và trang Tiến độ ghi rõ là **ước tính**; điểm đầu vào bạn tự nhập thì không.
+- Hiện **số phiên bản** ở chân trang và cuối trang Cài đặt, kèm nút sao chép để gửi khi báo lỗi.
+
 ### Từ điển Hình ảnh
 - **Một viền mảnh** ôm cả từ lẫn nghĩa của từ đang chọn (thay viền kép dày); không còn đè lên từ hay nghĩa bên cạnh.
 - **Đường nối vuông góc** từ ô từ tới đúng hình, không bao giờ cắt chữ, nghĩa hay con số; hình của từ khác (đang tối) thì né khi vòng gần. Gói sách 4800 mới có thêm `target` (đúng vật của từ trong tranh lớn); bản Nhịp cũ bỏ qua trường này.
 - Sửa cỡ chữ nghĩa bị tính sai khi máy bật "giảm chuyển động" (nghĩa và viền lấn sang từ bên cạnh).
 - Trang sách viết **nghĩa gọn** (`viGon`, gói 4800 mới) cho vừa ô; danh sách từ, thẻ học và tìm kiếm vẫn giữ nghĩa đầy đủ.
 - Nghĩa Việt dài không nới đè sang từ bên cạnh hay lên chính từ của nó; dòng tổng quan không còn làm trang tràn ngang trên điện thoại.
+
+### Từ vựng
+- **Gỡ bộ 400 từ có sẵn** (10 Stage chọn theo sách *4800 Visual TOEIC Words*): Nhịp không phát hành danh sách từ kèm nghĩa theo sách. Từ bạn đã nhập vào sổ và lịch ôn được giữ nguyên. Vẫn nhập được CSV/Anki và bộ từ theo sách của chính bạn.
 
 ### Phát âm từ vựng
 - Nút chọn giọng **US / UK** trực tiếp trên thẻ ôn, bảng từ, khối từ điển và Từ điển Hình ảnh; nút "Nghe chậm" có thêm mức `0,75×` và `0,85×`.

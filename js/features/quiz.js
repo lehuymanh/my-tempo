@@ -135,6 +135,9 @@
     </div>`;
   }
 
+  /** Bài của phiên học đầu (TA.firstSession), chưa làm xong lần nào: bỏ màn giới thiệu, vào thẳng câu hỏi hay câu đang dở. */
+  const firstRun = (ex) => ex.firstSession === true && !(ex.attempts || []).length && (!quiz || quiz.exId !== ex.id);
+
   function intro(ex, state, run) {
     const n = ex.questions.length;
     const keyed = ex.questions.filter((q) => q.answer).length;
@@ -289,6 +292,7 @@
     const wrong = quiz.order.map((id) => qById(ex, id)).filter((q) => q && quiz.answers[q.id]?.correct === false);
     const confidentWrong = wrong.filter((q) => quiz.answers[q.id].confident).length;
     const ses = ex.sessionId ? TA.sessions.get(state, ex.sessionId) : null;
+    const first = !!TA.firstSession && TA.firstSession.find(state) === ex && TA.firstSession.stage(state) === 'tu';
     return html`<div class="grid-12">
       <section class="span-12 hero" style="grid-template-columns:1fr">
         <div style="position:relative;z-index:1">
@@ -302,12 +306,14 @@
             ${open ? html`<span>${TA.icon('info')}${open} câu chưa có đáp án nên chưa chấm. Khi có đáp án, mở lại bài và bấm “Chấm lại theo đáp án mới”.</span>` : ''}
           </div>
           <div class="row-wrap" style="margin-top:22px">
-            ${wrong.length ? html`<button class="btn btn--primary" data-action="retry">${TA.icon('undo')}Làm lại ${wrong.length} câu sai</button>` : ''}
+            ${first ? html`<a class="btn btn--primary" href="#/bat-dau" data-action="leave">Học 5 từ trong bài ${TA.icon('arrow-right')}</a>` : ''}
+            ${wrong.length ? html`<button class="btn${first ? '' : ' btn--primary'}" data-action="retry">${TA.icon('undo')}Làm lại ${wrong.length} câu sai</button>` : ''}
             <a class="btn" href="#/mistakes">${TA.icon('flag')}Sổ lỗi sai</a>
             ${ses ? html`<a class="btn" href="#/session/${ses.id}?tab=exercises" data-action="leave">Về buổi học</a>` : html`<a class="btn" href="#/de-sach" data-action="leave">Về Đề & sách</a>`}
           </div>
         </div>
       </section>
+      ${first ? TA.firstSessionView.result(ex) : ''}
       ${wrong.length ? html`<section class="span-12">
         <h2 class="section-title" style="margin:8px 0 14px">Câu sai: đọc lại giải thích, rồi tự giải thích lại bằng lời của bạn</h2>
         <div class="stack">${wrong.map((q) => {
@@ -335,6 +341,7 @@
       if (!ex || !(ex.questions || []).length) {
         return V.empty({ icon: 'clipboard', title: 'Bài này chưa có câu hỏi trong ứng dụng', text: 'Bạn vẫn có thể ghi kết quả làm trên giấy.', actions: html`<a class="btn btn--primary" href="#/de-sach">Về Đề & sách</a>` });
       }
+      if (firstRun(ex)) return html`<p class="muted" role="status">Đang mở bài…</p>`;
       if (!quiz || quiz.exId !== ex.id || quiz.phase === 'intro') {
         const run = (!quiz || quiz.exId !== ex.id) && ex.quizRun && Array.isArray(ex.quizRun.order) && ex.quizRun.order.length ? ex.quizRun : null;
         return intro(ex, ctx.state, run);
@@ -363,9 +370,9 @@
         });
       }
       ctx.on('click', '[data-action="retry"]', () => { if (begin(ex, { retry: true })) ctx.rerender(); });
-      ctx.on('click', '[data-action="resume"]', () => {
+      const resume = () => {
         const run = ex.quizRun;
-        if (!run || !Array.isArray(run.order) || !run.order.length) return;
+        if (!run || !Array.isArray(run.order) || !run.order.length) return false;
         quiz = {
           exId: ex.id, order: run.order, idx: U.clamp(Number(run.idx) || 0, 0, run.order.length - 1),
           answers: run.answers || {}, checked: !!run.checked, pending: run.pending || null,
@@ -373,7 +380,13 @@
           retry: !!run.retry, phase: 'q', noAnim: true,
         };
         ctx.rerender();
-      });
+        return true;
+      };
+      ctx.on('click', '[data-action="resume"]', resume);
+      if (firstRun(ex)) {
+        if (!resume() && begin(ex)) ctx.rerender();
+        return;
+      }
       ctx.on('click', '[data-action="discard-run"]', async () => {
         const ok = await TA.ui.confirm({ title: 'Bỏ lượt làm dở?', message: 'Các câu đã trả lời trong lượt dở sẽ bị xoá, không khôi phục được.', confirmLabel: 'Bỏ lượt dở', danger: true });
         if (!ok) return;
@@ -395,6 +408,7 @@
           if (!ok) return;
         }
         quiz = null;
+        if (firstRun(ex)) { ctx.navigate('/bat-dau'); return; }
         ctx.rerender();
       });
 

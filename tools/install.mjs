@@ -406,7 +406,8 @@ export function nodeFor(target, { check = !isWin } = {}) {
 /** Như nodeFor nhưng luôn là đường dẫn đầy đủ (lối tắt, ứng dụng macOS chạy không có PATH của dòng lệnh). */
 const nodeAbs = (target) => { const n = nodeFor(target); return n === 'node' ? process.execPath : n; };
 
-/** Cấu hình MCP trong thư mục cài (Claude Code, Cursor, VS Code): trỏ tới node kèm gói khi máy không có node trên PATH. */
+/** Cấu hình MCP trong thư mục cài (Claude Code, Cursor, VS Code): trỏ tới node kèm gói khi máy không có node trên PATH.
+ * Khi đó trợ lý cũng không chạy được lệnh `node tools/content.mjs …`, nên bỏ --chi-doc: MCP là đường ghi duy nhất, đủ công cụ. */
 export function pointMcpToRuntime(target, { onPath = hasNodeOnPath() } = {}) {
   const node = nodeFor(target);
   if (onPath || node === 'node') return 0;
@@ -416,7 +417,11 @@ export function pointMcpToRuntime(target, { onPath = hasNodeOnPath() } = {}) {
     if (!fs.existsSync(file)) continue;
     const j = JSON.parse(fs.readFileSync(file, 'utf8'));
     for (const key of ['mcpServers', 'servers']) {
-      if (j[key] && j[key].nhip && j[key].nhip.command === 'node') { j[key].nhip.command = node; n++; }
+      const nhip = j[key] && j[key].nhip;
+      if (!nhip || nhip.command !== 'node') continue;
+      nhip.command = node;
+      if (Array.isArray(nhip.args)) nhip.args = nhip.args.filter((x) => x !== '--chi-doc');
+      n++;
     }
     fs.writeFileSync(file, JSON.stringify(j, null, 2) + '\n');
   }

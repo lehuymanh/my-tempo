@@ -2,7 +2,7 @@
   "mcpServers": {
     "nhip": {
       "command": "node",
-      "args": ["tools/mcp-server.mjs"]
+      "args": ["tools/mcp-server.mjs", "--chi-doc"]
     },
     "toeic-speaking": {
       "command": "uv",

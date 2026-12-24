@@ -34,7 +34,7 @@ const FILES = [
   ...(fs.existsSync(path.join(ROOT, 'js/domain/mermaid-lite.js')) ? ['js/domain/mermaid-lite.js'] : []),
   'js/domain/mindmap-edit.js',
   'js/domain/stats.js', 'js/domain/backup.js', 'js/domain/content-sync.js',
-  'js/domain/sample-exam.js', 'js/domain/seed.js', 'js/domain/exam.js', 'js/domain/dictation-engine.js', 'js/domain/dict.js', 'js/domain/vocab-packs.js', 'js/domain/visual-dict.js', 'js/domain/contexts.js', 'js/domain/subtitles.js', 'js/domain/sw.js', 'js/domain/sw-guide.js', 'js/domain/sw-marker.js',
+  'js/domain/sample-exam.js', 'js/domain/seed.js', 'js/domain/first-session.js', 'js/domain/exam.js', 'js/domain/dictation-engine.js', 'js/domain/dict.js', 'js/domain/vocab-packs.js', 'js/domain/visual-dict.js', 'js/domain/contexts.js', 'js/domain/subtitles.js', 'js/domain/sw.js', 'js/domain/sw-guide.js', 'js/domain/sw-marker.js',
 ];
 
 const RUN = new WeakMap(); // TA → hàm chạy thêm mã trong cùng ngữ cảnh vm
@@ -1469,8 +1469,8 @@ test('views.scoreText: chưa chấm hiện "–", đề thi thử một phần h
   assert.equal(s({ status: 'done', total: null, correct: null, questions: [{}] }), 'chưa chấm');
   assert.equal(s({ status: 'done', total: null, correct: null }), '—');
   assert.equal(s({ status: 'done', total: 10, correct: 7 }), '7/10 70%');
-  assert.equal(s({ kind: 'mock', listening: 320, reading: null, status: 'done' }), '320 chỉ Listening');
-  assert.equal(s({ kind: 'mock', listening: 300, reading: 280, status: 'done' }), '580 L 300 · R 280');
+  assert.equal(s({ kind: 'mock', listening: 320, reading: null, status: 'done' }), '320 chỉ Listening · ước tính');
+  assert.equal(s({ kind: 'mock', listening: 300, reading: 280, status: 'done' }), '580 L 300 · R 280 · ước tính');
   assert.equal(s({ status: 'todo', total: 10, correct: 7 }), '—');
 });
 
