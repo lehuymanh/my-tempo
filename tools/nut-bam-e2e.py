@@ -240,8 +240,6 @@ class ThoBam:
         """Phiên mới, mở màn hình, chạy các bước, bấm lần lượt các nút dẫn tới tầng đang quét."""
         ctx = self.b.new_context(viewport={"width": self.rong, "height": self.cao}, permissions=["microphone", "clipboard-read", "clipboard-write"] if self.may else [], accept_downloads=True)
         ctx.add_init_script(THEO_DOI)
-        if self.a.nen == "dark":
-            ctx.add_init_script("try { localStorage.setItem('nhip-toeic:theme', 'dark'); document.documentElement.setAttribute('data-theme', 'dark'); } catch {}")
         goc = self.may.url if self.may else man["goc"]
         if self.a.mang == "mat-internet":
             ctx.route(lambda u: not u.startswith((goc, "data:", "blob:")), lambda r: r.abort())
@@ -258,6 +256,8 @@ class ThoBam:
         pg.goto(goc + "/" + man["dia_chi"], wait_until="load")
         if self.may:
             pg.wait_for_function("() => window.TA && TA.store && (document.querySelector('#app-main') || {}).childElementCount > 0", timeout=15000)
+            if self.a.nen == "dark":  # nền theo cài đặt trong dữ liệu; đặt tại trang để không làm đổi dữ liệu mẫu
+                pg.evaluate("() => TA.theme.apply('dark')")
         pg.wait_for_timeout(250)
         for b in man.get("buoc", []):
             pg.evaluate(b)
@@ -457,12 +457,15 @@ def lam_het(t: ThoBam, so: SoTay) -> None:
             man, duong, n = so.viec.get(timeout=0.3)
         except Empty:
             continue
-        if n is None:
-            r, moi = t.quet_dau(man)
-            so.xong(man, [], r, moi)
-        else:
-            r, moi = t.xet(man, duong, n, so)
-            so.xong(man, duong + [n["khoa"]], r, moi)
+        try:
+            r, moi = t.quet_dau(man) if n is None else t.xet(man, duong, n, so)
+        except Exception as e:  # máy thử hỏng giữa chừng: ghi lại, dựng máy mới, không để các luồng kia chờ mãi
+            r, moi = {"man": man["ma"], "mang": man.get("mang", ""), "nut": n["ten"] if n else "(mở màn hình)", "duong": duong or [], "ket_qua": "loi", "bang_chung": [f"script: {str(e)[:240]}"]}, []
+            print(f"máy thử hỏng: {str(e)[:200]}", file=sys.stderr, flush=True)
+            if t.may:
+                t.may.tat()
+                t.may.bat()
+        so.xong(man, [] if n is None else duong + [n["khoa"]], r, moi)
 
 
 def chay(a) -> int:
