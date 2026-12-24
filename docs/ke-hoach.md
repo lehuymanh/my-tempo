@@ -27,13 +27,15 @@
 | Lộ trình toàn diện, chặng 1 | Vá 19 lỗi (bảo mật, mất nháp và sao lưu, đua luồng, Windows/CI), tách `web/api.py` thành `web/routes/` | | Xong trên `main`, gộp cùng 2.7.2 |
 | Lộ trình toàn diện, chặng 2 | Phát âm US/UK trực tiếp, tập phát âm từ offline, đọc đúng số thứ tự và chữ viết tắt | | Xong trên `main`, gộp cùng 2.7.2; nút "Nghe chậm" theo 2.7.2 (mặc định 0,8×) |
 | Lộ trình toàn diện, chặng 3–5 | Luyện đề & Listening; Nói & Viết; khép kín bốn kỹ năng (chi tiết: `docs/ke-hoach-v8-hoan-thien-toan-dien.md` mục 4) | | Chưa gộp; đối chiếu lại với các bản 2.5.0–2.7.2 trước khi làm |
-| Trợ lý AI: một đường ghi | Claude Code trong dự án ghi bằng lệnh, MCP `nhip` chỉ đọc (`--chi-doc`); sửa lệnh eval | | Xong trên nhánh `claude/danh-gia-kien-truc-doi-thu`, chưa gộp; eval S1, S4, S13 đạt |
-| Trợ lý AI: nút "Nhờ AI soạn bài" | Trang Gửi tài liệu gọi Claude Code trên máy người học (`tools/lib/ai-compose.mjs`, `js/features/upload-ai.js`). Đọc được cả ảnh và PDF scan; chưa thử trên Windows, macOS thật | #69 | Xong bản đầu |
-| Trợ lý AI: "Nhờ AI tìm đề" | Ưu tiên nguồn chính thức; gợi ý cả đề sưu tầm chưa rõ nguồn, có nhãn "chưa rõ nguồn"; không dẫn tới bản chép sách đang bán; Nhịp không phát hành kèm đề nào (`tools/lib/ai-find.mjs`, `js/features/upload-find.js`); chưa thử trên Windows, macOS thật | #69 | Xong bản đầu |
-| Phiên học đầu cho người mới | `#/bat-dau`: 3 câu hỏi, 8 câu Part 5 tự soạn có sẵn, 5 từ, bước tiếp theo (`js/domain/first-session.js`, `js/features/first-session.js`) | | Xong trên nhánh `claude/phien-hoc-dau`, chưa gộp |
-| Gỡ bộ 400 từ | Bỏ danh sách từ chọn theo sách 4800 khỏi mã phát hành | | Xong trên nhánh trên, chưa gộp |
+| Trợ lý AI: một đường ghi | Claude Code trong dự án ghi bằng lệnh, MCP `nhip` chỉ đọc (`--chi-doc`); sửa lệnh eval | #69 | Xong, đã gộp; eval S1, S4, S13 đạt |
+| Trợ lý AI: nút "Nhờ AI soạn bài" | Trang Gửi tài liệu gọi Claude Code trên máy người học (`tools/lib/ai-compose.mjs`, `js/features/upload-ai.js`). Đọc được cả ảnh và PDF scan; đã thử trên Windows thật, chưa thử trên macOS thật | #69 | Xong, đã gộp |
+| Trợ lý AI: "Nhờ AI tìm đề" | Ưu tiên nguồn chính thức; gợi ý cả đề sưu tầm chưa rõ nguồn, có nhãn "chưa rõ nguồn"; không dẫn tới bản chép sách đang bán; Nhịp không phát hành kèm đề nào (`tools/lib/ai-find.mjs`, `js/features/upload-find.js`); đã thử trên Windows thật, chưa thử trên macOS thật | #69 | Xong, đã gộp |
+| Phiên học đầu cho người mới | `#/bat-dau`: 3 câu hỏi, 8 câu Part 5 tự soạn có sẵn, 5 từ, bước tiếp theo (`js/domain/first-session.js`, `js/features/first-session.js`) | #70 | Xong, đã gộp |
+| Điểm "ước tính", số phiên bản | Ghi "ước tính" cạnh mọi điểm thi thử; hiện phiên bản ở chân trang, Cài đặt | | Xong, đi cùng `2.8.0` |
+| Gỡ bộ 400 từ | Bỏ danh sách từ chọn theo sách 4800 khỏi mã phát hành | #69 | Xong, đã gộp |
 | CI theo sau | Bốn việc ở mục CI bên dưới | | Chưa bắt đầu |
 | Phát hành | `2.5.0` | #59 | Phiên bản và `CHANGELOG.md` đã gộp; chờ người học duyệt rồi gắn tag `v2.5.0` |
+| Phát hành | `2.8.0` | | Người học đã thử và duyệt; phát hành bằng tag `v2.8.0` |
 
 ## Phiên bản đã phát hành
 
@@ -50,6 +52,7 @@ Bảng này thay bảng phiên bản trong kế hoạch v7 (bảng đó ghi `2.3
 | `2.3.3` | 2026-12-11 | Trình cài tắt Nhịp đàng hoàng; đường dẫn tên ngắn 8.3 | Ngoài kế hoạch |
 | `2.4.0` | 2026-12-13 | Giọng Kokoro-82M offline (v7-3); chuyển động (v7-5); nút khởi động lại bộ máy, mở rộng `ui-smoke.py`, `features-e2e.py` (v7-6); sách Oxford; "Gặp lại trong đề"; gói đề thành zip (PR #47); luyện theo Part (PR #46); sửa lỗi P0 đến P2 | v7 và ngoài kế hoạch |
 | `2.5.0` | 2026-12-16 (chờ gắn tag) | Sửa lỗi đang hỏng (v8-0); giọng đọc nhanh, nạp Kokoro nhanh hơn (v8-1); Đề & sách, luyện đề (v8-2); Oxford trỏ ảnh lô 0 (v8-3); cài đặt chắc chắn và sửa 4 lỗi bộ cài, CI bộ cài trên nhiều máy (v8-4); điều hướng 5 nhóm (v8-5) | v8 |
+| `2.8.0` | 2026-12-24 | Phiên học đầu cho người mới; "Nhờ AI soạn bài", "Nhờ AI tìm đề"; gỡ bộ 400 từ; gộp hai chặng v8 của `main` | v8 |
 
 Ghi chú: gói đề zip và luyện theo Part được gộp trước tag `v2.4.0` nên có trong bản này, dù mục `2.4.0` của `CHANGELOG.md` không ghi riêng.
 

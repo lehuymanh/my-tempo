@@ -268,8 +268,8 @@
     if (ex.kind === 'mock' && (ex.listening != null || ex.reading != null)) {
       const total = TA.exercises.mockTotal(ex);
       // Chỉ có một phần (L hoặc R): không có tổng 10–990, hiện điểm phần đó
-      if (total == null) return html`<b class="num">${ex.listening ?? ex.reading}</b> <span class="muted xs">${ex.listening != null ? 'chỉ Listening' : 'chỉ Reading'}</span>`;
-      return html`<b class="num">${total}</b> <span class="muted xs">L ${ex.listening ?? '–'} · R ${ex.reading ?? '–'}</span>`;
+      if (total == null) return html`<b class="num">${ex.listening ?? ex.reading}</b> <span class="muted xs">${ex.listening != null ? 'chỉ Listening' : 'chỉ Reading'} · ước tính</span>`;
+      return html`<b class="num">${total}</b> <span class="muted xs">L ${ex.listening ?? '–'} · R ${ex.reading ?? '–'} · ước tính</span>`;
     }
     if (ex.status !== 'done') return html`<span class="muted">—</span>`;
     // correct == null: đã làm nhưng chưa chấm (chưa có đáp án hoặc chưa ghi số câu đúng), không tính là 0
