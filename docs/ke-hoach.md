@@ -3,7 +3,7 @@
 Đây là kế hoạch hiện hành duy nhất của Nhịp. Các kế hoạch cũ (v3 đến v7, P5, P6, kế hoạch của TOEIC Grader trước khi gộp, các prompt bàn giao) nằm ở `docs/luu-tru/` và `engine/docs/luu-tru/`, chỉ để tra lịch sử, không làm theo.
 
 - **Ngày lập:** 2026-12-16, sau bản phát hành `2.4.0` (2026-12-13).
-- **Bản sắp tới:** việc của v8 nằm ở mục "Chưa phát hành" của `CHANGELOG.md` và dự kiến phát hành thành `2.5.0`.
+- **Bản sắp tới:** việc của v8 nằm ở mục "Chưa phát hành" của `CHANGELOG.md` và đi vào bản phát hành kế tiếp; bản đang chờ gắn tag ghi ở cuối bảng Trạng thái.
 - **Vì sao có kế hoạch mới:** các bản `2.3.0` đến `2.4.0` có nhiều việc nằm ngoài kế hoạch v7 (trình cài một tệp, sách Oxford, gói đề zip, "Gặp lại trong đề", luyện theo Part), bảng phiên bản trong kế hoạch v7 không còn đúng, và repo có hơn 20 tệp kế hoạch cũ nên không ai biết tệp nào đang dùng.
 - **Cách giữ tệp này đúng:** việc mới chưa có trong kế hoạch thì thêm một dòng vào bảng Trạng thái trước khi làm; PR gộp xong thì sửa cột Trạng thái; phát hành xong thì thêm một dòng vào bảng Phiên bản. Không mở tệp kế hoạch thứ hai.
 
@@ -32,16 +32,18 @@
 | Trợ lý AI: "Nhờ AI tìm đề" | Ưu tiên nguồn chính thức; gợi ý cả đề sưu tầm chưa rõ nguồn, có nhãn "chưa rõ nguồn"; không dẫn tới bản chép sách đang bán; Nhịp không phát hành kèm đề nào (`tools/lib/ai-find.mjs`, `js/features/upload-find.js`); đã thử trên Windows thật, chưa thử trên macOS thật | #69 | Xong, đã gộp |
 | Phiên học đầu cho người mới | `#/bat-dau`: 3 câu hỏi, 8 câu Part 5 tự soạn có sẵn, 5 từ, bước tiếp theo (`js/domain/first-session.js`, `js/features/first-session.js`) | #70 | Xong, đã gộp |
 | Điểm "ước tính", số phiên bản | Ghi "ước tính" cạnh mọi điểm thi thử; hiện phiên bản ở chân trang, Cài đặt | | Xong, đi cùng `2.8.0` |
-| Trình cài nhận ra Nhịp đang chạy trên máy chậm | `stopRunning` đợi cổng đã ghi tới 20 giây, không tắt cứng khi Nhịp im lặng (`tools/install.mjs`) | | Xong trên nhánh, chưa gộp |
-| Không mở hai bản Nhịp trên cùng dữ liệu | Trình mở đợi bản đang đứng tới 20 giây rồi báo (`tools/launch.mjs` `probeSaved`) | | Xong trên nhánh, chưa gộp |
-| Tên dễ hiểu hơn | Thay "ROI", "FSRS", "Cornell", "Studio" trên màn hình, hướng dẫn, README | | Đã gộp (#74) |
-| Gói tải về gọn hơn | Bỏ bài kiểm thử, eval, tài liệu nội bộ khỏi gói (`tools/package.mjs`) | | Đã gộp (#73) |
+| Trình cài nhận ra Nhịp đang chạy trên máy chậm | `stopRunning` đợi cổng đã ghi tới 20 giây, không tắt cứng khi Nhịp im lặng (`tools/install.mjs`) | #76 | Xong, đã gộp |
+| Không mở hai bản Nhịp trên cùng dữ liệu | Trình mở đợi bản đang đứng tới 20 giây rồi báo (`tools/launch.mjs` `probeSaved`) | #76 | Xong, đã gộp |
+| Trợ lý AI bớt sai | Hook tự so đáp án `tai-lieu` với khoá trong tệp gốc; eval S7 kiểm việc hỏi lại, tách "bị chặn quyền" với "làm sai", thêm S16 (đường MCP); chỉ thêm nội dung thì chạy `build` và `verify` | | Xong trên nhánh, chưa gộp; gộp sau khi phát hành `2.9.0`. Chưa làm: viết lời giải qua MCP cho câu đã lưu |
+| Tên dễ hiểu hơn | Thay "ROI", "FSRS", "Cornell", "Studio" trên màn hình, hướng dẫn, README | #74 | Xong, đã gộp |
+| Gói tải về gọn hơn | Bỏ bài kiểm thử, eval, tài liệu nội bộ khỏi gói (`tools/package.mjs`) | #73 | Xong, đã gộp |
 | Gỡ bộ 400 từ | Bỏ danh sách từ chọn theo sách 4800 khỏi mã phát hành | #69 | Xong, đã gộp |
-| Sửa mindmap trên sơ đồ | Bấm, bấm đúp, kéo thả, bàn phím, hoàn tác trong Studio Sơ đồ (`docs/superpowers/specs/2026-12-24-sua-mindmap-tren-so-do-design.md`) | | Xong (24/12); Flowchart, Timeline chưa làm |
-| Kiểm thử người học mới | Bấm mọi nút, 43 kịch bản theo 6 vai cho Ghi chép, Chép chính tả & shadowing, Luyện đề & Nói Viết; chỉ tìm lỗi, chưa sửa (`docs/thu-nghiem/2026-12-23-nguoi-hoc-moi/ket-qua.md`) | | Xong phần tìm lỗi (24/12): 3 P0, 3 P1, 20 P2, 17 P3; đã sửa 6 lỗi P0, P1 (M1–M6), 20 lỗi P2 (M7–M26) và 17 lỗi P3 (M27–M43): xong cả 43 lỗi; góp ý giao diện (mục 3 của báo cáo) chưa làm |
+| Sửa mindmap trên sơ đồ | Bấm, bấm đúp, kéo thả, bàn phím, hoàn tác trong cửa sổ Sửa sơ đồ (`docs/superpowers/specs/2026-12-24-sua-mindmap-tren-so-do-design.md`) | #72 | Xong, đã gộp; Flowchart, Timeline chưa làm |
+| Kiểm thử người học mới | Bấm mọi nút, 43 kịch bản theo 6 vai cho Ghi chép, Chép chính tả & shadowing, Luyện đề & Nói Viết; chỉ tìm lỗi, chưa sửa (`docs/thu-nghiem/2026-12-23-nguoi-hoc-moi/ket-qua.md`) | #72 | Xong phần tìm lỗi (24/12): 3 P0, 3 P1, 20 P2, 17 P3; đã sửa 6 lỗi P0, P1 (M1–M6), 20 lỗi P2 (M7–M26) và 17 lỗi P3 (M27–M43): xong cả 43 lỗi; góp ý giao diện (mục 3 của báo cáo) chưa làm |
 | CI theo sau | Bốn việc ở mục CI bên dưới | | Chưa bắt đầu |
-| Phát hành | `2.5.0` | #59 | Phiên bản và `CHANGELOG.md` đã gộp; chờ người học duyệt rồi gắn tag `v2.5.0` |
+| Phát hành | `2.5.0` | #59 | Đã gắn tag `v2.5.0` |
 | Phát hành | `2.8.0` | | Đã phát hành (`v2.8.0`) |
+| Phát hành | `2.9.0` | | Phiên bản và `CHANGELOG.md` đã chuẩn bị; chờ người học duyệt rồi gắn tag `v2.9.0` |
 
 ## Phiên bản đã phát hành
 
@@ -57,8 +59,9 @@ Bảng này thay bảng phiên bản trong kế hoạch v7 (bảng đó ghi `2.3
 | `2.3.2` | 2026-12-11 | Mở Nhịp trong cửa sổ riêng | Ngoài kế hoạch |
 | `2.3.3` | 2026-12-11 | Trình cài tắt Nhịp đàng hoàng; đường dẫn tên ngắn 8.3 | Ngoài kế hoạch |
 | `2.4.0` | 2026-12-13 | Giọng Kokoro-82M offline (v7-3); chuyển động (v7-5); nút khởi động lại bộ máy, mở rộng `ui-smoke.py`, `features-e2e.py` (v7-6); sách Oxford; "Gặp lại trong đề"; gói đề thành zip (PR #47); luyện theo Part (PR #46); sửa lỗi P0 đến P2 | v7 và ngoài kế hoạch |
-| `2.5.0` | 2026-12-16 (chờ gắn tag) | Sửa lỗi đang hỏng (v8-0); giọng đọc nhanh, nạp Kokoro nhanh hơn (v8-1); Đề & sách, luyện đề (v8-2); Oxford trỏ ảnh lô 0 (v8-3); cài đặt chắc chắn và sửa 4 lỗi bộ cài, CI bộ cài trên nhiều máy (v8-4); điều hướng 5 nhóm (v8-5) | v8 |
+| `2.5.0` | 2026-12-16 | Sửa lỗi đang hỏng (v8-0); giọng đọc nhanh, nạp Kokoro nhanh hơn (v8-1); Đề & sách, luyện đề (v8-2); Oxford trỏ ảnh lô 0 (v8-3); cài đặt chắc chắn và sửa 4 lỗi bộ cài, CI bộ cài trên nhiều máy (v8-4); điều hướng 5 nhóm (v8-5) | v8 |
 | `2.8.0` | 2026-12-24 | Phiên học đầu cho người mới; "Nhờ AI soạn bài", "Nhờ AI tìm đề"; gỡ bộ 400 từ; gộp hai chặng v8 của `main` | v8 |
+| `2.9.0` | 2026-12-24 (chờ gắn tag) | Sửa 43 lỗi từ đợt thử người học mới; sửa mindmap ngay trên sơ đồ; tên dễ hiểu trên màn hình; gói tải về gọn hơn | v8 |
 
 Ghi chú: gói đề zip và luyện theo Part được gộp trước tag `v2.4.0` nên có trong bản này, dù mục `2.4.0` của `CHANGELOG.md` không ghi riêng.
 
