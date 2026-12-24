@@ -190,6 +190,7 @@ def _evidence_summary(ev: dict[str, Any], default_low_conf_p: float) -> dict[str
     low_p = ((ev.get("config") or {}).get("asr") or {}).get("low_conf_p", default_low_conf_p)
     words = [
         {"w": str(w["w"]), "start": w["start"], "end": w["end"], "p": w["p"]}
+        | ({"unheard": True} if w.get("unheard") else {})
         for w in asr.get("words") or []
         if str(w.get("w", "")).strip()
     ]
@@ -199,7 +200,7 @@ def _evidence_summary(ev: dict[str, Any], default_low_conf_p: float) -> dict[str
         # Word-level confidence: the page marks words the recogniser was unsure of.
         "words": words,
         "low_conf_p": low_p,
-        "low_conf_count": sum(1 for w in words if float(w["p"]) < low_p),
+        "low_conf_count": sum(1 for w in words if float(w["p"]) < low_p and "unheard" not in w),
         "flags": ev.get("flags", []),
         "response_latency_s": ev.get("timing", {}).get("response_latency_s"),
         "used_ratio": ev.get("timing", {}).get("used_ratio"),

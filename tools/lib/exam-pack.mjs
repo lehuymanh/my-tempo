@@ -2,7 +2,7 @@
  * Gói đề thi thử (buổi + tệp nghe/ảnh) thành một zip để chép sang máy cài Nhịp.
  * Không vào git, không vào gói phát hành. Nhập ở trang Bài tập → Nhập gói đề… (cần mở bằng biểu tượng Nhịp).
  *
- *   packExam({ sessionDir, mediaDir, out }) → { out, bytes, id, title, exercises, questions, files }
+ *   packExam({ sessionDir, mediaDir, out }) → { out, bytes, id, title, exercises, questions, files, skipped }
  *   installExamPack(zipPath, { root, build }) → { id, title, exercises, questions, files, backup, kept, answersChanged, localOnly }
  *   mergeLocalSession(pack, local)            nhập lại vào buổi đã có: giữ lời giải, lời thoại, đáp án máy có mà gói để trống
  */
@@ -15,7 +15,7 @@ import { renameAtomicSync } from './fs-atomic.mjs';
 export const KIND = 'nhip-goi-de';
 export const MANIFEST = 'nhip-goi-de.json';
 const ID_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]{0,60}$/;
-const FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(?:wav|mp3|m4a|png|jpe?g|webp)$/i;
+const FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(?:wav|mp3|m4a|png|jpe?g|webp|pdf)$/i;
 const MB = 1024 * 1024;
 const MAX_SESSION = 48 * MB;
 const MAX_LESSON = 1 * MB;
@@ -56,6 +56,7 @@ function magicOk(name, buf) {
   if (ext === '.jpg' || ext === '.jpeg') return buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
   if (ext === '.wav') return buf.length > 12 && buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WAVE';
   if (ext === '.mp3') return buf.length > 3 && (buf.toString('latin1', 0, 3) === 'ID3' || buf[0] === 0xff);
+  if (ext === '.pdf') return buf.length > 5 && buf.toString('latin1', 0, 5) === '%PDF-';
   if (ext === '.m4a') return buf.length > 8 && buf.toString('latin1', 4, 8) === 'ftyp';
   return false;
 }
@@ -71,6 +72,26 @@ function collectRefs(node, id, out) {
   }
   if (Array.isArray(node)) { for (const x of node) collectRefs(x, id, out); return; }
   if (node && typeof node === 'object') for (const v of Object.values(node)) collectRefs(v, id, out);
+}
+
+/**
+ * Tài liệu tham khảo (resources) chỉ đi cùng gói khi đề hay bài chép của buổi cũng dùng tệp đó: PDF cả cuốn, tệp Word, khoá đáp án… mà
+ * không bài nào trỏ tới thì bỏ khỏi bản trong gói. Trả { json, skipped: [tên tệp] }; buổi trên máy không đổi.
+ */
+function withoutSpareFiles(json, id) {
+  const skipped = [];
+  if (!json || typeof json !== 'object' || !Array.isArray(json.resources)) return { json, skipped };
+  const used = new Set();
+  collectRefs({ ...json, resources: null }, id, used);
+  const prefix = `tai-lieu/${id}/`;
+  const resources = json.resources.filter((r) => {
+    const own = r && typeof r === 'object' ? Object.values(r).find((v) => typeof v === 'string' && v.startsWith(prefix)) : null;
+    const name = own ? own.slice(prefix.length) : '';
+    if (!name || used.has(name)) return true;
+    skipped.push(name);
+    return false;
+  });
+  return { json: skipped.length ? { ...json, resources } : json, skipped };
 }
 
 function checkSession(json, id) {
@@ -167,9 +188,10 @@ export async function packExam({ sessionDir, mediaDir, out, now = new Date(), on
   const dir = path.resolve(sessionDir);
   const raw = fs.readFileSync(path.join(dir, 'session.json'), 'utf8');
   if (Buffer.byteLength(raw) > MAX_SESSION) throw bad('session.json quá lớn');
-  const json = JSON.parse(raw);
   const id = path.basename(dir);
   if (!ID_RE.test(id)) throw bad(`mã buổi không hợp lệ: ${id}`);
+  const { json, skipped } = withoutSpareFiles(JSON.parse(raw), id);
+  const text = skipped.length ? `${JSON.stringify(json, null, 2)}\n` : raw;
   const info = checkSession(json, id);
   const lessonPath = path.join(dir, 'lesson.md');
   const lesson = fs.existsSync(lessonPath) ? fs.readFileSync(lessonPath) : null;
@@ -181,7 +203,7 @@ export async function packExam({ sessionDir, mediaDir, out, now = new Date(), on
     const head = Buffer.alloc(16);
     const fd = fs.openSync(abs, 'r');
     try { fs.readSync(fd, head, 0, 16, 0); } finally { fs.closeSync(fd); }
-    if (!magicOk(name, head)) throw bad(`tệp ${name} không đúng loại (ảnh hoặc âm thanh)`);
+    if (!magicOk(name, head)) throw bad(`tệp ${name} không đúng loại (ảnh, âm thanh hoặc PDF)`);
     files.push({ name: `media/${name}`, path: abs });
   }
   const manifest = {
@@ -190,7 +212,7 @@ export async function packExam({ sessionDir, mediaDir, out, now = new Date(), on
   };
   const textEntries = [
     { name: MANIFEST, data: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8') },
-    { name: 'session.json', data: Buffer.from(raw.endsWith('\n') ? raw : `${raw}\n`, 'utf8') },
+    { name: 'session.json', data: Buffer.from(text.endsWith('\n') ? text : `${text}\n`, 'utf8') },
   ];
   if (lesson) textEntries.push({ name: 'lesson.md', data: lesson });
   const dest = path.resolve(out);
@@ -258,7 +280,7 @@ export async function packExam({ sessionDir, mediaDir, out, now = new Date(), on
     throw e;
   }
   const bytes = fs.statSync(dest).size;
-  return { out: dest, bytes, id, title: info.title, exercises: info.exercises, questions: info.questions, files: files.length };
+  return { out: dest, bytes, id, title: info.title, exercises: info.exercises, questions: info.questions, files: files.length, skipped };
 }
 
 /**
@@ -364,7 +386,7 @@ export async function installExamPack(zipPath, { root, build = null, now = new D
       const head = Buffer.alloc(16);
       const fd = fs.openSync(path.join(stageMedia, name), 'r');
       try { fs.readSync(fd, head, 0, 16, 0); } finally { fs.closeSync(fd); }
-      if (!magicOk(name, head)) throw bad(`tệp ${name} không đúng loại (ảnh hoặc âm thanh)`);
+      if (!magicOk(name, head)) throw bad(`tệp ${name} không đúng loại (ảnh, âm thanh hoặc PDF)`);
     }
     fs.mkdirSync(path.dirname(sessionDest), { recursive: true });
     fs.mkdirSync(path.dirname(mediaDest), { recursive: true });

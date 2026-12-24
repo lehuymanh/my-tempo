@@ -402,7 +402,7 @@
     const wrongWords = [...new Set(res.marks.filter((m) => ['wrong', 'missing', 'typo'].includes(m.status)).map((m) => m.word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}']+$/gu, '')).filter(Boolean))];
     const last = run.pos + 1 >= run.queue.length;
     return html`<div class="feedback dict-result ${ok ? 'feedback--ok' : 'feedback--bad'}">
-      <div class="feedback__title">${ok ? TA.icon('check') : TA.icon(run.revealed ? 'eye' : 'x')}${run.revealed ? 'Đã hiện đáp án: câu này quay lại sau vài câu' : `${pct(sc.ratio)}% từ đúng`}${!run.revealed && sc.typo ? ` · ${sc.typo} lỗi chính tả` : ''}${!run.revealed && sc.extra ? ` · ${sc.extra} từ thừa` : ''}</div>
+      <div class="feedback__title">${ok ? TA.icon('check') : TA.icon(run.revealed ? 'eye' : 'x')}${run.revealed ? 'Đã hiện đáp án: câu này quay lại sau vài câu' : `${pct(sc.ratio)}% từ đúng`}${!run.revealed && sc.typo ? ` · ${sc.typo} lỗi chính tả` : ''}${!run.revealed && sc.extra ? ` · ${sc.extra} từ thừa${sc.ratio < 1 ? ' (tính như từ sai)' : ''}` : ''}</div>
       <p class="dict-answer" lang="en" data-sel-ctx>${seg.speaker ? html`<span class="dict-speaker">${seg.speaker}</span> ` : ''}${wordsView(res)}</p>
       ${run.mode !== 'full' ? html`<p class="xs muted">${run.mode === 'first' ? 'Chế độ chữ cái đầu: chấm chữ cái đầu của từng từ.' : 'Điền khuyết: chỉ chấm các từ bị che.'}</p>` : ''}
       <p class="dict-legend xs muted" aria-hidden="true"><span class="dw dw--ok">đúng</span> <span class="dw dw--wrong">sai</span> <span class="dw dw--missing">thiếu</span> <span class="dw dw--extra"><s>thừa</s></span> <span class="dw dw--typo">lỗi chính tả</span></p>
@@ -458,9 +458,10 @@
   const sgn = (d) => `${d > 0 ? '+' : '−'}${String(Math.abs(d)).replace('.', ',')} s`;
   const retimed = (rec, i) => !!(rec.overrides && rec.overrides[i] && (rec.overrides[i].start != null || rec.overrides[i].end != null));
 
+  let offsetOpen = '';   // bài đang mở khung lệch mốc: bấm nhích thì khung không đóng lại
   function offsetPanel(rec) {
     const edited = segList(rec).some((s) => retimed(rec, s.i));
-    return html`<details class="dict-offset"><summary>Câu nghe bị cắt hoặc lệch so với tiếng?</summary>
+    return html`<details class="dict-offset"${attr('open', offsetOpen === rec.id)}><summary>Câu nghe bị cắt hoặc lệch so với tiếng?</summary>
       <div class="dict-offset__body">
         <p class="xs muted">Dịch mọi mốc câu sớm hơn (−) hoặc muộn hơn (+). Mốc gốc và lời thoại giữ nguyên, chỉ mốc của riêng bạn thay đổi. Lệch một vài câu thì chỉnh từng câu ngay khi đang chép.</p>
         <div class="row-wrap">${SHIFTS.map((d) => html`<button type="button" class="btn btn--sm" data-shift-all="${d}" title="Dịch mọi mốc ${d < 0 ? 'sớm hơn' : 'muộn hơn'} ${String(Math.abs(d)).replace('.', ',')} giây">${sgn(d)}</button>`)}
@@ -976,6 +977,7 @@
         toast(bad ? `Đã dịch mốc, ${bad} câu không lưu được` : `Đã dịch mọi mốc ${sgn(Number(b.dataset.shiftAll))}`, { type: bad ? 'info' : 'ok' });
         rerender();
       });
+      ctx.on('toggle', '.dict-offset', (e, d) => { offsetOpen = d.open ? rec.id : ''; }, true);
       ctx.on('click', '[data-shift-reset]', () => {
         TA.store.update((s) => { for (const x of segList(rec)) D.setOverride(s, rec.id, x.i, { start: null, end: null }); }, { quiet: true });
         toast('Đã bỏ mốc bạn sửa: dùng lại mốc gốc');

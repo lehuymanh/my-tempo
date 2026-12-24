@@ -448,7 +448,7 @@
 
       if (st.state !== 'ready') {
         const msg = st.state === 'missing'
-          ? 'Chưa cài bộ máy Nói & Viết (chạy Cai-dat-Noi-Viet.cmd hoặc vào trang Nói & Viết để xem hướng dẫn).'
+          ? `Chưa cài bộ máy Nói & Viết. ${TA.sw.engineInstallHint('Chưa cài bộ máy')}`
           : st.state === 'starting'
             ? 'Bộ máy Nói & Viết đang khởi động…'
             : 'Bộ máy Nói & Viết chưa sẵn sàng.';

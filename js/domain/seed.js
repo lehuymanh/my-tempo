@@ -310,6 +310,7 @@
       quiz.instructions = 'Chọn đáp án đúng. Trước khi xem đáp án, bật **Mình chắc chắn** nếu bạn thật sự chắc.';
       quiz.questions = QUIZ;
     }
+    if (TA.sampleExam) TA.sampleExam.add(state, { sample: true, date: today });
 
     return state;
   }

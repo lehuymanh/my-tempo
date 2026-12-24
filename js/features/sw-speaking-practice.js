@@ -732,9 +732,43 @@
         });
       }
 
+      // Máy không đọc được tiếng Anh: báo một dòng dưới đề, hiện chữ (nếu màn chưa có) và chờ theo tốc độ đọc.
+      function readAlone(text, signal) {
+        return new Promise((resolve, reject) => {
+          const shown = (stageEl.textContent || '').replace(/\s+/g, ' ').includes(text.trim().replace(/\s+/g, ' ').slice(-60));
+          const box = document.createElement('div');
+          box.className = 'callout stack-sm sw-no-voice';
+          box.setAttribute('role', 'status');
+          box.dataset.swNoVoice = '';
+          box.innerHTML = String(html`
+            <p class="small">Máy này chưa có giọng đọc tiếng Anh, hãy tự đọc ${shown ? 'phần chữ ở trên' : 'câu dưới đây'}.</p>
+            ${shown ? '' : html`<p class="sw-question" lang="en">${text}</p>`}
+            ${stageEl.querySelector('[data-sw-sp-skip-dir]') ? '' : html`<div data-sw-read-row><button type="button" class="btn btn--sm" data-sw-read-done>Đọc xong, tiếp tục</button></div>`}`);
+          // Câu hỏi chưa có trên màn (câu 8–10 chỉ nghe): đặt trên cùng, trước tài liệu, để thấy ngay
+          const card = stageEl.firstElementChild || stageEl;
+          if (!shown && card.prepend) card.prepend(box); else card.appendChild(box);
+          if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
+          let timer = null;
+          const finish = (err) => {
+            clearTimeout(timer);
+            if (signal) signal.removeEventListener('abort', onAbort);
+            const row = box.querySelector('[data-sw-read-row]');
+            if (row) row.hidden = true;
+            if (err) reject(err); else resolve();
+          };
+          const onAbort = () => finish(new DOMException('aborted', 'AbortError'));
+          if (signal && signal.aborted) { onAbort(); return; }
+          if (signal) signal.addEventListener('abort', onAbort, { once: true });
+          const done = box.querySelector('[data-sw-read-done]');
+          if (done) done.addEventListener('click', () => finish(null), { once: true });
+          timer = setTimeout(() => finish(null), TA.sw.readAloneMs(text));
+        });
+      }
+
       function speakText(text, signal) {
         if (!text) return Promise.resolve();
-        if (speed > 1 || typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
+        if (speed <= 1 && (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined')) return readAlone(text, signal);
+        if (speed > 1) {
           return new Promise((resolve, reject) => {
             const ms = Math.max(150, Math.min(4000, text.length * 35)) / speed;
             const t = setTimeout(resolve, ms);
@@ -746,13 +780,15 @@
         return new Promise((resolve, reject) => {
           let settled = false;
           let watchdog = null;
-          const finish = (err) => {
+          let startTimer = null;
+          const finish = (err, next) => {
             if (settled) return;
             settled = true;
             if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+            clearTimeout(startTimer);
             if (signal && onAbort) signal.removeEventListener('abort', onAbort);
             if (err) reject(err);
-            else resolve();
+            else resolve(next);
           };
           const onAbort = () => {
             try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
@@ -763,9 +799,19 @@
           u.lang = 'en-US';
           const voices = window.speechSynthesis.getVoices() || [];
           const en = voices.find((v) => /^en[-_]/i.test(v.lang));
+          // Không đọc được (máy không có giọng tiếng Anh, giọng lỗi, bấm đọc mà im): hiện chữ đủ lâu để tự đọc
+          const noVoice = () => {
+            if (settled) return;
+            finish(null, readAlone(text, signal));
+            try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+          };
+          if (voices.length && !en) { noVoice(); return; }
           if (en) u.voice = en;
-          u.onend = () => finish(null);
-          u.onerror = () => finish(null);
+          let started = false;
+          u.onstart = () => { started = true; clearTimeout(startTimer); };
+          u.onend = () => { if (started) finish(null); else noVoice(); };
+          u.onerror = (e) => { if (e && /^(interrupted|canceled)$/.test(e.error)) finish(null); else noVoice(); };
+          startTimer = setTimeout(() => { if (!started) noVoice(); }, 4000);
           if (signal) signal.addEventListener('abort', onAbort, { once: true });
           // Watchdog chống treo vô hạn khi Web Speech của trình duyệt không bắn onend/onerror
           const maxMs = Math.max(8000, Math.min(60000, text.length * 140 + 5000));
@@ -777,7 +823,7 @@
             window.speechSynthesis.cancel();
             window.speechSynthesis.speak(u);
           } catch {
-            finish(null);
+            noVoice();
           }
         });
       }

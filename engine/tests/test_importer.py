@@ -433,6 +433,13 @@ def test_download_error_is_explained_in_vietnamese(tmp_path: Path):
         ("ERROR: Video unavailable", "unavailable"),
         ("ERROR: HTTP Error 429: Too Many Requests", "rate_limit"),
         ("ERROR: Requested format is not available", "format"),
+        (
+            "ERROR: [youtube] x: Unable to download API page: [Errno -3] Temporary failure in "
+            "name resolution",
+            "network",
+        ),
+        ("ERROR: Unable to connect to proxy: Tunnel connection failed: 503 Unavailable", "network"),
+        ("ERROR: Unable to download webpage: The read operation timed out", "network"),
         ("ERROR: unable to extract player response; nsig extraction failed", "update"),
     ],
 )

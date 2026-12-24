@@ -1704,21 +1704,44 @@
     return out;
   }
 
+  /** Khoá của một câu: phân tích lại (đổi tuỳ chọn, dịch mốc) vẫn nhận ra câu cũ. */
+  const segKey = (s) => `${s.cueFrom ?? ''}-${s.cueTo ?? ''}|${s.text}`;
+  /** Câu a gộp với câu b ngay sau nó. */
+  function joinTwo(a, b) {
+    const flags = [...new Set([...(a.flags || []), ...(b.flags || [])])].sort();
+    const out = { ...a, ...(isNum(b.end) ? { end: b.end } : {}), text: `${a.text} ${b.text}`, ...(b.cueTo != null ? { cueTo: b.cueTo } : {}) };
+    if (isNum(a.confidence) && isNum(b.confidence)) out.confidence = Math.min(a.confidence, b.confidence);
+    if (flags.length) out.flags = flags;
+    return out;
+  }
+  /** Áp các bước sửa của người học theo thứ tự đã bấm: [{ op: 'join' (gộp với câu sau) | 'drop' (bỏ câu), key: segKey(câu) }]. */
+  function applyFixes(segments, fixes) {
+    const out = segments.slice();
+    for (const f of fixes || []) {
+      const k = out.findIndex((s) => segKey(s) === f.key);
+      if (k < 0) continue;
+      if (f.op === 'drop') out.splice(k, 1);
+      else if (f.op === 'join' && out[k + 1]) out.splice(k, 2, joinTwo(out[k], out[k + 1]));
+    }
+    return out.map((s, i) => ({ ...s, i }));
+  }
+
   /**
    * clean + toSentences + group + độ khó + cờ: cùng một kết quả cho ứng dụng, lệnh và MCP. opts: của clean, toSentences, group
-   * (size: cỡ nhóm) và core (lõi từ điển cho độ khó). Trả về { cues, stats, segments, dropped, sets (mỗi nhóm có difficulty), flags, difficulty }.
+   * (size: cỡ nhóm), fixes (gộp, bỏ câu: applyFixes) và core (lõi từ điển cho độ khó). Trả về { cues, stats, segments, dropped, sets (mỗi nhóm có difficulty), flags, difficulty }.
    */
   function analyze(cues, opts = {}) {
     const cleaned = clean(cues, opts);
-    const segments = toSentences(cleaned, opts);
+    const found = toSentences(cleaned, opts);
+    const segments = opts.fixes && opts.fixes.length ? applyFixes(found, opts.fixes) : found;
     const sets = group(segments, opts);
     for (const s of sets) s.difficulty = difficulty(s.segments, opts.core);
-    return { cues: cleaned, stats: cleaned.stats, segments, dropped: segments.dropped, sets, flags: flagList(segments), difficulty: difficulty(segments, opts.core) };
+    return { cues: cleaned, stats: cleaned.stats, segments, dropped: found.dropped, sets, flags: flagList(segments), difficulty: difficulty(segments, opts.core) };
   }
 
   TA.subtitles = {
     ENCODINGS, FORMAT_LABEL, FLAG_TEXT,
-    detect, decode, parse, load, shift, clean, toSentences, group, difficulty, fromPaste, toVtt, analyze, flagList,
+    detect, decode, parse, load, shift, clean, toSentences, group, difficulty, fromPaste, toVtt, analyze, flagList, segKey, applyFixes,
     syllables, foreign, decodeEntities, parseClock,
   };
 })(window.TA);

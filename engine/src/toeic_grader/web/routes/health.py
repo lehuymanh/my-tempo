@@ -51,6 +51,16 @@ def health(request: Request) -> dict[str, Any]:
     return {"app": APP_ID, "version": __version__, "busy": busy}
 
 
+@router.get("/asr")
+def asr_status(request: Request) -> dict[str, Any]:
+    """Is the speech model on this machine; how far its first download is (never starts one)."""
+    engine = getattr(getattr(request.app.state.analysis, "analyzer", None), "engine", None)
+    if engine is None:  # a custom transcriber (tests): nothing to download
+        return {"model": None, "ready": True, "downloading": False, "total_mb": 0, "done_mb": 0}
+    status: dict[str, Any] = engine.status()
+    return status
+
+
 def _claude_entry(request: Request) -> dict[str, Any]:
     return claude_desktop.server_entry(request.app.state.config_file)
 

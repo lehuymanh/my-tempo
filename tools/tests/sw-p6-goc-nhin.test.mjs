@@ -20,7 +20,7 @@ function loadRecorder(userAgent) {
     navigator: { userAgent }, document: { addEventListener() {}, visibilityState: 'visible' },
     performance: { now: () => 0 },
   });
-  for (const f of ['js/core/namespace.js', 'js/core/utils.js', 'js/features/sw-recorder.js']) vm.runInContext(read(f), ctx, { filename: f });
+  for (const f of ['js/core/namespace.js', 'js/core/utils.js', 'js/domain/sw.js', 'js/features/sw-recorder.js']) vm.runInContext(read(f), ctx, { filename: f });
   return window.TA.swRecorder;
 }
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';

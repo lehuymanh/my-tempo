@@ -8,7 +8,7 @@ tools/install-e2e.mjs gọi tệp này với --url sau khi cài gói vào máy v
 
 - Giai đoạn "dau": quét mọi trang (sáng, tối × 1366, 375 px: 0 lỗi console, 0 lỗi trang, 0 HTTP >= 400, 0 yêu cầu mạng lạ,
   0 tràn ngang), rồi chạy các luồng chính bằng thao tác thật: hồ sơ, giao diện sáng/tối, 3 mức chuyển động, xuất sao lưu,
-  làm bài Part 5, sổ lỗi sai và ôn xoáy, ôn thẻ, thêm từ, ghi chú, phòng thi thử, chép chính tả, Từ điển Hình ảnh (#/visual-dict),
+  làm bài Part 5, sổ lỗi sai và ôn xoáy, ôn thẻ, thêm từ, ghi chú, mindmap, con trỏ bàn phím, phòng thi thử (cả bằng bàn phím), chép chính tả, Từ điển Hình ảnh (#/visual-dict),
   Nói & Viết (#/sw/*, thư viện, phòng luyện, khởi động lại bộ máy), kịch bản Chaos/Persona (offline outbox, zoom 200% bấm đúp,
   đa tab, emoji + 20k ký tự + XSS, 0-byte upload), tải lại trang vẫn còn dữ liệu.
 - Giai đoạn "sau-khoi-dong-lai": máy chủ đã tắt và mở lại; kiểm dữ liệu giai đoạn đầu vẫn còn (SQLite du-lieu/nhip.db).
@@ -512,6 +512,77 @@ def flow_exam(run: Run) -> str:
     return f"nộp đề thi thử; {len(ex2.get('attempts', []))} lượt"
 
 
+def flow_exam_keyboard(run: Run) -> str:
+    """Đề mẫu: menu Luyện theo Part bấm được hết, phòng thi dùng được bằng bàn phím và có báo cho trình đọc màn hình."""
+    page = run.page
+    exam_id = page.evaluate("() => { let id; TA.store.update((s) => { id = TA.sampleExam.add(s).id; }); return id; }")
+    try:
+        run.go("#/", 200)
+        run.go("#/de-sach", 500)
+        page.evaluate("() => document.querySelectorAll('.toast').forEach((t) => t.remove())")
+        page.locator(".exam-card", has_text="Đề mẫu").locator("[data-menu-toggle]", has_text="Luyện theo Part").click()
+        page.wait_for_timeout(300)
+        hidden = page.evaluate("""() => [...document.querySelectorAll('.menu:not([hidden]) .menu__item')].filter((a) => {
+          a.scrollIntoView({ block: 'nearest' });
+          const b = a.getBoundingClientRect();
+          return !a.contains(document.elementFromPoint(b.left + 20, b.top + b.height / 2));
+        }).map((a) => a.innerText)""")
+        if hidden:
+            raise AssertionError(f"mục menu bị che: {hidden}")
+        page.keyboard.press("Escape")
+
+        run.go(f"#/exam/{exam_id}?mode=luyen&scope=5", 500)
+        page.locator("#app-main button", has_text="Vào phòng thi").first.click()
+        page.wait_for_timeout(400)
+        for _ in range(3):
+            if page.locator("[data-answer]").count():
+                break
+            page.keyboard.press("Enter")
+            page.wait_for_timeout(300)
+        stops, groups = page.evaluate("""() => [[...document.querySelectorAll('[data-answer]')].filter((b) => b.tabIndex >= 0).length,
+          document.querySelectorAll('[role=radiogroup]').length]""")
+        if stops != groups:
+            raise AssertionError(f"{groups} câu nhưng có {stops} điểm dừng Tab")
+        for _ in range(60):
+            page.keyboard.press("Tab")
+            if page.evaluate("() => document.activeElement.matches('[data-answer]')"):
+                break
+        page.keyboard.press("ArrowRight")
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(250)
+        picked = page.evaluate("() => [...document.querySelectorAll('[data-answer][aria-checked=true]')].map((b) => b.dataset.opt)")
+        said = page.evaluate("() => [...document.querySelectorAll('[aria-live], [role=status]')].map((e) => e.textContent).join(' | ')")
+        if picked != ["1"] or "Đã chọn B" not in said:
+            raise AssertionError(f"mũi tên rồi Enter phải chọn B và báo; đã chọn {picked}, báo {said[:160]!r}")
+    finally:
+        run.go("#/", 300)
+        page.evaluate("(id) => TA.store.update((s) => { s.exercises = s.exercises.filter((e) => e.id !== id); })", exam_id)
+        run.settle(700)
+    return "menu Part không bị che; mũi tên, Enter, lời báo đúng"
+
+
+def flow_focus(run: Run) -> str:
+    """Bấm nút bằng bàn phím làm trang vẽ lại: con trỏ phải ở lại chỗ vừa bấm, không về đầu trang."""
+    page = run.page
+    note_id = page.evaluate(
+        "(b) => { let id; TA.store.update((s) => { id = TA.notes.add(s, { title: 'E2E checklist', body: b }).id; }); return id; }",
+        "- [ ] một\n- [ ] hai\n- [ ] ba",
+    )
+    try:
+        run.go(f"#/notes?id={note_id}", 600)
+        page.locator("[data-check-toggle]").nth(1).focus()
+        page.keyboard.press("Space")
+        page.wait_for_timeout(500)
+        at = page.evaluate("() => [...document.querySelectorAll('[data-check-toggle]')].indexOf(document.activeElement)")
+        if at != 1:
+            raise AssertionError(f"tích ô thứ hai xong, con trỏ phải ở lại ô đó; đang ở {page.evaluate('() => document.activeElement.outerHTML.slice(0, 120)')}")
+    finally:
+        run.go("#/", 300)
+        page.evaluate("(id) => TA.store.update((s) => { s.notes = s.notes.filter((n) => n.id !== id); })", note_id)
+        run.settle(700)
+    return "con trỏ ở lại sau khi trang vẽ lại"
+
+
 def flow_dictation(run: Run) -> str:
     st = run.state()
     local = [d for d in st.get("dictations", []) if not (d.get("media") or {}).get("videoId") and not d.get("youtubeId")]
@@ -801,7 +872,9 @@ def main() -> int:
                     run.step("them-tu", lambda: flow_add_word(run))
                     run.step("ghi-chu", lambda: flow_note(run))
                     run.step("mindmap", lambda: flow_mindmap(run))
+                    run.step("con-tro-ban-phim", lambda: flow_focus(run))
                     run.step("thi-thu", lambda: flow_exam(run))
+                    run.step("thi-ban-phim", lambda: flow_exam_keyboard(run))
                     run.step("chep-chinh-ta", lambda: flow_dictation(run))
                     run.step("tu-dien-hinh-anh", lambda: flow_visual_dict(run))
                     run.step("noi-viet", lambda: flow_sw(run, args.noi_viet))

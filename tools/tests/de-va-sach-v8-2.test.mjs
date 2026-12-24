@@ -117,12 +117,13 @@ test('Gói .zip tự nhận ra đề hay sách theo tệp mô tả; tệp không
   await assert.rejects(() => D.zipNames(new Blob(['không phải zip, chỉ là chữ thường thôi'])), /không phải tệp \.zip/);
 });
 
-test('Lỗi nhập gói đề bằng lời thường: PDF trong gói, đề dựng hỏng, zip hỏng, không phải gói đề', () => {
+test('Lỗi nhập gói đề bằng lời thường: tệp lạ trong gói, đề dựng hỏng, zip hỏng, không phải gói đề', () => {
   const { T } = setup();
   const E = T.deSach.examPackError;
-  let r = E('gói đề không dùng được: mục lạ tai-lieu/x/de.pdf');
-  assert.match(r.text, /^Gói có tệp PDF\./);
-  assert.equal(r.detail, 'mục lạ tai-lieu/x/de.pdf', 'chữ gốc giữ lại để hỏi trợ lý');
+  let r = E('gói đề không dùng được: mục lạ tai-lieu/x/de.exe');
+  assert.match(r.text, /^Gói có tệp lạ.*Xuất gói/);
+  assert.doesNotMatch(r.text, /exam-pack/, 'người học không cần biết lệnh');
+  assert.equal(r.detail, 'mục lạ tai-lieu/x/de.exe', 'chữ gốc giữ lại để hỏi trợ lý');
   r = E('gói đề không dùng được: đề trong gói không dựng lại được: q3 thiếu đáp án', 'build');
   assert.match(r.text, /Đề trong gói có lỗi nên chưa vào sổ được; đề cũ trên máy vẫn nguyên/);
   assert.match(E('gói đề không dùng được: zip bị hỏng').text, /Tệp zip bị hỏng hoặc chép chưa hết/);

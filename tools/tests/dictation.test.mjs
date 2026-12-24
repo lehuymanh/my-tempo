@@ -107,10 +107,10 @@ test('alignWords: đúng, thay, thiếu, thừa, lỗi chính tả; hai từ đ�
   assert.deepEqual(ops('', 'hello'), ['ins:/hello']);
   assert.equal(plain(E.score(E.alignWords('', 'hello'))).ratio, 0);
   assert.deepEqual(ops('is the venue ready', ''), ['del:is/', 'del:the/', 'del:venue/', 'del:ready/']);
-  // score: ratio tính nửa điểm lỗi chính tả; wer tính cả từ thừa
+  // score: ratio tính nửa điểm lỗi chính tả, từ thừa tính như từ sai; wer tính cả từ thừa
   const sc = plain(E.score(E.alignWords('The guests arrive at five thirty', 'the guest arrive at 5:30 today')));
   assert.deepEqual([sc.total, sc.correct, sc.typo, sc.missing, sc.extra, sc.wrong], [6, 5, 1, 0, 1, 0]);
-  assert.equal(sc.ratio, 5.5 / 6);
+  assert.equal(sc.ratio, 5.5 / 7);
   assert.equal(sc.wer, 2 / 6);
   // bước mang chỉ số từ của câu gốc (i) và từ hiển thị (w, tw)
   const o = plain(E.alignWords('Is the venue ready?', 'is the venu ready'));

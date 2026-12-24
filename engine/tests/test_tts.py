@@ -230,7 +230,7 @@ def test_tts_downloader_verifies_sha256_and_handles_corrupt_or_cancel(
     # Corrupt SHA-256 must be rejected and leave no .part files.
     eng.delete_model()
     assert eng.status()["state"] == "missing"
-    payloads[orig.repo_path] = b"corrupt-bytes"
+    payloads[orig.repo_path] = b"x" * len(model_bytes)  # full length, wrong content
     eng.start_download("int8")
     assert eng._dl_thread is not None
     eng._dl_thread.join(timeout=5.0)

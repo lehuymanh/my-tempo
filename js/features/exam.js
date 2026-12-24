@@ -60,6 +60,17 @@
   }
 
   const announce = (t) => TA.ui && TA.ui.announce && TA.ui.announce(t);
+  /** Nhóm đáp án là một điểm dừng Tab (đáp án đã chọn, chưa chọn thì A); trong nhóm đi bằng mũi tên. */
+  const rove = (chosen, i) => (i === (chosen ?? 0) ? '0' : '-1');
+  /** Lời báo cho trình đọc màn hình sau một lệnh; chọn bằng phím A–D thì màn có thể đã sang câu khác nên phải nói câu nào. */
+  function saidOf(ex, run, cmd) {
+    const it = X.items(ex).find((x) => x.id === cmd.qid) || X.items(ex)[run.idx];
+    if (!it) return '';
+    if (cmd.type === 'answer') { const a = (run.answers || {})[it.id]; return a ? `Đã chọn ${LETTERS[a.chosen]} cho câu ${it.no}` : `Đã bỏ chọn câu ${it.no}`; }
+    if (cmd.type === 'mark') return (run.marked || []).includes(it.id) ? `Đã đánh dấu câu ${it.no}` : `Đã bỏ đánh dấu câu ${it.no}`;
+    if (cmd.type === 'confident') return (run.confident || []).includes(it.id) ? `Câu ${it.no}: mình chắc chắn` : `Câu ${it.no}: bỏ chắc chắn`;
+    return '';
+  }
   const passageOf = (ex, id) => (ex.passages || []).find((p) => p && p.id === id) || null;
   const range = (n) => Array.from({ length: n }, (_, i) => i);
   const keyIdx = (q) => TA.exercises.keyIdx(q);
@@ -351,7 +362,7 @@
       ${img ? html`<img class="exam-q__img" src="${img}" alt="Tranh câu ${it.no}">` : ''}
       ${q.prompt && !spoken ? html`<div class="exam-q__prompt prose" lang="en">${TA.markdown.render(q.prompt)}</div>` : ''}
       <div class="options exam-options${letters ? ' exam-options--letters' : ''}" role="radiogroup" aria-labelledby="${hid}">
-        ${range(n).map((i) => html`<button type="button" class="option exam-option" role="radio" data-answer="${q.id}" data-opt="${i}" aria-checked="${String(chosen === i)}" ${locked ? 'disabled' : ''}>
+        ${range(n).map((i) => html`<button type="button" class="option exam-option" role="radio" data-answer="${q.id}" data-opt="${i}" aria-checked="${String(chosen === i)}" tabindex="${rove(chosen, i)}" ${locked ? 'disabled' : ''}>
           <span class="option__key">${LETTERS[i]}</span>${letters ? '' : html`<span lang="en">${q.options[i] || ''}</span>`}
         </button>`)}
       </div>
@@ -412,7 +423,7 @@
     const locked = (run.checked || []).includes(it.part);
     return html`<div class="exam-row${it.idx === curIdx ? ' is-current' : ''}" data-row="${it.id}" data-qgroup="${it.id}" ${playing.has(it.idx) ? 'data-playing' : ''}>
       <button type="button" class="exam-row__no" data-goto="${it.idx}" aria-label="Câu ${it.no}: chọn làm câu hiện tại">${it.no}</button>
-      <span class="exam-row__opts" role="radiogroup" aria-label="Câu ${it.no}">${range(X.optionCount(it.q)).map((i) => html`<button type="button" class="exam-bubble" role="radio" data-answer="${it.id}" data-opt="${i}" aria-checked="${String(!!a && a.chosen === i)}" aria-label="Câu ${it.no}: ${LETTERS[i]}" ${locked ? 'disabled' : ''}>${LETTERS[i]}</button>`)}</span>
+      <span class="exam-row__opts" role="radiogroup" aria-label="Câu ${it.no}">${range(X.optionCount(it.q)).map((i) => html`<button type="button" class="exam-bubble" role="radio" data-answer="${it.id}" data-opt="${i}" aria-checked="${String(!!a && a.chosen === i)}" tabindex="${rove(a ? a.chosen : null, i)}" aria-label="Câu ${it.no}: ${LETTERS[i]}" ${locked ? 'disabled' : ''}>${LETTERS[i]}</button>`)}</span>
       <span class="exam-row__mark" data-mark-flag="${it.id}" title="Đã đánh dấu" ${marked.has(it.id) ? '' : 'hidden'}>${TA.icon('flag')}</span>
     </div>`;
   }
@@ -1258,6 +1269,7 @@
         root.querySelectorAll('[data-answer]').forEach((b) => {
           const a = ans[b.dataset.answer];
           b.setAttribute('aria-checked', String(!!a && a.chosen === Number(b.dataset.opt)));
+          b.setAttribute('tabindex', rove(a ? a.chosen : null, Number(b.dataset.opt)));
         });
         root.querySelectorAll('[data-cell]').forEach((c) => c.classList.toggle('is-answered', !!ans[c.dataset.cell]));
         const rows = its.filter((x) => x.section === r.section);
@@ -1397,6 +1409,8 @@
         const seeked = moved !== next;
         next = moved;
         save(next);
+        const said = saidOf(ex, next, cmd);
+        if (said) announce(said);
         // Câu băng đang đọc theo chỗ mới ngay (băng đang dừng thì không có timeupdate); vẽ lại trang thì mount tự tô lại
         if (seeked) showPlaying(player.position(), { scroll: true });
         after(r, next, cmd);
@@ -1485,6 +1499,16 @@
         if (e.repeat && e.key === 'Enter') return; // giữ Enter: không để phím lặp rơi vào nút Nộp bài vừa nhận tiêu điểm
         if ((e.key === 'Enter' || e.key === ' ') && t && t.closest && t.closest('a, button, summary, label')) return;
         const group = t && t.closest ? t.closest('[data-qgroup]') : null;
+        // Tới đáp án bằng bàn phím thì mũi tên đi giữa A–D (Enter, Space để chọn). Vừa bấm chuột vào đáp án thì ← → vẫn là
+        // câu trước, câu sau: không bao giờ đổi đáp án vì một phím mũi tên
+        if (/^Arrow/.test(e.key) && t && t.matches && t.matches('[data-answer]:focus-visible')) {
+          const opts = [...t.closest('[role="radiogroup"]').querySelectorAll('[data-answer]:not([disabled])')];
+          const to = opts[(opts.indexOf(t) + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length];
+          e.preventDefault();
+          opts.forEach((b) => b.setAttribute('tabindex', b === to ? '0' : '-1'));
+          to.focus();
+          return;
+        }
         const cmd = X.keyCommand(r, ex, e.key, { target: group ? group.dataset.qgroup : null, plan: ui.audioError ? NO_AUDIO : plan });
         if (!cmd) return;
         e.preventDefault();

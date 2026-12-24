@@ -514,12 +514,20 @@ UPDATE_ADVICE = (
 )
 
 
+_NO_NETWORK_RE = re.compile(
+    r"getaddrinfo|name resolution|name or service not known|failed to resolve|nodename nor servname"
+    r"|connection refused|connection reset|connection aborted|remote end closed"
+    r"|network is unreachable|no route to host|unable to connect to proxy|cannot connect to proxy"
+    r"|tunnel connection failed|timed out|timeout|errno 11001|errno 10051|errno 10061"
+)
+
+
 def explain_youtube_error(message: str) -> tuple[str, str]:
     """Vietnamese explanation of a yt-dlp error and its kind; never echoes the raw text.
 
-    Kinds: login (age limit, bot check, private), geo, unavailable, rate_limit, format, update
-    (anything else: usually a yt-dlp that YouTube has outdated). The app never reads browser
-    cookies (P6.1), so a video that needs signing in cannot be imported.
+    Kinds: login (age limit, bot check, private), network (no Internet), geo, unavailable,
+    rate_limit, format, update (anything else: usually a yt-dlp that YouTube has outdated). The
+    app never reads browser cookies (P6.1), so a video that needs signing in cannot be imported.
     """
     low = message.lower()
     login = "Video này cần đăng nhập YouTube mới xem được; Nhịp chỉ tải video công khai"
@@ -536,6 +544,8 @@ def explain_youtube_error(message: str) -> tuple[str, str]:
         )
     if "sign in" in low:
         return login, "login"
+    if _NO_NETWORK_RE.search(low):
+        return "Không kết nối được tới YouTube. Kiểm tra Internet rồi thử lại", "network"
     if "not available in your country" in low or "geo" in low:
         return "Video bị chặn theo vùng, không tải được", "geo"
     if "unavailable" in low or "removed" in low or "does not exist" in low:

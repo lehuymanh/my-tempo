@@ -120,7 +120,7 @@
 
   function renderDiagHtml(code) {
     const info = M().analyze(code);
-    const tone = info.valid ? 'is-valid' : 'is-invalid';
+    const tone = info.valid && !info.partial ? 'is-valid' : 'is-invalid';
     return html`
       <div class="mm-studio__diag ${tone}">
         <span class="mm-studio__dot" aria-hidden="true"></span>

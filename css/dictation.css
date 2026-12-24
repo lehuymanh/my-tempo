@@ -236,7 +236,7 @@
 .dict-new__sent-text textarea { width: 100%; }
 /* Cờ của câu: chữ tiếng Việt đầy đủ (TA.subtitles.FLAG_TEXT), có thể dài hơn một dòng nên chip được xuống dòng */
 .dict-new__flag { height: auto; min-height: 24px; padding-block: 2px; white-space: normal; line-height: 1.35; text-align: left; }
-.dict-new__sent-actions { display: flex; gap: var(--sp-1); }
+.dict-new__sent-actions { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .dict-new__assist { margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--sp-3); }
 
 @media (max-width: 560px) {

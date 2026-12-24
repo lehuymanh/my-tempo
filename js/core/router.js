@@ -204,6 +204,7 @@
     const sameRoute = current && current.path === path && current.page === page;
     const navigated = !!current && !keepScroll && !sameRoute;     // tính trước khi `current` đổi
     const animate = !(keepScroll || sameRoute);
+    if (TA.focusKeep) TA.focusKeep.settle();
     const a = document.activeElement;
     const inPage = !!a && root.contains(a);                         // gồm cả chính #app-main
     const inLayer = !!a && !!a.closest && !!a.closest('.panel, dialog, .palette'); // không giành tiêu điểm của panel/hộp thoại

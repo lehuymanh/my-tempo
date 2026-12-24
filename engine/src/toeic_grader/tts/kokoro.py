@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import hashlib
+import http.client
 import io
 import logging
 import os
@@ -319,6 +321,29 @@ def load_session_with_optimized_cache(
     finally:
         _remove_quietly(tmp)
     return sess, "original"
+
+
+NET_LOST = (
+    "Mạng bị ngắt khi đang tải giọng đọc. Kiểm tra Internet rồi bấm Tải lần nữa "
+    "(các tệp đã tải xong được giữ lại)."
+)
+
+
+def _download_error(exc: BaseException) -> str:
+    """What stopped a download, in the learner's words (no class names, no "urlopen error")."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return (
+            f"Máy chủ tải giọng đọc đang từ chối (mã {exc.code}). Chờ vài phút rồi bấm Tải lần nữa."
+        )
+    if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+        return "Ổ đĩa đã đầy nên chưa tải được giọng đọc. Dọn bớt chỗ trống rồi bấm Tải lần nữa."
+    if isinstance(exc, PermissionError):
+        return "Không ghi được tệp giọng đọc vào thư mục dữ liệu của Nhịp (thiếu quyền ghi)."
+    if isinstance(exc, (http.client.HTTPException, ConnectionResetError)):
+        return NET_LOST
+    if isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError)):
+        return "Không kết nối được để tải giọng đọc. Kiểm tra Internet rồi bấm Tải lần nữa."
+    return "Chưa tải được giọng đọc. Kiểm tra Internet rồi bấm Tải lần nữa."
 
 
 def _default_opener(url: str, timeout: float = 30.0) -> Any:
@@ -782,6 +807,8 @@ class TtsEngine:
                         got += len(chunk)
                         self._set_state(gen, downloaded_bytes=done_bytes + got)
 
+                if got < expected_size:
+                    raise TtsError(NET_LOST)
                 if got != expected_size or h.hexdigest() != expected_sha:
                     raise TtsError(
                         f"Tệp {target.name} tải về bị hỏng hoặc sai mã kiểm tra SHA-256."
@@ -804,19 +831,13 @@ class TtsEngine:
                 self._error = ""
             self._set_state(gen, running=False, message=f"Đã tải xong {art.label}.", error="")
             self.warmup()  # never raises; the first "listen" after a download is then fast
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            err_msg = f"Không tải được giọng đọc ({exc}). Kiểm tra kết nối mạng rồi thử lại."
-            self._set_state(gen, running=False, error=err_msg, message=err_msg)
         except TtsError as exc:
             self._set_state(
                 gen, running=False, error="" if cancel.is_set() else str(exc), message=str(exc)
             )
-        except Exception as exc:  # e.g. http.client.IncompleteRead: never leave running=True
-            err_msg = (
-                f"Không tải được giọng đọc ({type(exc).__name__}). "
-                "Kiểm tra kết nối mạng rồi thử lại."
-            )
-            log.warning("TTS download failed: %s", type(exc).__name__)
+        except Exception as exc:  # whatever happens, never leave running=True
+            err_msg = _download_error(exc)
+            log.warning("TTS download failed: %s: %s", type(exc).__name__, exc)
             self._set_state(gen, running=False, error=err_msg, message=err_msg)
         finally:
             for p in parts:

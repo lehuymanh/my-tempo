@@ -466,11 +466,38 @@
     return null;
   }
 
+  const CLOSER = { '[': ']', '(': ')', '{': '}' };
+  /** Dấu nháy đơn chỉ mở chuỗi khi đứng ngay sau ngoặc hoặc dấu |: "Don't" trong nhãn là dấu lược. */
+  const opensQuote = (s, i) => s[i] === '"' || (s[i] === '\'' && /[[({|]\s*$/.test(s.slice(Math.max(0, i - 3), i)));
+
+  /** Dấu đóng còn thiếu của một dòng flowchart (bỏ qua chữ trong nháy); đủ thì ''. */
+  function missingCloser(line) {
+    const open = [];
+    let quote = '';
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quote) { if (ch === quote) quote = ''; continue; }
+      if (opensQuote(line, i)) { quote = ch; continue; }
+      if (CLOSER[ch]) open.push(CLOSER[ch]);
+      else if (open.includes(ch)) {
+        if (open[open.length - 1] !== ch) return open[open.length - 1];
+        open.pop();
+      }
+    }
+    return quote || open[open.length - 1] || '';
+  }
+
+  /**
+   * Nút, mũi tên của flowchart, và những dòng không vẽ được:
+   * issues: [{ line (từ 1), text, why, broken }], broken: mã viết hỏng (thiếu dấu đóng, mũi tên cụt); còn lại là cú pháp chưa hỗ trợ.
+   */
   function parseFlowchartGraph(code) {
-    const lines = cleanLines(code);
-    const startIdx = lines.findIndex((l) => /^\s*(?:flowchart|graph)\b/i.test(l));
-    if (startIdx < 0) return { dir: 'TD', nodes: [], edges: [], nodeMap: new Map() };
-    const dirMatch = /\b(TD|TB|LR|RL)\b/i.exec(lines[startIdx] || '');
+    const lines = String(code || '').replace(/\r\n?/g, '\n').split('\n')
+      .map((text, k) => ({ text, n: k + 1 })).filter((l) => !/^\s*%%/.test(l.text));
+    const startIdx = lines.findIndex((l) => /^\s*(?:flowchart|graph)\b/i.test(l.text));
+    const issues = [];
+    if (startIdx < 0) return { dir: 'TD', nodes: [], edges: [], nodeMap: new Map(), issues };
+    const dirMatch = /\b(TD|TB|LR|RL)\b/i.exec(lines[startIdx].text);
     const dir = dirMatch ? dirMatch[1].toUpperCase() : 'TD';
     const nodeMap = new Map();
     const edges = [];
@@ -498,7 +525,7 @@
           if (ch === quote) quote = '';
           continue;
         }
-        if (ch === '"' || ch === '\'') { quote = ch; continue; }
+        if (opensQuote(s, i)) { quote = ch; continue; }
         if (ch === '[' || ch === '(' || ch === '{') { depth++; continue; }
         if (ch === ']' || ch === ')' || ch === '}') { if (depth > 0) depth--; continue; }
         if (depth !== 0) continue;
@@ -534,7 +561,7 @@
           if (ch === quote) quote = '';
           continue;
         }
-        if (ch === '"' || ch === '\'') { quote = ch; continue; }
+        if (opensQuote(s, i)) { quote = ch; continue; }
         if (ch === '[' || ch === '(' || ch === '{') { depth++; continue; }
         if (ch === ']' || ch === ')' || ch === '}') { if (depth > 0) depth--; continue; }
         if (depth === 0 && ch === '|') pipes.push(i);
@@ -542,13 +569,21 @@
       return pipes;
     }
 
-    function parseEdgeLine(line) {
+    function parseEdgeLine(line, n) {
+      const issue = (why, broken) => { if (!issues.some((x) => x.line === n)) issues.push({ line: n, text: line, why, broken }); };
+      const readNode = (tok) => {
+        const node = upsert(parseNodeToken(tok));
+        if (!node) issue(tok.trim() ? 'chưa đọc được' : 'mũi tên thiếu ô ở một đầu', !tok.trim());
+        return node;
+      };
+      const closer = missingCloser(line);
+      if (closer) issue(`thiếu dấu ${closer}`, true);
       const firstArrow = findNextArrow(line, 0);
       if (!firstArrow) {
-        upsert(parseNodeToken(line));
+        readNode(line);
         return;
       }
-      let prevNode = upsert(parseNodeToken(line.slice(0, firstArrow.pos)));
+      let prevNode = readNode(line.slice(0, firstArrow.pos));
       let arrow = firstArrow;
       while (arrow) {
         let label = '';
@@ -569,12 +604,13 @@
             label = line.slice(nodeStart, chosenPipe);
             nodeStart = chosenPipe + 1;
           } else {
+            issue(pipes.length ? 'mũi tên thiếu ô ở một đầu' : 'thiếu dấu |', true);
             break;
           }
         } else if (arrow.kind === 'label') {
           label = arrow.label || '';
         }
-        const curNode = upsert(parseNodeToken(line.slice(nodeStart, segEnd)));
+        const curNode = readNode(line.slice(nodeStart, segEnd));
         if (prevNode && curNode) {
           edges.push({ from: prevNode.id, to: curNode.id, label: sanitizeText(label) });
         }
@@ -584,12 +620,12 @@
     }
 
     for (let i = startIdx + 1; i < lines.length; i++) {
-      const line = lines[i].trim().replace(/;+$/, '');
-      if (!line || /^(?:subgraph|end|style|classDef|class|linkStyle)\b/i.test(line)) continue;
-      parseEdgeLine(line);
+      const line = lines[i].text.trim().replace(/;+$/, '');
+      if (!line || /^(?:subgraph|end|style|classDef|class|linkStyle|direction|click)\b/i.test(line)) continue;
+      parseEdgeLine(line, lines[i].n);
     }
 
-    return { dir, nodes: [...nodeMap.values()], edges, nodeMap };
+    return { dir, nodes: [...nodeMap.values()], edges, nodeMap, issues };
   }
 
   function renderFlowchart(code) {
@@ -926,11 +962,19 @@
       };
     }
     if (type === 'flowchart') {
-      const g = parseFlowchartGraph(raw);
+      const g = parseFlowchartGraph(code);   // chưa cắt dòng trống ở đầu: số dòng khớp ô mã
+      const broken = g.issues.find((x) => x.broken);
+      const first = broken || g.issues[0];
+      const short = first && (first.text.length > 48 ? `${first.text.slice(0, 47)}…` : first.text);
+      const drawn = `${g.nodes.length} nút, ${g.edges.length} mũi tên (${g.dir})`;
       return {
         type,
-        valid: g.nodes.length > 0,
-        message: g.nodes.length ? `Hợp lệ · ${g.nodes.length} nút, ${g.edges.length} mũi tên (${g.dir})` : 'Chưa tìm thấy nút hợp lệ (ví dụ: A[Bước 1] --> B[Bước 2]).',
+        valid: g.nodes.length > 0 && !broken,
+        partial: g.issues.length > 0,
+        message: broken ? `Dòng ${first.line} chưa đúng: ${first.why} ở “${short}”.`
+          : !g.nodes.length ? 'Chưa tìm thấy nút hợp lệ (ví dụ: A[Bước 1] --> B[Bước 2]).'
+            : first ? `Vẽ được ${drawn}, bỏ qua ${g.issues.length} dòng chưa đọc được: dòng ${first.line} “${short}”.`
+              : `Hợp lệ · ${drawn}`,
         nodeCount: g.nodes.length,
         edgeCount: g.edges.length,
         sanitizedCount,

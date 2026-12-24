@@ -41,6 +41,8 @@
  * Nói & Viết (tools/lib/engine.mjs, docs/ADR-006-gop-noi-viet.md): GET /api/sw-status → { state, message, version } (kèm header X-Nhip-Server: 1);
  *   POST /api/sw-restart khởi động lại bộ máy (đủ kiểm tra ghi, 409 khi đang cài YouTube/xoá dữ liệu);
  *   /api/sw/<x> (mọi phương thức) chuyển tiếp tới /api/<x> của bộ máy Python sau các kiểm tra ở trên (503 khi chưa sẵn sàng).
+ * POST /api/exam-pack/import (thân thô = gói đề .zip) · POST /api/exam-pack/export {session} → { url, name, bytes, files, skipped }, GET url: tải gói về
+ *   (tools/lib/exam-pack.mjs; docs/agent/de-thi.md mục 9).
  * POST /api/visual-dict/import (thân thô = tệp .zip do `node tools/visual-dict.mjs pack` xuất, ghi luồng vào tệp tạm, trần 1 GB; cần X-Nhip như mọi
  *   yêu cầu ghi) → { ok, stages, words, files, backup, missing }: kiểm chặt gói (tools/lib/visual-dict-pack.mjs), dựng lại catalog.js từ JSON, giải vào
  *   tai-lieu/.vd-nhap-*, rồi đổi tên: tai-lieu/visual-toeic cũ → tai-lieu/visual-toeic.cu-<YYYYMMDD-HHMMSS> (giữ, không xoá), mới → visual-toeic.
@@ -641,6 +643,8 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (p === '/api/mock' && m === 'POST') return apiMock(req, res);
     if (p === '/api/visual-dict/import' && m === 'POST') return apiVisualDictImport(req, res);
     if (p === '/api/exam-pack/import' && m === 'POST') return apiExamPackImport(req, res);
+    if (p === '/api/exam-pack/export' && m === 'POST') return apiExamPackExport(req, res);
+    if (p === '/api/exam-pack/export' && m === 'GET') return apiExamPackFile(req, res, url);
     if (p === '/api/setup-ai' && m === 'GET') return send(res, 200, { rows: setupAi.plan({ root, ...setupEnv }) });
     if (p === '/api/setup-ai' && m === 'POST') {
       await readJson(req);
@@ -777,6 +781,40 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       if (got) fs.rmSync(got.tmp, { force: true });
       examPackBusy = false;
     }
+  }
+
+  /**
+   * Xuất gói đề: POST đóng gói một buổi ra tệp tạm và trả { url, name, bytes, files, skipped }; GET url tải tệp đó về (luồng, có Range).
+   * Chỉ giữ một gói gần nhất: gói sau thay gói trước, tắt máy chủ thì xoá.
+   */
+  let examOut = null;   // { token, file, name }
+  const dropExamOut = () => { if (examOut) fs.rmSync(examOut.file, { force: true }); examOut = null; };
+  async function apiExamPackExport(req, res) {
+    const j = await readJson(req, 4096);
+    const id = String((j && j.session) || '');
+    if (!/^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]{0,60}$/.test(id) || !fs.existsSync(path.join(root, 'content', 'sessions', id, 'session.json'))) return fail(res, 404, 'không thấy buổi chứa đề này trên máy');
+    if (examPackBusy) return fail(res, 409, 'đang xử lý một gói đề khác, chờ xong rồi thử lại');
+    examPackBusy = true;
+    try {
+      dropExamOut();
+      const { packExam } = await import('./lib/exam-pack.mjs');
+      const mediaDir = path.join(root, 'tai-lieu', id);
+      const file = path.join(tepDir, tempName());
+      let r;
+      try {
+        r = await packExam({ sessionDir: path.join(root, 'content', 'sessions', id), mediaDir, out: file });
+      } catch (e) {
+        if (e.status === 400) return fail(res, 400, e.message.replace(mediaDir, `tai-lieu/${id}`));
+        throw e;
+      }
+      examOut = { token: crypto.randomBytes(16).toString('hex'), file, name: `goi-de-${id}.zip` };
+      return send(res, 200, { ok: true, url: `/api/exam-pack/export?t=${examOut.token}`, name: examOut.name, bytes: r.bytes, files: r.files, skipped: r.skipped });
+    } finally { examPackBusy = false; }
+  }
+  async function apiExamPackFile(req, res, url) {
+    if (!examOut || url.searchParams.get('t') !== examOut.token) return fail(res, 404, 'gói này không còn, hãy bấm Xuất gói lại');
+    const sent = await sendFile(req, res, examOut.file, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${examOut.name}"`, ...SECURITY_HEADERS });
+    return sent ? undefined : fail(res, 404, 'gói này không còn, hãy bấm Xuất gói lại');
   }
 
   // ---------- Từ điển: lõi offline, tra trực tuyến khi được phép (docs/luu-tru/ke-hoach-v3.md §A1) ----------
@@ -1128,6 +1166,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
   function close() {
     closing = true;
     clearInterval(ping); clearInterval(watcher);
+    try { dropExamOut(); } catch { /* tệp đang mở: lần khởi động sau dọn */ }
     try { tools && tools.stop(); } catch { /* bỏ qua */ }
     for (const res of clients) { try { res.end(); } catch { /* bỏ qua */ } }
     clients.clear();

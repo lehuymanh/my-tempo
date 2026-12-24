@@ -58,7 +58,10 @@ METRIC_DEFINITIONS: dict[str, dict[str, str]] = {
         "unit": "dBFS",
         "method": "mean power of VAD speech frames (80 Hz high-passed)",
     },
-    "noise_floor_dbfs": {"unit": "dBFS", "method": "median power of VAD non-speech frames"},
+    "noise_floor_dbfs": {
+        "unit": "dBFS",
+        "method": "median power of VAD non-speech frames; without any, the 10th percentile of all",
+    },
     "snr_est_db": {"unit": "dB", "method": "speech_level_dbfs - noise_floor_dbfs"},
     "clipping_ratio": {"unit": "ratio", "method": "samples with |x| >= 0.999 FS / all samples"},
     "speech_ratio": {"unit": "ratio", "method": "VAD speech time / duration"},
@@ -91,6 +94,10 @@ METRIC_DEFINITIONS: dict[str, dict[str, str]] = {
     "en": {"unit": "probability", "method": "detect_language probability of English"},
     "vi": {"unit": "probability", "method": "detect_language probability of Vietnamese"},
     "p": {"unit": "probability", "method": "faster-whisper word probability"},
+    "unheard": {
+        "unit": "bool",
+        "method": "one of 3 or more consecutive words that together take no time in the audio",
+    },
     "mean_word_probability": {"unit": "probability", "method": "mean of word p"},
     "low_confidence_share": {
         "unit": "ratio",
@@ -332,6 +339,10 @@ def analyze_answer(
                 highpass(tail, cfg.signal.highpass_hz), cfg.vad, cfg.recording.overrun_min_s
             ),
         )
+    if overrun > 0 and "noisy" in flags and vad.speech_s >= 0.98 * (len(x) / SAMPLE_RATE - offset):
+        # VAD hears the room noise as speech from start to end, so also after time-up.
+        overrun = 0.0
+        limits.append("Overrun not measured: steady noise cannot be told apart from speech.")
     timing["overrun_s"] = overrun
     if overrun > 0:
         flags.append("overrun")
@@ -379,8 +390,25 @@ def analyze_answer(
     start = round(offset * SAMPLE_RATE)
     res = timer.run("asr", lambda: transcribe(raw[start:].astype(np.float32)))
     asr = asr_evidence(res, offset, cfg.asr.low_conf_p)
-    asr["low_confidence_words"] = low_confidence_words(asr["words"], cfg.asr.low_conf_p)
+    asr["low_confidence_words"] = low_confidence_words(
+        [w for w in asr["words"] if not w.get("unheard")], cfg.asr.low_conf_p
+    )
     ev["asr"] = asr
+    lost = sum(1 for w in asr["words"] if w.get("unheard"))
+    if lost:
+        flags.append("unheard_words")
+        limits.append(
+            f"{lost} transcribed words take no time in the audio (marked `unheard`): the "
+            "recogniser probably invented them. Do not credit them to the learner; they are left "
+            "out of the fluency and pronunciation figures."
+        )
+    if not asr["words"]:
+        limits.append("ASR found no words although sound was detected (noise or unclear speech).")
+    if "noisy" in flags:
+        limits.append(
+            "Very noisy recording: the transcript, word confidence and pitch figures are "
+            "unreliable; do not judge intonation from them."
+        )
     if non_english_suspected(asr):
         flags.append("non_english_suspected")
     if cfg.asr.model.endswith(".en"):
@@ -388,8 +416,8 @@ def analyze_answer(
             "English-only ASR model: language identification is based on word confidence only."
         )
 
-    tokens = to_tokens(asr["words"])
-    words = asr["words"]
+    words = [w for w in asr["words"] if not w.get("unheard")]
+    tokens = to_tokens(words)
     ev["fluency"] = timer.run(
         "fluency",
         lambda: fluency_evidence(
@@ -403,6 +431,8 @@ def analyze_answer(
     track = timer.run("pitch", lambda: pitch_track(x, vad.segments, cfg.intonation))
     inton, st = intonation_evidence(track, tokens, words, cfg.intonation, cfg.fluency.long_pause_s)
     ev["intonation"] = inton
+    if not tokens or "noisy" in flags:
+        inton["possible_monotone"] = False  # the pitch track follows the noise, not a voice
     if inton["possible_monotone"]:
         flags.append("possible_monotone")
 

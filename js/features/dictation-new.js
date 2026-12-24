@@ -76,7 +76,7 @@
    */
   const fresh = () => ({
     step: 1, source: 'file', media: null, mediaError: '', ytInput: '', ytError: '', sub: null, subError: '', pasteText: '', opts: { ...DEFAULTS },
-    analysis: null, setCount: 0, selected: new Set(), open: new Set(), edits: new Map(), editing: null, title: '', autoTitle: '', sessionId: '', busy: null,
+    analysis: null, setCount: 0, selected: new Set(), open: new Set(), edits: new Map(), fixes: [], editing: null, asr: undefined, title: '', autoTitle: '', sessionId: '', busy: null,
     ytTracks: [], ytSelectedTrack: null, ytSubBusy: false, ytSubError: '', ytNeedSetup: false, ytSetupBusy: false, ytSetupMsg: '',
     extractBusy: false, extractError: '', extractSource: '', extractQuality: 'standard', subFallbackOpen: false,
     assist: null, error: '',
@@ -106,6 +106,7 @@
       fd.append('quality', normQuality(opts && opts.quality));
       return TA.sw.api.post('/dictation/extract-subtitles', fd);
     },
+    asrStatus: () => TA.sw.api.get('/asr'),
     installYoutube: async () => {
       const res = await fetch('/api/sw-youtube-setup', {
         method: 'POST',
@@ -261,6 +262,7 @@
     const fmt = String(res.format || '').toLowerCase();
     const ext = fmt === 'whisper-json' || fmt === 'whisper' ? 'json' : fmt === 'json3' ? 'json3' : fmt === 'srv3' ? 'srv3' : fmt === 'srt' ? 'srt' : 'vtt';
     const subName = nameFallback || `phu-de.${ext}`;
+    w.fixes = [];
     w.sub = { src: { text: String(res.content), name: subName, fromAuto: true, rawFormat: fmt }, loaded: null, needFps: false };
     w.opts.encoding = '';
     parseSub();
@@ -335,6 +337,22 @@
     }
   }
 
+  // ---------- Mô hình nghe: lần đầu phải tải về, nói trước và cho xem tiến độ ----------
+  const asrNote = () => (TA.sw && TA.sw.asrText ? TA.sw.asrText(st().asr) : '');
+  function paintAsr() {
+    const el = live && live.root.querySelector('[data-asr-note]');
+    if (!el) return;
+    el.textContent = asrNote();
+    el.hidden = !el.textContent;
+  }
+  async function checkAsr() {
+    const w = st();
+    // Bộ máy chưa sẵn sàng: không nói gì. Bộ máy bản cũ không có đường này (404): thôi hỏi
+    try { w.asr = await deps.asrStatus(); } catch (e) { w.asr = e && e.status === 404 ? { ready: true } : w.asr || null; }
+    if (w === st()) paintAsr();
+    return w.asr;
+  }
+
   async function extractSubtitles(opts = {}) {
     const w = st();
     if (!deps.server() || !w.media || w.media.kind === 'youtube' || !w.media.file || w.extractBusy) return null;
@@ -342,6 +360,9 @@
     w.extractBusy = true;
     w.extractError = '';
     refresh();
+    let asrTimer = 0, asrOn = !(w.asr && w.asr.ready);   // hỏi tiến độ tải mô hình cho tới khi có trên máy
+    const askAsr = async () => { const a = await checkAsr(); if (asrOn && !(a && a.ready)) asrTimer = setTimeout(askAsr, 1500); };
+    if (asrOn) askAsr();
     try {
       const quality = normQuality(opts.quality || w.extractQuality);
       const res = await deps.extractSubtitles(w.media.file, { mode: opts.mode || 'auto', quality });
@@ -361,6 +382,7 @@
       w.subFallbackOpen = true;
       return null;
     } finally {
+      if (asrOn) { asrOn = false; clearTimeout(asrTimer); checkAsr(); }
       if (seq === subSeq && w === st()) {
         w.extractBusy = false;
         refresh();
@@ -405,6 +427,7 @@
     if (file.size > MAX_SUB_BYTES) { w.subError = `${file.name} lớn ${U.fmtBytes(file.size)}: không phải tệp phụ đề?`; refresh(); return false; }
     let bytes;
     try { bytes = new Uint8Array(await file.arrayBuffer()); } catch { w.subError = `Không đọc được ${file.name}.`; refresh(); return false; }
+    w.fixes = [];
     w.sub = { src: { bytes, name: file.name, file }, loaded: null, needFps: false };
     w.extractSource = '';
     w.opts.encoding = '';
@@ -420,6 +443,7 @@
     w.subError = '';
     w.pasteText = String(text ?? '');
     if (!w.pasteText.trim()) { w.subError = 'Chưa có chữ nào để dùng. Dán phụ đề hoặc lời thoại vào ô trên.'; refresh(); return false; }
+    w.fixes = [];
     w.sub = { src: { text: w.pasteText, name: 'lời thoại dán' }, loaded: null, needFps: false };
     w.extractSource = '';
     w.opts.encoding = '';
@@ -446,7 +470,7 @@
     }
     const cues = o.offset && !untimed ? S.shift(L.cues, Number(o.offset) || 0) : L.cues;
     try {
-      w.analysis = S.analyze(cues, { size: Number(o.group) || 10, minWords: o.dropShort ? 3 : 0, dropSound: !!o.dropSound, speakers: !!o.speakers, byCue: !o.merge, ...(untimed ? { duration: secs } : {}) });
+      w.analysis = S.analyze(cues, { size: Number(o.group) || 10, minWords: o.dropShort ? 3 : 0, dropSound: !!o.dropSound, speakers: !!o.speakers, byCue: !o.merge, fixes: w.fixes, ...(untimed ? { duration: secs } : {}) });
     } catch (e) {
       w.analysis = null;
       w.subError = `Không phân tích được phụ đề: ${e.message}`;
@@ -500,6 +524,48 @@
     refresh();
   }
   const shownText = (s) => { const w = st(); return w.edits.get(s.text) || s.text; };
+
+  /** Phân tích lại sau khi gộp, bỏ câu; nhóm đang xem vẫn mở. at: thứ tự câu trong cả tệp. */
+  function refit(at) {
+    const w = st();
+    w.editing = null;
+    const picked = new Set(w.selected), before = w.setCount;
+    analyze();
+    if (!w.analysis) { refresh(); return; }
+    if (w.setCount === before - 1 && picked.size < before) w.selected = new Set([...picked].filter((k) => k <= w.setCount));
+    const set = w.analysis.sets.find((x) => at >= x.from && at < x.to) || w.analysis.sets[w.analysis.sets.length - 1];
+    if (set) w.open.add(set.k);
+    refresh();
+  }
+  /** Gộp câu thứ `at` (tính trong cả tệp) với câu sau; chữ đã sửa của hai câu đi theo. */
+  function joinNext(at) {
+    const w = st();
+    const segs = w.analysis ? w.analysis.segments : [];
+    const a = segs[at], b = segs[at + 1];
+    if (!a || !b) return false;
+    if (w.edits.has(a.text) || w.edits.has(b.text)) w.edits.set(`${a.text} ${b.text}`, `${shownText(a)} ${shownText(b)}`.slice(0, 400));
+    w.fixes.push({ op: 'join', key: S.segKey(a) });
+    refit(at);
+    announce(`Đã gộp câu ${at + 1} với câu sau`);
+    return true;
+  }
+  /** Bỏ câu thứ `at`: không thành câu chép. Câu cuối cùng còn lại thì giữ. */
+  function dropSentence(at) {
+    const w = st();
+    const segs = w.analysis ? w.analysis.segments : [];
+    if (!segs[at] || segs.length < 2) return false;
+    w.fixes.push({ op: 'drop', key: S.segKey(segs[at]) });
+    refit(at);
+    announce(`Đã bỏ câu ${at + 1}`);
+    return true;
+  }
+  function undoFix() {
+    const w = st();
+    if (!w.fixes.pop()) return false;
+    refit(0);
+    announce('Đã hoàn tác');
+    return true;
+  }
 
   // ---------- Nghe thử một câu (phần tử <video>/<audio> dùng lại, nguồn là URL của tệp đã chọn) ----------
   const hasDom = () => typeof document !== 'undefined' && typeof document.createElement === 'function';
@@ -1006,6 +1072,7 @@
           ${w.extractSource ? html`<span class="xs muted">Nguồn: ${extractSourceLabel(w.extractSource)}</span>` : ''}
         </div>
         ${w.extractSource === 'embedded' ? html`<div class="row-wrap"><button type="button" class="btn btn--sm" data-sub-extract-whisper${attr('disabled', !!w.extractBusy)}>${TA.icon('spark')}Phụ đề nhúng chưa chuẩn? Tách lại bằng Whisper</button></div>` : ''}
+        <p class="small muted" data-asr-note role="status"${attr('hidden', !asrNote())}>${asrNote()}</p>
         ${w.extractError ? V.callout(w.extractError, { icon: 'alert', tone: 'warn' }) : ''}
       </div>` : ''}
       <details class="dict-new__fallback" data-sub-fallback${attr('open', openFallback)}>
@@ -1055,6 +1122,8 @@
       ${editing ? '' : html`<div class="dict-new__sent-actions">
         <button type="button" class="btn btn--sm btn--ghost" data-play-sent="${key}" aria-label="Nghe câu ${j + 1}">${TA.icon('play')}Nghe</button>
         <button type="button" class="btn btn--sm btn--ghost" data-edit-sent="${key}" aria-label="Sửa chữ câu ${j + 1}">${TA.icon('pen')}Sửa</button>
+        ${set.from + j + 1 < w.analysis.segments.length ? html`<button type="button" class="btn btn--sm btn--ghost" data-join-sent="${key}" title="Gộp với câu sau" aria-label="Gộp câu ${j + 1} với câu sau">${TA.icon('chevron-down')}Gộp</button>` : ''}
+        ${w.analysis.segments.length > 1 ? html`<button type="button" class="btn btn--sm btn--ghost" data-drop-sent="${key}" title="Bỏ câu này" aria-label="Bỏ câu ${j + 1}">${TA.icon('trash')}Bỏ</button>` : ''}
       </div>`}
     </li>`;
   }
@@ -1087,10 +1156,11 @@
     const flagged = a ? a.flags.filter((f) => f.code !== 'gap').length : 0;
     return html`<section class="card dict-new__card" aria-labelledby="dn-h3">
       <div class="card__head"><h2 class="card__title" id="dn-h3">${TA.icon('list')}3. Chọn đoạn muốn chép</h2></div>
-      ${a ? html`<p class="small">${total} câu trong ${a.sets.length} nhóm${a.dropped.length ? ` · bỏ ${a.dropped.length} câu dưới 3 từ` : ''}${m && m.duration ? ` · tệp dài ${dur(m.duration)}` : ''}${flagged ? ` · ${flagged} cờ cần xem` : ''}. Chọn nhóm cần chép; bấm "Xem câu" để nghe thử và sửa chữ.</p>` : ''}
+      ${a ? html`<p class="small">${total} câu trong ${a.sets.length} nhóm${a.dropped.length ? ` · bỏ ${a.dropped.length} câu dưới 3 từ` : ''}${m && m.duration ? ` · tệp dài ${dur(m.duration)}` : ''}${flagged ? ` · ${flagged} cờ cần xem` : ''}. Chọn nhóm cần chép; bấm "Xem câu" để nghe thử, sửa chữ, gộp câu bị cắt đôi hoặc bỏ câu thừa.</p>` : ''}
       <div class="row-wrap dict-new__tools">
         <button type="button" class="btn btn--sm" data-pick-all="1">Chọn hết</button>
         <button type="button" class="btn btn--sm btn--ghost" data-pick-all="0">Bỏ chọn</button>
+        ${w.fixes.length ? html`<button type="button" class="btn btn--sm btn--ghost" data-fix-undo>${TA.icon('undo')}Hoàn tác gộp, bỏ câu (${w.fixes.length})</button>` : ''}
         <span class="spacer"></span>
         <span class="xs muted" id="dn-shift-label">Phụ đề lệch so với tiếng?</span>
         <span class="row-wrap" role="group" aria-labelledby="dn-shift-label">
@@ -1195,6 +1265,7 @@
       live = { root, ctx };
       ctx.cleanup(() => { if (live && live.root === root) live = null; });
       const w = st();
+      if (w.asr === undefined && effStep() === 2 && deps.server() && !isYt()) { w.asr = null; checkAsr(); }
       if (ctx.query && ctx.query.session && !w.sessionId && TA.sessions.get(ctx.state, ctx.query.session)) w.sessionId = ctx.query.session;
       // Phần tử nghe thử gắn vào khung của lần vẽ này (tạo lại URL khi quay lại trang); YouTube: trình phát nhúng, đỗ ngoài vùng
       // trang trước lần vẽ sau để iframe không tải lại
@@ -1248,6 +1319,9 @@
       ctx.on('click', '[data-toggle-group]', (e, b) => { const k = Number(b.dataset.toggleGroup); const o = st().open; if (o.has(k)) o.delete(k); else o.add(k); refresh(); });
       ctx.on('click', '[data-play-sent]', (e, b) => { const { s } = find(b.dataset.playSent); if (s) playRange(s.start, s.end, 1); });
       ctx.on('click', '[data-edit-sent]', (e, b) => { st().editing = b.dataset.editSent; refresh(); const t = root.querySelector(`[data-edit-input="${st().editing}"]`); if (t) t.focus(); });
+      ctx.on('click', '[data-join-sent]', (e, b) => { const { set, s } = find(b.dataset.joinSent); if (s) joinNext(set.from + s.i); });
+      ctx.on('click', '[data-drop-sent]', (e, b) => { const { set, s } = find(b.dataset.dropSent); if (s) dropSentence(set.from + s.i); });
+      ctx.on('click', '[data-fix-undo]', () => undoFix());
       ctx.on('click', '[data-edit-cancel]', () => { st().editing = null; refresh(); });
       ctx.on('click', '[data-edit-save]', (e, b) => {
         const { s } = find(b.dataset.editSave);
@@ -1283,7 +1357,7 @@
   /** Cho kiểm thử (tools/tests/dictation-import.test.mjs) và các trang khác. */
   TA.dictationNew = {
     deps, state: st, reset, setMedia, setSource, setYoutube, fetchYoutubeSubtitles, extractSubtitles, installYoutube,
-    setSubtitleFile, setSubtitleText, setOptions, analyze, pickGroup, pickAll, editText,
+    setSubtitleFile, setSubtitleText, setOptions, analyze, pickGroup, pickAll, editText, joinNext, dropSentence, undoFix, checkAsr,
     plan, create, sendToAssistant, go, canGo, playRange, preview: pv, titleFromName, convertAdvice, MEDIA_EXT, GROUP_SIZES,
   };
 })(window.TA);

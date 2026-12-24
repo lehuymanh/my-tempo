@@ -584,7 +584,7 @@
         body,
         prompt: '',
         tags: [],
-        parts: inferParts({ part: s.part, title: label, body }),
+        parts: inferParts({ parts: (Array.isArray(s.parts) ? s.parts : []).map((p) => `p${p}`), title: label, body }),
         topic: '',
         targetWords: [],
         usedWords: [],

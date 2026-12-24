@@ -33,7 +33,14 @@ def signal_quality(
     speech_level = _db(float(np.mean(power[speech]))) if speech.any() else None
     # Median, not mean: VAD "silence" frames still hold breaths and word tails, which would
     # dominate a mean and hide the real background level.
-    noise_floor = _db(float(np.median(power[silence]))) if silence.any() else None
+    # No silent frame at all: steady noise that VAD takes for speech, or a short non-stop answer.
+    # Speech dips between syllables, steady noise does not, so the quietest tenth tells them apart.
+    if silence.any():
+        noise_floor = _db(float(np.median(power[silence])))
+    elif speech.any():
+        noise_floor = _db(float(np.percentile(power[speech], 10)))
+    else:
+        noise_floor = None
     snr = (
         round(speech_level - noise_floor, 2)
         if speech_level is not None and noise_floor is not None

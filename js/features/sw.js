@@ -6,8 +6,6 @@
   'use strict';
 
   const { html } = TA.h;
-  // Chạy đúng trình cài của Nhịp: uv bản ghim, kiểm SHA-256, không chạy script tải từ mạng (báo cáo pentest F-02)
-  const INSTALL_CMD = '.\\Cai-dat-Noi-Viet.cmd --yes';
   const POLL_MS = 2000;
   const MAX_POLL_MS = 120000;
   const _sections = [];
@@ -54,6 +52,26 @@
     saveReviewRows,
     takeReviewRows,
   });
+
+  /** Cách cài bộ máy: chỉ hiện bước của máy đang dùng; không nhận ra máy (Linux…) thì hiện cả hai. */
+  function installSteps(os) {
+    const { win, mac } = TA.sw.ENGINE_INSTALL;
+    const back = html`xong quay lại bấm <strong>Kiểm tra lại</strong>.`;
+    const winStep = html`Mở thư mục Nhịp (mặc định <code>%LOCALAPPDATA%\\Programs\\Nhip</code>), nhấp đúp <code>${win.file}</code>`;
+    const macStep = html`Mở Terminal, dán lệnh <code>${mac.cmd}</code>`;
+    const tools = 'tự cài uv và Python 3.12 nếu máy chưa có';
+    if (os === 'win') return html`
+          <p class="small muted">${winStep} (${tools}), ${back}</p>
+          <p class="small muted">Hoặc mở <strong>Windows PowerShell</strong> tại thư mục Nhịp và dán lệnh:</p>
+          <pre class="prompt-box sw-cmd-box">${win.cmd}</pre>`;
+    if (os === 'mac') return html`
+          <p class="small muted">Mở <strong>Terminal</strong> và dán lệnh sau (${tools}), ${back}</p>
+          <pre class="prompt-box sw-cmd-box">${mac.cmd}</pre>`;
+    return html`
+          <p class="small muted">Windows: ${winStep} (${tools}).</p>
+          <p class="small muted">macOS: ${macStep} (${tools}).</p>
+          <p class="small muted">Cài ${back}</p>`;
+  }
 
   function renderTaskList(kind) {
     const list = (TA.sw.TASKS || []).filter((t) => t.kind === kind);
@@ -190,13 +208,10 @@
             <span class="chip chip--warn">${TA.icon('alert')}Chưa cài bộ máy</span>
           </div>
           <h2 class="sw-status__title">Chưa cài môi trường bộ máy Nói &amp; Viết</h2>
-          ${st.message ? html`<p class="small muted">${st.message}</p>` : ''}
-          <p class="small muted">Cách nhanh trên Windows: mở thư mục Nhịp (mặc định <code>%LOCALAPPDATA%\\Programs\\Nhip</code> nếu cài bằng <code>Cai-dat-Nhip.cmd</code>) và nhấp đúp <code>Cai-dat-Noi-Viet.cmd</code> (tự cài <code>uv</code> và Python 3.12 nếu máy chưa có), xong quay lại bấm <strong>Kiểm tra lại</strong>.</p>
-          <p class="small muted">Trên macOS: mở Terminal, chạy <code>bash ~/Nhip/Cai-dat-Noi-Viet.command</code> (tự cài <code>uv</code> và Python 3.12), xong quay lại bấm <strong>Kiểm tra lại</strong>.</p>
-          <p class="small muted">Hoặc mở <strong>Windows PowerShell</strong> tại thư mục Nhịp và dán lệnh một dòng sau:</p>
-          <pre class="prompt-box sw-cmd-box">${INSTALL_CMD}</pre>
+          ${st.message && !/^Chưa cài bộ máy/.test(st.message) ? html`<p class="small muted">${st.message}</p>` : ''}
+          ${installSteps(TA.sw.osName())}
           <div class="row-wrap sw-status__actions">
-            <button type="button" class="btn btn--primary btn--sm" data-sw-copy-cmd>${TA.icon('copy')}Chép lệnh</button>
+            ${TA.sw.osName() === 'other' ? '' : html`<button type="button" class="btn btn--primary btn--sm" data-sw-copy-cmd>${TA.icon('copy')}Chép lệnh</button>`}
             <button type="button" class="btn btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
           </div>
         </section>`;
@@ -491,7 +506,7 @@
       });
       ctx.on('click', '[data-sw-copy-cmd]', async () => {
         try {
-          await navigator.clipboard.writeText(INSTALL_CMD);
+          await navigator.clipboard.writeText(TA.sw.ENGINE_INSTALL[TA.sw.osName()].cmd);
           TA.ui.toast('Đã sao chép lệnh cài đặt');
         } catch {
           TA.ui.toast('Không sao chép được: hãy bôi đen lệnh và nhấn Ctrl C', { type: 'error' });

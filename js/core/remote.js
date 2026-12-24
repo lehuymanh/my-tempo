@@ -339,6 +339,19 @@
     if (!r.ok) return null;
     try { return await r.json(); } catch { return null; }
   }
+  /** Các bản ghi trong hộp thư mà máy chủ chưa có đúng như vậy; một bản ghi nhiều lần sửa thì chỉ xét lần cuối. */
+  function notApplied(ops, s) {
+    const j = (v) => JSON.stringify(v);
+    const lastOf = new Map(ops.map((o) => [`${o.coll}\u0001${o.id}`, o]));
+    const find = (o) => (o.coll === 'daily' ? (s.daily || {})[o.id] : o.coll === 'meta' ? s[o.id] : (s[o.coll] || []).find((x) => x && x.id === o.id));
+    const log = new Set((s.reviewLog || []).map(j));
+    return ops.filter((o) => {
+      if (o.coll === 'reviewLog') return !(o.values || []).every((r) => log.has(j(r)));
+      if (lastOf.get(`${o.coll}\u0001${o.id}`) !== o || (o.coll === 'meta' && o.id === 'meta')) return false;   // meta.meta: chỉ là giờ cập nhật
+      return o.op === 'del' ? find(o) !== undefined : j(find(o)) !== j(o.value);
+    });
+  }
+
   /** Mở trang: gửi trước thao tác lần trước chưa lưu được, kiểm rev máy chủ để không đè dữ liệu mới hơn. Lỗi mạng thì giữ lại, gửi sau. */
   let replayed = false;
   async function replayOutbox() {
@@ -357,13 +370,23 @@
       if (serverRev != null && !health.empty && serverRev > baseRev) {
         // Máy chủ đã có bản ghi mới hơn từ phiên/tab khác: không phát lại put/del/setLog đè mù; chỉ giữ append reviewLog (không ghi đè).
         const safeOps = box.ops.filter((o) => o && o.op === 'append' && o.coll === 'reviewLog');
-        const skipped = box.ops.length - safeOps.length;
+        retryOps = safeOps;
+        const now = (await fetchState()).data;
+        // Trang đóng khi yêu cầu lưu đang bay: máy chủ đã nhận nhưng trang không kịp biết. Mỗi thao tác tăng rev đúng 1, nên
+        // rev tăng đúng bằng phần đầu của hộp thư và phần đó đã nằm trong dữ liệu nghĩa là không ai khác ghi xen: gửi nốt phần sau.
+        const n = serverRev - baseRev;
+        if (n <= box.ops.length && !notApplied(box.ops.slice(0, n), now).length) {
+          retryOps = box.ops.slice(n);
+          if (retryOps.length) await post('/api/tx', { client: api.client, baseRev: serverRev, ops: retryOps });
+          dropOutbox();
+          return;
+        }
+        const skipped = notApplied(box.ops, now).filter((o) => !safeOps.includes(o)).length;
         // Không bỏ lặng lẽ: cất các thao tác không gửi vào khoá riêng trong trình duyệt (khôi phục được) và báo người học
         if (skipped) {
           try { localStorage.setItem(`${OUTBOX}-bo-qua`, JSON.stringify({ at: new Date().toISOString(), baseRev, serverRev, ops: box.ops })); } catch { /* đầy bộ nhớ: vẫn còn console */ }
-          setTimeout(() => { try { TA.ui && TA.ui.toast && TA.ui.toast(`Có ${skipped} thay đổi chưa lưu từ lần trước không gửi lên vì máy chủ đã có dữ liệu mới hơn; đã cất riêng trong trình duyệt (nhip-toeic:outbox-bo-qua).`, { type: 'info' }); } catch { /* chưa có giao diện */ } }, 0);
+          setTimeout(() => { try { TA.ui && TA.ui.toast && TA.ui.toast(`Có ${skipped} thay đổi ở lần mở trước chưa kịp lưu. Dữ liệu đã được sửa mới hơn ở cửa sổ khác nên Nhịp giữ bản mới hơn; bạn kiểm tra lại phần vừa sửa nhé.`, { type: 'info', timeout: 10000 }); } catch { /* chưa có giao diện */ } }, 0);
         }
-        retryOps = safeOps;
         if (safeOps.length) await post('/api/tx', { client: api.client, baseRev: serverRev, ops: safeOps });
         console.warn('[nhip] bỏ qua hộp thư đi cũ để không ghi đè dữ liệu mới hơn trên máy chủ', { baseRev, serverRev, skipped });
         dropOutbox();
