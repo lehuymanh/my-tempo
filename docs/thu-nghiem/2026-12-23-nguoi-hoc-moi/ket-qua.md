@@ -105,7 +105,7 @@ Agent xếp M1–M3 ở P1 (agent kiểm chứng xếp M3 ở P2). Tôi nâng l�
 | | Câu nghe hiện bốn ô đáp án trống, dễ tưởng bị hỏng | Ghi "chỉ nghe, chọn A–D" |
 | | Ở 375 px hàng tab cụt giữa chữ | Có dấu hiệu cuộn được |
 | Nói & Viết | Hai khối "Thêm đề" chiếm màn đầu, đề đầu tiên phải cuộn khoảng 700 px mới thấy | Danh sách đề lên trên, gộp hai khối thành một nút |
-| | Thông báo đen che nút chọn tệp và hiện mã nội bộ (M10) | Đặt chỗ không che, có nút đóng, viết lại câu |
+| | Thông báo đen đè lên khu chọn tệp và hiện mã nội bộ (M10) | Đặt chỗ không che, có nút đóng, viết lại câu |
 | | Chữ kỹ thuật: "bộ máy", "mốc", "FSRS", "Claude" | "Trình chấm trên máy", "điểm bắt đầu từng câu" |
 | | "Làm bài" và "Luyện câu" khó phân biệt; "Xoá đề" sát nút chính | Giải thích một dòng; đưa "Xoá đề" vào menu |
 | | Nút "Bắt đầu" mờ, lý do nằm ở khối khác | Đặt lý do cạnh nút |
