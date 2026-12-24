@@ -701,7 +701,7 @@ test('Lỗi 20d: exercises.js partStats không crash với scope 0, 8, 9', () =>
   });
 });
 
-test('Lỗi 20e: dictation.js dọn shadowAudio/recorder qua ctx.cleanup khi rời bài, và mountMark/marksToTimes an toàn khi câu rỗng', async () => {
+test('Lỗi 20e: dictation.js dọn shadowAudio/recorder khi sang bài khác, và mountMark/marksToTimes an toàn khi câu rỗng', async () => {
   let audioPaused = 0;
   let recorderStopped = 0;
   const { TA } = loadFiles([
@@ -733,7 +733,7 @@ test('Lỗi 20e: dictation.js dọn shadowAudio/recorder qua ctx.cleanup khi r�
   TA.store = { get: () => st, update(fn) { fn(st); } };
   TA.ui = { toast() {}, announce() {}, confirm: async () => true };
 
-  // 1) Rời trang (cùng page id 'dictation', tức chỉ ctx.cleanup chạy mà page.unmount() không chạy)
+  // 1) Sang bài khác (cùng page id 'dictation': router gỡ dọn dẹp cũ rồi mount bài mới, không gọi page.unmount())
   const page = TA.registry.pages().find((p) => p.id === 'dictation');
   TA.dictationPage.run = {
     id: 'd1', phase: 'done', queue: [{ i: 1 }], pos: 0,
@@ -752,10 +752,12 @@ test('Lỗi 20e: dictation.js dọn shadowAudio/recorder qua ctx.cleanup khi r�
   page.mount(root, ctx);
   handlers.find((h) => h.s === '[data-shadow-listen]').fn({}, { dataset: { shadowListen: '1' } });
   await handlers.find((h) => h.s === '[data-shadow-rec]').fn({}, { dataset: { shadowRec: '1' } });
-  // Mô phỏng chuyển route #/dictation/d1 -> #/dictation (chỉ chạy ctx.cleanup)
+  // Mô phỏng chuyển route #/dictation/d1 -> #/dictation/d2. Chỉ vẽ lại d1 thì không được tắt mic (nguoi-hoc-moi.test.mjs, M4)
   for (const fn of cleanups) fn();
-  assert.ok(audioPaused >= 1, 'phải dừng shadowAudio qua ctx.cleanup khi rời lượt/trang');
-  assert.ok(recorderStopped >= 1, 'phải dừng recorder qua ctx.cleanup khi rời lượt/trang');
+  st.dictations.push({ ...rec, id: 'd2', title: 'Dict 2' });
+  page.mount(makeEl('div'), { ...ctx, params: { id: 'd2' }, query: {} });
+  assert.ok(audioPaused >= 1, 'phải dừng shadowAudio khi sang bài khác');
+  assert.ok(recorderStopped >= 1, 'phải dừng recorder khi sang bài khác');
 
   // 2) marksToTimes & mountMark an toàn khi segs rỗng
   TA.dictationPage.run = { id: 'd-empty', phase: 'mark', marks: [], endMark: null };

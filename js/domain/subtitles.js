@@ -196,6 +196,30 @@
     return { text, encoding: enc, bom };
   }
 
+  // Tệp UTF-8 từng bị mở như windows-1252 rồi lưu lại thì "I’m" thành "Iâ€™m": byte vẫn là UTF-8 hợp lệ nên bộ dò bảng mã không thấy.
+  // Chỉ chữa khi có dấu hiệu chắc chắn, và chỉ những cụm giải ngược ra đúng một chữ Latinh, chữ Việt hay dấu câu.
+  const HIGH = String.fromCharCode(...CP1252_HIGH);
+  const CONT = `[\\u00a0-\\u00bf${HIGH}]`;
+  const MOJI_SIGN = new RegExp(`\u00e2\u20ac${CONT}|\u00c3${CONT}|\u00c2[\\u00a0-\\u00bf]|\u00e1[\u00ba\u00bb]${CONT}|\u00c6[\u00a0\u00a1\u00af\u00b0]`);
+  const MOJI = new RegExp(`[\\u00e0-\\u00ef]${CONT}{2}|[\\u00c2-\\u00df]${CONT}`, 'g');
+  const MOJI_OK = /^[\u00a0-\u024f\u1ea0-\u1eff\u2010-\u2026\u20ac\u2122]$/;
+  const byteOf = (ch) => { const c = ch.charCodeAt(0); const i = CP1252_HIGH.indexOf(c); return i >= 0 ? 0x80 + i : c; };
+  /** → { text, repaired: null | { count, from, to } }; from, to: một từ làm ví dụ cho lời báo. */
+  function repairMojibake(text) {
+    if (!MOJI_SIGN.test(text)) return { text, repaired: null };
+    let count = 0;
+    const undo = (s, tally) => s.replace(MOJI, (m) => {
+      const t = utf8Strict(Uint8Array.from([...m], byteOf), 0);
+      if (!t || !MOJI_OK.test(t)) return m;
+      if (tally) count += 1;
+      return t;
+    });
+    const out = undo(text, true);
+    if (!count) return { text, repaired: null };
+    const from = (text.match(/\S+/g) || []).find((w) => undo(w) !== w) || '';
+    return { text: out, repaired: { count, from: from.slice(0, 40), to: undo(from).slice(0, 40) } };
+  }
+
   // ---------- XML tối thiểu (TTML, srv1, srv3, SAMI dùng chung) ----------
   // Tuyến tính với tệp hỏng, tệp độc: chú thích, CDATA, <? … không đóng thì kéo tới hết tệp (thay vì quét lại tới cuối ở mỗi
   // chỗ mở); tên thẻ, tên thuộc tính, giá trị không ngoặc không chứa "<", nên thẻ thiếu ">" không nuốt cả phần sau (32 KB toàn
@@ -859,12 +883,14 @@
 
   /**
    * Nhận dạng định dạng và bảng mã của tệp phụ đề. bytes: Uint8Array, ArrayBuffer, Buffer, hoặc chuỗi đã giải mã (lời dán).
-   * Trả về { format, label, encoding, encodingLabel, bom, text, fps?, needFps?, reason? }; format null khi không phải chữ
+   * Trả về { format, label, encoding, encodingLabel, bom, text, repaired, fps?, needFps?, reason? }; format null khi không phải chữ
    * (nhị phân) hoặc không khớp chữ ký nào mà tên tệp cũng không gợi ý. fps: MicroDVD (dòng đầu {1}{1}23.976), TTML (ttp:frameRate).
    */
   function detect(bytes, name = '', opts = {}) {
     const d = typeof bytes === 'string' ? { text: bytes.replace(/^﻿/, ''), encoding: 'utf-8', bom: false } : decode(bytes, { encoding: opts.encoding });
-    const out = { format: null, label: '', encoding: d.encoding, encodingLabel: ENCODINGS[d.encoding], bom: d.bom, text: d.text };
+    const fix = repairMojibake(d.text);
+    d.text = fix.text;
+    const out = { format: null, label: '', encoding: d.encoding, encodingLabel: ENCODINGS[d.encoding], bom: d.bom, text: d.text, repaired: fix.repaired };
     if (looksBinary(d.text)) { out.reason = 'tệp nhị phân, không phải phụ đề dạng chữ (VobSub .sub, video hay ảnh?)'; return out; }
     if (!collapse(d.text)) { out.reason = 'tệp trống (không có chữ)'; return out; }
     const ext = (/\.([A-Za-z0-9]+)$/.exec(String(name)) || [])[1];
@@ -1661,15 +1687,15 @@
    * lượng phương tiện hoặc đánh dấu khi nghe. Lỗi phân tích: { format, cues: [], error }.
    */
   function fromPaste(text) {
-    const src = String(text ?? '').replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+    const { text: src, repaired } = repairMojibake(String(text ?? '').replace(/^﻿/, '').replace(/\r\n?/g, '\n'));
     if (!collapse(src)) return { format: null, label: '', cues: [], reason: 'chưa có chữ' };
     const f = sniff(src);
     if (f) {
-      try { return { format: f, label: FORMAT_LABEL[f], cues: parse(src, f) }; } catch (e) { return { format: f, label: FORMAT_LABEL[f], cues: [], error: e.message, code: e.code }; }
+      try { return { format: f, label: FORMAT_LABEL[f], cues: parse(src, f), repaired }; } catch (e) { return { format: f, label: FORMAT_LABEL[f], cues: [], error: e.message, code: e.code }; }
     }
     const yt = pasteTimestamps(src);
-    if (yt) return { format: 'ytpaste', label: FORMAT_LABEL.ytpaste, cues: yt };
-    return { format: 'text', label: FORMAT_LABEL.text, cues: parse(src, 'text'), untimed: true };
+    if (yt) return { format: 'ytpaste', label: FORMAT_LABEL.ytpaste, cues: yt, repaired };
+    return { format: 'text', label: FORMAT_LABEL.text, cues: parse(src, 'text'), untimed: true, repaired };
   }
 
   // ---------- WebVTT cho <track> ----------
@@ -1704,21 +1730,44 @@
     return out;
   }
 
+  /** Khoá của một câu: phân tích lại (đổi tuỳ chọn, dịch mốc) vẫn nhận ra câu cũ. */
+  const segKey = (s) => `${s.cueFrom ?? ''}-${s.cueTo ?? ''}|${s.text}`;
+  /** Câu a gộp với câu b ngay sau nó. */
+  function joinTwo(a, b) {
+    const flags = [...new Set([...(a.flags || []), ...(b.flags || [])])].sort();
+    const out = { ...a, ...(isNum(b.end) ? { end: b.end } : {}), text: `${a.text} ${b.text}`, ...(b.cueTo != null ? { cueTo: b.cueTo } : {}) };
+    if (isNum(a.confidence) && isNum(b.confidence)) out.confidence = Math.min(a.confidence, b.confidence);
+    if (flags.length) out.flags = flags;
+    return out;
+  }
+  /** Áp các bước sửa của người học theo thứ tự đã bấm: [{ op: 'join' (gộp với câu sau) | 'drop' (bỏ câu), key: segKey(câu) }]. */
+  function applyFixes(segments, fixes) {
+    const out = segments.slice();
+    for (const f of fixes || []) {
+      const k = out.findIndex((s) => segKey(s) === f.key);
+      if (k < 0) continue;
+      if (f.op === 'drop') out.splice(k, 1);
+      else if (f.op === 'join' && out[k + 1]) out.splice(k, 2, joinTwo(out[k], out[k + 1]));
+    }
+    return out.map((s, i) => ({ ...s, i }));
+  }
+
   /**
    * clean + toSentences + group + độ khó + cờ: cùng một kết quả cho ứng dụng, lệnh và MCP. opts: của clean, toSentences, group
-   * (size: cỡ nhóm) và core (lõi từ điển cho độ khó). Trả về { cues, stats, segments, dropped, sets (mỗi nhóm có difficulty), flags, difficulty }.
+   * (size: cỡ nhóm), fixes (gộp, bỏ câu: applyFixes) và core (lõi từ điển cho độ khó). Trả về { cues, stats, segments, dropped, sets (mỗi nhóm có difficulty), flags, difficulty }.
    */
   function analyze(cues, opts = {}) {
     const cleaned = clean(cues, opts);
-    const segments = toSentences(cleaned, opts);
+    const found = toSentences(cleaned, opts);
+    const segments = opts.fixes && opts.fixes.length ? applyFixes(found, opts.fixes) : found;
     const sets = group(segments, opts);
     for (const s of sets) s.difficulty = difficulty(s.segments, opts.core);
-    return { cues: cleaned, stats: cleaned.stats, segments, dropped: segments.dropped, sets, flags: flagList(segments), difficulty: difficulty(segments, opts.core) };
+    return { cues: cleaned, stats: cleaned.stats, segments, dropped: found.dropped, sets, flags: flagList(segments), difficulty: difficulty(segments, opts.core) };
   }
 
   TA.subtitles = {
     ENCODINGS, FORMAT_LABEL, FLAG_TEXT,
-    detect, decode, parse, load, shift, clean, toSentences, group, difficulty, fromPaste, toVtt, analyze, flagList,
+    detect, decode, parse, load, shift, clean, toSentences, group, difficulty, fromPaste, toVtt, analyze, flagList, segKey, applyFixes,
     syllables, foreign, decodeEntities, parseClock,
   };
 })(window.TA);

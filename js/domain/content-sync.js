@@ -37,6 +37,23 @@
     if (!Array.isArray(state.dictations)) state.dictations = [];
   }
 
+  /**
+   * Id của mục mới suy ra từ khoá nội dung (băm cyrb53), không ngẫu nhiên: hai cửa sổ cùng thêm một buổi mới thì ghi cùng
+   * một bản ghi xuống máy chủ, không thành hai buổi. Id đã có chủ khác thì trả undefined (nơi tạo tự sinh id thường).
+   */
+  function idFor(list, prefix, key) {
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < key.length; i++) {
+      const c = key.charCodeAt(i);
+      a = Math.imul(a ^ c, 2654435761);
+      b = Math.imul(b ^ c, 1597334677);
+    }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    const id = `${prefix}_nd${(4294967296 * (2097151 & b) + (a >>> 0)).toString(36)}`;
+    return list.some((x) => x.id === id) ? undefined : id;
+  }
+
   const ignored = (state, key) => state.contentIgnore.includes(key);
 
   function ignore(state, key) {
@@ -63,7 +80,8 @@
       if (s) report.sessionsLinked.push(cs.id);
     }
     if (!s) {
-      s = TA.sessions.create(state, { date: cs.date, status: upcoming(cs) ? 'planned' : 'done' });
+      const id = idFor(state.sessions, 'ses', key);
+      s = TA.sessions.create(state, { ...(id ? { id } : {}), date: cs.date, status: upcoming(cs) ? 'planned' : 'done' });
       report.sessionsAdded.push(cs.id);
     }
     if (s.contentHash !== cs.hash) {
@@ -204,7 +222,7 @@
         report.vocabSkipped += 1;
         continue;
       }
-      const card = TA.vocab.add(state, { ...fields, note: v.note || '', tags: v.tags || [], date: cs.date, sessionId: s.id });
+      const card = TA.vocab.add(state, { id: idFor(state.vocab, 'w', key), ...fields, note: v.note || '', tags: v.tags || [], date: cs.date, sessionId: s.id });
       Object.assign(card, { contentKey: key, contentHash: v.hash, contentOwned: true });
       TA.vocab.applyMedia(card, media);
       if (media.dict) card.contentDict = true;
@@ -248,7 +266,7 @@
         continue;
       }
       if (!s) continue; // buổi đã bị xoá trong ứng dụng: bài còn giữ vẫn nhận đáp án mới, không thêm bài mới
-      const ex = TA.exercises.add(state, { ...fields, total, date: cs.date, sessionId: s.id, status: 'todo' });
+      const ex = TA.exercises.add(state, { id: idFor(state.exercises, 'ex', key), ...fields, total, date: cs.date, sessionId: s.id, status: 'todo' });
       Object.assign(ex, { instructions: fields.instructions, questions: fields.questions, passages: fields.passages });
       Object.assign(ex, { contentKey: key, contentHash: e.hash, contentOwned: true });
       setOrigin(ex);
@@ -293,7 +311,7 @@
       }
       if (!s) continue; // buổi đã bị xoá trong ứng dụng: không thêm bài mới
       const rec = TA.dictations.add(state, {
-        ...dictationFields(d), sessionId: s.id, source: { kind: 'content' }, contentKey: key, contentOwned: true,
+        id: idFor(state.dictations, 'd', key), ...dictationFields(d), sessionId: s.id, source: { kind: 'content' }, contentKey: key, contentOwned: true,
       });
       rec.contentHash = d.hash;
       report.dictationsAdded += 1;

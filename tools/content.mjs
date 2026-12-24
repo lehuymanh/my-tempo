@@ -1666,9 +1666,10 @@ và chỉ khi người học đã đưa đúng đường dẫn đó.
 ${DICTATION_HELP}
 ${MOCK_HELP}
   exam-pack [--session <id>] [--out <tệp.zip>]
-                             gói một buổi đề thi thử (session.json, lesson.md, tệp nghe và ảnh đang được trỏ tới)
+                             gói một buổi đề thi thử (session.json, lesson.md, tệp nghe, ảnh, đề in PDF mà bài đang dùng)
                              thành một zip để chép sang máy khác. Mặc định: buổi 2026-12-12-de-thi-ets-2026,
-                             tệp .tmp/goi-de-<id>.zip. Nhập trên máy cài: mở Nhịp bằng biểu tượng → Bài tập → Nhập gói đề…
+                             tệp .tmp/goi-de-<id>.zip. Nhập trên máy cài: mở Nhịp bằng biểu tượng → Đề & sách →
+                             Thêm → Nhập gói .zip. Trong ứng dụng: ⋯ trên thẻ đề → Xuất gói
       node tools/content.mjs exam-pack --out "E:/ocar/tai-lieu/goi-de-ets-2026.zip"
   setup-ai [--apply] [--json] cài máy chủ MCP nhip cho Claude Desktop, Codex trên máy (gộp vào tệp cấu hình của chúng,
                              giữ mục khác, sao lưu tệp cũ); không --apply thì chỉ xem; SỬA TỆP NGOÀI DỰ ÁN: hỏi người học
@@ -1695,7 +1696,8 @@ async function cmdExamPack(a) {
     const mb = (r.bytes / 1048576).toFixed(1);
     console.log(`${green('✔')} Gói đề ${r.title} · ${r.exercises} bài · ${r.questions} câu · ${r.files} tệp · ${mb} MB`);
     console.log(r.out);
-    console.log('Nhập trên máy cài: mở Nhịp bằng biểu tượng Nhịp TOEIC → Bài tập → Nhập gói đề…');
+    if (r.skipped.length) console.log(dim(`Không mang theo tệp tham khảo mà đề không dùng: ${r.skipped.join(', ')}`));
+    console.log('Nhập trên máy cài: mở Nhịp bằng biểu tượng Nhịp TOEIC → Đề & sách → Thêm → Nhập gói .zip');
     return 0;
   } catch (e) {
     console.error(red(e.message || String(e)));

@@ -107,10 +107,10 @@ test('alignWords: đúng, thay, thiếu, thừa, lỗi chính tả; hai từ đ�
   assert.deepEqual(ops('', 'hello'), ['ins:/hello']);
   assert.equal(plain(E.score(E.alignWords('', 'hello'))).ratio, 0);
   assert.deepEqual(ops('is the venue ready', ''), ['del:is/', 'del:the/', 'del:venue/', 'del:ready/']);
-  // score: ratio tính nửa điểm lỗi chính tả; wer tính cả từ thừa
+  // score: ratio tính nửa điểm lỗi chính tả, từ thừa tính như từ sai; wer tính cả từ thừa
   const sc = plain(E.score(E.alignWords('The guests arrive at five thirty', 'the guest arrive at 5:30 today')));
   assert.deepEqual([sc.total, sc.correct, sc.typo, sc.missing, sc.extra, sc.wrong], [6, 5, 1, 0, 1, 0]);
-  assert.equal(sc.ratio, 5.5 / 6);
+  assert.equal(sc.ratio, 5.5 / 7);
   assert.equal(sc.wer, 2 / 6);
   // bước mang chỉ số từ của câu gốc (i) và từ hiển thị (w, tw)
   const o = plain(E.alignWords('Is the venue ready?', 'is the venu ready'));
@@ -782,7 +782,7 @@ test('Màn chép (vm, mở bằng index.html): giới thiệu → câu → kiể
   const m1 = ex.mistakes.find((m) => m.dictation.i === 1);
   assert.deepEqual([m1.q, m1.chosen, m1.answer, m1.errorType, m1.fixed], ['Almost. The chairs just arrived.', "I'm sorry", 'Almost. The chairs just arrived.', 'listening', true]);
   assert.equal(ex.mistakes.find((m) => m.dictation.i === 0).chosen, 'is the venue reddy');
-  P.logMistakes(rec);
+  assert.deepEqual(plain(P.logMistakes(rec)), { added: 0, updated: 0 }, 'bấm lần hai: không có gì mới (M31)');
   assert.equal(st().exercises.filter((e) => e.title === ex.title).length, 1, 'ghi lại thì cập nhật, không tạo bài thứ hai');
   assert.equal(ex.mistakes.length, 2);
   // Mở lại #/dictation/:id (không ?i=): về màn giới thiệu
@@ -803,7 +803,9 @@ test('Màn chép (vm, mở bằng index.html): giới thiệu → câu → kiể
   T.dictations.setProgress(st(), fresh.id, 0, { score: 0.5, at: `${T.util.addDays(today, -1)}T08:00:00` });
   assert.match(text(widget.render({ state: st(), today })), /1 câu đến lượt chép lại .*Ôn ngay/);
   assert.match(String(widget.render({ state: st(), today })), new RegExp(`href="#/dictation/${fresh.id}\\?on=1"`));
-  assert.ok(T.registry.commands().some((x) => x.id === 'dictation' && x.label === 'Chép chính tả'));
+  // Trang có mục điều hướng riêng; lệnh Ctrl K đi thẳng vào câu đến hạn hoặc bài dở (hai mục, hai tên)
+  assert.ok(T.registry.navItems().some((x) => x.id === 'dictations' && x.nav.label === 'Chép chính tả'));
+  assert.ok(T.registry.commands().some((x) => x.id === 'dictation' && x.label === 'Chép tiếp bài đang dở'));
   assert.deepEqual(fetched, [], 'mở bằng index.html: không fetch');
 });
 

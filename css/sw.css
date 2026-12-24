@@ -831,7 +831,7 @@
 }
 
 .sw-room__bar-right {
-  flex-shrink: 0;
+  flex: 0 1 auto;   /* cửa sổ hẹp: cụm này xuống dòng rồi tự gói lại, không đẩy trang tràn ngang */
 }
 
 .sw-room__heading {
@@ -1638,6 +1638,13 @@
 .sw-word.is-low {
   background: var(--warn-soft);
   color: var(--warn);
+}
+
+/* Từ máy chép ra nhưng không có tiếng tương ứng trong bản ghi: không bấm nghe được */
+.sw-word.is-unheard {
+  color: var(--ink-3);
+  text-decoration: line-through;
+  cursor: help;
 }
 
 .sw-word.is-phone {

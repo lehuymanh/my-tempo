@@ -102,7 +102,9 @@
           ].filter(Boolean).join('');
           const head = `<div class="md-mermaid__head"><div class="md-mermaid__meta"><span class="md-mermaid__badge">${esc(typeLabel)}</span><span class="md-mermaid__title">${esc(title)}</span></div><div class="md-mermaid__actions">${actions}</div></div>`;
           if (svg) {
-            out.push(`<div class="md-mermaid" data-mm-idx="${idx}">${head}<div class="md-mermaid__stage"><div class="md-mermaid__svg">${svg}</div></div><details class="md-mermaid__src"><summary>Xem mã Mermaid</summary><pre><code>${rawCode}</code></pre></details></div>`);
+            const info = typeof M.analyze === 'function' ? M.analyze(plainCode) : null;   // vẽ được một phần: nói rõ dòng nào sai
+            const note = info && (!info.valid || info.partial) ? `<div class="md-mermaid__error">${esc(info.message)}</div>` : '';
+            out.push(`<div class="md-mermaid" data-mm-idx="${idx}">${head}${note}<div class="md-mermaid__stage"><div class="md-mermaid__svg">${svg}</div></div><details class="md-mermaid__src"><summary>Xem mã Mermaid</summary><pre><code>${rawCode}</code></pre></details></div>`);
             continue;
           }
           if (mermaidEdit) {

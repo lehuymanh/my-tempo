@@ -305,6 +305,7 @@
     bindSaveState();
     // Router luôn phát route:change sau mỗi lần vẽ; thêm nav:sync & store:change để badge và giao diện đồng bộ tức thì
     TA.bus.on('route:change', renderNav);
+    TA.bus.on('route:change', () => TA.nav.reveal($('#app-main .section-nav')));
     TA.bus.on('nav:sync', renderNav);
     TA.router.setPageTop((page) => TA.nav.subnav(page, TA.store.get()));
     TA.bus.on('store:change', (p) => {

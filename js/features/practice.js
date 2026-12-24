@@ -78,11 +78,10 @@
     const m = String(msg || '').trim().replace(/^gói đề không dùng được:\s*/i, '');
     const out = (text) => ({ text, detail: m && m !== text ? m : '' });
     if (code === 'build') return out('Đề trong gói có lỗi nên chưa vào sổ được; đề cũ trên máy vẫn nguyên. Trên máy đã dựng đề, chạy npm run check, sửa lỗi rồi tạo lại gói.');
-    if (/\.pdf\b/i.test(m)) return out('Gói có tệp PDF. Gói đề chỉ mang tệp nghe và ảnh, không mang đề in PDF. Tạo lại gói bằng lệnh exam-pack trên máy đã dựng đề rồi nhập lại.');
     if (/không phải tệp zip|zip bị hỏng|sai mã crc|ngắn hơn khai báo|hỏng|không đọc được|dạng lưu thẳng/i.test(m)) return out('Tệp zip bị hỏng hoặc chép chưa hết. Chép lại tệp từ máy gốc rồi thử lại.');
-    if (/không phải gói đề|thiếu nhip-goi-de|session\.json/i.test(m)) return out('Tệp này không phải gói đề của Nhịp. Gói đề tạo bằng lệnh exam-pack trên máy đã dựng đề.');
-    if (/tên tệp không được phép|mục lạ|không được buổi dùng|thiếu tệp|không đúng loại|đường dẫn tai-lieu/i.test(m)) return out('Gói có tệp lạ hoặc thiếu tệp đề cần. Đừng tự thêm, bớt tệp trong zip: tạo lại gói bằng lệnh exam-pack trên máy đã dựng đề.');
-    if (/lớn hơn|quá lớn|quá nhiều tệp|vượt quá/i.test(m)) return out('Gói quá lớn để nhập. Đóng gói từng buổi đề riêng (lệnh exam-pack với --session) rồi nhập từng gói.');
+    if (/không phải gói đề|thiếu nhip-goi-de|session\.json/i.test(m)) return out('Tệp này không phải gói đề của Nhịp. Trên máy đã dựng đề, bấm ⋯ trên thẻ đề rồi chọn Xuất gói.');
+    if (/tên tệp không được phép|mục lạ|không được buổi dùng|thiếu tệp|không đúng loại|đường dẫn tai-lieu/i.test(m)) return out('Gói có tệp lạ hoặc thiếu tệp đề cần. Đừng tự thêm, bớt tệp trong zip: trên máy đã dựng đề, bấm ⋯ rồi Xuất gói để tạo lại.');
+    if (/lớn hơn|quá lớn|quá nhiều tệp|vượt quá/i.test(m)) return out('Gói quá lớn để nhập. Đóng gói từng buổi đề riêng rồi nhập từng gói.');
     if (/ổ đĩa không đủ/i.test(m)) return out('Ổ đĩa không đủ chỗ trống: cần trống ít nhất gấp đôi cỡ gói. Dọn bớt rồi thử lại.');
     return out(m || 'Lỗi không rõ.');
   }
@@ -171,7 +170,7 @@
         if (TA.bookPack && TA.bookPack.importFile) await TA.bookPack.importFile(file, { say });
         else TA.ui.toast('Chưa nạp được phần nhập sách: tải lại trang (F5) rồi thử lại.', { type: 'error' });
       } else {
-        TA.ui.toast(`${file.name} không phải gói đề hay gói sách của Nhịp. Gói đề tạo bằng lệnh exam-pack, gói sách bằng lệnh visual-dict pack.`, { type: 'error', timeout: 12000 });
+        TA.ui.toast(`${file.name} không phải gói đề hay gói sách của Nhịp. Gói đề tạo bằng nút Xuất gói trên thẻ đề ở máy kia.`, { type: 'error', timeout: 12000 });
       }
     });
     input.click();
@@ -257,7 +256,7 @@
             ${scopes.map((s) => {
               const n = X.items(ex, s.parts || null).length;
               const t = X.practiceTime(s.parts, 0, ex);
-              return html`<a class="menu__item" href="#/exam/${ex.id}?mode=luyen&scope=${s.id}">${s.label}<span class="menu__hint menu__hint--end">${n} câu · ${t.tape ? `~${45 + t.standard}` : t.standard} phút</span></a>`;
+              return html`<a class="menu__item" href="#/exam/${ex.id}?mode=luyen&scope=${s.id}">${s.label}<span class="menu__hint menu__hint--end">${n} câu · ${t.tape ? `~${t.listen + t.standard}` : t.standard} phút</span></a>`;
             })}
           </div>
         </div>`}
@@ -272,8 +271,8 @@
     const paper = U.sortBy(paperRows(state), (e) => `${e.date}|${e.createdAt}`, -1);
     return html`
       ${list.length ? html`<div class="exam-cards">${list.map(examCard)}</div>`
-        : V.empty({ icon: 'clock', title: 'Chưa có đề thi nào', text: 'Dựng đề từ tệp nghe, PDF và khoá đáp án, hoặc nhập gói đề .zip đã đóng gói sẵn. Đề không cần gắn với buổi học.',
-          actions: html`<button type="button" class="btn btn--primary" data-add="build">${TA.icon('headphones')}Dựng đề từ tệp</button><button type="button" class="btn" data-add="zip">${TA.icon('upload')}Nhập gói .zip</button>` })}
+        : V.empty({ icon: 'clock', title: 'Chưa có đề thi nào', text: `Chưa có tệp nào trong tay? Làm thử đề mẫu ${TA.sampleExam ? TA.sampleExam.COUNT : ''} câu Reading để biết phòng thi chạy ra sao. Có sách hoặc đề của lớp (PDF, ảnh, tệp nghe, khoá đáp án) thì dựng đề từ tệp; có gói .zip từ máy khác thì nhập vào.`,
+          actions: html`${TA.sampleExam ? html`<button type="button" class="btn btn--primary" data-de-sample>${TA.icon('play')}Thử đề mẫu</button>` : ''}<button type="button" class="btn" data-add="build">${TA.icon('headphones')}Dựng đề từ tệp</button><button type="button" class="btn" data-add="zip">${TA.icon('upload')}Nhập gói .zip</button>` })}
       ${paper.length ? html`<section class="card" style="margin-top:24px;padding-top:8px;padding-bottom:8px">
         <div class="card__head"><h2 class="card__title">Điểm bài làm trên giấy</h2><span class="card__hint">${paper.length} lần ghi</span></div>
         <div class="table-wrap"><table class="table table--cards">
@@ -431,21 +430,47 @@
       <div data-de-tab="${tab}">${tab === 'de' ? examsTab(state) : tab === 'bai' ? homeworkTab(state, q) : booksTab()}</div>`;
   }
 
+  /** Máy chủ đóng gói buổi đề ra tệp tạm, trả địa chỉ tải; trình duyệt tải tệp .zip như mọi tệp khác. */
+  async function downloadPack(sessionId) {
+    const r = await fetch('/api/exam-pack/export', {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Nhip': '1' }, body: JSON.stringify({ session: sessionId }),
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || !j.url) throw new Error((j && j.error) || (r.status === 401 ? 'Máy chủ Nhịp vừa khởi động lại: hãy tải lại trang (F5).' : `Lỗi máy chủ (HTTP ${r.status})`));
+    const a = document.createElement('a');
+    a.href = j.url;
+    a.download = j.name;
+    a.click();
+    return j;
+  }
+
   function exportPanel(ex) {
+    if (!server()) { explainOffline('Xuất gói đề'); return; }
     const sid = String(ex.contentKey || '').split(':')[1] || '';
-    const cmd = `node tools/content.mjs exam-pack --session ${sid}`;
     TA.ui.panel({
       title: 'Xuất gói đề',
       body: html`<div class="stack">
-        <p class="small" style="margin:0">Gói đề là một tệp .zip mang đề “${ex.title}” cùng tệp nghe, ảnh sang máy khác có cài Nhịp. Trong thư mục Nhịp, chạy lệnh dưới đây (hoặc nhờ trợ lý chạy giúp); tệp zip nằm trong thư mục .tmp.</p>
-        <pre class="prompt-box">${cmd}</pre>
+        <p class="small" style="margin:0">Gói đề là một tệp .zip mang đề “${ex.title}” cùng tệp nghe, ảnh, đề in PDF của nó sang máy khác có cài Nhịp. Lần thi và điểm của bạn không nằm trong gói.</p>
         <p class="small muted" style="margin:0">Ở máy kia: Đề & sách → Thêm → Nhập gói .zip. Đề có bản quyền: chỉ chép qua USB hoặc ổ của bạn, đừng đăng lên mạng.</p>
+        <p class="small" style="margin:0" role="status" data-pack-status hidden></p>
       </div>`,
-      foot: html`<span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Đóng</button><button type="button" class="btn btn--primary" data-copy-pack>${TA.icon('copy')}Sao chép lệnh</button>`,
+      foot: html`<span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Đóng</button><button type="button" class="btn btn--primary" data-pack-go data-autofocus>${TA.icon('download')}Tải gói .zip</button>`,
       onMount(el) {
-        el.querySelector('[data-copy-pack]').addEventListener('click', async () => {
-          try { await navigator.clipboard.writeText(cmd); TA.ui.toast('Đã sao chép lệnh'); }
-          catch { TA.ui.toast('Không sao chép được: hãy bôi đen lệnh và nhấn Ctrl C', { type: 'error' }); }
+        const btn = el.querySelector('[data-pack-go]');
+        const status = el.querySelector('[data-pack-status]');
+        const tell = (t) => { status.hidden = false; status.textContent = t; };
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          tell('Đang đóng gói…');
+          try {
+            const r = await downloadPack(sid);
+            const left = Array.isArray(r.skipped) && r.skipped.length ? ` Không mang theo tệp tham khảo: ${r.skipped.join(', ')}.` : '';
+            tell(`Đã tạo ${r.name} (${U.fmtBytes(r.bytes)}). Trình duyệt đang tải về thư mục Tải xuống.${left}`);
+          } catch (e) {
+            tell(`Không tạo được gói. ${e.message}`);
+          } finally {
+            btn.disabled = false;
+          }
         });
       },
     });
@@ -466,6 +491,11 @@
   function mount(root, ctx) {
     if (TA.viz) TA.viz.bindTips(root);
     ctx.on('click', '[data-status]', (e, b) => ctx.setQuery({ status: b.dataset.status }));
+    ctx.on('click', '[data-de-sample]', () => {
+      let id = '';
+      TA.store.update((st) => { id = TA.sampleExam.add(st).id; });
+      ctx.navigate(`/exam/${id}`);
+    });
     ctx.on('change', '[data-filter]', (e, el) => ctx.setQuery({ [el.dataset.filter]: el.value }));
     ctx.on('click', '[data-action="new"]', () => TA.forms.exercise());
     ctx.on('click', '[data-add]', (e, b) => runAdd(b.dataset.add));
@@ -492,7 +522,7 @@
     id: 'practice', path: '/de-sach', ...page,
     nav: {
       section: 'luyen', label: 'Đề & sách', icon: 'clipboard', order: 40, keywords: 'bai tap de thi sach practice',
-      also: ['quiz', 'exam', 'mock-new', 'dictations', 'dictation', 'dictation-new'],
+      also: ['quiz', 'exam', 'mock-new'],
     },
   });
   // Đường cũ #/practice (liên kết đã lưu, gợi ý của trang chủ): cùng trang, không có mục điều hướng riêng

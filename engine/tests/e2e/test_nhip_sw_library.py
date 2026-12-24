@@ -249,8 +249,9 @@ def test_sw_library_upload_edit_filter_rename_delete_restore(
     page.locator("[data-sw-library]").wait_for(timeout=15000)
     target_card.get_by_text("Đề Writing Đã Đổi Tên").wait_for(timeout=15000)
 
-    # 6. Xoá đề Writing -> biến mất -> bấm khôi phục -> quay lại danh sách
+    # 6. Xoá đề Writing (có hỏi lại) -> biến mất -> bấm khôi phục -> quay lại danh sách
     target_card.locator("[data-sw-delete]").click()
+    page.get_by_role("dialog").get_by_role("button", name="Xoá đề").click()  # hộp hỏi trước khi xoá
     page.locator("[data-sw-restore]").wait_for(timeout=15000)
     target_card.wait_for(state="detached", timeout=15000)
     assert target_card.count() == 0

@@ -319,7 +319,8 @@
     const re = !sel.includes(' ')
       ? new RegExp(`(?:^|[^A-Za-z0-9'])${escRe(sel)}(?=$|[^A-Za-z0-9'])`, 'i')
       : new RegExp(escRe(sel).replace(/\s+/g, '\\s+'), 'i');
-    const hit = chunks.find((c) => re.test(c));
+    // Câu đề còn chỗ trống ("(131) ___", "-------") không làm ví dụ được: tìm câu khác, không có thì để trống
+    const hit = chunks.find((c) => re.test(c) && !/_{2,}|-{4,}/.test(c));
     if (!hit) return '';
     if (hit.toLowerCase() === sel.toLowerCase()) return '';
     return hit.length > 220 ? `${hit.slice(0, 217).trim()}…` : hit;
@@ -584,7 +585,7 @@
         body,
         prompt: '',
         tags: [],
-        parts: inferParts({ part: s.part, title: label, body }),
+        parts: inferParts({ parts: (Array.isArray(s.parts) ? s.parts : []).map((p) => `p${p}`), title: label, body }),
         topic: '',
         targetWords: [],
         usedWords: [],

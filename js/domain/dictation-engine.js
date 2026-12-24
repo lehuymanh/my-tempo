@@ -486,15 +486,19 @@
     return ops.reverse();
   }
 
-  /** Điểm của một lần chép: ratio = (đúng + ½ lỗi chính tả) / số từ của câu; wer = (thay + thiếu + thừa + chính tả) / số từ. */
-  function score(ops) {
+  /**
+   * Điểm của một lần chép: ratio = (đúng + ½ lỗi chính tả) / số từ, lấy số lớn hơn giữa số từ của câu và số từ đã gõ: gõ thừa
+   * tính như một từ sai, gõ lặp cả câu không thể đạt 100%; hai từ đổi chỗ (một thiếu, một thừa) vẫn chỉ là một lỗi.
+   * wer = (thay + thiếu + thừa + chính tả) / số từ. free: số từ thừa không trừ điểm.
+   */
+  function score(ops, { free = 0 } = {}) {
     const c = { ok: 0, typo: 0, sub: 0, del: 0, ins: 0 };
     for (const o of ops || []) c[o.op] = (c[o.op] || 0) + 1;
     const total = c.ok + c.typo + c.sub + c.del;
     return {
       total, correct: c.ok, typo: c.typo, missing: c.del, extra: c.ins, wrong: c.sub,
       wer: total ? (c.sub + c.del + c.ins + c.typo) / total : (c.ins ? 1 : 0),
-      ratio: total ? (c.ok + c.typo / 2) / total : (c.ins ? 0 : 1),
+      ratio: total ? (c.ok + c.typo / 2) / (total + Math.max(0, c.ins - free - c.del)) : (c.ins ? 0 : 1),
     };
   }
 
@@ -558,7 +562,10 @@
       for (let j = k - 1; j >= 0; j--) if (ops[j].w != null) { after = ops[j].w + (ops[j].n || 1) - 1; break; }
       extras.push({ after, typed: typedWord(o) });
     });
-    return { ops, score: score(ops), marks, extras, mode, blanks };
+    // Điền khuyết: gõ luôn cả các từ đang hiện sẵn thì không phải gõ thừa
+    const given = new Set(mode === 'cloze' ? tokens(text).map((x) => x.t) : []);
+    const free = ops.filter((o) => o.op === 'ins' && given.has(o.typed)).length;
+    return { ops, score: score(ops, { free }), marks, extras, mode, blanks };
   }
 
   /** Từ nghe sai của một lần chép (chữ hiển thị của câu gốc, chữ thường): để ghi tiến độ, thống kê. */

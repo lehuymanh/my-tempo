@@ -57,6 +57,34 @@ test('Gói đề rồi nhập vào thư mục khác; tệp lạ và đường d�
   await assert.rejects(() => packExam({ sessionDir: bad.sessionDir, mediaDir: bad.mediaDir, out: path.join(badDir, 'x.zip') }), /không thuộc buổi/);
 });
 
+test('Đề làm trên đề in PDF: gói mang theo PDF bài đang dùng, bỏ tệp chỉ để tham khảo, nhập lại được', async () => {
+  const src = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-de-pdf-'));
+  const dst = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-de-pdf2-'));
+  const { id, sessionDir, mediaDir } = tree(src);
+  const pdf = Buffer.from('%PDF-1.4\n%%EOF\n');
+  for (const f of ['de.pdf', 'ca-cuon.pdf']) fs.writeFileSync(path.join(mediaDir, f), pdf);
+  fs.copyFileSync(path.join(mediaDir, 'q01.wav'), path.join(mediaDir, 'chep.wav'));
+  fs.writeFileSync(path.join(mediaDir, 'khoa.txt'), '101. A');
+  const file = path.join(sessionDir, 'session.json');
+  const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+  json.exercises[0].exam = { paper: `tai-lieu/${id}/de.pdf` };
+  json.dictations = [{ id: 'chep', title: 'Chép', media: { audio: `tai-lieu/${id}/chep.wav` } }];
+  json.resources = ['de.pdf', 'chep.wav', 'ca-cuon.pdf', 'khoa.txt'].map((f) => ({ label: f, url: `tai-lieu/${id}/${f}` })).concat({ label: 'web', url: 'https://example.com/a.pdf' });
+  fs.writeFileSync(file, JSON.stringify(json));
+  const zip = path.join(src, 'goi.zip');
+  const r = await packExam({ sessionDir, mediaDir, out: zip });
+  assert.equal(r.files, 4);
+  assert.deepEqual(r.skipped, ['ca-cuon.pdf', 'khoa.txt']);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).resources.length, 5, 'buổi trên máy giữ nguyên');
+  await installExamPack(zip, { root: dst });
+  assert.ok(fs.readFileSync(path.join(dst, 'tai-lieu', id, 'de.pdf')).equals(pdf));
+  assert.ok(!fs.existsSync(path.join(dst, 'tai-lieu', id, 'ca-cuon.pdf')));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dst, 'content', 'sessions', id, 'session.json'), 'utf8')).resources.map((x) => x.label), ['de.pdf', 'chep.wav', 'web']);
+  // Tệp đội lốt PDF vẫn bị từ chối
+  fs.writeFileSync(path.join(mediaDir, 'de.pdf'), '<html>');
+  await assert.rejects(() => packExam({ sessionDir, mediaDir, out: zip }), /de\.pdf không đúng loại/);
+});
+
 test('Nhập lại gói vào buổi đã có: giữ lời giải, lời thoại, đáp án máy có mà gói để trống; gói khác đáp án thì gói thắng và có đếm', async () => {
   const src = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-de-src-'));
   const dst = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-de-dst-'));
@@ -227,6 +255,32 @@ test('Nút Thêm → Nhập gói .zip luôn hiện; mở thẳng index.html thì
     assert.ok(fs.existsSync(path.join(p.root, 'data', 'content.js')));
     const bare = await fetch(`${base}/api/exam-pack/import`, { method: 'POST', headers: { Origin: base }, body: file });
     assert.equal(bare.status, 401);
+
+    // Xuất gói từ ứng dụng: đóng gói, tải về đúng tệp zip nhập lại được; tắt máy chủ thì không để lại tệp tạm
+    const ask = (body, headers = {}) => fetch(`${base}/api/exam-pack/export`, { method: 'POST', headers: { Origin: base, Cookie: cookie, 'X-Nhip': '1', 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    const made = await (await ask({ session: src.id })).json();
+    assert.equal(made.name, `goi-de-${src.id}.zip`);
+    const got = await fetch(`${base}${made.url}`, { headers: { Cookie: cookie } });
+    assert.equal(got.status, 200);
+    assert.match(got.headers.get('content-disposition'), /^attachment; filename="goi-de-/);
+    const bytes = Buffer.from(await got.arrayBuffer());
+    assert.equal(bytes.length, made.bytes);
+    const back = path.join(p.dir, 'tai-ve.zip');
+    fs.writeFileSync(back, bytes);
+    const other = path.join(p.dir, 'may-khac');
+    fs.mkdirSync(other);
+    assert.equal((await installExamPack(back, { root: other })).id, src.id);
+    assert.equal((await fetch(`${base}${made.url}`)).status, 401, 'không có cookie thì không tải được');
+    assert.equal((await fetch(`${base}/api/exam-pack/export?t=sai`, { headers: { Cookie: cookie } })).status, 404);
+    for (const session of ['../../etc', '2026-01-01-khong-co', '', src.id.toUpperCase()]) assert.equal((await ask({ session })).status, 404, session);
+    assert.equal((await ask({ session: src.id }, { 'X-Nhip': '0' })).status, 403);
+    fs.rmSync(path.join(p.root, 'tai-lieu', src.id, 'q01.wav'));
+    const gone = await ask({ session: src.id });
+    assert.equal(gone.status, 400);
+    assert.match((await gone.json()).error, /thiếu tệp q01\.wav trong tai-lieu\//, 'lời báo không lộ đường dẫn máy');
+    await app.close();
+    app = null;
+    assert.deepEqual(fs.readdirSync(path.join(p.dir, 'du-lieu', 'tep')).filter((f) => /\.(part|tmp)$/.test(f)), []);
   } finally {
     if (app) await app.close();
     p.rm();

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Annotated, Any
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
@@ -190,6 +191,7 @@ def _evidence_summary(ev: dict[str, Any], default_low_conf_p: float) -> dict[str
     low_p = ((ev.get("config") or {}).get("asr") or {}).get("low_conf_p", default_low_conf_p)
     words = [
         {"w": str(w["w"]), "start": w["start"], "end": w["end"], "p": w["p"]}
+        | ({"unheard": True} if w.get("unheard") else {})
         for w in asr.get("words") or []
         if str(w.get("w", "")).strip()
     ]
@@ -199,7 +201,7 @@ def _evidence_summary(ev: dict[str, Any], default_low_conf_p: float) -> dict[str
         # Word-level confidence: the page marks words the recogniser was unsure of.
         "words": words,
         "low_conf_p": low_p,
-        "low_conf_count": sum(1 for w in words if float(w["p"]) < low_p),
+        "low_conf_count": sum(1 for w in words if float(w["p"]) < low_p and "unheard" not in w),
         "flags": ev.get("flags", []),
         "response_latency_s": ev.get("timing", {}).get("response_latency_s"),
         "used_ratio": ev.get("timing", {}).get("used_ratio"),
@@ -244,7 +246,8 @@ def _phone_summary(level: dict[str, Any] | None, raw_words: list[dict[str, Any]]
         flags.append({**f, "heard_ipa": heard_ipa, "word_pos": position.get(f.get("word_index"))})
     return {
         "status": level.get("status"),
-        "reason": level.get("reason"),
+        # Analyses saved by older versions carry the model's path on this computer.
+        "reason": re.sub(r"\s*\([^()]*[/\\][^()]*\)", "", level.get("reason") or "") or None,
         "coverage": level.get("coverage"),
         "precision": (level.get("calibration") or {}).get("flag_precision"),
         "flags": flags,

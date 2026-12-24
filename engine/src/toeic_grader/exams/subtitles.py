@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 
 from toeic_grader.exams import importer
 from toeic_grader.exams.common import ExamError
+from toeic_grader.pipeline.asr import ModelUnavailable
 
 log = logging.getLogger(__name__)
 
@@ -738,6 +739,58 @@ def split_whisper_sentences(
     return out
 
 
+_HOUR_END_RE = re.compile(r"\b(1[0-2]|[1-9])[?.,!]$")
+_MINUTES_AMPM_RE = re.compile(r"^([0-5]\d)\s*[ap]\.?\s?m\b\.?", re.IGNORECASE)
+_CLOCK_RE = re.compile(r"\b(1[0-2]|[1-9])[?.,!]?\s+([0-5]\d)(?=\s*[ap]\.?\s?m\b)", re.IGNORECASE)
+
+
+def join_clock_times(segments: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Whisper may hear "by 3:30 p.m.?" as "by 3?" + "30 p.m.": put the time back together.
+
+    Only an hour followed at once by two-digit minutes and a.m./p.m. is joined.
+    """
+    out: list[dict[str, Any]] = []
+    for seg in segments:
+        prev = out[-1] if out else None
+        text = str(seg.get("text") or "")
+        minutes = _MINUTES_AMPM_RE.match(text)
+        near = prev is not None and float(seg["start"]) - float(prev["end"]) < 1.0
+        if prev is not None and near and minutes and _HOUR_END_RE.search(str(prev["text"])):
+            asked = str(prev["text"]).endswith("?") and not text[minutes.end() :].strip()
+            prev["text"] = f"{prev['text']} {text}" + ("?" if asked else "")
+            prev["words"] = [*prev.get("words", []), *seg.get("words", [])]
+            if asked and prev["words"]:
+                prev["words"][-1] = {**prev["words"][-1], "word": prev["words"][-1]["word"] + "?"}
+            prev["end"] = seg["end"]
+        else:
+            out.append(dict(seg))
+    for seg in out:
+        fixed = _CLOCK_RE.sub(r"\1:\2", str(seg["text"]))
+        if fixed == seg["text"]:
+            continue
+        seg["text"] = fixed
+        words: list[dict[str, Any]] = []
+        src = list(seg.get("words", []))
+        for i, w in enumerate(src):
+            after = src[i + 1]["word"] if i + 1 < len(src) else ""
+            if (
+                words
+                and re.fullmatch(r"[0-5]\d", w["word"])
+                and re.match(r"[ap]\.?\s?m\b", after, re.IGNORECASE)
+                and re.fullmatch(r"(1[0-2]|[1-9])[?.,!]?", words[-1]["word"])
+            ):
+                hour = words[-1]
+                words[-1] = {
+                    **hour,
+                    "word": f"{hour['word'].rstrip('?.,!')}:{w['word']}",
+                    "end": w["end"],
+                }
+                continue
+            words.append(w)
+        seg["words"] = words
+    return out
+
+
 def transcribe_video_to_whisper_json(
     path: Path, analyzer: Any = None, quality: str = "standard"
 ) -> tuple[dict[str, Any], float | None]:
@@ -767,11 +820,18 @@ def transcribe_video_to_whisper_json(
         )
 
     audio = preprocess_dictation_audio(audio, sr=SAMPLE_RATE)
-    dictation_fn = getattr(analyzer, "transcribe_dictation", None)
-    if callable(dictation_fn):
-        res = dictation_fn(audio, quality=quality)
-    else:
-        res = analyzer.transcribe(audio)
+    # The queue's Analyzer holds the AsrEngine in `.engine`; the dictation presets live there.
+    dictation_fn = getattr(analyzer, "transcribe_dictation", None) or getattr(
+        getattr(analyzer, "engine", None), "transcribe_dictation", None
+    )
+    try:
+        res = (
+            dictation_fn(audio, quality=quality)
+            if callable(dictation_fn)
+            else analyzer.transcribe(audio)
+        )
+    except ModelUnavailable as exc:
+        raise SubtitleError(str(exc), status=503) from exc
 
     raw_words: list[dict[str, Any]] = []
     for w in getattr(res, "words", None) or []:
@@ -825,4 +885,5 @@ def transcribe_video_to_whisper_json(
                 "words": raw_words,
             }
         )
+    grouped_segments = join_clock_times(grouped_segments)
     return {"segments": split_whisper_sentences(grouped_segments)}, duration_s

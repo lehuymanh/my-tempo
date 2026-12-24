@@ -51,7 +51,7 @@
       "uniqueItems": true,
       "items": {"enum": ["no_speech", "too_quiet", "clipping", "noisy", "capture_glitch",
                          "overrun", "beep_tail_trimmed", "non_english_suspected",
-                         "possible_monotone", "timer_lag", "tab_hidden"]}
+                         "possible_monotone", "timer_lag", "tab_hidden", "unheard_words"]}
     },
     "timing": {
       "type": "object",
@@ -113,7 +113,8 @@
       "additionalProperties": false,
       "required": ["w", "start", "end", "p"],
       "properties": {"w": {"type": "string"}, "start": {"type": "number"},
-                     "end": {"type": "number"}, "p": {"type": "number", "minimum": 0, "maximum": 1}}
+                     "end": {"type": "number"}, "p": {"type": "number", "minimum": 0, "maximum": 1},
+                     "unheard": {"type": "boolean"}}
     }
   }
 }
