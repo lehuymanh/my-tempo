@@ -32,6 +32,8 @@
 | Trợ lý AI: "Nhờ AI tìm đề" | Ưu tiên nguồn chính thức; gợi ý cả đề sưu tầm chưa rõ nguồn, có nhãn "chưa rõ nguồn"; không dẫn tới bản chép sách đang bán; Nhịp không phát hành kèm đề nào (`tools/lib/ai-find.mjs`, `js/features/upload-find.js`); đã thử trên Windows thật, chưa thử trên macOS thật | #69 | Xong, đã gộp |
 | Phiên học đầu cho người mới | `#/bat-dau`: 3 câu hỏi, 8 câu Part 5 tự soạn có sẵn, 5 từ, bước tiếp theo (`js/domain/first-session.js`, `js/features/first-session.js`) | #70 | Xong, đã gộp |
 | Điểm "ước tính", số phiên bản | Ghi "ước tính" cạnh mọi điểm thi thử; hiện phiên bản ở chân trang, Cài đặt | | Xong, đi cùng `2.8.0` |
+| Trình cài nhận ra Nhịp đang chạy trên máy chậm | `stopRunning` đợi cổng đã ghi tới 20 giây, không tắt cứng khi Nhịp im lặng (`tools/install.mjs`) | | Xong trên nhánh `2.9.0`, chờ kiểm trên macOS 15 |
+| Không mở hai bản Nhịp trên cùng dữ liệu | Trình mở đợi bản đang đứng tới 20 giây rồi báo (`tools/launch.mjs` `probeSaved`) | | Xong trên nhánh `2.9.0`, chờ kiểm trên macOS 15 |
 | Tên dễ hiểu hơn | Thay "ROI", "FSRS", "Cornell", "Studio" trên màn hình, hướng dẫn, README | #74 | Xong, đã gộp |
 | Gói tải về gọn hơn | Bỏ bài kiểm thử, eval, tài liệu nội bộ khỏi gói (`tools/package.mjs`) | #73 | Xong, đã gộp |
 | Gỡ bộ 400 từ | Bỏ danh sách từ chọn theo sách 4800 khỏi mã phát hành | #69 | Xong, đã gộp |

@@ -18,9 +18,9 @@ import http from 'node:http';
 import { spawnSync } from 'node:child_process';
 import {
   uninstallRefusal, installRefusal, isNhipDir, writeMarker, MARKER, USER_DATA, trashUserData, uninstall, stopRunning,
-  makeMacApps, removeMacApps, isOurMacApp, MAC_APPS, icnsFromIco, registerApp, readAppEntry, unregisterApp, stopLeftoverProcesses,
+  serverRunning, makeMacApps, removeMacApps, isOurMacApp, MAC_APPS, icnsFromIco, registerApp, readAppEntry, unregisterApp, stopLeftoverProcesses,
 } from '../install.mjs';
-import { probe } from '../launch.mjs';
+import { probe, probeSaved } from '../launch.mjs';
 import { writeZip } from '../lib/zip.mjs';
 import { ROOT } from '../lib/content.mjs';
 
@@ -319,6 +319,61 @@ test('Windows: mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng (khoá th
     if (old === undefined) delete process.env.NHIP_REG_KEY; else process.env.NHIP_REG_KEY = old;
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('Trình mở (probeSaved): máy chủ của thư mục này còn chạy mà im lặng thì đợi, vẫn im thì "dung-im" (không mở bản thứ hai); .cong cũ thì "trong"', async () => {
+  let n = 0;
+  const s = http.createServer((req, res) => { if (++n >= 3) res.writeHead(200, { 'content-type': 'application/json', 'x-nhip-server': '1', connection: 'close' }).end('{"app":"nhip-toeic"}'); });
+  await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  const port = s.address().port;
+  const quick = (p, t, o) => probe(p, t, { ...o, timeoutMs: 300 });
+  try {
+    assert.equal(await probeSaved(port, 'x', { alive: () => true, ask: quick }), 'nhip', 'trả lời ở lần hỏi thứ ba');
+    n = -1000;
+    assert.equal(await probeSaved(port, 'x', { waitMs: 700, alive: () => true, ask: quick }), 'dung-im');
+    const before = n;
+    assert.equal(await probeSaved(port, 'x', { alive: () => false, ask: quick }), 'trong', 'cổng do chương trình khác giữ, máy chủ đã tắt: không đợi');
+    assert.equal(n, before + 1);
+  } finally { s.closeAllConnections?.(); s.close(); }
+  assert.equal(await probeSaved(port, 'x', { alive: () => assert.fail('không ai nghe thì không cần hỏi tiến trình') }), 'trong');
+});
+
+test('serverRunning: chỉ tính máy chủ của đúng thư mục; trình mở đang hiện hộp thoại không tính; không liệt kê được thì coi là còn', () => {
+  const T = path.resolve(os.tmpdir(), 'Nhip'), at = (dir, f) => ({ pid: 77, ppid: 1, exe: process.execPath, cmd: `node ${path.join(dir, 'tools', f)}` });
+  assert.equal(serverRunning(T, { list: () => [at(T, 'server.mjs')] }), true);
+  assert.equal(serverRunning(T, { list: () => [at(T, 'launch.mjs')] }), false);
+  assert.equal(serverRunning(T, { list: () => [at(`${T}2`, 'server.mjs')] }), false);
+  assert.equal(serverRunning(T, { list: () => [] }), true);
+});
+
+test('stopRunning: Nhịp trả lời chậm vẫn được tắt đàng hoàng; im lặng quá hạn mà tiến trình còn thì "khong-tat-duoc", không coi là không chạy', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-cham-'));
+  const run = async (name, reply, opts) => {
+    const target = path.join(dir, name), data = path.join(target, 'du-lieu');
+    fs.mkdirSync(data, { recursive: true });
+    fs.writeFileSync(path.join(data, '.token'), 'a'.repeat(64));
+    const calls = [];
+    const s = http.createServer((req, res) => { calls.push(`${req.method} ${req.url}`); reply(req, res, calls.length, () => { fs.rmSync(path.join(data, '.cong'), { force: true }); s.close(); s.closeAllConnections?.(); }); });
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    fs.writeFileSync(path.join(data, '.cong'), String(s.address().port));
+    try { return { st: await stopRunning(target, opts), calls }; } finally { s.closeAllConnections?.(); s.close(); }
+  };
+  const health = (res) => res.writeHead(200, { 'content-type': 'application/json', connection: 'close' }).end('{"app":"nhip-toeic"}');
+  try {
+    const slow = await run('cham', (req, res, n, stop) => {
+      if (req.url === '/api/shutdown') { res.writeHead(200, { connection: 'close' }).end('{}'); setTimeout(stop, 50); return; }
+      setTimeout(() => health(res), n === 1 ? 2000 : 0);
+    }, { timeoutMs: 5000 });
+    assert.equal(slow.st, 'da-tat');
+    assert.ok(slow.calls.includes('POST /api/shutdown'));
+    const mute = () => {};
+    let asked = 0;
+    const hung = await run('treo', mute, { probeMs: 1500, alive: () => { asked++; return true; } });
+    assert.equal(hung.st, 'khong-tat-duoc');
+    assert.equal(asked, 1);
+    assert.ok(hung.calls.length >= 2, 'có hỏi lại');
+    assert.equal((await run('cong-cu', mute, { probeMs: 0, alive: () => false })).st, 'khong-chay', '.cong cũ, cổng do chương trình khác giữ: vẫn cài được');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('stopLeftoverProcesses: chỉ tiến trình của đúng thư mục cài (tệp chạy hay dòng lệnh trong tools\\), kèm cây con; không đụng "Nhip2", Node lạ, chính mình và tiến trình cha', { skip: process.platform === 'win32' ? false : 'đường dẫn Windows' }, () => {

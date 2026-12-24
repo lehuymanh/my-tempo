@@ -13,6 +13,10 @@ Bản này sửa 43 lỗi tìm được khi thử Nhịp với vai một ngườ
 - **Gói đề `.zip` nay mang cả PDF mà đề dùng làm đề in**; tài liệu đính kèm buổi mà đề không dùng thì bỏ ra và nói tên. Nhịp 2.8.0 trở về trước không nhập được gói có PDF.
 - **Gói tải về gọn hơn:** không còn kèm bài kiểm thử, eval và tài liệu nội bộ. Cập nhật từ bản cũ thì các tệp này được dọn khỏi thư mục cài; dữ liệu học không bị đụng tới. `npm run check` trong bản cài chỉ kiểm nội dung bài học.
 
+### Cài đặt
+- **Không còn mở hai bản Nhịp cùng lúc:** khi Nhịp đang chạy nhưng bị đứng, bấm mở lần nữa sẽ đợi tới 20 giây. Vẫn đứng thì Nhịp báo bạn, thay vì mở bản thứ hai trên cùng dữ liệu học.
+- **Cập nhật an toàn hơn trên máy chậm:** trước khi cập nhật hoặc gỡ, trình cài đợi Nhịp trả lời tới 20 giây (trước là 1,2 giây) rồi mới kết luận Nhịp không chạy. Nhịp vẫn mở mà không trả lời thì trình cài báo bạn đóng Nhịp, thay vì tắt cứng.
+
 ### Tên gọi
 - **Tên dễ hiểu hơn:** các chữ "ROI", "FSRS", "Cornell", "Studio" trên màn hình và trong hướng dẫn được thay bằng tiếng Việt: "Gợi ý hôm nay", "Lịch ôn", "Từ đang học", "Ghi chú buổi học", "Sửa sơ đồ". Mục chọn thuật toán trong Cài đặt và trang Phương pháp học giữ tên gốc. Dữ liệu và cách tính không đổi.
 
