@@ -2,7 +2,14 @@
 
 Ngày 23–24/12/2026, trên commit `35e1789` (Nhịp 2.7.2 và phần "Chưa phát hành"). Đợt này **chỉ tìm lỗi, chưa sửa mã**. Thiết kế: `thiet-ke.md`; kịch bản: `README.md`.
 
-> **Cập nhật 24/12:** M1–M6 đã sửa, có bài kiểm thử ở `tools/tests/nguoi-hoc-moi.test.mjs` và đã thử lại trên trình duyệt thật (máy chủ và `index.html`). Phần dưới mô tả bản trước khi sửa. M7–M43 chưa sửa.
+> **Cập nhật 24/12:** M1–M6 đã sửa, có bài kiểm thử ở `tools/tests/nguoi-hoc-moi.test.mjs` và đã thử lại trên trình duyệt thật (máy chủ và `index.html`). Phần dưới mô tả bản trước khi sửa.
+>
+> **Cập nhật 24/12, đợt hai:** 20 lỗi P2 (M7–M26), M28 và M43 đã sửa; bài kiểm thử ở `tools/tests/nguoi-hoc-moi-p2.test.mjs`, `tools/tests/exam-pack.test.mjs`, `engine/tests/test_first_use_and_clock.py`, `engine/tests/test_noise_and_invented_words.py`, và đã thử lại trên trình duyệt thật, so với bản cũ. Ba điều chỉ thấy khi tìm nguyên nhân:
+> - **M26 nặng hơn mô tả:** mốc 0 giây là dấu hiệu Whisper bịa ra 11–20 từ người học không nói. Bản ghi thử bắt đầu giữa câu nên gặp nhiều; người thật bắt đầu nói sau tiếng bíp thì ít gặp hơn.
+> - **M24:** câu 8–10 chỉ đọc câu hỏi bằng giọng máy, nên máy không có giọng thì người học không biết câu hỏi là gì.
+> - **M11:** ô chọn chất lượng Whisper không có tác dụng (luôn chạy một mức).
+>
+> Chưa kiểm được: M14 chỉ thử với lời đáp giả lập (không gọi YouTube); M22 thử trên Chromium của Linux, chưa thử trên Edge, Chrome của Windows và macOS. Còn lại P3: M27, M29–M42.
 
 ## 1. Kết luận
 
