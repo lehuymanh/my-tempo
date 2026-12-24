@@ -24,7 +24,7 @@ Node ≥ 18, không thêm dependency. Đủ lệnh/cờ: `node tools/content.mjs
 - **Buổi học**: `node tools/content.mjs status`, `read <tệp> [--out .tmp/<tên>.md]`, `convert <tệp>`, `render <tệp>`, `verify <session-id>`, `new --date YYYY-MM-DD --title "…"`, `attach <session-id> <tệp…> [--no-resource]`.
 - **Đáp án & từ vựng**: `node tools/content.mjs answers <session-id> <exercise-id> <tệp-khoá> [--source tai-lieu|nguoi-hoc|tro-ly] [--overwrite]`, `explain <session-id> <exercise-id> --missing [--parts 5]` (lời giải, `docs/agent/de-thi.md` mục 10), `vocab <session-id> <tệp>`, `spell <session-id>`, `ipa <session-id>`, `dict <session-id> [--online]`, `node tools/content.mjs audio <session-id> [--dry-run]`, `node tools/content.mjs image <session-id> --auto`.
 - **Chép chính tả & đề thi**: `dictation` (`new`, `import`, `check`), `mock` (`new`, `import`, `fill`, `audio`, `cues`), `exam-pack`.
-- **Build & kiểm thử**: `npm run list`, `npm run validate`, `npm run build`. Lặp nhanh bằng test mục tiêu (`node --test tools/tests/<tệp>.test.mjs`); kết thúc chạy `npm run check` (**bắt buộc**, `-- --engine` nếu sửa `engine/`), rồi `node tools/content.mjs clean`.
+- **Build & kiểm thử**: `npm run list`, `npm run validate`, `npm run build`. Lặp nhanh bằng test mục tiêu (`node --test tools/tests/<tệp>.test.mjs`); sửa mã thì kết thúc bằng `npm run check` (**bắt buộc**, `-- --engine` nếu sửa `engine/`); chỉ thêm nội dung thì `npm run build` và `verify`. Cuối cùng `clean`.
 - **Máy chủ & gói**: `node tools/server.mjs [--port 5180] [--data .tmp/du-lieu]`, `node tools/launch.mjs`, `node tools/serve.mjs`, `node tools/mcp-server.mjs`, `node tools/content.mjs setup-ai [--apply]`, `npm run package`, `node tools/install-e2e.mjs`.
 
 `answers`, `vocab` nhận `-`. Đường dẫn ngoài dự án cho `read`, `attach`, `answers`, `vocab` cần `--ngoai-du-an` (hỏi trước).
@@ -42,7 +42,6 @@ Node ≥ 18, không thêm dependency. Đủ lệnh/cờ: `node tools/content.mjs
 
 Luôn:
 - Trả lời người học bằng tiếng Việt (NFC); ngày `YYYY-MM-DD`; ưu tiên ngày người học nói ("hôm nay là …").
-- Lặp bằng test mục tiêu rồi chạy `npm run check` 1 lần cuối và `node tools/content.mjs clean`.
 
 Hỏi trước:
 - Sửa/xoá phần cũ `lesson.md` (chỉ thêm cuối nếu được phép), sửa đề đã có, đổi đáp án `tai-lieu`/`nguoi-hoc` (`tro-ly` được thay).
@@ -58,7 +57,7 @@ Không bao giờ:
 
 ## Hoàn thành khi
 
-- [ ] `npm run check` đạt (0 lỗi, 0 trượt); `node tools/content.mjs clean` xong, không tệp lạ ở gốc.
+- [ ] Sửa mã: `npm run check` đạt. Chỉ thêm nội dung: `npm run build`, `verify` 0 lỗi. `clean` xong, không tệp lạ ở gốc.
 - [ ] Tệp gốc ở `tai-lieu/<session-id>/` và `resources` (trừ `--no-resource`); lưu ý (▲) xử lý/nêu lý do; không đáp án bịa; báo cáo cuối `docs/agent/them-bai-hoc.md`.
 
 ## Đọc thêm

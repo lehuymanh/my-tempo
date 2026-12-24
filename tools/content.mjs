@@ -874,7 +874,7 @@ function cmdAnswers(a) {
     console.log(yellow('▲ "source" của buổi còn ghi "chưa kèm đáp án": sửa lại (vd. thêm "đáp án: cô gửi 02/10")'));
   }
   if (res.added.length || res.changed.length) console.log(dim('Nếu người học đã làm bài này: trong báo cáo, nhắc tải lại (F5), mở bài và bấm "Chấm lại theo đáp án mới".'));
-  console.log(dim('Chạy npm run check để cập nhật data/content.js.'));
+  console.log(dim('Chạy npm run build để cập nhật data/content.js.'));
   return 0;
 }
 
@@ -932,7 +932,7 @@ function cmdExplain(a) {
   if (res.noAnswer.length) console.log(yellow(`▲ Câu chưa có đáp án, không viết lời giải: ${res.noAnswer.join(', ')}`));
   if (res.unmatched.length) console.log(yellow(`▲ Số câu không có trong bài, đã bỏ qua: ${res.unmatched.join(', ')}`));
   console.log(res.missing.length ? yellow(`▲ Còn ${res.missing.length} câu có đáp án chưa có lời giải`) : green('✔ Mọi câu có đáp án đã có lời giải.'));
-  console.log(dim('Chạy npm run check để cập nhật data/content.js.'));
+  console.log(dim('Chạy npm run build để cập nhật data/content.js.'));
   return 0;
 }
 
@@ -1138,7 +1138,7 @@ async function cmdIpa(a) {
     console.log(yellow(`▲ Không tìm được phiên âm: ${why.join(', ')} (để trống; không đoán)`));
   }
   for (const x of review) console.log(yellow(`▲ ${x}`));
-  if (!dry && (filled.length || ipa2Only.length)) console.log('Tiếp theo: npm run check. Nguồn: Wiktionary (CC BY-SA 4.0); nhân chứng kiểm chéo: CMUdict (BSD), Britfone (MIT), ghi trong trang Nguồn.');
+  if (!dry && (filled.length || ipa2Only.length)) console.log('Tiếp theo: npm run build. Nguồn: Wiktionary (CC BY-SA 4.0); nhân chứng kiểm chéo: CMUdict (BSD), Britfone (MIT), ghi trong trang Nguồn.');
   return 0;
 }
 
@@ -1250,7 +1250,7 @@ async function cmdDict(a) {
   if (flagged.length) console.log(yellow(`▲ Nhiều từ loại, chưa có "pos" (đã gắn cờ để chọn nghĩa đúng bài): ${flagged.join(', ')}`));
   if (mismatched.length) console.log(yellow(`▲ "pos" không khớp từ điển (chỉ có nghĩa của từ loại khác, đã giữ tất cả${dry ? '' : ' và gắn cờ'}): ${mismatched.join(', ')}`));
   if (stopped) console.log(red(`✖ Dừng tra trực tuyến: ${stopped}. Đã dùng lõi offline cho các từ; chạy lại sau để thêm phần trực tuyến.`));
-  if (!dry && written) console.log(dim(`Đã ghi "dict" vào ${rel(s.file)}: đọc lại tệp trước khi sửa tay; chạy npm run check. Nghĩa giáo viên ("meaning", "example"…) giữ nguyên.`));
+  if (!dry && written) console.log(dim(`Đã ghi "dict" vào ${rel(s.file)}: đọc lại tệp trước khi sửa tay; chạy npm run build. Nghĩa giáo viên ("meaning", "example"…) giữ nguyên.`));
   return stopped ? 1 : 0;
 }
 
@@ -1282,7 +1282,7 @@ function cmdClean() {
   if (refs.length) {
     console.error(red(`✖ Không xoá .tmp/: ${refs.length} chỗ trong content/sessions/ còn trỏ vào đó:`));
     for (const x of refs.slice(0, 10)) console.error(`  ${x}`);
-    console.error('Chép tệp vào tai-lieu/<session-id>/ (attach, hoặc read <tệp.docx> --media tai-lieu/<session-id>/hinh), sửa các đường dẫn đó, chạy npm run check rồi chạy lại clean.');
+    console.error('Chép tệp vào tai-lieu/<session-id>/ (attach, hoặc read <tệp.docx> --media tai-lieu/<session-id>/hinh), sửa các đường dẫn đó, chạy npm run build rồi chạy lại clean.');
     return 1;
   }
   const n = st.isDirectory() ? countFiles(dir) : 1;
@@ -1497,7 +1497,7 @@ function printAudio(s, r, dry) {
   if (r.kept.length) console.log(yellow(`▲ Giữ âm thanh vừa có trong session.json (thay bằng --overwrite nếu người học muốn): ${byWord(r.kept)}`));
   for (const x of r.notes) console.log(yellow(`▲ ${x}`));
   if (r.stopped) console.log(red(`✖ Dừng: ${r.stopped}. Phần đã tải đã được lưu và ghi công; chạy lại sau (tệp đã tải được dùng lại, không tải lại).`));
-  if (r.written) console.log(dim(`Đã ghi audio, audioCredit vào ${rel(s.file)}: đọc lại tệp trước khi sửa tay; chạy npm run check để cập nhật data/content.js.`));
+  if (r.written) console.log(dim(`Đã ghi audio, audioCredit vào ${rel(s.file)}: đọc lại tệp trước khi sửa tay; chạy npm run build để cập nhật data/content.js.`));
 }
 
 async function cmdAudio(a) {
@@ -1544,7 +1544,7 @@ async function cmdImage(a) {
       if (r.review.length) console.log(yellow(`▲ Cần chọn cùng người học: ${r.review.map((w) => w.word).join(', ')}. Xem ảnh: node tools/content.mjs image ${s.id} --xem`));
       if (r.abstract.length) console.log(dim(`Không lấy ảnh (từ trừu tượng hoặc không có ảnh hợp lệ): ${r.abstract.map((w) => w.word).join(', ')}`));
       if (!r.picked.length && !r.review.length && !r.abstract.length && !r.stopped) console.log('Mọi từ đã có "image". Tìm cho một từ: --word <từ>.');
-      if (r.picked.length) console.log(dim(`Đã ghi image, imageCredit vào ${rel(s.file)}; ảnh đã xoá siêu dữ liệu. Chạy npm run check.`));
+      if (r.picked.length) console.log(dim(`Đã ghi image, imageCredit vào ${rel(s.file)}; ảnh đã xoá siêu dữ liệu. Chạy npm run build.`));
       console.log(dim(`${r.requests} yêu cầu mạng.`));
       if (r.stopped) { console.log(red(`✖ Dừng: ${r.stopped}. Chạy lại sau.`)); return 1; }
       return 0;
@@ -1584,7 +1584,7 @@ async function cmdImage(a) {
     const r = await pickImage({ root: ROOT, sessionFile: s.file, pick: a.pick, overwrite: !!a.overwrite, client, log: (m) => console.log(dim(`  ${m}`)) });
     console.log(`${green('✔')} ${r.word}: ${r.file}${r.reused ? ' (đã tải trước đó, dùng lại)' : ''} · ${r.entry.license}`);
     console.log(dim(`  imageCredit: ${r.credit}`));
-    console.log(dim(r.written ? `Đã ghi image, imageCredit vào ${rel(s.file)}: đọc lại tệp trước khi sửa tay; chạy npm run check để cập nhật data/content.js.`
+    console.log(dim(r.written ? `Đã ghi image, imageCredit vào ${rel(s.file)}: đọc lại tệp trước khi sửa tay; chạy npm run build để cập nhật data/content.js.`
       : 'session.json đã có đúng ảnh này, không ghi lại.'));
     return 0;
   } catch (e) {
@@ -1676,7 +1676,7 @@ và chỉ khi người học đã đưa đúng đường dẫn đó.
       node tools/content.mjs image 2026-10-02-part-6-cau-noi --pick "warehouse=File:Warehouse interior.jpg"
   validate [--examples]      kiểm tra schema và quy tắc (--examples: kiểm tra content/examples/)
       node tools/content.mjs validate
-  build                      kiểm tra rồi ghi data/content.js (npm run check = build + test, dòng cuối là tóm tắt)
+  build                      kiểm tra rồi ghi data/content.js (npm run check = build + test: khi sửa mã)
       node tools/content.mjs build
   list                       liệt kê buổi học (ngày đã sửa ghi "(ngày …)")
       node tools/content.mjs list

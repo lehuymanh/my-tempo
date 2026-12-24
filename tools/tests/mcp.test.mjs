@@ -253,3 +253,22 @@ test('.mcp.json của dự án chạy nhip với --chi-doc, và mọi tool nó �
   const allow = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8')).permissions.allow;
   assert.deepEqual(allow.filter((x) => x.startsWith('mcp__nhip__')).sort(), ['mcp__nhip__nhip_get_session', 'mcp__nhip__nhip_list_sessions', 'mcp__nhip__nhip_status']);
 });
+
+test('MCP thường (không phải lượt soạn của ứng dụng): từ mới có ví dụ lấy từ câu bài tập thì bỏ ví dụ; chỉ dẫn nhắc viết explain ngay khi lưu', { timeout: 60000 }, async () => {
+  const { dir, root } = tmpProject();
+  const c = client(root);
+  try {
+    const save = (await c.req('tools/list')).result.tools.find((t) => t.name === 'nhip_save_draft');
+    assert.match(save.description, /"explain" tiếng Việt cho từng câu NGAY trong lần lưu này/);
+    const made = await c.call('nhip_create_session', { date: '2026-10-01', title: 'Part 5' });
+    const r = await c.call('nhip_save_draft', {
+      sessionId: made.structuredContent.id,
+      vocab: [{ word: 'report', meaning: 'báo cáo', example: 'The report is due by Friday.' }, { word: 'friday', meaning: 'thứ Sáu', example: 'We meet every Friday.' }],
+      exercises: [{ id: 'p5', title: 'Bài', kind: 'homework', scope: '5', questions: [{ id: 'q1', no: 101, prompt: 'The report is due ___ Friday.', options: ['by', 'until', 'within', 'since'], answer: null }] }],
+    });
+    assert.ok(!r.isError, r.content[0].text);
+    assert.deepEqual(r.structuredContent.examplesDropped, ['report']);
+    const s = JSON.parse(fs.readFileSync(path.join(root, 'content', 'sessions', made.structuredContent.id, 'session.json'), 'utf8'));
+    assert.deepEqual(s.vocab.map((v) => v.example), [undefined, 'We meet every Friday.']);
+  } finally { await c.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

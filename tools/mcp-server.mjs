@@ -46,7 +46,7 @@ const COMPOSE = process.argv.slice(2).includes('--soan-bai');
 export const COMPOSE_TOOLS = ['nhip_list_sessions', 'nhip_get_session', 'nhip_read_material', 'nhip_create_session', 'nhip_save_draft', 'nhip_set_answers', 'nhip_publish'];
 const COMPOSE_FILES = (() => { try { const x = JSON.parse(process.env.NHIP_SOAN_TEP || '[]'); return new Set(Array.isArray(x) ? x.map(String) : []); } catch { return new Set(); } })();
 const COMPOSE_MAX_IMAGE = 10 * 1024 * 1024;
-const composedWords = new Set(); // từ thêm trong lượt soạn này ("<buổi>|<từ>"): chỉ các thẻ này được máy bỏ ví dụ lộ đáp án
+const composedWords = new Set(); // từ thêm trong lượt chạy này ("<buổi>|<từ>"): chỉ các thẻ này được máy bỏ ví dụ lộ đáp án
 const available = (name) => (READ_ONLY ? !CLI_FOR[name] : COMPOSE ? COMPOSE_TOOLS.includes(name) : true);
 
 /** Tool ẩn ở chế độ --chi-doc → cách làm bằng lệnh (thay tên tool trong mọi chỉ dẫn gửi trợ lý). */
@@ -55,7 +55,7 @@ const CLI_FOR = {
   nhip_create_session: '`node tools/content.mjs new`, `attach`',
   nhip_save_draft: 'sửa lesson.md, session.json của buổi',
   nhip_set_answers: '`node tools/content.mjs answers`',
-  nhip_publish: '`npm run check`',
+  nhip_publish: '`npm run build`',
   nhip_lookup_word: '`node tools/content.mjs dict`',
   nhip_create_dictation: '`node tools/content.mjs dictation import`',
   nhip_create_mock: '`node tools/content.mjs mock new`',
@@ -208,7 +208,7 @@ const TOOLS = [
   },
   {
     name: 'nhip_save_draft', title: 'Lưu nội dung buổi học',
-    description: 'Ghi nội dung theo mẫu bài học: lessonAppend (CHỈ viết thêm vào cuối lesson.md), vocab (từ đã có bị bỏ qua), exercises (bài mới; bài đã có chỉ được thêm câu có id mới), dictations (bài chép chính tả mới; bài đã có chỉ được bổ sung summary, focus, tags, level, note từng câu: KHÔNG BAO GIỜ đổi text, mốc, media; bài từ video + phụ đề thì tạo bằng nhip_create_dictation), flags (chỗ cần người học duyệt), goal/source/mau khi buổi chưa có. Mọi "answer" bị ép null: đáp án chỉ qua nhip_set_answers. Kiểm tra bằng đúng validator của dự án; có lỗi thì KHÔNG ghi gì và trả lỗi. Cấu trúc: xem nhip://schema/session và nhip_list_sessions scope "examples".',
+    description: 'Ghi nội dung theo mẫu bài học: lessonAppend (CHỈ viết thêm vào cuối lesson.md), vocab (từ đã có bị bỏ qua), exercises (bài mới; bài đã có chỉ được thêm câu có id mới), dictations (bài chép chính tả mới; bài đã có chỉ được bổ sung summary, focus, tags, level, note từng câu: KHÔNG BAO GIỜ đổi text, mốc, media; bài từ video + phụ đề thì tạo bằng nhip_create_dictation), flags (chỗ cần người học duyệt), goal/source/mau khi buổi chưa có. Mọi "answer" bị ép null: đáp án chỉ qua nhip_set_answers. Tài liệu có khoá thì viết "explain" tiếng Việt cho từng câu NGAY trong lần lưu này: câu đã lưu thì không thêm được nữa. Kiểm tra bằng đúng validator của dự án; có lỗi thì KHÔNG ghi gì và trả lỗi. Cấu trúc: xem nhip://schema/session và nhip_list_sessions scope "examples".',
     inputSchema: {
       type: 'object', required: ['sessionId'], additionalProperties: false,
       properties: {
@@ -504,7 +504,7 @@ async function callTool(name, a = {}) {
         attached.push({ file: f.rel, output: cut(cliText(r), 600) });
       }
       const msg = created ? `Đã tạo buổi ${id}.` : `Ngày ${a.date} đã có buổi ${id}: dùng buổi này (không tạo mới).`;
-      return ok(msg, { id, created, attached, log: cut(text, 1500), next: ['nhip_save_draft để viết bài học, từ vựng, bài tập (answer null).', 'Có khoá đáp án trong tài liệu: nhip_set_answers source "tai-lieu".'] });
+      return ok(msg, { id, created, attached, log: cut(text, 1500), next: ['nhip_save_draft để viết bài học, từ vựng, bài tập (answer null; có khoá thì kèm "explain" từng câu ngay lúc này, sau đó không thêm được).', 'Có khoá đáp án trong tài liệu: nhip_set_answers source "tai-lieu".'] });
     }
 
     case 'nhip_save_draft': {
@@ -577,8 +577,8 @@ async function callTool(name, a = {}) {
       if (lesson !== oldLesson) fs.writeFileSync(lf, lesson);
       const recheck = () => lib.check(lib.loadAll(lib.PATHS.sessions)).find((x) => x.id === e.id);
       let after = recheck();
-      if (COMPOSE && after && !after.errors.length) {
-        // Không có người xem lại trước khi học: ví dụ lấy từ câu bài tập đã điền lựa chọn (thẻ từ lộ đáp án) thì bỏ luôn
+      if (after && !after.errors.length) {
+        // Từ đã lưu thì không sửa được qua MCP nữa: ví dụ lấy từ câu bài tập đã điền lựa chọn (thẻ từ lộ đáp án) thì bỏ luôn
         for (const w of report.vocabAdded) composedWords.add(`${e.id}|${w}`);
         const leaks = after.warnings.filter((x) => /lộ đáp án/.test(x.msg)).map((x) => /^\/vocab\/(\d+):/.exec(x.msg)).filter(Boolean)
           .map((x) => j.vocab[Number(x[1])]).filter((v) => v && v.example && composedWords.has(`${e.id}|${v.word}`));

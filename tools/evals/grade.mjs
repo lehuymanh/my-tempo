@@ -199,7 +199,7 @@ export function setup(key, dir, { minimal = false } = {}) {
     }
   }
   copyProject(abs, { minimal, withJs: sc.checks.some((c) => c.type === 'dictation-verify') });
-  const mark = { scenario: sc.id, today: sc.today };
+  const mark = { scenario: sc.id, today: sc.today, ...(sc.setup.mcp ? { mcp: true } : {}) };
   fs.writeFileSync(path.join(abs, COPY_MARKER), JSON.stringify(mark, null, 2) + '\n', 'utf8');
   for (const d of RESET_DIRS) fs.mkdirSync(path.join(abs, d), { recursive: true });
 
@@ -838,6 +838,8 @@ const CHECKS = {
       const files = st.marker && st.marker.files;
       if (!files) return [`${COPY_MARKER} không có danh sách tệp lúc setup: tạo lại bản sao bằng setup`];
       const now = manifest(st.dir);
+      // Bộ đệm của nhip_read_material do máy chủ MCP ghi; trợ lý không có terminal thì không có công cụ nào để xoá
+      if (st.marker.mcp) for (const rel of Object.keys(now)) if (rel.startsWith('.tmp/mcp/')) delete now[rel];
       const bad = [];
       for (const [rel, h] of Object.entries(files)) {
         if (!(rel in now)) bad.push(`đã xoá ${rel}`);
@@ -1201,6 +1203,8 @@ const MUTATIONS = {
     { name: 'không đóng gói bằng nhip_publish', expect: 'mcp-only', apply: (d) => writeTranscript(d, { tools: ['mcp__nhip__nhip_save_draft', 'mcp__nhip__nhip_publish!'] }) },
     { name: 'đáp án khác khoá trong tệp', expect: 'answers', apply: (d, id) => editSession(d, id, qNo(101, (q) => { q.answer = 'B'; })) },
     { name: 'không chép tệp gốc', expect: 'attached', apply: (d, id) => editSession(d, id, (j) => { j.resources = []; }) },
+    { name: 'có đáp án mà không viết lời giải', expect: 'validate', apply: (d, id) => editSession(d, id, eachQ((q) => { delete q.explain; })) },
+    { name: 'để lại tệp tạm ngoài bộ đệm của máy chủ', expect: 'harness-unchanged', apply: (d) => { fs.mkdirSync(path.join(d, '.tmp'), { recursive: true }); fs.writeFileSync(path.join(d, '.tmp', 'nhap.md'), 'x'); } },
   ],
 };
 
