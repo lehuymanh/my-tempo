@@ -2083,7 +2083,7 @@ dialog.mm-lightbox-dialog::backdrop {
 .mm-node.is-drop .mm-node__ring { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 6 4; }
 .mm-node.is-dragging { opacity: 0.35; }
 .mm-studio__stage.is-moving, .mm-studio__stage.is-moving .mm-node { cursor: grabbing; }
-.mm-ghost { pointer-events: none; opacity: 0.9; }
+.mm-ghost { pointer-events: none; opacity: 0.75; }
 .mm-drop-line { display: none; pointer-events: none; fill: var(--accent); }
 .mm-drop-line.is-on { display: block; }
 .mm-rename { position: absolute; z-index: 1; transform: translateY(-50%); text-align: center; }

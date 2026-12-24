@@ -221,7 +221,7 @@
       d.ghost.setAttribute('aria-hidden', 'true');
       d.line = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
       d.line.setAttribute('class', 'mm-drop-line');
-      svg().append(d.line, d.ghost);
+      svg().append(d.ghost, d.line);   // vạch chỉ chỗ nằm trên bóng của ô đang kéo
       stage.classList.add('is-moving');
       try { stage.setPointerCapture(d.id); } catch { /* con trỏ đã nhả */ }
       const loop = () => {
@@ -252,7 +252,7 @@
       const beside = d.drop && d.drop.kind !== 'child' ? d.boxes.find((b) => b.path === d.drop.path) : null;
       d.line.classList.toggle('is-on', !!beside);
       if (beside) {
-        const at = { x: beside.x, y: (d.drop.kind === 'before' ? beside.y - 8 : beside.y + beside.h + 8) - 2, width: beside.w, height: 4, rx: 2 };
+        const at = { x: beside.x - 10, y: (d.drop.kind === 'before' ? beside.y - 8 : beside.y + beside.h + 8) - 2, width: beside.w + 20, height: 4, rx: 2 };
         for (const [k, v] of Object.entries(at)) d.line.setAttribute(k, v);
       }
     }
