@@ -52,6 +52,42 @@ test('Gói: danh sách cho phép; dữ liệu học, bài học, tài liệu l�
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test('Gói thật: không kèm bài kiểm thử, eval, tài liệu nội bộ; mọi tệp được import hay dẫn tới vẫn có', () => {
+  const names = new Set(collect(ROOT));
+  for (const n of names) {
+    assert.ok(!/^tools\/(tests|evals)\/|^tools\/test\.mjs$|-e2e\.(mjs|py)$|ui-smoke/.test(n), n);
+    assert.ok(!/^docs\/(luu-tru|swarm|danh-gia|bao-cao|thu-nghiem)/.test(n), n);
+  }
+  for (const n of names) {
+    const src = /^tools\/.*\.mjs$/.test(n) ? fs.readFileSync(path.join(ROOT, n), 'utf8') : '';
+    for (const [, r] of src.matchAll(/(?:^|\n)(?:import|export)[^;'"]*?from '(\.[^']+)'|(?:^|\W)import\('(\.[^']+)'\)/g)) {
+      if (!r) continue;
+      const to = path.posix.join(path.posix.dirname(n), r);
+      assert.ok(names.has(to), `${n} import ${to} mà gói không có`);
+    }
+  }
+  for (const f of ['AGENTS.md', 'README.md', 'huong-dan.html', ...[...names].filter((n) => n.startsWith('docs/agent/'))]) {
+    for (const [d] of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/docs\/[\w./-]+\.(?:md|html|csv|xlsx)/g)) {
+      if (fs.existsSync(path.join(ROOT, d)) && !d.startsWith('docs/luu-tru/')) assert.ok(names.has(d), `${f} dẫn tới ${d} mà gói không có`);
+    }
+  }
+});
+
+test('Bản cài không có bài kiểm thử: npm run check chỉ kiểm nội dung và đạt; kho mã thiếu test.mjs thì vẫn trượt', () => {
+  const root = tmp('nhip-ban-cai-');
+  try {
+    for (const n of collect(ROOT).filter((x) => /^(tools|js|content|data)\/|^package\.json$/.test(x))) put(root, n, fs.readFileSync(path.join(ROOT, n)));
+    const check = () => spawnSync(process.execPath, [path.join(root, 'tools', 'check.mjs')], { cwd: root, encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: '', CI: '' } });
+    assert.equal(check().status, 1, 'không có PHIEN-BAN.txt: không coi là bản cài');
+    put(root, 'PHIEN-BAN.txt', 'x');
+    const r = check();
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /✔ check đạt · build: .*không kèm bài kiểm thử/);
+    put(root, 'content/sessions/2026-10-01-hong/session.json', '{ hỏng');
+    assert.equal(check().status, 1, 'nội dung lỗi vẫn báo');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test('Gói: zip có trình cài (CRLF), data/content.js rỗng, không có tệp riêng tư; cùng mã nguồn thì cùng tệp', () => {
   const out = tmp('nhip-pkg-out-');
   try {

@@ -219,7 +219,8 @@ export function prunable(r) {
   const parts = String(r).split('/');
   if (parts.some((p) => !p || p === '.' || p === '..')) return false;
   if (!CODE_DIRS.some((d) => r.startsWith(`${d}/`))) return false;
-  if (parts.some((p) => NEVER_PRUNE_SEGMENTS.has(p))) return false;
+  // tools/evals/ của gói 2.8.0 trở về trước chứa dữ liệu giả có thư mục con tên tai-lieu: vẫn là tệp của gói
+  if (!r.startsWith('tools/evals/') && parts.some((p) => NEVER_PRUNE_SEGMENTS.has(p))) return false;
   if (NEVER_PRUNE.some((re) => re.test(r))) return false;
   return !isKept(r);
 }

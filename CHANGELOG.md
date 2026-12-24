@@ -4,6 +4,8 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+- **Gói tải về gọn hơn:** không còn kèm bài kiểm thử, eval và tài liệu nội bộ. Cập nhật từ bản cũ thì các tệp này được dọn khỏi thư mục cài; dữ liệu học không bị đụng tới. `npm run check` trong bản cài chỉ kiểm nội dung bài học.
+
 ## [2.8.0] — 2026-12-24
 
 Người mới có bài để làm ngay, và AI giúp đưa tài liệu của bạn vào Nhịp hoặc tìm đề khi chưa có. Hai nút AI cần Claude Code và gói Claude của bạn; phần còn lại dùng được không cần AI. Bản này cũng gộp hai chặng v8 làm trên nhánh `main` (14–15/12).
