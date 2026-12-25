@@ -485,7 +485,7 @@
         </div>
         <p style="margin-top:16px"><strong>Bạn đã có tài liệu chưa?</strong> <a href="#/tai-len">Có, gửi tệp cho AI soạn bài</a> · <a href="#/tai-len?tim=1">Chưa, nhờ AI tìm đề</a></p>
         ${full ? html`<p class="xs muted" style="margin-top:12px">Dữ liệu mẫu có thể xoá bất cứ lúc nào trong Cài đặt.</p>` : ''}
-        ${full && !(TA.storage && TA.storage.mode === 'server') ? html`<p class="xs muted" style="margin-top:8px"><strong>Sổ này nằm riêng trong trình duyệt.</strong> Mở thẳng tệp index.html dùng bộ dữ liệu khác với mở bằng biểu tượng Nhịp TOEIC; nếu đã học bằng biểu tượng đó, hãy mở lại bằng nó. <a href="#/settings#du-lieu">Xem Cài đặt → Dữ liệu</a></p>` : ''}
+        ${full && !(TA.storage && TA.storage.mode === 'server') ? html`<p class="xs muted" style="margin-top:8px"><strong>Sổ này nằm riêng trong trình duyệt.</strong> Khi mở thẳng tệp index.html, Nhịp dùng một bộ dữ liệu khác với khi mở bằng biểu tượng Nhịp TOEIC. Nếu bạn đã học bằng biểu tượng đó, hãy mở lại bằng biểu tượng: từ vựng và bài học vẫn còn nguyên ở đó. <a href="#/settings#du-lieu">Xem Cài đặt → Dữ liệu</a></p>` : ''}
       </div>
       <ol class="welcome__steps">
         <li><div><b>Làm thử 8 câu</b><p class="small muted">Biết ngay đúng sai và vì sao. Câu sai được giữ lại để luyện.</p></div></li>
