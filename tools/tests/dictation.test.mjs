@@ -962,3 +962,43 @@ test('Nghiệm thu: tiến độ tự lưu còn sau khi tải lại trang (local
   assert.match(out, /1\/4 câu đạt/);
   assert.match(out, /Tiếp tục từ câu 2/);
 });
+
+test('gy-chep-2: nút "Đọc theo câu này" chỉ sau khi chấm; không lộ câu gốc trước đó; vẽ lại không tắt mic', () => {
+  const mic = { MediaRecorder: function MediaRecorder() {}, navigator: { mediaDevices: { getUserMedia() {} } } };
+  const { T, st } = loadPage({ globals: mic });
+  const { rec } = addExample(T, st());
+  const page = T.registry.pages().find((p) => p.id === 'dictation');
+  const c = { params: { id: rec.id }, query: { i: '0' }, get state() { return st(); } };
+  const P = T.dictationPage;
+  assert.ok(P.begin(rec, 'all'));
+  // Chưa chấm: không có nút, và dù cờ bật cũng không dựng khung đọc theo (khung này có câu gốc)
+  let out = String(page.render(c));
+  assert.doesNotMatch(out, /shadow-one|data-shadow/);
+  P.run.shadowOne = 0;
+  out = String(page.render(c));
+  assert.doesNotMatch(out, /data-shadow|Is the venue ready/i, 'chưa chấm thì không lộ câu gốc');
+  assert.equal(P.shadowOpen(rec.id), false, 'chưa chấm: khung chưa mở');
+  P.run.shadowOne = null;
+  // Đã chấm: có nút, chưa bấm thì chưa có khung
+  P.setTyped('is the venue ready'); P.check(rec);
+  out = String(page.render(c));
+  assert.match(out, /data-action="shadow-one"[^>]*aria-pressed="false"[^>]*>[\s\S]*?Đọc theo câu này/);
+  assert.doesNotMatch(out, /data-shadow-rec/);
+  // Bấm nút (cờ theo số câu): khung ghi âm hiện ngay dưới kết quả, và vẽ lại giữ mic
+  P.run.shadowOne = P.run.queue[P.run.pos].i;
+  out = String(page.render(c));
+  assert.match(out, /data-shadow-rec="0"/);
+  assert.match(out, /data-shadow-play="0"/);
+  assert.match(out, /data-action="shadow-one"[^>]*aria-pressed="true"/);
+  assert.equal(P.shadowOpen(rec.id), true, 'khung mở: vẽ lại để cập nhật nút Dừng ghi không được tắt mic');
+  // Sang câu sau: khung đóng, mic phải tắt ở lần vẽ sau
+  P.advance();
+  assert.equal(P.run.shadowOne ?? null, null);
+  assert.equal(P.shadowOpen(rec.id), false);
+  // Không có MediaRecorder: không có nút
+  const none = loadPage();
+  const r2 = addExample(none.T, none.st());
+  none.T.dictationPage.begin(r2.rec, 'all');
+  none.T.dictationPage.setTyped('is the venue ready'); none.T.dictationPage.check(r2.rec);
+  assert.doesNotMatch(String(none.T.registry.pages().find((p) => p.id === 'dictation').render({ params: { id: r2.rec.id }, query: { i: '0' }, get state() { return none.st(); } })), /shadow-one/);
+});

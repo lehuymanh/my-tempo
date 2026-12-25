@@ -174,6 +174,45 @@ def ghi_chep(browser, base, shots, theme):
         ctx.close()
 
 
+def open_first_dictation(page, base):
+    """Mở bài chép mẫu (content/examples chép vào content/sessions rồi build); trả về id."""
+    goto(page, base, "/dictation")
+    page.wait_for_function("() => window.TA && TA.store.get().dictations && TA.store.get().dictations.length > 0", timeout=10000)
+    rid = page.evaluate("() => TA.store.get().dictations[0].id")
+    goto(page, base, f"/dictation/{rid}")
+    return rid
+
+
+@check("chep-2")
+def chep_2(browser, base, shots, theme):
+    """Đọc theo câu này: chỉ sau khi chấm; ghi âm bằng mic giả không tự dừng khi vẽ lại; bản ghi có dữ liệu."""
+    for label, w, h in SIZES:
+        ctx, page = new_page(browser, w, h, theme)
+        open_first_dictation(page, base)
+        page.click("[data-start] button[type=submit], [data-start] [data-which]")
+        page.wait_for_selector("[data-typed]", timeout=10000)
+        assert not page.query_selector("[data-action=shadow-one]"), "chưa chấm mà đã có nút Đọc theo câu này"
+        page.fill("[data-typed]", "is the venue ready")
+        page.click("[data-action=check]")
+        page.wait_for_selector("[data-action=shadow-one]", timeout=5000)
+        assert not page.query_selector("[data-shadow-rec]"), "khung ghi âm hiện trước khi bấm"
+        page.click("[data-action=shadow-one]")
+        page.click("[data-shadow-rec]")
+        page.wait_for_selector("[data-shadow-rec][aria-pressed=true]", timeout=5000)
+        page.wait_for_timeout(1200)  # nếu vẽ lại tắt mic thì nút đã về Ghi âm
+        still = page.evaluate("() => document.querySelector('[data-shadow-rec]').getAttribute('aria-pressed')")
+        assert still == "true", "vẽ lại đã tắt mic"
+        if shots:
+            page.screenshot(path=str(shots / f"chep-2-ghi-{label}-{theme}.png"))
+        page.click("[data-shadow-rec]")
+        page.wait_for_selector("[data-shadow-listen]", timeout=5000)
+        size = page.evaluate("async () => { const u = [...document.querySelectorAll('[data-shadow-listen]')]; return u.length; }")
+        assert size == 1
+        if shots:
+            page.screenshot(path=str(shots / f"chep-2-xong-{label}-{theme}.png"))
+        ctx.close()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=5411)
