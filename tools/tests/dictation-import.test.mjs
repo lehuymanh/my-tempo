@@ -822,7 +822,7 @@ test('Trang #/dictation/new đứng trước #/dictation/:id; có nút vào từ
   assert.equal(match('/dictation/d_abc123').id, 'dictation');
   assert.equal(match('/dictation').id, 'dictations');
   const hub = stripTags(pages.find((p) => p.id === 'dictations').render({ state, params: {}, query: {} }));
-  assert.match(hub, /Tạo từ video và phụ đề/);
+  assert.match(hub, /Có video hoặc âm thanh/);
   assert.match(String(pages.find((p) => p.id === 'dictations').render({ state, params: {}, query: {} })), /href="#\/dictation\/new"/);
   const ses = T.sessions.create(state, { date: '2026-10-09', title: 'Part 3: Chép chính tả' });
   const tab = T.registry.sessionSections().find((x) => x.id === 'dictation');

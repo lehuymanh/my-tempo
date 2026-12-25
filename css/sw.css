@@ -1053,7 +1053,7 @@
     padding: var(--sp-1) var(--sp-2);
   }
   .sw-video-clock__label {
-    font-size: clamp(0.625rem, 2.2vw, var(--fs-xs));
+    font-size: var(--fs-xs);
   }
   .sw-video-clock__time {
     font-size: clamp(var(--fs-sm), 3.6vw, var(--fs-xl));
@@ -2382,7 +2382,7 @@
   position: absolute;
   left: 3px;
   top: 1px;
-  font-size: 10px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--ink);
   line-height: 1;
@@ -2439,7 +2439,7 @@
   border-radius: var(--r-xs);
   background: var(--danger);
   color: var(--on-danger);
-  font-size: 10px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   line-height: 16px;
   text-align: center;

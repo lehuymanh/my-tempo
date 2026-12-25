@@ -371,7 +371,7 @@ body:has(.exam.is-running) .app-header { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .exam-btn, .exam-scope, .exam-step { transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out); }
 }
-.exam-est { color: var(--ink-3); font-size: 0.4em; font-weight: 500; }
+.exam-est { color: var(--ink-3); font-size: max(0.4em, var(--fs-xs)); font-weight: 500; }
 .exam-mistakes { margin: 0; padding-left: 1.2em; }
 /* Thời gian, so với các lần trước (C3): chữ nhỏ, bảng gọn; dòng của lần đang xem đậm */
 .exam-time__facts { display: grid; gap: var(--sp-2); margin: 0 0 var(--sp-4); padding-left: 1.2em; font-size: var(--fs-sm); overflow-wrap: anywhere; }
@@ -467,7 +467,7 @@ body:has(.exam.is-running) .app-header { display: none; }
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
 }
-.mock-cell__no { font-size: 11px; color: var(--ink-3); }
+.mock-cell__no { font-size: var(--fs-xs); color: var(--ink-3); }
 .mock-cell__ans { font-size: var(--fs-md); font-weight: 700; color: var(--ink-3); }
 .mock-cell.is-set { border-style: solid; border-color: var(--accent-300); background: var(--accent-soft); }
 .mock-cell.is-set .mock-cell__ans { color: var(--accent-text); }

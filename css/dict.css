@@ -74,7 +74,7 @@
 .ipa-check__why { min-width: 0; overflow-wrap: anywhere; }
 
 /* Nhãn mức độ (CEFR, hạng TSL hoặc Google Books) */
-.level-chip { height: 20px; padding: 0 6px; font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: 0.01em; }
+.level-chip { height: 20px; padding: 0 6px; font-family: var(--font-mono); font-size: var(--fs-xs); letter-spacing: 0.01em; }
 
 /* Định nghĩa học tập có cấu trúc TOEIC (data/tu-dien-hoc-tap.js): gom Nghĩa → Giải thích → Ví dụ song ngữ */
 .dict-learner {
@@ -102,7 +102,7 @@
   font-weight: 600;
   color: var(--ink-2);
 }
-.dict-learner__badge { height: 20px; padding: 0 7px; font-size: 0.6875rem; }
+.dict-learner__badge { height: 20px; padding: 0 7px; font-size: var(--fs-xs); }
 .dict-toggle-ex { min-height: 28px; padding-inline: 10px; font-size: var(--fs-xs); }
 .dict-toggle-ex:active { transform: scale(0.97); }
 .dict-learner__group { display: flex; flex-direction: column; gap: var(--sp-2); }

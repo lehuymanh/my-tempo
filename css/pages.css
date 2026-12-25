@@ -99,7 +99,7 @@
   position: absolute;
   top: 0;
   transform: translateX(-50%);
-  font-size: 0.6875rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--ink-2);
   white-space: nowrap;
@@ -186,7 +186,7 @@
 .subnav__badge {
   min-width: 18px; height: 18px; padding: 0 5px;
   border-radius: var(--r-pill); background: var(--warn-soft); color: var(--warn);
-  font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; text-align: center;
+  font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; text-align: center;
 }
 .subnav__badge--neutral { background: var(--surface-3); color: var(--ink-2); }
 .subnav__link[aria-current="page"] .subnav__badge--neutral { background: var(--accent-soft); color: var(--accent-text); }
@@ -228,7 +228,7 @@
 }
 
 .week-dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.week-dot { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 0.6875rem; color: var(--ink-3); }
+.week-dot { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--ink-3); }
 .week-dot i {
   width: 100%;
   max-width: 34px;
@@ -309,6 +309,8 @@
 }
 @media (max-width: 860px) { .welcome { grid-template-columns: 1fr; padding: var(--sp-6); } .welcome h1 { font-size: var(--fs-3xl); } }
 @media (max-width: 520px) { .welcome { padding: var(--sp-5); } .welcome h1 { font-size: var(--fs-2xl); } }
+/* gy-lan-dau-1: trên điện thoại ba bước đứng sau nút nên đẩy việc học đầu xuống; bước đầu đã có ở #/bat-dau. */
+@media (max-width: 640px) { .welcome__steps { display: none; } }
 
 /* ---------- Lịch ---------- */
 .cal-toolbar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
@@ -366,7 +368,7 @@
   gap: 5px;
   padding: 3px 6px;
   border-radius: 5px;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   line-height: 1.3;
   min-width: 0;
@@ -382,7 +384,7 @@
 .cal__event--planned { background: var(--accent-soft); color: var(--accent-text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
 .cal__event--missed { background: var(--warn-soft); color: var(--warn); text-decoration: line-through; }
 .cal__event--off { background: var(--surface-3); color: var(--ink-3); }
-.cal__marks { margin-top: auto; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 0.6875rem; color: var(--ink-3); }
+.cal__marks { margin-top: auto; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: var(--fs-xs); color: var(--ink-3); }
 .cal__marks span { display: inline-flex; align-items: center; gap: 3px; }
 .cal__marks svg { width: 12px; height: 12px; }
 .cal__marks .due { color: var(--accent-text); }
@@ -1584,6 +1586,7 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   min-width: 0;
 }
 .note-props__item svg { flex: none; }
+.note-props__lbl { flex: none; white-space: nowrap; } /* gy-ghi-chep-2: nhãn nhìn thấy, vẫn đọc được khi ô đã có chữ */
 .segmented--sm button {
   min-height: 28px;
   padding: 0 9px;
@@ -2524,6 +2527,7 @@ dialog.mm-lightbox-dialog::backdrop {
 }
 .skill-row__label { display: inline-flex; align-items: center; min-height: 24px; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
 .skill-row__score { font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.skill-row__score small { font-size: var(--fs-xs); font-weight: 400; color: var(--ink-3); }
 .skill-row__detail { font-size: var(--fs-xs); color: var(--ink-3); overflow-wrap: anywhere; }
 .roi-links {
   display: flex;
@@ -3626,3 +3630,4 @@ dialog.mm-lightbox-dialog::backdrop {
 .hist-part__max { font-size: var(--fs-sm); font-weight: 500; color: var(--ink-3); margin-left: 2px; }
 .sw-overview { display: flex; flex-direction: column; gap: var(--sp-4); }
 .sw-ov-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--sp-4); }
+.dict-shadow--inline { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--sp-2); } /* gy-chep-2: khung Đọc theo một câu, dưới kết quả */

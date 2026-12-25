@@ -313,7 +313,7 @@
       queue: ids.map((i) => ({ i })), pos: 0,
       typed: '', checked: false, result: null, revealed: false, hint: 0, slow: 0, slowUsed: false, seed: null,
       tries: {}, first: {}, best: {}, lastTyped: {}, requeues: {}, missed: {}, classes: {},
-      startedAt: Date.now(), autoplay: true, shadow: false, recordings: {},
+      startedAt: Date.now(), autoplay: true, shadow: false, shadowOne: null, recordings: {},
     };
     return true;
   }
@@ -327,7 +327,7 @@
   }
 
   function resetSeg() {
-    Object.assign(run, { typed: '', checked: false, result: null, revealed: false, hint: 0, slow: 0, slowUsed: false, autoplay: true, seed: null });
+    Object.assign(run, { typed: '', checked: false, result: null, revealed: false, hint: 0, slow: 0, slowUsed: false, autoplay: true, seed: null, shadowOne: null });
   }
 
   /** Chấm câu hiện tại, lưu tiến độ, xếp học lại; revealed: người học xem đáp án (tính 0 điểm). */
@@ -422,8 +422,10 @@
       }) : ''}
       <div class="row-wrap" style="margin-top:14px;justify-content:flex-end">
         ${isFileVideo(rec) && playable(rec) ? html`<button type="button" class="btn btn--ghost" data-action="replay-sub">${TA.icon('message')}Nghe lại, hiện phụ đề</button>` : ''}
+        ${canRecord() && playable(rec) ? html`<button type="button" class="btn" data-action="shadow-one" aria-pressed="${run.shadowOne === seg.i}">${TA.icon('message')}Đọc theo câu này</button>` : ''}
         <button type="button" class="btn btn--primary" data-action="next">${last ? 'Xem kết quả' : 'Câu tiếp'} <kbd style="margin-left:6px">Enter</kbd></button>
       </div>
+      ${run.shadowOne === seg.i ? shadowView(rec, [seg.i], { inline: true }) : ''}
     </div>`;
   }
 
@@ -529,6 +531,7 @@
           <p class="subtle">${segList(rec).length} câu · ${prog.done}/${prog.total} câu đạt (≥ 95% từ đúng)${due.length ? ` · ${due.length} câu đến lượt ôn` : ''}</p>
           ${V.meter(prog.done, prog.total || 1, { label: 'Số câu đã chép đạt' })}
           ${rec.summary ? html`<p class="small dict-summary">${rec.summary}</p>` : ''}
+          ${canRecord() && canPlay ? html`<p class="xs muted">Chép xong một câu, bạn có thể đọc theo câu đó ngay: nói theo, ghi âm rồi nghe lại.</p>` : ''}
           ${isYoutube(rec) ? html`<div class="dict-yt-intro">${youtubeBox(state)}
             <p class="xs muted">Video YouTube luôn hiện hình (điều khoản của YouTube). Khung đang bật phụ đề (CC) thì tắt đi để không lộ đáp án. Tốc độ theo các mức YouTube có: 0,8× thành 0,75×, 0,6× thành 0,5×. Bấm vào khung video thì phím bấm thuộc về YouTube: bấm lại ô gõ để dùng phím tắt của Nhịp.</p></div>`
             : !canPlay ? html`<div style="margin-top:14px">${V.callout(isTts(rec) ? 'Trình duyệt này không đọc được câu bằng giọng máy.' : 'Bài này chưa có tệp nghe hoặc video để phát.', { icon: 'info', tone: 'warn' })}</div>` : ''}
@@ -695,7 +698,21 @@
   }
 
   /** Đọc theo (shadowing): nghe câu gốc, ghi âm giọng mình, nghe lại để so; không chấm, không lưu bản ghi. */
-  function shadowView(rec, ids) {
+  function shadowView(rec, ids, { inline = false } = {}) {
+    // inline: khung nhỏ ngay dưới kết quả một câu đã chấm (câu gốc đã hiện ở trên nên không in lại); chỉ dựng khi đã chấm
+    if (inline && !run.checked) return '';
+    if (inline) {
+      const i = ids[0];
+      const recd = run.recordings[i];
+      return html`<div class="dict-shadow dict-shadow--inline" data-shadow>
+        <p class="xs muted">Nói theo câu trên rồi nghe lại để so. Bản ghi chỉ nằm trong trang này, không lưu.</p>
+        <div class="row-wrap">
+          <button type="button" class="btn btn--sm" data-shadow-play="${i}">${TA.icon('play')}Nghe câu</button>
+          <button type="button" class="btn btn--sm" data-shadow-rec="${i}" aria-pressed="${run.recording === i}">${run.recording === i ? 'Dừng ghi' : 'Ghi âm'}</button>
+          ${recd ? html`<button type="button" class="btn btn--sm btn--ghost" data-shadow-listen="${i}">${TA.icon('volume')}Nghe bản ghi</button>` : ''}
+        </div>
+      </div>`;
+    }
     return html`<section class="span-12 card dict-shadow" data-shadow>
       <div class="card__head"><h2 class="card__title">Đọc theo</h2><span class="card__hint">bản ghi chỉ nằm trong trang này, không lưu</span></div>
       ${isYoutube(rec) ? html`<div class="dict-shadow__player">${youtubeBox(TA.store.get())}</div>` : ''}
@@ -810,11 +827,17 @@
           <h1 class="page-title">Chép chính tả</h1>
           <p class="page-lede">Nghe từng câu, gõ lại, so từng từ. Câu chưa đạt quay lại hôm sau. Chép xong một bài có mục Đọc theo (shadowing): nói theo, ghi âm rồi nghe lại.</p>
         </div>
-        <div class="row-wrap"><a class="btn btn--primary" href="#/dictation/new">${TA.icon('plus')}Tạo từ video và phụ đề</a></div>
+        ${list.length ? html`<div class="row-wrap"><a class="btn btn--primary" href="#/dictation/new">${TA.icon('plus')}Tạo từ video và phụ đề</a></div>` : ''}
       </header>
       ${due.length ? html`<div style="margin-bottom:18px">${V.callout(html`<strong>${due.length} câu đến lượt ôn</strong> trong ${new Set(due.map((x) => x.dictation.id)).size} bài. <a href="#/dictation/${due[0].dictation.id}?on=1">Ôn ngay</a>`, { icon: 'repeat' })}</div>` : ''}
       ${list.length ? html`<div class="stack-sm">${list.map((d) => listItem(state, d, due))}</div>`
-        : V.empty({ icon: 'headphones', title: 'Chưa có bài chép chính tả', text: 'Mở một buổi học có bài nghe (âm thanh kèm lời thoại), vào tab "Chép chính tả" rồi bấm "Tạo bài chép". Trợ lý cũng soạn được bài từ tài liệu lớp. Hoặc bấm "Tạo từ video và phụ đề" để chép từ video (hay âm thanh) và tệp phụ đề của bạn.' })}`;
+        : V.empty({
+          icon: 'headphones',
+          title: 'Chưa có bài chép chính tả',
+          text: 'Nghe từng câu rồi gõ lại. Chép xong thì đọc theo để luyện nói.',
+          // gy-chep-3: hai lối vào ngay trong khung; "Lấy từ buổi học" chỉ khi đã có buổi (tab Chép chính tả của buổi tạo bài từ bài nghe)
+          actions: html`<a class="btn btn--primary" href="#/dictation/new">${TA.icon('plus')}Có video hoặc âm thanh</a>${(state.sessions || []).length ? html`<a class="btn" href="#/calendar">${TA.icon('book')}Lấy từ buổi học</a>` : ''}`,
+        })}`;
   }
 
   function listItem(state, d, due) {
@@ -939,7 +962,7 @@
     },
     mount(root, ctx) {
       // Vẽ lại màn Đọc theo (bắt đầu, dừng ghi; cửa sổ khác đồng bộ) không được tắt mic: chỉ dừng khi đã sang màn hay bài khác
-      if (!run || run.id !== ctx.params.id || run.phase !== 'done' || !run.shadow) stopShadow();
+      if (!shadowOpen(ctx.params.id)) stopShadow();
       const rec = D.get(ctx.state, ctx.params.id);
       if (!rec || !segList(rec).length) return;
       const rerender = () => ctx.rerender();
@@ -1127,6 +1150,15 @@
     ctx.on('click', '[data-action="hint"]', hint);
     ctx.on('click', '[data-action="skip"]', skip);
     ctx.on('click', '[data-action="next"]', next);
+    // Đọc theo câu này: chỉ có sau khi chấm (nút chỉ dựng khi run.checked); bấm lần nữa thì đóng và tắt mic
+    ctx.on('click', '[data-action="shadow-one"]', () => {
+      if (!run.checked) return;
+      const i = run.queue[run.pos].i;
+      run.shadowOne = run.shadowOne === i ? null : i;
+      if (run.shadowOne == null) stopShadow();
+      rerender();
+    });
+    mountShadow(ctx, rec, rerender);
     ctx.on('click', '[data-add-word]', (e, b) => addWord(rec, b.dataset.addWord, seg().text));
     ctx.on('click', '[data-action="quit"]', async (e) => {
       e.preventDefault();
@@ -1221,6 +1253,17 @@
     stopShadowAudio();
   }
 
+  /**
+   * Màn Đọc theo đang mở (cả bài ở màn kết quả, hoặc một câu đã chấm giữa lượt chép): vẽ lại để đổi nút Ghi âm/Dừng ghi
+   * không được tắt mic. Sang câu khác, thoát hay bài khác thì không còn mở và mount sẽ tắt mic.
+   */
+  function shadowOpen(id) {
+    if (!run || run.id !== id) return false;
+    if (run.phase === 'done') return !!run.shadow;
+    const q = run.queue && run.queue[run.pos];
+    return run.phase === 'seg' && !!run.checked && !!q && run.shadowOne === q.i;
+  }
+
   function mountDone(root, ctx, rec, rerender) {
     ctx.on('click', '[data-action="retry-wrong"]', () => {
       const wrong = runStats().wrong;
@@ -1241,6 +1284,11 @@
       addWord(rec, w, seg ? seg.text : '');
     });
     ctx.on('click', '[data-action="shadow"]', () => { run.shadow = !run.shadow; rerender(); });
+    mountShadow(ctx, rec, rerender);
+  }
+
+  /** Nghe câu, ghi âm, nghe bản ghi: dùng chung cho Đọc theo cả bài (màn kết quả) và Đọc theo câu này (giữa lượt chép). */
+  function mountShadow(ctx, rec, rerender) {
     ctx.on('click', '[data-shadow-play]', (e, b) => playSeg(rec, eff(rec, Number(b.dataset.shadowPlay)), { rate: run.speed }));
     ctx.on('click', '[data-shadow-listen]', (e, b) => {
       const u = run.recordings[Number(b.dataset.shadowListen)];
@@ -1266,7 +1314,7 @@
         return;
       }
       // Rời trang (unmount huỷ token) hoặc lượt đã đổi trong lúc chờ quyền mic: tắt mic vừa được cấp, không ghi
-      const stale = micPending !== token || !run || run.id !== rec.id || run.phase !== 'done';
+      const stale = micPending !== token || !run || run.id !== rec.id || !(run.phase === 'done' || run.phase === 'seg');
       if (micPending === token) micPending = null;
       if (stale) { stream.getTracks().forEach((t) => t.stop()); return; }
       const chunks = [];
@@ -1399,10 +1447,29 @@
     return U.sortBy((state.dictations || []).filter((d) => segList(d).length && E.progressOf(d).done < segList(d).length), (d) => d.updatedAt || d.createdAt || '', -1)[0] || null;
   }
 
+  /**
+   * gy-chep-3: chưa có bài chép nhưng đã có buổi học với bài nghe (âm thanh kèm lời thoại): một dòng mời thử, dẫn tới tab Chép chính tả
+   * của buổi đó. Không chen vào phiên đầu (đang làm 8 câu hay học 5 từ); không có buổi nào thì không hiện gì.
+   */
+  function starter(state) {
+    const stage = TA.firstSession && TA.firstSession.stage ? TA.firstSession.stage(state) : 'xong';
+    if (stage === 'lam' || stage === 'tu') return '';
+    const cand = TA.dictationSession && TA.dictationSession.candidates;
+    if (!cand) return '';
+    const ses = U.sortBy(state.sessions || [], (x) => x.date || '', -1).find((x) => cand(state, x).length);
+    if (!ses) return '';
+    return html`<section class="card dict-widget" aria-labelledby="dw-title">
+      <div class="card__head"><h2 class="card__title" id="dw-title">Chép chính tả</h2><a class="link-btn" href="#/dictation">Xem thêm ${TA.icon('arrow-right')}</a></div>
+      <div class="dict-widget__rows"><div class="today-item"><span class="today-item__icon">${TA.icon('headphones')}</span>
+        <div class="today-item__text"><div class="today-item__title">Thử chép chính tả</div><div class="today-item__sub">Nghe từng câu rồi gõ lại</div></div>
+        <a class="btn btn--sm" href="#/session/${ses.id}?tab=dictation">Mở</a></div></div>
+    </section>`;
+  }
+
   TA.registry.widget({
     id: 'dictation-today', order: 55, span: 12,
     render({ state, today }) {
-      if (!(state.dictations || []).length) return '';
+      if (!(state.dictations || []).length) return starter(state);
       const due = D.dueSegments(state, today);
       const open = unfinished(state);
       if (!due.length && !open) return '';
@@ -1438,6 +1505,7 @@
   /** Cho kiểm thử (tools/tests/dictation.test.mjs) và tab buổi học. */
   TA.dictationPage = {
     begin, check, advance, runStats, logMistakes, marksToTimes, unfinished, playable, player, removeRecord, shiftAll, nudge,
+    shadowOpen,
     get run() { return run; }, set run(v) { run = v; },
     setTyped(t) { if (run) run.typed = String(t); },
   };

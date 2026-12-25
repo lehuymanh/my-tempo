@@ -908,7 +908,7 @@
       ${w.mediaError ? V.callout(w.mediaError, { icon: 'alert', tone: 'warn' }) : ''}
       ${m ? mediaInfo(m) : ''}
       <p class="xs muted">${deps.server()
-        ? 'Khi bạn bấm Tạo bài, tệp được chép vào kho tệp trên máy này (du-lieu/tep/). Không gửi lên mạng.'
+        ? 'Tệp chỉ nằm trên máy này, không gửi lên mạng.'
         : 'Khi bạn bấm Tạo bài, tệp được lưu trong trình duyệt (IndexedDB) của máy này. Không gửi lên mạng.'}</p>`;
   }
 
@@ -1232,7 +1232,7 @@
       <header class="page-head">
         <div class="page-head__text">
           <h1 class="page-title">Chép chính tả từ video</h1>
-          <p class="page-lede">Chọn video (hoặc âm thanh) trên máy hoặc một video YouTube, rồi phụ đề hay lời thoại; Nhịp tách câu theo phụ đề, bạn chọn đoạn muốn chép. Tệp chỉ nằm trên máy này.</p>
+          <p class="page-lede">Chọn video hoặc âm thanh, rồi phụ đề. Nhịp tách câu, bạn chọn đoạn muốn chép.</p>
         </div>
       </header>
       ${stepper()}

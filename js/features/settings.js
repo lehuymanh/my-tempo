@@ -482,7 +482,7 @@
             ${field('Tên hiển thị', html`<input class="input" name="name" value="${st.name}" placeholder="Tên của bạn" autocomplete="given-name">`)}
             ${field('Ngày thi dự kiến', html`<input class="input" type="date" name="examDate" value="${st.examDate}">`)}
             ${field('Điểm mục tiêu', html`<input class="input" type="number" name="targetScore" min="10" max="990" step="5" value="${st.targetScore}" required>`, { hint: '10–990, bước 5', required: true })}
-            ${field('Điểm đầu vào', html`<input class="input" type="number" name="baselineScore" min="10" max="990" step="5" value="${st.baselineScore ?? ''}">`, { hint: 'Từ bài kiểm tra đầu khoá' })}
+            ${field('Điểm lúc bắt đầu', html`<input class="input" type="number" name="baselineScore" min="10" max="990" step="5" value="${st.baselineScore ?? ''}">`, { hint: 'Từ bài kiểm tra đầu khoá' })}
             ${field('Mục tiêu Speaking', html`<input class="input" type="number" name="targetSpeaking" min="0" max="200" step="10" value="${st.targetSpeaking ?? 140}">`, { hint: '0–200, bước 10' })}
             ${field('Mục tiêu Writing', html`<input class="input" type="number" name="targetWriting" min="0" max="200" step="10" value="${st.targetWriting ?? 140}">`, { hint: '0–200, bước 10' })}
             <div class="full"><button class="btn btn--primary" type="submit">Lưu</button></div>
@@ -514,7 +514,7 @@
         </section>
 
         <section class="settings-section" id="nhip-hoc">
-          <div><h2>Nhịp học hằng ngày (Nếu–Thì)</h2><p class="muted">Gắn việc học vào một thói quen có sẵn (Gollwitzer, 1999) và đặt mức tối thiểu để giữ nhịp kể cả ngày bận.</p></div>
+          <div><h2>Nhịp học hằng ngày (lời hẹn với chính mình)</h2><p class="muted">Gắn việc học vào một thói quen có sẵn (Gollwitzer, 1999) và đặt mức tối thiểu để giữ nhịp kể cả ngày bận.</p></div>
           <form class="form-grid" data-form="habit" novalidate>
             ${field('Khi nào / sau việc gì', html`<input class="input" name="cue" maxlength="160" value="${st.habit?.cue || ''}" placeholder="vd. Sau bữa tối lúc 20:00">`)}
             ${field('Tôi sẽ làm', html`<input class="input" name="action" maxlength="160" value="${st.habit?.action || ''}" placeholder="vd. Ôn 15 thẻ từ vựng hoặc chép 1 đoạn ngắn">`)}

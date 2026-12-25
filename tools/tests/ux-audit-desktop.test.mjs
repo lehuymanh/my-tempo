@@ -1186,8 +1186,8 @@ test('21. Hợp đồng v7-5 countUp có điều kiện (ctx.animate && TA.motio
     series: [{ name: 'Tổng tích luỹ', color: 'var(--viz-1)', values: [120, 99999] }],
     height: 220,
   });
-  const m = /<text x="([\d.]+)" y="[\d.]+" font-size="11\.5" font-weight="600" fill="var\(--ink\)">Tổng tích luỹ 99999<\/text>/.exec(box.innerHTML);
+  const m = /<text x="([\d.]+)" y="[\d.]+" font-size="12" font-weight="600" fill="var\(--ink\)">Tổng tích luỹ 99999<\/text>/.exec(box.innerHTML);
   assert.ok(m, 'Vẽ được nhãn cuối chuỗi dài');
   const x = Number(m[1]);
-  assert.ok(x + label.length * 6.5 <= W, `Nhãn "${label}" bắt đầu ở x=${x} bị tràn bề rộng SVG W=${W} (pad.r chưa tự nới)`);
+  assert.ok(x + label.length * 7.0 <= W, `Nhãn "${label}" bắt đầu ở x=${x} bị tràn bề rộng SVG W=${W} (pad.r chưa tự nới)`);
 });
