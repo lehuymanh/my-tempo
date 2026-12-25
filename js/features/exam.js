@@ -279,11 +279,11 @@
    * hết, lỗi tệp, chờ bấm phát tiếp: không có.
    */
   /**
-   * Luyện nghe: ba tốc độ của TA.audioLoop (0,75 / 1 / 1,15). Không kèm lặp A–B của audioLoop: lịch phát theo câu có khoảng nghỉ hẹn giờ
+   * Luyện nghe: ba tốc độ (X.RATES, cùng số với thanh tốc độ của quiz). Phòng thi không dùng thanh tốc độ chung của quiz (bài kiểm Q4), cũng không có lặp A–B: lịch phát theo câu có khoảng nghỉ hẹn giờ
    * và đổi tệp, lặp một đoạn sẽ lệch lịch. Thi thật không có (băng luôn tốc độ thường).
    */
   function rateView() {
-    const speeds = (TA.audioLoop && TA.audioLoop.SPEEDS) || [0.75, 1, 1.15];
+    const speeds = X.RATES;
     return html`<span class="exam-rates" role="group" aria-label="Tốc độ băng">${speeds.map((r) => html`<button type="button" class="exam-btn exam-btn--audio exam-rate" data-audio-rate="${r}" aria-pressed="${String(ui.rate === r)}">${String(r).replace('.', ',')}×</button>`)}</span>`;
   }
   function transportView(ex, run, plan) {
@@ -1105,6 +1105,43 @@
     </div>`;
   }
 
+  /**
+   * Dán lời thoại hoặc chữ của đề (C3-11): ở cuối Xem lại, chỉ khi chạy bằng máy chủ (ghi được vào content/), đề đến từ nội dung lớp
+   * (có buổi, có mã bài) và còn thiếu lời thoại hay chữ. Gửi POST /api/mock/fill (cùng lõi `mock fill`): chỉ chữ dán, không ghi đè,
+   * không đụng đáp án. Giải thích từng câu không điền hàng loạt ở đây: sửa từng câu bằng nút "Sửa giải thích" (C3-13).
+   */
+  const FILL_MAX = 1900000; // máy chủ nhận tối đa 2 MB cả thân yêu cầu
+  function fillBox(ex) {
+    if (!(TA.remote && TA.remote.enabled) || !X.contentRef(ex)) return '';
+    const g = X.fillGaps(ex);
+    if (!g.transcript.length && !g.text.length) return '';
+    const miss = [g.transcript.length ? `thiếu lời thoại cho ${g.transcript.length} câu nghe` : '', g.text.length ? `thiếu chữ cho ${g.text.length} câu` : ''].filter(Boolean).join(', ');
+    return html`<section class="card card--roomy exam-fill" aria-labelledby="exam-fill-h">
+      <h2 class="h3" id="exam-fill-h">Dán lời thoại hoặc chữ của đề</h2>
+      <p class="small muted">Đề này ${miss}. Dán chữ từ sách hoặc tệp của bạn: mỗi câu bắt đầu bằng số câu, lời thoại ghi nguyên văn. Nhịp điền vào đúng câu, giữ nguyên chỗ đã có chữ và không đổi đáp án.</p>
+      <form class="stack" data-fill-form novalidate>
+        <label class="field"><span class="field__label">Chữ cần dán</span>
+          <textarea class="input" rows="8" data-fill-text spellcheck="false" placeholder="7. Where is the meeting?&#10;(A) In the lobby.&#10;(B) At nine.&#10;(C) Yes, I did."></textarea></label>
+        <div class="row-wrap">
+          <button type="button" class="btn" data-fill-preview>Xem trước</button>
+          <button type="submit" class="btn btn--primary">Điền vào đề</button>
+        </div>
+        <div data-fill-out aria-live="polite" hidden></div>
+      </form>
+    </section>`;
+  }
+
+  async function postFill(body) {
+    let r;
+    try {
+      r = await fetch('/api/mock/fill', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Nhip': '1' }, body: JSON.stringify(body) });
+    } catch { return { ok: false, error: 'Mất kết nối với máy chủ Nhịp (Nhịp đã tắt? Bấm biểu tượng Nhịp TOEIC để mở lại)' }; }
+    let j = null;
+    try { j = await r.json(); } catch { /* không phải JSON */ }
+    const error = r.status === 401 ? 'Máy chủ Nhịp vừa khởi động lại: hãy tải lại trang (F5).' : (j && j.error) || (r.ok ? '' : `Máy chủ báo lỗi (${r.status})`);
+    return { ...(j || {}), ok: r.ok && !!(j && j.ok), error };
+  }
+
   function answersView(ex, state, attempt, filter, at = X.examAttempts(ex).length - 1, partQ = '') {
     const latest = at === X.examAttempts(ex).length - 1;
     const its = X.items(ex, (attempt.exam && attempt.exam.parts) || null);
@@ -1135,6 +1172,7 @@
           <div class="xl__grid">${cells.map((c) => html`<button type="button" class="xl-cell is-${c.state}${c.marked ? ' is-marked' : ''}" data-goto-q="${c.id}" aria-label="Câu ${c.no}: ${STATE_TEXT[c.state]}${c.marked ? ', đã đánh dấu' : ''}"><span>${c.no}</span>${c.marked ? html`<i aria-hidden="true"></i>` : ''}</button>`)}</div>
         </nav>
       </div>` : V.empty({ icon: 'check', title: 'Không có câu nào trong mục này' })}
+      ${fillBox(ex)}
     </div>`;
   }
 
@@ -1222,7 +1260,9 @@
         return t && q && t.value.trim() !== X.explainOf(get(), q).text.trim();
       });
       if (root.querySelector('.exam-answers')) {
-        ctx.guard(() => (dirtyExplain() ? { title: 'Chưa lưu giải thích', message: 'Bạn đang sửa một giải thích chưa lưu. Rời trang mà không lưu?', confirmLabel: 'Rời trang' } : false), { keepDom: true });
+        const dirtyFill = () => [...root.querySelectorAll('[data-fill-text]')].some((t) => String(t.value || '').trim());
+        ctx.guard(() => (dirtyExplain() ? { title: 'Chưa lưu giải thích', message: 'Bạn đang sửa một giải thích chưa lưu. Rời trang mà không lưu?', confirmLabel: 'Rời trang' }
+          : dirtyFill() ? { title: 'Chữ dán chưa điền', message: 'Bạn đã dán chữ nhưng chưa bấm Điền vào đề. Rời trang mà không điền?', confirmLabel: 'Rời trang' } : false), { keepDom: true });
       }
       ctx.on('click', '[data-explain-edit]', (e, b) => {
         const slot = slotOf(b);
@@ -1257,6 +1297,24 @@
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeExplain(t); }
         else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); t.form.requestSubmit(); }
       });
+      // Dán lời thoại, chữ đề (C3-11): Xem trước (dryRun) và Điền vào đề; kết quả báo tại chỗ, dòng ▲ là chỗ cần đối chiếu
+      const runFill = async (form, dryRun) => {
+        const out = form.querySelector('[data-fill-out]');
+        const say = (lines) => { out.hidden = false; out.innerHTML = String(html`${lines.map((l) => html`<p class="small${String(l).startsWith('▲') ? '' : ' muted'}">${l}</p>`)}`); };
+        const text = String(form.querySelector('[data-fill-text]').value || '');
+        const ref = X.contentRef(get());
+        if (!text.trim()) return say(['Hãy dán chữ của đề trước.']);
+        if (!ref) return say(['Đề này không nằm trong nội dung lớp nên không điền được ở đây.']);
+        if (text.length > FILL_MAX) return say(['Chữ dán quá dài (hơn 1,9 triệu ký tự). Chia làm nhiều lần dán.']);
+        const btns = [...form.querySelectorAll('button')];
+        btns.forEach((b) => { b.disabled = true; });
+        try {
+          const r = await postFill({ sessionId: ref.sessionId, exerciseId: ref.exerciseId, text, ...(dryRun ? { dryRun: true } : {}) });
+          say(r.ok ? X.fillReport(r) : [r.error || 'Không điền được.']);
+        } finally { btns.forEach((b) => { b.disabled = false; }); }
+      };
+      ctx.on('click', '[data-fill-preview]', (e, b) => runFill(b.closest('[data-fill-form]'), true));
+      ctx.on('submit', '[data-fill-form]', (e, f) => { e.preventDefault(); return runFill(f, false); });
       ctx.on('click', '[data-review-part]', (e, b) => ctx.setQuery({ part: b.dataset.reviewPart }));
       // Lưới câu của Xem lại: nhảy tới thẻ câu (id q-<id>) ngay, không cuộn mượt: đề 200 câu dài hàng chục nghìn px nên cuộn mượt mất hơn một giây
       // (thao tác lặp, chuẩn chuyển động cho phép bỏ), và người chọn giảm chuyển động cũng được như vậy. Thẻ nhận tiêu điểm để bàn phím đi tiếp từ đó

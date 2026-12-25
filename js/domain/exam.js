@@ -43,6 +43,7 @@
   // Phút chuẩn khi luyện một Part hoặc một cụm. Nghe cộng đủ 45 phút (độ dài băng từng Part, gồm hướng dẫn và khoảng nghỉ).
   // Đọc cộng đủ 75 phút, chia theo số câu rồi chỉnh để các Part khớp đúng 75: 30 câu → 23, 16 câu → 12, 54 câu → 40.
   const PART_MIN = { 1: 5, 2: 10, 3: 17, 4: 13, 5: 23, 6: 12, 7: 40 };
+  const RATES = [0.75, 1, 1.15];  // tốc độ băng khi Luyện nghe (cùng số với TA.audioLoop.SPEEDS của quiz)
   const EXTRA_STEP = 5;
   const EXTRA_MAX = 12; // thêm tối đa 60 phút
   const PRACTICE_SCOPES = [
@@ -934,6 +935,51 @@
     const d = Number(duration);
     const to = Math.max(0, at + (Number(delta) || 0));
     return Number.isFinite(d) && d > 0 ? Math.min(to, Math.max(0, d - 0.5)) : to;
+  }
+
+  // ---------- Dán lời thoại, chữ đề (C3-11) ----------
+  /**
+   * Chỗ còn thiếu của đề: { transcript: [số câu Part 1–4 chưa có lời đọc, lời thoại], text: [số câu Part 3–7 chưa có chữ (không prompt, không
+   * options)] }. Màn Xem lại chỉ mời dán chữ khi còn chỗ thiếu.
+   */
+  function fillGaps(ex) {
+    const out = { transcript: [], text: [] };
+    for (const it of items(ex, null)) {
+      const q = it.q, part = Number(it.part);
+      if (part >= 1 && part <= 4 && !String(q.transcript || '').trim()) out.transcript.push(it.no);
+      if (part >= 3 && !q.prompt && !(Array.isArray(q.options) && q.options.length)) out.text.push(it.no);
+    }
+    return out;
+  }
+
+  /** Buổi và bài trong content/sessions/ của đề (contentKey "e:<mã buổi>:<mã bài>"); đề tự đặt trong ứng dụng, bài khác: null. */
+  function contentRef(ex) {
+    const m = /^e:([^:]+):([^:]+)$/.exec(String((ex && ex.contentKey) || ''));
+    return m ? { sessionId: m[1], exerciseId: m[2] } : null;
+  }
+
+  /**
+   * Lời báo sau khi dán chữ (kết quả của POST /api/mock/fill): mỗi dòng một ý, dòng bắt đầu bằng ▲ là lưu ý cần đối chiếu. Luôn có dòng
+   * nguồn: chữ do người học dán, máy chưa đối chiếu với đề gốc.
+   */
+  function fillReport(r) {
+    const nos = (l) => (l || []).join(', ');
+    const lines = [];
+    if (r.dryRun) lines.push('Xem trước, chưa ghi gì.');
+    const did = [];
+    if ((r.filled || []).length) did.push(`chữ câu ${nos(r.filled)}`);
+    if ((r.transcribed || []).length) did.push(`lời đọc câu ${nos(r.transcribed)}`);
+    if ((r.scripted || []).length) did.push(`lời thoại câu ${nos(r.scripted)}`);
+    if ((r.assigned || []).length) did.push(`đoạn văn cho câu ${nos(r.assigned)}`);
+    lines.push(did.length ? `${r.dryRun ? 'Sẽ điền' : 'Đã điền'}: ${did.join('; ')}.` : 'Không có câu nào được điền: kiểm tra lại chữ dán (số câu ở đầu mỗi câu, lựa chọn (A) đến (D), chữ có trong đề này).');
+    const kept = (r.skipped || []).filter((x) => /giữ nguyên/.test(x.why || ''));
+    if (kept.length) lines.push(`Giữ nguyên câu ${nos(kept.map((x) => x.no))}: đã có chữ.`);
+    for (const x of (r.skipped || []).filter((y) => !kept.includes(y))) lines.push(`▲ Câu ${x.no}: ${x.why}`);
+    if ((r.unmatched || []).length) lines.push(`▲ Câu ${nos(r.unmatched)} trong chữ dán không có trong đề này.`);
+    for (const n of r.notes || []) lines.push(`▲ ${n}`);
+    if (r.built === false) lines.push(`▲ Đã ghi vào đề nhưng dựng lại nội dung bị lỗi${r.buildError ? `: ${r.buildError}` : ''}.`);
+    lines.push('▲ Nguồn: chữ bạn dán, máy chưa đối chiếu với đề gốc. Đối chiếu trước khi tin.');
+    return lines;
   }
 
   /** Dòng gợi ý cho câu chỉ nghe (Part 1–2): ô chỉ có chữ cái, nên nói rõ có mấy ô (A–C hoặc A–D). */
@@ -1884,7 +1930,7 @@
 
   TA.exam = {
     EXPLAIN_MAX, explainOf, setExplain, reviewState, reviewKeep, reviewParts, reviewList, reviewCells, modeHint, READING_MINUTES, GAP, PART_MIN, EXTRA_STEP, EXTRA_MAX, PRACTICE_SCOPES, LAST_MINUTE, MINI, parseCau,
-    cleanParts, partsFromPick, scopeParts, scopeById, scopeLabel, toggleStrike, seekTarget, spokenHint, practiceTime, history,
+    cleanParts, partsFromPick, scopeParts, scopeById, scopeLabel, RATES, toggleStrike, seekTarget, spokenHint, fillGaps, contentRef, fillReport, practiceTime, history,
     items, screenIdxs, partOf, optionCount, counts, applicable, examFirst, routeFor, isAnswerSheet, paperOf, mediaSrc, rules, readingMinutes,
     listeningPlan, audioDriven, cuesOf, cueIndexAt, currentCue, playingIdxs, replaySegment, tapeFollow, audioPoint, setAudioAt,
     TAPE_START, screenKey, audioRegion, followAt, screenPlace, navAudio,

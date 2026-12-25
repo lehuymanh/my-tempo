@@ -568,3 +568,6 @@ body:has(.exam.is-running) .app-header { display: none; }
   .exam-attempt:hover { background: var(--surface-2); text-decoration: none; }
 }
 .exam-attempt:focus-visible { outline-offset: -2px; }
+
+/* Xem lại: ô dán lời thoại, chữ của đề (chỉ khi chạy bằng máy chủ) */
+.exam-fill { margin-top: var(--sp-6); }

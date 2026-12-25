@@ -18,7 +18,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const text = (safe) => String(safe).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
 const CORE = ['js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/markdown.js', 'js/core/icons.js', 'js/core/events.js',
-  'js/core/storage.js', 'js/core/store.js', 'js/core/registry.js'];
+  'js/core/storage.js', 'js/core/store.js', 'js/core/remote.js', 'js/core/registry.js'];
 const DOMAIN = ['js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js',
   'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/stats.js', 'js/domain/content-sync.js', 'js/domain/seed.js', 'js/domain/exam.js'];
 
@@ -38,11 +38,11 @@ class FakeAudio {
   set currentTime(v) { this._t = v; }
 }
 
-/** keys: gom trình nghe phím (document.addEventListener). */
-function load(keys = []) {
+/** keys: gom trình nghe phím (document.addEventListener); fetchFn: thay fetch của trang. */
+function load(keys = [], fetchFn = undefined) {
   const window = { addEventListener() {}, TA_CONTENT: null };
   const ctx = vm.createContext({
-    window, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, Blob: class {}, Audio: FakeAudio,
+    window, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, Blob: class {}, Audio: FakeAudio, fetch: fetchFn,
     localStorage: { getItem: () => null, setItem() {} }, location: { hash: '', protocol: 'file:', pathname: '/nhip/index.html' },
     document: { querySelector: () => null, querySelectorAll: () => [], body: null, addEventListener: (ev, fn) => { if (ev === 'keydown') keys.push(fn); }, removeEventListener() {} },
   });
@@ -335,3 +335,108 @@ test('Thi thật: không có nút, ô, hay lời thoại mới của Luyện (g�
   assert.deepEqual(idsOf(room('that', { at: 32 }).out()), ['action:exit', 'answer']);
   assert.deepEqual(idsOf(room('that', { at: 101 }).out()), ['action:exit', 'answer', 'cmd:ask', 'cmd:mark', 'cmd:next', 'cmd:review']);
   });
+
+// ---------- C3-11: dán lời thoại, chữ đề ở màn Xem lại ----------
+test('C3-11 (domain): chỗ còn thiếu của đề (lời thoại Part 1–4, chữ Part 3–7) và mã buổi, mã bài từ contentKey', () => {
+  const T = load();
+  const X = T.exam;
+  const ex = examFor(T);
+  const g = JSON.parse(JSON.stringify(X.fillGaps(ex)));
+  assert.deepEqual(g, { transcript: [], text: [] }, 'đề mẫu đã có lời thoại và chữ');
+  const bare = { ...ex, questions: ex.questions.map((q) => (q.no === 7 || q.no === 32 ? { ...q, transcript: undefined } : q.no === 102 ? { ...q, prompt: undefined, options: undefined } : q)) };
+  assert.deepEqual(JSON.parse(JSON.stringify(X.fillGaps(bare))), { transcript: [7, 32], text: [102] });
+  assert.deepEqual(JSON.parse(JSON.stringify(X.contentRef({ contentKey: 'e:2026-10-12-de-thi-ets-2024-test-1:de-1' }))), { sessionId: '2026-10-12-de-thi-ets-2024-test-1', exerciseId: 'de-1' });
+  assert.equal(X.contentRef({ contentKey: 'v:abc' }), null);
+  assert.equal(X.contentRef({}), null, 'đề tự đặt trong ứng dụng không có buổi để ghi');
+  const rep = X.fillReport({ ok: true, dryRun: false, filled: [101], transcribed: [7], scripted: [32, 33], assigned: [], skipped: [{ no: 9, why: 'đã có lời đọc (transcript; giữ nguyên, thay bằng --overwrite khi người học yêu cầu)' }], unmatched: [500], notes: ['khối thiếu'] });
+  const all = rep.join('\n');
+  assert.match(all, /Đã điền: chữ câu 101; lời đọc câu 7; lời thoại câu 32, 33/);
+  assert.match(all, /Giữ nguyên câu 9/);
+  assert.match(all, /▲ .*khối thiếu/);
+  assert.match(all, /▲ .*500/, 'số câu không có trong đề');
+  assert.match(all, /▲ Nguồn: chữ bạn dán/);
+  assert.match(X.fillReport({ ok: true, dryRun: true, filled: [], transcribed: [], scripted: [], assigned: [], skipped: [], unmatched: [], notes: [] }).join('\n'), /Xem trước, chưa ghi gì[\s\S]*Không có câu nào được điền/);
+});
+
+/** Màn Xem lại của đề có contentKey; server: bật chế độ máy chủ. */
+function reviewRoom({ server = true, gaps = true, fetchFn } = {}) {
+  const T = load([], fetchFn);
+  T.remote.enabled = server;
+  const ex = examFor(T);
+  ex.contentKey = 'e:2026-10-12-de-thu:de-1';
+  if (gaps) ex.questions = ex.questions.map((q) => (q.no === 7 ? { ...q, transcript: undefined } : q));
+  const s = T.store.defaults();
+  s.exercises.push(ex);
+  T.store.get = () => s;
+  T.store.update = (fn) => { fn(s); };
+  ex.examRun = T.exam.begin(ex, { mode: 'luyen', now: T0 });
+  ex.examRun.answers = { q101: { chosen: 0 } };
+  T.exam.finish(s, ex, T0 + 60000);
+  const page = T.registry.pages().find((p) => p.id === 'exam');
+  const handlers = {};
+  const root = { querySelector: () => null, querySelectorAll: () => [] };
+  const ctx = { state: s, params: { id: ex.id }, query: { view: 'review' }, on: (ev, sel, fn) => { handlers[`${ev} ${sel}`] = fn; }, cleanup() {}, navigate() {}, setQuery() {}, guard() {}, rerender() {} };
+  const out = () => String(page.render(ctx));
+  page.mount(root, ctx);
+  return { T, ex, out, handlers };
+}
+
+test('C3-11: Xem lại có ô dán chữ chỉ khi chạy bằng máy chủ, đề từ nội dung lớp, và còn thiếu lời thoại hay chữ', () => {
+  const on = reviewRoom().out();
+  assert.match(on, /data-fill-form/);
+  assert.match(text(on), /Dán lời thoại hoặc chữ của đề/);
+  assert.match(text(on), /thiếu lời thoại cho 1 câu/);
+  assert.doesNotMatch(reviewRoom({ server: false }).out(), /data-fill-form/, 'mở bằng file://: không có máy chủ để ghi');
+  assert.doesNotMatch(reviewRoom({ gaps: false }).out(), /data-fill-form/, 'đề đủ chữ: không cần');
+  const T = load();
+  T.remote.enabled = true;
+  const ex = examFor(T); // không có contentKey
+  const s = T.store.defaults();
+  s.exercises.push(ex);
+  T.store.get = () => s;
+  ex.questions = ex.questions.map((q) => (q.no === 7 ? { ...q, transcript: undefined } : q));
+  ex.examRun = T.exam.begin(ex, { mode: 'luyen', now: T0 });
+  T.exam.finish(s, ex, T0 + 1000);
+  const out = String(T.registry.pages().find((p) => p.id === 'exam').render({ state: s, params: { id: ex.id }, query: { view: 'review' } }));
+  assert.doesNotMatch(out, /data-fill-form/, 'đề tự đặt trong ứng dụng không có buổi trong content/');
+});
+
+test('C3-11: Xem trước, Điền vào đề gửi đúng một yêu cầu POST /api/mock/fill có X-Nhip, chỉ chữ dán; kết quả có dòng ▲ nguồn; lỗi hiện tiếng Việt', async () => {
+  const calls = [];
+  const fetchFn = async (url, init) => { calls.push({ url, init }); return { ok: true, status: 200, json: async () => ({ ok: true, dryRun: JSON.parse(init.body).dryRun === true, filled: [], transcribed: [7], scripted: [], assigned: [], skipped: [], unmatched: [], notes: [] }) }; };
+  const R = reviewRoom({ fetchFn });
+  const out = { innerHTML: '', hidden: true, setAttribute() {} };
+  const btns = [];
+  const form = {
+    querySelector: (sel) => (sel === '[data-fill-text]' ? { value: '7. Where?\n(A) a\n(B) b\n(C) c' } : sel === '[data-fill-out]' ? out : { disabled: false }),
+    querySelectorAll: () => btns,
+  };
+  await R.handlers['click [data-fill-preview]']({}, { closest: () => form });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/api/mock/fill');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers['X-Nhip'], '1');
+  assert.equal(calls[0].init.credentials, 'same-origin');
+  const body = JSON.parse(calls[0].init.body);
+  assert.deepEqual(body, { sessionId: '2026-10-12-de-thu', exerciseId: 'de-1', text: '7. Where?\n(A) a\n(B) b\n(C) c', dryRun: true });
+  assert.match(out.innerHTML, /Xem trước, chưa ghi gì/);
+  assert.match(out.innerHTML, /▲ Nguồn: chữ bạn dán/);
+  await R.handlers['submit [data-fill-form]']({ preventDefault() {} }, form);
+  assert.equal(calls.length, 2);
+  assert.equal(JSON.parse(calls[1].init.body).dryRun, undefined, 'điền thật: không gửi dryRun');
+  assert.doesNotMatch(out.innerHTML, /Xem trước, chưa ghi gì/);
+  assert.match(out.innerHTML, /Đã điền: lời đọc câu 7/);
+  // chữ trống: không gửi gì
+  form.querySelector = (sel) => (sel === '[data-fill-text]' ? { value: '   ' } : sel === '[data-fill-out]' ? out : { disabled: false });
+  await R.handlers['submit [data-fill-form]']({ preventDefault() {} }, form);
+  assert.equal(calls.length, 2);
+  assert.match(out.innerHTML, /Hãy dán chữ/);
+  // máy chủ báo lỗi
+  const R2 = reviewRoom({ fetchFn: async () => ({ ok: false, status: 400, json: async () => ({ ok: false, error: 'không có buổi "x"' }) }) });
+  form.querySelector = (sel) => (sel === '[data-fill-text]' ? { value: 'abc' } : sel === '[data-fill-out]' ? out : { disabled: false });
+  await R2.handlers['submit [data-fill-form]']({ preventDefault() {} }, form);
+  assert.match(out.innerHTML, /không có buổi &quot;x&quot;|không có buổi "x"/);
+  const R3 = reviewRoom({ fetchFn: async () => { throw new Error('net'); } });
+  await R3.handlers['submit [data-fill-form]']({ preventDefault() {} }, form);
+  assert.match(out.innerHTML, /Mất kết nối với máy chủ Nhịp/);
+});
