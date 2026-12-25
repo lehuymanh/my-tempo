@@ -285,7 +285,7 @@
     }
 
     const milestones = [
-      { id: 'plan', label: 'Đặt mục tiêu & Nếu–Thì', done: !!(hb.cue && hb.action), detail: hb.cue ? hb.cue : 'Chưa đặt' },
+      { id: 'plan', label: 'Đặt mục tiêu và lời hẹn học', done: !!(hb.cue && hb.action), detail: hb.cue ? hb.cue : 'Chưa đặt' },
       { id: 'rhythm', label: '7 ngày giữ nhịp', done: activeTotal >= 7, detail: `${Math.min(activeTotal, 7)}/7 ngày` },
       { id: 'vocab', label: '100 từ đã nhớ vững', done: mature >= 100, detail: `${mature}/100 từ` },
       { id: 'target', label: `Chạm mốc ${target} điểm`, done: !!(latest && latest.value >= target), detail: latest ? `${latest.value}/${target}` : 'Chưa thi thử' },

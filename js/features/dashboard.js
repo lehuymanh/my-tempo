@@ -92,18 +92,18 @@
             ${exam ? html`<span>${TA.icon('cap')}${exam.days > 0 ? `Còn ${exam.days} ngày đến kỳ thi` : exam.days === 0 ? 'Hôm nay là ngày thi' : 'Kỳ thi đã qua'}</span>` : html`<a href="#/settings">${TA.icon('cap')}Đặt ngày thi</a>`}
             <span>${TA.icon('target')}Mục tiêu ${target} điểm</span>
             <span>${TA.icon('flame')}${TA.stats.streak(state, today)} ngày liên tục</span>
-            <span class="hero__rhythm${tp.done ? ' is-done' : ''}">${TA.icon(tp.done ? 'check' : 'clock')}${tp.done ? `Đã giữ nhịp hôm nay (~${tp.minutes} phút)` : `Nhịp tối thiểu: ${tp.minMinutes} phút`}</span>
+            <span class="hero__rhythm${tp.done ? ' is-done' : ''}">${TA.icon(tp.done ? 'check' : 'clock')}${tp.done ? `Đã giữ nhịp hôm nay (~${tp.minutes} phút)` : `Mỗi ngày ít nhất ${tp.minMinutes} phút`}</span>
           </div>
           <div class="habit-bar">
             <span class="habit-bar__text">${hb.cue && hb.action
-              ? html`<b>Nếu–Thì:</b> Khi ${hb.cue}, tôi sẽ ${hb.action} (${hb.minMinutes} phút).`
-              : 'Kế hoạch Nếu–Thì giúp giữ nhịp học đều mà không phụ thuộc ý chí.'}</span>
-            <button type="button" class="btn btn--sm${hb.cue && hb.action ? ' btn--ghost' : ''}" data-action="edit-habit">${hb.cue && hb.action ? 'Sửa' : html`${TA.icon('clock')}Đặt Nếu–Thì`}</button>
+              ? html`<b>Lời hẹn:</b> Khi ${hb.cue}, tôi sẽ ${hb.action} (${hb.minMinutes} phút).`
+              : 'Hẹn trước một việc quen thuộc để nhớ học, ví dụ: sau bữa tối thì ôn thẻ 5 phút.'}</span>
+            <button type="button" class="btn btn--sm${hb.cue && hb.action ? ' btn--ghost' : ''}" data-action="edit-habit">${hb.cue && hb.action ? 'Sửa' : html`${TA.icon('clock')}Đặt lời hẹn`}</button>
           </div>
           <ol class="today-list">${items}</ol>
         </div>
         <aside class="score-card" aria-label="Điểm số và cột mốc">
-          <div class="row"><span class="stat__label">${latest?.date ? `Thi thử gần nhất · ${U.fmtDate(latest.date, 'short')}` : 'Điểm đầu vào'}</span></div>
+          <div class="row"><span class="stat__label">${latest?.date ? `Thi thử gần nhất · ${U.fmtDate(latest.date, 'short')}` : 'Điểm lúc bắt đầu'}</span></div>
           <div class="score-card__value">${latest ? html`<span data-count-score="${latest.value}">${latest.value}</span>` : '—'}<small>/ 990${latest?.date ? ' · ước tính' : ''}</small></div>
           ${latest ? html`
             <div class="score-track">
@@ -414,9 +414,9 @@
       </label>
       <div class="callout callout--quiet small" data-habit-preview></div>
     </form>`;
-    const foot = html`<button type="button" class="btn btn--ghost" data-close>Huỷ</button><button type="submit" form="habit-form" class="btn btn--primary">Lưu kế hoạch</button>`;
+    const foot = html`<button type="button" class="btn btn--ghost" data-close>Huỷ</button><button type="submit" form="habit-form" class="btn btn--primary">Lưu lời hẹn</button>`;
     TA.ui.panel({
-      title: 'Kế hoạch Nếu–Thì',
+      title: 'Lời hẹn học mỗi ngày',
       body,
       foot,
       onMount(el, api) {
@@ -456,7 +456,7 @@
             s.settings.onboarded = true;
           });
           api.close();
-          TA.ui.toast('Đã lưu kế hoạch Nếu–Thì');
+          TA.ui.toast('Đã lưu lời hẹn');
         });
       },
     });
