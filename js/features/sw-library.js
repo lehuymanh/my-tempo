@@ -470,6 +470,7 @@
   function renderLibraryShell() {
     return html`
       <div class="stack sw-library-wrap">
+        <div data-sw-queue-resume hidden></div>
         <!-- GY-NV-1: danh sách đề là việc chính nên nằm trước; khối Thêm đề gập lại thành một nút, tự mở khi
              máy chưa có đề, khi đang có việc chạy, hoặc khi vừa chọn tệp (mountLibrary: openAdd) -->
         <details class="sw-add" data-sw-add>
@@ -1444,6 +1445,21 @@
     ctx.on('click', '[data-sw-refresh]', () => loadExams());
 
     // ---- Luyện nối tiếp ----
+    // Còn danh sách chưa xong thì đầu thư viện có lối làm tiếp (danh sách lưu theo thẻ trình duyệt).
+    const syncResume = () => {
+      const box = $('[data-sw-queue-resume]');
+      if (!box) return;
+      const q = TA.swQueue.load();
+      const s = q ? TA.swQueue.summary(q) : null;
+      if (!s || !s.left) { box.hidden = true; box.innerHTML = ''; return; }
+      box.hidden = false;
+      box.innerHTML = String(html`
+        <div class="card card--pad-sm row-wrap sw-queue-resume" data-sw-queue-resume-card>
+          <span class="small"><strong>Danh sách đang làm:</strong> đã nộp ${s.done} trên ${s.total} đề.</span>
+          <a class="btn btn--primary btn--sm" href="#/sw/practice" data-sw-queue-resume-link>${TA.icon('play')}Làm tiếp</a>
+        </div>`);
+    };
+    syncResume();
     const focusPick = (selector) => {
       const el = selector ? root.querySelector(selector) : null;
       if (el && typeof el.focus === 'function') el.focus();

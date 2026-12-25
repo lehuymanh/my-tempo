@@ -129,6 +129,11 @@
     let q = Q.load();
     if (!q || !Q.positionOf(q, examId)) return null;
     const st = Q.statusOf(q, examId);
+    if (st === 'done') {
+      // Tải lại hoặc bấm Tiến vào đề đã nộp: đưa về danh sách, ở đó có đề kế tiếp.
+      TA.router.navigate('/sw/practice', { replace: true });
+      return null;
+    }
     if (st !== 'wait' && st !== 'doing') return null;
     q = Q.setActive(q, examId);
     Q.save(q);
@@ -141,6 +146,23 @@
       exit.setAttribute('title', 'Về danh sách luyện nối tiếp');
     }
     return { label };
+  }
+
+  /** Đề lỗi tải giữa chừng: thẻ lỗi thêm lối "Bỏ qua đề này" và về danh sách (chỉ khi đang trong danh sách). */
+  function errorActions() {
+    return html`
+      <button type="button" class="btn btn--sm" data-sw-queue-skip>${TA.icon('arrow-right')}Bỏ qua đề này</button>
+      <a class="btn btn--ghost btn--sm" href="#/sw/practice">Về danh sách nối tiếp</a>`;
+  }
+
+  /** Ghi đề này là bỏ qua (kèm lý do) rồi sang đề kế; hết đề thì về danh sách. */
+  function skip(examId, why) {
+    let q = Q.load();
+    if (!q || !Q.positionOf(q, examId)) { TA.router.navigate('/sw/practice', { replace: true }); return; }
+    q = Q.markSkipped(q, examId, why || 'Không tải được đề');
+    Q.save(q);
+    const next = Q.nextPending(q);
+    TA.router.navigate(next ? Q.practicePath(next) : '/sw/practice', { replace: true });
   }
 
   function renderAfterSubmit(q, examId, reviewHref, notes) {
@@ -222,7 +244,7 @@
     return true;
   }
 
-  TA.swQueueUi = { join, finish };
+  TA.swQueueUi = { join, finish, errorActions, skip };
 
   TA.registry.page({
     id: 'sw-practice-queue',

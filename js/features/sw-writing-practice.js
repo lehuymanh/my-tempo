@@ -404,7 +404,7 @@
       };
 
       const setSaveLabel = (text) => {
-        if (saveStateEl) saveStateEl.textContent = text || '';
+        if (saveStateEl) saveStateEl.textContent = runState === 'done' ? '' : (text || '');
       };
 
       function activeSeconds(q) {
@@ -1023,6 +1023,7 @@
           if (inQueue && TA.swQueueUi.finish({ examId, sessionId, stageEl, reviewHref: reviewPath })) {
             setHeading(exam.title, 'Đã nộp bài viết');
             setPhase('Đã nộp', 'outline');
+            setSaveLabel('');
             TA.ui.toast('Đã nộp bài Writing.');
             return;
           }
@@ -1210,12 +1211,13 @@
               ${TA.sw.engineInstallHint(err && (err.userMessage || err.message)) ? html`<p class="small muted">${TA.sw.engineInstallHint(err && (err.userMessage || err.message))}</p>` : ''}
               <div class="row-wrap">
                 <button type="button" class="btn btn--primary btn--sm" data-sw-wr-reload>${TA.icon('repeat')}Thử lại</button>
-                <a class="btn btn--ghost btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+                ${inQueue ? TA.swQueueUi.errorActions() : html`<a class="btn btn--ghost btn--sm" href="#/sw">Về Nói &amp; Viết</a>`}
               </div>
             </section>`);
         }
       });
       }
+      ctx.on('click', '[data-sw-queue-skip]', () => { if (inQueue) TA.swQueueUi.skip(examId, 'Không tải được đề'); });
       ctx.on('click', '[data-sw-wr-reload]', () => {
         if (runState !== 'error' || exam) return;
         runState = 'ready';

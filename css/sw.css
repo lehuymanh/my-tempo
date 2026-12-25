@@ -2865,3 +2865,4 @@
 .sw-queue-pos { font-weight: 600; }
 .sw-queue-next { border-left: 3px solid var(--accent); }
 .sw-queue-go { max-width: 100%; height: auto; min-height: 40px; padding-block: var(--sp-2); white-space: normal; text-align: left; }
+.sw-queue-resume { align-items: center; justify-content: space-between; border-left: 3px solid var(--accent); }

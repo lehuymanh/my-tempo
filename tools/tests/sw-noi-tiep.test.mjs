@@ -178,3 +178,102 @@ test('sw-queue: index.html và tools/test.mjs nạp sw-queue.js trước các t�
   const t = fs.readFileSync(path.join(ROOT, 'tools/test.mjs'), 'utf8');
   assert.ok(t.includes("'js/domain/sw-queue.js'"), 'tools/test.mjs FILES thiếu sw-queue.js');
 });
+
+// ---- Phần giao diện của phòng luyện: join / finish / skip với DOM giả ----
+function loadUi({ exams = [], examsFail = false } = {}) {
+  const base = loadQueue();
+  const nav = [];
+  const TA = base.window.TA;
+  TA.icon = () => '';
+  TA.router = { navigate: (p, o) => { nav.push({ p, o }); } };
+  TA.registry = { page() {} };
+  TA.sw = { enabled: true, api: { get: async () => { if (examsFail) throw new Error('mạng'); return exams; } } };
+  const ctx = vm.createContext({ window: base.window, console, JSON, Math, Date, Array, Object, Map, Set, String, Promise, encodeURIComponent, CSS: { escape: (s) => s } });
+  for (const f of ['js/core/html.js', 'js/features/sw-practice-queue.js']) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  }
+  return { ...base, nav, Ui: TA.swQueueUi };
+}
+function fakeStage() {
+  const handlers = [];
+  const st = {
+    hidden: true, innerHTML: '', isConnected: true,
+    querySelector: () => null,
+    addEventListener: (t, fn) => handlers.push(fn),
+    contains: () => true,
+  };
+  st.click = async (attr) => {
+    const hit = { hasAttribute: (a) => a === attr, disabled: false };
+    for (const h of handlers) await h({ target: { closest: () => hit } });
+  };
+  return st;
+}
+const fakeRoot = () => ({ querySelector: () => null });
+
+test('sw-queue-ui: đề đã nộp mà vào lại bằng queue=1 thì về danh sách, không hiện màn chuẩn bị thường', () => {
+  const { Q, Ui, nav } = loadUi();
+  let q = Q.create([pack('a'), pack('b')]);
+  q = Q.markDone(q, 'a', 's1');
+  Q.save(q);
+  assert.equal(Ui.join('a', { queue: '1' }, fakeRoot()), null);
+  assert.equal(nav.length, 1);
+  assert.equal(nav[0].p, '/sw/practice');
+  assert.equal(nav[0].o.replace, true);
+  // đề còn chờ thì vào bình thường
+  assert.ok(Ui.join('b', { queue: '1' }, fakeRoot()));
+  assert.equal(nav.length, 1);
+  // đường cũ (không queue=1) không đụng gì
+  assert.equal(Ui.join('a', {}, fakeRoot()), null);
+  assert.equal(nav.length, 1);
+});
+
+test('sw-queue-ui: nộp xong chỉ hiện thẻ, một lần bấm chỉ sang một đề', async () => {
+  const { Q, Ui, nav } = loadUi({ exams: [pack('a'), pack('b'), pack('c')] });
+  Q.save(Q.create([pack('a'), pack('b'), pack('c')]));
+  const stage = fakeStage();
+  assert.equal(Ui.finish({ examId: 'a', sessionId: 's1', stageEl: stage, reviewHref: '/sw/review/s1' }), true);
+  assert.match(stage.innerHTML, /Sang đề tiếp theo/);
+  assert.match(stage.innerHTML, /Dừng ở đây/);
+  assert.equal(nav.length, 0, 'không tự nhảy');
+  await Promise.all([stage.click('data-sw-queue-next'), stage.click('data-sw-queue-next')]);
+  assert.equal(nav.length, 1);
+  assert.match(nav[0].p, /^\/sw\/speaking\/b\?queue=1|pack%3Ab|speaking\/b/);
+});
+
+test('sw-queue-ui: đề bị xoá giữa chừng thì bỏ qua kèm lời báo; Dừng ở đây về danh sách', async () => {
+  const { Q, Ui, nav } = loadUi({ exams: [pack('a'), pack('c')] });
+  Q.save(Q.create([pack('a'), pack('b'), pack('c')]));
+  const stage = fakeStage();
+  Ui.finish({ examId: 'a', sessionId: 's1', stageEl: stage, reviewHref: '/sw/review/s1' });
+  await stage.click('data-sw-queue-next');
+  assert.equal(nav.length, 0, 'có lời báo thì dừng lại cho đọc');
+  assert.match(stage.innerHTML, /Đã bỏ qua/);
+  await stage.click('data-sw-queue-next');
+  assert.match(nav[0].p, /c\?queue=1/);
+  await stage.click('data-sw-queue-stop');
+  assert.equal(nav[1].p, '/sw/practice');
+});
+
+test('sw-queue-ui: đề lỗi tải thì có nút bỏ qua, ghi bỏ qua rồi sang đề kế', () => {
+  const { Q, Ui, nav } = loadUi();
+  Q.save(Q.create([pack('a'), pack('b'), pack('c')]));
+  assert.match(String(Ui.errorActions()), /Bỏ qua đề này/);
+  assert.match(String(Ui.errorActions()), /#\/sw\/practice/);
+  Ui.skip('a', 'Không tải được đề');
+  const q = Q.load();
+  assert.equal(Q.statusOf(q, 'a'), 'skipped');
+  assert.match(nav[0].p, /b\?queue=1/);
+  Ui.skip('b'); Ui.skip('c');
+  assert.equal(nav[2].p, '/sw/practice');
+});
+
+test('thư viện có lối làm tiếp và phòng Writing/Speaking nối vào đúng chỗ', () => {
+  const lib = fs.readFileSync(path.join(ROOT, 'js/features/sw-library.js'), 'utf8');
+  assert.match(lib, /data-sw-queue-resume-link/);
+  assert.match(lib, /href="#\/sw\/practice"/);
+  for (const f of ['sw-speaking-practice.js', 'sw-writing-practice.js']) {
+    const src = fs.readFileSync(path.join(ROOT, 'js/features', f), 'utf8');
+    assert.match(src, /swQueueUi\.errorActions\(\)/, f);
+    assert.match(src, /swQueueUi\.skip\(/, f);
+  }
+});

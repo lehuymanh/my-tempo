@@ -1799,6 +1799,7 @@
 
       // ---- Events ----
       ctx.on('click', '[data-sw-sp-init-mic]', () => initMic());
+      ctx.on('click', '[data-sw-queue-skip]', () => { if (inQueue) TA.swQueueUi.skip(examId, 'Không tải được đề'); });
       ctx.on('click', '[data-sw-sp-begin]', () => startExam());
       ctx.on('click', '[data-sw-sp-restart]', () => {
         if (runState !== 'error' || !exam || !cfg) return;
@@ -1925,7 +1926,7 @@
               <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tải được đề Speaking</h2>
               <p class="small">${(err && (err.userMessage || err.message)) || 'Không tìm thấy đề.'}</p>
               <div class="row-wrap">
-                <a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+                ${inQueue ? TA.swQueueUi.errorActions() : html`<a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a>`}
               </div>
             </section>`);
         }
