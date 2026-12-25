@@ -1473,7 +1473,7 @@ export function describeMock(r, { dim: d = dim, yellow: y = yellow, green: g = g
     if (r.paper || r.layout !== 'none') tips.push(`điền chữ đề (tuỳ chọn): node tools/content.mjs mock fill ${r.sessionId} ${r.exerciseId} <tệp đề>`);
     if (r.layout === 'none' && (r.hasListening ?? r.scope !== 'R')) tips.push(`thêm tệp nghe sau: node tools/content.mjs mock audio ${r.sessionId} ${r.exerciseId} <tệp…>`);
     if (r.layout === 'single' || r.layout === 'tapes') tips.push(`mốc câu tự động (tuỳ chọn): node tools/content.mjs mock cues ${r.sessionId} ${r.exerciseId} --dry-run`);
-    tips.push('npm run check (build + test); node tools/content.mjs clean khi xong');
+    tips.push('npm run build; node tools/content.mjs clean khi xong');
     L.push(d(`Tiếp theo: ${tips.join(' · ')}`));
   }
   return L;
@@ -1491,7 +1491,7 @@ export function describeAudio(r, { dim: d = dim, yellow: y = yellow, green: g = 
     L.push(`    ${c.ref}: ${c.url}${c.replaced ? y(' (thay tệp cũ)') : ''}${f.copied === null ? d(' (sẽ chép)') : f.copied ? '' : d(' (đã có tệp giống hệt, không chép lại)')}`);
   });
   for (const w of r.warnings) L.push(y(`▲ ${w}`));
-  if (!r.dryRun) L.push(d(`Tiếp theo: mốc câu tự động (tuỳ chọn): node tools/content.mjs mock cues ${r.sessionId} ${r.exerciseId} --dry-run · npm run check (build + test); node tools/content.mjs clean khi xong`));
+  if (!r.dryRun) L.push(d(`Tiếp theo: mốc câu tự động (tuỳ chọn): node tools/content.mjs mock cues ${r.sessionId} ${r.exerciseId} --dry-run · npm run build; node tools/content.mjs clean khi xong`));
   return L;
 }
 
@@ -1516,7 +1516,7 @@ export function describeCues(r, { dim: d = dim, yellow: y = yellow, green: g = g
     for (const w of t.warnings || []) L.push(y(`  ▲ ${w}`));
   }
   for (const w of r.warnings || []) L.push(y(`▲ ${w}`));
-  if (r.written.length) L.push(d('Tiếp theo: nghe thử vài mốc trong phòng thi (Luyện) · npm run validate · npm run check; node tools/content.mjs clean khi xong'));
+  if (r.written.length) L.push(d('Tiếp theo: nghe thử vài mốc trong phòng thi (Luyện) · npm run validate · npm run build; node tools/content.mjs clean khi xong'));
   return L;
 }
 
@@ -1550,7 +1550,7 @@ export async function cmdMock(argv, io = {}) {
       if (r.unmatched.length) out(yellow(`▲ khối có số câu không có trong bài: ${ranges(r.unmatched)}`));
       for (const n of r.notes) out(yellow(`▲ ${n}`));
       if (!wrote) { err(red('✖ Không điền được câu nào.')); return 1; }
-      if (!r.dryRun) out(dim('Tiếp theo: đọc lại session.json trước khi sửa tay; node tools/content.mjs verify <session-id>; npm run check.'));
+      if (!r.dryRun) out(dim('Tiếp theo: đọc lại session.json trước khi sửa tay; node tools/content.mjs verify <session-id>; npm run build.'));
       return 0;
     }
     if (sub === 'audio') {

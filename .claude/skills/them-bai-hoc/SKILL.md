@@ -26,4 +26,4 @@ Yêu cầu: $ARGUMENTS
 - [ ] Đáp án qua `answers` đúng `--source`; không bịa.
 - [ ] `dict` mặc định offline (`data/tu-dien-loi.js`); chỉ `--online`, `ipa`, `audio`, `image` khi người học đồng ý.
 - [ ] Chép chính tả theo `docs/agent/chep-chinh-ta.md`; đề thi theo `docs/agent/de-thi.md`.
-- [ ] Chạy `npm run check`, rồi `node tools/content.mjs clean`; báo cáo mục 8 `docs/agent/them-bai-hoc.md` (hỏi xoá inbox nếu còn).
+- [ ] `verify <session-id>` (có tệp gốc) và `npm run build` 0 lỗi, rồi `node tools/content.mjs clean`; báo cáo mục 8 `docs/agent/them-bai-hoc.md` (hỏi xoá inbox nếu còn).

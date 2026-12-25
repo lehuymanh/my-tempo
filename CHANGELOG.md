@@ -4,6 +4,12 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+### Trợ lý AI đáng tin hơn
+- **Tự bắt đáp án chép sai:** mỗi lần trợ lý sửa buổi học, đáp án ghi là lấy từ tài liệu được so ngay với khoá trong tệp gốc. Khác khoá thì báo lỗi; không so được thì nói rõ là chưa so.
+- **Qua MCP** (Claude Desktop…): trợ lý được nhắc viết lời giải ngay khi lưu bài, và thẻ từ mới có ví dụ làm lộ đáp án bài tập thì tự bỏ ví dụ đó.
+- **Thêm bài nhanh hơn:** chỉ thêm nội dung thì trợ lý chạy kiểm nội dung và đối chiếu tệp gốc, không chạy cả bộ kiểm thử của ứng dụng.
+- **Bộ đo (eval):** S7 kiểm được việc hỏi lại; tách "bị chặn quyền" với "làm sai"; thêm kịch bản S16 cho đường MCP.
+
 ## [2.9.0] — 2026-12-24
 
 Bản này sửa 43 lỗi tìm được khi thử Nhịp với vai một người học mới, và cho sửa mindmap ngay trên sơ đồ.

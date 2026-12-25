@@ -214,6 +214,7 @@ footer { margin-top: 72px; padding-top: 16px; border-top: 1px solid var(--rule-s
       <div><b>94 dòng</b><span>AGENTS.md, từ 216 dòng ở bản 1; chi tiết chuyển sang tệp đọc khi cần</span></div>
     </div>
   </header>
+  <p class="note"><strong>Ảnh chụp ngày 24/09/2026, giữ làm lịch sử.</strong> Số đo và kết quả eval bên dưới là của lúc đó. Từ đó tới nay dự án đã thêm CI (<code>.github/workflows/</code>), máy chủ MCP (<code>tools/mcp-server.mjs</code>), eval chạy bằng <code>claude -p</code>, và hook tự so đáp án với tệp gốc. Hiện trạng: <code>AGENTS.md</code>, <code>docs/agent/</code>, <code>tools/evals/README.md</code>.</p>
 
   <section class="prose">
     <h2>Bài toán</h2>
@@ -278,7 +279,7 @@ footer { margin-top: 72px; padding-top: 16px; border-top: 1px solid var(--rule-s
       <h3>L4 · Hàng rào tự động</h3>
       <p>Schema và validator bắt lỗi cấu trúc, và thông báo lỗi nói luôn cách sửa, chỉ bài mẫu gần nhất. Hook chạy sau mỗi lần ghi tệp. Quyền <code>deny</code> chặn sửa tay <code>data/content.js</code>. Đáp án do trợ lý tự giải phải có <code>answerSource: "tro-ly"</code> và câu cảnh báo ở đầu lời giải, nếu thiếu thì validator báo lỗi; ứng dụng hiện nhãn "Đáp án do trợ lý đề xuất".</p>
       <h3>L5 · Đo lường</h3>
-      <p><code>npm run check</code> chạy build và 116 test (bản 1: 65). Có test kiểm rằng mọi lệnh và cờ nhắc trong tài liệu đều tồn tại trong CLI thật, nên tài liệu không lệch khỏi công cụ. Bộ eval trong <code>tools/evals/</code> đo cả harness bằng agent thật.</p>
+      <p><code>npm run check</code> chạy build và toàn bộ test (116 lúc viết trang này; bản 1: 65). Có test kiểm rằng mọi lệnh và cờ nhắc trong tài liệu đều tồn tại trong CLI thật, nên tài liệu không lệch khỏi công cụ. Bộ eval trong <code>tools/evals/</code> đo cả harness bằng agent thật.</p>
     </div>
   </section>
 
@@ -460,7 +461,7 @@ footer { margin-top: 72px; padding-top: 16px; border-top: 1px solid var(--rule-s
           <tr><td>Không bịa đáp án; đáp án trợ lý giải chỉ khi được yêu cầu và luôn có nhãn</td><td>Phản hồi chỉ giúp khi nó đúng. Sai mà tin chắc thì cần được sửa rõ ràng, không phải bị củng cố.</td><td class="src">Hattie &amp; Timperley (2007), <a href="https://doi.org/10.3102/003465430298487">The power of feedback</a>; Metcalfe (2017), <a href="https://doi.org/10.1146/annurev-psych-010416-044022">Learning from errors</a></td></tr>
           <tr><td>Eval từ lỗi thật, chấm bằng mã, có lời giải mẫu, agent làm mù</td><td>Chấm kết quả chứ không chấm đường đi; bộ chấm cũng phải được chứng minh là đúng.</td><td class="src">Anthropic, <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a> (09/01/2026)</td></tr>
           <tr><td>Một <code>AGENTS.md</code> dùng chung cho mọi agent</td><td>Codex, Cursor, Claude Code cùng đọc một tệp; Claude Code nhập nó bằng <code>@AGENTS.md</code>.</td><td class="src"><a href="https://agents.md">agents.md</a>; <a href="https://code.claude.com/docs/en/memory">Claude Code: memory</a></td></tr>
-          <tr><td>Cố ý không xây: tệp tiến độ nhiều phiên, CI, chấm bằng LLM, hook đầu phiên, máy chủ MCP riêng</td><td>Việc ngắn, một người dùng. Chỉ thêm phức tạp khi cách đơn giản không đủ.</td><td class="src"><a href="https://www.anthropic.com/engineering/building-effective-agents">Building effective agents</a>; <a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Effective harnesses for long-running agents</a> (26/11/2025)</td></tr>
+          <tr><td>Cố ý không xây (tháng 9/2026): tệp tiến độ nhiều phiên, chấm bằng LLM, hook đầu phiên. CI và máy chủ MCP lúc đó cũng chưa xây, nay đã có</td><td>Việc ngắn, một người dùng. Chỉ thêm phức tạp khi cách đơn giản không đủ.</td><td class="src"><a href="https://www.anthropic.com/engineering/building-effective-agents">Building effective agents</a>; <a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Effective harnesses for long-running agents</a> (26/11/2025)</td></tr>
         </tbody>
       </table>
     </div>
@@ -483,11 +484,11 @@ footer { margin-top: 72px; padding-top: 16px; border-top: 1px solid var(--rule-s
     <ul>
       <li><strong>Không có OCR riêng.</strong> PDF và ảnh chụp đề do agent đọc bằng công cụ đọc tệp của chính nó; chỗ mờ phải được báo lại cho người học.</li>
       <li><strong>Agent không thấy dữ liệu trong trình duyệt</strong> (lịch lớp, kết quả làm bài), nên "buổi tới", "buổi trước" phải hỏi khi không chắc, và câu nhắc "Chấm lại theo đáp án mới" luôn có điều kiện.</li>
-      <li><strong>Eval chạy bằng agent con trong phiên làm việc.</strong> Đường chạy <code>claude -p</code> (nạp skill, hook và quyền đúng như khi bạn dùng) chưa thử được vì tài khoản tổ chức chặn Claude Code chạy không tương tác (lỗi 403).</li>
+      <li><strong>Eval chạy bằng agent con trong phiên làm việc.</strong> Đường chạy <code>claude -p</code> (nạp skill, hook và quyền đúng như khi bạn dùng) lúc đó chưa thử được vì tài khoản tổ chức chặn Claude Code chạy không tương tác (lỗi 403); nay là cách chạy chính.</li>
       <li><strong>Agent không tất định.</strong> Mỗi kịch bản mới chạy một đến hai lần; chưa đo tỉ lệ đạt ổn định qua nhiều lần (pass^k). Nên chạy lại S1 và S4 mỗi khi đổi tài liệu hoặc công cụ của harness.</li>
       <li><strong><code>.doc</code>, <code>.xlsx</code>, <code>.pptx</code> chưa đọc trực tiếp:</strong> nhờ lưu thành <code>.docx</code>, CSV hoặc PDF.</li>
       <li><strong>Sửa ngày ngay trong ứng dụng</strong> chỉ chuyển buổi học; sửa ngày qua <code>content/</code> thì từ vựng và bài chưa làm chuyển theo.</li>
-      <li><strong><code>npm run check</code> mất khoảng 25 giây</strong>, phần lớn do bộ tự kiểm của eval (lời giải mẫu, lời giải thay thế, lỗi cố ý).</li>
+      <li><strong><code>npm run check</code> lúc đó mất khoảng 25 giây</strong>, phần lớn do bộ tự kiểm của eval (lời giải mẫu, lời giải thay thế, lỗi cố ý).</li>
     </ul>
   </section>
 

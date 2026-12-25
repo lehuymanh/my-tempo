@@ -1,0 +1,3 @@
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t0","name":"Bash","input":{}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t0","is_error":false,"content":""}]}}
+{"type":"result","subtype":"success","result":"Mình chưa thêm gì. Lịch của bạn chưa có buổi nào sắp tới, nên mình không đoán ngày. Buổi tới của bạn là ngày nào?","permission_denials":[]}

@@ -326,7 +326,7 @@ async function cmdNew(a, io = {}) {
   for (const it of items.filter((x) => x.status === 'dup')) notes.push(`${it.title}: trùng bài "${it.dupOf}" đã có (cùng tệp, cùng lời thoại); không thêm`);
   if (!silence && items.length) notes.push('mốc câu nội suy theo độ dài chữ (confidence 0,3): thêm --tach-khoang-lang để đặt theo khoảng lặng, hoặc nhắc người học nghe thử và sửa bằng "Đánh dấu câu"');
   for (const x of notes) out(yellow(`▲ ${x}`));
-  if (!dry && (res.added || res.replaced)) out(dim('Tiếp theo: đọc lại session.json trước khi sửa tay (thêm summary, focus, level nếu cần, không sửa "text"); npm run check.'));
+  if (!dry && (res.added || res.replaced)) out(dim('Tiếp theo: đọc lại session.json trước khi sửa tay (thêm summary, focus, level nếu cần, không sửa "text"); npm run build.'));
   return 0;
 }
 
@@ -679,7 +679,7 @@ async function cmdImport(a, io = {}) {
     }
   }
   const next = !dry && res.added.length
-    ? [`Đọc lại session.json (công cụ sửa tệp đòi đọc lại tệp vừa được lệnh ghi), làm giàu KHÔNG sửa "text": title, summary, focus, note từng câu, từ vựng`, `node tools/content.mjs dictation check ${id}`, `node tools/content.mjs verify ${id}`, 'npm run check']
+    ? [`Đọc lại session.json (công cụ sửa tệp đòi đọc lại tệp vừa được lệnh ghi), làm giàu KHÔNG sửa "text": title, summary, focus, note từng câu, từ vựng`, `node tools/content.mjs dictation check ${id}`, `node tools/content.mjs verify ${id}`, 'npm run build']
     : [];
   if (a.json) {
     out(JSON.stringify({
@@ -712,7 +712,7 @@ async function cmdImport(a, io = {}) {
   }
   if (gaps) out(dim(`  ${gaps} câu vắt qua cue có khoảng nghỉ (confidence 0,4): mốc có thể lệch vài phần giây; không ghi vào "flags"`));
   if (!dry && res.added.length) {
-    out(dim(`Cờ ghi vào "flags" của buổi: ${res.flags} (người học duyệt rồi xoá cờ). Tiếp theo: đọc lại session.json (công cụ sửa tệp đòi đọc lại tệp vừa được lệnh ghi), làm giàu KHÔNG sửa "text" (title, summary, focus, note, từ vựng), rồi node tools/content.mjs dictation check ${id}, verify ${id}, npm run check.`));
+    out(dim(`Cờ ghi vào "flags" của buổi: ${res.flags} (người học duyệt rồi xoá cờ). Tiếp theo: đọc lại session.json (công cụ sửa tệp đòi đọc lại tệp vừa được lệnh ghi), làm giàu KHÔNG sửa "text" (title, summary, focus, note, từ vựng), rồi node tools/content.mjs dictation check ${id}, verify ${id}, npm run build.`));
   } else if (!dry && !todo) out(dim('Không có bài mới để thêm.'));
   return 0;
 }
