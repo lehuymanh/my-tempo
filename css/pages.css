@@ -2908,7 +2908,7 @@ dialog.mm-lightbox-dialog::backdrop {
   background: transparent;
 }
 /* Tô sáng từ đang chọn: trang tối dịu, chỉ còn sáng ô chữ, vùng hình và con số (lỗ khoét mềm mép trong mặt nạ SVG).
-   Cảnh 4800 có mũi tên in sẵn: khung tranh tối nhẹ, ô chữ và vật sáng hẳn. */
+   Tranh 4800 có vật nhỏ hơn khung: khung tranh tối nhẹ, ô chữ và vật sáng hẳn. */
 .vd-spot {
   position: absolute;
   inset: 0;
@@ -2917,10 +2917,13 @@ dialog.mm-lightbox-dialog::backdrop {
   pointer-events: none;
   animation: vd-spot-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-.vd-spot.is-switch { animation-name: vd-spot-swap; }
+/* Đổi từ trên cùng trang: độ tối giữ nguyên, vùng sáng cũ tắt dần trong khi vùng mới sáng dần (không chớp sáng cả trang) */
+.vd-spot.is-switch { animation: none; }
+.vd-spot__out { opacity: 0; }
+.vd-spot.is-switch .vd-spot__in { animation: vd-spot-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.vd-spot.is-switch .vd-spot__out { animation: vd-spot-in 180ms ease-out reverse both; }
 .vd-spot__dim { fill: var(--vd-spot-dim); }
 @keyframes vd-spot-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes vd-spot-swap { from { opacity: 0.6; } to { opacity: 1; } }
 .vd-frame {
   position: absolute;
   border: 1.5px solid var(--accent);
@@ -2936,7 +2939,7 @@ dialog.mm-lightbox-dialog::backdrop {
   height: 100%;
   pointer-events: none;
 }
-.vd-link path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.vd-link__halo, .vd-link__line { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
 .vd-link__halo { stroke: var(--vd-spot-halo); stroke-width: 4.5px; }
 .vd-link__line { stroke: var(--accent); stroke-width: 2px; }
 .vd-spot-box {
@@ -2969,20 +2972,20 @@ dialog.mm-lightbox-dialog::backdrop {
 .vd-nospot { display: flex; align-items: center; gap: 6px; margin: 0; }
 /* Đường vẽ dần từ chữ tới hình (nét SVG, chỉ một nét nhỏ) rồi hiện đầu mũi tên; số trên tranh Oxford nảy nhẹ một lần (chỉ mức đầy đủ).
    Mức nhẹ chỉ mờ vào; mức tắt và giảm chuyển động hiện ngay (trạng thái gốc đã là trạng thái cuối). */
-@keyframes vd-link-draw { from { stroke-dashoffset: 2400; } to { stroke-dashoffset: 0; } }
+@keyframes vd-link-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes vd-mark-pop { 0% { scale: 1; } 45% { scale: 1.22; } 100% { scale: 1; } }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="off"]) .vd-link path:not(.vd-link__head) { stroke-dasharray: 2400; animation: vd-link-draw 280ms cubic-bezier(0.4, 0, 0.2, 1) 70ms both; }
-  :root:not([data-motion="off"]) .vd-link__head { animation: vd-spot-in 90ms ease-out 330ms both; }
+  :root:not([data-motion="off"]) .vd-link__wipe { stroke-dasharray: 1; animation: vd-link-draw 260ms cubic-bezier(0.4, 0, 0.2, 1) 40ms both; }
+  :root:not([data-motion="off"]) .vd-link__head { animation: vd-spot-in 90ms ease-out 260ms both; }
   :root:not([data-motion="subtle"]):not([data-motion="off"]) .vd-mark.is-selected { animation: vd-mark-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) 140ms both; }
-  :root[data-motion="subtle"] .vd-link path:not(.vd-link__head) { stroke-dasharray: none; animation: vd-spot-in 160ms ease-out both; }
-  :root[data-motion="subtle"] .vd-link__head { animation: vd-spot-in 160ms ease-out both; }
+  :root[data-motion="subtle"] .vd-link { animation: vd-spot-in 160ms ease-out both; }
+  :root[data-motion="subtle"] :is(.vd-link__wipe, .vd-link__head) { animation: none; }
 }
-:root[data-motion="off"] .vd-spot,
-:root[data-motion="off"] .vd-spot-box,
-:root[data-motion="off"] .vd-frame { animation: none; }
+:root[data-motion="off"] :is(.vd-spot, .vd-spot.is-switch .vd-spot__in, .vd-spot.is-switch .vd-spot__out, .vd-spot-box, .vd-frame) { animation: none; }
+/* Vẽ lại mà vẫn từ đó (thêm vào sổ, ẩn nghĩa…): đứng yên */
+.vd-canvas.is-still :is(.vd-spot, .vd-spot-box, .vd-frame, .vd-link, .vd-link__wipe, .vd-link__head, .vd-mark) { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  .vd-spot, .vd-spot-box, .vd-frame { animation: none; }
+  :is(.vd-spot, .vd-spot.is-switch .vd-spot__in, .vd-spot.is-switch .vd-spot__out, .vd-spot-box, .vd-frame) { animation: none; }
 }
 .vd-hotspot__dot {
   position: absolute;

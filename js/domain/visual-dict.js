@@ -513,8 +513,7 @@
    *  - label: ô chữ in trên trang [x, y, w, h] (bbox, chỉ khi `pno` là trang của mục)
    *  - picture: { x, y, w, h } vùng hình: `focus` (Oxford) trên trang này, không thì khung tranh cắt của 4800 (crop.box)
    *  - marks: [{ x, y }] chấm số của mục nằm trên trang này
-   *  - printed: true khi cảnh 4800 đã in sẵn mũi tên (xem printedScene): không vẽ đường nối
-   *  - target: { x, y, w, h } đúng vật của từ trong cảnh có mũi tên in sẵn, nhỏ hơn cảnh (tuỳ chọn): vật sáng hẳn, cả cảnh chỉ tối nhẹ
+   *  - target: { x, y, w, h } đúng vật của từ 4800 khi vật nhỏ hơn khung tranh (tuỳ chọn): vật sáng hẳn, phần tranh còn lại chỉ tối nhẹ
    * Toạ độ 0–1 theo trang; mục chưa có toạ độ thì null (ứng dụng ghi rõ "chưa đánh dấu trên tranh").
    */
   function spotOf(entry, pno, cat = current()) {
@@ -534,28 +533,8 @@
     const marks = g ? g.marks.filter((m) => (m.page ?? home) === p).map((m) => ({ x: m.x, y: m.y })) : [];
     if (!label && !picture && !marks.length) return null;
     const target = picture && p === home && entry.target ? cleanFocus(entry.target, home) : null;
-    // Cảnh 4800 đã in sẵn mũi tên từ ô chữ tới vật: Nhịp không vẽ thêm đường, chỉ sáng ô chữ và đúng vật (target)
-    const printed = !!target && printedScene(entry, cat);
-    const part = printed && target.w * target.h < picture.w * picture.h * 0.85 ? target : null;
-    return { label, picture, marks, ...(printed ? { printed: true } : {}), ...(part ? { target: part } : {}) };
-  }
-
-  /**
-   * Cảnh 4800 có mũi tên in sẵn (chấm bi hồng): luật suy từ catalog, không cần nhập lại gói. Khung tranh dùng chung cho từ 2 vật
-   * khác nhau trở lên là cảnh nhiều vật, sách in mũi tên từ ô chữ tới từng vật; khung chỉ có một vật là tranh lẻ, không có mũi tên.
-   * Đối chiếu điểm ảnh hồng trên 778 từ có target: sai khoảng một phần tư, nên nhầm thì chỉ thiếu hoặc thừa
-   * một đường, không bao giờ vẽ đè lên chữ.
-   */
-  function printedScene(entry, cat) {
-    if (!entry || !entry.target || !entry.cropId) return false;
-    const idx = indexOf(cat);
-    const seen = new Set();
-    for (const w of (idx && idx.byPage.get(Number(entry.page))) || []) {
-      if (w.cropId !== entry.cropId || !w.target) continue;
-      seen.add(`${w.target.x},${w.target.y},${w.target.w},${w.target.h}`);
-      if (seen.size > 1) return true;
-    }
-    return false;
+    const part = target && target.w * target.h < picture.w * picture.h * 0.85 ? target : null;
+    return { label, picture, marks, ...(part ? { target: part } : {}) };
   }
 
   // ---------- Viền từ đang chọn và đường nối tới hình ----------
@@ -631,11 +610,12 @@
    * Đường nối cong mềm (Bézier bậc ba) từ viền của từ tới hình: { from, c1, c2, to, dir } (0–1 theo trang; dir là vector đơn vị
    * theo px trang, hướng vào hình) hoặc null. Ra khỏi viền từ vuông góc với cạnh gần hình nhất, tới cách mép hình ARRIVE px
    * và cũng đi vào vuông góc với mép hình. Chọn đường ngắn nhất không cắt chữ, nghĩa hay số của từ khác (lướt qua hình đang
-   * tối thì chịu, tính dài gấp OVER_ART). Từ nằm sát hình (dưới NEAR px), cảnh đã in sẵn mũi tên, không có lối sạch hoặc
-   * phải vòng quá xa thì không vẽ: chỉ sáng ô chữ và hình.
+   * tối thì chịu, tính dài gấp OVER_ART). Từ nằm sát hình (dưới NEAR px), không có lối sạch hoặc phải vòng quá xa thì không vẽ:
+   * chỉ sáng ô chữ và hình. Chỉ sách nối từ với tranh bằng SỐ (Oxford, có `marks`) mới cần đường: sách 4800 in sẵn mũi tên hoặc
+   * đặt tranh ngay cạnh chữ, vẽ thêm thì chồng lên mũi tên in và cắt ngang câu ví dụ.
    */
   function connectorOf(spot, entry, pageData) {
-    if (!spot || spot.printed || !entry || !(spot.picture || (spot.marks && spot.marks.length))) return null;
+    if (!spot || !entry || !(spot.marks && spot.marks.length)) return null;
     const frames = labelFrames(entry, pageData);
     if (!frames.length) return null;
     const { W, H } = pageSize(pageData);

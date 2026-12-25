@@ -27,17 +27,19 @@
     listTop: null,       // { page, top } vị trí cuộn của danh sách từ, giữ qua lần vẽ lại
   };
 
-  // Trang đã có lớp tô sáng ở lần vẽ trước: đổi từ thì lớp mới chỉ chuyển êm từ độ tối cũ, không bật sáng cả trang
-  let spotShown = false;
+  // Vùng sáng ở lần vẽ trước { page, id, holes, scene }: đổi từ trên cùng trang thì trang giữ nguyên độ tối, chỗ cũ tắt dần, chỗ mới sáng dần;
+  // vẽ lại vì việc khác (thêm vào sổ, đổi ẩn nghĩa…) mà vẫn từ đó thì đứng yên, không chạy lại hiệu ứng.
+  let lastSpot = null;
+  const spotMove = (spot, sel, pageData) => (!spot || !lastSpot || lastSpot.page !== pageData.page ? 'new' : lastSpot.id === sel.id ? 'still' : 'switch');
 
   /**
    * Tô sáng từ đang chọn trên trang: làm tối dịu cả trang, khoét sáng ô chữ (kèm ô nghĩa), vùng hình và con số trên tranh, mép sáng mềm.
-   * Cảnh 4800 có mũi tên in sẵn (spot.printed): không vẽ thêm đường; khung tranh chỉ tối nhẹ, ô chữ và vật (spot.target) sáng hẳn.
-   * Chỗ còn lại: một đường cong mềm (connectorOf) có đầu mũi tên chữ V nhỏ. SVG viewBox 0–1000 kéo giãn theo trang.
+   * Tranh 4800 có vật của từ nhỏ hơn khung (spot.target): khung tranh chỉ tối nhẹ, ô chữ và vật sáng hẳn, không vẽ thêm đường.
+   * Oxford: một đường cong mềm (connectorOf) có đầu mũi tên chữ V nhỏ. SVG viewBox 0–1000 kéo giãn theo trang.
    */
-  function renderSpot(spot, sel, pageData) {
-    const switching = spotShown;
-    spotShown = !!spot;
+  function renderSpot(spot, sel, pageData, move = 'new') {
+    const prev = lastSpot;
+    lastSpot = null;
     if (!spot) return '';
     const k = (pageData.w || 1165) / (pageData.h || 1654);
     const PW = pageData.w || 1165, PH = pageData.h || 1654;
@@ -66,27 +68,34 @@
       const a = arm(1), b = arm(-1);
       const d = `M${P(link.from)}C${P(link.c1)} ${P(link.c2)} ${P(link.to)}`;
       const head = `M${f(a[0])} ${f(a[1])}L${f(tip[0])} ${f(tip[1])}L${f(b[0])} ${f(b[1])}`;
+      // Nét được lộ dần bằng mặt nạ: nét không co giãn (non-scaling-stroke) làm hỏng dasharray + pathLength, còn nét mặt nạ thì không
       line = html`<svg class="vd-link" viewBox="0 0 ${PW} ${PH}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <path class="vd-link__halo" d="${d}"></path><path class="vd-link__halo vd-link__head" d="${head}"></path>
-        <path class="vd-link__line" d="${d}"></path><path class="vd-link__line vd-link__head" d="${head}"></path>
+        <defs><mask id="vd-link-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${PW}" height="${PH}"><path class="vd-link__wipe" d="${d}" pathLength="1" fill="none" stroke="#fff" stroke-width="44"></path></mask></defs>
+        <g mask="url(#vd-link-mask)"><path class="vd-link__halo" d="${d}"></path><path class="vd-link__line" d="${d}"></path></g>
+        <g class="vd-link__head"><path class="vd-link__halo" d="${head}"></path><path class="vd-link__line" d="${head}"></path></g>
       </svg>`;
     }
-    const boxed = lit;
-    return html`<svg class="vd-spot${switching ? ' is-switch' : ''}" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    const grey = scene ? String(html`<rect x="${u(scene.x)}" y="${u(scene.y)}" width="${u(scene.w)}" height="${u(scene.h)}" fill="#545454"></rect>`) : '';
+    const black = String(html`<g filter="url(#vd-spot-soft)">
+              ${holes.map((r) => html`<rect x="${u(r.x)}" y="${u(r.y)}" width="${u(r.w)}" height="${u(r.h)}" rx="6" fill="#000"></rect>`)}
+              ${spot.marks.map((m) => html`<ellipse cx="${u(m.x)}" cy="${u(m.y)}" rx="${u(0.028)}" ry="${u(0.028 * k)}" fill="#000"></ellipse>`)}
+            </g>`);
+    lastSpot = { page: pageData.page, id: sel.id, grey, black };
+    const from = move === 'switch' ? prev : null;       // từ vừa rời: vùng sáng cũ tắt dần
+    const sameScene = !!from && from.grey === grey;
+    return html`<svg class="vd-spot${from ? ' is-switch' : ''}" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <defs>
           <filter id="vd-spot-soft" filterUnits="userSpaceOnUse" x="-20" y="-20" width="1040" height="1040"><feGaussianBlur stdDeviation="${(5000 / PW).toFixed(2)} ${(5000 / PH).toFixed(2)}"></feGaussianBlur></filter>
           <mask id="vd-spot-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
             <rect x="0" y="0" width="1000" height="1000" fill="#fff"></rect>
-            ${scene ? html`<rect x="${u(scene.x)}" y="${u(scene.y)}" width="${u(scene.w)}" height="${u(scene.h)}" fill="#545454"></rect>` : ''}
-            <g filter="url(#vd-spot-soft)">
-              ${holes.map((r) => html`<rect x="${u(r.x)}" y="${u(r.y)}" width="${u(r.w)}" height="${u(r.h)}" rx="6" fill="#000"></rect>`)}
-              ${spot.marks.map((m) => html`<ellipse cx="${u(m.x)}" cy="${u(m.y)}" rx="${u(0.028)}" ry="${u(0.028 * k)}" fill="#000"></ellipse>`)}
-            </g>
+            ${sameScene ? TA.h.raw(grey) : ''}
+            ${from ? html`<g class="vd-spot__out">${sameScene ? '' : TA.h.raw(from.grey)}${TA.h.raw(from.black)}</g>` : ''}
+            <g class="vd-spot__in">${sameScene ? '' : TA.h.raw(grey)}${TA.h.raw(black)}</g>
           </mask>
         </defs>
         <rect class="vd-spot__dim" x="0" y="0" width="1000" height="1000" mask="url(#vd-spot-mask)"></rect>
       </svg>
-      ${boxed ? html`<span class="vd-spot-box${boxed.y < 0.035 ? ' is-top' : ''}" aria-hidden="true" style="${place(boxed)}">${spot.label ? '' : html`<span class="vd-spot-box__tag" lang="en">${cleanWord}</span>`}</span>` : ''}
+      ${lit ? html`<span class="vd-spot-box${lit.y < 0.035 ? ' is-top' : ''}" aria-hidden="true" style="${place(lit)}">${spot.label ? '' : html`<span class="vd-spot-box__tag" lang="en">${cleanWord}</span>`}</span>` : ''}
       ${frames.map((r) => html`<span class="vd-frame" aria-hidden="true" style="${place(r)}"></span>`)}
       ${line}`;
   }
@@ -688,6 +697,7 @@
       const coordTarget = coordOn && uiState.coord.targetId ? TA.visualDict.wordById(uiState.coord.targetId) : null;
       // Tô sáng: từ của trang này, hoặc từ trang đối diện có số/vùng hình nằm trên trang này
       const spot = selectedWord && !coordOn ? TA.visualDict.spotOf(selectedWord, pageData.page) : null;
+      const move = spotMove(spot, selectedWord, pageData);
 
       return html`
         ${header}
@@ -749,7 +759,7 @@
 
         <div class="vd-layout${uiState.wide ? ' is-wide' : ''}">
           <div class="vd-stage-wrap">
-            <div class="vd-canvas${!uiState.showMeanings ? ' is-masked' : ''}${markSelId ? ' has-mark-sel' : ''}${coordOn ? ' is-coord' : ''}${spot ? ' has-spot' : ''}${book.id === 'oxford' ? ' is-oxford' : ''}" style="aspect-ratio:${pageData.w || 1165}/${pageData.h || 1654}"${coordOn ? raw(' data-vd-coord-canvas') : ''}>
+            <div class="vd-canvas${!uiState.showMeanings ? ' is-masked' : ''}${markSelId ? ' has-mark-sel' : ''}${coordOn ? ' is-coord' : ''}${spot ? ' has-spot' : ''}${move === 'still' ? ' is-still' : ''}${book.id === 'oxford' ? ' is-oxford' : ''}" style="aspect-ratio:${pageData.w || 1165}/${pageData.h || 1654}"${coordOn ? raw(' data-vd-coord-canvas') : ''}>
               <img class="vd-page-img" src="${imgSrc}" alt="${book.fullTitle} — ${TA.visualDict.stageLabel(activeStage)} ${pageData.unit ? `${TA.visualDict.unitLabel(pageData)} ${pageData.unitTitle}` : ''} (trang ${pageData.bookPage})" decoding="async">
               <div class="vd-overlay" aria-label="Các từ tương tác trên trang">
                 ${pageData.words.map((w) => {
@@ -762,7 +772,7 @@
                     style="left:${(w.meaningBbox[0] * 100).toFixed(2)}%;top:${(w.meaningBbox[1] * 100).toFixed(2)}%;width:${(w.meaningBbox[2] * 100).toFixed(2)}%;height:${(w.meaningBbox[3] * 100).toFixed(2)}%"
                     aria-hidden="true">${revealed ? w.viGon || w.vi : '?'}</span>` : '';
                 })}
-                ${renderSpot(spot, selectedWord, pageData)}
+                ${renderSpot(spot, selectedWord, pageData, move)}
                 ${pageData.words.map((w) => {
                   if (!w.bbox) return '';
                   const isSel = activeSel && activeSel.id === w.id;
