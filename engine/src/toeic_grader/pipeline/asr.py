@@ -33,6 +33,10 @@ MODEL_REPOS = {
 MODEL_MB = {"small": 484, "small.en": 484, "base": 145, "base.en": 145}
 
 
+class Cancelled(RuntimeError):
+    """The caller stopped waiting (the learner left the page)."""
+
+
 class ModelUnavailable(RuntimeError):
     """The speech model is not on this machine and could not be downloaded."""
 
@@ -277,8 +281,12 @@ class AsrEngine:
         *,
         quality: str = "standard",
         initial_prompt: str | None = None,
+        cancel: threading.Event | None = None,
     ) -> AsrResult:
-        """Transcribe English audio for dictation using VAD, clean prompt, and quality preset."""
+        """Transcribe English audio for dictation using VAD, clean prompt, and quality preset.
+
+        `cancel`: when set (the page left), decoding stops at the next segment with `Cancelled`.
+        """
         if quality not in DICTATION_PRESETS:
             allowed = ", ".join(DICTATION_PRESETS)
             raise ValueError(f"Mức chất lượng Whisper không hợp lệ: {quality!r} (chọn {allowed})")
@@ -297,7 +305,11 @@ class AsrEngine:
                 self._model = self._load()
             model = self._model
             segments, info = model.transcribe(audio, **kwargs)
-            segs = list(segments)
+            segs = []
+            for seg in segments:
+                if cancel is not None and cancel.is_set():
+                    raise Cancelled("transcription cancelled")
+                segs.append(seg)
             self._last_used = time.monotonic()
         self._schedule_unload()
         words: list[dict[str, Any]] = []

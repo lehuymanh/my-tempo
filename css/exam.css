@@ -392,6 +392,15 @@ body:has(.exam.is-running) .app-header { display: none; }
 }
 .exam-script__mark.is-this { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
+/* Lời thoại do máy chép (Xem lại, C3-12): mời chép, đang chép, bản nháp có nhãn nguồn */
+.exam-draft { margin-top: var(--sp-2); }
+.exam-draft__offer, .exam-draft__busy { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.exam-draft__busy { padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--line-strong); border-radius: var(--r-sm); background: var(--surface-2); }
+.exam-draft__err { flex: 1 1 100%; margin: 0; color: var(--danger); }
+.exam-draft__label { margin: var(--sp-2) 0 0; }
+.exam-draft__acts { margin-top: var(--sp-2); }
+.exam-script--draft > .exam-explain-form { max-width: 72ch; }
+
 /* ---------- Giới thiệu, kết quả ---------- */
 .exam-intro .exam-facts { display: grid; gap: var(--sp-2); margin: var(--sp-4) 0 0; }
 .exam-facts div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--sp-3); }

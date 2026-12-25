@@ -278,5 +278,39 @@ export function createEngine({ command, args = [], cwd, resolveCommand = null, e
     });
   }
 
-  return { start, stop, restart, status, ready, proxy, probe, busy };
+  /**
+   * Gọi bộ máy từ chính máy chủ Nhịp (không phải chuyển tiếp yêu cầu của trình duyệt): JSON đi, JSON về, kèm khoá. Dùng cho việc máy chủ
+   * tự quyết nội dung gửi đi (vd. /api/mock/transcribe: tệp nghe và giây do máy chủ tra, không do trình duyệt gửi). `signal` huỷ thì ổ cắm
+   * bị đóng: bộ máy thấy ngắt kết nối và dừng việc đang chạy. → { status, json, text }; ném lỗi { code: 'NOT_READY' | 'ABORTED' | …}.
+   */
+  function request(method, target, body = null, { signal, timeoutMs = 15 * 60 * 1000 } = {}) {
+    return new Promise((resolve, reject) => {
+      if (!ready()) return reject(Object.assign(new Error('bộ máy chưa sẵn sàng'), { code: 'NOT_READY' }));
+      if (signal && signal.aborted) return reject(Object.assign(new Error('đã huỷ'), { code: 'ABORTED' }));
+      const payload = body == null ? null : Buffer.from(JSON.stringify(body), 'utf8');
+      const headers = { host: `127.0.0.1:${port}`, [KEY_HEADER]: key, accept: 'application/json', ...(payload ? { 'content-type': 'application/json', 'content-length': payload.length } : {}) };
+      let aborted = false;
+      const up = http.request({ host: '127.0.0.1', port, method, path: `/api${target}`, headers, timeout: timeoutMs }, (r) => {
+        const chunks = [];
+        let size = 0;
+        r.on('data', (c) => { size += c.length; if (size > 4 * 1024 * 1024) up.destroy(Object.assign(new Error('trả lời quá lớn'), { code: 'TOO_BIG' })); else chunks.push(c); });
+        r.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          let json = null;
+          try { json = JSON.parse(text); } catch { /* không phải JSON */ }
+          resolve({ status: r.statusCode, json, text });
+        });
+        r.on('error', reject);
+      });
+      const onAbort = () => { aborted = true; up.destroy(Object.assign(new Error('đã huỷ'), { code: 'ABORTED' })); };
+      if (signal) signal.addEventListener('abort', onAbort, { once: true });
+      up.on('timeout', () => up.destroy(Object.assign(new Error('quá thời gian chờ'), { code: 'ETIMEDOUT' })));
+      up.on('error', (err) => { if (signal) signal.removeEventListener('abort', onAbort); reject(aborted ? Object.assign(err, { code: 'ABORTED' }) : err); });
+      up.on('close', () => { if (signal) signal.removeEventListener('abort', onAbort); });
+      if (payload) up.write(payload);
+      up.end();
+    });
+  }
+
+  return { start, stop, restart, status, ready, proxy, probe, busy, request };
 }

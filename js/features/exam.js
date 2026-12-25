@@ -625,6 +625,7 @@
       <p class="exam-answer__line">Bạn chọn <b>${chosen >= 0 ? LETTERS[chosen] : '(bỏ trống)'}</b> · đáp án <b>${k >= 0 ? LETTERS[k] : 'chưa có'}</b></p>
       ${k >= 0 ? html`<div data-explain="${q.id}">${explainBlock(ex, q, review)}</div>` : ''}
       ${scriptBlock(q, it.no, prevNo)}
+      ${review && TA.examTranscribe ? TA.examTranscribe.slot(ex, it, { plan }) : ''}
       ${review && state && TA.quickNote ? TA.quickNote.render(state, {
         ref: {
           kind: 'exam',
@@ -1280,6 +1281,7 @@
           ctx.cleanup(() => window.removeEventListener('beforeunload', onUnload));
         }
         ctx.guard(() => (dirtyExplain() ? { title: 'Chưa lưu giải thích', message: 'Bạn đang sửa một giải thích chưa lưu. Rời trang mà không lưu?', confirmLabel: 'Rời trang' }
+          : TA.examTranscribe && TA.examTranscribe.dirty(root) ? TA.examTranscribe.guardMessage
           : dirtyFill() ? { title: 'Chữ dán chưa điền', message: 'Bạn đã dán chữ nhưng chưa bấm Điền vào đề. Rời trang mà không điền?', confirmLabel: 'Rời trang' } : false), { keepDom: true });
       }
       ctx.on('click', '[data-explain-edit]', (e, b) => {
@@ -1323,6 +1325,7 @@
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeExplain(t); }
         else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); t.form.requestSubmit(); }
       });
+      if (TA.examTranscribe && root.querySelector('.exam-answers')) TA.examTranscribe.bind(ctx, { root, get, exId }); // C3-12: máy chép lời thoại
       // Dán lời thoại, chữ đề (C3-11): Xem trước (dryRun) và Điền vào đề; kết quả báo tại chỗ, dòng ▲ là chỗ cần đối chiếu
       const runFill = async (form, dryRun) => {
         const out = form.querySelector('[data-fill-out]');
