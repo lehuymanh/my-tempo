@@ -227,6 +227,7 @@
     const last = X.lastAttempt(ex);
     const score = lastScore(ex);
     const open = openMistakesOf(ex);
+    const mh = X.modeHint(c);
     const scopes = X.PRACTICE_SCOPES.filter((s) => !s.parts || s.parts.every((p) => c.parts[p]));
     const parts = c.listening && c.reading ? ` · Listening ${c.listening}, Reading ${c.reading}` : c.listening ? ' · Listening' : c.reading ? ' · Reading' : '';
     return html`<article class="card exam-card" data-exam-card="${ex.id}">
@@ -249,9 +250,9 @@
       ${run ? html`<p class="small exam-card__run">${TA.icon('clock')}Bạn đang làm dở đề này (${runScope}). Làm tiếp hoặc nộp, huỷ lần đó rồi mới chọn phạm vi khác.</p>` : ''}
       <div class="exam-card__actions">
         ${run ? html`<a class="btn btn--primary btn--sm" href="#/exam/${ex.id}">${TA.icon('play')}Thi tiếp</a>`
-          : html`<a class="btn btn--primary btn--sm" href="#/exam/${ex.id}?mode=that">${TA.icon('clock')}Thi thật</a>`}
+          : html`<a class="btn btn--primary btn--sm" href="#/exam/${ex.id}?mode=that" title="${mh.that}" aria-describedby="de-hint-${i}">${TA.icon('clock')}Thi thật</a>`}
         ${run ? '' : html`<div class="menu-wrap">
-          <button type="button" class="btn btn--sm" data-menu-toggle aria-controls="de-luyen-${i}" aria-expanded="false">Luyện theo Part ▾</button>
+          <button type="button" class="btn btn--sm" data-menu-toggle aria-controls="de-luyen-${i}" aria-expanded="false" title="${mh.luyen}" aria-describedby="de-hint-${i}">Luyện theo Part ▾</button>
           <div class="menu menu--start" id="de-luyen-${i}" hidden>
             ${scopes.map((s) => {
               const n = X.items(ex, s.parts || null).length;
@@ -263,6 +264,7 @@
         ${last ? html`<a class="btn btn--ghost btn--sm" href="#/exam/${ex.id}?view=review">${TA.icon('eye')}Xem lại lần cuối</a>` : ''}
         ${open ? html`<a class="btn btn--ghost btn--sm" href="#/mistakes?ex=${ex.id}">${TA.icon('flag')}Lỗi của đề này</a>` : ''}
       </div>
+      ${run ? '' : html`<p class="xs muted exam-card__hint" id="de-hint-${i}">${mh.that} ${mh.luyen}</p>`}
     </article>`;
   }
 

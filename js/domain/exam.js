@@ -1744,8 +1744,21 @@
     return { ok: true, nos, listening, reading: nos.length - listening, parts, renumbered };
   }
 
+  /**
+   * Lời ngắn nói Thi thật và Luyện khác nhau chỗ nào, in trên thẻ đề (GY-NDR-2). Lời đầy đủ nằm ở màn giới thiệu phòng thi
+   * (js/features/exam.js, cạnh hai nút chọn chế độ): hai nơi phải cùng ý (băng nghe một lần, hết giờ tự nộp; Luyện được dừng, xem đáp án),
+   * test phong-thi-xem-lai kiểm. Đề không có phần nghe thì bỏ ý về băng.
+   */
+  function modeHint(c) {
+    const listen = !!(c && c.listening);
+    return {
+      that: listen ? 'Thi thật: như ngày thi, băng nghe một lần, hết giờ tự nộp.' : 'Thi thật: như ngày thi, đếm ngược, hết giờ tự nộp.',
+      luyen: listen ? 'Luyện: được dừng băng, xem đáp án sau mỗi Part, chọn Part.' : 'Luyện: được dừng, xem đáp án sau mỗi Part, chọn Part.',
+    };
+  }
+
   TA.exam = {
-    READING_MINUTES, GAP, PART_MIN, EXTRA_STEP, EXTRA_MAX, PRACTICE_SCOPES, LAST_MINUTE, MINI, parseCau,
+    modeHint, READING_MINUTES, GAP, PART_MIN, EXTRA_STEP, EXTRA_MAX, PRACTICE_SCOPES, LAST_MINUTE, MINI, parseCau,
     cleanParts, scopeById, scopeLabel, practiceTime, history,
     items, screenIdxs, partOf, optionCount, counts, applicable, examFirst, routeFor, isAnswerSheet, paperOf, mediaSrc, rules, readingMinutes,
     listeningPlan, audioDriven, cuesOf, cueIndexAt, currentCue, playingIdxs, replaySegment, tapeFollow, audioPoint, setAudioAt,

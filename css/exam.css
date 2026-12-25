@@ -491,6 +491,7 @@ body:has(.exam.is-running) .app-header { display: none; }
 .exam-card__facts dd { margin: 2px 0 0; font-size: var(--fs-sm); }
 .exam-card__run { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--warn); }
 .exam-card__run svg { width: 16px; height: 16px; }
+.exam-card__hint { margin: 0; }
 .exam-card__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: auto; }
 
 .exam-attempt { display: flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: 9px 6px; border-radius: var(--r-sm); color: inherit; text-decoration: none; }
