@@ -56,7 +56,7 @@
   let ui = fresh(null);
   function fresh(exId) {
     return { exId, attached: false, lastKey: '', runKey: '', warned: {}, keep: null, hideTime: false, sheetOpen: false,
-      paused: false, needsTap: false, audioError: '', savedAt: -1, gapSaved: -1, page: 1, playing: null, playingLabel: '', hold: null };
+      paused: false, needsTap: false, audioError: '', savedAt: -1, gapSaved: -1, page: 1, playing: null, playingLabel: '', hold: null, rate: 1 };
   }
 
   const announce = (t) => TA.ui && TA.ui.announce && TA.ui.announce(t);
@@ -69,6 +69,7 @@
     if (cmd.type === 'answer') { const a = (run.answers || {})[it.id]; return a ? `Đã chọn ${LETTERS[a.chosen]} cho câu ${it.no}` : `Đã bỏ chọn câu ${it.no}`; }
     if (cmd.type === 'mark') return (run.marked || []).includes(it.id) ? `Đã đánh dấu câu ${it.no}` : `Đã bỏ đánh dấu câu ${it.no}`;
     if (cmd.type === 'confident') return (run.confident || []).includes(it.id) ? `Câu ${it.no}: mình chắc chắn` : `Câu ${it.no}: bỏ chắc chắn`;
+    if (cmd.type === 'strike') return ((run.struck || {})[it.id] || []).includes(cmd.opt) ? `Câu ${it.no}: đã loại đáp án ${LETTERS[cmd.opt]}` : `Câu ${it.no}: bỏ loại đáp án ${LETTERS[cmd.opt]}`;
     return '';
   }
   const passageOf = (ex, id) => (ex.passages || []).find((p) => p && p.id === id) || null;
@@ -86,12 +87,13 @@
 
   // ---------- Trình phát phần nghe: new Audio() ngoài vùng vẽ lại, sống qua các lần vẽ lại của trang ----------
   const player = (() => {
-    let el = null, exId = null, plan = null, i = 0, mode = 'idle', on = {}, gapTimer = null, gapLeft = 0, gapEnd = 0;
+    let el = null, exId = null, plan = null, i = 0, mode = 'idle', on = {}, gapTimer = null, gapLeft = 0, gapEnd = 0, rate = 1;
     const entry = () => (plan && plan.entries[i]) || null;
     function audio() {
       if (el) return el;
       el = new Audio();
       el.preload = 'auto';
+      applyRate();
       el.addEventListener('timeupdate', () => { if (mode === 'play' && on.time) on.time(i, el.currentTime); });
       el.addEventListener('ended', () => { if (mode === 'play') ended(); });
       el.addEventListener('error', () => {
@@ -127,7 +129,13 @@
       if (!entry()) { mode = 'done'; if (on.end) on.end(); return; }
       playEntry(0);
     }
+    /** Tốc độ phát (Luyện: 0,75 / 1 / 1,15). Đặt cả mặc định: đổi tệp (src mới) thì trình duyệt đặt lại về mặc định. */
+    function applyRate() {
+      if (!el) return;
+      try { el.defaultPlaybackRate = rate; el.playbackRate = rate; } catch { /* bỏ qua */ }
+    }
     function tryPlay() {
+      applyRate();
       const p = el.play();
       if (p && typeof p.catch === 'function') {
         p.catch((err) => {
@@ -202,6 +210,9 @@
       position() {
         return { i, t: el ? el.currentTime || 0 : 0, ...(mode === 'gap' || mode === 'gapPaused' ? { gap: true } : {}) };
       },
+      setRate(r) { rate = Number(r) > 0 ? Number(r) : 1; applyRate(); },
+      /** Độ dài tệp đang phát (giây); chưa biết thì 0. */
+      duration: () => (el && Number.isFinite(el.duration) ? el.duration : 0),
       state: () => ({ mode, i, gapLeft }),
       setVolume(v) { audio().volume = Math.min(1, Math.max(0, v)); },
       destroy() { stop(); exId = null; plan = null; on = {}; },
@@ -267,6 +278,14 @@
    * đang nghe, kể cả ở màn hẹp khi phiếu trả lời đóng thành ngăn kéo; chỉ một chỗ nên màn rộng không lặp. Màn đáp án Part, băng đã
    * hết, lỗi tệp, chờ bấm phát tiếp: không có.
    */
+  /**
+   * Luyện nghe: ba tốc độ của TA.audioLoop (0,75 / 1 / 1,15). Không kèm lặp A–B của audioLoop: lịch phát theo câu có khoảng nghỉ hẹn giờ
+   * và đổi tệp, lặp một đoạn sẽ lệch lịch. Thi thật không có (băng luôn tốc độ thường).
+   */
+  function rateView() {
+    const speeds = (TA.audioLoop && TA.audioLoop.SPEEDS) || [0.75, 1, 1.15];
+    return html`<span class="exam-rates" role="group" aria-label="Tốc độ băng">${speeds.map((r) => html`<button type="button" class="exam-btn exam-btn--audio exam-rate" data-audio-rate="${r}" aria-pressed="${String(ui.rate === r)}">${String(r).replace('.', ',')}×</button>`)}</span>`;
+  }
   function transportView(ex, run, plan) {
     if (!plan || plan.kind === 'none' || ui.audioError || ui.needsTap || run.listeningDone) return '';
     if (!X.rules(ex, run.mode).pauseAudio || !['listening', 'directions'].includes(run.phase)) return '';
@@ -274,6 +293,8 @@
       <button type="button" class="exam-btn exam-btn--audio" data-action="audio-toggle">${ui.paused ? 'Phát tiếp' : 'Dừng'}</button>
       <button type="button" class="exam-btn exam-btn--audio" data-action="audio-replay" aria-label="Nghe lại màn này" title="Nghe lại màn này">Nghe lại</button>
       ${plan.kind === 'track' || plan.kind === 'tapes' ? html`<button type="button" class="exam-btn exam-btn--audio" data-action="audio-back">Lùi 5 giây</button>` : ''}
+      ${run.mode === 'luyen' && (plan.kind === 'track' || plan.kind === 'tapes') ? html`<button type="button" class="exam-btn exam-btn--audio" data-action="audio-fwd">Tiến 5 giây</button>` : ''}
+      ${run.mode === 'luyen' ? rateView() : ''}
     </span>`;
   }
 
@@ -347,6 +368,25 @@
     </section>`;
   }
 
+  /**
+   * Luyện nghe: lời thoại của câu, thu gọn, chỉ có sau khi câu đó đã có đáp án (C3-05). Không có chữ nào của lời thoại trong trang khi chưa
+   * chọn: chỗ trống [data-script-slot] được mở tại chỗ khi chọn (patchRun). Thi thật, Reading, câu không có lời thoại: không có chỗ.
+   */
+  function liveScript(q, no) { return scriptBlock(q, no, null, { open: false }); }
+  function scriptSlot(run, it, chosen, locked) {
+    if (run.mode !== 'luyen' || locked || it.section !== 'listening' || !it.q.transcript) return '';
+    const done = chosen != null;
+    return html`<div class="exam-script-slot" data-script-slot="${it.q.id}"${done ? '' : TA.h.raw(' hidden')}>${done ? liveScript(it.q, it.no) : ''}</div>`;
+  }
+
+  /** Luyện: hàng nút "Loại" A–D để gạch bỏ đáp án đã loại (chỉ để nhìn, không đổi điểm; phím X khi đang ở một ô đáp án). */
+  function strikeRow(q, n, chosen, struck) {
+    return html`<div class="exam-strike" role="group" aria-label="Loại đáp án, chỉ để nhìn, không đổi điểm" title="Gạch bỏ đáp án bạn đã loại. Chỉ để nhìn, không đổi điểm. Phím X khi đang ở một đáp án.">
+      <span class="exam-strike__label" aria-hidden="true">Loại</span>
+      ${range(n).map((i) => html`<button type="button" class="exam-strike__btn" data-strike="${q.id}" data-opt="${i}" aria-pressed="${String(struck.includes(i))}" aria-label="Loại đáp án ${LETTERS[i]}" ${chosen === i ? 'disabled' : ''}>${LETTERS[i]}</button>`)}
+    </div>`;
+  }
+
   /** Một câu: số câu, ảnh, đề, nhóm lựa chọn (Part 1–2 và câu chỉ có số lựa chọn: chỉ chữ cái, như đề thật). */
   function questionView(ex, run, it, { multi = false, locked = false, playing = false } = {}) {
     const q = it.q;
@@ -357,16 +397,22 @@
     const letters = spoken || !(Array.isArray(q.options) && q.options.length);
     const img = X.mediaSrc(q.image);
     const hid = `exam-q-${q.id}`;
+    const hint = `exam-hint-${q.id}`;
+    const luyen = run.mode === 'luyen' && !locked;
+    const struck = luyen ? (run.struck && run.struck[q.id]) || [] : [];
     return html`<section class="exam-q" data-qgroup="${q.id}" aria-labelledby="${hid}" ${playing ? 'data-playing' : ''}>
       ${multi ? html`<h3 class="exam-q__no" id="${hid}">Câu ${it.no}</h3>` : html`<h2 class="exam-q__no" id="${hid}" data-exam-heading tabindex="-1">Câu ${it.no}</h2>`}
       ${img ? html`<img class="exam-q__img" src="${img}" alt="Tranh câu ${it.no}">` : ''}
       ${q.prompt && !spoken ? html`<div class="exam-q__prompt prose" lang="en">${TA.markdown.render(q.prompt)}</div>` : ''}
-      <div class="options exam-options${letters ? ' exam-options--letters' : ''}" role="radiogroup" aria-labelledby="${hid}">
-        ${range(n).map((i) => html`<button type="button" class="option exam-option" role="radio" data-answer="${q.id}" data-opt="${i}" aria-checked="${String(chosen === i)}" tabindex="${rove(chosen, i)}" ${locked ? 'disabled' : ''}>
-          <span class="option__key">${LETTERS[i]}</span>${letters ? '' : html`<span lang="en">${q.options[i] || ''}</span>`}
+      ${spoken ? html`<p class="exam-q__hint xs muted" id="${hint}">${X.spokenHint(n)}</p>` : ''}
+      <div class="options exam-options${letters ? ' exam-options--letters' : ''}" role="radiogroup" aria-labelledby="${hid}"${spoken ? TA.h.raw(` aria-describedby="${hint}"`) : ''}>
+        ${range(n).map((i) => html`<button type="button" class="option exam-option" role="radio" data-answer="${q.id}" data-opt="${i}" aria-checked="${String(chosen === i)}" tabindex="${rove(chosen, i)}" ${struck.includes(i) ? 'data-struck' : ''} ${locked ? 'disabled' : ''}>
+          <span class="option__key">${LETTERS[i]}</span>${letters ? '' : html`<span lang="en">${q.options[i] || ''}</span>`}${luyen ? html`<span class="sr-only" data-struck-note>${struck.includes(i) ? ' (đã loại)' : ''}</span>` : ''}
         </button>`)}
       </div>
-      ${run.mode === 'luyen' && !locked ? html`<label class="check exam-confident"><input type="checkbox" data-confident="${q.id}" ${(run.confident || []).includes(q.id) ? 'checked' : ''}> Mình chắc chắn <kbd>S</kbd></label>` : ''}
+      ${luyen ? strikeRow(q, n, chosen, struck) : ''}
+      ${luyen ? html`<label class="check exam-confident"><input type="checkbox" data-confident="${q.id}" ${(run.confident || []).includes(q.id) ? 'checked' : ''}> Mình chắc chắn <kbd>S</kbd></label>` : ''}
+      ${scriptSlot(run, it, chosen, locked)}
       ${locked ? html`<p class="exam-note">Đã xem đáp án Part ${it.part}: câu này đã khoá.</p>` : ''}
     </section>`;
   }
@@ -488,11 +534,10 @@
    * Lời thoại bài nghe trong phần đáp án: mở sẵn; câu sau trong cùng đoạn Part 3–4 (prevNo) thì thu gọn, ghi "giống câu N".
    * Dấu **[n]** của sách (chỗ chứa đáp án câu n) được tô riêng cho câu đang xem.
    */
-  function scriptBlock(q, no, prevNo) {
+  function scriptBlock(q, no, prevNo, { open = prevNo == null } = {}) {
     if (!q.transcript) return '';
     const body = String(TA.markdown.render(q.transcript))
       .replace(/<strong>\[(\d{1,3})\]<\/strong>/g, (m, n) => `<mark class="exam-script__mark${Number(n) === Number(no) ? ' is-this' : ''}" title="Chỗ chứa đáp án câu ${n}">${n}</mark>`);
-    const open = prevNo == null;
     return html`<details class="exam-answer__more exam-script"${open ? TA.h.raw(' open') : ''}>
       <summary>${TA.icon('headphones', { size: 15 })}Lời thoại bài nghe${prevNo != null ? ` (giống câu ${prevNo})` : ''}</summary>
       <div class="prose small" lang="en" data-sel-ctx>${TA.h.raw(body)}</div>
@@ -696,10 +741,17 @@
     return t.tape ? `${n} câu · nghe theo băng + đọc ${t.standard} phút` : `${n} câu · ${t.standard} phút`;
   }
 
+  /**
+   * Phạm vi luyện (C3-02): Đề và Cụm là nút chọn một; "Từng Part" là ô đánh dấu, chọn vài Part tuỳ ý (vd. Part 2 và 5). Đánh dấu một Part
+   * thì bỏ nút chọn Đề, Cụm và ngược lại (mount); một Part lẻ từ thẻ đề (?scope=5) đánh dấu sẵn ô Part đó.
+   */
   function practiceScope(ex, counts, picked = 'all') {
     const open = openScopes(counts);
-    const sel = open.some((s) => s.id === picked) ? picked : 'all';
-    const groups = [['de', 'Đề'], ['cum', 'Cụm'], ['part', 'Từng Part']];
+    const hit = open.find((s) => s.id === picked);
+    const byPart = !!hit && hit.group === 'part';
+    const sel = hit && !byPart ? picked : 'all';
+    const groups = [['de', 'Đề'], ['cum', 'Cụm']];
+    const parts = open.filter((s) => s.group === 'part');
     return html`<fieldset class="exam-scopes">
       <legend class="field__label">Phạm vi luyện</legend>
       ${groups.map(([id, label]) => {
@@ -709,12 +761,21 @@
           <span class="exam-scopes__name">${label}</span>
           <div class="exam-scopes__row" role="radiogroup" aria-label="${label}">
             ${list.map((s) => html`<label class="exam-scope">
-              <input type="radio" name="scope" value="${s.id}" ${s.id === sel ? 'checked' : ''}>
+              <input type="radio" name="scope" value="${s.id}" ${!byPart && s.id === sel ? 'checked' : ''}>
               <span><b>${s.label}</b><span class="exam-scope__meta">${scopeMeta(s, ex)}</span></span>
             </label>`)}
           </div>
         </div>`;
       })}
+      ${parts.length ? html`<div class="exam-scopes__group">
+        <span class="exam-scopes__name" id="exam-scope-parts">Từng Part (chọn một hoặc nhiều)</span>
+        <div class="exam-scopes__row" role="group" aria-labelledby="exam-scope-parts">
+          ${parts.map((s) => html`<label class="exam-scope">
+            <input type="checkbox" name="part" value="${s.parts[0]}" ${byPart && s.id === picked ? 'checked' : ''}>
+            <span><b>${s.label}</b><span class="exam-scope__meta">${scopeMeta(s, ex)}</span></span>
+          </label>`)}
+        </div>
+      </div>` : ''}
     </fieldset>`;
   }
 
@@ -755,7 +816,8 @@
     const go = form.querySelector('[data-start-label]');
     if (go) go.textContent = explain ? 'Làm từng câu' : 'Vào phòng thi';
     if (!luyen || explain) return;
-    const spec = X.scopeById(form.scope && form.scope.value);
+    const picked = [...form.querySelectorAll('[name="part"]:checked')].map((c) => c.value);
+    const spec = { parts: X.scopeParts(form.scope && form.scope.value, picked) };
     const extra = Math.max(0, Math.min(X.EXTRA_MAX, Number(form.extra.value) || 0));
     form.extra.value = String(extra);
     const time = X.practiceTime(spec.parts, extra, ex || null);
@@ -813,7 +875,7 @@
               <label class="exam-mode"><input type="radio" name="mode" value="that" ${mode === 'that' ? 'checked' : ''}>
                 <span><b>Thi thật</b><span class="exam-mode__hint">Theo luật phòng thi: băng nghe phát một lần, không dừng, không tua, không quay lại câu nghe; không xem đáp án giữa chừng; Reading đếm ngược, hết giờ tự nộp.</span></span></label>
               <label class="exam-mode"><input type="radio" name="mode" value="luyen" ${mode === 'luyen' ? 'checked' : ''}>
-                <span><b>Luyện</b><span class="exam-mode__hint">Chọn cả đề, một cụm Part hoặc một Part. Được dừng băng, nghe lại, quay lại câu trước; xem đáp án sau mỗi Part.</span></span></label>
+                <span><b>Luyện</b><span class="exam-mode__hint">Chọn cả đề, một cụm Part hoặc vài Part tuỳ ý. Được dừng băng, nghe lại, quay lại câu trước; xem đáp án sau mỗi Part.</span></span></label>
             </fieldset>
             <div data-practice ${mode === 'luyen' ? '' : 'hidden'}>
               ${canExplain ? html`<label class="check" style="margin-bottom:12px"><input type="checkbox" name="explain"> Có giải thích ngay: làm từng câu của cả đề, xem đáp án và giải thích sau mỗi câu, không bấm giờ. Kết quả chỉ được lưu khi làm tới câu cuối; tải lại trang giữa chừng là mất phần đã làm.</label>` : ''}
@@ -1286,7 +1348,15 @@
       const form = root.querySelector('[data-exam-start]');
       if (form) {
         const sync = () => paintPractice(form, get());
-        form.addEventListener('change', sync);
+        form.addEventListener('change', (e) => {
+          // Đề, Cụm (chọn một) và ô Part loại trừ nhau; bỏ hết ô Part thì về "Cả đề"
+          const t = e.target;
+          if (t && t.name === 'part') {
+            const any = form.querySelector('[name="part"]:checked');
+            form.querySelectorAll('[name="scope"]').forEach((r) => { r.checked = !any && r.value === 'all'; });
+          } else if (t && t.name === 'scope') form.querySelectorAll('[name="part"]').forEach((c) => { c.checked = false; });
+          sync();
+        });
         form.addEventListener('click', (e) => {
           const step = e.target.closest('[data-extra]');
           if (!step || step.disabled) return;
@@ -1302,10 +1372,10 @@
           const luyen = v.mode === 'luyen';
           // Luyện "Có giải thích ngay": làm từng câu ở trang Làm bài (đáp án, giải thích sau mỗi câu)
           if (luyen && v.explain) { ctx.navigate(`/quiz/${exId}`); return; }
-          const spec = X.scopeById(v.scope);
+          const picked = [...form.querySelectorAll('[name="part"]:checked')].map((c) => c.value);
           const run = X.begin(get(), {
             mode: v.mode, now: Date.now(), untimed: luyen && !!v.untimed,
-            parts: luyen ? spec.parts : null, extra: luyen ? v.extra : 0,
+            parts: luyen ? X.scopeParts(v.scope, picked) : null, extra: luyen ? v.extra : 0,
             ...(score ? { predictedScore: v.predicted } : { predicted: v.predicted }),
           });
           if (!run) return;
@@ -1384,6 +1454,26 @@
           if (box) box.innerHTML = marked.has(cur.id) ? String(TA.icon('check')) : '';
         }
         root.querySelectorAll('[data-confident]').forEach((cb) => { cb.checked = (r.confident || []).includes(cb.dataset.confident); });
+        // Luyện: gạch loại (ô đáp án, nút Loại) và lời thoại mở sau khi chọn đáp án
+        const struck = r.struck || {};
+        root.querySelectorAll('[data-answer]').forEach((b) => {
+          const on = (struck[b.dataset.answer] || []).includes(Number(b.dataset.opt));
+          if (on) b.setAttribute('data-struck', ''); else b.removeAttribute('data-struck');
+          const note = b.querySelector && b.querySelector('[data-struck-note]');
+          if (note) note.textContent = on ? ' (đã loại)' : '';
+        });
+        root.querySelectorAll('[data-strike]').forEach((b) => {
+          const o = Number(b.dataset.opt);
+          const a = ans[b.dataset.strike];
+          b.setAttribute('aria-pressed', String((struck[b.dataset.strike] || []).includes(o)));
+          b.disabled = !!a && a.chosen === o;
+        });
+        root.querySelectorAll('[data-script-slot]').forEach((slot) => {
+          const it = its.find((x) => x.id === slot.dataset.scriptSlot);
+          if (!it || !ans[it.id] || String(slot.innerHTML || '').trim()) return;
+          slot.innerHTML = String(liveScript(it.q, it.no));
+          slot.hidden = false;
+        });
       };
       /** Phiếu trả lời: chuyển câu hiện tại (con trỏ) tại chỗ. */
       function patchCurrent(r) {
@@ -1486,7 +1576,7 @@
         return X.setAudioAt(nav.run, at);
       };
       const after = (prev, next, cmd) => {
-        if (['answer', 'confident', 'mark'].includes(cmd.type)) {
+        if (['answer', 'confident', 'mark', 'strike'].includes(cmd.type)) {
           patchRun(next);
           if (prev.idx === next.idx && prev.phase === next.phase) return;
         }
@@ -1521,6 +1611,7 @@
       ctx.on('click', '[data-goto]', (e, b) => dispatch({ type: 'jump', idx: Number(b.dataset.goto) }));
       ctx.on('click', '[data-jump]', (e, b) => dispatch({ type: 'jump', idx: Number(b.dataset.jump) }));
       ctx.on('change', '[data-confident]', (e, el) => dispatch({ type: 'confident', qid: el.dataset.confident }));
+      ctx.on('click', '[data-strike]', (e, b) => dispatch({ type: 'strike', qid: b.dataset.strike, opt: Number(b.dataset.opt) }));
       ctx.on('click', '[data-action="finish"]', () => doFinish());
       ctx.on('click', '[data-action="exit"]', () => {
         saveAudio();
@@ -1558,7 +1649,14 @@
         if (ui.paused) { player.pause(); saveAudio(); } else player.resume();
         rerender();
       });
-      ctx.on('click', '[data-action="audio-back"]', () => { const p = player.position(); player.seek(p.t - 5); });
+      // Tua (Luyện): giới hạn trong tệp (TA.exam.seekTarget); tốc độ áp ngay lên trình phát, nhớ trong phiên làm bài này
+      ctx.on('click', '[data-action="audio-back"]', () => { const p = player.position(); player.seek(X.seekTarget(p.t, -5, player.duration())); });
+      ctx.on('click', '[data-action="audio-fwd"]', () => { const p = player.position(); player.seek(X.seekTarget(p.t, 5, player.duration())); });
+      ctx.on('click', '[data-audio-rate]', (e, b) => {
+        ui.rate = Number(b.dataset.audioRate) || 1;
+        player.setRate(ui.rate);
+        root.querySelectorAll('[data-audio-rate]').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.audioRate) === ui.rate)));
+      });
       ctx.on('click', '[data-action="audio-replay"]', () => {
         // Nghe lại màn này: băng về chỗ của màn đang hiện (như vào màn bằng thao tác tay), đang dừng thì phát tiếp
         const r = get().examRun;
@@ -1607,6 +1705,13 @@
           e.preventDefault();
           opts.forEach((b) => b.setAttribute('tabindex', b === to ? '0' : '-1'));
           to.focus();
+          return;
+        }
+        // Luyện: X khi tiêu điểm ở một ô đáp án gạch loại ô đó
+        const opt = t && t.closest ? t.closest('[data-answer]') : null;
+        if (opt && r.mode === 'luyen' && (e.key === 'x' || e.key === 'X')) {
+          e.preventDefault();
+          dispatch({ type: 'strike', qid: opt.dataset.answer, opt: Number(opt.dataset.opt) });
           return;
         }
         const cmd = X.keyCommand(r, ex, e.key, { target: group ? group.dataset.qgroup : null, plan: ui.audioError ? NO_AUDIO : plan });
@@ -1732,6 +1837,7 @@
           if (!player.active(exId)) {
             player.load(exId, plan);
             player.setVolume(volume());
+            player.setRate(run.mode === 'luyen' ? ui.rate : 1); // Thi thật: băng luôn tốc độ thường
             player.start(X.audioPoint(run, plan));
           } else player.resume();
           setStatus();

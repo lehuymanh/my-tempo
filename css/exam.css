@@ -99,6 +99,9 @@ body:has(.exam.is-running) .app-header { display: none; }
 .exam-volume input { width: 96px; accent-color: var(--exam-bar-ink); }
 .exam-bar .exam-transport { gap: var(--sp-1); }
 .exam-btn--audio { padding: 0 10px; font-weight: 500; }
+/* Luyện nghe: ba tốc độ liền nhau; tốc độ đang chọn đảo màu như nút bật */
+.exam-rates { display: inline-flex; gap: 2px; }
+.exam-rate[aria-pressed="true"] { background: var(--exam-bar-ink); color: var(--exam-bar); }
 
 /* ---------- Thân, chân màn thi ---------- */
 .exam-body { flex: 1; min-width: 0; padding: var(--sp-6); }
@@ -156,6 +159,23 @@ body:has(.exam.is-running) .app-header { display: none; }
 .exam-options--letters { flex-direction: row; flex-wrap: wrap; }
 .exam-options--letters .option { justify-content: center; width: auto; min-width: 76px; }
 .exam-confident { margin-top: var(--sp-3); font-size: var(--fs-md); }
+/* Câu chỉ nghe (Part 1–2): một dòng gợi ý trên các ô chữ cái */
+.exam-q__hint { margin: 0 0 var(--sp-1); color: var(--exam-ink-2); }
+/* Luyện: gạch loại đáp án (chỉ để nhìn, không đổi điểm). Ô đã gạch mờ đi, chữ gạch ngang; hàng nút Loại bên dưới (vùng bấm ≥ 32 px) */
+.exam .option[data-struck] { opacity: 0.6; }
+.exam .option[data-struck] .option__key, .exam .option[data-struck] span[lang] { text-decoration: line-through; }
+.exam-strike { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
+.exam-strike__label { color: var(--exam-ink-2); font-size: var(--fs-sm); }
+.exam-strike__btn {
+  min-width: 32px; min-height: 32px; padding: 0 var(--sp-2);
+  border: 1px solid var(--exam-line); border-radius: var(--r-sm);
+  background: transparent; color: var(--exam-ink); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+}
+.exam-strike__btn[aria-pressed="true"] { border-color: var(--exam-ink-2); background: var(--exam-select-soft); text-decoration: line-through; }
+.exam-strike__btn:disabled { opacity: 0.45; cursor: default; }
+/* Luyện nghe: lời thoại mở sau khi chọn đáp án */
+.exam-script-slot { margin-top: var(--sp-3); }
+.exam-script-slot[hidden] { display: none; }
 .exam-graphic { margin: 0 0 var(--sp-4); }
 .exam-graphic img { max-width: min(100%, 520px); border: 1px solid var(--exam-line); }
 .exam-dir-note { margin-bottom: var(--sp-4); color: var(--exam-ink-2); font-size: var(--fs-md); }

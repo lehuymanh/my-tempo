@@ -14,6 +14,7 @@
  *   part: Part của màn đang hiện ('1'…'7'), idx: câu đang làm (chỉ số trong items(ex)),
  *   answers: { [qid]: { chosen: 0–3, at: ISO } }, marked: [qid] (Mark item for review, chỉ Reading),
  *   confident: [qid] (Luyện: "mình chắc chắn"), checked: [Part] (Luyện: Part đã xem đáp án, câu bị khoá),
+ *   struck?: { [qid]: [chỉ số ô] } (Luyện: ô đáp án người học gạch loại để nhìn; không bao giờ vào điểm hay kết quả: finish() không đọc),
  *   deadlines: { reading: ISO | null } (hạn chót tuyệt đối, tải lại trang không cộng giờ), readingAt: ISO | null,
  *   audioAt: { i, t, gap? } | null (Listening: đoạn i của lịch phát, giây t; gap: đang nghỉ sau đoạn i),
  *   reviewFrom?, confirmFrom? (màn trước Review, hộp xác nhận), after? (đích sau màn đáp án một Part),
@@ -230,6 +231,18 @@
 
   function scopeById(id) {
     return PRACTICE_SCOPES.find((s) => s.id === id) || PRACTICE_SCOPES[0];
+  }
+
+  /**
+   * Luyện chọn nhiều Part (C3-02): các ô đánh dấu Part gộp thành một tập, không bắt người học chọn đúng một cụm có sẵn. Cùng luật với
+   * cleanParts: Part hợp lệ, tăng dần, không trùng; để trống hoặc đủ bảy Part thì null (cả đề).
+   */
+  const partsFromPick = (list) => cleanParts(Array.isArray(list) ? list : []);
+
+  /** Phạm vi của biểu mẫu Luyện: có ô Part nào đánh dấu thì lấy tập đó; không thì theo nút chọn cụm, cả đề (mã `scopeId`). */
+  function scopeParts(scopeId, picked) {
+    const some = Array.isArray(picked) && picked.length;
+    return some ? partsFromPick(picked) : scopeById(scopeId).parts;
   }
 
   /** Nhãn phạm vi đã lưu trên lần làm ('Part 5', 'Listening'…). Cả đề: chuỗi rỗng. */
@@ -881,7 +894,52 @@
     const it = its.find((x) => x.id === qid);
     if (!answerable(run, ex, it, its)) return run;
     if (!Number.isInteger(chosen) || chosen < 0 || chosen >= optionCount(it.q)) return run;
-    return { ...run, answers: { ...(run.answers || {}), [qid]: { chosen, at: iso(now) } } };
+    const out = { ...run, answers: { ...(run.answers || {}), [qid]: { chosen, at: iso(now) } } };
+    // Chọn đúng ô đã gạch loại: người học đổi ý, bỏ gạch ô đó (ô đang chọn không bao giờ nằm trong danh sách gạch)
+    if (run.struck && (run.struck[qid] || []).includes(chosen)) return withStruck(out, qid, run.struck[qid].filter((x) => x !== chosen));
+    return out;
+  }
+
+  /** run với danh sách ô gạch của qid thay bằng `list` (rỗng: bỏ khoá qid; hết khoá: bỏ cả `struck`). */
+  function withStruck(run, qid, list) {
+    const struck = { ...(run.struck || {}) };
+    if (list.length) struck[qid] = list; else delete struck[qid];
+    const out = { ...run };
+    if (Object.keys(struck).length) out.struck = struck; else delete out.struck;
+    return out;
+  }
+
+  /**
+   * Luyện: gạch loại ô `opt` (0 = A) của câu qid, bấm lại thì bỏ gạch. Chỉ ở Luyện, chỉ câu đang trả lời được (cùng luật với answer),
+   * ô nằm trong số lựa chọn, và không phải ô đang chọn. Chỉ để nhìn: không đổi đáp án, điểm hay kết quả; Thi thật không có (giữ phòng
+   * thi như đề thật trên máy).
+   */
+  function toggleStrike(run, ex, qid, opt) {
+    if (!run || run.mode !== 'luyen') return run;
+    const its = items(ex);
+    const it = its.find((x) => x.id === qid);
+    if (!answerable(run, ex, it, its) || !Number.isInteger(opt) || opt < 0 || opt >= optionCount(it.q)) return run;
+    const a = (run.answers || {})[qid];
+    if (a && a.chosen === opt) return run;
+    const cur = (run.struck && run.struck[qid]) || [];
+    return withStruck(run, qid, cur.includes(opt) ? cur.filter((x) => x !== opt) : [...cur, opt].sort((x, y) => x - y));
+  }
+
+  /**
+   * Luyện nghe: vị trí mới của băng khi tua `delta` giây từ `t`. Không âm; có độ dài thì chừa 0,5 giây cuối để tua tới cuối tệp không
+   * làm băng báo hết và nhảy sang đoạn sau ngoài ý muốn; chưa biết độ dài (0, NaN) thì chỉ chặn dưới.
+   */
+  function seekTarget(t, delta, duration) {
+    const at = Number.isFinite(Number(t)) ? Number(t) : 0;
+    const d = Number(duration);
+    const to = Math.max(0, at + (Number(delta) || 0));
+    return Number.isFinite(d) && d > 0 ? Math.min(to, Math.max(0, d - 0.5)) : to;
+  }
+
+  /** Dòng gợi ý cho câu chỉ nghe (Part 1–2): ô chỉ có chữ cái, nên nói rõ có mấy ô (A–C hoặc A–D). */
+  function spokenHint(count) {
+    const l = LETTERS.slice(0, Math.max(2, Math.min(LETTERS.length, count)));
+    return `Chỉ nghe, chọn ${l.slice(0, -1).join(', ')} hoặc ${l[l.length - 1]}.`;
   }
 
   /** Mark item for review (chỉ phần Reading): bật, tắt cho câu qid (mặc định câu đang làm). */
@@ -1571,6 +1629,7 @@
       case 'ask': return requestFinish(run, ex);
       case 'cancel': return cancelFinish(run);
       case 'confident': return toggleConfident(run, ex, cmd.qid);
+      case 'strike': return toggleStrike(run, ex, cmd.qid, cmd.opt);
       case 'jump': return jumpIdx(run, ex, cmd.idx);
       default: return run;
     }
@@ -1825,7 +1884,7 @@
 
   TA.exam = {
     EXPLAIN_MAX, explainOf, setExplain, reviewState, reviewKeep, reviewParts, reviewList, reviewCells, modeHint, READING_MINUTES, GAP, PART_MIN, EXTRA_STEP, EXTRA_MAX, PRACTICE_SCOPES, LAST_MINUTE, MINI, parseCau,
-    cleanParts, scopeById, scopeLabel, practiceTime, history,
+    cleanParts, partsFromPick, scopeParts, scopeById, scopeLabel, toggleStrike, seekTarget, spokenHint, practiceTime, history,
     items, screenIdxs, partOf, optionCount, counts, applicable, examFirst, routeFor, isAnswerSheet, paperOf, mediaSrc, rules, readingMinutes,
     listeningPlan, audioDriven, cuesOf, cueIndexAt, currentCue, playingIdxs, replaySegment, tapeFollow, audioPoint, setAudioAt,
     TAPE_START, screenKey, audioRegion, followAt, screenPlace, navAudio,
