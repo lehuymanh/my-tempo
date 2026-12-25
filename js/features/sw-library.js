@@ -457,8 +457,9 @@
           <div class="sw-writing-form">
             <label class="sr-only" for="sw-writing-title">Tên đề Writing (không bắt buộc)</label>
             <input id="sw-writing-title" type="text" class="input input--sm" maxlength="120" autocomplete="off" placeholder="Tên đề (không bắt buộc)" data-sw-writing-title>
-            <button type="button" class="btn btn--primary btn--sm" data-sw-writing-submit disabled>${TA.icon('plus')}Tạo đề Writing</button>
+            <button type="button" class="btn btn--primary btn--sm" data-sw-writing-submit aria-describedby="sw-writing-hint" disabled>${TA.icon('plus')}Tạo đề Writing</button>
           </div>
+          <p class="xs muted" id="sw-writing-hint" data-sw-writing-hint>Chọn ít nhất một tệp .docx, .pdf hoặc ảnh để tạo đề.</p>
           <p class="small sw-inline-status" role="status" aria-live="polite" data-sw-writing-status></p>
         </section>
       </div>`;
@@ -467,7 +468,12 @@
   function renderLibraryShell() {
     return html`
       <div class="stack sw-library-wrap">
-        ${renderImportCards()}
+        <!-- GY-NV-1: danh sách đề là việc chính nên nằm trước; khối Thêm đề gập lại thành một nút, tự mở khi
+             máy chưa có đề, khi đang có việc chạy, hoặc khi vừa chọn tệp (mountLibrary: openAdd) -->
+        <details class="sw-add" data-sw-add>
+          <summary class="btn btn--primary sw-add__summary" title="Thêm đề video Speaking hoặc đề Writing">${TA.icon('plus')}Thêm đề</summary>
+          <div class="sw-add__body">${renderImportCards()}</div>
+        </details>
         <section class="stack sw-library" data-sw-library>
           <div class="sw-toolbar">
             <div class="sw-filter-group" role="group" aria-label="Lọc theo loại đề">
@@ -490,6 +496,7 @@
             </div>
           </div>
 
+          <p class="xs muted sw-lib-hint" id="sw-lib-hint" data-sw-lib-hint hidden>Làm bài: cả đề như thi thật. Luyện câu: chọn vài câu để tập.</p>
           <div class="card card--pad-sm sw-trash-banner" role="status" aria-live="polite" data-sw-trash-banner hidden></div>
           <div data-sw-list-slot>
             <p class="small muted">Đang tải danh sách đề…</p>
@@ -512,6 +519,9 @@
     const splitState = state.splitJobs.get(exam.id);
     const hasSplitMsg = Boolean(splitState && splitState.message);
     const isBusySplit = meta.isSplitting || Boolean(splitState && splitState.running);
+    // GY-NV-4: nút ít dùng và nút nguy hiểm gộp vào menu "Khác"; đề mẫu không có gì để bỏ vào thì không hiện nút
+    const hasMore = (exam.kind === 'video' && exam.ready) || exam.renamable || !exam.builtin;
+    const moreId = `sw-more-${String(exam.id).replace(/[^A-Za-z0-9_-]/g, '_')}`;
 
     return html`
       <li class="card sw-exam-card" data-exam-id="${exam.id}" data-exam-kind="${exam.kind}">
@@ -543,24 +553,31 @@
 
           <div class="row-wrap sw-exam-card__actions">
             ${exam.ready && (exam.kind === 'pack' || exam.kind === 'video') ? html`
-              <a class="btn btn--primary btn--sm" href="#/sw/speaking/${encId}" data-sw-start-exam>${TA.icon('play')}Làm bài</a>
-              <a class="btn btn--sm" href="#/sw/speaking/${encId}?pick=1" data-sw-practice-exam>${TA.icon('target')}Luyện câu</a>` : ''}
+              <a class="btn btn--primary btn--sm" href="#/sw/speaking/${encId}" data-sw-start-exam aria-describedby="sw-lib-hint" title="Làm cả đề như thi thật">${TA.icon('play')}Làm bài</a>
+              <a class="btn btn--sm" href="#/sw/speaking/${encId}?pick=1" data-sw-practice-exam aria-describedby="sw-lib-hint" title="Chọn vài câu để tập">${TA.icon('target')}Luyện câu</a>` : ''}
             ${exam.ready && exam.kind === 'video' ? html`
               <a class="btn btn--ghost btn--sm" href="#/sw/speaking/${encId}?preview=1" data-sw-preview-video>${TA.icon('eye')}Xem thử</a>` : ''}
             ${exam.kind === 'video' ? html`
               <a class="btn btn--sm ${exam.ready ? '' : 'btn--primary'}" href="#/sw/marker/${encId}" data-sw-marker-link>${TA.icon('sliders')}Đánh dấu điểm bắt đầu câu</a>` : ''}
             ${exam.ready && exam.kind === 'writing' ? html`
-              <a class="btn btn--primary btn--sm" href="#/sw/writing/${encId}/practice" data-sw-start-exam>${TA.icon('play')}Làm bài</a>
-              <a class="btn btn--sm" href="#/sw/writing/${encId}/practice?pick=1" data-sw-practice-exam>${TA.icon('target')}Luyện câu</a>` : ''}
+              <a class="btn btn--primary btn--sm" href="#/sw/writing/${encId}/practice" data-sw-start-exam aria-describedby="sw-lib-hint" title="Làm cả đề như thi thật">${TA.icon('play')}Làm bài</a>
+              <a class="btn btn--sm" href="#/sw/writing/${encId}/practice?pick=1" data-sw-practice-exam aria-describedby="sw-lib-hint" title="Chọn vài câu để tập">${TA.icon('target')}Luyện câu</a>` : ''}
             ${exam.kind === 'writing' ? html`
               <a class="btn btn--sm ${exam.ready ? '' : 'btn--primary'}" href="#/sw/writing/${encId}/edit" data-sw-edit-writing>${TA.icon('pen')}Xem &amp; sửa đề</a>` : ''}
-            ${exam.kind === 'video' && exam.ready ? html`
-              <button type="button" class="btn btn--sm" data-sw-split="${exam.id}" ${isBusySplit ? 'disabled' : ''}>${TA.icon('layers')}Tách đề</button>
-              <button type="button" class="btn btn--sm" data-sw-export="${exam.id}">${TA.icon('download')}Xuất gói đề</button>` : ''}
-            ${exam.renamable ? html`
-              <button type="button" class="btn btn--ghost btn--sm" data-sw-rename="${exam.id}">${TA.icon('pen')}Đổi tên</button>` : ''}
-            ${!exam.builtin ? html`
-              <button type="button" class="btn btn--ghost btn--danger btn--sm" data-sw-delete="${exam.id}">${TA.icon('trash')}Xoá đề</button>` : ''}
+            ${hasMore ? html`
+              <div class="menu-wrap">
+                <button type="button" class="btn btn--ghost btn--sm" data-menu-toggle aria-controls="${moreId}" aria-expanded="false" aria-label="Thao tác khác với ${exam.title || exam.id}" title="Thao tác khác">${TA.icon('more')}Khác</button>
+                <div class="menu" id="${moreId}" hidden>
+                  ${exam.kind === 'video' && exam.ready ? html`
+                    <button type="button" class="menu__item" data-sw-split="${exam.id}" ${isBusySplit ? 'disabled' : ''}>${TA.icon('layers')}Tách đề</button>
+                    <button type="button" class="menu__item" data-sw-export="${exam.id}">${TA.icon('download')}Xuất gói đề</button>` : ''}
+                  ${exam.renamable ? html`
+                    <button type="button" class="menu__item" data-sw-rename="${exam.id}">${TA.icon('pen')}Đổi tên</button>` : ''}
+                  ${!exam.builtin ? html`
+                    <div class="menu__sep" role="separator"></div>
+                    <button type="button" class="menu__item sw-menu-danger" data-sw-delete="${exam.id}">${TA.icon('trash')}Xoá đề</button>` : ''}
+                </div>
+              </div>` : ''}
           </div>
         </div>
 
@@ -608,6 +625,9 @@
     };
 
     const $ = (sel) => root.querySelector(sel);
+    // GY-NV-1: khối Thêm đề gập sẵn; mọi chỗ cần cho người học thấy (trạng thái, tệp đã chọn, tiến độ tải, máy trống đề) mở nó ra
+    const addBox = $('[data-sw-add]');
+    const openAdd = () => { if (addBox && !addBox.open) addBox.open = true; };
 
     // Gỡ panel (đổi tab con, vẽ lại, rời trang): nhớ chữ đang gõ; việc tải lên vẫn chạy tiếp ở cấp module.
     ctx.cleanup(() => {
@@ -704,11 +724,15 @@
           : `${shown.length} / ${state.exams.length} đề`;
       }
 
+      const hintEl = $('[data-sw-lib-hint]');
+      if (hintEl) hintEl.hidden = !state.exams.some((e) => e.ready);
+
       if (!state.exams.length) {
+        openAdd();
         slot.innerHTML = String(html`
           <div class="card empty">
             <div class="empty__title">Chưa có đề nào trong thư viện</div>
-            <p class="empty__text">Tải tệp video Speaking hoặc tệp đề Writing ở phía trên để bắt đầu.</p>
+            <p class="empty__text">Tải tệp video Speaking hoặc tệp đề Writing ở khối Thêm đề phía trên để bắt đầu.</p>
           </div>`);
         return;
       }
@@ -783,6 +807,7 @@
     function setVideoStatus(text, tone = '') {
       if (!videoStatus) return;
       videoStatus.textContent = text;
+      if (text) openAdd();
       videoStatus.className = `small sw-inline-status${tone ? ` sw-${tone}-text` : ''}`;
     }
 
@@ -1146,6 +1171,7 @@
     function setWritingStatus(text, tone = '') {
       if (!writingStatus) return;
       writingStatus.textContent = text;
+      if (text) openAdd();
       writingStatus.className = `small sw-inline-status${tone ? ` sw-${tone}-text` : ''}`;
     }
 
@@ -1155,6 +1181,10 @@
       if (!writingList || !writingSubmit) return;
       writingList.hidden = !writingFiles.length;
       writingSubmit.disabled = !writingFiles.length || tasks.writingSending;
+      // GY-NV-5: nút mờ thì có dòng lý do ngay cạnh (aria-describedby trỏ tới nó)
+      const writingHint = $('[data-sw-writing-hint]');
+      if (writingHint) writingHint.hidden = writingFiles.length > 0;
+      if (writingFiles.length) openAdd();
       writingList.innerHTML = writingFiles.length
         ? String(html`${writingFiles.map((f, i) => html`
             <li class="sw-file-list__item">
@@ -1376,6 +1406,10 @@
     });
 
     ctx.on('click', '[data-sw-delete]', async (e, btn) => {
+      // Mục trong menu sắp ẩn: trả tiêu điểm về nút mở menu trước, để hộp hỏi xong còn có chỗ trả về
+      const menu = btn.closest && btn.closest('.menu[id]');
+      const toggle = menu && root.querySelector(`[aria-controls="${menu.id}"]`);
+      if (toggle && typeof toggle.focus === 'function') toggle.focus();
       const examId = btn.dataset.swDelete;
       const exam = state.exams.find((x) => x.id === examId);
       const title = (exam && exam.title) || examId;
@@ -1515,6 +1549,8 @@
     examMeta,
     markVideoPrompt,
     mergeSplitResult,
+    renderExamCard,
+    renderLibraryShell,
     validateVideoFile,
     filterWritingFiles,
     uploadVideo,

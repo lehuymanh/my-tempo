@@ -206,6 +206,18 @@
   gap: var(--sp-6);
 }
 
+/* GY-NV-1: khối Thêm đề gập thành một nút; mở ra thì hai thẻ nhập hiện ngay dưới nút */
+.sw-add > summary {
+  list-style: none;
+  display: inline-flex;
+  width: fit-content;
+  cursor: pointer;
+}
+.sw-add > summary::-webkit-details-marker { display: none; }
+.sw-add__body { margin-top: var(--sp-4); }
+
+.sw-lib-hint { margin: 0; }
+
 .sw-import {
   align-items: stretch;
 }
@@ -447,6 +459,12 @@
   align-items: center;
   gap: var(--sp-2);
 }
+
+/* GY-NV-4: thẻ đề dùng content-visibility: auto (cắt nội dung ở mép thẻ); menu "Khác" đang mở thì để nó thò ra ngoài */
+.sw-exam-card:has(.menu:not([hidden])) { content-visibility: visible; }
+.sw-exam-card .menu { min-width: 180px; }
+.sw-menu-danger,
+.sw-menu-danger svg { color: var(--danger); }
 
 .sw-rename-form {
   display: flex;

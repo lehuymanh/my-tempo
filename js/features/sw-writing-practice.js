@@ -577,11 +577,12 @@
             </div>
 
             <div class="row-wrap sw-start-actions">
-              <button type="button" class="btn btn--primary" data-sw-wr-begin ${selectedQs.size ? '' : 'disabled'}>
+              <button type="button" class="btn btn--primary" data-sw-wr-begin ${selectedQs.size ? '' : 'disabled aria-describedby="sw-wr-begin-why"'}>
                 ${TA.icon('play')}${selectedQs.size === items.length ? 'Bắt đầu làm đủ 8 câu' : `Bắt đầu luyện ${selectedQs.size} câu`}
               </button>
               <a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>
             </div>
+            ${selectedQs.size ? '' : html`<p class="xs muted" id="sw-wr-begin-why" data-sw-wr-begin-why>Chưa chọn câu nào. Chọn ít nhất một câu ở khung chọn câu.</p>`}
           </section>`);
         if (focusSel) {
           const again = stageEl.querySelector(focusSel) || stageEl.querySelector('[data-sw-wr-begin]');

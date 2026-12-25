@@ -161,3 +161,123 @@ test('GY-NV-3: "Claude" trong mô tả đổi thành "trợ lý AI"; còn ở ch
   assert.ok(!/Nhờ Claude đánh dấu/.test(lib));
   assert.ok(!/Nhờ Claude điền giúp/.test(read('js/features/sw-writing-edit.js')));
 });
+
+// ---------------------------------------------------------------------------
+// Dựng thư viện Nói & Viết trong vm (không DOM): kiểm chuỗi HTML do mã tạo ra
+// ---------------------------------------------------------------------------
+const SW_LIB_FILES = [
+  'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/icons.js', 'js/core/events.js', 'js/core/motion.js',
+  'js/core/registry.js', 'js/core/router.js', 'js/core/sw.js', 'js/domain/sw.js', 'js/features/sw.js', 'js/features/sw-recorder.js',
+  'js/features/sw-grade.js', 'js/features/sw-library.js',
+];
+function loadLib() {
+  const map = new Map();
+  const win = {
+    location: { protocol: 'http:', host: '127.0.0.1:5180', origin: 'http://127.0.0.1:5180', hash: '#/sw' },
+    document: { documentElement: {}, querySelector: (sel) => (sel === 'meta[name="nhip-server"]' ? { content: '1' } : null), getElementById: () => null, addEventListener() {}, removeEventListener() {} },
+    localStorage: { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) },
+    navigator: {}, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false }),
+    fetch: async () => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, text: async () => '{}' }),
+    URL, URLSearchParams, Blob, DataView, ArrayBuffer, Float32Array, Int16Array, Uint8Array, Date, Math, Number, String, Array, Object, Map, Set, Promise, Error, RegExp, JSON, Intl,
+    setTimeout, clearTimeout, setInterval, clearInterval, console,
+  };
+  win.window = win; win.globalThis = win; win.TA = {};
+  const ctx = vm.createContext(win);
+  for (const f of SW_LIB_FILES) vm.runInContext(read(f), ctx, { filename: f });
+  return win.TA;
+}
+const EXAM = (over = {}) => ({ id: 'video:de-1', kind: 'video', title: 'Đề thử', ready: true, builtin: false, renamable: true, ...over });
+
+// ---------------------------------------------------------------------------
+// GY-NV-1: danh sách đề lên trên, khối Thêm đề gập lại
+// ---------------------------------------------------------------------------
+test('GY-NV-1: danh sách đề nằm trước khối Thêm đề; khối Thêm đề là <details> gập sẵn, giữ nguyên hai thẻ nhập', () => {
+  const TA = loadLib();
+  const shell = String(TA.swLibrary.renderLibraryShell());
+  const iList = shell.indexOf('data-sw-list-slot');
+  const iAdd = shell.indexOf('data-sw-add');
+  assert.ok(iAdd > -1 && iList > -1, 'có cả khối Thêm đề lẫn danh sách');
+  assert.ok(iAdd < iList, 'nút Thêm đề (gập) nằm trên danh sách nhưng chỉ chiếm một dòng');
+  const m = shell.match(/<details class="sw-add"[^>]*data-sw-add[^>]*>/);
+  assert.ok(m, 'khối thêm là <details>');
+  assert.ok(!/\sopen\b/.test(m[0]), 'gập sẵn khi đã có đề');
+  assert.match(shell, /<summary[^>]*>[^<]*<svg[\s\S]*?<\/svg>Thêm đề<\/summary>/);
+  const body = shell.slice(shell.indexOf('<summary'), iList);
+  assert.ok(body.includes('data-sw-video-import') && body.includes('data-sw-writing-import'), 'hai thẻ nhập nằm trong khối gập');
+});
+
+test('GY-NV-1: mã mở khối Thêm đề khi có việc đang chạy, máy trống đề, hay vừa chọn tệp', () => {
+  const src = read('js/features/sw-library.js');
+  assert.match(src, /const openAdd = /);
+  const uses = src.match(/openAdd\(\)/g) || [];
+  assert.ok(uses.length >= 4, `openAdd() phải được gọi ở trạng thái, tệp đã chọn, tải lên, máy trống (đang ${uses.length})`);
+});
+
+// ---------------------------------------------------------------------------
+// GY-NV-4: thẻ đề, nút chính tách khỏi nút ít dùng
+// ---------------------------------------------------------------------------
+test('GY-NV-4: Đổi tên, Xuất gói đề, Tách đề, Xoá đề nằm trong menu "Thao tác khác"; Làm bài, Luyện câu ở ngoài', () => {
+  const TA = loadLib();
+  const card = String(TA.swLibrary.renderExamCard(EXAM(), { renamingId: '', splitJobs: new Map(), openBoards: new Set(), boards: new Map() }));
+  const menuStart = card.indexOf('<div class="menu"');
+  assert.ok(menuStart > -1, 'có menu');
+  const outside = card.slice(0, menuStart);
+  const inside = card.slice(menuStart);
+  for (const k of ['data-sw-start-exam', 'data-sw-practice-exam']) assert.ok(outside.includes(k), `${k} ở ngoài menu`);
+  for (const k of ['data-sw-split="', 'data-sw-export="', 'data-sw-rename="', 'data-sw-delete="']) {
+    assert.ok(inside.includes(k) && !outside.includes(k), `${k} nằm trong menu`);
+  }
+  assert.match(card, /data-menu-toggle[^>]*aria-controls="(sw-more-[^"]+)"[^>]*aria-expanded="false"[^>]*aria-label="Thao tác khác với Đề thử"/);
+  assert.ok(inside.indexOf('data-sw-delete') > inside.indexOf('data-sw-rename'), 'Xoá đề đứng cuối menu, xa nút chính');
+  assert.match(card, /class="menu__item sw-menu-danger"[^>]*data-sw-delete/, 'Xoá đề có dấu hiệu nguy hiểm');
+});
+
+test('GY-NV-4: Làm bài và Luyện câu có chú thích (title + aria-describedby) và dòng giải thích chung ở đầu danh sách', () => {
+  const TA = loadLib();
+  const card = String(TA.swLibrary.renderExamCard(EXAM({ kind: 'pack', id: 'pack:a' }), { renamingId: '', splitJobs: new Map(), openBoards: new Set(), boards: new Map() }));
+  assert.match(card, /data-sw-start-exam[^>]*aria-describedby="sw-lib-hint"|aria-describedby="sw-lib-hint"[^>]*data-sw-start-exam/);
+  assert.match(card, /data-sw-practice-exam[^>]*aria-describedby="sw-lib-hint"|aria-describedby="sw-lib-hint"[^>]*data-sw-practice-exam/);
+  const shell = String(TA.swLibrary.renderLibraryShell());
+  assert.match(shell, /id="sw-lib-hint"[^>]*>[^<]*Làm bài: cả đề như thi thật\. Luyện câu: chọn vài câu để tập\./);
+});
+
+test('GY-NV-4: đề mẫu (không đổi tên, không xoá, không xuất) không có menu rỗng', () => {
+  const TA = loadLib();
+  const card = String(TA.swLibrary.renderExamCard(EXAM({ kind: 'pack', id: 'pack:m', builtin: true, renamable: false }), { renamingId: '', splitJobs: new Map(), openBoards: new Set(), boards: new Map() }));
+  assert.ok(!card.includes('data-menu-toggle'), 'không hiện nút ⋯ khi không có gì để bỏ vào');
+});
+
+test('GY-NV-4: menu thả không bị cắt bởi content-visibility của thẻ đề', () => {
+  assert.match(read('css/sw.css'), /\.sw-exam-card:has\(\.menu:not\(\[hidden\]\)\)\s*\{[^}]*content-visibility\s*:\s*visible/);
+});
+
+// ---------------------------------------------------------------------------
+// GY-NV-5: nút mờ có lý do ngay cạnh
+// ---------------------------------------------------------------------------
+test('GY-NV-5: "Tạo đề Writing" mờ khi chưa chọn tệp, có dòng lý do và aria-describedby', () => {
+  const TA = loadLib();
+  const shell = String(TA.swLibrary.renderLibraryShell());
+  assert.match(shell, /data-sw-writing-submit[^>]*aria-describedby="sw-writing-hint"[^>]*disabled|aria-describedby="sw-writing-hint"[^>]*data-sw-writing-submit/);
+  assert.match(shell, /id="sw-writing-hint"[^>]*data-sw-writing-hint[^>]*>Chọn ít nhất một tệp \.docx, \.pdf hoặc ảnh để tạo đề\./);
+});
+
+test('GY-NV-5: lý do nút Bắt đầu mờ ở phòng luyện Speaking (chưa chọn câu, mic đang kiểm, mic lỗi, chưa bật mic)', () => {
+  const src = read('js/features/sw-speaking-practice.js');
+  const m = src.match(/function startBlockReason[\s\S]*?\n  }\n/);
+  assert.ok(m, 'có hàm startBlockReason');
+  const fn = vm.runInNewContext(`(${m[0].replace('function startBlockReason', 'function')})`);
+  assert.equal(fn({ selected: 0, micReady: true }), 'Chưa chọn câu nào. Chọn ít nhất một câu ở khung chọn câu.');
+  assert.equal(fn({ selected: 3, micReady: true }), '', 'đủ điều kiện thì không có lý do');
+  assert.equal(fn({ selected: 3, preview: true }), '', 'xem thử không cần mic');
+  assert.match(fn({ selected: 3, micChecking: true }), /Đang kiểm tra mic/);
+  assert.match(fn({ selected: 3, micErrorMsg: 'x' }), /Xem thử đề, không ghi âm/);
+  assert.match(fn({ selected: 3 }), /Chưa bật mic/);
+  assert.match(src, /aria-describedby="sw-sp-begin-why"/);
+  assert.match(src, /id="sw-sp-begin-why"/);
+});
+
+test('GY-NV-5: phòng luyện Writing có dòng lý do khi chưa chọn câu', () => {
+  const src = read('js/features/sw-writing-practice.js');
+  assert.match(src, /data-sw-wr-begin[^`]*aria-describedby="sw-wr-begin-why"/);
+  assert.match(src, /id="sw-wr-begin-why"[^>]*>Chưa chọn câu nào/);
+});

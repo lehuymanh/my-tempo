@@ -1146,6 +1146,7 @@
         const openPicker = Boolean(pickerEl && pickerEl.open) || (ctx.query && ctx.query.pick === '1')
           || (selectedQs.size > 0 && selectedQs.size < items.length);
         const canStart = (preview || micReady) && selectedQs.size > 0;
+        const startWhy = startBlockReason({ preview, micReady, micChecking, micErrorMsg, selected: selectedQs.size });
         const srTitle = $('[data-sw-sp-sr-title]');
         if (srTitle) srTitle.textContent = `${exam.title} · Phòng luyện Speaking`;
 
@@ -1210,12 +1211,13 @@
             </div>
 
             <div class="row-wrap sw-start-actions">
-              <button type="button" class="btn btn--primary" data-sw-sp-begin ${canStart ? '' : 'disabled'}>
+              <button type="button" class="btn btn--primary" data-sw-sp-begin ${canStart ? '' : 'disabled'}${startWhy ? html` aria-describedby="sw-sp-begin-why"` : ''}>
                 ${TA.icon('play')}${preview ? 'Bắt đầu xem thử' : selectedQs.size === items.length ? 'Bắt đầu làm đủ 11 câu' : `Bắt đầu luyện ${selectedQs.size} câu`}
               </button>
               ${!preview && micErrorMsg ? html`<a class="btn btn--ghost" href="#/sw/speaking/${encodeURIComponent(examId)}?preview=1">${TA.icon('eye')}Xem thử đề, không ghi âm</a>` : ''}
               <a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>
             </div>
+            ${startWhy ? html`<p class="xs muted" id="sw-sp-begin-why" data-sw-sp-begin-why>${startWhy}</p>` : ''}
           </section>`);
         if (focusSel) {
           const again = stageEl.querySelector(focusSel) || stageEl.querySelector('[data-sw-sp-begin]');
@@ -1919,6 +1921,17 @@
     },
   });
 
+  /**
+   * GY-NV-5: lý do nút Bắt đầu đang mờ ('' = bấm được). Hiện ngay dưới nút để người học khỏi phải tìm ở khối khác.
+   */
+  function startBlockReason({ preview = false, micReady = false, micChecking = false, micErrorMsg = '', selected = 0 } = {}) {
+    if (!selected) return 'Chưa chọn câu nào. Chọn ít nhất một câu ở khung chọn câu.';
+    if (preview || micReady) return '';
+    if (micChecking) return 'Đang kiểm tra mic, chờ một chút.';
+    if (micErrorMsg) return 'Chưa mở được mic. Bạn vẫn xem được đề bằng nút “Xem thử đề, không ghi âm”.';
+    return 'Chưa bật mic. Bấm “Cho phép & kiểm tra mic” ở trên.';
+  }
+
   TA.swSpeaking = {
     shouldMuteVideo,
     muteButtonState,
@@ -1927,6 +1940,7 @@
   };
 
   TA.swSpeakingPractice = {
+    startBlockReason,
     directionsFor,
     mediaUrl,
     videoUrl,
