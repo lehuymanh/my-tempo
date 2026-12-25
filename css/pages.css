@@ -309,6 +309,8 @@
 }
 @media (max-width: 860px) { .welcome { grid-template-columns: 1fr; padding: var(--sp-6); } .welcome h1 { font-size: var(--fs-3xl); } }
 @media (max-width: 520px) { .welcome { padding: var(--sp-5); } .welcome h1 { font-size: var(--fs-2xl); } }
+/* gy-lan-dau-1: trên điện thoại ba bước đứng sau nút nên đẩy việc học đầu xuống; bước đầu đã có ở #/bat-dau. */
+@media (max-width: 640px) { .welcome__steps { display: none; } }
 
 /* ---------- Lịch ---------- */
 .cal-toolbar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }

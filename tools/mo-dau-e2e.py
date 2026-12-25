@@ -1,0 +1,152 @@
+"""Kiểm giao diện nhóm mở đầu, ghi chép, chép chính tả bằng trình duyệt thật (không nằm trong npm run check).
+
+  engine/.venv/bin/python tools/mo-dau-e2e.py [--port 5411] [--shots <thư mục>] [--chi <tên>]
+
+Tự mở máy chủ tạm (--data trong .tmp/), kiểm từng mục, in JSON tóm tắt; mã thoát 0 khi mọi mục đạt.
+Trình duyệt: biến NHIP_E2E_CHROMIUM nếu có.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+
+def wait_server(base: str, timeout: float = 20.0) -> None:
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            with urllib.request.urlopen(base + "/", timeout=2) as r:
+                if r.status == 200:
+                    return
+        except Exception:
+            time.sleep(0.2)
+    raise RuntimeError("máy chủ không phản hồi")
+
+
+def launch(p):
+    exe = os.environ.get("NHIP_E2E_CHROMIUM", "")
+    kw = {"headless": True, "args": ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"]}
+    if exe and Path(exe).exists():
+        kw["executable_path"] = exe
+    return p.chromium.launch(**kw)
+
+
+SIZES = [("1366x768", 1366, 768), ("375x812", 375, 812)]
+
+
+def new_page(browser, w, h, theme="light", base=None):
+    ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=theme, permissions=["microphone"])
+    page = ctx.new_page()
+    errs: list[str] = []
+    page.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
+    page.on("console", lambda m: errs.append(f"console: {m.text}") if m.type == "error" else None)
+    page.errs = errs  # type: ignore[attr-defined]
+    return ctx, page
+
+
+def goto(page, base, route):
+    page.goto(f"{base}/index.html#{route}")
+    page.wait_for_selector("#view, main", timeout=10000)
+    page.wait_for_timeout(500)
+
+
+CHECKS: dict = {}
+
+
+def check(name):
+    def deco(fn):
+        CHECKS[name] = fn
+        return fn
+    return deco
+
+
+@check("lan-dau-1")
+def lan_dau_1(browser, base, shots, theme):
+    """Dữ liệu trống ở 375x812 và 1366x768: nút học đầu và liên kết tài liệu nằm trong màn đầu, không tràn ngang."""
+    out = []
+    for label, w, h in SIZES:
+        ctx, page = new_page(browser, w, h, theme)
+        goto(page, base, "/")
+        r = page.evaluate("""() => {
+          const b = (sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return Math.round(r.bottom); };
+          return { start: b(".welcome a[href='#/bat-dau']"), sample: b("[data-action=load-sample]"), docs: b(".welcome a[href='#/tai-len']"),
+                   overflow: document.documentElement.scrollWidth > innerWidth, h: innerHeight };
+        }""")
+        out.append((label, r))
+        if shots:
+            page.screenshot(path=str(shots / f"lan-dau-1-{label}-{theme}.png"))
+        assert r["start"] and r["start"] < h, f"{label}: nút Bắt đầu ngoài màn đầu {r}"
+        assert r["docs"] and r["docs"] < h, f"{label}: liên kết tài liệu ngoài màn đầu {r}"
+        assert not r["overflow"], f"{label}: tràn ngang"
+        steps = page.evaluate("() => { const e = document.querySelector('.welcome__steps'); return e && getComputedStyle(e).display !== 'none'; }")
+        assert steps == (w > 640), f"{label}: .welcome__steps hiện={steps}"
+        ctx.close()
+    # file://: chỉ thêm một dòng nhỏ, không có khối callout thứ hai
+    ctx, page = new_page(browser, 375, 812, theme)
+    page.goto((ROOT / "index.html").as_uri() + "#/")
+    page.wait_for_selector(".welcome", timeout=10000)
+    page.wait_for_timeout(500)
+    r = page.evaluate("() => ({ callout: !!document.querySelector('.welcome .callout'), note: [...document.querySelectorAll('.welcome p.xs')].some(p => /Sổ này nằm riêng/.test(p.textContent)) })")
+    if shots:
+        page.screenshot(path=str(shots / f"lan-dau-1-file-375-{theme}.png"), full_page=True)
+    assert not r["callout"] and r["note"], f"file://: {r}"
+    ctx.close()
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=5411)
+    ap.add_argument("--shots", default="")
+    ap.add_argument("--chi", default="")
+    ap.add_argument("--theme", default="light,dark")
+    a = ap.parse_args()
+    from playwright.sync_api import sync_playwright
+
+    shots = Path(a.shots) if a.shots else None
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+    data = Path(tempfile.mkdtemp(prefix="mo-dau-", dir=str(ROOT / ".tmp")))
+    srv = subprocess.Popen(["node", str(ROOT / "tools" / "server.mjs"), "--port", str(a.port), "--data", str(data)],
+                           cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://127.0.0.1:{a.port}"
+    results, ok = {}, True
+    try:
+        wait_server(base)
+        with sync_playwright() as p:
+            browser = launch(p)
+            for name, fn in CHECKS.items():
+                if a.chi and a.chi != name:
+                    continue
+                try:
+                    for theme in a.theme.split(","):
+                        fn(browser, base, shots, theme)
+                    results[name] = "đạt"
+                except Exception as exc:  # noqa: BLE001
+                    ok = False
+                    results[name] = f"trượt: {' '.join(str(exc).split())[:600]}"
+            browser.close()
+    finally:
+        srv.terminate()
+        try:
+            srv.wait(10)
+        except Exception:
+            srv.kill()
+        shutil.rmtree(data, ignore_errors=True)
+    print(json.dumps(results, ensure_ascii=False, indent=1))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
