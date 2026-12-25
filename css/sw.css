@@ -461,7 +461,7 @@
 }
 
 /* GY-NV-4: thẻ đề dùng content-visibility: auto (cắt nội dung ở mép thẻ); menu "Khác" đang mở thì để nó thò ra ngoài */
-.sw-exam-card:has(.menu:not([hidden])) { content-visibility: visible; }
+.sw-exam-card:has([data-menu-toggle][aria-expanded="true"]) { content-visibility: visible; }
 .sw-exam-card .menu { min-width: 180px; }
 .sw-menu-danger,
 .sw-menu-danger svg { color: var(--danger); }

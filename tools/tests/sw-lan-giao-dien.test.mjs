@@ -248,7 +248,7 @@ test('GY-NV-4: đề mẫu (không đổi tên, không xoá, không xuất) khô
 });
 
 test('GY-NV-4: menu thả không bị cắt bởi content-visibility của thẻ đề', () => {
-  assert.match(read('css/sw.css'), /\.sw-exam-card:has\(\.menu:not\(\[hidden\]\)\)\s*\{[^}]*content-visibility\s*:\s*visible/);
+  assert.match(read("css/sw.css"), /\.sw-exam-card:has\(\[data-menu-toggle\]\[aria-expanded="true"\]\)\s*\{[^}]*content-visibility\s*:\s*visible/);
 });
 
 // ---------------------------------------------------------------------------
