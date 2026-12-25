@@ -759,9 +759,9 @@
       recent7dCount: recentList.length,
       recentItems,
       recentDays: [...new Set(recentList.map((a) => extractDay(a)).filter(Boolean))], // tổng kết tuần đếm mọi ngày, không chỉ 5 lượt
-      // Mọi ngày có làm Nói & Viết (kể cả bài luyện lẻ) trong ACTIVITY_WINDOW ngày: cho chuỗi ngày và ngày có học.
+      // Mọi ngày có làm Nói & Viết (kể cả bài luyện lẻ; bỏ phiên vừa mở chưa ghi âm/viết câu nào) trong ACTIVITY_WINDOW ngày: cho chuỗi ngày và ngày có học.
       // Tách khỏi recentDays vì tổng kết tuần chỉ nhìn 7 ngày.
-      activityDays: [...new Set(list.map((a) => extractDay(a)).filter((d) => d && d >= actStart && d <= refToday))],
+      activityDays: [...new Set(list.filter((a) => a.doneCount > 0).map((a) => extractDay(a)).filter((d) => d && d >= actStart && d <= refToday))],
     };
   }
 
@@ -783,9 +783,26 @@
    */
   let lastSummary = null; // bản tóm tắt tải được gần nhất (chỉ trong bộ nhớ)
 
-  /** Ngày có làm Nói & Viết theo bản tóm tắt tải gần nhất; rỗng khi chưa tải được (offline, file://). */
+  const ACTIVITY_KEY = 'nhip.sw.activityDays';
+
+  function readSavedDays() {
+    try {
+      const v = JSON.parse(window.localStorage.getItem(ACTIVITY_KEY) || '[]');
+      return Array.isArray(v) ? v.filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) : [];
+    } catch { return []; }
+  }
+
+  function saveDays(days) {
+    try { window.localStorage.setItem(ACTIVITY_KEY, JSON.stringify(days)); } catch { /* đầy bộ nhớ hoặc bị chặn: bỏ qua */ }
+  }
+
+  /**
+   * Ngày có làm Nói & Viết theo bản tóm tắt tải gần nhất. Chưa tải được (vừa mở trang, bộ máy tắt, file://)
+   * thì dùng ngày đã lưu lần trước, để chuỗi ngày không tụt rồi nhảy lại.
+   */
   function activityDays() {
-    return lastSummary && Array.isArray(lastSummary.activityDays) ? lastSummary.activityDays.slice() : [];
+    if (lastSummary && Array.isArray(lastSummary.activityDays)) return lastSummary.activityDays.slice();
+    return readSavedDays();
   }
 
   async function fetchSummary({ days = 7, today } = {}) {
@@ -833,6 +850,7 @@
       if (detailJobs.length) await Promise.all(detailJobs);
 
       lastSummary = summarizeAttempts(all, { days, today });
+      saveDays(lastSummary.activityDays);
       return lastSummary;
     } catch {
       return unavailableSummary('engine');

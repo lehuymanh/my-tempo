@@ -112,7 +112,8 @@ def quote_errors(path: str, quote: Any, source: str, where: str, empty_hint: str
         return []
     hay = normalize_quote(source)
     pieces = [p for p in (normalize_quote(x) for x in _QUOTE_GAP.split(quote)) if p]
-    missing = [p for p in pieces if p not in hay]
+    glued = hay.replace(" ", "")  # "e-mail" and "email", "T-shirt" and "tshirt" are the same word
+    missing = [p for p in pieces if p not in hay and p.replace(" ", "") not in glued]
     if not missing:
         return []
     near = _closest(missing, hay)
@@ -133,7 +134,7 @@ def _speaking_issue_errors(grade: dict[str, Any], evidence: dict[str, Any]) -> l
     text = asr.get("text")
     if not isinstance(text, str):
         text = " ".join(
-            str(w.get("word", "")) for w in asr.get("words") or [] if isinstance(w, dict)
+            str(w.get("w", w.get("word", ""))) for w in asr.get("words") or [] if isinstance(w, dict)
         )
     duration = (evidence.get("audio") or {}).get("duration_s")
     errors: list[str] = []

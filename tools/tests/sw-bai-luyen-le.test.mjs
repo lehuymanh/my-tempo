@@ -219,3 +219,34 @@ test('TA.sw.activityDays: rỗng khi chưa có bản tóm tắt; có ngày sau k
   assert.equal(sum.available, true);
   assert.deepEqual(clone(TA.sw.activityDays()).sort(), ['2026-10-01', '2026-10-09']);
 });
+
+test('activityDays bỏ phiên vừa mở chưa ghi âm hay viết gì (recorded_count/answered_count = 0)', () => {
+  const { TA } = loadCtx();
+  const emptySp = { id: 'sp0', kind: 'speaking', item_count: 11, recorded_count: 0, status: 'created', created_at: '2026-10-10T08:00:00' };
+  const emptyWr = { id: 'wr0', kind: 'writing', item_count: 8, answered_count: 0, created_at: '2026-10-09T08:00:00' };
+  const sum = TA.sw.summarizeAttempts([emptySp, emptyWr, PRACTICE], { today: TODAY });
+  assert.deepEqual(clone(sum.activityDays), ['2026-10-09']);
+  const only = TA.sw.summarizeAttempts([emptySp, emptyWr], { today: TODAY });
+  assert.deepEqual(clone(only.activityDays), []);
+});
+
+test('TA.sw.activityDays: lần vẽ đầu dùng ngày đã lưu lần trước, không tụt về rỗng', async () => {
+  const fetchFn = async (url) => {
+    const u = String(url);
+    if (u.includes('/api/sw-status')) return makeResponse({ body: { state: 'ready' } });
+    if (u.includes('/writing/sessions')) return makeResponse({ body: [] });
+    if (u.includes('/sessions')) return makeResponse({ body: [FULL] });
+    return makeResponse({ body: {} });
+  };
+  const first = loadCtx({ hasServerMeta: true, fetchFn });
+  await first.TA.sw.fetchSummary({ days: 7, today: TODAY });
+  assert.ok(first.storage.size > 0, 'phải lưu ngày học vào localStorage');
+  // Tải lại trang: cùng localStorage, chưa gọi bộ máy.
+  const second = loadCtx({ hasServerMeta: false });
+  for (const [k, v] of first.storage) second.storage.set(k, v);
+  assert.deepEqual(clone(second.TA.sw.activityDays()), ['2026-10-01']);
+  // Hỏng dữ liệu đã lưu thì rỗng, không ném lỗi.
+  const third = loadCtx();
+  third.storage.set('nhip.sw.activityDays', '{không phải json');
+  assert.deepEqual(clone(third.TA.sw.activityDays()), []);
+});

@@ -55,6 +55,8 @@ Feedback (Vietnamese, concise, specific):
 - The app checks each issue: `quote` must be words that are in the transcript (capitals, punctuation
   and spacing do not matter; `…` skips words), and `timestamp_s` must fall inside the recording. For
   a delivery issue with no words to quote, use `""` and a `timestamp_s`.
+  For a skipped or misread word (read aloud), quote what the learner actually said, never the
+  word from `reference_text`, which is not in the transcript; or use `""` and name the word in `problem`.
 - In `rationale.delivery`, say how many words the learner said and how many seconds they used
   (from the evidence), e.g. "khoảng 42 từ trong 26 giây".
 - For Q3–11, give an improved model answer in English at the learner's next level that a learner
