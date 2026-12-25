@@ -143,6 +143,91 @@ test('MCP: giao thức, luồng thêm bài học và luật trong mã', { timeou
   }
 });
 
+test('MCP: đáp án đến sau thì viết được lời giải cho câu đã lưu (không ghi đè lời giải có sẵn, không viết cho câu chưa có đáp án)', { timeout: 120000 }, async () => {
+  const { dir, root } = tmpProject();
+  const c = client(root);
+  try {
+    // Lưu nháp bài 3 câu chưa có đáp án (tài liệu không kèm khoá), đáp án đến sau cho 2 câu
+    let r = await c.call('nhip_create_session', { date: '2026-10-01', title: 'Part 5: Giới từ', parts: [5] });
+    const id = r.structuredContent.id;
+    const qs = [
+      { id: 'q1', no: 101, prompt: 'The report is due ___ Friday.', options: ['by', 'until', 'within', 'since'], answer: null },
+      { id: 'q2', no: 102, prompt: 'She has worked here ___ 2019.', options: ['for', 'since', 'during', 'from'], answer: null },
+      { id: 'q3', no: 103, prompt: 'The shop opens ___ 9 a.m.', options: ['in', 'on', 'at', 'to'], answer: null },
+    ];
+    r = await c.call('nhip_save_draft', { sessionId: id, exercises: [{ id: 'p5', title: 'Part 5', kind: 'homework', scope: '5', questions: qs }] });
+    assert.ok(!r.isError, r.content[0].text);
+    const file = path.join(root, 'content', 'sessions', id, 'session.json');
+    const sj = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+    r = await c.call('nhip_set_answers', { sessionId: id, exerciseId: 'p5', key: '101 A 102 B', source: 'nguoi-hoc' });
+    assert.ok(!r.isError, r.content[0].text);
+
+    // Buổi báo câu nào có đáp án mà thiếu lời giải (câu 103 chưa có đáp án thì chưa tính)
+    r = await c.call('nhip_get_session', { id });
+    assert.deepEqual(r.structuredContent.exercises[0].missingExplain, [101, 102]);
+    assert.deepEqual(r.structuredContent.exercises[0].missingAnswers, [103]);
+    assert.match(r.structuredContent.message, /thiếu lời giải: 101, 102/);
+
+    // nhip_save_draft cố ý chỉ thêm câu mới: gửi lại câu cũ kèm explain thì không đổi gì
+    const before = fs.readFileSync(file, 'utf8');
+    r = await c.call('nhip_save_draft', { sessionId: id, exercises: [{ id: 'p5', title: 'Part 5', kind: 'homework', scope: '5', questions: [{ ...qs[0], explain: 'Viết qua save_draft.' }] }] });
+    assert.ok(!r.isError, r.content[0].text);
+    assert.equal(fs.readFileSync(file, 'utf8'), before, 'save_draft không đổi câu đã lưu');
+
+    // Danh sách việc: chỉ câu có đáp án, kèm đề, lựa chọn và đáp án; lọc được theo Part
+    r = await c.call('nhip_get_session', { id, view: 'explain', exerciseId: 'p5' });
+    assert.ok(!r.isError, r.content[0].text);
+    const work = r.structuredContent.message;
+    assert.match(work, /### 101 \(Part 5\)/);
+    assert.match(work, /Đáp án: A/);
+    assert.match(work, /### 102 \(Part 5\)/);
+    assert.doesNotMatch(work, /### 103/);
+    r = await c.call('nhip_get_session', { id, view: 'explain', exerciseId: 'p5', parts: '6-7' });
+    assert.doesNotMatch(r.structuredContent.message, /### 10\d/, 'lọc theo Part');
+    r = await c.call('nhip_get_session', { id, view: 'explain' });
+    assert.ok(r.isError, 'view explain cần exerciseId');
+
+    // Viết lời giải: câu có đáp án ghi được, câu chưa có đáp án bị từ chối nhưng không cản các câu khác
+    const text101 = 'Chọn **by** vì chỉ hạn chót; *until* chỉ việc kéo dài đến mốc đó.';
+    r = await c.call('nhip_set_explain', { sessionId: id, exerciseId: 'p5', explains: [{ no: 101, text: text101 }, { no: 103, text: 'Lời giải cho câu chưa có đáp án.' }, { no: 999, text: 'Không có câu này.' }] });
+    assert.ok(!r.isError, r.content[0].text);
+    assert.deepEqual([r.structuredContent.added, r.structuredContent.noAnswer, r.structuredContent.unmatched, r.structuredContent.missing], [[101], [103], [999], [102]]);
+    assert.equal(sj().exercises[0].questions[0].explain, text101);
+    assert.equal(sj().exercises[0].questions[2].explain, undefined, 'câu chưa có đáp án không có lời giải');
+    assert.match(r.structuredContent.next.join(' '), /còn thiếu: 102/);
+
+    // Gọi lại: lời giải đã có luôn được giữ, kể cả khi nội dung khác
+    r = await c.call('nhip_set_explain', { sessionId: id, exerciseId: 'p5', explains: [{ no: 101, text: 'Lời giải khác.' }, { no: 102, text: 'Có mốc bắt đầu (2019) nên dùng **since**.' }] });
+    assert.deepEqual([r.structuredContent.kept, r.structuredContent.added, r.structuredContent.missing], [[101], [102], []]);
+    assert.equal(sj().exercises[0].questions[0].explain, text101);
+    assert.match(r.structuredContent.next.join(' '), /nhip_publish/);
+
+    // Sai định dạng hoặc quá dài: không ghi gì
+    const keep = fs.readFileSync(file, 'utf8');
+    r = await c.call('nhip_set_explain', { sessionId: id, exerciseId: 'p5', explains: [{ no: 103, text: 'x'.repeat(2001) }] });
+    assert.ok(r.isError, 'lời giải quá 2000 ký tự bị từ chối');
+    r = await c.call('nhip_set_explain', { sessionId: id, exerciseId: 'khong-co', explains: [{ no: 101, text: 'x' }] });
+    assert.ok(r.isError, 'bài không có');
+    assert.equal(fs.readFileSync(file, 'utf8'), keep, 'session.json giữ nguyên');
+
+    // Đóng gói được, không còn lưu ý thiếu lời giải (câu 103 chưa có đáp án: chờ giáo viên)
+    r = await c.call('nhip_publish');
+    assert.ok(!r.isError, r.content[0].text);
+    r = await c.call('nhip_get_session', { id });
+    assert.equal(r.structuredContent.errors.length, 0);
+    assert.ok(!r.structuredContent.warnings.some((w) => /chưa có "explain"/.test(w)), JSON.stringify(r.structuredContent.warnings));
+
+    // Đáp án trợ lý tự mang tiền tố trợ lý trước lời giải
+    r = await c.call('nhip_set_answers', { sessionId: id, exerciseId: 'p5', key: '103 C', source: 'tro-ly' });
+    assert.ok(!r.isError, r.content[0].text);
+    r = await c.call('nhip_set_explain', { sessionId: id, exerciseId: 'p5', explains: [{ no: 103, text: 'Giờ giấc dùng **at**.' }] });
+    assert.match(sj().exercises[0].questions[2].explain, /^\(Đáp án do trợ lý đề xuất.*Giờ giấc dùng \*\*at\*\*\./s);
+  } finally {
+    await c.close();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
+
 test('MCP: nhip_lookup_word tra lõi offline (chỉ đọc), trả khối dict đúng schema; online: true chỉ khi được gọi rõ (mạng giả)', { timeout: 60000 }, async () => {
   const { dir, root } = tmpProject();
   const { serializeCore } = await import('../lib/dict-core.mjs');

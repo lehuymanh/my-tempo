@@ -1,0 +1,36 @@
+{
+  "$schema": "../../schema/session.schema.json",
+  "date": "2026-09-30",
+  "time": "19:00",
+  "title": "Part 5: Giới từ",
+  "parts": [
+    5
+  ],
+  "goal": "Chọn đúng giới từ chỉ thời gian (at, on, in, by, since, during); làm đúng ≥ 4/5 câu trong 2 phút.",
+  "resources": [],
+  "vocab": [
+    {
+      "word": "parking",
+      "meaning": "chỗ đỗ xe",
+      "pos": "n"
+    }
+  ],
+  "source": "BTVN buổi 9 (giáo viên gửi, đáp án mới có câu 101-102)",
+  "exercises": [
+    {
+      "id": "p5-gioi-tu",
+      "title": "Part 5: Giới từ (5 câu)",
+      "kind": "homework",
+      "scope": "5",
+      "dueDate": "2026-10-03",
+      "instructions": "Chọn giới từ đúng cho mỗi chỗ trống.",
+      "questions": [
+        {"id": "q1", "no": 101, "prompt": "The new parking policy will take effect ___ November 1.", "options": ["on", "in", "at", "to"], "answer": "A", "errorType": "grammar", "answerSource": "tai-lieu", "explain": "Trước một ngày cụ thể (*November 1*) dùng **on**. *in* đi với tháng hoặc năm, *at* đi với giờ, *to* không đi với ngày trong cấu trúc này."},
+        {"id": "q2", "no": 102, "prompt": "Please submit your timesheet ___ Friday at the latest.", "options": ["until", "during", "by", "since"], "answer": "C", "errorType": "grammar", "answerSource": "tai-lieu", "explain": "*by Friday* là chậm nhất vào thứ Sáu, khớp với *at the latest*. *until* chỉ việc kéo dài đến mốc đó, *during* đi với khoảng thời gian, *since* đi với mốc quá khứ."},
+        {"id": "q3", "no": 103, "prompt": "The shuttle bus leaves the hotel ___ 7:30 every morning.", "options": ["in", "at", "on", "by"], "answer": null, "errorType": "grammar"},
+        {"id": "q4", "no": 104, "prompt": "Ms. Tran has worked in the accounting department ___ 2019.", "options": ["during", "for", "while", "since"], "answer": null, "errorType": "grammar"},
+        {"id": "q5", "no": 105, "prompt": "The store will remain closed ___ the renovation.", "options": ["during", "while", "among", "between"], "answer": null, "errorType": "grammar"}
+      ]
+    }
+  ]
+}
