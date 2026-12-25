@@ -213,6 +213,29 @@ def chep_2(browser, base, shots, theme):
         ctx.close()
 
 
+@check("chep-3")
+def chep_3(browser, base, shots, theme):
+    """Trang chép chính tả trống: hai nút trong khung; trang chủ có dòng mời thử khi có buổi nghe mà chưa có bài chép."""
+    for label, w, h in SIZES:
+        ctx, page = new_page(browser, w, h, theme)
+        goto(page, base, "/dictation")
+        page.wait_for_function("() => window.TA && TA.store.get().sessions.length > 0", timeout=10000)
+        page.evaluate("() => TA.store.update((s) => { s.dictations = []; })")
+        goto(page, base, "/dictation")
+        page.wait_for_selector(".empty", timeout=5000)
+        n = page.evaluate("() => document.querySelectorAll('.empty a.btn').length")
+        ov = page.evaluate("() => document.documentElement.scrollWidth > innerWidth")
+        if shots:
+            page.screenshot(path=str(shots / f"chep-3-trong-{label}-{theme}.png"))
+        assert n == 2 and not ov, f"{label}: nút trong khung={n} tràn={ov}"
+        goto(page, base, "/")
+        has = page.evaluate("() => /Thử chép chính tả/.test(document.body.textContent)")
+        if shots:
+            page.screenshot(path=str(shots / f"chep-3-home-{label}-{theme}.png"), full_page=True)
+        assert has, f"{label}: trang chủ không có dòng mời thử chép chính tả"
+        ctx.close()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=5411)

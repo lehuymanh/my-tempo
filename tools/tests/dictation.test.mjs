@@ -677,7 +677,7 @@ const PAGE_FILES = [
   'js/core/events.js', 'js/core/storage.js', 'js/core/store.js', 'js/core/remote.js', 'js/core/registry.js', 'js/core/router.js',
   'js/domain/toeic.js', 'js/domain/srs.js', 'js/domain/fsrs.js', 'js/domain/sessions.js', 'js/domain/vocab.js',
   'js/domain/exercises.js', 'js/domain/dictations.js', 'js/domain/stats.js', 'js/domain/backup.js', 'js/domain/content-sync.js',
-  'js/domain/seed.js', 'js/domain/dictation-engine.js',
+  'js/domain/seed.js', 'js/domain/first-session.js', 'js/domain/dictation-engine.js',
   'js/features/shared/views.js', 'js/features/session/dictation.js', 'js/features/dictation.js',
 ];
 /** Nạp tầng core → domain → trang chép trong vm. protocol 'file:' (index.html) hoặc 'http:' (máy chủ). */
@@ -970,6 +970,7 @@ test('gy-chep-2: nút "Đọc theo câu này" chỉ sau khi chấm; không lộ 
   const page = T.registry.pages().find((p) => p.id === 'dictation');
   const c = { params: { id: rec.id }, query: { i: '0' }, get state() { return st(); } };
   const P = T.dictationPage;
+  assert.match(text(page.render({ params: { id: rec.id }, query: {}, get state() { return st(); } })), /bạn có thể đọc theo câu đó ngay/, 'màn giới thiệu nhắc có Đọc theo từng câu');
   assert.ok(P.begin(rec, 'all'));
   // Chưa chấm: không có nút, và dù cờ bật cũng không dựng khung đọc theo (khung này có câu gốc)
   let out = String(page.render(c));
@@ -1001,4 +1002,40 @@ test('gy-chep-2: nút "Đọc theo câu này" chỉ sau khi chấm; không lộ 
   none.T.dictationPage.begin(r2.rec, 'all');
   none.T.dictationPage.setTyped('is the venue ready'); none.T.dictationPage.check(r2.rec);
   assert.doesNotMatch(String(none.T.registry.pages().find((p) => p.id === 'dictation').render({ params: { id: r2.rec.id }, query: { i: '0' }, get state() { return none.st(); } })), /shadow-one/);
+});
+
+test('gy-chep-3: trang chép trống có hai nút trong khung; trang chủ gợi ý chép khi có buổi nghe mà chưa có bài chép', () => {
+  const { T, st } = loadPage();
+  const page = T.registry.pages().find((p) => p.id === 'dictations');
+  const c = { params: {}, query: {}, get state() { return st(); } };
+  // Chưa có buổi nào: một nút (video, âm thanh); không nút "Lấy từ buổi học"
+  let out = String(page.render(c));
+  assert.match(out, /Chưa có bài chép chính tả/);
+  assert.match(text(out), /Nghe từng câu rồi gõ lại\. Chép xong thì đọc theo để luyện nói\./);
+  assert.match(out, /href="#\/dictation\/new"[^>]*>[\s\S]*?Có video hoặc âm thanh/);
+  assert.doesNotMatch(out, /Lấy từ buổi học/);
+  // Có buổi học: thêm nút sang lịch buổi học
+  T.sessions.create(st(), { date: '2026-10-09', title: 'Part 3' });
+  out = String(page.render(c));
+  assert.match(out, /href="#\/calendar"[^>]*>[\s\S]*?Lấy từ buổi học/);
+
+  // Widget trang chủ
+  const widget = T.registry.widgets().find((w) => w.id === 'dictation-today');
+  const today = T.util.todayISO();
+  const s0 = T.store.defaults();
+  assert.equal(widget.render({ state: s0, today }), '', 'chưa có buổi, chưa có bài chép: ẩn (như cũ)');
+  const ses = T.sessions.create(s0, { date: '2026-10-09', title: 'Part 3: Nghe' });
+  assert.equal(widget.render({ state: s0, today }), '', 'có buổi nhưng không có bài nghe có lời thoại: ẩn');
+  const ex = T.exercises.add(s0, { title: 'Nghe', kind: 'self', scope: '3', sessionId: ses.id, total: 1 });
+  ex.questions = [{ no: 1, q: 'x', transcript: 'Is the venue ready?', audio: 'tai-lieu/x/a.wav', choices: ['a', 'b'], answer: 'a' }];
+  const w = String(widget.render({ state: s0, today }));
+  assert.match(text(w), /Thử chép chính tả .*Nghe từng câu rồi gõ lại/);
+  assert.match(w, new RegExp(`href="#/session/${ses.id}\\?tab=dictation"`));
+  // Chưa qua phiên đầu (đã có bài 8 câu nhưng chưa xong): không chen vào
+  T.firstSession.start(s0);
+  assert.equal(widget.render({ state: s0, today }), '', 'phiên đầu chưa xong: ẩn');
+  // Đã có bài chép: về hành vi cũ
+  const fresh = T.dictations.add(s0, { title: 'Câu ví dụ', segments: [{ text: 'The shipment was delayed.' }] });
+  assert.doesNotMatch(text(widget.render({ state: s0, today })), /Thử chép chính tả/);
+  void fresh;
 });
