@@ -775,7 +775,7 @@ test('Trang thi, đề mẫu phiếu trả lời: giới thiệu, thi dở, Dire
   assert.match(out, /<img src="content\/examples\/2026-10-12-vi-du-de-thi-thu\/media\/de\.png" alt="Đề thi/);
   assert.equal(count(out, /data-row=/g), 6);
   assert.equal(count(out, /data-answer="q7"/g), 3);
-  assert.match(text(out), /Part 1 Listening Question 1 of 6/);
+  assert.match(text(out), /Part 1 Listening Question 1 of 10/);
   assert.match(text(out), /Part 1: Photographs · Look at the picture/);
   // Listening: lựa chọn đã tô, câu hiện tại; Thi thật không có Finish test giữa phần nghe
   ex.examRun = E.answer(E.next(ex.examRun, ex), ex, 'q7', 0, Date.now());
@@ -787,7 +787,7 @@ test('Trang thi, đề mẫu phiếu trả lời: giới thiệu, thi dở, Dire
   // Reading: đồng hồ 75:00 luôn hiện, Review, Next, Finish test, Mark item for review góc dưới trái
   ex.examRun = E.next(E.startReading(ex.examRun, ex, Date.now()), ex);
   out = render(ex);
-  assert.match(text(out), /Part 5 Reading Question 1 of 4 .*75:00 Ẩn giờ Finish test.*Mark item for review.*Review Next/);
+  assert.match(text(out), /Part 5 Reading Question 7 of 10 .*75:00 Ẩn giờ Finish test.*Mark item for review.*Review Next/);
   assert.match(out, /role="timer"/);
   assert.match(out, /<button type="button" class="exam-mark" role="checkbox" aria-checked="false" data-cmd="mark"/);
   assert.equal(count(out, /data-row=/g), 4, 'phiếu Reading: 4 câu đọc');

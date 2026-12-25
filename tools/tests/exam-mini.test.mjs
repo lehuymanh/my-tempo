@@ -153,14 +153,14 @@ test('Mini test, trang phòng thi (phiếu trả lời có đề in): giới thi
     assert.match(text(out), /Phiếu trả lời · 0 \/50/);
     assert.equal(count(out, /data-answer="q7"/g), 3, 'Part 2 chỉ A–C');
     assert.equal(count(out, /data-answer="q1"/g), 4);
-    assert.match(text(out), /Part 1 Listening Question 1 of 50/);
+    assert.match(text(out), /Part 1 Listening Question 1 of 100/);
     for (const no of [5, 6, 20, 31, 50, 70]) assert.ok(!out.includes(`data-row="q${no}"`), `đề không có câu ${no}`);
     for (const no of [1, 4, 7, 19, 32, 49, 71, 85]) assert.ok(out.includes(`data-row="q${no}"`), `đề có câu ${no}`);
     assert.ok(out.indexOf('data-row="q4"') < out.indexOf('data-row="q7"') && out.indexOf('data-row="q19"') < out.indexOf('data-row="q32"'));
     // Reading: đồng hồ 35:00 (không phải 75:00), phiếu 50 hàng, Review 50 ô với số câu thật
     ex.examRun = E.next(E.startReading(ex.examRun, ex, Date.now()), ex);
     out = render(ex);
-    assert.match(text(out), /Part 5 Reading Question 1 of 50 .*35:00 Ẩn giờ Finish test.*Review Next/);
+    assert.match(text(out), /Part 5 Reading Question 51 of 100 .*35:00 Ẩn giờ Finish test.*Review Next/);
     assert.doesNotMatch(text(out), /75:00/);
     assert.equal(count(out, /data-row=/g), 50);
     assert.match(text(out), /Phiếu trả lời · 0 \/50/);

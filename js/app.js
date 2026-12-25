@@ -273,6 +273,11 @@
   function announceContent(report) {
     const msg = report && TA.content.summarize(report);
     if (!msg) return;
+    // Đang thi: không chen thông báo vào phòng thi, báo khi người học rời phòng thi
+    if (document.querySelector('.exam.is-running')) {
+      window.addEventListener('hashchange', () => announceContent(report), { once: true });
+      return;
+    }
     const state = TA.store.get();
     // Bài đã làm vừa có đáp án mới: chỉ thẳng tới bài để chấm lại (nút ở màn hình giới thiệu bài)
     const ex = (report.exercisesUpdatedIds || []).map((id) => TA.exercises.get(state, id))

@@ -89,7 +89,7 @@ function pageFor(nos, mode, opts) {
   };
 }
 /** Bỏ chữ đồng hồ (hai lần vẽ cách nhau vài mili giây có thể khác giây) và số câu đã trả lời (do patchRun sửa tại chỗ, không do thanh vẽ lại). */
-const noClock = (h) => String(h).replace(/(data-exam-clock data-mode="(?:down|up)">)[0-9:]+/g, '$1').replace(/(data-answered-count>)\d+/g, '$1');
+const noClock = (h) => String(h).replace(/(data-exam-clock data-mode="(?:down|up)">)[0-9:]+/g, '$1').replace(/(data-answered-(?:count|total)>)\d+/g, '$1');
 const hasBack = (h) => /data-cmd="prev"/.test(h);
 const position = (h) => (/Question (\d+) of (\d+)/.exec(h) || []).slice(1).join('/');
 

@@ -171,14 +171,14 @@ test('Thanh trên: giữa là "Listening · Question 1 of N" (cụm là "Questio
   for (const mode of ['luyen', 'that']) {
     const R = room(mode, { at: 1 });
     let h = header(R.out());
-    assert.match(h, /<div class="exam-bar__where">\s*<span class="exam-bar__section">Listening<\/span>\s*<span class="exam-bar__count" data-exam-position>Question 1 of 4<\/span>/);
+    assert.match(h, /<div class="exam-bar__where">\s*<span class="exam-bar__section">Listening<\/span>\s*<span class="exam-bar__count" data-exam-position>Question 1 of 6<\/span>/, 'đếm trên cả đề như máy thật: Reading nối tiếp số câu của Listening');
     assert.match(h, /data-exam-volume/);
-    assert.match(h, /<span class="exam-bar__answered"><span class="exam-bar__answered-label">Đã trả lời <\/span><b data-answered-count>0<\/b>\/4<\/span>/);
+    assert.match(h, /<span class="exam-bar__answered"><span class="exam-bar__answered-label">Đã trả lời <\/span><b data-answered-total>0<\/b>\/6<\/span>/);
     if (mode === 'luyen') assert.match(h, /data-cmd="ask"[^>]*>Finish test/);
     assert.match(h, /class="exam-btn exam-btn--exit"[^>]*data-action="exit"|data-action="exit"[^>]*class="exam-btn exam-btn--exit"|exam-btn--exit/);
     assert.doesNotMatch(h, /data-cmd="(next|prev|review)"|data-action="audio-|data-audio-rate|data-strike/, `${mode}: các nút này không ở thanh trên`);
     R.ex.examRun = { ...R.ex.examRun, idx: R.X.items(R.ex).find((x) => x.no === 32).idx, part: '3' };
-    assert.match(header(R.out()), /<span class="exam-bar__count" data-exam-position>Questions 3–4 of 4<\/span>/);
+    assert.match(header(R.out()), /<span class="exam-bar__count" data-exam-position>Questions 3–4 of 6<\/span>/);
   }
 });
 
@@ -186,7 +186,8 @@ test('Số câu đã trả lời nằm ở thanh trên, không còn ở chân; c
   const R = room('that', { at: 101 });
   const out = R.out();
   assert.doesNotMatch(footer(out), /Đã trả lời/);
-  assert.match(text(header(out)), /Đã trả lời 0 ?\/2/);
+  assert.match(text(header(out)), /Question 5 of 6/, 'câu 101 là câu thứ 5 của đề này, không đếm lại từ 1');
+  assert.match(text(header(out)), /Đã trả lời 0 ?\/6/);
   const f = footer(out);
   assert.match(f, /<div class="exam-foot__start">[\s\S]*Mark item for review/);
   const nav = between(f, 'class="exam-foot__nav"', '</div>');
@@ -214,11 +215,24 @@ test('Luyện: nút băng (Dừng, Nghe lại, 0,75×–1,15×) gom ở chân, k
   assert.doesNotMatch(T, /exam-transport|data-audio-rate|exam-extras|data-strike/);
 });
 
-test('Lỗi chữ dính: dòng "Đang phát · câu N" nằm riêng ở nửa trái dưới chỉ dẫn, không đứng sát tiêu đề "Câu N"', () => {
-  const out = room('that', { at: 1 }).out();
-  assert.match(leftPane(out), /data-exam-status-text/);
-  assert.doesNotMatch(rightPane(out), /data-exam-status-text/);
-  assert.match(css, /\.exam-split__status\s*\{[^}]*margin/);
+test('Lỗi chữ dính: dòng "Đang phát · câu N" nằm ở thanh dưới, không chen vào hai khung; Thi thật không gợi ý phím N vì băng tự chuyển câu', () => {
+  for (const at of [1, 32]) {
+    const out = room('that', { at }).out();
+    const start = between(footer(out), 'class="exam-foot__start"', '</div>');
+    assert.match(start, /data-exam-status-text/);
+    assert.equal((out.match(/data-exam-status-text/g) || []).length, 1, 'chỉ một chỗ');
+    assert.doesNotMatch(text(footer(out)), /câu sau/);
+    assert.match(text(footer(out)), /A – D chọn|A–D chọn/);
+  }
+  assert.match(text(footer(room('that', { at: 101 }).out())), /câu sau/, 'Reading vẫn nhắc phím N');
+});
+
+test('Ô đáp án như máy thật: vòng tròn chọn rồi (A)–(D); cụm câu không lặp tiêu đề "Câu a–b" đã có ở thanh trên', () => {
+  assert.match(rule('.exam-options .option::before'), /border-radius:\s*50%/);
+  assert.match(css, /\.exam \.exam-options \.option \.option__key \{ display: inline;/, 'ba ký tự (A) nằm trên một dòng');
+  assert.match(css, /\.exam-options \.option__key::before\s*\{\s*content:\s*"\("/);
+  assert.match(css, /\.exam-options \.option__key::after\s*\{\s*content:\s*"\)"/);
+  assert.match(room('that', { at: 32 }).out(), /<h2 class="sr-only" data-exam-heading tabindex="-1">Câu 32–33<\/h2>/);
 });
 
 test('Ảnh Part 1 và hình cụm: gọn trong khung cả ngang lẫn dọc, giữ tỉ lệ, canh giữa, ngang tối đa 520 px; màn hẹp thấp hơn 40% chiều cao', () => {
@@ -229,7 +243,8 @@ test('Ảnh Part 1 và hình cụm: gọn trong khung cả ngang lẫn dọc, gi
   assert.match(img, /max-width:\s*min\(100%,\s*520px\)/);
   assert.match(img, /max-height:\s*100%/);
   assert.match(img, /object-fit:\s*contain/);
-  const narrow = /@media \(max-width: 900px\)[\s\S]*?\.exam-split__figure\s*\{[^}]*height:\s*min\((\d+)dvh/.exec(css);
+  assert.match(rule('.exam-split__figure img.exam-q__img'), /max-height:\s*min\(100%,\s*clamp\(240px,\s*52dvh,\s*460px\)\)/, 'ảnh dọc không cao quá nửa màn');
+  const narrow = /@media \(max-width: 900px\)[\s\S]*?\.exam-split__figure :is\(img, img\.exam-q__img\)\s*\{[^}]*max-height:\s*min\((\d+)dvh/.exec(css);
   assert.ok(narrow && Number(narrow[1]) < 40, 'màn hẹp: ảnh cao dưới 40% chiều cao màn');
 });
 

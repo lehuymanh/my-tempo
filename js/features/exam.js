@@ -275,9 +275,13 @@
     if (ui.needsTap) {
       return html`<div class="exam-actions"><button type="button" class="btn btn--primary btn--lg" data-action="tap-play">${TA.icon('play')}Bấm để phát tiếp phần nghe</button></div>`;
     }
-    return html`<div class="exam-listen">
-      <span class="exam-status" data-exam-status>${TA.icon('headphones')}<span data-exam-status-text>${statusText()}</span></span>
-    </div>`;
+    return '';
+  }
+
+  /** Dòng trạng thái băng "Đang phát · câu N": ở thanh dưới, góc trái (phần nghe không có Mark item for review), không chen vào khung câu hỏi. */
+  function statusView(run, plan) {
+    if (run.section !== 'listening' || !plan || plan.kind === 'none' || ui.audioError || ui.needsTap) return '';
+    return html`<span class="exam-status" data-exam-status>${TA.icon('headphones')}<span data-exam-status-text>${statusText()}</span></span>`;
   }
 
   /**
@@ -338,11 +342,9 @@
     const where = run.phase === 'review' ? 'Review' : run.phase === 'partcheck' ? `Part ${run.part}: đáp án` : `Part ${run.part || (it && it.part) || '–'}`;
     const finishOk = run.phase !== 'confirm' && X.requestFinish(run, ex) !== run;
     const span = !sheet && !reading && run.phase === 'listening' ? X.screenIdxs(its, run.idx) : [run.idx];
-    const k1 = X.position({ ...run, idx: span[0] }, ex);
-    const k2 = X.position({ ...run, idx: span[span.length - 1] }, ex);
-    const label = k1.k === k2.k ? `Question ${k1.k} of ${k1.n}` : `Questions ${k1.k}–${k2.k} of ${k1.n}`;
-    const rows = its.filter((x) => x.section === run.section);
-    const answered = rows.filter((x) => (run.answers || {})[x.id]).length;
+    // Đếm trên cả đề như máy thật ("Reading · Question 147 of 200"), không đếm lại từ 1 khi sang Reading
+    const label = span.length === 1 ? `Question ${span[0] + 1} of ${its.length}` : `Questions ${span[0] + 1}–${span[span.length - 1] + 1} of ${its.length}`;
+    const answered = its.filter((x) => (run.answers || {})[x.id]).length;
     return html`<header class="exam-bar">
       <div class="exam-bar__lead">
         <button type="button" class="exam-btn exam-btn--quiet exam-btn--exit" data-action="exit" title="Rời phòng thi; lần thi được giữ để làm tiếp">Thoát</button>
@@ -358,7 +360,7 @@
         ${reading ? '' : html`<span class="exam-bar__audio">
           <label class="exam-volume"><span class="exam-volume__label">Volume</span><input type="range" min="0" max="1" step="0.1" value="${volume()}" data-exam-volume aria-label="Âm lượng"></label>
         </span>`}
-        <span class="exam-bar__answered"><span class="exam-bar__answered-label">Đã trả lời </span><b data-answered-count>${answered}</b>/${rows.length}</span>
+        <span class="exam-bar__answered"><span class="exam-bar__answered-label">Đã trả lời </span><b data-answered-total>${answered}</b>/${its.length}</span>
         ${reading || tickNow.remaining != null ? clockView(run, tickNow) : ''}
         ${finishOk ? html`<button type="button" class="exam-btn exam-btn--finish" data-cmd="ask">Finish test</button>` : ''}
       </div>
@@ -441,7 +443,7 @@
   }
 
   /**
-   * Phần nghe, hai khung như màn thi thật. Trái: một dòng chỉ dẫn, dòng trạng thái băng, rồi ảnh Part 1 hoặc hình của cụm Part 3–4
+   * Phần nghe, hai khung như màn thi thật. Trái: một dòng chỉ dẫn rồi ảnh Part 1 hoặc hình của cụm Part 3–4
    * (gọn trong khung, giữ tỉ lệ). Phải: số câu và các ô A–D xếp dọc (Part 3–4: ba câu của cụm, khung cuộn riêng). Câu không có hình
    * (Part 3–4 chỉ chữ) không để nửa trái trống: một cột giữa, chỉ dẫn ở đầu.
    */
@@ -463,15 +465,14 @@
     const dir = html`<p class="exam-split__dir" lang="en">${LISTEN_DIR[first.part] || ''}</p>`;
     const note = startsPart && X.audioDriven(plan) && DIRECTIONS[first.part]
       ? html`<details class="exam-dir-note"><summary>Part ${first.part}: ${PART_EN[first.part]} · Directions</summary><p lang="en">${DIRECTIONS[first.part]}</p></details>` : '';
-    const questions = html`${multi ? html`<h2 class="exam-screen__title" data-exam-heading tabindex="-1">Câu ${first.no}–${last.no}</h2>` : ''}
+    const questions = html`${multi ? html`<h2 class="sr-only" data-exam-heading tabindex="-1">Câu ${first.no}–${last.no}</h2>` : ''}
       <div class="exam-group${multi ? ' exam-group--multi' : ''}">${group.map((it) => questionView(ex, run, it, { multi, locked, playing: playing.has(it.idx), withImg: false }))}</div>`;
     if (solo) {
       return html`<div class="exam-split exam-split--solo">${dir}${note}${listenControls(ex, run, plan)}${questions}</div>`;
     }
     return html`<div class="exam-split">
       <section class="exam-split__left" aria-label="Chỉ dẫn và hình">
-        ${dir}${note}
-        <div class="exam-split__status">${listenControls(ex, run, plan)}</div>
+        ${dir}${note}${listenControls(ex, run, plan)}
         ${pic ? html`<figure class="exam-split__figure">${graphic ? html`<img src="${pic}" alt="${altText}">` : html`<img class="exam-q__img" src="${pic}" alt="${altText}">`}</figure>` : ''}
       </section>
       <section class="exam-split__right" aria-label="Câu hỏi">${questions}</section>
@@ -725,8 +726,8 @@
     const transport = run.section === 'listening' ? transportView(ex, run, plan) : '';
     return html`<footer class="exam-foot">
       <div class="exam-foot__start">${markOk ? html`<button type="button" class="exam-mark" role="checkbox" aria-checked="${marked}" data-cmd="mark" aria-keyshortcuts="M">
-        <span class="exam-mark__box" aria-hidden="true" data-mark-box>${marked ? TA.icon('check') : ''}</span>Mark item for review</button>` : ''}</div>
-      <div class="exam-foot__mid">${transport || html`<span class="exam-foot__keys" aria-hidden="true"><kbd>A</kbd>–<kbd>D</kbd> chọn · <kbd>N</kbd> câu sau${run.section === 'reading' ? html` · <kbd>P</kbd> câu trước · <kbd>M</kbd> đánh dấu · <kbd>R</kbd> Review` : ''}</span>`}</div>
+        <span class="exam-mark__box" aria-hidden="true" data-mark-box>${marked ? TA.icon('check') : ''}</span>Mark item for review</button>` : statusView(run, plan)}</div>
+      <div class="exam-foot__mid">${transport || html`<span class="exam-foot__keys" aria-hidden="true"><kbd>A</kbd>–<kbd>D</kbd> chọn${nextOk || run.section === 'reading' ? html` · <kbd>N</kbd> câu sau` : ''}${run.section === 'reading' ? html` · <kbd>P</kbd> câu trước · <kbd>M</kbd> đánh dấu · <kbd>R</kbd> Review` : ''}</span>`}</div>
       <div class="exam-foot__nav">
         ${reviewOk ? html`<button type="button" class="exam-btn exam-btn--nav" data-cmd="review" aria-keyshortcuts="R">Review</button>` : ''}
         ${prevOk ? html`<button type="button" class="exam-btn exam-btn--nav" data-cmd="prev" aria-keyshortcuts="P ArrowLeft">Back</button>` : ''}
@@ -1594,6 +1595,7 @@
         root.querySelectorAll('[data-cell]').forEach((c) => c.classList.toggle('is-answered', !!ans[c.dataset.cell]));
         const rows = its.filter((x) => x.section === r.section);
         root.querySelectorAll('[data-answered-count]').forEach((el) => { el.textContent = String(rows.filter((x) => ans[x.id]).length); });
+        root.querySelectorAll('[data-answered-total]').forEach((el) => { el.textContent = String(its.filter((x) => ans[x.id]).length); });
         const marked = new Set(r.marked || []);
         root.querySelectorAll('[data-mark-flag]').forEach((el) => { el.hidden = !marked.has(el.dataset.markFlag); });
         const cur = its[r.idx];

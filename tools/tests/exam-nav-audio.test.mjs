@@ -529,7 +529,7 @@ test('Thanh công cụ: Luyện có một cụm Dừng / Nghe lại / Lùi 5 gi�
   assert.match(bar, /data-action="audio-replay" aria-label="Nghe lại màn này" title="Nghe lại màn này">Nghe lại<\/button>/);
   assert.match(bar, /data-action="audio-back">Lùi 5 giây<\/button>/);
   assert.equal(count(body, /data-action="audio-(toggle|replay|back)"/g), 0, 'thân màn không lặp nút băng');
-  assert.match(body, /data-exam-status-text/, 'dòng trạng thái băng vẫn ở thân màn');
+  assert.match(kOut.slice(kOut.indexOf('<footer class="exam-foot">')), /data-exam-status-text/, 'dòng trạng thái băng ở thanh dưới');
   // Phiếu trả lời (băng theo Part), Luyện: nút trên thanh, không nằm trong ngăn kéo phiếu (.exam-sheet__body)
   const P = tapesExam();
   const out = show(P, E.next(E.begin(P, { mode: 'luyen', now: Date.now() }), P));

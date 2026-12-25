@@ -37,8 +37,8 @@ html:has(.exam.is-running) { overflow: hidden; scrollbar-gutter: auto; }
 }
 .exam-frame { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .exam [data-exam-heading] { width: fit-content; max-width: 100%; }
-.exam [data-exam-heading]:focus:not(:focus-visible) { outline: none; }
-.exam [data-exam-heading]:focus-visible { outline: 2px dashed var(--exam-select); outline-offset: 4px; }
+/* Tiêu đề câu nhận tiêu điểm do ứng dụng đặt khi đổi câu (để trình đọc màn hình đọc), không phải chỗ bấm được: không vẽ viền */
+.exam [data-exam-heading]:focus { outline: none; }
 .exam :is(button, a, input, [tabindex="0"]):focus-visible { outline: 3px solid var(--exam-select); outline-offset: 2px; }
 
 /* ---------- Thanh trên: trái Thoát và Part, giữa "Listening · Question k of n", phải âm lượng, đã trả lời, đồng hồ, Finish test ---------- */
@@ -174,6 +174,21 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
 }
 .exam .option:active { transform: none; }
 .exam .option__key { width: 30px; height: 30px; border: 2px solid var(--exam-ink-2); border-radius: 50%; background: transparent; color: var(--exam-ink); }
+/* Ô đáp án trong phòng thi như máy thật: vòng tròn chọn, rồi (A)–(D), rồi chữ */
+.exam-options .option { align-items: center; min-height: 44px; padding: 8px 14px; border-radius: var(--r-sm); }
+.exam-options .option::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--exam-ink-2);
+  border-radius: 50%;
+  background: var(--exam-bg);
+}
+.exam-options .option[aria-checked="true"]::before { border-color: var(--exam-select); background: var(--exam-select); box-shadow: inset 0 0 0 3px var(--exam-bg); }
+.exam .exam-options .option .option__key { display: inline; width: auto; height: auto; border: 0; border-radius: 0; background: none; color: inherit; font-size: inherit; font-weight: 600; }
+.exam-options .option__key::before { content: "("; }
+.exam-options .option__key::after { content: ")"; }
 .exam .option[aria-checked="true"] { border-color: var(--exam-select); background: var(--exam-select-soft); }
 .exam .option[aria-checked="true"] .option__key { border-color: var(--exam-select); background: var(--exam-select); color: var(--exam-select-ink); }
 .exam .option:disabled { opacity: 0.7; }
@@ -215,12 +230,10 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
 }
 .exam-split__left { display: flex; flex-direction: column; gap: var(--sp-2); }
 .exam-split__dir { flex: none; margin: 0; color: var(--exam-select); font-size: var(--fs-lg); font-weight: 700; line-height: 1.4; }
-.exam-split__status { flex: none; margin: 0 0 var(--sp-1); }
-.exam-split__status .exam-listen { margin-top: 0; }
-.exam-split__status .exam-status { font-size: var(--fs-sm); }
-.exam-split__status .exam-alert, .exam-split__status .exam-actions { margin-top: 0; }
+.exam-split :is(.exam-alert, .exam-actions) { flex: none; margin-top: 0; }
+.exam-foot .exam-status { font-size: var(--fs-sm); white-space: nowrap; }
 /* Ảnh nằm gọn trong khung cả ngang lẫn dọc, giữ tỉ lệ, canh giữa; không bao giờ phải cuộn mới thấy hết ảnh */
-.exam-split__figure { position: relative; flex: 1; min-height: 0; max-height: 520px; margin: var(--sp-2) 0 0; }
+.exam-split__figure { position: relative; flex: 1; min-height: 0; max-height: 520px; margin: var(--sp-4) 0 0; }
 .exam-split__figure img {
   position: absolute;
   inset: 0 0 auto;
@@ -232,18 +245,18 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
   object-fit: contain;
   border: 1px solid var(--exam-line);
 }
+/* Ảnh Part 1: ảnh dọc không cao quá nửa màn (ảnh ngang đã chặn ở 520 px bề ngang) */
+.exam-split__figure img.exam-q__img { max-height: min(100%, clamp(240px, 52dvh, 460px)); }
 /* Câu chỉ nghe, ô chỉ chữ cái: mỗi ô một hàng ngang trọn khung; câu có chữ cũng xếp dọc */
 .exam-split .exam-options--letters { flex-direction: column; flex-wrap: nowrap; }
-.exam-split .exam-options--letters .option { justify-content: flex-start; width: 100%; min-height: 52px; }
+.exam-split .exam-options--letters .option { justify-content: flex-start; width: 100%; }
 .exam-split .exam-q__hint { margin-bottom: var(--sp-2); }
 /* Part 3–4 không có hình: một cột giữa, chỉ dẫn ở đầu, không để nửa trái trống */
 .exam-split--solo { display: block; width: min(100%, 780px); height: auto; margin: 0 auto; padding: var(--sp-5); border: 1px solid var(--exam-line); border-radius: var(--r-sm); }
 .exam-split--solo .exam-split__dir { margin-bottom: var(--sp-3); }
-.exam-split--solo .exam-listen { margin: 0 0 var(--sp-4); }
 .exam-dir-note { margin-bottom: var(--sp-4); color: var(--exam-ink-2); font-size: var(--fs-md); }
 .exam-dir-note summary { cursor: pointer; }
 
-.exam-listen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-top: var(--sp-5); }
 .exam-status { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--exam-ink-2); font-size: var(--fs-md); }
 .exam-status svg { width: 18px; height: 18px; }
 .exam-transport { display: inline-flex; flex-wrap: wrap; gap: var(--sp-2); }
@@ -543,8 +556,8 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
   .exam-split { grid-template-columns: minmax(0, 1fr); height: auto; gap: var(--sp-3); }
   .exam-split__left, .exam-split__right { padding: var(--sp-3) var(--sp-4); overflow: visible; }
   .exam-split__dir { font-size: var(--fs-md); }
-  .exam-split__figure { flex: none; height: min(32dvh, 320px); }
-  .exam-split .exam-options--letters .option { min-height: 48px; }
+  .exam-split__figure { flex: none; }
+  .exam-split__figure :is(img, img.exam-q__img) { position: static; display: block; max-height: min(32dvh, 320px); }
   .exam .exam-reading { height: auto; grid-template-rows: none; }
   .exam .quiz__passage { max-height: 45dvh; overflow-y: auto; }
   .exam .exam-pane { overflow: visible; }
