@@ -97,10 +97,11 @@ def lan_dau_1(browser, base, shots, theme):
     page.goto((ROOT / "index.html").as_uri() + "#/")
     page.wait_for_selector(".welcome", timeout=10000)
     page.wait_for_timeout(500)
-    r = page.evaluate("() => ({ callout: !!document.querySelector('.welcome .callout'), note: [...document.querySelectorAll('.welcome p.xs')].some(p => /Sổ này nằm riêng/.test(p.textContent)) })")
+    r = page.evaluate("() => ({ full: !!document.querySelector('[data-action=load-sample]'), callout: !!document.querySelector('.welcome .callout'), note: [...document.querySelectorAll('.welcome p.xs')].some(p => /Sổ này nằm riêng/.test(p.textContent)) })")
     if shots:
         page.screenshot(path=str(shots / f"lan-dau-1-file-375-{theme}.png"), full_page=True)
-    assert not r["callout"] and r["note"], f"file://: {r}"
+    # Có nội dung lớp (content/sessions đã build) thì lời chào gọn, không có dòng này: chỉ kiểm khi là lời chào đầy đủ
+    assert not r["callout"] and (r["note"] or not r["full"]), f"file://: {r}"
     ctx.close()
     return out
 
