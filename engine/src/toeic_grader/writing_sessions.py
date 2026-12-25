@@ -240,6 +240,17 @@ class WritingStore:
         qs = self.questions(session_id)
         return {"summary": summary, "score": _score(int(row["raw_total"]), qs)}
 
+    def _answer_text(self, session_id: str, q: int) -> str:
+        conn = self._connect()
+        try:
+            row = conn.execute(
+                "SELECT answer FROM writing_answers WHERE session_id = ? AND q = ?",
+                (session_id, q),
+            ).fetchone()
+        finally:
+            conn.close()
+        return str(row["answer"] or "") if row else ""
+
     def save_grade(
         self, session_id: str, q: int, grade: Any, grader: str, model: str | None
     ) -> dict[str, Any]:
@@ -250,7 +261,9 @@ class WritingStore:
             raise WritingGradeError(
                 f"Q{q} is not part of this session; it holds {self.questions(session_id)}"
             )
-        errors = validate_writing_grade(q, SPEC[q].task, SPEC[q].max_score, grade)
+        errors = validate_writing_grade(
+            q, SPEC[q].task, SPEC[q].max_score, grade, self._answer_text(session_id, q)
+        )
         if errors:
             raise WritingGradeError("; ".join(errors))
         now = _now()

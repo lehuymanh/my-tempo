@@ -509,7 +509,8 @@ class ApiGrader:
                     "The picture file is missing: judge content with low confidence."
                 )
             crit = criteria_for(q)
-            evidence = compact_evidence(self.sessions.evidence(sid, q), self.config.asr.low_conf_p)
+            stored = self.sessions.evidence(sid, q)
+            evidence = compact_evidence(stored, self.config.asr.low_conf_p)
             data = {
                 "q": q,
                 "task": task,
@@ -530,7 +531,7 @@ class ApiGrader:
                 content += [{"type": "text", "text": label}, image_block(path)]
 
             def accept(grade: Any) -> list[str]:
-                errors = validate_item_grade(q, grade)
+                errors = validate_item_grade(q, grade, stored)
                 if not errors:
                     self.grades.save_item_grade(sid, q, grade, "api", model)
                 return errors
