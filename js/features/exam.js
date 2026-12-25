@@ -467,11 +467,21 @@
   function rowView(run, it, curIdx, marked, playing = new Set()) {
     const a = (run.answers || {})[it.id];
     const locked = (run.checked || []).includes(it.part);
+    const luyen = run.mode === 'luyen' && !locked;
+    const struck = luyen ? (run.struck && run.struck[it.id]) || [] : [];
+    // Luyện: ô đã loại có data-struck (như màn từng câu); lời thoại của câu mở ở chỗ riêng dưới hàng sau khi chọn đáp án
     return html`<div class="exam-row${it.idx === curIdx ? ' is-current' : ''}" data-row="${it.id}" data-qgroup="${it.id}" ${playing.has(it.idx) ? 'data-playing' : ''}>
       <button type="button" class="exam-row__no" data-goto="${it.idx}" aria-label="Câu ${it.no}: chọn làm câu hiện tại">${it.no}</button>
-      <span class="exam-row__opts" role="radiogroup" aria-label="Câu ${it.no}">${range(X.optionCount(it.q)).map((i) => html`<button type="button" class="exam-bubble" role="radio" data-answer="${it.id}" data-opt="${i}" aria-checked="${String(!!a && a.chosen === i)}" tabindex="${rove(a ? a.chosen : null, i)}" aria-label="Câu ${it.no}: ${LETTERS[i]}" ${locked ? 'disabled' : ''}>${LETTERS[i]}</button>`)}</span>
+      <span class="exam-row__opts" role="radiogroup" aria-label="Câu ${it.no}">${range(X.optionCount(it.q)).map((i) => html`<button type="button" class="exam-bubble" role="radio" data-answer="${it.id}" data-opt="${i}" aria-checked="${String(!!a && a.chosen === i)}" tabindex="${rove(a ? a.chosen : null, i)}" aria-label="Câu ${it.no}: ${LETTERS[i]}" ${struck.includes(i) ? 'data-struck' : ''} ${locked ? 'disabled' : ''}>${LETTERS[i]}${luyen ? html`<span class="sr-only" data-struck-note>${struck.includes(i) ? ' (đã loại)' : ''}</span>` : ''}</button>`)}</span>
       <span class="exam-row__mark" data-mark-flag="${it.id}" title="Đã đánh dấu" ${marked.has(it.id) ? '' : 'hidden'}>${TA.icon('flag')}</span>
-    </div>`;
+    </div>${scriptSlot(run, it, a ? a.chosen : null, locked)}`;
+  }
+
+  /** Phiếu trả lời, Luyện: hàng nút Loại cho câu đang làm (đi theo câu hiện tại); các câu khác gạch bằng phím X khi đang ở một ô. */
+  function sheetTools(run, cur) {
+    if (run.mode !== 'luyen' || !cur || (run.checked || []).includes(cur.part)) return '';
+    const a = (run.answers || {})[cur.id];
+    return strikeRow(cur.q, X.optionCount(cur.q), a ? a.chosen : null, (run.struck && run.struck[cur.id]) || []);
   }
 
   /** Phiếu trả lời: đề in bên trái (PDF/ảnh), lưới tô đáp án của phần đang thi bên phải (375 px: ngăn kéo). */
@@ -499,6 +509,7 @@
           <button type="button" class="exam-sheet__toggle" data-action="sheet-toggle" aria-expanded="${String(ui.sheetOpen)}">Phiếu trả lời · <span data-answered-count>${answered}</span>/${rows.length}</button>
           <div class="exam-sheet__body">
             <h2 class="exam-sheet__current" data-exam-heading tabindex="-1" data-exam-current>Câu ${cur ? cur.no : '–'} · Part ${(cur && cur.part) || '–'}</h2>
+            <div class="exam-sheet__tools" data-sheet-tools>${sheetTools(run, cur)}</div>
             ${listening ? listenControls(ex, run, plan) : ''}
             ${parts.map((g) => html`<div class="exam-sheet__part"><h3 class="exam-sheet__part-title">Part ${g.part || '–'}</h3>${g.list.map((it) => rowView(run, it, run.idx, marked, playing))}</div>`)}
           </div>
@@ -569,6 +580,7 @@
   function explainBlock(ex, q, review) {
     const why = X.explainOf(ex, q);
     return html`${why.text ? html`<div class="prose small exam-answer__why" data-sel-ctx>${TA.markdown.render(why.text)}</div>` : ''}
+      ${review && why.mine && q.explain ? html`<details class="xs exam-answer__orig" data-explain-orig><summary class="link-btn" style="cursor:pointer">Lời gốc của lớp</summary><div class="prose small" data-sel-ctx>${TA.markdown.render(q.explain)}</div></details>` : ''}
       ${review ? html`<p class="xs exam-answer__why-meta">${why.mine ? html`<span class="chip" data-explain-mine>Bạn sửa</span> ` : why.text ? '' : html`<span class="muted">Chưa có giải thích. </span>`}<button type="button" class="link-btn" data-explain-edit="${q.id}">${why.text ? 'Sửa giải thích' : 'Viết giải thích'}</button></p>` : ''}`;
   }
   /** Ô sửa giải thích: lưu ở máy bạn, không đổi nội dung lớp; có bản sửa thì có nút dùng lại lời gốc. */
@@ -1261,6 +1273,12 @@
       });
       if (root.querySelector('.exam-answers')) {
         const dirtyFill = () => [...root.querySelectorAll('[data-fill-text]')].some((t) => String(t.value || '').trim());
+        // Tải lại, đóng tab khi còn giải thích hay chữ dán chưa lưu: trình duyệt hỏi (ctx.guard chỉ chặn đi trang trong ứng dụng)
+        if (typeof window.addEventListener === 'function') {
+          const onUnload = (e) => { if (dirtyExplain() || dirtyFill()) { e.preventDefault(); e.returnValue = ''; } };
+          window.addEventListener('beforeunload', onUnload);
+          ctx.cleanup(() => window.removeEventListener('beforeunload', onUnload));
+        }
         ctx.guard(() => (dirtyExplain() ? { title: 'Chưa lưu giải thích', message: 'Bạn đang sửa một giải thích chưa lưu. Rời trang mà không lưu?', confirmLabel: 'Rời trang' }
           : dirtyFill() ? { title: 'Chữ dán chưa điền', message: 'Bạn đã dán chữ nhưng chưa bấm Điền vào đề. Rời trang mà không điền?', confirmLabel: 'Rời trang' } : false), { keepDom: true });
       }
@@ -1282,16 +1300,24 @@
       ctx.on('click', '[data-explain-cancel]', (e, b) => closeExplain(b));
       ctx.on('click', '[data-explain-reset]', (e, b) => {
         const slot = slotOf(b);
+        const note = resetNote(slot.dataset.explain);
         TA.store.update((st) => { X.setExplain(TA.exercises.get(st, exId), slot.dataset.explain, ''); }, { quiet: true });
         closeExplain(b);
-        TA.ui.toast('Đã dùng lại lời giải gốc của lớp', { type: 'info' });
+        TA.ui.toast(note[0], { type: note[1] });
       });
+      // Lời báo sau khi bỏ bản sửa: chỉ nói "dùng lại lời gốc" khi có bản sửa để bỏ và có lời gốc để quay về
+      const resetNote = (qid) => {
+        const cur = get(), q = qOf(qid);
+        if (!(cur && cur.explainEdits && cur.explainEdits[qid])) return ['Chưa lưu gì (giải thích trống)', 'info'];
+        return [q && q.explain ? 'Đã dùng lại lời giải gốc của lớp' : 'Đã xoá giải thích của bạn', 'info'];
+      };
       ctx.on('submit', '[data-explain-form]', (e, f) => {
         e.preventDefault();
         const text = f.querySelector('[data-explain-text]').value;
+        const note = text.trim() ? ['Đã lưu giải thích của bạn', 'success'] : resetNote(f.dataset.explainForm);
         TA.store.update((st) => { X.setExplain(TA.exercises.get(st, exId), f.dataset.explainForm, text); }, { quiet: true });
         closeExplain(f);
-        TA.ui.toast(text.trim() ? 'Đã lưu giải thích của bạn' : 'Đã dùng lại lời giải gốc của lớp', { type: 'success' });
+        TA.ui.toast(note[0], { type: note[1] });
       });
       ctx.on('keydown', '[data-explain-text]', (e, t) => {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeExplain(t); }
@@ -1311,6 +1337,8 @@
         try {
           const r = await postFill({ sessionId: ref.sessionId, exerciseId: ref.exerciseId, text, ...(dryRun ? { dryRun: true } : {}) });
           say(r.ok ? X.fillReport(r) : [r.error || 'Không điền được.']);
+          // Đã ghi vào đề thì bỏ chữ đã dán: không còn là "chữ chưa điền" khi rời trang
+          if (r.ok && !dryRun && ['filled', 'transcribed', 'scripted', 'assigned'].some((k) => (r[k] || []).length)) form.querySelector('[data-fill-text]').value = '';
         } finally { btns.forEach((b) => { b.disabled = false; }); }
       };
       ctx.on('click', '[data-fill-preview]', (e, b) => runFill(b.closest('[data-fill-form]'), true));
@@ -1540,6 +1568,8 @@
         root.querySelectorAll('.exam-row.is-current').forEach((el) => el.classList.remove('is-current'));
         const row = [...root.querySelectorAll('[data-row]')].find((el) => el.dataset.row === cur.id);
         if (row) { row.classList.add('is-current'); row.scrollIntoView({ block: 'nearest' }); }
+        const tools = root.querySelector('[data-sheet-tools]');
+        if (tools) tools.innerHTML = String(sheetTools(r, cur));
         const h = root.querySelector('[data-exam-current]');
         const draggingVolume = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('.exam-volume'));
         if (h) {

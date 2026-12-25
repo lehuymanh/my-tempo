@@ -134,7 +134,8 @@
         ${meta ? html`<div class="list-item__meta">${meta}</div>` : ''}</div>
         <b class="num">${a.total ? `${a.correct}/${a.total}` : '–'}</b>
       </div>
-      ${wrong.length ? html`<details style="margin-top:6px">
+      ${wrong.length && ex.examRun ? html`<p class="xs muted" style="margin-top:6px" data-sealed>Nộp bài thi đang làm dở trước khi xem lại các câu sai.</p>`
+      : wrong.length ? html`<details style="margin-top:6px">
         <summary class="link-btn" style="cursor:pointer">Xem ${wrong.length} câu sai</summary>
         <dl class="mistake__ans" style="margin-top:8px">${wrong.map(({ q, x }) => html`<dt>Câu ${qNo(ex, q)}</dt>
           <dd>chọn <span class="wrong">${optLabel(q, x.chosen)}</span> · đúng <span class="right">${optLabel(q, keyIdx(q)) || 'chưa có đáp án'}</span>${keyIdx(q) >= 0 ? whyBlocks(ex, q, 'mistake__why') : ''}</dd>`)}</dl>

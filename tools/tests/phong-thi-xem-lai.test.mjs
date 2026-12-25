@@ -192,6 +192,18 @@ test('C3-10: danh sách "Xem N câu sai" ở lịch sử lần làm giữ giải
   assert.doesNotMatch(text(out), /Lời giải khi chưa có đáp án/, 'câu chưa có đáp án không hiện lời giải');
 });
 
+test('C3-10: đang làm dở bài thi (examRun, nhất là Thi thật) thì lịch sử ở màn giới thiệu quiz không hiện đáp án, lời giải, lời thoại của câu sai', () => {
+  const { T, s } = setup();
+  const { ex } = quizExam(T, s);
+  assert.match(text(render(T, s, 'quiz', {}, { id: ex.id })), /Xem 2 câu sai/, 'chưa thi dở: vẫn xem được');
+  ex.examRun = T.exam.begin(ex, { mode: 'that', now: T0 });
+  const out = render(T, s, 'quiz', {}, { id: ex.id });
+  assert.doesNotMatch(text(out), /Xem \d+ câu sai/);
+  assert.doesNotMatch(text(out), /Giải thích một|Giải thích hai|I am calling about/);
+  assert.doesNotMatch(out, /quiz-script|mistake__ans/);
+  assert.match(text(out), /Nộp bài thi đang làm dở trước khi xem lại các câu sai/);
+});
+
 test('C3-10: màn kết quả, mục câu sai, hiện lời thoại mở sẵn cạnh giải thích', () => {
   const { T, s } = setup();
   const { ex, answers } = quizExam(T, s);
@@ -243,7 +255,8 @@ test('C3-13: nội dung lớp đổi (đồng bộ) không xoá bản sửa củ
   T.exam.setExplain(mx, 'a1', 'Tôi sửa câu một', T0);
   const rv = render(T, s, 'exam', { view: 'review' }, { id: mx.id });
   assert.match(text(rv), /Tôi sửa câu một/);
-  assert.doesNotMatch(text(rv), /Giải thích một/);
+  assert.doesNotMatch(rv.replace(/<details[^>]*data-explain-orig>[\s\S]*?<\/details>/g, ''), /Giải thích một/, 'lời gốc chỉ nằm trong mục thu gọn "Lời gốc của lớp"');
+  assert.match(rv, /<details[^>]*data-explain-orig>[\s\S]*?Giải thích một/);
   assert.match(rv, /<span class="chip[^"]*" data-explain-mine>Bạn sửa<\/span>/);
   assert.match(rv, /data-explain-edit="a1"/, 'nút sửa ở câu có đáp án');
   assert.doesNotMatch(rv, /data-explain-edit="a2"[^>]*hidden/);

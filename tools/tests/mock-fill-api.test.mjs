@@ -21,13 +21,13 @@ try { await import('node:sqlite'); } catch { sqliteOk = false; }
 const skipSrv = sqliteOk ? false : `Node ${process.version} chưa có node:sqlite (cần Node ≥ 22.13)`;
 const srv = sqliteOk ? await import('../server.mjs') : null;
 
-async function start() {
+async function start({ paper = true } = {}) {
   const p = tmpProject('nhip-fill-srv-');
   fs.mkdirSync(path.join(p.root, 'data'), { recursive: true });
   fs.writeFileSync(path.join(p.root, 'index.html'), '<!doctype html><html><head><title>t</title></head><body></body></html>');
   const pdf = path.join(p.dir, 'de.pdf');
   fs.writeFileSync(pdf, tinyPdf());
-  const made = M.createMock({ root: p.root, date: '2026-10-12', title: 'Đề thử', parts: 'full', pdf, key: keyText(1, 200, { partOfNo }) });
+  const made = M.createMock({ root: p.root, date: '2026-10-12', title: 'Đề thử', parts: 'full', ...(paper ? { pdf } : {}), key: keyText(1, 200, { partOfNo }) });
   const probe = (await import('node:net')).createServer();
   const port = await new Promise((r) => probe.listen(0, '127.0.0.1', () => { const x = probe.address().port; probe.close(() => r(x)); }));
   const app = await srv.createServer({ root: p.root, dataDir: path.join(p.dir, 'du-lieu'), port, log: () => {} });
@@ -128,5 +128,40 @@ test('POST /api/mock/fill: có trần cỡ thân (413), và chỉ qua cùng lớ
     });
     assert.equal(status, 421, 'Host lạ');
     assert.equal(fs.readFileSync(s.jf, 'utf8'), raw, 'mọi lần bị từ chối: không ghi gì');
+  } finally { await s.close(); }
+});
+
+test('POST /api/mock/fill: đề không có PDF mà dán thiếu chữ đề (làm hỏng dựng nội dung) thì KHÔNG ghi, trả lỗi tiếng Việt thường; xem trước báo breaksBuild', { skip: skipSrv }, async () => {
+  const s = await start({ paper: false });
+  try {
+    const raw = fs.readFileSync(s.jf, 'utf8');
+    // lời thoại thì vẫn điền được (không làm hỏng dựng)
+    const part5 = ['PART 5', '101. The report ___ ready.', '(A) is', '(B) are', '(C) be', '(D) been'].join('\n');
+    let r = await s.write('/api/mock/fill', s.body({ text: part5, dryRun: true }));
+    let j = await r.json();
+    assert.equal(r.status, 200, JSON.stringify(j));
+    assert.equal(j.breaksBuild, true, 'xem trước nói rõ sẽ không ghi');
+    r = await s.write('/api/mock/fill', s.body({ text: part5 }));
+    j = await r.json();
+    assert.equal(r.status, 400, JSON.stringify(j));
+    assert.equal(j.ok, false);
+    assert.match(j.error, /chưa có bản in \(PDF\)/);
+    assert.doesNotMatch(j.error, /exam\.paper|validator|content\/sessions/);
+    assert.equal(fs.readFileSync(s.jf, 'utf8'), raw, 'tệp buổi không đổi');
+  } finally { await s.close(); }
+});
+
+test('POST /api/mock/fill: dryRun phải là true hoặc false; chuỗi "true" hay số 1 bị từ chối và không ghi', { skip: skipSrv }, async () => {
+  const s = await start();
+  try {
+    const raw = fs.readFileSync(s.jf, 'utf8');
+    for (const v of ['true', 1, 'false', null]) {
+      const r = await s.write('/api/mock/fill', s.body({ text: TEXT, dryRun: v }));
+      assert.equal(r.status, 400, `dryRun=${JSON.stringify(v)}: ${await r.clone().text()}`);
+      assert.match((await r.json()).error, /dryRun phải là true hoặc false/);
+    }
+    assert.equal(fs.readFileSync(s.jf, 'utf8'), raw, 'không ghi gì');
+    const ok = await s.write('/api/mock/fill', s.body({ text: TEXT, dryRun: false }));
+    assert.equal(ok.status, 200);
   } finally { await s.close(); }
 });

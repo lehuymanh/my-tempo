@@ -253,6 +253,8 @@ body:has(.exam.is-running) .app-header { display: none; }
 .exam-bubble { width: 34px; height: 34px; border: 2px solid var(--exam-ink-2); border-radius: 50%; background: var(--exam-bg); color: var(--exam-ink); font-size: var(--fs-sm); font-weight: 700; }
 .exam-bubble[aria-checked="true"] { border-color: var(--exam-select); background: var(--exam-select); color: var(--exam-select-ink); }
 .exam-bubble:disabled { opacity: 0.55; cursor: default; }
+.exam-bubble[data-struck] { opacity: 0.6; text-decoration: line-through; }
+.exam-sheet__tools:empty { display: none; }
 .exam-row__mark { color: var(--exam-mark); }
 .exam-row__mark svg { width: 16px; height: 16px; }
 
