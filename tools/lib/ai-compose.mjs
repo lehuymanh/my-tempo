@@ -62,9 +62,9 @@ export function composePrompt({ date, files }) {
 
 const STEPS = {
   nhip_read_material: 'Đang đọc tài liệu', nhip_list_sessions: 'Đang xem bài mẫu', nhip_get_session: 'Đang xem bài mẫu',
-  nhip_create_session: 'Đang tạo buổi học', nhip_save_draft: 'Đang soạn bài', nhip_set_answers: 'Đang điền đáp án', nhip_publish: 'Đang kiểm tra',
+  nhip_create_session: 'Đang tạo buổi học', nhip_save_draft: 'Đang soạn bài', nhip_set_answers: 'Đang điền đáp án', nhip_set_explain: 'Đang viết lời giải', nhip_publish: 'Đang kiểm tra',
 };
-const WRITES = new Set(['nhip_create_session', 'nhip_save_draft', 'nhip_set_answers']);
+const WRITES = new Set(['nhip_create_session', 'nhip_save_draft', 'nhip_set_answers', 'nhip_set_explain']);
 
 /** find, check, timeoutMs, model thay được khi test. Mỗi lúc một lượt; giữ lượt gần nhất trong bộ nhớ. */
 export function createAiCompose({ root, log = () => {}, find = findClaude, check = checkClaude, timeoutMs = TIMEOUT_MS, model = null }) {

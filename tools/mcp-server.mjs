@@ -182,26 +182,38 @@ function explainView(lib, e, j, a) {
   for (const tok of String(a.parts ?? '').split(/[,\s]+/).filter(Boolean)) {
     const r = tok.match(/^([1-7])(?:-([1-7]))?$/);
     if (!r) return toolError(`parts không hợp lệ: "${tok}".`, 'Ví dụ "5", "1-4", "6,7".');
+    if (r[2] && Number(r[1]) > Number(r[2])) return toolError(`parts không hợp lệ: "${tok}" (vế đầu lớn hơn vế sau).`, 'Ví dụ "1-4".');
     for (let p = Number(r[1]); p <= Number(r[2] || r[1]); p++) parts.add(String(p));
   }
   // Câu chỉ ghi số câu (không có "part"): lấy Part của bài khi bài thuộc một Part
   const single = /^[1-7]$/.test(String(x.scope)) ? String(x.scope) : '';
-  const md = lib.explainWorklist({ ...x, questions: (x.questions || []).map((q) => (q && q.part == null && single ? { ...q, part: single } : q)) }, { parts });
-  const head = md.split('\n### ')[0];
-  const blocks = md.split('\n### ').slice(1).map((b) => `### ${b}`);
+  const wl = lib.explainWorklist({ ...x, questions: (x.questions || []).map((q) => (q && q.part == null && single ? { ...q, part: single } : q)) }, { parts, blocks: true });
+  const head = wl.head;
+  const blocks = wl.blocks;
   const shown = [];
   let size = head.length;
   for (const b of blocks) {
-    if (shown.length && size + b.length > EXPLAIN_VIEW_CHARS) break;
-    shown.push(b); size += b.length + 1;
+    if (shown.length && size + b.text.length > EXPLAIN_VIEW_CHARS) break;
+    shown.push(b); size += b.text.length + 1;
   }
-  const noOf = (b) => Number(/^### (\d+)/.exec(b)?.[1]);
-  const rest = blocks.slice(shown.length).map(noOf);
-  const message = blocks.length ? [head, ...shown].join('\n').trimEnd() : `Bài ${x.id}: không câu nào còn thiếu lời giải${parts.size ? ` trong Part ${[...parts].join(', ')}` : ''}.`;
+  const labels = blocks.map((b) => b.label);
+  const rest = labels.slice(shown.length);
+  // Câu không có đề và lựa chọn (bài thi thử dạng phiếu): đề nằm trong PDF/ảnh, trợ lý không được đoán
+  const bare = (x.questions || []).filter((q) => q && q.answer != null && !q.prompt && !(Array.isArray(q.options) && q.options.length) && labels.includes(q.no ?? q.id)).map((q) => q.no ?? q.id);
+  const noNo = labels.filter((l) => typeof l === 'string');
+  const warn = [
+    bare.length ? `Câu ${bare.slice(0, 10).join(', ')}${bare.length > 10 ? '…' : ''} không có đề hay lựa chọn trong dữ liệu (đề nằm trong PDF/ảnh): đọc đề bằng nhip_read_material hoặc nhip_fill_mock trước, đừng đoán lời giải.` : '',
+    noNo.length ? `Câu ${noNo.slice(0, 10).join(', ')} chưa có số câu ("no"): nhip_set_explain chỉ ghi theo số câu, cần đánh số câu trước.` : '',
+  ].filter(Boolean);
+  const body = [head, ...shown.map((b) => b.text)].join('\n').trimEnd();
+  const message = blocks.length ? [...(warn.length ? [warn.join('\n'), ''] : []), body].join('\n') : `Bài ${x.id}: không câu nào còn thiếu lời giải${parts.size ? ` trong Part ${[...parts].join(', ')}` : ''}.`;
+  const how = READ_ONLY
+    ? 'Viết lời giải vào một tệp .txt (mỗi câu mở bằng "101: …"), tiếng Việt, 1–4 câu: vì sao đúng, vì sao lựa chọn còn lại sai, rồi chạy `node tools/content.mjs explain <id buổi> <id bài> <tệp>`. Đáp án nhóm "tro-ly": chỉ viết phần lời giải, đừng tự gõ tiền tố.'
+    : 'Viết lời giải bằng nhip_set_explain (explains: [{ no, text }]), tiếng Việt, 1–4 câu: vì sao đúng, vì sao lựa chọn còn lại sai. Đáp án nhóm "tro-ly": chỉ viết phần lời giải, đừng tự gõ tiền tố.';
   return ok(message, {
-    id: e.id, exerciseId: x.id, missing: blocks.map(noOf), shown: shown.map(noOf), remaining: rest,
+    id: e.id, exerciseId: x.id, missing: labels, shown: shown.map((b) => b.label), remaining: rest,
     next: blocks.length
-      ? ['Viết lời giải bằng nhip_set_explain (explains: [{ no, text }]), tiếng Việt, 1–4 câu: vì sao đúng, vì sao lựa chọn còn lại sai. Đáp án nhóm "tro-ly": chỉ viết phần lời giải.',
+      ? [bare.length ? how.replace(/vì sao đúng, vì sao lựa chọn còn lại sai/, 'vì sao đúng (và vì sao lựa chọn còn lại sai khi đã có đề)') : how, ...warn,
         ...(rest.length ? [`Còn ${rest.length} câu chưa hiện (${rest[0]}…): viết xong các câu này rồi gọi lại view "explain" (câu đã có lời giải tự rơi khỏi danh sách), hoặc dùng parts.`] : [])]
       : ['nhip_publish.'],
   });
@@ -270,7 +282,7 @@ const TOOLS = [
   },
   {
     name: 'nhip_set_explain', title: 'Viết lời giải cho câu đã lưu',
-    description: 'Viết "explain" cho câu ĐÃ có đáp án mà chưa có lời giải (đáp án đến sau thì nhip_save_draft không thêm được vào câu đã lưu). Danh sách việc: nhip_get_session view "explain". Tiếng Việt, 1–4 câu: vì sao đáp án đúng, vì sao các lựa chọn còn lại sai. Không ghi đè: câu đã có lời giải (của tài liệu, người học hay lần trước) luôn được giữ; câu chưa có đáp án bị từ chối (noAnswer), các câu khác vẫn ghi; sai định dạng hay quá dài thì không ghi gì. Đáp án "tro-ly" tự có tiền tố trợ lý, chỉ viết phần lời giải. Thay lời giải đã có thì làm bằng lệnh CLI, sau khi hỏi người học.',
+    description: 'Viết "explain" cho câu ĐÃ có đáp án mà chưa có lời giải (đáp án đến sau thì nhip_save_draft không thêm được vào câu đã lưu). Danh sách việc: nhip_get_session view "explain". Tiếng Việt, 1–4 câu: vì sao đáp án đúng, vì sao các lựa chọn còn lại sai. Không ghi đè: câu đã có lời giải (của tài liệu, người học hay lần trước) luôn được giữ; câu chưa có đáp án bị từ chối (noAnswer), các câu khác vẫn ghi; sai định dạng hay quá dài thì không ghi gì. Đáp án "tro-ly" tự có tiền tố trợ lý, chỉ viết phần lời giải (đừng tự gõ tiền tố). Thay lời giải đã có thì làm bằng lệnh CLI, sau khi hỏi người học.',
     inputSchema: {
       type: 'object', required: ['sessionId', 'exerciseId', 'explains'], additionalProperties: false,
       properties: {
@@ -692,15 +704,19 @@ async function callTool(name, a = {}) {
       if (at < 0) return toolError(`Buổi ${e.id} không có bài "${a.exerciseId ?? ''}".`, `Các bài: ${exercises.map((x) => x && x.id).filter(Boolean).join(', ') || '(chưa có)'}.`);
       // Kiểm tra cả lô trước, không ghi gì nếu có một mục sai (cùng luật với tệp lời giải của lệnh explain)
       const items = new Map(), problems = [];
-      for (const it of Array.isArray(a.explains) ? a.explains : []) {
-        const no = Number(it && it.no), text = String((it && it.text) ?? '').normalize('NFC').trim();
+      const given = Array.isArray(a.explains) ? a.explains : [];
+      if (given.length > 200) return toolError(`explains có ${given.length} mục (tối đa 200).`, 'Chia thành nhiều lần gọi, theo parts.');
+      for (const it of given) {
+        const no = Number(it && it.no);
+        // Tiền tố trợ lý do máy thêm: agent tự gõ thì bỏ đi để không thành tiền tố kép; chỉ có tiền tố thì là trống
+        const text = lib.explainBody({ explain: String((it && it.text) ?? '').normalize('NFC') });
         if (!Number.isInteger(no) || no < 1) problems.push(`số câu "${it && it.no}" không hợp lệ`);
         else if (items.has(no)) problems.push(`câu ${no} có hai lời giải`);
         else if (!text) problems.push(`câu ${no}: lời giải trống`);
         else if (text.length > lib.EXPLAIN_MAX) problems.push(`câu ${no}: lời giải dài ${text.length} ký tự (tối đa ${lib.EXPLAIN_MAX})`);
         else items.set(no, text);
       }
-      if (problems.length || !items.size) return toolError(`Không ghi gì: ${problems.join('; ') || 'chưa có lời giải nào'}.`, 'Sửa explains rồi gọi lại.');
+      if (problems.length || !items.size) return toolError(`Không ghi gì: ${problems.slice(0, 10).join('; ') || 'chưa có lời giải nào'}${problems.length > 10 ? `; … (${problems.length} lỗi)` : ''}.`, 'Sửa explains rồi gọi lại.');
       const res = lib.applyExplains(exercises[at], items);
       if (res.added.length) {
         j.exercises[at] = res.exercise;
@@ -960,7 +976,7 @@ function getPrompt(name, g = {}) {
     dap_an_den_sau: [
       `Người học gửi đáp án cho buổi ${g.ngay || '(hỏi ngày nếu chưa rõ)'}. 1. nhip_list_sessions, nhip_get_session để tìm bài còn thiếu đáp án.`,
       '2. nhip_set_answers source "nguoi-hoc" (hoặc "tai-lieu" nếu là tệp khoá của giáo viên). Xung đột với đáp án đã có: hỏi người học.',
-      '3. nhip_get_session view "explain" (exerciseId), rồi nhip_set_explain cho từng câu vừa có đáp án: lời giải tiếng Việt, đáp án "tro-ly" chỉ viết phần sau tiền tố. Lời giải của giáo viên đã có thì giữ.',
+      '3. nhip_get_session view "explain" (exerciseId), rồi nhip_set_explain cho từng câu vừa có đáp án: lời giải tiếng Việt, đáp án "tro-ly" chỉ viết phần lời giải, đừng tự gõ tiền tố. Lời giải của giáo viên đã có thì giữ.',
       '4. nhip_publish; nhắc người học mở bài và bấm "Chấm lại theo đáp án mới".', rules,
     ],
     luyen_tu_loi_sai: [

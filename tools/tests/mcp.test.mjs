@@ -352,11 +352,76 @@ test('MCP thường (không phải lượt soạn của ứng dụng): từ mớ
     const r = await c.call('nhip_save_draft', {
       sessionId: made.structuredContent.id,
       vocab: [{ word: 'report', meaning: 'báo cáo', example: 'The report is due by Friday.' }, { word: 'friday', meaning: 'thứ Sáu', example: 'We meet every Friday.' }],
-      exercises: [{ id: 'p5', title: 'Bài', kind: 'homework', scope: '5', questions: [{ id: 'q1', no: 101, prompt: 'The report is due ___ Friday.', options: ['by', 'until', 'within', 'since'], answer: null }] }],
+      exercises: [{ id: 'p5', title: 'Bài', kind: 'homework', scope: '5', passages: [{ id: 'pb', text: 'x' }], questions: [{ id: 'q1', no: 101, prompt: 'The report is due ___ Friday.', options: ['by', 'until', 'within', 'since'], answer: null }] }],
     });
     assert.ok(!r.isError, r.content[0].text);
     assert.deepEqual(r.structuredContent.examplesDropped, ['report']);
     const s = JSON.parse(fs.readFileSync(path.join(root, 'content', 'sessions', made.structuredContent.id, 'session.json'), 'utf8'));
     assert.deepEqual(s.vocab.map((v) => v.example), [undefined, 'We meet every Friday.']);
   } finally { await c.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('MCP: view "explain" và nhip_set_explain chịu được đoạn văn có tiêu đề ###, tiền tố trợ lý tự gõ, đề thiếu, parts ngược, lô quá lớn', { timeout: 120000 }, async () => {
+  const { dir, root } = tmpProject();
+  const c = client(root);
+  try {
+    let r = await c.call('nhip_create_session', { date: '2026-10-02', title: 'Part 7 và phiếu', parts: [7] });
+    const id = r.structuredContent.id;
+    const file = path.join(root, 'content', 'sessions', id, 'session.json');
+    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const PRE = '(Đáp án do trợ lý đề xuất, hãy đối chiếu với giáo viên.) ';
+    j.exercises = [
+      { id: 'p7', title: 'Part 7', kind: 'homework', scope: '7',
+        passages: [{ id: 'pa', text: '### Văn bản 1: E-mail\nHello.\n### Văn bản 2: Lịch trình\n9 a.m.' }],
+        questions: [
+          { id: 'a', no: 176, part: '7', passage: 'pa', prompt: 'Why?', options: ['x', 'y', 'z', 'w'], answer: 'A', answerSource: 'nguoi-hoc' },
+          { id: 'b', no: 177, part: '7', passage: 'pa', prompt: 'When?', options: ['x', 'y', 'z', 'w'], answer: 'B', answerSource: 'tro-ly', explain: PRE.trim() },
+        ] },
+      { id: 'phieu', title: 'Phiếu', kind: 'homework', scope: '5', passages: [{ id: 'pb', text: 'x' }], questions: [{ id: 'q1', no: 101, part: '5', choices: 4, passage: 'pb', answer: 'B', answerSource: 'nguoi-hoc' }] },
+    ];
+    fs.writeFileSync(file, JSON.stringify(j, null, 2));
+    r = await c.call('nhip_get_session', { id, view: 'explain', exerciseId: 'p7' });
+    assert.ok(!r.isError, r.content[0].text);
+    assert.deepEqual([r.structuredContent.missing, r.structuredContent.shown], [[176, 177], [176, 177]], 'tiêu đề ### trong đoạn văn không phải câu');
+    assert.match(r.structuredContent.message, /### Văn bản 2: Lịch trình/);
+    r = await c.call('nhip_get_session', { id, view: 'explain', exerciseId: 'p7', parts: '7-5' });
+    assert.ok(r.isError, 'parts ngược bị từ chối');
+    // Câu không có đề và lựa chọn: cảnh báo đề nằm trong PDF/ảnh
+    r = await c.call('nhip_get_session', { id, view: 'explain', exerciseId: 'phieu' });
+    assert.match(r.structuredContent.message, /không có đề/);
+    assert.match(r.structuredContent.next.join(' '), /nhip_read_material|nhip_fill_mock/);
+    // Tiền tố trợ lý tự gõ không thành tiền tố kép; chỉ có tiền tố thì là trống
+    r = await c.call('nhip_set_explain', { sessionId: id, exerciseId: 'p7', explains: [{ no: 177, text: PRE.trim() }] });
+    assert.ok(r.isError, 'chỉ có tiền tố = lời giải trống');
+    r = await c.call('nhip_set_explain', { sessionId: id, exerciseId: 'p7', explains: [{ no: 177, text: PRE + 'Chọn B vì …' }] });
+    assert.ok(!r.isError, r.content[0].text);
+    const ex = JSON.parse(fs.readFileSync(file, 'utf8')).exercises[0].questions[1].explain;
+    assert.equal(ex.split('Đáp án do trợ lý').length, 2, ex);
+    // Lô trùng số câu: thông báo gọn
+    r = await c.call('nhip_set_explain', { sessionId: id, exerciseId: 'p7', explains: Array.from({ length: 300 }, () => ({ no: 176, text: 'x' })) });
+    assert.ok(r.isError);
+    assert.ok(r.content[0].text.length < 1500, `thông báo dài ${r.content[0].text.length}`);
+  } finally {
+    await c.close();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
+
+test('MCP --chi-doc: chỉ dẫn của view "explain" nói viết tệp .txt rồi chạy lệnh explain, không nhắc explains', { timeout: 60000 }, async () => {
+  const { dir, root } = tmpProject();
+  const c = client(root, {}, ['--chi-doc']);
+  try {
+    const sid = '2026-10-03-chi-doc';
+    fs.mkdirSync(path.join(root, 'content', 'sessions', sid), { recursive: true });
+    fs.writeFileSync(path.join(root, 'content', 'sessions', sid, 'lesson.md'), '# t\n');
+    fs.writeFileSync(path.join(root, 'content', 'sessions', sid, 'session.json'), JSON.stringify({ id: sid, date: '2026-10-03', title: 't', exercises: [{ id: 'p5', title: 'P5', kind: 'homework', scope: '5', questions: [{ id: 'q1', no: 101, part: 5, prompt: 'p ___', options: ['a', 'b', 'c', 'd'], answer: 'A', answerSource: 'nguoi-hoc' }] }] }));
+    const r = await c.call('nhip_get_session', { id: sid, view: 'explain', exerciseId: 'p5' });
+    assert.ok(!r.isError, r.content[0].text);
+    const next = r.structuredContent.next.join(' ');
+    assert.match(next, /node tools\/content\.mjs explain/);
+    assert.doesNotMatch(next, /explains/);
+  } finally {
+    await c.close();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  }
 });
