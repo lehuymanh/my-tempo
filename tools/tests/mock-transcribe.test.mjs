@@ -192,7 +192,8 @@ test('POST /api/mock/transcribe: không nhận đường dẫn, giây hay trư�
     for (const raw of ['[]', '{hỏng', '"x"', 'null']) assert.equal((await s.write(raw)).status, 400, raw);
     assert.equal((await s.write(s.body(33), { 'Content-Type': 'text/plain' })).status, 415);
     // đường thô của bộ máy (nhận đường dẫn) không được mở ra cho trình duyệt qua /api/sw/*
-    for (const u of ['/api/sw/exam/transcribe-clip', '/api/sw/exam/transcribe-clip/']) {
+    // (kể cả khi viết mã hoá: bộ máy giải mã địa chỉ trước khi tìm đường, nên máy chủ phải so sau khi giải mã)
+    for (const u of ['/api/sw/exam/transcribe-clip', '/api/sw/exam/transcribe-clip/', '/api/sw/exam/transcribe-cli%70', '/api/sw/%65xam/transcribe%2Dclip', '/api/sw/exam%2Ftranscribe-clip']) {
       const r = await s.req(u, { method: 'POST', body: JSON.stringify({ path: '/etc/passwd', start: 0, end: 1 }), headers: { 'Content-Type': 'application/json', 'X-Nhip': '1' } });
       assert.equal(r.status, 404, u);
     }

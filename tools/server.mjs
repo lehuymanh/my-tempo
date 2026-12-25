@@ -524,7 +524,10 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     }
     if (p === '/api/sw' || p.startsWith('/api/sw/')) {
       // Đường chép đoạn nghe nhận đường dẫn tệp: chỉ máy chủ này được gọi (qua /api/mock/transcribe, tự tra tệp từ nội dung của đề)
-      if (/^\/api\/sw\/exam\/transcribe-clip\/?$/.test(p)) return fail(res, 404, 'không có đường này');
+      // So sau khi giải mã %xx: bộ máy cũng giải mã trước khi tìm đường, nên "transcribe-cli%70" vẫn tới đúng chỗ đó.
+      let plain;
+      try { plain = decodeURIComponent(p); } catch { return fail(res, 400, 'địa chỉ không hợp lệ'); }
+      if (/^\/api\/sw\/+exam\/+transcribe-clip\/*$/i.test(plain)) return fail(res, 404, 'không có đường này');
       if (!engine.ready()) {
         const st = engine.status();
         throw new HttpError(503, st.state === 'starting' ? 'Bộ máy Nói & Viết đang khởi động' : st.message || 'Bộ máy Nói & Viết chưa chạy', { body: { engine: st } });
