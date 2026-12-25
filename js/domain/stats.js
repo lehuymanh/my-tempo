@@ -7,10 +7,15 @@
 
   const U = TA.util;
 
-  /** Số hoạt động theo ngày: lượt ôn + từ mới thêm + bài tập xong + buổi học đã học. */
-  function activityByDay(state) {
+  /**
+   * Số hoạt động theo ngày: lượt ôn + từ mới thêm + bài tập xong + buổi học đã học + ghi chép + chép chính tả.
+   * swDays: các ngày 'YYYY-MM-DD' có làm bài Nói & Viết (TA.sw.activityDays(); kể cả bài luyện lẻ), mỗi ngày +1.
+   * Bỏ trống thì số liệu như cũ (mở bằng file:// hoặc bộ máy Nói & Viết chưa chạy).
+   */
+  function activityByDay(state, swDays) {
     const out = {};
     const inc = (d, n = 1) => { if (d) out[d] = (out[d] || 0) + n; };
+    if (Array.isArray(swDays)) for (const d of new Set(swDays)) if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) inc(d, 1);
     for (const [d, v] of Object.entries(state.daily || {})) inc(d, v.rv || 0);
     for (const v of state.vocab) inc(v.date);
     for (const e of state.exercises) if (e.status === 'done') inc(TA.exercises.doneDay(e), 3); // ngày làm xong, không phải ngày giao
@@ -27,16 +32,16 @@
   }
 
   /** Chuỗi ngày học liên tục (tính đến hôm nay, hoặc hôm qua nếu hôm nay chưa học). */
-  function streak(state, today = U.todayISO()) {
-    const act = activityByDay(state);
+  function streak(state, today = U.todayISO(), swDays) {
+    const act = activityByDay(state, swDays);
     let d = act[today] ? today : U.addDays(today, -1);
     let n = 0;
     while (act[d]) { n += 1; d = U.addDays(d, -1); }
     return n;
   }
 
-  function activeDays(state, days = 30, today = U.todayISO()) {
-    const act = activityByDay(state);
+  function activeDays(state, days = 30, today = U.todayISO(), swDays) {
+    const act = activityByDay(state, swDays);
     let n = 0;
     for (let i = 0; i < days; i++) if (act[U.addDays(today, -i)]) n += 1;
     return n;
@@ -367,6 +372,7 @@
       if (!swAvail) detail = 'Mở bằng biểu tượng Nhịp TOEIC để xem Nói & Viết';
       else if (latest) detail = [rangeText, latest.levels].filter(Boolean).join(' · ') || 'Đã chấm';
       else if (summaryKind && summaryKind.pending > 0) detail = `${summaryKind.pending} bài đang chờ chấm`;
+      else if (summaryKind && summaryKind.graded > 0) detail = `Chưa có đề đủ (${summaryKind.graded} bài luyện lẻ đã chấm)`;
       else if (summaryKind && summaryKind.total > 0) detail = `${summaryKind.total} lượt luyện (chưa chấm)`;
       else detail = `Chưa có bài ${id === 'speaking' ? 'Speaking' : 'Writing'}`;
 

@@ -84,6 +84,43 @@ def test_a_failed_run_says_why_and_what_was_saved(config, log, monkeypatch):
     assert "Not logged in" in job["error"] and "Đã lưu 0/2 câu" in job["error"]
 
 
+def _failed_job(config, log, monkeypatch, mode: str) -> dict:
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", mode)
+    sid = analyzed_session(config, questions=[3, 11])
+    grader = ClaudeCodeGrader(config, find=lambda: FAKE)
+    job = grader.get(grader.submit("speaking", sid, background=False))
+    assert job is not None and job["state"] == "failed", job
+    return job
+
+
+def test_running_out_of_time_is_named(config, log, monkeypatch):
+    """C4-11: a run cut off by the time limit says so, not just "stopped half way"."""
+    monkeypatch.setattr(claude_code, "TIMEOUT_S", 1)
+    error = _failed_job(config, log, monkeypatch, "hang")["error"]
+    assert "quá thời gian" in error and "Đã lưu 0/2 câu" in error
+
+
+def test_running_out_of_turns_is_named(config, log, monkeypatch):
+    error = _failed_job(config, log, monkeypatch, "max_turns")["error"]
+    assert "hết số lượt" in error and "Đã lưu 0/2 câu" in error
+
+
+def test_a_grading_server_that_did_not_start_is_named(config, log, monkeypatch):
+    error = _failed_job(config, log, monkeypatch, "mcp_down")["error"]
+    assert "công cụ chấm" in error and "toeic-speaking" in error and "Đã lưu 0/2 câu" in error
+
+
+def test_status_names_a_timeout(monkeypatch):
+    import subprocess
+
+    def slow(cmd, **_kw):
+        raise subprocess.TimeoutExpired(cmd, 30)
+
+    monkeypatch.setattr(claude_code.subprocess, "run", slow)
+    problem = claude_code.status(["claude"])["problem"]
+    assert "không trả lời" in problem and "30 giây" in problem
+
+
 def test_an_internal_error_still_kills_the_run(config, log, monkeypatch):
     """If the app fails while claude runs (e.g. reading progress from SQLite), the claude
     process must not be left running on its own."""

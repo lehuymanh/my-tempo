@@ -91,7 +91,7 @@
           <div class="hero__meta">
             ${exam ? html`<span>${TA.icon('cap')}${exam.days > 0 ? `Còn ${exam.days} ngày đến kỳ thi` : exam.days === 0 ? 'Hôm nay là ngày thi' : 'Kỳ thi đã qua'}</span>` : html`<a href="#/settings">${TA.icon('cap')}Đặt ngày thi</a>`}
             <span>${TA.icon('target')}Mục tiêu ${target} điểm</span>
-            <span>${TA.icon('flame')}${TA.stats.streak(state, today)} ngày liên tục</span>
+            <span data-hero-streak>${TA.icon('flame')}${TA.stats.streak(state, today, TA.sw && TA.sw.activityDays ? TA.sw.activityDays() : [])} ngày liên tục</span>
             <span class="hero__rhythm${tp.done ? ' is-done' : ''}">${TA.icon(tp.done ? 'check' : 'clock')}${tp.done ? `Đã giữ nhịp hôm nay (~${tp.minutes} phút)` : `Nhịp tối thiểu: ${tp.minMinutes} phút`}</span>
           </div>
           <div class="habit-bar">
@@ -225,6 +225,9 @@
       if (!swSummaryEnabled()) return;
       TA.sw.fetchSummary({ days: 7, today }).then((swSummary) => {
         if (!el.isConnected) return;
+        // Ngày làm Nói & Viết vừa tải về: cập nhật chuỗi ngày ở đầu trang
+        const heroStreak = document.querySelector('[data-hero-streak]');
+        if (heroStreak) heroStreak.innerHTML = `${TA.icon('flame')}${TA.stats.streak(state, today, TA.sw.activityDays())} ngày liên tục`;
         const roiSlot = el.querySelector('[data-roi-slot]');
         const skillsSlot = el.querySelector('[data-skills-slot]');
         if (roiSlot && TA.stats && typeof TA.stats.roiCoach === 'function') {
@@ -370,14 +373,14 @@
     render({ state, today }) {
       return html`<section class="card" aria-labelledby="c-title">
         <div class="card__head"><h2 class="card__title" id="c-title">Nhịp học 17 tuần</h2>
-          <span class="card__hint">${TA.stats.activeDays(state, 30, today)}/30 ngày gần nhất có học</span></div>
+          <span class="card__hint">${TA.stats.activeDays(state, 30, today, TA.sw && TA.sw.activityDays ? TA.sw.activityDays() : [])}/30 ngày gần nhất có học</span></div>
         <div data-heatmap style="overflow-x:auto"></div>
         <div class="legend" style="margin-top:10px"><span>Ít</span><span class="legend__scale">${[0, 1, 2, 3, 4].map((i) => html`<i style="background:var(--heat-${i})"></i>`)}</span><span>Nhiều</span><span class="muted" style="margin-left:auto">Học ngắn mà đều đặn nhớ lâu hơn học dồn</span></div>
       </section>`;
     },
     mount(el, { state, today, ctx }) {
       const box = el.querySelector('[data-heatmap]');
-      if (box) ctx.cleanup(TA.viz.heatmap(box, { counts: TA.stats.activityByDay(state), weeks: 17, end: today, unit: 'hoạt động' }));
+      if (box) ctx.cleanup(TA.viz.heatmap(box, { counts: TA.stats.activityByDay(state, TA.sw && TA.sw.activityDays ? TA.sw.activityDays() : []), weeks: 17, end: today, unit: 'hoạt động' }));
     },
   });
 

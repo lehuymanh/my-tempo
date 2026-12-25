@@ -277,3 +277,36 @@ def test_web_endpoints(config):
     assert job["summary_saved"], job
     assert client.get("/api/claude-api/jobs/unknown").status_code == 404
     assert client.delete("/api/claude-api/key").json() == {"has_key": False}
+
+
+def test_quote_error_gets_an_extra_round_then_the_quote_is_dropped_not_the_grade():
+    from toeic_grader.grading import api_grader, validate
+
+    bad = {"feedback_vi": {"issues": [{"quote": "zzz qqq"}, {"quote": "hello"}]}}
+    saved: list[Any] = []
+
+    def accept(grade: Any) -> list[str]:
+        errs = [
+            e
+            for i, it in enumerate(grade["feedback_vi"]["issues"])
+            for e in validate.quote_errors(
+                f"feedback_vi.issues[{i}].quote", it["quote"], "hello there", "t", ""
+            )
+        ]
+        if not errs:
+            saved.append(grade)
+        return errs
+
+    client = FakeClient(lambda request: bad)
+    ok, problems, _ = api_grader.ask(client, "m", [{"text": "s"}], [{"type": "text", "text": "x"}], {}, accept)
+    assert ok and problems == []
+    assert len(client.calls) == 3
+    assert [i["quote"] for i in saved[0]["feedback_vi"]["issues"]] == ["", "hello"]
+    assert bad["feedback_vi"]["issues"][0]["quote"] == "zzz qqq"  # the answer itself is untouched
+
+    # another kind of problem is still a failure, with the original text
+    client = FakeClient(lambda request: bad)
+    ok, problems, _ = api_grader.ask(client, "m", [{"text": "s"}], [], {}, lambda g: ["scores: bad"])
+    assert not ok and problems == ["scores: bad"] and len(client.calls) == 2
+    assert api_grader.only_quote_errors(["feedback_vi.issues[0].quote: \"x\" is not in y"])
+    assert not api_grader.only_quote_errors(["scores: bad"])

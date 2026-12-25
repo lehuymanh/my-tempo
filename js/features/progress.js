@@ -9,6 +9,11 @@
   const U = TA.util;
   const V = TA.views;
 
+  /** Ngày có làm Nói & Viết từ bản tóm tắt tải gần nhất; rỗng khi chưa có (file://, bộ máy chưa chạy). */
+  function swActivityDays() {
+    return TA.sw && typeof TA.sw.activityDays === 'function' ? TA.sw.activityDays() : [];
+  }
+
   function swSummaryEnabled() {
     return !!(TA.sw && typeof TA.sw.fetchSummary === 'function' && (TA.sw.enabled || (TA.sw.api && TA.sw.api.enabled)));
   }
@@ -390,6 +395,7 @@
       const ret = TA.srs.retention(state);
       const gain = latest && st.baselineScore ? latest.value - st.baselineScore : null;
       const swOnline = swSummaryEnabled();
+      const swDays = swActivityDays(); // ngày làm Nói & Viết (bản tóm tắt tải gần nhất) tính vào chuỗi ngày
       const skillsData = TA.stats && typeof TA.stats.fourSkills === 'function'
         ? TA.stats.fourSkills(state, { swSummary: null, today })
         : null;
@@ -411,8 +417,8 @@
           <div class="stat-row">
             <div class="stat"><span class="stat__label">Điểm gần nhất</span><span class="stat__value">${latest ? latest.value : '—'}</span>${gain != null ? html`<span class="stat__delta ${gain >= 0 ? 'up' : 'down'}">${gain >= 0 ? '+' : ''}${gain} từ đầu vào</span>` : ''}</div>
             <div class="stat"><span class="stat__label">Mục tiêu</span><span class="stat__value">${st.targetScore}</span>${latest ? html`<span class="stat__delta">${latest.value >= st.targetScore ? 'Đã đạt' : `còn ${st.targetScore - latest.value} điểm`}</span>` : ''}</div>
-            <div class="stat"><span class="stat__label">Ngày có học (30 ngày)</span><span class="stat__value">${TA.stats.activeDays(state, 30, today)}<small>/30</small></span></div>
-            <div class="stat"><span class="stat__label">Chuỗi ngày liên tục</span><span class="stat__value">${TA.stats.streak(state, today)}</span></div>
+            <div class="stat"><span class="stat__label">Ngày có học (30 ngày)</span><span class="stat__value"><span data-stat-active-days>${TA.stats.activeDays(state, 30, today, swDays)}</span><small>/30</small></span></div>
+            <div class="stat"><span class="stat__label">Chuỗi ngày liên tục</span><span class="stat__value" data-stat-streak>${TA.stats.streak(state, today, swDays)}</span></div>
             <div class="stat"><span class="stat__label">Tỉ lệ nhớ đúng</span><span class="stat__value">${ret ? U.fmtPct(ret.pct) : '—'}</span><span class="stat__delta">${ret ? `${ret.n} lượt, 30 ngày` : 'cần thêm lượt ôn'}</span></div>
           </div>
         </section>
@@ -512,7 +518,14 @@
           yMin: 0, height: 200,
         }));
       }
-      if (el('heat')) ctx.cleanup(TA.viz.heatmap(el('heat'), { counts: TA.stats.activityByDay(state), weeks: 26, end: today, unit: 'hoạt động' }));
+      let heatOff = null;
+      const drawHeat = () => { // vẽ lại khi vừa có ngày Nói & Viết: gỡ bộ theo dõi cũ để khỏi vẽ chồng
+        if (!el('heat')) return;
+        if (heatOff) heatOff();
+        heatOff = TA.viz.heatmap(el('heat'), { counts: TA.stats.activityByDay(state, swActivityDays()), weeks: 26, end: today, unit: 'hoạt động' });
+      };
+      ctx.cleanup(() => { if (heatOff) heatOff(); });
+      drawHeat();
       TA.viz.bindTips(root);
 
       let currentDigest = TA.stats && typeof TA.stats.weeklyDigest === 'function'
@@ -522,6 +535,13 @@
       if (swSummaryEnabled()) {
         TA.sw.fetchSummary({ days: 7, today }).then((swSummary) => {
           if (!root.isConnected) return;
+          // Ngày làm Nói & Viết vừa tải về: cập nhật chuỗi ngày, ngày có học và bản đồ nhiệt
+          const days = swActivityDays();
+          const activeEl = root.querySelector('[data-stat-active-days]');
+          if (activeEl) activeEl.textContent = String(TA.stats.activeDays(state, 30, today, days));
+          const streakEl = root.querySelector('[data-stat-streak]');
+          if (streakEl) streakEl.textContent = String(TA.stats.streak(state, today, days));
+          if (days.length) drawHeat();
           const skillsEl = root.querySelector('[data-progress-skills]');
           if (skillsEl && TA.stats && typeof TA.stats.fourSkills === 'function') {
             swap(skillsEl, renderFourSkillsGrid(TA.stats.fourSkills(state, { swSummary, today }), true));

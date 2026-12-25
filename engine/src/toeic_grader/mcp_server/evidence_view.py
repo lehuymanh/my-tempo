@@ -16,20 +16,11 @@ from typing import Any
 
 from toeic_grader.exams.common import safe_child
 from toeic_grader.exams.writing import SPEC as WRITING_SPEC
+from toeic_grader.pipeline.content import PROMPT_TEXT_FIELDS
 from toeic_grader.sessions import SessionNotFound
 from toeic_grader.writing_sessions import WritingStore
 
 DROP_TOP = {"tools", "config", "stage_seconds", "metric_definitions", "session_id"}
-PROMPT_TEXT_FIELDS = (
-    "reference_text",
-    "question_text",
-    "context",
-    "document_text",
-    "document_data",
-    "scene_notes",
-    "expected_facts",
-    "false_premise",
-)
 DOCUMENT_QUESTIONS = (8, 9, 10)  # share the document shown with Q8
 
 

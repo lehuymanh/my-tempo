@@ -26,6 +26,8 @@ This rubric is the app's own paraphrase of the ETS scoring guide, not ETS wordin
 
 - Compare the transcript with `reference_text` (`content` may give a match rate): skipped,
   added or replaced words are signs, but low-confidence words may be ASR errors ("có thể").
+  The app rejects a `quote` that is not in the transcript, so for a skipped or misread word quote
+  the words the learner said, or set `quote` to `""` and name the word from the text in `problem`.
 - Pronunciation: no direct sound-level measurement exists unless a pronunciation result is
   present. Use word confidences and the match with the text as indirect signs, and set confidence
   to low when that is all you have.

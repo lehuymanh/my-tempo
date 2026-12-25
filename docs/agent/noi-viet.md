@@ -24,6 +24,7 @@ Tool `toeic-speaking` (21): Speaking `list_sessions`, `get_session_overview`, `g
 
 Khi chấm:
 - Chỉ ghi điểm qua `submit_*`, không sửa SQLite; sai quy định thì sửa đúng trường được báo.
+- Mỗi lỗi (`issues`): `quote` có thật trong lời chép/bài viết (không phân biệt hoa thường, dấu câu, khoảng trắng), lỗi nhịp thì `""` + `timestamp_s` trong bản ghi; bị từ chối: sửa đúng chỗ nêu.
 - Không bịa điểm/nhận xét ngoài `get_item_evidence`; thiếu bằng chứng thì nói rõ; mặc định tiếng Việt (`feedback_language: vi`).
 - Âm thanh, video, bài làm không rời máy. Đề Speaking YouTube và phụ đề Chép chính tả chỉ do người học kích hoạt trong ứng dụng (`#/sw`, `#/dictation/new`); agent không gọi `/videos/import-youtube`, `/dictation/youtube-subtitles`, không chạy `yt-dlp`, không bấm Cài/Cập nhật trình tải YouTube. Không hỏi được: chỉ chấm bài được chỉ định, ghi câu hỏi vào báo cáo.
 

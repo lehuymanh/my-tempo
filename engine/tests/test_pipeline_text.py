@@ -159,6 +159,30 @@ def test_video_without_text_is_weak() -> None:
     assert ev["content_evidence"] == "weak"
 
 
+def test_video_text_is_merged_into_item() -> None:
+    """C4-01: with a video exam the prompt text sits in item["text"]; the checks must see it."""
+    from toeic_grader.pipeline.content import prompt_item
+
+    opinion = {"task": "express_opinion", "text": {"question_text": "Do you like trains?"}}
+    ev = content_evidence(prompt_item(opinion, "video"), "I think so", "video")
+    assert "content_evidence" not in ev
+    facts = {
+        "task": "respond_info",
+        "text": {
+            "expected_facts": [{"label": "time", "values": ["9 a.m."]}],
+            "false_premise": True,
+        },
+    }
+    ev = content_evidence(prompt_item(facts, "video"), "Actually it opens at 9 a.m.", "video")
+    assert ev["facts_total"] == 1 and ev["false_premise"] is True
+    read = {"task": "read_aloud", "text": {"reference_text": "Hello there."}}
+    assert prompt_item(read, "video")["reference_text"] == "Hello there."
+    # a pack item is left alone, and a field already at the top level wins
+    pack = {"task": "read_aloud", "reference_text": "A", "text": {"reference_text": "B"}}
+    assert prompt_item(pack, "pack") is pack
+    assert prompt_item(pack, "video")["reference_text"] == "A"
+
+
 def test_pause_goes_to_nearest_word_boundary() -> None:
     from toeic_grader.pipeline.fluency import place_pauses
 
@@ -265,3 +289,17 @@ def test_a_real_late_sentence_is_not_dropped() -> None:
     ev = fluency_evidence(to_tokens(words), words, silences, FluencyConfig(), (0.9, 8.0))
     assert ev["word_count"] == 7 and ev.get("stray_words_excluded", []) == []
     assert ev["long_pause_count"] == 1
+
+
+def test_silence_outside_the_speech_does_not_inflate_articulation_rate() -> None:
+    """C4-03 (bug 17): long silence before the first and after the last word is not a pause, so
+    the phonation time never collapses and articulation_rate_sps stays a human rate."""
+    words = [w("I", 3.0, 3.2), w("like", 3.2, 3.5), w("trains", 3.5, 4.1), w("very", 4.2, 4.5)]
+    silences = [
+        {"start": 0.0, "end": 3.0, "dur": 3.0},  # before the first word
+        {"start": 4.5, "end": 12.0, "dur": 7.5},  # after the last word
+    ]
+    ev = fluency_evidence(to_tokens(words), words, silences, FluencyConfig())
+    assert ev["pause_count"] == 0 and ev["pause_ratio"] == 0
+    assert ev["phonation_time_ratio"] == 1.0
+    assert 0 < ev["articulation_rate_sps"] < 10
