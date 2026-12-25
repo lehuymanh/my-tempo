@@ -353,8 +353,11 @@
         if (redoBtn) redoBtn.disabled = !history.canRedo();
       }
 
+      // Đếm lần sửa: một lần lưu chỉ xoá cờ "chưa lưu" khi không có bản sửa nào xen vào trong lúc yêu cầu còn chạy
+      let editSeq = 0;
       function scheduleSave() {
         dirty = true;
+        editSeq += 1;
         clearTimeout(saveTimer);
         setSaveStatus('Có thay đổi…');
         saveTimer = setTimeout(() => { saveNow(); }, SAVE_DELAY_MS);
@@ -378,15 +381,20 @@
         }
 
         const seq = ++saveSeq;
+        const editsAtStart = editSeq;
         setSaveStatus('Đang lưu…');
         try {
           const payload = M.buildTimingPayload(draft);
           const res = await TA.sw.api.put('/exam/timing', payload, { query: { id: examId } });
           if (!alive || seq !== saveSeq) return false;
-          dirty = false;
           savedExists = true;
-          const timeStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-          setSaveStatus(`Đã tự lưu lúc ${timeStr}`, 'ok');
+          if (editSeq === editsAtStart) {
+            dirty = false;
+            const timeStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+            setSaveStatus(`Đã tự lưu lúc ${timeStr}`, 'ok');
+          } else {
+            setSaveStatus('Có thay đổi…');   // bản sửa sau đó đã hẹn lần lưu kế tiếp
+          }
           const serverWarns = (res && Array.isArray(res.warnings)) ? res.warnings : [];
           renderProblems([], [...v.warnings, ...serverWarns]);
           syncActionLinks();
