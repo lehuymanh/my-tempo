@@ -7,14 +7,14 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 Bản này đổi phòng thi cho giống máy thi thật, thêm nhiều cách luyện và xem lại đề, và sửa cách chỉ hình của Từ điển Hình ảnh.
 
 ### Cần biết khi cập nhật
-- **Phòng thi đổi chỗ các nút:** Review, Back, Next ở góc phải dưới; Dừng, Nghe lại, tốc độ (khi Luyện) ở giữa thanh dưới; câu đếm trên cả đề, không đếm lại từ 1 khi sang Reading. Lần thi đang làm dở vẫn làm tiếp được.
-- **Chuỗi ngày học có thể tăng:** ngày bạn làm bài Nói & Viết nay cũng được tính.
+- **Phòng thi đổi chỗ các nút:** Review, Back, Next ở góc phải dưới; Dừng, Nghe lại, tốc độ (khi Luyện) ở giữa thanh dưới; làm cả đề thì số câu đếm từ 1 tới 200, không đếm lại từ 1 khi sang Reading. Lần thi đang làm dở vẫn làm tiếp được.
+- **Chuỗi ngày học có thể tăng:** ngày bạn làm bài Nói & Viết nay cũng được tính, ở chuỗi ngày, ô Tuần này và số ngày có học.
 - **Bài luyện Nói & Viết chỉ vài câu không còn hiện điểm 0–200.** Bài làm và nhận xét giữ nguyên.
 
 ### Phòng thi giống máy thi thật
 - **Listening chia đôi màn** như hệ thống thi thử trên máy của IIG: ảnh gọn ở bên trái, các ô (A)–(D) có vòng tròn chọn xếp dọc ở bên phải. Ảnh Part 1 không còn chiếm hết màn và đẩy đáp án xuống dưới; cả câu nằm trong một màn, không phải cuộn.
 - Part 3–4 có hình thì hình đứng yên bên trái, ba câu cuộn riêng bên phải.
-- **Mark item for review** ở góc trái dưới, **Review, Back, Next** ở góc phải dưới. Thanh trên đếm câu trên cả đề ("Question 147 of 200") và số câu đã trả lời. Nút chỉ có khi Luyện (Dừng, Nghe lại, tốc độ) gom ở giữa thanh dưới.
+- **Mark item for review** ở góc trái dưới, **Review, Back, Next** ở góc phải dưới. Thanh trên ghi số câu trên cả đề ("Question 147 of 200"; Luyện một phần thì đếm trong phần đó) và số câu đã trả lời. Nút chỉ có khi Luyện (Dừng, Nghe lại, tốc độ) gom ở giữa thanh dưới.
 - **Điện thoại và cửa sổ hẹp:** thanh trên tự xếp thành hai hàng, thanh âm lượng không đè lên nút Thoát; trình đọc màn hình vẫn đọc đủ nhãn.
 - Sửa dòng trạng thái băng: không còn dính vào tiêu đề câu và không kẹt ở "Nghỉ 0 giây" khi băng đã sang câu mới; thông báo có bài mới không còn hiện đè lên phòng thi.
 
@@ -39,7 +39,7 @@ Bản này đổi phòng thi cho giống máy thi thật, thêm nhiều cách lu
 - **Chữ dễ hiểu hơn:** "mốc" thành "chỗ bắt đầu câu"; có lời giải thích ngắn bộ máy Nói & Viết là gì.
 - **Nhận xét đáng tin hơn:** trợ lý AI chấm bài phải trích đúng chữ bạn đã nói hoặc viết, trích sai thì Nhịp trả lại để sửa. Đề Speaking từ video được so đúng với chữ của đề.
 - **Bài luyện vài câu không còn bị quy ra điểm 0–200** và không đè lên điểm của đề đủ câu gần nhất.
-- **Ngày làm bài Nói & Viết được tính vào chuỗi ngày** và số ngày có học. Mở phiên mà chưa làm câu nào thì không tính.
+- **Ngày làm bài Nói & Viết được tính vào chuỗi ngày**, ô Tuần này và số ngày có học. Mở phiên mà chưa làm câu nào thì không tính.
 - Chấm bằng Claude Code báo rõ khi hết giờ, hết lượt hay công cụ chấm không chạy. Chấm phát âm không bỏ cả câu khi một bước phụ bị hỏng.
 - Sửa lỗi: tiếng bíp không còn làm kẹt phòng luyện khi trình duyệt tạm dừng âm thanh; lưu tự đánh giá hỏng thì báo lỗi thay vì hiện dấu tích; sửa chỗ bắt đầu câu trong lúc đang lưu không còn bị báo nhầm là đã lưu.
 
@@ -51,7 +51,7 @@ Bản này đổi phòng thi cho giống máy thi thật, thêm nhiều cách lu
 
 ### Giao diện
 - **Hỏi trước khi mất dữ liệu:** xoá nháp bài Viết, bỏ ảnh của bạn ở thẻ từ và xoá tự đánh giá nay hỏi lại, nút xoá màu đỏ. Bỏ lời giải hay lời thoại bạn đã sửa, xoá liên kết của buổi học thì có nút **Hoàn tác**.
-- Rời bài đã tự lưu không còn hiện nút đỏ như thể sắp mất bài. Hộp "Bỏ lần thi này?" có hai nút khác chữ nhau. Xoá tệp đính kèm, khôi phục sao lưu nói rõ mất gì, giữ lại gì.
+- Rời bài đã tự lưu không còn hiện nút đỏ như thể sắp mất bài. Nút "Huỷ lần thi này" đổi thành **Bỏ lần thi này**, hộp hỏi có hai nút khác chữ nhau. Xoá tệp đính kèm, khôi phục sao lưu nói rõ mất gì, giữ lại gì.
 - **Chuyển cảnh êm hơn:** hộp hỏi và ảnh phóng to mờ dần khi đóng; trang Hôm nay không còn nháy hai lần. Phòng thi và phòng luyện vẫn đứng yên.
 - **Nút và chữ:** nút giọng Mỹ, Anh to bằng các nút bên cạnh; lời giải ngay sau khi chấm, câu phân biệt Thi thật với Luyện, ghi chú và cụm từ trên thẻ từ to hơn.
 
@@ -67,7 +67,7 @@ Bản này đổi phòng thi cho giống máy thi thật, thêm nhiều cách lu
 - GitHub nay tự mở Nhịp trên trình duyệt thật (Ubuntu) và chạy các bài kiểm riêng của Windows cho mỗi thay đổi.
 - Bản phát hành chờ bài kiểm cài đặt trên macOS đạt ở đúng nội dung được gắn tag; khi GitHub không cấp được máy Mac thì có cách phát hành có chủ đích (`docs/kiem-thu-cai-dat.md`).
 
-## [2.9.0] — 2026-12-24
+## [2.9.0] — 2026-12-25
 
 Bản này sửa 43 lỗi tìm được khi thử Nhịp với vai một người học mới, và cho sửa mindmap ngay trên sơ đồ.
 

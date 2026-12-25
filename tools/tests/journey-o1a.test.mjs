@@ -173,6 +173,27 @@ test('TA.stats.journey: phản ánh đúng 5 chặng và 4 cột mốc', () => {
   assert.equal(j.milestones[3].done, true);
 });
 
+test('Ngày làm Nói & Viết tính cả ở ô Tuần này và chặng hành trình, khớp chuỗi ngày ở đầu trang', () => {
+  const TA = load(FEATURES);
+  const s = TA.store.defaults();
+  const today = TA.util.todayISO();
+  const start = TA.util.startOfWeek(today);
+  const days = Array.from({ length: 7 }, (_, i) => TA.util.addDays(today, -i));
+  const inWeek = days.filter((d) => d >= start).length;
+  const j = TA.stats.journey(s, today, days);
+  assert.deepEqual([j.activeWeek, j.activeTotal], [inWeek, 7]);
+  assert.equal(j.milestones.find((m) => m.id === 'rhythm').done, true);
+  assert.equal(TA.stats.journey(s, today).activeTotal, 0, 'không truyền swDays thì như cũ');
+
+  TA.vocab.add(s, { word: 'invoice', meaning: 'hoá đơn', date: today }); // sổ trống thì trang chủ là màn bắt đầu, chưa có ô Tuần này
+  s.vocab[0].date = '2020-01-01';
+  TA.sw = { ...TA.sw, activityDays: () => days };
+  const htmlHome = String(TA.registry.pages().find((p) => p.id === 'home').render({ state: s, query: {} }));
+  assert.equal((htmlHome.match(/class="week-dot is-active/g) || []).length, inWeek);
+  assert.match(htmlHome, new RegExp(`data-week-count>${inWeek}</span>/7 ngày tuần này`));
+  assert.match(htmlHome, /7 ngày liên tục/);
+});
+
 test('Dashboard, Ôn nhanh 5 phút (review.js) và thanh nhóm Luyện: Đề & sách ↔ Sổ lỗi sai', () => {
   const TA = load(FEATURES, {
     inject: {

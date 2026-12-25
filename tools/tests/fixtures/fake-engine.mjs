@@ -26,6 +26,7 @@ function clip(req, res, raw) {
   if (name === 'model.wav') return detail(409, 'model_missing', 'Chưa có mô hình nghe chữ trên máy (khoảng 484 MB). Máy chưa tải gì cả.');
   if (name === 'long.wav') return detail(413, 'too_long', 'Đoạn này dài hơn 4 phút nên máy không chép.');
   if (name === 'quiet.wav') return detail(422, 'no_speech', 'Máy không nghe thấy tiếng nói trong đoạn này.');
+  if (name === 'cu.wav') return reply(404, { detail: 'Not Found' }); // bộ máy bản cũ chưa có tuyến này
   if (name === 'boom.wav') return reply(500, { detail: 'hỏng' });
   active += 1; maxActive = Math.max(maxActive, active);
   log(`root ${process.env.NHIP_MEDIA_ROOT || ''}`);

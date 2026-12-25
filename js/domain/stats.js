@@ -265,9 +265,9 @@
     return { days, total: Math.round(total * 10) / 10, strands, weakest: weakest ? weakest.id : null, suggestion };
   }
 
-  /** Chặng hành trình (5 mức) và 4 cột mốc thực tế từ dữ liệu học. */
-  function journey(state, today = U.todayISO()) {
-    const act = activityByDay(state);
+  /** Chặng hành trình (5 mức) và 4 cột mốc thực tế từ dữ liệu học. swDays: như activityByDay (ngày làm Nói & Viết). */
+  function journey(state, today = U.todayISO(), swDays) {
+    const act = activityByDay(state, swDays);
     const activeTotal = Object.keys(act).length;
     const wStart = U.startOfWeek(today);
     const activeWeek = Array.from({ length: 7 }, (_, i) => U.addDays(wStart, i)).filter((d) => act[d]).length;

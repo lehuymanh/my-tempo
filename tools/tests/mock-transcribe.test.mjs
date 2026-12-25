@@ -237,12 +237,12 @@ test('POST /api/mock/transcribe: chưa cài Nói & Viết, bộ máy đang khở
   } finally { await s.close(); }
 });
 
-test('POST /api/mock/transcribe: lỗi của bộ máy (chưa có mô hình, đoạn quá dài, không có tiếng, hỏng) giữ nguyên mã và lời', { skip: skipSrv }, async () => {
+test('POST /api/mock/transcribe: lỗi của bộ máy (chưa có mô hình, đoạn quá dài, không có tiếng, hỏng, bản cũ) giữ nguyên mã và lời', { skip: skipSrv }, async () => {
   const s = await start();
   try {
     const point = (file) => s.e.edit((x) => { x.exam.listening.tapes.find((t) => t.part === '3').audio = `tai-lieu/${s.e.made.sessionId}/${file}`; });
     const dir = path.join(s.e.p.root, 'tai-lieu', s.e.made.sessionId);
-    for (const [file, status, code] of [['model.wav', 409, 'model_missing'], ['long.wav', 413, 'too_long'], ['quiet.wav', 422, 'no_speech'], ['boom.wav', 502, 'engine_error']]) {
+    for (const [file, status, code] of [['model.wav', 409, 'model_missing'], ['long.wav', 413, 'too_long'], ['quiet.wav', 422, 'no_speech'], ['boom.wav', 502, 'engine_error'], ['cu.wav', 502, 'engine_outdated']]) {
       fs.writeFileSync(path.join(dir, file), silentWav(2));
       point(file);
       const r = await s.write(s.body(33));

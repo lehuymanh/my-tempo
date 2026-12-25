@@ -92,6 +92,7 @@
     engine_missing: 'Chưa cài Nói & Viết nên máy chưa chép được. Cài Nói & Viết trong Cài đặt rồi mở lại Nhịp.',
     engine_starting: 'Bộ máy Nói & Viết đang khởi động. Chờ một chút rồi bấm lại.',
     engine_down: 'Bộ máy Nói & Viết chưa chạy. Vào mục Nói & Viết để khởi động lại, rồi bấm lại.',
+    engine_outdated: 'Bộ máy Nói & Viết đang chạy là bản cũ. Đóng Nhịp, chờ một phút rồi mở lại.',
     engine_error: 'Máy chép không được lần này. Thử lại sau, hoặc dán lời thoại ở cuối trang.',
     model_missing: 'Máy chưa có mô hình nghe chữ (khoảng 480 MB) và chưa tải gì cả. Vào Nói & Viết để tải một lần, rồi bấm lại.',
     too_long: 'Đoạn này dài hơn 4 phút nên máy không chép. Hãy dán lời thoại ở cuối trang.',
