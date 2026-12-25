@@ -2802,3 +2802,66 @@
   border-radius: var(--r-md);
 }
 .sw-rev-empty p { margin: 0; }
+
+/* Luyện nối tiếp: chọn nhiều đề ở thư viện */
+.sw-pick-hint { margin: 0; }
+.sw-pick-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px dashed var(--line-strong);
+}
+.sw-library--pick .sw-exam-card__actions,
+.sw-library--pick .sw-board-details,
+.sw-library--pick .sw-mark-help { display: none; }
+.sw-exam-card--picked { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.sw-pick-slot { position: sticky; bottom: var(--sp-3); z-index: var(--z-header); }
+.sw-pick-slot:empty { display: none; }
+.sw-pick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-2);
+}
+.sw-pick-bar__text { display: flex; flex-direction: column; gap: 2px; margin: 0; min-width: 0; }
+@media (max-width: 860px) {
+  .sw-pick-slot { bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
+
+/* Luyện nối tiếp: trang #/sw/practice */
+.sw-queue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.sw-queue-item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); }
+.sw-queue-item--doing { border-color: var(--accent); }
+.sw-queue-item__num {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.sw-queue-item--done .sw-queue-item__num { background: var(--accent-soft); color: var(--accent-text); }
+.sw-queue-item__info { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.sw-queue-item__info p { margin: 0; }
+.sw-queue-item__title { margin: 0; font-size: var(--fs-md); font-weight: 600; word-break: break-word; }
+.sw-queue-item__actions { align-items: center; gap: var(--sp-2); }
+.sw-queue-up svg { transform: rotate(180deg); }
+.sw-queue-notes { border-left: 3px solid var(--warn); }
+.sw-queue-notes ul { margin: 0; padding-left: var(--sp-5); }
+
+/* Phòng luyện trong danh sách nối tiếp: nhãn "Đề 2 trên 5" và thẻ sau khi nộp */
+.sw-queue-pos { font-weight: 600; }
+.sw-queue-next { border-left: 3px solid var(--accent); }
+.sw-queue-go { max-width: 100%; height: auto; min-height: 40px; padding-block: var(--sp-2); white-space: normal; text-align: left; }

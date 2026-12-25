@@ -196,6 +196,7 @@
           <div class="sw-room__bar-left">
             <a class="btn btn--ghost btn--sm" href="#/sw" data-sw-sp-exit>${TA.icon('chevron-left')}Thoát</a>
             <div class="sw-room__heading">
+              <span class="xs sw-queue-pos" data-sw-queue-pos hidden></span>
               <strong class="sw-room__title" data-sw-sp-heading>TOEIC Speaking</strong>
               <span class="xs muted" data-sw-sp-sub>Đang tải đề…</span>
             </div>
@@ -397,6 +398,7 @@
       const noRedo = ctx.query && ctx.query.noredo === '1';
       const selfParam = ctx.query && ctx.query.self === '1';
       const $ = (sel) => root.querySelector(sel);
+      const inQueue = Boolean(TA.swQueueUi && !preview && TA.swQueueUi.join(examId, ctx.query, root)); // luyện nối tiếp: "Đề 2 trên 5"
 
       let alive = true;
       let runState = 'loading'; // loading | ready | starting | running | saving | done | error
@@ -1215,7 +1217,9 @@
                 ${TA.icon('play')}${preview ? 'Bắt đầu xem thử' : selectedQs.size === items.length ? 'Bắt đầu làm đủ 11 câu' : `Bắt đầu luyện ${selectedQs.size} câu`}
               </button>
               ${!preview && micErrorMsg ? html`<a class="btn btn--ghost" href="#/sw/speaking/${encodeURIComponent(examId)}?preview=1">${TA.icon('eye')}Xem thử đề, không ghi âm</a>` : ''}
-              <a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>
+              ${inQueue
+                ? html`<a class="btn btn--ghost" href="#/sw/practice">${TA.icon('chevron-left')}Về danh sách nối tiếp</a>`
+                : html`<a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>`}
             </div>
             ${startWhy ? html`<p class="xs muted" id="sw-sp-begin-why" data-sw-sp-begin-why>${startWhy}</p>` : ''}
           </section>`);
@@ -1748,8 +1752,16 @@
           if (!alive) return;
           runState = 'done';
           if (recorder) { recorder.close(); recorder = null; }
+          const reviewPath = `/sw/review/${encodeURIComponent(sessionId)}`;
+          if (inQueue && TA.swQueueUi.finish({ examId, sessionId, stageEl, reviewHref: reviewPath })) {
+            setHeading(exam.title, 'Đã nộp bài nói');
+            setPhase('Đã nộp', 'idle');
+            if (micLabel) micLabel.textContent = 'Mic đã tắt';
+            TA.ui.toast('Đã nộp bài Speaking.');
+            return;
+          }
           TA.ui.toast('Đã nộp bài Speaking. Đang chuyển sang màn xem lại và phân tích.');
-          TA.router.navigate(`/sw/review/${encodeURIComponent(sessionId)}`, { replace: true });
+          TA.router.navigate(reviewPath, { replace: true });
         } catch (err) {
           if (!alive) return;
           runState = 'error';

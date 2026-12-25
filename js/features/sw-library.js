@@ -74,6 +74,8 @@
   //   upload: lượt tải video lên { name, loaded, total, sent, abort }, null khi không tải;
   //   ytSending: đã gửi link YouTube, chờ máy chủ trả job_id; writingSending: đang gửi tệp đề Writing.
   const tasks = { upload: null, ytSending: false, writingSending: false, splitJobs: new Map() };
+  // Luyện nối tiếp: chế độ chọn nhiều đề và các đề đã đánh dấu (theo thứ tự chọn); giữ khi đổi tab con rồi quay lại
+  const pick = { on: false, sel: [] };
   let live = null; // giao diện của lần gắn panel đang hiện (mountLibrary); null khi đã rời tab con / trang
 
   const navTo = (p) => () => TA.router.navigate(p);
@@ -492,15 +494,18 @@
                 <input id="sw-exam-search" type="search" class="input input--sm" placeholder="Tìm theo tên hoặc mã đề…" autocomplete="off" data-sw-search>
               </div>
               <span class="xs muted nowrap" data-sw-count>Đang tải…</span>
+              <button type="button" class="btn btn--sm" data-sw-pick-toggle aria-pressed="false" title="Chọn 2 đến 10 đề để làm lần lượt">${TA.icon('layers')}Luyện nối tiếp</button>
               <button type="button" class="btn btn--ghost btn--sm" data-sw-refresh>${TA.icon('repeat')}Làm mới</button>
             </div>
           </div>
+          <p class="small muted sw-pick-hint" data-sw-pick-hint hidden></p>
 
           <p class="xs muted sw-lib-hint" id="sw-lib-hint" data-sw-lib-hint hidden>Làm bài: cả đề như thi thật. Luyện câu: chọn vài câu để tập.</p>
           <div class="card card--pad-sm sw-trash-banner" role="status" aria-live="polite" data-sw-trash-banner hidden></div>
           <div data-sw-list-slot>
             <p class="small muted">Đang tải danh sách đề…</p>
           </div>
+          <div class="sw-pick-slot" data-sw-pick-slot></div>
         </section>
       </div>`;
   }
@@ -510,6 +515,50 @@
     return html`
       ${splitState.running ? html`<progress class="sw-progress" max="${Math.max(1, splitState.total || 1)}" value="${splitState.done || 0}"></progress>` : ''}
       <p class="xs ${splitState.tone === 'error' ? 'sw-error-text' : 'muted'}">${splitState.message}</p>`;
+  }
+
+  // Luyện nối tiếp: ô đánh dấu trên thẻ. Chỉ đề sẵn sàng mới chọn được; thẻ khác nói lý do. Đủ 10 đề thì các thẻ còn lại dừng nhận.
+  function renderPickBox(exam, state) {
+    const Q = TA.swQueue;
+    const ok = Q.eligibility(exam);
+    const idx = state.sel.indexOf(exam.id);
+    const checked = idx >= 0;
+    const full = !checked && state.sel.length >= Q.MAX;
+    const name = exam.title || exam.id;
+    if (!ok.ok) {
+      return html`
+        <div class="sw-pick-box sw-pick-box--no" data-sw-pick-box>
+          <span class="xs sw-warn-text" data-sw-pick-why>Chưa chọn được: ${ok.reason.charAt(0).toLowerCase()}${ok.reason.slice(1)}</span>
+        </div>`;
+    }
+    return html`
+      <div class="sw-pick-box" data-sw-pick-box>
+        <label class="check">
+          <input type="checkbox" data-sw-pick="${exam.id}" aria-label="Chọn để luyện nối tiếp: ${name}"${TA.h.attr('checked', checked)}${TA.h.attr('disabled', full)}>
+          <span>Chọn để luyện nối tiếp</span>
+        </label>
+        ${checked ? html`<span class="chip chip--accent" data-sw-pick-order>Làm thứ ${idx + 1}</span>` : ''}
+        ${full ? html`<span class="xs muted">Đã đủ ${Q.MAX} đề</span>` : ''}
+      </div>`;
+  }
+
+  function renderPickBar(count) {
+    const Q = TA.swQueue;
+    let hint = `Chọn từ ${Q.MIN} đến ${Q.MAX} đề, theo thứ tự muốn làm.`;
+    if (count === 1) hint = 'Chọn thêm ít nhất 1 đề nữa.';
+    else if (count >= Q.MAX) hint = `Đã đủ ${Q.MAX} đề.`;
+    else if (count >= Q.MIN) hint = 'Có thể bắt đầu, hoặc chọn thêm.';
+    return html`
+      <div class="sw-pick-bar" role="region" aria-label="Đề đã chọn để luyện nối tiếp" data-sw-pick-bar>
+        <p class="sw-pick-bar__text">
+          <strong role="status" aria-live="polite" data-sw-pick-count>Đã chọn ${count} đề</strong>
+          <span class="xs muted">${hint}</span>
+        </p>
+        <div class="row-wrap">
+          <button type="button" class="btn btn--ghost btn--sm" data-sw-pick-cancel>Huỷ</button>
+          <button type="button" class="btn btn--primary btn--sm" data-sw-pick-start${TA.h.attr('disabled', count < Q.MIN)}>${TA.icon('play')}Bắt đầu</button>
+        </div>
+      </div>`;
   }
 
   function renderExamCard(exam, state) {
@@ -523,8 +572,12 @@
     const hasMore = (exam.kind === 'video' && exam.ready) || exam.renamable || !exam.builtin;
     const moreId = `sw-more-${String(exam.id).replace(/[^A-Za-z0-9_-]/g, '_')}`;
 
+    const pickUi = state.pick ? renderPickBox(exam, state) : '';
+    const picked = Boolean(state.pick && state.sel.includes(exam.id));
+
     return html`
-      <li class="card sw-exam-card" data-exam-id="${exam.id}" data-exam-kind="${exam.kind}">
+      <li class="card sw-exam-card${picked ? ' sw-exam-card--picked' : ''}" data-exam-id="${exam.id}" data-exam-kind="${exam.kind}">
+        ${pickUi}
         <div class="sw-exam-card__top">
           <div class="sw-exam-card__info">
             ${isRenaming ? html`
@@ -622,6 +675,8 @@
       openBoards: new Set(),
       boards: new Map(),
       splitJobs: tasks.splitJobs,
+      pick: pick.on,
+      sel: pick.sel,
     };
 
     const $ = (sel) => root.querySelector(sel);
@@ -700,6 +755,37 @@
         </div>`);
     }
 
+    // ---- Luyện nối tiếp: chế độ chọn ----
+    // Bỏ khỏi danh sách chọn các đề đã xoá hoặc chưa còn sẵn sàng (thư viện đổi giữa chừng), rồi vẽ lại thanh dưới.
+    function syncPick() {
+      const Q = TA.swQueue;
+      const byId = new Map(state.exams.map((e) => [e.id, e]));
+      pick.sel = pick.sel.filter((id) => byId.has(id) && Q.eligibility(byId.get(id)).ok).slice(0, Q.MAX);
+      state.sel = pick.sel;
+      state.pick = pick.on;
+      const lib = $('[data-sw-library]');
+      if (lib) lib.classList.toggle('sw-library--pick', pick.on);
+      const toggle = $('[data-sw-pick-toggle]');
+      if (toggle) toggle.setAttribute('aria-pressed', pick.on ? 'true' : 'false');
+      const hint = $('[data-sw-pick-hint]');
+      if (hint) {
+        const ready = state.exams.filter((e) => Q.eligibility(e).ok).length;
+        hint.hidden = !pick.on;
+        hint.textContent = ready < Q.MIN
+          ? 'Cần ít nhất 2 đề sẵn sàng để luyện nối tiếp. Thêm đề hoặc hoàn tất đề còn thiếu rồi quay lại.'
+          : 'Đánh dấu từ 2 đến 10 đề theo thứ tự bạn muốn làm. Đề nào chưa sẵn sàng thì chưa chọn được.';
+      }
+      const slot = $('[data-sw-pick-slot]');
+      if (slot) slot.innerHTML = pick.on ? String(renderPickBar(pick.sel.length)) : '';
+    }
+
+    function setPick(on) {
+      pick.on = Boolean(on);
+      if (!pick.on) pick.sel = [];
+      state.sel = pick.sel;
+      renderList();
+    }
+
     // ---- Exam list ----
     function renderList() {
       const slot = $('[data-sw-list-slot]');
@@ -717,6 +803,7 @@
         return;
       }
 
+      syncPick();
       const shown = filterExams(state.exams, { kind: state.kind, query: state.query });
       if (countEl) {
         countEl.textContent = shown.length === state.exams.length
@@ -1355,6 +1442,42 @@
     });
 
     ctx.on('click', '[data-sw-refresh]', () => loadExams());
+
+    // ---- Luyện nối tiếp ----
+    const focusPick = (selector) => {
+      const el = selector ? root.querySelector(selector) : null;
+      if (el && typeof el.focus === 'function') el.focus();
+    };
+    ctx.on('click', '[data-sw-pick-toggle]', () => {
+      setPick(!pick.on);
+      if (pick.on) focusPick('[data-sw-pick]:not([disabled])');
+    });
+    ctx.on('change', '[data-sw-pick]', (e, box) => {
+      const id = box.dataset.swPick;
+      const at = pick.sel.indexOf(id);
+      if (box.checked && at < 0 && pick.sel.length < TA.swQueue.MAX) pick.sel = [...pick.sel, id];
+      else if (!box.checked && at >= 0) pick.sel = pick.sel.filter((x) => x !== id);
+      state.sel = pick.sel;
+      renderList();
+      const again = [...root.querySelectorAll('[data-sw-pick]')].find((el) => el.dataset.swPick === id);
+      if (again) again.focus();
+    });
+    ctx.on('click', '[data-sw-pick-cancel]', () => {
+      setPick(false);
+      focusPick('[data-sw-pick-toggle]');
+    });
+    ctx.on('click', '[data-sw-pick-start]', () => {
+      const byId = new Map(state.exams.map((e) => [e.id, e]));
+      const queue = TA.swQueue.create(pick.sel.map((id) => byId.get(id)));
+      if (!queue) {
+        TA.ui.toast('Chọn ít nhất 2 đề sẵn sàng rồi bấm Bắt đầu.', { type: 'warn' });
+        return;
+      }
+      TA.swQueue.save(queue);
+      pick.on = false;
+      pick.sel = [];
+      TA.router.navigate('/sw/practice');
+    });
 
     ctx.on('click', '[data-sw-copy-mark-prompt]', (e, btn) => {
       const id = btn.dataset.swCopyMarkPrompt;

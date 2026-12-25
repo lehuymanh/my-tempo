@@ -265,7 +265,7 @@
     title: 'Nói & Viết',
     nav: {
       section: 'luyen', label: 'Nói & Viết', icon: 'mic', order: 55, keywords: 'speaking writing luyen noi luyen viet',
-      also: ['sw-review', 'sw-writing-review', 'sw-writing-edit', 'sw-writing-practice', 'sw-speaking-practice', 'sw-marker'],
+      also: ['sw-practice-queue', 'sw-review', 'sw-writing-review', 'sw-writing-edit', 'sw-writing-practice', 'sw-speaking-practice', 'sw-marker'],
     },
     render() {
       const initial = TA.sw && TA.sw.enabled
