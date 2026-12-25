@@ -684,7 +684,8 @@
         || (ctx.query.word && TA.visualDict.wordById(ctx.query.word))
         || null;
       const activeSel = selectedWord && selectedWord.page === pageData.page ? selectedWord : null;
-      const searchHits = q ? TA.visualDict.search(q, { limit: q === uiState.hits.q ? uiState.hits.limit : HITS_STEP }) : [];
+      if (q !== uiState.hits.q) uiState.hits = { q, limit: HITS_STEP }; // đổi chữ hay đóng tìm kiếm: lần sau lại hiện từ đầu
+      const searchHits = q ? TA.visualDict.search(q, { limit: uiState.hits.limit }) : [];
       const imgSrc = uiState.mode === 'orig' ? pageData.origSrc : pageData.viSrc;
       const pageInFsrs = pageData.words.filter((w) => !!findVocabCard(vmap, w)).length;
       const showOverlayMeanings = uiState.mode === 'vi';
@@ -949,7 +950,8 @@
       ctx.on('click', '[data-vd-jump-page]', (e, b) => {
         const p = Number(b.dataset.vdJumpPage);
         const w = b.dataset.vdJumpWord || null;
-        if (p) ctx.setQuery({ page: String(p), word: w, q: null });
+        // Bấm một kết quả tìm: thêm mục lịch sử để nút Back của trình duyệt quay lại danh sách kết quả
+        if (p) ctx.setQuery({ page: String(p), word: w, q: null }, { replace: !b.classList.contains('vd-hit') });
       });
 
       ctx.on('click', '[data-vd-mode]', (e, b) => {

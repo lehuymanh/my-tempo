@@ -530,7 +530,10 @@ test('Điểm gần nhất là đề vừa làm, không phải đề có ngày t
   // Sau đó chỉ luyện một Part (không có điểm ước tính) thì ngày của điểm vẫn là ngày thi có điểm
   b.attempts.push({ at: '2099-01-01T00:00:00.000Z', answers: {}, exam: { mode: 'luyen', listening: null, reading: null } });
   b.doneAt = '2099-01-01';
-  assert.equal(TA.exercises.mockTime(b).day, day);
+  assert.equal(TA.exercises.mockTime(b).day, TA.util.toISO(new Date('2099-01-01T00:00:00.000Z')) === '2099-01-01' ? day : '2099-01-01');
+  // Người học tự sửa Ngày làm: theo ngày đó, kể cả khi đã luyện thêm sau lần thi
+  b.doneAt = '2026-10-09';
+  assert.equal(TA.exercises.mockTime(b).day, '2026-10-09');
   // Điểm ghi tay: ngày làm người học ghi
   const tay = TA.exercises.add(s, { title: 'Trên giấy', kind: 'mock', scope: 'full', date: '2030-01-02', doneAt: '2030-01-02', status: 'done', listening: 300, reading: 300 });
   assert.deepEqual(clone(TA.exercises.mockTime(tay)), { day: '2030-01-02', at: '' });

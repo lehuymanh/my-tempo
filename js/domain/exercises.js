@@ -368,14 +368,16 @@
   /**
    * Lúc có điểm của đề thi thử: { day, at }. Không lấy `date` khi đã biết ngày làm: các đề trong một gói cùng một `date` (ngày
    * thêm gói). day: ngày làm xong; đề đã có điểm mà lần sau chỉ luyện vài Part (không có ước tính) thì là ngày của lần thi có
-   * điểm. at: thời điểm của lần thi đó ('' khi điểm ghi tay), để xếp hai đề làm trong cùng một ngày.
+   * điểm, trừ khi người học đã tự sửa Ngày làm (doneAt không còn là ngày của lần luyện cuối). at: thời điểm của lần thi đó ('' khi điểm ghi tay), để xếp hai đề làm trong cùng một ngày.
    */
   function mockTime(ex) {
     const runs = Array.isArray(ex.attempts) ? ex.attempts : [];
     const scored = runs.filter((a) => a && typeof a.at === 'string' && ((a.exam && a.exam.listening != null) || (a.estimate && a.estimate.listening != null))).pop();
     const at = scored ? scored.at : '';
-    const t = scored && scored !== runs[runs.length - 1] ? new Date(at) : null;
-    return { day: t && !Number.isNaN(t.getTime()) ? U.toISO(t) : doneDay(ex), at };
+    const dayOf = (x) => { const t = new Date(x); return U.isISODate(x) ? x : Number.isNaN(t.getTime()) ? '' : U.toISO(t); };
+    const last = runs[runs.length - 1];
+    const later = scored && scored !== last && last && dayOf(last.at) === doneDay(ex);
+    return { day: (later && dayOf(at)) || doneDay(ex), at };
   }
 
   /** Các đề thi thử có điểm, theo thứ tự làm (mới nhất ở cuối). */

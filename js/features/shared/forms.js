@@ -1270,6 +1270,8 @@
     // Đề chấm tự động trong phòng thi (TA.exam.examFirst): điểm do lần thi ghi, ô điểm chỉ để xem (muốn đổi thì thi lại)
     const autoGraded = isEdit && TA.exam.examFirst(ex);
     const ro = autoGraded ? raw(' readonly aria-readonly="true"') : '';
+    // Bài đã làm: ô Ngày làm hiện ngày làm thật (doneAt); `date` của bài là ngày giao, ngày thêm gói đề
+    const shownDay = isEdit && e.status === 'done' ? TA.exercises.doneDay(e) : e.date;
     const body = html`<form class="stack" novalidate>
       <div class="form-grid">
         ${field('Tên bài', html`<input class="input" name="title" value="${e.title}" required data-autofocus placeholder="vd. Part 5 — 30 câu giới từ">`, { full: true, required: true })}
@@ -1277,7 +1279,7 @@
         ${field('Phạm vi', html`<select class="input" name="scope">${T.SCOPES.map((s) => html`<option value="${s.id}"${attr('selected', String(e.scope) === s.id)}>${s.label}</option>`)}</select>`)}
         ${field('Trạng thái', html`<select class="input" name="status"><option value="todo"${attr('selected', e.status !== 'done')}>Chưa làm</option><option value="done"${attr('selected', e.status === 'done')}>Đã làm</option></select>`)}
         ${field('Hạn nộp', html`<input class="input" type="date" name="dueDate" value="${e.dueDate}">`)}
-        ${field('Ngày làm', html`<input class="input" type="date" name="date" value="${e.date}" required>`)}
+        ${field('Ngày làm', html`<input class="input" type="date" name="date" value="${shownDay}" required>`)}
         ${field('Buổi học', html`<select class="input" name="sessionId">${sessionOptions(state, e.sessionId)}</select>`)}
       </div>
 
@@ -1400,8 +1402,9 @@
             && (String(ex.correct) !== String(v.correct) || String(ex.total) !== String(v.total));
           // doneAt = ngày thật sự làm (chuỗi ngày, mục tiêu tuần tính theo ngày này); date vẫn là ngày của bài
           if (v.status !== 'done') v.doneAt = null;
-          else if (!isEdit || v.date !== ex.date) v.doneAt = v.date;           // bài mới, hoặc người học tự sửa “Ngày làm”
+          else if (!isEdit || v.date !== shownDay) v.doneAt = v.date;          // bài mới, hoặc người học tự sửa “Ngày làm”
           else if (ex.status !== 'done' || redo) v.doneAt = U.todayISO();       // vừa làm xong hoặc vừa làm lại
+          if (isEdit && v.date === shownDay) v.date = ex.date;                  // không sửa ô ngày: ngày của bài giữ nguyên
           // Bài đã bị xoá ở thẻ hoặc cửa sổ khác trong lúc đang sửa: không báo "Đã lưu"; hỏi có thêm lại thành bài mới không
           if (isEdit && !TA.exercises.get(TA.store.get(), ex.id)) {
             askingGone = true;

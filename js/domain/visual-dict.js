@@ -302,9 +302,14 @@
    * Độ khớp của một từ với ô tìm (số nhỏ đứng trước). names: từ, bí danh và cách viết gộp đã tách ("(hand)rail" → handrail,
    * rail). 0 đúng cả từ hoặc bí danh, 1 đúng cả nghĩa Việt (một nghĩa trong dãy cách
    * nhau bằng dấu phẩy, chấm phẩy), 2 từ bắt đầu bằng chữ gõ, 3 có trong từ hoặc bí danh, 4 có trong nghĩa, 5 chỉ ở ví dụ, ghi
-   * chú hay tên Unit.
+   * chú hay tên Unit. Gõ có dấu ("tên", "đã") thì nghĩa Việt đúng dấu đứng trước từ tiếng Anh chỉ trùng khi bỏ dấu (ten, da).
    */
-  function rankOf(w, names, q) {
+  function rankOf(w, names, q, typed) {
+    if (typed) {
+      const vi = normKey(w.vi);
+      if (vi.split(/[,;/()]/).some((x) => x.trim() === typed)) return -2;
+      if (vi.includes(typed)) return -1;
+    }
     const vi = U.fold(w.vi || '');
     if (names.includes(q)) return 0;
     if (vi.split(/[,;/()]/).some((x) => x.trim() === q)) return 1;
@@ -322,6 +327,7 @@
     const st = Number(stage) || 0;
     const q = U.fold(query || '').replace(/\s+/g, ' ');
     const { names } = indexOf(cat);
+    const typed = /[\u0300-\u036fđ]/.test(normKey(query).normalize('NFD')) ? normKey(query) : ''; // chữ gõ có dấu
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
     const out = [];
     for (const w of cat.words) {
@@ -331,7 +337,7 @@
         const hay = U.fold(`${w.word} ${(names.get(w.id) || []).join(' ')} ${w.vi || ''} ${w.example || ''} ${w.note || ''} ${w.unitTitle || ''}`);
         if (!tokens.every((t) => hay.includes(t))) continue;
       }
-      out.push({ w, rank: tokens.length ? rankOf(w, names.get(w.id) || [], q) : 0 });
+      out.push({ w, rank: tokens.length ? rankOf(w, names.get(w.id) || [], q, typed) : 0 });
     }
     const hits = U.sortBy(out, (x) => x.rank).slice(0, limit).map((x) => hydrateWord(x.w, cat));
     hits.total = out.length;

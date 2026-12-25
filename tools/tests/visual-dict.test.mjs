@@ -159,6 +159,10 @@ test('TA.visualDict.search: từ gõ đúng đứng đầu, đếm đủ số kh
   assert.equal(hits.total, 54);
   assert.deepEqual(Array.from(TA.visualDict.search('giam doc'), (x) => x.id), ['p003_c', 'p003_b'], 'đúng cả một nghĩa đứng trước nghĩa có chứa');
   assert.equal(TA.visualDict.search('zzz').total, 0);
+  // Gõ có dấu: nghĩa Việt đúng dấu đứng trước từ tiếng Anh chỉ trùng khi bỏ dấu
+  const ten = loadDomain({ catalog: { ...SAMPLE_CATALOG, words: [w('a', 'ten', 'mười'), w('b', 'tenant', 'người thuê nhà'), w('c', 'first name', 'tên'), w('d', 'signature', 'chữ ký, tên ký')] } }).TA.visualDict;
+  assert.deepEqual(Array.from(ten.search('tên'), (x) => x.id), ['c', 'd', 'a', 'b']);
+  assert.deepEqual(Array.from(ten.search('ten'), (x) => x.id).slice(0, 2), ['a', 'c']);
   // Dạng viết gộp trong sách: "vacant[empty] seat", "(hand)rail", "crossing/junction"
   const s = loadDomain({ catalog: SAMPLE_CATALOG }).TA.visualDict;
   assert.equal(s.search('handrail')[0]?.word, '(hand)rail');
