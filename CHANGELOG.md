@@ -22,7 +22,7 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Sách 4800 từ:** không vẽ thêm mũi tên chồng lên mũi tên in sẵn trong sách; chọn một từ thì đúng vật của từ đó sáng lên, phần tranh còn lại chỉ tối nhẹ.
 - **Sách Oxford:** đường gấp khúc thay bằng một nét cong mảnh, dừng cách hình một khoảng nhỏ. Chỉ vẽ khi đường ngắn và không đi qua chữ, số hay hình của từ khác; hình ở xa thì ô chữ, hình và số cùng sáng để chỉ chỗ.
 - **Đổi từ êm hơn:** chỗ cũ tắt dần trong khi chỗ mới sáng dần, nét nối chạy từ chữ tới hình; trang không còn chớp sáng. Mức chuyển động "nhẹ" và "tắt" vẫn được tôn trọng.
-- Bỏ nhãn tên từ đè lên chữ bên cạnh.
+- Viền của từ Oxford ôm trọn cả dòng nghĩa và vừa đúng bề rộng chữ; bỏ nhãn tên từ đè lên chữ bên cạnh.
 
 ### Nói & Viết
 - **Luyện nối tiếp nhiều đề:** chọn 2–10 đề Speaking hoặc Writing ở thư viện rồi làm lần lượt. Phòng luyện ghi "Đề 2 trên 5"; nộp xong bạn bấm Sang đề tiếp theo hoặc Dừng ở đây, Nhịp không tự nhảy. Rời trang rồi quay lại vẫn làm tiếp được, tới khi đóng thẻ trình duyệt.
