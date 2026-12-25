@@ -37,6 +37,8 @@ các bước: `docs/luu-tru/ke-hoach-v4-gop-noi-viet.md`.
    (`css/tokens.css`, `js/core/motion.js`) bằng CSS, Web Animations API và View Transitions, không thêm thư viện;
    có cài đặt "Hiệu ứng: đầy đủ / nhẹ / tắt" và tôn trọng `prefers-reduced-motion` (Q3). Không XP, huy hiệu, bảng
    xếp hạng; chuỗi ngày giữ như hiện có.
+   *Đổi ngày 2026-12-25:* chuỗi ngày và số ngày có học tính cả ngày làm bài Nói & Viết (phiên có ít nhất một câu đã làm);
+   điểm 0–200 chỉ lấy từ đề đủ câu, bài luyện vài câu không đè lên.
 6. **Màn thi L&R và S&W không hoạt ảnh**, như máy thi thật (Q4, ADR-005).
 7. **Nói & Viết chỉ chạy khi mở bằng `Nhip.cmd`** (ghi âm cần máy chủ); đường `file://` không có phần này (Q5).
 8. **Bỏ tải video YouTube** (yt-dlp, deno); vẫn nhận tệp video người học tự đưa vào (Q6).

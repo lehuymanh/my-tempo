@@ -503,6 +503,11 @@ Danh sách rộng hơn: [github.com/topics/toeic](https://github.com/topics/toei
 | **B. Lệnh `node tools/content.mjs mock new`** cho trợ lý | đề PDF, DOCX cần gõ lại đề lên màn hình | dựng khung như A rồi trợ lý điền `prompt`, `options`, đoạn văn, ảnh bằng `read`, `render`, `verify` (quy trình `them-bai-hoc` thêm một mục "đề thi") |
 | **C. Nhập bảng tính hoặc văn bản có cấu trúc** | ngân hàng câu tự soạn, mua ngoài | mẫu XLSX/CSV (số câu, Part, đáp án, mốc giây, đề, A–D, giải thích, lời thoại) và định dạng chữ Aiken/GIFT (Moodle); `node tools/content.mjs mock import <tệp>` |
 
+*Đổi ngày 2026-12-25 (đợt sau 2.9.0):*
+
+- Chế độ Luyện có tốc độ băng, Tiến 5 giây, gạch loại đáp án (không vào điểm) và lời thoại mở ra sau khi chọn đáp án. Thi thật không có gì mới. Lặp đoạn A–B vẫn chỉ có ở Xem lại.
+- Lời giải người học sửa nằm ở lớp phủ `explainEdits` trong bản ghi bài của người học, không ghi vào nội dung lớp; đọc qua `TA.exam.explainOf`. Đồng bộ nội dung chỉ ghi đè trường nội dung nên lớp phủ còn nguyên (có bài kiểm).
+
 ### 3.4 Phương án
 
 | Phương án | Giống thi thật | Công đưa đề vào | Công làm | Ghi chú |

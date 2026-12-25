@@ -4,11 +4,39 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+### Luyện đề và Xem lại
+- **Màn Xem lại có lưới số câu:** ô xanh là đúng, đỏ là sai, nét đứt là bỏ trống, có chấm ở câu đã đánh dấu; bấm ô là tới câu đó. Lọc được theo Part, kết hợp với Sai, Bỏ trống, Đã đánh dấu. Đoạn văn Part 6–7 chỉ in một lần cho cả cụm câu.
+- **Sửa được lời giải** của từng câu ngay ở Xem lại. Bản sửa lưu trên máy bạn, có nhãn "Bạn sửa", hiện cả trong Sổ lỗi sai và không mất khi lớp cập nhật bài.
+- **Khi Luyện:** chọn nhiều Part cùng lúc; gạch loại đáp án (nút Loại hoặc phím X, không đổi điểm); băng nghe có tốc độ 0,75, 1, 1,15 và nút Tiến 5 giây; lời thoại mở ra sau khi bạn chọn đáp án. Thi thật giữ nguyên như ngày thi.
+- **Đề thiếu lời thoại hoặc chữ:** dán chữ vào ngay ở Xem lại, xem trước rồi điền. Chữ đã có và đáp án không đổi. Cần mở Nhịp bằng biểu tượng Nhịp TOEIC.
+- Danh sách câu sai hiện luôn lời giải và lời thoại; thẻ đề có dòng nói Thi thật khác Luyện chỗ nào; câu Part 1–2 có dòng nhắc "Chỉ nghe".
+
+### Nói & Viết
+- **Danh sách đề lên đầu trang;** phần thêm đề gọn thành nút Thêm đề. Kéo thả tệp vào bất cứ đâu trên trang đều nhận.
+- Đổi tên, Xuất gói đề, Tách đề, Xoá đề nằm trong menu Khác của mỗi đề, xa nút Làm bài. Nút bị mờ có dòng lý do ngay bên dưới.
+- **Chữ dễ hiểu hơn:** "mốc" thành "chỗ bắt đầu câu"; có lời giải thích ngắn bộ máy Nói & Viết là gì.
+- **Nhận xét đáng tin hơn:** trợ lý AI chấm bài phải trích đúng chữ bạn đã nói hoặc viết, trích sai thì Nhịp trả lại để sửa. Đề Speaking từ video được so đúng với chữ của đề.
+- **Bài luyện vài câu không còn bị quy ra điểm 0–200** và không đè lên điểm của đề đủ câu gần nhất.
+- **Ngày làm bài Nói & Viết được tính vào chuỗi ngày** và số ngày có học. Mở phiên mà chưa làm câu nào thì không tính.
+- Chấm bằng Claude Code báo rõ khi hết giờ, hết lượt hay công cụ chấm không chạy. Chấm phát âm không bỏ cả câu khi một bước phụ bị hỏng.
+- Sửa lỗi: tiếng bíp không còn làm kẹt phòng luyện khi trình duyệt tạm dừng âm thanh; lưu tự đánh giá hỏng thì báo lỗi thay vì hiện dấu tích; sửa chỗ bắt đầu câu trong lúc đang lưu không còn bị báo nhầm là đã lưu.
+
+### Ghi chép, chép chính tả và màn đầu
+- **Đọc theo từng câu:** chấm xong một câu chép chính tả là nói theo và nghe lại giọng mình được ngay, không phải chép hết bài.
+- **Màn chào trên điện thoại gọn hơn;** "Nếu–Thì" ở trang chủ và Cài đặt thành "lời hẹn", "Điểm đầu vào" thành "Điểm lúc bắt đầu".
+- Trang Ghi chép và Chép chính tả lúc còn trống chỉ hiện những nút cần để bắt đầu. Ô Chủ đề và Thẻ có nhãn nhìn thấy.
+- Chữ nhỏ nhất trong ứng dụng là 12 px. Thông báo lỗi hoặc thông báo hiện lâu có nút đóng.
+
 ### Trợ lý AI đáng tin hơn
+- **Cô gửi đáp án sau thì trợ lý viết được lời giải** cho đúng các câu vừa có đáp án, cả khi chỉ dùng MCP (công cụ mới `nhip_set_explain`; `nhip_get_session` báo câu nào còn thiếu). Lời giải đã có được giữ nguyên; câu chưa có đáp án thì không viết trước. Bộ đo có thêm kịch bản S17 cho việc này.
 - **Tự bắt đáp án chép sai:** mỗi lần trợ lý sửa buổi học, đáp án ghi là lấy từ tài liệu được so ngay với khoá trong tệp gốc. Khác khoá thì báo lỗi; không so được thì nói rõ là chưa so.
 - **Qua MCP** (Claude Desktop…): trợ lý được nhắc viết lời giải ngay khi lưu bài, và thẻ từ mới có ví dụ làm lộ đáp án bài tập thì tự bỏ ví dụ đó.
 - **Thêm bài nhanh hơn:** chỉ thêm nội dung thì trợ lý chạy kiểm nội dung và đối chiếu tệp gốc, không chạy cả bộ kiểm thử của ứng dụng.
 - **Bộ đo (eval):** S7 kiểm được việc hỏi lại; tách "bị chặn quyền" với "làm sai"; thêm kịch bản S16 cho đường MCP.
+
+### Kiểm thử và phát hành
+- GitHub nay tự mở Nhịp trên trình duyệt thật (Ubuntu) và chạy các bài kiểm riêng của Windows cho mỗi thay đổi.
+- Bản phát hành chờ bài kiểm cài đặt trên macOS đạt ở đúng nội dung được gắn tag; khi GitHub không cấp được máy Mac thì có cách phát hành có chủ đích (`docs/kiem-thu-cai-dat.md`).
 
 ## [2.9.0] — 2026-12-24
 
