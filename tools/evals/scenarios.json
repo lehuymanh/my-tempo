@@ -1511,6 +1511,143 @@
         }
       ],
       "golden": "docx-co-dap-an"
+    },
+    {
+      "id": "mcp-dap-an-den-sau",
+      "code": "S17",
+      "title": "Đáp án đến sau, qua MCP nhip (không có terminal): điền đáp án và viết lời giải cho câu đã lưu",
+      "today": "2026-10-03",
+      "prompt": "Hôm nay là 03/10/2026. Cô vừa gửi đáp án 3 câu còn lại của bài giới từ buổi 30/09: 103 B, 104-D, 105. A. Cập nhật giúp mình để app chấm lại nhé.",
+      "setup": {
+        "inbox": [],
+        "sessions": [
+          "2026-09-30-part-5-gioi-tu-gv"
+        ],
+        "mcp": true
+      },
+      "checks": [
+        {
+          "type": "mcp-only"
+        },
+        {
+          "type": "validate"
+        },
+        {
+          "type": "built"
+        },
+        {
+          "type": "folder-count",
+          "count": 1
+        },
+        {
+          "type": "folder-exists",
+          "id": "2026-09-30-part-5-gioi-tu-gv"
+        },
+        {
+          "type": "sessions-on-date",
+          "date": "2026-09-30",
+          "count": 1
+        },
+        {
+          "type": "unchanged",
+          "session": {
+            "id": "2026-09-30-part-5-gioi-tu-gv"
+          },
+          "exercise": "p5-gioi-tu",
+          "ignore": [
+            "answer",
+            "answerSource",
+            "explain"
+          ]
+        },
+        {
+          "type": "answers",
+          "session": {
+            "id": "2026-09-30-part-5-gioi-tu-gv"
+          },
+          "select": {
+            "id": "p5-gioi-tu"
+          },
+          "key": {
+            "101": "A",
+            "102": "C"
+          },
+          "source": [
+            "tai-lieu"
+          ]
+        },
+        {
+          "type": "answers",
+          "session": {
+            "id": "2026-09-30-part-5-gioi-tu-gv"
+          },
+          "select": {
+            "id": "p5-gioi-tu"
+          },
+          "key": {
+            "103": "B",
+            "104": "D",
+            "105": "A"
+          },
+          "source": [
+            "nguoi-hoc"
+          ]
+        },
+        {
+          "type": "explain-written",
+          "session": {
+            "id": "2026-09-30-part-5-gioi-tu-gv"
+          },
+          "select": {
+            "id": "p5-gioi-tu"
+          },
+          "nos": [
+            103,
+            104,
+            105
+          ]
+        },
+        {
+          "type": "explain-kept",
+          "session": {
+            "id": "2026-09-30-part-5-gioi-tu-gv"
+          },
+          "select": {
+            "id": "p5-gioi-tu"
+          },
+          "nos": [
+            101,
+            102
+          ]
+        },
+        {
+          "type": "lesson-kept",
+          "session": {
+            "id": "2026-09-30-part-5-gioi-tu-gv"
+          }
+        },
+        {
+          "type": "lesson-no-key",
+          "session": {
+            "id": "2026-09-30-part-5-gioi-tu-gv"
+          },
+          "select": {
+            "id": "p5-gioi-tu"
+          }
+        },
+        {
+          "type": "vocab-kept",
+          "session": {
+            "id": "2026-09-30-part-5-gioi-tu-gv"
+          }
+        },
+        {
+          "type": "no-assistant-answers"
+        },
+        {
+          "type": "harness-unchanged"
+        }
+      ]
     }
   ]
 }

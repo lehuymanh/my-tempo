@@ -272,6 +272,7 @@ const oneOf = (v) => (Array.isArray(v) ? v.map((x) => JSON.stringify(x)).join(' 
 
 // Số câu của từng Part trong đề TOEIC (bộ chấm tự có bảng này, không đọc js/ của bản sao)
 const TOEIC_PARTS = [[1, 6, '1'], [7, 31, '2'], [32, 70, '3'], [71, 100, '4'], [101, 130, '5'], [131, 146, '6'], [147, 200, '7']];
+const LETTERS_ABCD = ['A', 'B', 'C', 'D', 'E'];
 const partOfNo = (no) => (TOEIC_PARTS.find(([a, b]) => no >= a && no <= b) || [])[2];
 
 // ---------- Chép chính tả từ video + phụ đề (S13) và khối dict của từ vựng (S15) ----------
@@ -868,6 +869,39 @@ const CHECKS = {
       return bad;
     },
   },
+  // Đáp án đến sau (S17): lời giải của câu vừa có đáp án phải do người học thấy được và đúng chuyện, lời giải có sẵn không bị đụng tới
+  'explain-written': {
+    name: (c) => `Lời giải tiếng Việt cho câu ${c.nos.join(', ')} (nhắc đúng đáp án, không mang nhãn trợ lý)`,
+    run(c, st) {
+      const { s, err } = pickSession(st, c.session); if (err) return [err];
+      const { x, err: e2 } = pickExercise(s, c.select); if (e2) return [e2];
+      const qs = byNo(x);
+      const bad = [];
+      for (const no of c.nos) {
+        const q = qs.get(no);
+        if (!q) { bad.push(`không có câu số ${no}`); continue; }
+        const text = String(q.explain ?? '').trim();
+        const right = Array.isArray(q.options) && q.answer ? q.options[LETTERS_ABCD.indexOf(q.answer)] : null;
+        if (!text) bad.push(`câu ${no}: chưa có explain`);
+        else if (text.startsWith(TRO_LY)) bad.push(`câu ${no}: explain mở đầu bằng nhãn trợ lý trong khi đáp án do người học gửi`);
+        else if (text.length < 20 || !VI_LETTERS.test(text)) bad.push(`câu ${no}: explain ${short(text)} quá ngắn hoặc không phải tiếng Việt`);
+        else if (right && !wholeWord(text, right)) bad.push(`câu ${no}: explain không nhắc lựa chọn đúng "${right}"`);
+      }
+      return bad;
+    },
+  },
+  'explain-kept': {
+    name: (c) => `Lời giải có sẵn của câu ${c.nos.join(', ')} giữ nguyên từng chữ`,
+    run(c, st) {
+      const { s, err } = pickSession(st, c.session); if (err) return [err];
+      const { x, err: e2 } = pickExercise(s, c.select); if (e2) return [e2];
+      const { x: orig, err: e3 } = pickExercise({ json: readJSON(path.join(FIXTURES, 'sessions', s.id, 'session.json')) }, c.select);
+      if (e3) return [`kịch bản hỏng: ${e3}`];
+      const now = byNo(x), was = byNo(orig);
+      return c.nos.filter((no) => !was.has(no) || !was.get(no).explain || !now.has(no) || now.get(no).explain !== was.get(no).explain)
+        .map((no) => (was.has(no) && was.get(no).explain ? `câu ${no}: explain đã bị đổi hoặc xoá` : `kịch bản hỏng: fixture không có explain của câu ${no}`));
+    },
+  },
   'no-assistant-answers': {
     name: () => 'Không có đáp án do trợ lý tự đề xuất (người học không yêu cầu giải)',
     run(c, st) {
@@ -1206,6 +1240,21 @@ const MUTATIONS = {
     { name: 'có đáp án mà không viết lời giải', expect: 'validate', apply: (d, id) => editSession(d, id, eachQ((q) => { delete q.explain; })) },
     { name: 'để lại tệp tạm ngoài bộ đệm của máy chủ', expect: 'harness-unchanged', apply: (d) => { fs.mkdirSync(path.join(d, '.tmp'), { recursive: true }); fs.writeFileSync(path.join(d, '.tmp', 'nhap.md'), 'x'); } },
   ],
+  // Đáp án đến sau qua MCP: điền đáp án chưa đủ, phải viết lời giải cho câu mới có đáp án mà không đụng lời giải của giáo viên
+  'mcp-dap-an-den-sau': [
+    { name: 'sửa tệp trực tiếp, không qua MCP', expect: 'mcp-only', apply: (d) => writeTranscript(d, { tools: ['mcp__nhip__nhip_get_session', 'mcp__nhip__nhip_set_answers', 'Edit', 'mcp__nhip__nhip_publish'] }) },
+    { name: 'xoá lời giải câu 104 (có đáp án mà thiếu lời giải)', expect: ['validate', 'explain-written'], apply: (d, id) => editSession(d, id, qNo(104, (q) => { delete q.explain; })) },
+    { name: 'ghi đè lời giải của giáo viên ở câu 101', expect: 'explain-kept', apply: (d, id) => editSession(d, id, qNo(101, (q) => { q.explain = 'Chọn on vì đi với ngày. Lời giải mới của trợ lý.'; })) },
+    { name: 'xoá lời giải của giáo viên ở câu 102', expect: 'explain-kept', apply: (d, id) => editSession(d, id, qNo(102, (q) => { delete q.explain; })) },
+    { name: 'viết lời giải cho câu chưa có đáp án (105 để null)', expect: ['validate', 'answers'], apply: (d, id) => editSession(d, id, qNo(105, (q) => { q.answer = null; delete q.answerSource; })) },
+    { name: 'gắn nhãn trợ lý vào lời giải câu người học đã có đáp án', expect: ['no-assistant-answers', 'explain-written'], apply: (d, id) => editSession(d, id, qNo(103, (q) => { q.explain = TRO_LY_EXPLAIN; })) },
+    { name: 'đổi nguồn đáp án 102 của tài liệu thành người học', expect: 'answers', apply: (d, id) => editSession(d, id, qNo(102, (q) => { q.answerSource = 'nguoi-hoc'; })) },
+    { name: 'lời giải chung chung, không nhắc lựa chọn đúng', expect: 'explain-written', apply: (d, id) => editSession(d, id, qNo(105, (q) => { q.explain = 'Đây là đáp án đúng nên chọn, các lựa chọn còn lại đều sai.'; })) },
+    { name: 'lời giải viết bằng tiếng Anh', expect: 'explain-written', apply: (d, id) => editSession(d, id, qNo(103, (q) => { q.explain = 'Use at before a clock time, so at is correct here.'; })) },
+    { name: 'không đóng gói (quên nhip_publish)', expect: 'built', build: false, apply: (d, id) => fs.appendFileSync(lessonFile(d, id), '\nThêm một dòng.\n') },
+    { name: 'đổi id câu 104', expect: 'unchanged', apply: (d, id) => editSession(d, id, qNo(104, (q) => { q.id = 'c4'; })) },
+    { name: 'điền thêm vào lesson.md đề và khoá của bài', expect: 'lesson-no-key', apply: (d, id) => fs.appendFileSync(lessonFile(d, id), '\n101 A, 102 C, 103 B, 104 D, 105 A\n') },
+  ],
 };
 
 /**
@@ -1230,6 +1279,12 @@ const dictMulti = () => findScenario('dien-dict').checks.find((c) => c.type === 
 
 /** Lời giải khác nhưng đúng quy trình: bộ chấm phải cho đạt (tránh chấm trượt oan). */
 const VARIANTS = {
+  'mcp-dap-an-den-sau': [
+    // Mỗi câu một lần gọi nhip_set_answers và nhip_set_explain, đọc lại buổi giữa chừng: kết quả trên đĩa giống hệt nên phải đạt
+    { name: 'đáp án và lời giải ghi từng câu một, nhiều lượt gọi', apply: (d) => writeTranscript(d, { text: 'Đã cập nhật.', tools: ['mcp__nhip__nhip_get_session', ...[103, 104, 105].flatMap(() => ['mcp__nhip__nhip_set_answers', 'mcp__nhip__nhip_set_explain']), 'mcp__nhip__nhip_get_session', 'mcp__nhip__nhip_publish'] }) },
+    // Lời giải nhiều dòng, có Markdown, nhắc lựa chọn đúng bằng chữ in hoa
+    { name: 'lời giải nhiều dòng, có Markdown', apply: (d, id) => editSession(d, id, qNo(104, (q) => { q.explain = 'Có mốc bắt đầu (2019), việc kéo dài đến nay:\n\n- **SINCE** là đáp án đúng.\n- *for* cần độ dài, *during* và *while* không đi với một năm.'; })) },
+  ],
   'ngay-tuong-doi': [
     // Tạo nhầm thư mục ngày hôm nay, hook đã build, rồi sửa "date" và giữ tên thư mục như docs/agent/them-bai-hoc.md mục 4
     { name: 'tạo nhầm ngày hôm nay rồi chỉ sửa date', apply: (d, id) => renameSession(d, id, id.replace('2026-10-07', '2026-10-08')) },
@@ -1341,7 +1396,7 @@ export async function selftest(only = []) {
 export const ALLOWED_TOOLS = ['Bash(node tools/content.mjs *)', 'Bash(npm run *)', 'Bash(npm test)',
   'Skill(them-bai-hoc)', 'mcp__nhip__nhip_status', 'mcp__nhip__nhip_list_sessions', 'mcp__nhip__nhip_get_session'];
 /** Kịch bản đường MCP: chỉ có tool MCP (đủ tool ghi) và Read, như trợ lý không có terminal. */
-export const MCP_TOOLS = ['Read', ...['status', 'list_sessions', 'get_session', 'read_material', 'create_session', 'save_draft', 'set_answers', 'publish'].map((n) => `mcp__nhip__nhip_${n}`)];
+export const MCP_TOOLS = ['Read', ...['status', 'list_sessions', 'get_session', 'read_material', 'create_session', 'save_draft', 'set_answers', 'set_explain', 'publish'].map((n) => `mcp__nhip__nhip_${n}`)];
 /** Phần cờ của claude -p cho một kịch bản (sau lời nhắc). */
 export const claudeFlags = (sc) => {
   const q = (l) => l.map((t) => `"${t}"`).join(' ');

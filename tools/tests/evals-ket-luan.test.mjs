@@ -45,4 +45,9 @@ test('Eval: lệnh chạy ghi transcript.jsonl; kịch bản MCP chỉ có tool 
   assert.match(f, /--tools "Read"/);
   assert.match(f, /mcp__nhip__nhip_publish/);
   assert.doesNotMatch(f, /Bash|acceptEdits/);
+  // S17 (đáp án đến sau): cần cả tool đọc danh sách việc lẫn tool viết lời giải
+  const f17 = g.claudeFlags(g.findScenario('S17'));
+  assert.match(f17, /mcp__nhip__nhip_set_explain/);
+  assert.match(f17, /mcp__nhip__nhip_get_session/);
+  assert.doesNotMatch(f17, /Bash|acceptEdits/);
 });

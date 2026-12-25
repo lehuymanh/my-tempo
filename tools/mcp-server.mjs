@@ -43,7 +43,7 @@ const VERSION = '1.0.0';
 const READ_ONLY = process.argv.slice(2).includes('--chi-doc');
 const COMPOSE = process.argv.slice(2).includes('--soan-bai');
 /** Tool của nút "Nhờ AI soạn bài": thêm nội dung, không gọi mạng, không đọc dữ liệu học, không ghi đè. */
-export const COMPOSE_TOOLS = ['nhip_list_sessions', 'nhip_get_session', 'nhip_read_material', 'nhip_create_session', 'nhip_save_draft', 'nhip_set_answers', 'nhip_publish'];
+export const COMPOSE_TOOLS = ['nhip_list_sessions', 'nhip_get_session', 'nhip_read_material', 'nhip_create_session', 'nhip_save_draft', 'nhip_set_answers', 'nhip_set_explain', 'nhip_publish'];
 const COMPOSE_FILES = (() => { try { const x = JSON.parse(process.env.NHIP_SOAN_TEP || '[]'); return new Set(Array.isArray(x) ? x.map(String) : []); } catch { return new Set(); } })();
 const COMPOSE_MAX_IMAGE = 10 * 1024 * 1024;
 const composedWords = new Set(); // từ thêm trong lượt chạy này ("<buổi>|<từ>"): chỉ các thẻ này được máy bỏ ví dụ lộ đáp án
@@ -55,6 +55,7 @@ const CLI_FOR = {
   nhip_create_session: '`node tools/content.mjs new`, `attach`',
   nhip_save_draft: 'sửa lesson.md, session.json của buổi',
   nhip_set_answers: '`node tools/content.mjs answers`',
+  nhip_set_explain: '`node tools/content.mjs explain`',
   nhip_publish: '`npm run build`',
   nhip_lookup_word: '`node tools/content.mjs dict`',
   nhip_create_dictation: '`node tools/content.mjs dictation import`',
@@ -168,6 +169,56 @@ const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, o
 const WR = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const SID = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}-[a-z0-9-]+$', description: 'id buổi (tên thư mục), lấy từ nhip_list_sessions' };
 
+/** Số câu của bài có đáp án mà chưa có lời giải thật (bỏ tiền tố trợ lý): cùng luật với `explain --missing`. */
+const missingExplain = (lib, ex) => (ex.questions || []).filter((q) => q && q.answer != null && !lib.explainBody(q)).map((q) => q.no ?? q.id);
+const EXPLAIN_VIEW_CHARS = 8000; // message của view "explain": chừa chỗ cho phần còn lại của kết quả (MAX_TEXT)
+
+/** nhip_get_session view "explain": danh sách việc viết lời giải của một bài, cắt theo câu (không cắt giữa câu). */
+function explainView(lib, e, j, a) {
+  const exercises = (j.exercises || []).filter((x) => x && typeof x === 'object');
+  const x = exercises.find((y) => y.id === a.exerciseId);
+  if (!x) return toolError(`Buổi ${e.id} không có bài "${a.exerciseId ?? ''}".`, `Truyền exerciseId, một trong: ${exercises.map((y) => y.id).join(', ') || '(buổi chưa có bài)'}.`);
+  const parts = new Set();
+  for (const tok of String(a.parts ?? '').split(/[,\s]+/).filter(Boolean)) {
+    const r = tok.match(/^([1-7])(?:-([1-7]))?$/);
+    if (!r) return toolError(`parts không hợp lệ: "${tok}".`, 'Ví dụ "5", "1-4", "6,7".');
+    if (r[2] && Number(r[1]) > Number(r[2])) return toolError(`parts không hợp lệ: "${tok}" (vế đầu lớn hơn vế sau).`, 'Ví dụ "1-4".');
+    for (let p = Number(r[1]); p <= Number(r[2] || r[1]); p++) parts.add(String(p));
+  }
+  // Câu chỉ ghi số câu (không có "part"): lấy Part của bài khi bài thuộc một Part
+  const single = /^[1-7]$/.test(String(x.scope)) ? String(x.scope) : '';
+  const wl = lib.explainWorklist({ ...x, questions: (x.questions || []).map((q) => (q && q.part == null && single ? { ...q, part: single } : q)) }, { parts, blocks: true });
+  const head = wl.head;
+  const blocks = wl.blocks;
+  const shown = [];
+  let size = head.length;
+  for (const b of blocks) {
+    if (shown.length && size + b.text.length > EXPLAIN_VIEW_CHARS) break;
+    shown.push(b); size += b.text.length + 1;
+  }
+  const labels = blocks.map((b) => b.label);
+  const rest = labels.slice(shown.length);
+  // Câu không có đề và lựa chọn (bài thi thử dạng phiếu): đề nằm trong PDF/ảnh, trợ lý không được đoán
+  const bare = (x.questions || []).filter((q) => q && q.answer != null && !q.prompt && !(Array.isArray(q.options) && q.options.length) && labels.includes(q.no ?? q.id)).map((q) => q.no ?? q.id);
+  const noNo = labels.filter((l) => typeof l === 'string');
+  const warn = [
+    bare.length ? `Câu ${bare.slice(0, 10).join(', ')}${bare.length > 10 ? '…' : ''} không có đề hay lựa chọn trong dữ liệu (đề nằm trong PDF/ảnh): đọc đề bằng nhip_read_material hoặc nhip_fill_mock trước, đừng đoán lời giải.` : '',
+    noNo.length ? `Câu ${noNo.slice(0, 10).join(', ')} chưa có số câu ("no"): nhip_set_explain chỉ ghi theo số câu, cần đánh số câu trước.` : '',
+  ].filter(Boolean);
+  const body = [head, ...shown.map((b) => b.text)].join('\n').trimEnd();
+  const message = blocks.length ? [...(warn.length ? [warn.join('\n'), ''] : []), body].join('\n') : `Bài ${x.id}: không câu nào còn thiếu lời giải${parts.size ? ` trong Part ${[...parts].join(', ')}` : ''}.`;
+  const how = READ_ONLY
+    ? 'Viết lời giải vào một tệp .txt (mỗi câu mở bằng "101: …"), tiếng Việt, 1–4 câu: vì sao đúng, vì sao lựa chọn còn lại sai, rồi chạy `node tools/content.mjs explain <id buổi> <id bài> <tệp>`. Đáp án nhóm "tro-ly": chỉ viết phần lời giải, đừng tự gõ tiền tố.'
+    : 'Viết lời giải bằng nhip_set_explain (explains: [{ no, text }]), tiếng Việt, 1–4 câu: vì sao đúng, vì sao lựa chọn còn lại sai. Đáp án nhóm "tro-ly": chỉ viết phần lời giải, đừng tự gõ tiền tố.';
+  return ok(message, {
+    id: e.id, exerciseId: x.id, missing: labels, shown: shown.map((b) => b.label), remaining: rest,
+    next: blocks.length
+      ? [bare.length ? how.replace(/vì sao đúng, vì sao lựa chọn còn lại sai/, 'vì sao đúng (và vì sao lựa chọn còn lại sai khi đã có đề)') : how, ...warn,
+        ...(rest.length ? [`Còn ${rest.length} câu chưa hiện (${rest[0]}…): viết xong các câu này rồi gọi lại view "explain" (câu đã có lời giải tự rơi khỏi danh sách), hoặc dùng parts.`] : [])]
+      : ['nhip_publish.'],
+  });
+}
+
 const TOOLS = [
   {
     name: 'nhip_status', title: 'Tổng quan',
@@ -183,8 +234,8 @@ const TOOLS = [
   },
   {
     name: 'nhip_get_session', title: 'Xem buổi',
-    description: 'Một buổi. view "summary" (mặc định): thông tin, bài, câu thiếu đáp án, cờ cần duyệt, lỗi. "lesson": nội dung lesson.md. "json": session.json đầy đủ (dài). Chỉ đọc.',
-    inputSchema: { type: 'object', required: ['id'], properties: { id: SID, view: { enum: ['summary', 'lesson', 'json'] }, scope: { enum: ['sessions', 'examples'] } }, additionalProperties: false },
+    description: 'Một buổi. view "summary" (mặc định): thông tin, bài, câu thiếu đáp án, câu có đáp án mà thiếu lời giải (missingExplain), cờ cần duyệt, lỗi. "lesson": nội dung lesson.md. "json": session.json đầy đủ (dài). "explain": danh sách việc viết lời giải của một bài (cần exerciseId): đề, lựa chọn, đáp án của từng câu có đáp án mà chưa có lời giải; parts (vd. "5" hay "1-4") để chia nhỏ đề dài. Chỉ đọc.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: SID, view: { enum: ['summary', 'lesson', 'json', 'explain'] }, scope: { enum: ['sessions', 'examples'] }, exerciseId: { type: 'string', description: 'view "explain": id bài, lấy từ summary' }, parts: { type: 'string', maxLength: 20, description: 'view "explain": chỉ các Part này, vd. "5", "1-4", "6,7"' } }, additionalProperties: false },
     annotations: { title: 'Xem buổi', ...RO },
   },
   {
@@ -208,7 +259,7 @@ const TOOLS = [
   },
   {
     name: 'nhip_save_draft', title: 'Lưu nội dung buổi học',
-    description: 'Ghi nội dung theo mẫu bài học: lessonAppend (CHỈ viết thêm vào cuối lesson.md), vocab (từ đã có bị bỏ qua), exercises (bài mới; bài đã có chỉ được thêm câu có id mới), dictations (bài chép chính tả mới; bài đã có chỉ được bổ sung summary, focus, tags, level, note từng câu: KHÔNG BAO GIỜ đổi text, mốc, media; bài từ video + phụ đề thì tạo bằng nhip_create_dictation), flags (chỗ cần người học duyệt), goal/source/mau khi buổi chưa có. Mọi "answer" bị ép null: đáp án chỉ qua nhip_set_answers. Tài liệu có khoá thì viết "explain" tiếng Việt cho từng câu NGAY trong lần lưu này: câu đã lưu thì không thêm được nữa. Kiểm tra bằng đúng validator của dự án; có lỗi thì KHÔNG ghi gì và trả lỗi. Cấu trúc: xem nhip://schema/session và nhip_list_sessions scope "examples".',
+    description: 'Ghi nội dung theo mẫu bài học: lessonAppend (CHỈ viết thêm vào cuối lesson.md), vocab (từ đã có bị bỏ qua), exercises (bài mới; bài đã có chỉ được thêm câu có id mới), dictations (bài chép chính tả mới; bài đã có chỉ được bổ sung summary, focus, tags, level, note từng câu: KHÔNG BAO GIỜ đổi text, mốc, media; bài từ video + phụ đề thì tạo bằng nhip_create_dictation), flags (chỗ cần người học duyệt), goal/source/mau khi buổi chưa có. Mọi "answer" bị ép null: đáp án chỉ qua nhip_set_answers. Tài liệu có khoá thì viết "explain" tiếng Việt cho từng câu NGAY trong lần lưu này; đáp án đến sau thì viết bằng nhip_set_explain (lưu lại câu đã có không đổi gì). Kiểm tra bằng đúng validator của dự án; có lỗi thì KHÔNG ghi gì và trả lỗi. Cấu trúc: xem nhip://schema/session và nhip_list_sessions scope "examples".',
     inputSchema: {
       type: 'object', required: ['sessionId'], additionalProperties: false,
       properties: {
@@ -222,12 +273,24 @@ const TOOLS = [
   },
   {
     name: 'nhip_set_answers', title: 'Điền đáp án từ khoá',
-    description: 'Điền đáp án theo số câu từ khoá chữ ("101 A", "1B 2C", "101-105: ABCDA"). source: "tai-lieu" (khoá có trong tài liệu), "nguoi-hoc" (người học gửi), "tro-ly" (CHỈ khi người học nhờ trợ lý giải). Không bao giờ ghi đè đáp án tài-liệu/người-học đã có: xung đột được trả về để hỏi người học. KHÔNG BAO GIỜ tự chọn đáp án rồi ghi là tai-lieu.',
+    description: 'Điền đáp án theo số câu từ khoá chữ ("101 A", "1B 2C", "101-105: ABCDA"). source: "tai-lieu" (khoá có trong tài liệu), "nguoi-hoc" (người học gửi), "tro-ly" (CHỈ khi người học nhờ trợ lý giải). Không bao giờ ghi đè đáp án tài-liệu/người-học đã có: xung đột được trả về để hỏi người học. KHÔNG BAO GIỜ tự chọn đáp án rồi ghi là tai-lieu. Điền xong, câu nào có đáp án mà chưa có lời giải (missingExplain) thì viết bằng nhip_set_explain.',
     inputSchema: {
       type: 'object', required: ['sessionId', 'exerciseId', 'key', 'source'], additionalProperties: false,
       properties: { sessionId: SID, exerciseId: { type: 'string' }, key: { type: 'string', maxLength: 4000 }, source: { enum: ['tai-lieu', 'nguoi-hoc', 'tro-ly'] }, byPosition: { type: 'boolean', description: 'khoá đánh số 1…N cho bài có số câu khác (vd. 101–108)' } },
     },
     annotations: { title: 'Điền đáp án từ khoá', ...WR },
+  },
+  {
+    name: 'nhip_set_explain', title: 'Viết lời giải cho câu đã lưu',
+    description: 'Viết "explain" cho câu ĐÃ có đáp án mà chưa có lời giải (đáp án đến sau thì nhip_save_draft không thêm được vào câu đã lưu). Danh sách việc: nhip_get_session view "explain". Tiếng Việt, 1–4 câu: vì sao đáp án đúng, vì sao các lựa chọn còn lại sai. Không ghi đè: câu đã có lời giải (của tài liệu, người học hay lần trước) luôn được giữ; câu chưa có đáp án bị từ chối (noAnswer), các câu khác vẫn ghi; sai định dạng hay quá dài thì không ghi gì. Đáp án "tro-ly" tự có tiền tố trợ lý, chỉ viết phần lời giải (đừng tự gõ tiền tố). Thay lời giải đã có thì làm bằng lệnh CLI, sau khi hỏi người học.',
+    inputSchema: {
+      type: 'object', required: ['sessionId', 'exerciseId', 'explains'], additionalProperties: false,
+      properties: {
+        sessionId: SID, exerciseId: { type: 'string' },
+        explains: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'object', required: ['no', 'text'], additionalProperties: false, properties: { no: { type: 'integer', minimum: 1, description: 'số câu ("no"), vd. 103' }, text: { type: 'string', minLength: 1, maxLength: 2000 } } } },
+      },
+    },
+    annotations: { title: 'Viết lời giải cho câu đã lưu', ...WR },
   },
   {
     name: 'nhip_publish', title: 'Kiểm tra và đóng gói',
@@ -415,9 +478,11 @@ async function callTool(name, a = {}) {
       if (view === 'lesson') return ok(e.lesson ? cut(e.lesson) : '(lesson.md trống)', { id, next: ['Viết thêm ở cuối bằng nhip_save_draft lessonAppend; không sửa phần cũ khi chưa hỏi người học.'] });
       if (view === 'json') return ok(cut(JSON.stringify(e.json, null, 1)), { id, next: [] });
       const j = e.json || {};
+      if (view === 'explain') return explainView(lib, e, j, a);
       const exercises = (j.exercises || []).map((x) => ({
         id: x.id, title: x.title, kind: x.kind || 'homework', scope: x.scope, questions: (x.questions || []).length || null,
         missingAnswers: (x.questions || []).filter((q) => q.answer == null).map((q) => q.no ?? q.id),
+        missingExplain: missingExplain(lib, x),
         troLy: (x.questions || []).filter((q) => q.answerSource === 'tro-ly').length,
       }));
       const out = {
@@ -426,14 +491,16 @@ async function callTool(name, a = {}) {
         errors: e.errors.map((x) => x.msg).slice(0, 20), warnings: e.warnings.map((x) => x.msg).slice(0, 20),
       };
       const missing = exercises.reduce((n, x) => n + x.missingAnswers.length, 0);
+      const missingEx = exercises.reduce((n, x) => n + x.missingExplain.length, 0);
       const msg = [
         `${out.id}: "${out.title}" (${out.date}), Part ${out.parts.join(',') || '—'}. Bài học: ${out.lesson}. Từ: ${out.vocab}. Tài liệu: ${out.resources.length}.`,
-        ...exercises.map((x) => `- ${x.id} (${x.kind}, Part ${x.scope}): ${x.questions ?? 0} câu${x.missingAnswers.length ? `, thiếu đáp án: ${x.missingAnswers.join(', ')}` : ''}`),
+        ...exercises.map((x) => `- ${x.id} (${x.kind}, Part ${x.scope}): ${x.questions ?? 0} câu${x.missingAnswers.length ? `, thiếu đáp án: ${x.missingAnswers.join(', ')}` : ''}${x.missingExplain.length ? `, thiếu lời giải: ${x.missingExplain.join(', ')}` : ''}`),
         `Cờ cần duyệt: ${out.flags.length}. Lỗi: ${out.errors.length}. Lưu ý: ${out.warnings.length}.`,
       ].join('\n');
       out.next = [
         ...(out.errors.length ? ['Sửa lỗi (so với bài mẫu: nhip_list_sessions scope "examples").'] : []),
         ...(missing ? [`${missing} câu chưa có đáp án: chờ khoá của giáo viên; KHÔNG tự điền.`] : []),
+        ...(missingEx ? [`${missingEx} câu có đáp án mà thiếu lời giải: nhip_get_session view "explain" rồi nhip_set_explain.`] : []),
         ...(!out.errors.length ? ['nhip_publish rồi nhắc người học tải lại ứng dụng.'] : []),
       ];
       return ok(msg, out);
@@ -504,7 +571,7 @@ async function callTool(name, a = {}) {
         attached.push({ file: f.rel, output: cut(cliText(r), 600) });
       }
       const msg = created ? `Đã tạo buổi ${id}.` : `Ngày ${a.date} đã có buổi ${id}: dùng buổi này (không tạo mới).`;
-      return ok(msg, { id, created, attached, log: cut(text, 1500), next: ['nhip_save_draft để viết bài học, từ vựng, bài tập (answer null; có khoá thì kèm "explain" từng câu ngay lúc này, sau đó không thêm được).', 'Có khoá đáp án trong tài liệu: nhip_set_answers source "tai-lieu".'] });
+      return ok(msg, { id, created, attached, log: cut(text, 1500), next: ['nhip_save_draft để viết bài học, từ vựng, bài tập (answer null; có khoá thì kèm "explain" từng câu ngay lúc này; đáp án đến sau thì viết lời giải bằng nhip_set_explain).', 'Có khoá đáp án trong tài liệu: nhip_set_answers source "tai-lieu".'] });
     }
 
     case 'nhip_save_draft': {
@@ -602,7 +669,7 @@ async function callTool(name, a = {}) {
       }
       report.spelling = spelling;
       const msg = `${spelling.length ? `▲ Chính tả: ${spelling.map((x) => x.errors.map((e) => `"${e.word}"${e.suggestions[0] ? ` → "${e.suggestions[0]}"?` : ''}`).join(', ')).join('; ')}: đối chiếu tài liệu gốc rồi sửa. ` : ''}Đã lưu vào ${e.id}: ${report.vocabAdded.length} từ, ${report.exercisesAdded.length} bài, ${report.questionsAdded.length} câu thêm${a.dictations ? `, chép chính tả ${report.dictationsAdded.length} mới + ${report.dictationsEnriched.length} bổ sung` : ''}, lesson +${report.lessonAppended} ký tự.${report.answersNulled ? ` ${report.answersNulled} đáp án bị bỏ (chỉ điền qua nhip_set_answers).` : ''}${report.dictationTextKept.length ? ` ▲ ${report.dictationTextKept.length} câu chép có "text" khác bản đã có (${report.dictationTextKept.slice(0, 3).join('; ')}${report.dictationTextKept.length > 3 ? '…' : ''}): giữ nguyên bản đã có, text là nguyên văn phụ đề.` : ''}`;
-      return ok(msg, { id: e.id, ...report, warnings: after.warnings.map((x) => x.msg).slice(0, 20), next: ['Có khoá đáp án: nhip_set_answers.', 'Xong: nhip_publish.'] });
+      return ok(msg, { id: e.id, ...report, warnings: after.warnings.map((x) => x.msg).slice(0, 20), next: ['Có khoá đáp án: nhip_set_answers, rồi nhip_set_explain cho câu còn thiếu lời giải.', 'Xong: nhip_publish.'] });
     }
 
     case 'nhip_set_answers': {
@@ -613,7 +680,60 @@ async function callTool(name, a = {}) {
       const r = cli(args, String(a.key || ''));
       const text = cliText(r);
       if (r.code !== 0) return toolError(cut(text, 3000), /overwrite|xung đột|đang có/i.test(text) ? 'Đáp án khác với đáp án đã có: HỎI người học, đừng tự quyết.' : 'Sửa khoá hoặc exerciseId theo thông báo.');
-      return ok(cut(text, 3000), { id: s.e.id, exerciseId: a.exerciseId, source: a.source, next: ['nhip_publish rồi nhắc người học mở bài và bấm "Chấm lại theo đáp án mới" nếu đã làm.'] });
+      // Đọc lại buổi: câu vừa có đáp án mà chưa có lời giải thì việc kế tiếp là viết lời giải (đáp án đến sau không đi kèm lời giải)
+      const after = (await sessionEntry(a.sessionId)).e;
+      const ex = after && (after.json.exercises || []).find((x) => x.id === a.exerciseId);
+      const need = ex ? missingExplain(s.lib, ex) : [];
+      return ok(cut(text, 3000), {
+        id: s.e.id, exerciseId: a.exerciseId, source: a.source, missingExplain: need,
+        next: [...(need.length ? [`Còn ${need.length} câu có đáp án mà thiếu lời giải (${need.join(', ')}): nhip_get_session view "explain" với exerciseId này, rồi nhip_set_explain.`] : []),
+          'nhip_publish rồi nhắc người học mở bài và bấm "Chấm lại theo đáp án mới" nếu đã làm.'],
+      });
+    }
+
+    case 'nhip_set_explain': {
+      const s = await sessionEntry(a.sessionId);
+      if (s.error) return s.error;
+      const { lib, e } = s;
+      if (e.errors.length) return toolError(`Buổi ${e.id} đang có lỗi: ${e.errors.map((x) => x.msg).slice(0, 5).join(' | ')}`, 'Sửa lỗi hiện có trước (xem nhip_get_session).');
+      const jf = path.join(e.dir, 'session.json');
+      const oldJson = fs.readFileSync(jf, 'utf8');
+      const j = JSON.parse(oldJson);
+      const exercises = Array.isArray(j.exercises) ? j.exercises : [];
+      const at = exercises.findIndex((x) => x && x.id === a.exerciseId);
+      if (at < 0) return toolError(`Buổi ${e.id} không có bài "${a.exerciseId ?? ''}".`, `Các bài: ${exercises.map((x) => x && x.id).filter(Boolean).join(', ') || '(chưa có)'}.`);
+      // Kiểm tra cả lô trước, không ghi gì nếu có một mục sai (cùng luật với tệp lời giải của lệnh explain)
+      const items = new Map(), problems = [];
+      const given = Array.isArray(a.explains) ? a.explains : [];
+      if (given.length > 200) return toolError(`explains có ${given.length} mục (tối đa 200).`, 'Chia thành nhiều lần gọi, theo parts.');
+      for (const it of given) {
+        const no = Number(it && it.no);
+        // Tiền tố trợ lý do máy thêm: agent tự gõ thì bỏ đi để không thành tiền tố kép; chỉ có tiền tố thì là trống
+        const text = lib.explainBody({ explain: String((it && it.text) ?? '').normalize('NFC') });
+        if (!Number.isInteger(no) || no < 1) problems.push(`số câu "${it && it.no}" không hợp lệ`);
+        else if (items.has(no)) problems.push(`câu ${no} có hai lời giải`);
+        else if (!text) problems.push(`câu ${no}: lời giải trống`);
+        else if (text.length > lib.EXPLAIN_MAX) problems.push(`câu ${no}: lời giải dài ${text.length} ký tự (tối đa ${lib.EXPLAIN_MAX})`);
+        else items.set(no, text);
+      }
+      if (problems.length || !items.size) return toolError(`Không ghi gì: ${problems.slice(0, 10).join('; ') || 'chưa có lời giải nào'}${problems.length > 10 ? `; … (${problems.length} lỗi)` : ''}.`, 'Sửa explains rồi gọi lại.');
+      const res = lib.applyExplains(exercises[at], items);
+      if (res.added.length) {
+        j.exercises[at] = res.exercise;
+        lib.writeJSON(jf, j);
+        const after = lib.check(lib.loadAll(lib.PATHS.sessions)).find((x) => x.id === e.id);
+        if (!after || after.errors.length) {
+          fs.writeFileSync(jf, oldJson);
+          return toolError(`Không ghi gì: ${(after ? after.errors : [{ msg: 'không đọc lại được buổi' }]).map((x) => x.msg).slice(0, 10).join('\n')}`, 'Sửa rồi gọi lại.');
+        }
+      }
+      const parts = [`ghi ${res.added.length} lời giải mới`, res.kept.length && `giữ nguyên ${res.kept.length} câu đã có lời giải (${res.kept.join(', ')})`,
+        res.noAnswer.length && `từ chối ${res.noAnswer.length} câu chưa có đáp án (${res.noAnswer.join(', ')}): chờ khoá của giáo viên, đừng tự đặt`,
+        res.unmatched.length && `không có số câu ${res.unmatched.join(', ')} trong bài`].filter(Boolean);
+      return ok(`${a.exerciseId} (${e.id}): ${parts.join('; ')}.`, {
+        id: e.id, exerciseId: a.exerciseId, added: res.added, kept: res.kept, noAnswer: res.noAnswer, unmatched: res.unmatched, missing: res.missing,
+        next: res.missing.length ? [`còn thiếu: ${res.missing.join(', ')}: viết tiếp bằng nhip_set_explain.`] : ['nhip_publish rồi nhắc người học tải lại ứng dụng.'],
+      });
     }
 
     case 'nhip_publish': {
@@ -851,12 +971,13 @@ function getPrompt(name, g = {}) {
       `Thêm tài liệu lớp vào Nhịp. Ngày: ${g.ngay || '(chưa nói: lấy từ ghi chú tải lên hoặc tên tệp; không chắc thì HỎI)'}. Tài liệu: ${g.tai_lieu || 'các tệp mới trong content/_inbox/'}.`,
       '1. nhip_status. 2. Đọc nhip://quy-trinh/them-bai-hoc và nhip://mau/buoi-hoc. 3. nhip_read_material từng tệp.',
       '4. nhip_create_session (kèm files để chép tệp gốc). 5. nhip_save_draft: lessonAppend theo mẫu 7 phần (mau 7), vocab, exercises chép nguyên văn, flags cho chỗ không chắc.',
-      '6. Tài liệu có khoá: nhip_set_answers source "tai-lieu". 7. nhip_publish. 8. Báo cáo theo mẫu cuối quy trình.', rules,
+      '6. Tài liệu có khoá: nhip_set_answers source "tai-lieu", rồi lời giải cho câu chưa có (nhip_set_explain). 7. nhip_publish. 8. Báo cáo theo mẫu cuối quy trình.', rules,
     ],
     dap_an_den_sau: [
       `Người học gửi đáp án cho buổi ${g.ngay || '(hỏi ngày nếu chưa rõ)'}. 1. nhip_list_sessions, nhip_get_session để tìm bài còn thiếu đáp án.`,
       '2. nhip_set_answers source "nguoi-hoc" (hoặc "tai-lieu" nếu là tệp khoá của giáo viên). Xung đột với đáp án đã có: hỏi người học.',
-      '3. nhip_publish; nhắc người học mở bài và bấm "Chấm lại theo đáp án mới".', rules,
+      '3. nhip_get_session view "explain" (exerciseId), rồi nhip_set_explain cho từng câu vừa có đáp án: lời giải tiếng Việt, đáp án "tro-ly" chỉ viết phần lời giải, đừng tự gõ tiền tố. Lời giải của giáo viên đã có thì giữ.',
+      '4. nhip_publish; nhắc người học mở bài và bấm "Chấm lại theo đáp án mới".', rules,
     ],
     luyen_tu_loi_sai: [
       `Soạn ${g.so_cau || 10} câu luyện thêm. 1. nhip_learner_insights. 2. Chọn 2–3 loại lỗi nhiều nhất và từ hay quên.`,

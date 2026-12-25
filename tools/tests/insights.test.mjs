@@ -192,7 +192,7 @@ test('MCP nhip_learner_insights: có tóm tắt chép chính tả; ngày theo NH
     try {
       await c.req('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
       const tools = (await c.req('tools/list')).result.tools;
-      assert.equal(tools.length, 13, 'không thêm hay bớt công cụ (13 công cụ, danh sách đủ ở tools/tests/mcp.test.mjs)');
+      assert.equal(tools.length, 14, 'không thêm hay bớt công cụ (14 công cụ, danh sách đủ ở tools/tests/mcp.test.mjs)');
       const t = tools.find((x) => x.name === 'nhip_learner_insights');
       assert.match(t.description, /chép chính tả/);
       assert.equal(t.annotations.readOnlyHint, true);
