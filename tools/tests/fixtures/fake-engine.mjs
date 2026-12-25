@@ -20,7 +20,7 @@ let active = 0, maxActive = 0;
 function clip(req, res, raw) {
   let j = {};
   try { j = JSON.parse(raw); } catch { /* để trống */ }
-  const name = String(j.path || '').split('/').pop();
+  const name = String(j.path || '').split(/[\\/]/).pop(); // Windows gửi đường dẫn dùng dấu \
   const reply = (status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
   const detail = (status, code, message) => reply(status, { detail: { code, message } });
   if (name === 'model.wav') return detail(409, 'model_missing', 'Chưa có mô hình nghe chữ trên máy (khoảng 484 MB). Máy chưa tải gì cả.');
