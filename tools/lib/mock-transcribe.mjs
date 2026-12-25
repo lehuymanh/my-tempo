@@ -70,7 +70,7 @@ export function resolveClip({ root = ROOT, sessionId, exerciseId, questionId } =
   if (String((it.q && it.q.transcript) || '').trim()) throw new MockError('Câu này đã có lời thoại của đề; máy không chép đè.', { status: 409, code: 'has_transcript' });
   const plan = X.listeningPlan(copy);
   const seg = plain(X.replaySegment(copy, idx, plan));
-  if (!seg || !seg.src) throw new MockError('Câu này chưa có đoạn nghe riêng (đề thiếu tệp nghe hoặc mốc câu) nên máy chưa cắt được.', { status: 422, code: 'no_clip' });
+  if (!seg || !seg.src) throw new MockError('Câu này chưa có đoạn nghe riêng (đề thiếu tệp nghe hoặc chỗ bắt đầu câu) nên máy chưa cắt được.', { status: 422, code: 'no_clip' });
   const media = mediaFile(root, seg.src);
   const start = Number(seg.start) || 0;
   const end = seg.end == null ? null : Number(seg.end);

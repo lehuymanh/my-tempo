@@ -97,7 +97,7 @@
     too_long: 'Đoạn này dài hơn 4 phút nên máy không chép. Hãy dán lời thoại ở cuối trang.',
     no_speech: 'Máy không nghe thấy tiếng nói trong đoạn này.',
     queue_full: 'Máy đang chép nhiều đoạn. Chờ xong rồi bấm lại.',
-    no_clip: 'Đề chưa có mốc cho câu này nên máy chưa cắt được đoạn nghe.',
+    no_clip: 'Đề chưa ghi chỗ bắt đầu của câu này trong băng nên máy chưa cắt được đoạn nghe.',
     outside: 'Tệp nghe của đề nằm ngoài thư mục tai-lieu nên máy không chép.',
     missing: 'Không thấy tệp nghe của đề trên máy này.',
     has_transcript: 'Câu này đã có lời thoại của đề.',
