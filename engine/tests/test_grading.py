@@ -113,6 +113,26 @@ def test_grading_flow_and_regrade(config):
     assert "không phải điểm ETS" in report
 
 
+def test_learner_history_uses_one_connection(config, monkeypatch):
+    """C4-06: listing the history must not open a connection per session and per read."""
+    store = GradeStore(config)
+    sid = analyzed_session(config)
+    for q in range(1, 12):
+        store.save_item_grade(sid, q, valid_grade(q, 3), "mcp", None)
+    store.save_summary(sid, valid_summary())
+    expected = store.learner_history("default", limit=10)
+    opened = []
+    real = GradeStore._connect
+
+    def counting(self):
+        opened.append(1)
+        return real(self)
+
+    monkeypatch.setattr(GradeStore, "_connect", counting)
+    assert store.learner_history("default", limit=10) == expected
+    assert len(opened) == 1
+
+
 def test_unanalyzed_session_cannot_be_graded(config):
     sid = analyzed_session(config)
     conn = connect(db_path(config.paths.data_dir))
