@@ -289,3 +289,17 @@ def test_a_real_late_sentence_is_not_dropped() -> None:
     ev = fluency_evidence(to_tokens(words), words, silences, FluencyConfig(), (0.9, 8.0))
     assert ev["word_count"] == 7 and ev.get("stray_words_excluded", []) == []
     assert ev["long_pause_count"] == 1
+
+
+def test_silence_outside_the_speech_does_not_inflate_articulation_rate() -> None:
+    """C4-03 (bug 17): long silence before the first and after the last word is not a pause, so
+    the phonation time never collapses and articulation_rate_sps stays a human rate."""
+    words = [w("I", 3.0, 3.2), w("like", 3.2, 3.5), w("trains", 3.5, 4.1), w("very", 4.2, 4.5)]
+    silences = [
+        {"start": 0.0, "end": 3.0, "dur": 3.0},  # before the first word
+        {"start": 4.5, "end": 12.0, "dur": 7.5},  # after the last word
+    ]
+    ev = fluency_evidence(to_tokens(words), words, silences, FluencyConfig())
+    assert ev["pause_count"] == 0 and ev["pause_ratio"] == 0
+    assert ev["phonation_time_ratio"] == 1.0
+    assert 0 < ev["articulation_rate_sps"] < 10

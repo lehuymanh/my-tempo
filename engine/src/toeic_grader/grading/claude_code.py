@@ -110,7 +110,13 @@ def status(argv: Argv | None) -> dict[str, Any]:
     try:
         ver = subprocess.run([*argv, "--version"], **opts)
         auth = subprocess.run([*argv, "auth", "status", "--json"], **opts)
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except subprocess.TimeoutExpired:
+        out["problem"] = (
+            "Claude Code không trả lời sau 30 giây. Thử lại; nếu vẫn vậy, mở "
+            f"{TERMINAL}, gõ claude để xem nó có đang chờ bạn trả lời gì không."
+        )
+        return out
+    except OSError as exc:
         out["problem"] = f"Không chạy được Claude Code: {exc}"
         return out
     words = ver.stdout.split()
@@ -361,6 +367,7 @@ class ClaudeCodeGrader:
                 **popen_opts,
             )
             abort_early = False
+            mcp_down = False
             with self._lock:
                 if job.stop_requested:
                     abort_early = True
@@ -373,7 +380,13 @@ class ClaudeCodeGrader:
                 self._progress(job)
                 self._finish(job, result, tail)
                 return
-            timer = threading.Timer(TIMEOUT_S, _kill_tree, args=(proc,))
+            timed_out = threading.Event()
+
+            def cut_off(p: subprocess.Popen[str] = proc) -> None:
+                timed_out.set()
+                _kill_tree(p)
+
+            timer = threading.Timer(TIMEOUT_S, cut_off)
             timer.daemon = True
             timer.start()
             try:
@@ -390,6 +403,14 @@ class ClaudeCodeGrader:
                         continue
                     if not isinstance(event, dict):
                         continue
+                    if event.get("type") == "system" and event.get("subtype") == "init":
+                        for srv in event.get("mcp_servers") or []:
+                            if (
+                                isinstance(srv, dict)
+                                and srv.get("name") == SERVER
+                                and srv.get("status") not in (None, "connected")
+                            ):
+                                mcp_down = True
                     if event.get("type") == "result":
                         result = event
                     if event.get("type") in ("user", "result"):  # a tool came back
@@ -398,7 +419,7 @@ class ClaudeCodeGrader:
             finally:
                 timer.cancel()
             self._progress(job)
-            self._finish(job, result, tail)
+            self._finish(job, result, tail, timed_out.is_set(), mcp_down)
         except Exception as exc:
             if proc is not None:  # never leave claude (and its MCP server) running unwatched
                 _kill_tree(proc)
@@ -411,7 +432,14 @@ class ClaudeCodeGrader:
                 self._procs.pop(job.job_id, None)
             shutil.rmtree(tmp, ignore_errors=True)
 
-    def _finish(self, job: CodeJob, result: dict[str, Any] | None, tail: deque[str]) -> None:
+    def _finish(
+        self,
+        job: CodeJob,
+        result: dict[str, Any] | None,
+        tail: deque[str],
+        timed_out: bool = False,
+        mcp_down: bool = False,
+    ) -> None:
         with self._lock:
             if job.stop_requested:
                 job.state, job.step = "stopped", "Đã dừng"
@@ -421,7 +449,14 @@ class ClaudeCodeGrader:
                 job.state, job.step = "done", "Xong"
                 return
             job.state, job.step = "failed", "Chưa xong"
-            if result is not None and result.get("subtype") == "error_max_turns":
+            if timed_out:
+                error = f"Claude Code chạy quá thời gian ({TIMEOUT_S // 60} phút) nên đã bị dừng."
+            elif mcp_down:
+                error = (
+                    f"Claude Code không kết nối được công cụ chấm ({SERVER}), nên không chấm "
+                    "được. Mở lại Nhịp rồi thử lại."
+                )
+            elif result is not None and result.get("subtype") == "error_max_turns":
                 error = "Claude Code dừng vì đã dùng hết số lượt cho phép."
             elif result is not None and isinstance(result.get("result"), str) and result["result"]:
                 error = result["result"][:300]

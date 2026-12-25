@@ -212,7 +212,7 @@ def test_save_grade_rejects_a_quote_not_in_the_answer(client: TestClient):
     client.post(f"/api/writing/sessions/{sid}/finish")
     bad = grade_for(1, 2)
     bad["feedback_vi"]["issues"][0]["quote"] = "A man are reading"
-    with pytest.raises(WritingGradeError, match="A man are reading.*not in the learner's answer"):
+    with pytest.raises(WritingGradeError, match=r"A man are reading.*not in the learner"):
         store.save_grade(sid, 1, bad, "mcp", None)
     bad["feedback_vi"]["issues"][0]["quote"] = "a MAN is   reading, on"  # same words, other form
     assert store.save_grade(sid, 1, bad, "mcp", None)["graded_questions"] == [1]
