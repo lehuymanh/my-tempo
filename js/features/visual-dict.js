@@ -27,14 +27,20 @@
     listTop: null,       // { page, top } vị trí cuộn của danh sách từ, giữ qua lần vẽ lại
   };
 
+  // Trang đã có lớp tô sáng ở lần vẽ trước: đổi từ thì lớp mới chỉ chuyển êm từ độ tối cũ, không bật sáng cả trang
+  let spotShown = false;
+
   /**
-   * Tô sáng từ đang chọn trên trang: làm tối dịu cả trang, khoét sáng ô chữ (kèm ô nghĩa), vùng hình và con số trên tranh.
-   * SVG viewBox 0–1000 kéo giãn theo trang; lỗ tròn quanh số là elip để trông tròn trên trang không vuông.
-   * Một lớp viền mảnh quanh từ + nghĩa (labelFrames) và đường nối vuông góc tới hình (connectorOf, chỉ khi có lối sạch).
+   * Tô sáng từ đang chọn trên trang: làm tối dịu cả trang, khoét sáng ô chữ (kèm ô nghĩa), vùng hình và con số trên tranh, mép sáng mềm.
+   * Cảnh 4800 có mũi tên in sẵn (spot.printed): không vẽ thêm đường; khung tranh chỉ tối nhẹ, ô chữ và vật (spot.target) sáng hẳn.
+   * Chỗ còn lại: một đường cong mềm (connectorOf) có đầu mũi tên chữ V nhỏ. SVG viewBox 0–1000 kéo giãn theo trang.
    */
   function renderSpot(spot, sel, pageData) {
+    const switching = spotShown;
+    spotShown = !!spot;
     if (!spot) return '';
     const k = (pageData.w || 1165) / (pageData.h || 1654);
+    const PW = pageData.w || 1165, PH = pageData.h || 1654;
     const u = (n) => (n * 1000).toFixed(1);
     const grow = (r, px) => {
       const py = px * k;
@@ -43,42 +49,46 @@
     };
     const frames = spot.label ? TA.visualDict.labelFrames(sel, pageData) : [];
     const link = TA.visualDict.connectorOf(spot, sel, pageData);
-    const holes = [];
-    holes.push(...frames);
-    if (spot.picture) holes.push(grow(spot.picture, 0.002));
+    const pic = spot.picture;
+    const lit = spot.target || pic;                       // phần sáng hẳn
+    const scene = spot.target && pic ? pic : null;       // cảnh chỉ tối nhẹ quanh vật
+    const holes = [...frames, ...(lit ? [grow(lit, 0.002)] : [])];
     const cleanWord = String(sel.word || '').replace(/[★*]/g, '').trim();
     const pct = (n) => `${(n * 100).toFixed(2)}%`;
-    const pic = spot.picture;
     const place = (r) => `left:${pct(r.x)};top:${pct(r.y)};width:${pct(r.w)};height:${pct(r.h)}`;
-    return html`<svg class="vd-spot" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <defs><mask id="vd-spot-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
-          <rect x="0" y="0" width="1000" height="1000" fill="#fff"></rect>
-          ${holes.map((r) => html`<rect x="${u(r.x)}" y="${u(r.y)}" width="${u(r.w)}" height="${u(r.h)}" rx="6" fill="#000"></rect>`)}
-          ${spot.marks.map((m) => html`<ellipse cx="${u(m.x)}" cy="${u(m.y)}" rx="${u(0.028)}" ry="${u(0.028 * k)}" fill="#000"></ellipse>`)}
-        </mask></defs>
+    const f = (n) => n.toFixed(1);
+    const P = (q) => `${f(q.x * PW)} ${f(q.y * PH)}`;
+    let line = '';
+    if (link) {
+      // Đầu mũi tên chữ V: hai nét ngắn cùng nét với đường, xoay theo tiếp tuyến cuối (link.dir, hướng vào hình)
+      const tip = [link.to.x * PW, link.to.y * PH], L = 10, th = 0.5;
+      const arm = (s) => { const c = Math.cos(s * th), n = Math.sin(s * th); return [tip[0] - L * (link.dir.x * c - link.dir.y * n), tip[1] - L * (link.dir.x * n + link.dir.y * c)]; };
+      const a = arm(1), b = arm(-1);
+      const d = `M${P(link.from)}C${P(link.c1)} ${P(link.c2)} ${P(link.to)}`;
+      const head = `M${f(a[0])} ${f(a[1])}L${f(tip[0])} ${f(tip[1])}L${f(b[0])} ${f(b[1])}`;
+      line = html`<svg class="vd-link" viewBox="0 0 ${PW} ${PH}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path class="vd-link__halo" d="${d}"></path><path class="vd-link__halo vd-link__head" d="${head}"></path>
+        <path class="vd-link__line" d="${d}"></path><path class="vd-link__line vd-link__head" d="${head}"></path>
+      </svg>`;
+    }
+    const boxed = lit;
+    return html`<svg class="vd-spot${switching ? ' is-switch' : ''}" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <defs>
+          <filter id="vd-spot-soft" filterUnits="userSpaceOnUse" x="-20" y="-20" width="1040" height="1040"><feGaussianBlur stdDeviation="${(5000 / PW).toFixed(2)} ${(5000 / PH).toFixed(2)}"></feGaussianBlur></filter>
+          <mask id="vd-spot-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
+            <rect x="0" y="0" width="1000" height="1000" fill="#fff"></rect>
+            ${scene ? html`<rect x="${u(scene.x)}" y="${u(scene.y)}" width="${u(scene.w)}" height="${u(scene.h)}" fill="#545454"></rect>` : ''}
+            <g filter="url(#vd-spot-soft)">
+              ${holes.map((r) => html`<rect x="${u(r.x)}" y="${u(r.y)}" width="${u(r.w)}" height="${u(r.h)}" rx="6" fill="#000"></rect>`)}
+              ${spot.marks.map((m) => html`<ellipse cx="${u(m.x)}" cy="${u(m.y)}" rx="${u(0.028)}" ry="${u(0.028 * k)}" fill="#000"></ellipse>`)}
+            </g>
+          </mask>
+        </defs>
         <rect class="vd-spot__dim" x="0" y="0" width="1000" height="1000" mask="url(#vd-spot-mask)"></rect>
       </svg>
-      ${pic ? html`<span class="vd-spot-box${pic.y < 0.035 ? ' is-top' : ''}" aria-hidden="true" style="${place(pic)}"><span class="vd-spot-box__tag" lang="en">${cleanWord}</span></span>` : ''}
+      ${boxed ? html`<span class="vd-spot-box${boxed.y < 0.035 ? ' is-top' : ''}" aria-hidden="true" style="${place(boxed)}">${spot.label ? '' : html`<span class="vd-spot-box__tag" lang="en">${cleanWord}</span>`}</span>` : ''}
       ${frames.map((r) => html`<span class="vd-frame" aria-hidden="true" style="${place(r)}"></span>`)}
-      ${link ? html`<svg class="vd-link" viewBox="0 0 ${pageData.w || 1165} ${pageData.h || 1654}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <defs><marker id="vd-link-arrow" markerWidth="12" markerHeight="10" refX="11" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path class="vd-link__arrow" d="M0 0L12 5L0 10z"></path></marker></defs>
-        <path class="vd-link__halo" d="${linkPath(link.points, pageData)}"></path>
-        <path class="vd-link__line" d="${linkPath(link.points, pageData)}" marker-end="url(#vd-link-arrow)"></path>
-      </svg>` : ''}`;
-  }
-
-  /** Đường gấp khúc → chuỗi path theo px trang, bo nhẹ ở khúc gập. */
-  function linkPath(points, pageData) {
-    const W = pageData.w || 1165, H = pageData.h || 1654;
-    const p = points.map((q) => [q.x * W, q.y * H]);
-    const xy = (q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
-    const toward = (a, b, r) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [a[0] + (b[0] - a[0]) * r / d, a[1] + (b[1] - a[1]) * r / d]; };
-    let d = `M${xy(p[0])}`;
-    for (let i = 1; i < p.length - 1; i++) {
-      const r = Math.min(7, Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) / 2, Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) / 2);
-      d += `L${xy(toward(p[i], p[i - 1], r))}Q${xy(p[i])} ${xy(toward(p[i], p[i + 1], r))}`;
-    }
-    return `${d}L${xy(p[p.length - 1])}`;
+      ${line}`;
   }
 
   /** Chỉ mục sổ từ theo luật chung TA.vocab.sameWord (giống nhập bộ từ theo sách), để "đã có" ở đây khớp "đã có" ở hộp Bộ từ. */
