@@ -297,7 +297,7 @@
               <button type="button" class="grade grade--${g.tone}" data-grade="${g.id}">
                 <b>${g.label}</b><small>${g.id === 1 ? 'gặp lại trong lượt này' : U.fmtInterval(pv[g.id])}</small><kbd>${g.key}</kbd>
               </button>`)}</div>
-            <p class="xs muted" style="text-align:center;margin-top:10px">Chấm trung thực. Chọn “Quên” khi không nhớ ra trước lúc lật, kể cả khi nhìn đáp án thấy quen.</p>`}
+            <p class="small muted" style="text-align:center;margin-top:10px">Chấm trung thực. Chọn “Quên” khi không nhớ ra trước lúc lật, kể cả khi nhìn đáp án thấy quen.</p>`}
       ${TA.ui.canSpeak() ? html`<p class="xs muted review-keys"><kbd>R</kbd> nghe · <kbd>Shift</kbd> <kbd>R</kbd> nghe chậm</p>` : ''}
     </div>`;
   }

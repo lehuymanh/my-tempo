@@ -245,6 +245,7 @@ p { margin: 0; text-wrap: pretty; }
 }
 .save-state[data-state="saving"] .save-state__dot,
 .save-state[data-state="offline"] .save-state__dot { background: var(--warn); animation: save-pulse 1.2s var(--ease-out) infinite; }
+.is-focus .save-state[data-state="saving"] .save-state__dot { animation: none; }   /* đang ôn, làm bài: chỉ mất kết nối mới nhấp nháy */
 .save-state[data-state="synced"] .save-state__dot,
 .save-state[data-state="saved"] .save-state__dot { background: var(--accent); }
 .save-state[data-state="error"] .save-state__dot { background: var(--danger); }
@@ -481,6 +482,7 @@ p { margin: 0; text-wrap: pretty; }
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+:root[data-motion="off"] dialog::backdrop { transition: none; }
 :root[data-motion="off"] .flash--flip,
 :root[data-motion="off"] .skeleton::after {
   animation: none !important;
@@ -493,6 +495,7 @@ p { margin: 0; text-wrap: pretty; }
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  dialog::backdrop { transition: none; }
   .flash--flip,
   .skeleton::after {
     animation: none !important;

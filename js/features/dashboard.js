@@ -537,7 +537,9 @@
       if (ctx.animate && TA.motion && (typeof TA.motion.isFull === 'function' ? TA.motion.isFull() : !TA.motion.reduced())) {
         const scoreEl = root.querySelector('[data-count-score]');
         if (scoreEl) TA.motion.countUp(scoreEl, Number(scoreEl.dataset.countScore), { duration: 240 });
-        if (typeof TA.motion.stagger === 'function') TA.motion.stagger(root, '[data-widget]');
+        // Trang đang mờ vào cả khối (View Transition, page--static) thì thôi: hai lớp chồng nhau trông như nháy hai lần
+        const faded = !!(root.classList && root.classList.contains('page--static'));
+        if (!faded && typeof TA.motion.stagger === 'function') TA.motion.stagger(root, '[data-widget]');
       }
       ctx.on('click', '[data-action="new-session"]', () => TA.forms.session());
       ctx.on('click', '[data-action="new-word"]', () => TA.forms.vocab());

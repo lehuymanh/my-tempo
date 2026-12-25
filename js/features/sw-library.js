@@ -501,7 +501,7 @@
           </div>
           <p class="small muted sw-pick-hint" data-sw-pick-hint hidden></p>
 
-          <p class="xs muted sw-lib-hint" id="sw-lib-hint" data-sw-lib-hint hidden>Làm bài: cả đề như thi thật. Luyện câu: chọn vài câu để tập.</p>
+          <p class="small muted sw-lib-hint" id="sw-lib-hint" data-sw-lib-hint hidden>Làm bài: cả đề như thi thật. Luyện câu: chọn vài câu để tập.</p>
           <div class="card card--pad-sm sw-trash-banner" role="status" aria-live="polite" data-sw-trash-banner hidden></div>
           <div data-sw-list-slot>
             <p class="small muted">Đang tải danh sách đề…</p>

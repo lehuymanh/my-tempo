@@ -711,6 +711,18 @@ a.list-item:hover { text-decoration: none; }
 }
 .dialog::backdrop { background: var(--scrim); backdrop-filter: blur(2px); }
 .dialog[open] { animation: dialog-in var(--dur-2) var(--ease-out); }
+/* Đóng êm: close() thôi chặn trang ngay, còn hộp và nền mờ ở lại lớp trên cùng 160 ms để mờ dần (TA.ui.dismiss gỡ sau đó) */
+dialog {
+  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out), overlay 160ms allow-discrete, display 160ms allow-discrete;
+}
+dialog::backdrop {
+  transition: opacity 160ms var(--ease-out), overlay 160ms allow-discrete, display 160ms allow-discrete;
+}
+dialog:not([open]) { opacity: 0; transform: translateY(8px) scale(0.98); }
+dialog:not([open])::backdrop { opacity: 0; }
+/* Đang thi, trong phòng luyện: mọi thứ đứng yên (Q4) */
+body:has(.exam.is-running, .sw-room) dialog,
+body:has(.exam.is-running, .sw-room) dialog::backdrop { animation: none; transition: none; }
 @keyframes dialog-in { from { transform: translateY(8px) scale(0.98); opacity: 0; } }
 .dialog__body { padding: var(--sp-6); }
 .dialog__title { font-size: var(--fs-lg); font-weight: 600; margin-bottom: var(--sp-2); }
@@ -1008,6 +1020,7 @@ body:has(.exam.is-running) .toasts { bottom: 72px; }
 @media (pointer: coarse) {
   .btn--sm { min-height: 40px; }
   .btn--icon.btn--sm { width: 40px; }
+  .btn.speak-accent { min-width: 40px; }
   .toggle, .segmented button { height: auto; min-height: 36px; }
   button.chip { height: auto; min-height: 36px; padding-inline: 12px; }
   button.bar-row { min-height: 40px; }
@@ -1040,13 +1053,13 @@ body:has(.exam.is-running) .toasts { bottom: 72px; }
 
 /* US/UK direct accent buttons & offline word-pronounce */
 .speak-accent {
-  min-width: 28px;
-  min-height: 28px;
+  min-width: 32px;   /* chiều cao theo .btn, .btn--sm, .btn--lg để thẳng hàng với nút Phát âm, Nghe chậm */
   padding-inline: var(--sp-1);
   font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
 }
+.btn--lg.speak-accent { min-width: 48px; font-size: var(--fs-md); }
 
 .wp-box {
   margin-top: var(--sp-3);

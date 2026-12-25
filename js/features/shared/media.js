@@ -103,7 +103,7 @@
     dlg.appendChild(img);
     if (alt) dlg.appendChild(cap);
     document.body.appendChild(dlg);
-    const cleanup = () => { if (dlg.isConnected) dlg.remove(); };
+    const cleanup = () => { if (!dlg.isConnected) return; if (TA.ui && TA.ui.dismiss) TA.ui.dismiss(dlg); else dlg.remove(); };
     closeBtn.addEventListener('click', () => { if (typeof dlg.close === 'function') dlg.close(); else cleanup(); });
     dlg.addEventListener('click', (e) => { if (e.target === dlg) { if (typeof dlg.close === 'function') dlg.close(); else cleanup(); } });
     dlg.addEventListener('close', cleanup, { once: true });

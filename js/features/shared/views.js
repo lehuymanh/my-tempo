@@ -250,8 +250,8 @@
       </div>
       <div class="word__meaning">${card.meaning || html`<span class="muted">Chưa có nghĩa</span>`}</div>
       ${card.example ? html`<div class="word__example" lang="en">${TA.vocab.highlight(card.example, card.word)}</div>` : ''}
-      ${card.collocations ? html`<div class="word__meta-line xs muted"><span class="word__meta-lbl">Cụm từ:</span> <span lang="en">${card.collocations}</span></div>` : ''}
-      ${fam.length > 1 ? html`<div class="word__meta-line xs muted"><span class="word__meta-lbl">Họ từ:</span> <span lang="en">${fam.map((f, i) => html`${i ? ' · ' : ''}${f.word}${f.pos ? ` (${f.pos})` : ''}`)}</span></div>` : ''}
+      ${card.collocations ? html`<div class="word__meta-line small muted"><span class="word__meta-lbl">Cụm từ:</span> <span lang="en">${card.collocations}</span></div>` : ''}
+      ${fam.length > 1 ? html`<div class="word__meta-line small muted"><span class="word__meta-lbl">Họ từ:</span> <span lang="en">${fam.map((f, i) => html`${i ? ' · ' : ''}${f.word}${f.pos ? ` (${f.pos})` : ''}`)}</span></div>` : ''}
       ${noteText ? html`<div class="word__note${isTrap ? ' is-trap' : ''}">${isTrap ? html`<span class="word__trap-lbl">${TA.icon('alert', { size: 12 })}Bẫy/Mẹo:</span> ` : html`<span class="word__meta-lbl">Ghi chú:</span> `}${noteText}</div>` : ''}
       <div class="word__foot">
         <span class="chip ${st.chip}">${st.label}</span>

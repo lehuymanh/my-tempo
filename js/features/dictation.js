@@ -531,7 +531,7 @@
           <p class="subtle">${segList(rec).length} câu · ${prog.done}/${prog.total} câu đạt (≥ 95% từ đúng)${due.length ? ` · ${due.length} câu đến lượt ôn` : ''}</p>
           ${V.meter(prog.done, prog.total || 1, { label: 'Số câu đã chép đạt' })}
           ${rec.summary ? html`<p class="small dict-summary">${rec.summary}</p>` : ''}
-          ${canRecord() && canPlay ? html`<p class="xs muted">Chép xong một câu, bạn có thể đọc theo câu đó ngay: nói theo, ghi âm rồi nghe lại.</p>` : ''}
+          ${canRecord() && canPlay ? html`<p class="small muted">Chép xong một câu, bạn có thể đọc theo câu đó ngay: nói theo, ghi âm rồi nghe lại.</p>` : ''}
           ${isYoutube(rec) ? html`<div class="dict-yt-intro">${youtubeBox(state)}
             <p class="xs muted">Video YouTube luôn hiện hình (điều khoản của YouTube). Khung đang bật phụ đề (CC) thì tắt đi để không lộ đáp án. Tốc độ theo các mức YouTube có: 0,8× thành 0,75×, 0,6× thành 0,5×. Bấm vào khung video thì phím bấm thuộc về YouTube: bấm lại ô gõ để dùng phím tắt của Nhịp.</p></div>`
             : !canPlay ? html`<div style="margin-top:14px">${V.callout(isTts(rec) ? 'Trình duyệt này không đọc được câu bằng giọng máy.' : 'Bài này chưa có tệp nghe hoặc video để phát.', { icon: 'info', tone: 'warn' })}</div>` : ''}

@@ -75,7 +75,8 @@
       if (closed) return;
       closed = true;
       if (offRoute) { offRoute(); offRoute = null; }
-      if (dlg.isConnected) dlg.remove();
+      if (!dlg.isConnected) return;
+      if (TA.ui && TA.ui.dismiss) TA.ui.dismiss(dlg); else dlg.remove();
     };
     const close = () => {
       if (closed) return;

@@ -318,7 +318,7 @@
         </div>
         <div class="page-actions">
           <button type="button" class="btn btn--primary" data-drill="5"${attr('disabled', !drillAvail)} title="${drillAvail ? `Ôn xoáy theo bộ lọc hiện tại (${drillAvail} lỗi chưa sửa)` : 'Không có lỗi chưa sửa phù hợp bộ lọc'}">
-            ${TA.icon('bolt')}${drillAvail > 0 && drillAvail < 5 ? `Ôn xoáy ${drillAvail} lỗi` : 'Ôn xoáy 5 lỗi'}
+            ${TA.icon('bolt')}${drillAvail === 0 ? 'Ôn xoáy lỗi' : drillAvail < 5 ? `Ôn xoáy ${drillAvail} lỗi` : 'Ôn xoáy 5 lỗi'}
           </button>
           ${drillAvail > 5 ? html`<button type="button" class="btn" data-drill="10" title="Ôn xoáy theo bộ lọc hiện tại (${drillAvail} lỗi chưa sửa)">
             ${TA.icon('repeat')}Ôn ${Math.min(10, drillAvail)} lỗi

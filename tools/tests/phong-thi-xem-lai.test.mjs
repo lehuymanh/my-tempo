@@ -55,11 +55,11 @@ const render = (T, s, id, query = {}, params = {}) => String(pageOf(T, id).rende
 test('GY-NDR-2: thẻ đề nói thẳng Thi thật và Luyện khác nhau chỗ nào; hai nút trỏ tới dòng đó; không mâu thuẫn với màn giới thiệu', () => {
   const { T, s, mock } = setup();
   const out = render(T, s, 'practice');
-  assert.match(out, /class="xs muted exam-card__hint"/);
-  const hint = text(out.match(/<p class="xs muted exam-card__hint"[^>]*>[\s\S]*?<\/p>/)[0]);
+  assert.match(out, /class="small muted exam-card__hint"/);
+  const hint = text(out.match(/<p class="small muted exam-card__hint"[^>]*>[\s\S]*?<\/p>/)[0]);
   assert.match(hint, /Thi thật: .*một lần.*tự nộp/);
   assert.match(hint, /Luyện: .*dừng.*đáp án/);
-  const id = out.match(/class="xs muted exam-card__hint" id="([^"]+)"/)[1];
+  const id = out.match(/class="small muted exam-card__hint" id="([^"]+)"/)[1];
   assert.equal((out.match(new RegExp(`aria-describedby="${id}"`, 'g')) || []).length, 2, 'cả Thi thật lẫn Luyện theo Part');
   // màn giới thiệu của phòng thi vẫn có lời đầy đủ, cùng ý chính
   const intro = text(render(T, s, 'exam', {}, { id: mock.id }));

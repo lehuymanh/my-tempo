@@ -958,7 +958,7 @@
           <div class="vd-zoom-dialog__body"><img src="${src}" alt="${cap}" decoding="async"></div>
         `);
         document.body.appendChild(dlg);
-        const close = () => { if (dlg.open) dlg.close(); dlg.remove(); };
+        const close = () => { if (TA.ui && TA.ui.dismiss) TA.ui.dismiss(dlg); else { if (dlg.open) dlg.close(); dlg.remove(); } };
         dlg.addEventListener('click', (ev) => { if (ev.target === dlg || ev.target.closest('[data-zoom-close]')) close(); });
         dlg.addEventListener('cancel', close);
         if (typeof dlg.showModal === 'function') dlg.showModal();

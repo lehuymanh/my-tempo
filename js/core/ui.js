@@ -198,6 +198,18 @@
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 
+  // ---------- Đóng hộp <dialog> ----------
+  const DISMISS_MS = 180; // dài hơn 160 ms mờ dần trong css/components.css (dialog:not([open]))
+  /**
+   * Đóng rồi gỡ một hộp <dialog>. close() chạy ngay: trang hết bị chặn, tiêu điểm trở về; chỉ phần hình còn lại để mờ dần rồi mới gỡ.
+   * Mức chuyển động "tắt" thì gỡ ngay.
+   */
+  function dismiss(dlg) {
+    if (dlg.open !== false && typeof dlg.close === 'function') dlg.close();
+    if (!TA.motion || TA.motion.reduced()) { dlg.remove(); return; }
+    setTimeout(() => dlg.remove(), DISMISS_MS);
+  }
+
   // ---------- Hộp xác nhận ----------
   /**
    * → Promise<boolean>. choices (tuỳ chọn): [{ name, label, hint?, checked? }] hiện thành ô tick dưới lời nhắn; khi đó bấm
@@ -229,8 +241,7 @@
         if (done) return;
         done = true;
         if (off) off();
-        dlg.close();
-        dlg.remove();
+        dismiss(dlg);
         resolve(v);
       };
       if (TA.bus) off = TA.bus.on('route:change', (p) => { if (!p || p.path !== path0) finish(false); });
@@ -373,5 +384,5 @@
 
   const canSpeak = () => !!TA.speech && TA.speech.canSpeak();
 
-  TA.ui = { toast, panel, confirm, formValues, validate, autosize, speak, speakFrom, speakNote, canSpeak, announce };
+  TA.ui = { toast, panel, confirm, dismiss, formValues, validate, autosize, speak, speakFrom, speakNote, canSpeak, announce };
 })(window.TA);

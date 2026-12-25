@@ -264,7 +264,7 @@
         ${last ? html`<a class="btn btn--ghost btn--sm" href="#/exam/${ex.id}?view=review">${TA.icon('eye')}Xem lại lần cuối</a>` : ''}
         ${open ? html`<a class="btn btn--ghost btn--sm" href="#/mistakes?ex=${ex.id}">${TA.icon('flag')}Lỗi của đề này</a>` : ''}
       </div>
-      ${run ? '' : html`<p class="xs muted exam-card__hint" id="de-hint-${i}">${mh.that} ${mh.luyen}</p>`}
+      ${run ? '' : html`<p class="small muted exam-card__hint" id="de-hint-${i}">${mh.that} ${mh.luyen}</p>`}
     </article>`;
   }
 
