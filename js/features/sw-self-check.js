@@ -318,13 +318,13 @@
         try {
           const saved = await TA.sw.api.put(endpointFor(kind, sessionId, q), payload);
           selfChecksMap[q] = saved;
-          if (TA.ui) TA.ui.toast(`Đã lưu tự đánh giá câu ${q}.`, { tone: 'ok' });
+          if (TA.ui) TA.ui.toast(`Đã lưu tự đánh giá câu ${q}.`, { type: 'ok' });
           if (typeof onChange === 'function') onChange();
         } catch (err) {
           saveBtn.disabled = false;
           const msg = err && err.message ? err.message : 'Không lưu được tự đánh giá.';
           if (st) st.textContent = msg;
-          if (TA.ui) TA.ui.toast(msg, { tone: 'error' });
+          if (TA.ui) TA.ui.toast(msg, { type: 'error' });
         }
         return;
       }
@@ -341,7 +341,7 @@
           if (typeof onChange === 'function') onChange();
         } catch (err) {
           delBtn.disabled = false;
-          if (TA.ui) TA.ui.toast(err && err.message ? err.message : 'Không xoá được tự đánh giá.', { tone: 'error' });
+          if (TA.ui) TA.ui.toast(err && err.message ? err.message : 'Không xoá được tự đánh giá.', { type: 'error' });
         }
       }
     });
