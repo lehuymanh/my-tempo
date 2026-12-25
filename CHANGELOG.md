@@ -12,6 +12,18 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Nhờ máy chép lời thoại:** câu nghe có băng mà thiếu lời thoại thì ở Xem lại có nút để máy nghe và chép đúng đoạn đó, chạy ngay trên máy bạn. Chữ chép ra ghi rõ "Máy chép, có thể sai tên riêng và số" cho tới khi bạn nghe lại và xác nhận; lời thoại thật của đề luôn được ưu tiên. Cần bộ máy Nói & Viết và mô hình nghe chữ (khoảng 480 MB, tải một lần); Nhịp không tự tải.
 - Danh sách câu sai hiện luôn lời giải và lời thoại; thẻ đề có dòng nói Thi thật khác Luyện chỗ nào; câu Part 1–2 có dòng nhắc "Chỉ nghe".
 
+### Phòng thi giống máy thi thật
+- **Listening chia đôi màn** như hệ thống thi thử trên máy của IIG: ảnh gọn ở bên trái, các ô (A)–(D) có vòng tròn chọn xếp dọc ở bên phải. Ảnh Part 1 không còn chiếm hết màn và đẩy đáp án xuống dưới; cả câu nằm trong một màn, không phải cuộn.
+- Part 3–4 có hình thì hình đứng yên bên trái, ba câu cuộn riêng bên phải.
+- **Mark item for review** ở góc trái dưới, **Review, Back, Next** ở góc phải dưới. Thanh trên đếm câu trên cả đề ("Question 147 of 200") và số câu đã trả lời. Nút chỉ có khi Luyện (Dừng, Nghe lại, tốc độ) gom ở giữa thanh dưới.
+- Sửa dòng "Đang phát · câu 1" dính vào tiêu đề câu; thông báo có bài mới không còn hiện đè lên phòng thi.
+
+### Từ điển Hình ảnh
+- **Sách 4800 từ:** không vẽ thêm mũi tên chồng lên mũi tên in sẵn trong sách; chọn một từ thì đúng vật của từ đó sáng lên, phần tranh còn lại chỉ tối nhẹ.
+- **Sách Oxford:** đường gấp khúc thay bằng một nét cong mảnh, dừng cách hình một khoảng nhỏ, không cắt qua chữ hay số của từ khác.
+- **Đổi từ êm hơn:** chỗ cũ tắt dần trong khi chỗ mới sáng dần, nét nối chạy từ chữ tới hình; trang không còn chớp sáng. Mức chuyển động "nhẹ" và "tắt" vẫn được tôn trọng.
+- Bỏ nhãn tên từ đè lên chữ bên cạnh.
+
 ### Nói & Viết
 - **Luyện nối tiếp nhiều đề:** chọn 2–10 đề Speaking hoặc Writing ở thư viện rồi làm lần lượt. Phòng luyện ghi "Đề 2 trên 5"; nộp xong bạn bấm Sang đề tiếp theo hoặc Dừng ở đây, Nhịp không tự nhảy. Rời trang rồi quay lại vẫn làm tiếp được, tới khi đóng thẻ trình duyệt.
 - **Danh sách đề lên đầu trang;** phần thêm đề gọn thành nút Thêm đề. Kéo thả tệp vào bất cứ đâu trên trang đều nhận.
