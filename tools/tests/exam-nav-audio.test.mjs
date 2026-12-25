@@ -500,7 +500,7 @@ test('Trang thi: đang dừng thì thao tác tay chỉ đặt chỗ (giữ dừn
 });
 
 // ---------- Thanh công cụ, Directions của phiếu trả lời, nút Ẩn giờ ----------
-test('Thanh công cụ: Luyện có một cụm Dừng / Nghe lại / Lùi 5 giây ngay trên thanh (không lặp trong thân màn); Thi thật, màn đáp án không có; Directions của phiếu trả lời có tiếng Việt; Ẩn giờ ≥ 24 px', () => {
+test('Thanh công cụ: Luyện có một cụm Dừng / Nghe lại / Lùi 5 giây gom ở thanh dưới, không chen vào thanh trên (không lặp trong thân màn); Thi thật, màn đáp án không có; Directions của phiếu trả lời có tiếng Việt; Ẩn giờ ≥ 24 px', () => {
   const T = load(['js/features/shared/views.js', 'js/features/exam.js'], {
     'js/features/exam.js': '  TA.__exam = { attach(id) { ui = fresh(id); ui.attached = true; } };',
   });
@@ -513,12 +513,17 @@ test('Thanh công cụ: Luyện có một cụm Dừng / Nghe lại / Lùi 5 gi�
     T.__exam.attach(ex.id);
     return String(page.render({ state: s, params: { id: ex.id }, query: {} }));
   };
-  const split = (out) => { const k = out.indexOf('</header>'); return [out.slice(0, k), out.slice(k)]; };
+  // [thanh trên + thanh dưới, thân màn]; head: chỉ thanh trên (nút băng không nằm ở đó)
+  const split = (out) => { const h = out.indexOf('</header>'); const f = out.indexOf('<footer class="exam-foot">'); return [out.slice(0, h) + out.slice(f), out.slice(h, f)]; };
+  const head = (out) => out.slice(0, out.indexOf('</header>'));
   const count = (str, re) => (str.match(re) || []).length;
   const E = T.exam;
   // Đề trên màn hình (một tệp liền), Luyện, câu 1
   const K = trackExam();
-  let [bar, body] = split(show(K, E.next(E.begin(K, { mode: 'luyen', now: Date.now() }), K)));
+  const kOut = show(K, E.next(E.begin(K, { mode: 'luyen', now: Date.now() }), K));
+  let [bar, body] = split(kOut);
+  assert.doesNotMatch(head(kOut), /exam-transport|data-action="audio-/, 'thanh trên không có nút băng');
+  assert.ok(kOut.indexOf('exam-transport') > kOut.indexOf('<footer class="exam-foot">'), 'nút băng ở thanh dưới');
   assert.match(bar, /<span class="exam-transport" role="group" aria-label="Điều khiển băng">/);
   assert.match(bar, /data-action="audio-toggle">Dừng<\/button>/);
   assert.match(bar, /data-action="audio-replay" aria-label="Nghe lại màn này" title="Nghe lại màn này">Nghe lại<\/button>/);

@@ -2,7 +2,8 @@
  * Phòng thi, kiểu phiếu trả lời: thanh công cụ luôn đúng câu hiện tại (js/features/exam.js: patchCurrent vẽ lại thanh từ barView).
  * Trên phiếu, con trỏ đổi mà không vẽ lại cả trang (phím A–D tô đáp án rồi tự sang câu sau, bấm số câu trên phiếu, băng chuyển câu),
  * nên trước đây thanh công cụ giữ nguyên: nút Back chỉ hiện (hoặc mất) sau một lần vẽ lại trang. Kiểm trong vm: thanh vẽ lại sau mỗi
- * lần con trỏ đổi, không vẽ lại cả trang, và giống hệt phần đầu của một lần vẽ đầy đủ ở cùng trạng thái.
+ * lần con trỏ đổi, không vẽ lại cả trang, và giống hệt phần đầu của một lần vẽ đầy đủ ở cùng trạng thái. Back, Next, Review nằm ở thanh dưới
+ * (.exam-foot, như màn thi thật): cũng vẽ lại tại chỗ cùng lúc.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -62,7 +63,8 @@ function pageFor(nos, mode, opts) {
   const page = T.registry.pages().find((p) => p.id === 'exam');
   const handlers = {};
   const bar = { html: null, sets: 0, set outerHTML(v) { this.html = String(v); this.sets += 1; }, get outerHTML() { return this.html; } };
-  const root = { querySelector: (sel) => (sel === '.exam-bar' ? bar : null), querySelectorAll: () => [] };
+  const foot = { html: null, sets: 0, set outerHTML(v) { this.html = String(v); this.sets += 1; }, get outerHTML() { return this.html; } };
+  const root = { querySelector: (sel) => (sel === '.exam-bar' ? bar : sel === '.exam-foot' ? foot : null), querySelectorAll: () => [] };
   const ctx = {
     state: s, params: { id: ex.id }, query: {}, rerenders: 0,
     on: (ev, sel, fn) => { handlers[`${ev} ${sel}`] = fn; }, cleanup() {}, navigate() {}, setQuery() {},
@@ -75,18 +77,19 @@ function pageFor(nos, mode, opts) {
   const idxOf = (no) => E.items(ex).find((x) => x.no === no).idx;
   const click = (sel, dataset = {}) => handlers[`click ${sel}`]({}, { dataset, closest: () => null, setAttribute() {} });
   return {
-    T, E, ex, ctx, bar,
+    T, E, ex, ctx, bar, foot,
     cmd: (c) => click('[data-cmd]', { cmd: c }),
     goto: (no) => click('[data-goto]', { goto: String(idxOf(no)) }),
     answer: (no, opt) => click('[data-answer]', { answer: `q${no}`, opt: String(opt) }),
     press: (key) => keys[keys.length - 1]({ key, ctrlKey: false, metaKey: false, altKey: false, defaultPrevented: false, target: null, preventDefault() {} }),
     where: () => { const r = ex.examRun; return `${r.phase}:${r.phase === 'directions' ? `P${r.part}` : E.items(ex)[r.idx].no}`; },
     /** Thanh công cụ của một lần vẽ đầy đủ ở trạng thái hiện tại. */
+    fullFoot: () => { const out = String(page.render({ state: s, params: { id: ex.id }, query: {} })); return out.slice(out.indexOf('<footer class="exam-foot">'), out.indexOf('</footer>') + '</footer>'.length); },
     fullBar: () => { const out = String(page.render({ state: s, params: { id: ex.id }, query: {} })); return out.slice(out.indexOf('<header class="exam-bar">'), out.indexOf('</header>') + '</header>'.length); },
   };
 }
-/** Bỏ chữ đồng hồ (hai lần vẽ cách nhau vài mili giây có thể khác giây). */
-const noClock = (h) => String(h).replace(/(data-exam-clock data-mode="(?:down|up)">)[0-9:]+/g, '$1');
+/** Bỏ chữ đồng hồ (hai lần vẽ cách nhau vài mili giây có thể khác giây) và số câu đã trả lời (do patchRun sửa tại chỗ, không do thanh vẽ lại). */
+const noClock = (h) => String(h).replace(/(data-exam-clock data-mode="(?:down|up)">)[0-9:]+/g, '$1').replace(/(data-answered-count>)\d+/g, '$1');
 const hasBack = (h) => /data-cmd="prev"/.test(h);
 const position = (h) => (/Question (\d+) of (\d+)/.exec(h) || []).slice(1).join('/');
 
@@ -96,7 +99,7 @@ test('Phiếu trả lời, phần Reading (Thi thật): tô đáp án bằng ph�
   P.cmd('next');   // Directions → câu 101: đổi màn nên trang vẽ lại như cũ
   assert.equal(P.where(), 'reading:101');
   const rerenders = P.ctx.rerenders;
-  assert.ok(!hasBack(P.fullBar()), 'câu đầu của phần: chưa có Back');
+  assert.ok(!hasBack(P.fullFoot()), 'câu đầu của phần: chưa có Back');
 
   // phím B: tô câu 101, con trỏ sang câu 102
   P.press('b');
@@ -104,7 +107,9 @@ test('Phiếu trả lời, phần Reading (Thi thật): tô đáp án bằng ph�
   assert.equal(P.ex.examRun.answers.q101.chosen, 1);
   assert.equal(P.ctx.rerenders, rerenders, 'không vẽ lại cả trang');
   assert.equal(P.bar.sets, 1, 'thanh công cụ vẽ lại một lần');
-  assert.ok(hasBack(P.bar.html), 'Back hiện ngay, không đợi lần vẽ lại sau');
+  assert.ok(hasBack(P.foot.html), 'Back (thanh dưới) hiện ngay, không đợi lần vẽ lại sau');
+  assert.equal(P.foot.sets, 1, 'thanh dưới vẽ lại một lần');
+  assert.equal(P.foot.html, P.fullFoot(), 'thanh dưới giống hệt một lần vẽ đầy đủ');
   assert.equal(position(P.bar.html), '2/5');
   assert.match(P.bar.html, /<span class="exam-bar__part">Part 5<\/span>/);
   assert.equal(noClock(P.bar.html), noClock(P.fullBar()), 'giống hệt thanh của một lần vẽ đầy đủ');
@@ -113,24 +118,24 @@ test('Phiếu trả lời, phần Reading (Thi thật): tô đáp án bằng ph�
   P.press('c');
   P.press('d');
   assert.equal(P.where(), 'reading:104');
-  assert.deepEqual([P.bar.sets, position(P.bar.html), hasBack(P.bar.html)], [3, '4/5', true]);
+  assert.deepEqual([P.bar.sets, position(P.bar.html), hasBack(P.foot.html)], [3, '4/5', true]);
   assert.equal(noClock(P.bar.html), noClock(P.fullBar()));
 
   // bấm số câu đầu trên phiếu: con trỏ về câu 101, Back mất
   P.goto(101);
   assert.equal(P.where(), 'reading:101');
-  assert.deepEqual([P.bar.sets, position(P.bar.html), hasBack(P.bar.html)], [4, '1/5', false]);
+  assert.deepEqual([P.bar.sets, position(P.bar.html), hasBack(P.foot.html)], [4, '1/5', false]);
   assert.equal(noClock(P.bar.html), noClock(P.fullBar()));
   // bấm số câu giữa: Back có lại; nút Back, Next, phím N vẫn chạy và thanh đi theo
   P.goto(103);
-  assert.deepEqual([position(P.bar.html), hasBack(P.bar.html)], ['3/5', true]);
+  assert.deepEqual([position(P.bar.html), hasBack(P.foot.html)], ['3/5', true]);
   P.cmd('prev');
-  assert.deepEqual([P.where(), position(P.bar.html), hasBack(P.bar.html)], ['reading:102', '2/5', true]);
+  assert.deepEqual([P.where(), position(P.bar.html), hasBack(P.foot.html)], ['reading:102', '2/5', true]);
   P.press('p');
-  assert.deepEqual([P.where(), position(P.bar.html), hasBack(P.bar.html)], ['reading:101', '1/5', false]);
+  assert.deepEqual([P.where(), position(P.bar.html), hasBack(P.foot.html)], ['reading:101', '1/5', false]);
   P.press('n');
   P.cmd('next');
-  assert.deepEqual([P.where(), position(P.bar.html), hasBack(P.bar.html)], ['reading:103', '3/5', true]);
+  assert.deepEqual([P.where(), position(P.bar.html), hasBack(P.foot.html)], ['reading:103', '3/5', true]);
   assert.equal(P.ctx.rerenders, rerenders, 'cả chuỗi thao tác không vẽ lại trang');
   assert.equal(noClock(P.bar.html), noClock(P.fullBar()));
 });
@@ -161,14 +166,14 @@ test('Phiếu trả lời, phần Listening (Luyện): Back hiện khi con trỏ
   const rerenders = L.ctx.rerenders;
   L.press('b');                                // câu 2 → câu 3: cùng màn của cùng phần, vẽ lại tại chỗ
   assert.equal(L.where(), 'listening:3');
-  assert.deepEqual([L.ctx.rerenders, L.bar.sets, hasBack(L.bar.html), position(L.bar.html)], [rerenders, 1, true, '3/5']);
+  assert.deepEqual([L.ctx.rerenders, L.bar.sets, hasBack(L.foot.html), position(L.bar.html)], [rerenders, 1, true, '3/5']);
   assert.equal(noClock(L.bar.html), noClock(L.fullBar()));
   L.goto(1);
-  assert.deepEqual([L.where(), L.bar.sets, hasBack(L.bar.html), position(L.bar.html)], ['listening:1', 2, false, '1/5']);
+  assert.deepEqual([L.where(), L.bar.sets, hasBack(L.foot.html), position(L.bar.html)], ['listening:1', 2, false, '1/5']);
   assert.equal(noClock(L.bar.html), noClock(L.fullBar()));
   L.goto(7);                                   // sang Part 2: Part trên thanh đổi theo
   assert.match(L.bar.html, /<span class="exam-bar__part">Part 2<\/span>/);
-  assert.deepEqual([hasBack(L.bar.html), position(L.bar.html)], [true, '4/5']);
+  assert.deepEqual([hasBack(L.foot.html), position(L.bar.html)], [true, '4/5']);
 
   const Z = pageFor([1, 2, 3, 7, 8], 'that', { id: 'nghe-that', scope: 'L' });
   Z.press('a');
@@ -177,6 +182,6 @@ test('Phiếu trả lời, phần Listening (Luyện): Back hiện khi con trỏ
   Z.goto(7);
   assert.equal(Z.where(), 'listening:7');
   assert.equal(Z.ctx.rerenders, z);
-  assert.deepEqual([hasBack(Z.bar.html), position(Z.bar.html)], [false, '4/5'], 'Thi thật: luật không cho lùi trong phần nghe');
+  assert.deepEqual([hasBack(Z.foot.html), position(Z.bar.html)], [false, '4/5'], 'Thi thật: luật không cho lùi trong phần nghe');
   assert.equal(noClock(Z.bar.html), noClock(Z.fullBar()));
 });

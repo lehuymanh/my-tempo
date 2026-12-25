@@ -48,6 +48,13 @@
     6: 'Chọn từ, cụm từ hoặc câu điền vào chỗ trống trong đoạn văn.',
     7: 'Đọc các văn bản (e-mail, thông báo, bài báo, tin nhắn…) rồi trả lời các câu hỏi theo sau.',
   };
+  // Một dòng chỉ dẫn trên khung trái của phần nghe, như màn thi thật (diễn đạt lại ngắn gọn)
+  const LISTEN_DIR = {
+    1: 'Select the one statement that best describes what you see in the picture.',
+    2: 'Select the best response to the question or statement.',
+    3: 'Select the best response to each question.',
+    4: 'Select the best response to each question.',
+  };
   const FILTERS = [['all', 'Tất cả'], ['wrong', 'Sai'], ['blank', 'Bỏ trống'], ['marked', 'Đã đánh dấu']];
 
   // ---------- Trạng thái giao diện (không lưu): bài nào đang mở, đã bấm Bắt đầu / Tiếp tục chưa ----------
@@ -274,8 +281,8 @@
   }
 
   /**
-   * Luyện (hoặc luật cho dừng băng): Dừng/Phát tiếp, Nghe lại màn này, Lùi 5 giây trên thanh công cụ, cạnh Volume: luôn thấy được khi
-   * đang nghe, kể cả ở màn hẹp khi phiếu trả lời đóng thành ngăn kéo; chỉ một chỗ nên màn rộng không lặp. Màn đáp án Part, băng đã
+   * Luyện (hoặc luật cho dừng băng): Dừng/Phát tiếp, Nghe lại màn này, Lùi 5 giây ở thanh dưới (giữa), không chen vào thanh trên của
+   * màn thi thật: luôn thấy được khi đang nghe, kể cả ở màn hẹp khi phiếu trả lời đóng thành ngăn kéo; chỉ một chỗ nên màn rộng không lặp. Màn đáp án Part, băng đã
    * hết, lỗi tệp, chờ bấm phát tiếp: không có.
    */
   /**
@@ -309,37 +316,51 @@
     </span>`;
   }
 
+  /** Nút điều hướng của màn hiện tại (Back chỉ có khi lùi được, Review chỉ ở Reading): dùng cho thanh dưới. */
+  function navState(ex, run, plan) {
+    const R = X.rules(ex, run.mode);
+    return {
+      nextOk: X.canNext(run, ex, ui.audioError ? NO_AUDIO : plan),
+      prevOk: X.canPrev(run, ex),
+      reviewOk: run.section === 'reading' && R.readingReview && ['reading', 'directions'].includes(run.phase),
+    };
+  }
+
+  /**
+   * Thanh trên một hàng như màn thi thật: trái Thoát (nhỏ) và Part; giữa "Listening · Question k of n" (cụm: "Questions a–b of n");
+   * phải âm lượng (phần nghe), số câu đã trả lời, đồng hồ, Finish test. Back, Next, Review ở thanh dưới (footView).
+   */
   function barView(ex, run, its, plan, sheet, now) {
     const it = its[run.idx];
     const reading = run.section === 'reading';
     const tickNow = X.tick(run, now);
-    const pos = X.position(run, ex);
-    const R = X.rules(ex, run.mode);
     const showPos = ['listening', 'reading'].includes(run.phase) || (sheet && run.phase === 'directions');
     const where = run.phase === 'review' ? 'Review' : run.phase === 'partcheck' ? `Part ${run.part}: đáp án` : `Part ${run.part || (it && it.part) || '–'}`;
-    const nextOk = X.canNext(run, ex, ui.audioError ? NO_AUDIO : plan);
-    const prevOk = X.canPrev(run, ex);
-    const reviewOk = reading && R.readingReview && ['reading', 'directions'].includes(run.phase);
     const finishOk = run.phase !== 'confirm' && X.requestFinish(run, ex) !== run;
+    const span = !sheet && !reading && run.phase === 'listening' ? X.screenIdxs(its, run.idx) : [run.idx];
+    const k1 = X.position({ ...run, idx: span[0] }, ex);
+    const k2 = X.position({ ...run, idx: span[span.length - 1] }, ex);
+    const label = k1.k === k2.k ? `Question ${k1.k} of ${k1.n}` : `Questions ${k1.k}–${k2.k} of ${k1.n}`;
+    const rows = its.filter((x) => x.section === run.section);
+    const answered = rows.filter((x) => (run.answers || {})[x.id]).length;
     return html`<header class="exam-bar">
-      <div class="exam-bar__where">
-        <span class="exam-bar__section">${reading ? 'Reading' : 'Listening'}</span>
+      <div class="exam-bar__lead">
+        <button type="button" class="exam-btn exam-btn--quiet exam-btn--exit" data-action="exit" title="Rời phòng thi; lần thi được giữ để làm tiếp">Thoát</button>
         <span class="exam-bar__part">${where}</span>
-        ${showPos ? html`<span class="exam-bar__count" data-exam-position>Question ${pos.k} of ${pos.n}</span>` : ''}
         ${run.mode === 'luyen' ? html`<span class="exam-bar__mode">Luyện</span>` : ''}
         ${run.mode === 'luyen' && run.parts ? html`<span class="exam-bar__mode">${X.scopeLabel(run.parts)}</span>` : ''}
       </div>
+      <div class="exam-bar__where">
+        <span class="exam-bar__section">${reading ? 'Reading' : 'Listening'}</span>
+        ${showPos ? html`<span class="exam-bar__count" data-exam-position>${label}</span>` : ''}
+      </div>
       <div class="exam-bar__tools">
-        ${reading || tickNow.remaining != null ? clockView(run, tickNow) : ''}
         ${reading ? '' : html`<span class="exam-bar__audio">
           <label class="exam-volume"><span class="exam-volume__label">Volume</span><input type="range" min="0" max="1" step="0.1" value="${volume()}" data-exam-volume aria-label="Âm lượng"></label>
-          ${transportView(ex, run, plan)}
         </span>`}
-        ${reviewOk ? html`<button type="button" class="exam-btn" data-cmd="review" aria-keyshortcuts="R">Review</button>` : ''}
-        ${prevOk ? html`<button type="button" class="exam-btn" data-cmd="prev" aria-keyshortcuts="P ArrowLeft">Back</button>` : ''}
-        ${nextOk ? html`<button type="button" class="exam-btn exam-btn--next" data-cmd="next" aria-keyshortcuts="N ArrowRight">Next</button>` : ''}
+        <span class="exam-bar__answered"><span class="exam-bar__answered-label">Đã trả lời </span><b data-answered-count>${answered}</b>/${rows.length}</span>
+        ${reading || tickNow.remaining != null ? clockView(run, tickNow) : ''}
         ${finishOk ? html`<button type="button" class="exam-btn exam-btn--finish" data-cmd="ask">Finish test</button>` : ''}
-        <button type="button" class="exam-btn exam-btn--quiet" data-action="exit" title="Rời phòng thi; lần thi được giữ để làm tiếp">Thoát</button>
       </div>
     </header>`;
   }
@@ -388,7 +409,7 @@
   }
 
   /** Một câu: số câu, ảnh, đề, nhóm lựa chọn (Part 1–2 và câu chỉ có số lựa chọn: chỉ chữ cái, như đề thật). */
-  function questionView(ex, run, it, { multi = false, locked = false, playing = false } = {}) {
+  function questionView(ex, run, it, { multi = false, locked = false, playing = false, withImg = true } = {}) {
     const q = it.q;
     const n = X.optionCount(q);
     const a = (run.answers || {})[q.id];
@@ -402,7 +423,7 @@
     const struck = luyen ? (run.struck && run.struck[q.id]) || [] : [];
     return html`<section class="exam-q" data-qgroup="${q.id}" aria-labelledby="${hid}" ${playing ? 'data-playing' : ''}>
       ${multi ? html`<h3 class="exam-q__no" id="${hid}">Câu ${it.no}</h3>` : html`<h2 class="exam-q__no" id="${hid}" data-exam-heading tabindex="-1">Câu ${it.no}</h2>`}
-      ${img ? html`<img class="exam-q__img" src="${img}" alt="Tranh câu ${it.no}">` : ''}
+      ${img && withImg ? html`<img class="exam-q__img" src="${img}" alt="Tranh câu ${it.no}">` : ''}
       ${q.prompt && !spoken ? html`<div class="exam-q__prompt prose" lang="en">${TA.markdown.render(q.prompt)}</div>` : ''}
       ${spoken ? html`<p class="exam-q__hint xs muted" id="${hint}">${X.spokenHint(n)}</p>` : ''}
       <div class="options exam-options${letters ? ' exam-options--letters' : ''}" role="radiogroup" aria-labelledby="${hid}"${spoken ? TA.h.raw(` aria-describedby="${hint}"`) : ''}>
@@ -410,13 +431,20 @@
           <span class="option__key">${LETTERS[i]}</span>${letters ? '' : html`<span lang="en">${q.options[i] || ''}</span>`}${luyen ? html`<span class="sr-only" data-struck-note>${struck.includes(i) ? ' (đã loại)' : ''}</span>` : ''}
         </button>`)}
       </div>
-      ${luyen ? strikeRow(q, n, chosen, struck) : ''}
-      ${luyen ? html`<label class="check exam-confident"><input type="checkbox" data-confident="${q.id}" ${(run.confident || []).includes(q.id) ? 'checked' : ''}> Mình chắc chắn <kbd>S</kbd></label>` : ''}
+      ${luyen ? html`<div class="exam-extras">
+        ${strikeRow(q, n, chosen, struck)}
+        <label class="check exam-confident"><input type="checkbox" data-confident="${q.id}" ${(run.confident || []).includes(q.id) ? 'checked' : ''}> Mình chắc chắn <kbd>S</kbd></label>
+      </div>` : ''}
       ${scriptSlot(run, it, chosen, locked)}
       ${locked ? html`<p class="exam-note">Đã xem đáp án Part ${it.part}: câu này đã khoá.</p>` : ''}
     </section>`;
   }
 
+  /**
+   * Phần nghe, hai khung như màn thi thật. Trái: một dòng chỉ dẫn, dòng trạng thái băng, rồi ảnh Part 1 hoặc hình của cụm Part 3–4
+   * (gọn trong khung, giữ tỉ lệ). Phải: số câu và các ô A–D xếp dọc (Part 3–4: ba câu của cụm, khung cuộn riêng). Câu không có hình
+   * (Part 3–4 chỉ chữ) không để nửa trái trống: một cột giữa, chỉ dẫn ở đầu.
+   */
   function listeningView(ex, run, its, plan, playing = new Set()) {
     const group = X.screenIdxs(its, run.idx).map((i) => its[i]);
     const first = group[0];
@@ -425,14 +453,29 @@
     const graphic = psg ? X.mediaSrc(psg.image) : '';
     const multi = group.length > 1;
     const locked = (run.checked || []).includes(first.part);
+    // Part 1: ảnh của câu nằm ở khung trái (questionView không vẽ lại ở khung phải)
+    const photo = !multi ? X.mediaSrc(first.q.image) : '';
+    const pic = graphic || photo;
+    const altText = graphic ? (psg.title || 'Hình đi kèm đoạn nghe') : `Tranh câu ${first.no}`;
+    const solo = multi && !pic;
     // Băng tự chuyển màn: hướng dẫn của Part mới (đang phát trong băng) hiện gọn ở đầu màn đầu tiên của Part
     const startsPart = !!its[first.idx - 1] && its[first.idx - 1].part !== first.part;
-    return html`
-      ${startsPart && X.audioDriven(plan) && DIRECTIONS[first.part] ? html`<details class="exam-dir-note"><summary>Part ${first.part}: ${PART_EN[first.part]} · Directions</summary><p lang="en">${DIRECTIONS[first.part]}</p></details>` : ''}
-      ${listenControls(ex, run, plan)}
-      ${multi ? html`<h2 class="exam-screen__title" data-exam-heading tabindex="-1">Câu ${first.no}–${last.no}</h2>` : ''}
-      ${graphic ? html`<figure class="exam-graphic"><img src="${graphic}" alt="${psg.title || 'Hình đi kèm đoạn nghe'}"></figure>` : ''}
-      <div class="exam-group${multi ? ' exam-group--multi' : ''}">${group.map((it) => questionView(ex, run, it, { multi, locked, playing: playing.has(it.idx) }))}</div>`;
+    const dir = html`<p class="exam-split__dir" lang="en">${LISTEN_DIR[first.part] || ''}</p>`;
+    const note = startsPart && X.audioDriven(plan) && DIRECTIONS[first.part]
+      ? html`<details class="exam-dir-note"><summary>Part ${first.part}: ${PART_EN[first.part]} · Directions</summary><p lang="en">${DIRECTIONS[first.part]}</p></details>` : '';
+    const questions = html`${multi ? html`<h2 class="exam-screen__title" data-exam-heading tabindex="-1">Câu ${first.no}–${last.no}</h2>` : ''}
+      <div class="exam-group${multi ? ' exam-group--multi' : ''}">${group.map((it) => questionView(ex, run, it, { multi, locked, playing: playing.has(it.idx), withImg: false }))}</div>`;
+    if (solo) {
+      return html`<div class="exam-split exam-split--solo">${dir}${note}${listenControls(ex, run, plan)}${questions}</div>`;
+    }
+    return html`<div class="exam-split">
+      <section class="exam-split__left" aria-label="Chỉ dẫn và hình">
+        ${dir}${note}
+        <div class="exam-split__status">${listenControls(ex, run, plan)}</div>
+        ${pic ? html`<figure class="exam-split__figure">${graphic ? html`<img src="${pic}" alt="${altText}">` : html`<img class="exam-q__img" src="${pic}" alt="${altText}">`}</figure>` : ''}
+      </section>
+      <section class="exam-split__right" aria-label="Câu hỏi">${questions}</section>
+    </div>`;
   }
 
   function readingView(ex, run, its) {
@@ -670,17 +713,25 @@
     </div>`;
   }
 
-  function footView(run, its) {
+  /**
+   * Thanh dưới như màn thi thật: trái "Mark item for review" (Reading), phải Review, Back, Next (chỉ hiện khi được phép); giữa là nút
+   * băng của Luyện (gom gọn ở đây, không có ở Thi thật) hoặc dòng phím tắt.
+   */
+  function footView(ex, run, its, plan) {
     const it = its[run.idx];
-    const rows = its.filter((x) => x.section === run.section);
-    const answered = rows.filter((x) => (run.answers || {})[x.id]).length;
     const markOk = run.section === 'reading' && run.phase === 'reading';
     const marked = !!it && (run.marked || []).includes(it.id);
+    const { nextOk, prevOk, reviewOk } = navState(ex, run, plan);
+    const transport = run.section === 'listening' ? transportView(ex, run, plan) : '';
     return html`<footer class="exam-foot">
-      ${markOk ? html`<button type="button" class="exam-mark" role="checkbox" aria-checked="${marked}" data-cmd="mark" aria-keyshortcuts="M">
-        <span class="exam-mark__box" aria-hidden="true" data-mark-box>${marked ? TA.icon('check') : ''}</span>Mark item for review</button>` : html`<span></span>`}
-      <span class="exam-foot__keys" aria-hidden="true"><kbd>A</kbd>–<kbd>D</kbd> chọn · <kbd>N</kbd> câu sau${run.section === 'reading' ? html` · <kbd>P</kbd> câu trước · <kbd>M</kbd> đánh dấu · <kbd>R</kbd> Review` : ''}</span>
-      <span class="exam-foot__count">Đã trả lời <b data-answered-count>${answered}</b>/${rows.length}</span>
+      <div class="exam-foot__start">${markOk ? html`<button type="button" class="exam-mark" role="checkbox" aria-checked="${marked}" data-cmd="mark" aria-keyshortcuts="M">
+        <span class="exam-mark__box" aria-hidden="true" data-mark-box>${marked ? TA.icon('check') : ''}</span>Mark item for review</button>` : ''}</div>
+      <div class="exam-foot__mid">${transport || html`<span class="exam-foot__keys" aria-hidden="true"><kbd>A</kbd>–<kbd>D</kbd> chọn · <kbd>N</kbd> câu sau${run.section === 'reading' ? html` · <kbd>P</kbd> câu trước · <kbd>M</kbd> đánh dấu · <kbd>R</kbd> Review` : ''}</span>`}</div>
+      <div class="exam-foot__nav">
+        ${reviewOk ? html`<button type="button" class="exam-btn exam-btn--nav" data-cmd="review" aria-keyshortcuts="R">Review</button>` : ''}
+        ${prevOk ? html`<button type="button" class="exam-btn exam-btn--nav" data-cmd="prev" aria-keyshortcuts="P ArrowLeft">Back</button>` : ''}
+        ${nextOk ? html`<button type="button" class="exam-btn exam-btn--nav exam-btn--next" data-cmd="next" aria-keyshortcuts="N ArrowRight">Next</button>` : ''}
+      </div>
     </footer>`;
   }
 
@@ -701,7 +752,7 @@
       <div class="exam-frame"${confirm ? ' inert' : ''}>
         ${barView(ex, run, its, plan, sheet, now)}
         <div class="exam-body">${body}</div>
-        ${footView(run, its)}
+        ${footView(ex, run, its, plan)}
       </div>
       ${confirm ? confirmView(run, its, now) : ''}
     </div>`;
@@ -1589,8 +1640,8 @@
           h.textContent = `Câu ${cur.no} · Part ${cur.part || '–'}`;
           if (!draggingVolume) h.focus({ preventScroll: true });
         }
-        // Thanh công cụ đi theo câu hiện tại (tô đáp án tự sang câu sau, bấm số câu, băng chuyển câu): Part, "Question k of n" và
-        // các nút phụ thuộc câu (Back chỉ có khi lùi được) vá tại chỗ, GIỮ NGUYÊN DOM thanh âm lượng (.exam-volume) đang kéo
+        // Thanh trên và thanh dưới đi theo câu hiện tại (tô đáp án tự sang câu sau, bấm số câu, băng chuyển câu): Part, "Question k of n",
+        // Finish test, và Back, Next, Review (Back chỉ có khi lùi được) vá tại chỗ, GIỮ NGUYÊN DOM thanh âm lượng (.exam-volume) đang kéo
         const bar = root.querySelector('.exam-bar');
         if (bar) {
           const nextHtml = String(barView(get(), r, its, plan, sheet, Date.now()));
@@ -1599,9 +1650,11 @@
             tpl.innerHTML = nextHtml;
             const nextBar = tpl.firstElementChild;
             if (nextBar) {
-              const curWhere = bar.querySelector('.exam-bar__where');
-              const nextWhere = nextBar.querySelector('.exam-bar__where');
-              if (curWhere && nextWhere) curWhere.innerHTML = nextWhere.innerHTML;
+              for (const cls of ['.exam-bar__lead', '.exam-bar__where']) {
+                const c = bar.querySelector(cls);
+                const n = nextBar.querySelector(cls);
+                if (c && n) c.innerHTML = n.innerHTML;
+              }
               const curTools = bar.querySelector('.exam-bar__tools');
               const nextTools = nextBar.querySelector('.exam-bar__tools');
               if (curTools && nextTools) {
@@ -1616,11 +1669,6 @@
                     if (before) curTools.insertBefore(node, curAudio);
                     else curTools.appendChild(node);
                   }
-                  const curTransport = curAudio.querySelector('.exam-transport');
-                  const nextTransport = nextAudio.querySelector('.exam-transport');
-                  if (curTransport && nextTransport) curTransport.replaceWith(nextTransport);
-                  else if (curTransport && !nextTransport) curTransport.remove();
-                  else if (!curTransport && nextTransport) curAudio.appendChild(nextTransport);
                 } else {
                   curTools.innerHTML = nextTools.innerHTML;
                 }
@@ -1630,6 +1678,8 @@
             bar.outerHTML = nextHtml;
           }
         }
+        const foot = root.querySelector('.exam-foot');
+        if (foot) foot.outerHTML = String(footView(get(), r, its, plan));
         patchRun(r);
         ui.lastKey = `${r.phase}|${r.section}|${cur.screen}|${r.part}`;
       }

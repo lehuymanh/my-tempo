@@ -775,7 +775,7 @@ test('Trang thi, đề mẫu phiếu trả lời: giới thiệu, thi dở, Dire
   assert.match(out, /<img src="content\/examples\/2026-10-12-vi-du-de-thi-thu\/media\/de\.png" alt="Đề thi/);
   assert.equal(count(out, /data-row=/g), 6);
   assert.equal(count(out, /data-answer="q7"/g), 3);
-  assert.match(text(out), /Listening Part 1 Question 1 of 6/);
+  assert.match(text(out), /Part 1 Listening Question 1 of 6/);
   assert.match(text(out), /Part 1: Photographs · Look at the picture/);
   // Listening: lựa chọn đã tô, câu hiện tại; Thi thật không có Finish test giữa phần nghe
   ex.examRun = E.answer(E.next(ex.examRun, ex), ex, 'q7', 0, Date.now());
@@ -787,7 +787,7 @@ test('Trang thi, đề mẫu phiếu trả lời: giới thiệu, thi dở, Dire
   // Reading: đồng hồ 75:00 luôn hiện, Review, Next, Finish test, Mark item for review góc dưới trái
   ex.examRun = E.next(E.startReading(ex.examRun, ex, Date.now()), ex);
   out = render(ex);
-  assert.match(text(out), /Reading Part 5 Question 1 of 4 75:00 Ẩn giờ Review Next Finish test/);
+  assert.match(text(out), /Part 5 Reading Question 1 of 4 .*75:00 Ẩn giờ Finish test.*Mark item for review.*Review Next/);
   assert.match(out, /role="timer"/);
   assert.match(out, /<button type="button" class="exam-mark" role="checkbox" aria-checked="false" data-cmd="mark"/);
   assert.equal(count(out, /data-row=/g), 4, 'phiếu Reading: 4 câu đọc');
@@ -859,7 +859,7 @@ test('Trang thi, bài nghe Part 1–4 trên màn hình: Part 1 ảnh + chữ cá
   out = render(L);
   assert.match(out, /data-action="audio-toggle"/);
   assert.match(out, /data-confident="q1"/);
-  assert.match(text(out), /Listening Part 1 Question 1 of 5 Luyện/);
+  assert.match(text(out), /Part 1 Luyện Listening Question 1 of 5/);
   L.examRun = E.next(L.examRun, L);
   out = render(L);
   assert.match(text(out), /Đáp án Part 1: Photographs Đúng 0\/1 câu có đáp án/);
@@ -897,13 +897,13 @@ test('Trang thi, Reading trên màn hình: Part 5 một câu; Part 6–7 chia đ
   let out = render(ex);
   assert.match(out, /class="quiz exam-reading"/);
   assert.match(text(out), /Câu 101 The report ___ due on Friday\. A is B are C be D been/);
-  assert.match(text(out), /Reading Part 5 Question 1 of 5 4:00/, 'bài ngắn không có exam: thời gian theo tỉ lệ');
+  assert.match(text(out), /Part 5 Reading Question 1 of 5 .*4:00/, 'bài ngắn không có exam: thời gian theo tỉ lệ');
   ex.examRun = E.next(E.next(ex.examRun, ex), ex); // Directions Part 6 → câu 131
   out = render(ex);
   assert.match(out, /class="quiz has-passage exam-reading"/);
   assert.match(out, /class="card quiz__passage exam-passage" data-keep="passage-memo" tabindex="0"/);
   assert.match(text(out), /New time-tracking system/);
-  assert.match(text(out), /Reading Part 6 Question 2 of 5/);
+  assert.match(text(out), /Part 6 Reading Question 2 of 5/);
   assert.match(out, /data-cmd="prev"/);
 });
 
