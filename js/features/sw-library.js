@@ -26,7 +26,7 @@
     ok: { icon: 'check', label: 'Ổn', cls: 'sw-cell--ok' },
     review: { icon: 'alert', label: 'Nên xem', cls: 'sw-cell--review' },
     pending: { icon: 'clock', label: 'Đang tách', cls: 'sw-cell--pending' },
-    missing: { icon: 'x', label: 'Thiếu điểm bắt đầu câu', cls: 'sw-cell--missing' },
+    missing: { icon: 'x', label: 'Thiếu chỗ bắt đầu câu', cls: 'sw-cell--missing' },
   };
 
   const foldText = (s) => TA.util.fold(s);
@@ -205,7 +205,7 @@
       statusLabel = total > 0 ? `Đang tách đề ${done}/${total}` : 'Đang tách đề…';
     } else if (!ready) {
       statusChip = 'chip--warn';
-      if (kind === 'video') statusLabel = 'Thiếu điểm bắt đầu câu';
+      if (kind === 'video') statusLabel = 'Thiếu chỗ bắt đầu câu';
       else if (kind === 'writing') statusLabel = 'Chưa đủ 8 câu';
       else statusLabel = 'Đề lỗi';
     } else if (e.counts && Number(e.counts.review) > 0) {
@@ -471,7 +471,7 @@
         <!-- GY-NV-1: danh sách đề là việc chính nên nằm trước; khối Thêm đề gập lại thành một nút, tự mở khi
              máy chưa có đề, khi đang có việc chạy, hoặc khi vừa chọn tệp (mountLibrary: openAdd) -->
         <details class="sw-add" data-sw-add>
-          <summary class="btn btn--primary sw-add__summary" title="Thêm đề video Speaking hoặc đề Writing">${TA.icon('plus')}Thêm đề</summary>
+          <summary class="btn btn--primary sw-add__summary" title="Thêm đề video Speaking hoặc đề Writing (kéo thả tệp vào trang cũng được)">${TA.icon('plus')}Thêm đề</summary>
           <div class="sw-add__body">${renderImportCards()}</div>
         </details>
         <section class="stack sw-library" data-sw-library>
@@ -1162,6 +1162,29 @@
 
     // ---- Writing import ----
     const writingCard = $('[data-sw-writing-import]');
+    // Thả tệp ở đâu trên trang cũng nhận (khối Thêm đề gập sẵn nên không còn chỗ thả riêng): mở khối ra, video đi
+    // đường tải video, còn lại đi đường Writing. preventDefault để trình duyệt không tự mở tệp.
+    // Thả lên thẻ video/Writing thì thẻ đã xử lý (defaultPrevented), bỏ qua ở đây.
+    const hasFiles = (e) => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
+    const onPageDragOver = (e) => { if (hasFiles(e)) e.preventDefault(); };
+    const onPageDrop = (e) => {
+      if (e.defaultPrevented || !hasFiles(e)) return;
+      e.preventDefault();
+      const files = Array.from(e.dataTransfer.files || []);
+      if (!files.length) return;
+      openAdd();
+      const first = files[0];
+      if (/^video\//.test(first.type || '') || /\.(mp4|webm|mov|mkv|m4v)$/i.test(first.name || '')) startVideoUpload(first);
+      else addWritingFiles(files);
+    };
+    if (typeof root.addEventListener === 'function') {
+      root.addEventListener('dragover', onPageDragOver);
+      root.addEventListener('drop', onPageDrop);
+      ctx.cleanup(() => {
+        root.removeEventListener('dragover', onPageDragOver);
+        root.removeEventListener('drop', onPageDrop);
+      });
+    }
     const writingInput = $('[data-sw-writing-file]');
     const writingList = $('[data-sw-writing-files]');
     const writingTitle = $('[data-sw-writing-title]');

@@ -195,7 +195,7 @@
                   <li><kbd>[</kbd> / <kbd>]</kbd> (hoặc <kbd>ư</kbd> / <kbd>ơ</kbd>): Đặt đầu / cuối Đoạn đề</li>
                   <li><kbd>A</kbd> / <kbd>Shift</kbd>+<kbd>A</kbd>: Đặt đầu / cuối Trả lời mẫu</li>
                   <li><kbd>T</kbd> / <kbd>Shift</kbd>+<kbd>T</kbd>: Đặt đầu / cuối Giáo viên chữa</li>
-                  <li><kbd>P</kbd>: Đặt điểm đồng hồ Chuẩn bị · <kbd>R</kbd>: Đặt điểm đồng hồ Đọc tài liệu (Q8)</li>
+                  <li><kbd>P</kbd>: Đặt lúc bắt đầu đếm giờ Chuẩn bị · <kbd>R</kbd>: Đặt lúc bắt đầu đếm giờ Đọc tài liệu (Q8)</li>
                   <li><kbd>Ctrl</kbd>+<kbd>Z</kbd>: Hoàn tác · <kbd>Ctrl</kbd>+<kbd>Y</kbd>: Làm lại · <kbd>?</kbd>: Bật/tắt bảng phím tắt</li>
                 </ul>
               </details>
@@ -721,7 +721,7 @@
         if (at == null) {
           return kind === 'prep_video_start'
             ? `Nếu video có đồng hồ chuẩn bị, tua tới lúc đồng hồ bắt đầu chạy rồi bấm nút trên; nếu không, app tự đếm ${targetS}s sau đoạn đề.`
-            : 'Nếu video có đoạn đọc tài liệu riêng (câu 8), đặt điểm đồng hồ đọc tài liệu bắt đầu chạy.';
+            : 'Nếu video có đoạn đọc tài liệu riêng (câu 8), đặt lúc bắt đầu đếm giờ đọc tài liệu.';
         }
         const play = kind === 'prep_video_start' ? (item.play || []).slice(-1) : (item.play || []);
         const plan = M.countdownPlan(play, at, targetS);
@@ -813,7 +813,7 @@
                 <button type="button" class="btn btn--ghost btn--sm" data-mk-cd-nudge="${kind}:-0.5">−0,5s</button>
                 <button type="button" class="btn btn--ghost btn--sm" data-mk-cd-nudge="${kind}:0.5">+0,5s</button>
                 <button type="button" class="btn btn--ghost btn--danger btn--sm" data-mk-cd-clear="${kind}">${TA.icon('x')}Xoá</button>` : ''}
-              <button type="button" class="btn btn--sm" data-mk-cd-set="${kind}">${TA.icon('flag')}Đặt điểm ${meta.label} (${keyHint}) ở đây</button>
+              <button type="button" class="btn btn--sm" data-mk-cd-set="${kind}">${TA.icon('flag')}Đặt lúc bắt đầu ${meta.label} (${keyHint}) ở đây</button>
             </div>
             <p class="xs ${warnTone ? 'sw-warn-text' : 'muted'} sw-mk-cd-info">${info}</p>
           </div>`;
@@ -896,7 +896,7 @@
             ${item.prep_s > 0 ? renderCountdownRow(item, 'prep_video_start', item.prep_s) : html`
               <div class="sw-mk-cd-row">
                 <p class="xs muted">Câu này đang đặt chuẩn bị 0s (video tự chạy phần chuẩn bị). Bấm nút bên dưới để chuyển sang đếm bù tự động:</p>
-                <button type="button" class="btn btn--sm" data-mk-cd-set="prep_video_start">${TA.icon('flag')}Đặt điểm Chuẩn bị (P) ở đây</button>
+                <button type="button" class="btn btn--sm" data-mk-cd-set="prep_video_start">${TA.icon('flag')}Đặt lúc bắt đầu Chuẩn bị (P) ở đây</button>
               </div>`}
           </div>
 

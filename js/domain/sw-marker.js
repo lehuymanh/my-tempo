@@ -247,7 +247,7 @@
   function setCountdown(draft, q, kind, time, structure) {
     const nq = Number(q);
     if (!draft || !draft.items || !COUNTDOWNS[kind]) {
-      return { ok: false, error: 'Loại điểm đồng hồ không hợp lệ.' };
+      return { ok: false, error: 'Loại lúc bắt đầu đếm giờ không hợp lệ.' };
     }
     const item = draft.items[String(nq)];
     if (!item) return { ok: false, error: `Không tìm thấy câu ${nq}.` };
@@ -262,7 +262,7 @@
     }
     const tn = Number(time);
     if (!Number.isFinite(tn) || tn < 0) {
-      return { ok: false, error: 'Thời gian điểm đồng hồ không hợp lệ.' };
+      return { ok: false, error: 'Thời gian bắt đầu đếm giờ không hợp lệ.' };
     }
     target[kind] = roundTime(tn);
     if (kind === 'prep_video_start' && Number(target.prep_s) === 0) {
@@ -509,11 +509,11 @@
 
       if (item.prep_video_start != null) {
         if (Number(item.prep_s) === 0) {
-          warnings.push(`Câu ${q}: có điểm đồng hồ Chuẩn bị nhưng thời gian chuẩn bị đang là 0s.`);
+          warnings.push(`Câu ${q}: có lúc bắt đầu đếm giờ Chuẩn bị nhưng thời gian chuẩn bị đang là 0s.`);
         } else {
           const pPlan = countdownPlan(item.play.slice(-1), item.prep_video_start, item.prep_s || getSpec(q, structure).prep_s);
           if (!pPlan) {
-            errors.push(`Câu ${q}: điểm đồng hồ Chuẩn bị (${fmtTime(item.prep_video_start)}) phải nằm trong đoạn đề cuối của câu.`);
+            errors.push(`Câu ${q}: lúc bắt đầu đếm giờ Chuẩn bị (${fmtTime(item.prep_video_start)}) phải nằm trong đoạn đề cuối của câu.`);
           } else if (pPlan.cutAt !== null) {
             warnings.push(`Câu ${q}: đồng hồ chuẩn bị trong video dài hơn chuẩn; ứng dụng sẽ dừng ở ${fmtTime(pPlan.cutAt)}.`);
           }
@@ -522,11 +522,11 @@
 
       if (item.reading_video_start != null) {
         if (q !== 8) {
-          warnings.push(`Câu ${q}: điểm đồng hồ Đọc tài liệu chỉ dùng cho câu 8.`);
+          warnings.push(`Câu ${q}: lúc bắt đầu đếm giờ Đọc tài liệu chỉ dùng cho câu 8.`);
         } else {
           const rPlan = countdownPlan(item.play, item.reading_video_start, readingS);
           if (!rPlan) {
-            errors.push(`Câu 8: điểm đồng hồ Đọc tài liệu (${fmtTime(item.reading_video_start)}) phải nằm trong một đoạn đề.`);
+            errors.push(`Câu 8: lúc bắt đầu đếm giờ Đọc tài liệu (${fmtTime(item.reading_video_start)}) phải nằm trong một đoạn đề.`);
           } else if (item.prep_video_start != null && Number(item.prep_s) > 0 && rPlan.segment === item.play.length - 1) {
             errors.push('Câu 8: Đọc tài liệu và Chuẩn bị phải nằm ở hai đoạn đề khác nhau.');
           } else if (rPlan.cutAt !== null) {

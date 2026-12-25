@@ -278,6 +278,32 @@ test('GY-NV-5: lý do nút Bắt đầu mờ ở phòng luyện Speaking (chưa 
 
 test('GY-NV-5: phòng luyện Writing có dòng lý do khi chưa chọn câu', () => {
   const src = read('js/features/sw-writing-practice.js');
-  assert.match(src, /data-sw-wr-begin[^`]*aria-describedby="sw-wr-begin-why"/);
   assert.match(src, /id="sw-wr-begin-why"[^>]*>Chưa chọn câu nào/);
+  // Chạy thật mẫu html`` của nút: thuộc tính phải ra đúng aria-describedby="sw-wr-begin-why", không bị thoát dấu nháy
+  const line = src.split('\n').find((l) => l.includes('data-sw-wr-begin ') && l.includes('selectedQs.size'));
+  assert.ok(line, 'có dòng nút Bắt đầu');
+  const tpl = line.match(/`<button[\s\S]*$/) || line.match(/<button[^]*$/);
+  const ctx = vm.createContext({ window: {}, document: {} });
+  ctx.window = ctx;
+  for (const f of ['js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js']) vm.runInContext(read(f), ctx, { filename: f });
+  const html = ctx.TA.h.html;
+  const render = (n) => String(vm.runInNewContext(`(html, selectedQs) => html\`${tpl[0].replace(/^`/, '').replace(/>\s*$/, '>')}\``, { }) (html, { size: n }));
+  const off = render(0);
+  const on = render(2);
+  assert.match(off, /aria-describedby="sw-wr-begin-why"/);
+  assert.ok(!off.includes('&quot;'), 'dấu nháy không bị thoát');
+  assert.match(off, /\bdisabled\b/);
+  assert.ok(!on.includes('aria-describedby') && !/\bdisabled\b/.test(on));
+});
+
+test('menu Khác: mũi tên, Home, End chuyển mục và focus rời menu thì đóng (js/app.js bindMenus)', () => {
+  const src = read('js/app.js');
+  assert.match(src, /'ArrowDown', 'ArrowUp', 'Home', 'End'/);
+  assert.match(src, /addEventListener\('focusin'/);
+});
+
+test('thư viện #/sw nhận thả tệp ở cấp trang khi khối Thêm đề gập', () => {
+  const src = read('js/features/sw-library.js');
+  assert.match(src, /root\.addEventListener\('drop', onPageDrop\)/);
+  assert.match(src, /openAdd\(\);\n\s*const first = files\[0\]/);
 });
