@@ -7,7 +7,7 @@ trước khi phát hành. Lỗi đã biết của bộ cài: `docs/thu-nghiem/20
 
 | Lớp | Chạy khi nào | Máy | Tệp |
 | --- | --- | --- | --- |
-| 1. `npm run check` | Mọi PR (`kiem-tra.yml`) và trên máy người phát triển | Ubuntu, Windows | `tools/tests/install*.test.mjs`, `tools/tests/cai-dat-tinh-huong.test.mjs` |
+| 1. `npm run check` | Mọi PR (`kiem-tra.yml`) và trên máy người phát triển | Ubuntu, Windows | `tools/tests/install*.test.mjs`, `tools/tests/cai-dat-tinh-huong.test.mjs`; sau đó Windows chạy thật bốn test PowerShell, Thùng rác, tên 8.3, OCR (`NHIP_TEST_WINDOWS=1`), Ubuntu chạy `tools/ui-smoke.py` và `tools/features-e2e.py` |
 | 2. Máy thật trên GitHub Actions | PR vào main đổi phần cài đặt, đóng gói, máy chủ, Nói & Viết; hoặc chạy tay (`kiem-thu-cai-dat.yml`) | Windows Server 2022, 2025, Windows 11 ARM64; macOS 15, 26 (Apple Silicon), macOS 15 Intel | job `cai-dat`: `tools/install-e2e.mjs` (luồng chính); job `tinh-huong`: `tools/install-cases-e2e.mjs`; job `trinh-cai-mot-tep`: `tools/setup-e2e.mjs` |
 | 3. Kiểm tay | Trước mỗi bản phát hành, trên máy người dùng thật | Windows 10, Windows 11, Mac Apple Silicon, Mac Intel | Danh sách cuối trang |
 
@@ -63,6 +63,19 @@ Chế độ mặc định an toàn: chỉ ghi vào `.tmp/install-cases`, lối t
 `--ci` chỉ dùng trên máy dùng một lần (`CI=true`).
 Trên Windows, chế độ an toàn cài không tạo lối tắt (trình cài chưa theo `NHIP_LNK_DIRS`, ghi chú CAI-6), nên hai tình huống
 `tai-ve`, `node-cu` mở Nhịp bằng trình mở thay cho lối tắt; `--ci` tạo lối tắt thật rồi xoá khi xong.
+
+## Phát hành bản đóng gói (`dong-goi-windows.yml`)
+
+Gắn tag `v*` (hoặc bấm Publish một bản phát hành mới trên trang Releases) thì workflow đóng gói rồi gắn tệp vào bản phát hành;
+trang đã có thì chỉ gắn tệp. Bước phát hành chờ test cài đặt trên macOS đã đạt **ở đúng cây tệp** của commit gắn tag (so cây,
+không so SHA, vì commit gộp có SHA mới mà cây tệp y hệt commit đầu PR đã kiểm): `tra-mac` tìm lượt `kiem-thu-cai-dat.yml` đã đạt,
+chưa có thì `kiem-mac` chạy test macOS ngay trong lần phát hành. Máy Mac bị huỷ vì hết máy thì không mất gì: bấm "Re-run failed jobs"
+(gói đã dựng được giữ). GitHub mãi không cấp máy Mac: Actions → "Đóng gói Windows" → Run workflow, chọn đúng tag, tick `bo-qua-mac`
+(chỉ khi đã tự thử bản cài trên máy Mac thật). Chạy tay trên nhánh chỉ tạo tệp tải về, không phát hành.
+Lưu ý: `kiem-mac` tự đóng gói từ mã nguồn trên máy Mac (cùng cây tệp), không kiểm đúng tệp `macos.zip` do Windows dựng và gắn vào bản phát hành.
+
+Chạy `tools/features-e2e.py` trên bản sạch: `content/sessions/` và `data/content.js` không nằm trong git, phải chép
+`content/examples/*` vào `content/sessions/` rồi `npm run build` trước (`kiem-tra.yml` đã làm sẵn).
 
 ## Đọc kết quả trên GitHub Actions
 
