@@ -12,6 +12,7 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - Danh sách câu sai hiện luôn lời giải và lời thoại; thẻ đề có dòng nói Thi thật khác Luyện chỗ nào; câu Part 1–2 có dòng nhắc "Chỉ nghe".
 
 ### Nói & Viết
+- **Luyện nối tiếp nhiều đề:** chọn 2–10 đề Speaking hoặc Writing ở thư viện rồi làm lần lượt. Phòng luyện ghi "Đề 2 trên 5"; nộp xong bạn bấm Sang đề tiếp theo hoặc Dừng ở đây, Nhịp không tự nhảy. Rời trang rồi quay lại vẫn làm tiếp được, tới khi đóng thẻ trình duyệt.
 - **Danh sách đề lên đầu trang;** phần thêm đề gọn thành nút Thêm đề. Kéo thả tệp vào bất cứ đâu trên trang đều nhận.
 - Đổi tên, Xuất gói đề, Tách đề, Xoá đề nằm trong menu Khác của mỗi đề, xa nút Làm bài. Nút bị mờ có dòng lý do ngay bên dưới.
 - **Chữ dễ hiểu hơn:** "mốc" thành "chỗ bắt đầu câu"; có lời giải thích ngắn bộ máy Nói & Viết là gì.
