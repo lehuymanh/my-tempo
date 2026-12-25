@@ -243,6 +243,8 @@
             }
             if (e.target.closest('[data-go-credits]')) { api.close(); return; }
             if (e.target.closest('[data-image-remove]')) {
+              const ok = await TA.ui.confirm({ title: 'Bỏ ảnh của bạn?', message: 'Ảnh bạn đã thêm cho từ này bị xoá khỏi Nhịp. Tệp ảnh gốc của bạn không bị đụng tới.', confirmLabel: 'Bỏ ảnh', danger: true });
+              if (!ok) return;
               await TA.media.clearImage(card.id);
               TA.ui.toast('Đã bỏ ảnh của bạn');
               draw();

@@ -115,10 +115,14 @@
       });
       ctx.on('click', '[data-remove-res]', (e, b) => {
         const i = Number(b.dataset.removeRes);
-        TA.store.update((st) => {
+        const list = () => (TA.sessions.get(TA.store.get(), id)?.lesson?.resources || []);
+        const old = list()[i];
+        if (!old) return;
+        TA.store.update((st) => { TA.sessions.update(st, id, { lesson: { resources: list().filter((_, k) => k !== i) } }); });
+        TA.ui.toast('Đã xoá liên kết', { action: { label: 'Hoàn tác', run: () => TA.store.update((st) => {
           const cur = TA.sessions.get(st, id);
-          TA.sessions.update(st, id, { lesson: { resources: (cur.lesson?.resources || []).filter((_, k) => k !== i) } });
-        });
+          if (cur) TA.sessions.update(st, id, { lesson: { resources: [...list().slice(0, i), old, ...list().slice(i)] } });
+        }) } });
       });
 
       // Tệp đính kèm
@@ -152,7 +156,8 @@
       });
       ctx.on('click', '[data-remove-file]', async (e, b) => {
         const fid = b.dataset.removeFile;
-        const ok = await TA.ui.confirm({ title: 'Xoá tệp đính kèm?', confirmLabel: 'Xoá', danger: true });
+        const tep = (TA.sessions.get(TA.store.get(), id)?.attachments || []).find((f) => f.id === fid);
+        const ok = await TA.ui.confirm({ title: 'Xoá tệp đính kèm?', message: `${tep && tep.name ? `“${tep.name}”` : 'Tệp này'} bị xoá khỏi Nhịp, không lấy lại được. Tệp gốc bạn đã chọn trên máy không bị đụng tới.`, confirmLabel: 'Xoá', danger: true });
         if (!ok) return;
         try { await TA.storage.files.remove(fid); } catch { /* đã mất */ }
         TA.store.update((st) => {

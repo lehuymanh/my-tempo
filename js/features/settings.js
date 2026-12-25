@@ -1074,7 +1074,7 @@
           const notes = await restoreNotes(parsed);
           const ok = await TA.ui.confirm({
             title: 'Khôi phục từ bản sao lưu?',
-            message: [TA.backup.restoreMessage(s), ...notes].join(' '),
+            message: [TA.backup.restoreMessage(s), TA.storage.mode === 'server' ? 'Nhịp tự giữ một bản sao dữ liệu hiện tại trước khi thay.' : 'Muốn giữ dữ liệu hiện tại thì bấm Huỷ rồi xuất sao lưu trước.', ...notes].join(' '),
             confirmLabel: 'Khôi phục', danger: true,
           });
           if (!ok) return;

@@ -29,6 +29,12 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - Trang Ghi chép và Chép chính tả lúc còn trống chỉ hiện những nút cần để bắt đầu. Ô Chủ đề và Thẻ có nhãn nhìn thấy.
 - Chữ nhỏ nhất trong ứng dụng là 12 px. Thông báo lỗi hoặc thông báo hiện lâu có nút đóng.
 
+### Giao diện
+- **Hỏi trước khi mất dữ liệu:** xoá nháp bài Viết, bỏ ảnh của bạn ở thẻ từ và xoá tự đánh giá nay hỏi lại, nút xoá màu đỏ. Bỏ lời giải hay lời thoại bạn đã sửa, xoá liên kết của buổi học thì có nút **Hoàn tác**.
+- Rời bài đã tự lưu không còn hiện nút đỏ như thể sắp mất bài. Hộp "Bỏ lần thi này?" có hai nút khác chữ nhau. Xoá tệp đính kèm, khôi phục sao lưu nói rõ mất gì, giữ lại gì.
+- **Chuyển cảnh êm hơn:** hộp hỏi và ảnh phóng to mờ dần khi đóng; trang Hôm nay không còn nháy hai lần. Phòng thi và phòng luyện vẫn đứng yên.
+- **Nút và chữ:** nút giọng Mỹ, Anh to bằng các nút bên cạnh; lời giải ngay sau khi chấm, câu phân biệt Thi thật với Luyện, ghi chú và cụm từ trên thẻ từ to hơn.
+
 ### Trợ lý AI đáng tin hơn
 - **Cô gửi đáp án sau thì trợ lý viết được lời giải** cho đúng các câu vừa có đáp án, cả khi chỉ dùng MCP (công cụ mới `nhip_set_explain`; `nhip_get_session` báo câu nào còn thiếu). Lời giải đã có được giữ nguyên; câu chưa có đáp án thì không viết trước. Bộ đo có thêm kịch bản S17 cho việc này.
 - **Tự bắt đáp án chép sai:** mỗi lần trợ lý sửa buổi học, đáp án ghi là lấy từ tài liệu được so ngay với khoá trong tệp gốc. Khác khoá thì báo lỗi; không so được thì nói rõ là chưa so.

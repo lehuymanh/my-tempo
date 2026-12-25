@@ -1142,7 +1142,9 @@
         renderStartScreen();
       });
       ctx.on('change', '[data-sw-wr-restore]', (e, el) => { restoreDraft = Boolean(el.checked); });
-      ctx.on('click', '[data-sw-wr-clear-draft]', () => {
+      ctx.on('click', '[data-sw-wr-clear-draft]', async () => {
+        const ok = await confirmUntil({ title: 'Xoá nháp cũ?', message: 'Phần bạn đã viết của đề này chỉ lưu trên máy bạn, xoá rồi không lấy lại được.', confirmLabel: 'Xoá nháp', cancelLabel: 'Giữ lại', danger: true });
+        if (!ok) return;
         clearLocalDraft(examId);
         restoreDraft = false;
         TA.ui.toast('Đã xoá bản nháp cục bộ.');

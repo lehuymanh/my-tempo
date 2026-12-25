@@ -1400,9 +1400,11 @@
       toast(ok ? 'Đã lưu lời thoại bạn sửa (bản gốc vẫn giữ)' : 'Không lưu được lời thoại này', { type: ok ? 'ok' : 'error' });
     });
     ctx.on('click', '[data-edit-reset]', (e, b) => {
-      TA.store.update((s) => { D.setOverride(s, rec.id, Number(b.dataset.editReset), { text: '' }); }, { quiet: true });
-      run.editing = null;
-      redraw();
+      const i = Number(b.dataset.editReset);
+      const cur = D.get(TA.store.get(), rec.id), ov = cur && cur.overrides && cur.overrides[i], old = ov && ov.text;
+      const put = (text) => { TA.store.update((s) => { D.setOverride(s, rec.id, i, { text }); }, { quiet: true }); if (run) run.editing = null; redraw(); };
+      put('');
+      if (old) toast('Đã dùng lại lời thoại gốc', { type: 'info', action: { label: 'Hoàn tác', run: () => put(old) } });
     });
 
     const onKey = (e) => {

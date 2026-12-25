@@ -492,7 +492,7 @@
       ctx.guard(() => (drill && drill.phase === 'q' ? {
         title: 'Rời phiên ôn xoáy?',
         message: 'Bạn đang ôn xoáy lỗi sai. Các câu đã trả lời đã được lưu; rời trang sẽ kết thúc lượt này.',
-        confirmLabel: 'Rời trang',
+        confirmLabel: 'Rời trang', danger: false,
       } : false));
       ctx.on('click', '[data-drill-exit]', () => exitDrill());
       ctx.on('click', '[data-drill-back]', () => { drill = null; ctx.rerender(); });

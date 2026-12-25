@@ -739,7 +739,7 @@
       <div class="row-wrap" style="margin-top:12px">
         <button type="button" class="btn btn--primary" data-action="resume" data-autofocus>${TA.icon('play')}Tiếp tục</button>
         <button type="button" class="btn" data-action="submit-now">Nộp bài với các câu đã làm</button>
-        <button type="button" class="btn btn--ghost" data-action="abandon">Huỷ lần thi này</button>
+        <button type="button" class="btn btn--ghost" data-action="abandon">Bỏ lần thi này</button>
       </div>`, { icon: 'clock' });
   }
 
@@ -1301,12 +1301,21 @@
       };
       ctx.on('click', '[data-explain-cancel]', (e, b) => closeExplain(b));
       ctx.on('click', '[data-explain-reset]', (e, b) => {
-        const slot = slotOf(b);
-        const note = resetNote(slot.dataset.explain);
-        TA.store.update((st) => { X.setExplain(TA.exercises.get(st, exId), slot.dataset.explain, ''); }, { quiet: true });
+        const slot = slotOf(b), qid = slot.dataset.explain;
+        const note = resetNote(qid), action = undoExplain(qid);
+        TA.store.update((st) => { X.setExplain(TA.exercises.get(st, exId), qid, ''); }, { quiet: true });
         closeExplain(b);
-        TA.ui.toast(note[0], { type: note[1] });
+        TA.ui.toast(note[0], { type: note[1], action });
       });
+      /** Nút "Hoàn tác" của lời báo: trả lại đúng giải thích người học đã viết (null khi chưa có gì để trả). */
+      const undoExplain = (qid) => {
+        const cur = get(), old = cur && cur.explainEdits && cur.explainEdits[qid] && cur.explainEdits[qid].text;
+        return old ? { label: 'Hoàn tác', run: () => {
+          TA.store.update((st) => { X.setExplain(TA.exercises.get(st, exId), qid, old); }, { quiet: true });
+          const slot = [...root.querySelectorAll('[data-explain]')].find((x) => x.dataset.explain === qid);
+          if (slot) paintExplain(slot, false);
+        } } : null;
+      };
       // Lời báo sau khi bỏ bản sửa: chỉ nói "dùng lại lời gốc" khi có bản sửa để bỏ và có lời gốc để quay về
       const resetNote = (qid) => {
         const cur = get(), q = qOf(qid);
@@ -1317,9 +1326,10 @@
         e.preventDefault();
         const text = f.querySelector('[data-explain-text]').value;
         const note = text.trim() ? ['Đã lưu giải thích của bạn', 'success'] : resetNote(f.dataset.explainForm);
+        const action = text.trim() ? null : undoExplain(f.dataset.explainForm);
         TA.store.update((st) => { X.setExplain(TA.exercises.get(st, exId), f.dataset.explainForm, text); }, { quiet: true });
         closeExplain(f);
-        TA.ui.toast(note[0], { type: note[1] });
+        TA.ui.toast(note[0], { type: note[1], action });
       });
       ctx.on('keydown', '[data-explain-text]', (e, t) => {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeExplain(t); }
@@ -1489,11 +1499,11 @@
         if (ok) doFinish();
       });
       ctx.on('click', '[data-action="abandon"]', async () => {
-        const ok = await TA.ui.confirm({ title: 'Huỷ lần thi này?', message: 'Các câu đã trả lời trong lần thi này sẽ bị bỏ, không lưu kết quả.', confirmLabel: 'Huỷ lần thi', danger: true });
+        const ok = await TA.ui.confirm({ title: 'Bỏ lần thi này?', message: 'Các câu đã trả lời trong lần thi này sẽ bị bỏ, không lưu kết quả.', confirmLabel: 'Bỏ lần thi này', cancelLabel: 'Tiếp tục làm bài', danger: true });
         if (!ok) return;
         player.destroy();
         TA.store.update((s) => { const e = TA.exercises.get(s, exId); if (e) delete e.examRun; });
-        TA.ui.toast('Đã huỷ lần thi');
+        TA.ui.toast('Đã bỏ lần thi');
       });
       ctx.on('click', '[data-action="regrade"]', () => {
         let main = null;

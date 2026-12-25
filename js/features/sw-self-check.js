@@ -333,6 +333,8 @@
       if (delBtn) {
         const q = Number(delBtn.dataset.swScDel);
         if (!q) return;
+        const ok = await TA.ui.confirm({ title: `Xoá tự đánh giá câu ${q}?`, message: 'Mức tự chấm và ghi chú của câu này bị xoá, không lấy lại được.', confirmLabel: 'Xoá', danger: true });
+        if (!ok) return;
         delBtn.disabled = true;
         try {
           await TA.sw.api.del(endpointFor(kind, sessionId, q));

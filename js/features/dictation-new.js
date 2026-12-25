@@ -1330,7 +1330,13 @@
         const t = root.querySelector(`[data-edit-input="${b.dataset.editSave}"]`);
         if (s && t) editText(s.text, t.value);
       });
-      ctx.on('click', '[data-edit-reset]', (e, b) => { const { s } = find(b.dataset.editReset); if (s) editText(s.text, ''); });
+      ctx.on('click', '[data-edit-reset]', (e, b) => {
+        const { s } = find(b.dataset.editReset);
+        if (!s) return;
+        const old = st().edits.get(s.text);
+        editText(s.text, '');
+        if (old) TA.ui.toast('Đã dùng lại chữ gốc', { type: 'info', action: { label: 'Hoàn tác', run: () => editText(s.text, old) } });
+      });
       ctx.on('input', '[data-title]', (e, el) => { st().title = el.value; });
       ctx.on('change', '[data-session]', (e, el) => { st().sessionId = el.value; });
       ctx.on('click', '[data-action="create"]', () => create());

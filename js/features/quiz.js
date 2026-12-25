@@ -366,7 +366,7 @@
       ctx.guard(() => (quiz && quiz.phase === 'q' && quiz.exId === ex.id ? {
         title: 'Rời bài đang làm?',
         message: 'Lượt làm dở được giữ lại trên máy — mở lại bài này để tiếp tục từ câu đang làm.',
-        confirmLabel: 'Rời trang',
+        confirmLabel: 'Rời trang', danger: false,
       } : false));
 
       const form = root.querySelector('[data-start]');
