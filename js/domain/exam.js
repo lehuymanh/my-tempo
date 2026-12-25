@@ -962,6 +962,16 @@
    * Lời báo sau khi dán chữ (kết quả của POST /api/mock/fill): mỗi dòng một ý, dòng bắt đầu bằng ▲ là lưu ý cần đối chiếu. Luôn có dòng
    * nguồn: chữ do người học dán, máy chưa đối chiếu với đề gốc.
    */
+  /** Đổi chữ báo kỹ thuật của lõi dán chữ (tools/lib/mock.mjs) sang lời thường cho người học. */
+  function plainFill(t) {
+    return String(t || '')
+      .replace(/\s*\([^()]*(?:--overwrite|transcript;)[^()]*\)/g, '')
+      .replace(/schema cho tối đa/g, 'chỉ cho tối đa')
+      .replace(/exam\.paper/g, 'bản in (PDF)').replace(/\bvalidator\b/g, 'bộ kiểm tra')
+      .replace(/\(chưa có prompt, options\)/g, '(chưa có chữ câu và lựa chọn)')
+      .replace(/\(passages\)/g, '').replace(/\bpassage\b/g, 'đoạn văn').replace(/\btranscript\b/g, 'lời thoại')
+      .replace(/\s+/g, ' ').trim();
+  }
   function fillReport(r) {
     const nos = (l) => (l || []).join(', ');
     const lines = [];
@@ -974,10 +984,11 @@
     lines.push(did.length ? `${r.dryRun ? 'Sẽ điền' : 'Đã điền'}: ${did.join('; ')}.` : 'Không có câu nào được điền: kiểm tra lại chữ dán (số câu ở đầu mỗi câu, lựa chọn (A) đến (D), chữ có trong đề này).');
     const kept = (r.skipped || []).filter((x) => /giữ nguyên/.test(x.why || ''));
     if (kept.length) lines.push(`Giữ nguyên câu ${nos(kept.map((x) => x.no))}: đã có chữ.`);
-    for (const x of (r.skipped || []).filter((y) => !kept.includes(y))) lines.push(`▲ Câu ${x.no}: ${x.why}`);
+    for (const x of (r.skipped || []).filter((y) => !kept.includes(y))) lines.push(`▲ Câu ${x.no}: ${plainFill(x.why)}`);
     if ((r.unmatched || []).length) lines.push(`▲ Câu ${nos(r.unmatched)} trong chữ dán không có trong đề này.`);
-    for (const n of r.notes || []) lines.push(`▲ ${n}`);
-    if (r.built === false) lines.push(`▲ Đã ghi vào đề nhưng dựng lại nội dung bị lỗi${r.buildError ? `: ${r.buildError}` : ''}.`);
+    if (r.breaksBuild) lines.push('▲ Sẽ KHÔNG ghi: đề này chưa có bản in (PDF) nên phải dán đủ chữ của mọi câu trong một lần; dán thiếu thì Nhịp không dựng lại được.');
+    for (const n of r.notes || []) if (!(r.breaksBuild && /exam\.paper/.test(n))) lines.push(`▲ ${plainFill(n)}`);
+    if (r.built === false) lines.push('▲ Đã ghi vào đề nhưng Nhịp chưa dựng lại được nội dung. Thử lại sau; nếu vẫn vậy, nhờ trợ lý kiểm tra đề.');
     lines.push('▲ Nguồn: chữ bạn dán, máy chưa đối chiếu với đề gốc. Đối chiếu trước khi tin.');
     return lines;
   }
@@ -1902,7 +1913,7 @@
    * ghi vào `q.explain`: nội dung lớp (content/sessions → data/content.js) chỉ do `node tools/content.mjs` và build sinh ra, ứng dụng không được ghi
    * vào đó, và đồng bộ (content-sync) chỉ ghi đè các trường nội dung (questions, passages…) nên lớp phủ sống sót khi lớp sửa lời giải. Không
    * thêm vùng dữ liệu gốc nên không đổi SCHEMA, makeTracker (đã theo dõi cả bản ghi bài) hay tools/lib/db.mjs; test server.test.mjs giữ
-   * vòng đi về SQLite. Hiện ở phòng thi (Xem lại, đáp án sau mỗi Part) và quiz (lúc làm, câu sai); Sổ lỗi sai còn đọc q.explain gốc.
+   * vòng đi về SQLite. Hiện ở phòng thi (Xem lại, đáp án sau mỗi Part) và quiz (lúc làm, câu sai); Sổ lỗi sai đọc cùng lớp phủ qua mistakeExplain.
    */
   const EXPLAIN_MAX = 4000;
   /** Lời giải của câu q trong bài ex: { text, mine, at? }; mine = người học đã sửa (hiện nguồn "Bạn sửa"). */
@@ -1910,6 +1921,12 @@
     const e = ex && ex.explainEdits && q ? ex.explainEdits[q.id] : null;
     if (e && typeof e.text === 'string' && e.text.trim()) return { text: e.text, mine: true, at: e.at };
     return { text: q && typeof q.explain === 'string' ? q.explain : '', mine: false };
+  }
+  /** Lời giải cho một lỗi trong Sổ lỗi sai: bản người học sửa (cùng lớp phủ với Xem lại) thắng; không thì bản chép m.explain lúc ghi lỗi. */
+  function mistakeExplain(ex, m) {
+    const q = ex && m && m.qid ? (ex.questions || []).find((x) => x && x.id === m.qid) : null;
+    const w = q ? explainOf(ex, q) : null;
+    return w && w.mine ? { text: w.text, mine: true } : { text: (m && m.explain) || '', mine: false };
   }
   /**
    * Lưu bản sửa (ex là bài trong state, gọi trong TA.store.update). text rỗng: bỏ bản sửa (về lời gốc), hết bản sửa thì gỡ cả lớp phủ.
@@ -1929,7 +1946,7 @@
   }
 
   TA.exam = {
-    EXPLAIN_MAX, explainOf, setExplain, reviewState, reviewKeep, reviewParts, reviewList, reviewCells, modeHint, READING_MINUTES, GAP, PART_MIN, EXTRA_STEP, EXTRA_MAX, PRACTICE_SCOPES, LAST_MINUTE, MINI, parseCau,
+    EXPLAIN_MAX, explainOf, mistakeExplain, setExplain, reviewState, reviewKeep, reviewParts, reviewList, reviewCells, modeHint, READING_MINUTES, GAP, PART_MIN, EXTRA_STEP, EXTRA_MAX, PRACTICE_SCOPES, LAST_MINUTE, MINI, parseCau,
     cleanParts, partsFromPick, scopeParts, scopeById, scopeLabel, RATES, toggleStrike, seekTarget, spokenHint, fillGaps, contentRef, fillReport, practiceTime, history,
     items, screenIdxs, partOf, optionCount, counts, applicable, examFirst, routeFor, isAnswerSheet, paperOf, mediaSrc, rules, readingMinutes,
     listeningPlan, audioDriven, cuesOf, cueIndexAt, currentCue, playingIdxs, replaySegment, tapeFollow, audioPoint, setAudioAt,

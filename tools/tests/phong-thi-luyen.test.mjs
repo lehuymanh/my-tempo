@@ -40,7 +40,7 @@ class FakeAudio {
 
 /** keys: gom trình nghe phím (document.addEventListener); fetchFn: thay fetch của trang. */
 function load(keys = [], fetchFn = undefined) {
-  const window = { addEventListener() {}, TA_CONTENT: null };
+  const window = { addEventListener(ev, fn) { (window.__ev = window.__ev || []).push([ev, fn]); }, removeEventListener() {}, TA_CONTENT: null };
   const ctx = vm.createContext({
     window, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, Blob: class {}, Audio: FakeAudio, fetch: fetchFn,
     localStorage: { getItem: () => null, setItem() {} }, location: { hash: '', protocol: 'file:', pathname: '/nhip/index.html' },
@@ -54,6 +54,7 @@ function load(keys = [], fetchFn = undefined) {
     }
     vm.runInContext(src, ctx, { filename: f });
   }
+  window.TA.__win = window;
   return window.TA;
 }
 
@@ -358,8 +359,21 @@ test('C3-11 (domain): chỗ còn thiếu của đề (lời thoại Part 1–4, 
   assert.match(X.fillReport({ ok: true, dryRun: true, filled: [], transcribed: [], scripted: [], assigned: [], skipped: [], unmatched: [], notes: [] }).join('\n'), /Xem trước, chưa ghi gì[\s\S]*Không có câu nào được điền/);
 });
 
+test('C3-11 (domain): lời báo của ô dán là tiếng thường, không tên lệnh, đường dẫn tệp, validator, exam.paper, --overwrite', () => {
+  const X = load().exam;
+  const base = { ok: true, dryRun: true, filled: [101], transcribed: [], scripted: [], assigned: [], unmatched: [] };
+  const raw = ['đề không có exam.paper: câu còn trống (chưa có prompt, options) làm validator báo lỗi cho tới khi điền hết hoặc thêm PDF đề',
+    'đoạn p6: chữ dài 9000 ký tự, schema cho tối đa 8000', 'Part 6–7: chữ đoạn văn (passages) chưa được điền cho câu 131'];
+  const dry = X.fillReport({ ...base, breaksBuild: true, notes: raw, skipped: [{ no: 8, why: 'lời đọc dài 900 ký tự, schema cho tối đa 800' }, { no: 9, why: 'đã có chữ (giữ nguyên; thay bằng --overwrite khi người học yêu cầu)' }] }).join('\n');
+  assert.match(dry, /Sẽ KHÔNG ghi: .*chưa có bản in \(PDF\)/);
+  assert.doesNotMatch(dry, /exam\.paper|validator|schema|--overwrite|transcript|passage|prompt, options/);
+  const built = X.fillReport({ ...base, dryRun: false, built: false, buildError: '▲ lưu ý content/sessions/2026-10-23-de/session.json /exercises/0/questions/94: có đáp án', notes: [], skipped: [] }).join('\n');
+  assert.match(built, /chưa dựng lại được/);
+  assert.doesNotMatch(built, /content\/sessions|session\.json|\/exercises\//);
+});
+
 /** Màn Xem lại của đề có contentKey; server: bật chế độ máy chủ. */
-function reviewRoom({ server = true, gaps = true, fetchFn } = {}) {
+function reviewRoom({ server = true, gaps = true, fetchFn, rootOver } = {}) {
   const T = load([], fetchFn);
   T.remote.enabled = server;
   const ex = examFor(T);
@@ -374,7 +388,7 @@ function reviewRoom({ server = true, gaps = true, fetchFn } = {}) {
   T.exam.finish(s, ex, T0 + 60000);
   const page = T.registry.pages().find((p) => p.id === 'exam');
   const handlers = {};
-  const root = { querySelector: () => null, querySelectorAll: () => [] };
+  const root = { querySelector: () => null, querySelectorAll: () => [], ...(rootOver || {}) };
   const ctx = { state: s, params: { id: ex.id }, query: { view: 'review' }, on: (ev, sel, fn) => { handlers[`${ev} ${sel}`] = fn; }, cleanup() {}, navigate() {}, setQuery() {}, guard() {}, rerender() {} };
   const out = () => String(page.render(ctx));
   page.mount(root, ctx);
@@ -439,4 +453,77 @@ test('C3-11: Xem trước, Điền vào đề gửi đúng một yêu cầu POST
   const R3 = reviewRoom({ fetchFn: async () => { throw new Error('net'); } });
   await R3.handlers['submit [data-fill-form]']({ preventDefault() {} }, form);
   assert.match(out.innerHTML, /Mất kết nối với máy chủ Nhịp/);
+});
+
+test('C3-11: điền thật thành công thì xoá chữ trong ô (khỏi hỏi nhầm "chưa điền" khi rời trang); xem trước hay lỗi thì giữ chữ', async () => {
+  let reply;
+  const R = reviewRoom({ fetchFn: async () => ({ ok: true, status: 200, json: async () => reply }) });
+  const out = { innerHTML: '', hidden: true, setAttribute() {} };
+  const area = { value: '7. Where?\n(A) a\n(B) b\n(C) c' };
+  const form = { querySelector: (sel) => (sel === '[data-fill-text]' ? area : sel === '[data-fill-out]' ? out : { disabled: false }), querySelectorAll: () => [] };
+  reply = { ok: true, dryRun: true, filled: [], transcribed: [7], scripted: [], assigned: [], skipped: [], unmatched: [], notes: [] };
+  await R.handlers['click [data-fill-preview]']({}, { closest: () => form });
+  assert.match(area.value, /Where/, 'xem trước: giữ chữ');
+  reply = { ok: true, dryRun: false, filled: [], transcribed: [], scripted: [], assigned: [], skipped: [], unmatched: [], notes: [] };
+  await R.handlers['submit [data-fill-form]']({ preventDefault() {} }, form);
+  assert.match(area.value, /Where/, 'không điền được câu nào: giữ chữ để sửa');
+  reply = { ok: true, dryRun: false, filled: [], transcribed: [7], scripted: [], assigned: [], skipped: [], unmatched: [], notes: [], built: true };
+  await R.handlers['submit [data-fill-form]']({ preventDefault() {} }, form);
+  assert.equal(area.value, '', 'đã điền: xoá chữ đã dán');
+});
+
+test('C3-13: tải lại hay đóng tab khi còn chữ dán hay giải thích chưa lưu thì trình duyệt hỏi (beforeunload); sạch thì không', () => {
+  const area = { value: '' };
+  const R = reviewRoom({ rootOver: { querySelector: (sel) => (sel === '.exam-answers' ? {} : null), querySelectorAll: (sel) => (sel === '[data-fill-text]' ? [area] : []) } });
+  const hs = R.T.__win.__ev.filter(([ev]) => ev === 'beforeunload');
+  assert.equal(hs.length, 1, 'đã gắn đúng một trình nghe beforeunload');
+  const fire = () => { const e = { prevented: false, preventDefault() { this.prevented = true; } }; hs[0][1](e); return e.prevented; };
+  assert.equal(fire(), false, 'ô trống: không hỏi');
+  area.value = 'Questions 71 through 73 refer to ...';
+  assert.equal(fire(), true, 'có chữ dán chưa điền: hỏi');
+});
+
+test('C3-13: lời báo khi lưu giải thích trống đúng với việc đã xảy ra; Xem lại có mục "Lời gốc của lớp" khi đã có bản sửa', () => {
+  const R = reviewRoom();
+  const msgs = [];
+  R.T.ui = { toast: (m) => msgs.push(m), announce() {} };
+  const q = R.ex.questions.find((x) => x.no === 101);
+  const q2 = R.ex.questions.find((x) => x.no === 102);
+  q.explain = 'Lời gốc **một**';
+  const submit = (id, value) => R.handlers['submit [data-explain-form]']({ preventDefault() {} }, { dataset: { explainForm: id }, querySelector: () => ({ value }), closest: () => null });
+  submit('q101', '   ');
+  assert.equal(msgs.pop(), 'Chưa lưu gì (giải thích trống)', 'chưa có bản sửa thì không có gì để bỏ');
+  R.T.exam.setExplain(R.ex, 'q101', 'Của tôi', T0);
+  assert.match(text(R.out()), /Lời gốc của lớp/, 'có bản sửa: xem lại được lời gốc');
+  assert.match(R.out(), /<details[^>]*data-explain-orig>[\s\S]*Lời gốc <strong>một<\/strong>/);
+  submit('q101', '  ');
+  assert.equal(msgs.pop(), 'Đã dùng lại lời giải gốc của lớp');
+  R.T.exam.setExplain(R.ex, 'q102', 'Tự viết', T0);
+  assert.equal(q2.explain, undefined);
+  submit('q102', '');
+  assert.equal(msgs.pop(), 'Đã xoá giải thích của bạn', 'câu không có lời gốc để quay về');
+  submit('q101', 'Bản mới');
+  assert.equal(msgs.pop(), 'Đã lưu giải thích của bạn');
+  assert.doesNotMatch(text(reviewRoom().out()), /Lời gốc của lớp/, 'không có bản sửa: không cần mục này');
+});
+
+// ---------- Kiểu phiếu trả lời (đề có PDF/ảnh đề in): Luyện cũng có gạch loại và lời thoại ----------
+test('C3-07, C3-05 (phiếu trả lời): Luyện ở đề có đề in có nút Loại cho câu hiện tại, ô tô đáp án nhận data-struck, lời thoại mở sau khi chọn; Thi thật không có gì', () => {
+  const over = { exam: { layout: 'cbt', paper: 'tai-lieu/de/de.pdf', listening: { audio: 'tai-lieu/de/nghe.mp3', cues: [[1, 1], [7, 10], [32, 20]].map(([no, start]) => ({ no, start })) } } };
+  const R = room('luyen', { over, at: 32 });
+  let out = R.out();
+  assert.match(out, /class="exam exam--sheet|exam--sheet/, 'đúng là kiểu phiếu trả lời');
+  assert.match(out, /data-strike="q32" data-opt="1"[^>]*aria-pressed="false"/, 'nút Loại cho câu đang làm');
+  assert.match(out, /data-script-slot="q32"[^>]*hidden/, 'chỗ lời thoại có sẵn nhưng ẩn, chưa có chữ');
+  assert.doesNotMatch(out, /I am calling about the order/, 'chưa chọn: chưa có chữ lời thoại trong trang');
+  R.click('[data-strike]', { strike: 'q32', opt: '1' });
+  assert.deepEqual(clone(R.ex.examRun.struck.q32), [1]);
+  out = R.out();
+  assert.match(out, /data-strike="q32" data-opt="1"[^>]*aria-pressed="true"/);
+  assert.match(out, /class="exam-bubble"[^>]*data-answer="q32" data-opt="1"[^>]*data-struck|data-answer="q32" data-opt="1"[^>]*data-struck/, 'ô tô đáp án câu 32 bị gạch');
+  R.answer(32, 0);
+  out = R.out();
+  assert.match(out, /data-script-slot="q32"(?![^>]*hidden)[^>]*>[\s\S]*?I am calling about the order/, 'chọn xong: lời thoại hiện, thu gọn');
+  const W = room('that', { over, at: 32 });
+  assert.doesNotMatch(W.out(), /data-strike|data-script-slot|exam-strike/, 'Thi thật y như cũ');
 });

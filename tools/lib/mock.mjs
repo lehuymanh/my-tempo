@@ -1005,12 +1005,14 @@ export function fillMock({ root = ROOT, sessionId, exerciseId, text, file, overw
     writeJSON(jf, fresh);
   }
   const paper = !!(ex.exam && ex.exam.paper);
-  if (filled.length && !paper && next.some((q) => !q.prompt && !Array.isArray(q.options) && !q.passage && !q.audio && !q.image && !['1', '2'].includes(String(q.part || T.partOfNo(q.no))))) {
+  // Điền một phần chữ đề vào đề không có PDF: còn câu trống thì dựng nội dung báo lỗi cho cả kho (giao diện dán chữ từ chối ghi ca này)
+  const breaksBuild = !!(filled.length && !paper && next.some((q) => !q.prompt && !Array.isArray(q.options) && !q.passage && !q.audio && !q.image && !['1', '2'].includes(String(q.part || T.partOfNo(q.no)))));
+  if (breaksBuild) {
     notes.push('đề không có exam.paper: câu còn trống (chưa có prompt, options) làm validator báo lỗi cho tới khi điền hết hoặc thêm PDF đề');
   }
   const noPassage = filled.filter((n) => Number(T.partOfNo(n)) >= 6 && !next[byNo.get(n)].passage);
   if (noPassage.length) notes.push(`Part 6–7: chữ đoạn văn (passages) chưa được điền cho câu ${ranges(noPassage)} (mỗi đoạn một passage có chỗ trống "(131) ___"): tệp không có đoạn văn nhận ra được (dòng "Questions 131–134 refer to the following …" kèm chữ, hoặc đoạn có chỗ trống đánh số); làm tay theo mẫu content/examples/…-doc-part6-7, hoặc dùng exam.paper`);
-  return { filled, transcribed, scripted: dl.assigned, dialogues: dl.results, passages: pl.results, assigned: pl.assigned, skipped, unmatched, notes, dryRun, blocks: rep.blocks.length + dl.read };
+  return { filled, transcribed, scripted: dl.assigned, dialogues: dl.results, passages: pl.results, assigned: pl.assigned, skipped, unmatched, notes, breaksBuild, dryRun, blocks: rep.blocks.length + dl.read };
 }
 
 // ---------- Thêm tệp nghe cho đề đã dựng ----------

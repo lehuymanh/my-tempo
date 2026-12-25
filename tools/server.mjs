@@ -1127,11 +1127,16 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       for (const k of ['sessionId', 'exerciseId']) if (typeof j[k] !== 'string') throw new M.MockError(typeof j[k] === 'undefined' ? `thiếu ${k}${k === 'sessionId' ? ' (mã buổi không hợp lệ)' : ''}` : `${k} phải là chữ${k === 'sessionId' ? ' (mã buổi không hợp lệ)' : ''}`);
       if (typeof j.text !== 'string') throw new M.MockError('text phải là chữ (dán chữ của đề)');
       if (!j.text.trim()) throw new M.MockError('hãy dán chữ của đề (đề, lời đọc, lời thoại hoặc đoạn văn)');
-      const r = M.fillMock({ root, sessionId: j.sessionId, exerciseId: j.exerciseId, text: j.text, dryRun: j.dryRun === true });
+      if (j.dryRun !== undefined && typeof j.dryRun !== 'boolean') throw new M.MockError('dryRun phải là true hoặc false');
+      const args = { root, sessionId: j.sessionId, exerciseId: j.exerciseId, text: j.text };
+      // Tính trước: điền dở chữ đề vào đề không có PDF làm dựng nội dung báo lỗi cho cả kho, nên không ghi
+      const plan = M.fillMock({ ...args, dryRun: true });
+      if (plan.breaksBuild && j.dryRun !== true) throw new M.MockError('Đề này chưa có bản in (PDF) nên phải dán đủ chữ của mọi câu trong một lần; dán thiếu thì Nhịp không dựng lại được. Chưa ghi gì vào đề.');
+      const r = j.dryRun === true ? plan : M.fillMock({ ...args, dryRun: false });
       const built = r.dryRun ? null : await buildContent();
       return {
         ok: true, dryRun: r.dryRun, filled: r.filled, transcribed: r.transcribed, scripted: r.scripted, assigned: r.assigned,
-        skipped: r.skipped, unmatched: r.unmatched, notes: r.notes,
+        skipped: r.skipped, unmatched: r.unmatched, notes: r.notes, breaksBuild: r.breaksBuild,
         built: built ? built.ok : null, ...(built && !built.ok ? { buildError: built.message } : {}),
       };
     };
