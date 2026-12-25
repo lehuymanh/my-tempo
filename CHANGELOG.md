@@ -2,7 +2,21 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
-## [Chưa phát hành]
+## [2.10.0] — 2026-12-25
+
+Bản này đổi phòng thi cho giống máy thi thật, thêm nhiều cách luyện và xem lại đề, và sửa cách chỉ hình của Từ điển Hình ảnh.
+
+### Cần biết khi cập nhật
+- **Phòng thi đổi chỗ các nút:** Review, Back, Next ở góc phải dưới; Dừng, Nghe lại, tốc độ (khi Luyện) ở giữa thanh dưới; câu đếm trên cả đề, không đếm lại từ 1 khi sang Reading. Lần thi đang làm dở vẫn làm tiếp được.
+- **Chuỗi ngày học có thể tăng:** ngày bạn làm bài Nói & Viết nay cũng được tính.
+- **Bài luyện Nói & Viết chỉ vài câu không còn hiện điểm 0–200.** Bài làm và nhận xét giữ nguyên.
+
+### Phòng thi giống máy thi thật
+- **Listening chia đôi màn** như hệ thống thi thử trên máy của IIG: ảnh gọn ở bên trái, các ô (A)–(D) có vòng tròn chọn xếp dọc ở bên phải. Ảnh Part 1 không còn chiếm hết màn và đẩy đáp án xuống dưới; cả câu nằm trong một màn, không phải cuộn.
+- Part 3–4 có hình thì hình đứng yên bên trái, ba câu cuộn riêng bên phải.
+- **Mark item for review** ở góc trái dưới, **Review, Back, Next** ở góc phải dưới. Thanh trên đếm câu trên cả đề ("Question 147 of 200") và số câu đã trả lời. Nút chỉ có khi Luyện (Dừng, Nghe lại, tốc độ) gom ở giữa thanh dưới.
+- **Điện thoại và cửa sổ hẹp:** thanh trên tự xếp thành hai hàng, thanh âm lượng không đè lên nút Thoát; trình đọc màn hình vẫn đọc đủ nhãn.
+- Sửa dòng trạng thái băng: không còn dính vào tiêu đề câu và không kẹt ở "Nghỉ 0 giây" khi băng đã sang câu mới; thông báo có bài mới không còn hiện đè lên phòng thi.
 
 ### Luyện đề và Xem lại
 - **Màn Xem lại có lưới số câu:** ô xanh là đúng, đỏ là sai, nét đứt là bỏ trống, có chấm ở câu đã đánh dấu; bấm ô là tới câu đó. Lọc được theo Part, kết hợp với Sai, Bỏ trống, Đã đánh dấu. Đoạn văn Part 6–7 chỉ in một lần cho cả cụm câu.
@@ -11,13 +25,6 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Đề thiếu lời thoại hoặc chữ:** dán chữ vào ngay ở Xem lại, xem trước rồi điền. Chữ đã có và đáp án không đổi. Cần mở Nhịp bằng biểu tượng Nhịp TOEIC.
 - **Nhờ máy chép lời thoại:** câu nghe có băng mà thiếu lời thoại thì ở Xem lại có nút để máy nghe và chép đúng đoạn đó, chạy ngay trên máy bạn. Chữ chép ra ghi rõ "Máy chép, có thể sai tên riêng và số" cho tới khi bạn nghe lại và xác nhận; lời thoại thật của đề luôn được ưu tiên. Cần bộ máy Nói & Viết và mô hình nghe chữ (khoảng 480 MB, tải một lần); Nhịp không tự tải.
 - Danh sách câu sai hiện luôn lời giải và lời thoại; thẻ đề có dòng nói Thi thật khác Luyện chỗ nào; câu Part 1–2 có dòng nhắc "Chỉ nghe".
-
-### Phòng thi giống máy thi thật
-- **Listening chia đôi màn** như hệ thống thi thử trên máy của IIG: ảnh gọn ở bên trái, các ô (A)–(D) có vòng tròn chọn xếp dọc ở bên phải. Ảnh Part 1 không còn chiếm hết màn và đẩy đáp án xuống dưới; cả câu nằm trong một màn, không phải cuộn.
-- Part 3–4 có hình thì hình đứng yên bên trái, ba câu cuộn riêng bên phải.
-- **Mark item for review** ở góc trái dưới, **Review, Back, Next** ở góc phải dưới. Thanh trên đếm câu trên cả đề ("Question 147 of 200") và số câu đã trả lời. Nút chỉ có khi Luyện (Dừng, Nghe lại, tốc độ) gom ở giữa thanh dưới.
-- **Điện thoại và cửa sổ hẹp:** thanh trên tự xếp thành hai hàng, thanh âm lượng không đè lên nút Thoát; trình đọc màn hình vẫn đọc đủ nhãn.
-- Sửa dòng trạng thái băng: không còn dính vào tiêu đề câu và không kẹt ở "Nghỉ 0 giây" khi băng đã sang câu mới; thông báo có bài mới không còn hiện đè lên phòng thi.
 
 ### Từ điển Hình ảnh
 - **Sách 4800 từ:** không vẽ thêm mũi tên chồng lên mũi tên in sẵn trong sách; chọn một từ thì đúng vật của từ đó sáng lên, phần tranh còn lại chỉ tối nhẹ.
