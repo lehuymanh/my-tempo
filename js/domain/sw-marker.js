@@ -186,7 +186,7 @@
     const s = roundTime(sn);
     const e = roundTime(en);
     if (e - s < MIN_SEG_S - EPS) {
-      return { ok: false, error: 'Điểm kết thúc phải sau điểm bắt đầu ít nhất 0,1 giây.' };
+      return { ok: false, error: 'Chỗ kết thúc phải sau chỗ bắt đầu ít nhất 0,1 giây.' };
     }
     const next = cloneDraft(draft);
     const list = next.items[String(q)][kind] || [];
@@ -215,7 +215,7 @@
     const seg = item[kind][idx];
     const [s, e] = edge === 0 ? [value, Number(seg[1])] : [Number(seg[0]), value];
     if (e - s < MIN_SEG_S - EPS) {
-      return { ok: false, error: 'Điểm kết thúc phải sau điểm bắt đầu ít nhất 0,1 giây.' };
+      return { ok: false, error: 'Chỗ kết thúc phải sau chỗ bắt đầu ít nhất 0,1 giây.' };
     }
     const next = cloneDraft(draft);
     next.items[String(q)][kind][idx][edge] = value;

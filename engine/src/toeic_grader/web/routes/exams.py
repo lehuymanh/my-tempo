@@ -198,7 +198,7 @@ async def save_timing(request: Request, id: Annotated[str, Query()]) -> dict[str
 
     report = await run_in_threadpool(check_and_write)
     if not report.ok:
-        raise HTTPException(422, {"message": "File mốc chưa hợp lệ", "errors": report.errors})
+        raise HTTPException(422, {"message": "Chỗ bắt đầu câu chưa hợp lệ", "errors": report.errors})
     return {"saved": True, "warnings": report.warnings}
 
 

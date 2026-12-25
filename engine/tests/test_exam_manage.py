@@ -77,7 +77,7 @@ def test_rename_pack_and_video(client: TestClient, config: AppConfig):
 def test_video_without_marks_cannot_be_renamed(client: TestClient, config: AppConfig):
     vid = _video(config.paths.resolved_exams_dir, timing=False)
     res = client.post("/api/exam/rename", params={"id": vid}, json={"title": "Tên mới"})
-    assert res.status_code == 409 and "đánh dấu mốc" in res.json()["detail"]
+    assert res.status_code == 409 and "đánh dấu chỗ bắt đầu câu" in res.json()["detail"]
 
 
 def test_delete_and_restore_video_exam(client: TestClient, config: AppConfig):

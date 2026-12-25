@@ -122,7 +122,7 @@ test('C4-07: beep() trả lời trong ~2 giây dù AudioContext tạm dừng (on
 });
 
 // ---------------------------------------------------------------------------
-// GY-NV-3: chữ trên màn (đã chốt: "mốc" thành "điểm bắt đầu từng câu"; giữ "bộ máy Nói & Viết" nhưng
+// GY-NV-3: chữ trên màn (đã chốt: "mốc" thành "chỗ bắt đầu từng câu"; giữ "bộ máy Nói & Viết" nhưng
 // lần đầu ở mỗi màn có lời giải thích; "Claude" chỉ ở chỗ hướng dẫn kết nối và trong lời nhắn dán cho Claude)
 // ---------------------------------------------------------------------------
 function codeLines(rel) {

@@ -1,5 +1,5 @@
 /**
- * Đánh dấu điểm bắt đầu câu (sw-marker.js): rà phần "lỗi 20" của docs/ke-hoach-v8-hoan-thien-toan-dien.md mục 1.2.
+ * Đánh dấu chỗ bắt đầu câu (sw-marker.js): rà phần "lỗi 20" của docs/ke-hoach-v8-hoan-thien-toan-dien.md mục 1.2.
  *   - Sửa thêm trong lúc một lần lưu đang chạy thì trang vẫn "chưa lưu" (chặn rời trang), không báo đã lưu hết.
  */
 import { test } from 'node:test';

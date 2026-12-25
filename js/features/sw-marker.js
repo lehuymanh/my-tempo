@@ -89,11 +89,11 @@
   function renderOffline() {
     return html`
       <nav class="crumbs" aria-label="Đường dẫn">
-        <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Đánh dấu điểm bắt đầu câu</span>
+        <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Đánh dấu chỗ bắt đầu câu</span>
       </nav>
       <section class="card card--roomy sw-status sw-status--offline">
-        <h1 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để đánh dấu điểm bắt đầu câu</h1>
-        <p class="small muted">Trang này cần máy chủ cục bộ của Nhịp để phát video, gợi ý điểm bắt đầu từng câu và lưu lại.</p>
+        <h1 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để đánh dấu chỗ bắt đầu câu</h1>
+        <p class="small muted">Trang này cần máy chủ cục bộ của Nhịp để phát video, gợi ý chỗ bắt đầu từng câu và lưu lại.</p>
         <div class="row-wrap sw-status__actions">
           <a class="btn btn--sm" href="#/sw">${TA.icon('chevron-left')}Về Nói &amp; Viết</a>
         </div>
@@ -105,13 +105,13 @@
     return html`
       <div class="sw-mk-page" data-mk-page>
         <nav class="crumbs" aria-label="Đường dẫn">
-          <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Đánh dấu điểm bắt đầu câu</span>
+          <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Đánh dấu chỗ bắt đầu câu</span>
         </nav>
 
         <header class="card card--pad-sm sw-mk-head">
           <div class="sw-mk-head__main">
             <div class="sw-mk-head__title-row">
-              <h1 class="sw-mk-head__title" data-mk-heading>Đánh dấu điểm bắt đầu câu</h1>
+              <h1 class="sw-mk-head__title" data-mk-heading>Đánh dấu chỗ bắt đầu câu</h1>
               <span class="chip chip--outline" data-mk-save-status role="status" aria-live="polite">Đang tải…</span>
             </div>
             <div class="sw-mk-head__fields">
@@ -176,7 +176,7 @@
               </div>
 
               <div class="row-wrap sw-mk-auto-bar">
-                <button type="button" class="btn btn--sm" data-mk-suggest>${TA.icon('spark')}Gợi ý điểm bắt đầu từ tiếng bíp</button>
+                <button type="button" class="btn btn--sm" data-mk-suggest>${TA.icon('spark')}Gợi ý chỗ bắt đầu từ tiếng bíp</button>
                 <button type="button" class="btn btn--sm" data-mk-split>${TA.icon('layers')}Tách đề (ảnh &amp; chữ)</button>
               </div>
 
@@ -205,7 +205,7 @@
           <section class="card card--pad-sm sw-mk-editor">
             <div class="sw-mk-qgrid" role="group" aria-label="Chọn câu 1 đến 11" data-mk-qgrid></div>
             <div class="sw-mk-editor-body" data-mk-editor>
-              <p class="small muted">Đang tải điểm bắt đầu từng câu…</p>
+              <p class="small muted">Đang tải chỗ bắt đầu từng câu…</p>
             </div>
             <div class="sw-mk-errors" data-mk-errors role="status" aria-live="polite" hidden></div>
           </section>
@@ -216,7 +216,7 @@
   TA.registry.page({
     id: 'sw-marker',
     path: '/sw/marker/:id',
-    title: 'Đánh dấu điểm bắt đầu câu',
+    title: 'Đánh dấu chỗ bắt đầu câu',
     render(ctx) {
       if (!TA.sw || !TA.sw.enabled) return renderOffline();
       return renderShell(ctx.params.id || '');
@@ -290,7 +290,7 @@
 
       if (typeof ctx.guard === 'function') {
         // keepDom: nháp chỉ nằm trong trang đang mở, nên dữ liệu đổi (thêm từ, đồng bộ…) không được vẽ đè
-        ctx.guard(() => (dirty ? 'Các thay đổi điểm bắt đầu câu chưa được lưu. Bạn có chắc muốn rời trang?' : null), { keepDom: true });
+        ctx.guard(() => (dirty ? 'Các thay đổi chỗ bắt đầu câu chưa được lưu. Bạn có chắc muốn rời trang?' : null), { keepDom: true });
       }
 
       function stopPlayback() {
@@ -376,7 +376,7 @@
           setSaveStatus(`Chưa lưu (${v.readyCount}/11 câu)`, 'warn');
           renderProblems(v.errors, v.warnings);
           syncActionLinks();
-          if (manual && TA.ui) TA.ui.toast(v.errors[0] || 'Điểm bắt đầu câu chưa hợp lệ để lưu.', { type: 'error' });
+          if (manual && TA.ui) TA.ui.toast(v.errors[0] || 'Chỗ bắt đầu câu chưa hợp lệ để lưu.', { type: 'error' });
           return false;
         }
 
@@ -398,14 +398,14 @@
           const serverWarns = (res && Array.isArray(res.warnings)) ? res.warnings : [];
           renderProblems([], [...v.warnings, ...serverWarns]);
           syncActionLinks();
-          if (manual && TA.ui) TA.ui.toast('Đã lưu điểm bắt đầu từng câu.');
+          if (manual && TA.ui) TA.ui.toast('Đã lưu chỗ bắt đầu từng câu.');
           return true;
         } catch (err) {
           if (!alive || seq !== saveSeq) return false;
           setSaveStatus('Chưa lưu: máy chủ báo lỗi', 'error');
           const errs = (err && Array.isArray(err.errors) && err.errors.length)
             ? err.errors
-            : [(err && (err.userMessage || err.message)) || 'Không lưu được điểm bắt đầu từng câu.'];
+            : [(err && (err.userMessage || err.message)) || 'Không lưu được chỗ bắt đầu từng câu.'];
           renderProblems(errs, v.warnings);
           syncActionLinks();
           if (manual && TA.ui) TA.ui.toast(errs[0], { type: 'error' });
@@ -453,7 +453,7 @@
           customCheck.checked = Boolean(draft.custom_timing);
         }
         if (headingEl) {
-          headingEl.textContent = draft.title ? `Điểm bắt đầu câu: ${draft.title}` : 'Đánh dấu điểm bắt đầu câu';
+          headingEl.textContent = draft.title ? `Chỗ bắt đầu câu: ${draft.title}` : 'Đánh dấu chỗ bắt đầu câu';
         }
       }
 
@@ -633,7 +633,7 @@
                 class="sw-mk-tl-flag"
                 data-mk-drag-cd="${ck}"
                 style="left:${pct(item[ck], t0, span)}"
-                title="Kéo để chỉnh điểm bắt đầu ${cmeta.label.toLowerCase()} (${M.fmtTime(item[ck])})"
+                title="Kéo để chỉnh chỗ bắt đầu ${cmeta.label.toLowerCase()} (${M.fmtTime(item[ck])})"
               ><span>${cmeta.flag}</span></div>`);
           }
         }
@@ -700,7 +700,7 @@
           const item = draft.items[String(q)];
           const st = M.questionStatus(item);
           const pressed = q === currentQ;
-          const stLabel = st === 'ok' ? 'đã đủ điểm bắt đầu' : st === 'warn' ? 'cần xem lại' : 'chưa có điểm bắt đầu';
+          const stLabel = st === 'ok' ? 'đã đủ chỗ bắt đầu' : st === 'warn' ? 'cần xem lại' : 'chưa có chỗ bắt đầu';
           btns.push(html`
             <button
               type="button"
@@ -965,7 +965,7 @@
         }
         const start = pending[kind];
         if (start == null) {
-          if (TA.ui) TA.ui.toast(`Chưa đặt điểm bắt đầu cho "${M.KINDS[kind].label}".`, { type: 'error' });
+          if (TA.ui) TA.ui.toast(`Chưa đặt chỗ bắt đầu cho "${M.KINDS[kind].label}".`, { type: 'error' });
           return;
         }
         const res = M.addSegment(draft, currentQ, kind, start, t);
@@ -1230,7 +1230,7 @@
           ? `bíp bắt đầu khoảng ${res.beep_hz} Hz, bíp hết giờ khoảng ${res.end_beep_hz} Hz`
           : `khoảng ${res.beep_hz} Hz`;
         const head = res.beep_hz
-          ? `Tìm thấy ${res.beeps_found} tiếng bíp (${tones}). Đã điền điểm bắt đầu cho ${(res.items || []).length}/11 câu.`
+          ? `Tìm thấy ${res.beeps_found} tiếng bíp (${tones}). Đã điền chỗ bắt đầu cho ${(res.items || []).length}/11 câu.`
           : '';
         const noteEntries = Object.entries(res.notes || {}).filter(([, list]) => Array.isArray(list) && list.length);
         notesBox.innerHTML = String(html`
@@ -1261,13 +1261,13 @@
             const { draft: next, count } = M.applySuggestion(draft, res, structure);
             applyDraftChange(next);
             selectQ(res.items[0].q);
-            if (TA.ui) TA.ui.toast(`Đã điền điểm bắt đầu gợi ý cho ${count} câu (có thể Hoàn tác).`);
+            if (TA.ui) TA.ui.toast(`Đã điền chỗ bắt đầu gợi ý cho ${count} câu (có thể Hoàn tác).`);
           } else if (TA.ui) {
             TA.ui.toast('Không tìm thấy tiếng bíp rõ ràng để gợi ý.', { type: 'info' });
           }
         } catch (err) {
           if (!alive) return;
-          const msg = (err && (err.userMessage || err.message)) || 'Gợi ý điểm bắt đầu không thành công.';
+          const msg = (err && (err.userMessage || err.message)) || 'Gợi ý chỗ bắt đầu không thành công.';
           if (notesBox) notesBox.innerHTML = String(html`<p class="small sw-error-text">${msg}</p>`);
           if (TA.ui) TA.ui.toast(msg, { type: 'error' });
         } finally {
@@ -1595,7 +1595,7 @@
           updateHistoryButtons();
         }
         draft.title = titleInput ? titleInput.value : '';
-        if (headingEl) headingEl.textContent = draft.title ? `Điểm bắt đầu câu: ${draft.title}` : 'Đánh dấu điểm bắt đầu câu';
+        if (headingEl) headingEl.textContent = draft.title ? `Chỗ bắt đầu câu: ${draft.title}` : 'Đánh dấu chỗ bắt đầu câu';
         scheduleSave();
       });
 
@@ -1656,7 +1656,7 @@
           video.src = TA.sw.api.url('/exam/video', { id: examId });
         }
         if (saveBtn) saveBtn.disabled = false;
-        document.title = `${draft.title || 'Đánh dấu điểm bắt đầu câu'} · Nhịp TOEIC`;
+        document.title = `${draft.title || 'Đánh dấu chỗ bắt đầu câu'} · Nhịp TOEIC`;
 
         const askedQ = Number(ctx.query && ctx.query.q);
         if (Number.isInteger(askedQ) && askedQ >= 1 && askedQ <= 11) {
@@ -1667,7 +1667,7 @@
         if (savedExists) {
           setSaveStatus('Đã lưu', 'ok');
         } else {
-          setSaveStatus('Chưa có điểm bắt đầu câu', 'warn');
+          setSaveStatus('Chưa có chỗ bắt đầu câu', 'warn');
         }
 
         if (ctx.query && ctx.query.suggest === '1' && !(existing && existing.exists)) {
@@ -1675,7 +1675,7 @@
         }
       }).catch((err) => {
         if (!alive) return;
-        const msg = (err && (err.userMessage || err.message)) || 'Không tải được điểm bắt đầu từng câu của video.';
+        const msg = (err && (err.userMessage || err.message)) || 'Không tải được chỗ bắt đầu từng câu của video.';
         setSaveStatus('Lỗi tải dữ liệu', 'error');
         if (editorEl) editorEl.innerHTML = String(html`<p class="small sw-error-text">${msg}</p>`);
         renderProblems([msg], []);
