@@ -58,7 +58,7 @@ test('MCP: giao thức, luồng thêm bài học và luật trong mã', { timeou
     assert.equal(init.result.serverInfo.name, 'nhip');
     assert.equal(init.result.protocolVersion, '2025-06-18');
     const tools = (await c.req('tools/list')).result.tools.map((t) => t.name);
-    assert.deepEqual(tools, ['nhip_status', 'nhip_list_sessions', 'nhip_get_session', 'nhip_read_material', 'nhip_create_session', 'nhip_save_draft', 'nhip_set_answers', 'nhip_publish', 'nhip_learner_insights', 'nhip_lookup_word', 'nhip_create_dictation', 'nhip_create_mock', 'nhip_fill_mock']);
+    assert.deepEqual(tools, ['nhip_status', 'nhip_list_sessions', 'nhip_get_session', 'nhip_read_material', 'nhip_create_session', 'nhip_save_draft', 'nhip_set_answers', 'nhip_set_explain', 'nhip_publish', 'nhip_learner_insights', 'nhip_lookup_word', 'nhip_create_dictation', 'nhip_create_mock', 'nhip_fill_mock']);
     assert.ok(!tools.some((t) => /delete|xoa|remove/.test(t)), 'không có công cụ xoá');
     assert.equal((await c.req('prompts/list')).result.prompts.length, 3);
     assert.match((await c.req('resources/read', { uri: 'nhip://schema/session' })).result.contents[0].text, /"properties"/);
@@ -312,6 +312,9 @@ test('MCP --chi-doc (Claude Code trong dự án): chỉ còn tool được phép
     const r = await c.call('nhip_create_session', { date: '2026-10-01', title: 'Thử' });
     assert.equal(r.isError, true);
     assert.match(r.content[0].text, /node tools\/content\.mjs new/);
+    const ex = await c.call('nhip_set_explain', { sessionId: '2026-10-01-thu', exerciseId: 'p5', explains: [{ no: 101, text: 'x' }] });
+    assert.equal(ex.isError, true, 'tool ghi lời giải cũng ẩn ở --chi-doc');
+    assert.match(ex.content[0].text, /node tools\/content\.mjs explain/);
     assert.deepEqual(fs.readdirSync(path.join(root, 'content', 'sessions')), []);
 
     // Gợi ý bước tiếp và prompt không dẫn tới tool đã ẩn
@@ -324,7 +327,7 @@ test('MCP --chi-doc (Claude Code trong dự án): chỉ còn tool được phép
     const texts = [init.result.instructions, st.structuredContent.next.join(' ')];
     for (const p of (await c.req('prompts/list')).result.prompts) texts.push((await c.req('prompts/get', { name: p.name })).result.messages[0].content.text);
     for (const t of tools) texts.push(t.description);
-    const hidden = /nhip_(read_material|create_session|save_draft|set_answers|publish|lookup_word|create_dictation|create_mock|fill_mock)/;
+    const hidden = /nhip_(read_material|create_session|save_draft|set_answers|set_explain|publish|lookup_word|create_dictation|create_mock|fill_mock)/;
     for (const t of texts) assert.doesNotMatch(t, hidden);
   } finally {
     await c.close();

@@ -1396,7 +1396,7 @@ export async function selftest(only = []) {
 export const ALLOWED_TOOLS = ['Bash(node tools/content.mjs *)', 'Bash(npm run *)', 'Bash(npm test)',
   'Skill(them-bai-hoc)', 'mcp__nhip__nhip_status', 'mcp__nhip__nhip_list_sessions', 'mcp__nhip__nhip_get_session'];
 /** Kịch bản đường MCP: chỉ có tool MCP (đủ tool ghi) và Read, như trợ lý không có terminal. */
-export const MCP_TOOLS = ['Read', ...['status', 'list_sessions', 'get_session', 'read_material', 'create_session', 'save_draft', 'set_answers', 'publish'].map((n) => `mcp__nhip__nhip_${n}`)];
+export const MCP_TOOLS = ['Read', ...['status', 'list_sessions', 'get_session', 'read_material', 'create_session', 'save_draft', 'set_answers', 'set_explain', 'publish'].map((n) => `mcp__nhip__nhip_${n}`)];
 /** Phần cờ của claude -p cho một kịch bản (sau lời nhắc). */
 export const claudeFlags = (sc) => {
   const q = (l) => l.map((t) => `"${t}"`).join(' ');

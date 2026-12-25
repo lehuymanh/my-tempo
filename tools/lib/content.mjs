@@ -1375,11 +1375,11 @@ export function applyAnswers(ex, keys, { source = 'tai-lieu', overwrite = false,
 
 // ---------- Lời giải (explain) theo số câu ----------
 /** Phần lời giải thật của explain (bỏ tiền tố trợ lý nếu có). */
-const explainBody = (q) => {
+export const explainBody = (q) => {
   const t = String(q.explain || '');
   return (t.startsWith(TRO_LY_MARK) ? t.slice(TRO_LY_MARK.length).replace(/^[^)]*\)/, '') : t).trim();
 };
-const EXPLAIN_MAX = 2000;
+export const EXPLAIN_MAX = 2000;
 
 /**
  * Đọc tệp lời giải: mỗi câu mở bằng "101: …" (cũng "101. …", "Câu 101: …"); dòng tiếp theo không mở bằng số câu

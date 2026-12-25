@@ -43,7 +43,7 @@ export function composePrompt({ date, files }) {
     '1. nhip_read_material cho từng tệp, đọc đến hết (offset). Tệp báo có trang là ảnh: gọi lại với page để xem từng trang đó.',
     '2. nhip_list_sessions scope "examples" rồi nhip_get_session view "json", scope "examples" của bài mẫu cùng dạng, để theo đúng cấu trúc.',
     `3. nhip_create_session với date "${date}" và files là các tệp trên (tệp chỉ có đáp án hoặc lời thoại: noResource true). Ngày đã có buổi thì dùng buổi đó.`,
-    '4. nhip_save_draft: lessonAppend theo mẫu dưới, vocab có trong tài liệu, exercises chép NGUYÊN VĂN đề và lựa chọn. Tài liệu có khoá thì viết "explain" tiếng Việt cho từng câu ngay lúc này. Chỗ đọc không chắc ghi vào flags.',
+    '4. nhip_save_draft: lessonAppend theo mẫu dưới, vocab có trong tài liệu, exercises chép NGUYÊN VĂN đề và lựa chọn. Tài liệu có khoá thì viết "explain" tiếng Việt cho từng câu ngay lúc này; câu đã lưu mà thiếu lời giải: nhip_set_explain. Chỗ đọc không chắc ghi vào flags.',
     '5. Tài liệu có khoá đáp án: nhip_set_answers source "tai-lieu". Không có khoá thì để trống. Chỉ dùng source "tro-ly" khi ghi chú của người học nhờ giải giúp.',
     '6. nhip_publish. Có lỗi thì sửa rồi gọi lại.',
     '', 'Luật:',
