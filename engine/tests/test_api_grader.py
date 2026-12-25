@@ -298,7 +298,9 @@ def test_quote_error_gets_an_extra_round_then_the_quote_is_dropped_not_the_grade
         return errs
 
     client = FakeClient(lambda request: bad)
-    ok, problems, _ = api_grader.ask(client, "m", [{"text": "s"}], [{"type": "text", "text": "x"}], {}, accept)
+    ok, problems, _ = api_grader.ask(
+        client, "m", [{"text": "s"}], [{"type": "text", "text": "x"}], {}, accept
+    )
     assert ok and problems == []
     assert len(client.calls) == 3
     assert [i["quote"] for i in saved[0]["feedback_vi"]["issues"]] == ["", "hello"]
@@ -306,7 +308,9 @@ def test_quote_error_gets_an_extra_round_then_the_quote_is_dropped_not_the_grade
 
     # another kind of problem is still a failure, with the original text
     client = FakeClient(lambda request: bad)
-    ok, problems, _ = api_grader.ask(client, "m", [{"text": "s"}], [], {}, lambda g: ["scores: bad"])
+    ok, problems, _ = api_grader.ask(
+        client, "m", [{"text": "s"}], [], {}, lambda g: ["scores: bad"]
+    )
     assert not ok and problems == ["scores: bad"] and len(client.calls) == 2
-    assert api_grader.only_quote_errors(["feedback_vi.issues[0].quote: \"x\" is not in y"])
+    assert api_grader.only_quote_errors(['feedback_vi.issues[0].quote: "x" is not in y'])
     assert not api_grader.only_quote_errors(["scores: bad"])

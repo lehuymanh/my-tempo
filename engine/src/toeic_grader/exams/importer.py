@@ -955,7 +955,9 @@ class ImportJobs:
         if self.auto_marks:
             from toeic_grader.exams.auto_apply import auto_mark
 
-            self._update(job, state="marking", message="Đang tự đánh dấu chỗ bắt đầu từng câu từ tiếng bíp")
+            self._update(
+                job, state="marking", message="Đang tự đánh dấu chỗ bắt đầu từng câu từ tiếng bíp"
+            )
             try:
                 marks = auto_mark(done.video, title=done.title).as_dict()
             except Exception as exc:  # a failed draft must not lose the imported video

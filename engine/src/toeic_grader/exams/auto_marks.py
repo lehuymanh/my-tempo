@@ -683,7 +683,7 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
         for nb in (q - 1, q + 1):
             if nb in result.notes and nb not in result.missing:
                 result.notes[nb].append(
-                    f"câu {q} thiếu tiếng bíp; kiểm tra chỗ bắt đầu câu này có lệch sang câu {q} không"
+                    f"câu {q} thiếu tiếng bíp; kiểm tra câu này có lệch sang câu {q} không"
                 )
     if result.missing:
         result.message = (

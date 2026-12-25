@@ -178,7 +178,7 @@ def test_sw_library_upload_edit_filter_rename_delete_restore(
     assert page.locator("[data-sw-video-import] input[data-sw-yt-url]").count() == 1
     assert page.locator("[data-sw-writing-import] input[placeholder*='youtube' i]").count() == 0
 
-    # 2. Tải lên video tự sinh -> thấy đề video mới, badge thiếu chỗ bắt đầu câu và hộp nhờ trợ lý AI đánh dấu
+    # 2. Tải lên video tự sinh -> thấy đề video mới, badge thiếu chỗ bắt đầu câu, hộp nhờ trợ lý AI
     page.set_input_files("[data-sw-video-file]", str(video_gen.webm_clip()))
     video_card = page.locator('[data-sw-exam-list] [data-exam-kind="video"]').first
     video_card.wait_for(timeout=30000)

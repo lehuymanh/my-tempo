@@ -128,7 +128,9 @@ def validate_timing_data(
 
     duration = probe_duration(video) if probe and video.is_file() else None
     if probe and video.is_file() and duration is None:
-        report.warn("video", "không đọc được độ dài video (thiếu ffprobe?), bỏ qua kiểm tra chỗ bắt đầu câu")
+        report.warn(
+            "video", "không đọc được độ dài video (thiếu ffprobe?), bỏ qua kiểm tra chỗ bắt đầu câu"
+        )
 
     previous_end = -1.0
     previous_where = ""

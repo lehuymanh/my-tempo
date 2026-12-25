@@ -134,7 +134,9 @@ def _speaking_issue_errors(grade: dict[str, Any], evidence: dict[str, Any]) -> l
     text = asr.get("text")
     if not isinstance(text, str):
         text = " ".join(
-            str(w.get("w", w.get("word", ""))) for w in asr.get("words") or [] if isinstance(w, dict)
+            str(w.get("w", w.get("word", "")))
+            for w in asr.get("words") or []
+            if isinstance(w, dict)
         )
     duration = (evidence.get("audio") or {}).get("duration_s")
     errors: list[str] = []
