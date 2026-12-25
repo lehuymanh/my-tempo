@@ -26,7 +26,7 @@
     ok: { icon: 'check', label: 'Ổn', cls: 'sw-cell--ok' },
     review: { icon: 'alert', label: 'Nên xem', cls: 'sw-cell--review' },
     pending: { icon: 'clock', label: 'Đang tách', cls: 'sw-cell--pending' },
-    missing: { icon: 'x', label: 'Thiếu mốc', cls: 'sw-cell--missing' },
+    missing: { icon: 'x', label: 'Thiếu điểm bắt đầu câu', cls: 'sw-cell--missing' },
   };
 
   const foldText = (s) => TA.util.fold(s);
@@ -98,7 +98,7 @@
       const timingRes = await TA.sw.api.get('/exam/timing', { query: { id: examId } });
       const timingData = timingRes && timingRes.data ? timingRes.data : null;
       if (!timingData || !Array.isArray(timingData.items)) {
-        throw new Error('Đề chưa có tệp mốc hợp lệ để tách.');
+        throw new Error('Đề chưa có điểm bắt đầu câu hợp lệ để tách.');
       }
       const wanted = timingData.items.filter((i) => i && Array.isArray(i.play) && i.play.length);
       let job = await TA.sw.api.post('/exam/split', { items: wanted }, { query: { id: examId } });
@@ -144,11 +144,11 @@
     const title = data.title || data.exam_id || task.name;
     const saved = Boolean(data.auto_marks && data.auto_marks.status === 'saved');
     const enc = data.exam_id ? encodeURIComponent(data.exam_id) : '';
-    TA.ui.toast(saved ? `Đã thêm đề "${title}".` : `Đã thêm đề "${title}". Video cần đánh dấu mốc trước khi thi.`, {
+    TA.ui.toast(saved ? `Đã thêm đề "${title}".` : `Đã thêm đề "${title}". Video cần đánh dấu điểm bắt đầu từng câu trước khi thi.`, {
       timeout: 8000,
       action: !enc ? undefined : saved
         ? { label: 'Làm bài', run: navTo(`/sw/speaking/${enc}`) }
-        : { label: 'Đánh mốc', run: navTo(`/sw/marker/${enc}?suggest=1`) },
+        : { label: 'Đánh dấu điểm bắt đầu', run: navTo(`/sw/marker/${enc}?suggest=1`) },
     });
   }
 
@@ -205,7 +205,7 @@
       statusLabel = total > 0 ? `Đang tách đề ${done}/${total}` : 'Đang tách đề…';
     } else if (!ready) {
       statusChip = 'chip--warn';
-      if (kind === 'video') statusLabel = 'Thiếu mốc';
+      if (kind === 'video') statusLabel = 'Thiếu điểm bắt đầu câu';
       else if (kind === 'writing') statusLabel = 'Chưa đủ 8 câu';
       else statusLabel = 'Đề lỗi';
     } else if (e.counts && Number(e.counts.review) > 0) {
@@ -403,7 +403,7 @@
             <h2 class="card__title">${TA.icon('upload')}Thêm đề video Speaking</h2>
             <span class="chip chip--outline">.mp4 · .webm · .mov · .mkv</span>
           </div>
-          <p class="small muted sw-import-card__desc">Tải tệp video đề từ máy lên, hoặc dán link YouTube. Bộ máy tự tìm tiếng bíp để đánh dấu mốc 11 câu và tách ảnh, chữ của đề.</p>
+          <p class="small muted sw-import-card__desc">Tải tệp video đề từ máy lên, hoặc dán link YouTube. Bộ máy tự tìm tiếng bíp để đánh dấu điểm bắt đầu của 11 câu và tách ảnh, chữ của đề.</p>
           <div class="sw-dropzone" data-sw-video-dropzone>
             <div class="sw-dropzone__icon">${TA.icon('upload', { size: 24 })}</div>
             <p class="sw-dropzone__title">Kéo thả tệp video vào đây</p>
@@ -443,7 +443,7 @@
             <h2 class="card__title">${TA.icon('pen')}Thêm đề Writing</h2>
             <span class="chip chip--outline">.docx · .pdf · ảnh</span>
           </div>
-          <p class="small muted sw-import-card__desc">Chọn, kéo thả hoặc dán ảnh bằng <kbd>Ctrl</kbd> <kbd>V</kbd>. Bộ máy đọc chữ và ảnh, tạo bản nháp 8 câu để bạn hoặc Claude hoàn thiện.</p>
+          <p class="small muted sw-import-card__desc">Chọn, kéo thả hoặc dán ảnh bằng <kbd>Ctrl</kbd> <kbd>V</kbd>. Bộ máy đọc chữ và ảnh, tạo bản nháp 8 câu để bạn hoặc trợ lý AI hoàn thiện.</p>
           <div class="sw-dropzone" data-sw-writing-dropzone>
             <div class="sw-dropzone__icon">${TA.icon('file', { size: 24 })}</div>
             <p class="sw-dropzone__title">Kéo thả tệp đề hoặc dán ảnh (Ctrl+V)</p>
@@ -548,7 +548,7 @@
             ${exam.ready && exam.kind === 'video' ? html`
               <a class="btn btn--ghost btn--sm" href="#/sw/speaking/${encId}?preview=1" data-sw-preview-video>${TA.icon('eye')}Xem thử</a>` : ''}
             ${exam.kind === 'video' ? html`
-              <a class="btn btn--sm ${exam.ready ? '' : 'btn--primary'}" href="#/sw/marker/${encId}" data-sw-marker-link>${TA.icon('sliders')}Đánh mốc video</a>` : ''}
+              <a class="btn btn--sm ${exam.ready ? '' : 'btn--primary'}" href="#/sw/marker/${encId}" data-sw-marker-link>${TA.icon('sliders')}Đánh dấu điểm bắt đầu câu</a>` : ''}
             ${exam.ready && exam.kind === 'writing' ? html`
               <a class="btn btn--primary btn--sm" href="#/sw/writing/${encId}/practice" data-sw-start-exam>${TA.icon('play')}Làm bài</a>
               <a class="btn btn--sm" href="#/sw/writing/${encId}/practice?pick=1" data-sw-practice-exam>${TA.icon('target')}Luyện câu</a>` : ''}
@@ -574,8 +574,8 @@
 
         ${exam.kind === 'video' && !exam.ready ? html`
           <details class="sw-mark-help" data-sw-mark-help="${exam.id}">
-            <summary>${TA.icon('spark')}Nhờ Claude đánh dấu mốc (chưa đủ mốc)</summary>
-            <p class="xs muted">Sao chép lời nhắn bên dưới và dán vào Claude Desktop hoặc Claude Code (đã kết nối MCP <code>toeic-speaking</code>) để đánh dấu mốc 11 câu cho video này:</p>
+            <summary>${TA.icon('spark')}Nhờ trợ lý AI đánh dấu điểm bắt đầu câu (chưa đủ)</summary>
+            <p class="xs muted">Sao chép lời nhắn bên dưới và dán vào Claude Desktop hoặc Claude Code (đã kết nối MCP <code>toeic-speaking</code>) để đánh dấu điểm bắt đầu của 11 câu cho video này:</p>
             <pre class="prompt-box sw-cmd-box">${markVideoPrompt(exam.id)}</pre>
             <div class="row-wrap sw-mark-help__actions">
               <button type="button" class="btn btn--sm" data-sw-copy-mark-prompt="${exam.id}">${TA.icon('copy')}Chép lời nhắn</button>
@@ -801,7 +801,7 @@
       const marks = data.auto_marks || null;
       const title = data.title || data.exam_id || fallbackTitle;
       if (marks && marks.status === 'saved') {
-        setVideoStatus(`Đã thêm "${title}". ${marks.message || 'Đã tự đánh dấu mốc xong.'}`, 'good');
+        setVideoStatus(`Đã thêm "${title}". ${marks.message || 'Đã tự đánh dấu điểm bắt đầu từng câu xong.'}`, 'good');
         const adj = Array.isArray(marks.adjustments) ? marks.adjustments : [];
         if (videoResult) {
           videoResult.hidden = false;
@@ -812,16 +812,16 @@
               <p class="xs muted">Đề đã sẵn sàng trong thư viện bên dưới.</p>`}`);
         }
       } else {
-        setVideoStatus(`Đã thêm "${title}". ${marks && marks.message ? `${marks.message} ` : ''}Video cần đánh dấu mốc trước khi thi.`, 'warn');
+        setVideoStatus(`Đã thêm "${title}". ${marks && marks.message ? `${marks.message} ` : ''}Video cần đánh dấu điểm bắt đầu từng câu trước khi thi.`, 'warn');
         if (videoResult && data.exam_id) {
           const encExamId = encodeURIComponent(data.exam_id);
           videoResult.hidden = false;
           videoResult.innerHTML = String(html`
             <div class="row-wrap">
-              <a class="btn btn--primary btn--sm" href="#/sw/marker/${encExamId}?suggest=1" data-sw-open-marker>${TA.icon('sliders')}Mở trang đánh mốc video</a>
+              <a class="btn btn--primary btn--sm" href="#/sw/marker/${encExamId}?suggest=1" data-sw-open-marker>${TA.icon('sliders')}Mở trang đánh dấu điểm bắt đầu câu</a>
             </div>
             <details class="sw-mark-help">
-              <summary>${TA.icon('spark')}Hoặc nhờ Claude đánh dấu mốc qua MCP</summary>
+              <summary>${TA.icon('spark')}Hoặc nhờ trợ lý AI đánh dấu điểm bắt đầu câu</summary>
               <pre class="prompt-box sw-cmd-box">${markVideoPrompt(data.exam_id)}</pre>
               <div class="row-wrap sw-mark-help__actions">
                 <button type="button" class="btn btn--sm" data-sw-copy-mark-prompt="${data.exam_id}">${TA.icon('copy')}Chép lời nhắn</button>
@@ -839,7 +839,7 @@
       setVideoBusy(true);
       if (u.sent) {
         if (videoProgress) { videoProgress.hidden = false; videoProgress.removeAttribute('value'); }
-        setVideoStatus('Đang kiểm tra video và tự đánh dấu mốc từ tiếng bíp…');
+        setVideoStatus('Đang kiểm tra video và tự đánh dấu điểm bắt đầu từng câu từ tiếng bíp…');
         return;
       }
       if (videoProgress) { videoProgress.hidden = false; videoProgress.value = u.total > 0 ? u.loaded / u.total : 0; }
@@ -977,7 +977,7 @@
         case 'downloading': return job.progress == null ? 'Đang bắt đầu tải video từ YouTube…' : `Đang tải video từ YouTube: ${Math.floor(job.progress * 100)}%${mb}`;
         case 'merging': return 'Đang ghép hình và tiếng…';
         case 'checking': return 'Đang kiểm tra video…';
-        case 'marking': return 'Đang tự đánh dấu mốc từ tiếng bíp…';
+        case 'marking': return 'Đang tự đánh dấu điểm bắt đầu từng câu từ tiếng bíp…';
         default: return job.message || '';
       }
     }
@@ -1305,7 +1305,7 @@
 
     ctx.on('click', '[data-sw-copy-mark-prompt]', (e, btn) => {
       const id = btn.dataset.swCopyMarkPrompt;
-      if (id) copyClipboard(markVideoPrompt(id), 'Đã sao chép lời nhắn đánh dấu mốc');
+      if (id) copyClipboard(markVideoPrompt(id), 'Đã sao chép lời nhắn đánh dấu điểm bắt đầu câu');
     });
 
     ctx.on('toggle', '[data-sw-board-details]', (e, details) => {

@@ -89,11 +89,11 @@
   function renderOffline() {
     return html`
       <nav class="crumbs" aria-label="Đường dẫn">
-        <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Đánh mốc video</span>
+        <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Đánh dấu điểm bắt đầu câu</span>
       </nav>
       <section class="card card--roomy sw-status sw-status--offline">
-        <h1 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để đánh mốc video</h1>
-        <p class="small muted">Trang đánh mốc video cần máy chủ cục bộ của Nhịp để phát video, gợi ý mốc và lưu tệp mốc.</p>
+        <h1 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để đánh dấu điểm bắt đầu câu</h1>
+        <p class="small muted">Trang này cần máy chủ cục bộ của Nhịp để phát video, gợi ý điểm bắt đầu từng câu và lưu lại.</p>
         <div class="row-wrap sw-status__actions">
           <a class="btn btn--sm" href="#/sw">${TA.icon('chevron-left')}Về Nói &amp; Viết</a>
         </div>
@@ -105,13 +105,13 @@
     return html`
       <div class="sw-mk-page" data-mk-page>
         <nav class="crumbs" aria-label="Đường dẫn">
-          <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Đánh mốc video</span>
+          <a href="#/sw">Nói &amp; Viết</a>${TA.icon('chevron-right')}<span>Đánh dấu điểm bắt đầu câu</span>
         </nav>
 
         <header class="card card--pad-sm sw-mk-head">
           <div class="sw-mk-head__main">
             <div class="sw-mk-head__title-row">
-              <h1 class="sw-mk-head__title" data-mk-heading>Đánh mốc video</h1>
+              <h1 class="sw-mk-head__title" data-mk-heading>Đánh dấu điểm bắt đầu câu</h1>
               <span class="chip chip--outline" data-mk-save-status role="status" aria-live="polite">Đang tải…</span>
             </div>
             <div class="sw-mk-head__fields">
@@ -176,7 +176,7 @@
               </div>
 
               <div class="row-wrap sw-mk-auto-bar">
-                <button type="button" class="btn btn--sm" data-mk-suggest>${TA.icon('spark')}Gợi ý mốc từ tiếng bíp</button>
+                <button type="button" class="btn btn--sm" data-mk-suggest>${TA.icon('spark')}Gợi ý điểm bắt đầu từ tiếng bíp</button>
                 <button type="button" class="btn btn--sm" data-mk-split>${TA.icon('layers')}Tách đề (ảnh &amp; chữ)</button>
               </div>
 
@@ -195,7 +195,7 @@
                   <li><kbd>[</kbd> / <kbd>]</kbd> (hoặc <kbd>ư</kbd> / <kbd>ơ</kbd>): Đặt đầu / cuối Đoạn đề</li>
                   <li><kbd>A</kbd> / <kbd>Shift</kbd>+<kbd>A</kbd>: Đặt đầu / cuối Trả lời mẫu</li>
                   <li><kbd>T</kbd> / <kbd>Shift</kbd>+<kbd>T</kbd>: Đặt đầu / cuối Giáo viên chữa</li>
-                  <li><kbd>P</kbd>: Đặt mốc Chuẩn bị · <kbd>R</kbd>: Đặt mốc Đọc tài liệu (Q8)</li>
+                  <li><kbd>P</kbd>: Đặt điểm đồng hồ Chuẩn bị · <kbd>R</kbd>: Đặt điểm đồng hồ Đọc tài liệu (Q8)</li>
                   <li><kbd>Ctrl</kbd>+<kbd>Z</kbd>: Hoàn tác · <kbd>Ctrl</kbd>+<kbd>Y</kbd>: Làm lại · <kbd>?</kbd>: Bật/tắt bảng phím tắt</li>
                 </ul>
               </details>
@@ -205,7 +205,7 @@
           <section class="card card--pad-sm sw-mk-editor">
             <div class="sw-mk-qgrid" role="group" aria-label="Chọn câu 1 đến 11" data-mk-qgrid></div>
             <div class="sw-mk-editor-body" data-mk-editor>
-              <p class="small muted">Đang tải dữ liệu mốc video…</p>
+              <p class="small muted">Đang tải điểm bắt đầu từng câu…</p>
             </div>
             <div class="sw-mk-errors" data-mk-errors role="status" aria-live="polite" hidden></div>
           </section>
@@ -216,7 +216,7 @@
   TA.registry.page({
     id: 'sw-marker',
     path: '/sw/marker/:id',
-    title: 'Đánh mốc video',
+    title: 'Đánh dấu điểm bắt đầu câu',
     render(ctx) {
       if (!TA.sw || !TA.sw.enabled) return renderOffline();
       return renderShell(ctx.params.id || '');
@@ -290,7 +290,7 @@
 
       if (typeof ctx.guard === 'function') {
         // keepDom: nháp chỉ nằm trong trang đang mở, nên dữ liệu đổi (thêm từ, đồng bộ…) không được vẽ đè
-        ctx.guard(() => (dirty ? 'Các thay đổi mốc video chưa được lưu. Bạn có chắc muốn rời trang?' : null), { keepDom: true });
+        ctx.guard(() => (dirty ? 'Các thay đổi điểm bắt đầu câu chưa được lưu. Bạn có chắc muốn rời trang?' : null), { keepDom: true });
       }
 
       function stopPlayback() {
@@ -373,7 +373,7 @@
           setSaveStatus(`Chưa lưu (${v.readyCount}/11 câu)`, 'warn');
           renderProblems(v.errors, v.warnings);
           syncActionLinks();
-          if (manual && TA.ui) TA.ui.toast(v.errors[0] || 'Mốc chưa hợp lệ để lưu.', { type: 'error' });
+          if (manual && TA.ui) TA.ui.toast(v.errors[0] || 'Điểm bắt đầu câu chưa hợp lệ để lưu.', { type: 'error' });
           return false;
         }
 
@@ -390,14 +390,14 @@
           const serverWarns = (res && Array.isArray(res.warnings)) ? res.warnings : [];
           renderProblems([], [...v.warnings, ...serverWarns]);
           syncActionLinks();
-          if (manual && TA.ui) TA.ui.toast('Đã lưu mốc video.');
+          if (manual && TA.ui) TA.ui.toast('Đã lưu điểm bắt đầu từng câu.');
           return true;
         } catch (err) {
           if (!alive || seq !== saveSeq) return false;
           setSaveStatus('Chưa lưu: máy chủ báo lỗi', 'error');
           const errs = (err && Array.isArray(err.errors) && err.errors.length)
             ? err.errors
-            : [(err && (err.userMessage || err.message)) || 'Không lưu được mốc video.'];
+            : [(err && (err.userMessage || err.message)) || 'Không lưu được điểm bắt đầu từng câu.'];
           renderProblems(errs, v.warnings);
           syncActionLinks();
           if (manual && TA.ui) TA.ui.toast(errs[0], { type: 'error' });
@@ -445,7 +445,7 @@
           customCheck.checked = Boolean(draft.custom_timing);
         }
         if (headingEl) {
-          headingEl.textContent = draft.title ? `Đánh mốc: ${draft.title}` : 'Đánh mốc video';
+          headingEl.textContent = draft.title ? `Điểm bắt đầu câu: ${draft.title}` : 'Đánh dấu điểm bắt đầu câu';
         }
       }
 
@@ -625,7 +625,7 @@
                 class="sw-mk-tl-flag"
                 data-mk-drag-cd="${ck}"
                 style="left:${pct(item[ck], t0, span)}"
-                title="Kéo để chỉnh mốc ${cmeta.label.toLowerCase()} (${M.fmtTime(item[ck])})"
+                title="Kéo để chỉnh điểm bắt đầu ${cmeta.label.toLowerCase()} (${M.fmtTime(item[ck])})"
               ><span>${cmeta.flag}</span></div>`);
           }
         }
@@ -692,7 +692,7 @@
           const item = draft.items[String(q)];
           const st = M.questionStatus(item);
           const pressed = q === currentQ;
-          const stLabel = st === 'ok' ? 'đã đủ mốc' : st === 'warn' ? 'cần xem lại' : 'chưa có mốc';
+          const stLabel = st === 'ok' ? 'đã đủ điểm bắt đầu' : st === 'warn' ? 'cần xem lại' : 'chưa có điểm bắt đầu';
           btns.push(html`
             <button
               type="button"
@@ -713,13 +713,13 @@
         if (at == null) {
           return kind === 'prep_video_start'
             ? `Nếu video có đồng hồ chuẩn bị, tua tới lúc đồng hồ bắt đầu chạy rồi bấm nút trên; nếu không, app tự đếm ${targetS}s sau đoạn đề.`
-            : 'Nếu video có đoạn đọc tài liệu riêng (câu 8), đặt mốc lúc đồng hồ đọc tài liệu bắt đầu chạy.';
+            : 'Nếu video có đoạn đọc tài liệu riêng (câu 8), đặt điểm đồng hồ đọc tài liệu bắt đầu chạy.';
         }
         const play = kind === 'prep_video_start' ? (item.play || []).slice(-1) : (item.play || []);
         const plan = M.countdownPlan(play, at, targetS);
         if (!plan) {
           const where = kind === 'prep_video_start' ? 'đoạn đề cuối' : 'một đoạn đề';
-          return `Mốc ${label.toLowerCase()} ở ${M.fmtTime(at)} chưa nằm trong ${where}.`;
+          return `Điểm ${label.toLowerCase()} ở ${M.fmtTime(at)} chưa nằm trong ${where}.`;
         }
         if (plan.cutAt !== null) {
           return `Video có hơn ${targetS}s ${label.toLowerCase()} → app sẽ dừng video ở ${M.fmtTime(plan.cutAt)}.`;
@@ -805,7 +805,7 @@
                 <button type="button" class="btn btn--ghost btn--sm" data-mk-cd-nudge="${kind}:-0.5">−0,5s</button>
                 <button type="button" class="btn btn--ghost btn--sm" data-mk-cd-nudge="${kind}:0.5">+0,5s</button>
                 <button type="button" class="btn btn--ghost btn--danger btn--sm" data-mk-cd-clear="${kind}">${TA.icon('x')}Xoá</button>` : ''}
-              <button type="button" class="btn btn--sm" data-mk-cd-set="${kind}">${TA.icon('flag')}Đặt mốc ${meta.label} (${keyHint}) ở đây</button>
+              <button type="button" class="btn btn--sm" data-mk-cd-set="${kind}">${TA.icon('flag')}Đặt điểm ${meta.label} (${keyHint}) ở đây</button>
             </div>
             <p class="xs ${warnTone ? 'sw-warn-text' : 'muted'} sw-mk-cd-info">${info}</p>
           </div>`;
@@ -883,12 +883,12 @@
           </div>
 
           <div class="sw-mk-countdowns">
-            <h3 class="sw-mk-sub-title">Mốc đồng hồ trên video</h3>
+            <h3 class="sw-mk-sub-title">Điểm đồng hồ trên video</h3>
             ${currentQ === 8 ? renderCountdownRow(item, 'reading_video_start', infoReadingS) : ''}
             ${item.prep_s > 0 ? renderCountdownRow(item, 'prep_video_start', item.prep_s) : html`
               <div class="sw-mk-cd-row">
                 <p class="xs muted">Câu này đang đặt chuẩn bị 0s (video tự chạy phần chuẩn bị). Bấm nút bên dưới để chuyển sang đếm bù tự động:</p>
-                <button type="button" class="btn btn--sm" data-mk-cd-set="prep_video_start">${TA.icon('flag')}Đặt mốc Chuẩn bị (P) ở đây</button>
+                <button type="button" class="btn btn--sm" data-mk-cd-set="prep_video_start">${TA.icon('flag')}Đặt điểm Chuẩn bị (P) ở đây</button>
               </div>`}
           </div>
 
@@ -957,7 +957,7 @@
         }
         const start = pending[kind];
         if (start == null) {
-          if (TA.ui) TA.ui.toast(`Chưa đặt mốc bắt đầu cho "${M.KINDS[kind].label}".`, { type: 'error' });
+          if (TA.ui) TA.ui.toast(`Chưa đặt điểm bắt đầu cho "${M.KINDS[kind].label}".`, { type: 'error' });
           return;
         }
         const res = M.addSegment(draft, currentQ, kind, start, t);
@@ -1222,7 +1222,7 @@
           ? `bíp bắt đầu khoảng ${res.beep_hz} Hz, bíp hết giờ khoảng ${res.end_beep_hz} Hz`
           : `khoảng ${res.beep_hz} Hz`;
         const head = res.beep_hz
-          ? `Tìm thấy ${res.beeps_found} tiếng bíp (${tones}). Đã điền mốc cho ${(res.items || []).length}/11 câu.`
+          ? `Tìm thấy ${res.beeps_found} tiếng bíp (${tones}). Đã điền điểm bắt đầu cho ${(res.items || []).length}/11 câu.`
           : '';
         const noteEntries = Object.entries(res.notes || {}).filter(([, list]) => Array.isArray(list) && list.length);
         notesBox.innerHTML = String(html`
@@ -1253,13 +1253,13 @@
             const { draft: next, count } = M.applySuggestion(draft, res, structure);
             applyDraftChange(next);
             selectQ(res.items[0].q);
-            if (TA.ui) TA.ui.toast(`Đã điền mốc gợi ý cho ${count} câu (có thể Hoàn tác).`);
+            if (TA.ui) TA.ui.toast(`Đã điền điểm bắt đầu gợi ý cho ${count} câu (có thể Hoàn tác).`);
           } else if (TA.ui) {
             TA.ui.toast('Không tìm thấy tiếng bíp rõ ràng để gợi ý.', { type: 'info' });
           }
         } catch (err) {
           if (!alive) return;
-          const msg = (err && (err.userMessage || err.message)) || 'Gợi ý mốc không thành công.';
+          const msg = (err && (err.userMessage || err.message)) || 'Gợi ý điểm bắt đầu không thành công.';
           if (notesBox) notesBox.innerHTML = String(html`<p class="small sw-error-text">${msg}</p>`);
           if (TA.ui) TA.ui.toast(msg, { type: 'error' });
         } finally {
@@ -1587,7 +1587,7 @@
           updateHistoryButtons();
         }
         draft.title = titleInput ? titleInput.value : '';
-        if (headingEl) headingEl.textContent = draft.title ? `Đánh mốc: ${draft.title}` : 'Đánh mốc video';
+        if (headingEl) headingEl.textContent = draft.title ? `Điểm bắt đầu câu: ${draft.title}` : 'Đánh dấu điểm bắt đầu câu';
         scheduleSave();
       });
 
@@ -1648,7 +1648,7 @@
           video.src = TA.sw.api.url('/exam/video', { id: examId });
         }
         if (saveBtn) saveBtn.disabled = false;
-        document.title = `${draft.title || 'Đánh mốc video'} · Nhịp TOEIC`;
+        document.title = `${draft.title || 'Đánh dấu điểm bắt đầu câu'} · Nhịp TOEIC`;
 
         const askedQ = Number(ctx.query && ctx.query.q);
         if (Number.isInteger(askedQ) && askedQ >= 1 && askedQ <= 11) {
@@ -1659,7 +1659,7 @@
         if (savedExists) {
           setSaveStatus('Đã lưu', 'ok');
         } else {
-          setSaveStatus('Chưa có tệp mốc', 'warn');
+          setSaveStatus('Chưa có điểm bắt đầu câu', 'warn');
         }
 
         if (ctx.query && ctx.query.suggest === '1' && !(existing && existing.exists)) {
@@ -1667,7 +1667,7 @@
         }
       }).catch((err) => {
         if (!alive) return;
-        const msg = (err && (err.userMessage || err.message)) || 'Không tải được dữ liệu đánh mốc video.';
+        const msg = (err && (err.userMessage || err.message)) || 'Không tải được điểm bắt đầu từng câu của video.';
         setSaveStatus('Lỗi tải dữ liệu', 'error');
         if (editorEl) editorEl.innerHTML = String(html`<p class="small sw-error-text">${msg}</p>`);
         renderProblems([msg], []);

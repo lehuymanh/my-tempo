@@ -120,3 +120,44 @@ test('C4-07: beep() trả lời trong ~2 giây dù AudioContext tạm dừng (on
   await vm.runInContext('window.TA.swRecorder', ctx).beep(fake, { duration: 0.4 });
   assert.ok(Date.now() - t0 < 2500, `beep treo ${Date.now() - t0} ms`);
 });
+
+// ---------------------------------------------------------------------------
+// GY-NV-3: chữ trên màn (đã chốt: "mốc" thành "điểm bắt đầu từng câu"; giữ "bộ máy Nói & Viết" nhưng
+// lần đầu ở mỗi màn có lời giải thích; "Claude" chỉ ở chỗ hướng dẫn kết nối và trong lời nhắn dán cho Claude)
+// ---------------------------------------------------------------------------
+function codeLines(rel) {
+  return read(rel).split('\n').map((l, i) => ({ n: i + 1, t: l }))
+    .filter(({ t }) => !/^\s*(\/\/|\*|\/\*)/.test(t))
+    .map(({ n, t }) => ({ n, t: t.replace(/\s\/\/\s.*$/, '') }));
+}
+const SW_FILES = [
+  ...fs.readdirSync(path.join(ROOT, 'js/features')).filter((n) => /^sw.*\.js$/.test(n)).map((n) => `js/features/${n}`),
+  'js/domain/sw-marker.js',
+];
+
+test('GY-NV-3: chữ hiển thị của Nói & Viết không còn từ "mốc" (trừ lời nhắn cho Claude nêu tên tool)', () => {
+  const bad = [];
+  for (const f of SW_FILES) {
+    for (const { n, t } of codeLines(f)) {
+      if (/mark_video_exam|Dùng MCP server toeic-speaking/.test(t)) continue; // lời nhắn dán cho Claude: giữ đúng tên prompt/tool của MCP
+      if (/\bmốc\b/i.test(t)) bad.push(`${f}:${n}: ${t.trim().slice(0, 100)}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('GY-NV-3: lần đầu nhắc "bộ máy Nói & Viết" ở màn xem lại và màn tổng quan có lời giải thích', () => {
+  const GLOSS = 'phần mềm chạy trên máy bạn để nghe và chấm';
+  for (const f of ['js/features/sw.js', 'js/features/sw-review.js', 'js/features/sw-writing-review.js', 'js/features/sw-writing-practice.js']) {
+    assert.ok(read(f).includes(GLOSS), `${f}: thiếu lời giải thích bộ máy`);
+  }
+  assert.ok(!/Bộ máy sẵn sàng/.test(read('js/features/sw.js')), 'chip trạng thái nêu đủ tên: Bộ máy Nói & Viết sẵn sàng');
+  assert.ok(!/bộ máy Python/.test(SW_FILES.map((f) => codeLines(f).map((l) => l.t).join('\n')).join('\n')), 'không để chữ "Python" trên màn');
+});
+
+test('GY-NV-3: "Claude" trong mô tả đổi thành "trợ lý AI"; còn ở chỗ hướng dẫn kết nối', () => {
+  const lib = read('js/features/sw-library.js');
+  assert.ok(!/hoàn thiện\.<\/p>/.test(lib) || !/bạn hoặc Claude/.test(lib), 'mô tả nhập đề Writing không nhắc Claude');
+  assert.ok(!/Nhờ Claude đánh dấu/.test(lib));
+  assert.ok(!/Nhờ Claude điền giúp/.test(read('js/features/sw-writing-edit.js')));
+});

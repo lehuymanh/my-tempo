@@ -879,7 +879,7 @@
           videoEl.addEventListener('seeked', onSeeked);
           videoEl.addEventListener('error', onError);
           if (signal) signal.addEventListener('abort', onAbort);
-          timer = setTimeout(() => finish(videoErr('video không phản hồi khi tua tới mốc')), SEEK_TIMEOUT_MS);
+          timer = setTimeout(() => finish(videoErr('video không phản hồi khi tua tới điểm bắt đầu câu')), SEEK_TIMEOUT_MS);
           videoEl.currentTime = time;
         });
       }
@@ -1154,7 +1154,7 @@
         if (clockBox) clockBox.hidden = true;
         if (redoBtn) redoBtn.hidden = true;
         if (muteToggleBtn) muteToggleBtn.hidden = true;
-        setHeading(exam.title, isVideo ? 'Speaking · Video theo mốc thời gian' : 'Speaking · Gói đề chuẩn TOEIC');
+        setHeading(exam.title, isVideo ? 'Speaking · Video có điểm bắt đầu từng câu' : 'Speaking · Gói đề chuẩn TOEIC');
         setPhase(preview ? 'Xem thử' : 'Sẵn sàng', 'idle');
 
         // Vẽ lại làm mất focus: ghi lại nút đang focus để đặt lại sau khi vẽ.
@@ -1163,17 +1163,17 @@
           <section class="card card--roomy stack sw-start-card">
             <div class="card__head">
               <h2 class="card__title">${TA.icon('mic')}${exam.title}${preview ? ' (Xem thử)' : ''}</h2>
-              <span class="chip chip--outline">${isVideo ? 'Video có mốc' : 'Gói đề chuẩn TOEIC'}</span>
+              <span class="chip chip--outline">${isVideo ? 'Video có điểm bắt đầu câu' : 'Gói đề chuẩn TOEIC'}</span>
             </div>
 
             <ul class="sw-start-bullets small">
               ${preview
-                ? html`<li>Chế độ xem thử chạy đúng mốc đề và đồng hồ nhưng không ghi âm và không tạo bài làm.</li>`
+                ? html`<li>Chế độ xem thử chạy đúng điểm bắt đầu từng câu và đồng hồ nhưng không ghi âm và không tạo bài làm.</li>`
                 : html`
                   <li>Mỗi câu gồm thời gian chuẩn bị và trả lời theo đúng cấu trúc bài thi TOEIC; nghe tiếng bíp thì bắt đầu nói.</li>
                   <li>Mic chỉ bật khi đồng hồ chuyển sang <strong>RESPONSE TIME</strong>. Âm thanh chỉ lưu cục bộ trên máy.</li>
                   ${isVideo
-                    ? html`<li>Video chỉ phát các đoạn đề đã đánh mốc; phần đáp án mẫu và chữa bài chỉ xem được sau khi nộp.</li>`
+                    ? html`<li>Video chỉ phát các đoạn đề đã đánh dấu điểm bắt đầu câu; phần đáp án mẫu và chữa bài chỉ xem được sau khi nộp.</li>`
                     : html`<li>Trước mỗi dạng câu có màn hướng dẫn như bài thi trên máy; câu 8–10 có thời gian đọc tài liệu, câu 10 nghe 2 lần.</li>`}
                   <li>Đừng đóng hay tải lại trang trong lúc đang thi.</li>`}
             </ul>
@@ -1660,7 +1660,7 @@
           stageEl.innerHTML = String(html`
             <section class="card card--roomy stack">
               <h2 class="card__title">${preview ? 'Đã xem thử xong' : 'Đang lưu các bản ghi âm…'}</h2>
-              <p class="small muted">${preview ? 'Mốc thời gian và đồng hồ đã chạy trọn vòng.' : 'Đừng đóng trang cho tới khi các câu tải lên xong.'}</p>
+              <p class="small muted">${preview ? 'Điểm bắt đầu từng câu và đồng hồ đã chạy trọn vòng.' : 'Đừng đóng trang cho tới khi các câu tải lên xong.'}</p>
               ${preview ? html`<div class="row-wrap"><a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a></div>` : ''}
             </section>`);
 
