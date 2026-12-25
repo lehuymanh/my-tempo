@@ -114,6 +114,7 @@ const FEATURE_FILES = [
   'js/core/router.js',
   'js/core/sw.js',
   'js/domain/sw.js',
+  'js/domain/sw-queue.js',
   'js/features/sw.js',
   'js/features/sw-library.js',
   'js/features/sw-writing-edit.js',

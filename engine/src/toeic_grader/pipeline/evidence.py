@@ -18,7 +18,7 @@ from toeic_grader.exams.common import ValidationReport, schema_errors
 from toeic_grader.pipeline import PIPELINE_VERSION
 from toeic_grader.pipeline.asr import AsrResult, asr_evidence, non_english_suspected
 from toeic_grader.pipeline.audio_io import SAMPLE_RATE, detect_beep_tail, highpass, load_wav
-from toeic_grader.pipeline.content import content_evidence
+from toeic_grader.pipeline.content import content_evidence, prompt_item
 from toeic_grader.pipeline.fluency import fluency_evidence
 from toeic_grader.pipeline.intonation import intonation_evidence, pitch_track, read_aloud_prosody
 from toeic_grader.pipeline.pronunciation import (
@@ -303,6 +303,7 @@ def analyze_answer(
 ) -> dict[str, Any]:
     """`phones`: a pronunciation.engine.PhoneEngine (None when phone-level evidence is off)."""
     timer = timer or StageTimer()
+    item = prompt_item(item, mode)
     q = int(item["q"])
     resp_s = float(item["resp_s"])
     # Browser-side problems seen while recording (PLAN_PHASE_2 §13.2).

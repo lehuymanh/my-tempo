@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
+import threading
 import uuid
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -198,7 +200,9 @@ async def save_timing(request: Request, id: Annotated[str, Query()]) -> dict[str
 
     report = await run_in_threadpool(check_and_write)
     if not report.ok:
-        raise HTTPException(422, {"message": "File mốc chưa hợp lệ", "errors": report.errors})
+        raise HTTPException(
+            422, {"message": "Chỗ bắt đầu câu chưa hợp lệ", "errors": report.errors}
+        )
     return {"saved": True, "warnings": report.warnings}
 
 
@@ -272,6 +276,51 @@ def transcribe_segments(
         raise HTTPException(400, "đoạn đã đánh dấu không có tiếng")
     result = _analysis(request).analyzer.transcribe(audio)
     return {"text": result.text}
+
+
+class ClipBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(min_length=1, max_length=1000)
+    start: float = Field(ge=0, le=86400)
+    end: float | None = Field(default=None, gt=0, le=86400)
+
+
+@router.post("/exam/transcribe-clip")
+async def transcribe_clip(request: Request, body: ClipBody) -> dict[str, Any]:
+    """Draft transcript of one clip of a listening file in `tai-lieu/` (C3-12).
+
+    The Node server resolves file and window from the exam's content. Never downloads the model
+    (409 `model_missing`); stops when the caller disconnects (the learner left the page).
+    """
+    from toeic_grader.exams import clip_transcribe as ct
+
+    cancel = threading.Event()
+
+    def run() -> dict[str, Any]:
+        return ct.transcribe_clip(
+            _analysis(request).analyzer,
+            body.path,
+            body.start,
+            body.end,
+            media_root=ct.media_root(),
+            cancel=cancel,
+        )
+
+    task = asyncio.ensure_future(run_in_threadpool(run))
+    try:
+        while True:
+            done, _ = await asyncio.wait({task}, timeout=0.5)
+            if done:
+                break
+            if await request.is_disconnected():
+                cancel.set()
+        return task.result()
+    except ct.ClipError as exc:
+        raise HTTPException(exc.status, {"code": exc.code, "message": exc.message}) from exc
+    finally:
+        if not task.done():
+            cancel.set()
 
 
 @router.post("/exam/export")

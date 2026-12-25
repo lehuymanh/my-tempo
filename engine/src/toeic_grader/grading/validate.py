@@ -6,7 +6,9 @@ names the field that is wrong so the model can fix it and resubmit.
 
 from __future__ import annotations
 
+import difflib
 import re
+import unicodedata
 from collections.abc import Iterable
 from functools import cache
 from typing import Any
@@ -71,12 +73,108 @@ def _schema_errors(name: str, data: Any) -> list[str]:
     return [f"{_path(e)}: {e.message}" for e in errors]
 
 
+# ---- quotes and timestamps (v7-1): an issue must point at something the learner really said ------
+
+_QUOTE_GAP = re.compile(r"\s*(?:…|\.{3,})\s*")  # "a … b": two pieces of the same answer
+_NOT_WORD = re.compile(r"[^\w\s]", re.UNICODE)
+TIMESTAMP_SLACK_S = 1.0  # the recording may run a little past its last word
+
+
+def normalize_quote(text: str) -> str:
+    """Comparable form of a quote or a transcript: lower case, no punctuation or curly quotes,
+    one space between words ("Don't  stop." and "dont stop" are the same words)."""
+    t = unicodedata.normalize("NFKC", text).casefold()
+    t = re.sub(r"[\u2018\u2019\u02bc'`´]", "", t)  # apostrophes join the word: don't = dont
+    t = _NOT_WORD.sub(" ", t.replace("_", " "))
+    return " ".join(t.split())
+
+
+def _shown(text: str, limit: int = 80) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _closest(pieces: list[str], hay: str) -> str | None:
+    """The stretch of `hay` that looks most like the first missing piece (for the message)."""
+    words = hay.split()
+    n = max(1, len(pieces[0].split()))
+    grams = [" ".join(words[i : i + n]) for i in range(max(1, len(words) - n + 1))]
+    near = difflib.get_close_matches(pieces[0], grams, n=1, cutoff=0.5)
+    return near[0] if near else None
+
+
+def quote_errors(path: str, quote: Any, source: str, where: str, empty_hint: str) -> list[str]:
+    """Problem with one `quote`: an empty one is fine; otherwise every piece must be in `source`.
+
+    The comparison ignores capitals, punctuation, curly quotes and extra spaces; "…" lets a quote
+    skip words. The message says which quote, where it is expected and how to fix it."""
+    if not isinstance(quote, str) or not quote.strip():
+        return []
+    hay = normalize_quote(source)
+    pieces = [p for p in (normalize_quote(x) for x in _QUOTE_GAP.split(quote)) if p]
+    glued = hay.replace(" ", "")  # "e-mail" and "email", "T-shirt" and "tshirt" are the same word
+    missing = [p for p in pieces if p not in hay and p.replace(" ", "") not in glued]
+    if not missing:
+        return []
+    near = _closest(missing, hay)
+    return [
+        f'{path}: "{_shown(quote)}" is not in {where}. Copy the learner\'s words as they appear '
+        "there (capitals, punctuation, curly quotes and extra spaces do not matter; use … to skip "
+        "words)."
+        + (f' The closest words there are: "{_shown(near)}".' if near else "")
+        + f" {empty_hint}"
+    ]
+
+
+def _speaking_issue_errors(grade: dict[str, Any], evidence: dict[str, Any]) -> list[str]:
+    issues = (grade.get("feedback_vi") or {}).get("issues")
+    if not isinstance(issues, list):
+        return []
+    asr = evidence.get("asr") or {}
+    text = asr.get("text")
+    if not isinstance(text, str):
+        text = " ".join(
+            str(w.get("w", w.get("word", "")))
+            for w in asr.get("words") or []
+            if isinstance(w, dict)
+        )
+    duration = (evidence.get("audio") or {}).get("duration_s")
+    errors: list[str] = []
+    for i, issue in enumerate(issues):
+        if not isinstance(issue, dict):
+            continue
+        base = f"feedback_vi.issues[{i}]"
+        errors += quote_errors(
+            f"{base}.quote",
+            issue.get("quote"),
+            text,
+            "the learner's transcript (evidence.asr.text)",
+            "If the issue is about delivery rather than words (pace, pauses, a metric), set quote "
+            'to "" and give timestamp_s or the metric in problem.',
+        )
+        t = issue.get("timestamp_s")
+        if isinstance(t, (int, float)) and not isinstance(t, bool):
+            if t < 0:
+                errors.append(
+                    f"{base}.timestamp_s: {t:g} is negative; use null or a time in seconds"
+                )
+            elif isinstance(duration, (int, float)) and t > duration + TIMESTAMP_SLACK_S:
+                errors.append(
+                    f"{base}.timestamp_s: {t:g} s is after the end of the recording "
+                    f"({duration:.1f} s long); use a start time from evidence.asr.words or null"
+                )
+    return errors
+
+
 def criteria_for(q: int) -> tuple[tuple[str, int], ...]:
     return CRITERIA[STANDARD[q].task]
 
 
-def validate_item_grade(q: int, grade: Any) -> list[str]:
-    """All problems with `grade` for question `q`; an empty list means it can be stored."""
+def validate_item_grade(q: int, grade: Any, evidence: dict[str, Any] | None = None) -> list[str]:
+    """All problems with `grade` for question `q`; an empty list means it can be stored.
+
+    `evidence`: the stored evidence of the answer; with it the quotes must come from the
+    transcript and timestamps must fall inside the recording."""
     if q not in QUESTIONS:
         return [f"q: {q} is not a TOEIC Speaking question number (1-11)"]
     errors = _schema_errors("item_grade.schema.json", grade)
@@ -90,6 +188,8 @@ def validate_item_grade(q: int, grade: Any) -> list[str]:
     scores = grade.get("scores")
     if isinstance(scores, list):
         errors.extend(_score_errors(q, task, scores))
+    if evidence:
+        errors.extend(_speaking_issue_errors(grade, evidence))
     if task == "read_aloud" and grade.get("improved_answer_en") is not None:
         errors.append(f"improved_answer_en: must be null for Q{q} (read aloud)")
     budget = word_budget(q)
@@ -146,8 +246,13 @@ def _score_errors(q: int, task: str, scores: list[Any]) -> list[str]:
     return errors
 
 
-def validate_writing_grade(q: int, task: str, max_score: int, grade: Any) -> list[str]:
-    """Problems with a TOEIC Writing grade for question `q` (PLAN_WRITING §3.4)."""
+def validate_writing_grade(
+    q: int, task: str, max_score: int, grade: Any, answer: str | None = None
+) -> list[str]:
+    """Problems with a TOEIC Writing grade for question `q` (PLAN_WRITING §3.4).
+
+    `answer`: the learner's text; with it every quote must come from it (the app highlights
+    the quote in the answer)."""
     errors = _schema_errors("writing_grade.schema.json", grade)
     if not isinstance(grade, dict):
         return errors
@@ -158,6 +263,18 @@ def validate_writing_grade(q: int, task: str, max_score: int, grade: Any) -> lis
     score = grade.get("score")
     if isinstance(score, int) and score > max_score:
         errors.append(f"score: {score} is above the 0-{max_score} range for Q{q}")
+    issues = (grade.get("feedback_vi") or {}).get("issues")
+    if answer is not None and isinstance(issues, list):
+        for i, issue in enumerate(issues):
+            if isinstance(issue, dict):
+                errors += quote_errors(
+                    f"feedback_vi.issues[{i}].quote",
+                    issue.get("quote"),
+                    answer,
+                    f"the learner's answer to Q{q}",
+                    'If the problem is something missing from the answer, set quote to "" and '
+                    "say what is missing in problem.",
+                )
     return errors
 
 

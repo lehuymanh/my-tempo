@@ -155,18 +155,18 @@ test('Biểu đường: nhãn đường mục tiêu nằm trong vùng vẽ, khô
   for (const W of [280, 295, 520, 1000]) {
     const box = el(W);
     viz.line(box, { labels: ['16/09', '30/09'], series: [{ name: 'Tổng', color: 'var(--viz-1)', values: [485, 560] }], target: { value: 750, label: 'Mục tiêu 750' }, height: 220 });
-    const m = /<text x="([\d.]+)" y="([\d.]+)" font-size="11" fill="var\(--ink-2\)">Mục tiêu 750<\/text>/.exec(box.innerHTML);
+    const m = /<text x="([\d.]+)" y="([\d.]+)" font-size="12" fill="var\(--ink-2\)">Mục tiêu 750<\/text>/.exec(box.innerHTML);
     assert.ok(m, `W=${W}: có nhãn mục tiêu`);
     const x = Number(m[1]);
     assert.ok(x >= 40, `W=${W}: nhãn bắt đầu trong vùng vẽ (x=${x})`);
-    assert.ok(x + 'Mục tiêu 750'.length * 6.6 <= W, `W=${W}: nhãn vừa trong bề rộng (x=${x})`);
-    assert.ok(Number(m[2]) >= 11, `W=${W}: nhãn không tràn lên trên`);
+    assert.ok(x + 'Mục tiêu 750'.length * 7.2 <= W, `W=${W}: nhãn vừa trong bề rộng (x=${x})`);
+    assert.ok(Number(m[2]) >= 12, `W=${W}: nhãn không tràn lên trên`);
   }
   // Mục tiêu nằm ở mép trên của trục: nhãn xuống dưới đường thay vì tràn ra ngoài khung
   const box = el(500);
   viz.line(box, { labels: ['a', 'b'], series: [{ name: 'S', color: 'var(--viz-1)', values: [10, 20] }], target: { value: 20, label: 'Mục tiêu' }, yMax: 20, height: 220 });
-  const m = /<text x="[\d.]+" y="([\d.]+)" font-size="11" fill="var\(--ink-2\)">Mục tiêu<\/text>/.exec(box.innerHTML);
-  assert.ok(m && Number(m[1]) >= 11, 'nhãn ở mép trên vẫn trong khung');
+  const m = /<text x="[\d.]+" y="([\d.]+)" font-size="12" fill="var\(--ink-2\)">Mục tiêu<\/text>/.exec(box.innerHTML);
+  assert.ok(m && Number(m[1]) >= 12, 'nhãn ở mép trên vẫn trong khung');
 });
 
 test('Lịch nhiệt: ô lớn dần theo bề rộng tới 22 px, và cả 17 hay 26 tuần luôn nằm trong khung ở bề rộng điện thoại', () => {

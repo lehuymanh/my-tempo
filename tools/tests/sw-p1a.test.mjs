@@ -60,6 +60,7 @@ const SW_ALL_FILES = [
   'js/core/router.js',
   'js/core/sw.js',
   'js/domain/sw.js',
+  'js/domain/sw-queue.js',
   'js/features/sw.js',
   'js/features/sw-recorder.js',
   'js/features/sw-grade.js',

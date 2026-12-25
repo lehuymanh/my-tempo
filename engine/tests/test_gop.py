@@ -143,3 +143,27 @@ def test_r_between_vowels_is_still_required():
     assert phoneset.optional_r("R", None, "EH1") is False  # "red"
     assert phoneset.optional_r("R", "AA1", "T") is True  # "start"
     assert phoneset.optional_r("R", "AA1", None) is True  # "car"
+
+
+def test_failed_second_pass_keeps_the_first_alignment(monkeypatch):
+    """C4-05: when realigning with the chosen variants fails, the first pass still counts."""
+    real_viterbi, real_units = gop._viterbi, gop._units
+    state = {"units_calls": 0, "second_pass_tried": False}
+
+    def units(*args, **kwargs):
+        if any(args[1].values()):  # the realignment with the chosen variants
+            state["units_calls"] += 1
+        return real_units(*args, **kwargs)
+
+    def viterbi(logp, units_, blank):
+        if state["units_calls"]:
+            state["second_pass_tried"] = True
+            return None
+        return real_viterbi(logp, units_, blank)
+
+    monkeypatch.setattr(gop, "_units", units)
+    monkeypatch.setattr(gop, "_viterbi", viterbi)
+    scored = gop.score(fake_logits([("ɹ", 2), ("iː", 3), ("d", 2)]), words("read"))
+    assert state["second_pass_tried"]
+    assert scored is not None and len(scored) == 1
+    assert [p.phone for p in scored[0].phones]

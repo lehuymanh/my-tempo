@@ -196,6 +196,7 @@
           <div class="sw-room__bar-left">
             <a class="btn btn--ghost btn--sm" href="#/sw" data-sw-sp-exit>${TA.icon('chevron-left')}Thoát</a>
             <div class="sw-room__heading">
+              <span class="xs sw-queue-pos" data-sw-queue-pos hidden></span>
               <strong class="sw-room__title" data-sw-sp-heading>TOEIC Speaking</strong>
               <span class="xs muted" data-sw-sp-sub>Đang tải đề…</span>
             </div>
@@ -397,6 +398,7 @@
       const noRedo = ctx.query && ctx.query.noredo === '1';
       const selfParam = ctx.query && ctx.query.self === '1';
       const $ = (sel) => root.querySelector(sel);
+      const inQueue = Boolean(TA.swQueueUi && !preview && TA.swQueueUi.join(examId, ctx.query, root)); // luyện nối tiếp: "Đề 2 trên 5"
 
       let alive = true;
       let runState = 'loading'; // loading | ready | starting | running | saving | done | error
@@ -879,7 +881,7 @@
           videoEl.addEventListener('seeked', onSeeked);
           videoEl.addEventListener('error', onError);
           if (signal) signal.addEventListener('abort', onAbort);
-          timer = setTimeout(() => finish(videoErr('video không phản hồi khi tua tới mốc')), SEEK_TIMEOUT_MS);
+          timer = setTimeout(() => finish(videoErr('video không phản hồi khi tua tới chỗ bắt đầu câu')), SEEK_TIMEOUT_MS);
           videoEl.currentTime = time;
         });
       }
@@ -1146,6 +1148,7 @@
         const openPicker = Boolean(pickerEl && pickerEl.open) || (ctx.query && ctx.query.pick === '1')
           || (selectedQs.size > 0 && selectedQs.size < items.length);
         const canStart = (preview || micReady) && selectedQs.size > 0;
+        const startWhy = startBlockReason({ preview, micReady, micChecking, micErrorMsg, selected: selectedQs.size });
         const srTitle = $('[data-sw-sp-sr-title]');
         if (srTitle) srTitle.textContent = `${exam.title} · Phòng luyện Speaking`;
 
@@ -1154,7 +1157,7 @@
         if (clockBox) clockBox.hidden = true;
         if (redoBtn) redoBtn.hidden = true;
         if (muteToggleBtn) muteToggleBtn.hidden = true;
-        setHeading(exam.title, isVideo ? 'Speaking · Video theo mốc thời gian' : 'Speaking · Gói đề chuẩn TOEIC');
+        setHeading(exam.title, isVideo ? 'Speaking · Video có chỗ bắt đầu từng câu' : 'Speaking · Gói đề chuẩn TOEIC');
         setPhase(preview ? 'Xem thử' : 'Sẵn sàng', 'idle');
 
         // Vẽ lại làm mất focus: ghi lại nút đang focus để đặt lại sau khi vẽ.
@@ -1163,17 +1166,17 @@
           <section class="card card--roomy stack sw-start-card">
             <div class="card__head">
               <h2 class="card__title">${TA.icon('mic')}${exam.title}${preview ? ' (Xem thử)' : ''}</h2>
-              <span class="chip chip--outline">${isVideo ? 'Video có mốc' : 'Gói đề chuẩn TOEIC'}</span>
+              <span class="chip chip--outline">${isVideo ? 'Video có chỗ bắt đầu câu' : 'Gói đề chuẩn TOEIC'}</span>
             </div>
 
             <ul class="sw-start-bullets small">
               ${preview
-                ? html`<li>Chế độ xem thử chạy đúng mốc đề và đồng hồ nhưng không ghi âm và không tạo bài làm.</li>`
+                ? html`<li>Chế độ xem thử chạy đúng chỗ bắt đầu từng câu và đồng hồ nhưng không ghi âm và không tạo bài làm.</li>`
                 : html`
                   <li>Mỗi câu gồm thời gian chuẩn bị và trả lời theo đúng cấu trúc bài thi TOEIC; nghe tiếng bíp thì bắt đầu nói.</li>
                   <li>Mic chỉ bật khi đồng hồ chuyển sang <strong>RESPONSE TIME</strong>. Âm thanh chỉ lưu cục bộ trên máy.</li>
                   ${isVideo
-                    ? html`<li>Video chỉ phát các đoạn đề đã đánh mốc; phần đáp án mẫu và chữa bài chỉ xem được sau khi nộp.</li>`
+                    ? html`<li>Video chỉ phát các đoạn đề đã đánh dấu chỗ bắt đầu câu; phần đáp án mẫu và chữa bài chỉ xem được sau khi nộp.</li>`
                     : html`<li>Trước mỗi dạng câu có màn hướng dẫn như bài thi trên máy; câu 8–10 có thời gian đọc tài liệu, câu 10 nghe 2 lần.</li>`}
                   <li>Đừng đóng hay tải lại trang trong lúc đang thi.</li>`}
             </ul>
@@ -1210,12 +1213,15 @@
             </div>
 
             <div class="row-wrap sw-start-actions">
-              <button type="button" class="btn btn--primary" data-sw-sp-begin ${canStart ? '' : 'disabled'}>
+              <button type="button" class="btn btn--primary" data-sw-sp-begin ${canStart ? '' : 'disabled'}${startWhy ? html` aria-describedby="sw-sp-begin-why"` : ''}>
                 ${TA.icon('play')}${preview ? 'Bắt đầu xem thử' : selectedQs.size === items.length ? 'Bắt đầu làm đủ 11 câu' : `Bắt đầu luyện ${selectedQs.size} câu`}
               </button>
               ${!preview && micErrorMsg ? html`<a class="btn btn--ghost" href="#/sw/speaking/${encodeURIComponent(examId)}?preview=1">${TA.icon('eye')}Xem thử đề, không ghi âm</a>` : ''}
-              <a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>
+              ${inQueue
+                ? html`<a class="btn btn--ghost" href="#/sw/practice">${TA.icon('chevron-left')}Về danh sách nối tiếp</a>`
+                : html`<a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>`}
             </div>
+            ${startWhy ? html`<p class="xs muted" id="sw-sp-begin-why" data-sw-sp-begin-why>${startWhy}</p>` : ''}
           </section>`);
         if (focusSel) {
           const again = stageEl.querySelector(focusSel) || stageEl.querySelector('[data-sw-sp-begin]');
@@ -1660,7 +1666,7 @@
           stageEl.innerHTML = String(html`
             <section class="card card--roomy stack">
               <h2 class="card__title">${preview ? 'Đã xem thử xong' : 'Đang lưu các bản ghi âm…'}</h2>
-              <p class="small muted">${preview ? 'Mốc thời gian và đồng hồ đã chạy trọn vòng.' : 'Đừng đóng trang cho tới khi các câu tải lên xong.'}</p>
+              <p class="small muted">${preview ? 'Chỗ bắt đầu từng câu và đồng hồ đã chạy trọn vòng.' : 'Đừng đóng trang cho tới khi các câu tải lên xong.'}</p>
               ${preview ? html`<div class="row-wrap"><a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a></div>` : ''}
             </section>`);
 
@@ -1746,8 +1752,16 @@
           if (!alive) return;
           runState = 'done';
           if (recorder) { recorder.close(); recorder = null; }
+          const reviewPath = `/sw/review/${encodeURIComponent(sessionId)}`;
+          if (inQueue && TA.swQueueUi.finish({ examId, sessionId, stageEl, reviewHref: reviewPath })) {
+            setHeading(exam.title, 'Đã nộp bài nói');
+            setPhase('Đã nộp', 'idle');
+            if (micLabel) micLabel.textContent = 'Mic đã tắt';
+            TA.ui.toast('Đã nộp bài Speaking.');
+            return;
+          }
           TA.ui.toast('Đã nộp bài Speaking. Đang chuyển sang màn xem lại và phân tích.');
-          TA.router.navigate(`/sw/review/${encodeURIComponent(sessionId)}`, { replace: true });
+          TA.router.navigate(reviewPath, { replace: true });
         } catch (err) {
           if (!alive) return;
           runState = 'error';
@@ -1785,6 +1799,7 @@
 
       // ---- Events ----
       ctx.on('click', '[data-sw-sp-init-mic]', () => initMic());
+      ctx.on('click', '[data-sw-queue-skip]', () => { if (inQueue) TA.swQueueUi.skip(examId, 'Không tải được đề'); });
       ctx.on('click', '[data-sw-sp-begin]', () => startExam());
       ctx.on('click', '[data-sw-sp-restart]', () => {
         if (runState !== 'error' || !exam || !cfg) return;
@@ -1911,13 +1926,24 @@
               <h2 class="card__title sw-error-text">${TA.icon('alert')}Không tải được đề Speaking</h2>
               <p class="small">${(err && (err.userMessage || err.message)) || 'Không tìm thấy đề.'}</p>
               <div class="row-wrap">
-                <a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+                ${inQueue ? TA.swQueueUi.errorActions() : html`<a class="btn btn--primary btn--sm" href="#/sw">Về Nói &amp; Viết</a>`}
               </div>
             </section>`);
         }
       });
     },
   });
+
+  /**
+   * GY-NV-5: lý do nút Bắt đầu đang mờ ('' = bấm được). Hiện ngay dưới nút để người học khỏi phải tìm ở khối khác.
+   */
+  function startBlockReason({ preview = false, micReady = false, micChecking = false, micErrorMsg = '', selected = 0 } = {}) {
+    if (!selected) return 'Chưa chọn câu nào. Chọn ít nhất một câu ở khung chọn câu.';
+    if (preview || micReady) return '';
+    if (micChecking) return 'Đang kiểm tra mic, chờ một chút.';
+    if (micErrorMsg) return 'Chưa mở được mic. Bạn vẫn xem được đề bằng nút “Xem thử đề, không ghi âm”.';
+    return 'Chưa bật mic. Bấm “Cho phép & kiểm tra mic” ở trên.';
+  }
 
   TA.swSpeaking = {
     shouldMuteVideo,
@@ -1927,6 +1953,7 @@
   };
 
   TA.swSpeakingPractice = {
+    startBlockReason,
     directionsFor,
     mediaUrl,
     videoUrl,

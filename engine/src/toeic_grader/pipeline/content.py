@@ -7,6 +7,35 @@ from typing import Any
 
 from toeic_grader.pipeline.text import normalize, number_words
 
+# Fields of a question's own text. A pack manifest keeps them on the item; a video exam keeps
+# them under item["text"] (exams/video_tools.py), so every reader goes through prompt_item().
+PROMPT_TEXT_FIELDS = (
+    "reference_text",
+    "question_text",
+    "context",
+    "document_text",
+    "document_data",
+    "scene_notes",
+    "expected_facts",
+    "false_premise",
+)
+
+
+def prompt_item(item: dict[str, Any], mode: str) -> dict[str, Any]:
+    """The item with a video exam's typed text lifted to the top level (a pack item as is).
+
+    A field already on the item wins over the same field under item["text"].
+    """
+    text = item.get("text")
+    if mode != "video" or not isinstance(text, dict):
+        return item
+    merged = dict(item)
+    for key in (*PROMPT_TEXT_FIELDS, "annotations"):
+        if key in text and merged.get(key) in (None, "", [], {}):
+            merged[key] = text[key]
+    return merged
+
+
 FALSE_PREMISE_CUES = (
     "actually",
     "i'm afraid",

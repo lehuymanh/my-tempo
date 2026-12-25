@@ -113,6 +113,26 @@ def test_grading_flow_and_regrade(config):
     assert "không phải điểm ETS" in report
 
 
+def test_learner_history_uses_one_connection(config, monkeypatch):
+    """C4-06: listing the history must not open a connection per session and per read."""
+    store = GradeStore(config)
+    sid = analyzed_session(config)
+    for q in range(1, 12):
+        store.save_item_grade(sid, q, valid_grade(q, 3), "mcp", None)
+    store.save_summary(sid, valid_summary())
+    expected = store.learner_history("default", limit=10)
+    opened = []
+    real = GradeStore._connect
+
+    def counting(self):
+        opened.append(1)
+        return real(self)
+
+    monkeypatch.setattr(GradeStore, "_connect", counting)
+    assert store.learner_history("default", limit=10) == expected
+    assert len(opened) == 1
+
+
 def test_unanalyzed_session_cannot_be_graded(config):
     sid = analyzed_session(config)
     conn = connect(db_path(config.paths.data_dir))
@@ -298,3 +318,93 @@ def test_api_grader_schema_stays_structured_output_friendly():
     walk(schema)
     assert "alternative_phrases" in schema["properties"]
     assert "alternative_phrases" not in schema["required"]
+
+
+# ---- v7-1 / C4-09: quotes must be in the transcript, timestamps inside the recording ----------
+
+EVIDENCE = {
+    "asr": {"text": "I don't know, uh, the Harbor Hotel is near the station."},
+    "audio": {"duration_s": 12.0},
+}
+
+
+def _with_issue(q: int, **issue):
+    g = valid_grade(q)
+    g["feedback_vi"]["issues"] = [
+        {"timestamp_s": None, "quote": "", "problem": "p", "fix": "f", **issue}
+    ]
+    return g
+
+
+def test_invented_quote_is_rejected_with_a_clear_message():
+    errs = validate_item_grade(5, _with_issue(5, quote="the Harbour Hotel is far"), EVIDENCE)
+    assert len(errs) == 1
+    msg = errs[0]
+    assert msg.startswith("feedback_vi.issues[0].quote:") and "the Harbour Hotel is far" in msg
+    assert "transcript" in msg and 'set quote to ""' in msg
+    assert "closest" in msg  # points at what the learner did say
+
+
+def test_quote_survives_case_punctuation_curly_quotes_and_spaces():
+    for quote in (
+        "I DON'T know",
+        "i don’t   know,",
+        "dont know",
+        "Harbor  Hotel is near",
+        "I don't know … the station",  # the dots skip words
+        "",
+        "   ",
+    ):
+        assert validate_item_grade(5, _with_issue(5, quote=quote), EVIDENCE) == [], quote
+
+
+def test_timestamp_must_fall_inside_the_recording():
+    assert validate_item_grade(5, _with_issue(5, timestamp_s=12.5), EVIDENCE) == []  # slack
+    assert validate_item_grade(5, _with_issue(5, timestamp_s=0), EVIDENCE) == []
+    late = validate_item_grade(5, _with_issue(5, timestamp_s=40.0), EVIDENCE)
+    assert len(late) == 1 and "timestamp_s" in late[0] and "12.0 s" in late[0]
+    neg = validate_item_grade(5, _with_issue(5, timestamp_s=-1), EVIDENCE)
+    assert len(neg) == 1 and "negative" in neg[0]
+
+
+def test_without_evidence_quotes_are_not_checked():
+    assert validate_item_grade(5, _with_issue(5, quote="anything at all", timestamp_s=99)) == []
+
+
+def test_silent_answer_cannot_be_quoted():
+    silent = {"asr": {"text": ""}, "audio": {"duration_s": 5.0}}
+    assert validate_item_grade(5, _with_issue(5, quote="hello"), silent)
+    assert validate_item_grade(5, _with_issue(5, quote=""), silent) == []
+
+
+def test_store_path_rejects_invented_quote(config):
+    from toeic_grader.sessions import SessionStore
+
+    sid = analyzed_session(config)
+    ev = SessionStore(config).evidence(sid, 5)
+    assert validate_item_grade(5, valid_grade(5), ev) == []  # the sample quote "answer" is real
+    bad = valid_grade(5)
+    bad["feedback_vi"]["issues"][0]["quote"] = "banana split"
+    assert validate_item_grade(5, bad, ev)
+
+
+def test_writing_quote_must_be_in_the_answer():
+    from toeic_grader.grading.validate import validate_writing_grade
+
+    answer = "Yesterday I go to the office.  My boss didn’t came."
+    g = {
+        "q": 1, "task": "write_sentence", "score": 1, "rationale": "r", "confidence": "high",
+        "limitations": [], "corrected_en": None, "sample_en": None,
+        "feedback_vi": {
+            "strengths": [],
+            "issues": [{"quote": "I go to", "problem": "tense", "fix": "went"}],
+            "practice": [],
+        },
+    }  # fmt: skip
+    assert validate_writing_grade(1, "write_sentence", 3, g, answer) == []
+    g["feedback_vi"]["issues"][0]["quote"] = "Didn't came"  # curly vs straight, capital D
+    assert validate_writing_grade(1, "write_sentence", 3, g, answer) == []
+    g["feedback_vi"]["issues"][0]["quote"] = "I goes to"
+    errs = validate_writing_grade(1, "write_sentence", 3, g, answer)
+    assert len(errs) == 1 and "I goes to" in errs[0] and "answer to Q1" in errs[0]
+    assert validate_writing_grade(1, "write_sentence", 3, g) == []  # no answer text: unchecked

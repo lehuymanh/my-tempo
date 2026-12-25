@@ -28,6 +28,7 @@ const FILES = [
   'js/core/router.js',
   'js/core/sw.js',
   'js/domain/sw.js',
+  'js/domain/sw-queue.js',
   'js/features/sw.js',
   'js/features/sw-writing-practice.js',
   'js/features/sw-attempts.js',
@@ -304,7 +305,7 @@ test('W3-S3: nộp bài lỗi → không thẻ cụt; báo bài đã lưu, Nộp
   await until(() => String(pg.stage().innerHTML).includes('data-sw-wr-finish-failed'));
   const htmlOut = String(pg.stage().innerHTML);
   assert.match(htmlOut, /đang khởi động/);
-  assert.match(htmlOut, /đã được lưu lên bộ máy/);
+  assert.match(htmlOut, /Bài viết đã được lưu, không mất gì/);
   assert.match(htmlOut, /Nộp bài với phần đã lưu/);
   assert.match(htmlOut, /data-sw-wr-retry-finish/);
   assert.match(htmlOut, /href="#\/sw\/writing-review\/S1"/);

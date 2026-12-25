@@ -556,7 +556,7 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
     result.beeps_found = len(beeps)
     if len(beeps) < MIN_CLUSTER_EVENTS:
         result.message = (
-            "Không tìm thấy tiếng bíp đủ rõ trong video, nên không gợi ý được mốc. "
+            "Không tìm thấy tiếng bíp đủ rõ trong video, nên không gợi ý được chỗ bắt đầu câu. "
             "Bạn đánh dấu tay như bình thường."
         )
         result.missing = list(QUESTIONS)
@@ -683,7 +683,7 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
         for nb in (q - 1, q + 1):
             if nb in result.notes and nb not in result.missing:
                 result.notes[nb].append(
-                    f"câu {q} thiếu tiếng bíp; kiểm tra mốc câu này có lệch sang câu {q} không"
+                    f"câu {q} thiếu tiếng bíp; kiểm tra câu này có lệch sang câu {q} không"
                 )
     if result.missing:
         result.message = (

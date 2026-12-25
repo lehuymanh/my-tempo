@@ -480,8 +480,13 @@ test('Cập nhật: ghi qua tệp .moi rồi đổi tên; đổi tên hỏng th�
 
 test('Tắt tiến trình sót: so cả đường dẫn 8.3 của Windows (NGUYEN~1) với thư mục cài', () => {
   assert.equal(shortPath('C:\\x', { win: false }), '');
-  const run = () => ({ stdout: 'C:\\Users\\NGUYEN~1\\AppData\\Local\\Nhip\r\n' });
+  const asked = [];
+  const run = (script, env) => { asked.push({ script, env }); return { stdout: 'C:\\Users\\NGUYEN~1\\AppData\\Local\\Nhip\r\n' }; };
   assert.equal(shortPath('C:\\Users\\Nguyễn Văn\\AppData\\Local\\Nhip', { win: true, run }), 'C:\\Users\\NGUYEN~1\\AppData\\Local\\Nhip');
+  // Đường dẫn đi qua biến môi trường, không ghép vào câu lệnh: ghép ("…") cho cmd.exe thì Node đổi " thành \" và tên ngắn trả về bị hỏng
+  assert.match(String(asked[0].env && asked[0].env.NHIP_P), /Nguyễn Văn\\AppData\\Local\\Nhip$/);
+  assert.match(String(asked[0].script), /ShortPath/);
+  assert.doesNotMatch(String(asked[0].script), /Nguyễn Văn/);
   const target = path.join(os.tmpdir(), 'Nguyễn Văn', 'Nhip');
   const procs = [
     { pid: 10, ppid: 1, exe: 'C:\\Users\\NGUYEN~1\\AppData\\Local\\Nhip\\runtime\\node.exe', cmd: 'node.exe tools\\server.mjs' },

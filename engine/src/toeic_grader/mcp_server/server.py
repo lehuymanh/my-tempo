@@ -623,7 +623,11 @@ def build_server(config: AppConfig) -> MCPServer:
         and call again. `model`: optionally the name of the model doing the grading."""
         check_q(q)
         session_or_error(session_id)
-        errors = validate_item_grade(q, grade)
+        try:
+            stored: dict[str, Any] | None = sessions.evidence(session_id, q)
+        except SessionNotFound:
+            stored = None  # no evidence yet: save_item_grade refuses with its own message
+        errors = validate_item_grade(q, grade, stored)
         if errors:
             raise ToolError(
                 f"Grade for Q{q} rejected, nothing saved. Fix and resubmit:\n- "

@@ -128,7 +128,9 @@ def validate_timing_data(
 
     duration = probe_duration(video) if probe and video.is_file() else None
     if probe and video.is_file() and duration is None:
-        report.warn("video", "không đọc được độ dài video (thiếu ffprobe?), bỏ qua kiểm tra mốc")
+        report.warn(
+            "video", "không đọc được độ dài video (thiếu ffprobe?), bỏ qua kiểm tra chỗ bắt đầu câu"
+        )
 
     previous_end = -1.0
     previous_where = ""
@@ -156,7 +158,7 @@ def validate_timing_data(
             for seg_idx, (start, end) in enumerate(item.get(kind, [])):
                 seg_where = f"{where}/{kind}[{seg_idx}]"
                 if end <= start:
-                    report.error(seg_where, f"mốc kết thúc ({end}) phải sau mốc bắt đầu ({start})")
+                    report.error(seg_where, f"chỗ kết thúc ({end}) phải sau chỗ bắt đầu ({start})")
                 if duration is not None and end > duration + DURATION_TOLERANCE_S:
                     report.error(seg_where, f"vượt quá độ dài video ({duration:.1f} s)")
                 if kind == "play":

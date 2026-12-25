@@ -26,7 +26,7 @@
     ok: { icon: 'check', label: 'Ổn', cls: 'sw-cell--ok' },
     review: { icon: 'alert', label: 'Nên xem', cls: 'sw-cell--review' },
     pending: { icon: 'clock', label: 'Đang tách', cls: 'sw-cell--pending' },
-    missing: { icon: 'x', label: 'Thiếu mốc', cls: 'sw-cell--missing' },
+    missing: { icon: 'x', label: 'Thiếu chỗ bắt đầu câu', cls: 'sw-cell--missing' },
   };
 
   const foldText = (s) => TA.util.fold(s);
@@ -74,6 +74,8 @@
   //   upload: lượt tải video lên { name, loaded, total, sent, abort }, null khi không tải;
   //   ytSending: đã gửi link YouTube, chờ máy chủ trả job_id; writingSending: đang gửi tệp đề Writing.
   const tasks = { upload: null, ytSending: false, writingSending: false, splitJobs: new Map() };
+  // Luyện nối tiếp: chế độ chọn nhiều đề và các đề đã đánh dấu (theo thứ tự chọn); giữ khi đổi tab con rồi quay lại
+  const pick = { on: false, sel: [] };
   let live = null; // giao diện của lần gắn panel đang hiện (mountLibrary); null khi đã rời tab con / trang
 
   const navTo = (p) => () => TA.router.navigate(p);
@@ -98,7 +100,7 @@
       const timingRes = await TA.sw.api.get('/exam/timing', { query: { id: examId } });
       const timingData = timingRes && timingRes.data ? timingRes.data : null;
       if (!timingData || !Array.isArray(timingData.items)) {
-        throw new Error('Đề chưa có tệp mốc hợp lệ để tách.');
+        throw new Error('Đề chưa có chỗ bắt đầu câu hợp lệ để tách.');
       }
       const wanted = timingData.items.filter((i) => i && Array.isArray(i.play) && i.play.length);
       let job = await TA.sw.api.post('/exam/split', { items: wanted }, { query: { id: examId } });
@@ -144,11 +146,11 @@
     const title = data.title || data.exam_id || task.name;
     const saved = Boolean(data.auto_marks && data.auto_marks.status === 'saved');
     const enc = data.exam_id ? encodeURIComponent(data.exam_id) : '';
-    TA.ui.toast(saved ? `Đã thêm đề "${title}".` : `Đã thêm đề "${title}". Video cần đánh dấu mốc trước khi thi.`, {
+    TA.ui.toast(saved ? `Đã thêm đề "${title}".` : `Đã thêm đề "${title}". Video cần đánh dấu chỗ bắt đầu từng câu trước khi thi.`, {
       timeout: 8000,
       action: !enc ? undefined : saved
         ? { label: 'Làm bài', run: navTo(`/sw/speaking/${enc}`) }
-        : { label: 'Đánh mốc', run: navTo(`/sw/marker/${enc}?suggest=1`) },
+        : { label: 'Đánh dấu chỗ bắt đầu', run: navTo(`/sw/marker/${enc}?suggest=1`) },
     });
   }
 
@@ -205,7 +207,7 @@
       statusLabel = total > 0 ? `Đang tách đề ${done}/${total}` : 'Đang tách đề…';
     } else if (!ready) {
       statusChip = 'chip--warn';
-      if (kind === 'video') statusLabel = 'Thiếu mốc';
+      if (kind === 'video') statusLabel = 'Thiếu chỗ bắt đầu câu';
       else if (kind === 'writing') statusLabel = 'Chưa đủ 8 câu';
       else statusLabel = 'Đề lỗi';
     } else if (e.counts && Number(e.counts.review) > 0) {
@@ -403,7 +405,7 @@
             <h2 class="card__title">${TA.icon('upload')}Thêm đề video Speaking</h2>
             <span class="chip chip--outline">.mp4 · .webm · .mov · .mkv</span>
           </div>
-          <p class="small muted sw-import-card__desc">Tải tệp video đề từ máy lên, hoặc dán link YouTube. Bộ máy tự tìm tiếng bíp để đánh dấu mốc 11 câu và tách ảnh, chữ của đề.</p>
+          <p class="small muted sw-import-card__desc">Tải tệp video đề từ máy lên, hoặc dán link YouTube. Bộ máy tự tìm tiếng bíp để đánh dấu chỗ bắt đầu của 11 câu và tách ảnh, chữ của đề.</p>
           <div class="sw-dropzone" data-sw-video-dropzone>
             <div class="sw-dropzone__icon">${TA.icon('upload', { size: 24 })}</div>
             <p class="sw-dropzone__title">Kéo thả tệp video vào đây</p>
@@ -443,7 +445,7 @@
             <h2 class="card__title">${TA.icon('pen')}Thêm đề Writing</h2>
             <span class="chip chip--outline">.docx · .pdf · ảnh</span>
           </div>
-          <p class="small muted sw-import-card__desc">Chọn, kéo thả hoặc dán ảnh bằng <kbd>Ctrl</kbd> <kbd>V</kbd>. Bộ máy đọc chữ và ảnh, tạo bản nháp 8 câu để bạn hoặc Claude hoàn thiện.</p>
+          <p class="small muted sw-import-card__desc">Chọn, kéo thả hoặc dán ảnh bằng <kbd>Ctrl</kbd> <kbd>V</kbd>. Bộ máy đọc chữ và ảnh, tạo bản nháp 8 câu để bạn hoặc trợ lý AI hoàn thiện.</p>
           <div class="sw-dropzone" data-sw-writing-dropzone>
             <div class="sw-dropzone__icon">${TA.icon('file', { size: 24 })}</div>
             <p class="sw-dropzone__title">Kéo thả tệp đề hoặc dán ảnh (Ctrl+V)</p>
@@ -457,8 +459,9 @@
           <div class="sw-writing-form">
             <label class="sr-only" for="sw-writing-title">Tên đề Writing (không bắt buộc)</label>
             <input id="sw-writing-title" type="text" class="input input--sm" maxlength="120" autocomplete="off" placeholder="Tên đề (không bắt buộc)" data-sw-writing-title>
-            <button type="button" class="btn btn--primary btn--sm" data-sw-writing-submit disabled>${TA.icon('plus')}Tạo đề Writing</button>
+            <button type="button" class="btn btn--primary btn--sm" data-sw-writing-submit aria-describedby="sw-writing-hint" disabled>${TA.icon('plus')}Tạo đề Writing</button>
           </div>
+          <p class="xs muted" id="sw-writing-hint" data-sw-writing-hint>Chọn ít nhất một tệp .docx, .pdf hoặc ảnh để tạo đề.</p>
           <p class="small sw-inline-status" role="status" aria-live="polite" data-sw-writing-status></p>
         </section>
       </div>`;
@@ -467,7 +470,13 @@
   function renderLibraryShell() {
     return html`
       <div class="stack sw-library-wrap">
-        ${renderImportCards()}
+        <div data-sw-queue-resume hidden></div>
+        <!-- GY-NV-1: danh sách đề là việc chính nên nằm trước; khối Thêm đề gập lại thành một nút, tự mở khi
+             máy chưa có đề, khi đang có việc chạy, hoặc khi vừa chọn tệp (mountLibrary: openAdd) -->
+        <details class="sw-add" data-sw-add>
+          <summary class="btn btn--primary sw-add__summary" title="Thêm đề video Speaking hoặc đề Writing (kéo thả tệp vào trang cũng được)">${TA.icon('plus')}Thêm đề</summary>
+          <div class="sw-add__body">${renderImportCards()}</div>
+        </details>
         <section class="stack sw-library" data-sw-library>
           <div class="sw-toolbar">
             <div class="sw-filter-group" role="group" aria-label="Lọc theo loại đề">
@@ -486,14 +495,18 @@
                 <input id="sw-exam-search" type="search" class="input input--sm" placeholder="Tìm theo tên hoặc mã đề…" autocomplete="off" data-sw-search>
               </div>
               <span class="xs muted nowrap" data-sw-count>Đang tải…</span>
+              <button type="button" class="btn btn--sm" data-sw-pick-toggle aria-pressed="false" title="Chọn 2 đến 10 đề để làm lần lượt">${TA.icon('layers')}Luyện nối tiếp</button>
               <button type="button" class="btn btn--ghost btn--sm" data-sw-refresh>${TA.icon('repeat')}Làm mới</button>
             </div>
           </div>
+          <p class="small muted sw-pick-hint" data-sw-pick-hint hidden></p>
 
+          <p class="small muted sw-lib-hint" id="sw-lib-hint" data-sw-lib-hint hidden>Làm bài: cả đề như thi thật. Luyện câu: chọn vài câu để tập.</p>
           <div class="card card--pad-sm sw-trash-banner" role="status" aria-live="polite" data-sw-trash-banner hidden></div>
           <div data-sw-list-slot>
             <p class="small muted">Đang tải danh sách đề…</p>
           </div>
+          <div class="sw-pick-slot" data-sw-pick-slot></div>
         </section>
       </div>`;
   }
@@ -505,6 +518,50 @@
       <p class="xs ${splitState.tone === 'error' ? 'sw-error-text' : 'muted'}">${splitState.message}</p>`;
   }
 
+  // Luyện nối tiếp: ô đánh dấu trên thẻ. Chỉ đề sẵn sàng mới chọn được; thẻ khác nói lý do. Đủ 10 đề thì các thẻ còn lại dừng nhận.
+  function renderPickBox(exam, state) {
+    const Q = TA.swQueue;
+    const ok = Q.eligibility(exam);
+    const idx = state.sel.indexOf(exam.id);
+    const checked = idx >= 0;
+    const full = !checked && state.sel.length >= Q.MAX;
+    const name = exam.title || exam.id;
+    if (!ok.ok) {
+      return html`
+        <div class="sw-pick-box sw-pick-box--no" data-sw-pick-box>
+          <span class="xs sw-warn-text" data-sw-pick-why>Chưa chọn được: ${ok.reason.charAt(0).toLowerCase()}${ok.reason.slice(1)}</span>
+        </div>`;
+    }
+    return html`
+      <div class="sw-pick-box" data-sw-pick-box>
+        <label class="check">
+          <input type="checkbox" data-sw-pick="${exam.id}" aria-label="Chọn để luyện nối tiếp: ${name}"${TA.h.attr('checked', checked)}${TA.h.attr('disabled', full)}>
+          <span>Chọn để luyện nối tiếp</span>
+        </label>
+        ${checked ? html`<span class="chip chip--accent" data-sw-pick-order>Làm thứ ${idx + 1}</span>` : ''}
+        ${full ? html`<span class="xs muted">Đã đủ ${Q.MAX} đề</span>` : ''}
+      </div>`;
+  }
+
+  function renderPickBar(count) {
+    const Q = TA.swQueue;
+    let hint = `Chọn từ ${Q.MIN} đến ${Q.MAX} đề, theo thứ tự muốn làm.`;
+    if (count === 1) hint = 'Chọn thêm ít nhất 1 đề nữa.';
+    else if (count >= Q.MAX) hint = `Đã đủ ${Q.MAX} đề.`;
+    else if (count >= Q.MIN) hint = 'Có thể bắt đầu, hoặc chọn thêm.';
+    return html`
+      <div class="sw-pick-bar" role="region" aria-label="Đề đã chọn để luyện nối tiếp" data-sw-pick-bar>
+        <p class="sw-pick-bar__text">
+          <strong role="status" aria-live="polite" data-sw-pick-count>Đã chọn ${count} đề</strong>
+          <span class="xs muted">${hint}</span>
+        </p>
+        <div class="row-wrap">
+          <button type="button" class="btn btn--ghost btn--sm" data-sw-pick-cancel>Huỷ</button>
+          <button type="button" class="btn btn--primary btn--sm" data-sw-pick-start${TA.h.attr('disabled', count < Q.MIN)}>${TA.icon('play')}Bắt đầu</button>
+        </div>
+      </div>`;
+  }
+
   function renderExamCard(exam, state) {
     const meta = examMeta(exam);
     const encId = encodeURIComponent(exam.id);
@@ -512,9 +569,16 @@
     const splitState = state.splitJobs.get(exam.id);
     const hasSplitMsg = Boolean(splitState && splitState.message);
     const isBusySplit = meta.isSplitting || Boolean(splitState && splitState.running);
+    // GY-NV-4: nút ít dùng và nút nguy hiểm gộp vào menu "Khác"; đề mẫu không có gì để bỏ vào thì không hiện nút
+    const hasMore = (exam.kind === 'video' && exam.ready) || exam.renamable || !exam.builtin;
+    const moreId = `sw-more-${String(exam.id).replace(/[^A-Za-z0-9_-]/g, '_')}`;
+
+    const pickUi = state.pick ? renderPickBox(exam, state) : '';
+    const picked = Boolean(state.pick && state.sel.includes(exam.id));
 
     return html`
-      <li class="card sw-exam-card" data-exam-id="${exam.id}" data-exam-kind="${exam.kind}">
+      <li class="card sw-exam-card${picked ? ' sw-exam-card--picked' : ''}" data-exam-id="${exam.id}" data-exam-kind="${exam.kind}">
+        ${pickUi}
         <div class="sw-exam-card__top">
           <div class="sw-exam-card__info">
             ${isRenaming ? html`
@@ -543,24 +607,31 @@
 
           <div class="row-wrap sw-exam-card__actions">
             ${exam.ready && (exam.kind === 'pack' || exam.kind === 'video') ? html`
-              <a class="btn btn--primary btn--sm" href="#/sw/speaking/${encId}" data-sw-start-exam>${TA.icon('play')}Làm bài</a>
-              <a class="btn btn--sm" href="#/sw/speaking/${encId}?pick=1" data-sw-practice-exam>${TA.icon('target')}Luyện câu</a>` : ''}
+              <a class="btn btn--primary btn--sm" href="#/sw/speaking/${encId}" data-sw-start-exam aria-describedby="sw-lib-hint" title="Làm cả đề như thi thật">${TA.icon('play')}Làm bài</a>
+              <a class="btn btn--sm" href="#/sw/speaking/${encId}?pick=1" data-sw-practice-exam aria-describedby="sw-lib-hint" title="Chọn vài câu để tập">${TA.icon('target')}Luyện câu</a>` : ''}
             ${exam.ready && exam.kind === 'video' ? html`
               <a class="btn btn--ghost btn--sm" href="#/sw/speaking/${encId}?preview=1" data-sw-preview-video>${TA.icon('eye')}Xem thử</a>` : ''}
             ${exam.kind === 'video' ? html`
-              <a class="btn btn--sm ${exam.ready ? '' : 'btn--primary'}" href="#/sw/marker/${encId}" data-sw-marker-link>${TA.icon('sliders')}Đánh mốc video</a>` : ''}
+              <a class="btn btn--sm ${exam.ready ? '' : 'btn--primary'}" href="#/sw/marker/${encId}" data-sw-marker-link>${TA.icon('sliders')}Đánh dấu chỗ bắt đầu câu</a>` : ''}
             ${exam.ready && exam.kind === 'writing' ? html`
-              <a class="btn btn--primary btn--sm" href="#/sw/writing/${encId}/practice" data-sw-start-exam>${TA.icon('play')}Làm bài</a>
-              <a class="btn btn--sm" href="#/sw/writing/${encId}/practice?pick=1" data-sw-practice-exam>${TA.icon('target')}Luyện câu</a>` : ''}
+              <a class="btn btn--primary btn--sm" href="#/sw/writing/${encId}/practice" data-sw-start-exam aria-describedby="sw-lib-hint" title="Làm cả đề như thi thật">${TA.icon('play')}Làm bài</a>
+              <a class="btn btn--sm" href="#/sw/writing/${encId}/practice?pick=1" data-sw-practice-exam aria-describedby="sw-lib-hint" title="Chọn vài câu để tập">${TA.icon('target')}Luyện câu</a>` : ''}
             ${exam.kind === 'writing' ? html`
               <a class="btn btn--sm ${exam.ready ? '' : 'btn--primary'}" href="#/sw/writing/${encId}/edit" data-sw-edit-writing>${TA.icon('pen')}Xem &amp; sửa đề</a>` : ''}
-            ${exam.kind === 'video' && exam.ready ? html`
-              <button type="button" class="btn btn--sm" data-sw-split="${exam.id}" ${isBusySplit ? 'disabled' : ''}>${TA.icon('layers')}Tách đề</button>
-              <button type="button" class="btn btn--sm" data-sw-export="${exam.id}">${TA.icon('download')}Xuất gói đề</button>` : ''}
-            ${exam.renamable ? html`
-              <button type="button" class="btn btn--ghost btn--sm" data-sw-rename="${exam.id}">${TA.icon('pen')}Đổi tên</button>` : ''}
-            ${!exam.builtin ? html`
-              <button type="button" class="btn btn--ghost btn--danger btn--sm" data-sw-delete="${exam.id}">${TA.icon('trash')}Xoá đề</button>` : ''}
+            ${hasMore ? html`
+              <div class="menu-wrap">
+                <button type="button" class="btn btn--ghost btn--sm" data-menu-toggle aria-controls="${moreId}" aria-expanded="false" aria-label="Thao tác khác với ${exam.title || exam.id}" title="Thao tác khác">${TA.icon('more')}Khác</button>
+                <div class="menu" id="${moreId}" hidden>
+                  ${exam.kind === 'video' && exam.ready ? html`
+                    <button type="button" class="menu__item" data-sw-split="${exam.id}" ${isBusySplit ? 'disabled' : ''}>${TA.icon('layers')}Tách đề</button>
+                    <button type="button" class="menu__item" data-sw-export="${exam.id}">${TA.icon('download')}Xuất gói đề</button>` : ''}
+                  ${exam.renamable ? html`
+                    <button type="button" class="menu__item" data-sw-rename="${exam.id}">${TA.icon('pen')}Đổi tên</button>` : ''}
+                  ${!exam.builtin ? html`
+                    <div class="menu__sep" role="separator"></div>
+                    <button type="button" class="menu__item sw-menu-danger" data-sw-delete="${exam.id}">${TA.icon('trash')}Xoá đề</button>` : ''}
+                </div>
+              </div>` : ''}
           </div>
         </div>
 
@@ -574,8 +645,8 @@
 
         ${exam.kind === 'video' && !exam.ready ? html`
           <details class="sw-mark-help" data-sw-mark-help="${exam.id}">
-            <summary>${TA.icon('spark')}Nhờ Claude đánh dấu mốc (chưa đủ mốc)</summary>
-            <p class="xs muted">Sao chép lời nhắn bên dưới và dán vào Claude Desktop hoặc Claude Code (đã kết nối MCP <code>toeic-speaking</code>) để đánh dấu mốc 11 câu cho video này:</p>
+            <summary>${TA.icon('spark')}Nhờ trợ lý AI đánh dấu chỗ bắt đầu câu (chưa đủ)</summary>
+            <p class="xs muted">Sao chép lời nhắn bên dưới và dán vào Claude Desktop hoặc Claude Code (đã kết nối MCP <code>toeic-speaking</code>) để đánh dấu chỗ bắt đầu của 11 câu cho video này:</p>
             <pre class="prompt-box sw-cmd-box">${markVideoPrompt(exam.id)}</pre>
             <div class="row-wrap sw-mark-help__actions">
               <button type="button" class="btn btn--sm" data-sw-copy-mark-prompt="${exam.id}">${TA.icon('copy')}Chép lời nhắn</button>
@@ -605,9 +676,14 @@
       openBoards: new Set(),
       boards: new Map(),
       splitJobs: tasks.splitJobs,
+      pick: pick.on,
+      sel: pick.sel,
     };
 
     const $ = (sel) => root.querySelector(sel);
+    // GY-NV-1: khối Thêm đề gập sẵn; mọi chỗ cần cho người học thấy (trạng thái, tệp đã chọn, tiến độ tải, máy trống đề) mở nó ra
+    const addBox = $('[data-sw-add]');
+    const openAdd = () => { if (addBox && !addBox.open) addBox.open = true; };
 
     // Gỡ panel (đổi tab con, vẽ lại, rời trang): nhớ chữ đang gõ; việc tải lên vẫn chạy tiếp ở cấp module.
     ctx.cleanup(() => {
@@ -680,6 +756,37 @@
         </div>`);
     }
 
+    // ---- Luyện nối tiếp: chế độ chọn ----
+    // Bỏ khỏi danh sách chọn các đề đã xoá hoặc chưa còn sẵn sàng (thư viện đổi giữa chừng), rồi vẽ lại thanh dưới.
+    function syncPick() {
+      const Q = TA.swQueue;
+      const byId = new Map(state.exams.map((e) => [e.id, e]));
+      pick.sel = pick.sel.filter((id) => byId.has(id) && Q.eligibility(byId.get(id)).ok).slice(0, Q.MAX);
+      state.sel = pick.sel;
+      state.pick = pick.on;
+      const lib = $('[data-sw-library]');
+      if (lib) lib.classList.toggle('sw-library--pick', pick.on);
+      const toggle = $('[data-sw-pick-toggle]');
+      if (toggle) toggle.setAttribute('aria-pressed', pick.on ? 'true' : 'false');
+      const hint = $('[data-sw-pick-hint]');
+      if (hint) {
+        const ready = state.exams.filter((e) => Q.eligibility(e).ok).length;
+        hint.hidden = !pick.on;
+        hint.textContent = ready < Q.MIN
+          ? 'Cần ít nhất 2 đề sẵn sàng để luyện nối tiếp. Thêm đề hoặc hoàn tất đề còn thiếu rồi quay lại.'
+          : 'Đánh dấu từ 2 đến 10 đề theo thứ tự bạn muốn làm. Đề nào chưa sẵn sàng thì chưa chọn được.';
+      }
+      const slot = $('[data-sw-pick-slot]');
+      if (slot) slot.innerHTML = pick.on ? String(renderPickBar(pick.sel.length)) : '';
+    }
+
+    function setPick(on) {
+      pick.on = Boolean(on);
+      if (!pick.on) pick.sel = [];
+      state.sel = pick.sel;
+      renderList();
+    }
+
     // ---- Exam list ----
     function renderList() {
       const slot = $('[data-sw-list-slot]');
@@ -697,6 +804,7 @@
         return;
       }
 
+      syncPick();
       const shown = filterExams(state.exams, { kind: state.kind, query: state.query });
       if (countEl) {
         countEl.textContent = shown.length === state.exams.length
@@ -704,11 +812,15 @@
           : `${shown.length} / ${state.exams.length} đề`;
       }
 
+      const hintEl = $('[data-sw-lib-hint]');
+      if (hintEl) hintEl.hidden = !state.exams.some((e) => e.ready);
+
       if (!state.exams.length) {
+        openAdd();
         slot.innerHTML = String(html`
           <div class="card empty">
             <div class="empty__title">Chưa có đề nào trong thư viện</div>
-            <p class="empty__text">Tải tệp video Speaking hoặc tệp đề Writing ở phía trên để bắt đầu.</p>
+            <p class="empty__text">Tải tệp video Speaking hoặc tệp đề Writing ở khối Thêm đề phía trên để bắt đầu.</p>
           </div>`);
         return;
       }
@@ -783,6 +895,7 @@
     function setVideoStatus(text, tone = '') {
       if (!videoStatus) return;
       videoStatus.textContent = text;
+      if (text) openAdd();
       videoStatus.className = `small sw-inline-status${tone ? ` sw-${tone}-text` : ''}`;
     }
 
@@ -801,7 +914,7 @@
       const marks = data.auto_marks || null;
       const title = data.title || data.exam_id || fallbackTitle;
       if (marks && marks.status === 'saved') {
-        setVideoStatus(`Đã thêm "${title}". ${marks.message || 'Đã tự đánh dấu mốc xong.'}`, 'good');
+        setVideoStatus(`Đã thêm "${title}". ${marks.message || 'Đã tự đánh dấu chỗ bắt đầu từng câu xong.'}`, 'good');
         const adj = Array.isArray(marks.adjustments) ? marks.adjustments : [];
         if (videoResult) {
           videoResult.hidden = false;
@@ -812,16 +925,16 @@
               <p class="xs muted">Đề đã sẵn sàng trong thư viện bên dưới.</p>`}`);
         }
       } else {
-        setVideoStatus(`Đã thêm "${title}". ${marks && marks.message ? `${marks.message} ` : ''}Video cần đánh dấu mốc trước khi thi.`, 'warn');
+        setVideoStatus(`Đã thêm "${title}". ${marks && marks.message ? `${marks.message} ` : ''}Video cần đánh dấu chỗ bắt đầu từng câu trước khi thi.`, 'warn');
         if (videoResult && data.exam_id) {
           const encExamId = encodeURIComponent(data.exam_id);
           videoResult.hidden = false;
           videoResult.innerHTML = String(html`
             <div class="row-wrap">
-              <a class="btn btn--primary btn--sm" href="#/sw/marker/${encExamId}?suggest=1" data-sw-open-marker>${TA.icon('sliders')}Mở trang đánh mốc video</a>
+              <a class="btn btn--primary btn--sm" href="#/sw/marker/${encExamId}?suggest=1" data-sw-open-marker>${TA.icon('sliders')}Mở trang đánh dấu chỗ bắt đầu câu</a>
             </div>
             <details class="sw-mark-help">
-              <summary>${TA.icon('spark')}Hoặc nhờ Claude đánh dấu mốc qua MCP</summary>
+              <summary>${TA.icon('spark')}Hoặc nhờ trợ lý AI đánh dấu chỗ bắt đầu câu</summary>
               <pre class="prompt-box sw-cmd-box">${markVideoPrompt(data.exam_id)}</pre>
               <div class="row-wrap sw-mark-help__actions">
                 <button type="button" class="btn btn--sm" data-sw-copy-mark-prompt="${data.exam_id}">${TA.icon('copy')}Chép lời nhắn</button>
@@ -839,7 +952,7 @@
       setVideoBusy(true);
       if (u.sent) {
         if (videoProgress) { videoProgress.hidden = false; videoProgress.removeAttribute('value'); }
-        setVideoStatus('Đang kiểm tra video và tự đánh dấu mốc từ tiếng bíp…');
+        setVideoStatus('Đang kiểm tra video và tự đánh dấu chỗ bắt đầu từng câu từ tiếng bíp…');
         return;
       }
       if (videoProgress) { videoProgress.hidden = false; videoProgress.value = u.total > 0 ? u.loaded / u.total : 0; }
@@ -977,7 +1090,7 @@
         case 'downloading': return job.progress == null ? 'Đang bắt đầu tải video từ YouTube…' : `Đang tải video từ YouTube: ${Math.floor(job.progress * 100)}%${mb}`;
         case 'merging': return 'Đang ghép hình và tiếng…';
         case 'checking': return 'Đang kiểm tra video…';
-        case 'marking': return 'Đang tự đánh dấu mốc từ tiếng bíp…';
+        case 'marking': return 'Đang tự đánh dấu chỗ bắt đầu từng câu từ tiếng bíp…';
         default: return job.message || '';
       }
     }
@@ -1137,6 +1250,29 @@
 
     // ---- Writing import ----
     const writingCard = $('[data-sw-writing-import]');
+    // Thả tệp ở đâu trên trang cũng nhận (khối Thêm đề gập sẵn nên không còn chỗ thả riêng): mở khối ra, video đi
+    // đường tải video, còn lại đi đường Writing. preventDefault để trình duyệt không tự mở tệp.
+    // Thả lên thẻ video/Writing thì thẻ đã xử lý (defaultPrevented), bỏ qua ở đây.
+    const hasFiles = (e) => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
+    const onPageDragOver = (e) => { if (hasFiles(e)) e.preventDefault(); };
+    const onPageDrop = (e) => {
+      if (e.defaultPrevented || !hasFiles(e)) return;
+      e.preventDefault();
+      const files = Array.from(e.dataTransfer.files || []);
+      if (!files.length) return;
+      openAdd();
+      const first = files[0];
+      if (/^video\//.test(first.type || '') || /\.(mp4|webm|mov|mkv|m4v)$/i.test(first.name || '')) startVideoUpload(first);
+      else addWritingFiles(files);
+    };
+    if (typeof root.addEventListener === 'function') {
+      root.addEventListener('dragover', onPageDragOver);
+      root.addEventListener('drop', onPageDrop);
+      ctx.cleanup(() => {
+        root.removeEventListener('dragover', onPageDragOver);
+        root.removeEventListener('drop', onPageDrop);
+      });
+    }
     const writingInput = $('[data-sw-writing-file]');
     const writingList = $('[data-sw-writing-files]');
     const writingTitle = $('[data-sw-writing-title]');
@@ -1146,6 +1282,7 @@
     function setWritingStatus(text, tone = '') {
       if (!writingStatus) return;
       writingStatus.textContent = text;
+      if (text) openAdd();
       writingStatus.className = `small sw-inline-status${tone ? ` sw-${tone}-text` : ''}`;
     }
 
@@ -1155,6 +1292,10 @@
       if (!writingList || !writingSubmit) return;
       writingList.hidden = !writingFiles.length;
       writingSubmit.disabled = !writingFiles.length || tasks.writingSending;
+      // GY-NV-5: nút mờ thì có dòng lý do ngay cạnh (aria-describedby trỏ tới nó)
+      const writingHint = $('[data-sw-writing-hint]');
+      if (writingHint) writingHint.hidden = writingFiles.length > 0;
+      if (writingFiles.length) openAdd();
       writingList.innerHTML = writingFiles.length
         ? String(html`${writingFiles.map((f, i) => html`
             <li class="sw-file-list__item">
@@ -1303,9 +1444,60 @@
 
     ctx.on('click', '[data-sw-refresh]', () => loadExams());
 
+    // ---- Luyện nối tiếp ----
+    // Còn danh sách chưa xong thì đầu thư viện có lối làm tiếp (danh sách lưu theo thẻ trình duyệt).
+    const syncResume = () => {
+      const box = $('[data-sw-queue-resume]');
+      if (!box) return;
+      const q = TA.swQueue.load();
+      const s = q ? TA.swQueue.summary(q) : null;
+      if (!s || !s.left) { box.hidden = true; box.innerHTML = ''; return; }
+      box.hidden = false;
+      box.innerHTML = String(html`
+        <div class="card card--pad-sm row-wrap sw-queue-resume" data-sw-queue-resume-card>
+          <span class="small"><strong>Danh sách đang làm:</strong> đã nộp ${s.done} trên ${s.total} đề.</span>
+          <a class="btn btn--primary btn--sm" href="#/sw/practice" data-sw-queue-resume-link>${TA.icon('play')}Làm tiếp</a>
+        </div>`);
+    };
+    syncResume();
+    const focusPick = (selector) => {
+      const el = selector ? root.querySelector(selector) : null;
+      if (el && typeof el.focus === 'function') el.focus();
+    };
+    ctx.on('click', '[data-sw-pick-toggle]', () => {
+      setPick(!pick.on);
+      if (pick.on) focusPick('[data-sw-pick]:not([disabled])');
+    });
+    ctx.on('change', '[data-sw-pick]', (e, box) => {
+      const id = box.dataset.swPick;
+      const at = pick.sel.indexOf(id);
+      if (box.checked && at < 0 && pick.sel.length < TA.swQueue.MAX) pick.sel = [...pick.sel, id];
+      else if (!box.checked && at >= 0) pick.sel = pick.sel.filter((x) => x !== id);
+      state.sel = pick.sel;
+      renderList();
+      const again = [...root.querySelectorAll('[data-sw-pick]')].find((el) => el.dataset.swPick === id);
+      if (again) again.focus();
+    });
+    ctx.on('click', '[data-sw-pick-cancel]', () => {
+      setPick(false);
+      focusPick('[data-sw-pick-toggle]');
+    });
+    ctx.on('click', '[data-sw-pick-start]', () => {
+      const byId = new Map(state.exams.map((e) => [e.id, e]));
+      const queue = TA.swQueue.create(pick.sel.map((id) => byId.get(id)));
+      if (!queue) {
+        TA.ui.toast('Chọn ít nhất 2 đề sẵn sàng rồi bấm Bắt đầu.', { type: 'warn' });
+        return;
+      }
+      TA.swQueue.save(queue);
+      pick.on = false;
+      pick.sel = [];
+      TA.router.navigate('/sw/practice');
+    });
+
     ctx.on('click', '[data-sw-copy-mark-prompt]', (e, btn) => {
       const id = btn.dataset.swCopyMarkPrompt;
-      if (id) copyClipboard(markVideoPrompt(id), 'Đã sao chép lời nhắn đánh dấu mốc');
+      if (id) copyClipboard(markVideoPrompt(id), 'Đã sao chép lời nhắn đánh dấu chỗ bắt đầu câu');
     });
 
     ctx.on('toggle', '[data-sw-board-details]', (e, details) => {
@@ -1376,6 +1568,10 @@
     });
 
     ctx.on('click', '[data-sw-delete]', async (e, btn) => {
+      // Mục trong menu sắp ẩn: trả tiêu điểm về nút mở menu trước, để hộp hỏi xong còn có chỗ trả về
+      const menu = btn.closest && btn.closest('.menu[id]');
+      const toggle = menu && root.querySelector(`[aria-controls="${menu.id}"]`);
+      if (toggle && typeof toggle.focus === 'function') toggle.focus();
       const examId = btn.dataset.swDelete;
       const exam = state.exams.find((x) => x.id === examId);
       const title = (exam && exam.title) || examId;
@@ -1515,6 +1711,8 @@
     examMeta,
     markVideoPrompt,
     mergeSplitResult,
+    renderExamCard,
+    renderLibraryShell,
     validateVideoFile,
     filterWritingFiles,
     uploadVideo,

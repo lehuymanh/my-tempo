@@ -24,7 +24,7 @@ test('exam paintPractice: chạy được ngoài mount (không dùng biến ngo�
   const X = {
     EXTRA_MAX: 6,
     EXTRA_STEP: 5,
-    scopeById: () => ({ parts: ['5'] }),
+    scopeParts: () => ['5'], // Luyện chọn nhiều Part (C3-02): phạm vi từ nút chọn cụm và ô Part
     practiceTime: (parts, extra, ex) => { seen.push({ parts, extra, ex }); return { minutes: 10 + extra * 5, standard: 10, extra, clock: 'reading', tape: false }; },
   };
   const el = () => ({ textContent: '', hidden: false, disabled: false, value: '', checked: false });

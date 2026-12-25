@@ -87,7 +87,7 @@ def discover(exams_dir: Path) -> list[ExamEntry]:
                         folder,
                         video,
                         False,
-                        ("chưa có file mốc thời gian",),
+                        ("chưa đánh dấu chỗ bắt đầu câu",),
                     )
                 )
                 continue

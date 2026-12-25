@@ -178,7 +178,7 @@ def test_sw_library_upload_edit_filter_rename_delete_restore(
     assert page.locator("[data-sw-video-import] input[data-sw-yt-url]").count() == 1
     assert page.locator("[data-sw-writing-import] input[placeholder*='youtube' i]").count() == 0
 
-    # 2. Tải lên video tự sinh -> thấy đề video mới, badge thiếu mốc và hộp Nhờ Claude đánh mốc
+    # 2. Tải lên video tự sinh -> thấy đề video mới, badge thiếu chỗ bắt đầu câu, hộp nhờ trợ lý AI
     page.set_input_files("[data-sw-video-file]", str(video_gen.webm_clip()))
     video_card = page.locator('[data-sw-exam-list] [data-exam-kind="video"]').first
     video_card.wait_for(timeout=30000)
@@ -187,7 +187,6 @@ def test_sw_library_upload_edit_filter_rename_delete_restore(
     mark_help.wait_for(timeout=10000)
     mark_help.locator("summary").click()
     mark_text = mark_help.inner_text()
-    assert "Nhờ Claude đánh mốc" in mark_text or "mark_video_exam" in mark_text
     assert "mark_video_exam" in mark_text
 
     # 3. Tải lên .docx Writing -> trang sửa Writing -> 8 tab, nguồn gốc, sửa tiêu đề, lưu -> về #/sw
@@ -240,6 +239,7 @@ def test_sw_library_upload_edit_filter_rename_delete_restore(
     assert writing_exam_id
     target_card = page.locator(f'[data-sw-exam-list] [data-exam-id="{writing_exam_id}"]')
 
+    target_card.locator("[data-menu-toggle]").click()  # Đổi tên nằm trong menu Khác của thẻ đề
     target_card.locator("[data-sw-rename]").click()
     target_card.locator("[data-sw-rename-input]").fill("Đề Writing Đã Đổi Tên")
     target_card.locator("[data-sw-rename-save]").click()
@@ -250,6 +250,7 @@ def test_sw_library_upload_edit_filter_rename_delete_restore(
     target_card.get_by_text("Đề Writing Đã Đổi Tên").wait_for(timeout=15000)
 
     # 6. Xoá đề Writing (có hỏi lại) -> biến mất -> bấm khôi phục -> quay lại danh sách
+    target_card.locator("[data-menu-toggle]").click()  # Xoá đề nằm trong menu Khác của thẻ đề
     target_card.locator("[data-sw-delete]").click()
     page.get_by_role("dialog").get_by_role("button", name="Xoá đề").click()  # hộp hỏi trước khi xoá
     page.locator("[data-sw-restore]").wait_for(timeout=15000)

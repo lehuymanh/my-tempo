@@ -43,7 +43,7 @@ export function composePrompt({ date, files }) {
     '1. nhip_read_material cho từng tệp, đọc đến hết (offset). Tệp báo có trang là ảnh: gọi lại với page để xem từng trang đó.',
     '2. nhip_list_sessions scope "examples" rồi nhip_get_session view "json", scope "examples" của bài mẫu cùng dạng, để theo đúng cấu trúc.',
     `3. nhip_create_session với date "${date}" và files là các tệp trên (tệp chỉ có đáp án hoặc lời thoại: noResource true). Ngày đã có buổi thì dùng buổi đó.`,
-    '4. nhip_save_draft: lessonAppend theo mẫu dưới, vocab có trong tài liệu, exercises chép NGUYÊN VĂN đề và lựa chọn. Tài liệu có khoá thì viết "explain" tiếng Việt cho từng câu ngay lúc này. Chỗ đọc không chắc ghi vào flags.',
+    '4. nhip_save_draft: lessonAppend theo mẫu dưới, vocab có trong tài liệu, exercises chép NGUYÊN VĂN đề và lựa chọn. Tài liệu có khoá thì viết "explain" tiếng Việt cho từng câu ngay lúc này; câu đã lưu mà thiếu lời giải: nhip_set_explain. Chỗ đọc không chắc ghi vào flags.',
     '5. Tài liệu có khoá đáp án: nhip_set_answers source "tai-lieu". Không có khoá thì để trống. Chỉ dùng source "tro-ly" khi ghi chú của người học nhờ giải giúp.',
     '6. nhip_publish. Có lỗi thì sửa rồi gọi lại.',
     '', 'Luật:',
@@ -62,9 +62,9 @@ export function composePrompt({ date, files }) {
 
 const STEPS = {
   nhip_read_material: 'Đang đọc tài liệu', nhip_list_sessions: 'Đang xem bài mẫu', nhip_get_session: 'Đang xem bài mẫu',
-  nhip_create_session: 'Đang tạo buổi học', nhip_save_draft: 'Đang soạn bài', nhip_set_answers: 'Đang điền đáp án', nhip_publish: 'Đang kiểm tra',
+  nhip_create_session: 'Đang tạo buổi học', nhip_save_draft: 'Đang soạn bài', nhip_set_answers: 'Đang điền đáp án', nhip_set_explain: 'Đang viết lời giải', nhip_publish: 'Đang kiểm tra',
 };
-const WRITES = new Set(['nhip_create_session', 'nhip_save_draft', 'nhip_set_answers']);
+const WRITES = new Set(['nhip_create_session', 'nhip_save_draft', 'nhip_set_answers', 'nhip_set_explain']);
 
 /** find, check, timeoutMs, model thay được khi test. Mỗi lúc một lượt; giữ lượt gần nhất trong bộ nhớ. */
 export function createAiCompose({ root, log = () => {}, find = findClaude, check = checkClaude, timeoutMs = TIMEOUT_MS, model = null }) {

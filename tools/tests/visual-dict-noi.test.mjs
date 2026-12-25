@@ -1,9 +1,10 @@
 /**
- * Từ điển Hình ảnh: viền từ đang chọn và đường nối vuông góc (elbow connector) từ ô từ tới vùng hình.
+ * Từ điển Hình ảnh: viền từ đang chọn và đường nối cong mềm (Bézier) từ ô từ tới vùng hình.
  *   1. labelFrames: một viền ôm cả từ lẫn nghĩa; chỉ tách hai viền khi viền chung sẽ chạm từ khác; không viền nào chồng nhau hay đè từ khác;
- *   2. connectorOf: chỉ đoạn ngang/dọc, có khúc gập, bắt đầu ở viền từ, dừng ở mép vùng hình; không cắt chữ, nghĩa hay hình của từ khác;
- *      không có lối sạch thì không vẽ;
- *   3. trang sách: nét mảnh, đúng một lớp viền, đường nối có mũi tên ở phía hình.
+ *   2. connectorOf: ra khỏi viền từ vuông góc với cạnh, dừng cách mép hình vài px, không cắt chữ, nghĩa, số hay hình đích; sát hình,
+ *      cảnh đã in sẵn mũi tên hoặc không có lối sạch thì không vẽ;
+ *   3. spotOf: cảnh 4800 nhiều vật (khung tranh dùng chung) là cảnh có mũi tên in sẵn: chỉ sáng ô chữ và vật, không vẽ đường;
+ *   4. trang sách: nét mảnh, đúng một lớp viền, đường cong có đầu mũi tên chữ V, nhãn tên chỉ khi ô chữ ở trang khác.
  * Dữ liệu là trang giả tự đặt, không có chữ hay toạ độ của sách thật.
  */
 import { test } from 'node:test';
@@ -83,6 +84,54 @@ test('labelFrames: viền chung chạm từ khác thì tách hai viền rời nh
   }
 });
 
+test('labelFrames: nghĩa ngay dưới từ, viền chung chỉ lấn một góc sang từ dòng dưới thì cắt góc, vẫn một viền ôm trọn dòng nghĩa', () => {
+  const words = [
+    { id: 'a', bbox: [0.1, 0.1, 0.3, 0.02], meaningBbox: [0.25, 0.121, 0.14, 0.02] },
+    { id: 'b', bbox: [0.1, 0.1395, 0.12, 0.02], meaningBbox: [0.25, 0.1605, 0.14, 0.02] },   // dòng dưới, lùi trái: nằm trong góc trống của viền chung
+  ];
+  const t = load(catalog(words));
+  const f = t.frames('a');
+  assert.equal(f.length, 1, 'không tách hai viền chồng khít');
+  assert.ok(f[0].y <= 0.1 && f[0].y + f[0].h >= 0.139, 'ôm cả từ và nghĩa');
+  assert.ok(!hit(f[0], R(words[1].bbox)), 'không đè từ dòng dưới');
+});
+
+test('connectorOf: đường cong mềm ở mọi thế đặt chữ và hình: không khúc quặt gắt, không dài quá 360 px', () => {
+  let drawn = 0;
+  for (let i = 0; i < 160; i++) {
+    const x = 0.05 + ((i * 37) % 80) / 100, y = 0.05 + ((i * 53) % 80) / 100;
+    const link = load(catalog([
+      { id: 'a', no: '1', marks: [{ x: 0.45, y: 0.45 }], bbox: [x, y, 0.08, 0.02], focus: R([0.4, 0.4, 0.16, 0.12]) },
+      { id: 'b', bbox: [0.05 + ((i * 29) % 80) / 100, 0.05 + ((i * 61) % 80) / 100, 0.1, 0.03] },
+    ])).link('a');
+    if (!link) continue;
+    drawn += 1;
+    const P = [link.from, link.c1, link.c2, link.to].map((q) => [q.x * W, q.y * H]);
+    const at = (t) => [0, 1].map((k) => (1 - t) ** 3 * P[0][k] + 3 * (1 - t) ** 2 * t * P[1][k] + 3 * (1 - t) * t * t * P[2][k] + t ** 3 * P[3][k]);
+    const n = Math.max(12, Math.ceil(Math.hypot(P[3][0] - P[0][0], P[3][1] - P[0][1]) * 1.25 / 8));
+    let h = null, prev = at(0), len = 0;
+    for (let j = 1; j <= n; j++) {
+      const q = at(j / n), v = [q[0] - prev[0], q[1] - prev[1]], l = Math.hypot(...v) || 1;
+      len += l;
+      if (h) assert.ok(Math.abs(h[0] * v[1] - h[1] * v[0]) / l <= 0.41, `thế ${i}: khúc quặt gắt`);
+      h = [v[0] / l, v[1] / l]; prev = q;
+    }
+    assert.ok(len <= 361, `thế ${i}: dài ${Math.round(len)} px`);
+  }
+  assert.ok(drawn >= 40, `chỉ vẽ được ${drawn} đường`);
+});
+
+test('labelFrames (Oxford): ô nghĩa đặt sẵn rộng hơn chữ thì viền ôm đúng chữ, ô rộng của từ bên cạnh không làm tách viền', () => {
+  const words = [
+    { id: 'a', no: '4', vi: 'ngô', bbox: [0.5, 0.1, 0.06, 0.02], meaningBbox: [0.51, 0.121, 0.14, 0.02] },
+    { id: 'b', no: '3', vi: 'đậu nành', bbox: [0.36, 0.1, 0.1, 0.02], meaningBbox: [0.37, 0.1215, 0.14, 0.02] },   // ô đặt sẵn lấn sang ô của a, chữ thì không
+  ];
+  const f = load(catalog(words)).frames('a');
+  assert.equal(f.length, 1);
+  assert.ok(f[0].x + f[0].w < 0.58, 'viền không kéo dài theo ô đặt sẵn');
+  assert.ok(f[0].y + f[0].h >= 0.141, 'ôm trọn dòng nghĩa');
+});
+
 test('meaningRoom: ô nghĩa dài chỉ được nới tới sát từ, nghĩa bên cạnh cùng hàng; trang sách ghi giới hạn này cho bước căn cỡ chữ', () => {
   const t = load(catalog([
     { id: 'a', bbox: [0.4, 0.1, 0.1, 0.03], meaningBbox: [0.4, 0.13, 0.1, 0.02] },
@@ -132,66 +181,81 @@ test('meaningRoom: nghĩa ngay dưới nhãn nằm chung viền với nhãn, nê
   assert.ok(t.V.meaningRoom(t.by('a'), t.page).r <= 0.398);
 });
 
-test('connectorOf: đường vuông góc từ viền từ tới mép vùng hình, có khúc gập, né chữ, nghĩa và hình của từ khác', () => {
+/** Điểm trên đường cong (px trang) và độ dài mẫu. */
+const curve = (c, W_ = W, H_ = H, n = 240) => Array.from({ length: n + 1 }, (_, i) => {
+  const t = i / n, a = (1 - t) ** 3, b = 3 * (1 - t) ** 2 * t, d = 3 * (1 - t) * t * t, e = t ** 3;
+  return { x: a * c.from.x + b * c.c1.x + d * c.c2.x + e * c.to.x, y: a * c.from.y + b * c.c1.y + d * c.c2.y + e * c.to.y };
+});
+const hitsPoint = (pts, r) => pts.some((p) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h);
+
+// Mục kiểu Oxford: nối từ với tranh bằng con số in trên tranh (marks) và vùng hình (focus)
+const ox = (id, bbox, focus, mark = [focus[0] + focus[2] / 2, focus[1] + focus[3] / 2]) => ({ id, no: id, bbox, focus: { x: focus[0], y: focus[1], w: focus[2], h: focus[3] }, marks: [{ x: mark[0], y: mark[1] }] });
+
+test('connectorOf: đường cong mềm từ viền từ, ra vuông góc cạnh viền, dừng cách mép hình vài px, né chữ, nghĩa và hình của từ khác', () => {
   const words = [
-    { id: 'a', bbox: [0.05, 0.1, 0.15, 0.03], meaningBbox: [0.05, 0.13, 0.15, 0.02], cropId: 'c1' },
-    { id: 'b', bbox: [0.3, 0.05, 0.15, 0.2], meaningBbox: [0.3, 0.25, 0.15, 0.02] },    // chắn ngang giữa từ và hình
-    { id: 'c', bbox: [0.05, 0.5, 0.15, 0.03], cropId: 'c2' },
+    { ...ox('a', [0.05, 0.1, 0.15, 0.03], [0.5, 0.1, 0.3, 0.3]), meaningBbox: [0.05, 0.13, 0.15, 0.02] },
+    { id: 'b', bbox: [0.28, 0.02, 0.1, 0.1], meaningBbox: [0.28, 0.125, 0.1, 0.02] },    // chắn ngang giữa từ và hình
+    ox('c', [0.05, 0.5, 0.15, 0.03], [0.3, 0.6, 0.2, 0.2]),
   ];
-  const crops = { c1: [0.6, 0.1, 0.3, 0.3], c2: [0.3, 0.6, 0.2, 0.2] };
-  const t = load(catalog(words, crops));
+  const crops = { c1: [0.5, 0.1, 0.3, 0.3], c2: [0.3, 0.6, 0.2, 0.2] };
+  const t = load(catalog(words));
   const c = t.link('a');
-  assert.ok(c && c.points.length >= 3, 'có đường nối, ít nhất một khúc gập');
-  for (const [i, p] of c.points.slice(1).entries()) assert.ok(Math.abs(p.x - c.points[i].x) < 1e-6 || Math.abs(p.y - c.points[i].y) < 1e-6, 'chỉ đoạn ngang hoặc dọc');
-  const near = (p, r, d = 0.012) => p.x > r.x - d && p.x < r.x + r.w + d && p.y > r.y - d && p.y < r.y + r.h + d;
-  assert.ok(near(c.points[0], t.frames('a')[0]), 'bắt đầu ở viền từ');
-  const end = c.points[c.points.length - 1];
-  assert.ok(near(end, R(crops.c1)) && !hit({ x: end.x, y: end.y, w: 1e-5, h: 1e-5 }, R(crops.c1)), 'dừng ở mép vùng hình, không vào trong');
-  const block = [words[1].bbox, words[1].meaningBbox, words[2].bbox, crops.c2, crops.c1].map(R);
-  for (const s of segs(c.points)) for (const b of block) assert.ok(!hit(s, b), 'không cắt chữ, nghĩa, hình');
+  assert.ok(c, 'có đường nối');
+  const f = t.frames('a')[0];
+  // điểm đầu nằm đúng trên một cạnh viền; tiếp tuyến đầu vuông góc cạnh đó
+  const onEdge = (p, r) => [Math.abs(p.x - r.x), Math.abs(p.x - r.x - r.w), Math.abs(p.y - r.y), Math.abs(p.y - r.y - r.h)].some((d) => d < 1e-6);
+  assert.ok(onEdge(c.from, f), 'bắt đầu ở viền từ');
+  const dx = c.c1.x - c.from.x, dy = c.c1.y - c.from.y;
+  assert.ok(Math.min(Math.abs(dx), Math.abs(dy)) < 1e-9, 'ra khỏi viền vuông góc với cạnh');
+  // điểm cuối cách mép hình 5-7 px, hướng cuối đơn vị, trỏ vào hình
+  const pic = R(crops.c1);
+  const gap = Math.min(Math.abs(c.to.x - pic.x), Math.abs(c.to.x - pic.x - pic.w), Math.abs(c.to.y - pic.y), Math.abs(c.to.y - pic.y - pic.h)) * W;
+  assert.ok(gap >= 5 && gap <= 7, `cách mép hình ${gap}px`);
+  assert.ok(Math.abs(Math.hypot(c.dir.x, c.dir.y) - 1) < 1e-9);
+  assert.ok((c.to.x - c.c2.x) * c.dir.x + (c.to.y - c.c2.y) * c.dir.y > 0, 'tiếp tuyến cuối cùng hướng với dir');
+  const pts = curve(c);
+  let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot((pts[i].x - pts[i - 1].x) * W, (pts[i].y - pts[i - 1].y) * H);
+  assert.ok(len <= 361, `đường ngắn: ${len}px`);
+  for (const b of [words[1].bbox, words[1].meaningBbox, words[2].bbox, crops.c2, crops.c1]) assert.ok(!hitsPoint(pts, R(b)), 'không cắt chữ, nghĩa, hình');
 });
 
-test('connectorOf: hình thẳng hàng vẫn nối được bằng đường thẳng; không có lối sạch, không có hình, hoặc hình chứa ô từ thì không vẽ', () => {
-  const straight = load(catalog([{ id: 'a', bbox: [0.1, 0.2, 0.15, 0.03], cropId: 'c1' }], { c1: [0.5, 0.1, 0.3, 0.25] })).link('a');
-  assert.ok(straight && straight.points.length === 2, 'thẳng hàng: không bẻ góc vô cớ');
+test('connectorOf: không vẽ khi từ sát hình (dưới 24px), không có hình, hình chứa ô từ, bị chữ vây kín, hoặc sách 4800 (không nối bằng số)', () => {
+  const link = (words, crops) => load(catalog(words, crops)).link('a');
+  assert.equal(link([ox('a', [0.1, 0.2, 0.15, 0.03], [0.26, 0.15, 0.3, 0.25])]), null, 'sát hình (10px) thì không cần đường');
+  assert.ok(link([ox('a', [0.1, 0.2, 0.15, 0.03], [0.5, 0.1, 0.3, 0.25])]), 'cách xa thì có đường');
   const ring = [[0.05, 0.05, 0.4, 0.05], [0.05, 0.35, 0.4, 0.05], [0.05, 0.05, 0.04, 0.35], [0.41, 0.05, 0.04, 0.35]];   // bị chữ vây kín
-  const words = [{ id: 'a', bbox: [0.2, 0.2, 0.1, 0.03], cropId: 'c1' }, ...ring.map((b, i) => ({ id: `r${i}`, bbox: b }))];
-  assert.equal(load(catalog(words, { c1: [0.6, 0.6, 0.2, 0.2] })).link('a'), null, 'không có lối');
-  assert.equal(load(catalog([{ id: 'a', bbox: [0.2, 0.2, 0.1, 0.03] }])).link('a'), null, 'không có hình');
-  assert.equal(load(catalog([{ id: 'a', bbox: [0.2, 0.2, 0.1, 0.03], cropId: 'c1' }], { c1: [0.1, 0.1, 0.5, 0.5] })).link('a'), null, 'ô từ nằm trong hình');
+  assert.equal(link([ox('a', [0.2, 0.2, 0.1, 0.03], [0.6, 0.6, 0.2, 0.2]), ...ring.map((b, i) => ({ id: `r${i}`, bbox: b }))]), null, 'không có lối');
+  assert.equal(link([{ id: 'a', bbox: [0.2, 0.2, 0.1, 0.03] }]), null, 'không có hình');
+  assert.equal(link([ox('a', [0.2, 0.2, 0.1, 0.03], [0.1, 0.1, 0.5, 0.5])]), null, 'ô từ nằm trong hình');
+  assert.equal(link([{ id: 'a', bbox: [0.1, 0.2, 0.15, 0.03], cropId: 'c1' }], { c1: [0.5, 0.1, 0.3, 0.25] }), null, '4800: sách in sẵn mũi tên hoặc đặt tranh cạnh chữ');
 });
 
-test('connectorOf: đi qua hình (đang tối) của từ khác khi đường vòng quá xa, nhưng tránh nếu vòng gần; không bao giờ qua số in trên tranh', () => {
-  const oxford = (id, bbox, focus, mark) => ({ id, no: id, bbox, focus: { x: focus[0], y: focus[1], w: focus[2], h: focus[3] }, marks: [{ x: mark[0], y: mark[1] }] });
-  const crosses = (c, r) => segs(c.points).some((s) => hit(s, R(r)));
-  const len = (c) => c.points.slice(1).reduce((n, p, i) => n + Math.abs(p.x - c.points[i].x) + Math.abs(p.y - c.points[i].y), 0);
-  // Hình của b chắn gần hết trang giữa nhãn a và hình a: đi thẳng qua, né con số của b
-  const wall = [0.3, 0.02, 0.2, 0.96];
-  const far = load(catalog([oxford('a', [0.05, 0.5, 0.1, 0.03], [0.6, 0.45, 0.2, 0.13], [0.7, 0.5]), oxford('b', [0.05, 0.9, 0.1, 0.03], wall, [0.4, 0.515])])).link('a');
-  assert.ok(far && crosses(far, wall) && len(far) < 0.75, 'đi qua thay vì vòng cả trang');
-  assert.ok(!crosses(far, [0.387, 0.502, 0.026, 0.026]), 'không đi qua con số của từ khác');
-  // Hai lối dài như nhau, một lối đi qua hình của b: chọn lối kia
-  const low = [0.3, 0.42, 0.2, 0.2];
-  const near = load(catalog([oxford('a', [0.05, 0.5, 0.1, 0.03], [0.6, 0.1, 0.2, 0.13], [0.7, 0.15]), oxford('b', [0.05, 0.9, 0.1, 0.03], low, [0.4, 0.45])])).link('a');
-  assert.ok(near && !crosses(near, low), 'vòng gần thì né');
+test('connectorOf: chỉ vẽ đường ngắn và sạch: hình của từ khác chắn hết lối, hoặc hình ở xa thì không vẽ; né được trong tầm ngắn thì né', () => {
+  const link = (list) => load(catalog(list)).link('a');
+  const wall = [0.24, 0.02, 0.08, 0.96];
+  assert.equal(link([ox('a', [0.05, 0.5, 0.1, 0.03], [0.4, 0.45, 0.2, 0.13]), ox('b', [0.05, 0.9, 0.1, 0.03], wall, [0.28, 0.1])]), null, 'phải băng qua hình khác: thôi');
+  assert.ok(link([ox('a', [0.05, 0.5, 0.1, 0.03], [0.4, 0.45, 0.2, 0.13])]), 'không có gì chắn thì vẽ');
+  assert.equal(link([ox('a', [0.05, 0.05, 0.1, 0.03], [0.6, 0.8, 0.2, 0.13])]), null, 'quá xa: ô chữ, hình và số cùng sáng là đủ');
+  const low = [0.24, 0.5, 0.08, 0.2];
+  const near = link([ox('a', [0.05, 0.5, 0.1, 0.03], [0.4, 0.4, 0.2, 0.2]), ox('b', [0.05, 0.9, 0.1, 0.03], low, [0.28, 0.6])]);
+  assert.ok(near && !hitsPoint(curve(near), R(low)), 'né hình bên cạnh');
 });
 
-test('target (4800): cảnh có nhiều từ, đường nối đi thẳng tới đúng vật của từ kể cả khi vật nằm trong tranh; sai khuôn thì bỏ, về mép tranh', () => {
+test('spotOf (4800): vật nhỏ hơn khung tranh thì sáng đúng vật, khung chỉ tối nhẹ; vật gần bằng tranh thì sáng cả tranh; không bao giờ vẽ thêm đường', () => {
+  const scene = { x: 0.25, y: 0.3, w: 0.6, h: 0.5 };
   const words = [
     { id: 'a', bbox: [0.05, 0.1, 0.12, 0.04], cropId: 'c1', target: { x: 0.5, y: 0.5, w: 0.08, h: 0.06 } },
-    { id: 'b', bbox: [0.3, 0.42, 0.1, 0.04], cropId: 'c1', target: { x: 0.7, y: 0.6, w: 0.05, h: 0.05 } },   // nhãn in ngay trong tranh
-    { id: 'c', bbox: [0.05, 0.9, 0.12, 0.04], cropId: 'c1', target: { x: 0.9, y: 0.5, w: 0.5, h: 0.1 } },     // ra ngoài trang
+    { id: 'b', bbox: [0.3, 0.42, 0.1, 0.04], cropId: 'c1', target: { x: 0.7, y: 0.6, w: 0.05, h: 0.05 } },
+    { id: 'c', bbox: [0.05, 0.7, 0.12, 0.04], cropId: 'c2', target: { x: 0.105, y: 0.605, w: 0.13, h: 0.13 } },   // vật ≈ cả tranh
+    { id: 'd', bbox: [0.05, 0.9, 0.12, 0.04], cropId: 'c3', target: { x: 0.8, y: 0.88, w: 0.04, h: 0.04 } },     // tranh một từ, vật nhỏ
   ];
-  const t = load(catalog(words, { c1: [0.25, 0.3, 0.6, 0.5] }));
-  const end = (c) => c.points[c.points.length - 1];
-  const touches = (p, r) => p.x > r.x - 0.01 && p.x < r.x + r.w + 0.01 && p.y > r.y - 0.01 && p.y < r.y + r.h + 0.01;
-  for (const i of [0, 1]) {
-    const c = t.link(words[i].id);
-    assert.ok(c && touches(end(c), words[i].target), words[i].id);
-    for (const s of segs(c.points)) for (const o of words) if (o.id !== words[i].id) assert.ok(!hit(s, R(o.bbox)), 'không cắt nhãn khác');
-  }
-  assert.deepEqual(plain(t.V.spotOf(t.by('a'), 3)).picture, { x: 0.25, y: 0.3, w: 0.6, h: 0.5 }, 'vẫn sáng cả cảnh, không cắt còn mỗi vật');
-  assert.ok(touches(end(t.link('c')), R([0.25, 0.3, 0.6, 0.5])));
+  const t = load(catalog(words, { c1: [scene.x, scene.y, scene.w, scene.h], c2: [0.1, 0.6, 0.14, 0.14], c3: [0.7, 0.85, 0.2, 0.12] }));
+  const spot = (id) => plain(t.V.spotOf(t.by(id), 3));
+  assert.deepEqual(spot('a').picture, scene, 'cả cảnh vẫn là vùng hình (tối nhẹ)');
+  assert.deepEqual(spot('a').target, words[0].target, 'vật sáng hẳn');
+  assert.equal(spot('c').target, undefined, 'vật gần bằng tranh: sáng cả tranh');
+  assert.deepEqual(spot('d').target, words[3].target);
+  for (const w of words) assert.equal(t.link(w.id), null, `${w.id}: không vẽ đường`);
 });
 
 test('buildCatalog chép target của từ 4800 vào catalog, bỏ khung sai khuôn', async () => {
@@ -211,21 +275,56 @@ test('buildCatalog chép target của từ 4800 vào catalog, bỏ khung sai khu
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('Trang sách: từ đang chọn có đúng một lớp viền mảnh, ô bấm và ô nghĩa không tự vẽ viền; đường nối có mũi tên phía hình', () => {
-  const t = load(catalog([{ id: 'a', bbox: [0.05, 0.1, 0.15, 0.03], meaningBbox: [0.05, 0.13, 0.15, 0.02], cropId: 'c1' }], { c1: [0.5, 0.4, 0.3, 0.3] }));
+test('Trang sách: từ đang chọn có đúng một lớp viền mảnh; đường cong có đầu mũi tên chữ V, vẽ dần được ở mọi cỡ màn; tranh 4800 không vẽ đường; nhãn tên chỉ khi ô chữ ở trang khác', () => {
+  const t = load(catalog([{ ...ox('a', [0.05, 0.1, 0.15, 0.03], [0.4, 0.25, 0.3, 0.3]), meaningBbox: [0.05, 0.13, 0.15, 0.02] }]));
   const h = t.render({ page: '3', word: 'a' });
   assert.equal((h.match(/class="vd-frame"/g) || []).length, 1);
-  assert.match(h, /<path class="vd-link__line" d="M[^"]+" marker-end="url\(#vd-link-arrow\)"/);
+  assert.match(h, /<path class="vd-link__line" d="M[^"]+C[^"]+"><\/path>/, 'đường Bézier');
+  assert.match(h, /<g class="vd-link__head">.*<path class="vd-link__line" d="M[^"]+L[^"]+L[^"]+"><\/path><\/g>/, 'đầu mũi tên chữ V');
+  // nét vẽ dần nhờ nét mặt nạ (pathLength 1): dash đặt thẳng lên nét không co giãn thì trình duyệt tính sai độ dài, đường hiện ngay cả nét
+  assert.match(h, /<g mask="url\(#vd-link-mask\)"><path class="vd-link__halo"/);
+  assert.match(h, /<path class="vd-link__wipe" [^>]*pathLength="1"/);
+  assert.doesNotMatch(h, /marker-end|vd-link-arrow/, 'không dùng đầu mũi tên đặc');
+  assert.doesNotMatch(h, /vd-spot-box__tag/, 'ô chữ có trên trang thì không lặp tên trên khung hình');
+  assert.match(h, /feGaussianBlur/, 'mép sáng mềm');
   assert.doesNotMatch(t.render({ page: '3' }), /vd-frame|vd-link/, 'chưa chọn từ thì không vẽ gì');
+  // Cảnh nhiều vật: không đường, cảnh tối nhẹ (xám trung gian trong mặt nạ), vật có khung
+  const sc = load(catalog([
+    { id: 'a', bbox: [0.05, 0.1, 0.15, 0.03], cropId: 'c1', target: { x: 0.5, y: 0.5, w: 0.08, h: 0.06 } },
+    { id: 'b', bbox: [0.05, 0.2, 0.15, 0.03], cropId: 'c1', target: { x: 0.7, y: 0.6, w: 0.05, h: 0.05 } },
+  ], { c1: [0.4, 0.4, 0.5, 0.4] })).render({ page: '3', word: 'a' });
+  assert.doesNotMatch(sc, /vd-link/);
+  assert.match(sc, /fill="#545454"/);
   const css = read('css/pages.css');
   const rule = (sel) => (css.match(new RegExp(`(?:^|\\n)${sel.replace(/[.\\]/g, '\\$&')} \\{([^}]*)\\}`)) || [])[1] || '';
   assert.match(rule('.vd-frame'), /border: 1\.5px solid var\(--accent\)/);
-  assert.match(rule('.vd-spot-box'), /border: 1\.5px solid/);
+  assert.match(rule('.vd-spot-box'), /border: 1\.5px solid var\(--accent\)/, 'khung hình cùng màu nhấn với viền từ');
   assert.match(rule('.vd-hotspot.is-selected'), /border-color: transparent/);
   assert.doesNotMatch(rule('.vd-meaning.is-selected'), /box-shadow: inset|border/);
   assert.doesNotMatch(css, /vd-sel-pulse|0 0 0 5\.5px/);
-  // fitMeanings đổi cỡ chữ rồi đo ngay: luật giảm chuyển động đặt transition cho mọi phần tử sẽ làm số đo bị cũ
   assert.match(css, /\.vd-meaning,\n\.vd-frame \{ transition-property: none; \}/);
+  // chuyển động: vẽ dần ≤ 300ms, nhẹ chỉ mờ, tắt/giảm thì hiện ngay (hoạt hình chỉ nằm trong no-preference)
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{[^@]*\.vd-link__wipe \{ stroke-dasharray: 1; animation: vd-link-draw 260ms/);
+  assert.match(css, /:root\[data-motion="subtle"\] :is\(\.vd-link__wipe, \.vd-link__head\) \{ animation: none/);
+  assert.doesNotMatch(rule('.vd-link__halo, .vd-link__line'), /dash/);
+  assert.match(css, /vd-mark-pop/);
+});
+
+test('Đổi từ trên cùng trang: vùng sáng cũ tắt dần, vùng mới sáng dần, trang không chớp; vẽ lại vẫn từ đó thì đứng yên', () => {
+  const t = load(catalog([ox('a', [0.05, 0.1, 0.15, 0.03], [0.5, 0.4, 0.3, 0.3]), ox('b', [0.05, 0.2, 0.15, 0.03], [0.1, 0.6, 0.2, 0.2])]));
+  const first = t.render({ page: '3', word: 'a' });
+  assert.doesNotMatch(first, /is-switch|vd-spot__out|is-still/, 'lần đầu: lớp tối mờ vào');
+  const second = t.render({ page: '3', word: 'b' });
+  assert.match(second, /class="vd-spot is-switch"/);
+  const out = second.slice(second.indexOf('class="vd-spot__out"'), second.indexOf('class="vd-spot__in"'));
+  const holeOf = (h) => /class="vd-spot__in">[\s\S]*?(<rect[^>]*>)/.exec(h)[1];
+  assert.ok(out.includes(holeOf(first)), 'chỗ vừa rời còn đó để tắt dần');
+  const again = t.render({ page: '3', word: 'b' });
+  assert.match(again, /class="vd-canvas[^"]* is-still/);
+  assert.doesNotMatch(again, /is-switch|vd-spot__out/);
+  const css = read('css/pages.css');
+  assert.match(css, /\.vd-spot__out \{ opacity: 0; \}/, 'tắt hiệu ứng thì vùng cũ không còn sáng');
+  assert.match(css, /:root\[data-motion="off"\] :is\([^)]*\.vd-spot\.is-switch \.vd-spot__in/);
 });
 
 test('Nghĩa gọn (viGon) chỉ dùng để viết lên trang; danh sách, thẻ học và chi tiết vẫn dùng nghĩa đầy đủ', async () => {

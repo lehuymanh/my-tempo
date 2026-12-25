@@ -246,14 +246,15 @@ def auto_mark(video: Path, *, title: str | None = None, save: bool = True) -> Au
     if not report.ok:
         result.status = "invalid"
         result.message = (
-            "Đã tìm đủ 11 câu nhưng mốc chưa hợp lệ, cần xem lại trên màn hình đánh dấu."
+            "Đã tìm đủ 11 câu nhưng chỗ bắt đầu câu chưa hợp lệ, "
+            "cần xem lại trên màn hình đánh dấu."
         )
     elif saved:
         result.status = "saved"
-        result.message = "Đã tự đánh dấu đủ 11/11 câu và lưu file mốc. Có thể thi ngay."
+        result.message = "Đã tự đánh dấu đủ 11/11 câu và lưu lại. Có thể thi ngay."
     elif exists:
         result.status = "kept"
-        result.message = "Video đã có file mốc; giữ nguyên, không ghi đè."
+        result.message = "Video đã được đánh dấu từ trước; giữ nguyên, không ghi đè."
     else:
         result.message = "Đã tìm đủ 11/11 câu (chưa lưu)."
     return result

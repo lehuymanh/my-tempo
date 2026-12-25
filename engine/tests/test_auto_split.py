@@ -30,7 +30,7 @@ def test_board_without_marks_is_all_red(video):
     board = exam_board(video)
     assert not board["has_marks"]
     assert board["counts"]["missing"] == 11
-    first = {"q": 1, "level": "missing", "reasons": ["chưa có mốc"], "notes": []}
+    first = {"q": 1, "level": "missing", "reasons": ["chưa có chỗ bắt đầu"], "notes": []}
     assert board["cells"][0] == first
 
 

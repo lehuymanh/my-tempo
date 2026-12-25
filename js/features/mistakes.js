@@ -38,6 +38,10 @@
     return { ex, m, q, scope };
   }
 
+  /** Lời giải của lỗi: bản người học sửa ở Xem lại (markdown, kèm chip) hoặc bản chép lúc ghi lỗi (chữ thường). */
+  function whyOfMistake(ex, m) { return TA.exam ? TA.exam.mistakeExplain(ex, m) : { text: m.explain || '', mine: false }; }
+  const mineChip = html` <span class="chip" data-explain-mine>Bạn sửa</span>`;
+
   function streakStatus(res, correct) {
     if (!correct) return { tone: 'bad', text: 'Chưa đúng — đặt lại 0/2' };
     if (res && res.mastered) return { tone: 'ok', text: 'Đã vững 2/2 ngày!' };
@@ -112,6 +116,7 @@
     const n = optionCount(q);
     const ansIdx = TA.exercises.keyIdx(q);
     const outcome = drill.lastOutcome;
+    const whyQ = TA.exam ? TA.exam.explainOf(ex, q) : { text: q.explain || '', mine: false };
     const st = outcome ? streakStatus(outcome, outcome.correct) : null;
     const qLabel = q.no != null ? `Câu ${q.no}` : `Câu ${drill.idx + 1}`;
     const audioEl = (src, key, label) => (src ? html`<audio controls preload="none" src="${src}" data-keep="${key}" aria-label="${label}" style="width:100%;margin:10px 0"></audio>` : '');
@@ -165,7 +170,7 @@
                 ? html`${TA.icon('check')}Chính xác`
                 : html`${TA.icon('x')}Chưa đúng: đáp án là ${TA.exercises.optLabel(q, ansIdx)}${drill.confident ? ' · bạn rất chắc nhưng vẫn nhầm' : ''}`}</div>
               <div class="drill-streak drill-streak--${st.tone} small">${st.text}</div>
-              ${q.explain ? html`<div class="prose small" style="margin-top:8px">${TA.markdown.render(q.explain)}</div>` : ''}
+              ${whyQ.text ? html`<div class="prose small" style="margin-top:8px">${TA.markdown.render(whyQ.text)}${whyQ.mine ? mineChip : ''}</div>` : ''}
               ${(m.why || '').trim() ? html`<div class="mistake__why drill-old-why" style="margin-top:10px"><b>Lý do sai cũ của bạn:</b> ${m.why}</div>` : ''}
               ${q.transcript ? html`<details style="margin-top:10px"><summary class="link-btn" style="cursor:pointer">Xem lời thoại</summary><div class="prose small" lang="en" style="margin-top:8px">${TA.markdown.render(q.transcript)}</div></details>` : ''}
             </div>
@@ -182,6 +187,7 @@
     const et = T.errorType(m.errorType);
     const today = U.todayISO();
     const streak = Number(m.drillStreak) || 0;
+    const whyR = whyOfMistake(ex, m);
 
     return html`<div class="review-shell">
       <h1 class="sr-only">Ôn xoáy lỗi sai: câu ${drill.idx + 1}/${drill.items.length}</h1>
@@ -211,7 +217,7 @@
               ${m.chosen ? html`<dt>Trước đây bạn chọn</dt><dd class="${m.chosen === m.answer ? 'right' : 'wrong'}" lang="en">${m.chosen}</dd>` : ''}
               <dt>Đáp án đúng</dt><dd class="right" lang="en">${m.answer || '—'}</dd>
             </dl>
-            ${m.explain ? html`<div class="mistake__why" style="margin-top:12px"><b>Giải thích:</b> ${m.explain}</div>` : ''}
+            ${whyR.text ? html`<div class="mistake__why" style="margin-top:12px"><b>Giải thích:</b> ${whyR.mine ? TA.markdown.render(whyR.text) : whyR.text}${whyR.mine ? mineChip : ''}</div>` : ''}
             ${(m.why || '').trim() ? html`<div class="mistake__why drill-old-why" style="margin-top:10px"><b>Lý do sai cũ của bạn:</b> ${m.why}</div>` : ''}
           </div>`}
       </section>
@@ -312,7 +318,7 @@
         </div>
         <div class="page-actions">
           <button type="button" class="btn btn--primary" data-drill="5"${attr('disabled', !drillAvail)} title="${drillAvail ? `Ôn xoáy theo bộ lọc hiện tại (${drillAvail} lỗi chưa sửa)` : 'Không có lỗi chưa sửa phù hợp bộ lọc'}">
-            ${TA.icon('bolt')}${drillAvail > 0 && drillAvail < 5 ? `Ôn xoáy ${drillAvail} lỗi` : 'Ôn xoáy 5 lỗi'}
+            ${TA.icon('bolt')}${drillAvail === 0 ? 'Ôn xoáy lỗi' : drillAvail < 5 ? `Ôn xoáy ${drillAvail} lỗi` : 'Ôn xoáy 5 lỗi'}
           </button>
           ${drillAvail > 5 ? html`<button type="button" class="btn" data-drill="10" title="Ôn xoáy theo bộ lọc hiện tại (${drillAvail} lỗi chưa sửa)">
             ${TA.icon('repeat')}Ôn ${Math.min(10, drillAvail)} lỗi
@@ -363,6 +369,7 @@
           const isStale = !m.fixed && !!m.qid && stale(m.exercise);
           // "Mở bài": đề thi thử mở đúng câu đó ở màn xem lại của lần thi câu ấy sai, bài khác làm từng câu (TA.exam.routeFor)
           const route = openRoute(m);
+          const whyL = whyOfMistake(m.exercise, m);
           const streak = Number(m.drillStreak) || 0;
           const drillCount = Number(m.drillCount) || 0;
           return html`<article class="mistake${m.fixed ? ' is-fixed' : ''}">
@@ -382,8 +389,8 @@
               <dt>Đáp án đúng</dt><dd class="right" lang="en">${m.answer || '—'}</dd>
             </dl>
             ${isStale ? html`<div class="mistake__why muted">Đáp án của bài đã đổi. Mở bài và bấm “Chấm lại theo đáp án mới” để cập nhật lỗi này.</div>` : ''}
-            ${m.explain ? html`<div class="mistake__why"><b>Giải thích của đề:</b> ${m.explain}</div>` : ''}
-            ${m.why ? html`<div class="mistake__why"><b>${m.explain ? 'Lý do của bạn:' : 'Vì sao:'}</b> ${m.why}</div>`
+            ${whyL.text ? html`<div class="mistake__why"><b>${whyL.mine ? 'Giải thích:' : 'Giải thích của đề:'}</b> ${whyL.mine ? TA.markdown.render(whyL.text) : whyL.text}${whyL.mine ? mineChip : ''}</div>` : ''}
+            ${m.why ? html`<div class="mistake__why"><b>${whyL.text ? 'Lý do của bạn:' : 'Vì sao:'}</b> ${m.why}</div>`
               : m.voided ? '' : html`<div class="mistake__why muted">Chưa có lý do của bạn. Tự viết vì sao sai bằng lời của mình giúp nhớ lâu hơn. <button type="button" class="link-btn" data-edit="${m.exercise.id}">Viết lý do</button></div>`}
             <div class="mistake__actions">
               ${m.voided ? '' : html`<button type="button" class="btn btn--sm" data-fix="${m.exercise.id}|${m.id}">${TA.icon(m.fixed ? 'undo' : 'check')}${m.fixed ? 'Đánh dấu chưa sửa' : 'Đã làm lại đúng'}</button>`}
@@ -485,7 +492,7 @@
       ctx.guard(() => (drill && drill.phase === 'q' ? {
         title: 'Rời phiên ôn xoáy?',
         message: 'Bạn đang ôn xoáy lỗi sai. Các câu đã trả lời đã được lưu; rời trang sẽ kết thúc lượt này.',
-        confirmLabel: 'Rời trang',
+        confirmLabel: 'Rời trang', danger: false,
       } : false));
       ctx.on('click', '[data-drill-exit]', () => exitDrill());
       ctx.on('click', '[data-drill-back]', () => { drill = null; ctx.rerender(); });

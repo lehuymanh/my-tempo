@@ -1375,11 +1375,11 @@ export function applyAnswers(ex, keys, { source = 'tai-lieu', overwrite = false,
 
 // ---------- Lời giải (explain) theo số câu ----------
 /** Phần lời giải thật của explain (bỏ tiền tố trợ lý nếu có). */
-const explainBody = (q) => {
+export const explainBody = (q) => {
   const t = String(q.explain || '');
   return (t.startsWith(TRO_LY_MARK) ? t.slice(TRO_LY_MARK.length).replace(/^[^)]*\)/, '') : t).trim();
 };
-const EXPLAIN_MAX = 2000;
+export const EXPLAIN_MAX = 2000;
 
 /**
  * Đọc tệp lời giải: mỗi câu mở bằng "101: …" (cũng "101. …", "Câu 101: …"); dòng tiếp theo không mở bằng số câu
@@ -1439,20 +1439,22 @@ export function applyExplains(ex, items, { overwrite = false } = {}) {
  * Danh sách việc (Markdown) cho người/AI viết lời giải: câu có đáp án mà chưa có explain, kèm Part, đề, lựa chọn,
  * đáp án, lời thoại (Part 1–4) và đoạn văn (Part 6–7, in một lần mỗi đoạn). parts: Set chuỗi Part cần lấy, rỗng = mọi Part.
  */
-export function explainWorklist(ex, { parts = null } = {}) {
+export function explainWorklist(ex, { parts = null, blocks = false } = {}) {
   const passages = new Map((ex.passages || []).map((p) => [p.id, p]));
   const shownPassage = new Set();
   const shownScript = new Map(); // lời thoại chung của một đoạn Part 3–4: in ở câu đầu, câu sau trỏ về
-  const out = [`# Lời giải còn thiếu: ${ex.title || ex.id}`, ''];
+  const head = [`# Lời giải còn thiếu: ${ex.title || ex.id}`, ''];
+  const list = []; // mỗi câu một khối { label, text }; đoạn văn đi cùng khối của câu đầu dùng nó
   for (const q of ex.questions || []) {
     if (!q || q.answer == null || explainBody(q)) continue;
     if (parts && parts.size && !parts.has(String(q.part || ''))) continue;
+    const out = [];
     if (q.passage && passages.has(q.passage) && !shownPassage.has(q.passage)) {
       const p = passages.get(q.passage);
       shownPassage.add(q.passage);
       if (p.text) out.push(`## Đoạn ${q.passage}`, '', p.text, '');
     }
-    out.push(`### ${q.no} (Part ${q.part || '?'})`);
+    out.push(`### ${q.no ?? q.id} (Part ${q.part || '?'})`);
     if (q.prompt) out.push(`Đề: ${q.prompt}`);
     const opts = Array.isArray(q.options) ? q.options : [];
     if (opts.length) out.push(opts.map((o, k) => `(${LETTERS[k]}) ${o}`).join('\n'));
@@ -1460,8 +1462,10 @@ export function explainWorklist(ex, { parts = null } = {}) {
     if (q.transcript && shownScript.has(q.transcript)) out.push(`Lời thoại: như câu ${shownScript.get(q.transcript)}`);
     else if (q.transcript) { shownScript.set(q.transcript, q.no); out.push(`Lời thoại:\n${q.transcript}`); }
     out.push('');
+    list.push({ label: q.no ?? q.id, text: out.join('\n') });
   }
-  return out.join('\n');
+  if (blocks) return { head: head.join('\n'), blocks: list };
+  return [...head, ...list.map((b) => b.text)].join('\n');
 }
 
 // ---------- Tóm tắt một buổi ----------

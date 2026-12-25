@@ -106,7 +106,7 @@
             <div class="cal-toolbar" style="margin-top:4px">
               <h1 class="cal-month">${U.monthLabel(y, month)}</h1>
               <button type="button" class="btn btn--icon" id="cal-prev" data-nav="-1" aria-label="Tháng trước">${TA.icon('chevron-left')}</button>
-              <button type="button" class="btn btn--sm" id="cal-today" data-nav="0" title="Về tháng này, chọn ngày hôm nay">Tháng này</button>
+              <button type="button" class="btn" id="cal-today" data-nav="0" title="Về tháng này, chọn ngày hôm nay">Tháng này</button>
               <button type="button" class="btn btn--icon" id="cal-next" data-nav="1" aria-label="Tháng sau">${TA.icon('chevron-right')}</button>
             </div>
             <p class="page-lede small">${inMonth.length ? `${inMonth.length} buổi trong tháng · đã học ${doneN}` : 'Chưa có buổi học trong tháng này.'}</p>

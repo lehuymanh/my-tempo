@@ -48,6 +48,13 @@
     6: 'Chọn từ, cụm từ hoặc câu điền vào chỗ trống trong đoạn văn.',
     7: 'Đọc các văn bản (e-mail, thông báo, bài báo, tin nhắn…) rồi trả lời các câu hỏi theo sau.',
   };
+  // Một dòng chỉ dẫn trên khung trái của phần nghe, như màn thi thật (diễn đạt lại ngắn gọn)
+  const LISTEN_DIR = {
+    1: 'Select the one statement that best describes what you see in the picture.',
+    2: 'Select the best response to the question or statement.',
+    3: 'Select the best response to each question.',
+    4: 'Select the best response to each question.',
+  };
   const FILTERS = [['all', 'Tất cả'], ['wrong', 'Sai'], ['blank', 'Bỏ trống'], ['marked', 'Đã đánh dấu']];
 
   // ---------- Trạng thái giao diện (không lưu): bài nào đang mở, đã bấm Bắt đầu / Tiếp tục chưa ----------
@@ -56,7 +63,7 @@
   let ui = fresh(null);
   function fresh(exId) {
     return { exId, attached: false, lastKey: '', runKey: '', warned: {}, keep: null, hideTime: false, sheetOpen: false,
-      paused: false, needsTap: false, audioError: '', savedAt: -1, gapSaved: -1, page: 1, playing: null, playingLabel: '', hold: null };
+      paused: false, needsTap: false, audioError: '', savedAt: -1, gapSaved: -1, page: 1, playing: null, playingLabel: '', hold: null, rate: 1 };
   }
 
   const announce = (t) => TA.ui && TA.ui.announce && TA.ui.announce(t);
@@ -69,6 +76,7 @@
     if (cmd.type === 'answer') { const a = (run.answers || {})[it.id]; return a ? `Đã chọn ${LETTERS[a.chosen]} cho câu ${it.no}` : `Đã bỏ chọn câu ${it.no}`; }
     if (cmd.type === 'mark') return (run.marked || []).includes(it.id) ? `Đã đánh dấu câu ${it.no}` : `Đã bỏ đánh dấu câu ${it.no}`;
     if (cmd.type === 'confident') return (run.confident || []).includes(it.id) ? `Câu ${it.no}: mình chắc chắn` : `Câu ${it.no}: bỏ chắc chắn`;
+    if (cmd.type === 'strike') return ((run.struck || {})[it.id] || []).includes(cmd.opt) ? `Câu ${it.no}: đã loại đáp án ${LETTERS[cmd.opt]}` : `Câu ${it.no}: bỏ loại đáp án ${LETTERS[cmd.opt]}`;
     return '';
   }
   const passageOf = (ex, id) => (ex.passages || []).find((p) => p && p.id === id) || null;
@@ -86,12 +94,13 @@
 
   // ---------- Trình phát phần nghe: new Audio() ngoài vùng vẽ lại, sống qua các lần vẽ lại của trang ----------
   const player = (() => {
-    let el = null, exId = null, plan = null, i = 0, mode = 'idle', on = {}, gapTimer = null, gapLeft = 0, gapEnd = 0;
+    let el = null, exId = null, plan = null, i = 0, mode = 'idle', on = {}, gapTimer = null, gapLeft = 0, gapEnd = 0, rate = 1;
     const entry = () => (plan && plan.entries[i]) || null;
     function audio() {
       if (el) return el;
       el = new Audio();
       el.preload = 'auto';
+      applyRate();
       el.addEventListener('timeupdate', () => { if (mode === 'play' && on.time) on.time(i, el.currentTime); });
       el.addEventListener('ended', () => { if (mode === 'play') ended(); });
       el.addEventListener('error', () => {
@@ -127,7 +136,13 @@
       if (!entry()) { mode = 'done'; if (on.end) on.end(); return; }
       playEntry(0);
     }
+    /** Tốc độ phát (Luyện: 0,75 / 1 / 1,15). Đặt cả mặc định: đổi tệp (src mới) thì trình duyệt đặt lại về mặc định. */
+    function applyRate() {
+      if (!el) return;
+      try { el.defaultPlaybackRate = rate; el.playbackRate = rate; } catch { /* bỏ qua */ }
+    }
     function tryPlay() {
+      applyRate();
       const p = el.play();
       if (p && typeof p.catch === 'function') {
         p.catch((err) => {
@@ -138,6 +153,7 @@
     function playEntry(t) {
       const e = entry();
       if (!e) return;
+      if (e.src) mode = 'play';   // trước on.clip: màn mới ghi trạng thái theo mode, để sau thì kẹt ở "Nghỉ 0 giây" của câu trước
       if (on.clip) on.clip(i, e, t || 0);
       if (!e.src) { startGap(); return; } // câu không có tệp: chỉ nghỉ
       const a = audio();
@@ -202,6 +218,9 @@
       position() {
         return { i, t: el ? el.currentTime || 0 : 0, ...(mode === 'gap' || mode === 'gapPaused' ? { gap: true } : {}) };
       },
+      setRate(r) { rate = Number(r) > 0 ? Number(r) : 1; applyRate(); },
+      /** Độ dài tệp đang phát (giây); chưa biết thì 0. */
+      duration: () => (el && Number.isFinite(el.duration) ? el.duration : 0),
       state: () => ({ mode, i, gapLeft }),
       setVolume(v) { audio().volume = Math.min(1, Math.max(0, v)); },
       destroy() { stop(); exId = null; plan = null; on = {}; },
@@ -257,16 +276,28 @@
     if (ui.needsTap) {
       return html`<div class="exam-actions"><button type="button" class="btn btn--primary btn--lg" data-action="tap-play">${TA.icon('play')}Bấm để phát tiếp phần nghe</button></div>`;
     }
-    return html`<div class="exam-listen">
-      <span class="exam-status" data-exam-status>${TA.icon('headphones')}<span data-exam-status-text>${statusText()}</span></span>
-    </div>`;
+    return '';
+  }
+
+  /** Dòng trạng thái băng "Đang phát · câu N": ở thanh dưới, góc trái (phần nghe không có Mark item for review), không chen vào khung câu hỏi. */
+  function statusView(run, plan) {
+    if (run.section !== 'listening' || !plan || plan.kind === 'none' || ui.audioError || ui.needsTap) return '';
+    return html`<span class="exam-status" data-exam-status>${TA.icon('headphones')}<span data-exam-status-text>${statusText()}</span></span>`;
   }
 
   /**
-   * Luyện (hoặc luật cho dừng băng): Dừng/Phát tiếp, Nghe lại màn này, Lùi 5 giây trên thanh công cụ, cạnh Volume: luôn thấy được khi
-   * đang nghe, kể cả ở màn hẹp khi phiếu trả lời đóng thành ngăn kéo; chỉ một chỗ nên màn rộng không lặp. Màn đáp án Part, băng đã
+   * Luyện (hoặc luật cho dừng băng): Dừng/Phát tiếp, Nghe lại màn này, Lùi 5 giây ở thanh dưới (giữa), không chen vào thanh trên của
+   * màn thi thật: luôn thấy được khi đang nghe, kể cả ở màn hẹp khi phiếu trả lời đóng thành ngăn kéo; chỉ một chỗ nên màn rộng không lặp. Màn đáp án Part, băng đã
    * hết, lỗi tệp, chờ bấm phát tiếp: không có.
    */
+  /**
+   * Luyện nghe: ba tốc độ (X.RATES, cùng số với thanh tốc độ của quiz). Phòng thi không dùng thanh tốc độ chung của quiz (bài kiểm Q4), cũng không có lặp A–B: lịch phát theo câu có khoảng nghỉ hẹn giờ
+   * và đổi tệp, lặp một đoạn sẽ lệch lịch. Thi thật không có (băng luôn tốc độ thường).
+   */
+  function rateView() {
+    const speeds = X.RATES;
+    return html`<span class="exam-rates" role="group" aria-label="Tốc độ băng">${speeds.map((r) => html`<button type="button" class="exam-btn exam-btn--audio exam-rate" data-audio-rate="${r}" aria-pressed="${String(ui.rate === r)}">${String(r).replace('.', ',')}×</button>`)}</span>`;
+  }
   function transportView(ex, run, plan) {
     if (!plan || plan.kind === 'none' || ui.audioError || ui.needsTap || run.listeningDone) return '';
     if (!X.rules(ex, run.mode).pauseAudio || !['listening', 'directions'].includes(run.phase)) return '';
@@ -274,6 +305,8 @@
       <button type="button" class="exam-btn exam-btn--audio" data-action="audio-toggle">${ui.paused ? 'Phát tiếp' : 'Dừng'}</button>
       <button type="button" class="exam-btn exam-btn--audio" data-action="audio-replay" aria-label="Nghe lại màn này" title="Nghe lại màn này">Nghe lại</button>
       ${plan.kind === 'track' || plan.kind === 'tapes' ? html`<button type="button" class="exam-btn exam-btn--audio" data-action="audio-back">Lùi 5 giây</button>` : ''}
+      ${run.mode === 'luyen' && (plan.kind === 'track' || plan.kind === 'tapes') ? html`<button type="button" class="exam-btn exam-btn--audio" data-action="audio-fwd">Tiến 5 giây</button>` : ''}
+      ${run.mode === 'luyen' ? rateView() : ''}
     </span>`;
   }
 
@@ -288,37 +321,49 @@
     </span>`;
   }
 
+  /** Nút điều hướng của màn hiện tại (Back chỉ có khi lùi được, Review chỉ ở Reading): dùng cho thanh dưới. */
+  function navState(ex, run, plan) {
+    const R = X.rules(ex, run.mode);
+    return {
+      nextOk: X.canNext(run, ex, ui.audioError ? NO_AUDIO : plan),
+      prevOk: X.canPrev(run, ex),
+      reviewOk: run.section === 'reading' && R.readingReview && ['reading', 'directions'].includes(run.phase),
+    };
+  }
+
+  /**
+   * Thanh trên một hàng như màn thi thật: trái Thoát (nhỏ) và Part; giữa "Listening · Question k of n" (cụm: "Questions a–b of n");
+   * phải âm lượng (phần nghe), số câu đã trả lời, đồng hồ, Finish test. Back, Next, Review ở thanh dưới (footView).
+   */
   function barView(ex, run, its, plan, sheet, now) {
     const it = its[run.idx];
     const reading = run.section === 'reading';
     const tickNow = X.tick(run, now);
-    const pos = X.position(run, ex);
-    const R = X.rules(ex, run.mode);
     const showPos = ['listening', 'reading'].includes(run.phase) || (sheet && run.phase === 'directions');
     const where = run.phase === 'review' ? 'Review' : run.phase === 'partcheck' ? `Part ${run.part}: đáp án` : `Part ${run.part || (it && it.part) || '–'}`;
-    const nextOk = X.canNext(run, ex, ui.audioError ? NO_AUDIO : plan);
-    const prevOk = X.canPrev(run, ex);
-    const reviewOk = reading && R.readingReview && ['reading', 'directions'].includes(run.phase);
     const finishOk = run.phase !== 'confirm' && X.requestFinish(run, ex) !== run;
+    const span = !sheet && !reading && run.phase === 'listening' ? X.screenIdxs(its, run.idx) : [run.idx];
+    // Đếm trên cả đề như máy thật ("Reading · Question 147 of 200"), không đếm lại từ 1 khi sang Reading
+    const label = span.length === 1 ? `Question ${span[0] + 1} of ${its.length}` : `Questions ${span[0] + 1}–${span[span.length - 1] + 1} of ${its.length}`;
+    const answered = its.filter((x) => (run.answers || {})[x.id]).length;
     return html`<header class="exam-bar">
-      <div class="exam-bar__where">
-        <span class="exam-bar__section">${reading ? 'Reading' : 'Listening'}</span>
+      <div class="exam-bar__lead">
+        <button type="button" class="exam-btn exam-btn--quiet exam-btn--exit" data-action="exit" title="Rời phòng thi; lần thi được giữ để làm tiếp">Thoát</button>
         <span class="exam-bar__part">${where}</span>
-        ${showPos ? html`<span class="exam-bar__count" data-exam-position>Question ${pos.k} of ${pos.n}</span>` : ''}
         ${run.mode === 'luyen' ? html`<span class="exam-bar__mode">Luyện</span>` : ''}
         ${run.mode === 'luyen' && run.parts ? html`<span class="exam-bar__mode">${X.scopeLabel(run.parts)}</span>` : ''}
       </div>
+      <div class="exam-bar__where">
+        <span class="exam-bar__section">${reading ? 'Reading' : 'Listening'}</span>
+        ${showPos ? html`<span class="exam-bar__count" data-exam-position>${label}</span>` : ''}
+      </div>
       <div class="exam-bar__tools">
-        ${reading || tickNow.remaining != null ? clockView(run, tickNow) : ''}
         ${reading ? '' : html`<span class="exam-bar__audio">
           <label class="exam-volume"><span class="exam-volume__label">Volume</span><input type="range" min="0" max="1" step="0.1" value="${volume()}" data-exam-volume aria-label="Âm lượng"></label>
-          ${transportView(ex, run, plan)}
         </span>`}
-        ${reviewOk ? html`<button type="button" class="exam-btn" data-cmd="review" aria-keyshortcuts="R">Review</button>` : ''}
-        ${prevOk ? html`<button type="button" class="exam-btn" data-cmd="prev" aria-keyshortcuts="P ArrowLeft">Back</button>` : ''}
-        ${nextOk ? html`<button type="button" class="exam-btn exam-btn--next" data-cmd="next" aria-keyshortcuts="N ArrowRight">Next</button>` : ''}
+        <span class="exam-bar__answered"><span class="exam-bar__answered-label">Đã trả lời </span><b data-answered-total>${answered}</b>/${its.length}</span>
+        ${reading || tickNow.remaining != null ? clockView(run, tickNow) : ''}
         ${finishOk ? html`<button type="button" class="exam-btn exam-btn--finish" data-cmd="ask">Finish test</button>` : ''}
-        <button type="button" class="exam-btn exam-btn--quiet" data-action="exit" title="Rời phòng thi; lần thi được giữ để làm tiếp">Thoát</button>
       </div>
     </header>`;
   }
@@ -347,8 +392,27 @@
     </section>`;
   }
 
+  /**
+   * Luyện nghe: lời thoại của câu, thu gọn, chỉ có sau khi câu đó đã có đáp án (C3-05). Không có chữ nào của lời thoại trong trang khi chưa
+   * chọn: chỗ trống [data-script-slot] được mở tại chỗ khi chọn (patchRun). Thi thật, Reading, câu không có lời thoại: không có chỗ.
+   */
+  function liveScript(q, no) { return scriptBlock(q, no, null, { open: false }); }
+  function scriptSlot(run, it, chosen, locked) {
+    if (run.mode !== 'luyen' || locked || it.section !== 'listening' || !it.q.transcript) return '';
+    const done = chosen != null;
+    return html`<div class="exam-script-slot" data-script-slot="${it.q.id}"${done ? '' : TA.h.raw(' hidden')}>${done ? liveScript(it.q, it.no) : ''}</div>`;
+  }
+
+  /** Luyện: hàng nút "Loại" A–D để gạch bỏ đáp án đã loại (chỉ để nhìn, không đổi điểm; phím X khi đang ở một ô đáp án). */
+  function strikeRow(q, n, chosen, struck) {
+    return html`<div class="exam-strike" role="group" aria-label="Loại đáp án, chỉ để nhìn, không đổi điểm" title="Gạch bỏ đáp án bạn đã loại. Chỉ để nhìn, không đổi điểm. Phím X khi đang ở một đáp án.">
+      <span class="exam-strike__label" aria-hidden="true">Loại</span>
+      ${range(n).map((i) => html`<button type="button" class="exam-strike__btn" data-strike="${q.id}" data-opt="${i}" aria-pressed="${String(struck.includes(i))}" aria-label="Loại đáp án ${LETTERS[i]}" ${chosen === i ? 'disabled' : ''}>${LETTERS[i]}</button>`)}
+    </div>`;
+  }
+
   /** Một câu: số câu, ảnh, đề, nhóm lựa chọn (Part 1–2 và câu chỉ có số lựa chọn: chỉ chữ cái, như đề thật). */
-  function questionView(ex, run, it, { multi = false, locked = false, playing = false } = {}) {
+  function questionView(ex, run, it, { multi = false, locked = false, playing = false, withImg = true } = {}) {
     const q = it.q;
     const n = X.optionCount(q);
     const a = (run.answers || {})[q.id];
@@ -357,20 +421,33 @@
     const letters = spoken || !(Array.isArray(q.options) && q.options.length);
     const img = X.mediaSrc(q.image);
     const hid = `exam-q-${q.id}`;
+    const hint = `exam-hint-${q.id}`;
+    const luyen = run.mode === 'luyen' && !locked;
+    const struck = luyen ? (run.struck && run.struck[q.id]) || [] : [];
     return html`<section class="exam-q" data-qgroup="${q.id}" aria-labelledby="${hid}" ${playing ? 'data-playing' : ''}>
       ${multi ? html`<h3 class="exam-q__no" id="${hid}">Câu ${it.no}</h3>` : html`<h2 class="exam-q__no" id="${hid}" data-exam-heading tabindex="-1">Câu ${it.no}</h2>`}
-      ${img ? html`<img class="exam-q__img" src="${img}" alt="Tranh câu ${it.no}">` : ''}
+      ${img && withImg ? html`<img class="exam-q__img" src="${img}" alt="Tranh câu ${it.no}">` : ''}
       ${q.prompt && !spoken ? html`<div class="exam-q__prompt prose" lang="en">${TA.markdown.render(q.prompt)}</div>` : ''}
-      <div class="options exam-options${letters ? ' exam-options--letters' : ''}" role="radiogroup" aria-labelledby="${hid}">
-        ${range(n).map((i) => html`<button type="button" class="option exam-option" role="radio" data-answer="${q.id}" data-opt="${i}" aria-checked="${String(chosen === i)}" tabindex="${rove(chosen, i)}" ${locked ? 'disabled' : ''}>
-          <span class="option__key">${LETTERS[i]}</span>${letters ? '' : html`<span lang="en">${q.options[i] || ''}</span>`}
+      ${spoken ? html`<p class="exam-q__hint xs muted" id="${hint}">${X.spokenHint(n)}</p>` : ''}
+      <div class="options exam-options${letters ? ' exam-options--letters' : ''}" role="radiogroup" aria-labelledby="${hid}"${spoken ? TA.h.raw(` aria-describedby="${hint}"`) : ''}>
+        ${range(n).map((i) => html`<button type="button" class="option exam-option" role="radio" data-answer="${q.id}" data-opt="${i}" aria-checked="${String(chosen === i)}" tabindex="${rove(chosen, i)}" ${struck.includes(i) ? 'data-struck' : ''} ${locked ? 'disabled' : ''}>
+          <span class="option__key">${LETTERS[i]}</span>${letters ? '' : html`<span lang="en">${q.options[i] || ''}</span>`}${luyen ? html`<span class="sr-only" data-struck-note>${struck.includes(i) ? ' (đã loại)' : ''}</span>` : ''}
         </button>`)}
       </div>
-      ${run.mode === 'luyen' && !locked ? html`<label class="check exam-confident"><input type="checkbox" data-confident="${q.id}" ${(run.confident || []).includes(q.id) ? 'checked' : ''}> Mình chắc chắn <kbd>S</kbd></label>` : ''}
+      ${luyen ? html`<div class="exam-extras">
+        ${strikeRow(q, n, chosen, struck)}
+        <label class="check exam-confident"><input type="checkbox" data-confident="${q.id}" ${(run.confident || []).includes(q.id) ? 'checked' : ''}> Mình chắc chắn <kbd>S</kbd></label>
+      </div>` : ''}
+      ${scriptSlot(run, it, chosen, locked)}
       ${locked ? html`<p class="exam-note">Đã xem đáp án Part ${it.part}: câu này đã khoá.</p>` : ''}
     </section>`;
   }
 
+  /**
+   * Phần nghe, hai khung như màn thi thật. Trái: một dòng chỉ dẫn rồi ảnh Part 1 hoặc hình của cụm Part 3–4
+   * (gọn trong khung, giữ tỉ lệ). Phải: số câu và các ô A–D xếp dọc (Part 3–4: ba câu của cụm, khung cuộn riêng). Câu không có hình
+   * (Part 3–4 chỉ chữ) không để nửa trái trống: một cột giữa, chỉ dẫn ở đầu.
+   */
   function listeningView(ex, run, its, plan, playing = new Set()) {
     const group = X.screenIdxs(its, run.idx).map((i) => its[i]);
     const first = group[0];
@@ -379,14 +456,28 @@
     const graphic = psg ? X.mediaSrc(psg.image) : '';
     const multi = group.length > 1;
     const locked = (run.checked || []).includes(first.part);
+    // Part 1: ảnh của câu nằm ở khung trái (questionView không vẽ lại ở khung phải)
+    const photo = !multi ? X.mediaSrc(first.q.image) : '';
+    const pic = graphic || photo;
+    const altText = graphic ? (psg.title || 'Hình đi kèm đoạn nghe') : `Tranh câu ${first.no}`;
+    const solo = !pic && (multi || String(first.part) === '1');   // Part 1 thiếu ảnh cũng gom một cột, không để nửa trái trống
     // Băng tự chuyển màn: hướng dẫn của Part mới (đang phát trong băng) hiện gọn ở đầu màn đầu tiên của Part
     const startsPart = !!its[first.idx - 1] && its[first.idx - 1].part !== first.part;
-    return html`
-      ${startsPart && X.audioDriven(plan) && DIRECTIONS[first.part] ? html`<details class="exam-dir-note"><summary>Part ${first.part}: ${PART_EN[first.part]} · Directions</summary><p lang="en">${DIRECTIONS[first.part]}</p></details>` : ''}
-      ${listenControls(ex, run, plan)}
-      ${multi ? html`<h2 class="exam-screen__title" data-exam-heading tabindex="-1">Câu ${first.no}–${last.no}</h2>` : ''}
-      ${graphic ? html`<figure class="exam-graphic"><img src="${graphic}" alt="${psg.title || 'Hình đi kèm đoạn nghe'}"></figure>` : ''}
-      <div class="exam-group${multi ? ' exam-group--multi' : ''}">${group.map((it) => questionView(ex, run, it, { multi, locked, playing: playing.has(it.idx) }))}</div>`;
+    const dir = html`<p class="exam-split__dir" lang="en">${LISTEN_DIR[first.part] || ''}</p>`;
+    const note = startsPart && X.audioDriven(plan) && DIRECTIONS[first.part]
+      ? html`<details class="exam-dir-note"><summary>Part ${first.part}: ${PART_EN[first.part]} · Directions</summary><p lang="en">${DIRECTIONS[first.part]}</p></details>` : '';
+    const questions = html`${multi ? html`<h2 class="sr-only" data-exam-heading tabindex="-1">Câu ${first.no}–${last.no}</h2>` : ''}
+      <div class="exam-group${multi ? ' exam-group--multi' : ''}">${group.map((it) => questionView(ex, run, it, { multi, locked, playing: playing.has(it.idx), withImg: false }))}</div>`;
+    if (solo) {
+      return html`<div class="exam-split exam-split--solo">${dir}${note}${listenControls(ex, run, plan)}${questions}</div>`;
+    }
+    return html`<div class="exam-split">
+      <section class="exam-split__left" aria-label="Chỉ dẫn và hình">
+        ${dir}${note}${listenControls(ex, run, plan)}
+        ${pic ? html`<figure class="exam-split__figure">${graphic ? html`<img src="${pic}" alt="${altText}">` : html`<img class="exam-q__img" src="${pic}" alt="${altText}">`}</figure>` : ''}
+      </section>
+      <section class="exam-split__right" aria-label="Câu hỏi">${questions}</section>
+    </div>`;
   }
 
   function readingView(ex, run, its) {
@@ -421,11 +512,21 @@
   function rowView(run, it, curIdx, marked, playing = new Set()) {
     const a = (run.answers || {})[it.id];
     const locked = (run.checked || []).includes(it.part);
+    const luyen = run.mode === 'luyen' && !locked;
+    const struck = luyen ? (run.struck && run.struck[it.id]) || [] : [];
+    // Luyện: ô đã loại có data-struck (như màn từng câu); lời thoại của câu mở ở chỗ riêng dưới hàng sau khi chọn đáp án
     return html`<div class="exam-row${it.idx === curIdx ? ' is-current' : ''}" data-row="${it.id}" data-qgroup="${it.id}" ${playing.has(it.idx) ? 'data-playing' : ''}>
       <button type="button" class="exam-row__no" data-goto="${it.idx}" aria-label="Câu ${it.no}: chọn làm câu hiện tại">${it.no}</button>
-      <span class="exam-row__opts" role="radiogroup" aria-label="Câu ${it.no}">${range(X.optionCount(it.q)).map((i) => html`<button type="button" class="exam-bubble" role="radio" data-answer="${it.id}" data-opt="${i}" aria-checked="${String(!!a && a.chosen === i)}" tabindex="${rove(a ? a.chosen : null, i)}" aria-label="Câu ${it.no}: ${LETTERS[i]}" ${locked ? 'disabled' : ''}>${LETTERS[i]}</button>`)}</span>
+      <span class="exam-row__opts" role="radiogroup" aria-label="Câu ${it.no}">${range(X.optionCount(it.q)).map((i) => html`<button type="button" class="exam-bubble" role="radio" data-answer="${it.id}" data-opt="${i}" aria-checked="${String(!!a && a.chosen === i)}" tabindex="${rove(a ? a.chosen : null, i)}" aria-label="Câu ${it.no}: ${LETTERS[i]}" ${struck.includes(i) ? 'data-struck' : ''} ${locked ? 'disabled' : ''}>${LETTERS[i]}${luyen ? html`<span class="sr-only" data-struck-note>${struck.includes(i) ? ' (đã loại)' : ''}</span>` : ''}</button>`)}</span>
       <span class="exam-row__mark" data-mark-flag="${it.id}" title="Đã đánh dấu" ${marked.has(it.id) ? '' : 'hidden'}>${TA.icon('flag')}</span>
-    </div>`;
+    </div>${scriptSlot(run, it, a ? a.chosen : null, locked)}`;
+  }
+
+  /** Phiếu trả lời, Luyện: hàng nút Loại cho câu đang làm (đi theo câu hiện tại); các câu khác gạch bằng phím X khi đang ở một ô. */
+  function sheetTools(run, cur) {
+    if (run.mode !== 'luyen' || !cur || (run.checked || []).includes(cur.part)) return '';
+    const a = (run.answers || {})[cur.id];
+    return strikeRow(cur.q, X.optionCount(cur.q), a ? a.chosen : null, (run.struck && run.struck[cur.id]) || []);
   }
 
   /** Phiếu trả lời: đề in bên trái (PDF/ảnh), lưới tô đáp án của phần đang thi bên phải (375 px: ngăn kéo). */
@@ -453,6 +554,7 @@
           <button type="button" class="exam-sheet__toggle" data-action="sheet-toggle" aria-expanded="${String(ui.sheetOpen)}">Phiếu trả lời · <span data-answered-count>${answered}</span>/${rows.length}</button>
           <div class="exam-sheet__body">
             <h2 class="exam-sheet__current" data-exam-heading tabindex="-1" data-exam-current>Câu ${cur ? cur.no : '–'} · Part ${(cur && cur.part) || '–'}</h2>
+            <div class="exam-sheet__tools" data-sheet-tools>${sheetTools(run, cur)}</div>
             ${listening ? listenControls(ex, run, plan) : ''}
             ${parts.map((g) => html`<div class="exam-sheet__part"><h3 class="exam-sheet__part-title">Part ${g.part || '–'}</h3>${g.list.map((it) => rowView(run, it, run.idx, marked, playing))}</div>`)}
           </div>
@@ -488,11 +590,10 @@
    * Lời thoại bài nghe trong phần đáp án: mở sẵn; câu sau trong cùng đoạn Part 3–4 (prevNo) thì thu gọn, ghi "giống câu N".
    * Dấu **[n]** của sách (chỗ chứa đáp án câu n) được tô riêng cho câu đang xem.
    */
-  function scriptBlock(q, no, prevNo) {
+  function scriptBlock(q, no, prevNo, { open = prevNo == null } = {}) {
     if (!q.transcript) return '';
     const body = String(TA.markdown.render(q.transcript))
       .replace(/<strong>\[(\d{1,3})\]<\/strong>/g, (m, n) => `<mark class="exam-script__mark${Number(n) === Number(no) ? ' is-this' : ''}" title="Chỗ chứa đáp án câu ${n}">${n}</mark>`);
-    const open = prevNo == null;
     return html`<details class="exam-answer__more exam-script"${open ? TA.h.raw(' open') : ''}>
       <summary>${TA.icon('headphones', { size: 15 })}Lời thoại bài nghe${prevNo != null ? ` (giống câu ${prevNo})` : ''}</summary>
       <div class="prose small" lang="en" data-sel-ctx>${TA.h.raw(body)}</div>
@@ -506,7 +607,41 @@
     return j < i ? list[j].no : null;
   };
 
-  function answerCard(ex, it, a, { marked = false, plan = null, passage = true, state = null, review = false, prevNo = null } = {}) {
+  /**
+   * Số câu đầu của chuỗi câu liền nhau cùng một đoạn văn (Part 6, 7) đứng trước câu i, không thì null (C3-09). Cùng cách với sameScriptAs:
+   * đoạn văn in một lần ở đầu cụm (mở sẵn), các câu sau chỉ ghi "Cùng đoạn văn với câu N".
+   */
+  const samePassageAs = (list, i) => {
+    const p = list[i].q.passage;
+    let j = i;
+    while (p && j > 0 && list[j - 1].q.passage === p) j -= 1;
+    return j < i ? list[j].no : null;
+  };
+
+  /**
+   * Khối giải thích của một câu đã có đáp án (C3-13): lời của người học (ex.explainEdits, nguồn "Bạn sửa") thắng lời gốc của lớp, lời gốc
+   * không bị ghi đè. Chỉ ở Xem lại (review) mới có nút sửa; đáp án sau mỗi Part của Luyện chỉ đọc. Bọc trong [data-explain] để vẽ lại riêng khối này.
+   */
+  function explainBlock(ex, q, review) {
+    const why = X.explainOf(ex, q);
+    return html`${why.text ? html`<div class="prose small exam-answer__why" data-sel-ctx>${TA.markdown.render(why.text)}</div>` : ''}
+      ${review && why.mine && q.explain ? html`<details class="xs exam-answer__orig" data-explain-orig><summary class="link-btn" style="cursor:pointer">Lời gốc của lớp</summary><div class="prose small" data-sel-ctx>${TA.markdown.render(q.explain)}</div></details>` : ''}
+      ${review ? html`<p class="xs exam-answer__why-meta">${why.mine ? html`<span class="chip" data-explain-mine>Bạn sửa</span> ` : why.text ? '' : html`<span class="muted">Chưa có giải thích. </span>`}<button type="button" class="link-btn" data-explain-edit="${q.id}">${why.text ? 'Sửa giải thích' : 'Viết giải thích'}</button></p>` : ''}`;
+  }
+  /** Ô sửa giải thích: lưu ở máy bạn, không đổi nội dung lớp; có bản sửa thì có nút dùng lại lời gốc. */
+  function explainForm(ex, q, no) {
+    const why = X.explainOf(ex, q);
+    return html`<form class="exam-explain-form" data-explain-form="${q.id}" novalidate>
+      <label class="field"><span class="field__label">Giải thích của bạn cho câu ${no}</span>
+        <textarea class="input" name="text" rows="5" maxlength="${X.EXPLAIN_MAX}" data-explain-text>${why.text}</textarea>
+        <span class="field__hint">Chỉ lưu trên máy bạn, không đổi nội dung lớp.${why.mine && q.explain ? ' Có thể dùng lại lời gốc của lớp.' : ''}</span></label>
+      <div class="row-wrap"><button type="submit" class="btn btn--sm btn--primary">Lưu</button>
+        <button type="button" class="btn btn--sm btn--ghost" data-explain-cancel>Huỷ</button>
+        ${why.mine ? html`<button type="button" class="btn btn--sm btn--ghost" data-explain-reset>Dùng lại lời gốc</button>` : ''}</div>
+    </form>`;
+  }
+
+  function answerCard(ex, it, a, { marked = false, plan = null, passage = true, state = null, review = false, prevNo = null, passageNo = null } = {}) {
     const q = it.q;
     const k = keyIdx(q);
     const chosen = a && a.chosen >= 0 ? a.chosen : -1;
@@ -515,7 +650,7 @@
     const psg = q.passage ? passageOf(ex, q.passage) : null;
     const seg = plan && it.section === 'listening' ? X.replaySegment(ex, it.idx, plan) : null;
     const img = X.mediaSrc(q.image);
-    return html`<article class="exam-answer" data-qid="${q.id}"${review ? html` id="q-${q.id}"` : ''}>
+    return html`<article class="exam-answer" data-qid="${q.id}"${review ? html` id="q-${q.id}" tabindex="-1"` : ''}>
       <div class="exam-answer__head">
         <b>Câu ${it.no}</b>${V.scopeChip(it.part || ex.scope)}<span class="chip ${tone}">${status}</span>
         ${marked ? html`<span class="chip">${TA.icon('flag')}Đã đánh dấu</span>` : ''}
@@ -526,13 +661,16 @@
       ${review && seg ? html`<div class="exam-review-replay" data-review-replay="${it.idx}" hidden></div>` : ''}
       ${img ? html`<img class="exam-answer__img" src="${img}" alt="Tranh câu ${it.no}">` : ''}
       ${q.prompt ? html`<div class="prose" lang="en" data-sel-ctx>${TA.markdown.render(q.prompt)}</div>` : ''}
-      ${passage && psg && psg.text ? html`<details class="exam-answer__more"><summary>Đoạn văn${psg.title ? `: ${psg.title}` : ''}</summary><div class="prose small" lang="en" data-sel-ctx>${TA.markdown.render(psg.text)}</div></details>` : ''}
+      ${passage && psg && psg.text ? (passageNo != null
+        ? html`<p class="xs muted exam-answer__same">Cùng đoạn văn với câu ${passageNo}</p>`
+        : html`<details class="exam-answer__more exam-passage" open><summary>Đoạn văn${psg.title ? `: ${psg.title}` : ''}</summary><div class="prose small" lang="en" data-sel-ctx>${TA.markdown.render(psg.text)}</div></details>`) : ''}
       <div class="options exam-answer__opts${Array.isArray(q.options) && q.options.length ? '' : ' exam-options--letters'}">${range(X.optionCount(q)).map((i) => html`<div class="option${i === k ? ' is-correct' : i === chosen ? ' is-wrong' : ''}">
         <span class="option__key">${LETTERS[i]}</span><span lang="en">${(q.options || [])[i] || ''}</span>${i === k ? html`<span class="option__mark">${TA.icon('check')}</span>` : ''}
       </div>`)}</div>
       <p class="exam-answer__line">Bạn chọn <b>${chosen >= 0 ? LETTERS[chosen] : '(bỏ trống)'}</b> · đáp án <b>${k >= 0 ? LETTERS[k] : 'chưa có'}</b></p>
-      ${k >= 0 && q.explain ? html`<div class="prose small exam-answer__why" data-sel-ctx>${TA.markdown.render(q.explain)}</div>` : ''}
+      ${k >= 0 ? html`<div data-explain="${q.id}">${explainBlock(ex, q, review)}</div>` : ''}
       ${scriptBlock(q, it.no, prevNo)}
+      ${review && TA.examTranscribe ? TA.examTranscribe.slot(ex, it, { plan }) : ''}
       ${review && state && TA.quickNote ? TA.quickNote.render(state, {
         ref: {
           kind: 'exam',
@@ -556,7 +694,7 @@
     return html`<section class="exam-check" aria-labelledby="exam-check-h">
       <h2 class="exam-check__title" id="exam-check-h" data-exam-heading tabindex="-1">Đáp án Part ${run.part}${PART_EN[run.part] ? `: ${PART_EN[run.part]}` : ''}</h2>
       <p>Đúng <b>${right}/${keyed.length}</b> câu có đáp án. Câu của Part này đã khoá; phần tiếp theo bắt đầu khi bạn bấm Tiếp tục.</p>
-      <div class="stack">${list.map((it, i) => answerCard(ex, it, ans[it.id], { plan, prevNo: sameScriptAs(list, i) }))}</div>
+      <div class="stack">${list.map((it, i) => answerCard(ex, it, ans[it.id], { plan, prevNo: sameScriptAs(list, i), passageNo: samePassageAs(list, i) }))}</div>
       <div class="exam-actions"><button type="button" class="btn btn--primary btn--lg" data-cmd="next">Tiếp tục <kbd>Enter</kbd></button></div>
     </section>`;
   }
@@ -577,17 +715,25 @@
     </div>`;
   }
 
-  function footView(run, its) {
+  /**
+   * Thanh dưới như màn thi thật: trái "Mark item for review" (Reading), phải Review, Back, Next (chỉ hiện khi được phép); giữa là nút
+   * băng của Luyện (gom gọn ở đây, không có ở Thi thật) hoặc dòng phím tắt.
+   */
+  function footView(ex, run, its, plan) {
     const it = its[run.idx];
-    const rows = its.filter((x) => x.section === run.section);
-    const answered = rows.filter((x) => (run.answers || {})[x.id]).length;
     const markOk = run.section === 'reading' && run.phase === 'reading';
     const marked = !!it && (run.marked || []).includes(it.id);
+    const { nextOk, prevOk, reviewOk } = navState(ex, run, plan);
+    const transport = run.section === 'listening' ? transportView(ex, run, plan) : '';
     return html`<footer class="exam-foot">
-      ${markOk ? html`<button type="button" class="exam-mark" role="checkbox" aria-checked="${marked}" data-cmd="mark" aria-keyshortcuts="M">
-        <span class="exam-mark__box" aria-hidden="true" data-mark-box>${marked ? TA.icon('check') : ''}</span>Mark item for review</button>` : html`<span></span>`}
-      <span class="exam-foot__keys" aria-hidden="true"><kbd>A</kbd>–<kbd>D</kbd> chọn · <kbd>N</kbd> câu sau${run.section === 'reading' ? html` · <kbd>P</kbd> câu trước · <kbd>M</kbd> đánh dấu · <kbd>R</kbd> Review` : ''}</span>
-      <span class="exam-foot__count">Đã trả lời <b data-answered-count>${answered}</b>/${rows.length}</span>
+      <div class="exam-foot__start">${markOk ? html`<button type="button" class="exam-mark" role="checkbox" aria-checked="${marked}" data-cmd="mark" aria-keyshortcuts="M">
+        <span class="exam-mark__box" aria-hidden="true" data-mark-box>${marked ? TA.icon('check') : ''}</span>Mark item for review</button>` : statusView(run, plan)}</div>
+      <div class="exam-foot__mid">${transport || html`<span class="exam-foot__keys" aria-hidden="true"><kbd>A</kbd>–<kbd>D</kbd> chọn${nextOk || run.section === 'reading' ? html` · <kbd>N</kbd> câu sau` : ''}${run.section === 'reading' ? html` · <kbd>P</kbd> câu trước · <kbd>M</kbd> đánh dấu · <kbd>R</kbd> Review` : ''}</span>`}</div>
+      <div class="exam-foot__nav">
+        ${reviewOk ? html`<button type="button" class="exam-btn exam-btn--nav" data-cmd="review" aria-keyshortcuts="R">Review</button>` : ''}
+        ${prevOk ? html`<button type="button" class="exam-btn exam-btn--nav" data-cmd="prev" aria-keyshortcuts="P ArrowLeft">Back</button>` : ''}
+        ${nextOk ? html`<button type="button" class="exam-btn exam-btn--nav exam-btn--next" data-cmd="next" aria-keyshortcuts="N ArrowRight">Next</button>` : ''}
+      </div>
     </footer>`;
   }
 
@@ -608,7 +754,7 @@
       <div class="exam-frame"${confirm ? ' inert' : ''}>
         ${barView(ex, run, its, plan, sheet, now)}
         <div class="exam-body">${body}</div>
-        ${footView(run, its)}
+        ${footView(ex, run, its, plan)}
       </div>
       ${confirm ? confirmView(run, its, now) : ''}
     </div>`;
@@ -646,7 +792,7 @@
       <div class="row-wrap" style="margin-top:12px">
         <button type="button" class="btn btn--primary" data-action="resume" data-autofocus>${TA.icon('play')}Tiếp tục</button>
         <button type="button" class="btn" data-action="submit-now">Nộp bài với các câu đã làm</button>
-        <button type="button" class="btn btn--ghost" data-action="abandon">Huỷ lần thi này</button>
+        <button type="button" class="btn btn--ghost" data-action="abandon">Bỏ lần thi này</button>
       </div>`, { icon: 'clock' });
   }
 
@@ -661,10 +807,17 @@
     return t.tape ? `${n} câu · nghe theo băng + đọc ${t.standard} phút` : `${n} câu · ${t.standard} phút`;
   }
 
+  /**
+   * Phạm vi luyện (C3-02): Đề và Cụm là nút chọn một; "Từng Part" là ô đánh dấu, chọn vài Part tuỳ ý (vd. Part 2 và 5). Đánh dấu một Part
+   * thì bỏ nút chọn Đề, Cụm và ngược lại (mount); một Part lẻ từ thẻ đề (?scope=5) đánh dấu sẵn ô Part đó.
+   */
   function practiceScope(ex, counts, picked = 'all') {
     const open = openScopes(counts);
-    const sel = open.some((s) => s.id === picked) ? picked : 'all';
-    const groups = [['de', 'Đề'], ['cum', 'Cụm'], ['part', 'Từng Part']];
+    const hit = open.find((s) => s.id === picked);
+    const byPart = !!hit && hit.group === 'part';
+    const sel = hit && !byPart ? picked : 'all';
+    const groups = [['de', 'Đề'], ['cum', 'Cụm']];
+    const parts = open.filter((s) => s.group === 'part');
     return html`<fieldset class="exam-scopes">
       <legend class="field__label">Phạm vi luyện</legend>
       ${groups.map(([id, label]) => {
@@ -674,12 +827,21 @@
           <span class="exam-scopes__name">${label}</span>
           <div class="exam-scopes__row" role="radiogroup" aria-label="${label}">
             ${list.map((s) => html`<label class="exam-scope">
-              <input type="radio" name="scope" value="${s.id}" ${s.id === sel ? 'checked' : ''}>
+              <input type="radio" name="scope" value="${s.id}" ${!byPart && s.id === sel ? 'checked' : ''}>
               <span><b>${s.label}</b><span class="exam-scope__meta">${scopeMeta(s, ex)}</span></span>
             </label>`)}
           </div>
         </div>`;
       })}
+      ${parts.length ? html`<div class="exam-scopes__group">
+        <span class="exam-scopes__name" id="exam-scope-parts">Từng Part (chọn một hoặc nhiều)</span>
+        <div class="exam-scopes__row" role="group" aria-labelledby="exam-scope-parts">
+          ${parts.map((s) => html`<label class="exam-scope">
+            <input type="checkbox" name="part" value="${s.parts[0]}" ${byPart && s.id === picked ? 'checked' : ''}>
+            <span><b>${s.label}</b><span class="exam-scope__meta">${scopeMeta(s, ex)}</span></span>
+          </label>`)}
+        </div>
+      </div>` : ''}
     </fieldset>`;
   }
 
@@ -720,7 +882,8 @@
     const go = form.querySelector('[data-start-label]');
     if (go) go.textContent = explain ? 'Làm từng câu' : 'Vào phòng thi';
     if (!luyen || explain) return;
-    const spec = X.scopeById(form.scope && form.scope.value);
+    const picked = [...form.querySelectorAll('[name="part"]:checked')].map((c) => c.value);
+    const spec = { parts: X.scopeParts(form.scope && form.scope.value, picked) };
     const extra = Math.max(0, Math.min(X.EXTRA_MAX, Number(form.extra.value) || 0));
     form.extra.value = String(extra);
     const time = X.practiceTime(spec.parts, extra, ex || null);
@@ -778,7 +941,7 @@
               <label class="exam-mode"><input type="radio" name="mode" value="that" ${mode === 'that' ? 'checked' : ''}>
                 <span><b>Thi thật</b><span class="exam-mode__hint">Theo luật phòng thi: băng nghe phát một lần, không dừng, không tua, không quay lại câu nghe; không xem đáp án giữa chừng; Reading đếm ngược, hết giờ tự nộp.</span></span></label>
               <label class="exam-mode"><input type="radio" name="mode" value="luyen" ${mode === 'luyen' ? 'checked' : ''}>
-                <span><b>Luyện</b><span class="exam-mode__hint">Chọn cả đề, một cụm Part hoặc một Part. Được dừng băng, nghe lại, quay lại câu trước; xem đáp án sau mỗi Part.</span></span></label>
+                <span><b>Luyện</b><span class="exam-mode__hint">Chọn cả đề, một cụm Part hoặc vài Part tuỳ ý. Được dừng băng, nghe lại, quay lại câu trước; xem đáp án sau mỗi Part.</span></span></label>
             </fieldset>
             <div data-practice ${mode === 'luyen' ? '' : 'hidden'}>
               ${canExplain ? html`<label class="check" style="margin-bottom:12px"><input type="checkbox" name="explain"> Có giải thích ngay: làm từng câu của cả đề, xem đáp án và giải thích sau mỗi câu, không bấm giờ. Kết quả chỉ được lưu khi làm tới câu cuối; tải lại trang giữa chừng là mất phần đã làm.</label>` : ''}
@@ -1008,20 +1171,57 @@
     </div>`;
   }
 
-  function answersView(ex, state, attempt, filter, at = X.examAttempts(ex).length - 1) {
+  /**
+   * Dán lời thoại hoặc chữ của đề (C3-11): ở cuối Xem lại, chỉ khi chạy bằng máy chủ (ghi được vào content/), đề đến từ nội dung lớp
+   * (có buổi, có mã bài) và còn thiếu lời thoại hay chữ. Gửi POST /api/mock/fill (cùng lõi `mock fill`): chỉ chữ dán, không ghi đè,
+   * không đụng đáp án. Giải thích từng câu không điền hàng loạt ở đây: sửa từng câu bằng nút "Sửa giải thích" (C3-13).
+   */
+  const FILL_MAX = 1900000; // máy chủ nhận tối đa 2 MB cả thân yêu cầu
+  function fillBox(ex) {
+    if (!(TA.remote && TA.remote.enabled) || !X.contentRef(ex)) return '';
+    const g = X.fillGaps(ex);
+    if (!g.transcript.length && !g.text.length) return '';
+    const miss = [g.transcript.length ? `thiếu lời thoại cho ${g.transcript.length} câu nghe` : '', g.text.length ? `thiếu chữ cho ${g.text.length} câu` : ''].filter(Boolean).join(', ');
+    return html`<section class="card card--roomy exam-fill" aria-labelledby="exam-fill-h">
+      <h2 class="h3" id="exam-fill-h">Dán lời thoại hoặc chữ của đề</h2>
+      <p class="small muted">Đề này ${miss}. Dán chữ từ sách hoặc tệp của bạn: mỗi câu bắt đầu bằng số câu, lời thoại ghi nguyên văn. Nhịp điền vào đúng câu, giữ nguyên chỗ đã có chữ và không đổi đáp án.</p>
+      <form class="stack" data-fill-form novalidate>
+        <label class="field"><span class="field__label">Chữ cần dán</span>
+          <textarea class="input" rows="8" data-fill-text spellcheck="false" placeholder="7. Where is the meeting?&#10;(A) In the lobby.&#10;(B) At nine.&#10;(C) Yes, I did."></textarea></label>
+        <div class="row-wrap">
+          <button type="button" class="btn" data-fill-preview>Xem trước</button>
+          <button type="submit" class="btn btn--primary">Điền vào đề</button>
+        </div>
+        <div data-fill-out aria-live="polite" hidden></div>
+      </form>
+    </section>`;
+  }
+
+  async function postFill(body) {
+    let r;
+    try {
+      r = await fetch('/api/mock/fill', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Nhip': '1' }, body: JSON.stringify(body) });
+    } catch { return { ok: false, error: 'Mất kết nối với máy chủ Nhịp (Nhịp đã tắt? Bấm biểu tượng Nhịp TOEIC để mở lại)' }; }
+    let j = null;
+    try { j = await r.json(); } catch { /* không phải JSON */ }
+    const error = r.status === 401 ? 'Máy chủ Nhịp vừa khởi động lại: hãy tải lại trang (F5).' : (j && j.error) || (r.ok ? '' : `Máy chủ báo lỗi (${r.status})`);
+    return { ...(j || {}), ok: r.ok && !!(j && j.ok), error };
+  }
+
+  function answersView(ex, state, attempt, filter, at = X.examAttempts(ex).length - 1, partQ = '') {
     const latest = at === X.examAttempts(ex).length - 1;
     const its = X.items(ex, (attempt.exam && attempt.exam.parts) || null);
     const ans = attempt.answers || {};
     const marked = new Set(attempt.exam.marked || []);
     const plan = X.listeningPlan(ex);
-    const keep = {
-      all: () => true,
-      wrong: (it) => !!ans[it.id] && ans[it.id].correct === false && ans[it.id].chosen >= 0,
-      blank: (it) => !ans[it.id] || ans[it.id].chosen < 0,
-      marked: (it) => marked.has(it.id),
-    };
+    const keep = X.reviewKeep(ans, marked);
     const f = keep[filter] ? filter : 'all';
-    const list = its.filter(keep[f]);
+    const parts = X.reviewParts(its);
+    const part = parts.includes(String(partQ)) ? String(partQ) : '';
+    const inPart = part ? its.filter((it) => String(it.part) === part) : its;
+    const list = X.reviewList(its, ans, marked, { filter: f, part });
+    const cells = X.reviewCells(list, ans, marked);
+    const STATE_TEXT = { right: 'đúng', wrong: 'sai', blank: 'bỏ trống', nokey: 'chưa có đáp án' };
     return html`<div class="exam-answers">
       ${crumbs(ex, state, html`<a href="#/exam/${ex.id}">Phòng thi</a>${TA.icon('chevron-right')}<a href="#/exam/${ex.id}?view=result&at=${at}">Kết quả</a>${TA.icon('chevron-right')}<span>Xem lại</span>`)}
       <header class="page-head" style="margin-top:14px">
@@ -1029,8 +1229,16 @@
           ${latest ? '' : html`<p class="small muted">Lần thi ${new Date(attempt.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}${attempt.exam.mode === 'luyen' ? ' · Luyện' : ' · Thi thật'}</p>`}
           <p class="page-lede">Đọc giải thích, nghe lại đoạn băng, rồi tự giải thích lại câu sai bằng lời của bạn trong Sổ lỗi sai.</p></div>
       </header>
-      <div class="toolbar"><div class="segmented" role="group" aria-label="Lọc câu">${FILTERS.map(([id, lb]) => html`<button type="button" data-filter="${id}" aria-pressed="${f === id}">${lb} (${its.filter(keep[id]).length})</button>`)}</div></div>
-      ${list.length ? html`<div class="stack">${list.map((it, i) => answerCard(ex, it, ans[it.id], { marked: marked.has(it.id), plan, state, review: true, prevNo: sameScriptAs(list, i) }))}</div>` : V.empty({ icon: 'check', title: 'Không có câu nào trong mục này' })}
+      <div class="toolbar"><div class="segmented" role="group" aria-label="Lọc câu">${FILTERS.map(([id, lb]) => html`<button type="button" data-filter="${id}" aria-pressed="${f === id}">${lb} (${inPart.filter(keep[id]).length})</button>`)}</div>
+        ${parts.length > 1 ? html`<div class="segmented segmented--sm" role="group" aria-label="Lọc theo Part"><button type="button" data-review-part="" aria-pressed="${part === ''}">Mọi Part</button>${parts.map((p) => html`<button type="button" data-review-part="${p}" aria-pressed="${part === p}">Part ${p}</button>`)}</div>` : ''}</div>
+      ${list.length ? html`<div class="xl">
+        <div class="stack xl__list">${list.map((it, i) => answerCard(ex, it, ans[it.id], { marked: marked.has(it.id), plan, state, review: true, prevNo: sameScriptAs(list, i), passageNo: samePassageAs(list, i) }))}</div>
+        <nav class="xl__nav" aria-label="Lưới câu">
+          <p class="xs muted xl__legend"><span class="xl-key is-right">Đúng</span><span class="xl-key is-wrong">Sai</span><span class="xl-key is-blank">Bỏ trống</span><span class="xl-key is-marked">${TA.icon('flag', { size: 12 })}Đánh dấu</span></p>
+          <div class="xl__grid">${cells.map((c) => html`<button type="button" class="xl-cell is-${c.state}${c.marked ? ' is-marked' : ''}" data-goto-q="${c.id}" aria-label="Câu ${c.no}: ${STATE_TEXT[c.state]}${c.marked ? ', đã đánh dấu' : ''}"><span>${c.no}</span>${c.marked ? html`<i aria-hidden="true"></i>` : ''}</button>`)}</div>
+        </nav>
+      </div>` : V.empty({ icon: 'check', title: 'Không có câu nào trong mục này' })}
+      ${fillBox(ex)}
     </div>`;
   }
 
@@ -1049,7 +1257,7 @@
       if (ex.examRun && ui.exId === ex.id && ui.attached) return runView(ex, ctx.state, ex.examRun, now);
       const pick = pickAttempt(ex, ctx.query.at);
       if (!ex.examRun && pick.attempt && ctx.query.view === 'result') return resultView(ex, ctx.state, pick.attempt, pick.at);
-      if (!ex.examRun && pick.attempt && ctx.query.view === 'review') return answersView(ex, ctx.state, pick.attempt, ctx.query.filter || 'all', pick.at);
+      if (!ex.examRun && pick.attempt && ctx.query.view === 'review') return answersView(ex, ctx.state, pick.attempt, ctx.query.filter || 'all', pick.at, ctx.query.part || '');
       return intro(ex, ctx.state, now, ctx.query);
     },
     mount(root, ctx) {
@@ -1104,6 +1312,112 @@
       };
       ctx.cleanup(closeReviewReplay);
       ctx.on('click', '[data-filter]', (e, b) => ctx.setQuery({ filter: b.dataset.filter === 'all' ? '' : b.dataset.filter }));
+      // Sửa giải thích tại chỗ (C3-13): lưu lặng lẽ (không vẽ lại cả danh sách 200 câu), chỉ vẽ lại khối của câu đó
+      const qOf = (id) => (get().questions || []).find((x) => x.id === id);
+      const noOf = (id) => { const it = X.items(get(), null).find((x) => x.id === id); return it ? it.no : ''; };
+      const slotOf = (el) => el.closest('[data-explain]');
+      const paintExplain = (slot, form) => {
+        const q = qOf(slot.dataset.explain);
+        slot.innerHTML = String(form ? explainForm(get(), q, noOf(q.id)) : explainBlock(get(), q, true));
+      };
+      const dirtyExplain = () => [...root.querySelectorAll('[data-explain-form]')].some((f) => {
+        const t = f.querySelector('[data-explain-text]');
+        const q = qOf(f.dataset.explainForm);
+        return t && q && t.value.trim() !== X.explainOf(get(), q).text.trim();
+      });
+      if (root.querySelector('.exam-answers')) {
+        const dirtyFill = () => [...root.querySelectorAll('[data-fill-text]')].some((t) => String(t.value || '').trim());
+        // Tải lại, đóng tab khi còn giải thích hay chữ dán chưa lưu: trình duyệt hỏi (ctx.guard chỉ chặn đi trang trong ứng dụng)
+        if (typeof window.addEventListener === 'function') {
+          const onUnload = (e) => { if (dirtyExplain() || dirtyFill()) { e.preventDefault(); e.returnValue = ''; } };
+          window.addEventListener('beforeunload', onUnload);
+          ctx.cleanup(() => window.removeEventListener('beforeunload', onUnload));
+        }
+        ctx.guard(() => (dirtyExplain() ? { title: 'Chưa lưu giải thích', message: 'Bạn đang sửa một giải thích chưa lưu. Rời trang mà không lưu?', confirmLabel: 'Rời trang' }
+          : TA.examTranscribe && TA.examTranscribe.dirty(root) ? TA.examTranscribe.guardMessage
+          : dirtyFill() ? { title: 'Chữ dán chưa điền', message: 'Bạn đã dán chữ nhưng chưa bấm Điền vào đề. Rời trang mà không điền?', confirmLabel: 'Rời trang' } : false), { keepDom: true });
+      }
+      ctx.on('click', '[data-explain-edit]', (e, b) => {
+        const slot = slotOf(b);
+        if (!slot) return;
+        paintExplain(slot, true);
+        const t = slot.querySelector('[data-explain-text]');
+        if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+      });
+      const closeExplain = (el, ok) => {
+        const slot = slotOf(el);
+        if (!slot) return;
+        paintExplain(slot, false);
+        const btn = slot.querySelector('[data-explain-edit]');
+        if (btn) btn.focus();
+        return ok;
+      };
+      ctx.on('click', '[data-explain-cancel]', (e, b) => closeExplain(b));
+      ctx.on('click', '[data-explain-reset]', (e, b) => {
+        const slot = slotOf(b), qid = slot.dataset.explain;
+        const note = resetNote(qid), action = undoExplain(qid);
+        TA.store.update((st) => { X.setExplain(TA.exercises.get(st, exId), qid, ''); }, { quiet: true });
+        closeExplain(b);
+        TA.ui.toast(note[0], { type: note[1], action });
+      });
+      /** Nút "Hoàn tác" của lời báo: trả lại đúng giải thích người học đã viết (null khi chưa có gì để trả). */
+      const undoExplain = (qid) => {
+        const cur = get(), old = cur && cur.explainEdits && cur.explainEdits[qid] && cur.explainEdits[qid].text;
+        return old ? { label: 'Hoàn tác', run: () => {
+          TA.store.update((st) => { X.setExplain(TA.exercises.get(st, exId), qid, old); }, { quiet: true });
+          const slot = [...root.querySelectorAll('[data-explain]')].find((x) => x.dataset.explain === qid);
+          if (slot) paintExplain(slot, false);
+        } } : null;
+      };
+      // Lời báo sau khi bỏ bản sửa: chỉ nói "dùng lại lời gốc" khi có bản sửa để bỏ và có lời gốc để quay về
+      const resetNote = (qid) => {
+        const cur = get(), q = qOf(qid);
+        if (!(cur && cur.explainEdits && cur.explainEdits[qid])) return ['Chưa lưu gì (giải thích trống)', 'info'];
+        return [q && q.explain ? 'Đã dùng lại lời giải gốc của lớp' : 'Đã xoá giải thích của bạn', 'info'];
+      };
+      ctx.on('submit', '[data-explain-form]', (e, f) => {
+        e.preventDefault();
+        const text = f.querySelector('[data-explain-text]').value;
+        const note = text.trim() ? ['Đã lưu giải thích của bạn', 'success'] : resetNote(f.dataset.explainForm);
+        const action = text.trim() ? null : undoExplain(f.dataset.explainForm);
+        TA.store.update((st) => { X.setExplain(TA.exercises.get(st, exId), f.dataset.explainForm, text); }, { quiet: true });
+        closeExplain(f);
+        TA.ui.toast(note[0], { type: note[1], action });
+      });
+      ctx.on('keydown', '[data-explain-text]', (e, t) => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeExplain(t); }
+        else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); t.form.requestSubmit(); }
+      });
+      if (TA.examTranscribe && root.querySelector('.exam-answers')) TA.examTranscribe.bind(ctx, { root, get, exId }); // C3-12: máy chép lời thoại
+      // Dán lời thoại, chữ đề (C3-11): Xem trước (dryRun) và Điền vào đề; kết quả báo tại chỗ, dòng ▲ là chỗ cần đối chiếu
+      const runFill = async (form, dryRun) => {
+        const out = form.querySelector('[data-fill-out]');
+        const say = (lines) => { out.hidden = false; out.innerHTML = String(html`${lines.map((l) => html`<p class="small${String(l).startsWith('▲') ? '' : ' muted'}">${l}</p>`)}`); };
+        const text = String(form.querySelector('[data-fill-text]').value || '');
+        const ref = X.contentRef(get());
+        if (!text.trim()) return say(['Hãy dán chữ của đề trước.']);
+        if (!ref) return say(['Đề này không nằm trong nội dung lớp nên không điền được ở đây.']);
+        if (text.length > FILL_MAX) return say(['Chữ dán quá dài (hơn 1,9 triệu ký tự). Chia làm nhiều lần dán.']);
+        const btns = [...form.querySelectorAll('button')];
+        btns.forEach((b) => { b.disabled = true; });
+        try {
+          const r = await postFill({ sessionId: ref.sessionId, exerciseId: ref.exerciseId, text, ...(dryRun ? { dryRun: true } : {}) });
+          say(r.ok ? X.fillReport(r) : [r.error || 'Không điền được.']);
+          // Đã ghi vào đề thì bỏ chữ đã dán: không còn là "chữ chưa điền" khi rời trang
+          if (r.ok && !dryRun && ['filled', 'transcribed', 'scripted', 'assigned'].some((k) => (r[k] || []).length)) form.querySelector('[data-fill-text]').value = '';
+        } finally { btns.forEach((b) => { b.disabled = false; }); }
+      };
+      ctx.on('click', '[data-fill-preview]', (e, b) => runFill(b.closest('[data-fill-form]'), true));
+      ctx.on('submit', '[data-fill-form]', (e, f) => { e.preventDefault(); return runFill(f, false); });
+      ctx.on('click', '[data-review-part]', (e, b) => ctx.setQuery({ part: b.dataset.reviewPart }));
+      // Lưới câu của Xem lại: nhảy tới thẻ câu (id q-<id>) ngay, không cuộn mượt: đề 200 câu dài hàng chục nghìn px nên cuộn mượt mất hơn một giây
+      // (thao tác lặp, chuẩn chuyển động cho phép bỏ), và người chọn giảm chuyển động cũng được như vậy. Thẻ nhận tiêu điểm để bàn phím đi tiếp từ đó
+      ctx.on('click', '[data-goto-q]', (e, b) => {
+        const card = [...root.querySelectorAll('.exam-answer[data-qid]')].find((el) => el.dataset.qid === b.dataset.gotoQ);
+        if (!card) return;
+        card.scrollIntoView({ block: 'start', behavior: 'instant' });
+        card.focus({ preventScroll: true });
+      });
       ctx.on('click', '[data-replay]', (e, b) => {
         const ex = get();
         const seg = ex && X.replaySegment(ex, Number(b.dataset.replay));
@@ -1186,7 +1500,15 @@
       const form = root.querySelector('[data-exam-start]');
       if (form) {
         const sync = () => paintPractice(form, get());
-        form.addEventListener('change', sync);
+        form.addEventListener('change', (e) => {
+          // Đề, Cụm (chọn một) và ô Part loại trừ nhau; bỏ hết ô Part thì về "Cả đề"
+          const t = e.target;
+          if (t && t.name === 'part') {
+            const any = form.querySelector('[name="part"]:checked');
+            form.querySelectorAll('[name="scope"]').forEach((r) => { r.checked = !any && r.value === 'all'; });
+          } else if (t && t.name === 'scope') form.querySelectorAll('[name="part"]').forEach((c) => { c.checked = false; });
+          sync();
+        });
         form.addEventListener('click', (e) => {
           const step = e.target.closest('[data-extra]');
           if (!step || step.disabled) return;
@@ -1202,10 +1524,10 @@
           const luyen = v.mode === 'luyen';
           // Luyện "Có giải thích ngay": làm từng câu ở trang Làm bài (đáp án, giải thích sau mỗi câu)
           if (luyen && v.explain) { ctx.navigate(`/quiz/${exId}`); return; }
-          const spec = X.scopeById(v.scope);
+          const picked = [...form.querySelectorAll('[name="part"]:checked')].map((c) => c.value);
           const run = X.begin(get(), {
             mode: v.mode, now: Date.now(), untimed: luyen && !!v.untimed,
-            parts: luyen ? spec.parts : null, extra: luyen ? v.extra : 0,
+            parts: luyen ? X.scopeParts(v.scope, picked) : null, extra: luyen ? v.extra : 0,
             ...(score ? { predictedScore: v.predicted } : { predicted: v.predicted }),
           });
           if (!run) return;
@@ -1230,11 +1552,11 @@
         if (ok) doFinish();
       });
       ctx.on('click', '[data-action="abandon"]', async () => {
-        const ok = await TA.ui.confirm({ title: 'Huỷ lần thi này?', message: 'Các câu đã trả lời trong lần thi này sẽ bị bỏ, không lưu kết quả.', confirmLabel: 'Huỷ lần thi', danger: true });
+        const ok = await TA.ui.confirm({ title: 'Bỏ lần thi này?', message: 'Các câu đã trả lời trong lần thi này sẽ bị bỏ, không lưu kết quả.', confirmLabel: 'Bỏ lần thi này', cancelLabel: 'Tiếp tục làm bài', danger: true });
         if (!ok) return;
         player.destroy();
         TA.store.update((s) => { const e = TA.exercises.get(s, exId); if (e) delete e.examRun; });
-        TA.ui.toast('Đã huỷ lần thi');
+        TA.ui.toast('Đã bỏ lần thi');
       });
       ctx.on('click', '[data-action="regrade"]', () => {
         let main = null;
@@ -1274,6 +1596,7 @@
         root.querySelectorAll('[data-cell]').forEach((c) => c.classList.toggle('is-answered', !!ans[c.dataset.cell]));
         const rows = its.filter((x) => x.section === r.section);
         root.querySelectorAll('[data-answered-count]').forEach((el) => { el.textContent = String(rows.filter((x) => ans[x.id]).length); });
+        root.querySelectorAll('[data-answered-total]').forEach((el) => { el.textContent = String(its.filter((x) => ans[x.id]).length); });
         const marked = new Set(r.marked || []);
         root.querySelectorAll('[data-mark-flag]').forEach((el) => { el.hidden = !marked.has(el.dataset.markFlag); });
         const cur = its[r.idx];
@@ -1284,6 +1607,26 @@
           if (box) box.innerHTML = marked.has(cur.id) ? String(TA.icon('check')) : '';
         }
         root.querySelectorAll('[data-confident]').forEach((cb) => { cb.checked = (r.confident || []).includes(cb.dataset.confident); });
+        // Luyện: gạch loại (ô đáp án, nút Loại) và lời thoại mở sau khi chọn đáp án
+        const struck = r.struck || {};
+        root.querySelectorAll('[data-answer]').forEach((b) => {
+          const on = (struck[b.dataset.answer] || []).includes(Number(b.dataset.opt));
+          if (on) b.setAttribute('data-struck', ''); else b.removeAttribute('data-struck');
+          const note = b.querySelector && b.querySelector('[data-struck-note]');
+          if (note) note.textContent = on ? ' (đã loại)' : '';
+        });
+        root.querySelectorAll('[data-strike]').forEach((b) => {
+          const o = Number(b.dataset.opt);
+          const a = ans[b.dataset.strike];
+          b.setAttribute('aria-pressed', String((struck[b.dataset.strike] || []).includes(o)));
+          b.disabled = !!a && a.chosen === o;
+        });
+        root.querySelectorAll('[data-script-slot]').forEach((slot) => {
+          const it = its.find((x) => x.id === slot.dataset.scriptSlot);
+          if (!it || !ans[it.id] || String(slot.innerHTML || '').trim()) return;
+          slot.innerHTML = String(liveScript(it.q, it.no));
+          slot.hidden = false;
+        });
       };
       /** Phiếu trả lời: chuyển câu hiện tại (con trỏ) tại chỗ. */
       function patchCurrent(r) {
@@ -1292,14 +1635,16 @@
         root.querySelectorAll('.exam-row.is-current').forEach((el) => el.classList.remove('is-current'));
         const row = [...root.querySelectorAll('[data-row]')].find((el) => el.dataset.row === cur.id);
         if (row) { row.classList.add('is-current'); row.scrollIntoView({ block: 'nearest' }); }
+        const tools = root.querySelector('[data-sheet-tools]');
+        if (tools) tools.innerHTML = String(sheetTools(r, cur));
         const h = root.querySelector('[data-exam-current]');
         const draggingVolume = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('.exam-volume'));
         if (h) {
           h.textContent = `Câu ${cur.no} · Part ${cur.part || '–'}`;
           if (!draggingVolume) h.focus({ preventScroll: true });
         }
-        // Thanh công cụ đi theo câu hiện tại (tô đáp án tự sang câu sau, bấm số câu, băng chuyển câu): Part, "Question k of n" và
-        // các nút phụ thuộc câu (Back chỉ có khi lùi được) vá tại chỗ, GIỮ NGUYÊN DOM thanh âm lượng (.exam-volume) đang kéo
+        // Thanh trên và thanh dưới đi theo câu hiện tại (tô đáp án tự sang câu sau, bấm số câu, băng chuyển câu): Part, "Question k of n",
+        // Finish test, và Back, Next, Review (Back chỉ có khi lùi được) vá tại chỗ, GIỮ NGUYÊN DOM thanh âm lượng (.exam-volume) đang kéo
         const bar = root.querySelector('.exam-bar');
         if (bar) {
           const nextHtml = String(barView(get(), r, its, plan, sheet, Date.now()));
@@ -1308,9 +1653,11 @@
             tpl.innerHTML = nextHtml;
             const nextBar = tpl.firstElementChild;
             if (nextBar) {
-              const curWhere = bar.querySelector('.exam-bar__where');
-              const nextWhere = nextBar.querySelector('.exam-bar__where');
-              if (curWhere && nextWhere) curWhere.innerHTML = nextWhere.innerHTML;
+              for (const cls of ['.exam-bar__lead', '.exam-bar__where']) {
+                const c = bar.querySelector(cls);
+                const n = nextBar.querySelector(cls);
+                if (c && n) c.innerHTML = n.innerHTML;
+              }
               const curTools = bar.querySelector('.exam-bar__tools');
               const nextTools = nextBar.querySelector('.exam-bar__tools');
               if (curTools && nextTools) {
@@ -1325,11 +1672,6 @@
                     if (before) curTools.insertBefore(node, curAudio);
                     else curTools.appendChild(node);
                   }
-                  const curTransport = curAudio.querySelector('.exam-transport');
-                  const nextTransport = nextAudio.querySelector('.exam-transport');
-                  if (curTransport && nextTransport) curTransport.replaceWith(nextTransport);
-                  else if (curTransport && !nextTransport) curTransport.remove();
-                  else if (!curTransport && nextTransport) curAudio.appendChild(nextTransport);
                 } else {
                   curTools.innerHTML = nextTools.innerHTML;
                 }
@@ -1339,6 +1681,8 @@
             bar.outerHTML = nextHtml;
           }
         }
+        const foot = root.querySelector('.exam-foot');
+        if (foot) foot.outerHTML = String(footView(get(), r, its, plan));
         patchRun(r);
         ui.lastKey = `${r.phase}|${r.section}|${cur.screen}|${r.part}`;
       }
@@ -1386,7 +1730,7 @@
         return X.setAudioAt(nav.run, at);
       };
       const after = (prev, next, cmd) => {
-        if (['answer', 'confident', 'mark'].includes(cmd.type)) {
+        if (['answer', 'confident', 'mark', 'strike'].includes(cmd.type)) {
           patchRun(next);
           if (prev.idx === next.idx && prev.phase === next.phase) return;
         }
@@ -1421,6 +1765,7 @@
       ctx.on('click', '[data-goto]', (e, b) => dispatch({ type: 'jump', idx: Number(b.dataset.goto) }));
       ctx.on('click', '[data-jump]', (e, b) => dispatch({ type: 'jump', idx: Number(b.dataset.jump) }));
       ctx.on('change', '[data-confident]', (e, el) => dispatch({ type: 'confident', qid: el.dataset.confident }));
+      ctx.on('click', '[data-strike]', (e, b) => dispatch({ type: 'strike', qid: b.dataset.strike, opt: Number(b.dataset.opt) }));
       ctx.on('click', '[data-action="finish"]', () => doFinish());
       ctx.on('click', '[data-action="exit"]', () => {
         saveAudio();
@@ -1458,7 +1803,14 @@
         if (ui.paused) { player.pause(); saveAudio(); } else player.resume();
         rerender();
       });
-      ctx.on('click', '[data-action="audio-back"]', () => { const p = player.position(); player.seek(p.t - 5); });
+      // Tua (Luyện): giới hạn trong tệp (TA.exam.seekTarget); tốc độ áp ngay lên trình phát, nhớ trong phiên làm bài này
+      ctx.on('click', '[data-action="audio-back"]', () => { const p = player.position(); player.seek(X.seekTarget(p.t, -5, player.duration())); });
+      ctx.on('click', '[data-action="audio-fwd"]', () => { const p = player.position(); player.seek(X.seekTarget(p.t, 5, player.duration())); });
+      ctx.on('click', '[data-audio-rate]', (e, b) => {
+        ui.rate = Number(b.dataset.audioRate) || 1;
+        player.setRate(ui.rate);
+        root.querySelectorAll('[data-audio-rate]').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.audioRate) === ui.rate)));
+      });
       ctx.on('click', '[data-action="audio-replay"]', () => {
         // Nghe lại màn này: băng về chỗ của màn đang hiện (như vào màn bằng thao tác tay), đang dừng thì phát tiếp
         const r = get().examRun;
@@ -1479,6 +1831,7 @@
         if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
         if (document.querySelector('.panel, .palette, dialog[open]')) return;
         const t = e.target;
+        if (e.key === 'Tab') ui.byMouse = false;
         if (r.phase === 'confirm' && e.key === 'Tab') {
           // Giữ tiêu điểm trong hộp xác nhận
           const btns = [...root.querySelectorAll('[data-exam-dialog] button')];
@@ -1501,12 +1854,19 @@
         const group = t && t.closest ? t.closest('[data-qgroup]') : null;
         // Tới đáp án bằng bàn phím thì mũi tên đi giữa A–D (Enter, Space để chọn). Vừa bấm chuột vào đáp án thì ← → vẫn là
         // câu trước, câu sau: không bao giờ đổi đáp án vì một phím mũi tên
-        if (/^Arrow/.test(e.key) && t && t.matches && t.matches('[data-answer]:focus-visible')) {
+        if (/^Arrow/.test(e.key) && !ui.byMouse && t && t.matches && t.matches('[data-answer]:focus-visible')) {
           const opts = [...t.closest('[role="radiogroup"]').querySelectorAll('[data-answer]:not([disabled])')];
           const to = opts[(opts.indexOf(t) + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length];
           e.preventDefault();
           opts.forEach((b) => b.setAttribute('tabindex', b === to ? '0' : '-1'));
           to.focus();
+          return;
+        }
+        // Luyện: X khi tiêu điểm ở một ô đáp án gạch loại ô đó
+        const opt = t && t.closest ? t.closest('[data-answer]') : null;
+        if (opt && r.mode === 'luyen' && (e.key === 'x' || e.key === 'X')) {
+          e.preventDefault();
+          dispatch({ type: 'strike', qid: opt.dataset.answer, opt: Number(opt.dataset.opt) });
           return;
         }
         const cmd = X.keyCommand(r, ex, e.key, { target: group ? group.dataset.qgroup : null, plan: ui.audioError ? NO_AUDIO : plan });
@@ -1515,7 +1875,9 @@
         dispatch(cmd);
       };
       document.addEventListener('keydown', onKey);
-      ctx.cleanup(() => document.removeEventListener('keydown', onKey));
+      const onPointer = () => { ui.byMouse = true; };   // trình duyệt coi phím đầu tiên sau cú bấm chuột là đang dùng bàn phím
+      document.addEventListener('pointerdown', onPointer, true);
+      ctx.cleanup(() => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onPointer, true); });
 
       // Đồng hồ Reading, và đồng hồ Luyện phần nghe (Part 1–4, cụm nghe): cập nhật tại chỗ mỗi giây; cảnh báo 5 phút,
       // 1 phút (vùng thông báo); hết giờ tự nộp chỉ ở Reading Thi thật (X.tick không bao giờ tự nộp phần nghe)
@@ -1632,6 +1994,7 @@
           if (!player.active(exId)) {
             player.load(exId, plan);
             player.setVolume(volume());
+            player.setRate(run.mode === 'luyen' ? ui.rate : 1); // Thi thật: băng luôn tốc độ thường
             player.start(X.audioPoint(run, plan));
           } else player.resume();
           setStatus();

@@ -26,7 +26,7 @@
 | Tài liệu | Một kế hoạch, dọn kế hoạch cũ vào `luu-tru/` | #58 | Xong, đã gộp |
 | Lộ trình toàn diện, chặng 1 | Vá 19 lỗi (bảo mật, mất nháp và sao lưu, đua luồng, Windows/CI), tách `web/api.py` thành `web/routes/` | | Xong trên `main`, gộp cùng 2.7.2 |
 | Lộ trình toàn diện, chặng 2 | Phát âm US/UK trực tiếp, tập phát âm từ offline, đọc đúng số thứ tự và chữ viết tắt | | Xong trên `main`, gộp cùng 2.7.2; nút "Nghe chậm" theo 2.7.2 (mặc định 0,8×) |
-| Lộ trình toàn diện, chặng 3–5 | Luyện đề & Listening; Nói & Viết; khép kín bốn kỹ năng (chi tiết: `docs/ke-hoach-v8-hoan-thien-toan-dien.md` mục 4) | | Chưa gộp; đối chiếu lại với các bản 2.5.0–2.7.2 trước khi làm |
+| Lộ trình toàn diện, chặng 3–5 | Luyện đề & Listening; Nói & Viết; khép kín bốn kỹ năng (chi tiết: `docs/ke-hoach-v8-hoan-thien-toan-dien.md` mục 4) | | Đã đối chiếu với 2.9.0; phần chưa có đã làm xong trong đợt "Chưa phát hành" (gồm luyện nối tiếp nhiều đề C4-17 và máy chép lời thoại đề nghe C3-12), chờ gộp. Máy chép lời thoại mới thử với giọng tổng hợp trên Linux, chưa thử băng đề thật, Windows, macOS. Không làm: C4-12 đến C4-16 (thang 0–200 mới, bộ mẫu vàng, phát âm), vẫn hoãn theo mục "Thu nhỏ hoặc hoãn từ v7" |
 | Trợ lý AI: một đường ghi | Claude Code trong dự án ghi bằng lệnh, MCP `nhip` chỉ đọc (`--chi-doc`); sửa lệnh eval | #69 | Xong, đã gộp; eval S1, S4, S13 đạt |
 | Trợ lý AI: nút "Nhờ AI soạn bài" | Trang Gửi tài liệu gọi Claude Code trên máy người học (`tools/lib/ai-compose.mjs`, `js/features/upload-ai.js`). Đọc được cả ảnh và PDF scan; đã thử trên Windows thật, chưa thử trên macOS thật | #69 | Xong, đã gộp |
 | Trợ lý AI: "Nhờ AI tìm đề" | Ưu tiên nguồn chính thức; gợi ý cả đề sưu tầm chưa rõ nguồn, có nhãn "chưa rõ nguồn"; không dẫn tới bản chép sách đang bán; Nhịp không phát hành kèm đề nào (`tools/lib/ai-find.mjs`, `js/features/upload-find.js`); đã thử trên Windows thật, chưa thử trên macOS thật | #69 | Xong, đã gộp |
@@ -34,13 +34,15 @@
 | Điểm "ước tính", số phiên bản | Ghi "ước tính" cạnh mọi điểm thi thử; hiện phiên bản ở chân trang, Cài đặt | | Xong, đi cùng `2.8.0` |
 | Trình cài nhận ra Nhịp đang chạy trên máy chậm | `stopRunning` đợi cổng đã ghi tới 20 giây, không tắt cứng khi Nhịp im lặng (`tools/install.mjs`) | #76 | Xong, đã gộp |
 | Không mở hai bản Nhịp trên cùng dữ liệu | Trình mở đợi bản đang đứng tới 20 giây rồi báo (`tools/launch.mjs` `probeSaved`) | #76 | Xong, đã gộp |
-| Trợ lý AI bớt sai | Hook tự so đáp án `tai-lieu` với khoá trong tệp gốc; eval S7 kiểm việc hỏi lại, tách "bị chặn quyền" với "làm sai", thêm S16 (đường MCP); chỉ thêm nội dung thì chạy `build` và `verify` | | Xong, đã gộp. Chưa làm: viết lời giải qua MCP cho câu đã lưu |
+| Trợ lý AI: lời giải khi đáp án đến sau | Công cụ MCP `nhip_set_explain`, `nhip_get_session` báo câu thiếu lời giải, eval S17 (trượt 3 trên 3 trước khi sửa, đạt sau khi sửa) | | Xong, chờ gộp |
+| Trợ lý AI bớt sai | Hook tự so đáp án `tai-lieu` với khoá trong tệp gốc; eval S7 kiểm việc hỏi lại, tách "bị chặn quyền" với "làm sai", thêm S16 (đường MCP); chỉ thêm nội dung thì chạy `build` và `verify` | #77 | Xong, đã gộp |
 | Tên dễ hiểu hơn | Thay "ROI", "FSRS", "Cornell", "Studio" trên màn hình, hướng dẫn, README | #74 | Xong, đã gộp |
 | Gói tải về gọn hơn | Bỏ bài kiểm thử, eval, tài liệu nội bộ khỏi gói (`tools/package.mjs`) | #73 | Xong, đã gộp |
 | Gỡ bộ 400 từ | Bỏ danh sách từ chọn theo sách 4800 khỏi mã phát hành | #69 | Xong, đã gộp |
 | Sửa mindmap trên sơ đồ | Bấm, bấm đúp, kéo thả, bàn phím, hoàn tác trong cửa sổ Sửa sơ đồ (`docs/superpowers/specs/2026-12-24-sua-mindmap-tren-so-do-design.md`) | #72 | Xong, đã gộp; Flowchart, Timeline chưa làm |
-| Kiểm thử người học mới | Bấm mọi nút, 43 kịch bản theo 6 vai cho Ghi chép, Chép chính tả & shadowing, Luyện đề & Nói Viết; chỉ tìm lỗi, chưa sửa (`docs/thu-nghiem/2026-12-23-nguoi-hoc-moi/ket-qua.md`) | #72 | Xong phần tìm lỗi (24/12): 3 P0, 3 P1, 20 P2, 17 P3; đã sửa 6 lỗi P0, P1 (M1–M6), 20 lỗi P2 (M7–M26) và 17 lỗi P3 (M27–M43): xong cả 43 lỗi; góp ý giao diện (mục 3 của báo cáo) chưa làm |
-| CI theo sau | Bốn việc ở mục CI bên dưới | | Chưa bắt đầu |
+| Kiểm thử người học mới | Bấm mọi nút, 43 kịch bản theo 6 vai cho Ghi chép, Chép chính tả & shadowing, Luyện đề & Nói Viết; chỉ tìm lỗi, chưa sửa (`docs/thu-nghiem/2026-12-23-nguoi-hoc-moi/ket-qua.md`) | #72 | Xong phần tìm lỗi (24/12): 3 P0, 3 P1, 20 P2, 17 P3; đã sửa 6 lỗi P0, P1 (M1–M6), 20 lỗi P2 (M7–M26) và 17 lỗi P3 (M27–M43): xong cả 43 lỗi |
+| Góp ý giao diện từ đợt thử người học mới | Mục 3 của báo cáo: màn đầu, Ghi chép, Chép chính tả, Đề & sách, Nói & Viết | | Xong, chờ gộp. Chưa làm: tách bước đầu trang tạo bài chép thành hai lối (tệp hoặc link, buổi học) |
+| CI theo sau | Bốn việc ở mục CI bên dưới | | Xong, chờ gộp; đường phát hành mới chưa chạy thật trên GitHub |
 | Phát hành | `2.5.0` | #59 | Đã gắn tag `v2.5.0` |
 | Phát hành | `2.8.0` | | Đã phát hành (`v2.8.0`) |
 | Phát hành | `2.9.0` | #76 | Đã phát hành (`v2.9.0`) |
@@ -151,6 +153,8 @@ Ma trận CI cho test trình cài trên Windows, macOS do việc thử chân dun
 Chi tiết từng chặng v7 vẫn đọc được ở `docs/luu-tru/ke-hoach-v7.md`; quyết định ở bảng trên là bản đang dùng.
 
 ## CI theo sau
+
+Cả bốn việc đã có trong `.github/workflows/` (chờ gộp):
 
 - Thêm job macOS cho test cài đặt.
 - Bật `NHIP_TEST_WINDOWS` trên một job Windows.

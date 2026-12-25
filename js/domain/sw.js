@@ -647,7 +647,8 @@
     const rawTotal = sObj.raw_total ?? sObj.rawTotal ?? attempt.raw_total ?? attempt.rawTotal ?? null;
     const rawMax = sObj.raw_max ?? sObj.rawMax ?? attempt.raw_max ?? attempt.rawMax ?? RAW_MAX[kind];
     let est = null;
-    if (!range && typeof rawTotal === 'number' && Number.isFinite(rawTotal)) {
+    // Bài luyện lẻ (ít câu hơn đề đủ) chỉ có điểm thô: quy ra 0–200 sẽ nói quá lên (bộ máy cũng không quy).
+    if (!range && !attempt.practice && typeof rawTotal === 'number' && Number.isFinite(rawTotal)) {
       est = estimateScore(rawTotal, kind);
       if (est) range = est.range;
     }
@@ -682,11 +683,14 @@
   /**
    * Tổng hợp lịch sử bài làm Nói & Viết trong cửa sổ `days` ngày gần nhất (mặc định 7 ngày).
    */
+  const ACTIVITY_WINDOW = 120; // ngày: đủ cho chuỗi ngày và bản đồ nhiệt gần đây
+
   function summarizeAttempts(attempts, { days = 7, today = swTodayISO() } = {}) {
     const winDays = Math.max(1, Number(days) || 7);
     const refToday = isValidISODate(today) ? today : swTodayISO();
     const start = swAddDays(refToday, -(winDays - 1));
     const inWin = (d) => Boolean(d && start && d >= start && d <= refToday);
+    const actStart = swAddDays(refToday, -(Math.max(winDays, ACTIVITY_WINDOW) - 1));
 
     const list = (Array.isArray(attempts) ? attempts : [])
       .filter((x) => x && typeof x === 'object')
@@ -699,7 +703,8 @@
       const pendingItems = items.filter((a) => a.statusInfo.id === 'pending_grade' || a.statusInfo.id === 'analyzing');
       const recent7d = items.filter((a) => inWin(extractDay(a))).length;
 
-      const latestItem = gradedItems[0] || null;
+      // Điểm gần nhất chỉ lấy từ đề đủ: bài luyện lẻ mới hơn không đè điểm đề đủ.
+      const latestItem = gradedItems.find((a) => !a.practice) || null;
       let latest = null;
       if (latestItem) {
         const sc = extractScoreInfo(latestItem);
@@ -754,6 +759,9 @@
       recent7dCount: recentList.length,
       recentItems,
       recentDays: [...new Set(recentList.map((a) => extractDay(a)).filter(Boolean))], // tổng kết tuần đếm mọi ngày, không chỉ 5 lượt
+      // Mọi ngày có làm Nói & Viết (kể cả bài luyện lẻ; bỏ phiên vừa mở chưa ghi âm/viết câu nào) trong ACTIVITY_WINDOW ngày: cho chuỗi ngày và ngày có học.
+      // Tách khỏi recentDays vì tổng kết tuần chỉ nhìn 7 ngày.
+      activityDays: [...new Set(list.filter((a) => a.doneCount > 0).map((a) => extractDay(a)).filter((d) => d && d >= actStart && d <= refToday))],
     };
   }
 
@@ -773,6 +781,30 @@
   /**
    * Tải và tổng hợp tóm tắt Nói & Viết từ bộ máy nền (không throw, 0 gọi mạng khi offline).
    */
+  let lastSummary = null; // bản tóm tắt tải được gần nhất (chỉ trong bộ nhớ)
+
+  const ACTIVITY_KEY = 'nhip.sw.activityDays';
+
+  function readSavedDays() {
+    try {
+      const v = JSON.parse(window.localStorage.getItem(ACTIVITY_KEY) || '[]');
+      return Array.isArray(v) ? v.filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) : [];
+    } catch { return []; }
+  }
+
+  function saveDays(days) {
+    try { window.localStorage.setItem(ACTIVITY_KEY, JSON.stringify(days)); } catch { /* đầy bộ nhớ hoặc bị chặn: bỏ qua */ }
+  }
+
+  /**
+   * Ngày có làm Nói & Viết theo bản tóm tắt tải gần nhất. Chưa tải được (vừa mở trang, bộ máy tắt, file://)
+   * thì dùng ngày đã lưu lần trước, để chuỗi ngày không tụt rồi nhảy lại.
+   */
+  function activityDays() {
+    if (lastSummary && Array.isArray(lastSummary.activityDays)) return lastSummary.activityDays.slice();
+    return readSavedDays();
+  }
+
   async function fetchSummary({ days = 7, today } = {}) {
     const isEnabled = Boolean(
       TA.sw &&
@@ -798,8 +830,8 @@
       ].sort(compareItemsDesc);
 
       // Bổ sung summary cho bài đã chấm mới nhất của mỗi kỹ năng nếu endpoint danh sách chưa trả kèm
-      const latestSp = all.find((a) => a.kind === 'speaking' && a.statusInfo.id === 'graded' && !extractScoreInfo(a)?.range && extractScoreInfo(a)?.midpoint == null);
-      const latestWr = all.find((a) => a.kind === 'writing' && a.statusInfo.id === 'graded' && !extractScoreInfo(a)?.range && extractScoreInfo(a)?.midpoint == null);
+      const latestSp = all.find((a) => a.kind === 'speaking' && !a.practice && a.statusInfo.id === 'graded' && !extractScoreInfo(a)?.range && extractScoreInfo(a)?.midpoint == null);
+      const latestWr = all.find((a) => a.kind === 'writing' && !a.practice && a.statusInfo.id === 'graded' && !extractScoreInfo(a)?.range && extractScoreInfo(a)?.midpoint == null);
       const detailJobs = [];
       if (latestSp && latestSp.id) {
         detailJobs.push(
@@ -817,7 +849,9 @@
       }
       if (detailJobs.length) await Promise.all(detailJobs);
 
-      return summarizeAttempts(all, { days, today });
+      lastSummary = summarizeAttempts(all, { days, today });
+      saveDays(lastSummary.activityDays);
+      return lastSummary;
     } catch {
       return unavailableSummary('engine');
     }
@@ -891,7 +925,7 @@
         }
       }
       const sc = scores && typeof scores.get === 'function' ? scores.get(key) : null;
-      const info = sc ? extractScoreInfo({ kind: a.kind, summary: { score: sc } }) : null;
+      const info = sc && !a.practice ? extractScoreInfo({ kind: a.kind, summary: { score: sc } }) : null; // bài luyện lẻ không có điểm 0–200
       if (info && info.midpoint != null) timeline[a.kind === 'writing' ? 'writing' : 'speaking'].push({ day, mid: info.midpoint, title: a.examTitle });
     }
     const tasks = acc.map((x) => ({
@@ -946,7 +980,9 @@
     formatDateTime,
     highlightQuotes,
     normalizeAttempt,
+    extractScoreInfo,
     summarizeAttempts,
+    activityDays,
     fetchSummary,
     speakingGradePrompt,
     writingGradePrompt,

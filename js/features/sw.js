@@ -122,12 +122,15 @@
     ];
   }
 
+  // GY-NV-3: giữ tên "bộ máy Nói & Viết" (ADR-006) nhưng lần đầu ở mỗi màn có lời giải thích bằng chữ thường
+  const ENGINE_GLOSS = 'Bộ máy Nói & Viết là phần mềm chạy trên máy bạn để nghe và chấm.';
+
   function renderReadyShell(st, tabs, activeId) {
     const statusBar = html`
       <section class="card card--pad-sm sw-status sw-status--ready" aria-live="polite">
         <div class="card__head sw-status__ready-head">
           <div class="row-wrap">
-            <span class="chip chip--accent">${TA.icon('check')}Bộ máy sẵn sàng</span>
+            <span class="chip chip--accent">${TA.icon('check')}Bộ máy Nói &amp; Viết sẵn sàng</span>
             ${st.version ? html`<span class="xs muted sw-version">Phiên bản ${st.version}</span>` : ''}
           </div>
           <div class="row-wrap">
@@ -135,7 +138,7 @@
             <button type="button" class="btn btn--ghost btn--sm" data-sw-restart>${TA.icon('bolt')}Khởi động lại bộ máy</button>
           </div>
         </div>
-        ${st.message ? html`<p class="small muted sw-status__msg">${st.message}</p>` : ''}
+        <p class="small muted sw-status__msg">${ENGINE_GLOSS}${st.message ? html` ${st.message}` : ''}</p>
       </section>`;
 
     if (!tabs.length) {
@@ -172,7 +175,7 @@
             <span class="sw-dot sw-dot--pulse" aria-hidden="true"></span>
             <h2 class="card__title">Đang kiểm tra bộ máy Nói &amp; Viết…</h2>
           </div>
-          <p class="small muted">Đang kết nối tới máy chủ cục bộ Nhịp để kiểm tra trạng thái bộ máy.</p>
+          <p class="small muted">${ENGINE_GLOSS} Đang kết nối tới máy chủ cục bộ Nhịp để kiểm tra.</p>
         </section>`;
     }
 
@@ -194,7 +197,8 @@
             <span class="chip chip--info"><span class="sw-dot sw-dot--pulse" aria-hidden="true"></span>Đang khởi động</span>
           </div>
           <h2 class="sw-status__title">Bộ máy Nói &amp; Viết đang khởi động…</h2>
-          <p class="small muted">${st.message || 'Bộ máy Python đang nạp mô hình nhận dạng và phân tích. Trang sẽ tự cập nhật mỗi 2 giây (tối đa 2 phút).'}</p>
+          <p class="small muted">${ENGINE_GLOSS}</p>
+          <p class="small muted">${st.message || 'Bộ máy đang nạp mô hình nhận dạng giọng nói và chấm bài. Trang sẽ tự cập nhật mỗi 2 giây (tối đa 2 phút).'}</p>
           <div class="row-wrap sw-status__actions">
             <button type="button" class="btn btn--sm" data-sw-retry>${TA.icon('repeat')}Kiểm tra lại</button>
           </div>
@@ -207,7 +211,8 @@
           <div class="sw-status__head">
             <span class="chip chip--warn">${TA.icon('alert')}Chưa cài bộ máy</span>
           </div>
-          <h2 class="sw-status__title">Chưa cài môi trường bộ máy Nói &amp; Viết</h2>
+          <h2 class="sw-status__title">Chưa cài bộ máy Nói &amp; Viết</h2>
+          <p class="small muted">${ENGINE_GLOSS}</p>
           ${st.message && !/^Chưa cài bộ máy/.test(st.message) ? html`<p class="small muted">${st.message}</p>` : ''}
           ${installSteps(TA.sw.osName())}
           <div class="row-wrap sw-status__actions">
@@ -224,6 +229,7 @@
             <span class="chip chip--warn">${TA.icon('info')}Đang dừng</span>
           </div>
           <h2 class="sw-status__title">Bộ máy Nói &amp; Viết đang dừng</h2>
+          <p class="small muted">${ENGINE_GLOSS}</p>
           <p class="small muted">${st.message || 'Bộ máy Nói & Viết hiện không chạy. Đóng mọi trang Nhịp, chờ khoảng 2 phút để Nhịp tự tắt, rồi bấm biểu tượng Nhịp TOEIC để mở lại và bấm Kiểm tra lại.'}</p>
           <div class="row-wrap sw-status__actions">
             <button type="button" class="btn btn--primary btn--sm" data-sw-restart>${TA.icon('bolt')}Khởi động lại bộ máy</button>
@@ -242,6 +248,7 @@
           <span class="chip chip--danger">${TA.icon('alert')}Gặp lỗi</span>
         </div>
         <h2 class="sw-status__title">Không kết nối được bộ máy Nói &amp; Viết</h2>
+        <p class="small muted">${ENGINE_GLOSS}</p>
         <p class="small muted">${st.message || 'Bộ máy Nói & Viết gặp lỗi. Đóng mọi trang Nhịp, chờ khoảng 2 phút để Nhịp tự tắt, rồi bấm biểu tượng Nhịp TOEIC để mở lại.'}</p>
         ${st.detail ? html`<details class="sw-status__detail"><summary class="xs muted">Xem chi tiết kỹ thuật</summary><pre class="prompt-box xs">${st.detail}</pre></details>` : ''}
         <p class="xs muted">Gợi ý: xem nhật ký máy chủ trong tệp <code>du-lieu/nhat-ky/may-chu.log</code> ở thư mục Nhịp.</p>
@@ -258,7 +265,7 @@
     title: 'Nói & Viết',
     nav: {
       section: 'luyen', label: 'Nói & Viết', icon: 'mic', order: 55, keywords: 'speaking writing luyen noi luyen viet',
-      also: ['sw-review', 'sw-writing-review', 'sw-writing-edit', 'sw-writing-practice', 'sw-speaking-practice', 'sw-marker'],
+      also: ['sw-practice-queue', 'sw-review', 'sw-writing-review', 'sw-writing-edit', 'sw-writing-practice', 'sw-speaking-practice', 'sw-marker'],
     },
     render() {
       const initial = TA.sw && TA.sw.enabled

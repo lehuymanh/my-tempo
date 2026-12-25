@@ -61,8 +61,24 @@ def main(args: list[str]) -> int:
         ),
         "utf-8",
     )
-    emit({"type": "system", "subtype": "init", "mcp_servers": [{"name": "toeic-speaking"}]})
     mode = os.environ.get("FAKE_CLAUDE_MODE", "grade")
+    server = {"name": "toeic-speaking"}
+    if mode == "mcp_down":
+        server["status"] = "failed"  # what claude -p reports when the MCP server did not start
+    emit({"type": "system", "subtype": "init", "mcp_servers": [server]})
+    if mode == "mcp_down":
+        emit(
+            {
+                "type": "result",
+                "subtype": "success",
+                "is_error": False,
+                "result": "I could not find the grading tools.",
+            }
+        )
+        return 0
+    if mode == "max_turns":
+        emit({"type": "result", "subtype": "error_max_turns", "is_error": True})
+        return 1
     if mode == "hang":
         time.sleep(120)
         return 0

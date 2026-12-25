@@ -4,11 +4,61 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [Chưa phát hành]
 
+### Luyện đề và Xem lại
+- **Màn Xem lại có lưới số câu:** ô xanh là đúng, đỏ là sai, nét đứt là bỏ trống, có chấm ở câu đã đánh dấu; bấm ô là tới câu đó. Lọc được theo Part, kết hợp với Sai, Bỏ trống, Đã đánh dấu. Đoạn văn Part 6–7 chỉ in một lần cho cả cụm câu.
+- **Sửa được lời giải** của từng câu ngay ở Xem lại. Bản sửa lưu trên máy bạn, có nhãn "Bạn sửa", hiện cả trong Sổ lỗi sai và không mất khi lớp cập nhật bài.
+- **Khi Luyện:** chọn nhiều Part cùng lúc; gạch loại đáp án (nút Loại hoặc phím X, không đổi điểm); băng nghe có tốc độ 0,75, 1, 1,15 và nút Tiến 5 giây; lời thoại mở ra sau khi bạn chọn đáp án. Thi thật giữ nguyên như ngày thi.
+- **Đề thiếu lời thoại hoặc chữ:** dán chữ vào ngay ở Xem lại, xem trước rồi điền. Chữ đã có và đáp án không đổi. Cần mở Nhịp bằng biểu tượng Nhịp TOEIC.
+- **Nhờ máy chép lời thoại:** câu nghe có băng mà thiếu lời thoại thì ở Xem lại có nút để máy nghe và chép đúng đoạn đó, chạy ngay trên máy bạn. Chữ chép ra ghi rõ "Máy chép, có thể sai tên riêng và số" cho tới khi bạn nghe lại và xác nhận; lời thoại thật của đề luôn được ưu tiên. Cần bộ máy Nói & Viết và mô hình nghe chữ (khoảng 480 MB, tải một lần); Nhịp không tự tải.
+- Danh sách câu sai hiện luôn lời giải và lời thoại; thẻ đề có dòng nói Thi thật khác Luyện chỗ nào; câu Part 1–2 có dòng nhắc "Chỉ nghe".
+
+### Phòng thi giống máy thi thật
+- **Listening chia đôi màn** như hệ thống thi thử trên máy của IIG: ảnh gọn ở bên trái, các ô (A)–(D) có vòng tròn chọn xếp dọc ở bên phải. Ảnh Part 1 không còn chiếm hết màn và đẩy đáp án xuống dưới; cả câu nằm trong một màn, không phải cuộn.
+- Part 3–4 có hình thì hình đứng yên bên trái, ba câu cuộn riêng bên phải.
+- **Mark item for review** ở góc trái dưới, **Review, Back, Next** ở góc phải dưới. Thanh trên đếm câu trên cả đề ("Question 147 of 200") và số câu đã trả lời. Nút chỉ có khi Luyện (Dừng, Nghe lại, tốc độ) gom ở giữa thanh dưới.
+- **Điện thoại và cửa sổ hẹp:** thanh trên tự xếp thành hai hàng, thanh âm lượng không đè lên nút Thoát; trình đọc màn hình vẫn đọc đủ nhãn.
+- Sửa dòng trạng thái băng: không còn dính vào tiêu đề câu và không kẹt ở "Nghỉ 0 giây" khi băng đã sang câu mới; thông báo có bài mới không còn hiện đè lên phòng thi.
+
+### Từ điển Hình ảnh
+- **Sách 4800 từ:** không vẽ thêm mũi tên chồng lên mũi tên in sẵn trong sách; chọn một từ thì đúng vật của từ đó sáng lên, phần tranh còn lại chỉ tối nhẹ.
+- **Sách Oxford:** đường gấp khúc thay bằng một nét cong mảnh, dừng cách hình một khoảng nhỏ. Chỉ vẽ khi đường ngắn và không đi qua chữ, số hay hình của từ khác; hình ở xa thì ô chữ, hình và số cùng sáng để chỉ chỗ.
+- **Đổi từ êm hơn:** chỗ cũ tắt dần trong khi chỗ mới sáng dần, nét nối chạy từ chữ tới hình; trang không còn chớp sáng. Mức chuyển động "nhẹ" và "tắt" vẫn được tôn trọng.
+- Viền của từ Oxford ôm trọn cả dòng nghĩa và vừa đúng bề rộng chữ; bỏ nhãn tên từ đè lên chữ bên cạnh.
+
+### Nói & Viết
+- **Luyện nối tiếp nhiều đề:** chọn 2–10 đề Speaking hoặc Writing ở thư viện rồi làm lần lượt. Phòng luyện ghi "Đề 2 trên 5"; nộp xong bạn bấm Sang đề tiếp theo hoặc Dừng ở đây, Nhịp không tự nhảy. Rời trang rồi quay lại vẫn làm tiếp được, tới khi đóng thẻ trình duyệt.
+- **Danh sách đề lên đầu trang;** phần thêm đề gọn thành nút Thêm đề. Kéo thả tệp vào bất cứ đâu trên trang đều nhận.
+- Đổi tên, Xuất gói đề, Tách đề, Xoá đề nằm trong menu Khác của mỗi đề, xa nút Làm bài. Nút bị mờ có dòng lý do ngay bên dưới.
+- **Chữ dễ hiểu hơn:** "mốc" thành "chỗ bắt đầu câu"; có lời giải thích ngắn bộ máy Nói & Viết là gì.
+- **Nhận xét đáng tin hơn:** trợ lý AI chấm bài phải trích đúng chữ bạn đã nói hoặc viết, trích sai thì Nhịp trả lại để sửa. Đề Speaking từ video được so đúng với chữ của đề.
+- **Bài luyện vài câu không còn bị quy ra điểm 0–200** và không đè lên điểm của đề đủ câu gần nhất.
+- **Ngày làm bài Nói & Viết được tính vào chuỗi ngày** và số ngày có học. Mở phiên mà chưa làm câu nào thì không tính.
+- Chấm bằng Claude Code báo rõ khi hết giờ, hết lượt hay công cụ chấm không chạy. Chấm phát âm không bỏ cả câu khi một bước phụ bị hỏng.
+- Sửa lỗi: tiếng bíp không còn làm kẹt phòng luyện khi trình duyệt tạm dừng âm thanh; lưu tự đánh giá hỏng thì báo lỗi thay vì hiện dấu tích; sửa chỗ bắt đầu câu trong lúc đang lưu không còn bị báo nhầm là đã lưu.
+
+### Ghi chép, chép chính tả và màn đầu
+- **Đọc theo từng câu:** chấm xong một câu chép chính tả là nói theo và nghe lại giọng mình được ngay, không phải chép hết bài.
+- **Màn chào trên điện thoại gọn hơn;** "Nếu–Thì" ở trang chủ và Cài đặt thành "lời hẹn", "Điểm đầu vào" thành "Điểm lúc bắt đầu".
+- Trang Ghi chép và Chép chính tả lúc còn trống chỉ hiện những nút cần để bắt đầu. Ô Chủ đề và Thẻ có nhãn nhìn thấy.
+- Chữ nhỏ nhất trong ứng dụng là 12 px. Thông báo lỗi hoặc thông báo hiện lâu có nút đóng.
+
+### Giao diện
+- **Hỏi trước khi mất dữ liệu:** xoá nháp bài Viết, bỏ ảnh của bạn ở thẻ từ và xoá tự đánh giá nay hỏi lại, nút xoá màu đỏ. Bỏ lời giải hay lời thoại bạn đã sửa, xoá liên kết của buổi học thì có nút **Hoàn tác**.
+- Rời bài đã tự lưu không còn hiện nút đỏ như thể sắp mất bài. Hộp "Bỏ lần thi này?" có hai nút khác chữ nhau. Xoá tệp đính kèm, khôi phục sao lưu nói rõ mất gì, giữ lại gì.
+- **Chuyển cảnh êm hơn:** hộp hỏi và ảnh phóng to mờ dần khi đóng; trang Hôm nay không còn nháy hai lần. Phòng thi và phòng luyện vẫn đứng yên.
+- **Nút và chữ:** nút giọng Mỹ, Anh to bằng các nút bên cạnh; lời giải ngay sau khi chấm, câu phân biệt Thi thật với Luyện, ghi chú và cụm từ trên thẻ từ to hơn.
+
 ### Trợ lý AI đáng tin hơn
+- **Cô gửi đáp án sau thì trợ lý viết được lời giải** cho đúng các câu vừa có đáp án, cả khi chỉ dùng MCP (công cụ mới `nhip_set_explain`; `nhip_get_session` báo câu nào còn thiếu). Lời giải đã có được giữ nguyên; câu chưa có đáp án thì không viết trước. Bộ đo có thêm kịch bản S17 cho việc này.
 - **Tự bắt đáp án chép sai:** mỗi lần trợ lý sửa buổi học, đáp án ghi là lấy từ tài liệu được so ngay với khoá trong tệp gốc. Khác khoá thì báo lỗi; không so được thì nói rõ là chưa so.
 - **Qua MCP** (Claude Desktop…): trợ lý được nhắc viết lời giải ngay khi lưu bài, và thẻ từ mới có ví dụ làm lộ đáp án bài tập thì tự bỏ ví dụ đó.
 - **Thêm bài nhanh hơn:** chỉ thêm nội dung thì trợ lý chạy kiểm nội dung và đối chiếu tệp gốc, không chạy cả bộ kiểm thử của ứng dụng.
 - **Bộ đo (eval):** S7 kiểm được việc hỏi lại; tách "bị chặn quyền" với "làm sai"; thêm kịch bản S16 cho đường MCP.
+
+### Kiểm thử và phát hành
+- **Sửa lỗi cập nhật và gỡ trên Windows:** Nhịp đang chạy từ đường dẫn tên ngắn của Windows (dạng `NGUYEN~1`) nay được nhận ra và tắt trước khi chép hoặc xoá tệp. Lỗi có từ trước, bài kiểm Windows mới bật trên GitHub tìm ra.
+- GitHub nay tự mở Nhịp trên trình duyệt thật (Ubuntu) và chạy các bài kiểm riêng của Windows cho mỗi thay đổi.
+- Bản phát hành chờ bài kiểm cài đặt trên macOS đạt ở đúng nội dung được gắn tag; khi GitHub không cấp được máy Mac thì có cách phát hành có chủ đích (`docs/kiem-thu-cai-dat.md`).
 
 ## [2.9.0] — 2026-12-24
 

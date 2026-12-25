@@ -99,7 +99,7 @@
   position: absolute;
   top: 0;
   transform: translateX(-50%);
-  font-size: 0.6875rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--ink-2);
   white-space: nowrap;
@@ -186,7 +186,7 @@
 .subnav__badge {
   min-width: 18px; height: 18px; padding: 0 5px;
   border-radius: var(--r-pill); background: var(--warn-soft); color: var(--warn);
-  font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; text-align: center;
+  font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; text-align: center;
 }
 .subnav__badge--neutral { background: var(--surface-3); color: var(--ink-2); }
 .subnav__link[aria-current="page"] .subnav__badge--neutral { background: var(--accent-soft); color: var(--accent-text); }
@@ -228,7 +228,7 @@
 }
 
 .week-dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.week-dot { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 0.6875rem; color: var(--ink-3); }
+.week-dot { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--ink-3); }
 .week-dot i {
   width: 100%;
   max-width: 34px;
@@ -309,6 +309,8 @@
 }
 @media (max-width: 860px) { .welcome { grid-template-columns: 1fr; padding: var(--sp-6); } .welcome h1 { font-size: var(--fs-3xl); } }
 @media (max-width: 520px) { .welcome { padding: var(--sp-5); } .welcome h1 { font-size: var(--fs-2xl); } }
+/* gy-lan-dau-1: trên điện thoại ba bước đứng sau nút nên đẩy việc học đầu xuống; bước đầu đã có ở #/bat-dau. */
+@media (max-width: 640px) { .welcome__steps { display: none; } }
 
 /* ---------- Lịch ---------- */
 .cal-toolbar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
@@ -366,7 +368,7 @@
   gap: 5px;
   padding: 3px 6px;
   border-radius: 5px;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   line-height: 1.3;
   min-width: 0;
@@ -382,7 +384,7 @@
 .cal__event--planned { background: var(--accent-soft); color: var(--accent-text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
 .cal__event--missed { background: var(--warn-soft); color: var(--warn); text-decoration: line-through; }
 .cal__event--off { background: var(--surface-3); color: var(--ink-3); }
-.cal__marks { margin-top: auto; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 0.6875rem; color: var(--ink-3); }
+.cal__marks { margin-top: auto; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: var(--fs-xs); color: var(--ink-3); }
 .cal__marks span { display: inline-flex; align-items: center; gap: 3px; }
 .cal__marks svg { width: 12px; height: 12px; }
 .cal__marks .due { color: var(--accent-text); }
@@ -659,7 +661,7 @@
   border-radius: var(--r-sm);
   background: var(--surface-2);
   border-left: 2.5px solid var(--accent);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--ink-2);
   overflow-wrap: anywhere;
@@ -900,6 +902,7 @@
 }
 .feedback--ok { background: var(--accent-soft); }
 .feedback--bad { background: var(--danger-soft); }
+.feedback .prose { font-size: var(--fs-md); }   /* lời giải ngay sau khi chấm: chữ để đọc, bằng cỡ phương án */
 .feedback__title { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 4px; }
 .feedback__title svg { width: 18px; height: 18px; }
 .feedback--ok .feedback__title { color: var(--accent-text); }
@@ -1584,6 +1587,7 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   min-width: 0;
 }
 .note-props__item svg { flex: none; }
+.note-props__lbl { flex: none; white-space: nowrap; } /* gy-ghi-chep-2: nhãn nhìn thấy, vẫn đọc được khi ô đã có chữ */
 .segmented--sm button {
   min-height: 28px;
   padding: 0 9px;
@@ -2415,8 +2419,8 @@ dialog.mm-lightbox-dialog::backdrop {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 28px;
-  min-width: 28px;
+  min-height: 32px;
+  min-width: 32px;
   padding: 0 var(--sp-2);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-sm);
@@ -2425,6 +2429,9 @@ dialog.mm-lightbox-dialog::backdrop {
   font: 600 var(--fs-xs)/1 var(--font-sans);
   cursor: pointer;
   transition: transform var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+@media (pointer: coarse) {
+  .ab-loop__btn { min-height: 40px; min-width: 40px; }
 }
 .ab-loop__btn:active:not(:disabled) { transform: scale(0.97); }
 .ab-loop__btn:disabled { opacity: 0.48; cursor: not-allowed; }
@@ -2524,6 +2531,7 @@ dialog.mm-lightbox-dialog::backdrop {
 }
 .skill-row__label { display: inline-flex; align-items: center; min-height: 24px; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
 .skill-row__score { font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.skill-row__score small { font-size: var(--fs-xs); font-weight: 400; color: var(--ink-3); }
 .skill-row__detail { font-size: var(--fs-xs); color: var(--ink-3); overflow-wrap: anywhere; }
 .roi-links {
   display: flex;
@@ -2899,7 +2907,8 @@ dialog.mm-lightbox-dialog::backdrop {
   border-color: transparent;
   background: transparent;
 }
-/* Tô sáng từ đang chọn: trang tối dịu, chỉ còn sáng ô chữ, vùng hình và con số (lỗ khoét trong mặt nạ SVG) */
+/* Tô sáng từ đang chọn: trang tối dịu, chỉ còn sáng ô chữ, vùng hình và con số (lỗ khoét mềm mép trong mặt nạ SVG).
+   Tranh 4800 có vật nhỏ hơn khung: khung tranh tối nhẹ, ô chữ và vật sáng hẳn. */
 .vd-spot {
   position: absolute;
   inset: 0;
@@ -2908,6 +2917,11 @@ dialog.mm-lightbox-dialog::backdrop {
   pointer-events: none;
   animation: vd-spot-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+/* Đổi từ trên cùng trang: độ tối giữ nguyên, vùng sáng cũ tắt dần trong khi vùng mới sáng dần (không chớp sáng cả trang) */
+.vd-spot.is-switch { animation: none; }
+.vd-spot__out { opacity: 0; }
+.vd-spot.is-switch .vd-spot__in { animation: vd-spot-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.vd-spot.is-switch .vd-spot__out { animation: vd-spot-in 180ms ease-out reverse both; }
 .vd-spot__dim { fill: var(--vd-spot-dim); }
 @keyframes vd-spot-in { from { opacity: 0; } to { opacity: 1; } }
 .vd-frame {
@@ -2917,28 +2931,26 @@ dialog.mm-lightbox-dialog::backdrop {
   pointer-events: none;
   animation: vd-spot-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-/* Đường nối vuông góc từ ô từ tới hình: nét mảnh, viền sáng vừa đủ tách khỏi tranh */
+/* Đường nối cong mềm từ ô từ tới hình: nét mảnh cùng màu nhấn, nét trắng mảnh bên dưới tách khỏi tranh */
 .vd-link {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  animation: vd-spot-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-.vd-link__halo,
-.vd-link__line { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.vd-link__halo { stroke: var(--vd-spot-halo); stroke-width: 4px; }
-.vd-link__line { stroke: var(--vd-focus-line); stroke-width: 1.75px; }
-.vd-link__arrow { fill: var(--vd-focus-line); }
+.vd-link__halo, .vd-link__line { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.vd-link__halo { stroke: var(--vd-spot-halo); stroke-width: 4.5px; }
+.vd-link__line { stroke: var(--accent); stroke-width: 2px; }
 .vd-spot-box {
   position: absolute;
-  border: 1.5px solid var(--vd-focus-line);
+  border: 1.5px solid var(--accent);
   border-radius: 6px;
   box-shadow: 0 0 0 1px var(--vd-spot-halo);
   pointer-events: none;
   animation: vd-spot-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+/* Thẻ tên chỉ khi ô chữ của từ không nằm trên trang này (hình ở trang đối diện) */
 .vd-spot-box__tag {
   position: absolute;
   left: -1.5px;
@@ -2947,7 +2959,7 @@ dialog.mm-lightbox-dialog::backdrop {
   max-width: 220px;
   padding: 1px 7px;
   border-radius: 6px;
-  background: var(--vd-focus-line);
+  background: var(--accent);
   color: var(--vd-spot-tag-ink);
   font: 600 12px/1.5 var(--font-sans);
   white-space: nowrap;
@@ -2958,12 +2970,22 @@ dialog.mm-lightbox-dialog::backdrop {
 /* Vùng hình sát mép trên của trang: thẻ tên nằm trong khung */
 .vd-spot-box.is-top .vd-spot-box__tag { bottom: auto; top: 3px; left: 3px; margin: 0; }
 .vd-nospot { display: flex; align-items: center; gap: 6px; margin: 0; }
-:root[data-motion="off"] .vd-spot,
-:root[data-motion="off"] .vd-spot-box,
-:root[data-motion="off"] .vd-frame,
-:root[data-motion="off"] .vd-link { animation: none; }
+/* Đường vẽ dần từ chữ tới hình (nét SVG, chỉ một nét nhỏ) rồi hiện đầu mũi tên; số trên tranh Oxford nảy nhẹ một lần (chỉ mức đầy đủ).
+   Mức nhẹ chỉ mờ vào; mức tắt và giảm chuyển động hiện ngay (trạng thái gốc đã là trạng thái cuối). */
+@keyframes vd-link-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes vd-mark-pop { 0% { scale: 1; } 45% { scale: 1.22; } 100% { scale: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .vd-link__wipe { stroke-dasharray: 1; animation: vd-link-draw 260ms cubic-bezier(0.4, 0, 0.2, 1) 40ms both; }
+  :root:not([data-motion="off"]) .vd-link__head { animation: vd-spot-in 90ms ease-out 260ms both; }
+  :root:not([data-motion="subtle"]):not([data-motion="off"]) .vd-mark.is-selected { animation: vd-mark-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) 140ms both; }
+  :root[data-motion="subtle"] .vd-link { animation: vd-spot-in 160ms ease-out both; }
+  :root[data-motion="subtle"] :is(.vd-link__wipe, .vd-link__head) { animation: none; }
+}
+:root[data-motion="off"] :is(.vd-spot, .vd-spot.is-switch .vd-spot__in, .vd-spot.is-switch .vd-spot__out, .vd-spot-box, .vd-frame) { animation: none; }
+/* Vẽ lại mà vẫn từ đó (thêm vào sổ, ẩn nghĩa…): đứng yên */
+.vd-canvas.is-still :is(.vd-spot, .vd-spot-box, .vd-frame, .vd-link, .vd-link__wipe, .vd-link__head, .vd-mark) { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  .vd-spot, .vd-spot-box, .vd-frame, .vd-link { animation: none; }
+  :is(.vd-spot, .vd-spot.is-switch .vd-spot__in, .vd-spot.is-switch .vd-spot__out, .vd-spot-box, .vd-frame) { animation: none; }
 }
 .vd-hotspot__dot {
   position: absolute;
@@ -3626,3 +3648,4 @@ dialog.mm-lightbox-dialog::backdrop {
 .hist-part__max { font-size: var(--fs-sm); font-weight: 500; color: var(--ink-3); margin-left: 2px; }
 .sw-overview { display: flex; flex-direction: column; gap: var(--sp-4); }
 .sw-ov-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--sp-4); }
+.dict-shadow--inline { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--sp-2); } /* gy-chep-2: khung Đọc theo một câu, dưới kết quả */

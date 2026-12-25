@@ -26,10 +26,13 @@
   function toast(message, opts = {}) {
     const type = opts.type || 'ok';
     const iconName = type === 'error' ? 'alert' : type === 'info' ? 'info' : 'check';
-    const el = toElement(html`<div class="toast toast--${type}">${TA.icon(iconName)}<span>${message}</span>${opts.action ? html`<button type="button">${opts.action.label}</button>` : ''}</div>`);
+    const duration = opts.timeout || (opts.action ? 6000 : 2800);
+    // GY-NV-2: thông báo hiện lâu hoặc báo lỗi có nút đóng, để không che khu chọn tệp suốt cả chục giây
+    const closable = type === 'error' || duration > 4000;
+    const el = toElement(html`<div class="toast toast--${type}">${TA.icon(iconName)}<span>${message}</span>${opts.action ? html`<button type="button" data-toast-action>${opts.action.label}</button>` : ''}${closable ? html`<button type="button" class="toast__close" aria-label="Đóng thông báo">${TA.icon('x')}</button>` : ''}</div>`);
     host().appendChild(el);
     let removed = false;
-    let remaining = opts.timeout || (opts.action ? 6000 : 2800);
+    let remaining = duration;
     let startedAt = 0;
     let hideTimer = 0;
     let hovered = false;
@@ -76,8 +79,9 @@
       });
     }
     if (opts.action) {
-      el.querySelector('button').addEventListener('click', () => { opts.action.run(); remove(); });
+      el.querySelector('[data-toast-action]').addEventListener('click', () => { opts.action.run(); remove(); });
     }
+    if (closable) el.querySelector('.toast__close').addEventListener('click', remove);
     schedule();
     return remove;
   }
@@ -194,6 +198,18 @@
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 
+  // ---------- Đóng hộp <dialog> ----------
+  const DISMISS_MS = 180; // dài hơn 160 ms mờ dần trong css/components.css (dialog:not([open]))
+  /**
+   * Đóng rồi gỡ một hộp <dialog>. close() chạy ngay: trang hết bị chặn, tiêu điểm trở về; chỉ phần hình còn lại để mờ dần rồi mới gỡ.
+   * Mức chuyển động "tắt" thì gỡ ngay.
+   */
+  function dismiss(dlg) {
+    if (dlg.open !== false && typeof dlg.close === 'function') dlg.close();
+    if (!TA.motion || TA.motion.reduced()) { dlg.remove(); return; }
+    setTimeout(() => dlg.remove(), DISMISS_MS);
+  }
+
   // ---------- Hộp xác nhận ----------
   /**
    * → Promise<boolean>. choices (tuỳ chọn): [{ name, label, hint?, checked? }] hiện thành ô tick dưới lời nhắn; khi đó bấm
@@ -225,8 +241,7 @@
         if (done) return;
         done = true;
         if (off) off();
-        dlg.close();
-        dlg.remove();
+        dismiss(dlg);
         resolve(v);
       };
       if (TA.bus) off = TA.bus.on('route:change', (p) => { if (!p || p.path !== path0) finish(false); });
@@ -369,5 +384,5 @@
 
   const canSpeak = () => !!TA.speech && TA.speech.canSpeak();
 
-  TA.ui = { toast, panel, confirm, formValues, validate, autosize, speak, speakFrom, speakNote, canSpeak, announce };
+  TA.ui = { toast, panel, confirm, dismiss, formValues, validate, autosize, speak, speakFrom, speakNote, canSpeak, announce };
 })(window.TA);

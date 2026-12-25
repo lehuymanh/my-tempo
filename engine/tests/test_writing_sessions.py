@@ -118,7 +118,7 @@ def grade_for(q: int, score: int, confidence: str = "high") -> dict:
         "limitations": [],
         "feedback_vi": {
             "strengths": ["Đúng ngữ pháp"],
-            "issues": [{"quote": "reads", "problem": "Thì", "fix": "is reading"}],
+            "issues": [{"quote": "", "problem": "Thì", "fix": "is reading"}],
             "practice": [],
         },
         "corrected_en": "A man is reading.",
@@ -198,3 +198,21 @@ def test_writing_history_lists_every_session_not_just_50(client: TestClient):
     for _ in range(52):
         assert client.post("/api/writing/sessions", json={"exam_id": EXAM}).status_code == 200
     assert len(client.get("/api/writing/sessions").json()) == 52
+
+
+def test_save_grade_rejects_a_quote_not_in_the_answer(client: TestClient):
+    from toeic_grader.writing_sessions import WritingGradeError
+
+    store = client.app.state.writing
+    sid = client.post("/api/writing/sessions", json={"exam_id": EXAM}).json()["session_id"]
+    client.put(
+        f"/api/writing/sessions/{sid}/answers/1",
+        json={"answer": "A man is reading on a bench.", "active_s": 5},
+    )
+    client.post(f"/api/writing/sessions/{sid}/finish")
+    bad = grade_for(1, 2)
+    bad["feedback_vi"]["issues"][0]["quote"] = "A man are reading"
+    with pytest.raises(WritingGradeError, match=r"A man are reading.*not in the learner"):
+        store.save_grade(sid, 1, bad, "mcp", None)
+    bad["feedback_vi"]["issues"][0]["quote"] = "a MAN is   reading, on"  # same words, other form
+    assert store.save_grade(sid, 1, bad, "mcp", None)["graded_questions"] == [1]

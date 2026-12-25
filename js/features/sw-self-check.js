@@ -318,13 +318,13 @@
         try {
           const saved = await TA.sw.api.put(endpointFor(kind, sessionId, q), payload);
           selfChecksMap[q] = saved;
-          if (TA.ui) TA.ui.toast(`Đã lưu tự đánh giá câu ${q}.`, { tone: 'ok' });
+          if (TA.ui) TA.ui.toast(`Đã lưu tự đánh giá câu ${q}.`, { type: 'ok' });
           if (typeof onChange === 'function') onChange();
         } catch (err) {
           saveBtn.disabled = false;
           const msg = err && err.message ? err.message : 'Không lưu được tự đánh giá.';
           if (st) st.textContent = msg;
-          if (TA.ui) TA.ui.toast(msg, { tone: 'error' });
+          if (TA.ui) TA.ui.toast(msg, { type: 'error' });
         }
         return;
       }
@@ -333,6 +333,8 @@
       if (delBtn) {
         const q = Number(delBtn.dataset.swScDel);
         if (!q) return;
+        const ok = await TA.ui.confirm({ title: `Xoá tự đánh giá câu ${q}?`, message: 'Mức tự chấm và ghi chú của câu này bị xoá, không lấy lại được.', confirmLabel: 'Xoá', danger: true });
+        if (!ok) return;
         delBtn.disabled = true;
         try {
           await TA.sw.api.del(endpointFor(kind, sessionId, q));
@@ -341,7 +343,7 @@
           if (typeof onChange === 'function') onChange();
         } catch (err) {
           delBtn.disabled = false;
-          if (TA.ui) TA.ui.toast(err && err.message ? err.message : 'Không xoá được tự đánh giá.', { tone: 'error' });
+          if (TA.ui) TA.ui.toast(err && err.message ? err.message : 'Không xoá được tự đánh giá.', { type: 'error' });
         }
       }
     });

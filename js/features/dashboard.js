@@ -91,19 +91,19 @@
           <div class="hero__meta">
             ${exam ? html`<span>${TA.icon('cap')}${exam.days > 0 ? `Còn ${exam.days} ngày đến kỳ thi` : exam.days === 0 ? 'Hôm nay là ngày thi' : 'Kỳ thi đã qua'}</span>` : html`<a href="#/settings">${TA.icon('cap')}Đặt ngày thi</a>`}
             <span>${TA.icon('target')}Mục tiêu ${target} điểm</span>
-            <span>${TA.icon('flame')}${TA.stats.streak(state, today)} ngày liên tục</span>
-            <span class="hero__rhythm${tp.done ? ' is-done' : ''}">${TA.icon(tp.done ? 'check' : 'clock')}${tp.done ? `Đã giữ nhịp hôm nay (~${tp.minutes} phút)` : `Nhịp tối thiểu: ${tp.minMinutes} phút`}</span>
+            <span data-hero-streak>${TA.icon('flame')}${TA.stats.streak(state, today, TA.sw && TA.sw.activityDays ? TA.sw.activityDays() : [])} ngày liên tục</span>
+            <span class="hero__rhythm${tp.done ? ' is-done' : ''}">${TA.icon(tp.done ? 'check' : 'clock')}${tp.done ? `Đã giữ nhịp hôm nay (~${tp.minutes} phút)` : `Mỗi ngày ít nhất ${tp.minMinutes} phút`}</span>
           </div>
           <div class="habit-bar">
             <span class="habit-bar__text">${hb.cue && hb.action
-              ? html`<b>Nếu–Thì:</b> Khi ${hb.cue}, tôi sẽ ${hb.action} (${hb.minMinutes} phút).`
-              : 'Kế hoạch Nếu–Thì giúp giữ nhịp học đều mà không phụ thuộc ý chí.'}</span>
-            <button type="button" class="btn btn--sm${hb.cue && hb.action ? ' btn--ghost' : ''}" data-action="edit-habit">${hb.cue && hb.action ? 'Sửa' : html`${TA.icon('clock')}Đặt Nếu–Thì`}</button>
+              ? html`<b>Lời hẹn:</b> Khi ${hb.cue}, tôi sẽ ${hb.action} (${hb.minMinutes} phút).`
+              : 'Hẹn trước một việc quen thuộc để nhớ học, ví dụ: sau bữa tối thì ôn thẻ 5 phút.'}</span>
+            <button type="button" class="btn btn--sm${hb.cue && hb.action ? ' btn--ghost' : ''}" data-action="edit-habit">${hb.cue && hb.action ? 'Sửa' : html`${TA.icon('clock')}Đặt lời hẹn`}</button>
           </div>
           <ol class="today-list">${items}</ol>
         </div>
         <aside class="score-card" aria-label="Điểm số và cột mốc">
-          <div class="row"><span class="stat__label">${latest?.date ? `Thi thử gần nhất · ${U.fmtDate(latest.date, 'short')}` : 'Điểm đầu vào'}</span></div>
+          <div class="row"><span class="stat__label">${latest?.date ? `Thi thử gần nhất · ${U.fmtDate(latest.date, 'short')}` : 'Điểm lúc bắt đầu'}</span></div>
           <div class="score-card__value">${latest ? html`<span data-count-score="${latest.value}">${latest.value}</span>` : '—'}<small>/ 990${latest?.date ? ' · ước tính' : ''}</small></div>
           ${latest ? html`
             <div class="score-track">
@@ -225,6 +225,9 @@
       if (!swSummaryEnabled()) return;
       TA.sw.fetchSummary({ days: 7, today }).then((swSummary) => {
         if (!el.isConnected) return;
+        // Ngày làm Nói & Viết vừa tải về: cập nhật chuỗi ngày ở đầu trang
+        const heroStreak = document.querySelector('[data-hero-streak]');
+        if (heroStreak) heroStreak.innerHTML = `${TA.icon('flame')}${TA.stats.streak(state, today, TA.sw.activityDays())} ngày liên tục`;
         const roiSlot = el.querySelector('[data-roi-slot]');
         const skillsSlot = el.querySelector('[data-skills-slot]');
         if (roiSlot && TA.stats && typeof TA.stats.roiCoach === 'function') {
@@ -370,14 +373,14 @@
     render({ state, today }) {
       return html`<section class="card" aria-labelledby="c-title">
         <div class="card__head"><h2 class="card__title" id="c-title">Nhịp học 17 tuần</h2>
-          <span class="card__hint">${TA.stats.activeDays(state, 30, today)}/30 ngày gần nhất có học</span></div>
+          <span class="card__hint">${TA.stats.activeDays(state, 30, today, TA.sw && TA.sw.activityDays ? TA.sw.activityDays() : [])}/30 ngày gần nhất có học</span></div>
         <div data-heatmap style="overflow-x:auto"></div>
         <div class="legend" style="margin-top:10px"><span>Ít</span><span class="legend__scale">${[0, 1, 2, 3, 4].map((i) => html`<i style="background:var(--heat-${i})"></i>`)}</span><span>Nhiều</span><span class="muted" style="margin-left:auto">Học ngắn mà đều đặn nhớ lâu hơn học dồn</span></div>
       </section>`;
     },
     mount(el, { state, today, ctx }) {
       const box = el.querySelector('[data-heatmap]');
-      if (box) ctx.cleanup(TA.viz.heatmap(box, { counts: TA.stats.activityByDay(state), weeks: 17, end: today, unit: 'hoạt động' }));
+      if (box) ctx.cleanup(TA.viz.heatmap(box, { counts: TA.stats.activityByDay(state, TA.sw && TA.sw.activityDays ? TA.sw.activityDays() : []), weeks: 17, end: today, unit: 'hoạt động' }));
     },
   });
 
@@ -414,9 +417,9 @@
       </label>
       <div class="callout callout--quiet small" data-habit-preview></div>
     </form>`;
-    const foot = html`<button type="button" class="btn btn--ghost" data-close>Huỷ</button><button type="submit" form="habit-form" class="btn btn--primary">Lưu kế hoạch</button>`;
+    const foot = html`<button type="button" class="btn btn--ghost" data-close>Huỷ</button><button type="submit" form="habit-form" class="btn btn--primary">Lưu lời hẹn</button>`;
     TA.ui.panel({
-      title: 'Kế hoạch Nếu–Thì',
+      title: 'Lời hẹn học mỗi ngày',
       body,
       foot,
       onMount(el, api) {
@@ -456,7 +459,7 @@
             s.settings.onboarded = true;
           });
           api.close();
-          TA.ui.toast('Đã lưu kế hoạch Nếu–Thì');
+          TA.ui.toast('Đã lưu lời hẹn');
         });
       },
     });
@@ -485,7 +488,7 @@
         </div>
         <p style="margin-top:16px"><strong>Bạn đã có tài liệu chưa?</strong> <a href="#/tai-len">Có, gửi tệp cho AI soạn bài</a> · <a href="#/tai-len?tim=1">Chưa, nhờ AI tìm đề</a></p>
         ${full ? html`<p class="xs muted" style="margin-top:12px">Dữ liệu mẫu có thể xoá bất cứ lúc nào trong Cài đặt.</p>` : ''}
-        ${full && !(TA.storage && TA.storage.mode === 'server') ? html`<div style="margin-top:16px">${V.callout(html`<strong>Sổ này nằm riêng trong trình duyệt.</strong> Khi mở thẳng tệp index.html, Nhịp dùng một bộ dữ liệu khác với khi mở bằng biểu tượng Nhịp TOEIC. Nếu bạn đã học bằng biểu tượng đó, hãy mở lại bằng biểu tượng: từ vựng và bài học vẫn còn nguyên ở đó. <a href="#/settings#du-lieu">Xem Cài đặt → Dữ liệu</a>`, { icon: 'info' })}</div>` : ''}
+        ${full && !(TA.storage && TA.storage.mode === 'server') ? html`<p class="xs muted" style="margin-top:8px"><strong>Sổ này nằm riêng trong trình duyệt.</strong> Khi mở thẳng tệp index.html, Nhịp dùng một bộ dữ liệu khác với khi mở bằng biểu tượng Nhịp TOEIC. Nếu bạn đã học bằng biểu tượng đó, hãy mở lại bằng biểu tượng: từ vựng và bài học vẫn còn nguyên ở đó. <a href="#/settings#du-lieu">Xem Cài đặt → Dữ liệu</a></p>` : ''}
       </div>
       <ol class="welcome__steps">
         <li><div><b>Làm thử 8 câu</b><p class="small muted">Biết ngay đúng sai và vì sao. Câu sai được giữ lại để luyện.</p></div></li>
@@ -534,7 +537,9 @@
       if (ctx.animate && TA.motion && (typeof TA.motion.isFull === 'function' ? TA.motion.isFull() : !TA.motion.reduced())) {
         const scoreEl = root.querySelector('[data-count-score]');
         if (scoreEl) TA.motion.countUp(scoreEl, Number(scoreEl.dataset.countScore), { duration: 240 });
-        if (typeof TA.motion.stagger === 'function') TA.motion.stagger(root, '[data-widget]');
+        // Trang đang mờ vào cả khối (View Transition, page--static) thì thôi: hai lớp chồng nhau trông như nháy hai lần
+        const faded = !!(root.classList && root.classList.contains('page--static'));
+        if (!faded && typeof TA.motion.stagger === 'function') TA.motion.stagger(root, '[data-widget]');
       }
       ctx.on('click', '[data-action="new-session"]', () => TA.forms.session());
       ctx.on('click', '[data-action="new-word"]', () => TA.forms.vocab());

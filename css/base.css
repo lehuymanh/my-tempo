@@ -41,6 +41,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button, a, summary, [role="button"], label.check { touch-action: manipulation; }
 a { color: var(--accent-text); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+/* gy-lan-dau-3: <small> mặc định nhỏ hơn 80% chữ quanh nó, trong dòng 13 px còn 10,8 px; không cho dưới 12 px. */
+small { font-size: max(0.8em, var(--fs-xs)); }
 @media (hover: hover) and (pointer: fine) {
   a:hover { text-decoration-thickness: 2px; }
 }
@@ -160,7 +162,7 @@ p { margin: 0; text-wrap: pretty; }
 .brand__sub {
   display: block;
   font-family: var(--font-sans);
-  font-size: 0.6875rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   color: var(--ink-3);
   letter-spacing: 0.02em;
@@ -208,7 +210,7 @@ p { margin: 0; text-wrap: pretty; }
   border-radius: var(--r-pill);
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 0.6875rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 18px;
@@ -243,6 +245,7 @@ p { margin: 0; text-wrap: pretty; }
 }
 .save-state[data-state="saving"] .save-state__dot,
 .save-state[data-state="offline"] .save-state__dot { background: var(--warn); animation: save-pulse 1.2s var(--ease-out) infinite; }
+.is-focus .save-state[data-state="saving"] .save-state__dot { animation: none; }   /* đang ôn, làm bài: chỉ mất kết nối mới nhấp nháy */
 .save-state[data-state="synced"] .save-state__dot,
 .save-state[data-state="saved"] .save-state__dot { background: var(--accent); }
 .save-state[data-state="error"] .save-state__dot { background: var(--danger); }
@@ -302,7 +305,7 @@ p { margin: 0; text-wrap: pretty; }
   padding: 6px 2px;
   border-radius: var(--r-sm);
   color: var(--ink-3);
-  font-size: 0.6875rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   text-decoration: none;
   border: 0;
@@ -479,6 +482,7 @@ p { margin: 0; text-wrap: pretty; }
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+:root[data-motion="off"] dialog::backdrop { transition: none; }
 :root[data-motion="off"] .flash--flip,
 :root[data-motion="off"] .skeleton::after {
   animation: none !important;
@@ -491,6 +495,7 @@ p { margin: 0; text-wrap: pretty; }
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  dialog::backdrop { transition: none; }
   .flash--flip,
   .skeleton::after {
     animation: none !important;

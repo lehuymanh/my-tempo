@@ -52,19 +52,24 @@ class GradeStore:
             raise SessionNotFound(session_id)
         return row  # type: ignore[no-any-return]
 
-    def questions(self, session_id: str) -> list[int]:
-        conn = self._connect()
+    def questions(self, session_id: str, conn: sqlite3.Connection | None = None) -> list[int]:
+        """`conn`: reuse an open connection (the caller closes it) instead of opening one."""
+        own = conn is None
+        conn = conn or self._connect()
         try:
             self._session_row(conn, session_id)
             rows = conn.execute(
                 "SELECT q FROM items WHERE session_id = ? ORDER BY q", (session_id,)
             ).fetchall()
         finally:
-            conn.close()
+            if own:
+                conn.close()
         return [int(r["q"]) for r in rows]
 
-    def _score(self, session_id: str, raw: int) -> tuple[dict[str, Any], str]:
-        qs = self.questions(session_id)
+    def _score(
+        self, session_id: str, raw: int, conn: sqlite3.Connection | None = None
+    ) -> tuple[dict[str, Any], str]:
+        qs = self.questions(session_id, conn)
         if len(qs) == len(QUESTIONS):
             est = scale.estimate(raw)
             return est.as_dict(), est.text()
@@ -84,8 +89,11 @@ class GradeStore:
             conn.close()
         return [int(r["q"]) for r in rows]
 
-    def grades(self, session_id: str) -> dict[int, dict[str, Any]]:
-        conn = self._connect()
+    def grades(
+        self, session_id: str, conn: sqlite3.Connection | None = None
+    ) -> dict[int, dict[str, Any]]:
+        own = conn is None
+        conn = conn or self._connect()
         try:
             self._session_row(conn, session_id)
             rows = conn.execute(
@@ -94,7 +102,8 @@ class GradeStore:
                 (session_id,),
             ).fetchall()
         finally:
-            conn.close()
+            if own:
+                conn.close()
         return {
             int(r["q"]): {
                 "grade": json.loads(r["grade_json"]),
@@ -106,18 +115,22 @@ class GradeStore:
             for r in rows
         }
 
-    def summary(self, session_id: str) -> dict[str, Any] | None:
-        conn = self._connect()
+    def summary(
+        self, session_id: str, conn: sqlite3.Connection | None = None
+    ) -> dict[str, Any] | None:
+        own = conn is None
+        conn = conn or self._connect()
         try:
             self._session_row(conn, session_id)
             row = conn.execute(
                 "SELECT * FROM session_summaries WHERE session_id = ?", (session_id,)
             ).fetchone()
         finally:
-            conn.close()
+            if own:
+                conn.close()
         if row is None:
             return None
-        score, text = self._score(session_id, int(row["raw_total"]))
+        score, text = self._score(session_id, int(row["raw_total"]), None if own else conn)
         return {
             "summary": json.loads(row["summary_json"]),
             "score": score,
@@ -161,23 +174,23 @@ class GradeStore:
                 "WHERE s.learner_id = ? ORDER BY s.created_at DESC LIMIT ?",
                 (learner_id, max(1, min(int(limit), 50))),
             ).fetchall()
+            out = []
+            for r in rows:
+                grades = self.grades(r["id"], conn)
+                summ = self.summary(r["id"], conn)
+                out.append(
+                    {
+                        "session_id": r["id"],
+                        "exam_title": r["exam_title"] or r["test_id"],
+                        "taken_at": r["created_at"],
+                        "graded_at": r["graded_at"],
+                        "raw_total": int(r["raw_total"]),
+                        "scaled_range": summ["score"]["scaled_range"] if summ else None,
+                        "item_points": {q: score_points(g["grade"]) for q, g in grades.items()},
+                    }
+                )
         finally:
             conn.close()
-        out = []
-        for r in rows:
-            grades = self.grades(r["id"])
-            summ = self.summary(r["id"])
-            out.append(
-                {
-                    "session_id": r["id"],
-                    "exam_title": r["exam_title"] or r["test_id"],
-                    "taken_at": r["created_at"],
-                    "graded_at": r["graded_at"],
-                    "raw_total": int(r["raw_total"]),
-                    "scaled_range": summ["score"]["scaled_range"] if summ else None,
-                    "item_points": {q: score_points(g["grade"]) for q, g in grades.items()},
-                }
-            )
         return out
 
     # --- writing ------------------------------------------------------------------------

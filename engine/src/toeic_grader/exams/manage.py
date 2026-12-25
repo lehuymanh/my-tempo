@@ -83,7 +83,7 @@ def rename(entry: ExamEntry, title: str) -> str:
         path = timing_path_for(entry.video)
         if not path.is_file():
             raise ManageRejected(
-                "Đề chưa có file mốc. Mở Xem & sửa đề để đánh dấu mốc trước rồi đổi tên.", 409
+                "Đề chưa được đánh dấu chỗ bắt đầu câu. Đánh dấu trước rồi đổi tên.", 409
             )
     with timing_lock:  # a background auto split may be merging into the same timing file
         try:

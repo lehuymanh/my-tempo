@@ -183,7 +183,9 @@ def exam_board(video: Path, split: dict[str, Any] | None = None) -> dict[str, An
     for q in QUESTIONS:
         item = items.get(q)
         if not item or not item.get("play"):
-            cells.append({"q": q, "level": "missing", "reasons": ["chưa có mốc"], "notes": []})
+            cells.append(
+                {"q": q, "level": "missing", "reasons": ["chưa có chỗ bắt đầu"], "notes": []}
+            )
             continue
         gaps = _content_gaps(item)
         level = "review" if gaps else "ok"

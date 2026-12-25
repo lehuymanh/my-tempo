@@ -229,11 +229,14 @@ def score(
         if w.measured and len(w.variants) > 1:
             choice[wi] = _best_variant(logp, w, word_span[wi], vocab, blank, variants)
     if any(choice.values()):
-        units, owner = _units(words, choice, vocab, variants)
-        res = _viterbi(logp, units, blank)
-        if res is None:
-            return None
-        spans = _spans(res[1], len(units))
+        units2, owner2 = _units(words, choice, vocab, variants)
+        res2 = _viterbi(logp, units2, blank)
+        if res2 is None:
+            # The realignment failed: keep the first pass and its dictionary pronunciations.
+            choice = {}
+        else:
+            units, owner, res = units2, owner2, res2
+            spans = _spans(res[1], len(units))
 
     symbols = {i: s for s, i in vocab.items()}
     inverse = _inverse_symbols()

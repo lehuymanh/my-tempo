@@ -4,6 +4,10 @@
 # Biến CI (GitHub tự đặt) làm `npm run check` luôn chạy pytest của engine/; test e2e cần Chromium nên được bỏ qua.
 # Chạy cả Windows và Ubuntu: test cài đặt trên Mac (tools/mac/) cần bash/chmod nên chỉ thật sự chạy ngoài Windows;
 # Ubuntu rẻ hơn máy Mac nhiều mà vẫn bắt được lỗi của script cài kiểu Unix.
+# Sau `npm run check`: chân Windows chạy riêng bốn test chỉ chạy thật trên Windows (NHIP_TEST_WINDOWS=1: PowerShell, Thùng rác,
+# tên ngắn 8.3, OCR WinRT); chân Ubuntu chạy giao diện thật qua trình duyệt (tools/ui-smoke.py, tools/features-e2e.py).
+# Biến NHIP_TEST_WINDOWS chỉ đặt ở bước riêng, không ở cấp job: đặt rộng sẽ đổi hành vi của `npm run check`.
+# Test OCR cần gói ngôn ngữ tiếng Anh của Windows: nếu máy chạy thiếu và trượt vì đó, bỏ tools/tests/extract.test.mjs khỏi dòng lệnh.
 name: Kiểm tra
 
 on:
@@ -41,3 +45,36 @@ jobs:
         run: uv sync --locked
       - name: Kiểm tra (build, test Nhịp, pytest engine)
         run: npm run check
+      - name: Test chạy thật trên Windows (PowerShell, Thùng rác, tên 8.3, OCR WinRT)
+        if: runner.os == 'Windows'
+        env:
+          NHIP_TEST_WINDOWS: '1'
+        run: node --test tools/tests/setup-dung-windows.test.mjs tools/tests/an-toan-du-lieu.test.mjs tools/tests/extract.test.mjs
+      # data/content.js và content/sessions/ không nằm trong git: bản sạch phải chép bài mẫu rồi build trước features-e2e.py.
+      - name: Bài mẫu cho giao diện (content/examples vào content/sessions, rồi build)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p content/sessions
+          cp -r content/examples/* content/sessions/
+          npm run build
+      # Ảnh runner Ubuntu thường có sẵn Google Chrome: hai script tự nhận (channel chrome). Chỉ khi không có mới tải Chromium
+      # của Playwright (đã nằm trong nhóm dev của engine, không thêm dependency vào sản phẩm).
+      - name: Trình duyệt (chỉ khi runner không có sẵn Chrome hoặc Edge)
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v google-chrome >/dev/null && ! command -v microsoft-edge >/dev/null; then
+            engine/.venv/bin/python -m playwright install --with-deps chromium
+          fi
+      - name: Giao diện (ui-smoke) và tính năng (features-e2e) qua trình duyệt thật
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        run: |
+          engine/.venv/bin/python tools/ui-smoke.py
+          engine/.venv/bin/python tools/features-e2e.py --json "$RUNNER_TEMP/features-e2e.json"
+      - name: Lưu kết quả giao diện lúc trượt
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: giao-dien-ubuntu
+          path: ${{ runner.temp }}/features-e2e.json
+          if-no-files-found: ignore

@@ -554,6 +554,19 @@ def flow_exam_keyboard(run: Run) -> str:
         said = page.evaluate("() => [...document.querySelectorAll('[aria-live], [role=status]')].map((e) => e.textContent).join(' | ')")
         if picked != ["1"] or "Đã chọn B" not in said:
             raise AssertionError(f"mũi tên rồi Enter phải chọn B và báo; đã chọn {picked}, báo {said[:160]!r}")
+        # Thanh trên ở điện thoại và cửa sổ hẹp: không nút nào bị ô khác đè (bấm đúng giữa nút phải trúng nút đó)
+        size = page.viewport_size
+        for width in (320, 360, 390, 700, 960):
+            page.set_viewport_size({"width": width, "height": 700})
+            page.wait_for_timeout(120)
+            covered = page.evaluate("""() => [...document.querySelectorAll('.exam-bar button')].filter((b) => {
+              const r = b.getBoundingClientRect();
+              return !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+            }).map((b) => b.textContent.trim())""")
+            if covered:
+                raise AssertionError(f"thanh trên phòng thi rộng {width} px: nút bị che {covered}")
+        page.set_viewport_size(size)
+        page.wait_for_timeout(120)
         page.locator('[data-cmd="ask"]').first.focus()
         page.keyboard.press("Enter")
         page.locator("[data-exam-dialog]").wait_for(timeout=3000)
@@ -684,6 +697,56 @@ def room_narrow(run: Run, exam_id: str) -> None:
         page.close()
 
 
+def flow_sw_queue(run: Run) -> str:
+    """Luyện nối tiếp (#/sw/practice): chọn 2 đề sẵn sàng ở thư viện, đổi thứ tự, vào phòng thấy "Đề 1 trên 2",
+    bỏ một đề, rồi vào phòng theo đường cũ (không cờ queue) không thấy nhãn nào. Không nộp bài (đồng hồ thật)."""
+    page = run.page
+    page.evaluate("() => { try { sessionStorage.clear(); } catch {} }")
+    run.go("#/sw", 700)
+    page.locator("[data-sw-exam-list]").wait_for(timeout=15000)
+    toggle = page.locator("[data-sw-pick-toggle]")
+    toggle.click()
+    boxes = page.locator("[data-sw-pick]:not([disabled])")
+    if boxes.count() < 2:
+        toggle.click()  # không đủ 2 đề sẵn sàng: bỏ qua, không phải lỗi của tính năng
+        return "bỏ qua: thư viện chưa có 2 đề sẵn sàng"
+    ids = page.eval_on_selector_all("[data-sw-pick]:not([disabled])", "els => els.map((e) => e.dataset.swPick)")[:2]
+    start = page.locator("[data-sw-pick-start]")
+    if not start.is_disabled():
+        raise AssertionError("nút Bắt đầu phải tắt khi chưa chọn đề nào")
+    for i in ids:
+        page.locator(f'[data-sw-pick="{i}"]').check()
+    if "Đã chọn 2 đề" not in page.inner_text("[data-sw-pick-count]"):
+        raise AssertionError("thanh dưới phải ghi Đã chọn 2 đề")
+    start.click()
+    page.locator("[data-sw-queue-item]").first.wait_for(timeout=8000)
+    if page.locator("[data-sw-queue-item]").count() != 2:
+        raise AssertionError("trang #/sw/practice phải liệt kê 2 đề")
+    page.locator(f'[data-sw-queue-down="{ids[0]}"]').click()
+    first = page.eval_on_selector("[data-sw-queue-item]", "e => e.dataset.swQueueItem")
+    if first != ids[1]:
+        raise AssertionError("đổi thứ tự không có hiệu lực")
+    page.locator("[data-sw-queue-go]").click()
+    page.locator("[data-sw-queue-pos]:not([hidden])").wait_for(timeout=15000)
+    label = page.inner_text("[data-sw-queue-pos]")
+    if label != "Đề 1 trên 2":
+        raise AssertionError(f"nhãn phòng luyện sai: {label!r}")
+    run.go("#/sw/practice", 600)
+    page.locator(f'[data-sw-queue-remove="{ids[0]}"]').click()
+    if page.locator("[data-sw-queue-item]").count() != 1:
+        raise AssertionError("bỏ đề không có hiệu lực")
+    first_id = page.eval_on_selector("[data-sw-queue-item]", "e => e.dataset.swQueueItem")
+    kind_path = f"#/sw/writing/{quote(first_id, safe='')}/practice" if first_id.startswith("writing:") else f"#/sw/speaking/{quote(first_id, safe='')}"
+    run.go(kind_path, 900)  # đường cũ: một đề, không cờ queue
+    if page.locator("[data-sw-queue-pos]:not([hidden])").count():
+        raise AssertionError("vào phòng theo đường cũ không được hiện nhãn nối tiếp")
+    run.go("#/sw/practice", 600)
+    page.locator("[data-sw-queue-clear]").click()
+    page.locator("dialog[open] button[value=ok]").click()
+    page.locator("[data-sw-queue-empty]").wait_for(timeout=5000)
+    return "chọn 2 đề, đổi thứ tự, phòng hiện Đề 1 trên 2, bỏ đề, đường cũ không đổi, xoá danh sách"
+
+
 def flow_sw(run: Run, engine: bool) -> str:
     run.go("#/sw", 500)
     st = sw_status(run)
@@ -738,6 +801,8 @@ def flow_sw(run: Run, engine: bool) -> str:
             run.go(f"#/sw/writing/{wr_exam['id']}?self=1", 600)
             visited_rooms.append("writing")
 
+    queue_note = flow_sw_queue(run)
+
     # Kiểm nút Khởi động lại bộ máy trên #/sw
     run.go("#/sw", 500)
     restart_btn = run.page.locator('#app-main [data-sw-restart]')
@@ -756,7 +821,7 @@ def flow_sw(run: Run, engine: bool) -> str:
         if not restarted_ok:
             raise AssertionError("bấm Khởi động lại bộ máy nhưng không quay về ready trong 60s")
 
-    return f"bộ máy {st.get('version') or ''} sẵn sàng; /api/sw/sessions {code}; rooms={visited_rooms}; restart={restarted_ok}"
+    return f"bộ máy {st.get('version') or ''} sẵn sàng; /api/sw/sessions {code}; rooms={visited_rooms}; restart={restarted_ok}; nối tiếp: {queue_note}"
 
 
 def flow_chaos(run: Run, ctx) -> str:

@@ -169,7 +169,7 @@
       </nav>
       <section class="card card--roomy stack sw-status sw-status--offline">
         <h1 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để luyện Writing</h1>
-        <p class="small muted">Phòng luyện Writing cần máy chủ cục bộ của Nhịp để tải đề và lưu bài viết vào bộ máy Python.</p>
+        <p class="small muted">Phòng luyện Writing cần máy chủ cục bộ của Nhịp để tải đề và lưu bài viết vào bộ máy Nói &amp; Viết (phần mềm chạy trên máy bạn để nghe và chấm).</p>
         <div class="row-wrap sw-status__actions">
           <a class="btn btn--sm" href="#/sw">${TA.icon('chevron-left')}Về Nói &amp; Viết</a>
         </div>
@@ -184,6 +184,7 @@
           <div class="sw-room__bar-left">
             <a class="btn btn--ghost btn--sm" href="#/sw" data-sw-wr-exit>${TA.icon('chevron-left')}Thoát</a>
             <div class="sw-room__heading">
+              <span class="xs sw-queue-pos" data-sw-queue-pos hidden></span>
               <strong class="sw-room__title" data-sw-wr-heading>TOEIC Writing</strong>
               <span class="xs muted" data-sw-wr-sub>Đang tải đề…</span>
             </div>
@@ -270,6 +271,7 @@
       const directionsOff = ctx.query && ctx.query.directions === '0';
       const selfParam = ctx.query && ctx.query.self === '1';
       const $ = (sel) => root.querySelector(sel);
+      const inQueue = Boolean(TA.swQueueUi && TA.swQueueUi.join(examId, ctx.query, root)); // luyện nối tiếp: "Đề 2 trên 5"
 
       let alive = true;
       let runState = 'loading'; // loading | ready | starting | running | saving | done | error
@@ -366,7 +368,7 @@
               title: 'Rời phòng luyện Writing?',
               message: runState === 'running'
                 ? 'Đồng hồ vẫn chạy và bài viết chưa nộp. Bản nháp vẫn được giữ cục bộ, nhưng phiên làm bài hiện tại sẽ dừng.'
-                : 'Còn câu chưa lưu lên bộ máy. Bài viết vẫn nằm trong bản nháp trên máy này: lần sau mở đề, chọn “Khôi phục nháp” để lấy lại.',
+                : 'Còn câu chưa lưu. Bài viết vẫn nằm trong bản nháp trên máy này: lần sau mở đề, chọn “Khôi phục nháp” để lấy lại.',
               confirmLabel: 'Rời phòng luyện',
               cancelLabel: 'Ở lại',
               danger: true,
@@ -402,7 +404,7 @@
       };
 
       const setSaveLabel = (text) => {
-        if (saveStateEl) saveStateEl.textContent = text || '';
+        if (saveStateEl) saveStateEl.textContent = runState === 'done' ? '' : (text || '');
       };
 
       function activeSeconds(q) {
@@ -537,7 +539,7 @@
             <ul class="sw-start-bullets small">
               <li>Thời gian chuẩn TOEIC: <strong>Câu 1–5</strong> chung 8 phút (tự chia 96 giây/tranh khi luyện câu lẻ), <strong>Câu 6</strong> 10 phút, <strong>Câu 7</strong> 10 phút, <strong>Câu 8</strong> 30 phút.</li>
               <li>Câu 1–5 qua lại tự do bằng <strong>Back / Next</strong>. Từ câu 6 trở đi, rời phần là không quay lại được.</li>
-              <li>Tự đếm từ theo thời gian thực, tự lưu nháp cục bộ trên máy và lưu về bộ máy Python mỗi 5 giây.</li>
+              <li>Tự đếm từ theo thời gian thực, tự lưu nháp cục bộ trên máy và lưu về bộ máy Nói &amp; Viết (phần mềm chạy trên máy bạn để nghe và chấm) mỗi 5 giây.</li>
             </ul>
 
             ${drafted.length ? html`
@@ -577,11 +579,14 @@
             </div>
 
             <div class="row-wrap sw-start-actions">
-              <button type="button" class="btn btn--primary" data-sw-wr-begin ${selectedQs.size ? '' : 'disabled'}>
+              <button type="button" class="btn btn--primary" data-sw-wr-begin ${selectedQs.size ? '' : html` disabled aria-describedby="sw-wr-begin-why"`}>
                 ${TA.icon('play')}${selectedQs.size === items.length ? 'Bắt đầu làm đủ 8 câu' : `Bắt đầu luyện ${selectedQs.size} câu`}
               </button>
-              <a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>
+              ${inQueue
+                ? html`<a class="btn btn--ghost" href="#/sw/practice">${TA.icon('chevron-left')}Về danh sách nối tiếp</a>`
+                : html`<a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>`}
             </div>
+            ${selectedQs.size ? '' : html`<p class="xs muted" id="sw-wr-begin-why" data-sw-wr-begin-why>Chưa chọn câu nào. Chọn ít nhất một câu ở khung chọn câu.</p>`}
           </section>`);
         if (focusSel) {
           const again = stageEl.querySelector(focusSel) || stageEl.querySelector('[data-sw-wr-begin]');
@@ -997,7 +1002,7 @@
                 <section class="card card--roomy stack" role="alert" data-sw-wr-finish-failed>
                   <h2 class="card__title sw-error-text">${TA.icon('alert')}Chưa nộp được bài Writing</h2>
                   <p class="small">${(err && (err.userMessage || err.message)) || 'Lỗi kết nối.'}</p>
-                  <p class="small muted">Bài viết đã được lưu lên bộ máy, không mất gì. Bấm <strong>Nộp lại</strong> khi bộ máy sẵn sàng, hoặc mở <strong>Bài đã làm</strong> → bài này → <strong>Nộp bài với phần đã lưu</strong> để nộp sau.</p>
+                  <p class="small muted">Bài viết đã được lưu, không mất gì. Bấm <strong>Nộp lại</strong> khi bộ máy Nói &amp; Viết (phần mềm chạy trên máy bạn để nghe và chấm) sẵn sàng, hoặc mở <strong>Bài đã làm</strong> → bài này → <strong>Nộp bài với phần đã lưu</strong> để nộp sau.</p>
                   <div class="row-wrap">
                     <button type="button" class="btn btn--primary btn--sm" data-sw-wr-retry-finish>${TA.icon('repeat')}Nộp lại</button>
                     <a class="btn btn--sm" href="#/sw/writing-review/${encodeURIComponent(sessionId)}">Xem bài đã lưu</a>
@@ -1014,8 +1019,16 @@
           if (!alive) return;
           clearLocalDraft(examId, qs);
           runState = 'done';
+          const reviewPath = `/sw/writing-review/${encodeURIComponent(sessionId)}`;
+          if (inQueue && TA.swQueueUi.finish({ examId, sessionId, stageEl, reviewHref: reviewPath })) {
+            setHeading(exam.title, 'Đã nộp bài viết');
+            setPhase('Đã nộp', 'outline');
+            setSaveLabel('');
+            TA.ui.toast('Đã nộp bài Writing.');
+            return;
+          }
           TA.ui.toast('Đã nộp bài Writing.');
-          TA.router.navigate(`/sw/writing-review/${encodeURIComponent(sessionId)}`, { replace: true });
+          TA.router.navigate(reviewPath, { replace: true });
         } catch (err) {
           if (!alive) return;
           runState = 'error';
@@ -1059,7 +1072,7 @@
         const offline = other.some(([, a]) => !a.problem || a.problem === 'retry');
         stageEl.innerHTML = String(html`
           <section class="card card--roomy stack" role="alert" data-sw-wr-unsaved>
-            <h2 class="card__title sw-error-text">${TA.icon('alert')}Có câu chưa lưu được lên bộ máy</h2>
+            <h2 class="card__title sw-error-text">${TA.icon('alert')}Có câu chưa lưu được</h2>
             ${long.map(([q]) => html`<p class="small">${tooLongNote(q)}</p>`)}
             ${other.map(([q, a]) => html`<p class="small">Câu ${q}: ${a.error || 'lỗi kết nối'}</p>`)}
             <p class="small muted">Bài viết vẫn giữ nguyên trong trình duyệt và trong bản nháp trên máy này.${offline ? html` Nếu Nhịp đã tắt, bấm biểu tượng <strong>Nhịp TOEIC</strong> để mở lại rồi bấm Lưu lại.` : ''}</p>
@@ -1083,14 +1096,14 @@
         setSaveLabel('');
         setNote('');
         const submitted = sessionLost === 'submitted';
-        setHeading(exam.title, submitted ? 'Bài này đã được nộp' : 'Bài làm không còn trên bộ máy');
+        setHeading(exam.title, submitted ? 'Bài này đã được nộp' : 'Bài làm không còn trên máy');
         setPhase(submitted ? 'Đã nộp ở nơi khác' : 'Bài đã bị xoá', 'danger');
         stageEl.innerHTML = String(html`
           <section class="card card--roomy stack" role="alert" data-sw-wr-lost="${submitted ? 'submitted' : 'gone'}">
             <h2 class="card__title sw-error-text">${TA.icon('alert')}${submitted ? 'Bài này đã được nộp ở nơi khác' : 'Bài làm này đã bị xoá'}</h2>
             <p class="small">${submitted
               ? 'Lượt làm bài đã được nộp (có thể ở tab khác) nên không sửa thêm được.'
-              : html`Lượt làm bài không còn trên bộ máy (có thể vừa bị xoá ở tab khác hoặc trong <strong>Bài đã làm</strong>), nên không lưu tiếp được.`}</p>
+              : html`Lượt làm bài không còn trên máy (có thể vừa bị xoá ở tab khác hoặc trong <strong>Bài đã làm</strong>), nên không lưu tiếp được.`}</p>
             <p class="small muted">Bài viết của bạn vẫn còn trong bản nháp trên máy này. Bấm <strong>Làm lại với bản nháp</strong> để mở lượt mới có sẵn chữ đã viết.</p>
             <div class="row-wrap">
               ${submitted ? html`<a class="btn btn--primary btn--sm" href="#/sw/writing-review/${encodeURIComponent(sessionId)}">Xem bài đã nộp</a>` : ''}
@@ -1129,7 +1142,9 @@
         renderStartScreen();
       });
       ctx.on('change', '[data-sw-wr-restore]', (e, el) => { restoreDraft = Boolean(el.checked); });
-      ctx.on('click', '[data-sw-wr-clear-draft]', () => {
+      ctx.on('click', '[data-sw-wr-clear-draft]', async () => {
+        const ok = await confirmUntil({ title: 'Xoá nháp cũ?', message: 'Phần bạn đã viết của đề này chỉ lưu trên máy bạn, xoá rồi không lấy lại được.', confirmLabel: 'Xoá nháp', cancelLabel: 'Giữ lại', danger: true });
+        if (!ok) return;
         clearLocalDraft(examId);
         restoreDraft = false;
         TA.ui.toast('Đã xoá bản nháp cục bộ.');
@@ -1198,12 +1213,13 @@
               ${TA.sw.engineInstallHint(err && (err.userMessage || err.message)) ? html`<p class="small muted">${TA.sw.engineInstallHint(err && (err.userMessage || err.message))}</p>` : ''}
               <div class="row-wrap">
                 <button type="button" class="btn btn--primary btn--sm" data-sw-wr-reload>${TA.icon('repeat')}Thử lại</button>
-                <a class="btn btn--ghost btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+                ${inQueue ? TA.swQueueUi.errorActions() : html`<a class="btn btn--ghost btn--sm" href="#/sw">Về Nói &amp; Viết</a>`}
               </div>
             </section>`);
         }
       });
       }
+      ctx.on('click', '[data-sw-queue-skip]', () => { if (inQueue) TA.swQueueUi.skip(examId, 'Không tải được đề'); });
       ctx.on('click', '[data-sw-wr-reload]', () => {
         if (runState !== 'error' || exam) return;
         runState = 'ready';

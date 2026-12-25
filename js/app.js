@@ -185,6 +185,31 @@
       if (e.target.closest('[data-khac-sheet]')) khacSheet();
       if (e.target.closest('[data-open-palette]')) TA.palette.open();
     });
+    // Mũi tên, Home, End chuyển giữa các mục của menu đang mở
+    document.addEventListener('keydown', (e) => {
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      const menu = e.target.closest && e.target.closest('.menu:not([hidden])');
+      if (!menu) return;
+      const items = Array.from(menu.querySelectorAll('.menu__item')).filter((i) => !i.disabled);
+      if (!items.length) return;
+      e.preventDefault();
+      const at = items.indexOf(document.activeElement);
+      let next = 0;
+      if (e.key === 'ArrowDown') next = (at + 1) % items.length;
+      else if (e.key === 'ArrowUp') next = at <= 0 ? items.length - 1 : at - 1;
+      else if (e.key === 'End') next = items.length - 1;
+      items[next].focus();
+    });
+    // Tab hoặc click ra ngoài thì đóng menu (focus rời cả nút mở lẫn menu)
+    document.addEventListener('focusin', (e) => {
+      document.querySelectorAll('[data-menu-toggle][aria-expanded="true"]').forEach((t) => {
+        const m = document.getElementById(t.getAttribute('aria-controls'));
+        if (m && !m.contains(e.target) && e.target !== t) {
+          m.hidden = true;
+          t.setAttribute('aria-expanded', 'false');
+        }
+      });
+    });
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       // Đóng menu đang mở, đặt lại aria-expanded và trả focus về nút mở nếu focus đang ở trong menu
@@ -248,6 +273,11 @@
   function announceContent(report) {
     const msg = report && TA.content.summarize(report);
     if (!msg) return;
+    // Đang thi: không chen thông báo vào phòng thi. Thoát hay nộp bài không đổi địa chỉ trang, nên hỏi lại định kỳ tới khi rời phòng thi
+    if (document.querySelector('.exam.is-running')) {
+      setTimeout(() => announceContent(report), 1500);
+      return;
+    }
     const state = TA.store.get();
     // Bài đã làm vừa có đáp án mới: chỉ thẳng tới bài để chấm lại (nút ở màn hình giới thiệu bài)
     const ex = (report.exercisesUpdatedIds || []).map((id) => TA.exercises.get(state, id))

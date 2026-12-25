@@ -186,7 +186,7 @@
     const s = roundTime(sn);
     const e = roundTime(en);
     if (e - s < MIN_SEG_S - EPS) {
-      return { ok: false, error: 'Mốc kết thúc phải sau mốc bắt đầu ít nhất 0,1 giây.' };
+      return { ok: false, error: 'Chỗ kết thúc phải sau chỗ bắt đầu ít nhất 0,1 giây.' };
     }
     const next = cloneDraft(draft);
     const list = next.items[String(q)][kind] || [];
@@ -215,7 +215,7 @@
     const seg = item[kind][idx];
     const [s, e] = edge === 0 ? [value, Number(seg[1])] : [Number(seg[0]), value];
     if (e - s < MIN_SEG_S - EPS) {
-      return { ok: false, error: 'Mốc kết thúc phải sau mốc bắt đầu ít nhất 0,1 giây.' };
+      return { ok: false, error: 'Chỗ kết thúc phải sau chỗ bắt đầu ít nhất 0,1 giây.' };
     }
     const next = cloneDraft(draft);
     next.items[String(q)][kind][idx][edge] = value;
@@ -247,7 +247,7 @@
   function setCountdown(draft, q, kind, time, structure) {
     const nq = Number(q);
     if (!draft || !draft.items || !COUNTDOWNS[kind]) {
-      return { ok: false, error: 'Loại mốc đồng hồ không hợp lệ.' };
+      return { ok: false, error: 'Loại lúc bắt đầu đếm giờ không hợp lệ.' };
     }
     const item = draft.items[String(nq)];
     if (!item) return { ok: false, error: `Không tìm thấy câu ${nq}.` };
@@ -262,7 +262,7 @@
     }
     const tn = Number(time);
     if (!Number.isFinite(tn) || tn < 0) {
-      return { ok: false, error: 'Thời gian mốc đồng hồ không hợp lệ.' };
+      return { ok: false, error: 'Thời gian bắt đầu đếm giờ không hợp lệ.' };
     }
     target[kind] = roundTime(tn);
     if (kind === 'prep_video_start' && Number(target.prep_s) === 0) {
@@ -480,7 +480,7 @@
           const s = Array.isArray(seg) ? Number(seg[0]) : NaN;
           const e = Array.isArray(seg) ? Number(seg[1]) : NaN;
           if (!Number.isFinite(s) || !Number.isFinite(e) || s < 0 || e <= s) {
-            errors.push(`Câu ${q} (${KINDS[kind].label} ${i + 1}): mốc thời gian không hợp lệ.`);
+            errors.push(`Câu ${q} (${KINDS[kind].label} ${i + 1}): thời điểm không hợp lệ.`);
             if (kind === 'play') playValid = false;
           } else {
             sorted.push([s, e]);
@@ -509,11 +509,11 @@
 
       if (item.prep_video_start != null) {
         if (Number(item.prep_s) === 0) {
-          warnings.push(`Câu ${q}: có mốc Chuẩn bị nhưng thời gian chuẩn bị đang là 0s.`);
+          warnings.push(`Câu ${q}: có lúc bắt đầu đếm giờ Chuẩn bị nhưng thời gian chuẩn bị đang là 0s.`);
         } else {
           const pPlan = countdownPlan(item.play.slice(-1), item.prep_video_start, item.prep_s || getSpec(q, structure).prep_s);
           if (!pPlan) {
-            errors.push(`Câu ${q}: mốc Chuẩn bị (${fmtTime(item.prep_video_start)}) phải nằm trong đoạn đề cuối của câu.`);
+            errors.push(`Câu ${q}: lúc bắt đầu đếm giờ Chuẩn bị (${fmtTime(item.prep_video_start)}) phải nằm trong đoạn đề cuối của câu.`);
           } else if (pPlan.cutAt !== null) {
             warnings.push(`Câu ${q}: đồng hồ chuẩn bị trong video dài hơn chuẩn; ứng dụng sẽ dừng ở ${fmtTime(pPlan.cutAt)}.`);
           }
@@ -522,11 +522,11 @@
 
       if (item.reading_video_start != null) {
         if (q !== 8) {
-          warnings.push(`Câu ${q}: mốc Đọc tài liệu chỉ dùng cho câu 8.`);
+          warnings.push(`Câu ${q}: lúc bắt đầu đếm giờ Đọc tài liệu chỉ dùng cho câu 8.`);
         } else {
           const rPlan = countdownPlan(item.play, item.reading_video_start, readingS);
           if (!rPlan) {
-            errors.push(`Câu 8: mốc Đọc tài liệu (${fmtTime(item.reading_video_start)}) phải nằm trong một đoạn đề.`);
+            errors.push(`Câu 8: lúc bắt đầu đếm giờ Đọc tài liệu (${fmtTime(item.reading_video_start)}) phải nằm trong một đoạn đề.`);
           } else if (item.prep_video_start != null && Number(item.prep_s) > 0 && rPlan.segment === item.play.length - 1) {
             errors.push('Câu 8: Đọc tài liệu và Chuẩn bị phải nằm ở hai đoạn đề khác nhau.');
           } else if (rPlan.cutAt !== null) {

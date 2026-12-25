@@ -527,7 +527,7 @@ test('Lỗi 9a-ui: sw-library.js splitJobs cấp module nên rời trang không 
   const { TA } = loadFiles([
     'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/icons.js',
     'js/core/events.js', 'js/core/registry.js', 'js/core/sw.js',
-    'js/domain/sw.js', 'js/features/shared/views.js', 'js/features/sw.js', 'js/features/sw-library.js',
+    'js/domain/sw.js', 'js/domain/sw-queue.js', 'js/features/shared/views.js', 'js/features/sw.js', 'js/features/sw-library.js',
   ], {
     extraGlobals: {
       setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)),
@@ -603,7 +603,7 @@ test('Lỗi 9b-ui: sw-library.js onPaste không cướp Ctrl+V khi focus ở ô 
   const { TA, document } = loadFiles([
     'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/icons.js',
     'js/core/events.js', 'js/core/registry.js', 'js/core/sw.js',
-    'js/domain/sw.js', 'js/features/shared/views.js', 'js/features/sw.js', 'js/features/sw-library.js',
+    'js/domain/sw.js', 'js/domain/sw-queue.js', 'js/features/shared/views.js', 'js/features/sw.js', 'js/features/sw-library.js',
   ]);
   TA.sw = {
     ...TA.sw,

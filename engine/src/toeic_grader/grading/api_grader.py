@@ -174,6 +174,35 @@ def image_block(path: Path) -> dict[str, Any]:
     return {"type": "image", "source": {"type": "base64", "media_type": media, "data": data}}
 
 
+MAX_QUOTE_RETRIES = 3
+QUOTE_FAILED_VI = "Claude trích sai lời bạn, hãy chấm lại câu này"
+_QUOTE_PROBLEM = re.compile(r"^feedback_vi\.issues\[(\d+)\]\.quote: ")
+
+
+def only_quote_errors(problems: list[str]) -> bool:
+    """Every problem is a quote that is not in the learner's words (validate.quote_errors)."""
+    return bool(problems) and all(_QUOTE_PROBLEM.match(p) for p in problems)
+
+
+def blank_quotes(answer: Any, problems: list[str]) -> dict[str, Any] | None:
+    """A copy of the grade with the rejected quotes set to "" (the issue stays, only its
+    highlight goes); None when the answer has no such issues."""
+    if not isinstance(answer, dict):
+        return None
+    issues = (answer.get("feedback_vi") or {}).get("issues")
+    if not isinstance(issues, list):
+        return None
+    out = json.loads(json.dumps(answer))
+    for p in problems:
+        i = int(_QUOTE_PROBLEM.match(p).group(1))  # type: ignore[union-attr]
+        if i >= len(out["feedback_vi"]["issues"]) or not isinstance(
+            out["feedback_vi"]["issues"][i], dict
+        ):
+            return None
+        out["feedback_vi"]["issues"][i]["quote"] = ""
+    return out
+
+
 def ask(
     client: Any,
     model: str,
@@ -187,7 +216,12 @@ def ask(
     usage = Usage()
     messages: list[dict[str, Any]] = [{"role": "user", "content": content}]
     problems: list[str] = []
-    for _ in range(2):
+    answer: Any = None
+    attempt = 0
+    # Two tries; a third only when the last one failed on quotes alone (a quote is a highlight,
+    # not worth losing the whole question for).
+    while attempt < 2 or (attempt < MAX_QUOTE_RETRIES and only_quote_errors(problems)):
+        attempt += 1
         with client.messages.stream(
             model=model,
             max_tokens=MAX_TOKENS,
@@ -203,9 +237,10 @@ def ask(
             return False, ["câu trả lời của Claude quá dài, bị cắt giữa chừng"], usage
         text = next((b.text for b in msg.content if b.type == "text"), "")
         try:
-            problems = accept(json.loads(text))
+            answer = json.loads(text)
+            problems = accept(answer)
         except ValueError:
-            problems = ["Claude không trả về JSON hợp lệ"]
+            answer, problems = None, ["Claude không trả về JSON hợp lệ"]
         if not problems:
             return True, [], usage
         messages += [
@@ -216,6 +251,10 @@ def ask(
                 "exactly these problems and answer again:\n- " + "\n- ".join(problems),
             },
         ]
+    if answer is not None and only_quote_errors(problems):
+        cleaned = blank_quotes(answer, problems)
+        if cleaned is not None and not accept(cleaned):
+            return True, [], usage
     return False, problems, usage
 
 
@@ -396,7 +435,9 @@ class ApiGrader:
                 job.done += 1
                 job.cost_usd += cost
                 if not ok:
-                    job.failed[q] = "; ".join(problems)
+                    job.failed[q] = (
+                        QUOTE_FAILED_VI if only_quote_errors(problems) else "; ".join(problems)
+                    )
                 job.step = f"Đã chấm {job.done}/{job.total - 1} câu"
 
         with ThreadPoolExecutor(max_workers=self.config.grading.max_parallel_requests) as pool:
@@ -509,7 +550,8 @@ class ApiGrader:
                     "The picture file is missing: judge content with low confidence."
                 )
             crit = criteria_for(q)
-            evidence = compact_evidence(self.sessions.evidence(sid, q), self.config.asr.low_conf_p)
+            stored = self.sessions.evidence(sid, q)
+            evidence = compact_evidence(stored, self.config.asr.low_conf_p)
             data = {
                 "q": q,
                 "task": task,
@@ -530,7 +572,7 @@ class ApiGrader:
                 content += [{"type": "text", "text": label}, image_block(path)]
 
             def accept(grade: Any) -> list[str]:
-                errors = validate_item_grade(q, grade)
+                errors = validate_item_grade(q, grade, stored)
                 if not errors:
                     self.grades.save_item_grade(sid, q, grade, "api", model)
                 return errors

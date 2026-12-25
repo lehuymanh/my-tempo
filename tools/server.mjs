@@ -25,6 +25,13 @@
  * GET /api/dict?w=&pos=&online=0|1 → { word, core, online, merged } (docs/luu-tru/ke-hoach-v3.md §A1): core = tra lõi offline
  *   data/tu-dien-loi.js; online = Wiktionary, vi.wiktionary, Datamuse (GỌI MẠNG, chỉ khi online=1: người học bấm "Tra trực
  *   tuyến" hoặc bật trong Cài đặt; đệm trong bảng SQLite dict_cache 180 ngày); merged = khối "dict" đúng schema.
+ * POST /api/mock/fill {sessionId, exerciseId, text, dryRun?} → điền chữ đề, lời đọc Part 1–2, lời thoại Part 3–4, đoạn văn Part 6–7 từ chữ dán
+ *   vào đề thi thử đã dựng (tools/lib/mock.mjs fillMock, cùng lõi với `mock fill`); chỉ chữ (không tệp), không ghi đè, không đụng đáp án; trần 2 MB.
+ * POST /api/mock/transcribe {sessionId, exerciseId, questionId} (C3-12, "Nhờ máy chép lời thoại" ở Xem lại) → { ok, text, seconds, model, qids, no }:
+ *   máy chủ tự tra tệp nghe và khoảng giây của câu từ NỘI DUNG của đề (tools/lib/mock-transcribe.mjs; trình duyệt không gửi đường dẫn hay giây,
+ *   tệp phải nằm trong tai-lieu/), gọi bộ máy Nói & Viết trên 127.0.0.1 (POST /api/exam/transcribe-clip; không bao giờ tải mô hình: thiếu thì 409
+ *   code model_missing). Một việc một lúc (hàng đợi tối đa 4), ngắt kết nối thì dừng. Không ghi gì vào content/ hay data/: chữ chép là bản nháp,
+ *   trang lưu ở lớp phủ trong bản ghi bài của người học. Lỗi: { ok:false, code, error } (engine_missing|engine_starting 503, model_missing 409, too_long 413…).
  * POST /api/mock {date, title, parts?, cau?, docPhut?, source?, time?, key?, sessionId?, dryRun?, files: [{path: 'content/_inbox/<ngày>/<tên>',
  *   role: audio|pdf|image|key, name?}]} → dựng đề thi thử (docs/luu-tru/ke-hoach-v3.md §C2; tools/lib/mock.mjs createMock, cùng lõi với
  *   `node tools/content.mjs mock new`; parts: full|L|R|mini, cau: dải số câu của đề gốc "1-4,7-19,101-115", docPhut: số phút phần Đọc: mini
@@ -98,6 +105,8 @@ const MAX_TX_JSON = 32 * 1024 * 1024;
 const MAX_RESET_JSON = 1024 * 1024;
 // /api/mock chỉ nhận chữ (khoá dán vào, danh sách đường dẫn): thân vài chục KB là nhiều
 const MAX_MOCK_JSON = 1024 * 1024;
+// /api/mock/fill nhận chữ dán của cả đề (đề, lời đọc, lời thoại, đoạn văn: vài trăm KB nhiều nhất); chỉ chữ, không tệp
+const MAX_FILL_JSON = 2 * 1024 * 1024;
 // Lỗi trả trước khi đọc hết thân yêu cầu: thân còn lại lớn hơn mức này (hoặc không rõ cỡ) thì đóng kết nối thay vì đọc bỏ
 const DRAIN_MAX = 64 * 1024 * 1024;
 // Gói sách Từ điển Hình ảnh (.zip, vài chục MB; ảnh webp đã nén nên zip ≈ dữ liệu): ghi luồng vào tệp tạm, trần 300 MB
@@ -180,7 +189,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
   const swDir = path.join(dataDir, 'noi-viet');
   const engine = engineOpts && typeof engineOpts.status === 'function' && typeof engineOpts.start === 'function'
     ? engineOpts
-    : createEngine({ ...(engineOpts || {}), log, env: { TOEIC_DATA_DIR: swDir, TOEIC_CONFIG: path.join(swDir, 'config.toml'), ...((engineOpts && engineOpts.env) || {}) } });
+    : createEngine({ ...(engineOpts || {}), log, env: { TOEIC_DATA_DIR: swDir, TOEIC_CONFIG: path.join(swDir, 'config.toml'), NHIP_MEDIA_ROOT: path.join(root, 'tai-lieu'), ...((engineOpts && engineOpts.env) || {}) } });
   engine.start();
   const rawYoutubeSetup = createYoutubeSetup({ root, engine, log, ...(ytOpts.findUv ? { find: ytOpts.findUv } : {}), ...(ytOpts.run ? { run: ytOpts.run } : {}) });
   let ytSetupRunning = false;
@@ -514,6 +523,11 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       return send(res, r.status, r.body);
     }
     if (p === '/api/sw' || p.startsWith('/api/sw/')) {
+      // Đường chép đoạn nghe nhận đường dẫn tệp: chỉ máy chủ này được gọi (qua /api/mock/transcribe, tự tra tệp từ nội dung của đề)
+      // So sau khi giải mã %xx: bộ máy cũng giải mã trước khi tìm đường, nên "transcribe-cli%70" vẫn tới đúng chỗ đó.
+      let plain;
+      try { plain = decodeURIComponent(p); } catch { return fail(res, 400, 'địa chỉ không hợp lệ'); }
+      if (/^\/api\/sw\/+exam\/+transcribe-clip\/*$/i.test(plain)) return fail(res, 404, 'không có đường này');
       if (!engine.ready()) {
         const st = engine.status();
         throw new HttpError(503, st.state === 'starting' ? 'Bộ máy Nói & Viết đang khởi động' : st.message || 'Bộ máy Nói & Viết chưa chạy', { body: { engine: st } });
@@ -660,6 +674,8 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (p === '/api/word-image' && m === 'GET') return apiWordImage(res, url);
     if (p === '/api/word-image/pick' && m === 'POST') return apiWordImagePick(req, res);
     if (p === '/api/mock' && m === 'POST') return apiMock(req, res);
+    if (p === '/api/mock/fill' && m === 'POST') return apiMockFill(req, res);
+    if (p === '/api/mock/transcribe' && m === 'POST') return apiMockTranscribe(req, res);
     if (p === '/api/visual-dict/import' && m === 'POST') return apiVisualDictImport(req, res);
     if (p === '/api/exam-pack/import' && m === 'POST') return apiExamPackImport(req, res);
     if (p === '/api/exam-pack/export' && m === 'POST') return apiExamPackExport(req, res);
@@ -1102,6 +1118,104 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       if (e instanceof M.MockError) return send(res, e.status || 400, { ok: false, error: e.message, ...(e.code ? { code: e.code } : {}), ...(e.data || {}) });
       throw e;
     }
+  }
+
+  /**
+   * POST /api/mock/fill {sessionId, exerciseId, text, dryRun?} (C3-11): dán chữ của đề vào đề thi thử đã dựng, cùng lõi với
+   * `node tools/content.mjs mock fill` (fillMock). Khác lệnh ở ba chỗ, đều để người học không lỡ tay mất dữ liệu: chỉ nhận chữ dán vào
+   * (không đọc tệp: không có file, ngoaiDuAn), không có overwrite (chữ đã có luôn giữ nguyên; thay chữ là việc của lệnh, khi người học
+   * yêu cầu), đáp án không bao giờ bị đụng (lõi fillMock không sửa đáp án). Cùng hàng đợi với /api/mock; ghi xong thì build để trang nạp lại.
+   */
+  async function apiMockFill(req, res) {
+    const M = await import('./lib/mock.mjs');
+    const len = declaredLength(req);
+    if (len != null && len > MAX_FILL_JSON) throw new HttpError(413, `thân yêu cầu quá lớn (tối đa ${sizeText(MAX_FILL_JSON)})`);
+    const j = await readJson(req, MAX_FILL_JSON);
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return fail(res, 400, 'cần JSON {sessionId, exerciseId, text}');
+    const run = async () => {
+      if (j.overwrite != null) throw new M.MockError('không nhận overwrite: chữ đã có luôn được giữ nguyên (thay chữ bằng lệnh `node tools/content.mjs mock fill --overwrite`)');
+      if (j.file != null || j.ngoaiDuAn != null) throw new M.MockError('chỉ nhận chữ dán vào (text), không nhận tệp');
+      for (const k of ['sessionId', 'exerciseId']) if (typeof j[k] !== 'string') throw new M.MockError(typeof j[k] === 'undefined' ? `thiếu ${k}${k === 'sessionId' ? ' (mã buổi không hợp lệ)' : ''}` : `${k} phải là chữ${k === 'sessionId' ? ' (mã buổi không hợp lệ)' : ''}`);
+      if (typeof j.text !== 'string') throw new M.MockError('text phải là chữ (dán chữ của đề)');
+      if (!j.text.trim()) throw new M.MockError('hãy dán chữ của đề (đề, lời đọc, lời thoại hoặc đoạn văn)');
+      if (j.dryRun !== undefined && typeof j.dryRun !== 'boolean') throw new M.MockError('dryRun phải là true hoặc false');
+      const args = { root, sessionId: j.sessionId, exerciseId: j.exerciseId, text: j.text };
+      // Tính trước: điền dở chữ đề vào đề không có PDF làm dựng nội dung báo lỗi cho cả kho, nên không ghi
+      const plan = M.fillMock({ ...args, dryRun: true });
+      if (plan.breaksBuild && j.dryRun !== true) throw new M.MockError('Đề này chưa có bản in (PDF) nên phải dán đủ chữ của mọi câu trong một lần; dán thiếu thì Nhịp không dựng lại được. Chưa ghi gì vào đề.');
+      const r = j.dryRun === true ? plan : M.fillMock({ ...args, dryRun: false });
+      const built = r.dryRun ? null : await buildContent();
+      return {
+        ok: true, dryRun: r.dryRun, filled: r.filled, transcribed: r.transcribed, scripted: r.scripted, assigned: r.assigned,
+        skipped: r.skipped, unmatched: r.unmatched, notes: r.notes, breaksBuild: r.breaksBuild,
+        built: built ? built.ok : null, ...(built && !built.ok ? { buildError: built.message } : {}),
+      };
+    };
+    const job = mockChain.then(run);
+    mockChain = job.then(() => {}, () => {});
+    try { return send(res, 200, await job); } catch (e) {
+      if (e instanceof M.MockError) return send(res, e.status || 400, { ok: false, error: e.message, ...(e.code ? { code: e.code } : {}) });
+      throw e;
+    }
+  }
+
+  /**
+   * POST /api/mock/transcribe {sessionId, exerciseId, questionId} (C3-12): máy chép lời thoại cho một câu nghe CÓ tệp nghe, CHƯA có lời thoại.
+   * Khác /api/mock/fill: không ghi vào content/, không build, không hàng đợi chung với /api/mock. Chỉ ba mã trong thân yêu cầu; tệp và giây
+   * máy chủ tự tra (mock-transcribe.mjs). Một việc một lúc (Whisper chạy trên CPU của người học); quá TRANSCRIBE_QUEUE_MAX việc chờ thì 429.
+   * Ngắt kết nối (người học rời trang): việc đang chờ bị bỏ, việc đang chạy bị ngắt ở bộ máy.
+   */
+  const TRANSCRIBE_QUEUE_MAX = 4;
+  let transcribeChain = Promise.resolve();
+  let transcribeQueued = 0;
+  async function apiMockTranscribe(req, res) {
+    const M = await import('./lib/mock.mjs');
+    const T = await import('./lib/mock-transcribe.mjs');
+    const j = await readJson(req, 8 * 1024);
+    const reply = (status, code, error) => send(res, status, { ok: false, code, error });
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return reply(400, 'bad_request', 'cần JSON {sessionId, exerciseId, questionId}');
+    const extra = Object.keys(j).filter((k) => !['sessionId', 'exerciseId', 'questionId'].includes(k));
+    if (extra.length) return reply(400, 'bad_request', `không nhận ${extra.map((k) => `"${k.slice(0, 40)}"`).join(', ')}: máy chủ tự tra tệp nghe và thời gian từ nội dung của đề`);
+    if (resetting) return reply(409, 'busy', 'Đang xoá dữ liệu, thử lại sau.');
+    let clip;
+    try { clip = T.resolveClip({ root, sessionId: j.sessionId, exerciseId: j.exerciseId, questionId: j.questionId }); } catch (e) {
+      if (e instanceof M.MockError) return reply(e.status || 400, e.code || 'bad_request', e.message);
+      throw e;
+    }
+    const st = engine.status();
+    if (!engine.ready() || typeof engine.request !== 'function') {
+      if (st.state === 'starting') return reply(503, 'engine_starting', 'Bộ máy Nói & Viết đang khởi động. Chờ một chút rồi bấm lại.');
+      if (st.state === 'missing') return reply(503, 'engine_missing', 'Chưa cài Nói & Viết nên máy chưa chép được. Cài Nói & Viết rồi mở lại Nhịp.');
+      return reply(503, 'engine_down', st.message || 'Bộ máy Nói & Viết chưa chạy. Mở Nói & Viết để khởi động lại.');
+    }
+    if (transcribeQueued >= TRANSCRIBE_QUEUE_MAX) return reply(429, 'queue_full', 'Máy đang chép nhiều đoạn. Chờ xong rồi bấm lại.');
+    const ac = new AbortController();
+    res.once('close', () => { if (!res.writableFinished) ac.abort(); });
+    transcribeQueued += 1;
+    const run = async () => {
+      try {
+        if (ac.signal.aborted) return null;
+        return await engine.request('POST', '/exam/transcribe-clip', { path: clip.file, start: clip.start, ...(clip.end == null ? {} : { end: clip.end }) }, { signal: ac.signal });
+      } finally { transcribeQueued -= 1; }
+    };
+    const job = transcribeChain.then(run);
+    transcribeChain = job.then(() => {}, () => {});
+    let r;
+    try { r = await job; } catch (e) {
+      if (ac.signal.aborted || e.code === 'ABORTED') return undefined;
+      log(`[nhip] chép lời thoại: ${e.code || e.message}`);
+      if (e.code === 'NOT_READY') return reply(503, 'engine_starting', 'Bộ máy Nói & Viết đang khởi động lại. Chờ một chút rồi bấm lại.');
+      return reply(502, 'engine_error', 'Bộ máy Nói & Viết không trả lời. Thử lại sau, hoặc mở Nói & Viết để khởi động lại.');
+    }
+    if (!r || ac.signal.aborted) return undefined;
+    if (r.status === 200 && r.json && typeof r.json.text === 'string') {
+      return send(res, 200, { ok: true, text: r.json.text, seconds: Number(r.json.seconds) || 0, model: String(r.json.model || ''), qids: clip.qids, no: clip.no });
+    }
+    const d = r.json && r.json.detail;
+    if (r.status >= 400 && r.status < 500 && d && typeof d === 'object' && typeof d.code === 'string' && typeof d.message === 'string') return reply(r.status === 499 ? 409 : r.status, d.code, d.message);
+    if (r.status >= 400 && r.status < 500) return reply(400, 'bad_request', 'Yêu cầu chép lời thoại không hợp lệ.');
+    log(`[nhip] chép lời thoại: bộ máy trả ${r.status}`);
+    return reply(502, 'engine_error', 'Bộ máy Nói & Viết gặp lỗi khi chép. Thử lại sau.');
   }
 
   // ---------- Tệp tĩnh ----------
