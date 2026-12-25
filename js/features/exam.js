@@ -1196,11 +1196,12 @@
         else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); t.form.requestSubmit(); }
       });
       ctx.on('click', '[data-review-part]', (e, b) => ctx.setQuery({ part: b.dataset.reviewPart }));
-      // Lưới câu của Xem lại: cuộn tới thẻ câu (id q-<id>); chuyển động giảm hoặc tắt thì nhảy thẳng; thẻ nhận tiêu điểm để bàn phím đi tiếp từ đó
+      // Lưới câu của Xem lại: nhảy tới thẻ câu (id q-<id>) ngay, không cuộn mượt: đề 200 câu dài hàng chục nghìn px nên cuộn mượt mất hơn một giây
+      // (thao tác lặp, chuẩn chuyển động cho phép bỏ), và người chọn giảm chuyển động cũng được như vậy. Thẻ nhận tiêu điểm để bàn phím đi tiếp từ đó
       ctx.on('click', '[data-goto-q]', (e, b) => {
         const card = [...root.querySelectorAll('.exam-answer[data-qid]')].find((el) => el.dataset.qid === b.dataset.gotoQ);
         if (!card) return;
-        card.scrollIntoView({ block: 'start', behavior: TA.motion && !TA.motion.reduced() ? 'smooth' : 'auto' });
+        card.scrollIntoView({ block: 'start', behavior: 'instant' });
         card.focus({ preventScroll: true });
       });
       ctx.on('click', '[data-replay]', (e, b) => {

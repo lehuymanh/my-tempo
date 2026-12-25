@@ -282,7 +282,6 @@ body:has(.exam.is-running) .app-header { display: none; }
    Màu theo trạng thái nhưng không chỉ bằng màu: viền đặc (đúng), viền đậm (sai), viền nét đứt (bỏ trống), cờ (đánh dấu) và chú thích chữ. */
 .xl { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: var(--sp-5); align-items: start; }
 .xl__list { min-width: 0; }
-.xl__list .exam-answer { scroll-margin-top: calc(var(--header-h, 0px) + var(--sp-4)); }
 .xl__list .exam-answer:focus { outline: none; }
 .xl__list .exam-answer:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .xl__nav { position: sticky; top: calc(var(--header-h, 0px) + var(--sp-4)); max-height: calc(100vh - var(--header-h, 0px) - var(--sp-8)); overflow-y: auto; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
