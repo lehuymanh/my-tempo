@@ -1,9 +1,21 @@
 # Đóng gói Nhịp cho Windows (kèm Node.js) và macOS (tự tải Node.js khi cài) tự động (tools/package.mjs), kèm trình cài một
 # tệp Nhip-Setup-<bản>.exe cho Windows (Inno Setup, npm run package -- --setup) đã qua kiểm thử cài → mở → gỡ (tools/setup-e2e.mjs).
-# - Gắn tag phiên bản (vd. git tag v2.1.0 && git push origin v2.1.0): chạy kiểm tra, đóng gói, tạo bản phát hành kèm hai tệp zip.
-#   Tạo bản phát hành trên trang Releases (tag mới khi Publish) cũng được: workflow gắn hai gói vào bản đó.
+# - Gắn tag phiên bản (vd. git tag v2.1.0 && git push origin v2.1.0): đóng gói, rồi phát hành kèm hai tệp zip và trình cài .exe
+#   khi test cài đặt trên macOS đã đạt (xem "Cổng macOS" dưới). Tạo bản phát hành trên trang Releases (tag mới khi Publish) cũng
+#   được: workflow gắn các gói vào bản đó (trang đã có thì chỉ gắn tệp, ghi chú trống mới điền).
 #   Tag có dấu "-" (vd. v2.1.0-rc.1) thành Pre-release.
-# - Chạy tay: tab Actions → "Đóng gói Windows" → Run workflow (chỉ tạo tệp tải về, không phát hành).
+# - Chạy tay: tab Actions → "Đóng gói Windows" → Run workflow. Chọn nhánh thì chỉ tạo tệp tải về (không phát hành).
+#   Chọn đúng tag thì phát hành như khi đẩy tag (dùng để chạy lại có chủ đích).
+# Cổng macOS (phát hành không được trượt macOS mà không ai hay, nhưng cũng không được khoá vĩnh viễn):
+#   1. tra-mac: tìm lượt "Kiểm thử cài đặt" đã đạt (gồm macOS 15 và 26) ở commit có CÙNG CÂY TỆP với commit gắn tag. So theo cây,
+#      không theo SHA, vì commit gộp (merge) có SHA mới mà cây tệp y hệt commit đầu PR đã được kiểm.
+#   2. kiem-mac: chưa có lượt như thế thì chạy test cài đặt trên macOS ngay trong lần phát hành này (macos-15, khoảng 20 phút).
+#   3. phat-hanh: chạy khi gói đã dựng xong VÀ (macOS đã đạt, hoặc test macOS vừa chạy đạt, hoặc người dùng tick "bo-qua-mac").
+#   Runner macOS hay bị huỷ vì hết máy ("The job was not acquired by Runner"): khi đó chỉ kiem-mac huỷ hoặc trượt, phat-hanh bị
+#   bỏ qua, không mất gì. Chạy lại: trang lượt chạy → "Re-run failed jobs" (hoặc `gh run rerun <id> --failed`); gói đã dựng
+#   giữ nguyên trong artifact của lượt đó. Nếu GitHub mãi không cấp máy Mac: Actions → "Đóng gói Windows" → Run workflow, chọn
+#   đúng tag, tick bo-qua-mac (người bấm tự chịu: chỉ dùng khi đã tự thử bản cài trên máy Mac thật).
+# Quyền: mặc định chỉ đọc; chỉ job phat-hanh có quyền ghi bản phát hành (contents: write), và chỉ job này chạm vào bản phát hành.
 # Gói chỉ chứa mã trong kho: bài học, tài liệu lớp, dữ liệu học không nằm trong git nên không bao giờ vào gói.
 name: Đóng gói Windows
 
@@ -11,14 +23,21 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      bo-qua-mac:
+        description: 'Chỉ khi GitHub không cấp được máy Mac: phát hành mà không chờ test macOS (người bấm tự chịu)'
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   dong-goi:
     runs-on: windows-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
@@ -58,11 +77,90 @@ jobs:
         with:
           name: nhip-windows-macos
           path: dist/*
-      - name: Phát hành (chỉ khi gắn tag)
-        if: startsWith(github.ref, 'refs/tags/')
+
+  # Chỉ đọc kết quả có sẵn trên GitHub; lỗi mạng hay API thì coi như "chưa đạt" (kiem-mac sẽ chạy), không làm job trượt.
+  tra-mac:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      da-dat: ${{ steps.tra.outputs.da-dat }}
+    steps:
+      - id: tra
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          da=false
+          cay=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha) || cay=""
+          shas=""
+          if [ -n "$cay" ]; then
+            shas=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/kiem-thu-cai-dat.yml/runs?status=success&per_page=50" --jq '.workflow_runs[].head_sha' | awk '!seen[$0]++') || shas=""
+          fi
+          for sha in $shas; do
+            c=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$sha" --jq .tree.sha 2>/dev/null) || c=""
+            if [ "$c" = "$cay" ]; then
+              da=true
+              echo "macOS đã đạt ở $sha (cùng cây tệp $cay với $GITHUB_SHA)"
+              echo "macOS đã đạt ở \`$sha\` (cùng cây tệp với bản gắn tag): không chạy lại." >> "$GITHUB_STEP_SUMMARY"
+              break
+            fi
+          done
+          if [ "$da" != true ]; then
+            echo "Chưa có lượt kiểm thử cài đặt nào đạt ở cây tệp $cay: chạy test macOS trong lần phát hành này."
+            echo "Chưa có lượt kiểm thử cài đặt nào đạt ở đúng cây tệp: chạy test macOS ngay (kiem-mac)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "da-dat=$da" >> "$GITHUB_OUTPUT"
+
+  # Cùng luồng chính của kiem-thu-cai-dat.yml (job cai-dat) trên một máy macOS Apple Silicon.
+  kiem-mac:
+    needs: tra-mac
+    if: startsWith(github.ref, 'refs/tags/') && needs.tra-mac.outputs.da-dat != 'true' && !inputs.bo-qua-mac
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.12.20"
+          enable-cache: true
+          cache-dependency-glob: engine/uv.lock
+      - name: Python và Playwright cho bước điều khiển trình duyệt
+        working-directory: engine
+        run: uv sync --locked
+      - name: Kiểm thử từ cài đặt đến gỡ cài đặt (macOS)
+        run: node tools/install-e2e.mjs --ci --noi-viet --work "${{ runner.temp }}/install-e2e"
+
+  phat-hanh:
+    needs: [dong-goi, tra-mac, kiem-mac]
+    # always(): kiem-mac bị bỏ qua (đã đạt) hay huỷ (hết máy) đều phải được xét, không để GitHub tự bỏ qua job này.
+    if: >-
+      always() && startsWith(github.ref, 'refs/tags/') && needs.dong-goi.result == 'success' &&
+      (needs.tra-mac.outputs.da-dat == 'true' || needs.kiem-mac.result == 'success' || inputs.bo-qua-mac == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # gh có sẵn trên runner: tải gói của chính lượt này, không cần action ngoài.
+      - name: Tải các gói đã dựng
+        shell: bash
+        run: gh run download "$GITHUB_RUN_ID" --name nhip-windows-macos --dir dist
+      - name: Phát hành
+        shell: bash
         run: |
           cat <<'EOF' > release-notes.md
           **Windows:** tải `Nhip-Setup-….exe` rồi nhấp đúp (không cần giải nén, không cần quyền quản trị). Bấm **Cài đặt**, xong bấm **Xong** là Nhịp mở; từ lần sau bấm lối tắt **Nhịp TOEIC**. Gỡ: Cài đặt → Ứng dụng → Nhịp TOEIC. Cách cũ vẫn dùng được: tải `Nhip-…-windows-x64.zip`, giải nén rồi nhấp đúp `Cai-dat-Nhip.cmd`.
