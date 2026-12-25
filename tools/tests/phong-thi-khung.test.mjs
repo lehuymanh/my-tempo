@@ -276,15 +276,28 @@ test('Có nội dung lớp mới lúc đang thi: thông báo chờ tới khi r�
   let running = true;
   const ctx = vm.createContext({
     document: { querySelector: (sel) => (sel === '.exam.is-running' && running ? {} : null) },
-    window: { addEventListener: (ev, fn, opt) => waits.push({ ev, fn, once: !!(opt && opt.once) }) },
+    setTimeout: (fn, ms) => waits.push({ fn, ms }),
     TA: { content: { summarize: () => '1 bài mới' }, store: { get: () => ({ sessions: [], exercises: [] }) }, exercises: { get: () => null }, exam: {}, router: {}, ui: { toast: (m) => toasts.push(m) } },
   });
   const announce = vm.runInContext(`${body}\nannounceContent`, ctx);
   announce({ changed: true, sessionsAdded: ['s1'], sessionsUpdated: [], sessionsLinked: [], exercisesUpdatedIds: [] });
   assert.deepEqual(toasts, [], 'đang thi: chưa báo');
-  assert.deepEqual(waits.map((w) => [w.ev, w.once]), [['hashchange', true]]);
-  running = false;
-  waits[0].fn();
+  assert.equal(waits.length, 1, 'hẹn hỏi lại');
+  waits.shift().fn();
+  assert.deepEqual([toasts.length, waits.length], [0, 1], 'vẫn đang thi: hẹn tiếp');
+  running = false;   // bấm Thoát hay nộp bài: địa chỉ trang không đổi
+  waits.shift().fn();
+  assert.equal(waits.length, 0);
   assert.equal(toasts.length, 1);
   assert.match(toasts[0], /1 bài mới/);
+});
+
+test('Thanh trên ở điện thoại: các cụm tự xuống hàng (không ô nào đè nút Thoát), nhãn chỉ ẩn khỏi mắt nhìn; Part 1 thiếu ảnh thì một cột', () => {
+  const css = read('css/exam.css');
+  const phone = css.slice(css.indexOf('@media (max-width: 700px)'), css.indexOf('@media (max-width: 560px) {\n  .exam-btn--nav'));
+  assert.match(phone, /\.exam-bar \{ display: flex; flex-wrap: wrap/);
+  assert.match(phone, /\.exam-bar__tools \{ display: contents; \}/);
+  assert.match(phone, /\.exam-bar__answered-label, \.exam-clock__label \{\s*position: absolute;[^}]*clip-path: inset\(50%\)/);
+  assert.doesNotMatch(phone, /display: none/, 'display: none làm trình đọc màn hình mất nhãn');
+  assert.match(read('js/features/exam.js'), /const solo = !pic && \(multi \|\| String\(first\.part\) === '1'\)/);
 });

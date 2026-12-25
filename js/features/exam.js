@@ -460,7 +460,7 @@
     const photo = !multi ? X.mediaSrc(first.q.image) : '';
     const pic = graphic || photo;
     const altText = graphic ? (psg.title || 'Hình đi kèm đoạn nghe') : `Tranh câu ${first.no}`;
-    const solo = multi && !pic;
+    const solo = !pic && (multi || String(first.part) === '1');   // Part 1 thiếu ảnh cũng gom một cột, không để nửa trái trống
     // Băng tự chuyển màn: hướng dẫn của Part mới (đang phát trong băng) hiện gọn ở đầu màn đầu tiên của Part
     const startsPart = !!its[first.idx - 1] && its[first.idx - 1].part !== first.part;
     const dir = html`<p class="exam-split__dir" lang="en">${LISTEN_DIR[first.part] || ''}</p>`;

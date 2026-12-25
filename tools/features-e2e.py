@@ -554,6 +554,19 @@ def flow_exam_keyboard(run: Run) -> str:
         said = page.evaluate("() => [...document.querySelectorAll('[aria-live], [role=status]')].map((e) => e.textContent).join(' | ')")
         if picked != ["1"] or "Đã chọn B" not in said:
             raise AssertionError(f"mũi tên rồi Enter phải chọn B và báo; đã chọn {picked}, báo {said[:160]!r}")
+        # Thanh trên ở điện thoại và cửa sổ hẹp: không nút nào bị ô khác đè (bấm đúng giữa nút phải trúng nút đó)
+        size = page.viewport_size
+        for width in (320, 360, 390, 700, 960):
+            page.set_viewport_size({"width": width, "height": 700})
+            page.wait_for_timeout(120)
+            covered = page.evaluate("""() => [...document.querySelectorAll('.exam-bar button')].filter((b) => {
+              const r = b.getBoundingClientRect();
+              return !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+            }).map((b) => b.textContent.trim())""")
+            if covered:
+                raise AssertionError(f"thanh trên phòng thi rộng {width} px: nút bị che {covered}")
+        page.set_viewport_size(size)
+        page.wait_for_timeout(120)
         page.locator('[data-cmd="ask"]').first.focus()
         page.keyboard.press("Enter")
         page.locator("[data-exam-dialog]").wait_for(timeout=3000)

@@ -273,9 +273,9 @@
   function announceContent(report) {
     const msg = report && TA.content.summarize(report);
     if (!msg) return;
-    // Đang thi: không chen thông báo vào phòng thi, báo khi người học rời phòng thi
+    // Đang thi: không chen thông báo vào phòng thi. Thoát hay nộp bài không đổi địa chỉ trang, nên hỏi lại định kỳ tới khi rời phòng thi
     if (document.querySelector('.exam.is-running')) {
-      window.addEventListener('hashchange', () => announceContent(report), { once: true });
+      setTimeout(() => announceContent(report), 1500);
       return;
     }
     const state = TA.store.get();

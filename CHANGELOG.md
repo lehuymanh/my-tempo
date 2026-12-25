@@ -16,6 +16,7 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Listening chia đôi màn** như hệ thống thi thử trên máy của IIG: ảnh gọn ở bên trái, các ô (A)–(D) có vòng tròn chọn xếp dọc ở bên phải. Ảnh Part 1 không còn chiếm hết màn và đẩy đáp án xuống dưới; cả câu nằm trong một màn, không phải cuộn.
 - Part 3–4 có hình thì hình đứng yên bên trái, ba câu cuộn riêng bên phải.
 - **Mark item for review** ở góc trái dưới, **Review, Back, Next** ở góc phải dưới. Thanh trên đếm câu trên cả đề ("Question 147 of 200") và số câu đã trả lời. Nút chỉ có khi Luyện (Dừng, Nghe lại, tốc độ) gom ở giữa thanh dưới.
+- **Điện thoại và cửa sổ hẹp:** thanh trên tự xếp thành hai hàng, thanh âm lượng không đè lên nút Thoát; trình đọc màn hình vẫn đọc đủ nhãn.
 - Sửa dòng trạng thái băng: không còn dính vào tiêu đề câu và không kẹt ở "Nghỉ 0 giây" khi băng đã sang câu mới; thông báo có bài mới không còn hiện đè lên phòng thi.
 
 ### Từ điển Hình ảnh
