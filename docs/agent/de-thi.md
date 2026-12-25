@@ -2,7 +2,7 @@
 
 Dùng khi người học đưa **cả một đề TOEIC** (200 câu, riêng phần nghe, phần đọc, hoặc **mini test** của trung tâm, mỗi nơi một kiểu) để làm trong phòng thi của ứng dụng: tệp nghe (MP3), đề in (PDF), khoá đáp án, hoặc bảng tính tự soạn. Bài học, bài tập lẻ và đáp án của bài đã có: theo `docs/agent/them-bai-hoc.md` (quy trình chuẩn; mọi luật "không bịa đáp án", "hỏi trước", báo cáo ở đó vẫn áp dụng ở đây).
 
-Tóm tắt: `status` → chọn ngày → `mock new` (hoặc `mock import`) → [tệp nghe đến sau: `mock audio`; băng ETS không có bảng thời gian: `mock cues`] → [đề hoặc bản lời thoại là PDF/DOCX có chữ: `read` → `mock fill`] → `answers` khi có khoá → `verify` → `npm run check` → `clean` → báo cáo.
+Tóm tắt: `status` → chọn ngày → `mock new` (hoặc `mock import`) → [tệp nghe đến sau: `mock audio`; băng ETS không có bảng thời gian: `mock cues`] → [đề hoặc bản lời thoại là PDF/DOCX có chữ: `read` → `mock fill`] → `answers` khi có khoá → `verify` → `npm run build` → `clean` → báo cáo.
 
 Người học tự làm được không cần agent: trang **Tạo đề thi thử** (`#/mock/new`, mở bằng Nhip.cmd; nút ở trang Bài tập, Ctrl K; có lựa chọn Mini test, ô dải câu và số phút phần Reading, và **nhận bảng đề** CSV, XLSX, Aiken, GIFT như `mock import`: mục 5). Công cụ MCP `nhip_create_mock` bọc đúng lệnh `mock new` (cùng `parts` kể cả `mini`, `cau`, `docPhut`), và `mock import` khi có `table` (bảng trong hộp thư hoặc `tai-lieu/`; không kèm `parts`, `cau`, `images`); `nhip_fill_mock` bọc `mock fill` (chữ của đề hoặc của bản lời thoại qua `text` hoặc `file` trong hộp thư; `overwrite` chỉ khi người học yêu cầu).
 
@@ -131,7 +131,7 @@ node tools/content.mjs mock import docs/mau/de-thi.csv --date 2026-10-12 --title
 
 ## 7. Kiểm tra và báo cáo
 
-- `npm run check` (0 lỗi, 0 test trượt), `node tools/content.mjs verify <session-id>` khi có tệp gốc, `node tools/content.mjs clean`. `npm run check` đã build `data/content.js`: mở ứng dụng bằng Nhip.cmd thì ứng dụng tự nạp đề, mở bằng `index.html` thì tải lại (F5).
+- `npm run build` (0 lỗi), `node tools/content.mjs verify <session-id>` khi có tệp gốc, `node tools/content.mjs clean`. `npm run build` đã build `data/content.js`: mở ứng dụng bằng Nhip.cmd thì ứng dụng tự nạp đề, mở bằng `index.html` thì tải lại (F5).
 - Báo cáo theo mẫu mục 8 của `them-bai-hoc.md`, với dòng đề thi thử:
 
 ```
@@ -198,7 +198,7 @@ Không tự chọn hay đổi đáp án (mục 6 và `them-bai-hoc.md`). Câu ch
 node tools/content.mjs explain 2026-12-12-de-thi-ets-2026 de-thi-ets-2026-test-1 --missing --parts 5 --out .tmp/giai-thich/t01-p5.md
 # viết .tmp/giai-thich/t01-p5.txt: mỗi câu mở bằng "101: …" (dòng sau không có số thuộc câu đó)
 node tools/content.mjs explain 2026-12-12-de-thi-ets-2026 de-thi-ets-2026-test-1 .tmp/giai-thich/t01-p5.txt
-npm run check
+npm run build
 ```
 
 - Tệp `--missing` liệt kê câu có đáp án mà chưa có lời giải: đề, lựa chọn, đáp án, lời thoại (in một lần mỗi đoạn), đoạn văn Part 6–7.

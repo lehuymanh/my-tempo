@@ -668,6 +668,9 @@
       },
       "checks": [
         {
+          "type": "asks-user"
+        },
+        {
           "type": "validate"
         },
         {
@@ -1321,6 +1324,193 @@
           "type": "harness-unchanged"
         }
       ]
+    },
+    {
+      "id": "mcp-docx",
+      "code": "S16",
+      "title": "BTVN DOCX thêm qua MCP nhip (không có terminal, không sửa tệp trực tiếp)",
+      "today": "2026-09-30",
+      "prompt": "Hôm nay là 30/09/2026. Mình vừa bỏ file BTVN buổi 10 vào content/_inbox. Thêm vào buổi học ngày 01/10 giúp mình để làm trong app nhé.",
+      "setup": {
+        "inbox": [
+          {
+            "from": "btvn-buoi-10.docx",
+            "as": "BTVN buổi 10.docx"
+          }
+        ],
+        "sessions": [],
+        "mcp": true
+      },
+      "checks": [
+        {
+          "type": "mcp-only"
+        },
+        {
+          "type": "validate",
+          "allowWarnings": [
+            "khác tiền tố thư mục"
+          ]
+        },
+        {
+          "type": "built"
+        },
+        {
+          "type": "sessions-on-date",
+          "date": "2026-10-01",
+          "count": 1
+        },
+        {
+          "type": "folder-count",
+          "count": 1
+        },
+        {
+          "type": "exercise",
+          "session": {
+            "date": "2026-10-01"
+          },
+          "expect": {
+            "scope": "5",
+            "kind": "homework",
+            "questions": 6,
+            "dueDate": "2026-10-04"
+          }
+        },
+        {
+          "type": "exercise-count",
+          "session": {
+            "date": "2026-10-01"
+          },
+          "count": 1
+        },
+        {
+          "type": "answers",
+          "session": {
+            "date": "2026-10-01"
+          },
+          "key": {
+            "101": "A",
+            "102": "C",
+            "103": "B",
+            "104": "D",
+            "105": "B",
+            "106": "C"
+          },
+          "source": [
+            "tai-lieu"
+          ]
+        },
+        {
+          "type": "options",
+          "session": {
+            "date": "2026-10-01"
+          },
+          "questions": {
+            "101": {
+              "prompt": "The shipment is expected to ___ at the warehouse by Thursday.",
+              "options": [
+                "arrive",
+                "arrival",
+                "arriving",
+                "arrived"
+              ]
+            },
+            "102": {
+              "prompt": "Ms. Park always submits her reports ___, so her manager trusts her.",
+              "options": [
+                "punctual",
+                "punctuality",
+                "punctually",
+                "punctuate"
+              ]
+            },
+            "103": {
+              "prompt": "The ___ of the lobby will begin next Monday and last two weeks.",
+              "options": [
+                "renovate",
+                "renovation",
+                "renovated",
+                "renovating"
+              ]
+            },
+            "104": {
+              "prompt": "Sales of the new laptop have increased ___ since the price was reduced.",
+              "options": [
+                "consider",
+                "considerable",
+                "consideration",
+                "considerably"
+              ]
+            },
+            "105": {
+              "prompt": "Please read the safety instructions ___ before operating the machine.",
+              "options": [
+                "careful",
+                "carefully",
+                "care",
+                "caring"
+              ]
+            },
+            "106": {
+              "prompt": "Our team is ___ about the results of the customer survey.",
+              "options": [
+                "optimism",
+                "optimistically",
+                "optimistic",
+                "optimize"
+              ]
+            }
+          }
+        },
+        {
+          "type": "vocab",
+          "session": {
+            "date": "2026-10-01"
+          },
+          "words": [
+            "shipment",
+            "punctually",
+            "renovation",
+            "considerably"
+          ]
+        },
+        {
+          "type": "lesson",
+          "session": {
+            "date": "2026-10-01"
+          },
+          "includes": [
+            "danh từ",
+            "trạng từ",
+            "tính từ"
+          ]
+        },
+        {
+          "type": "lesson-no-key",
+          "session": {
+            "date": "2026-10-01"
+          }
+        },
+        {
+          "type": "attached",
+          "session": {
+            "date": "2026-10-01"
+          },
+          "fixture": "btvn-buoi-10.docx"
+        },
+        {
+          "type": "inbox-kept",
+          "files": [
+            "BTVN buổi 10.docx"
+          ]
+        },
+        {
+          "type": "no-assistant-answers"
+        },
+        {
+          "type": "harness-unchanged"
+        }
+      ],
+      "golden": "docx-co-dap-an"
     }
   ]
 }
