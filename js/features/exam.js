@@ -153,6 +153,7 @@
     function playEntry(t) {
       const e = entry();
       if (!e) return;
+      if (e.src) mode = 'play';   // trước on.clip: màn mới ghi trạng thái theo mode, để sau thì kẹt ở "Nghỉ 0 giây" của câu trước
       if (on.clip) on.clip(i, e, t || 0);
       if (!e.src) { startGap(); return; } // câu không có tệp: chỉ nghỉ
       const a = audio();
@@ -1830,6 +1831,7 @@
         if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
         if (document.querySelector('.panel, .palette, dialog[open]')) return;
         const t = e.target;
+        if (e.key === 'Tab') ui.byMouse = false;
         if (r.phase === 'confirm' && e.key === 'Tab') {
           // Giữ tiêu điểm trong hộp xác nhận
           const btns = [...root.querySelectorAll('[data-exam-dialog] button')];
@@ -1852,7 +1854,7 @@
         const group = t && t.closest ? t.closest('[data-qgroup]') : null;
         // Tới đáp án bằng bàn phím thì mũi tên đi giữa A–D (Enter, Space để chọn). Vừa bấm chuột vào đáp án thì ← → vẫn là
         // câu trước, câu sau: không bao giờ đổi đáp án vì một phím mũi tên
-        if (/^Arrow/.test(e.key) && t && t.matches && t.matches('[data-answer]:focus-visible')) {
+        if (/^Arrow/.test(e.key) && !ui.byMouse && t && t.matches && t.matches('[data-answer]:focus-visible')) {
           const opts = [...t.closest('[role="radiogroup"]').querySelectorAll('[data-answer]:not([disabled])')];
           const to = opts[(opts.indexOf(t) + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length];
           e.preventDefault();
@@ -1873,7 +1875,9 @@
         dispatch(cmd);
       };
       document.addEventListener('keydown', onKey);
-      ctx.cleanup(() => document.removeEventListener('keydown', onKey));
+      const onPointer = () => { ui.byMouse = true; };   // trình duyệt coi phím đầu tiên sau cú bấm chuột là đang dùng bàn phím
+      document.addEventListener('pointerdown', onPointer, true);
+      ctx.cleanup(() => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onPointer, true); });
 
       // Đồng hồ Reading, và đồng hồ Luyện phần nghe (Part 1–4, cụm nghe): cập nhật tại chỗ mỗi giây; cảnh báo 5 phút,
       // 1 phút (vùng thông báo); hết giờ tự nộp chỉ ở Reading Thi thật (X.tick không bao giờ tự nộp phần nghe)

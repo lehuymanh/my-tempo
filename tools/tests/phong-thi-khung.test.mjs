@@ -227,6 +227,19 @@ test('Lỗi chữ dính: dòng "Đang phát · câu N" nằm ở thanh dưới, 
   assert.match(text(footer(room('that', { at: 101 }).out())), /câu sau/, 'Reading vẫn nhắc phím N');
 });
 
+test('Trạng thái băng: sang câu mới thì trình phát đã ở chế độ phát trước khi báo màn (không kẹt "Nghỉ 0 giây · câu N" suốt câu)', () => {
+  const src = read('js/features/exam.js');
+  const body = src.slice(src.indexOf('function playEntry('), src.indexOf('function stop('));
+  assert.ok(body.indexOf("mode = 'play'") > 0 && body.indexOf("mode = 'play'") < body.indexOf('on.clip(i, e'), 'đặt mode trước on.clip');
+});
+
+test('Ô đang chọn: chữ (B) không bị tô nền, viền xanh cả khi rê chuột; bấm chuột xong thì mũi tên không kẹt trong nhóm đáp án', () => {
+  assert.match(css, /\.exam \.exam-options \.option\[aria-checked="true"\] \{ border-color: var\(--exam-select\); \}/);
+  assert.match(css, /\.exam \.exam-options \.option\[aria-checked="true"\] \.option__key \{ background: none; color: inherit; \}/);
+  assert.ok(css.indexOf('.exam .exam-options .option[aria-checked="true"] {') > css.indexOf('.exam .option:hover:not(:disabled)'), 'đứng sau quy tắc rê chuột');
+  assert.match(read('js/features/exam.js'), /!ui\.byMouse && t && t\.matches && t\.matches\('\[data-answer\]:focus-visible'\)/);
+});
+
 test('Ô đáp án như máy thật: vòng tròn chọn rồi (A)–(D); cụm câu không lặp tiêu đề "Câu a–b" đã có ở thanh trên', () => {
   assert.match(rule('.exam-options .option::before'), /border-radius:\s*50%/);
   assert.match(css, /\.exam \.exam-options \.option \.option__key \{ display: inline;/, 'ba ký tự (A) nằm trên một dòng');

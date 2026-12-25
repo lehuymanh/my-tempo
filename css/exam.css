@@ -191,6 +191,8 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
 .exam-options .option__key::after { content: ")"; }
 .exam .option[aria-checked="true"] { border-color: var(--exam-select); background: var(--exam-select-soft); }
 .exam .option[aria-checked="true"] .option__key { border-color: var(--exam-select); background: var(--exam-select); color: var(--exam-select-ink); }
+.exam .exam-options .option[aria-checked="true"] { border-color: var(--exam-select); }
+.exam .exam-options .option[aria-checked="true"] .option__key { background: none; color: inherit; }
 .exam .option:disabled { opacity: 0.7; }
 /* Part 1–2 và phiếu trả lời: chỉ chữ cái A–D, xếp ngang */
 .exam-options--letters { flex-direction: row; flex-wrap: wrap; }
