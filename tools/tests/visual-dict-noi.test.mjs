@@ -84,6 +84,18 @@ test('labelFrames: viền chung chạm từ khác thì tách hai viền rời nh
   }
 });
 
+test('labelFrames: nghĩa ngay dưới từ, viền chung chỉ lấn một góc sang từ dòng dưới thì cắt góc, vẫn một viền ôm trọn dòng nghĩa', () => {
+  const words = [
+    { id: 'a', bbox: [0.1, 0.1, 0.3, 0.02], meaningBbox: [0.25, 0.121, 0.14, 0.02] },
+    { id: 'b', bbox: [0.1, 0.1395, 0.12, 0.02], meaningBbox: [0.25, 0.1605, 0.14, 0.02] },   // dòng dưới, lùi trái: nằm trong góc trống của viền chung
+  ];
+  const t = load(catalog(words));
+  const f = t.frames('a');
+  assert.equal(f.length, 1, 'không tách hai viền chồng khít');
+  assert.ok(f[0].y <= 0.1 && f[0].y + f[0].h >= 0.139, 'ôm cả từ và nghĩa');
+  assert.ok(!hit(f[0], R(words[1].bbox)), 'không đè từ dòng dưới');
+});
+
 test('meaningRoom: ô nghĩa dài chỉ được nới tới sát từ, nghĩa bên cạnh cùng hàng; trang sách ghi giới hạn này cho bước căn cỡ chữ', () => {
   const t = load(catalog([
     { id: 'a', bbox: [0.4, 0.1, 0.1, 0.03], meaningBbox: [0.4, 0.13, 0.1, 0.02] },

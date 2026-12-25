@@ -578,7 +578,16 @@
     const area = (a, o) => { const v = overlapOf(a, o); return v ? v.area : 0; };
     const swallows = others.some((o) => (area(both, o) - area(label, o) - area(mean, o)) * W * H > 12);
     if (gapX * W <= 40 && gapY * H <= 20 && !swallows) return [round(cut(grow(both), others))];
+    // Nghĩa ngay dưới (trên) nhãn mà viền chung chỉ lấn một góc sang từ khác: cắt góc đó, vẫn một viền. Tách hai viền sát nhau thì
+    // viền dưới bị đẩy xuống, dòng nghĩa thò ra ngoài viền
+    if (gapX < 0 && gapY * H <= 20) {
+      const one = cut(grow(both), others);
+      const keep = (r) => { const v = overlapOf(one, r); return v ? [v.w / r.w, v.h / r.h] : [0, 0]; };
+      const [lw, lh] = keep(label), [mw, mh] = keep(mean);
+      if (lw > 0.98 && lh > 0.9 && mw > 0.5 && mh > 0.9 && !others.some((o) => area(one, o) * W * H > 1)) return [round(one)];
+    }
     const a = cut(grow(label), others);
+    if (gapX < 0 && mean.y > label.y) a.h = Math.min(a.h, Math.max(mean.y, label.y + label.h - 1 / H) - a.y);   // nhường chỗ cho viền nghĩa ngay dưới
     // Hai viền rời nhau thật: chừa 2px quanh viền của từ
     const b = cut(grow(mean), [...others, { x: a.x - 2 / W, y: a.y - 2 / H, w: a.w + 4 / W, h: a.h + 4 / H }]);
     return [a, b].filter((r) => r.w > 0 && r.h > 0).map(round);
