@@ -608,18 +608,18 @@
 
   /**
    * Đường nối cong mềm (Bézier bậc ba) từ viền của từ tới hình: { from, c1, c2, to, dir } (0–1 theo trang; dir là vector đơn vị
-   * theo px trang, hướng vào hình) hoặc null. Ra khỏi viền từ vuông góc với cạnh gần hình nhất, tới cách mép hình ARRIVE px
-   * và cũng đi vào vuông góc với mép hình. Chọn đường ngắn nhất không cắt chữ, nghĩa hay số của từ khác (lướt qua hình đang
-   * tối thì chịu, tính dài gấp OVER_ART). Từ nằm sát hình (dưới NEAR px), không có lối sạch hoặc phải vòng quá xa thì không vẽ:
-   * chỉ sáng ô chữ và hình. Chỉ sách nối từ với tranh bằng SỐ (Oxford, có `marks`) mới cần đường: sách 4800 in sẵn mũi tên hoặc
-   * đặt tranh ngay cạnh chữ, vẽ thêm thì chồng lên mũi tên in và cắt ngang câu ví dụ.
+   * theo px trang, hướng vào hình) hoặc null. Ra khỏi viền từ và đi vào hình đều vuông góc với cạnh, dừng cách mép hình ARRIVE px.
+   * Chỉ vẽ khi đường NGẮN (tới MAX_LEN) và SẠCH: không cắt chữ, nghĩa, số hay hình của từ khác. Soát mắt 489 trang sách thì 80 trên
+   * 83 đường bị chê là đường dài hoặc băng qua hình khác; khi đó ô chữ, hình và số cùng sáng đã đủ chỉ chỗ, vẽ thêm chỉ rối.
+   * Từ nằm sát hình (dưới NEAR px) cũng không vẽ. Chỉ sách nối từ với tranh bằng SỐ (Oxford, có `marks`) mới có đường: sách 4800
+   * in sẵn mũi tên hoặc đặt tranh ngay cạnh chữ, vẽ thêm thì chồng lên mũi tên in và cắt ngang câu ví dụ.
    */
   function connectorOf(spot, entry, pageData) {
     if (!spot || !entry || !(spot.marks && spot.marks.length)) return null;
     const frames = labelFrames(entry, pageData);
     if (!frames.length) return null;
     const { W, H } = pageSize(pageData);
-    const NEAR = 24, ARRIVE = 6, PAD = 3, OVER_ART = 1.8, MAX_TURN = 0.4, TURN_COST = 30;
+    const NEAR = 24, ARRIVE = 6, PAD = 3, MAX_LEN = 360, MAX_TURN = 0.4, TURN_COST = 30;
     const px = (r) => ({ l: r.x * W, t: r.y * H, r: (r.x + r.w) * W, b: (r.y + r.h) * H });
     const m0 = spot.marks && spot.marks[0];
     const pic = spot.picture || { x: m0.x - 16 / W, y: m0.y - 16 / H, w: 32 / W, h: 32 / H };
@@ -629,27 +629,24 @@
     const gapOf = (a, b) => Math.hypot(Math.max(a.l - b.r, b.l - a.r, 0), Math.max(a.t - b.b, b.t - a.b, 0));
     if (F.some((f) => gapOf(f, P) < NEAR)) return null;
 
-    // Vật cản cứng: chữ, nghĩa, con số của từ khác. Vật cản mềm: hình của từ khác (đang tối), trừ hình trùng/ôm vùng đang nối
+    // Vật cản: chữ, nghĩa, con số và hình của từ khác (trừ hình trùng hay ôm vùng đang nối, và hình mà ô từ in ngay trên đó)
     const own = Number(pageData && pageData.page);
     const words = ((pageData && pageData.words) || []).filter((w) => w.id !== entry.id);
     const grow = (r, d) => ({ l: r.l - d, t: r.t - d, r: r.r + d, b: r.b + d });
     const nums = words.flatMap((w) => (w.marks || []).filter((m) => Number(m.page ?? w.page) === own))
       .map((m) => ({ l: m.x * W - 14, t: m.y * H - 14, r: m.x * W + 14, b: m.y * H + 14 }));
-    const hard = [...otherText(entry, pageData).map(px), ...nums].map((r) => grow(r, PAD));
-    const art = [];
-    for (const w of words) if (w.focus && Number(w.focus.page ?? w.page) === own) art.push(w.focus);
-    for (const c of (pageData && pageData.crops) || []) { const b = asRect(c && c.box); if (b) art.push(b); }
-    const soft = art.filter((a) => {
+    const art = words.filter((w) => w.focus && Number(w.focus.page ?? w.page) === own).map((w) => w.focus).filter((a) => {
       const v = overlapOf(a, pic);
       return !(v && v.area > Math.min(pic.w * pic.h, a.w * a.h) * 0.5) && !frames.some((f) => overlapOf(a, f));
-    }).map(px);
+    });
+    const block = [...[...otherText(entry, pageData).map(px), ...nums].map((r) => grow(r, PAD)), ...art.map(px)];
 
     const N = { r: [1, 0], l: [-1, 0], b: [0, 1], t: [0, -1] };
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
     const onSide = (R, s, u) => (s === 'r' ? [R.r, R.t + (R.b - R.t) * u] : s === 'l' ? [R.l, R.t + (R.b - R.t) * u] : s === 'b' ? [R.l + (R.r - R.l) * u, R.b] : [R.l + (R.r - R.l) * u, R.t]);
     const frac = (R, s, pt) => ((s === 'r' || s === 'l') ? (pt[1] - R.t) / (R.b - R.t) : (pt[0] - R.l) / (R.r - R.l));
     const pc = [(P.l + P.r) / 2, (P.t + P.b) / 2];
-    // Ứng viên: cổng ra trên cạnh viền từ × cổng vào trên cạnh hình, xét từ cặp gần nhất; dừng khi chưa kể vật cản mà đã dài hơn đường tốt nhất
+    // Ứng viên: cổng ra trên cạnh viền từ × cổng vào trên cạnh hình, xét từ cặp gần nhất; dừng khi khoảng cách thẳng đã dài hơn đường tốt nhất
     const pairs = [];
     F.forEach((f, fi) => {
       for (const s of 'rlbt') {
@@ -659,54 +656,38 @@
             for (const v of new Set([clamp(frac(P, q, S), 0.12, 0.88), 0.5, 0.06, 0.94].map((x) => x.toFixed(3)))) {
               const E = onSide(P, q, +v);
               const T = [E[0] + N[q][0] * ARRIVE, E[1] + N[q][1] * ARRIVE];
-              const dx = T[0] - S[0], dy = T[1] - S[1];
-              if (N[s][0] * dx + N[s][1] * dy < 6 || -(N[q][0] * dx + N[q][1] * dy) < 6) continue;   // đi ngược chiều: bỏ
-              pairs.push({ fi, ns: N[s], nq: N[q], S, T, d: Math.hypot(dx, dy) });
+              const dx = T[0] - S[0], dy = T[1] - S[1], d = Math.hypot(dx, dy);
+              if (d > MAX_LEN || N[s][0] * dx + N[s][1] * dy < 6 || -(N[q][0] * dx + N[q][1] * dy) < 6) continue;   // quá dài hoặc đi ngược chiều: bỏ
+              pairs.push({ fi, ns: N[s], nq: N[q], S, T, d });
             }
           }
         }
       }
     });
     pairs.sort((a, b) => a.d - b.d);
-    const lane = { l: Math.min(...F.map((r) => r.l), P.l) - 170, t: Math.min(...F.map((r) => r.t), P.t) - 170, r: Math.max(...F.map((r) => r.r), P.r) + 170, b: Math.max(...F.map((r) => r.b), P.b) + 170 };
-    const inLane = (r) => r.r > lane.l && r.l < lane.r && r.b > lane.t && r.t < lane.b;
-    const hardL = hard.filter(inLane), softL = soft.filter(inLane);
-    const flat = (list) => Float64Array.from(list.flatMap((r) => [r.l, r.t, r.r, r.b]));
-    const walls = F.map((_, fi) => flat([...hardL, ...F.filter((_, j) => j !== fi).map((r) => grow(r, 2)), grow(P, 1)]));
-    const softF = flat(softL);
-    const pick = (arr, lo, hi, into) => {   // chỉ giữ vật cản chạm hộp bao của bốn điểm điều khiển
-      let m = 0;
-      for (let i = 0; i < arr.length; i += 4) if (arr[i + 2] > lo[0] && arr[i] < hi[0] && arr[i + 3] > lo[1] && arr[i + 1] < hi[1]) { into[m++] = arr[i]; into[m++] = arr[i + 1]; into[m++] = arr[i + 2]; into[m++] = arr[i + 3]; }
-      return m;
-    };
-    const inside = (arr, m, x, y) => { for (let i = 0; i < m; i += 4) if (x > arr[i] && x < arr[i + 2] && y > arr[i + 1] && y < arr[i + 3]) return true; return false; };
-    const bufHard = new Float64Array(walls[0].length), bufSoft = new Float64Array(softF.length);
+    const walls = F.map((_, fi) => [...block, ...F.filter((_, j) => j !== fi).map((r) => grow(r, 2)), grow(P, 1)]);
     let best = null;
     for (const { fi, ns, nq, S, T, d } of pairs) {
       if (best && d >= best.cost) break;
       for (const k of [clamp(d * 0.38, 14, 160), 14, 30]) {
         const c1 = [S[0] + ns[0] * k, S[1] + ns[1] * k], c2 = [T[0] + nq[0] * k, T[1] + nq[1] * k];
-        const lo = [Math.min(S[0], T[0], c1[0], c2[0]) - 2, Math.min(S[1], T[1], c1[1], c2[1]) - 2], hi = [Math.max(S[0], T[0], c1[0], c2[0]) + 2, Math.max(S[1], T[1], c1[1], c2[1]) + 2];
-        if (lo[0] <= 2 || lo[1] <= 2 || hi[0] >= W - 2 || hi[1] >= H - 2) continue;
-        const mh = pick(walls[fi], lo, hi, bufHard), ms = pick(softF, lo, hi, bufSoft);
         const n = Math.max(12, Math.ceil(d * 1.25 / 8));
-        let cost = 0, ok = true, px0 = S[0], py0 = S[1], hx = ns[0], hy = ns[1];
-        for (let i = 1; i <= n; i++) {
+        let len = 0, cost = 0, ok = true, px0 = S[0], py0 = S[1], hx = ns[0], hy = ns[1];
+        for (let i = 1; i <= n && ok; i++) {
           const t = i / n, a = (1 - t) ** 3, b = 3 * (1 - t) ** 2 * t, c = 3 * (1 - t) * t * t, e = t ** 3;
           const x = a * S[0] + b * c1[0] + c * c2[0] + e * T[0], y = a * S[1] + b * c1[1] + c * c2[1] + e * T[1];
           // Cong mềm: không khúc quặt gắt (gần gập vuông); độ gắt (sin góc rẽ giữa hai mẫu liền nhau) tính thêm vào độ dài
           const sx = x - px0, sy = y - py0, sl = Math.hypot(sx, sy) || 1;
           const turn = Math.abs(hx * sy - hy * sx) / sl;
-          if (turn > MAX_TURN || hx * sx + hy * sy < 0) { ok = false; break; }
-          hx = sx / sl; hy = sy / sl;
-          cost += sl * (ms && inside(bufSoft, ms, x, y) ? OVER_ART : 1) + turn * TURN_COST;
-          px0 = x; py0 = y;
-          if (inside(bufHard, mh, x, y) || cost > d * 2.4 + 80 || (best && cost >= best.cost)) { ok = false; break; }
+          len += sl; cost += sl + turn * TURN_COST;
+          ok = turn <= MAX_TURN && hx * sx + hy * sy >= 0 && len <= MAX_LEN && !(best && cost >= best.cost)
+            && x > 2 && y > 2 && x < W - 2 && y < H - 2 && !walls[fi].some((r) => x > r.l && x < r.r && y > r.t && y < r.b);
+          hx = sx / sl; hy = sy / sl; px0 = x; py0 = y;
         }
-        if (ok) best = { cost, S, c1, c2, T, nq, d };
+        if (ok) best = { cost, S, c1, c2, T, nq };
       }
     }
-    if (!best || best.cost > best.d * 2.4 + 80) return null;
+    if (!best) return null;
     const n01 = (p) => ({ x: p[0] / W, y: p[1] / H });
     return { from: n01(best.S), c1: n01(best.c1), c2: n01(best.c2), to: n01(best.T), dir: { x: -best.nq[0], y: -best.nq[1] } };
   }

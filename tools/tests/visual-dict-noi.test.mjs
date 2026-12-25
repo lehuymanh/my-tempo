@@ -145,11 +145,11 @@ const ox = (id, bbox, focus, mark = [focus[0] + focus[2] / 2, focus[1] + focus[3
 
 test('connectorOf: đường cong mềm từ viền từ, ra vuông góc cạnh viền, dừng cách mép hình vài px, né chữ, nghĩa và hình của từ khác', () => {
   const words = [
-    { ...ox('a', [0.05, 0.1, 0.15, 0.03], [0.6, 0.1, 0.3, 0.3]), meaningBbox: [0.05, 0.13, 0.15, 0.02] },
-    { id: 'b', bbox: [0.3, 0.05, 0.15, 0.2], meaningBbox: [0.3, 0.25, 0.15, 0.02] },    // chắn ngang giữa từ và hình
+    { ...ox('a', [0.05, 0.1, 0.15, 0.03], [0.5, 0.1, 0.3, 0.3]), meaningBbox: [0.05, 0.13, 0.15, 0.02] },
+    { id: 'b', bbox: [0.28, 0.02, 0.1, 0.1], meaningBbox: [0.28, 0.125, 0.1, 0.02] },    // chắn ngang giữa từ và hình
     ox('c', [0.05, 0.5, 0.15, 0.03], [0.3, 0.6, 0.2, 0.2]),
   ];
-  const crops = { c1: [0.6, 0.1, 0.3, 0.3], c2: [0.3, 0.6, 0.2, 0.2] };
+  const crops = { c1: [0.5, 0.1, 0.3, 0.3], c2: [0.3, 0.6, 0.2, 0.2] };
   const t = load(catalog(words));
   const c = t.link('a');
   assert.ok(c, 'có đường nối');
@@ -166,6 +166,8 @@ test('connectorOf: đường cong mềm từ viền từ, ra vuông góc cạnh 
   assert.ok(Math.abs(Math.hypot(c.dir.x, c.dir.y) - 1) < 1e-9);
   assert.ok((c.to.x - c.c2.x) * c.dir.x + (c.to.y - c.c2.y) * c.dir.y > 0, 'tiếp tuyến cuối cùng hướng với dir');
   const pts = curve(c);
+  let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot((pts[i].x - pts[i - 1].x) * W, (pts[i].y - pts[i - 1].y) * H);
+  assert.ok(len <= 361, `đường ngắn: ${len}px`);
   for (const b of [words[1].bbox, words[1].meaningBbox, words[2].bbox, crops.c2, crops.c1]) assert.ok(!hitsPoint(pts, R(b)), 'không cắt chữ, nghĩa, hình');
 });
 
@@ -180,14 +182,15 @@ test('connectorOf: không vẽ khi từ sát hình (dưới 24px), không có h�
   assert.equal(link([{ id: 'a', bbox: [0.1, 0.2, 0.15, 0.03], cropId: 'c1' }], { c1: [0.5, 0.1, 0.3, 0.25] }), null, '4800: sách in sẵn mũi tên hoặc đặt tranh cạnh chữ');
 });
 
-test('connectorOf: lướt qua hình (đang tối) của từ khác khi vòng quá xa, nhưng tránh nếu vòng gần; không bao giờ qua số in trên tranh', () => {
-  const wall = [0.3, 0.02, 0.2, 0.96];
-  const far = load(catalog([ox('a', [0.05, 0.5, 0.1, 0.03], [0.6, 0.45, 0.2, 0.13], [0.7, 0.5]), ox('b', [0.05, 0.9, 0.1, 0.03], wall, [0.4, 0.515])])).link('a');
-  assert.ok(far && hitsPoint(curve(far), R(wall)), 'đi qua hình đang tối thay vì vòng cả trang');
-  assert.ok(!hitsPoint(curve(far), R([0.387, 0.502, 0.026, 0.026])), 'không đi qua con số của từ khác');
-  const low = [0.3, 0.42, 0.2, 0.2];
-  const near = load(catalog([ox('a', [0.05, 0.5, 0.1, 0.03], [0.6, 0.1, 0.2, 0.13], [0.7, 0.15]), ox('b', [0.05, 0.9, 0.1, 0.03], low, [0.4, 0.45])])).link('a');
-  assert.ok(near && !hitsPoint(curve(near), R(low)), 'vòng gần thì né');
+test('connectorOf: chỉ vẽ đường ngắn và sạch: hình của từ khác chắn hết lối, hoặc hình ở xa thì không vẽ; né được trong tầm ngắn thì né', () => {
+  const link = (list) => load(catalog(list)).link('a');
+  const wall = [0.24, 0.02, 0.08, 0.96];
+  assert.equal(link([ox('a', [0.05, 0.5, 0.1, 0.03], [0.4, 0.45, 0.2, 0.13]), ox('b', [0.05, 0.9, 0.1, 0.03], wall, [0.28, 0.1])]), null, 'phải băng qua hình khác: thôi');
+  assert.ok(link([ox('a', [0.05, 0.5, 0.1, 0.03], [0.4, 0.45, 0.2, 0.13])]), 'không có gì chắn thì vẽ');
+  assert.equal(link([ox('a', [0.05, 0.05, 0.1, 0.03], [0.6, 0.8, 0.2, 0.13])]), null, 'quá xa: ô chữ, hình và số cùng sáng là đủ');
+  const low = [0.24, 0.5, 0.08, 0.2];
+  const near = link([ox('a', [0.05, 0.5, 0.1, 0.03], [0.4, 0.4, 0.2, 0.2]), ox('b', [0.05, 0.9, 0.1, 0.03], low, [0.28, 0.6])]);
+  assert.ok(near && !hitsPoint(curve(near), R(low)), 'né hình bên cạnh');
 });
 
 test('spotOf (4800): vật nhỏ hơn khung tranh thì sáng đúng vật, khung chỉ tối nhẹ; vật gần bằng tranh thì sáng cả tranh; không bao giờ vẽ thêm đường', () => {
@@ -225,7 +228,7 @@ test('buildCatalog chép target của từ 4800 vào catalog, bỏ khung sai khu
 });
 
 test('Trang sách: từ đang chọn có đúng một lớp viền mảnh; đường cong có đầu mũi tên chữ V, vẽ dần được ở mọi cỡ màn; tranh 4800 không vẽ đường; nhãn tên chỉ khi ô chữ ở trang khác', () => {
-  const t = load(catalog([{ ...ox('a', [0.05, 0.1, 0.15, 0.03], [0.5, 0.4, 0.3, 0.3]), meaningBbox: [0.05, 0.13, 0.15, 0.02] }]));
+  const t = load(catalog([{ ...ox('a', [0.05, 0.1, 0.15, 0.03], [0.4, 0.25, 0.3, 0.3]), meaningBbox: [0.05, 0.13, 0.15, 0.02] }]));
   const h = t.render({ page: '3', word: 'a' });
   assert.equal((h.match(/class="vd-frame"/g) || []).length, 1);
   assert.match(h, /<path class="vd-link__line" d="M[^"]+C[^"]+"><\/path>/, 'đường Bézier');
