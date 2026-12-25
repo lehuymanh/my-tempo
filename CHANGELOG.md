@@ -9,6 +9,7 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Sửa được lời giải** của từng câu ngay ở Xem lại. Bản sửa lưu trên máy bạn, có nhãn "Bạn sửa", hiện cả trong Sổ lỗi sai và không mất khi lớp cập nhật bài.
 - **Khi Luyện:** chọn nhiều Part cùng lúc; gạch loại đáp án (nút Loại hoặc phím X, không đổi điểm); băng nghe có tốc độ 0,75, 1, 1,15 và nút Tiến 5 giây; lời thoại mở ra sau khi bạn chọn đáp án. Thi thật giữ nguyên như ngày thi.
 - **Đề thiếu lời thoại hoặc chữ:** dán chữ vào ngay ở Xem lại, xem trước rồi điền. Chữ đã có và đáp án không đổi. Cần mở Nhịp bằng biểu tượng Nhịp TOEIC.
+- **Nhờ máy chép lời thoại:** câu nghe có băng mà thiếu lời thoại thì ở Xem lại có nút để máy nghe và chép đúng đoạn đó, chạy ngay trên máy bạn. Chữ chép ra ghi rõ "Máy chép, có thể sai tên riêng và số" cho tới khi bạn nghe lại và xác nhận; lời thoại thật của đề luôn được ưu tiên. Cần bộ máy Nói & Viết và mô hình nghe chữ (khoảng 480 MB, tải một lần); Nhịp không tự tải.
 - Danh sách câu sai hiện luôn lời giải và lời thoại; thẻ đề có dòng nói Thi thật khác Luyện chỗ nào; câu Part 1–2 có dòng nhắc "Chỉ nghe".
 
 ### Nói & Viết

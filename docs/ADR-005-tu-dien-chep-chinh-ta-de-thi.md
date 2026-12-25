@@ -507,6 +507,7 @@ Danh sách rộng hơn: [github.com/topics/toeic](https://github.com/topics/toei
 
 - Chế độ Luyện có tốc độ băng, Tiến 5 giây, gạch loại đáp án (không vào điểm) và lời thoại mở ra sau khi chọn đáp án. Thi thật không có gì mới. Lặp đoạn A–B vẫn chỉ có ở Xem lại.
 - Lời giải người học sửa nằm ở lớp phủ `explainEdits` trong bản ghi bài của người học, không ghi vào nội dung lớp; đọc qua `TA.exam.explainOf`. Đồng bộ nội dung chỉ ghi đè trường nội dung nên lớp phủ còn nguyên (có bài kiểm).
+- Lời thoại do máy chép nằm ở lớp phủ `scriptDrafts`, không ghi vào `transcript`; `transcript` của đề luôn thắng. Trình duyệt chỉ gửi mã buổi, mã bài, mã câu; máy chủ tự tra tệp nghe và thời gian, chỉ trong `tai-lieu/`. Không tự tải mô hình.
 
 ### 3.4 Phương án
 
