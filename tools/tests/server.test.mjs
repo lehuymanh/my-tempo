@@ -109,6 +109,17 @@ test('Bộ theo dõi: chỉ gửi bản ghi đã đổi; sau mọi thao tác th�
       ex.mistakes = [TA.exercises.newMistake({ q: 'Câu 1', errorType: 'grammar', why: '' })];
     });
     sync('thêm bài và lỗi sai');
+    // 3b. Bản sửa giải thích của người học (C3-13): lớp phủ ex.explainEdits nằm trong bản ghi bài, đi cùng đúng một thao tác put của bài đó
+    const exE = S().exercises.find((x) => x.title === 'Bài thử');
+    TA.store.update((s) => {
+      const e = s.exercises.find((x) => x.id === exE.id);
+      e.questions = [{ id: 'q1', no: 1, prompt: 'x', options: ['a', 'b'], answer: 'A', explain: 'gốc' }];
+      e.explainEdits = { q1: { text: 'Lời của tôi', at: '2026-09-25T10:00:00.000Z' } };
+    });
+    const editOps = sync('sửa giải thích');
+    assert.deepEqual(plain(editOps.filter((o) => o.op === 'put' && o.coll === 'exercises').map((o) => `${o.coll}:${o.id}`)), [`exercises:${exE.id}`], 'chỉ gửi bài có bản sửa');
+    TA.store.update((s) => { delete s.exercises.find((x) => x.id === exE.id).explainEdits.q1; });
+    sync('bỏ bản sửa giải thích');
     // 4. Xoá dữ liệu mẫu (gán lại cả mảng, nhật ký ôn bị lọc)
     TA.store.update((s) => { TA.seed.removeSample(s); });
     sync('xoá dữ liệu mẫu');

@@ -112,6 +112,13 @@
   }
 
   // ---------- Màn hình ----------
+  /** Giải thích và lời thoại của câu đã có đáp án (lịch sử, tổng kết câu sai): lời giải theo bản sửa của người học nếu có (TA.exam.explainOf), lời thoại mở sẵn. */
+  function whyBlocks(ex, q, cls) {
+    const why = TA.exam ? TA.exam.explainOf(ex, q) : { text: q.explain || '', mine: false };
+    return html`${why.text ? html`<div class="${cls} prose small" data-sel-ctx>${TA.markdown.render(why.text)}${why.mine ? html` <span class="chip" data-explain-mine>Bạn sửa</span>` : ''}</div>` : ''}
+      ${q.transcript ? html`<details class="quiz-script" open><summary class="link-btn" style="cursor:pointer">Lời thoại</summary><div class="prose small" lang="en" data-sel-ctx style="margin-top:8px">${TA.markdown.render(q.transcript)}</div></details>` : ''}`;
+  }
+
   function attemptRow(ex, a) {
     const rows = Object.entries(a.answers || {}).map(([qid, x]) => ({ q: qById(ex, qid), x })).filter((r) => r.q);
     const wrong = rows.filter((r) => r.x.correct === false);
@@ -130,7 +137,7 @@
       ${wrong.length ? html`<details style="margin-top:6px">
         <summary class="link-btn" style="cursor:pointer">Xem ${wrong.length} câu sai</summary>
         <dl class="mistake__ans" style="margin-top:8px">${wrong.map(({ q, x }) => html`<dt>Câu ${qNo(ex, q)}</dt>
-          <dd>chọn <span class="wrong">${optLabel(q, x.chosen)}</span> · đúng <span class="right">${optLabel(q, keyIdx(q)) || 'chưa có đáp án'}</span></dd>`)}</dl>
+          <dd>chọn <span class="wrong">${optLabel(q, x.chosen)}</span> · đúng <span class="right">${optLabel(q, keyIdx(q)) || 'chưa có đáp án'}</span>${keyIdx(q) >= 0 ? whyBlocks(ex, q, 'mistake__why') : ''}</dd>`)}</dl>
       </details>` : ''}
     </div>`;
   }
@@ -225,6 +232,7 @@
     const ansIdx = keyIdx(q);
     // Câu chưa có đáp án không hiện explain: lời giải lúc đó là một đáp án không ai kiểm (chờ "Chấm lại theo đáp án mới")
     const graded = ansIdx >= 0;
+    const whyOf = TA.exam ? TA.exam.explainOf(ex, q) : { text: q.explain || '', mine: false };
     // Chọn thẻ theo trường (audio/image), không theo đuôi tệp; data-keep giữ vị trí nghe khi vẽ lại
     const audioEl = (src, key, label) => src ? html`<div class="quiz-audio" data-quiz-audio="${key}">
       <audio controls preload="none" src="${src}" data-keep="${key}" aria-label="${label}" style="width:100%;margin:10px 0 4px"></audio>
@@ -266,7 +274,7 @@
             </div>` : html`
             <div class="feedback ${!graded ? '' : a.correct ? 'feedback--ok' : 'feedback--bad'}${quiz.noAnim ? ' is-instant' : ''}" style="${[!graded ? 'background:var(--surface-2)' : '', quiz.noAnim ? 'animation:none' : ''].filter(Boolean).join(';')}">
               <div class="feedback__title">${!graded ? html`${TA.icon('info')}Câu này chưa có đáp án để chấm` : a.correct ? html`${TA.icon('check')}Chính xác` : html`${TA.icon('x')}Chưa đúng: đáp án là ${LETTERS[ansIdx]}${a.confident ? ' · bạn đã rất chắc chắn, câu này được gắn cờ' : ''}`}</div>
-              ${!graded ? '' : q.explain ? html`<div class="prose small" data-sel-ctx>${TA.markdown.render(q.explain)}</div>` : html`<p class="small muted">Chưa có giải thích. Hãy tự viết lý do trong Sổ lỗi sai.</p>`}
+              ${!graded ? '' : whyOf.text ? html`<div class="prose small" data-sel-ctx>${TA.markdown.render(whyOf.text)}${whyOf.mine ? html` <span class="chip" data-explain-mine>Bạn sửa</span>` : ''}</div>` : html`<p class="small muted">Chưa có giải thích. Hãy tự viết lý do trong Sổ lỗi sai.</p>`}
               ${q.transcript ? html`<details style="margin-top:10px"><summary class="link-btn" style="cursor:pointer">Xem lời thoại</summary><div class="prose small" lang="en" data-sel-ctx style="margin-top:8px">${TA.markdown.render(q.transcript)}</div></details>` : ''}
               ${quizNoteBlock(ex, q, state)}
             </div>
@@ -323,7 +331,7 @@
             ${q.prompt ? html`<div class="mistake__q prose" lang="en" data-sel-ctx>${TA.markdown.render(q.prompt)}</div>` : ''}
             <dl class="mistake__ans"><dt>Bạn chọn</dt><dd class="wrong">${optLabel(q, a.chosen)}</dd>
               <dt>Đáp án</dt><dd class="right">${optLabel(q, keyIdx(q))}</dd></dl>
-            ${q.explain ? html`<div class="mistake__why prose" data-sel-ctx>${TA.markdown.render(q.explain)}</div>` : ''}
+            ${keyIdx(q) >= 0 ? whyBlocks(ex, q, 'mistake__why') : ''}
             ${quizNoteBlock(ex, q, state)}
           </article>`;
         })}</div>

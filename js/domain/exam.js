@@ -1757,8 +1757,74 @@
     };
   }
 
+  // ---------- Xem lại một lần thi: lọc câu, lưới câu (C3-04, C3-08) ----------
+  /**
+   * Trạng thái của một câu trong lần thi (ans: attempt.answers): 'right' | 'wrong' | 'blank' (không chọn) | 'nokey' (đã chọn, đề chưa có đáp án
+   * nên chưa chấm: không tô đúng hay sai). Cùng điều kiện với bộ lọc Sai và Bỏ trống của màn Xem lại.
+   */
+  function reviewState(a) {
+    if (!a || !(a.chosen >= 0)) return 'blank';
+    return a.correct === true ? 'right' : a.correct === false ? 'wrong' : 'nokey';
+  }
+  /** Bộ lọc của màn Xem lại: tên → hàm (it) => boolean. marked: Set id câu đã đánh dấu. */
+  function reviewKeep(ans, marked) {
+    const a = ans || {};
+    return {
+      all: () => true,
+      wrong: (it) => reviewState(a[it.id]) === 'wrong',
+      blank: (it) => reviewState(a[it.id]) === 'blank',
+      marked: (it) => marked.has(it.id),
+    };
+  }
+  /** Part có câu trong lần thi (chuỗi '1'…'7', tăng dần): chỉ những Part này có nút lọc. */
+  function reviewParts(its) {
+    return [...new Set((its || []).map((it) => String(it.part)))].filter((p) => /^[1-7]$/.test(p)).sort();
+  }
+  /** Danh sách câu của màn Xem lại: lọc Sai/Bỏ trống/Đánh dấu rồi lọc Part. Part không có trong lần thi: bỏ qua (mọi Part). */
+  function reviewList(its, ans, marked, { filter = 'all', part = '' } = {}) {
+    const keep = reviewKeep(ans, marked);
+    const p = reviewParts(its).includes(String(part)) ? String(part) : '';
+    return (its || []).filter((it) => (!p || String(it.part) === p) && (keep[filter] || keep.all)(it));
+  }
+  /** Ô của lưới câu: { id, no, part, state, marked } theo đúng thứ tự danh sách đang hiện. */
+  function reviewCells(list, ans, marked) {
+    return (list || []).map((it) => ({ id: it.id, no: it.no, part: it.part, state: reviewState((ans || {})[it.id]), marked: marked.has(it.id) }));
+  }
+
+  // ---------- Bản sửa giải thích của người học (C3-13) ----------
+  /**
+   * Lớp phủ: `ex.explainEdits = { [id câu]: { text, at } }` nằm TRONG bản ghi bài của người học (kho cục bộ, SQLite cột data), không bao giờ
+   * ghi vào `q.explain`: nội dung lớp (content/sessions → data/content.js) chỉ do `node tools/content.mjs` và build sinh ra, ứng dụng không được ghi
+   * vào đó, và đồng bộ (content-sync) chỉ ghi đè các trường nội dung (questions, passages…) nên lớp phủ sống sót khi lớp sửa lời giải. Không
+   * thêm vùng dữ liệu gốc nên không đổi SCHEMA, makeTracker (đã theo dõi cả bản ghi bài) hay tools/lib/db.mjs; test server.test.mjs giữ
+   * vòng đi về SQLite. Hiện ở phòng thi (Xem lại, đáp án sau mỗi Part) và quiz (lúc làm, câu sai); Sổ lỗi sai còn đọc q.explain gốc.
+   */
+  const EXPLAIN_MAX = 4000;
+  /** Lời giải của câu q trong bài ex: { text, mine, at? }; mine = người học đã sửa (hiện nguồn "Bạn sửa"). */
+  function explainOf(ex, q) {
+    const e = ex && ex.explainEdits && q ? ex.explainEdits[q.id] : null;
+    if (e && typeof e.text === 'string' && e.text.trim()) return { text: e.text, mine: true, at: e.at };
+    return { text: q && typeof q.explain === 'string' ? q.explain : '', mine: false };
+  }
+  /**
+   * Lưu bản sửa (ex là bài trong state, gọi trong TA.store.update). text rỗng: bỏ bản sửa (về lời gốc), hết bản sửa thì gỡ cả lớp phủ.
+   * Trả false khi câu không có trong đề. Chuẩn hoá xuống dòng, cắt khoảng trắng hai đầu, tối đa EXPLAIN_MAX ký tự.
+   */
+  function setExplain(ex, qid, text, now = Date.now()) {
+    if (!ex || !(ex.questions || []).some((q) => q && q.id === qid)) return false;
+    const clean = String(text == null ? '' : text).normalize('NFC').replace(/\r\n?/g, '\n').trim().slice(0, EXPLAIN_MAX).trim();
+    if (clean) {
+      if (!ex.explainEdits || typeof ex.explainEdits !== 'object') ex.explainEdits = {};
+      ex.explainEdits[qid] = { text: clean, at: new Date(now).toISOString() };
+    } else if (ex.explainEdits) {
+      delete ex.explainEdits[qid];
+      if (!Object.keys(ex.explainEdits).length) delete ex.explainEdits;
+    }
+    return true;
+  }
+
   TA.exam = {
-    modeHint, READING_MINUTES, GAP, PART_MIN, EXTRA_STEP, EXTRA_MAX, PRACTICE_SCOPES, LAST_MINUTE, MINI, parseCau,
+    EXPLAIN_MAX, explainOf, setExplain, reviewState, reviewKeep, reviewParts, reviewList, reviewCells, modeHint, READING_MINUTES, GAP, PART_MIN, EXTRA_STEP, EXTRA_MAX, PRACTICE_SCOPES, LAST_MINUTE, MINI, parseCau,
     cleanParts, scopeById, scopeLabel, practiceTime, history,
     items, screenIdxs, partOf, optionCount, counts, applicable, examFirst, routeFor, isAnswerSheet, paperOf, mediaSrc, rules, readingMinutes,
     listeningPlan, audioDriven, cuesOf, cueIndexAt, currentCue, playingIdxs, replaySegment, tapeFollow, audioPoint, setAudioAt,

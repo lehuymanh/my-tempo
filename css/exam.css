@@ -277,6 +277,51 @@ body:has(.exam.is-running) .app-header { display: none; }
 .exam-cell__state { display: inline-flex; gap: 2px; color: var(--exam-mark); }
 .exam-cell__state svg { width: 16px; height: 16px; }
 
+/* ---------- Xem lại một lần thi: danh sách câu + lưới câu (C3-04, C3-08) ----------
+   Hai cột từ 900 px: thẻ câu bên trái, lưới câu dính bên phải (cuộn riêng khi đề 200 câu); hẹp hơn thì lưới nằm trên, cao tối đa vài hàng.
+   Màu theo trạng thái nhưng không chỉ bằng màu: viền đặc (đúng), viền đậm (sai), viền nét đứt (bỏ trống), cờ (đánh dấu) và chú thích chữ. */
+.xl { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: var(--sp-5); align-items: start; }
+.xl__list { min-width: 0; }
+.xl__list .exam-answer { scroll-margin-top: calc(var(--header-h, 0px) + var(--sp-4)); }
+.xl__list .exam-answer:focus { outline: none; }
+.xl__list .exam-answer:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.xl__nav { position: sticky; top: calc(var(--header-h, 0px) + var(--sp-4)); max-height: calc(100vh - var(--header-h, 0px) - var(--sp-8)); overflow-y: auto; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.xl__legend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-3); }
+.xl-key { display: inline-flex; align-items: center; gap: 4px; }
+.xl-key::before { content: ""; width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--line-strong); background: var(--surface); }
+.xl-key.is-right::before { border-color: var(--good); background: var(--good-soft); }
+.xl-key.is-wrong::before { border: 2px solid var(--danger); background: var(--danger-soft); }
+.xl-key.is-blank::before { border-style: dashed; }
+.xl-key.is-marked::before { content: none; }
+.xl-key svg { color: var(--warn); }
+.xl__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 4px; }
+.xl-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xs);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.xl-cell:active { transform: scale(0.97); }
+.xl-cell.is-right { border-color: var(--good); background: var(--good-soft); color: var(--good); }
+.xl-cell.is-wrong { border: 2px solid var(--danger); background: var(--danger-soft); color: var(--danger); font-weight: 700; }
+.xl-cell.is-blank { border-style: dashed; color: var(--ink-3); }
+.xl-cell.is-nokey { background: var(--surface-2); }
+.xl-cell i { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+@media (hover: hover) and (pointer: fine) { .xl-cell:hover { border-color: var(--ink-2); } }
+@media (max-width: 899px) {
+  .xl { grid-template-columns: minmax(0, 1fr); }
+  .xl__nav { position: static; order: -1; max-height: 164px; }
+}
+
 /* ---------- Hộp xác nhận nộp bài ---------- */
 .exam-dialog { position: fixed; inset: 0; z-index: var(--z-dialog); display: grid; place-items: center; padding: var(--sp-4); background: var(--exam-scrim); overscroll-behavior: contain; }
 .exam-dialog__box { width: min(420px, 100%); padding: var(--sp-6); border: 1px solid var(--exam-line); border-radius: var(--r-md); background: var(--exam-bg); color: var(--exam-ink); box-shadow: var(--shadow-3); }
@@ -295,6 +340,10 @@ body:has(.exam.is-running) .app-header { display: none; }
 .exam-answer__why { margin-top: var(--sp-2); }
 .exam-answer__more { margin-top: var(--sp-2); font-size: var(--fs-sm); }
 .exam-answer__more summary { cursor: pointer; color: var(--accent-text); }
+.exam-answer__why-meta { margin: var(--sp-1) 0 0; }
+.exam-explain-form { display: grid; gap: var(--sp-3); margin-top: var(--sp-2); }
+.exam-explain-form textarea { width: 100%; resize: vertical; }
+.exam-answer__same { margin: var(--sp-2) 0 0; }
 /* Lời thoại bài nghe trong phần đáp án: khung giấy nhạt, đọc dễ; số câu sách đánh dấu chỗ chứa đáp án */
 .exam-script > summary { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .exam-script > .prose {
