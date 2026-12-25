@@ -236,6 +236,40 @@ def chep_3(browser, base, shots, theme):
         ctx.close()
 
 
+@check("chep-4")
+def chep_4(browser, base, shots, theme):
+    """#/dictation/new: không còn tên thư mục du-lieu; chọn một tệp âm thanh thì nút Tiếp không bị thanh dưới che."""
+    import wave
+    wav = Path(tempfile.mkdtemp(prefix="mo-dau-wav-", dir=str(ROOT / ".tmp"))) / "mau.wav"
+    with wave.open(str(wav), "wb") as f:
+        f.setnchannels(1); f.setsampwidth(2); f.setframerate(8000); f.writeframes(b"\x00\x00" * 8000)
+    try:
+        for label, w, h in SIZES:
+            ctx, page = new_page(browser, w, h, theme)
+            goto(page, base, "/dictation/new")
+            page.wait_for_selector("[data-drop=media]", timeout=5000)
+            txt = page.evaluate("() => document.body.textContent")
+            assert "du-lieu" not in txt, f"{label}: còn tên thư mục du-lieu"
+            page.set_input_files("[data-media-input]", str(wav))
+            page.wait_for_timeout(800)
+            if shots:
+                page.screenshot(path=str(shots / f"chep-4-{label}-{theme}.png"), full_page=True)
+            page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
+            page.wait_for_timeout(200)
+            r = page.evaluate("""() => {
+              const next = [...document.querySelectorAll('.dict-new button.btn--primary, .dict-new .btn--primary')].pop();
+              const tb = document.querySelector('.tabbar');
+              if (!next) return null;
+              const nb = next.getBoundingClientRect().bottom;
+              const tt = tb && getComputedStyle(tb).display !== 'none' ? tb.getBoundingClientRect().top : innerHeight;
+              return { nb: Math.round(nb), tt: Math.round(tt), ov: document.documentElement.scrollWidth > innerWidth };
+            }""")
+            assert r and r["nb"] <= r["tt"] and not r["ov"], f"{label}: {r}"
+            ctx.close()
+    finally:
+        shutil.rmtree(wav.parent, ignore_errors=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=5411)

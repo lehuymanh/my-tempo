@@ -54,3 +54,11 @@ test('gy-lan-dau-3: không còn cỡ chữ dưới 12 px trong css/ và js/core/
   assert.ok(!/font-size="1[01](\.5)?"/.test(read('js/core/charts.js')), 'charts.js còn chữ SVG dưới 12');
   assert.match(read('css/base.css'), /small\s*\{\s*font-size:\s*max\(0\.8em,\s*var\(--fs-xs\)\)/);
 });
+
+test('gy-chep-4: trang tạo bài chép không hiện đường dẫn thư mục và lời dẫn ngắn', () => {
+  const src = read('js/features/dictation-new.js');
+  assert.ok(!/Khi bạn bấm Tạo bài, tệp được chép vào kho tệp[^']*du-lieu/.test(src), 'dòng chế độ máy chủ không còn du-lieu/tep/');
+  assert.match(src, /Tệp chỉ nằm trên máy này, không gửi lên mạng\./);
+  assert.match(src, /Chọn video hoặc âm thanh, rồi phụ đề\. Nhịp tách câu, bạn chọn đoạn muốn chép\./);
+  assert.ok(!/Chọn video \(hoặc âm thanh\) trên máy hoặc một video YouTube/.test(src), 'lời dẫn cũ đã được rút');
+});
