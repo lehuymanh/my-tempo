@@ -850,6 +850,7 @@
         });
       }
       ctx.cleanup(TA.bus.on('visual-dict:ready', () => ctx.rerender()));
+      ctx.cleanup(() => { if (!location.hash.startsWith('#/visual-dict')) lastSpot = null; });   // rời trang: lần mở sau sáng dần lại từ đầu
 
       ctx.guard(() => (importing ? {
         title: 'Đang nhập gói Từ điển Hình ảnh',

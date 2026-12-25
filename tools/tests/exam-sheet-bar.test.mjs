@@ -37,6 +37,7 @@ function load(keys) {
     }
     vm.runInContext(src, ctx, { filename: f });
   }
+  window.TA.__doc = ctx.document;
   return window.TA;
 }
 
@@ -77,7 +78,7 @@ function pageFor(nos, mode, opts) {
   const idxOf = (no) => E.items(ex).find((x) => x.no === no).idx;
   const click = (sel, dataset = {}) => handlers[`click ${sel}`]({}, { dataset, closest: () => null, setAttribute() {} });
   return {
-    T, E, ex, ctx, bar, foot,
+    T, E, ex, ctx, bar, foot, root, doc: T.__doc,
     cmd: (c) => click('[data-cmd]', { cmd: c }),
     goto: (no) => click('[data-goto]', { goto: String(idxOf(no)) }),
     answer: (no, opt) => click('[data-answer]', { answer: `q${no}`, opt: String(opt) }),
@@ -184,4 +185,22 @@ test('Phiếu trả lời, phần Listening (Luyện): Back hiện khi con trỏ
   assert.equal(Z.ctx.rerenders, z);
   assert.deepEqual([hasBack(Z.foot.html), position(Z.bar.html)], [false, '4/5'], 'Thi thật: luật không cho lùi trong phần nghe');
   assert.equal(noClock(Z.bar.html), noClock(Z.fullBar()));
+});
+
+test('Đề có thanh âm lượng: Part, "Question k of n" và số câu đã trả lời ở thanh trên đổi tại chỗ, thanh trên không bị thay cả khối', () => {
+  const P = pageFor([101, 102, 131, 132], 'that');
+  P.cmd('next');
+  const part = (html, cls) => { const m = new RegExp(`class="${cls}[^"]*"[^>]*>([\\s\\S]*?)(?=<div class="exam-bar__|</header>)`).exec(html); return m ? { innerHTML: m[1] } : null; };
+  const live = { '.exam-bar__lead': { innerHTML: '' }, '.exam-bar__where': { innerHTML: '' } };
+  const total = { textContent: '0' };
+  P.bar.querySelector = (sel) => (sel.includes('exam-volume') ? {} : live[sel] || null);
+  P.root.querySelectorAll = (sel) => (sel === '[data-answered-total]' ? [total] : []);
+  P.doc.createElement = () => ({ set innerHTML(v) { this.firstElementChild = { querySelector: (cls) => part(v, cls.slice(1)) }; } });
+  P.answer(101, 2);
+  assert.equal(total.textContent, '1', 'số câu đã trả lời ở thanh trên');
+  P.goto(102);
+  assert.equal(P.bar.sets, 0, 'không thay cả thanh trên (thanh âm lượng đang kéo phải còn nguyên)');
+  const full = P.fullBar();
+  for (const cls of ['exam-bar__lead', 'exam-bar__where']) assert.equal(live[`.${cls}`].innerHTML, part(full, cls).innerHTML, cls);
+  assert.equal(position(live['.exam-bar__lead'].innerHTML + live['.exam-bar__where'].innerHTML), '2/4');
 });

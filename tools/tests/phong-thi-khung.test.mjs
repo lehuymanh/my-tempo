@@ -267,3 +267,24 @@ test('Part 5–7 vẫn từng câu một; Part 7 có đoạn văn bên trái, kh
   assert.match(out, /class="card exam-pane"/);
   assert.doesNotMatch(out, /exam-split/);
 });
+
+test('Có nội dung lớp mới lúc đang thi: thông báo chờ tới khi rời phòng thi rồi mới hiện, không mất', () => {
+  const src = read('js/app.js');
+  const from = src.indexOf('  function announceContent(report) {');
+  const body = src.slice(from, src.indexOf('\n  }\n', from) + 5);
+  const toasts = [], waits = [];
+  let running = true;
+  const ctx = vm.createContext({
+    document: { querySelector: (sel) => (sel === '.exam.is-running' && running ? {} : null) },
+    window: { addEventListener: (ev, fn, opt) => waits.push({ ev, fn, once: !!(opt && opt.once) }) },
+    TA: { content: { summarize: () => '1 bài mới' }, store: { get: () => ({ sessions: [], exercises: [] }) }, exercises: { get: () => null }, exam: {}, router: {}, ui: { toast: (m) => toasts.push(m) } },
+  });
+  const announce = vm.runInContext(`${body}\nannounceContent`, ctx);
+  announce({ changed: true, sessionsAdded: ['s1'], sessionsUpdated: [], sessionsLinked: [], exercisesUpdatedIds: [] });
+  assert.deepEqual(toasts, [], 'đang thi: chưa báo');
+  assert.deepEqual(waits.map((w) => [w.ev, w.once]), [['hashchange', true]]);
+  running = false;
+  waits[0].fn();
+  assert.equal(toasts.length, 1);
+  assert.match(toasts[0], /1 bài mới/);
+});

@@ -96,6 +96,31 @@ test('labelFrames: nghĩa ngay dưới từ, viền chung chỉ lấn một góc
   assert.ok(!hit(f[0], R(words[1].bbox)), 'không đè từ dòng dưới');
 });
 
+test('connectorOf: đường cong mềm ở mọi thế đặt chữ và hình: không khúc quặt gắt, không dài quá 360 px', () => {
+  let drawn = 0;
+  for (let i = 0; i < 160; i++) {
+    const x = 0.05 + ((i * 37) % 80) / 100, y = 0.05 + ((i * 53) % 80) / 100;
+    const link = load(catalog([
+      { id: 'a', no: '1', marks: [{ x: 0.45, y: 0.45 }], bbox: [x, y, 0.08, 0.02], focus: R([0.4, 0.4, 0.16, 0.12]) },
+      { id: 'b', bbox: [0.05 + ((i * 29) % 80) / 100, 0.05 + ((i * 61) % 80) / 100, 0.1, 0.03] },
+    ])).link('a');
+    if (!link) continue;
+    drawn += 1;
+    const P = [link.from, link.c1, link.c2, link.to].map((q) => [q.x * W, q.y * H]);
+    const at = (t) => [0, 1].map((k) => (1 - t) ** 3 * P[0][k] + 3 * (1 - t) ** 2 * t * P[1][k] + 3 * (1 - t) * t * t * P[2][k] + t ** 3 * P[3][k]);
+    const n = Math.max(12, Math.ceil(Math.hypot(P[3][0] - P[0][0], P[3][1] - P[0][1]) * 1.25 / 8));
+    let h = null, prev = at(0), len = 0;
+    for (let j = 1; j <= n; j++) {
+      const q = at(j / n), v = [q[0] - prev[0], q[1] - prev[1]], l = Math.hypot(...v) || 1;
+      len += l;
+      if (h) assert.ok(Math.abs(h[0] * v[1] - h[1] * v[0]) / l <= 0.41, `thế ${i}: khúc quặt gắt`);
+      h = [v[0] / l, v[1] / l]; prev = q;
+    }
+    assert.ok(len <= 361, `thế ${i}: dài ${Math.round(len)} px`);
+  }
+  assert.ok(drawn >= 40, `chỉ vẽ được ${drawn} đường`);
+});
+
 test('labelFrames (Oxford): ô nghĩa đặt sẵn rộng hơn chữ thì viền ôm đúng chữ, ô rộng của từ bên cạnh không làm tách viền', () => {
   const words = [
     { id: 'a', no: '4', vi: 'ngô', bbox: [0.5, 0.1, 0.06, 0.02], meaningBbox: [0.51, 0.121, 0.14, 0.02] },
