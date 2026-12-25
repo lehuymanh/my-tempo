@@ -184,6 +184,7 @@
           <div class="sw-room__bar-left">
             <a class="btn btn--ghost btn--sm" href="#/sw" data-sw-wr-exit>${TA.icon('chevron-left')}Thoát</a>
             <div class="sw-room__heading">
+              <span class="xs sw-queue-pos" data-sw-queue-pos hidden></span>
               <strong class="sw-room__title" data-sw-wr-heading>TOEIC Writing</strong>
               <span class="xs muted" data-sw-wr-sub>Đang tải đề…</span>
             </div>
@@ -270,6 +271,7 @@
       const directionsOff = ctx.query && ctx.query.directions === '0';
       const selfParam = ctx.query && ctx.query.self === '1';
       const $ = (sel) => root.querySelector(sel);
+      const inQueue = Boolean(TA.swQueueUi && TA.swQueueUi.join(examId, ctx.query, root)); // luyện nối tiếp: "Đề 2 trên 5"
 
       let alive = true;
       let runState = 'loading'; // loading | ready | starting | running | saving | done | error
@@ -402,7 +404,7 @@
       };
 
       const setSaveLabel = (text) => {
-        if (saveStateEl) saveStateEl.textContent = text || '';
+        if (saveStateEl) saveStateEl.textContent = runState === 'done' ? '' : (text || '');
       };
 
       function activeSeconds(q) {
@@ -580,7 +582,9 @@
               <button type="button" class="btn btn--primary" data-sw-wr-begin ${selectedQs.size ? '' : html` disabled aria-describedby="sw-wr-begin-why"`}>
                 ${TA.icon('play')}${selectedQs.size === items.length ? 'Bắt đầu làm đủ 8 câu' : `Bắt đầu luyện ${selectedQs.size} câu`}
               </button>
-              <a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>
+              ${inQueue
+                ? html`<a class="btn btn--ghost" href="#/sw/practice">${TA.icon('chevron-left')}Về danh sách nối tiếp</a>`
+                : html`<a class="btn btn--ghost" href="#/sw">${TA.icon('chevron-left')}Quay lại thư viện</a>`}
             </div>
             ${selectedQs.size ? '' : html`<p class="xs muted" id="sw-wr-begin-why" data-sw-wr-begin-why>Chưa chọn câu nào. Chọn ít nhất một câu ở khung chọn câu.</p>`}
           </section>`);
@@ -1015,8 +1019,16 @@
           if (!alive) return;
           clearLocalDraft(examId, qs);
           runState = 'done';
+          const reviewPath = `/sw/writing-review/${encodeURIComponent(sessionId)}`;
+          if (inQueue && TA.swQueueUi.finish({ examId, sessionId, stageEl, reviewHref: reviewPath })) {
+            setHeading(exam.title, 'Đã nộp bài viết');
+            setPhase('Đã nộp', 'outline');
+            setSaveLabel('');
+            TA.ui.toast('Đã nộp bài Writing.');
+            return;
+          }
           TA.ui.toast('Đã nộp bài Writing.');
-          TA.router.navigate(`/sw/writing-review/${encodeURIComponent(sessionId)}`, { replace: true });
+          TA.router.navigate(reviewPath, { replace: true });
         } catch (err) {
           if (!alive) return;
           runState = 'error';
@@ -1199,12 +1211,13 @@
               ${TA.sw.engineInstallHint(err && (err.userMessage || err.message)) ? html`<p class="small muted">${TA.sw.engineInstallHint(err && (err.userMessage || err.message))}</p>` : ''}
               <div class="row-wrap">
                 <button type="button" class="btn btn--primary btn--sm" data-sw-wr-reload>${TA.icon('repeat')}Thử lại</button>
-                <a class="btn btn--ghost btn--sm" href="#/sw">Về Nói &amp; Viết</a>
+                ${inQueue ? TA.swQueueUi.errorActions() : html`<a class="btn btn--ghost btn--sm" href="#/sw">Về Nói &amp; Viết</a>`}
               </div>
             </section>`);
         }
       });
       }
+      ctx.on('click', '[data-sw-queue-skip]', () => { if (inQueue) TA.swQueueUi.skip(examId, 'Không tải được đề'); });
       ctx.on('click', '[data-sw-wr-reload]', () => {
         if (runState !== 'error' || exam) return;
         runState = 'ready';

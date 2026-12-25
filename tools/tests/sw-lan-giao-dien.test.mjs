@@ -167,7 +167,7 @@ test('GY-NV-3: "Claude" trong mô tả đổi thành "trợ lý AI"; còn ở ch
 // ---------------------------------------------------------------------------
 const SW_LIB_FILES = [
   'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/icons.js', 'js/core/events.js', 'js/core/motion.js',
-  'js/core/registry.js', 'js/core/router.js', 'js/core/sw.js', 'js/domain/sw.js', 'js/features/sw.js', 'js/features/sw-recorder.js',
+  'js/core/registry.js', 'js/core/router.js', 'js/core/sw.js', 'js/domain/sw.js', 'js/domain/sw-queue.js', 'js/features/sw.js', 'js/features/sw-recorder.js',
   'js/features/sw-grade.js', 'js/features/sw-library.js',
 ];
 function loadLib() {
