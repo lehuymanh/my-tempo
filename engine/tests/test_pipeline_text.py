@@ -159,6 +159,30 @@ def test_video_without_text_is_weak() -> None:
     assert ev["content_evidence"] == "weak"
 
 
+def test_video_text_is_merged_into_item() -> None:
+    """C4-01: with a video exam the prompt text sits in item["text"]; the checks must see it."""
+    from toeic_grader.pipeline.content import prompt_item
+
+    opinion = {"task": "express_opinion", "text": {"question_text": "Do you like trains?"}}
+    ev = content_evidence(prompt_item(opinion, "video"), "I think so", "video")
+    assert "content_evidence" not in ev
+    facts = {
+        "task": "respond_info",
+        "text": {
+            "expected_facts": [{"label": "time", "values": ["9 a.m."]}],
+            "false_premise": True,
+        },
+    }
+    ev = content_evidence(prompt_item(facts, "video"), "Actually it opens at 9 a.m.", "video")
+    assert ev["facts_total"] == 1 and ev["false_premise"] is True
+    read = {"task": "read_aloud", "text": {"reference_text": "Hello there."}}
+    assert prompt_item(read, "video")["reference_text"] == "Hello there."
+    # a pack item is left alone, and a field already at the top level wins
+    pack = {"task": "read_aloud", "reference_text": "A", "text": {"reference_text": "B"}}
+    assert prompt_item(pack, "pack") is pack
+    assert prompt_item(pack, "video")["reference_text"] == "A"
+
+
 def test_pause_goes_to_nearest_word_boundary() -> None:
     from toeic_grader.pipeline.fluency import place_pauses
 
