@@ -25,7 +25,7 @@
       </nav>
       <section class="card card--roomy sw-status sw-status--offline">
         <h1 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để xem bài Writing</h1>
-        <p class="small muted">Trang này đọc bài viết và điểm rubric từ bộ máy Nói &amp; Viết cục bộ.</p>
+        <p class="small muted">Trang này đọc bài viết và điểm rubric từ bộ máy Nói &amp; Viết (phần mềm chạy trên máy bạn để nghe và chấm).</p>
         <div class="row-wrap sw-status__actions">
           <a class="btn btn--sm" href="#/sw">${TA.icon('chevron-left')}Về Nói &amp; Viết</a>
         </div>

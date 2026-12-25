@@ -79,7 +79,7 @@
 
         <div class="sw-grade-ways">
           <div class="sw-grade-way">
-            <h3 class="sw-grade-way__title">Nhờ Claude chấm giúp</h3>
+            <h3 class="sw-grade-way__title">Nhờ trợ lý AI chấm giúp</h3>
             <p class="xs muted">Chép lời nhắn rồi dán vào Claude (Claude Desktop hoặc Claude Code, không tốn phí API). Chấm xong thì bấm <strong>Kiểm tra lại điểm</strong>.</p>
             <div class="row-wrap">
               <button type="button" class="btn btn--primary btn--sm" data-sw-grade-copy-mcp>${TA.icon('copy')}Chép lời nhắn chấm bài</button>

@@ -362,6 +362,9 @@ registerProcessor("gate-recorder", GateRecorder);
   function beep(ctx, { frequency = 1000, duration = 0.4, level = 0.4 } = {}) {
     if (!ctx || typeof ctx.createOscillator !== 'function') return Promise.resolve();
     return new Promise((resolve) => {
+      // C4-07: AudioContext tạm dừng (tab nền, chính sách tự phát) thì onended không bao giờ tới; hẹn giờ thật để luồng ghi âm không kẹt
+      const timer = setTimeout(resolve, Math.round(duration * 1000) + 1500);
+      const done = () => { clearTimeout(timer); resolve(); };
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.frequency.value = frequency;
@@ -371,7 +374,7 @@ registerProcessor("gate-recorder", GateRecorder);
       gain.gain.setValueAtTime(level, t0 + duration - 0.03);
       gain.gain.linearRampToValueAtTime(0, t0 + duration);
       osc.connect(gain).connect(ctx.destination);
-      osc.onended = () => resolve();
+      osc.onended = done;
       osc.start(t0);
       osc.stop(t0 + duration);
     });

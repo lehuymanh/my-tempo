@@ -772,6 +772,16 @@ body:has(.exam.is-running) .toasts { bottom: 72px; }
   white-space: nowrap;
   flex-shrink: 0;
 }
+.toast .toast__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  margin-left: 0;
+}
+.toast .toast__close svg { width: 14px; height: 14px; color: inherit; }
 .toast.is-leaving,
 .toast.is-closing {
   transform: translateY(12px) scale(0.96);
