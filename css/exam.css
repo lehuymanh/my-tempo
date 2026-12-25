@@ -467,7 +467,7 @@ body:has(.exam.is-running) .app-header { display: none; }
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
 }
-.mock-cell__no { font-size: 11px; color: var(--ink-3); }
+.mock-cell__no { font-size: var(--fs-xs); color: var(--ink-3); }
 .mock-cell__ans { font-size: var(--fs-md); font-weight: 700; color: var(--ink-3); }
 .mock-cell.is-set { border-style: solid; border-color: var(--accent-300); background: var(--accent-soft); }
 .mock-cell.is-set .mock-cell__ans { color: var(--accent-text); }

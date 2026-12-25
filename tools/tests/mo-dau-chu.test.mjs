@@ -37,3 +37,20 @@ test('gy-lan-dau-1: điện thoại ẩn ba bước giới thiệu; file:// ch�
   assert.match(welcome, /class="xs muted"[^>]*><strong>Sổ này nằm riêng/);
   assert.match(welcome, /Bắt đầu \(khoảng 5 phút\)/);
 });
+
+test('gy-lan-dau-3: không còn cỡ chữ dưới 12 px trong css/ và js/core/charts.js (trừ chữ tự co của Từ điển Hình ảnh)', () => {
+  const { readdirSync } = fs;
+  const bad = [];
+  for (const f of readdirSync(path.join(ROOT, 'css')).filter((x) => x.endsWith('.css'))) {
+    read(`css/${f}`).split('\n').forEach((line, i) => {
+      for (const m of line.matchAll(/font-size:\s*([\d.]+)(rem|px)\b/g)) {
+        const px = m[2] === 'rem' ? Number(m[1]) * 16 : Number(m[1]);
+        // visual-dict: nhãn nghĩa do fitMeanings (js/features/visual-dict.js) co theo ô ảnh, bằng clamp() nên không vào đây.
+        if (px < 12) bad.push(`${f}:${i + 1} ${m[0]}`);
+      }
+    });
+  }
+  assert.deepEqual(bad, []);
+  assert.ok(!/font-size="1[01](\.5)?"/.test(read('js/core/charts.js')), 'charts.js còn chữ SVG dưới 12');
+  assert.match(read('css/base.css'), /small\s*\{\s*font-size:\s*max\(0\.8em,\s*var\(--fs-xs\)\)/);
+});

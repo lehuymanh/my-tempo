@@ -103,7 +103,7 @@
             if (txt.length > maxLen) maxLen = txt.length;
           }
         }
-        padR = Math.min(Math.max(74, Math.ceil(maxLen * 7.2) + 16), Math.max(74, Math.floor(W * 0.48)));
+        padR = Math.min(Math.max(74, Math.ceil(maxLen * 7.6) + 16), Math.max(74, Math.floor(W * 0.48)));
       }
       const pad = { l: 40, r: padR, t: 14, b: 28 };
       const iw = W - pad.l - pad.r, ih = height - pad.t - pad.b;
@@ -118,22 +118,22 @@
       let s = `<svg xmlns="${NS}" width="${W}" height="${height}" role="img" aria-label="${esc((opts.aria || 'Biểu đồ đường') + (sum ? `: ${sum}` : ''))}">`;
       for (const t of ticks) {
         s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--viz-grid)" stroke-width="1"/>`;
-        s += `<text x="${pad.l - 8}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="var(--ink-3)" style="font-variant-numeric:tabular-nums">${esc(fmtY(t))}</text>`;
+        s += `<text x="${pad.l - 8}" y="${y(t) + 4}" text-anchor="end" font-size="12" fill="var(--ink-3)" style="font-variant-numeric:tabular-nums">${esc(fmtY(t))}</text>`;
       }
       s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${pad.t + ih}" y2="${pad.t + ih}" stroke="var(--viz-axis)" stroke-width="1"/>`;
 
       const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 64))));
       labels.forEach((lb, i) => {
         if (i % every !== 0 && i !== n - 1) return;
-        s += `<text x="${x(i)}" y="${height - 8}" text-anchor="middle" font-size="11" fill="var(--ink-3)">${esc(lb)}</text>`;
+        s += `<text x="${x(i)}" y="${height - 8}" text-anchor="middle" font-size="12" fill="var(--ink-3)">${esc(lb)}</text>`;
       });
 
       if (target) {
         const ty = y(target.value);
         s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${ty}" y2="${ty}" stroke="var(--ink-3)" stroke-width="1.25" stroke-opacity=".7"/>`;
         // Nhãn nằm trong vùng vẽ, ngay trên đường (hết chỗ phía trên thì xuống dưới): không phụ thuộc lề phải nên không bao giờ bị cắt
-        const above = ty - 6 >= 11;
-        s += `<text x="${pad.l + 4}" y="${above ? ty - 6 : ty + 15}" font-size="11" fill="var(--ink-2)">${esc(target.label)}</text>`;
+        const above = ty - 6 >= 12;
+        s += `<text x="${pad.l + 4}" y="${above ? ty - 6 : ty + 15}" font-size="12" fill="var(--ink-2)">${esc(target.label)}</text>`;
       }
 
       const ends = [];
@@ -158,7 +158,7 @@
         ends.sort((a, b) => a.y - b.y);
         const collide = ends.some((e, i) => i > 0 && e.y - ends[i - 1].y < 14);
         if (!collide) {
-          for (const e of ends) s += `<text x="${e.x + 9}" y="${e.y + 4}" font-size="11.5" font-weight="600" fill="var(--ink)">${esc(e.text)}</text>`;
+          for (const e of ends) s += `<text x="${e.x + 9}" y="${e.y + 4}" font-size="12" font-weight="600" fill="var(--ink)">${esc(e.text)}</text>`;
         }
       }
       s += `<line class="xhair" x1="0" x2="0" y1="${pad.t}" y2="${pad.t + ih}" stroke="var(--ink-4)" stroke-width="1" visibility="hidden"/>`;
@@ -209,9 +209,9 @@
         if (h > 0) {
           s += `<path d="M${x0},${pad.t + ih}V${y0 + r}Q${x0},${y0} ${x0 + r},${y0}H${x0 + bw - r}Q${x0 + bw},${y0} ${x0 + bw},${y0 + r}V${pad.t + ih}Z" fill="${fill}"/>`;
         }
-        if (d.highlight && d.value) s += `<text x="${cx}" y="${y0 - 5}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">${esc(fmt(d.value))}</text>`;
+        if (d.highlight && d.value) s += `<text x="${cx}" y="${y0 - 5}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${esc(fmt(d.value))}</text>`;
         if (i % every === 0 || d.highlight) {
-          s += `<text x="${cx}" y="${height - 7}" text-anchor="middle" font-size="11" fill="${d.highlight ? 'var(--ink)' : 'var(--ink-3)'}" font-weight="${d.highlight ? 600 : 400}">${esc(d.label)}</text>`;
+          s += `<text x="${cx}" y="${height - 7}" text-anchor="middle" font-size="12" fill="${d.highlight ? 'var(--ink)' : 'var(--ink-3)'}" font-weight="${d.highlight ? 600 : 400}">${esc(d.label)}</text>`;
         }
         s += `<rect x="${pad.l + band * i}" y="${pad.t}" width="${band}" height="${ih}" fill="transparent" data-tip="${esc(d.tip || `${d.label}: ${fmt(d.value)}`)}"/>`;
       });
@@ -240,14 +240,16 @@
       let s = '';
       let total = 0, active = 0, lastActive = '';
       ['T2', '', 'T4', '', 'T6', '', ''].forEach((lb, r) => {
-        if (lb) s += `<text x="0" y="${top + r * (cell + gap) + Math.round(cell / 2) + 4}" font-size="11" fill="var(--ink-3)">${lb}</text>`;
+        if (lb) s += `<text x="0" y="${top + r * (cell + gap) + Math.round(cell / 2) + 4}" font-size="12" fill="var(--ink-3)">${lb}</text>`;
       });
-      let lastMonth = -1;
+      let lastMonth = -1, lastLabelX = -99;
       for (let c = 0; c < weeks; c++) {
         const wkStart = U.addDays(start, c * 7);
         const m = U.parseISO(wkStart).getMonth();
         if (m !== lastMonth) {
-          if (c < weeks - 1) s += `<text x="${labelW + c * (cell + gap)}" y="11" font-size="11" fill="var(--ink-3)">Th${m + 1}</text>`;
+          // Chữ 12 px "Th12" rộng ~30 px: bỏ nhãn sát nhãn trước (hai tuần đầu thường thuộc hai tháng) để không chồng chữ
+          const lx = labelW + c * (cell + gap);
+          if (c < weeks - 1 && lx - lastLabelX >= 32) { lastLabelX = lx; s += `<text x="${lx}" y="12" font-size="12" fill="var(--ink-3)">Th${m + 1}</text>`; }
           lastMonth = m;
         }
         for (let r = 0; r < 7; r++) {

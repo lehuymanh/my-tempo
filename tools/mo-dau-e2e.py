@@ -105,6 +105,53 @@ def lan_dau_1(browser, base, shots, theme):
     return out
 
 
+SCAN_JS = """() => {
+  const bad = [];
+  const seen = new Set();
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = walk.nextNode())) {
+    if (!n.nodeValue.trim()) continue;
+    const el = n.parentElement;
+    if (!el || seen.has(el) || el.closest('kbd, script, style, noscript, [hidden], .sr-only')) continue;
+    seen.add(el);
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    if (!r.width || !r.height || cs.visibility === 'hidden' || cs.display === 'none') continue;
+    const px = parseFloat(cs.fontSize);
+    if (px < 11.99) bad.push(`${px}px ${el.tagName.toLowerCase()}.${(el.getAttribute('class') || '').split(' ')[0]} "${n.nodeValue.trim().slice(0, 24)}"`);
+  }
+  return bad;
+}"""
+
+
+@check("lan-dau-3")
+def lan_dau_3(browser, base, shots, theme):
+    """Mọi chữ đọc được trên '/', '/progress', '/notes', '/dictation', '/practice' phải >= 12 px (trừ kbd); tabbar và tuần không tràn."""
+    for label, w, h in SIZES:
+        ctx, page = new_page(browser, w, h, theme)
+        goto(page, base, "/")
+        if page.query_selector("[data-action=load-sample]"):  # máy chủ tạm dùng chung: dữ liệu mẫu có thể đã nạp
+            page.click("[data-action=load-sample]")
+            page.wait_for_timeout(1200)
+        for route in ["/", "/progress", "/notes", "/dictation", "/practice"]:
+            goto(page, base, route)
+            bad = page.evaluate(SCAN_JS)
+            if shots:
+                page.screenshot(path=str(shots / f"lan-dau-3-{route.strip('/') or 'home'}-{label}-{theme}.png"))
+            assert not bad, f"{label} {route}: {bad[:8]}"
+            ov = page.evaluate("() => document.documentElement.scrollWidth > innerWidth")
+            assert not ov, f"{label} {route}: tràn ngang"
+        ctx.close()
+    # thanh dưới ở 360 px: nhãn 12 px không bị cắt
+    ctx, page = new_page(browser, 360, 740, theme)
+    goto(page, base, "/")
+    assert page.evaluate("() => document.querySelectorAll('.tabbar a, .tabbar button').length") >= 5, "không thấy thanh dưới"
+    cut = page.evaluate("() => [...document.querySelectorAll('.tabbar a, .tabbar button')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim())")
+    assert not cut, f"360 px: nhãn thanh dưới bị cắt {cut}"
+    ctx.close()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=5411)

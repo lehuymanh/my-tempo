@@ -99,7 +99,7 @@ kbd, .kbd {
   background: var(--surface);
   color: var(--ink-2);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   text-align: center;
 }
@@ -277,7 +277,7 @@ button.chip:active { transform: scale(0.97); }
   padding: 0 7px;
   border-radius: var(--r-xs);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -367,7 +367,7 @@ button.chip:active { transform: scale(0.97); }
   border-radius: var(--r-pill);
   background: var(--surface-3);
   color: var(--ink-3);
-  font-size: 0.6875rem;
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
   line-height: 18px;
   text-align: center;
@@ -530,7 +530,7 @@ a.list-item:hover { text-decoration: none; }
   text-align: center;
   line-height: 1.1;
 }
-.date-block__dow { font-size: 0.625rem; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; }
+.date-block__dow { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; }
 .date-block__day { font-family: var(--font-serif); font-size: 1.25rem; font-weight: 600; margin-top: 2px; }
 .date-block--today { background: var(--accent); box-shadow: none; }
 .date-block--today .date-block__dow, .date-block--today .date-block__day { color: var(--accent-ink); }
