@@ -201,6 +201,7 @@ node tools/content.mjs explain 2026-12-12-de-thi-ets-2026 de-thi-ets-2026-test-1
 npm run build
 ```
 
+- Qua MCP (không có terminal): `nhip_get_session` với `view: "explain"`, `exerciseId` và `parts` (kết quả dưới 8000 ký tự, đề 200 câu thì chia theo Part), rồi `nhip_set_explain`; cùng luật (không ghi đè, câu chưa có đáp án bị từ chối).
 - Tệp `--missing` liệt kê câu có đáp án mà chưa có lời giải: đề, lựa chọn, đáp án, lời thoại (in một lần mỗi đoạn), đoạn văn Part 6–7.
 - Lệnh chỉ điền câu chưa có lời giải; câu đã có thì giữ (`--overwrite` chỉ khi người học yêu cầu). In số câu còn thiếu.
 - Chia việc nhiều agent: mỗi agent một đề và một nhóm Part, **chỉ viết tệp `.txt`** trong `.tmp/giai-thich/`; người điều phối chạy lệnh ghi **lần lượt** (hai lệnh ghi cùng lúc vào một `session.json` sẽ mất phần của nhau), kiểm thử một tệp trước khi giao hàng loạt.
