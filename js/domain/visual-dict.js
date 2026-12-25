@@ -546,8 +546,18 @@
   };
   const pageSize = (pageData) => ({ W: Number(pageData && pageData.w) || 1165, H: Number(pageData && pageData.h) || 1654 });
   /** Ô chữ và ô nghĩa của mọi từ khác trên trang. */
-  const otherText = (entry, pageData) => ((pageData && pageData.words) || []).filter((w) => w.id !== entry.id)
-    .flatMap((w) => [asRect(w.bbox), asRect(w.meaningBbox)]).filter(Boolean);
+  const otherText = (entry, pageData, meanOf = (w) => asRect(w.meaningBbox)) => ((pageData && pageData.words) || []).filter((w) => w.id !== entry.id)
+    .flatMap((w) => [asRect(w.bbox), meanOf(w)]).filter(Boolean);
+  /**
+   * Ô nghĩa đúng bề rộng của chữ. Oxford (mục có số `no`, nghĩa canh trái) đặt sẵn ô rộng 0,14 trang cho mọi nghĩa: lấy cả ô thì viền
+   * rộng thừa và "chạm" nhầm từ bên cạnh. Ước theo số chữ ở cỡ chữ của trang (khoảng 10px mỗi chữ trên trang rộng 1254px).
+   */
+  const meanText = (w, W) => {
+    const b = asRect(w.meaningBbox);
+    if (!b || !w.no) return b;
+    const need = (String(w.viGon || w.vi || '').length * 10 * (W / 1254) + 14) / W;
+    return need < b.w ? { ...b, w: need } : b;
+  };
 
   /**
    * Viền của từ đang chọn: [{ x, y, w, h }] (0–1 theo trang). Từ và nghĩa nằm chung MỘT viền; viền chung mà chạm từ khác,
@@ -557,8 +567,8 @@
     const label = entry && asRect(entry.bbox);
     if (!label) return [];
     const { W, H } = pageSize(pageData);
-    const mean = asRect(entry.meaningBbox);
-    const others = otherText(entry, pageData);
+    const mean = meanText(entry, W);
+    const others = otherText(entry, pageData, (w) => meanText(w, W));
     const grow = (r) => {
       const x = Math.max(0, r.x - 3 / W), y = Math.max(0, r.y - 3 / H);
       return { x, y, w: Math.min(1, r.x + r.w + 3 / W) - x, h: Math.min(1, r.y + r.h + 3 / H) - y };

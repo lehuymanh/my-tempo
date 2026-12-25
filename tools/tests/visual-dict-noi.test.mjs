@@ -96,6 +96,17 @@ test('labelFrames: nghĩa ngay dưới từ, viền chung chỉ lấn một góc
   assert.ok(!hit(f[0], R(words[1].bbox)), 'không đè từ dòng dưới');
 });
 
+test('labelFrames (Oxford): ô nghĩa đặt sẵn rộng hơn chữ thì viền ôm đúng chữ, ô rộng của từ bên cạnh không làm tách viền', () => {
+  const words = [
+    { id: 'a', no: '4', vi: 'ngô', bbox: [0.5, 0.1, 0.06, 0.02], meaningBbox: [0.51, 0.121, 0.14, 0.02] },
+    { id: 'b', no: '3', vi: 'đậu nành', bbox: [0.36, 0.1, 0.1, 0.02], meaningBbox: [0.37, 0.1215, 0.14, 0.02] },   // ô đặt sẵn lấn sang ô của a, chữ thì không
+  ];
+  const f = load(catalog(words)).frames('a');
+  assert.equal(f.length, 1);
+  assert.ok(f[0].x + f[0].w < 0.58, 'viền không kéo dài theo ô đặt sẵn');
+  assert.ok(f[0].y + f[0].h >= 0.141, 'ôm trọn dòng nghĩa');
+});
+
 test('meaningRoom: ô nghĩa dài chỉ được nới tới sát từ, nghĩa bên cạnh cùng hàng; trang sách ghi giới hạn này cho bước căn cỡ chữ', () => {
   const t = load(catalog([
     { id: 'a', bbox: [0.4, 0.1, 0.1, 0.03], meaningBbox: [0.4, 0.13, 0.1, 0.02] },
