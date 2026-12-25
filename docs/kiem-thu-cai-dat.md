@@ -72,6 +72,7 @@ không so SHA, vì commit gộp có SHA mới mà cây tệp y hệt commit đ�
 chưa có thì `kiem-mac` chạy test macOS ngay trong lần phát hành. Máy Mac bị huỷ vì hết máy thì không mất gì: bấm "Re-run failed jobs"
 (gói đã dựng được giữ). GitHub mãi không cấp máy Mac: Actions → "Đóng gói Windows" → Run workflow, chọn đúng tag, tick `bo-qua-mac`
 (chỉ khi đã tự thử bản cài trên máy Mac thật). Chạy tay trên nhánh chỉ tạo tệp tải về, không phát hành.
+Lưu ý: `kiem-mac` tự đóng gói từ mã nguồn trên máy Mac (cùng cây tệp), không kiểm đúng tệp `macos.zip` do Windows dựng và gắn vào bản phát hành.
 
 Chạy `tools/features-e2e.py` trên bản sạch: `content/sessions/` và `data/content.js` không nằm trong git, phải chép
 `content/examples/*` vào `content/sessions/` rồi `npm run build` trước (`kiem-tra.yml` đã làm sẵn).

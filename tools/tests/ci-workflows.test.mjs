@@ -80,7 +80,20 @@ test('ci-4: phát hành chờ macOS đạt ở đúng cây tệp, quyền ghi ch
   assert.match(jobs['kiem-mac'], /bo-qua-mac/);
   const ph = jobs['phat-hanh'];
   assert.match(ph, /needs: \[dong-goi, tra-mac, kiem-mac\]/);
-  assert.match(ph, /always\(\)/);
+  const ifPh = ph.match(/\n {4}if: >-\n([\s\S]*?)\n {4}runs-on:/);
+  assert.ok(ifPh, 'thiếu if gộp dòng của phat-hanh');
+  assert.equal(
+    ifPh[1].trim().replace(/\s+/g, ' '),
+    "!cancelled() && startsWith(github.ref, 'refs/tags/') && needs.dong-goi.result == 'success' && " +
+    "(needs.tra-mac.outputs.da-dat == 'true' || needs.kiem-mac.result == 'success' || inputs.bo-qua-mac == true)",
+    'biểu thức if của phat-hanh: huỷ cả lượt thì không phát hành'
+  );
+  assert.doesNotMatch(ph, /always\(\)/, 'always() vẫn phát hành khi bấm Cancel cả lượt');
+  const up = jobs['dong-goi'].match(/upload-artifact@[\s\S]*?\n {10}name: (\S+)/);
+  const dl = ph.match(/gh run download "\$GITHUB_RUN_ID" --name (\S+) --dir dist/);
+  assert.ok(up && dl, 'thiếu bước upload-artifact hoặc gh run download "$GITHUB_RUN_ID"');
+  assert.equal(dl[1], up[1], 'tên artifact tải phải khớp tên đã tải lên');
+  assert.ok((jobs['tra-mac'].match(/--jq \.tree\.sha/g) || []).length >= 2, '.tree.sha ở cả hai lệnh gh api');
   assert.match(ph, /needs\.dong-goi\.result == 'success'/);
   assert.match(ph, /da-dat == 'true'/);
   assert.match(ph, /needs\.kiem-mac\.result == 'success'/);
