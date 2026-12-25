@@ -776,9 +776,9 @@
       if (e.label) {
         const lx = (x1 + x2) / 2;
         const ly = (y1 + y2) / 2;
-        const lw = estWidth(e.label, 11, 14, 34);
+        const lw = estWidth(e.label, 12, 14, 34);
         lbl = `<rect x="${lx - lw / 2}" y="${ly - 10}" width="${lw}" height="20" rx="6" fill="var(--surface)" stroke="var(--line)"/>`
-          + `<text x="${lx}" y="${ly + 3.5}" text-anchor="middle" font-size="11" fill="var(--ink-2)">${escapeSvg(e.label)}</text>`;
+          + `<text x="${lx}" y="${ly + 3.5}" text-anchor="middle" font-size="12" fill="var(--ink-2)">${escapeSvg(e.label)}</text>`;
       }
       return `<path d="${d}" fill="none" stroke="var(--ink-3)" stroke-width="1.6" marker-end="url(#${markerId})"/>${lbl}`;
     }).join('');
@@ -860,7 +860,7 @@
       const x = padX + idx * (colW + gap);
       const cx = x + colW / 2;
       if (ev.section) {
-        body += `<text x="${cx}" y="${axisY - 34}" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--info)">${escapeSvg(ev.section)}</text>`;
+        body += `<text x="${cx}" y="${axisY - 34}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--info)">${escapeSvg(ev.section)}</text>`;
       }
       body += `<rect x="${x + 8}" y="${axisY - 26}" width="${colW - 16}" height="24" rx="12" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.2"/>`;
       body += `<text x="${cx}" y="${axisY - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--accent-text)">${escapeSvg(ev.period)}</text>`;

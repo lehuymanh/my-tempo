@@ -52,6 +52,8 @@ test('gy-lan-dau-3: không còn cỡ chữ dưới 12 px trong css/ và js/core/
   }
   assert.deepEqual(bad, []);
   assert.ok(!/font-size="1[01](\.5)?"/.test(read('js/core/charts.js')), 'charts.js còn chữ SVG dưới 12');
+  assert.ok(!/font-size="1[01](\.5)?"/.test(read('js/domain/mermaid-lite.js')), 'mermaid-lite.js còn chữ SVG dưới 12');
+  assert.match(read('css/exam.css'), /\.exam-est\s*\{[^}]*font-size:\s*max\(0\.4em,\s*var\(--fs-xs\)\)/);
   assert.match(read('css/base.css'), /small\s*\{\s*font-size:\s*max\(0\.8em,\s*var\(--fs-xs\)\)/);
 });
 
@@ -61,4 +63,9 @@ test('gy-chep-4: trang tạo bài chép không hiện đường dẫn thư mục
   assert.match(src, /Tệp chỉ nằm trên máy này, không gửi lên mạng\./);
   assert.match(src, /Chọn video hoặc âm thanh, rồi phụ đề\. Nhịp tách câu, bạn chọn đoạn muốn chép\./);
   assert.ok(!/Chọn video \(hoặc âm thanh\) trên máy hoặc một video YouTube/.test(src), 'lời dẫn cũ đã được rút');
+});
+
+test('gy-chep-3: trang Chép chính tả trống chỉ có một nút tới #/dictation/new', () => {
+  const src = read('js/features/dictation.js');
+  assert.match(src, /\$\{list\.length \? html`<div class="row-wrap"><a class="btn btn--primary" href="#\/dictation\/new">/);
 });

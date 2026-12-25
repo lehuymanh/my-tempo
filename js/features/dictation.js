@@ -827,7 +827,7 @@
           <h1 class="page-title">Chép chính tả</h1>
           <p class="page-lede">Nghe từng câu, gõ lại, so từng từ. Câu chưa đạt quay lại hôm sau. Chép xong một bài có mục Đọc theo (shadowing): nói theo, ghi âm rồi nghe lại.</p>
         </div>
-        <div class="row-wrap"><a class="btn btn--primary" href="#/dictation/new">${TA.icon('plus')}Tạo từ video và phụ đề</a></div>
+        ${list.length ? html`<div class="row-wrap"><a class="btn btn--primary" href="#/dictation/new">${TA.icon('plus')}Tạo từ video và phụ đề</a></div>` : ''}
       </header>
       ${due.length ? html`<div style="margin-bottom:18px">${V.callout(html`<strong>${due.length} câu đến lượt ôn</strong> trong ${new Set(due.map((x) => x.dictation.id)).size} bài. <a href="#/dictation/${due[0].dictation.id}?on=1">Ôn ngay</a>`, { icon: 'repeat' })}</div>` : ''}
       ${list.length ? html`<div class="stack-sm">${list.map((d) => listItem(state, d, due))}</div>`
