@@ -25,6 +25,8 @@
  * GET /api/dict?w=&pos=&online=0|1 → { word, core, online, merged } (docs/luu-tru/ke-hoach-v3.md §A1): core = tra lõi offline
  *   data/tu-dien-loi.js; online = Wiktionary, vi.wiktionary, Datamuse (GỌI MẠNG, chỉ khi online=1: người học bấm "Tra trực
  *   tuyến" hoặc bật trong Cài đặt; đệm trong bảng SQLite dict_cache 180 ngày); merged = khối "dict" đúng schema.
+ * POST /api/mock/fill {sessionId, exerciseId, text, dryRun?} → điền chữ đề, lời đọc Part 1–2, lời thoại Part 3–4, đoạn văn Part 6–7 từ chữ dán
+ *   vào đề thi thử đã dựng (tools/lib/mock.mjs fillMock, cùng lõi với `mock fill`); chỉ chữ (không tệp), không ghi đè, không đụng đáp án; trần 2 MB.
  * POST /api/mock {date, title, parts?, cau?, docPhut?, source?, time?, key?, sessionId?, dryRun?, files: [{path: 'content/_inbox/<ngày>/<tên>',
  *   role: audio|pdf|image|key, name?}]} → dựng đề thi thử (docs/luu-tru/ke-hoach-v3.md §C2; tools/lib/mock.mjs createMock, cùng lõi với
  *   `node tools/content.mjs mock new`; parts: full|L|R|mini, cau: dải số câu của đề gốc "1-4,7-19,101-115", docPhut: số phút phần Đọc: mini
@@ -98,6 +100,8 @@ const MAX_TX_JSON = 32 * 1024 * 1024;
 const MAX_RESET_JSON = 1024 * 1024;
 // /api/mock chỉ nhận chữ (khoá dán vào, danh sách đường dẫn): thân vài chục KB là nhiều
 const MAX_MOCK_JSON = 1024 * 1024;
+// /api/mock/fill nhận chữ dán của cả đề (đề, lời đọc, lời thoại, đoạn văn: vài trăm KB nhiều nhất); chỉ chữ, không tệp
+const MAX_FILL_JSON = 2 * 1024 * 1024;
 // Lỗi trả trước khi đọc hết thân yêu cầu: thân còn lại lớn hơn mức này (hoặc không rõ cỡ) thì đóng kết nối thay vì đọc bỏ
 const DRAIN_MAX = 64 * 1024 * 1024;
 // Gói sách Từ điển Hình ảnh (.zip, vài chục MB; ảnh webp đã nén nên zip ≈ dữ liệu): ghi luồng vào tệp tạm, trần 300 MB
@@ -660,6 +664,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (p === '/api/word-image' && m === 'GET') return apiWordImage(res, url);
     if (p === '/api/word-image/pick' && m === 'POST') return apiWordImagePick(req, res);
     if (p === '/api/mock' && m === 'POST') return apiMock(req, res);
+    if (p === '/api/mock/fill' && m === 'POST') return apiMockFill(req, res);
     if (p === '/api/visual-dict/import' && m === 'POST') return apiVisualDictImport(req, res);
     if (p === '/api/exam-pack/import' && m === 'POST') return apiExamPackImport(req, res);
     if (p === '/api/exam-pack/export' && m === 'POST') return apiExamPackExport(req, res);
@@ -1100,6 +1105,40 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     mockChain = job.then(() => {}, () => {});
     try { return send(res, 200, await job); } catch (e) {
       if (e instanceof M.MockError) return send(res, e.status || 400, { ok: false, error: e.message, ...(e.code ? { code: e.code } : {}), ...(e.data || {}) });
+      throw e;
+    }
+  }
+
+  /**
+   * POST /api/mock/fill {sessionId, exerciseId, text, dryRun?} (C3-11): dán chữ của đề vào đề thi thử đã dựng, cùng lõi với
+   * `node tools/content.mjs mock fill` (fillMock). Khác lệnh ở ba chỗ, đều để người học không lỡ tay mất dữ liệu: chỉ nhận chữ dán vào
+   * (không đọc tệp: không có file, ngoaiDuAn), không có overwrite (chữ đã có luôn giữ nguyên; thay chữ là việc của lệnh, khi người học
+   * yêu cầu), đáp án không bao giờ bị đụng (lõi fillMock không sửa đáp án). Cùng hàng đợi với /api/mock; ghi xong thì build để trang nạp lại.
+   */
+  async function apiMockFill(req, res) {
+    const M = await import('./lib/mock.mjs');
+    const len = declaredLength(req);
+    if (len != null && len > MAX_FILL_JSON) throw new HttpError(413, `thân yêu cầu quá lớn (tối đa ${sizeText(MAX_FILL_JSON)})`);
+    const j = await readJson(req, MAX_FILL_JSON);
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return fail(res, 400, 'cần JSON {sessionId, exerciseId, text}');
+    const run = async () => {
+      if (j.overwrite != null) throw new M.MockError('không nhận overwrite: chữ đã có luôn được giữ nguyên (thay chữ bằng lệnh `node tools/content.mjs mock fill --overwrite`)');
+      if (j.file != null || j.ngoaiDuAn != null) throw new M.MockError('chỉ nhận chữ dán vào (text), không nhận tệp');
+      for (const k of ['sessionId', 'exerciseId']) if (typeof j[k] !== 'string') throw new M.MockError(typeof j[k] === 'undefined' ? `thiếu ${k}${k === 'sessionId' ? ' (mã buổi không hợp lệ)' : ''}` : `${k} phải là chữ${k === 'sessionId' ? ' (mã buổi không hợp lệ)' : ''}`);
+      if (typeof j.text !== 'string') throw new M.MockError('text phải là chữ (dán chữ của đề)');
+      if (!j.text.trim()) throw new M.MockError('hãy dán chữ của đề (đề, lời đọc, lời thoại hoặc đoạn văn)');
+      const r = M.fillMock({ root, sessionId: j.sessionId, exerciseId: j.exerciseId, text: j.text, dryRun: j.dryRun === true });
+      const built = r.dryRun ? null : await buildContent();
+      return {
+        ok: true, dryRun: r.dryRun, filled: r.filled, transcribed: r.transcribed, scripted: r.scripted, assigned: r.assigned,
+        skipped: r.skipped, unmatched: r.unmatched, notes: r.notes,
+        built: built ? built.ok : null, ...(built && !built.ok ? { buildError: built.message } : {}),
+      };
+    };
+    const job = mockChain.then(run);
+    mockChain = job.then(() => {}, () => {});
+    try { return send(res, 200, await job); } catch (e) {
+      if (e instanceof M.MockError) return send(res, e.status || 400, { ok: false, error: e.message, ...(e.code ? { code: e.code } : {}) });
       throw e;
     }
   }

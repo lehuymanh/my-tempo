@@ -14,6 +14,7 @@
  *   part: Part của màn đang hiện ('1'…'7'), idx: câu đang làm (chỉ số trong items(ex)),
  *   answers: { [qid]: { chosen: 0–3, at: ISO } }, marked: [qid] (Mark item for review, chỉ Reading),
  *   confident: [qid] (Luyện: "mình chắc chắn"), checked: [Part] (Luyện: Part đã xem đáp án, câu bị khoá),
+ *   struck?: { [qid]: [chỉ số ô] } (Luyện: ô đáp án người học gạch loại để nhìn; không bao giờ vào điểm hay kết quả: finish() không đọc),
  *   deadlines: { reading: ISO | null } (hạn chót tuyệt đối, tải lại trang không cộng giờ), readingAt: ISO | null,
  *   audioAt: { i, t, gap? } | null (Listening: đoạn i của lịch phát, giây t; gap: đang nghỉ sau đoạn i),
  *   reviewFrom?, confirmFrom? (màn trước Review, hộp xác nhận), after? (đích sau màn đáp án một Part),
@@ -42,6 +43,7 @@
   // Phút chuẩn khi luyện một Part hoặc một cụm. Nghe cộng đủ 45 phút (độ dài băng từng Part, gồm hướng dẫn và khoảng nghỉ).
   // Đọc cộng đủ 75 phút, chia theo số câu rồi chỉnh để các Part khớp đúng 75: 30 câu → 23, 16 câu → 12, 54 câu → 40.
   const PART_MIN = { 1: 5, 2: 10, 3: 17, 4: 13, 5: 23, 6: 12, 7: 40 };
+  const RATES = [0.75, 1, 1.15];  // tốc độ băng khi Luyện nghe (cùng số với TA.audioLoop.SPEEDS của quiz)
   const EXTRA_STEP = 5;
   const EXTRA_MAX = 12; // thêm tối đa 60 phút
   const PRACTICE_SCOPES = [
@@ -230,6 +232,18 @@
 
   function scopeById(id) {
     return PRACTICE_SCOPES.find((s) => s.id === id) || PRACTICE_SCOPES[0];
+  }
+
+  /**
+   * Luyện chọn nhiều Part (C3-02): các ô đánh dấu Part gộp thành một tập, không bắt người học chọn đúng một cụm có sẵn. Cùng luật với
+   * cleanParts: Part hợp lệ, tăng dần, không trùng; để trống hoặc đủ bảy Part thì null (cả đề).
+   */
+  const partsFromPick = (list) => cleanParts(Array.isArray(list) ? list : []);
+
+  /** Phạm vi của biểu mẫu Luyện: có ô Part nào đánh dấu thì lấy tập đó; không thì theo nút chọn cụm, cả đề (mã `scopeId`). */
+  function scopeParts(scopeId, picked) {
+    const some = Array.isArray(picked) && picked.length;
+    return some ? partsFromPick(picked) : scopeById(scopeId).parts;
   }
 
   /** Nhãn phạm vi đã lưu trên lần làm ('Part 5', 'Listening'…). Cả đề: chuỗi rỗng. */
@@ -881,7 +895,97 @@
     const it = its.find((x) => x.id === qid);
     if (!answerable(run, ex, it, its)) return run;
     if (!Number.isInteger(chosen) || chosen < 0 || chosen >= optionCount(it.q)) return run;
-    return { ...run, answers: { ...(run.answers || {}), [qid]: { chosen, at: iso(now) } } };
+    const out = { ...run, answers: { ...(run.answers || {}), [qid]: { chosen, at: iso(now) } } };
+    // Chọn đúng ô đã gạch loại: người học đổi ý, bỏ gạch ô đó (ô đang chọn không bao giờ nằm trong danh sách gạch)
+    if (run.struck && (run.struck[qid] || []).includes(chosen)) return withStruck(out, qid, run.struck[qid].filter((x) => x !== chosen));
+    return out;
+  }
+
+  /** run với danh sách ô gạch của qid thay bằng `list` (rỗng: bỏ khoá qid; hết khoá: bỏ cả `struck`). */
+  function withStruck(run, qid, list) {
+    const struck = { ...(run.struck || {}) };
+    if (list.length) struck[qid] = list; else delete struck[qid];
+    const out = { ...run };
+    if (Object.keys(struck).length) out.struck = struck; else delete out.struck;
+    return out;
+  }
+
+  /**
+   * Luyện: gạch loại ô `opt` (0 = A) của câu qid, bấm lại thì bỏ gạch. Chỉ ở Luyện, chỉ câu đang trả lời được (cùng luật với answer),
+   * ô nằm trong số lựa chọn, và không phải ô đang chọn. Chỉ để nhìn: không đổi đáp án, điểm hay kết quả; Thi thật không có (giữ phòng
+   * thi như đề thật trên máy).
+   */
+  function toggleStrike(run, ex, qid, opt) {
+    if (!run || run.mode !== 'luyen') return run;
+    const its = items(ex);
+    const it = its.find((x) => x.id === qid);
+    if (!answerable(run, ex, it, its) || !Number.isInteger(opt) || opt < 0 || opt >= optionCount(it.q)) return run;
+    const a = (run.answers || {})[qid];
+    if (a && a.chosen === opt) return run;
+    const cur = (run.struck && run.struck[qid]) || [];
+    return withStruck(run, qid, cur.includes(opt) ? cur.filter((x) => x !== opt) : [...cur, opt].sort((x, y) => x - y));
+  }
+
+  /**
+   * Luyện nghe: vị trí mới của băng khi tua `delta` giây từ `t`. Không âm; có độ dài thì chừa 0,5 giây cuối để tua tới cuối tệp không
+   * làm băng báo hết và nhảy sang đoạn sau ngoài ý muốn; chưa biết độ dài (0, NaN) thì chỉ chặn dưới.
+   */
+  function seekTarget(t, delta, duration) {
+    const at = Number.isFinite(Number(t)) ? Number(t) : 0;
+    const d = Number(duration);
+    const to = Math.max(0, at + (Number(delta) || 0));
+    return Number.isFinite(d) && d > 0 ? Math.min(to, Math.max(0, d - 0.5)) : to;
+  }
+
+  // ---------- Dán lời thoại, chữ đề (C3-11) ----------
+  /**
+   * Chỗ còn thiếu của đề: { transcript: [số câu Part 1–4 chưa có lời đọc, lời thoại], text: [số câu Part 3–7 chưa có chữ (không prompt, không
+   * options)] }. Màn Xem lại chỉ mời dán chữ khi còn chỗ thiếu.
+   */
+  function fillGaps(ex) {
+    const out = { transcript: [], text: [] };
+    for (const it of items(ex, null)) {
+      const q = it.q, part = Number(it.part);
+      if (part >= 1 && part <= 4 && !String(q.transcript || '').trim()) out.transcript.push(it.no);
+      if (part >= 3 && !q.prompt && !(Array.isArray(q.options) && q.options.length)) out.text.push(it.no);
+    }
+    return out;
+  }
+
+  /** Buổi và bài trong content/sessions/ của đề (contentKey "e:<mã buổi>:<mã bài>"); đề tự đặt trong ứng dụng, bài khác: null. */
+  function contentRef(ex) {
+    const m = /^e:([^:]+):([^:]+)$/.exec(String((ex && ex.contentKey) || ''));
+    return m ? { sessionId: m[1], exerciseId: m[2] } : null;
+  }
+
+  /**
+   * Lời báo sau khi dán chữ (kết quả của POST /api/mock/fill): mỗi dòng một ý, dòng bắt đầu bằng ▲ là lưu ý cần đối chiếu. Luôn có dòng
+   * nguồn: chữ do người học dán, máy chưa đối chiếu với đề gốc.
+   */
+  function fillReport(r) {
+    const nos = (l) => (l || []).join(', ');
+    const lines = [];
+    if (r.dryRun) lines.push('Xem trước, chưa ghi gì.');
+    const did = [];
+    if ((r.filled || []).length) did.push(`chữ câu ${nos(r.filled)}`);
+    if ((r.transcribed || []).length) did.push(`lời đọc câu ${nos(r.transcribed)}`);
+    if ((r.scripted || []).length) did.push(`lời thoại câu ${nos(r.scripted)}`);
+    if ((r.assigned || []).length) did.push(`đoạn văn cho câu ${nos(r.assigned)}`);
+    lines.push(did.length ? `${r.dryRun ? 'Sẽ điền' : 'Đã điền'}: ${did.join('; ')}.` : 'Không có câu nào được điền: kiểm tra lại chữ dán (số câu ở đầu mỗi câu, lựa chọn (A) đến (D), chữ có trong đề này).');
+    const kept = (r.skipped || []).filter((x) => /giữ nguyên/.test(x.why || ''));
+    if (kept.length) lines.push(`Giữ nguyên câu ${nos(kept.map((x) => x.no))}: đã có chữ.`);
+    for (const x of (r.skipped || []).filter((y) => !kept.includes(y))) lines.push(`▲ Câu ${x.no}: ${x.why}`);
+    if ((r.unmatched || []).length) lines.push(`▲ Câu ${nos(r.unmatched)} trong chữ dán không có trong đề này.`);
+    for (const n of r.notes || []) lines.push(`▲ ${n}`);
+    if (r.built === false) lines.push(`▲ Đã ghi vào đề nhưng dựng lại nội dung bị lỗi${r.buildError ? `: ${r.buildError}` : ''}.`);
+    lines.push('▲ Nguồn: chữ bạn dán, máy chưa đối chiếu với đề gốc. Đối chiếu trước khi tin.');
+    return lines;
+  }
+
+  /** Dòng gợi ý cho câu chỉ nghe (Part 1–2): ô chỉ có chữ cái, nên nói rõ có mấy ô (A–C hoặc A–D). */
+  function spokenHint(count) {
+    const l = LETTERS.slice(0, Math.max(2, Math.min(LETTERS.length, count)));
+    return `Chỉ nghe, chọn ${l.slice(0, -1).join(', ')} hoặc ${l[l.length - 1]}.`;
   }
 
   /** Mark item for review (chỉ phần Reading): bật, tắt cho câu qid (mặc định câu đang làm). */
@@ -1571,6 +1675,7 @@
       case 'ask': return requestFinish(run, ex);
       case 'cancel': return cancelFinish(run);
       case 'confident': return toggleConfident(run, ex, cmd.qid);
+      case 'strike': return toggleStrike(run, ex, cmd.qid, cmd.opt);
       case 'jump': return jumpIdx(run, ex, cmd.idx);
       default: return run;
     }
@@ -1744,9 +1849,88 @@
     return { ok: true, nos, listening, reading: nos.length - listening, parts, renumbered };
   }
 
+  /**
+   * Lời ngắn nói Thi thật và Luyện khác nhau chỗ nào, in trên thẻ đề (GY-NDR-2). Lời đầy đủ nằm ở màn giới thiệu phòng thi
+   * (js/features/exam.js, cạnh hai nút chọn chế độ): hai nơi phải cùng ý (băng nghe một lần, hết giờ tự nộp; Luyện được dừng, xem đáp án),
+   * test phong-thi-xem-lai kiểm. Đề không có phần nghe thì bỏ ý về băng.
+   */
+  function modeHint(c) {
+    const listen = !!(c && c.listening);
+    return {
+      that: listen ? 'Thi thật: như ngày thi, băng nghe một lần, hết giờ tự nộp.' : 'Thi thật: như ngày thi, đếm ngược, hết giờ tự nộp.',
+      luyen: listen ? 'Luyện: được dừng băng, xem đáp án sau mỗi Part, chọn Part.' : 'Luyện: được dừng, xem đáp án sau mỗi Part, chọn Part.',
+    };
+  }
+
+  // ---------- Xem lại một lần thi: lọc câu, lưới câu (C3-04, C3-08) ----------
+  /**
+   * Trạng thái của một câu trong lần thi (ans: attempt.answers): 'right' | 'wrong' | 'blank' (không chọn) | 'nokey' (đã chọn, đề chưa có đáp án
+   * nên chưa chấm: không tô đúng hay sai). Cùng điều kiện với bộ lọc Sai và Bỏ trống của màn Xem lại.
+   */
+  function reviewState(a) {
+    if (!a || !(a.chosen >= 0)) return 'blank';
+    return a.correct === true ? 'right' : a.correct === false ? 'wrong' : 'nokey';
+  }
+  /** Bộ lọc của màn Xem lại: tên → hàm (it) => boolean. marked: Set id câu đã đánh dấu. */
+  function reviewKeep(ans, marked) {
+    const a = ans || {};
+    return {
+      all: () => true,
+      wrong: (it) => reviewState(a[it.id]) === 'wrong',
+      blank: (it) => reviewState(a[it.id]) === 'blank',
+      marked: (it) => marked.has(it.id),
+    };
+  }
+  /** Part có câu trong lần thi (chuỗi '1'…'7', tăng dần): chỉ những Part này có nút lọc. */
+  function reviewParts(its) {
+    return [...new Set((its || []).map((it) => String(it.part)))].filter((p) => /^[1-7]$/.test(p)).sort();
+  }
+  /** Danh sách câu của màn Xem lại: lọc Sai/Bỏ trống/Đánh dấu rồi lọc Part. Part không có trong lần thi: bỏ qua (mọi Part). */
+  function reviewList(its, ans, marked, { filter = 'all', part = '' } = {}) {
+    const keep = reviewKeep(ans, marked);
+    const p = reviewParts(its).includes(String(part)) ? String(part) : '';
+    return (its || []).filter((it) => (!p || String(it.part) === p) && (keep[filter] || keep.all)(it));
+  }
+  /** Ô của lưới câu: { id, no, part, state, marked } theo đúng thứ tự danh sách đang hiện. */
+  function reviewCells(list, ans, marked) {
+    return (list || []).map((it) => ({ id: it.id, no: it.no, part: it.part, state: reviewState((ans || {})[it.id]), marked: marked.has(it.id) }));
+  }
+
+  // ---------- Bản sửa giải thích của người học (C3-13) ----------
+  /**
+   * Lớp phủ: `ex.explainEdits = { [id câu]: { text, at } }` nằm TRONG bản ghi bài của người học (kho cục bộ, SQLite cột data), không bao giờ
+   * ghi vào `q.explain`: nội dung lớp (content/sessions → data/content.js) chỉ do `node tools/content.mjs` và build sinh ra, ứng dụng không được ghi
+   * vào đó, và đồng bộ (content-sync) chỉ ghi đè các trường nội dung (questions, passages…) nên lớp phủ sống sót khi lớp sửa lời giải. Không
+   * thêm vùng dữ liệu gốc nên không đổi SCHEMA, makeTracker (đã theo dõi cả bản ghi bài) hay tools/lib/db.mjs; test server.test.mjs giữ
+   * vòng đi về SQLite. Hiện ở phòng thi (Xem lại, đáp án sau mỗi Part) và quiz (lúc làm, câu sai); Sổ lỗi sai còn đọc q.explain gốc.
+   */
+  const EXPLAIN_MAX = 4000;
+  /** Lời giải của câu q trong bài ex: { text, mine, at? }; mine = người học đã sửa (hiện nguồn "Bạn sửa"). */
+  function explainOf(ex, q) {
+    const e = ex && ex.explainEdits && q ? ex.explainEdits[q.id] : null;
+    if (e && typeof e.text === 'string' && e.text.trim()) return { text: e.text, mine: true, at: e.at };
+    return { text: q && typeof q.explain === 'string' ? q.explain : '', mine: false };
+  }
+  /**
+   * Lưu bản sửa (ex là bài trong state, gọi trong TA.store.update). text rỗng: bỏ bản sửa (về lời gốc), hết bản sửa thì gỡ cả lớp phủ.
+   * Trả false khi câu không có trong đề. Chuẩn hoá xuống dòng, cắt khoảng trắng hai đầu, tối đa EXPLAIN_MAX ký tự.
+   */
+  function setExplain(ex, qid, text, now = Date.now()) {
+    if (!ex || !(ex.questions || []).some((q) => q && q.id === qid)) return false;
+    const clean = String(text == null ? '' : text).normalize('NFC').replace(/\r\n?/g, '\n').trim().slice(0, EXPLAIN_MAX).trim();
+    if (clean) {
+      if (!ex.explainEdits || typeof ex.explainEdits !== 'object') ex.explainEdits = {};
+      ex.explainEdits[qid] = { text: clean, at: new Date(now).toISOString() };
+    } else if (ex.explainEdits) {
+      delete ex.explainEdits[qid];
+      if (!Object.keys(ex.explainEdits).length) delete ex.explainEdits;
+    }
+    return true;
+  }
+
   TA.exam = {
-    READING_MINUTES, GAP, PART_MIN, EXTRA_STEP, EXTRA_MAX, PRACTICE_SCOPES, LAST_MINUTE, MINI, parseCau,
-    cleanParts, scopeById, scopeLabel, practiceTime, history,
+    EXPLAIN_MAX, explainOf, setExplain, reviewState, reviewKeep, reviewParts, reviewList, reviewCells, modeHint, READING_MINUTES, GAP, PART_MIN, EXTRA_STEP, EXTRA_MAX, PRACTICE_SCOPES, LAST_MINUTE, MINI, parseCau,
+    cleanParts, partsFromPick, scopeParts, scopeById, scopeLabel, RATES, toggleStrike, seekTarget, spokenHint, fillGaps, contentRef, fillReport, practiceTime, history,
     items, screenIdxs, partOf, optionCount, counts, applicable, examFirst, routeFor, isAnswerSheet, paperOf, mediaSrc, rules, readingMinutes,
     listeningPlan, audioDriven, cuesOf, cueIndexAt, currentCue, playingIdxs, replaySegment, tapeFollow, audioPoint, setAudioAt,
     TAPE_START, screenKey, audioRegion, followAt, screenPlace, navAudio,
