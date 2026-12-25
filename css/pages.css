@@ -1586,6 +1586,7 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   min-width: 0;
 }
 .note-props__item svg { flex: none; }
+.note-props__lbl { flex: none; white-space: nowrap; } /* gy-ghi-chep-2: nhãn nhìn thấy, vẫn đọc được khi ô đã có chữ */
 .segmented--sm button {
   min-height: 28px;
   padding: 0 9px;

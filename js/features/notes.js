@@ -159,7 +159,7 @@
       <div class="note-row__meta">
         ${parts.map((id) => {
           const info = pm[id];
-          return info ? html`<span class="note-part-badge">${info.short || info.label}</span>` : '';
+          return info ? html`<span class="note-part-badge" title="${info.label}">${info.short || info.label}</span>` : '';
         })}
         ${item.topic ? html`<span class="note-topic-badge">${item.topic}</span>` : ''}
         ${chk.total > 0 ? html`<span class="note-check-badge num${chk.done === chk.total ? ' is-complete' : ''}" title="Tiến độ checklist">${TA.icon('check', { size: 12 })}${chk.done}/${chk.total}</span>` : ''}
@@ -206,6 +206,29 @@
       }
     }
 
+    // gy-ghi-chep-1: chưa có ghi chép nào thì chỉ còn khung trống với hai nút; tab đếm 0 và bộ lọc chưa có gì để lọc.
+    // Khi đã có ghi chép, tab 0 vẫn giữ nguyên chỗ (bố cục ổn định); ô chủ đề chỉ hiện khi có chủ đề.
+    const isEmpty = allEntries.length === 0;
+    if (isEmpty) {
+      return html`
+      <header class="page-head">
+        <div class="page-head__text">
+          <h1 class="page-title">Ghi chép</h1>
+          <p class="page-lede">Mục ghi chép cá nhân, nhật ký tiếng Anh và ghi chú từ buổi học ở cùng một nơi.</p>
+        </div>
+      </header>
+      <div class="notes-index">
+        ${V.empty({
+          icon: 'pen',
+          title: 'Chưa có ghi chép nào',
+          text: 'Viết ghi chép đầu tiên, hoặc một đoạn nhật ký tiếng Anh ngắn.',
+          actions: html`<button type="button" class="btn" data-new="note">${TA.icon('plus')}Ghi chép mới</button>
+            <button type="button" class="btn btn--primary" data-new="journal">${TA.icon('pen')}Nhật ký</button>`,
+        })}
+      </div>
+    `;
+    }
+
     return html`
       <header class="page-head">
         <div class="page-head__text">
@@ -243,11 +266,11 @@
               ${partOptions().map((p) => html`<option value="${p.id}"${part === p.id ? TA.h.raw(' selected') : ''}>${p.label}</option>`)}
             </select>
 
-            <label class="sr-only" for="notes-topic-filter">Lọc theo chủ đề</label>
+            ${allTopics.length || topic ? html`<label class="sr-only" for="notes-topic-filter">Lọc theo chủ đề</label>
             <select id="notes-topic-filter" class="input input--sm" data-topic-filter aria-label="Lọc theo chủ đề">
               <option value="">Tất cả chủ đề</option>
               ${allTopics.map((t) => html`<option value="${t}"${topic && U.fold(topic) === U.fold(t) ? TA.h.raw(' selected') : ''}>${t}</option>`)}
-            </select>
+            </select>` : ''}
 
             <label class="sr-only" for="notes-sort">Sắp xếp</label>
             <select id="notes-sort" class="input input--sm" data-sort aria-label="Sắp xếp">
@@ -429,8 +452,8 @@
 
               <label class="note-props__item note-props__topic">
                 ${TA.icon('book', { size: 13 })}
-                <span class="sr-only">Chủ đề</span>
-                <input class="note-prop-input" type="text" name="topic" list="note-topic-list" value="${defaultTopic}" placeholder="Chủ đề…">
+                <span class="note-props__lbl xs muted">Chủ đề</span>
+                <input class="note-prop-input" type="text" name="topic" list="note-topic-list" value="${defaultTopic}" placeholder="vd. Giới từ">
                 <datalist id="note-topic-list">
                   ${topicSuggestions.map((t) => html`<option value="${t}"></option>`)}
                 </datalist>
@@ -438,8 +461,8 @@
 
               <label class="note-props__item note-props__tags">
                 ${TA.icon('clip', { size: 13 })}
-                <span class="sr-only">Thẻ</span>
-                <input class="note-prop-input" type="text" name="tags" value="${defaultTags}" placeholder="Thẻ (dấu phẩy)…">
+                <span class="note-props__lbl xs muted">Thẻ</span>
+                <input class="note-prop-input" type="text" name="tags" value="${defaultTags}" placeholder="vd. lỗi hay gặp, từ mới">
               </label>
             </div>
 

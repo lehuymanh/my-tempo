@@ -152,6 +152,28 @@ def lan_dau_3(browser, base, shots, theme):
     ctx.close()
 
 
+@check("ghi-chep")
+def ghi_chep(browser, base, shots, theme):
+    """Ghi chép trống: không tab, không bộ lọc, hai nút trong khung; form mới có nhãn Chủ đề, Thẻ; không tràn ngang."""
+    for label, w, h in SIZES:
+        ctx, page = new_page(browser, w, h, theme)
+        goto(page, base, "/notes")
+        r = page.evaluate("""() => ({ tabs: !!document.querySelector('.notes-tabs'), filter: !!document.querySelector('.notes-filter-bar'),
+          btns: document.querySelectorAll('.empty [data-new]').length, ov: document.documentElement.scrollWidth > innerWidth })""")
+        if shots:
+            page.screenshot(path=str(shots / f"ghi-chep-trong-{label}-{theme}.png"))
+        assert not r["tabs"] and not r["filter"] and r["btns"] == 2 and not r["ov"], f"{label}: {r}"
+        goto(page, base, "/notes?new=note")
+        page.fill("input[name=topic]", "Giới từ")
+        page.fill("input[name=tags]", "lỗi hay gặp, từ mới")
+        vis = page.evaluate("() => [...document.querySelectorAll('.note-props__lbl')].map(e => e.getBoundingClientRect().width > 0 && !e.classList.contains('sr-only')).every(Boolean) && document.querySelectorAll('.note-props__lbl').length === 2")
+        ov = page.evaluate("() => document.documentElement.scrollWidth > innerWidth")
+        if shots:
+            page.screenshot(path=str(shots / f"ghi-chep-moi-{label}-{theme}.png"))
+        assert vis and not ov, f"{label}: nhãn thuộc tính vis={vis} tràn={ov}"
+        ctx.close()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=5411)
@@ -173,7 +195,8 @@ def main() -> int:
         wait_server(base)
         with sync_playwright() as p:
             browser = launch(p)
-            for name, fn in CHECKS.items():
+            # lan-dau-3 nạp dữ liệu mẫu vào máy chủ tạm dùng chung, nên chạy sau các mục cần dữ liệu trống
+            for name, fn in sorted(CHECKS.items(), key=lambda kv: kv[0] == 'lan-dau-3'):
                 if a.chi and a.chi != name:
                     continue
                 try:
