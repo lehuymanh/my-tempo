@@ -141,7 +141,8 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
 .exam-btn--next { border-color: var(--exam-bar-btn-line); background: var(--exam-bar-btn); color: var(--exam-bar-ink); }
 @media (hover: hover) and (pointer: fine) {
   .exam-foot .exam-btn--audio:hover, .exam-btn--nav:hover { background: var(--exam-select-soft); }
-  .exam-btn--next:hover { filter: brightness(1.15); }
+  /* Next cũng là .exam-btn--nav: phải đặt lại nền, không thì chữ trắng nằm trên nền nhạt */
+  .exam-btn--next:hover { background: var(--exam-bar-btn); filter: brightness(1.15); }
 }
 .exam-rates { display: inline-flex; gap: 2px; }
 

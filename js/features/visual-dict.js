@@ -24,6 +24,7 @@
     coord: { targetId: '', marks: [], focus: null, last: null },
     // Chọn từ: chọn từ danh sách/ô tìm thì cuộn tới chỗ tô sáng trên tranh; chọn trên tranh (cột đơn) thì cuộn tới khung chi tiết
     selFrom: '',
+    hits: { q: '', limit: 0 }, // ô tìm: số thẻ đang hiện của câu tìm này (nút Hiện thêm)
     listTop: null,       // { page, top } vị trí cuộn của danh sách từ, giữ qua lần vẽ lại
   };
 
@@ -467,6 +468,9 @@
     return html`Giữ nguyên ${parts.length > 1 ? html`${parts[0]} và ${parts[1]}` : parts[0]} · thêm thẳng vào lịch ôn.`;
   }
 
+  /** Số thẻ kết quả tìm kiếm hiện mỗi lần. */
+  const HITS_STEP = 36;
+
   function renderSearchHits(hits, vmap, query) {
     if (!hits.length) {
       return html`<div class="vd-search-panel card">
@@ -475,7 +479,7 @@
     }
     return html`<div class="vd-search-panel card" role="region" aria-label="Kết quả tìm kiếm trong sách">
       <div class="vd-search-panel__head">
-        <span class="small"><b>${hits.length}</b> kết quả khớp “${query}”</span>
+        <span class="small"><b>${hits.total ?? hits.length}</b> kết quả khớp “${query}” trong mọi sách trên máy${hits.total > hits.length ? `, hiện ${hits.length} từ khớp nhất` : ''}</span>
         <button type="button" class="btn btn--ghost btn--sm" data-vd-clear-q>${TA.icon('x')}Đóng tìm kiếm</button>
       </div>
       <div class="vd-search-grid">
@@ -491,6 +495,7 @@
           </button>`;
         })}
       </div>
+      ${hits.total > hits.length ? html`<button type="button" class="btn btn--sm vd-search-panel__more" data-vd-more-hits>Hiện thêm ${Math.min(HITS_STEP, hits.total - hits.length)} từ</button>` : ''}
     </div>`;
   }
 
@@ -679,7 +684,7 @@
         || (ctx.query.word && TA.visualDict.wordById(ctx.query.word))
         || null;
       const activeSel = selectedWord && selectedWord.page === pageData.page ? selectedWord : null;
-      const searchHits = q ? TA.visualDict.search(q, { limit: 36 }) : [];
+      const searchHits = q ? TA.visualDict.search(q, { limit: q === uiState.hits.q ? uiState.hits.limit : HITS_STEP }) : [];
       const imgSrc = uiState.mode === 'orig' ? pageData.origSrc : pageData.viSrc;
       const pageInFsrs = pageData.words.filter((w) => !!findVocabCard(vmap, w)).length;
       const showOverlayMeanings = uiState.mode === 'vi';
@@ -911,6 +916,14 @@
         }
       }
       ctx.on('click', '[data-vd-clear-q]', () => ctx.setQuery({ q: null }));
+      ctx.on('click', '[data-vd-more-hits]', () => {
+        const shown = root.querySelectorAll('.vd-hit').length;
+        uiState.hits = { q: (ctx.query.q || '').trim(), limit: shown + HITS_STEP };
+        ctx.rerender();
+        // Vẽ lại làm mất nút vừa bấm: đưa tiêu điểm tới thẻ mới đầu tiên, không cuộn trang
+        const next = document.querySelectorAll('.vd-hit')[shown];
+        if (next) next.focus({ preventScroll: true });
+      });
 
       const stSel = root.querySelector('[data-vd-stage]');
       if (stSel) {

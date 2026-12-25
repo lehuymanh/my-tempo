@@ -70,7 +70,7 @@
   function latestScore(state) {
     const m = TA.exercises.mocks(state);
     const last = m[m.length - 1];
-    if (last) return { value: TA.exercises.mockTotal(last), date: last.date, ex: last };
+    if (last) return { value: TA.exercises.mockTotal(last), date: TA.exercises.mockTime(last).day, ex: last };
     if (state.settings.baselineScore) return { value: state.settings.baselineScore, date: null };
     return null;
   }
@@ -342,7 +342,7 @@
       target: lrTarget,
       pct: lScore != null ? Math.round((lScore / 495) * 100) : lParts.pct,
       detail: latestMock
-        ? `Thi thử ${U.fmtDate(latestMock.date, 'short')} · ước tính`
+        ? `Thi thử ${U.fmtDate(TA.exercises.mockTime(latestMock).day, 'short')} · ước tính`
         : (lParts.total ? `${lParts.correct}/${lParts.total} câu đúng Part 1–4 (90 ngày)` : 'Chưa có bài Nghe hoặc thi thử'),
       href: '#/practice?scope=L',
       available: true,
@@ -357,7 +357,7 @@
       target: lrTarget,
       pct: rScore != null ? Math.round((rScore / 495) * 100) : rParts.pct,
       detail: latestMock
-        ? `Thi thử ${U.fmtDate(latestMock.date, 'short')} · ước tính`
+        ? `Thi thử ${U.fmtDate(TA.exercises.mockTime(latestMock).day, 'short')} · ước tính`
         : (rParts.total ? `${rParts.correct}/${rParts.total} câu đúng Part 5–7 (90 ngày)` : 'Chưa có bài Đọc hoặc thi thử'),
       href: '#/practice?scope=R',
       available: true,

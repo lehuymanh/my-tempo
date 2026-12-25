@@ -509,6 +509,33 @@ test('Nộp sớm còn câu trống: hộp xác nhận quay lại được; kế
   assert.equal(X.lastAttempt(ex), a);
 });
 
+test('Điểm gần nhất là đề vừa làm, không phải đề có ngày thêm vào sổ muộn hơn; ngày ghi là ngày làm', () => {
+  const s = app();
+  const goc = clone(mockOf(s));
+  const lam = (date, right, m) => {
+    const ex = Object.assign(clone(goc), { id: `ex_${date}`, date });
+    s.exercises.push(ex);
+    ex.examRun = X.next(playListening(ex, (id) => KEY[id]), ex);
+    if (right) ex.examRun = X.answer(ex.examRun, ex, qid(ex, 101), KEY.q101, min(1));
+    X.finish(s, ex, min(m));
+    return ex;
+  };
+  const a = lam('2020-01-19', true, 30);   // gói có ngày muộn hơn, làm trước
+  const b = lam('2020-01-12', false, 45);  // gói có ngày sớm hơn, làm sau, cùng một ngày
+  assert.deepEqual(clone(TA.exercises.mocks(s).map((m) => m.id)), [a.id, b.id]);
+  const day = TA.util.toISO(new Date(min(45)));
+  const last = TA.stats.latestScore(s);
+  assert.deepEqual([last.ex.id, last.date, last.value], [b.id, day, TA.exercises.mockTotal(b)]);
+  assert.match(TA.stats.fourSkills(s, { today: day }).listening?.detail || JSON.stringify(TA.stats.fourSkills(s, { today: day })), new RegExp(TA.util.fmtDate(day, 'short')));
+  // Sau đó chỉ luyện một Part (không có điểm ước tính) thì ngày của điểm vẫn là ngày thi có điểm
+  b.attempts.push({ at: '2099-01-01T00:00:00.000Z', answers: {}, exam: { mode: 'luyen', listening: null, reading: null } });
+  b.doneAt = '2099-01-01';
+  assert.equal(TA.exercises.mockTime(b).day, day);
+  // Điểm ghi tay: ngày làm người học ghi
+  const tay = TA.exercises.add(s, { title: 'Trên giấy', kind: 'mock', scope: 'full', date: '2030-01-02', doneAt: '2030-01-02', status: 'done', listening: 300, reading: 300 });
+  assert.deepEqual(clone(TA.exercises.mockTime(tay)), { day: '2030-01-02', at: '' });
+});
+
 test('Điểm ước tính bật: listening, reading vào bài, đề có trong TA.exercises.mocks() và biểu đồ Tiến độ; tắt: không ghi điểm; đề một phần: không ước tính', () => {
   const s = app();
   const ex = mockOf(s);

@@ -175,6 +175,7 @@
     if (CACHE.has(cat)) return CACHE.get(cat);
     const byId = new Map();
     const byKey = new Map();
+    const names = new Map(); // id → các cách viết của từ, bỏ dấu: ô tìm dùng để so và xếp hạng
     const byPage = new Map();
     const geo = new Map();        // id → { marks, focus } đã làm sạch (chỉ mục có toạ độ)
     const marksByPage = new Map(); // trang → [{ id, no, x, y, home }] (home = trang của từ)
@@ -201,7 +202,9 @@
       const list = byPage.get(w.page) || [];
       list.push(w);
       byPage.set(w.page, list);
-      for (const k of expandKeys(w.word, w.aliases)) {
+      const keys = expandKeys(w.word, w.aliases);
+      names.set(w.id, keys.map(U.fold));
+      for (const k of keys) {
         if (!byKey.has(k)) byKey.set(k, w);
         else {
           // Ưu tiên mục có ảnh cắt minh hoạ (cropId) hơn mục chưa có ảnh cắt
@@ -211,7 +214,7 @@
       }
     }
     const pageNums = Object.keys(cat.pages || {}).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
-    const built = { byId, byKey, byPage, pageNums, geo, marksByPage, geoDropped };
+    const built = { byId, byKey, byPage, names, pageNums, geo, marksByPage, geoDropped };
     CACHE.set(cat, built);
     return built;
   }
@@ -295,24 +298,44 @@
     };
   }
 
-  /** Tìm kiếm không dấu trên từ tiếng Anh, nghĩa tiếng Việt, ví dụ, ghi chú và tên Unit. */
+  /**
+   * Độ khớp của một từ với ô tìm (số nhỏ đứng trước). names: từ, bí danh và cách viết gộp đã tách ("(hand)rail" → handrail,
+   * rail). 0 đúng cả từ hoặc bí danh, 1 đúng cả nghĩa Việt (một nghĩa trong dãy cách
+   * nhau bằng dấu phẩy, chấm phẩy), 2 từ bắt đầu bằng chữ gõ, 3 có trong từ hoặc bí danh, 4 có trong nghĩa, 5 chỉ ở ví dụ, ghi
+   * chú hay tên Unit.
+   */
+  function rankOf(w, names, q) {
+    const vi = U.fold(w.vi || '');
+    if (names.includes(q)) return 0;
+    if (vi.split(/[,;/()]/).some((x) => x.trim() === q)) return 1;
+    if (names.some((x) => x.startsWith(q))) return 2;
+    if (names.some((x) => x.includes(q))) return 3;
+    return vi.includes(q) ? 4 : 5;
+  }
+
+  /**
+   * Tìm kiếm không dấu trên từ tiếng Anh, nghĩa tiếng Việt, ví dụ, ghi chú và tên Unit; khớp nhất đứng trước (rankOf), cùng độ
+   * khớp thì theo thứ tự trang. Trả về tối đa `limit` từ; mảng có thêm `total`: tổng số từ khớp.
+   */
   function search(query, { stage = 0, unit = '', limit = 60 } = {}, cat = current()) {
     if (!cat || !Array.isArray(cat.words)) return [];
     const st = Number(stage) || 0;
-    const q = U.fold(query || '');
+    const q = U.fold(query || '').replace(/\s+/g, ' ');
+    const { names } = indexOf(cat);
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
     const out = [];
     for (const w of cat.words) {
       if (st && Number(w.stage) !== st) continue;
       if (unit && String(w.unit) !== String(unit)) continue;
       if (tokens.length) {
-        const hay = U.fold(`${w.word} ${(w.aliases || []).join(' ')} ${w.vi || ''} ${w.example || ''} ${w.note || ''} ${w.unitTitle || ''}`);
+        const hay = U.fold(`${w.word} ${(names.get(w.id) || []).join(' ')} ${w.vi || ''} ${w.example || ''} ${w.note || ''} ${w.unitTitle || ''}`);
         if (!tokens.every((t) => hay.includes(t))) continue;
       }
-      out.push(hydrateWord(w, cat));
-      if (out.length >= limit) break;
+      out.push({ w, rank: tokens.length ? rankOf(w, names.get(w.id) || [], q) : 0 });
     }
-    return out;
+    const hits = U.sortBy(out, (x) => x.rank).slice(0, limit).map((x) => hydrateWord(x.w, cat));
+    hits.total = out.length;
+    return hits;
   }
 
   function summary(cat = current()) {

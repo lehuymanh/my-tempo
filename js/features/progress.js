@@ -475,7 +475,7 @@
               <tbody>${mocks.map((m, i) => {
                 const t = TA.exercises.mockTotal(m);
                 const prev = i ? TA.exercises.mockTotal(mocks[i - 1]) : null;
-                return html`<tr data-edit="${m.id}" data-action="edit"><td>${U.fmtDate(m.date, 'numeric')}</td>
+                return html`<tr data-edit="${m.id}" data-action="edit"><td>${U.fmtDate(TA.exercises.mockTime(m).day, 'numeric')}</td>
                   <td class="td-main"><button type="button" class="link-btn" id="mock-${m.id}" style="color:inherit;font-size:inherit;font-weight:inherit;text-align:left">${m.title}</button></td>
                   <td class="r num" data-label="Listening"${attr('data-empty', m.listening == null)}>${m.listening ?? '—'}</td><td class="r num" data-label="Reading"${attr('data-empty', m.reading == null)}>${m.reading ?? '—'}</td><td class="r num" data-label="Tổng"><b>${t}</b></td>
                   <td class="r num" data-label="So với lần trước"${attr('data-empty', prev == null)}>${prev != null ? `${t - prev >= 0 ? '+' : ''}${t - prev}` : '—'}</td></tr>`;
@@ -487,8 +487,8 @@
       const state = ctx.state;
       const today = U.todayISO();
       const mocks = TA.exercises.mocks(state);
-      const labels = mocks.map((m) => U.fmtDate(m.date, 'short'));
-      const tip = (i) => `${mocks[i].title} · ${U.fmtDate(mocks[i].date, 'numeric')}`;
+      const labels = mocks.map((m) => U.fmtDate(TA.exercises.mockTime(m).day, 'short'));
+      const tip = (i) => `${mocks[i].title} · ${U.fmtDate(TA.exercises.mockTime(mocks[i]).day, 'numeric')}`;
       const el = (k) => root.querySelector(`[data-chart="${k}"]`);
       if (el('total')) {
         ctx.cleanup(TA.viz.line(el('total'), {

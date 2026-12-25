@@ -141,6 +141,30 @@ test('TA.visualDict: tìm kiếm không dấu tiếng Việt, lật trang liền
   assert.equal(TA.visualDict.summary().cropsCount, 2);
 });
 
+test('TA.visualDict.search: từ gõ đúng đứng đầu, đếm đủ số khớp dù chỉ trả về vài từ', () => {
+  const w = (id, word, vi, example = '', extra = {}) => ({ id, word, key: word, vi, example, note: '', stage: 1, unit: '001', unitTitle: 'Khu phố ①', page: 3, bookPage: 2, bbox: [0, 0, 0.1, 0.1], ...extra });
+  const cat = {
+    ...SAMPLE_CATALOG,
+    words: [
+      ...Array.from({ length: 50 }, (_, i) => w(`p003_e${i}`, `word${i}`, 'từ khác', 'Ask the office manager.')),
+      w('p003_a', 'manager\'s desk', 'bàn của quản lý'),
+      w('p003_b', 'general manager', 'tổng giám đốc'),
+      w('p003_c', 'manager★', 'người quản lý, giám đốc'),
+      w('p003_d', 'boss', 'sếp', '', { aliases: ['manager'] }),
+    ],
+  };
+  const { TA } = loadDomain({ catalog: cat });
+  const hits = TA.visualDict.search('Manager', { limit: 6 });
+  assert.deepEqual(Array.from(hits, (x) => x.id), ['p003_c', 'p003_d', 'p003_a', 'p003_b', 'p003_e0', 'p003_e1']);
+  assert.equal(hits.total, 54);
+  assert.deepEqual(Array.from(TA.visualDict.search('giam doc'), (x) => x.id), ['p003_c', 'p003_b'], 'đúng cả một nghĩa đứng trước nghĩa có chứa');
+  assert.equal(TA.visualDict.search('zzz').total, 0);
+  // Dạng viết gộp trong sách: "vacant[empty] seat", "(hand)rail", "crossing/junction"
+  const s = loadDomain({ catalog: SAMPLE_CATALOG }).TA.visualDict;
+  assert.equal(s.search('handrail')[0]?.word, '(hand)rail');
+  assert.equal(s.search('empty seat')[0]?.word, 'vacant[empty] seat');
+});
+
 test('TA.visualDict.ensure: fallback êm ái khi máy chưa có tai-lieu/visual-toeic/catalog.js', async () => {
   const { TA } = loadDomain({ catalog: null });
   assert.equal(TA.visualDict.isLoaded(), false);

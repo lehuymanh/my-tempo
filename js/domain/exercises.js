@@ -365,8 +365,23 @@
     return { bias: Math.round(bias * 10) / 10, n: rows.length };
   }
 
+  /**
+   * Lúc có điểm của đề thi thử: { day, at }. Không lấy `date` khi đã biết ngày làm: các đề trong một gói cùng một `date` (ngày
+   * thêm gói). day: ngày làm xong; đề đã có điểm mà lần sau chỉ luyện vài Part (không có ước tính) thì là ngày của lần thi có
+   * điểm. at: thời điểm của lần thi đó ('' khi điểm ghi tay), để xếp hai đề làm trong cùng một ngày.
+   */
+  function mockTime(ex) {
+    const runs = Array.isArray(ex.attempts) ? ex.attempts : [];
+    const scored = runs.filter((a) => a && typeof a.at === 'string' && ((a.exam && a.exam.listening != null) || (a.estimate && a.estimate.listening != null))).pop();
+    const at = scored ? scored.at : '';
+    const t = scored && scored !== runs[runs.length - 1] ? new Date(at) : null;
+    return { day: t && !Number.isNaN(t.getTime()) ? U.toISO(t) : doneDay(ex), at };
+  }
+
+  /** Các đề thi thử có điểm, theo thứ tự làm (mới nhất ở cuối). */
   function mocks(state) {
-    return U.sortBy(state.exercises.filter((e) => e.kind === 'mock' && mockTotal(e) != null), (e) => e.date);
+    const key = (e) => { const { day, at } = mockTime(e); return `${day || ''} ${at}`; };
+    return U.sortBy(state.exercises.filter((e) => e.kind === 'mock' && mockTotal(e) != null), key);
   }
 
   function pending(state, today = U.todayISO()) {
@@ -375,7 +390,7 @@
   }
 
   TA.exercises = {
-    add, update, remove, get, doneDay, accuracy, mockTotal, newMistake, allMistakes, mistakeCount, mistakeToCard, refreshCard,
+    add, update, remove, get, doneDay, accuracy, mockTotal, mockTime, newMistake, allMistakes, mistakeCount, mistakeToCard, refreshCard,
     mistakeDrillEligible, mistakeDrillQueue, recordMistakeDrill,
     qById, keyIdx, gradeOf, latestRun, staleCount, partStats, calibration, mocks, pending,
     optLabel, mistakeLabel, applyMistakes, voidMistakes, scoreOf, regrade,

@@ -282,6 +282,10 @@ test('Phòng thi, chế độ tối: nút "Finish test" khi rê chuột vẫn đ
   const hv = /\.exam-btn--finish:hover \{ background: color-mix\(in srgb, var\(--exam-bar-ink\) (\d+)%, var\(--exam-select\)\); \}/.exec(exam);
   assert.ok(hv, 'luật hover của nút Finish test pha token, không dùng --exam-select-soft (trong suốt ở chế độ tối)');
   assert.doesNotMatch(exam, /\.exam-btn--finish:hover \{ background: var\(--exam-select-soft\)/);
+  // Next cũng là .exam-btn--nav (nền nhạt khi rê): quy tắc rê của Next phải đứng sau và đặt lại nền đậm cho chữ trắng
+  const navHover = exam.indexOf('.exam-btn--nav:hover { background: var(--exam-select-soft)');
+  const nextHover = exam.indexOf('.exam-btn--next:hover { background: var(--exam-bar-btn);');
+  assert.ok(navHover > 0 && nextHover > navHover, 'nút Next giữ nền đậm khi rê chuột');
   for (const theme of ['light', 'dark']) {
     const tk = tokens(theme);
     const bg = mix(rgbOf(tk['--exam-bar-ink'], tk), Number(hv[1]) / 100, rgbOf(tk['--exam-select'], tk));

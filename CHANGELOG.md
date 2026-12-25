@@ -10,6 +10,7 @@ Bản này đổi phòng thi cho giống máy thi thật, thêm nhiều cách lu
 - **Phòng thi đổi chỗ các nút:** Review, Back, Next ở góc phải dưới; Dừng, Nghe lại, tốc độ (khi Luyện) ở giữa thanh dưới; làm cả đề thì số câu đếm từ 1 tới 200, không đếm lại từ 1 khi sang Reading. Lần thi đang làm dở vẫn làm tiếp được.
 - **Chuỗi ngày học có thể tăng:** ngày bạn làm bài Nói & Viết nay cũng được tính, ở chuỗi ngày, ô Tuần này và số ngày có học.
 - **Bài luyện Nói & Viết chỉ vài câu không còn hiện điểm 0–200.** Bài làm và nhận xét giữ nguyên.
+- **"Điểm gần nhất" có thể đổi:** nay lấy đề bạn làm sau cùng, trước đây lấy đề có ngày thêm vào sổ muộn nhất. Điểm của từng lần thi giữ nguyên.
 
 ### Phòng thi giống máy thi thật
 - **Listening chia đôi màn** như hệ thống thi thử trên máy của IIG: ảnh gọn ở bên trái, các ô (A)–(D) có vòng tròn chọn xếp dọc ở bên phải. Ảnh Part 1 không còn chiếm hết màn và đẩy đáp án xuống dưới; cả câu nằm trong một màn, không phải cuộn.
@@ -25,8 +26,10 @@ Bản này đổi phòng thi cho giống máy thi thật, thêm nhiều cách lu
 - **Đề thiếu lời thoại hoặc chữ:** dán chữ vào ngay ở Xem lại, xem trước rồi điền. Chữ đã có và đáp án không đổi. Cần mở Nhịp bằng biểu tượng Nhịp TOEIC.
 - **Nhờ máy chép lời thoại:** câu nghe có băng mà thiếu lời thoại thì ở Xem lại có nút để máy nghe và chép đúng đoạn đó, chạy ngay trên máy bạn. Chữ chép ra ghi rõ "Máy chép, có thể sai tên riêng và số" cho tới khi bạn nghe lại và xác nhận; lời thoại thật của đề luôn được ưu tiên. Cần bộ máy Nói & Viết và mô hình nghe chữ (khoảng 480 MB, tải một lần); Nhịp không tự tải.
 - Danh sách câu sai hiện luôn lời giải và lời thoại; thẻ đề có dòng nói Thi thật khác Luyện chỗ nào; câu Part 1–2 có dòng nhắc "Chỉ nghe".
+- **Tiến độ xếp đề thi thử theo lúc bạn làm:** điểm gần nhất, biểu đồ và bảng điểm dùng ngày làm, không dùng ngày của gói đề.
 
 ### Từ điển Hình ảnh
+- **Tìm từ ra đúng từ trước:** gõ "office" thì *office* đứng đầu, rồi mới tới từ chỉ có chữ đó trong ví dụ. Ghi đủ số từ khớp và có nút **Hiện thêm**. Từ sách in gộp như "(hand)rail" gõ "handrail" cũng tìm thấy.
 - **Sách 4800 từ:** không vẽ thêm mũi tên chồng lên mũi tên in sẵn trong sách; chọn một từ thì đúng vật của từ đó sáng lên, phần tranh còn lại chỉ tối nhẹ.
 - **Sách Oxford:** đường gấp khúc thay bằng một nét cong mảnh, dừng cách hình một khoảng nhỏ. Chỉ vẽ khi đường ngắn và không đi qua chữ, số hay hình của từ khác; hình ở xa thì ô chữ, hình và số cùng sáng để chỉ chỗ.
 - **Đổi từ êm hơn:** chỗ cũ tắt dần trong khi chỗ mới sáng dần, nét nối chạy từ chữ tới hình; trang không còn chớp sáng. Mức chuyển động "nhẹ" và "tắt" vẫn được tôn trọng.

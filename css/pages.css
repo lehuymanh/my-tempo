@@ -2799,6 +2799,7 @@ dialog.mm-lightbox-dialog::backdrop {
   gap: var(--sp-2);
   margin-bottom: var(--sp-3);
 }
+.vd-search-panel__more { margin-top: var(--sp-3); }
 .vd-search-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
