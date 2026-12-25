@@ -37,6 +37,7 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 - **Bộ đo (eval):** S7 kiểm được việc hỏi lại; tách "bị chặn quyền" với "làm sai"; thêm kịch bản S16 cho đường MCP.
 
 ### Kiểm thử và phát hành
+- **Sửa lỗi cập nhật và gỡ trên Windows:** Nhịp đang chạy từ đường dẫn tên ngắn của Windows (dạng `NGUYEN~1`) nay được nhận ra và tắt trước khi chép hoặc xoá tệp. Lỗi có từ trước, bài kiểm Windows mới bật trên GitHub tìm ra.
 - GitHub nay tự mở Nhịp trên trình duyệt thật (Ubuntu) và chạy các bài kiểm riêng của Windows cho mỗi thay đổi.
 - Bản phát hành chờ bài kiểm cài đặt trên macOS đạt ở đúng nội dung được gắn tag; khi GitHub không cấp được máy Mac thì có cách phát hành có chủ đích (`docs/kiem-thu-cai-dat.md`).
 

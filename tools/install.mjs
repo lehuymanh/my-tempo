@@ -597,11 +597,14 @@ export function stopLeftoverProcesses(target, { list = listProcesses, kill = kil
   return hit;
 }
 
-/** Dạng 8.3 của đường dẫn trên Windows (rỗng ở hệ khác, hoặc khi ổ đĩa tắt tên ngắn). run để kiểm thử. */
-export function shortPath(p, { win = isWin, run = spawnSync } = {}) {
+/**
+ * Dạng 8.3 của đường dẫn trên Windows (rỗng ở hệ khác, khi thư mục không có, hoặc khi ổ đĩa tắt tên ngắn). Đường dẫn đi qua biến môi
+ * trường: ghép ("…") vào câu lệnh cho cmd.exe thì Node đổi " thành \" và %~sI trả đường dẫn hỏng. run để kiểm thử.
+ */
+export function shortPath(p, { win = isWin, run = powershell } = {}) {
   if (!win) return '';
   try {
-    const r = run('cmd.exe', ['/d', '/c', `for %I in ("${path.resolve(p)}") do @echo %~sI`], { encoding: 'utf8', windowsHide: true, timeout: 10000 });
+    const r = run("[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false\n[Console]::Out.Write((New-Object -ComObject Scripting.FileSystemObject).GetFolder($env:NHIP_P).ShortPath)", { NHIP_P: path.resolve(p) });
     const out = String((r && r.stdout) || '').trim().split(/\r?\n/).pop() || '';
     return out && out.toLowerCase() !== path.resolve(p).toLowerCase() ? out : '';
   } catch { return ''; }
