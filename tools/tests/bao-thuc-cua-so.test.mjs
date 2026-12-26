@@ -872,3 +872,11 @@ test('e2e: script điều khiển và ô nhập chỉ ASCII, C# 5, ngoặc cân,
 test('e2e: không phải Windows thì thoát mã 2 mà không làm gì', { skip: process.platform === 'win32' }, async () => {
   assert.equal(await E2E.main([]), 2);
 });
+
+test('Nhận ra cửa sổ Nhịp theo đúng tiêu đề mà router đặt', () => {
+  const router = fs.readFileSync(path.join(ROOT, 'js', 'core', 'router.js'), 'utf8');
+  const m = router.match(/document\.title = title \? `\$\{title\}([^`]*)`/);
+  assert.ok(m, 'không thấy chỗ router đặt tiêu đề');
+  assert.ok(`Ôn tập${m[1]}`.includes(NHIP_WINDOW.part));
+  assert.ok(!windowTitle('20:00').includes(NHIP_WINDOW.part));
+});

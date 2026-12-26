@@ -30,8 +30,11 @@ export const SHOW_TIMEOUT_MS = 25000;
 /** Từ lúc bấm Học ngay tới lúc thôi chờ Nhịp hiện. */
 export const OPEN_WAIT_MS = 8000;
 
-/** Tiêu đề cửa sổ Nhịp (index.html <title>: "Nhịp — Sổ học TOEIC") để biết "Học ngay" đã mở được: có chữ `part`, không có `not` (chính cửa sổ báo thức). */
-export const NHIP_WINDOW = Object.freeze({ part: 'Nhịp — ', not: 'báo thức' });
+/**
+ * Tiêu đề cửa sổ Nhịp để biết "Học ngay" đã mở được: có chữ `part`, không có `not` (chính cửa sổ báo thức). js/core/router.js đặt
+ * tiêu đề "<tên trang> · Nhịp TOEIC" ngay khi vẽ trang; <title> tĩnh của index.html chỉ thoáng qua lúc tải.
+ */
+export const NHIP_WINDOW = Object.freeze({ part: '· Nhịp TOEIC', not: 'báo thức' });
 
 export const MASCOT_CODES = Object.freeze(['ket', 'mun', 'corgi', 'tho', 'canhcut', 'capy', 'ech', 'gautruc']);
 export const TUNE_CODES = Object.freeze(['lonton', 'phodem', 'dieuhanh', 'vuon', 'chuongtuyet', 'suoiquyt', 'daomua', 'rungtre']);
