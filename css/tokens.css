@@ -3,14 +3,59 @@
    Đổi giao diện: chỉ sửa tệp này.
    ========================================================================== */
 
-/* Phông chữ: không tải từ mạng (v8-5, mở ứng dụng không gọi Google Fonts). Máy đã cài Be Vietnam Pro, Newsreader,
-   JetBrains Mono thì dùng chúng; không thì dùng phông hệ thống chỉnh cỡ (size-adjust) cho gần dáng ba phông đó. */
+/* Phông chữ: Be Vietnam Pro đi kèm app (assets/fonts/, giấy phép SIL OFL 1.1 ở assets/fonts/OFL.txt), nạp bằng đường dẫn
+   tương đối nên chạy cả khi mở bằng file://; không gọi mạng (v8-5). Mỗi nét chia bốn tập con theo unicode-range
+   (vietnamese, latin, latin-ext, extra), trình duyệt chỉ tải tập có chữ đang hiện. "extra" giữ các dấu rời (ê = e + dấu mũ)
+   và ký hiệu ≤ ≥ ≈ ⁰ ¹ ². Chỉ có nét nghiêng 400: chữ nghiêng đậm lấy nét nghiêng này, không giả đậm (font-synthesis-weight).
+   Be Vietnam Pro không có số cùng bề rộng (tnum): đồng hồ dùng --font-mono. Phiên âm dùng --font-ipa vì phông này thiếu ký hiệu IPA.
+   Máy thiếu tệp thì "Be Vietnam Pro Fallback" (Segoe UI, Helvetica Neue, Arial) chỉnh cỡ và chiều cao dòng cho khớp phông thật:
+   size-adjust 108% đo trên một câu tiếng Việt; ascent/descent = số đo của Be Vietnam Pro (1,000 và 0,265 em) chia cho size-adjust
+   (Chrome nhân lại hai số này với size-adjust), nên khi phông thật về thì dòng chữ không nhảy. */
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-400-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-500-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-600-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-700-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: italic; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-400-italic.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-400-normal.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-500-normal.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-600-normal.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-700-normal.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: italic; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-400-italic.woff2") format("woff2"); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-ext-400-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+100-107, U+10A-113, U+116-11B, U+11E-121, U+126-12B, U+12E-130, U+139-13A, U+13D-13E, U+141-144, U+147-148, U+14C-14D, U+150-151, U+154-155, U+158-15B, U+15E-16B, U+16E-17E, U+1A0-1A1, U+1AF-1B0, U+1E6-1E7, U+2C7, U+300-301, U+303-304, U+308-309, U+323, U+1E20-1E21, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-ext-500-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+100-107, U+10A-113, U+116-11B, U+11E-121, U+126-12B, U+12E-130, U+139-13A, U+13D-13E, U+141-144, U+147-148, U+14C-14D, U+150-151, U+154-155, U+158-15B, U+15E-16B, U+16E-17E, U+1A0-1A1, U+1AF-1B0, U+1E6-1E7, U+2C7, U+300-301, U+303-304, U+308-309, U+323, U+1E20-1E21, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-ext-600-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+100-107, U+10A-113, U+116-11B, U+11E-121, U+126-12B, U+12E-130, U+139-13A, U+13D-13E, U+141-144, U+147-148, U+14C-14D, U+150-151, U+154-155, U+158-15B, U+15E-16B, U+16E-17E, U+1A0-1A1, U+1AF-1B0, U+1E6-1E7, U+2C7, U+300-301, U+303-304, U+308-309, U+323, U+1E20-1E21, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-ext-700-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+100-107, U+10A-113, U+116-11B, U+11E-121, U+126-12B, U+12E-130, U+139-13A, U+13D-13E, U+141-144, U+147-148, U+14C-14D, U+150-151, U+154-155, U+158-15B, U+15E-16B, U+16E-17E, U+1A0-1A1, U+1AF-1B0, U+1E6-1E7, U+2C7, U+300-301, U+303-304, U+308-309, U+323, U+1E20-1E21, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: italic; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-latin-ext-400-italic.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+100-107, U+10A-113, U+116-11B, U+11E-121, U+126-12B, U+12E-130, U+139-13A, U+13D-13E, U+141-144, U+147-148, U+14C-14D, U+150-151, U+154-155, U+158-15B, U+15E-16B, U+16E-17E, U+1A0-1A1, U+1AF-1B0, U+1E6-1E7, U+2C7, U+300-301, U+303-304, U+308-309, U+323, U+1E20-1E21, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20AB; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-extra-400-normal.woff2") format("woff2"); unicode-range: U+2D8-2D9, U+2DB, U+302, U+306-307, U+30A-30C, U+312, U+31B, U+326-328, U+2021, U+2030, U+2070, U+2074-2079, U+2080-2089, U+215B-215E, U+2248, U+2260, U+2264-2265; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-extra-500-normal.woff2") format("woff2"); unicode-range: U+2D8-2D9, U+2DB, U+302, U+306-307, U+30A-30C, U+312, U+31B, U+326-328, U+2021, U+2030, U+2070, U+2074-2079, U+2080-2089, U+215B-215E, U+2248, U+2260, U+2264-2265; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-extra-600-normal.woff2") format("woff2"); unicode-range: U+2D8-2D9, U+2DB, U+302, U+306-307, U+30A-30C, U+312, U+31B, U+326-328, U+2021, U+2030, U+2070, U+2074-2079, U+2080-2089, U+215B-215E, U+2248, U+2260, U+2264-2265; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-extra-700-normal.woff2") format("woff2"); unicode-range: U+2D8-2D9, U+2DB, U+302, U+306-307, U+30A-30C, U+312, U+31B, U+326-328, U+2021, U+2030, U+2070, U+2074-2079, U+2080-2089, U+215B-215E, U+2248, U+2260, U+2264-2265; }
+@font-face { font-family: "Be Vietnam Pro"; font-style: italic; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-extra-400-italic.woff2") format("woff2"); unicode-range: U+2D8-2D9, U+2DB, U+302, U+306-307, U+30A-30C, U+312, U+31B, U+326-328, U+2021, U+2030, U+2070, U+2074-2079, U+2080-2089, U+215B-215E, U+2248, U+2260, U+2264-2265; }
 @font-face {
   font-family: "Be Vietnam Pro Fallback";
+  font-weight: 100 500;
   src: local("Segoe UI"), local("Helvetica Neue"), local("Arial");
-  size-adjust: 103%;
-  ascent-override: 98%;
-  descent-override: 24%;
+  size-adjust: 108%;
+  ascent-override: 92.6%;
+  descent-override: 24.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Be Vietnam Pro Fallback";
+  font-weight: 600;
+  src: local("Segoe UI Semibold"), local("SegoeUI-Semibold"), local("Helvetica Neue Bold"), local("Arial Bold");
+  size-adjust: 108%;
+  ascent-override: 92.6%;
+  descent-override: 24.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Be Vietnam Pro Fallback";
+  font-weight: 700 900;
+  src: local("Segoe UI Bold"), local("SegoeUI-Bold"), local("Helvetica Neue Bold"), local("Arial Bold");
+  size-adjust: 108%;
+  ascent-override: 92.6%;
+  descent-override: 24.5%;
   line-gap-override: 0%;
 }
 /* Không dùng Georgia, Charter: thiếu chữ Việt dựng sẵn (ề, ế, ổ…), trình duyệt tách thành chữ + dấu rời ("Đê` & sách").
@@ -117,6 +162,8 @@
   /* Chữ */
   --font-sans: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-serif: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Phiên âm: Be Vietnam Pro thiếu hầu hết ký hiệu IPA (ə ɪ ʊ ʃ θ ð ŋ ˈ ː), để nguyên thì một phiên âm bị trộn hai phông */
+  --font-ipa: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", "Cascadia Mono", Consolas, ui-monospace, monospace;
 
   --fs-xs: 0.75rem;   /* 12 */
