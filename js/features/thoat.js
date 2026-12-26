@@ -168,7 +168,7 @@
     el.querySelector('[data-exit-retry]').addEventListener('click', onRetry);
     const force = el.querySelector('[data-exit-force]');
     if (force) force.addEventListener('click', onForce);
-    el.querySelector('[data-exit-stay]').addEventListener('click', () => { unmount(); running = false; });
+    el.querySelector('[data-exit-stay]').addEventListener('click', () => { unmount(); running = false; initiator = false; });
   }
 
   function timeText(at) {
@@ -178,8 +178,12 @@
     if (byeShown) return;
     byeShown = true;
     running = true;
-    // Mọi lời hỏi "rời trang?" của trình duyệt vô nghĩa rồi (dữ liệu đã lưu): không cho chặn việc đóng cửa sổ
-    try { window.addEventListener('beforeunload', (e) => e.stopImmediatePropagation(), true); } catch { /* bỏ qua */ }
+    // Lời hỏi "rời trang?" của trình duyệt chỉ vô nghĩa khi mọi thứ ở cửa sổ này đã lên máy chủ: lưu nốt xong và không còn ô soạn dở
+    // thì mới bỏ chặn; chưa lưu được thì để trình duyệt cảnh báo như thường (chữ đang gõ không mất im lặng)
+    Promise.resolve().then(() => TA.store.settle()).then(() => {
+      if (localReasons().includes('draft')) return;
+      try { window.addEventListener('beforeunload', (e) => e.stopImmediatePropagation(), true); } catch { /* bỏ qua */ }
+    }, () => { /* chưa lưu được: giữ cảnh báo của trình duyệt */ });
     if (TA.remote && typeof TA.remote.halt === 'function') TA.remote.halt();
     if (doc.documentElement) doc.documentElement.dataset.nhipExited = '1';
     // Tiêu đề riêng có mã ngẫu nhiên do máy chủ trả về: máy chủ (Windows) tìm cửa sổ ứng dụng có ĐÚNG tiêu đề này để đóng
@@ -211,7 +215,16 @@
     el.querySelector('[data-exit-reopen]').addEventListener('click', async () => {
       note.textContent = 'Đang thử mở lại…';
       let up = false;
-      try { const r = await fetch('/api/health', { cache: 'no-store', credentials: 'same-origin' }); up = r.status < 500; } catch { up = false; }
+      // Máy chủ sắp tắt vẫn nghe vài trăm ms và trả 503 {exiting}: không coi là đang chạy, thử lại sau 1 giây
+      for (let i = 0; i < 2 && !up; i++) {
+        let exiting = false;
+        try {
+          const r = await fetch('/api/health', { cache: 'no-store', credentials: 'same-origin' });
+          up = r.ok;
+          if (!up) { let j = null; try { j = await r.json(); } catch { j = null; } exiting = !!(j && j.exiting); }
+        } catch { up = false; }
+        if (!up && exiting) await sleep(1000); else break;
+      }
       if (up) { location.reload(); return; }
       note.textContent = 'Nhịp chưa chạy. Bấm biểu tượng Nhịp TOEIC để mở, rồi bấm lại nút này.';
     });
@@ -221,6 +234,7 @@
 
   // ---------- Luồng chính ----------
   let running = false;
+  let initiator = false; // cửa sổ này là nơi bấm thoát (cửa sổ khác chỉ quan sát qua SSE)
   async function api(method, body) {
     const r = await fetch('/api/exit', { method, headers: HEAD, credentials: 'same-origin', cache: 'no-store', ...(body ? { body: JSON.stringify(body) } : {}) });
     let j = null;
@@ -229,6 +243,7 @@
   }
 
   async function go({ others, force = false }) {
+    initiator = true;
     showProgress('luu');
     try {
       try { TA.bus.emit('exit:flush'); } catch { /* bỏ qua */ }
@@ -268,7 +283,7 @@
       return;
     } finally {
       // Đang chạy tiếp (màn phủ còn đó) thì giữ cờ; hỏi xong mà không thoát thì thả
-      if (!overlay) running = false;
+      if (!overlay) { running = false; initiator = false; }
     }
   }
 
@@ -276,10 +291,17 @@
   if (doc) {
     openChannel();
     TA.bus.on('server:exit', (d) => {
-      if (d.phase === 'exiting') { if (!running) { running = true; showProgress('sao-luu'); } }
-      else if (d.phase === 'exit-failed') {
-        if (overlay && running && !byeShown) return; // cửa sổ bấm thoát tự xử lý lỗi của mình
-        unmount(); running = false;
+      if (d.phase === 'exiting') {
+        if (running) return; // cửa sổ bấm thoát tự dẫn tiến trình của mình
+        // Cửa sổ quan sát (kể cả ở trình duyệt/hồ sơ khác, nơi BroadcastChannel không thông): lưu nốt phần đang gõ ngay,
+        // máy chủ chờ vài trăm ms trước khi sao lưu
+        running = true;
+        showProgress('luu');
+        try { TA.bus.emit('exit:flush'); } catch { /* bỏ qua */ }
+        Promise.resolve().then(() => TA.store.settle()).then(() => { if (!byeShown && !initiator) showProgress('sao-luu'); }, () => { /* chưa lưu được: dữ liệu còn trong hộp thư đi */ });
+      } else if (d.phase === 'exit-failed') {
+        if (initiator && overlay && running && !byeShown) return; // cửa sổ bấm thoát tự xử lý lỗi của mình (màn lỗi có nút)
+        unmount(); running = false; initiator = false;
         TA.ui.toast('Nhịp chưa tắt được vì sao lưu chưa xong. Dữ liệu vẫn nguyên.', { type: 'error', timeout: 8000 });
       } else if (d.phase === 'bye') showBye(d);
     });

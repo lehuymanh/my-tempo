@@ -172,7 +172,7 @@ export const safeName = (s) => {
 // youtubeSetup: { findUv, run } thay cho dò uv và chạy uv thật của POST /api/sw-youtube-setup (test; tools/lib/youtube-setup.mjs)
 // aiCompose: { find, check, timeoutMs, model } thay cho Claude Code thật của nút "Nhờ AI soạn bài" (test; tools/lib/ai-compose.mjs)
 // onShutdown(): có thì POST /api/shutdown (đủ kiểm tra như mọi /api/*) gọi nó sau khi trả lời; main() truyền hàm tắt máy chủ.
-// exitOpts: { closeWindows(title), delayMs } thay cho đóng cửa sổ ứng dụng thật và độ trễ trước khi tắt của /api/exit (test)
+// exitOpts: { closeWindows(title), delayMs, graceMs } thay cho đóng cửa sổ ứng dụng thật và độ trễ trước khi tắt của /api/exit (test)
 // closeGraceMs: close() chờ các kết nối đang mở tự xong chừng này, quá thì cắt hết (server.closeAllConnections)
 export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null, aiCompose: aiOpts = {}, onShutdown = null, youtubeSetup: ytOpts = {}, closeGraceMs = 5000, exitOpts = {} } = {}) {
   fs.mkdirSync(path.join(dataDir, 'tep'), { recursive: true });
@@ -546,6 +546,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       }
       return engine.proxy(req, res, p.slice('/api/sw'.length) + url.search);
     }
+    if (p === '/api/health' && m === 'GET' && exiter.sealed()) return send(res, 503, { ok: false, exiting: true, error: 'Nhịp đang tắt' });
     if (p === '/api/health' && m === 'GET') return send(res, 200, { ok: true, app: APP_ID, rev: currentRev(h), empty: isEmpty(h), node: process.version });
     // Trình cài, trình gỡ, trình mở tắt Nhịp đang chạy ẩn (không còn cửa sổ để đóng): trả lời trước, rồi tắt như Ctrl+C
     if (p === '/api/shutdown' && m === 'POST') {
@@ -567,6 +568,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       const { rev, body } = assembleState(h);
       return send(res, 200, body, { 'Content-Type': 'application/json; charset=utf-8', 'X-Rev': String(rev), 'Server-Timing': `db;dur=${(performance.now() - t0).toFixed(1)}` });
     }
+    if ((p === '/api/tx' || p === '/api/import') && m === 'POST' && exiter.sealed()) return fail(res, 503, 'Nhịp đang tắt, bản sao lưu đã chốt');
     if (p === '/api/tx' && m === 'POST') {
       const j = await readJson(req, MAX_TX_JSON);
       if (!j || typeof j !== 'object' || Array.isArray(j)) return fail(res, 400, 'thân yêu cầu phải là đối tượng {client, ops}');

@@ -1,17 +1,19 @@
 /**
  * "Thoát Nhịp": sao lưu bắt buộc rồi mới tắt máy chủ (POST /api/exit, GET /api/exit). Tách khỏi server.mjs để gọn và test riêng.
  *
- *   createExit({ h, dataDir, root, engine, aiCompose, aiFind, broadcast, endClients, onShutdown, closeWindows, log, delayMs })
- *     → { status(), run({ force }) }
+ *   createExit({ h, dataDir, root, engine, aiCompose, aiFind, broadcast, endClients, onShutdown, closeWindows, log, delayMs, graceMs })
+ *     → { status(), run({ force }), sealed() }
  *
  * status(): { busy: { engine, ai } } (cùng cách nhận biết bận với watchIdle của --tu-tat).
  * run({ force }): MỘT lượt duy nhất cho mọi lời gọi (hai lần bấm, hai cửa sổ cùng bấm trả cùng một kết quả):
- *   1. báo mọi cửa sổ qua SSE 'exiting';
+ *   1. báo mọi cửa sổ qua SSE 'exiting', rồi chờ graceMs (400 ms) để mọi cửa sổ (cả cửa sổ ở trình duyệt/hồ sơ khác không nối
+ *      được BroadcastChannel) lưu nốt phần đang gõ qua /api/tx;
  *   2. sao lưu: CSDL Nhịp, CSDL Nói & Viết (nếu có) vào du-lieu/sao-luu/ (bản "lúc thoát", giữ 14 bản mỗi loại, KHÔNG ghi đè bản
  *      hằng ngày), và thư mục đồng bộ đám mây nếu đã đặt (runCloudBackup force);
  *   3. phần trên máy hỏng (và không force) → KHÔNG tắt: { status: 500, body: { ok: false, failed: [{ part, error }], error } }, báo
  *      SSE 'exit-failed'; chỉ phần đám mây hỏng thì vẫn tắt, nói rõ trong kết quả;
- *   4. xong: SSE 'bye' (giờ sao lưu, tệp ở đâu, tiêu đề cửa sổ có mã ngẫu nhiên), trả lời, rồi sau delayMs đóng cửa sổ ứng dụng
+ *   4. xong: sealed() = true: /api/health trả 503 (exiting) và /api/tx, /api/import bị từ chối 503 cho tới lúc tắt (bản "lúc thoát"
+ *      không bị lệch với CSDL, nút "Mở lại Nhịp" không nhầm máy chủ sắp tắt là còn sống); SSE 'bye' (giờ sao lưu, tệp ở đâu, tiêu đề cửa sổ có mã ngẫu nhiên), trả lời, rồi sau delayMs đóng cửa sổ ứng dụng
  *      (Windows: closeWindows(title)) và gọi onShutdown('thoat') (đường tắt máy chủ sẵn có).
  */
 import fs from 'node:fs';
@@ -90,10 +92,11 @@ export function closeAppWindows(title, { platform = process.platform, start = st
 }
 
 export function createExit({ h, dataDir, root, engine = null, aiCompose = null, aiFind = null, broadcast = () => {}, endClients = () => {},
-  onShutdown = null, closeWindows = closeAppWindows, log = console.log, delayMs = 700, now = () => new Date() } = {}) {
+  onShutdown = null, closeWindows = closeAppWindows, log = console.log, delayMs = 700, graceMs = 400, now = () => new Date() } = {}) {
   const backupDir = path.join(dataDir, 'sao-luu');
   let pending = null;
   let done = null;
+  let sealed = false;
 
   /** Đường dẫn để hiện cho người học: tương đối với thư mục dự án; dữ liệu đặt ngoài dự án thì tính từ tên thư mục dữ liệu. */
   const shown = (p) => {
@@ -189,6 +192,7 @@ export function createExit({ h, dataDir, root, engine = null, aiCompose = null, 
   async function execute(force) {
     const at = now();
     broadcast('exiting', { at: at.toISOString() });
+    if (graceMs > 0) await new Promise((r) => setTimeout(r, graceMs));
     const r = backupAll(at);
     if (r.failed.length && !force) {
       broadcast('exit-failed', { failed: r.failed });
@@ -197,6 +201,7 @@ export function createExit({ h, dataDir, root, engine = null, aiCompose = null, 
     const title = `Nhịp đã tắt · ${crypto.randomBytes(5).toString('hex')}`;
     const body = { ok: true, at: at.toISOString(), title, files: r.files, cloud: r.cloud, empty: r.empty, skipped: r.failed };
     done = { status: 200, body };
+    sealed = true;
     broadcast('bye', body);
     setTimeout(() => endClients(), 50).unref?.();
     // Chờ các cửa sổ nhận 'bye' và đặt tiêu đề rồi mới tìm cửa sổ để đóng và tắt máy chủ
@@ -209,6 +214,8 @@ export function createExit({ h, dataDir, root, engine = null, aiCompose = null, 
   }
 
   return {
+    /** Đã chốt sao lưu thành công, chỉ còn chờ tắt: không nhận ghi nữa. */
+    sealed: () => sealed,
     async status() { return { ok: true, busy: await busyNow(), exiting: !!(pending || done) }; },
     run({ force = false } = {}) {
       if (done) return Promise.resolve(done);

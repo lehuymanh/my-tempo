@@ -24,7 +24,7 @@ const put = (root, rel, text = 'x') => { const f = path.join(root, ...rel.split(
 const freePort = () => new Promise((r) => { const p = http.createServer(); p.listen(0, '127.0.0.1', () => { const n = p.address().port; p.close(() => r(n)); }); });
 
 /** Máy chủ thử có onShutdown giả; log giờ gọi của onShutdown và closeWindows để kiểm thứ tự. */
-async function boot({ hook = true } = {}) {
+async function boot({ hook = true, graceMs = 0, delayMs = 30 } = {}) {
   const dir = tmp('nhip-thoat-');
   const root = path.join(dir, 'app');
   put(root, 'index.html', '<!doctype html><head><title>t</title></head><body></body>');
@@ -35,7 +35,7 @@ async function boot({ hook = true } = {}) {
   const app = await srv.createServer({
     root, dataDir, port, log: () => {}, setupEnv: { env: {}, home: dir },
     onShutdown: hook ? () => { events.push({ ev: 'shutdown', backups: (() => { try { return fs.readdirSync(path.join(dataDir, 'sao-luu')).filter((f) => f.startsWith('nhip-luc-thoat')); } catch { return []; } })() }); } : null,
-    exitOpts: { delayMs: 30, closeWindows: (title) => { events.push({ ev: 'close', title }); } },
+    exitOpts: { delayMs, graceMs, closeWindows: (title) => { events.push({ ev: 'close', title }); } },
   });
   await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
   const base = `http://127.0.0.1:${port}`;
@@ -226,11 +226,16 @@ test('Đóng cửa sổ (Windows): chỉ chạy trên Windows, PowerShell nhận
 const UI_FILES = [
   'js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/icons.js', 'js/core/events.js', 'js/core/registry.js',
 ];
-function loadUi({ exitMeta = true, server = true, router = {}, swRecording = false, doc = {} } = {}) {
+function loadUi({ settle = async () => {}, exitMeta = true, server = true, router = {}, swRecording = false, doc = {} } = {}) {
   const listeners = {};
+  const overlays = [];
+  const toasts = [];
+  const settles = { n: 0 };
   const document = {
     querySelector: (sel) => (sel === 'meta[name="nhip-exit"]' ? (exitMeta ? {} : null) : sel === 'meta[name="nhip-server"]' ? (server ? {} : null) : null),
-    querySelectorAll: () => [], addEventListener() {}, body: { appendChild() {} }, ...doc,
+    querySelectorAll: () => [], addEventListener() {}, body: { children: [], appendChild() {} },
+    createElement: () => { const el = { attrs: {}, className: '', innerHTML: '', removed: false, setAttribute(k, v) { this.attrs[k] = v; }, querySelector: () => null, remove() { this.removed = true; } }; overlays.push(el); return el; },
+    ...doc,
   };
   const window = { addEventListener(e, f) { (listeners[e] ||= []).push(f); }, document };
   const ctx = vm.createContext({ window, document, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, Promise, Proxy, WeakMap, BroadcastChannel: undefined, localStorage: { getItem: () => null, setItem() {} } });
@@ -239,9 +244,11 @@ function loadUi({ exitMeta = true, server = true, router = {}, swRecording = fal
   TA.remote = { enabled: server };
   TA.router = { isExamLocked: () => false, pendingGuard: () => null, ...router };
   TA.swRecorder = { recording: () => swRecording };
-  TA.ui = { confirm: async () => false, toast() {} };
-  TA.store = { settle: async () => {}, get: () => ({}) };
+  TA.ui = { confirm: async () => false, toast: (m) => toasts.push(m) };
+  TA.store = { settle: async () => { settles.n++; await settle(); }, get: () => ({}) };
+  TA.remote.halt = () => {};
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/features/thoat.js'), 'utf8'), ctx, { filename: 'js/features/thoat.js' });
+  TA.__ui = { overlays, listeners, toasts, settles };
   return TA;
 }
 
@@ -287,4 +294,112 @@ test('Thoát Nhịp (giao diện): nhận biết bận theo router (thi thật, 
   assert.deepEqual([...loadUi({ router: { pendingGuard: () => ({ title: 'x' }) } }).exit.localReasons()], ['draft']);
   assert.deepEqual([...loadUi({ router: { pendingGuard: () => ({ title: 'x', exitSaves: true }) } }).exit.localReasons()], ['draft-saved'], 'ghi chép: được lưu nốt khi thoát');
   assert.deepEqual([...loadUi({ swRecording: true }).exit.localReasons()], ['recording']);
+});
+
+// ---------- Cửa sổ quan sát (chỉ nhận SSE, không nằm trong BroadcastChannel) ----------
+test('Thoát Nhịp (giao diện): cửa sổ quan sát nhận SSE "exiting" thì lưu nốt ngay (exit:flush và store.settle) trước khi máy chủ sao lưu', async () => {
+  const TA = loadUi();
+  let flushed = 0;
+  TA.bus.on('exit:flush', () => { flushed++; });
+  TA.bus.emit('server:exit', { phase: 'exiting' });
+  await sleep(5);
+  assert.equal(flushed, 1, 'ô đang gõ được lệnh lưu nốt');
+  assert.equal(TA.__ui.settles.n, 1, 'gửi nốt tới máy chủ');
+  TA.bus.emit('server:exit', { phase: 'exiting' });
+  assert.equal(flushed, 1, 'lần "exiting" thứ hai khi đang chạy không lưu lại');
+});
+
+test('Thoát Nhịp (giao diện): "bye" chỉ bỏ chặn beforeunload khi đã lưu xong và không còn ô soạn dở', async () => {
+  const blocks = (TA) => (TA.__ui.listeners.beforeunload || []).length;
+  const ok = loadUi();
+  ok.bus.emit('server:exit', { phase: 'bye', files: [] });
+  await sleep(5);
+  assert.equal(blocks(ok), 1, 'đã lưu xong, sạch: bỏ chặn');
+  const unsaved = loadUi({ settle: async () => { throw new Error('chưa lưu'); } });
+  unsaved.bus.emit('server:exit', { phase: 'bye', files: [] });
+  await sleep(5);
+  assert.equal(blocks(unsaved), 0, 'chưa lưu được: để trình duyệt cảnh báo');
+  const draft = loadUi({ router: { pendingGuard: () => ({ title: 'x' }) } });
+  draft.bus.emit('server:exit', { phase: 'bye', files: [] });
+  await sleep(5);
+  assert.equal(blocks(draft), 0, 'còn ô soạn dở: để trình duyệt cảnh báo');
+});
+
+test('Thoát Nhịp (giao diện): cửa sổ quan sát gặp "exiting" rồi "exit-failed" thì gỡ màn phủ, báo lỗi, không kẹt', async () => {
+  const TA = loadUi();
+  TA.bus.emit('server:exit', { phase: 'exiting' });
+  await sleep(5);
+  const screen = TA.__ui.overlays[0];
+  assert.ok(screen && !screen.removed, 'đang hiện màn tiến trình');
+  TA.bus.emit('server:exit', { phase: 'exit-failed', failed: [] });
+  assert.equal(screen.removed, true, 'màn phủ đã gỡ');
+  assert.equal(TA.__ui.toasts.length, 1, 'có lời báo thay cho màn kẹt');
+  // Thoát lần sau (thử lại ở cửa sổ kia) vẫn vào được màn tiến trình
+  TA.bus.emit('server:exit', { phase: 'exiting' });
+  await sleep(5);
+  assert.equal(TA.__ui.overlays.length, 2, 'không còn bị coi là đang chạy');
+});
+
+// ---------- Máy chủ: chờ lưu nốt, chốt sao lưu ----------
+test('POST /api/exit: chờ graceMs sau "exiting" nên thay đổi gửi tới trong khoảng đó vẫn nằm trong bản sao lưu', { skip: needSqlite }, async () => {
+  const t = await boot({ graceMs: 400 });
+  try {
+    await t.learn();
+    const run = t.call('/api/exit', { method: 'POST', body: {} });
+    await sleep(120);
+    const late = { app: 'nhip-toeic', data: { version: 1, sessions: [], vocab: [{ id: 'v2', word: 'tu-den-tre', meaning: 'x' }], exercises: [], dictations: [], notes: [], reviewLog: [], daily: {}, settings: {}, meta: {} } };
+    assert.equal((await t.call('/api/import', { method: 'POST', body: late })).status, 200, 'chưa chốt: còn nhận ghi');
+    const j = await (await run).json();
+    assert.equal(j.ok, true);
+    const { DatabaseSync } = await import('node:sqlite');
+    const dir = path.join(t.dataDir, 'sao-luu');
+    const main = fs.readdirSync(dir).find((f) => /^nhip-luc-thoat-.*\.db$/.test(f));
+    const mdb = new DatabaseSync(path.join(dir, main), { readOnly: true });
+    assert.match(JSON.stringify(mdb.prepare('SELECT * FROM cards').all()), /tu-den-tre/);
+    mdb.close();
+  } finally { await t.close(); }
+});
+
+test('POST /api/exit: sau khi chốt sao lưu và trước khi tắt, /api/health trả 503 {exiting} và /api/tx, /api/import bị từ chối', { skip: needSqlite }, async () => {
+  const t = await boot({ delayMs: 600 });
+  try {
+    await t.learn();
+    assert.equal((await t.call('/api/health')).status, 200);
+    assert.equal((await t.call('/api/exit', { method: 'POST', body: {} })).status, 200);
+    const h = await t.call('/api/health');
+    assert.equal(h.status, 503);
+    assert.equal((await h.json()).exiting, true);
+    assert.equal((await t.call('/api/tx', { method: 'POST', body: { client: 'c', ops: [] } })).status, 503);
+    assert.equal((await t.call('/api/import', { method: 'POST', body: {} })).status, 503);
+    assert.equal((await t.call('/api/exit', { method: 'POST', body: {} })).status, 200, 'gọi lại /api/exit vẫn trả kết quả cũ');
+  } finally { await t.close(); }
+});
+
+test('POST /api/exit: sao lưu hỏng (không tắt) thì máy chủ vẫn nhận ghi và /api/health vẫn 200', { skip: needSqlite }, async () => {
+  const t = await boot();
+  try {
+    await t.learn();
+    fs.rmSync(path.join(t.dataDir, 'sao-luu'), { recursive: true, force: true });
+    fs.writeFileSync(path.join(t.dataDir, 'sao-luu'), 'x');
+    assert.equal((await t.call('/api/exit', { method: 'POST', body: {} })).status, 500);
+    assert.equal((await t.call('/api/health')).status, 200);
+  } finally { await t.close(); }
+});
+
+test('POST /api/exit: ép đồng bộ đám mây (force) dù bản hằng ngày hôm nay đã có', { skip: needSqlite }, async () => {
+  const t = await boot();
+  const cloud = tmp('nhip-dam-may-');
+  try {
+    await t.learn();
+    const day = new Date();
+    const d = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+    fs.writeFileSync(path.join(cloud, `nhip-${d}.db`), 'cu');
+    fs.writeFileSync(path.join(cloud, `nhip-${d}.json`), 'cu');
+    fs.writeFileSync(path.join(t.dataDir, '.backup-sync.json'), JSON.stringify({ dir: cloud, autoDaily: false, keep: 14 }));
+    const j = await (await t.call('/api/exit', { method: 'POST', body: {} })).json();
+    assert.equal(j.cloud.state, 'ok');
+    assert.ok(j.cloud.files.length > 0, 'ghi lại dù đã có bản hôm nay');
+    assert.notEqual(fs.readFileSync(path.join(cloud, `nhip-${d}.db`), 'utf8'), 'cu');
+    await sleep(100);
+  } finally { await t.close(); fs.rmSync(cloud, { recursive: true, force: true }); }
 });
