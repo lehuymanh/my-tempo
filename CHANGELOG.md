@@ -95,6 +95,7 @@ Thử từng trang với video và bài làm thật trên Windows, rồi sửa n
 - **Đánh dấu video Speaking:** khung video và nút tua luôn ở trong tầm mắt khi bạn cuộn tới danh sách câu.
 - **Luyện câu ở Nói & Viết** bắt đầu với chưa chọn câu nào, không phải bỏ chọn cả đề. Đề sẵn sàng xếp trước đề nháp; sang câu mới thì trang về đầu; thanh trên của phòng Writing gọn lại một nửa ở cửa sổ hẹp.
 - **Cửa sổ nửa màn hình:** bảng bài tập và bảng điểm xếp thành thẻ, không cắt mất cột nút. Đồng hồ làm bài không rung chữ số.
+- **Nhịp học có tóm tắt cạnh bản đồ:** số ngày đã học, chuỗi dài nhất (từ ngày nào tới ngày nào) và ngày học nhiều nhất, ở trang Hôm nay và Tiến độ. Trên điện thoại, tên tháng cuối không còn bị cắt ("Th12" thành "Th1").
 - **Chữ rõ hơn:** ngày giờ một kiểu 26/12/2026 14:05 ở mọi trang; "~5 phút" thành "khoảng 5 phút"; hôm chỉ có từ mới thì ghi "Học 12 từ mới". Sổ lỗi sai còn trống nói đúng là chưa có lỗi nào.
 - **Cài đặt:** chữ gõ dở ở một mục không mất khi lưu mục khác. Xuất sao lưu giữ đủ mọi lượt ôn. Tệp sao lưu có phần cài đặt sai không làm hỏng trang nữa.
 - **Hỏi trước khi mất dữ liệu:** xoá nháp bài Viết, bỏ ảnh của bạn ở thẻ từ và xoá tự đánh giá nay hỏi lại, nút xoá màu đỏ. Bỏ lời giải hay lời thoại bạn đã sửa, xoá liên kết của buổi học thì có nút **Hoàn tác**.

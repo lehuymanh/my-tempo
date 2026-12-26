@@ -468,7 +468,10 @@
 
           <section class="span-12 card">
             <div class="card__head"><h2 class="card__title">Nhịp học 26 tuần</h2><span class="card__hint">lượt ôn, từ mới, bài tập, buổi học</span></div>
-            <div class="chart-slot chart-slot--heat" data-chart="heat" style="overflow-x:auto"></div>
+            <div class="rhythm rhythm--wide"><div class="rhythm__row">
+              <div class="rhythm__map chart-slot chart-slot--heat" data-chart="heat"></div>
+              <div class="rhythm__sum" data-rhythm-sum>${TA.views.rhythm(TA.stats.rhythm(state, { weeks: 26, today, swDays }))}</div>
+            </div></div>
           </section>
 
           ${mocks.length ? html`<section class="span-12 card">
@@ -526,6 +529,8 @@
         if (!el('heat')) return;
         if (heatOff) heatOff();
         heatOff = TA.viz.heatmap(el('heat'), { counts: TA.stats.activityByDay(state, swActivityDays()), weeks: 26, end: today, unit: 'hoạt động' });
+        const sum = root.querySelector('[data-rhythm-sum]');
+        if (sum) sum.innerHTML = String(TA.views.rhythm(TA.stats.rhythm(state, { weeks: 26, today, swDays: swActivityDays() })));
       };
       ctx.cleanup(() => { if (heatOff) heatOff(); });
       drawHeat();
@@ -544,7 +549,7 @@
           if (activeEl) activeEl.textContent = String(TA.stats.activeDays(state, 30, today, days));
           const streakEl = root.querySelector('[data-stat-streak]');
           if (streakEl) streakEl.textContent = String(TA.stats.streak(state, today, days));
-          if (days.length) drawHeat();
+          drawHeat();   // cả khi danh sách về rỗng (vừa xoá hết lượt Nói & Viết): bản đồ và tóm tắt không giữ ngày cũ
           const skillsEl = root.querySelector('[data-progress-skills]');
           if (skillsEl && TA.stats && typeof TA.stats.fourSkills === 'function') {
             swap(skillsEl, renderFourSkillsGrid(TA.stats.fourSkills(state, { swSummary, today }), true));

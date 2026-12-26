@@ -236,6 +236,7 @@
         if (weekDots) weekDots.innerHTML = String(weekDotsView(state, today));
         const weekCount = document.querySelector('[data-week-count]');
         if (weekCount) weekCount.textContent = TA.stats.journey(state, today, swDays()).activeWeek;
+        if (redrawRhythm) redrawRhythm();
         const roiSlot = el.querySelector('[data-roi-slot]');
         const skillsSlot = el.querySelector('[data-skills-slot]');
         if (roiSlot && TA.stats && typeof TA.stats.roiCoach === 'function') {
@@ -380,19 +381,35 @@
   });
 
   // ---------- Đều đặn ----------
+  let redrawRhythm = null;   // vẽ lại bản đồ và tóm tắt khi ngày làm Nói & Viết vừa tải về
   TA.registry.widget({
     id: 'consistency', order: 60, span: 12,
     render({ state, today }) {
       return html`<section class="card" aria-labelledby="c-title">
         <div class="card__head"><h2 class="card__title" id="c-title">Nhịp học 17 tuần</h2>
-          <span class="card__hint">${TA.stats.activeDays(state, 30, today, swDays())}/30 ngày gần nhất có học</span></div>
-        <div data-heatmap style="overflow-x:auto"></div>
+          <span class="card__hint" data-rhythm-hint>${TA.stats.activeDays(state, 30, today, swDays())}/30 ngày gần nhất có học</span></div>
+        <div class="rhythm"><div class="rhythm__row">
+          <div class="rhythm__map" data-heatmap></div>
+          <div class="rhythm__sum" data-rhythm-sum>${TA.views.rhythm(TA.stats.rhythm(state, { weeks: 17, today, swDays: swDays() }))}</div>
+        </div></div>
         <div class="legend" style="margin-top:10px"><span>Ít</span><span class="legend__scale">${[0, 1, 2, 3, 4].map((i) => html`<i style="background:var(--heat-${i})"></i>`)}</span><span>Nhiều</span><span class="muted" style="margin-left:auto">Học ngắn mà đều đặn nhớ lâu hơn học dồn</span></div>
       </section>`;
     },
     mount(el, { state, today, ctx }) {
       const box = el.querySelector('[data-heatmap]');
-      if (box) ctx.cleanup(TA.viz.heatmap(box, { counts: TA.stats.activityByDay(state, swDays()), weeks: 17, end: today, unit: 'hoạt động' }));
+      if (!box) return;
+      const draw = () => TA.viz.heatmap(box, { counts: TA.stats.activityByDay(state, swDays()), weeks: 17, end: today, unit: 'hoạt động' });
+      let off = draw();
+      const redraw = () => {
+        off();   // gỡ bộ theo dõi cũ để khỏi vẽ chồng
+        off = draw();
+        const sum = el.querySelector('[data-rhythm-sum]');
+        if (sum) sum.innerHTML = String(TA.views.rhythm(TA.stats.rhythm(state, { weeks: 17, today, swDays: swDays() })));
+        const hint = el.querySelector('[data-rhythm-hint]');
+        if (hint) hint.textContent = `${TA.stats.activeDays(state, 30, today, swDays())}/30 ngày gần nhất có học`;
+      };
+      redrawRhythm = redraw;
+      ctx.cleanup(() => { off(); if (redrawRhythm === redraw) redrawRhythm = null; });
     },
   });
 

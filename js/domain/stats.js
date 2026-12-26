@@ -47,6 +47,31 @@
     return n;
   }
 
+  /**
+   * Ba số tóm tắt cạnh bản đồ ngày học: { active, longest: { n, from, to } | null, best: { date, n } | null }.
+   * active (số ngày có học) và best (ngày nhiều hoạt động nhất) nằm trong đúng `weeks` tuần đang vẽ, để người học
+   * tìm thấy trên bản đồ. longest tính trên mọi ngày đã ghi: chuỗi đang giữ có thể dài hơn khung, mà "chuỗi dài nhất"
+   * thì không được nhỏ hơn "ngày liên tục" ở đầu trang. Bằng nhau thì lấy lần gần nhất. Ngày không có thật (2026-11-31 do gõ nhầm, tệp nhập sửa tay) bỏ qua: bản đồ và
+   * streak() không bao giờ tra tới nó.
+   */
+  function rhythm(state, { weeks = 17, today = U.todayISO(), swDays } = {}) {
+    const act = activityByDay(state, swDays);
+    const start = U.addDays(U.startOfWeek(today), -(weeks - 1) * 7);   // cùng cột đầu với TA.viz.heatmap
+    const days = Object.keys(act).filter((d) => act[d] > 0 && d <= today && U.isISODate(d) && U.addDays(d, 0) === d).sort();
+    let active = 0, best = null, longest = null, from = null, n = 0, prev = null;
+    for (const d of days) {
+      if (d >= start) {
+        active += 1;
+        if (!best || act[d] >= best.n) best = { date: d, n: act[d] };
+      }
+      if (prev && U.addDays(prev, 1) === d) n += 1;
+      else { from = d; n = 1; }
+      if (!longest || n >= longest.n) longest = { n, from, to: d };
+      prev = d;
+    }
+    return { weeks, today, active, longest, best };
+  }
+
   /** Tiến độ tuần này (Thứ Hai → Chủ Nhật) so với mục tiêu. */
   function week(state, today = U.todayISO()) {
     const start = U.startOfWeek(today);
@@ -794,7 +819,7 @@
   }
 
   TA.stats = {
-    activityByDay, streak, activeDays, week, latestScore, examCountdown, focus, vocabGrowth, todayProgress, fourStrands, journey,
+    activityByDay, streak, activeDays, rhythm, week, latestScore, examCountdown, focus, vocabGrowth, todayProgress, fourStrands, journey,
     fourSkills, roiCoach, weeklyDigest, formatWeeklyDigestText,
   };
 })(window.TA);

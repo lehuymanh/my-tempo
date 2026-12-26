@@ -209,6 +209,32 @@
 .chart-slot--heat { min-height: 200px; }
 @media (max-width: 860px) { .chart-slot--heat { min-height: 136px; } }
 @media (max-width: 640px) { .chart-slot--heat { min-height: 88px; } }
+
+/* Bản đồ ngày học + tóm tắt: thẻ đủ rộng thì tóm tắt đứng bên phải, sau vạch ngăn; hẹp thì ba số nằm một hàng dưới bản đồ.
+   Đo theo bề rộng thẻ (không theo cửa sổ) vì bản đồ 17 tuần và 26 tuần cần chỗ khác nhau. */
+.rhythm { container-type: inline-size; }
+.rhythm__row { display: flex; flex-direction: column; gap: var(--sp-4); }
+.rhythm__map { min-width: 0; overflow-x: auto; }
+.rhythm__sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.rhythm__sum:empty { display: none; }
+.rhythm__sum .stat { gap: 0; }
+.rhythm__sum .stat__value { font-size: var(--fs-xl); }
+@container (min-width: 700px) {
+  .rhythm__row { flex-direction: row; justify-content: space-between; gap: var(--sp-5); }
+  .rhythm__map { flex: 1 1 auto; }
+  .rhythm__sum { flex: 0 0 190px; grid-template-columns: minmax(0, 1fr); align-content: space-between; padding: 0 0 0 var(--sp-5); border-top: 0; border-left: 1px solid var(--line); }
+}
+/* 26 tuần rộng 702 px: thẻ dưới 940 px thì tóm tắt xuống dưới, không ép ô nhỏ lại */
+@container (max-width: 939.98px) {
+  .rhythm--wide .rhythm__row { flex-direction: column; justify-content: flex-start; gap: var(--sp-4); }
+  .rhythm--wide .rhythm__sum { flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--sp-4) 0 0; border-left: 0; border-top: 1px solid var(--line); }
+}
+/* Điện thoại: mỗi số một dòng, nhãn và ngày bên trái, số bên phải, để "hoạt động" và khoảng ngày không gãy dòng. Đứng sau luật 26 tuần để thắng nó */
+@container (max-width: 420px) {
+  .rhythm__row .rhythm__sum { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+  .rhythm__sum .stat { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--sp-3); }
+  .rhythm__sum .stat__value { grid-column: 2; grid-row: 1 / span 2; text-align: right; }
+}
 .stat__skeleton { display: inline-block; width: 3.5ch; height: 0.9em; vertical-align: -0.05em; }
 
 .list--grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-6); }
