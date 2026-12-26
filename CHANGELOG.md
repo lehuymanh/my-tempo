@@ -87,6 +87,7 @@ Thử từng trang với video và bài làm thật trên Windows, rồi sửa n
 ### Giao diện
 - **Phông Be Vietnam Pro đi kèm trong app**, dùng cho mọi trang và phòng thi, không cần mạng. Chữ đậm nay hiện đậm thật trên Windows. Phiên âm dùng một phông riêng để đủ ký hiệu.
 - **Mở hai cửa sổ cùng lúc:** sửa cùng một từ hay một bài tập thì Nhịp gộp lại; hai bên đổi cùng một ô thì hỏi giữ bản nào. Phần sửa lúc Nhịp đang tắt không còn mất khi đóng cả hai cửa sổ.
+- **Chuyển trang không còn chờ hiệu ứng:** máy vẽ hình chậm thì sau 1/4 giây trang mới hiện luôn, thay vì trang cũ đứng im.
 - **Cài đặt:** chữ gõ dở ở một mục không mất khi lưu mục khác. Xuất sao lưu giữ đủ mọi lượt ôn. Tệp sao lưu có phần cài đặt sai không làm hỏng trang nữa.
 - **Hỏi trước khi mất dữ liệu:** xoá nháp bài Viết, bỏ ảnh của bạn ở thẻ từ và xoá tự đánh giá nay hỏi lại, nút xoá màu đỏ. Bỏ lời giải hay lời thoại bạn đã sửa, xoá liên kết của buổi học thì có nút **Hoàn tác**.
 - Rời bài đã tự lưu không còn hiện nút đỏ như thể sắp mất bài. Nút "Huỷ lần thi này" đổi thành **Bỏ lần thi này**, hộp hỏi có hai nút khác chữ nhau. Xoá tệp đính kèm, khôi phục sao lưu nói rõ mất gì, giữ lại gì.

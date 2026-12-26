@@ -35,6 +35,7 @@
   let navIdx = null;
   let reverting = null;   // hash đang quay về sau khi chặn Back/Forward: hashchange của lần quay về không vẽ lại trang
   let prompt = null;      // hộp hỏi rời trang đang mở: { go }. Lần rời mới trong lúc hỏi chỉ đổi đích, không mở hộp thứ hai
+  const VT_WAIT_MS = 250; // chờ hiệu ứng chuyển trang bắt đầu tối đa chừng này rồi đổi trang luôn
   let renderSeq = 0;      // chống callback startViewTransition cũ ghi đè lần chuyển trang mới hơn
   let currentFocusMode = false;
   let pageTop = null;
@@ -294,9 +295,18 @@
       let called = false;
       try {
         const vt = document.startViewTransition(() => {
+          if (called) return;   // đã đổi trang vì chờ quá lâu
           called = true;
           if (seq === renderSeq) commitDom(true);
         });
+        // Trình duyệt chỉ gọi hàm trên sau khi chụp xong khung hình cũ. Máy chậm (vừa mở máy, card màn hình yếu) có thể mất hơn
+        // nửa giây, và trong lúc đó trang cũ đứng im như bị treo: quá hạn thì đổi trang luôn, bỏ hiệu ứng.
+        setTimeout(() => {
+          if (called) return;
+          called = true;
+          if (seq === renderSeq) commitDom(false);
+          try { if (vt && typeof vt.skipTransition === 'function') vt.skipTransition(); } catch { /* đã xong */ }
+        }, VT_WAIT_MS);
         if (vt) {
           if (vt.ready && typeof vt.ready.catch === 'function') vt.ready.catch(() => {});
           if (vt.updateCallbackDone && typeof vt.updateCallbackDone.catch === 'function') vt.updateCallbackDone.catch(() => {});
