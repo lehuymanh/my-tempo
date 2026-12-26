@@ -15,8 +15,15 @@
 #   -Viec BaoCao   -Tep <tep ket qua>
 #       Hien bao cao cuoi cua trinh go (tep UTF-8: dong 1 xong|loi, dong 2 tieu de, cac dong sau la noi dung) roi xoa tep. Chay
 #       tach rieng: hop thoai do chinh trinh go im lang hien co the tu dong khi Inno thoat (da gap voi Inno 6.7).
+#   -Viec GoBaoThuc -Target <thu muc cai>
+#       Go lich bao thuc cua Nhip trong Windows Task Scheduler: liet ke cac lich co ten bat dau bang "Nhip TOEIC bao thuc" (khong
+#       tinh lai ten), lay thu muc dich cua hanh dong (phan truoc \tools\alarm.mjs), chuan hoa (chu thuong, dau \, bo dau \ cuoi,
+#       them dang 8.3) roi so voi thu muc cai; chi go lich dung thu muc nay. Chay SAU khi da tat Nhip, TRUOC khi xoa tep, ca khi
+#       thu muc cai khong con. Chi doc thuoc tinh doi tuong, khong doc chu hien thi: dung tren moi ngon ngu Windows. Co go duoc
+#       lich thi don ho so trinh duyet rieng cua bao thuc (nhip-bao-thuc-<8 ky tu>) trong %TEMP%. Ma thoat: 0 xong (hoac khong co
+#       lich); 1 loi (ghi mot dong ra stderr; trinh go van tiep tuc). NHIP_TIEN_TO_BAO_THUC doi tien to ten lich (kiem thu).
 param(
-  [Parameter(Mandatory = $true)][ValidateSet('ThungRac', 'BaoCao')][string]$Viec,
+  [Parameter(Mandatory = $true)][ValidateSet('ThungRac', 'BaoCao', 'GoBaoThuc')][string]$Viec,
   [string]$Target = '',
   [string]$Ten = '',
   [string]$Tep = ''
@@ -41,6 +48,58 @@ if ($Viec -eq 'BaoCao') {
   $text = ($lines | Select-Object -Skip 2) -join "`r`n"
   [void][Windows.Forms.MessageBox]::Show($text, $lines[1], [Windows.Forms.MessageBoxButtons]::OK, $icon, [Windows.Forms.MessageBoxDefaultButton]::Button1, [Windows.Forms.MessageBoxOptions]::DefaultDesktopOnly)
   exit 0
+}
+if ($Viec -eq 'GoBaoThuc') {
+  $prefix = 'Nhip TOEIC bao thuc'
+  if ($env:NHIP_TIEN_TO_BAO_THUC -and $env:NHIP_TIEN_TO_BAO_THUC -match '^[A-Za-z0-9 _.-]{1,60}$') { $prefix = $env:NHIP_TIEN_TO_BAO_THUC }
+  # Cac dang so sanh cua mot duong dan: chu thuong day du, them dang 8.3 khi thu muc con
+  $forms = {
+    param([string]$p)
+    $o = @()
+    if (-not $p) { return $o }
+    try { $o += [IO.Path]::GetFullPath($p.Replace('/', '\')).TrimEnd('\').ToLowerInvariant() } catch { return $o }
+    try {
+      if ([IO.Directory]::Exists($p)) {
+        $s = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($p).ShortPath
+        if ($s) { $o += $s.TrimEnd('\').ToLowerInvariant() }
+      }
+    } catch { }
+    return $o
+  }
+  $code = 0
+  $removed = 0
+  try {
+    $want = @(& $forms $Target)
+    if ($want.Count -eq 0) { [Console]::Error.WriteLine('Go lich bao thuc: thu muc cai khong hop le'); exit 1 }
+    foreach ($t in @(Get-ScheduledTask -TaskName ($prefix + '*') -ErrorAction SilentlyContinue)) {
+      if (-not $t.TaskName.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+      $hit = $false
+      foreach ($a in @($t.Actions)) {
+        $m = [regex]::Match([string]$a.Arguments, '"([^"]*)\\tools\\alarm\.mjs"', [Text.RegularExpressions.RegexOptions]::IgnoreCase)
+        if (-not $m.Success) { continue }
+        foreach ($h in @(& $forms $m.Groups[1].Value)) { if ($want -contains $h) { $hit = $true } }
+      }
+      if (-not $hit) { continue }
+      try {
+        Unregister-ScheduledTask -TaskName $t.TaskName -TaskPath $t.TaskPath -Confirm:$false
+        $removed++
+      } catch {
+        $code = 1
+        [Console]::Error.WriteLine('Go lich bao thuc: khong go duoc mot lich (ma ' + $_.Exception.HResult + ')')
+      }
+    }
+    if ($removed -gt 0) {
+      try {
+        foreach ($d in [IO.Directory]::GetDirectories([IO.Path]::GetTempPath(), 'nhip-bao-thuc-*')) {
+          if ([IO.Path]::GetFileName($d) -match '^nhip-bao-thuc-[0-9A-Za-z]{8}$') { try { [IO.Directory]::Delete($d, $true) } catch { } }
+        }
+      } catch { }
+    }
+  } catch {
+    [Console]::Error.WriteLine('Go lich bao thuc: loi (ma ' + $_.Exception.HResult + ')')
+    $code = 1
+  }
+  exit $code
 }
 function Test-PathTooLongError($Err) {
   if (-not $Err) { return $false }

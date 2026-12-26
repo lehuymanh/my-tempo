@@ -10,8 +10,9 @@ Thay cho cách giải nén zip rồi nhấp đúp `Cai-dat-Nhip.cmd` (rào cản
 | Dựng (cần Inno Setup 6: `winget install JRSoftware.InnoSetup`) | `npm run package -- --setup` → `dist/Nhip-Setup-<bản>.exe` (+ `.sha256`) |
 | Bản thử (tên "Nhịp TOEIC (thử)", AppId và thư mục riêng) | `node tools/package.mjs --setup-thu --out .tmp/dist` |
 | Chỉ dựng thư mục và script, không gọi ISCC | thêm `--iss-only` (script ở `.tmp/setup/nhip-setup.iss`) |
-| Cài → mở → cài đè → gỡ khi tệp bị khoá → gỡ lại → cài lại → gỡ sạch | `node tools/setup-e2e.mjs --exe <tệp .exe>` (`--giao-dien`: đi đường hộp thoại) |
+| Cài → mở → cài đè → gỡ khi tệp bị khoá → gỡ lại → cài lại → gỡ sạch | `node tools/setup-e2e.mjs --exe <tệp .exe>` (`--giao-dien`: đi đường hộp thoại); đặt một lịch báo thức thật của bản cài thử trước mỗi lần gỡ, gỡ xong phải không còn lịch |
 | Test nội dung script | `tools/tests/setup-iss.test.mjs` (trong `npm run check`) |
+| Lịch báo thức và hai đường gỡ lịch (giả lập Task Scheduler) | `tools/tests/bao-thuc-lich.test.mjs` (trong `npm run check`) |
 
 Trên máy có bản cài thật, kiểm thử bằng bản thử: bản thật dùng chung tên lối tắt và mục Ứng dụng. `setup-e2e.mjs` luôn cài vào
 thư mục tạm và đặt `LOCALAPPDATA` riêng cho trình cài (bước sau cài chép dữ liệu TOEIC Grader cũ ở `%LOCALAPPDATA%\toeic-grader`).
@@ -20,7 +21,7 @@ CI: `.github/workflows/dong-goi-windows.yml` (gắn tag) và job `trinh-cai-mot-
 ## Thiết kế
 
 - **Nguồn**: `tools/lib/setup-iss.mjs` sinh `.iss` (chép cây tệp theo đúng danh sách cho phép của gói zip, bỏ hai tệp `.cmd`);
-  `tools/setup/nhip-setup.ps1` (chỉ ASCII, chỉ còn Thùng rác và báo cáo cuối) được nhúng nguyên văn vào `[Code]`. Tắt Nhịp đang
+  `tools/setup/nhip-setup.ps1` (chỉ ASCII, ba việc: Thùng rác, báo cáo cuối, gỡ lịch báo thức) được nhúng nguyên văn vào `[Code]`. Tắt Nhịp đang
   chạy ở MỘT chỗ: `tools\install.mjs --chi-tat` (mã 0 đã tắt hoặc không chạy, 3 bản cũ có cửa sổ riêng, 4 không tắt được), so cả
   đường dẫn 8.3. Trình cài giải `install.mjs` của bản mới cùng các mô-đun nó nạp (`SELF_FILES`) ra `{tmp}\nhip-tat` (`dontcopy`,
   đứng đầu `[Files]`); trình gỡ chạy `{app}\runtime\node.exe {app}\tools\install.mjs`. Thiếu tệp thì bỏ qua, Restart Manager là dự phòng.
@@ -40,11 +41,22 @@ CI: `.github/workflows/dong-goi-windows.yml` (gắn tag) và job `trinh-cai-mot-
   - Lượt hỏi không được chờ: nó giữ `unins000.dat`, lượt chạy lại báo "Lỗi 32".
 - **Lượt chạy lại** làm theo thứ tự:
   1. Tắt Nhịp và tiến trình còn sót.
-  2. Xoá tệp ứng dụng, kể cả `engine\.venv`; giữ dữ liệu học, dấu nhận bản cài và `unins000.*`.
-  3. Còn tệp không xoá được: ghi báo cáo "Gỡ chưa xong: còn N tệp…" và trả `False`. Mục Ứng dụng, lối tắt, `unins000.exe` còn
-     nguyên, nên gỡ lại được. Mã thoát khác 0.
-  4. Gỡ sạch: chỉ sau khi tệp ứng dụng đã hết mới gom dữ liệu học vào một thư mục có dấu thời gian đến giây (`yyyy-mm-dd hh.mm.ss`,
+  2. Gỡ lịch báo thức của đúng thư mục cài khỏi Windows (`nhip-setup.ps1 -Viec GoBaoThuc`, xem dưới). Làm SAU khi tắt được Nhịp
+     và TRƯỚC khi xoá tệp: lịch còn mà tệp đã mất là báo thức reo vào thư mục xoá dở. Không tắt được Nhịp thì chưa đụng lịch.
+  3. Xoá tệp ứng dụng, kể cả `engine\.venv`; giữ dữ liệu học, dấu nhận bản cài và `unins000.*`.
+  4. Còn tệp không xoá được: ghi báo cáo "Gỡ chưa xong: còn N tệp…" và trả `False`. Mục Ứng dụng, lối tắt, `unins000.exe` còn
+     nguyên, nên gỡ lại được. Mã thoát khác 0. Lịch báo thức đã gỡ ở bước 2 thì mở Nhịp lên là tự được đặt lại.
+  5. Gỡ sạch: chỉ sau khi tệp ứng dụng đã hết mới gom dữ liệu học vào một thư mục có dấu thời gian đến giây (`yyyy-mm-dd hh.mm.ss`,
      thêm hậu tố `-2…` nếu trùng tên) rồi chuyển vào Thùng rác.
+- **Lịch báo thức** (`nhip-setup.ps1 -Viec GoBaoThuc -Target <thư mục cài>`, đặt ngay sau khối `BaoCao`, kết thúc bằng `exit`):
+  không tính lại tên lịch mà liệt kê các lịch Task Scheduler có tên bắt đầu bằng `Nhip TOEIC bao thuc`, lấy thư mục đích của hành động
+  (phần trước `\tools\alarm.mjs`), chuẩn hoá (chữ thường, dấu `\`, bỏ dấu `\` cuối, thêm dạng 8.3) rồi so với thư mục cài: chỉ gỡ lịch
+  trỏ đúng thư mục này (bản cài thử, bản sao ở chỗ khác không bị đụng). Chỉ đọc thuộc tính đối tượng, không đọc chữ hiển thị, nên
+  đúng trên mọi ngôn ngữ Windows. Gỡ được lịch thì dọn hồ sơ trình duyệt riêng của báo thức (`%TEMP%\nhip-bao-thuc-<8 ký tự>`).
+  Làm cả ở nhánh "thư mục cài không còn" của `DoUninstall` (trước kiểm "có phải thư mục Nhịp"). Hỏng thì ghi một dòng vào nhật ký,
+  không chặn việc gỡ. Không đặt trong `--chi-tat` (lệnh đó cũng chạy khi cập nhật). Trình gỡ của gói zip và macOS làm cùng việc
+  trong `tools/install.mjs` (`removeAlarmTasks`, viết thẳng ở đó vì `SELF_FILES` chỉ có bốn tệp). `NHIP_TIEN_TO_BAO_THUC` đổi tiền
+  tố tên lịch khi kiểm thử.
 - **Báo cáo cuối** do một tiến trình PowerShell tách riêng hiện (`nhip-setup.ps1 -Viec BaoCao`). Hộp thoại của chính lượt im lặng
   tự đóng sau một hai giây khi Inno chuẩn bị thoát (Inno 6.7). Tiến trình báo cáo tự xoá `%TEMP%\Nhip-go-cai-dat.ps1` (và tệp báo
   cáo tạm) sau khi đọc; nếu `Exec` không chạy được thì `WriteReport` dọn ngay hai tệp này. Nhật ký: `%TEMP%\Nhip-go-cai-dat.log`.

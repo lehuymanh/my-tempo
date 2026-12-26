@@ -14,6 +14,9 @@
  * Ứng dụng; trình gỡ chỉ đụng thư mục thử; hộp thoại tự trả lời (NHIP_DIALOG_AUTO). <work> mặc định .tmp/install-e2e.
  * --ci (chỉ khi CI=true, máy dùng một lần như GitHub Actions): cài vào thư mục mặc định, tạo và gỡ lối tắt, mục Ứng dụng,
  *   ứng dụng macOS thật, mở bằng chúng, gỡ bằng đúng lệnh mà Cài đặt → Ứng dụng (Windows) hay ứng dụng gỡ (macOS) chạy.
+ * Windows: trước mỗi lần gỡ (giữ dữ liệu, gỡ sạch) đặt một lịch báo thức THẬT của bản cài thử (tools/lib/alarm-task.mjs; tên băm từ
+ *   thư mục cài nên không đụng lịch khác) và một hồ sơ trình duyệt giả của báo thức trong %TEMP%; gỡ xong phải không còn lịch, không
+ *   còn hồ sơ đó.
  * --noi-viet: cài bộ máy Nói & Viết vào bản cài và kiểm #/sw khi bộ máy chạy. --uv-tu-cai: bỏ uv khỏi PATH để trình cài Nói &
  *   Viết tự tải uv như máy mới.
  * Trình duyệt chạy bằng Python của engine/.venv trong kho (uv sync, có Playwright); xem tools/features-e2e.py.
@@ -28,6 +31,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildPackage } from './package.mjs';
 import { readZip } from './lib/zip.mjs';
 import { runPs } from './lib/ps.mjs';
+import { makePs, setTask, readTask, removeTask, taskName } from './lib/alarm-task.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const isWin = process.platform === 'win32';
@@ -167,6 +171,25 @@ async function main() {
   };
   const token = () => readText(path.join(target, 'du-lieu', '.token'));
   const appPath = (i) => path.join(appsDir, install.MAC_APPS[i].name);
+
+  // Lịch báo thức thật (chỉ Windows): đặt trước khi gỡ, kiểm không còn sau khi gỡ
+  const alarmPs = makePs();
+  const alarmProfile = path.join(os.tmpdir(), 'nhip-bao-thuc-e2e000zz'); // đúng dạng nhip-bao-thuc-<8 ký tự>
+  async function placeAlarm() {
+    if (!isWin) return '';
+    const r = await setTask({ root: target, node: path.join(target, 'runtime', 'node.exe'), cfg: { on: true, times: ['03:17'], days: [0, 1, 2, 3, 4, 5, 6] }, ps: alarmPs });
+    if (!r.ok || !(await readTask({ root: target, ps: alarmPs })).exists) throw new Error(`không đặt được lịch báo thức thật: ${r.error}`);
+    fs.mkdirSync(alarmProfile, { recursive: true });
+    fs.writeFileSync(path.join(alarmProfile, 'Preferences'), '{}');
+    return r.name;
+  }
+  async function alarmProblems() {
+    if (!isWin) return [];
+    const out = [];
+    if ((await readTask({ root: target, ps: alarmPs })).exists) out.push(`còn lịch báo thức "${taskName(target)}" trong Windows`);
+    if (fs.existsSync(alarmProfile)) out.push('còn hồ sơ trình duyệt của báo thức trong %TEMP%');
+    return out;
+  }
 
   /** Mở Nhịp như người dùng: Windows CI bằng lối tắt, macOS CI bằng ứng dụng (open), còn lại chạy trình mở. Trả base URL. */
   async function startNhip({ via = 'bieu-tuong', idle = null } = {}) {
@@ -474,13 +497,14 @@ async function main() {
     // 13. Gỡ, giữ dữ liệu học, khi Nhịp đang mở (trình gỡ tự tắt)
     await rep.step('Gỡ, giữ dữ liệu học', async () => {
       await startNhip();
+      const alarm = await placeAlarm();
       const r = runUninstaller(true);
       fs.writeFileSync(path.join(results, 'go-cai-dat.txt'), r.out);
       if (!/Đã gỡ Nhịp/.test(r.out)) throw new Error(`${r.how}: không thấy "Đã gỡ Nhịp" (mã ${r.code}): ${tail(r.out, 8)}`);
       await sleep(isWin ? 2500 : 300);
       const left = listRel(target);
       const kept = (f) => f === install.MARKER || install.USER_DATA.some((d) => f === d || f.startsWith(`${d}/`));
-      const problems = [];
+      const problems = [...await alarmProblems()];
       if (await isUp()) problems.push('Nhịp vẫn chạy');
       const appLeft = left.filter((f) => !kept(f));
       if (appLeft.length) problems.push(`còn ${appLeft.length} tệp ứng dụng: ${appLeft.slice(0, 6).join(', ')}`);
@@ -492,7 +516,7 @@ async function main() {
       if (isMac && ci) for (const i of [0, 1]) if (fs.existsSync(appPath(i))) problems.push(`còn ${appPath(i)}`);
       if (isWin) for (const f of ['nhip-go-cai-dat', 'Go-cai-dat-Nhip-tam.cmd', 'nhip-go-cai-dat-node.exe']) if (fs.existsSync(path.join(os.tmpdir(), f))) problems.push(`còn %TEMP%\\${f}`);
       if (problems.length) throw new Error(problems.join('; '));
-      return `${r.how}, chọn "giữ dữ liệu học": tự tắt Nhịp; còn lại ${left.length} tệp, đều là dữ liệu học (+ dấu nhận bản cài)`;
+      return `${r.how}, chọn "giữ dữ liệu học": tự tắt Nhịp${alarm ? `, gỡ lịch báo thức "${alarm}"` : ''}; còn lại ${left.length} tệp, đều là dữ liệu học (+ dấu nhận bản cài)`;
     });
 
     // 14. Cài lại trên dữ liệu cũ: thấy lại dữ liệu học
@@ -507,11 +531,12 @@ async function main() {
 
     // 15. Gỡ sạch: dữ liệu học vào Thùng rác (khôi phục được), không còn gì của Nhịp
     await rep.step('Gỡ sạch (Thùng rác)', async () => {
+      const alarm = await placeAlarm();
       const r = runUninstaller(false);
       fs.writeFileSync(path.join(results, 'go-sach.txt'), r.out);
       if (!/Đã gỡ Nhịp/.test(r.out)) throw new Error(`${r.how}: gỡ sạch lỗi (mã ${r.code}): ${tail(r.out, 8)}`);
       await sleep(isWin ? 2000 : 300);
-      const problems = [];
+      const problems = [...await alarmProblems()];
       if (fs.existsSync(target)) problems.push(`thư mục cài vẫn còn: ${listRel(target).slice(0, 6).join(', ') || '(rỗng)'}`);
       for (const d of lnkDirs) if (fs.existsSync(path.join(d, LNK))) problems.push(`còn lối tắt ${path.join(d, LNK)}`);
       if (isWin && ci && install.readAppEntry()) problems.push('còn mục trong Cài đặt → Ứng dụng');
@@ -529,7 +554,7 @@ async function main() {
       }
       if ((isWin || isMac) && !trashed) problems.push('trình gỡ không báo đã chuyển dữ liệu học vào Thùng rác');
       if (problems.length) throw new Error(problems.join('; '));
-      return `${r.how}, chọn "gỡ sạch": không còn thư mục cài${trashed ? `; dữ liệu học → "${trashed}" (${inBin})` : ' (Linux: xoá vĩnh viễn trong thư mục thử)'}; dữ liệu Grader gốc vẫn còn`;
+      return `${r.how}, chọn "gỡ sạch": không còn thư mục cài${alarm ? `, không còn lịch báo thức "${alarm}"` : ''}${trashed ? `; dữ liệu học → "${trashed}" (${inBin})` : ' (Linux: xoá vĩnh viễn trong thư mục thử)'}; dữ liệu Grader gốc vẫn còn`;
     });
 
     // 16. Windows: gói không kèm Node.js → trình cài tự tải Node.js 24 LTS (nodejs.org, kiểm SHA-256)
@@ -556,6 +581,8 @@ async function main() {
     console.log(`■ ${e.message}`);
   } finally {
     try { if (fs.existsSync(target)) await install.stopRunning(target); } catch { /* bỏ qua */ }
+    // Lịch báo thức thử còn sót (bước trượt giữa chừng): xoá, để máy không còn lịch trỏ vào thư mục thử
+    if (isWin) { try { await removeTask({ name: taskName(target), root: target, ps: alarmPs }); } catch { /* bỏ qua */ } fs.rmSync(alarmProfile, { recursive: true, force: true }); }
     if (!ci) fs.rmSync(legacy, { recursive: true, force: true });
   }
 

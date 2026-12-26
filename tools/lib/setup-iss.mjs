@@ -18,7 +18,8 @@
  * - Gỡ: hộp thoại "Gỡ, giữ dữ liệu học" / "Gỡ sạch (dữ liệu học vào Thùng rác)" / Huỷ (không hẹn giờ: hết giờ là bấm nút mặc
  *   định, có thể mất dữ liệu học). Rồi chạy lại chính trình gỡ ở chế độ /SILENT với lựa chọn đó: Inno chỉ hỏi "có chắc gỡ"
  *   SAU InitializeUninstall, mà việc xoá phải làm TRONG InitializeUninstall (chỉ ở đó mới huỷ được cả lượt gỡ). Lượt chạy lại:
- *   tắt Nhịp + tiến trình còn sót (install.mjs --chi-tat), xoá tệp ứng dụng (kể cả engine\.venv của Nói & Viết), giữ dữ liệu học và dấu nhận bản cài.
+ *   tắt Nhịp + tiến trình còn sót (install.mjs --chi-tat), gỡ lịch báo thức khỏi Windows (nhip-setup.ps1 -Viec GoBaoThuc: sau khi tắt
+ *   Nhịp, trước khi xoá tệp, cả khi thư mục cài không còn; hỏng chỉ ghi nhật ký), xoá tệp ứng dụng (kể cả engine\.venv của Nói & Viết), giữ dữ liệu học và dấu nhận bản cài.
  *   Còn tệp không xoá được (bị khoá) thì báo đúng tệp đó và trả False: Inno huỷ lượt gỡ nên mục Ứng dụng, lối tắt, unins000.exe
  *   còn nguyên, khởi động lại máy rồi gỡ lại được. Gỡ sạch: sau khi tệp ứng dụng đã hết mới gom dữ liệu học vào một thư mục rồi
  *   chuyển vào Thùng rác (lỗi thì trả về chỗ cũ, báo lại, không xoá gì).
@@ -330,6 +331,16 @@ end;
 
 { ---------- Cài ---------- }
 
+{ Gỡ lịch báo thức của đúng thư mục cài này khỏi Windows (nhip-setup.ps1 -Viec GoBaoThuc: liệt kê lịch theo tiền tố tên, so thư mục
+  đích với thư mục cài). Làm SAU khi đã tắt Nhịp, TRƯỚC khi xoá tệp. Hỏng thì chỉ ghi nhật ký, không chặn việc gỡ. }
+procedure RemoveAlarm(const Dir: String);
+var
+  Code: Integer;
+begin
+  Code := RunHelper('-Viec GoBaoThuc -Target "' + Dir + '"');
+  if Code <> 0 then Log('Gỡ lịch báo thức: mã ' + IntToStr(Code) + ' (bỏ qua, việc gỡ vẫn tiếp tục)');
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Dir: String;
@@ -599,13 +610,21 @@ var
 begin
   Result := False;
   Dir := NoSlash(ExpandConstant('{app}'));
-  if not DirExists(Dir) then begin Result := True; Exit; end;
+  if not DirExists(Dir) then begin
+    { Thư mục cài đã mất mà lịch báo thức còn trỏ vào nó: vẫn gỡ lịch }
+    RemoveAlarm(Dir);
+    Result := True;
+    Exit;
+  end;
   if not IsNhipDir(Dir) or DirExists(Dir + '\\.git') then begin
     Say('Không gỡ: ' + Dir + ' không phải thư mục cài Nhịp.', Interactive, True);
     Exit;
   end;
   Msg := StopNhip(Dir, 'gỡ lại', False);
   if Msg <> '' then begin Say(Msg, Interactive, True); Exit; end;
+
+  { Lịch báo thức: sau khi đã tắt Nhịp, trước khi xoá tệp (báo thức không được reo vào thư mục xoá dở) }
+  RemoveAlarm(Dir);
 
   Sweep(Dir, '', False);
   N := 0; First := '';
