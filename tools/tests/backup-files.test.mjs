@@ -400,7 +400,7 @@ test('Máy chủ: exportData lấy danh sách bằng list(), chỉ GET tệp nh�
   const gets = [];
   const fetch = async (url, init) => {
     const r = await f.fetch(url, init);
-    if (url !== '/api/files') { gets.push(url); r.blob = async () => new FakeBlob('xin chào', { type: 'application/pdf' }); r.headers = { get: () => null }; }
+    if (url !== '/api/files' && url !== '/api/export') { gets.push(url); r.blob = async () => new FakeBlob('xin chào', { type: 'application/pdf' }); r.headers = { get: () => null }; }
     return r;
   };
   const document = { querySelector: (sel) => (sel === 'meta[name="nhip-server"]' ? {} : null), addEventListener() {}, visibilityState: 'visible' };

@@ -416,8 +416,13 @@
 .crumbs svg { width: 14px; height: 14px; }
 
 .title-input {
+  display: block;
   width: 100%;
+  margin: 0;
   padding: 2px 0;
+  resize: none;                 /* ô nhiều dòng tự giãn (textarea data-autosize), không hiện nút kéo */
+  overflow: hidden;
+  overflow-wrap: anywhere;
   border: 0;
   border-bottom: 1px dashed transparent;
   background: transparent;
@@ -740,6 +745,7 @@
 .flash__sub { color: var(--ink-3); font-size: var(--fs-sm); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .flash__hint { color: var(--ink-3); font-size: var(--fs-sm); margin-top: var(--sp-4); }
 .flash__back { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); width: 100%; }
+.flash__back-text { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); width: 100%; min-width: 0; }
 .flash__divider { width: 60px; height: 1px; background: var(--line-strong); margin: var(--sp-2) 0; }
 .flash__answer { font-size: var(--fs-xl); font-weight: 600; max-width: 32ch; }
 .flash__example { font-family: var(--font-serif); font-size: var(--fs-lg); font-style: italic; color: var(--ink-2); max-width: 46ch; line-height: 1.5; }
@@ -798,6 +804,8 @@
 .dropzone.is-busy { opacity: 0.6; pointer-events: none; }
 
 .grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); margin-top: var(--sp-5); }
+/* Thẻ dài (có ảnh, ghi chú, màn hẹp): hàng nút chấm dính đáy màn hình, luôn bấm được mà không phải cuộn */
+.review-shell .grades { position: sticky; bottom: 0; z-index: 2; padding-block: var(--sp-2); background: var(--bg); box-shadow: 0 -8px 10px -8px color-mix(in srgb, var(--shade) 22%, transparent); }
 .grades--2 { grid-template-columns: 1fr 1fr; }
 .grade {
   display: flex;
@@ -821,6 +829,14 @@
   .grade--warn:hover { border-color: var(--warn); background: var(--warn-soft); }
   .grade--good:hover { background: var(--accent-soft); }
   .grade--info:hover { border-color: var(--info); background: var(--info-soft); }
+}
+/* Thẻ có ảnh, máy rộng: chữ một cột, ảnh một cột, để lật xong thấy cả ảnh lẫn nút chấm trong một màn hình */
+@media (min-width: 880px) {
+  .review-shell:has(.flash__back[data-pic]) { max-width: 880px; }
+  .flash:has(.flash__back[data-pic]) { min-height: 0; padding-block: var(--sp-6); }
+  .flash__back[data-pic] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); column-gap: var(--sp-6); align-items: center; }
+  .flash__back[data-pic] > .card-img { margin: 0; }
+  .flash__back[data-pic] .card-img img { max-height: clamp(180px, 38vh, 320px); }
 }
 @media (max-width: 520px) {
   .grades { grid-template-columns: repeat(2, 1fr); }
@@ -2078,6 +2094,7 @@ dialog.mm-lightbox-dialog::backdrop {
 .mm-tools .btn { padding-inline: 10px; }
 .mm-tools__move { display: inline-flex; gap: 2px; }
 .mm-tools__move .btn { min-width: 32px; padding-inline: 0; }
+.mm-tools [data-mm-act="redo"] svg { transform: scaleX(-1); }
 .mm-svg--edit { touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .mm-node { cursor: grab; outline: none; }
 .mm-node[data-mm-node=""] { cursor: pointer; }
@@ -2562,7 +2579,9 @@ dialog.mm-lightbox-dialog::backdrop {
   transition: border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
 }
 .skill-tile:active { transform: scale(0.97); }
-.skill-tile.is-unavailable { opacity: 0.78; }
+/* Chưa có số liệu: chỉ làm mờ thanh và viền nét đứt, giữ chữ đủ rõ (≥ 4,5:1) */
+.skill-tile.is-unavailable { border-style: dashed; }
+.skill-tile.is-unavailable .meter { opacity: 0.55; }
 .skill-tile__head {
   display: flex;
   align-items: baseline;

@@ -65,7 +65,17 @@
    * Tạo gói JSON sao lưu (không tự tải xuống). Trả { filename, payload } hoặc null nếu người học huỷ ở confirmSkipped.
    */
   async function buildPayload({ includeFiles = false, confirmSkipped = null } = {}) {
-    const state = TA.store.get();
+    let state = TA.store.get();
+    // Chế độ máy chủ: trang chỉ nhận 5000 lượt ôn gần nhất, bản đầy đủ nằm trong CSDL. Lưu xong phần đang chờ rồi lấy từ
+    // /api/export để tệp sao lưu có đủ lượt (nhập lại không làm mất lượt cũ). Không lấy được thì xuất từ dữ liệu trong trang.
+    if (TA.storage.mode === 'server' && typeof fetch === 'function') {
+      try {
+        await TA.storage.main.save(state);
+        const r = await fetch('/api/export', { headers: { 'X-Nhip': '1' }, cache: 'no-store', credentials: 'same-origin' });
+        const j = r.ok ? await r.json() : null;
+        if (j && j.data && typeof j.data === 'object' && Array.isArray(j.data.reviewLog) && j.data.reviewLog.length >= (state.reviewLog || []).length) state = j.data;
+      } catch (err) { console.warn('[backup] export từ máy chủ', err); }
+    }
     const payload = {
       app: APP_ID,
       schema: TA.store.SCHEMA,
@@ -175,7 +185,8 @@
 
   async function restore(parsed) {
     const { json } = parsed;
-    await TA.store.replace(json.data);
+    // report: false: lỗi chỉ báo một lần ở nơi gọi (không bật nhãn "Lỗi lưu": dữ liệu hiện tại còn nguyên)
+    await TA.store.replace(json.data, { report: false });
     const failedFiles = [];
     if (json.files && json.files.length) {
       for (const f of json.files) {
@@ -225,6 +236,7 @@
     const when = s.exportedAt ? ` ${new Date(s.exportedAt).toLocaleString('vi-VN')}` : '';
     const parts = [`${s.sessions} buổi học`, `${s.vocab} từ`, `${s.exercises} bài tập`];
     if (s.dictations) parts.push(`${s.dictations} bài chép chính tả`);
+    if (s.notes) parts.push(`${s.notes} ghi chép`);
     if (s.files) parts.push(`${s.files} tệp`);
     const missing = s.filesSkipped ? ` ${s.filesSkipped} tệp không nằm trong bản sao lưu này (lớn, video hoặc không đọc được lúc xuất) nên sẽ không được khôi phục; hãy chép riêng.` : '';
     return `Bản sao lưu${when}: ${parts.join(', ')}.${missing} Dữ liệu hiện tại sẽ bị thay thế.`;

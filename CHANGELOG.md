@@ -4,13 +4,18 @@ Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** đư
 
 ## [2.10.0] — 2026-12-25
 
-Bản này đổi phòng thi cho giống máy thi thật, thêm nhiều cách luyện và xem lại đề, và sửa cách chỉ hình của Từ điển Hình ảnh.
+Bản này đổi phòng thi cho giống máy thi thật, thêm nhiều cách luyện và xem lại đề, đổi sang phông Be Vietnam Pro, và sửa hơn 150 lỗi tìm được khi thử từng trang trên máy Windows thật.
 
 ### Cần biết khi cập nhật
 - **Phòng thi đổi chỗ các nút:** Review, Back, Next ở góc phải dưới; Dừng, Nghe lại, tốc độ (khi Luyện) ở giữa thanh dưới; làm cả đề thì số câu đếm từ 1 tới 200, không đếm lại từ 1 khi sang Reading. Lần thi đang làm dở vẫn làm tiếp được.
 - **Chuỗi ngày học có thể tăng:** ngày bạn làm bài Nói & Viết nay cũng được tính, ở chuỗi ngày, ô Tuần này và số ngày có học.
 - **Bài luyện Nói & Viết chỉ vài câu không còn hiện điểm 0–200.** Bài làm và nhận xét giữ nguyên.
 - **"Điểm gần nhất" có thể đổi:** nay lấy đề bạn làm sau cùng, trước đây lấy đề có ngày thêm vào sổ muộn nhất. Điểm của từng lần thi giữ nguyên.
+- **Luyện vài Part không còn ra điểm 10–990**, chỉ ghi số câu đúng. Điểm của những lần luyện như vậy từ bản trước cũng thôi hiện, và điểm của lần thi đủ đề hiện lại. Bài làm và điểm bạn tự gõ giữ nguyên.
+- **Số ngày đã học có thể giảm:** cài một gói đề không còn bị tính là đã học vào ngày ghi trên gói.
+- **Bài chép chính tả tạo từ Part 3, 4 trước bản này** dùng nhầm băng đọc câu hỏi. Tab Chép chính tả của buổi học gắn nhãn "Nghe nhầm băng" để bạn tạo lại.
+- **Đề Speaking từ video đã đánh dấu trước đây giữ nguyên mốc cũ.** Muốn nhận cách đánh dấu mới (câu 8, câu 5–10) thì mở trang đánh dấu của đề đó và bấm gợi ý lại.
+- **Tổng kết 7 ngày có thể tăng:** nay tính thêm số phút ước lượng của bài Nói & Viết.
 
 ### Phòng thi giống máy thi thật
 - **Listening chia đôi màn** như hệ thống thi thử trên máy của IIG: ảnh gọn ở bên trái, các ô (A)–(D) có vòng tròn chọn xếp dọc ở bên phải. Ảnh Part 1 không còn chiếm hết màn và đẩy đáp án xuống dưới; cả câu nằm trong một màn, không phải cuộn.
@@ -22,14 +27,19 @@ Bản này đổi phòng thi cho giống máy thi thật, thêm nhiều cách lu
 ### Luyện đề và Xem lại
 - **Màn Xem lại có lưới số câu:** ô xanh là đúng, đỏ là sai, nét đứt là bỏ trống, có chấm ở câu đã đánh dấu; bấm ô là tới câu đó. Lọc được theo Part, kết hợp với Sai, Bỏ trống, Đã đánh dấu. Đoạn văn Part 6–7 chỉ in một lần cho cả cụm câu.
 - **Sửa được lời giải** của từng câu ngay ở Xem lại. Bản sửa lưu trên máy bạn, có nhãn "Bạn sửa", hiện cả trong Sổ lỗi sai và không mất khi lớp cập nhật bài.
-- **Khi Luyện:** chọn nhiều Part cùng lúc; gạch loại đáp án (nút Loại hoặc phím X, không đổi điểm); băng nghe có tốc độ 0,75, 1, 1,15 và nút Tiến 5 giây; lời thoại mở ra sau khi bạn chọn đáp án. Thi thật giữ nguyên như ngày thi.
+- **Khi Luyện:** chọn nhiều Part cùng lúc; gạch loại đáp án (nút Loại hoặc phím X, không đổi điểm); băng nghe có tốc độ 0,75, 1, 1,15 và nút Lùi, Tiến 5 giây; lời thoại mở ra sau khi bạn chọn đáp án. Thi thật giữ nguyên như ngày thi.
 - **Đề thiếu lời thoại hoặc chữ:** dán chữ vào ngay ở Xem lại, xem trước rồi điền. Chữ đã có và đáp án không đổi. Cần mở Nhịp bằng biểu tượng Nhịp TOEIC.
 - **Nhờ máy chép lời thoại:** câu nghe có băng mà thiếu lời thoại thì ở Xem lại có nút để máy nghe và chép đúng đoạn đó, chạy ngay trên máy bạn. Chữ chép ra ghi rõ "Máy chép, có thể sai tên riêng và số" cho tới khi bạn nghe lại và xác nhận; lời thoại thật của đề luôn được ưu tiên. Cần bộ máy Nói & Viết và mô hình nghe chữ (khoảng 480 MB, tải một lần); Nhịp không tự tải.
 - Danh sách câu sai hiện luôn lời giải và lời thoại; thẻ đề có dòng nói Thi thật khác Luyện chỗ nào; câu Part 1–2 có dòng nhắc "Chỉ nghe".
+- **Dừng sớm khi Làm từng câu:** còn câu trống thì Nhịp hỏi "Còn N câu chưa làm" trước khi kết thúc.
+- **Khi Luyện:** Nghe lại phát đúng băng của câu đang xem; băng của Part sau chờ bạn bấm Tiếp tục; lời thoại mở khi đã trả lời đủ các câu của cụm; trộn Part nghe với đọc thì đồng hồ chỉ chạy cho phần đọc.
+- **Part 3–4:** đã đủ ba đáp án mà bấm thêm phím chữ thì đổi câu vừa trả lời, không đổi nhầm câu đầu.
+- **Sổ lỗi sai** ghi ngày bạn làm bài và xếp lỗi mới nhất lên đầu. Câu đọc bỏ trống khi hết giờ ghi là "Thiếu thời gian". Lịch hiện bài thi ở ngày bạn đã làm.
 - **Tiến độ xếp đề thi thử theo lúc bạn làm:** điểm gần nhất, biểu đồ và bảng điểm dùng ngày làm, không dùng ngày của gói đề.
 
 ### Từ điển Hình ảnh
 - **Tìm từ ra đúng từ trước:** gõ "office" thì *office* đứng đầu, rồi mới tới từ chỉ có chữ đó trong ví dụ. Ghi đủ số từ khớp và có nút **Hiện thêm**. Từ sách in gộp như "(hand)rail" gõ "handrail" cũng tìm thấy.
+- Gõ liền "email", "xray" cũng ra e-mail, x-ray. Bấm một kết quả rồi Back thì về đúng số thẻ và chỗ cuộn.
 - **Sách 4800 từ:** không vẽ thêm mũi tên chồng lên mũi tên in sẵn trong sách; chọn một từ thì đúng vật của từ đó sáng lên, phần tranh còn lại chỉ tối nhẹ.
 - **Sách Oxford:** đường gấp khúc thay bằng một nét cong mảnh, dừng cách hình một khoảng nhỏ. Chỉ vẽ khi đường ngắn và không đi qua chữ, số hay hình của từ khác; hình ở xa thì ô chữ, hình và số cùng sáng để chỉ chỗ.
 - **Đổi từ êm hơn:** chỗ cũ tắt dần trong khi chỗ mới sáng dần, nét nối chạy từ chữ tới hình; trang không còn chớp sáng. Mức chuyển động "nhẹ" và "tắt" vẫn được tôn trọng.
@@ -46,13 +56,38 @@ Bản này đổi phòng thi cho giống máy thi thật, thêm nhiều cách lu
 - Chấm bằng Claude Code báo rõ khi hết giờ, hết lượt hay công cụ chấm không chạy. Chấm phát âm không bỏ cả câu khi một bước phụ bị hỏng.
 - Sửa lỗi: tiếng bíp không còn làm kẹt phòng luyện khi trình duyệt tạm dừng âm thanh; lưu tự đánh giá hỏng thì báo lỗi thay vì hiện dấu tích; sửa chỗ bắt đầu câu trong lúc đang lưu không còn bị báo nhầm là đã lưu.
 
+### Nói & Viết: sửa sau khi thử trên máy thật
+Thử từng trang với video và bài làm thật trên Windows, rồi sửa những chỗ làm mất bài, lệch câu hoặc báo sai.
+
+- **Không mất phần đang làm:**
+  - Nhịp bị tắt giữa bài Speaking thì mở lại là bản ghi tự tải lên; phiên còn mở thì làm tiếp từ câu bị dừng.
+  - Bài bị ngắt giữa chừng vẫn chấm được những câu đã nói, bằng nút **Nộp phần đã nói**.
+  - Phần tự rà đang gõ ở trang xem lại, bản đánh dấu video và đề Writing đang sửa dở không còn bị xoá khi trang tự cập nhật.
+  - Xoá đề khỏi thư viện thì bài Nói đã làm vẫn còn tranh và tài liệu.
+- **Tự đánh dấu video đúng hơn:** câu 8 chỉ đếm giờ đọc khi tài liệu đã hiện; câu 5–10 chuẩn bị đúng một lần 3 giây. Máy chưa chắc thì không lưu, và nói rõ nên xem lại câu nào trước.
+- **Tách chữ và ảnh không đè lên phần bạn tự sửa;** tách hỏng thì thẻ đề nói lý do và cách thử lại. Thêm hai video liền nhau thì video sau xếp hàng chờ tới lượt.
+- **Phòng Speaking:**
+  - Kiểm tra micro báo ngay khi giọng nghe còn nhỏ.
+  - Đề đứng yên khi hết giờ; đồng hồ và micro luôn nhìn thấy khi cuộn; không còn hai đồng hồ chồng nhau trên video.
+  - "Làm lại câu này" không huỷ nhầm câu sau; tắt tiếng ở câu trước không làm câu sau mất tiếng.
+- **Phòng Writing:** hết giờ thì báo và khoá ô gõ; dán, hoàn tác và vị trí con trỏ đúng như ô viết thường.
+- **Trang xem lại:** đề video xem lại được đoạn đề; lời trích trong nhận xét được tô đúng chỗ; trả lời mẫu và bản ghi của bạn không phát chồng tiếng.
+- **Thư viện đề:** dòng **Đã xoá N đề** để khôi phục trong 7 ngày, trên mọi trình duyệt. Tên đề giữ đủ dấu. Dán link YouTube thiếu `https://` vẫn nhận. Video chép dở được cảnh báo.
+- **Thẻ Cấu trúc chuẩn TOEIC** ghi đúng điểm tối đa từng câu Speaking.
+
 ### Ghi chép, chép chính tả và màn đầu
 - **Đọc theo từng câu:** chấm xong một câu chép chính tả là nói theo và nghe lại giọng mình được ngay, không phải chép hết bài.
 - **Màn chào trên điện thoại gọn hơn;** "Nếu–Thì" ở trang chủ và Cài đặt thành "lời hẹn", "Điểm đầu vào" thành "Điểm lúc bắt đầu".
+- **Ghi chép không mất chữ:** bôi đen rồi bấm H2, Danh sách, Checklist, Đậm… thì chữ giữ nguyên, và Ctrl Z lùi đúng một bước. Sơ đồ có thêm nút Làm lại; Hoàn tác không còn đưa sơ đồ về mẫu.
+- **Bài chép từ Part 3, 4** dùng đúng băng của đoạn hội thoại, mỗi đoạn một dòng, gom theo đề và Part. Giờ, năm, số tiền viết bằng chữ hay chữ số đều được tính đúng.
+- **Ôn tập:** nút chấm thẻ luôn nhìn thấy, kể cả thẻ có hình.
 - Trang Ghi chép và Chép chính tả lúc còn trống chỉ hiện những nút cần để bắt đầu. Ô Chủ đề và Thẻ có nhãn nhìn thấy.
 - Chữ nhỏ nhất trong ứng dụng là 12 px. Thông báo lỗi hoặc thông báo hiện lâu có nút đóng.
 
 ### Giao diện
+- **Phông Be Vietnam Pro đi kèm trong app**, dùng cho mọi trang và phòng thi, không cần mạng. Chữ đậm nay hiện đậm thật trên Windows. Phiên âm dùng một phông riêng để đủ ký hiệu.
+- **Mở hai cửa sổ cùng lúc:** sửa cùng một từ hay một bài tập thì Nhịp gộp lại; hai bên đổi cùng một ô thì hỏi giữ bản nào. Phần sửa lúc Nhịp đang tắt không còn mất khi đóng cả hai cửa sổ.
+- **Cài đặt:** chữ gõ dở ở một mục không mất khi lưu mục khác. Xuất sao lưu giữ đủ mọi lượt ôn. Tệp sao lưu có phần cài đặt sai không làm hỏng trang nữa.
 - **Hỏi trước khi mất dữ liệu:** xoá nháp bài Viết, bỏ ảnh của bạn ở thẻ từ và xoá tự đánh giá nay hỏi lại, nút xoá màu đỏ. Bỏ lời giải hay lời thoại bạn đã sửa, xoá liên kết của buổi học thì có nút **Hoàn tác**.
 - Rời bài đã tự lưu không còn hiện nút đỏ như thể sắp mất bài. Nút "Huỷ lần thi này" đổi thành **Bỏ lần thi này**, hộp hỏi có hai nút khác chữ nhau. Xoá tệp đính kèm, khôi phục sao lưu nói rõ mất gì, giữ lại gì.
 - **Chuyển cảnh êm hơn:** hộp hỏi và ảnh phóng to mờ dần khi đóng; trang Hôm nay không còn nháy hai lần. Phòng thi và phòng luyện vẫn đứng yên.

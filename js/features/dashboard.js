@@ -65,10 +65,12 @@
       const examNext = exams.find((e) => e.examRun) || exams.find((e) => !TA.exam.examAttempts(e).length);
       if (examNext && !(pend[0] && pend[0].id === examNext.id)) {
         const run = !!examNext.examRun;
+        // Thi thật quá hạn thì mở trang đề là tự nộp ngay: mời xem kết quả, không mời thi tiếp
+        const over = run && TA.exam.tick(examNext.examRun).autoSubmit;
         items.push(html`<li class="today-item" data-exam-shortcut><span class="today-item__icon">${TA.icon('clipboard')}</span>
-          <div class="today-item__text"><div class="today-item__title truncate">${run ? 'Đề đang thi dở' : 'Đề chưa thi'}: ${examNext.title}</div>
-          <div class="today-item__sub">${run ? 'Thi tiếp từ chỗ đã dừng' : 'Thi trọn đề như thi thật, có bấm giờ'}</div></div>
-          <a class="btn btn--sm" href="#/exam/${examNext.id}${run ? '' : '?mode=that'}">${run ? 'Thi tiếp' : 'Thi thật'}</a></li>`);
+          <div class="today-item__text"><div class="today-item__title truncate">${run ? (over ? 'Đề đã hết giờ' : 'Đề đang thi dở') : 'Đề chưa thi'}: ${examNext.title}</div>
+          <div class="today-item__sub">${run ? (over ? 'Đã hết giờ, mở để xem kết quả' : 'Thi tiếp từ chỗ đã dừng') : 'Thi trọn đề như thi thật, có bấm giờ'}</div></div>
+          <a class="btn btn--sm" href="#/exam/${examNext.id}${run ? '' : '?mode=that'}">${run ? (over ? 'Xem kết quả' : 'Thi tiếp') : 'Thi thật'}</a></li>`);
       }
       if (recall.length) {
         const r = recall[0];
@@ -476,6 +478,7 @@
   }
 
   // ---------- Trang ----------
+  const isBlank = (state) => !state.sessions.length && !state.vocab.length && !state.exercises.length && !(state.dictations || []).length && !(state.notes || []).length;
   const firstStage = (state) => (TA.firstSession ? TA.firstSession.stage(state) : 'chua');
 
   /**
@@ -523,13 +526,13 @@
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
-      const isEmpty = !state.sessions.length && !state.vocab.length && !state.exercises.length && !(state.dictations || []).length && !(state.notes || []).length;
-      if (isEmpty) return html`${welcome()}`;
+      // Người chỉ làm Nói & Viết (sổ không có buổi, từ, bài tập…) vẫn đã có hoạt động: không chào như người mới
+      if (isBlank(state) && !swDays().length) return html`${welcome()}`;
       // Nội dung lớp có thể đã được đồng bộ trước lần mở đầu tiên → vẫn chào và mời đặt mục tiêu.
       // reviewLog/classDays: người học cũ (onboarded vẫn là false) không bị hiện lại lời chào.
       // Đang dở phiên học đầu (có thể đã chọn lịch lớp ở đó) thì vẫn mời học tiếp cho tới khi xong hoặc bấm “Để sau”.
       const midFirst = ['lam', 'tu'].includes(firstStage(state));
-      const intro = !state.settings.onboarded && !state.reviewLog.length && (midFirst || !state.settings.classDays.length);
+      const intro = !state.settings.onboarded && !state.reviewLog.length && !swDays().length && (midFirst || !state.settings.classDays.length);
       const wctx = { state, today, ctx };
       return html`<div class="grid-12">
         ${intro ? html`<div class="span-12">${welcome(false)}</div>` : ''}
@@ -540,6 +543,10 @@
     mount(root, ctx) {
       const state = ctx.state;
       const today = U.todayISO();
+      // Màn chào đang hiện vì chưa biết ngày làm Nói & Viết (chưa tải bản tóm tắt): hỏi bộ máy một lần, có bài thì vẽ lại trang
+      if (isBlank(state) && !swDays().length && TA.sw && TA.sw.enabled && typeof TA.sw.fetchSummary === 'function') {
+        TA.sw.fetchSummary({ days: 7, today }).then(() => { if (root.isConnected && swDays().length) ctx.rerender(); }).catch(() => {});
+      }
       TA.registry.widgets().forEach((w) => {
         const el = root.querySelector(`[data-widget="${w.id}"]`);
         if (el && w.mount) w.mount(el, { state, today, ctx });

@@ -105,27 +105,64 @@
     return U.fmtDate(iso, 'long');
   }
 
+  /** Ghi vào ô viết qua TA.textEdit để Ctrl Z còn lùi được; chưa có thì ghi thẳng. */
+  function writeRange(el, start, end, text, opts) {
+    if (TA.textEdit && TA.textEdit.replaceRange) return TA.textEdit.replaceRange(el, start, end, text, opts);
+    el.value = el.value.slice(0, start) + text + el.value.slice(end);
+    el.focus();
+    const a = opts && opts.selStart != null ? opts.selStart : start + text.length;
+    if (typeof el.setSelectionRange === 'function') el.setSelectionRange(a, opts && opts.selEnd != null ? opts.selEnd : a);
+    return true;
+  }
+
+  /**
+   * Chữ, ảnh, sơ đồ chèn vào: bọc (đậm, nghiêng, tô sáng) giữ chữ đang chọn;
+   * không bọc thì chèn SAU đoạn đang chọn, không thay nó.
+   */
   function insertAtCursor(el, text, { wrapBefore = '', wrapAfter = '', placeholder = '' } = {}) {
     if (!el) return;
     const start = el.selectionStart ?? el.value.length;
     const end = el.selectionEnd ?? el.value.length;
-    const selected = el.value.slice(start, end);
-    let ins;
-    let selStart;
-    let selEnd;
     if (wrapBefore || wrapAfter) {
-      const inner = selected || placeholder;
-      ins = `${wrapBefore}${inner}${wrapAfter}`;
-      selStart = start + wrapBefore.length;
-      selEnd = selStart + inner.length;
-    } else {
-      ins = text;
-      selStart = start + ins.length;
-      selEnd = selStart;
+      const inner = el.value.slice(start, end) || placeholder;
+      const selStart = start + wrapBefore.length;
+      writeRange(el, start, end, `${wrapBefore}${inner}${wrapAfter}`, { selStart, selEnd: selStart + inner.length });
+      return;
     }
-    el.value = el.value.slice(0, start) + ins + el.value.slice(end);
-    el.focus();
-    if (typeof el.setSelectionRange === 'function') el.setSelectionRange(selStart, selEnd);
+    writeRange(el, end, end, text);
+  }
+
+  /**
+   * H2, Danh sách, Checklist: thêm dấu đầu dòng vào từng dòng đang chọn (hoặc dòng có con trỏ), giữ nguyên chữ.
+   * Dòng đã có dấu đó thì bấm lần nữa là bỏ dấu. Dòng trống thì chèn chữ mẫu và chọn sẵn để gõ đè.
+   */
+  function formatLines(el, prefix, placeholder) {
+    if (!el) return;
+    const v = el.value;
+    const start = el.selectionStart ?? v.length;
+    let end = el.selectionEnd ?? v.length;
+    if (end > start && v[end - 1] === '\n') end -= 1;   // chọn trọn dòng kể cả dấu xuống dòng: không tính dòng kế tiếp
+    const from = v.lastIndexOf('\n', start - 1) + 1;
+    const nl = v.indexOf('\n', end);
+    const to = nl === -1 ? v.length : nl;
+    const lines = v.slice(from, to).split('\n');
+    const filled = lines.filter((l) => l.trim());
+    if (!filled.length) {
+      const ph = `${prefix}${placeholder}`;
+      writeRange(el, from, from + lines[0].length, ph, { selStart: from + prefix.length, selEnd: from + ph.length });
+      return;
+    }
+    const removing = filled.every((l) => l.startsWith(prefix));
+    const out = lines.map((l) => {
+      if (!l.trim()) return l;
+      return removing ? l.slice(prefix.length) : prefix + l;
+    }).join('\n');
+    if (start === end) {
+      const caret = Math.max(from, start + (removing ? -1 : 1) * prefix.length);
+      writeRange(el, from, to, out, { selStart: caret, selEnd: caret });
+    } else {
+      writeRange(el, from, to, out, { selStart: from, selEnd: from + out.length });
+    }
   }
 
   function autoSizeTextarea(el) {
@@ -853,13 +890,12 @@
       ctx.on('click', '[data-md-fmt]', (e, b) => {
         const fmt = b.dataset.mdFmt;
         if (!bodyEl) return;
-        const needNl = bodyEl.value && !bodyEl.value.endsWith('\n') ? '\n' : '';
         if (fmt === 'bold') insertAtCursor(bodyEl, '', { wrapBefore: '**', wrapAfter: '**', placeholder: 'chữ đậm' });
         else if (fmt === 'italic') insertAtCursor(bodyEl, '', { wrapBefore: '*', wrapAfter: '*', placeholder: 'chữ nghiêng' });
         else if (fmt === 'mark') insertAtCursor(bodyEl, '', { wrapBefore: '==', wrapAfter: '==', placeholder: 'ý quan trọng' });
-        else if (fmt === 'h2') insertAtCursor(bodyEl, `${needNl}## Tiêu đề mục`);
-        else if (fmt === 'list') insertAtCursor(bodyEl, `${needNl}- Ý chính`);
-        else if (fmt === 'check') insertAtCursor(bodyEl, `${needNl}- [ ] Việc cần ôn`);
+        else if (fmt === 'h2') formatLines(bodyEl, '## ', 'Tiêu đề mục');
+        else if (fmt === 'list') formatLines(bodyEl, '- ', 'Ý chính');
+        else if (fmt === 'check') formatLines(bodyEl, '- [ ] ', 'Việc cần ôn');
         setDirty(true);
         syncLive({ animate: false });
       });
@@ -875,7 +911,7 @@
         uploadingImg = true;
         try {
           const meta = await TA.media.putNoteImage(file);
-          const prefix = bodyEl.value && !/\n$/.test(bodyEl.value.slice(0, bodyEl.selectionStart ?? bodyEl.value.length)) ? '\n' : '';
+          const prefix = bodyEl.value && !/\n$/.test(bodyEl.value.slice(0, bodyEl.selectionEnd ?? bodyEl.value.length)) ? '\n' : '';
           insertAtCursor(bodyEl, `${prefix}![ảnh ghi chú](nhip-file://${meta.id})\n`);
           setDirty(true);
           syncLive({ animate: false });
@@ -904,7 +940,7 @@
           mode: 'create',
           title: '',
           onCommit(fullCode) {
-            const pos = bodyEl.selectionStart ?? bodyEl.value.length;
+            const pos = bodyEl.selectionEnd ?? bodyEl.value.length;
             const before = bodyEl.value.slice(0, pos);
             const prefix = before && !/\n\n$/.test(before) ? (before.endsWith('\n') ? '\n' : '\n\n') : '';
             insertAtCursor(bodyEl, `${prefix}${TA.mermaidLite.wrapFence(fullCode)}\n`);
@@ -952,10 +988,7 @@
         const after = bodyEl.value.slice(end);
         const lead = before && !/\s$/.test(before) ? ' ' : '';
         const trail = after && !/^\s/.test(after) ? ' ' : '';
-        bodyEl.value = `${before}${lead}${w}${trail}${after}`;
-        const caret = start + lead.length + w.length;
-        bodyEl.focus();
-        if (typeof bodyEl.setSelectionRange === 'function') bodyEl.setSelectionRange(caret, caret);
+        writeRange(bodyEl, start, end, `${lead}${w}${trail}`, { selStart: start + lead.length + w.length });
         setDirty(true);
         syncLive({ animate: true });
       });

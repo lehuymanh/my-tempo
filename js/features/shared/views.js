@@ -264,7 +264,9 @@
     </article>`;
   }
 
-  function scoreText(ex) {
+  function scoreText(src) {
+    // Điểm đang hiện: điểm của lần Luyện vài Part hay làm bỏ dở (bản 2.8.0 ghi đè lên bài) không tính
+    const ex = src.kind === 'mock' && TA.exam && TA.exam.scoreView ? TA.exam.scoreView(src) : src;
     if (ex.kind === 'mock' && (ex.listening != null || ex.reading != null)) {
       const total = TA.exercises.mockTotal(ex);
       // Chỉ có một phần (L hoặc R): không có tổng 10–990, hiện điểm phần đó

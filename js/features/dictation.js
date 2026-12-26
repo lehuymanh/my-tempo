@@ -1102,10 +1102,16 @@
     const next = () => {
       if (!run.checked) return;
       advance(false);
-      if (run.phase === 'done') { rerender(); const s = runStats(); announce(s.ratio == null ? 'Xong lượt chép' : `Xong lượt chép: ${pct(s.ratio)}% từ đúng`); return; }
+      if (run && run.phase === 'done') { showDone(); const s = runStats(); announce(s.ratio == null ? 'Xong lượt chép' : `Xong lượt chép: ${pct(s.ratio)}% từ đúng`); return; }
       ctx.setQuery({ i: run.queue[run.pos].i });
     };
-    const skip = () => { if (run.checked) return; player.halt(); advance(true); if (run.phase === 'done') rerender(); else ctx.setQuery({ i: run.queue[run.pos].i }); };
+    // Hiện kết quả lượt. Địa chỉ phải còn ?i=: mở lại bài từ danh sách giữa lượt thì địa chỉ không có ?i=, mà vẽ kết quả không ?i=
+    // bị coi là lượt cũ và xoá mất (màn kết quả biến mất, trang báo lỗi ngầm)
+    const showDone = () => {
+      const q = run.queue[Math.min(run.pos, run.queue.length - 1)];
+      if (q && !(ctx.query && ctx.query.i != null && ctx.query.i !== '')) ctx.setQuery({ i: q.i }); else rerender();
+    };
+    const skip = () => { if (run.checked) return; player.halt(); advance(true); if (run.phase === 'done') showDone(); else ctx.setQuery({ i: run.queue[run.pos].i }); };
 
     if (input) {
       input.addEventListener('input', () => { run.typed = input.value; });
@@ -1168,7 +1174,7 @@
       }
       player.halt();
       finish();
-      if (Object.keys(run.first).length) rerender();   // có câu đã chép: hiện kết quả lượt
+      if (Object.keys(run.first).length) showDone();   // có câu đã chép: hiện kết quả lượt
       // Bỏ cả `on`: lượt ôn mở từ "Ôn ngay" (?on=1) tự bắt đầu lại khi không có lượt nào, nên giữ `on` thì thoát rồi vào lại lượt cũ
       else { run = null; ctx.setQuery({ i: null, on: null }); }
     });
@@ -1289,7 +1295,7 @@
 
   /** Nghe câu, ghi âm, nghe bản ghi: dùng chung cho Đọc theo cả bài (màn kết quả) và Đọc theo câu này (giữa lượt chép). */
   function mountShadow(ctx, rec, rerender) {
-    ctx.on('click', '[data-shadow-play]', (e, b) => playSeg(rec, eff(rec, Number(b.dataset.shadowPlay)), { rate: run.speed }));
+    ctx.on('click', '[data-shadow-play]', (e, b) => { stopShadowAudio(); playSeg(rec, eff(rec, Number(b.dataset.shadowPlay)), { rate: run.speed }); });
     ctx.on('click', '[data-shadow-listen]', (e, b) => {
       const u = run.recordings[Number(b.dataset.shadowListen)];
       if (!u) return;
@@ -1302,6 +1308,7 @@
     ctx.on('click', '[data-shadow-rec]', async (e, b) => {
       const i = Number(b.dataset.shadowRec);
       if (micPending) return;   // đang chờ trình duyệt cho phép mic: bấm đúp không tạo MediaRecorder thứ hai
+      stopShadowAudio();   // bản ghi cũ đang phát thì dừng, khỏi lọt vào bản ghi mới
       if (run.recording === i) { stopRecording(); return; }
       stopRecording();
       player.halt();

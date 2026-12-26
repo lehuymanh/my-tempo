@@ -326,7 +326,7 @@
     const byTouch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     // Mindmap sửa được ngay trên hình (mindmap-canvas.js); loại khác chỉ xem
     const canvas = TA.mindmapCanvas && previewSlot ? TA.mindmapCanvas.attach({
-      dlg, stage: previewSlot, tools: dlg.querySelector('[data-mm-tools]'), live: dlg.querySelector('[data-mm-live]'),
+      dlg, stage: previewSlot, tools: dlg.querySelector('[data-mm-tools]'), live: dlg.querySelector('[data-mm-live]'), sample: state.sampleCode,
       scrollers: [dlg.querySelector('.mm-studio__canvas'), dlg.querySelector('.mm-studio__body')],
       onCode(code) {
         state.code = code;
@@ -336,8 +336,17 @@
       },
     }) : null;
 
+    const sampleTitle = state.title;
+    let titledFor = state.code;   // mã mà tiêu đề hiện tại đã đi theo
     const syncTitle = () => {
-      if (!state.sampleCode || state.code === state.sampleCode) return;
+      if (!state.sampleCode || state.code === titledFor) return;
+      const wasSample = state.code === state.sampleCode;
+      titledFor = state.code;
+      if (wasSample) {   // hoàn tác về đúng mẫu: tiêu đề về theo mẫu
+        state.title = sampleTitle;
+        if (titleEl) titleEl.value = state.title;
+        return;
+      }
       const own = ml.extractTitle(state.code);
       state.title = own === 'Sơ đồ Mermaid' ? '' : own.slice(0, 80);
       if (titleEl) titleEl.value = state.title;
@@ -428,12 +437,11 @@
       const cleanTitle = ml.sanitizeText(state.title).slice(0, 80)
         || `${(ml.TYPE_LABELS && ml.TYPE_LABELS[info.type]) || 'Sơ đồ'} TOEIC`;
       const fullCode = ml.applyTitle(state.code, cleanTitle);
-      try {
-        if (typeof onCommit === 'function') onCommit(fullCode, { title: cleanTitle, type: info.type });
-      } finally {
-        isClosed = true;
-        close();
-      }
+      // Đóng hộp trước rồi mới ghi vào ghi chép: khi hộp còn mở, trang phía sau bị khoá nên ô viết không nhận tiêu điểm
+      // và Ctrl Z không lùi được phần vừa chèn
+      isClosed = true;
+      close();
+      if (typeof onCommit === 'function') onCommit(fullCode, { title: cleanTitle, type: info.type });
     };
 
     // Không vẽ lại textarea/input đang focus khi gõ

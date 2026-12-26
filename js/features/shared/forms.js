@@ -25,6 +25,42 @@
   }
 
   /**
+   * Hộp sửa chỉ ghi ô người học ĐÃ đổi (giao-dien-chung-2): hộp lưu mọi ô theo giá trị lúc mở nên cửa sổ lưu sau xoá phần
+   * sửa của cửa sổ lưu trước. v: giá trị định lưu; init: giá trị các ô lúc mở hộp (chưa đụng); live: bản ghi đang lưu.
+   * Ô không có trong init (do hộp tính, như giọng còn lại, kết quả tra từ điển) chỉ ghi khi khác bản đang lưu.
+   * conflicts: ô người học đổi mà bản đang lưu cũng đã đổi (so với base, bản ghi lúc mở hộp) sang giá trị khác ở nơi khác (cần hỏi).
+   */
+  function editPatch(v, init, live, base = init) {
+    const norm = (x) => JSON.stringify(x === undefined || x === null ? '' : x);
+    const patch = {}, conflicts = [];
+    for (const k of Object.keys(v)) {
+      const known = Object.prototype.hasOwnProperty.call(init, k);
+      if (known ? norm(v[k]) === norm(init[k]) : norm(v[k]) === norm(live[k])) continue;
+      patch[k] = v[k];
+      if (known && norm(live[k]) !== norm(base[k]) && norm(live[k]) !== norm(v[k])) conflicts.push(k);
+    }
+    return { patch, conflicts };
+  }
+  /** Hỏi khi cùng một ô đã được sửa ở nơi khác: trả các ô người học chọn giữ bản của mình (rỗng nếu chọn giữ bản kia). */
+  async function askConflicts(conflicts, labels, live, v, subject) {
+    if (!conflicts.length) return [];
+    const show = (x) => (x === undefined || x === null || x === '' ? '(trống)' : Array.isArray(x) ? `${x.length} mục` : String(x).slice(0, 60));
+    const lines = conflicts.map((k) => `${labels[k] || k}: nơi khác đã đổi thành “${show(live[k])}”, bạn đang sửa thành “${show(v[k])}”.`);
+    const mine = await TA.ui.confirm({
+      title: `${subject} vừa được sửa ở nơi khác`,
+      message: `${lines.join(' ')} Dùng bản của bạn hay giữ bản kia? Các ô khác bạn đã sửa vẫn được lưu.`,
+      confirmLabel: 'Dùng bản của tôi', cancelLabel: 'Giữ bản kia',
+    });
+    return mine ? conflicts : [];
+  }
+  /** Giá trị các ô lúc mở hộp (không đọc được thì {}: mọi ô được coi là chưa biết, chỉ ghi ô khác bản đang lưu). */
+  function openValues(form) {
+    try { return TA.ui.formValues(form) || {}; } catch { return {}; }
+  }
+  const VOCAB_LABELS = { word: 'Từ', meaning: 'Nghĩa', ipa: 'Phiên âm', pos: 'Từ loại', example: 'Câu ví dụ', collocations: 'Cụm từ đi kèm', note: 'Ghi chú', date: 'Ngày học', sessionId: 'Buổi học' };
+  const EXERCISE_LABELS = { title: 'Tên bài', kind: 'Loại', scope: 'Phạm vi', status: 'Trạng thái', dueDate: 'Hạn nộp', date: 'Ngày làm', sessionId: 'Buổi học', predicted: 'Dự đoán', minutes: 'Thời gian', total: 'Số câu', correct: 'Số câu đúng', listening: 'Điểm Listening', reading: 'Điểm Reading', note: 'Ghi chú', mistakes: 'Sổ lỗi sai', doneAt: 'Ngày làm' };
+
+  /**
    * Lời báo lỗi khi tìm ảnh, tra trực tuyến: tiếng Việt, kèm gợi ý thử lại, thay cho err.message trần (thường là tiếng Anh
    * của trình duyệt như "Failed to fetch"). Lời máy chủ đã viết tiếng Việt (vd. quá thời gian chờ) thì giữ làm nguyên nhân.
    */
@@ -645,6 +681,11 @@
           if (looked && !same(looked.word, form.word.value.trim())) dictBox.hidden = true;
           recheck();
         });
+        // Giá trị các ô lúc mở hộp sửa: chỉ ô đổi so với lúc này mới được ghi (giao-dien-chung-2)
+        const card0 = isEdit ? JSON.parse(JSON.stringify(card)) : null;   // bản ghi lúc mở hộp
+        const initVals = openValues(form);
+        initVals.date = initVals.date || c.date;
+        initVals.sessionId = initVals.sessionId || null;
         let asking = false;
         const save = async (again) => {
           if (asking || !TA.ui.validate(form)) return;
@@ -675,10 +716,25 @@
           v.date = v.date || c.date;
           v.sessionId = v.sessionId || null;
           let saved;
+          let patch = v;
+          const live0 = isEdit ? TA.store.get().vocab.find((x) => x.id === card.id) || null : null;
+          if (live0) {
+            const r = editPatch(v, initVals, live0, card0);
+            patch = r.patch;
+            if (r.conflicts.length) {
+              asking = true;
+              const mine = await askConflicts(r.conflicts, VOCAB_LABELS, live0, v, `“${live0.word}”`);
+              asking = false;
+              if (!form.isConnected) return;
+              for (const k of r.conflicts) if (!mine.includes(k)) delete patch[k];
+            }
+          }
           TA.store.update((s) => {
             if (isEdit) {
-              saved = TA.vocab.update(s, card.id, v);
-              if (saved && !v.ipaSource) delete saved.ipaSource;
+              // ipaSource bỏ đi khi người học sửa phiên âm tay (không còn là bản tự lấy)
+              const dropSrc = live0 ? 'ipa' in patch && !v.ipaSource : !v.ipaSource;
+              saved = Object.keys(patch).length || !live0 ? TA.vocab.update(s, card.id, patch) : s.vocab.find((x) => x.id === card.id);
+              if (saved && dropSrc) delete saved.ipaSource;
             } else saved = TA.vocab.add(s, v);
           });
           if (isEdit && !saved) {
@@ -1383,18 +1439,13 @@
           (TA.router.findByKey(key, list) || el.querySelector('[data-add-mistake]')).focus();
         });
 
-        let askingGone = false;
-        el.querySelector('[data-save]').addEventListener('click', async () => {
-          if (askingGone) return;
-          const ok = TA.ui.validate(form, {
-            correct: (val, all) => (val !== '' && all.total != null && Number(val) > all.total ? 'Số câu đúng không thể lớn hơn số câu.' : ''),
-          });
-          if (!ok) return;
-          const v = TA.ui.formValues(form);
+        // Từ các ô của hộp ra giá trị định lưu (doneAt, ngày của bài…); redo: làm lại bài trên giấy với điểm khác
+        const build = (vals, mlist) => {
+          const v = { ...vals };
           const keepPrev = !!v.keepPrev;
           ['m_q', 'm_type', 'm_chosen', 'm_answer', 'm_why', 'm_confident', 'm_fixed', 'keepPrev'].forEach((k) => delete v[k]);
           v.sessionId = v.sessionId || null;
-          v.mistakes = readMistakes().filter((m) => m.q || m.answer || m.why);
+          v.mistakes = mlist.filter((m) => m.q || m.answer || m.why);
           if (v.kind !== 'mock') { v.listening = null; v.reading = null; }
           // Đề chấm tự động: giữ đúng điểm của phòng thi dù ô bị sửa bằng cách khác (ô chỉ đọc)
           if (autoGraded) for (const k of ['total', 'correct', 'listening', 'reading']) v[k] = ex[k] ?? null;
@@ -1405,6 +1456,19 @@
           else if (!isEdit || v.date !== shownDay) v.doneAt = v.date;          // bài mới, hoặc người học tự sửa “Ngày làm”
           else if (ex.status !== 'done' || redo) v.doneAt = U.todayISO();       // vừa làm xong hoặc vừa làm lại
           if (isEdit && v.date === shownDay) v.date = ex.date;                  // không sửa ô ngày: ngày của bài giữ nguyên
+          return { v, redo };
+        };
+        // Giá trị lúc mở hộp (chưa đụng ô nào): chỉ ô đổi so với đây mới được ghi (giao-dien-chung-2)
+        const ex0 = isEdit ? JSON.parse(JSON.stringify(ex)) : null;
+        const initV = isEdit ? build(openValues(form), readMistakes()).v : null;
+        let askingGone = false;
+        el.querySelector('[data-save]').addEventListener('click', async () => {
+          if (askingGone) return;
+          const ok = TA.ui.validate(form, {
+            correct: (val, all) => (val !== '' && all.total != null && Number(val) > all.total ? 'Số câu đúng không thể lớn hơn số câu.' : ''),
+          });
+          if (!ok) return;
+          const { v, redo } = build(TA.ui.formValues(form), readMistakes());
           // Bài đã bị xoá ở thẻ hoặc cửa sổ khác trong lúc đang sửa: không báo "Đã lưu"; hỏi có thêm lại thành bài mới không
           if (isEdit && !TA.exercises.get(TA.store.get(), ex.id)) {
             askingGone = true;
@@ -1420,6 +1484,20 @@
             TA.ui.toast('Đã thêm lại bài tập');
             return;
           }
+          // Chỉ ghi ô người học đã đổi; ô cùng đổi ở nơi khác thì hỏi
+          let patch = v;
+          const live0 = isEdit ? TA.exercises.get(TA.store.get(), ex.id) : null;
+          if (live0) {
+            const r = editPatch(v, initV, live0, ex0);
+            patch = r.patch;
+            if (r.conflicts.length) {
+              askingGone = true;
+              const mine = await askConflicts(r.conflicts, EXERCISE_LABELS, live0, v, 'Bài tập này');
+              askingGone = false;
+              if (!form.isConnected) return;
+              for (const k of r.conflicts) if (!mine.includes(k)) delete patch[k];
+            }
+          }
           TA.store.update((s) => {
             if (isEdit) {
               const cur = TA.exercises.get(s, ex.id);
@@ -1429,7 +1507,7 @@
                   predicted: ex.predicted ?? null, retry: false, paper: true, answers: {},
                 }];
               }
-              TA.exercises.update(s, ex.id, v);
+              if (Object.keys(patch).length || redo) TA.exercises.update(s, ex.id, patch);
             } else TA.exercises.add(s, v);
           });
           api.close();
@@ -1450,5 +1528,5 @@
     });
   }
 
-  TA.forms = { vocab, bulkVocab, vocabPacks, session, exercise, sessionOptions, field };
+  TA.forms = { vocab, bulkVocab, vocabPacks, session, exercise, sessionOptions, field, editPatch };
 })(window.TA);

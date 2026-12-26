@@ -31,6 +31,8 @@ function makeStorage(init = {}) {
     getItem: (k) => (map.has(String(k)) ? map.get(String(k)) : null),
     setItem: (k, v) => { map.set(String(k), String(v)); },
     removeItem: (k) => { map.delete(String(k)); },
+    key: (i) => [...map.keys()][i] ?? null,
+    get length() { return map.size; },
     _map: map,
   };
 }
@@ -129,14 +131,14 @@ test('W3-V1: /api/tx trả 500 → thao tác không mất, tự gửi lại sau 
     assert.match(errors[0].error, /readonly database/);
     assert.doesNotMatch(errors[0].error, /vừa tắt/);
     // Hộp thư đi có cả hai từ (qua được F5)
-    const box = JSON.parse(tab.storage.getItem('nhip-toeic:outbox'));
+    const box = JSON.parse(tab.storage.getItem(`nhip-toeic:outbox:${tab.TA.remote.client}`));
     assert.deepEqual(opsWords(box.ops).sort(), ['resilient', 'tenacious']);
     assert.equal(server.applied.length, 0);
     // Máy chủ hết lỗi: lần thử lại tự động (≤ 4 s với lùi dần 2 s, 4 s) gửi đủ, không cần thao tác mới
     fail = false;
     await sleep(4300);
     assert.deepEqual(opsWords(server.applied).sort(), ['resilient', 'tenacious']);
-    assert.equal(tab.storage.getItem('nhip-toeic:outbox'), null, 'gửi xong thì xoá hộp thư đi');
+    assert.equal(tab.storage.getItem(`nhip-toeic:outbox:${tab.TA.remote.client}`), null, 'gửi xong thì xoá hộp thư đi');
     assert.equal(tab.saves[tab.saves.length - 1].state, 'saved');
   } finally { tab.dispose(); }
 });
@@ -170,7 +172,7 @@ test('W3-V1: mất kết nối → có mạng lại (sự kiện online) thì g�
     tab2.document.dispatch('visibilitychange'); // quay lại tab: thử gửi lại ngay (máy chủ vẫn lỗi)
     await sleep(20);
     storage = tab2.storage;
-    assert.ok(storage.getItem('nhip-toeic:outbox'));
+    assert.ok(storage.getItem(`nhip-toeic:outbox:${tab2.TA.remote.client}`));
   } finally { tab2.dispose(); }
   server.tx = null;
   const before = server.applied.length;
@@ -181,7 +183,7 @@ test('W3-V1: mất kết nối → có mạng lại (sự kiện online) thì g�
     const stateCall = tab3.calls.findIndex((c) => c.url === '/api/state');
     assert.ok(first >= 0 && first < stateCall, 'gửi hộp thư đi trước khi nạp /api/state');
     assert.deepEqual(opsWords(server.applied.slice(before)), ['beforereload']);
-    assert.equal(storage.getItem('nhip-toeic:outbox'), null);
+    assert.deepEqual([...storage._map.keys()].filter((k) => k.startsWith('nhip-toeic:outbox')), [], 'hộp của cửa sổ cũ đã dọn');
   } finally { tab3.dispose(); }
 });
 
@@ -195,7 +197,7 @@ test('W3-V1: ẩn tab/rời trang lúc thao tác còn chờ debounce → cất v
     server.offline = true;
     addWord(tab.TA, 'pagehideword');
     tab.window.dispatch('pagehide');
-    const box = JSON.parse(tab.storage.getItem('nhip-toeic:outbox'));
+    const box = JSON.parse(tab.storage.getItem(`nhip-toeic:outbox:${tab.TA.remote.client}`));
     assert.deepEqual(opsWords(box.ops), ['pagehideword']);
   } finally { tab.dispose(); }
 });
@@ -236,7 +238,7 @@ test('W3-V2: 401 (mất cookie) → tự xin lại cookie từ trang rồi gửi
     const err = tab.saves.filter((s) => s.state === 'error').pop();
     assert.doesNotMatch(err.error, /vừa khởi động lại/);
     assert.match(err.error, /mất mã kết nối với máy chủ Nhịp/);
-    assert.deepEqual(opsWords(JSON.parse(tab.storage.getItem('nhip-toeic:outbox')).ops), ['graded2']);
+    assert.deepEqual(opsWords(JSON.parse(tab.storage.getItem(`nhip-toeic:outbox:${tab.TA.remote.client}`)).ops), ['graded2']);
   } finally { tab.dispose(); }
 });
 

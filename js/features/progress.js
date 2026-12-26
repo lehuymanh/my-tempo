@@ -9,6 +9,9 @@
   const U = TA.util;
   const V = TA.views;
 
+  /** Đề thi thử có điểm đang hiện (TA.exam.mocks bỏ điểm do lần luyện vài Part, làm từng câu bỏ dở ghi). */
+  const mocksOf = (state) => (TA.exam && TA.exam.mocks ? TA.exam.mocks(state) : TA.exercises.mocks(state));
+
   /** Ngày có làm Nói & Viết từ bản tóm tắt tải gần nhất; rỗng khi chưa có (file://, bộ máy chưa chạy). */
   function swActivityDays() {
     return TA.sw && typeof TA.sw.activityDays === 'function' ? TA.sw.activityDays() : [];
@@ -101,7 +104,7 @@
           ${d.sessionsDone ? html`<span class="stat__delta">${U.fmtNum(d.sessionsDone)} buổi học xong</span>` : ''}
         </div>
         <div class="stat">
-          <span class="stat__label">Thời gian học</span>
+          <span class="stat__label" title="Ước tính: thời gian ôn thẻ tính theo đồng hồ, các phần còn lại (bài tập, buổi lớp, Nói và Viết) tính theo số bài hoặc số câu đã làm.">Thời gian học (ước tính)</span>
           <span class="stat__value num">~${U.fmtNum(d.totalMinutes ?? 0)}<small> phút</small></span>
           ${d.journalEntries ? html`<span class="stat__delta">${U.fmtNum(d.journalEntries)} nhật ký tiếng Anh</span>` : ''}
         </div>
@@ -390,7 +393,7 @@
       const state = ctx.state;
       const today = U.todayISO();
       const st = state.settings;
-      const mocks = TA.exercises.mocks(state);
+      const mocks = mocksOf(state);
       const latest = TA.stats.latestScore(state);
       const ret = TA.srs.retention(state);
       const gain = latest && st.baselineScore ? latest.value - st.baselineScore : null;
@@ -486,7 +489,7 @@
     mount(root, ctx) {
       const state = ctx.state;
       const today = U.todayISO();
-      const mocks = TA.exercises.mocks(state);
+      const mocks = mocksOf(state);
       const labels = mocks.map((m) => U.fmtDate(TA.exercises.mockTime(m).day, 'short'));
       const tip = (i) => `${mocks[i].title} · ${U.fmtDate(TA.exercises.mockTime(mocks[i]).day, 'numeric')}`;
       const el = (k) => root.querySelector(`[data-chart="${k}"]`);

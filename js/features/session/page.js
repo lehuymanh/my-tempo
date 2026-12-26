@@ -24,7 +24,10 @@
       TA.store.update((s) => TA.sessions.update(s, sessionId, patch), { quiet: true });
       if (onSaved) onSaved();
     }, 450);
+    // Tên buổi là một dòng chữ nhưng hiện nhiều dòng khi dài (màn hẹp): Enter không xuống dòng, chữ dán có xuống dòng thì nối lại
+    ctx.on('keydown', 'textarea[data-field="title"]', (e) => { if (e.key === 'Enter' && !e.isComposing) e.preventDefault(); });
     ctx.on('input', '[data-field]', (e, el) => {
+      if (el.tagName === 'TEXTAREA' && el.dataset.field === 'title' && /[\r\n]/.test(el.value)) el.value = el.value.replace(/\s*[\r\n]+\s*/g, ' ');
       pending.set(el.dataset.field, el.value);
       flush();
     });
@@ -54,7 +57,7 @@
           ${s.contentId ? html`<span class="chip chip--info" title="Buổi này có tài liệu từ thư mục content/sessions/${s.contentId}">${TA.icon('book')}Tài liệu lớp</span>` : ''}
         </div>
         <label class="sr-only" for="s-title">Chủ đề buổi học</label>
-        <input id="s-title" class="title-input" value="${s.title}" data-field="title" placeholder="${n ? `Buổi ${n} — ` : ''}Đặt chủ đề buổi học…" autocomplete="off">
+        <textarea id="s-title" class="title-input" rows="1" data-autosize data-field="title" placeholder="${n ? `Buổi ${n} — ` : ''}Đặt chủ đề buổi học…" autocomplete="off">${s.title}</textarea>
         <div class="session-meta">
           <div class="segmented" role="group" aria-label="Trạng thái buổi học">
             ${TA.toeic.SESSION_STATUS.map((st) => html`<button type="button" data-status="${st.id}" aria-pressed="${s.status === st.id}">${st.label}</button>`)}

@@ -327,7 +327,7 @@ test('Màn kết quả: thẻ Thời gian (phần đọc, phút cuối, bỏ tr�
     R: { q101: [1, 30], q102: [0, 90], q147: [[1, 600], [2, 4470]], q131: [0, 4440] }, end: 4480,
   }, E);
   let out = text(render(ex, { view: 'result' }));
-  assert.match(out, /Thời gian theo lúc chọn đáp án Phần đọc: 74:40 \/ 75:00 · còn dư 20 giây\. Phần nghe: 40:00 \(theo băng\)\./);
+  assert.match(out, /Thời gian theo lúc chọn đáp án Phần đọc: 74:40 \/ 75:00 · còn dư 20 giây\. Phần nghe: 40:00 \(tính cả lúc rời phòng thi\)\./);
   assert.match(out, /Câu trả lời phút cuối \(chọn hoặc đổi trong 2 phút cuối phần đọc\): 2 · 2 đúng, 0 sai · câu 131, 147\./);
   assert.match(out, /Câu bỏ trống: 2 \(Listening 2, Reading 0\) · câu 8, 71 · xem lại/);
   assert.match(out, /Part 6 chiếm 97% thời gian phần đọc \(trung bình 72 phút 30 giây mỗi câu\)\./);

@@ -97,7 +97,7 @@
       const k = normKey(s).replace(/^[★*·•\s]+|[★*·•\s]+$/g, '');
       if (!k) return;
       out.add(k);
-      if (k.includes('-')) out.add(k.replace(/-/g, ' '));
+      if (k.includes('-')) { out.add(k.replace(/-/g, ' ')); out.add(k.replace(/-/g, '')); } // gõ liền: email, xray, checkin
     };
     const base = String(rawWord || '');
     add(base);

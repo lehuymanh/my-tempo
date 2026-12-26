@@ -113,15 +113,17 @@ test('P01 Persona đi tàu mất mạng: lưu thất bại cất vào outbox, c�
   online = false;
   env.TA.store.update((s) => { s.vocab.push({ id: 'v-off', word: 'commute', meaning: 'đi làm', date: '2026-10-05' }); });
   await assert.rejects(() => env.TA.storage.main.save(env.TA.store.get()));
-  assert.ok(env.ls.has('nhip-toeic:outbox'), 'thao tác khi mất mạng phải được cất vào outbox');
-  const box = JSON.parse(env.ls.get('nhip-toeic:outbox'));
+  // Hộp thư đi: mỗi cửa sổ một khoá (giao-dien-chung-1)
+  const ownKey = `nhip-toeic:outbox:${env.TA.remote.client}`;
+  assert.ok(env.ls.has(ownKey), 'thao tác khi mất mạng phải được cất vào outbox');
+  const box = JSON.parse(env.ls.get(ownKey));
   assert.ok(Array.isArray(box.ops) && box.ops.length > 0);
   assert.equal(typeof box.baseRev, 'number', 'outbox phải lưu baseRev');
 
   online = true;
   await env.TA.storage.main.save(env.TA.store.get());
   assert.ok(sent.length >= 1, 'có mạng lại thì gửi được thao tác đã cất');
-  assert.equal(env.ls.has('nhip-toeic:outbox'), false, 'gửi xong phải dọn outbox');
+  assert.equal(env.ls.has(ownKey), false, 'gửi xong phải dọn outbox');
 });
 
 test('P02 Persona mở lại máy cũ sau 1 tuần: replayOutbox không gửi baseRev: 0 đè mù lên rev máy chủ mới hơn', async () => {

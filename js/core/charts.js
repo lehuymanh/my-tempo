@@ -249,8 +249,8 @@
         if (m !== lastMonth) {
           // Chữ 12 px "Th12" rộng ~30 px: bỏ nhãn sát nhãn trước (hai tuần đầu thường thuộc hai tháng) để không chồng chữ
           const lx = labelW + c * (cell + gap);
-          if (c < weeks - 1 && lx - lastLabelX >= 32) { lastLabelX = lx; s += `<text x="${lx}" y="12" font-size="12" fill="var(--ink-3)">Th${m + 1}</text>`; }
-          lastMonth = m;
+          // Nhãn bị bỏ vì thiếu chỗ thì chưa tính là đã vẽ: cột kế vẫn thuộc tháng đó và vẽ lại, không mất tên tháng
+          if (c < weeks - 1 && lx - lastLabelX >= 32) { lastLabelX = lx; lastMonth = m; s += `<text x="${lx}" y="12" font-size="12" fill="var(--ink-3)">Th${m + 1}</text>`; }
         }
         for (let r = 0; r < 7; r++) {
           const iso = U.addDays(wkStart, r);

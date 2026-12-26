@@ -213,9 +213,11 @@
   /** Điểm của lần thi gần nhất (tổng ước tính L + R, hoặc số câu đúng); chưa thi thì điểm ghi tay nếu có. */
   function lastScore(ex) {
     const a = X.lastAttempt(ex);
-    if (a && a.exam && a.exam.listening != null && a.exam.reading != null) return { text: String(a.exam.listening + a.exam.reading), hint: 'điểm ước tính' };
+    const est = a && a.exam ? X.estimateOf(a, ex) : null; // lần Luyện vài Part từ bản 2.8.0 đã ghi điểm: chỉ hiện số câu đúng
+    if (est) return { text: String(est.listening + est.reading), hint: 'điểm ước tính' };
     if (a && a.total) return { text: `${a.correct}/${a.total}`, hint: 'câu đúng' };
-    const total = TA.exercises.mockTotal(ex);
+    const sc = X.shownScore(ex);
+    const total = sc.listening == null || sc.reading == null ? null : (Number(sc.listening) || 0) + (Number(sc.reading) || 0);
     if (total != null) return { text: String(total), hint: 'điểm ghi' };
     return null;
   }

@@ -185,6 +185,19 @@
     st.targetSpeaking = cleanSWTarget(st.targetSpeaking, d.targetSpeaking);
     st.targetWriting = cleanSWTarget(st.targetWriting, d.targetWriting);
     if (!MOTION_MODES.includes(st.motion)) st.motion = d.motion;
+    // Hồ sơ, lịch lớp, mục tiêu: tệp sao lưu sửa tay hoặc hỏng một phần có thể có sai kiểu (null, chữ ở chỗ số…) làm trang Cài đặt,
+    // Hôm nay vỡ; sai kiểu thì về mặc định (giao-dien-chung-5). Giá trị đúng giữ nguyên.
+    const num = (x, lo, hi, dflt) => (typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi ? x : dflt);
+    st.name = typeof st.name === 'string' ? st.name : d.name;
+    st.examDate = typeof st.examDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(st.examDate) ? st.examDate : '';
+    st.targetScore = num(st.targetScore, 10, 990, d.targetScore);
+    st.baselineScore = num(st.baselineScore, 10, 990, null);
+    st.classDays = Array.isArray(st.classDays) ? [...new Set(st.classDays.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))] : [];
+    st.classTime = typeof st.classTime === 'string' && (st.classTime === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(st.classTime)) ? st.classTime : d.classTime;
+    const wg = obj(st.weeklyGoals);
+    st.weeklyGoals = { ...wg, reviews: num(wg.reviews, 0, 1e6, d.weeklyGoals.reviews), newWords: num(wg.newWords, 0, 1e6, d.weeklyGoals.newWords), exercises: num(wg.exercises, 0, 1e6, d.weeklyGoals.exercises) };
+    st.dailyNewLimit = num(st.dailyNewLimit, 0, 1e6, d.dailyNewLimit);
+    st.dailyReviewLimit = num(st.dailyReviewLimit, 0, 1e6, d.dailyReviewLimit);
     return st;
   }
 
@@ -248,7 +261,6 @@
     const out = { ...d, ...s };
     out.meta = { ...d.meta, ...(s.meta || {}) };
     out.settings = cleanSettings({ ...d.settings, ...(s.settings || {}) });
-    out.settings.weeklyGoals = { ...d.settings.weeklyGoals, ...((s.settings || {}).weeklyGoals || {}) };
     // Bỏ phần tử không phải đối tượng (tệp sửa tay, dữ liệu hỏng) để trang không vỡ
     for (const k of ['sessions', 'vocab', 'exercises', 'dictations', 'notes', 'reviewLog']) {
       out[k] = Array.isArray(out[k]) ? out[k].filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : [];
@@ -370,8 +382,9 @@
     TA.bus.emit('store:change', { quiet: !!opts.quiet, reason: opts.reason || '' });
   }
 
-  function replace(next) {
+  function replace(next, opts = {}) {
     const migrated = migrate(next);
+    const before = saveState;
     persist.cancel();
     if (typeof TA.storage.main.replaceAll === 'function') {
       // Máy chủ: thay cả CSDL trong một giao dịch (khôi phục sao lưu, dữ liệu mẫu)
@@ -383,7 +396,9 @@
         setSaveState('saved');
         TA.bus.emit('store:change', { reason: 'replace' });
       }, (err) => {
-        setSaveState('error', (err && err.userMessage) || 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.');
+        // report: false: nơi gọi tự báo lỗi (một lần), dữ liệu hiện tại còn nguyên nên không bật nhãn "Lỗi lưu"
+        if (opts.report === false) setSaveState(before === 'error' ? 'error' : mutGen > savedGen ? 'saving' : 'saved');
+        else setSaveState('error', (err && err.userMessage) || 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.');
         throw err;
       });
     }

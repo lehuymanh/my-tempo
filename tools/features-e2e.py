@@ -838,7 +838,10 @@ def flow_chaos(run: Run, ctx) -> str:
         }"""
     )
     run.page.wait_for_timeout(700)
-    has_outbox = run.page.evaluate("() => Boolean(localStorage.getItem('nhip-toeic:outbox'))")
+    # Mỗi cửa sổ một khoá 'nhip-toeic:outbox:<mã cửa sổ>' (js/core/remote.js); 'outbox-bo-qua' là bản bị thay, không tính
+    has_outbox = run.page.evaluate(
+        "() => Object.keys(localStorage).some((k) => k === 'nhip-toeic:outbox' || k.startsWith('nhip-toeic:outbox:'))"
+    )
     ctx.set_offline(False)
     run.page.evaluate("() => { window.dispatchEvent(new Event('online')); TA.store.saveNow(); }")
     run.settle(1400)

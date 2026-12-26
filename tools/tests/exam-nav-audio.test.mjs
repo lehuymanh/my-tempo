@@ -536,11 +536,12 @@ test('Thanh công cụ: Luyện có một cụm Dừng / Nghe lại / Lùi 5 gi�
   [bar, body] = split(out);
   assert.equal(count(bar, /data-action="audio-(toggle|replay|back)"/g), 3);
   assert.equal(count(body.slice(body.indexOf('exam-sheet__body')), /data-action="audio-/g), 0, 'ngăn kéo phiếu không còn nút băng');
-  // Tệp theo câu: không có Lùi 5 giây (không tua trong một tệp ngắn)
+  // Tệp theo câu: cũng có Lùi, Tiến 5 giây (tua trong tệp đang phát, luyen-chep-7)
   const C = clipsExam();
   [bar] = split(show(C, E.next(E.begin(C, { mode: 'luyen', now: Date.now() }), C)));
   assert.match(bar, /audio-toggle/);
-  assert.doesNotMatch(bar, /audio-back/);
+  assert.match(bar, /audio-back/);
+  assert.match(bar, /audio-fwd/);
   // Thi thật: không có cụm điều khiển; màn đáp án Part (Luyện): không có
   assert.doesNotMatch(show(K, E.next(E.begin(K, { mode: 'that', now: Date.now() }), K)), /data-action="audio-/);
   assert.match(show(K, E.next(E.begin(K, { mode: 'that', now: Date.now() }), K)), /data-exam-volume/, 'Thi thật vẫn có Volume');

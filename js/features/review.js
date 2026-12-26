@@ -238,17 +238,21 @@
     else main = meaning;
     const showExample = card.example && !(kind === 'cloze' && TA.vocab.cloze(card.example, card.word));
     const recall = !isMistake ? V.recallText(state, card, kind) : '';
-    return html`<div class="flash__back">
-      <div class="flash__divider"></div>
-      ${main}
-      ${showExample ? html`<div class="flash__example" lang="en">${isMistake ? card.example : TA.vocab.highlight(card.example, card.word)} ${isMistake ? '' : sentenceSpeak(card.example)}</div>` : ''}
-      ${card.collocations ? html`<div class="small muted"><span>Cụm từ:</span> <span lang="en">${card.collocations}</span></div>` : ''}
-      ${!isMistake ? V.examContexts(state, card.word) : ''}
-      ${card.note ? html`<div class="small subtle">${card.note}</div>` : ''}
-      ${!isMistake && TA.wordPronounce ? TA.wordPronounce.render(card.word, { ipa: card.ipa2 || card.ipa }) : ''}
-      ${!isMistake && kind !== 'forms' ? V.familyTable(card) : ''}
-      ${!isMistake ? V.cardImage(card) : ''}
-      <div class="flash__meta xs muted">${recall}${V.encounters(TA.srs.encounters(card) + 1)}</div>
+    // Có ảnh thì chữ một cột, ảnh một cột (máy rộng): lật xong vẫn thấy cả ảnh lẫn các nút chấm
+    const pic = !isMistake ? V.cardImage(card) : '';
+    return html`<div class="flash__back"${pic ? TA.h.raw(' data-pic') : ''}>
+      <div class="flash__back-text">
+        <div class="flash__divider"></div>
+        ${main}
+        ${showExample ? html`<div class="flash__example" lang="en">${isMistake ? card.example : TA.vocab.highlight(card.example, card.word)} ${isMistake ? '' : sentenceSpeak(card.example)}</div>` : ''}
+        ${card.collocations ? html`<div class="small muted"><span>Cụm từ:</span> <span lang="en">${card.collocations}</span></div>` : ''}
+        ${!isMistake ? V.examContexts(state, card.word) : ''}
+        ${card.note ? html`<div class="small subtle">${card.note}</div>` : ''}
+        ${!isMistake && TA.wordPronounce ? TA.wordPronounce.render(card.word, { ipa: card.ipa2 || card.ipa }) : ''}
+        ${!isMistake && kind !== 'forms' ? V.familyTable(card) : ''}
+        <div class="flash__meta xs muted">${recall}${V.encounters(TA.srs.encounters(card) + 1)}</div>
+      </div>
+      ${pic}
     </div>`;
   }
 

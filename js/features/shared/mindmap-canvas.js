@@ -2,7 +2,8 @@
  * Sửa mindmap ngay trên hình vẽ trong Studio Sơ đồ (mermaid-studio.js): bấm để chọn, bấm đúp để sửa chữ, kéo để chuyển chỗ,
  * bàn phím, hoàn tác. Mã Mermaid là dữ liệu duy nhất: mỗi thao tác đọc mã thành cây (TA.mindmapEdit), sửa, viết lại mã.
  *
- *   const canvas = TA.mindmapCanvas.attach({ dlg, stage, scrollers, tools, live, onCode(code) })
+ *   const canvas = TA.mindmapCanvas.attach({ dlg, stage, scrollers, tools, live, sample, onCode(code) })
+ *   sample: mã mẫu mặc định khi mở Studio; từ mẫu chưa ai sửa sang mã người học đưa vào thì không ghi bước hoàn tác
  *   canvas.draw(code) → true nếu là mindmap (đã vẽ bản sửa được), false để nơi gọi tự vẽ
  *   TA.mindmapCanvas.toolsHtml()   hàng nút, đặt vào phần tử `tools`
  */
@@ -33,13 +34,15 @@
       </span>
       ${b('delete', '', 'Xoá ô và các ý con (Delete)', html`${icon('trash')}Xoá`)}
       ${b('undo', 'Hoàn tác', 'Hoàn tác (Ctrl Z)', icon('undo'))}
-      <p class="sr-only" data-mm-keys>Mũi tên để đi giữa các ô. Tab thêm ý con, Enter thêm ô ngang hàng, F2 sửa chữ, Delete xoá, Alt và mũi tên để chuyển chỗ, Ctrl Z hoàn tác. Shift Tab để ra khỏi sơ đồ.</p>`;
+      ${b('redo', 'Làm lại', 'Làm lại (Ctrl Y)', icon('undo'))}
+      <p class="sr-only" data-mm-keys>Mũi tên để đi giữa các ô. Tab thêm ý con, Enter thêm ô ngang hàng, F2 sửa chữ, Delete xoá, Alt và mũi tên để chuyển chỗ, Ctrl Z hoàn tác, Ctrl Y làm lại. Shift Tab để ra khỏi sơ đồ.</p>`;
   }
 
-  function attach({ dlg, stage, scrollers = [], tools, live, onCode }) {
+  function attach({ dlg, stage, scrollers = [], tools, live, sample = '', onCode }) {
     let last = null;          // mã đang hiện trên hình
     let sel = null;           // đường dẫn ô đang chọn
     let undo = [];            // [{ code, sel }]
+    let redo = [];            // bước vừa hoàn tác, xoá khi có thay đổi mới
     let typedAt = 0;          // lần đổi mã gần nhất từ bên ngoài: gõ liền tay chỉ tính một bước hoàn tác
     let edit = null;          // { path, input, fresh }
     let drag = null;          // { id, path, x, y, touch, timer, active, … }
@@ -62,7 +65,7 @@
       });
       const t = sel === null ? null : tree();
       const can = {
-        child: !!t, rename: !!t, sibling: !!sel, delete: !!sel, undo: undo.length > 0,
+        child: !!t, rename: !!t, sibling: !!sel, delete: !!sel, undo: undo.length > 0, redo: redo.length > 0,
       };
       for (const dir of ['up', 'down', 'in', 'out']) can[dir] = !!sel && E().shift(tree(), sel, dir) !== null;
       const focused = document.activeElement;
@@ -85,15 +88,20 @@
     function draw(code) {
       if (last !== null && code !== last) {   // đổi từ ô mã, form Nhánh nhanh, mẫu, tệp nhập
         const now = Date.now();
-        if (now - typedAt > 800) push();
+        // Mẫu mặc định chưa ai sửa không đáng quay lại: hoàn tác dừng ở sơ đồ người học đưa vào
+        if (now - typedAt > 800 && !(sample && last === sample)) push();
         typedAt = now;
       }
       last = code;
       dropEdit();
       stopDrag();
       const ok = !!tree();
-      tools.hidden = !ok;
-      if (!ok) { sel = null; return false; }
+      // Không phải mindmap thì ẩn các nút sửa ô; còn bước để lùi thì giữ nút Hoàn tác để quay lại mindmap
+      tools.hidden = !ok && !undo.length && !redo.length;
+      tools.querySelectorAll('[data-mm-act], .mm-tools__move').forEach((el) => {
+        el.hidden = !ok && el.dataset.mmAct !== 'undo' && el.dataset.mmAct !== 'redo';
+      });
+      if (!ok) { sel = null; paint(); return false; }
       stage.innerHTML = TA.mermaidLite.render(code, { edit: true });
       const keys = tools.querySelector('[data-mm-keys]');
       if (keys) {
@@ -108,6 +116,7 @@
     function push() {
       undo.push({ code: last, sel });
       if (undo.length > MAX_UNDO) undo.shift();
+      redo = [];
     }
 
     /** Ghi cây đã sửa. `merge`: cùng một bước hoàn tác với thao tác ngay trước (đặt tên cho ô vừa thêm). */
@@ -121,9 +130,10 @@
       if (msg) say(msg);
     }
 
-    function undoOnce(msg = 'Đã hoàn tác') {
+    function undoOnce(msg = 'Đã hoàn tác', { keepRedo = true } = {}) {
       const prev = undo.pop();
       if (!prev) return;
+      if (keepRedo) redo.push({ code: last, sel });
       typedAt = 0;
       sel = prev.sel;
       last = prev.code;
@@ -131,9 +141,21 @@
       if (msg) say(msg);
     }
 
+    function redoOnce() {
+      const next = redo.pop();
+      if (!next) return;
+      undo.push({ code: last, sel });
+      typedAt = 0;
+      sel = next.sel;
+      last = next.code;
+      onCode(next.code);
+      say('Đã làm lại');
+    }
+
     // ---------- Thao tác ----------
     function act(name) {
       if (name === 'undo') { undoOnce(); return true; }
+      if (name === 'redo') { redoOnce(); return true; }
       if (sel === null) return false;
       const t = tree();
       const label = E().at(t, sel).label;
@@ -191,7 +213,7 @@
       const t = tree();
       const before = E().at(t, e.path).label;
       const named = save && E().rename(t, e.path, e.input.value);
-      if (e.fresh && !named) undoOnce('Đã bỏ ô mới');
+      if (e.fresh && !named) undoOnce('Đã bỏ ô mới', { keepRedo: false });
       else if (named && E().at(t, e.path).label !== before) commit(t, e.path, e.fresh ? 'Đã thêm ô' : 'Đã sửa chữ', { merge: e.fresh });
     }
 
@@ -362,7 +384,9 @@
       if (!e.target.closest('.mm-node') || sel === null || (drag && drag.active)) return;
       const mod = e.ctrlKey || e.metaKey;
       let done = true;
-      if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') act('undo');
+      const k = e.key.toLowerCase();
+      if (mod && !e.altKey && !e.shiftKey && k === 'z') act('undo');
+      else if (mod && !e.altKey && ((e.shiftKey && k === 'z') || (!e.shiftKey && k === 'y'))) act('redo');
       else if (mod) return;
       else if (e.altKey && SHIFTS[e.key]) act(SHIFTS[e.key]);
       else if (e.altKey || (e.shiftKey && e.key === 'Tab')) return;

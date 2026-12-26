@@ -83,7 +83,7 @@
    */
   function canOffer(ex, it, plan) {
     if (!ex || !it || it.section !== 'listening' || real(it.q) || !X.contentRef(ex)) return false;
-    return !!X.replaySegment(ex, it.idx, plan || X.listeningPlan(ex));
+    return !!X.replaySegment(ex, it.idx, plan || X.listeningPlan(ex, null), null); // it.idx: chỉ số trong cả đề (X.items(ex, null))
   }
 
   const FAIL = {

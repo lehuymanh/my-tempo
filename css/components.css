@@ -345,7 +345,7 @@ button.chip:active { transform: scale(0.97); }
   text-decoration: none;
   transition: color var(--dur-1) var(--ease-out);
 }
-.tab svg { width: 16px; height: 16px; }
+.tab svg { width: 16px; height: 16px; flex-shrink: 0; }
 @media (hover: hover) and (pointer: fine) {
   .tab:hover { color: var(--ink); text-decoration: none; }
 }
@@ -898,7 +898,7 @@ body:has(.exam.is-running) .toasts { bottom: 72px; }
 .palette__item svg { width: 17px; height: 17px; color: var(--ink-3); flex-shrink: 0; }
 .palette__item[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .palette__item[aria-selected="true"] svg { color: var(--accent-text); }
-.palette__item small { margin-left: auto; color: var(--ink-3); font-size: var(--fs-xs); }
+.palette__item small { margin-left: auto; color: var(--ink-3); font-size: var(--fs-xs); flex-shrink: 0; }
 .palette__empty { padding: 24px; text-align: center; color: var(--ink-3); font-size: var(--fs-sm); }
 .palette__foot { display: flex; gap: var(--sp-4); padding: 10px 16px; border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--ink-3); }
 

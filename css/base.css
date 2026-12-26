@@ -72,6 +72,10 @@ p { margin: 0; text-wrap: pretty; }
 .serif { font-family: var(--font-serif); font-optical-sizing: auto; }
 .mono { font-family: var(--font-mono); font-feature-settings: "zero" 0; }
 .num, .tabular-nums { font-variant-numeric: tabular-nums; }
+/* Phiên âm cùng một phông ở mọi nơi (kể cả ô nhập) */
+.word__ipa, .flash__ipa, .ipa, .ipa--auto, .sw-ipa, .wp-chip, input[name="ipa"] { font-family: var(--font-ipa); }
+/* Be Vietnam Pro không có số cùng bề rộng: đồng hồ chạy dùng phông đơn cách để chữ số không rung */
+[data-exam-clock] { font-family: var(--font-mono); }
 .muted { color: var(--ink-3); }
 .subtle { color: var(--ink-2); }
 .small { font-size: var(--fs-sm); }
@@ -329,12 +333,14 @@ p { margin: 0; text-wrap: pretty; }
 
 /* ---------- Trang ---------- */
 
-.page { animation: page-in var(--dur-2) var(--ease-out) both; }
+/* Chế độ giữ "backwards", không phải "both": giữ "forwards" thì xong hiệu ứng trang vẫn mang transform, và mọi phần tử
+   position: fixed bên trong (thanh nghe, thanh dưới) bị neo theo trang thay vì theo cửa sổ. */
+.page { animation: page-in var(--dur-2) var(--ease-out) backwards; }
 @keyframes page-in {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
-.motion-in { animation: motion-in var(--dur-2) var(--ease-out) var(--stagger, 0ms) both; }
+.motion-in { animation: motion-in var(--dur-2) var(--ease-out) var(--stagger, 0ms) backwards; }
 @keyframes motion-in {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
@@ -432,6 +438,9 @@ p { margin: 0; text-wrap: pretty; }
   .save-state__label { display: none; }
   /* Chế độ tập trung: không có tab bar nên bỏ khoảng đệm dành cho nó */
   .is-focus .app-main { padding-bottom: calc(var(--sp-8) + env(safe-area-inset-bottom)); }
+  /* Bàn phím: nút đang chọn không được nằm dưới tab bar (cao khoảng 67 px). Tab bar ẩn thì không chừa. */
+  html { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  :root:has(body.is-focus) { scroll-padding-bottom: 0; }
 }
 
 @media (max-width: 640px) {

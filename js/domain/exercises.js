@@ -53,6 +53,38 @@
   /** Ngày tính hoạt động của bài đã làm: ngày làm xong, dữ liệu cũ thì lấy ngày giao. */
   const doneDay = (ex) => ex.doneAt || ex.date;
 
+  /**
+   * Khoá xếp "làm gần đây nhất": ngày làm, rồi giờ của lần làm cuối (hai đề cùng ngày thì đề làm sau đứng sau).
+   * `date` của bài là ngày giao hoặc ngày của gói đề nên không dùng để xếp.
+   */
+  function doneKey(ex) {
+    const runs = Array.isArray(ex.attempts) ? ex.attempts : [];
+    let at = '';
+    for (const a of runs) if (a && typeof a.at === 'string' && a.at > at) at = a.at;
+    return `${doneDay(ex) || ''} ${at}`;
+  }
+
+  /** Số phút ước tính cho bài đã làm mà không có thời gian đo được. */
+  const DEFAULT_EX_MIN = 10;
+  const ATTEMPT_CAP_MIN = 180;
+  const dayOfAt = (x) => { if (typeof x !== 'string') return ''; if (U.isISODate(x)) return x; const t = new Date(x); return Number.isNaN(t.getTime()) ? '' : U.toISO(t); };
+  /** Phút thật của một lần làm, có trần: đề để mở qua đêm không tính thành nhiều giờ (trần theo số câu, tối đa 3 giờ). */
+  function attemptMinutes(a) {
+    const sec = Number(a && a.seconds) || 0;
+    if (!(sec > 0)) return 0;
+    const cap = Math.min(ATTEMPT_CAP_MIN, Math.max(10, (Number(a.total) || 0) * 1.5));
+    return Math.min(sec / 60, cap);
+  }
+  /**
+   * Số phút học của một bài trong các ngày `inWin(iso)`: cộng thời gian thật của các lần làm rơi vào các ngày đó;
+   * không có lần nào đo được thì ước tính 10 phút như trước.
+   */
+  function studyMinutes(ex, inWin) {
+    let m = 0;
+    for (const a of Array.isArray(ex.attempts) ? ex.attempts : []) if (a && inWin(dayOfAt(a.at))) m += attemptMinutes(a);
+    return m > 0 ? m : DEFAULT_EX_MIN;
+  }
+
   /** % đúng; null khi chưa chấm (chưa có số câu đúng, vd. đề chưa có đáp án). */
   function accuracy(ex) {
     if (ex.kind === 'mock' && ex.listening != null && ex.reading != null && !ex.total) return null;
@@ -227,7 +259,7 @@
         out.push({ ...m, exercise: ex, scope: String(q && q.part != null ? q.part : ex.scope) });
       }
     }
-    return U.sortBy(out, (m) => m.exercise.date, -1);
+    return U.sortBy(out, (m) => doneKey(m.exercise), -1);
   }
 
   /** Lỗi còn đủ điều kiện đưa vào lượt ôn xoáy: chưa sửa và chưa bị huỷ vì đáp án đổi. */
@@ -254,7 +286,7 @@
       if (streak === 1 && m.drillLastAt && m.drillLastAt < today) return 2;
       return 3;
     };
-    list = [...list].sort((a, b) => rank(a) - rank(b) || (b.exercise.date || '').localeCompare(a.exercise.date || ''));
+    list = [...list].sort((a, b) => rank(a) - rank(b) || doneKey(b.exercise).localeCompare(doneKey(a.exercise)));
     if (limit != null) list = list.slice(0, Math.max(0, Number(limit) || 0));
     return list.map((m) => ({ ...m, question: m.qid ? (qById(m.exercise, m.qid) || null) : null }));
   }
@@ -392,7 +424,7 @@
   }
 
   TA.exercises = {
-    add, update, remove, get, doneDay, accuracy, mockTotal, mockTime, newMistake, allMistakes, mistakeCount, mistakeToCard, refreshCard,
+    add, update, remove, get, doneDay, doneKey, studyMinutes, accuracy, mockTotal, mockTime, newMistake, allMistakes, mistakeCount, mistakeToCard, refreshCard,
     mistakeDrillEligible, mistakeDrillQueue, recordMistakeDrill,
     qById, keyIdx, gradeOf, latestRun, staleCount, partStats, calibration, mocks, pending,
     optLabel, mistakeLabel, applyMistakes, voidMistakes, scoreOf, regrade,

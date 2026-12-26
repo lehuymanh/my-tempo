@@ -136,5 +136,38 @@
     };
   }
 
+  /**
+   * Ghi chữ vào ô nhập lớn (textarea) mà Ctrl Z vẫn lùi được một bước.
+   * Gán el.value hay setRangeText làm trình duyệt xoá lịch sử hoàn tác, nên chọn đoạn rồi chèn bằng
+   * execCommand('insertText'); không chạy được thì mới ghi thẳng và tự bắn sự kiện input.
+   * replaceRange(el, start, end, text, { selStart, selEnd }): thay [start, end) bằng text, chọn lại [selStart, selEnd]
+   * (vị trí tính trong chuỗi mới; mặc định con trỏ nằm sau chữ vừa chèn).
+   */
+  function replaceRange(el, start, end, text, opts = {}) {
+    if (!el) return false;
+    const before = String(el.value);
+    const s = Math.max(0, Math.min(start, before.length));
+    const e = Math.max(s, Math.min(end, before.length));
+    const want = before.slice(0, s) + text + before.slice(e);
+    const selStart = opts.selStart == null ? s + text.length : opts.selStart;
+    const selEnd = opts.selEnd == null ? selStart : opts.selEnd;
+    let done = false;
+    try {
+      if (typeof el.focus === 'function') el.focus();
+      if (typeof el.setSelectionRange === 'function' && typeof document !== 'undefined' && typeof document.execCommand === 'function'
+        && document.activeElement === el) {
+        el.setSelectionRange(s, e);
+        done = document.execCommand('insertText', false, text) && el.value === want;
+      }
+    } catch { done = false; }
+    if (!done && el.value !== want) {
+      el.value = want;
+      if (typeof el.dispatchEvent === 'function' && typeof Event === 'function') el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (typeof el.setSelectionRange === 'function') el.setSelectionRange(selStart, selEnd);
+    return true;
+  }
+
   TA.quickNote = { render, bind };
+  TA.textEdit = { replaceRange };
 })(window.TA);
