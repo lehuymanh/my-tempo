@@ -524,6 +524,8 @@
           </form>
         </section>
 
+        ${TA.alarm ? TA.alarm.section() : ''}
+
         <section class="settings-section" id="on-tap">
           <div><h2>Ôn tập</h2><p class="muted">FSRS-6 ước lượng khả năng nhớ của từng thẻ và hẹn ôn khi khả năng nhớ giảm tới mục tiêu. Giới hạn thẻ mới mỗi ngày giúp khối lượng ôn không dồn lên quá sức.</p></div>
           <form class="form-grid" data-form="review" novalidate>
@@ -637,6 +639,7 @@
       if (TA.sw && TA.sw.enabled && TA.swGrade && typeof TA.swGrade.mountSwSettings === 'function') {
         TA.swGrade.mountSwSettings(root.querySelector('[data-sw-ai-slot]'), root.querySelector('[data-sw-settings-slot]'), ctx);
       }
+      if (TA.alarm) TA.alarm.mount(root, ctx);
       ctx.on('click', '[data-ai-refresh]', () => { aiRows = null; updateAiSlot(); loadAiRows(updateAiSlot); });
       ctx.on('click', '[data-ai-apply]', async (e, b) => {
         b.disabled = true;
