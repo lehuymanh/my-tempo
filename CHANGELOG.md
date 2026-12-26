@@ -90,7 +90,7 @@ Thử từng trang với video và bài làm thật trên Windows, rồi sửa n
 - **Chép chính tả với video YouTube:** hết báo nhầm "Trình phát YouTube chưa sẵn sàng sau 10 giây" trong khi video vẫn chạy được. Mạng đứt giữa bài thì Nhịp nói rõ, có mạng lại tự tải và phát lại câu đang nghe.
 - **Chép chính tả dừng đúng cuối câu:** bấm phát ngay trên khung video, bằng phím phát hay tai nghe thì video cũng chỉ chạy trong câu đang chép rồi tự dừng. Đang dừng giữa câu thì nghe tiếp chỗ đó, hết câu thì nghe lại từ đầu câu.
 - **Chuyển trang không còn chờ hiệu ứng:** máy vẽ hình chậm thì sau 1/4 giây trang mới hiện luôn, thay vì trang cũ đứng im.
-- **Lật thẻ ôn, chữ đứng yên:** đáp án mọc xuống phía dưới, từ không nhảy chỗ. Giữ phím hoặc bấm dội Space, Enter sau khi lật không chấm nhầm thẻ; chấm bằng phím số hoặc bấm nút. Màn laptop thấp thì thanh chấm không đè lên thẻ.
+- **Lật thẻ ôn, chữ đứng yên:** đáp án mọc xuống phía dưới, từ không nhảy chỗ. Giữ phím hoặc bấm dội Space, Enter sau khi lật không chấm nhầm thẻ; chấm bằng phím số hoặc bấm nút. Màn laptop thấp thì thẻ gọn lại, thanh chấm che đáp án ít hơn.
 - **Mở trang là ở đúng chỗ ngay,** không cuộn trượt từ trên xuống; chỉ mục lục trong cùng trang mới trượt nhẹ. Trong phòng thi và phòng luyện, thông báo cũng không chuyển động.
 - **Đánh dấu video Speaking:** khung video và nút tua luôn ở trong tầm mắt khi bạn cuộn tới danh sách câu.
 - **Luyện câu ở Nói & Viết** bắt đầu với chưa chọn câu nào, không phải bỏ chọn cả đề. Đề sẵn sàng xếp trước đề nháp; sang câu mới thì trang về đầu; thanh trên của phòng Writing gọn lại một nửa ở cửa sổ hẹp.

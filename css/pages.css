@@ -749,6 +749,12 @@
   .review-shell .flash:not(.flash--anchored) { padding-top: var(--sp-6); }
   .review-shell .grades { margin-top: var(--sp-3); }
 }
+/* Trình duyệt trên laptop 1366x768 chỉ còn khoảng 650 px: từ đứng cao hơn để lật xong đáp án ít bị thanh chấm che */
+@media (max-height: 720px) {
+  .review-shell .flash { min-height: 212px; }
+}
+/* Lật xong tiêu điểm nghỉ ở chính thẻ (không phải nút bấm): không vẽ viền quanh cả thẻ, Tab kế tiếp vẫn có viền ở nút */
+.flash:focus, .flash:focus-visible { outline: none; }
 .flash__term { font-family: var(--font-serif); font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; }
 .flash__prompt { font-size: var(--fs-xl); font-weight: 500; line-height: 1.35; max-width: 30ch; }
 .flash__sub { color: var(--ink-3); font-size: var(--fs-sm); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
