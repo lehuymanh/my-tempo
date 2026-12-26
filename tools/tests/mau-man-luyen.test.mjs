@@ -247,3 +247,34 @@ test('MAU-LUYEN-6: thẻ .exam mang data-exam đúng chế độ; class của th
   assert.match(luyen, /<div class="exam is-running" data-exam="luyen">/);
   assert.match(that, /<div class="exam is-running" data-exam="that">/);
 });
+
+// ---------- 8. màn Đáp án Part / Review: câu đúng, câu sai có nền và viền riêng ----------
+const TINT = 12; // % màu nhấn pha vào nền khung (khớp color-mix trong css/exam.css)
+
+test('MAU-LUYEN-8a: css/exam.css có luật riêng .option.is-correct / .is-wrong đứng SAU .exam .option, bằng token --exam-*', () => {
+  const base = EXAM_CSS.indexOf('\n.exam .option { padding');
+  const good = EXAM_CSS.indexOf('.exam .exam-answer__opts .option.is-correct {');
+  const bad = EXAM_CSS.indexOf('.exam .exam-answer__opts .option.is-wrong {');
+  assert.ok(base > 0 && good > base && bad > base, 'luật câu đúng/sai phải đứng sau .exam .option (cùng độ ưu tiên thì luật sau thắng)');
+  const rule = (at) => EXAM_CSS.slice(at, EXAM_CSS.indexOf('}', at));
+  assert.match(rule(good), /border-color:\s*var\(--exam-mark\)/);
+  assert.match(rule(good), /background:[^;]*var\(--exam-mark\)[^;]*var\(--exam-bg\)/);
+  assert.match(rule(bad), /border-color:\s*var\(--exam-warn\)/);
+  assert.match(rule(bad), /background:[^;]*var\(--exam-warn\)[^;]*var\(--exam-bg\)/);
+  // di chuột không được đè mất viền màu của câu đúng/sai (luật hover của .exam .option có độ ưu tiên 0,4,0)
+  assert.doesNotMatch(rule(good) + rule(bad), /:hover/);
+});
+
+for (const mode of ['sang', 'toi']) for (const luyen of [true, false]) {
+  test(`MAU-LUYEN-8b (${mode}, ${luyen ? 'Luyện' : 'Thi thật'}): chữ trên nền câu đúng/sai đủ 4,5:1 và viền đủ 3:1 so với khung`, () => {
+    const P = palette(mode, luyen);
+    const ink = P.solid('--exam-ink');
+    const mixOn = (name) => { const c = P.solid(name); const a = TINT / 100; return over(c, P.bg, a); };
+    for (const name of ['--exam-mark', '--exam-warn']) {
+      const bg = mixOn(name);
+      assert.ok(ratio(ink, bg) >= 4.5, `${name}: chữ ${ratio(ink, bg).toFixed(2)}:1 trên nền pha`);
+      assert.ok(ratio(P.solid(name), P.bg) >= 3, `${name}: viền ${ratio(P.solid(name), P.bg).toFixed(2)}:1 so với khung`);
+      assert.ok(ratio(bg, P.bg) > 1.03, `${name}: nền pha phải khác nền khung (nhìn thấy được)`);
+    }
+  });
+}

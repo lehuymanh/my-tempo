@@ -178,6 +178,10 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
 }
 .exam .option:active { transform: none; }
 .exam .option__key { width: 30px; height: 30px; border: 2px solid var(--exam-ink-2); border-radius: 50%; background: transparent; color: var(--exam-ink); }
+/* Màn Đáp án Part và Review: câu đúng viền xanh, câu sai viền đỏ, nền pha nhẹ 12% vào nền khung. Phải đứng sau `.exam .option` (cùng độ ưu tiên với
+   .option.is-correct của pages.css nên luật sau thắng) và đủ nặng để :hover của .exam .option không đè viền (0,4,0). Chữ vẫn --exam-ink: ≥ 4,5:1 trên nền pha (mau-man-luyen.test). */
+.exam .exam-answer__opts .option.is-correct { border-color: var(--exam-mark); background: color-mix(in srgb, var(--exam-mark) 12%, var(--exam-bg)); }
+.exam .exam-answer__opts .option.is-wrong { border-color: var(--exam-warn); background: color-mix(in srgb, var(--exam-warn) 12%, var(--exam-bg)); }
 /* Ô đáp án trong phòng thi như máy thật: vòng tròn chọn, rồi (A)–(D), rồi chữ */
 .exam-options .option { align-items: center; min-height: 44px; padding: 8px 14px; border-radius: var(--r-sm); }
 .exam-options .option::before {
