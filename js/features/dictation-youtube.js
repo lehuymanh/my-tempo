@@ -17,8 +17,10 @@
  *
  * Phát một câu: setPlaybackRate (mức gần nhất trong availablePlaybackRates: YouTube không có 0,6×, 0,8×) → seekTo(start) → playVideo;
  * dừng ở end theo currentTime của infoDelivery cộng một hẹn giờ tính từ lần nhận currentTime gần nhất (tin cũ từ trước lệnh tua bị bỏ).
+ * Đang chép một câu (setRange) mà người học bấm phát trên khung video: cũng chỉ chạy trong câu đó rồi tự dừng.
  * Lỗi: onError (2, 5, 100, 101/150 cấm nhúng, 153) hoặc không có onReady sau 10 giây → dòng báo lỗi tiếng Việt dưới khung, nút
- * "Thử lại" (data-yt-retry, trang gắn vào retry()) và liên kết "Mở trên YouTube"; trang không treo.
+ * "Thử lại" (data-yt-retry, trang gắn vào retry()) và liên kết "Mở trên YouTube"; trang không treo. Kẹt ở "đang tải" quá 8 giây
+ * (rớt mạng giữa bài: trình phát không báo lỗi và không tự chạy lại) → dòng nhắc kèm "Thử lại"; có mạng lại thì tự tải lại.
  *
  * Giữ iframe qua các lần vẽ lại trang: trước khi vẽ lại (ctx.cleanup) trang gọi park(): khung được chuyển vào một phần tử ẩn ngoài
  * vùng trang bằng moveBefore (Chrome, Edge 133+: di chuyển mà không tải lại iframe), rồi attach(box) đưa về chỗ mới. Trình duyệt chưa
@@ -38,7 +40,9 @@
   const ORIGIN = 'https://www.youtube-nocookie.com';
   const READY_TIMEOUT = 10000;        // ms: không có onReady sau mức này thì báo lỗi, không treo trang
   const LISTEN_EVERY = 250;           // ms: gửi lại "listening" tới khi có onReady (như iframe_api)
+  const LISTEN_SLOW = 2000;           // ms: đã báo chờ quá lâu thì vẫn hỏi, thưa hơn: mạng chậm tải xong là lỗi tự gỡ
   const START_TIMEOUT = 5000;         // ms: đã ra lệnh phát mà chưa thấy phát (cũng không đang tải) thì nhắc bấm vào khung
+  const SLOW_TIMEOUT = 8000;          // ms: kẹt ở "đang tải" lâu mức này thì báo kèm Thử lại (rớt mạng: trình phát kẹt mãi, không báo lỗi)
   const TICK = 200;                   // ms: báo thời gian ước tính khi đang phát (màn Đánh dấu câu)
   const MAX_MESSAGE = 2 * 1024 * 1024;   // ký tự: tin dài hơn bị bỏ (initialDelivery thường vài chục KB)
   const MAX_EXTRAPOLATE = 1.5;        // giây: thời gian ước tính không vượt quá mức này tính từ lần nhận currentTime gần nhất
@@ -49,8 +53,8 @@
     2: 'Mã video không hợp lệ: kiểm tra lại địa chỉ đã dán.',
     5: 'Trình phát YouTube không phát được video này trên trình duyệt (lỗi HTML5). Bấm Thử lại, hoặc tải lại trang.',
     100: 'Không tìm thấy video: video đã bị xoá, để riêng tư hoặc không tồn tại.',
-    101: 'Chủ video không cho phát trên trang khác (cấm nhúng): video này chỉ xem được trên YouTube, không chép chính tả trong Nhịp được.',
-    150: 'Chủ video không cho phát trên trang khác (cấm nhúng): video này chỉ xem được trên YouTube, không chép chính tả trong Nhịp được.',
+    101: 'YouTube không cho phát video này ở đây: chủ video cấm nhúng, video không còn, hoặc YouTube tạm từ chối. Bấm Thử lại; vẫn vậy thì video này chỉ xem được trên YouTube.',
+    150: 'YouTube không cho phát video này ở đây: chủ video cấm nhúng, video không còn, hoặc YouTube tạm từ chối. Bấm Thử lại; vẫn vậy thì video này chỉ xem được trên YouTube.',
     153: 'YouTube từ chối trình phát nhúng (lỗi 153: thiếu địa chỉ trang nhúng). Mở Nhịp bằng biểu tượng Nhịp TOEIC (http://127.0.0.1), không mở index.html.',
     timeout: `Trình phát YouTube chưa sẵn sàng sau ${READY_TIMEOUT / 1000} giây: máy có thể đang không có mạng, mạng chặn YouTube, hoặc video không còn.`,
   };
@@ -154,7 +158,7 @@
 
   /**
    * Bộ điều khiển một trình phát nhúng cho video `videoId` (null khi mã sai hoặc chưa được phép tạo iframe). opts.onEvent(kind, ctl):
-   * 'ready' | 'play' | 'stop' | 'error' | 'stalled' | 'state' | 'info'; thời gian: media.addEventListener('timeupdate').
+   * 'ready' | 'play' | 'stop' | 'error' | 'stalled' | 'slow' | 'state' | 'info'; thời gian: media.addEventListener('timeupdate').
    * Iframe chỉ được tạo ở lần attach(box) đầu tiên.
    */
   function create(videoId, opts = {}) {
@@ -165,8 +169,13 @@
     const timeFns = new Set();
     if (typeof opts.onEvent === 'function') listeners.add(opts.onEvent);
     let wrap = null, frame = null, iframe = null, statusEl = null;
-    let listenTimer = 0, readyTimer = 0, stopTimer = 0, startTimer = 0, ticker = 0;
+    let listenTimer = 0, readyTimer = 0, stopTimer = 0, startTimer = 0, slowTimer = 0, ticker = 0;
     let seg = null, started = false, pending = null, destroyed = false, fresh = true;
+    let last = null;           // lệnh phát gần nhất: Thử lại lúc đang kẹt thì phát tiếp lệnh này
+    let retried = false;       // đã tự tải lại một lần vì YouTube từ chối (phát được thì tính lại từ đầu)
+    let rested = false;        // trình phát đã thật sự dừng kể từ lần Nhịp phát gần nhất
+    let loaded = false;        // trang nhúng hiện tại đã bắn "load"
+    let asking = false;        // vừa có "load" lúc trình phát đã sẵn sàng: đang hỏi xem vẫn trang cũ hay trang mới
 
     const ctl = {
       videoId, id: ++channel,
@@ -174,9 +183,11 @@
       error: null,             // { code, text }
       playing: false,          // đang phát theo lệnh của Nhịp (một câu, hoặc liền khi đánh dấu câu)
       stalled: false,
+      slow: false,             // đang phát mà kẹt ở "đang tải" quá SLOW_TIMEOUT
       state: null,             // playerState gần nhất: -1 chưa phát, 0 hết, 1 đang phát, 2 dừng, 3 đang tải, 5 đã nạp
       time: 0, timeAt: 0,      // currentTime gần nhất (giây) và lúc nhận (env.now(), ms)
       rate: 1, wanted: 1, rates: [], duration: null,
+      range: null,             // { from, stopAt, rate }: câu đang chép; bấm phát trên khung thì chỉ chạy trong khoảng này
       get iframe() { return iframe; },
       get wrap() { return wrap; },
     };
@@ -205,7 +216,12 @@
           <div class="row-wrap"><button type="button" class="btn btn--sm" data-yt-retry>${TA.icon('repeat')}Thử lại</button>
           <a class="btn btn--sm btn--ghost" href="${U.safeUrl(watchUrl(videoId))}" target="_blank" rel="noopener noreferrer">${TA.icon('arrow-up-right')}Mở trên YouTube</a></div></div>`;
       }
-      if (ctl.stalled) return html`<p class="xs muted">${TA.icon('info')}<span>Video chưa phát: trình duyệt có thể chặn tự phát. Bấm nút phát trên khung video một lần, rồi bấm Nghe lại.</span></p>`;
+      if (ctl.stalled || ctl.slow) {
+        return html`<div class="dict-yt__error"><p class="small">${TA.icon('alert')}<span>${ctl.stalled
+          ? 'Video chưa phát: trình duyệt có thể chặn tự phát, hoặc mạng chậm. Bấm nút phát ngay trên khung video, hoặc bấm Thử lại để tải lại video.'
+          : 'Video tải lâu quá, có thể mạng vừa bị đứt. Đợi thêm một chút, hoặc bấm Thử lại để tải lại video và nghe lại câu này.'}</span></p>
+          <div class="row-wrap"><button type="button" class="btn btn--sm" data-yt-retry>${TA.icon('repeat')}Thử lại</button></div></div>`;
+      }
       if (ctl.status === 'ready' && ctl.playing && Math.abs(ctl.rate - ctl.wanted) > 0.001) {
         return html`<p class="xs muted">Tốc độ ${fmt(ctl.rate)}×: YouTube không có ${fmt(ctl.wanted)}×, dùng mức gần nhất.</p>`;
       }
@@ -219,27 +235,38 @@
     function setStatus(s) { ctl.status = s; paint(); }
 
     // ----- Bắt tay: "listening" tới khi có onReady; không có thì báo lỗi sau READY_TIMEOUT -----
-    function stopHandshake() { listenTimer = clear(listenTimer, true); readyTimer = clear(readyTimer); }
+    // Mỗi trang nhúng chỉ gửi onReady một lần, thường TRƯỚC khi iframe bắn "load"; hỏi thêm thì trả lời "alreadyInitialized".
+    function stopHandshake() { listenTimer = clear(listenTimer, true); readyTimer = clear(readyTimer); asking = false; }
+    const listen = (every) => { post({ event: 'listening' }); listenTimer = env.setInterval(() => post({ event: 'listening' }), every); };
     function startHandshake() {
       stopHandshake();
       ctl.error = null;
       setStatus('loading');
-      post({ event: 'listening' });
-      listenTimer = env.setInterval(() => post({ event: 'listening' }), LISTEN_EVERY);
+      listen(LISTEN_EVERY);
       readyTimer = env.setTimeout(() => { readyTimer = 0; if (ctl.status !== 'ready') fail('timeout'); }, READY_TIMEOUT);
     }
     /** iframe vừa (hoặc sắp) tải lại: trạng thái cũ của trình phát không còn, câu đang phát bỏ, bắt tay lại. */
     function restart() {
+      loaded = false;
+      forget();
+      startHandshake();
+    }
+    /** Quên trạng thái của trang nhúng cũ; câu đang phát coi như dừng. */
+    function forget() {
       reset();
       if (ctl.playing) { ctl.playing = false; emit('stop'); }
       ctl.state = null;
-      startHandshake();
     }
+    const waiting = () => ctl.status === 'loading' || !!(ctl.error && ctl.error.code === 'timeout');
     function ready() {
+      const again = asking;
       stopHandshake();
-      if (ctl.status === 'ready') return;   // onReady lặp lại (trả lời các "listening" còn trên đường): đã bắt tay
-      // Lỗi trình phát đã báo (cấm nhúng, không có video…) giữ nguyên tới khi Thử lại; chỉ lỗi "chờ quá lâu" được onReady muộn gỡ
-      if (ctl.error && ctl.error.code !== 'timeout') return;
+      if (!waiting()) {
+        // Đã bắt tay, hoặc lỗi trình phát đã báo (cấm nhúng, không có video…; giữ nguyên tới khi Thử lại): onReady lặp lại thì bỏ qua.
+        // Riêng onReady trả lời lần hỏi sau "load" là của trang mới (iframe tự tải lại): trạng thái cũ không còn, nhận lại từ đầu.
+        if (!again) return;
+        forget();
+      }
       ctl.error = null;
       setStatus('ready');
       for (const ev of ['onStateChange', 'onError', 'onPlaybackRateChange', 'onApiChange']) command('addEventListener', [ev]);
@@ -248,8 +275,16 @@
       emit('ready');
       if (pending) { const p = pending; pending = null; p.run(); }
     }
+    /** "alreadyInitialized": trang nhúng này đã bắt tay rồi. Lúc đang đổi trang (chưa có "load") thì đó là lời của trang cũ, bỏ qua. */
+    function already() {
+      if (!loaded) return;
+      if (waiting()) ready(); else stopHandshake();
+    }
     function fail(code) {
+      // YouTube có lúc từ chối tạm (150) rồi tải lại thì phát được: tự tải lại một lần trước khi báo
+      if ((code === 101 || code === 150) && !retried) { retried = true; ctl.retry(); return; }
       stopHandshake();
+      if (code === 'timeout') listen(LISTEN_SLOW);
       ctl.error = { code, text: errorText(code) };
       if (pending) { const p = pending; pending = null; p.resolve(false); }
       reset();
@@ -274,19 +309,37 @@
       stopTicker();
       seg = null;
       started = false;
+      flowing();
       if (ctl.stalled) { ctl.stalled = false; paint(); }
       if (pending) { const p = pending; pending = null; p.resolve(true); }   // lệnh cũ bị lệnh mới thay
     }
     /** Hết câu (hoặc người học tự dừng trên khung): sendPause khi Nhịp tự dừng. */
     function finish(sendPause) {
+      last = null;
       if (sendPause) command('pauseVideo');
       stopTimer = clear(stopTimer);
       startTimer = clear(startTimer);
       stopTicker();
       seg = null;
       started = false;
+      flowing();
       if (ctl.playing) { ctl.playing = false; paint(); emit('stop'); }
     }
+    /** Video đang chạy (hoặc đã dừng): thôi canh, gỡ dòng "tải lâu". */
+    function flowing() {
+      slowTimer = clear(slowTimer);
+      if (ctl.slow) { ctl.slow = false; paint(); }
+    }
+    /** Đang phát mà trình phát chuyển sang "đang tải": kẹt quá lâu thì báo. */
+    function watchSlow() {
+      if (slowTimer || ctl.slow || !ctl.playing) return;
+      slowTimer = env.setTimeout(() => {
+        slowTimer = 0;
+        if (ctl.playing && ctl.state === 3 && ctl.status === 'ready') { ctl.slow = true; paint(); emit('slow'); }
+      }, SLOW_TIMEOUT);
+    }
+    /** Có mạng lại lúc đang kẹt: trình phát không tự chạy tiếp, nên tải lại. */
+    function onOnline() { if (!destroyed && (ctl.slow || ctl.stalled)) ctl.retry(); }
     /** Hẹn giờ dừng tính từ vị trí t (giây) vừa biết, theo tốc độ đang phát. */
     function scheduleStop(t) {
       stopTimer = clear(stopTimer);
@@ -310,12 +363,36 @@
       return Math.round(t * 1000) / 1000;
     }
 
+    /**
+     * Người học bấm phát ngay trên khung video (không qua nút của Nhịp) lúc đang chép một câu: đang ở giữa câu thì nghe tiếp từ đó,
+     * còn ở cuối câu hoặc ngoài câu thì nghe từ đầu câu. Cách nào cũng tự dừng ở cuối câu, không chạy sang câu sau (lộ câu sau).
+     * Chỉ nhận khi trình phát đã thật sự dừng (rested): tin "đang phát" còn trên đường lúc Nhịp vừa cho dừng thì không tính.
+     */
+    function adopt() {
+      const { from, stopAt, rate } = ctl.range;
+      if (!shown() || ctl.status !== 'ready') return;
+      if (ctl.time < from - 0.3 || ctl.time >= stopAt - 0.3) { ctl.play(from, stopAt, rate); return; }
+      reset();
+      seg = { from: ctl.time, stopAt, window: Infinity, confirmed: true };
+      started = true;
+      rested = false;
+      ctl.playing = true;
+      ctl.timeAt = env.now();
+      last = () => ctl.play(from, stopAt, rate);
+      scheduleStop(ctl.time);
+      startTicker();
+      emit('play');
+    }
+
     function setState(v) {
       const was = ctl.state;
       ctl.state = v;
       if (v === 1 || v === 5) disableCaptions();
       if (v === 1) {
-        if (ctl.playing) {
+        retried = false;
+        flowing();
+        if (!ctl.playing && ctl.range && rested) adopt();
+        else if (ctl.playing) {
           started = true;
           startTimer = clear(startTimer);
           if (ctl.stalled) { ctl.stalled = false; paint(); }
@@ -328,9 +405,11 @@
         }
       } else if (v === 3) {
         stopTimer = clear(stopTimer);   // đang tải: thời gian không trôi, hẹn lại khi phát tiếp
+        watchSlow();
       } else if ((v === 0 || v === 2) && ctl.playing && started) {
         finish(false);   // hết video, hoặc người học bấm dừng trên khung (tin dừng cũ trước lệnh phát mới bị bỏ: started còn false)
       }
+      if (!ctl.playing && v !== 1 && v !== 3) rested = true;
       emit('state');
     }
     function onTime(t) {
@@ -351,6 +430,7 @@
       if (Array.isArray(x.availablePlaybackRates)) { const r = cleanRates(x.availablePlaybackRates); if (r.length) ctl.rates = r; }
       if (isRate(x.playbackRate)) ctl.rate = x.playbackRate;
       if (isNum(x.duration) && x.duration > 0 && x.duration < 1e6) ctl.duration = x.duration;
+      if (!ctl.playing && isNum(x.currentTime) && x.currentTime >= 0) ctl.time = x.currentTime;   // tua trên khung rồi mới phát: biết chỗ mới trước
       if (isState(x.playerState)) setState(x.playerState);
       if (isNum(x.currentTime) && x.currentTime >= 0 && x.currentTime < 1e6) onTime(x.currentTime);
       emit('info');
@@ -367,6 +447,7 @@
       if (!isObj(d) || typeof d.event !== 'string') return;
       switch (d.event) {
         case 'onReady': ready(); break;
+        case 'alreadyInitialized': already(); break;
         case 'initialDelivery': case 'infoDelivery': info(d.info); break;
         case 'onStateChange': if (isState(d.info)) setState(d.info); break;
         case 'onError': if (d.info == null || isNum(d.info) || typeof d.info === 'string') fail(isNum(d.info) ? d.info : String(d.info ?? '').slice(0, 20)); break;
@@ -377,8 +458,14 @@
     }
     function onLoad() {
       if (destroyed) return;
-      if (ctl.status === 'ready' || ctl.status === 'error') restart();   // iframe tải lại (thử lại, chuyển chỗ không giữ được trạng thái)
-      else post({ event: 'listening' });
+      loaded = true;
+      if (waiting()) { post({ event: 'listening' }); return; }
+      // Đã sẵn sàng (hoặc đã báo lỗi của video) rồi mới tới "load": thường vẫn là trang đó, nên giữ nguyên và hỏi lại một câu.
+      // Bắt tay lại từ đầu ở đây sẽ chờ một onReady không bao giờ tới, rồi báo nhầm là mất mạng.
+      stopHandshake();
+      listen(LISTEN_EVERY);
+      asking = true;
+      readyTimer = env.setTimeout(stopHandshake, READY_TIMEOUT);
     }
 
     function build(doc) {
@@ -402,6 +489,7 @@
       wrap.appendChild(frame);
       wrap.appendChild(statusEl);
       win.addEventListener('message', onMessage);
+      win.addEventListener('online', onOnline);
     }
 
     /** Gắn khung vào box của trang (tạo iframe ở lần đầu, khi vẫn được phép). Trả về true khi khung đã nằm trong box. */
@@ -450,6 +538,7 @@
     ctl.play = function play(from, stopAt, rate = 1) {
       if (destroyed || !shown() || !isNum(from) || !isNum(stopAt) || !(stopAt > from)) return Promise.resolve(false);
       reset();
+      last = () => ctl.play(from, stopAt, rate);
       return whenReady(() => {
         disableCaptions();
         setRate(rate);
@@ -461,6 +550,8 @@
         ctl.time = start;
         ctl.timeAt = env.now();
         ctl.playing = true;
+        rested = false;
+        if (ctl.state === 3) watchSlow();   // còn kẹt từ câu trước: trạng thái không đổi nên không có tin mới
         armStart();
         paint();
         emit('play');
@@ -470,12 +561,15 @@
     ctl.playAll = function playAll(from) {
       if (destroyed || !shown()) return Promise.resolve(false);
       reset();
+      last = () => ctl.playAll(estimate());
       return whenReady(() => {
         disableCaptions();
         setRate(1);
         if (isNum(from)) { const t = Math.max(0, from); command('seekTo', [t, true]); ctl.time = t; ctl.timeAt = env.now(); }
         command('playVideo');
         ctl.playing = true;
+        rested = false;
+        if (ctl.state === 3) watchSlow();
         armStart();
         startTicker();
         paint();
@@ -486,6 +580,7 @@
     ctl.halt = function halt() {
       const was = ctl.playing;
       reset();
+      last = null;
       if (destroyed) return;
       if (was || ctl.state === 1 || ctl.state === 3) command('pauseVideo');
       if (was) { ctl.playing = false; paint(); emit('stop'); }
@@ -503,11 +598,17 @@
       return true;
     };
     ctl.currentTime = estimate;
-    /** Tải lại trình phát (nút Thử lại). */
+    /** Khoảng của câu đang chép ({ from, stopAt, rate }; null: khung chạy tự do, như màn giới thiệu và Đánh dấu câu). */
+    ctl.setRange = function setRange(x) {
+      ctl.range = x && isNum(x.from) && isNum(x.stopAt) && x.stopAt > x.from ? { from: Math.max(0, x.from), stopAt: x.stopAt, rate: isRate(x.rate) ? x.rate : 1 } : null;
+    };
+    /** Tải lại trình phát (nút Thử lại, có mạng lại lúc đang kẹt). Lệnh phát chưa xong (kẹt, lỗi, chờ quá lâu) thì tải xong phát lại. */
     ctl.retry = function retry() {
       if (destroyed || !iframe) return false;
+      const again = last;
       iframe.setAttribute('src', embedUrl(videoId, env.origin()));
       restart();
+      if (again) again();
       return true;
     };
     ctl.on = function on(fn) { if (typeof fn === 'function') listeners.add(fn); return () => listeners.delete(fn); };
@@ -522,6 +623,7 @@
       stopTicker();
       if (pending) { const p = pending; pending = null; p.resolve(false); }
       win.removeEventListener('message', onMessage);
+      win.removeEventListener('online', onOnline);
       if (iframe) iframe.removeEventListener('load', onLoad);
       if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
       wrap = frame = iframe = statusEl = null;
@@ -546,7 +648,7 @@
   }
 
   TA.dictationYoutube = {
-    ORIGIN, READY_TIMEOUT, LISTEN_EVERY, START_TIMEOUT, CONSENT_TEXT, ERRORS,
+    ORIGIN, READY_TIMEOUT, LISTEN_EVERY, START_TIMEOUT, SLOW_TIMEOUT, CONSENT_TEXT, ERRORS,
     env, create, canEmbed, gate, setConsent, embedUrl, watchUrl, nearestRate, errorText, moveInto,
   };
 })(window.TA);
