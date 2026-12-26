@@ -49,6 +49,8 @@
   }
   // Giải mã URL an toàn: '%' lẻ (vd. #/vocab?q=50%) giữ nguyên thay vì làm sập router
   const safe = (fn, s) => { try { return fn(s); } catch { return s; } };
+  // Cuộn do người học bấm trong trang: trượt khi được phép; đổi trang, Back và vẽ lại về chỗ ngay (không dùng cái này)
+  const scrollBehavior = () => (TA.motion && TA.motion.scrollBehavior ? TA.motion.scrollBehavior() : 'auto');
 
   async function confirmLeave(msg) {
     const opts = (msg && typeof msg === 'object')
@@ -254,7 +256,7 @@
       if (keepScroll || sameRoute) window.scrollTo(0, scrollY);
       else window.scrollTo(0, 0);
       if (anchor && !keepScroll) {
-        requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+        requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: sameRoute ? scrollBehavior() : 'auto', block: 'start' }));   // liên kết mục lục cùng trang trượt; đổi trang tới ngay
       }
 
       // Tiêu điểm: cùng điều khiển cũ → [data-autofocus] → chính vùng nội dung (tabindex=-1).
@@ -367,7 +369,7 @@
     if (!t) return;
     if (!t.matches('a[href], button, input, select, textarea, [tabindex]')) t.setAttribute('tabindex', '-1');
     t.focus({ preventScroll: true });
-    t.scrollIntoView({ block: 'start' });
+    t.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
   }
 
   function start(el) {

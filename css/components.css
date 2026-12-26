@@ -562,7 +562,7 @@ a.list-item:hover { text-decoration: none; }
 /* Bảng nhiều cột (Bài tập, Bảng điểm thi thử) thành danh sách thẻ khi màn hẹp, để cột chính và nút không nằm ngoài khung nhìn.
    Dùng: class "table--cards" trên <table>; ô chính (tên bài) class "td-main", ô nút class "td-act"; các ô số liệu có data-label
    (nhãn nhỏ hiện trước giá trị); ô chưa có giá trị thì thêm data-empty để ẩn. Hàng tiêu đề chỉ ẩn khỏi mắt, trình đọc màn hình vẫn đọc được. */
-@media (max-width: 640px) {
+@media (max-width: 1040px) {
   .table.table--cards, .table--cards tbody { display: block; }
   .table--cards thead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .table--cards tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); padding: var(--sp-3) 0; border-bottom: 1px solid var(--line); }
@@ -722,7 +722,10 @@ dialog:not([open]) { opacity: 0; transform: translateY(8px) scale(0.98); }
 dialog:not([open])::backdrop { opacity: 0; }
 /* Đang thi, trong phòng luyện: mọi thứ đứng yên (Q4) */
 body:has(.exam.is-running, .sw-room) dialog,
-body:has(.exam.is-running, .sw-room) dialog::backdrop { animation: none; transition: none; }
+body:has(.exam.is-running, .sw-room) dialog::backdrop,
+body:has(.exam.is-running, .sw-room) .toast,
+body:has(.exam.is-running, .sw-room) .panel,
+body:has(.exam.is-running, .sw-room) .overlay { animation: none; transition: none; }
 @keyframes dialog-in { from { transform: translateY(8px) scale(0.98); opacity: 0; } }
 .dialog__body { padding: var(--sp-6); }
 .dialog__title { font-size: var(--fs-lg); font-weight: 600; margin-bottom: var(--sp-2); }

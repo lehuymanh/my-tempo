@@ -636,6 +636,51 @@ test('Trình phát YouTube: bấm phát ngay trên khung video thì chỉ chạy
   assert.equal(A.clock.pending, 0);
 });
 
+test('Trình phát YouTube: onReady lặp lại sau "load" lúc đang nghe câu: video bị dừng, không để chạy tự do qua cuối câu', async () => {
+  const A = loadApp({ consent: true });
+  const y = A.Y.create(VID);
+  y.attach(A.doc.box());
+  const cmds = (n) => funcs(A.sent().slice(n)).filter((c) => ['seekTo', 'playVideo', 'pauseVideo'].includes(c[0]));
+  A.say({ event: 'onReady' });
+  A.say({ event: 'onStateChange', info: 5 });
+  y.play(10, 12, 1);
+  await settle();
+  A.say({ event: 'onStateChange', info: 1 });
+  assert.equal(y.playing, true);
+  const n = A.sent().length;
+  A.player().dispatch('load');   // "load" tới lúc đang nghe: Nhịp hỏi lại xem còn là trang cũ không
+  A.say({ event: 'onReady' });   // và nhận onReady (thay vì alreadyInitialized)
+  A.clock.advance(5000);
+  assert.deepEqual([y.playing, cmds(n)], [false, [['pauseVideo']]], 'đã quên câu thì phải dừng video, không để nó chạy qua cuối câu');
+  y.destroy();
+});
+
+test('Trình phát YouTube: báo lỗi 150 giả (trình phát vẫn phát được) rồi người học bấm phát trên khung: vẫn chỉ chạy trong câu và tự dừng', async () => {
+  const A = loadApp({ consent: true });
+  const y = A.Y.create(VID);
+  y.attach(A.doc.box());
+  const cmds = (n) => funcs(A.sent().slice(n)).filter((c) => ['seekTo', 'playVideo', 'pauseVideo'].includes(c[0]));
+  const state = (v) => A.say({ event: 'onStateChange', info: v });
+  A.say({ event: 'onReady' });
+  state(5);
+  y.setRange({ from: 10, stopAt: 14, rate: 1 });
+  A.say({ event: 'onError', info: 150 });   // lần một: tự tải lại
+  A.say({ event: 'onReady' });
+  state(5);
+  A.say({ event: 'onError', info: 150 });   // lần hai: báo lỗi
+  assert.deepEqual([y.status, y.error.code], ['error', 150]);
+  const n = A.sent().length;
+  state(1);                                  // nhưng trình phát chạy thật
+  await settle();
+  assert.deepEqual([y.status, y.error], ['ready', null], 'tin "đang phát" là bằng chứng trang dùng được: lỗi giả được gỡ');
+  assert.deepEqual(cmds(n), [['seekTo', 10, true], ['playVideo']], 'vào đúng câu');
+  A.say({ event: 'infoDelivery', info: { currentTime: 10.2 } });
+  A.say({ event: 'infoDelivery', info: { currentTime: 11 } });
+  A.clock.advance(4000);
+  assert.deepEqual(cmds(n).at(-1), ['pauseVideo'], 'tự dừng ở cuối câu');
+  y.destroy();
+});
+
 test('Trình phát YouTube: huỷ gỡ listener message, mọi hẹn giờ, iframe; tin đến sau khi huỷ không làm gì', () => {
   const A = loadApp({ consent: true });
   const y = A.Y.create(VID);

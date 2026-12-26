@@ -34,7 +34,7 @@
       if (reviewCount) {
         items.push(html`<li class="today-item today-item--primary">
           <span class="today-item__icon">${TA.icon('repeat')}</span>
-          <div class="today-item__text"><div class="today-item__title">Ôn ${q.due.length} thẻ đến hạn${q.fresh.length ? ` + ${q.fresh.length} từ mới` : ''}</div>
+          <div class="today-item__text"><div class="today-item__title">${q.due.length ? `Ôn ${q.due.length} thẻ đến hạn${q.fresh.length ? ` + ${q.fresh.length} từ mới` : ''}` : `Học ${q.fresh.length} từ mới`}</div>
           <div class="today-item__sub">Khoảng ${Math.max(1, Math.round((reviewCount * 9) / 60))} phút · tự nhớ trước khi lật thẻ</div></div>
           ${reviewCount > tp.quickCards
             ? html`<div class="today-item__actions"><a class="btn btn--sm" href="#/review?quick=1">Nhịp ${tp.minMinutes}p</a><a class="btn btn--primary btn--sm" href="#/review">Bắt đầu</a></div>`
@@ -96,7 +96,7 @@
             ${exam ? html`<span>${TA.icon('cap')}${exam.days > 0 ? `Còn ${exam.days} ngày đến kỳ thi` : exam.days === 0 ? 'Hôm nay là ngày thi' : 'Kỳ thi đã qua'}</span>` : html`<a href="#/settings">${TA.icon('cap')}Đặt ngày thi</a>`}
             <span>${TA.icon('target')}Mục tiêu ${target} điểm</span>
             <span data-hero-streak>${TA.icon('flame')}${TA.stats.streak(state, today, swDays())} ngày liên tục</span>
-            <span class="hero__rhythm${tp.done ? ' is-done' : ''}">${TA.icon(tp.done ? 'check' : 'clock')}${tp.done ? `Đã giữ nhịp hôm nay (~${tp.minutes} phút)` : `Mỗi ngày ít nhất ${tp.minMinutes} phút`}</span>
+            <span class="hero__rhythm${tp.done ? ' is-done' : ''}">${TA.icon(tp.done ? 'check' : 'clock')}${tp.done ? `Đã giữ nhịp hôm nay (khoảng ${tp.minutes} phút)` : `Mỗi ngày ít nhất ${tp.minMinutes} phút`}</span>
           </div>
           <div class="habit-bar">
             <span class="habit-bar__text">${hb.cue && hb.action
@@ -142,7 +142,7 @@
     }
     return html`<div class="roi-list">${items.slice(0, 2).map((it, idx) => {
       const tone = it.tone ? ` roi-item--${it.tone}` : '';
-      const mins = it.minutes != null && Number(it.minutes) > 0 ? `~${Math.round(Number(it.minutes))} phút` : '';
+      const mins = it.minutes != null && Number(it.minutes) > 0 ? `khoảng ${Math.round(Number(it.minutes))} phút` : '';
       const btnCls = idx === 0 || it.tone === 'accent' ? 'btn btn--sm btn--primary' : 'btn btn--sm';
       return html`<div class="roi-item${tone}">
         <span class="roi-item__icon">${TA.icon(it.icon || 'bolt')}</span>

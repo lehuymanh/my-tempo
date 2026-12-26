@@ -1424,7 +1424,7 @@
           mistakes.push(TA.exercises.newMistake({ errorType: T.defaultErrorType(form.elements.scope.value) }));
           redraw();
           const last = list.lastElementChild;
-          last.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          last.scrollIntoView({ behavior: TA.motion ? TA.motion.scrollBehavior() : 'auto', block: 'nearest' });
           last.querySelector('textarea').focus();
         });
         list.addEventListener('click', (ev) => {

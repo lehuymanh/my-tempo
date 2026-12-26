@@ -5,7 +5,7 @@
 (function (TA) {
   'use strict';
 
-  const { html } = TA.h;
+  const { html, attr } = TA.h;
   const U = TA.util;
   const V = TA.views;
   const N = () => TA.notes;
@@ -189,7 +189,6 @@
       <div class="note-row__main">
         <div class="note-row__head">
           <span class="note-row__title">${title}</span>
-          ${item.pinned ? html`<span class="xs muted" title="Đã ghim">${TA.icon('flag', { size: 12 })}</span>` : ''}
         </div>
         ${snip ? html`<div class="note-row__snip">${snip}</div>` : ''}
       </div>
@@ -454,7 +453,7 @@
               </div>` : ''}
 
             <label class="sr-only" for="note-title">Tiêu đề</label>
-            <textarea id="note-title" class="note-title-input" name="title" rows="1" placeholder="${kind === 'journal' ? 'vd. A busy day at the office' : 'Tiêu đề ghi chép…'}">${defaultTitle}</textarea>
+            <textarea id="note-title" class="note-title-input" name="title" rows="1"${attr('data-autofocus', isNew)} placeholder="${kind === 'journal' ? 'vd. A busy day at the office' : 'Tiêu đề ghi chép…'}">${defaultTitle}</textarea>
 
             <div class="note-props" aria-label="Thuộc tính ghi chép">
               <div class="note-props__item">

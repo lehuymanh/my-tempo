@@ -566,7 +566,7 @@
           <section class="card card--roomy stack" role="status">
             <h2 class="card__title">${TA.icon('alert')}Có ${list.length} bản ghi nói chưa tải lên</h2>
             <p class="small">Các bản ghi này được lưu tạm trên máy từ lượt trước (có thể do tải lại trang giữa chừng). Tải lên lại để ghép vào bài làm, hoặc xoá nếu không cần.</p>
-            <p class="xs muted">${list.map((r) => `Câu ${r.q} · ${new Date(r.at || Date.now()).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}`).join(' · ')}</p>
+            <p class="xs muted">${list.map((r) => `Câu ${r.q} · ${TA.sw.formatDateTime(r.at || Date.now())}`).join(' · ')}</p>
             <div class="row-wrap">
               <button type="button" class="btn btn--primary btn--sm" data-sw-sp-recovery-upload>${TA.icon('repeat')}Tải lên lại ${list.length} bản ghi</button>
               <button type="button" class="btn btn--sm" data-sw-sp-recovery-clear>Xoá các bản ghi này</button>
@@ -764,7 +764,19 @@
         if (TA.ui && typeof TA.ui.announce === 'function') TA.ui.announce(text);
       };
 
+      // Bước mới (câu khác hoặc pha khác) mở ở đầu trang: giữ vị trí cuộn cũ thì tiêu đề đề bài trôi xuống dưới thanh dính ở cửa sổ thấp.
+      // Vẽ lại cùng một bước (chọn câu, đồng hồ) không cuộn; Tạm dừng không đổi bước, nên tiếp tục cũng không cuộn.
+      // Pha trong cùng một câu (nghe đề, chuẩn bị, ghi âm, hết giờ…) không phải bước mới: giữa lúc thi trang đứng yên, không giật về đầu.
+      const SAME_STEP = ['Nghe tình huống', 'Nghe đề', 'Xem đề', 'Đọc tài liệu', 'Chuẩn bị', 'Đang ghi âm', 'Hết giờ', 'Trả lời (xem thử)', 'Đã dừng ghi', 'Đã dừng', 'Đang lưu'];
+      let lastStepKey = '';
       const setPhase = (label, kind = 'idle') => {
+        if (label !== 'Tạm dừng') {
+          const stepKey = `${currentQ || ''}|${SAME_STEP.includes(label) ? '' : label}`;
+          if (stepKey !== lastStepKey) {
+            lastStepKey = stepKey;
+            if (typeof window.scrollTo === 'function') window.scrollTo(0, 0);
+          }
+        }
         currentPhaseKind = kind;
         phaseSeq += 1;
         // Từ lúc vào thi: ghi chú có chỗ sẵn (css/sw.css) để màn thi không nhảy khi dòng ghi chú hiện ra
@@ -956,7 +968,8 @@
           const card = stageEl.firstElementChild || stageEl;
           if (!shown && card.prepend) card.prepend(box); else card.appendChild(box);
           // Trong phòng thi trang phải đứng yên: không kéo cuộn giữa lúc đang nghe đề.
-          if (!roomLive() && box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
+          // Màn Hướng dẫn: đầu trang đang là tiêu đề và đoạn Directions, kéo xuống hộp này thì chúng trôi dưới thanh dính.
+          if (!roomLive() && box.scrollIntoView && !/\bsw-directions\b/.test(String(card.className || ''))) box.scrollIntoView({ block: 'nearest' });
           let timer = null;
           const finish = (err) => {
             clearTimeout(timer);
@@ -1468,7 +1481,7 @@
 
             <div class="row-wrap sw-start-actions">
               <button type="button" class="btn btn--primary" data-sw-sp-begin ${canStart ? '' : 'disabled'}${startWhy ? html` aria-describedby="sw-sp-begin-why"` : ''}>
-                ${TA.icon('play')}${preview ? 'Bắt đầu xem thử' : selectedQs.size === items.length ? 'Bắt đầu làm đủ 11 câu' : `Bắt đầu luyện ${selectedQs.size} câu`}
+                ${TA.icon('play')}${preview ? 'Bắt đầu xem thử' : !selectedQs.size ? 'Chọn câu để bắt đầu' : selectedQs.size === items.length ? 'Bắt đầu làm đủ 11 câu' : `Bắt đầu luyện ${selectedQs.size} câu`}
               </button>
               ${!preview && micErrorMsg ? html`<a class="btn btn--ghost" href="#/sw/speaking/${encodeURIComponent(examId)}?preview=1">${TA.icon('eye')}Xem thử đề, không ghi âm</a>` : ''}
               ${inQueue
@@ -2494,7 +2507,9 @@
           cfg = configData || { structure: { info_reading_s: 45, repeated_question: 10 }, recording: { grace_s: 0.5 } };
           const allQs = (exam.data.items || []).map((i) => i.q);
           const picked = TA.sw.parseQuestionsParam(ctx.query && ctx.query.q, allQs);
-          selectedQs = new Set(picked || allQs);
+          // Vào bằng "Luyện câu" (?pick=1, không kèm ?q=): người học muốn tập vài câu, nên bắt đầu từ tập trống, không phải cả đề
+          const pickFirst = Boolean(ctx.query && ctx.query.pick === '1');
+          selectedQs = new Set(picked || (pickFirst ? [] : allQs));
 
           if (exam.kind === 'video') {
             if (videoEl) {

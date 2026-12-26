@@ -130,7 +130,7 @@
     ].filter(Boolean).join(' · ');
     return html`<div class="list-item" style="display:block;padding:9px 0">
       <div style="display:flex;align-items:center;gap:var(--sp-3)">
-        <div class="list-item__main"><div class="small">${a.paper ? `${U.fmtDate(a.at, 'numeric')} · trên giấy` : new Date(a.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}${a.retry ? ' · làm lại câu sai' : ''}</div>
+        <div class="list-item__main"><div class="small">${a.paper ? `${U.fmtDate(a.at, 'numeric')} · trên giấy` : U.fmtDateTime(a.at)}${a.retry ? ' · làm lại câu sai' : ''}</div>
         ${meta ? html`<div class="list-item__meta">${meta}</div>` : ''}</div>
         <b class="num">${a.total ? `${a.correct}/${a.total}` : '–'}</b>
       </div>
@@ -165,7 +165,7 @@
           ${stale ? html`<div style="margin-top:16px">${V.callout(html`Đáp án đã thay đổi ở ${stale} câu bạn làm lần trước.
             <div style="margin-top:10px"><button class="btn btn--sm" type="button" data-action="regrade">${TA.icon('check')}Chấm lại theo đáp án mới</button></div>`, { icon: 'info' })}</div>` : ''}
           ${ex.instructions ? html`<div class="prose" style="margin-top:18px">${TA.markdown.render(ex.instructions)}</div>` : ''}
-          ${run ? html`<div style="margin-top:16px">${V.callout(html`<strong>Bạn có lượt làm dở</strong> từ ${new Date(run.savedAt || run.startedAt || Date.now()).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })} — đã trả lời ${Object.keys(run.answers || {}).length}/${(run.order || []).length} câu.
+          ${run ? html`<div style="margin-top:16px">${V.callout(html`<strong>Bạn có lượt làm dở</strong> từ ${U.fmtDateTime(run.savedAt || run.startedAt || Date.now())} — đã trả lời ${Object.keys(run.answers || {}).length}/${(run.order || []).length} câu.
             <div class="row-wrap" style="margin-top:10px">
               <button class="btn btn--sm btn--primary" type="button" data-action="resume">${TA.icon('play')}Tiếp tục lượt dở</button>
               <button class="btn btn--sm" type="button" data-action="discard-run">Bỏ lượt dở</button>
@@ -254,7 +254,7 @@
           ${audioEl(passage.audio, `passage-audio-${passage.id}`, 'Âm thanh đoạn văn')}${imgEl(passage.image, passage.title || 'Hình minh hoạ')}
           <div class="prose" lang="en" data-sel-ctx>${TA.exam.proseHtml(passage.text || '')}</div>
         </section>` : ''}
-        <section class="card card--roomy" tabindex="-1" data-quiz-main style="outline:none">
+        <section class="card card--roomy" tabindex="-1" data-quiz-main${quiz.checked ? '' : TA.h.raw(' data-autofocus')} style="outline:none">
           <div class="row-wrap xs muted" style="margin-bottom:10px">${V.scopeChip(q.part ?? ex.scope)}<span>Câu ${q.no ?? quiz.idx + 1}</span>${graded && q.answerSource === 'tro-ly' ? html`<span class="chip chip--warn" title="Không phải đáp án của giáo viên. Hãy đối chiếu khi chữa bài.">Đáp án do trợ lý đề xuất</span>` : ''}</div>
           ${audioEl(q.audio, `q-audio-${q.id}`, 'Âm thanh câu hỏi')}${imgEl(q.image, `Tranh câu ${q.no ?? quiz.idx + 1}`)}
           ${q.prompt ? html`<div class="q-prompt prose" lang="en" data-sel-ctx>${TA.exam.proseHtml(q.prompt)}</div>` : ''}
@@ -308,7 +308,7 @@
           <div class="hero__date">${quiz.retry ? 'Làm lại câu sai' : 'Kết quả'} · ${ex.title}</div>
           <h1 class="hero__title">${r.total ? html`${r.correct}/${r.total} câu đúng${pct != null ? html` <span class="muted" style="font-size:.5em">${pct}%</span>` : ''}` : 'Đã lưu bài làm'}</h1>
           <div class="hero__meta">
-            <span>${TA.icon('clock')}${Math.floor(r.seconds / 60)} phút ${r.seconds % 60} giây · ~${answered ? Math.round(r.seconds / answered) : 0} giây/câu</span>
+            <span>${TA.icon('clock')}${Math.floor(r.seconds / 60)} phút ${r.seconds % 60} giây · khoảng ${answered ? Math.round(r.seconds / answered) : 0} giây/câu</span>
             ${r.predicted != null && pct != null ? html`<span>${TA.icon('target')}Dự đoán ${r.predicted}% → thực tế ${pct}% (${pct - r.predicted >= 0 ? '+' : ''}${pct - r.predicted})</span>` : ''}
             ${r.estimate ? html`<span>${TA.icon('chart')}Điểm quy đổi ước tính ${r.estimate.listening + r.estimate.reading}: Listening ${r.estimate.listening} · Reading ${r.estimate.reading}</span>` : ''}
             ${ex.kind === 'mock' && !quiz.retry && !r.estimate && TA.exam && TA.exam.partialAttempt(ex, r) ? html`<span>${TA.icon('info')}Chưa làm hết đề nên chưa quy ra điểm cả đề, chỉ ghi số câu đúng.</span>` : ''}
@@ -584,6 +584,8 @@
         if (!quiz || quiz.exId !== ex.id || quiz.phase !== 'q') return;
         if (e.target.closest('input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
         if (document.querySelector('.panel, .dialog[open], .palette')) return;
+        // Giữ phím: chỉ lần nhấn đầu có tác dụng (Enter lặp không được kiểm tra rồi sang câu rồi chọn cả chồng câu)
+        if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; }
         if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('a, button, summary')) {
           // Nút và liên kết giữ hành vi gốc; riêng Enter trên đáp án đang chọn thì kiểm tra
           const opt = e.target.closest('[data-opt]');

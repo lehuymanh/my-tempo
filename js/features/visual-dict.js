@@ -925,7 +925,7 @@
         uiState.selFrom = '';
         if (from && ctx.query.word) {
           const raf = requestAnimationFrame(() => {
-            const smooth = TA.motion && TA.motion.reduced && TA.motion.reduced() ? 'auto' : 'smooth';
+            const smooth = TA.motion ? TA.motion.scrollBehavior() : 'auto';
             const inView = (el) => { const r = el.getBoundingClientRect(); return r.top >= 64 && r.bottom <= window.innerHeight - 8; };
             const target = from === 'canvas'
               ? root.querySelector('.vd-inspector')

@@ -259,6 +259,13 @@
     w.timer = laterBg(tick, 800);
   }
 
+  /** Đề làm được ngay lên trước, đề nháp (chưa đủ câu) xuống sau; trong mỗi nhóm giữ nguyên thứ tự cũ. Chỉ để hiển thị. */
+  function readyFirst(exams) {
+    if (!Array.isArray(exams)) return [];
+    const rank = (e) => (e && e.ready === false ? 1 : 0);
+    return exams.map((e, i) => ({ e, i })).sort((a, b) => rank(a.e) - rank(b.e) || a.i - b.i).map((x) => x.e);
+  }
+
   function filterExams(exams, { kind = '', query = '' } = {}) {
     if (!Array.isArray(exams)) return [];
     const k = String(kind || '').trim();
@@ -1039,7 +1046,7 @@
       }
 
       syncPick();
-      const shown = filterExams(state.exams, { kind: state.kind, query: state.query });
+      const shown = readyFirst(filterExams(state.exams, { kind: state.kind, query: state.query }));
       if (countEl) {
         countEl.textContent = shown.length === state.exams.length
           ? `${state.exams.length} đề`
@@ -2107,6 +2114,7 @@
     stopYtBackground,
     trashStore,
     filterExams,
+    readyFirst,
     examMeta,
     markVideoPrompt,
     mergeSplitResult,

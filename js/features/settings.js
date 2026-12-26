@@ -321,7 +321,7 @@
 
   function fmtSyncTime(iso) {
     if (!iso) return '';
-    try { return new Date(iso).toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return String(iso); }
+    return U.fmtDateTime(iso) || String(iso);
   }
 
   function cloudStatusLine() {
@@ -467,7 +467,7 @@
       const fileBytes = U.sum(fileList.map((f) => f.size || 0));
       const wordImages = state.vocab.filter((v) => v.imageFile).length; // ảnh riêng của từ, cũng trong IndexedDB
       const content = window.TA_CONTENT;
-      const lastBackup = st.lastBackupAt ? new Date(st.lastBackupAt).toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }) : 'chưa có';
+      const lastBackup = st.lastBackupAt ? U.fmtDateTime(st.lastBackupAt) || 'chưa có' : 'chưa có';
 
       return html`
         <header class="page-head">
@@ -570,8 +570,8 @@
           <div class="stack">
             ${content ? html`<div class="stat-row">
                 <div class="stat"><span class="stat__label">Buổi có tài liệu</span><span class="stat__value">${content.sessions.length}</span></div>
-                <div class="stat"><span class="stat__label">Đóng gói lúc</span><span class="stat__value" style="font-size:var(--fs-md)">${content.generatedAt ? new Date(content.generatedAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</span></div>
-                <div class="stat"><span class="stat__label">Đồng bộ gần nhất</span><span class="stat__value" style="font-size:var(--fs-md)">${state.contentSync?.at ? new Date(state.contentSync.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : 'chưa'}</span></div>
+                <div class="stat"><span class="stat__label">Đóng gói lúc</span><span class="stat__value" style="font-size:var(--fs-md)">${content.generatedAt ? U.fmtDateTime(content.generatedAt) || '—' : '—'}</span></div>
+                <div class="stat"><span class="stat__label">Đồng bộ gần nhất</span><span class="stat__value" style="font-size:var(--fs-md)">${state.contentSync?.at ? U.fmtDateTime(state.contentSync.at) || 'chưa' : 'chưa'}</span></div>
               </div>
               <div class="row-wrap"><button type="button" class="btn" data-action="resync">${TA.icon('repeat')}Đồng bộ lại</button>
               ${state.contentIgnore.length ? html`<button type="button" class="btn btn--ghost" data-action="unignore">Khôi phục ${state.contentIgnore.length} mục đã xoá</button>` : ''}</div>`
@@ -951,7 +951,7 @@
           // Cập nhật tại chỗ, không vẽ lại trang (giữ ô hồ sơ chưa lưu)
           const at = TA.store.get().settings.lastBackupAt;
           const el = root.querySelector('[data-last-backup]');
-          if (el && at) el.textContent = new Date(at).toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' });
+          if (el && at) el.textContent = U.fmtDateTime(at);
           const n = (out.filesSkipped || []).length;
           TA.ui.toast(n ? `Đã xuất tệp sao lưu, không kèm ${n} tệp` : 'Đã xuất tệp sao lưu');
         } catch (err) {

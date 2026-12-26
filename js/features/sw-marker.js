@@ -148,19 +148,11 @@
 
         <div class="sw-mk-layout">
           <section class="sw-mk-media">
-            <div class="card card--pad-sm sw-mk-video-card">
+            <div class="card card--pad-sm sw-mk-stage">
               <div class="sw-mk-video-wrap" data-mk-video-wrap>
                 <video class="sw-mk-video" controls playsinline preload="metadata" data-mk-video></video>
                 <div class="sw-mk-mask-rect" data-mk-mask-rect hidden></div>
                 <div class="sw-mk-mask-draw" data-mk-mask-draw hidden></div>
-              </div>
-
-              <div class="row-wrap sw-mk-mask-bar">
-                <span class="xs muted" data-mk-mask-status>Chưa che đồng hồ video.</span>
-                <div class="row-wrap">
-                  <button type="button" class="btn btn--sm" data-mk-mask-draw-btn>${TA.icon('sliders')}Vẽ khung che đồng hồ</button>
-                  <button type="button" class="btn btn--ghost btn--danger btn--sm" data-mk-mask-clear hidden>${TA.icon('x')}Xoá khung che</button>
-                </div>
               </div>
 
               <div class="sw-mk-transport">
@@ -171,6 +163,16 @@
                   <button type="button" class="btn btn--primary btn--sm" data-mk-playpause>${TA.icon('play')}Phát</button>
                   ${SEEK_STEPS.slice(4).map((d) => html`
                     <button type="button" class="btn btn--ghost btn--sm" data-mk-seek="${d}">${fmtStep(d)}</button>`)}
+                </div>
+              </div>
+            </div>
+
+            <div class="card card--pad-sm sw-mk-video-card">
+              <div class="row-wrap sw-mk-mask-bar">
+                <span class="xs muted" data-mk-mask-status>Chưa che đồng hồ video.</span>
+                <div class="row-wrap">
+                  <button type="button" class="btn btn--sm" data-mk-mask-draw-btn>${TA.icon('sliders')}Vẽ khung che đồng hồ</button>
+                  <button type="button" class="btn btn--ghost btn--danger btn--sm" data-mk-mask-clear hidden>${TA.icon('x')}Xoá khung che</button>
                 </div>
               </div>
 
@@ -1197,11 +1199,14 @@
       }
 
       // ---- Segment & Countdown actions ----
+      // Danh sách dựng lại làm nút vừa bấm biến mất: giữ tiêu điểm ở nút thế chỗ nó (người dùng bàn phím không mất vị trí)
+      const focusSeg = (sel) => { const el = $(sel); if (el && typeof el.focus === 'function') el.focus({ preventScroll: true }); };
       function markSegment(kind, isEnd) {
         const t = currentVideoTime();
         if (!isEnd) {
           pending[kind] = t;
           renderEditor();
+          focusSeg(`[data-mk-seg-end="${kind}"]`);
           return;
         }
         const start = pending[kind];
@@ -1216,6 +1221,7 @@
         }
         delete pending[kind];
         applyDraftChange(res.draft);
+        focusSeg(`[data-mk-seg-start="${kind}"]`);
       }
 
       function markCountdown(kind, t = currentVideoTime()) {
@@ -1767,8 +1773,20 @@
       const onResize = () => renderMask();
       window.addEventListener('resize', onResize);
 
+      // Khối video + thanh tua dính ở đầu trang: báo chiều cao cho CSS để nút/ô đang focus không chui xuống dưới nó
+      const stageEl = $('.sw-mk-stage');
+      const layoutEl = $('.sw-mk-layout');
+      let stageObserver = null;
+      if (stageEl && layoutEl && typeof ResizeObserver === 'function') {
+        stageObserver = new ResizeObserver(() => {
+          layoutEl.style.setProperty('--mk-stage-h', Math.ceil(stageEl.getBoundingClientRect().height) + 'px');
+        });
+        stageObserver.observe(stageEl);
+      }
+
       ctx.cleanup(() => {
         alive = false;
+        if (stageObserver) stageObserver.disconnect();
         clearTimeout(saveTimer);
         clearTimeout(splitTimer);
         stopPlayback();

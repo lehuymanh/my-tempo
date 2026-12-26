@@ -357,7 +357,7 @@
     if (hint) return { message: hint.text, detail };
     const technical = /^[A-Za-z_][\w.]*(Error|Exception|Warning)\b|Traceback/.test(detail) || !VI_MARKS.test(detail);
     return technical
-      ? { message: 'Phân tích gặp lỗi kỹ thuật. Bấm Phân tích lại; nếu vẫn lỗi, mở Chi tiết kỹ thuật để báo lỗi.', detail }
+      ? { message: 'Phân tích gặp lỗi. Bấm Phân tích lại. Nếu vẫn lỗi, mở câu đó và xem Chi tiết kỹ thuật.', detail }
       : { message: detail, detail: '' };
   }
 
@@ -511,11 +511,9 @@
     if (!iso) return '—';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return String(iso);
-    try {
-      return d.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
-    } catch {
-      return String(iso);
-    }
+    // Một kiểu cho cả Nhịp: dd/mm/yyyy hh:mm (năm đủ 4 chữ số, giờ 24 giờ), không dùng dateStyle vì nó ra "26/12/26" hay "26 thg 12, 2026"
+    const p2 = (n) => String(n).padStart(2, '0');
+    return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
   }
 
   const WORD_CHAR = /[\p{L}\p{N}_]/u;

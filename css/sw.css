@@ -913,6 +913,29 @@
   background: var(--surface);
 }
 
+/* Cửa sổ nửa màn hình: bỏ dòng phụ dưới tên câu (chip Part · Câu đã nói đủ) để thanh dính chỉ còn một dòng, khỏi ăn gần nửa cửa sổ khi zoom.
+   Vẫn để cho trình đọc màn hình. */
+@media (max-width: 1000px) {
+  .sw-room--writing .sw-room__bar {
+    padding: var(--sp-2) var(--sp-3);
+    gap: var(--sp-2);
+  }
+  .sw-room--writing .sw-room__bar-left {
+    flex-basis: 150px;
+  }
+  .sw-room--writing .sw-room__bar-right {
+    gap: var(--sp-2);
+  }
+  .sw-room--writing .sw-room__heading > [data-sw-wr-sub] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
 .sw-room__bar-left,
 .sw-room__bar-right {
   display: flex;
@@ -2424,6 +2447,26 @@
   gap: var(--sp-3);
 }
 
+/* Video + thanh tua -5s..+5s dính dưới thanh đầu trang: người học nhìn khung hình khi bấm đặt mốc ở danh sách câu */
+.sw-mk-media {
+  align-self: stretch;
+}
+/* Tay kéo và kim của hai thanh thời gian có z-index riêng: gói lại trong thẻ của chúng, không thì chúng nổi lên trên khối dính khi cuộn */
+.sw-mk-video-card,
+.sw-mk-editor {
+  isolation: isolate;
+}
+
+.sw-mk-stage {
+  position: sticky;
+  top: calc(var(--header-h) + var(--sp-2));
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  box-shadow: var(--shadow-2);
+}
+
 .sw-mk-video-card {
   display: flex;
   flex-direction: column;
@@ -2443,7 +2486,8 @@
 .sw-mk-video {
   display: block;
   width: 100%;
-  max-height: 420px;
+  max-height: min(420px, 38vh);
+  max-height: min(420px, 38dvh);
   background: var(--media-bg);
 }
 
@@ -2963,8 +3007,21 @@
 }
 
 @media (max-width: 960px) {
+  /* Một cột: bỏ lưới để khối dính chạy suốt cả trang (trong ô lưới nó chỉ dính trong đúng hàng của mình) */
   .sw-mk-layout {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sw-mk-media {
+    display: contents;
+  }
+  .sw-mk-video {
+    max-height: clamp(120px, 26vh, 300px);
+    max-height: clamp(120px, 26dvh, 300px);
+  }
+  .sw-mk-editor :is(button, input, select, textarea, a, summary) {
+    scroll-margin-top: calc(var(--header-h) + var(--sp-2) + var(--mk-stage-h, 0px) + var(--sp-2));
   }
 }
 
@@ -3010,6 +3067,7 @@
   .sw-room__bar,
   .sw-video-stage,
   .sw-mk-video-card,
+  .sw-mk-stage,
   .sw-mk-timelines,
   .sw-mk-auto-bar,
   .sw-grade-box,

@@ -10,7 +10,6 @@
 
 html {
   -webkit-text-size-adjust: 100%;
-  scroll-behavior: smooth;
   scroll-padding-top: calc(var(--header-h) + 16px);
   scrollbar-gutter: stable;
 }
@@ -75,7 +74,8 @@ p { margin: 0; text-wrap: pretty; }
 /* Phiên âm cùng một phông ở mọi nơi (kể cả ô nhập) */
 .word__ipa, .flash__ipa, .ipa, .ipa--auto, .sw-ipa, .wp-chip, input[name="ipa"] { font-family: var(--font-ipa); }
 /* Be Vietnam Pro không có số cùng bề rộng: đồng hồ chạy dùng phông đơn cách để chữ số không rung */
-[data-exam-clock] { font-family: var(--font-mono); }
+[data-exam-clock], [data-timer] { font-family: var(--font-mono); }
+[data-timer] { display: inline-block; min-width: 5ch; text-align: right; }
 .muted { color: var(--ink-3); }
 .subtle { color: var(--ink-2); }
 .small { font-size: var(--fs-sm); }

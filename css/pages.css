@@ -735,10 +735,19 @@
 }
 @keyframes card-in { from { opacity: 0; transform: translateY(10px) scale(0.99); } }
 .flash--static { animation: none; }   /* lật thẻ: hiện đáp án tại chỗ, không nháy lại */
-.flash--flip { animation: flash-flip 160ms var(--ease-out); }
+.flash--flip .flash__back { animation: flash-flip 160ms var(--ease-out); }   /* chỉ phần đáp án hiện ra; chữ mặt trước đứng yên */
 @keyframes flash-flip {
-  from { opacity: 0.72; transform: translateY(4px) scale(0.99); }
+  from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
+}
+/* Đã lật: từ giữ đúng chỗ mặt trước (review.js đo lúc lật, đặt --flash-top), phần đáp án mọc xuống dưới */
+.flash.flash--anchored { justify-content: flex-start; padding-top: var(--flash-top); }
+/* Cửa sổ thấp (laptop 768 px): thẻ gọn lại để thanh chấm dính đáy không đè lên mép thẻ sau khi lật */
+@media (max-height: 800px) {
+  .review-shell .review-top { margin-bottom: var(--sp-3); }
+  .review-shell .flash { min-height: 280px; padding-bottom: var(--sp-6); }
+  .review-shell .flash:not(.flash--anchored) { padding-top: var(--sp-6); }
+  .review-shell .grades { margin-top: var(--sp-3); }
 }
 .flash__term { font-family: var(--font-serif); font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; }
 .flash__prompt { font-size: var(--fs-xl); font-weight: 500; line-height: 1.35; max-width: 30ch; }
@@ -833,7 +842,7 @@
 /* Thẻ có ảnh, máy rộng: chữ một cột, ảnh một cột, để lật xong thấy cả ảnh lẫn nút chấm trong một màn hình */
 @media (min-width: 880px) {
   .review-shell:has(.flash__back[data-pic]) { max-width: 880px; }
-  .flash:has(.flash__back[data-pic]) { min-height: 0; padding-block: var(--sp-6); }
+  .flash:has(.flash__back[data-pic]) { min-height: 0; padding-bottom: var(--sp-6); }
   .flash__back[data-pic] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); column-gap: var(--sp-6); align-items: center; }
   .flash__back[data-pic] > .card-img { margin: 0; }
   .flash__back[data-pic] .card-img img { max-height: clamp(180px, 38vh, 320px); }

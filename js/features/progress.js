@@ -105,7 +105,7 @@
         </div>
         <div class="stat">
           <span class="stat__label" title="Ước tính: thời gian ôn thẻ tính theo đồng hồ, các phần còn lại (bài tập, buổi lớp, Nói và Viết) tính theo số bài hoặc số câu đã làm.">Thời gian học (ước tính)</span>
-          <span class="stat__value num">~${U.fmtNum(d.totalMinutes ?? 0)}<small> phút</small></span>
+          <span class="stat__value num">${U.fmtNum(d.totalMinutes ?? 0)}<small> phút</small></span>
           ${d.journalEntries ? html`<span class="stat__delta">${U.fmtNum(d.journalEntries)} nhật ký tiếng Anh</span>` : ''}
         </div>
         <div class="stat">
@@ -148,7 +148,7 @@
               <div class="roi-item__title">${roi.title}</div>
               ${roi.reason ? html`<p class="small muted">${roi.reason}</p>` : ''}
               <div class="digest-roi__foot">
-                ${roi.minutes ? html`<span class="chip chip--outline">${TA.icon('clock')}~${Math.round(Number(roi.minutes))} phút</span>` : html`<span></span>`}
+                ${roi.minutes ? html`<span class="chip chip--outline">${TA.icon('clock')}khoảng ${Math.round(Number(roi.minutes))} phút</span>` : html`<span></span>`}
                 <a class="btn btn--sm${idx === 0 ? ' btn--primary' : ''}" href="${U.safeUrl(roi.href || '#/')}">${roi.cta || 'Bắt đầu'}</a>
               </div>
             </div>`)}</div>`
@@ -568,7 +568,7 @@
         }
         const text = TA.stats && typeof TA.stats.formatWeeklyDigestText === 'function'
           ? TA.stats.formatWeeklyDigestText(currentDigest)
-          : `Tổng kết 7 ngày gần nhất (${currentDigest.start} – ${currentDigest.end}): ${currentDigest.activeDays}/7 ngày, ~${currentDigest.totalMinutes} phút.`;
+          : `Tổng kết 7 ngày gần nhất (${currentDigest.start} – ${currentDigest.end}): ${currentDigest.activeDays}/7 ngày, khoảng ${currentDigest.totalMinutes} phút.`;
         const ok = await copyText(text);
         if (ok) TA.ui.toast('Đã sao chép tóm tắt tuần — bạn có thể dán hỏi trợ lý AI', { type: 'ok' });
         else TA.ui.toast('Không sao chép được tự động', { type: 'error' });

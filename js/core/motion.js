@@ -3,6 +3,7 @@
  *   TA.motion.LEVELS
  *   TA.motion.apply('full' | 'subtle' | 'off')
  *   TA.motion.level() / isFull() / reduced()
+ *   TA.motion.scrollBehavior()   // 'smooth' | 'auto' cho cuộn do người học bấm trong trang
  *   TA.motion.pulse(el, 'is-pop', 260)
  *   TA.motion.stagger(root, '[data-widget]')
  *   TA.motion.countUp(el, to, { duration: 220, suffix: '' })
@@ -57,6 +58,11 @@
     return level() === 'off';
   }
 
+  /** Cho `scrollIntoView`/`scrollTo` do người học bấm trong trang: 'smooth' khi chuyển động Đầy đủ hoặc Nhẹ, 'auto' khi Tắt hoặc hệ điều hành giảm chuyển động. Đổi trang, Back, vẽ lại không dùng: về chỗ ngay. */
+  function scrollBehavior() {
+    return level() === 'off' ? 'auto' : 'smooth';
+  }
+
   function pulse(el, cls = 'is-pop', ms = 260) {
     if (!el || !el.classList || reduced()) return;
     if (el._pulseT) clearTimeout(el._pulseT);
@@ -106,5 +112,5 @@
     el._countRaf = requestAnimationFrame(step);
   }
 
-  TA.motion = { LEVELS, apply, level, isFull, reduced, pulse, stagger, countUp };
+  TA.motion = { LEVELS, apply, level, isFull, reduced, scrollBehavior, pulse, stagger, countUp };
 })(window.TA);

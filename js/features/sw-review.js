@@ -462,7 +462,7 @@
         videoStopAt = end;
         const p = videoEl.play();
         if (p && typeof p.catch === 'function') p.catch(() => {});
-        if (typeof videoCard.scrollIntoView === 'function') videoCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (typeof videoCard.scrollIntoView === 'function') videoCard.scrollIntoView({ behavior: TA.motion && typeof TA.motion.scrollBehavior === 'function' ? TA.motion.scrollBehavior() : 'auto', block: 'nearest' });
       }
 
       function activePhoneFlags(summary, q) {

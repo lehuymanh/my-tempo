@@ -499,7 +499,15 @@
         if (subEl) subEl.textContent = sub;
       };
 
-      const setPhase = (label, tone = 'outline') => {
+      // Bước mới (hướng dẫn, câu khác) mở ở đầu trang: giữ vị trí cuộn cũ thì tranh và từ gợi ý trôi lên dưới thanh dính ở cửa sổ thấp.
+      // Vẽ lại cùng một bước (chọn câu ở màn bắt đầu) không cuộn.
+      let lastStepKey = '';
+      const setPhase = (label, tone = 'outline', stepKey = '') => {
+        const key = stepKey || `${label}|${currentQ || 0}`;
+        if (key !== lastStepKey) {
+          lastStepKey = key;
+          if (typeof window.scrollTo === 'function') window.scrollTo(0, 0);
+        }
         if (!phaseEl) return;
         phaseEl.textContent = label;
         phaseEl.className = `chip chip--${tone}`;
@@ -707,7 +715,7 @@
 
             <div class="row-wrap sw-start-actions">
               <button type="button" class="btn btn--primary" data-sw-wr-begin ${selectedQs.size ? '' : html` disabled aria-describedby="sw-wr-begin-why"`}>
-                ${TA.icon('play')}${selectedQs.size === items.length ? 'Bắt đầu làm đủ 8 câu' : `Bắt đầu luyện ${selectedQs.size} câu`}
+                ${TA.icon('play')}${!selectedQs.size ? 'Chọn câu để bắt đầu' : selectedQs.size === items.length ? 'Bắt đầu làm đủ 8 câu' : `Bắt đầu luyện ${selectedQs.size} câu`}
               </button>
               ${inQueue
                 ? html`<a class="btn btn--ghost" href="#/sw/practice">${TA.icon('chevron-left')}Về danh sách nối tiếp</a>`
@@ -735,7 +743,7 @@
         const notice = takeNotice();
         const readyAt = performance.now() + (auto ? INPUT_PAUSE_MS : CLICK_GUARD_MS) / speed;
         setHeading('TOEIC Writing', `Part ${part}`);
-        setPhase('Hướng dẫn', 'info');
+        setPhase('Hướng dẫn', 'info', `huong-dan-${part}`);
         sayLive(`Phần ${part}: hướng dẫn. Bấm Tiếp tục để bắt đầu tính giờ.`);
         if (clockBox) clockBox.hidden = true;
         stageEl.innerHTML = String(html`
@@ -1006,7 +1014,7 @@
           }
           if (!text) text = sharedClip;
           if (text && area.isConnected !== false) replaceSelection(text);
-          area.focus();
+          area.focus({ preventScroll: true });
         };
 
         for (const btn of stageEl.querySelectorAll('[data-sw-wr-tool]')) {
@@ -1019,7 +1027,7 @@
               else if (action === 'paste') { pasteIn(); return; }
               else if (action === 'undo') doUndo();
               else if (action === 'redo') doRedo();
-              area.focus();
+              area.focus({ preventScroll: true });
               return;
             }
             const sel = selectedText();
@@ -1034,7 +1042,7 @@
             } else if (action === 'redo') {
               doRedo();
             }
-            area.focus();
+            area.focus({ preventScroll: true });
           });
         }
 
@@ -1046,11 +1054,11 @@
             area.readOnly = false;
             area.removeAttribute('aria-busy');
             const act = document.activeElement;
-            if (alive && area.isConnected !== false && (!act || act === document.body || act === area)) area.focus();
+            if (alive && area.isConnected !== false && (!act || act === document.body || act === area)) area.focus({ preventScroll: true });
           }, INPUT_PAUSE_MS / speed);
         }
 
-        area.focus();
+        area.focus({ preventScroll: true });
       }
 
       async function runSection(sec, finalQ, entry = {}) {
@@ -1477,7 +1485,9 @@
         byQ = Object.fromEntries(items.map((i) => [i.q, i]));
         const allQs = items.map((i) => i.q);
         const picked = TA.sw.parseQuestionsParam(ctx.query && ctx.query.q, allQs);
-        selectedQs = new Set(picked || allQs);
+        // Vào bằng "Luyện câu" (?pick=1, không kèm ?q=): người học muốn tập vài câu, nên bắt đầu từ tập trống, không phải cả đề
+        const pickFirst = Boolean(ctx.query && ctx.query.pick === '1');
+        selectedQs = new Set(picked || (pickFirst ? [] : allQs));
         const localDraft = loadLocalDraft(examId);
         restoreDraft = Boolean(localDraft && localDraft.answers && Object.values(localDraft.answers).some((v) => String(v || '').trim()));
         document.title = `${exam.title} · Phòng luyện Writing · Nhịp TOEIC`;

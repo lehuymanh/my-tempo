@@ -77,7 +77,7 @@
         </div>`}
 
         ${s.status === 'done' ? html`<div class="row-wrap">
-          <button type="button" class="btn ${recall ? 'btn--primary' : ''}" data-recall>${TA.icon('check')}Đã tự kiểm tra hôm nay</button>
+          <button type="button" class="btn ${recall ? 'btn--primary' : ''}" data-recall>${TA.icon('check')}Đánh dấu đã tự kiểm tra</button>
           <span class="small muted">${(s.recalls || []).length ? `Lần gần nhất: ${U.relativeDay(s.recalls[s.recalls.length - 1], today).toLowerCase()}` : 'Chưa tự kiểm tra lần nào'}${recall ? ' · đang đến hạn' : ''}</span>
         </div>` : ''}
       </div>`;

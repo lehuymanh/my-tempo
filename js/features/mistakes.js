@@ -322,8 +322,6 @@
           </button>
           ${drillAvail > 5 ? html`<button type="button" class="btn" data-drill="10" title="Ôn xoáy theo bộ lọc hiện tại (${drillAvail} lỗi chưa sửa)">
             ${TA.icon('repeat')}Ôn ${Math.min(10, drillAvail)} lỗi
-          </button>` : drillAvail === 0 ? html`<button type="button" class="btn" data-drill="10" disabled title="Không có lỗi chưa sửa phù hợp bộ lọc">
-            ${TA.icon('repeat')}Ôn 10 lỗi
           </button>` : ''}
         </div>
       </header>
@@ -336,7 +334,7 @@
               <span class="bar-row__label">${t.label}</span>
               <span class="bar-row__track"><span class="bar-row__fill" style="--pct:${(n / maxN).toFixed(4)};background:var(--accent)"></span></span>
               <span class="bar-row__value">${n}</span>
-            </button>`)}</div>` : html`<p class="small muted">Không còn lỗi nào chưa sửa.</p>`}
+            </button>`)}</div>` : html`<p class="small muted">${all.length ? 'Không còn lỗi nào chưa sửa.' : 'Chưa có gì để phân loại. Lỗi ghi lại từ bài làm sẽ hiện ở đây.'}</p>`}
         </section>
         <section class="span-5 card stack">
           <div class="stat-row">
@@ -361,7 +359,7 @@
           <button type="button" class="link-btn" data-clear-ex aria-label="Bỏ lọc theo đề, xem lỗi của mọi bài">${TA.icon('x')}</button></span>` : ''}
       </div>
 
-      ${!all.length ? V.empty({ icon: 'flag', title: 'Chưa có lỗi nào được ghi', text: 'Khi ghi kết quả bài tập, thêm từng câu sai kèm đáp án đúng và lý do. Bài làm trong ứng dụng tự thêm câu sai vào đây.', actions: html`<a class="btn btn--primary" href="#/de-sach">Đến Đề & sách</a>` })
+      ${!all.length ? V.empty({ icon: 'flag', title: 'Chưa có lỗi nào', text: 'Làm một bài tập hoặc đề thi, câu sai sẽ tự vào đây kèm đáp án đúng.', actions: html`<a class="btn btn--primary" href="#/de-sach">Đến Đề & sách</a>` })
         : !list.length ? V.empty({ icon: 'check', title: 'Không có lỗi phù hợp bộ lọc' })
         : html`<div class="stack">${page.map((m) => {
           const et = T.errorType(m.errorType);

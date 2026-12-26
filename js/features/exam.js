@@ -1001,7 +1001,7 @@
             <div class="card__head"><h2 class="card__title">Các lần thi</h2>${atts.length ? html`<span class="card__hint">${atts.length} lần</span>` : ''}</div>
             ${atts.length ? html`<p class="small muted" style="margin:0 0 4px">Bấm một lần thi để xem kết quả và xem lại từng câu của lần đó.</p>
               <div class="list exam-attempts">${atts.map((a, i) => ({ a, i })).reverse().map(({ a, i }) => html`<a class="list-item exam-attempt" href="#/exam/${ex.id}?view=result&at=${i}">
-                <div class="list-item__main"><div class="small">${new Date(a.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}${a.exam.mode === 'luyen' ? ` · Luyện${a.exam.parts ? ` ${X.scopeLabel(a.exam.parts)}` : ''}` : ' · Thi thật'}${a.exam.auto ? ' · tự nộp' : ''}</div>
+                <div class="list-item__main"><div class="small">${U.fmtDateTime(a.at)}${a.exam.mode === 'luyen' ? ` · Luyện${a.exam.parts ? ` ${X.scopeLabel(a.exam.parts)}` : ''}` : ' · Thi thật'}${a.exam.auto ? ' · tự nộp' : ''}</div>
                 ${a.seconds != null ? html`<div class="list-item__meta">${minutesText(a.seconds)} làm bài${a.exam.readingSeconds != null && a.exam.readingSeconds < a.seconds ? ` · phần đọc ${minutesText(a.exam.readingSeconds)}` : ''}</div>` : ''}</div>
                 <b class="num">${attemptScore(a, ex)}</b>${TA.icon('chevron-right')}
               </a>`)}</div>
@@ -1162,7 +1162,7 @@
       ${crumbs(ex, state, html`<a href="#/exam/${ex.id}">Phòng thi</a>${TA.icon('chevron-right')}<span>Kết quả</span>`)}
       <section class="hero exam-result__hero" style="grid-template-columns:1fr;margin-top:14px">
         <div style="position:relative;z-index:1">
-          <div class="hero__date">${latest ? 'Kết quả thi thử' : `Kết quả lần thi ${new Date(attempt.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}`} · ${ex.title}${attempt.exam.mode === 'luyen' ? ' · Luyện' : ''}${attempt.exam.parts ? ` · ${X.scopeLabel(attempt.exam.parts)}` : ''}${attempt.exam.minutes != null && !attempt.exam.untimed ? ` · ${attempt.exam.minutes} phút` : ''}${attempt.exam.auto ? ' · tự nộp khi hết giờ' : ''}</div>
+          <div class="hero__date">${latest ? 'Kết quả thi thử' : `Kết quả lần thi ${U.fmtDateTime(attempt.at)}`} · ${ex.title}${attempt.exam.mode === 'luyen' ? ' · Luyện' : ''}${attempt.exam.parts ? ` · ${X.scopeLabel(attempt.exam.parts)}` : ''}${attempt.exam.minutes != null && !attempt.exam.untimed ? ` · ${attempt.exam.minutes} phút` : ''}${attempt.exam.auto ? ' · tự nộp khi hết giờ' : ''}</div>
           <h1 class="hero__title">${est ? html`${est.total} <span class="exam-est">điểm ước tính</span>` : attempt.total ? html`${attempt.correct}/${attempt.total} câu đúng` : 'Đã lưu bài thi'}</h1>
           <div class="hero__meta">
             ${est ? html`<span>${TA.icon('headphones')}Listening ${est.listening} · ${TA.icon('reading')}Reading ${est.reading} (ước tính)</span>` : ''}
@@ -1262,7 +1262,7 @@
       ${crumbs(ex, state, html`<a href="#/exam/${ex.id}">Phòng thi</a>${TA.icon('chevron-right')}<a href="#/exam/${ex.id}?view=result&at=${at}">Kết quả</a>${TA.icon('chevron-right')}<span>Xem lại</span>`)}
       <header class="page-head" style="margin-top:14px">
         <div class="page-head__text"><h1 class="page-title">Xem lại: ${ex.title}</h1>
-          ${latest ? '' : html`<p class="small muted">Lần thi ${new Date(attempt.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}${attempt.exam.mode === 'luyen' ? ' · Luyện' : ' · Thi thật'}</p>`}
+          ${latest ? '' : html`<p class="small muted">Lần thi ${U.fmtDateTime(attempt.at)}${attempt.exam.mode === 'luyen' ? ' · Luyện' : ' · Thi thật'}</p>`}
           <p class="page-lede">Đọc giải thích, nghe lại đoạn băng, rồi tự giải thích lại câu sai bằng lời của bạn trong Sổ lỗi sai.</p></div>
       </header>
       <div class="toolbar"><div class="segmented" role="group" aria-label="Lọc câu">${FILTERS.map(([id, lb]) => html`<button type="button" data-filter="${id}" aria-pressed="${f === id}">${lb} (${inPart.filter(keep[id]).length})</button>`)}</div>

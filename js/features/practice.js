@@ -259,7 +259,7 @@
             ${scopes.map((s) => {
               const n = X.items(ex, s.parts || null).length;
               const t = X.practiceTime(s.parts, 0, ex);
-              return html`<a class="menu__item" href="#/exam/${ex.id}?mode=luyen&scope=${s.id}">${s.label}<span class="menu__hint menu__hint--end">${n} câu · ${t.tape ? `~${t.listen + t.standard}` : t.standard} phút</span></a>`;
+              return html`<a class="menu__item" href="#/exam/${ex.id}?mode=luyen&scope=${s.id}">${s.label}<span class="menu__hint menu__hint--end">${n} câu · ${t.tape ? `khoảng ${t.listen + t.standard}` : t.standard} phút</span></a>`;
             })}
           </div>
         </div>`}
@@ -277,7 +277,7 @@
       ${list.length ? html`<div class="exam-cards">${list.map(examCard)}</div>`
         : V.empty({ icon: 'clock', title: 'Chưa có đề thi nào', text: `Chưa có tệp nào trong tay? Làm thử đề mẫu ${TA.sampleExam ? TA.sampleExam.COUNT : ''} câu Reading để biết phòng thi chạy ra sao. Có sách hoặc đề của lớp (PDF, ảnh, tệp nghe, khoá đáp án) thì dựng đề từ tệp; có gói .zip từ máy khác thì nhập vào.`,
           actions: html`${TA.sampleExam ? html`<button type="button" class="btn btn--primary" data-de-sample>${TA.icon('play')}Thử đề mẫu</button>` : ''}<button type="button" class="btn" data-add="build">${TA.icon('headphones')}Dựng đề từ tệp</button><button type="button" class="btn" data-add="zip">${TA.icon('upload')}Nhập gói .zip</button>` })}
-      ${paper.length ? html`<section class="card" style="margin-top:24px;padding-top:8px;padding-bottom:8px">
+      ${paper.length ? html`<section class="card" style="margin-top:24px">
         <div class="card__head"><h2 class="card__title">Điểm bài làm trên giấy</h2><span class="card__hint">${paper.length} lần ghi</span></div>
         <div class="table-wrap"><table class="table table--cards">
           <thead><tr><th>Ngày</th><th>Đề</th><th class="r">Điểm</th><th><span class="sr-only">Thao tác</span></th></tr></thead>

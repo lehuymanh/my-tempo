@@ -265,6 +265,8 @@
         // Đã bắt tay, hoặc lỗi trình phát đã báo (cấm nhúng, không có video…; giữ nguyên tới khi Thử lại): onReady lặp lại thì bỏ qua.
         // Riêng onReady trả lời lần hỏi sau "load" là của trang mới (iframe tự tải lại): trạng thái cũ không còn, nhận lại từ đầu.
         if (!again) return;
+        // Chưa chắc trang cũ hay mới: câu đang nghe bị quên thì video (nếu thật sự còn chạy) phải dừng, không để chạy qua cuối câu
+        if (ctl.playing) command('pauseVideo');
         forget();
       }
       ctl.error = null;
@@ -388,6 +390,14 @@
       const was = ctl.state;
       ctl.state = v;
       if (v === 1 || v === 5) disableCaptions();
+      if (v === 1 && ctl.status === 'error' && ctl.error && (ctl.error.code === 101 || ctl.error.code === 150)) {
+        // Báo "cấm nhúng" nhưng trình phát đang phát thật (YouTube từ chối giả): tin "đang phát" là bằng chứng trang dùng được, gỡ lỗi để Nhịp còn giữ khoảng của câu
+        ctl.error = null;
+        setStatus('ready');
+        for (const ev of ['onStateChange', 'onError', 'onPlaybackRateChange', 'onApiChange']) command('addEventListener', [ev]);
+        command('getAvailablePlaybackRates');
+        emit('ready');
+      }
       if (v === 1) {
         retried = false;
         flowing();
