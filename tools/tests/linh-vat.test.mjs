@@ -309,6 +309,6 @@ test('js/features/linh-vat.js và alarm.js nạp hình đúng thư mục có th�
     const js = read(f).replace(/\$\{DIR\}/g, 'assets/linh-vat/');
     const duong = [...js.matchAll(/`(assets\/linh-vat\/[^`$]*)\$\{/g)].map((m) => m[1]);
     assert.ok(duong.length >= 2, f);
-    for (const d of duong) assert.ok(has(d.replace(/[^/]*$/, '')), `${f}: ${d}`);
+    for (const d of duong) assert.ok(fs.existsSync(path.join(ROOT, d.replace(/[^/]*$/, ''))), `${f}: ${d}`);
   }
 });
