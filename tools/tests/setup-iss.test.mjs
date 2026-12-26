@@ -163,7 +163,7 @@ test('nhip-setup.ps1: chỉ ASCII, cùng danh sách dữ liệu học với inst
   assert.ok(!/[^\x09\x0a\x0d\x20-\x7e]/.test(PS1), 'chỉ ASCII (Windows PowerShell 5.1 đọc tệp không BOM theo ANSI)');
   const list = PS1.match(/\$UserData = @\(([^)]*)\)/)[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1));
   assert.deepEqual(list, winData);
-  assert.match(PS1, /\[ValidateSet\('ThungRac', 'BaoCao'\)\]/, 'không còn -Viec Dung');
+  assert.match(PS1, /\[ValidateSet\('ThungRac', 'BaoCao', 'GoBaoThuc'\)\]/, 'ba việc, không còn -Viec Dung');
   for (const gone of ['Stop-Nhip', 'Stop-Leftovers', 'Get-TargetRoots', '/api/shutdown', 'Win32_Process', 'taskkill', 'nhip_token']) {
     assert.ok(!PS1.includes(gone), `không còn ${gone}: tắt Nhịp chỉ ở tools/install.mjs`);
   }
@@ -219,4 +219,43 @@ test('ISCC biên dịch được script (Windows có Inno Setup 6; chỉ kiểm 
     const c = spawnSync(findIscc(), ['/Q', '/O-', r.iss], { encoding: 'utf8', windowsHide: true, timeout: 300000 });
     assert.equal(c.status, 0, `${c.stdout}${c.stderr}`);
   } finally { fs.rmSync(work, { recursive: true, force: true }); }
+});
+
+test('nhip-setup.ps1 -Viec GoBaoThuc: ngay sau BaoCao, kết thúc bằng exit; liệt kê theo tiền tố, so thư mục đích, chỉ thuộc tính đối tượng', () => {
+  const i = PS1.indexOf("if ($Viec -eq 'GoBaoThuc') {");
+  assert.ok(i > PS1.indexOf("if ($Viec -eq 'BaoCao') {"), 'sau khối BaoCao');
+  assert.ok(i < PS1.indexOf('function Test-PathTooLongError'), 'trước mọi hàm và việc của Thùng rác');
+  const blk = PS1.slice(i, PS1.indexOf('function Test-PathTooLongError'));
+  assert.match(blk.trimEnd(), /exit \$code\r?\n}$/, 'kết thúc bằng exit');
+  assert.ok(blk.includes("'Nhip TOEIC bao thuc'") && blk.includes('NHIP_TIEN_TO_BAO_THUC'), 'tiền tố cố định, đổi được khi kiểm thử');
+  assert.ok(blk.includes("Get-ScheduledTask -TaskName ($prefix + '*')") && blk.includes('Unregister-ScheduledTask') && blk.includes('-TaskPath $t.TaskPath'));
+  assert.ok(blk.includes('\\\\tools\\\\alarm\\.mjs') && blk.includes('ShortPath') && blk.includes('ToLowerInvariant') && blk.includes("TrimEnd('\\')"), 'chuẩn hoá: chữ thường, bỏ dấu \\ cuối, thêm 8.3');
+  assert.ok(!/\.Message|\.Description|Out-String|schtasks/i.test(blk), 'không đọc chữ hiển thị của Windows');
+  assert.ok(!/\bTaskName\s*-(?:eq|ceq)\b/.test(blk) && !blk.includes('taskName'), 'không tính lại tên lịch');
+  assert.ok(blk.includes('nhip-bao-thuc-') && blk.includes('GetTempPath'), 'dọn hồ sơ trình duyệt của báo thức');
+  assert.ok(!/\?\.|\?\?|&&|\|\|/.test(blk.replace(/'[^']*'/g, '')), 'cú pháp Windows PowerShell 5.1');
+  assert.match(blk, /\$removed -gt 0[\s\S]*GetDirectories/, 'chỉ dọn hồ sơ khi đã gỡ được lịch');
+});
+
+test('Script .iss: gỡ lịch báo thức SAU khi tắt Nhịp, TRƯỚC khi xoá tệp, và cả ở nhánh thư mục cài không còn; hỏng chỉ ghi nhật ký', () => {
+  const code = section(iss(), 'Code');
+  const proc = code.match(/procedure RemoveAlarm\(const Dir: String\);[\s\S]*?\nend;/)[0];
+  assert.match(proc, /RunHelper\('-Viec GoBaoThuc -Target "' \+ Dir \+ '"'\)/);
+  assert.match(proc, /if Code <> 0 then Log\(/, 'hỏng chỉ ghi nhật ký');
+  assert.ok(!/Exit|Say\(|MsgBox/.test(proc), 'không chặn việc gỡ, không hỏi người học');
+  assert.ok(code.indexOf('procedure RemoveAlarm') > code.indexOf('function RunHelper') && code.indexOf('procedure RemoveAlarm') < code.indexOf('function DoUninstall'), 'khai báo trước khi dùng');
+  const body = code.match(/function DoUninstall[\s\S]*?\nend;/)[0];
+  const at = (x) => { const k = body.indexOf(x); assert.ok(k >= 0, `DoUninstall có: ${x}`); return k; };
+  const lich = body.lastIndexOf('RemoveAlarm(Dir);');
+  assert.ok(at("StopNhip(Dir, 'gỡ lại', False)") < lich, 'tắt Nhịp trước');
+  assert.ok(at("if Msg <> '' then begin Say(Msg, Interactive, True); Exit; end;") < lich, 'không tắt được Nhịp thì chưa đụng lịch');
+  assert.ok(body.lastIndexOf('RemoveAlarm(Dir);') < at("Sweep(Dir, '', False)"), 'lịch gỡ trước khi xoá tệp');
+  // nhánh thư mục cài không còn
+  assert.match(body, /if not DirExists\(Dir\) then begin[\s\S]*?RemoveAlarm\(Dir\);[\s\S]*?Result := True;[\s\S]*?Exit;[\s\S]*?end;/);
+  assert.ok(body.indexOf('RemoveAlarm(Dir);') < at('if not IsNhipDir(Dir)'), 'nhánh thư mục mất đứng trước kiểm "có phải Nhịp"');
+  assert.equal([...body.matchAll(/RemoveAlarm\(Dir\);/g)].length, 2, 'đúng hai chỗ: thư mục mất, và sau khi tắt Nhịp');
+  // không nằm trong lượt cài, và không ở --chi-tat
+  const prep = code.match(/function PrepareToInstall[\s\S]*?\nend;/)[0];
+  assert.ok(!prep.includes('RemoveAlarm'), 'cập nhật không gỡ lịch');
+  assert.equal([...code.matchAll(/RunHelper\('-Viec GoBaoThuc/g)].length, 1, 'chỉ một nơi gọi việc gỡ lịch (trong RemoveAlarm)');
 });

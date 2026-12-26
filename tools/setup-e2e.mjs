@@ -12,6 +12,9 @@
  *  5. Thả khoá, gỡ lại: mã 0, mục Ứng dụng, lối tắt, tệp ứng dụng đã hết; dữ liệu học và dấu nhận bản cài còn.
  *  6. Cài lại: thấy dữ liệu học cũ. Gỡ sạch (/CHEDO=sach): dữ liệu học vào Thùng rác, thư mục cài mất (--khong-go-sach: bỏ qua
  *     bước này và gỡ giữ dữ liệu).
+ *  Lịch báo thức: trước bước 4 và trước bước 5 đặt một lịch Windows THẬT của bản cài thử (tools/lib/alarm-task.mjs, tên băm từ thư
+ *     mục thử nên không đụng lịch của bản cài thật) cùng một hồ sơ trình duyệt giả của báo thức trong %TEMP%; trình gỡ phải gỡ lịch
+ *     (cả khi lượt gỡ bị huỷ vì tệp khoá: lịch gỡ sau khi tắt Nhịp, TRƯỚC khi xoá tệp) và dọn hồ sơ, không động tới lịch khác.
  *  --giao-dien: gỡ bằng đường của người học (không /SILENT): bấm "Gỡ, giữ dữ liệu học" trong hộp thoại bằng UI Automation rồi
  *     đóng báo cáo cuối; kiểm cùng các điều như bước 5.
  *
@@ -25,6 +28,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { APP_GUID, TEST_GUID } from './lib/setup-iss.mjs';
 import { runPs, startPs } from './lib/ps.mjs';
+import { makePs, setTask, readTask, removeTask, taskName } from './lib/alarm-task.mjs';
 import { cookieHeaderFor } from './lib/cookie.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -80,6 +84,18 @@ function openNhip(dir) {
   spawn(path.join(dir, 'runtime', 'node.exe'), [path.join(dir, 'tools', 'launch.mjs'), '--khong-mo'], { cwd: dir, detached: true, stdio: 'ignore', windowsHide: true }).unref();
   return health(dir, true);
 }
+
+const alarmPs = makePs();
+const ALARM_CFG = { on: true, times: ['03:17'], days: [0, 1, 2, 3, 4, 5, 6] };
+/** Đặt một lịch báo thức thật cho bản cài ở `dir` và một hồ sơ trình duyệt giả của báo thức trong %TEMP%. Trả { ok, name, profile, error }. */
+async function placeAlarm(dir) {
+  const r = await setTask({ root: dir, node: path.join(dir, 'runtime', 'node.exe'), cfg: ALARM_CFG, ps: alarmPs });
+  const profile = path.join(os.tmpdir(), `nhip-bao-thuc-e2e${String(process.pid % 1000).padStart(3, '0')}zz`); // đúng dạng nhip-bao-thuc-<8 ký tự>
+  fs.mkdirSync(profile, { recursive: true });
+  fs.writeFileSync(path.join(profile, 'Preferences'), '{}');
+  return { ...r, profile };
+}
+const alarmExists = async (dir) => (await readTask({ root: dir, ps: alarmPs })).exists;
 
 /** Tiến trình khác khoá tệp (FileShare.None) như phần mềm diệt virus, trình soạn thảo. Trả hàm thả khoá. */
 async function lockFile(file) {
@@ -178,11 +194,15 @@ async function main() {
 
     // 4. Gỡ khi còn tệp bị khoá
     check(await openNhip(dir), 'mở lại Nhịp');
+    let alarm = await placeAlarm(dir);
+    check(alarm.ok && await alarmExists(dir), `đặt lịch báo thức thật "${alarm.name}"${alarm.ok ? '' : `: ${alarm.error}`}`);
     const release = await lockFile(path.join(dir, 'index.html'));
     c = run(unins, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', `/LOG=${path.join(work, 'go-1.log')}`]);
     await sleep(2000);
     check(c !== 0, `gỡ khi có tệp bị khoá: báo chưa xong (mã ${c})`);
     check(await health(dir, false, 5000), 'Nhịp đã được tắt trước khi xoá');
+    check(!(await alarmExists(dir)), 'lịch báo thức đã gỡ (gỡ sau khi tắt Nhịp, trước khi xoá tệp), dù lượt gỡ bị huỷ vì tệp khoá');
+    check(!fs.existsSync(alarm.profile), 'hồ sơ trình duyệt của báo thức đã dọn');
     check(!!appEntry(guid), 'mục Cài đặt → Ứng dụng còn để gỡ lại');
     check(fs.existsSync(lnk), 'lối tắt còn');
     check(fs.existsSync(unins) && fs.existsSync(path.join(dir, 'unins000.dat')), 'unins000.exe, unins000.dat còn');
@@ -191,7 +211,9 @@ async function main() {
     await release();
     if (fails) return 1;
 
-    // 5. Gỡ lại (đường im lặng hoặc đường của người học)
+    // 5. Gỡ lại (đường im lặng hoặc đường của người học). Đặt lại lịch báo thức: gỡ xong không được còn lịch nào của bản cài này
+    alarm = await placeAlarm(dir);
+    check(alarm.ok && await alarmExists(dir), 'đặt lại lịch báo thức trước khi gỡ lại');
     if (a['giao-dien']) {
       const said = uninstallViaDialog(unins, 'giu', appTitle);
       check(/Đã gỡ/.test(said), `gỡ qua hộp thoại: báo cáo "${said.replace(/\s+/g, ' ').slice(0, 120)}"`);
@@ -203,6 +225,8 @@ async function main() {
       check(c === 0, `gỡ lại sau khi thả khoá (mã ${c})`);
     }
     check(!appEntry(guid), 'mục Cài đặt → Ứng dụng đã gỡ');
+    check(!(await alarmExists(dir)), 'không còn lịch báo thức nào của bản cài này');
+    check(!fs.existsSync(alarm.profile), 'không còn hồ sơ trình duyệt của báo thức');
     check(!fs.existsSync(lnk), 'lối tắt đã gỡ');
     for (const f of ['index.html', 'runtime', 'tools', 'js', 'unins000.exe']) check(!fs.existsSync(path.join(dir, f)), `đã xoá ${f}`);
     check(readText(userFile) === 'tài liệu lớp của người học' && fs.existsSync(db), 'dữ liệu học còn (gỡ giữ dữ liệu)');
@@ -239,7 +263,8 @@ async function main() {
       check(added.length === 1, `dữ liệu học có thật trong Thùng rác: "${added[0] || 'không thấy'}"`);
     }
   } finally {
-    // Dọn: tắt Nhịp thử nếu còn, gỡ bản thử còn sót (mục Ứng dụng, lối tắt), xoá thư mục tạm
+    // Dọn: tắt Nhịp thử nếu còn, gỡ bản thử còn sót (mục Ứng dụng, lối tắt), xoá thư mục tạm, lịch báo thức thử còn sót
+    try { await removeTask({ name: taskName(dir), root: dir, ps: alarmPs }); } catch { /* bỏ qua */ }
     if (fs.existsSync(unins)) run(unins, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART']);
     if (!a.dir) {
       console.log(`Nhật ký: ${work}`);
