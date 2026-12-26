@@ -3,7 +3,7 @@ name: Thử báo thức (tạm)
 on:
   push:
     branches: [claude/clever-curie-rn21sy]
-    paths: ['tools/alarm.mjs', 'tools/lib/alarm*', 'tools/bao-thuc-e2e.mjs', '.github/workflows/thu-bao-thuc.yml']
+    paths: ['tools/alarm.mjs', 'tools/lib/alarm*', 'tools/bao-thuc-e2e.mjs', 'assets/linh-vat/**', '.github/workflows/thu-bao-thuc.yml']
 permissions:
   contents: read
 jobs:
