@@ -35,9 +35,9 @@ export const INCLUDE_DIRS = ['assets', 'css', 'js', 'tools', 'content/schema', '
 /** Không bao giờ vào gói, kể cả khi nằm trong thư mục được phép. */
 // *.private.json: bộ vàng phiên âm riêng của người học (tools/tests/ipa-gold.test.mjs), không bao giờ vào gói
 // .claude/worktrees/: bản sao làm việc của agent (gitignore), có thể chứa bản thử; không bao giờ vào gói
-// Chỉ dùng khi phát triển trong kho mã: bài kiểm thử, eval, kịch bản kiểm thử cài đặt và giao diện. `npm run check` trong bản cài
+// Chỉ dùng khi phát triển trong kho mã: bài kiểm thử, eval, kịch bản kiểm thử cài đặt và giao diện, bộ dựng khung hình linh vật. `npm run check` trong bản cài
 // tự biết không có bài kiểm thử (tools/check.mjs isInstalled). install.mjs dọn chúng khỏi bản cài cũ khi cập nhật (pruneStale).
-const DEV_ONLY = [/^tools\/(tests|evals)\//, /^tools\/test\.mjs$/, /^tools\/[^/]*(-e2e|ui-smoke)\.(mjs|py)$/];
+const DEV_ONLY = [/^tools\/(tests|evals)\//, /^tools\/test\.mjs$/, /^tools\/[^/]*(-e2e|ui-smoke)\.(mjs|py)$/, /^tools\/linh-vat-khung\.py$/];
 // docs/: chỉ tài liệu mà AGENTS.md, docs/agent/, README.md, huong-dan.html dẫn tới; báo cáo, nghiên cứu, kế hoạch cũ ở lại kho mã
 const DOCS_KEEP = /^docs\/(agent\/|mau\/|ADR-[^/]+\.md$|khoa-hoc-hoc-tap\.md$|ke-hoach\.md$|nghien-cuu-phu-de-whisper\.md$)/;
 const EXCLUDE = [/^docs\/thu-nghiem\//, /^\.claude\/launch\.json$/, /^\.claude\/worktrees\//, /(^|\/)settings\.local\.json$/, /(^|\/)\.DS_Store$/, /(^|\/)Thumbs\.db$/i, /(^|\/)~\$/, /\.tmp$/, /\.private\.json$/, /(^|\/)__pycache__\//, /\.py[co]$/, /^engine\/\.venv\//, /^engine\/\.(?:pytest|ruff)_cache\//];
