@@ -26,7 +26,7 @@
     if (!info) return 'Đang kiểm tra…';
     if (info.state === 'ready') return info.message || 'Đã sẵn sàng (chạy offline trên máy)';
     if (info.state === 'downloading') return info.download?.message || 'Đang tải mô hình…';
-    if (info.state === 'missing') return 'Chưa tải (chỉ tải một lần, ~158 MB bản FP16)';
+    if (info.state === 'missing') return 'Chưa tải (chỉ tải một lần, ~158 MB)';
     if (info.state === 'stopped') return 'Bộ máy Nói & Viết chưa chạy: bấm Kiểm tra ở trang Nói & Viết hoặc mở lại Nhịp.';
     if (info.state === 'disabled') return 'Đang tắt trong cấu hình bộ máy.';
     return info.message || 'Chưa sẵn sàng.';
@@ -80,9 +80,9 @@
         </div>
       ` : !isDownloading ? html`
         <div class="row-wrap">
-          <select class="input input--sm" data-tts-variant style="flex:1 1 210px;max-width:290px" aria-label="Chọn bản model Kokoro">
-            <option value="fp16"${attr('selected', neuralState.variant === 'fp16')}>Bản chất lượng cao (FP16, ~158 MB · khuyên dùng)</option>
-            <option value="int8"${attr('selected', neuralState.variant === 'int8')}>Bản nhẹ &amp; nhanh (INT8, ~91 MB)</option>
+          <select class="input input--sm" data-tts-variant style="flex:1 1 210px;max-width:340px" aria-label="Chọn bản giọng đọc tự nhiên">
+            <option value="fp16"${attr('selected', neuralState.variant === 'fp16')}>Chất lượng cao (~158 MB, khuyên dùng)</option>
+            <option value="int8"${attr('selected', neuralState.variant === 'int8')}>Nhẹ &amp; nhanh (~91 MB)</option>
           </select>
           <button type="button" class="btn btn--sm btn--primary" data-tts-download ${st === 'stopped' || st === 'disabled' ? 'disabled' : ''}>${TA.icon('download')}Tải giọng đọc tự nhiên</button>
         </div>
@@ -321,7 +321,7 @@
 
   function fmtSyncTime(iso) {
     if (!iso) return '';
-    try { return new Date(iso).toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return String(iso); }
+    return U.fmtDateTime(iso) || String(iso);
   }
 
   function cloudStatusLine() {
@@ -363,7 +363,7 @@
     const theirs = String((d.settings && d.settings.name) || '').trim();
     const mine = String(cur.settings.name || '').trim();
     if (theirs && theirs !== mine) notes.push(mine ? `Đây là bản sao lưu của “${theirs}”, không phải của “${mine}” (tên trong Cài đặt).` : `Đây là bản sao lưu của “${theirs}”.`);
-    const now = [[cur.sessions.length, 'buổi học'], [cur.vocab.length, 'từ'], [cur.exercises.length, 'bài tập'], [(cur.dictations || []).length, 'bài chép chính tả']].filter(([n]) => n);
+    const now = [[cur.sessions.length, 'buổi học'], [cur.vocab.length, 'từ'], [cur.exercises.length, 'bài tập'], [(cur.dictations || []).length, 'bài chép chính tả'], [(cur.notes || []).length, 'ghi chép']].filter(([n]) => n);
     if (now.length) {
       notes.push(`Trên máy này đang có ${now.map(([n, label]) => `${n} ${label}`).join(', ')}.`);
       notes.push(server
@@ -467,7 +467,7 @@
       const fileBytes = U.sum(fileList.map((f) => f.size || 0));
       const wordImages = state.vocab.filter((v) => v.imageFile).length; // ảnh riêng của từ, cũng trong IndexedDB
       const content = window.TA_CONTENT;
-      const lastBackup = st.lastBackupAt ? new Date(st.lastBackupAt).toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }) : 'chưa có';
+      const lastBackup = st.lastBackupAt ? U.fmtDateTime(st.lastBackupAt) || 'chưa có' : 'chưa có';
 
       return html`
         <header class="page-head">
@@ -480,7 +480,7 @@
           <div><h2>Hồ sơ & mục tiêu</h2><p class="muted">Mục tiêu cụ thể, đủ thách thức giúp bạn duy trì nỗ lực (Locke & Latham, 2002).</p></div>
           <form class="form-grid" data-form="profile" novalidate>
             ${field('Tên hiển thị', html`<input class="input" name="name" value="${st.name}" placeholder="Tên của bạn" autocomplete="given-name">`)}
-            ${field('Ngày thi dự kiến', html`<input class="input" type="date" name="examDate" value="${st.examDate}">`)}
+            ${field('Ngày thi dự kiến', html`<input class="input" type="date" name="examDate" value="${st.examDate}"><span class="field__hint" data-exam-past${attr('hidden', !(st.examDate && st.examDate < U.todayISO()))}>Ngày này đã qua. Bạn vẫn lưu được.</span>`)}
             ${field('Điểm mục tiêu', html`<input class="input" type="number" name="targetScore" min="10" max="990" step="5" value="${st.targetScore}" required>`, { hint: '10–990, bước 5', required: true })}
             ${field('Điểm lúc bắt đầu', html`<input class="input" type="number" name="baselineScore" min="10" max="990" step="5" value="${st.baselineScore ?? ''}">`, { hint: 'Từ bài kiểm tra đầu khoá' })}
             ${field('Mục tiêu Speaking', html`<input class="input" type="number" name="targetSpeaking" min="0" max="200" step="10" value="${st.targetSpeaking ?? 140}">`, { hint: '0–200, bước 10' })}
@@ -570,8 +570,8 @@
           <div class="stack">
             ${content ? html`<div class="stat-row">
                 <div class="stat"><span class="stat__label">Buổi có tài liệu</span><span class="stat__value">${content.sessions.length}</span></div>
-                <div class="stat"><span class="stat__label">Đóng gói lúc</span><span class="stat__value" style="font-size:var(--fs-md)">${content.generatedAt ? new Date(content.generatedAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</span></div>
-                <div class="stat"><span class="stat__label">Đồng bộ gần nhất</span><span class="stat__value" style="font-size:var(--fs-md)">${state.contentSync?.at ? new Date(state.contentSync.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : 'chưa'}</span></div>
+                <div class="stat"><span class="stat__label">Đóng gói lúc</span><span class="stat__value" style="font-size:var(--fs-md)">${content.generatedAt ? U.fmtDateTime(content.generatedAt) || '—' : '—'}</span></div>
+                <div class="stat"><span class="stat__label">Đồng bộ gần nhất</span><span class="stat__value" style="font-size:var(--fs-md)">${state.contentSync?.at ? U.fmtDateTime(state.contentSync.at) || 'chưa' : 'chưa'}</span></div>
               </div>
               <div class="row-wrap"><button type="button" class="btn" data-action="resync">${TA.icon('repeat')}Đồng bộ lại</button>
               ${state.contentIgnore.length ? html`<button type="button" class="btn btn--ghost" data-action="unignore">Khôi phục ${state.contentIgnore.length} mục đã xoá</button>` : ''}</div>`
@@ -605,7 +605,7 @@
               <button type="button" class="btn btn--primary" data-action="export">${TA.icon('download')}Xuất sao lưu</button>
               <label class="check"><input type="checkbox" data-with-files> Kèm tệp đính kèm và ảnh từ vựng <span class="small muted">(video và tệp lớn không vào bản sao lưu)</span></label>
             </div>
-            ${TA.storage.mode === 'server' ? html`<p class="small muted">Tệp sao lưu (.json) gồm từ vựng, buổi học, bài tập, chép chính tả và nhật ký ôn; không gồm bài Nói &amp; Viết (bài làm, bản ghi âm, bài viết). Muốn giữ cả những thứ đó, hãy chép cả thư mục <code>du-lieu/</code>.</p>` : ''}
+            ${TA.storage.mode === 'server' ? html`<p class="small muted">Tệp sao lưu (.json) gồm từ vựng, buổi học, bài tập, chép chính tả, ghi chép, cài đặt và nhật ký ôn; không gồm bài Nói &amp; Viết (bài làm, bản ghi âm, bài viết). Muốn giữ cả những thứ đó, hãy chép cả thư mục <code>du-lieu/</code>.</p>` : ''}
             <div class="row-wrap">
               <label class="btn">${TA.icon('upload')}Khôi phục từ tệp…<input type="file" accept="application/json,.json" class="sr-only" data-import></label>
             </div>
@@ -685,13 +685,47 @@
           .catch(() => { /* máy chủ cũ chưa có GET /api/backup: giữ lời mặc định */ });
       } else if (info) showStorage();
 
+      // Chữ gõ dở ở một mục không được mất khi lưu ở mục khác, đổi màu, hay cửa sổ khác sửa (giao-dien-chung-3):
+      // lưu kiểu quiet (không vẽ lại cả trang); ô nào khác giá trị đã vẽ thì còn "chưa lưu" và trang hỏi trước khi rời đi.
+      const formsOf = () => [...root.querySelectorAll('form[data-form]')];
+      const controlDirty = (el) => (el.tagName === 'SELECT' ? [...el.options].some((o) => o.selected !== o.defaultSelected)
+        : el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked : el.value !== el.defaultValue);
+      const dirtyForms = () => formsOf().filter((f) => [...f.elements].some((el) => el.name && !el.disabled && controlDirty(el)));
+      const markClean = (form) => {
+        for (const el of form.elements) {
+          if (!el.name) continue;
+          if (el.tagName === 'SELECT') for (const o of el.options) o.defaultSelected = o.selected;
+          else if (el.type === 'checkbox' || el.type === 'radio') el.defaultChecked = el.checked;
+          else el.defaultValue = el.value;
+        }
+      };
+      if (typeof ctx.guard === 'function') {
+        ctx.guard(() => (dirtyForms().length ? {
+          title: 'Chưa lưu cài đặt',
+          message: 'Bạn đang gõ dở ở Cài đặt và chưa bấm Lưu. Rời trang thì chữ này mất.',
+          confirmLabel: 'Rời trang',
+        } : false), { keepDom: true });
+      }
+      if (typeof window.addEventListener === 'function') {
+        const onBeforeUnload = (e) => { if (dirtyForms().length) e.preventDefault(); };
+        window.addEventListener('beforeunload', onBeforeUnload);
+        ctx.cleanup(() => window.removeEventListener('beforeunload', onBeforeUnload));
+      }
+
+      // Ngày thi đã qua: chỉ nhắc, vẫn cho lưu (sau ngày thi người học còn lưu tên, điểm trong cùng khung)
+      const examInput = root.querySelector('[data-form="profile"] [name="examDate"]');
+      const examPast = root.querySelector('[data-exam-past]');
+      if (examInput && examPast) {
+        examInput.addEventListener('input', () => { examPast.hidden = !(U.isISODate(examInput.value) && examInput.value < U.todayISO()); });
+      }
       const saveForm = (name, fn, extra) => {
         const form = root.querySelector(`[data-form="${name}"]`);
         form.addEventListener('submit', (e) => {
           e.preventDefault();
           if (!TA.ui.validate(form, extra)) return;
           const v = TA.ui.formValues(form);
-          TA.store.update((s) => fn(s, v));
+          TA.store.update((s) => fn(s, v), { quiet: true });
+          markClean(form);
           TA.ui.toast('Đã lưu cài đặt');
         });
       };
@@ -870,7 +904,9 @@
           s.settings.classTime = v.classTime;
           s.settings.onboarded = true;
           created = TA.sessions.generateSchedule(s, { start: v.start, weeks: v.weeks, days, time: v.classTime });
-        });
+        }, { quiet: true });
+        markClean(sch);
+        updatePreview();
         TA.ui.toast(created.length ? `Đã tạo ${created.length} buổi học` : 'Không có buổi mới (các ngày đã có buổi học)', {
           type: created.length ? 'ok' : 'info',
           action: created.length ? { label: 'Xem lịch', run: () => ctx.navigate(`/calendar?d=${created[0].date}`) } : null,
@@ -878,13 +914,15 @@
       });
 
       ctx.on('click', '[data-theme-set]', (e, b) => {
-        TA.store.update((s) => { s.settings.theme = b.dataset.themeSet; });
+        TA.store.update((s) => { s.settings.theme = b.dataset.themeSet; }, { quiet: true });
+        root.querySelectorAll('[data-theme-set]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
         applyTheme(b.dataset.themeSet);
       });
       ctx.on('click', '[data-motion-set]', (e, b) => {
         const mode = b.dataset.motionSet;
         if (!['full', 'subtle', 'off'].includes(mode)) return;
-        TA.store.update((s) => { s.settings.motion = mode; });
+        TA.store.update((s) => { s.settings.motion = mode; }, { quiet: true });
+        root.querySelectorAll('[data-motion-set]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
         if (TA.motion && typeof TA.motion.apply === 'function') TA.motion.apply(mode);
       });
 
@@ -913,7 +951,7 @@
           // Cập nhật tại chỗ, không vẽ lại trang (giữ ô hồ sơ chưa lưu)
           const at = TA.store.get().settings.lastBackupAt;
           const el = root.querySelector('[data-last-backup]');
-          if (el && at) el.textContent = new Date(at).toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' });
+          if (el && at) el.textContent = U.fmtDateTime(at);
           const n = (out.filesSkipped || []).length;
           TA.ui.toast(n ? `Đã xuất tệp sao lưu, không kèm ${n} tệp` : 'Đã xuất tệp sao lưu');
         } catch (err) {
@@ -1081,7 +1119,7 @@
           await TA.backup.restore(parsed);
           TA.ui.toast('Đã khôi phục dữ liệu');
         } catch (err) {
-          TA.ui.toast(err.message, { type: 'error', timeout: 5000 });
+          TA.ui.toast((err && (err.userMessage || err.message)) || 'Chưa khôi phục được.', { type: 'error', timeout: 8000 });
         }
       });
       ctx.on('click', '[data-action="load-sample"]', async () => {

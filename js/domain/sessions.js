@@ -52,8 +52,20 @@
     return { prev: list[i - 1] || null, next: list[i + 1] || null };
   }
 
+  /** Buổi còn chưa diễn ra: ngày sau hôm nay, hoặc hôm nay mà có giờ học và chưa tới giờ. */
+  function upcoming(cs) {
+    const today = U.todayISO();
+    if (cs.date !== today) return cs.date > today;
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    return !!cs.time && cs.time > hhmm;
+  }
+
   function create(state, patch = {}) {
-    const s = { ...blank(patch.date || U.todayISO()), ...patch };
+    const date = patch.date || U.todayISO();
+    // Không truyền trạng thái thì xét cả ngày lẫn giờ: buổi tối nay chưa tới giờ là “Sắp học”
+    const status = patch.status || (upcoming({ date, time: patch.time || '' }) ? 'planned' : 'done');
+    const s = { ...blank(date), ...patch, status };
     state.sessions.push(s);
     return s;
   }
@@ -106,6 +118,32 @@
     return n;
   }
 
+  const has = (v) => !!String(v || '').trim();
+
+  /**
+   * Buổi chỉ để cất đề thi thử (gói đề nhập vào): mọi bài gắn với buổi là đề thi thử, buổi không có giờ học, mục tiêu,
+   * ghi chú, tự đánh giá, tệp, từ hay bài chép chính tả nào do người học ghi. Ngày của buổi là ngày của gói, không phải
+   * ngày đã học nên không tính là ngày có học.
+   */
+  function examOnly(state, s, exercisesOf) {
+    if (!s || s.time || has(s.goal)) return false;
+    const n = s.notes || {}, r = s.reflection || {};
+    if (has(n.cues) || has(n.main) || has(n.summary) || has(r.learned) || has(r.unclear) || has(r.next) || r.confidence != null) return false;
+    if (has(s.lesson && s.lesson.content) || (s.attachments || []).length || (s.recalls || []).length) return false;
+    const exs = exercisesOf ? exercisesOf(s) : state.exercises.filter((e) => e.sessionId === s.id);
+    if (!exs.length || !exs.every((e) => e.kind === 'mock')) return false;
+    if (state.vocab.some((v) => v.sessionId === s.id)) return false;
+    return !(state.dictations || []).some((d) => d.sessionId === s.id);
+  }
+
+  /** Buổi đã học thật: trạng thái “Đã học”, trừ buổi chỉ để cất đề thi thử. Dùng cho chuỗi ngày, ngày có học, phút học. */
+  function studied(state, { from = '', to = '' } = {}) {
+    const bySession = new Map();
+    for (const e of state.exercises) if (e.sessionId) { if (!bySession.has(e.sessionId)) bySession.set(e.sessionId, []); bySession.get(e.sessionId).push(e); }
+    return state.sessions.filter((s) => s && s.status === 'done' && (!from || s.date >= from) && (!to || s.date <= to)
+      && !examOnly(state, s, (x) => bySession.get(x.id) || []));
+  }
+
   /** Mức hoàn thiện chu trình học của một buổi: mục tiêu → ghi chú → từ vựng → bài tập → tự đánh giá. */
   function completeness(state, s) {
     const vocab = vocabOf(state, s).length;
@@ -155,6 +193,6 @@
 
   TA.sessions = {
     RECALL_STEPS, blank, sorted, get, byDate, number, label, neighbors,
-    create, update, remove, generateSchedule, settlePast, completeness, vocabOf, dictationsOf, recallDue, markRecall,
+    upcoming, examOnly, studied, create, update, remove, generateSchedule, settlePast, completeness, vocabOf, dictationsOf, recallDue, markRecall,
   };
 })(window.TA);

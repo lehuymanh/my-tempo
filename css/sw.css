@@ -390,14 +390,54 @@
   max-width: 340px;
 }
 
-.sw-trash-banner {
-  border-left: 3px solid var(--warn);
+/* Màn hẹp: cụm lọc xuống riêng một hàng, xếp từ mép trái. Để căn phải thì hàng trên và hàng dưới lệch mép nhau. */
+@media (max-width: 1360px) {
+  .sw-toolbar__right {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
 }
 
-.sw-trash-banner__inner {
-  justify-content: space-between;
+/* Thùng rác: một dòng nhỏ, bấm mở ra danh sách đề đã xoá có nút Khôi phục */
+.sw-trash summary {
+  display: inline-flex;
   align-items: center;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
+  min-height: 32px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-md);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.sw-trash__list {
+  list-style: none;
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.sw-trash__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--warn);
+  background: var(--surface-2);
+  border-radius: var(--r-md);
+}
+
+.sw-trash__name {
+  min-width: 0;
+  word-break: break-word;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sw-trash summary:hover { background: var(--surface-2); }
 }
 
 .sw-exam-list {
@@ -494,10 +534,40 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
+  min-height: 32px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-md);
   font-size: var(--fs-sm);
   font-weight: 500;
   color: var(--ink-2);
   cursor: pointer;
+}
+
+/* Mũi tên mở/đóng ("Xem 11 câu"): chỉ đổi hướng, không chuyển động */
+.sw-board-details summary::-webkit-details-marker,
+.sw-mark-help summary::-webkit-details-marker,
+.sw-trash summary::-webkit-details-marker { display: none; }
+
+.sw-board-details summary::before,
+.sw-mark-help summary::before,
+.sw-trash summary::before {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--chevron) center / 12px 12px no-repeat;
+  transform: rotate(-90deg);
+}
+
+.sw-board-details[open] > summary::before,
+.sw-mark-help[open] > summary::before,
+.sw-trash[open] > summary::before {
+  transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sw-board-details summary:hover,
+  .sw-mark-help summary:hover { background: var(--surface-2); }
 }
 
 .sw-board-slot {
@@ -826,12 +896,44 @@
   box-shadow: var(--shadow-1);
 }
 
-/* Phòng Writing cuộn dài: thanh đồng hồ dính đầu trang, nền đặc để chữ bên dưới không lộ qua. */
+/* Phòng Writing cuộn dài: thanh đồng hồ dính ngay dưới thanh đầu trang của Nhịp (cũng dính, cao --header-h),
+   nền đặc để chữ bên dưới không lộ qua. Dính ở top: 0 thì đồng hồ và nút Câu tiếp / Nộp bài bị thanh đầu trang che. */
 .sw-room--writing .sw-room__bar {
   position: sticky;
-  top: 0;
-  z-index: var(--z-header);
+  top: var(--header-h);
+  z-index: calc(var(--z-header) - 1);
   background: var(--surface);
+}
+
+/* Phòng Speaking cũng vậy: cuộn xuống đọc gợi ý tự luyện hay tài liệu vẫn thấy đồng hồ và mic */
+.sw-room--speaking .sw-room__bar {
+  position: sticky;
+  top: var(--header-h);
+  z-index: calc(var(--z-header) - 1);
+  background: var(--surface);
+}
+
+/* Cửa sổ nửa màn hình: bỏ dòng phụ dưới tên câu (chip Part · Câu đã nói đủ) để thanh dính chỉ còn một dòng, khỏi ăn gần nửa cửa sổ khi zoom.
+   Vẫn để cho trình đọc màn hình. */
+@media (max-width: 1000px) {
+  .sw-room--writing .sw-room__bar {
+    padding: var(--sp-2) var(--sp-3);
+    gap: var(--sp-2);
+  }
+  .sw-room--writing .sw-room__bar-left {
+    flex-basis: 150px;
+  }
+  .sw-room--writing .sw-room__bar-right {
+    gap: var(--sp-2);
+  }
+  .sw-room--writing .sw-room__heading > [data-sw-wr-sub] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }
 
 .sw-room__bar-left,
@@ -877,11 +979,37 @@
   border: 1px solid var(--line);
 }
 
+/* Phòng Speaking đang thi: dòng ghi chú có chỗ sẵn (ẩn bằng visibility, không bằng hidden) để tranh, video và đề
+   không bị đẩy xuống khi dòng "Đang ghi thêm…" hiện ra rồi mất (màn thi giữ tĩnh). */
+.sw-room--speaking.is-live .sw-room__note {
+  min-height: calc(var(--fs-sm) * 1.6 + var(--sp-2) * 2 + 2px);
+}
+
+.sw-room--speaking.is-live .sw-room__note.is-quiet {
+  visibility: hidden;
+}
+
+/* Nút "Tiếp tục" trong dòng ghi chú cao hơn chữ: cho nó lấn vào phần đệm để dòng giữ nguyên chiều cao, video không nhảy. */
+.sw-room--speaking.is-live .sw-room__note .btn {
+  margin-block: calc(var(--sp-3) * -1);
+}
+
+@media (max-width: 640px) {
+  .sw-room--speaking.is-live .sw-room__note {
+    min-height: calc(var(--fs-sm) * 3.2 + var(--sp-2) * 2 + 2px);
+  }
+}
+
 .sw-room__stage {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
   min-height: 440px;
+}
+
+/* Đề video đang chạy: ô này chỉ chứa khung gợi ý tự luyện, đứng trước video; không ép cao 440px đẩy video xuống dưới màn. */
+.sw-room:has(> .sw-video-stage:not([hidden])) .sw-room__stage {
+  min-height: 0;
 }
 
 .sw-mic-pill {
@@ -953,6 +1081,25 @@
   font-size: var(--fs-xs);
   color: var(--ink-3);
   font-weight: 500;
+}
+
+/* Thanh trên phòng Speaking không đổi bề rộng khi đồng hồ hiện/ẩn hay đổi nhãn (PREPARATION TIME dài nhất): thanh không
+   xuống hai hàng, đề và video không nhảy. Từ lúc vào thi ẩn bằng visibility (class is-quiet) để giữ chỗ, vì [hidden] của base.css là display none !important. */
+.sw-room--speaking .sw-clock {
+  white-space: nowrap;
+}
+
+.sw-room--speaking .sw-clock__label {
+  min-width: 16ch;
+}
+
+.sw-room--speaking.is-live .sw-clock.is-quiet {
+  visibility: hidden;
+}
+
+/* Nút tắt tiếng: loa có sóng khi tiếng đang bật, loa không sóng khi đang tắt tiếng */
+[data-sw-sp-mute-toggle][aria-pressed="true"] svg path:nth-of-type(n+2) {
+  display: none;
 }
 
 .sw-clock__time {
@@ -1062,9 +1209,20 @@
 
 .sw-timer-mask {
   position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-sizing: border-box;
   background: var(--surface-2);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-xs);
+  color: var(--ink);
+  font-size: clamp(var(--fs-xs), 1.6vw, var(--fs-xl));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
   pointer-events: none;
 }
 
@@ -1151,6 +1309,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
+}
+
+.sw-directions__vi summary {
+  cursor: pointer;
+}
+
+.sw-directions__vi p {
+  margin-top: var(--sp-2);
 }
 
 .sw-prompt-card--center {
@@ -1253,7 +1419,8 @@
   gap: var(--sp-5);
 }
 
-.sw-wr-layout--split {
+.sw-wr-layout--split,
+.sw-wr-layout--pic {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--sp-5);
@@ -1266,6 +1433,20 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
+}
+
+.sw-wr-layout--pic .sw-wr-prompt {
+  gap: var(--sp-2);
+}
+
+.sw-wr-layout--pic .sw-wr-pic-wrap {
+  padding: var(--sp-2);
+}
+
+.sw-wr-layout--pic .sw-wr-picture {
+  /* Tranh và ô viết nằm cạnh nhau; tranh thấp theo cửa sổ (laptop 650 px vẫn thấy cả tranh lẫn ô viết), tối thiểu 260 px để còn tả được */
+  max-height: clamp(260px, calc(100vh - 400px), 440px);
+  max-height: clamp(260px, calc(100dvh - 400px), 440px);
 }
 
 .sw-wr-pic-wrap {
@@ -1300,12 +1481,18 @@
 }
 
 .sw-wr-email__head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--sp-2);
+  row-gap: var(--sp-1);
+  margin: 0;
   padding-bottom: var(--sp-2);
   border-bottom: 1px solid var(--line);
   font-size: var(--fs-sm);
+}
+
+.sw-wr-email__head dd {
+  margin: 0;
 }
 
 .sw-wr-question {
@@ -1344,6 +1531,7 @@
 }
 
 .sw-w-example {
+  padding: var(--sp-3) var(--sp-4);
   border-left: 3px solid var(--accent);
   background: var(--surface-2);
 }
@@ -1534,6 +1722,33 @@
   color: var(--ink);
 }
 
+/* Mũi tên mở/đóng của hàng câu: chỉ đổi hướng, không chuyển động */
+.sw-qrow__name::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: var(--sp-2);
+  vertical-align: -1px;
+  background: var(--chevron) center / 12px 12px no-repeat;
+  transform: rotate(-90deg);
+}
+
+.sw-qrow[open] > .sw-qrow__summary .sw-qrow__name::before {
+  transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sw-qrow__summary:hover {
+    background: var(--surface-2);
+  }
+}
+
+/* Các phần của một hàng câu (đề/điểm, tự rà, ghi chú) chỉ để cập nhật từng phần, không đổi bố cục */
+.sw-qrow__body > [data-sw-part] {
+  display: contents;
+}
+
 .sw-qrow__chips {
   align-items: center;
   gap: var(--sp-2);
@@ -1564,10 +1779,12 @@
 }
 
 .sw-rev-img {
+  align-self: flex-start;
   max-width: 100%;
   max-height: 300px;
   width: auto;
   height: auto;
+  object-fit: contain;
   border-radius: var(--r-sm);
   border: 1px solid var(--line);
 }
@@ -1707,7 +1924,7 @@
 }
 
 .sw-ipa {
-  font-family: var(--font-mono);
+  font-family: var(--font-ipa);
   font-size: var(--fs-xs);
   color: var(--ink-2);
 }
@@ -2175,6 +2392,15 @@
   overflow-wrap: anywhere;
 }
 
+.sw-mk-need,
+.sw-mk-restore {
+  margin: 0;
+}
+
+.sw-mk-restore:empty {
+  display: none;
+}
+
 .sw-mk-head__fields {
   display: flex;
   flex-wrap: wrap;
@@ -2221,6 +2447,26 @@
   gap: var(--sp-3);
 }
 
+/* Video + thanh tua -5s..+5s dính dưới thanh đầu trang: người học nhìn khung hình khi bấm đặt mốc ở danh sách câu */
+.sw-mk-media {
+  align-self: stretch;
+}
+/* Tay kéo và kim của hai thanh thời gian có z-index riêng: gói lại trong thẻ của chúng, không thì chúng nổi lên trên khối dính khi cuộn */
+.sw-mk-video-card,
+.sw-mk-editor {
+  isolation: isolate;
+}
+
+.sw-mk-stage {
+  position: sticky;
+  top: calc(var(--header-h) + var(--sp-2));
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  box-shadow: var(--shadow-2);
+}
+
 .sw-mk-video-card {
   display: flex;
   flex-direction: column;
@@ -2240,7 +2486,8 @@
 .sw-mk-video {
   display: block;
   width: 100%;
-  max-height: 420px;
+  max-height: min(420px, 38vh);
+  max-height: min(420px, 38dvh);
   background: var(--media-bg);
 }
 
@@ -2343,6 +2590,15 @@
 .sw-mk-tl-tick.is-start { left: 6px; }
 .sw-mk-tl-tick.is-end { right: 6px; }
 
+/* Thanh chi tiết: mốc giờ hai đầu nằm sát đáy, vì nhãn cờ R, P nằm sát đỉnh và che mất mốc giờ khi cờ ở gần mép */
+.sw-mk-tl--detail .sw-mk-tl-tick {
+  top: auto;
+  bottom: 2px;
+  padding: 0 3px;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+}
+
 .sw-mk-tl-seg {
   position: absolute;
   top: 10px;
@@ -2382,11 +2638,23 @@
   position: absolute;
   left: 3px;
   top: 1px;
+  padding: 1px 3px;
+  border-radius: var(--r-xs);
+  background: var(--surface);   /* chữ đạt tương phản ≥ 4,5:1 trên cả nền sáng lẫn tối, dù đoạn bên dưới bị làm mờ */
   font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--ink);
   line-height: 1;
   pointer-events: none;
+}
+
+/* Thanh tổng quan: nhãn số câu nằm gọn trong đoạn của nó; đoạn quá hẹp thì ẩn nhãn (di chuột vào đoạn vẫn thấy tên câu) */
+.sw-mk-tl:not(.sw-mk-tl--detail) .sw-mk-tl-seg {
+  overflow: hidden;
+  container-type: inline-size;
+}
+@container (max-width: 21px) {
+  .sw-mk-tl-q { display: none; }
 }
 
 .sw-mk-tl-handle {
@@ -2694,6 +2962,8 @@
 
 .sw-mk-frame-img {
   display: block;
+  align-self: flex-start;
+  object-fit: contain;
   max-width: 100%;
   max-height: 220px;
   width: auto;
@@ -2737,14 +3007,33 @@
 }
 
 @media (max-width: 960px) {
+  /* Một cột: bỏ lưới để khối dính chạy suốt cả trang (trong ô lưới nó chỉ dính trong đúng hàng của mình) */
   .sw-mk-layout {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sw-mk-media {
+    display: contents;
+  }
+  .sw-mk-video {
+    max-height: clamp(120px, 26vh, 300px);
+    max-height: clamp(120px, 26dvh, 300px);
+  }
+  .sw-mk-editor :is(button, input, select, textarea, a, summary) {
+    scroll-margin-top: calc(var(--header-h) + var(--sp-2) + var(--mk-stage-h, 0px) + var(--sp-2));
   }
 }
 
 @media (max-width: 860px) {
-  .sw-wr-layout--split {
+  .sw-wr-layout--split,
+  .sw-wr-layout--pic {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* Xếp dọc: tranh thấp hơn để đầu ô viết hiện ngay dưới tranh, khỏi cuộn */
+  .sw-wr-layout--pic .sw-wr-picture {
+    max-height: clamp(160px, 24vh, 240px);
+    max-height: clamp(160px, 24dvh, 240px);
   }
   .sw-rev-body {
     padding-bottom: calc(148px + env(safe-area-inset-bottom));
@@ -2778,6 +3067,7 @@
   .sw-room__bar,
   .sw-video-stage,
   .sw-mk-video-card,
+  .sw-mk-stage,
   .sw-mk-timelines,
   .sw-mk-auto-bar,
   .sw-grade-box,
@@ -2813,6 +3103,12 @@
   padding-bottom: var(--sp-2);
   border-bottom: 1px dashed var(--line-strong);
 }
+/* Nút Luyện nối tiếp đang bật: nền và viền nhấn như các nút lọc đang chọn */
+.sw-toolbar [data-sw-pick-toggle][aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
 .sw-library--pick .sw-exam-card__actions,
 .sw-library--pick .sw-board-details,
 .sw-library--pick .sw-mark-help { display: none; }
@@ -2832,6 +3128,8 @@
   box-shadow: var(--shadow-2);
 }
 .sw-pick-bar__text { display: flex; flex-direction: column; gap: 2px; margin: 0; min-width: 0; }
+/* Chừa chỗ bên phải cho nút tra từ nổi (40 px, nằm sát mép phải), kẻo nó đè lên nút Bắt đầu */
+.sw-pick-bar { padding-inline-end: calc(var(--sp-4) + 56px); }
 @media (max-width: 860px) {
   .sw-pick-slot { bottom: calc(72px + env(safe-area-inset-bottom)); }
 }

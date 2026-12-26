@@ -13,8 +13,10 @@
     const sessions = U.groupBy(TA.sessions.sorted(state), (s) => s.date);
     const vocab = U.groupBy(state.vocab, (v) => v.date);
     const exercises = U.groupBy(state.exercises, (e) => e.date);
+    // Bài đã làm vào một ngày khác ngày giao (gói đề: ngày giao là ngày của gói): hiện thêm ở ngày làm
+    const doneOn = U.groupBy(state.exercises.filter((e) => e.status === 'done' && TA.exercises.doneDay(e) && TA.exercises.doneDay(e) !== e.date), (e) => TA.exercises.doneDay(e));
     const due = U.groupBy(state.exercises.filter((e) => e.dueDate && e.status !== 'done'), (e) => e.dueDate);
-    return { sessions, vocab, exercises, due };
+    return { sessions, vocab, exercises, due, doneOn };
   }
 
   /** Một ô ngày. Chỉ ô `tabDay` nằm trong thứ tự Tab (roving tabindex); phím mũi tên di chuyển giữa các ô. */
@@ -25,6 +27,7 @@
     const ss = data.sessions.get(iso) || [];
     const vc = (data.vocab.get(iso) || []).length;
     const ex = (data.exercises.get(iso) || []).length;
+    const exDone = (data.doneOn.get(iso) || []).length;
     const dueEx = (data.due.get(iso) || []).length;
     const rv = state.daily[iso]?.rv || 0;
     const fc = forecast[iso];
@@ -37,6 +40,7 @@
       <span class="cal__marks">
         ${vc ? html`<span title="${vc} từ mới">${TA.icon('cards')}${vc}</span>` : ''}
         ${ex ? html`<span title="${ex} bài tập">${TA.icon('clipboard')}${ex}</span>` : ''}
+        ${exDone ? html`<span title="${exDone} bài đã làm ngày này">${TA.icon('check')}${exDone}</span>` : ''}
         ${dueEx ? html`<span title="${dueEx} bài đến hạn nộp" style="color:var(--danger)">${TA.icon('clock')}${dueEx}</span>` : ''}
         ${rv && iso <= today ? html`<span title="Đã ôn ${rv} lượt">${TA.icon('repeat')}${rv}</span>` : ''}
         ${fc && iso > today ? html`<span class="due" title="Dự kiến ${fc} thẻ đến hạn">${TA.icon('repeat')}${fc}</span>` : ''}
@@ -47,7 +51,8 @@
   function dayPanel(state, iso, today, data) {
     const ss = data.sessions.get(iso) || [];
     const words = data.vocab.get(iso) || [];
-    const exs = [...(data.exercises.get(iso) || []), ...(data.due.get(iso) || []).filter((e) => e.date !== iso)];
+    const doneHere = data.doneOn.get(iso) || [];
+    const exs = [...(data.exercises.get(iso) || []), ...(data.due.get(iso) || []).filter((e) => e.date !== iso), ...doneHere];
     const rv = state.daily[iso];
     return html`<aside class="card day-panel" aria-label="Chi tiết ngày">
       <div class="eyebrow">${U.relativeDay(iso, today)}</div>
@@ -75,7 +80,7 @@
       <h3 class="small" style="font-weight:600;margin-bottom:10px">Bài tập (${exs.length})</h3>
       ${exs.length ? html`<div class="list">${exs.map((e) => html`<div class="list-item" style="padding:8px 0">
         ${V.scopeChip(e.scope)}
-        <div class="list-item__main"><div class="small truncate">${e.title}</div><div class="list-item__meta">${e.date !== iso ? `Hạn nộp ${iso === today ? 'hôm nay' : U.fmtDate(iso, 'short')}${iso < today ? ' (quá hạn)' : ''}${e.date ? ` · giao ${U.fmtDate(e.date, 'short')}` : ''}` : V.scoreText(e)}</div></div>
+        <div class="list-item__main"><div class="small truncate">${e.title}</div><div class="list-item__meta">${doneHere.includes(e) ? html`Đã làm ngày này · giao ${U.fmtDate(e.date, 'short')} · ${V.scoreText(e)}` : e.date !== iso ? `Hạn nộp ${iso === today ? 'hôm nay' : U.fmtDate(iso, 'short')}${iso < today ? ' (quá hạn)' : ''}${e.date ? ` · giao ${U.fmtDate(e.date, 'short')}` : ''}` : V.scoreText(e)}</div></div>
         <button type="button" class="btn btn--ghost btn--sm" data-action="edit-exercise" data-id="${e.id}">Mở</button></div>`)}</div>` : html`<p class="small muted">Không có bài tập.</p>`}
 
       ${rv && iso <= today ? html`<hr><p class="small subtle">${TA.icon('repeat', { size: 15 })} Đã ôn <b>${rv.rv}</b> lượt thẻ${rv.sec ? ` trong khoảng ${Math.max(1, Math.round(rv.sec / 60))} phút` : ''}.</p>` : ''}
@@ -98,7 +103,8 @@
       const data = dayData(state);
       const forecast = Object.fromEntries(TA.srs.forecast(state, 21, today).map((f) => [f.date, f.count]));
       const inMonth = TA.sessions.sorted(state).filter((s) => U.parseISO(s.date).getMonth() === month && U.parseISO(s.date).getFullYear() === y);
-      const doneN = inMonth.filter((s) => s.status === 'done').length;
+      const studiedIds = new Set(TA.sessions.studied(state).map((s) => s.id));
+      const doneN = inMonth.filter((s) => studiedIds.has(s.id)).length;
 
       return html`
         <header class="page-head">

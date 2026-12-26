@@ -82,8 +82,9 @@
             <h3 class="sw-grade-way__title">Nhờ trợ lý AI chấm giúp</h3>
             <p class="xs muted">Chép lời nhắn rồi dán vào Claude (Claude Desktop hoặc Claude Code, không tốn phí API). Chấm xong thì bấm <strong>Kiểm tra lại điểm</strong>.</p>
             <div class="row-wrap">
-              <button type="button" class="btn btn--primary btn--sm" data-sw-grade-copy-mcp>${TA.icon('copy')}Chép lời nhắn chấm bài</button>
+              <button type="button" class="btn btn--primary btn--sm" data-sw-grade-copy-mcp aria-describedby="sw-grade-copy-blocked">${TA.icon('copy')}Chép lời nhắn chấm bài</button>
             </div>
+            <p class="xs sw-grade-blocked" role="status" id="sw-grade-copy-blocked" data-sw-grade-copy-blocked hidden></p>
             <details class="sw-grade-preview">
               <summary class="xs muted">Xem nội dung lời nhắn (công cụ <code>toeic-speaking</code>)</summary>
               <pre class="prompt-box sw-cmd-box">${promptText}</pre>
@@ -138,6 +139,13 @@
     const refreshBtn = container.querySelector('[data-sw-grade-refresh]');
 
     const applyBlocked = () => {
+      // Bộ máy từ chối lưu điểm của bài chưa phân tích đủ: dán lời nhắn lúc này chỉ mất công, nên khung này cũng nói rõ và khoá nút chép
+      const copyNote = container.querySelector('[data-sw-grade-copy-blocked]');
+      if (copyNote) {
+        copyNote.textContent = blockedReason;
+        copyNote.hidden = !blockedReason;
+      }
+      if (copyBtn) copyBtn.disabled = Boolean(blockedReason);
       if (!autoBox) return;
       const startBtn = autoBox.querySelector('[data-sw-cc-start]');
       const note = autoBox.querySelector('[data-sw-cc-blocked]');
@@ -150,18 +158,27 @@
         note.hidden = !blockedReason;
       }
     };
+    applyBlocked();
 
     // Tải lại bài sau khi chấm (trang xem lại truyền vào, có thể là hàm async): lỗi (bộ máy tắt) thì báo, không im lặng.
     const runDone = () => {
-      if (typeof onDone !== 'function') return;
-      Promise.resolve().then(() => onDone()).catch((err) => {
-        if (!alive) return;
-        TA.ui.toast((err && (err.userMessage || err.message)) || 'Không tải lại được điểm.', { type: 'error' });
+      if (typeof onDone !== 'function') return Promise.resolve(false);
+      return Promise.resolve().then(() => onDone()).then(() => true, (err) => {
+        if (alive) TA.ui.toast((err && (err.userMessage || err.message)) || 'Không tải lại được điểm.', { type: 'error' });
+        return false;
       });
     };
 
+    let gradedNow = Number(gradedCount) || 0;   // số câu đã chấm theo lần tải gần nhất (trang gọi update() mỗi lần vẽ lại)
     if (refreshBtn && typeof onDone === 'function') {
-      refreshBtn.addEventListener('click', () => runDone());
+      refreshBtn.addEventListener('click', async () => {
+        const before = gradedNow;
+        refreshBtn.disabled = true;
+        const ok = await runDone();
+        refreshBtn.disabled = false;
+        // Tải xong mà khối này còn đó (chưa có tổng kết) và số câu đã chấm không đổi: nói rõ để người học biết nút đã chạy
+        if (ok && alive && gradedNow === before) TA.ui.toast('Chưa thấy điểm mới. Chấm xong thì bấm lại.', { type: 'info' });
+      });
     }
     if (copyBtn) {
       copyBtn.addEventListener('click', () => {
@@ -407,6 +424,7 @@
       },
       update({ gradedCount: n } = {}) {
         if (!alive || n === undefined) return;
+        gradedNow = Number(n) || 0;
         const headEl = container.querySelector('[data-sw-grade-heading]');
         if (headEl) headEl.textContent = gradeHeading(Number(n) || 0, totalCount);
       },
@@ -523,7 +541,7 @@
                   ${renderPathRow('Thư mục dữ liệu Nói & Viết', setup.data_dir, { key: 'data', canOpen })}
                   ${renderPathRow('Đề thi Speaking & Writing', setup.exams_dir, { key: 'exams', canOpen })}
                   ${renderPathRow('Bài làm & bản ghi âm', setup.sessions_dir, { key: 'sessions', canOpen })}
-                  ${renderPathRow('Cơ sở dữ liệu SW', setup.db, { note: 'Lưu lịch sử, điểm rubric và nhận xét.' })}
+                  ${renderPathRow('Nơi lưu bài Nói & Viết', setup.db, { note: 'Lưu lịch sử, điểm và nhận xét.' })}
                   ${renderPathRow('Mô hình nhận dạng giọng nói', setup.models_dir, { key: 'models', canOpen })}
                   ${renderPathRow('Tệp cấu hình bộ máy', setup.config_file, { key: 'config', canOpen: canOpen && setup.config_exists })}
                 </tbody>
@@ -535,7 +553,7 @@
                 <input type="checkbox" data-sw-api-pref ${showApi ? 'checked' : ''}>
                 Hiện tuỳ chọn chấm qua Claude API (trả phí) ở trang xem lại bài
               </label>
-              <p class="field__hint">Mặc định ẩn (cách chính là Claude Code tự động hoặc dán lời nhắn MCP miễn phí theo gói Claude của bạn). API key nếu nhập sẽ cất trong Windows Credential Manager, không bao giờ lưu dạng chữ thường trong tệp.</p>
+              <p class="field__hint">Mặc định ẩn (cách chính là Claude Code tự động hoặc dán lời nhắn miễn phí theo gói Claude của bạn). API key nếu nhập sẽ cất trong Windows Credential Manager, không bao giờ lưu dạng chữ thường trong tệp.</p>
 
               <div class="sw-api-key-box" data-sw-api-key-box ${showApi ? '' : 'hidden'}>
                 <p class="small" role="status" aria-live="polite" data-sw-api-key-status>

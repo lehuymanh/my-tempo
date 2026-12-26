@@ -206,7 +206,7 @@ test('S4: lỗi phân tích thô đổi sang lời tiếng Việt; chặn chấm
   assert.equal(info.detail, raw, 'chuỗi gốc giữ trong Chi tiết kỹ thuật');
 
   const other = TA.sw.analysisErrorInfo('RuntimeError: something broke');
-  assert.match(other.message, /lỗi kỹ thuật/);
+  assert.match(other.message, /Chi tiết kỹ thuật/);
   assert.equal(other.detail, 'RuntimeError: something broke');
   deepEq(TA.sw.analysisErrorInfo('Không đọc được file evidence'), { message: 'Không đọc được file evidence', detail: '' });
   deepEq(TA.sw.analysisErrorInfo(''), { message: 'Phân tích thất bại.', detail: '' });

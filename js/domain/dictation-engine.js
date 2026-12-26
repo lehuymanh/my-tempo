@@ -170,6 +170,12 @@
   /** Hai từ viết liền ở một bên, rời hoặc gạch nối ở bên kia. */
   const JOIN = { 'e mail': 'email', 'on line': 'online', 'web site': 'website', 'per cent': 'percent', 'o clock': 'oclock', 'any more': 'anymore' };
   const CURRENCY = { $: 'dollars', '£': 'pounds', '€': 'euros' };
+  /** Đơn vị tiền chữ → { word: dạng chuẩn, cents: từ chỉ phần lẻ }, để "three dollars and fifty cents" khớp "$3.50". */
+  const CENTS = {
+    dollar: { word: 'dollars', cents: ['cent', 'cents'] }, dollars: { word: 'dollars', cents: ['cent', 'cents'] },
+    euro: { word: 'euros', cents: ['cent', 'cents'] }, euros: { word: 'euros', cents: ['cent', 'cents'] },
+    pound: { word: 'pounds', cents: ['pence', 'penny'] }, pounds: { word: 'pounds', cents: ['pence', 'penny'] },
+  };
   const FILLERS = new Set(['uh', 'uhh', 'um', 'umm', 'uhm', 'er', 'erm', 'hmm', 'hm', 'mm', 'mmm', 'mhm']);
 
   const UNITS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
@@ -348,6 +354,26 @@
       out.push(toks[k]);
       k += 1;
     }
+    // Tiền lẻ đọc đủ chữ: "three dollars and fifty cents" = $3.50 (số, dollars, [and], 1–99, cents) → 3.50 dollars
+    const money = [];
+    for (let k = 0; k < out.length; k++) {
+      const [a, c, d, e, f] = [out[k], out[k + 1], out[k + 2], out[k + 3], out[k + 4]];
+      const cur = c && CENTS[c.t];
+      if (cur && /^\d+$/.test(a.t)) {
+        const hasAnd = d && d.t === 'and';
+        const num = hasAnd ? e : d, unit = hasAnd ? f : e;
+        if (num && unit && /^\d{1,2}$/.test(num.t) && Number(num.t) > 0 && cur.cents.includes(unit.t)) {
+          const lastIdx = hasAnd ? k + 4 : k + 3;
+          money.push({ t: `${a.t}.${num.t.padStart(2, '0')}`, w: a.w, n: Math.max(1, unit.w - a.w) });
+          money.push({ t: cur.word, w: unit.w, n: unit.n || 1 });
+          k = lastIdx;
+          continue;
+        }
+      }
+      money.push(a);
+    }
+    out.length = 0;
+    out.push(...money);
     const res = [];
     for (const x of out) {
       const t = (Object.prototype.hasOwnProperty.call(ABBR, x.t) && ABBR[x.t]) || (Object.prototype.hasOwnProperty.call(BRIT_AM, x.t) && BRIT_AM[x.t]) || x.t;
@@ -481,9 +507,55 @@
       if (b === 0) {
         ops.push(op(['ok', 'typo', 'sub'][kindOf(i - 1, j - 1)], R[i - 1], T[j - 1], i - 1));
         i -= 1; j -= 1;
-      } else if (b === 1) { ops.push(op('del', R[i - 1], null, i - 1)); i -= 1; } else { ops.push(op('ins', null, T[j - 1], i)); j -= 1; }
+      } else if (b === 1) { ops.push(op('del', R[i - 1], null, i - 1)); i -= 1; } else { ops.push({ ...op('ins', null, T[j - 1], i), j: j - 1 }); j -= 1; }
     }
-    return ops.reverse();
+    return relaxOclock(reconcileDigits(ops.reverse()), R, T);
+  }
+
+  const isDigit = (t) => t != null && (/^\d+$/.test(t) || t === 'oh');
+  const isSingle = (t) => /^\d$/.test(t) || t === 'oh';
+  const digitsOf = (list) => list.map((t) => (t === 'oh' ? '0' : t)).join('');
+  /** Hai bên đọc cùng một dãy chữ số nhưng chia khác nhau (và rõ ràng là cùng một cách đọc)? */
+  function sameDigitRun(refs, typs) {
+    if (!refs.length || !typs.length || digitsOf(refs) !== digitsOf(typs) || !/\d/.test(refs.join('') + typs.join(''))) return false;
+    // Đọc từng chữ số (số phòng, điện thoại, mã): ít nhất ba chữ số đọc rời ở một bên
+    if ([refs, typs].some((side) => side.length >= 3 && side.every(isSingle))) return true;
+    // Năm đọc hai nửa: 2026 = twenty twenty-six, 2005 = twenty oh five
+    const half = (side) => (side.length === 2 && /^(?:18|19|20)$/.test(side[0]) && /^\d\d$/.test(side[1]))
+      || (side.length === 3 && /^(?:18|19|20)$/.test(side[0]) && side[1] === 'oh' && /^\d$/.test(side[2]));
+    const year = (side) => side.length === 1 && /^(?:18|19|20)\d\d$/.test(side[0]);
+    return (year(refs) && half(typs)) || (year(typs) && half(refs));
+  }
+  /**
+   * Số đọc khác cách chia nhưng cùng chữ số (204 = two oh four, 555-1234 = năm số rời, 2026 = twenty twenty-six): các bước sai liền
+   * nhau toàn là số mà hai bên ghép lại bằng nhau thì tính đúng. Chỉ nâng điểm khi chữ số khớp tuyệt đối, không bao giờ hạ.
+   */
+  function reconcileDigits(ops) {
+    const out = [];
+    for (let k = 0; k < ops.length;) {
+      const dig = (o) => o.op !== 'ok' && (o.ref == null || isDigit(o.ref)) && (o.typed == null || isDigit(o.typed));
+      if (!dig(ops[k])) { out.push(ops[k]); k += 1; continue; }
+      let e = k;
+      while (e < ops.length && dig(ops[e])) e += 1;
+      const win = ops.slice(k, e);
+      if (sameDigitRun(win.filter((o) => o.ref != null).map((o) => o.ref), win.filter((o) => o.typed != null).map((o) => o.typed))) {
+        for (const o of win) if (o.ref != null) out.push({ ...o, op: 'ok', typed: o.typed ?? o.ref });
+      } else out.push(...win);
+      k = e;
+    }
+    return out;
+  }
+  /** "o'clock" đứng ngay sau một số là từ tuỳ chọn: bên có bên không (6:00 p.m. = 6 pm = six pm) thì bỏ qua, không tính thiếu hay thừa. */
+  function relaxOclock(ops, R, T) {
+    const numeric = (x) => !!x && /^\d+$/.test(x.t);
+    // Chỉ số lấy từ chính bước (del: o.i của câu gốc; ins: o.j của chữ gõ), không đếm lại: reconcileDigits đã gộp các bước
+    const out = [];
+    for (const o of ops) {
+      if (o.op === 'del' && R[o.i] && R[o.i].t === 'oclock' && numeric(R[o.i - 1])) continue;
+      if (o.op === 'ins' && T[o.j] && T[o.j].t === 'oclock' && numeric(T[o.j - 1])) continue;
+      if (o.j != null) { const { j, ...rest } = o; out.push(rest); } else out.push(o);
+    }
+    return out;
   }
 
   /**
@@ -1053,26 +1125,35 @@
   function sourcesFromExercise(ex) {
     if (!ex || !Array.isArray(ex.questions)) return [];
     const passages = new Map((Array.isArray(ex.passages) ? ex.passages : []).filter((p) => p && p.id).map((p) => [p.id, p]));
-    const L = ex.exam && ex.exam.listening && typeof ex.exam.listening.audio === 'string' ? ex.exam.listening : null;
-    const cueOf = new Map((L && Array.isArray(L.cues) ? L.cues : []).filter((c) => c && Number.isFinite(c.start)).map((c) => [c.no, c.start]));
+    const L = ex.exam && ex.exam.listening && typeof ex.exam.listening === 'object' ? ex.exam.listening : null;
+    // Băng có mốc câu: một tệp cả đề (audio + cues) hoặc mỗi Part một tệp (tapes); mốc tìm theo số câu (và Part của băng)
+    const tracks = [];
+    if (L && typeof L.audio === 'string' && L.audio) tracks.push({ audio: L.audio, part: '', cues: L.cues });
+    if (L && Array.isArray(L.tapes)) for (const t of L.tapes) if (t && typeof t.audio === 'string' && t.audio) tracks.push({ audio: t.audio, part: String(t.part || ''), cues: t.cues });
+    for (const t of tracks) t.at = new Map((Array.isArray(t.cues) ? t.cues : []).filter((c) => c && Number.isFinite(c.start)).map((c) => [c.no, c.start]));
+    const trackOf = (q) => tracks.find((t) => t.at.has(q.no) && (!t.part || t.part === String(q.part || '')));
     const groups = new Map();
     const order = [];
     const scopePart = /^[1-4]$/.test(String(ex.scope)) ? String(ex.scope) : '';
+    const isDirections = (p) => /^(?:directions|huong-dan)/.test(p.id);
     for (const q of ex.questions) {
       const text = q && typeof q.transcript === 'string' ? q.transcript.trim() : '';
       if (!text) continue;
       const psg = q.passage ? passages.get(q.passage) : null;
-      const audio = (typeof q.audio === 'string' && q.audio) || (psg && typeof psg.audio === 'string' && psg.audio) || '';
+      // Lời thoại là của cả đoạn: băng của đoạn đi trước; tệp riêng của câu thường chỉ là lời đọc câu hỏi
+      const psgAudio = psg && !isDirections(psg) && typeof psg.audio === 'string' ? psg.audio : '';
+      const audio = psgAudio || (typeof q.audio === 'string' && q.audio) || '';
       const sig = squash(text);
       let key;
+      let track = null;
       if (audio) key = `a:${audio}`;
-      else if (L && cueOf.has(q.no)) {
-        const same = order.find((g) => g.exam && g.transcripts.some((t) => t.sig === sig));
+      else if ((track = trackOf(q))) {
+        const same = order.find((g) => g.track === track && g.transcripts.some((t) => t.sig === sig));
         key = same ? same.key : `x:${q.no}`;
       } else continue;
       let g = groups.get(key);
       if (!g) {
-        g = { key, audio: audio || L.audio, exam: !audio, passage: psg ? psg.id : null, passageTitle: psg && psg.title ? psg.title : '', part: '', nos: [], transcripts: [] };
+        g = { key, audio: audio || track.audio, track, passage: psg ? psg.id : null, passageTitle: psg && psg.title ? psg.title : '', part: '', nos: [], transcripts: [] };
         groups.set(key, g);
         order.push(g);
       }
@@ -1081,9 +1162,11 @@
       const t = g.transcripts.find((x) => x.sig === sig);
       if (t) { if (q.no != null) t.nos.push(q.no); } else g.transcripts.push({ text, sig, nos: q.no != null ? [q.no] : [] });
     }
-    // Đề thi thử: đoạn của nhóm = từ mốc câu đầu của nhóm tới mốc câu đầu của nhóm sau
-    const examGroups = order.filter((g) => g.exam).sort((x, y) => cueOf.get(x.nos[0]) - cueOf.get(y.nos[0]));
-    examGroups.forEach((g, k) => { g.range = [cueOf.get(g.nos[0]), k + 1 < examGroups.length ? cueOf.get(examGroups[k + 1].nos[0]) : null]; });
+    // Băng có mốc: đoạn của nhóm = từ mốc câu đầu của nhóm tới mốc câu đầu của nhóm sau cùng băng
+    for (const tr of tracks) {
+      const mine = order.filter((g) => g.track === tr).sort((x, y) => tr.at.get(x.nos[0]) - tr.at.get(y.nos[0]));
+      mine.forEach((g, k) => { g.range = [tr.at.get(g.nos[0]), k + 1 < mine.length ? tr.at.get(mine[k + 1].nos[0]) : null]; });
+    }
     return order.map((g) => {
       const nos = g.nos.filter((n) => Number.isFinite(n));
       const label = g.passageTitle || (nos.length === 1 ? `Câu ${nos[0]}` : nos.length ? `Câu ${Math.min(...nos)}–${Math.max(...nos)}` : 'Lời thoại');
@@ -1097,6 +1180,26 @@
     });
   }
 
+  /**
+   * Chữ ký của bài chép tạo nhầm bởi bản cũ: câu thuộc đoạn có băng riêng nhưng bài lại lấy tệp riêng của câu (băng đọc câu hỏi)
+   * cho lời thoại cả đoạn. Trả về [{ audio, texts, passageAudio }]; dùng để nhận ra bài cũ, không sửa hay xoá bài của người học.
+   */
+  function staleSources(ex) {
+    if (!ex || !Array.isArray(ex.questions)) return [];
+    const passages = new Map((Array.isArray(ex.passages) ? ex.passages : []).filter((p) => p && p.id).map((p) => [p.id, p]));
+    const out = [];
+    const seen = new Set();
+    for (const q of ex.questions) {
+      const text = q && typeof q.transcript === 'string' ? q.transcript.trim() : '';
+      const psg = q && q.passage ? passages.get(q.passage) : null;
+      if (!text || !psg || /^(?:directions|huong-dan)/.test(psg.id) || typeof psg.audio !== 'string' || !psg.audio) continue;
+      if (typeof q.audio !== 'string' || !q.audio || q.audio === psg.audio || seen.has(q.audio)) continue;
+      seen.add(q.audio);
+      out.push({ audio: q.audio, texts: segmentsFromTranscript([text]).map((x) => x.text), passageAudio: psg.audio });
+    }
+    return out;
+  }
+
   /** Chữ ký để nhận ra bài chép đã tạo từ cùng tệp và cùng lời thoại (khỏi tạo trùng). */
   function signature(audio, texts) {
     return `${audio || ''}|${(Array.isArray(texts) ? texts : [texts]).map(squash).join(' ')}`;
@@ -1106,6 +1209,6 @@
     PARAMS, CONTRACTIONS, BRIT_AM, NUMBER_WORDS, ORDINALS, FILLERS, ERROR_LABELS,
     normalize, words, displayText, alignWords, score, compare, wrongWords, errorClass, isFunctionWord, firstChar,
     splitSentences, segmentsFromTranscript, silenceBoundaries, fitBoundaries, refineSegments,
-    hintsFor, maskForMode, schedule, effective, progressOf, sourcesFromExercise, signature,
+    hintsFor, maskForMode, schedule, effective, progressOf, sourcesFromExercise, staleSources, signature,
   };
 })(window.TA);

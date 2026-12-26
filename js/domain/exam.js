@@ -161,6 +161,12 @@
     return it ? its.filter((x) => x.screen === it.screen).map((x) => x.idx) : [];
   };
 
+  /** Mọi câu cùng màn với câu it (Part 3–4: cả ba câu của một đoạn hội thoại) đều đã có đáp án trong run? Luyện: lúc đó mới mở lời thoại. */
+  function screenAnswered(run, its, it) {
+    const ans = (run && run.answers) || {};
+    return screenIdxs(its, it.idx).every((i) => ans[its[i].id] && ans[its[i].id].chosen != null && ans[its[i].id].chosen >= 0);
+  }
+
   /** Số lựa chọn của câu (như quiz.js): theo options, không có thì choices (phiếu trả lời), mặc định 4. */
   function optionCount(q) {
     const n = Array.isArray(q && q.options) && q.options.length ? q.options.length : Number(q && q.choices) || 4;
@@ -260,6 +266,7 @@
    * Giờ luyện: chuẩn thi thật của phạm vi, cộng thêm `extra` lần 5 phút (tối đa EXTRA_MAX).
    * parts null và đề có cả hai phần: đồng hồ chỉ cho phần đọc (readingMinutes), phần nghe vẫn theo băng.
    * Một Part hoặc cụm: phút chuẩn của Part, nhân với số câu đề đang có so với đề đủ.
+   * Trộn Part nghe với Part đọc: đồng hồ chỉ cho phần đọc, `standard` là phút của các Part đọc; phút của các Part nghe ở `listen`.
    * Chỉ Part nghe: đồng hồ cho phần đó. Chỉ Part đọc: đồng hồ đọc; cả phần Reading (hoặc đủ mọi Part đọc của đề có
    * ghi giờ) thì đúng bằng phút phần đọc khi thi cả đề (readingMinutes). listen: phút nghe ước theo số câu (45 phút cho 100 câu), để cộng khi luyện cả đề.
    */
@@ -278,18 +285,21 @@
     }
     const counts = {};
     if (ex) for (const it of items(ex, null)) if (it.part) counts[it.part] = (counts[it.part] || 0) + 1;
-    let standard = 0;
+    // Phút chuẩn của các Part nghe và của các Part đọc tính riêng: đồng hồ của phần đọc chỉ nhận phút của Part đọc
+    let listenSum = 0, readSum = 0;
     for (const p of clean.map(Number)) {
       const have = counts[p] != null ? counts[p] : PART_SIZE[p];
-      standard += PART_MIN[p] * (PART_SIZE[p] ? have / PART_SIZE[p] : 1);
+      const m = PART_MIN[p] * (PART_SIZE[p] ? have / PART_SIZE[p] : 1);
+      if (p <= 4) listenSum += m; else readSum += m;
     }
-    standard = Math.max(1, Math.round(standard));
+    const mixed = listenSum > 0 && readSum > 0;
+    let standard = Math.max(1, Math.round(mixed ? readSum : listenSum + readSum));
     const reads = Object.keys(counts).filter((p) => Number(p) >= 5);
     const wholeReading = reads.length > 0 && clean.every((p) => Number(p) >= 5) && reads.every((p) => clean.includes(p));
     if (wholeReading && (clean.length === 3 || (examOf(ex).timing || {}).reading)) standard = readingMinutes(ex);
     const listen = clean.some((p) => Number(p) <= 4);
     const read = clean.some((p) => Number(p) >= 5);
-    return pack(standard, listen && !read ? 'listening' : 'reading', false);
+    return pack(standard, listen && !read ? 'listening' : 'reading', false, mixed ? Math.max(1, Math.round(listenSum)) : 0);
   }
 
   /** Số phút phần Reading: exam.timing.reading; không ghi thì 75 phút cho đề (hoặc ≥ 100 câu đọc), bài ngắn theo tỉ lệ. */
@@ -339,8 +349,9 @@
     return entries.length ? { kind: 'tapes', src: '', cues: [], entries } : { kind: 'none', src: '', cues: [], entries: [] };
   }
 
-  function listeningPlan(ex) {
-    const its = items(ex).filter((x) => x.section === 'listening');
+  /** Lịch phát băng của đề. parts: không truyền thì theo lần thi đang dở (examRun.parts); null: cả đề (Xem lại, Nghe lại). */
+  function listeningPlan(ex, parts) {
+    const its = items(ex, parts).filter((x) => x.section === 'listening');
     const none = { kind: 'none', src: '', cues: [], entries: [] };
     if (!its.length) return none;
     const L = examOf(ex).listening;
@@ -443,9 +454,13 @@
     return cuesOf(plan, i).filter((c) => scr.includes(c.idx)).length > 1 ? [cue.idx] : scr;
   }
 
-  /** Đoạn băng để nghe lại một câu khi xem lại: { src, start, end | null } (mốc của màn chứa câu, hoặc tệp của câu). */
-  function replaySegment(ex, idx, plan = listeningPlan(ex)) {
-    const its = items(ex);
+  /**
+   * Đoạn băng để nghe lại một câu khi xem lại: { src, start, end | null } (mốc của màn chứa câu, hoặc tệp của câu).
+   * idx là chỉ số trong items(ex, parts), plan là lịch của đúng tập câu đó (listeningPlan(ex, parts)); parts: null là cả đề.
+   */
+  function replaySegment(ex, idx, planIn, parts) {
+    const its = items(ex, parts);
+    const plan = planIn || listeningPlan(ex, parts);
     const it = its[idx];
     if (!it || it.section !== 'listening') return null;
     if (plan.kind === 'track') {
@@ -1066,6 +1081,19 @@
     return out;
   }
 
+  /**
+   * Lần làm chỉ phủ một phần đề? Điểm 10–990 chỉ có khi lần làm phủ cả đề: mọi câu có đáp án của bài đều có mặt trong
+   * answers (câu bỏ trống của Thi thật vẫn có mặt, tính sai). Lần thi trong phòng thi không chọn Part (Thi thật, Luyện cả
+   * đề) luôn phủ cả đề; Luyện vài Part (exam.parts) và làm từng câu bỏ dở (answers thiếu câu) là lần làm dở.
+   */
+  function partialAttempt(ex, a) {
+    if (!a || typeof a !== 'object') return false;
+    const meta = a.exam && typeof a.exam === 'object' ? a.exam : null;
+    if (meta && !(Array.isArray(meta.parts) && meta.parts.length)) return false;
+    const answers = a.answers && typeof a.answers === 'object' ? a.answers : {};
+    return items(ex, null).some((it) => TA.exercises.keyIdx(it.q) >= 0 && !answers[it.id]);
+  }
+
   /** Điểm ước tính của hai phần theo cài đặt (Cài đặt → Thi thử); tắt, đề chỉ một phần, bảng không có → null. */
   function estimateFrom(b, settings) {
     const st = (settings && settings.exam) || {};
@@ -1087,6 +1115,7 @@
    */
   function recordEstimate(state, ex, attempt, b = null) {
     if (!ex || !attempt || typeof attempt !== 'object') return null;
+    if (partialAttempt(ex, attempt)) return null; // luyện vài Part, làm từng câu bỏ dở: chỉ số câu đúng
     const est = estimateFrom(b || breakdownOf(items(ex, (attempt.exam && attempt.exam.parts) || null), attempt.answers || {}), state && state.settings);
     if (!est) return null;
     const fields = { listening: est.listening, reading: est.reading, table: est.table, proportional: !!est.proportional };
@@ -1146,13 +1175,14 @@
     const est = recordEstimate(state, ex, attempt, b);
     const before = new Set((ex.mistakes || []).map((m) => m.id));
     TA.exercises.applyMistakes(state, ex, answers);
-    // Lỗi mới: câu đọc bỏ trống là "thiếu thời gian"; câu đọc chỉ có trên đề in ghi rõ thay cho "(câu nghe)"
+    // Lỗi mới: câu đọc bỏ trống khi hết giờ là "thiếu thời gian" (đè cả loại lỗi đề đã ghi); nộp sớm giữ loại lỗi của đề; câu đọc chỉ có trên đề in ghi rõ thay cho "(câu nghe)"
+    const ranOut = !!auto || (!!deadline && ms(now) > ms(deadline));
     const byId = new Map(its.map((x) => [x.id, x]));
     const sheet = isAnswerSheet(ex, its);
     for (const m of ex.mistakes || []) {
       const it = !before.has(m.id) && m.qid ? byId.get(m.qid) : null;
       if (!it || it.section !== 'reading') continue;
-      if (answers[m.qid] && answers[m.qid].chosen < 0 && !it.q.errorType) m.errorType = 'time';
+      if (answers[m.qid] && answers[m.qid].chosen < 0 && ranOut) m.errorType = 'time';
       if (sheet && !it.q.prompt && !it.q.passage) m.q = `Câu ${it.no}: (Part ${it.part || '?'}, trên đề in)`;
     }
     delete ex.examRun;
@@ -1191,7 +1221,7 @@
     const marked = new Set((attempt && attempt.exam && attempt.exam.marked) || []);
     return {
       ...b,
-      estimate: estimateFrom(b, settings),
+      estimate: partialAttempt(ex, attempt) ? null : estimateFrom(b, settings),
       markedWrong: its.filter((x) => marked.has(x.id) && answers[x.id] && answers[x.id].correct === false).map((x) => x.idx),
       readingSecondsPerQuestion: attempt && attempt.exam && attempt.exam.readingSeconds != null && b.reading.answered
         ? Math.round(attempt.exam.readingSeconds / b.reading.answered) : null,
@@ -1301,14 +1331,51 @@
   }
 
   /** Điểm ước tính đã ghi của một lần làm (khối exam của phòng thi, hoặc estimate của lần làm từng câu): { listening, reading } | null. */
-  function estimateOf(a) {
+  function estimateOf(a, ex = null) {
     if (!a || typeof a !== 'object') return null;
     for (const e of [a.exam, a.estimate]) {
       if (!e || typeof e !== 'object' || e.listening == null || e.reading == null) continue;
       const L = Number(e.listening), R = Number(e.reading);
-      if (Number.isFinite(L) && Number.isFinite(R)) return { listening: L, reading: R };
+      // Có đề: điểm do lần làm dở ghi từ bản cũ (luyện vài Part, làm từng câu bỏ dở) không tính
+      if (Number.isFinite(L) && Number.isFinite(R)) return ex && partialAttempt(ex, a) ? null : { listening: L, reading: R };
     }
     return null;
+  }
+
+  /**
+   * Điểm ước tính đang hiện của bài thi thử: { listening, reading } (null khi chưa có). Bản 2.8.0 đến 2.10.0 ghi điểm cả
+   * lần Luyện vài Part và lần làm từng câu bỏ dở vào listening, reading của bài, đè điểm lần thi đủ. Khi giá trị đang lưu
+   * đúng là điểm của lần làm dở gần nhất có điểm thì lấy điểm của lần làm đủ gần nhất (không có: chưa có điểm). Điểm người
+   * học gõ tay (khác điểm của lần làm dở đó) giữ nguyên. Chỉ đọc, không sửa bản ghi nào.
+   */
+  function shownScore(ex) {
+    const L = ex && ex.listening != null ? ex.listening : null;
+    const R = ex && ex.reading != null ? ex.reading : null;
+    const runs = ex && Array.isArray(ex.attempts) ? ex.attempts.filter((a) => a && !a.retry && !a.paper && estimateOf(a)) : [];
+    const last = runs[runs.length - 1];
+    if (!last || L == null || R == null || !partialAttempt(ex, last)) return { listening: L, reading: R };
+    const s = estimateOf(last);
+    if (Number(L) !== s.listening || Number(R) !== s.reading) return { listening: L, reading: R };
+    const good = runs.slice().reverse().find((a) => !partialAttempt(ex, a));
+    return good ? estimateOf(good) : { listening: null, reading: null };
+  }
+
+  /** Bản sao của bài thi thử với điểm đang hiện (shownScore) và lần làm dở không còn mang điểm: cho mockTotal, mockTime. */
+  function scoreView(ex) {
+    const sc = shownScore(ex);
+    const strip = (a) => {
+      if (!a || typeof a !== 'object' || !estimateOf(a) || !partialAttempt(ex, a)) return a;
+      return { ...a, ...(a.exam && typeof a.exam === 'object' ? { exam: { ...a.exam, listening: null, reading: null } } : {}), ...(a.estimate ? { estimate: null } : {}) };
+    };
+    return { ...ex, listening: sc.listening, reading: sc.reading, attempts: Array.isArray(ex.attempts) ? ex.attempts.map(strip) : ex.attempts };
+  }
+
+  /** Các đề thi thử có điểm đang hiện, theo thứ tự làm (như TA.exercises.mocks nhưng bỏ điểm của lần làm dở). */
+  function mocks(state) {
+    const key = (e) => { const { day, at } = TA.exercises.mockTime(e); return `${day || ''} ${at}`; };
+    const rows = (state && Array.isArray(state.exercises) ? state.exercises : []).filter((e) => e && e.kind === 'mock')
+      .map(scoreView).filter((e) => TA.exercises.mockTotal(e) != null);
+    return U.sortBy(rows, key);
   }
 
   /** Cách làm của một lần làm: 'that' (Thi thật), 'luyen' (Luyện), 'quiz' (làm từng câu ở #/quiz). */
@@ -1374,7 +1441,7 @@
           : digit ? `Part ${digit}` : e.scope === 'full' ? 'Cả đề' : '';
         const correct = Number.isFinite(Number(a.correct)) && a.correct !== null ? Number(a.correct) : null;
         const total = Number(a.total) > 0 ? Number(a.total) : null;
-        const s = estimateOf(a);
+        const s = estimateOf(a, e);
         const at = room ? rooms.indexOf(a) : -1;
         const row = {
           exId: e.id, title: e.title || '', kind: e.kind || '', at: t, day: U.toISO(new Date(t)), mode, scope,
@@ -1492,7 +1559,7 @@
       let n = 0;
       for (const a of Array.isArray(e.attempts) ? e.attempts : []) {
         if (!a || a.retry || a.paper) continue;
-        const s = estimateOf(a);
+        const s = estimateOf(a, e);
         const t = ms(a.at);
         if (!s || !Number.isFinite(t)) continue;
         n += 1;
@@ -1500,9 +1567,10 @@
           listening: s.listening, reading: s.reading, total: s.listening + s.reading, attempt: a });
       }
       const day = TA.exercises.doneDay(e);
-      if (!n && e.kind === 'mock' && TA.exercises.mockTotal(e) != null && U.isISODate(day)) {
+      const v = !n && e.kind === 'mock' ? shownScore(e) : null;
+      if (v && v.listening != null && v.reading != null && U.isISODate(day)) {
         out.push({ exId: e.id, title: e.title || '', at: U.parseISO(day).getTime() + 12 * 3600000, day, mode: 'tay',
-          listening: Number(e.listening) || 0, reading: Number(e.reading) || 0, total: TA.exercises.mockTotal(e), attempt: null });
+          listening: Number(v.listening) || 0, reading: Number(v.reading) || 0, total: (Number(v.listening) || 0) + (Number(v.reading) || 0), attempt: null });
       }
     }
     return out.sort((a, b) => a.at - b.at);
@@ -1527,7 +1595,7 @@
     const rooms = examAttempts(ex);
     const same = runs.map((a) => {
       const b = breakdownOf(items(ex, (a.exam && a.exam.parts) || null), a.answers);
-      const s = estimateOf(a);
+      const s = estimateOf(a, ex);
       const parts = {};
       for (const [p, r] of Object.entries(b.parts)) parts[p] = { correct: r.correct, total: r.total };
       // examAt: chỉ số trong examAttempts (mở màn kết quả ?at=); null: lần làm từng câu ở #/quiz
@@ -1624,6 +1692,26 @@
   }
 
   /**
+   * Chữ đề (đoạn văn, câu hỏi) trong phòng thi, luyện và xem lại: địa chỉ web trần là chữ thường như đề giấy, không phải liên kết
+   * (bấm nhầm mở trang ngoài giữa giờ thi). Liên kết có chữ riêng ([chữ](địa chỉ)) của người soạn giữ nguyên. → SafeHTML.
+   */
+  function proseHtml(src) {
+    const out = String(TA.markdown.render(src)).replace(/<a href="([^"]*)" target="_blank" rel="noopener">([^<]*)<\/a>/g, (m, h, t) => (h === t ? t : m));
+    return TA.h.raw(out);
+  }
+
+  /** Câu của màn ba câu được trả lời sau cùng (đủ đáp án mà chưa chọn câu nào: phím chữ đổi câu vừa trả lời, không đổi câu đầu). */
+  function lastAnswered(run, scr) {
+    let best = null, at = -Infinity;
+    for (const x of scr) {
+      const a = (run.answers || {})[x.id];
+      const t = a ? ms(a.at) : NaN;
+      if (a && (best == null || (Number.isFinite(t) ? t : -Infinity) >= at)) { best = x; at = Number.isFinite(t) ? t : -Infinity; }
+    }
+    return best;
+  }
+
+  /**
    * Lệnh của một phím (màn thi chỉ cần bàn phím): A–D hoặc 1–4 chọn đáp án; N, → câu sau; P, ← câu trước (Reading);
    * M đánh dấu; R mở, đóng Review; S "chắc chắn" (Luyện); Enter: đi tiếp ở Directions, nộp ở hộp xác nhận; Esc: đóng hộp
    * xác nhận, rời Review. opts.target: câu nhận đáp án (nhóm lựa chọn đang có tiêu điểm); không có thì câu đang làm,
@@ -1643,7 +1731,7 @@
       const sheet = isAnswerSheet(ex, its);
       const scr = screenIdxs(its, run.idx).map((x) => its[x]);
       const it = (target && its.find((x) => x.id === target))
-        || (!sheet && scr.length > 1 ? scr.find((x) => !(run.answers || {})[x.id]) || its[run.idx] : its[run.idx]);
+        || (!sheet && scr.length > 1 ? scr.find((x) => !(run.answers || {})[x.id]) || lastAnswered(run, scr) || its[run.idx] : its[run.idx]);
       if (!it || i >= optionCount(it.q) || !answerable(run, ex, it, its)) return null;
       return { type: 'answer', qid: it.id, chosen: i, advance: sheet };
     }
@@ -1948,13 +2036,13 @@
   TA.exam = {
     EXPLAIN_MAX, explainOf, mistakeExplain, setExplain, reviewState, reviewKeep, reviewParts, reviewList, reviewCells, modeHint, READING_MINUTES, GAP, PART_MIN, EXTRA_STEP, EXTRA_MAX, PRACTICE_SCOPES, LAST_MINUTE, MINI, parseCau,
     cleanParts, partsFromPick, scopeParts, scopeById, scopeLabel, RATES, toggleStrike, seekTarget, spokenHint, fillGaps, contentRef, fillReport, practiceTime, history,
-    items, screenIdxs, partOf, optionCount, counts, applicable, examFirst, routeFor, isAnswerSheet, paperOf, mediaSrc, rules, readingMinutes,
+    items, screenIdxs, screenAnswered, partOf, optionCount, counts, applicable, examFirst, routeFor, isAnswerSheet, paperOf, mediaSrc, rules, readingMinutes,
     listeningPlan, audioDriven, cuesOf, cueIndexAt, currentCue, playingIdxs, replaySegment, tapeFollow, audioPoint, setAudioAt,
     TAPE_START, screenKey, audioRegion, followAt, screenPlace, navAudio,
     fileKind, arrangeAudio, arrangeImages, AUDIO_NAME_HELP,
     begin, startReading, next, prev, follow, endListening, continueAfterCheck, jump, jumpIdx,
     enterReview, leaveReview, requestFinish, cancelFinish, answerable, answer, toggleMark, toggleConfident,
-    tick, clock, finish, examAttempts, lastAttempt, attemptOfQuestion, breakdown, recordEstimate, rescore, resume, canNext, canPrev, keyCommand, apply, position,
-    timing, estimateOf, scoreTimeline, compare,
+    tick, clock, finish, examAttempts, lastAttempt, attemptOfQuestion, breakdown, recordEstimate, rescore, resume, canNext, canPrev, keyCommand, proseHtml, apply, position,
+    timing, estimateOf, shownScore, scoreView, mocks, partialAttempt, scoreTimeline, compare,
   };
 })(window.TA);

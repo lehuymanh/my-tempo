@@ -38,12 +38,11 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from toeic_grader.exams.common import ExamError
-from toeic_grader.exams.timing import VIDEO_SUFFIXES
+from toeic_grader.exams.timing import SOURCE_NAME, VIDEO_SUFFIXES
 
 log = logging.getLogger(__name__)
 
 INCOMING_DIR = ".incoming"
-SOURCE_NAME = "source.json"
 MIN_DURATION_S = 10.0
 SHORT_WARN_S = 300.0
 LOW_HEIGHT = 480
@@ -58,6 +57,7 @@ REMUX_VIDEO = frozenset({"h264"})
 REMUX_AUDIO = frozenset({"aac", "mp3"})
 YOUTUBE_HOSTS = frozenset({"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"})
 YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
+_BARE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 WINDOWS_RESERVED = frozenset(
     {
         "con",
@@ -183,6 +183,47 @@ def _codec_name(stream: Any) -> str:
     return _CODEC_ALIASES.get(name, name)
 
 
+def too_long_message(duration_s: float, max_minutes: float, note: str | None = None) -> str:
+    """Plain words for a video over the length limit: its length, the limit and what to do."""
+    if note is None:
+        note = "Một đề Speaking chỉ dài khoảng 20 phút. "
+    return (
+        f"Video dài {duration_s / 60:.0f} phút, vượt giới hạn {max_minutes:g} phút. {note}"
+        "Hãy chọn video chỉ có một đề, hoặc cắt video cho ngắn lại rồi thêm bằng cách chọn tệp."
+    )
+
+
+NEAR_END_S = 3.0  # how far before the end the cut-off check starts reading
+CUT_OFF_TOLERANCE_S = 5.0  # sound may end a little before the picture without the file being cut
+
+
+def _decoded_until(container: Any, audio: Any, duration: float) -> float:
+    """How far (seconds) the sound can be decoded when reading the last seconds of the file.
+
+    A file copied only in part keeps the full length in its header, but its data stops early; so
+    the last decodable sound is far before the length the container claims. 0 when nothing near
+    the end can be read."""
+    import av
+
+    reached = 0.0
+    try:
+        container.seek(int(max(0.0, duration - NEAR_END_S) * av.time_base))
+        for packet in container.demux(audio):
+            for frame in packet.decode():
+                if frame.time is not None and frame.sample_rate:
+                    reached = max(reached, float(frame.time) + frame.samples / frame.sample_rate)
+    except (av.FFmpegError, OSError, ValueError):
+        pass  # a damaged tail: what was read until then is what counts
+    return reached
+
+
+def cut_off_warning(duration: float, reached: float) -> str:
+    return (
+        f"Video có vẻ bị thiếu phần cuối: tệp ghi dài {duration / 60:.1f} phút nhưng chỉ đọc được "
+        f"tới phút {reached / 60:.1f}. Có thể tệp chép chưa xong. Nên chép lại video rồi thêm lại"
+    )
+
+
 def probe_video(path: Path, max_minutes: float = 60.0) -> ProbeInfo:
     """Check that `path` is a playable video with sound. Raises ImportRejected otherwise."""
     import av
@@ -202,6 +243,11 @@ def probe_video(path: Path, max_minutes: float = 60.0) -> ProbeInfo:
                 duration = float(vs.duration * vs.time_base)
             vcodec, acodec = _codec_name(vs), _codec_name(aus)
             width, height = int(vs.codec_context.width), int(vs.codec_context.height)
+            reached = (
+                _decoded_until(container, aus, duration)
+                if duration and duration >= MIN_DURATION_S
+                else None
+            )
     except ImportRejected:
         raise
     except Exception as exc:
@@ -212,10 +258,7 @@ def probe_video(path: Path, max_minutes: float = 60.0) -> ProbeInfo:
     if duration < MIN_DURATION_S:
         raise ImportRejected(f"Video quá ngắn ({duration:.0f} giây), cần ít nhất 10 giây")
     if duration > max_minutes * 60:
-        raise ImportRejected(
-            f"Video dài {duration / 60:.0f} phút, vượt giới hạn {max_minutes:g} phút "
-            "(đổi [import] max_minutes trong config.toml nếu cần)"
-        )
+        raise ImportRejected(too_long_message(duration, max_minutes))
     if vcodec not in BROWSER_VIDEO_CODECS:
         raise ImportRejected(
             f"Video dùng codec hình {vcodec.upper()}, trình duyệt không phát ổn định. "
@@ -233,6 +276,8 @@ def probe_video(path: Path, max_minutes: float = 60.0) -> ProbeInfo:
         )
     if height < LOW_HEIGHT:
         warnings.append(f"Độ phân giải thấp ({height}p): chữ tài liệu câu 8 có thể khó đọc")
+    if reached is not None and reached < duration - CUT_OFF_TOLERANCE_S:
+        warnings.append(cut_off_warning(duration, reached))
     return ProbeInfo(duration, vcodec, acodec, width, height, tuple(warnings))
 
 
@@ -346,7 +391,12 @@ def finalize_video(
         os.replace(move_from, target)
         (folder / SOURCE_NAME).write_text(
             json.dumps(
-                {**source, "imported_at": _now_iso(), "tool_versions": tool_versions()},
+                {
+                    "title": title,
+                    **source,
+                    "imported_at": _now_iso(),
+                    "tool_versions": tool_versions(),
+                },
                 ensure_ascii=False,
                 indent=2,
             ),
@@ -473,8 +523,13 @@ def parse_youtube_url(url: str) -> str:
 
     Raises ImportRejected unless the host is YouTube and the link points at one video.
     """
+    text = url.strip()
+    if _BARE_ID.match(text):  # only the 11 characters of the video
+        return f"https://www.youtube.com/watch?v={text}"
+    if "://" not in text and not text.startswith("//"):
+        text = f"https://{text}"  # "youtube.com/watch?v=…" without the scheme
     try:
-        parts = urlparse(url.strip())
+        parts = urlparse(text)
         host = (parts.hostname or "").lower()
     except ValueError as exc:
         raise ImportRejected("Link không hợp lệ") from exc
@@ -522,6 +577,15 @@ _NO_NETWORK_RE = re.compile(
 )
 
 
+# yt-dlp's words when the uploader does not open a video in this country: "The uploader has not
+# made this video available in your country", "This video is not available from your location
+# due to geo restriction" (its GeoRestrictedError), and the older "not available in your country".
+_GEO_RE = re.compile(
+    r"available in your country|available from your location|in your country"
+    r"|geo[- ]?(?:restrict|block)|blocked it in your"
+)
+
+
 def explain_youtube_error(message: str) -> tuple[str, str]:
     """Vietnamese explanation of a yt-dlp error and its kind; never echoes the raw text.
 
@@ -546,8 +610,11 @@ def explain_youtube_error(message: str) -> tuple[str, str]:
         return login, "login"
     if _NO_NETWORK_RE.search(low):
         return "Không kết nối được tới YouTube. Kiểm tra Internet rồi thử lại", "network"
-    if "not available in your country" in low or "geo" in low:
-        return "Video bị chặn theo vùng, không tải được", "geo"
+    if _GEO_RE.search(low):
+        return (
+            "Chủ video không mở video này cho Việt Nam nên không tải được. Hãy chọn một video khác",
+            "geo",
+        )
     if "unavailable" in low or "removed" in low or "does not exist" in low:
         return "Video không còn xem được (đã xoá hoặc không công khai)", "unavailable"
     if "http error 429" in low or "too many requests" in low:
@@ -699,11 +766,7 @@ def refuse_before_download(info: dict[str, Any], max_minutes: float | None) -> s
         )
     duration = info.get("duration")
     if max_minutes and isinstance(duration, (int, float)) and duration > max_minutes * 60:
-        return (
-            f"Video dài {duration / 60:.0f} phút, vượt giới hạn {max_minutes:g} phút nên chưa tải "
-            "(một đề Speaking dài khoảng 20 phút; đổi [import] max_minutes trong config.toml "
-            "nếu cần)"
-        )
+        return too_long_message(duration, max_minutes)
     return None
 
 

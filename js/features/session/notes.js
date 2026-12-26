@@ -9,6 +9,17 @@
   const { html, attr } = TA.h;
   const U = TA.util;
 
+  /** Chèn sau đoạn đang chọn (không thay nó), Ctrl Z lùi được một bước; thiếu TA.textEdit thì ghi thẳng. */
+  function insertAfterSelection(el, text) {
+    const end = el.selectionEnd ?? el.value.length;
+    if (TA.textEdit && TA.textEdit.replaceRange) {
+      TA.textEdit.replaceRange(el, end, end, text);
+      return;
+    }
+    el.value = el.value.slice(0, end) + text + el.value.slice(end);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
   TA.registry.sessionSection({
     id: 'notes', label: 'Ghi chú', icon: 'pen', order: 20,
     render({ session: s, query, today }) {
@@ -66,7 +77,7 @@
         </div>`}
 
         ${s.status === 'done' ? html`<div class="row-wrap">
-          <button type="button" class="btn ${recall ? 'btn--primary' : ''}" data-recall>${TA.icon('check')}Đã tự kiểm tra hôm nay</button>
+          <button type="button" class="btn ${recall ? 'btn--primary' : ''}" data-recall>${TA.icon('check')}Đánh dấu đã tự kiểm tra</button>
           <span class="small muted">${(s.recalls || []).length ? `Lần gần nhất: ${U.relativeDay(s.recalls[s.recalls.length - 1], today).toLowerCase()}` : 'Chưa tự kiểm tra lần nào'}${recall ? ' · đang đến hạn' : ''}</span>
         </div>` : ''}
       </div>`;
@@ -93,12 +104,10 @@
           onCommit(fullCode) {
             const fence = TA.mermaidLite.wrapFence(fullCode);
             if (mainEl) {
-              const start = mainEl.selectionStart ?? mainEl.value.length;
               const end = mainEl.selectionEnd ?? mainEl.value.length;
-              const before = mainEl.value.slice(0, start);
+              const before = mainEl.value.slice(0, end);
               const lead = before && !/\n\n$/.test(before) ? (before.endsWith('\n') ? '\n' : '\n\n') : '';
-              mainEl.value = mainEl.value.slice(0, start) + `${lead}${fence}\n` + mainEl.value.slice(end);
-              mainEl.dispatchEvent(new Event('input', { bubbles: true }));
+              insertAfterSelection(mainEl, `${lead}${fence}\n`);
               TA.ui.toast('Đã thêm sơ đồ vào ghi chú');
               return;
             }
@@ -261,12 +270,9 @@
           onFile: async (file) => {
             try {
               const meta = await TA.media.putNoteImage(file);
-              const start = mainEl.selectionStart ?? mainEl.value.length;
               const end = mainEl.selectionEnd ?? mainEl.value.length;
-              const lead = mainEl.value.slice(0, start) && !/\n$/.test(mainEl.value.slice(0, start)) ? '\n' : '';
-              const ins = `${lead}![ảnh bài học](nhip-file://${meta.id})\n`;
-              mainEl.value = mainEl.value.slice(0, start) + ins + mainEl.value.slice(end);
-              mainEl.dispatchEvent(new Event('input', { bubbles: true }));
+              const lead = mainEl.value.slice(0, end) && !/\n$/.test(mainEl.value.slice(0, end)) ? '\n' : '';
+              insertAfterSelection(mainEl, `${lead}![ảnh bài học](nhip-file://${meta.id})\n`);
               TA.ui.toast('Đã chèn ảnh vào ghi chú');
             } catch (err) {
               TA.ui.toast(err.message || 'Không chèn được ảnh', { type: 'error' });

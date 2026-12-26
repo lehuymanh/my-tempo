@@ -164,6 +164,13 @@ registerProcessor("gate-recorder", GateRecorder);
     });
   }
 
+  function soundSettingsText(os = TA.sw.osName()) {
+    return {
+      mac: 'Cài đặt hệ thống → Âm thanh → Đầu vào',
+      win: 'Cài đặt âm thanh của Windows',
+    }[os] || 'cài đặt âm thanh của máy';
+  }
+
   // Lời báo theo hệ điều hành (P6, kiểm thử đa góc nhìn): macOS, Windows còn chặn micro ở cài đặt quyền riêng tư của máy.
   function micError(err, os = TA.sw.osName(), appWindow = isAppWindow()) {
     const allow = 'bấm biểu tượng ở bên trái thanh địa chỉ, chọn cho phép Micrô';
@@ -177,10 +184,7 @@ registerProcessor("gate-recorder", GateRecorder);
       win: ' Vẫn bị chặn thì mở Cài đặt → Quyền riêng tư & bảo mật → Micrô, bật cho trình duyệt.',
       other: '',
     }[os] || '';
-    const soundSettings = {
-      mac: 'Cài đặt hệ thống → Âm thanh → Đầu vào',
-      win: 'Cài đặt âm thanh của Windows',
-    }[os] || 'cài đặt âm thanh của máy';
+    const soundSettings = soundSettingsText(os);
     const texts = {
       NotAllowedError: blocked + osPrivacy,
       SecurityError: blocked + osPrivacy,
@@ -199,6 +203,23 @@ registerProcessor("gate-recorder", GateRecorder);
   function micCheckVerdict(levels) {
     const peak = Math.max(0, ...(levels || []).map((x) => Number(x) || 0));
     return peak < MIC_QUIET_RMS ? 'quiet' : 'ok';
+  }
+
+  // Mức "tiếng nhỏ" (micro-that-1): mic nghe được nhưng giọng quá nhỏ thì chữ chép sai nhiều. Đo trên phần đang nói, không
+  // phải tiếng nền: lấy các khung gần mức lớn nhất (trong 15 dB so với khung ở phân vị 90, khung to hơn bị chặn ở +3 dB nên một tiếng
+  // gõ không đánh lừa được) rồi tính mức trung bình của chúng. Dưới -42 dBFS thì báo nhỏ. Không đổi tệp ghi, không bật tự chỉnh âm lượng.
+  const MIC_LOW_DBFS = -42;
+  // Giọng nói thường không bao giờ có mức trung bình trên -8 dBFS; trên mức này tiếng gần như chắc chắn bị cắt đỉnh (mic khuếch đại quá to).
+  const MIC_HOT_DBFS = -8;
+  function micLevelCheck(levels) {
+    if (micCheckVerdict(levels) === 'quiet') return { state: 'quiet', dbfs: null };
+    const powers = (levels || []).map((x) => (Number(x) || 0) ** 2).filter((p) => p > 0).sort((a, b) => a - b);
+    if (!powers.length) return { state: 'quiet', dbfs: null };
+    const ref = powers[Math.min(powers.length - 1, Math.floor(powers.length * 0.9))];
+    const active = powers.filter((p) => p >= ref / 31.62);
+    const mean = active.reduce((a, b) => a + Math.min(b, ref * 2), 0) / active.length; // khung quá to bị chặn ở +3 dB
+    const dbfs = Math.round(10 * Math.log10(mean) * 10) / 10;
+    return { state: dbfs < MIC_LOW_DBFS ? 'low' : dbfs > MIC_HOT_DBFS ? 'hot' : 'ok', dbfs };
   }
 
   // Bản ghi cả lượt không có khung 20 ms nào vượt ngưỡng "mic không thu được tiếng" của bước kiểm tra mic:
@@ -651,6 +672,8 @@ registerProcessor("gate-recorder", GateRecorder);
     micError,
     isAppWindow,
     micCheckVerdict,
+    micLevelCheck,
+    soundSettingsText,
     pageDiagnostics,
   };
 })(window.TA);

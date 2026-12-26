@@ -177,6 +177,14 @@
 .dict-cand { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) 0; border-top: 1px solid var(--line); min-width: 0; }
 .dict-cand > div { min-width: 0; overflow-wrap: anywhere; }
 .dict-cand:first-child { border-top: 0; }
+.dict-group { border-top: 1px solid var(--line); }
+.dict-group:first-of-type { border-top: 0; }
+.dict-group > summary { display: flex; align-items: center; gap: var(--sp-3); min-height: 40px; padding: var(--sp-2) 0; cursor: pointer; font-weight: 600; }
+.dict-group > summary::after { content: ''; flex: none; width: 8px; height: 8px; margin: -3px 2px 0 var(--sp-1); border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+.dict-group[open] > summary::after { margin-top: 3px; transform: rotate(225deg); }
+.dict-group__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dict-group__part { padding-bottom: var(--sp-2); }
+.dict-group__head { margin: var(--sp-2) 0 var(--sp-1); font-weight: 600; }
 .dict-widget__rows { display: flex; flex-direction: column; gap: var(--sp-2); }
 
 @media (max-width: 560px) {

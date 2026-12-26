@@ -12,7 +12,10 @@
  * Tab khác hoặc máy chủ đổi dữ liệu → SSE "change" → nạp lại /api/state (còn thao tác chờ gửi thì nạp ngay sau khi gửi
  * xong). data/content.js đổi → SSE "content".
  * Gửi lỗi (máy chủ báo lỗi, quá cỡ, mất kết nối, mất cookie): thao tác được giữ trong trang và trong hộp thư đi
- * (localStorage 'nhip-toeic:outbox'), tự gửi lại sau 2 s, 4 s… tối đa 30 s, khi có mạng lại, và khi mở trang lần sau.
+ * (localStorage, MỖI CỬA SỔ MỘT KHOÁ 'nhip-toeic:outbox:<mã cửa sổ>': nhiều cửa sổ cùng mở thì không ghi đè nhau; khoá cũ không
+ * có đuôi vẫn được đọc), tự gửi lại sau 2 s, 4 s… tối đa 30 s, khi có mạng lại, và khi mở trang lần sau. Mở trang lần sau
+ * gộp các hộp theo giờ ghi: phần sửa ở bản ghi khác nhau gửi đủ, cùng bản ghi khác ô thì gộp ô, cùng một ô thì giữ bản sau
+ * và cất bản kia ('nhip-toeic:outbox-bo-qua') kèm lời báo.
  */
 (function (TA) {
   'use strict';
@@ -34,7 +37,17 @@
     const toTarget = new WeakMap(), toProxy = new WeakMap();
     let dirty = new Map(), dels = new Map(), appended = [], logReplaced = false;
     let rootTarget = null, rootProxy = null;
+    // bases: bản ghi trước lần sửa đầu tiên chưa gửi (JSON). Đi kèm thao tác put qua flush để hộp thư đi gộp được phần sửa
+    // của cửa sổ khác thay vì bỏ cả bản ghi (remote.js replayBox).
+    let bases = new Map();
     const key = (coll, id) => `${coll}\u0001${id}`;
+    const snap = (coll, id, target) => {
+      if (id == null) return;
+      const k = key(coll, id);
+      if (dirty.has(k) || bases.has(k)) return;
+      // target không có (bản ghi mới của cửa sổ này): ghi 'null' để biết đó là bản ghi mới, khác với bản ghi không rõ gốc
+      try { bases.set(k, target && typeof target === 'object' ? JSON.stringify(target) : 'null'); } catch { /* bỏ qua */ }
+    };
     const mark = (coll, id, target) => {
       if (id == null) return;
       const k = key(coll, id);
@@ -62,24 +75,28 @@
       return p;
     }
     // Đối tượng thuộc một bản ghi: mọi phép ghi đánh dấu bản ghi đó
-    function deep(target, onChange) {
+    function deep(target, onChange, before) {
       return cache(target, {
-        get(t, k) { const v = t[k]; return v && typeof v === 'object' && !(v instanceof Date) ? deep(v, onChange) : v; },
-        set(t, k, v) { t[k] = unwrap(v); onChange(); return true; },
-        deleteProperty(t, k) { delete t[k]; onChange(); return true; },
+        get(t, k) { const v = t[k]; return v && typeof v === 'object' && !(v instanceof Date) ? deep(v, onChange, before) : v; },
+        set(t, k, v) { if (before) before(); t[k] = unwrap(v); onChange(); return true; },
+        deleteProperty(t, k) { if (before) before(); delete t[k]; onChange(); return true; },
       });
     }
     function coll(name, arr) {
       return cache(arr, {
         get(t, k) {
           const v = t[k];
-          if (v && typeof v === 'object' && isIndex(k)) return deep(v, () => mark(name, v.id, v));
+          if (v && typeof v === 'object' && isIndex(k)) return deep(v, () => mark(name, v.id, v), () => snap(name, v.id, v));
           return v;
         },
         set(t, k, v) {
           if (isIndex(k)) {
             const old = t[k];
             v = unwrap(v);
+            if (old && old !== v) snap(name, old.id, old);
+            // splice, unshift dịch chỗ các bản ghi đứng sau: ghi gốc của chúng trước khi mark, không thì phần sửa sau đó bị coi là
+            // "không rõ gốc" và bị bỏ khi gộp. Không có trong danh sách: bản ghi mới (gốc 'null'), kể cả khi chèn vào đầu.
+            if (v && typeof v === 'object' && old !== v) snap(name, v.id, t.find((x) => x && x.id === v.id) || null);
             t[k] = v;
             if (old && old !== v && old.id != null && !t.some((x) => x && x.id === old.id)) dels.set(key(name, old.id), { coll: name, id: old.id });
             if (v && typeof v === 'object') mark(name, v.id, v);
@@ -113,8 +130,8 @@
     }
     function daily(obj) {
       return cache(obj, {
-        get(t, k) { const v = t[k]; return v && typeof v === 'object' ? deep(v, () => mark('daily', k, v)) : v; },
-        set(t, k, v) { v = unwrap(v); t[k] = v; mark('daily', k, v); return true; },
+        get(t, k) { const v = t[k]; return v && typeof v === 'object' ? deep(v, () => mark('daily', k, v), () => snap('daily', k, v)) : v; },
+        set(t, k, v) { snap('daily', k, t[k]); v = unwrap(v); t[k] = v; mark('daily', k, v); return true; },
         deleteProperty(t, k) { delete t[k]; dirty.delete(key('daily', k)); dels.set(key('daily', k), { coll: 'daily', id: k }); return true; },
       });
     }
@@ -138,7 +155,7 @@
             if (COLLS.includes(k)) return Array.isArray(v) ? coll(k, v) : v;
             if (k === 'reviewLog') return Array.isArray(v) ? log(v) : v;
             if (k === 'daily') return v && typeof v === 'object' ? daily(v) : v;
-            if (v && typeof v === 'object') return deep(v, () => mark('meta', k, null));
+            if (v && typeof v === 'object') return deep(v, () => mark('meta', k, null), () => snap('meta', k, v));
             return v;
           },
           set(t, k, v) {
@@ -149,7 +166,7 @@
               for (const d of Object.keys(t.daily || {})) if (!v || !(d in v)) { dirty.delete(key('daily', d)); dels.set(key('daily', d), { coll: 'daily', id: d }); }
               for (const d of Object.keys(v || {})) mark('daily', d, v[d]);
             }
-            else mark('meta', k, null);
+            else { snap('meta', k, t[k]); mark('meta', k, null); }
             t[k] = v;
             return true;
           },
@@ -159,20 +176,22 @@
       /** Đánh dấu một bản ghi (lưới an toàn phát hiện đổi ngoài update). */
       mark,
       pending: () => dirty.size + dels.size + appended.length + (logReplaced ? 1 : 0),
-      reset() { dirty = new Map(); dels = new Map(); appended = []; logReplaced = false; rootTarget = null; rootProxy = null; },
+      reset() { dirty = new Map(); dels = new Map(); appended = []; logReplaced = false; rootTarget = null; rootProxy = null; bases = new Map(); },
       /** Thao tác cần gửi cho các thay đổi từ lần trước; xoá danh sách chờ. */
       flush(state) {
         const ops = [];
+        // base: JSON của bản ghi trước lần sửa (không liệt kê được nên không đi lên máy chủ; chỉ để hộp thư đi gộp)
+        const withBase = (op, k) => { if (bases.has(k)) Object.defineProperty(op, 'base', { value: bases.get(k), enumerable: false, writable: true, configurable: true }); return op; };
         for (const [, d] of dels) ops.push({ op: 'del', coll: d.coll, id: d.id });
-        for (const [, d] of dirty) {
-          if (d.coll === 'meta') { if (d.id !== 'reviewLog') ops.push({ op: 'put', coll: 'meta', id: d.id, value: state[d.id] ?? null }); }
-          else if (d.coll === 'daily') { if (state.daily && state.daily[d.id]) ops.push({ op: 'put', coll: 'daily', id: d.id, value: state.daily[d.id] }); }
-          else if (state[d.coll] && state[d.coll].some((x) => x && x.id === d.id)) ops.push({ op: 'put', coll: d.coll, id: d.id, value: unwrap(d.target) });
+        for (const [k, d] of dirty) {
+          if (d.coll === 'meta') { if (d.id !== 'reviewLog') ops.push(withBase({ op: 'put', coll: 'meta', id: d.id, value: state[d.id] ?? null }, k)); }
+          else if (d.coll === 'daily') { if (state.daily && state.daily[d.id]) ops.push(withBase({ op: 'put', coll: 'daily', id: d.id, value: state.daily[d.id] }, k)); }
+          else if (state[d.coll] && state[d.coll].some((x) => x && x.id === d.id)) ops.push(withBase({ op: 'put', coll: d.coll, id: d.id, value: unwrap(d.target) }, k));
         }
         if (logReplaced) ops.push({ op: 'setLog', coll: 'reviewLog', values: state.reviewLog.slice() });
         else if (appended.length) ops.push({ op: 'append', coll: 'reviewLog', values: appended });
         if (ops.length) ops.push({ op: 'put', coll: 'meta', id: 'meta', value: state.meta }); // store.update ghi meta.updatedAt ngoài hàm sửa
-        dirty = new Map(); dels = new Map(); appended = []; logReplaced = false;
+        dirty = new Map(); dels = new Map(); appended = []; logReplaced = false; bases = new Map();
         return ops;
       },
     };
@@ -202,11 +221,15 @@
   // Hộp thư đi: thao tác chưa được máy chủ nhận (lỗi, mất kết nối, rời trang lúc đang gửi) cất ở đây để lần mở trang sau
   // gửi lại. Gửi lại không nhân đôi: put/del ghi đè theo id, lượt ôn có khoá UNIQUE (t, thẻ, điểm) ở tools/lib/db.mjs.
   const OUTBOX = 'nhip-toeic:outbox';
+  const SKIPPED = `${OUTBOX}-bo-qua`;          // phần không gửi được, cất lại để khôi phục
+  const OWN_BOX = `${OUTBOX}:${api.client}`;   // mỗi cửa sổ một khoá: ghi hay xoá hộp của mình không động tới hộp cửa sổ khác
   let rev = 0, lastChars = 0, chain = Promise.resolve(), unacked = [], offline = false, queuedFull = 0;
   let started = false;   // sau ready(): SSE mới được nạp lại trạng thái
   let stale = false;     // có thay đổi của nơi khác chưa nạp (bỏ qua lúc còn thao tác chờ gửi)
   let resync = false;    // trạng thái trong trang thiếu thao tác gửi muộn từ hộp thư đi: nạp lại sau khi gửi xong
   let stashed = false, outboxBaseRev = null, retryTimer = null, retryN = 0, sends = 0;
+  let boxed = false;     // cửa sổ này đã ghi hộp của mình và chưa xoá
+  let taken = false;     // hộp đó không còn: cửa sổ mở sau đã gửi hộ (hoặc dữ liệu trang bị xoá) → gộp, không gửi đè
   const seen = new Map(); // coll\u0001id → dấu vân tay lần gửi/nạp gần nhất (lưới an toàn)
 
   /** Lỗi HTTP kèm lời cho người học theo đúng nguyên nhân; detail: thông báo lỗi máy chủ trả về (nếu có). */
@@ -224,6 +247,21 @@
   }
   async function errorDetail(r) {
     try { const j = await r.json(); return j && typeof j.error === 'string' ? j.error.slice(0, 160) : ''; } catch { return ''; }
+  }
+  /**
+   * Nhập sao lưu, xoá dữ liệu là việc một lần, không được cất để tự gửi lại: lời báo lỗi nói đúng như vậy (không hứa "tự gửi khi
+   * kết nối lại" như lúc lưu thay đổi thường), kèm việc cần làm; dữ liệu hiện tại còn nguyên.
+   */
+  function bulkError(err, verb) {
+    if (!err || typeof err !== 'object') return err;
+    const again = verb === 'nhập' ? 'nhập lại' : 'xoá lại';
+    const st = err.status;
+    const why = !st ? `Nhịp đang tắt. Mở lại Nhịp rồi ${again}`
+      : st === 401 ? `trang này mất mã kết nối với máy chủ Nhịp. Tải lại trang (F5) rồi ${again}`
+        : st === 413 ? 'dữ liệu quá lớn nên máy chủ Nhịp không nhận'
+          : `máy chủ Nhịp gặp lỗi. Thử ${again} sau ít phút`;
+    err.userMessage = `Chưa ${verb} được vì ${why}; dữ liệu hiện tại còn nguyên.`;
+    return err;
   }
   async function post(url, body, retried = false) {
     const text = JSON.stringify(body);
@@ -280,10 +318,10 @@
     replaceAll(state) {
       queuedFull += 1;
       const p = chain.then(async () => {
-        const j = await post('/api/import', { client: api.client, data: state });
+        const j = await post('/api/import', { client: api.client, data: state }).catch((e) => { throw bulkError(e, 'nhập'); });
         tracker.reset();
         unacked = [];
-        dropOutbox();
+        dropOutbox(true);
         rev = j.rev;
         stale = false;
         resync = false;
@@ -299,10 +337,10 @@
     resetAll(state, { sw = false, backups = false, books = false, content = false } = {}) {
       queuedFull += 1;
       const p = chain.then(async () => {
-        const j = await post('/api/reset', { client: api.client, data: state, sw: !!sw, backups: !!backups, books: !!books, content: !!content });
+        const j = await post('/api/reset', { client: api.client, data: state, sw: !!sw, backups: !!backups, books: !!books, content: !!content }).catch((e) => { throw bulkError(e, 'xoá'); });
         tracker.reset();
         unacked = [];
-        dropOutbox();
+        dropOutbox(true);
         rev = j.rev;
         stale = false;
         resync = false;
@@ -316,14 +354,61 @@
     async clear() {},
   };
 
-  function writeOutbox() {
-    const baseRev = Number.isFinite(outboxBaseRev) && rev === 0 ? outboxBaseRev : rev;
-    try { localStorage.setItem(OUTBOX, JSON.stringify({ at: new Date().toISOString(), baseRev, ops: unacked })); stashed = true; } catch { /* bộ nhớ đầy: vẫn giữ trong trang */ }
+  /** Bản ghi như lúc chưa sửa (lấy ở lần sửa đầu của mỗi bản ghi), để gộp được phần sửa của cửa sổ khác. */
+  function basesOf(ops) {
+    const bases = {};
+    for (const o of ops) if (o && o.op === 'put' && typeof o.base === 'string') { const k = `${o.coll}\u0001${o.id}`; if (!(k in bases)) bases[k] = o.base; }
+    return bases;
   }
-  function dropOutbox() {
+  /** Hộp cửa sổ này đã ghi nay không còn: cửa sổ mở sau đã đọc, gửi hộ rồi xoá khoá. */
+  function boxGone() {
+    if (!boxed) return false;
+    try { return localStorage.getItem(OWN_BOX) === null; } catch { return false; }
+  }
+  function writeOutbox() {
+    if (boxGone()) taken = true;   // ghi lại hộp thì khoá lại có mặt: nhớ lấy trước
+    const baseRev = Number.isFinite(outboxBaseRev) && rev === 0 ? outboxBaseRev : rev;
+    const box = { at: new Date().toISOString(), baseRev, ops: unacked };
+    const put = (v) => { try { localStorage.setItem(OWN_BOX, JSON.stringify(v)); return true; } catch { return false; } };
+    // Bộ nhớ trình duyệt gần đầy: thà cất không kèm bản gốc (gộp kém chính xác hơn) còn hơn không cất; đầy hẳn thì vẫn giữ trong trang
+    if (put({ ...box, bases: basesOf(unacked) }) || put(box)) { stashed = true; boxed = true; }
+  }
+  /** Cất phần không gửi được, nối vào phần đã cất trước đó (bản trước không bị đè); đầy bộ nhớ thì ưu tiên phần mới. */
+  function keepSkipped({ ops = [], trung = [], ...info }) {
+    let old = null;
+    try { old = JSON.parse(localStorage.getItem(SKIPPED) || 'null'); } catch { old = null; }
+    const join = (a, b) => {
+      const list = Array.isArray(a) ? a.slice() : [];
+      const had = new Set(list.map((x) => JSON.stringify(x)));
+      for (const x of b) if (!had.has(JSON.stringify(x))) list.push(x);
+      return list.slice(-200);
+    };
+    const at = new Date().toISOString();
+    const put = (v) => { try { localStorage.setItem(SKIPPED, JSON.stringify(v)); return true; } catch { return false; } };
+    const prev = isPlain(old) ? old : {};
+    return put({ ...prev, ...info, at, ops: join(prev.ops, ops), trung: join(prev.trung, trung) }) || put({ ...info, at, ops, trung });
+  }
+  /** Xoá hộp thư đi của cửa sổ này; all: xoá cả của cửa sổ khác (nhập sao lưu, xoá dữ liệu thay hết CSDL). */
+  function dropOutbox(all = false) {
     stashed = false;
+    boxed = false;
+    taken = false;
     outboxBaseRev = null;
-    try { localStorage.removeItem(OUTBOX); } catch { /* bỏ qua */ }
+    try {
+      localStorage.removeItem(OWN_BOX);
+      if (all) for (const k of boxKeys()) localStorage.removeItem(k);
+    } catch { /* bỏ qua */ }
+  }
+  /** Khoá hộp thư đi: khoá cũ không đuôi và khoá của từng cửa sổ (không kể hộp bản ghi bị bỏ qua). */
+  function boxKeys() {
+    const out = [OUTBOX];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (typeof k === 'string' && k.startsWith(`${OUTBOX}:`)) out.push(k);
+      }
+    } catch { /* bỏ qua */ }
+    return out;
   }
   async function fetchHealth(retried = false) {
     let r;
@@ -352,66 +437,176 @@
     });
   }
 
-  /** Mở trang: gửi trước thao tác lần trước chưa lưu được, kiểm rev máy chủ để không đè dữ liệu mới hơn. Lỗi mạng thì giữ lại, gửi sau. */
+  // ---------- Gộp phần sửa của nhiều cửa sổ (hộp thư đi) ----------
+  const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /**
+   * Gộp ba chiều một giá trị: base = lúc chưa ai sửa, a = phần sửa của hộp thư đi, b = dữ liệu đang có trên máy chủ. Ô chỉ một bên
+   * đổi thì lấy bên đó; đối tượng thì gộp từng ô con; cả hai cùng đổi một ô khác nhau thì giữ b (không đè dữ liệu đã có) và ghi
+   * ô đó vào conflicts (lost: phần của hộp thư đi bị thay).
+   */
+  function merge3(base, a, b, where, conflicts) {
+    if (same(a, b)) return b;
+    if (same(b, base)) return a;
+    if (same(a, base)) return b;
+    if (isPlain(a) && isPlain(b)) {
+      const bs = isPlain(base) ? base : {};
+      const out = {};
+      for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        if (k === 'updatedAt' && typeof a[k] === 'string' && typeof b[k] === 'string') { out[k] = a[k] > b[k] ? a[k] : b[k]; continue; }
+        const v = merge3(bs[k], a[k], b[k], where.concat(k), conflicts);
+        if (v !== undefined) out[k] = v;
+      }
+      return out;
+    }
+    conflicts.push({ path: where.join('.'), kept: b, lost: a });
+    return b;
+  }
+  /** Các hộp thư đi đang có (cũ không đuôi + từng cửa sổ), cũ nhất trước. */
+  function readBoxes() {
+    const out = [];
+    for (const key of boxKeys()) {
+      if (key === OWN_BOX) continue;
+      let box = null;
+      try { box = JSON.parse(localStorage.getItem(key) || 'null'); } catch { box = null; }
+      if (box && Array.isArray(box.ops) && box.ops.length) out.push({ key, box });
+    }
+    return out.sort((x, y) => String(x.box.at || '').localeCompare(String(y.box.at || '')));
+  }
+
+  /** Mở trang: gửi trước thao tác lần trước chưa lưu được (mỗi cửa sổ cũ một hộp), kiểm rev máy chủ để không đè dữ liệu mới hơn. Lỗi mạng thì giữ lại, gửi sau. */
   let replayed = false;
   async function replayOutbox() {
     if (replayed) return;
     replayed = true;
-    let box = null;
-    try { box = JSON.parse(localStorage.getItem(OUTBOX) || 'null'); } catch { box = null; }
-    if (!box || !Array.isArray(box.ops) || !box.ops.length) return;
+    const boxes = readBoxes();
+    if (!boxes.length) return;
     stashed = true;
-    const baseRev = typeof box.baseRev === 'number' && Number.isFinite(box.baseRev) ? box.baseRev : 0;
-    outboxBaseRev = baseRev;
+    const ctx = { applied: 0, conflicts: [], skipped: 0 };
+    for (let i = 0; i < boxes.length; i++) {
+      const { key, box } = boxes[i];
+      const baseRev = typeof box.baseRev === 'number' && Number.isFinite(box.baseRev) ? box.baseRev : 0;
+      const r = await replayBox(box, baseRev, ctx);
+      if (r.failed) {
+        // Lỗi mạng: giữ phần chưa gửi của hộp này và mọi hộp sau, gộp vào hộp của cửa sổ này (gửi lại sau); hộp cũ xoá khỏi khoá của nó
+        outboxBaseRev = Math.min(...[baseRev, ...boxes.slice(i + 1).map((x) => (typeof x.box.baseRev === 'number' ? x.box.baseRev : 0))]);
+        unacked = r.retryOps.concat(...boxes.slice(i + 1).map((x) => x.box.ops), unacked);
+        resync = true;
+        writeOutbox();
+        for (const x of boxes.slice(i)) try { localStorage.removeItem(x.key); } catch { /* bỏ qua */ }
+        break;
+      }
+      try { localStorage.removeItem(key); } catch { /* bỏ qua */ }
+    }
+    reportConflicts(ctx);
+  }
+
+  function reportConflicts(ctx) {
+    const { conflicts, skipped } = ctx;
+    if (!conflicts.length && !skipped) return;
+    // Không bỏ lặng lẽ: cất phần bị thay (khôi phục được) và báo người học
+    if (conflicts.length) keepSkipped({ trung: conflicts });
+    const n = new Set(conflicts.map((c) => `${c.coll}:${c.id}`)).size + skipped;
+    const msg = conflicts.length
+      ? `Lúc mất kết nối, ${n} mục được sửa ở hai nơi, cùng một chỗ. Nhịp giữ bản đã có trên máy chủ; phần sửa kia đã được cất lại. Bạn kiểm tra các mục vừa sửa nhé.`
+      : `Có ${n} thay đổi ở lần mở trước chưa kịp lưu. Dữ liệu đã được sửa mới hơn ở cửa sổ khác nên Nhịp giữ bản mới hơn; bạn kiểm tra lại phần vừa sửa nhé.`;
+    setTimeout(() => { try { TA.ui && TA.ui.toast && TA.ui.toast(msg, { type: 'info', timeout: 12000 }); } catch { /* chưa có giao diện */ } }, 0);
+  }
+
+  /**
+   * Gửi một hộp thư đi. Trả { failed, retryOps }; ctx.applied: số thao tác các hộp trước đã gửi (làm rev tăng, không phải do người khác).
+   * Máy chủ chưa ai đổi: gửi nguyên. Đã có thay đổi khác (cửa sổ khác, hộp trước): xét từng bản ghi, nếu hộp có ghi bản ghi gốc (bases)
+   * thì gộp ô khác nhau, ô cùng đổi thì giữ bản trên máy chủ và cất phần của hộp; không có bản gốc thì như cũ: giữ bản mới hơn, cất, báo.
+   */
+  async function replayBox(box, baseRev0, ctx) {
+    const baseRev = baseRev0 + ctx.applied;
     let retryOps = box.ops;   // lỗi mạng thì thử lại đúng các thao tác này (máy chủ mới hơn: chỉ phần an toàn)
+    const bases = box.bases && typeof box.bases === 'object' ? box.bases : {};
+    const send = async (ops, rev0) => { if (ops.length) { await post('/api/tx', { client: api.client, baseRev: rev0, ops }); ctx.applied += ops.length; } };
     try {
       const health = await fetchHealth();
       const serverRev = health && typeof health.rev === 'number' && Number.isFinite(health.rev) ? health.rev : null;
-      if (serverRev != null && !health.empty && serverRev > baseRev) {
-        // Máy chủ đã có bản ghi mới hơn từ phiên/tab khác: không phát lại put/del/setLog đè mù; chỉ giữ append reviewLog (không ghi đè).
-        const safeOps = box.ops.filter((o) => o && o.op === 'append' && o.coll === 'reviewLog');
-        retryOps = safeOps;
+      if (ctx.strict && serverRev == null) throw new Error('chưa đọc được trạng thái máy chủ');   // không gửi mù
+      if (serverRev != null && !health.empty && (serverRev > baseRev || ctx.applied)) {   // hộp trước đã gửi: bản ghi có thể đã đổi
         const now = (await fetchState()).data;
         // Trang đóng khi yêu cầu lưu đang bay: máy chủ đã nhận nhưng trang không kịp biết. Mỗi thao tác tăng rev đúng 1, nên
         // rev tăng đúng bằng phần đầu của hộp thư và phần đó đã nằm trong dữ liệu nghĩa là không ai khác ghi xen: gửi nốt phần sau.
         const n = serverRev - baseRev;
-        if (n <= box.ops.length && !notApplied(box.ops.slice(0, n), now).length) {
+        if (!ctx.applied && n <= box.ops.length && !notApplied(box.ops.slice(0, n), now).length) {
           retryOps = box.ops.slice(n);
-          if (retryOps.length) await post('/api/tx', { client: api.client, baseRev: serverRev, ops: retryOps });
-          dropOutbox();
-          return;
+          await send(retryOps, serverRev);
+          return { failed: false };
         }
-        const skipped = notApplied(box.ops, now).filter((o) => !safeOps.includes(o)).length;
-        // Không bỏ lặng lẽ: cất các thao tác không gửi vào khoá riêng trong trình duyệt (khôi phục được) và báo người học
-        if (skipped) {
-          try { localStorage.setItem(`${OUTBOX}-bo-qua`, JSON.stringify({ at: new Date().toISOString(), baseRev, serverRev, ops: box.ops })); } catch { /* đầy bộ nhớ: vẫn còn console */ }
-          setTimeout(() => { try { TA.ui && TA.ui.toast && TA.ui.toast(`Có ${skipped} thay đổi ở lần mở trước chưa kịp lưu. Dữ liệu đã được sửa mới hơn ở cửa sổ khác nên Nhịp giữ bản mới hơn; bạn kiểm tra lại phần vừa sửa nhé.`, { type: 'info', timeout: 10000 }); } catch { /* chưa có giao diện */ } }, 0);
+        // Máy chủ đã có bản ghi mới hơn từ phiên/tab khác: không phát lại put/del/setLog đè mù. Xét từng bản ghi (lần sửa cuối).
+        const lastOf = new Map(box.ops.map((o) => [`${o.coll}\u0001${o.id}`, o]));
+        const find = (o) => (o.coll === 'daily' ? (now.daily || {})[o.id] : o.coll === 'meta' ? now[o.id] : (now[o.coll] || []).find((x) => x && x.id === o.id));
+        const out = [], unsaved = [];
+        for (const o of box.ops) {
+          if (!o) continue;
+          if (o.op === 'append' && o.coll === 'reviewLog') { out.push(o); continue; }
+          if (o.op !== 'put' || lastOf.get(`${o.coll}\u0001${o.id}`) !== o || (o.coll === 'meta' && o.id === 'meta')) continue;
+          const cur = find(o);
+          if (same(cur, o.value)) continue;
+          const k = `${o.coll}\u0001${o.id}`;
+          let before; try { before = typeof bases[k] === 'string' ? JSON.parse(bases[k]) : undefined; } catch { before = undefined; }
+          if (before === undefined || before === null) {            // không rõ gốc, hoặc bản ghi mới của hộp
+            if (before === null && cur === undefined) out.push(o); else unsaved.push(o);
+            continue;
+          }
+          if (cur === undefined) { unsaved.push(o); continue; }     // đã bị xoá ở nơi khác
+          if (same(cur, before)) { out.push(o); continue; }         // máy chủ chưa ai sửa bản ghi này
+          const lost = [];
+          const value = merge3(before, o.value, cur, [`${o.coll}:${o.id}`], lost);
+          if (!same(value, cur)) out.push({ ...o, value });
+          for (const c of lost) ctx.conflicts.push({ coll: o.coll, id: o.id, ...c });
         }
-        if (safeOps.length) await post('/api/tx', { client: api.client, baseRev: serverRev, ops: safeOps });
-        console.warn('[nhip] bỏ qua hộp thư đi cũ để không ghi đè dữ liệu mới hơn trên máy chủ', { baseRev, serverRev, skipped });
-        dropOutbox();
-        return;
+        // Xoá (del) khi máy chủ đã có thay đổi khác: không rõ bản ghi có được sửa ở nơi khác không nên không xoá; còn bản ghi thì cất lại
+        for (const o of box.ops) if (o && o.op === 'del' && lastOf.get(`${o.coll}\u0001${o.id}`) === o && find(o) !== undefined) unsaved.push(o);
+        if (unsaved.length) {
+          ctx.skipped += unsaved.length;
+          keepSkipped({ baseRev, serverRev, ops: unsaved });
+        }
+        retryOps = out;
+        await send(out, serverRev);
+        console.warn('[nhip] hộp thư đi cũ gộp vào dữ liệu mới hơn trên máy chủ', { baseRev, serverRev, sent: out.length, skipped: unsaved.length });
+        return { failed: false };
       }
-      await post('/api/tx', { client: api.client, baseRev, ops: box.ops });
-      dropOutbox();
+      await send(box.ops, baseRev);
+      return { failed: false };
     } catch (err) {
       if (err && err.status === 409) {
         console.warn('[nhip] máy chủ từ chối hộp thư đi cũ (409), giữ dữ liệu mới hơn trên máy chủ', err);
-        dropOutbox();
-        return;
+        return { failed: false };
       }
       console.warn('[nhip] chưa gửi lại được thay đổi lần trước, sẽ thử lại', err);
-      unacked = retryOps.concat(unacked);
-      resync = true;
+      return { failed: true, retryOps, err };
     }
+  }
+
+  /**
+   * Hộp của cửa sổ này đã bị lấy đi trong lúc nó còn mở: phần chờ gửi có thể đã nằm trên máy chủ và đã được sửa tiếp ở cửa sổ kia. Gửi
+   * nguyên thì đè lên bản mới hơn, nên gộp như lúc mở trang (replayBox), rồi nạp lại trạng thái.
+   */
+  async function sendMerged() {
+    const batch = unacked.slice();
+    const ctx = { applied: 0, conflicts: [], skipped: 0, strict: true };
+    const r = await replayBox({ ops: batch, bases: basesOf(batch) }, rev, ctx);
+    if (r.failed) throw r.err;
+    const done = new Set(batch);
+    unacked = unacked.filter((o) => !done.has(o));
+    taken = false;
+    sends += 1;
+    resync = true;
+    reportConflicts(ctx);
   }
 
   async function saveNow(state) {
     const fresh = tracker.flush(state);
     if (fresh.length) unacked = unacked.concat(fresh);
     if (!unacked.length) return;
+    if (boxGone()) taken = true;
     try {
-      await send(unacked.slice());
+      if (taken) await sendMerged(); else await send(unacked.slice());
     } catch (err) {
       // Giữ thao tác (trong trang và trong trình duyệt), thử lại sau 2 s, 4 s, 8 s… tối đa 30 s
       writeOutbox();

@@ -11,6 +11,22 @@ BEEP_HZ = 1000.0
 BEEP_S = 0.4
 
 
+def sample_voice(dur: float, seed: int) -> np.ndarray:
+    """One teacher voice: phrases of about 2 s, a short pause after each (a sample answer)."""
+    parts: list[np.ndarray] = []
+    left, k = dur, 0
+    while left > 0.05:
+        phrase = min(2.0, left)
+        parts.append(voice_like(phrase, seed=seed + k))
+        left -= phrase
+        pause = min(0.4, left)
+        if pause > 0:
+            parts.append(silence(pause, seed=seed + k))
+            left -= pause
+        k += 1
+    return np.concatenate(parts)
+
+
 def _build(prep_beeps: bool, sample_answers: bool, jingle: bool = True) -> tuple[np.ndarray, dict]:
     """A synthetic sample-exam soundtrack with beeps at known times.
 
@@ -48,7 +64,7 @@ def _build(prep_beeps: bool, sample_answers: bool, jingle: bool = True) -> tuple
         info["resp_onset"] = t
         add(tone(BEEP_HZ, BEEP_S))
         if sample_answers:
-            add(voice_like(spec.resp_s - 0.5, seed=100 + q))
+            add(sample_voice(spec.resp_s - 0.5, seed=100 + q))
             add(silence(0.5))
         else:
             add(silence(spec.resp_s))
@@ -155,7 +171,7 @@ def _build_two_tone(sample_answers: bool, short_q1: bool = False) -> tuple[np.nd
     def countdown(length: float, talk: bool, seed: int) -> tuple[float, float]:
         add(tone(START_HZ, 0.16))
         begin = t
-        add(voice_like(length - 0.5, seed=seed) if talk else silence(length - 0.5))
+        add(sample_voice(length - 0.5, seed) if talk else silence(length - 0.5))
         add(silence(0.5))
         end = t
         add(tone(END_HZ, 0.12))
@@ -319,3 +335,118 @@ def test_single_tone_flickering_between_bins_is_not_split():
         for k in range(30)
     ]
     assert split_start_end(beeps) is None
+
+
+# --- Preparation beep followed by the answer beep after a gap a little longer than the standard ---
+
+PREP_QUESTIONS = [q for q, spec in STANDARD.items() if spec.prep_s >= 30]
+
+
+def _build_prep_gap(gaps: dict[int, float], end_beep: bool) -> tuple[np.ndarray, dict]:
+    """One tone everywhere. A beep starts each long preparation; with `end_beep` a second beep
+    marks its end (about 3 s before the answer beep). `gaps[q]` is the quiet time from the end of
+    the preparation-start beep to the start of the answer beep."""
+    parts: list[np.ndarray] = []
+    truth: dict[int, dict[str, float]] = {}
+    t = 0.0
+
+    def add(x: np.ndarray) -> None:
+        nonlocal t
+        parts.append(x)
+        t += len(x) / SR
+
+    add(silence(2.0))
+    for q, spec in STANDARD.items():
+        info: dict[str, float] = {}
+        add(voice_like(6.0, seed=q))
+        if q == 8:
+            add(tone(BEEP_HZ, BEEP_S))
+            add(silence(INFO_READING_S))
+            add(voice_like(5.0, seed=80))
+        if q in gaps:
+            add(tone(BEEP_HZ, BEEP_S))
+            info["prep_end"] = t
+            if end_beep:
+                add(silence(gaps[q] - 3.0))
+                add(tone(BEEP_HZ, BEEP_S))
+                add(silence(3.0 - BEEP_S))
+            else:
+                add(silence(gaps[q]))
+        else:
+            add(silence(1.0))
+        info["resp_onset"] = t
+        add(tone(BEEP_HZ, BEEP_S))
+        add(silence(spec.resp_s))
+        truth[q] = info
+        add(silence(1.5))
+    return np.concatenate(parts).astype(np.float32), truth
+
+
+def _check_prep_marks(audio: np.ndarray, truth: dict) -> None:
+    from toeic_grader.exams.timing import countdown_plan
+
+    result = suggest_marks(audio)
+    assert result.missing == [], result.as_dict()
+    items = {i["q"]: i for i in result.items}
+    for q in PREP_QUESTIONS:
+        item = items[q]
+        assert abs(item["play"][-1][1] - truth[q]["resp_onset"]) < 0.3, (q, item, truth[q])
+        # The mark is the true start of the preparation, not the end-of-preparation beep.
+        assert abs(item["prep_video_start"] - truth[q]["prep_end"]) < 0.3, (q, item, truth[q])
+        plan = countdown_plan(item["play"][-1:], item["prep_video_start"], item["prep_s"])
+        assert plan is not None
+        assert plan.shown_s == item["prep_s"] and plan.topup_s == 0.0, (q, plan)
+        assert plan.shown_s + plan.topup_s == STANDARD[q].prep_s
+
+
+@pytest.mark.parametrize("end_beep", [False, True])
+@pytest.mark.parametrize("gap", [47.9, 48.0, 48.01, 48.2, 49.0])
+def test_preparation_gap_a_little_over_standard_keeps_the_start_beep(gap: float, end_beep: bool):
+    audio, truth = _build_prep_gap(dict.fromkeys(PREP_QUESTIONS, gap), end_beep)
+    _check_prep_marks(audio, truth)
+
+
+def test_preparation_gaps_may_differ_between_questions():
+    gaps = {1: 48.0, 2: 48.01, 3: 47.9, 4: 48.2, 11: 49.0}
+    audio, truth = _build_prep_gap(gaps, end_beep=True)
+    _check_prep_marks(audio, truth)
+
+
+def test_short_preparation_still_works_without_an_earlier_beep():
+    """A video whose preparation really is about 3 s long keeps its short gap."""
+    from toeic_grader.exams.timing import countdown_plan
+
+    audio, truth = _build_prep_gap(dict.fromkeys(PREP_QUESTIONS, 3.0), end_beep=False)
+    result = suggest_marks(audio)
+    assert result.missing == []
+    items = {i["q"]: i for i in result.items}
+    for q in PREP_QUESTIONS:
+        assert abs(items[q]["prep_video_start"] - truth[q]["prep_end"]) < 0.3
+        plan = countdown_plan(items[q]["play"][-1:], items[q]["prep_video_start"], 45)
+        assert plan is not None and plan.topup_s > 30
+
+
+@pytest.mark.parametrize(
+    ("gap", "accepted"),
+    [(3.0, True), (47.9, True), (48.0, True), (48.01, True), (48.2, True), (49.0, True),
+     (50.0, True), (50.2, False), (60.0, False), (1.0, False)],
+)  # fmt: skip
+def test_prep_gap_allowance_for_a_45_second_preparation(gap: float, accepted: bool):
+    from toeic_grader.exams.auto_marks import BAD_GAP, ToneEvent, _gap_score, _Label
+
+    prep = ToneEvent(10.0, 10.4, BEEP_HZ, 0.95)
+    answer = ToneEvent(10.4 + gap, 10.8 + gap, BEEP_HZ, 0.95)
+    score = _gap_score(_Label("prep", 1), prep, _Label("resp", 1), answer)
+    assert (score > BAD_GAP) is accepted
+
+
+def test_a_start_beep_beats_the_end_of_preparation_beep_as_the_start():
+    """With beeps at the start, the end of the preparation and the answer, a gap of about 3 s
+    must not win over the longer, plausible one."""
+    from toeic_grader.exams.auto_marks import ToneEvent, _gap_score, _Label
+
+    start = ToneEvent(10.0, 10.4, BEEP_HZ, 0.95)
+    end = ToneEvent(55.4, 55.8, BEEP_HZ, 0.95)
+    answer = ToneEvent(58.4, 58.8, BEEP_HZ, 0.95)
+    p, r = _Label("prep", 1), _Label("resp", 1)
+    assert _gap_score(p, start, r, answer) > _gap_score(p, end, r, answer)

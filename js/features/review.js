@@ -145,7 +145,7 @@
               <span class="chip">${TA.icon('repeat')}${q.due.length} đến hạn${q.totalDue > q.due.length ? ` (giới hạn ${state.settings.dailyReviewLimit}/ngày)` : ''}</span>
               <span class="chip chip--info">${TA.icon('spark')}${q.fresh.length} thẻ mới</span>
               ${extras ? html`<span class="chip chip--outline">${TA.icon('layers')}${extras} thẻ thêm</span>` : ''}
-              <span class="chip chip--outline">${TA.icon('clock')}~${minutes} phút</span>
+              <span class="chip chip--outline">${TA.icon('clock')}khoảng ${minutes} phút</span>
             </div>
             ${setupLine(state)}
             ${canQuick
@@ -238,17 +238,21 @@
     else main = meaning;
     const showExample = card.example && !(kind === 'cloze' && TA.vocab.cloze(card.example, card.word));
     const recall = !isMistake ? V.recallText(state, card, kind) : '';
-    return html`<div class="flash__back">
-      <div class="flash__divider"></div>
-      ${main}
-      ${showExample ? html`<div class="flash__example" lang="en">${isMistake ? card.example : TA.vocab.highlight(card.example, card.word)} ${isMistake ? '' : sentenceSpeak(card.example)}</div>` : ''}
-      ${card.collocations ? html`<div class="small muted"><span>Cụm từ:</span> <span lang="en">${card.collocations}</span></div>` : ''}
-      ${!isMistake ? V.examContexts(state, card.word) : ''}
-      ${card.note ? html`<div class="small subtle">${card.note}</div>` : ''}
-      ${!isMistake && TA.wordPronounce ? TA.wordPronounce.render(card.word, { ipa: card.ipa2 || card.ipa }) : ''}
-      ${!isMistake && kind !== 'forms' ? V.familyTable(card) : ''}
-      ${!isMistake ? V.cardImage(card) : ''}
-      <div class="flash__meta xs muted">${recall}${V.encounters(TA.srs.encounters(card) + 1)}</div>
+    // Có ảnh thì chữ một cột, ảnh một cột (máy rộng): lật xong vẫn thấy cả ảnh lẫn các nút chấm
+    const pic = !isMistake ? V.cardImage(card) : '';
+    return html`<div class="flash__back"${pic ? TA.h.raw(' data-pic') : ''}>
+      <div class="flash__back-text">
+        <div class="flash__divider"></div>
+        ${main}
+        ${showExample ? html`<div class="flash__example" lang="en">${isMistake ? card.example : TA.vocab.highlight(card.example, card.word)} ${isMistake ? '' : sentenceSpeak(card.example)}</div>` : ''}
+        ${card.collocations ? html`<div class="small muted"><span>Cụm từ:</span> <span lang="en">${card.collocations}</span></div>` : ''}
+        ${!isMistake ? V.examContexts(state, card.word) : ''}
+        ${card.note ? html`<div class="small subtle">${card.note}</div>` : ''}
+        ${!isMistake && TA.wordPronounce ? TA.wordPronounce.render(card.word, { ipa: card.ipa2 || card.ipa }) : ''}
+        ${!isMistake && kind !== 'forms' ? V.familyTable(card) : ''}
+        <div class="flash__meta xs muted">${recall}${V.encounters(TA.srs.encounters(card) + 1)}</div>
+      </div>
+      ${pic}
     </div>`;
   }
 
@@ -279,7 +283,7 @@
         <div class="review-counts"><span>Còn <b>${remaining}</b></span>${relearnLeft ? html`<span>Học lại <b>${relearnLeft}</b></span>` : ''}</div>
       </div>
 
-      <article class="flash${run.flipped ? (run.flipAnim ? ' flash--flip' : ' flash--static') : ''}" data-speak-scope>
+      <article class="flash${run.flipped ? (run.flipAnim ? ' flash--flip' : ' flash--static') : ''}${run.flipped && run.frontTop != null ? ' flash--anchored' : ''}" data-speak-scope${run.flipped ? TA.h.raw(' tabindex="-1" data-autofocus') : ''}${run.flipped && run.frontTop != null ? TA.h.raw(` style="--flash-top:${run.frontTop}px"`) : ''}>
         <span class="flash__tag">${tag}</span>
         ${speakTop ? html`<span class="flash__speak">${V.speakButtons(card, { size: 'md' })}</span>` : ''}
         ${frontFace(card, kind, isMistake)}
@@ -405,6 +409,11 @@
       // Chỉ gắn .flash--flip khi người học bấm chuột/chạm đơn (fromPointer); phím tắt lặp giữ tĩnh.
       const flip = (fromPointer = false) => {
         if (!run || run.done || run.flipped) return;
+        // Đo chỗ mặt trước đang đứng để mặt sau giữ từ ở đúng đó (thẻ dài ra phía dưới, không đẩy chữ lên)
+        const fl = root.querySelector('.flash');
+        const first = fl && [...fl.children].find((c) => !c.classList.contains('flash__tag') && !c.classList.contains('flash__speak'));
+        run.frontTop = first ? Math.max(0, Math.round(first.getBoundingClientRect().top - fl.getBoundingClientRect().top)) : null;
+        run.flippedAt = Date.now();
         run.flipped = true;
         run.flipAnim = Boolean(fromPointer);
         ctx.rerender();
@@ -415,7 +424,9 @@
       // người học chưa thấy, nên bỏ qua. Bàn phím (e.detail = 0) và bấm đơn vẫn chạy.
       const repeatClick = (e) => !!e && e.detail > 1;
       ctx.on('click', '[data-action="flip"]', (e) => { if (!repeatClick(e)) flip(Boolean(e && e.detail === 1)); });
-      ctx.on('click', '[data-grade]', (e, b) => { if (!repeatClick(e)) grade(ctx, Number(b.dataset.grade)); });
+      // Tiêu điểm vừa chuyển sang nút chấm sau khi lật: Enter/Space còn đang nhấn hoặc bấm dội ngay sau lật không được chấm thay người học
+      const justFlipped = (e) => !!e && e.detail === 0 && run && Date.now() - (run.flippedAt || 0) < 350;
+      ctx.on('click', '[data-grade]', (e, b) => { if (!repeatClick(e) && !justFlipped(e)) grade(ctx, Number(b.dataset.grade)); });
       ctx.on('click', '[data-action="speak"]', (e, b) => {
         TA.ui.speakFrom(b);
         // Bấm chuột: trả tiêu điểm về nút lật để Space/Enter vẫn lật thẻ (bàn phím: e.detail = 0, giữ nguyên)
@@ -432,6 +443,8 @@
         if (!e.target || typeof e.target.closest !== 'function') return;
         if (e.target.closest('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
         if (document.querySelector('.panel, .dialog[open], .palette')) return;
+        // Giữ phím: chỉ lần nhấn đầu có tác dụng (nút Enter lặp sẽ lật rồi chấm cả chồng thẻ)
+        if (run && !run.done && e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; }
         // Liên kết và nút đang có tiêu điểm giữ hành vi Enter/Space gốc
         if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('a, button, summary')) return;
         if (!run) {

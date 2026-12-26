@@ -131,7 +131,7 @@ test('Bảng thành thẻ trên điện thoại: bảng có table--cards phải 
   }
   assert.match(read('js/features/practice.js'), /<td class="r td-act">/);
   const comp = css('components');
-  assert.match(comp, /@media \(max-width: 640px\) \{[^@]*\.table\.table--cards, \.table--cards tbody \{ display: block; \}/);
+  assert.match(comp, /@media \(max-width: 1040px\) \{[^@]*\.table\.table--cards, \.table--cards tbody \{ display: block; \}/);
   assert.match(comp, /\.table--cards td\[data-empty\] \{ display: none; \}/);
 });
 

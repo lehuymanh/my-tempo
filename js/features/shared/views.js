@@ -51,6 +51,20 @@
     return html`<div class="meter${tone ? ` meter--${tone}` : ''}${thin ? ' meter--thin' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}" aria-label="${label}"><span style="--pct:${ratio.toFixed(4)}"></span></div>`;
   }
 
+  /** Tóm tắt bên phải bản đồ ngày học, từ TA.stats.rhythm(). Khung chưa có ngày nào học thì rỗng (CSS ẩn luôn vạch ngăn). */
+  function rhythm(r) {
+    if (!r || !r.active) return '';
+    const sameYear = (iso) => iso.slice(0, 4) === r.today.slice(0, 4);
+    const { longest: l, best: b } = r;
+    const style = sameYear(l.from) && sameYear(l.to) ? 'short' : 'numeric';
+    const span = l.from === l.to ? U.fmtDate(l.from, style) : `${U.fmtDate(l.from, style)} – ${U.fmtDate(l.to, style)}`;
+    const item = (label, n, unit, note) => html`<div class="stat"><span class="stat__label">${label}</span>
+      <span class="stat__value">${n} <small>${unit}</small></span><span class="stat__delta">${note}</span></div>`;
+    return html`${item('Đã học', r.active, 'ngày', `trong ${r.weeks} tuần`)}
+      ${item('Chuỗi dài nhất', l.n, 'ngày', span)}
+      ${item('Học nhiều nhất', b.n, 'hoạt động', U.fmtDate(b.date, 'dow-short'))}`;
+  }
+
   function encounters(n, target = TA.srs.ENCOUNTER_TARGET) {
     const on = Math.min(n, target);
     return html`<span class="encounters" title="Đã gặp ${n}/${target} lần">${Array.from({ length: target }, (_, i) => raw(`<i${i < on ? ' class="on"' : ''}></i>`))}<span style="margin-left:5px">${n}/${target}</span></span>`;
@@ -264,7 +278,9 @@
     </article>`;
   }
 
-  function scoreText(ex) {
+  function scoreText(src) {
+    // Điểm đang hiện: điểm của lần Luyện vài Part hay làm bỏ dở (bản 2.8.0 ghi đè lên bài) không tính
+    const ex = src.kind === 'mock' && TA.exam && TA.exam.scoreView ? TA.exam.scoreView(src) : src;
     if (ex.kind === 'mock' && (ex.listening != null || ex.reading != null)) {
       const total = TA.exercises.mockTotal(ex);
       // Chỉ có một phần (L hoặc R): không có tổng 10–990, hiện điểm phần đó
@@ -327,7 +343,7 @@
 
   TA.views = {
     sparkline,
-    partChips, scopeChip, statusChip, dateBlock, empty, callout, meter, encounters, examContexts,
+    partChips, scopeChip, statusChip, dateBlock, empty, callout, meter, rhythm, encounters, examContexts,
     nextReviewText, wordCard, ipaText, speakButtons, familyTable, cardImage, focusThumb, recallText, originChip, levelOf, levelText, levelTitle, levelChip,
     scoreText, exerciseStatus, partBars,
   };

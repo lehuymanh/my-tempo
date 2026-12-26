@@ -538,7 +538,9 @@ def build_server(config: AppConfig) -> MCPServer:
             raise ToolError(f"Q{q} of {session_id} has no evidence yet (not analyzed).") from exc
         snapshot = sessions.exam_snapshot(session_id)
         prompt = prompt_materials(snapshot, q)
-        pics = image_files(snapshot, q, exam_folder(snapshot))
+        pics = image_files(
+            snapshot, q, exam_folder(snapshot), sessions=sessions, session_id=session_id
+        )
         if not pics and STANDARD[q].task == "describe_picture":
             prompt["image_note"] = "The picture file is missing: judge content with low confidence."
         crit = criteria_for(q)
@@ -1010,51 +1012,53 @@ def build_server(config: AppConfig) -> MCPServer:
         written on an error. A video that already has marks is replaced only with replace=true,
         and then prompt texts, images and teacher-review segments already saved are kept."""
         from toeic_grader.exams.auto_apply import check_and_save, countdown_adjustments
-        from toeic_grader.exams.timing import timing_path_for
+        from toeic_grader.exams.timing import timing_lock, timing_path_for
 
         entry = video_entry(exam_id)
         video = entry.video
         assert video is not None
         path = timing_path_for(video)
-        old: dict[str, Any] = {}
-        if path.is_file():
-            if not replace:
-                raise ToolError(
-                    "This video already has marks. Pass replace=true to overwrite them "
-                    "(prompt texts, images and teacher-review segments are kept)."
-                )
-            try:
-                old = json.loads(path.read_text("utf-8"))
-            except (json.JSONDecodeError, UnicodeDecodeError):
-                old = {}
-        old_items = {int(i["q"]): i for i in old.get("items", []) if "q" in i}
-        merged = []
-        for raw in items:
-            if not isinstance(raw, dict) or "q" not in raw:
-                raise ToolError("Every item needs q (1-11)")
-            item = dict(raw)
-            q = int(item["q"])
-            check_q(q)
-            spec = STANDARD[q]
-            item["q"] = q
-            item.setdefault("task", spec.task)
-            item.setdefault("prep_s", spec.prep_s)
-            item.setdefault("resp_s", spec.resp_s)
-            for key in ("text", "image", "teacher_review"):
-                if key not in item and key in old_items.get(q, {}):
-                    item[key] = old_items[q][key]
-            merged.append(item)
-        data: dict[str, Any] = {"video": video.name}
-        for key in ("title", "custom_timing", "timer_mask"):
-            if key in old:
-                data[key] = old[key]
-        if title:
-            data["title"] = title
-        data.setdefault("title", entry.title)
-        data["items"] = sorted(merged, key=lambda i: i["q"])
-        report, saved = check_and_save(video, data, save=True)
-        if not saved:
-            raise ToolError("Not saved: " + "; ".join(report.errors))
+        # One read-modify-write: a rename or auto split that lands in between must not be lost
+        with timing_lock:
+            old: dict[str, Any] = {}
+            if path.is_file():
+                if not replace:
+                    raise ToolError(
+                        "This video already has marks. Pass replace=true to overwrite them "
+                        "(prompt texts, images and teacher-review segments are kept)."
+                    )
+                try:
+                    old = json.loads(path.read_text("utf-8"))
+                except (json.JSONDecodeError, UnicodeDecodeError):
+                    old = {}
+            old_items = {int(i["q"]): i for i in old.get("items", []) if "q" in i}
+            merged = []
+            for raw in items:
+                if not isinstance(raw, dict) or "q" not in raw:
+                    raise ToolError("Every item needs q (1-11)")
+                item = dict(raw)
+                q = int(item["q"])
+                check_q(q)
+                spec = STANDARD[q]
+                item["q"] = q
+                item.setdefault("task", spec.task)
+                item.setdefault("prep_s", spec.prep_s)
+                item.setdefault("resp_s", spec.resp_s)
+                for key in ("text", "image", "teacher_review"):
+                    if key not in item and key in old_items.get(q, {}):
+                        item[key] = old_items[q][key]
+                merged.append(item)
+            data: dict[str, Any] = {"video": video.name}
+            for key in ("title", "custom_timing", "timer_mask"):
+                if key in old:
+                    data[key] = old[key]
+            if title:
+                data["title"] = title
+            data.setdefault("title", entry.title)
+            data["items"] = sorted(merged, key=lambda i: i["q"])
+            report, saved = check_and_save(video, data, save=True)
+            if not saved:
+                raise ToolError("Not saved: " + "; ".join(report.errors))
         return MarksSaved(
             saved=True,
             exam_id=exam_id,
@@ -1068,32 +1072,34 @@ def build_server(config: AppConfig) -> MCPServer:
         """Write prompt texts for one question of a video exam: reference_text (Q1-2 passage),
         question_text, context (Q5-7), document_text (Q8), sample_answer_text. Copy on-screen
         text verbatim; only the given keys change; an empty string removes a key."""
-        from toeic_grader.exams.timing import validate_timing_data, write_timing
+        from toeic_grader.exams.timing import timing_lock, validate_timing_data, write_timing
 
         check_q(q)
         bad = [k for k in text if k not in TEXT_KEYS]
         if bad:
             raise ToolError(f"Unknown text keys {bad}; allowed: {list(TEXT_KEYS)}")
         entry = video_entry(exam_id)
-        data = timing_data(entry)
-        item = next((i for i in data["items"] if int(i["q"]) == q), None)
-        if item is None:
-            raise ToolError(f"Q{q} is not in this exam's marks")
-        current = dict(item.get("text") or {})
-        for key, value in text.items():
-            if value.strip():
-                current[key] = value.strip()
+        # One read-modify-write: a rename or auto split that lands in between must not be lost
+        with timing_lock:
+            data = timing_data(entry)
+            item = next((i for i in data["items"] if int(i["q"]) == q), None)
+            if item is None:
+                raise ToolError(f"Q{q} is not in this exam's marks")
+            current = dict(item.get("text") or {})
+            for key, value in text.items():
+                if value.strip():
+                    current[key] = value.strip()
+                else:
+                    current.pop(key, None)
+            if current:
+                item["text"] = current
             else:
-                current.pop(key, None)
-        if current:
-            item["text"] = current
-        else:
-            item.pop("text", None)
-        report = ValidationReport()
-        validate_timing_data(data, entry.folder, report, probe=False)
-        if not report.ok:
-            raise ToolError("Not saved: " + "; ".join(report.errors))
-        write_timing(entry.video, data)  # type: ignore[arg-type]
+                item.pop("text", None)
+            report = ValidationReport()
+            validate_timing_data(data, entry.folder, report, probe=False)
+            if not report.ok:
+                raise ToolError("Not saved: " + "; ".join(report.errors))
+            write_timing(entry.video, data)  # type: ignore[arg-type]
         return TextsSaved(saved=True, exam_id=exam_id, q=q, text=current, warnings=report.warnings)
 
     # --- resources and prompt ---------------------------------------------------------

@@ -35,6 +35,7 @@
   let navIdx = null;
   let reverting = null;   // hash đang quay về sau khi chặn Back/Forward: hashchange của lần quay về không vẽ lại trang
   let prompt = null;      // hộp hỏi rời trang đang mở: { go }. Lần rời mới trong lúc hỏi chỉ đổi đích, không mở hộp thứ hai
+  const VT_WAIT_MS = 250; // chờ hiệu ứng chuyển trang bắt đầu tối đa chừng này rồi đổi trang luôn
   let renderSeq = 0;      // chống callback startViewTransition cũ ghi đè lần chuyển trang mới hơn
   let currentFocusMode = false;
   let pageTop = null;
@@ -48,6 +49,8 @@
   }
   // Giải mã URL an toàn: '%' lẻ (vd. #/vocab?q=50%) giữ nguyên thay vì làm sập router
   const safe = (fn, s) => { try { return fn(s); } catch { return s; } };
+  // Cuộn do người học bấm trong trang: trượt khi được phép; đổi trang, Back và vẽ lại về chỗ ngay (không dùng cái này)
+  const scrollBehavior = () => (TA.motion && TA.motion.scrollBehavior ? TA.motion.scrollBehavior() : 'auto');
 
   async function confirmLeave(msg) {
     const opts = (msg && typeof msg === 'object')
@@ -253,7 +256,7 @@
       if (keepScroll || sameRoute) window.scrollTo(0, scrollY);
       else window.scrollTo(0, 0);
       if (anchor && !keepScroll) {
-        requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+        requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: sameRoute ? scrollBehavior() : 'auto', block: 'start' }));   // liên kết mục lục cùng trang trượt; đổi trang tới ngay
       }
 
       // Tiêu điểm: cùng điều khiển cũ → [data-autofocus] → chính vùng nội dung (tabindex=-1).
@@ -294,9 +297,18 @@
       let called = false;
       try {
         const vt = document.startViewTransition(() => {
+          if (called) return;   // đã đổi trang vì chờ quá lâu
           called = true;
           if (seq === renderSeq) commitDom(true);
         });
+        // Trình duyệt chỉ gọi hàm trên sau khi chụp xong khung hình cũ. Máy chậm (vừa mở máy, card màn hình yếu) có thể mất hơn
+        // nửa giây, và trong lúc đó trang cũ đứng im như bị treo: quá hạn thì đổi trang luôn, bỏ hiệu ứng.
+        setTimeout(() => {
+          if (called) return;
+          called = true;
+          if (seq === renderSeq) commitDom(false);
+          try { if (vt && typeof vt.skipTransition === 'function') vt.skipTransition(); } catch { /* đã xong */ }
+        }, VT_WAIT_MS);
         if (vt) {
           if (vt.ready && typeof vt.ready.catch === 'function') vt.ready.catch(() => {});
           if (vt.updateCallbackDone && typeof vt.updateCallbackDone.catch === 'function') vt.updateCallbackDone.catch(() => {});
@@ -357,7 +369,7 @@
     if (!t) return;
     if (!t.matches('a[href], button, input, select, textarea, [tabindex]')) t.setAttribute('tabindex', '-1');
     t.focus({ preventScroll: true });
-    t.scrollIntoView({ block: 'start' });
+    t.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
   }
 
   function start(el) {

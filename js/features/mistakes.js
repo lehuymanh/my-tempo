@@ -204,7 +204,7 @@
           ${m.confident ? html`<span class="chip chip--warn" title="Lúc làm trước đây bạn rất chắc chắn">${TA.icon('flag')}Rất chắc mà sai</span>` : ''}
           ${!m.fixed && streak === 1 ? html`<span class="chip chip--info">Đúng 1/2 ngày</span>` : ''}
           <span class="spacer"></span>
-          <span class="mistake__source">${ex.title} · ${U.fmtDate(ex.date, 'short')}</span>
+          <span class="mistake__source">${ex.title} · ${U.fmtDate(TA.exercises.doneDay(ex), 'short')}</span>
         </div>
 
         <div class="q-prompt" lang="en">${m.q || `Câu sai — ${ex.title}`}</div>
@@ -296,7 +296,7 @@
     if (isUndrilled) list = list.filter((m) => !(Number(m.drillCount) > 0));
     // Lỗi “rất chắc mà sai” chưa sửa lên đầu, sau đó mới nhất trước
     const rank = (m) => (m.confident && !m.fixed ? 0 : 1);
-    list = [...list].sort((a, b) => rank(a) - rank(b) || (b.exercise.date || '').localeCompare(a.exercise.date || ''));
+    list = [...list].sort((a, b) => rank(a) - rank(b) || TA.exercises.doneKey(b.exercise).localeCompare(TA.exercises.doneKey(a.exercise)));
 
     const open = all.filter((m) => !m.fixed);
     const drillAvail = TA.exercises.mistakeDrillQueue(state, {
@@ -322,8 +322,6 @@
           </button>
           ${drillAvail > 5 ? html`<button type="button" class="btn" data-drill="10" title="Ôn xoáy theo bộ lọc hiện tại (${drillAvail} lỗi chưa sửa)">
             ${TA.icon('repeat')}Ôn ${Math.min(10, drillAvail)} lỗi
-          </button>` : drillAvail === 0 ? html`<button type="button" class="btn" data-drill="10" disabled title="Không có lỗi chưa sửa phù hợp bộ lọc">
-            ${TA.icon('repeat')}Ôn 10 lỗi
           </button>` : ''}
         </div>
       </header>
@@ -336,7 +334,7 @@
               <span class="bar-row__label">${t.label}</span>
               <span class="bar-row__track"><span class="bar-row__fill" style="--pct:${(n / maxN).toFixed(4)};background:var(--accent)"></span></span>
               <span class="bar-row__value">${n}</span>
-            </button>`)}</div>` : html`<p class="small muted">Không còn lỗi nào chưa sửa.</p>`}
+            </button>`)}</div>` : html`<p class="small muted">${all.length ? 'Không còn lỗi nào chưa sửa.' : 'Chưa có gì để phân loại. Lỗi ghi lại từ bài làm sẽ hiện ở đây.'}</p>`}
         </section>
         <section class="span-5 card stack">
           <div class="stat-row">
@@ -361,7 +359,7 @@
           <button type="button" class="link-btn" data-clear-ex aria-label="Bỏ lọc theo đề, xem lỗi của mọi bài">${TA.icon('x')}</button></span>` : ''}
       </div>
 
-      ${!all.length ? V.empty({ icon: 'flag', title: 'Chưa có lỗi nào được ghi', text: 'Khi ghi kết quả bài tập, thêm từng câu sai kèm đáp án đúng và lý do. Bài làm trong ứng dụng tự thêm câu sai vào đây.', actions: html`<a class="btn btn--primary" href="#/de-sach">Đến Đề & sách</a>` })
+      ${!all.length ? V.empty({ icon: 'flag', title: 'Chưa có lỗi nào', text: 'Làm một bài tập hoặc đề thi, câu sai sẽ tự vào đây kèm đáp án đúng.', actions: html`<a class="btn btn--primary" href="#/de-sach">Đến Đề & sách</a>` })
         : !list.length ? V.empty({ icon: 'check', title: 'Không có lỗi phù hợp bộ lọc' })
         : html`<div class="stack">${page.map((m) => {
           const et = T.errorType(m.errorType);
@@ -381,7 +379,7 @@
               ${!m.fixed && streak === 1 ? html`<span class="chip chip--info" title="Đúng thêm 1 ngày khác để tự chốt đã vững">${TA.icon('repeat')}Đúng 1/2 ngày</span>` : ''}
               ${m.fixed ? html`<span class="chip chip--accent" title="${m.fixedAt ? `Đã sửa ngày ${new Date(m.fixedAt).toLocaleDateString('vi-VN')}` : 'Đã đánh dấu đã sửa'}">${TA.icon('check')}Đã sửa</span>` : ''}`}
               <span class="spacer"></span>
-              <span class="mistake__source" style="min-width:0;overflow-wrap:anywhere">${m.exercise.title} · ${U.fmtDate(m.exercise.date, 'short')}${!m.fixed && drillCount > 0 && streak !== 1 ? ` · Đã ôn ${drillCount} lần` : ''}</span>
+              <span class="mistake__source" style="min-width:0;overflow-wrap:anywhere">${m.exercise.title} · ${U.fmtDate(TA.exercises.doneDay(m.exercise), 'short')}${!m.fixed && drillCount > 0 && streak !== 1 ? ` · Đã ôn ${drillCount} lần` : ''}</span>
             </div>
             ${m.q ? html`<div class="mistake__q" lang="en">${m.q}</div>` : ''}
             <dl class="mistake__ans">

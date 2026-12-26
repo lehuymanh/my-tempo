@@ -395,11 +395,16 @@ test('Trình phát YouTube: không có onReady sau 10 giây, onError (cấm nhú
   assert.match(st, new RegExp(`href="https://www\\.youtube\\.com/watch\\?v=${VID}" target="_blank" rel="noopener noreferrer"`));
   const n = A.sent().filter((m) => m.event === 'listening').length;
   A.clock.advance(5000);
-  assert.equal(A.sent().filter((m) => m.event === 'listening').length, n, 'hết thời gian chờ thì thôi gửi "listening"');
+  const them = A.sent().filter((m) => m.event === 'listening').length - n;
+  assert.ok(them >= 1 && them <= 4, `đã báo lỗi vẫn hỏi tiếp nhưng thưa hơn, để mạng chậm tự khỏi (${them} lần trong 5 giây)`);
   // onReady muộn (mạng chậm) gỡ lỗi chờ quá lâu
   A.say({ event: 'onReady' });
   assert.equal(y.status, 'ready');
-  // Cấm nhúng (150): lỗi giữ nguyên cả khi có onReady sau đó; Thử lại tải lại iframe, bắt tay lại
+  // Cấm nhúng (150): tự tải lại một lần (YouTube có lúc từ chối tạm), vẫn bị từ chối thì báo. Lỗi giữ nguyên cả khi có onReady sau đó;
+  // Thử lại tải lại iframe, bắt tay lại
+  A.say({ event: 'onError', info: 150 });
+  assert.deepEqual([y.status, y.error], ['loading', null]);
+  A.say({ event: 'onReady' });
   A.say({ event: 'onError', info: 150 });
   assert.deepEqual([y.status, y.error.code], ['error', 150]);
   assert.match(stripTags(y.wrap.children[1].innerHTML), /cấm nhúng/);
@@ -417,6 +422,262 @@ test('Trình phát YouTube: không có onReady sau 10 giây, onError (cấm nhú
   for (const [code, re] of [[2, /không hợp lệ/], [5, /HTML5/], [100, /không tồn tại/], [101, /cấm nhúng/], [153, /153/], [999, /lỗi 999/]]) assert.match(A.Y.errorText(code), re, String(code));
   A.say({ event: 'onError', info: 100 });
   assert.match(stripTags(y.wrap.children[1].innerHTML), /đã bị xoá, để riêng tư hoặc không tồn tại/);
+  y.destroy();
+});
+
+// Thứ tự thật của YouTube (đo bằng video thật, 26/12/2026): onReady về trước, vài chục đến hai trăm mili giây sau iframe mới bắn "load";
+// từ đó mọi "listening" chỉ được trả lời "alreadyInitialized", không có onReady lần hai.
+test('Trình phát YouTube: "load" bắn sau onReady là của cùng một trang, không được bắt tay lại rồi báo mất mạng', async () => {
+  const A = loadApp({ consent: true });
+  const y = A.Y.create(VID);
+  y.attach(A.doc.box());
+  A.say({ event: 'initialDelivery', info: { playerState: 5, currentTime: 0 } });
+  A.say({ event: 'onReady' });
+  await y.play(1, 5, 1);
+  A.say({ event: 'onStateChange', info: 1 });
+  A.player().dispatch('load');
+  assert.deepEqual([y.status, y.playing], ['ready', true], 'câu đang phát không bị bỏ');
+  A.say({ event: 'alreadyInitialized' });
+  const n = A.sent().filter((m) => m.event === 'listening').length;
+  A.clock.advance(1000);
+  assert.equal(A.sent().filter((m) => m.event === 'listening').length, n, 'đã có câu trả lời thì thôi hỏi');
+  A.clock.advance(20000);
+  assert.deepEqual([y.status, y.error], ['ready', null]);
+  assert.equal(await y.play(6, 8, 1), true, 'phát tiếp được');
+  // Bấm Thử lại: trang nhúng cũ còn kịp trả lời "alreadyInitialized" thì chưa tính; trang mới theo đúng thứ tự trên
+  assert.equal(y.retry(), true);
+  A.say({ event: 'alreadyInitialized' });
+  assert.equal(y.status, 'loading');
+  A.say({ event: 'onReady' });
+  A.player().dispatch('load');
+  A.say({ event: 'alreadyInitialized' });
+  A.clock.advance(20000);
+  assert.equal(y.status, 'ready');
+  y.destroy();
+  assert.equal(A.clock.pending, 0);
+});
+
+test('Trình phát YouTube: video bị cấm nhúng báo lỗi trước "load" thì giữ đúng lý do, không đổi thành lỗi mạng', () => {
+  const A = loadApp({ consent: true });
+  const y = A.Y.create(VID);
+  y.attach(A.doc.box());
+  for (let k = 0; k < 2; k++) {   // lần đầu tự tải lại
+    A.say({ event: 'onReady' });
+    A.say({ event: 'onError', info: 150 });
+  }
+  A.player().dispatch('load');
+  A.say({ event: 'alreadyInitialized' });
+  A.clock.advance(20000);
+  assert.deepEqual([y.status, y.error.code], ['error', 150]);
+  y.destroy();
+  assert.equal(A.clock.pending, 0);
+});
+
+// Đo bằng video thật: cùng một video, có lần mở YouTube trả lỗi 150 rồi tải lại thì phát bình thường.
+test('Trình phát YouTube: YouTube tạm từ chối (150) thì tự tải lại một lần và phát tiếp câu đang chờ, người học không thấy lỗi', async () => {
+  const A = loadApp({ consent: true });
+  const y = A.Y.create(VID);
+  const kinds = [];
+  y.on((k) => kinds.push(k));
+  y.attach(A.doc.box());
+  A.say({ event: 'onReady' });
+  y.play(5, 8, 1);
+  const n = A.sent().length;
+  A.say({ event: 'onError', info: 150 });
+  assert.equal(y.status, 'loading');
+  A.say({ event: 'onReady' });
+  await settle();
+  assert.deepEqual(funcs(A.sent().slice(n)).filter((c) => ['seekTo', 'playVideo'].includes(c[0])), [['seekTo', 5, true], ['playVideo']]);
+  A.say({ event: 'onStateChange', info: 1 });
+  assert.ok(!kinds.includes('error'));
+  // Đã phát được rồi thì lần từ chối sau lại được tự tải lại một lần nữa, không lặp mãi
+  A.say({ event: 'onError', info: 150 });
+  assert.equal(y.status, 'loading');
+  A.say({ event: 'onReady' });
+  A.say({ event: 'onError', info: 150 });
+  assert.deepEqual([y.status, y.error.code], ['error', 150]);
+  y.destroy();
+  assert.equal(A.clock.pending, 0);
+});
+
+test('Trình phát YouTube: mạng chậm, quá 10 giây mới tải xong thì lỗi tự gỡ, kể cả khi chỉ còn "alreadyInitialized"', () => {
+  for (const answer of ['onReady', 'alreadyInitialized']) {
+    const A = loadApp({ consent: true });
+    const y = A.Y.create(VID);
+    y.attach(A.doc.box());
+    A.clock.advance(10001);
+    assert.deepEqual([y.status, y.error.code], ['error', 'timeout']);
+    A.player().dispatch('load');
+    A.say({ event: answer });
+    assert.deepEqual([y.status, y.error], ['ready', null], answer);
+    y.destroy();
+    assert.equal(A.clock.pending, 0);
+  }
+});
+
+// Đo bằng video thật: rớt mạng giữa bài thì trình phát kẹt ở "đang tải" (3), không báo onError, và có mạng lại vẫn kẹt. Chỉ tải lại mới hết.
+test('Trình phát YouTube: rớt mạng giữa bài (kẹt ở "đang tải") thì nói rõ kèm nút Thử lại; Thử lại hoặc có mạng lại thì phát tiếp đúng câu đó', async () => {
+  const A = loadApp({ consent: true });
+  const y = A.Y.create(VID);
+  y.attach(A.doc.box());
+  const line = () => String(y.wrap.children[1].innerHTML);
+  const last = () => funcs(A.sent()).filter((c) => ['seekTo', 'playVideo', 'setPlaybackRate'].includes(c[0])).slice(-3);
+  A.say({ event: 'onReady' });
+  A.player().dispatch('load');
+  A.say({ event: 'alreadyInitialized' });
+  A.say({ event: 'infoDelivery', info: { availablePlaybackRates: [0.5, 0.75, 1] } });
+  // Tải lâu vừa phải rồi phát được: không nói gì
+  y.play(1, 5, 1);
+  A.say({ event: 'onStateChange', info: 3 });
+  A.clock.advance(6000);
+  assert.equal(line(), '');
+  A.say({ event: 'onStateChange', info: 1 });
+  A.clock.advance(60000);
+  assert.equal(line(), '');
+  // Kẹt ở "đang tải"
+  y.play(20, 23, 0.75);
+  A.say({ event: 'onStateChange', info: 3 });
+  A.clock.advance(8001);
+  assert.equal(y.slow, true);
+  assert.match(stripTags(line()), /tải lâu|mạng/);
+  assert.match(line(), /data-yt-retry/);
+  assert.equal(y.status, 'ready', 'chưa phải lỗi: tải xong vẫn phát');
+  A.say({ event: 'onStateChange', info: 1 });
+  assert.deepEqual([y.slow, line()], [false, ''], 'tải xong thì dòng báo tự mất');
+  // Đang phát giữa câu mới kẹt
+  A.say({ event: 'onStateChange', info: 3 });
+  A.clock.advance(8001);
+  assert.equal(y.slow, true);
+  // Thử lại: tải lại trình phát rồi phát đúng câu đang nghe dở
+  assert.equal(y.retry(), true);
+  assert.deepEqual([y.status, y.slow], ['loading', false]);
+  A.say({ event: 'onReady' });
+  A.player().dispatch('load');
+  A.say({ event: 'alreadyInitialized' });
+  await settle();
+  assert.deepEqual(last(), [['setPlaybackRate', 0.75], ['seekTo', 20, true], ['playVideo']]);
+  assert.equal(y.playing, true);
+  // Kẹt lần nữa, lần này có mạng lại: tự tải lại, không cần bấm. Đang phát bình thường thì có mạng lại không đụng gì
+  A.say({ event: 'onStateChange', info: 1 });
+  const src = A.player().attrs.src;
+  A.player().attrs.src = 'giu';
+  A.win.emit('online', {});
+  assert.equal(A.player().attrs.src, 'giu');
+  A.say({ event: 'onStateChange', info: 3 });
+  A.clock.advance(8001);
+  A.win.emit('online', {});
+  assert.deepEqual([A.player().attrs.src, y.status], [src, 'loading']);
+  // Ra lệnh phát mà không chạy (bị chặn tự phát, mạng chậm): cũng có Thử lại; bấm phát trên khung thì chạy đúng câu
+  A.say({ event: 'onReady' });
+  await settle();
+  A.clock.advance(5001);
+  assert.equal(y.stalled, true);
+  assert.match(line(), /data-yt-retry/);
+  A.say({ event: 'onStateChange', info: 1 });
+  assert.deepEqual([y.stalled, line(), y.playing], [false, '', true]);
+  y.destroy();
+  assert.deepEqual([A.clock.pending, A.win.count('online'), A.win.count('message')], [0, 0, 0]);
+});
+
+test('Trình phát YouTube: bấm phát ngay trên khung video thì chỉ chạy đúng câu đang chép: nghe tiếp chỗ dừng, tự dừng ở cuối câu, hết câu thì nghe lại từ đầu câu', async () => {
+  const A = loadApp({ consent: true });
+  const y = A.Y.create(VID);
+  y.attach(A.doc.box());
+  const cmds = (n) => funcs(A.sent().slice(n)).filter((c) => ['seekTo', 'playVideo', 'pauseVideo'].includes(c[0]));
+  const state = (v) => A.say({ event: 'onStateChange', info: v });
+  const at = (t) => A.say({ event: 'infoDelivery', info: { currentTime: t } });
+  A.say({ event: 'onReady' });
+  state(5);
+  y.setRange({ from: 10, stopAt: 14, rate: 1 });
+  // Chưa nghe lần nào, bấm phát trên khung (video đang ở 0:00): vào đúng câu
+  let n = A.sent().length;
+  state(3); state(1);
+  await settle();
+  assert.deepEqual(cmds(n), [['seekTo', 10, true], ['playVideo']]);
+  state(3); state(1); at(10.1);
+  assert.equal(y.playing, true);
+  // Đang nghe thì bấm dừng trên khung, rồi bấm phát tiếp: chạy tiếp từ chỗ đó, không tua, và vẫn tự dừng ở cuối câu
+  at(12); state(2);
+  assert.equal(y.playing, false);
+  A.clock.advance(5000);
+  n = A.sent().length;
+  state(1);
+  await settle();
+  assert.equal(y.playing, true, 'Nhịp biết video đang chạy lại');
+  assert.deepEqual(cmds(n), [], 'nghe tiếp, không nhảy về đầu câu');
+  A.clock.advance(1900);
+  assert.deepEqual(cmds(n), []);
+  A.clock.advance(200);
+  assert.deepEqual(cmds(n), [['pauseVideo']], 'tự dừng ở cuối câu dù người học bấm phát trên khung');
+  // Tin "đang phát" gửi trước khi lệnh dừng tới nơi: không được hiểu là người học bấm phát
+  n = A.sent().length;
+  state(1); at(14.05);
+  await settle();
+  assert.deepEqual([cmds(n), y.playing], [[], false]);
+  state(2);
+  // Đã hết câu, bấm phát trên khung: nghe lại câu này từ đầu, không chạy sang câu sau
+  n = A.sent().length;
+  state(1);
+  await settle();
+  assert.deepEqual(cmds(n), [['seekTo', 10, true], ['playVideo']]);
+  // Sang câu khác: khoảng đổi theo. Bỏ khoảng (màn giới thiệu, Đánh dấu câu) thì khung chạy tự do
+  y.halt(); state(2);
+  y.setRange({ from: 20, stopAt: 22, rate: 1 });
+  n = A.sent().length;
+  state(1);
+  await settle();
+  assert.deepEqual(cmds(n), [['seekTo', 20, true], ['playVideo']]);
+  y.halt(); state(2);
+  y.setRange(null);
+  n = A.sent().length;
+  state(1); at(21); A.clock.advance(10000);
+  assert.deepEqual([cmds(n), y.playing], [[], false]);
+  y.destroy();
+  assert.equal(A.clock.pending, 0);
+});
+
+test('Trình phát YouTube: onReady lặp lại sau "load" lúc đang nghe câu: video bị dừng, không để chạy tự do qua cuối câu', async () => {
+  const A = loadApp({ consent: true });
+  const y = A.Y.create(VID);
+  y.attach(A.doc.box());
+  const cmds = (n) => funcs(A.sent().slice(n)).filter((c) => ['seekTo', 'playVideo', 'pauseVideo'].includes(c[0]));
+  A.say({ event: 'onReady' });
+  A.say({ event: 'onStateChange', info: 5 });
+  y.play(10, 12, 1);
+  await settle();
+  A.say({ event: 'onStateChange', info: 1 });
+  assert.equal(y.playing, true);
+  const n = A.sent().length;
+  A.player().dispatch('load');   // "load" tới lúc đang nghe: Nhịp hỏi lại xem còn là trang cũ không
+  A.say({ event: 'onReady' });   // và nhận onReady (thay vì alreadyInitialized)
+  A.clock.advance(5000);
+  assert.deepEqual([y.playing, cmds(n)], [false, [['pauseVideo']]], 'đã quên câu thì phải dừng video, không để nó chạy qua cuối câu');
+  y.destroy();
+});
+
+test('Trình phát YouTube: báo lỗi 150 giả (trình phát vẫn phát được) rồi người học bấm phát trên khung: vẫn chỉ chạy trong câu và tự dừng', async () => {
+  const A = loadApp({ consent: true });
+  const y = A.Y.create(VID);
+  y.attach(A.doc.box());
+  const cmds = (n) => funcs(A.sent().slice(n)).filter((c) => ['seekTo', 'playVideo', 'pauseVideo'].includes(c[0]));
+  const state = (v) => A.say({ event: 'onStateChange', info: v });
+  A.say({ event: 'onReady' });
+  state(5);
+  y.setRange({ from: 10, stopAt: 14, rate: 1 });
+  A.say({ event: 'onError', info: 150 });   // lần một: tự tải lại
+  A.say({ event: 'onReady' });
+  state(5);
+  A.say({ event: 'onError', info: 150 });   // lần hai: báo lỗi
+  assert.deepEqual([y.status, y.error.code], ['error', 150]);
+  const n = A.sent().length;
+  state(1);                                  // nhưng trình phát chạy thật
+  await settle();
+  assert.deepEqual([y.status, y.error], ['ready', null], 'tin "đang phát" là bằng chứng trang dùng được: lỗi giả được gỡ');
+  assert.deepEqual(cmds(n), [['seekTo', 10, true], ['playVideo']], 'vào đúng câu');
+  A.say({ event: 'infoDelivery', info: { currentTime: 10.2 } });
+  A.say({ event: 'infoDelivery', info: { currentTime: 11 } });
+  A.clock.advance(4000);
+  assert.deepEqual(cmds(n).at(-1), ['pauseVideo'], 'tự dừng ở cuối câu');
   y.destroy();
 });
 
@@ -484,9 +745,13 @@ test('Trình phát YouTube: qua lần vẽ lại trang, iframe được đỗ ng
   A.player().dispatch('load');
   A.say({ event: 'onReady' });
   assert.deepEqual(funcs(A.sent()).filter((c) => c[0] !== 'unloadModule' && c[0] !== 'setOption').slice(-3), [['setPlaybackRate', 1], ['seekTo', 2, true], ['playVideo']]);
-  // Tải lại bất ngờ (load khi đang sẵn sàng): bắt tay lại
+  // iframe tự tải lại (load khi đang sẵn sàng, trang nhúng mới trả lời onReady): câu đang phát bỏ, đăng ký sự kiện lại
+  assert.equal(y.playing, true);
+  const truoc = A.sent().length;
   A.player().dispatch('load');
-  assert.equal(y.status, 'loading');
+  A.say({ event: 'onReady' });
+  assert.deepEqual([y.status, y.playing], ['ready', false]);
+  assert.ok(funcs(A.sent().slice(truoc)).some((f) => f[0] === 'addEventListener' && f[1] === 'onStateChange'), 'trang nhúng mới phải được đăng ký sự kiện');
   y.destroy();
   return settle().then(() => assert.equal(played, true));
 });
@@ -613,6 +878,7 @@ test('Trang #/dictation/:id với bài YouTube: index.html báo cần Nhip.cmd; 
   assert.equal(box2.children[0], P.player.yt.wrap);
   await new Promise((r) => setTimeout(r, 90));   // câu mới tự phát một lần
   assert.deepEqual(funcs(A.sent()).filter((c) => c[0] !== 'unloadModule' && c[0] !== 'setOption').slice(-3), [['setPlaybackRate', 1], ['seekTo', 0.8, true], ['playVideo']]);
+  assert.deepEqual(clone(P.player.yt.range), { from: 0.8, stopAt: 3.45, rate: 1 }, 'khung video chỉ được chạy trong câu đang chép');
   // Nghe lại, nghe chậm (0,8× → 0,75×), lùi 2 giây
   c.fire('click', '[data-action="replay"]');
   await settle();
@@ -649,6 +915,7 @@ test('Trang #/dictation/:id với bài YouTube: index.html báo cần Nhip.cmd; 
   const timeEl = { textContent: '' };
   c = fakeCtx(A.state, { params: { id: rec.id } });
   page.mount(fakeRoot({ '[data-player]': A.doc.box(), '[data-time]': timeEl }), c);
+  assert.equal(P.player.yt.range, null, 'màn Đánh dấu câu: video chạy tự do');
   c.fire('click', '[data-action="mark-start"]');
   await settle();
   assert.deepEqual(funcs(A.sent()).filter((c) => c[0] !== 'unloadModule' && c[0] !== 'setOption').slice(-2), [['seekTo', 0, true], ['playVideo']]);

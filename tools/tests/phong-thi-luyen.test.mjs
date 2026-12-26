@@ -288,12 +288,14 @@ test('C3-05: lời thoại chỉ hiện sau khi câu đó có đáp án (Luyện
   assert.match(out, /data-script-slot="q32"/, 'có chỗ để mở lời thoại khi đã chọn');
   R.ex.examRun = R.X.answer(R.ex.examRun, R.ex, 'q32', 2);
   out = R.out();
+  // luyen-chep-8: ba câu dùng chung một đoạn hội thoại, mới trả lời câu đầu thì chưa mở (nhãn câu sau lộ đáp án)
+  assert.doesNotMatch(out, /I am calling about the order/, 'mới chọn câu 32: chưa mở lời thoại của cụm');
+  assert.match(text(out), /Trả lời đủ \d+|ba câu của cụm này để mở lời thoại/, 'có một dòng báo');
+  R.ex.examRun = R.X.answer(R.ex.examRun, R.ex, 'q33', 0);
+  out = R.out();
   assert.match(out, /<details class="[^"]*exam-script[^"]*"[^>]*>\s*<summary>[^<]*(?:<[^>]+>)*[^<]*Lời thoại/, 'đã chọn: có khối lời thoại');
   assert.match(out, /I am calling about the order/);
   assert.doesNotMatch(out, /<details class="exam-answer__more exam-script" open/, 'thu gọn sẵn, bấm mới mở');
-  // câu 33 cùng đoạn nhưng chưa chọn: vẫn không hiện ở câu 33
-  const two = out.match(/data-script-slot="q33"[^>]*>([\s\S]*?)<\/div>/);
-  assert.ok(!two || !/calling about/.test(two[1]), 'câu 33 chưa chọn');
   // Part 1: lời đọc cũng chỉ sau khi chọn
   const P = room('luyen', { at: 1 });
   assert.doesNotMatch(P.out(), /A man is reading/);
@@ -312,6 +314,9 @@ test('C3-05: bấm chọn đáp án mở lời thoại tại chỗ (không vẽ 
   const ctx = { state: R.s, params: { id: R.ex.id }, query: {}, on: (ev, sel, fn) => { R.handlers[`${ev} ${sel}`] = fn; }, cleanup() {}, navigate() {}, setQuery() {}, guard() {}, rerender() { throw new Error('không được vẽ lại cả trang'); } };
   page.mount(root, ctx);
   R.click('[data-answer]', { answer: 'q32', opt: '1' });
+  assert.equal(slot.innerHTML, '', 'luyen-chep-8: mới chọn câu đầu của cụm, chưa mở');
+  assert.equal(slot.hidden, true);
+  R.click('[data-answer]', { answer: 'q33', opt: '0' });
   assert.match(slot.innerHTML, /I am calling about the order/);
   assert.equal(slot.hidden, false);
 });
@@ -522,6 +527,8 @@ test('C3-07, C3-05 (phiếu trả lời): Luyện ở đề có đề in có nú
   assert.match(out, /data-strike="q32" data-opt="1"[^>]*aria-pressed="true"/);
   assert.match(out, /class="exam-bubble"[^>]*data-answer="q32" data-opt="1"[^>]*data-struck|data-answer="q32" data-opt="1"[^>]*data-struck/, 'ô tô đáp án câu 32 bị gạch');
   R.answer(32, 0);
+  assert.match(R.out(), /data-script-slot="q32"[^>]*hidden/, 'luyen-chep-8: câu 33 cùng cụm chưa chọn: chưa mở');
+  R.answer(33, 0);
   out = R.out();
   assert.match(out, /data-script-slot="q32"(?![^>]*hidden)[^>]*>[\s\S]*?I am calling about the order/, 'chọn xong: lời thoại hiện, thu gọn');
   const W = room('that', { over, at: 32 });

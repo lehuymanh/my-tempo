@@ -11,6 +11,9 @@
   const { html } = TA.h;
 
   const SAVE_DELAY_MS = 700;
+  const SAVE_RETRY_MS = 5000;
+  const DRAFT_PREFIX = 'nhip-sw-marker-draft:';
+  const NEED_ALL_TEXT = 'Nhịp cần một video có đủ 11 câu mới lưu được vào đề. Video chỉ có một phần của đề thì chưa luyện riêng được.';
   const SPLIT_POLL_MS = 1000;
   const NUDGE_S = 0.5;
   const SEEK_STEPS = [-5, -1, -0.5, -0.1, 0.1, 0.5, 1, 5];
@@ -78,12 +81,17 @@
     return target.tagName === 'INPUT' && !CONTROL_INPUTS.has(target.type);
   }
 
-  function isControlActivation(ev) {
-    const t = ev.target;
-    if (!t || !t.tagName) return false;
-    const control = t.tagName === 'BUTTON' || t.tagName === 'A' || t.tagName === 'SUMMARY' ||
-      (t.tagName === 'INPUT' && CONTROL_INPUTS.has(t.type));
-    return control && (ev.code === 'Space' || ev.key === ' ' || ev.key === 'Enter');
+  function isControl(t) {
+    return Boolean(t && t.tagName && (t.tagName === 'BUTTON' || t.tagName === 'A' || t.tagName === 'SUMMARY' ||
+      (t.tagName === 'INPUT' && CONTROL_INPUTS.has(t.type))));
+  }
+
+  // Enter trên nút luôn là bấm nút. Space chỉ là bấm nút khi người học đang đi bằng bàn phím (đã Tab tới nút);
+  // nút chỉ còn con trỏ sau cú bấm chuột (hoặc do trang đưa con trỏ về sau khi vẽ lại) thì Space là phím tắt phát/dừng video.
+  function isControlActivation(ev, keyboardNav) {
+    if (!isControl(ev.target)) return false;
+    if (ev.key === 'Enter' || ev.code === 'Enter') return true;
+    return (ev.code === 'Space' || ev.key === ' ') && Boolean(keyboardNav);
   }
 
   function renderOffline() {
@@ -124,13 +132,15 @@
                 <span class="small">Tuỳ chỉnh thời gian chuẩn bị/trả lời</span>
               </label>
             </div>
+            <p class="xs muted sw-mk-need" data-mk-need>${NEED_ALL_TEXT}</p>
+            <div class="xs sw-mk-restore" data-mk-restore role="status" aria-live="polite"></div>
           </div>
           <div class="row-wrap sw-mk-head__actions">
             <button type="button" class="btn btn--ghost btn--sm" data-mk-undo disabled title="Hoàn tác (Ctrl+Z)">${TA.icon('undo')}Hoàn tác</button>
             <button type="button" class="btn btn--ghost btn--sm" data-mk-redo disabled title="Làm lại (Ctrl+Y)">${TA.icon('repeat')}Làm lại</button>
             <button type="button" class="btn btn--primary btn--sm" data-mk-save disabled>${TA.icon('check')}Lưu ngay</button>
-            <a class="btn btn--sm" href="#/sw/speaking/${encId}?preview=1" data-mk-preview aria-disabled="true">${TA.icon('eye')}Xem thử</a>
-            <a class="btn btn--sm" href="#/sw/speaking/${encId}" data-mk-take aria-disabled="true">${TA.icon('play')}Làm bài</a>
+            <a class="btn btn--sm" tabindex="-1" data-mk-preview aria-disabled="true">${TA.icon('eye')}Xem thử</a>
+            <a class="btn btn--sm" tabindex="-1" data-mk-take aria-disabled="true">${TA.icon('play')}Làm bài</a>
             <button type="button" class="btn btn--sm" data-mk-export>${TA.icon('download')}Xuất gói đề</button>
             <a class="btn btn--ghost btn--sm" href="#/sw">${TA.icon('chevron-left')}Về thư viện</a>
           </div>
@@ -138,19 +148,11 @@
 
         <div class="sw-mk-layout">
           <section class="sw-mk-media">
-            <div class="card card--pad-sm sw-mk-video-card">
+            <div class="card card--pad-sm sw-mk-stage">
               <div class="sw-mk-video-wrap" data-mk-video-wrap>
                 <video class="sw-mk-video" controls playsinline preload="metadata" data-mk-video></video>
                 <div class="sw-mk-mask-rect" data-mk-mask-rect hidden></div>
                 <div class="sw-mk-mask-draw" data-mk-mask-draw hidden></div>
-              </div>
-
-              <div class="row-wrap sw-mk-mask-bar">
-                <span class="xs muted" data-mk-mask-status>Chưa che đồng hồ video.</span>
-                <div class="row-wrap">
-                  <button type="button" class="btn btn--sm" data-mk-mask-draw-btn>${TA.icon('sliders')}Vẽ khung che đồng hồ</button>
-                  <button type="button" class="btn btn--ghost btn--danger btn--sm" data-mk-mask-clear hidden>${TA.icon('x')}Xoá khung che</button>
-                </div>
               </div>
 
               <div class="sw-mk-transport">
@@ -161,6 +163,16 @@
                   <button type="button" class="btn btn--primary btn--sm" data-mk-playpause>${TA.icon('play')}Phát</button>
                   ${SEEK_STEPS.slice(4).map((d) => html`
                     <button type="button" class="btn btn--ghost btn--sm" data-mk-seek="${d}">${fmtStep(d)}</button>`)}
+                </div>
+              </div>
+            </div>
+
+            <div class="card card--pad-sm sw-mk-video-card">
+              <div class="row-wrap sw-mk-mask-bar">
+                <span class="xs muted" data-mk-mask-status>Chưa che đồng hồ video.</span>
+                <div class="row-wrap">
+                  <button type="button" class="btn btn--sm" data-mk-mask-draw-btn>${TA.icon('sliders')}Vẽ khung che đồng hồ</button>
+                  <button type="button" class="btn btn--ghost btn--danger btn--sm" data-mk-mask-clear hidden>${TA.icon('x')}Xoá khung che</button>
                 </div>
               </div>
 
@@ -183,6 +195,7 @@
               <div class="sw-mk-split-progress" data-mk-split-progress hidden>
                 <progress class="sw-progress" max="1" value="0" data-mk-split-bar></progress>
                 <p class="xs muted" data-mk-split-step>Đang chuẩn bị tách đề…</p>
+                <p class="xs muted" data-mk-split-asr role="status" hidden></p>
               </div>
 
               <div class="sw-mk-notes" data-mk-notes role="status" aria-live="polite"></div>
@@ -250,12 +263,16 @@
       const splitProgBox = $('[data-mk-split-progress]');
       const splitBar = $('[data-mk-split-bar]');
       const splitStep = $('[data-mk-split-step]');
+      const splitAsrEl = $('[data-mk-split-asr]');
       const notesBox = $('[data-mk-notes]');
       const helpDetails = $('[data-mk-help]');
       const qGridEl = $('[data-mk-qgrid]');
       const editorEl = $('[data-mk-editor]');
       const errorsBox = $('[data-mk-errors]');
       const headingEl = $('[data-mk-heading]');
+      const needEl = $('[data-mk-need]');
+      const restoreEl = $('[data-mk-restore]');
+      const takeHref = `#/sw/speaking/${encodeURIComponent(examId)}`;
 
       let alive = true;
       let structure = M.DEFAULT_STRUCTURE;
@@ -264,8 +281,20 @@
       let currentQ = 1;
       let dirty = false;
       let savedExists = false;
+      let base = {};   // ảnh, chữ, tên ở lần cuối trang đọc hoặc ghi tệp (để nhận phần tệp có thêm khi tự lưu)
       let saveTimer = null;
       let saveSeq = 0;
+      let keyboardNav = false;   // người học đang đi bằng bàn phím (đã Tab) hay bằng chuột
+      let notesOwner = '';       // dòng trong khung ghi chú đang thuộc việc nào ('audition', 'mask')
+      let savedSig = '';         // chữ ký của bản đang nằm trong tệp (hoặc bản trống khi chưa có tệp)
+      let savedSnapshot = null;  // bản đã lưu, để "Bỏ bản dở, lấy lại bản đã lưu"
+      let keptEdit = -1;         // lần sửa mà bản dở trên máy đã giữ được
+      let lastAt = 0;            // dấu thời gian của bản dở mà trang này đã đọc hoặc ghi lần cuối
+      let otherTabNewer = false;
+      let pendingDraft = null;   // bản dở cũ chưa lấy lại vì tệp đã đổi ở nơi khác từ lúc giữ: { rec, restored }
+      let existingData = null;   // tệp đã lưu lúc mở trang
+      let restoreHtml = '';      // dòng "Đã lấy lại bản dở" đang hiện (để làm lại hiện lại)
+      const tabId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
       let splitTimer = null;
       let splitRunning = false;
       let suggestRunning = false;
@@ -283,14 +312,26 @@
       const currentVideoTime = () => M.roundTime(video ? video.currentTime : 0);
 
       // ---- Lifecycle, guard & cleanup ----
+      // Bản dở đã nằm an toàn trên máy thì rời trang hay tải lại không mất mốc nào: không cần doạ
       const onBeforeUnload = (e) => {
-        if (dirty) e.preventDefault();
+        if (dirty && keptEdit !== editSeq) e.preventDefault();
       };
       window.addEventListener('beforeunload', onBeforeUnload);
 
       if (typeof ctx.guard === 'function') {
         // keepDom: nháp chỉ nằm trong trang đang mở, nên dữ liệu đổi (thêm từ, đồng bộ…) không được vẽ đè
-        ctx.guard(() => (dirty ? 'Các thay đổi chỗ bắt đầu câu chưa được lưu. Bạn có chắc muốn rời trang?' : null), { keepDom: true });
+        ctx.guard(() => (dirty && keptEdit !== editSeq ? 'Các thay đổi chỗ bắt đầu câu chưa được lưu. Bạn có chắc muốn rời trang?' : null), { keepDom: true });
+      }
+
+      // Dòng hướng dẫn chỉ sống khi việc của nó còn đang chạy: xong hay huỷ là dọn, không để dòng cũ nằm lại
+      function setNote(owner, node) {
+        notesOwner = owner;
+        if (notesBox) notesBox.innerHTML = String(node);
+      }
+      function clearNote(owner) {
+        if (notesOwner !== owner) return;
+        notesOwner = '';
+        if (notesBox) notesBox.innerHTML = '';
       }
 
       function stopPlayback() {
@@ -316,14 +357,28 @@
       function syncActionLinks() {
         const v = M.validateDraft(draft, structure);
         const ready = savedExists && v.ok;
-        for (const el of [previewLink, takeLink]) {
+        for (const [el, href] of [[previewLink, `${takeHref}?preview=1`], [takeLink, takeHref]]) {
           if (!el) continue;
-          if (ready) el.removeAttribute('aria-disabled');
-          else el.setAttribute('aria-disabled', 'true');
+          // Chưa dùng được thì không có đích đến: Tab/Enter không mở được phòng luyện
+          if (ready) {
+            el.removeAttribute('aria-disabled');
+            el.removeAttribute('tabindex');
+            el.setAttribute('href', href);
+          } else {
+            el.setAttribute('aria-disabled', 'true');
+            el.setAttribute('tabindex', '-1');
+            el.removeAttribute('href');
+          }
         }
       }
 
-      function renderProblems(errors = [], warnings = []) {
+      function updateNeed(v) {
+        if (!needEl) return;
+        needEl.textContent = NEED_ALL_TEXT;
+        needEl.hidden = !v || v.readyCount >= 11;
+      }
+
+      function renderProblems(errors = [], warnings = [], { errorTitle = 'Cần sửa trước khi lưu' } = {}) {
         if (!errorsBox) return;
         const errs = Array.isArray(errors) ? errors : [];
         const warns = Array.isArray(warnings) ? warnings : [];
@@ -338,7 +393,7 @@
         errorsBox.innerHTML = String(html`
           ${errs.length ? html`
             <div class="sw-mk-problem-group sw-error-text">
-              <p class="xs"><strong>Cần sửa trước khi lưu (${errs.length}):</strong></p>
+              <p class="xs"><strong>${errorTitle} (${errs.length}):</strong></p>
               <ul class="xs">${ep.shown.map((m) => html`<li>${m}</li>`)}${ep.more ? html`<li class="muted">và ${ep.more} mục khác (sửa các mục trên rồi kiểm lại).</li>` : ''}</ul>
             </div>` : ''}
           ${warns.length ? html`
@@ -358,9 +413,53 @@
       function scheduleSave() {
         dirty = true;
         editSeq += 1;
+        keepLocal();   // giữ ngay trên máy, không chờ lần lưu: F5 hay sập trang cũng không mất mốc
         clearTimeout(saveTimer);
         setSaveStatus('Có thay đổi…');
         saveTimer = setTimeout(() => { saveNow(); }, SAVE_DELAY_MS);
+      }
+
+      // ---- Bản dở trên máy (như phòng Writing): chưa đủ 11 câu thì không lưu được vào đề, nên giữ trong trình duyệt ----
+      const localKey = () => DRAFT_PREFIX + String(examId || '');
+      const draftSig = () => M.draftSignature(draft);
+
+      function readLocal() {
+        try {
+          const raw = localStorage.getItem(localKey());
+          if (!raw) return null;
+          const rec = JSON.parse(raw);
+          return rec && typeof rec === 'object' && rec.draft && typeof rec.draft === 'object' && rec.draft.items ? rec : null;
+        } catch { return null; }
+      }
+
+      // Chỉ xoá bản dở do trang này ghi hoặc đã lấy về; bản mới hơn của cửa sổ khác thì để nguyên
+      function dropLocal() {
+        try {
+          const rec = readLocal();
+          if (!rec || Number(rec.at) <= lastAt) localStorage.removeItem(localKey());
+        } catch { /* trình duyệt chặn: bỏ qua */ }
+      }
+
+      function storeLocalDraft() {
+        try {
+          if (draftSig() === savedSig) { dropLocal(); return true; }   // không có gì chưa lưu để giữ
+          const prev = readLocal();
+          if (prev && prev.tab !== tabId && Number(prev.at) > lastAt) {
+            otherTabNewer = true;   // cửa sổ khác vừa giữ bản mới hơn: không ghi đè lặng lẽ
+            return false;
+          }
+          const at = Math.max(Date.now(), lastAt + 1);
+          localStorage.setItem(localKey(), JSON.stringify({ v: 1, tab: tabId, at, from: savedSig, base, draft }));
+          lastAt = at;
+          otherTabNewer = false;
+          return true;
+        } catch { return false; }
+      }
+
+      function keepLocal() {
+        const ok = storeLocalDraft();
+        keptEdit = ok ? editSeq : -1;
+        return ok;
       }
 
       async function saveNow({ manual = false } = {}) {
@@ -368,41 +467,90 @@
         saveTimer = null;
         if (!alive) return false;
         draft.title = titleInput ? titleInput.value : draft.title;
-        draft.custom_timing = customCheck ? customCheck.checked : draft.custom_timing;
+        // Ô tick là nguồn sự thật về "tuỳ chỉnh thời gian"; đổi qua setCustomTiming để số giây luôn khớp luật của bộ máy
+        if (customCheck && customCheck.checked !== Boolean(draft.custom_timing)) {
+          draft = M.setCustomTiming(draft, customCheck.checked, structure);
+        }
         draft.video = videoName;
 
-        const v = M.validateDraft(draft, structure);
-        if (!v.ok) {
-          setSaveStatus(`Chưa lưu (${v.readyCount}/11 câu)`, 'warn');
+        const refuse = (v) => {
+          const kept = keepLocal();
+          if (!kept && otherTabNewer) {
+            setSaveStatus('Một cửa sổ khác đang giữ bản dở mới hơn; bản ở đây chưa được giữ', 'warn');
+          } else if (v.readyCount >= 11) {
+            // Đủ 11 câu nhưng còn lỗi khác (vd. điểm đồng hồ sai chỗ): đừng ghi "11/11" như đã xong
+            setSaveStatus(kept ? `Đang giữ bản dở trên máy (còn ${v.errors.length} lỗi)…` : `Chưa lưu: còn ${v.errors.length} lỗi cần sửa`, 'warn');
+          } else {
+            setSaveStatus(kept ? `Đang giữ bản dở trên máy (${v.readyCount}/11 câu)…` : `Chưa lưu (${v.readyCount}/11 câu)`, 'warn');
+          }
           renderProblems(v.errors, v.warnings);
+          updateNeed(v);
           syncActionLinks();
           if (manual && TA.ui) TA.ui.toast(v.errors[0] || 'Chỗ bắt đầu câu chưa hợp lệ để lưu.', { type: 'error' });
           return false;
+        };
+        // Bản trống như lúc mở (chưa có tệp, người học bỏ bản dở): không có gì để lưu, cũng không phải lỗi
+        if (!manual && !savedExists && draftSig() === savedSig) {
+          dirty = false;
+          keepLocal();
+          setSaveStatus('Chưa có chỗ bắt đầu câu', 'warn');
+          renderProblems([], []);
+          updateNeed(M.validateDraft(draft, structure));
+          return false;
         }
+        let v = M.validateDraft(draft, structure);
+        if (!v.ok) return refuse(v);
 
         const seq = ++saveSeq;
         const editsAtStart = editSeq;
+        let sentBase = null;
+        let prevBase = base;
         setSaveStatus('Đang lưu…');
         try {
+          await adoptLatest();
+          if (!alive || seq !== saveSeq) return false;
+          if (editSeq !== editsAtStart) {
+            v = M.validateDraft(draft, structure);   // người học sửa tiếp trong lúc đọc lại tệp
+            if (!v.ok) return refuse(v);
+          }
           const payload = M.buildTimingPayload(draft);
+          // Tệp sắp chứa đúng bản này kể cả khi lần lưu sau vượt qua lần này: ghi nhận ngay, kẻo chữ vừa xoá bị coi là chữ mới của tệp
+          prevBase = base;
+          sentBase = M.fieldMap(payload);
+          base = sentBase;
           const res = await TA.sw.api.put('/exam/timing', payload, { query: { id: examId } });
           if (!alive || seq !== saveSeq) return false;
           savedExists = true;
+          savedSig = JSON.stringify(payload);
           if (editSeq === editsAtStart) {
             dirty = false;
+            dropLocal();   // đã nằm trong đề, bản dở trên máy hết việc
+            keptEdit = -1;
             const timeStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
             setSaveStatus(`Đã tự lưu lúc ${timeStr}`, 'ok');
           } else {
             setSaveStatus('Có thay đổi…');   // bản sửa sau đó đã hẹn lần lưu kế tiếp
           }
           const serverWarns = (res && Array.isArray(res.warnings)) ? res.warnings : [];
-          renderProblems([], [...v.warnings, ...serverWarns]);
+          renderProblems([], M.mergeWarnings(v.warnings, serverWarns));
+          updateNeed(v);
           syncActionLinks();
           if (manual && TA.ui) TA.ui.toast('Đã lưu chỗ bắt đầu từng câu.');
           return true;
         } catch (err) {
           if (!alive || seq !== saveSeq) return false;
-          setSaveStatus('Chưa lưu: máy chủ báo lỗi', 'error');
+          if (base === sentBase) base = prevBase;   // ghi hỏng thì tệp vẫn như cũ
+          // Mất kết nối hoặc máy chủ trục trặc: thử lại sau ít giây. Máy chủ từ chối nội dung (4xx) thì thử lại cũng vô ích.
+          const status = Number(err && err.status);
+          const transient = status === 0 || status >= 500 || Boolean(err && (err.code === 'network' || err.code === 'offline'));
+          const kept = keepLocal();
+          if (transient) {
+            setSaveStatus(kept ? 'Chưa nối được máy chủ, đang giữ bản dở trên máy và thử lại…' : 'Chưa nối được máy chủ, sẽ thử lại…', 'warn');
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(() => { saveNow(); }, SAVE_RETRY_MS);
+          } else {
+            setSaveStatus('Chưa lưu: máy chủ không nhận bản này', 'error');
+          }
           const errs = (err && Array.isArray(err.errors) && err.errors.length)
             ? err.errors
             : [(err && (err.userMessage || err.message)) || 'Không lưu được chỗ bắt đầu từng câu.'];
@@ -413,14 +561,82 @@
         }
       }
 
+      /**
+       * Ngay trước khi ghi: đọc lại tệp và nhận vào bản nháp ảnh/chữ/tên mà tệp có thêm kể từ lần cuối trang đọc hoặc ghi
+       * (tách đề chạy ở thư viện hay sau khi nhập video, MCP, đổi tên ở thư viện). Ô người học đã sửa hoặc xoá thì giữ.
+       * Không đọc lại được thì thôi, vẫn lưu như trước.
+       */
+      async function adoptLatest() {
+        let res;
+        try {
+          res = await TA.sw.api.get('/exam/timing', { query: { id: examId } });
+        } catch { return; }
+        if (!alive) return;
+        const data = res && res.exists !== false && res.data && Array.isArray(res.data.items) ? res.data : null;
+        if (!data) return;
+        const { draft: merged, adopted } = M.mergeLatest(base, data, draft);
+        if (!adopted.length) return;
+        draft = merged;
+        // Bản chụp hoàn tác/làm lại cũng nhận ô mới, kẻo hoàn tác làm mất nó ở lần lưu sau
+        history.mapAll((snap) => M.applyAdopted(snap, adopted));
+        if (textBefore) textBefore = M.applyAdopted(textBefore, adopted);
+        if (titleBefore) titleBefore = M.applyAdopted(titleBefore, adopted);
+        showAdopted(adopted);
+      }
+
+      // Cập nhật giao diện cho ô vừa nhận mà không vẽ lại khung soạn khi người học đang gõ trong đó (mất con trỏ, chữ dở)
+      function showAdopted(adopted) {
+        let redraw = false;
+        const ae = document.activeElement;
+        const typing = Boolean(ae && typeof ae.matches === 'function' && ae.matches('textarea, input'));
+        for (const a of adopted) {
+          const mImg = /^(\d+)\.image$/.exec(a.path);
+          if (mImg) {
+            frameStamp[mImg[1]] = Date.now();
+            if (Number(mImg[1]) === currentQ) redraw = true;
+            continue;
+          }
+          const prefix = `${currentQ}.text.`;
+          if (a.path.startsWith(prefix)) {
+            const area = editorEl && editorEl.querySelector(`[data-mk-text="${a.path.slice(prefix.length)}"]`);
+            if (area) area.value = a.to;
+            else redraw = true;
+          }
+        }
+        syncHeaderInputs();
+        if (adopted.some((a) => a.path === 'title')) {
+          document.title = `${draft.title || 'Đánh dấu chỗ bắt đầu câu'} · Nhịp TOEIC`;
+        }
+        if (redraw && !typing) renderEditor();
+        updateHistoryButtons();
+      }
+
       // ---- Draft mutation helpers ----
-      function applyDraftChange(nextDraft, { keepScroll = false } = {}) {
+      function applyDraftChange(nextDraft, { keepEditor = false } = {}) {
         if (!nextDraft) return;
         history.push(draft);
         draft = nextDraft;
         updateHistoryButtons();
-        renderAll({ skipFocusReset: keepScroll });
+        renderAll({ keepEditor });
         scheduleSave();
+      }
+
+      /**
+       * Đổi số giây lúc ô vừa mất con trỏ (Tab, bấm sang ô khác): bản nháp đổi ngay, còn phần vẽ lại để sau lượt xử lý.
+       * Sự kiện change chạy khi trình duyệt chưa đặt con trỏ sang ô kế, đổi giao diện lúc đó làm lưới giữ tiêu điểm
+       * (core/focus-keep.js) thấy con trỏ ở <body> và kéo nó về ô cũ, nên số gõ tiếp rơi nhầm ô.
+       */
+      function applyDraftChangeAfterBlur(nextDraft) {
+        if (!nextDraft) return;
+        history.push(draft);
+        draft = nextDraft;
+        dirty = true;
+        setTimeout(() => {
+          if (!alive) return;
+          updateHistoryButtons();
+          renderAll({ keepEditor: true });
+          scheduleSave();
+        }, 0);
       }
 
       function undo() {
@@ -431,6 +647,8 @@
         updateHistoryButtons();
         renderAll();
         scheduleSave();
+        // Về bản trước khi lấy lại bản dở thì dòng "Đã lấy lại…" không còn đúng
+        if (restoreHtml && restoreEl && !history.canUndo()) restoreEl.innerHTML = '';
         if (TA.ui) TA.ui.toast('Đã hoàn tác.');
       }
 
@@ -442,6 +660,7 @@
         updateHistoryButtons();
         renderAll();
         scheduleSave();
+        if (restoreHtml && restoreEl && !restoreEl.innerHTML) restoreEl.innerHTML = restoreHtml;
         if (TA.ui) TA.ui.toast('Đã làm lại.');
       }
 
@@ -475,9 +694,7 @@
         if (!maskDraw || !video) return;
         if (stopMaskDrawing) stopMaskDrawing();
         maskDraw.hidden = false;
-        if (notesBox) {
-          notesBox.innerHTML = String(html`<p class="small muted">Kéo chuột vẽ khung lên vùng đồng hồ trong video. Nhấn <kbd>Esc</kbd> để huỷ.</p>`);
-        }
+        setNote('mask', html`<p class="small muted">Kéo chuột vẽ khung lên vùng đồng hồ trong video. Nhấn <kbd>Esc</kbd> để huỷ.</p>`);
         const before = M.cloneDraft(draft);
         let origin = null;
 
@@ -499,6 +716,7 @@
           maskDraw.onpointercancel = null;
           document.removeEventListener('keydown', onEsc, true);
           if (stopMaskDrawing === cancel) stopMaskDrawing = null;
+          clearNote('mask');
         };
 
         const onEsc = (ev) => {
@@ -693,14 +911,32 @@
       }
 
       // ---- Question Grid & Editor ----
+      function qStatusLabel(st) {
+        return st === 'ok' ? 'đã đủ chỗ bắt đầu' : st === 'warn' ? 'cần xem lại' : 'chưa có chỗ bắt đầu';
+      }
+
       function renderQGrid() {
         if (!qGridEl) return;
+        // Đã có đủ 11 nút thì chỉ đổi thuộc tính: thay nút mới giữa lúc người học nhấn chuột (sau khi gõ số giây, ô mất con trỏ)
+        // làm cú bấm đầu bị nuốt
+        const have = typeof qGridEl.querySelectorAll === 'function' ? Array.from(qGridEl.querySelectorAll('[data-mk-q]')) : [];
+        if (have.length === 11) {
+          for (const b of have) {
+            const q = Number(b.dataset.mkQ);
+            const st = M.questionStatus(draft.items[String(q)]);
+            const pressed = q === currentQ;
+            b.className = `sw-mk-qbtn is-${st}${pressed ? ' is-active' : ''}`;
+            b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+            b.title = `Câu ${q} (${qStatusLabel(st)})`;
+          }
+          return;
+        }
         const btns = [];
         for (let q = 1; q <= 11; q++) {
           const item = draft.items[String(q)];
           const st = M.questionStatus(item);
           const pressed = q === currentQ;
-          const stLabel = st === 'ok' ? 'đã đủ chỗ bắt đầu' : st === 'warn' ? 'cần xem lại' : 'chưa có chỗ bắt đầu';
+          const stLabel = qStatusLabel(st);
           btns.push(html`
             <button
               type="button"
@@ -720,7 +956,7 @@
         const at = item[kind];
         if (at == null) {
           return kind === 'prep_video_start'
-            ? `Nếu video có đồng hồ chuẩn bị, tua tới lúc đồng hồ bắt đầu chạy rồi bấm nút trên; nếu không, app tự đếm ${targetS}s sau đoạn đề.`
+            ? `Nếu video có đồng hồ chuẩn bị, tua tới lúc đồng hồ bắt đầu chạy rồi bấm nút trên; nếu không, Nhịp tự đếm ${targetS}s sau đoạn đề.`
             : 'Nếu video có đoạn đọc tài liệu riêng (câu 8), đặt lúc bắt đầu đếm giờ đọc tài liệu.';
         }
         const play = kind === 'prep_video_start' ? (item.play || []).slice(-1) : (item.play || []);
@@ -730,12 +966,12 @@
           return `Điểm ${label.toLowerCase()} ở ${M.fmtTime(at)} chưa nằm trong ${where}.`;
         }
         if (plan.cutAt !== null) {
-          return `Video có hơn ${targetS}s ${label.toLowerCase()} → app sẽ dừng video ở ${M.fmtTime(plan.cutAt)}.`;
+          return `Video có hơn ${targetS}s ${label.toLowerCase()} → Nhịp sẽ dừng video ở ${M.fmtTime(plan.cutAt)}.`;
         }
         if (plan.topupS > 0.05) {
-          return `Video có ${plan.shownS.toFixed(1)}s ${label.toLowerCase()} (chuẩn ${targetS}s) → app tự đếm bù ${plan.topupS.toFixed(1)}s.`;
+          return `Video có ${plan.shownS.toFixed(1)}s ${label.toLowerCase()} (chuẩn ${targetS}s) → Nhịp tự đếm bù ${plan.topupS.toFixed(1)}s.`;
         }
-        return `Video có đủ ${targetS}s ${label.toLowerCase()} → app không cần đếm bù.`;
+        return `Video có đủ ${targetS}s ${label.toLowerCase()} → Nhịp không cần đếm bù.`;
       }
 
       function renderSegmentSection(item, kind) {
@@ -851,7 +1087,7 @@
         const infoReadingS = (structure && structure.info_reading_s) || 45;
         const isFrameQ = M.FRAME_QS.includes(currentQ);
         const frameUrl = isFrameQ && item.image
-          ? TA.sw.api.url('/exam/frame', { id: examId, q: currentQ, v: frameStamp[currentQ] || 0 })
+          ? TA.sw.api.url('/exam/frame', { id: examId, q: currentQ, image: item.image, v: frameStamp[currentQ] || 0 })
           : '';
 
         const primaryTextKey = item.task === 'read_aloud' ? 'reference_text' : 'question_text';
@@ -865,7 +1101,7 @@
           <div class="sw-mk-qhead">
             <div>
               <h2 class="sw-mk-qhead__title">Câu ${currentQ} · ${taskLabel}</h2>
-              <p class="xs muted sw-mk-qhead__sub">Chuẩn bị ${item.prep_s}s · Trả lời ${item.resp_s}s</p>
+              <p class="xs muted sw-mk-qhead__sub" data-mk-qsub>Chuẩn bị ${item.prep_s}s · Trả lời ${item.resp_s}s</p>
             </div>
             <button type="button" class="btn btn--sm ${activePlayMode === 'audition' ? 'btn--primary' : ''}" data-mk-audition>
               ${TA.icon(activePlayMode === 'audition' ? 'x' : 'volume')}${activePlayMode === 'audition' ? 'Dừng nghe thử' : 'Nghe thử câu này'}
@@ -933,14 +1169,21 @@
         if (isFrameQ) checkFullFrame(currentQ);
       }
 
-      function renderAll() {
+      function renderAll({ keepEditor = false } = {}) {
         syncHeaderInputs();
         renderQGrid();
-        renderEditor();
+        if (!keepEditor) renderEditor();
+        else {
+          // Khung soạn giữ nguyên (người học đang gõ giây): chỉ sửa dòng "Chuẩn bị … · Trả lời …"
+          const sub = editorEl && editorEl.querySelector('[data-mk-qsub]');
+          const item = draft.items[String(currentQ)];
+          if (sub && item) sub.textContent = `Chuẩn bị ${item.prep_s}s · Trả lời ${item.resp_s}s`;
+        }
         renderTimelines();
         renderMask();
         const v = M.validateDraft(draft, structure);
         renderProblems(v.errors, v.warnings);
+        updateNeed(v);
         syncActionLinks();
         updateHistoryButtons();
       }
@@ -956,11 +1199,14 @@
       }
 
       // ---- Segment & Countdown actions ----
+      // Danh sách dựng lại làm nút vừa bấm biến mất: giữ tiêu điểm ở nút thế chỗ nó (người dùng bàn phím không mất vị trí)
+      const focusSeg = (sel) => { const el = $(sel); if (el && typeof el.focus === 'function') el.focus({ preventScroll: true }); };
       function markSegment(kind, isEnd) {
         const t = currentVideoTime();
         if (!isEnd) {
           pending[kind] = t;
           renderEditor();
+          focusSeg(`[data-mk-seg-end="${kind}"]`);
           return;
         }
         const start = pending[kind];
@@ -975,6 +1221,7 @@
         }
         delete pending[kind];
         applyDraftChange(res.draft);
+        focusSeg(`[data-mk-seg-start="${kind}"]`);
       }
 
       function markCountdown(kind, t = currentVideoTime()) {
@@ -1082,6 +1329,7 @@
       async function toggleAudition() {
         if (activePlayMode === 'audition') {
           stopPlayback();
+          clearNote('audition');
           renderEditor();
           return;
         }
@@ -1103,15 +1351,12 @@
           const segs = item.play.map((s) => s.slice());
           if (plan && plan.cutAt !== null) segs[segs.length - 1][1] = plan.cutAt;
           for (let i = 0; i < segs.length; i++) {
-            if (notesBox) {
-              notesBox.innerHTML = String(html`<p class="small muted">Đang nghe thử đoạn đề ${i + 1}/${segs.length} của câu ${item.q}…</p>`);
-            }
+            setNote('audition', html`<p class="small muted">Đang nghe thử đoạn đề ${i + 1}/${segs.length} của câu ${item.q}…</p>`);
             await playRange(segs[i][0], segs[i][1], ac.signal);
           }
-          if (notesBox) {
-            notesBox.innerHTML = String(html`<p class="small sw-good-text">Đã phát xong phần đề câu ${item.q} (khi thi tiếp theo bíp và ghi âm ${item.resp_s}s).</p>`);
-          }
+          setNote('', html`<p class="small sw-good-text">Đã phát xong phần đề câu ${item.q} (khi thi tiếp theo bíp và ghi âm ${item.resp_s}s).</p>`);
         } catch (err) {
+          clearNote('audition');
           if (err && err.name !== 'AbortError' && TA.ui) {
             TA.ui.toast('Không nghe thử được video.', { type: 'error' });
           }
@@ -1205,8 +1450,22 @@
         if (notesBox) {
           notesBox.innerHTML = String(html`<p class="small muted">Đang chép lời câu ${q} bằng Whisper trên máy…</p>`);
         }
+        // Lần đầu chép lời, bộ máy tải mô hình nghe (hơn 400 MB): nói rõ trong lúc chờ để khỏi tưởng đứng máy
+        let watching = true;
+        const asrNote = M.splitAsrNoter(() => TA.sw.api.get('/asr'));
+        (async () => {
+          while (watching && alive) {
+            const note = await asrNote('chép lời');
+            if (!watching || !alive || !note) return;   // sẵn sàng hoặc không hỏi được: không nói thêm
+            if (notesBox) {
+              notesBox.innerHTML = String(html`<p class="small muted">Đang chép lời câu ${q} bằng Whisper trên máy…</p><p class="small muted" data-mk-transcribe-asr>${note}</p>`);
+            }
+            await new Promise((resolve) => { setTimeout(resolve, SPLIT_POLL_MS); });
+          }
+        })();
         try {
           const res = await TA.sw.api.post('/exam/transcribe', { segments }, { query: { id: examId } });
+          watching = false;
           if (!alive) return;
           const next = M.cloneDraft(draft);
           if (!next.items[String(q)].text) next.items[String(q)].text = {};
@@ -1216,6 +1475,7 @@
             notesBox.innerHTML = String(html`<p class="small sw-good-text">Đã chép lời câu ${q}. Hãy kiểm tra và chỉnh sửa lại chữ nếu cần.</p>`);
           }
         } catch (err) {
+          watching = false;
           if (!alive) return;
           const msg = (err && (err.userMessage || err.message)) || 'Không chép lời được.';
           if (notesBox) notesBox.innerHTML = String(html`<p class="small sw-error-text">${msg}</p>`);
@@ -1233,9 +1493,18 @@
           ? `Tìm thấy ${res.beeps_found} tiếng bíp (${tones}). Đã điền chỗ bắt đầu cho ${(res.items || []).length}/11 câu.`
           : '';
         const noteEntries = Object.entries(res.notes || {}).filter(([, list]) => Array.isArray(list) && list.length);
+        const found = (res.items || []).length;
+        // Lời của bộ máy hứa "đánh dấu tay như bình thường", nhưng thiếu câu thì đề không lưu được: nói đúng sự thật
+        const unsure = M.unsureQuestions(res);
+        let message = String(res.message || '').replace(/\s*Bạn đánh dấu tay như bình thường\.?/, '').trim();
+        if (unsure.length) message = M.withoutUnsureSentence(message);
+        notesOwner = '';
         notesBox.innerHTML = String(html`
           ${head ? html`<p class="small">${head}</p>` : ''}
-          ${res.message ? html`<p class="small ${(res.items || []).length ? 'sw-warn-text' : 'muted'}">${res.message}</p>` : ''}
+          ${message ? html`<p class="small ${found ? 'sw-warn-text' : 'muted'}">${message}</p>` : ''}
+          ${unsure.length ? html`
+            <p class="small sw-warn-text" data-mk-unsure>Nhịp chưa chắc chỗ bắt đầu của ${unsure.length > 1 ? 'các câu' : 'câu'} này, xem lại trước: ${unsure.map((q, i) => html`${i ? ', ' : ''}<button type="button" class="link-btn" data-mk-jump-q="${q}">Câu ${q}</button>`)}.</p>` : ''}
+          ${found < 11 ? html`<p class="small sw-warn-text" data-mk-need-all>${NEED_ALL_TEXT}</p>` : ''}
           ${noteEntries.length ? html`
             <details>
               <summary class="xs muted">Ghi chú gợi ý từng câu (${noteEntries.length})</summary>
@@ -1260,8 +1529,12 @@
           if (res && Array.isArray(res.items) && res.items.length) {
             const { draft: next, count } = M.applySuggestion(draft, res, structure);
             applyDraftChange(next);
-            selectQ(res.items[0].q);
-            if (TA.ui) TA.ui.toast(`Đã điền chỗ bắt đầu gợi ý cho ${count} câu (có thể Hoàn tác).`);
+            // Có câu chưa chắc thì nhảy tới câu tệ nhất để xem trước, không phải câu đầu tiên
+            const unsure = M.unsureQuestions(res);
+            selectQ(unsure.length ? unsure[0] : res.items[0].q);
+            if (TA.ui) {
+              TA.ui.toast(`Đã điền chỗ bắt đầu gợi ý cho ${count} câu (có thể Hoàn tác).${unsure.length ? ` Xem lại trước câu ${unsure.join(', ')}.` : ''}`);
+            }
           } else if (TA.ui) {
             TA.ui.toast('Không tìm thấy tiếng bíp rõ ràng để gợi ý.', { type: 'info' });
           }
@@ -1288,7 +1561,10 @@
         if (splitProgBox) splitProgBox.hidden = false;
         if (splitBar) { splitBar.max = 1; splitBar.value = 0; }
         if (splitStep) splitStep.textContent = 'Đang bắt đầu tách đề…';
+        if (splitAsrEl) { splitAsrEl.textContent = ''; splitAsrEl.hidden = true; }
 
+        // Lần đầu chép lời, bộ máy tải mô hình nghe (hơn 400 MB): nói rõ để khỏi tưởng đứng máy
+        const asrNote = M.splitAsrNoter(() => TA.sw.api.get('/asr'));
         try {
           let job = await TA.sw.api.post('/exam/split', { items: wanted }, { query: { id: examId } });
           while (alive && job && job.state === 'running') {
@@ -1296,6 +1572,9 @@
             const total = Math.max(1, Number(job.total) || 1);
             if (splitBar) { splitBar.max = total; splitBar.value = done; }
             if (splitStep) splitStep.textContent = `${job.step || 'Đang tách đề'} (${done}/${job.total || 0})`;
+            const note = await asrNote(job.step);
+            if (!alive) return;
+            if (splitAsrEl) { splitAsrEl.textContent = note; splitAsrEl.hidden = !note; }
             await new Promise((resolve) => {
               splitTimer = setTimeout(resolve, SPLIT_POLL_MS);
             });
@@ -1353,8 +1632,9 @@
         } catch (err) {
           if (!alive) return;
           const msg = (err && (err.userMessage || err.message)) || 'Không xuất được gói đề.';
-          const errs = (err && Array.isArray(err.errors) && err.errors.length) ? err.errors : [msg];
-          renderProblems(errs, []);
+          const errs = ((err && Array.isArray(err.errors) && err.errors.length) ? err.errors : [msg]).map(M.plainExportError);
+          // Mốc đã lưu rồi; đây là phần ảnh và chữ còn thiếu cho gói đề, không phải lỗi lưu
+          renderProblems(errs, [], { errorTitle: 'Chưa xuất được gói đề' });
           if (TA.ui) TA.ui.toast(msg, { type: 'error' });
         }
       }
@@ -1383,7 +1663,7 @@
             const oldSeg = draft.items[String(currentQ)][info.kind][activeIdx];
             if (!oldSeg) return;
             const otherVal = oldSeg[1 - info.edge];
-            const res = M.setSegmentEdge(draft, currentQ, info.kind, activeIdx, info.edge, t);
+            const res = M.setSegmentEdge(draft, currentQ, info.kind, activeIdx, info.edge, t, { linked: true });
             if (!res.ok) return;
             draft = res.draft;
             const list = draft.items[String(currentQ)][info.kind];
@@ -1440,6 +1720,7 @@
       }
 
       const onKeyDown = (ev) => {
+        if (ev.key === 'Tab') keyboardNav = true;
         if ((ev.ctrlKey || ev.metaKey) && !ev.altKey) {
           const k = String(ev.key || '').toLowerCase();
           if (k === 's') {
@@ -1452,14 +1733,18 @@
             if (k === 'y' || (k === 'z' && ev.shiftKey)) { ev.preventDefault(); redo(); return; }
           }
         }
-        if (isTextField(ev.target) || isControlActivation(ev)) return;
+        if (isTextField(ev.target) || isControlActivation(ev, keyboardNav)) return;
         if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
         const action = keyAction(ev);
         if (!action) return;
         ev.preventDefault();
+        // Nút chỉ còn con trỏ sau cú bấm chuột: nhả ra để Space không bấm nó khi thả phím
+        if (isControl(ev.target) && typeof ev.target.blur === 'function') ev.target.blur();
         action();
       };
+      const onPointerDown = () => { keyboardNav = false; };
       document.addEventListener('keydown', onKeyDown);
+      document.addEventListener('pointerdown', onPointerDown, true);
 
       // ---- DOM Event bindings ----
       if (video) {
@@ -1488,14 +1773,27 @@
       const onResize = () => renderMask();
       window.addEventListener('resize', onResize);
 
+      // Khối video + thanh tua dính ở đầu trang: báo chiều cao cho CSS để nút/ô đang focus không chui xuống dưới nó
+      const stageEl = $('.sw-mk-stage');
+      const layoutEl = $('.sw-mk-layout');
+      let stageObserver = null;
+      if (stageEl && layoutEl && typeof ResizeObserver === 'function') {
+        stageObserver = new ResizeObserver(() => {
+          layoutEl.style.setProperty('--mk-stage-h', Math.ceil(stageEl.getBoundingClientRect().height) + 'px');
+        });
+        stageObserver.observe(stageEl);
+      }
+
       ctx.cleanup(() => {
         alive = false;
+        if (stageObserver) stageObserver.disconnect();
         clearTimeout(saveTimer);
         clearTimeout(splitTimer);
         stopPlayback();
         window.removeEventListener('beforeunload', onBeforeUnload);
         window.removeEventListener('resize', onResize);
         document.removeEventListener('keydown', onKeyDown);
+        document.removeEventListener('pointerdown', onPointerDown, true);
         if (stopMaskDrawing) stopMaskDrawing();
       });
 
@@ -1541,7 +1839,7 @@
 
       ctx.on('click', '[data-mk-nudge]', (e, btn) => {
         const [kind, idxStr, edgeStr, deltaStr] = String(btn.dataset.mkNudge || '').split(':');
-        const res = M.nudgeSegment(draft, currentQ, kind, Number(idxStr), Number(edgeStr), Number(deltaStr));
+        const res = M.nudgeSegment(draft, currentQ, kind, Number(idxStr), Number(edgeStr), Number(deltaStr), { linked: true });
         if (!res.ok) {
           if (TA.ui) TA.ui.toast(res.error, { type: 'error' });
           return;
@@ -1600,23 +1898,25 @@
       });
 
       ctx.on('change', '[data-mk-custom]', () => {
-        const next = M.cloneDraft(draft);
-        next.custom_timing = Boolean(customCheck && customCheck.checked);
-        applyDraftChange(next);
+        // Một bước hoàn tác: dấu tick và số giây (tắt thì số giây về giá trị bộ máy chấp nhận)
+        applyDraftChange(M.setCustomTiming(draft, Boolean(customCheck && customCheck.checked), structure));
       });
 
       ctx.on('change', '[data-mk-prep-s]', (e, input) => {
         const val = Math.max(0, Math.min(120, Number(input.value) || 0));
         const next = M.cloneDraft(draft);
         next.items[String(currentQ)].prep_s = val;
-        applyDraftChange(next);
+        input.value = String(val);
+        // Không vẽ lại khung soạn: vẽ lại làm phím Tab mất chỗ nhảy sang ô kế tiếp
+        applyDraftChangeAfterBlur(next);
       });
 
       ctx.on('change', '[data-mk-resp-s]', (e, input) => {
         const val = Math.max(1, Math.min(120, Number(input.value) || 1));
         const next = M.cloneDraft(draft);
         next.items[String(currentQ)].resp_s = val;
-        applyDraftChange(next);
+        input.value = String(val);
+        applyDraftChangeAfterBlur(next);
       });
 
       ctx.on('focusin', '[data-mk-text]', () => {
@@ -1637,6 +1937,75 @@
         scheduleSave();
       });
 
+      // ---- Lấy lại bản dở của lần trước ----
+      // Bản dở còn lại trên máy là phần chưa lưu được vào đề (lưu được thì đã xoá). Khác bản đã lưu thì lấy lại, nói một dòng.
+      function restoreLocalDraft(fallbackTitle) {
+        const rec = readLocal();
+        if (!rec) return;
+        let restored = null;
+        try {
+          restored = M.createDraft(structure, M.buildTimingPayload(rec.draft), (rec.draft && rec.draft.title) || fallbackTitle);
+          restored.video = videoName;
+        } catch { restored = null; }
+        if (!restored || M.draftSignature(restored) === savedSig) {
+          try { localStorage.removeItem(localKey()); } catch { /* bỏ qua */ }
+          return;
+        }
+        lastAt = Number(rec.at) || 0;
+        // Tệp đã đổi từ lúc giữ bản dở (tách đề, đổi tên, sửa ở nơi khác): lấy lại ngay sẽ đè lên phần mới, nên hỏi
+        if (typeof rec.from === 'string' && rec.from !== savedSig) {
+          pendingDraft = { rec, restored };
+          showRestoreLine(String(html`<span>Có bản đánh dấu dở của lần trước, nhưng đề đã được sửa ở nơi khác từ lúc đó. Chưa tự lấy lại để khỏi đè lên phần mới.</span> <button type="button" class="btn btn--ghost btn--sm" data-mk-take-draft>Lấy lại bản dở</button> <button type="button" class="btn btn--ghost btn--sm" data-mk-discard-draft>Bỏ bản dở</button>`), false);
+          return;
+        }
+        history.push(draft);   // hoàn tác trở về bản đã lưu
+        draft = restored;
+        syncHeaderInputs();
+        renderAll();
+        announceRestored();
+        scheduleSave();   // giữ lại dưới tên cửa sổ này
+        saveNow();        // đủ 11 câu thì lưu luôn; chưa đủ thì nói đang giữ trên máy
+      }
+
+      function showRestoreLine(markup, remember) {
+        restoreHtml = remember ? markup : '';
+        if (restoreEl) restoreEl.innerHTML = markup;
+      }
+
+      function announceRestored() {
+        const v = M.validateDraft(draft, structure);
+        const label = savedExists ? 'Bỏ bản dở, lấy lại bản đã lưu' : 'Bỏ bản dở';
+        showRestoreLine(String(html`<span>Đã lấy lại bản đánh dấu dở của lần trước (${v.readyCount}/11 câu).</span> <button type="button" class="btn btn--ghost btn--sm" data-mk-discard-draft>${label}</button>`), true);
+      }
+
+      // Người học chọn lấy lại bản dở cũ: phần tên, ảnh, chữ mà tệp có thêm kể từ lúc đó vẫn được giữ
+      function takePendingDraft() {
+        if (!pendingDraft) return;
+        const { rec, restored } = pendingDraft;
+        pendingDraft = null;
+        const merged = M.mergeLatest(rec.base && typeof rec.base === 'object' ? rec.base : {}, existingData, restored).draft;
+        merged.video = videoName;
+        applyDraftChange(merged);
+        syncHeaderInputs();
+        announceRestored();
+        saveNow();
+      }
+
+      function discardLocalDraft() {
+        if (restoreEl) restoreEl.innerHTML = '';
+        restoreHtml = '';
+        if (pendingDraft) {   // chưa lấy lại gì: bỏ là xoá bản dở cũ, tệp mới giữ nguyên
+          pendingDraft = null;
+          try { localStorage.removeItem(localKey()); } catch { /* bỏ qua */ }
+          return;
+        }
+        if (savedSnapshot) applyDraftChange(M.cloneDraft(savedSnapshot));
+        saveNow();
+      }
+
+      ctx.on('click', '[data-mk-discard-draft]', () => discardLocalDraft());
+      ctx.on('click', '[data-mk-take-draft]', () => takePendingDraft());
+
       // ---- Initial load ----
       Promise.all([
         TA.sw.api.get('/config'),
@@ -1649,8 +2018,14 @@
         const fallbackTitle = (entry && entry.title) || examId;
         videoName = (existing && existing.video) || (entry && entry.video) || '';
         savedExists = Boolean(existing && existing.exists && existing.data && Array.isArray(existing.data.items));
+        existingData = savedExists ? existing.data : null;
         draft = M.createDraft(structure, existing && existing.data, fallbackTitle);
         draft.video = videoName;
+        base = savedExists ? M.fieldMap(existing.data) : {};
+        // Tệp chưa có tên: tên dự phòng lấy từ danh sách đề không phải do người học sửa, nên tên đổi sau ở thư viện vẫn được nhận
+        if (savedExists && !base.title) base.title = draft.title;
+        savedSnapshot = M.cloneDraft(draft);
+        savedSig = draftSig();
 
         if (video) {
           video.src = TA.sw.api.url('/exam/video', { id: examId });
@@ -1669,6 +2044,9 @@
         } else {
           setSaveStatus('Chưa có chỗ bắt đầu câu', 'warn');
         }
+
+        restoreLocalDraft(fallbackTitle);
+        updateNeed(M.validateDraft(draft, structure));
 
         if (ctx.query && ctx.query.suggest === '1' && !(existing && existing.exists)) {
           runSuggest();

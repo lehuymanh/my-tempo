@@ -24,6 +24,9 @@
     coord: { targetId: '', marks: [], focus: null, last: null },
     // Chọn từ: chọn từ danh sách/ô tìm thì cuộn tới chỗ tô sáng trên tranh; chọn trên tranh (cột đơn) thì cuộn tới khung chi tiết
     selFrom: '',
+    hits: { q: '', limit: 0 }, // ô tìm: số thẻ đang hiện của câu tìm này (nút Hiện thêm)
+    hitsMemo: null,      // { q, limit, scrollY, at } lúc bấm một kết quả tìm: Back về thì giữ số thẻ và chỗ cuộn
+    pendingScroll: null, // { q, y }: chỗ cuộn cần trả lại sau lần vẽ này
     listTop: null,       // { page, top } vị trí cuộn của danh sách từ, giữ qua lần vẽ lại
   };
 
@@ -467,6 +470,9 @@
     return html`Giữ nguyên ${parts.length > 1 ? html`${parts[0]} và ${parts[1]}` : parts[0]} · thêm thẳng vào lịch ôn.`;
   }
 
+  /** Số thẻ kết quả tìm kiếm hiện mỗi lần. */
+  const HITS_STEP = 36;
+
   function renderSearchHits(hits, vmap, query) {
     if (!hits.length) {
       return html`<div class="vd-search-panel card">
@@ -475,7 +481,7 @@
     }
     return html`<div class="vd-search-panel card" role="region" aria-label="Kết quả tìm kiếm trong sách">
       <div class="vd-search-panel__head">
-        <span class="small"><b>${hits.length}</b> kết quả khớp “${query}”</span>
+        <span class="small"><b>${hits.total ?? hits.length}</b> kết quả khớp “${query}” trong mọi sách trên máy${hits.total > hits.length ? `, hiện ${hits.length} từ khớp nhất` : ''}</span>
         <button type="button" class="btn btn--ghost btn--sm" data-vd-clear-q>${TA.icon('x')}Đóng tìm kiếm</button>
       </div>
       <div class="vd-search-grid">
@@ -491,6 +497,7 @@
           </button>`;
         })}
       </div>
+      ${hits.total > hits.length ? html`<button type="button" class="btn btn--sm vd-search-panel__more" data-vd-more-hits>Hiện thêm ${Math.min(HITS_STEP, hits.total - hits.length)} từ</button>` : ''}
     </div>`;
   }
 
@@ -679,7 +686,16 @@
         || (ctx.query.word && TA.visualDict.wordById(ctx.query.word))
         || null;
       const activeSel = selectedWord && selectedWord.page === pageData.page ? selectedWord : null;
-      const searchHits = q ? TA.visualDict.search(q, { limit: 36 }) : [];
+      if (q && uiState.hitsMemo && uiState.hitsMemo.q !== q) uiState.hitsMemo = null;   // gõ chữ khác: bỏ nhớ chỗ cũ
+      if (q !== uiState.hits.q) {
+        // Đổi chữ hay đóng tìm kiếm: lần sau lại hiện từ đầu. Bấm một kết quả rồi Back (chữ tìm trở lại, chưa quá 1 giờ): trả số thẻ và chỗ cuộn.
+        const m = uiState.hitsMemo;
+        const back = !!(q && m && m.q === q && Date.now() - m.at < 3600000);
+        uiState.hits = { q, limit: back ? m.limit : HITS_STEP };
+        if (back) uiState.pendingScroll = { q, y: m.scrollY }; // giữ ghi nhớ: Forward rồi Back lần nữa vẫn về đúng chỗ; gõ chữ khác hay Đóng tìm kiếm mới xoá
+      }
+      // Dấu nháy cong (dán từ Word, PDF) coi như nháy thẳng: sách ghi driver's license
+      const searchHits = q ? TA.visualDict.search(q.replace(/[\u2018\u2019\u02BC]/g, "'"), { limit: uiState.hits.limit }) : [];
       const imgSrc = uiState.mode === 'orig' ? pageData.origSrc : pageData.viSrc;
       const pageInFsrs = pageData.words.filter((w) => !!findVocabCard(vmap, w)).length;
       const showOverlayMeanings = uiState.mode === 'vi';
@@ -880,6 +896,15 @@
         ctx.cleanup(() => onSearch.cancel());
       }
 
+      const pend = uiState.pendingScroll;
+      if (pend && pend.q !== (ctx.query.q || '').trim()) uiState.pendingScroll = null;
+      else if (pend) {
+        // Router đặt lại vị trí cuộn ngay sau mount nên đợi khung hình kế; chỉ quên khi đã cuộn xong: trang vẽ lại lần nữa trước
+        // khung hình đó (vd. vừa đồng bộ) thì lần vẽ sau cuộn tiếp. 'instant': Back về là thấy ngay chỗ cũ, không trượt trang
+        const raf = requestAnimationFrame(() => { uiState.pendingScroll = null; window.scrollTo({ top: pend.y, behavior: 'instant' }); });
+        ctx.cleanup(() => cancelAnimationFrame(raf));
+      }
+
       // Sau mỗi lần vẽ: giữ vị trí cuộn của danh sách từ, đưa dòng đang chọn vào khung danh sách, và cuộn tới chỗ tô sáng
       // (chọn từ danh sách, ô tìm) hoặc tới khung chi tiết (chọn trên tranh khi bố cục một cột). Chạy sau khung hình kế tiếp
       // vì router đặt lại vị trí cuộn của cửa sổ sau mount.
@@ -900,7 +925,7 @@
         uiState.selFrom = '';
         if (from && ctx.query.word) {
           const raf = requestAnimationFrame(() => {
-            const smooth = TA.motion && TA.motion.reduced && TA.motion.reduced() ? 'auto' : 'smooth';
+            const smooth = TA.motion ? TA.motion.scrollBehavior() : 'auto';
             const inView = (el) => { const r = el.getBoundingClientRect(); return r.top >= 64 && r.bottom <= window.innerHeight - 8; };
             const target = from === 'canvas'
               ? root.querySelector('.vd-inspector')
@@ -910,7 +935,15 @@
           ctx.cleanup(() => cancelAnimationFrame(raf));
         }
       }
-      ctx.on('click', '[data-vd-clear-q]', () => ctx.setQuery({ q: null }));
+      ctx.on('click', '[data-vd-clear-q]', () => { uiState.hitsMemo = null; ctx.setQuery({ q: null }); });
+      ctx.on('click', '[data-vd-more-hits]', () => {
+        const shown = root.querySelectorAll('.vd-hit').length;
+        uiState.hits = { q: (ctx.query.q || '').trim(), limit: shown + HITS_STEP };
+        ctx.rerender();
+        // Vẽ lại làm mất nút vừa bấm: đưa tiêu điểm tới thẻ mới đầu tiên, không cuộn trang
+        const next = document.querySelectorAll('.vd-hit')[shown];
+        if (next) next.focus({ preventScroll: true });
+      });
 
       const stSel = root.querySelector('[data-vd-stage]');
       if (stSel) {
@@ -936,7 +969,11 @@
       ctx.on('click', '[data-vd-jump-page]', (e, b) => {
         const p = Number(b.dataset.vdJumpPage);
         const w = b.dataset.vdJumpWord || null;
-        if (p) ctx.setQuery({ page: String(p), word: w, q: null });
+        // Bấm một kết quả tìm: thêm mục lịch sử để nút Back của trình duyệt quay lại danh sách kết quả (nhớ số thẻ và chỗ cuộn)
+        if (p && b.classList.contains('vd-hit') && (ctx.query.q || '').trim()) {
+          uiState.hitsMemo = { q: (ctx.query.q || '').trim(), limit: uiState.hits.limit, scrollY: window.scrollY, at: Date.now() };
+        }
+        if (p) ctx.setQuery({ page: String(p), word: w, q: null }, { replace: !b.classList.contains('vd-hit') });
       });
 
       ctx.on('click', '[data-vd-mode]', (e, b) => {
@@ -1157,6 +1194,10 @@
           ctx.cleanup(() => ro.disconnect());
         }
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
+        if (document.fonts && typeof document.fonts.addEventListener === 'function') { // phông về muộn: đo lại nghĩa Việt trên trang sách
+          document.fonts.addEventListener('loadingdone', refit);
+          ctx.cleanup(() => document.fonts.removeEventListener('loadingdone', refit));
+        }
         ctx.cleanup(() => cancelAnimationFrame(raf));
       }
     },

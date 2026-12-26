@@ -209,6 +209,32 @@
 .chart-slot--heat { min-height: 200px; }
 @media (max-width: 860px) { .chart-slot--heat { min-height: 136px; } }
 @media (max-width: 640px) { .chart-slot--heat { min-height: 88px; } }
+
+/* Bản đồ ngày học + tóm tắt: thẻ đủ rộng thì tóm tắt đứng bên phải, sau vạch ngăn; hẹp thì ba số nằm một hàng dưới bản đồ.
+   Đo theo bề rộng thẻ (không theo cửa sổ) vì bản đồ 17 tuần và 26 tuần cần chỗ khác nhau. */
+.rhythm { container-type: inline-size; }
+.rhythm__row { display: flex; flex-direction: column; gap: var(--sp-4); }
+.rhythm__map { min-width: 0; overflow-x: auto; }
+.rhythm__sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.rhythm__sum:empty { display: none; }
+.rhythm__sum .stat { gap: 0; }
+.rhythm__sum .stat__value { font-size: var(--fs-xl); }
+@container (min-width: 700px) {
+  .rhythm__row { flex-direction: row; justify-content: space-between; gap: var(--sp-5); }
+  .rhythm__map { flex: 1 1 auto; }
+  .rhythm__sum { flex: 0 0 190px; grid-template-columns: minmax(0, 1fr); align-content: space-between; padding: 0 0 0 var(--sp-5); border-top: 0; border-left: 1px solid var(--line); }
+}
+/* 26 tuần rộng 702 px: thẻ dưới 940 px thì tóm tắt xuống dưới, không ép ô nhỏ lại */
+@container (max-width: 939.98px) {
+  .rhythm--wide .rhythm__row { flex-direction: column; justify-content: flex-start; gap: var(--sp-4); }
+  .rhythm--wide .rhythm__sum { flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--sp-4) 0 0; border-left: 0; border-top: 1px solid var(--line); }
+}
+/* Điện thoại: mỗi số một dòng, nhãn và ngày bên trái, số bên phải, để "hoạt động" và khoảng ngày không gãy dòng. Đứng sau luật 26 tuần để thắng nó */
+@container (max-width: 420px) {
+  .rhythm__row .rhythm__sum { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+  .rhythm__sum .stat { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--sp-3); }
+  .rhythm__sum .stat__value { grid-column: 2; grid-row: 1 / span 2; text-align: right; }
+}
 .stat__skeleton { display: inline-block; width: 3.5ch; height: 0.9em; vertical-align: -0.05em; }
 
 .list--grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-6); }
@@ -416,8 +442,13 @@
 .crumbs svg { width: 14px; height: 14px; }
 
 .title-input {
+  display: block;
   width: 100%;
+  margin: 0;
   padding: 2px 0;
+  resize: none;                 /* ô nhiều dòng tự giãn (textarea data-autosize), không hiện nút kéo */
+  overflow: hidden;
+  overflow-wrap: anywhere;
   border: 0;
   border-bottom: 1px dashed transparent;
   background: transparent;
@@ -730,16 +761,32 @@
 }
 @keyframes card-in { from { opacity: 0; transform: translateY(10px) scale(0.99); } }
 .flash--static { animation: none; }   /* lật thẻ: hiện đáp án tại chỗ, không nháy lại */
-.flash--flip { animation: flash-flip 160ms var(--ease-out); }
+.flash--flip .flash__back { animation: flash-flip 160ms var(--ease-out); }   /* chỉ phần đáp án hiện ra; chữ mặt trước đứng yên */
 @keyframes flash-flip {
-  from { opacity: 0.72; transform: translateY(4px) scale(0.99); }
+  from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
+/* Đã lật: từ giữ đúng chỗ mặt trước (review.js đo lúc lật, đặt --flash-top), phần đáp án mọc xuống dưới */
+.flash.flash--anchored { justify-content: flex-start; padding-top: var(--flash-top); }
+/* Cửa sổ thấp (laptop 768 px): thẻ gọn lại để thanh chấm dính đáy không đè lên mép thẻ sau khi lật */
+@media (max-height: 800px) {
+  .review-shell .review-top { margin-bottom: var(--sp-3); }
+  .review-shell .flash { min-height: 280px; padding-bottom: var(--sp-6); }
+  .review-shell .flash:not(.flash--anchored) { padding-top: var(--sp-6); }
+  .review-shell .grades { margin-top: var(--sp-3); }
+}
+/* Trình duyệt trên laptop 1366x768 chỉ còn khoảng 650 px: từ đứng cao hơn để lật xong đáp án ít bị thanh chấm che */
+@media (max-height: 720px) {
+  .review-shell .flash { min-height: 212px; }
+}
+/* Lật xong tiêu điểm nghỉ ở chính thẻ (không phải nút bấm): không vẽ viền quanh cả thẻ, Tab kế tiếp vẫn có viền ở nút */
+.flash:focus, .flash:focus-visible { outline: none; }
 .flash__term { font-family: var(--font-serif); font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; }
 .flash__prompt { font-size: var(--fs-xl); font-weight: 500; line-height: 1.35; max-width: 30ch; }
 .flash__sub { color: var(--ink-3); font-size: var(--fs-sm); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .flash__hint { color: var(--ink-3); font-size: var(--fs-sm); margin-top: var(--sp-4); }
 .flash__back { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); width: 100%; }
+.flash__back-text { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); width: 100%; min-width: 0; }
 .flash__divider { width: 60px; height: 1px; background: var(--line-strong); margin: var(--sp-2) 0; }
 .flash__answer { font-size: var(--fs-xl); font-weight: 600; max-width: 32ch; }
 .flash__example { font-family: var(--font-serif); font-size: var(--fs-lg); font-style: italic; color: var(--ink-2); max-width: 46ch; line-height: 1.5; }
@@ -798,6 +845,8 @@
 .dropzone.is-busy { opacity: 0.6; pointer-events: none; }
 
 .grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); margin-top: var(--sp-5); }
+/* Thẻ dài (có ảnh, ghi chú, màn hẹp): hàng nút chấm dính đáy màn hình, luôn bấm được mà không phải cuộn */
+.review-shell .grades { position: sticky; bottom: 0; z-index: 2; padding-block: var(--sp-2); background: var(--bg); box-shadow: 0 -8px 10px -8px color-mix(in srgb, var(--shade) 22%, transparent); }
 .grades--2 { grid-template-columns: 1fr 1fr; }
 .grade {
   display: flex;
@@ -821,6 +870,14 @@
   .grade--warn:hover { border-color: var(--warn); background: var(--warn-soft); }
   .grade--good:hover { background: var(--accent-soft); }
   .grade--info:hover { border-color: var(--info); background: var(--info-soft); }
+}
+/* Thẻ có ảnh, máy rộng: chữ một cột, ảnh một cột, để lật xong thấy cả ảnh lẫn nút chấm trong một màn hình */
+@media (min-width: 880px) {
+  .review-shell:has(.flash__back[data-pic]) { max-width: 880px; }
+  .flash:has(.flash__back[data-pic]) { min-height: 0; padding-bottom: var(--sp-6); }
+  .flash__back[data-pic] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); column-gap: var(--sp-6); align-items: center; }
+  .flash__back[data-pic] > .card-img { margin: 0; }
+  .flash__back[data-pic] .card-img img { max-height: clamp(180px, 38vh, 320px); }
 }
 @media (max-width: 520px) {
   .grades { grid-template-columns: repeat(2, 1fr); }
@@ -2078,6 +2135,7 @@ dialog.mm-lightbox-dialog::backdrop {
 .mm-tools .btn { padding-inline: 10px; }
 .mm-tools__move { display: inline-flex; gap: 2px; }
 .mm-tools__move .btn { min-width: 32px; padding-inline: 0; }
+.mm-tools [data-mm-act="redo"] svg { transform: scaleX(-1); }
 .mm-svg--edit { touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .mm-node { cursor: grab; outline: none; }
 .mm-node[data-mm-node=""] { cursor: pointer; }
@@ -2562,7 +2620,9 @@ dialog.mm-lightbox-dialog::backdrop {
   transition: border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
 }
 .skill-tile:active { transform: scale(0.97); }
-.skill-tile.is-unavailable { opacity: 0.78; }
+/* Chưa có số liệu: chỉ làm mờ thanh và viền nét đứt, giữ chữ đủ rõ (≥ 4,5:1) */
+.skill-tile.is-unavailable { border-style: dashed; }
+.skill-tile.is-unavailable .meter { opacity: 0.55; }
 .skill-tile__head {
   display: flex;
   align-items: baseline;
@@ -2799,6 +2859,7 @@ dialog.mm-lightbox-dialog::backdrop {
   gap: var(--sp-2);
   margin-bottom: var(--sp-3);
 }
+.vd-search-panel__more { margin-top: var(--sp-3); }
 .vd-search-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

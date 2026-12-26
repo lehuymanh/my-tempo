@@ -3,7 +3,8 @@
  * đề đã nộp và đề phải bỏ qua. Hàm thuần (không chạm DOM) + lưu ở sessionStorage: đóng tab là mất, không sao.
  *
  * Mỗi đề vẫn tạo một phiên riêng ở bộ máy như khi làm lẻ; danh sách này chỉ nhớ thứ tự và tiến độ trong trình duyệt.
- * Dạng lưu: { v: 1, items: [{ id, kind, title }], active: '', results: { [id]: { status: 'done' | 'skipped', sessionId?, why? } } }
+ * Dạng lưu: { v: 1, items: [{ id, kind, title }], active: '', results: { [id]: { status: 'done' | 'skipped', sessionId?, why?, manual? } } }
+ * manual: người học tự bấm "Bỏ qua đề này" (đề lỗi tải); đối chiếu thư viện không đưa đề đó quay lại hàng chờ.
  */
 (function (TA) {
   'use strict';
@@ -22,7 +23,7 @@
   function eligibility(exam) {
     if (!exam || typeof exam !== 'object') return { ok: false, reason: 'Đề không còn trong thư viện' };
     if (!KINDS.includes(exam.kind)) return { ok: false, reason: 'Loại đề này chưa luyện nối tiếp được' };
-    if (exam.split && exam.split.state === 'running') return { ok: false, reason: 'Đang tách đề, chờ xong rồi chọn' };
+    if (exam.split && (exam.split.state === 'running' || exam.split.state === 'queued')) return { ok: false, reason: 'Đang tách đề, chờ xong rồi chọn' };
     if (!exam.ready) {
       if (exam.kind === 'video') return { ok: false, reason: 'Thiếu chỗ bắt đầu câu' };
       if (exam.kind === 'writing') return { ok: false, reason: 'Chưa đủ 8 câu' };
@@ -61,7 +62,7 @@
       const r = src[it.id];
       if (!r || typeof r !== 'object') continue;
       if (r.status === 'done') results[it.id] = { status: 'done', sessionId: str(r.sessionId) };
-      else if (r.status === 'skipped') results[it.id] = { status: 'skipped', why: str(r.why) };
+      else if (r.status === 'skipped') results[it.id] = r.manual === true ? { status: 'skipped', why: str(r.why), manual: true } : { status: 'skipped', why: str(r.why) };
     }
     const active = typeof raw.active === 'string' && seen.has(raw.active) && !results[raw.active] ? raw.active : '';
     return { v: 1, items, active, results };
@@ -135,10 +136,10 @@
     return next;
   }
 
-  function markSkipped(q, id, why) {
+  function markSkipped(q, id, why, manual) {
     const next = clone(q);
     if (!next.items.some((it) => it.id === id) || (next.results[id] && next.results[id].status === 'done')) return next;
-    next.results[id] = { status: 'skipped', why: str(why) };
+    next.results[id] = manual ? { status: 'skipped', why: str(why), manual: true } : { status: 'skipped', why: str(why) };
     if (next.active === id) next.active = '';
     return next;
   }
@@ -173,7 +174,7 @@
 
   /**
    * Đối chiếu danh sách với thư viện đề hiện tại: đề đã xoá hoặc chưa sẵn sàng thì bỏ qua kèm lời báo;
-   * đề từng bỏ qua mà nay sẵn sàng thì quay lại hàng chờ. Đề đã nộp giữ nguyên.
+   * đề từng bỏ qua vì thư viện mà nay sẵn sàng thì quay lại hàng chờ. Đề đã nộp và đề người học tự bỏ qua giữ nguyên.
    * Trả { queue, notes }: notes chỉ gồm các đề mới bị bỏ qua lần này.
    */
   function reconcile(q, exams) {
@@ -183,6 +184,7 @@
     for (const it of next.items) {
       const cur = next.results[it.id];
       if (cur && cur.status === 'done') continue;
+      if (cur && cur.status === 'skipped' && cur.manual) continue; // tự bỏ qua: giữ nhãn Bỏ qua, không tự quay lại
       const exam = byId.get(it.id);
       const ok = eligibility(exam);
       if (ok.ok) {

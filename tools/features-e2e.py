@@ -838,7 +838,10 @@ def flow_chaos(run: Run, ctx) -> str:
         }"""
     )
     run.page.wait_for_timeout(700)
-    has_outbox = run.page.evaluate("() => Boolean(localStorage.getItem('nhip-toeic:outbox'))")
+    # Mỗi cửa sổ một khoá 'nhip-toeic:outbox:<mã cửa sổ>' (js/core/remote.js); 'outbox-bo-qua' là bản bị thay, không tính
+    has_outbox = run.page.evaluate(
+        "() => Object.keys(localStorage).some((k) => k === 'nhip-toeic:outbox' || k.startsWith('nhip-toeic:outbox:'))"
+    )
     ctx.set_offline(False)
     run.page.evaluate("() => { window.dispatchEvent(new Event('online')); TA.store.saveNow(); }")
     run.settle(1400)
@@ -929,8 +932,13 @@ def check_after_restart(run: Run) -> str:
     if missing or not done:
         raise AssertionError(f"thiếu sau khi khởi động lại: {missing} {'' if done else '+ lượt làm bài'}")
     run.go("#/notes", 500)
-    if MARK_NOTE not in run.text():
-        raise AssertionError("trang Ghi chú không hiện ghi chú đã tạo")
+    # Máy ảo của CI có lúc vẽ khung hình đầu rất chậm: chờ tới 5 s, kèm trang đang hiện để biết là chậm hay mất dữ liệu
+    deadline = time.monotonic() + 5
+    while MARK_NOTE not in run.text():
+        if time.monotonic() > deadline:
+            shown = run.page.evaluate("() => (document.querySelector('#app-main .page') || { dataset: {} }).dataset.page || ''")
+            raise AssertionError(f"trang Ghi chú không hiện ghi chú đã tạo (đang hiện trang: {shown!r})")
+        run.page.wait_for_timeout(200)
     return f"còn tên, ghi chú, từ mới, {len(done)} bài đã làm"
 
 

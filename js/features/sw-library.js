@@ -30,6 +30,10 @@
   };
 
   const foldText = (s) => TA.util.fold(s);
+  // Tìm đề: bỏ dấu tiếng Việt, dấu câu (#, ngoặc, gạch) và khoảng trắng thừa, nên "mock test 1" ra "MOCK TEST #1"
+  const searchKey = (s) => foldText(s).replace(/[^a-z0-9]+/g, ' ').trim();
+  // Bộ lọc và từ khoá tìm giữ khi mở đề rồi quay lại thư viện (cùng lần mở trang)
+  const libFilter = { kind: '', query: '' };
 
   // Lượt tải YouTube đang chạy, để rời trang rồi quay lại (cùng thẻ) vẫn theo dõi tiếp.
   const YT_JOB_KEY = 'nhip.sw.ytJob';
@@ -59,9 +63,31 @@
       } catch { /* chế độ riêng tư / đầy bộ nhớ */ }
     },
   };
-  // "Đóng" trên banner thùng rác chỉ ẩn thông báo trong phiên trang này, KHÔNG xoá token khôi phục (P0-2):
-  // token vẫn nằm trong localStorage tới 7 ngày; tải lại trang banner hiện lại.
-  const trashHidden = new Set();
+  // Thùng rác thật nằm ở bộ máy (GET /exams/trash, mọi trình duyệt đều thấy); localStorage chỉ là dự phòng khi bộ máy chưa có đường đó.
+  const forgetTrashToken = (token) => trashStore.save(trashStore.load().filter((x) => x.token !== token));
+
+  /** Khôi phục một đề từ thùng rác. Chỗ cũ đã có đề khác thì bộ máy khôi phục sang tên khác và báo renamed. */
+  async function restoreOnServer(token, title) {
+    const res = await TA.sw.api.post('/exam/restore', { token });
+    forgetTrashToken(token);
+    const shown = (res && res.title) || title || '';
+    const name = shown ? ` "${shown}"` : '';
+    const msg = res && res.renamed
+      ? `Đã khôi phục đề${name}. Tên cũ đã có đề khác nên đề này dùng tên mới.`
+      : `Đã khôi phục đề${name}.`;
+    return { res, msg };
+  }
+
+  /** Nút Khôi phục trên thông báo vẫn dùng được khi người học đã rời thư viện. */
+  async function restoreAway(token, title) {
+    try {
+      const { msg } = await restoreOnServer(token, title);
+      TA.ui.toast(msg);
+    } catch (err) {
+      if (err && err.status === 404) forgetTrashToken(token);
+      TA.ui.toast(errText(err, 'Không khôi phục được đề.'), { type: 'error' });
+    }
+  }
 
   function fmtMb(bytes) {
     return (Number(bytes || 0) / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
@@ -73,7 +99,8 @@
   // Việc chạy ngầm, không phụ thuộc panel đang hiện (mẫu jobs của upload.js):
   //   upload: lượt tải video lên { name, loaded, total, sent, abort }, null khi không tải;
   //   ytSending: đã gửi link YouTube, chờ máy chủ trả job_id; writingSending: đang gửi tệp đề Writing.
-  const tasks = { upload: null, ytSending: false, writingSending: false, splitJobs: new Map() };
+  //   ytBg: người theo dõi lượt tải YouTube khi panel không hiện (rời trang): báo xong bằng toast, dừng khi lượt tải kết thúc.
+  const tasks = { upload: null, ytSending: false, writingSending: false, splitJobs: new Map(), ytBg: null };
   // Luyện nối tiếp: chế độ chọn nhiều đề và các đề đã đánh dấu (theo thứ tự chọn); giữ khi đổi tab con rồi quay lại
   const pick = { on: false, sel: [] };
   let live = null; // giao diện của lần gắn panel đang hiện (mountLibrary); null khi đã rời tab con / trang
@@ -95,7 +122,12 @@
       tasks.splitJobs.set(examId, { ...(tasks.splitJobs.get(examId) || {}), ...patch });
       if (live && typeof live.splitUpdated === 'function') await live.splitUpdated(examId, doneOpts);
     };
-    setSplit({ running: true, done: 0, total: 1, tone: '', message: 'Đang chuẩn bị tách đề…' });
+    setSplit({ running: true, done: 0, total: 1, tone: '', message: 'Đang chuẩn bị tách đề…', note: '' });
+    // Lần đầu chép lời, bộ máy tải mô hình nghe (hơn 400 MB) nên dòng tiến độ đứng yên nhiều phút:
+    // nói rõ ra. Hỏi lại trạng thái mô hình ở mỗi lượt cho tới khi có; gọi lỗi thì thôi, không làm hỏng việc tách.
+    const asrNote = TA.swMarker && TA.swMarker.splitAsrNoter
+      ? TA.swMarker.splitAsrNoter(() => TA.sw.api.get('/asr'))
+      : async () => '';
     try {
       const timingRes = await TA.sw.api.get('/exam/timing', { query: { id: examId } });
       const timingData = timingRes && timingRes.data ? timingRes.data : null;
@@ -111,6 +143,7 @@
           total: Math.max(1, Number(job.total) || 1),
           tone: '',
           message: `${job.step || 'Đang tách đề'} (${job.done || 0}/${job.total || 0})`,
+          note: await asrNote(job.step),
         });
         await new Promise((r) => setTimeout(r, SPLIT_POLL_MS));
         job = await TA.sw.api.get(`/exam/split/${encodeURIComponent(job.job_id)}`);
@@ -118,18 +151,35 @@
       if (!job || job.state === 'failed') {
         throw new Error((job && job.error) || 'Tách đề thất bại.');
       }
-      const { data: merged, filled } = mergeSplitResult(timingData, job.items || []);
+      // Việc tách chạy nhiều phút: trong lúc đó người học có thể đã đổi tên, kéo chỗ bắt đầu câu hay gõ chữ.
+      // Đọc lại bản mới nhất ngay trước khi ghi và chỉ điền ô còn trống, không ghi lại bản đã đọc lúc đầu.
+      // Đọc hỏng thoáng qua (bộ máy đang bận) thì thử lại vài lần, kẻo mất kết quả đã chép lời nhiều phút
+      let latest = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        if (attempt > 0) await new Promise((r) => setTimeout(r, 400));
+        try {
+          const res = await TA.sw.api.get('/exam/timing', { query: { id: examId } });
+          latest = res && res.exists !== false && res.data && Array.isArray(res.data.items) ? res.data : null;
+          break;
+        } catch { latest = null; }
+      }
+      if (!latest) {
+        throw new Error('Không đọc lại được tệp chỗ bắt đầu câu của đề (đề đã bị xoá hoặc tệp đang lỗi), nên chưa ghi kết quả tách đề. Kiểm tra đề rồi bấm Tách đề lại.');
+      }
+      const { data: merged, filled } = mergeSplitResult(latest, job.items || []);
       if (filled > 0) {
         await TA.sw.api.put('/exam/timing', merged, { query: { id: examId } });
       }
-      const msg = job.total === 0
+      // Thiếu mô hình nghe: ảnh vẫn được ghi, bộ máy kèm một lời báo nói rõ chữ chưa chép được vì sao
+      const problems = Array.isArray(job.problems) ? job.problems.filter((p) => typeof p === 'string' && p.trim()) : [];
+      const msg = (job.total === 0
         ? 'Không còn mục nào cần tách: các câu đã đủ ảnh và chữ.'
-        : `Đã tách đề, điền thêm ${filled} mục.`;
-      await setSplit({ running: false, done: job.total || 1, total: job.total || 1, tone: '', message: msg }, { reload: true });
+        : `Đã tách đề, điền thêm ${filled} mục.`) + (problems.length ? ` ${problems.join(' ')}` : '');
+      await setSplit({ running: false, done: job.total || 1, total: job.total || 1, tone: problems.length ? 'warn' : '', message: msg, note: '' }, { reload: true });
       TA.ui.toast(msg);
     } catch (err) {
       const msg = (err && (err.userMessage || err.message)) || 'Tách đề không thành công.';
-      setSplit({ running: false, tone: 'error', message: msg });
+      setSplit({ running: false, tone: 'error', message: msg, note: '' });
       TA.ui.toast(msg, { type: 'error' });
     }
   }
@@ -143,7 +193,12 @@
       if (!err.aborted) TA.ui.toast(`Tải video "${task.name}" không thành công: ${errText(err, 'lỗi không rõ')}`, { type: 'error', timeout: 8000 });
       return;
     }
-    const title = data.title || data.exam_id || task.name;
+    announceNewExam(data, task.name);
+  }
+
+  /** Báo đã thêm đề (tải tệp hay YouTube xong khi người học đang ở trang khác), kèm lối làm bài hoặc đánh dấu. */
+  function announceNewExam(data, fallbackName) {
+    const title = data.title || data.exam_id || fallbackName;
     const saved = Boolean(data.auto_marks && data.auto_marks.status === 'saved');
     const enc = data.exam_id ? encodeURIComponent(data.exam_id) : '';
     TA.ui.toast(saved ? `Đã thêm đề "${title}".` : `Đã thêm đề "${title}". Video cần đánh dấu chỗ bắt đầu từng câu trước khi thi.`, {
@@ -154,10 +209,67 @@
     });
   }
 
+  // Hẹn giờ của người theo dõi nền: không giữ tiến trình sống khi chạy ngoài trình duyệt (kiểm thử)
+  const laterBg = (fn, ms) => { const t = setTimeout(fn, ms); if (t && typeof t.unref === 'function') t.unref(); return t; };
+
+  function stopYtBackground() {
+    if (tasks.ytBg) { clearTimeout(tasks.ytBg.timer); tasks.ytBg = null; }
+  }
+
+  /**
+   * Lượt tải YouTube còn chạy mà panel thư viện không hiện (người học sang trang khác): theo dõi ở cấp module và báo bằng toast
+   * khi xong, như tải tệp lên. Chỉ dừng khi lượt tải kết thúc (xong, lỗi, huỷ) hoặc panel gắn lại và tự theo dõi tiếp.
+   * silentLost: lúc mở trang, lượt tải cũ đã mất (bộ máy khởi động lại) thì lặng lẽ bỏ, không báo.
+   */
+  function watchYtBackground(jobId, { silentLost = false } = {}) {
+    if (!jobId || !TA.sw || !TA.sw.enabled) return;
+    if (tasks.ytBg && tasks.ytBg.jobId === jobId) return;
+    stopYtBackground();
+    const w = { jobId, timer: null, misses: 0 };
+    tasks.ytBg = w;
+    const end = (fn) => { if (tasks.ytBg === w) tasks.ytBg = null; ytJobStore.clear(); if (fn) fn(); };
+    const tick = async () => {
+      if (tasks.ytBg !== w) return;
+      let job;
+      try {
+        job = await TA.sw.api.get(`/videos/jobs/${encodeURIComponent(jobId)}`);
+      } catch (err) {
+        if (tasks.ytBg !== w) return;
+        if (err && err.status === 404) {
+          end(() => { if (!silentLost) TA.ui.toast('Bộ máy Nói & Viết vừa khởi động lại nên lượt tải từ YouTube bị dừng. Vào Nói & Viết, bấm Tải đề để tải lại.', { type: 'error', timeout: 8000 }); });
+          return;
+        }
+        w.misses += 1;
+        if (w.misses > 40) { end(() => TA.ui.toast(errText(err, 'Mất kết nối với bộ máy Nói & Viết.'), { type: 'error', timeout: 8000 })); return; }
+        w.timer = laterBg(tick, 1500);
+        return;
+      }
+      if (tasks.ytBg !== w) return;
+      if (job && job.state === 'done') { end(() => announceNewExam(job, 'video YouTube')); return; }
+      if (!job || job.state === 'error' || job.state === 'cancelled') {
+        end(() => {
+          if (job && job.state === 'cancelled') TA.ui.toast('Đã huỷ tải từ YouTube.');
+          else TA.ui.toast(`Tải từ YouTube không thành công: ${(job && job.message) || 'lỗi không rõ'}`, { type: 'error', timeout: 8000 });
+        });
+        return;
+      }
+      w.misses = 0;
+      w.timer = laterBg(tick, 1000);
+    };
+    w.timer = laterBg(tick, 800);
+  }
+
+  /** Đề làm được ngay lên trước, đề nháp (chưa đủ câu) xuống sau; trong mỗi nhóm giữ nguyên thứ tự cũ. Chỉ để hiển thị. */
+  function readyFirst(exams) {
+    if (!Array.isArray(exams)) return [];
+    const rank = (e) => (e && e.ready === false ? 1 : 0);
+    return exams.map((e, i) => ({ e, i })).sort((a, b) => rank(a.e) - rank(b.e) || a.i - b.i).map((x) => x.e);
+  }
+
   function filterExams(exams, { kind = '', query = '' } = {}) {
     if (!Array.isArray(exams)) return [];
     const k = String(kind || '').trim();
-    const q = foldText(String(query || '').trim());
+    const q = searchKey(String(query || ''));
     return exams.filter((e) => {
       if (!e || typeof e !== 'object') return false;
       if (k === 'speaking') {
@@ -166,7 +278,7 @@
         return false;
       }
       if (q) {
-        const hay = `${foldText(e.title || '')} ${foldText(e.id || '')}`;
+        const hay = `${searchKey(e.title || '')} ${searchKey(e.id || '')}`;
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -177,7 +289,8 @@
     const e = exam && typeof exam === 'object' ? exam : {};
     const kind = e.kind || '';
     const ready = Boolean(e.ready);
-    const isSplitting = Boolean(e.split && e.split.state === 'running');
+    const splitSt = e.split && e.split.state;
+    const isSplitting = splitSt === 'running' || splitSt === 'queued';
     const needsMarks = kind === 'video' && !ready;
 
     let kindLabel = kind;
@@ -204,7 +317,7 @@
       statusChip = 'chip--info';
       const done = Number(e.split.done) || 0;
       const total = Number(e.split.total) || 0;
-      statusLabel = total > 0 ? `Đang tách đề ${done}/${total}` : 'Đang tách đề…';
+      statusLabel = splitSt === 'queued' ? 'Đang chờ tách đề' : total > 0 ? `Đang tách đề ${done}/${total}` : 'Đang tách đề…';
     } else if (!ready) {
       statusChip = 'chip--warn';
       if (kind === 'video') statusLabel = 'Thiếu chỗ bắt đầu câu';
@@ -224,6 +337,85 @@
       needsMarks,
       isSplitting,
     };
+  }
+
+  const upFirst = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+
+  /** Dòng lỗi của đề cho người học đọc: bỏ "items/3 (câu 4):", tối đa `max` dòng rồi nói còn bao nhiêu chỗ nữa. */
+  function problemLines(problems, max = 3) {
+    const lines = (Array.isArray(problems) ? problems : [])
+      .map((p) => String(p == null ? '' : p).trim())
+      .filter(Boolean)
+      .map((p) => upFirst(p
+        .replace(/^items\/\d+\s*\(câu\s*(\d+)\)\s*:\s*/i, 'Câu $1: ')
+        .replace(/^items(?:\/\S+)?\s*:\s*/i, '')
+        .replace(/^xuất gói đề\s*:\s*/i, '')));
+    if (lines.length <= max) return lines;
+    return [...lines.slice(0, max), `Còn ${lines.length - max} chỗ nữa, mở Xem & sửa đề để xem hết.`];
+  }
+
+  /** Lời báo trên thẻ video khi máy tự tách đề không trọn vẹn: hỏng thì nói vì sao và chỉ cách làm lại. */
+  function autoSplitNote(exam) {
+    const e = exam && typeof exam === 'object' ? exam : {};
+    const sp = e.split && typeof e.split === 'object' ? e.split : null;
+    if (!sp || e.kind !== 'video') return null;
+    const problems = (Array.isArray(sp.problems) ? sp.problems : []).map((p) => String(p || '').trim()).filter(Boolean);
+    if (sp.state === 'failed') {
+      const why = String(sp.error || '').trim().replace(/[\s.]+$/, '');
+      return { tone: 'error', text: `Máy chưa tách được đề${why ? `: ${why}` : ''}. Bấm Khác, rồi Tách đề để thử lại.` };
+    }
+    const reviewKnownZero = e.counts && Number(e.counts.review) === 0;
+    if (sp.state === 'done' && sp.model_missing && !reviewKnownZero) {
+      // Ảnh đã chụp, chỉ chưa chép được chữ vì thiếu mô hình nghe: lời của bộ máy đã nói cách làm, không dặn thêm lần hai
+      const why = problems.join(' ') || 'Ảnh đã chụp xong, nhưng chưa chép được chữ vì máy chưa có mô hình nghe (lần đầu cần Internet để tải). Bạn có thể tự gõ chữ vào ô, hoặc bấm Khác, rồi Tách đề lại sau.';
+      return { tone: 'warn', text: why };
+    }
+    if (sp.state === 'done' && problems.length && !reviewKnownZero) {
+      return { tone: 'warn', text: `Máy đã tách đề nhưng chưa trọn vẹn. ${problems.join(' ')} Bấm Khác, rồi Tách đề để làm lại khi đã sửa.` };
+    }
+    return null;
+  }
+
+  /** Hộp hỏi trước khi xoá đề. Bài đã làm giữ cả tranh và tài liệu của câu (từ bản 2.10); video của đề thì không giữ cùng bài. */
+  function deleteExamMessage(exam) {
+    const e = exam && typeof exam === 'object' ? exam : {};
+    const keep = e.kind === 'video'
+      ? 'Các bài đã làm vẫn được giữ, cùng tranh và tài liệu của câu; riêng video của đề thì chỉ xem lại được khi đề còn trong thư viện.'
+      : e.kind === 'writing'
+        ? 'Các bài đã làm vẫn được giữ.'
+        : 'Các bài đã làm vẫn được giữ, cùng tranh và tài liệu của câu.';
+    return `Đề "${e.title || e.id || ''}" sẽ chuyển vào thùng rác và khôi phục được trong 7 ngày. ${keep}`;
+  }
+
+  /** Câu hỏi trước khi xuất lại gói đề từ cùng video: gói cũ bị thay bằng bản mới, tên người học đã đặt thì giữ nguyên. */
+  function replacePackMessage(title) {
+    return `Đề "${title}" đã được xuất từ video này. Xuất lại sẽ thay nó bằng bản mới từ video; tên bạn đã đặt cho đề vẫn được giữ.`;
+  }
+
+  /** Tên đề mới để báo sau khi xuất: ưu tiên tên bộ máy trả (title), rồi tên trong danh sách vừa tải lại. */
+  function exportDoneName(res, made) {
+    const title = String((res && res.title) || (made && made.title) || '').trim();
+    return title ? `"${title}"` : 'mới';
+  }
+
+  /** Mã gói đề mà bộ máy sẽ đặt khi xuất gói từ video này (đúng quy tắc của video_tools._pack_id). */
+  function packIdFor(exam) {
+    if (!exam || exam.kind !== 'video') return '';
+    const stem = String(exam.video || '').replace(/\.[^.]*$/, '');
+    const clean = stem.replace(/[^A-Za-z0-9_.-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '') || 'video';
+    return `pack:${clean.slice(0, 50)}-pack`;
+  }
+
+  /** Lời báo khi xuất gói đề không được: nói từng câu thiếu gì (bộ máy trả danh sách trong err.errors). */
+  function exportErrorText(err) {
+    const base = errText(err, 'Không xuất được gói đề.');
+    const list = (err && Array.isArray(err.errors) ? err.errors : [])
+      .map((x) => upFirst(String(x == null ? '' : x).trim().replace(/^xuất gói đề\s*:\s*/i, '')))
+      .filter(Boolean);
+    if (!list.length) return base;
+    const shown = list.slice(0, 4).join('; ');
+    const more = list.length > 4 ? `; còn ${list.length - 4} chỗ nữa` : '';
+    return `${base}: ${shown}${more}. Mở trang đánh dấu để bổ sung.`;
   }
 
   function markVideoPrompt(examId) {
@@ -502,7 +694,7 @@
           <p class="small muted sw-pick-hint" data-sw-pick-hint hidden></p>
 
           <p class="small muted sw-lib-hint" id="sw-lib-hint" data-sw-lib-hint hidden>Làm bài: cả đề như thi thật. Luyện câu: chọn vài câu để tập.</p>
-          <div class="card card--pad-sm sw-trash-banner" role="status" aria-live="polite" data-sw-trash-banner hidden></div>
+          <div class="sw-trash-banner" data-sw-trash-banner hidden></div>
           <div data-sw-list-slot>
             <p class="small muted">Đang tải danh sách đề…</p>
           </div>
@@ -515,7 +707,8 @@
     if (!splitState || !splitState.message) return '';
     return html`
       ${splitState.running ? html`<progress class="sw-progress" max="${Math.max(1, splitState.total || 1)}" value="${splitState.done || 0}"></progress>` : ''}
-      <p class="xs ${splitState.tone === 'error' ? 'sw-error-text' : 'muted'}">${splitState.message}</p>`;
+      <p class="xs ${splitState.tone === 'error' ? 'sw-error-text' : splitState.tone === 'warn' ? 'sw-warn-text' : 'muted'}">${splitState.message}</p>
+      ${splitState.running && splitState.note ? html`<p class="xs muted" data-sw-split-asr role="status">${splitState.note}</p>` : ''}`;
   }
 
   // Luyện nối tiếp: ô đánh dấu trên thẻ. Chỉ đề sẵn sàng mới chọn được; thẻ khác nói lý do. Đủ 10 đề thì các thẻ còn lại dừng nhận.
@@ -569,6 +762,8 @@
     const splitState = state.splitJobs.get(exam.id);
     const hasSplitMsg = Boolean(splitState && splitState.message);
     const isBusySplit = meta.isSplitting || Boolean(splitState && splitState.running);
+    // Máy tự tách đề hỏng hay thiếu chữ: nói trên thẻ, trừ khi lượt tách bằng tay đang có lời báo riêng
+    const autoNote = hasSplitMsg ? null : autoSplitNote(exam);
     // GY-NV-4: nút ít dùng và nút nguy hiểm gộp vào menu "Khác"; đề mẫu không có gì để bỏ vào thì không hiện nút
     const hasMore = (exam.kind === 'video' && exam.ready) || exam.renamable || !exam.builtin;
     const moreId = `sw-more-${String(exam.id).replace(/[^A-Za-z0-9_-]/g, '_')}`;
@@ -599,7 +794,9 @@
               <span class="xs muted sw-exam-card__source">${meta.sourceLabel}</span>
             </div>
             ${!exam.ready && Array.isArray(exam.problems) && exam.problems.length ? html`
-              <p class="xs sw-warn-text sw-exam-card__problems">${exam.problems.slice(0, 3).join('; ')}</p>` : ''}
+              <p class="xs sw-warn-text sw-exam-card__problems">${problemLines(exam.problems).join('; ')}</p>` : ''}
+            ${autoNote ? html`
+              <p class="xs ${autoNote.tone === 'error' ? 'sw-error-text' : 'sw-warn-text'} sw-exam-card__problems" data-sw-autosplit-note>${autoNote.text}</p>` : ''}
             <div class="sw-split-status" data-sw-split-status="${exam.id}"${hasSplitMsg ? '' : ' hidden'}>
               ${renderSplitStatusInner(splitState)}
             </div>
@@ -669,10 +866,12 @@
       exams: [],
       loaded: false,
       error: '',
-      kind: '',
-      query: '',
+      kind: libFilter.kind,
+      query: libFilter.query,
       renamingId: '',
       trash: trashStore.load(), // [{ id, title, token, at }], nhớ cục bộ tới khi bộ máy dọn thùng rác
+      trashServer: null, // thùng rác thật của bộ máy (GET /exams/trash); null = bộ máy chưa có đường đó, dùng bản nhớ cục bộ
+      trashOpen: false,
       openBoards: new Set(),
       boards: new Map(),
       splitJobs: tasks.splitJobs,
@@ -684,12 +883,20 @@
     // GY-NV-1: khối Thêm đề gập sẵn; mọi chỗ cần cho người học thấy (trạng thái, tệp đã chọn, tiến độ tải, máy trống đề) mở nó ra
     const addBox = $('[data-sw-add]');
     const openAdd = () => { if (addBox && !addBox.open) addBox.open = true; };
+    stopYtBackground(); // panel gắn lại: tự theo dõi lượt tải YouTube (nếu còn), không để hai bên cùng báo
+    // Bộ lọc và từ khoá của lần xem trước (mở một đề rồi bấm Quay lại)
+    const searchBox = $('[data-sw-search]');
+    if (searchBox && state.query) searchBox.value = state.query;
+    if (state.kind && typeof root.querySelectorAll === 'function') {
+      for (const b of root.querySelectorAll('[data-sw-kind]')) b.setAttribute('aria-pressed', b.dataset.swKind === state.kind ? 'true' : 'false');
+    }
 
     // Gỡ panel (đổi tab con, vẽ lại, rời trang): nhớ chữ đang gõ; việc tải lên vẫn chạy tiếp ở cấp module.
     ctx.cleanup(() => {
       alive = false;
       if (live === view) live = null;
       if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+      if (ytJobId) watchYtBackground(ytJobId); // rời trang giữa lúc tải YouTube: vẫn báo khi xong
       const yt = $('[data-sw-yt-url]');
       const q = $('[data-sw-yt-quality]');
       const wt = $('[data-sw-writing-title]');
@@ -709,7 +916,7 @@
       });
     }
 
-    // ---- Trash banner ----
+    // ---- Thùng rác ----
     // Gộp bản nhớ chung (tab khác vừa xoá) với bản trong trang (khi localStorage bị chặn), mới nhất trước.
     function knownTrash() {
       const seen = new Set();
@@ -717,12 +924,39 @@
         .filter((x) => !seen.has(x.token) && seen.add(x.token))
         .sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
     }
+    // Bộ máy có danh sách thùng rác thì lấy đó (mọi trình duyệt đều thấy); không thì dùng bản nhớ trên máy này.
+    function trashItems() {
+      if (Array.isArray(state.trashServer)) {
+        return state.trashServer.map((x) => ({
+          id: String(x.exam_id || ''),
+          title: String(x.title || x.exam_id || ''),
+          token: String(x.token),
+          at: Date.parse(x.deleted_at) || 0,
+          daysLeft: x.days_left == null || !Number.isFinite(Number(x.days_left)) ? null : Number(x.days_left),
+        }));
+      }
+      return knownTrash();
+    }
     function setTrash(list) {
       state.trash = list;
       trashStore.save(list);
       renderTrash();
     }
-    // Tab khác vừa xoá / khôi phục đề: cập nhật banner theo bản nhớ chung.
+    async function loadTrash() {
+      try {
+        const res = await TA.sw.api.get('/exams/trash');
+        if (!alive) return;
+        state.trashServer = res && Array.isArray(res.items)
+          ? res.items.filter((x) => x && typeof x.token === 'string' && x.token)
+          : null;
+      } catch (err) {
+        if (!alive) return;
+        if (err && err.status === 404) state.trashServer = null; // bộ máy bản cũ: giữ cách nhớ cục bộ
+        // lỗi khác (bộ máy đang khởi động): giữ danh sách đã có
+      }
+      renderTrash();
+    }
+    // Tab khác vừa xoá / khôi phục đề: cập nhật theo bản nhớ chung.
     const onStorage = (e) => {
       if (!alive || (e && e.key && e.key !== TRASH_KEY)) return;
       state.trash = trashStore.load();
@@ -733,27 +967,34 @@
       ctx.cleanup(() => window.removeEventListener('storage', onStorage));
     }
 
+    // Một dòng nhỏ "Đã xoá N đề, giữ 7 ngày"; bấm mở ra danh sách có nút Khôi phục cho từng đề.
+    let trashSig = '';
     function renderTrash() {
       const box = $('[data-sw-trash-banner]');
       if (!box) return;
-      const shown = state.trash.filter((x) => !trashHidden.has(x.token));
+      const shown = trashItems();
       if (!shown.length) {
         box.hidden = true;
         box.innerHTML = '';
+        trashSig = '';
         return;
       }
+      const markup = String(html`
+        <details class="sw-trash" data-sw-trash-details${TA.h.attr('open', state.trashOpen)}>
+          <summary class="small">${TA.icon('trash', { size: 14 })}Đã xoá ${shown.length} đề, giữ 7 ngày</summary>
+          <ul class="sw-trash__list">
+            ${shown.map((item) => html`
+              <li class="sw-trash__item" data-sw-trash-item="${item.token}">
+                <span class="small sw-trash__name"><strong>${item.title}</strong>${item.daysLeft == null ? '' : html` <span class="xs muted">· ${item.daysLeft < 1 ? 'còn dưới 1 ngày' : `còn ${item.daysLeft} ngày`}</span>`}</span>
+                <button type="button" class="btn btn--sm" data-sw-restore="${item.token}">${TA.icon('undo')}Khôi phục</button>
+              </li>`)}
+          </ul>
+        </details>`);
       box.hidden = false;
-      box.innerHTML = String(html`
-        <div class="stack-sm">
-          ${shown.map((item) => html`
-            <div class="row-wrap sw-trash-banner__inner" data-sw-trash-item="${item.token}">
-              <span class="small">Đã chuyển đề <strong>${item.title}</strong> vào thùng rác. Các bài đã làm vẫn được giữ lại; có thể khôi phục trong 7 ngày (Đóng chỉ ẩn thông báo này, đề vẫn trong thùng rác).</span>
-              <div class="row-wrap">
-                <button type="button" class="btn btn--primary btn--sm" data-sw-restore="${item.token}">${TA.icon('undo')}Khôi phục</button>
-                <button type="button" class="btn btn--ghost btn--sm" data-sw-trash-dismiss="${item.token}">Đóng</button>
-              </div>
-            </div>`)}
-        </div>`);
+      if (markup !== trashSig) { // không vẽ lại khi không đổi: danh sách đang mở và tiêu điểm giữ nguyên
+        box.innerHTML = markup;
+        trashSig = markup;
+      }
     }
 
     // ---- Luyện nối tiếp: chế độ chọn ----
@@ -805,7 +1046,7 @@
       }
 
       syncPick();
-      const shown = filterExams(state.exams, { kind: state.kind, query: state.query });
+      const shown = readyFirst(filterExams(state.exams, { kind: state.kind, query: state.query }));
       if (countEl) {
         countEl.textContent = shown.length === state.exams.length
           ? `${state.exams.length} đề`
@@ -813,7 +1054,7 @@
       }
 
       const hintEl = $('[data-sw-lib-hint]');
-      if (hintEl) hintEl.hidden = !state.exams.some((e) => e.ready);
+      if (hintEl) hintEl.hidden = pick.on || !state.exams.some((e) => e.ready); // đang chọn đề thì hai nút Làm bài / Luyện câu ẩn, dòng giải thích cũng ẩn
 
       if (!state.exams.length) {
         openAdd();
@@ -834,14 +1075,88 @@
         return;
       }
 
-      slot.innerHTML = String(html`
-        <ul class="sw-exam-list" data-sw-exam-list>
-          ${shown.map((e) => renderExamCard(e, state))}
-        </ul>`);
+      if (!patchCards(slot, shown)) {
+        cardSigs.clear();
+        const cards = shown.map((e) => { const h = renderExamCard(e, state); cardSigs.set(e.id, String(h)); return h; });
+        slot.innerHTML = String(html`
+          <ul class="sw-exam-list" data-sw-exam-list>
+            ${cards}
+          </ul>`);
+      }
 
       if (state.renamingId) {
         const inp = slot.querySelector('[data-sw-rename-input]');
-        if (inp) { inp.focus(); inp.select(); }
+        if (inp && (typeof document === 'undefined' || document.activeElement !== inp)) { inp.focus(); inp.select(); }
+      }
+    }
+
+    // thu-vien-4: làm mới (mỗi 3 giây khi có đề đang tách) chỉ thay thẻ nào đổi. Thẻ không đổi giữ nguyên nên menu Khác,
+    // khối gập đang mở và tiêu điểm bàn phím không mất; thẻ có đổi thì mang theo menu/khối đang mở và tiêu điểm sang thẻ mới.
+    const cardSigs = new Map(); // mã đề → HTML đã vẽ lần trước
+    function patchCards(slot, shown) {
+      const ul = slot && typeof slot.querySelector === 'function' ? slot.querySelector('[data-sw-exam-list]') : null;
+      if (!ul || !ul.children || typeof document === 'undefined' || typeof document.createElement !== 'function') return false;
+      const tpl = document.createElement('template');
+      if (!tpl || !('content' in tpl)) return false;
+      const old = new Map();
+      for (const el of Array.from(ul.children)) old.set(el.getAttribute('data-exam-id'), el);
+      const active = document.activeElement;
+      const plan = shown.map((e) => {
+        const markup = String(renderExamCard(e, state));
+        const had = old.get(e.id);
+        if (had && cardSigs.get(e.id) === markup) return { id: e.id, node: had, fresh: false, markup };
+        tpl.innerHTML = markup;
+        const node = tpl.content.firstElementChild;
+        return { id: e.id, node, fresh: true, markup, had };
+      });
+      const wanted = new Set(shown.map((e) => e.id));
+      const restore = [];
+      for (const [id, el] of old) {
+        const step = plan.find((x) => x.id === id);
+        if (step && !step.fresh) continue;
+        if (step && step.fresh) restore.push({ step, ui: captureCardUi(el, active) });
+        el.remove();
+        if (!wanted.has(id)) cardSigs.delete(id);
+      }
+      let ref = ul.firstElementChild;
+      for (const step of plan) {
+        if (step.node === ref) ref = ref.nextElementSibling;
+        else ul.insertBefore(step.node, ref);
+        cardSigs.set(step.id, step.markup);
+      }
+      for (const r of restore) applyCardUi(r.step.node, r.ui);
+      return true;
+    }
+
+    /** Điều người học đang mở trong một thẻ: menu Khác, khối gập, nút giữ tiêu điểm. */
+    function captureCardUi(card, active) {
+      const ui = { menu: '', details: [], focus: null };
+      const menu = card.querySelector('.menu:not([hidden])');
+      if (menu) ui.menu = menu.id;
+      for (const d of Array.from(card.querySelectorAll('details[data-sw-mark-help][open]'))) ui.details.push(d.getAttribute('data-sw-mark-help'));
+      if (active && card.contains(active)) {
+        const attr = Array.from(active.attributes || []).find((a) => a.name.startsWith('data-') && a.name !== 'data-exam-id');
+        if (attr) ui.focus = { name: attr.name, value: attr.value };
+        else if (active.tagName === 'SUMMARY') ui.focus = { summary: Array.from(card.querySelectorAll('summary')).indexOf(active) };
+      }
+      return ui;
+    }
+
+    function applyCardUi(card, ui) {
+      if (ui.menu) {
+        const menu = Array.from(card.querySelectorAll('.menu')).find((m) => m.id === ui.menu);
+        const toggle = Array.from(card.querySelectorAll('[data-menu-toggle]')).find((t) => t.getAttribute('aria-controls') === ui.menu);
+        if (menu && toggle) { menu.hidden = false; toggle.setAttribute('aria-expanded', 'true'); }
+      }
+      for (const key of ui.details) {
+        const d = Array.from(card.querySelectorAll('details[data-sw-mark-help]')).find((x) => x.getAttribute('data-sw-mark-help') === key);
+        if (d) d.open = true;
+      }
+      if (ui.focus) {
+        let target = null;
+        if (ui.focus.name) target = Array.from(card.querySelectorAll('*')).find((x) => x.getAttribute(ui.focus.name) === ui.focus.value && !x.disabled);
+        else if (ui.focus.summary >= 0) target = card.querySelectorAll('summary')[ui.focus.summary];
+        if (target && typeof target.focus === 'function') target.focus({ preventScroll: true });
       }
     }
 
@@ -870,9 +1185,10 @@
         state.error = '';
         state.trash = knownTrash();
         renderTrash();
+        loadTrash();
         if (!state.renamingId) renderList();
         for (const id of state.openBoards) loadBoard(id);
-        if (state.exams.some((e) => e.split && e.split.state === 'running')) {
+        if (state.exams.some((e) => e.split && (e.split.state === 'running' || e.split.state === 'queued'))) {
           pollTimer = setTimeout(() => loadExams({ silent: true }), POLL_MS);
         }
       } catch (err) {
@@ -969,12 +1285,19 @@
       else setVideoStatus(errText(err, 'Tải video không thành công.'), 'error');
     };
 
+    /** Bắt đầu tải một video lên; trả true nếu đã bắt đầu. Đang tải việc khác thì nói rõ, không lặng lẽ bỏ qua. */
     function startVideoUpload(file) {
-      if (isBusy() || !file) return;
+      if (!file) return false;
+      if (isBusy()) {
+        TA.ui.toast(tasks.upload
+          ? `Đang tải video "${tasks.upload.name}" lên. Chờ tải xong rồi thêm video khác.`
+          : 'Đang tải đề từ YouTube. Chờ xong rồi thêm video khác.', { type: 'info' });
+        return false;
+      }
       const check = validateVideoFile(file, maxUploadMb);
       if (!check.ok) {
         setVideoStatus(check.error, 'error');
-        return;
+        return false;
       }
       if (videoWarnings) { videoWarnings.hidden = true; videoWarnings.innerHTML = ''; }
       if (videoResult) { videoResult.hidden = true; videoResult.innerHTML = ''; }
@@ -996,7 +1319,13 @@
       tasks.upload = task;
       paintUpload();
       up.promise.then((data) => endUpload(task, null, data), (err) => endUpload(task, err || new Error('')));
+      return true;
     }
+
+    // Thả nhiều tệp một lúc: Nhịp tải từng video một, nên nói rõ các tệp còn lại chưa được nhận
+    const noteExtraFiles = (first, count) => {
+      if (count > 1) TA.ui.toast(`Mỗi lần chỉ tải một video. Đang tải "${first.name}"; ${count - 1} tệp còn lại chưa được nhận, hãy thêm sau khi tải xong.`, { type: 'info', timeout: 8000 });
+    };
 
     if (videoInput) {
       const onChange = () => {
@@ -1020,8 +1349,8 @@
       const onDrop = (e) => {
         e.preventDefault();
         videoCard.classList.remove('is-dragging');
-        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (f) startVideoUpload(f);
+        const list = e.dataTransfer && e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+        if (list.length && startVideoUpload(list[0])) noteExtraFiles(list[0], list.length);
       };
       videoCard.addEventListener('dragenter', onDragOver);
       videoCard.addEventListener('dragover', onDragOver);
@@ -1189,7 +1518,10 @@
       tasks.ytSending = false;
       // Nhớ job_id ngay, kể cả khi đã rời panel: quay lại thì theo dõi tiếp, không mất dấu, không tạo lượt trùng.
       if (res && res.job_id) ytJobStore.save(res.job_id);
-      if (!live) return;
+      if (!live) {
+        if (res && res.job_id) watchYtBackground(res.job_id); // đã rời trang trong lúc gửi link: vẫn báo khi tải xong
+        return;
+      }
       if (res && res.job_id) live.watchYt(res.job_id);
       else live.ytSendFailed(null);
     }
@@ -1262,8 +1594,9 @@
       if (!files.length) return;
       openAdd();
       const first = files[0];
-      if (/^video\//.test(first.type || '') || /\.(mp4|webm|mov|mkv|m4v)$/i.test(first.name || '')) startVideoUpload(first);
-      else addWritingFiles(files);
+      if (/^video\//.test(first.type || '') || /\.(mp4|webm|mov|mkv|m4v)$/i.test(first.name || '')) {
+        if (startVideoUpload(first)) noteExtraFiles(first, files.length);
+      } else addWritingFiles(files);
     };
     if (typeof root.addEventListener === 'function') {
       root.addEventListener('dragover', onPageDragOver);
@@ -1431,6 +1764,7 @@
     // ---- Library filters & actions ----
     ctx.on('click', '[data-sw-kind]', (e, btn) => {
       state.kind = btn.dataset.swKind || '';
+      libFilter.kind = state.kind;
       for (const b of root.querySelectorAll('[data-sw-kind]')) {
         b.setAttribute('aria-pressed', b.dataset.swKind === state.kind ? 'true' : 'false');
       }
@@ -1439,8 +1773,20 @@
 
     ctx.on('input', '[data-sw-search]', (e, input) => {
       state.query = input.value || '';
+      libFilter.query = state.query;
       renderList();
     });
+
+    // Lối từ thông báo (vd. sau khi xuất gói đề): lọc đúng loại đề và tên đề đó
+    view.showFilter = (kind, query) => {
+      state.kind = kind || '';
+      state.query = query || '';
+      libFilter.kind = state.kind;
+      libFilter.query = state.query;
+      if (searchBox) searchBox.value = state.query;
+      for (const b of root.querySelectorAll('[data-sw-kind]')) b.setAttribute('aria-pressed', b.dataset.swKind === state.kind ? 'true' : 'false');
+      renderList();
+    };
 
     ctx.on('click', '[data-sw-refresh]', () => loadExams());
 
@@ -1482,12 +1828,24 @@
       setPick(false);
       focusPick('[data-sw-pick-toggle]');
     });
-    ctx.on('click', '[data-sw-pick-start]', () => {
+    ctx.on('click', '[data-sw-pick-start]', async () => {
       const byId = new Map(state.exams.map((e) => [e.id, e]));
       const queue = TA.swQueue.create(pick.sel.map((id) => byId.get(id)));
       if (!queue) {
         TA.ui.toast('Chọn ít nhất 2 đề sẵn sàng rồi bấm Bắt đầu.', { type: 'warn' });
         return;
+      }
+      // Đang có danh sách làm dở: danh sách mới sẽ thay nó, nên hỏi trước (bài đã nộp vẫn còn)
+      const cur = TA.swQueue.load();
+      const sum = cur ? TA.swQueue.summary(cur) : null;
+      if (sum && sum.left > 0 && TA.ui && typeof TA.ui.confirm === 'function') {
+        const ok = await TA.ui.confirm({
+          title: 'Thay danh sách đang làm?',
+          message: `Danh sách đang làm còn ${sum.left} đề chưa nộp (đã nộp ${sum.done} trên ${sum.total}). Bắt đầu danh sách mới sẽ thay danh sách đó. Các bài đã nộp vẫn còn trong Bài đã làm.`,
+          confirmLabel: 'Thay bằng danh sách mới',
+          cancelLabel: 'Giữ danh sách cũ',
+        });
+        if (!ok || !alive) return;
       }
       TA.swQueue.save(queue);
       pick.on = false;
@@ -1578,7 +1936,7 @@
       // Hỏi trước khi xoá (P0-2): bấm nhầm là mất đề khỏi thư viện
       const ok = await TA.ui.confirm({
         title: 'Xoá đề khỏi thư viện?',
-        message: `Đề "${title}" sẽ chuyển vào thùng rác và khôi phục được trong 7 ngày. Các bài đã làm vẫn được giữ.`,
+        message: deleteExamMessage({ ...(exam || {}), title }),
         confirmLabel: 'Xoá đề',
         danger: true,
       });
@@ -1586,14 +1944,23 @@
       btn.disabled = true;
       try {
         const res = await TA.sw.api.del('/exam', { query: { id: examId } });
+        // Bản đánh dấu dở của đề này trên máy không còn thuộc về ai: bỏ, kẻo chép đề khác cùng tên lại thấy mốc cũ
+        try { localStorage.removeItem(`nhip-sw-marker-draft:${examId}`); } catch { /* trình duyệt chặn: bỏ qua */ }
         if (!alive) return;
         const token = res && res.token ? String(res.token) : '';
         if (token) {
+          if (Array.isArray(state.trashServer)) {
+            state.trashServer = [{ token, title, exam_id: examId, deleted_at: new Date().toISOString(), days_left: 7 }, ...state.trashServer.filter((x) => x.token !== token)];
+          }
           setTrash([{ id: examId, title, token, at: Date.now() }, ...knownTrash().filter((x) => x.token !== token)]);
         } else {
           renderTrash();
         }
-        TA.ui.toast(`Đã xoá đề "${title}".`);
+        // Nút Khôi phục ngay trên thông báo: thanh thùng rác nằm đầu danh sách, đề ở cuối danh sách thì phải cuộn mới thấy
+        TA.ui.toast(`Đã xoá đề "${title}".`, token ? {
+          timeout: 9000,
+          action: { label: 'Khôi phục', run: () => (live && live.restore ? live.restore(token, title) : restoreAway(token, title)) },
+        } : undefined);
         await loadExams({ silent: true });
       } catch (err) {
         if (!alive) return;
@@ -1607,50 +1974,81 @@
       }
     });
 
-    ctx.on('click', '[data-sw-restore]', async (e, btn) => {
-      const token = btn.dataset.swRestore || (state.trash[0] && state.trash[0].token) || '';
-      const item = state.trash.find((x) => x.token === token);
-      if (!item) return;
-      btn.disabled = true;
+    async function doRestore(token, btn, knownTitle) {
+      const item = trashItems().find((x) => x.token === token);
+      if (!item && !knownTitle) return;
+      const title = (item && item.title) || knownTitle || '';
+      const dropToken = () => {
+        if (Array.isArray(state.trashServer)) state.trashServer = state.trashServer.filter((x) => x.token !== token);
+        setTrash(knownTrash().filter((x) => x.token !== token));
+      };
+      if (btn) btn.disabled = true;
       try {
-        await TA.sw.api.post('/exam/restore', { token: item.token });
-        if (!alive) return;
-        setTrash(knownTrash().filter((x) => x.token !== item.token));
-        TA.ui.toast(`Đã khôi phục đề "${item.title}".`);
+        const { msg } = await restoreOnServer(token, title);
+        if (!alive) { TA.ui.toast(msg); return; }
+        dropToken();
+        TA.ui.toast(msg);
         await loadExams({ silent: true });
       } catch (err) {
         if (!alive) return;
         if (err && err.status === 404) {
           // Đã khôi phục ở tab khác hoặc thùng rác đã được dọn: bỏ nút khôi phục chết.
-          setTrash(knownTrash().filter((x) => x.token !== item.token));
+          dropToken();
           TA.ui.toast((err && err.userMessage) || 'Không còn đề này trong thùng rác.', { type: 'error' });
           await loadExams({ silent: true });
           return;
         }
-        btn.disabled = false;
+        if (btn) btn.disabled = false;
         TA.ui.toast((err && (err.userMessage || err.message)) || 'Không khôi phục được đề.', { type: 'error' });
       }
+    }
+    view.restore = (token, title) => doRestore(token, null, title);
+
+    ctx.on('click', '[data-sw-restore]', (e, btn) => {
+      const first = trashItems()[0];
+      return doRestore(btn.dataset.swRestore || (first && first.token) || '', btn);
     });
 
-    ctx.on('click', '[data-sw-trash-dismiss]', (e, btn) => {
-      const token = btn.dataset.swTrashDismiss || '';
-      // Chỉ ẩn banner trong phiên này; giữ token trong trashStore để còn khôi phục được (P0-2)
-      if (token) trashHidden.add(token);
-      renderTrash();
-    });
+    ctx.on('toggle', '[data-sw-trash-details]', (e, details) => { state.trashOpen = Boolean(details.open); }, true);
 
     ctx.on('click', '[data-sw-export]', async (e, btn) => {
       const examId = btn.dataset.swExport;
+      const exam = state.exams.find((x) => x.id === examId);
+      // Xuất lại từ cùng video thì thay gói cũ (tên đã đổi trở về mặc định): hỏi trước
+      const packId = exam ? packIdFor(exam) : '';
+      const had = packId ? state.exams.find((x) => x.id === packId) : null;
+      if (had) {
+        const menu = btn.closest && btn.closest('.menu[id]');
+        const toggle = menu && root.querySelector(`[aria-controls="${menu.id}"]`);
+        if (toggle && typeof toggle.focus === 'function') toggle.focus();
+        const ok = await TA.ui.confirm({
+          title: 'Thay gói đề đã có?',
+          message: replacePackMessage(had.title),
+          confirmLabel: 'Xuất và thay',
+        });
+        if (!ok || !alive) return;
+      }
       btn.disabled = true;
       try {
         const res = await TA.sw.api.post('/exam/export', {}, { query: { id: examId } });
         if (!alive) return;
-        TA.ui.toast(`Đã xuất gói đề ${(res && res.pack_id) || ''}.`);
+        btn.disabled = false; // xuất xong thì bấm lại được (nút còn đó nếu danh sách không dựng lại)
         await loadExams({ silent: true });
+        const made = res && res.pack_id ? state.exams.find((x) => x.id === res.pack_id) : null;
+        const name = exportDoneName(res, made);
+        TA.ui.toast(`Đã thêm đề ${name} vào thư viện, ở mục Gói đề. Đề này nằm ngay trong Nhịp, không có tệp riêng để mang đi.`, {
+          timeout: 9000,
+          action: made ? { label: 'Xem đề', run: () => { if (live && live.showFilter) live.showFilter('pack', made.title); } } : undefined,
+        });
       } catch (err) {
         if (!alive) return;
         btn.disabled = false;
-        TA.ui.toast((err && (err.userMessage || err.message)) || 'Không xuất được gói đề.', { type: 'error' });
+        const missing = err && Array.isArray(err.errors) && err.errors.length;
+        TA.ui.toast(exportErrorText(err), {
+          type: 'error',
+          timeout: 12000,
+          action: missing ? { label: 'Mở trang đánh dấu', run: navTo(`/sw/marker/${encodeURIComponent(examId)}`) } : undefined,
+        });
       }
     });
 
@@ -1659,7 +2057,7 @@
       const splitBtn = [...root.querySelectorAll('[data-sw-split]')].find((el) => el.dataset.swSplit === examId);
       const exam = state.exams.find((x) => x.id === examId);
       const splitState = state.splitJobs.get(examId);
-      const isBusy = Boolean((exam && exam.split && exam.split.state === 'running') || (splitState && splitState.running));
+      const isBusy = Boolean((exam && exam.split && (exam.split.state === 'running' || exam.split.state === 'queued')) || (splitState && splitState.running));
       if (splitBtn) splitBtn.disabled = isBusy;
       if (!box) return false;
       const hasMsg = Boolean(splitState && splitState.message);
@@ -1705,9 +2103,18 @@
     });
   }
 
+  // Tải lại trang (hoặc mở Nhịp ở trang khác) khi lượt tải YouTube còn chạy: theo dõi tiếp và báo khi xong
+  if (TA.sw && TA.sw.enabled) {
+    const pendingYt = ytJobStore.load();
+    if (pendingYt) watchYtBackground(pendingYt, { silentLost: true });
+  }
+
   TA.swLibrary = {
+    watchYtBackground,
+    stopYtBackground,
     trashStore,
     filterExams,
+    readyFirst,
     examMeta,
     markVideoPrompt,
     mergeSplitResult,
@@ -1716,5 +2123,15 @@
     validateVideoFile,
     filterWritingFiles,
     uploadVideo,
+    runSplitJob,
+    problemLines,
+    autoSplitNote,
+    replacePackMessage,
+    exportDoneName,
+    deleteExamMessage,
+    packIdFor,
+    exportErrorText,
+    searchKey,
+    splitJobState: (examId) => tasks.splitJobs.get(examId) || null,
   };
 })(window.TA);

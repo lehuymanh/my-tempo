@@ -228,6 +228,9 @@ test('W3-V3 Bấm đúp/bấm ba vào nút chấm hoặc nút lật: cú bấm t
   // Bàn phím (detail 0) và bấm đơn vẫn chạy
   flipBtn({ detail: 0 });
   assert.equal(run.flipped, true);
+  gradeBtn({ detail: 0 }, b); // Enter dội ngay sau lật (dưới 350 ms) không chấm thay người học
+  assert.equal(run.idx, 1);
+  run.flippedAt -= 1000;
   gradeBtn({ detail: 0 }, b);
   assert.equal(run.idx, 2);
   assert.equal(s.reviewLog.length, 2);

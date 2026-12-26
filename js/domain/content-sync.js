@@ -61,15 +61,6 @@
     if (key && !state.contentIgnore.includes(key)) state.contentIgnore.push(key);
   }
 
-  /** Buổi còn chưa diễn ra: ngày sau hôm nay, hoặc hôm nay mà chưa tới giờ học. */
-  function upcoming(cs) {
-    const today = U.todayISO();
-    if (cs.date !== today) return cs.date > today;
-    const now = new Date();
-    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    return !!cs.time && cs.time > hhmm;
-  }
-
   function syncSession(state, cs, report) {
     const key = `s:${cs.id}`;
     if (ignored(state, key)) return null;
@@ -81,7 +72,7 @@
     }
     if (!s) {
       const id = idFor(state.sessions, 'ses', key);
-      s = TA.sessions.create(state, { ...(id ? { id } : {}), date: cs.date, status: upcoming(cs) ? 'planned' : 'done' });
+      s = TA.sessions.create(state, { ...(id ? { id } : {}), date: cs.date, status: TA.sessions.upcoming(cs) ? 'planned' : 'done' });
       report.sessionsAdded.push(cs.id);
     }
     if (s.contentHash !== cs.hash) {

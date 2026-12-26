@@ -9,6 +9,9 @@
   const U = TA.util;
   const V = TA.views;
 
+  /** Đề thi thử có điểm đang hiện (TA.exam.mocks bỏ điểm do lần luyện vài Part, làm từng câu bỏ dở ghi). */
+  const mocksOf = (state) => (TA.exam && TA.exam.mocks ? TA.exam.mocks(state) : TA.exercises.mocks(state));
+
   /** Ngày có làm Nói & Viết từ bản tóm tắt tải gần nhất; rỗng khi chưa có (file://, bộ máy chưa chạy). */
   function swActivityDays() {
     return TA.sw && typeof TA.sw.activityDays === 'function' ? TA.sw.activityDays() : [];
@@ -101,8 +104,8 @@
           ${d.sessionsDone ? html`<span class="stat__delta">${U.fmtNum(d.sessionsDone)} buổi học xong</span>` : ''}
         </div>
         <div class="stat">
-          <span class="stat__label">Thời gian học</span>
-          <span class="stat__value num">~${U.fmtNum(d.totalMinutes ?? 0)}<small> phút</small></span>
+          <span class="stat__label" title="Ước tính: thời gian ôn thẻ tính theo đồng hồ, các phần còn lại (bài tập, buổi lớp, Nói và Viết) tính theo số bài hoặc số câu đã làm.">Thời gian học (ước tính)</span>
+          <span class="stat__value num">${U.fmtNum(d.totalMinutes ?? 0)}<small> phút</small></span>
           ${d.journalEntries ? html`<span class="stat__delta">${U.fmtNum(d.journalEntries)} nhật ký tiếng Anh</span>` : ''}
         </div>
         <div class="stat">
@@ -145,7 +148,7 @@
               <div class="roi-item__title">${roi.title}</div>
               ${roi.reason ? html`<p class="small muted">${roi.reason}</p>` : ''}
               <div class="digest-roi__foot">
-                ${roi.minutes ? html`<span class="chip chip--outline">${TA.icon('clock')}~${Math.round(Number(roi.minutes))} phút</span>` : html`<span></span>`}
+                ${roi.minutes ? html`<span class="chip chip--outline">${TA.icon('clock')}khoảng ${Math.round(Number(roi.minutes))} phút</span>` : html`<span></span>`}
                 <a class="btn btn--sm${idx === 0 ? ' btn--primary' : ''}" href="${U.safeUrl(roi.href || '#/')}">${roi.cta || 'Bắt đầu'}</a>
               </div>
             </div>`)}</div>`
@@ -390,7 +393,7 @@
       const state = ctx.state;
       const today = U.todayISO();
       const st = state.settings;
-      const mocks = TA.exercises.mocks(state);
+      const mocks = mocksOf(state);
       const latest = TA.stats.latestScore(state);
       const ret = TA.srs.retention(state);
       const gain = latest && st.baselineScore ? latest.value - st.baselineScore : null;
@@ -465,7 +468,10 @@
 
           <section class="span-12 card">
             <div class="card__head"><h2 class="card__title">Nhịp học 26 tuần</h2><span class="card__hint">lượt ôn, từ mới, bài tập, buổi học</span></div>
-            <div class="chart-slot chart-slot--heat" data-chart="heat" style="overflow-x:auto"></div>
+            <div class="rhythm rhythm--wide"><div class="rhythm__row">
+              <div class="rhythm__map chart-slot chart-slot--heat" data-chart="heat"></div>
+              <div class="rhythm__sum" data-rhythm-sum>${TA.views.rhythm(TA.stats.rhythm(state, { weeks: 26, today, swDays }))}</div>
+            </div></div>
           </section>
 
           ${mocks.length ? html`<section class="span-12 card">
@@ -475,7 +481,7 @@
               <tbody>${mocks.map((m, i) => {
                 const t = TA.exercises.mockTotal(m);
                 const prev = i ? TA.exercises.mockTotal(mocks[i - 1]) : null;
-                return html`<tr data-edit="${m.id}" data-action="edit"><td>${U.fmtDate(m.date, 'numeric')}</td>
+                return html`<tr data-edit="${m.id}" data-action="edit"><td>${U.fmtDate(TA.exercises.mockTime(m).day, 'numeric')}</td>
                   <td class="td-main"><button type="button" class="link-btn" id="mock-${m.id}" style="color:inherit;font-size:inherit;font-weight:inherit;text-align:left">${m.title}</button></td>
                   <td class="r num" data-label="Listening"${attr('data-empty', m.listening == null)}>${m.listening ?? '—'}</td><td class="r num" data-label="Reading"${attr('data-empty', m.reading == null)}>${m.reading ?? '—'}</td><td class="r num" data-label="Tổng"><b>${t}</b></td>
                   <td class="r num" data-label="So với lần trước"${attr('data-empty', prev == null)}>${prev != null ? `${t - prev >= 0 ? '+' : ''}${t - prev}` : '—'}</td></tr>`;
@@ -486,9 +492,9 @@
     mount(root, ctx) {
       const state = ctx.state;
       const today = U.todayISO();
-      const mocks = TA.exercises.mocks(state);
-      const labels = mocks.map((m) => U.fmtDate(m.date, 'short'));
-      const tip = (i) => `${mocks[i].title} · ${U.fmtDate(mocks[i].date, 'numeric')}`;
+      const mocks = mocksOf(state);
+      const labels = mocks.map((m) => U.fmtDate(TA.exercises.mockTime(m).day, 'short'));
+      const tip = (i) => `${mocks[i].title} · ${U.fmtDate(TA.exercises.mockTime(mocks[i]).day, 'numeric')}`;
       const el = (k) => root.querySelector(`[data-chart="${k}"]`);
       if (el('total')) {
         ctx.cleanup(TA.viz.line(el('total'), {
@@ -523,6 +529,8 @@
         if (!el('heat')) return;
         if (heatOff) heatOff();
         heatOff = TA.viz.heatmap(el('heat'), { counts: TA.stats.activityByDay(state, swActivityDays()), weeks: 26, end: today, unit: 'hoạt động' });
+        const sum = root.querySelector('[data-rhythm-sum]');
+        if (sum) sum.innerHTML = String(TA.views.rhythm(TA.stats.rhythm(state, { weeks: 26, today, swDays: swActivityDays() })));
       };
       ctx.cleanup(() => { if (heatOff) heatOff(); });
       drawHeat();
@@ -541,7 +549,7 @@
           if (activeEl) activeEl.textContent = String(TA.stats.activeDays(state, 30, today, days));
           const streakEl = root.querySelector('[data-stat-streak]');
           if (streakEl) streakEl.textContent = String(TA.stats.streak(state, today, days));
-          if (days.length) drawHeat();
+          drawHeat();   // cả khi danh sách về rỗng (vừa xoá hết lượt Nói & Viết): bản đồ và tóm tắt không giữ ngày cũ
           const skillsEl = root.querySelector('[data-progress-skills]');
           if (skillsEl && TA.stats && typeof TA.stats.fourSkills === 'function') {
             swap(skillsEl, renderFourSkillsGrid(TA.stats.fourSkills(state, { swSummary, today }), true));
@@ -565,7 +573,7 @@
         }
         const text = TA.stats && typeof TA.stats.formatWeeklyDigestText === 'function'
           ? TA.stats.formatWeeklyDigestText(currentDigest)
-          : `Tổng kết 7 ngày gần nhất (${currentDigest.start} – ${currentDigest.end}): ${currentDigest.activeDays}/7 ngày, ~${currentDigest.totalMinutes} phút.`;
+          : `Tổng kết 7 ngày gần nhất (${currentDigest.start} – ${currentDigest.end}): ${currentDigest.activeDays}/7 ngày, khoảng ${currentDigest.totalMinutes} phút.`;
         const ok = await copyText(text);
         if (ok) TA.ui.toast('Đã sao chép tóm tắt tuần — bạn có thể dán hỏi trợ lý AI', { type: 'ok' });
         else TA.ui.toast('Không sao chép được tự động', { type: 'error' });

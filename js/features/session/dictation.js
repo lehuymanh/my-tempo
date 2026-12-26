@@ -77,6 +77,20 @@
   }
 
   /**
+   * Bài chép của buổi do bản cũ tạo nhầm: lời thoại cả đoạn nhưng tệp nghe là băng đọc câu hỏi của một câu. Chỉ nhận ra để
+   * báo người học tạo lại; không sửa hay xoá bản ghi nào. Trả về Set id bài chép.
+   */
+  function staleIds(state, s) {
+    const bad = new Set();
+    for (const ex of state.exercises.filter((e) => e.sessionId === s.id && (e.questions || []).length)) {
+      for (const x of E.staleSources(ex)) bad.add(E.signature(x.audio, x.texts));
+    }
+    if (!bad.size) return new Set();
+    return new Set(TA.sessions.dictationsOf(state, s)
+      .filter((d) => bad.has(E.signature(d.media && d.media.path, (d.segments || []).map((x) => x.text)))).map((d) => d.id));
+  }
+
+  /**
    * Tạo bài chép của người học từ một nguồn: { rec, refined } hoặc { error }. deps (cho kiểm thử): { readDuration, decodePcm, canDecode }.
    */
   async function createFrom(sessionId, exId, key, deps = {}) {
@@ -117,7 +131,7 @@
     return { rec, refined };
   }
 
-  function item(state, d) {
+  function item(state, d, stale) {
     const p = E.progressOf(d);
     const due = D.dueSegments(state).filter((x) => x.dictation.id === d.id).length;
     const tts = d.media && d.media.kind === 'tts';
@@ -131,7 +145,9 @@
             <span>${(d.segments || []).length} câu</span>
             <span>· ${p.done}/${p.total} câu đạt</span>
             ${due ? html`<span class="chip chip--warn">${due} câu đến hạn</span>` : ''}
+            ${stale ? html`<span class="chip chip--warn">Nghe nhầm băng</span>` : ''}
           </div>
+          ${stale ? html`<p class="xs muted" style="margin-top:6px">Bài này tạo từ phiên bản cũ, tệp nghe là lời đọc câu hỏi chứ không phải đoạn hội thoại. Tạo lại bài ở dưới rồi xoá bài này.</p>` : ''}
           <div style="margin-top:8px;max-width:280px">${V.meter(p.done, p.total || 1, { thin: true, label: 'Số câu đạt' })}</div>
         </div>
       </div>
@@ -142,6 +158,41 @@
     </article>`;
   }
 
+  const attr = (name, on) => (on ? TA.h.raw(` ${name}`) : '');
+  /** Nhóm đang mở của danh sách tạo bài (giữ qua lần vẽ lại, mất khi tải lại trang). */
+  const openGroups = new Set();
+
+  /** Gom theo bài nghe (đề), trong bài chia theo Part: [{ ex, items, parts: [{ part, items }] }]. */
+  function groupByExercise(cands) {
+    const out = [];
+    for (const c of cands) {
+      let g = out.find((x) => x.ex === c.ex);
+      if (!g) { g = { ex: c.ex, items: [], parts: [] }; out.push(g); }
+      g.items.push(c);
+      let pt = g.parts.find((x) => x.part === (c.src.part || ''));
+      if (!pt) { pt = { part: c.src.part || '', items: [] }; g.parts.push(pt); }
+      pt.items.push(c);
+    }
+    for (const g of out) g.parts.sort((a, b) => String(a.part).localeCompare(String(b.part)));
+    return out;
+  }
+
+  /** Tên dòng không lặp tên đề (đề đã là tiêu đề của nhóm). */
+  const shortTitle = (ex, src) => {
+    const tail = ` · ${ex.title || 'Bài nghe'}`;
+    return src.title.endsWith(tail) && src.title.length > tail.length ? src.title.slice(0, -tail.length) : src.title;
+  };
+
+  function candRow(ex, src, idx, exists) {
+    return html`<li class="dict-cand">
+      <div style="flex:1;min-width:0">
+        <div class="small" style="font-weight:600">${shortTitle(ex, src)}</div>
+        <div class="xs muted truncate">${audioLabel(src.audio)}${src.transcripts.length > 1 ? ` · ${src.transcripts.length} lời thoại` : ''}</div>
+      </div>
+      <button type="button" class="btn btn--sm${exists ? '' : ' btn--primary'}" data-create-dict="${ex.id}|${String(src.audio || '').startsWith('data:') ? `#${idx}` : src.key}"${exists ? TA.h.raw(' disabled') : ''}>${exists ? 'Đã tạo' : html`${TA.icon('plus')}Tạo bài chép`}</button>
+    </li>`;
+  }
+
   TA.registry.sessionSection({
     id: 'dictation', label: 'Chép chính tả', icon: 'headphones', order: 45,
     count: (state, s) => TA.sessions.dictationsOf(state, s).length,
@@ -149,20 +200,21 @@
       const list = TA.sessions.dictationsOf(state, s);
       const cands = candidates(state, s);
       const decode = canDecode();
+      const bad = staleIds(state, s);
       return html`<div class="stack" style="gap:16px">
         <p class="small muted" style="max-width:62ch">Nghe từng câu rồi gõ lại, so từng từ: luyện tách dòng âm thành từ, nghe dạng yếu và nối âm. Câu chưa đạt quay lại sau vài câu và vào hàng ôn hôm sau.</p>
         <div class="row-wrap"><a class="btn btn--sm" href="#/dictation/new?session=${s.id}">${TA.icon('plus')}Tạo từ video và phụ đề</a></div>
-        ${list.length ? html`<div class="stack-sm">${list.map((d) => item(state, d))}</div>`
+        ${list.length ? html`<div class="stack-sm">${list.map((d) => item(state, d, bad.has(d.id)))}</div>`
           : V.empty({ icon: 'headphones', title: 'Buổi này chưa có bài chép chính tả', text: cands.length ? 'Tạo bài chép từ bài nghe của buổi ở bên dưới.' : 'Bài nghe có tệp âm thanh kèm lời thoại sẽ hiện ở đây để tạo bài chép. Trợ lý cũng soạn được bài chép từ tài liệu lớp.' })}
         ${cands.length ? html`<section class="card card--flat card--pad-sm">
           <h3 class="section-title" style="margin-bottom:10px">Tạo bài chép từ bài nghe</h3>
-          <ul class="dict-cands">${cands.map(({ ex, src, idx, exists }) => html`<li class="dict-cand">
-            <div style="flex:1;min-width:0">
-              <div class="small" style="font-weight:600">${src.title}</div>
-              <div class="xs muted truncate">${src.part ? `Part ${src.part} · ` : ''}${audioLabel(src.audio)}${src.transcripts.length > 1 ? ` · ${src.transcripts.length} lời thoại` : ''}</div>
-            </div>
-            <button type="button" class="btn btn--sm${exists ? '' : ' btn--primary'}" data-create-dict="${ex.id}|${String(src.audio || '').startsWith('data:') ? `#${idx}` : src.key}"${exists ? TA.h.raw(' disabled') : ''}>${exists ? 'Đã tạo' : html`${TA.icon('plus')}Tạo bài chép`}</button>
-          </li>`)}</ul>
+          ${groupByExercise(cands).map((grp, gi, all) => html`<details class="dict-group" data-group="${grp.ex.id}"${attr('open', all.length === 1 || openGroups.has(grp.ex.id))}>
+            <summary><span class="dict-group__name">${grp.ex.title || 'Bài nghe'}</span><span class="xs muted">${grp.items.length} bài${grp.items.some((c) => c.exists) ? ` · đã tạo ${grp.items.filter((c) => c.exists).length}` : ''}</span></summary>
+            ${grp.parts.map((pt) => html`<div class="dict-group__part">
+              ${pt.part ? html`<h4 class="xs muted dict-group__head">Part ${pt.part} · ${pt.items.length} bài</h4>` : ''}
+              <ul class="dict-cands">${pt.items.map(({ ex, src, idx, exists }) => candRow(ex, src, idx, exists))}</ul>
+            </div>`)}
+          </details>`)}
           <p class="xs muted" style="margin-top:10px">${decode
             ? 'Mốc câu đặt theo khoảng lặng của tệp (tệp dưới 10 phút); lệch thì chỉnh bằng “Đánh dấu câu” trong bài.'
             : 'Mở bằng index.html: mốc câu ước lượng theo độ dài lời thoại. Nghe thử, lệch thì chỉnh bằng “Đánh dấu câu” trong bài (mở bằng biểu tượng Nhịp TOEIC để tự tách theo khoảng lặng).'}</p>
@@ -170,6 +222,11 @@
       </div>`;
     },
     mount(root, ctx, s) {
+      root.addEventListener('toggle', (e) => {
+        const d = e.target && e.target.closest ? e.target.closest('details[data-group]') : null;
+        if (!d) return;
+        if (d.open) openGroups.add(d.dataset.group); else openGroups.delete(d.dataset.group);
+      }, true);
       ctx.on('click', '[data-create-dict]', async (e, b) => {
         const raw = b.dataset.createDict;
         const cut = raw.indexOf('|');
@@ -207,5 +264,5 @@
     },
   });
 
-  TA.dictationSession = { candidates, createFrom, readDuration, decodePcm, canDecode, MAX_DECODE };
+  TA.dictationSession = { candidates, staleIds, groupByExercise, createFrom, readDuration, decodePcm, canDecode, MAX_DECODE };
 })(window.TA);

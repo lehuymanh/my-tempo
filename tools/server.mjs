@@ -1213,6 +1213,8 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     }
     const d = r.json && r.json.detail;
     if (r.status >= 400 && r.status < 500 && d && typeof d === 'object' && typeof d.code === 'string' && typeof d.message === 'string') return reply(r.status === 499 ? 409 : r.status, d.code, d.message);
+    // Tuyến chưa có: bộ máy đang chạy là bản cũ hơn máy chủ (tiến trình còn lại từ trước khi cập nhật)
+    if (r.status === 404 || r.status === 405) return reply(502, 'engine_outdated', 'Bộ máy Nói & Viết đang chạy là bản cũ. Đóng Nhịp rồi mở lại.');
     if (r.status >= 400 && r.status < 500) return reply(400, 'bad_request', 'Yêu cầu chép lời thoại không hợp lệ.');
     log(`[nhip] chép lời thoại: bộ máy trả ${r.status}`);
     return reply(502, 'engine_error', 'Bộ máy Nói & Viết gặp lỗi khi chép. Thử lại sau.');

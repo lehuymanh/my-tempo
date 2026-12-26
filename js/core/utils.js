@@ -67,6 +67,12 @@
       default: return `${DOW_LONG[d.getDay()]}, ${dd}/${mm}/${yy}`;
     }
   }
+  /** Ngày giờ một kiểu duy nhất: dd/mm/yyyy hh:mm (giờ máy). Nhận ISO, Date hoặc mili giây; không đọc được thì ''. */
+  function fmtDateTime(v) {
+    const d = v instanceof Date ? v : new Date(v);
+    if (v == null || v === '' || Number.isNaN(d.getTime())) return '';
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
   function monthLabel(year, month) { return `Tháng ${month + 1}, ${year}`; }
 
   function relativeDay(iso, today = todayISO()) {
@@ -237,7 +243,7 @@
   TA.util = {
     DOW_SHORT, DOW_LONG,
     toISO, todayISO, parseISO, isISODate, addDays, diffDays, startOfWeek, monthMatrix,
-    dow, dowShort, dowLong, fmtDate, monthLabel, relativeDay, greeting,
+    dow, dowShort, dowLong, fmtDate, fmtDateTime, monthLabel, relativeDay, greeting,
     fmtNum, pct, fmtPct, clamp, fmtBytes, fmtInterval,
     uid, groupBy, sortBy, shuffle, sum, debounce, fold, download, readFileAsText,
     safeUrl, normalizeLink, mediaPath, MEDIA_EXT,

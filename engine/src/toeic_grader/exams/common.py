@@ -48,11 +48,69 @@ def load_schema(name: str) -> dict[str, Any]:
     return schema
 
 
+WRITING_QUESTIONS_TOTAL = 8
+
+
+def _question_count_problems(instance: object) -> list[str]:
+    """Plain Vietnamese about a Writing pack with too few or too many questions (else [])."""
+    items = instance.get("items") if isinstance(instance, dict) else None
+    if not isinstance(items, list) or len(items) == WRITING_QUESTIONS_TOTAL:
+        return []
+    seen: set[int] = set()
+    extra: list[str] = []
+    for item in items:
+        q = item.get("q") if isinstance(item, dict) else None
+        if isinstance(q, int) and 1 <= q <= WRITING_QUESTIONS_TOTAL and q not in seen:
+            seen.add(q)
+        elif isinstance(q, int) and q in seen:
+            extra.append(f"câu {q} (bị lặp)")
+        else:
+            extra.append(f"câu {q}" if isinstance(q, int) else "một câu không có số câu")
+    missing = [str(q) for q in range(1, WRITING_QUESTIONS_TOTAL + 1) if q not in seen]
+    out: list[str] = []
+    if missing:
+        out.append(
+            f"Đề mới có {len(seen)} trên {WRITING_QUESTIONS_TOTAL} câu, còn thiếu câu "
+            + ", ".join(missing)
+        )
+    if len(items) > WRITING_QUESTIONS_TOTAL and not missing:
+        out.append(
+            f"Đề có {len(items)} câu, nhiều hơn {WRITING_QUESTIONS_TOTAL}. "
+            f"Câu thừa: {', '.join(extra)}"
+        )
+    elif extra:
+        out.append(f"Câu thừa: {', '.join(extra)}")
+    return out
+
+
+def _plain_schema_error(err: Any, instance: object) -> tuple[str, str]:
+    """(where, message) of a schema error in words the learner can read."""
+    path = list(err.absolute_path)
+    where = "/".join(str(p) for p in path) or "(gốc)"
+    if err.validator == "minLength" and err.validator_value == 1:
+        return where, "đang để trống"
+    if err.validator in ("oneOf", "anyOf") and len(path) == 2 and path[0] == "items":
+        items = instance.get("items") if isinstance(instance, dict) else None
+        item = items[path[1]] if isinstance(items, list) and path[1] < len(items) else None
+        q = item.get("q") if isinstance(item, dict) else None
+        return where, f"câu {q}: dữ liệu chưa đúng dạng" if q else "dữ liệu chưa đúng dạng"
+    return where, err.message
+
+
 def schema_errors(instance: object, schema_name: str, report: ValidationReport) -> None:
     validator = Draft202012Validator(load_schema(schema_name))
+    count_problems = (
+        _question_count_problems(instance) if schema_name == "writing.schema.json" else []
+    )
+    report.errors.extend(count_problems)
     for err in sorted(validator.iter_errors(instance), key=lambda e: list(e.absolute_path)):
-        where = "/".join(str(p) for p in err.absolute_path) or "(gốc)"
-        report.error(where, err.message)
+        if count_problems and list(err.absolute_path)[:1] == ["items"]:
+            continue  # said once, plainly, above
+        where, message = _plain_schema_error(err, instance)
+        if where == "title":
+            report.errors.append(f"Tên đề {message}")
+        else:
+            report.error(where, message)
 
 
 def read_json(path: Path, report: ValidationReport) -> Any | None:

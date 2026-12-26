@@ -509,13 +509,13 @@ test('Lỗi 7b: remote.js xếp replaceAll/resetAll qua hàng đợi chain và k
   importStatus = 500;
   await assert.rejects(() => main.replaceAll(TA.store.defaults()));
   main.stash(st);
-  const ob1 = JSON.parse(storage.getItem('nhip-toeic:outbox') || 'null');
+  const ob1 = JSON.parse(storage.getItem(`nhip-toeic:outbox:${TA.remote.client}`) || 'null');
   assert.ok(ob1 && ob1.ops && ob1.ops.length > 0, 'replaceAll() lỗi không được xoá mất unacked');
 
   resetStatus = 500;
   await assert.rejects(() => main.resetAll(TA.store.defaults()));
   main.stash(st);
-  const ob2 = JSON.parse(storage.getItem('nhip-toeic:outbox') || 'null');
+  const ob2 = JSON.parse(storage.getItem(`nhip-toeic:outbox:${TA.remote.client}`) || 'null');
   assert.ok(ob2 && ob2.ops && ob2.ops.length > 0, 'resetAll() lỗi không được xoá mất unacked');
 });
 
@@ -898,7 +898,8 @@ test('Tinh gọn CSS: không còn rule [hidden] dư lặp lại ngoài css/base.
   assert.deepEqual(mwSel, ['.mw-fab[hidden], .mw-sel[hidden], .mw-pop[hidden]'], 'css/mw.css chỉ giữ rule được mw.test.mjs ghim');
 
   const swSel = hiddenSelectors(strip('css/sw.css'));
-  assert.deepEqual(swSel, ['.sw-mk-split-progress[hidden]'], 'css/sw.css chỉ giữ rule được sw-p6.test.mjs ghim');
+  // Rule thứ hai chỉ ĐỌC trạng thái ẩn (:not([hidden]) để nhận ra video đang hiện), không ghi đè [hidden] nên không phá rule gốc ở base.css
+  assert.deepEqual([...swSel].sort(), ['.sw-mk-split-progress[hidden]', '.sw-room:has(> .sw-video-stage:not([hidden])) .sw-room__stage'].sort(), 'css/sw.css chỉ giữ rule được sw-p6.test.mjs ghim và rule nhận ra video đang hiện');
 
   const pagesHidden = [...strip('css/pages.css').matchAll(/[^\n{}]*\[hidden\][^\n{}]*/g)].map((m) => m[0].trim());
   assert.deepEqual(pagesHidden, ['.note-preview:not([hidden])'], 'css/pages.css chỉ giữ .note-preview:not([hidden])');

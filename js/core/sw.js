@@ -118,7 +118,10 @@
       if (st === 'starting') {
         message = 'Bộ máy Nói & Viết đang khởi động, vui lòng chờ giây lát.';
       } else if (st === 'missing') {
-        message = 'Chưa cài bộ máy Nói & Viết (engine/.venv).';
+        message = 'Chưa cài bộ máy Nói & Viết.';
+        // Cách cài theo máy đang dùng (domain/sw.js nạp sau tệp này nhưng có mặt khi lỗi xảy ra), như phòng Writing
+        const hint = TA.sw && typeof TA.sw.engineInstallHint === 'function' ? TA.sw.engineInstallHint(message) : '';
+        if (hint) message += ` ${hint}`;
       } else if (st === 'error') {
         message = (engine && engine.message) || (obj && obj.error) || 'Bộ máy Nói & Viết gặp lỗi. Hãy mở lại Nhịp.';
       } else {
@@ -297,6 +300,7 @@
       state: (data && data.state) || 'error',
       message: String((data && data.message) || ''),
       version: String((data && data.version) || ''),
+      ...(data && typeof data.detail === 'string' && data.detail ? { detail: data.detail } : {}),   // chi tiết kỹ thuật khi lỗi (trang hiện mục gập)
     };
   }
 

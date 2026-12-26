@@ -131,6 +131,29 @@ def test_mkv_other_codecs_rejected(tmp_path: Path):
     assert not list(exams.glob("*"))
 
 
+def test_finalize_keeps_the_original_title_in_source_json(tmp_path: Path):
+    exams = tmp_path / "exams"
+    work = tmp_path / "a.part"
+    shutil.copyfile(video_gen.webm_clip(), work)
+    result = importer.finalize_video(
+        exams,
+        work,
+        title="한국어 시험",
+        suffix=".webm",
+        source={"source": "upload", "original_name": "한국어 시험.webm"},
+        max_minutes=60,
+    )
+    meta = json.loads((result.folder / "source.json").read_text("utf-8"))
+    assert meta["title"] == "한국어 시험"
+
+
+def test_too_long_message_is_plain_and_keeps_the_numbers():
+    text = importer.too_long_message(95 * 60, 60)
+    assert "95 phút" in text and "60 phút" in text and "20 phút" in text
+    assert "config" not in text and "max_minutes" not in text
+    assert "cắt" in text
+
+
 def test_finalize_writes_source_json(tmp_path: Path):
     work = tmp_path / "a.part"
     shutil.copyfile(video_gen.webm_clip(), work)
@@ -493,7 +516,7 @@ def test_too_long_video_is_refused_before_downloading(tmp_path: Path, quality: s
     mgr = ImportJobs(tmp_path / "exams", max_minutes=60, ydl_factory=factory)
     info = _wait_for(mgr, mgr.submit(WATCH, quality), "error")
     assert "180 phút" in info["message"] and "60 phút" in info["message"]
-    assert "chưa tải" in info["message"]
+    assert "cắt video cho ngắn lại" in info["message"]
     assert factory.downloaded == 0
     assert info["downloaded_mb"] is None
     assert len(factory.calls) == 1  # 1080 does not fall back to 720 for a refusal

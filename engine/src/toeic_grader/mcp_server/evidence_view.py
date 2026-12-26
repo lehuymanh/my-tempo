@@ -17,7 +17,7 @@ from typing import Any
 from toeic_grader.exams.common import safe_child
 from toeic_grader.exams.writing import SPEC as WRITING_SPEC
 from toeic_grader.pipeline.content import PROMPT_TEXT_FIELDS
-from toeic_grader.sessions import SessionNotFound
+from toeic_grader.sessions import SessionNotFound, SessionStore
 from toeic_grader.writing_sessions import WritingStore
 
 DROP_TOP = {"tools", "config", "stage_seconds", "metric_definitions", "session_id"}
@@ -90,10 +90,19 @@ def prompt_materials(snapshot: dict[str, Any], q: int) -> dict[str, Any]:
 
 
 def image_files(
-    snapshot: dict[str, Any], q: int, exam_folder: Path | None
+    snapshot: dict[str, Any],
+    q: int,
+    exam_folder: Path | None,
+    *,
+    sessions: SessionStore | None = None,
+    session_id: str | None = None,
 ) -> list[tuple[str, Path]]:
-    """(label, path) of the images to show with question q; missing files are skipped."""
-    if exam_folder is None:
+    """(label, path) of the images to show with question q; missing files are skipped.
+
+    The copy kept with the session comes first (it stays after the exam leaves the library); the
+    exam in the library is the second choice."""
+    kept = sessions is not None and session_id is not None
+    if exam_folder is None and not kept:
         return []
     kind = snapshot.get("kind")
     wanted: list[tuple[str, str]] = []
@@ -107,7 +116,14 @@ def image_files(
             wanted.append(("document", name))
     out = []
     for label, name in wanted:
-        path = safe_child(exam_folder, str(name))
+        path: Path | None = None
+        if sessions is not None and session_id is not None:
+            try:
+                path = sessions.media_path(session_id, str(name))
+            except SessionNotFound:
+                path = None
+        if (path is None or not path.is_file()) and exam_folder is not None:
+            path = safe_child(exam_folder, str(name))
         if path is not None and path.is_file():
             out.append((label, path))
     return out

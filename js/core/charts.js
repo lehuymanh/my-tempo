@@ -228,9 +228,9 @@
     return responsive(el, (W) => {
       const labelW = 26, top = 18;
       const raw = Math.floor((W - labelW) / weeks);
-      const gap = raw >= 18 ? 4 : raw >= 12 ? 3 : 2;   // 26 tuần trên điện thoại: khoảng hở 2 px để cả tuần cuối còn nằm trong khung
-      const cell = Math.max(7, Math.min(22, raw - gap));
-      const rx = cell >= 16 ? 4 : 3;
+      const gap = raw >= 18 ? 4 : raw >= 12 ? 3 : raw >= 9 ? 2 : 1;   // 26 tuần trên điện thoại: khoảng hở 1–2 px để cả tuần cuối còn nằm trong khung (màn 320 px: ô 6 px)
+      const cell = Math.max(5, Math.min(22, raw - gap));
+      const rx = cell >= 16 ? 4 : cell >= 7 ? 3 : 2;
       const start = U.addDays(U.startOfWeek(end), -(weeks - 1) * 7);
       // Thang màu theo ngày nhiều nhất trong khung đang vẽ: ngày bận nhất luôn đậm nhất
       const max = Math.max(1, ...Object.entries(counts).filter(([d]) => d >= start && d <= end).map(([, v]) => v || 0));
@@ -242,15 +242,19 @@
       ['T2', '', 'T4', '', 'T6', '', ''].forEach((lb, r) => {
         if (lb) s += `<text x="0" y="${top + r * (cell + gap) + Math.round(cell / 2) + 4}" font-size="12" fill="var(--ink-3)">${lb}</text>`;
       });
-      let lastMonth = -1, lastLabelX = -99;
+      let lastMonth = -1, labelEnd = -99;
       for (let c = 0; c < weeks; c++) {
         const wkStart = U.addDays(start, c * 7);
         const m = U.parseISO(wkStart).getMonth();
         if (m !== lastMonth) {
-          // Chữ 12 px "Th12" rộng ~30 px: bỏ nhãn sát nhãn trước (hai tuần đầu thường thuộc hai tháng) để không chồng chữ
+          // Chữ 12 px đo thật: "Th12" 27,5 px, "Th9" 23 px. Bỏ nhãn sát nhãn trước (hai tuần đầu thường thuộc hai tháng) để không chồng chữ
+          const tw = m > 8 ? 28 : 24;
           const lx = labelW + c * (cell + gap);
-          if (c < weeks - 1 && lx - lastLabelX >= 32) { lastLabelX = lx; s += `<text x="${lx}" y="12" font-size="12" fill="var(--ink-3)">Th${m + 1}</text>`; }
-          lastMonth = m;
+          // Nhãn bị bỏ vì thiếu chỗ thì chưa tính là đã vẽ: cột kế vẫn thuộc tháng đó và vẽ lại, không mất tên tháng
+          // Sát mép phải thì canh về mép: để tràn, "Th12" bị cắt còn "Th1", đọc ra tháng 1
+          const cut = lx + tw > w;
+          const at = cut ? w - tw : lx;
+          if (c < weeks - 1 && at >= labelEnd + 4) { labelEnd = at + tw; lastMonth = m; s += `<text x="${cut ? w : lx}" y="12" font-size="12"${cut ? ' text-anchor="end"' : ''} fill="var(--ink-3)">Th${m + 1}</text>`; }
         }
         for (let r = 0; r < 7; r++) {
           const iso = U.addDays(wkStart, r);

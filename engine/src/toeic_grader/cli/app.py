@@ -101,7 +101,17 @@ def _install_sample_exams(exams_dir: Path) -> list[str]:
     copied: list[str] = []
     for entry in source.iterdir():
         target = exams_dir / entry.name
-        if not entry.is_dir() or target.exists():
+        if not entry.is_dir():
+            continue
+        if target.exists():
+            if (target / "writing.json").is_file():  # an older version let the sample be damaged
+                from toeic_grader.exams import writing_import
+
+                try:
+                    if writing_import.restore_sample(target):
+                        copied.append(f"{entry.name} (đã khôi phục bản gốc)")
+                except (OSError, ValueError):
+                    pass
             continue
         with resources.as_file(entry) as src_path:
             shutil.copytree(src_path, target)

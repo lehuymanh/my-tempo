@@ -1,8 +1,8 @@
 /**
  * Màn xem lại & chấm điểm rubric Speaking (#/sw/review/:id):
- * - Tổng kết phiên, khoảng điểm 0–200 & cấp ETS, 3 việc nên luyện nhất, kế hoạch 7 ngày.
+ * - Tổng kết phiên, khoảng điểm 0–200 & cấp ETS, việc nên luyện nhất, kế hoạch 7 ngày.
  * - Khối chấm điểm TA.swGrade (Claude Code tự động, MCP toeic-speaking, Claude API nếu bật).
- * - Chi tiết từng câu Q1–Q11: nghe bản ghi qua thanh phát dính đáy, đề bài, lời nhận dạng bấm được từng từ, số đo trôi chảy/phát âm,
+ * - Chi tiết từng câu 1–11: nghe bản ghi qua thanh phát dính đáy, đề bài, lời nhận dạng bấm được từng từ, số đo trôi chảy/phát âm,
  *   phản hồi âm vị ("Âm này đúng" / hoàn tác qua /phone-feedback), điểm rubric theo tiêu chí, nhận xét kèm mốc giây tua thẳng, bài mẫu và phân tích lại.
  */
 (function (TA) {
@@ -23,6 +23,17 @@
     const v = Number(dbfs);
     const word = v < MIC_QUIET_DBFS ? 'nhỏ' : v > MIC_LOUD_DBFS ? 'to' : 'vừa';
     return `${word} (${Math.round(v)} dBFS)`;
+  }
+
+  /** Chỉ chữ nhỏ / vừa / to cho người học; số dBFS để ở gợi ý khi rê chuột. */
+  function speechLevelWord(dbfs) {
+    const t = speechLevelText(dbfs);
+    return t ? t.split(' (')[0] : null;
+  }
+
+  /** Lý do của bộ máy bằng chữ thường ngày ("model âm vị" → "mô hình nhận biết âm"). */
+  function plainReason(reason) {
+    return String(reason == null ? '' : reason).replace(/model âm vị/gi, 'mô hình nhận biết âm').replace(/\.$/, '');
   }
 
   function fmt1(n) {
@@ -93,11 +104,22 @@
       </div>`;
   }
 
-  function renderPromptBlock(item, snapshot) {
+  // Tranh và tài liệu của câu được giữ cùng bài (từ bản 2.10): đề bị xoá khỏi thư viện vẫn xem được.
+  // Chỉ bài làm từ bản cũ, mà đề đã bị xoá, mới không còn ảnh. Video của đề thì không giữ cùng bài.
+  function mediaGone(what) {
+    return `Không hiện được ${what}. Có thể bài này làm từ bản cũ và đề đã bị xoá khỏi thư viện.`;
+  }
+  const VIDEO_GONE = 'Không phát được video của đề này. Video không được giữ cùng bài, nên chỉ xem lại được khi đề còn trong thư viện.';
+
+  /** Tranh hoặc tài liệu của câu, đọc từ chính bài làm (bộ máy tự lấy từ đề trong thư viện nếu là bài cũ). */
+  function sessionMediaUrl(sessionId, name) {
+    return TA.sw.api.url(`/sessions/${encodeURIComponent(sessionId)}/media`, { name });
+  }
+
+  function renderPromptBlock(item, snapshot, { videoGone = false, sessionId = '' } = {}) {
     if (!snapshot || !snapshot.data || !Array.isArray(snapshot.data.items)) return '';
     const srcItem = snapshot.data.items.find((x) => x && x.q === item.q);
     if (!srcItem) return '';
-    const examId = snapshot.exam_id;
 
     if (snapshot.kind === 'video') {
       const txt = srcItem.text || {};
@@ -107,11 +129,24 @@
         txt.question_text && html`<p class="small" lang="en"><strong>Câu hỏi:</strong> ${txt.question_text}</p>`,
       ].filter(Boolean);
       const hasImg = Boolean(srcItem.image);
-      if (!parts.length && !hasImg) return '';
+      if (!parts.length && !hasImg) {
+        // Đề video không kèm tranh hay chữ: chỉ còn đoạn đề trong video, cho xem lại đúng đoạn đó
+        const hasPlay = Array.isArray(srcItem.play) && srcItem.play.length;
+        if (!hasPlay) return '';
+        return html`
+          <div class="sw-rev-prompt">
+            <h4 class="sw-rev-subhead">Đề bài</h4>
+            ${videoGone
+              ? html`<p class="small muted" data-sw-rev-media-gone>${VIDEO_GONE}</p>`
+              : html`
+                <p class="small muted">Đề này không có tranh hay chữ kèm theo, chỉ có đoạn đề trong video.</p>
+                <div class="row-wrap"><button type="button" class="btn btn--sm" data-sw-vid-clip="prompt" data-sw-vid-q="${item.q}">${TA.icon('play')}Xem lại đề</button></div>`}
+          </div>`;
+      }
       return html`
         <div class="sw-rev-prompt" data-sel-ctx>
           <h4 class="sw-rev-subhead">Đề bài</h4>
-          ${hasImg ? html`<img class="sw-rev-img" src="${TA.sw.api.url('/exam/frame', { id: examId, q: item.q })}" alt="Ảnh đề câu ${item.q}" loading="lazy">` : ''}
+          ${hasImg ? html`<img class="sw-rev-img" src="${sessionMediaUrl(sessionId, srcItem.image)}" alt="Ảnh đề câu ${item.q}" data-sw-gone="ảnh đề câu ${item.q}" loading="lazy">` : ''}
           ${parts}
         </div>`;
     }
@@ -127,7 +162,7 @@
       return html`
         <div class="sw-rev-prompt">
           <h4 class="sw-rev-subhead">Đề bài</h4>
-          <img class="sw-rev-img" src="${TA.sw.api.url('/exam/media', { id: examId, name: srcItem.image })}" alt="Tranh câu ${item.q}" loading="lazy">
+          <img class="sw-rev-img" src="${sessionMediaUrl(sessionId, srcItem.image)}" alt="Tranh câu ${item.q}" data-sw-gone="tranh câu ${item.q}" loading="lazy">
         </div>`;
     }
     if (srcItem.task === 'respond_questions') {
@@ -147,7 +182,7 @@
           <h4 class="sw-rev-subhead">Đề bài</h4>
           ${srcItem.question_text ? html`<p class="small" lang="en" data-sel-ctx>${srcItem.question_text}</p>` : ''}
           ${withDoc && withDoc.document_image
-            ? html`<details><summary class="xs muted">Xem tài liệu đính kèm</summary><img class="sw-rev-img" src="${TA.sw.api.url('/exam/media', { id: examId, name: withDoc.document_image })}" alt="Tài liệu câu 8–10" loading="lazy"></details>`
+            ? html`<details><summary class="xs muted">Xem tài liệu đính kèm</summary><img class="sw-rev-img" src="${sessionMediaUrl(sessionId, withDoc.document_image)}" alt="Tài liệu câu 8-10" data-sw-gone="tài liệu câu 8-10" loading="lazy"></details>`
             : ''}
         </div>`;
     }
@@ -184,7 +219,7 @@
         </div>
 
         <details class="sw-feedback-details" open>
-          <summary>Nhận xét chi tiết theo rubric</summary>
+          <summary>Nhận xét chi tiết theo tiêu chí chấm</summary>
           <div class="stack-sm sw-feedback-body">
             ${strengths.length ? html`<p class="small"><strong>Điểm tốt:</strong> ${strengths.join('; ')}</p>` : ''}
             ${issues.length ? html`
@@ -260,7 +295,7 @@
         ${sc.label ? html`<p class="xs sw-warn-text">${sc.label}</p>` : ''}
         ${top.length ? html`
           <div class="sw-priorities">
-            <h3 class="sw-rev-subhead">3 việc nên luyện nhất</h3>
+            <h3 class="sw-rev-subhead">${top.length > 1 ? `${top.length} việc nên luyện nhất` : 'Việc nên luyện nhất'}</h3>
             <ol class="small">${top.map((p) => html`<li>${p}</li>`)}</ol>
           </div>` : ''}
         ${strengths.length ? html`
@@ -297,6 +332,8 @@
       let asr = null;   // mô hình nghe: lần phân tích đầu tiên phải tải về
       let wordStopTimer = null;
       let videoStopAt = null;
+      let videoSegs = [];     // các đoạn video còn lại sau đoạn đang phát
+      let videoGone = false;  // video của đề không còn (đề đã bị xoá khỏi thư viện)
       const actionToasts = [];
       let gradeHost = null;   // khối chấm điểm: mount một lần, giữ qua các lần vẽ lại
       let gradeHandle = null;
@@ -336,13 +373,41 @@
       if (videoEl) {
         const onTime = () => {
           if (videoStopAt !== null && videoEl.currentTime >= videoStopAt) {
+            const next = videoSegs.shift();
+            if (next) {
+              videoEl.currentTime = next[0];
+              videoStopAt = next[1];
+              return;
+            }
             videoEl.pause();
             videoStopAt = null;
           }
         };
         videoEl.addEventListener('timeupdate', onTime);
         ctx.cleanup(() => videoEl.removeEventListener('timeupdate', onTime));
+        // Video không mở được (đề đã xoá): bỏ khung phát chết, các nút xem lại đổi thành lời báo
+        const onVideoError = () => {
+          if (!alive || !videoEl.getAttribute('src')) return;
+          videoGone = true;
+          if (videoCard) videoCard.hidden = true;
+          if (session) renderItemsList();
+        };
+        videoEl.addEventListener('error', onVideoError);
+        ctx.cleanup(() => videoEl.removeEventListener('error', onVideoError));
       }
+
+      // Ảnh của đề không còn: thay ảnh hỏng bằng lời báo ngắn
+      const onImgError = (e) => {
+        const img = e.target;
+        if (!img || img.tagName !== 'IMG' || !img.classList || !img.classList.contains('sw-rev-img')) return;
+        const note = document.createElement('p');
+        note.className = 'small muted';
+        note.setAttribute('data-sw-rev-media-gone', '');
+        note.textContent = mediaGone(img.getAttribute('data-sw-gone') || 'ảnh này');
+        if (img.parentNode) img.parentNode.replaceChild(note, img);
+      };
+      root.addEventListener('error', onImgError, true);
+      ctx.cleanup(() => root.removeEventListener('error', onImgError, true));
 
       async function loadAudioFor(q) {
         if (!audioEl || !audioBar) return null;
@@ -359,8 +424,16 @@
         return audioEl;
       }
 
+      /** Dừng video đang phát để tiếng bản ghi không chồng lên. */
+      function stopVideo() {
+        videoStopAt = null;
+        videoSegs = [];
+        if (videoEl) { try { videoEl.pause(); } catch { /* ignore */ } }
+      }
+
       async function playAnswer(q, from = 0, duration = null) {
         if (wordStopTimer) { clearTimeout(wordStopTimer); wordStopTimer = null; }
+        stopVideo();
         const el = await loadAudioFor(q);
         if (!el) return;
         el.currentTime = Math.max(0, Number(from) || 0);
@@ -371,16 +444,25 @@
         }
       }
 
+      /** Phát lần lượt các đoạn video đã đánh dấu (một đoạn hay nhiều đoạn). */
       function playVideoClip(title, segments) {
-        if (!videoEl || !videoCard || !Array.isArray(segments) || !segments.length) return;
-        const [start, end] = segments[0];
+        if (!videoEl || !videoCard || !Array.isArray(segments)) return;
+        const segs = segments
+          .filter((r) => Array.isArray(r) && r.length >= 2)
+          .map((r) => [Number(r[0]), Number(r[1])])
+          .filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > a);
+        if (!segs.length) return;
+        if (wordStopTimer) { clearTimeout(wordStopTimer); wordStopTimer = null; }
+        if (audioEl) { try { audioEl.pause(); } catch { /* ignore */ } }
+        const [start, end] = segs[0];
+        videoSegs = segs.slice(1);
         videoCard.hidden = false;
         if (videoTitle) videoTitle.textContent = title;
         videoEl.currentTime = start;
         videoStopAt = end;
         const p = videoEl.play();
         if (p && typeof p.catch === 'function') p.catch(() => {});
-        if (typeof videoCard.scrollIntoView === 'function') videoCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (typeof videoCard.scrollIntoView === 'function') videoCard.scrollIntoView({ behavior: TA.motion && typeof TA.motion.scrollBehavior === 'function' ? TA.motion.scrollBehavior() : 'auto', block: 'nearest' });
       }
 
       function activePhoneFlags(summary, q) {
@@ -430,7 +512,7 @@
         const level = summary.phone_level || {};
         if (!level.status || level.status === 'absent') return '';
         if (level.status !== 'ok') {
-          return level.reason ? html`<p class="xs muted">Chưa xét phát âm theo từng âm: ${level.reason}.</p>` : '';
+          return level.reason ? html`<p class="xs muted">Chưa xét phát âm theo từng âm: ${plainReason(level.reason)}.</p>` : '';
         }
         const flags = Array.isArray(level.flags) ? level.flags : [];
         if (!flags.length) {
@@ -474,8 +556,8 @@
         const metrics = [
           summary.response_latency_s != null && `Bắt đầu sau ${fmt1(summary.response_latency_s)} s`,
           !inFluency && summary.speech_rate_wpm != null && `Tốc độ ${Math.round(summary.speech_rate_wpm)} từ/phút`,
-          speechLevelText(summary.speech_level_dbfs) && `Mức nói: ${speechLevelText(summary.speech_level_dbfs)}`,
-          summary.long_pause_count != null && `Ngừng ≥ 1 s: ${summary.long_pause_count}`,
+          speechLevelWord(summary.speech_level_dbfs) && `Mức nói: ${speechLevelWord(summary.speech_level_dbfs)}`,
+          summary.long_pause_count != null && `Ngừng quá 1 giây: ${summary.long_pause_count}`,
           !inFluency && summary.filled_pauses != null && `Từ đệm: ${summary.filled_pauses}`,
           summary.match_rate != null && `Khớp đề ${Math.round(summary.match_rate * 100)}%`,
           summary.facts_total ? `Thông tin đúng ${summary.facts_found}/${summary.facts_total}` : null,
@@ -574,6 +656,7 @@
               </span>
             </summary>
             <div class="stack sw-qrow__body">
+              <div data-sw-part="main">
               ${item.duration_s !== null && item.duration_s !== undefined ? html`
                 <div class="row-wrap">
                   <span class="chip chip--outline">Đã nói ${fmt1(item.duration_s)} s / ${item.expected_resp_s} s</span>
@@ -581,7 +664,7 @@
                     <span class="chip ${f === 'overrun' ? 'chip--danger' : 'chip--warn'}">${TA.sw.FLAG_LABELS[f] || f}</span>`)}
                 </div>` : ''}
 
-              ${renderPromptBlock(item, snapshot)}
+              ${renderPromptBlock(item, snapshot, { videoGone, sessionId })}
               ${renderGradeCard(item, g)}
               ${a.summary ? renderAnalysisBlock(a.summary, item.q) : ''}
               ${a.status === 'failed' ? renderAnalysisError(a.error, item.q) : ''}
@@ -598,13 +681,18 @@
                     <summary class="small">Lời trả lời mẫu của video</summary>
                     <p class="sw-sample-text" lang="en" data-sel-ctx>${timingItem.text.sample_answer_text}</p>
                   </details>` : ''}
+                ${videoGone && ((timingItem.sample_answer && timingItem.sample_answer.length) || (timingItem.teacher_review && timingItem.teacher_review.length)) ? html`
+                  <p class="small muted" data-sw-rev-media-gone>${VIDEO_GONE}</p>` : html`
                 <div class="row-wrap">
                   ${timingItem.sample_answer && timingItem.sample_answer.length ? html`
                     <button type="button" class="btn btn--sm" data-sw-vid-clip="sample" data-sw-vid-q="${item.q}">${TA.icon('play')}Xem trả lời mẫu</button>` : ''}
                   ${timingItem.teacher_review && timingItem.teacher_review.length ? html`
                     <button type="button" class="btn btn--sm" data-sw-vid-clip="review" data-sw-vid-q="${item.q}">${TA.icon('play')}Xem giáo viên chữa</button>` : ''}
-                </div>` : ''}
+                </div>`}
+              ` : ''}
+              </div>
 
+              <div data-sw-part="self">
               ${TA.swSelfCheck ? TA.swSelfCheck.renderSelfCheckCard({
                 kind: 'speaking',
                 item: snapItem ? { ...snapItem, ...item } : item,
@@ -612,38 +700,66 @@
                 record: scRecord,
                 aiGrade: g || null,
                 retryHref: retryOneHref,
+                // Biết chắc câu không có tranh (đề video chỉ có đoạn đề trong video): khung tự rà nói "theo đề"
+                hasPicture: snapItem ? Boolean(snapItem.image) : undefined,
               }) : ''}
+              </div>
 
+              <div data-sw-part="note">
               ${TA.quickNote ? TA.quickNote.render((TA.store && TA.store.get ? TA.store.get() : null) || ctx.state, {
                 ref: {
                   kind: 'sw-speaking',
                   targetId: String(sessionId),
                   subId: `q${item.q}`,
-                  label: `Speaking #${sessionId} · Q${item.q}`,
+                  label: `Speaking #${sessionId} · Câu ${item.q}`,
                   href: `#/sw/review/${sessionId}`,
                 },
                 tags: ['sw', 'speaking'],
               }) : ''}
+              </div>
             </div>
           </details>`;
       }
 
+      /** Câu đã ghi nhưng phân tích lỗi (máy chưa nghe được), khác với câu chưa ghi hay câu nói chưa tốt. */
+      function failedQuestions() {
+        return (session ? session.items || [] : [])
+          .filter((i) => i.has_audio && ((analysisMap[i.q] || {}).status || i.status) === 'failed')
+          .map((i) => i.q);
+      }
+
       function updateRetryWeakButton() {
+        if (!session) return;
         const btn = $('[data-sw-retry-weak]');
-        if (!btn || !session || !TA.swGuide || !session.exam_id) return;
-        const weak = TA.swGuide.weakQuestions({
-          kind: 'speaking',
-          items: session.items || [],
-          gradesMap,
-          selfChecksMap,
-        });
-        if (!weak.length) {
-          btn.hidden = true;
-          return;
+        const reAll = $('[data-sw-rev-reanalyze-all]');
+        const weak = btn && TA.swGuide && session.exam_id
+          ? TA.swGuide.weakQuestions({ kind: 'speaking', items: session.items || [], gradesMap, selfChecksMap })
+          : [];
+        if (btn && TA.swGuide && session.exam_id) {
+          if (!weak.length) {
+            btn.hidden = true;
+          } else {
+            btn.href = TA.swGuide.retryRoute('speaking', session.exam_id, weak, { selfStudy: true });
+            // Chỉ toàn câu chưa ghi (bài dừng giữa chừng, chưa có điểm): không gọi chúng là "chưa tốt"
+            const unrecorded = new Set((session.items || []).filter((i) => i.has_audio === false).map((i) => Number(i.q)));
+            const onlyMissing = weak.every((q) => unrecorded.has(q));
+            btn.innerHTML = String(onlyMissing
+              ? html`${TA.icon('repeat')}Làm nốt ${weak.length} câu chưa ghi`
+              : html`${TA.icon('repeat')}Luyện lại ${weak.length} câu chưa tốt`);
+            btn.hidden = false;
+          }
         }
-        btn.href = TA.swGuide.retryRoute('speaking', session.exam_id, weak, { selfStudy: true });
-        btn.innerHTML = String(html`${TA.icon('repeat')}Luyện lại ${weak.length} câu chưa tốt`);
-        btn.hidden = false;
+        if (reAll) {
+          // Khi chỉ còn lỗi phân tích (không câu nào yếu), "Phân tích lại" là việc chính: nút nổi bật, chỉ đưa lại các câu lỗi
+          const failed = failedQuestions();
+          const main = failed.length > 0 && !weak.length;
+          reAll.hidden = !(session.items || []).some((i) => i.has_audio);
+          reAll.classList.toggle('btn--primary', main);
+          reAll.classList.toggle('btn--ghost', !main);
+          if (main) reAll.dataset.swFailed = failed.join(',');
+          else delete reAll.dataset.swFailed;
+          reAll.title = main ? `Phân tích lại câu ${failed.join(', ')}` : '';
+        }
       }
 
       function renderSummarySection() {
@@ -660,6 +776,9 @@
         const failCause = failedItems.length ? TA.sw.analysisErrorInfo((analysisMap[failedItems[0].q] || {}).error).message : '';
         const waiting = queue.running !== null || (Array.isArray(queue.queued) && queue.queued.length > 0);
         const gradeBlocked = TA.sw.speakingGradeBlock(session.items || [], analysisMap);
+        // Bài bị ngắt giữa chừng (đóng trang, rời phòng) nhưng đã ghi được một phần: cho nộp riêng các câu đã ghi
+        const missingQs = (session.items || []).filter((i) => !i.has_audio).map((i) => i.q);
+        const canFinish = !session.completed_at && !gradeSummary && recorded.length > 0 && missingQs.length > 0;
         // Phiên dừng trước khi ghi xong câu đầu (đóng trang, rời phòng): không có gì để chấm, chỉ đường làm lại.
         const nothingRecorded = !recorded.length && !session.completed_at && !gradeSummary;
         const redoHref = nothingRecorded && session.exam_id
@@ -668,7 +787,7 @@
             : `#/sw/speaking/${encodeURIComponent(session.exam_id)}`)
           : '';
 
-        box.innerHTML = String(html`
+        const markup = String(html`
           <div class="stack">
             <div class="row-wrap sw-rev-meta">
               <span class="chip ${st.chip}">${st.label}</span>
@@ -684,6 +803,11 @@
               ${scSum && scSum.checkedCount ? html`<span class="chip chip--info" data-sw-sc-summary>Tự rà ${scSum.checkedCount}/${scSum.total} câu${scSum.scoredCount ? ` · ${scSum.rawScore}/${scSum.rawMax} điểm` : ''}</span>` : ''}
             </div>
             ${failCause ? html`<p class="small sw-error-text" data-sw-rev-fail-cause>Câu ${failedItems.map((i) => i.q).join(', ')} phân tích lỗi: ${failCause}</p>` : ''}
+            ${canFinish ? html`
+              <div class="stack-sm sw-rev-finish" data-sw-rev-finish>
+                <p class="small">Bài này dừng giữa chừng: câu ${missingQs.join(', ')} chưa ghi. Muốn chấm phần đã nói thì nộp riêng các câu đã ghi.</p>
+                <div class="row-wrap"><button type="button" class="btn btn--primary btn--sm" data-sw-rev-finish-btn>${TA.icon('check')}Nộp phần đã nói (${recorded.length} câu)</button></div>
+              </div>` : ''}
             ${waiting && TA.sw.asrText(asr) ? html`<p class="small muted" data-sw-rev-asr role="status">${TA.sw.asrText(asr)}</p>` : ''}
             ${nothingRecorded ? html`
               <div class="sw-rev-empty stack-sm" data-sw-rev-empty>
@@ -697,8 +821,14 @@
               ${gradeSummary ? renderScoreSummary(gradeSummary) : ''}
             </div>
           </div>`);
+        // Không có gì đổi thì để nguyên khối tổng kết (giữ tiêu điểm, khối chấm điểm đang chạy)
+        const summaryChanged = box.__swMarkup !== markup;
+        if (summaryChanged) {
+          box.innerHTML = markup;
+          box.__swMarkup = markup;
+        }
 
-        if (gradeSummary && !countedScore && ctx.animate && TA.motion && (typeof TA.motion.isFull === 'function' ? TA.motion.isFull() : !TA.motion.reduced())) {
+        if (summaryChanged && gradeSummary && !countedScore && ctx.animate && TA.motion && (typeof TA.motion.isFull === 'function' ? TA.motion.isFull() : !TA.motion.reduced())) {
           countedScore = true;
           const loEl = box.querySelector('[data-sw-count-lo]');
           const hiEl = box.querySelector('[data-sw-count-hi]');
@@ -731,7 +861,7 @@
             gradeHandle.update({ gradedCount: graded });
             gradeHandle.setBlocked(gradeBlocked);
           }
-          scoreSlot.appendChild(gradeHost);
+          if (gradeHost.parentNode !== scoreSlot) scoreSlot.appendChild(gradeHost);
         }
         if (gradeSummary && gradeHost) {
           if (gradeHandle) gradeHandle.destroy();
@@ -754,10 +884,17 @@
               })
               .filter(Boolean)
               .join('\n');
-            targetsBox.innerHTML = String(TA.activeVocab.renderReviewSummary(targets, allTranscript));
+            const targetsMarkup = allTranscript
+              ? String(TA.activeVocab.renderReviewSummary(targets, allTranscript))
+              : String(html`<section class="card sw-targets-review" aria-label="Từ đang học đã dùng"><p class="small muted">Từ đang học: ${targets.length} từ. Chưa có lời chép để đối chiếu.</p></section>`);
+            if (targetsBox.__swMarkup !== targetsMarkup) {
+              targetsBox.innerHTML = targetsMarkup;
+              targetsBox.__swMarkup = targetsMarkup;
+            }
             targetsBox.hidden = !targetsBox.innerHTML;
           } else {
             targetsBox.innerHTML = '';
+            targetsBox.__swMarkup = '';
             targetsBox.hidden = true;
           }
         }
@@ -772,7 +909,10 @@
           : new Set(remembered ? remembered.open : []);
         const restoreY = !hadRows && remembered ? remembered.scrollY : null;
         remembered = null;
-        listEl.innerHTML = String(html`${(session.items || []).map((item) => renderItemRow(item, prevOpen))}`);
+        const markup = String(html`${(session.items || []).map((item) => renderItemRow(item, prevOpen))}`);
+        // Chỉ vẽ lại phần đổi: chữ đang gõ, dấu tích, tiêu điểm, hàng đang mở và vị trí cuộn được giữ nguyên
+        if (TA.swSelfCheck && TA.swSelfCheck.patchRows) TA.swSelfCheck.patchRows(listEl, markup, { open: prevOpen });
+        else listEl.innerHTML = markup;
         const toggleBtn = $('[data-sw-rev-toggle-all]');
         const rows = [...listEl.querySelectorAll('[data-sw-qrow]')];
         if (toggleBtn && rows.length) toggleBtn.textContent = rows.every((r) => r.open) ? 'Đóng tất cả' : 'Mở tất cả';
@@ -809,17 +949,14 @@
         const titleEl = $('[data-sw-rev-title]');
         const subEl = $('[data-sw-rev-sub]');
         const retake = $('[data-sw-rev-retake]');
-        const reAll = $('[data-sw-rev-reanalyze-all]');
         const name = session.exam_title || session.test_id || 'Bài Speaking';
         if (titleEl) titleEl.textContent = name;
-        if (subEl) subEl.textContent = `Xem lại bản ghi, số đo phát âm, tự rà rubric và điểm TOEIC Speaking.`;
+        if (subEl) subEl.textContent = `Xem lại bản ghi, số đo phát âm, tự rà theo tiêu chí chấm và điểm TOEIC Speaking.`;
         document.title = `${name} · Xem lại Speaking · Nhịp TOEIC`;
         if (retake && session.exam_id) {
           retake.href = `#/sw/speaking/${encodeURIComponent(session.exam_id)}`;
           retake.hidden = false;
         }
-        if (reAll) reAll.hidden = !(session.items || []).some((i) => i.has_audio);
-
         updateRetryWeakButton();
         renderSummarySection();
         renderItemsList();
@@ -922,7 +1059,7 @@
           if (alive) renderItemsList();
         } catch (err) {
           btn.disabled = false;
-          TA.ui.toast((err && (err.userMessage || err.message)) || 'Không lưu được phản hồi âm vị.', { type: 'error' });
+          TA.ui.toast((err && (err.userMessage || err.message)) || 'Không lưu được lựa chọn về âm này.', { type: 'error' });
         }
       });
 
@@ -942,13 +1079,41 @@
       ctx.on('click', '[data-sw-rev-reanalyze-all]', async (e, btn) => {
         btn.disabled = true;
         try {
-          await TA.sw.api.post(`/sessions/${encodeURIComponent(sessionId)}/analyze`, {});
-          TA.ui.toast('Đã đưa toàn bộ câu vào hàng đợi phân tích lại.');
+          const only = String(btn.dataset.swFailed || '').split(',').filter(Boolean).map(Number);
+          if (only.length) {
+            for (const q of only) await TA.sw.api.post(`/sessions/${encodeURIComponent(sessionId)}/analyze`, {}, { query: { q } });
+            TA.ui.toast(`Đã đưa câu ${only.join(', ')} vào hàng đợi phân tích lại.`);
+          } else {
+            await TA.sw.api.post(`/sessions/${encodeURIComponent(sessionId)}/analyze`, {});
+            TA.ui.toast('Đã đưa toàn bộ câu vào hàng đợi phân tích lại.');
+          }
           await refresh();
         } catch (err) {
           TA.ui.toast((err && (err.userMessage || err.message)) || 'Không phân tích lại được.', { type: 'error' });
         } finally {
           if (alive) btn.disabled = false;
+        }
+      });
+
+      // Bài bị ngắt giữa chừng: nộp riêng các câu đã ghi để chấm, các câu chưa ghi bị bỏ khỏi bài này
+      ctx.on('click', '[data-sw-rev-finish-btn]', async (e, btn) => {
+        if (!session) return;
+        const missing = (session.items || []).filter((i) => !i.has_audio).map((i) => i.q);
+        const spoken = (session.items || []).filter((i) => i.has_audio).length;
+        const ok = await TA.ui.confirm({
+          title: 'Nộp phần đã nói?',
+          message: `Câu ${missing.join(', ')} chưa ghi sẽ bị bỏ khỏi bài này. Nộp những câu đã nói để chấm?`,
+          confirmLabel: 'Nộp phần đã nói',
+        });
+        if (!ok || !alive) return;
+        btn.disabled = true;
+        try {
+          await TA.sw.api.post(`/sessions/${encodeURIComponent(sessionId)}/finish-recorded`, {});
+          TA.ui.toast(`Đã nộp ${spoken} câu đã nói. Đang phân tích để chấm.`);
+          await refresh();
+        } catch (err) {
+          if (alive) btn.disabled = false;
+          TA.ui.toast((err && (err.userMessage || err.message)) || 'Không nộp được phần đã nói.', { type: 'error' });
         }
       });
 
@@ -958,13 +1123,13 @@
         const item = snapshot && snapshot.data && Array.isArray(snapshot.data.items)
           ? snapshot.data.items.find((x) => x && x.q === q) : null;
         if (!item) return;
-        const segs = type === 'review' ? item.teacher_review : item.sample_answer;
-        const label = type === 'review' ? `Câu ${q}: giáo viên chữa` : `Câu ${q}: trả lời mẫu`;
+        const segs = type === 'review' ? item.teacher_review : type === 'prompt' ? item.play : item.sample_answer;
+        const label = type === 'review' ? `Câu ${q}: giáo viên chữa` : type === 'prompt' ? `Câu ${q}: đề bài` : `Câu ${q}: trả lời mẫu`;
         playVideoClip(label, segs);
       });
 
       ctx.on('click', '[data-sw-rev-video-close]', () => {
-        if (videoEl) videoEl.pause();
+        stopVideo();
         if (videoCard) videoCard.hidden = true;
       });
 
@@ -986,27 +1151,35 @@
             renderItemsList();
           },
         });
+        TA.swSelfCheck.guardUnsaved(ctx, root);
       }
 
       if (TA.quickNote) TA.quickNote.bind(root, ctx);
 
       // ---- Initial load ----
-      TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/exam`).then((snap) => {
-        if (!alive) return;
-        snapshot = snap;
-        if (snap && snap.kind === 'video' && videoEl && snap.exam_id) {
-          videoEl.src = TA.sw.api.url('/exam/video', { id: snap.exam_id });
-        }
-        return refresh();
-      }).catch((err) => {
-        if (!alive) return;
-        const box = $('[data-sw-rev-summary]');
-        if (box) {
-          box.innerHTML = String(html`
-            <p class="small sw-error-text">${(err && (err.userMessage || err.message)) || 'Không tải được bài Speaking.'}</p>
-            <div class="row-wrap"><a class="btn btn--sm" href="#/sw?tab=attempts">Về Bài đã làm</a></div>`);
-        }
-      });
+      // Không tải được: lời báo + nút Thử lại; bộ máy đang khởi động thì tự tải lại khi sẵn sàng (giao-dien-5)
+      const loadFailure = TA.swSelfCheck && TA.swSelfCheck.loadGuard
+        ? TA.swSelfCheck.loadGuard(ctx, {
+          box: $('[data-sw-rev-summary]'),
+          lede: $('[data-sw-rev-sub]'),
+          reload: () => start(),
+          fallback: 'Không tải được bài Speaking.',
+        })
+        : { fail() {} };
+      function start() {
+        return TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/exam`).then((snap) => {
+          if (!alive) return;
+          snapshot = snap;
+          if (snap && snap.kind === 'video' && videoEl && snap.exam_id) {
+            videoEl.src = TA.sw.api.url('/exam/video', { id: snap.exam_id });
+          }
+          return refresh();
+        }).catch((err) => {
+          if (!alive) return;
+          loadFailure.fail(err);
+        });
+      }
+      start();
     },
   });
 

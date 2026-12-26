@@ -74,9 +74,36 @@ def test_rename_pack_and_video(client: TestClient, config: AppConfig):
     assert unknown.status_code == 404
 
 
-def test_video_without_marks_cannot_be_renamed(client: TestClient, config: AppConfig):
-    vid = _video(config.paths.resolved_exams_dir, timing=False)
+def test_rename_wins_over_the_kept_title(client: TestClient, config: AppConfig):
+    exams = config.paths.resolved_exams_dir
+    vid = _video(exams, folder="3", timing=False)
+    (exams / "3" / "source.json").write_text('{"title": "Tên gốc"}', "utf-8")
+    assert _exams(client)[vid]["title"] == "Tên gốc"
+    data = standard_timing("3.mp4")
+    data.pop("title")
+    (exams / "3" / "3.timing.json").write_text(json.dumps(data), "utf-8")
+    assert _exams(client)[vid]["title"] == "Tên gốc"
+    assert (
+        client.post("/api/exam/rename", params={"id": vid}, json={"title": "Tên mới"}).status_code
+        == 200
+    )
+    assert _exams(client)[vid]["title"] == "Tên mới"
+    token = client.delete("/api/exam", params={"id": vid}).json()["token"]
+    assert vid not in _exams(client)
+    assert client.post("/api/exam/restore", json={"token": token}).status_code == 200
+    assert _exams(client)[vid]["title"] == "Tên mới"
+
+
+def test_video_without_marks_is_renamed_in_its_source_file(client: TestClient, config: AppConfig):
+    exams = config.paths.resolved_exams_dir
+    vid = _video(exams, timing=False)
     res = client.post("/api/exam/rename", params={"id": vid}, json={"title": "Tên mới"})
+    assert res.status_code == 200 and _exams(client)[vid]["title"] == "Tên mới"
+    # A video that shares its folder has no source file of its own: it still needs marks.
+    (exams / "de-1" / "khac.mp4").write_bytes(b"other")
+    res = client.post(
+        "/api/exam/rename", params={"id": "video:de-1/khac.mp4"}, json={"title": "Tên"}
+    )
     assert res.status_code == 409 and "đánh dấu chỗ bắt đầu câu" in res.json()["detail"]
 
 
@@ -129,8 +156,9 @@ def test_restore_refuses_bad_tokens_and_taken_places(client: TestClient, config:
     token = client.delete("/api/exam", params={"id": vid}).json()["token"]
     (exams / "de-1").mkdir()  # something new took the old place
     res = client.post("/api/exam/restore", json={"token": token})
-    assert res.status_code == 409
-    assert (exams / manage.TRASH_DIR / token).is_dir()  # nothing lost
+    assert res.status_code == 200 and res.json()["renamed"] is True  # comes back beside it
+    assert list((exams / "de-1").iterdir()) == []  # what took the place was not touched
+    assert (exams / "de-1-2" / "de-1-2.mp4").is_file()
 
 
 def test_trash_is_purged_after_a_week(config: AppConfig):

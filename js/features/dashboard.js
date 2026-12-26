@@ -8,6 +8,8 @@
   const { html } = TA.h;
   const U = TA.util;
   const V = TA.views;
+  /** Ngày làm Nói & Viết (bản tóm tắt tải gần nhất): tính vào chuỗi ngày, ô Tuần này và chặng hành trình. */
+  const swDays = () => (TA.sw && TA.sw.activityDays ? TA.sw.activityDays() : []);
 
   // ---------- Khối “Hôm nay” ----------
   TA.registry.widget({
@@ -24,7 +26,7 @@
       const latest = TA.stats.latestScore(state);
       const base = st.baselineScore;
       const target = st.targetScore;
-      const j = TA.stats.journey(state, today);
+      const j = TA.stats.journey(state, today, swDays());
       const tp = TA.stats.todayProgress(state, today);
       const hb = st.habit || {};
 
@@ -32,7 +34,7 @@
       if (reviewCount) {
         items.push(html`<li class="today-item today-item--primary">
           <span class="today-item__icon">${TA.icon('repeat')}</span>
-          <div class="today-item__text"><div class="today-item__title">Ôn ${q.due.length} thẻ đến hạn${q.fresh.length ? ` + ${q.fresh.length} từ mới` : ''}</div>
+          <div class="today-item__text"><div class="today-item__title">${q.due.length ? `Ôn ${q.due.length} thẻ đến hạn${q.fresh.length ? ` + ${q.fresh.length} từ mới` : ''}` : `Học ${q.fresh.length} từ mới`}</div>
           <div class="today-item__sub">Khoảng ${Math.max(1, Math.round((reviewCount * 9) / 60))} phút · tự nhớ trước khi lật thẻ</div></div>
           ${reviewCount > tp.quickCards
             ? html`<div class="today-item__actions"><a class="btn btn--sm" href="#/review?quick=1">Nhịp ${tp.minMinutes}p</a><a class="btn btn--primary btn--sm" href="#/review">Bắt đầu</a></div>`
@@ -63,10 +65,12 @@
       const examNext = exams.find((e) => e.examRun) || exams.find((e) => !TA.exam.examAttempts(e).length);
       if (examNext && !(pend[0] && pend[0].id === examNext.id)) {
         const run = !!examNext.examRun;
+        // Thi thật quá hạn thì mở trang đề là tự nộp ngay: mời xem kết quả, không mời thi tiếp
+        const over = run && TA.exam.tick(examNext.examRun).autoSubmit;
         items.push(html`<li class="today-item" data-exam-shortcut><span class="today-item__icon">${TA.icon('clipboard')}</span>
-          <div class="today-item__text"><div class="today-item__title truncate">${run ? 'Đề đang thi dở' : 'Đề chưa thi'}: ${examNext.title}</div>
-          <div class="today-item__sub">${run ? 'Thi tiếp từ chỗ đã dừng' : 'Thi trọn đề như thi thật, có bấm giờ'}</div></div>
-          <a class="btn btn--sm" href="#/exam/${examNext.id}${run ? '' : '?mode=that'}">${run ? 'Thi tiếp' : 'Thi thật'}</a></li>`);
+          <div class="today-item__text"><div class="today-item__title truncate">${run ? (over ? 'Đề đã hết giờ' : 'Đề đang thi dở') : 'Đề chưa thi'}: ${examNext.title}</div>
+          <div class="today-item__sub">${run ? (over ? 'Đã hết giờ, mở để xem kết quả' : 'Thi tiếp từ chỗ đã dừng') : 'Thi trọn đề như thi thật, có bấm giờ'}</div></div>
+          <a class="btn btn--sm" href="#/exam/${examNext.id}${run ? '' : '?mode=that'}">${run ? (over ? 'Xem kết quả' : 'Thi tiếp') : 'Thi thật'}</a></li>`);
       }
       if (recall.length) {
         const r = recall[0];
@@ -91,8 +95,8 @@
           <div class="hero__meta">
             ${exam ? html`<span>${TA.icon('cap')}${exam.days > 0 ? `Còn ${exam.days} ngày đến kỳ thi` : exam.days === 0 ? 'Hôm nay là ngày thi' : 'Kỳ thi đã qua'}</span>` : html`<a href="#/settings">${TA.icon('cap')}Đặt ngày thi</a>`}
             <span>${TA.icon('target')}Mục tiêu ${target} điểm</span>
-            <span data-hero-streak>${TA.icon('flame')}${TA.stats.streak(state, today, TA.sw && TA.sw.activityDays ? TA.sw.activityDays() : [])} ngày liên tục</span>
-            <span class="hero__rhythm${tp.done ? ' is-done' : ''}">${TA.icon(tp.done ? 'check' : 'clock')}${tp.done ? `Đã giữ nhịp hôm nay (~${tp.minutes} phút)` : `Mỗi ngày ít nhất ${tp.minMinutes} phút`}</span>
+            <span data-hero-streak>${TA.icon('flame')}${TA.stats.streak(state, today, swDays())} ngày liên tục</span>
+            <span class="hero__rhythm${tp.done ? ' is-done' : ''}">${TA.icon(tp.done ? 'check' : 'clock')}${tp.done ? `Đã giữ nhịp hôm nay (khoảng ${tp.minutes} phút)` : `Mỗi ngày ít nhất ${tp.minMinutes} phút`}</span>
           </div>
           <div class="habit-bar">
             <span class="habit-bar__text">${hb.cue && hb.action
@@ -138,7 +142,7 @@
     }
     return html`<div class="roi-list">${items.slice(0, 2).map((it, idx) => {
       const tone = it.tone ? ` roi-item--${it.tone}` : '';
-      const mins = it.minutes != null && Number(it.minutes) > 0 ? `~${Math.round(Number(it.minutes))} phút` : '';
+      const mins = it.minutes != null && Number(it.minutes) > 0 ? `khoảng ${Math.round(Number(it.minutes))} phút` : '';
       const btnCls = idx === 0 || it.tone === 'accent' ? 'btn btn--sm btn--primary' : 'btn btn--sm';
       return html`<div class="roi-item${tone}">
         <span class="roi-item__icon">${TA.icon(it.icon || 'bolt')}</span>
@@ -225,9 +229,14 @@
       if (!swSummaryEnabled()) return;
       TA.sw.fetchSummary({ days: 7, today }).then((swSummary) => {
         if (!el.isConnected) return;
-        // Ngày làm Nói & Viết vừa tải về: cập nhật chuỗi ngày ở đầu trang
+        // Ngày làm Nói & Viết vừa tải về: cập nhật chuỗi ngày ở đầu trang và ô Tuần này
         const heroStreak = document.querySelector('[data-hero-streak]');
-        if (heroStreak) heroStreak.innerHTML = `${TA.icon('flame')}${TA.stats.streak(state, today, TA.sw.activityDays())} ngày liên tục`;
+        if (heroStreak) heroStreak.innerHTML = `${TA.icon('flame')}${TA.stats.streak(state, today, swDays())} ngày liên tục`;
+        const weekDots = document.querySelector('[data-week-dots]');
+        if (weekDots) weekDots.innerHTML = String(weekDotsView(state, today));
+        const weekCount = document.querySelector('[data-week-count]');
+        if (weekCount) weekCount.textContent = TA.stats.journey(state, today, swDays()).activeWeek;
+        if (redrawRhythm) redrawRhythm();
         const roiSlot = el.querySelector('[data-roi-slot]');
         const skillsSlot = el.querySelector('[data-skills-slot]');
         if (roiSlot && TA.stats && typeof TA.stats.roiCoach === 'function') {
@@ -241,25 +250,29 @@
   });
 
   // ---------- Mục tiêu tuần ----------
+  /** Bảy chấm của tuần này; ngày có học (kể cả Nói & Viết) có dấu tích. */
+  function weekDotsView(state, today) {
+    const start = TA.stats.week(state, today).start;
+    const act = TA.stats.activityByDay(state, swDays());
+    return html`${Array.from({ length: 7 }, (_, i) => U.addDays(start, i)).map((d) => html`
+          <div class="week-dot${act[d] ? ' is-active' : ''}${d === today ? ' is-today' : ''}${d > today ? ' is-future' : ''}" title="${U.fmtDate(d, 'dow-short')}${act[d] ? ' · có học' : ''}">
+            <i>${act[d] ? TA.icon('check', { stroke: 2.4 }) : ''}</i><span>${U.dowShort(d)}</span></div>`)}`;
+  }
   TA.registry.widget({
     id: 'week', order: 20, span: 5,
     render({ state, today }) {
       const w = TA.stats.week(state, today);
-      const act = TA.stats.activityByDay(state);
-      const j = TA.stats.journey(state, today);
-      const days = Array.from({ length: 7 }, (_, i) => U.addDays(w.start, i));
+      const j = TA.stats.journey(state, today, swDays());
       return html`<section class="card" aria-labelledby="w-title">
         <div class="card__head"><h2 class="card__title" id="w-title">Tuần này</h2><span class="card__hint">${U.fmtDate(w.start, 'short')} – ${U.fmtDate(w.end, 'short')}</span></div>
-        <div class="week-dots" style="margin-bottom:20px">${days.map((d) => html`
-          <div class="week-dot${act[d] ? ' is-active' : ''}${d === today ? ' is-today' : ''}${d > today ? ' is-future' : ''}" title="${U.fmtDate(d, 'dow-short')}${act[d] ? ' · có học' : ''}">
-            <i>${act[d] ? TA.icon('check', { stroke: 2.4 }) : ''}</i><span>${U.dowShort(d)}</span></div>`)}</div>
+        <div class="week-dots" style="margin-bottom:20px" data-week-dots>${weekDotsView(state, today)}</div>
         <div class="stack">${w.items.map((it) => html`
           <div class="goal-row">
             <span class="goal-row__label">${it.label}</span>
             <span class="goal-row__value num">${it.value}<small> / ${it.goal}</small></span>
             ${V.meter(it.value, it.goal, { thin: true, label: it.label })}
           </div>`)}</div>
-        <p class="xs muted" style="margin-top:14px">${j.activeWeek}/7 ngày tuần này · lỡ 1 ngày không sao, đừng bỏ 2 ngày liên tiếp.</p>
+        <p class="xs muted" style="margin-top:14px"><span data-week-count>${j.activeWeek}</span>/7 ngày tuần này · lỡ 1 ngày không sao, đừng bỏ 2 ngày liên tiếp.</p>
       </section>`;
     },
   });
@@ -368,19 +381,35 @@
   });
 
   // ---------- Đều đặn ----------
+  let redrawRhythm = null;   // vẽ lại bản đồ và tóm tắt khi ngày làm Nói & Viết vừa tải về
   TA.registry.widget({
     id: 'consistency', order: 60, span: 12,
     render({ state, today }) {
       return html`<section class="card" aria-labelledby="c-title">
         <div class="card__head"><h2 class="card__title" id="c-title">Nhịp học 17 tuần</h2>
-          <span class="card__hint">${TA.stats.activeDays(state, 30, today, TA.sw && TA.sw.activityDays ? TA.sw.activityDays() : [])}/30 ngày gần nhất có học</span></div>
-        <div data-heatmap style="overflow-x:auto"></div>
+          <span class="card__hint" data-rhythm-hint>${TA.stats.activeDays(state, 30, today, swDays())}/30 ngày gần nhất có học</span></div>
+        <div class="rhythm"><div class="rhythm__row">
+          <div class="rhythm__map" data-heatmap></div>
+          <div class="rhythm__sum" data-rhythm-sum>${TA.views.rhythm(TA.stats.rhythm(state, { weeks: 17, today, swDays: swDays() }))}</div>
+        </div></div>
         <div class="legend" style="margin-top:10px"><span>Ít</span><span class="legend__scale">${[0, 1, 2, 3, 4].map((i) => html`<i style="background:var(--heat-${i})"></i>`)}</span><span>Nhiều</span><span class="muted" style="margin-left:auto">Học ngắn mà đều đặn nhớ lâu hơn học dồn</span></div>
       </section>`;
     },
     mount(el, { state, today, ctx }) {
       const box = el.querySelector('[data-heatmap]');
-      if (box) ctx.cleanup(TA.viz.heatmap(box, { counts: TA.stats.activityByDay(state, TA.sw && TA.sw.activityDays ? TA.sw.activityDays() : []), weeks: 17, end: today, unit: 'hoạt động' }));
+      if (!box) return;
+      const draw = () => TA.viz.heatmap(box, { counts: TA.stats.activityByDay(state, swDays()), weeks: 17, end: today, unit: 'hoạt động' });
+      let off = draw();
+      const redraw = () => {
+        off();   // gỡ bộ theo dõi cũ để khỏi vẽ chồng
+        off = draw();
+        const sum = el.querySelector('[data-rhythm-sum]');
+        if (sum) sum.innerHTML = String(TA.views.rhythm(TA.stats.rhythm(state, { weeks: 17, today, swDays: swDays() })));
+        const hint = el.querySelector('[data-rhythm-hint]');
+        if (hint) hint.textContent = `${TA.stats.activeDays(state, 30, today, swDays())}/30 ngày gần nhất có học`;
+      };
+      redrawRhythm = redraw;
+      ctx.cleanup(() => { off(); if (redrawRhythm === redraw) redrawRhythm = null; });
     },
   });
 
@@ -466,6 +495,7 @@
   }
 
   // ---------- Trang ----------
+  const isBlank = (state) => !state.sessions.length && !state.vocab.length && !state.exercises.length && !(state.dictations || []).length && !(state.notes || []).length;
   const firstStage = (state) => (TA.firstSession ? TA.firstSession.stage(state) : 'chua');
 
   /**
@@ -513,13 +543,13 @@
     render(ctx) {
       const state = ctx.state;
       const today = U.todayISO();
-      const isEmpty = !state.sessions.length && !state.vocab.length && !state.exercises.length && !(state.dictations || []).length && !(state.notes || []).length;
-      if (isEmpty) return html`${welcome()}`;
+      // Người chỉ làm Nói & Viết (sổ không có buổi, từ, bài tập…) vẫn đã có hoạt động: không chào như người mới
+      if (isBlank(state) && !swDays().length) return html`${welcome()}`;
       // Nội dung lớp có thể đã được đồng bộ trước lần mở đầu tiên → vẫn chào và mời đặt mục tiêu.
       // reviewLog/classDays: người học cũ (onboarded vẫn là false) không bị hiện lại lời chào.
       // Đang dở phiên học đầu (có thể đã chọn lịch lớp ở đó) thì vẫn mời học tiếp cho tới khi xong hoặc bấm “Để sau”.
       const midFirst = ['lam', 'tu'].includes(firstStage(state));
-      const intro = !state.settings.onboarded && !state.reviewLog.length && (midFirst || !state.settings.classDays.length);
+      const intro = !state.settings.onboarded && !state.reviewLog.length && !swDays().length && (midFirst || !state.settings.classDays.length);
       const wctx = { state, today, ctx };
       return html`<div class="grid-12">
         ${intro ? html`<div class="span-12">${welcome(false)}</div>` : ''}
@@ -530,6 +560,10 @@
     mount(root, ctx) {
       const state = ctx.state;
       const today = U.todayISO();
+      // Màn chào đang hiện vì chưa biết ngày làm Nói & Viết (chưa tải bản tóm tắt): hỏi bộ máy một lần, có bài thì vẽ lại trang
+      if (isBlank(state) && !swDays().length && TA.sw && TA.sw.enabled && typeof TA.sw.fetchSummary === 'function') {
+        TA.sw.fetchSummary({ days: 7, today }).then(() => { if (root.isConnected && swDays().length) ctx.rerender(); }).catch(() => {});
+      }
       TA.registry.widgets().forEach((w) => {
         const el = root.querySelector(`[data-widget="${w.id}"]`);
         if (el && w.mount) w.mount(el, { state, today, ctx });

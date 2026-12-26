@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -63,7 +64,7 @@ def test_question_segments_drop_reading_and_countdown() -> None:
 
 def test_save_frame_rules(video: Path) -> None:
     rel = save_frame(video, 3, _png())
-    assert rel == "mock_assets/q3.png" and (video.parent / rel).is_file()
+    assert re.fullmatch(r"mock_assets/q3-[0-9a-f]{8}\.png", rel) and (video.parent / rel).is_file()
     with pytest.raises(ExamError):
         save_frame(video, 5, _png())
     with pytest.raises(ExamError):
@@ -105,7 +106,23 @@ def test_export_pack(video: Path, tmp_path: Path) -> None:
     q5 = manifest["items"][4]
     assert q5["question_audio"] == "q5_question.wav" and (target / "q5_question.wav").is_file()
     assert manifest["items"][7]["document_image"] == "q8_document.png"
-    assert manifest["items"][2]["image"] == "q3.png"
+    assert manifest["items"][2]["image"] == "q3.png"  # the pack's own name, not the video's
+
+
+def test_export_pack_title_uses_the_kept_title(video: Path, tmp_path: Path) -> None:
+    folder = tmp_path / "3"
+    folder.mkdir()
+    clip = folder / "3.webm"
+    clip.write_bytes(video.read_bytes())
+    (folder / "source.json").write_text('{"title": "Tên gốc"}', "utf-8")
+    data = _complete_timing(clip)
+    data.pop("title", None)
+    (folder / "3.timing.json").write_text(json.dumps(data), encoding="utf-8")
+    exams = tmp_path / "out"
+    exams.mkdir()
+    target, _ = export_pack(clip, exams)
+    manifest = json.loads((target / "manifest.json").read_text("utf-8"))
+    assert manifest["title"] == "Tên gốc (gói đề từ video)"
 
 
 def test_api_transcribe_and_frame(video: Path, tmp_path: Path) -> None:
@@ -130,7 +147,7 @@ def test_api_transcribe_and_frame(video: Path, tmp_path: Path) -> None:
         content=_png(),
         headers={"Content-Type": "image/png", "Origin": "http://127.0.0.1:8765"},
     )
-    assert res.json() == {"image": "mock_assets/q4.png"}
+    assert re.fullmatch(r"mock_assets/q4-[0-9a-f]{8}\.png", res.json()["image"])
     assert client.get("/api/exam/frame", params={"id": exam_id, "q": 4}).status_code == 200
     res = client.post("/api/exam/export", params={"id": exam_id})
     assert res.status_code == 200, res.text

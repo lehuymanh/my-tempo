@@ -92,6 +92,7 @@
   const player = {
     el: null, key: '', seq: 0, timer: 0, vfc: 0, onTU: null, playing: false, loopActive: false, listeners: new Set(),
     ready: null, blobUrl: '', track: null, trackUrl: '', yt: null,
+    range: null, own: false,   // range: { from, stopAt, rate } của câu đang chép; own: tệp đang phát theo lệnh của Nhịp
     ensure(rec) {
       if (rec && isYoutube(rec)) return this.ensureYoutube(rec);
       if (this.yt) this.dropYoutube();
@@ -106,6 +107,7 @@
       el.setAttribute('playsinline', '');
       el.preservesPitch = true; el.mozPreservesPitch = true; el.webkitPreservesPitch = true;
       el.addEventListener('error', () => this.emit('error'));
+      el.addEventListener('play', () => this.adopt(el));
       this.el = el;
       this.key = key;
       this.ready = rec.media.path ? null : this.attachFile(rec, el);
@@ -123,6 +125,7 @@
       if (this.yt && this.yt.videoId === rec.media.videoId && !this.yt.destroyed()) return this.yt;
       this.dropYoutube();
       this.yt = Y.create(rec.media.videoId, { onEvent: (kind) => this.youtubeEvent(kind) });
+      if (this.yt) this.yt.setRange(this.range);
       return this.yt;
     },
     youtubeEvent(kind) {
@@ -180,6 +183,22 @@
       if (this.yt) { if (box) this.yt.attach(box); return; }
       if (this.el && box && this.el.parentNode !== box) box.appendChild(this.el);
     },
+    /** Câu đang chép: video, tệp nghe chỉ chạy trong câu này dù ai bấm phát (null: chạy tự do, như màn giới thiệu và Đánh dấu câu). */
+    setRange(range) {
+      this.range = range;
+      if (this.yt) this.yt.setRange(range);
+    },
+    /** Tệp chạy mà không qua play() (phím phát trên bàn phím, tai nghe, thanh Lặp A–B): vẫn trong câu đang chép và tự dừng ở cuối câu. */
+    adopt(el) {
+      if (this.el !== el || el.paused || this.own || !this.range) return;
+      const { from, stopAt } = this.range;
+      if (!this.loopActive && (el.currentTime < from - 0.3 || el.currentTime >= stopAt - 0.3)) { try { el.currentTime = from; } catch { /* bỏ qua */ } }
+      this.seq += 1;
+      this.own = true;
+      this.playing = true;
+      this.emit('play');
+      this.watchEnd(el, this.seq, stopAt);
+    },
     emit(kind) { for (const fn of this.listeners) { try { fn(kind); } catch (err) { console.error('[dictation]', err); } } },
     halt() {
       this.seq += 1;
@@ -190,7 +209,7 @@
         if (!this.el.paused) { try { this.el.pause(); } catch { /* bỏ qua */ } }
       }
       if (this.yt) this.yt.halt();
-      this.onTU = null; this.vfc = 0;
+      this.onTU = null; this.vfc = 0; this.own = false;
       if (this.playing) { this.playing = false; this.emit('stop'); }
     },
     /** Phát [from, stopAt) với tốc độ rate; dừng bằng requestVideoFrameCallback (video), timeupdate và hẹn giờ dự phòng. */
@@ -204,11 +223,17 @@
       el.preservesPitch = true;
       el.playbackRate = rate;
       try { el.currentTime = Math.max(0, from); } catch { /* chưa có siêu dữ liệu: phát từ đầu */ }
-      try { await el.play(); } catch { return false; }
+      this.own = true;
+      try { await el.play(); } catch { if (my === this.seq) this.own = false; return false; }
       if (my !== this.seq) return true;
       el.playbackRate = rate;
       this.playing = true;
       this.emit('play');
+      this.watchEnd(el, my, stopAt);
+      return true;
+    },
+    /** Canh để dừng ở stopAt (lượt phát `my`): timeupdate, hẹn giờ dự phòng, requestVideoFrameCallback với video. */
+    watchEnd(el, my, stopAt) {
       const stop = () => { if (my === this.seq) this.halt(); };
       const reached = () => !this.loopActive && el.currentTime >= stopAt - 0.005;
       this.onTU = () => { if (reached()) stop(); };
@@ -226,7 +251,6 @@
         const tick = (now, meta) => { if (my !== this.seq) return; if (!this.loopActive && meta && meta.mediaTime >= stopAt) { stop(); return; } this.vfc = el.requestVideoFrameCallback(tick); };
         this.vfc = el.requestVideoFrameCallback(tick);
       }
-      return true;
     },
     /** Phát liền tới hết tệp (màn Đánh dấu câu). */
     async playAll(from) {
@@ -238,7 +262,8 @@
       if (this.ready) { if (!(await this.ready)) return false; if (my !== this.seq) return true; }
       el.playbackRate = 1;
       try { if (from != null) el.currentTime = Math.max(0, from); } catch { /* bỏ qua */ }
-      try { await el.play(); } catch { return false; }
+      this.own = true;
+      try { await el.play(); } catch { if (my === this.seq) this.own = false; return false; }
       this.playing = true;
       this.emit('play');
       return true;
@@ -246,6 +271,7 @@
     /** Bỏ phần tử, trả URL của blob và của phụ đề (revoke) khi rời trang hoặc đổi bài; gỡ trình phát YouTube. */
     dispose() {
       this.halt();
+      this.range = null;
       this.disposeFile();
       this.dropYoutube();
       if (TA.speech && TA.speech.stop) TA.speech.stop();
@@ -257,6 +283,9 @@
       this.el = null; this.key = ''; this.ready = null; this.blobUrl = '';
     },
   };
+
+  /** Khoảng phát của một câu: từ start − 0,2 s tới sát end. */
+  const rangeOf = (seg, rate) => ({ from: Math.max(0, seg.start - E.PARAMS.PAD), stopAt: seg.end - E.PARAMS.STOP_EARLY, rate });
 
   /** Phát câu i của bài (rate: tốc độ; from: giây bắt đầu khác start − 0,2 s; captions: hiện phụ đề WebVTT của bài, video). */
   function playSeg(rec, seg, { rate, from, captions = false } = {}) {
@@ -274,8 +303,9 @@
       return Promise.resolve(false);
     }
     player.setTrack(rec, captions);   // chưa kiểm tra câu thì tắt phụ đề: không lộ đáp án
-    const start = from != null ? from : Math.max(0, seg.start - E.PARAMS.PAD);
-    return player.play(start, seg.end - E.PARAMS.STOP_EARLY, speed).then((ok) => {
+    const range = rangeOf(seg, speed);
+    player.setRange(range);
+    return player.play(from != null ? from : range.from, range.stopAt, speed).then((ok) => {
       // YouTube báo lỗi (cấm nhúng, chờ quá lâu…): dòng báo lỗi dưới khung đã nói rõ, kèm Thử lại; không nhắc thêm
       if (!ok && !(isYoutube(rec) && player.yt && player.yt.status === 'error')) {
         toast(isYoutube(rec) ? 'Trình phát YouTube chưa sẵn sàng: chờ khung video tải xong rồi bấm Nghe lại.'
@@ -1042,6 +1072,10 @@
       })();
       ctx.cleanup(offState);
 
+      const now = inRun() && run.phase === 'seg' && !isTts(rec) ? current(D.get(TA.store.get(), rec.id) || rec) : null;
+      if (now) player.setRange(rangeOf(now, run.speed));
+      else if (!(inRun() && run.phase === 'done' && run.shadow)) player.setRange(null);   // Đọc theo: khoảng theo câu vừa bấm nghe
+
       if (inRun() && run.phase === 'seg') mountSeg(root, ctx, rec, rerender);
       else if (inRun() && run.phase === 'done') mountDone(root, ctx, rec, rerender);
       else if (inRun() && run.phase === 'mark') mountMark(root, ctx, rec, rerender);
@@ -1102,10 +1136,16 @@
     const next = () => {
       if (!run.checked) return;
       advance(false);
-      if (run.phase === 'done') { rerender(); const s = runStats(); announce(s.ratio == null ? 'Xong lượt chép' : `Xong lượt chép: ${pct(s.ratio)}% từ đúng`); return; }
+      if (run && run.phase === 'done') { showDone(); const s = runStats(); announce(s.ratio == null ? 'Xong lượt chép' : `Xong lượt chép: ${pct(s.ratio)}% từ đúng`); return; }
       ctx.setQuery({ i: run.queue[run.pos].i });
     };
-    const skip = () => { if (run.checked) return; player.halt(); advance(true); if (run.phase === 'done') rerender(); else ctx.setQuery({ i: run.queue[run.pos].i }); };
+    // Hiện kết quả lượt. Địa chỉ phải còn ?i=: mở lại bài từ danh sách giữa lượt thì địa chỉ không có ?i=, mà vẽ kết quả không ?i=
+    // bị coi là lượt cũ và xoá mất (màn kết quả biến mất, trang báo lỗi ngầm)
+    const showDone = () => {
+      const q = run.queue[Math.min(run.pos, run.queue.length - 1)];
+      if (q && !(ctx.query && ctx.query.i != null && ctx.query.i !== '')) ctx.setQuery({ i: q.i }); else rerender();
+    };
+    const skip = () => { if (run.checked) return; player.halt(); advance(true); if (run.phase === 'done') showDone(); else ctx.setQuery({ i: run.queue[run.pos].i }); };
 
     if (input) {
       input.addEventListener('input', () => { run.typed = input.value; });
@@ -1168,7 +1208,7 @@
       }
       player.halt();
       finish();
-      if (Object.keys(run.first).length) rerender();   // có câu đã chép: hiện kết quả lượt
+      if (Object.keys(run.first).length) showDone();   // có câu đã chép: hiện kết quả lượt
       // Bỏ cả `on`: lượt ôn mở từ "Ôn ngay" (?on=1) tự bắt đầu lại khi không có lượt nào, nên giữ `on` thì thoát rồi vào lại lượt cũ
       else { run = null; ctx.setQuery({ i: null, on: null }); }
     });
@@ -1289,7 +1329,7 @@
 
   /** Nghe câu, ghi âm, nghe bản ghi: dùng chung cho Đọc theo cả bài (màn kết quả) và Đọc theo câu này (giữa lượt chép). */
   function mountShadow(ctx, rec, rerender) {
-    ctx.on('click', '[data-shadow-play]', (e, b) => playSeg(rec, eff(rec, Number(b.dataset.shadowPlay)), { rate: run.speed }));
+    ctx.on('click', '[data-shadow-play]', (e, b) => { stopShadowAudio(); playSeg(rec, eff(rec, Number(b.dataset.shadowPlay)), { rate: run.speed }); });
     ctx.on('click', '[data-shadow-listen]', (e, b) => {
       const u = run.recordings[Number(b.dataset.shadowListen)];
       if (!u) return;
@@ -1302,6 +1342,7 @@
     ctx.on('click', '[data-shadow-rec]', async (e, b) => {
       const i = Number(b.dataset.shadowRec);
       if (micPending) return;   // đang chờ trình duyệt cho phép mic: bấm đúp không tạo MediaRecorder thứ hai
+      stopShadowAudio();   // bản ghi cũ đang phát thì dừng, khỏi lọt vào bản ghi mới
       if (run.recording === i) { stopRecording(); return; }
       stopRecording();
       player.halt();

@@ -78,7 +78,7 @@
     return html`<ul class="sw-task-list">${list.map((t) => html`
       <li class="sw-task-item">
         <div class="sw-task-item__main">
-          <span class="chip chip--outline sw-task-item__q">${t.qRange}</span>
+          <span class="chip chip--outline sw-task-item__q">${String(t.qRange).replace(/Q(\d)/g, 'Câu $1')}</span>
           <span class="sw-task-item__name">${t.label}</span>
         </div>
         <span class="xs muted nowrap">Tối đa ${t.maxScore} điểm/câu</span>
@@ -87,7 +87,7 @@
 
   function renderOverview() {
     return html`
-      <div class="grid-12 sw-overview">
+      <div class="grid-12 sw-structure">
         <section class="span-6 card">
           <div class="card__head">
             <h2 class="card__title">${TA.icon('mic')}TOEIC Speaking</h2>

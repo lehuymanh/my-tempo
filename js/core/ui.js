@@ -215,7 +215,7 @@
    * → Promise<boolean>. choices (tuỳ chọn): [{ name, label, hint?, checked? }] hiện thành ô tick dưới lời nhắn; khi đó bấm
    * đồng ý trả về đối tượng { [name]: boolean } (truthy, nên `if (!ok) return` vẫn đúng), huỷ trả false.
    */
-  function confirm({ title, message, confirmLabel = 'Đồng ý', cancelLabel = 'Huỷ', danger = false, choices = null }) {
+  function confirm({ title, message, confirmLabel = 'Đồng ý', cancelLabel = 'Huỷ', danger = false, choices = null, focusCancel = danger }) {
     return new Promise((resolve) => {
       // Tên và mô tả cho trình đọc màn hình: đọc câu hỏi và cảnh báo trước nút
       const id = TA.util.uid('dlg');
@@ -253,7 +253,7 @@
       };
       dlg.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => finish(b.value === 'ok' && (choices && choices.length ? picked() : true))));
       dlg.showModal();
-      dlg.querySelector(danger ? 'button[value=cancel]' : 'button[value=ok]').focus();
+      dlg.querySelector(focusCancel ? 'button[value=cancel]' : 'button[value=ok]').focus();
     });
   }
 
@@ -299,7 +299,11 @@
         if (Number.isNaN(n)) msg = 'Giá trị phải là số.';
         else if (el.min !== '' && n < Number(el.min)) msg = `Tối thiểu ${el.min}.`;
         else if (el.max !== '' && n > Number(el.max)) msg = `Tối đa ${el.max}.`;
-        else if (el.step && el.step !== 'any' && Number(el.step) > 1 && n % Number(el.step) !== 0) msg = `Phải là bội số của ${el.step}.`;
+        else if (el.step !== 'any') {
+          // Ô số không ghi step thì mặc định là số nguyên (HTML); 'any' mới cho số lẻ
+          const st = el.step ? Number(el.step) : 1;
+          if (st >= 1 && n % st !== 0) msg = st === 1 ? 'Phải là số nguyên.' : `Phải là bội số của ${el.step}.`;
+        }
       }
       if (!msg && extra[el.name]) msg = extra[el.name](val, formValues(form)) || '';
       if (msg && field) {

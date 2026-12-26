@@ -283,16 +283,28 @@
   const mine = (t) => !!(t && t.closest && t.closest('.mw-ui'));
   const coarse = () => { try { return !!(window.matchMedia && window.matchMedia('(pointer: coarse), (any-pointer: coarse)').matches); } catch { return false; } };
 
-  /** Khung để đặt nút: kích thước cửa sổ, chỗ chừa cho thanh đầu trang (trên) và tab bar di động (dưới). */
+  /** Chỗ chừa dưới đáy (px): từ đỉnh thanh dính đáy cao nhất (tab bar di động, thanh nghe của trang xem lại) tới đáy cửa sổ, cộng 12. */
+  function bottomRoom(h, tops) {
+    let room = 0;
+    for (const top of tops) if (Number.isFinite(top) && top < h) room = Math.max(room, h - top);
+    return room ? Math.round(room + 12) : 20;
+  }
+
+  /** Khung để đặt nút: kích thước cửa sổ, chỗ chừa cho thanh đầu trang (trên) và tab bar di động, thanh nghe (dưới). */
   function bounds() {
     const header = document.querySelector && document.querySelector('.app-header');
     const hr = header && header.getBoundingClientRect ? header.getBoundingClientRect() : null;
     const tab = document.getElementById && document.getElementById('tabbar');
-    const tr = tab && tab.getBoundingClientRect ? tab.getBoundingClientRect() : null;
+    const bar = document.querySelector && document.querySelector('.sw-audio-bar');
+    const h = num(window.innerHeight, 768);
+    const tops = [tab, bar].map((n) => {
+      const r = n && !n.hidden && n.getBoundingClientRect ? n.getBoundingClientRect() : null;
+      return r && r.height > 0 ? r.top : NaN;
+    });
     return {
-      w: num(window.innerWidth, 1024), h: num(window.innerHeight, 768), margin: 12,
+      w: num(window.innerWidth, 1024), h, margin: 12,
       top: Math.round((hr && hr.height > 0 ? Math.min(120, Math.max(0, hr.bottom)) : 60) + 8),
-      bottom: tr && tr.height > 0 ? Math.round(tr.height + 12) : 20,
+      bottom: bottomRoom(h, tops),
     };
   }
 
@@ -332,6 +344,16 @@
         if (n) watcher.observe(n);
       }
     } catch { watcher = null; }
+    // Thanh nghe của trang xem lại hiện/ẩn bằng thuộc tính hidden sau khi trang đã dựng: đo lại và theo dõi cỡ của nó
+    if (watcher && typeof window.MutationObserver === 'function' && document.body) {
+      try {
+        new window.MutationObserver((list) => {
+          for (const m of list) {
+            if (m.target && m.target.matches && m.target.matches('.sw-audio-bar')) { try { watcher.observe(m.target); } catch { /* bỏ qua */ } relayout(); break; }
+          }
+        }).observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true });
+      } catch { /* trình duyệt cũ */ }
+    }
   }
 
   // --- Nút nổi

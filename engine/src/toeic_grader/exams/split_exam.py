@@ -37,8 +37,14 @@ from toeic_grader.exams.video_tools import (
     save_frame,
     segments_audio,
 )
+from toeic_grader.pipeline.asr import ModelUnavailable
 
 Transcribe = Callable[[np.ndarray], str]
+
+MODEL_MISSING_MESSAGE = (
+    "Ảnh đã chụp xong, nhưng chưa chép được chữ vì máy chưa có mô hình nghe "
+    "(lần đầu cần Internet để tải). Bạn có thể tự gõ chữ vào ô, hoặc bấm Tách đề lại sau."
+)
 
 MIN_AUDIO_S = 0.5
 MAX_SEGMENT_S = 180.0
@@ -213,11 +219,61 @@ _CUES = re.compile(
 )
 
 
+# Directions the test software reads before some questions (Q5, Q8, Q11). They are dropped only
+# while they are the leading sentences, so a question that merely contains such words stays.
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+_DIRECTION = re.compile(
+    r"^\W*(?:"
+    r"in\s+this\s+part\s+of\s+the\s+(?:test|text)\b[^.!?]*\byou(?:'ll|\s+will)\b"
+    r"|(?:for\s+each\s+question,?\s+)?you(?:'ll|\s+will)\s+have\b[^.!?]*\b(?:seconds?|minutes?)\b"
+    r"[^.!?]*\b(?:prepar\w*|respon\w*|speak\w*|answer\w*|read\w*|say\w*|think\w*)"
+    r"|be\s+sure\s+to\s+say\s+as\s+much\s+as\s+you\s+can\b"
+    r")",
+    re.IGNORECASE,
+)
+_LISTEN_AGAIN = re.compile(r"\bnow\s+listen\s+again\b[.!?]*", re.IGNORECASE)
+_REPEAT_MATCH = 0.8  # share of the repeat's words that must follow the first reading
+
+
+def _drop_leading_directions(text: str) -> str:
+    rest = text
+    while rest:
+        match = _SENTENCE_END.search(rest)
+        sentence = rest[: match.start()] if match else rest
+        if not _DIRECTION.match(sentence):
+            break
+        rest = rest[match.end() :] if match else ""
+    return rest
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9']+", text.lower())
+
+
+def _drop_repeat(text: str) -> str:
+    """Cut what follows 'Now listen again.' when it repeats the question read before it."""
+    marker = _LISTEN_AGAIN.search(text)
+    if marker is None:
+        return text
+    first, tail = text[: marker.start()].rstrip(), text[marker.end() :].strip()
+    if not first:
+        return text
+    tail_words = _words(tail)
+    if tail_words:
+        head = _words(first)[: len(tail_words)]
+        same = sum(a == b for a, b in zip(head, tail_words, strict=False))
+        if same / len(tail_words) < _REPEAT_MATCH:
+            return text
+    return first
+
+
 def clean_question(text: str | None) -> str | None:
-    """Drop 'Begin preparing now.' and similar cues from a question transcript."""
+    """Drop test cues from a question transcript: 'Begin preparing now.', the spoken directions
+    of the test part at the start, and the repeat after 'Now listen again.'."""
     if not text:
         return None
     cleaned = re.sub(r"\s{2,}", " ", _CUES.sub(" ", text)).strip()
+    cleaned = _drop_repeat(_drop_leading_directions(cleaned)).strip()
     return cleaned or None
 
 
@@ -280,12 +336,13 @@ def run_step(
 class SplitJob:
     job_id: str
     total: int
-    state: str = "running"  # running | done | failed
+    state: str = "running"  # queued | running | done | failed
     done: int = 0
     step: str = ""
     error: str | None = None
     results: dict[int, dict[str, Any]] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
+    model_missing: bool = False  # the pictures are done, the words could not be transcribed
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -297,19 +354,38 @@ class SplitJob:
             "error": self.error,
             "items": [{"q": q, **r} for q, r in sorted(self.results.items())],
             "problems": self.problems,
+            "model_missing": self.model_missing,
         }
 
 
+@dataclass
+class _Launch:
+    """What a job needs to run; kept for a job that waits for its turn."""
+
+    video: Path
+    by_q: dict[int, dict[str, Any]]
+    steps: list[Step]
+    transcribe: Transcribe
+    on_done: Callable[[dict[str, Any]], None] | None
+    low_priority: bool
+    load_items: Callable[[], list[dict[str, Any]] | None] | None = None
+
+
 class SplitJobs:
-    """At most one split at a time, in a daemon thread; the last few jobs are kept for polling."""
+    """At most one split at a time, in a daemon thread; the last few jobs are kept for polling.
+
+    A job submitted with `queue=True` while another runs waits (state "queued") and starts when
+    the one before it ends. The queue lives in memory only: a restart leaves nothing waiting.
+    """
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._jobs: dict[str, SplitJob] = {}
+        self._waiting: list[tuple[SplitJob, _Launch]] = []
 
     def busy(self) -> bool:
         with self._lock:
-            return any(j.state == "running" for j in self._jobs.values())
+            return any(j.state in ("running", "queued") for j in self._jobs.values())
 
     def get(self, job_id: str) -> dict[str, Any] | None:
         with self._lock:
@@ -325,51 +401,100 @@ class SplitJobs:
         background: bool = True,
         on_done: Callable[[dict[str, Any]], None] | None = None,
         low_priority: bool = False,
+        queue: bool = False,
+        load_items: Callable[[], list[dict[str, Any]] | None] | None = None,
     ) -> str:
-        """`on_done(job_dict)` runs in the worker once every step finished (not on failure)."""
+        """`on_done(job_dict)` runs in the worker once every step finished (not on failure).
+
+        Busy: refused, or with `queue=True` the job waits for its turn. `load_items` gives the
+        marks again when a waiting job starts (they may have been saved again meanwhile); None
+        from it means there is nothing left to split."""
         steps = plan_steps(items)
         job = SplitJob(uuid.uuid4().hex[:12], total=len(steps))
+        launch = _Launch(
+            video, {i["q"]: i for i in items}, steps, transcribe, on_done, low_priority, load_items
+        )
         with self._lock:
-            if any(j.state == "running" for j in self._jobs.values()):
+            running = any(j.state == "running" for j in self._jobs.values())
+            if running and not queue:
                 raise ExamError("đang tách một đề khác, đợi xong rồi thử lại")
             self._jobs[job.job_id] = job
-            for old in [j for j in self._jobs.values() if j.state != "running"][:-MAX_JOBS_KEPT]:
+            finished = [j for j in self._jobs.values() if j.state in ("done", "failed")]
+            for old in finished[:-MAX_JOBS_KEPT]:
                 del self._jobs[old.job_id]
-        by_q = {i["q"]: i for i in items}
+            if running:
+                job.state = "queued"
+                self._waiting.append((job, launch))
+                return job.job_id
         if background:
-            threading.Thread(
-                target=self._run,
-                args=(job, video, by_q, steps, transcribe, on_done, low_priority),
-                daemon=True,
-            ).start()
+            threading.Thread(target=self._run, args=(job, launch), daemon=True).start()
         else:
-            self._run(job, video, by_q, steps, transcribe, on_done)
+            self._run(job, launch)
         return job.job_id
 
-    def _run(
-        self,
-        job: SplitJob,
-        video: Path,
-        by_q: dict[int, dict[str, Any]],
-        steps: list[Step],
-        transcribe: Transcribe,
-        on_done: Callable[[dict[str, Any]], None] | None = None,
-        low_priority: bool = False,
-    ) -> None:
-        if low_priority:
+    def _start_next(self) -> None:
+        """The job that ended hands over to the first one waiting."""
+        with self._lock:
+            if not self._waiting or any(j.state == "running" for j in self._jobs.values()):
+                return
+            job, launch = self._waiting.pop(0)
+            job.state = "running"
+        threading.Thread(target=self._run, args=(job, launch, True), daemon=True).start()
+
+    def _run(self, job: SplitJob, launch: _Launch, was_waiting: bool = False) -> None:
+        try:
+            self._work(job, launch, was_waiting)
+        finally:
+            self._start_next()
+
+    def _work(self, job: SplitJob, launch: _Launch, was_waiting: bool) -> None:
+        video, by_q, steps = launch.video, launch.by_q, launch.steps
+        transcribe, on_done = launch.transcribe, launch.on_done
+        if launch.low_priority:
             from toeic_grader.pipeline.runner import lower_process_priority
 
             lower_process_priority()
         try:
+            if was_waiting and launch.load_items is not None:
+                fresh = launch.load_items()
+                steps = plan_steps(fresh or [])
+                by_q = {i["q"]: i for i in fresh or []}
+                with self._lock:
+                    job.total = len(steps)
+                if not steps:  # the marks are gone or need nothing: nothing to split any more
+                    with self._lock:
+                        job.state, job.step = "done", ""
+                    return
+            # Pictures first: they need no speech model, so they are kept whatever happens to the
+            # transcription. Python's sort is stable, so each group stays in question order.
+            steps = sorted(steps, key=lambda st: st.kind != "image")
+            text_stopped = False
             for step in steps:
                 with self._lock:
                     job.step = step.label
-                try:
-                    out = run_step(video, by_q[step.q], step, transcribe, list(by_q.values()))
-                except ExamError as exc:
-                    out = {}
-                    with self._lock:
-                        job.problems.append(f"{step.label}: {exc}")
+                out: dict[str, Any] = {}
+                if step.kind != "image" and text_stopped:
+                    pass  # the model was not there at the first try: no new try for every clip
+                else:
+                    try:
+                        out = run_step(video, by_q[step.q], step, transcribe, list(by_q.values()))
+                    except ExamError as exc:
+                        with self._lock:
+                            job.problems.append(f"{step.label}: {exc}")
+                    except ModelUnavailable:
+                        text_stopped = True
+                        with self._lock:
+                            job.model_missing = True
+                            job.problems.append(MODEL_MISSING_MESSAGE)
+                    except Exception:
+                        # One clip the model chokes on loses only that clip: the pictures and the
+                        # other clips stay. The learner gets a plain note, not the raw error.
+                        with self._lock:
+                            job.problems.append(
+                                f"{step.label}: không đọc được đoạn này, hãy gõ chữ tay"
+                                if step.kind != "image"
+                                else f"{step.label}: không cắt được ảnh, hãy chụp tay"
+                            )
                 with self._lock:
                     res = job.results.setdefault(step.q, {})
                     if "image" in out:

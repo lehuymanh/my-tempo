@@ -9,7 +9,9 @@ given in $FAKE_CLAUDE_LOG, then follows $FAKE_CLAUDE_MODE:
   limit (error result, no summary);
 - fail: prints an error result without saving anything;
 - hang: waits until it is killed.
-$FAKE_CLAUDE_DELAY (seconds) slows the grading down.
+$FAKE_CLAUDE_DELAY (seconds) slows the grading down. $FAKE_CLAUDE_SYNC (a folder) makes it wait
+after the n-th tool result until the file <folder>/n exists, so a test can read the progress after
+each answer without depending on how fast the computer is.
 """
 
 from __future__ import annotations
@@ -26,8 +28,19 @@ def emit(event: dict) -> None:
     print(json.dumps(event, ensure_ascii=False), flush=True)
 
 
+_tool_results = 0
+
+
 def tool_came_back() -> None:
+    global _tool_results
     emit({"type": "user", "message": {"content": [{"type": "tool_result", "content": "ok"}]}})
+    _tool_results += 1
+    sync = os.environ.get("FAKE_CLAUDE_SYNC")
+    if sync:
+        gate = Path(sync) / str(_tool_results)
+        end = time.monotonic() + 30.0
+        while not gate.exists() and time.monotonic() < end:
+            time.sleep(0.01)
 
 
 def main(args: list[str]) -> int:

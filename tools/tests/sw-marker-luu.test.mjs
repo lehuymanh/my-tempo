@@ -120,7 +120,9 @@ function deferred() {
 }
 
 test('sw-marker: sửa thêm trong lúc đang lưu thì vẫn còn "chưa lưu" (chặn rời trang), không coi là đã lưu hết', async () => {
-  const { TA } = loadSw(['js/domain/sw-marker.js', 'js/features/sw-marker.js']);
+  const { TA, win } = loadSw(['js/domain/sw-marker.js', 'js/features/sw-marker.js']);
+  // Trình duyệt không cho giữ bản dở trên máy: lúc đó rời trang vẫn phải hỏi (khi giữ được thì không cần, xem sw-danh-dau-dot2)
+  win.localStorage.setItem = () => { throw new Error('đầy'); };
   const M = TA.swMarker;
   M.validateDraft = () => ({ ok: true, errors: [], warnings: [], readyCount: 11 });
   M.buildTimingPayload = () => ({ items: [] });
@@ -135,7 +137,7 @@ test('sw-marker: sửa thêm trong lúc đang lưu thì vẫn còn "chưa lưu" 
 
   const saving = ctx.handlers['click [data-mk-save]']();     // lần lưu đầu: yêu cầu PUT đang treo
   await tick();
-  ctx.handlers['change [data-mk-resp-s]']({}, { value: '45' }); // người học sửa tiếp trong lúc chờ
+  ctx.handlers['change [data-mk-resp-s]']({}, { value: '44' }); // người học sửa tiếp trong lúc chờ
   assert.ok(ctx.guardFn(), 'đang có thay đổi chưa lưu');
   put.resolve({ warnings: [] });
   await saving;

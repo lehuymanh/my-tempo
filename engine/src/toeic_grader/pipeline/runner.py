@@ -10,7 +10,7 @@ import sqlite3
 import sys
 import threading
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +32,9 @@ log = logging.getLogger(__name__)
 
 # Upload-time flags that the pipeline does not recompute.
 KEEP_UPLOAD_FLAGS = frozenset({"duration_mismatch", "timer_lag", "tab_hidden"})
+INTERRUPTED_MESSAGE = "Phân tích bị gián đoạn. Bấm Phân tích lại."
+# A session not submitted yet that nothing has touched for this long is not open in a room.
+OPEN_SESSION_IDLE_S = 600.0
 
 
 def _now() -> str:
@@ -211,6 +214,10 @@ class Analyzer:
         finally:
             conn.close()
 
+    def mark_interrupted(self, session_id: str, q: int) -> None:
+        """End a recorded answer that was never analyzed as failed, with a plain reason."""
+        self._mark_failed(session_id, q, INTERRUPTED_MESSAGE)
+
     def _mark_done(
         self,
         session_id: str,
@@ -287,6 +294,41 @@ class Analyzer:
             conn.close()
         return True
 
+    def stranded_jobs(self, open_idle_s: float = OPEN_SESSION_IDLE_S) -> list[tuple[str, int]]:
+        """Answers that were recorded but never analyzed (the engine or the computer stopped
+        first) and whose audio file is still there, oldest first.
+
+        A submitted attempt is always included. One not submitted yet may be open in a practice
+        room right now, so it is left alone, unless analysis starts at upload time and it has
+        been quiet for `open_idle_s` (then nobody is recording into it)."""
+        conn = self._connect()
+        try:
+            rows = conn.execute(
+                "SELECT i.session_id, i.q, s.completed_at, s.updated_at FROM items i "
+                "JOIN sessions s ON s.id = i.session_id "
+                "WHERE i.status = 'recorded' AND i.audio_path IS NOT NULL "
+                "ORDER BY s.created_at, s.id, i.q"
+            ).fetchall()
+        finally:
+            conn.close()
+        quiet_before = (datetime.now(UTC) - timedelta(seconds=open_idle_s)).strftime(
+            "%Y-%m-%dT%H:%M:%S"
+        )
+        immediate = self.cfg.pipeline.run == "immediate"
+        jobs: list[tuple[str, int]] = []
+        for r in rows:
+            if r["completed_at"] is None and not (
+                immediate and str(r["updated_at"] or "")[:19] < quiet_before
+            ):
+                continue
+            try:
+                wav = session_dir(self.root, r["session_id"]) / "audio" / f"q{r['q']}.wav"
+            except SessionNotFound:
+                continue
+            if wav.is_file():
+                jobs.append((r["session_id"], int(r["q"])))
+        return jobs
+
     def recorded_questions(self, session_id: str) -> list[int]:
         conn = self._connect()
         try:
@@ -328,6 +370,22 @@ class AnalysisQueue:
                 self._thread = threading.Thread(target=self._work, name="analysis", daemon=True)
                 self._thread.start()
         self._q.put(job)
+
+    def resume_stranded(self) -> int:
+        """Queue the answers the last run left recorded but not analyzed; returns how many.
+
+        Starting the engine never downloads the listening model by itself: when it is not on this
+        computer, those answers end as "failed" (the learner presses "Phân tích lại" later, which
+        may download it like any upload) and nothing is queued."""
+        jobs = self.analyzer.stranded_jobs()
+        engine = self.analyzer.engine
+        if engine is not None and not engine.model_ready():
+            for session_id, q in jobs:
+                self.analyzer.mark_interrupted(session_id, q)
+            return 0
+        for session_id, q in jobs:
+            self.enqueue(session_id, q)
+        return len(jobs)
 
     def state(self, session_id: str) -> dict[str, Any]:
         with self._lock:

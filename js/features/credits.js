@@ -83,6 +83,10 @@
             ${sourceList(DICT_ONLINE)}
             <p class="small muted">Mỗi mục trong kết quả tra ghi rõ nguồn (WordNet, Wiktionary, Datamuse…). Từ điển chỉ để tham khảo: nghĩa, ví dụ của giáo viên giữ nguyên.</p>
           </section>
+          <section class="span-12 card" id="phong-chu">
+            <div class="card__head"><h2 class="card__title">${TA.icon('info')}Phông chữ</h2><span class="card__hint">chữ của cả ứng dụng</span></div>
+            <p class="small"><a href="https://github.com/bettergui/BeVietnamPro" target="_blank" rel="noopener noreferrer">Be Vietnam Pro</a> (Be Vietnam Pro Project Authors), theo giấy phép <a href="https://openfontlicense.org/" target="_blank" rel="noopener noreferrer">SIL OFL 1.1</a>. Tệp phông và nguyên văn giấy phép nằm trong thư mục <code>assets/fonts/</code> (tệp <code>OFL.txt</code>), ứng dụng không tải phông từ mạng.</p>
+          </section>
           <section class="span-12">
             ${V.callout(html`<strong>Giọng đọc máy</strong> là giọng của Windows hoặc trình duyệt, không cần ghi công. <strong>Emoji</strong> là phông chữ của hệ thống. <strong>Ảnh bạn tự thêm</strong> chỉ lưu trong trình duyệt này và chỉ dùng cho việc học của bạn.`, { icon: 'info', tone: 'quiet' })}
           </section>

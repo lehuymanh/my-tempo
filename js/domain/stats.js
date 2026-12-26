@@ -19,7 +19,7 @@
     for (const [d, v] of Object.entries(state.daily || {})) inc(d, v.rv || 0);
     for (const v of state.vocab) inc(v.date);
     for (const e of state.exercises) if (e.status === 'done') inc(TA.exercises.doneDay(e), 3); // ngày làm xong, không phải ngày giao
-    for (const s of state.sessions) if (s.status === 'done') inc(s.date, 5);
+    for (const s of TA.sessions.studied(state)) inc(s.date, 5); // trừ buổi chỉ để cất gói đề
     for (const d of state.dictations || []) {
       for (const p of Object.values((d && d.progress) || {})) {
         if (!p || !(p.tries > 0) || typeof p.lastAt !== 'string') continue;
@@ -47,6 +47,31 @@
     return n;
   }
 
+  /**
+   * Ba số tóm tắt cạnh bản đồ ngày học: { active, longest: { n, from, to } | null, best: { date, n } | null }.
+   * active (số ngày có học) và best (ngày nhiều hoạt động nhất) nằm trong đúng `weeks` tuần đang vẽ, để người học
+   * tìm thấy trên bản đồ. longest tính trên mọi ngày đã ghi: chuỗi đang giữ có thể dài hơn khung, mà "chuỗi dài nhất"
+   * thì không được nhỏ hơn "ngày liên tục" ở đầu trang. Bằng nhau thì lấy lần gần nhất. Ngày không có thật (2026-11-31 do gõ nhầm, tệp nhập sửa tay) bỏ qua: bản đồ và
+   * streak() không bao giờ tra tới nó.
+   */
+  function rhythm(state, { weeks = 17, today = U.todayISO(), swDays } = {}) {
+    const act = activityByDay(state, swDays);
+    const start = U.addDays(U.startOfWeek(today), -(weeks - 1) * 7);   // cùng cột đầu với TA.viz.heatmap
+    const days = Object.keys(act).filter((d) => act[d] > 0 && d <= today && U.isISODate(d) && U.addDays(d, 0) === d).sort();
+    let active = 0, best = null, longest = null, from = null, n = 0, prev = null;
+    for (const d of days) {
+      if (d >= start) {
+        active += 1;
+        if (!best || act[d] >= best.n) best = { date: d, n: act[d] };
+      }
+      if (prev && U.addDays(prev, 1) === d) n += 1;
+      else { from = d; n = 1; }
+      if (!longest || n >= longest.n) longest = { n, from, to: d };
+      prev = d;
+    }
+    return { weeks, today, active, longest, best };
+  }
+
   /** Tiến độ tuần này (Thứ Hai → Chủ Nhật) so với mục tiêu. */
   function week(state, today = U.todayISO()) {
     const start = U.startOfWeek(today);
@@ -67,10 +92,13 @@
     };
   }
 
+  /** Đề thi thử có điểm đang hiện: bỏ điểm do lần Luyện vài Part hay làm từng câu bỏ dở ghi (TA.exam.mocks), exam.js nạp sau nên chọn lúc gọi. */
+  const mocksOf = (state) => (TA.exam && TA.exam.mocks ? TA.exam.mocks(state) : TA.exercises.mocks(state));
+
   function latestScore(state) {
-    const m = TA.exercises.mocks(state);
+    const m = mocksOf(state);
     const last = m[m.length - 1];
-    if (last) return { value: TA.exercises.mockTotal(last), date: last.date, ex: last };
+    if (last) return { value: TA.exercises.mockTotal(last), date: TA.exercises.mockTime(last).day, ex: last };
     if (state.settings.baselineScore) return { value: state.settings.baselineScore, date: null };
     return null;
   }
@@ -119,7 +147,7 @@
       tips.push({ icon: 'flag', tone: 'warn', text: `${n} chỗ trợ lý chưa chắc cần bạn đối chiếu: ${TA.sessions.label(state, flagged[0])}${flagged.length > 1 ? ` và ${flagged.length - 1} buổi khác` : ''}`, href: `#/session/${flagged[0].id}`, cta: 'Duyệt' });
     }
 
-    const noReflect = state.sessions.filter((s) => s.status === 'done' && s.date >= U.addDays(today, -7) && !((s.reflection?.learned || '') + (s.reflection?.next || '')).trim());
+    const noReflect = TA.sessions.studied(state, { from: U.addDays(today, -7) }).filter((s) => !((s.reflection?.learned || '') + (s.reflection?.next || '')).trim());
     if (noReflect.length) tips.push({ icon: 'message', tone: '', text: `${noReflect.length} buổi gần đây chưa tự đánh giá`, href: `#/session/${noReflect[0].id}?tab=reflection`, cta: 'Viết' });
 
     return tips;
@@ -145,14 +173,18 @@
    */
   const WORDS_TIMED = 30;
   const wordMinutes = (n) => Math.min(n, WORDS_TIMED) * 0.5;
+  const SW_MIN_SPEAKING = 10;   // phút dự phòng cho một bài Speaking khi bản tóm tắt cũ chỉ có số bài (không có recentMin)
+  const SW_MIN_WRITING = 15;    // phút dự phòng cho một bài Writing
 
   /** Tiến độ hôm nay so với nhịp tối thiểu mỗi ngày. */
   function todayProgress(state, today = U.todayISO()) {
     const reviews = state.daily?.[today]?.rv || 0;
     const sec = state.daily?.[today]?.sec || 0;
     const words = state.vocab.filter((v) => v.date === today).length;
-    const exercises = state.exercises.filter((e) => e.status === 'done' && TA.exercises.doneDay(e) === today).length;
-    const sessions = state.sessions.filter((s) => s.status === 'done' && s.date === today).length;
+    const doneToday = state.exercises.filter((e) => e.status === 'done' && TA.exercises.doneDay(e) === today);
+    const exercises = doneToday.length;
+    const exMin = doneToday.reduce((n, e) => n + TA.exercises.studyMinutes(e, (d) => d === today), 0); // thời gian làm thật, có trần
+    const sessions = TA.sessions.studied(state, { from: today, to: today }).length;
     let dictations = 0;
     for (const d of state.dictations || []) {
       for (const p of Object.values((d && d.progress) || {})) {
@@ -167,7 +199,7 @@
     const minMinutes = state.settings?.habit?.minMinutes || 5;
     const quickCards = Math.max(10, minMinutes * 3);
     const actions = reviews + words + exercises + sessions + dictations + notes;
-    const rawMin = (sec / 60) + (reviews > 0 && !sec ? reviews * 0.25 : 0) + exercises * 10 + sessions * 30 + dictations * 1.5 + wordMinutes(words) + (journalToday ? 5 : notes * 3);
+    const rawMin = (sec / 60) + (reviews > 0 && !sec ? reviews * 0.25 : 0) + exMin + sessions * 30 + dictations * 1.5 + wordMinutes(words) + (journalToday ? 5 : notes * 3);
     const minutes = actions > 0 ? Math.max(1, Math.round(rawMin)) : 0;
     const hitMin = minutes >= minMinutes || reviews >= quickCards || exercises > 0 || sessions > 0 || journalToday;
     return { done: actions > 0, actions, reviews, words, exercises, sessions, dictations, notes, minutes, minMinutes, quickCards, hitMin };
@@ -195,9 +227,10 @@
       for (const m of e.mistakes || []) if (m && m.fixed) u.language += 0.5;
     }
 
+    const studiedIds = new Set(TA.sessions.studied(state).map((x) => x.id));
     for (const s of state.sessions) {
       if (!inWin(s.date)) continue;
-      if (s.status === 'done') u.input += 2;
+      if (studiedIds.has(s.id)) u.input += 2;
       if (((s.reflection?.learned || '') + (s.reflection?.next || '') + (s.notes?.summary || s.summary || '')).trim()) u.output += 2;
     }
 
@@ -265,9 +298,9 @@
     return { days, total: Math.round(total * 10) / 10, strands, weakest: weakest ? weakest.id : null, suggestion };
   }
 
-  /** Chặng hành trình (5 mức) và 4 cột mốc thực tế từ dữ liệu học. */
-  function journey(state, today = U.todayISO()) {
-    const act = activityByDay(state);
+  /** Chặng hành trình (5 mức) và 4 cột mốc thực tế từ dữ liệu học. swDays: như activityByDay (ngày làm Nói & Viết). */
+  function journey(state, today = U.todayISO(), swDays) {
+    const act = activityByDay(state, swDays);
     const activeTotal = Object.keys(act).length;
     const wStart = U.startOfWeek(today);
     const activeWeek = Array.from({ length: 7 }, (_, i) => U.addDays(wStart, i)).filter((d) => act[d]).length;
@@ -312,7 +345,7 @@
   function fourSkills(state, { swSummary = null, today = U.todayISO() } = {}) {
     const st = (state && state.settings) || {};
     const lrTarget = Math.min(495, Math.round((Number(st.targetScore) || 750) / 2));
-    const mocks = TA.exercises.mocks(state);
+    const mocks = mocksOf(state);
     const latestMock = mocks.length ? mocks[mocks.length - 1] : null;
     const parts = TA.exercises.partStats(state, { today, days: 90 });
 
@@ -342,7 +375,7 @@
       target: lrTarget,
       pct: lScore != null ? Math.round((lScore / 495) * 100) : lParts.pct,
       detail: latestMock
-        ? `Thi thử ${U.fmtDate(latestMock.date, 'short')} · ước tính`
+        ? `Thi thử ${U.fmtDate(TA.exercises.mockTime(latestMock).day, 'short')} · ước tính`
         : (lParts.total ? `${lParts.correct}/${lParts.total} câu đúng Part 1–4 (90 ngày)` : 'Chưa có bài Nghe hoặc thi thử'),
       href: '#/practice?scope=L',
       available: true,
@@ -357,7 +390,7 @@
       target: lrTarget,
       pct: rScore != null ? Math.round((rScore / 495) * 100) : rParts.pct,
       detail: latestMock
-        ? `Thi thử ${U.fmtDate(latestMock.date, 'short')} · ước tính`
+        ? `Thi thử ${U.fmtDate(TA.exercises.mockTime(latestMock).day, 'short')} · ước tính`
         : (rParts.total ? `${rParts.correct}/${rParts.total} câu đúng Part 5–7 (90 ngày)` : 'Chưa có bài Đọc hoặc thi thử'),
       href: '#/practice?scope=R',
       available: true,
@@ -635,8 +668,10 @@
     const wordsByDay = {};
     for (const v of state.vocab || []) if (v && inWin(v.date)) wordsByDay[v.date] = (wordsByDay[v.date] || 0) + 1;
     const newWords = Object.values(wordsByDay).reduce((a, n) => a + n, 0);
-    const exercisesDone = (state.exercises || []).filter((e) => e && e.status === 'done' && inWin(TA.exercises.doneDay(e))).length;
-    const sessionsDone = (state.sessions || []).filter((s) => s && s.status === 'done' && inWin(s.date)).length;
+    const doneEx = (state.exercises || []).filter((e) => e && e.status === 'done' && inWin(TA.exercises.doneDay(e)));
+    const exercisesDone = doneEx.length;
+    const exerciseMinutes = doneEx.reduce((n, e) => n + TA.exercises.studyMinutes(e, inWin), 0); // thời gian làm thật, có trần
+    const sessionsDone = TA.sessions.studied(state, { from: start, to: end }).length;
 
     let dictationSegments = 0;
     for (const d of state.dictations || []) {
@@ -647,14 +682,27 @@
     }
 
     const journalEntries = (state.notes || []).filter((n) => n && n.kind === 'journal' && inWin(n.date)).length;
+    // Nói & Viết: bản tóm tắt không có thời gian thật, nên ước lượng như các mục khác (bài tập 10 phút, buổi lớp 30 phút…):
+    // theo số câu đã làm (sw.js: ~1,8 phút một câu nói, ~7,5 phút một câu viết). Bản tóm tắt cũ chỉ có số bài thì dùng số cố định.
+    const swPart = (k) => {
+      const o = swSummary && swSummary.available ? swSummary[k] : null;
+      if (!o) return { n: 0, min: 0 };
+      const n = Number(o.recent7d) || 0;
+      const min = Number.isFinite(Number(o.recentMin)) && o.recentMin != null ? Number(o.recentMin) : n * (k === 'speaking' ? SW_MIN_SPEAKING : SW_MIN_WRITING);
+      return { n, min };
+    };
+    const swSpeaking = swPart('speaking').n;
+    const swWriting = swPart('writing').n;
     const rawMin = (secSum / 60)
+      + swPart('speaking').min
+      + swPart('writing').min
       + (vocabReviews > 0 && !secSum ? vocabReviews * 0.25 : 0)
-      + exercisesDone * 10
+      + exerciseMinutes
       + sessionsDone * 30
       + dictationSegments * 1.5
       + Object.values(wordsByDay).reduce((a, n) => a + wordMinutes(n), 0)
       + journalEntries * 5;
-    const hasLocalActivity = activeDaysCount > 0 || vocabReviews > 0 || newWords > 0 || exercisesDone > 0 || sessionsDone > 0 || dictationSegments > 0 || journalEntries > 0;
+    const hasLocalActivity = activeDaysCount > 0 || swSpeaking > 0 || swWriting > 0 || vocabReviews > 0 || newWords > 0 || exercisesDone > 0 || sessionsDone > 0 || dictationSegments > 0 || journalEntries > 0;
     const totalMinutes = hasLocalActivity ? Math.max(rawMin > 0 ? 1 : 0, Math.round(rawMin)) : 0;
 
     let partWindowDays = 7;
@@ -739,7 +787,7 @@
     if (!d || typeof d !== 'object') return '';
     const lines = [];
     lines.push(`### Tổng kết 7 ngày (${U.fmtDate(d.start, 'short')} – ${U.fmtDate(d.end, 'short')})`);
-    lines.push(`- **Nhịp học:** ${d.activeDays}/7 ngày có hoạt động · ~${U.fmtNum(d.totalMinutes)} phút${d.sessionsDone ? ` · ${d.sessionsDone} buổi lớp` : ''}`);
+    lines.push(`- **Nhịp học:** ${d.activeDays}/7 ngày có hoạt động · ~${U.fmtNum(d.totalMinutes)} phút (ước tính)${d.sessionsDone ? ` · ${d.sessionsDone} buổi lớp` : ''}`);
     lines.push(`- **Từ vựng & luyện tập:** ${U.fmtNum(d.vocabReviews)} lượt ôn${d.vocabRetentionPct != null ? ` (nhớ ${U.fmtPct(d.vocabRetentionPct)})` : ''}, +${U.fmtNum(d.newWords)} từ mới · ${d.exercisesDone} bài tập · ${d.dictationSegments} câu chép · ${d.journalEntries} nhật ký`);
 
     const partBits = [];
@@ -771,7 +819,7 @@
   }
 
   TA.stats = {
-    activityByDay, streak, activeDays, week, latestScore, examCountdown, focus, vocabGrowth, todayProgress, fourStrands, journey,
+    activityByDay, streak, activeDays, rhythm, week, latestScore, examCountdown, focus, vocabGrowth, todayProgress, fourStrands, journey,
     fourSkills, roiCoach, weeklyDigest, formatWeeklyDigestText,
   };
 })(window.TA);

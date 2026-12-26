@@ -253,6 +253,12 @@ def test_sw_library_upload_edit_filter_rename_delete_restore(
     target_card.locator("[data-menu-toggle]").click()  # Xoá đề nằm trong menu Khác của thẻ đề
     target_card.locator("[data-sw-delete]").click()
     page.get_by_role("dialog").get_by_role("button", name="Xoá đề").click()  # hộp hỏi trước khi xoá
+    trash = page.locator(
+        "[data-sw-trash-details]"
+    )  # thùng rác là một dòng gập sẵn: mở ra rồi mới thấy
+    trash.wait_for(timeout=15000)
+    if trash.get_attribute("open") is None:
+        trash.locator("summary").click()
     page.locator("[data-sw-restore]").wait_for(timeout=15000)
     target_card.wait_for(state="detached", timeout=15000)
     assert target_card.count() == 0
