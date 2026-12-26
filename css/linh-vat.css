@@ -1,0 +1,102 @@
+/* ==========================================================================
+   Linh vật đi dạo (js/features/linh-vat.js, docs/ADR-008-linh-vat.md).
+   Màu, khoảng cách, bóng, lớp (z-index) lấy từ css/tokens.css; không có mã màu. Màu của chính hình vẽ nằm trong
+   assets/linh-vat/con/<mã>.css (hình làm riêng cho Nhịp, nạp khi cần).
+   Con vật nằm ngoài .page (.page giữ transform sau hoạt ảnh page-in: phần tử fixed bên trong bị neo sai chỗ).
+   ========================================================================== */
+
+/* ---------- Hình: hai điều kiện để tay chân không rời khớp (trang mẫu) ---------- */
+svg.thu { display: block; width: 100%; height: auto; }
+svg.thu * { transform-box: view-box; }
+
+/* ---------- Con đi dạo ---------- */
+.linh-vat {
+  --b: 0.46s;                                  /* giây một phách: hình của con vật cần biến này */
+  --lv-c: 116px;                               /* cỡ khung vẽ, do js/features/linh-vat.js đặt */
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: var(--lv-c);
+  height: var(--lv-c);
+  margin: 0;
+  padding: 0;
+  z-index: calc(var(--z-overlay) - 1);         /* dưới lớp phủ, panel, hộp thoại, bảng lệnh, menu: những thứ đó luôn đè lên */
+  pointer-events: none;                        /* vùng trong suốt quanh con vật không chặn bấm; chỉ .linh-vat__bat nhận chuột */
+  will-change: transform;
+  opacity: 1;
+  transition: opacity var(--dur-2) var(--ease-out);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.linh-vat[hidden] { display: none; }
+.linh-vat.is-fading { opacity: 0; }
+.linh-vat__lat { width: 100%; height: 100%; transform-origin: 50% 86%; }
+.linh-vat svg { pointer-events: none; overflow: visible; }   /* đầu cánh Két vượt khung khi nhảy */
+.linh-vat .canh,
+.linh-vat .che { display: none; }                            /* khi đi dạo: không cảnh nền, không vũng nước của Bưởi */
+
+/* Vùng bắt chuột sát thân (bàn chân ở 86 % chiều cao); chạm vào đây mới kéo, bấm, bấm chuột phải */
+.linh-vat__bat {
+  position: absolute;
+  left: 26%;
+  right: 26%;
+  top: 30%;
+  bottom: 12%;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;                          /* kéo bằng ngón tay thì không cuộn trang */
+  border-radius: var(--r-pill);
+  outline: none;
+}
+.linh-vat.is-dragging .linh-vat__bat { cursor: grabbing; }
+.linh-vat.is-dragging { will-change: transform; }
+
+/* Ba mức chuyển động (data-m do JS đặt theo TA.motion.level()): off = hình đứng yên hẳn */
+.linh-vat[data-m="off"] svg.thu *,
+.lv-con[data-m="off"] svg.thu * { animation: none !important; transition: none !important; }
+.linh-vat[data-m="off"] { transition: none; }
+
+/* Không chen vào bản in */
+@media print {
+  .linh-vat,
+  .linh-vat__menu { display: none !important; }
+}
+
+/* ---------- Menu chuột phải: dùng kiểu .menu của app (css/components.css), chỉ đổi cách định vị ---------- */
+.linh-vat__menu {
+  position: fixed;
+  right: auto;
+  top: 0;
+  left: 0;
+  min-width: 208px;
+  transform-origin: top left;
+}
+.linh-vat__menu[hidden] { display: none; }
+.linh-vat__menu .menu__item--danger { color: var(--danger); }
+
+/* ---------- Mục Linh vật trong Cài đặt ---------- */
+.lv-hanhdong { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.lv-gal {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+@media (max-width: 1100px) { .lv-gal { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .lv-gal { grid-template-columns: minmax(0, 1fr); } }
+.lv-con {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.lv-con[aria-current="true"] { box-shadow: 0 0 0 2px var(--accent); }
+.lv-con__hinh { aspect-ratio: 1; background: var(--surface-2); overflow: hidden; }
+.lv-con__hinh svg.thu { cursor: pointer; }
+.lv-con__hinh .lv-cho { display: grid; place-items: center; height: 100%; color: var(--ink-3); font-size: var(--fs-xs); }
+.lv-con__than { display: grid; gap: var(--sp-2); align-content: space-between; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+.lv-con__ten { font-size: var(--fs-md); font-weight: 600; margin: 0; }
+.lv-con__ta { font-size: var(--fs-sm); color: var(--ink-2); margin: 0; }
+.lv-ngung svg.thu * { animation-play-state: paused !important; }   /* ngoài màn hình thì hình đứng im */

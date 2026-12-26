@@ -63,5 +63,5 @@ Không bao giờ:
 ## Đọc thêm
 
 - Đồng bộ & kiến trúc: `docs/agent/dong-bo.md`, `docs/ADR-001-kien-truc.md`, `docs/khoa-hoc-hoc-tap.md`.
-- Quyết định: `docs/ADR-005-tu-dien-chep-chinh-ta-de-thi.md`, `docs/ADR-006-gop-noi-viet.md`; kế hoạch cũ: `docs/luu-tru/README.md`.
+- Quyết định: `docs/ADR-005-tu-dien-chep-chinh-ta-de-thi.md`, `docs/ADR-006-gop-noi-viet.md`, `docs/ADR-008-linh-vat.md`; kế hoạch cũ: `docs/luu-tru/README.md`.
 - Eval sau khi sửa `AGENTS.md`, `docs/agent/`, skill, `tools/`: `tools/evals/README.md`.
