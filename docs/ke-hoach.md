@@ -44,6 +44,9 @@
 | Góp ý giao diện từ đợt thử người học mới | Mục 3 của báo cáo: màn đầu, Ghi chép, Chép chính tả, Đề & sách, Nói & Viết | #78 | Xong, đã gộp. Chưa làm: tách bước đầu trang tạo bài chép thành hai lối (tệp hoặc link, buổi học) |
 | Phòng thi giống máy thi thật; Từ điển Hình ảnh bỏ mũi tên thừa | Listening chia đôi, thanh dưới Review, Back, Next; sách 4800 chỉ sáng vật, Oxford chỉ vẽ đường ngắn và sạch | #78 | Xong, đã gộp |
 | CI theo sau | Bốn việc ở mục CI bên dưới | #78 | Xong, đã gộp; đường phát hành mới chưa chạy thật trên GitHub |
+| Màu màn Luyện | Phòng luyện đề giữ bố cục phòng thi nhưng lấy màu của Nhịp; Thi thật giữ nền trắng, thanh xanh đậm | | Đang làm, cho bản sau `2.10.0` |
+| Linh vật đi dạo | Tám con vật đi dạo trong Nhịp, kéo thả được, tắt trong Cài đặt hoặc chuột phải; nấp khi thi, ghi âm, in (`docs/ADR-008-linh-vat.md`) | | Đang làm, cho bản sau `2.10.0` |
+| Báo thức học | Windows hẹn giờ mở một cửa sổ nhỏ có linh vật và nhạc, kể cả khi Nhịp đang đóng; bản đầu chỉ có trên Windows (`docs/ADR-009-bao-thuc.md`) | | Đang làm: thử cách mở cửa sổ trên Windows trước khi viết mã |
 | Phát hành | `2.5.0` | #59 | Đã gắn tag `v2.5.0` |
 | Phát hành | `2.8.0` | | Đã phát hành (`v2.8.0`) |
 | Phát hành | `2.9.0` | #76 | Đã phát hành (`v2.9.0`) |
