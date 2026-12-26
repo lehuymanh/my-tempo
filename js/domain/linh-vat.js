@@ -28,7 +28,7 @@
   const HEP = 720;
   const GRAVITY = 1900;
 
-  // Mã con, tên, loài, tả, nhạc báo thức (luồng Báo thức dùng lại danh sách này). Hình ở assets/linh-vat/con/<ma>.js.
+  // Mã con, tên, loài, tả, nhạc báo thức (luồng Báo thức dùng lại danh sách này). Hình ở assets/linh-vat/hinh/<ma>.js.
   const CON = Object.freeze([
     { ma: 'ket', ten: 'Két', loai: 'vịt mòng két', nhac: 'lonton', ta: 'Vịt mòng két ngoài ao sen. Ồn ào nhất nhóm, kêu xong lại rúc đầu ngủ.' },
     { ma: 'mun', ten: 'Mun', loai: 'mèo mun', nhac: 'phodem', ta: 'Mèo mun bên cửa sổ đêm. Tới giờ là gõ chân lên kính đòi học.' },

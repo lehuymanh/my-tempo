@@ -1,7 +1,7 @@
 /* ==========================================================================
    Linh vật đi dạo (js/features/linh-vat.js, docs/ADR-008-linh-vat.md).
    Màu, khoảng cách, bóng, lớp (z-index) lấy từ css/tokens.css; không có mã màu. Màu của chính hình vẽ nằm trong
-   assets/linh-vat/con/<mã>.css (hình làm riêng cho Nhịp, nạp khi cần).
+   assets/linh-vat/hinh/<mã>.css (hình làm riêng cho Nhịp, nạp khi cần).
    Con vật nằm ngoài .page (.page giữ transform sau hoạt ảnh page-in: phần tử fixed bên trong bị neo sai chỗ).
    ========================================================================== */
 

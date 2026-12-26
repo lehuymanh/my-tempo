@@ -212,10 +212,10 @@ test('linh-vat: menu chuột phải đủ năm mục, mục đầu đổi theo t
 test('linh-vat: assets/linh-vat đủ hình, CSS, tiếng kêu, nhạc cho cả tám con', () => {
   const has = (rel) => fs.existsSync(path.join(ROOT, rel)) && fs.statSync(path.join(ROOT, rel)).size > 500;
   for (const ma of MA) {
-    assert.ok(has(`assets/linh-vat/con/${ma}.js`), `${ma}.js`);
-    assert.ok(has(`assets/linh-vat/con/${ma}.css`), `${ma}.css`);
+    assert.ok(has(`assets/linh-vat/hinh/${ma}.js`), `${ma}.js`);
+    assert.ok(has(`assets/linh-vat/hinh/${ma}.css`), `${ma}.css`);
     assert.ok(has(`assets/linh-vat/keu/keu-${ma}.mp3`), `keu-${ma}.mp3`);
-    const js = read(`assets/linh-vat/con/${ma}.js`);
+    const js = read(`assets/linh-vat/hinh/${ma}.js`);
     assert.match(js, /\(window\.TA = window\.TA \|\| \{\}\)\.hinhLinhVat = window\.TA\.hinhLinhVat \|\| \{\};/, 'script cổ điển gán TA.hinhLinhVat');
     assert.ok(js.includes(`window.TA.hinhLinhVat[${JSON.stringify(ma)}] = "<svg class=\\"thu ${ma}\\"`), `${ma}: hình <svg class="thu ${ma}">`);
     assert.doesNotMatch(js, /^\s*(import|export)\s/m, 'không ES modules');
@@ -229,7 +229,7 @@ test('linh-vat: assets/linh-vat đủ hình, CSS, tiếng kêu, nhạc cho cả 
 
 test('linh-vat: CSS của từng con chỉ nói về lớp của con đó (không lấn sang Nhịp), dùng biến --b một phách', () => {
   for (const ma of MA) {
-    const css = read(`assets/linh-vat/con/${ma}.css`);
+    const css = read(`assets/linh-vat/hinh/${ma}.css`);
     assert.match(css, /var\(--b[,)]/, `${ma}: dùng biến --b (giây một phách): thẻ cha phải đặt --b`);
     // bỏ khối @keyframes (có ngoặc lồng) rồi xét từng bộ chọn còn lại
     let phang = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -297,7 +297,7 @@ test('linh-vat: gói cài có assets/linh-vat và máy chủ phục vụ đượ
   const { collect } = await import(pathToFileURL(path.join(ROOT, 'tools', 'package.mjs')).href);
   const { isPublicPath, TYPES } = await import(pathToFileURL(path.join(ROOT, 'tools', 'lib', 'public.mjs')).href);
   const pack = new Set(collect(ROOT).map((f) => String(f).replace(/\\/g, '/')));
-  for (const rel of ['assets/linh-vat/con/ket.js', 'assets/linh-vat/con/gautruc.css', 'assets/linh-vat/keu/keu-dap.mp3', 'assets/linh-vat/nhac/lonton.mp3', 'js/domain/linh-vat.js', 'js/features/linh-vat.js', 'css/linh-vat.css']) {
+  for (const rel of ['assets/linh-vat/hinh/ket.js', 'assets/linh-vat/hinh/gautruc.css', 'assets/linh-vat/keu/keu-dap.mp3', 'assets/linh-vat/nhac/lonton.mp3', 'js/domain/linh-vat.js', 'js/features/linh-vat.js', 'css/linh-vat.css']) {
     assert.ok(pack.has(rel), `${rel} trong gói`);
     assert.ok(isPublicPath(rel), `${rel} được phục vụ`);
   }

@@ -44,7 +44,7 @@ vào linh vật". Đủ tám con vật; mở đầu là Két.
 7. **Nạp và lưu.**
    - Mã: `js/domain/linh-vat.js` (`TA.linhVat`: dữ liệu, chuẩn hoá, hình học thuần, test được không cần DOM),
      `js/features/linh-vat.js` (`TA.linhVatUI`: vẽ, kéo thả, menu, mục Cài đặt), `css/linh-vat.css` (không mã màu, dùng token).
-   - Hình và CSS từng con ở `assets/linh-vat/con/<mã>.js` và `.css` (`TA.hinhLinhVat['<mã>']` = chuỗi SVG), **chỉ nạp khi cần**
+   - Hình và CSS từng con ở `assets/linh-vat/hinh/<mã>.js` và `.css` (`TA.hinhLinhVat['<mã>']` = chuỗi SVG), **chỉ nạp khi cần**
      bằng thẻ `<script>`, `<link>` chèn lúc chạy (không `fetch`, nên chạy được ở `file://`): lúc mở Nhịp chỉ con đang chọn; mục
      Cài đặt nạp đủ tám khi mục gần hiện ra. Tiếng qua `<audio>` (không `fetch`), chỉ sau cú bấm hoặc kéo của người học.
      Chuỗi SVG là tệp đóng gói sẵn của app (không phải dữ liệu người học), gán bằng `innerHTML`.

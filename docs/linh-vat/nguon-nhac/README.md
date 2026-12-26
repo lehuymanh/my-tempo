@@ -1,6 +1,6 @@
 # Mã dựng nhạc, tiếng và soi hình của linh vật
 
-Mã Python dùng một lần để dựng `assets/linh-vat/nhac/*.mp3` và soi hình trước khi đưa vào `assets/linh-vat/con/`; **không** nằm trong bản
+Mã Python dùng một lần để dựng `assets/linh-vat/nhac/*.mp3` và soi hình trước khi đưa vào `assets/linh-vat/hinh/`; **không** nằm trong bản
 cài và không chạy khi dùng Nhịp. Giữ ở đây để dựng lại hoặc sửa giai điệu. Các tệp là bản làm việc của người dựng: đường dẫn trong mã
 (`tai-ve/…`, `con/…`, `trang/ra`) là thư mục con cạnh tệp khi chạy, không có sẵn trong kho.
 

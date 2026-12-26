@@ -42,7 +42,7 @@
   // ---------- Nạp hình và CSS của từng con khi cần (script cổ điển: chạy được ở file://, không fetch) ----------
   const dangNap = Object.create(null);
 
-  /** Nạp assets/linh-vat/con/<ma>.css và .js (một lần), trả hình SVG; lỗi thì null (con vật chỉ không hiện, app vẫn chạy). */
+  /** Nạp assets/linh-vat/hinh/<ma>.css và .js (một lần), trả hình SVG; lỗi thì null (con vật chỉ không hiện, app vẫn chạy). */
   function napCon(ma) {
     if (!LV.conOf(ma)) return Promise.resolve(null);
     if (TA.hinhLinhVat && TA.hinhLinhVat[ma]) return Promise.resolve(TA.hinhLinhVat[ma]);

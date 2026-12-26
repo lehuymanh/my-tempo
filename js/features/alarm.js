@@ -389,10 +389,10 @@
       artLoaded.add(c.ma);
       const css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = `assets/linh-vat/con/${c.ma}.css`;
+      css.href = `assets/linh-vat/hinh/${c.ma}.css`;
       document.head.appendChild(css);
       const js = document.createElement('script');
-      js.src = `assets/linh-vat/con/${c.ma}.js`;
+      js.src = `assets/linh-vat/hinh/${c.ma}.js`;
       js.async = true;
       js.onload = () => { if (S.el && S.el.isConnected) fill(); };
       js.onerror = () => { artLoaded.delete(c.ma); };

@@ -8,7 +8,7 @@ chuỗi khung PNG trong suốt, xếp thành một tấm (sprite sheet) cho mỗ
     assets/bao-thuc/khung/khung.json        (px, cols, b lúc dựng, từng con từng dáng: n, vong, lap, tu, khep)
 
 Công cụ này CHỈ chạy trên máy phát triển (Python + Playwright + Pillow trong engine/.venv), không vào gói phát hành
-(tools/package.mjs DEV_ONLY). Chỉ chạy lại khi hình ở assets/linh-vat/con/ đổi; các khung đã dựng được commit.
+(tools/package.mjs DEV_ONLY). Chỉ chạy lại khi hình ở assets/linh-vat/hinh/ đổi; các khung đã dựng được commit.
 
     engine/.venv/bin/python tools/linh-vat-khung.py [--con ket,mun] [--dang ring,sleep] [--px 240] [--ra <thư mục>]
                                                     [--chromium <đường dẫn>] [--kiem]
@@ -29,7 +29,7 @@ import re
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-CON_DIR = os.path.join(ROOT, 'assets', 'linh-vat', 'con')
+CON_DIR = os.path.join(ROOT, 'assets', 'linh-vat', 'hinh')
 OUT_DIR = os.path.join(ROOT, 'assets', 'bao-thuc', 'khung')
 MASCOTS = ['ket', 'mun', 'corgi', 'tho', 'canhcut', 'capy', 'ech', 'gautruc']
 POSES = ['ring', 'sleep', 'cheer', 'snooze']
