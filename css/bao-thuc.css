@@ -1,0 +1,139 @@
+/* Báo thức học (Cài đặt → Báo thức học, js/features/alarm.js). Màu và cỡ chữ lấy từ css/tokens.css; không viết mã màu ở đây. */
+
+.al-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
+
+/* Công tắc bật báo thức: nút role="switch" cao 40 px, vùng bấm gồm cả chữ */
+.al-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: var(--fs-md);
+  cursor: pointer;
+  border-radius: var(--r-sm);
+}
+.al-switch__knob {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transition: background var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.al-switch__knob::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  transition: transform var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out);
+}
+.al-switch[aria-checked="true"] .al-switch__knob { background: var(--accent); box-shadow: none; }
+.al-switch[aria-checked="true"] .al-switch__knob::after { transform: translateX(20px); background: var(--accent-ink); }
+.al-switch:active .al-switch__knob::after { width: 24px; }
+.al-switch[aria-checked="true"]:active .al-switch__knob::after { transform: translateX(16px); }
+
+/* Dòng trạng thái: nói đúng việc Windows đã nhận hay chưa */
+.al-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  min-height: 40px;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.al-status--ok { background: var(--accent-soft); color: var(--accent-text); }
+.al-status--warn { background: var(--warn-soft); color: var(--warn); }
+.al-status--info { background: var(--info-soft); color: var(--info); }
+.al-status--muted { background: transparent; color: var(--ink-3); padding-inline: 0; }
+
+/* Tám linh vật: ô chọn dạng nút radio, hình đứng yên, con đang chọn thở nhẹ */
+.bt-pets {
+  --b: .46s;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 124px));
+  gap: var(--sp-3);
+}
+.bt-pet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--ink-2);
+  text-align: center;
+  transition: border-color var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.bt-pet:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) {
+  .bt-pet:hover { border-color: var(--ink-4); }
+}
+.bt-pet[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-text); }
+.bt-pet__art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  max-width: 96px;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--surface-3);
+}
+.bt-pet__art svg { display: block; width: 100%; height: 100%; }
+.bt-pet__badge { display: grid; place-items: center; width: 100%; height: 100%; font-size: var(--fs-2xl); font-weight: 600; color: var(--ink-3); }
+.bt-pet__name { font-weight: 600; font-size: var(--fs-sm); color: var(--ink); }
+.bt-pet__sub { font-size: var(--fs-xs); color: var(--ink-3); }
+.bt-pet[aria-checked="true"] .bt-pet__name { color: var(--accent-text); }
+
+/* Hình của linh vật: tay chân phải quay quanh khớp trong hệ toạ độ của hình, không phải của từng phần tử */
+.bt-pet svg.thu * { transform-box: view-box; }
+.bt-pet svg.thu { overflow: hidden; }
+/* Chỉ con đang chọn (hoặc đang rê chuột, đang tới bằng phím) cử động; Đứng yên, hay máy tắt hiệu ứng thì tất cả đứng yên */
+.bt-pet:not([aria-checked="true"]) svg.thu *,
+.bt-pets[data-still] svg.thu * { animation-play-state: paused !important; }
+@media (hover: hover) and (pointer: fine) {
+  .bt-pets:not([data-still]) .bt-pet:hover svg.thu * { animation-play-state: running !important; }
+}
+.bt-pets:not([data-still]) .bt-pet:focus-visible svg.thu * { animation-play-state: running !important; }
+@media (prefers-reduced-motion: reduce) {
+  .bt-pet svg.thu * { animation-play-state: paused !important; transition: none !important; }
+}
+
+/* Ghi chú sau Reo thử, và danh sách Gần đây */
+.al-test:empty { display: none; }
+.al-test { display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-2); }
+.al-recent:empty { display: none; }
+.al-recent__title { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); margin-bottom: var(--sp-2); }
+.al-recent__list { display: flex; flex-direction: column; gap: 6px; list-style: none; padding: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.al-recent__list li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--sp-3); align-items: baseline; }
+.al-recent__when { color: var(--ink-3); font-size: var(--fs-xs); }
+.al-recent__list .muted { color: var(--ink-3); }
+
+.al-tune-row .input { width: auto; flex: 1 1 140px; min-width: 0; }
+.al-body input[type="range"] { width: 100%; max-width: 360px; accent-color: var(--accent); }
+.al-body .segmented { max-width: 100%; }
+
+@media (max-width: 560px) {
+  .bt-pets { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
+  .bt-pet { padding: 6px 4px; }
+  .al-recent__list li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .al-status .btn { width: 100%; }
+}

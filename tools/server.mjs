@@ -58,6 +58,9 @@
  *   yêu cầu ghi) → { ok, stages, words, files, backup, missing }: kiểm chặt gói (tools/lib/visual-dict-pack.mjs), dựng lại catalog.js từ JSON, giải vào
  *   tai-lieu/.vd-nhap-*, rồi đổi tên: tai-lieu/visual-toeic cũ → tai-lieu/visual-toeic.cu-<YYYYMMDD-HHMMSS> (giữ, không xoá), mới → visual-toeic.
  *   Lỗi: 400 (gói sai), 409 (đang nhập), 413, 507; không đổi gì.
+ * Báo thức học (tools/lib/alarm.mjs, docs/ADR-009-bao-thuc.md): GET /api/alarm[?check=1] → { ok, supported, reason, config, next, recent };
+ *   POST /api/alarm (phần cấu hình đổi; redo: true đặt lại lịch), /api/alarm/test (reo thử), /api/alarm/skip { day | null },
+ *   /api/alarm/today { day, done, busy, active, theme, motion } (tin từ trang). Chỉ main() truyền `alarm` (bộ đặt lịch Windows).
  * Thiết kế và số đo: docs/ADR-003-nhip-v2.md (quyết định 3).
  */
 import http from 'node:http';
@@ -86,6 +89,7 @@ import { TYPES, isPublicPath, SECURITY_HEADERS, APP_CSP, allowedHosts, ACTIVE_MI
 import { renameAtomicSync } from './lib/fs-atomic.mjs';
 import { tokenCookie, cookieHeaderFor, LEGACY_COOKIE } from './lib/cookie.mjs';
 import { installPackage, sweepStale } from './lib/visual-dict-pack.mjs';
+import { createAlarmService } from './lib/alarm.mjs';
 import { readSyncConfig, writeSyncConfig, validateSyncDir, detectCloudDirs, runCloudBackup, backupErrorReason } from './lib/cloud-backup.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -168,7 +172,7 @@ export const safeName = (s) => {
 // aiCompose: { find, check, timeoutMs, model } thay cho Claude Code thật của nút "Nhờ AI soạn bài" (test; tools/lib/ai-compose.mjs)
 // onShutdown(): có thì POST /api/shutdown (đủ kiểm tra như mọi /api/*) gọi nó sau khi trả lời; main() truyền hàm tắt máy chủ.
 // closeGraceMs: close() chờ các kết nối đang mở tự xong chừng này, quá thì cắt hết (server.closeAllConnections)
-export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null, aiCompose: aiOpts = {}, onShutdown = null, youtubeSetup: ytOpts = {}, closeGraceMs = 5000 } = {}) {
+export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null, aiCompose: aiOpts = {}, onShutdown = null, youtubeSetup: ytOpts = {}, alarm = null, closeGraceMs = 5000 } = {}) {
   fs.mkdirSync(path.join(dataDir, 'tep'), { recursive: true });
   const limits = { ...LIMITS, ...(upload.limits || {}) };
   const free = upload.freeSpace || freeSpace;
@@ -280,6 +284,10 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (m !== contentMtime) { contentMtime = m; broadcast('content', { at: Date.now() }); }
   }, 1000);
   watcher.unref();
+
+  // ---------- Báo thức học (tools/lib/alarm.mjs): chỉ main() truyền `alarm`; không có thì supported: false, không đụng lịch thật ----------
+  const alarmSvc = createAlarmService({ alarm, dataDir, root, log });
+  alarmSvc.start().catch((e) => log(`[nhip] báo thức: ${e && e.message}`));
 
   // ---------- Tiện ích HTTP ----------
   const send = (res, status, body, headers = {}) => {
@@ -612,6 +620,11 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       if (!out.ok) return send(res, 400, { ok: false, error: out.error, config });
       return send(res, 200, { ...out, config });
     }
+    if (p === '/api/alarm' && m === 'GET') return send(res, 200, await alarmSvc.get({ check: url.searchParams.get('check') === '1' }));
+    if (p === '/api/alarm' && m === 'POST') return send(res, 200, await alarmSvc.post(await readJson(req, 64 * 1024)));
+    if (p === '/api/alarm/test' && m === 'POST') return send(res, 200, await alarmSvc.test());
+    if (p === '/api/alarm/skip' && m === 'POST') return send(res, 200, await alarmSvc.skip(await readJson(req, 4 * 1024)));
+    if (p === '/api/alarm/today' && m === 'POST') return send(res, 200, alarmSvc.today(await readJson(req, 4 * 1024)));
     if (p === '/api/events' && m === 'GET') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
       res.write(`retry: 2000\nevent: hello\ndata: ${JSON.stringify({ rev: currentRev(h) })}\n\n`);
@@ -1482,7 +1495,10 @@ async function main() {
     force: () => { try { app?.db.db.close(); } catch { /* đã đóng */ } dropPortFile(); },
   });
   try {
-    app = await createServer({ dataDir, port, engine: defaultCommand(ROOT) || { resolveCommand: () => defaultCommand(ROOT) }, onShutdown: () => stop('Nhận lệnh tắt: tắt Nhịp.') });
+    // Bộ đặt lịch Windows (tools/lib/alarm-task.mjs): không nạp được (bản chưa có tệp, lỗi cú pháp) thì Nhịp vẫn chạy, báo thức "chưa dùng được"
+    let alarm = null;
+    try { alarm = await import('./lib/alarm-task.mjs'); } catch (err) { if (err && err.code !== 'ERR_MODULE_NOT_FOUND') console.error(`Không nạp được bộ đặt lịch báo thức: ${err.message}`); }
+    app = await createServer({ dataDir, port, alarm, engine: defaultCommand(ROOT) || { resolveCommand: () => defaultCommand(ROOT) }, onShutdown: () => stop('Nhận lệnh tắt: tắt Nhịp.') });
   } catch (err) {
     console.error(err.message);
     process.exitCode = 1;
