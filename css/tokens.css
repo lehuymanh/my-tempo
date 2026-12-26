@@ -334,9 +334,11 @@
   --ring: 0 0 0 3px rgb(44 176 143 / 0.35);
 }
 
-/* ---------- Phòng thi trên máy (#/exam, css/exam.css): nền trắng, một thanh công cụ xanh đậm, chữ 18 px, tương phản cao.
-   Nhóm riêng để chỉnh theo giao diện thi thật của IIG mà không đụng màu của phần còn lại (ADR-005 §3.3). ---------- */
+/* ---------- Phòng thi trên máy (#/exam, css/exam.css): nhóm màu của Thi thật (nền trắng, một thanh công cụ xanh đậm, chữ 18 px,
+   tương phản cao). Chế độ Luyện ghi đè cả nhóm ở cuối tệp để lấy màu của ứng dụng (ADR-005 §3.3).
+   Nhóm riêng để chỉnh theo giao diện thi thật của IIG mà không đụng màu của phần còn lại. ---------- */
 :root {
+  --exam-page: var(--exam-bg);  /* nền trang sau các khung; Thi thật vẫn trắng, Luyện đổi sang nền kem */
   --exam-bg: #ffffff;
   --exam-ink: #111418;
   --exam-ink-2: #3b4048;
@@ -427,4 +429,30 @@
   --exam-scrim: rgb(0 0 0 / 0.6);
   --vd-hotspot-hover: rgb(44 176 143 / 0.16);
   --vd-hotspot-active: rgb(44 176 143 / 0.24);
+}
+
+/* Màn Luyện: giữ bố cục phòng thi nhưng lấy màu của ứng dụng (nền kem, khung trắng, thanh xanh mòng két); Thi thật không có khối này
+   nên giữ nguyên nền trắng, thanh xanh đậm. Đặt ở body vì nền body (css/exam.css) cũng đọc --exam-page, và var() tính theo token của
+   chế độ đang bật (sáng, tối, theo hệ thống) như --track. --accent-50…800 không khai lại ở khối tối nên thanh trên giống nhau ở hai chế độ.
+   Thêm token màu --exam-* mới ở :root thì phải thêm ở đây (tools/tests/mau-man-luyen.test.mjs canh). */
+body:has(.exam[data-exam="luyen"]) {
+  --exam-page: var(--bg);
+  --exam-bg: var(--surface);
+  --exam-ink: var(--ink);
+  --exam-ink-2: var(--ink-2);
+  --exam-line: var(--line-strong);
+  --exam-bar: var(--accent-800);
+  --exam-bar-ink: var(--accent-50);
+  --exam-bar-btn: var(--accent-700);
+  --exam-bar-btn-line: var(--accent-300);
+  --exam-select: var(--accent);
+  --exam-select-soft: var(--accent-soft);
+  --exam-select-ink: var(--accent-ink);
+  --exam-mark: var(--good);
+  --exam-current: var(--warn-soft);
+  --exam-playing: var(--accent-text);
+  --exam-playing-soft: var(--accent-soft);
+  --exam-warn: var(--danger);
+  --exam-warn-ink: var(--on-danger);
+  --exam-scrim: var(--scrim);
 }
