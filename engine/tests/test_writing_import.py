@@ -376,5 +376,5 @@ def test_video_one_picture_per_screen(tmp_path):
     pack = json.loads((folder / "writing.json").read_text("utf-8"))
     assert all(not i.get("image") for i in pack["items"])  # the first screens are directions
     assert not report.ok
-    with pytest.raises(ExamError, match="dài quá"):
+    with pytest.raises(ExamError, match="vượt giới hạn"):
         video_frames(video, max_minutes=0.1)

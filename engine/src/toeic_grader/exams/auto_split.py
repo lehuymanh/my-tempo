@@ -98,14 +98,20 @@ class AutoSplitter:
         self._lock = threading.Lock()
 
     def start(self, video: Path) -> str | None:
-        """Start the split of `video` (marks must be saved). None when there is nothing to do,
-        auto split is off, or another split is running."""
+        """Start the split of `video` (marks must be saved). While another split runs, this one
+        waits for its turn (state "queued"). None when there is nothing to do, auto split is
+        off, or this video is already being split or waiting."""
         if not self.enabled:
             return None
         data = _read_timing(video)
         if data is None or not plan_steps(data.get("items", [])):
             return None
         key = str(video.resolve())
+        with self._lock:
+            known = self._by_video.get(key)
+        current = self.jobs.get(known) if known else None
+        if current is not None and current["state"] in ("queued", "running"):
+            return None
 
         def done(job: dict[str, Any]) -> None:
             filled = merge_split_results(video, job.get("items", []))
@@ -120,6 +126,8 @@ class AutoSplitter:
                 on_done=done,
                 low_priority=self.low_priority,
                 background=self.background,
+                queue=True,
+                load_items=lambda: (_read_timing(video) or {}).get("items"),
             )
         except ExamError as exc:
             log.info("auto split skipped: %s", exc)
@@ -129,7 +137,7 @@ class AutoSplitter:
         return job_id
 
     def status(self, video: Path) -> dict[str, Any] | None:
-        """{state, done, total, step, filled} of the last automatic split of `video`."""
+        """Progress, problems, model_missing and filled of the last automatic split of `video`."""
         key = str(video.resolve())
         with self._lock:
             job_id = self._by_video.get(key)
@@ -144,6 +152,8 @@ class AutoSplitter:
             "total": job["total"],
             "step": job["step"],
             "error": job["error"],
+            "problems": list(job.get("problems") or []),
+            "model_missing": bool(job.get("model_missing")),
             "filled": filled,
         }
 
@@ -170,7 +180,8 @@ def exam_board(video: Path, split: dict[str, Any] | None = None) -> dict[str, An
     exam handles by itself (the app's clock tops up a short countdown in the video).
     """
     data = _read_timing(video)
-    splitting = bool(split and split.get("state") == "running")
+    splitting = bool(split and split.get("state") in ("running", "queued"))
+    waiting = bool(split and split.get("state") == "queued")
     items = {int(i["q"]): i for i in (data or {}).get("items", []) if isinstance(i, dict)}
     notes: dict[int, list[str]] = {}
     if items:
@@ -190,7 +201,7 @@ def exam_board(video: Path, split: dict[str, Any] | None = None) -> dict[str, An
         gaps = _content_gaps(item)
         level = "review" if gaps else "ok"
         if gaps and splitting:
-            level, gaps = "pending", ["đang tách đề"]
+            level, gaps = "pending", ["đang chờ tới lượt tách" if waiting else "đang tách đề"]
         cells.append({"q": q, "level": level, "reasons": gaps, "notes": notes.get(q, [])})
     levels = ("ok", "review", "pending", "missing")
     counts = {k: sum(c["level"] == k for c in cells) for k in levels}

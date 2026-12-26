@@ -43,7 +43,32 @@ MIN_BEEP_S = 0.1
 MAX_BEEP_S = 2.0
 FREQ_CLUSTER_HZ = 50.0
 MIN_CLUSTER_EVENTS = 4
+# A preparation beep may come up to this long after the standard preparation before the answer
+# beep. Measured on real videos: a start-of-preparation beep sat 48.01 and 48.20 s before the
+# answer beep of a 45 s preparation (the video adds a moment of its own after the countdown, and
+# some videos also put a beep about 3 s before the answer beep, when the preparation runs out).
+# If this were tighter, the start beep would be refused and the end-of-preparation beep taken as
+# the start, so the exam page would show about twice the standard preparation.
+PREP_GAP_SLACK_S = 5.0
 LONG_PREP_S = 30  # questions with at least this much preparation may have a preparation beep
+# The real "reading time" beep of Q8 has another beep 45-50 s after it (reading time is over);
+# the beep that ends Q7's answer window does not. Start to start.
+READ_END_GAP_S = (INFO_READING_S - 1.5, INFO_READING_S + 6.0)
+# Q5-10: the video's own 3 s preparation ends with a beep, and the answer beep follows it
+# 2.3-3 s later (the video says "Begin speaking now" in between). Start to start.
+SHORT_PREP_GAP_S = (2.0, 3.5)
+# Some videos (Liên TOEIC) put a beep at the START of the 3 s preparation, 5.5-7.5 s before the
+# answer beep, and say "Begin speaking now" after it. When almost every one of Q5-10 shows such a
+# beep at a similar distance, the prompt ends there and the app's own 3 s countdown follows.
+LATE_PREP_GAP_S = (5.5, 7.5)
+LATE_PREP_MIN_Q = 5  # of the six questions Q5-10
+LATE_PREP_SPREAD_S = 1.5  # the distances may differ by this much
+LATE_ANNOUNCE_MAX_S = 3.5  # most voice allowed between the two beeps ("Begin speaking now")
+LATE_QUIET_BEFORE_S = 0.25  # the spoken question must be over this long before the beep
+LATE_VOICED_BEFORE_MAX = 0.3  # share of that stretch that may still show sound
+# An answer beep ends a short chain of beeps (the end-of-preparation beep, or the start of a 3 s
+# preparation, lies 2-7 s before it) and nothing follows it that soon.
+CHAIN_GAP_S = (2.0, 7.0)
 EDGE_S = 0.05  # cut prompts this far before a beep / start countdowns this far after one
 
 # Dynamic-programme scores (unitless; only their relative size matters).
@@ -54,6 +79,27 @@ MISSING_RESPONSE = -2.5
 BAD_GAP = -3.0
 PERIOD_MATCH = 1.0
 SPEECH_HINT = 0.3  # answers often hold a sample answer, countdowns are quiet
+READ_END_BONUS = 1.5  # Q8 reading beep that has the end-of-reading beep behind it
+CHAIN_BONUS = 0.6  # the last beep of a short chain is the answer beep
+END_BONUS = 0.8  # a beep one response time after an answer beep ends the answer window
+END_TOL_S = 0.5  # measured: 0.04 to 0.3 s over the response time
+MIN_END_BEEPS = 6  # the bonus counts only for videos that really beep at the end of most answers
+
+# "Not sure" guard: a long preparation that shows far from its standard length counts as a
+# mismatch; with this many mismatches the marks are returned but not called ready.
+LONG_MISMATCH_S = 20.0
+MIN_PLAY_S = 3.0  # a question prompt shorter than this means its beeps were mismatched
+SHORT_WINDOW_RATIO = 0.6  # an answer window this short, while most are full, is doubtful
+FULL_WINDOW_RATIO = 0.8
+MIN_DOUBTFUL = 3
+
+# A sample answer is one voice with pauses. A steady bed of crowd noise has the same level and no
+# quiet gaps in every answer window (measured: quiet = 15 dB under the window's loud level).
+QUIET_BELOW_DB = 15.0
+MIN_QUIET_SHARE = 0.06
+UNIFORM_QUIET_SHARE = 0.12
+UNIFORM_LEVEL_DB = 3.0
+MIN_UNIFORM_WINDOWS = 4
 
 # Two-tone videos: the second tone must be common and must alternate with the first.
 TWO_TONE_MIN_SHARE = 0.25
@@ -92,6 +138,8 @@ class MarkSuggestion:
     notes: dict[int, list[str]] = field(default_factory=dict)
     missing: list[int] = field(default_factory=list)
     message: str | None = None
+    # Questions whose marks look wrong although all 11 were found (worst first); empty = sure.
+    unsure: list[int] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -102,6 +150,7 @@ class MarkSuggestion:
             "notes": {str(q): n for q, n in sorted(self.notes.items())},
             "missing": self.missing,
             "message": self.message,
+            "unsure": self.unsure,
         }
 
 
@@ -256,7 +305,7 @@ def _gap_score(prev: _Label, prev_ev: ToneEvent, cur: _Label, cur_ev: ToneEvent)
         if cur.kind != "resp" or cur.q != prev.q:
             return BAD_GAP
         target = STANDARD[prev.q].prep_s
-        if not 1.5 <= gap <= target + 3.0:
+        if not 1.5 <= gap <= target + PREP_GAP_SLACK_S:
             return BAD_GAP
         return 1.0 + 0.5 * (1.0 - min(1.0, abs(gap - target) / target))
     # prev.kind == "read" (Q8): the question and its 3 s preparation follow the reading time.
@@ -286,12 +335,55 @@ def fit_schedule(
     # last_label[j][i+1]: index of the last *assigned* label on that path (for gap scoring).
     last_label = [[-1] * (n + 1) for _ in labels]
 
+    chain_last = [
+        any(CHAIN_GAP_S[0] <= b.start - o.start <= CHAIN_GAP_S[1] for o in beeps[:k])
+        and not any(CHAIN_GAP_S[0] <= o.start - b.start <= CHAIN_GAP_S[1] for o in beeps[k + 1 :])
+        for k, b in enumerate(beeps)
+    ]
+    # Many videos beep again when the answer window ends, one response time after its start.
+    resp_times = sorted({spec.resp_s for spec in STANDARD.values()})
+    end_after = {
+        resp_s: [any(abs(o.start - b.start - resp_s) <= END_TOL_S for o in beeps) for b in beeps]
+        for resp_s in resp_times
+    }
+    ends_answers = sum(any(flags[k] for flags in end_after.values()) for k in range(n)) >= (
+        MIN_END_BEEPS
+    )
+    if not ends_answers:
+        end_after = {resp_s: [False] * n for resp_s in end_after}
+
+    def is_answer_end(j: int, besides: int) -> bool:
+        return ends_answers and any(
+            abs(beeps[j].start - beeps[m].start - resp_s) <= END_TOL_S
+            for m in range(n)
+            if m not in (j, besides)
+            for resp_s in resp_times
+        )
+
+    # The end-of-reading beep stands alone: it neither ends a short chain (an answer beep) nor
+    # closes an answer window.
+    ends_reading = [
+        not chain_last[k]
+        and any(
+            READ_END_GAP_S[0] <= o.start - b.start <= READ_END_GAP_S[1]
+            and not chain_last[j]
+            and not is_answer_end(j, k)
+            for j, o in enumerate(beeps)
+            if j > k
+        )
+        for k, b in enumerate(beeps)
+    ]
+
     def match_score(label: _Label, k: int) -> float:
         ev = beeps[k]
+        if label.kind == "read":
+            return CUE_MATCH + _strength(ev, typical) + (READ_END_BONUS if ends_reading[k] else 0.0)
         if label.kind != "resp":
             return CUE_MATCH + _strength(ev, typical)
         fit = _window_fit(runs[k], STANDARD[label.q].resp_s) if runs is not None else 0.0
-        return RESP_MATCH + _strength(ev, typical) + fit
+        bonus = CHAIN_BONUS if chain_last[k] else 0.0
+        bonus += END_BONUS if end_after[STANDARD[label.q].resp_s][k] else 0.0
+        return RESP_MATCH + _strength(ev, typical) + fit + bonus
 
     for j, label in enumerate(labels):
         prev_states = (
@@ -541,6 +633,94 @@ def _speech_share(level: np.ndarray, start: float, end: float, threshold_db: flo
     return float(np.mean(seg > threshold_db)) if len(seg) else 0.0
 
 
+def _quiet_share(level: np.ndarray, start: float, end: float) -> tuple[float, float]:
+    """(share of quiet frames, median level) of a window. Quiet = QUIET_BELOW_DB under the loud
+    level of the window itself, so a voice with pauses has some and a steady noise bed has none."""
+    seg = level[int(start * 100) : int(end * 100)]
+    if len(seg) == 0:
+        return 0.0, -120.0
+    loud = float(np.percentile(seg, 90))
+    return float(np.mean(seg < loud - QUIET_BELOW_DB)), float(np.median(seg))
+
+
+def _noise_bed_windows(windows: dict[int, tuple[float, float]]) -> set[int]:
+    """Questions whose answer window is a steady noise bed, not a sample answer.
+
+    `windows` maps a question to (quiet share, median level). A window with no clear pauses is a
+    bed. Several windows with hardly any pauses and the same level are beds too, even when one of
+    them has a few quiet frames. When unsure, the window is left out.
+    """
+    bed = {q for q, (share, _lvl) in windows.items() if share < MIN_QUIET_SHARE}
+    flat = {q: v for q, v in windows.items() if v[0] < UNIFORM_QUIET_SHARE}
+    if len(flat) >= MIN_UNIFORM_WINDOWS:
+        levels = [v[1] for v in flat.values()]
+        if max(levels) - min(levels) <= UNIFORM_LEVEL_DB:
+            bed |= set(flat)
+    return bed
+
+
+def _short_prep_beep(
+    resp: ToneEvent, beeps: list[ToneEvent], used: set[int], prompt_start: float
+) -> ToneEvent | None:
+    """The beep that ends the video's own 3 s preparation (SHORT_PREP_GAP_S before the answer)."""
+    near = [
+        b
+        for b in beeps
+        if id(b) not in used
+        and b.start > prompt_start
+        and SHORT_PREP_GAP_S[0] <= resp.start - b.start <= SHORT_PREP_GAP_S[1]
+    ]
+    return max(near, key=lambda b: b.start) if near else None
+
+
+def _late_prep_beeps(
+    by_q: dict[int, dict[str, Period]],
+    beeps: list[ToneEvent],
+    used: set[int],
+    voiced: np.ndarray,
+) -> dict[int, ToneEvent]:
+    """Beeps that start the video's own 3 s preparation of Q5-10 (LATE_PREP_GAP_S early).
+
+    Only when at least LATE_PREP_MIN_Q questions have one, at distances within LATE_PREP_SPREAD_S of
+    each other, with no other beep between, the spoken question over before the beep and no more
+    than a short announcement between the two beeps. Anything doubtful gives {} (marks unchanged).
+    """
+    found: dict[int, ToneEvent] = {}
+    for q in QUESTIONS:
+        if not 0 < STANDARD[q].prep_s < LONG_PREP_S:
+            continue
+        got = by_q.get(q, {})
+        resp = got.get("resp")
+        if resp is None or "prep3" in got:
+            continue
+        r = resp.start
+        near = [
+            b
+            for b in beeps
+            if id(b) not in used and LATE_PREP_GAP_S[0] <= r.start - b.start <= LATE_PREP_GAP_S[1]
+        ]
+        if len(near) != 1:
+            continue
+        b = near[0]
+        if any(b.end <= o.start < r.start for o in beeps if o is not b):
+            continue
+        between = voiced[round((b.end + 0.15) * 100) : round((r.start - 0.1) * 100)]
+        before = voiced[round((b.start - LATE_QUIET_BEFORE_S) * 100) : round(b.start * 100) - 5]
+        if len(between) == 0 or len(before) == 0:
+            continue
+        if float(np.sum(between)) / 100.0 > LATE_ANNOUNCE_MAX_S:
+            continue
+        if float(np.mean(before)) > LATE_VOICED_BEFORE_MAX:
+            continue
+        found[q] = b
+    if len(found) < LATE_PREP_MIN_Q:
+        return {}
+    gaps = [by_q[q]["resp"].start.start - b.start for q, b in found.items()]
+    if max(gaps) - min(gaps) > LATE_PREP_SPREAD_S:
+        return {}
+    return found
+
+
 def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
     """Draft timing items for the 11 questions from a whole video's 16 kHz mono audio."""
     result = MarkSuggestion()
@@ -587,8 +767,22 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
         assigned = fit_schedule(beeps, [_activity_run_after(b, smooth) for b in beeps])
         for label, ev in assigned.items():
             by_q.setdefault(label.q, {})[label.kind] = Period(ev, None)
+        used = {id(ev) for ev in assigned.values()}
+        for q, found_q in by_q.items():
+            resp_q = found_q.get("resp")
+            if resp_q is None or not 0 < STANDARD[q].prep_s < LONG_PREP_S:
+                continue
+            beep3 = _short_prep_beep(resp_q.start, beeps, used, 0.0)
+            if beep3 is not None:
+                found_q["prep3"] = Period(beep3, None)
+        for q, beep6 in _late_prep_beeps(by_q, beeps, used, talking).items():
+            by_q[q]["prep6"] = Period(beep6, None)
 
     prompt_start = 0.0
+    pending: dict[int, list[float]] = {}  # sample answers, kept or dropped once all are known
+    windows: dict[int, tuple[float, float]] = {}
+    mismatch: dict[int, float] = {}  # question -> how many seconds its countdown is off
+    ratios: dict[int, float] = {}  # question -> answer window / standard response time
     for q in QUESTIONS:
         spec = STANDARD[q]
         found = by_q.get(q, {})
@@ -619,6 +813,8 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
                 item["play"] = [[round(prompt_start, 2), play_end]]
             shown = prep.length if prep.length is not None else resp.start.start - prep.start.end
             notes.append(f"đồng hồ chuẩn bị trong video: {shown:.0f} s")
+            if abs(shown - spec.prep_s) > LONG_MISMATCH_S:
+                mismatch[q] = abs(shown - spec.prep_s)
         elif spec.prep_s >= LONG_PREP_S:
             notes.append(
                 "không thấy tiếng bíp bắt đầu chuẩn bị; nếu video có đồng hồ chuẩn bị, bấm P"
@@ -636,6 +832,35 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
                 item["play"] = [[round(prompt_start, 2), play_end]]
             item["reading_video_start"] = mark
             notes.append("đã thấy tiếng bíp bắt đầu đọc tài liệu")
+        prep3 = found.get("prep3")
+        if prep3 is not None and prep is None:
+            # The video counts its own 3 s preparation and beeps at its end; the page uses that
+            # countdown (the app adds none) and the app's beep starts the recording. The prompt
+            # stops where the video's beep would be, so no spoken question is cut.
+            cut = round(prep3.start.start, 2)
+            mark = round(cut - spec.prep_s, 2)
+            last_start = float(item["play"][-1][0])
+            reading_here = "reading_video_start" in item and len(item["play"]) < 2
+            if mark >= last_start and cut > last_start and not reading_here:
+                item["play"][-1][1] = cut
+                item["prep_video_start"] = mark
+                play_end = cut
+                notes.append(
+                    f"đồng hồ chuẩn bị {spec.prep_s} s lấy từ video, bỏ câu 'bắt đầu nói' của video"
+                )
+        prep6 = found.get("prep6")
+        if prep6 is not None and prep is None and prep3 is None:
+            # The video starts its own short preparation at this beep. End the prompt just before
+            # it: the app's own 3 s countdown follows, never the video's as well.
+            cut = round(prep6.start.start - EDGE_S, 2)
+            last_start = float(item["play"][-1][0])
+            reading_here = "reading_video_start" in item and len(item["play"]) < 2
+            if cut > last_start + 0.5 and not reading_here:
+                item["play"][-1][1] = cut
+                play_end = cut
+                notes.append(
+                    "đề dừng ở bíp bắt đầu chuẩn bị của video; đồng hồ chuẩn bị 3 s do app đếm"
+                )
         if resp.end is not None:
             # The video says when its answer window ends: the next prompt starts after that tone.
             answer_end, next_start = resp.end.start, resp.end.end
@@ -644,6 +869,8 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
                     f"cửa sổ trả lời trong video dài {resp.length:.0f} s (chuẩn {spec.resp_s} s)"
                 )
             answer_end, next_start = min(duration, answer_end), min(duration, next_start)
+            if abs(resp.length - spec.resp_s) > LONG_MISMATCH_S / 2:
+                mismatch[q] = max(mismatch.get(q, 0.0), abs(resp.length - spec.resp_s))
         else:
             upper_bound = min(duration, resp.start.end + spec.resp_s)
             next_starts = [
@@ -673,10 +900,30 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
             sa_start = round(max(resp.start.end, play_end), 2)
             sa_end = round(min(answer_end, next_start), 2)
             if sa_end > sa_start:
-                item["sample_answer"] = [[sa_start, sa_end]]
-                notes.append("cửa sổ trả lời trong video có tiếng nói, đánh dấu là trả lời mẫu")
+                pending[q] = [sa_start, sa_end]
+                windows[q] = _quiet_share(level, sa_start, sa_end)
+        play_s = sum(float(e) - float(b) for b, e in item["play"])
+        if play_s < MIN_PLAY_S:
+            mismatch[q] = max(mismatch.get(q, 0.0), LONG_MISMATCH_S)
+        if answer_end > resp.start.end:
+            ratios[q] = (answer_end - resp.start.end) / spec.resp_s
         result.items.append(item)
         prompt_start = max(next_start, answer_end)
+    beds = _noise_bed_windows(windows)
+    for item in result.items:
+        q = item["q"]
+        if q not in pending:
+            continue
+        if q in beds:
+            result.notes[q].append(
+                "trong cửa sổ trả lời chỉ có tiếng ồn đều, không có khoảng lặng; "
+                "không đánh dấu là trả lời mẫu"
+            )
+        else:
+            item["sample_answer"] = [pending[q]]
+            result.notes[q].append(
+                "cửa sổ trả lời trong video có tiếng nói, đánh dấu là trả lời mẫu"
+            )
     for q in result.missing:
         # With a beep missing, a neighbour may have taken its place (e.g. Q5 and Q6 both answer
         # for 15 s, so their beeps look alike).
@@ -691,4 +938,19 @@ def suggest_marks(audio: np.ndarray, sr: int = SAMPLE_RATE) -> MarkSuggestion:
             + ", ".join(str(q) for q in result.missing)
             + " cần đánh dấu tay."
         )
+    if len(ratios) >= MIN_DOUBTFUL and float(np.median(list(ratios.values()))) >= FULL_WINDOW_RATIO:
+        # Most windows are full, so one that is cut short sits next to a beep taken from another
+        # question (a video that is short everywhere is a different case).
+        for q, ratio in ratios.items():
+            if ratio < SHORT_WINDOW_RATIO:
+                mismatch[q] = max(mismatch.get(q, 0.0), LONG_MISMATCH_S)
+    if len(mismatch) >= MIN_DOUBTFUL:
+        result.unsure = sorted(mismatch, key=lambda q: (-mismatch[q], q))
+        warn = (
+            "Nhịp chưa chắc các chỗ bắt đầu này đúng: thời gian chuẩn bị hoặc trả lời trong video "
+            "lệch nhiều so với chuẩn. Xem lại trước câu "
+            + ", ".join(str(q) for q in result.unsure)
+            + "."
+        )
+        result.message = f"{result.message} {warn}" if result.message else warn
     return result

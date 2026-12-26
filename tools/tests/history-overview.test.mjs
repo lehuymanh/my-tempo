@@ -158,23 +158,23 @@ test('Trang Tiến độ: khung Lịch sử làm bài có tóm tắt, bốn tab,
   assert.doesNotMatch(empty, /data-ls=/);
 });
 
-test('Nói & Viết: điểm câu (score, holistic, trung bình tiêu chí); tổng quan theo dạng câu, xu hướng, điểm theo thời gian; khung và văn bản cho AI', () => {
+test('Nói & Viết: điểm câu (score, holistic, tổng tiêu chí); tổng quan theo dạng câu, xu hướng, điểm theo thời gian; khung và văn bản cho AI', () => {
   const TA = load();
   assert.equal(TA.sw.questionScore({ score: 2 }), 2);
   assert.equal(TA.sw.questionScore({ scores: [{ criterion: 'pronunciation', score: 3 }, { criterion: 'holistic', score: 1 }] }), 1);
-  assert.equal(TA.sw.questionScore({ scores: [{ criterion: 'pronunciation', score: 3 }, { criterion: 'intonation', score: 2 }] }), 2.5);
+  assert.equal(TA.sw.questionScore({ scores: [{ criterion: 'pronunciation', score: 3 }, { criterion: 'intonation', score: 2 }] }), 5);
   assert.equal(TA.sw.questionScore(null), null);
   const sp = (id, day, q1, q11, mid) => ({ id, kind: 'speaking', statusInfo: { id: 'graded' }, created_at: `${day}T09:00:00`, examTitle: `Đề nói ${id}`, q1, q11, mid });
   const list = [sp('s1', '2026-12-01', 1, 2, 110), sp('s2', '2026-12-08', 2, 3, 140), sp('s3', '2026-12-15', 3, 4, 170),
     { id: 'w1', kind: 'writing', statusInfo: { id: 'graded' }, created_at: '2026-12-10T09:00:00', examTitle: 'Đề viết' },
     { id: 'p1', kind: 'speaking', statusInfo: { id: 'pending_grade' }, created_at: '2026-12-16T09:00:00', examTitle: 'Chờ' }];
-  const grades = new Map(list.filter((a) => a.kind === 'speaking' && a.q1).map((a) => [`speaking:${a.id}`, { 1: { score: a.q1 }, 2: { scores: [{ criterion: 'holistic', score: a.q1 }] }, 11: { score: a.q11 } }]));
+  const grades = new Map(list.filter((a) => a.kind === 'speaking' && a.q1).map((a) => [`speaking:${a.id}`, { 1: { score: 2 * a.q1 }, 2: { scores: [{ criterion: 'pronunciation', score: a.q1 }, { criterion: 'intonation_stress', score: a.q1 }] }, 11: { score: a.q11 } }]));
   grades.set('writing:w1', { 8: { score: 4 }, 6: { score: 2 } });
   const scores = new Map(list.filter((a) => a.mid).map((a) => [`speaking:${a.id}`, { scaled_low: a.mid - 10, scaled_high: a.mid + 10 }]));
   const ov = TA.sw.attemptsOverview(list, grades, scores);
   assert.equal(ov.graded, 4, 'chỉ lượt đã chấm');
   const ra = ov.tasks.find((t) => t.id === 'read_aloud');
-  assert.deepEqual(clone([ra.n, ra.runs, ra.avg, ra.pct, ra.trend.map((x) => x.pct), ra.last.avg, ra.prev.avg]), [6, 3, 2, 67, [33, 67, 100], 3, 2]);
+  assert.deepEqual(clone([ra.n, ra.runs, ra.avg, ra.pct, ra.trend.map((x) => x.pct), ra.last.avg, ra.prev.avg]), [6, 3, 4, 67, [33, 67, 100], 6, 4]);
   assert.equal(ov.tasks.find((t) => t.id === 'express_opinion').avg, 3);
   assert.equal(ov.tasks.find((t) => t.id === 'describe_picture').n, 0);
   assert.equal(ov.tasks.find((t) => t.id === 'opinion_essay').pct, 80);
@@ -183,9 +183,9 @@ test('Nói & Viết: điểm câu (score, holistic, trung bình tiêu chí); t�
   assert.match(box, /Tổng quan theo dạng câu/);
   assert.match(box, /data-chart="sw-speaking"/);
   assert.doesNotMatch(box, /data-chart="sw-writing"/, 'Writing chưa có điểm quy đổi: không vẽ biểu đồ rỗng');
-  assert.match(box, /Q3–4<\/b> <span class="muted small">Mô tả tranh<\/span><\/div><p class="small muted">Chưa có câu được chấm/);
+  assert.match(box, /Câu 3–4<\/b> <span class="muted small">Mô tả tranh<\/span><\/div><p class="small muted">Chưa có câu được chấm/);
   assert.match(box, /▲ \+1/);
   const ai = TA.swAttempts.overviewAiText(ov);
-  assert.match(ai, /Q1–2 Đọc to đoạn văn: 2\/3 \(6 câu, 3 lượt\), lượt gần nhất \+1/);
+  assert.match(ai, /Câu 1–2 Đọc to đoạn văn: 4\/6 \(6 câu, 3 lượt\), lượt gần nhất \+2/);
   assert.match(ai, /Điểm quy đổi Speaking gần đây: 110 \(01\/12\), 140 \(08\/12\), 170 \(15\/12\)/);
 });

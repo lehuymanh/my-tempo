@@ -624,8 +624,9 @@ test('P3.5 TA.stats.weeklyDigest & formatWeeklyDigestText: tính đúng cửa s�
   assert.equal(dg.end, '2026-10-10');
   // Ngày có hoạt động trong [04..10]: 04 (session), 05 (vocab/ex), 06 (daily), 07 (sw), 08 (daily/ex), 09 (vocab), 10 (sw) = 7
   assert.equal(dg.activeDays, 7);
-  // Phút: 600s/60 (10) + 2 exercises*10 (20) + 1 session*30 (30) + 2 newWords*0.5 (1) = 61
-  assert.equal(dg.totalMinutes, 61);
+  // Phút: 600s/60 (10) + 2 exercises*10 (20) + 1 session*30 (30) + 2 newWords*0.5 (1) = 61,
+  // cộng Nói & Viết: bản tóm tắt giả này chỉ có số bài (không có recentMin) nên dùng số dự phòng 10 (Speaking) + 15 (Writing) = 86
+  assert.equal(dg.totalMinutes, 86);
   assert.equal(dg.vocabReviews, 20);
   assert.equal(dg.vocabRetentionPct, 66.7);
   assert.equal(dg.newWords, 2);
@@ -655,7 +656,7 @@ test('P3.5 TA.stats.weeklyDigest & formatWeeklyDigestText: tính đúng cửa s�
   assert.ok(lines.length <= 25, `Markdown quá dài: ${lines.length} dòng`);
   assert.match(md, /04\/10/);
   assert.match(md, /10\/10/);
-  assert.match(md, /61 phút/);
+  assert.match(md, /86 phút \(ước tính\)/);
   assert.match(md, /Part 5/);
   assert.match(md, /Ngữ pháp/);
   assert.match(md, /Nên làm tuần tới/);

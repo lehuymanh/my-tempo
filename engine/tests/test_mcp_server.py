@@ -430,3 +430,67 @@ async def test_claude_fills_an_imported_writing_draft(config):
             },
         )
         assert bad.is_error and "Nothing saved" in _text(bad)
+
+
+def _rename_while_blocked(config, monkeypatch, module, name):
+    """From inside a tool, start a rename on another thread (a learner renaming in the app) and wait
+    briefly. With the timing file locked for the whole tool the rename waits and lands after it."""
+    import threading
+
+    from toeic_grader.exams import manage, registry
+
+    real = getattr(module, name)
+    started: list[bool] = []
+
+    def wrapped(*args, **kwargs):
+        if started:  # the rename itself validates too: only the tool's own call starts one
+            return real(*args, **kwargs)
+        started.append(True)
+        entry = registry.find(config.paths.resolved_exams_dir, "video:vid/mock.webm")
+        worker = threading.Thread(target=manage.rename, args=(entry, "Tên mới của người học"))
+        worker.start()
+        worker.join(1.5)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(module, name, wrapped)
+
+
+async def test_save_exam_texts_does_not_lose_a_rename(config, video_exam, monkeypatch):
+    import toeic_grader.exams.timing as timing
+
+    path = Path(config.paths.resolved_exams_dir) / "vid" / "mock.timing.json"
+    _rename_while_blocked(config, monkeypatch, timing, "write_timing")
+    async with Client(build_server(config)) as client:
+        done = await client.call_tool(
+            "save_exam_texts", {"exam_id": video_exam, "q": 5, "text": {"question_text": "Hi?"}}
+        )
+        assert not done.is_error, _text(done)
+    import time
+
+    for _ in range(50):  # the rename finishes once the tool lets go of the lock
+        if json.loads(path.read_text("utf-8")).get("title") == "Tên mới của người học":
+            break
+        time.sleep(0.05)
+    data = json.loads(path.read_text("utf-8"))
+    assert data["title"] == "Tên mới của người học"
+    assert data["items"][4]["text"] == {"question_text": "Hi?"}
+
+
+async def test_save_video_marks_does_not_lose_a_rename(config, video_exam, monkeypatch):
+    import toeic_grader.exams.auto_apply as auto_apply
+
+    path = Path(config.paths.resolved_exams_dir) / "vid" / "mock.timing.json"
+    items = [{"q": i["q"], "play": i["play"]} for i in json.loads(path.read_text("utf-8"))["items"]]
+    _rename_while_blocked(config, monkeypatch, auto_apply, "validate_timing_data")
+    async with Client(build_server(config)) as client:
+        done = await client.call_tool(
+            "save_video_marks", {"exam_id": video_exam, "items": items, "replace": True}
+        )
+        assert not done.is_error, _text(done)
+    import time
+
+    for _ in range(50):
+        if json.loads(path.read_text("utf-8")).get("title") == "Tên mới của người học":
+            break
+        time.sleep(0.05)
+    assert json.loads(path.read_text("utf-8"))["title"] == "Tên mới của người học"

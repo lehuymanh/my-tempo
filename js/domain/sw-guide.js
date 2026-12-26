@@ -286,7 +286,7 @@
         { en: 'Equally important is the fact that [Reason 2].', vi: 'Mở thân bài 2 bằng cấu trúc nâng cao' },
         { en: 'In conclusion, due to [A] and [B], I am convinced that…', vi: 'Kết bài gom đủ 2 luận điểm' },
       ],
-      sampleLabel: 'Dàn ý & đoạn mẫu chuẩn mức 5/5 (theo rubric ETS)',
+      sampleLabel: 'Dàn ý & đoạn mẫu chuẩn mức 5/5 (theo tiêu chí chấm của ETS)',
       sample: '[Mở bài]\nChoosing between a large corporation and a small business is a pivotal career decision. While major firms often provide higher starting salaries and recognizable brand names, I strongly prefer working for a small company because it accelerates skill development and fosters more meaningful collaboration.\n\n[Thân bài 1 — Luận điểm + Ví dụ]\nFirst and foremost, small companies expose employees to a much broader range of responsibilities. Unlike large organizations where roles are narrowly specialized, a compact team requires members to participate in planning, execution, and client communication alike. For instance, when my colleague joined a twenty-person software firm, she managed both customer onboarding and product feedback within her first year—experience that would have taken several years to earn at a multinational corporation.\n\n[Thân bài 2 — Gợi ý triển khai]\n• Câu chủ đề: tốc độ ra quyết định nhanh và giao tiếp trực tiếp với lãnh đạo.\n• Giải thích & ví dụ: đề xuất cải tiến được thử nghiệm sớm, tăng động lực gắn bó.\n\n[Kết bài]\nIn conclusion, although large companies offer stability, the hands-on learning opportunities and agile teamwork found in small businesses make them far more rewarding in the long run.',
       checklist: [
         { id: 'thesis', label: 'Mở bài nêu rõ quan điểm trả lời đúng trọng tâm câu hỏi', hint: 'Không trả lời sang một vấn đề gần giống.' },
@@ -300,6 +300,20 @@
 
   function guideForTask(task) {
     return GUIDES[task] || null;
+  }
+
+  /**
+   * Bảng tiêu chí tự rà của một dạng câu. Câu Mô tả tranh của đề video có thể không có tranh (chỉ có đoạn đề trong video):
+   * khi biết chắc không có tranh (hasPicture === false) thì "theo tranh" đổi thành "theo đề". id tiêu chí giữ nguyên.
+   */
+  function checklistFor(task, { hasPicture } = {}) {
+    const g = GUIDES[task];
+    if (!g) return [];
+    if (task !== 'describe_picture' || hasPicture !== false) return g.checklist;
+    return g.checklist.map((c) => ({
+      ...c,
+      label: c.label.replace('theo tranh, không suy đoán trái với hình', 'theo đề, không suy đoán thêm').replace(/theo tranh/g, 'theo đề'),
+    }));
   }
 
   function maxScoreForTask(task) {
@@ -388,7 +402,7 @@
    *  1. Người học đánh dấu "Cần luyện lại" (selfCheck.needs_retry === true);
    *  2. Tự chấm điểm thấp hơn ngưỡng (self_score / maxScore < thresholdRatio);
    *  3. Hoặc điểm AI rubric thấp hơn ngưỡng / có cờ needs_review;
-   *  4. Hoặc câu bỏ trống (Writing trống chữ / Speaking chưa ghi hoặc lỗi phân tích).
+   *  4. Hoặc câu bỏ trống (Writing trống chữ / Speaking chưa ghi âm). Lỗi phân tích không tính.
    */
   function weakQuestions({ kind = 'speaking', items = [], gradesMap = {}, selfChecksMap = {}, thresholdRatio = 0.7 } = {}) {
     const out = [];
@@ -415,9 +429,9 @@
       }
       if (!weak) {
         if (kind === 'writing' && !String(item.answer || '').trim()) weak = true;
-        if (kind === 'speaking' && (item.has_audio === false || item.status === 'pending' || item.status === 'failed')) {
-          weak = true;
-        }
+        // Chỉ câu chưa ghi âm mới là câu bỏ trống. "Đang phân tích" và "lỗi phân tích" là tình trạng của máy, không nói gì về
+        // chất lượng bài nói (người học có thể đã tự chấm cao): không tính là câu chưa tốt.
+        if (kind === 'speaking' && item.has_audio === false) weak = true;
       }
       if (weak) out.push(q);
     }
@@ -464,6 +478,7 @@
   TA.swGuide = {
     GUIDES,
     guideForTask,
+    checklistFor,
     maxScoreForTask,
     itemHints,
     suggestScore,

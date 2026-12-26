@@ -155,7 +155,7 @@ def test_target_line_lists_the_questions_already_graded():
     assert "not graded yet" in prompt_file("grade_writing.md")
 
 
-def test_a_retry_after_a_stopped_run_grades_only_the_rest(config, log, monkeypatch):
+def test_a_retry_after_a_stopped_run_grades_only_the_rest(config, log, monkeypatch, tmp_path):
     sid = analyzed_session(config, questions=[3, 5, 11])
     grader = ClaudeCodeGrader(config, find=lambda: FAKE)
 
@@ -170,13 +170,19 @@ def test_a_retry_after_a_stopped_run_grades_only_the_rest(config, log, monkeypat
 
     seen: list[tuple[int, int]] = []
     real = grader._progress
+    gate = tmp_path / "gate"
+    gate.mkdir()
 
     def watch(job):
         real(job)
         seen.append((job.done, job.total))
+        (gate / str(len(seen))).touch()  # lets the fake Claude go on to its next answer
 
     monkeypatch.setattr(grader, "_progress", watch)
     monkeypatch.setenv("FAKE_CLAUDE_MODE", "grade")
+    # Claude waits after each answer until the progress was read, so the first reading really is
+    # "one answer of two", however busy the computer is.
+    monkeypatch.setenv("FAKE_CLAUDE_SYNC", str(gate))
     second = grader.get(grader.submit("speaking", sid, background=False))
     assert second is not None and second["state"] == "done", second
     assert second["already_graded"] == [3]

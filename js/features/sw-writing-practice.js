@@ -13,6 +13,10 @@
   const DRAFT_PREFIX = 'nhip-sw-writing-draft:';
   // Giới hạn một câu của bộ máy (writing_sessions.MAX_ANSWER_CHARS, tính theo ký tự Unicode).
   const MAX_ANSWER_CHARS = 20000;
+  // Sau khi màn hình tự đổi (hết giờ): ô viết chưa nhận chữ trong ngần này mili giây, chữ đang gõ dở không rơi sang câu sau.
+  const INPUT_PAUSE_MS = 1000;
+  // Bấm đúp Tiếp tục: cú bấm thứ hai rơi vào nút mới hiện đúng chỗ cũ, nên bỏ qua cú bấm ngay sau khi vào phần.
+  const CLICK_GUARD_MS = 600;
 
   const charCount = (text) => Array.from(String(text || '')).length;
 
@@ -46,9 +50,15 @@
       paras: [
         'In this part of the test, you will write ONE sentence about each picture. Under each picture are TWO words or phrases that your sentence must include. You may change the forms of the words and use them in any order.',
         'Your sentences will be scored on grammar and on how well they match the picture.',
-        'You have 8 minutes for Questions 1-5. You can move between these five questions with Back and Next.',
+        'You have 8 minutes for Questions 1-5. You can move between these five questions.',
       ],
+
       example: ['man / table', 'A man is cleaning the table after lunch.'],
+      vi: [
+        'Ở phần này, bạn viết MỘT câu cho mỗi bức tranh. Dưới mỗi tranh có HAI từ hoặc cụm từ mà câu của bạn phải dùng. Bạn được đổi dạng của từ và dùng theo thứ tự nào cũng được.',
+        'Câu của bạn được chấm về ngữ pháp và về việc có khớp với tranh không.',
+        null,
+      ],
     },
     2: {
       title: 'Questions 6-7: Respond to a Written Request',
@@ -57,6 +67,11 @@
         'Your reply will be scored on the quality and variety of your sentences, your vocabulary, and your organization.',
         'You have 10 minutes to read and answer each e-mail.',
       ],
+      vi: [
+        'Ở phần này, bạn viết thư trả lời một email.',
+        'Thư của bạn được chấm về chất lượng và sự đa dạng của câu, từ vựng và cách sắp xếp ý.',
+        'Bạn có 10 phút để đọc và trả lời mỗi email.',
+      ],
     },
     3: {
       title: 'Question 8: Write an Opinion Essay',
@@ -64,6 +79,11 @@
         'In this part of the test, you will write an essay that states, explains, and supports your opinion on an issue. Typically, an effective essay will contain a minimum of 300 words.',
         'Your essay will be scored on how well you support your opinion with reasons and/or examples, and on your grammar, vocabulary, and organization.',
         'You have 30 minutes to plan, write, and revise your essay.',
+      ],
+      vi: [
+        'Ở phần này, bạn viết một bài nêu ý kiến: nói rõ ý kiến, giải thích và bảo vệ ý kiến về một vấn đề. Một bài tốt thường có ít nhất 300 từ.',
+        'Bài được chấm về việc bạn bảo vệ ý kiến bằng lý do và ví dụ tốt đến đâu, cùng ngữ pháp, từ vựng và cách sắp xếp ý.',
+        'Bạn có 30 phút để lên ý, viết và sửa bài.',
       ],
     },
   };
@@ -85,12 +105,16 @@
 
   // Nháp khoá theo đề nhưng gộp theo từng câu: luyện Câu 1 không được xoá nháp Câu 8 của lượt trước.
   // clock: { key: 'các câu của phần', left: giây còn lại } để làm tiếp đúng giờ.
-  function saveLocalDraft(examId, answersMap, clock) {
+  // attempt: { id, qs } là lượt làm trên bộ máy đang giữ các câu này, để "Khôi phục nháp" dùng lại đúng lượt đó.
+  // undefined: giữ mã lượt đã lưu; null: bỏ mã lượt (lượt đã xoá).
+  function saveLocalDraft(examId, answersMap, clock, attempt) {
     try {
       const prev = loadLocalDraft(examId);
       const kept = prev && prev.answers && typeof prev.answers === 'object' ? prev.answers : {};
       const payload = { updatedAt: new Date().toISOString(), answers: { ...kept }, left: { ...((prev && prev.left) || {}) } };
       if (clock && clock.key) payload.left[clock.key] = Math.max(0, Math.round(clock.left));
+      const keepAttempt = attempt === undefined ? (prev && prev.attempt) : attempt;
+      if (keepAttempt && keepAttempt.id) payload.attempt = { id: String(keepAttempt.id), qs: (keepAttempt.qs || []).map(Number) };
       for (const [q, entry] of Object.entries(answersMap || {})) {
         payload.answers[q] = String((entry && entry.text) || '');
       }
@@ -106,11 +130,22 @@
       .sort((a, b) => a.q - b.q);
   }
 
-  /** Giờ còn lại đã lưu của một phần (đúng các câu đó); null: tính giờ từ đầu. Dưới 1 phút thì cho đủ 1 phút để kịp nộp. */
+  /**
+   * Giờ còn lại đã lưu của một phần; null: tính giờ từ đầu. Dưới 1 phút thì cho đủ 1 phút để kịp nộp.
+   * Giờ được lưu theo khoá các câu lúc làm ('1,2,3,4,5'); làm tiếp riêng một vài câu của khối đó ('1') vẫn dùng giờ ấy.
+   */
   function draftClock(draft, qs, full) {
     if (!draftQuestions(draft).some((x) => qs.includes(x.q))) return null;
-    const s = draft.left ? Number(draft.left[qs.join(',')]) : NaN;
-    return Number.isFinite(s) && s < full ? Math.max(60, s) : null;
+    let best = NaN;
+    for (const [key, val] of Object.entries((draft && draft.left) || {})) {
+      const kq = key.split(',').map(Number);
+      if (!qs.every((q) => kq.includes(q))) continue;
+      const s = Number(val);
+      const keyFull = kq.length === qs.length ? full : TA.sw.writingSectionsFor(kq).reduce((sum, sec) => sum + sec.seconds, 0);
+      if (!Number.isFinite(s) || !(s < keyFull)) continue;
+      best = Number.isNaN(best) ? s : Math.min(best, s);
+    }
+    return Number.isNaN(best) ? null : Math.max(60, best);
   }
 
   /** Xoá nháp của đề; truyền `qs` thì chỉ xoá các câu đó (câu vừa nộp), giữ nháp các câu khác. */
@@ -150,6 +185,45 @@
       signal.removeEventListener('abort', onAbort);
       return Boolean(ok) && !signal.aborted;
     });
+  }
+
+  /** "8 minutes", "1 minute 36 seconds": giờ của phần, đọc như Directions của bài thi. */
+  function englishDuration(seconds) {
+    const total = Math.max(0, Math.round(Number(seconds) || 0));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    const parts = [];
+    if (m) parts.push(`${m} minute${m === 1 ? '' : 's'}`);
+    if (s) parts.push(`${s} second${s === 1 ? '' : 's'}`);
+    return parts.join(' ') || '0 seconds';
+  }
+
+  /** Dòng giờ của Part 1 theo số tranh thật sự luyện (luyện lẻ thì không còn "8 phút cho năm câu"). */
+  function part1TimeLine(sec) {
+    const qs = (sec && sec.qs) || [1, 2, 3, 4, 5];
+    const time = englishDuration(sec && sec.seconds);
+    if (qs.length === 5) {
+      // Đủ năm câu: nói đúng đề thi. Chỉ khi đồng hồ chạy tiếp từ nháp (giờ còn lại ít hơn) mới nói giờ còn lại
+      return sec && sec.seconds && sec.seconds < 480 ? `You have ${time} for Questions 1-5. You can move between these five questions.` : WRITING_PARTS[1].paras[2];
+    }
+    if (qs.length === 1) return `You have ${time} for Question ${qs[0]}.`;
+    return `You have ${time} for Questions ${qs.join(', ')}. You can move between these questions.`;
+  }
+
+  /** "8 phút", "1 phút 36 giây": giờ của phần cho bản tiếng Việt của Directions. */
+  function viDuration(seconds) {
+    const total = Math.max(0, Math.round(Number(seconds) || 0));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return [m ? `${m} phút` : '', s ? `${s} giây` : ''].filter(Boolean).join(' ') || '0 giây';
+  }
+
+  /** Bản tiếng Việt của dòng giờ Part 1, cùng ý với part1TimeLine. */
+  function part1TimeLineVi(sec) {
+    const qs = (sec && sec.qs) || [1, 2, 3, 4, 5];
+    const time = viDuration(sec && sec.seconds);
+    if (qs.length === 1) return `Bạn có ${time} cho Câu ${qs[0]}.`;
+    return `Bạn có ${time} cho ${questionsLabel(qs)}. Bạn chuyển qua lại giữa các câu bằng nút Câu trước / Câu tiếp.`;
   }
 
   function questionsLabel(qs) {
@@ -278,11 +352,14 @@
       let exam = null;
       let byQ = {};
       let sessionId = null;
+      let attemptQs = []; // các câu của lượt đang làm (ghi cùng mã lượt vào nháp)
+      let attemptReused = false; // lượt dùng lại từ nháp: có thể đã giữ chữ, không bao giờ xoá như lượt trống
       let selectedQs = new Set();
       let strictMode = !selfParam;
       let selfStudy = selfParam;
       let withDirections = !directionsOff;
       let restoreDraft = false;
+      let pickerTouched = false; // đã bấm trong khung chọn câu: giữ khung mở sau mỗi lần vẽ lại
       let keepClock = true;   // làm tiếp nháp thì đồng hồ chạy tiếp
       let clockNow = null;    // { key, left } của phần đang làm
       let startDraft = null;  // bản nháp lúc bấm Bắt đầu (nháp trên máy bị ghi đè dần khi làm)
@@ -293,6 +370,12 @@
       let saveChain = Promise.resolve();
       let sessionLost = null; // null | 'gone' | 'submitted': bài làm không còn nhận lưu trên bộ máy
       let pendingAction = null; // resolve của thẻ "Lưu lại / Nộp lại / Cắt bớt" đang chờ người học bấm
+      let pendingNotice = ''; // lời báo "Hết giờ…" hiện ở màn đầu tiên của phần kế
+      let timedOutFinal = false; // phần cuối hết giờ nên bài được nộp tự động
+      let navReadyAt = 0; // nút Câu trước/tiếp, Hoàn thành chỉ nhận cú bấm sau mốc này
+      // Tự luyện: một bộ nhớ chung cho nút Copy/Cut/Paste và phím Ctrl (mọi câu). clipInSync: clipboard thật đang giữ đúng đoạn này.
+      let sharedClip = '';
+      let clipInSync = true;
       const answers = {}; // q -> { text, dirty, activeS, shownAt, clip, undo, redo, lastSnap, lastTyped }
       let targetSeed = 0;
       let targetsCollapsed = false;
@@ -311,6 +394,14 @@
       const noteEl = $('[data-sw-wr-note]');
       const targetsEl = $('[data-sw-wr-targets]');
       const stageEl = $('[data-sw-wr-stage]');
+
+      // Dòng báo ở đầu trang có thể nằm sau thanh đồng hồ sau khi trình duyệt cuộn tới ô viết: báo thêm bằng thông báo nổi
+      const takeNotice = () => {
+        const n = pendingNotice;
+        pendingNotice = '';
+        if (n && TA.ui && typeof TA.ui.toast === 'function') TA.ui.toast(n, { type: 'info', timeout: 7000 });
+        return n;
+      };
 
       const allAnswersText = () => Object.values(answers)
         .map((entry) => String((entry && entry.text) || ''))
@@ -334,6 +425,9 @@
         targetsEl.hidden = !targetsEl.innerHTML;
       };
 
+      // Nháp trên máy kèm mã lượt: lượt đã bị bỏ (sessionId rỗng) thì xoá mã khỏi nháp
+      const saveDraft = (clock) => saveLocalDraft(examId, answers, clock, sessionId ? { id: sessionId, qs: attemptQs } : null);
+
       const hasDirtyOrRunning = () => runState === 'running' || runState === 'saving' || Object.values(answers).some((a) => a.dirty);
 
       const onBeforeUnload = (e) => {
@@ -341,8 +435,9 @@
       };
       const onPageHide = () => {
         if (runState !== 'running' || !sessionId) return;
+        if (emptyAttemptPending()) { dropEmptyAttempt(true); return; }
         leaveQuestion(currentQ);
-        saveLocalDraft(examId, answers, clockNow);
+        saveDraft(clockNow);
         for (const q of Object.keys(answers)) saveOne(Number(q), true);
       };
       window.addEventListener('beforeunload', onBeforeUnload);
@@ -359,6 +454,9 @@
         TA.ui.toast('Nháp của đề này vừa được cập nhật ở một tab khác. Nội dung tab này có thể ghi đè lên — nếu đang sửa song song, hãy hợp nhất tay trước khi nộp.', { type: 'info', timeout: 9000 });
       };
       window.addEventListener('storage', onDraftStorage);
+      // Rời tab rồi quay lại: clipboard thật có thể đã đổi, để phím Ctrl V dùng lại clipboard thật.
+      const onBlur = () => { clipInSync = true; };
+      window.addEventListener('blur', onBlur);
 
       if (typeof ctx.guard === 'function') {
         // keepDom: nháp chỉ nằm trong trang đang mở, nên dữ liệu đổi (thêm từ, đồng bộ…) không được vẽ đè
@@ -384,7 +482,17 @@
         window.removeEventListener('beforeunload', onBeforeUnload);
         window.removeEventListener('pagehide', onPageHide);
         window.removeEventListener('storage', onDraftStorage);
+        window.removeEventListener('blur', onBlur);
+        dropEmptyAttempt();
       });
+
+      // Báo cho trình đọc màn hình qua vùng thông báo chung: câu mới, phần mới, còn 5 phút, còn 1 phút (không báo từng giây).
+      let lastSaid = '';
+      const sayLive = (text) => {
+        if (!text || text === lastSaid) return;
+        lastSaid = text;
+        if (TA.ui && typeof TA.ui.announce === 'function') TA.ui.announce(text);
+      };
 
       const setHeading = (title, sub = '') => {
         if (headingEl) headingEl.textContent = title;
@@ -466,8 +574,22 @@
         }
       }
 
+      // Thoát giữa chừng mà chưa viết chữ nào: xoá lượt trống để "Bài đã làm" không có dòng "Đang làm 0 từ".
+      function emptyAttemptPending() {
+        return Boolean(sessionId) && !attemptReused && !sessionLost && runState === 'running'
+          && Object.values(answers).every((a) => !String((a && a.text) || '').trim());
+      }
+      function dropEmptyAttempt(keepalive = false) {
+        if (!emptyAttemptPending()) return;
+        const id = sessionId;
+        sessionId = null;
+        try {
+          Promise.resolve(TA.sw.api.del(`/writing/sessions/${encodeURIComponent(id)}`, { keepalive })).catch(() => {});
+        } catch { /* bộ máy tắt: lượt trống còn lại, xoá tay được ở Bài đã làm */ }
+      }
+
       function saveDirty() {
-        saveLocalDraft(examId, answers, clockNow);
+        saveDraft(clockNow);
         saveChain = saveChain.then(() => Promise.all(Object.keys(answers).map((q) => saveOne(Number(q), false))));
         return saveChain;
       }
@@ -475,7 +597,12 @@
       function countdown(seconds, signal) {
         const dur = Math.max(0, Number(seconds) || 0) / speed;
         if (clockBox) clockBox.hidden = false;
+        // Chỉ báo mốc mà đồng hồ đi qua: làm tiếp từ nháp còn ít giờ thì không báo mốc đã qua rồi
+        let say5 = seconds > 300;
+        let say1 = seconds > 60;
         const paintClock = (remReal) => {
+          if (say5 && remReal <= 300) { say5 = false; sayLive('Còn 5 phút.'); }
+          if (say1 && remReal <= 60) { say1 = false; sayLive('Còn 1 phút.'); }
           if (!timerEl) return;
           timerEl.textContent = TA.sw.formatTimer(remReal);
           if (clockNow) clockNow.left = remReal;
@@ -515,7 +642,7 @@
         const drafted = draftQuestions(localDraft);
         const draftQs = drafted.map((x) => x.q);
         const onlyDraft = drafted.length > 0 && drafted.length < items.length && !(selectedQs.size === draftQs.length && draftQs.every((q) => selectedQs.has(q)));
-        const openPicker = (ctx.query && ctx.query.pick === '1') || (selectedQs.size > 0 && selectedQs.size < items.length);
+        const openPicker = (ctx.query && ctx.query.pick === '1') || pickerTouched || selectedQs.size < items.length;
         const sections = TA.sw.writingSectionsFor([...selectedQs]);
         const clocks = sections.map((sec) => ({ sec, left: draftClock(localDraft, sec.qs, sec.seconds) })).filter((x) => x.left != null);
         const totalMin = Math.round(sections.reduce((s, sec) => s + sec.seconds, 0) / 60);
@@ -538,7 +665,7 @@
 
             <ul class="sw-start-bullets small">
               <li>Thời gian chuẩn TOEIC: <strong>Câu 1–5</strong> chung 8 phút (tự chia 96 giây/tranh khi luyện câu lẻ), <strong>Câu 6</strong> 10 phút, <strong>Câu 7</strong> 10 phút, <strong>Câu 8</strong> 30 phút.</li>
-              <li>Câu 1–5 qua lại tự do bằng <strong>Back / Next</strong>. Từ câu 6 trở đi, rời phần là không quay lại được.</li>
+              <li>Câu 1–5 qua lại tự do bằng <strong>Câu trước / Câu tiếp</strong>. Từ câu 6 trở đi, rời phần là không quay lại được.</li>
               <li>Tự đếm từ theo thời gian thực, tự lưu nháp cục bộ trên máy và lưu về bộ máy Nói &amp; Viết (phần mềm chạy trên máy bạn để nghe và chấm) mỗi 5 giây.</li>
             </ul>
 
@@ -595,30 +722,46 @@
       }
 
       // ---- Directions screen ----
-      function showDirections(part) {
+      // auto: đổi phần vì hết giờ. Khi đó không đặt focus vào nút Tiếp tục (chữ đang gõ không được bấm nhầm nút)
+      // và nút chỉ nhận cú bấm sau khoảng nghỉ ngắn.
+      function showDirections(part, sec, auto) {
         const d = WRITING_PARTS[part];
         if (!d || !stageEl) return Promise.resolve();
+        // Đồng hồ chạy tiếp từ nháp thì dòng giờ nói đúng số giây còn lại, khớp với đồng hồ sắp chạy
+        const left = part === 1 && sec && restoreDraft && keepClock ? draftClock(startDraft, sec.qs, sec.seconds) : null;
+        const lineSec = left != null ? { ...sec, seconds: left } : sec;
+        const paras = part === 1 && sec ? d.paras.map((p, i) => (i === 2 ? part1TimeLine(lineSec) : p)) : d.paras;
+        const viParas = (d.vi || []).map((p, i) => (p == null ? (part === 1 && sec ? part1TimeLineVi(lineSec) : '') : p)).filter(Boolean);
+        const notice = takeNotice();
+        const readyAt = performance.now() + (auto ? INPUT_PAUSE_MS : CLICK_GUARD_MS) / speed;
         setHeading('TOEIC Writing', `Part ${part}`);
         setPhase('Hướng dẫn', 'info');
+        sayLive(`Phần ${part}: hướng dẫn. Bấm Tiếp tục để bắt đầu tính giờ.`);
         if (clockBox) clockBox.hidden = true;
         stageEl.innerHTML = String(html`
           <section class="card card--roomy stack sw-directions" lang="en">
+            ${notice ? html`<p class="small sw-room__note sw-wr-timeup" role="status" lang="vi">${notice}</p>` : ''}
             <h2>${d.title}</h2>
-            ${d.paras.map((p, i) => html`<p>${i === 0 ? html`<strong>Directions: </strong>` : ''}${p}</p>`)}
+            ${paras.map((p, i) => html`<p>${i === 0 ? html`<strong>Directions: </strong>` : ''}${p}</p>`)}
             ${d.example ? html`
               <div class="sw-w-example">
                 <p><strong>Example.</strong> Words: <strong>${d.example[0]}</strong></p>
                 <p>Sample response: ${d.example[1]}</p>
               </div>` : ''}
-            <p class="small muted" lang="vi">Bấm <strong>Tiếp tục</strong> để bắt đầu tính giờ cho phần này.</p>
+            ${viParas.length ? html`<details lang="vi" class="sw-directions__vi"><summary>Xem bản tiếng Việt</summary>${viParas.map((p) => html`<p>${p}</p>`)}</details>` : ''}
+            <p class="small muted" lang="vi">Bấm <strong>Tiếp tục</strong> để bắt đầu tính giờ cho phần này.${part === 1 && (!sec || sec.qs.length > 1) ? ' Chuyển câu bằng nút Câu trước / Câu tiếp.' : ''}</p>
           </section>`);
         return new Promise((resolve) => {
           if (navEl) {
             navEl.innerHTML = String(html`<button type="button" class="btn btn--primary btn--sm" data-sw-wr-continue>Tiếp tục ${TA.icon('chevron-right')}</button>`);
             const btn = navEl.querySelector('[data-sw-wr-continue]');
             if (btn) {
-              btn.addEventListener('click', resolve, { once: true });
-              btn.focus();
+              // Bấm đúp: cú thứ hai rơi vào nút mới hiện đúng chỗ này, nên bỏ qua cú bấm quá sớm.
+              btn.addEventListener('click', () => {
+                if (performance.now() < readyAt) return;
+                resolve();
+              });
+              if (!auto) btn.focus();
             } else {
               resolve();
             }
@@ -629,7 +772,7 @@
       }
 
       // ---- Question editor ----
-      function renderQuestionView(q, sec) {
+      function renderQuestionView(q, sec, view = {}) {
         const item = byQ[q];
         const a = answers[q];
         if (!item || !a || !stageEl) return;
@@ -685,8 +828,9 @@
 
         stageEl.innerHTML = String(html`
           <section class="card sw-wr-card${isEssay ? ' sw-wr-card--split' : ''}">
+            ${view.notice ? html`<p class="small sw-room__note sw-wr-timeup" role="status" lang="vi">${view.notice}</p>` : ''}
             ${qPills}
-            <div class="sw-wr-layout${isEssay ? ' sw-wr-layout--split' : ''}">
+            <div class="sw-wr-layout${isEssay ? ' sw-wr-layout--split' : item.task === 'write_sentence' ? ' sw-wr-layout--pic' : ''}">
               ${promptHtml}
               <div class="sw-wr-editor">
                 <div class="sw-wr-toolbar" role="toolbar" aria-label="Công cụ soạn thảo" aria-controls="sw-wr-area-${q}">
@@ -725,6 +869,13 @@
         if (!area) return;
 
         const snap = () => ({ v: area.value, s: area.selectionStart, e: area.selectionEnd });
+        // Con trỏ ở cuối bài: quay lại câu hay khôi phục nháp rồi gõ tiếp thì chữ nối vào sau, không chèn lên đầu.
+        const caretToEnd = () => {
+          const end = area.value.length;
+          area.setSelectionRange(end, end);
+          area.scrollTop = area.scrollHeight;
+        };
+        caretToEnd();
         a.lastSnap = snap();
 
         const syncText = () => {
@@ -741,7 +892,7 @@
               ? tooLongNote(q)
               : `Câu ${q} đã chạm giới hạn ${formatCount(MAX_ANSWER_CHARS)} ký tự (khoảng 3.000 từ); phần dán thêm bị cắt bớt.`);
           }
-          saveLocalDraft(examId, answers, clockNow);
+          saveDraft(clockNow);
           if (TA.activeVocab && targets.length && targetsEl) {
             TA.activeVocab.updateBar(targetsEl, targets, allAnswersText());
           }
@@ -757,7 +908,19 @@
           area.value = to.v;
           area.setSelectionRange(to.s, to.e);
           a.lastSnap = to;
+          a.lastTyped = 0;
           syncText();
+        };
+
+        const doUndo = () => {
+          if (!a.undo.length) return;
+          a.redo.push(snap());
+          restore(a.undo.pop());
+        };
+        const doRedo = () => {
+          if (!a.redo.length) return;
+          a.undo.push(snap());
+          restore(a.redo.pop());
         };
 
         const replaceSelection = (raw) => {
@@ -782,6 +945,30 @@
           syncText();
         });
 
+        const selectedText = () => area.value.slice(area.selectionStart, area.selectionEnd);
+
+        if (!strictMode) {
+          // Tự luyện: nút và phím Ctrl là một. Hoàn tác do Nhịp giữ (sửa ô bằng mã làm lịch sử của trình duyệt lệch),
+          // còn copy/cut/paste đi qua clipboard thật, rơi về bộ nhớ chung của Nhịp khi trình duyệt từ chối.
+          area.addEventListener('copy', () => { const t = selectedText(); if (t) { sharedClip = t; clipInSync = true; } });
+          area.addEventListener('cut', () => { const t = selectedText(); if (t) { sharedClip = t; clipInSync = true; } });
+          area.addEventListener('paste', (ev) => {
+            if (!sharedClip || clipInSync) return;
+            ev.preventDefault();
+            replaceSelection(sharedClip);
+          });
+          area.addEventListener('keydown', (ev) => {
+            if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+            const key = String(ev.key || '').toLowerCase();
+            if (key === 'z' && !ev.shiftKey) { ev.preventDefault(); doUndo(); }
+            else if (key === 'y' || (key === 'z' && ev.shiftKey)) { ev.preventDefault(); doRedo(); }
+          });
+          area.addEventListener('beforeinput', (ev) => {
+            if (ev.inputType === 'historyUndo') { ev.preventDefault(); doUndo(); }
+            else if (ev.inputType === 'historyRedo') { ev.preventDefault(); doRedo(); }
+          });
+        }
+
         if (strictMode) {
           area.addEventListener('keydown', (ev) => {
             const key = String(ev.key || '').toLowerCase();
@@ -798,11 +985,44 @@
           });
         }
 
+        const copyOut = (cut) => {
+          const sel = selectedText();
+          if (!sel) return;
+          sharedClip = sel;
+          clipInSync = false;
+          let ok = false;
+          try { ok = Boolean(document.execCommand(cut ? 'cut' : 'copy')); } catch { ok = false; }
+          if (ok) { clipInSync = true; return; } // cut thật đã xoá chữ, sự kiện input lo phần hoàn tác
+          try {
+            navigator.clipboard.writeText(sel).then(() => { if (sharedClip === sel) clipInSync = true; }, () => {});
+          } catch { /* không có clipboard: dùng bộ nhớ của Nhịp */ }
+          if (cut) replaceSelection('');
+        };
+
+        const pasteIn = async () => {
+          let text = !clipInSync && sharedClip ? sharedClip : '';
+          if (!text) {
+            try { text = String(await navigator.clipboard.readText()); } catch { text = ''; }
+          }
+          if (!text) text = sharedClip;
+          if (text && area.isConnected !== false) replaceSelection(text);
+          area.focus();
+        };
+
         for (const btn of stageEl.querySelectorAll('[data-sw-wr-tool]')) {
           btn.addEventListener('mousedown', (ev) => ev.preventDefault());
           btn.addEventListener('click', () => {
             const action = btn.dataset.swWrTool;
-            const sel = area.value.slice(area.selectionStart, area.selectionEnd);
+            if (!strictMode) {
+              if (action === 'copy') copyOut(false);
+              else if (action === 'cut') copyOut(true);
+              else if (action === 'paste') { pasteIn(); return; }
+              else if (action === 'undo') doUndo();
+              else if (action === 'redo') doRedo();
+              area.focus();
+              return;
+            }
+            const sel = selectedText();
             if (action === 'copy') {
               if (sel) a.clip = sel;
             } else if (action === 'cut') {
@@ -810,18 +1030,30 @@
             } else if (action === 'paste') {
               if (a.clip) replaceSelection(a.clip);
             } else if (action === 'undo') {
-              if (a.undo.length) { a.redo.push(snap()); restore(a.undo.pop()); }
+              doUndo();
             } else if (action === 'redo') {
-              if (a.redo.length) { a.undo.push(snap()); restore(a.redo.pop()); }
+              doRedo();
             }
             area.focus();
           });
         }
 
+        if (view.auto) {
+          // Màn hình tự đổi vì hết giờ: chữ người học đang gõ dở không được rơi vào ô mới.
+          area.readOnly = true;
+          area.setAttribute('aria-busy', 'true');
+          setTimeout(() => {
+            area.readOnly = false;
+            area.removeAttribute('aria-busy');
+            const act = document.activeElement;
+            if (alive && area.isConnected !== false && (!act || act === document.body || act === area)) area.focus();
+          }, INPUT_PAUSE_MS / speed);
+        }
+
         area.focus();
       }
 
-      async function runSection(sec, finalQ) {
+      async function runSection(sec, finalQ, entry = {}) {
         let resolveDone;
         const completed = new Promise((r) => { resolveDone = r; });
         const many = sec.qs.length > 1;
@@ -829,8 +1061,10 @@
         const ctrl = new AbortController();
         sectionAbort = ctrl;
         let confirming = false;
+        // Vào phần mới (kể cả bấm đúp Tiếp tục ở Directions): bỏ qua cú bấm nút điều hướng ngay lúc đầu.
+        navReadyAt = performance.now() + (entry.auto ? INPUT_PAUSE_MS : CLICK_GUARD_MS) / speed;
 
-        const showIdx = (idx) => {
+        const showIdx = (idx, view = {}) => {
           leaveQuestion(currentQ);
           saveDirty();
           const q = sec.qs[idx];
@@ -838,7 +1072,8 @@
           answers[q].shownAt = performance.now();
           setHeading(`Câu ${q} / 8`, TA.sw.taskLabel(byQ[q].task));
           setPhase(`Part ${sec.part} · Câu ${q}`, 'info');
-          renderQuestionView(q, sec);
+          sayLive(`Câu ${q}. ${TA.sw.taskLabel(byQ[q].task)}`);
+          renderQuestionView(q, sec, view);
 
           for (const pill of stageEl.querySelectorAll('[data-sw-wr-jump]')) {
             pill.addEventListener('click', () => {
@@ -858,18 +1093,21 @@
             const backBtn = navEl.querySelector('[data-sw-wr-back]');
             const nextBtn = navEl.querySelector('[data-sw-wr-next]');
             const compBtn = navEl.querySelector('[data-sw-wr-complete]');
-            if (backBtn) backBtn.addEventListener('click', () => showIdx(idx - 1));
-            if (nextBtn) nextBtn.addEventListener('click', () => showIdx(idx + 1));
+            const ready = () => performance.now() >= navReadyAt;
+            if (backBtn) backBtn.addEventListener('click', () => { if (ready()) showIdx(idx - 1); });
+            if (nextBtn) nextBtn.addEventListener('click', () => { if (ready()) showIdx(idx + 1); });
             if (compBtn) {
               compBtn.addEventListener('click', async () => {
-                if (confirming || ctrl.signal.aborted) return;
+                if (confirming || ctrl.signal.aborted || !ready()) return;
                 confirming = true;
                 const isEnd = sec.qs.includes(finalQ);
+                const blank = sec.qs.filter((n) => !String((answers[n] && answers[n].text) || '').trim());
+                const blankNote = blank.length ? ` Chưa viết: ${questionsLabel(blank)}.` : '';
                 const ok = await confirmUntil({
                   title: isEnd ? 'Nộp bài Writing?' : 'Chuyển sang phần tiếp theo?',
-                  message: isEnd
+                  message: (isEnd
                     ? `Bài Writing sẽ được nộp và không thể quay lại sửa ${questionsLabel(sec.qs)}.`
-                    : `Bạn sẽ không thể quay lại ${questionsLabel(sec.qs)} sau khi chuyển phần.`,
+                    : `Bạn sẽ không thể quay lại ${questionsLabel(sec.qs)} sau khi chuyển phần.`) + blankNote,
                   confirmLabel: isEnd ? 'Nộp bài' : 'Tiếp tục',
                   cancelLabel: 'Ở lại làm tiếp',
                   danger: false,
@@ -881,16 +1119,34 @@
           }
         };
 
-        showIdx(0);
+        showIdx(0, { notice: takeNotice(), auto: entry.auto });
         const saved = restoreDraft && keepClock ? draftClock(startDraft, sec.qs, sec.seconds) : null;
         clockNow = { key: sec.qs.join(','), left: saved ?? sec.seconds };
         const timeUp = countdown(clockNow.left, ctrl.signal);
-        await Promise.race([completed, timeUp]);
+        const why = await Promise.race([completed, timeUp]);
         ctrl.abort();
         sectionAbort = null;
         leaveQuestion(currentQ);
         currentQ = null;
         await saveDirty();
+        return why === 'time' ? 'time' : 'complete';
+      }
+
+      /** Lượt dở trong nháp còn dùng được: còn trên bộ máy, chưa nộp, đúng các câu đang chọn. Không thì null. */
+      async function reusableAttempt(draft, qs) {
+        const at = draft && draft.attempt;
+        if (!at || !at.id) return null;
+        const same = (list) => Array.isArray(list) && list.length === qs.length && [...list].map(Number).sort((a, b) => a - b).every((x, i) => x === qs[i]);
+        if (!same(at.qs)) return null;
+        try {
+          const ses = await TA.sw.api.get(`/writing/sessions/${encodeURIComponent(at.id)}`);
+          if (!ses || ses.completed_at || !same(ses.questions)) return null;
+          const byQ = {};
+          for (const a of ses.answers || []) byQ[a.q] = { text: String(a.answer || ''), activeS: Math.max(0, Number(a.active_s) || 0) };
+          return { id: String(at.id), byQ };
+        } catch {
+          return null; // đã xoá hoặc không hỏi được: làm như trước, tạo lượt mới
+        }
       }
 
       async function beginExam() {
@@ -910,21 +1166,32 @@
         startDraft = localDraft;
 
         try {
-          const created = await TA.sw.api.post('/writing/sessions', {
-            exam_id: examId,
-            questions: isPractice ? qs : null,
-          });
+          // Khôi phục nháp: lượt dở cũ còn nhận bài, cùng bộ câu thì làm tiếp lượt đó, không để thêm một lượt "Đang làm"
+          const old = localDraft ? await reusableAttempt(localDraft, qs) : null;
+          if (!alive) return;
+          let created;
+          if (old) created = { session_id: old.id };
+          else {
+            created = await TA.sw.api.post('/writing/sessions', {
+              exam_id: examId,
+              questions: isPractice ? qs : null,
+            });
+          }
           if (!alive) return;
           sessionId = created.session_id;
+          attemptQs = qs;
+          attemptReused = Boolean(old);
           if (TA.activeVocab && targets.length) {
             TA.activeVocab.saveForSession('writing', sessionId, targets);
           }
           for (const q of qs) {
-            const initial = (localDraft && localDraft.answers && localDraft.answers[q]) || '';
+            const kept = old && old.byQ[q];
+            // Chữ trong nháp trước; câu nháp bỏ trống mà lượt cũ có chữ thì giữ chữ của lượt cũ
+            const initial = (localDraft && localDraft.answers && localDraft.answers[q]) || (kept && kept.text) || '';
             answers[q] = {
               text: initial,
               dirty: Boolean(initial),
-              activeS: 0,
+              activeS: (kept && kept.activeS) || 0,
               shownAt: null,
               clip: '',
               undo: [],
@@ -939,17 +1206,28 @@
           autosaveTimer = setInterval(() => { saveDirty(); }, AUTOSAVE_MS);
 
           let lastPart = 0;
-          for (const sec of sections) {
+          let auto = false; // phần này mở ra do hết giờ phần trước
+          for (let i = 0; i < sections.length; i++) {
+            const sec = sections[i];
             if (!alive) return;
             if (sessionLost) break;
             if (withDirections && sec.part !== lastPart) {
-              await showDirections(sec.part);
+              await showDirections(sec.part, sec, auto);
               if (!alive) return;
               if (sessionLost) break;
             }
             lastPart = sec.part;
-            await runSection(sec, finalQ);
+            const why = await runSection(sec, finalQ, { auto });
             if (!alive) return;
+            auto = why === 'time' && i < sections.length - 1 && !sessionLost;
+            if (why === 'time' && !sessionLost) {
+              if (i < sections.length - 1) {
+                const nextQs = sections[i + 1].qs;
+                pendingNotice = `Hết giờ ${questionsLabel(sec.qs)}. Nhịp đã lưu bài và chuyển sang ${questionsLabel(nextQs.slice(0, 1))}${nextQs.length > 1 ? ' (cùng phần)' : ''}.`;
+              } else {
+                timedOutFinal = true;
+              }
+            }
           }
           if (sessionLost) { showSessionLost(); return; }
 
@@ -962,6 +1240,7 @@
           setPhase('Đang nộp', 'info');
           stageEl.innerHTML = String(html`
             <section class="card card--roomy stack">
+              ${timedOutFinal ? html`<p class="small sw-room__note sw-wr-timeup" role="status">Hết giờ. Nhịp đang nộp bài của bạn.</p>` : ''}
               <h2 class="card__title">Đang lưu bài viết…</h2>
               <p class="small muted">Đừng đóng trang cho tới khi hoàn tất nộp bài.</p>
             </section>`);
@@ -1024,17 +1303,17 @@
             setHeading(exam.title, 'Đã nộp bài viết');
             setPhase('Đã nộp', 'outline');
             setSaveLabel('');
-            TA.ui.toast('Đã nộp bài Writing.');
+            TA.ui.toast(timedOutFinal ? 'Hết giờ. Đã nộp bài Writing.' : 'Đã nộp bài Writing.');
             return;
           }
-          TA.ui.toast('Đã nộp bài Writing.');
+          TA.ui.toast(timedOutFinal ? 'Hết giờ. Đã nộp bài Writing.' : 'Đã nộp bài Writing.');
           TA.router.navigate(reviewPath, { replace: true });
         } catch (err) {
           if (!alive) return;
           runState = 'error';
           if (autosaveTimer) { clearInterval(autosaveTimer); autosaveTimer = null; }
           if (sessionId) {
-            saveLocalDraft(examId, answers);
+            saveDraft();
             for (const a of Object.values(answers)) a.dirty = false;
           }
           renderTargetsBar();
@@ -1087,7 +1366,7 @@
       // Bài làm đã bị xoá / đã nộp ở nơi khác: thử lại vô ích. Báo rõ, giữ bản nháp, cho lối ra.
       function showSessionLost() {
         if (autosaveTimer) { clearInterval(autosaveTimer); autosaveTimer = null; }
-        saveLocalDraft(examId, answers);
+        saveDraft();
         for (const a of Object.values(answers)) a.dirty = false;
         runState = 'error';
         renderTargetsBar();
@@ -1121,6 +1400,7 @@
       ctx.on('click', '[data-sw-wr-restart]', () => {
         if (runState !== 'error' || !exam) return;
         sessionId = null;
+        attemptReused = false;
         sessionLost = null;
         currentQ = null;
         for (const k of Object.keys(answers)) delete answers[k];
@@ -1153,15 +1433,18 @@
       ctx.on('click', '[data-sw-wr-q]', (e, btn) => {
         const q = Number(btn.dataset.swWrQ);
         if (!Number.isInteger(q)) return;
+        pickerTouched = true;
         if (selectedQs.has(q)) selectedQs.delete(q);
         else selectedQs.add(q);
         renderStartScreen();
       });
       ctx.on('click', '[data-sw-wr-pick-all]', () => {
+        pickerTouched = true;
         selectedQs = new Set((exam && exam.data && exam.data.items ? exam.data.items : []).map((i) => i.q));
         renderStartScreen();
       });
       ctx.on('click', '[data-sw-wr-pick-clear]', () => {
+        pickerTouched = true;
         selectedQs = new Set();
         renderStartScreen();
       });

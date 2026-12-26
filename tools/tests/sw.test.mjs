@@ -579,8 +579,8 @@ test('domain/sw: taskInfo, taskLabel, taskForQuestion đủ 5 dạng Speaking Q1
   const { taskInfo, taskLabel, taskForQuestion } = TA.sw;
 
   const speakingMap = [
-    [1, 'read_aloud', 'Đọc to đoạn văn', 3],
-    [2, 'read_aloud', 'Đọc to đoạn văn', 3],
+    [1, 'read_aloud', 'Đọc to đoạn văn', 6],
+    [2, 'read_aloud', 'Đọc to đoạn văn', 6],
     [3, 'describe_picture', 'Mô tả tranh', 3],
     [4, 'describe_picture', 'Mô tả tranh', 3],
     [5, 'respond_questions', 'Trả lời câu hỏi', 3],

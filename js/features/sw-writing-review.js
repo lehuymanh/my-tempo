@@ -1,9 +1,9 @@
 /**
  * Màn xem lại & chấm điểm rubric Writing (#/sw/writing-review/:id):
  * - Tổng kết bài viết, nút nộp bổ sung nếu bài đóng dở giữa chừng, khoảng điểm 0–200,
- *   3 việc nên luyện nhất, điểm mạnh, kế hoạch 7 ngày.
+ *   việc nên luyện nhất, điểm mạnh, kế hoạch 7 ngày.
  * - Khối chấm điểm TA.swGrade (Claude Code tự động, MCP toeic-speaking, Claude API nếu bật).
- * - Chi tiết từng câu Q1–Q8: đề bài (tranh + 2 từ / email / câu luận), bài viết có tô sáng các đoạn trích lỗi an toàn qua TA.sw.highlightQuotes,
+ * - Chi tiết từng câu 1–8: đề bài (tranh + 2 từ / email / câu luận), bài viết có tô sáng các đoạn trích lỗi an toàn qua TA.sw.highlightQuotes,
  *   số đo khách quan (số từ, số câu, từ cho sẵn, mục tiêu 300 từ), điểm rubric, nhận xét, bài đã sửa lỗi và bài mẫu.
  */
 (function (TA) {
@@ -25,7 +25,7 @@
       </nav>
       <section class="card card--roomy sw-status sw-status--offline">
         <h1 class="sw-status__title">Mở Nhịp bằng biểu tượng Nhịp TOEIC để xem bài Writing</h1>
-        <p class="small muted">Trang này đọc bài viết và điểm rubric từ bộ máy Nói &amp; Viết (phần mềm chạy trên máy bạn để nghe và chấm).</p>
+        <p class="small muted">Trang này đọc bài viết và điểm chấm từ bộ máy Nói &amp; Viết (phần mềm chạy trên máy bạn để nghe và chấm).</p>
         <div class="row-wrap sw-status__actions">
           <a class="btn btn--sm" href="#/sw">${TA.icon('chevron-left')}Về Nói &amp; Viết</a>
         </div>
@@ -138,13 +138,13 @@
     return html`
       <div class="sw-rubric-card">
         <div class="row-wrap sw-rubric-card__scores">
-          <span class="chip chip--accent">Điểm rubric: ${g.score}/${top}</span>
+          <span class="chip chip--accent">Điểm theo tiêu chí chấm: ${g.score}/${top}</span>
           <span class="xs muted">Độ tin cậy: ${TA.sw.CONFIDENCE_LABELS[g.confidence] || g.confidence || '—'}</span>
           ${g.needs_review ? html`<span class="chip chip--warn">Cần giáo viên xem lại</span>` : ''}
         </div>
 
         <details class="sw-feedback-details" open>
-          <summary>Nhận xét chi tiết theo rubric</summary>
+          <summary>Nhận xét chi tiết theo tiêu chí chấm</summary>
           <div class="stack-sm sw-feedback-body">
             ${strengths.length ? html`<p class="small"><strong>Điểm tốt:</strong> ${strengths.join('; ')}</p>` : ''}
             ${issues.length ? html`
@@ -196,7 +196,7 @@
         ${sc.label ? html`<p class="xs sw-warn-text">${sc.label}</p>` : ''}
         ${top.length ? html`
           <div class="sw-priorities">
-            <h3 class="sw-rev-subhead">3 việc nên luyện nhất</h3>
+            <h3 class="sw-rev-subhead">${top.length > 1 ? `${top.length} việc nên luyện nhất` : 'Việc nên luyện nhất'}</h3>
             <ol class="small">${top.map((p) => html`<li>${p}</li>`)}</ol>
           </div>` : ''}
         ${strengths.length ? html`
@@ -270,7 +270,7 @@
         const st = TA.sw.attemptStatus({ ...session, kind: 'writing' });
         const scSum = TA.swGuide ? TA.swGuide.summarizeSelfChecks(answers, selfChecksMap) : null;
 
-        box.innerHTML = String(html`
+        const markup = String(html`
           <div class="stack">
             <div class="row-wrap sw-rev-meta">
               <span class="chip ${st.chip}">${st.label}</span>
@@ -293,8 +293,14 @@
               ${session.summary ? renderScoreSummary(session.summary) : ''}
             </div>
           </div>`);
+        // Không có gì đổi thì để nguyên khối tổng kết (giữ tiêu điểm, khối chấm điểm đang chạy)
+        const summaryChanged = box.__swMarkup !== markup;
+        if (summaryChanged) {
+          box.innerHTML = markup;
+          box.__swMarkup = markup;
+        }
 
-        if (session.summary && !countedScore && ctx.animate && TA.motion && (typeof TA.motion.isFull === 'function' ? TA.motion.isFull() : !TA.motion.reduced())) {
+        if (summaryChanged && session.summary && !countedScore && ctx.animate && TA.motion && (typeof TA.motion.isFull === 'function' ? TA.motion.isFull() : !TA.motion.reduced())) {
           countedScore = true;
           const loEl = box.querySelector('[data-sw-count-lo]');
           const hiEl = box.querySelector('[data-sw-count-hi]');
@@ -319,7 +325,7 @@
           } else if (gradeHandle) {
             gradeHandle.update({ gradedCount: graded });
           }
-          scoreSlot.appendChild(gradeHost);
+          if (gradeHost.parentNode !== scoreSlot) scoreSlot.appendChild(gradeHost);
         }
         if (session.summary && gradeHost) {
           if (gradeHandle) gradeHandle.destroy();
@@ -332,10 +338,15 @@
           const targets = TA.activeVocab.loadForSession('writing', sessionId);
           if (targets.length) {
             const allAnswers = answers.map((a) => String((a && a.answer) || '')).filter(Boolean).join('\n');
-            targetsBox.innerHTML = String(TA.activeVocab.renderReviewSummary(targets, allAnswers));
+            const targetsMarkup = String(TA.activeVocab.renderReviewSummary(targets, allAnswers));
+            if (targetsBox.__swMarkup !== targetsMarkup) {
+              targetsBox.innerHTML = targetsMarkup;
+              targetsBox.__swMarkup = targetsMarkup;
+            }
             targetsBox.hidden = !targetsBox.innerHTML;
           } else {
             targetsBox.innerHTML = '';
+            targetsBox.__swMarkup = '';
             targetsBox.hidden = true;
           }
         }
@@ -353,7 +364,7 @@
         const itemsByQ = Object.fromEntries(((session.exam && session.exam.items) || []).map((i) => [i.q, i]));
         const grades = session.grades || {};
 
-        listEl.innerHTML = String(html`
+        const markup = String(html`
           ${(session.answers || []).map((a) => {
             const item = itemsByQ[a.q];
             const g = grades[a.q] || grades[String(a.q)] || null;
@@ -388,6 +399,7 @@
                   </span>
                 </summary>
                 <div class="stack sw-qrow__body">
+                  <div data-sw-part="main">
                   ${renderPrompt(session.id, item)}
                   <div>
                     <h4 class="sw-rev-subhead">Bài viết của bạn</h4>
@@ -395,6 +407,8 @@
                   </div>
                   ${renderEvidence(a)}
                   ${renderGradeCard(g, top)}
+                  </div>
+                  <div data-sw-part="self">
                   ${TA.swSelfCheck ? TA.swSelfCheck.renderSelfCheckCard({
                     kind: 'writing',
                     item: item ? { ...item, ...a } : a,
@@ -402,19 +416,25 @@
                     aiGrade: g,
                     retryHref: retryOneHref,
                   }) : ''}
+                  </div>
+                  <div data-sw-part="note">
                   ${TA.quickNote ? TA.quickNote.render((TA.store && TA.store.get ? TA.store.get() : null) || ctx.state, {
                     ref: {
                       kind: 'sw-writing',
                       targetId: String(sessionId),
                       subId: `q${a.q}`,
-                      label: `Writing #${sessionId} · Q${a.q}`,
+                      label: `Writing #${sessionId} · Câu ${a.q}`,
                       href: `#/sw/writing-review/${sessionId}`,
                     },
                     tags: ['sw', 'writing'],
                   }) : ''}
+                  </div>
                 </div>
               </details>`;
           })}`);
+        // Chỉ vẽ lại phần đổi: chữ đang gõ, dấu tích, tiêu điểm, hàng đang mở và vị trí cuộn được giữ nguyên
+        if (TA.swSelfCheck && TA.swSelfCheck.patchRows) TA.swSelfCheck.patchRows(listEl, markup, { open: prevOpen });
+        else listEl.innerHTML = markup;
         const toggleBtn = $('[data-sw-wr-rev-toggle-all]');
         const rows = [...listEl.querySelectorAll('[data-sw-qrow]')];
         if (toggleBtn && rows.length) toggleBtn.textContent = rows.every((r) => r.open) ? 'Đóng tất cả' : 'Mở tất cả';
@@ -437,7 +457,7 @@
           const retake = $('[data-sw-wr-rev-retake]');
           const name = session.exam_title || session.test_id || 'Bài Writing';
           if (titleEl) titleEl.textContent = name;
-          if (subEl) subEl.textContent = 'Xem lại bài viết, số đo từ/câu, tự rà rubric và điểm TOEIC Writing.';
+          if (subEl) subEl.textContent = 'Xem lại bài viết, số từ và số câu, tự rà theo tiêu chí chấm và điểm TOEIC Writing.';
           document.title = `${name} · Xem lại Writing · Nhịp TOEIC`;
           if (retake && session.exam_id) {
             retake.href = `#/sw/writing/${encodeURIComponent(session.exam_id)}/practice`;
@@ -448,14 +468,18 @@
           renderItems();
         } catch (err) {
           if (!alive) return;
-          const box = $('[data-sw-wr-rev-summary]');
-          if (box) {
-            box.innerHTML = String(html`
-              <p class="small sw-error-text">${(err && (err.userMessage || err.message)) || 'Không tải được bài Writing.'}</p>
-              <div class="row-wrap"><a class="btn btn--sm" href="#/sw?tab=attempts">Về Bài đã làm</a></div>`);
-          }
+          // Lời báo + nút Thử lại; bộ máy đang khởi động thì tự tải lại khi sẵn sàng (giao-dien-5)
+          loadFailure.fail(err);
         }
       }
+      const loadFailure = TA.swSelfCheck && TA.swSelfCheck.loadGuard
+        ? TA.swSelfCheck.loadGuard(ctx, {
+          box: $('[data-sw-wr-rev-summary]'),
+          lede: $('[data-sw-wr-rev-sub]'),
+          reload: () => load(),
+          fallback: 'Không tải được bài Writing.',
+        })
+        : { fail() {} };
 
       ctx.on('click', '[data-sw-wr-rev-toggle-all]', (e, btn) => {
         const rows = [...root.querySelectorAll('[data-sw-qrow]')];
@@ -495,6 +519,7 @@
             renderItems();
           },
         });
+        TA.swSelfCheck.guardUnsaved(ctx, root);
       }
 
       if (TA.quickNote) TA.quickNote.bind(root, ctx);

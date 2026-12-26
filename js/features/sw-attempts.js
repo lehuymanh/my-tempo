@@ -27,12 +27,16 @@
 
   const fold = (s) => TA.util.fold(s);
 
+  // Lựa chọn lọc, kiểu nhóm và ô tìm: giữ lại khi mở một bài rồi quay về (trang vẽ lại từ đầu mỗi lần vào). Chỉ trong phiên này.
+  const remembered = { kind: '', status: '', exam: '', groupBy: 'day', query: '' };
+
   // ---------- Tổng quan theo dạng câu (TA.sw.attemptsOverview): ô từng dạng, đường xu hướng, điểm theo thời gian ----------
   const dec = (v) => (v == null ? '–' : String(v).replace('.', ','));
+  const qLabel = (s) => String(s == null ? '' : s).replace(/Q(\d)/g, 'Câu $1');   // "Q1–2" → "Câu 1–2"
   const bandOf = (p) => (p == null ? 'none' : p >= 80 ? 'good' : p >= 60 ? 'mid' : 'low');
 
   function overviewTile(t, weakest) {
-    const head = html`<div class="hist-part__head"><b>${t.qRange}</b> <span class="muted small">${t.label}</span></div>`;
+    const head = html`<div class="hist-part__head"><b>${qLabel(t.qRange)}</b> <span class="muted small">${t.label}</span></div>`;
     if (!t.n) return html`<li class="hist-part is-empty">${head}<p class="small muted">Chưa có câu được chấm</p></li>`;
     const d = t.last && t.prev ? Math.round((t.last.avg - t.prev.avg) * 10) / 10 : null;
     return html`<li class="hist-part hist-band-${bandOf(t.pct)}${weakest ? ' is-weakest' : ''}">
@@ -50,7 +54,8 @@
   function overviewHtml(ov) {
     const group = (kind, label) => {
       const ts = ov.tasks.filter((t) => t.kind === kind);
-      const done = ts.filter((t) => t.n >= 2 && t.pct != null);
+      // Dạng điểm thấp nhất được gắn nhãn, kể cả khi mới có 1 câu (trước đây bỏ qua dạng ít câu nên nhãn rơi vào dạng khác điểm cao hơn)
+      const done = ts.filter((t) => t.n >= 1 && t.pct != null);
       const low = done.length > 1 ? done.reduce((a, b) => (b.pct < a.pct ? b : a)) : null;
       const weakest = low && low.pct < 80 ? low : null; // đã tốt cả (từ 80% thang) thì không gắn "Nên luyện"
       return html`<section class="hist-sec hist-sec--${kind}"><h3 class="hist-label">${label}</h3><ol class="hist-parts">${ts.map((t) => overviewTile(t, t === weakest))}</ol></section>`;
@@ -58,15 +63,15 @@
     const chart = (kind, label) => (ov.timeline[kind].length
       ? html`<div class="sw-ov-chart"><div class="hist-label">${label} theo thời gian <span class="muted">(điểm quy đổi 0–200)</span></div><div class="chart-slot" style="--chart-h:170px" data-chart="sw-${kind}"></div></div>`
       : '');
-    return html`<div class="card__head"><div><h2 class="card__title">Tổng quan theo dạng câu</h2><span class="card__hint">từ ${ov.graded} lượt đã chấm rubric</span></div>
+    return html`<div class="card__head"><div><h2 class="card__title">Tổng quan theo dạng câu</h2><span class="card__hint">từ ${ov.graded} lượt đã chấm</span></div>
         <button type="button" class="btn btn--sm" data-sw-ov-ai title="Sao chép điểm theo dạng câu và điểm quy đổi gần đây (không chép bài nói, bài viết) để dán cho Claude, ChatGPT… nhờ phân tích.">${TA.icon('spark')}Nhờ AI phân tích</button></div>
       ${ov.timeline.speaking.length || ov.timeline.writing.length ? html`<div class="sw-ov-charts">${chart('speaking', 'Speaking')}${chart('writing', 'Writing')}</div>` : ''}
       ${group('speaking', 'Speaking · 11 câu')}${group('writing', 'Writing · 8 câu')}
-      <p class="xs muted hist-note">Điểm trung bình một câu theo thang rubric của dạng đó (Q1–10 Speaking: 0–3, Q11: 0–5; Writing Q1–5: 0–3, Q6–7: 0–4, Q8: 0–5). Màu: từ 80% thang tốt, từ 60% khá, dưới 60% nên luyện thêm. Đường nhỏ: điểm từng lượt, cũ → mới.</p>`;
+      <p class="xs muted hist-note">Điểm trung bình một câu theo thang chấm của dạng đó (Speaking câu 1–10: 0–3, câu 11: 0–5; Writing câu 1–5: 0–3, câu 6–7: 0–4, câu 8: 0–5). Màu: từ 80% thang tốt, từ 60% khá, dưới 60% nên luyện thêm. Đường nhỏ: điểm từng lượt, cũ → mới.</p>`;
   }
 
   function overviewAiText(ov) {
-    const L = [`Kết quả luyện TOEIC Speaking & Writing của tôi (xuất từ ứng dụng Nhịp ngày ${TA.util.fmtDate(TA.util.todayISO(), 'numeric')}): ${ov.graded} lượt đã chấm rubric.`];
+    const L = [`Kết quả luyện TOEIC Speaking & Writing của tôi (xuất từ ứng dụng Nhịp ngày ${TA.util.fmtDate(TA.util.todayISO(), 'numeric')}): ${ov.graded} lượt đã chấm.`];
     for (const [kind, label] of [['speaking', 'Speaking'], ['writing', 'Writing']]) {
       L.push('', `${label} theo dạng câu (điểm trung bình một câu / tối đa, lượt gần nhất so với lượt trước):`);
       for (const t of ov.tasks.filter((x) => x.kind === kind)) {
@@ -201,7 +206,7 @@
           </div>
         </div>
         <div class="row-wrap sw-attempt-card__actions">
-          <a class="btn btn--primary btn--sm" href="${href}" data-sw-open-review>${TA.icon('eye')}${st.id === 'graded' ? 'Xem điểm rubric' : 'Xem & chấm'}</a>
+          <a class="btn btn--primary btn--sm" href="${href}" data-sw-open-review>${TA.icon('eye')}${st.id === 'graded' ? 'Xem điểm' : 'Xem & chấm'}</a>
           <button type="button" class="btn btn--ghost btn--danger btn--sm" data-sw-del-attempt="${a.id}" data-sw-del-kind="${a.kind}">${TA.icon('trash')}Xoá</button>
         </div>
       </li>`;
@@ -212,7 +217,7 @@
       <div class="stack sw-attempts-wrap" data-sw-attempts>
         <div class="stat-row sw-attempts-kpis" data-sw-attempts-kpis>
           <div class="stat"><span class="stat__label">Tổng lượt làm</span><span class="stat__value num" data-sw-kpi-total>0</span></div>
-          <div class="stat"><span class="stat__label">Đã chấm rubric</span><span class="stat__value num" data-sw-kpi-graded>0</span></div>
+          <div class="stat"><span class="stat__label">Đã chấm</span><span class="stat__value num" data-sw-kpi-graded>0</span></div>
           <div class="stat"><span class="stat__label">Chờ chấm / Phân tích</span><span class="stat__value num" data-sw-kpi-pending>0</span></div>
         </div>
 
@@ -221,25 +226,25 @@
         <div class="sw-toolbar sw-attempts-toolbar">
           <div class="sw-filter-group" role="group" aria-label="Lọc kỹ năng">
             ${KIND_FILTERS.map((f) => html`
-              <button type="button" class="toggle" data-sw-att-kind="${f.id}" aria-pressed="${f.id === '' ? 'true' : 'false'}">${f.label}</button>`)}
+              <button type="button" class="toggle" data-sw-att-kind="${f.id}" aria-pressed="${f.id === remembered.kind ? 'true' : 'false'}">${f.label}</button>`)}
           </div>
           <div class="sw-toolbar__right">
             <label class="sr-only" for="sw-att-status">Lọc trạng thái</label>
             <select id="sw-att-status" class="input input--sm sw-att-select" data-sw-att-status>
-              ${STATUS_FILTERS.map((f) => html`<option value="${f.id}">${f.label}</option>`)}
+              ${STATUS_FILTERS.map((f) => html`<option value="${f.id}" ${f.id === remembered.status ? 'selected' : ''}>${f.label}</option>`)}
             </select>
             <label class="sr-only" for="sw-att-exam">Lọc theo đề</label>
             <select id="sw-att-exam" class="input input--sm sw-att-select" data-sw-att-exam>
               <option value="">Tất cả đề</option>
             </select>
             <div class="segmented" role="group" aria-label="Cách gom nhóm">
-              <button type="button" data-sw-att-group="day" aria-pressed="true">Theo ngày</button>
-              <button type="button" data-sw-att-group="exam" aria-pressed="false">Theo đề</button>
+              <button type="button" data-sw-att-group="day" aria-pressed="${remembered.groupBy === 'day' ? 'true' : 'false'}">Theo ngày</button>
+              <button type="button" data-sw-att-group="exam" aria-pressed="${remembered.groupBy === 'exam' ? 'true' : 'false'}">Theo đề</button>
             </div>
             <div class="input-group sw-search">
               ${TA.icon('search')}
               <label class="sr-only" for="sw-att-search">Tìm bài làm</label>
-              <input id="sw-att-search" type="search" class="input input--sm" placeholder="Tìm theo tên đề hoặc mã bài…" autocomplete="off" data-sw-att-search>
+              <input id="sw-att-search" type="search" class="input input--sm" placeholder="Tìm theo tên đề hoặc mã bài…" autocomplete="off" value="${remembered.query}" data-sw-att-search>
             </div>
             <button type="button" class="btn btn--ghost btn--sm" data-sw-att-refresh>${TA.icon('repeat')}Làm mới</button>
           </div>
@@ -262,12 +267,9 @@
       attempts: [],
       loaded: false,
       error: '',
-      kind: '',
-      status: '',
-      exam: '',
-      groupBy: 'day', // day | exam
-      query: '',
+      ...remembered, // kind, status, exam, groupBy (day | exam), query: lấy lại lựa chọn của lần vào trước
     };
+    const keep = () => { Object.assign(remembered, { kind: state.kind, status: state.status, exam: state.exam, groupBy: state.groupBy, query: state.query }); };
 
     const $ = (sel) => root.querySelector(sel);
 
@@ -280,6 +282,7 @@
       const sel = $('[data-sw-att-exam]');
       if (!sel) return;
       const opts = examFilterOptions(state.attempts);
+      if (state.exam && !opts.some((o) => o.id === state.exam)) { state.exam = ''; keep(); }   // đề đã nhớ không còn: về "Tất cả đề"
       const cur = state.exam;
       sel.innerHTML = String(html`
         <option value="">Tất cả đề (${state.attempts.length})</option>
@@ -464,6 +467,7 @@
     // ---- Events ----
     ctx.on('click', '[data-sw-att-kind]', (e, btn) => {
       state.kind = btn.dataset.swAttKind || '';
+      keep();
       for (const b of root.querySelectorAll('[data-sw-att-kind]')) {
         b.setAttribute('aria-pressed', b.dataset.swAttKind === state.kind ? 'true' : 'false');
       }
@@ -472,16 +476,19 @@
 
     ctx.on('change', '[data-sw-att-status]', (e, sel) => {
       state.status = sel.value || '';
+      keep();
       renderList();
     });
 
     ctx.on('change', '[data-sw-att-exam]', (e, sel) => {
       state.exam = sel.value || '';
+      keep();
       renderList();
     });
 
     ctx.on('click', '[data-sw-att-group]', (e, btn) => {
       state.groupBy = btn.dataset.swAttGroup === 'exam' ? 'exam' : 'day';
+      keep();
       for (const b of root.querySelectorAll('[data-sw-att-group]')) {
         b.setAttribute('aria-pressed', b.dataset.swAttGroup === state.groupBy ? 'true' : 'false');
       }
@@ -490,6 +497,7 @@
 
     ctx.on('input', '[data-sw-att-search]', (e, input) => {
       state.query = input.value || '';
+      keep();
       renderList();
     });
 
@@ -510,7 +518,7 @@
       const item = state.attempts.find((x) => x.id === id && x.kind === kind);
       const ok = await TA.ui.confirm({
         title: 'Xoá bài làm này?',
-        message: `Xoá lượt làm "${(item && item.examTitle) || id}" (${kind === 'writing' ? 'Writing' : 'Speaking'}) cùng toàn bộ bản ghi và kết quả chấm? Không thể hoàn tác.`,
+        message: `Xoá lượt làm "${(item && item.examTitle) || id}" (${kind === 'writing' ? 'Writing' : 'Speaking'}) cùng ${kind === 'writing' ? 'bài viết' : 'bản ghi âm'} và kết quả chấm? Không thể hoàn tác.`,
         confirmLabel: 'Xoá bài làm',
         cancelLabel: 'Huỷ',
         danger: true,

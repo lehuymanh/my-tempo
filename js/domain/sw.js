@@ -19,14 +19,14 @@
   const RAW_MAX = Object.freeze({ speaking: 41, writing: 28 });
 
   const TASKS = Object.freeze([
-    Object.freeze({ id: 'read_aloud', kind: 'speaking', label: 'Đọc to đoạn văn', en: 'Read a text aloud', questions: Object.freeze([1, 2]), qRange: 'Q1–2', maxScore: 3 }),
-    Object.freeze({ id: 'describe_picture', kind: 'speaking', label: 'Mô tả tranh', en: 'Describe a picture', questions: Object.freeze([3, 4]), qRange: 'Q3–4', maxScore: 3 }),
-    Object.freeze({ id: 'respond_questions', kind: 'speaking', label: 'Trả lời câu hỏi', en: 'Respond to questions', questions: Object.freeze([5, 6, 7]), qRange: 'Q5–7', maxScore: 3 }),
-    Object.freeze({ id: 'respond_info', kind: 'speaking', label: 'Trả lời dựa trên thông tin', en: 'Respond to questions using information provided', questions: Object.freeze([8, 9, 10]), qRange: 'Q8–10', maxScore: 3 }),
-    Object.freeze({ id: 'express_opinion', kind: 'speaking', label: 'Nêu quan điểm', en: 'Express an opinion', questions: Object.freeze([11]), qRange: 'Q11', maxScore: 5 }),
-    Object.freeze({ id: 'write_sentence', kind: 'writing', label: 'Viết câu theo tranh', en: 'Write a sentence based on a picture', questions: Object.freeze([1, 2, 3, 4, 5]), qRange: 'Q1–5', maxScore: 3 }),
-    Object.freeze({ id: 'respond_email', kind: 'writing', label: 'Trả lời email', en: 'Respond to a written request', questions: Object.freeze([6, 7]), qRange: 'Q6–7', maxScore: 4 }),
-    Object.freeze({ id: 'opinion_essay', kind: 'writing', label: 'Bài luận nêu ý kiến', en: 'Write an opinion essay', questions: Object.freeze([8]), qRange: 'Q8', maxScore: 5 }),
+    Object.freeze({ id: 'read_aloud', kind: 'speaking', label: 'Đọc to đoạn văn', en: 'Read a text aloud', questions: Object.freeze([1, 2]), qRange: 'Câu 1–2', maxScore: 6 }),
+    Object.freeze({ id: 'describe_picture', kind: 'speaking', label: 'Mô tả tranh', en: 'Describe a picture', questions: Object.freeze([3, 4]), qRange: 'Câu 3–4', maxScore: 3 }),
+    Object.freeze({ id: 'respond_questions', kind: 'speaking', label: 'Trả lời câu hỏi', en: 'Respond to questions', questions: Object.freeze([5, 6, 7]), qRange: 'Câu 5–7', maxScore: 3 }),
+    Object.freeze({ id: 'respond_info', kind: 'speaking', label: 'Trả lời dựa trên thông tin', en: 'Respond to questions using information provided', questions: Object.freeze([8, 9, 10]), qRange: 'Câu 8–10', maxScore: 3 }),
+    Object.freeze({ id: 'express_opinion', kind: 'speaking', label: 'Nêu quan điểm', en: 'Express an opinion', questions: Object.freeze([11]), qRange: 'Câu 11', maxScore: 5 }),
+    Object.freeze({ id: 'write_sentence', kind: 'writing', label: 'Viết câu theo tranh', en: 'Write a sentence based on a picture', questions: Object.freeze([1, 2, 3, 4, 5]), qRange: 'Câu 1–5', maxScore: 3 }),
+    Object.freeze({ id: 'respond_email', kind: 'writing', label: 'Trả lời email', en: 'Respond to a written request', questions: Object.freeze([6, 7]), qRange: 'Câu 6–7', maxScore: 4 }),
+    Object.freeze({ id: 'opinion_essay', kind: 'writing', label: 'Bài luận nêu ý kiến', en: 'Write an opinion essay', questions: Object.freeze([8]), qRange: 'Câu 8', maxScore: 5 }),
   ]);
 
   const STATUS_DEFS = Object.freeze({
@@ -387,7 +387,10 @@
     if (failed.length) parts.push(`câu ${qs(failed)} phân tích lỗi (mở câu đó, bấm Phân tích lại)`);
     if (waiting.length) parts.push(`câu ${qs(waiting)} đang chờ phân tích`);
     if (missing.length) parts.push(`câu ${qs(missing)} chưa có bản ghi`);
-    return `Chưa chấm tự động được: ${parts.join('; ')}. Chấm khi mọi câu đã phân tích xong.`;
+    // Bài bị ngắt giữa chừng: các câu đã ghi vẫn chấm được nếu nộp riêng phần đã nói (nút ở trang xem lại).
+    const spoken = (Array.isArray(items) ? items : []).filter((it) => it && it.has_audio).length;
+    const hint = missing.length && spoken ? ` Muốn chấm phần đã nói thì bấm "Nộp phần đã nói (${spoken} câu)".` : '';
+    return `Chưa chấm tự động được: ${parts.join('; ')}. Chấm khi mọi câu đã phân tích xong.${hint}`;
   }
 
   const FLAG_LABELS = Object.freeze({
@@ -515,21 +518,125 @@
     }
   }
 
+  const WORD_CHAR = /[\p{L}\p{N}_]/u;
+
+  /** Chỗ [at, at+len) có đứng riêng thành từ không (hai bên không dính chữ/số). */
+  function isWholeWord(src, at, len, quote) {
+    const first = quote.charAt(0);
+    const last = quote.charAt(quote.length - 1);
+    if (WORD_CHAR.test(first) && at > 0 && WORD_CHAR.test(src.charAt(at - 1))) return false;
+    if (WORD_CHAR.test(last) && at + len < src.length && WORD_CHAR.test(src.charAt(at + len))) return false;
+    return true;
+  }
+
+  /**
+   * Tìm chỗ trống đầu tiên của cụm trích: đúng hoa thường và nguyên từ trước,
+   * rồi không phân biệt hoa thường, rồi mới chấp nhận nằm trong từ khác.
+   * So sánh theo từng đoạn cùng độ dài trong bài gốc để chỗ tìm được luôn đúng với chuỗi gốc
+   * (toLowerCase cả bài có thể đổi độ dài, ví dụ "İ").
+   */
+  function findFreeSpot(src, quote, taken) {
+    const len = quote.length;
+    const lower = quote.toLowerCase();
+    const free = (at) => !taken.some((r) => at < r.end && at + len > r.start);
+    const splitsPair = (at) => /[\uDC00-\uDFFF]/.test(src.charAt(at)) && /[\uD800-\uDBFF]/.test(src.charAt(at - 1));
+    const exact = [];
+    const loose = [];
+    for (let at = 0; at + len <= src.length; at += 1) {
+      if (splitsPair(at) || !free(at)) continue;
+      const piece = src.slice(at, at + len);
+      if (piece === quote) exact.push(at);
+      else if (piece.toLowerCase() === lower) loose.push(at);
+    }
+    const whole = (at) => isWholeWord(src, at, len, quote);
+    for (const list of [exact.filter(whole), loose.filter(whole), exact, loose]) {
+      if (list.length) return list[0];
+    }
+    return -1;
+  }
+
+  const APOSTROPHES = /[\u2018\u2019\u02bc'`\u00b4]/g;
+  const QUOTE_GAP = /\s*(?:\u2026|\.{3,})\s*/;
+  const WORD_RUN = /[\p{L}\p{N}_]+(?:[\u2018\u2019\u02bc'`\u00b4][\p{L}\p{N}_]+)*/gu;
+
+  /** Dạng so sánh của một chữ: bỏ dấu nháy (don't = dont), gộp dạng viết khác (NFKC). */
+  function wordForm(w, sensitive) {
+    const t = w.replace(APOSTROPHES, '').normalize('NFKC');
+    return sensitive ? t : t.toLowerCase();
+  }
+
+  /** Các chữ của bài kèm vị trí; dấu câu, xuống dòng và khoảng trắng không tính (giống quote_errors của engine). */
+  function wordTokens(src) {
+    const out = [];
+    for (const m of src.matchAll(WORD_RUN)) out.push({ start: m.index, end: m.index + m[0].length, raw: m[0] });
+    return out;
+  }
+
+  /** Các đoạn của một trích dẫn (tách ở … hoặc ...), mỗi đoạn là chuỗi chữ đã bỏ khoảng trắng. */
+  function quotePieces(quote) {
+    return quote.split(QUOTE_GAP)
+      .map((p) => (p.match(WORD_RUN) || []))
+      .filter((ws) => ws.length)
+      .map((ws) => ws.map((w) => w.replace(APOSTROPHES, '').normalize('NFKC')));
+  }
+
+  /** Tìm đoạn trong dãy chữ từ vị trí `from`: trả [chữ đầu, chữ cuối] đầu tiên còn trống, hoặc null. */
+  function matchPiece(toks, forms, piece, from, sensitive, free) {
+    const target = piece.map((w) => (sensitive ? w : w.toLowerCase())).join('');
+    for (let i = from; i < toks.length; i += 1) {
+      let acc = '';
+      for (let j = i; j < toks.length; j += 1) {
+        acc += forms[j];
+        if (acc === target) {
+          if (free(toks[i].start, toks[j].end)) return [i, j];
+          break;
+        }
+        if (!target.startsWith(acc)) break;
+      }
+    }
+    return null;
+  }
+
+  /** Chỗ của cả trích dẫn (nhiều đoạn nối bằng …): [bắt đầu, kết thúc] trong bài gốc, hoặc null. */
+  function findQuoteSpan(toks, quote, taken, sensitive) {
+    const pieces = quotePieces(quote);
+    if (!pieces.length) return null;
+    const forms = toks.map((t) => wordForm(t.raw, sensitive));
+    const free = (a, b) => !taken.some((r) => a < r.end && b > r.start);
+    let from = 0;
+    for (;;) {
+      const first = matchPiece(toks, forms, pieces[0], from, sensitive, free);
+      if (!first) return null;
+      let [, last] = first;
+      let ok = true;
+      for (let k = 1; k < pieces.length && ok; k += 1) {
+        const next = matchPiece(toks, forms, pieces[k], last + 1, sensitive, free);
+        if (next) [, last] = next; else ok = false;
+      }
+      if (ok) return [toks[first[0]].start, toks[last].end];
+      from = first[0] + 1;
+    }
+  }
+
   /**
    * Tách bài viết thành các đoạn chữ thường và đoạn trích lỗi để tô sáng an toàn qua html`` (không dùng raw HTML).
+   * Cách so trích dẫn giống engine (quote_errors): bỏ qua dấu câu, dấu nháy cong hay thẳng, xuống dòng; "…" cho bỏ chữ ở giữa.
+   * Mỗi lỗi chiếm đúng một chỗ trống riêng (hai lỗi trích cùng cụm thì tô hai chỗ khác nhau);
+   * hết chỗ thì lỗi đó không được tô (vẫn hiện trong danh sách lỗi). Ghép các đoạn lại luôn bằng bài gốc.
    */
   function highlightQuotes(text, issues) {
     const src = String(text || '');
     if (!src) return [];
     const ranges = [];
+    const toks = wordTokens(src);
     for (const issue of Array.isArray(issues) ? issues : []) {
       const q = issue && typeof issue.quote === 'string' ? issue.quote : '';
       if (!q) continue;
-      let at = src.indexOf(q);
-      if (at < 0) at = src.toLowerCase().indexOf(q.toLowerCase());
-      if (at >= 0 && !ranges.some((r) => at < r.end && at + q.length > r.start)) {
-        ranges.push({ start: at, end: at + q.length, problem: issue.problem || '', fix: issue.fix || '' });
-      }
+      const meta = { problem: issue.problem || '', fix: issue.fix || '' };
+      const span = findQuoteSpan(toks, q, ranges, true) || findQuoteSpan(toks, q, ranges, false);
+      if (span) { ranges.push({ start: span[0], end: span[1], ...meta }); continue; }
+      const at = findFreeSpot(src, q, ranges);
+      if (at >= 0) ranges.push({ start: at, end: at + q.length, ...meta });
     }
     ranges.sort((a, b) => a.start - b.start);
     const out = [];
@@ -685,6 +792,24 @@
    */
   const ACTIVITY_WINDOW = 120; // ngày: đủ cho chuỗi ngày và bản đồ nhiệt gần đây
 
+  /**
+   * Phút ước lượng cho một bài Nói hoặc Viết đã làm, theo số câu đã làm (bản tóm tắt không có thời gian thật).
+   * Theo giờ thi thật: Speaking 11 câu khoảng 20 phút (~1,8 phút một câu), Writing 8 câu khoảng 60 phút (~7,5 phút một câu).
+   * Bài làm ít câu thì ít phút, bài đủ đề không vượt giờ thi.
+   */
+  const MIN_PER_ANSWER = Object.freeze({ speaking: 1.8, writing: 7.5 });
+  /** Phiên chưa ghi âm / chưa viết câu nào: có số đếm và số đó bằng 0. Bản ghi cũ không có số đếm thì không coi là trống. */
+  function isEmptyAttempt(a) {
+    const field = a && a.kind === 'writing' ? 'answered_count' : 'recorded_count';
+    return Boolean(a) && a[field] !== undefined && a[field] !== null && !(Number(a[field]) > 0);
+  }
+  function estimateMinutes(a) {
+    const writing = Boolean(a && a.kind === 'writing');
+    const per = MIN_PER_ANSWER[writing ? 'writing' : 'speaking'];
+    const known = a && a.doneCount > 0 ? a.doneCount : (Number(a && a.itemCount) || 0);
+    return Math.min(known * per, per * (writing ? 8 : 11));
+  }
+
   function summarizeAttempts(attempts, { days = 7, today = swTodayISO() } = {}) {
     const winDays = Math.max(1, Number(days) || 7);
     const refToday = isValidISODate(today) ? today : swTodayISO();
@@ -701,7 +826,10 @@
       const items = list.filter((a) => a.kind === kind);
       const gradedItems = items.filter((a) => a.statusInfo.id === 'graded');
       const pendingItems = items.filter((a) => a.statusInfo.id === 'pending_grade' || a.statusInfo.id === 'analyzing');
-      const recent7d = items.filter((a) => inWin(extractDay(a))).length;
+      // Phiên vừa mở mà chưa ghi âm hay viết câu nào không phải một bài đã làm: không đếm (giống activityDays)
+      const recentDone = items.filter((a) => !isEmptyAttempt(a) && inWin(extractDay(a)));
+      const recent7d = recentDone.length;
+      const recentMin = Math.round(recentDone.reduce((sum, a) => sum + estimateMinutes(a), 0));
 
       // Điểm gần nhất chỉ lấy từ đề đủ: bài luyện lẻ mới hơn không đè điểm đề đủ.
       const latestItem = gradedItems.find((a) => !a.practice) || null;
@@ -731,6 +859,7 @@
         graded: gradedItems.length,
         pending: pendingItems.length,
         recent7d,
+        recentMin,
         latest,
         latestAny,
         daysSinceLast,
@@ -739,7 +868,7 @@
 
     const speaking = summarizeKind('speaking');
     const writing = summarizeKind('writing');
-    const recentList = list.filter((a) => inWin(extractDay(a)));
+    const recentList = list.filter((a) => !isEmptyAttempt(a) && inWin(extractDay(a)));
     const recentItems = recentList.slice(0, 5).map((a) => ({
       id: a.id,
       kind: a.kind,
@@ -879,18 +1008,19 @@
   /** Lời nhắn thường kèm lời báo "chưa cài bộ máy": cách cài theo máy đang dùng. Chuỗi rỗng nếu lỗi khác. */
   function engineInstallHint(message, os = osName()) {
     if (!/Chưa cài bộ máy/.test(String(message || ''))) return '';
+    if (/Cài bằng /.test(String(message))) return '';   // lời báo đã kèm cách cài: không in lần hai
     const files = os === 'other' ? `${ENGINE_INSTALL.win.file} (Windows) hoặc ${ENGINE_INSTALL.mac.file} (macOS)` : ENGINE_INSTALL[os].file;
     return `Cài bằng ${files} trong thư mục Nhịp, rồi mở lại.`;
   }
 
-  /** Điểm một câu từ bản chấm: g.score; không có thì điểm holistic; không có nữa thì trung bình các tiêu chí. */
+  /** Điểm một câu từ bản chấm: g.score; không có thì điểm holistic; không có nữa thì tổng các tiêu chí (câu 1–2: tối đa 3 + 3). */
   function questionScore(g) {
     if (!g || typeof g !== 'object') return null;
     if (typeof g.score === 'number' && Number.isFinite(g.score)) return g.score;
     const sc = (Array.isArray(g.scores) ? g.scores : []).filter((s) => s && typeof s.score === 'number' && Number.isFinite(s.score));
     const hol = sc.find((s) => s.criterion === 'holistic');
     if (hol) return hol.score;
-    return sc.length ? sc.reduce((t, s) => t + s.score, 0) / sc.length : null;
+    return sc.length ? sc.reduce((t, s) => t + s.score, 0) : null; // câu 1–2: phát âm + ngữ điệu, tối đa 3 + 3
   }
 
   /**

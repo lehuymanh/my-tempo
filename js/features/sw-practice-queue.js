@@ -73,7 +73,7 @@
         </div>
         <div class="row-wrap">
           ${next ? html`<a class="btn btn--primary sw-queue-go" href="#${Q.practicePath(next)}" data-sw-queue-go>${TA.icon('play')}${label}: ${next.title}</a>` : ''}
-          <a class="btn btn--sm" href="#/sw">${TA.icon('plus')}Chọn đề khác</a>
+          <a class="btn btn--sm" href="#/sw" title="Chọn một danh sách mới ở thư viện đề">${TA.icon('layers')}Chọn đề khác</a>
           <button type="button" class="btn btn--ghost btn--sm" data-sw-queue-clear>${TA.icon('trash')}Xoá danh sách</button>
         </div>
       </section>`;
@@ -159,7 +159,7 @@
   function skip(examId, why) {
     let q = Q.load();
     if (!q || !Q.positionOf(q, examId)) { TA.router.navigate('/sw/practice', { replace: true }); return; }
-    q = Q.markSkipped(q, examId, why || 'Không tải được đề');
+    q = Q.markSkipped(q, examId, why || 'Không tải được đề', true);
     Q.save(q);
     const next = Q.nextPending(q);
     TA.router.navigate(next ? Q.practicePath(next) : '/sw/practice', { replace: true });
@@ -272,8 +272,10 @@
         }
         body.innerHTML = String(renderQueue(q, notes));
         if (focusSel) {
-          const el = body.querySelector(focusSel);
-          if (el && !el.disabled) el.focus();
+          // Nhiều ứng viên: nút vừa bấm bị khoá (đề đã tới cuối/đầu) thì tiêu điểm ở lại đề đó, sang nút đổi chỗ còn lại của nó
+          const cands = (Array.isArray(focusSel) ? focusSel : [focusSel]).map((sel) => body.querySelector(sel));
+          const el = cands.find((c) => c && !c.disabled);
+          if (el) el.focus();
           else {
             const alt = body.querySelector('[data-sw-queue-go]') || body.querySelector('[data-sw-queue-line]');
             if (alt) { if (!alt.hasAttribute('tabindex') && alt.tagName !== 'A') alt.setAttribute('tabindex', '-1'); alt.focus(); }
@@ -287,8 +289,9 @@
         paint(focusSel);
       };
 
-      ctx.on('click', '[data-sw-queue-up]', (e, el) => update(Q.move(q, el.dataset.swQueueUp, -1), `[data-sw-queue-up="${CSS.escape(el.dataset.swQueueUp)}"]`));
-      ctx.on('click', '[data-sw-queue-down]', (e, el) => update(Q.move(q, el.dataset.swQueueDown, 1), `[data-sw-queue-down="${CSS.escape(el.dataset.swQueueDown)}"]`));
+      const moveSel = (id) => [`[data-sw-queue-up="${CSS.escape(id)}"]`, `[data-sw-queue-down="${CSS.escape(id)}"]`];
+      ctx.on('click', '[data-sw-queue-up]', (e, el) => update(Q.move(q, el.dataset.swQueueUp, -1), moveSel(el.dataset.swQueueUp)));
+      ctx.on('click', '[data-sw-queue-down]', (e, el) => update(Q.move(q, el.dataset.swQueueDown, 1), moveSel(el.dataset.swQueueDown).reverse()));
       ctx.on('click', '[data-sw-queue-remove]', (e, el) => {
         const id = el.dataset.swQueueRemove;
         const left = Q.remove(q, id);

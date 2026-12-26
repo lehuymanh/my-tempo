@@ -14,6 +14,7 @@ import io
 import json
 import posixpath
 import re
+import shutil
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -22,7 +23,7 @@ from typing import Any
 import numpy as np
 
 from toeic_grader.exams.common import ExamError, ValidationReport, safe_child, write_json_atomic
-from toeic_grader.exams.importer import safe_slug, unique_folder
+from toeic_grader.exams.importer import safe_slug, too_long_message, unique_folder
 from toeic_grader.exams.writing import WRITING_NAME, validate_writing
 
 MAX_FILE_BYTES = 25 * 1024 * 1024
@@ -399,7 +400,7 @@ def video_frames(video: Path, max_minutes: float = 60.0) -> list[tuple[float, by
                 raise ExamError("Không đọc được độ dài video")
             duration = container.duration / av.time_base
             if duration > max_minutes * 60:
-                raise ExamError(f"Video dài quá {max_minutes:g} phút")
+                raise ExamError(too_long_message(duration, max_minutes, note=""))
             stream = container.streams.video[0]
             last_pts, last_thumb = None, None
             screens: list[tuple[float, Any]] = []
@@ -462,6 +463,82 @@ def save_pack(folder: Path, data: Any) -> ValidationReport:
     data = {**data, "test_id": old.get("test_id") or folder.name[:64]}
     write_json_atomic(folder / WRITING_NAME, data)
     return validate_writing(folder)[0]
+
+
+def _shipped_sample(name: str) -> Any | None:
+    """The bundled sample folder called `name` (a Writing pack), or None."""
+    from importlib import resources
+
+    root = resources.files("toeic_grader") / "sample_exams" / name
+    try:
+        return root if root.is_dir() and (root / WRITING_NAME).is_file() else None
+    except (OSError, FileNotFoundError):
+        return None
+
+
+def restore_sample(folder: Path) -> bool:
+    """Put the shipped files back in a built-in Writing sample that was changed or lost files.
+
+    The questions and pictures must equal the shipped ones; the title may differ (renaming is
+    allowed) unless it is empty. Nothing else in the folder is touched, and the learner's attempts
+    live in the database, so they stay. A pack that still passes validation but differs from the
+    shipped one (edited in 2.9.0) is first copied to "(bản sao)" so the edit is not lost. Returns
+    True when something was restored.
+    """
+    shipped = _shipped_sample(folder.name)
+    if shipped is None:
+        return False
+    original = json.loads((shipped / WRITING_NAME).read_text("utf-8"))
+    try:
+        current = raw_pack(folder)
+    except ExamError:
+        current = None
+    pictures = [e.name for e in shipped.iterdir() if e.is_file() and e.name != WRITING_NAME]
+    stale = [
+        name
+        for name in pictures
+        if not (folder / name).is_file()
+        or (folder / name).read_bytes() != (shipped / name).read_bytes()
+    ]
+    same_pack = current is not None and {**current, "title": ""} == {**original, "title": ""}
+    title_ok = current is not None and str(current.get("title") or "").strip() != ""
+    if same_pack and title_ok and not stale:
+        return False
+    # Still valid but different from the shipped pack (2.9.0 allowed edits): keep the edit in a copy
+    if current is not None and not same_pack and validate_writing(folder)[0].ok:
+        try:
+            copy_pack(folder.parent, folder)
+        except (OSError, ValueError, ExamError) as exc:
+            # No copy, no overwrite: the learner's edit would be lost without a word.
+            raise OSError("không sao lưu được bản đã sửa, chưa khôi phục") from exc
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in stale:
+        (folder / name).write_bytes((shipped / name).read_bytes())
+    title = str(current.get("title") or "").strip() if current else ""
+    write_json_atomic(folder / WRITING_NAME, {**original, "title": title or original["title"]})
+    return True
+
+
+def copy_pack(exams_dir: Path, folder: Path) -> str:
+    """A copy of a Writing pack the learner can edit. Returns the new folder name."""
+    old = raw_pack(folder)
+    base = re.sub(r"(?:\s*\(bản sao\))+\s*$", "", str(old.get("title") or "")).strip()
+    title = f"{(base or 'Đề Writing')[:100]} (bản sao)"
+    slug = safe_slug(title)
+    target = unique_folder(exams_dir, "writing" if slug == "video" else slug)
+    try:
+        for e in folder.iterdir():
+            if e.is_file() and e.name != WRITING_NAME:
+                (target / e.name).write_bytes(e.read_bytes())
+            elif e.is_dir() and e.name == SOURCES:
+                shutil.copytree(e, target / e.name)
+        write_json_atomic(
+            target / WRITING_NAME, {**old, "test_id": target.name[:64], "title": title}
+        )
+    except BaseException:
+        shutil.rmtree(target, ignore_errors=True)
+        raise
+    return target.name
 
 
 def save_picture(folder: Path, q: int, data: bytes) -> str:

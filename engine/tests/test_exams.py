@@ -232,6 +232,46 @@ def test_registry_discovers_packs_and_videos(tmp_path: Path):
         registry.find(exams, "pack:../etc")
 
 
+def test_video_without_marks_shows_the_title_kept_at_import(tmp_path: Path):
+    exams = tmp_path / "exams"
+    folder = exams / "3"
+    folder.mkdir(parents=True)
+    (folder / "3.mp4").write_bytes(b"x")
+    (folder / "source.json").write_text(
+        json.dumps({"source": "youtube", "title": "한국어 시험 3"}, ensure_ascii=False), "utf-8"
+    )
+    (folder / "other.mp4").write_bytes(b"x")  # a second video must not borrow that title
+    entries = {e.id: e for e in registry.discover(exams)}
+    assert entries["video:3/3.mp4"].title == "한국어 시험 3"
+    assert entries["video:3/other.mp4"].title == "other"
+
+
+@pytest.mark.parametrize("content", ["{not json", "[]", '{"title": 5}', '{"title": "  "}', ""])
+def test_damaged_source_file_falls_back_to_the_file_name(tmp_path: Path, content: str):
+    folder = tmp_path / "exams" / "3"
+    folder.mkdir(parents=True)
+    (folder / "3.mp4").write_bytes(b"x")
+    (folder / "source.json").write_text(content, "utf-8")
+    assert registry.discover(tmp_path / "exams")[0].title == "3"
+    (folder / "source.json").write_bytes(b"\xff\xfe\x00bad")
+    assert registry.discover(tmp_path / "exams")[0].title == "3"
+
+
+def test_timing_without_title_uses_the_kept_title_and_a_saved_title_wins(tmp_path: Path):
+    exams = tmp_path / "exams"
+    folder = exams / "3"
+    folder.mkdir(parents=True)
+    (folder / "3.mp4").write_bytes(b"x")
+    (folder / "source.json").write_text('{"title": "Tên gốc"}', "utf-8")
+    data = standard_timing("3.mp4")
+    data.pop("title")
+    (folder / "3.timing.json").write_text(json.dumps(data), "utf-8")
+    assert registry.discover(exams)[0].title == "Tên gốc"
+    data["title"] = "Tên đã đổi"
+    (folder / "3.timing.json").write_text(json.dumps(data), "utf-8")
+    assert registry.discover(exams)[0].title == "Tên đã đổi"
+
+
 # --- countdown top-up for truncated sample videos (PLAN_PHASE_2 §12) -------------------
 
 
@@ -281,3 +321,19 @@ def test_timer_mask_schema(video_dir: Path):
     assert _timing_report(video_dir, data).ok
     data["timer_mask"]["w"] = 1.5
     assert not _timing_report(video_dir, data).ok
+
+
+def test_kept_title_is_cleaned_like_a_typed_title(tmp_path: Path):
+    folder = tmp_path / "exams" / "long"
+    folder.mkdir(parents=True)
+    (folder / "long.mp4").write_bytes(b"x")
+    source = folder / "source.json"
+    for raw, expected in [
+        ("A" * 5000, "A" * 120),
+        ("line1\nline2", "line1 line2"),
+        ("Test \u202e evil", "Test evil"),
+        ("  한국어   시험 3 ", "한국어 시험 3"),
+        ("\u202e\x00", "long"),  # nothing left: fall back to the file name
+    ]:
+        source.write_text(json.dumps({"title": raw}), "utf-8")
+        assert registry.discover(tmp_path / "exams")[0].title == expected

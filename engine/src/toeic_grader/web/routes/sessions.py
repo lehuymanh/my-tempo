@@ -166,6 +166,31 @@ def finish_session(request: Request, session_id: str) -> dict[str, bool]:
     return {"finished": True}
 
 
+@router.post("/sessions/{session_id}/finish-recorded")
+def finish_recorded_session(request: Request, session_id: str) -> dict[str, list[int]]:
+    """Submit an attempt that was cut short, for the questions that were recorded."""
+    try:
+        result = _store(request).finish_recorded(session_id)
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy bài làm (có thể đã bị xoá)") from exc
+    except SessionError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    for item in _store(request).get(session_id)["items"]:
+        if item["status"] in ("recorded", "failed"):
+            _analysis(request).enqueue(session_id, item["q"])
+    return result
+
+
+@router.get("/sessions/{session_id}/media")
+def session_media(request: Request, session_id: str, name: Annotated[str, Query()]) -> FileResponse:
+    """A picture or document of the session's questions, kept in the session (see
+    SessionStore.media_path): the review page still has it when the exam leaves the library."""
+    try:
+        return FileResponse(_store(request).media_path(session_id, name))
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy tranh hoặc tài liệu") from exc
+
+
 @router.post("/sessions/{session_id}/analyze")
 def analyze_session(
     request: Request, session_id: str, q: Annotated[int | None, Query()] = None

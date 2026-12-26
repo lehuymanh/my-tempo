@@ -108,6 +108,12 @@ def validate_writing(directory: Path) -> tuple[ValidationReport, dict[str, Any] 
     return report, data
 
 
+def _gap_label(idx: int, item: dict[str, Any]) -> str:
+    """ "Câu 4" for a question that has a number, else "Câu thứ 4 trong danh sách"."""
+    q = item.get("q")
+    return f"Câu {q}" if isinstance(q, int) else f"Câu thứ {idx + 1} trong danh sách"
+
+
 def _gaps(data: Any) -> list[tuple[str, list[str]]]:
     """Empty or missing fields per question, before the schema's less readable messages."""
     items = data.get("items") if isinstance(data, dict) else None
@@ -121,7 +127,7 @@ def _gaps(data: Any) -> list[tuple[str, list[str]]]:
             words = item.get("words")
             gaps = [] if filled(item.get("image")) else ["chưa có tranh"]
             if not (isinstance(words, list) and len(words) == 2 and all(map(filled, words))):
-                gaps.append("cần đúng hai từ cho sẵn")
+                gaps.append("thiếu hai từ cho sẵn")
         elif task == "respond_email":
             email = item.get("email") if isinstance(item.get("email"), dict) else {}
             gaps = [] if filled(email.get("body")) else ["thiếu nội dung email"]
@@ -132,7 +138,7 @@ def _gaps(data: Any) -> list[tuple[str, list[str]]]:
         else:
             continue
         if gaps:
-            out.append((f"items/{idx} (câu {item.get('q')})", gaps))
+            out.append((_gap_label(idx, item), gaps))
     return out
 
 

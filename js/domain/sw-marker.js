@@ -48,6 +48,7 @@
   const KIND_KEYS = Object.keys(KINDS);
   const MIN_SEG_S = 0.1;
   const EPS = 1e-6;
+  const CUSTOM_HINT = 'Bật "Tuỳ chỉnh thời gian" để giữ số này, hoặc bật rồi tắt để về chuẩn.';
 
   function getSpec(q, structure) {
     const key = String(q);
@@ -196,7 +197,10 @@
     return { ok: true, draft: next };
   }
 
-  function setSegmentEdge(draft, q, kind, idx, edge, time) {
+  // Hai đoạn liền nhau (cuối đoạn này = đầu đoạn kia) dùng chung một ranh giới
+  const TOUCH_S = 0.011;
+
+  function setSegmentEdge(draft, q, kind, idx, edge, time, opts) {
     if (!draft || !draft.items || !KINDS[kind]) {
       return { ok: false, error: 'Loại đoạn hoặc bản nháp không hợp lệ.' };
     }
@@ -212,23 +216,37 @@
       return { ok: false, error: 'Thời gian không hợp lệ.' };
     }
     const value = roundTime(tn);
-    const seg = item[kind][idx];
+    const list = item[kind];
+    const seg = list[idx];
     const [s, e] = edge === 0 ? [value, Number(seg[1])] : [Number(seg[0]), value];
     if (e - s < MIN_SEG_S - EPS) {
       return { ok: false, error: 'Chỗ kết thúc phải sau chỗ bắt đầu ít nhất 0,1 giây.' };
     }
+    // `linked`: đoạn kề sát ranh giới này đi theo, hai đoạn vẫn liền nhau (không chồng, không hở)
+    let nbIdx = -1;
+    if (opts && opts.linked) {
+      nbIdx = list.findIndex((o, k) => k !== idx && Math.abs(Number(o[edge === 0 ? 1 : 0]) - Number(seg[edge])) <= TOUCH_S);
+      if (nbIdx >= 0) {
+        const nb = list[nbIdx];
+        const [ns, ne] = edge === 0 ? [Number(nb[0]), value] : [value, Number(nb[1])];
+        if (ne - ns < MIN_SEG_S - EPS) {
+          return { ok: false, error: 'Đoạn bên cạnh sẽ quá ngắn (cần ít nhất 0,1 giây).' };
+        }
+      }
+    }
     const next = cloneDraft(draft);
     next.items[String(q)][kind][idx][edge] = value;
+    if (nbIdx >= 0) next.items[String(q)][kind][nbIdx][edge === 0 ? 1 : 0] = value;
     next.items[String(q)][kind].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     return { ok: true, draft: next };
   }
 
-  function nudgeSegment(draft, q, kind, idx, edge, delta) {
+  function nudgeSegment(draft, q, kind, idx, edge, delta, opts) {
     const item = draft && draft.items && draft.items[String(q)];
     const seg = item && Array.isArray(item[kind]) && item[kind][idx];
     if (!seg) return { ok: false, error: 'Không tìm thấy đoạn cần chỉnh.' };
     const cur = Number(seg[edge]);
-    return setSegmentEdge(draft, q, kind, idx, edge, cur + Number(delta || 0));
+    return setSegmentEdge(draft, q, kind, idx, edge, cur + Number(delta || 0), opts);
   }
 
   function removeSegment(draft, q, kind, idx) {
@@ -427,6 +445,16 @@
     if (item.play.some((seg) => !Array.isArray(seg) || seg.length < 2 || Number(seg[0]) < 0 || Number(seg[1]) <= Number(seg[0]))) {
       return 'warn';
     }
+    // Các đoạn cùng loại của câu không được chồng nhau (bộ máy từ chối khi lưu), nên nút câu không được báo "đã đủ"
+    for (const kind of KIND_KEYS) {
+      const sorted = (Array.isArray(item[kind]) ? item[kind] : [])
+        .filter((seg) => Array.isArray(seg) && seg.length >= 2)
+        .map((seg) => [Number(seg[0]), Number(seg[1])])
+        .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      for (let i = 1; i < sorted.length; i++) {
+        if (sorted[i][0] < sorted[i - 1][1] - EPS) return 'warn';
+      }
+    }
     if (item.prep_video_start != null) {
       const pPlan = countdownPlan(item.play.slice(-1), item.prep_video_start, item.prep_s || 45);
       if (!pPlan) return 'warn';
@@ -465,6 +493,16 @@
 
     for (let q = 1; q <= 11; q++) {
       const item = draft.items[String(q)];
+      // Như exams/timing.py: không bật "tuỳ chỉnh thời gian" thì chuẩn bị chỉ được 0 hoặc đúng chuẩn, trả lời đúng chuẩn.
+      if (item && !draft.custom_timing) {
+        const std = getSpec(q, structure);
+        if (![0, Number(std.prep_s)].includes(Number(item.prep_s))) {
+          errors.push(`Câu ${q}: thời gian chuẩn bị đang là ${item.prep_s}s, khác chuẩn (${std.prep_s}s). ${CUSTOM_HINT}`);
+        }
+        if (Number(item.resp_s) !== Number(std.resp_s)) {
+          errors.push(`Câu ${q}: thời gian trả lời đang là ${item.resp_s}s, khác chuẩn (${std.resp_s}s). ${CUSTOM_HINT}`);
+        }
+      }
       if (!item || !Array.isArray(item.play) || item.play.length === 0) {
         missingQs.push(q);
         errors.push(`Câu ${q}: chưa có đoạn đề.`);
@@ -622,6 +660,161 @@
     return out;
   }
 
+  /**
+   * Bật/tắt "tuỳ chỉnh thời gian" thành một bước duy nhất. Tắt thì mỗi câu về giá trị bộ máy chấp nhận:
+   * chuẩn bị 0 giữ nguyên (0 là lựa chọn hợp lệ: video tự chạy phần chuẩn bị), số khác chuẩn về chuẩn;
+   * trả lời về chuẩn. Bật thì giữ nguyên số đang có.
+   */
+  function setCustomTiming(draft, on, structure) {
+    const next = cloneDraft(draft);
+    next.custom_timing = Boolean(on);
+    if (next.custom_timing) return next;
+    for (let q = 1; q <= 11; q++) {
+      const item = next.items && next.items[String(q)];
+      if (!item) continue;
+      const std = getSpec(q, structure);
+      if (![0, Number(std.prep_s)].includes(Number(item.prep_s))) item.prep_s = Number(std.prep_s);
+      if (Number(item.resp_s) !== Number(std.resp_s)) item.resp_s = Number(std.resp_s);
+    }
+    return next;
+  }
+
+  /**
+   * Các ô ảnh, chữ và tên của một tệp (hoặc bản nháp) thành bảng phẳng "đường dẫn -> giá trị" (ô trống thì vắng mặt).
+   * Dùng để so ba bên khi lưu: bản đã đọc/ghi lần cuối, bản trong tệp lúc này, bản nháp trên trang.
+   */
+  function fieldMap(src) {
+    const out = {};
+    if (!src || typeof src !== 'object') return out;
+    if (typeof src.title === 'string' && src.title.trim()) out.title = src.title.trim();
+    const list = Array.isArray(src.items) ? src.items : (src.items && typeof src.items === 'object' ? Object.values(src.items) : []);
+    for (const it of list) {
+      const q = it && Number(it.q);
+      if (!Number.isInteger(q) || q < 1 || q > 11) continue;
+      if (typeof it.image === 'string' && it.image.trim()) out[`${q}.image`] = it.image.trim();
+      if (it.text && typeof it.text === 'object') {
+        for (const k of TEXT_KEYS) {
+          if (typeof it.text[k] === 'string' && it.text[k].trim()) out[`${q}.text.${k}`] = it.text[k];
+        }
+      }
+    }
+    return out;
+  }
+
+  function setField(draft, path, value) {
+    if (path === 'title') { draft.title = value; return; }
+    const [q, kind, key] = path.split('.');
+    const item = draft.items && draft.items[q];
+    if (!item) return;
+    if (kind === 'image') {
+      if (value) item.image = value; else delete item.image;
+      return;
+    }
+    if (!item.text || typeof item.text !== 'object') item.text = {};
+    if (value) item.text[key] = value; else delete item.text[key];
+  }
+
+  function getField(draft, path) {
+    return fieldMap(draft)[path] || '';
+  }
+
+  /**
+   * Trước khi tự lưu: nhận vào bản nháp những ảnh/chữ/tên mà tệp có thêm (việc tách đề, MCP, đổi tên ở thư viện)
+   * kể từ lần cuối trang đọc hoặc ghi, nhưng chỉ ô mà người học chưa đụng tới trên trang này.
+   * Ô người học đã sửa hoặc đã xoá thì giữ nguyên (chữ vừa xoá không quay lại).
+   * Trả về { draft, adopted: [{ path, from, to }] }; draft không đổi khi không có gì để nhận.
+   */
+  function mergeLatest(base, latestData, draft) {
+    const b = base && typeof base === 'object' ? base : {};
+    const latest = fieldMap(latestData);
+    const mine = fieldMap(draft);
+    const adopted = [];
+    for (const path of new Set([...Object.keys(b), ...Object.keys(latest)])) {
+      const from = b[path] || '';
+      const to = latest[path] || '';
+      if (to === from) continue;              // tệp không đổi ô này: giữ bản nháp
+      if ((mine[path] || '') !== from) continue; // người học đã sửa/xoá ô này trên trang: bản nháp thắng
+      adopted.push({ path, from, to });
+    }
+    if (!adopted.length) return { draft, adopted };
+    const next = cloneDraft(draft);
+    for (const a of adopted) setField(next, a.path, a.to);
+    return { draft: next, adopted };
+  }
+
+  /** Áp việc nhận ở trên vào một bản chụp cũ (hoàn tác/làm lại) để hoàn tác không làm mất ô vừa nhận. */
+  function applyAdopted(draft, adopted) {
+    if (!Array.isArray(adopted) || !adopted.length) return draft;
+    const next = cloneDraft(draft);
+    for (const a of adopted) {
+      if (getField(next, a.path) === a.from) setField(next, a.path, a.to);
+    }
+    return next;
+  }
+
+  /**
+   * Tách đề chép lời lần đầu phải tải mô hình nghe: khi bước hiện tại là chép lời và mô hình chưa có, trả lời nói rõ;
+   * bước khác hoặc mô hình đã sẵn sàng (hay chưa biết) thì ''.
+   */
+  function isTranscribeStep(step) {
+    return /chép lời/i.test(String(step || ''));
+  }
+
+  function splitAsrNote(step, asr) {
+    if (!isTranscribeStep(step)) return '';
+    return TA.sw && typeof TA.sw.asrText === 'function' ? TA.sw.asrText(asr) : '';
+  }
+
+  /**
+   * Hàm báo (async, theo bước đang chạy) lời về mô hình nghe: hỏi trạng thái mỗi lượt cho tới khi mô hình sẵn sàng,
+   * chỉ ở bước chép lời. Hỏi lỗi hoặc quá chậm thì không nói gì, không làm hỏng hay đứng việc tách đề.
+   */
+  const ASR_ASK_MS = 4000;
+  function splitAsrNoter(fetchStatus) {
+    let asr = null;
+    return async (step) => {
+      if (!isTranscribeStep(step)) return '';
+      if (!(asr && asr.ready)) {
+        // Hỏi lỗi hay quá chậm thì không còn biết mô hình ra sao: bỏ dòng cũ chứ không để chữ đã lỗi thời
+        let timer = null;
+        const slow = new Promise((resolve) => { timer = setTimeout(() => resolve(null), ASR_ASK_MS); });
+        asr = await Promise.race([Promise.resolve().then(fetchStatus).catch(() => null), slow]);
+        clearTimeout(timer);
+      }
+      return splitAsrNote(step, asr);
+    };
+  }
+
+  /** Chữ ký của bản nháp theo đúng nội dung sẽ ghi vào tệp: so bản nháp giữ trên máy với bản đã lưu. */
+  function draftSignature(draft) {
+    try { return JSON.stringify(buildTimingPayload(draft)); } catch { return ''; }
+  }
+
+  const FFPROBE_PLAIN = 'Chưa kiểm được chỗ bắt đầu câu so với độ dài video trên máy này.';
+
+  /** Lưu ý của trang và của máy chủ thành một danh sách: bỏ ý trùng, đổi chữ kỹ thuật thành lời thường. */
+  function mergeWarnings(...lists) {
+    const out = [];
+    const seen = new Set();
+    for (const list of lists) {
+      for (const raw of Array.isArray(list) ? list : []) {
+        let msg = String(raw == null ? '' : raw).trim();
+        if (!msg) continue;
+        if (/ffprobe/i.test(msg)) msg = FFPROBE_PLAIN;
+        const key = msg.replace(/\s+/g, ' ');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(msg);
+      }
+    }
+    return out;
+  }
+
+  /** Lỗi khi xuất gói đề: bỏ tên trường kỹ thuật trong ngoặc, nói bằng lời thường. */
+  function plainExportError(msg) {
+    return String(msg == null ? '' : msg).replace(/\s*\((?:reference_text|question_text|context|document_text|sample_answer_text)\)/g, '').replace(/^\s*xuất gói đề\s*:\s*/i, '').trim();
+  }
+
   function createHistory(maxSteps = 200) {
     const limit = Math.max(1, Number(maxSteps) || 200);
     const past = [];
@@ -653,6 +846,11 @@
         past.length = 0;
         future.length = 0;
       },
+      /** Sửa lại mọi bản chụp đã lưu (vd. đưa ô mới nhận từ tệp vào các bản cũ); không thêm hay bớt bước. */
+      mapAll(fn) {
+        for (let i = 0; i < past.length; i++) past[i] = fn(past[i]);
+        for (let i = 0; i < future.length; i++) future[i] = fn(future[i]);
+      },
     };
   }
 
@@ -663,7 +861,24 @@
     return { shown: all.slice(0, n), more: Math.max(0, all.length - n) };
   }
 
+  /** Câu bộ máy ghi là "chưa chắc" (tệ nhất đứng đầu): chỉ số nguyên 1–11, không lặp. */
+  function unsureQuestions(res) {
+    const out = [];
+    for (const v of res && Array.isArray(res.unsure) ? res.unsure : []) {
+      const q = Number(v);
+      if (Number.isInteger(q) && q >= 1 && q <= 11 && !out.includes(q)) out.push(q);
+    }
+    return out;
+  }
+
+  /** Bỏ câu "Xem lại trước câu …" khỏi lời của bộ máy: trang tự ghi lại câu đó kèm nút bấm tới từng câu. */
+  function withoutUnsureSentence(message) {
+    return String(message || '').replace(/\s*Xem lại trước câu[\d,\s]+\.?/, '').trim();
+  }
+
   TA.swMarker = {
+    unsureQuestions,
+    withoutUnsureSentence,
     DEFAULT_STRUCTURE,
     problemPreview,
     KINDS,
@@ -688,6 +903,16 @@
     questionStatus,
     validateDraft,
     buildTimingPayload,
+    setCustomTiming,
+    fieldMap,
+    mergeLatest,
+    applyAdopted,
+    isTranscribeStep,
+    splitAsrNote,
+    splitAsrNoter,
     createHistory,
+    draftSignature,
+    mergeWarnings,
+    plainExportError,
   };
 })(window.TA);

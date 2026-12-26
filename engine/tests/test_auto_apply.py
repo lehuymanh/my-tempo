@@ -241,3 +241,34 @@ def test_check_and_save_never_tears_the_timing_file(video: Path, monkeypatch):
         check_and_save(video, standard_timing("de.mp4"), save=True)
     assert path.read_text("utf-8") == '{"keep": 1}'
     assert sorted(p.name for p in video.parent.iterdir()) == ["de.mp4", "de.timing.json"]
+
+
+def test_a_file_saved_while_auto_marking_is_not_overwritten(
+    video: Path, full_soundtrack, monkeypatch
+):
+    import threading
+
+    from toeic_grader.exams import auto_apply
+    from toeic_grader.exams.timing import write_timing
+
+    real_save = auto_apply.check_and_save
+
+    def manual_save_then_save(v: Path, data: dict, save: bool = False):
+        # the learner saves marks by hand right after the "no file yet" check
+        worker = threading.Thread(
+            target=write_timing,
+            args=(v, {"video": v.name, "title": "Sửa tay", "items": []}),
+        )
+        worker.start()
+        worker.join(1.5)
+        return real_save(v, data, save=save)
+
+    monkeypatch.setattr(auto_apply, "check_and_save", manual_save_then_save)
+    auto_mark(video, title="Đề thử")
+    import time
+
+    for _ in range(50):
+        if json.loads(timing_path_for(video).read_text("utf-8")).get("title") == "Sửa tay":
+            break
+        time.sleep(0.05)
+    assert json.loads(timing_path_for(video).read_text("utf-8"))["title"] == "Sửa tay"

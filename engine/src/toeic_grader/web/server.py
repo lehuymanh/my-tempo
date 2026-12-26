@@ -34,11 +34,24 @@ from toeic_grader.writing_sessions import WritingStore
 log = logging.getLogger(__name__)
 
 
+def _resume_analysis(app: FastAPI) -> None:
+    """Answers recorded before the last stop and never analyzed go back into the queue."""
+    try:
+        count = app.state.analysis.resume_stranded()
+        if count:
+            log.info("analysis resumed for %d recorded answers", count)
+    except Exception as exc:  # never stops the engine: the learner can still press "Phân tích lại"
+        log.warning("could not resume the analysis: %s", type(exc).__name__)
+
+
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Load Kokoro in the background so the learner's first "listen" does not pay the cold start.
     # No-op when the model is not downloaded or TTS is off.
     app.state.tts.warmup_in_background()
+    threading.Thread(
+        target=_resume_analysis, args=(app,), name="resume-analysis", daemon=True
+    ).start()
     try:
         yield
     finally:

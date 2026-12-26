@@ -152,6 +152,17 @@ def _writing_folder(request: Request, exam_id: str) -> Path:
     return entry.folder
 
 
+SAMPLE_MESSAGE = (
+    "Đây là đề mẫu có sẵn của app nên không sửa được. "
+    'Bấm "Tạo bản sao để sửa" để có một đề riêng của bạn.'
+)
+
+
+def _refuse_sample(request: Request, exam_id: str) -> None:
+    if manage.is_builtin(_entry(request, exam_id)):
+        raise HTTPException(409, SAMPLE_MESSAGE)
+
+
 @router.post("/writing/import")
 async def import_writing(
     request: Request,
@@ -195,11 +206,45 @@ def writing_draft(request: Request, id: Annotated[str, Query()]) -> dict[str, An
     }
 
 
+@router.post("/writing/draft/restore-sample")
+def restore_writing_sample(request: Request, id: Annotated[str, Query()]) -> dict[str, bool]:
+    """Bring a damaged built-in sample back to the shipped questions and pictures."""
+    from toeic_grader.exams import writing_import
+
+    folder = _writing_folder(request, id)
+    if not manage.is_builtin(_entry(request, id)):
+        raise HTTPException(400, "Chỉ khôi phục được đề mẫu có sẵn của app")
+    try:
+        return {"restored": writing_import.restore_sample(folder)}
+    except (OSError, ValueError, ExamError) as exc:
+        raise HTTPException(
+            409,
+            "Chưa khôi phục được đề mẫu. Phần bạn đã sửa vẫn còn nguyên. "
+            "Hãy mở lại app rồi thử lại.",
+        ) from exc
+
+
+@router.post("/writing/draft/copy")
+def copy_writing_exam(request: Request, id: Annotated[str, Query()]) -> dict[str, str]:
+    """A copy of the built-in sample that the learner can edit."""
+    from toeic_grader.exams import writing_import
+
+    folder = _writing_folder(request, id)
+    if not manage.is_builtin(_entry(request, id)):
+        raise HTTPException(400, "Chỉ đề mẫu có sẵn mới cần tạo bản sao")
+    try:
+        name = writing_import.copy_pack(_config(request).paths.resolved_exams_dir, folder)
+    except (OSError, ExamError) as exc:
+        raise HTTPException(409, "Không tạo được bản sao. Hãy thử lại.") from exc
+    return {"exam_id": f"writing:{name}"}
+
+
 @router.put("/writing/draft")
 async def save_writing_draft(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]:
     from toeic_grader.exams import writing_import
 
     folder = _writing_folder(request, id)
+    _refuse_sample(request, id)
     data = await _read_json(request, MAX_DRAFT_BYTES)
     try:
         report = writing_import.save_pack(folder, data)
@@ -216,6 +261,7 @@ async def save_writing_picture(
     from toeic_grader.exams import writing_import
 
     folder = _writing_folder(request, id)
+    _refuse_sample(request, id)
     data = await _read_body(request, writing_import.MAX_FILE_BYTES)
     try:
         return {"image": writing_import.save_picture(folder, q, data)}

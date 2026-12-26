@@ -11,6 +11,7 @@ import json
 import shutil
 import subprocess
 import threading
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -42,7 +43,7 @@ class VideoExam:
 
     @property
     def title(self) -> str:
-        return str(self.data.get("title") or self.video_path.stem)
+        return str(self.data.get("title") or video_title(self.video_path))
 
     def item(self, q: int) -> dict[str, Any]:
         for item in self.data["items"]:
@@ -77,6 +78,43 @@ def countdown_plan(play: list[list[float]], mark: float, target_s: float) -> Cou
     return None
 
 
+SOURCE_NAME = "source.json"
+
+
+def original_title(video: Path) -> str | None:
+    """The title kept at import time in the folder's source.json, or None.
+
+    The file belongs to the video named like its folder (the one the import made); another video
+    that shares the folder never gets that title. A missing or damaged file gives None.
+    """
+    if video.stem != video.parent.name:
+        return None
+    try:
+        data = json.loads((video.parent / SOURCE_NAME).read_text("utf-8"))
+    except (OSError, ValueError):  # ValueError covers bad JSON and bad UTF-8
+        return None
+    title = data.get("title") if isinstance(data, dict) else None
+    return _clean_kept_title(title) if isinstance(title, str) else None
+
+
+_KEPT_TITLE_MAX = 120  # same limit as a title the learner types in
+
+
+def _clean_kept_title(title: str) -> str | None:
+    """Same rules as a typed title: one line, no control or direction marks, 120 long."""
+    kept = "".join(
+        " " if ch.isspace() else ch
+        for ch in title
+        if ch.isspace() or unicodedata.category(ch) not in ("Cc", "Cf")
+    )
+    return " ".join(kept.split())[:_KEPT_TITLE_MAX].strip() or None
+
+
+def video_title(video: Path) -> str:
+    """Title to show when the timing file has none: the kept original title, else the file stem."""
+    return original_title(video) or video.stem
+
+
 def timing_path_for(video: Path) -> Path:
     return video.with_name(video.stem + TIMING_SUFFIX)
 
@@ -92,22 +130,50 @@ def write_timing(video: Path, data: dict[str, Any]) -> None:
         write_json_atomic(timing_path_for(video), data)
 
 
-def probe_duration(video: Path) -> float | None:
-    """Video duration via ffprobe, or None when ffprobe is unavailable or fails."""
-    exe = shutil.which("ffprobe")
-    if exe is None:
-        return None
+def _duration_with_pyav(video: Path) -> float | None:
+    """Container duration read with PyAV (bundled with the app), or None. Opens the file only."""
     try:
-        out = subprocess.run(
-            [exe, "-v", "error", "-show_entries", "format=duration", "-of", "json", str(video)],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=True,
-        ).stdout
-        return float(json.loads(out)["format"]["duration"])
-    except (subprocess.SubprocessError, KeyError, ValueError, OSError):
+        import av
+
+        with av.open(str(video)) as container:
+            if container.duration:
+                return float(container.duration) / av.time_base
+            lengths = [
+                float(s.duration * s.time_base)
+                for s in container.streams
+                if s.duration is not None and s.time_base is not None
+            ]
+            return max(lengths) if lengths else None
+    except Exception:  # damaged file, no PyAV: the caller treats it as unknown
         return None
+
+
+def probe_duration(video: Path) -> float | None:
+    """Video duration: ffprobe when it exists, else PyAV (ffprobe is usually missing on the
+    learner's computer). None when neither can tell."""
+    exe = shutil.which("ffprobe")
+    if exe is not None:
+        try:
+            out = subprocess.run(
+                [
+                    exe,
+                    "-v",
+                    "error",
+                    "-show_entries",
+                    "format=duration",
+                    "-of",
+                    "json",
+                    str(video),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=True,
+            ).stdout
+            return float(json.loads(out)["format"]["duration"])
+        except (subprocess.SubprocessError, KeyError, ValueError, OSError):
+            pass
+    return _duration_with_pyav(video)
 
 
 def validate_timing_data(
@@ -128,9 +194,7 @@ def validate_timing_data(
 
     duration = probe_duration(video) if probe and video.is_file() else None
     if probe and video.is_file() and duration is None:
-        report.warn(
-            "video", "không đọc được độ dài video (thiếu ffprobe?), bỏ qua kiểm tra chỗ bắt đầu câu"
-        )
+        report.warn("video", "không đọc được độ dài video, bỏ qua kiểm tra chỗ bắt đầu câu")
 
     previous_end = -1.0
     previous_where = ""

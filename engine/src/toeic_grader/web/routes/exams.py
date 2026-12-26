@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -54,9 +55,7 @@ def list_exams(request: Request) -> list[dict[str, Any]]:
             "problems": list(e.problems),
             "video": e.video.name if e.video else None,
             "builtin": manage.is_builtin(e),
-            # Videos keep their title in the timing file, so they need marks first.
-            "renamable": e.kind in ("pack", "writing")
-            or (e.video is not None and timing_path_for(e.video).is_file()),
+            "renamable": manage.can_rename(e),
         }
         if e.kind == "video" and e.video is not None:
             board = _board(request, e.video)
@@ -99,6 +98,13 @@ def delete_exam(request: Request, id: Annotated[str, Query()]) -> dict[str, Any]
         return manage.move_to_trash(_config(request).paths.resolved_exams_dir, entry)
     except manage.ManageRejected as exc:
         raise _manage_error(exc) from exc
+
+
+@router.get("/exams/trash")
+def list_trash(request: Request) -> dict[str, Any]:
+    """The deleted exams that can still be brought back, newest first."""
+    items = manage.list_trash(_config(request).paths.resolved_exams_dir)
+    return {"items": items}
 
 
 @router.post("/exam/restore")
@@ -217,16 +223,18 @@ def _video_entry(request: Request, exam_id: str) -> registry.ExamEntry:
 async def save_frame(
     request: Request, id: Annotated[str, Query()], q: Annotated[int, Query()]
 ) -> dict[str, str]:
-    from toeic_grader.exams.video_tools import MAX_FRAME_BYTES, assets_dir, save_frame
+    from toeic_grader.exams.video_tools import MAX_FRAME_BYTES, clean_old_frames, save_frame
 
     entry = _video_entry(request, id)
     body = await _read_body(request, MAX_FRAME_BYTES)
     try:
+        # A new file for every capture: the page can undo back to the picture it had before.
         rel = save_frame(entry.video, q, body)  # type: ignore[arg-type]
     except ExamError as exc:
         raise HTTPException(400, str(exc)) from exc
-    # A frame picked by hand replaces an automatic crop, so its uncropped copy goes too.
-    (assets_dir(entry.video) / f"q{q}_full.png").unlink(missing_ok=True)  # type: ignore[arg-type]
+    # Taking a picture is the moment to tidy: only pictures older than a day that no saved timing
+    # file names go, so a page that is open now never loses one.
+    await run_in_threadpool(clean_old_frames, entry.video)  # type: ignore[arg-type]
     return {"image": rel}
 
 
@@ -236,21 +244,48 @@ def get_frame(
     id: Annotated[str, Query()],
     q: Annotated[int, Query()],
     full: Annotated[bool, Query()] = False,
+    image: Annotated[str | None, Query(max_length=200)] = None,
 ) -> Response:
-    """The question's picture; `full=1` the uncropped frame kept next to an automatic crop.
+    """The question's picture. `image` names one picture as the timing file stores it (a plain
+    file name of this video's assets folder for the same question); without it, the picture the
+    saved timing file names for the question, else q{q}.png. `full=1` is the uncropped frame
+    kept next to an automatic crop.
 
     Most pictures have no uncropped copy, and the page asks to know: 204, not an error.
     """
-    from toeic_grader.exams.video_tools import assets_dir
+    from toeic_grader.exams.video_tools import assets_dir, frame_file
 
     entry = _video_entry(request, id)
-    name = f"q{q}_full.png" if full else f"q{q}.png"
-    path = assets_dir(entry.video) / name  # type: ignore[arg-type]
+    video: Path = entry.video  # type: ignore[assignment]
+    if image is not None:
+        named = frame_file(video, q, image)
+        if named is None or not named.is_file():
+            raise HTTPException(404, "Chưa chụp ảnh")
+        return FileResponse(named, media_type="image/png")
+    path = assets_dir(video) / (f"q{q}_full.png" if full else f"q{q}.png")
+    if not full:
+        saved = _saved_frame(video, q)
+        if saved is not None:
+            path = saved
     if not path.is_file():
         if full:
             return Response(status_code=204)
         raise HTTPException(404, "Chưa chụp ảnh")
     return FileResponse(path, media_type="image/png")
+
+
+def _saved_frame(video: Path, q: int) -> Path | None:
+    """The picture the saved timing file names for question `q`, if that file exists."""
+    from toeic_grader.exams.video_tools import frame_file
+
+    try:
+        data = json.loads(timing_path_for(video).read_text("utf-8"))
+        items = data["items"]
+        image = next(i.get("image") for i in items if isinstance(i, dict) and i.get("q") == q)
+    except (OSError, ValueError, KeyError, TypeError, StopIteration, AttributeError):
+        return None
+    named = frame_file(video, q, image)
+    return named if named is not None and named.is_file() else None
 
 
 class TranscribeBody(BaseModel):
@@ -266,6 +301,7 @@ def transcribe_segments(
     A sync endpoint: FastAPI runs it in a worker thread, so the server stays responsive.
     """
     from toeic_grader.exams.video_tools import SAMPLE_RATE, segments_audio
+    from toeic_grader.pipeline.asr import ModelUnavailable
 
     entry = _video_entry(request, id)
     segs = [[s, e] for s, e in body.segments]
@@ -274,7 +310,11 @@ def transcribe_segments(
     audio = segments_audio(entry.video, segs)  # type: ignore[arg-type]
     if len(audio) < SAMPLE_RATE // 2:
         raise HTTPException(400, "đoạn đã đánh dấu không có tiếng")
-    result = _analysis(request).analyzer.transcribe(audio)
+    try:
+        result = _analysis(request).analyzer.transcribe(audio)
+    except ModelUnavailable as exc:
+        # Same answer as subtitles.py (503): the message already says what to do.
+        raise HTTPException(503, str(exc)) from exc
     return {"text": result.text}
 
 
@@ -333,7 +373,10 @@ def export_video_pack(request: Request, id: Annotated[str, Query()]) -> dict[str
     except ExamError as exc:
         detail = {"message": str(exc), "errors": exc.report.errors if exc.report else []}
         raise HTTPException(422, detail) from exc
-    return {"pack_id": f"pack:{target.name}", "warnings": report.warnings}
+    title = None
+    with contextlib.suppress(OSError, ValueError, AttributeError):
+        title = json.loads((target / "manifest.json").read_text("utf-8")).get("title")
+    return {"pack_id": f"pack:{target.name}", "title": title, "warnings": report.warnings}
 
 
 class SplitBody(BaseModel):

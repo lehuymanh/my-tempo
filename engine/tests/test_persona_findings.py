@@ -25,6 +25,7 @@ from toeic_grader.web.server import create_app
 BASE = "http://127.0.0.1:8765"
 SAMPLE = Path(str(resources.files("toeic_grader") / "sample_exams" / "writing-001"))
 EXAM = "writing:writing-001"
+OWN = "writing:writing-own"  # the built-in sample cannot be saved over, so edits go to a copy
 JSON = {"Content-Type": "application/json"}
 
 
@@ -32,6 +33,7 @@ JSON = {"Content-Type": "application/json"}
 def client(tmp_path: Path) -> TestClient:
     cfg = AppConfig(paths=PathsConfig(data_dir=tmp_path / "data", exams_dir=tmp_path / "exams"))
     shutil.copytree(SAMPLE, cfg.paths.resolved_exams_dir / "writing-001")
+    shutil.copytree(SAMPLE, cfg.paths.resolved_exams_dir / "writing-own")
     return TestClient(create_app(cfg, fake_transcriber()), base_url=BASE, headers={"Origin": BASE})
 
 
@@ -77,12 +79,12 @@ def test_lone_surrogate_in_self_check_rename_and_draft(client: TestClient):
     assert renamed.status_code == 200, renamed.text
     assert renamed.json()["title"] == "T�"
 
-    draft = client.get("/api/writing/draft", params={"id": EXAM}).json()["data"]
+    draft = client.get("/api/writing/draft", params={"id": OWN}).json()["data"]
     draft["items"][7]["question"] = "Do you agree? \ud83d"
     body = json.dumps(draft)  # ensure_ascii: the lone half stays "\\ud83d"
-    saved = client.put("/api/writing/draft", params={"id": EXAM}, content=raw(body), headers=JSON)
+    saved = client.put("/api/writing/draft", params={"id": OWN}, content=raw(body), headers=JSON)
     assert saved.status_code == 200, saved.text
-    again = client.get("/api/writing/draft", params={"id": EXAM}).json()["data"]
+    again = client.get("/api/writing/draft", params={"id": OWN}).json()["data"]
     assert again["items"][7]["question"] == "Do you agree? �"
 
 
@@ -114,18 +116,18 @@ def test_broken_png_upload_says_broken(client: TestClient):
 def test_incomplete_writing_exam_says_what_is_missing_without_the_path(
     client: TestClient, tmp_path: Path
 ):
-    draft = client.get("/api/writing/draft", params={"id": EXAM}).json()["data"]
+    draft = client.get("/api/writing/draft", params={"id": OWN}).json()["data"]
     draft["items"][7]["question"] = ""
-    assert client.put("/api/writing/draft", params={"id": EXAM}, json=draft).json()["ok"] is False
+    assert client.put("/api/writing/draft", params={"id": OWN}, json=draft).json()["ok"] is False
 
-    res = client.get("/api/exam", params={"id": EXAM})
+    res = client.get("/api/exam", params={"id": OWN})
     assert res.status_code == 422
     detail = res.json()["detail"]
     text = json.dumps(detail, ensure_ascii=False)
     assert str(tmp_path) not in text and str(tmp_path).replace("\\", "\\\\") not in text
     assert "exams" not in detail["message"]
-    assert "câu 8" in detail["message"] and "thiếu câu hỏi" in detail["message"]
+    assert "Câu 8" in detail["message"] and "thiếu câu hỏi" in detail["message"]
     assert detail["errors"]
     # Starting a test from it is refused the same way.
-    start = client.post("/api/writing/sessions", json={"exam_id": EXAM})
+    start = client.post("/api/writing/sessions", json={"exam_id": OWN})
     assert start.status_code == 422 and str(tmp_path) not in start.text

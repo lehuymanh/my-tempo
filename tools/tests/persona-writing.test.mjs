@@ -526,12 +526,27 @@ test('W3-S5: Lưu đề đọc lại bản mới nhất, không ghi đè tên v�
 
   // Tab B đổi tên; tab A sửa câu 8 rồi Lưu đề.
   serverData.title = 'Tên B đổi lần 2';
+  handlers.get('click:[data-we-tab]')({}, node({ dataset: { weTab: '8' } })); // đề chỉ có câu 8: các câu còn lại là bản trống
   const qInput = node({ dataset: { weField: 'question' }, value: 'New from A?' });
   handlers.get('input:[data-we-field]')({}, qInput);
   await handlers.get('click:[data-we-save]')();
   assert.equal(puts.length, 1);
   assert.equal(puts[0].title, 'Tên B đổi lần 2', 'không ghi đè tên đổi ở tab khác');
-  assert.equal(puts[0].items[0].question, 'New from A?');
+  assert.equal(puts[0].items.find((i) => i.q === 8).question, 'New from A?');
   assert.equal(root.querySelector('[data-we-title]').value, 'Tên B đổi lần 2', 'ô tên cập nhật theo bản mới');
   assert.match(env.toasts.at(-1).msg, /Tên đề/);
+});
+
+test('Xoá đề: bản đánh dấu dở của đề đó trên máy cũng được xoá, đề khác thì giữ', async () => {
+  const storage = makeStorage({
+    'nhip-sw-marker-draft:writing:a': '{"v":1}',
+    'nhip-sw-marker-draft:writing:b': '{"v":1}',
+  });
+  const { env } = libraryEnv(storage);
+  const sec = mountSection(env, 'library');
+  await until(() => sec.html('[data-sw-list-slot]').includes('data-sw-delete="writing:a"'));
+  await sec.handler('click:[data-sw-delete]')({}, node({ dataset: { swDelete: 'writing:a' } }));
+  assert.equal(storage.getItem('nhip-sw-marker-draft:writing:a'), null, 'bản dở của đề đã xoá không được sống lại khi chép đề cùng tên');
+  assert.equal(storage.getItem('nhip-sw-marker-draft:writing:b'), '{"v":1}');
+  sec.unmount();
 });

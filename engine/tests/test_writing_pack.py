@@ -61,13 +61,13 @@ def test_official_structure():
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        (lambda d: d["items"].pop(), "items"),
-        (lambda d: d["items"][0]["words"].append("extra"), "items"),
+        (lambda d: d["items"].pop(), "còn thiếu câu 8"),
+        (lambda d: d["items"][0]["words"].append("extra"), "Câu 1: thiếu hai từ"),
         (lambda d: d["items"][0].update(words=["bench", "Bench"]), "trùng"),
         (lambda d: d["items"][1].update(image="missing.png"), "không tìm thấy"),
         (lambda d: d["items"][2].update(image="../outside.png"), "ngoài thư mục"),
-        (lambda d: d["items"][5].update(task="opinion_essay"), "items"),
-        (lambda d: d["items"][7].pop("question"), "items"),
+        (lambda d: d["items"][5].update(task="opinion_essay"), "Câu 6: thiếu câu hỏi"),
+        (lambda d: d["items"][7].pop("question"), "Câu 8: thiếu câu hỏi"),
     ],
 )
 def test_broken_packs_are_rejected(pack: Path, change, message: str):

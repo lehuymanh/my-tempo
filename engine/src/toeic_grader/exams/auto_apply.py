@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 from toeic_grader.exams.common import ExamError, ValidationReport
 from toeic_grader.exams.timing import (
     countdown_plan,
+    timing_lock,
     timing_path_for,
     validate_timing_data,
     write_timing,
@@ -48,6 +49,7 @@ class AutoMarkResult:
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     draft: dict[str, Any] | None = None
+    unsure: list[int] = field(default_factory=list)  # questions to look at first, worst first
 
     def as_dict(self, *, with_draft: bool = False) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -59,6 +61,7 @@ class AutoMarkResult:
             "notes": self.notes,
             "errors": self.errors,
             "warnings": self.warnings,
+            "unsure": self.unsure,
         }
         if with_draft:
             out["draft"] = self.draft
@@ -82,6 +85,10 @@ def countdown_adjustments(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             video_s = plan.shown_s if plan.cut_at is None else None
             if plan.cut_at is None and plan.topup_s < SMALL_GAP_S:
                 continue
+            if plan.cut_at is not None and float(mark) + target + SMALL_GAP_S > _segment_end(
+                item["play"], float(mark)
+            ):
+                continue  # the video's countdown is the standard one, within rounding
             row: dict[str, Any] = {
                 "q": int(item["q"]),
                 "phase": phase,
@@ -93,6 +100,10 @@ def countdown_adjustments(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             row["text"] = describe_adjustment(row)
             out.append(row)
     return out
+
+
+def _segment_end(play: list[list[float]], mark: float) -> float:
+    return next((float(e) for s, e in play if s - 1e-6 <= mark < e), mark)
 
 
 def describe_adjustment(row: dict[str, Any]) -> str:
@@ -240,8 +251,20 @@ def auto_mark(video: Path, *, title: str | None = None, save: bool = True) -> Au
     if result.missing:
         result.message = suggestion.message or ""
         return result
-    exists = timing_path_for(video).is_file()
-    report, saved = check_and_save(video, result.draft, save=save and not exists)  # type: ignore[arg-type]
+    if suggestion.unsure:
+        # All 11 were found, but several countdowns of the video do not fit the standard ones:
+        # the marks are returned for review, not saved and not called ready.
+        result.status = "draft"
+        result.unsure = list(suggestion.unsure)
+        first = ", ".join(str(q) for q in result.unsure[:4])
+        result.message = (
+            "Nhịp đã gợi ý đủ 11 câu nhưng chưa chắc là đúng, nên chưa lưu. "
+            f"Bạn xem lại trước câu {first}."
+        )
+        return result
+    with timing_lock:  # a file saved between the check and the write must not be overwritten
+        exists = timing_path_for(video).is_file()
+        report, saved = check_and_save(video, result.draft, save=save and not exists)  # type: ignore[arg-type]
     result.errors, result.warnings = list(report.errors), list(report.warnings)
     if not report.ok:
         result.status = "invalid"

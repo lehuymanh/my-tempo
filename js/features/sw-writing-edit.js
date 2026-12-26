@@ -26,6 +26,7 @@
         !filled(item.image) && 'chưa có tranh',
         !filled(w[0]) && 'thiếu từ thứ nhất',
         !filled(w[1]) && 'thiếu từ thứ hai',
+        filled(w[0]) && filled(w[1]) && w[0].trim().toLowerCase() === w[1].trim().toLowerCase() && 'hai từ cho sẵn trùng nhau',
       ].filter(Boolean);
     }
     if (item.task === 'respond_email') {
@@ -59,6 +60,52 @@
     return JSON.stringify(v === undefined ? null : v);
   }
   const cloneJson = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+
+  const QUESTIONS = 8;
+
+  // Câu trống đúng dạng của từng câu: chỗ để người học tự điền câu đề còn thiếu.
+  function blankItem(q) {
+    if (q <= 5) return { q, task: 'write_sentence', image: '', words: ['', ''] };
+    if (q <= 7) return { q, task: 'respond_email', email: { subject: '', sent: '', body: '' }, directions: '' };
+    return { q, task: 'opinion_essay', question: '' };
+  }
+
+  /**
+   * Đủ 8 câu theo thứ tự: câu còn thiếu được thêm bản trống (added), câu số lạ hoặc bị lặp tách ra (extras).
+   */
+  function shapeItems(list) {
+    const seen = new Map();
+    const extras = [];
+    for (const it of Array.isArray(list) ? list : []) {
+      const q = it && typeof it === 'object' && Number.isInteger(it.q) ? it.q : null;
+      if (q >= 1 && q <= QUESTIONS && !seen.has(q)) seen.set(q, it);
+      else extras.push(it);
+    }
+    const items = [];
+    const added = [];
+    for (let q = 1; q <= QUESTIONS; q += 1) {
+      if (seen.has(q)) {
+        items.push(seen.get(q));
+      } else {
+        items.push(blankItem(q));
+        added.push(q);
+      }
+    }
+    return { items, extras, added };
+  }
+
+  function extraLabel(it) {
+    const q = it && typeof it === 'object' && Number.isInteger(it.q) ? it.q : null;
+    if (q == null) return 'một câu không có số câu';
+    return q >= 1 && q <= QUESTIONS ? `câu ${q} (bị lặp)` : `câu ${q}`;
+  }
+
+  // Lời báo của bộ máy ("items/0 (câu 1): …") đọc được bằng tiếng thường.
+  function plainServerError(err) {
+    return String(err == null ? '' : err)
+      .replace(/^items\/\d+ \(câu (\d+)\):\s*/, 'Câu $1: ')
+      .replace(/^items:\s*/, '');
+  }
 
   /**
    * Gộp ba chiều bản đang sửa (local) với bản hiện có trên bộ máy (server), lấy bản lúc mở trang (base)
@@ -222,6 +269,22 @@
       let bust = Date.now();
       let serverErrors = [];
       let base = null; // bản đề trên bộ máy lúc mở trang / lần lưu gần nhất, để gộp với sửa ở tab khác
+      let readOnly = false; // đề mẫu có sẵn của Nhịp: chỉ xem
+      let extras = []; // câu thừa (số lạ hoặc bị lặp), chưa bị bỏ
+      let addedQs = []; // câu đề còn thiếu trên đĩa, đang là bản trống để người học điền
+      let editSeq = 0; // đếm lần sửa, để biết có gõ thêm trong lúc đang lưu hay không
+      let saveAgain = false;
+      let loadTimer = null;
+      let loadSince = null;
+
+      const WAIT_ENGINE_MS = 2 * 60 * 1000;
+      const POLL_MS = 2000;
+      // Mọi chỗ người học sửa đi qua đây: lời báo cũ của bộ máy hết hiệu lực và lần lưu đang chạy không coi là đã lưu hết.
+      function touch() {
+        dirty = true;
+        editSeq += 1;
+        serverErrors = [];
+      }
 
       const onBeforeUnload = (e) => {
         if (dirty) e.preventDefault();
@@ -240,32 +303,65 @@
       }
       ctx.cleanup(() => {
         alive = false;
+        clearTimeout(loadTimer);
         window.removeEventListener('beforeunload', onBeforeUnload);
         document.removeEventListener('keydown', onKeyDown);
       });
 
       const getItem = (q) => (data && Array.isArray(data.items) ? data.items.find((i) => i.q === q) : null);
 
+      function gapList() {
+        return (data.items || [])
+          .map((it) => [it.q, missingFields(it)])
+          .filter(([, m]) => m.length > 0);
+      }
+
+      function renderSampleBox(box) {
+        const broken = serverErrors.length > 0 || gapList().length > 0 || !filled(data.title);
+        box.innerHTML = String(html`
+          <p class="small"><strong>Đây là đề mẫu có sẵn của Nhịp.</strong> Bạn chỉ xem được, không sửa được, để đề mẫu luôn nguyên vẹn.</p>
+          ${broken ? html`<p class="small sw-warn-text">Đề mẫu này đang thiếu hoặc hỏng chỗ nào đó. Bấm "Khôi phục đề mẫu gốc" để lấy lại bản đầu tiên. Bài đã làm vẫn còn nguyên.</p>` : ''}
+          <div class="row-wrap">
+            <button type="button" class="btn btn--primary btn--sm" data-we-copy-sample>${TA.icon('copy')}Tạo bản sao để sửa</button>
+            ${broken ? html`<button type="button" class="btn btn--sm" data-we-restore-sample>${TA.icon('repeat')}Khôi phục đề mẫu gốc</button>` : ''}
+          </div>`);
+      }
+
       function renderStatus(errors) {
         if (errors !== undefined) serverErrors = Array.isArray(errors) ? errors : [];
         const box = $('[data-we-status]');
         if (!box || !data) return;
-        const gaps = (data.items || [])
-          .map((it) => [it.q, missingFields(it)])
-          .filter(([, m]) => m.length > 0);
-        const ok = !gaps.length && !serverErrors.length;
+        if (readOnly) {
+          renderSampleBox(box);
+          return;
+        }
+        const gaps = gapList();
+        const titleMissing = !filled(data.title);
+        const stillMissing = addedQs.filter((q) => missingFields(getItem(q)).length > 0);
+        const notes = [];
+        if (stillMissing.length) {
+          notes.push(`Đề mới có ${QUESTIONS - addedQs.length} trên ${QUESTIONS} câu, còn thiếu câu ${stillMissing.join(', ')}. Điền các tab đó rồi bấm "Lưu đề".`);
+        }
+        if (extras.length) {
+          notes.push(`Đề có ${QUESTIONS + extras.length} câu, nhiều hơn ${QUESTIONS}. Câu thừa: ${extras.map(extraLabel).join(', ')}.`);
+        }
+        const ok = !gaps.length && !titleMissing && !extras.length && !serverErrors.length;
         if (ok) {
           box.innerHTML = String(html`
             <p class="small sw-good-text">${dirty ? 'Đủ 8 câu. Bấm "Lưu đề" để lưu thay đổi.' : 'Đề đủ 8 câu và hợp lệ. Đã sẵn sàng trong thư viện.'}</p>`);
           return;
         }
+        const rows = [];
+        if (titleMissing) rows.push(html`<li><button type="button" class="link-btn" data-we-jump-title>Tên đề</button>: chưa nhập</li>`);
+        for (const [q, m] of gaps) {
+          rows.push(html`<li><button type="button" class="link-btn" data-we-jump="${q}">Câu ${q}</button>: ${m.join(', ')}</li>`);
+        }
+        if (!rows.length) for (const err of serverErrors) rows.push(html`<li>${plainServerError(err)}</li>`);
         box.innerHTML = String(html`
           <p class="small sw-warn-text">Đề chưa hoàn chỉnh:</p>
-          <ul class="small sw-we-gap-list">
-            ${gaps.length ? gaps.map(([q, m]) => html`
-              <li><button type="button" class="link-btn" data-we-jump="${q}">Câu ${q}</button>: ${m.join(', ')}</li>`)
-              : serverErrors.map((err) => html`<li>${err}</li>`)}
-          </ul>`);
+          ${notes.map((n) => html`<p class="small">${n}</p>`)}
+          ${extras.length ? html`<p><button type="button" class="btn btn--sm" data-we-drop-extra>Bỏ câu thừa</button></p>` : ''}
+          <ul class="small sw-we-gap-list">${rows}</ul>`);
       }
 
       function renderTabs() {
@@ -291,6 +387,15 @@
       }
 
       function renderPanel(q) {
+        paintPanel(q);
+        if (!readOnly) return;
+        const panel = $('[data-we-panel]');
+        if (!panel) return;
+        for (const el of panel.querySelectorAll('input, textarea')) el.readOnly = true;
+        for (const el of panel.querySelectorAll('[data-we-pick-source]')) el.disabled = true;
+      }
+
+      function paintPanel(q) {
         currentQ = q;
         const panel = $('[data-we-panel]');
         const it = getItem(q);
@@ -384,8 +489,22 @@
             : html`<p class="small muted">Đề này không có tài liệu gốc đính kèm.</p>`}`);
       }
 
+      // Câu thêm bản trống mà người học chưa điền gì: không coi là "sửa", để khi lưu lấy bản mới từ nơi khác nếu có.
+      const isUntouchedBlank = (it) => addedQs.includes(it.q) && stableJson(it) === stableJson(blankItem(it.q));
+
       async function saveDraft() {
-        if (!data || saving) return;
+        if (!data || readOnly) return;
+        if (saving) {
+          saveAgain = true; // gõ thêm trong lúc đang lưu: lưu nốt ngay sau lần này
+          return;
+        }
+        // Đề đã có tên mà người học xoá hết rồi lưu: lưu như vậy sẽ hạ đề đủ 8 câu xuống bản nháp "Chưa đủ 8 câu".
+        const titleBox = $('[data-we-title]');
+        if (titleBox && !String(titleBox.value || '').trim() && base && filled(base.title)) {
+          TA.ui.toast('Hãy nhập tên đề rồi bấm "Lưu đề".');
+          if (typeof titleBox.focus === 'function') titleBox.focus();
+          return;
+        }
         saving = true;
         const saveBtn = $('[data-we-save]');
         const titleInput = $('[data-we-title]');
@@ -394,6 +513,8 @@
           if (Array.isArray(it.words)) it.words = it.words.map((w) => String(w || '').trim());
         }
         if (saveBtn) saveBtn.disabled = true;
+        const prevBase = base;
+        let sentBase = null;
         try {
           // Lưu là ghi cả đề: đọc lại bản trên bộ máy trước để không đè tên/câu vừa đổi ở tab khác.
           let adopted = [];
@@ -404,7 +525,8 @@
           } catch { fresh = null; /* không đọc được thì lưu như cũ; lỗi thật sẽ hiện ở lệnh PUT */ }
           if (!alive) return;
           if (fresh && base) {
-            const merged = mergeDraft(base, data, fresh);
+            const local = { ...data, items: data.items.filter((it) => !isUntouchedBlank(it)) };
+            const merged = mergeDraft(base, local, fresh);
             if (merged.conflicts.length) {
               const ok = await TA.ui.confirm({
                 title: 'Đề vừa được sửa ở nơi khác',
@@ -420,24 +542,47 @@
               }
             }
             adopted = merged.adopted;
-            data = merged.data;
+            const shaped = shapeItems(merged.data.items);
+            data = { ...merged.data, items: shaped.items };
+            addedQs = shaped.added;
+            if (shaped.extras.length) {
+              const have = new Set(extras.map(stableJson));
+              extras = extras.concat(shaped.extras.filter((x) => !have.has(stableJson(x))));
+            }
             if (adopted.includes('Tên đề') && titleInput) titleInput.value = data.title || '';
           }
-          const res = await TA.sw.api.put('/writing/draft', data, { query: { id: examId } });
+          // Bản này là bản gửi đi: gốc so sánh và cờ "chưa lưu" tính theo nó, không theo chữ gõ thêm sau đó.
+          const payload = cloneJson({ ...data, items: [...data.items, ...extras] });
+          const sentAt = editSeq;
+          sentBase = cloneJson(payload);
+          base = sentBase;
+          const res = await TA.sw.api.put('/writing/draft', payload, { query: { id: examId } });
           if (!alive) return;
-          base = cloneJson(data);
-          dirty = false;
-          renderStatus((res && res.errors) || []);
+          addedQs = [];
+          const typedMore = editSeq !== sentAt;
+          if (typedMore) {
+            serverErrors = [];
+          } else {
+            dirty = false;
+            serverErrors = (res && Array.isArray(res.errors)) ? res.errors : [];
+          }
+          renderStatus();
           if (adopted.some((x) => /^Câu /.test(x))) renderPanel(currentQ);
           else renderTabs();
           const kept = adopted.length ? ` Đã giữ thay đổi mới từ nơi khác: ${adopted.join(', ')}.` : '';
-          TA.ui.toast((res && res.ok ? 'Đã lưu. Đề đã sẵn sàng trong thư viện.' : 'Đã lưu bản nháp đề Writing.') + kept);
+          const more = typedMore && !saveAgain ? ' Phần bạn vừa gõ thêm chưa lưu, bấm "Lưu đề" lần nữa.' : '';
+          TA.ui.toast((res && res.ok ? 'Đã lưu. Đề đã sẵn sàng trong thư viện.' : 'Đã lưu bản nháp đề Writing.') + kept + more);
         } catch (err) {
           if (!alive) return;
+          if (sentBase && base === sentBase) base = prevBase; // ghi hỏng thì đề trên máy chủ vẫn như cũ
           TA.ui.toast((err && (err.userMessage || err.message)) || 'Không lưu được đề Writing.', { type: 'error' });
         } finally {
           saving = false;
           if (alive && saveBtn) saveBtn.disabled = false;
+          if (saveAgain) {
+            saveAgain = false;
+            if (alive && dirty) saveDraft();
+          }
         }
       }
 
@@ -531,7 +676,7 @@
             it.image = name;
           }
           bust = Date.now();
-          dirty = true;
+          touch();
           await saveDraft();
           if (alive) renderPanel(it.q);
         };
@@ -599,7 +744,7 @@
 
       ctx.on('click', '[data-we-pick-source]', (e, btn) => {
         const it = getItem(currentQ);
-        if (it && btn.dataset.wePickSource) openCrop(it, btn.dataset.wePickSource);
+        if (!readOnly && it && btn.dataset.wePickSource) openCrop(it, btn.dataset.wePickSource);
       });
 
       ctx.on('click', '[data-we-crop-cancel]', () => {
@@ -607,8 +752,10 @@
         if (dialog && dialog.open) dialog.close();
       });
 
-      ctx.on('input', '[data-we-title]', () => {
-        dirty = true;
+      ctx.on('input', '[data-we-title]', (e, input) => {
+        if (readOnly || !data) return;
+        data.title = input.value;
+        touch();
         renderStatus();
       });
 
@@ -621,7 +768,7 @@
         while (w.length < 2) w.push('');
         w[idx] = input.value;
         it.words = w;
-        dirty = true;
+        touch();
         renderTabs();
         renderStatus();
       });
@@ -638,43 +785,152 @@
         } else if (path === 'question') {
           it.question = input.value;
         }
-        dirty = true;
+        touch();
         renderTabs();
         renderStatus();
       });
 
+      ctx.on('click', '[data-we-jump-title]', () => {
+        const t = $('[data-we-title]');
+        if (t && typeof t.focus === 'function') t.focus();
+      });
+
+      ctx.on('click', '[data-we-drop-extra]', () => {
+        if (!extras.length) return;
+        extras = [];
+        touch();
+        renderStatus();
+      });
+
+      ctx.on('click', '[data-we-copy-sample]', async (e, btn) => {
+        if (btn) btn.disabled = true;
+        try {
+          const res = await TA.sw.api.post('/writing/draft/copy', {}, { query: { id: examId } });
+          if (!alive) return;
+          TA.ui.toast('Đã tạo bản sao. Bạn sửa được đề này.');
+          TA.router.navigate(`/sw/writing/${encodeURIComponent(res.exam_id)}/edit`);
+        } catch (err) {
+          if (!alive) return;
+          if (btn) btn.disabled = false;
+          TA.ui.toast((err && (err.userMessage || err.message)) || 'Không tạo được bản sao.', { type: 'error' });
+        }
+      });
+
+      ctx.on('click', '[data-we-restore-sample]', async (e, btn) => {
+        if (btn) btn.disabled = true;
+        try {
+          await TA.sw.api.post('/writing/draft/restore-sample', {}, { query: { id: examId } });
+          if (!alive) return;
+          TA.ui.toast('Đã khôi phục đề mẫu gốc.');
+          loadSince = null;
+          load();
+        } catch (err) {
+          if (!alive) return;
+          if (btn) btn.disabled = false;
+          TA.ui.toast((err && (err.userMessage || err.message)) || 'Không khôi phục được đề mẫu.', { type: 'error' });
+        }
+      });
+
+      ctx.on('click', '[data-we-reload]', () => {
+        loadSince = null;
+        const box = $('[data-we-status]');
+        if (box) box.innerHTML = String(html`<p class="small muted">Đang tải bản nháp đề Writing…</p>`);
+        load();
+      });
+
       // ---- Load draft ----
-      TA.sw.api.get('/writing/draft', { query: { id: examId } }).then((draft) => {
+      function onLoaded(draft) {
         if (!alive) return;
-        data = draft && draft.data ? draft.data : { title: '', items: [] };
-        base = cloneJson(data);
-        data.items = (Array.isArray(data.items) ? data.items : []).slice().sort((a, b) => a.q - b.q);
+        loadSince = null;
+        const raw = draft && draft.data && typeof draft.data === 'object' ? draft.data : { title: '', items: [] };
+        base = cloneJson(raw);
+        const shaped = shapeItems(raw.items);
+        data = { ...raw, items: shaped.items };
+        extras = shaped.extras;
+        addedQs = shaped.added;
+        readOnly = Boolean(draft && draft.builtin);
+        serverErrors = Array.isArray(draft && draft.errors) ? draft.errors : [];
+        dirty = false;
         const sources = (draft && draft.sources) || { files: [], blocks: [] };
         sourceImages = (sources.blocks || []).filter((b) => b && b.image).map((b) => b.image);
 
         const titleInput = $('[data-we-title]');
-        if (titleInput) titleInput.value = data.title || '';
+        if (titleInput) {
+          titleInput.value = data.title || '';
+          titleInput.readOnly = readOnly;
+        }
         const saveBtn = $('[data-we-save]');
-        if (saveBtn) saveBtn.disabled = false;
+        if (saveBtn) {
+          saveBtn.disabled = readOnly;
+          saveBtn.hidden = readOnly;
+        }
 
         document.title = `${data.title || 'Đề Writing'} · Xem & sửa đề · Nhịp TOEIC`;
         renderSources(sources);
         const firstGap = data.items.find((it) => missingFields(it).length > 0);
-        renderPanel(firstGap ? firstGap.q : (data.items[0] ? data.items[0].q : 1));
-        renderStatus((draft && draft.errors) || []);
-      }).catch((err) => {
-        if (!alive) return;
+        renderPanel(firstGap ? firstGap.q : data.items[0].q);
+        renderStatus();
+      }
+
+      function loadFailed(message) {
+        loadSince = null;
         const box = $('[data-we-status]');
         if (box) {
           box.innerHTML = String(html`
-            <p class="small sw-error-text">${(err && (err.userMessage || err.message)) || 'Không tải được bản nháp đề Writing.'}</p>`);
+            <p class="small sw-error-text">${message}</p>
+            <p><button type="button" class="btn btn--sm" data-we-reload>${TA.icon('repeat')}Thử lại</button></p>`);
         }
-      });
+        const panel = $('[data-we-panel]');
+        if (panel) panel.innerHTML = String(html`<p class="small muted">Chưa mở được đề này.</p>`);
+        const src = $('[data-we-sources]');
+        if (src) src.innerHTML = String(html`<p class="small muted">Chưa mở được đề này.</p>`);
+      }
+
+      // Bộ máy đang khởi động: hỏi trạng thái mỗi 2 giây và tự tải lại khi sẵn sàng (như các trang Nói & Viết khác).
+      function waitEngine() {
+        if (loadSince == null) loadSince = Date.now();
+        if (Date.now() - loadSince >= WAIT_ENGINE_MS) {
+          loadFailed('Bộ máy Nói & Viết khởi động quá lâu. Bấm "Thử lại", hoặc đóng Nhịp rồi mở lại.');
+          return;
+        }
+        const box = $('[data-we-status]');
+        if (box) box.innerHTML = String(html`<p class="small muted">Bộ máy Nói &amp; Viết đang khởi động. Trang sẽ tự mở khi sẵn sàng.</p>`);
+        loadTimer = setTimeout(async () => {
+          if (!alive) return;
+          let st = null;
+          try { st = await TA.sw.status(); } catch { st = null; }
+          if (!alive) return;
+          if (st && st.state === 'ready') {
+            load();
+          } else if (st && (st.state === 'error' || st.state === 'missing')) {
+            loadFailed(st.message || 'Bộ máy Nói & Viết chưa chạy được. Hãy mở lại Nhịp.');
+          } else {
+            waitEngine();
+          }
+        }, POLL_MS);
+      }
+
+      function onLoadError(err) {
+        if (!alive) return;
+        const starting = err && (err.code === 'starting' || err.code === 'network' || err.status === 503 || err.status === 502);
+        if (starting && TA.sw && typeof TA.sw.status === 'function') {
+          waitEngine();
+          return;
+        }
+        loadFailed((err && (err.userMessage || err.message)) || 'Không tải được bản nháp đề Writing.');
+      }
+
+      function load() {
+        TA.sw.api.get('/writing/draft', { query: { id: examId } }).then(onLoaded).catch(onLoadError);
+      }
+      load();
     },
   });
 
   TA.swWritingEdit = {
     mergeDraft,
+    shapeItems,
+    plainServerError,
     missingFields,
     fillWritingPrompt,
     sourceImageUrl,

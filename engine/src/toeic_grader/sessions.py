@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import os
 import re
 import secrets
@@ -26,6 +27,8 @@ from typing import Any
 from toeic_grader.audio.wav import WavError, estimate_overrun_s, read_wav
 from toeic_grader.config import AppConfig
 from toeic_grader.db import connect, migrate
+from toeic_grader.exams import registry
+from toeic_grader.exams.common import ExamError, safe_child, write_json_atomic
 from toeic_grader.exams.manifest import TestPack
 from toeic_grader.exams.registry import ExamEntry
 from toeic_grader.exams.timing import VideoExam
@@ -38,6 +41,10 @@ from toeic_grader.self_checks import (
     save_self_check,
 )
 
+log = logging.getLogger(__name__)
+
+MEDIA_COPY_FIELDS = ("image", "document_image")  # pictures and documents; never audio or video
+DOCUMENT_QUESTIONS = (8, 9, 10)  # Q9-10 show the document of Q8
 DURATION_TOLERANCE_S = 0.2
 DEFAULT_LEARNER = "default"
 
@@ -198,6 +205,7 @@ class SessionStore:
         (folder / "exam.json").write_text(
             json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8"
         )
+        self._copy_media(folder, entry, exam, items, qs)
         test_id = exam.test_id if isinstance(exam, TestPack) else entry.id
         conn = self._connect()
         try:
@@ -216,6 +224,79 @@ class SessionStore:
         finally:
             conn.close()
         return session_id
+
+    def _copy_media(
+        self,
+        folder: Path,
+        entry: ExamEntry,
+        exam: TestPack | VideoExam,
+        items: list[dict[str, Any]],
+        qs: list[int],
+    ) -> None:
+        """Keep the pictures and documents the chosen questions show, so the review page still
+        has them after the exam leaves the library (as writing_sessions.py does). Videos and
+        sounds are never copied. Best effort: a missing or locked file is skipped."""
+        wanted = [i for i in items if i["q"] in qs]
+        if any(q in qs for q in DOCUMENT_QUESTIONS):  # Q9-10 show the document tied to Q8
+            wanted += [i for i in items if i["q"] == DOCUMENT_QUESTIONS[0] and i not in wanted]
+        for item in wanted:
+            for field in MEDIA_COPY_FIELDS:
+                name = item.get(field)
+                if not isinstance(name, str) or not name:
+                    continue
+                src: Path | None
+                if isinstance(exam, TestPack):
+                    src = exam.media_path(name)
+                elif entry.video is not None:
+                    from toeic_grader.exams.video_tools import frame_file
+
+                    src = frame_file(entry.video, int(item["q"]), name)
+                else:
+                    src = None
+                if src is None or not src.is_file():
+                    continue
+                try:
+                    (folder / "media").mkdir(exist_ok=True)
+                    shutil.copy2(src, folder / "media" / src.name)
+                except OSError as exc:
+                    log.warning("could not keep a picture of the exam: %s", type(exc).__name__)
+
+    def media_path(self, session_id: str, name: str) -> Path:
+        """A picture or document of the session's questions: the copy made at creation, else (a
+        session of an older version) the exam in the library. SessionNotFound if neither has it."""
+        folder = self._dir(session_id)
+        if not isinstance(name, str) or not name or "\\" in name or "\x00" in name:
+            raise SessionNotFound(session_id)
+        base = name.split("/")[-1]
+        copy = safe_child(folder / "media", base) if base else None
+        if copy is not None and copy.is_file():
+            return copy
+        snapshot = self.exam_snapshot(session_id)
+        for item in snapshot["data"]["items"]:
+            for field in MEDIA_COPY_FIELDS:
+                named = item.get(field)
+                if not isinstance(named, str) or named.split("/")[-1] != base:
+                    continue
+                try:
+                    entry = registry.find(self.config.paths.resolved_exams_dir, snapshot["exam_id"])
+                    src = self._library_media(entry, int(item["q"]), named)
+                except (KeyError, OSError, ValueError, ExamError):
+                    src = None
+                if src is not None and src.is_file():
+                    return src
+        raise SessionNotFound(session_id)
+
+    @staticmethod
+    def _library_media(entry: ExamEntry, q: int, name: str) -> Path | None:
+        if entry.kind == "pack":
+            from toeic_grader.exams.manifest import load_pack
+
+            return load_pack(entry.folder).media_path(name)
+        if entry.kind == "video" and entry.video is not None:
+            from toeic_grader.exams.video_tools import frame_file
+
+            return frame_file(entry.video, q, name)
+        return None
 
     # --- upload -------------------------------------------------------------------------
 
@@ -352,6 +433,60 @@ class SessionStore:
                 )
         finally:
             conn.close()
+
+    def finish_recorded(self, session_id: str) -> dict[str, list[int]]:
+        """Submit an attempt that was cut short: drop the questions that were never recorded and
+        mark the rest as submitted, so what was said can be graded (practice scale below 11).
+
+        Refused when nothing was recorded, when every question is recorded (use `finish`) or when
+        the attempt is already submitted."""
+        folder = self._dir(session_id)
+        conn = self._connect()
+        try:
+            row = conn.execute(
+                "SELECT completed_at FROM sessions WHERE id = ?", (session_id,)
+            ).fetchone()
+            if row is None:
+                raise SessionNotFound(session_id)
+            if row["completed_at"] is not None:
+                raise SessionError("bài đã nộp rồi")
+            rows = conn.execute(
+                "SELECT q, audio_path IS NOT NULL AS has_audio, status FROM items "
+                "WHERE session_id = ? ORDER BY q",
+                (session_id,),
+            ).fetchall()
+            kept = [int(r["q"]) for r in rows if r["has_audio"]]
+            dropped = [int(r["q"]) for r in rows if not r["has_audio"]]
+            if not kept:
+                raise SessionError("chưa ghi câu nào để nộp")
+            if not dropped:
+                raise SessionError("đã ghi đủ các câu, nộp bài như bình thường")
+            snapshot = self.exam_snapshot(session_id)
+            snapshot["questions"] = kept
+            now = _now()
+            done = all(r["status"] == "analyzed" for r in rows if r["has_audio"])
+            # The file first: if it cannot be written (a virus scanner on Windows may hold it)
+            # nothing is committed yet and the learner can press the button again.
+            write_json_atomic(folder / "exam.json", snapshot)
+            with conn:
+                for q in dropped:
+                    conn.execute(
+                        "DELETE FROM items WHERE session_id = ? AND q = ?", (session_id, q)
+                    )
+                    conn.execute(
+                        "DELETE FROM speaking_self_checks WHERE session_id = ? AND q = ?",
+                        (session_id, q),
+                    )
+                conn.execute(
+                    "UPDATE sessions SET completed_at = ?, updated_at = ?, "
+                    "status = CASE WHEN ? AND status = 'recorded' THEN 'analyzed' ELSE status END, "
+                    "analyzed_at = CASE WHEN ? AND status = 'recorded' THEN ? ELSE analyzed_at END "
+                    "WHERE id = ?",
+                    (now, now, int(done), int(done), now, session_id),
+                )
+        finally:
+            conn.close()
+        return {"questions": kept, "dropped": dropped}
 
     # --- read ---------------------------------------------------------------------------
 

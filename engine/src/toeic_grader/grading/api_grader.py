@@ -543,7 +543,7 @@ class ApiGrader:
 
         def grade_one(q: int) -> tuple[bool, list[str], Usage]:
             task = STANDARD[q].task
-            pics = image_files(snapshot, q, folder)
+            pics = image_files(snapshot, q, folder, sessions=self.sessions, session_id=sid)
             prompt = prompt_materials(snapshot, q)
             if not pics and task == "describe_picture":
                 prompt["image_note"] = (

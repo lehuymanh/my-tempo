@@ -6,9 +6,13 @@ test packs are copies of the user's own video and never go into the repository.
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
 import json
+import os
 import re
 import shutil
+import time
 import wave
 from pathlib import Path
 from typing import Any
@@ -17,7 +21,7 @@ import numpy as np
 
 from toeic_grader.exams.common import ExamError, ValidationReport
 from toeic_grader.exams.manifest import MANIFEST_NAME, validate_pack
-from toeic_grader.exams.timing import timing_path_for
+from toeic_grader.exams.timing import timing_path_for, video_title
 from toeic_grader.exams.timings import STANDARD
 
 SAMPLE_RATE = 16000
@@ -31,18 +35,85 @@ def assets_dir(video: Path) -> Path:
     return video.parent / f"{video.stem}_assets"
 
 
+# Picture files: "q3-1a2b3c4d.png" (8 hex of the content, a new file for every capture), the
+# uncropped "q3_full.png", and the older "q3.png" that exams made before keep using.
+FRAME_NAME = re.compile(r"^q(3|4|8)(-[0-9a-f]{8}|_full)?\.png$")
+_HASHED_NAME = re.compile(r"^q(?:3|4|8)-[0-9a-f]{8}\.png$")
+STALE_FRAME_S = 30 * 24 * 3600  # the marker page keeps an unsaved draft (and its pictures) for days
+
+
+def frame_file(video: Path, q: int, image: str | None) -> Path | None:
+    """The picture file `image` (a path as stored in the timing file) names for question `q`,
+    or None when it is not a plain picture name of this video's assets folder for that question."""
+    if not isinstance(image, str) or not image or "\\" in image or "\x00" in image:
+        return None
+    parts = image.split("/")
+    if len(parts) == 2 and parts[0] == assets_dir(video).name:
+        parts = parts[1:]
+    if len(parts) != 1:
+        return None
+    match = FRAME_NAME.match(parts[0])
+    if match is None or int(match.group(1)) != q:
+        return None
+    return assets_dir(video) / parts[0]
+
+
 def save_frame(video: Path, q: int, png: bytes, *, full: bool = False) -> str:
-    """Store a captured frame; returns its path relative to the video's folder. `full` stores
-    the uncropped frame next to an automatic crop (q{n}_full.png)."""
+    """Store a captured frame; returns its path relative to the video's folder. Every capture is a
+    new file named by its content (q{n}-<8 hex>.png), so an earlier picture is never overwritten
+    and "undo" can bring it back. `full` stores the uncropped frame next to an automatic crop
+    (q{n}_full.png)."""
     if q not in FRAME_QUESTIONS:
         raise ExamError("chỉ chụp ảnh cho câu 3, 4 (tranh) và câu 8 (tài liệu)")
     if not png.startswith(PNG_MAGIC) or len(png) > MAX_FRAME_BYTES:
         raise ExamError("ảnh chụp phải là PNG nhỏ hơn 8 MB")
     folder = assets_dir(video)
     folder.mkdir(exist_ok=True)
-    name = f"q{q}_full.png" if full else f"q{q}.png"
-    (folder / name).write_bytes(png)
+    name = f"q{q}_full.png" if full else f"q{q}-{hashlib.sha256(png).hexdigest()[:8]}.png"
+    target = folder / name
+    if not full and target.is_file():
+        with contextlib.suppress(OSError):
+            os.utime(target)  # the same picture again: counts as new for the clean-up
+    else:
+        target.write_bytes(png)
     return f"{folder.name}/{name}"
+
+
+def clean_old_frames(video: Path) -> int:
+    """Remove pictures (new name pattern only) that no saved timing file names and that are older
+    than 30 days. Younger ones may still belong to a page's unsaved draft or undo list. Returns how
+    many files were removed; never raises."""
+    folder = assets_dir(video)
+    if not folder.is_dir():
+        return 0
+    try:
+        data = json.loads(timing_path_for(video).read_text("utf-8"))
+        items = data.get("items") if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return 0  # no readable timing file: do not guess what is in use
+    if not isinstance(items, list):
+        return 0
+    used = set()
+    for item in items:
+        image = item.get("image") if isinstance(item, dict) else None
+        if isinstance(image, str):
+            used.add(image.rsplit("/", 1)[-1])
+    removed = 0
+    cutoff = time.time() - STALE_FRAME_S
+    try:
+        files = list(folder.iterdir())
+    except OSError:
+        return 0
+    for path in files:
+        if not _HASHED_NAME.match(path.name) or path.name in used:
+            continue
+        try:
+            if path.is_file() and path.stat().st_mtime < cutoff:
+                path.unlink()
+                removed += 1
+        except OSError:
+            continue
+    return removed
 
 
 def extract_audio(video: Path, start: float, end: float) -> np.ndarray:
@@ -151,13 +222,13 @@ def export_pack(video: Path, exams_dir: Path) -> tuple[Path, ValidationReport]:
         item = items_by_q[q]
         text = item.get("text") or {}
         if spec.task == "read_aloud" and not text.get("reference_text"):
-            missing.append(f"câu {q}: thiếu đoạn văn (reference_text)")
+            missing.append(f"câu {q}: chưa có đoạn văn để đọc")
         if spec.task == "describe_picture" and not item.get("image"):
             missing.append(f"câu {q}: chưa chụp ảnh tranh")
         if spec.task in ("respond_questions", "respond_info", "express_opinion") and not text.get(
             "question_text"
         ):
-            missing.append(f"câu {q}: thiếu câu hỏi (question_text)")
+            missing.append(f"câu {q}: chưa có câu hỏi")
     if not items_by_q[8].get("image"):
         missing.append("câu 8: chưa chụp ảnh tài liệu")
     if missing:
@@ -167,9 +238,9 @@ def export_pack(video: Path, exams_dir: Path) -> tuple[Path, ValidationReport]:
         raise ExamError("Chưa đủ nội dung để xuất gói đề", report)
 
     target = exams_dir / _pack_id(video.stem)
-    tmp = target.with_name(target.name + ".tmp")
-    if tmp.exists():
-        shutil.rmtree(tmp)
+    tmp = target.with_name(f".{target.name}.new")  # dot folders are skipped by the exam list
+    old = target.with_name(f".{target.name}.old")
+    _recover_pack(target, old, tmp)
     tmp.mkdir(parents=True)
     out_items: list[dict[str, Any]] = []
     for q, spec in STANDARD.items():
@@ -200,7 +271,8 @@ def export_pack(video: Path, exams_dir: Path) -> tuple[Path, ValidationReport]:
         out_items.append(entry)
     manifest = {
         "test_id": target.name,
-        "title": f"{timing.get('title') or video.stem} (gói đề từ video)",
+        "title": kept_pack_title(target)
+        or f"{timing.get('title') or video_title(video)} (gói đề từ video)",
         "items": out_items,
     }
     (tmp / MANIFEST_NAME).write_text(json.dumps(manifest, ensure_ascii=False, indent=2), "utf-8")
@@ -208,7 +280,58 @@ def export_pack(video: Path, exams_dir: Path) -> tuple[Path, ValidationReport]:
     if not report.ok:
         shutil.rmtree(tmp)
         raise ExamError("Gói đề xuất ra không hợp lệ", report)
-    if target.exists():
-        shutil.rmtree(target)
-    tmp.rename(target)
+    _swap_in(tmp, target, old)
     return target, report
+
+
+def kept_pack_title(target: Path) -> str | None:
+    """The title of the pack an earlier export left at `target`, so exporting again does not
+    take back the name the learner gave it. None when there is no such pack."""
+    try:
+        data = json.loads((target / MANIFEST_NAME).read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+    title = data.get("title") if isinstance(data, dict) else None
+    return title.strip() if isinstance(title, str) and title.strip() else None
+
+
+def _recover_pack(target: Path, old: Path, tmp: Path) -> None:
+    """Before a new export: put back an old pack a failed export had moved aside, and drop what
+    earlier failed exports left (also the "<name>.tmp" folder older versions used)."""
+    if old.exists() and not target.exists():
+        with contextlib.suppress(OSError):
+            old.rename(target)
+    legacy = target.with_name(target.name + ".tmp")
+    for leftover in (tmp, old, legacy):
+        if leftover.exists():
+            shutil.rmtree(leftover, ignore_errors=True)
+
+
+def _swap_in(tmp: Path, target: Path, old: Path) -> None:
+    """Put the finished pack `tmp` in place of `target` without ever losing the old one: the old
+    folder is moved aside, the new one renamed in, and only then is the old one removed. A step
+    that fails (a file held open on Windows) puts the old pack back."""
+    held = ExamError(
+        "Không thay được gói đề cũ vì có chương trình khác đang mở một tệp trong đó. "
+        "Gói cũ vẫn còn nguyên: đóng chương trình đó rồi xuất lại."
+    )
+    if not target.exists():
+        try:
+            tmp.rename(target)
+        except OSError as exc:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise held from exc
+        return
+    try:
+        target.rename(old)
+    except OSError as exc:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise held from exc
+    try:
+        tmp.rename(target)
+    except OSError as exc:
+        with contextlib.suppress(OSError):
+            old.rename(target)  # put the old pack back
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise held from exc
+    shutil.rmtree(old, ignore_errors=True)  # a file still held: the next export cleans up
