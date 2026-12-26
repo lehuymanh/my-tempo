@@ -192,7 +192,7 @@
     st.targetWriting = cleanSWTarget(st.targetWriting, d.targetWriting);
     if (!MOTION_MODES.includes(st.motion)) st.motion = d.motion;
     const lv = obj(st.linhVat);
-    const anToi = typeof lv.anToi === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(lv.anToi) && !Number.isNaN(Date.parse(lv.anToi)) && new Date(lv.anToi).toISOString().slice(0, 10) === lv.anToi ? lv.anToi : '';
+    const anToi = typeof lv.anToi === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(lv.anToi) && Number(lv.anToi.slice(0, 4)) >= 1970 && !Number.isNaN(Date.parse(lv.anToi)) && new Date(lv.anToi).toISOString().slice(0, 10) === lv.anToi ? lv.anToi : '';
     st.linhVat = {
       bat: bool(lv.bat, d.linhVat.bat),
       con: LINH_VAT_CON.includes(lv.con) ? lv.con : d.linhVat.con,

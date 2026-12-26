@@ -161,7 +161,9 @@
   function bindMenus() {
     document.addEventListener('click', (e) => {
       const toggle = e.target.closest('[data-menu-toggle]');
-      document.querySelectorAll('.menu').forEach((m) => {
+      // Menu chuột phải của linh vật tự đóng (Esc, bấm ngoài, tiêu điểm đi nơi khác); chạm giữ trên cảm ứng sinh click giả ngay
+      // lúc nhấc ngón nên ở đây không được ẩn nó.
+      document.querySelectorAll('.menu:not(.linh-vat__menu)').forEach((m) => {
         if (!toggle || m.id !== toggle.getAttribute('aria-controls')) { m.hidden = true; }
       });
       document.querySelectorAll('[data-menu-toggle]').forEach((t) => {

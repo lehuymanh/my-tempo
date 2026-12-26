@@ -41,12 +41,15 @@
 
   // ---------- Nạp hình và CSS của từng con khi cần (script cổ điển: chạy được ở file://, không fetch) ----------
   const dangNap = Object.create(null);
+  const hong = Object.create(null);              // mã con → lúc nạp lỗi gần nhất: không thử lại mỗi lần đổi trang/cài đặt
+  const THU_LAI_MS = 5 * 60 * 1000;
 
   /** Nạp assets/linh-vat/con/<ma>.css và .js (một lần), trả hình SVG; lỗi thì null (con vật chỉ không hiện, app vẫn chạy). */
   function napCon(ma) {
     if (!LV.conOf(ma)) return Promise.resolve(null);
     if (TA.hinhLinhVat && TA.hinhLinhVat[ma]) return Promise.resolve(TA.hinhLinhVat[ma]);
     if (dangNap[ma]) return dangNap[ma];
+    if (hong[ma] && Date.now() - hong[ma] < THU_LAI_MS) return Promise.resolve(null);   // vừa lỗi: vài phút sau mới thử lại
     dangNap[ma] = new Promise((xong) => {
       try {
         if (!document.getElementById(`lv-css-${ma}`)) {
@@ -58,10 +61,10 @@
         }
         const s = document.createElement('script');
         s.src = `${DIR}con/${ma}.js`;
-        s.onload = () => xong((TA.hinhLinhVat && TA.hinhLinhVat[ma]) || null);
-        s.onerror = () => { delete dangNap[ma]; s.remove(); xong(null); };
+        s.onload = () => { delete hong[ma]; xong((TA.hinhLinhVat && TA.hinhLinhVat[ma]) || null); };
+        s.onerror = () => { delete dangNap[ma]; hong[ma] = Date.now(); s.remove(); xong(null); };
         document.head.appendChild(s);
-      } catch { delete dangNap[ma]; xong(null); }
+      } catch { delete dangNap[ma]; hong[ma] = Date.now(); xong(null); }
     });
     return dangNap[ma];
   }
@@ -104,6 +107,8 @@
   let raf = 0;
   let tm = 0;
   let tmNgu = 0;
+  let tmKiem = 0;          // hẹn kiểm lại chỗ đứng sau khi trang vẽ lại
+  let tmDem = 0;           // hẹn qua nửa đêm cho "Ẩn tới ngày mai"
   let truoc = 0;
   let gio = 0;
   let gan = '';
@@ -197,6 +202,64 @@
     return true;
   }
 
+  /**
+   * Chỗ người học thả (hoặc chỗ tự đứng) không được che nút tra từ .mw-fab: vùng bắt chuột của con vật nằm trên nút nên bấm nút
+   * thành bấm con vật. Đè lên nút thì dạt ngang sang trái, sát mép nút. true = đã dạt.
+   */
+  function tranhNutTra() {
+    const f = document.querySelector('.mw-fab');
+    if (!f || f.hidden || !ui.co) return false;
+    const r = f.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    const c = ui.co;
+    const lech = LV.lechKhoiNut({ x: P.x, y: P.y }, c, { x1: r.left, y1: r.top, x2: r.right, y2: r.bottom });
+    if (!lech) return false;
+    P.x = Math.max(c * 0.3, Math.min(rongKhung() - c * 0.3, lech.x));
+    if (P.the) P.lech = P.x - P.the.getBoundingClientRect().left;
+    ve();
+    return true;
+  }
+
+  /**
+   * Trang vẽ lại (lật thẻ, mở phần mới, đổi kích cỡ) có thể đặt nút bấm ngay dưới con vật đang đứng yên: tự chọn chỗ chỉ kiểm lúc
+   * chọn đích, không kiểm chỗ đang đứng. Gọi sau mỗi lần trang đổi: đang đè lên nút thì dời sang chỗ trống gần nhất (đi, nhảy hoặc,
+   * khi không đi lại được, đặt thẳng). Con vật người học thả hoặc cho ngồi yên (P.ngoi) giữ nguyên chỗ, chỉ tránh nút tra từ.
+   */
+  function henKiem() {
+    clearTimeout(tmKiem);
+    tmKiem = setTimeout(kiemChoDau, 150);
+  }
+  function kiemChoDau() {
+    tmKiem = 0;
+    if (!ui.on || keo || ui.nap || ['cam', 'bay', 'lay-da'].includes(P.viec)) return;
+    if (tranhNutTra() && P.ngoi) ghiViTri({ x: P.x / rongKhung(), y: P.y / caoKhung(), ngoi: true });
+    if (P.ngoi || P.viec === 'di') return;
+    const c = ui.co;
+    if (libre(P.x, P.y, c)) return;
+    const meps = dsMep();
+    const cho = LV.chonChoTrong(meps, P, (m, x) => libre(x, m.y, c));
+    if (!cho) return;
+    const cungMep = Math.abs(cho.y - P.y) < 3;
+    if (che().diLai && !tinh() && cungMep) {
+      P.di = cho.x;
+      P.huong = cho.x < P.x ? -1 : 1;
+      P.viec = 'di';
+      P.b0 = performance.now(); gio = P.b0;
+      clearTimeout(tm); tm = 0;
+      dang('hop');
+      batLoop();
+    } else if (che().diLai && che().roi && !tinh()) {
+      gio = performance.now();
+      batDauNhay(cho, meps);
+    } else {
+      P.x = cho.x;
+      datLenMep(cho.mep);
+      P.vx = 0; P.vy = 0;
+      ve();
+      tranhNutTra();
+    }
+  }
+
   function datLenMep(m) {
     P.the = m && m.el ? m.el : null;
     if (P.the) P.lech = P.x - P.the.getBoundingClientRect().left;
@@ -209,6 +272,7 @@
     datLenMep(LV.mepDuoi(dsMep(), P.x, P.y));
     P.vx = 0; P.vy = 0;
     ve();
+    tranhNutTra();
   }
   /** Thẻ đang đậu không còn (đổi trang, ra khỏi màn hình): rơi êm xuống mép khác, không giật về góc. */
   function roi() {
@@ -226,10 +290,37 @@
       dung(600);
     }
   }
+  /**
+   * Mép đang đi, đo tối đa mỗi 100 ms: hình SVG đang chạy hoạt ảnh làm bố cục bẩn, nên mỗi lần đọc getBoundingClientRect trong
+   * vòng khung hình là một lần tính lại bố cục (đo được ~30 lần/giây lúc đi dạo). theoDoi() xoá bộ nhớ này khi trang cuộn/đổi.
+   * → { m: mép, trai: mép trái thật của thẻ, khuat: thẻ đã ra khỏi màn hình }.
+   */
+  let mepDiNho = null;
+  function mepDangDi() {
+    const t = performance.now();
+    if (mepDiNho && mepDiNho.el === P.the && t - mepDiNho.t < 100) return mepDiNho;
+    let k;
+    if (P.the && P.the.isConnected) {
+      const r = P.the.getBoundingClientRect();
+      const w = rongKhung();
+      k = { m: { x1: Math.max(6, r.left + 4), x2: Math.min(w - 6, r.right - 4), y: r.top + 1, el: P.the }, trai: r.left, khuat: theKhuat(r) };
+    } else if (P.the) {
+      k = { m: mepHienTai(), trai: 0, khuat: true };
+    } else {
+      k = { m: mepHienTai(), trai: 0, khuat: false };
+    }
+    mepDiNho = { ...k, el: P.the, t };
+    return mepDiNho;
+  }
+
+  /** Thẻ (khung r) đã trôi ra khỏi màn hình hoặc quá bé để đứng: con vật phải rời thẻ. */
+  const theKhuat = (r) => r.width < 100 || r.top < dauTrang() + 2 || r.top > sanY() - 30 || r.bottom < 30;
   /** Theo thẻ khi trang cuộn, đổi kích cỡ, vẽ lại. Không bám vào vòng requestAnimationFrame: ngồi yên vẫn theo được. */
   function theoDoi() {
-    if (!ui.on || ui.nap || P.viec === 'bay' || P.viec === 'cam' || P.viec === 'lay-da' || P.viec === 'di') return;
+    if (!ui.on || ui.nap || P.viec === 'bay' || P.viec === 'cam' || P.viec === 'lay-da') return;
+    mepDiNho = null;
     const c = ui.co;
+    if (P.viec === 'di' && !P.the) return;      // đang đi trên mép dưới khung: buoc() lo toạ độ
     if (!P.the) {
       const y = sanY();
       const x = Math.max(c * 0.3, Math.min(rongKhung() - c * 0.3, P.x));
@@ -238,7 +329,8 @@
     }
     if (!P.the.isConnected) { roi(); return; }
     const r = P.the.getBoundingClientRect();
-    if (r.width < 100 || r.top < dauTrang() + 2 || r.top > sanY() - 30 || r.bottom < 30) { roi(); return; }
+    if (theKhuat(r)) { roi(); return; }
+    if (P.viec === 'di') return;                // đang đi: buoc() lo toạ độ ngang, ở đây chỉ kiểm thẻ còn trong màn hình
     P.x = Math.min(r.right - 6, Math.max(r.left + 6, r.left + P.lech));
     P.y = r.top + 1;
     ve();
@@ -306,19 +398,25 @@
     } else if (v === 'nhay') {
       const cho = LV.chonCho(meps, P, Math.random, (m, x) => libre(x, m.y, c));
       if (!cho) { dang('idle'); hen(1200 + Math.random() * 1800); return; }
-      const j = LV.nhay(P, cho);
-      P.vx = j.vx; P.vy = j.vy;
-      P.huong = j.vx < 0 ? -1 : 1;
-      P.the = null;
-      P.meps = meps; P.mepAt = gio;
-      P.viec = 'lay-da';
-      P.het = gio + 150;
-      P.tha = false;
-      dang('land');
-      batLoop();
+      batDauNhay(cho, meps);
     } else if (v === 'mung') { dang('cheer'); hen(2100); }
     else if (v === 'ngu') { dang('sleep'); hen(5200); }
     else { dang('idle'); hen(1800 + Math.random() * 2600); }
+  }
+
+  /** Nhảy sang chỗ đậu `cho` (từ LV.chonCho / LV.chonChoTrong): ngồi xuống lấy đà 150 ms rồi bay. */
+  function batDauNhay(cho, meps) {
+    const j = LV.nhay(P, cho);
+    P.vx = j.vx; P.vy = j.vy;
+    P.huong = j.vx < 0 ? -1 : 1;
+    P.the = null;
+    P.meps = meps; P.mepAt = gio;
+    P.viec = 'lay-da';
+    P.het = gio + 150;
+    P.tha = false;
+    clearTimeout(tm); tm = 0;
+    dang('land');
+    batLoop();
   }
 
   function buoc(dt) {
@@ -332,13 +430,14 @@
     }
     P.goc += (0 - P.goc) * Math.min(1, dt * 14);
     if (P.viec === 'di') {
-      if (P.the && !P.the.isConnected) { roi(); return; }
-      const m = mepHienTai();
+      const k = mepDangDi();
+      if (k.khuat) { roi(); return; }   // thẻ trôi khỏi màn hình lúc đang đi
+      const m = k.m;
       const p = (((gio - P.b0) / 520) % 1 + 1) % 1;
       const v = p > 0.22 && p < 0.8 ? 205 : 18;     // chỉ dời ngang lúc bay (22 % đến 80 % chu kỳ) để chân không trượt
       P.x += P.huong * v * (c / 116) * dt;
       P.y = m.y;
-      if (P.the) P.lech = P.x - P.the.getBoundingClientRect().left;
+      if (P.the) P.lech = P.x - k.trai;
       const het = (P.di - P.x) * P.huong <= 0 || P.x < m.x1 + 16 || P.x > m.x2 - 16;
       if ((tinh() || het) && (p < 0.1 || p > 0.85)) { dang('idle'); dung(900 + Math.random() * 2600); }
     } else if (P.viec === 'lay-da') {
@@ -360,6 +459,7 @@
     dang('land');
     const lamTha = P.tha;
     P.tha = false;
+    tranhNutTra();
     if (lamTha) {
       if (r.manh) keu('dap', 0.55);
       P.ngoi = true;
@@ -420,6 +520,9 @@
   function onDown(e) {
     if (e.button && e.button !== 0) return;
     dongMenu();
+    // Đang đi thì đứng lại dưới ngón tay: chạm giữ 560 ms mà con vật bỏ đi thì menu mở sai chỗ và click giả rơi vào trang
+    clearTimeout(tm); tm = 0;
+    if (P.viec === 'di') { P.viec = 'dung'; dang('idle'); }
     try { ui.bat.setPointerCapture(e.pointerId); } catch { /* bỏ qua */ }
     keo = { id: e.pointerId, x: e.clientX, y: e.clientY, px: P.x, py: P.y, lx: e.clientX, ly: e.clientY, t: performance.now(), vx: 0, vy: 0, cam: false, menu: false };
     if (e.pointerType !== 'mouse') {
@@ -461,7 +564,12 @@
     keo = null;
     try { ui.bat.releasePointerCapture(k.id); } catch { /* bỏ qua */ }
     ui.root.classList.remove('is-dragging');
-    if (k.menu) return;
+    if (k.menu) {
+      // Nhấc ngón sau chạm giữ: trình duyệt phát mousedown/click giả và chuyển tiêu điểm; không để chúng đóng menu vừa mở
+      boQuaTieuDiem = performance.now() + 600;
+      if (P.viec === 'dung') hen(1500);
+      return;
+    }
     if (k.cam) {
       P.ngu = false;
       P.ngoi = true;
@@ -492,6 +600,7 @@
 
   // ---------- Menu chuột phải (kiểu .menu của app) ----------
   let truocMenu = null;
+  let boQuaTieuDiem = 0;   // tới lúc này thì mọi lần đổi tiêu điểm là do chạm giữ (cảm ứng), chưa phải người học đi nơi khác
   function buildMenu() {
     if (ui.menu) return ui.menu;
     ui.menu = buildEl('div', 'menu linh-vat__menu', { role: 'menu', 'aria-label': 'Linh vật', hidden: '' });
@@ -513,6 +622,7 @@
     truocMenu = document.activeElement;
     m.innerHTML = LV.menuMuc(P.ngoi).map((it) => `<button type="button" class="menu__item" role="menuitem" data-lv-menu="${it.id}">${it.nhan}</button>`).join('');
     m.hidden = false;
+    boQuaTieuDiem = 0;
     const w = m.offsetWidth;
     const h = m.offsetHeight;
     m.style.left = `${Math.max(8, Math.min(x, rongKhung() - w - 8))}px`;
@@ -520,6 +630,15 @@
     document.addEventListener('pointerdown', ngoaiMenu, true);
     const dau = m.querySelector('.menu__item');
     if (dau) dau.focus({ preventScroll: true });
+    document.addEventListener('focusin', ngoaiTieuDiem, true);
+  }
+  /** Bảng lệnh, hộp thoại mở ra (lấy tiêu điểm) thì menu linh vật đóng, không nằm chờ phía sau. */
+  function ngoaiTieuDiem(e) {
+    if (!ui.menu || ui.menu.hidden) return;
+    const t = e.target;
+    if (performance.now() < boQuaTieuDiem) return;
+    if (t && t.closest && (ui.menu.contains(t) || t.closest('.linh-vat'))) return;
+    dongMenu({ tra: false });
   }
   function ngoaiMenu(e) {
     if (ui.menu && !ui.menu.contains(e.target)) dongMenu({ tra: false });
@@ -528,6 +647,7 @@
     if (!ui.menu || ui.menu.hidden) return;
     ui.menu.hidden = true;
     document.removeEventListener('pointerdown', ngoaiMenu, true);
+    document.removeEventListener('focusin', ngoaiTieuDiem, true);
     const t = truocMenu;
     truocMenu = null;
     if (tra && t && t.isConnected && typeof t.focus === 'function') { try { t.focus({ preventScroll: true }); } catch { /* bỏ qua */ } }
@@ -584,8 +704,10 @@
   }
 
   function an() {
+    ++ui.nap;                                   // huỷ lần nạp hình đang chờ: nạp xong cũng không được hiện lại (tắt, ẩn, vào phòng thi)
     if (!ui.on) return;
     ui.on = false;
+    clearTimeout(tmKiem); tmKiem = 0;
     clearTimeout(tm); tm = 0;
     clearTimeout(tmNgu); tmNgu = 0;
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -602,6 +724,7 @@
     if (!st) return;
     const c = cai();
     ganQuanSat(c.bat);
+    henNuaDem(c);
     if (!LV.dangHien(c) || khoaThi()) { an(); return; }
     dung_();
     const lanNap = ++ui.nap;
@@ -611,6 +734,7 @@
         if (lanNap !== ui.nap) return;
         if (!svg) { an(); return; }
         ui.nap = 0;
+        if (!LV.dangHien(cai()) || khoaThi()) return;   // trong lúc chờ nạp, cài đặt hoặc hoàn cảnh đã đổi
         ui.ma = c.con;
         ui.lat.innerHTML = svg;
         ui.svg = ui.lat.querySelector('svg');
@@ -618,7 +742,17 @@
         hienRa(c);
       });
     } else if (!ui.on) { ui.nap = 0; hienRa(c); }
-    else { ui.nap = 0; doiCo(); doiMuc(); }
+    else { ui.nap = 0; doiCo(); doiMuc(); henKiem(); }
+  }
+
+  /** "Ẩn tới ngày mai" hết hiệu lực lúc 00:00 dù Nhịp mở xuyên đêm và không có sự kiện nào: hẹn đúng nửa đêm để hiện lại. */
+  function henNuaDem(c) {
+    clearTimeout(tmDem);
+    tmDem = 0;
+    if (!c.bat || !LV.dangAn(c)) return;
+    const n = new Date();
+    const ms = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 1).getTime() - n.getTime();
+    tmDem = setTimeout(() => { tmDem = 0; capNhat(); }, Math.max(1000, Math.min(ms, 2147483000)));
   }
 
   function doiCo() {
@@ -711,7 +845,7 @@
   function gan_() {
     if (daGan) return;
     daGan = true;
-    const sau = () => { if (ui.on) theoDoi(); };
+    const sau = () => { if (ui.on) { theoDoi(); henKiem(); } };
     window.addEventListener('scroll', sau, { capture: true, passive: true });
     window.addEventListener('resize', () => { dongMenu(); capNhat(); sau(); });
     document.addEventListener('focusout', () => setTimeout(tiepTuc, 0));

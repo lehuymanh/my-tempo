@@ -69,7 +69,32 @@ vào linh vật". Đủ tám con vật; mở đầu là Két.
 - Dễ: người học có bạn đồng hành vui mắt, tắt được trong một cú bấm, không ảnh hưởng thi.
 - Khó hơn: thêm một lớp luôn có mặt trên mọi trang; mọi trang mới có phần tử `fixed` ở góc dưới phải cần nhớ rằng con vật có thể
   ngồi cạnh (nó tránh phần tử bấm được khi tự chọn chỗ).
-- Phải theo dõi: số tệp trong gói (`assets/linh-vat`), CPU lúc ngồi yên (test thực tế: 0 lần `requestAnimationFrame` trong 6 giây).
+- Phải theo dõi: số tệp trong gói (`assets/linh-vat`), CPU lúc ngồi yên (0 lần `requestAnimationFrame` trong 6 giây, khoảng 0,6 % một lõi) và lúc đi dạo (xem "Soát lần hai").
+
+## Soát lần hai: các luật bổ sung
+
+- **Chỗ đang đứng cũng được kiểm.** Trước đây chỉ chỗ *tự chọn* được kiểm (không đè nút bấm, ô nhập). Con vật đã đứng sẵn mà trang vẽ
+  lại (lật thẻ ôn từ vựng làm hiện nút chấm điểm, mở phòng luyện, đổi cỡ cửa sổ) thì không ai kiểm lại. Nay mỗi lần trang đổi
+  (`route:change`, `store:change`, `MutationObserver` của `#app-main`, cuộn, đổi cỡ) hẹn `kiemChoDau()`: đang đè lên phần tử bấm được
+  thì tới chỗ trống gần nhất (`TA.linhVat.chonChoTrong`; đi bộ nếu cùng mép, nhảy nếu khác mép, đặt thẳng khi Nhẹ/Tắt hoặc cửa sổ hẹp).
+  Chỗ người học tự thả hoặc cho "Ngồi yên ở đây" (`P.ngoi`) giữ nguyên.
+- **Nút tra từ `.mw-fab` luôn được tránh**, kể cả chỗ người học thả hoặc chỗ đã nhớ: vùng bắt chuột con vật nằm trên nút nên bấm nút là
+  bấm con vật. Đè lên thì dạt sang trái sát mép nút (`TA.linhVat.lechKhoiNut`).
+- **Thẻ trôi khỏi màn hình lúc đang đi** (cuộn) thì rơi ngay như lúc đứng; trước đây nhánh `di` bỏ qua phép kiểm này.
+- **Menu chuột phải** dùng class `menu linh-vat__menu`; `bindMenus()` (js/app.js) bỏ qua nó (`.menu:not(.linh-vat__menu)`), vì chạm giữ trên
+  cảm ứng sinh click giả lúc nhấc ngón làm menu đóng ngay. Menu cũng đóng khi bảng lệnh hoặc hộp thoại lấy tiêu điểm. Chạm vào con vật
+  thì nó đứng lại dưới ngón tay.
+- **"Ẩn tới ngày mai"** hẹn đúng 00:00 (`henNuaDem`) để hiện lại dù Nhịp mở xuyên đêm. `anToi` chỉ nhận năm từ 1970 ở cả
+  `js/core/store.js` và `TA.linhVat.sach` (trước đó năm 0 đến 99 hai bản hiểu khác nhau).
+- **Nạp hình:** `an()` huỷ lần nạp đang chờ (tắt hoặc vào phòng thi lúc tệp đang nạp thì xong cũng không hiện lại); tệp hình lỗi chỉ
+  thử lại sau 5 phút, không thử lại mỗi lần đổi trang.
+- **CPU (đo bằng CDP `Performance.getMetrics`, Chromium không GPU, 1366 x 768).** Con vật ngồi yên (hình ở dáng đứng, hoạt ảnh thở và chớp mắt
+  chạy, không còn `requestAnimationFrame`) tốn khoảng 6 ms CPU mỗi giây (0,6 % một lõi), không phải 16 %. Phần tốn nằm ở lúc đi và
+  nhảy: hoạt ảnh SVG chạy trên luồng chính, trung bình khoảng 1,0 đến 2,0 giây trên 15 giây (7 đến 14 %) khi đi dạo tự do, dao động theo
+  tỉ lệ thời gian đi so với đứng. Vòng khung hình từng đọc `getBoundingClientRect` ba lần mỗi khung hình (hình SVG đang chạy hoạt ảnh
+  làm bố cục bẩn nên mỗi lần đọc là một lần tính lại): nay đo thẻ tối đa mỗi 100 ms (1.500 lần xuống khoảng 300 lần trên 15 giây). Số đo
+  tổng không đổi đáng kể vì chi phí chính là vẽ hoạt ảnh; muốn hạ nữa phải giảm số phần tử hoạt hoạ trong từng hình hoặc đi dạo ít
+  hơn. Mức Nhẹ và Tắt gần bằng 0. Đã thử `contain: layout style` trên `.linh-vat`: không giảm (đo được cao hơn), không dùng.
 
 ## Nguồn hình, tiếng, nhạc (cũng ghi ở trang Nguồn và giấy phép, `js/features/credits.js`)
 
