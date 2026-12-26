@@ -612,6 +612,7 @@
             <div class="cloud-backup-box card card--flat card--pad-sm stack" data-cloud-backup>
               ${cloudBackupBody()}
             </div>
+            ${TA.exit && TA.exit.available() ? html`<div class="row-wrap"><button type="button" class="btn" data-exit-open>${TA.icon('power')}Thoát Nhịp</button><span class="small muted">Sao lưu rồi mới tắt Nhịp.</span></div>` : ''}
             <hr style="margin:6px 0">
             <div class="row-wrap">
               ${TA.seed.hasSample(state)

@@ -109,13 +109,17 @@
   }
 
   function khacSheet() {
+    // "Thoát Nhịp" (vạch + nút) luôn là mục cuối: Tìm kiếm của bảng trượt đứng trước nó
+    const all = TA.nav.khacItems();
+    const tail = all.length > 1 && all[all.length - 1].cmd === 'exit' ? all.slice(-2) : [];
+    const row = (i) => (i.sep ? html`<div class="menu__sep"></div>`
+      : i.cmd ? html`<button type="button" class="menu__item" data-close data-sheet-cmd="${i.cmd}" style="padding:12px">${TA.icon(i.icon)}${i.label}</button>`
+        : html`<a class="menu__item" href="${i.href}" data-close style="padding:12px">${TA.icon(i.icon)}${i.label}</a>`);
     TA.ui.panel({
       title: 'Khác',
-      body: html`<nav class="stack-sm" aria-label="Khác">${TA.nav.khacItems().map((i) => (i.sep ? html`<div class="menu__sep"></div>`
-        : i.cmd ? html`<button type="button" class="menu__item" data-close data-sheet-cmd="${i.cmd}" style="padding:12px">${TA.icon(i.icon)}${i.label}</button>`
-          : html`<a class="menu__item" href="${i.href}" data-close style="padding:12px">${TA.icon(i.icon)}${i.label}</a>`))}
+      body: html`<nav class="stack-sm" aria-label="Khác">${all.slice(0, all.length - tail.length).map(row)}
         <div class="menu__sep"></div>
-        <button type="button" class="menu__item" data-close data-sheet-cmd="search" style="padding:12px">${TA.icon('search')}Tìm kiếm</button></nav>`,
+        <button type="button" class="menu__item" data-close data-sheet-cmd="search" style="padding:12px">${TA.icon('search')}Tìm kiếm</button>${tail.map(row)}</nav>`,
       onMount(el) {
         el.querySelectorAll('[data-sheet-cmd]').forEach((b) => b.addEventListener('click', () => {
           const id = b.dataset.sheetCmd;

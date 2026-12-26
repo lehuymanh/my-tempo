@@ -58,6 +58,10 @@
  *   yêu cầu ghi) → { ok, stages, words, files, backup, missing }: kiểm chặt gói (tools/lib/visual-dict-pack.mjs), dựng lại catalog.js từ JSON, giải vào
  *   tai-lieu/.vd-nhap-*, rồi đổi tên: tai-lieu/visual-toeic cũ → tai-lieu/visual-toeic.cu-<YYYYMMDD-HHMMSS> (giữ, không xoá), mới → visual-toeic.
  *   Lỗi: 400 (gói sai), 409 (đang nhập), 413, 507; không đổi gì.
+ * GET|POST /api/exit (nút "Thoát Nhịp", tools/lib/exit.mjs; 404 khi máy chủ không nhận lệnh tắt): GET → { busy: { engine, ai }, exiting };
+ *   POST {force?} → sao lưu bắt buộc (CSDL Nhịp, CSDL Nói & Viết nếu có, thư mục đồng bộ nếu đã đặt) rồi mới tắt bằng đường onShutdown;
+ *   một lượt duy nhất cho mọi lời gọi. Sao lưu trên máy hỏng → 500 { failed } và KHÔNG tắt (force: true thì vẫn tắt); chỉ phần đồng bộ hỏng thì vẫn tắt.
+ *   SSE: exiting, exit-failed, bye { at, files, cloud, title } để mọi cửa sổ Nhịp hiện màn "Nhịp đã tắt".
  * Thiết kế và số đo: docs/ADR-003-nhip-v2.md (quyết định 3).
  */
 import http from 'node:http';
@@ -87,6 +91,7 @@ import { renameAtomicSync } from './lib/fs-atomic.mjs';
 import { tokenCookie, cookieHeaderFor, LEGACY_COOKIE } from './lib/cookie.mjs';
 import { installPackage, sweepStale } from './lib/visual-dict-pack.mjs';
 import { readSyncConfig, writeSyncConfig, validateSyncDir, detectCloudDirs, runCloudBackup, backupErrorReason } from './lib/cloud-backup.mjs';
+import { createExit } from './lib/exit.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_PORT = 5180;
@@ -167,8 +172,9 @@ export const safeName = (s) => {
 // youtubeSetup: { findUv, run } thay cho dò uv và chạy uv thật của POST /api/sw-youtube-setup (test; tools/lib/youtube-setup.mjs)
 // aiCompose: { find, check, timeoutMs, model } thay cho Claude Code thật của nút "Nhờ AI soạn bài" (test; tools/lib/ai-compose.mjs)
 // onShutdown(): có thì POST /api/shutdown (đủ kiểm tra như mọi /api/*) gọi nó sau khi trả lời; main() truyền hàm tắt máy chủ.
+// exitOpts: { closeWindows(title), delayMs } thay cho đóng cửa sổ ứng dụng thật và độ trễ trước khi tắt của /api/exit (test)
 // closeGraceMs: close() chờ các kết nối đang mở tự xong chừng này, quá thì cắt hết (server.closeAllConnections)
-export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null, aiCompose: aiOpts = {}, onShutdown = null, youtubeSetup: ytOpts = {}, closeGraceMs = 5000 } = {}) {
+export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null, aiCompose: aiOpts = {}, onShutdown = null, youtubeSetup: ytOpts = {}, closeGraceMs = 5000, exitOpts = {} } = {}) {
   fs.mkdirSync(path.join(dataDir, 'tep'), { recursive: true });
   const limits = { ...LIMITS, ...(upload.limits || {}) };
   const free = upload.freeSpace || freeSpace;
@@ -280,6 +286,12 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (m !== contentMtime) { contentMtime = m; broadcast('content', { at: Date.now() }); }
   }, 1000);
   watcher.unref();
+
+  const exiter = createExit({
+    h, dataDir, root, engine, aiCompose, aiFind, log, broadcast,
+    endClients: () => { for (const res of clients) { try { res.end(); } catch { /* bỏ qua */ } } clients.clear(); },
+    onShutdown: typeof onShutdown === 'function' ? () => onShutdown('thoat') : null, ...exitOpts,
+  });
 
   // ---------- Tiện ích HTTP ----------
   const send = (res, status, body, headers = {}) => {
@@ -541,6 +553,13 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       send(res, 200, { ok: true });
       setImmediate(() => onShutdown('api'));
       return undefined;
+    }
+    if (p === '/api/exit' && (m === 'GET' || m === 'POST')) {
+      if (typeof onShutdown !== 'function') return fail(res, 404, 'máy chủ này không nhận lệnh tắt');
+      if (m === 'GET') return send(res, 200, await exiter.status());
+      const j = await readJson(req, 64 * 1024);
+      const out = await exiter.run({ force: !!(j && j.force === true) });
+      return send(res, out.status, out.body);
     }
     if (p === '/api/state' && m === 'GET') {
       if (isEmpty(h)) return send(res, 200, { empty: true }, { 'X-Rev': String(currentRev(h)) });
@@ -1244,7 +1263,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       // Đánh dấu chế độ máy chủ cho ứng dụng; cookie mã thông báo chỉ trang này nhận được
       // nhip-root: thư mục dự án, để Cài đặt → Trợ lý AI in cấu hình MCP đúng đường dẫn (chỉ trang cục bộ này thấy)
       const esc = (x) => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-      buf = Buffer.from(buf.toString('utf8').replace(/<head>/i, `<head>\n  <meta name="nhip-server" content="1">\n  <meta name="nhip-root" content="${esc(root)}">`), 'utf8');
+      buf = Buffer.from(buf.toString('utf8').replace(/<head>/i, `<head>\n  <meta name="nhip-server" content="1">\n  <meta name="nhip-root" content="${esc(root)}">${typeof onShutdown === 'function' ? '\n  <meta name="nhip-exit" content="1">' : ''}`), 'utf8');
       headers['Set-Cookie'] = cookieHeader;
       headers['Content-Security-Policy'] = APP_CSP;
       headers['X-Nhip-Server'] = '1';
