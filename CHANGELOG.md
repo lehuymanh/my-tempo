@@ -2,7 +2,7 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
-## [2.10.0] — 2026-12-25
+## [2.10.0] — 2026-12-26
 
 Bản này đổi phòng thi cho giống máy thi thật, thêm nhiều cách luyện và xem lại đề, đổi sang phông Be Vietnam Pro, và sửa hơn 150 lỗi tìm được khi thử từng trang trên máy Windows thật.
 

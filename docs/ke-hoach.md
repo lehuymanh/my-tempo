@@ -3,7 +3,7 @@
 Đây là kế hoạch hiện hành duy nhất của Nhịp. Các kế hoạch cũ (v3 đến v7, P5, P6, kế hoạch của TOEIC Grader trước khi gộp, các prompt bàn giao) nằm ở `docs/luu-tru/` và `engine/docs/luu-tru/`, chỉ để tra lịch sử, không làm theo.
 
 - **Ngày lập:** 2026-12-16, sau bản phát hành `2.4.0` (2026-12-13).
-- **Bản sắp tới:** `2.10.0` (mục `2.10.0` của `CHANGELOG.md`), chờ người học duyệt; bản mới nhất đã phát hành là `2.9.0`.
+- **Bản mới nhất:** `2.10.0` (26/12/2026, tag `v2.10.0`, mục `2.10.0` của `CHANGELOG.md`). Bản sắp tới: chưa đặt số.
 - **Vì sao có kế hoạch mới:** các bản `2.3.0` đến `2.4.0` có nhiều việc nằm ngoài kế hoạch v7 (trình cài một tệp, sách Oxford, gói đề zip, "Gặp lại trong đề", luyện theo Part), bảng phiên bản trong kế hoạch v7 không còn đúng, và repo có hơn 20 tệp kế hoạch cũ nên không ai biết tệp nào đang dùng.
 - **Cách giữ tệp này đúng:** việc mới chưa có trong kế hoạch thì thêm một dòng vào bảng Trạng thái trước khi làm; PR gộp xong thì sửa cột Trạng thái; phát hành xong thì thêm một dòng vào bảng Phiên bản. Không mở tệp kế hoạch thứ hai.
 
@@ -47,7 +47,7 @@
 | Phát hành | `2.5.0` | #59 | Đã gắn tag `v2.5.0` |
 | Phát hành | `2.8.0` | | Đã phát hành (`v2.8.0`) |
 | Phát hành | `2.9.0` | #76 | Đã phát hành (`v2.9.0`) |
-| Phát hành | `2.10.0` | | Phiên bản và `CHANGELOG.md` đã chuẩn bị; chờ người học thử bộ cài và duyệt rồi gắn tag `v2.10.0` |
+| Phát hành | `2.10.0` | #79 | Người học duyệt gộp và phát hành ngày 26/12 (`v2.10.0`). Còn phải thử trên máy Windows thật: tự đánh dấu video của năm kênh, chép chính tả với YouTube (kể cả khi mạng đứt) |
 
 ## Phiên bản đã phát hành
 
@@ -66,7 +66,7 @@ Bảng này thay bảng phiên bản trong kế hoạch v7 (bảng đó ghi `2.3
 | `2.5.0` | 2026-12-16 | Sửa lỗi đang hỏng (v8-0); giọng đọc nhanh, nạp Kokoro nhanh hơn (v8-1); Đề & sách, luyện đề (v8-2); Oxford trỏ ảnh lô 0 (v8-3); cài đặt chắc chắn và sửa 4 lỗi bộ cài, CI bộ cài trên nhiều máy (v8-4); điều hướng 5 nhóm (v8-5) | v8 |
 | `2.8.0` | 2026-12-24 | Phiên học đầu cho người mới; "Nhờ AI soạn bài", "Nhờ AI tìm đề"; gỡ bộ 400 từ; gộp hai chặng v8 của `main` | v8 |
 | `2.9.0` | 2026-12-25 | Sửa 43 lỗi từ đợt thử người học mới; sửa mindmap ngay trên sơ đồ; tên dễ hiểu trên màn hình; gói tải về gọn hơn | v8 |
-| `2.10.0` | 2026-12-25 (chờ gắn tag) | Phòng thi giống máy thi thật; lưới câu, sửa lời giải, máy chép lời thoại ở Xem lại; luyện nối tiếp nhiều đề Nói & Viết; Từ điển Hình ảnh bỏ mũi tên thừa; hỏi trước khi mất dữ liệu | v8 |
+| `2.10.0` | 2026-12-26 | Phòng thi giống máy thi thật; lưới câu, sửa lời giải, máy chép lời thoại ở Xem lại; luyện nối tiếp nhiều đề Nói & Viết; Từ điển Hình ảnh bỏ mũi tên thừa; hỏi trước khi mất dữ liệu | v8 |
 
 Ghi chú: gói đề zip và luyện theo Part được gộp trước tag `v2.4.0` nên có trong bản này, dù mục `2.4.0` của `CHANGELOG.md` không ghi riêng.
 
