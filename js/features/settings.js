@@ -565,6 +565,8 @@
           </div>
         </section>
 
+        ${TA.linhVatUI ? TA.linhVatUI.settingsSection(state) : ''}
+
         <section class="settings-section" id="noi-dung">
           <div><h2>Nội dung lớp</h2><p class="muted">Bài học và bài tập do bạn (hoặc agent) thêm vào thư mục <code>content/</code>, được đóng gói thành <code>data/content.js</code> và đồng bộ khi mở ứng dụng.</p></div>
           <div class="stack">
@@ -926,6 +928,7 @@
         if (TA.motion && typeof TA.motion.apply === 'function') TA.motion.apply(mode);
       });
 
+      if (TA.linhVatUI) TA.linhVatUI.mountSettings(root, ctx);
       ctx.on('click', '[data-action="resync"]', () => {
         let r;
         TA.store.update((s) => { r = TA.content.sync(s, window.TA_CONTENT, { force: true }); });

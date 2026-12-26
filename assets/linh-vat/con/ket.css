@@ -1,0 +1,166 @@
+/* Két. Trạng thái khai --ten: keyframes, --x-ten: dáng tĩnh. --t chu kỳ, --d độ trễ; .p một phách, .q bên phải */
+.ket{--o:cubic-bezier(.23,1,.32,1);--t:3.4s;--d:0s;--n:infinite both;--u:calc(var(--b,.46s)*2)}
+.ket .con g{transition:transform .42s var(--o)}
+.ket .j{animation:var(--t) ease-in-out var(--d) var(--n)}
+.ket .q{--d:.04s}.ket .dm{--d:.05s}.ket .dg,.ket .tl{--d:.08s}.ket .wh{--d:.09s}.ket .tr,.ket .q .wh{--d:.13s}
+.ket .treo,.ket .tc{transform-origin:200px 110px}
+.ket .ga,.ket .nen,.ket .lac,.ket .bong{transform-origin:200px 346px}
+.ket .tn,.ket .tm{transform-origin:200px 218px}
+.ket .dau,.ket .dm{transform-origin:200px 226px}
+.ket .cl,.ket .k{transform-origin:172px 314px}
+.ket .wl,.ket .w,.ket .wa{transform-origin:128px 234px}
+.ket .chop,.ket .to{transform-origin:200px 162px}
+.ket .treo{animation-name:var(--treo)}
+.ket .ga{transform:var(--x-ga);animation-name:var(--ga)}
+.ket .nen{animation-name:var(--nen)}
+.ket .lac{animation-name:var(--lac)}
+.ket .bong{transform:var(--x-bong);animation-name:var(--bong)}
+.ket .tn{transform:var(--x-tn)}
+.ket .tm{animation-name:var(--tm)}
+.ket .dau{transform:var(--x-dau)}
+.ket .dm{animation-name:var(--dm)}
+.ket .tc{transform:var(--x-tc)}
+.ket .tl,.ket .tr{transform-origin:203px 110px;animation-name:var(--tl)}
+.ket .dg{transform-origin:150px 312px;animation-name:var(--dg)}
+.ket .cl,.ket .cr{animation-name:var(--cl)}.ket .cr{transform-origin:228px 314px}
+.ket .k{transform:var(--x-k);animation-name:var(--k)}
+.ket .bl{transform-origin:172px 330px;transform:var(--x-bl)}
+.ket .wl,.ket .wr{animation-name:var(--wl)}.ket .wr{transform-origin:272px 234px;transform:var(--x-wr)}
+.ket .w{transform:var(--x-w)}
+.ket .wa{animation-name:var(--wa)}
+.ket .wh{transform-origin:-8px 46px;animation-name:var(--wh)}
+.ket .mat{transform:var(--x-mat)}.ket .my{transform:var(--x-my)}
+.ket .chop{animation-name:var(--chop)}
+.ket .to{transform:var(--x-to);animation-name:var(--to)}
+.ket .trg{animation-name:var(--trg)}
+.ket .p1,.ket .p2{transform-origin:163px 162px;transform:var(--x-p)}.ket .p2{transform-origin:237px 162px}
+.ket .ham{transform-origin:200px 204px;transform:var(--x-ham,scaleY(.28));animation-name:var(--ham)}
+.ket .hm,.ket .mh,.ket .o{transform-origin:200px 192px;animation-name:var(--hm)}
+
+/* Nét mặt, hiệu ứng */
+.ket .vu,.ket .o,.ket .zz,.ket .ba,.ket .gr,.ket .tg,.ket .bui,.ket[data-s^=s] .mo,.ket[data-s=cheer] .mo,.ket[data-s=cheer] .nh,.ket[data-s=held] .ham{display:none}
+.ket[data-s^=s] .zz,.ket[data-s=cheer] .vu,.ket[data-s=held] .o,.ket[data-s=ring] .ba,.ket[data-s=cheer] .ba,.ket[data-s=ring] .gr,.ket[data-s=cheer] .tg,.ket[data-s=land] .bui{display:inline}
+.ket[data-s^=h] .che,.ket[data-s=land] .che{opacity:0}
+
+/* Cảnh ao sen */
+.ket .say{transform-origin:12px 302px;animation:ket-say 5.2s ease-in-out infinite}.ket .r{transform-origin:388px 302px;animation-duration:4.4s}
+@keyframes ket-say{0%,to{transform:rotate(-2deg)}50%{transform:rotate(3deg)}}
+.ket .nang{transform-origin:74px 128px;animation:ket-nang 5s ease-in-out infinite}
+@keyframes ket-nang{50%{transform:scale(1.1)}}
+.ket .may{animation:ket-may 15s ease-in-out infinite}
+@keyframes ket-may{50%{transform:translateX(-22px)}}
+.ket .gl path,.ket .sn rect{animation:ket-lan 4.2s ease-in-out infinite}
+@keyframes ket-lan{0%,to{transform:translateX(-7px);opacity:.45}50%{transform:translateX(9px);opacity:1}}
+.ket .noi{animation:ket-noi 5s ease-in-out infinite}
+@keyframes ket-noi{50%{transform:translate(3px,3px)}}
+.ket .cc{animation:ket-bay 9s ease-in-out infinite}
+@keyframes ket-bay{0%,8%,to{transform:none}20%{transform:translate(12px,-26px)}36%{transform:translate(0,-44px)}58%{transform:translate(-22px,-28px)}80%{transform:translate(-12px,-6px)}}
+.ket .cw{transform-origin:98px 214px;animation:ket-vo .18s linear infinite}
+@keyframes ket-vo{50%{transform:scale(.8,.5)}}
+.ket .vg ellipse{transform-origin:200px 340px;animation:ket-vong 4.8s ease-out infinite}
+.ket[data-s=ring] .vg ellipse{animation-duration:calc(var(--u)*2)}
+@keyframes ket-vong{0%{transform:scale(.72);opacity:0}22%{opacity:.85}to{transform:scale(1.5);opacity:0}}
+.ket .canh :nth-child(2n){animation-delay:-1.7s}.ket .canh :nth-child(3n){animation-delay:-3.2s}
+.ket .bt{transform-origin:200px 336px;animation:ket-gon 3.4s ease-in-out infinite}
+@keyframes ket-gon{50%{transform:scale(1.03,1.1)}}
+
+/* idle */
+.ket[data-s=idle]{--t:6.8s;--nen:ket-tho;--dm:ket-i-dm;--trg:ket-i-trg;--chop:ket-i-chop;--tl:ket-long;--dg:ket-i-dg;--wa:ket-i-wa}
+.ket[data-s=idle] .nen,.ket[data-s=idle] .tl{animation-duration:3.4s}.ket[data-s=idle] .tr{animation-duration:2.7s}
+@keyframes ket-tho{50%{transform:scale(1.026,.97)}}
+@keyframes ket-long{0%,to{transform:rotate(-6deg)}50%{transform:rotate(8deg)}}
+@keyframes ket-i-dm{0%,3%,42%,54%,92%,to{transform:none}13%,32%{transform:translate(-3px,2px) rotate(-9deg)}64%,82%{transform:translate(3px,1px) rotate(8deg)}}
+@keyframes ket-i-trg{0%,2%,42%,54%,92%,to{transform:none}8%,34%{transform:translate(-3px,1px)}60%,84%{transform:translate(3px,-1px)}}
+@keyframes ket-i-chop{0%,14%,18%,56%,59%,62%,to{transform:none}16%,57.5%,60.5%{transform:scaleY(0)}}
+@keyframes ket-i-dg{0%,8%,28%,60%,80%,to{transform:none}11%,66%{transform:rotate(16deg)}15%,70%{transform:rotate(-10deg)}19%,74%{transform:rotate(12deg)}23%{transform:rotate(-5deg)}}
+@keyframes ket-i-wa{0%,38%,to{transform:none}18%,76%{transform:rotate(4deg)}43%{transform:rotate(26deg)}46%{transform:rotate(4deg)}49%{transform:rotate(22deg)}54%{transform:rotate(-3deg)}}
+
+/* ring */
+.ket[data-s=ring]{--x-w:rotate(66deg);--x-my:translateY(-5px);--nen:ket-r-nen;--to:ket-r-nen;--bong:ket-r-nen;--lac:ket-r-lac;--dm:ket-r-dm;--wa:ket-r-wa;--wh:ket-r-wh;--ham:ket-r-ham;--hm:ket-r-hm;--tl:ket-r-tl;--dg:ket-r-dg;--k:ket-r-k}
+.ket[data-s=ring] .j{--t:var(--u)}.ket[data-s=ring] .p{--t:var(--b,.46s)}.ket[data-s=ring] .q .k{--d:calc(var(--u)/-2)}
+.ket[data-s=ring] .wa{animation-timing-function:cubic-bezier(.77,0,.175,1)}
+@keyframes ket-r-nen{0%,to{transform:scale(1.09,.9);animation-timing-function:ease-out}46%{transform:scale(.95,1.065);animation-timing-function:ease-in}}
+@keyframes ket-r-lac{0%,to{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes ket-r-dm{0%,to{transform:translateY(6px) rotate(8deg)}25%{transform:translateY(-7px) rotate(1deg)}50%{transform:translateY(6px) rotate(-8deg)}75%{transform:translateY(-7px) rotate(-1deg)}}
+@keyframes ket-r-wa{0%,to{transform:rotate(-56deg)}48%{transform:rotate(54deg)}}
+@keyframes ket-r-wh{0%,to{transform:rotate(24deg)}20%{transform:rotate(-26deg)}52%{transform:rotate(12deg)}}
+@keyframes ket-r-ham{0%,84%,to{transform:scaleY(.28);animation-timing-function:ease-out}26%{transform:scale(1.04,1.08)}55%{transform:none}}
+@keyframes ket-r-hm{0%,84%,to{transform:none}30%{transform:translateY(-4px) scale(1.03,.95)}}
+@keyframes ket-r-tl{0%,to{transform:rotate(24deg)}25%{transform:rotate(4deg) scaleY(1.14)}50%{transform:rotate(-24deg)}75%{transform:rotate(-4deg) scaleY(1.1)}}
+@keyframes ket-r-dg{0%,to{transform:rotate(-12deg)}50%{transform:rotate(18deg)}}
+@keyframes ket-r-k{0%,50%,to{transform:none}25%{transform:translateY(-9px) rotate(5deg)}}
+.ket .ba path{transform-origin:70px 341px}
+.ket[data-s=ring] .ba path{animation:ket-r-ba var(--b,.46s) linear infinite}
+@keyframes ket-r-ba{0%{transform:scale(.5,.1);opacity:0;animation-timing-function:ease-out}26%{transform:scale(1,1.05);opacity:1;animation-timing-function:ease-in}66%{transform:scale(1.2,.3);opacity:.9}78%,to{transform:scale(1.25,.1);opacity:0}}
+.ket[data-s=ring] .g1{animation:ket-r-roi var(--u) ease-in var(--d) infinite}.ket[data-s=ring] .g1 use{animation:ket-ban var(--u) ease-out var(--d) infinite}
+.ket .g2{--d:calc(var(--u)/-2)}
+@keyframes ket-r-roi{to{transform:translateY(130px)}}
+@keyframes ket-ban{0%{transform:scale(.4);opacity:0}10%,75%{opacity:1}to{transform:translateY(-165px) scale(.9);opacity:0}}
+
+/* sleep, snooze */
+.ket[data-s^=s]{--nen:ket-tho;--x-my:translateY(5px);--x-w:rotate(-5deg);--wa:ket-ve;--dg:ket-ve}
+@keyframes ket-ve{0%,to{transform:rotate(-3deg)}50%{transform:rotate(4deg)}}
+.ket[data-s=sleep]{--t:3.6s;--x-ga:translateY(5px) scale(1.03,.95);--x-dau:translateY(12px);--x-tc:rotate(14deg) scaleY(.9);--dm:ket-s-dm;--tl:ket-s-tl}
+@keyframes ket-s-dm{0%,to{transform:rotate(-4deg);animation-timing-function:ease-in}46%{transform:translate(1px,11px) rotate(9deg);animation-timing-function:ease-out}57%{transform:translateY(-5px) rotate(-9deg)}70%{transform:translateY(1px) rotate(-2deg)}}
+@keyframes ket-s-tl{0%,to{transform:none}46%{transform:rotate(14deg)}55%{transform:rotate(-20deg)}64%{transform:rotate(12deg)}76%{transform:rotate(-4deg)}}
+.ket[data-s^=s] .zz path{transform-origin:0 0;animation:ket-z 3s linear var(--d) infinite}
+.ket .zz path+path{--d:-1s}.ket .zz path+path+path{--d:-2s}
+@keyframes ket-z{0%{transform:translate(294px,150px) rotate(-12deg) scale(.4);opacity:0}14%{opacity:1}35%{transform:translate(316px,118px) rotate(8deg) scale(.8)}68%{transform:translate(308px,82px) rotate(-8deg) scale(1.15);opacity:1}to{transform:translate(332px,42px) rotate(10deg) scale(1.5);opacity:0}}
+.ket[data-s=snooze]{--x-ga:translateY(20px);--x-dau:translate(4px,17px) rotate(9deg);--x-tc:rotate(-10deg) scaleY(.92);--x-wr:rotate(92deg);--x-k:translateY(-12px);--lac:ket-z-lac;--dm:ket-ve;--tl:ket-long}
+@keyframes ket-z-lac{0%,to{transform:translate(-6px,3px) rotate(-3.5deg)}50%{transform:translate(6px,-3px) rotate(3.5deg)}}
+
+/* cheer */
+.ket[data-s=cheer]{--t:1.5s;--n:1 both;--x-w:rotate(108deg);--x-ham:scaleY(.86);--x-my:translateY(-4px);--ga:ket-c-ga;--lac:ket-c-lac;--wh:ket-c-wh;--tl:ket-c-tl;--k:ket-c-k;--bong:ket-c-bong}
+.ket[data-s=cheer] .nen{animation:ket-c-nen 1.5s ease-in-out both,ket-tho 1.4s ease-in-out 1.6s infinite}
+.ket[data-s=cheer] .dm{animation:ket-c-dm 1.5s ease-in-out .05s both,ket-ve 1.4s ease-in-out 1.6s infinite}
+.ket[data-s=cheer] .wa{animation:ket-c-wa 1.5s ease-in-out var(--d) both,ket-c-vay .7s ease-in-out 1.6s infinite}
+.ket[data-s=cheer] .dg{animation:ket-c-dg 1.5s ease-in-out .08s both,ket-r-dg .7s ease-in-out 1.6s infinite}
+@keyframes ket-c-ga{0%{transform:none}17%{transform:translateY(5px);animation-timing-function:ease-out}42%{transform:translateY(-40px);animation-timing-function:ease-in}61%,84%{transform:none;animation-timing-function:ease-out}73%{transform:translateY(-17px);animation-timing-function:ease-in}91%{transform:translateY(-6px)}98%,to{transform:none}}
+@keyframes ket-c-nen{0%,to{transform:none}15%{transform:scale(1.17,.78);animation-timing-function:ease-out}27%{transform:scale(.92,1.08)}42%{transform:scale(1.02,.98)}58%{transform:scale(.93,1.08)}64%{transform:scale(1.2,.78)}74%{transform:scale(.95,1.05)}85%{transform:scale(1.09,.9)}93%{transform:scale(.985,1.02)}}
+@keyframes ket-c-lac{0%,16%,64%,to{transform:none}34%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}75%{transform:rotate(3deg)}}
+@keyframes ket-c-dm{0%{transform:none}17%{transform:translateY(9px)}32%{transform:translateY(-4px) rotate(-3deg)}48%{transform:rotate(6deg)}66%{transform:translateY(11px)}77%{transform:translateY(-4px) rotate(-5deg)}88%{transform:translateY(4px)}to{transform:rotate(-3deg)}}
+@keyframes ket-c-wa{0%{transform:rotate(-80deg)}16%{transform:rotate(-94deg);animation-timing-function:ease-out}28%{transform:rotate(16deg)}35%{transform:rotate(-34deg)}42%{transform:rotate(18deg)}49%{transform:rotate(-30deg)}57%{transform:rotate(22deg)}66%{transform:rotate(-36deg)}77%{transform:rotate(12deg)}87%{transform:rotate(-14deg)}to{transform:none}}
+@keyframes ket-c-vay{50%{transform:rotate(-16deg)}}
+@keyframes ket-c-wh{0%,14%,to{transform:none}22%{transform:rotate(-26deg)}30%,44%{transform:rotate(14deg)}37%,51%{transform:rotate(-17deg)}60%{transform:rotate(18deg)}70%{transform:rotate(-14deg)}82%{transform:rotate(9deg)}}
+@keyframes ket-c-tl{0%,to{transform:none}15%{transform:rotate(-10deg) scaleY(.8)}27%{transform:rotate(14deg) scaleY(.85)}45%{transform:rotate(-14deg) scaleY(1.15)}57%{transform:rotate(6deg) scaleY(1.3)}66%{transform:rotate(-24deg) scaleY(.76)}76%{transform:rotate(18deg) scaleY(1.1)}88%{transform:rotate(-9deg)}}
+@keyframes ket-c-k{0%,17%,63%,84%,to{transform:none}29%{transform:rotate(-9deg) scaleY(1.22)}44%{transform:rotate(38deg)}55%{transform:rotate(8deg) scaleY(1.18)}73%{transform:rotate(14deg)}}
+@keyframes ket-c-dg{0%{transform:none}16%{transform:rotate(18deg)}32%{transform:rotate(-26deg)}48%{transform:rotate(14deg)}64%{transform:rotate(26deg)}78%{transform:rotate(-16deg)}to{transform:rotate(-12deg)}}
+@keyframes ket-c-bong{0%,to{transform:none}16%{transform:scale(1.14)}42%{transform:scale(.62)}64%{transform:scale(1.18)}74%{transform:scale(.84)}85%{transform:scale(1.08)}}
+.ket[data-s=cheer] .ba path{animation:ket-c-ba 1.5s linear both}
+@keyframes ket-c-ba{0%,18%,46%,60%,82%,to{transform:scale(.7,.1);opacity:0}26%{transform:scale(1.15,1.35);opacity:1}38%{transform:scale(1.3,.3);opacity:.9}66%{transform:scale(1.2,1.1);opacity:1}76%{transform:scale(1.35,.3);opacity:.9}}
+.ket[data-s=cheer] .tg{animation:ket-c-roi 1.3s ease-in .3s both}.ket[data-s=cheer] .tg use{animation:ket-c-toa 1.3s var(--o) .3s both}.ket[data-s=cheer] .tg .n{animation-name:ket-ban}
+@keyframes ket-c-roi{to{transform:translateY(96px)}}
+@keyframes ket-c-toa{0%{transform:translateY(-40px) scale(.2);opacity:0}6%,76%{opacity:1}to{transform:translateY(-190px) rotate(300deg);opacity:0}}
+
+/* hop: 0% là lúc chạm đất */
+.ket[data-s=hop]{--t:.52s;--x-mat:translate(8px,1px);--x-p:translateX(3px);--x-ham:scaleY(.6);--x-w:rotate(28deg);--ga:ket-h-ga;--nen:ket-h-nen;--lac:ket-h-lac;--dm:ket-h-dm;--cl:ket-h-cl;--wa:ket-h-wa;--wh:ket-h-wh;--tl:ket-h-tl;--dg:ket-h-dg;--bong:ket-h-bong}
+@keyframes ket-h-ga{0%,18%{transform:none;animation-timing-function:ease-out}57%{transform:translateY(-40px);animation-timing-function:ease-in}97%,to{transform:none}}
+@keyframes ket-h-nen{0%,to{transform:scale(1.09,.89)}12%{transform:scale(1.13,.84);animation-timing-function:ease-out}30%{transform:scale(.92,1.09)}57%{transform:none}86%{transform:scale(.94,1.07)}}
+@keyframes ket-h-lac{0%,to{transform:rotate(4deg)}30%{transform:rotate(10deg)}60%{transform:rotate(5deg)}86%{transform:rotate(1deg)}}
+@keyframes ket-h-dm{0%,to{transform:translateY(2px) rotate(2deg)}10%{transform:translateY(8px) rotate(5deg)}30%{transform:translateY(3px) rotate(-2deg)}58%{transform:translateY(-5px) rotate(-6deg)}80%{transform:translateY(-3px)}}
+@keyframes ket-h-cl{0%,14%,to{transform:none}32%{transform:rotate(38deg) scaleY(1.2)}58%{transform:rotate(6deg)}82%{transform:rotate(-32deg) scaleY(1.12)}}
+@keyframes ket-h-wa{0%,to{transform:rotate(18deg)}16%{transform:rotate(-22deg)}38%{transform:rotate(-10deg)}66%{transform:rotate(36deg)}88%{transform:rotate(46deg)}}
+@keyframes ket-h-wh{0%,to{transform:rotate(16deg)}40%{transform:rotate(-20deg)}66%{transform:rotate(-6deg)}}
+@keyframes ket-h-tl{0%,to{transform:rotate(16deg) scaleY(.84)}28%{transform:rotate(-24deg) scaleY(.92)}56%{transform:rotate(-14deg) scaleY(1.06)}84%{transform:rotate(-2deg) scaleY(1.16)}}
+@keyframes ket-h-dg{0%,to{transform:rotate(-16deg)}30%{transform:rotate(-22deg)}62%{transform:rotate(18deg)}84%{transform:rotate(14deg)}}
+@keyframes ket-h-bong{0%,18%,to{transform:scale(1.1)}57%{transform:scale(.62)}}
+
+/* held: con lắc quanh đỉnh đầu */
+.ket[data-s=held]{--t:1.3s;--x-tn:translateY(2px) scale(.87,1.15);--x-dau:translateY(-2px) scale(.97,1.03);--x-bl:scale(.74,1.24);--x-to:scale(1.06,1.1);--x-p:scale(.6);--x-my:translateY(-7px);--x-tc:scale(.7,1.35);--x-w:rotate(-8deg);--x-bong:scale(.4);--treo:ket-n-treo;--tm:ket-n-treo;--dm:ket-long;--wl:ket-n-lac;--cl:ket-n-lac;--dg:ket-n-lac;--k:ket-n-k;--trg:ket-n-trg;--hm:ket-tho}
+.ket[data-s=held] .tm{--d:.12s}.ket[data-s=held] .wl,.ket[data-s=held] .dg{--d:.18s}.ket[data-s=held] .wr,.ket[data-s=held] .cl{--d:.25s}.ket[data-s=held] .cr{--d:.35s}
+@keyframes ket-n-treo{0%,to{transform:rotate(10deg)}50%{transform:rotate(-10deg)}}
+@keyframes ket-n-lac{0%,to{transform:rotate(18deg)}50%{transform:rotate(-18deg)}}
+@keyframes ket-n-k{0%,to{transform:scaleY(1.02)}50%{transform:rotate(6deg) scaleY(1.14)}}
+@keyframes ket-n-trg{0%,to{transform:translate(4px,2px)}50%{transform:translate(-4px,2px)}}
+
+/* land */
+.ket[data-s=land]{--t:.62s;--n:1 both;--nen:ket-l-nen;--dm:ket-l-dm;--wa:ket-l-wa;--wh:ket-c-wh;--tl:ket-l-tl;--k:ket-l-k;--dg:ket-c-wh;--chop:ket-l-chop;--bong:ket-l-bong}
+@keyframes ket-l-nen{0%{transform:translateY(-8px) scale(.94,1.08);animation-timing-function:ease-in}14%{transform:scale(1.25,.72)}25%{transform:scale(1.22,.75)}46%{transform:translateY(-16px) scale(.91,1.13)}66%{transform:scale(1.08,.92)}84%{transform:scale(.98,1.025)}to{transform:none}}
+@keyframes ket-l-dm{0%{transform:translateY(-4px)}14%{transform:translateY(15px)}26%{transform:translateY(12px) rotate(-3deg)}46%{transform:translateY(-9px) rotate(4deg)}66%{transform:translateY(5px) rotate(-3deg)}to{transform:none}}
+@keyframes ket-l-wa{0%{transform:rotate(60deg)}18%{transform:rotate(86deg)}40%{transform:rotate(-6deg)}58%{transform:rotate(44deg)}78%{transform:rotate(-7deg)}to{transform:none}}
+@keyframes ket-l-tl{0%{transform:scaleY(1.3)}16%{transform:rotate(-28deg) scaleY(.7)}42%{transform:rotate(16deg) scaleY(1.25)}64%{transform:rotate(-14deg)}82%{transform:rotate(7deg)}to{transform:none}}
+@keyframes ket-l-k{0%{transform:scaleY(1.2)}14%,28%{transform:translateX(-12px)}46%{transform:rotate(14deg) scaleY(1.15)}66%,to{transform:none}}
+@keyframes ket-l-chop{0%,10%,48%,76%,92%,to{transform:none}16%,34%,84%{transform:scaleY(0)}}
+@keyframes ket-l-bong{0%{transform:scale(.8)}14%{transform:scale(1.3)}46%{transform:scale(.86)}66%{transform:scale(1.08)}to{transform:none}}
+.ket[data-s=land] .u{transform-origin:122px 348px;animation:ket-l-bui .7s ease-out both}
+@keyframes ket-l-bui{0%,10%{transform:scale(.3);opacity:0}18%{opacity:.9}80%,to{transform:translate(-46px,-14px) scale(1.2);opacity:0}}

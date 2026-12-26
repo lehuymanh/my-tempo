@@ -1,0 +1,851 @@
+/**
+ * Linh vật đi dạo (docs/ADR-008-linh-vat.md): một con vật nhỏ tự đi, nhảy trên mép các thẻ của trang; người học kéo thả sang
+ * chỗ khác để tập trung học; tắt ở Cài đặt → Linh vật hoặc bằng chuột phải vào con vật. Dữ liệu, cài đặt chuẩn hoá và hình học
+ * thuần ở js/domain/linh-vat.js (TA.linhVat); tệp này lo DOM, kéo thả, menu, tiếng, mục Cài đặt (TA.linhVatUI).
+ *
+ *   TA.linhVatUI.settingsSection(state)    mục "Linh vật" của Cài đặt (id linh-vat, sau mục Giao diện)
+ *   TA.linhVatUI.mountSettings(root, ctx)  gắn sự kiện của mục đó, nạp đủ tám con khi mục gần hiện ra
+ *   TA.linhVatUI.hanhDong(id)              ngoi | ngu | doi | an | tat (cùng các lệnh của menu chuột phải)
+ *   TA.linhVatUI.napCon(ma)                nạp hình + CSS của một con (Promise<chuỗi SVG | null>), chỉ nạp khi cần
+ *
+ * Luật hành vi (DOC bàn giao + ADR-008):
+ *  1. Đậu trên mép trên của các thẻ có thật của trang (.card, bảng, khung) và mép dưới khung (trên thanh điều hướng ở màn hẹp);
+ *     tự chọn: đi bước ngắn, nhảy sang thẻ khác, đứng nghỉ, ăn mừng, ngủ gật. Khi tự chọn chỗ thì bỏ chỗ mà khung con vật đè lên
+ *     phần tử bấm được hoặc ô nhập; người học tự thả thì chấp nhận mọi chỗ.
+ *  2. Kéo: thân đung đưa theo tay (bám tay 1:1). Thả: rơi xuống mép bên dưới rồi ngồi yên ở đó (nhớ theo máy), 9 giây sau thì ngủ,
+ *     tới khi người học chọn "Đi dạo tiếp".
+ *  3. Bấm: chào và kêu (nếu bật tiếng). Chuột phải, hoặc chạm giữ trên cảm ứng: menu lệnh.
+ *  4. Đang gõ chữ: dừng ở bước kế và ngồi yên.
+ *  Nấp hẳn khi TA.router.isExamLocked(), khi đang ghi âm chép chính tả, khi in. Nằm ngoài .page; lớp dưới --z-overlay.
+ *  Ba mức chuyển động: Đầy đủ đi dạo; Nhẹ ngồi yên (chỉ thở, chớp mắt); Tắt đứng yên hẳn. Dừng requestAnimationFrame khi
+ *  ngồi yên hoặc tab ẩn. aria-hidden + tabindex -1: mọi lựa chọn đều có ở Cài đặt nên người dùng bàn phím không mất gì.
+ * Không điểm thưởng, huy hiệu, lời trách; không đọc dữ liệu học.
+ */
+(function (TA) {
+  'use strict';
+
+  const LV = TA.linhVat;
+  const { html, attr } = TA.h;
+
+  const KEY = 'nhip-toeic:linh-vat';             // localStorage (theo máy): chỗ đã thả { x, y, ngoi }
+  const KEY_BAO = 'nhip-toeic:linh-vat:da-bao';  // đã báo một lần cách thả con vật ra
+  const DIR = 'assets/linh-vat/';
+  const DAT_NGU_MS = 9000;                       // ngồi yên bấy lâu thì ngủ gật
+  const LONG_PRESS_MS = 560;
+
+  // Thẻ thật của trang mà con vật đậu lên mép trên
+  const LEDGE_SEL = '#app-main :is(.card, .hero, .today-item, .score-card, .habit-bar, .skill-tile, .digest-box, .roi-item, .cal, .table-wrap, .stat-row, .callout, .settings-section)';
+  // Phần tử bấm được hoặc nhập được: khung con vật không được đè lên khi tự chọn chỗ
+  const CLICKABLE = 'a[href], button, input, select, textarea, summary, label, [role="button"], [role="menuitem"], [role="tab"], [role="switch"], [contenteditable=""], [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+  const TEXT_INPUT = /^(?:text|search|email|url|tel|password|number|date|datetime-local|month|time|week)$/i;
+
+  // ---------- Nạp hình và CSS của từng con khi cần (script cổ điển: chạy được ở file://, không fetch) ----------
+  const dangNap = Object.create(null);
+
+  /** Nạp assets/linh-vat/con/<ma>.css và .js (một lần), trả hình SVG; lỗi thì null (con vật chỉ không hiện, app vẫn chạy). */
+  function napCon(ma) {
+    if (!LV.conOf(ma)) return Promise.resolve(null);
+    if (TA.hinhLinhVat && TA.hinhLinhVat[ma]) return Promise.resolve(TA.hinhLinhVat[ma]);
+    if (dangNap[ma]) return dangNap[ma];
+    dangNap[ma] = new Promise((xong) => {
+      try {
+        if (!document.getElementById(`lv-css-${ma}`)) {
+          const l = document.createElement('link');
+          l.rel = 'stylesheet';
+          l.id = `lv-css-${ma}`;
+          l.href = `${DIR}con/${ma}.css`;
+          document.head.appendChild(l);
+        }
+        const s = document.createElement('script');
+        s.src = `${DIR}con/${ma}.js`;
+        s.onload = () => xong((TA.hinhLinhVat && TA.hinhLinhVat[ma]) || null);
+        s.onerror = () => { delete dangNap[ma]; s.remove(); xong(null); };
+        document.head.appendChild(s);
+      } catch { delete dangNap[ma]; xong(null); }
+    });
+    return dangNap[ma];
+  }
+
+  // ---------- Cài đặt, nơi lưu ----------
+  function cai() {
+    let st = null;
+    try { st = TA.store.get(); } catch { /* kho chưa nạp */ }
+    return LV.sach(st && st.settings && st.settings.linhVat);
+  }
+
+  /** Ghi một phần cài đặt qua kho (lặng lẽ: không vẽ lại trang đang soạn); kho chuẩn hoá lại khi lưu. */
+  function luuCai(patch) {
+    TA.store.update((s) => { s.settings.linhVat = LV.sach({ ...LV.sach(s.settings.linhVat), ...patch }); }, { quiet: true, reason: 'linh-vat' });
+  }
+
+  let memViTri = null;
+  function docViTri() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) return LV.sachViTri(JSON.parse(raw));
+    } catch { /* bị chặn hoặc JSON hỏng: dùng bản trong trang */ }
+    return memViTri;
+  }
+  function ghiViTri(v) {
+    memViTri = LV.sachViTri(v);
+    try { localStorage.setItem(KEY, JSON.stringify(memViTri)); } catch { /* bỏ qua */ }
+  }
+  function daBao() {
+    try { return localStorage.getItem(KEY_BAO) === '1'; } catch { return true; }
+  }
+  function datDaBao() {
+    try { localStorage.setItem(KEY_BAO, '1'); } catch { /* bỏ qua */ }
+  }
+
+  // ---------- Trạng thái con vật ----------
+  const ui = { root: null, lat: null, bat: null, svg: null, menu: null, ma: '', on: false, nap: 0, muc: '', co: 0 };
+  // viec: dung | di | lay-da | bay | cam.  the: phần tử thẻ đang đậu (null = mép dưới khung).  lech: x tính từ mép trái của thẻ.
+  const P = { x: 0, y: 0, vx: 0, vy: 0, huong: 1, viec: 'dung', goc: 0, vgoc: 0, gt: 0, ngoi: false, ngu: false, the: null, lech: 0, meps: null, mepAt: 0, tha: false, di: 0, b0: 0 };
+  let raf = 0;
+  let tm = 0;
+  let tmNgu = 0;
+  let truoc = 0;
+  let gio = 0;
+  let gan = '';
+  let keo = null;
+  let moBoiPhim = null;
+  let quanSat = null;      // MutationObserver: nấp khi bắt đầu ghi âm
+  let doKich = null;       // ResizeObserver: thẻ đổi chỗ thì con vật theo
+  let daGan = false;
+
+  const rongKhung = () => window.innerWidth || document.documentElement.clientWidth || 1024;
+  const caoKhung = () => window.innerHeight || document.documentElement.clientHeight || 768;
+  const muc = () => (TA.motion && TA.motion.level ? TA.motion.level() : 'full');
+  const che = () => LV.cheDo(muc(), rongKhung());
+  const coThuc = () => LV.coThuc(cai().co, rongKhung());
+
+  function dangGo() {
+    const a = document.activeElement;
+    if (!a || a === document.body) return false;
+    if (a.isContentEditable) return true;
+    if (a.tagName === 'TEXTAREA') return true;
+    return a.tagName === 'INPUT' && TEXT_INPUT.test(a.type || 'text');
+  }
+  /** Ngồi yên không tự đi: chuyển động không phải Đầy đủ, cửa sổ hẹp, người học cho ngồi yên, đang gõ, tab ẩn. */
+  const tinh = () => !che().diLai || P.ngoi || dangGo() || document.hidden;
+
+  const dat = (v, s) => { if (v) { v.dataset.s = ''; void v.getBoundingClientRect(); v.dataset.s = s; } };
+  const dang = (s) => { if (gan !== s && ui.svg) { gan = s; dat(ui.svg, s); } };
+
+  function ve() {
+    if (!ui.root) return;
+    const c = ui.co;
+    ui.root.style.transform = `translate3d(${(P.x - c / 2).toFixed(1)}px, ${(P.y - c * LV.CHAN).toFixed(1)}px, 0)`;
+    ui.lat.style.transform = `rotate(${P.goc.toFixed(2)}deg) scaleX(${P.huong})`;
+  }
+
+  // ---------- Mép và chỗ đậu ----------
+  function sanY() {
+    const tb = document.getElementById('tabbar');
+    if (tb && tb.offsetHeight > 0) {
+      const r = tb.getBoundingClientRect();
+      if (r.top > 0 && r.top < caoKhung()) return r.top - 2;     // đứng trên thanh điều hướng dưới
+    }
+    return caoKhung() - 6;
+  }
+  function dauTrang() {
+    const h = document.querySelector('.app-header');
+    if (!h) return 0;
+    const r = h.getBoundingClientRect();
+    return r.height > 0 ? Math.max(0, r.bottom) : 0;
+  }
+  /** Mép dưới cùng và mép trên của các thẻ đang nhìn thấy (toạ độ khung nhìn). */
+  function dsMep() {
+    const w = rongKhung();
+    const san = sanY();
+    const ds = [{ x1: 6, x2: w - 6, y: san, san: true }];
+    const hb = dauTrang();
+    let list = [];
+    try { list = document.querySelectorAll(LEDGE_SEL); } catch { list = []; }
+    for (const el of list) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 140 || r.height < 36) continue;
+      if (r.top < hb + 6 || r.top > san - 48 || r.right < 24 || r.left > w - 24) continue;
+      const m = { x1: Math.max(6, r.left + 4), x2: Math.min(w - 6, r.right - 4), y: r.top + 1, el };
+      if (ds.some((o) => Math.abs(o.y - m.y) < 2 && Math.abs(o.x1 - m.x1) < 2 && Math.abs(o.x2 - m.x2) < 2)) continue;
+      ds.push(m);
+    }
+    return ds;
+  }
+  /** Mép đang đứng, đo lại theo thẻ thật mỗi lần gọi (thẻ cuộn thì mép cuộn theo). */
+  function mepHienTai() {
+    if (P.the && P.the.isConnected) {
+      const r = P.the.getBoundingClientRect();
+      const w = rongKhung();
+      return { x1: Math.max(6, r.left + 4), x2: Math.min(w - 6, r.right - 4), y: r.top + 1, el: P.the };
+    }
+    return { x1: 6, x2: rongKhung() - 6, y: sanY(), san: true };
+  }
+  /** Khung con vật đứng tại chân (x, y) có đè lên phần tử bấm được, ô nhập không (vài điểm trên thân)? true = chỗ trống. */
+  function libre(x, y, c) {
+    if (typeof document.elementsFromPoint !== 'function') return true;
+    const pts = [[0, -0.12], [-0.2, -0.2], [0.2, -0.2], [0, -0.42], [-0.18, -0.62], [0.18, -0.62], [0, -0.78]];
+    for (const [dx, dy] of pts) {
+      const px = x + dx * c;
+      const py = y + dy * c;
+      if (px < 0 || py < 0 || px >= rongKhung() || py >= caoKhung()) continue;
+      for (const el of document.elementsFromPoint(px, py)) {
+        if (el.closest('.linh-vat, .linh-vat__menu')) continue;
+        if (el.matches(CLICKABLE) || el.closest(CLICKABLE)) return false;
+      }
+    }
+    return true;
+  }
+
+  function datLenMep(m) {
+    P.the = m && m.el ? m.el : null;
+    if (P.the) P.lech = P.x - P.the.getBoundingClientRect().left;
+    P.y = m ? m.y : sanY();
+  }
+  /** Đặt thẳng xuống mép bên dưới (không bay): chuyển động Nhẹ/Tắt, khôi phục chỗ đã nhớ. */
+  function snapXuong() {
+    const c = ui.co;
+    P.x = Math.max(c * 0.3, Math.min(rongKhung() - c * 0.3, P.x));
+    datLenMep(LV.mepDuoi(dsMep(), P.x, P.y));
+    P.vx = 0; P.vy = 0;
+    ve();
+  }
+  /** Thẻ đang đậu không còn (đổi trang, ra khỏi màn hình): rơi êm xuống mép khác, không giật về góc. */
+  function roi() {
+    P.the = null;
+    P.meps = null;
+    P.tha = false;
+    if (che().roi && !document.hidden) {
+      clearTimeout(tm); tm = 0;
+      P.viec = 'bay';
+      P.vx = 0; P.vy = 0;
+      dang('hop');
+      batLoop();
+    } else {
+      snapXuong();
+      dung(600);
+    }
+  }
+  /** Theo thẻ khi trang cuộn, đổi kích cỡ, vẽ lại. Không bám vào vòng requestAnimationFrame: ngồi yên vẫn theo được. */
+  function theoDoi() {
+    if (!ui.on || ui.nap || P.viec === 'bay' || P.viec === 'cam' || P.viec === 'lay-da' || P.viec === 'di') return;
+    const c = ui.co;
+    if (!P.the) {
+      const y = sanY();
+      const x = Math.max(c * 0.3, Math.min(rongKhung() - c * 0.3, P.x));
+      if (Math.abs(P.y - y) > 0.5 || x !== P.x) { P.y = y; P.x = x; ve(); }
+      return;
+    }
+    if (!P.the.isConnected) { roi(); return; }
+    const r = P.the.getBoundingClientRect();
+    if (r.width < 100 || r.top < dauTrang() + 2 || r.top > sanY() - 30 || r.bottom < 30) { roi(); return; }
+    P.x = Math.min(r.right - 6, Math.max(r.left + 6, r.left + P.lech));
+    P.y = r.top + 1;
+    ve();
+  }
+
+  // ---------- Vòng chuyển động (chỉ chạy khi đang đi, bay, bị kéo) ----------
+  function batLoop() {
+    if (raf || !ui.on || document.hidden) return;
+    gio = performance.now();
+    truoc = gio;
+    raf = requestAnimationFrame(vong);
+  }
+  function vong(t) {
+    raf = 0;
+    if (!ui.on) return;
+    const dt = Math.max(0, Math.min(0.033, (t - truoc) / 1000));
+    truoc = t;
+    gio = t;
+    buoc(dt);
+    if (P.viec !== 'dung' || Math.abs(P.goc) > 0.05) raf = requestAnimationFrame(vong);
+    else { P.goc = 0; ve(); }   // ngồi yên: không còn requestAnimationFrame nào
+  }
+  const dung = (ms) => { P.viec = 'dung'; hen(ms); };
+  function hen(ms) {
+    clearTimeout(tm);
+    tm = 0;
+    if (!ui.on || tinh()) return;
+    tm = setTimeout(nghiViec, ms);
+  }
+  /** Sau một sự kiện làm hết lý do ngồi yên (gõ xong, tab hiện lại, đổi cài đặt): tiếp tục tự đi sau một lúc. */
+  function tiepTuc() {
+    if (ui.on && P.viec === 'dung' && !tm && !tinh()) hen(700 + Math.random() * 1500);
+  }
+  function nguGat() {
+    clearTimeout(tmNgu);
+    tmNgu = 0;
+    if (!P.ngoi) return;
+    tmNgu = setTimeout(() => {
+      tmNgu = 0;
+      if (ui.on && P.ngoi && P.viec === 'dung') { P.ngu = true; dang('sleep'); }
+    }, DAT_NGU_MS);
+  }
+
+  function nghiViec() {
+    tm = 0;
+    if (!ui.on) return;
+    if (tinh()) { dang(P.ngu ? 'sleep' : 'idle'); return; }
+    theoDoi();
+    if (P.viec !== 'dung') return;   // thẻ vừa biến mất: đang rơi, việc kế tiếp do lúc đáp quyết định
+    gio = performance.now();
+    const c = ui.co;
+    const meps = dsMep();
+    const khac = meps.some((m) => Math.abs(m.y - P.y) > 8);
+    const v = LV.chonViec(Math.random(), khac);
+    if (v === 'di') {
+      const m = mepHienTai();
+      const x = LV.diemDi(m, Math.random());
+      if (!libre(x, m.y, c)) { dang('idle'); hen(900 + Math.random() * 1500); return; }
+      P.di = x;
+      P.huong = x < P.x ? -1 : 1;
+      P.viec = 'di';
+      P.b0 = gio;
+      dang('hop');
+      batLoop();
+    } else if (v === 'nhay') {
+      const cho = LV.chonCho(meps, P, Math.random, (m, x) => libre(x, m.y, c));
+      if (!cho) { dang('idle'); hen(1200 + Math.random() * 1800); return; }
+      const j = LV.nhay(P, cho);
+      P.vx = j.vx; P.vy = j.vy;
+      P.huong = j.vx < 0 ? -1 : 1;
+      P.the = null;
+      P.meps = meps; P.mepAt = gio;
+      P.viec = 'lay-da';
+      P.het = gio + 150;
+      P.tha = false;
+      dang('land');
+      batLoop();
+    } else if (v === 'mung') { dang('cheer'); hen(2100); }
+    else if (v === 'ngu') { dang('sleep'); hen(5200); }
+    else { dang('idle'); hen(1800 + Math.random() * 2600); }
+  }
+
+  function buoc(dt) {
+    const c = ui.co;
+    if (P.viec === 'cam') {
+      P.vgoc += (-P.goc * 70 - P.vgoc * 7 + P.gt * 1.1) * dt;
+      P.gt = 0;
+      P.goc = Math.max(-48, Math.min(48, P.goc + P.vgoc * dt));
+      ve();
+      return;
+    }
+    P.goc += (0 - P.goc) * Math.min(1, dt * 14);
+    if (P.viec === 'di') {
+      if (P.the && !P.the.isConnected) { roi(); return; }
+      const m = mepHienTai();
+      const p = (((gio - P.b0) / 520) % 1 + 1) % 1;
+      const v = p > 0.22 && p < 0.8 ? 205 : 18;     // chỉ dời ngang lúc bay (22 % đến 80 % chu kỳ) để chân không trượt
+      P.x += P.huong * v * (c / 116) * dt;
+      P.y = m.y;
+      if (P.the) P.lech = P.x - P.the.getBoundingClientRect().left;
+      const het = (P.di - P.x) * P.huong <= 0 || P.x < m.x1 + 16 || P.x > m.x2 - 16;
+      if ((tinh() || het) && (p < 0.1 || p > 0.85)) { dang('idle'); dung(900 + Math.random() * 2600); }
+    } else if (P.viec === 'lay-da') {
+      if (gio > P.het) { P.viec = 'bay'; dang('hop'); }
+    } else if (P.viec === 'bay') {
+      if (!P.meps || gio - P.mepAt > 120) { P.meps = dsMep(); P.mepAt = gio; }
+      const r = LV.buocBay(P, dt, { meps: P.meps, rong: rongKhung(), c });
+      P.x = r.x; P.y = r.y; P.vx = r.vx; P.vy = r.vy;
+      if (r.lat) P.huong *= -1;
+      if (r.ha) danh(r);
+    }
+    ve();
+  }
+
+  /** Đáp xuống một mép. */
+  function danh(r) {
+    P.viec = 'dung';
+    datLenMep(r.mep);
+    dang('land');
+    const lamTha = P.tha;
+    P.tha = false;
+    if (lamTha) {
+      if (r.manh) keu('dap', 0.55);
+      P.ngoi = true;
+      P.ngu = false;
+      ghiViTri({ x: P.x / rongKhung(), y: P.y / caoKhung(), ngoi: true });
+      nguGat();
+      baoThaMotLan();
+    }
+    hen(P.ngoi ? 1500 : 760);
+  }
+
+  function baoThaMotLan() {
+    if (daBao()) return;
+    datDaBao();
+    TA.ui.toast(`${LV.conOf(cai().con).ten} ngồi yên ở chỗ bạn thả. Bấm chuột phải vào nó rồi chọn “Đi dạo tiếp” để thả nó ra (hoặc vào Cài đặt → Linh vật).`, { type: 'info', timeout: 8000 });
+  }
+
+  // ---------- Tiếng (thẻ <audio>, không fetch: chạy cả ở file://; chỉ phát sau cú bấm hay kéo của người học) ----------
+  const luKeu = Object.create(null);
+  function keu(ten, to = 0.8) {
+    if (!cai().keu) return;
+    const now = Date.now();
+    if (luKeu[ten] && now - luKeu[ten] < 350) return;
+    luKeu[ten] = now;
+    try {
+      const a = new Audio(`${DIR}keu/keu-${ten}.mp3`);
+      a.volume = to;
+      const p = a.play();
+      if (p && typeof p.catch === 'function') p.catch(() => { /* chưa được phát: bỏ qua */ });
+    } catch { /* không có Audio */ }
+  }
+
+  // ---------- Kéo thả (bám tay 1:1; thả có đà) ----------
+  function buildEl(tag, cls, attrs = {}) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    return e;
+  }
+
+  function dung_() {
+    if (ui.root) return;
+    ui.root = buildEl('div', 'linh-vat', { id: 'lv-than', 'aria-hidden': 'true', hidden: '' });
+    ui.lat = buildEl('div', 'linh-vat__lat');
+    ui.bat = buildEl('div', 'linh-vat__bat', { tabindex: '-1' });
+    ui.root.append(ui.lat, ui.bat);
+    document.body.appendChild(ui.root);
+    ui.bat.addEventListener('pointerdown', onDown);
+    ui.bat.addEventListener('pointermove', onMove);
+    ui.bat.addEventListener('pointerup', onUp);
+    ui.bat.addEventListener('pointercancel', onUp);
+    ui.bat.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      moMenu(e.clientX || (P.x), e.clientY || (P.y - ui.co / 2));
+    });
+  }
+
+  function onDown(e) {
+    if (e.button && e.button !== 0) return;
+    dongMenu();
+    try { ui.bat.setPointerCapture(e.pointerId); } catch { /* bỏ qua */ }
+    keo = { id: e.pointerId, x: e.clientX, y: e.clientY, px: P.x, py: P.y, lx: e.clientX, ly: e.clientY, t: performance.now(), vx: 0, vy: 0, cam: false, menu: false };
+    if (e.pointerType !== 'mouse') {
+      keo.lau = setTimeout(() => {
+        if (keo && !keo.cam) { keo.menu = true; moMenu(keo.x, keo.y); }
+      }, LONG_PRESS_MS);
+    }
+  }
+  function onMove(e) {
+    if (!keo || e.pointerId !== keo.id) return;
+    const d = Math.hypot(e.clientX - keo.x, e.clientY - keo.y);
+    if (!keo.cam && d > 5 && !keo.menu) {
+      keo.cam = true;
+      clearTimeout(keo.lau);
+      clearTimeout(tm); tm = 0;
+      clearTimeout(tmNgu); tmNgu = 0;
+      P.viec = 'cam'; P.gt = 0; P.vgoc = 0; P.ngu = false; P.the = null; P.meps = null;
+      ui.root.classList.add('is-dragging');
+      dang('held');
+      keu('nhac', 0.5);
+      batLoop();
+    }
+    if (!keo.cam) return;
+    const t = performance.now();
+    const dt = Math.max(8, t - keo.t);
+    const dx = e.clientX - keo.lx;
+    keo.vx = keo.vx * 0.6 + (dx / dt) * 400;
+    keo.vy = keo.vy * 0.6 + ((e.clientY - keo.ly) / dt) * 400;
+    P.gt += -dx * 42;
+    keo.lx = e.clientX; keo.ly = e.clientY; keo.t = t;
+    const k = LV.kepToaDo(keo.px + e.clientX - keo.x, keo.py + e.clientY - keo.y, ui.co, rongKhung(), caoKhung());
+    P.x = k.x; P.y = k.y;
+    ve();   // bám tay ngay trong sự kiện, không chờ khung hình kế
+  }
+  function onUp(e) {
+    if (!keo || (e && e.pointerId !== keo.id)) return;
+    clearTimeout(keo.lau);
+    const k = keo;
+    keo = null;
+    try { ui.bat.releasePointerCapture(k.id); } catch { /* bỏ qua */ }
+    ui.root.classList.remove('is-dragging');
+    if (k.menu) return;
+    if (k.cam) {
+      P.ngu = false;
+      P.ngoi = true;
+      if (che().roi) {
+        if (performance.now() - k.t > 90) { k.vx = 0; k.vy = 0; }   // dừng tay trước khi thả thì không ném
+        P.vx = Math.max(-900, Math.min(900, k.vx));
+        P.vy = Math.max(-1000, Math.min(700, k.vy));
+        P.viec = 'bay';
+        P.tha = true;
+        P.meps = null;
+        batLoop();
+      } else {
+        // Nhẹ/Tắt: đặt thẳng xuống mép bên dưới, không bay
+        P.tha = true;
+        snapXuong();
+        danh({ mep: LV.mepDuoi(dsMep(), P.x, P.y), manh: false });
+      }
+    } else {
+      // Bấm: chào và kêu
+      P.ngu = false;
+      dang('cheer');
+      keu(cai().con);
+      clearTimeout(tm); tm = 0;
+      if (P.viec !== 'bay') { P.viec = 'dung'; hen(2000); }
+      if (P.ngoi) nguGat();
+    }
+  }
+
+  // ---------- Menu chuột phải (kiểu .menu của app) ----------
+  let truocMenu = null;
+  function buildMenu() {
+    if (ui.menu) return ui.menu;
+    ui.menu = buildEl('div', 'menu linh-vat__menu', { role: 'menu', 'aria-label': 'Linh vật', hidden: '' });
+    ui.menu.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-lv-menu]');
+      if (!b) return;
+      const id = b.dataset.lvMenu;
+      dongMenu({ tra: false });
+      hanhDong(id);
+    });
+    ui.menu.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dongMenu({ tra: true }); }
+    });
+    document.body.appendChild(ui.menu);
+    return ui.menu;
+  }
+  function moMenu(x, y) {
+    const m = buildMenu();
+    truocMenu = document.activeElement;
+    m.innerHTML = LV.menuMuc(P.ngoi).map((it) => `<button type="button" class="menu__item" role="menuitem" data-lv-menu="${it.id}">${it.nhan}</button>`).join('');
+    m.hidden = false;
+    const w = m.offsetWidth;
+    const h = m.offsetHeight;
+    m.style.left = `${Math.max(8, Math.min(x, rongKhung() - w - 8))}px`;
+    m.style.top = `${Math.max(8, Math.min(y, caoKhung() - h - 8))}px`;
+    document.addEventListener('pointerdown', ngoaiMenu, true);
+    const dau = m.querySelector('.menu__item');
+    if (dau) dau.focus({ preventScroll: true });
+  }
+  function ngoaiMenu(e) {
+    if (ui.menu && !ui.menu.contains(e.target)) dongMenu({ tra: false });
+  }
+  function dongMenu({ tra = false } = {}) {
+    if (!ui.menu || ui.menu.hidden) return;
+    ui.menu.hidden = true;
+    document.removeEventListener('pointerdown', ngoaiMenu, true);
+    const t = truocMenu;
+    truocMenu = null;
+    if (tra && t && t.isConnected && typeof t.focus === 'function') { try { t.focus({ preventScroll: true }); } catch { /* bỏ qua */ } }
+  }
+
+  /** Lệnh chung của menu chuột phải và mục Cài đặt (cùng một đường để hai nơi luôn khớp). */
+  function hanhDong(id) {
+    const c = cai();
+    const con = LV.conOf(c.con);
+    if (id === 'ngoi') {
+      P.ngoi = !P.ngoi;
+      P.ngu = false;
+      clearTimeout(tmNgu); tmNgu = 0;
+      const vt = docViTri();
+      if (ui.on) {
+        ghiViTri({ x: vt ? vt.x : P.x / rongKhung(), y: vt ? vt.y : P.y / caoKhung(), ngoi: P.ngoi });
+        dang('idle');
+        if (P.ngoi) { if (P.viec === 'di') dung(300); nguGat(); } else { P.viec = P.viec === 'bay' ? 'bay' : 'dung'; hen(500); }
+      } else {
+        ghiViTri({ x: vt ? vt.x : 0.5, y: vt ? vt.y : 0.95, ngoi: P.ngoi });
+      }
+    } else if (id === 'ngu') {
+      P.ngoi = true; P.ngu = true;
+      clearTimeout(tm); tm = 0;
+      if (P.viec === 'di') P.viec = 'dung';
+      dang('sleep');
+      const vt = docViTri();
+      ghiViTri({ x: vt ? vt.x : P.x / rongKhung(), y: vt ? vt.y : P.y / caoKhung(), ngoi: true });
+    } else if (id === 'doi') {
+      const i = LV.CON.findIndex((x) => x.ma === c.con);
+      const tiep = LV.CON[(i + 1) % LV.CON.length].ma;
+      luuCai({ con: tiep });
+      setTimeout(() => keu(tiep), 80);
+    } else if (id === 'an') {
+      luuCai({ anToi: LV.anToiNgayMai() });
+      TA.ui.toast(`${con.ten} đi chơi, mai về. Muốn gọi lại ngay thì vào Cài đặt → Linh vật.`, {
+        type: 'info', timeout: 7000, action: { label: 'Hoàn tác', run: () => luuCai({ anToi: '' }) },
+      });
+    } else if (id === 'tat') {
+      luuCai({ bat: false });
+      TA.ui.toast('Đã tắt linh vật. Bật lại ở Cài đặt → Linh vật.', {
+        type: 'info', timeout: 7000, action: { label: 'Hoàn tác', run: () => luuCai({ bat: true }) },
+      });
+    }
+    TA.bus.emit('linh-vat:doi', { id });
+  }
+
+  // ---------- Khi nào nấp ----------
+  function khoaThi() {
+    try {
+      if (TA.router && typeof TA.router.isExamLocked === 'function' && TA.router.isExamLocked()) return true;
+      return !!document.querySelector('[data-shadow-rec][aria-pressed="true"]');   // đang ghi âm ở Chép chính tả
+    } catch { return false; }
+  }
+
+  function an() {
+    if (!ui.on) return;
+    ui.on = false;
+    clearTimeout(tm); tm = 0;
+    clearTimeout(tmNgu); tmNgu = 0;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    if (keo) { clearTimeout(keo.lau); keo = null; }
+    dongMenu();
+    if (ui.root) { ui.root.classList.remove('is-dragging'); ui.root.hidden = true; }
+  }
+
+  /** Đưa con vật về đúng cài đặt và hoàn cảnh: hiện, ẩn, đổi con, đổi cỡ, đổi mức chuyển động. */
+  function capNhat() {
+    if (!daGan) return;
+    let st = null;
+    try { st = TA.store.get(); } catch { /* chưa nạp */ }
+    if (!st) return;
+    const c = cai();
+    ganQuanSat(c.bat);
+    if (!LV.dangHien(c) || khoaThi()) { an(); return; }
+    dung_();
+    const lanNap = ++ui.nap;
+    const dungCon = ui.ma === c.con && ui.svg && ui.svg.isConnected;
+    if (!dungCon) {
+      napCon(c.con).then((svg) => {
+        if (lanNap !== ui.nap) return;
+        if (!svg) { an(); return; }
+        ui.nap = 0;
+        ui.ma = c.con;
+        ui.lat.innerHTML = svg;
+        ui.svg = ui.lat.querySelector('svg');
+        gan = '';
+        hienRa(c);
+      });
+    } else if (!ui.on) { ui.nap = 0; hienRa(c); }
+    else { ui.nap = 0; doiCo(); doiMuc(); }
+  }
+
+  function doiCo() {
+    const c = coThuc();
+    if (c === ui.co) return;
+    ui.co = c;
+    ui.root.style.setProperty('--lv-c', `${c}px`);
+    if (!P.the) P.y = sanY();
+    ve();
+  }
+  function doiMuc() {
+    const m = muc();
+    if (m === ui.muc) { tiepTuc(); return; }
+    ui.muc = m;
+    ui.root.dataset.m = m;
+    if (!che().diLai) {
+      if (P.viec === 'di') { dang('idle'); dung(0); }
+      clearTimeout(tm); tm = 0;
+    }
+    if (che().hep && !P.the && P.viec === 'dung') { P.y = sanY(); ve(); }
+    tiepTuc();
+  }
+
+  /** Hiện con vật (lần đầu, hoặc sau khi nấp / đổi con). */
+  function hienRa(c) {
+    const luc = !ui.on;
+    ui.co = 0;
+    doiCo();
+    ui.muc = '';
+    ui.root.dataset.m = muc();
+    ui.muc = muc();
+    ui.on = true;
+    ui.root.hidden = false;
+    if (luc) {
+      ui.root.classList.add('is-fading');
+      requestAnimationFrame(() => requestAnimationFrame(() => ui.root.classList.remove('is-fading')));
+    }
+    if (!ui.vaoRoi) {
+      ui.vaoRoi = true;
+      datBanDau();
+    } else {
+      dang(P.ngu ? 'sleep' : 'idle');
+      theoDoi();
+      ve();
+      if (P.viec !== 'dung') batLoop(); else hen(P.ngoi ? 1500 : 900);
+    }
+    if (luc && P.ngoi) nguGat();
+    ui.root.style.setProperty('--lv-c', `${ui.co}px`);
+    ve();
+    dang(P.ngu ? 'sleep' : (gan || 'idle'));
+  }
+
+  function datBanDau() {
+    const vt = docViTri();
+    const w = rongKhung();
+    const c = ui.co;
+    P.huong = 1;
+    if (vt) {
+      P.x = vt.x * w; P.y = vt.y * caoKhung(); P.ngoi = vt.ngoi;
+      snapXuong();
+      dang(P.ngoi ? 'idle' : 'idle');
+      if (P.ngoi) nguGat(); else hen(1200);
+    } else if (che().hep || !che().roi) {
+      P.x = Math.max(c * 0.8, Math.min(w - c * 0.8, w * 0.2));
+      P.y = sanY(); P.the = null;
+      ve();
+      dang('idle');
+      hen(1200);
+    } else {
+      // Lần đầu ở cửa sổ rộng: thả từ trên xuống, đáp lên thẻ hoặc mép dưới
+      P.x = w * 0.5; P.y = Math.max(dauTrang(), 0) + 20; P.viec = 'bay'; P.vx = 0; P.vy = 0; P.the = null; P.meps = null;
+      dang('hop');
+      ve();
+      batLoop();
+    }
+  }
+
+  // Nấp ngay khi bắt đầu ghi âm chép chính tả: nút ghi đổi aria-pressed, trang vẽ lại
+  function ganQuanSat(bat) {
+    if (!bat) { if (quanSat) { quanSat.disconnect(); quanSat = null; } return; }
+    if (quanSat || typeof MutationObserver !== 'function') return;
+    const main = document.getElementById('app-main');
+    if (!main) return;
+    let t = 0;
+    quanSat = new MutationObserver(() => { clearTimeout(t); t = setTimeout(capNhat, 200); });
+    quanSat.observe(main, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed'] });
+  }
+
+  // ---------- Sự kiện chung (một lần cho cả ứng dụng) ----------
+  function gan_() {
+    if (daGan) return;
+    daGan = true;
+    const sau = () => { if (ui.on) theoDoi(); };
+    window.addEventListener('scroll', sau, { capture: true, passive: true });
+    window.addEventListener('resize', () => { dongMenu(); capNhat(); sau(); });
+    document.addEventListener('focusout', () => setTimeout(tiepTuc, 0));
+    document.addEventListener('focusin', () => { if (ui.on && dangGo() && P.viec === 'dung') { clearTimeout(tm); tm = 0; } });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { if (raf) { cancelAnimationFrame(raf); raf = 0; } clearTimeout(tm); tm = 0; return; }
+      if (ui.on) { if (P.viec !== 'dung') batLoop(); else tiepTuc(); theoDoi(); }
+      capNhat();
+    });
+    window.addEventListener('beforeprint', () => { dongMenu(); });
+    try {
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      if (mq.addEventListener) mq.addEventListener('change', capNhat);
+    } catch { /* bỏ qua */ }
+    if (typeof ResizeObserver === 'function') {
+      const main = document.getElementById('app-main');
+      if (main) { doKich = new ResizeObserver(() => { if (ui.on) theoDoi(); }); doKich.observe(main); }
+    }
+    TA.bus.on('route:change', () => {
+      dongMenu();
+      capNhat();
+      theoDoi();
+      setTimeout(theoDoi, 80);
+      setTimeout(theoDoi, 420);
+    });
+    TA.bus.on('store:change', capNhat);
+  }
+
+  // Router phát route:change ngay sau khi vẽ trang đầu: lúc đó kho đã nạp. Gắn sớm để không lỡ.
+  gan_();
+  if (TA.router && TA.router.current) capNhat();
+
+  // ---------- Mục Linh vật trong Cài đặt ----------
+  const CO_NHAN = [[84, 'Nhỏ'], [116, 'Vừa'], [150, 'Lớn']];
+
+  function settingsSection(state) {
+    const c = LV.sach(state && state.settings && state.settings.linhVat);
+    const dangAn = LV.dangAn(c);
+    return html`<section class="settings-section" id="linh-vat">
+      <div><h2>Linh vật</h2>
+        <p class="muted">Một con vật nhỏ đi dạo và nhảy trong khung Nhịp cho đỡ buồn. Kéo thả nó sang chỗ khác để tập trung học; bấm chuột phải vào nó để xem lệnh. Con vật chỉ để vui, không tính điểm và không thúc giục việc học. Nó tự nấp khi vào Thi thật, phòng Nói &amp; Viết, lúc ghi âm chép chính tả và khi in.</p></div>
+      <div class="stack">
+        <label class="check"><input type="checkbox" data-lv-bat${attr('checked', c.bat)}> Cho linh vật đi dạo trong Nhịp</label>
+        <p class="field__hint" data-lv-an${attr('hidden', !(c.bat && dangAn))}>Đang ẩn tới hết hôm nay (hiện lại ngày ${dangAn ? TA.util.fmtDate(c.anToi) : ''}). <button type="button" class="link-btn" data-lv-hien>Hiện lại ngay</button></p>
+        <div class="field"><span class="field__label" id="lv-co-label">Cỡ con vật</span>
+          <div class="segmented" role="group" aria-labelledby="lv-co-label">${CO_NHAN.map(([v, l]) => html`<button type="button" data-lv-co="${v}" aria-pressed="${c.co === v}">${l}</button>`)}</div>
+          <span class="field__hint">Cửa sổ hẹp hơn 720 px luôn dùng cỡ Nhỏ và con vật ngồi yên ở mép dưới.</span></div>
+        <label class="check"><input type="checkbox" data-lv-keu${attr('checked', c.keu)}> Kêu khi chạm vào</label>
+        <div class="field"><span class="field__label" id="lv-act-label">Lệnh nhanh</span>
+          <div class="lv-hanhdong" role="group" aria-labelledby="lv-act-label">
+            <button type="button" class="btn btn--sm" data-lv-act="ngoi"></button>
+            <button type="button" class="btn btn--sm" data-lv-act="ngu">Ngủ đi</button>
+            <button type="button" class="btn btn--sm" data-lv-act="an">Ẩn tới ngày mai</button>
+          </div>
+          <span class="field__hint">Giống menu chuột phải vào con vật. Chuyển động Nhẹ hoặc Tắt (Giao diện) thì con vật ngồi yên, không tự đi.</span></div>
+        <div class="field"><span class="field__label" id="lv-chon-label">Chọn bạn đồng hành</span>
+          <div class="lv-gal" data-lv-gal role="group" aria-labelledby="lv-chon-label">${LV.CON.map((x) => html`<article class="lv-con" data-lv-con="${x.ma}" aria-current="${c.con === x.ma}">
+            <div class="lv-con__hinh" data-lv-hinh><div class="lv-cho">Đang tải hình…</div></div>
+            <div class="lv-con__than"><div><h3 class="lv-con__ten">${x.ten}</h3><p class="lv-con__ta">${x.ta}</p></div>
+              <button type="button" class="btn btn--sm" data-lv-chon="${x.ma}" aria-pressed="${c.con === x.ma}">${c.con === x.ma ? 'Đang chọn' : 'Chọn'}</button></div>
+          </article>`)}</div></div>
+      </div>
+    </section>`;
+  }
+
+  function mountSettings(root, ctx) {
+    const sec = root.querySelector('#linh-vat');
+    if (!sec) return;
+    const veLai = () => {
+      const c = cai();
+      const dangAn = LV.dangAn(c);
+      sec.querySelector('[data-lv-bat]').checked = c.bat;
+      sec.querySelector('[data-lv-keu]').checked = c.keu;
+      const ghiAn = sec.querySelector('[data-lv-an]');
+      ghiAn.hidden = !(c.bat && dangAn);
+      if (dangAn) ghiAn.firstChild.textContent = `Đang ẩn tới hết hôm nay (hiện lại ngày ${TA.util.fmtDate(c.anToi)}). `;
+      sec.querySelectorAll('[data-lv-co]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.lvCo) === c.co)));
+      sec.querySelectorAll('[data-lv-con]').forEach((a) => {
+        const on = a.dataset.lvCon === c.con;
+        a.setAttribute('aria-current', String(on));
+        const b = a.querySelector('[data-lv-chon]');
+        b.setAttribute('aria-pressed', String(on));
+        b.textContent = on ? 'Đang chọn' : 'Chọn';
+      });
+      const hoat = c.bat && !dangAn;
+      const ngoi = sec.querySelector('[data-lv-act="ngoi"]');
+      ngoi.textContent = P.ngoi ? 'Đi dạo tiếp' : 'Ngồi yên ở đây';
+      sec.querySelectorAll('[data-lv-act]').forEach((b) => { b.disabled = !hoat && b.dataset.lvAct !== 'an' ? true : (b.dataset.lvAct === 'an' && !c.bat); });
+    };
+    veLai();
+    ctx.on('change', '[data-lv-bat]', (e, el) => { luuCai(el.checked ? { bat: true, anToi: '' } : { bat: false }); veLai(); });
+    ctx.on('change', '[data-lv-keu]', (e, el) => { luuCai({ keu: el.checked }); });
+    ctx.on('click', '[data-lv-co]', (e, b) => { luuCai({ co: Number(b.dataset.lvCo) }); veLai(); });
+    ctx.on('click', '[data-lv-hien]', () => { luuCai({ anToi: '' }); veLai(); });
+    ctx.on('click', '[data-lv-chon]', (e, b) => { luuCai({ con: b.dataset.lvChon, bat: true, anToi: '' }); veLai(); keu(b.dataset.lvChon); });
+    ctx.on('click', '[data-lv-act]', (e, b) => { hanhDong(b.dataset.lvAct); setTimeout(veLai, 0); });
+    ctx.on('click', '[data-lv-hinh] svg', (e, s) => {
+      const a = s.closest('[data-lv-con]');
+      dat(s, 'cheer');
+      keu(a.dataset.lvCon);
+      setTimeout(() => { if (s.isConnected) dat(s, 'idle'); }, 2200);
+    });
+
+    // Tám con: nạp hình và CSS khi mục này gần hiện ra (không nạp lúc mở Nhịp)
+    let napXong = false;
+    const napTatCa = () => {
+      if (napXong) return;
+      napXong = true;
+      LV.CON.forEach((x) => {
+        napCon(x.ma).then((svg) => {
+          const o = sec.querySelector(`[data-lv-con="${x.ma}"] [data-lv-hinh]`);
+          if (!o || !o.isConnected) return;
+          o.innerHTML = svg || '<div class="lv-cho">Không nạp được hình</div>';
+        });
+      });
+    };
+    const gal = sec.querySelector('[data-lv-gal]');
+    let io = null;
+    if (typeof IntersectionObserver === 'function') {
+      io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { napTatCa(); } }), { rootMargin: '240px' });
+      io.observe(sec);
+      // Ngoài màn hình thì hình đứng im (đỡ tốn máy)
+      const dung_io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('lv-ngung', !e.isIntersecting)), { rootMargin: '60px' });
+      gal.querySelectorAll('.lv-con').forEach((a) => dung_io.observe(a));
+      ctx.cleanup(() => { dung_io.disconnect(); });
+    } else napTatCa();
+    const off = TA.bus.on('store:change', () => { if (sec.isConnected) veLai(); });
+    const off2 = TA.bus.on('linh-vat:doi', () => { if (sec.isConnected) setTimeout(veLai, 0); });
+    ctx.cleanup(() => { if (io) io.disconnect(); if (typeof off === 'function') off(); if (typeof off2 === 'function') off2(); });
+  }
+
+  TA.linhVatUI = {
+    settingsSection, mountSettings, hanhDong, napCon, capNhat,
+    // Chỉ để kiểm thử trên trình duyệt thật: trạng thái đọc ra, không sửa được
+    debug: () => ({ x: P.x, y: P.y, viec: P.viec, ngoi: P.ngoi, ngu: P.ngu, dangDay: P.the ? 'the' : 'san', hien: ui.on, co: ui.co, ma: ui.ma, raf: !!raf, tm: !!tm, s: gan }),
+  };
+})(window.TA);
