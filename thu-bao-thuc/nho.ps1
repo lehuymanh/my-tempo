@@ -15,24 +15,8 @@ $nn = "$Out.nn"
 $t = Ms; while (-not (Test-Path "$nn.san") -and (Ms) - $t -lt 30000) { Start-Sleep -Milliseconds 100 }
 Start-Sleep -Milliseconds 600; [void][N]::SetForegroundWindow([N]::Find('NAN-NHAN')); Start-Sleep -Milliseconds 300
 $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-# 1. Edge cắt thanh tiêu đề
-try {
-  $W = 396; $H = 220; $hs = Join-Path $env:TEMP 'nhip-hs-nho'
-  $cmd = "`"$Exe`" --app=$Url --user-data-dir=`"$hs`" --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check --disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --window-size=$W,$H --window-position=$($wa.Right - $W - 12),$($wa.Bottom - $H - 12)"
-  $t0 = Ms; [void][N]::Run($cmd, 4); $hw = [IntPtr]::Zero
-  while ($hw -eq [IntPtr]::Zero -and (Ms) - $t0 -lt 15000) { $hw = [N]::Find('NHIP-THU'); Start-Sleep -Milliseconds 20 }
-  $kq.edgeThayMs = (Ms) - $t0
-  [void][N]::ShowWindow($hw, 0)
-  $ex = [N]::GetWindowLongW($hw, -20); [void][V]::SetWindowLongW($hw, -20, (($ex -band (-bnot 0x40000)) -bor 0x80))
-  $kq.vien = [V]::SetWindowRgn($hw, [V]::CreateRoundRectRgn(8, 39, $W - 8, $H - 8, 18, 18), $true)
-  [void][N]::SetWindowPos($hw, [IntPtr](-1), $wa.Right - $W - 4, $wa.Bottom - $H - 4, $W, $H, 0x0010)
-  [void][N]::ShowWindow($hw, 8); Start-Sleep -Milliseconds 2500
-  $kq.edgeTruoc = [N]::T([N]::GetForegroundWindow()); $kq.edgeTrenCung = (([N]::GetWindowLongW($hw, -20)) -band 8) -ne 0
-  Chup "$Out-edge.png"
-  Get-CimInstance Win32_Process -Filter "name='msedge.exe'" | Where-Object { $_.CommandLine -like '*nhip-hs-nho*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-} catch { $kq.edgeLoi = "$_" }
-Start-Sleep -Milliseconds 800
-[void][N]::SetForegroundWindow([N]::Find('NAN-NHAN')); Start-Sleep -Milliseconds 300
+for ($q = 0; $q -lt 5; $q++) { [System.Windows.Forms.SendKeys]::SendWait('a') }
+$kq.nenLucDau = [N]::T([N]::GetForegroundWindow())
 # 2. WPF trong suốt
 try {
   $t0 = Ms
@@ -53,7 +37,7 @@ try {
   $bm = New-Object Windows.Media.Imaging.BitmapImage; $bm.BeginInit(); $bm.UriSource = [Uri]"$Dir\ket.png"; $bm.CacheOption = 'OnLoad'; $bm.EndInit()
   $script:fr = for ($i = 0; $i -lt 37; $i++) { New-Object Windows.Media.Imaging.CroppedBitmap $bm, (New-Object Windows.Int32Rect (($i % 8) * 240), ([math]::Floor($i / 8) * 240), 240, 240) }
   $script:i = 0; $script:dem = 0; $h = $w.FindName('Hinh'); $h.Source = $fr[0]
-  $tm = New-Object Windows.Threading.DispatcherTimer; $tm.Interval = [TimeSpan]::FromMilliseconds(50); $tm.Add_Tick({ $script:i = ($script:i + 1) % 37; $script:dem++; $h.Source = $script:fr[$script:i] })
+  $tm = New-Object Windows.Threading.DispatcherTimer; $tm.Interval = [TimeSpan]::FromMilliseconds(16); $dh = [Diagnostics.Stopwatch]::StartNew(); $tm.Add_Tick({ $j = [int][math]::Floor($dh.ElapsedMilliseconds / 50) % 37; if ($j -ne $script:i) { $script:i = $j; $script:dem++; $h.Source = $script:fr[$j] } })
   $script:media = ''; $mp = New-Object Windows.Media.MediaPlayer
   $mp.Add_MediaOpened({ $script:media += ' mo' }); $mp.Add_MediaFailed({ param($s, $e) $script:media += " hong: $($e.ErrorException.Message) $('{0:X}' -f $e.ErrorException.HResult)" })
   $script:tHien = 0
@@ -64,7 +48,7 @@ try {
   $script:go = 0; $k = New-Object Windows.Threading.DispatcherTimer; $k.Interval = [TimeSpan]::FromMilliseconds(100); $k.Add_Tick({ [System.Windows.Forms.SendKeys]::SendWait('b'); $script:go++ }); $k.Start()
   $f = New-Object Windows.Threading.DispatcherFrame; $d = New-Object Windows.Threading.DispatcherTimer; $d.Interval = [TimeSpan]::FromSeconds(5); $d.Add_Tick({ $f.Continue = $false }); $d.Start(); [Windows.Threading.Dispatcher]::PushFrame($f)
   $kq.wpfHienMs = $tHien; $kq.wpfKhung5s = $dem; $kq.wpfTruoc = [N]::T([N]::GetForegroundWindow()); $kq.wpfGo = $go
-  $kq.wpfNhan = ([IO.File]::ReadAllText("$nn.chu") -replace '[^b]', '').Length
+  $kq.wpfNhan = if (Test-Path "$nn.chu") { ([IO.File]::ReadAllText("$nn.chu") -replace '[^b]', '').Length } else { -1 }
   $kq.nhac = "$media vi tri $($mp.Position.TotalSeconds)"; $kq.wpfCo = "$($w.ActualWidth)x$($w.ActualHeight)"
   Chup "$Out-wpf.png"; $w.Close()
 } catch { $kq.wpfLoi = "$_ $($_.InvocationInfo.ScriptLineNumber)" }
