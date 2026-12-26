@@ -303,3 +303,12 @@ test('linh-vat: gói cài có assets/linh-vat và máy chủ phục vụ đượ
   }
   assert.equal(TYPES['.mp3'], 'audio/mpeg');
 });
+
+test('js/features/linh-vat.js và alarm.js nạp hình đúng thư mục có thật', () => {
+  for (const f of ['js/features/linh-vat.js', 'js/features/alarm.js']) {
+    const js = read(f).replace(/\$\{DIR\}/g, 'assets/linh-vat/');
+    const duong = [...js.matchAll(/`(assets\/linh-vat\/[^`$]*)\$\{/g)].map((m) => m[1]);
+    assert.ok(duong.length >= 2, f);
+    for (const d of duong) assert.ok(has(d.replace(/[^/]*$/, '')), `${f}: ${d}`);
+  }
+});

@@ -53,11 +53,11 @@
           const l = document.createElement('link');
           l.rel = 'stylesheet';
           l.id = `lv-css-${ma}`;
-          l.href = `${DIR}con/${ma}.css`;
+          l.href = `${DIR}hinh/${ma}.css`;
           document.head.appendChild(l);
         }
         const s = document.createElement('script');
-        s.src = `${DIR}con/${ma}.js`;
+        s.src = `${DIR}hinh/${ma}.js`;
         s.onload = () => xong((TA.hinhLinhVat && TA.hinhLinhVat[ma]) || null);
         s.onerror = () => { delete dangNap[ma]; s.remove(); xong(null); };
         document.head.appendChild(s);
