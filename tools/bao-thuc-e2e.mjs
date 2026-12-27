@@ -11,12 +11,12 @@
  *   2. dựng cửa sổ "đang gõ dở" (một ô nhập, ghi lại chữ nhận được và mỗi lần mất tiêu điểm) và đưa lên trước;
  *   3. đặt lịch Windows tên riêng (tiền tố NHIP_TIEN_TO_BAO_THUC), đọc lại, chạy lịch ngay;
  *   4. thấy cửa sổ đúng tiêu đề; trên cùng; đúng góc phải dưới vùng làm việc; gõ 40 phím trong lúc cửa sổ hiện: ô đang gõ nhận đủ,
- *      không mất tiêu điểm lần nào; khung hình đổi (linh vật cử động); chụp dáng reo (giao diện sáng);
+ *      không mất tiêu điểm lần nào; Windows bật hiệu ứng thì khung hình đổi; chụp dáng reo (giao diện sáng);
  *   5. bấm bằng UI Automation: Tắt nhạc, "10 phút nữa" → dáng báo lại, cửa sổ biến mất (không để trên màn hình lúc chờ), tiến trình báo
  *      thức còn sống; giết tiến trình báo thức → script cửa sổ tự thoát (Node chết thì cửa sổ đóng);
  *   6. lượt thử, giao diện tối: dáng reo tối, hết nhạc (60 giây) → bóng lời thu lại, linh vật ngủ, rê chuột → bóng lời hiện lại,
  *      bấm "Học ngay" → linh vật ăn mừng, chữ "Đang mở Nhịp…", nhật ký ghi "hoc", cửa sổ Nhịp mở;
- *   7. lượt thử, bấm ✕ ("Hôm nay thôi") → "Ừ, mai gọi lại", đóng, nhật ký ghi "thoi";
+ *   7. lượt thử lúc Windows tắt hiệu ứng (linh vật đứng yên), bấm ✕ ("Hôm nay thôi") → "Ừ, mai gọi lại", đóng, nhật ký ghi "thoi";
  *   8. gỡ lịch: lịch tên riêng không còn, không còn tiến trình báo thức hay cửa sổ.
  * Máy CI dùng thư mục dữ liệu mặc định (du-lieu/ của bản kiểm ra): CHỈ chạy khi có biến CI hoặc cờ --chap-nhan, và từ chối nếu thấy
  * du-lieu/nhip.db (dữ liệu học thật). Tài khoản của máy CI là quản trị viên: bước đặt lịch ghi rõ có phải quản trị viên không; phần
@@ -57,6 +57,14 @@ public static class E {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SpiGet(uint a, uint n, out int v, uint f);
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SpiSet(uint a, uint n, IntPtr v, uint f);
+  // Cai dat "Animation effects" cua Windows (SPI_GET/SETCLIENTAREAANIMATION)
+  public static bool AnimGet() { int v; SpiGet(0x1042, 0, out v, 0); return v != 0; }
+  public static void AnimSet(bool on) { SpiSet(0x1043, 0, on ? new IntPtr(1) : IntPtr.Zero, 2); }
+  public static void Click(int x, int y) { SetCursorPos(x, y); mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int l, t, r, b; }
   delegate bool EnumCb(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumCb cb, IntPtr l);
@@ -95,7 +103,7 @@ function Do-Cmd($c) {
     }
     'tim' { return (Info ([E]::Find([string]$c.part))) }
     'truoc' { return @{ title = [E]::Text([E]::GetForegroundWindow()) } }
-    'len' { $h = [E]::Find([string]$c.part); $ok = $false; if ($h -ne [IntPtr]::Zero) { $ok = [E]::SetForegroundWindow($h) }; return @{ ok = $ok } }
+    'len' { $h = [E]::Find([string]$c.part); $ok = $false; if ($h -ne [IntPtr]::Zero) { $r = New-Object E+RECT; [void][E]::GetWindowRect($h, [ref]$r); [void][E]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x43); Start-Sleep -Milliseconds 150; [E]::Click([int](($r.l + $r.r) / 2), [int](($r.t + $r.b) / 2)); Start-Sleep -Milliseconds 250; [void][E]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x13); $ok = ([E]::GetForegroundWindow() -eq $h) }; return @{ ok = $ok } }
     'go' { foreach ($ch in ([string]$c.text).ToCharArray()) { [Windows.Forms.SendKeys]::SendWait([string]$ch); Start-Sleep -Milliseconds ([int]$c.gap) }; return @{ ok = $true } }
     'chup' {
       $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -108,7 +116,8 @@ function Do-Cmd($c) {
       $g.Dispose(); $bmp.Dispose()
       return @{ file = [string]$c.file; w = $w; h = $h }
     }
-    'chuot' { [void][E]::SetCursorPos([int]$c.x, [int]$c.y); return @{ ok = $true } }
+    'chuot' { [void][E]::SetCursorPos([int]$c.x, [int]$c.y); [E]::mouse_event(1, 1, 1, 0, [UIntPtr]::Zero); [E]::mouse_event(1, -1, -1, 0, [UIntPtr]::Zero); return @{ ok = $true } }
+    'hieu-ung' { $cu = [E]::AnimGet(); if ($null -ne $c.bat) { [E]::AnimSet([bool]$c.bat) }; return @{ truoc = $cu; nay = [E]::AnimGet() } }
     'uia' {
       $w = Win-Elem ([string]$c.title)
       if (-not $w) { return @{ found = $false } }
@@ -280,13 +289,14 @@ export async function main(argv = process.argv.slice(2)) {
     try { if (state.taskName && task) await task.removeTask({ name: state.taskName, root: ROOT }); } catch { /* bỏ */ }
     try { fs.cpSync(path.join(DATA, 'nhat-ky'), path.join(OUT, 'nhat-ky'), { recursive: true }); } catch { /* bỏ */ }
     try { for (const f of ['.alarm.json', '.alarm-today.json', '.alarm.lock']) fs.copyFileSync(path.join(DATA, f), path.join(OUT, f.replace(/^\./, 'du-lieu-'))); } catch { /* bỏ */ }
+    try { if (state.hieuUngCu !== undefined) await driver.call({ c: 'hieu-ung', bat: !!state.hieuUngCu }); } catch { /* bỏ */ }
     driver.stop();
     try { target?.kill(); } catch { /* bỏ */ }
   };
 
   try {
     await step('thong-tin-may', async () => {
-      const i = await driver.call({ c: 'info' });
+      const i = await driver.call({ c: 'info' }, 120000); // lần đầu PowerShell còn biên dịch C#: máy ARM mất hơn 20 giây
       wa = i.wa;
       return { ok: !i.loi && !!i.wa, info: { ...i, node: process.version, cpus: os.cpus().length, tmp: os.tmpdir() } };
     });
@@ -301,6 +311,13 @@ export async function main(argv = process.argv.slice(2)) {
       await sleep(400);
       const fg = await driver.call({ c: 'truoc' });
       return { ok: /NAN-NHAN/.test(fg.title || ''), info: { len: up, truoc: fg.title } };
+    });
+
+    // Máy Server của GitHub tắt sẵn "Animation effects"; linh vật tôn trọng cài đặt đó (đứng yên), nên bật lên để thử phần cử động.
+    await step('bat-hieu-ung-windows', async () => {
+      const x = await driver.call({ c: 'hieu-ung', bat: true });
+      state.hieuUngCu = x.truoc;
+      return { ok: x.nay === true, info: x };
     });
 
     await must('dat-lich', async () => {
@@ -419,17 +436,17 @@ export async function main(argv = process.argv.slice(2)) {
       }, 90000, 1500);
       if (ok) await shot(driver, 'ngu-toi', { l: ok.l, t: ok.t, r: ok.r, b: ok.b });
       return { ok: !!ok, info: { truoc: w0.r - w0.l, sau: ok ? ok.r - ok.l : null } };
-    }, { required: false });
+    });
 
     await step('re-chuot-bong-loi-hien-lai', async () => {
       const w = await driver.call({ c: 'tim', part: 'Nhịp TOEIC: báo thức' });
       if (!w.found) return { ok: false, info: 'không thấy cửa sổ' };
       const w0 = w.r - w.l;
-      await driver.call({ c: 'chuot', x: w.r - 40, y: w.b - 50 });
+      await driver.call({ c: 'chuot', x: Math.round((w.l + w.r) / 2), y: w.b - 70 }); // giữa thân con vật: vùng trong suốt không nhận chuột
       const wide = await waitUntil(async () => { const x = await driver.call({ c: 'tim', part: 'Nhịp TOEIC: báo thức' }); return x.found && (x.r - x.l) > w0 + 80 ? x : null; }, 6000, 400);
       if (wide) await shot(driver, 'hien-lai-toi', { l: wide.l, t: wide.t, r: wide.r, b: wide.b });
       return { ok: !!wide, info: { hep: w0, rong: wide ? wide.r - wide.l : null } };
-    }, { required: false });
+    });
 
     await step('hoc-ngay', async () => {
       const t = await driver.call({ c: 'tim', part: 'Nhịp TOEIC: báo thức' });
@@ -448,16 +465,20 @@ export async function main(argv = process.argv.slice(2)) {
     await step('hom-nay-thoi', async () => {
       killTree(second && second.pid);
       await sleep(1500);
+      await driver.call({ c: 'hieu-ung', bat: false });
       const third = await runThu('light');
       if (!third.w) return { ok: false, info: 'không thấy cửa sổ lượt thứ ba' };
       await sleep(800);
+      const yen = [];
+      for (let i = 0; i < 3; i++) { const x = await shot(driver, `yen-sang-${i}`, { l: third.w.l, t: third.w.t, r: third.w.r, b: third.w.b }); yen.push(fs.readFileSync(x.f)); await sleep(300); }
+      const khungYen = distinct(yen); // tắt hiệu ứng của Windows thì linh vật đứng yên
       const press = await driver.call({ c: 'uia', title: third.w.title, act: 'bam', name: 'Hôm nay thôi' });
       await sleep(350);
       const w = await driver.call({ c: 'tim', part: 'Nhịp TOEIC: báo thức' });
       if (w.found) await shot(driver, 'tam-biet-sang', { l: w.l, t: w.t, r: w.r, b: w.b });
       const gone = await waitUntil(async () => !(await driver.call({ c: 'tim', part: 'Nhịp TOEIC: báo thức' })).found, 6000, 400);
       const row = await waitUntil(() => readLog().filter((r) => r.result === 'thoi').at(-1), 8000, 500);
-      return { ok: !!press.nut && !!gone && !!row, info: { bam: press, dong: !!gone, nhatKy: row || null } };
+      return { ok: !!press.nut && !!gone && !!row && khungYen === 1, info: { khungYen, bam: press, dong: !!gone, nhatKy: row || null } };
     });
 
     await step('go-lich-sach', async () => {
