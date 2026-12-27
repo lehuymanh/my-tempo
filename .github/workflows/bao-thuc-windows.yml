@@ -1,0 +1,52 @@
+# Báo thức học chạy thật trên Windows (tools/bao-thuc-e2e.mjs): đặt lịch với Task Scheduler → tới giờ linh vật hiện ở góc phải dưới,
+# không cướp bàn phím → bấm từng nút → Học ngay mở Nhịp → gỡ lịch sạch. Ảnh chụp và nhật ký nằm ở artifact.
+# Ba bản Windows có tên riêng (không dùng -latest) để biết bản nào trượt. Khoảng 3–6 phút mỗi máy, chỉ chạy khi PR vào main đổi phần
+# báo thức, hoặc chạy tay (tab Actions → "Báo thức trên Windows" → Run workflow).
+# Máy của GitHub không có loa: bài này không nghe được nhạc, chỉ biết tệp nhạc đã được mở.
+name: Báo thức trên Windows
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/alarm.mjs'
+      - 'tools/lib/alarm*'
+      - 'tools/lib/ps.mjs'
+      - 'tools/launch.mjs'
+      - 'tools/bao-thuc-e2e.mjs'
+      - 'assets/bao-thuc/**'
+      - '.github/workflows/bao-thuc-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bao-thuc-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reo-that:
+    name: Báo thức, ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 24
+      - name: Đặt lịch, reo, bấm nút, gỡ lịch
+        run: node tools/bao-thuc-e2e.mjs --ra ket-qua
+      - name: Lưu ảnh chụp và nhật ký
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: bao-thuc-${{ matrix.os }}
+          path: ket-qua
+          retention-days: 7

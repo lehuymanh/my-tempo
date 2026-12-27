@@ -372,15 +372,25 @@ export async function main(argv = process.argv.slice(2)) {
       return { ok: nearBottomRight(w, wa) && w.topmost && !w.toolwindow, info: { cua: w, vung: wa } };
     });
 
+    // Báo thức lấy tiêu điểm thì trượt ngay; cửa sổ khác của Windows (vd. wsl.exe tự bật trên máy ARM của GitHub) xen vào thì gõ lại, tối đa 4 lượt
     await step('khong-cuop-ban-phim', async () => {
-      const before = (readText(`${TARGET}.mat`).match(/\d+/g) || []).length;
       const text = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmn';
-      await driver.call({ c: 'go', text, gap: 60 }, 30000);
-      await sleep(400);
-      const got = readText(`${TARGET}.chu`);
-      const lost = (readText(`${TARGET}.mat`).match(/\d+/g) || []).length - before;
-      const fg = await driver.call({ c: 'truoc' });
-      return { ok: got.endsWith(text) && lost === 0 && /NAN-NHAN/.test(fg.title || ''), info: { nhan: got.length, can: text.length, matTieuDiem: lost, truoc: fg.title } };
+      const keKhac = [];
+      for (let lan = 1; ; lan++) {
+        const before = (readText(`${TARGET}.mat`).match(/\d+/g) || []).length;
+        await driver.call({ c: 'go', text, gap: 60 }, 30000);
+        await sleep(400);
+        const got = readText(`${TARGET}.chu`);
+        const lost = (readText(`${TARGET}.mat`).match(/\d+/g) || []).length - before;
+        const fg = await driver.call({ c: 'truoc' });
+        const baoThuc = String(fg.title || '').includes(title1());
+        const ok = got.endsWith(text) && lost === 0 && /NAN-NHAN/.test(fg.title || '');
+        if (ok || baoThuc || lan === 4) return { ok, info: { lan, nhan: got.length, can: text.length, matTieuDiem: lost, truoc: fg.title, keKhac } };
+        keKhac.push({ title: fg.title, ten: fg.ten });
+        await sleep(3000);
+        await driver.call({ c: 'len', part: 'NAN-NHAN' });
+        await sleep(400);
+      }
     });
 
     await step('khung-doi', async () => {
