@@ -92,7 +92,13 @@
   function mount(root, ctx) {
     if (!root || !ctx) return;
     let activeRec = null;
+    let gen = 0;
+    let unmounted = false;
 
+    const releaseStream = (stream, ac) => {
+      try { if (stream) stream.getTracks().forEach((t) => t.stop()); } catch { /* bỏ qua */ }
+      try { if (ac && ac.state !== 'closed') ac.close(); } catch { /* bỏ qua */ }
+    };
     const stopRec = () => {
       if (!activeRec) return;
       const r = activeRec;
@@ -100,10 +106,13 @@
       try { if (r.timer) clearTimeout(r.timer); } catch { /* bỏ qua */ }
       try { if (r.proc) r.proc.disconnect(); } catch { /* bỏ qua */ }
       try { if (r.src) r.src.disconnect(); } catch { /* bỏ qua */ }
-      try { if (r.stream) r.stream.getTracks().forEach((t) => t.stop()); } catch { /* bỏ qua */ }
-      try { if (r.ac && r.ac.state !== 'closed') r.ac.close(); } catch { /* bỏ qua */ }
+      releaseStream(r.stream, r.ac);
     };
-    ctx.cleanup(stopRec);
+    ctx.cleanup(() => {
+      unmounted = true;
+      gen += 1;
+      stopRec();
+    });
 
     ctx.on('click', '[data-wp-rec]', async (e, btn) => {
       const box = btn.closest('[data-wp-box]');
@@ -112,6 +121,7 @@
       const resEl = box.querySelector('[data-wp-result]');
       if (activeRec && activeRec.box === box) {
         const cur = activeRec;
+        gen += 1;
         stopRec();
         btn.textContent = 'Đang chấm…';
         btn.disabled = true;
@@ -122,29 +132,40 @@
           for (const c of cur.chunks) { merged.set(c, off); off += c.length; }
           const wav = encodeWav16k(merged, cur.rate);
           const data = await check(box.dataset.wpWord || '', wav, box.dataset.wpIpa || '');
+          if (unmounted || !root.isConnected) return;
           if (resEl) {
             resEl.innerHTML = renderResult(data);
             resEl.hidden = false;
           }
           if (statusEl) statusEl.textContent = '';
         } catch (err) {
+          if (unmounted || !root.isConnected) return;
           if (statusEl) statusEl.textContent = (err && (err.userMessage || err.message)) || 'Chưa chấm được phát âm.';
         } finally {
-          btn.disabled = false;
-          btn.innerHTML = `${TA.icon('mic')}Ghi âm đọc thử`;
+          if (!unmounted && root.isConnected && btn.isConnected) {
+            btn.disabled = false;
+            btn.innerHTML = `${TA.icon('mic')}Ghi âm đọc thử`;
+          }
         }
         return;
       }
 
       stopRec();
+      const myGen = ++gen;
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
         if (statusEl) statusEl.textContent = 'Trình duyệt không hỗ trợ ghi âm.';
         return;
       }
+      let stream = null;
+      let ac = null;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (unmounted || myGen !== gen || !root.isConnected) {
+          releaseStream(stream, null);
+          return;
+        }
         const AC = window.AudioContext || window.webkitAudioContext;
-        const ac = new AC();
+        ac = new AC();
         const src = ac.createMediaStreamSource(stream);
         const proc = ac.createScriptProcessor(4096, 1, 1);
         const chunks = [];
@@ -158,9 +179,11 @@
         btn.textContent = 'Dừng & chấm';
         if (statusEl) statusEl.textContent = 'Đang nghe… bấm lại để dừng.';
         rec.timer = setTimeout(() => {
-          if (activeRec === rec) btn.click();
+          if (!unmounted && activeRec === rec && btn.isConnected) btn.click();
         }, 6000);
       } catch (err) {
+        releaseStream(stream, ac);
+        if (unmounted || myGen !== gen || !root.isConnected) return;
         stopRec();
         if (statusEl) statusEl.textContent = TA.swRecorder ? TA.swRecorder.micError(err).message : 'Không mở được mic.';
       }

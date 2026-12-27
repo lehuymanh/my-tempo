@@ -3,14 +3,9 @@
    Đổi giao diện: chỉ sửa tệp này.
    ========================================================================== */
 
-/* Phông chữ: Be Vietnam Pro đi kèm app (assets/fonts/, giấy phép SIL OFL 1.1 ở assets/fonts/OFL.txt), nạp bằng đường dẫn
-   tương đối nên chạy cả khi mở bằng file://; không gọi mạng (v8-5). Mỗi nét chia bốn tập con theo unicode-range
-   (vietnamese, latin, latin-ext, extra), trình duyệt chỉ tải tập có chữ đang hiện. "extra" giữ các dấu rời (ê = e + dấu mũ)
-   và ký hiệu ≤ ≥ ≈ ⁰ ¹ ². Chỉ có nét nghiêng 400: chữ nghiêng đậm lấy nét nghiêng này, không giả đậm (font-synthesis-weight).
-   Be Vietnam Pro không có số cùng bề rộng (tnum): đồng hồ dùng --font-mono. Phiên âm dùng --font-ipa vì phông này thiếu ký hiệu IPA.
-   Máy thiếu tệp thì "Be Vietnam Pro Fallback" (Segoe UI, Helvetica Neue, Arial) chỉnh cỡ và chiều cao dòng cho khớp phông thật:
-   size-adjust 108% đo trên một câu tiếng Việt; ascent/descent = số đo của Be Vietnam Pro (1,000 và 0,265 em) chia cho size-adjust
-   (Chrome nhân lại hai số này với size-adjust), nên khi phông thật về thì dòng chữ không nhảy. */
+/* Be Vietnam Pro đi kèm app (assets/fonts/, SIL OFL 1.1), nạp đường dẫn tương đối để chạy cả file:// không gọi mạng.
+   Chỉ có nét nghiêng 400; số cùng bề rộng dùng --font-mono; phiên âm dùng --font-ipa.
+   "Be Vietnam Pro Fallback" chỉnh cỡ và độ cao dòng khớp phông thật (ascent 1,000 / descent 0,265 em chia size-adjust 108%). */
 @font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-400-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
 @font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-500-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
 @font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: swap; src: url("../assets/fonts/be-vietnam-pro-vietnamese-600-normal.woff2") format("woff2"); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
@@ -56,16 +51,6 @@
   size-adjust: 108%;
   ascent-override: 92.6%;
   descent-override: 24.5%;
-  line-gap-override: 0%;
-}
-/* Không dùng Georgia, Charter: thiếu chữ Việt dựng sẵn (ề, ế, ổ…), trình duyệt tách thành chữ + dấu rời ("Đê` & sách").
-   Cambria (Windows) và Times New Roman (Windows, macOS) có đủ bộ chữ Việt. */
-@font-face {
-  font-family: "Newsreader Fallback";
-  src: local("Cambria"), local("Times New Roman");
-  size-adjust: 100%;
-  ascent-override: 96%;
-  descent-override: 25%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -334,9 +319,7 @@
   --ring: 0 0 0 3px rgb(44 176 143 / 0.35);
 }
 
-/* ---------- Phòng thi trên máy (#/exam, css/exam.css): nhóm màu của Thi thật (nền trắng, một thanh công cụ xanh đậm, chữ 18 px,
-   tương phản cao). Chế độ Luyện ghi đè cả nhóm ở cuối tệp để lấy màu của ứng dụng (ADR-005 §3.3).
-   Nhóm riêng để chỉnh theo giao diện thi thật của IIG mà không đụng màu của phần còn lại. ---------- */
+/* ---------- Phòng thi (#/exam, css/exam.css): Thi thật dùng nền trắng, thanh xanh đậm; Luyện ghi đè cuối tệp theo màu ứng dụng. ---------- */
 :root {
   --exam-page: var(--exam-bg);  /* nền trang sau các khung; Thi thật vẫn trắng, Luyện đổi sang nền kem */
   --exam-bg: #ffffff;

@@ -34,7 +34,7 @@
       <div class="row-wrap"><strong style="overflow-wrap:anywhere">${x.name}</strong><span class="chip chip--${tone}" title="${hint}">${label}</span></div>
       <p class="small" style="margin:6px 0">${x.why}</p>
       <p class="xs muted">${x.site} · Đáp án: ${HAS[x.answers]}${LISTENING.includes(job.need) ? ` · Tệp nghe: ${HAS[x.audio]}` : ''}</p>
-      <a class="btn btn--sm" style="margin-top:8px" href="${x.url}" target="_blank" rel="noopener noreferrer" aria-label="Mở trang ${x.name} (thẻ mới)">Mở trang ${TA.icon('arrow-right')}</a>
+      <a class="btn btn--sm" style="margin-top:8px" href="${TA.util.safeUrl(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="Mở trang ${x.name} (thẻ mới)">Mở trang ${TA.icon('arrow-right')}</a>
     </li>`;
   }
 

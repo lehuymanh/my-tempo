@@ -335,7 +335,7 @@
 }
 @media (max-width: 860px) { .welcome { grid-template-columns: 1fr; padding: var(--sp-6); } .welcome h1 { font-size: var(--fs-3xl); } }
 @media (max-width: 520px) { .welcome { padding: var(--sp-5); } .welcome h1 { font-size: var(--fs-2xl); } }
-/* gy-lan-dau-1: trên điện thoại ba bước đứng sau nút nên đẩy việc học đầu xuống; bước đầu đã có ở #/bat-dau. */
+/* Điện thoại: ẩn ba bước phụ để ưu tiên nút bắt đầu ngay (đã có hướng dẫn ở #/bat-dau). */
 @media (max-width: 640px) { .welcome__steps { display: none; } }
 
 /* ---------- Lịch ---------- */
@@ -983,7 +983,7 @@
 @media (pointer: coarse) { .q-dot { width: 36px; height: 36px; } }
 /* q-dot dùng cho <button> (quiz cho bấm nhảy câu): bỏ kiểu nút mặc định của trình duyệt */
 button.q-dot { font-family: inherit; padding: 0; cursor: pointer; }
-/* Cảnh báo audio lỗi (tệp hỏng/mất) cạnh nút nghe — P1-5 */
+/* Cảnh báo audio lỗi cạnh nút nghe */
 .audio-err { color: var(--danger); margin: 4px 0; }
 
 /* ---------- Lỗi sai ---------- */
@@ -1377,8 +1377,7 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.note-check-badge,
-.note-row__check {
+.note-check-badge {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -1644,7 +1643,7 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
   min-width: 0;
 }
 .note-props__item svg { flex: none; }
-.note-props__lbl { flex: none; white-space: nowrap; } /* gy-ghi-chep-2: nhãn nhìn thấy, vẫn đọc được khi ô đã có chữ */
+.note-props__lbl { flex: none; white-space: nowrap; }
 .segmented--sm button {
   min-height: 28px;
   padding: 0 9px;
@@ -1790,14 +1789,17 @@ button.bar-row[aria-pressed="true"] .bar-row__label { color: var(--ink); font-we
 .note-body:focus,
 .note-page .note-body:focus {
   background-color: transparent;
-  outline: none;
-  box-shadow: none;
+}
+.note-body:focus-visible,
+.note-page .note-body:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-xs);
+  box-shadow: var(--ring);
 }
 @media (hover: hover) and (pointer: fine) {
   .note-page .note-body:hover {
     background-color: transparent;
-    outline: none;
-    box-shadow: none;
   }
 }
 .note-workspace[data-workspace-mode="split"] .note-body {
@@ -2194,7 +2196,7 @@ dialog.mm-lightbox-dialog::backdrop {
 .md-check__label input[type="checkbox"]:disabled { cursor: default; }
 .md-check--done span { color: var(--ink-3); text-decoration: line-through; }
 
-.note-lightbox {
+.note-lightbox[open] {
   position: fixed;
   inset: 0;
   width: min(94vw, 1280px);
@@ -2293,12 +2295,10 @@ dialog.mm-lightbox-dialog::backdrop {
 }
 
 /* ==========================================================================
-   Chặng P2 — Mistake Drill, Ghi chú 1 dòng, Audio Loop A–B, CSV/Anki & bộ từ theo sách
-   (tuân chuẩn emilkowalski/skills: chỉ dùng token, ease-out <= 300 ms,
-   @media (hover: hover), phản hồi nhấn scale(0.97), 375 px không tràn ngang)
+   Mistake Drill, Ghi chú 1 dòng, Audio Loop A–B, CSV/Anki & bộ từ theo sách
    ========================================================================== */
 
-/* P2.1 Mistake Drill */
+/* Mistake Drill */
 .drill-card { display: grid; gap: var(--sp-4); }
 .drill-reveal {
   display: grid;
@@ -2330,7 +2330,7 @@ dialog.mm-lightbox-dialog::backdrop {
 .drill-streak--bad { background: var(--danger-soft); color: var(--danger); }
 .drill-summary { display: grid; gap: var(--sp-4); }
 
-/* P2.2 Ghi chú 1 dòng gắn câu & nguồn trên trang Ghi chú */
+/* Ghi chú 1 dòng gắn câu & nguồn trên trang Ghi chú */
 .quick-note {
   margin-top: var(--sp-3);
   padding-top: var(--sp-2);
@@ -2377,13 +2377,6 @@ dialog.mm-lightbox-dialog::backdrop {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.note-item__ref {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  max-width: 100%;
-  min-width: 0;
-}
 .note-source {
   display: flex;
   align-items: center;
@@ -2400,7 +2393,7 @@ dialog.mm-lightbox-dialog::backdrop {
 }
 .note-source__link svg { flex: none; }
 
-/* P2.3 Nhập CSV/TSV/Anki có xem trước cột & bộ từ theo sách */
+/* Nhập CSV/TSV/Anki có xem trước cột & bộ từ theo sách */
 .csv-preview {
   border: 1px solid var(--line);
   border-radius: var(--r-md);
@@ -2450,7 +2443,7 @@ dialog.mm-lightbox-dialog::backdrop {
 .pack-card__title { font-size: var(--fs-md); font-weight: 600; margin: 0; color: var(--ink); }
 .pack-card__actions { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 
-/* P2.4 Thanh tốc độ & lặp đoạn Audio Loop A–B */
+/* Thanh tốc độ & lặp đoạn Audio Loop A–B */
 .ab-loop {
   display: flex;
   align-items: center;
@@ -2514,12 +2507,10 @@ dialog.mm-lightbox-dialog::backdrop {
 }
 
 /* ==========================================================================
-   Chặng P3 — Tiến độ 4 kỹ năng (G7), ROI Coach, Weekly Digest & Passive->Active
-   (chuẩn emilkowalski/skills: chỉ token, ease-out <= 300 ms, @media (hover: hover),
-   tĩnh tuyệt đối trong phòng luyện SW theo Q4, 375 px không tràn ngang)
+   Tiến độ 4 kỹ năng, ROI Coach, Weekly Digest & Passive->Active
    ========================================================================== */
 
-/* P3.1 Trang chủ: ROI Coach & 4 kỹ năng gọn */
+/* Trang chủ: ROI Coach & 4 kỹ năng gọn */
 .roi-grid {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
@@ -2600,7 +2591,7 @@ dialog.mm-lightbox-dialog::backdrop {
   padding-top: var(--sp-1);
 }
 
-/* P3.1 Trang Tiến độ: 4 kỹ năng thống nhất (G7) */
+/* Trang Tiến độ: 4 kỹ năng thống nhất */
 .skills-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2635,7 +2626,7 @@ dialog.mm-lightbox-dialog::backdrop {
 .skill-tile__score { font-size: var(--fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.2; }
 .skill-tile__detail { font-size: var(--fs-xs); color: var(--ink-2); overflow-wrap: anywhere; }
 
-/* P3.3 Tổng kết tuần cục bộ (Weekly Digest) */
+/* Tổng kết tuần cục bộ (Weekly Digest) */
 .digest-highlights {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2676,7 +2667,7 @@ dialog.mm-lightbox-dialog::backdrop {
   margin-top: var(--sp-3);
 }
 
-/* P3.2 Passive -> Active (Từ mục tiêu FSRS trong phòng luyện & xem lại SW — tĩnh theo Q4) */
+/* Passive -> Active (từ mục tiêu FSRS trong phòng luyện & xem lại SW, giữ tĩnh) */
 .sw-targets {
   display: grid;
   gap: var(--sp-2);
@@ -2756,18 +2747,11 @@ dialog.mm-lightbox-dialog::backdrop {
 .sw-targets-review__label { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
 .sw-targets-review__chips { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
 
-/* Ổn định bố cục giữa các trang ngắn/dài và khi dữ liệu bất đồng bộ nạp:
-   giữ .app-footer luôn dưới nếp gấp khung nhìn để chuyển trang SPA và nạp #/sw không làm footer nhảy vào/ra viewport (CLS = 0) */
-.app-main {
-  min-height: calc(100vh - var(--header-h));
-  min-height: calc(100dvh - var(--header-h));
-}
-
 [data-ai-slot] {
   min-height: 76px;
 }
 
-/* P4.2 Sao lưu thư mục đồng bộ đám mây (Cài đặt → Dữ liệu) */
+/* Sao lưu thư mục đồng bộ đám mây (Cài đặt → Dữ liệu) */
 .cloud-backup-box {
   min-width: 0;
   min-height: 230px;
@@ -2877,7 +2861,7 @@ dialog.mm-lightbox-dialog::backdrop {
   text-align: left;
   cursor: pointer;
   min-width: 0;
-  transition: border-color 140ms ease-out, background-color 140ms ease-out;
+  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
 }
 .vd-hit__thumb {
   width: 48px;
@@ -2956,7 +2940,7 @@ dialog.mm-lightbox-dialog::backdrop {
   border-radius: 6px;
   background: transparent;
   cursor: pointer;
-  transition: background-color 140ms ease-out, border-color 140ms ease-out;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
 }
 .vd-hotspot:focus-visible {
   outline: 2px solid var(--accent);
@@ -3038,7 +3022,7 @@ dialog.mm-lightbox-dialog::backdrop {
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="off"]) .vd-link__wipe { stroke-dasharray: 1; animation: vd-link-draw 260ms cubic-bezier(0.4, 0, 0.2, 1) 40ms both; }
   :root:not([data-motion="off"]) .vd-link__head { animation: vd-spot-in 90ms ease-out 260ms both; }
-  :root:not([data-motion="subtle"]):not([data-motion="off"]) .vd-mark.is-selected { animation: vd-mark-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) 140ms both; }
+  :root:not([data-motion="subtle"]):not([data-motion="off"]) .vd-mark.is-selected { animation: vd-mark-pop 280ms var(--ease-out) 80ms both; }
   :root[data-motion="subtle"] .vd-link { animation: vd-spot-in 160ms ease-out both; }
   :root[data-motion="subtle"] :is(.vd-link__wipe, .vd-link__head) { animation: none; }
 }
@@ -3099,7 +3083,7 @@ dialog.mm-lightbox-dialog::backdrop {
   text-align: center;
 }
 
-/* Trỏ ảnh (Oxford, v8-3): nút tròn đặt đúng tâm con số in trên tranh */
+/* Trỏ ảnh (Oxford): nút tròn đặt đúng tâm con số in trên tranh */
 .vd-mark {
   position: absolute;
   width: clamp(24px, 2.6cqi, 32px);
@@ -3120,7 +3104,7 @@ dialog.mm-lightbox-dialog::backdrop {
   font-variant-numeric: tabular-nums;
   box-shadow: var(--vd-mark-shadow);
   cursor: pointer;
-  transition: opacity 160ms ease-out, background-color 140ms ease-out, transform 140ms ease-out;
+  transition: opacity var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
 }
 .vd-mark.is-foreign { border-style: dashed; }
 .vd-mark.is-hot { background: var(--vd-mark-hot); transform: translate(-50%, -50%) scale(1.12); }
@@ -3539,7 +3523,7 @@ dialog.mm-lightbox-dialog::backdrop {
   text-align: left;
   cursor: pointer;
   min-width: 0;
-  transition: border-color 140ms ease-out;
+  transition: border-color var(--dur-1) var(--ease-out);
 }
 .word-img-opt:focus-visible { outline: none; border-color: var(--accent); box-shadow: var(--ring); }
 .word-img-opt img {

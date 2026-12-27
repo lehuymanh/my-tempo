@@ -447,7 +447,7 @@
           const m = TA.exercises.get(s, exId)?.mistakes.find((x) => x.id === mId);
           if (m) {
             m.fixed = !m.fixed;
-            m.fixedAt = m.fixed ? new Date().toISOString() : null; // P1-10: ghi thời điểm sửa lỗi
+            m.fixedAt = m.fixed ? new Date().toISOString() : null;
             if (!m.fixed && (Number(m.drillStreak) || 0) >= 2) m.drillStreak = 0;
           }
         });
@@ -463,7 +463,7 @@
         if (ex) TA.forms.exercise({ ex });
       });
 
-      // Audio lỗi trong phiên ôn xoáy (P1-5): báo rõ thay vì để nút nghe im lặng
+      // Báo rõ lỗi audio thay vì để nút nghe im lặng
       root.querySelectorAll('audio[data-keep]').forEach((a) => {
         const onErr = () => {
           if (!a.parentElement || a.parentElement.querySelector('.audio-err')) return;
@@ -517,7 +517,10 @@
           const k = keep[el.dataset.keep];
           if (!k) return;
           if (el.tagName !== 'AUDIO') { el.scrollTop = k.top; return; }
-          if (k.t) el.currentTime = k.t;
+          if (k.t) {
+            if (el.readyState >= 1) el.currentTime = k.t;
+            else el.addEventListener('loadedmetadata', () => { try { el.currentTime = k.t; } catch { /* bỏ qua */ } }, { once: true });
+          }
           if (k.playing) el.play().catch(() => {});
         });
       }
@@ -634,6 +637,7 @@
         const item = resolveItem(ctx.state, drill.items[drill.idx]);
         if (!item) return;
 
+        if (e.repeat && (e.key === 'Enter' || e.key === '1' || e.key === '2')) { e.preventDefault(); return; }
         if (isMcq(item.q)) {
           if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('a, button, summary')) {
             const opt = e.target.closest('[data-drill-opt]');

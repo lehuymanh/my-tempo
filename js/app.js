@@ -141,8 +141,7 @@
     navTimer = setTimeout(() => { navTimer = 0; TA.nav.invalidate(); renderNav(); }, NAV_QUIET_MS);
   }
 
-  // Ô ngày (type=date) hiện theo định dạng của trình duyệt: máy đặt tiếng Anh thấy tháng/ngày/năm (UX-03). Không đổi kiểu ô
-  // (lịch chọn ngày, bàn phím vẫn như cũ), chỉ đọc lại ngày đã chọn bằng tiếng Việt ngay dưới ô để không nhầm 03/12 với 12/03.
+  // Đọc lại ngày đã chọn bằng tiếng Việt dưới ô date để không nhầm tháng/ngày trên máy tiếng Anh.
   function bindDateHints() {
     const update = (el) => {
       if (!el || el.tagName !== 'INPUT' || el.type !== 'date') return;
@@ -279,8 +278,8 @@
   function announceContent(report) {
     const msg = report && TA.content.summarize(report);
     if (!msg) return;
-    // Đang thi: không chen thông báo vào phòng thi. Thoát hay nộp bài không đổi địa chỉ trang, nên hỏi lại định kỳ tới khi rời phòng thi
-    if (document.querySelector('.exam.is-running')) {
+    // Đang thi hoặc phòng Nói & Viết: hoãn thông báo tới khi rời phòng
+    if (document.querySelector('.exam.is-running, .sw-room') || TA.router?.isExamLocked?.()) {
       setTimeout(() => announceContent(report), 1500);
       return;
     }

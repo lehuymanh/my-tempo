@@ -40,7 +40,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button, a, summary, [role="button"], label.check { touch-action: manipulation; }
 a { color: var(--accent-text); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-/* gy-lan-dau-3: <small> mặc định nhỏ hơn 80% chữ quanh nó, trong dòng 13 px còn 10,8 px; không cho dưới 12 px. */
+/* Không để <small> tụt dưới 12 px trong dòng chữ nhỏ. */
 small { font-size: max(0.8em, var(--fs-xs)); }
 @media (hover: hover) and (pointer: fine) {
   a:hover { text-decoration-thickness: 2px; }
@@ -262,8 +262,8 @@ p { margin: 0; text-wrap: pretty; }
   position: relative;
   z-index: 2;
   max-width: var(--container);
-  min-height: calc(100vh - var(--header-h) - 96px);
-  min-height: calc(100dvh - var(--header-h) - 96px);
+  min-height: calc(100vh - var(--header-h));
+  min-height: calc(100dvh - var(--header-h));
   margin: 0 auto;
   padding: var(--sp-8) var(--sp-6) calc(var(--sp-16) + var(--sp-6));
 }

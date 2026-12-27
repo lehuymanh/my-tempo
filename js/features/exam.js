@@ -302,7 +302,7 @@
    * hết, lỗi tệp, chờ bấm phát tiếp: không có.
    */
   /**
-   * Luyện nghe: ba tốc độ (X.RATES, cùng số với thanh tốc độ của quiz). Phòng thi không dùng thanh tốc độ chung của quiz (bài kiểm Q4), cũng không có lặp A–B: lịch phát theo câu có khoảng nghỉ hẹn giờ
+   * Luyện nghe: ba tốc độ (X.RATES). Không dùng thanh tốc độ chung hay lặp A–B vì lịch phát theo câu có khoảng nghỉ hẹn giờ.
    * và đổi tệp, lặp một đoạn sẽ lệch lịch. Thi thật không có (băng luôn tốc độ thường).
    */
   function rateView() {
@@ -1424,7 +1424,7 @@
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeExplain(t); }
         else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); t.form.requestSubmit(); }
       });
-      if (TA.examTranscribe && root.querySelector('.exam-answers')) TA.examTranscribe.bind(ctx, { root, get, exId }); // C3-12: máy chép lời thoại
+      if (TA.examTranscribe && root.querySelector('.exam-answers')) TA.examTranscribe.bind(ctx, { root, get, exId });
       // Dán lời thoại, chữ đề (C3-11): Xem trước (dryRun) và Điền vào đề; kết quả báo tại chỗ, dòng ▲ là chỗ cần đối chiếu
       const runFill = async (form, dryRun) => {
         const out = form.querySelector('[data-fill-out]');

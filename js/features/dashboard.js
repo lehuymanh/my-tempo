@@ -1,5 +1,5 @@
 /**
- * Hôm nay (trang chủ, trước v8-5 tên Hành trình) — “Hôm nay làm gì?” + bản đồ chặng/cột mốc + 4 mạch Nation + Nếu–Thì.
+ * Hôm nay — “Hôm nay làm gì?” + bản đồ chặng/cột mốc + 4 mạch Nation + Nếu–Thì.
  * Các khối là widget đăng ký qua TA.registry.widget → thêm khối mới không cần sửa tệp này.
  */
 (function (TA) {

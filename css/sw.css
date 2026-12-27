@@ -151,7 +151,7 @@
   }
 }
 
-/* Thanh điều hướng có thêm mục thứ 9 ("Nói & Viết", Q14): ngăn flexbox co biểu tượng SVG và giữ đủ 9 mục trên một hàng ở desktop */
+/* Ngăn flexbox co biểu tượng SVG và giữ các mục trên một hàng ở desktop */
 .nav-link,
 .nav-link svg {
   flex-shrink: 0;
@@ -175,7 +175,7 @@
   }
 }
 
-/* ---------- G5b: Tabs, thêm đề, thư viện đề, sửa đề Writing ---------- */
+/* ---------- Tabs, thêm đề, thư viện đề, sửa đề Writing ---------- */
 
 .sw-status__msg {
   margin: var(--sp-2) 0 0;
@@ -206,7 +206,7 @@
   gap: var(--sp-6);
 }
 
-/* GY-NV-1: khối Thêm đề gập thành một nút; mở ra thì hai thẻ nhập hiện ngay dưới nút */
+/* Khối Thêm đề gập thành một nút; mở ra thì hai thẻ nhập hiện ngay dưới nút */
 .sw-add > summary {
   list-style: none;
   display: inline-flex;
@@ -500,7 +500,7 @@
   gap: var(--sp-2);
 }
 
-/* GY-NV-4: thẻ đề dùng content-visibility: auto (cắt nội dung ở mép thẻ); menu "Khác" đang mở thì để nó thò ra ngoài */
+/* content-visibility cắt mép thẻ: mở menu "Khác" thì cho phép tràn ra ngoài */
 .sw-exam-card:has([data-menu-toggle][aria-expanded="true"]) { content-visibility: visible; }
 .sw-exam-card .menu { min-width: 180px; }
 .sw-menu-danger,
@@ -841,17 +841,13 @@
   }
 }
 
-/* ---------- G5c + G5d: Phòng luyện Speaking/Writing, Lịch sử, Xem lại & Chấm bài ---------- */
+/* ---------- Phòng luyện Speaking/Writing, Lịch sử, Xem lại & Chấm bài ---------- */
 
 .sw-mono {
   font-family: var(--font-mono);
 }
 
-/* Phòng luyện tĩnh (Q4: không hiệu ứng gây phân tâm khi đang thi) */
-.sw-room.page {
-  animation: none;
-}
-
+/* Phòng luyện giữ tĩnh, không hiệu ứng phân tâm khi đang thi */
 .page:has(> .sw-room) {
   animation: none;
 }
@@ -2180,7 +2176,7 @@
   flex: 1 1 220px;
 }
 
-/* ---------- P1b / G6: Tự học không cần AI (gợi ý khung, bài mẫu & tự rà rubric) ---------- */
+/* ---------- Tự học không cần AI (gợi ý khung, bài mẫu & tự rà rubric) ---------- */
 .sw-guide-panel {
   width: 100%;
   text-align: left;
@@ -2352,7 +2348,7 @@
 }
 
 /* ==========================================================================
-   Trang đánh mốc video trực quan (#/sw/marker/:id — P4.1)
+   Trang đánh mốc video trực quan (#/sw/marker/:id)
    ========================================================================== */
 .sw-mk-page {
   display: flex;
@@ -3045,7 +3041,23 @@
 
 @media (max-width: 640px) {
   .sw-room__bar {
-    padding: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+    gap: var(--sp-2);
+  }
+  .sw-room__bar-left {
+    flex: 1 1 100%;
+    gap: var(--sp-2);
+  }
+  .sw-room__bar-right {
+    flex: 1 1 100%;
+    gap: var(--sp-2);
+  }
+  .sw-room--speaking .sw-clock__label {
+    min-width: 0;
+  }
+  .sw-mic-pill {
+    min-width: 0;
+    max-width: 100%;
   }
   .sw-att-select {
     max-width: 100%;
@@ -3077,7 +3089,7 @@
 
 
 
-/* P6.1: nhập đề từ link YouTube (thẻ Thêm đề video) */
+/* Nhập đề từ link YouTube (thẻ Thêm đề video) */
 .sw-yt-form { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); }
 .sw-yt-form__label { display: inline-flex; align-items: center; gap: var(--sp-1); font-weight: 600; }
 .sw-yt-form__row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }

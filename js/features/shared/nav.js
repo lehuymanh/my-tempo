@@ -1,5 +1,5 @@
 /**
- * Nhóm điều hướng (v8-5): Hôm nay · Luyện · Kho · Tiến độ · Khác.
+ * Nhóm điều hướng: Hôm nay · Luyện · Kho · Tiến độ · Khác.
  *
  * Mỗi trang có mục điều hướng khai báo nhóm của nó ở nav.section (xem js/core/registry.js); nhãn trùng tiêu đề trang
  * (một trang một tên). Trang con không có mục riêng (làm bài, phòng thi, buổi học…) được gắn vào trang cha qua nav.also,

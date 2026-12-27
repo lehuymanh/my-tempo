@@ -3,7 +3,7 @@
  * - Hỗ trợ cả Gói đề (pack) và Video có mốc thời gian (video), cùng chế độ Xem thử (?preview=1) và Luyện chọn câu (?q=1,3,5 hoặc ?pick=1).
  * - Thời gian chuẩn bị & trả lời lấy từ /api/sw/config và /api/sw/exam (nguồn duy nhất của bộ máy ETS).
  * - Ghi âm 16 kHz mono qua TA.swRecorder (AudioWorklet), phát tiếng bíp, nộp từng câu qua POST /sessions/:id/items/:q và POST /sessions/:id/finish.
- * - Màn thi giữ tĩnh (không hoạt ảnh theo Q4), bảo vệ rời trang qua ctx.guard và beforeunload.
+ * - Màn thi giữ tĩnh, bảo vệ rời trang qua ctx.guard và beforeunload.
  */
 (function (TA) {
   'use strict';
@@ -2564,9 +2564,7 @@
     },
   });
 
-  /**
-   * GY-NV-5: lý do nút Bắt đầu đang mờ ('' = bấm được). Hiện ngay dưới nút để người học khỏi phải tìm ở khối khác.
-   */
+  /** Lý do nút Bắt đầu đang mờ ('' = bấm được). */
   function startBlockReason({ preview = false, micReady = false, micChecking = false, micErrorMsg = '', selected = 0 } = {}) {
     if (!selected) return 'Chưa chọn câu nào. Chọn ít nhất một câu ở khung chọn câu.';
     if (preview || micReady) return '';

@@ -7,8 +7,7 @@
  *  - “Làm lại câu sai”: câu đúng lần này được đánh dấu “đã sửa”
  *  - “Chấm lại theo đáp án mới”: khi đáp án đến sau, đổi hoặc bị rút lại, chấm lại lần làm gần nhất;
  *    lỗi không còn sai theo đáp án mới được gỡ khỏi sổ lỗi sai
- *  - Lượt làm dở tự lưu vào bài (`e.quizRun`) sau mỗi thao tác: tải lại/đóng tab không mất bài,
- *    mở lại bài thấy lời nhắc “Tiếp tục lượt dở” (P0-1)
+ *  - Lượt làm dở tự lưu vào bài (`e.quizRun`) sau mỗi thao tác, tải lại vẫn tiếp tục được
  *  - Đề thi thử (kind 'mock') làm từng câu: lần làm chính cập nhật điểm quy đổi ước tính như phòng thi
  *    (TA.exam.recordEstimate: khối `estimate` của lần làm, listening, reading của bài cho Tiến độ)
  * Phím: A–D hoặc 1–4 chọn · S bật “chắc chắn” · Enter kiểm tra / câu tiếp
@@ -288,7 +287,7 @@
         const ans = quiz.answers[id];
         const cls = i === quiz.idx ? ' is-current' : ans ? (ans.correct === true ? ' is-ok' : ans.correct === false ? ' is-bad' : ' is-answered') : '';
         const stateText = ans ? (ans.correct === true ? 'đúng' : ans.correct === false ? 'sai' : 'đã chọn, chưa chấm') : 'chưa làm';
-        // Nút bấm được (P1-6): bấm để nhảy tới câu đó; aria-current cho câu đang mở
+        // Nút bấm được để nhảy tới câu; aria-current cho câu đang mở
         return html`<button type="button" class="q-dot${cls}" data-goto="${i}" style="display:inline-grid;place-items:center" aria-current="${i === quiz.idx ? 'true' : 'false'}" aria-label="Câu ${i + 1}: ${stateText}">${i + 1}</button>`;
       })}</div>`;
   }
@@ -513,7 +512,7 @@
       ctx.on('change', '[data-confident]', (e, cb) => setConf(cb.checked));
       ctx.on('click', '[data-action="check"]', (e) => { if (!repeatClick(e)) check(); });
       ctx.on('click', '[data-action="next"]', (e) => { if (!repeatClick(e)) next(); });
-      // Nhảy tới một câu bất kỳ qua q-nav (P1-6): câu đã chấm hiện lại phản hồi, câu chưa làm hiện lựa chọn trống
+      // Nhảy tới một câu bất kỳ qua q-nav
       ctx.on('click', '[data-goto]', (e, b) => {
         if (!quiz || quiz.phase !== 'q' || quiz.exId !== ex.id) return;
         const i = Number(b.dataset.goto);
@@ -538,7 +537,10 @@
           if (!k) return;
           if (el.tagName !== 'AUDIO') { el.scrollTop = k.top; return; }
           if (k.rate) keptRates[el.dataset.keep] = k.rate;
-          if (k.t) el.currentTime = k.t;
+          if (k.t) {
+            if (el.readyState >= 1) el.currentTime = k.t;
+            else el.addEventListener('loadedmetadata', () => { try { el.currentTime = k.t; } catch { /* bỏ qua */ } }, { once: true });
+          }
           if (k.playing) el.play().catch(() => {});
         });
       }
@@ -552,7 +554,7 @@
           }
         });
       }
-      // Audio lỗi (tệp hỏng/mất — P1-5): báo rõ thay vì để nút nghe im lặng
+      // Báo rõ lỗi audio thay vì để nút nghe im lặng
       root.querySelectorAll('[data-quiz-audio] audio').forEach((a) => {
         const onErr = () => {
           const wrap = a.closest('[data-quiz-audio]');

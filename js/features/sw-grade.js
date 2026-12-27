@@ -1,5 +1,5 @@
 /**
- * Khối chấm điểm Nói & Viết (G5d) dùng chung cho Speaking review, Writing review và trang Cài đặt:
+ * Khối chấm điểm Nói & Viết dùng chung cho Speaking review, Writing review và trang Cài đặt:
  *  - Chấm tự động qua Claude Code (tiến độ từng câu, nút Dừng, nêu rõ dữ liệu gửi đi);
  *  - Chấm qua MCP toeic-speaking (sao chép lời nhắn chuẩn cho Claude Desktop / Claude Code, nút kiểm tra lại điểm);
  *  - Chấm qua Claude API trả phí (ẩn mặc định theo Q7, chỉ hiện khi người học bật trong Cài đặt);
