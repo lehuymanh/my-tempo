@@ -64,6 +64,7 @@ public static class E {
   // Cai dat "Animation effects" cua Windows (SPI_GET/SETCLIENTAREAANIMATION)
   public static bool AnimGet() { int v; SpiGet(0x1042, 0, out v, 0); return v != 0; }
   public static void AnimSet(bool on) { SpiSet(0x1043, 0, on ? new IntPtr(1) : IntPtr.Zero, 2); }
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
   public static void Click(int x, int y) { SetCursorPos(x, y); mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int l, t, r, b; }
   delegate bool EnumCb(IntPtr h, IntPtr l);
@@ -102,7 +103,9 @@ function Do-Cmd($c) {
       return @{ ps = $PSVersionTable.PSVersion.ToString(); os = [Environment]::OSVersion.VersionString; session = $env:SESSIONNAME; user = $env:USERNAME; admin = $adm; screen = @{ w = $b.Width; h = $b.Height }; wa = @{ l = $wa.Left; t = $wa.Top; r = $wa.Right; b = $wa.Bottom }; arch = $env:PROCESSOR_ARCHITECTURE }
     }
     'tim' { return (Info ([E]::Find([string]$c.part))) }
-    'truoc' { return @{ title = [E]::Text([E]::GetForegroundWindow()) } }
+    'truoc' { $h = [E]::GetForegroundWindow(); $q = 0; [void][E]::GetWindowThreadProcessId($h, [ref]$q); return @{ title = [E]::Text($h); ten = [string](Get-Process -Id $q -ErrorAction SilentlyContinue).ProcessName } }
+    'thu-nho' { $n = 0; for ($i = 0; $i -lt 5; $i++) { $h = [E]::Find([string]$c.part); if ($h -eq [IntPtr]::Zero -or $h -eq $script:da) { break }; $script:da = $h; [void][E]::ShowWindow($h, 6); $n++; Start-Sleep -Milliseconds 400 }; return @{ n = $n } }
+    'dong-thiet-lap' { $o = @(Get-Process -Name WWAHost, CloudExperienceHostBroker, UserOOBEBroker -ErrorAction SilentlyContinue); $t = @($o | ForEach-Object { $_.ProcessName }); $o | Stop-Process -Force -ErrorAction SilentlyContinue; return @{ dong = $t } }
     'len' { $h = [E]::Find([string]$c.part); $ok = $false; if ($h -ne [IntPtr]::Zero) { $r = New-Object E+RECT; [void][E]::GetWindowRect($h, [ref]$r); [void][E]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x43); Start-Sleep -Milliseconds 150; [E]::Click([int](($r.l + $r.r) / 2), [int](($r.t + $r.b) / 2)); Start-Sleep -Milliseconds 250; [void][E]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x13); $ok = ([E]::GetForegroundWindow() -eq $h) }; return @{ ok = $ok } }
     'go' { foreach ($ch in ([string]$c.text).ToCharArray()) { [Windows.Forms.SendKeys]::SendWait([string]$ch); Start-Sleep -Milliseconds ([int]$c.gap) }; return @{ ok = $true } }
     'chup' {
@@ -307,10 +310,15 @@ export async function main(argv = process.argv.slice(2)) {
       const ready = await waitUntil(() => fs.existsSync(`${TARGET}.san`), 30000);
       if (!ready) return { ok: false, info: 'ô nhập không lên sau 30 giây' };
       await sleep(600);
+      let fg = await driver.call({ c: 'truoc' });
+      const che = /NAN-NHAN/.test(fg.title || '') ? null : fg;
+      // Máy Windows 11 ARM của GitHub mở sẵn màn thiết lập lần đầu, phủ kín màn hình: đóng nó (chỉ trên máy CI)
+      const dong = che && process.env.CI ? await driver.call({ c: 'dong-thiet-lap' }) : null;
+      if (dong) await sleep(2500);
       const up = await driver.call({ c: 'len', part: 'NAN-NHAN' });
       await sleep(400);
-      const fg = await driver.call({ c: 'truoc' });
-      return { ok: /NAN-NHAN/.test(fg.title || ''), info: { len: up, truoc: fg.title } };
+      fg = await driver.call({ c: 'truoc' });
+      return { ok: /NAN-NHAN/.test(fg.title || ''), info: { che, dong, len: up, truoc: fg.title } };
     });
 
     // Máy Server của GitHub tắt sẵn "Animation effects"; linh vật tôn trọng cài đặt đó (đứng yên), nên bật lên để thử phần cử động.
@@ -466,6 +474,7 @@ export async function main(argv = process.argv.slice(2)) {
       killTree(second && second.pid);
       await sleep(1500);
       await driver.call({ c: 'hieu-ung', bat: false });
+      await driver.call({ c: 'thu-nho', part: NHIP_WINDOW.part }); // linh vật đi dạo trong cửa sổ Nhịp phía sau làm ảnh khác nhau
       const third = await runThu('light');
       if (!third.w) return { ok: false, info: 'không thấy cửa sổ lượt thứ ba' };
       await sleep(800);
