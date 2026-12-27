@@ -1,7 +1,6 @@
 /**
- * Chép chính tả (docs/luu-tru/ke-hoach-v3.md §B1): lõi TA.dictation (js/domain/dictation-engine.js, nạp qua tools/lib/domain-loader.mjs
- * như lệnh CLI), thời lượng và PCM tệp nghe (tools/lib/media-info.mjs), lệnh `dictation new` trên bản sao tạm của dự án,
- * và màn chép, tab buổi học vẽ được trong vm (kể cả khi mở bằng index.html: không fetch).
+ * Chép chính tả: lõi TA.dictation (js/domain/dictation-engine.js), thời lượng và PCM tệp nghe (tools/lib/media-info.mjs),
+ * lệnh `dictation new` trên bản sao tạm, và màn chép / tab buổi học trong vm (kể cả file:// không fetch).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -1038,4 +1037,278 @@ test('gy-chep-3: trang chép trống có hai nút trong khung; trang chủ gợi
   const fresh = T.dictations.add(s0, { title: 'Câu ví dụ', segments: [{ text: 'The shipment was delayed.' }] });
   assert.doesNotMatch(text(widget.render({ state: s0, today })), /Thử chép chính tả/);
   void fresh;
+});
+
+test('co rút 2 chiều mở rộng (full/first/cloze), clitic \'s, WH+\'d, LEADING_APOS, khẩu ngữ, từ mơ hồ bị từ chối', () => {
+  // Chuẩn hoá ký tự nháy Unicode mới (′ và ＇)
+  assert.equal(E.compare('I\u2032m here', 'I am here').score.ratio, 1);
+  assert.equal(E.compare('I\uFF07m here', 'I am here').score.ratio, 1);
+
+  // WH + 'd (would/had/did), chuẩn thiếu, LEADING_APOS, khẩu ngữ, dạng bỏ dấu nháy an toàn
+  const fullPairs = [
+    ["I'm ready.", 'I am ready.'], ["aren't", 'are not'],
+    ["John's coming.", 'John is coming.'], ['John is coming.', "John's coming."],
+    ["John's finished.", 'John has finished.'], ['John has finished.', "John's finished."],
+    ["The train's late.", 'The train is late.'], ['The train is late.', "The train's late."],
+    ["Daniel's", 'Daniels'],
+    ["how'd", 'how did'], ["how'd", 'how would'], ["how'd", 'how had'],
+    ["what'd", 'what did'], ["where'd", 'where did'], ["who'd", 'who had'], ["why'd", 'why did'], ["when'd", 'when did'],
+    ["oughtn't", 'ought not'], ["daren't", 'dare not'], ["mayn't", 'may not'], ["usedn't", 'used not'],
+    ["this'll", 'this will'], ["here'll", 'here will'], ["where'll", 'where will'], ["when'll", 'when will'], ["how'll", 'how will'],
+    ["where're", 'where are'], ["when're", 'when are'], ["how're", 'how are'], ["why're", 'why are'], ["that're", 'that are'],
+    ["there've", 'there have'], ["what've", 'what have'], ["where've", 'where have'], ["when've", 'when have'], ["how've", 'how have'], ["why've", 'why have'],
+    ["ne'er", 'never'], ["e'er", 'ever'], ["o'er", 'over'],
+    ["'cause", 'because'], ["'cause,", 'because'], ["'til", 'until'], ["('til)", 'until'],
+    ["'em", 'them'], ["'bout", 'about'], ["'round", 'around'], ["'tis", 'it is'], ["'twas", 'it was'],
+    ["c'mon", 'come on'], ['cmon', 'come on'], ['cuz', 'because'], ['outta', 'out of'],
+    ['lotsa', 'lots of'], ['lotta', 'lot of'], ['cuppa', 'cup of'],
+    ['coulda', 'could have'], ['woulda', 'would have'], ['shoulda', 'should have'], ['musta', 'must have'], ['mighta', 'might have'],
+    ['hafta', 'have to'], ['hasta', 'has to'], ['oughta', 'ought to'], ['tryna', 'trying to'],
+    ['gotcha', 'got you'], ['betcha', 'bet you'], ['whatcha', 'what are you'], ['dontcha', 'do not you'],
+    ["i'ma", 'I am going to'], ['imma', 'I am going to'], ["y'know", 'you know'], ["d'you", 'do you'], ["let'em", 'let them'],
+    ['ive', "I've"], ['youd', "you'd"], ['hed', "he'd"], ['theyd', "they'd"], ['whod', "who'd"],
+    ['thatd', "that'd"], ['thered', "there'd"], ['whatd', "what'd"], ['whered', "where'd"], ['whend', "when'd"],
+    ['howd', "how'd"], ['whyd', "why'd"], ['itll', "it'll"], ['thatll', "that'll"], ['therell', "there'll"],
+    ['wholl', "who'll"], ['whatll', "what'll"], ['couldve', "could've"], ['wouldve', "would've"], ['shouldve', "should've"],
+    ['mightve', "might've"], ['mustve', "must've"], ['whove', "who've"], ['heres', "here's"], ['wheres', "where's"],
+    ['whens', "when's"], ['whys', "why's"], ['hows', "how's"], ['yall', "y'all"], ['maam', "ma'am"],
+    ['aint', "ain't"], ['shant', "shan't"], ['mustnt', "mustn't"], ['neednt', "needn't"], ['mightnt', "mightn't"],
+    ['oughtnt', "oughtn't"], ['darent', "daren't"], ['therere', "there're"], ['whatre', "what're"], ['wherere', "where're"],
+  ];
+  for (const [a, b] of fullPairs) {
+    assert.equal(E.compare(a, b, { mode: 'full' }).score.ratio, 1, `full: ${a} ↔ ${b}`);
+    assert.equal(E.compare(b, a, { mode: 'full' }).score.ratio, 1, `full ngược: ${b} ↔ ${a}`);
+  }
+  // Không tự khớp "trains" (không có dấu nháy) thành "train is"
+  assert.ok(E.compare('The train is late.', 'The trains late.', { mode: 'full' }).score.ratio < 1);
+  // Từ mơ hồ vẫn bị từ chối và không có "whore"
+  for (const [ref, typed] of [["it's", 'its'], ["we'll", 'well'], ["I'll", 'ill'], ["we're", 'were'], ["he'll", 'hell'], ["she'd", 'shed'], ["she'll", 'shell'], ["we'd", 'wed'], ["I'd", 'id']]) {
+    assert.ok(E.compare(ref, typed, { mode: 'full' }).score.ratio < 1, `từ mơ hồ ${typed} ↔ ${ref}`);
+  }
+  assert.equal(Object.prototype.hasOwnProperty.call(E.CONTRACTIONS, 'whore'), false);
+
+  // Chế độ first: 1-đối-1, 1-đối-k, k-đối-1 chỉ khi token gõ là từ co rút thật
+  for (const typed of ['ir', 'i r', 'iar', 'i a r', 'I am ready']) {
+    const r = E.compare("I'm ready.", typed, { mode: 'first' });
+    assert.equal(r.score.ratio, 1, `first I'm ready / ${typed}`);
+    assert.ok(r.marks.every((m) => m.status === 'ok'));
+  }
+  for (const typed of ['tanh', 't a n h', 'They are not here']) {
+    const r = E.compare("They aren't here.", typed, { mode: 'first' });
+    assert.equal(r.score.ratio, 1, `first They aren't here / ${typed}`);
+    assert.ok(r.marks.every((m) => m.status === 'ok'));
+  }
+  for (const typed of ['jc', 'jic', 'j i c', 'jhc', 'John is coming', 'John has coming']) {
+    const r = E.compare("John's coming.", typed, { mode: 'first' });
+    assert.equal(r.score.ratio, 1, `first John's coming / ${typed}`);
+    assert.ok(r.marks.every((m) => m.status === 'ok'));
+  }
+  // k-đối-1: "I'm" / "aren't" / "John's" khớp dạng mở rộng, marks tô 'ok' đủ từng từ
+  let rf = E.compare('I am ready.', "I'm ready", { mode: 'first' });
+  assert.equal(rf.score.ratio, 1);
+  assert.deepEqual(plain(rf.marks.map((m) => m.status)), ['ok', 'ok', 'ok']);
+  rf = E.compare('They are not here.', "They aren't here", { mode: 'first' });
+  assert.equal(rf.score.ratio, 1);
+  assert.deepEqual(plain(rf.marks.map((m) => m.status)), ['ok', 'ok', 'ok', 'ok']);
+  assert.ok(E.compare('They are not here.', 'tah', { mode: 'first' }).score.ratio < 1, 'không tự tha khi gõ thiếu chữ tah');
+  assert.equal(E.compare('Is Monday?', 'im', { mode: 'first' }).score.ratio, 1, 'im khớp chữ cái đầu i+m');
+  assert.equal(E.compare('I am', 'im', { mode: 'first' }).score.ratio, 1, 'im khớp co rút I am');
+
+  // Chế độ cloze: gõ "I'm" khi "I" hiện sẵn + "am" bị che (hay "aren't" khi "are" hiện + "not" bị che) không sinh extras đỏ
+  const findSeed = (text, wantBlank, wantGiven, ratio = 0.5) => {
+    const ws = plain(E.words(text)).map((w) => w.toLowerCase().replace(/[^a-z']/g, ''));
+    const bi = ws.indexOf(wantBlank), gi = ws.indexOf(wantGiven);
+    for (let seed = 0; seed < 200; seed++) {
+      const b = plain(E.maskForMode(text, 'cloze', ratio, seed).blanks);
+      if (b.includes(bi) && !b.includes(gi)) return { seed, b };
+    }
+    return null;
+  };
+  const c1Text = 'I am happy.';
+  const s1 = findSeed(c1Text, 'am', 'i', 0.5);
+  assert.ok(s1, 'tìm được seed che am, giữ I');
+  const ans1 = plain(E.maskForMode(c1Text, 'cloze', 0.5, s1.seed).answers).map((w) => (w.toLowerCase() === 'am' ? "I'm" : w)).join(' ');
+  const r1 = plain(E.compare(c1Text, ans1, { mode: 'cloze', ratio: 0.5, seed: s1.seed }));
+  assert.equal(r1.score.ratio, 1);
+  assert.deepEqual(r1.extras, []);
+
+  const c2Text = 'We are not ready.';
+  const s2 = findSeed(c2Text, 'not', 'are', 0.5);
+  assert.ok(s2, 'tìm được seed che not, giữ are');
+  const ans2 = plain(E.maskForMode(c2Text, 'cloze', 0.5, s2.seed).answers).map((w) => (w.toLowerCase().replace(/\./g, '') === 'not' ? "aren't" : w)).join(' ');
+  const r2 = plain(E.compare(c2Text, ans2, { mode: 'cloze', ratio: 0.5, seed: s2.seed }));
+  assert.equal(r2.score.ratio, 1);
+  assert.deepEqual(r2.extras, []);
+});
+
+test('softWordLimit & splitLong: dung sai mềm (20/21, 40 = 18+22) và tách câu dài cân đối ưu tiên dấu câu', () => {
+  assert.equal(E.softWordLimit(20), 24);
+  assert.equal(E.softWordLimit(22), 26);
+  assert.equal(E.softWordLimit(25), 30);
+  assert.equal(E.softWordLimit(35), 40);
+
+  // 21 từ kết thúc bằng dấu chấm ở ngưỡng 20 → giữ nguyên
+  const s21 = 'The regional sales manager announced yesterday that our new branch office near the central station will open early next Monday morning.';
+  assert.equal(s21.split(' ').length, 21);
+  assert.deepEqual(plain(E.segmentsFromTranscript(s21, { maxWords: 20 })).map((x) => x.text), [s21]);
+  assert.ok(plain(E.segmentsFromTranscript(s21, { maxWords: 20, strict: true })).length >= 1);
+
+  // 40 từ gồm câu 18 từ + câu 22 từ ở ngưỡng 20 → giữ nguyên 2 câu 18 và 22
+  const a18 = 'Our engineering team finished reviewing the technical specifications for the updated mobile application earlier this morning before lunch.';
+  const b22 = 'After speaking carefully with all department heads about staffing needs and budget limits, the director finally decided to postpone the launch date.';
+  assert.equal(a18.split(' ').length, 18);
+  assert.equal(b22.split(' ').length, 22);
+  const segs40 = plain(E.segmentsFromTranscript(`${a18} ${b22}`, { maxWords: 20 }));
+  assert.deepEqual(segs40.map((x) => x.text), [a18, b22]);
+
+  // Câu dài vượt ngưỡng mềm ưu tiên ';' hơn ',' hơn liên từ
+  const semi = 'Please review the attached financial summary carefully before the board meeting tomorrow; otherwise the committee will delay approving the entire annual project budget for next year.';
+  const sp = plain(E.segmentsFromTranscript(semi, { maxWords: 20 }));
+  assert.equal(sp.length, 2);
+  assert.match(sp[0].text, /;$/);
+  assert.equal(sp.map((x) => x.text).join(' '), semi);
+});
+
+test('Đọc theo (shadowing): vào thẳng từ màn giới thiệu, blind, loop, shadow-sync, compare, revokeRecordings, lỗi MediaRecorder, guard Đánh dấu câu', async () => {
+  const revoked = [];
+  let blobSeq = 0;
+  let haltCalls = 0;
+  let recThrow = false;
+  let tracksStopped = 0;
+  const audioCreated = [];
+  class FakeURL extends URL {
+    static createObjectURL() { return `blob:shadow/${++blobSeq}`; }
+    static revokeObjectURL(u) { revoked.push(u); }
+  }
+  class FakeAudio {
+    constructor(u) { this.src = u; this.paused = true; this.onended = null; this.onerror = null; audioCreated.push(this); }
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+  }
+  class FakeRecorder {
+    constructor() { if (recThrow) throw new Error('không ghi được'); this.state = 'inactive'; this.mimeType = 'audio/webm'; }
+    start() { this.state = 'recording'; }
+    stop() {
+      this.state = 'inactive';
+      if (this.ondataavailable) this.ondataavailable({ data: { size: 4 } });
+      if (this.onstop) this.onstop();
+    }
+  }
+  const globals = {
+    URL: FakeURL,
+    Audio: FakeAudio,
+    MediaRecorder: FakeRecorder,
+    setInterval, clearInterval,
+    navigator: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() { tracksStopped += 1; } }] }) } },
+    document: { addEventListener() {}, removeEventListener() {}, querySelector: () => null },
+  };
+  const { T, st, toasts } = loadPage({ globals });
+  const { rec } = addExample(T, st());
+  const P = T.dictationPage;
+  const origHalt = P.player.halt.bind(P.player);
+  P.player.halt = () => { haltCalls += 1; return origHalt(); };
+  const page = T.registry.pages().find((p) => p.id === 'dictation');
+
+  const handlers = [], cleanups = [];
+  let guardFn = null;
+  let rerenders = 0;
+  const ctx = {
+    params: { id: rec.id }, query: {}, get state() { return st(); },
+    on(ev, sel, fn, opts) { handlers.push({ ev, sel, fn, opts }); },
+    cleanup(fn) { cleanups.push(fn); },
+    guard(fn) { guardFn = fn; },
+    rerender() { rerenders += 1; },
+    setQuery(q) { ctx.query = { ...ctx.query, ...q }; },
+    navigate() {},
+    fire(ev, sel, el = {}) {
+      const h = handlers.find((x) => x.ev === ev && x.sel === sel);
+      assert.ok(h, `thiếu handler ${ev} ${sel}`);
+      return h.fn({ target: el, preventDefault() {} }, el);
+    },
+  };
+  const fakeRoot = { querySelector: () => null, querySelectorAll: () => [] };
+  try {
+  // ?on=1 không tự begin khi bài không playable
+  const unplayable = T.dictations.add(st(), { title: 'Không phát được', source: { kind: 'file' }, media: { kind: 'audio' }, segments: [{ text: 'Hello world.' }] });
+  page.render({ params: { id: unplayable.id }, query: { on: '1' }, state: st() });
+  assert.equal(P.run, null);
+
+  // Intro có nút Đọc theo và vào thẳng phase: 'shadow'
+  const introHtml = String(page.render(ctx));
+  assert.match(introHtml, /data-action="shadow-start"/);
+  page.mount(fakeRoot, ctx);
+  ctx.fire('click', '[data-action="shadow-start"]');
+  assert.equal(P.run.phase, 'shadow');
+  assert.equal(page.focus(ctx), true);
+  assert.equal(P.shadowOpen(rec.id), true);
+
+  // Mount shadowScreen: kiểm blind, loop, view, sync không halt player
+  handlers.length = 0;
+  page.mount(fakeRoot, ctx);
+  let htmlOut = String(page.render(ctx));
+  assert.match(htmlOut, /data-shadow-rec="0"[^>]*aria-pressed="false"/);
+  assert.match(htmlOut, /data-shadow-sync="0"/);
+  ctx.fire('click', '[data-shadow-blind]');
+  assert.equal(P.run.shadowBlind, true);
+  htmlOut = String(page.render(ctx));
+  assert.match(htmlOut, /data-shadow-blind[^>]*aria-pressed="true"/);
+  assert.doesNotMatch(htmlOut, /Is the venue ready/);
+  ctx.fire('click', '[data-shadow-blind]');
+  assert.equal(P.run.shadowBlind, false);
+  ctx.fire('click', '[data-shadow-loop]');
+  assert.equal(P.run.shadowLoop, true);
+  assert.match(String(page.render(ctx)), /data-shadow-loop[^>]*aria-pressed="true"/);
+  ctx.fire('click', '[data-shadow-loop]');
+  assert.equal(P.run.shadowLoop, false);
+
+  // shadow-sync không gọi player.halt() khi bắt đầu ghi âm
+  const haltsBefore = haltCalls;
+  await ctx.fire('click', '[data-shadow-sync]', { dataset: { shadowSync: '0' } });
+  assert.equal(P.run.recording, 0);
+  assert.equal(P.run.recMode, 'sync');
+  assert.equal(haltCalls, haltsBefore, 'shadow-sync không được gọi player.halt()');
+  // Dừng ghi -> lưu blob URL vào run.recordings[0]
+  await ctx.fire('click', '[data-shadow-rec]', { dataset: { shadowRec: '0' } });
+  assert.equal(P.run.recording, null);
+  assert.ok(P.run.recordings[0]);
+  assert.match(String(page.render(ctx)), /data-shadow-compare="0"/);
+
+  // Lỗi khởi tạo MediaRecorder: dừng tracks, báo toast, không treo
+  recThrow = true;
+  const stoppedBefore = tracksStopped;
+  await ctx.fire('click', '[data-shadow-rec]', { dataset: { shadowRec: '0' } });
+  assert.equal(tracksStopped, stoppedBefore + 1);
+  assert.equal(P.run.recording, null);
+  assert.ok(toasts.some((m) => /trình ghi âm|mic/i.test(m)));
+  recThrow = false;
+
+  // Nghe bản ghi rồi onended cleanup
+  ctx.fire('click', '[data-shadow-listen]', { dataset: { shadowListen: '0' } });
+  assert.equal(P.run.listening, 0);
+  audioCreated.at(-1).onended();
+  assert.equal(P.run.listening, null);
+
+  // Compare: dừng sau khi test unmount/revokeRecordings
+  const url0 = P.run.recordings[0];
+  page.unmount();
+  assert.ok(revoked.includes(url0), 'unmount phải revoke bản ghi');
+  assert.equal(P.run, null);
+
+  // begin() revoke bản ghi cũ
+  P.run = { id: rec.id, phase: 'done', recordings: { 0: 'blob:old/1' } };
+  P.begin(rec, 'all');
+  assert.ok(revoked.includes('blob:old/1'));
+
+  // mountMark guard khi run.marks.length > 0
+  P.run = { id: rec.id, phase: 'mark', marks: [0.5], endMark: null, editing: null };
+  handlers.length = 0; guardFn = null;
+  page.mount(fakeRoot, ctx);
+  assert.ok(guardFn && guardFn(), 'mountMark phải bật guard khi có mốc chưa lưu');
+  P.run.marks = [];
+  assert.equal(guardFn(), '');
+  page.unmount();
+  assert.ok(rerenders >= 1);
+  } finally {
+    page.unmount();
+  }
 });

@@ -1,26 +1,20 @@
 /**
- * Bộ phân tích phụ đề (docs/luu-tru/ke-hoach-v3.md §B2): tệp phụ đề hoặc lời thoại dán → câu chép chính tả có mốc thời gian.
- * MỘT mã cho ba nơi: màn "Tạo bài chép chính tả" (js/features/dictation-new.js), lệnh `node tools/content.mjs dictation
- * import` và công cụ MCP nhip_create_dictation (hai nơi sau nạp tệp này qua tools/lib/domain-loader.mjs, loadDomain(SUBTITLE_FILES)).
- * Không đụng DOM, kho dữ liệu hay mạng; không dùng TextDecoder (vm của Node không có): bảng mã tự giải.
- * Tách câu, tham số GAP_BREAK, MAX_DUR, MAX_WORDS, MIN_WORDS, MIN_CLAUSE_CHARS, PAD: TA.dictation (dictation-engine.js).
+ * Bộ phân tích phụ đề: tệp phụ đề hoặc lời thoại dán → câu chép chính tả có mốc thời gian.
+ * Dùng chung cho #/dictation/new (js/features/dictation-new.js), CLI `dictation import` và MCP nhip_create_dictation.
+ * Không đụng DOM, kho dữ liệu hay mạng; không dùng TextDecoder (vm của Node thiếu): bảng mã tự giải.
+ * Tham số và tách câu: TA.dictation (dictation-engine.js).
  *
- *   detect(bytes | chuỗi, tên)         → { format, encoding, bom, text, fps?, needFps?, reason? } (format null: không phải phụ đề chữ)
- *   decode(bytes, { encoding? })       → { text, encoding, bom }   BOM → NUL (UTF-16) → UTF-8 nghiêm → windows-1252 (bảng 32 mục 0x80–0x9F)
- *   parse(text, format, { fps })       → cues [{ start, end, text, raw, n, speaker?, words?: [{ t, w, e, p?, l }], … }]
- *   clean(cues, opts)                  → cues đã dọn (+ .stats): cue cuộn của YouTube, chồng lấn, thẻ âm thanh, người nói, cue quá ngắn
- *   toSentences(cues, opts)            → segments [{ i, start, end, text, speaker?, cueFrom, cueTo, confidence, flags? }] (+ .dropped)
- *   group(segments, opts)              → sets [{ k, title, from, to, start, end, count, seconds, segments }]
+ *   detect(bytes | chuỗi, tên)         → { format, encoding, bom, text, fps?, needFps?, reason? }
+ *   decode(bytes, { encoding? })       → { text, encoding, bom }
+ *   parse(text, format, { fps })       → cues
+ *   clean(cues, opts)                  → cues đã dọn (+ .stats)
+ *   toSentences(cues, opts)            → segments (+ .dropped)
+ *   group(segments, opts)              → sets
  *   difficulty(segment | segments, core?) → { score, label: 'de' | 'vua' | 'kho', wps, words, … }
- *   fromPaste(text)                    → { format, cues, … } (bảng "Show transcript" của YouTube, SRT/VTT dán thẳng, chữ thường không mốc)
+ *   fromPaste(text)                    → { format, cues, … }
  *   toVtt(segments)                    → chuỗi WebVTT cho <track>
- *   load(bytes, tên, opts)             → detect + parse + dịch mốc (offset) trong một bước
- *   analyze(cues, opts)                → clean + toSentences + group + độ khó + cờ (cùng kết quả cho ứng dụng, lệnh, MCP)
- *
- * Định dạng: SRT, WebVTT (mốc từng từ, <v>, <c>, NOTE, STYLE, REGION, thực thể), ASS/SSA (\k, Name, \N), TTML/DFXP (đồng hồ,
- * khung hình, bù s|ms|f|t, dur, begin cộng dồn), SBV, YouTube json3, srv1, srv3, Whisper JSON (+ WhisperX), whisper.cpp JSON,
- * LRC (+ mở rộng, offset), SAMI, MicroDVD (cần fps), bảng "Show transcript" của YouTube (mốc m:ss hoặc h:mm:ss trên dòng riêng hoặc
- * đầu dòng; dán hay lưu thành .txt), chữ thường không mốc. `text` của câu là nguyên văn phụ đề sau khi bỏ thẻ.
+ *   load(bytes, tên, opts)             → detect + parse + dịch mốc
+ *   analyze(cues, opts)                → clean + toSentences + group + độ khó + cờ
  */
 (function (TA) {
   'use strict';
@@ -1330,37 +1324,54 @@
     return out;
   }
 
-  const wcOf = (tt) => wordCount(tt.map((t) => t.w).join(' '));
-  /** Vị trí ranh giới cue gần giữa nhất (mỗi bên ≥ MIN_WORDS từ); 0 khi không có. */
-  function cueCut(tt) {
-    const total = wcOf(tt);
-    let best = 0, bestDiff = Infinity;
-    for (let k = 1; k < tt.length; k++) {
-      if (tt[k].ci === tt[k - 1].ci) continue;
-      const left = wcOf(tt.slice(0, k));
-      if (left < P.MIN_WORDS || total - left < P.MIN_WORDS) continue;
-      const diff = Math.abs(total - 2 * left);
-      if (diff < bestDiff) { best = k; bestDiff = diff; }
-    }
-    return best;
-  }
-  /** Từ gần giữa nhất theo số ký tự (mỗi bên ≥ MIN_WORDS từ); 0 khi không có. */
-  function midCut(tt) {
-    const total = tt.reduce((a, t) => a + t.w.length + 1, 0);
-    let acc = 0, best = 0, bestDiff = Infinity;
-    for (let k = 1; k < tt.length; k++) {
-      acc += tt[k - 1].w.length + 1;
-      if (wcOf(tt.slice(0, k)) < P.MIN_WORDS || wcOf(tt.slice(k)) < P.MIN_WORDS) continue;
-      const diff = Math.abs(total - 2 * acc);
-      if (diff < bestDiff) { best = k; bestDiff = diff; }
+  const softDurLimit = (maxDur) => maxDur + Math.min(3, Math.max(1.5, maxDur * 0.2));
+  const softWordLimit = (maxWords) => (typeof E.softWordLimit === 'function' ? E.softWordLimit(maxWords) : Math.min(40, maxWords + Math.max(3, Math.round(maxWords * 0.2))));
+  const SPLIT_CONJ = new Set(['and', 'but', 'so', 'because', 'which', 'who', 'that', 'when', 'while', 'although', 'though', 'if', 'or', 'where', 'since', 'until', 'unless']);
+
+  /** Tìm điểm cắt tối ưu trong đoạn `tt` theo khoảng nghỉ, dấu câu, liên từ, ranh giới cue và độ cân đối. */
+  function bestCut(tt, timed, dur, floorWords, requireSignal = true) {
+    const n = tt.length;
+    const pw = new Int32Array(n + 1);
+    for (let k = 0; k < n; k++) pw[k + 1] = pw[k] + (LETTER_RE.test(tt[k].w) ? 1 : 0);
+    const totalW = pw[n];
+    let best = 0, bestScore = -Infinity;
+    for (let k = 1; k < n; k++) {
+      const lw = pw[k], rw = totalW - lw;
+      if (lw < floorWords || rw < floorWords) continue;
+      const prev = tt[k - 1], cur = tt[k];
+      const cueBreak = cur.ci !== prev.ci;
+      let gap = 0;
+      if (cueBreak && timed) gap = Math.max(0, cur.cue.start - prev.cue.end);
+      else if (timed && prev.exact && cur.exact) {
+        const prevEnd = prev.hasEnd ? prev.e : prev.s + Math.min(0.65, Math.max(0.2, prev.w.length * 0.065));
+        gap = Math.max(0, cur.s - prevEnd);
+      }
+      const nextWord = cur.w.toLowerCase().replace(/^[^\p{L}']+/u, '');
+      const hasEnd = endsSentence(prev.w);
+      const hasMajor = !hasEnd && /[;:—–]["')\]”’]*$/.test(prev.w);
+      const hasComma = !hasEnd && !hasMajor && /,["')\]”’]*$/.test(prev.w);
+      const hasConj = !hasEnd && !hasMajor && !hasComma && SPLIT_CONJ.has(nextWord);
+      if (requireSignal && !cueBreak && gap < 0.35 && !hasEnd && !hasMajor && !hasComma && !hasConj) continue;
+      let score = cueBreak ? 15 : 0;
+      if (gap >= 0.7) score += 120;
+      else if (gap >= 0.35) score += Math.round(40 + ((gap - 0.35) / 0.35) * 80);
+      if (hasEnd) score += 140;
+      else if (hasMajor) score += 70;
+      else if (hasComma) score += 50;
+      else if (hasConj) score += 25;
+      score -= Math.abs(lw - rw) * 1.5;
+      if (timed && dur > 0) {
+        const leftD = prev.e - tt[0].s;
+        const rightD = tt[n - 1].e - cur.s;
+        score -= (Math.abs(leftD - rightD) / Math.max(1, dur)) * 40;
+      }
+      if (score > bestScore) { bestScore = score; best = k; }
     }
     return best;
   }
 
   /**
-   * Câu quá dài (hơn maxDur giây, maxWords từ hoặc 380 ký tự) tách ở dấu phẩy, liên từ gần giữa (bộ tách câu của TA.dictation với
-   * maxWords nhỏ hơn số từ một đơn vị); phụ đề tự động không dấu câu mà bộ tách câu không tách được thì tách ở ranh giới cue gần
-   * giữa nhất, cuối cùng ở từ gần giữa nhất khi vượt 380 ký tự (giới hạn 400 của schema).
+   * Tách câu dài vượt ngưỡng (có nới mềm khi đoạn kết thúc bằng dấu kết câu rõ và ≤ softWordLimit/softDurLimit).
    */
   function refine(run, a, b, o, depth) {
     const tt = run.slice(a, b);
@@ -1369,14 +1380,13 @@
     const timed = isNum(tt[0].s) && isNum(tt[tt.length - 1].e);
     const dur = timed ? tt[tt.length - 1].e - tt[0].s : 0;
     if (!o.split || depth >= 8 || wc < 2 * P.MIN_WORDS || !(wc > o.maxWords || dur > o.maxDur || text.length > MAX_CHARS)) return [[a, b]];
-    // vượt thời lượng (ít từ nhưng nói chậm) mà mỗi vế ngắn hơn minClauseChars thì thử lại với nửa mức đó trước khi bỏ cuộc
-    for (const minChars of dur > o.maxDur ? [o.minClauseChars, Math.floor(o.minClauseChars / 2)] : [o.minClauseChars]) {
-      const sents = E.segmentsFromTranscript(shield(text), { merge: false, split: true, maxWords: Math.max(P.MIN_WORDS + 1, wc - 1), minWords: P.MIN_WORDS, minClauseChars: minChars });
-      const rs = align(tt, sents);
-      if (rs && rs.length > 1) return rs.flatMap(([x, y]) => refine(run, a + x, a + y, o, depth + 1));
+    if (endsSentence(tt[tt.length - 1].w) && wc <= softWordLimit(o.maxWords) && (!timed || dur <= softDurLimit(o.maxDur)) && text.length <= MAX_CHARS) {
+      return [[a, b]];
     }
-    let cut = cueCut(tt);
-    if (!cut && (text.length > MAX_CHARS || wc > MAX_WORDS_HARD)) cut = midCut(tt);
+    const preferred = wc >= 10 ? Math.max(P.MIN_WORDS, 4) : P.MIN_WORDS;
+    let cut = bestCut(tt, timed, dur, preferred, true)
+      || (preferred > P.MIN_WORDS ? bestCut(tt, timed, dur, P.MIN_WORDS, true) : 0);
+    if (!cut && (text.length > MAX_CHARS || wc > MAX_WORDS_HARD)) cut = bestCut(tt, timed, dur, P.MIN_WORDS, false);
     if (!cut) return [[a, b]];
     return [...refine(run, a, a + cut, o, depth + 1), ...refine(run, a + cut, b, o, depth + 1)];
   }
@@ -1417,7 +1427,7 @@
     const text = run.map((t) => t.w).join(' ');
     let ranges = null;
     if (LETTER_RE.test(text)) {
-      const sents = E.segmentsFromTranscript(shield(text), { merge: o.merge, split: o.split, maxWords: o.maxWords, minWords: P.MIN_WORDS, minClauseChars: o.minClauseChars });
+      const sents = E.segmentsFromTranscript(shield(text), { merge: o.merge, split: false, minWords: P.MIN_WORDS, minClauseChars: o.minClauseChars });
       ranges = align(run, sents);
     }
     if (!ranges) ranges = [[0, run.length]];

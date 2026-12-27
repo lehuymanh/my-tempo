@@ -1,10 +1,6 @@
 /**
- * Tab “Chép chính tả” của buổi học (docs/luu-tru/ke-hoach-v3.md §B1): bài chép của buổi kèm tiến độ, và nút “Tạo bài chép” cho bài
- * nghe có âm thanh + lời thoại (câu Part 1–2 có `audio` + `transcript`; đoạn Part 3–4 có `audio`, lời thoại chung của các câu).
- * Nút "Tạo từ video và phụ đề" mở #/dictation/new (js/features/dictation-new.js, B2) với buổi này đã chọn sẵn.
- * Bài tạo ở đây là của người học (source.kind 'file'): câu tách từ lời thoại bằng TA.dictation.segmentsFromTranscript, mốc
- * nội suy theo độ dài chữ trên thời lượng tệp (đọc qua <audio>, chạy cả khi mở bằng index.html); mở qua máy chủ (http, như
- * Nhip.cmd) thì tách thêm theo khoảng lặng (fetch + decodeAudioData, tệp ≤ 10 phút). Lời thoại trùng nhau chỉ lấy một lần.
+ * Tab “Chép chính tả” của buổi học: danh sách bài chép của buổi kèm tiến độ và nút tạo bài chép từ bài nghe có lời thoại.
+ * Mốc nội suy theo độ dài chữ (chạy cả file://); qua http thì tách thêm theo khoảng lặng (decodeAudioData, tệp ≤ 10 phút).
  */
 (function (TA) {
   'use strict';
@@ -240,7 +236,7 @@
           return;
         }
         TA.ui.toast(r.refined ? 'Đã tạo bài chép: mốc câu theo khoảng lặng' : 'Đã tạo bài chép: mốc câu ước lượng, lệch thì bấm “Đánh dấu câu”', { type: 'ok', timeout: 5000 });
-        ctx.navigate(`/dictation/${r.rec.id}`);
+        if (root.isConnected) ctx.navigate(`/dictation/${r.rec.id}`);
       });
       ctx.on('click', '[data-delete-dict]', async (e, b) => {
         const d = D.get(TA.store.get(), b.dataset.deleteDict);

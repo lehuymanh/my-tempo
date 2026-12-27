@@ -1,7 +1,6 @@
 /**
- * Chép chính tả, đợt 4 (nhãn chep-chinh-ta): nguồn tạo bài chép theo từng kiểu băng của đề (luyen-chep-2), chấm giờ và số
- * (luyen-chep-10), màn kết quả sau khi quay lại bài (luyen-chep-9), bản ghi Đọc theo (luyen-chep-11), danh sách gom theo
- * đề (luyen-chep-15). Lõi chạy trong vm như tools/tests/dictation.test.mjs.
+ * Kiểm thử nguồn tạo bài chép theo từng kiểu băng, chấm giờ/số, màn kết quả sau khi quay lại bài,
+ * bản ghi Đọc theo và danh sách gom theo đề.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

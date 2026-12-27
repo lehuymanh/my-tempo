@@ -1,35 +1,8 @@
 /**
- * YouTube nhúng cho bài chép chính tả (docs/luu-tru/ke-hoach-v3.md §B3, §9): chỉ khi mở Nhịp bằng Nhip.cmd (http://127.0.0.1).
+ * YouTube nhúng cho bài chép chính tả: chỉ chạy khi mở Nhịp bằng Nhip.cmd (http://127.0.0.1).
  *
- * An toàn và riêng tư:
- *   - Không nạp script của bên thứ ba (không có iframe_api). Một <iframe> tới www.youtube-nocookie.com/embed/<id>?enablejsapi=1&origin=…
- *     được điều khiển bằng postMessage theo giao thức của trình phát nhúng (chính iframe_api cũng dùng): gửi
- *     {"event":"listening","id":n,"channel":"widget"} (lặp lại tới khi có onReady) để nhận initialDelivery, infoDelivery (currentTime,
- *     playerState, playbackRate, availablePlaybackRates, duration), onReady, onStateChange, onError; lệnh
- *     {"event":"command","func":"seekTo"|"playVideo"|"pauseVideo"|"setPlaybackRate"|…,"args":[…]} chỉ gửi tới đúng nguồn gốc của trình phát.
- *   - Chỉ nhận message có origin https://www.youtube-nocookie.com và source là chính iframe đó; chỉ JSON.parse trong try/catch, không
- *     eval, kiểm kiểu từng trường (giá trị lạ bị bỏ).
- *   - Trước iframe đầu tiên người học phải đồng ý (settings.dictation.youtubeConsent; tắt ở Cài đặt → Chép chính tả). Mở bằng
- *     index.html (file://) thì không bao giờ tạo iframe: trình phát YouTube không chạy ở đó (lỗi 153, sai origin).
- *   - Bài chỉ lưu mã video (media.videoId) và lời thoại người học dán; không tải video hay phụ đề, không gọi API nào khác của YouTube.
- *   - Khung co theo chiều rộng, giữ 16:9 (≥ 480×270 khi đủ chỗ), không phủ gì lên khung; hình luôn hiện (điều khoản của YouTube:
- *     không tách tiếng khỏi hình), nên bài YouTube không có nút "Ẩn hình".
- *
- * Phát một câu: setPlaybackRate (mức gần nhất trong availablePlaybackRates: YouTube không có 0,6×, 0,8×) → seekTo(start) → playVideo;
- * dừng ở end theo currentTime của infoDelivery cộng một hẹn giờ tính từ lần nhận currentTime gần nhất (tin cũ từ trước lệnh tua bị bỏ).
- * Đang chép một câu (setRange) mà người học bấm phát trên khung video: cũng chỉ chạy trong câu đó rồi tự dừng.
- * Lỗi: onError (2, 5, 100, 101/150 cấm nhúng, 153) hoặc không có onReady sau 10 giây → dòng báo lỗi tiếng Việt dưới khung, nút
- * "Thử lại" (data-yt-retry, trang gắn vào retry()) và liên kết "Mở trên YouTube"; trang không treo. Kẹt ở "đang tải" quá 8 giây
- * (rớt mạng giữa bài: trình phát không báo lỗi và không tự chạy lại) → dòng nhắc kèm "Thử lại"; có mạng lại thì tự tải lại.
- *
- * Giữ iframe qua các lần vẽ lại trang: trước khi vẽ lại (ctx.cleanup) trang gọi park(): khung được chuyển vào một phần tử ẩn ngoài
- * vùng trang bằng moveBefore (Chrome, Edge 133+: di chuyển mà không tải lại iframe), rồi attach(box) đưa về chỗ mới. Trình duyệt chưa
- * có moveBefore thì iframe tải lại và bắt tay lại từ đầu (lệnh phát chờ onReady).
- *
- *   TA.dictationYoutube.create(videoId, { onEvent }) → bộ điều khiển { attach(box), park(), play(from, stopAt, rate), playAll(from),
- *     halt(), seek(t), retry(), destroy(), on(fn), media (currentTime, paused, duration, addEventListener('timeupdate')), … }
- *   canEmbed(state) → { ok, reason: '' | 'file' | 'consent' } · gate(state) → dòng xin phép hoặc "cần Nhip.cmd" · setConsent(bật)
- *   embedUrl(id, origin) · watchUrl(id) · nearestRate(muốn, danh sách) · errorText(mã) · env (thay được trong kiểm thử)
+ * Dùng <iframe> youtube-nocookie.com điều khiển qua postMessage (không nạp script bên thứ ba), chỉ nhận message
+ * đúng origin và source iframe, yêu cầu đồng ý (settings.dictation.youtubeConsent), giữ iframe qua các lần vẽ lại bằng park()/attach().
  */
 (function (TA) {
   'use strict';

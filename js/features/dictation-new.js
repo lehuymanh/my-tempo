@@ -1,22 +1,8 @@
 /**
- * Tạo bài chép chính tả từ video (hoặc âm thanh) + phụ đề: #/dictation/new (docs/luu-tru/ke-hoach-v3.md §B2; ADR-005).
- * Bốn bước:
- *   1. Tệp phương tiện: đọc thời lượng, canPlayType, gợi ý chuyển sang MP4 khi trình duyệt không phát được.
- *   2. Phụ đề: kéo thả tệp hoặc dán lời thoại; nhận dạng định dạng, bảng mã; xem 10 cue đầu; chọn cách ghép câu, bỏ thẻ âm thanh,
- *      tách lượt nói, bỏ câu quá ngắn, cỡ nhóm, lệch ± giây, số khung hình/giây (TA.subtitles, js/domain/subtitles.js: cùng mã
- *      với lệnh `dictation import` và công cụ MCP nhip_create_dictation).
- *   3. Các nhóm câu (số câu, thời lượng, độ khó, cờ): chọn nhóm, nghe thử từng câu, sửa chữ (lưu vào overrides, `text` giữ nguyên).
- *   4. Đặt tên, gắn vào buổi học (tuỳ chọn), tạo mỗi nhóm một bài chép (source.kind 'file', media { kind, fileId }).
- * Tệp phương tiện: mở bằng Nhip.cmd thì gửi vào kho tệp của máy chủ cục bộ (TA.upload, du-lieu/tep/; phát lại bằng
- * /api/files/<id> có Range); mở bằng index.html thì lưu IndexedDB (TA.storage.files). Không có lời gọi mạng nào ra ngoài máy này,
- * không có nút tải video từ YouTube.
- * "Nhờ trợ lý làm giàu" (chỉ khi mở bằng Nhip.cmd): chép video, phụ đề gốc, câu đã tách vào content/_inbox/<ngày>/ kèm
- * _meta.json { kind: 'dictation', title, note } rồi đưa lời nhắn cho trợ lý (docs/agent/chep-chinh-ta.md). Video không gửi đi đâu.
- * Nguồn "Từ YouTube" (B3, chỉ khi mở bằng Nhip.cmd): người học dán địa chỉ (TA.dictations.youtubeId lấy mã 11 ký tự) và lời thoại
- * ("Show transcript", hoặc tệp SRT/VTT); bài lưu source.kind 'youtube', media { kind: 'video', videoId }, không có tệp; xem trước và
- * nghe thử bằng trình phát nhúng (js/features/dictation-youtube.js, sau khi người học đồng ý). Không có nút tải video, phụ đề.
- * "Nhờ trợ lý làm giàu" với YouTube chỉ gửi mã video + lời thoại + câu đã tách (không có video).
- * Mã điều khiển (TA.dictationNew) tách khỏi giao diện để kiểm thử trong vm; deps thay được cho kiểm thử.
+ * Tạo bài chép chính tả từ video (hoặc âm thanh) + phụ đề hoặc YouTube: #/dictation/new.
+ * Bốn bước: tệp/YouTube → phụ đề & tuỳ chọn → chọn nhóm, nghe thử, sửa/gộp/bỏ câu → đặt tên & tạo bài.
+ * Dùng chung TA.subtitles với CLI `dictation import` và MCP nhip_create_dictation; không gọi mạng ra ngoài máy này.
+ * Chế độ máy chủ (Nhip.cmd): tệp vào kho tệp (/api/files/<id>); file://: lưu IndexedDB.
  */
 (function (TA) {
   'use strict';
@@ -43,6 +29,7 @@
     mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg; codecs=opus', flac: 'audio/flac',
   };
   const GROUP_SIZES = [5, 8, 10, 12, 15, 20];
+  const MAX_WORDS_OPTIONS = [15, 20, 25, 30];
   const LEVEL = { de: 'Dễ', vua: 'Vừa', kho: 'Khó' };
   const WHISPER_QUALITIES = [
     ['fast', 'Nhanh'],
@@ -50,7 +37,7 @@
     ['accurate', 'Chính xác nhất'],
   ];
   const normQuality = (q) => (WHISPER_QUALITIES.some(([k]) => k === q) ? q : 'standard');
-  const DEFAULTS = { merge: true, dropSound: true, speakers: true, dropShort: true, group: 10, offset: 0, fps: '', encoding: '' };
+  const DEFAULTS = { merge: true, dropSound: true, speakers: true, dropShort: true, group: 10, maxWords: 25, offset: 0, fps: '', encoding: '' };
 
   const extOf = (name) => ((/\.([A-Za-z0-9]+)$/.exec(String(name || '')) || [])[1] || '').toLowerCase();
   const clock = (t) => {
@@ -470,7 +457,16 @@
     }
     const cues = o.offset && !untimed ? S.shift(L.cues, Number(o.offset) || 0) : L.cues;
     try {
-      w.analysis = S.analyze(cues, { size: Number(o.group) || 10, minWords: o.dropShort ? 3 : 0, dropSound: !!o.dropSound, speakers: !!o.speakers, byCue: !o.merge, fixes: w.fixes, ...(untimed ? { duration: secs } : {}) });
+      w.analysis = S.analyze(cues, {
+        size: Number(o.group) || 10,
+        maxWords: Number(o.maxWords) || 25,
+        minWords: o.dropShort ? 3 : 0,
+        dropSound: !!o.dropSound,
+        speakers: !!o.speakers,
+        byCue: !o.merge,
+        fixes: w.fixes,
+        ...(untimed ? { duration: secs } : {}),
+      });
     } catch (e) {
       w.analysis = null;
       w.subError = `Không phân tích được phụ đề: ${e.message}`;
@@ -492,6 +488,7 @@
     for (const [k, v] of Object.entries(p)) {
       if (!(k in DEFAULTS)) continue;
       if (k === 'group') o.group = GROUP_SIZES.includes(Number(v)) ? Number(v) : Math.max(5, Math.min(20, Math.round(Number(v)) || 10));
+      else if (k === 'maxWords') { const n = Math.round(Number(v)); o.maxWords = MAX_WORDS_OPTIONS.includes(n) ? n : Math.max(10, Math.min(40, n || 25)); }
       else if (k === 'offset') { const n = Number(String(v).replace(',', '.')); o.offset = Number.isFinite(n) ? Math.max(-600, Math.min(600, Math.round(n * 1000) / 1000)) : 0; }
       else if (k === 'fps') o.fps = v === '' || v == null ? '' : String(v).replace(',', '.');
       else if (k === 'encoding') o.encoding = String(v || '');
@@ -718,7 +715,8 @@
     if (t) t.textContent = `${Math.floor(Math.min(100, (w.busy.loaded / total) * 100))}% · ${U.fmtBytes(w.busy.loaded)} / ${U.fmtBytes(total)}`;
   }
 
-  function goTo(path) {
+  function goTo(path, fromLive = live) {
+    if (fromLive) { if (live === fromLive) live.ctx.navigate(path); return; }
     if (live) live.ctx.navigate(path);
     else if (TA.router && TA.router.navigate) TA.router.navigate(path);
   }
@@ -731,6 +729,7 @@
     if (!w.media || !items.length) { toast('Chọn ít nhất một nhóm câu', { type: 'info' }); return null; }
     const yt = isYt();
     const ctrl = !yt && typeof AbortController === 'function' ? new AbortController() : null;
+    const startedLive = live;
     w.busy = { what: 'save', loaded: 0, total: w.media.size, ctrl };
     w.error = '';
     haltPreview();
@@ -759,7 +758,7 @@
       const first = made[0];
       reset();
       toast(`Đã tạo ${made.length} bài chép chính tả`, { type: 'ok', timeout: 5000 });
-      if (first) goTo(`/dictation/${first.id}`);
+      if (first) goTo(`/dictation/${first.id}`, startedLive);
       return made;
     } catch (err) {
       if (stored && stored.fileId) { try { await deps.removeFile(stored.fileId); } catch { /* bỏ qua: không có tệp mồ côi nào cần dọn thủ công */ } }
@@ -1013,9 +1012,11 @@
       <label class="check"><input type="checkbox" name="speakers"${attr('checked', o.speakers)}> Tách theo lượt nói (JOHN:, gạch đầu dòng, &gt;&gt;)</label>
       <label class="check"><input type="checkbox" name="dropShort"${attr('checked', o.dropShort)}> Bỏ câu dưới 3 từ</label>
       <label class="field dict-new__inline"><span class="field__label">Số câu mỗi bài</span><select class="input input--sm" name="group">${GROUP_SIZES.map((n) => html`<option value="${n}"${attr('selected', Number(o.group) === n)}>${n}</option>`)}</select></label>
+      <label class="field dict-new__inline"><span class="field__label">Cỡ câu mục tiêu (từ)</span><select class="input input--sm" name="maxWords">${MAX_WORDS_OPTIONS.map((n) => html`<option value="${n}"${attr('selected', Number(o.maxWords) === n)}>${n}</option>`)}</select></label>
       <label class="field dict-new__inline"><span class="field__label">Phụ đề lệch (giây, ±)</span><input class="input input--sm" type="number" name="offset" step="0.1" min="-600" max="600" value="${o.offset}"></label>
       ${frames ? html`<label class="field dict-new__inline"><span class="field__label">Khung hình/giây</span><input class="input input--sm" type="number" name="fps" step="0.001" min="1" max="240" value="${o.fps}" placeholder="23.976"></label>` : ''}
       <label class="field dict-new__inline"><span class="field__label">Bảng mã chữ</span><select class="input input--sm" name="encoding">${encodingOptions(o.encoding)}</select></label>
+      <p class="xs muted dict-new__opts-note">Cỡ câu tự nới mềm khoảng +20% (${o.maxWords} → ${E && E.softWordLimit ? E.softWordLimit(o.maxWords) : o.maxWords} từ) khi câu sắp kết thúc hoặc có khoảng nghỉ tự nhiên.</p>
     </form>`;
   }
 
@@ -1242,7 +1243,11 @@
   // ---------- Gắn sự kiện ----------
   function formPatch(form) {
     const v = TA.ui && TA.ui.formValues ? TA.ui.formValues(form) : {};
-    return { merge: !!v.merge, dropSound: !!v.dropSound, speakers: !!v.speakers, dropShort: !!v.dropShort, group: v.group, offset: v.offset, ...('fps' in v ? { fps: v.fps } : {}), encoding: v.encoding || '' };
+    return {
+      merge: !!v.merge, dropSound: !!v.dropSound, speakers: !!v.speakers, dropShort: !!v.dropShort,
+      group: v.group, ...('maxWords' in v ? { maxWords: v.maxWords } : {}), offset: v.offset,
+      ...('fps' in v ? { fps: v.fps } : {}), encoding: v.encoding || '',
+    };
   }
 
   function wireDrop(root, kind, onFiles) {
@@ -1303,7 +1308,7 @@
         const q = root.querySelector('[data-sub-quality]');
         extractSubtitles({ mode: 'whisper', quality: normQuality((q && q.value) || st().extractQuality) });
       });
-      ctx.on('toggle', '[data-sub-fallback]', (e, el) => { st().subFallbackOpen = !!el.open; });
+      ctx.on('toggle', '[data-sub-fallback]', (e, el) => { st().subFallbackOpen = !!el.open; }, true);
       ctx.on('click', '[data-yt-consent]', () => { if (YT()) YT().setConsent(true); refresh(); });
       ctx.on('click', '[data-yt-retry]', () => { if (pv.yt) pv.yt.retry(); });
 
@@ -1320,7 +1325,12 @@
       ctx.on('click', '[data-pick-all]', (e, b) => pickAll(b.dataset.pickAll === '1'));
       ctx.on('click', '[data-toggle-group]', (e, b) => { const k = Number(b.dataset.toggleGroup); const o = st().open; if (o.has(k)) o.delete(k); else o.add(k); refresh(); });
       ctx.on('click', '[data-play-sent]', (e, b) => { const { s } = find(b.dataset.playSent); if (s) playRange(s.start, s.end, 1); });
-      ctx.on('click', '[data-edit-sent]', (e, b) => { st().editing = b.dataset.editSent; refresh(); const t = root.querySelector(`[data-edit-input="${st().editing}"]`); if (t) t.focus(); });
+      ctx.on('click', '[data-edit-sent]', (e, b) => {
+        st().editing = b.dataset.editSent;
+        refresh();
+        const t = live && live.root && live.root.querySelector(`[data-edit-input="${st().editing}"]`);
+        if (t) t.focus();
+      });
       ctx.on('click', '[data-join-sent]', (e, b) => { const { set, s } = find(b.dataset.joinSent); if (s) joinNext(set.from + s.i); });
       ctx.on('click', '[data-drop-sent]', (e, b) => { const { set, s } = find(b.dataset.dropSent); if (s) dropSentence(set.from + s.i); });
       ctx.on('click', '[data-fix-undo]', () => undoFix());
@@ -1366,6 +1376,6 @@
   TA.dictationNew = {
     deps, state: st, reset, setMedia, setSource, setYoutube, fetchYoutubeSubtitles, extractSubtitles, installYoutube,
     setSubtitleFile, setSubtitleText, setOptions, analyze, pickGroup, pickAll, editText, joinNext, dropSentence, undoFix, checkAsr,
-    plan, create, sendToAssistant, go, canGo, playRange, preview: pv, titleFromName, convertAdvice, MEDIA_EXT, GROUP_SIZES,
+    plan, create, sendToAssistant, go, canGo, playRange, preview: pv, titleFromName, convertAdvice, MEDIA_EXT, GROUP_SIZES, MAX_WORDS_OPTIONS,
   };
 })(window.TA);
