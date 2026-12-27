@@ -11,9 +11,9 @@ import vm from 'node:vm';
 import { ROOT } from '../lib/content.mjs';
 import * as A from '../lib/alarm.mjs';
 import * as ALARM from '../alarm.mjs';
-const { ringCycle } = ALARM;
+const { ringCycle, acquireLock } = ALARM;
 const noteLockBusy = (...a) => ALARM.noteLockBusy(...a);
-import { buildShowCmd } from '../lib/alarm-window.mjs';
+import { buildShowCmd, PS_BOOT } from '../lib/alarm-window.mjs';
 
 const MIN = 60_000;
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -352,4 +352,45 @@ test('tĩnh: màn "Nhịp đã tắt" nhắc báo thức vẫn reo; linh vật d
   const al = read('js/features/alarm.js');
   assert.match(al, /id: 'alarm-settings'/);
   assert.match(al, /#\/settings#bao-thuc/);
+});
+
+test('không hiện được cửa sổ thì mở Nhịp ở mục Báo thức một lần (người học không mất lượt nhắc mà không hay); lượt thử thì chỉ báo lỗi', async () => {
+  for (const [kind, mo] of [['lich', ['bao-thuc']], ['thu', []]]) {
+    const clock = fakeClock(); const lib = fakeLib(); const win = fakeWin(clock);
+    win.show = async () => ({ ok: false, why: 'PowerShell bị chính sách chặn' });
+    const opened = [];
+    const r = await run(lib, win, clock, { kind, openApp: (t) => opened.push(t) });
+    assert.equal(r.result, 'loi', kind);
+    assert.deepEqual(opened, mo, kind);
+  }
+});
+
+test('máy ngủ lâu, lượt khác đã lấy khoá: tiến trình cũ tỉnh lại thì nhường, không hiện cửa sổ thứ hai', async () => {
+  const clock = fakeClock(); const lib = fakeLib(); const win = fakeWin(clock);
+  let mat = false;
+  clock.after(5_000, () => win.emit({ type: 'nut', nut: 'bao-lai', phut: 10 }));
+  clock.after(60_000, () => { mat = true; });
+  const r = await run(lib, win, clock, { lock: { beat() {}, yieldRequested: () => false, lost: () => mat } });
+  assert.equal(r.result, 'nhuong');
+  assert.equal(win.shows.length, 1);
+});
+
+test('acquireLock: lost() đúng khi tệp khoá mang pid khác hoặc đã mất', async () => {
+  const d = tmp();
+  try {
+    const k = await acquireLock({ dataDir: d, kind: 'lich', pid: process.pid });
+    assert.equal(k.ok, true);
+    assert.equal(k.lost(), false);
+    fs.writeFileSync(path.join(d, '.alarm.lock'), JSON.stringify({ pid: process.pid + 1, kind: 'lich', at: Date.now() }));
+    assert.equal(k.lost(), true);
+    fs.rmSync(path.join(d, '.alarm.lock'));
+    assert.equal(k.lost(), true);
+  } finally { rm(d); }
+});
+
+test('script cửa sổ được đọc rồi chạy như khối lệnh: chính sách "chỉ chạy tệp .ps1 đã ký" và dấu [ ] trong đường dẫn không làm hỏng báo thức', () => {
+  assert.doesNotMatch(PS_BOOT, /&\s*\$env:NHIP_AW_FILE/);
+  assert.match(PS_BOOT, /\[IO\.File\]::ReadAllText\(\$env:NHIP_AW_FILE/);
+  assert.match(PS_BOOT, /\[ScriptBlock\]::Create/);
+  for (const f of ['alarm-window.ps1', 'alarm-window-forms.ps1']) assert.doesNotMatch(read(`tools/lib/${f}`), /PSScriptRoot|PSCommandPath|MyInvocation/, f);
 });

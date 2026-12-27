@@ -93,6 +93,8 @@ export async function acquireLock({ dataDir, lockName = '.alarm.lock', kind, now
     beat() { if (mine()) { try { writeJsonAtomic(file, { pid, kind, at: now() }); } catch { /* lần sau */ } } },
     release() { if (mine()) { try { fsm.rmSync(file, { force: true }); } catch { /* bỏ */ } } if (kind === 'thu') { try { fsm.rmSync(nhuong, { force: true }); } catch { /* bỏ */ } } },
     yieldRequested() { return kind === 'thu' && fsm.existsSync(nhuong); },
+    /** Khoá không còn của mình: máy ngủ hay treo lâu, lượt khác coi khoá là cũ và đã lấy. */
+    lost: () => !mine(),
   });
   let asked = false;
   const end = now() + yieldWaitMs;
@@ -196,7 +198,11 @@ export async function ringCycle(D) {
   const tick = () => {
     const t = now();
     if (t - startedAt > HARD_CAP_MS) throw new Stop('loi', 'Quá 2 giờ rưỡi, báo thức tự dừng');
-    if (D.lock && t - lastBeat >= BEAT_MS) { lastBeat = t; D.lock.beat(); }
+    if (D.lock && t - lastBeat >= BEAT_MS) {
+      lastBeat = t;
+      if (D.lock.lost && D.lock.lost()) throw new Stop('nhuong', 'Một lượt báo thức khác đã chạy trong lúc máy ngủ');
+      D.lock.beat();
+    }
     if (D.lock && D.lock.yieldRequested()) throw new Stop('nhuong', 'Nhường chỗ cho lượt báo thức thật');
   };
   /** Chờ tối đa ms (từng nhịp POLL_MS để canh khoá và trần). events: trả sớm khi cửa sổ có việc. */
@@ -267,7 +273,11 @@ export async function ringCycle(D) {
       q.length = 0;
       const view = makeView({ cfg, today, due, now: now(), silent, snoozed, lib, maxSnooze });
       const shown = await win.show(view);
-      if (!shown || !shown.ok) throw new Stop('loi', `Không hiện được cửa sổ báo thức: ${(shown && shown.why) || 'không rõ'}`);
+      if (!shown || !shown.ok) {
+        // Đường cuối: PowerShell bị chặn thì vẫn phải để người học biết. Mở Nhịp ở mục Báo thức, nơi có dòng lỗi và nút thử lại.
+        if (kind === 'lich') D.openApp('bao-thuc');
+        throw new Stop('loi', `Không hiện được cửa sổ báo thức: ${(shown && shown.why) || 'không rõ'}`);
+      }
       log(`Đã hiện cửa sổ (${shown.kind || '?'})${silent ? ', im tiếng' : ''}, báo lại ${snoozed}/${maxSnooze}.`);
       let held = false;
       let calmed = false;

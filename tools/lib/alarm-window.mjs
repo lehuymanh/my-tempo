@@ -193,10 +193,14 @@ export function buildShowCmd(view, { frames, root, pose = 'ring' } = {}) {
 
 // ---------- Tiến trình PowerShell ----------
 
-/** Script mồi (-EncodedCommand ngắn): chạy tệp .ps1 theo đường dẫn trong biến môi trường, lỗi nạp thì báo một dòng rồi thoát. */
+/**
+ * Script mồi (-EncodedCommand ngắn): đọc tệp .ps1 theo đường dẫn trong biến môi trường rồi chạy như một khối lệnh; lỗi nạp thì báo một dòng
+ * rồi thoát. Không dùng `& <tệp>`: máy công ty, trường học hay đặt "chỉ chạy tệp .ps1 đã ký", khi đó cả hai cửa sổ cùng không hiện; và `&`
+ * hiểu dấu [ ] trong đường dẫn là ký tự đại diện. Mọi lời gọi PowerShell khác của Nhịp cũng không chạy tệp (tools/lib/ps.mjs).
+ */
 export const PS_BOOT = [
   "$ErrorActionPreference = 'Stop'",
-  'try { & $env:NHIP_AW_FILE } catch { [Console]::Out.WriteLine(\'loi:nap:\' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$_))); [Console]::Out.Flush(); exit 3 }',
+  'try { & ([ScriptBlock]::Create([IO.File]::ReadAllText($env:NHIP_AW_FILE, [Text.Encoding]::UTF8))) } catch { [Console]::Out.WriteLine(\'loi:nap:\' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$_))); [Console]::Out.Flush(); exit 3 }',
 ].join('; ');
 
 export const scriptPath = (root, kind) => path.join(root, 'tools', 'lib', kind === 'forms' ? 'alarm-window-forms.ps1' : 'alarm-window.ps1');
