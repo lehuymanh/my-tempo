@@ -31,6 +31,10 @@ svg.thu * { transform-box: view-box; }
 }
 .linh-vat[hidden] { display: none; }
 .linh-vat.is-fading { opacity: 0; }
+/* Menu của trang nằm trong lớp của đầu trang (z 10) và vùng nội dung (z 2), nên z-dialog của nó không thắng được con vật ở ngoài.
+   Có menu đang mở thì con vật mờ đi và không nhận chuột, đóng menu thì hiện lại. Menu của chính nó nằm ở body, không tính. */
+body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat { opacity: 0; }
+body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat__bat { pointer-events: none; }
 .linh-vat__lat { width: 100%; height: 100%; transform-origin: 50% 86%; }
 .linh-vat svg { pointer-events: none; overflow: visible; }   /* đầu cánh Két vượt khung khi nhảy */
 .linh-vat .canh,

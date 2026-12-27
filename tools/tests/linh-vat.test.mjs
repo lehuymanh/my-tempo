@@ -417,3 +417,9 @@ test('linh-vat: CSS giữ lớp dưới --z-overlay, chỉ thân nhận chuột,
   assert.match(css, /\.linh-vat__bat\s*\{[^}]*pointer-events:\s*auto/, 'chỉ thân nhận chuột');
   assert.match(css, /@media print\s*\{[^}]*\.linh-vat[^}]*display:\s*none\s*!important/, 'ẩn khi in');
 });
+
+test('linh-vat: có menu của trang đang mở thì con vật mờ đi và không chặn bấm; menu của chính nó thì không tính', () => {
+  const css = read('css/linh-vat.css');
+  assert.match(css, /body:has\(\.menu:not\(\[hidden\]\):not\(\.linh-vat__menu\)\) \.linh-vat \{ opacity: 0; \}/);
+  assert.match(css, /body:has\(\.menu:not\(\[hidden\]\):not\(\.linh-vat__menu\)\) \.linh-vat__bat \{ pointer-events: none; \}/);
+});
