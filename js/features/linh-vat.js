@@ -117,6 +117,7 @@
   let quanSat = null;      // MutationObserver: nấp khi bắt đầu ghi âm
   let doKich = null;       // ResizeObserver: thẻ đổi chỗ thì con vật theo
   let daGan = false;
+  let daThoat = false;   // Nhịp đã thoát (màn "Nhịp đã tắt"): con vật không đi dạo hay hiện mờ xuyên qua màn phủ nữa
 
   const rongKhung = () => window.innerWidth || document.documentElement.clientWidth || 1024;
   const caoKhung = () => window.innerHeight || document.documentElement.clientHeight || 768;
@@ -722,6 +723,7 @@
     let st = null;
     try { st = TA.store.get(); } catch { /* chưa nạp */ }
     if (!st) return;
+    if (daThoat) { an(); return; }
     const c = cai();
     ganQuanSat(c.bat);
     henNuaDem(c);
@@ -872,6 +874,7 @@
       setTimeout(theoDoi, 420);
     });
     TA.bus.on('store:change', capNhat);
+    TA.bus.on('server:exit', (d) => { if (d && d.phase === 'bye') { daThoat = true; an(); } });
   }
 
   // Router phát route:change ngay sau khi vẽ trang đầu: lúc đó kho đã nạp. Gắn sớm để không lỡ.
@@ -976,6 +979,16 @@
     const off2 = TA.bus.on('linh-vat:doi', () => { if (sec.isConnected) setTimeout(veLai, 0); });
     ctx.cleanup(() => { if (io) io.disconnect(); if (typeof off === 'function') off(); if (typeof off2 === 'function') off2(); });
   }
+
+  TA.registry.command({
+    id: 'linh-vat-an', label: 'Ẩn linh vật tới ngày mai', icon: 'eye', group: 'Giao diện', keywords: 'linh vat an che chu tam an ngay mai',
+    hidden: () => !cai().bat,
+    run: () => hanhDong('an'),
+  });
+  TA.registry.command({
+    id: 'linh-vat-bat-tat', label: 'Bật hoặc tắt linh vật', icon: 'spark', group: 'Giao diện', keywords: 'linh vat bat tat hien',
+    run: () => (cai().bat ? hanhDong('tat') : (luuCai({ bat: true, anToi: '' }), TA.bus.emit('linh-vat:doi', { id: 'bat' }))),
+  });
 
   TA.linhVatUI = {
     settingsSection, mountSettings, hanhDong, napCon, capNhat,

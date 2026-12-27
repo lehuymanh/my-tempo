@@ -63,7 +63,7 @@
   const RESULT_TEXT = {
     hoc: 'Bạn bấm Học ngay',
     thoi: 'Bạn chọn Hôm nay thôi',
-    'khong-bam': 'Cửa sổ hiện nhưng chưa ai bấm',
+    'khong-bam': 'Linh vật hiện nhưng chưa ai bấm',
     'het-bao-lai': 'Báo lại hết lượt, để mai',
     'im-dang-ban': 'Không reo: bạn đang thi, ghi âm hoặc nghe băng',
     'im-dang-hoc': 'Không reo: bạn đang học',
@@ -71,6 +71,11 @@
     'im-bo-qua': 'Không reo: bạn chọn bỏ qua hôm nay',
     'qua-muon': 'Không reo: máy bật lại quá muộn',
     loi: 'Báo thức không hiện được',
+    'mo-cai-dat': 'Bạn mở Cài đặt báo thức',
+    'bi-tat': 'Không reo: báo thức bị tắt trong lúc chờ',
+    nhuong: 'Nhường chỗ cho lượt báo thức khác',
+    'dong-cua-so': 'Bạn đóng báo thức bằng cách khác',
+    'bo-qua-dang-reo': 'Không reo: lượt trước còn đang reo',
   };
   /** Một dòng "Gần đây": { when: '25/12 20:00', text }. Ghi chép lạ thì nói trung thực là không rõ, không đoán nguyên nhân. */
   function logText(row) {
@@ -201,6 +206,38 @@
     </div>`;
   }
 
+  const SAMPLE_LINE = 'Vài phút thôi cũng được, mình ôn nhé?';
+  /** Xem trước đúng hình dáng khi reo: không khung cửa sổ, linh vật ở góc phải dưới màn hình, bóng lời bên trên. */
+  // Khung đầu của tấm hình thật mà cửa sổ báo thức dùng (assets/bao-thuc/khung, dáng "ring"): xem trước giống hệt lúc reo
+  // (url() trong biến CSS tính theo tệp .css, không theo trang: dùng địa chỉ đầy đủ)
+  const stageSheet = (ma) => {
+    const rel = `assets/bao-thuc/khung/${ma}-ring.png`;
+    try { return new URL(rel, document.baseURI).href; } catch { return `/${rel}`; }
+  };
+  function stageHtml(cfg) {
+    const c = conOf(cfg.mascot);
+    return html`<figure class="al-stage-wrap">
+      <div class="al-stage" data-al-stage aria-hidden="true">
+        <div class="al-stage__pet">
+          <div class="al-stage__bubble"><span data-al-stage-line>${(cfg.lines || [])[0] || SAMPLE_LINE}</span><span class="al-stage__go">Học ngay</span></div>
+          <span class="al-stage__art" data-al-stage-art="${c.ma}" style="--khung: url('${stageSheet(c.ma)}')"></span>
+        </div>
+      </div>
+      <figcaption class="field__hint">Xem trước: tới giờ, linh vật hiện ở góc phải dưới màn hình, kèm bóng lời và nhạc.</figcaption>
+    </figure>`;
+  }
+  function paintStage(cfg) {
+    const el = S.el;
+    const art = el && el.querySelector('[data-al-stage-art]');
+    if (!art) return;
+    if (art.dataset.alStageArt !== cfg.mascot) {
+      art.dataset.alStageArt = cfg.mascot;
+      art.style.setProperty('--khung', `url('${stageSheet(cfg.mascot)}')`);
+    }
+    const line = el.querySelector('[data-al-stage-line]');
+    if (line) line.textContent = (cfg.lines || [])[0] || SAMPLE_LINE;
+  }
+
   function controlsHtml(cfg, info) {
     const field = TA.forms.field;
     const time = (cfg.times && cfg.times[0]) || DEFAULT_TIME;
@@ -218,6 +255,7 @@
         </div>
       </div>
       <div class="field"><span class="field__label" id="al-pet-label">Ai gọi bạn</span>${petsHtml(cfg)}</div>
+      ${stageHtml(cfg)}
       <div class="field"><span class="field__label" id="al-motion-label">Hình</span>
         <div class="segmented" role="group" aria-labelledby="al-motion-label">
           ${MOTIONS.map(([v, l]) => html`<button type="button" data-al-motion="${v}" aria-pressed="${cfg.motion === v}">${l}</button>`)}
@@ -261,7 +299,7 @@
     if (!info) return lone(S.netError ? `Chưa đọc được báo thức: ${S.netError}` : 'Đang đọc báo thức…');
     if (!info.supported) return lone(info.reason || 'Báo thức hiện chỉ có trên Windows.');
     const cfg = eff();
-    return html`<div>${title}<p class="muted">Tới giờ, Windows mở một cửa sổ nhỏ có nhạc, kể cả khi bạn đã đóng Nhịp. Máy tắt hay đang ngủ thì không reo đúng giờ. Mở máy lại trong khoảng 45 phút, Nhịp hiện lời nhắc không kèm nhạc.</p></div>
+    return html`<div>${title}<p class="muted">Tới giờ, linh vật hiện ở góc phải dưới màn hình, có bóng lời và nhạc, kể cả khi bạn đã đóng Nhịp. Máy tắt hay đang ngủ thì không reo đúng giờ. Mở máy lại trong khoảng 75 phút, linh vật vẫn hiện, không kèm nhạc.</p></div>
       <div class="stack al-body">
         <div class="al-head">
           <button type="button" class="al-switch" role="switch" aria-checked="${cfg.on === true}" data-al-switch><span class="al-switch__knob" aria-hidden="true"></span><span class="al-switch__text">Bật báo thức</span></button>
@@ -304,6 +342,7 @@
       const n = ta.value.split('\n').map((x) => x.trim()).filter(Boolean).length;
       hint.textContent = n > 5 ? 'Chỉ lấy 5 câu đầu.' : n ? `${n}/5 câu. Mỗi câu tối đa 120 ký tự.` : 'Chưa có câu nào: dùng câu có sẵn.';
     }
+    paintStage(cfg);
     const th = el.querySelector('[data-al-tune-hint]');
     if (th) {
       const paired = pairTune(cfg.mascot);
@@ -318,7 +357,11 @@
     const t = cfg.task || {};
     if (S.taskBusy) return { tone: 'info', text: cfg.on === false ? 'Đang gỡ lịch khỏi Windows…' : 'Đang đặt lịch với Windows…' };
     if (S.netError) return { tone: 'warn', text: `Chưa lưu được: ${S.netError}`, act: ['Thử lại', 'save'] };
-    if (t.state === 'error') return { tone: 'warn', text: `Chưa đặt được nên báo thức sẽ không reo. Windows báo: ${t.error || 'không rõ nguyên nhân'}.`, act: ['Thử lại', 'redo'] };
+    if (t.state === 'error' && cfg.on === false && t.name) return { tone: 'warn', text: String(t.error || 'Chưa gỡ được lịch trong Windows.') };
+    if (t.state === 'error') {
+      const err = String(t.error || 'không rõ nguyên nhân').replace(/[.。\s]+$/, '');
+      return { tone: 'warn', text: `Chưa đặt được nên báo thức sẽ không reo. ${/^Windows/.test(err) ? '' : 'Windows báo: '}${err}.`, act: ['Thử lại', 'redo'] };
+    }
     if (t.state === 'disabled') return { tone: 'warn', text: 'Báo thức đang bị tắt trong Windows.', act: ['Bật lại', 'redo'] };
     if (t.state === 'copy') return { tone: 'warn', text: `Đây là bản sao của Nhịp. Báo thức vẫn thuộc bản ở ${t.root || 'thư mục khác'}.`, act: ['Chuyển về bản này', 'redo'] };
     if (t.state === 'other-machine') return { tone: 'warn', text: 'Báo thức này được đặt trên máy khác. Bật báo thức trên máy này?', act: ['Bật trên máy này', 'adopt'] };
@@ -457,11 +500,13 @@
     ctx.on('click', '[data-al-switch]', () => {
       const cfg = cfgNow();
       const on = !(cfg.on === true);
-      queue({ on, ...(on ? patchTimeDefault(cfg) : {}) }, { now: true });
+      const first = on ? patchTimeDefault(cfg) : {};
+      queue({ on, ...first }, { now: true });
       if (!on) stopPreview();
       syncControls();
+      // queue(now) đã gửi và làm trống S.patch: lấy giờ từ phần vừa tính, không đọc lại S.patch
       const t = el.querySelector('[data-al-time]');
-      if (t && S.patch.times) t.value = S.patch.times[0];
+      if (t && first.times) t.value = first.times[0];
     });
     ctx.on('click', '[data-al-act]', (e, b) => {
       const k = b.dataset.alAct;
@@ -562,7 +607,7 @@
       try {
         await flush();
         await call('/api/alarm/test', {});
-        S.testNote = 'Đã gọi báo thức thử. Cửa sổ hiện sau vài giây.';
+        S.testNote = 'Đã gọi báo thức thử. Linh vật hiện sau vài giây.';
         if (S.askTimer) clearTimeout(S.askTimer);
         S.askTimer = setTimeout(() => { S.askTimer = 0; if (eff().tune !== NO_TUNE) { S.ask = true; paintTest(); } }, 8000);
       } catch (err) {
@@ -581,7 +626,7 @@
 
   // ---------- Tin gửi cho máy chủ: đang bận, đang học, học đủ ----------
   const Reporter = (() => {
-    const R = { on: false, started: false, pageId: '', path: '', roomSince: 0, busy: false, busySentAt: 0, lastActiveSent: 0, doneDay: '', media: new Set(), streams: new Set(), timer: 0, wrapped: false };
+    const R = { on: false, started: false, pageId: '', path: '', roomSince: 0, busy: false, busySentAt: 0, lastActiveSent: 0, doneDay: '', media: new Set(), streams: new Set(), timer: 0, wrapped: false, halted: false, dead: false };
 
     const theme = () => {
       const t = document.documentElement.getAttribute('data-theme');
@@ -591,7 +636,7 @@
     const motion = () => { const l = TA.motion && TA.motion.level ? TA.motion.level() : 'full'; return l === 'off' || l === 'subtle' ? l : 'full'; };
     const base = () => ({ day: U.todayISO(), theme: theme(), motion: motion() });
     const send = (extra, keepalive = false) => {
-      if (!R.on) return;
+      if (!R.on || R.halted || R.dead) return;   // đang thoát hay đã thoát: không gửi gì nữa (tin cũ làm báo thức của phiên mới bị im oan)
       call('/api/alarm/today', { ...base(), ...extra }, { keepalive }).catch(() => { /* máy chủ tắt: bỏ qua */ });
     };
 
@@ -672,7 +717,7 @@
 
     /** Có thao tác trên trang học (không tính Cài đặt, Hôm nay). */
     function noteActive() {
-      if (!R.on || R.path === '/' || R.path === '/settings' || !R.path) return;
+      if (!R.on || R.halted || R.dead || R.path === '/' || R.path === '/settings' || !R.path) return;
       const now = Date.now();
       if (now - R.lastActiveSent < ACTIVE_GAP_MS) return;
       R.lastActiveSent = now;
@@ -703,12 +748,21 @@
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leaving(); });
       TA.bus.on('route:change', onRoute);
       TA.bus.on('store:change', () => { if (R.on) setTimeout(checkDone, 400); });
+      // Thoát Nhịp: 'exiting' tạm dừng, 'exit-failed' (sao lưu hỏng, Nhịp còn mở) gửi lại, 'bye' dừng hẳn và tắt vòng 5 giây
+      TA.bus.on('server:exit', (d) => {
+        const phase = d && d.phase;
+        if (R.dead) return;
+        if (phase === 'exiting') R.halted = true;
+        else if (phase === 'exit-failed') { R.halted = false; evaluate(); }
+        else if (phase === 'bye') { R.dead = true; R.halted = true; if (R.timer) { clearInterval(R.timer); R.timer = 0; } }
+      });
       R.timer = setInterval(() => { evaluate(); if (R.on) checkDone(); }, TICK_MS);
       if (R.timer.unref) R.timer.unref();
     }
 
     /** Cấu hình vừa đổi: bật thì bắt đầu báo, tắt thì thôi (không còn gì rời trang). */
     function sync() {
+      if (R.dead) return;
       const on = !!(S.info && S.info.supported && S.info.config && S.info.config.on);
       if (on === R.on) return;
       R.on = on;
@@ -772,7 +826,13 @@
     },
   });
 
-  TA.alarm = { section, mount, h: { roomBusy, whenText, logText, suggestTime, pairTune, beatSeconds, gainOf, todayNote, statusModel: (info, cfg) => statusModel(info, cfg) }, load, onInfo: (fn) => { subs.add(fn); return () => subs.delete(fn); } };
+  TA.registry.command({
+    id: 'alarm-settings', label: 'Báo thức học', icon: 'clock', group: 'Đi tới', keywords: 'bao thuc nhac gio reo linh vat hen gio',
+    hidden: () => !isServer(),
+    run() { location.hash = '#/settings#bao-thuc'; },
+  });
+
+  TA.alarm = { section, mount, isOn: () => !!(S.info && S.info.supported && S.info.config && S.info.config.on === true), h: { roomBusy, whenText, logText, suggestTime, pairTune, beatSeconds, gainOf, todayNote, statusModel: (info, cfg) => statusModel(info, cfg) }, load, onInfo: (fn) => { subs.add(fn); return () => subs.delete(fn); } };
 
   // Bắt đầu báo cáo trạng thái khi ứng dụng đã dựng xong (route đầu tiên); cấu hình đọc một lần, không chặn việc mở trang
   if (typeof document !== 'undefined' && TA.bus) {

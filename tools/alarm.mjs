@@ -197,7 +197,7 @@ export async function ringCycle(D) {
     const t = now();
     if (t - startedAt > HARD_CAP_MS) throw new Stop('loi', 'Quá 2 giờ rưỡi, báo thức tự dừng');
     if (D.lock && t - lastBeat >= BEAT_MS) { lastBeat = t; D.lock.beat(); }
-    if (D.lock && D.lock.yieldRequested()) throw new Stop('thoi', 'Nhường chỗ cho lượt báo thức thật');
+    if (D.lock && D.lock.yieldRequested()) throw new Stop('nhuong', 'Nhường chỗ cho lượt báo thức thật');
   };
   /** Chờ tối đa ms (từng nhịp POLL_MS để canh khoá và trần). events: trả sớm khi cửa sổ có việc. */
   async function wait(ms, { events = false } = {}) {
@@ -218,32 +218,43 @@ export async function ringCycle(D) {
 
   /** Chờ Windows hết bận (khoá máy, toàn màn hình, trình chiếu): hết bận thì hiện cửa sổ IM TIẾNG. Lượt thử không chờ. */
   async function waitWindowsFree() {
-    if (kind === 'thu') return;
+    if (kind === 'thu') return false;
+    let waited = false;
     for (;;) {
       const st = await D.notifyState();
-      if (!isNotifyBusy(st, cfg.ringFullscreen)) return;
+      if (!isNotifyBusy(st, cfg.ringFullscreen)) return waited;
+      waited = true;
       silent = true;
       if (!canStillRing()) throw new Stop('qua-muon', `Máy bận (trạng thái ${st}) tới hết 60 phút kể từ giờ hẹn`);
       await wait(BUSY_POLL_MS);
     }
   }
 
-  /** Sau thời gian báo lại: đọc lại cấu hình rồi quyết định lại (thiết kế mục 8). */
-  async function afterSnooze() {
+  /**
+   * Sau một quãng chờ (báo lại, hay chờ Windows hết bận): đọc lại cấu hình rồi quyết định lại (thiết kế mục 8): bị tắt, bỏ qua hôm nay,
+   * học đủ hay đang thi trong lúc chờ thì không hiện nữa. `why` là cụm nói chuyện đã chờ, đưa vào nhật ký.
+   */
+  async function recheck(why, { snooze = false } = {}) {
     cfg = lib.readConfig(dataDir);
     today = lib.readToday(dataDir);
     if (kind === 'lich') {
-      if (!cfg.on) throw new Stop('thoi', 'Báo thức đã bị tắt trong lúc chờ báo lại');
-      if (cfg.skipDay === ymd) throw new Stop('im-bo-qua', 'Bạn đã chọn bỏ qua hôm nay trong lúc chờ báo lại');
-      if (cfg.skipWhenDone && today.day === ymd && today.done) throw new Stop('im-hoc-du', 'Hôm nay đã học đủ trong lúc chờ báo lại');
+      if (!cfg.on) throw new Stop('bi-tat', `Báo thức đã bị tắt trong lúc ${why}`);
+      if (cfg.skipDay === ymd) throw new Stop('im-bo-qua', `Bạn đã chọn bỏ qua hôm nay trong lúc ${why}`);
+      if (cfg.skipWhenDone && today.day === ymd && today.done) throw new Stop('im-hoc-du', `Hôm nay đã học đủ trong lúc ${why}`);
     }
-    if (!canStillRing()) throw new Stop('khong-bam', 'Quá 60 phút kể từ giờ hẹn mà chưa ai bấm, không báo lại nữa');
+    if (snooze && !canStillRing()) throw new Stop('khong-bam', 'Quá 60 phút kể từ giờ hẹn mà chưa ai bấm, không báo lại nữa');
     while (Number(today.busyUntil) > now()) {
       silent = true;
       if (!canStillRing()) throw new Stop('im-dang-ban', 'Đang thi, ghi âm hay phát băng tới hết 60 phút kể từ giờ hẹn');
       await wait(Math.min(BUSY_POLL_MS, Math.max(1000, Number(today.busyUntil) - now())));
       today = lib.readToday(dataDir);
     }
+  }
+  const afterSnooze = () => recheck('chờ báo lại', { snooze: true });
+  /** "Hôm nay thôi", "Để mai": các giờ hẹn còn lại của hôm nay cũng im (như "Bỏ qua hôm nay" ở Cài đặt), mai tự reo lại. */
+  function skipRestOfDay() {
+    if (kind !== 'lich') return;
+    try { lib.writeConfig(dataDir, { ...lib.readConfig(dataDir), skipDay: ymd }); } catch (e) { log(`Không ghi được skipDay: ${e.message}`); }
   }
 
   let outcome;
@@ -252,7 +263,7 @@ export async function ringCycle(D) {
     ring: for (;;) {
       cfg = lib.readConfig(dataDir);
       today = lib.readToday(dataDir);
-      await waitWindowsFree();
+      if (await waitWindowsFree()) await recheck('chờ Windows hết bận');
       q.length = 0;
       const view = makeView({ cfg, today, due, now: now(), silent, snoozed, lib, maxSnooze });
       const shown = await win.show(view);
@@ -321,10 +332,10 @@ export async function ringCycle(D) {
             farewell(TEXT.opening, 'cheer');
             D.openApp('bao-thuc');
             await waitFor('nhip-hien', OPEN_WAIT_MS);
-            throw new Stop('thoi', 'Mở Cài đặt báo thức');
+            throw new Stop('mo-cai-dat', 'Mở Cài đặt báo thức');
           }
-          if (ev.nut === 'thoi') { farewell(TEXT.goodbye, 'snooze'); await wait(CLOSE_MS); throw new Stop('thoi'); }
-          if (ev.nut === 'de-mai') { farewell(TEXT.goodbye, 'snooze'); await wait(CLOSE_MS); throw new Stop('het-bao-lai', `Đã báo lại ${snoozed} lần`); }
+          if (ev.nut === 'thoi') { skipRestOfDay(); farewell(TEXT.goodbye, 'snooze'); await wait(CLOSE_MS); throw new Stop('thoi'); }
+          if (ev.nut === 'de-mai') { skipRestOfDay(); farewell(TEXT.goodbye, 'snooze'); await wait(CLOSE_MS); throw new Stop('het-bao-lai', `Đã báo lại ${snoozed} lần`); }
           if (ev.nut === 'bao-lai') {
             snoozed += 1;
             const phut = [5, 10, 15].includes(ev.phut) ? ev.phut : cfg.snoozeMin;
@@ -341,7 +352,7 @@ export async function ringCycle(D) {
         }
         if (ev.type === 'dong') {
           if (ev.crash) throw new Stop('loi', `Cửa sổ báo thức tắt bất ngờ: ${ev.why || ''}`);
-          throw new Stop('thoi', 'Đóng cửa sổ báo thức');
+          throw new Stop('dong-cua-so', 'Đóng cửa sổ báo thức');
         }
         if (ev.type === 'tuong-tac' || ev.type === 'tat-nhac') { if (!held) deadline = now() + lib.AUTO_REPEAT_MS; continue; }
         if (ev.type === 'nhac-xong') { calm(); continue; }
@@ -387,6 +398,21 @@ export function launchNhip(trang, { root = ROOT, spawnFn = spawn, log = () => {}
   }
 }
 
+/**
+ * Lượt hẹn đến sau gặp khoá còn tươi (lượt trước còn đang reo, hay giờ hẹn sát nhau) thì thoát: ghi một dòng 'bo-qua-dang-reo' để
+ * mục "Gần đây" và "không có ghi chép" không báo nhầm là máy tắt. Chỉ lượt thật (lich); không có lần hẹn gần đây thì không ghi.
+ */
+export function noteLockBusy({ lib, dataDir, now = Date.now, reason = '' } = {}) {
+  try {
+    const t = now();
+    const due = lib.lastDue(lib.readConfig(dataDir), t);
+    if (!due || t - due.getTime() > lib.MAX_LATE_MS) return null;
+    const row = { at: new Date(t).toISOString(), due: due.toISOString(), kind: 'lich', result: 'bo-qua-dang-reo', detail: String(reason).slice(0, 200) };
+    lib.appendLog(dataDir, row);
+    return row;
+  } catch { return null; }
+}
+
 /** Tiến trình đầu: gọi chính nó với --con rồi thoát ngay. Trả mã thoát. */
 export function forkChild(argv, { root = ROOT, spawnFn = spawn, log = () => {}, script = fileURLToPath(import.meta.url) } = {}) {
   try {
@@ -410,7 +436,11 @@ async function runChild(a, { root = ROOT } = {}) {
     let kind = a.thu ? 'thu' : 'lich';
     if (lib.takeTest(dataDir, Date.now())) kind = 'thu';
     const lock = await acquireLock({ dataDir, lockName: lib.LOCK_NAME, kind });
-    if (!lock.ok) { log(lock.reason); return 0; }
+    if (!lock.ok) {
+      log(lock.reason);
+      if (kind === 'lich') noteLockBusy({ lib, dataDir, reason: lock.reason });
+      return 0;
+    }
     win = createWindowManager({ root, log });
     process.on('exit', () => { try { win.killNow(); } catch { /* bỏ */ } try { lock.release(); } catch { /* bỏ */ } });
     for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => { log(`Nhận ${sig}: dừng.`); win.shutdown().finally(() => { lock.release(); process.exit(0); }); });
