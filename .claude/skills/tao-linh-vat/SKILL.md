@@ -18,7 +18,7 @@ Yêu cầu: $ARGUMENTS
 ## Kiểm tra nhanh
 
 - [ ] Đọc `docs/agent/tao-linh-vat.md`; ghi mô tả JSON vào `.tmp/linh-vat/<mã>.json`.
-- [ ] Thử bằng `node tools/linh-vat.mjs tao <tệp> --ra .tmp/linh-vat/ra`: phải `26/26 kiểm đạt`; mở `xem.png` bằng `Read` và soát theo danh sách trong tài liệu.
+- [ ] Thử bằng `node tools/linh-vat.mjs tao <tệp> --ra .tmp/linh-vat/ra`: phải `28/28 kiểm đạt`; mở `xem.png` bằng `Read` và soát theo danh sách trong tài liệu.
 - [ ] Hỏi người học trước khi thêm vào sản phẩm chính thức (chạy `tao` không `--ra`).
 - [ ] Không nhân vật có bản quyền, không chữ trong hình, không điểm thưởng, không tải mạng; không sửa tay tệp sinh ra.
 - [ ] `node --test tools/tests/linh-vat-chuan.test.mjs` đạt; báo cáo theo mục "Hoàn thành khi".

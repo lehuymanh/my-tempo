@@ -16,6 +16,8 @@ export const NGUONG = Object.freeze({
   tuong_phan: 0.8,             // tỉ lệ điểm viền có tương phản ≥ 1,5:1 với nền
   nhap_nhay: 3,                // lần mỗi giây
   hop_dat: 6, hop_bay: 12, hop_ms: 520,
+  mung_tay: 0.35,   // ăn mừng: tay (cánh) lộ ra ít nhất bằng này so với lúc đứng (đo ba con thử: 0,53–1,1; lúc còn lỗi: 0,006)
+  mat_lo: 80,       // điểm ảnh của mắt ở khung 400 px (đo: 194 trở lên; lúc còn lỗi: 0–23)
   khep: 3,                     // độ lệch vòng lặp khung báo thức (0–255), cùng ngưỡng với tools/linh-vat-khung.py
 });
 // snooze của Bưởi và Măng chìm xuống dưới khung (nước, tre che ở cảnh nền): chỉ con xuong phải trọn khung ở snooze
@@ -73,6 +75,13 @@ export function danhGia(R, kieu) {
     const ngoai = bay.filter(([t, l]) => (t <= 0.2 || t >= 0.86) && l > 4).map(([t]) => t);
     const trong = bay.filter(([t, l]) => t >= 0.3 && t <= 0.72 && l < 4).map(([t]) => t);
     K.push(kt('hop_bay_22_80', 'con xuong: phần bay 22–80 % (chạm đất ngoài khoảng đó)', !ngoai.length && !trong.length, ngoai.length || trong.length ? `lệch pha: ở đất sai ${ngoai.join(',')}; không bay ${trong.join(',')}` : 'đúng pha'));
+    const lr = R.lo_ra;
+    if (lr) {
+      const coTay = lr.tay_dung > 0; const it = Math.min(...lr.tay_mung);
+      K.push(kt('mung_thay_tay', 'con xuong: ăn mừng thì thấy tay (cánh) giơ lên, không bị đầu che', !coTay || it >= lr.tay_dung * N.mung_tay, coTay ? `lúc khuất nhất còn ${Math.round((it / lr.tay_dung) * 100)} % so với lúc đứng` : 'con không có tay'));
+      const mt = Object.entries(lr.mat).filter(([, v]) => v < N.mat_lo);
+      K.push(kt('mat_khong_mat', 'con xuong: mắt (mở hoặc nhắm) luôn thấy được khi reo, nhảy, bị nhấc, đáp đất', !mt.length, mt.length ? `mắt biến mất ở ${mt.map(([d, v]) => `${d} (${v} điểm ảnh)`).join(', ')}` : `ít nhất ${Math.min(...Object.values(lr.mat))} điểm ảnh`));
+    }
   }
   return K;
 }

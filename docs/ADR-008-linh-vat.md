@@ -114,7 +114,7 @@ vào linh vật". Đủ tám con vật; mở đầu là Két.
 
 ## Bộ chuẩn tạo linh vật (`tools/linh-vat.mjs`)
 
-Thêm linh vật mới không cần vẽ tay hay sửa mã: một mô tả JSON → `node tools/linh-vat.mjs tao` sinh hình SVG + CSS, tiếng kêu `.wav` dựng bằng mã, mục trong danh sách và khung báo thức, rồi tự chạy cổng nghiệm thu 26 mục.
+Thêm linh vật mới không cần vẽ tay hay sửa mã: một mô tả JSON → `node tools/linh-vat.mjs tao` sinh hình SVG + CSS, tiếng kêu `.wav` dựng bằng mã, mục trong danh sách và khung báo thức, rồi tự chạy cổng nghiệm thu 28 mục.
 
 - **Nguồn danh sách duy nhất:** `assets/linh-vat/danh-sach.json`; `danh-sach.js` sinh từ đó. `js/domain/linh-vat.js`, `store.js`, `alarm.js`, `tools/lib/alarm*.mjs` và `linh-vat-khung.py` đọc từ danh sách, không giữ bản sao.
 - **Bộ xương chuẩn:** 400 × 400, tám dáng, bàn chân ở 86 %; bộ phận có tham số, loài chọn sẵn (`mau_san`), cho model yếu ra con nhận ra được loài. Mã ở `tools/linh-vat/`.

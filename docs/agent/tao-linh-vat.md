@@ -2,7 +2,7 @@
 
 ## Khi nào dùng
 
-Người học (hoặc chủ kho) nhờ "thêm một linh vật", "tạo con vật mới", "vẽ con … cho Nhịp". Chỉ cần một mô tả JSON: công cụ tự sinh hình SVG + CSS, tiếng kêu, khung báo thức, rồi tự chấm 26 mục. Không cần vẽ tay, không cần sửa mã. Mọi lệnh chạy ở gốc kho bằng Bash (Node ≥ 18).
+Người học (hoặc chủ kho) nhờ "thêm một linh vật", "tạo con vật mới", "vẽ con … cho Nhịp". Chỉ cần một mô tả JSON: công cụ tự sinh hình SVG + CSS, tiếng kêu, khung báo thức, rồi tự chấm 28 mục. Không cần vẽ tay, không cần sửa mã. Mọi lệnh chạy ở gốc kho bằng Bash (Node ≥ 18).
 Không dùng khi: chỉ sửa chuyển động, âm thanh hay giao diện linh vật đã có (đó là sửa mã: `docs/agent/sua-ma.md`, `docs/ADR-008-linh-vat.md`).
 
 ## Các bước
@@ -10,7 +10,7 @@ Không dùng khi: chỉ sửa chuyển động, âm thanh hay giao diện linh v
 1. Xem lược đồ và ví dụ: `node tools/linh-vat.mjs mo-ta --vi-du`. Kết quả: danh sách khoá, loài chọn sẵn (`mau_san`), nhạc, tiếng kêu, màu, rồi ba ví dụ chạy được.
 2. Hỏi người học (nếu hỏi được) loài gì, tên gọi, màu chính. Không hỏi được thì tự chọn một loài không có bản quyền và ghi vào báo cáo.
 3. Ghi mô tả vào `.tmp/linh-vat/<mã>.json` (khoá và giá trị liệt kê như `dang`, `mau_san` chữ thường không dấu; `ten`, `loai`, `ta` viết tiếng Việt có dấu, không dùng `< > & " \` hay dấu huyền; mẫu bên dưới). Mã: 2–12 ký tự a–z, 0–9, bắt đầu bằng chữ, không trùng con có sẵn.
-4. **Thử trước, chưa vào sản phẩm**: `node tools/linh-vat.mjs tao .tmp/linh-vat/<mã>.json --ra .tmp/linh-vat/ra`. Kết quả mong đợi: dòng `(chế độ thử --ra …)`, các dòng `✔ ghi <thư mục thử>/assets/…` (đường dẫn thật, kho này không đổi), `✔ <mã>: 26/26 kiểm đạt`, dòng `ảnh xem: …/xem/<mã>.png`, mã thoát 0. Công cụ tự tìm Python có Playwright (`engine/.venv`, `NHIP_PYTHON`) và Chromium (Playwright mặc định, rồi `PLAYWRIGHT_BROWSERS_PATH`, `~/.cache/ms-playwright`); không cần đặt biến nếu Playwright đã có Chromium. Lỗi mô tả: in `✘ <khoá>: …` và chưa ghi gì.
+4. **Thử trước, chưa vào sản phẩm**: `node tools/linh-vat.mjs tao .tmp/linh-vat/<mã>.json --ra .tmp/linh-vat/ra`. Kết quả mong đợi: dòng `(chế độ thử --ra …)`, các dòng `✔ ghi <thư mục thử>/assets/…` (đường dẫn thật, kho này không đổi), `✔ <mã>: 28/28 kiểm đạt`, dòng `ảnh xem: …/xem/<mã>.png`, mã thoát 0. Công cụ tự tìm Python có Playwright (`engine/.venv`, `NHIP_PYTHON`) và Chromium (Playwright mặc định, rồi `PLAYWRIGHT_BROWSERS_PATH`, `~/.cache/ms-playwright`); không cần đặt biến nếu Playwright đã có Chromium. Lỗi mô tả: in `✘ <khoá>: …` và chưa ghi gì.
 5. Mở ảnh bằng `Read` và soát (mục "Tự soát ảnh"). Chưa đẹp: sửa JSON, chạy lại bước 4 (chạy lại ra đúng từng byte; trùng mã của chính lần thử thì thêm `--ghi-de`).
 6. Đạt rồi, **hỏi người học** có đưa con vào sản phẩm chính thức không. Chưa được phép (hoặc không hỏi được, vd. agent con) thì dừng ở bước 5 và báo cáo đường dẫn ảnh. Đã được phép rõ ngay từ đầu (người giao việc nói "thêm vào sản phẩm") thì vẫn thử `--ra` trước, soát ảnh, rồi mới: chạy lại như bước 4 nhưng bỏ `--ra`. Kết quả: ghi vào `assets/linh-vat/` (`hinh/`, `mo-ta/`, `keu/`, `danh-sach.json`, `danh-sach.js`) và `assets/bao-thuc/khung/`.
 7. Kiểm lại: `node tools/linh-vat.mjs kiem <mã>` (mong đợi `kiem: 1/1 con đạt`), `node --test tools/tests/linh-vat-chuan.test.mjs` (đạt hết; thêm `LINH_VAT_DONG=1` để chạy cả phần dựng thật, 1 mục "bỏ qua" là bình thường), rồi `npm run check` (con mới vào danh sách nên các test báo thức đọc `danh-sach.json` cũng phải đạt).
@@ -84,7 +84,7 @@ Tiếng kêu tự dựng ra `keu/keu-<mã>.wav` (các con vẽ tay dùng mp3; ha
 
 ## Hoàn thành khi
 
-- [ ] `tao` kết thúc `26/26 kiểm đạt`, mã thoát 0, đã xem ảnh bằng mắt.
+- [ ] `tao` kết thúc `28/28 kiểm đạt`, mã thoát 0, đã xem ảnh bằng mắt.
 - [ ] Đã hỏi người học trước khi thêm vào sản phẩm chính thức; thử thì dùng `--ra`.
 - [ ] `node --test tools/tests/linh-vat-chuan.test.mjs` đạt; sửa mã thì `npm run check`.
 - [ ] `git status` chỉ có tệp do `tao` sinh và JSON mô tả; không tệp lạ ở gốc; `.tmp/` dọn xong.

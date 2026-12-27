@@ -104,6 +104,16 @@ def diff_ratio(a, b):
     return sum(d.histogram()[41:]) / float(FRAME * FRAME)
 
 
+def lo_ra(pg, pose, t, sel):
+    """Số điểm ảnh mà bộ phận `sel` thật sự lộ ra (chụp có và không có nó): bị bộ phận khác che hết thì bằng 0."""
+    an = "([s, v]) => document.querySelectorAll('svg.thu').forEach(g => g.querySelectorAll(s).forEach(e => { e.style.visibility = v; }))"
+    a = cap(pg, pose, t)
+    pg.evaluate(an, [sel, 'hidden'])
+    b = cap(pg, pose, t)
+    pg.evaluate(an, [sel, ''])
+    return round(diff_ratio(a, b) * FRAME * FRAME)
+
+
 def lum(c):
     def f(v):
         v /= 255.0
@@ -215,6 +225,10 @@ def do_con(br, goc, app_css, c):
     for pose in ['idle', 'sleep', 'snooze', 'cheer']:
         pg.evaluate(JS_SET, [pose, 1200])
         R['mat'][pose] = pg.evaluate(JS_INFO, [pose, [sel]])[sel]
+    # --- con dựng từ bộ xương: tay (cánh) giơ lên khi ăn mừng phải thấy được, mắt không biến mất lúc cử động
+    if c.get('kieu') == 'xuong':
+        R['lo_ra'] = {'tay_dung': lo_ra(pg, 'idle', 300, '.tay'), 'tay_mung': [lo_ra(pg, 'cheer', t, '.tay') for t in (800, 1000, 2200)],
+                      'mat': {p: min(lo_ra(pg, p, t, '.mat') for t in ts) for p, ts in (('ring', TIMES['ring']), ('hop', TIMES['hop']), ('held', TIMES['held']), ('land', (100, 150, 200, 250, 300, 500)))}}
     # --- .canh và .che ẩn khi đi dạo
     R['canh_che'] = pg.evaluate("""() => { const o = {}; for (const s of ['.canh', '.che']) { const e = document.querySelector('svg.thu ' + s); o[s] = e ? getComputedStyle(e).display : null; } o.con = !!document.querySelector('svg.thu .con'); return o; }""")
     # --- bay của hop: độ nâng theo thời gian (đáy phần đặc so với lúc ở đất)
