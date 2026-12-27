@@ -10,10 +10,34 @@ export const MAU_SAN = {
     mau: { chinh: '#ee8230', phu: '#5a342a', bung: '#fff2dc', nhan: '#3f8fd8' },
   } },
   rua: { ten: 'rùa', mo_ta: {
-    than: { dang: 'beo', rong: 1.05, cao: 1 }, dau: { dang: 'rong', co: 1.08 }, tai: { dang: 'khong' }, mat: { dang: 'tron', rong: 1.1 },
+    than: { dang: 'beo', rong: 1.25, cao: 1.1 }, dau: { dang: 'rong', co: 0.9 }, tai: { dang: 'khong' }, mat: { dang: 'tron', rong: 1.1 },
     mom: { dang: 'khong' }, duoi: { dang: 'ngan', co: 0.8 }, tay: { dang: 'tay' }, chan: { dang: 'banh' },
-    hoa_van: ['mai_rua', 'bung_sang'], phu_kien: [], canh: 'ao',
+    hoa_van: ['mai_rua', 'bung_sang'], phu_kien: [], canh: 'ao', kich_co: 1.15,
     mau: { chinh: '#8fd16f', phu: '#b07a3e', bung: '#f4eab4', nhan: '#f0687c' },
+  } },
+  cao_tuyet: { ten: 'cáo tuyết (trắng)', mo_ta: {
+    than: { dang: 'bau' }, dau: { dang: 'nhon', co: 1.02 }, tai: { dang: 'nhon', co: 0.72, mau: 'chinh', trong: 'ma' }, mat: { dang: 'hat', co: 1.1 },
+    mom: { dang: 'cho' }, duoi: { dang: 'xu', co: 1.3, mau: 'chinh' }, tay: { dang: 'tay', mau: 'chinh' }, chan: { dang: 'tron', mau: 'chinh' },
+    hoa_van: [], phu_kien: ['khan'], canh: 'tuyet',
+    mau: { chinh: '#f1f5f9', phu: '#aebccd', bung: '#ffffff', nhan: '#d9453b', vien: '#36465b' },
+  } },
+  meo: { ten: 'mèo', mo_ta: {
+    than: { dang: 'tron' }, dau: { dang: 'rong', co: 1.05 }, tai: { dang: 'nhon', co: 0.95, mau: 'chinh', trong: 'ma' }, mat: { dang: 'tron' },
+    mom: { dang: 'meo' }, duoi: { dang: 'dai', co: 1.1, mau: 'chinh' }, tay: { dang: 'tay', mau: 'chinh' }, chan: { dang: 'tron', mau: 'chinh' },
+    hoa_van: ['bung_sang', 'soc'], phu_kien: [], canh: 'dong',
+    mau: { chinh: '#e0a25a', phu: '#a86a30', bung: '#fff1da', nhan: '#4f8fd9' },
+  } },
+  tho: { ten: 'thỏ', mo_ta: {
+    than: { dang: 'trung' }, dau: { dang: 'tron', co: 1.02 }, tai: { dang: 'dai', co: 0.9, mau: 'chinh', trong: 'ma' }, mat: { dang: 'tron' },
+    mom: { dang: 'meo' }, duoi: { dang: 'tron', co: 0.7, mau: 'bung' }, tay: { dang: 'tay', mau: 'chinh' }, chan: { dang: 'tron', mau: 'chinh' },
+    hoa_van: ['bung_sang'], phu_kien: [], canh: 'rung', kich_co: 0.92,
+    mau: { chinh: '#f4efe8', phu: '#d8cdbd', bung: '#ffffff', nhan: '#f0687c' },
+  } },
+  ech: { ten: 'ếch', mo_ta: {
+    than: { dang: 'beo' }, dau: { dang: 'rong', co: 1.05 }, tai: { dang: 'khong' }, mat: { dang: 'to', co: 1.2 },
+    mom: { dang: 'khong' }, duoi: { dang: 'khong' }, tay: { dang: 'tay', mau: 'chinh' }, chan: { dang: 'banh', mau: 'chinh' },
+    hoa_van: ['bung_sang'], phu_kien: [], canh: 'ao',
+    mau: { chinh: '#7ccb5c', phu: '#4f9a3c', bung: '#f4f0b4', nhan: '#f0687c' },
   } },
   voi: { ten: 'voi', mo_ta: {
     than: { dang: 'tron', rong: 1.1 }, dau: { dang: 'tron', co: 1.02 }, tai: { dang: 'cup', co: 1.7, mau: 'chinh', trong: 'ma' }, mat: { dang: 'hat', co: 1.2 },

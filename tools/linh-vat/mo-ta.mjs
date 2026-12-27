@@ -10,8 +10,8 @@ export const VI_DU = Object.freeze([
     ma: 'cao', ten: 'Lửa', loai: 'cáo đỏ', ta: 'Cáo đỏ tinh nghịch, đuôi xù, thích rúc đầu vào khăn.', mau_san: 'cao', phu_kien: ['khan'],
   } },
   { ten: 'Vừa: tự chọn từng bộ phận và màu', mo_ta: {
-    ma: 'ruaxanh', ten: 'Gạch', loai: 'rùa xanh', ta: 'Rùa chậm mà chắc, đi đâu cũng mang nhà theo.', nhac: 'suoiquyt', canh: 'ao',
-    than: { dang: 'beo', cao: 0.9 }, dau: { dang: 'rong', co: 0.95 }, tai: { dang: 'khong' }, mat: { dang: 'tron' }, mom: { dang: 'khong' },
+    ma: 'ruaxanh', ten: 'Gạch', loai: 'rùa xanh', ta: 'Rùa chậm mà chắc, đi đâu cũng mang nhà theo.', nhac: 'suoiquyt', canh: 'ao', kich_co: 1.15,
+    than: { dang: 'beo', rong: 1.25, cao: 1.1 }, dau: { dang: 'rong', co: 0.9 }, tai: { dang: 'khong' }, mat: { dang: 'tron' }, mom: { dang: 'khong' },
     duoi: { dang: 'ngan', co: 0.8 }, tay: { dang: 'tay' }, chan: { dang: 'banh' }, hoa_van: ['mai_rua', 'bung_sang'], phu_kien: ['hoa'],
     mau: { chinh: '#8fd16f', phu: '#b07a3e', bung: '#f4eab4', nhan: '#f0687c' },
   } },

@@ -9,12 +9,12 @@ Không dùng khi: chỉ sửa chuyển động, âm thanh hay giao diện linh v
 
 1. Xem lược đồ và ví dụ: `node tools/linh-vat.mjs mo-ta --vi-du`. Kết quả: danh sách khoá, loài chọn sẵn (`mau_san`), nhạc, tiếng kêu, màu, rồi ba ví dụ chạy được.
 2. Hỏi người học (nếu hỏi được) loài gì, tên gọi, màu chính. Không hỏi được thì tự chọn một loài không có bản quyền và ghi vào báo cáo.
-3. Ghi mô tả vào `.tmp/linh-vat/<mã>.json` (khoá, giá trị chữ thường không dấu; mẫu bên dưới). Mã: 2–12 ký tự a–z, 0–9, bắt đầu bằng chữ, không trùng con có sẵn.
-4. **Thử trước, chưa vào sản phẩm**: `node tools/linh-vat.mjs tao .tmp/linh-vat/<mã>.json --ra .tmp/linh-vat/ra`. Kết quả mong đợi: các dòng `✔ ghi …`, `✔ <mã>: 26/26 kiểm đạt`, dòng `ảnh xem: …/xem.png`, mã thoát 0. Lỗi mô tả: in `✘ <khoá>: …` và chưa ghi gì.
+3. Ghi mô tả vào `.tmp/linh-vat/<mã>.json` (khoá và giá trị liệt kê như `dang`, `mau_san` chữ thường không dấu; `ten`, `loai`, `ta` viết tiếng Việt có dấu, không dùng `< > & " \` hay dấu huyền; mẫu bên dưới). Mã: 2–12 ký tự a–z, 0–9, bắt đầu bằng chữ, không trùng con có sẵn.
+4. **Thử trước, chưa vào sản phẩm**: `node tools/linh-vat.mjs tao .tmp/linh-vat/<mã>.json --ra .tmp/linh-vat/ra`. Kết quả mong đợi: dòng `(chế độ thử --ra …)`, các dòng `✔ ghi <thư mục thử>/assets/…` (đường dẫn thật, kho này không đổi), `✔ <mã>: 26/26 kiểm đạt`, dòng `ảnh xem: …/xem/<mã>.png`, mã thoát 0. Công cụ tự tìm Python có Playwright (`engine/.venv`, `NHIP_PYTHON`) và Chromium (Playwright mặc định, rồi `PLAYWRIGHT_BROWSERS_PATH`, `~/.cache/ms-playwright`); không cần đặt biến nếu Playwright đã có Chromium. Lỗi mô tả: in `✘ <khoá>: …` và chưa ghi gì.
 5. Mở ảnh bằng `Read` và soát (mục "Tự soát ảnh"). Chưa đẹp: sửa JSON, chạy lại bước 4 (chạy lại ra đúng từng byte; trùng mã của chính lần thử thì thêm `--ghi-de`).
-6. Đạt rồi, **hỏi người học** có đưa con vào sản phẩm chính thức không. Chưa được phép thì dừng ở bước 5 và báo cáo đường dẫn ảnh. Được phép: chạy lại như bước 4 nhưng bỏ `--ra`. Kết quả: ghi vào `assets/linh-vat/` (`hinh/`, `mo-ta/`, `keu/`, `danh-sach.json`, `danh-sach.js`) và `assets/bao-thuc/khung/`.
-7. Kiểm lại: `node tools/linh-vat.mjs kiem <mã>` (mong đợi `kiem: 1/1 con đạt`), rồi `node --test tools/tests/linh-vat-chuan.test.mjs` (đạt hết).
-8. Mở Nhịp (`node tools/server.mjs`, http://127.0.0.1:5180), vào Cài đặt: thẻ con mới hiện, chọn thì linh vật đi dạo. Không lỗi console. Có thể bỏ bước này nếu không có trình duyệt, nhưng phải nói trong báo cáo.
+6. Đạt rồi, **hỏi người học** có đưa con vào sản phẩm chính thức không. Chưa được phép (hoặc không hỏi được, vd. agent con) thì dừng ở bước 5 và báo cáo đường dẫn ảnh. Đã được phép rõ ngay từ đầu (người giao việc nói "thêm vào sản phẩm") thì vẫn thử `--ra` trước, soát ảnh, rồi mới: chạy lại như bước 4 nhưng bỏ `--ra`. Kết quả: ghi vào `assets/linh-vat/` (`hinh/`, `mo-ta/`, `keu/`, `danh-sach.json`, `danh-sach.js`) và `assets/bao-thuc/khung/`.
+7. Kiểm lại: `node tools/linh-vat.mjs kiem <mã>` (mong đợi `kiem: 1/1 con đạt`), `node --test tools/tests/linh-vat-chuan.test.mjs` (đạt hết; thêm `LINH_VAT_DONG=1` để chạy cả phần dựng thật, 1 mục "bỏ qua" là bình thường), rồi `npm run check` (con mới vào danh sách nên các test báo thức đọc `danh-sach.json` cũng phải đạt).
+8. Mở Nhịp bằng `node tools/server.mjs --data .tmp/du-lieu --port 5347` (KHÔNG chạy không kèm `--data`: sẽ ghi vào `du-lieu/` của người học; xong thì tắt máy chủ, `.tmp/du-lieu` là tệp tạm), vào Cài đặt: thẻ con mới hiện, chọn thì linh vật đi dạo. Không lỗi console. Có thể bỏ bước này nếu không có trình duyệt, nhưng phải nói trong báo cáo.
 9. Muốn gỡ con do công cụ tạo: `node tools/linh-vat.mjs bo <mã>` (không gỡ được con vẽ tay).
 
 ## Chọn bộ phận theo loài
@@ -24,16 +24,17 @@ Cách nhanh nhất: `"mau_san"` rồi chỉ ghi đè điều khác. Loài chưa 
 | Loài | `mau_san` | Bộ phận đặc trưng |
 | --- | --- | --- |
 | cáo, chó, sói | `cao` | tai `nhon`, mõm `cho`, đuôi `xu` |
-| thỏ | `cao` + ghi đè | tai `dai` (`co` 0.9), đuôi `tron` 0.7, `kich_co` 0.9 |
-| mèo | `cao` + ghi đè | tai `nhon`, mom `meo`, đuôi `dai` |
+| cáo tuyết, sói trắng | `cao_tuyet` | lông trắng, tai ngắn lòng hồng, đuôi `xu` to, khăn; ở 84 px vẫn dễ nhầm mèo trắng: cho khăn hoặc `nhan` màu nổi |
+| thỏ | `tho` | tai `dai`, đuôi `tron` nhỏ trắng, `kich_co` 0.92 |
+| mèo | `meo` | tai `nhon`, mom `meo`, đuôi `dai`, vằn (`hoa_van` `soc`) |
 | sóc, chuột | `soc` | đuôi `xu` to, thân `trung` |
 | gấu, gấu trúc | `gau` | tai `tron`, mắt `hat`; gấu trúc: tai `mau: "phu"` |
 | heo | `heo` | mom `heo`, đuôi `xoan`, chân `mong` |
 | voi | `voi` | tai `cup` `co` 1.6–1.8, mom `voi` |
 | hươu, nai | `huou` | tai `sung`, `hoa_van` `dom` |
 | cú, chim | `cu` | tay `canh`, mom `mo_nhon`; vịt: mom `mo_vit`, chan `vit` |
-| rùa | `rua` | `hoa_van` `mai_rua`, tai `khong` |
-| ếch | `rua` + ghi đè | mat `to`, tai `khong`, mom `khong` |
+| rùa | `rua` | `hoa_van` `mai_rua`, tai `khong`; đã điền sẵn thân rộng (`than.rong` 1.25), đầu nhỏ (`dau.co` 0.9), `kich_co` 1.15 để thấy mai. Đừng thu đầu lớn lại: mai bị che, hình như đội mũ |
+| ếch | `ech` | mat `to`, tai `khong`, mom `khong`, bụng sáng |
 | cá, hải cẩu, chim cánh cụt | không có sẵn | tay `vay`, chan `banh` hoặc `khong`, `canh` `bien` |
 
 ## Ví dụ chép chạy được ngay
@@ -53,7 +54,8 @@ Cách nhanh nhất: `"mau_san"` rồi chỉ ghi đè điều khác. Loài chưa 
 }
 ```
 
-Tối thiểu: `ma`, `ten`, `loai`, `ta` và `mau_san` hoặc `mau.chinh`. Công cụ nhận cả khoá có dấu và đổi thành không dấu. Có thể thêm `nhac`, `keu`, `canh`, `hoa_van`. `bo_phan_rieng` (SVG tự viết, kiểm chặt) chỉ dùng khi bộ phận có sẵn không đủ.
+Tối thiểu: `ma`, `ten`, `loai`, `ta` và `mau_san` hoặc `mau.chinh`. Công cụ nhận cả khoá có dấu và đổi thành không dấu. Có thể thêm `nhac`, `keu`, `canh`, `hoa_van`. `bo_phan_rieng` (SVG tự viết, kiểm chặt) chỉ dùng khi bộ phận có sẵn không đủ; mỗi mục là một bộ phận vẽ THÊM (không thay): `phu_kien` riêng vẫn đứng cạnh kính, khăn có sẵn. Toạ độ khung 400 × 400: mắt ở y khoảng 216, x 168 và 232 khi đầu mặc định; muốn chính xác thì đọc `assets/linh-vat/hinh/<mã>.js` của lần thử trước.
+Tiếng kêu tự dựng ra `keu/keu-<mã>.wav` (các con vẽ tay dùng mp3; hai loại đều chạy được). Nhịp nhảy 0,52 giây và thân tiếng cố định cho mọi con: con "chậm" chỉ khác dáng và nhạc.
 
 ## Tự soát ảnh (`xem.png`)
 

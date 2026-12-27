@@ -120,9 +120,12 @@ export async function chay(argv) {
     const c = ds.con.find((x) => x.ma === r.ma);
     w(`tao: ${r.ma} (${c.ten}, ${c.loai})${goc === path.resolve(GOC) ? '' : `  [thư mục thử: ${goc}]`}`);
     for (const cb of r.canhBao) w(`  ▲ ${cb}`);
-    for (const t of r.tep) w(`  ✔ ghi ${t.tep}${t.byte ? ` (${(t.byte / 1024).toFixed(1)} KB)` : ''}`);
+    const thu = goc !== path.resolve(GOC);
+    const tien = thu ? `${(path.relative(process.cwd(), goc) || '.')}/` : '';   // --ra: in đường dẫn thật để khỏi tưởng đã ghi vào kho
+    if (thu) w('  (chế độ thử --ra: chỉ ghi vào thư mục thử, kho này không đổi)');
+    for (const t of r.tep) w(`  ✔ ghi ${tien}${t.tep}${t.byte ? ` (${(t.byte / 1024).toFixed(1)} KB)` : ''}`);
     w(`  ✔ danh sách: ${r.so_con} con`);
-    if (r.khung) w(r.khung.dung ? `  ✔ dựng khung báo thức: ${r.khung.ra}` : `  ▲ ${r.khung.vi}`);
+    if (r.khung) w(r.khung.dung ? `  ✔ dựng khung báo thức: ${tien}${r.khung.ra}` : `  ▲ ${r.khung.vi}`);
     let kq = null;
     let code = 0;
     if (!o.bool.has('khong-kiem')) {

@@ -88,7 +88,8 @@ export function xem(ma, opts = {}) {
   const goc = path.resolve(opts.goc || GOC);
   const td = trinhDuyet();
   if (!td.py) return { dung: false, vi: `chưa dựng ảnh xem: ${td.vi}` };
-  const ra = path.join(goc, '.tmp', 'linh-vat', ma, 'xem.png');
+  // kho này: .tmp/linh-vat/<mã>/xem.png; thư mục thử (--ra): <thư mục>/xem/<mã>.png (đường dẫn ngắn, không lồng .tmp)
+  const ra = path.resolve(goc) === path.resolve(GOC) ? path.join(goc, '.tmp', 'linh-vat', ma, 'xem.png') : path.join(goc, 'xem', `${ma}.png`);
   const r = chayPy(td.py, [DUNG_PY, 'xem', '--goc', goc, '--con', ma, '--ra', ra], { timeout: 300000 });
   return r.ok ? { dung: true, ra: path.relative(process.cwd(), ra) || ra, tuyet_doi: ra } : { dung: false, vi: `dựng ảnh lỗi: ${(r.err || r.out).split('\n').filter(Boolean).slice(-2).join(' ')}` };
 }
@@ -128,6 +129,8 @@ export function bo(ma, opts = {}) {
   if (fs.existsSync(md) && !fs.readdirSync(md).length) fs.rmdirSync(md);
   const tmp = path.join(goc, '.tmp', 'linh-vat', ma);
   if (fs.existsSync(tmp)) { fs.rmSync(tmp, { recursive: true }); xoa.push(`.tmp/linh-vat/${ma}/`); }
+  const xemThu = path.join(goc, 'xem', `${ma}.png`);
+  if (fs.existsSync(xemThu)) { fs.rmSync(xemThu); xoa.push(`xem/${ma}.png`); }
   ds.con = ds.con.filter((x) => x.ma !== ma);
   ghiDs(goc, ds);
   xoa.push('assets/linh-vat/danh-sach.json, danh-sach.js (bỏ mục)');

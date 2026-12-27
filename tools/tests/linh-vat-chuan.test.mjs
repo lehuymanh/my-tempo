@@ -132,7 +132,7 @@ test('lược đồ: mọi ví dụ (ngắn, vừa, đầy đủ) và mọi loà
   const full = VI_DU[VI_DU.length - 1].mo_ta;
   for (const k of Object.keys(LUOC_DO)) if (k !== 'mau_san') assert.ok(k in full, `ví dụ đầy đủ thiếu khoá ${k}`);
   for (const [k, p] of Object.entries(MAU_SAN)) {
-    const r = kiemMoTa({ ma: `t${k}`, ten: 'Thử', loai: p.ten, ta: 'Mô tả thử đủ dài để qua kiểm tra.', mau_san: k }, CTX);
+    const r = kiemMoTa({ ma: `t${k.replace(/_/g, "")}`, ten: 'Thử', loai: p.ten, ta: 'Mô tả thử đủ dài để qua kiểm tra.', mau_san: k }, CTX);
     assert.deepEqual(r.loi, [], k);
   }
 });
@@ -154,6 +154,8 @@ test('lỗi: mỗi lỗi nói rõ khoá nào, sai gì, và giá trị gần đú
   co(loi({ ma: 'Cáo!' }), 'ma', '2–12 ký tự');
   co(loi({ ma: 'thu' }), 'dành riêng');
   co(loi({ mau_san: 'cap' }), 'mau_san', 'Gần đúng nhất: "cao"');
+  co(loi({ nhan: 'a" onmouseover="x' }), 'nhan', 'không dùng ký tự');
+  co(loi({ ten: 'Thử`x' }), 'ten', 'không dùng ký tự');
   co(loi({ nhac: 'lonton2' }), 'nhac', 'Gần đúng nhất: "lonton"');
   co(loi({ keu: 'zzz' }), 'keu', 'mã con có sẵn');
   co(loi({ keu: { kieu: 'tu', cao: 5 } }), 'keu.cao', 'ngoài khoảng 200–2400', 'dùng 200');
@@ -320,7 +322,7 @@ test('cổng tĩnh: tám con vẽ tay và mọi con sinh đều qua; mọi loài
     const cacCanh = ['dong', 'rung', 'ao', 'tuyet', 'dem', 'bien'];
     let i = 0;
     for (const k of Object.keys(MAU_SAN)) {
-      const ma = `p${k}`;
+      const ma = `p${k.replace(/_/g, "")}`;
       const r = taoNhanh({ ma, ten: 'Thử', loai: MAU_SAN[k].ten, ta: 'Mô tả thử đủ dài để qua kiểm tra.', mau_san: k, canh: cacCanh[i % 6], keu: { kieu: KIEU_TIENG[i % 6], cao: 500 + i * 100 } }, g);
       assert.ok(r.ok, JSON.stringify(r.loi));
       i += 1;
@@ -572,4 +574,13 @@ test('dựng thật: tao dựng khung báo thức và ảnh xem, kiem đo bằng
     for (const p of ['ring', 'sleep', 'cheer', 'snooze']) assert.ok(fs.existsSync(path.join(g, `assets/bao-thuc/khung/voi-${p}.png`)), p);
     assert.equal(JSON.parse(fs.readFileSync(path.join(g, 'assets/bao-thuc/khung/khung.json'), 'utf8')).con.voi.dang.ring.khep <= 3, true);
   } finally { xoa(g); }
+});
+
+test('mau_san: rùa chọn sẵn mai thấy rõ; mô tả rùa đầu to thân hẹp bị cảnh báo; loài mới (cáo tuyết, mèo, thỏ, ếch) có đủ', () => {
+  for (const k of ['cao_tuyet', 'meo', 'tho', 'ech', 'rua']) assert.ok(MAU_SAN[k], k);
+  const dep = kiemMoTa({ ...MOT, ma: 'rua1', mau_san: 'rua' }, CTX);
+  assert.deepEqual(dep.loi, []);
+  assert.ok(!dep.canhBao.some((c) => /mai rùa/.test(c)), 'rùa chọn sẵn không bị cảnh báo');
+  const xau = kiemMoTa({ ...MOT, ma: 'rua2', mau_san: 'rua', than: { rong: 1 }, dau: { co: 1.1 } }, CTX);
+  assert.ok(xau.canhBao.some((c) => /mai rùa/.test(c) && /than\.rong 1\.25/.test(c)));
 });

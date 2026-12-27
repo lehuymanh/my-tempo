@@ -75,7 +75,9 @@ test('pairTune, beatSeconds, gainOf khớp lõi', async () => {
   const A = await import('../lib/alarm.mjs');
   for (const v of [10, 55, 100]) assert.ok(Math.abs(h.gainOf(v) - A.gainOf(v)) < 1e-12);
   // cặp con–nhạc khớp với hợp đồng của lõi
-  assert.deepEqual(A.MASCOTS.map(h.pairTune), [...A.TUNES]);
+  // (con mới có thể dùng lại nhạc của con khác, nên không đòi trùng từng bản: mỗi con có nhạc, và nhạc nằm trong danh sách)
+  for (const ma of A.MASCOTS) assert.ok(A.TUNES.includes(h.pairTune(ma)), `${ma} ghép với nhạc lạ`);
+  assert.deepEqual(A.MASCOTS.slice(0, 8).map(h.pairTune), [...A.TUNES].slice(0, 8));
 });
 
 test('roomBusy: Thi thật bận tới khi nộp; phòng luyện Nói, Viết chỉ bận 10 phút', () => {

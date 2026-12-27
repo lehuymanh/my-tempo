@@ -144,7 +144,7 @@ function kiemMuc(spec, v, duong, loi, cb) {
       if (typeof v !== 'string') { lech(loi, duong, `cần chuỗi chữ, nhận ${JSON.stringify(v)}`); return undefined; }
       const s = v.normalize('NFC').trim().replace(/\s+/g, ' ');
       if (s.length < spec.min || s.length > spec.max) { lech(loi, duong, `dài ${s.length} ký tự, cần ${spec.min}–${spec.max}`); return undefined; }
-      if (/[<>&\u0000-\u001f]/.test(s)) { lech(loi, duong, 'không dùng ký tự < > & hay ký tự điều khiển'); return undefined; }
+      if (/[<>&"\\`\u0000-\u001f]/.test(s)) { lech(loi, duong, 'không dùng ký tự < > & " \\ ` hay ký tự điều khiển (dùng dấu nháy đơn \' nếu cần trích)'); return undefined; }
       return s;
     }
     case 'so': {
@@ -296,6 +296,7 @@ export function kiemMoTa(raw0, ctx) {
   if (mt.phu_kien?.includes('mu_len') && ['nhon', 'dai', 'sung'].includes(mt.tai?.dang)) cb.push('phu_kien "mu_len" sẽ che gốc tai nhọn/dài; nên đặt tai.dang là "khong" hoặc "cup"');
   if (mt.mom?.dang === 'voi' && mt.mom && mt.phu_kien?.includes('kinh')) cb.push('kính đè lên vòi; nên bỏ "kinh" với mom "voi"');
   if (mt.hoa_van?.includes('mai_rua') && mt.tay?.dang === 'canh') cb.push('mai rùa và cánh cùng có thì cánh bị che bớt');
+  if (mt.hoa_van?.includes('mai_rua') && (mt.than.rong < 1.15 || mt.dau.co > 0.95)) cb.push('mai rùa nhìn thẳng từ trước dễ bị đầu che nên trông như đội mũ: đặt than.rong 1.25, than.cao 1.1, dau.co 0.9, kich_co 1.15 (hoặc "mau_san": "rua" đã điền sẵn)');
   if (mt.mau.vien && parseMau(mt.mau.vien) && sang(parseMau(mt.mau.vien)) < 0.04) cb.push('mau.vien quá tối: nền tối của Nhịp sẽ khó thấy viền; thử màu sáng hơn hoặc bỏ trống để tự tính');
   return { mt: loi.length ? null : mt, loi, canhBao: cb };
 }
