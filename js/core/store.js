@@ -192,7 +192,7 @@
     st.targetWriting = cleanSWTarget(st.targetWriting, d.targetWriting);
     if (!MOTION_MODES.includes(st.motion)) st.motion = d.motion;
     const lv = obj(st.linhVat);
-    const anToi = typeof lv.anToi === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(lv.anToi) && !Number.isNaN(Date.parse(lv.anToi)) && new Date(lv.anToi).toISOString().slice(0, 10) === lv.anToi ? lv.anToi : '';
+    const anToi = typeof lv.anToi === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(lv.anToi) && Number(lv.anToi.slice(0, 4)) >= 1970 && !Number.isNaN(Date.parse(lv.anToi)) && new Date(lv.anToi).toISOString().slice(0, 10) === lv.anToi ? lv.anToi : '';
     st.linhVat = {
       bat: bool(lv.bat, d.linhVat.bat),
       con: linhVatCon().includes(lv.con) ? lv.con : d.linhVat.con,
@@ -304,7 +304,8 @@
     TA.bus.emit('store:save', { state: st, error: err, retry });
   }
 
-  const persist = TA.util.debounce(async () => {
+  let lastSaveError = '';
+  const persistNow = async () => {
     const gen = mutGen;
     try {
       await TA.storage.main.save(state);
@@ -313,11 +314,29 @@
     } catch (err) {
       console.error('[store] save failed', err);
       const quota = err && (err.name === 'QuotaExceededError' || err.code === 22);
-      setSaveState('error', err && err.userMessage ? err.userMessage : quota
+      lastSaveError = err && err.userMessage ? err.userMessage : quota
         ? 'Bộ nhớ trình duyệt đã đầy. Hãy xuất sao lưu và xoá bớt tệp đính kèm.'
-        : 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.', !!(err && err.retry));
+        : 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.';
+      setSaveState('error', lastSaveError, !!(err && err.retry));
     }
-  }, 350);
+  };
+  const persist = TA.util.debounce(persistNow, 350);
+
+  /**
+   * Lưu nốt MỌI thay đổi và CHỜ nơi lưu (máy chủ) nhận xong; ném lỗi (có userMessage) nếu chưa lưu được. Dùng trước khi tắt
+   * ("Thoát Nhịp", js/features/thoat.js): 'store:flush' cho ô đang gõ ghi trước, rồi gửi hết hàng chờ, kể cả phần lần trước gửi lỗi.
+   */
+  async function settle() {
+    persist.cancel();
+    TA.bus.emit('store:flush');
+    persist.cancel();
+    await persistNow();
+    if (mutGen > savedGen || saveState === 'error') {
+      const e = new Error('chưa lưu được dữ liệu');
+      e.userMessage = lastSaveError || 'Chưa lưu được dữ liệu.';
+      throw e;
+    }
+  }
 
   async function init() {
     let data = null;
@@ -464,7 +483,7 @@
 
   TA.store = {
     SCHEMA, DICTATION_MODES, MOTION_MODES, defaults, defaultSettings, migrations, migrate, onMigrate,
-    init, get, corrupted, update, replace, reset, track, adopt,
+    init, get, corrupted, update, replace, reset, track, adopt, settle,
     setTracker: (t) => { tracker = t || null; },
     // Gửi ngay (cũng là lần thử lại sau lỗi: giao diện báo "Đang lưu…" thay cho "Lỗi lưu" trong lúc gửi)
     saveNow: () => { if (saveState === 'error') setSaveState('saving'); persist.flush(); },

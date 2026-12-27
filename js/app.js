@@ -109,13 +109,17 @@
   }
 
   function khacSheet() {
+    // "Thoát Nhịp" (vạch + nút) luôn là mục cuối: Tìm kiếm của bảng trượt đứng trước nó
+    const all = TA.nav.khacItems();
+    const tail = all.length > 1 && all[all.length - 1].cmd === 'exit' ? all.slice(-2) : [];
+    const row = (i) => (i.sep ? html`<div class="menu__sep"></div>`
+      : i.cmd ? html`<button type="button" class="menu__item" data-close data-sheet-cmd="${i.cmd}" style="padding:12px">${TA.icon(i.icon)}${i.label}</button>`
+        : html`<a class="menu__item" href="${i.href}" data-close style="padding:12px">${TA.icon(i.icon)}${i.label}</a>`);
     TA.ui.panel({
       title: 'Khác',
-      body: html`<nav class="stack-sm" aria-label="Khác">${TA.nav.khacItems().map((i) => (i.sep ? html`<div class="menu__sep"></div>`
-        : i.cmd ? html`<button type="button" class="menu__item" data-close data-sheet-cmd="${i.cmd}" style="padding:12px">${TA.icon(i.icon)}${i.label}</button>`
-          : html`<a class="menu__item" href="${i.href}" data-close style="padding:12px">${TA.icon(i.icon)}${i.label}</a>`))}
+      body: html`<nav class="stack-sm" aria-label="Khác">${all.slice(0, all.length - tail.length).map(row)}
         <div class="menu__sep"></div>
-        <button type="button" class="menu__item" data-close data-sheet-cmd="search" style="padding:12px">${TA.icon('search')}Tìm kiếm</button></nav>`,
+        <button type="button" class="menu__item" data-close data-sheet-cmd="search" style="padding:12px">${TA.icon('search')}Tìm kiếm</button>${tail.map(row)}</nav>`,
       onMount(el) {
         el.querySelectorAll('[data-sheet-cmd]').forEach((b) => b.addEventListener('click', () => {
           const id = b.dataset.sheetCmd;
@@ -161,7 +165,9 @@
   function bindMenus() {
     document.addEventListener('click', (e) => {
       const toggle = e.target.closest('[data-menu-toggle]');
-      document.querySelectorAll('.menu').forEach((m) => {
+      // Menu chuột phải của linh vật tự đóng (Esc, bấm ngoài, tiêu điểm đi nơi khác); chạm giữ trên cảm ứng sinh click giả ngay
+      // lúc nhấc ngón nên ở đây không được ẩn nó.
+      document.querySelectorAll('.menu:not(.linh-vat__menu)').forEach((m) => {
         if (!toggle || m.id !== toggle.getAttribute('aria-controls')) { m.hidden = true; }
       });
       document.querySelectorAll('[data-menu-toggle]').forEach((t) => {
