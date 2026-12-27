@@ -29,9 +29,10 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startPs, runPs } from './lib/ps.mjs';
-import { cmdLine } from './lib/alarm-window.mjs';
+import { cmdLine, NHIP_WINDOW } from './lib/alarm-window.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+class StopE2e extends Error {}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const TASK_PREFIX_E2E = 'Nhip TOEIC bao thuc e2e';
 
@@ -239,6 +240,7 @@ export async function main(argv = process.argv.slice(2)) {
   const OUT = path.resolve(outIdx >= 0 ? argv[outIdx + 1] : path.join(ROOT, '.tmp', 'bao-thuc-e2e'));
   fs.mkdirSync(path.join(OUT, 'anh'), { recursive: true });
   const DATA = path.join(ROOT, 'du-lieu');
+  fs.mkdirSync(path.join(DATA, 'nhat-ky'), { recursive: true }); // bản kiểm ra từ git không có du-lieu/
   const t00 = Date.now();
   const steps = [];
   const logs = [];
@@ -255,6 +257,12 @@ export async function main(argv = process.argv.slice(2)) {
     console.log(`BUOC ${name} ${ok ? 'ok' : (required ? 'LOI' : 'canh-bao')} ${ms} ${JSON.stringify(info === undefined ? null : info).slice(0, 1500)}`);
     return ok;
   }
+  // Bước mà các bước sau đều dựa vào: hỏng thì chụp màn hình rồi dừng, không chờ hết giờ ở từng bước còn lại
+  const must = async (name, fn) => {
+    if (await step(name, fn)) return;
+    await step(`chup-khi-hong-${name}`, async () => { const x = await shot(driver, `hong-${name}`); return { ok: !x.r.loi, info: x.r }; }, { required: false });
+    throw new StopE2e(name);
+  };
   const shot = async (d, name, rect) => { const f = path.join(OUT, 'anh', `${name}.png`); const r = await d.call({ c: 'chup', file: f, ...(rect ? { rect } : {}) }); return { f, r }; };
   const waitUntil = async (fn, ms, every = 500) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) return null; await sleep(every); } };
   const readLog = () => { try { return fs.readFileSync(path.join(DATA, 'nhat-ky', 'bao-thuc.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
@@ -295,7 +303,7 @@ export async function main(argv = process.argv.slice(2)) {
       return { ok: /NAN-NHAN/.test(fg.title || ''), info: { len: up, truoc: fg.title } };
     });
 
-    await step('dat-lich', async () => {
+    await must('dat-lich', async () => {
       alarm = await import(pathToFileURL(path.join(ROOT, 'tools', 'lib', 'alarm.mjs')).href);
       task = await import(pathToFileURL(path.join(ROOT, 'tools', 'lib', 'alarm-task.mjs')).href);
       process.env.NHIP_TIEN_TO_BAO_THUC = TASK_PREFIX_E2E;
@@ -315,12 +323,12 @@ export async function main(argv = process.argv.slice(2)) {
     // ----- Lượt 1: lịch thật, giao diện sáng -----
     const title1 = () => e2eTitle(state.due);
     let win1 = null;
-    await step('chay-lich', async () => {
+    await must('chay-lich', async () => {
       const r = await task.runTask({ name: state.taskName });
       return { ok: r === undefined || r === true || (r && r.ok !== false), info: r === undefined ? 'đã chạy' : r };
     });
 
-    await step('thay-cua-so', async () => {
+    await must('thay-cua-so', async () => {
       win1 = await waitUntil(async () => { const w = await driver.call({ c: 'tim', part: title1() }); return w.found ? w : null; }, 60000, 700);
       if (!win1) return { ok: false, info: { loi: 'không thấy cửa sổ báo thức sau 60 giây', nhatKy: readText(path.join(DATA, 'nhat-ky', 'bao-thuc.log')).slice(-1500) } };
       const lock = JSON.parse(readText(path.join(DATA, '.alarm.lock')) || '{}');
@@ -394,7 +402,7 @@ export async function main(argv = process.argv.slice(2)) {
       return { w, pid: Number(lock.pid) || 0 };
     };
     let second = null;
-    await step('luot-thu-toi', async () => {
+    await must('luot-thu-toi', async () => {
       second = await runThu('dark');
       if (!second.w) return { ok: false, info: { loi: 'không thấy cửa sổ lượt thử', nhatKy: readText(path.join(DATA, 'nhat-ky', 'bao-thuc.log')).slice(-1500) } };
       await sleep(900);
@@ -431,7 +439,7 @@ export async function main(argv = process.argv.slice(2)) {
       const w = await driver.call({ c: 'tim', part: 'Nhịp TOEIC: báo thức' });
       if (w.found) await shot(driver, 'an-mung-toi', { l: w.l, t: w.t, r: w.r, b: w.b });
       const row = await waitUntil(() => readLog().filter((r) => r.kind === 'thu').at(-1) && readLog().filter((r) => r.result === 'hoc').at(-1), 40000, 1000);
-      const nhip = await waitUntil(async () => { const x = await driver.call({ c: 'tim', part: 'Nhịp — ' }); return x.found ? x : null; }, 40000, 1000);
+      const nhip = await waitUntil(async () => { const x = await driver.call({ c: 'tim', part: NHIP_WINDOW.part }); return x.found ? x : null; }, 40000, 1000);
       if (nhip) await shot(driver, 'nhip-da-mo');
       return { ok: !!press.nut && !!row, info: { bam: press, nhatKy: row || null, cuaSoNhip: nhip ? nhip.title : null } };
     });
@@ -458,6 +466,9 @@ export async function main(argv = process.argv.slice(2)) {
       const w = await driver.call({ c: 'tim', part: 'Nhịp TOEIC: báo thức' });
       return { ok: !back.exists && !w.found, info: { go: r, conTon: back.exists, cuaSoConLai: w.found } };
     });
+  } catch (e) {
+    if (!(e instanceof StopE2e)) throw e;
+    console.log(`DUNG vì bước "${e.message}" hỏng.`);
   } finally {
     await finish();
   }
