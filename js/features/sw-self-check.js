@@ -1,5 +1,5 @@
 /**
- * Thành phần dùng chung cho Chặng P1b (G6) — Tự học Nói & Viết không cần chờ AI:
+ * Tự học Nói & Viết không cần chờ AI:
  *   - renderPracticeGuide(): khung gợi ý cấu trúc, cụm từ ăn điểm & bài mẫu (đóng sẵn trong <details>)
  *     hiển thị trong phòng luyện Speaking/Writing khi người học bật Chế độ tự luyện (?self=1).
  *   - renderSelfCheckCard(): bảng tự rà theo tiêu chí chấm ETS (danh sách tiêu chí, tự chấm điểm, đánh dấu cần luyện lại,
@@ -19,7 +19,7 @@
     return q != null ? `${base}/${Number(q)}` : base;
   }
 
-  /** Khung gợi ý gọn nhẹ trong phòng luyện khi bật Chế độ tự luyện (giữ tĩnh hoàn toàn, Q4). */
+  /** Khung gợi ý gọn nhẹ trong phòng luyện khi bật Chế độ tự luyện (giữ tĩnh hoàn toàn). */
   function renderPracticeGuide(item, { timingItem = null, open = false } = {}) {
     if (!item || !TA.swGuide) return '';
     const g = TA.swGuide.guideForTask(item.task);

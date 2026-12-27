@@ -147,10 +147,12 @@
           TA.ui.toast(`Đã đính kèm ${metas.length} tệp`);
         }
       };
-      input.addEventListener('change', () => addFiles([...input.files]));
-      drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over'); });
-      drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
-      drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); addFiles([...e.dataTransfer.files]); });
+      if (input) input.addEventListener('change', () => { addFiles([...(input.files || [])]); input.value = ''; });
+      if (drop) {
+        drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over'); });
+        drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
+        drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); addFiles([...(e.dataTransfer?.files || [])]); });
+      }
       ctx.on('click', '[data-open-file]', async (e, b) => {
         try { await TA.storage.files.open(b.dataset.openFile); } catch (err) { TA.ui.toast(err.message, { type: 'error' }); }
       });

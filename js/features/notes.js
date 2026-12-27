@@ -242,8 +242,7 @@
       }
     }
 
-    // gy-ghi-chep-1: chưa có ghi chép nào thì chỉ còn khung trống với hai nút; tab đếm 0 và bộ lọc chưa có gì để lọc.
-    // Khi đã có ghi chép, tab 0 vẫn giữ nguyên chỗ (bố cục ổn định); ô chủ đề chỉ hiện khi có chủ đề.
+    // Chưa có ghi chép nào thì chỉ hiện khung trống với hai nút; có ghi chép rồi thì giữ tab ổn định.
     const isEmpty = allEntries.length === 0;
     if (isEmpty) {
       return html`

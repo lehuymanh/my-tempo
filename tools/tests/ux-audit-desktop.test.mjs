@@ -333,7 +333,7 @@ test('5. .palette không có dialog-in hay xung đột translateX(-50%), có .ov
 });
 
 test('6. Bọc mọi quy tắc :hover có đổi thị giác trong @media (hover: hover) and (pointer: fine), giữ :focus-visible và .dropzone.is-over bên ngoài', () => {
-  const files = ['base', 'components', 'pages', 'sw', 'dict', 'dictation', 'mw', 'exam'];
+  const files = ['base', 'components', 'pages', 'sw', 'dict', 'dictation', 'mw', 'exam', 'bao-thuc', 'linh-vat'];
   const isHoverFineMedia = (atRules) => atRules.some((a) => /hover:\s*hover/i.test(a) && /pointer:\s*fine/i.test(a));
   const isAnyHoverMedia = (atRules) => atRules.some((a) => /hover:\s*hover/i.test(a));
   const isOnlyTextDecoNone = (decls) => decls.size > 0 && [...decls.entries()].every(([k, v]) => k === 'text-decoration' && v === 'none');
