@@ -20,6 +20,14 @@ from toeic_grader.tts.phonemize import phonemize as tts_phonemize
 from toeic_grader.web.routes.common import MAX_UPLOAD_BYTES, _CleanJsonRoute, _config, _store
 
 router = APIRouter(route_class=_CleanJsonRoute)
+MIN_WORD_AUDIO_S = 0.1
+
+
+def _safe_ipa(symbol: str) -> str:
+    try:
+        return phoneset.ipa(symbol)
+    except KeyError:
+        return symbol
 
 
 class PhoneFeedbackBody(BaseModel):
@@ -208,15 +216,21 @@ async def check_word_pronunciation(
     except WavError as exc:
         raise HTTPException(400, str(exc)) from exc
 
+    if info.duration_s < MIN_WORD_AUDIO_S:
+        raise HTTPException(400, "Đoạn ghi âm quá ngắn (cần ít nhất 0,1 giây).")
+
     duration_s = round(info.duration_s, 3)
     frames = frame_dbfs(samples, rate=info.sample_rate)
     speech_level_dbfs = round(max(frames), 1) if frames else -60.0
     audio_info = {"duration_s": duration_s, "speech_level_dbfs": speech_level_dbfs}
 
     wp_list = lexicon.words_with_phones([clean_word])
-    if wp_list and wp_list[0].measured:
-        expected_phones = list(wp_list[0].variants[0])
-        expected_ipa = "".join(phoneset.ipa(p) for p in expected_phones)
+    measured_words = [w for w in wp_list if w.measured]
+    if measured_words:
+        expected_phones = [p for w in measured_words for p in w.variants[0]]
+        expected_ipa = " ".join(
+            "".join(_safe_ipa(p) for p in w.variants[0]) for w in measured_words
+        )
     else:
         expected_phones = []
         expected_ipa = tts_phonemize(clean_word, british=(accent == "uk"))
@@ -231,7 +245,7 @@ async def check_word_pronunciation(
             "phonemes": [
                 {
                     "phone": p,
-                    "ipa": phoneset.ipa(p),
+                    "ipa": _safe_ipa(p),
                     "status": "ok",
                     "heard": None,
                     "heard_ipa": None,
@@ -246,7 +260,7 @@ async def check_word_pronunciation(
 
     audio_np = np.asarray(samples, dtype=np.float32) / 32768.0
     logits = await run_in_threadpool(phones.logits, audio_np)
-    scored = gop.score(logits, wp_list) if wp_list and wp_list[0].measured else None
+    scored = gop.score(logits, wp_list) if measured_words else None
     if not scored:
         return {
             "status": "ok",
@@ -256,7 +270,7 @@ async def check_word_pronunciation(
             "phonemes": [
                 {
                     "phone": p,
-                    "ipa": phoneset.ipa(p),
+                    "ipa": _safe_ipa(p),
                     "status": "ok",
                     "heard": None,
                     "heard_ipa": None,
@@ -270,39 +284,40 @@ async def check_word_pronunciation(
 
     flagged_ids = {id(p) for _w, p in gop.flag(scored)}
     phonemes_out: list[dict[str, Any]] = []
-    for p in scored[0].phones:
-        p_ipa = phoneset.ipa(p.phone)
-        heard_ipa = phoneset.ipa(p.heard) if p.heard else None
-        is_flagged = id(p) in flagged_ids
-        is_mismatch = bool(p.heard and p.heard != p.phone)
-        if is_flagged:
-            status = "error"
-        elif is_mismatch:
-            status = "warn"
-        else:
-            status = "ok"
-
-        tip: str | None = None
-        if status != "ok":
-            if heard_ipa and heard_ipa != p_ipa:
-                tip = (
-                    f"Âm /{p_ipa}/ nghe giống /{heard_ipa}/; "
-                    f"hãy chú ý khẩu hình khi phát âm /{p_ipa}/."
-                )
+    for w_score in scored:
+        for p in w_score.phones:
+            p_ipa = _safe_ipa(p.phone)
+            heard_ipa = _safe_ipa(p.heard) if p.heard else None
+            is_flagged = id(p) in flagged_ids
+            is_mismatch = bool(p.heard and p.heard != p.phone)
+            if is_flagged:
+                status = "error"
+            elif is_mismatch:
+                status = "warn"
             else:
-                tip = f"Cần phát âm rõ âm /{p_ipa}/ hơn."
+                status = "ok"
 
-        phonemes_out.append(
-            {
-                "phone": p.phone,
-                "ipa": p_ipa,
-                "status": status,
-                "heard": p.heard,
-                "heard_ipa": heard_ipa,
-                "score": round(max(0.0, min(1.0, 1.0 - (p.p_error or 0.0))), 3),
-                "tip": tip,
-            }
-        )
+            tip: str | None = None
+            if status != "ok":
+                if heard_ipa and heard_ipa != p_ipa:
+                    tip = (
+                        f"Âm /{p_ipa}/ nghe giống /{heard_ipa}/; "
+                        f"hãy chú ý khẩu hình khi phát âm /{p_ipa}/."
+                    )
+                else:
+                    tip = f"Cần phát âm rõ âm /{p_ipa}/ hơn."
+
+            phonemes_out.append(
+                {
+                    "phone": p.phone,
+                    "ipa": p_ipa,
+                    "status": status,
+                    "heard": p.heard,
+                    "heard_ipa": heard_ipa,
+                    "score": round(max(0.0, min(1.0, 1.0 - (p.p_error or 0.0))), 3),
+                    "tip": tip,
+                }
+            )
 
     return {
         "status": "ok",

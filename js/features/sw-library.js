@@ -663,8 +663,7 @@
     return html`
       <div class="stack sw-library-wrap">
         <div data-sw-queue-resume hidden></div>
-        <!-- GY-NV-1: danh sách đề là việc chính nên nằm trước; khối Thêm đề gập lại thành một nút, tự mở khi
-             máy chưa có đề, khi đang có việc chạy, hoặc khi vừa chọn tệp (mountLibrary: openAdd) -->
+        <!-- Khối Thêm đề gập sẵn, tự mở khi chưa có đề, đang chạy việc, hoặc vừa chọn tệp -->
         <details class="sw-add" data-sw-add>
           <summary class="btn btn--primary sw-add__summary" title="Thêm đề video Speaking hoặc đề Writing (kéo thả tệp vào trang cũng được)">${TA.icon('plus')}Thêm đề</summary>
           <div class="sw-add__body">${renderImportCards()}</div>
@@ -764,7 +763,7 @@
     const isBusySplit = meta.isSplitting || Boolean(splitState && splitState.running);
     // Máy tự tách đề hỏng hay thiếu chữ: nói trên thẻ, trừ khi lượt tách bằng tay đang có lời báo riêng
     const autoNote = hasSplitMsg ? null : autoSplitNote(exam);
-    // GY-NV-4: nút ít dùng và nút nguy hiểm gộp vào menu "Khác"; đề mẫu không có gì để bỏ vào thì không hiện nút
+    // Gộp nút ít dùng và nút nguy hiểm vào menu "Khác"; đề mẫu không hiện nút này
     const hasMore = (exam.kind === 'video' && exam.ready) || exam.renamable || !exam.builtin;
     const moreId = `sw-more-${String(exam.id).replace(/[^A-Za-z0-9_-]/g, '_')}`;
 
@@ -880,7 +879,7 @@
     };
 
     const $ = (sel) => root.querySelector(sel);
-    // GY-NV-1: khối Thêm đề gập sẵn; mọi chỗ cần cho người học thấy (trạng thái, tệp đã chọn, tiến độ tải, máy trống đề) mở nó ra
+    // Khối Thêm đề gập sẵn; mở ra khi cần hiện trạng thái, tệp đã chọn, tiến độ tải hoặc máy trống đề
     const addBox = $('[data-sw-add]');
     const openAdd = () => { if (addBox && !addBox.open) addBox.open = true; };
     stopYtBackground(); // panel gắn lại: tự theo dõi lượt tải YouTube (nếu còn), không để hai bên cùng báo
@@ -1368,7 +1367,7 @@
       if (tasks.upload && tasks.upload.abort) tasks.upload.abort();
     });
 
-    // ---- YouTube import (P6.1): người học tự dán link; bộ máy tải bằng yt-dlp, không đọc dữ liệu đăng nhập của trình duyệt ----
+    // Nhập từ link YouTube: bộ máy tải bằng yt-dlp, không đọc dữ liệu đăng nhập trình duyệt
     const ytForm = $('[data-sw-yt-form]');
     const ytUrl = $('[data-sw-yt-url]');
     const ytQuality = $('[data-sw-yt-quality]');
@@ -1625,7 +1624,7 @@
       if (!writingList || !writingSubmit) return;
       writingList.hidden = !writingFiles.length;
       writingSubmit.disabled = !writingFiles.length || tasks.writingSending;
-      // GY-NV-5: nút mờ thì có dòng lý do ngay cạnh (aria-describedby trỏ tới nó)
+      // Dòng lý do khi nút mờ (aria-describedby trỏ tới nó)
       const writingHint = $('[data-sw-writing-hint]');
       if (writingHint) writingHint.hidden = writingFiles.length > 0;
       if (writingFiles.length) openAdd();

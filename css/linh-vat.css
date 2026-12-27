@@ -1,9 +1,5 @@
-/* ==========================================================================
-   Linh vật đi dạo (js/features/linh-vat.js, docs/ADR-008-linh-vat.md).
-   Màu, khoảng cách, bóng, lớp (z-index) lấy từ css/tokens.css; không có mã màu. Màu của chính hình vẽ nằm trong
-   assets/linh-vat/hinh/<mã>.css (hình làm riêng cho Nhịp, nạp khi cần).
-   Con vật nằm ngoài .page (.page giữ transform sau hoạt ảnh page-in: phần tử fixed bên trong bị neo sai chỗ).
-   ========================================================================== */
+/* Linh vật đi dạo (js/features/linh-vat.js, docs/ADR-008-linh-vat.md): chỉ dùng token từ css/tokens.css.
+   Nằm ngoài .page vì .page giữ transform làm lệch neo position: fixed. */
 
 /* ---------- Hình: hai điều kiện để tay chân không rời khớp (trang mẫu) ---------- */
 svg.thu { display: block; width: 100%; height: auto; }
@@ -36,9 +32,96 @@ svg.thu * { transform-box: view-box; }
 body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat { opacity: 0; }
 body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat__bat { pointer-events: none; }
 .linh-vat__lat { width: 100%; height: 100%; transform-origin: 50% 86%; }
-.linh-vat svg { pointer-events: none; overflow: visible; }   /* đầu cánh Két vượt khung khi nhảy */
+.linh-vat__choi { position: relative; width: 100%; height: 100%; transform-origin: 50% 86%; }
+.linh-vat__choi::before,
+.linh-vat__choi::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: var(--r-pill);
+}
+.linh-vat__choi[data-act="dao"] { animation: lv-act-dao 0.9s var(--ease-out) both; }
+.linh-vat__choi[data-act="bieu-dien"] { animation: lv-act-bieu-dien calc(var(--b, 0.46s) * 2) var(--ease-out) infinite; }
+.linh-vat__choi[data-act="bieu-dien"]::before {
+  top: 16%; left: 12%; width: 10px; height: 10px;
+  border: 2px solid var(--accent);
+  animation: lv-nhip calc(var(--b, 0.46s) * 2) var(--ease-out) infinite;
+}
+.linh-vat__choi[data-act="bieu-dien"]::after {
+  top: 12%; right: 14%; width: 6px; height: 6px;
+  background: var(--warn);
+  animation: lv-nhip calc(var(--b, 0.46s) * 2) var(--ease-out) var(--b, 0.46s) infinite;
+}
+.linh-vat__choi[data-act="mung"] { animation: lv-act-mung 1.1s var(--ease-out) both; }
+.linh-vat__choi[data-act="mung"]::before {
+  top: 14%; left: 16%; width: 7px; height: 7px;
+  background: var(--accent);
+  animation: lv-tia 0.95s var(--ease-out) both;
+}
+.linh-vat__choi[data-act="mung"]::after {
+  top: 10%; right: 16%; width: 6px; height: 6px;
+  background: var(--warn);
+  animation: lv-tia 0.95s var(--ease-out) 0.14s both;
+}
+.linh-vat__choi[data-act="dua"] { animation: lv-act-dua 1.8s var(--ease-out) both; }
+.linh-vat__choi[data-act="ngu"] { animation: lv-act-ngu 3.6s ease-in-out infinite; }
+
+@keyframes lv-act-dao {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  25% { transform: translateY(-4px) scale(0.98, 1.03); }
+  50% { transform: translateY(0) scale(1.03, 0.97); }
+  75% { transform: translateY(-2px) scale(0.99, 1.01); }
+}
+@keyframes lv-act-bieu-dien {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1, 1); }
+  25% { transform: translateY(-5px) rotate(-2.5deg) scale(0.98, 1.02); }
+  50% { transform: translateY(0) rotate(0deg) scale(1.03, 0.97); }
+  75% { transform: translateY(-5px) rotate(2.5deg) scale(0.98, 1.02); }
+}
+@keyframes lv-act-mung {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  16% { transform: translateY(2px) scale(1.06, 0.93); }
+  36% { transform: translateY(-18px) scale(0.94, 1.08); }
+  56% { transform: translateY(0) scale(1.05, 0.95); }
+  72% { transform: translateY(-9px) scale(0.97, 1.04); }
+  88% { transform: translateY(0) scale(1.02, 0.98); }
+}
+@keyframes lv-act-dua {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1, 1); }
+  10% { transform: translateY(-6px) scale(0.97, 1.04); }
+  18% { transform: translateY(0) scale(1.04, 0.96); }
+  26% { transform: translateY(-8px) scale(0.96, 1.05); }
+  34% { transform: translateY(0) scale(1.03, 0.97); }
+  48% { transform: translateY(-2px) rotate(-11deg); }
+  62% { transform: translateY(-2px) rotate(11deg); }
+  74% { transform: translateY(-5px) rotate(-14deg) scale(1.02, 0.98); }
+  84% { transform: translateY(-3px) rotate(12deg) scale(0.99, 1.02); }
+  92% { transform: translateY(0) rotate(-4deg); }
+}
+@keyframes lv-act-ngu {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.03, 0.97); }
+}
+@keyframes lv-tia {
+  0% { opacity: 0; transform: translateY(6px) scale(0.4); }
+  35% { opacity: 1; transform: translateY(-6px) scale(1.15); }
+  100% { opacity: 0; transform: translateY(-18px) scale(0.5); }
+}
+@keyframes lv-nhip {
+  0% { opacity: 0; transform: translateY(4px) scale(0.6); }
+  40% { opacity: 0.95; transform: translateY(-4px) scale(1.05); }
+  100% { opacity: 0; transform: translateY(-12px) scale(0.8); }
+}
+
+.linh-vat svg { pointer-events: none; overflow: visible; }
 .linh-vat .canh,
-.linh-vat .che { display: none !important; }                 /* khi đi dạo: không cảnh nền, không vũng nước của Bưởi (CSS riêng của con không bật lại được) */
+.linh-vat .che { display: none !important; }
+/* Giữ đạo cụ khi đi dạo: đàn gỗ của Măng (ring), lá sen của Cốm (snooze); suối/ao vẫn ẩn */
+.linh-vat .gautruc[data-s="ring"] .che,
+.linh-vat .ech[data-s="snooze"] .che { display: block !important; }
+.linh-vat .capy[data-s="snooze"] { --Tch: translateY(18px); }
+.linh-vat .capy[data-s="ring"] { --Tch: translateY(0px); }
 
 /* Vùng bắt chuột sát thân (bàn chân ở 86 % chiều cao); chạm vào đây mới kéo, bấm, bấm chuột phải */
 .linh-vat__bat {
@@ -56,10 +139,21 @@ body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat__bat { pointer-even
 .linh-vat.is-dragging .linh-vat__bat { cursor: grabbing; }
 .linh-vat.is-dragging { will-change: transform; }
 
-/* Ba mức chuyển động (data-m do JS đặt theo TA.motion.level()): off = hình đứng yên hẳn */
+/* Ba mức chuyển động: off hoặc prefers-reduced-motion thì đứng yên hẳn */
+.linh-vat[data-m="off"] .linh-vat__choi,
+.linh-vat[data-m="off"] .linh-vat__choi::before,
+.linh-vat[data-m="off"] .linh-vat__choi::after,
 .linh-vat[data-m="off"] svg.thu *,
+.lv-con[data-m="off"] .linh-vat__choi,
+.lv-con[data-m="off"] .linh-vat__choi::before,
+.lv-con[data-m="off"] .linh-vat__choi::after,
 .lv-con[data-m="off"] svg.thu * { animation: none !important; transition: none !important; }
 .linh-vat[data-m="off"] { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .linh-vat__choi,
+  .linh-vat__choi::before,
+  .linh-vat__choi::after { animation: none !important; transition: none !important; }
+}
 
 /* Không chen vào bản in */
 @media print {
@@ -73,11 +167,36 @@ body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat__bat { pointer-even
   right: auto;
   top: 0;
   left: 0;
-  min-width: 208px;
+  min-width: 224px;
+  max-width: 268px;
   transform-origin: top left;
 }
 .linh-vat__menu[hidden] { display: none; }
 .linh-vat__menu .menu__item--danger { color: var(--danger); }
+.linh-vat__menu-nhan {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  padding: var(--sp-1) var(--sp-2);
+}
+.linh-vat__menu-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-2) var(--sp-2);
+  margin-bottom: var(--sp-1);
+  border-bottom: 1px solid var(--line);
+}
+.linh-vat__menu-act {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: var(--fs-xs);
+  padding: var(--sp-1) var(--sp-2);
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
+}
+.linh-vat__menu-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* ---------- Mục Linh vật trong Cài đặt ---------- */
 .lv-hanhdong { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
@@ -97,10 +216,29 @@ body:has(.menu:not([hidden]):not(.linh-vat__menu)) .linh-vat__bat { pointer-even
   box-shadow: 0 0 0 1px var(--line);
 }
 .lv-con[aria-current="true"] { box-shadow: 0 0 0 2px var(--accent); }
-.lv-con__hinh { aspect-ratio: 1; background: var(--surface-2); overflow: hidden; }
+.lv-con__hinh { position: relative; aspect-ratio: 1; background: var(--surface-2); overflow: hidden; }
 .lv-con__hinh svg.thu { cursor: pointer; }
 .lv-con__hinh .lv-cho { display: grid; place-items: center; height: 100%; color: var(--ink-3); font-size: var(--fs-xs); }
 .lv-con__than { display: grid; gap: var(--sp-2); align-content: space-between; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 .lv-con__ten { font-size: var(--fs-md); font-weight: 600; margin: 0; }
 .lv-con__ta { font-size: var(--fs-sm); color: var(--ink-2); margin: 0; }
-.lv-ngung svg.thu * { animation-play-state: paused !important; }   /* ngoài màn hình thì hình đứng im */
+.lv-con__acts { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.lv-con__act {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  padding: 2px 6px;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.lv-con__act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) {
+  .linh-vat__menu-act:hover,
+  .lv-con__act:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+}
+.lv-ngung .linh-vat__choi,
+.lv-ngung .linh-vat__choi::before,
+.lv-ngung .linh-vat__choi::after,
+.lv-ngung svg.thu * { animation-play-state: paused !important; }

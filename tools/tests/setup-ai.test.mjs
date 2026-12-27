@@ -103,3 +103,21 @@ test('setup-ai: tệp JSON hỏng thì báo lỗi, không ghi đè', () => {
     assert.deepEqual(fs.readdirSync(d), ['claude_desktop_config.json'], 'không tạo bản sao lưu');
   } finally { h.clean(); }
 });
+
+test('setup-ai: Codex [mcp_servers.nhip] có comment cuối dòng không tạo bảng trùng', () => {
+  const h = fakeHome();
+  try {
+    const codex = path.join(h.home, '.codex');
+    fs.mkdirSync(codex, { recursive: true });
+    const f = path.join(codex, 'config.toml');
+    fs.writeFileSync(f, '[desktop]\na = 1\n\n[mcp_servers.nhip] # comment cu\ncommand = "node"\nargs = ["D:/cu/tools/mcp-server.mjs"]\n\n[other]\nx = 1\n');
+    assert.equal(plan({ root, ...h, nodePath: node })[0].status, 'stale');
+    const [r] = apply({ root, ...h, nodePath: node });
+    assert.equal(r.status, 'ok');
+    assert.equal(r.changed, true);
+    const out = fs.readFileSync(f, 'utf8');
+    assert.equal((out.match(/\[\s*mcp_servers\.nhip\s*\]/g) || []).length, 1, out);
+    assert.ok(!out.includes('D:/cu'), out);
+    assert.match(out, /\[other\]\nx = 1/);
+  } finally { h.clean(); }
+});

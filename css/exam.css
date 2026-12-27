@@ -1,7 +1,6 @@
 /* ==========================================================================
-   Phòng thi trên máy (#/exam/:id, js/features/exam.js): Thi thật nền trắng, một thanh công cụ xanh đậm; Luyện giữ bố cục này nhưng
-   lấy màu của ứng dụng (nền kem, thanh xanh mòng két); chữ 18 px, tương phản cao, không hoạt ảnh (ADR-005 §3.1, §3.3). Màu và cỡ chữ: nhóm --exam-* trong css/tokens.css
-   (khối `body:has(.exam[data-exam="luyen"])` ở cuối tệp đó là màu Luyện).
+   Phòng thi trên máy (#/exam/:id, js/features/exam.js): Thi thật nền trắng, thanh xanh đậm; Luyện theo màu ứng dụng.
+   Màu và cỡ chữ nằm trong nhóm --exam-* ở css/tokens.css.
    ========================================================================== */
 
 /* Trang thi: không hoạt ảnh; đang thi thì cả trang nền trắng và ẩn thanh đầu của ứng dụng (như phần mềm thi) */
@@ -168,7 +167,7 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
 
 /* ---------- Câu hỏi ---------- */
 .exam-q + .exam-q { margin-top: var(--sp-6); padding-top: var(--sp-6); border-top: 1px solid var(--exam-line); }
-.exam-q__no, .exam-screen__title { margin-bottom: var(--sp-3); font-size: var(--fs-lg); font-weight: 700; }
+.exam-q__no { margin-bottom: var(--sp-3); font-size: var(--fs-lg); font-weight: 700; }
 .exam-q__img { border: 1px solid var(--exam-line); }
 .exam-q__prompt { font-size: var(--exam-fs); }
 .exam .options { gap: var(--sp-2); margin-top: var(--sp-3); }
@@ -315,7 +314,7 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
 .exam-sheet__paper--pdf { display: flex; flex-direction: column; overflow: hidden; }
 .exam-sheet__pdfbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border-bottom: 1px solid var(--exam-line); font-size: var(--fs-sm); }
 .exam-sheet__pdfbar .input { width: 76px; }
-.exam-sheet__pdf { flex: 1; width: 100%; min-height: 70vh; border: 0; background: var(--exam-bg); }
+.exam-sheet__pdf { flex: 1; width: 100%; min-height: 70vh; min-height: 70dvh; border: 0; background: var(--exam-bg); }
 .exam-sheet__paper--none { padding: var(--sp-6); color: var(--exam-ink-2); font-size: var(--fs-md); }
 .exam-sheet__grid {
   min-height: 0;
@@ -386,14 +385,14 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
 .exam-cell__state { display: inline-flex; gap: 2px; color: var(--exam-mark); }
 .exam-cell__state svg { width: 16px; height: 16px; }
 
-/* ---------- Xem lại một lần thi: danh sách câu + lưới câu (C3-04, C3-08) ----------
+/* ---------- Xem lại một lần thi: danh sách câu + lưới câu ----------
    Hai cột từ 900 px: thẻ câu bên trái, lưới câu dính bên phải (cuộn riêng khi đề 200 câu); hẹp hơn thì lưới nằm trên, cao tối đa vài hàng.
    Màu theo trạng thái nhưng không chỉ bằng màu: viền đặc (đúng), viền đậm (sai), viền nét đứt (bỏ trống), cờ (đánh dấu) và chú thích chữ. */
 .xl { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: var(--sp-5); align-items: start; }
 .xl__list { min-width: 0; }
 .xl__list .exam-answer:focus { outline: none; }
 .xl__list .exam-answer:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.xl__nav { position: sticky; top: calc(var(--header-h, 0px) + var(--sp-4)); max-height: calc(100vh - var(--header-h, 0px) - var(--sp-8)); overflow-y: auto; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.xl__nav { position: sticky; top: calc(var(--header-h, 0px) + var(--sp-4)); max-height: calc(100vh - var(--header-h, 0px) - var(--sp-8)); max-height: calc(100dvh - var(--header-h, 0px) - var(--sp-8)); overflow-y: auto; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 .xl__legend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-3); }
 .xl-key { display: inline-flex; align-items: center; gap: 4px; }
 .xl-key::before { content: ""; width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--line-strong); background: var(--surface); }
@@ -479,7 +478,7 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
 }
 .exam-script__mark.is-this { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
-/* Lời thoại do máy chép (Xem lại, C3-12): mời chép, đang chép, bản nháp có nhãn nguồn */
+/* Lời thoại do máy chép (Xem lại): mời chép, đang chép, bản nháp có nhãn nguồn */
 .exam-draft { margin-top: var(--sp-2); }
 .exam-draft__offer, .exam-draft__busy { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
 .exam-draft__busy { padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--line-strong); border-radius: var(--r-sm); background: var(--surface-2); }
@@ -534,9 +533,6 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
 @media (hover: hover) and (pointer: fine) {
   .exam-step:hover:not(:disabled) { background: var(--surface-2); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .exam-btn, .exam-scope, .exam-step { transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out); }
-}
 .exam-est { color: var(--ink-3); font-size: max(0.4em, var(--fs-xs)); font-weight: 500; }
 .exam-mistakes { margin: 0; padding-left: 1.2em; }
 /* Thời gian, so với các lần trước (C3): chữ nhỏ, bảng gọn; dòng của lần đang xem đậm */
@@ -581,7 +577,7 @@ body:has(.mw-fab:not([hidden])) .exam.is-running .exam-foot { padding-right: cal
   .exam-body { padding: var(--sp-4); }
   .exam-sheet, .exam-sheet--nopaper { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; }
   .exam-sheet__paper { position: static; max-height: none; }
-  .exam-sheet__pdf { min-height: 60vh; }
+  .exam-sheet__pdf { min-height: 60vh; min-height: 60dvh; }
   .exam-sheet__grid {
     position: fixed;
     top: auto;

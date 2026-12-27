@@ -2,6 +2,28 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [2.12.0] — 2026-12-28
+
+Bản này rà soát sửa lỗi toàn diện trên lõi ứng dụng, giao diện và bộ máy Nói & Viết, nâng cấp Chép chính tả & Đọc theo (Shadowing), thêm 5 hành động kèm âm thanh Web Audio cho linh vật, và làm gọn cửa sổ tra từ điển để đọc thoải mái và tắt nhanh hơn.
+
+### Chép chính tả & Đọc theo (Shadowing)
+- **Co rút 2 chiều ở cả 3 chế độ** (`Gõ hết`, `Chữ cái đầu`, `Điền khuyết`): hỗ trợ dạng co rút mở rộng (`I'm`, `aren't`, `John's`, `The train's late`, `Daniel's`, `how'd`, `c'mon`, `'cause`, `'til`, `outta`, `coulda`, `ive`, `wouldve`…), vẫn giữ nguyên quy tắc từ chối từ mơ hồ (`its`, `well`, `ill`, `were`, `id`, `wed`, `shed`, `hell`, `shell`).
+- **Tách câu mềm theo dấu kết câu:** nới dung sai mềm (vd. câu 21 từ ở ngưỡng 20, hoặc 40 từ gồm 18 + 22 từ được giữ trọn câu), ưu tiên cắt theo khoảng nghỉ và dấu câu cân đối.
+- **Đọc theo (Shadowing) vào thẳng từ màn giới thiệu:** thêm chế độ ẩn lời thoại (nhại mù), lặp câu, nghe & ghi song song, so sánh bản ghi với mẫu, và thu dọn bộ nhớ bản ghi an toàn khi rời trang.
+
+### Linh vật 5 hành động & âm thanh Web Audio
+- **5 hành động có thể gọi từ menu chuột phải hoặc Cài đặt:** Dạo, Biểu diễn, Mừng, Đùa, Ngủ trưa (kèm xem trước từng hành động trên thẻ chọn con vật).
+- **Tổng hợp âm thanh bằng Web Audio API** riêng theo từng loài (không cần gọi mạng, chạy tốt ở `file://`, có âm dự phòng), sửa dáng `ring`/`snooze` mượt hơn và tự thu dọn dáng khi linh vật ở trạng thái tĩnh.
+
+### Cửa sổ tra từ điển gọn vừa đủ & dễ tắt
+- **Độ rộng đọc thoải mái, chiều cao vừa phải:** cửa sổ tra từ điển rộng tối đa 540 px (`calc(100vw - 32px)` trên màn hẹp), chiều cao giới hạn `min(74dvh, 620px)` có thanh cuộn mượt bên trong, không tràn mép trên điện thoại.
+- **Nút Đóng (`× Đóng`) lớn, rõ ràng và neo dính trên đầu cửa sổ** khi cuộn nội dung dài (vùng bấm ≥ 36×36 px), vẫn đóng nhanh bằng `Esc` hoặc bấm ra ngoài.
+
+### Rà soát sửa lỗi & dọn mã (Audit)
+- **Đồng bộ, lưu trữ & máy chủ:** sửa 3-way merge outbox giữ bản gốc khi thử lại, tự xin lại phiên (`reauth`) cho `files.get`/`files.all` khi gặp 401, sửa khóa reset/replace, ghi tệp nguyên tử, TOML và popup báo thức.
+- **Giao diện & trợ năng (a11y):** sửa lỗi mic/audio/form, rà soát CSS di động/hover/focus-visible và loại bỏ mã/quy tắc thừa.
+- **Bộ máy Nói & Viết (`engine/`):** sửa lỗi phụ đề, khóa chấm bài, chuẩn hóa số tiền, đánh giá phát âm và dọn chú thích cũ thừa trên toàn kho mã.
+
 ## [2.11.0] — 2026-12-27
 
 Bản này thêm một bạn đồng hành đi dạo trong Nhịp, báo thức học có nhạc trên Windows, nút Thoát Nhịp sao lưu xong mới tắt, và đổi màu màn Luyện cho dịu mắt.

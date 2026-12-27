@@ -1,4 +1,4 @@
-"""Grading through Claude Code (docs/luu-tru/PLAN_0_8_AUTOGRADE_DUOLINGO.md A3).
+"""Grading through the learner's own `claude` CLI (`claude -p`).
 
 The app runs the learner's own `claude` CLI headless (`claude -p`), logged in with their Claude
 plan, against this app's MCP server only: `--strict-mcp-config` loads no other server, only the
@@ -237,28 +237,35 @@ class ClaudeCodeGrader:
             job = self._jobs.get(job_id)
             return job.as_dict() if job else None
 
-    def submit(self, kind: str, session_id: str, *, background: bool = True) -> str:
-        """Grade the questions not graded yet, then the summary. Raises SessionNotFound."""
+    def _check_session(self, kind: str, session_id: str) -> tuple[list[int], dict[int, Any]]:
         if kind not in TOOLS:
             raise ClaudeCodeError(f"Không biết loại bài '{kind}'")
         if kind == "writing":
             if self.writing.get(session_id)["completed_at"] is None:
                 raise ClaudeCodeError("Bài chưa nộp. Nộp bài trước khi chấm.")
-            questions = self.writing.questions(session_id)
-            graded = self.writing.grades(session_id)
-        else:
-            if missing := self.grades.unanalyzed(session_id):
-                raise ClaudeCodeError(
-                    "Chưa phân tích xong câu "
-                    + ", ".join(map(str, missing))
-                    + ". Đợi phân tích xong."
-                )
-            questions = self.grades.questions(session_id)
-            graded = self.grades.grades(session_id)
+            return self.writing.questions(session_id), self.writing.grades(session_id)
+        if missing := self.grades.unanalyzed(session_id):
+            raise ClaudeCodeError(
+                "Chưa phân tích xong câu "
+                + ", ".join(map(str, missing))
+                + ". Đợi phân tích xong."
+            )
+        return self.grades.questions(session_id), self.grades.grades(session_id)
+
+    def ready_argv(self) -> Argv:
         argv = self.find()
         st = status(argv)
         if st["problem"] or argv is None:
             raise ClaudeCodeError(st["problem"] or "Máy chưa cài Claude Code.")
+        return argv
+
+    def submit(
+        self, kind: str, session_id: str, *, background: bool = True, argv: Argv | None = None
+    ) -> str:
+        """Grade the questions not graded yet, then the summary. Raises SessionNotFound."""
+        questions, graded = self._check_session(kind, session_id)
+        if argv is None:
+            argv = self.ready_argv()
         # Snapshot at the start: grades a stopped run saved are kept and never counted as progress.
         already = tuple(q for q in questions if q in graded)
         job = CodeJob(

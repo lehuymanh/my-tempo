@@ -95,6 +95,10 @@ test('P01 Persona đi tàu mất mạng: lưu thất bại cất vào outbox, c�
   let online = false;
   const sent = [];
   const fetchImpl = async (url, opts = {}) => {
+    if (url === '/api/health') {
+      if (!online) throw new Error('network down');
+      return { ok: true, status: 200, headers: { get: () => '' }, json: async () => ({ ok: true, rev: 1, empty: false }) };
+    }
     if (url === '/api/state') return { ok: true, status: 200, headers: { get: () => '1' }, text: async () => '{"empty":true}' };
     if (url === '/api/import') return { ok: true, status: 200, headers: { get: () => '' }, json: async () => ({ rev: 1 }) };
     if (url === '/api/tx') {

@@ -1,26 +1,7 @@
 /**
- * Dựng đề thi thử (docs/luu-tru/ke-hoach-v3.md §C2; quy trình: docs/agent/de-thi.md). Một lõi cho bốn đường vào: lệnh `mock` của
- * tools/content.mjs, POST /api/mock của tools/server.mjs (trang #/mock/new), công cụ MCP nhip_create_mock và test.
- *
- *   createMock({ root, date, title, source?, time?, parts: 'full'|'L'|'R'|'mini', cau?, docPhut?, audio: [tệp…], pdf?, images?: [], key?, sessionId?, dryRun? })
- *     → { sessionId, exerciseId, folder, created, count, answered, missing: [số câu], warnings, layout, files, partRows, readingMinutes, … }
- *     cau: dải số câu của đề gốc ("1-4,7-19,101-115"): đề mini test, đề tự chọn câu; parts 'mini' = mẫu TA.exam.MINI (Nghe 50, Đọc 50, phần Đọc 35
- *     phút); docPhut: số phút phần Đọc (thay mặc định: 75 cho 100 câu đọc, 35 cho mẫu mini, còn lại theo tỉ lệ số câu đọc)
- *     inputWithin: thư mục mà mọi tệp đầu vào (kể cả tệp cột audio, image của bảng) phải nằm trong (máy chủ: content/_inbox/);
- *     rejectOrphans: câu chưa có chữ, âm thanh hay ảnh mà đề không có PDF (validate sẽ báo lỗi) thì dừng thay vì chỉ cảnh báo (máy chủ)
- *   fillMock({ root, sessionId, exerciseId, text | file, overwrite?, dryRun? })   điền prompt, options, lời đọc Part 1–2 và lời thoại Part 3–4
- *                                                                                (transcript), đoạn văn Part 6–7 (passages) từ chữ của đề
- *                                                                                (parseQuestionBlocks, parsePassagesReport, parseConversation)
- *   audioMock({ root, sessionId, exerciseId, audio: [tệp…], overwrite?, dryRun? }) thêm tệp nghe cho đề đã dựng (cùng cách xếp tên và chép tệp của createMock)
- *   cuesMock({ root, sessionId, exerciseId, tape?, minSilence?, skipIntro?, … })  mốc câu (cues) của băng nghe từ khoảng lặng (tools/lib/mock-cues.mjs)
- *   importMock(file, { root, date, title, … })                                    đọc bảng, Aiken, GIFT rồi dựng đề (createMock với questions)
- *   cmdMock(argv, io)                                                             node tools/content.mjs mock new | import | fill | audio | cues
- *
- * Tạo content/sessions/<ngày>-de-thi-<slug>/session.json (hoặc thêm một bài vào buổi có sẵn khi có sessionId; từ chối nếu ngày đó đã
- * có buổi, như `new`), một bài kind "mock" có khối `exam` và 200 câu khung (câu chỉ có no, part, choices, đáp án), chép tệp vào
- * tai-lieu/<id>/ theo đúng cách của `attach` (tên ASCII, tệp giống hệt không chép lại, tên trùng thì thêm -2). Không bao giờ bịa đáp
- * án, đề hay lựa chọn: không có khoá thì answer là null. Tên tệp nghe, ảnh được xếp theo quy ước của TA.exam.arrangeAudio (một mã với
- * trang Tạo đề thi thử): tên lạ hoặc trộn kiểu thì dừng, không tạo gì.
+ * Dựng và chỉnh đề thi thử (docs/agent/de-thi.md): dùng chung cho CLI `mock`, POST /api/mock và MCP.
+ * Hàm chính: createMock, fillMock, audioMock, cuesMock, importMock, cmdMock.
+ * Không bịa đáp án/đề (thiếu khoá thì answer = null); xếp tệp nghe/ảnh theo TA.exam.arrangeAudio.
  */
 import fs from 'node:fs';
 import os from 'node:os';

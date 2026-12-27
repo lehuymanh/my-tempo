@@ -479,3 +479,25 @@ def test_check_word_without_the_phone_model_still_answers_offline(
     assert all(p["status"] != "error" and not p.get("heard_ipa") for p in body["phonemes"])
     assert body["audio"]["duration_s"] == pytest.approx(1.5, abs=0.1)
     assert not no_network
+
+
+def test_check_word_safe_ipa_short_wav_and_multiword(
+    tmp_path: Path, no_network: list[str]
+) -> None:
+    # Non-ARPAbet heard symbol (e.g. "ɾ") must not raise KeyError / HTTP 500.
+    phones = _FakePhoneEngine([("ɾ", 3), ("ɪ", 3), ("ŋ", 3), ("k", 3)])
+    client = _client(_config(tmp_path), phones)
+    res = _check(client, word="think")
+    assert res.status_code == 200, res.text
+    assert res.json()["phonemes"][0]["heard_ipa"] == "ɾ"
+
+    # Too-short WAV returns friendly 400.
+    short = _check(client, word="think", audio=_wav(0.02))
+    assert short.status_code == 400
+
+    # Hyphenated / multi-word phrases score every measured word, not just [0].
+    client_missing = _client(_config(tmp_path, model_dir=tmp_path / "no-model"))
+    multi = _check(client_missing, word="well-known")
+    assert multi.status_code == 200, multi.text
+    assert " " in multi.json()["expected_ipa"]
+    assert len(multi.json()["phonemes"]) > 3

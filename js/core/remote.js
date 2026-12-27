@@ -1,21 +1,6 @@
 /**
- * Chế độ máy chủ: ứng dụng mở qua http://127.0.0.1:<cổng>/ (Nhip.cmd → tools/server.mjs) thì dữ liệu học nằm trong
- * SQLite (du-lieu/nhip.db) thay cho localStorage. Mở index.html bằng nhấp đúp (file://) thì tệp này không làm gì.
- *
- * Chỉ gửi bản ghi đã đổi, không gửi cả khối: mỗi lần TA.store.update, hàm sửa nhận một Proxy của trạng thái; mọi phép
- * gán, xoá ở bất kỳ độ sâu nào đánh dấu bản ghi gốc (sessions | vocab | exercises | dictations + id), push vào reviewLog thành
- * "append", daily[ngày] và các khoá khác (settings, contentSync…) thành "put". Khi lưu (debounce 350 ms của store) chỉ
- * các bản ghi đã đánh dấu được gửi: POST /api/tx, một giao dịch SQLite. Đo trên máy này: chấm một thẻ chặn giao diện
- * dưới 1 ms và không tăng theo số buổi (docs/ADR-003-nhip-v2.md, quyết định 3).
- * Lưới an toàn: khi rảnh, định kỳ so dấu vân tay từng bản ghi với lần gửi trước; bản ghi đổi mà không qua update
- * (lỡ sửa ngoài update) vẫn được gửi.
- * Tab khác hoặc máy chủ đổi dữ liệu → SSE "change" → nạp lại /api/state (còn thao tác chờ gửi thì nạp ngay sau khi gửi
- * xong). data/content.js đổi → SSE "content".
- * Gửi lỗi (máy chủ báo lỗi, quá cỡ, mất kết nối, mất cookie): thao tác được giữ trong trang và trong hộp thư đi
- * (localStorage, MỖI CỬA SỔ MỘT KHOÁ 'nhip-toeic:outbox:<mã cửa sổ>': nhiều cửa sổ cùng mở thì không ghi đè nhau; khoá cũ không
- * có đuôi vẫn được đọc), tự gửi lại sau 2 s, 4 s… tối đa 30 s, khi có mạng lại, và khi mở trang lần sau. Mở trang lần sau
- * gộp các hộp theo giờ ghi: phần sửa ở bản ghi khác nhau gửi đủ, cùng bản ghi khác ô thì gộp ô, cùng một ô thì giữ bản sau
- * và cất bản kia ('nhip-toeic:outbox-bo-qua') kèm lời báo.
+ * Chế độ máy chủ (http://127.0.0.1:<cổng>/): đồng bộ SQLite theo bản ghi qua Proxy tracker và POST /api/tx.
+ * Lỗi gửi thì giữ trong outbox theo từng cửa sổ (localStorage) và 3-way merge khi kết nối lại; SSE báo thay đổi từ nơi khác.
  */
 (function (TA) {
   'use strict';
@@ -360,17 +345,27 @@
     for (const o of ops) if (o && o.op === 'put' && typeof o.base === 'string') { const k = `${o.coll}\u0001${o.id}`; if (!(k in bases)) bases[k] = o.base; }
     return bases;
   }
-  /** Hộp cửa sổ này đã ghi nay không còn: cửa sổ mở sau đã đọc, gửi hộ rồi xoá khoá. */
+  /** Gắn lại base JSON (không liệt kê được) từ hộp thư đi lên các op put để giữ 3-way merge khi thử lại. */
+  function attachBases(ops, bases) {
+    if (!bases || typeof bases !== 'object') return ops;
+    for (const o of ops) {
+      if (o && o.op === 'put' && typeof o.base !== 'string') {
+        const k = `${o.coll}\u0001${o.id}`;
+        if (typeof bases[k] === 'string') Object.defineProperty(o, 'base', { value: bases[k], enumerable: false, writable: true, configurable: true });
+      }
+    }
+    return ops;
+  }
   function boxGone() {
     if (!boxed) return false;
     try { return localStorage.getItem(OWN_BOX) === null; } catch { return false; }
   }
   function writeOutbox() {
-    if (boxGone()) taken = true;   // ghi lại hộp thì khoá lại có mặt: nhớ lấy trước
-    const baseRev = Number.isFinite(outboxBaseRev) && rev === 0 ? outboxBaseRev : rev;
+    if (boxGone()) taken = true;
+    const baseRev = Number.isFinite(outboxBaseRev) ? outboxBaseRev : rev;
     const box = { at: new Date().toISOString(), baseRev, ops: unacked };
     const put = (v) => { try { localStorage.setItem(OWN_BOX, JSON.stringify(v)); return true; } catch { return false; } };
-    // Bộ nhớ trình duyệt gần đầy: thà cất không kèm bản gốc (gộp kém chính xác hơn) còn hơn không cất; đầy hẳn thì vẫn giữ trong trang
+    // Bộ nhớ trình duyệt gần đầy: thà cất không kèm bản gốc còn hơn mất phần sửa
     if (put({ ...box, bases: basesOf(unacked) }) || put(box)) { stashed = true; boxed = true; }
   }
   /** Cất phần không gửi được, nối vào phần đã cất trước đó (bản trước không bị đè); đầy bộ nhớ thì ưu tiên phần mới. */
@@ -488,9 +483,11 @@
       const baseRev = typeof box.baseRev === 'number' && Number.isFinite(box.baseRev) ? box.baseRev : 0;
       const r = await replayBox(box, baseRev, ctx);
       if (r.failed) {
-        // Lỗi mạng: giữ phần chưa gửi của hộp này và mọi hộp sau, gộp vào hộp của cửa sổ này (gửi lại sau); hộp cũ xoá khỏi khoá của nó
         outboxBaseRev = Math.min(...[baseRev, ...boxes.slice(i + 1).map((x) => (typeof x.box.baseRev === 'number' ? x.box.baseRev : 0))]);
-        unacked = r.retryOps.concat(...boxes.slice(i + 1).map((x) => x.box.ops), unacked);
+        attachBases(r.retryOps, box.bases);
+        const rest = boxes.slice(i + 1).map((x) => attachBases(x.box.ops, x.box.bases));
+        unacked = r.retryOps.concat(...rest, unacked);
+        taken = true;
         resync = true;
         writeOutbox();
         for (const x of boxes.slice(i)) try { localStorage.removeItem(x.key); } catch { /* bỏ qua */ }
@@ -574,23 +571,16 @@
       await send(box.ops, baseRev);
       return { failed: false };
     } catch (err) {
-      if (err && err.status === 409) {
-        console.warn('[nhip] máy chủ từ chối hộp thư đi cũ (409), giữ dữ liệu mới hơn trên máy chủ', err);
-        return { failed: false };
-      }
       console.warn('[nhip] chưa gửi lại được thay đổi lần trước, sẽ thử lại', err);
       return { failed: true, retryOps, err };
     }
   }
 
-  /**
-   * Hộp của cửa sổ này đã bị lấy đi trong lúc nó còn mở: phần chờ gửi có thể đã nằm trên máy chủ và đã được sửa tiếp ở cửa sổ kia. Gửi
-   * nguyên thì đè lên bản mới hơn, nên gộp như lúc mở trang (replayBox), rồi nạp lại trạng thái.
-   */
+  /** Gộp phần chờ gửi qua replayBox khi hộp bị lấy đi hoặc sau lỗi mạng, rồi nạp lại trạng thái. */
   async function sendMerged() {
     const batch = unacked.slice();
     const ctx = { applied: 0, conflicts: [], skipped: 0, strict: true };
-    const r = await replayBox({ ops: batch, bases: basesOf(batch) }, rev, ctx);
+    const r = await replayBox({ ops: batch, bases: basesOf(batch) }, Number.isFinite(outboxBaseRev) ? outboxBaseRev : rev, ctx);
     if (r.failed) throw r.err;
     const done = new Set(batch);
     unacked = unacked.filter((o) => !done.has(o));
@@ -608,7 +598,8 @@
     try {
       if (taken) await sendMerged(); else await send(unacked.slice());
     } catch (err) {
-      // Giữ thao tác (trong trang và trong trình duyệt), thử lại sau 2 s, 4 s, 8 s… tối đa 30 s
+      if (!Number.isFinite(outboxBaseRev)) outboxBaseRev = rev;
+      taken = true;
       writeOutbox();
       scheduleRetry();
       err.retry = true;
@@ -782,6 +773,12 @@
 
   // ---------- Tệp đính kèm trên máy chủ (du-lieu/tep/) ----------
   const VIEWABLE = TA.storage.VIEWABLE;
+  async function fileReq(url, opts, what, write = false, retried = false) {
+    const r = await fetch(url, { credentials: 'same-origin', ...opts });
+    if (r.status === 401 && !retried && await reauth()) return fileReq(url, opts, what, write, true);
+    if (!r.ok) throw httpError(r, what, await errorDetail(r), write);
+    return r;
+  }
   const files = {
     async available() { return true; },
     async put(file) {
@@ -789,11 +786,7 @@
       await files.restore(meta, file);
       return meta;
     },
-    /**
-     * Ghi tệp với siêu dữ liệu có sẵn (khôi phục sao lưu, và put). Tệp lớn hơn một khúc (TA.upload.CHUNK, 16 MB) đi qua
-     * TA.upload.send: chia khúc, tiếp tục được sau khi đứt mạng, có trần cỡ rõ ràng; tệp nhỏ giữ một yêu cầu PUT.
-     * Blob dựng từ dữ liệu không có .name nên tên và kiểu truyền qua tuỳ chọn.
-     */
+    /** Tệp > TA.upload.CHUNK (16 MB) đi qua TA.upload.send; tệp nhỏ gửi PUT một lần. */
     async restore(meta, blob) {
       const name = meta.name || 'tep';
       const type = meta.type || blob.type || 'application/octet-stream';
@@ -801,14 +794,14 @@
         await TA.upload.send(blob, { target: 'files', id: meta.id, addedAt: meta.addedAt, name, type });
         return;
       }
-      const r = await fetch(`/api/files/${encodeURIComponent(meta.id)}`, {
-        method: 'PUT', body: blob, credentials: 'same-origin',
+      await fileReq(`/api/files/${encodeURIComponent(meta.id)}`, {
+        method: 'PUT', body: blob,
         headers: { 'X-Nhip': '1', 'Content-Type': type, 'X-File-Name': encodeURIComponent(name), 'X-Added-At': meta.addedAt || '' },
-      });
-      if (!r.ok) throw httpError(r, 'lưu tệp');
+      }, 'lưu tệp', true);
     },
-    async get(id) {
+    async get(id, retried = false) {
       const r = await fetch(`/api/files/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
+      if (r.status === 401 && !retried && await reauth()) return files.get(id, true);
       if (!r.ok) return null;
       const blob = await r.blob();
       let name = id;
@@ -817,23 +810,26 @@
       if (m) { try { name = decodeURIComponent(m[1]); } catch { /* giữ id */ } }
       return { id, name, type: blob.type, size: blob.size, blob };
     },
-    async remove(id) { await fetch(`/api/files/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'X-Nhip': '1' }, credentials: 'same-origin' }); },
-    /** Danh sách tệp chỉ gồm siêu dữ liệu { id, name, type, size, addedAt } (GET /api/files), không tải blob nào. */
+    async remove(id) {
+      await fileReq(`/api/files/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'X-Nhip': '1' } }, 'xoá tệp', true);
+    },
+    /** Danh sách tệp chỉ gồm siêu dữ liệu, không tải blob. */
     async list() {
-      const r = await fetch('/api/files', { credentials: 'same-origin' });
-      if (!r.ok) throw httpError(r, 'liệt kê tệp');
+      const r = await fileReq('/api/files', {}, 'liệt kê tệp');
       return (await r.json()).map((m) => ({ id: m.id, name: m.name, type: m.type, size: m.size, addedAt: m.addedAt }));
     },
-    /** Tải TỪNG blob về (tệp lớn, video làm trang treo): chỉ cần biết có tệp nào, cỡ bao nhiêu thì dùng list(). */
+    /** Tải từng blob về; chỉ cần siêu dữ liệu thì dùng list(). */
     async all() {
-      const r = await fetch('/api/files', { credentials: 'same-origin' });
-      if (!r.ok) return [];
+      let r;
+      try { r = await fileReq('/api/files', {}, 'liệt kê tệp'); } catch { return []; }
       const list = await r.json();
       const out = [];
       for (const m of list) { const f = await files.get(m.id); if (f) out.push({ ...m, blob: f.blob }); }
       return out;
     },
-    async clear() { await fetch('/api/files', { method: 'DELETE', headers: { 'X-Nhip': '1' }, credentials: 'same-origin' }); },
+    async clear() {
+      await fileReq('/api/files', { method: 'DELETE', headers: { 'X-Nhip': '1' } }, 'xoá tệp', true);
+    },
     async open(id) {
       const rec = await files.get(id);
       if (!rec) throw new Error('Không tìm thấy tệp');

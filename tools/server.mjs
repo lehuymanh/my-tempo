@@ -1,71 +1,8 @@
 #!/usr/bin/env node
 /**
- * Máy chủ cục bộ của Nhịp: phục vụ ứng dụng ở http://127.0.0.1:<cổng>/ và lưu dữ liệu học vào SQLite
- * (du-lieu/nhip.db, node:sqlite có sẵn trong Node 24). 0 thư viện. Mở bằng Nhip.cmd (nhấp đúp) hoặc:
- *
- *   node tools/server.mjs [--port 5180] [--data du-lieu] [--open]
- *
- * Chỉ nghe 127.0.0.1. Bảo vệ: Host phải là 127.0.0.1/localhost đúng cổng (421); /api/* từ chối Origin lạ và
- * Origin: null (403); cần cookie nhip_token_<cổng> (HttpOnly, SameSite=Strict; tên cũ nhip_token vẫn nhận) do chính trang của
- * máy chủ nhận (401);
- * yêu cầu ghi phải có header X-Nhip: 1 (trang lạ không gửi được nếu không qua preflight, mà máy chủ không trả CORS).
- *
- * API (JSON): GET /api/health · GET /api/state · POST /api/tx {client, ops} · POST /api/import (tệp "Xuất sao lưu")
- * GET /api/export · GET /api/backup (tình trạng sao lưu tự động) · POST /api/backup · GET /api/events (SSE: change, content) · /api/files[/id] (GET, PUT, DELETE)
- * POST /api/inbox?date=YYYY-MM-DD&name=…&note=…[&kind=dictation&title=…] (tệp tải lên → content/_inbox/<ngày>/, ghi chú, loại gói tệp, tên gọi vào _meta.json);
- * GET /api/inbox (tệp trong hộp thư, đã chép vào tai-lieu/ chưa: lấy từ `node tools/content.mjs status --json`).
- * GET|POST /api/ai-soan (trạng thái | nhờ Claude Code của người học soạn bài từ tệp trong hộp thư, cần consent: true), POST
- *   /api/ai-soan/dung (dừng): tools/lib/ai-compose.mjs.
- * GET|POST /api/ai-tim (trạng thái | nhờ Claude Code tìm đề trên web: {need, level, consent: true}), POST /api/ai-tim/dung (dừng):
- *   tools/lib/ai-find.mjs.
- * GET|POST /api/setup-ai (xem | cài máy chủ MCP nhip cho Claude Desktop, Codex: tools/lib/setup-ai.mjs).
- * GET /api/spell?w= (chính tả, bộ kiểm tra của Windows, offline) · GET /api/ipa?w=&pos=&accent= (phiên âm Wiktionary, GỌI MẠNG:
- *   ứng dụng chỉ gọi khi người học bấm "Tìm phiên âm" hoặc bật tự tìm; trả thêm ipa2 (giọng còn lại) và check: kiểm chéo
- *   với lõi từ điển data/tu-dien-loi.js, tools/lib/ipa.mjs crossCheck).
- * GET /api/dict?w=&pos=&online=0|1 → { word, core, online, merged } (docs/luu-tru/ke-hoach-v3.md §A1): core = tra lõi offline
- *   data/tu-dien-loi.js; online = Wiktionary, vi.wiktionary, Datamuse (GỌI MẠNG, chỉ khi online=1: người học bấm "Tra trực
- *   tuyến" hoặc bật trong Cài đặt; đệm trong bảng SQLite dict_cache 180 ngày); merged = khối "dict" đúng schema.
- * POST /api/mock/fill {sessionId, exerciseId, text, dryRun?} → điền chữ đề, lời đọc Part 1–2, lời thoại Part 3–4, đoạn văn Part 6–7 từ chữ dán
- *   vào đề thi thử đã dựng (tools/lib/mock.mjs fillMock, cùng lõi với `mock fill`); chỉ chữ (không tệp), không ghi đè, không đụng đáp án; trần 2 MB.
- * POST /api/mock/transcribe {sessionId, exerciseId, questionId} (C3-12, "Nhờ máy chép lời thoại" ở Xem lại) → { ok, text, seconds, model, qids, no }:
- *   máy chủ tự tra tệp nghe và khoảng giây của câu từ NỘI DUNG của đề (tools/lib/mock-transcribe.mjs; trình duyệt không gửi đường dẫn hay giây,
- *   tệp phải nằm trong tai-lieu/), gọi bộ máy Nói & Viết trên 127.0.0.1 (POST /api/exam/transcribe-clip; không bao giờ tải mô hình: thiếu thì 409
- *   code model_missing). Một việc một lúc (hàng đợi tối đa 4), ngắt kết nối thì dừng. Không ghi gì vào content/ hay data/: chữ chép là bản nháp,
- *   trang lưu ở lớp phủ trong bản ghi bài của người học. Lỗi: { ok:false, code, error } (engine_missing|engine_starting 503, model_missing 409, too_long 413…).
- * POST /api/mock {date, title, parts?, cau?, docPhut?, source?, time?, key?, sessionId?, dryRun?, files: [{path: 'content/_inbox/<ngày>/<tên>',
- *   role: audio|pdf|image|key, name?}]} → dựng đề thi thử (docs/luu-tru/ke-hoach-v3.md §C2; tools/lib/mock.mjs createMock, cùng lõi với
- *   `node tools/content.mjs mock new`; parts: full|L|R|mini, cau: dải số câu của đề gốc "1-4,7-19,101-115", docPhut: số phút phần Đọc: mini
- *   test và đề có cấu trúc riêng): tệp phải nằm trong content/_inbox/ (trang gửi tệp lên bằng /api/upload trước), `name` là tên
- *   gốc để xếp tệp nghe, ảnh theo tên (hộp thư thêm -2 khi trùng tên); xong thì chạy build để SSE `content` báo trang nạp lại.
- *   → {sessionId, exerciseId, missing, warnings, …, built}; lỗi 400, 409 (ngày đã có buổi: kèm sessions) bằng tiếng Việt;
- *   dryRun: true chỉ tính (lưới đáp án, cảnh báo), không ghi, không build; ngày đã có buổi thì không lỗi mà có `conflict`.
- *   role "table": bảng đề (.csv, .tsv, .xlsx theo mẫu docs/mau/de-thi.csv, Aiken, GIFT; một bảng, tối đa 8 MB) → importMock, cùng lõi với
- *   `node tools/content.mjs mock import`: số câu, Part, đáp án, chữ đề theo bảng (không kèm parts, cau); kết quả thêm format, sheet; lỗi của bảng
- *   (từng hàng) trả 400 và không ghi gì; tệp cột audio, image của bảng cũng chỉ nhận trong content/_inbox/.
- * Tệp lớn theo luồng (tools/lib/stream.mjs, docs/luu-tru/ke-hoach-v3.md §2.1): tệp tĩnh và GET|HEAD /api/files/:id hỗ trợ Range
- * (206, 416); PUT /api/files/:id và POST /api/inbox ghi luồng vào tệp tạm ẩn rồi đổi tên, trần 4 GB cho âm thanh, video,
- * 200 MB cho tệp khác (413), ổ đĩa còn dưới 2 × cỡ tệp thì 507. Tải lên chia khúc kiểu tus, tiếp tục được:
- *   POST /api/upload {name, size, type, target: 'files'|'inbox', date?, note?, kind?, title?, id?, addedAt?} → 201 {id, offset}, Location
- *   PATCH /api/upload/:id (Upload-Offset, Content-Type: application/offset+octet-stream) → 204, Upload-Offset mới (409: lệch)
- *   HEAD /api/upload/:id → Upload-Offset, Upload-Length · POST /api/upload/:id/finish → như PUT /api/files hoặc POST /api/inbox
- *   DELETE /api/upload/:id huỷ. Tối đa 2 phiên cùng nhận khúc (503); phiên dở quá 24 giờ bị dọn.
- * Nói & Viết (tools/lib/engine.mjs, docs/ADR-006-gop-noi-viet.md): GET /api/sw-status → { state, message, version } (kèm header X-Nhip-Server: 1);
- *   POST /api/sw-restart khởi động lại bộ máy (đủ kiểm tra ghi, 409 khi đang cài YouTube/xoá dữ liệu);
- *   /api/sw/<x> (mọi phương thức) chuyển tiếp tới /api/<x> của bộ máy Python sau các kiểm tra ở trên (503 khi chưa sẵn sàng).
- * POST /api/exam-pack/import (thân thô = gói đề .zip) · POST /api/exam-pack/export {session} → { url, name, bytes, files, skipped }, GET url: tải gói về
- *   (tools/lib/exam-pack.mjs; docs/agent/de-thi.md mục 9).
- * POST /api/visual-dict/import (thân thô = tệp .zip do `node tools/visual-dict.mjs pack` xuất, ghi luồng vào tệp tạm, trần 1 GB; cần X-Nhip như mọi
- *   yêu cầu ghi) → { ok, stages, words, files, backup, missing }: kiểm chặt gói (tools/lib/visual-dict-pack.mjs), dựng lại catalog.js từ JSON, giải vào
- *   tai-lieu/.vd-nhap-*, rồi đổi tên: tai-lieu/visual-toeic cũ → tai-lieu/visual-toeic.cu-<YYYYMMDD-HHMMSS> (giữ, không xoá), mới → visual-toeic.
- *   Lỗi: 400 (gói sai), 409 (đang nhập), 413, 507; không đổi gì.
- * Báo thức học (tools/lib/alarm.mjs, docs/ADR-009-bao-thuc.md): GET /api/alarm[?check=1] → { ok, supported, reason, config, next, recent };
- *   POST /api/alarm (phần cấu hình đổi; redo: true đặt lại lịch), /api/alarm/test (reo thử), /api/alarm/skip { day | null },
- *   /api/alarm/today { day, done, busy, active, theme, motion } (tin từ trang). Chỉ main() truyền `alarm` (bộ đặt lịch Windows).
- * GET|POST /api/exit (nút "Thoát Nhịp", tools/lib/exit.mjs; 404 khi máy chủ không nhận lệnh tắt): GET → { busy: { engine, ai }, exiting };
- *   POST {force?} → sao lưu bắt buộc (CSDL Nhịp, CSDL Nói & Viết nếu có, thư mục đồng bộ nếu đã đặt) rồi mới tắt bằng đường onShutdown;
- *   một lượt duy nhất cho mọi lời gọi. Sao lưu trên máy hỏng → 500 { failed } và KHÔNG tắt (force: true thì vẫn tắt); chỉ phần đồng bộ hỏng thì vẫn tắt.
- *   SSE: exiting, exit-failed, bye { at, files, cloud, title } để mọi cửa sổ Nhịp hiện màn "Nhịp đã tắt".
- * Thiết kế và số đo: docs/ADR-003-nhip-v2.md (quyết định 3).
+ * Máy chủ cục bộ của Nhịp (http://127.0.0.1:<cổng>/, SQLite du-lieu/nhip.db qua node:sqlite, 0 thư viện).
+ * Chỉ nghe 127.0.0.1; kiểm Host, Origin, cookie nhip_token_<cổng> (HttpOnly, SameSite=Strict) và header X-Nhip: 1 cho yêu cầu ghi.
+ * Chạy: node tools/server.mjs [--port 5180] [--data du-lieu] [--open]  (xem API trong hàm api() bên dưới; gói sách Từ điển Hình ảnh trần 300 MB).
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -137,10 +74,7 @@ function args(argv) {
   return out;
 }
 
-/**
- * Nguyên nhân lỗi 500 nói được cho trang mà không lộ đường dẫn, tên bảng hay câu SQL (F-12). node:sqlite gắn errcode
- * (mã SQLite gốc: 5 BUSY, 6 LOCKED, 8 READONLY, 10 IOERR, 13 FULL, 14 CANTOPEN); lỗi tệp có code (EPERM…).
- */
+/** Phân loại lỗi 500 thành lời tiếng Việt không lộ đường dẫn, tên bảng hay SQL. */
 export function publicReason(err) {
   const code = String((err && err.code) || '');
   const msg = String((err && err.message) || '');
@@ -153,8 +87,7 @@ export function publicReason(err) {
   return 'lỗi không lường trước';
 }
 
-// Tên tệp an toàn trên mọi hệ điều hành (F-10): bỏ ký tự cấm của Windows, dấu chấm đầu (tệp ẩn, ".."), dấu chấm và dấu
-// cách cuối (Windows tự cắt: "a." trùng "a"), thêm "_" trước tên thiết bị (CON, NUL, COM1…, kể cả "nul.txt").
+// Tên tệp an toàn trên mọi hệ điều hành: bỏ ký tự cấm của Windows, dấu chấm đầu/cuối, thêm "_" trước tên thiết bị (CON, NUL…).
 export const safeName = (s) => {
   let n = String(s || 'tep').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[. ]+/, '').slice(0, 120).replace(/[. ]+$/, '');
   if (/^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\..*)?$/i.test(n)) n = `_${n}`;
@@ -195,7 +128,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
   try { rootReal = fs.realpathSync.native(root); } catch { /* giữ root */ }
   const clients = new Set();
 
-  // ---------- Bộ máy Nói & Viết: dữ liệu, cấu hình riêng ở <dataDir>/noi-viet (kế hoạch v4, Q9) ----------
+  // ---------- Bộ máy Nói & Viết: dữ liệu và cấu hình riêng ở <dataDir>/noi-viet ----------
   const swDir = path.join(dataDir, 'noi-viet');
   const engine = engineOpts && typeof engineOpts.status === 'function' && typeof engineOpts.start === 'function'
     ? engineOpts
@@ -433,9 +366,9 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if ((wantBooks && vdBusy) || (wantContent && examPackBusy)) return fail(res, 409, 'Đang nhập một gói sách hoặc gói đề. Chờ xong rồi xoá.');
     if (youtubeSetup.status().running) return fail(res, 409, 'Đang cài trình tải YouTube. Chờ xong rồi xoá dữ liệu.');
     if (wantContent && aiCompose.busy()) return fail(res, 409, 'AI đang soạn bài. Chờ xong hoặc bấm Dừng rồi xoá.');
-    if (wantSw && engine.ready() && await engine.busy()) return fail(res, 409, 'Bộ máy Nói & Viết đang phân tích hoặc chấm bài. Chờ xong rồi xoá.');
     resetting = true;
     try {
+      if (wantSw && engine.ready() && await engine.busy()) return fail(res, 409, 'Bộ máy Nói & Viết đang phân tích hoặc chấm bài. Chờ xong rồi xoá.');
       let safety = null;
       if (!wantBackups && !isEmpty(h)) {
         safety = preImportBackup('xoa');
@@ -535,7 +468,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       await engine.restart();
       return send(res, 200, { ok: true, ...engine.status() });
     }
-    // Cài/cập nhật trình tải YouTube của bộ máy (P6.1): chỉ khi người học bấm; tools/lib/youtube-setup.mjs
+    // Cài/cập nhật trình tải YouTube của bộ máy: chỉ khi người học bấm (tools/lib/youtube-setup.mjs).
     if (p === '/api/sw-youtube-setup' && m === 'POST') {
       if (resetting) return fail(res, 409, 'Đang xoá dữ liệu, thử lại sau');
       const r = await youtubeSetup.run();
@@ -633,8 +566,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     }
     if (p === '/api/backup-sync/run' && m === 'POST') {
       const j = await readJson(req, 64 * 1024);
-      // runCloudBackup chạy đồng bộ từ đầu tới cuối (không await): hai lần bấm cùng lúc chạy nối tiếp, không ghi đè tệp tạm
-      // của nhau (test F-15). Đổi nó sang bất đồng bộ thì phải thêm khoá ở đây (409 "Đang sao lưu").
+      // runCloudBackup đồng bộ (không await) nên hai lời gọi nối tiếp; nếu đổi sang async phải thêm khoá 409.
       const out = runCloudBackup({ h, dataDir, root, force: j?.force !== false, log });
       const config = readSyncConfig(dataDir);
       if (!out.ok) return send(res, 400, { ok: false, error: out.error, config });
@@ -683,7 +615,6 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       for (const r of h.db.prepare('SELECT id FROM files').all()) removeFile(r.id);
       return send(res, 200, { ok: true });
     }
-    // Cài máy chủ MCP nhip cho Claude Desktop, Codex (Cài đặt → Trợ lý AI → Tự cài): GET xem, POST ghi (gộp, sao lưu tệp cũ)
     // Chính tả và phiên âm cho ô nhập từ vựng
     if (p === '/api/spell' && m === 'GET') {
       const w = String(url.searchParams.get('w') || '').trim().slice(0, 100);
@@ -713,6 +644,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (p === '/api/exam-pack/import' && m === 'POST') return apiExamPackImport(req, res);
     if (p === '/api/exam-pack/export' && m === 'POST') return apiExamPackExport(req, res);
     if (p === '/api/exam-pack/export' && m === 'GET') return apiExamPackFile(req, res, url);
+    // Cài máy chủ MCP nhip cho Claude Desktop, Codex (gộp, sao lưu tệp cũ)
     if (p === '/api/setup-ai' && m === 'GET') return send(res, 200, { rows: setupAi.plan({ root, ...setupEnv }) });
     if (p === '/api/setup-ai' && m === 'POST') {
       await readJson(req);
@@ -912,7 +844,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     return sent ? undefined : fail(res, 404, 'gói này không còn, hãy bấm Xuất gói lại');
   }
 
-  // ---------- Từ điển: lõi offline, tra trực tuyến khi được phép (docs/luu-tru/ke-hoach-v3.md §A1) ----------
+  // ---------- Từ điển: lõi offline, tra trực tuyến khi được phép ----------
   const cacheGet = h.db.prepare('SELECT json, fetched_at AS at FROM dict_cache WHERE word = ? AND pos = ?');
   const cachePut = h.db.prepare('INSERT INTO dict_cache (word, pos, json, fetched_at) VALUES (?, ?, ?, ?) ON CONFLICT(word, pos) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at');
   async function dictOnline(w, pos) {
@@ -1061,7 +993,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     }
   }
 
-  // ---------- Đề thi thử: POST /api/mock (docs/luu-tru/ke-hoach-v3.md §C2; lõi tools/lib/mock.mjs, cùng lệnh `mock new` của CLI) ----------
+  // ---------- Đề thi thử: POST /api/mock (lõi tools/lib/mock.mjs) ----------
   const MOCK_ROLES = ['audio', 'pdf', 'image', 'key', 'table'];
   let mockChain = Promise.resolve(); // mỗi lần một yêu cầu: hai lần "Tạo" cùng lúc không giẫm lên nhau
   /** Đường dẫn trong hộp thư → tệp thật đã qua realpath: nằm trong content/_inbox/, không phải tệp ẩn, tệp tạm hay _meta.json. */
@@ -1153,12 +1085,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     }
   }
 
-  /**
-   * POST /api/mock/fill {sessionId, exerciseId, text, dryRun?} (C3-11): dán chữ của đề vào đề thi thử đã dựng, cùng lõi với
-   * `node tools/content.mjs mock fill` (fillMock). Khác lệnh ở ba chỗ, đều để người học không lỡ tay mất dữ liệu: chỉ nhận chữ dán vào
-   * (không đọc tệp: không có file, ngoaiDuAn), không có overwrite (chữ đã có luôn giữ nguyên; thay chữ là việc của lệnh, khi người học
-   * yêu cầu), đáp án không bao giờ bị đụng (lõi fillMock không sửa đáp án). Cùng hàng đợi với /api/mock; ghi xong thì build để trang nạp lại.
-   */
+  /** POST /api/mock/fill {sessionId, exerciseId, text, dryRun?}: điền chữ dán vào đề đã dựng (chỉ chữ, không overwrite, không đụng đáp án). */
   async function apiMockFill(req, res) {
     const M = await import('./lib/mock.mjs');
     const len = declaredLength(req);
@@ -1192,12 +1119,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     }
   }
 
-  /**
-   * POST /api/mock/transcribe {sessionId, exerciseId, questionId} (C3-12): máy chép lời thoại cho một câu nghe CÓ tệp nghe, CHƯA có lời thoại.
-   * Khác /api/mock/fill: không ghi vào content/, không build, không hàng đợi chung với /api/mock. Chỉ ba mã trong thân yêu cầu; tệp và giây
-   * máy chủ tự tra (mock-transcribe.mjs). Một việc một lúc (Whisper chạy trên CPU của người học); quá TRANSCRIBE_QUEUE_MAX việc chờ thì 429.
-   * Ngắt kết nối (người học rời trang): việc đang chờ bị bỏ, việc đang chạy bị ngắt ở bộ máy.
-   */
+  /** POST /api/mock/transcribe {sessionId, exerciseId, questionId}: chép lời thoại qua bộ máy cục bộ; máy chủ tự tra tệp và khoảng giây. */
   const TRANSCRIBE_QUEUE_MAX = 4;
   let transcribeChain = Promise.resolve();
   let transcribeQueued = 0;
@@ -1263,8 +1185,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (!isPublicPath(rel)) return send(res, 404, '404', { 'Content-Type': 'text/plain; charset=utf-8' });
     let file = path.resolve(root, rel);
     if (!file.startsWith(root + path.sep)) return send(res, 403, '403', { 'Content-Type': 'text/plain; charset=utf-8' });
-    // Liên kết tượng trưng, junction trong tai-lieu/… trỏ ra ngoài dự án (vd. tới du-lieu/nhip.db qua đường khác) thì không
-    // phục vụ (F-07): so đường dẫn thật với thư mục dự án thật, rồi đọc đúng tệp thật đó
+    // Chặn symlink/junction trỏ ra ngoài dự án hoặc vào vùng không công khai.
     try {
       const real = fs.realpathSync.native(file);
       if (!real.startsWith(rootReal + path.sep) || !isPublicPath(path.relative(rootReal, real).split(path.sep).join('/'))) return send(res, 404, '404', { 'Content-Type': 'text/plain; charset=utf-8' });

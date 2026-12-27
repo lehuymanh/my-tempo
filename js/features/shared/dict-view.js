@@ -1,5 +1,5 @@
 /**
- * Giao diện từ điển (docs/luu-tru/ke-hoach-v3.md §A1, §A2). Chỉ trả SafeHTML; panel từ (js/features/shared/forms.js) gắn sự kiện.
+ * Giao diện từ điển. Chỉ trả SafeHTML; panel từ (js/features/shared/forms.js) gắn sự kiện.
  *  - results(r): thẻ kết quả "Tra từ điển" dưới ô "Từ": nghĩa theo từ loại (chọn một nghĩa để điền từ loại và nghĩa), dạng
  *    từ, họ từ, đồng nghĩa, trái nghĩa, "Đi với" (cụm từ hay đi kèm, có thanh điểm), ví dụ ("Dùng ví dụ này"), mức độ, phiên
  *    âm đối chiếu; nút "Tra trực tuyến" khi mở bằng Nhip.cmd; nút "Merriam-Webster" (js/features/mw.js).
@@ -263,7 +263,7 @@
         <span class="spacer"></span>
         ${mwButton(word)}
         ${online ? html`<button type="button" class="btn btn--sm" data-dict-online title="Tra Wiktionary, vi.wiktionary, Datamuse (gửi từ tiếng Anh này ra mạng)">Tra trực tuyến</button>` : ''}
-        <button type="button" class="btn btn--ghost btn--icon btn--sm" data-dict-close aria-label="Đóng kết quả tra từ điển" title="Đóng">${TA.icon('x')}</button>
+        <button type="button" class="btn btn--ghost dict-entry__close" data-dict-close aria-label="Đóng từ điển" title="Đóng">${TA.icon('x', { size: 16 })}<span>Đóng</span></button>
       </div>`;
     if (!d && !learner && !sessionEx.length) {
       return html`<section class="dict-entry" aria-label="Kết quả tra từ điển">${head}

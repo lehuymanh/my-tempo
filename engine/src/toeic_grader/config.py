@@ -1,7 +1,7 @@
 """Load and validate config.toml.
 
 Every section has defaults, so a missing file is valid. Secrets (API keys) never live here;
-they are stored in the OS keyring from Phase 4 onward.
+they are stored in the OS keyring.
 """
 
 from __future__ import annotations
@@ -49,10 +49,9 @@ class ServerConfig(_Section):
 
 
 class AsrConfig(_Section):
-    # "small" for now; small vs small.en is decided after the WER check (PLAN_PHASE_2 §8).
     model: Literal["small", "small.en", "base", "base.en"] = "small"
     compute_type: Literal["int8"] = "int8"
-    # CPU only (SPEC §13 Phase 2): any other device is rejected by the Literal.
+    # CPU only: any other device is rejected by the Literal.
     device: Literal["cpu"] = "cpu"
     # 0 = number of cores minus 2 (leave room for the browser that is recording).
     cpu_threads: int = Field(default=0, ge=0, le=64)
@@ -76,7 +75,7 @@ class SignalConfig(_Section):
     noisy_snr_db: float = 15.0
     min_speech_s: float = Field(default=1.0, ge=0)
     highpass_hz: float = Field(default=80.0, ge=0, le=300)
-    # Look for a leaked beep tail in the first beep_search_s seconds (PLAN_PHASE_2 §2.0).
+    # Look for a leaked beep tail in the first beep_search_s seconds.
     beep_search_s: float = Field(default=0.5, ge=0, le=2)
 
 
@@ -121,7 +120,7 @@ class GradingConfig(_Section):
 
 
 class ImportConfig(_Section):
-    # Phase 2b: adding sample videos (upload or YouTube).
+    # Sample-exam video import (upload or YouTube).
     max_upload_mb: int = Field(default=4096, ge=1, le=65536)
     max_minutes: float = Field(default=60.0, ge=1, le=600)
     youtube_enabled: bool = True
@@ -132,8 +131,7 @@ class ImportConfig(_Section):
 
 
 class PronunciationConfig(_Section):
-    # Phase 5-PA: phone-level evidence from the calibrated phone model
-    # (docs/luu-tru/PLAN_PHASE_5PA.md).
+    # Phone-level evidence from the calibrated phone model.
     enabled: bool = True
     # Folder holding model.int8.onnx; default <models>/phone-xlsr53-int8 (or the installed copy).
     model_dir: Path | None = None

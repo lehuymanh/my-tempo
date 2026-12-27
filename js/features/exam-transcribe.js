@@ -1,5 +1,5 @@
 /**
- * "Nhờ máy chép lời thoại" ở màn Xem lại của phòng thi (C3-12). Giao diện của TA.examScript (js/domain/exam-script.js); chỗ cắm ở
+ * "Nhờ máy chép lời thoại" ở màn Xem lại của phòng thi. Giao diện của TA.examScript (js/domain/exam-script.js); chỗ cắm ở
  * js/features/exam.js: `TA.examTranscribe.slot(...)` trong thẻ câu và `TA.examTranscribe.bind(...)` khi mở màn Xem lại.
  *
  *  - Chỉ ở Xem lại (sau khi làm), trên câu nghe CÓ đoạn nghe cắt được (đúng chỗ có nút "Nghe lại") và CHƯA có lời thoại của đề.

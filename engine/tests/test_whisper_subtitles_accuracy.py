@@ -428,3 +428,130 @@ def test_preprocess_dictation_audio_huge_float64_no_overflow_warning() -> None:
     assert out.dtype == np.float32
     assert np.all(np.isfinite(out))
     assert float(np.max(np.abs(out))) <= 0.95 + 1e-5
+
+
+def _words(tokens: list[str], start: float = 0.0, step: float = 0.25) -> list[dict[str, Any]]:
+    return [
+        {
+            "start": round(start + i * step, 3),
+            "end": round(start + (i + 1) * step, 3),
+            "word": tok,
+            "probability": 0.95,
+        }
+        for i, tok in enumerate(tokens)
+    ]
+
+
+def test_split_whisper_sentences_soft_max_and_natural_boundaries() -> None:
+    from toeic_grader.exams import subtitles
+
+    # 21-word ended sentence with max_words=20 stays intact (soft_max=24).
+    s21 = _words([f"w{i}" for i in range(20)] + ["end."])
+    out21 = subtitles.split_whisper_sentences(
+        [{"start": 0.0, "end": 6.0, "words": s21}], max_words=20
+    )
+    assert [len(s["words"]) for s in out21] == [21]
+
+    # 40 words = 18-word sentence + 22-word sentence -> kept as 18 and 22.
+    s18 = _words([f"a{i}" for i in range(17)] + ["done."], start=0.0)
+    s22 = _words([f"b{i}" for i in range(21)] + ["over."], start=4.6)
+    out40 = subtitles.split_whisper_sentences(
+        [{"start": 0.0, "end": 12.0, "words": s18 + s22}], max_words=20
+    )
+    assert [len(s["words"]) for s in out40] == [18, 22]
+
+    # Hesitation lead-in stays attached across 1.0s pause, splits across 2.0s pause.
+    lead_kept = _words(["Well,"], start=0.0) + _words(["let", "us", "begin."], start=1.25)
+    assert len(subtitles.split_whisper_sentences([{"words": lead_kept}], pause_s=0.7)) == 1
+    lead_split = _words(["Well,"], start=0.0) + _words(["let", "us", "begin."], start=2.25)
+    assert len(subtitles.split_whisper_sentences([{"words": lead_split}], pause_s=0.7)) == 2
+
+    # Comma/pause balanced split prefers the pause over a bare comma and splits over soft_max.
+    toks = [f"w{i}" for i in range(28)]
+    toks[9] = "w9,"
+    toks[-1] = "end."
+    ws = _words(toks, start=0.0, step=0.2)
+    for w in ws[16:]:
+        w["start"] = round(w["start"] + 0.4, 3)
+        w["end"] = round(w["end"] + 0.4, 3)
+    out_split = subtitles.split_whisper_sentences([{"words": ws}], max_words=20)
+    assert [len(s["words"]) for s in out_split] == [16, 12]
+
+
+def test_sentence_end_hallucination_counter_and_stuck_clock_times(tmp_path: Path) -> None:
+    from toeic_grader.exams import subtitles
+
+    assert subtitles._is_sentence_end("(e.g.", "foo") is False
+    assert subtitles._is_sentence_end('"Dr.', "Smith") is False
+    assert subtitles._is_sentence_end("1.", "First") is False
+    assert subtitles._is_sentence_end("2024.", "Next") is True
+
+    # Hallucination dropped between repeated lines must not reset repeat_count.
+    segs = [
+        {"start": 0.0, "end": 1.0, "text": "Yes.", "words": _words(["Yes."], 0.0)},
+        {
+            "start": 1.0,
+            "end": 1.5,
+            "no_speech_prob": 0.9,
+            "text": "[Music]",
+            "words": _words(["[Music]"], 1.0),
+        },
+        {
+            "start": 1.5,
+            "end": 2.0,
+            "no_speech_prob": 0.5,
+            "text": "Yes.",
+            "words": _words(["Yes."], 1.5),
+        },
+    ]
+    out = subtitles.split_whisper_sentences(segs)
+    assert [s["text"] for s in out] == ["Yes."]
+
+    # Stuck clock forms in both text and words.
+    clock_in = [
+        {
+            "start": 0.0,
+            "end": 1.0,
+            "text": "Meet at 3?",
+            "words": _words(["Meet", "at", "3?"], 0.0),
+        },
+        {
+            "start": 1.2,
+            "end": 2.0,
+            "text": "30p.m.",
+            "words": _words(["30p.m."], 1.2),
+        },
+    ]
+    clock_out = subtitles.join_clock_times(clock_in)
+    assert clock_out[0]["text"] == "Meet at 3:30p.m.?"
+    assert [w["word"] for w in clock_out[0]["words"]] == ["Meet", "at", "3:30p.m.?"]
+
+    clock_inline = [
+        {
+            "start": 0.0,
+            "end": 2.0,
+            "text": "At 4 30pm sharp.",
+            "words": _words(["At", "4", "30pm", "sharp."], 0.0),
+        }
+    ]
+    inline_out = subtitles.join_clock_times(clock_inline)
+    assert inline_out[0]["text"] == "At 4:30pm sharp."
+    assert [w["word"] for w in inline_out[0]["words"]] == ["At", "4:30pm", "sharp."]
+
+    # transcribe_dictation keeps per-segment words and attaches 1-char punctuation tokens.
+    seg = SimpleNamespace(
+        start=0.0,
+        end=1.5,
+        text="Hello.",
+        avg_logprob=-0.1,
+        no_speech_prob=0.0,
+        compression_ratio=1.0,
+        words=[
+            SimpleNamespace(word=" Hello", start=0.0, end=0.5, probability=0.95),
+            SimpleNamespace(word=".", start=0.5, end=0.6, probability=0.99),
+        ],
+    )
+    engine = _make_engine(tmp_path, _make_fake_model([], segs=[seg]))
+    res = engine.transcribe_dictation(np.zeros(16000, dtype=np.float32))
+    assert [w["w"] for w in res.words] == ["Hello."]
+    assert [w["w"] for w in res.segments[0]["words"]] == ["Hello."]

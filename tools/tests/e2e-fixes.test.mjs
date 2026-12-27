@@ -170,6 +170,7 @@ test('Chép chính tả: "Ôn ngay" (?on=1) rồi bấm X khi chưa kiểm tra c
   for (const f of DICT_FILES) vm.runInContext(read(f), vmctx, { filename: f });
   const T = window.TA;
   T.ui = { toast() {}, announce() {}, canSpeak: () => true, confirm: async () => true };
+  T.speech = { canSpeak: () => true, say: async () => ({ ok: true }), stop() {} };
   const st = T.store.defaults();
   T.store.get = () => st;
   T.store.update = (fn) => fn(st);

@@ -11,8 +11,7 @@
  */
 import fs from 'node:fs';
 import os from 'node:os';
-import crypto from 'node:crypto';
-import { renameAtomicSync } from './fs-atomic.mjs';
+import { writeAtomicSync } from './fs-atomic.mjs';
 import path from 'node:path';
 
 const NAME = 'nhip';
@@ -83,7 +82,7 @@ function inspectJson(t, want) {
 
 // ---------- TOML (Codex) ----------
 const tomlStr = (s) => JSON.stringify(s); // chuỗi JSON (\\, \") cũng là chuỗi cơ bản hợp lệ của TOML
-const TOML_HEAD = /^\s*\[\s*mcp_servers\.(?:nhip|"nhip"|'nhip')(?:\.[^\]]*)?\s*\]\s*$/;
+const TOML_HEAD = /^\s*\[\s*mcp_servers\.(?:nhip|"nhip"|'nhip')(?:\.[^\]]*)?\s*\]\s*(?:#.*)?$/;
 
 /** Bỏ khối [mcp_servers.nhip] (và bảng con [mcp_servers.nhip.env]…) khỏi văn bản TOML. */
 function stripToml(text) {
@@ -131,18 +130,6 @@ function stamp(d = new Date()) {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-function writeAtomic(file, text) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.nhip-tmp-${crypto.randomBytes(6).toString('hex')}`;
-  try {
-    fs.writeFileSync(tmp, text);
-    renameAtomicSync(tmp, file);
-  } catch (e) {
-    fs.rmSync(tmp, { force: true });
-    throw e;
-  }
-}
-
 export function apply({ root, env, home, nodePath } = {}) {
   const want = serverCommand(root, nodePath, env || process.env);
   return targets({ env, home }).map((t) => {
@@ -156,10 +143,10 @@ export function apply({ root, env, home, nodePath } = {}) {
     if (t.kind === 'json') {
       const data = r.data || {};
       data.mcpServers = { ...(data.mcpServers && typeof data.mcpServers === 'object' ? data.mcpServers : {}), [NAME]: want };
-      writeAtomic(t.file, JSON.stringify(data, null, 2) + '\n');
+      writeAtomicSync(t.file, JSON.stringify(data, null, 2) + '\n');
     } else {
       const base = stripToml(r.text || '').replace(/\s*$/, '');
-      writeAtomic(t.file, `${base}${base ? '\n\n' : ''}${tomlBlock(want)}`);
+      writeAtomicSync(t.file, `${base}${base ? '\n\n' : ''}${tomlBlock(want)}`);
     }
     row.changed = true;
     row.status = 'ok';

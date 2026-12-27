@@ -46,8 +46,6 @@
     widgets: () => buckets.widget,
     commands: () => buckets.command,
     sections: () => buckets.section,
-    // Mọi trang có mục điều hướng (mỗi trang thuộc một nhóm, nav.section). allNavItems giữ tên cũ cho mã đã gọi nó.
     navItems: () => buckets.page.filter((p) => p.nav).sort((a, b) => a.nav.order - b.nav.order),
-    allNavItems: () => buckets.page.filter((p) => p.nav).sort((a, b) => a.nav.order - b.nav.order),
   };
 })(window.TA);

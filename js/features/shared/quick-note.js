@@ -1,5 +1,5 @@
 /**
- * Ghi chú 1 dòng gắn câu (Chặng P2.2) — liên kết trực tiếp với TA.notes (state.notes[].ref).
+ * Ghi chú 1 dòng gắn câu — liên kết trực tiếp với TA.notes (state.notes[].ref).
  *   TA.quickNote.render(state, { ref, sessionId, tags, placeholder })
  *   TA.quickNote.bind(root, ctx)
  * Lưu bằng TA.store.update(..., { quiet: true }) và cập nhật trạng thái tại chỗ để không ngắt audio/cuộn.

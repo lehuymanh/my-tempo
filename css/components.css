@@ -720,7 +720,7 @@ dialog::backdrop {
 }
 dialog:not([open]) { opacity: 0; transform: translateY(8px) scale(0.98); }
 dialog:not([open])::backdrop { opacity: 0; }
-/* Đang thi, trong phòng luyện: mọi thứ đứng yên (Q4) */
+/* Đang thi hoặc trong phòng luyện: giữ mọi thứ đứng yên */
 body:has(.exam.is-running, .sw-room) dialog,
 body:has(.exam.is-running, .sw-room) dialog::backdrop,
 body:has(.exam.is-running, .sw-room) .toast,

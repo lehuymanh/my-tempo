@@ -1,22 +1,6 @@
 /**
- * Bộ phân tích chữ cho đề thi thử (docs/luu-tru/ke-hoach-v3.md §C2; quy trình: docs/agent/de-thi.md). Hàm thuần, không đụng đĩa:
- *
- *   parseQuestionBlocks(markdown)       → [{ no, prompt, options }]  khối đề "101. … (A) … (B) … (C) … (D) …" từ chữ của lệnh read
- *   parseQuestionBlocksReport(markdown) → { blocks, skipped, notes, duplicates }  như trên, kèm các khối bị bỏ và lý do, và các số câu
- *                                       xuất hiện lần nữa (duplicates: [{ no, line, same }], same = cùng chữ với bản đầu)
- *   parsePassagesReport(markdown)       → { groups, loose }  khối theo dòng "Questions 147–148 refer to the following …": đoạn văn
- *                                       Part 6–7 (kèm chỗ trống đánh số "(131) ___"; đoạn kép, đoạn ba Part 7 tách bằng tiêu đề "### Văn bản k")
- *                                       và lời thoại, bài nói Part 3–4 (parseConversation); loose khi tệp không có dòng nào như vậy
- *   parseConversation(text, { monologue }) → { lines, turns, speakers, labeled, monologue? }  lời thoại Part 3–4 của một khối: mỗi lượt một dòng;
- *                                       monologue (bài nói Part 4): không có nhãn người nói thì là lời một người nói, mỗi đoạn một dòng
- *   parseTable(rows)                    → { questions, warnings }     bảng theo mẫu cột no, part, answer, start, end, prompt, A–D,
- *                                                                     explain, transcript, passage, audio, image (docs/mau/de-thi.csv)
- *   parseCsv(text)                      → [[ô…]…]                     CSV tự viết: dấu ; , hoặc tab, ô trong ngoặc kép, xuống dòng trong ô
- *   parseAiken(text), parseGift(text)   → { questions, warnings }     định dạng của Moodle (A. … / ANSWER: D ; { =đúng ~sai })
- *   parseImportText(text, name)         → { format, questions, warnings }  nhận ra định dạng theo đuôi tệp và nội dung
- *
- * Không bao giờ bịa: khối thiếu lựa chọn bị bỏ và báo, đáp án chỉ lấy từ chỗ tài liệu ghi rõ (cột answer, dòng ANSWER:, dấu = của GIFT).
- * Số câu → Part dùng TA.toeic.partOfNo của ứng dụng (loadDomain), không có bảng Part thứ hai.
+ * Bộ phân tích chữ/bảng cho đề thi thử (hàm thuần): khối câu, đoạn văn, lời thoại, CSV, Aiken, GIFT.
+ * Dùng bảng Part của TA.toeic.partOfNo qua loadDomain; không bịa đề hay đáp án.
  */
 import { loadDomain } from './domain-loader.mjs';
 import { stripDocxMarks, fold } from './content.mjs';

@@ -1,8 +1,6 @@
 /**
- * Bài chép chính tả từ video + phụ đề (docs/luu-tru/ke-hoach-v3.md §B2): lệnh `dictation import` và `dictation check` trên bản sao tạm
- * của dự án (phương tiện là WAV im lặng, không cần MP4 thật), thời lượng WebM/MKV, đối chiếu `text` với phụ đề gốc bằng `verify`,
- * máy chủ MCP (nhip_create_dictation, nhip_save_draft không ghi đè text), siêu dữ liệu gói tệp của máy chủ cục bộ, `.gitignore`,
- * gói Windows không bao giờ mang tài liệu lớp, và "không gọi mạng" (fetch, http, https, net, dns bị thay bằng bản giả ghi lại).
+ * Bài chép chính tả từ video + phụ đề: lệnh `dictation import`/`check`, thời lượng WebM/MKV, đối chiếu `verify`,
+ * MCP (nhip_create_dictation, nhip_save_draft), gói tệp cục bộ, .gitignore, và đảm bảo không gọi mạng.
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -1354,4 +1352,26 @@ test('Màn chép của bài video: nút Hiện hình, nhích mốc, phụ đề,
   assert.deepEqual(gone, ['file_abc']);
   assert.equal(c.navigated, '/dictation');
   assert.ok(document.made.some((e) => e.tagName === 'VIDEO'));
+});
+
+test('Trang #/dictation/new: tuỳ chọn cỡ câu mục tiêu maxWords (15/20/25/30, mặc định 25) ở bước 2 truyền vào analyze', async () => {
+  const { T, state } = loadWizard();
+  const N = T.dictationNew;
+  const page = T.registry.pages().find((p) => p.id === 'dictation-new');
+  N.deps.probe = async () => ({ duration: 30, width: 0, canPlay: 'probably' });
+  await N.setMedia(fileLike('talk.mp3', Buffer.alloc(100), 'audio/mpeg'));
+  assert.equal(N.state().opts.maxWords, 25);
+  const s21 = 'The regional sales manager announced yesterday that our new branch office near the central station will open early next Monday morning.';
+  const srt = srtOf([[0, 8, s21]]);
+  await N.setSubtitleFile(fileLike('s21.srt', srt));
+  N.go(2);
+  const html2 = String(page.render({ params: {}, query: {}, state }));
+  assert.match(html2, /name="maxWords"/);
+  for (const n of [15, 20, 25, 30]) assert.match(html2, new RegExp(`value="${n}"`));
+  N.setOptions({ maxWords: 20 });
+  assert.equal(N.state().opts.maxWords, 20);
+  assert.equal(N.state().analysis.segments.length, 1, '21 từ kết thúc dấu chấm vẫn giữ nguyên nhờ nới mềm từ 20 → 24');
+  N.setOptions({ maxWords: 15 });
+  assert.equal(N.state().opts.maxWords, 15);
+  assert.equal(N.state().analysis.segments.length, 2, '21 từ vượt softWordLimit(15)=18 nên tách ở liên từ "that"');
 });

@@ -106,10 +106,13 @@
     let sel = 0;
     const prevFocus = document.activeElement;
 
+    let offRoute = null;
     const close = () => {
+      if (!open) return;
       overlay.remove(); el.remove(); open = null;
       document.removeEventListener('keydown', onKey, true);
-      prevFocus?.focus?.({ preventScroll: true });
+      if (offRoute) { offRoute(); offRoute = null; }
+      if (prevFocus && prevFocus.isConnected !== false) prevFocus.focus?.({ preventScroll: true });
     };
 
     function updateSelection() {
@@ -161,6 +164,7 @@
     list.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) runSel(Number(b.dataset.i)); });
     overlay.addEventListener('click', close);
     open = { close };
+    offRoute = TA.bus && typeof TA.bus.on === 'function' ? TA.bus.on('route:change', close) : null;
     draw();
     input.focus();
   }

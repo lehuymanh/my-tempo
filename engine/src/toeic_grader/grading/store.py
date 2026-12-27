@@ -233,8 +233,16 @@ class GradeStore:
                     )
                 conn.execute(
                     "INSERT OR REPLACE INTO item_grades (session_id, q, grade_json, grader, model, "
-                    "needs_review, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)",
-                    (session_id, q, json.dumps(grade, ensure_ascii=False), grader, model, now),
+                    "needs_review, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        session_id,
+                        q,
+                        json.dumps(grade, ensure_ascii=False),
+                        grader,
+                        model,
+                        int(grade.get("confidence") == "low"),
+                        now,
+                    ),
                 )
                 stale = conn.execute(
                     "DELETE FROM session_summaries WHERE session_id = ?", (session_id,)
@@ -290,10 +298,10 @@ class GradeStore:
                         now,
                     ),
                 )
-                for q in QUESTIONS:
+                for q, g in grades.items():
                     conn.execute(
                         "UPDATE item_grades SET needs_review = ? WHERE session_id = ? AND q = ?",
-                        (1 if q in review else 0, session_id, q),
+                        (int(q in review or g["grade"].get("confidence") == "low"), session_id, q),
                     )
                 conn.execute(
                     "UPDATE sessions SET status = 'graded', graded_at = ?, updated_at = ? "

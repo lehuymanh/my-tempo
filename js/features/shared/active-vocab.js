@@ -2,7 +2,7 @@
  * Cầu nối Passive → Active (FSRS -> Speaking & Writing):
  * - Chọn 2–3 từ mục tiêu FSRS qua TA.notes.activeTargets (fallback TA.notes.suggestWords).
  * - Lưu / đọc từ mục tiêu theo phiên Speaking/Writing trong localStorage (tối đa 5 từ).
- * - Hiển thị thanh từ mục tiêu tĩnh (0 hoạt ảnh theo Q4) trong phòng luyện & khối tổng kết ở màn xem lại.
+ * - Hiển thị thanh từ mục tiêu tĩnh trong phòng luyện & khối tổng kết ở màn xem lại.
  */
 (function (TA) {
   'use strict';

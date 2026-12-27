@@ -122,7 +122,7 @@
     ];
   }
 
-  // GY-NV-3: giữ tên "bộ máy Nói & Viết" (ADR-006) nhưng lần đầu ở mỗi màn có lời giải thích bằng chữ thường
+  // Giải thích ngắn bằng chữ thường cho "bộ máy Nói & Viết"
   const ENGINE_GLOSS = 'Bộ máy Nói & Viết là phần mềm chạy trên máy bạn để nghe và chấm.';
 
   function renderReadyShell(st, tabs, activeId) {

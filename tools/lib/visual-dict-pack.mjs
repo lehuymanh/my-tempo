@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { readZip, writeZip, scanZip } from './zip.mjs';
+import { writeAtomicSync } from './fs-atomic.mjs';
 
 export const KIND = 'nhip-visual-dict';
 export const MANIFEST = 'nhip-goi-sach.json';
@@ -271,9 +272,7 @@ export function packVisualDict({ from, out, book = null, now = new Date() }) {
   const zip = writeZip(all);
   const check = validatePackage(readPackZip(zip)); // tự kiểm: gói xuất ra phải qua đúng cổng kiểm của nơi nhập
   const dest = path.resolve(out);
-  fs.mkdirSync(path.dirname(dest), { recursive: true });
-  const tmp = `${dest}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  try { fs.writeFileSync(tmp, zip); fs.renameSync(tmp, dest); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+  writeAtomicSync(dest, zip);
   return { out: dest, bytes: zip.length, stages: manifest.stages, words: manifest.words, files: entries.length, skipped, missing: check.missing };
 }
 

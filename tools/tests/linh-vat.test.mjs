@@ -423,3 +423,59 @@ test('linh-vat: có menu của trang đang mở thì con vật mờ đi và khô
   assert.match(css, /body:has\(\.menu:not\(\[hidden\]\):not\(\.linh-vat__menu\)\) \.linh-vat \{ opacity: 0; \}/);
   assert.match(css, /body:has\(\.menu:not\(\[hidden\]\):not\(\.linh-vat__menu\)\) \.linh-vat__bat \{ pointer-events: none; \}/);
 });
+
+test('linh-vat: đủ 5 hành động dùng chung (HANH_DONG, chonHanhDong, hanhDongOf)', () => {
+  const ids = ['dao', 'bieu-dien', 'mung', 'dua', 'ngu'];
+  assert.equal(LV.HANH_DONG.length, 5);
+  assert.deepEqual(plain(LV.HANH_DONG.map((a) => a.id)), ids);
+  assert.ok(Object.isFrozen(LV.HANH_DONG));
+  for (const a of LV.HANH_DONG) {
+    assert.ok(Object.isFrozen(a) && a.ten && a.moTa, a.id);
+    assert.equal(LV.hanhDongOf(a.id), a);
+  }
+  assert.equal(LV.hanhDongOf('khong-co'), null);
+  assert.equal(LV.chonHanhDong(0.1, true), 'dao');
+  assert.equal(LV.chonHanhDong(0.41, false), 'dao');
+  assert.equal(LV.chonHanhDong(0.5, true), 'bieu-dien');
+  assert.equal(LV.chonHanhDong(0.65, true), 'mung');
+  assert.equal(LV.chonHanhDong(0.8, true), 'dua');
+  assert.equal(LV.chonHanhDong(0.95, true), 'ngu');
+  const phu = new Set();
+  for (let i = 0; i < 100; i += 1) phu.add(LV.chonHanhDong(i / 100, true));
+  assert.deepEqual([...phu].sort(), [...ids].sort());
+});
+
+test('linh-vat: UI có Web Audio + fallback, chayHanhDong, 5 nút ở menu/Cài đặt, hoạt ảnh mượt và sửa ring/snooze', () => {
+  const ui = bo(read('js/features/linh-vat.js'));
+  const css = bo(read('css/linh-vat.css'));
+  for (const re of [/AudioContext/, /webkitAudioContext/, /createBiquadFilter/, /createDelay/, /0\.055/, /new Audio\(/, /chayHanhDong/, /data-lv-thu-act/, /data-lv-card-act/, /linh-vat__choi/, /v\.dataset\.s === s/]) {
+    assert.match(ui, re, String(re));
+  }
+  assert.match(thanHam(ui, 'moMenu'), /data-lv-thu-act/, 'menu chuột phải có dải 5 hành động');
+  assert.match(thanHam(ui, 'settingsSection'), /data-lv-thu-act/, 'Cài đặt có thanh thử 5 hành động');
+  assert.match(thanHam(ui, 'settingsSection'), /data-lv-card-act/, 'mỗi thẻ con vật có nút xem trước hành động');
+  assert.match(thanHam(ui, 'nghiViec'), /LV\.chonHanhDong/, 'tự đi xen kẽ đủ 5 hành động');
+  for (const kf of ['dao', 'bieu-dien', 'mung', 'dua', 'ngu']) assert.match(css, new RegExp(`@keyframes lv-act-${kf}\\b`), kf);
+  assert.match(css, /\.linh-vat \.capy\[data-s="snooze"\]\s*\{\s*--Tch:\s*translateY\(18px\)/);
+  assert.match(css, /\.linh-vat \.capy\[data-s="ring"\]\s*\{\s*--Tch:\s*translateY\(0px\)/);
+  assert.match(css, /\.linh-vat \.gautruc\[data-s="ring"\] \.che/);
+  assert.match(css, /\.linh-vat \.ech\[data-s="snooze"\] \.che/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+});
+
+test('linh-vat: review fixes — tmAct thu dọn khi tĩnh, kiểm ui.on trước âm thanh, chặn cam/bay/lay-da, ngu thử không khoá P.ngoi, nguGat đặt act ngu', () => {
+  const ui = bo(read('js/features/linh-vat.js'));
+  const chay = ui.slice(ui.indexOf('function chayHanhDong('), ui.indexOf('function batDauNhay('));
+  const idxOn = chay.indexOf('if (!ui.on) return false;');
+  const idxAm = chay.indexOf('amThanh.phatHanhDong');
+  assert.ok(idxOn >= 0 && idxAm > idxOn, 'kiểm !ui.on trước khi phát âm thanh');
+  assert.match(chay, /P\.viec === 'cam' \|\| P\.viec === 'bay' \|\| P\.viec === 'lay-da'/, 'chặn chayHanhDong khi đang kéo/bay/lấy đà');
+  assert.doesNotMatch(chay, /P\.ngoi\s*=\s*true/, 'xem thử ngủ trong chayHanhDong không khoá cứng P.ngoi = true');
+  assert.match(chay, /clearTimeout\(tmAct\)/, 'chayHanhDong huỷ tmAct cũ');
+  assert.match(thanHam(ui, 'an'), /clearTimeout\(tmAct\)/, 'an() huỷ tmAct');
+  assert.match(thanHam(ui, 'onDown'), /clearTimeout\(tmAct\)/, 'onDown() huỷ tmAct');
+  assert.match(thanHam(ui, 'hanhDong'), /clearTimeout\(tmAct\)/, 'hanhDong() huỷ tmAct');
+  const ket = ui.slice(ui.indexOf('function henKetThuc('), ui.indexOf('function chayHanhDong('));
+  assert.match(ket, /datAct\(ui\.choi,.*dang\(/s, 'henKetThuc trả act và dáng về nghỉ');
+  assert.match(thanHam(ui, 'nguGat'), /datAct\(ui\.choi,\s*'ngu'\)/, 'nguGat đặt act ngu để không vừa ngủ vừa nhún với chấm nhạc');
+});

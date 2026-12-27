@@ -75,6 +75,10 @@ function loadTab(server, { storage, extra = [] } = {}) {
     const method = opts.method || 'GET';
     const body = opts.body ? JSON.parse(opts.body) : null;
     if (server.offline) throw new TypeError('Failed to fetch');
+    if (typeof server.onFetch === 'function') {
+      const custom = await server.onFetch(u, opts, resp);
+      if (custom) return custom;
+    }
     if (u === '/api/health') return resp(200, { ok: true, rev: server.rev, empty: false });
     if (u === '/api/state') return resp(200, server.state, { 'X-Rev': String(server.rev) });
     if (u === '/api/tx') { server.apply(body.ops); return resp(200, { ok: true, rev: server.rev }); }
@@ -486,4 +490,112 @@ test('bộ nhớ trình duyệt gần đầy: hộp thư đi được ghi gọn 
     await B.TA.store.init();
     assert.equal(word(server, 'w-agenda').meaning, 'A sửa');
   } finally { B.dispose(); }
+});
+
+test('2 tab đang mở: A mất mạng giữ OWN_BOX, B lưu rev mới, A nối lại 3-way merge không ghi đè B', async () => {
+  const server = seedServer();
+  const storage = makeStorage();
+  const A = loadTab(server, { storage }), B = loadTab(server, { storage });
+  try {
+    await A.TA.store.init(); await B.TA.store.init();
+    server.offline = true;
+    edit(A, 'w-agenda', { meaning: 'A sửa nghĩa' });
+    await sleep(450);
+    assert.equal(boxKeys(storage).length, 1, 'A giữ hộp thư đi riêng');
+
+    server.offline = false;
+    edit(B, 'w-agenda', { note: 'B ghi chú' });
+    edit(B, 'w-vendor', { meaning: 'B sửa bên bán' });
+    await sleep(420);
+    const revAfterB = server.rev;
+    assert.ok(revAfterB > 1);
+
+    A.window.dispatch('online');
+    await sleep(100);
+    const agenda = word(server, 'w-agenda');
+    assert.equal(agenda.meaning, 'A sửa nghĩa', 'giữ phần sửa của A');
+    assert.equal(agenda.note, 'B ghi chú', '3-way merge giữ ghi chú của B');
+    assert.equal(word(server, 'w-vendor').meaning, 'B sửa bên bán', 'không ghi đè bản ghi B vừa sửa');
+    assert.deepEqual(boxKeys(storage), [], 'đã gửi và dọn hộp thư đi');
+  } finally { A.dispose(); B.dispose(); }
+});
+
+test('lỗi mạng tạm trong replayOutbox() không mất bases: nối lại vẫn 3-way merge với phần sửa mới của B', async () => {
+  const server = seedServer();
+  const storage = makeStorage();
+  const A = loadTab(server, { storage });
+  try {
+    await A.TA.store.init();
+    server.offline = true;
+    edit(A, 'w-agenda', { meaning: 'A sửa offline' });
+    await sleep(420);
+    A.window.dispatch('pagehide');
+    await sleep(30);
+  } finally { A.dispose(); }
+
+  // C mở trang lúc vẫn mất mạng: replayOutbox() lỗi mạng, gom vào OWN_BOX của C (phải giữ lại bases!)
+  const C = loadTab(server, { storage });
+  try {
+    await assert.rejects(() => C.TA.store.init());
+    const keys = boxKeys(storage);
+    assert.equal(keys.length, 1);
+    const ownBox = JSON.parse(storage.getItem(keys[0]));
+    assert.ok(ownBox.bases && ownBox.bases['vocab\u0001w-agenda'], 'OWN_BOX phải giữ bases sau khi replayOutbox lỗi');
+
+    // Trong lúc C chưa nối lại, máy chủ có thay đổi mới ở ô khác của cùng từ
+    server.offline = false;
+    const cur = word(server, 'w-agenda');
+    server.apply([{ op: 'put', coll: 'vocab', id: 'w-agenda', value: { ...cur, note: 'B sửa sau' } }]);
+
+    C.window.dispatch('online');
+    await sleep(100);
+    const got = word(server, 'w-agenda');
+    assert.equal(got.meaning, 'A sửa offline', 'phần sửa của hộp cũ vẫn được áp');
+    assert.equal(got.note, 'B sửa sau', '3-way merge giữ ô khác do B sửa nhờ bases còn nguyên');
+    assert.deepEqual(C.toasts, []);
+  } finally { C.dispose(); }
+});
+
+test('remote.files.get và files.all tự reauth + retry 1 lần khi gặp 401; files.all trả [] khi lỗi', async () => {
+  const server = seedServer();
+  let cookieValid = false;
+  let headCalls = 0;
+  let fileFails = false;
+  server.onFetch = async (u, opts, resp) => {
+    if (u === '/' && opts.method === 'HEAD') {
+      headCalls += 1;
+      cookieValid = true;
+      return resp(200, {});
+    }
+    if (u === '/api/files') {
+      if (fileFails) return resp(500, { ok: false, error: 'lỗi' });
+      if (!cookieValid) return resp(401, { ok: false, error: '401' });
+      return resp(200, [{ id: 'f1', name: 'a.txt', type: 'text/plain', size: 3 }]);
+    }
+    if (u === '/api/files/f1') {
+      if (!cookieValid) return resp(401, { ok: false, error: '401' });
+      return {
+        ok: true, status: 200,
+        headers: { get: (k) => (k === 'Content-Disposition' ? "inline; filename*=UTF-8''a.txt" : null) },
+        async blob() { return { type: 'text/plain', size: 3 }; },
+      };
+    }
+    return null;
+  };
+  const tab = loadTab(server);
+  try {
+    const one = await tab.TA.storage.files.get('f1');
+    assert.ok(one && one.id === 'f1' && one.name === 'a.txt', 'files.get tự reauth + retry sau 401');
+    assert.equal(headCalls, 1);
+
+    cookieValid = false;
+    const all = await tab.TA.storage.files.all();
+    assert.equal(all.length, 1);
+    assert.equal(all[0].id, 'f1');
+    assert.equal(headCalls, 2);
+
+    fileFails = true;
+    const empty = await tab.TA.storage.files.all();
+    assert.deepEqual(plain(empty), [], 'files.all bắt lỗi trả []');
+  } finally { tab.dispose(); }
 });

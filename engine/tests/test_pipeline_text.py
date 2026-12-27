@@ -6,7 +6,7 @@ from toeic_grader.pipeline.content import check_facts, content_evidence, false_p
 from toeic_grader.pipeline.fluency import fluency_evidence
 from toeic_grader.pipeline.pronunciation import list_item_end_times, read_aloud_alignment
 from toeic_grader.pipeline.syllables import count_syllables, heuristic_syllables, syllables
-from toeic_grader.pipeline.text import normalize, number_words, ordinal_words
+from toeic_grader.pipeline.text import expand_numbers, normalize, number_words, ordinal_words
 from toeic_grader.pipeline.words import content_tokens, reference_words, to_tokens
 
 
@@ -37,6 +37,8 @@ def test_number_and_ordinal_words() -> None:
     assert ordinal_words(1) == "first"
     assert ordinal_words(22) == "twenty second"
     assert ordinal_words(40) == "fortieth"
+    assert expand_numbers("$1,500") == "one thousand five hundred dollars"
+    assert expand_numbers("$1,250.50") == "one thousand two hundred fifty dollars fifty cents"
 
 
 def test_syllables() -> None:

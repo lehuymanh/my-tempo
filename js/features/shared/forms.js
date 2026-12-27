@@ -25,8 +25,7 @@
   }
 
   /**
-   * Hộp sửa chỉ ghi ô người học ĐÃ đổi (giao-dien-chung-2): hộp lưu mọi ô theo giá trị lúc mở nên cửa sổ lưu sau xoá phần
-   * sửa của cửa sổ lưu trước. v: giá trị định lưu; init: giá trị các ô lúc mở hộp (chưa đụng); live: bản ghi đang lưu.
+   * Hộp sửa chỉ ghi ô người học đã đổi để cửa sổ lưu sau không xoá phần sửa của cửa sổ lưu trước.
    * Ô không có trong init (do hộp tính, như giọng còn lại, kết quả tra từ điển) chỉ ghi khi khác bản đang lưu.
    * conflicts: ô người học đổi mà bản đang lưu cũng đã đổi (so với base, bản ghi lúc mở hộp) sang giá trị khác ở nơi khác (cần hỏi).
    */
@@ -681,7 +680,7 @@
           if (looked && !same(looked.word, form.word.value.trim())) dictBox.hidden = true;
           recheck();
         });
-        // Giá trị các ô lúc mở hộp sửa: chỉ ô đổi so với lúc này mới được ghi (giao-dien-chung-2)
+        // Chỉ ghi các ô đổi so với lúc mở hộp
         const card0 = isEdit ? JSON.parse(JSON.stringify(card)) : null;   // bản ghi lúc mở hộp
         const initVals = openValues(form);
         initVals.date = initVals.date || c.date;
@@ -1258,12 +1257,17 @@
         <div class="toggle-set" data-parts>${T.PARTS.map((p) => html`<button type="button" class="toggle" aria-pressed="false" data-part="${p.id}">P${p.id} · ${p.name}</button>`)}</div>
       </div>
     </form>`;
+    let offClose = null;
     TA.ui.panel({
       title: 'Tạo buổi học',
       body,
       foot: html`<span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Huỷ</button><button type="button" class="btn btn--primary" data-save>Tạo buổi học</button>`,
+      onClose() { if (offClose) offClose(); },
       onMount(el, api) {
         const form = el.querySelector('form');
+        const snap = () => [form.date.value, form.time.value, form.title.value, ...[...el.querySelectorAll('[data-part][aria-pressed="true"]')].map((b) => b.dataset.part)].join('\u0001');
+        const initial = snap();
+        offClose = askClose(el, api, { dirty: () => snap() !== initial, message: 'Buổi học chưa được tạo.' });
         el.querySelector('[data-parts]').addEventListener('click', (e) => {
           const b = e.target.closest('[data-part]');
           if (b) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
@@ -1378,13 +1382,23 @@
       <button type="button" class="btn btn--ghost" data-close>Huỷ</button>
       <button type="button" class="btn btn--primary" data-save>Lưu</button>`;
 
+    let offClose = null;
     TA.ui.panel({
       title: isEdit ? 'Bài tập & kết quả' : 'Ghi bài tập',
       body, foot, width: 640,
+      onClose() { if (offClose) offClose(); },
       onMount(el, api) {
         const form = el.querySelector('form');
         const list = el.querySelector('[data-mistakes]');
         const count = el.querySelector('[data-mcount]');
+        const snap = () => JSON.stringify([openValues(form), [...list.querySelectorAll('[data-mistake]')].map((r) => [
+          r.dataset.mistake,
+          ...['m_q', 'm_type', 'm_chosen', 'm_answer', 'm_why'].map((n) => r.querySelector(`[name="${n}"]`).value),
+          r.querySelector('[name="m_confident"]').checked,
+          r.querySelector('[name="m_fixed"]').checked,
+        ])]);
+        const initial = snap();
+        offClose = askClose(el, api, { dirty: () => snap() !== initial, message: isEdit ? 'Thay đổi chưa được lưu.' : 'Bài tập này chưa được lưu.' });
 
         const readMistakes = () => {
           mistakes = [...list.querySelectorAll('[data-mistake]')].map((row) => {
@@ -1400,7 +1414,6 @@
               why: q('m_why').value.trim(),
               confident: q('m_confident').checked,
               fixed: q('m_fixed').checked,
-              // P1-10: giữ mốc đã sửa cũ nếu vẫn tick; lần đầu tick thì ghi thời điểm; bỏ tick thì xoá mốc
               fixedAt: q('m_fixed').checked ? ((old && old.fixed && old.fixedAt) || new Date().toISOString()) : null,
             };
           });
@@ -1458,7 +1471,7 @@
           if (isEdit && v.date === shownDay) v.date = ex.date;                  // không sửa ô ngày: ngày của bài giữ nguyên
           return { v, redo };
         };
-        // Giá trị lúc mở hộp (chưa đụng ô nào): chỉ ô đổi so với đây mới được ghi (giao-dien-chung-2)
+        // Chỉ ghi các ô đổi so với lúc mở hộp
         const ex0 = isEdit ? JSON.parse(JSON.stringify(ex)) : null;
         const initV = isEdit ? build(openValues(form), readMistakes()).v : null;
         let askingGone = false;

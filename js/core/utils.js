@@ -151,7 +151,7 @@
   function debounce(fn, ms = 300) {
     let t;
     const d = (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
-    d.flush = (...args) => { clearTimeout(t); fn(...args); };
+    d.flush = (...args) => { clearTimeout(t); return fn(...args); };
     d.cancel = () => clearTimeout(t);
     return d;
   }

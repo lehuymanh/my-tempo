@@ -1,18 +1,6 @@
 /**
- * Kho trạng thái duy nhất của ứng dụng.
- *
- *   await TA.store.init()
- *   const s = TA.store.get()                     // đọc (không sửa trực tiếp)
- *   TA.store.update((s) => { s.vocab.push(x) })  // sửa → tự lưu (debounce) → phát 'store:change'
- *   TA.store.update(fn, { quiet: true })         // lưu nhưng không vẽ lại trang (dùng cho ô gõ tự lưu)
- *
- * Nâng cấp schema: tăng SCHEMA và thêm hàm vào `migrations[SCHEMA]`.
- * Tầng domain đổi dữ liệu của mình ở cùng bản nâng bằng TA.store.onMigrate(n, fn) (vd. fsrs.js
- * tính trạng thái nhớ cho thẻ cũ ở bản 3), để lõi không gọi lên tầng trên.
- *
- * Bản 4 (docs/luu-tru/ke-hoach-v3.md §2.2): mảng `dictations` (bài nghe chép chính tả, hình bản ghi ở js/domain/dictations.js),
- * cài đặt `dictation`, `exam`, `dict`. Lần thi đang dở (`examRun`) nằm trong bản ghi bài tập nên không cần vùng mới.
- * Cài đặt `mw` (tra nhanh Merriam-Webster) thêm sau bản 4 mà không đổi SCHEMA: normalize() điền mặc định khi thiếu.
+ * Kho trạng thái duy nhất (TA.store.init / get / update / replace / reset).
+ * Nâng schema: tăng SCHEMA và thêm migrations[SCHEMA]; domain đăng ký bằng onMigrate(n, fn).
  */
 (function (TA) {
   'use strict';
@@ -29,7 +17,7 @@
       vocab: [],
       exercises: [],
       dictations: [],  // bài nghe chép chính tả (bản 4): { id, title, sessionId, source, media, segments, overrides, progress, … }
-      notes: [],       // ghi chú tự do & nhật ký viết tiếng Anh (O1b): { id, kind, date, title, body, tags, targetWords, … }
+      notes: [],       // ghi chú tự do & nhật ký viết tiếng Anh: { id, kind, date, title, body, tags, targetWords, … }
       reviewLog: [],   // lượt ôn gần nhất, tối đa TA.srs.LOG_CAP: { t, c, g, i, p, r, k?, x? } (xem js/domain/srs.js)
       daily: {},       // tổng hợp theo ngày: { 'YYYY-MM-DD': { rv, ag, nw, sec } }
       contentSync: { hash: null, at: null },  // lần đồng bộ nội dung lớp gần nhất (data/content.js)
@@ -48,12 +36,9 @@
   const SCALE_TABLE_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
   // Tra nhanh Merriam-Webster (js/features/mw.js): trang mở ra là Merriam-Webster hay bản Learner's
   const MW_SITES = ['mw', 'learners'];
-  // Nhịp tối thiểu mỗi ngày (O1a)
   const HABIT_MINUTES = [5, 10, 15];
-  // Mức hiệu ứng chuyển động (v7-5; giữ SCHEMA = 4, normalize() điền mặc định)
   const MOTION_MODES = ['full', 'subtle', 'off'];
-  // Linh vật đi dạo (ADR-008; không đổi SCHEMA, normalize() điền mặc định). Cùng luật với TA.linhVat.sach (js/domain/linh-vat.js,
-  // tầng domain nên core không gọi được: test giữ hai bản khớp). Mã con lấy từ assets/linh-vat/danh-sach.js (TA.dsLinhVat, nạp trước tệp này); chỗ đã thả ở localStorage.
+  // Linh vật: khớp TA.linhVat.sach (js/domain/linh-vat.js); mã con lấy từ TA.dsLinhVat.
   const linhVatCon = () => ((TA.dsLinhVat && TA.dsLinhVat.con) || []).map((c) => c.ma);
   const LINH_VAT_CO = [84, 116, 150];
 
@@ -75,24 +60,16 @@
       gradeButtons: 2,      // 2: Quên / Nhớ · 4: Quên / Khó / Được / Dễ
       extraCard: 'none',    // thẻ thứ hai của mỗi từ: 'none' | 'rev' | 'listen' | 'cloze' | 'forms'
       speech: defaultSpeech(),
-      // Bản 4: chép chính tả (tốc độ 0,6 | 0,8 | 1 | 1,2; chế độ gõ; gợi ý; hiện hình video), thi thử, từ điển.
-      // dictation.youtubeConsent: true khi người học đồng ý tải trình phát YouTube nhúng (chỉ khi mở bằng Nhip.cmd; Google thấy
-      // địa chỉ IP); không có trường hoặc false = chưa đồng ý (Cài đặt → Chép chính tả)
       dictation: { speed: 1, mode: 'full', hints: true, showVideo: false },
       exam: { showEstimate: true, scaleTable: 'pltmax-2024', strict: true },
       dict: { online: false, autoLookup: false }, // online: tra Wiktionary, Datamuse (gửi từ ra mạng) chỉ khi bật
-      // Tra nhanh Merriam-Webster (không đổi SCHEMA: normalize() điền mặc định cho dữ liệu cũ). fab: nút nổi; selection:
-      // biểu tượng cạnh chữ bôi đen; site: 'mw' (Merriam-Webster) | 'learners' (Learner's). Vị trí nút nổi và từ tra gần
-      // đây là tiện ích của từng máy nên nằm ở localStorage (nhip-toeic:mw-pos, nhip-toeic:mw-recent), không ở đây.
       mw: { fab: true, selection: true, site: 'mw' },
-      // Kế hoạch Nếu–Thì (Gollwitzer, 1999) & nhịp tối thiểu mỗi ngày (O1a; không đổi SCHEMA, normalize() điền mặc định)
       habit: { cue: '', action: '', minMinutes: 5, reason: '' },
-      // Đã đồng ý gửi tới Claude: nội dung tệp ("Nhờ AI soạn bài", upload-ai.js); phần muốn luyện, mức điểm ("Nhờ AI tìm đề", upload-find.js)
+      // Đã đồng ý gửi tới Claude: nội dung tệp ("Nhờ AI soạn bài"); phần muốn luyện, mức điểm ("Nhờ AI tìm đề")
       ai: { composeConsent: false, findConsent: false },
       notices: [],          // thông báo một lần còn chờ người học đọc (vd. 'fsrs')
-      theme: 'light',       // 'light' | 'dark' | 'system' (mặc định sáng: dễ tập trung)
-      motion: 'full',       // 'full' | 'subtle' | 'off' (hiệu ứng chuyển động, v7-5)
-      // Linh vật đi dạo: bật/tắt, con (mã đầu danh sách), cỡ px (84 | 116 | 150), kêu khi chạm, "Ẩn tới ngày mai" (anToi: ngày hiện lại, '' = không ẩn)
+      theme: 'light',       // 'light' | 'dark' | 'system'
+      motion: 'full',       // 'full' | 'subtle' | 'off'
       linhVat: { bat: true, con: linhVatCon()[0] || 'ket', co: 116, keu: true, anToi: '' },
       lastBackupAt: null,
       onboarded: false,
@@ -200,8 +177,7 @@
       keu: bool(lv.keu, d.linhVat.keu),
       anToi,
     };
-    // Hồ sơ, lịch lớp, mục tiêu: tệp sao lưu sửa tay hoặc hỏng một phần có thể có sai kiểu (null, chữ ở chỗ số…) làm trang Cài đặt,
-    // Hôm nay vỡ; sai kiểu thì về mặc định (giao-dien-chung-5). Giá trị đúng giữ nguyên.
+    // Đưa các trường hồ sơ/mục tiêu sai kiểu (tệp sao lưu sửa tay hoặc hỏng) về mặc định.
     const num = (x, lo, hi, dflt) => (typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi ? x : dflt);
     st.name = typeof st.name === 'string' ? st.name : d.name;
     st.examDate = typeof st.examDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(st.examDate) ? st.examDate : '';
@@ -420,34 +396,30 @@
     const migrated = migrate(next);
     const before = saveState;
     persist.cancel();
-    if (typeof TA.storage.main.replaceAll === 'function') {
-      // Máy chủ: thay cả CSDL trong một giao dịch (khôi phục sao lưu, dữ liệu mẫu)
-      setSaveState('saving');
-      return TA.storage.main.replaceAll(migrated).then(() => {
-        mutGen += 1;
-        savedGen = mutGen;
-        state = migrated;
-        setSaveState('saved');
-        TA.bus.emit('store:change', { reason: 'replace' });
-      }, (err) => {
-        // report: false: nơi gọi tự báo lỗi (một lần), dữ liệu hiện tại còn nguyên nên không bật nhãn "Lỗi lưu"
-        if (opts.report === false) setSaveState(before === 'error' ? 'error' : mutGen > savedGen ? 'saving' : 'saved');
-        else setSaveState('error', (err && err.userMessage) || 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.');
-        throw err;
-      });
-    }
-    mutGen += 1;
-    state = migrated;
     setSaveState('saving');
-    const p = Promise.resolve(persist.flush());
-    TA.bus.emit('store:change', { reason: 'replace' });
-    return p;
+    let op;
+    try {
+      op = Promise.resolve(typeof TA.storage.main.replaceAll === 'function'
+        ? TA.storage.main.replaceAll(migrated)
+        : TA.storage.main.save(migrated));
+    } catch (err) {
+      op = Promise.reject(err);
+    }
+    return op.then(() => {
+      mutGen += 1;
+      savedGen = mutGen;
+      state = migrated;
+      setSaveState('saved');
+      TA.bus.emit('store:change', { reason: 'replace' });
+    }, (err) => {
+      // report: false: nơi gọi tự báo lỗi (một lần), dữ liệu hiện tại còn nguyên nên không bật nhãn "Lỗi lưu"
+      if (opts.report === false) setSaveState(before === 'error' ? 'error' : mutGen > savedGen ? 'saving' : 'saved');
+      else setSaveState('error', (err && err.userMessage) || 'Không lưu được dữ liệu. Hãy xuất sao lưu ngay.');
+      throw err;
+    });
   }
 
-  /**
-   * Về trạng thái mặc định. opts { sw, backups } chỉ có nghĩa ở chế độ máy chủ (xoá thêm bài Nói & Viết, bản sao lưu;
-   * remote.js resetAll). Trả về phản hồi của máy chủ (hoặc null). Lưu không được thì ném lỗi và giữ nguyên trạng thái trong trang.
-   */
+  /** Về trạng thái mặc định; opts { sw, backups, books, content } chỉ có nghĩa ở chế độ máy chủ. */
   async function reset(opts = {}) {
     const next = defaults();
     const main = TA.storage.main;
@@ -459,6 +431,7 @@
     mutGen += 1;
     savedGen = mutGen;
     state = next;
+    setSaveState('saved');
     TA.bus.emit('store:change', { reason: 'reset' });
     return out;
   }

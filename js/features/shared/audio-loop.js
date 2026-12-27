@@ -1,7 +1,7 @@
 /**
- * Thanh tốc độ (0,75× / 1× / 1,15×) & lặp đoạn âm thanh A–B dùng chung (Chặng P2.4).
+ * Thanh tốc độ (0,75× / 1× / 1,15×) & lặp đoạn âm thanh A–B dùng chung.
  * Chỉ bật ở bài tập (quiz), chép chính tả có tệp cục bộ (dictation) và màn xem lại thi thử (exam?view=review).
- * Tuyệt đối không dùng trong phòng thi Thi thật (Q4).
+ * Không dùng trong phòng thi Thi thật.
  */
 (function (TA) {
   'use strict';

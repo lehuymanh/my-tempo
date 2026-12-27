@@ -1,25 +1,9 @@
 /**
- * Mốc câu (`cues`) của băng nghe suy từ khoảng lặng (docs/luu-tru/ke-hoach-v3.md §C3; lệnh `mock cues` của tools/lib/mock.mjs).
- * Hàm thuần: không đọc đĩa, không nạp mã ứng dụng; nơi gọi đưa vào danh sách khoảng lặng (TA.dictation.silenceBoundaries) và
- * cấu trúc câu của băng (từ TA.exam.items).
- *
- *   speechSegments(silences, duration, opts)         → { segments: [{ start, end }], dropped }  đoạn tiếng giữa các khoảng lặng
- *   expectedCounts(parts, { skip })                  → { unit, question }  số đoạn tiếng cần có theo hai kiểu băng
- *   matchSegments(segments, parts, { skip })         → { ok, pattern, found, expected, cues }
- *   suggestThresholds(silences, duration, parts, …)  → [{ skip, value, from, to, count, pattern }]  ngưỡng cho số đoạn khớp
- *   finalCues(cues)                                  → [{ no, start }]  mốc ghi vào session.json (làm tròn 0,1 s, sớm hơn lúc nói CUE_PAD)
- *
- * Cấu trúc câu: parts = [{ part: '2', units: [{ no: 7, count: 1 }, …] }]. Một "đơn vị" là một màn của phòng thi (Part 1–2: một câu; Part
- * 3–4: ba câu của một đoạn hội thoại, bài nói), `no` là câu đầu của đơn vị (đúng chỗ TA.exam.listeningPlan đặt mốc), `count` là số câu.
- *
- * Quy tắc, không đoán bừa: số đoạn tiếng tìm được phải KHỚP CHÍNH XÁC số cần có thì mới có mốc; lệch thì không có mốc nào.
- *   - kiểu "unit": mỗi đơn vị một đoạn tiếng (Part 1–2 luôn thế: câu hỏi và ba lựa chọn đọc liền, rồi nghỉ 5 giây);
- *   - kiểu "question": mỗi CÂU một đoạn tiếng. Băng ETS Part 3–4 là thế: (đoạn hội thoại + câu 1) nghỉ 8 giây (câu 2) nghỉ 8 giây
- *     (câu 3) nghỉ 8 giây; mốc của đơn vị là đoạn tiếng đầu của nó;
- *   - skip: số đoạn tiếng hướng dẫn (Directions) đứng trước mỗi Part, bỏ qua (mặc định 0: không đoán băng có hướng dẫn hay không).
+ * Suy mốc câu (`cues`) của băng nghe từ khoảng lặng (hàm thuần cho lệnh `mock cues`).
+ * Chỉ xuất mốc khi số đoạn tiếng khớp chính xác cấu trúc đơn vị hoặc từng câu; lệch thì trả rỗng.
  */
 
-export const MIN_SILENCE = 1.5; // giây: khoảng lặng ngắn nhất tách hai câu, hai đoạn (§C3)
+export const MIN_SILENCE = 1.5; // giây: khoảng lặng ngắn nhất tách hai câu, hai đoạn
 export const MIN_SPEECH = 0.3;  // giây: đoạn tiếng ngắn hơn là tiếng lách cách, bỏ
 export const CUE_PAD = 0.2;     // giây: mốc đặt sớm hơn lúc bắt đầu nói, để nghe lại không cụt chữ đầu
 

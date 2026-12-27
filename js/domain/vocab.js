@@ -1,17 +1,4 @@
-/**
- * Từ vựng: thêm/sửa/xoá, nhập nhanh nhiều từ, tìm trùng, loại thẻ, âm thanh và ảnh.
- * Mỗi từ là một thẻ ôn tập chính (trường srs) và tối đa một thẻ thêm (trường cards, xem js/domain/srs.js).
- *
- * Trường do nội dung lớp sở hữu (content-sync ghi đè): audio { us?, uk?, au?, ca? } (đường dẫn trong tai-lieu/),
- * audioCredit, image (đường dẫn trong tai-lieu/), imageCredit, emoji, family [{ word, pos }]; bản 4: ipa2 (phiên âm
- * giọng còn lại), ipa2Source, dict (khối tra từ điển có nhãn nguồn, hình ở dictOf; ADR-005 §1.3).
- * Trường người học sở hữu: imageFile (id tệp ảnh tự thêm trong IndexedDB, TA.storage.files; không bao giờ
- * lưu dữ liệu ảnh trong state), cards (lịch của thẻ thêm).
- * Từ người học tự thêm cũng có thể có ipa2, ipa2Source, dict (panel từ: "Tìm phiên âm", "Tra từ điển"). Thẻ của lớp mang
- * contentDict: true khi dict của nó do nội dung ghi (nguồn bỏ dict thì gỡ); dict không có cờ này là của người học (người học
- * tra trên thẻ của lớp, update gỡ cờ), content-sync giữ nó khi nguồn không có dict.
- * Lõi từ điển (TA.dict, js/domain/dict.js) khi đã nạp: inflections() lấy thêm dạng bất quy tắc thật (analysis → analyses).
- */
+/** Từ vựng: thêm/sửa/xoá, nhập nhanh nhiều từ, tìm trùng, âm thanh và ảnh; media do content-sync sở hữu. */
 (function (TA) {
   'use strict';
 
@@ -779,10 +766,7 @@
     return Object.keys(out).length ? out : null;
   }
 
-  /**
-   * Họ từ để hiện (bảng họ từ) và làm thẻ "Dạng từ": họ từ của tài liệu (family); không có thì họ từ trong khối tra từ điển
-   * (dict.family, liên kết phái sinh của WordNet) với chính từ đó ở đầu (docs/luu-tru/ke-hoach-v3.md §A1: không chép sang family).
-   */
+  /** Họ từ để hiện và làm thẻ "Dạng từ": ưu tiên family của tài liệu, không có thì lấy dict.family (WordNet). */
   function familyFor(item) {
     const own = familyOf(item);
     if (own.length) return own;
