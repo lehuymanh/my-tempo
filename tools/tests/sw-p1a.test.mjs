@@ -550,5 +550,5 @@ test('tĩnh (Q4, Q6, bảo mật): mọi tệp sw*.js không chứa YouTube, raw
 
   // Q4: Phòng thi tĩnh không có animation entrance
   const swCss = fs.readFileSync(path.join(ROOT, 'css/sw.css'), 'utf8');
-  assert.match(swCss, /\.sw-room\.page\s*\{[^}]*animation:\s*none;/);
+  assert.match(swCss, /\.page:has\(>\s*\.sw-room\)\s*\{[^}]*animation:\s*none;/);
 });

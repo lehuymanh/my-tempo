@@ -279,7 +279,7 @@
     const msg = report && TA.content.summarize(report);
     if (!msg) return;
     // Đang thi hoặc phòng Nói & Viết: hoãn thông báo tới khi rời phòng
-    if (document.querySelector('.exam.is-running, .sw-room') || TA.router?.isExamLocked?.()) {
+    if (document.querySelector('.exam.is-running') || document.querySelector('.sw-room') || TA.router?.isExamLocked?.()) {
       setTimeout(() => announceContent(report), 1500);
       return;
     }

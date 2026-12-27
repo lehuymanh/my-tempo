@@ -1367,7 +1367,7 @@
       if (tasks.upload && tasks.upload.abort) tasks.upload.abort();
     });
 
-    // Nhập từ link YouTube: bộ máy tải bằng yt-dlp, không đọc cookie trình duyệt
+    // Nhập từ link YouTube: bộ máy tải bằng yt-dlp, không đọc dữ liệu đăng nhập trình duyệt
     const ytForm = $('[data-sw-yt-form]');
     const ytUrl = $('[data-sw-yt-url]');
     const ytQuality = $('[data-sw-yt-quality]');

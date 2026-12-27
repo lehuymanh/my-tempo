@@ -448,10 +448,13 @@
 
   // --- Ô tra
   function buildPop() {
-    const close = el('button', { type: 'button', class: 'btn btn--ghost btn--icon btn--sm', 'data-mw-close': '', 'aria-label': 'Đóng ô tra', title: 'Đóng (Esc)', html: String(TA.icon('x')) });
+    const close = el('button', { type: 'button', class: 'btn btn--ghost mw-pop__close', 'data-mw-close': '', 'aria-label': 'Đóng từ điển', title: 'Đóng (Esc)' }, [
+      el('span', { class: 'mw-pop__close-icon', 'aria-hidden': 'true', html: String(TA.icon('x', { size: 16 })) }),
+      el('span', { text: 'Đóng' }),
+    ]);
     const head = el('div', { class: 'mw-pop__head' }, [
       el('span', { class: 'mw-pop__icon', html: String(TA.icon('lookup')) }),
-      el('span', { text: 'Tra nhanh Merriam-Webster' }),
+      el('span', { class: 'mw-pop__title', text: 'Tra nhanh Merriam-Webster' }),
       close,
     ]);
     ui.input = el('input', {
@@ -468,7 +471,8 @@
       ui.list,
     ]);
     const note = el('p', { class: 'mw-pop__note', text: 'Mở trang của Merriam-Webster trong một cửa sổ nhỏ riêng, cần có mạng. Chỉ từ bạn tra được gửi đi. Enter để tra, Esc để đóng.' });
-    ui.pop = el('div', { class: 'mw-ui mw-pop', id: 'mw-pop', role: 'dialog', 'aria-label': 'Tra nhanh Merriam-Webster', hidden: '' }, [head, ui.form, ui.msg, ui.recent, note]);
+    const body = el('div', { class: 'mw-pop__body' }, [ui.form, ui.msg, ui.recent, note]);
+    ui.pop = el('div', { class: 'mw-ui mw-pop', id: 'mw-pop', role: 'dialog', 'aria-label': 'Tra nhanh Merriam-Webster', hidden: '' }, [head, body]);
 
     ui.form.addEventListener('submit', (e) => { e.preventDefault(); lookupFromBox(ui.input.value); });
     ui.input.addEventListener('input', hideMsg);

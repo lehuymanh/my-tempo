@@ -462,3 +462,20 @@ test('linh-vat: UI có Web Audio + fallback, chayHanhDong, 5 nút ở menu/Cài 
   assert.match(css, /\.linh-vat \.ech\[data-s="snooze"\] \.che/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
 });
+
+test('linh-vat: review fixes — tmAct thu dọn khi tĩnh, kiểm ui.on trước âm thanh, chặn cam/bay/lay-da, ngu thử không khoá P.ngoi, nguGat đặt act ngu', () => {
+  const ui = bo(read('js/features/linh-vat.js'));
+  const chay = ui.slice(ui.indexOf('function chayHanhDong('), ui.indexOf('function batDauNhay('));
+  const idxOn = chay.indexOf('if (!ui.on) return false;');
+  const idxAm = chay.indexOf('amThanh.phatHanhDong');
+  assert.ok(idxOn >= 0 && idxAm > idxOn, 'kiểm !ui.on trước khi phát âm thanh');
+  assert.match(chay, /P\.viec === 'cam' \|\| P\.viec === 'bay' \|\| P\.viec === 'lay-da'/, 'chặn chayHanhDong khi đang kéo/bay/lấy đà');
+  assert.doesNotMatch(chay, /P\.ngoi\s*=\s*true/, 'xem thử ngủ trong chayHanhDong không khoá cứng P.ngoi = true');
+  assert.match(chay, /clearTimeout\(tmAct\)/, 'chayHanhDong huỷ tmAct cũ');
+  assert.match(thanHam(ui, 'an'), /clearTimeout\(tmAct\)/, 'an() huỷ tmAct');
+  assert.match(thanHam(ui, 'onDown'), /clearTimeout\(tmAct\)/, 'onDown() huỷ tmAct');
+  assert.match(thanHam(ui, 'hanhDong'), /clearTimeout\(tmAct\)/, 'hanhDong() huỷ tmAct');
+  const ket = ui.slice(ui.indexOf('function henKetThuc('), ui.indexOf('function chayHanhDong('));
+  assert.match(ket, /datAct\(ui\.choi,.*dang\(/s, 'henKetThuc trả act và dáng về nghỉ');
+  assert.match(thanHam(ui, 'nguGat'), /datAct\(ui\.choi,\s*'ngu'\)/, 'nguGat đặt act ngu để không vừa ngủ vừa nhún với chấm nhạc');
+});

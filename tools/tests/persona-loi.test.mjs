@@ -73,6 +73,7 @@ function loadServerTab(server, { storage = makeStorage() } = {}) {
     if (server.offline) throw new TypeError('Failed to fetch');
     if (u === '/' && method === 'HEAD') { if (!server.blockReauth) server.cookie = true; return resp(200, null); }
     if (u.startsWith('/api/') && !server.cookie) return resp(401, { ok: false, error: 'thiếu mã thông báo: tải lại trang' });
+    if (u === '/api/health') return resp(200, { ok: true, rev: server.rev, empty: !server.state });
     if (u === '/api/state') return server.state ? resp(200, server.state, { 'X-Rev': String(server.rev) }) : resp(200, { empty: true }, { 'X-Rev': String(server.rev) });
     if (u === '/api/import') { server.state = body.data; server.rev += 1; return resp(200, { ok: true, rev: server.rev }); }
     if (u === '/api/tx') {

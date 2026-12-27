@@ -725,8 +725,8 @@ test('Ô tra: Enter tra và đóng, từ không hợp lệ báo ngay trong ô (r
   fab.click();
   u.pop.querySelectorAll('[data-mw-close]')[0].click();
   assert.equal(a.TA.mw.isOpen(), false);
-  // Ô tra không nằm trong form nào của trang khác; nút Đóng có tên
-  assert.equal(u.pop.querySelectorAll('[data-mw-close]')[0].getAttribute('aria-label'), 'Đóng ô tra');
+  // Ô tra không nằm trong form nào của trang khác; nút Đóng có tên rõ ràng
+  assert.equal(u.pop.querySelectorAll('[data-mw-close]')[0].getAttribute('aria-label'), 'Đóng từ điển');
 });
 
 test('Ô tra: từ tra gần đây (tối đa 6 hiện, 8 giữ, không phân biệt hoa thường), bấm tra lại, Xoá; ô nằm dưới nút khi nút ở nửa trên', () => {
@@ -1226,6 +1226,10 @@ test('css/mw.css: màu chỉ lấy từ biến của tokens.css, lớp z-index t
   assert.ok(px(/\.mw-fab \{[^}]*width: (\d+)px/) >= 24 && px(/\.mw-fab \{[^}]*height: (\d+)px/) >= 24);
   assert.ok(px(/\.mw-sel \{[^}]*width: (\d+)px/) >= 24);
   assert.ok(px(/\.mw-chip \{[^}]*min-height: (\d+)px/) >= 24);
+  assert.ok(px(/\.mw-pop__close \{[^}]*min-width: (\d+)px/) >= 36 && px(/\.mw-pop__close \{[^}]*min-height: (\d+)px/) >= 36, 'nút đóng từ điển ≥ 36×36 px');
+  assert.match(src, /\.mw-pop \{[^}]*width: min\(540px, calc\(100vw - 32px\)\)/, 'độ rộng đọc thoải mái trên desktop và gọn trên mobile');
+  assert.match(src, /\.mw-pop \{[^}]*max-height: min\(74dvh, 620px\)/, 'chiều cao tối đa hợp lý');
+  assert.match(src, /\.mw-pop__head \{[^}]*position: sticky;/, 'đầu cửa sổ + nút đóng neo sticky khi cuộn');
   assert.ok(px(/@media \(pointer: coarse\), \(any-pointer: coarse\) \{\s*\.mw-fab \{ width: (\d+)px/) >= 44, 'nút nổi ≥ 44 px trên màn cảm ứng');
   assert.match(src, /@media \(pointer: coarse\), \(any-pointer: coarse\) \{[\s\S]*?\.mw-sel \{ width: 44px; height: 44px; \}/, 'biểu tượng ≥ 44 px trên màn cảm ứng');
   // Ẩn khi in; giảm chuyển động; thuộc tính hidden thắng display

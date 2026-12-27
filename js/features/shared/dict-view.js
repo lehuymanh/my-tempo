@@ -263,7 +263,7 @@
         <span class="spacer"></span>
         ${mwButton(word)}
         ${online ? html`<button type="button" class="btn btn--sm" data-dict-online title="Tra Wiktionary, vi.wiktionary, Datamuse (gửi từ tiếng Anh này ra mạng)">Tra trực tuyến</button>` : ''}
-        <button type="button" class="btn btn--ghost btn--icon btn--sm" data-dict-close aria-label="Đóng kết quả tra từ điển" title="Đóng">${TA.icon('x')}</button>
+        <button type="button" class="btn btn--ghost dict-entry__close" data-dict-close aria-label="Đóng từ điển" title="Đóng">${TA.icon('x', { size: 16 })}<span>Đóng</span></button>
       </div>`;
     if (!d && !learner && !sessionEx.length) {
       return html`<section class="dict-entry" aria-label="Kết quả tra từ điển">${head}

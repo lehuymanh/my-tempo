@@ -109,5 +109,5 @@ test('giao diện: lựa chọn khớp máy chủ, hỏi đồng ý trước khi
   assert.deepEqual(keys('NEEDS').sort(), Object.keys(NEEDS).sort());
   assert.deepEqual(keys('LEVELS').sort(), Object.keys(LEVELS).sort());
   assert.ok(ui.indexOf('findConsent === true') < ui.indexOf("call('/api/ai-tim', {"));
-  assert.match(ui, /href="\$\{x\.url\}" target="_blank" rel="noopener noreferrer"/);
+  assert.match(ui, /href="\$\{TA\.util\.safeUrl\(x\.url\)\}" target="_blank" rel="noopener noreferrer"/);
 });

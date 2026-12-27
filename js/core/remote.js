@@ -799,8 +799,9 @@
         headers: { 'X-Nhip': '1', 'Content-Type': type, 'X-File-Name': encodeURIComponent(name), 'X-Added-At': meta.addedAt || '' },
       }, 'lưu tệp', true);
     },
-    async get(id) {
+    async get(id, retried = false) {
       const r = await fetch(`/api/files/${encodeURIComponent(id)}`, { credentials: 'same-origin' });
+      if (r.status === 401 && !retried && await reauth()) return files.get(id, true);
       if (!r.ok) return null;
       const blob = await r.blob();
       let name = id;
@@ -819,8 +820,8 @@
     },
     /** Tải từng blob về; chỉ cần siêu dữ liệu thì dùng list(). */
     async all() {
-      const r = await fetch('/api/files', { credentials: 'same-origin' });
-      if (!r.ok) return [];
+      let r;
+      try { r = await fileReq('/api/files', {}, 'liệt kê tệp'); } catch { return []; }
       const list = await r.json();
       const out = [];
       for (const m of list) { const f = await files.get(m.id); if (f) out.push({ ...m, blob: f.blob }); }

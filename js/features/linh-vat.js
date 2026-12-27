@@ -93,6 +93,7 @@
   let tm = 0;
   let tmNgu = 0;
   let tmNguBuoc = 0;       // nhịp chuyển sleep -> snooze của hành động Ngủ trưa
+  let tmAct = 0;           // thu dọn dáng/act khi đang ngồi yên hoặc xem thử ngủ
   let tmKiem = 0;
   let tmDem = 0;
   let truoc = 0;
@@ -367,7 +368,7 @@
     if (!P.ngoi) return;
     tmNgu = setTimeout(() => {
       tmNgu = 0;
-      if (ui.on && P.ngoi && P.viec === 'dung') { P.ngu = true; dang('sleep'); }
+      if (ui.on && P.ngoi && P.viec === 'dung') { P.ngu = true; datAct(ui.choi, 'ngu'); dang('sleep'); }
     }, DAT_NGU_MS);
   }
 
@@ -384,12 +385,32 @@
     chayHanhDong(act, { keu: false, tuDong: true });
   }
 
+  /** Thu dọn dáng/act sau thời lượng hành động khi đang ở chế độ tĩnh (hoặc khi xem thử hành động Ngủ trưa). */
+  function henKetThuc(ms, { xoaNgu = false } = {}) {
+    clearTimeout(tmAct);
+    tmAct = 0;
+    if (xoaNgu || tinh()) {
+      tmAct = setTimeout(() => {
+        tmAct = 0;
+        if (!ui.on || P.viec !== 'dung') return;
+        if (xoaNgu) P.ngu = false;
+        datAct(ui.choi, P.ngu ? 'ngu' : '');
+        dang(P.ngu ? 'sleep' : 'idle');
+        if (xoaNgu && !tinh()) hen(900);
+      }, ms);
+    } else {
+      hen(ms);
+    }
+  }
+
   /** Chạy một trong 5 hành động trên linh vật đang hiện; âm thanh chỉ phát khi người dùng chủ động gọi. */
   function chayHanhDong(id, { keu: coKeu = true, tuDong = false } = {}) {
     if (!LV.hanhDongOf(id)) return false;
-    if (coKeu && !tuDong) amThanh.phatHanhDong(cai().con, id);
     if (!ui.on) return false;
+    if (P.viec === 'cam' || P.viec === 'bay' || P.viec === 'lay-da') return false;
+    if (coKeu && !tuDong) amThanh.phatHanhDong(cai().con, id);
     clearTimeout(tmNguBuoc); tmNguBuoc = 0;
+    clearTimeout(tmAct); tmAct = 0;
     clearTimeout(tm); tm = 0;
     if (id === 'dao') {
       P.ngu = false;
@@ -416,7 +437,7 @@
         }
       }
       dang('hop');
-      hen(1100);
+      henKetThuc(1100);
       return true;
     }
     if (P.viec === 'di') P.viec = 'dung';
@@ -424,17 +445,17 @@
       P.ngu = false;
       dang('ring');
       datAct(ui.choi, 'bieu-dien');
-      hen(tuDong ? 3400 : 3800);
+      henKetThuc(tuDong ? 3400 : 3800);
     } else if (id === 'mung') {
       P.ngu = false;
       dang('cheer');
       datAct(ui.choi, 'mung');
-      hen(2100);
+      henKetThuc(2100);
     } else if (id === 'dua') {
       P.ngu = false;
       dang('idle');
       datAct(ui.choi, 'dua');
-      hen(2000);
+      henKetThuc(2000);
     } else {
       P.ngu = true;
       dang('sleep');
@@ -444,7 +465,7 @@
         if (ui.on && P.ngu && P.viec === 'dung') dang('snooze');
       }, 2200);
       if (tuDong) hen(6200);
-      else { P.ngoi = true; clearTimeout(tmNgu); tmNgu = 0; }
+      else henKetThuc(6000, { xoaNgu: true });
     }
     return true;
   }
@@ -714,6 +735,7 @@
     dongMenu();
     // Đang đi thì đứng lại dưới ngón tay: chạm giữ 560 ms mà con vật bỏ đi thì menu mở sai chỗ và click giả rơi vào trang
     clearTimeout(tm); tm = 0;
+    clearTimeout(tmAct); tmAct = 0;
     if (P.viec === 'di') { P.viec = 'dung'; dang('idle'); }
     try { ui.bat.setPointerCapture(e.pointerId); } catch { /* bỏ qua */ }
     keo = { id: e.pointerId, x: e.clientX, y: e.clientY, px: P.x, py: P.y, lx: e.clientX, ly: e.clientY, t: performance.now(), vx: 0, vy: 0, cam: false, menu: false };
@@ -730,6 +752,7 @@
       keo.cam = true;
       clearTimeout(keo.lau);
       clearTimeout(tm); tm = 0;
+      clearTimeout(tmAct); tmAct = 0;
       clearTimeout(tmNgu); tmNgu = 0;
       clearTimeout(tmNguBuoc); tmNguBuoc = 0;
       P.viec = 'cam'; P.gt = 0; P.vgoc = 0; P.ngu = false; P.the = null; P.meps = null;
@@ -867,6 +890,7 @@
   function hanhDong(id) {
     const c = cai();
     const con = LV.conOf(c.con);
+    clearTimeout(tmAct); tmAct = 0;
     if (id === 'ngoi') {
       P.ngoi = !P.ngoi;
       P.ngu = false;
@@ -927,6 +951,7 @@
     ui.on = false;
     clearTimeout(tmKiem); tmKiem = 0;
     clearTimeout(tm); tm = 0;
+    clearTimeout(tmAct); tmAct = 0;
     clearTimeout(tmNgu); tmNgu = 0;
     clearTimeout(tmNguBuoc); tmNguBuoc = 0;
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
