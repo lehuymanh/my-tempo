@@ -1,8 +1,6 @@
 /**
- * Bộ phân tích phụ đề TA.subtitles (js/domain/subtitles.js, docs/luu-tru/ke-hoach-v3.md §B2): bảng mã, từng định dạng, nhận dạng,
- * dọn cue (cuộn của YouTube, chồng lấn, thẻ âm thanh, người nói), tách câu, nhóm, độ khó, dán lời thoại, WebVTT.
- * Nạp qua tools/lib/domain-loader.mjs như lệnh CLI và MCP (cùng một mã với ứng dụng). Fixture tự soạn, không chép phụ đề thật,
- * không tải gì từ mạng.
+ * Bộ phân tích phụ đề TA.subtitles (js/domain/subtitles.js): bảng mã, từng định dạng, nhận dạng, dọn cue,
+ * tách câu, nhóm, độ khó, dán lời thoại, WebVTT. Nạp qua tools/lib/domain-loader.mjs.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -842,4 +840,32 @@ test('json3: 1 cue không dấu câu nhưng có khoảng nghỉ giữa 2 từ > 
   assert.equal(segs.length, 2, `Kỳ vọng tách thành 2 câu theo khoảng nghỉ giữa từ, nhận ${JSON.stringify(segs)}`);
   assert.equal(segs[0].text, 'Welcome everyone here');
   assert.equal(segs[1].text, 'Now let us begin');
+});
+
+test('refine: dung sai mềm tôn trọng dấu kết câu (20/21, 40 = 18+22) và tách câu dài theo khoảng nghỉ/dấu câu cân đối', () => {
+  const s21 = 'The regional sales manager announced yesterday that our new branch office near the central station will open next Monday morning.';
+  const keep21 = seg({ format: 'srt', text: `1\n00:00:00,000 --> 00:00:08,000\n${s21}\n` }, { maxWords: 20 });
+  assert.equal(keep21.length, 1);
+  assert.equal(keep21[0].text, s21);
+
+  const a18 = 'Our engineering team finished reviewing the technical specifications for the updated mobile application earlier this morning before lunch.';
+  const b22 = 'After speaking carefully with all department heads about staffing needs and budget limits, the director finally decided to postpone the launch date.';
+  const two = seg({ format: 'srt', text: `1\n00:00:00,000 --> 00:00:07,000\n${a18}\n\n2\n00:00:07,100 --> 00:00:16,000\n${b22}\n` }, { maxWords: 20 });
+  assert.deepEqual(two.map((x) => x.text), [a18, b22]);
+
+  // Khoảng nghỉ dài giữa từ trong cùng cue (json3) được ưu tiên khi phải cắt câu vượt ngưỡng mềm
+  const words = [
+    'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen',
+    'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twentyone', 'twentytwo', 'twentythree', 'twentyfour', 'twentyfive', 'twentysix',
+  ];
+  const j = JSON.stringify({
+    events: [{
+      tStartMs: 0, dDurationMs: 11000,
+      segs: words.map((w, i) => ({ utf8: (i ? ' ' : '') + w, tOffsetMs: i * 350 + (i >= 13 ? 800 : 0) })),
+    }],
+  });
+  const pauseSplit = plain(S.toSentences(S.clean(S.parse(j, 'json3')), { maxWords: 20, gapBreak: 1.0 }));
+  assert.equal(pauseSplit.length, 2);
+  assert.equal(pauseSplit[0].text.split(' ').length, 13);
+  assert.equal(pauseSplit[1].text.split(' ').length, 13);
 });

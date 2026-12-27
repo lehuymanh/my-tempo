@@ -1,36 +1,35 @@
 /**
- * Lõi chép chính tả (docs/luu-tru/ke-hoach-v3.md §B1): hàm thuần, không đụng DOM, kho dữ liệu hay mạng.
- * Trang chép (js/features/dictation.js), tab "Chép chính tả" của buổi học và lệnh `node tools/content.mjs dictation`
- * (tools/lib/dictation.mjs nạp CHÍNH tệp này qua tools/lib/domain-loader.mjs) dùng chung một mã: sửa ở đây là sửa cả ba.
+ * Lõi chép chính tả: hàm thuần, không đụng DOM, kho dữ liệu hay mạng.
+ * Dùng chung cho trang chép (js/features/dictation.js), tab buổi học và CLI (tools/lib/dictation.mjs).
  * Bản ghi bài chép và tiến độ: js/domain/dictations.js (TA.dictations).
  *
- *   normalize(text, { detail })          → ['i', 'am', …]; detail: [{ t, w, n?, alt? }] (w: chỉ số từ hiển thị, n: số từ gộp)
+ *   normalize(text, { detail })          → ['i', 'am', …]; detail: [{ t, w, n?, alt?, cliticS? }]
  *   words(text)                          → từ hiển thị (giữ dấu câu), cùng chỉ số w với normalize
  *   alignWords(ref, typed)               → [{ op: 'ok' | 'sub' | 'del' | 'ins' | 'typo', ref, typed, i, w, n, tw }]
+ *   alignFirstMode(refWords, typed)      → so khớp chế độ chữ cái đầu (hỗ trợ co rút 2 chiều)
  *   score(ops)                           → { total, correct, typo, missing, extra, wrong, wer, ratio }
  *   compare(text, typed, { mode, ratio, seed }) → { ops, score, marks, extras, blanks }  (mode 'full' | 'first' | 'cloze')
  *   splitSentences(text)                 → [{ text, speaker?, flags?, unit }]
  *   segmentsFromTranscript(t, { duration, start, end, pad }) → [{ i, start, end, text, speaker?, confidence }]
+ *   softWordLimit(maxWords)              → giới hạn từ mềm khi câu sắp kết thúc
  *   silenceBoundaries(samples, sampleRate, { win, minSilence, threshold }) → [{ start, end, dur, mid }] (+ .threshold dBFS)
  *   fitBoundaries(silences, sentences, duration) → [{ start, end, confidence, flag }]
  *   refineSegments(segments, silences, { duration }) → câu mới (mốc theo khoảng lặng)
  *   hintsFor(segment, level)             → { level, words, mask, slow?, reveal? }
  *   maskForMode(segment, mode, ratio, seed) → { mode, blanks, display, answers }
- *   schedule(queue, idx, ratio, rand)    → { queue, requeued, at } (câu sai quay lại sau 3–5 câu)
+ *   schedule(queue, idx, ratio, rand)    → { queue, requeued, at }
  *   sourcesFromExercise(ex)              → nguồn tạo bài chép từ bài nghe có âm thanh và lời thoại
  *   progressOf(rec), effective(rec, seg), errorClass(mark, first), signature(audio, texts)
  *
- * Chấm theo công thức chuẩn hoá của Whisper (EnglishTextNormalizer) và jiwer: chữ thường, bỏ dấu câu, co rút chấp nhận
- * cả hai dạng, số viết chữ = chữ số, chính tả Anh = Mỹ, bỏ từ đệm; so từng từ bằng Levenshtein theo từ có truy vết.
- * Câu đến lượt ôn theo ngày: TA.dictations.dueSegments (js/domain/dictations.js).
+ * Chuẩn hoá theo kiểu Whisper/jiwer: chữ thường, bỏ dấu câu, co rút 2 chiều, số chữ = chữ số, Anh = Mỹ, bỏ từ đệm.
  */
 (function (TA) {
   'use strict';
 
-  // ---------- Tham số (docs/luu-tru/ke-hoach-v3.md §B2: stable-ts, subs2srs, Whisper) ----------
+  // ---------- Tham số ----------
   const PARAMS = Object.freeze({
-    GAP_BREAK: 1.0,        // giây: hai cue cách nhau hơn mức này thì ngắt câu (B2, phụ đề)
-    MAX_DUR: 12,           // giây: câu dài hơn thì tách ở dấu phẩy, liên từ (B2)
+    GAP_BREAK: 1.0,        // giây: hai cue cách nhau hơn mức này thì ngắt câu
+    MAX_DUR: 12,           // giây: câu dài hơn thì tách ở dấu phẩy, liên từ
     MAX_WORDS: 25,         // từ: câu nhiều hơn thì tách ở dấu phẩy, liên từ
     MIN_WORDS: 3,          // từ: câu ít hơn thì gộp với câu kề cùng lượt nói
     MIN_CLAUSE_CHARS: 50,  // ký tự: mỗi phần khi tách câu dài
@@ -40,37 +39,61 @@
     PASS: 0.95,            // tỉ lệ từ đúng coi là chép đúng câu
     LOW: 0.8,              // dưới mức này: câu quay lại hôm sau; 0,8–0,95: sau 3 ngày
   });
+  const softWordLimit = (maxWords) => Math.min(40, maxWords + Math.max(3, Math.round(maxWords * 0.2)));
 
   // ---------- Bảng chuẩn hoá ----------
   const IS_HAS = Object.freeze({ t: 'is', alt: ['has'] });
   const WOULD_HAD = Object.freeze({ t: 'would', alt: ['had'] });
+  const WOULD_HAD_DID = Object.freeze({ t: 'would', alt: ['had', 'did'] });
 
   /** Co rút (chữ thường, dấu nháy thẳng) → các từ đầy đủ; 's, 'd nhiều nghĩa mang alt. */
   const CONTRACTIONS = {
     "won't": ['will', 'not'], "can't": ['can', 'not'], cannot: ['can', 'not'], "shan't": ['shall', 'not'],
     "ain't": [{ t: 'is', alt: ['am', 'are', 'has', 'have'] }, 'not'],
     "let's": ['let', 'us'], "y'all": ['you', 'all'], "i'm": ['i', 'am'], "ma'am": ['madam'],
+    "ne'er": ['never'], "e'er": ['ever'], "o'er": ['over'],
     gonna: ['going', 'to'], wanna: ['want', 'to'], gotta: ['got', 'to'], kinda: ['kind', 'of'], sorta: ['sort', 'of'],
     lemme: ['let', 'me'], gimme: ['give', 'me'], dunno: ['do', 'not', 'know'], alright: ['all', 'right'],
+    "c'mon": ['come', 'on'], cmon: ['come', 'on'], cuz: ['because'],
+    outta: ['out', 'of'], lotsa: ['lots', 'of'], lotta: ['lot', 'of'], cuppa: ['cup', 'of'],
+    coulda: ['could', 'have'], woulda: ['would', 'have'], shoulda: ['should', 'have'], musta: ['must', 'have'], mighta: ['might', 'have'],
+    hafta: ['have', 'to'], hasta: ['has', 'to'], oughta: ['ought', 'to'], tryna: ['trying', 'to'],
+    gotcha: ['got', 'you'], betcha: ['bet', 'you'], whatcha: ['what', 'are', 'you'], dontcha: ['do', 'not', 'you'],
+    "i'ma": ['i', 'am', 'going', 'to'], imma: ['i', 'am', 'going', 'to'],
+    "y'know": ['you', 'know'], "d'you": ['do', 'you'], "let'em": ['let', 'them'],
   };
   for (const p of ['it', 'he', 'she', 'that', 'what', 'there', 'here', 'who', 'where', 'how', 'when', 'why']) CONTRACTIONS[`${p}'s`] = [p, IS_HAS];
-  for (const p of ['i', 'you', 'he', 'she', 'it', 'we', 'they', 'that', 'there', 'who', 'what']) CONTRACTIONS[`${p}'ll`] = [p, 'will'];
-  for (const p of ['i', 'you', 'we', 'they', 'who', 'could', 'would', 'should', 'might', 'must']) CONTRACTIONS[`${p}'ve`] = [p, 'have'];
+  for (const p of ['i', 'you', 'he', 'she', 'it', 'we', 'they', 'that', 'there', 'who', 'what', 'this', 'here', 'where', 'when', 'how']) CONTRACTIONS[`${p}'ll`] = [p, 'will'];
+  for (const p of ['i', 'you', 'we', 'they', 'who', 'could', 'would', 'should', 'might', 'must', 'there', 'what', 'where', 'when', 'how', 'why']) CONTRACTIONS[`${p}'ve`] = [p, 'have'];
   for (const p of ['i', 'you', 'he', 'she', 'it', 'we', 'they', 'that', 'there', 'who']) CONTRACTIONS[`${p}'d`] = [p, WOULD_HAD];
-  for (const p of ['you', 'we', 'they', 'who', 'what', 'there']) CONTRACTIONS[`${p}'re`] = [p, 'are'];
-  for (const v of ['is', 'are', 'was', 'were', 'do', 'does', 'did', 'have', 'has', 'had', 'would', 'could', 'should', 'must', 'need', 'might']) {
+  for (const p of ['how', 'what', 'where', 'who', 'why', 'when']) CONTRACTIONS[`${p}'d`] = [p, WOULD_HAD_DID];
+  for (const p of ['you', 'we', 'they', 'who', 'what', 'there', 'where', 'when', 'how', 'why', 'that']) CONTRACTIONS[`${p}'re`] = [p, 'are'];
+  for (const v of ['is', 'are', 'was', 'were', 'do', 'does', 'did', 'have', 'has', 'had', 'would', 'could', 'should', 'must', 'need', 'might', 'ought', 'dare', 'may', 'used']) {
     CONTRACTIONS[`${v}n't`] = [v, 'not'];
   }
-  /** Tha bỏ dấu nháy đơn cho dạng rút gọn KHÔNG mơ hồ (KHÔNG bao gồm its, well, ill, were, hell, shed, shell, wed, id). */
+  /** Co rút bắt đầu bằng dấu nháy đơn: kiểm trước khi cắt dấu nháy đầu từ. */
+  const LEADING_APOS = {
+    "'cause": ['because'], "'til": ['until'], "'em": ['them'], "'bout": ['about'], "'round": ['around'],
+    "'tis": ['it', 'is'], "'twas": ['it', 'was'],
+  };
+  /** Tha bỏ dấu nháy đơn cho dạng rút gọn KHÔNG mơ hồ (tránh từ thật: its, well, ill, were, hell, shed, shell, wed, id). */
   for (const [plain, ap] of [
     ['dont', "don't"], ['cant', "can't"], ['wont', "won't"], ['im', "i'm"],
     ['didnt', "didn't"], ['doesnt', "doesn't"], ['isnt', "isn't"], ['arent', "aren't"],
     ['wasnt', "wasn't"], ['werent', "weren't"], ['hasnt', "hasn't"], ['havent', "haven't"],
     ['hadnt', "hadn't"], ['wouldnt', "wouldn't"], ['couldnt', "couldn't"], ['shouldnt', "shouldn't"],
-    ['thats', "that's"], ['theres', "there's"], ['whats', "what's"],
-    ['youre', "you're"], ['youve', "you've"], ['youll', "you'll"],
-    ['theyre', "they're"], ['theyve', "they've"], ['theyll', "they'll"],
-    ['weve', "we've"], ['hes', "he's"], ['shes', "she's"], ['whos', "who's"], ['lets', "let's"],
+    ['mustnt', "mustn't"], ['neednt', "needn't"], ['mightnt', "mightn't"], ['oughtnt', "oughtn't"], ['darent', "daren't"],
+    ['aint', "ain't"], ['shant', "shan't"],
+    ['thats', "that's"], ['theres', "there's"], ['whats', "what's"], ['heres', "here's"],
+    ['wheres', "where's"], ['whens', "when's"], ['whys', "why's"], ['hows', "how's"],
+    ['youre', "you're"], ['youve', "you've"], ['youll', "you'll"], ['youd', "you'd"],
+    ['theyre', "they're"], ['theyve', "they've"], ['theyll', "they'll"], ['theyd', "they'd"],
+    ['weve', "we've"], ['ive', "i've"], ['hed', "he'd"], ['whod', "who'd"], ['thatd', "that'd"], ['thered', "there'd"],
+    ['whatd', "what'd"], ['whered', "where'd"], ['whend', "when'd"], ['howd', "how'd"], ['whyd', "why'd"],
+    ['itll', "it'll"], ['thatll', "that'll"], ['therell', "there'll"], ['wholl', "who'll"], ['whatll', "what'll"],
+    ['couldve', "could've"], ['wouldve', "would've"], ['shouldve', "should've"], ['mightve', "might've"], ['mustve', "must've"], ['whove', "who've"],
+    ['therere', "there're"], ['whatre', "what're"], ['wherere', "where're"],
+    ['hes', "he's"], ['shes', "she's"], ['whos', "who's"], ['lets', "let's"], ['yall', "y'all"], ['maam', "ma'am"],
   ]) {
     CONTRACTIONS[plain] = CONTRACTIONS[ap];
   }
@@ -209,7 +232,7 @@
   /** Bỏ định dạng Markdown, thẻ HTML; nháy cong → nháy thẳng; gạch ngang trong từ → '-'. */
   function cleanMarkup(text) {
     return String(text ?? '').normalize('NFC')
-      .replace(/[‘’ʼ`´]/g, "'")
+      .replace(/[‘’ʼ`´\u2032\uFF07]/g, "'")
       .replace(/[“”„«»]/g, '"')
       .replace(/(\p{L})[‐‑‒–−](\p{L})/gu, '$1-$2')
       .replace(/…/g, '...')
@@ -245,17 +268,24 @@
     if (m) return [...expand(m[1]), asTok({ ll: 'will', ve: 'have', re: 'are', m: 'am', d: WOULD_HAD }[m[2]])];   // I'd've = I would have
     m = w.match(/^(.+)'s$/);
     if (m && S_STEMS.has(m[1])) return [{ t: m[1] }, asTok(IS_HAS)];
-    return [{ t: w.replace(/'/g, '') }];   // sở hữu cách và dạng khác: chỉ bỏ dấu nháy (Daniel's = Daniels)
+    if (m && !m[1].includes("'")) return [{ t: `${m[1]}s`, cliticS: m[1] }];   // giữ 'daniels' cho sở hữu cách, lưu cliticS để so khớp is/has
+    return [{ t: w.replace(/'/g, '') }];
   }
 
   const numStr = (s) => String(s).replace(/,/g, '');
+  const leadingAposOf = (raw) => {
+    const k = raw.replace(/'+$/g, '');
+    return Object.prototype.hasOwnProperty.call(LEADING_APOS, k) ? LEADING_APOS[k] : null;
+  };
 
   /** Một từ hiển thị → các từ chuẩn hoá (chưa gộp số, chưa đổi Anh → Mỹ). */
   function piecesOf(chunk) {
     if (/^\(\s*[A-Da-d]\s*\)[.:]?$/.test(chunk)) return [];          // nhãn lựa chọn (A)–(D) của Part 1–2: không phải lời
-    const s = chunk.toLowerCase()
-      .replace(/^[^\p{L}\p{N}$£€&']+/u, '').replace(/[^\p{L}\p{N}%&']+$/u, '')
-      .replace(/^'+|'+$/g, '');
+    const rawS = chunk.toLowerCase()
+      .replace(/^[^\p{L}\p{N}$£€&']+/u, '').replace(/[^\p{L}\p{N}%&']+$/u, '');
+    const leadHit = leadingAposOf(rawS);
+    if (leadHit) return leadHit.map(asTok);
+    const s = rawS.replace(/^'+|'+$/g, '');
     if (!s) return [];
     if (s === '&') return [{ t: 'and' }];
     let m = s.match(/^([$£€])(\d[\d,]*(?:\.\d+)?)$/);
@@ -283,7 +313,10 @@
           continue;
         }
       }
-      part = part.replace(/[^\p{L}\p{N}'.&]/gu, '').replace(/(?<!\d)\.|\.(?!\d)/g, '').replace(/^'+|'+$/g, '');
+      part = part.replace(/[^\p{L}\p{N}'.&]/gu, '').replace(/(?<!\d)\.|\.(?!\d)/g, '');
+      const partLead = leadingAposOf(part);
+      if (partLead) { out.push(...partLead.map(asTok)); continue; }
+      part = part.replace(/^'+|'+$/g, '');
       if (!part) continue;
       if (part.includes('&')) {
         part.split('&').forEach((x, k) => { if (k) out.push({ t: 'and' }); if (x) out.push(...expand(x)); });
@@ -381,6 +414,7 @@
       const tok = { t, w: x.w };
       if (x.n > 1) tok.n = x.n;
       if (x.alt) tok.alt = x.alt.map((a) => BRIT_AM[a] || a);
+      if (x.cliticS) tok.cliticS = x.cliticS;
       res.push(tok);
     }
     return res;
@@ -505,11 +539,47 @@
     for (let i = n, j = m; i > 0 || j > 0;) {
       const b = i > 0 && j > 0 ? back[i * W + j] : i > 0 ? 1 : 2;
       if (b === 0) {
-        ops.push(op(['ok', 'typo', 'sub'][kindOf(i - 1, j - 1)], R[i - 1], T[j - 1], i - 1));
+        ops.push({ ...op(['ok', 'typo', 'sub'][kindOf(i - 1, j - 1)], R[i - 1], T[j - 1], i - 1), j: j - 1 });
         i -= 1; j -= 1;
       } else if (b === 1) { ops.push(op('del', R[i - 1], null, i - 1)); i -= 1; } else { ops.push({ ...op('ins', null, T[j - 1], i), j: j - 1 }); j -= 1; }
     }
-    return relaxOclock(reconcileDigits(ops.reverse()), R, T);
+    return relaxOclock(reconcileCliticS(reconcileDigits(ops.reverse()), R, T), R, T);
+  }
+
+  /**
+   * Hợp nhất `<stem>'s` ↔ `<stem> is|has` ở cả 2 chiều (ref↔typed) mà không phá sở hữu cách (`Daniel's` ↔ `Daniels`).
+   * Lưu ý `it's` thuộc `S_STEMS` nên không mang `cliticS` và `"its"` vẫn không khớp `"it's"`.
+   */
+  function reconcileCliticS(ops, R, T) {
+    const out = [];
+    const isAux = (tok) => tok && (tok.t === 'is' || tok.t === 'has');
+    for (let k = 0; k < ops.length;) {
+      if (ops[k].op === 'ok') { out.push(ops[k]); k += 1; continue; }
+      let matched = false;
+      for (const len of [2, 3]) {
+        if (k + len > ops.length) continue;
+        const win = ops.slice(k, k + len);
+        if (win.some((o) => o.op === 'ok')) continue;
+        const rOps = win.filter((o) => o.op !== 'ins');
+        const tOps = win.filter((o) => o.op !== 'del');
+        if (rOps.length === 1 && tOps.length === 2) {
+          const rTok = R[rOps[0].i], t0 = T[tOps[0].j], t1 = T[tOps[1].j];
+          if (rTok && rTok.cliticS && t0 && t0.t === rTok.cliticS && isAux(t1)) {
+            out.push({ ...rOps[0], op: 'ok', typed: `${t0.t} ${t1.t}`, tw: t0.w });
+            k += len; matched = true; break;
+          }
+        } else if (rOps.length === 2 && tOps.length === 1) {
+          const r0 = R[rOps[0].i], r1 = R[rOps[1].i], tTok = T[tOps[0].j];
+          if (tTok && tTok.cliticS && r0 && r0.t === tTok.cliticS && isAux(r1)) {
+            out.push({ ...rOps[0], op: 'ok', typed: r0.t, tw: tTok.w });
+            out.push({ ...rOps[1], op: 'ok', typed: r1.t, tw: tTok.w });
+            k += len; matched = true; break;
+          }
+        }
+      }
+      if (!matched) { out.push(ops[k]); k += 1; }
+    }
+    return out;
   }
 
   const isDigit = (t) => t != null && (/^\d+$/.test(t) || t === 'oh');
@@ -577,11 +647,147 @@
   /** Chữ cái (hoặc chữ số) đầu của một từ hiển thị, chữ thường; không có thì ''. */
   const firstChar = (w) => { const m = String(w).match(/[\p{L}\p{N}]/u); return m ? m[0].toLowerCase() : ''; };
 
-  /** Chế độ chữ cái đầu: chữ người học gõ → dãy chữ cái ("i t v r", "itvr", hoặc cả từ "is the venue ready"). */
-  function typedLetters(typed) {
+  /** Chế độ chữ cái đầu: nhận diện từ co rút (có dấu nháy hoặc nằm trong CONTRACTIONS/LEADING_APOS). */
+  function isContractionWord(chunk) {
+    const raw = String(chunk || '').toLowerCase().replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, '');
+    if (!raw) return false;
+    if (leadingAposOf(raw)) return true;
+    const key = raw.replace(/^'+|'+$/g, '');
+    if (!key) return false;
+    if (Object.prototype.hasOwnProperty.call(CONTRACTIONS, key)) return true;
+    return key.includes("'") && /^(.+)(?:n't|'(?:ll|ve|re|m|d|s))$/.test(key);
+  }
+  /** Các dãy chữ cái đầu mở rộng hợp lệ của một từ co rút (vd. "I'm" → [['i','a']], "John's" → [['j','i'],['j','h']]). */
+  function contractionLetterSeqs(chunk) {
+    const toks = tokens(chunk);
+    if (!toks.length || toks.length > 6) return [];
+    let seqs;
+    if (toks.length === 1 && toks[0].cliticS) {
+      const c = firstChar(toks[0].cliticS);
+      seqs = c ? [[c, 'i'], [c, 'h']] : [];
+    } else {
+      seqs = [[]];
+      for (const tok of toks) {
+        const opts = [...new Set([firstChar(tok.t), ...(tok.alt || []).map(firstChar)].filter(Boolean))];
+        if (!opts.length) return [];
+        const next = [];
+        for (const s of seqs) {
+          for (const ch of opts) {
+            if (next.length >= 16) break;
+            next.push([...s, ch]);
+          }
+        }
+        seqs = next;
+      }
+    }
+    const seen = new Set();
+    return seqs.filter((s) => {
+      const k = s.join('');
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+  function alignFirstDp(R, T) {
+    const n = R.length, m = T.length, W = m + 1;
+    const size = (n + 1) * W;
+    const cost = new Int32Array(size), good = new Int32Array(size);
+    const kind = new Uint8Array(size);    // 0: 1-1, 1: del, 2: ins, 3: 1-to-k, 4: k-to-1
+    const span = new Uint8Array(size);    // độ dài k (hoặc 1 với 1-1 ok, 0 với sub)
+    for (let i = 1; i <= n; i++) { cost[i * W] = 2 * i; kind[i * W] = 1; }
+    for (let j = 1; j <= m; j++) { cost[j] = 2 * j; kind[j] = 2; }
+    const oneOk = (r, t) => r.ch === t.t
+      || r.alts.some((s) => s.length === 1 && s[0] === t.t)
+      || (t.isCont && t.seqs.some((s) => s.length === 1 && s[0] === r.ch));
+    for (let i = 1; i <= n; i++) {
+      for (let j = 1; j <= m; j++) {
+        const x = i * W + j;
+        const ok1 = oneOk(R[i - 1], T[j - 1]);
+        let bc = cost[x - W - 1] + (ok1 ? 0 : 2), bg = good[x - W - 1] + (ok1 ? 1 : 0), bk = 0, bs = ok1 ? 1 : 0;
+        let c = cost[x - W] + 2, g = good[x - W];
+        if (c < bc || (c === bc && g > bg)) { bc = c; bg = g; bk = 1; bs = 0; }
+        c = cost[x - 1] + 2; g = good[x - 1];
+        if (c < bc || (c === bc && g > bg)) { bc = c; bg = g; bk = 2; bs = 0; }
+        // 1-đối-k: từ gốc là co rút, người học gõ chữ cái đầu dạng mở rộng
+        for (const seq of R[i - 1].alts) {
+          const k = seq.length;
+          if (k < 2 || j < k) continue;
+          let hit = true;
+          for (let p = 0; p < k; p++) if (T[j - k + p].t !== seq[p]) { hit = false; break; }
+          if (!hit) continue;
+          c = cost[(i - 1) * W + (j - k)]; g = good[(i - 1) * W + (j - k)] + 1;
+          if (c < bc || (c === bc && g > bg)) { bc = c; bg = g; bk = 3; bs = k; }
+        }
+        // k-đối-1: câu gốc mở rộng, người học gõ đúng một từ co rút thật
+        if (T[j - 1].isCont) {
+          for (const seq of T[j - 1].seqs) {
+            const k = seq.length;
+            if (k < 2 || i < k) continue;
+            let hit = true;
+            for (let p = 0; p < k; p++) if (R[i - k + p].ch !== seq[p]) { hit = false; break; }
+            if (!hit) continue;
+            c = cost[(i - k) * W + (j - 1)]; g = good[(i - k) * W + (j - 1)] + k;
+            if (c < bc || (c === bc && g > bg)) { bc = c; bg = g; bk = 4; bs = k; }
+          }
+        }
+        cost[x] = bc; good[x] = bg; kind[x] = bk; span[x] = bs;
+      }
+    }
+    const ops = [];
+    for (let i = n, j = m; i > 0 || j > 0;) {
+      const x = i * W + j;
+      const bk = i > 0 && j > 0 ? kind[x] : i > 0 ? 1 : 2;
+      if (bk === 0) {
+        ops.push(op(span[x] ? 'ok' : 'sub', { t: R[i - 1].ch, w: R[i - 1].w }, { t: T[j - 1].t, w: T[j - 1].w }, i - 1));
+        i -= 1; j -= 1;
+      } else if (bk === 1) {
+        ops.push(op('del', { t: R[i - 1].ch, w: R[i - 1].w }, null, i - 1));
+        i -= 1;
+      } else if (bk === 2) {
+        ops.push(op('ins', null, { t: T[j - 1].t, w: T[j - 1].w }, i));
+        j -= 1;
+      } else if (bk === 3) {
+        const k = span[x];
+        const txt = T.slice(j - k, j).map((t) => t.t).join('');
+        ops.push(op('ok', { t: R[i - 1].ch, w: R[i - 1].w }, { t: txt, w: T[j - k].w }, i - 1));
+        i -= 1; j -= k;
+      } else {
+        const k = span[x];
+        for (let p = k - 1; p >= 0; p--) {
+          ops.push(op('ok', { t: R[i - k + p].ch, w: R[i - k + p].w }, { t: R[i - k + p].ch, w: T[j - 1].w }, i - k + p));
+        }
+        i -= k; j -= 1;
+      }
+    }
+    return { ops: ops.reverse(), cost: cost[n * W + m], good: good[n * W + m] };
+  }
+  /**
+   * Chế độ chữ cái đầu hỗ trợ co rút 2 chiều (1-đối-1, 1-đối-k từ gốc co rút, k-đối-1 chỉ khi token gõ là từ co rút thật).
+   */
+  function alignFirstMode(refWords, typed) {
+    const R = [];
+    refWords.forEach((w, k) => {
+      if (!piecesOf(w).length || !firstChar(w)) return;
+      const isCont = isContractionWord(w);
+      R.push({ w: k, ch: firstChar(w), alts: isCont ? contractionLetterSeqs(w) : [] });
+    });
     const chunks = displayText(typed).split(' ').filter(hasAlnum);
-    if (chunks.length > 1) return chunks.map((c, k) => ({ t: firstChar(c), w: k }));
-    return (chunks[0] || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '').split('').map((t) => ({ t, w: 0 }));
+    if (chunks.length > 1) {
+      const T = chunks.map((c, k) => {
+        const isCont = isContractionWord(c);
+        return { t: firstChar(c), w: k, isCont, seqs: isCont ? contractionLetterSeqs(c) : [] };
+      });
+      return alignFirstDp(R, T).ops;
+    }
+    const single = chunks[0] || '';
+    const isCont = isContractionWord(single) && single.length > 1;
+    const tLetters = single.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '').split('').map((t) => ({ t, w: 0, isCont: false, seqs: [] }));
+    if (!isCont) return alignFirstDp(R, tLetters).ops;
+    const tCont = [{ t: firstChar(single), w: 0, isCont: true, seqs: contractionLetterSeqs(single) }];
+    const byCont = alignFirstDp(R, tCont);
+    if (single.includes("'")) return byCont.ops;
+    const byLetters = alignFirstDp(R, tLetters);
+    return (byLetters.cost < byCont.cost || (byLetters.cost === byCont.cost && byLetters.good > byCont.good)) ? byLetters.ops : byCont.ops;
   }
 
   const bareWord = (w) => String(w).replace(/^[^\p{L}\p{N}$£€]+|[^\p{L}\p{N}%]+$/gu, '');
@@ -594,21 +800,17 @@
   function compare(text, typed, { mode = 'full', ratio = 0.25, seed = 0 } = {}) {
     const ws = words(text);
     const typedWs = words(typed);
-    let R, T, blanks = null;
+    let ops, blanks = null;
     if (mode === 'first') {
-      R = [];
-      ws.forEach((w, k) => { if (piecesOf(w).length && firstChar(w)) R.push({ t: firstChar(w), w: k }); });
-      T = typedLetters(typed);
+      ops = alignFirstMode(ws, typed);
     } else if (mode === 'cloze') {
       blanks = maskForMode(text, 'cloze', ratio, seed).blanks;
-      R = [];
+      const R = [];
       for (const k of blanks) for (const x of tokens(ws[k])) R.push({ ...x, w: k, n: 1 });
-      T = tokens(typed);
+      ops = alignWords(R, tokens(typed), { typo: true });
     } else {
-      R = tokens(text);
-      T = tokens(typed);
+      ops = alignWords(tokens(text), tokens(typed), { typo: true });
     }
-    const ops = alignWords(R, T, { typo: mode !== 'first' });
     const blankSet = new Set(blanks || []);
     const marks = ws.map((word, k) => ({ word, k, status: mode === 'cloze' && !blankSet.has(k) ? 'given' : 'plain', typed: [], refs: [], ops: [] }));
     for (const o of ops) {
@@ -627,16 +829,17 @@
       }
       delete mk.ops;
     }
+    // Điền khuyết: gõ luôn cả từ đang hiện sẵn (vd. "I'm" khi "I" hiện sẵn + "am" bị che) thì không tính thừa
+    const given = new Set(mode === 'cloze' ? tokens(text).map((x) => x.t) : []);
+    const isGivenExtra = (o) => mode === 'cloze' && o.op === 'ins' && given.has(o.typed);
     const extras = [];
     ops.forEach((o, k) => {
-      if (o.op !== 'ins') return;
+      if (o.op !== 'ins' || isGivenExtra(o)) return;
       let after = -1;
       for (let j = k - 1; j >= 0; j--) if (ops[j].w != null) { after = ops[j].w + (ops[j].n || 1) - 1; break; }
       extras.push({ after, typed: typedWord(o) });
     });
-    // Điền khuyết: gõ luôn cả các từ đang hiện sẵn thì không phải gõ thừa
-    const given = new Set(mode === 'cloze' ? tokens(text).map((x) => x.t) : []);
-    const free = ops.filter((o) => o.op === 'ins' && given.has(o.typed)).length;
+    const free = ops.filter(isGivenExtra).length;
     return { ops, score: score(ops, { free }), marks, extras, mode, blanks };
   }
 
@@ -793,20 +996,32 @@
     return out;
   }
 
-  /** Tách câu quá maxWords từ ở dấu phẩy hoặc liên từ gần giữa nhất (mỗi phần ≥ minChars ký tự và ≥ minWords từ). */
-  function splitLong(s, maxWords, minWords, minChars) {
-    if (wordCount(s.text) <= maxWords) return [s];
-    const re = /[,;:]\s+|\s+(?=(?:and|but|so|because|which|who|that|when|while|although|though|if|or|where|since|until|unless)\s)/gi;
-    let best = null, m;
-    while ((m = re.exec(s.text))) {
-      const pos = m.index + m[0].length;
-      const left = s.text.slice(0, m.index + (m[0].trim() ? 1 : 0)).trim(), right = s.text.slice(pos).trim();
-      if (left.length < minChars || right.length < minChars || wordCount(left) < minWords || wordCount(right) < minWords) continue;
-      const diff = Math.abs(wordCount(left) - wordCount(right));
-      if (!best || diff < best.diff) best = { left, right, diff };
-    }
+  const END_SENT_RE = /[.?!…]["')\]”’]*$/;
+
+  /** Tách câu quá maxWords từ theo điểm ngắt nghỉ & cân đối; giữ nguyên nếu kết thúc bằng dấu kết câu rõ và ≤ softWordLimit. */
+  function splitLong(s, maxWords, minWords, minChars, strict = false) {
+    const wc = wordCount(s.text);
+    if (wc <= maxWords) return [s];
+    if (!strict && END_SENT_RE.test(s.text.trim()) && wc <= softWordLimit(maxWords) && s.text.length <= 380) return [s];
+    const re = /([;:—–]|,)\s+|\s+(?=(?:and|but|so|because|which|who|that|when|while|although|though|if|or|where|since|until|unless)\s)/gi;
+    const pickBest = (floorWords) => {
+      let best = null, m;
+      re.lastIndex = 0;
+      while ((m = re.exec(s.text))) {
+        const p = m[1] || '';
+        const pos = m.index + m[0].length;
+        const left = s.text.slice(0, m.index + (p ? 1 : 0)).trim(), right = s.text.slice(pos).trim();
+        const lw = wordCount(left), rw = wordCount(right);
+        if (left.length < minChars || right.length < minChars || lw < floorWords || rw < floorWords) continue;
+        const bonus = /[;:—–]/.test(p) ? 60 : p === ',' ? 40 : 20;
+        const score = bonus - Math.abs(lw - rw) * 4;
+        if (!best || score > best.score) best = { left, right, score };
+      }
+      return best;
+    };
+    const best = pickBest(Math.max(minWords, 4)) || pickBest(minWords);
     if (!best) return [s];
-    return [...splitLong({ ...s, text: best.left }, maxWords, minWords, minChars), ...splitLong({ ...s, text: best.right }, maxWords, minWords, minChars)];
+    return [...splitLong({ ...s, text: best.left }, maxWords, minWords, minChars, strict), ...splitLong({ ...s, text: best.right }, maxWords, minWords, minChars, strict)];
   }
 
   const r3 = (x) => Math.round(x * 1000) / 1000;
@@ -815,7 +1030,7 @@
   /**
    * Lời thoại (chuỗi, hoặc mảng chuỗi: mỗi chuỗi một nhóm lượt riêng) → câu chép. Có thời lượng thì mốc nội suy theo tỉ lệ
    * số ký tự trên đoạn [start + pad, end − pad] (mặc định cả tệp), confidence 0,3; không có thì câu chỉ có chữ (giọng máy).
-   * opts: { duration, start, end, pad, maxWords, minWords, minClauseChars, merge, split, segmenter }.
+   * opts: { duration, start, end, pad, maxWords, minWords, minClauseChars, merge, split, strict, segmenter }.
    */
   function segmentsFromTranscript(transcript, opts = {}) {
     const list = Array.isArray(transcript) ? transcript : [transcript];
@@ -829,7 +1044,7 @@
     }
     if (opts.merge !== false) sents = mergeShort(sents, opts.minWords ?? PARAMS.MIN_WORDS);
     if (opts.split !== false) {
-      sents = sents.flatMap((s) => splitLong(s, opts.maxWords ?? PARAMS.MAX_WORDS, opts.minWords ?? PARAMS.MIN_WORDS, opts.minClauseChars ?? PARAMS.MIN_CLAUSE_CHARS));
+      sents = sents.flatMap((s) => splitLong(s, opts.maxWords ?? PARAMS.MAX_WORDS, opts.minWords ?? PARAMS.MIN_WORDS, opts.minClauseChars ?? PARAMS.MIN_CLAUSE_CHARS, !!opts.strict));
     }
     const pad = Number(opts.pad) || 0;
     const dur = Number(opts.duration);
@@ -1207,8 +1422,8 @@
 
   TA.dictation = {
     PARAMS, CONTRACTIONS, BRIT_AM, NUMBER_WORDS, ORDINALS, FILLERS, ERROR_LABELS,
-    normalize, words, displayText, alignWords, score, compare, wrongWords, errorClass, isFunctionWord, firstChar,
-    splitSentences, segmentsFromTranscript, silenceBoundaries, fitBoundaries, refineSegments,
+    normalize, words, displayText, alignWords, alignFirstMode, score, compare, wrongWords, errorClass, isFunctionWord, firstChar,
+    splitSentences, segmentsFromTranscript, softWordLimit, silenceBoundaries, fitBoundaries, refineSegments,
     hintsFor, maskForMode, schedule, effective, progressOf, sourcesFromExercise, staleSources, signature,
   };
 })(window.TA);
