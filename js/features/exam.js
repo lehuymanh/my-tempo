@@ -781,7 +781,7 @@
       : base === 'directions' ? directionsView(ex, run, its, plan)
       : run.section === 'listening' ? listeningView(ex, run, its, plan, playing) : readingView(ex, run, its);
     const confirm = run.phase === 'confirm';
-    return html`<div class="exam is-running${sheet ? ' exam--sheet' : ''}" data-exam>
+    return html`<div class="exam is-running${sheet ? ' exam--sheet' : ''}" data-exam="${run.mode}">
       <h1 class="sr-only">${ex.title}: phòng thi</h1>
       <div class="exam-frame"${confirm ? ' inert' : ''}>
         ${barView(ex, run, its, plan, sheet, now)}
