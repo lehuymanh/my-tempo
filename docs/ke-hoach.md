@@ -3,7 +3,7 @@
 Đây là kế hoạch hiện hành duy nhất của Nhịp. Các kế hoạch cũ (v3 đến v7, P5, P6, kế hoạch của TOEIC Grader trước khi gộp, các prompt bàn giao) nằm ở `docs/luu-tru/` và `engine/docs/luu-tru/`, chỉ để tra lịch sử, không làm theo.
 
 - **Ngày lập:** 2026-12-16, sau bản phát hành `2.4.0` (2026-12-13).
-- **Bản mới nhất:** `2.10.0` (26/12/2026, tag `v2.10.0`, mục `2.10.0` của `CHANGELOG.md`). Bản sắp tới: `2.11.0`.
+- **Bản mới nhất:** `2.11.0` (27/12/2026, tag `v2.11.0`, mục `2.11.0` của `CHANGELOG.md`).
 - **Vì sao có kế hoạch mới:** các bản `2.3.0` đến `2.4.0` có nhiều việc nằm ngoài kế hoạch v7 (trình cài một tệp, sách Oxford, gói đề zip, "Gặp lại trong đề", luyện theo Part), bảng phiên bản trong kế hoạch v7 không còn đúng, và repo có hơn 20 tệp kế hoạch cũ nên không ai biết tệp nào đang dùng.
 - **Cách giữ tệp này đúng:** việc mới chưa có trong kế hoạch thì thêm một dòng vào bảng Trạng thái trước khi làm; PR gộp xong thì sửa cột Trạng thái; phát hành xong thì thêm một dòng vào bảng Phiên bản. Không mở tệp kế hoạch thứ hai.
 
@@ -43,7 +43,7 @@
 | Kiểm thử người học mới | Bấm mọi nút, 43 kịch bản theo 6 vai cho Ghi chép, Chép chính tả & shadowing, Luyện đề & Nói Viết; chỉ tìm lỗi, chưa sửa (`docs/thu-nghiem/2026-12-23-nguoi-hoc-moi/ket-qua.md`) | #72 | Xong phần tìm lỗi (24/12): 3 P0, 3 P1, 20 P2, 17 P3; đã sửa 6 lỗi P0, P1 (M1–M6), 20 lỗi P2 (M7–M26) và 17 lỗi P3 (M27–M43): xong cả 43 lỗi |
 | Góp ý giao diện từ đợt thử người học mới | Mục 3 của báo cáo: màn đầu, Ghi chép, Chép chính tả, Đề & sách, Nói & Viết | #78 | Xong, đã gộp. Chưa làm: tách bước đầu trang tạo bài chép thành hai lối (tệp hoặc link, buổi học) |
 | Phòng thi giống máy thi thật; Từ điển Hình ảnh bỏ mũi tên thừa | Listening chia đôi, thanh dưới Review, Back, Next; sách 4800 chỉ sáng vật, Oxford chỉ vẽ đường ngắn và sạch | #78 | Xong, đã gộp |
-| CI theo sau | Bốn việc ở mục CI bên dưới | #78 | Xong, đã gộp; đường phát hành mới chưa chạy thật trên GitHub |
+| CI theo sau | Bốn việc ở mục CI bên dưới | #78 | Xong, đã gộp; đường phát hành mới đã chạy thật ở `2.10.0` và `2.11.0` |
 | Màu màn Luyện | Phòng luyện đề giữ bố cục phòng thi nhưng lấy màu của Nhịp; Thi thật giữ nền trắng, thanh xanh đậm; tô lại màu câu đúng, sai ở Đáp án và Xem lại | #80 | Xong, trong `2.11.0` |
 | Linh vật đi dạo | Tám con vật đi dạo trong Nhịp, kéo thả được, tắt trong Cài đặt hoặc chuột phải; nấp khi thi, ghi âm, in (`docs/ADR-008-linh-vat.md`) | #80 | Xong, trong `2.11.0`; chưa thử trên màn cảm ứng thật |
 | Chuẩn tạo linh vật | Agent, model bất kỳ tạo được linh vật mới từ một bản mô tả ngắn, có cổng kiểm tự động (`docs/agent/tao-linh-vat.md`) | #80 | Xong, trong `2.11.0` |
@@ -53,7 +53,7 @@
 | Phát hành | `2.8.0` | | Đã phát hành (`v2.8.0`) |
 | Phát hành | `2.9.0` | #76 | Đã phát hành (`v2.9.0`) |
 | Phát hành | `2.10.0` | #79 | Người học duyệt gộp và phát hành ngày 26/12 (`v2.10.0`). Còn phải thử trên máy Windows thật: tự đánh dấu video của năm kênh, chép chính tả với YouTube (kể cả khi mạng đứt) |
-| Phát hành | `2.11.0` | #80 | Người học duyệt gộp và phát hành ngày 27/12; chờ gộp vào `main` |
+| Phát hành | `2.11.0` | #80 | Đã phát hành ngày 27/12 (`v2.11.0`). Còn phải thử trên máy thật: nhạc báo thức qua loa, màn hình phóng 150–200 %, màn cảm ứng. Để lại (nhẹ): linh vật có thể che liên kết ở chân trang; gỡ Nhịp trên máy chặn tệp PowerShell chưa ký có thể sót lịch báo thức; bài kiểm trình duyệt cho linh vật; làm tiếp đúng phiên Speaking cũ sau khi tải lại |
 
 ## Phiên bản đã phát hành
 
