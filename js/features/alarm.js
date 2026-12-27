@@ -299,7 +299,7 @@
     if (!info) return lone(S.netError ? `Chưa đọc được báo thức: ${S.netError}` : 'Đang đọc báo thức…');
     if (!info.supported) return lone(info.reason || 'Báo thức hiện chỉ có trên Windows.');
     const cfg = eff();
-    return html`<div>${title}<p class="muted">Tới giờ, linh vật hiện ở góc phải dưới màn hình, có bóng lời và nhạc, kể cả khi bạn đã đóng Nhịp. Máy tắt hay đang ngủ thì không reo đúng giờ. Mở máy lại trong khoảng 75 phút, linh vật vẫn hiện, không kèm nhạc.</p></div>
+    return html`<div>${title}<p class="muted">Tới giờ, linh vật hiện ở góc phải dưới màn hình, có bóng lời và nhạc, kể cả khi bạn đã đóng Nhịp. Máy tắt hay đang ngủ thì không reo đúng giờ. Mở máy lại trong khoảng một giờ, linh vật vẫn hiện, không kèm nhạc.</p></div>
       <div class="stack al-body">
         <div class="al-head">
           <button type="button" class="al-switch" role="switch" aria-checked="${cfg.on === true}" data-al-switch><span class="al-switch__knob" aria-hidden="true"></span><span class="al-switch__text">Bật báo thức</span></button>

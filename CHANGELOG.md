@@ -23,7 +23,7 @@ Bản này thêm một bạn đồng hành đi dạo trong Nhịp, báo thức h
 - Bấm **Học ngay** để mở thẳng phần ôn nhanh, **10 phút nữa** để hoãn, ✕ để thôi hôm nay. Bấm nút loa hoặc bấm vào linh vật là tắt nhạc.
 - Chọn giờ, ngày trong tuần, linh vật, một trong tám bản nhạc (hoặc không nhạc), độ to và câu nhắc. Có **Nghe thử** và **Reo thử ngay**.
 - **Biết im lúc cần:** khi bạn đang thi, ghi âm, nghe băng, xem video, đang học, hoặc hôm nay đã học đủ. Màn hình đang chiếu toàn màn hình thì đợi.
-- Máy tắt hoặc đang ngủ thì không reo đúng giờ; mở máy lại trong khoảng 45 phút thì hiện lời nhắc không kèm nhạc.
+- Máy tắt hoặc đang ngủ thì không reo đúng giờ; mở máy lại trong khoảng một giờ thì linh vật vẫn hiện, không kèm nhạc.
 - Gỡ Nhịp là gỡ luôn lịch báo thức.
 
 ### Nút Thoát Nhịp
