@@ -312,6 +312,8 @@ def check(out_dir, goc=ROOT, only=None):
 
 
 def main():
+    for luong in (sys.stdout, sys.stderr):   # Windows: ống mặc định cp1252, không in được chữ Việt
+        luong.reconfigure(encoding='utf-8')
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--con', default='')
     ap.add_argument('--dang', default='')

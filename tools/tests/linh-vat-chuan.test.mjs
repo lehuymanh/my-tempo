@@ -104,9 +104,14 @@ test('danh sách: domain, store, báo thức (Node và trình duyệt), khung b�
 test('danh sách: tools/linh-vat-khung.py --kiem đọc danh sách từ json (không cần Playwright)', (t) => {
   const py = ['python3', 'python'].find((p) => spawnSync(p, ['-c', 'import json'], { encoding: 'utf8' }).status === 0);
   if (!py) return t.skip('không có Python');
-  const r = spawnSync(py, [path.join(ROOT, 'tools', 'linh-vat-khung.py'), '--kiem'], { encoding: 'utf8', cwd: ROOT });
+  // cp1252 là bảng mã mặc định của Python trên Windows khi đầu ra đi vào ống: công cụ phải tự chuyển sang UTF-8 mới in được chữ Việt
+  const env = { ...process.env, PYTHONIOENCODING: 'cp1252', PYTHONUTF8: '0' };
+  const r = spawnSync(py, [path.join(ROOT, 'tools', 'linh-vat-khung.py'), '--kiem'], { encoding: 'utf8', cwd: ROOT, env });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /0 lỗi/);
+  const d = spawnSync(py, [path.join(ROOT, 'tools', 'linh-vat', 'dung.py'), '--help'], { encoding: 'utf8', cwd: ROOT, env });
+  assert.equal(d.status, 0, d.stdout + d.stderr);
+  assert.match(d.stdout, /linh vật/);
 });
 
 // ---------- Lược đồ và thông báo lỗi ----------
