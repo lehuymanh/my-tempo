@@ -13,7 +13,7 @@ EXPECTED_CHANNELS = 1
 EXPECTED_SAMPLE_WIDTH = 2  # bytes, PCM 16-bit
 
 FRAME_S = 0.02
-# Overrun detection is a coarse energy check; Phase 2 replaces it with VAD.
+# Coarse energy check on the post-window tail.
 SILENCE_FLOOR_DBFS = -45.0
 # Never require more than this to call a frame "voice", even if the main file is loud
 # throughout (a speaker who never pauses would otherwise hide any overtime).
@@ -83,7 +83,7 @@ def estimate_overrun_s(main: array, tail: array, min_overrun_s: float) -> float:
 
     Threshold: the main recording's 10th-percentile frame level + 12 dB (an estimate of the room
     noise floor plus margin), clamped to [-45, -30] dBFS. Returns 0.0 below `min_overrun_s`.
-    This is a rough indicator only; `measurement_limits` in Phase 2 must say so.
+    This is a rough indicator only (documented in `measurement_limits`).
     """
     tail_levels = frame_dbfs(tail)
     if not tail_levels:

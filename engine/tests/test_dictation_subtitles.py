@@ -317,3 +317,64 @@ def test_extract_subtitles_embedded_and_whisper_fallback(
     parsed = json.loads(wb["content"])
     assert len(parsed["segments"]) == 1
     assert len(parsed["segments"][0]["words"]) == 3
+
+
+def test_extract_subtitles_auto_falls_back_on_embedded_error(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    from toeic_grader.exams import subtitles
+
+    def broken(_path: Path) -> tuple[str | None, float | None]:
+        raise subtitles.SubtitleError("Track hỏng", status=400)
+
+    monkeypatch.setattr(subtitles, "extract_embedded_vtt", broken)
+    monkeypatch.setattr(
+        subtitles,
+        "transcribe_video_to_whisper_json",
+        lambda _path, _analyzer=None, quality="standard": (
+            {"segments": [{"start": 0.0, "end": 1.0, "text": "Fallback.", "words": []}]},
+            1.0,
+        ),
+    )
+    res_auto = client.post(
+        "/api/dictation/extract-subtitles",
+        files={"file": ("clip.mp4", b"fake", "video/mp4")},
+        data={"mode": "auto"},
+    )
+    assert res_auto.status_code == 200
+    assert res_auto.json()["source"] == "whisper"
+
+    res_emb = client.post(
+        "/api/dictation/extract-subtitles",
+        files={"file": ("clip.mp4", b"fake", "video/mp4")},
+        data={"mode": "embedded"},
+    )
+    assert res_emb.status_code == 400
+
+
+def test_extract_subtitles_stops_before_whisper_when_disconnected(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    from fastapi import Request
+
+    from toeic_grader.exams import subtitles
+
+    called = False
+
+    def spy_whisper(*_a: Any, **_kw: Any) -> tuple[dict[str, Any], float]:
+        nonlocal called
+        called = True
+        return {"segments": []}, 0.0
+
+    async def disconnected(self: Request) -> bool:
+        return True
+
+    monkeypatch.setattr(subtitles, "transcribe_video_to_whisper_json", spy_whisper)
+    monkeypatch.setattr(Request, "is_disconnected", disconnected)
+    res = client.post(
+        "/api/dictation/extract-subtitles",
+        files={"file": ("clip.mp4", b"fake", "video/mp4")},
+        data={"mode": "whisper"},
+    )
+    assert res.status_code == 499
+    assert called is False

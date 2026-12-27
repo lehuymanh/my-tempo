@@ -91,6 +91,14 @@ def test_grading_flow_and_regrade(config):
     assert grades[4]["needs_review"] and not grades[5]["needs_review"]
     assert grades[1]["model"] == "claude-sonnet-5-5"
 
+    # Low confidence keeps needs_review True both before and after save_summary.
+    low = valid_grade(6, 2)
+    low["confidence"] = "low"
+    store.save_item_grade(sid, 6, low, "mcp", None)
+    assert store.grades(sid)[6]["needs_review"] is True
+    store.save_summary(sid, valid_summary([4]))
+    assert store.grades(sid)[6]["needs_review"] is True
+
     # Re-grading keeps the old grade and makes the summary stale.
     res = store.save_item_grade(sid, 5, valid_grade(5, 3), "mcp", None)
     assert res["replaced_previous_grade"] and res["summary_removed"]

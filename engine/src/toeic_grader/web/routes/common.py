@@ -39,7 +39,7 @@ def _too_big(limit: int) -> HTTPException:
 
 async def _read_body(request: Request, limit: int) -> bytes:
     """The request body, capped: a declared Content-Length over the cap is refused before
-    reading; an undeclared (chunked) body is read only up to the cap (pentest F-14)."""
+    reading; an undeclared (chunked) body is read only up to the cap."""
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > limit:
         raise _too_big(limit)
@@ -142,11 +142,17 @@ def _loaded(entry: registry.ExamEntry) -> TestPack | VideoExam | WritingPack:
         raise HTTPException(422, {"message": message, "errors": errors}) from exc
 
 
+_GRADING_LOCK_GUARD = threading.Lock()
+
+
 def _grading_lock(request: Request) -> threading.Lock:
     lock = getattr(request.app.state, "grading_lock", None)
     if lock is None:
-        lock = threading.Lock()
-        request.app.state.grading_lock = lock
+        with _GRADING_LOCK_GUARD:
+            lock = getattr(request.app.state, "grading_lock", None)
+            if lock is None:
+                lock = threading.Lock()
+                request.app.state.grading_lock = lock
     return lock
 
 

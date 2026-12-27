@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import math
 import os
 import threading
 import uuid
@@ -305,7 +306,10 @@ def transcribe_segments(
 
     entry = _video_entry(request, id)
     segs = [[s, e] for s, e in body.segments]
-    if any(e <= s or e - s > 180 for s, e in segs):
+    if any(
+        not (math.isfinite(s) and math.isfinite(e)) or s < 0 or e <= s or e - s > 180
+        for s, e in segs
+    ):
         raise HTTPException(400, "mỗi đoạn phải dài 0–180 giây")
     audio = segments_audio(entry.video, segs)  # type: ignore[arg-type]
     if len(audio) < SAMPLE_RATE // 2:
@@ -328,7 +332,7 @@ class ClipBody(BaseModel):
 
 @router.post("/exam/transcribe-clip")
 async def transcribe_clip(request: Request, body: ClipBody) -> dict[str, Any]:
-    """Draft transcript of one clip of a listening file in `tai-lieu/` (C3-12).
+    """Draft transcript of one clip of a listening file in `tai-lieu/`.
 
     The Node server resolves file and window from the exam's content. Never downloads the model
     (409 `model_missing`); stops when the caller disconnects (the learner left the page).
@@ -388,7 +392,7 @@ class SplitBody(BaseModel):
 def split_video_exam(
     request: Request, id: Annotated[str, Query()], body: SplitBody
 ) -> dict[str, Any]:
-    """Start drafting pictures, questions and sample answers from the marks (PLAN_SPLIT_EXAM)."""
+    """Start drafting pictures, questions and sample answers from the marks."""
     from toeic_grader.exams.split_exam import SplitJobs
 
     entry = _video_entry(request, id)
@@ -517,13 +521,13 @@ async def upload_video(request: Request, filename: Annotated[str, Query()]) -> d
 
 
 class YoutubeImportBody(BaseModel):
-    # P6.1: one link the learner pasted; browser cookies are never read (no such field: 422).
+    # One link the learner pasted; browser cookies are never read (extra fields return 422).
     model_config = ConfigDict(extra="forbid")
 
     url: str = Field(min_length=1, max_length=2000)
     # "720" | "1080"; "fast" and "best" from older pages still work (720, 1080).
     quality: Literal["720", "1080", "fast", "best"] = "720"
-    writing: bool = False  # a TOEIC Writing video: make a Writing draft of its screens (W7)
+    writing: bool = False  # a TOEIC Writing video: make a Writing draft of its screens
 
 
 @router.post("/videos/import-youtube")

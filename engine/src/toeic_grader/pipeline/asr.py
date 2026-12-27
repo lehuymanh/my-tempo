@@ -1,4 +1,4 @@
-"""faster-whisper wrapper: lazy load, CPU int8 only, unload after idle (PLAN_PHASE_2 §2.3).
+"""faster-whisper wrapper: lazy load, CPU int8 only, unload after idle.
 
 API checked against faster-whisper 1.2.1:
   WhisperModel(model_size_or_path, device, compute_type, cpu_threads, download_root,
@@ -313,27 +313,42 @@ class AsrEngine:
             self._last_used = time.monotonic()
         self._schedule_unload()
         words: list[dict[str, Any]] = []
+        segments_out: list[dict[str, Any]] = []
         for s in segs:
+            seg_words: list[dict[str, Any]] = []
             first = True
             for w in s.words or []:
                 raw = w.word
-                if not raw.strip():
+                stripped = raw.strip()
+                if not stripped:
                     continue
-                # Whisper starts a new word with a space: ".m." after " p", "-up" after " follow"
-                # are the rest of the same word.
-                if not first and raw[0] in ".-'’:" and len(raw.strip()) > 1:
-                    words[-1]["w"] += raw.strip()
-                    words[-1]["end"] = round(w.end, 3)
+                # Whisper starts a new word with a space; suffixes (".m.", "-up") and single
+                # punctuation tokens attach to the previous word.
+                if not first and raw[0] in ".-'’:;,!?" and stripped != "-":
+                    seg_words[-1]["w"] += stripped
+                    seg_words[-1]["end"] = round(w.end, 3)
                     continue
                 first = False
-                words.append(
+                seg_words.append(
                     {
-                        "w": raw.strip(),
+                        "w": stripped,
                         "start": round(w.start, 3),
                         "end": round(w.end, 3),
                         "p": round(w.probability, 3),
                     }
                 )
+            words.extend(seg_words)
+            segments_out.append(
+                {
+                    "start": round(s.start, 3),
+                    "end": round(s.end, 3),
+                    "text": s.text.strip(),
+                    "words": seg_words,
+                    "avg_logprob": round(s.avg_logprob, 3),
+                    "no_speech_prob": round(s.no_speech_prob, 3),
+                    "compression_ratio": round(s.compression_ratio, 3),
+                }
+            )
         language = getattr(info, "language", None) or "en"
         prob = getattr(info, "language_probability", None)
         return AsrResult(
@@ -341,17 +356,7 @@ class AsrEngine:
             language_probability=round(float(prob), 3) if prob is not None else None,
             text=" ".join(s.text.strip() for s in segs).strip(),
             words=words,
-            segments=[
-                {
-                    "start": round(s.start, 3),
-                    "end": round(s.end, 3),
-                    "text": s.text.strip(),
-                    "avg_logprob": round(s.avg_logprob, 3),
-                    "no_speech_prob": round(s.no_speech_prob, 3),
-                    "compression_ratio": round(s.compression_ratio, 3),
-                }
-                for s in segs
-            ],
+            segments=segments_out,
         )
 
 
@@ -416,9 +421,8 @@ def asr_evidence(res: AsrResult, offset_s: float, low_conf_p: float) -> dict[str
 def non_english_suspected(ev: dict[str, Any]) -> bool:
     """Vietnamese (or mostly unintelligible) speech.
 
-    Language ID is unreliable on Vietnamese-accented English: on the Phase 1 acceptance run
-    Whisper small labelled clear English answers as "ms" (Malay) with p 0.4-0.74. So only
-    Vietnamese beating English counts, or a majority of very low-confidence words.
+    Language ID is unreliable on Vietnamese-accented English (Whisper small may mislabel it as
+    Malay), so only Vietnamese beating English or mostly very low-confidence words count.
     """
     probs = ev.get("language_probabilities") or {}
     vi, en = probs.get("vi"), probs.get("en")

@@ -3,7 +3,7 @@
 The phone model, facebook/wav2vec2-xlsr-53-espeak-cv-ft (Apache-2.0), was trained on labels written
 the way espeak-ng writes en-us IPA. The app never runs espeak (GPL-3): this hand-written table maps
 the 39 ARPAbet phones to those symbols. Each phone maps to exactly one token of the model, so a
-phone and a model token are the same unit for alignment and GOP (PLAN_PHASE_5PA PA1).
+phone and a model token are the same unit for alignment and GOP.
 
 Stress only matters for AH and ER: unstressed AH0 is the schwa /ə/ and ER0 the r-coloured schwa
 /ɚ/; stressed AH is /ʌ/ and stressed ER /ɜː/.

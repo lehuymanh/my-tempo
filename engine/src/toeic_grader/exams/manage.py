@@ -404,17 +404,21 @@ def purge_trash(exams_dir: Path, days: int = TRASH_DAYS, now: datetime | None = 
     trash = exams_dir / TRASH_DIR
     if not trash.is_dir():
         return []
-    cutoff = (now or datetime.now(UTC)) - timedelta(days=days)
+    ref = now or datetime.now(UTC)
+    if ref.tzinfo is None:
+        ref = ref.replace(tzinfo=UTC)
+    cutoff = ref - timedelta(days=days)
     removed = []
     for entry in trash.iterdir():
         if not entry.is_dir():
             continue
         try:
             info = json.loads((entry / TRASH_INFO).read_text("utf-8"))
-            deleted = datetime.fromisoformat(info["deleted_at"])
-        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
-            deleted = datetime.fromtimestamp(entry.stat().st_mtime, UTC)
-        if deleted < cutoff:
+        except (OSError, ValueError, json.JSONDecodeError):
+            info = {}
+        if not isinstance(info, dict):
+            info = {}
+        if _deleted_at(info, entry) < cutoff:
             shutil.rmtree(entry, ignore_errors=True)
             removed.append(entry.name)
     return removed
