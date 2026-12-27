@@ -10,7 +10,7 @@
  *   runTask({ name, ps }), reconcile({ … }), schedulable({ root, dataDir, platform })
  *
  * Cách làm:
- * - Mọi lời gọi Windows đi qua `ps(script, env)` (bất đồng bộ, hạn 20 giây, makePs/defaultPs dùng startPs: không chặn máy chủ). Dữ liệu
+ * - Mọi lời gọi Windows đi qua `ps(script, env)` (bất đồng bộ, hạn 60 giây, makePs/defaultPs dùng startPs: không chặn máy chủ). Dữ liệu
  *   (tên, XML, đường dẫn) đi qua biến môi trường, không ghép vào mã lệnh; kết quả là một dòng JSON ở cuối stdout.
  * - An toàn với mọi ngôn ngữ Windows: không đọc chữ hiển thị của Windows. Chỉ đọc thuộc tính đối tượng (Exists, Enabled, State dạng số,
  *   DaysOfWeek dạng bit, StartBoundary theo dạng ISO, NextRunTime ra 'o'). Lỗi quy về mã HRESULT, câu báo do chính Nhịp viết.
@@ -29,7 +29,7 @@ import { startPs } from './ps.mjs';
 export const TASK_PREFIX = 'Nhip TOEIC bao thuc';
 /** Windows 10 1809 (17763) trở lên có conhost --headless. */
 export const HEADLESS_BUILD = 17763;
-export const PS_TIMEOUT_MS = 20000;
+export const PS_TIMEOUT_MS = 60000; // lần đầu PowerShell chạy trên máy chậm (Windows 11 ARM của GitHub) có lúc hơn 25 giây
 const END_BOUNDARY = '2099-12-31T23:59:00';
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -242,7 +242,7 @@ try {
 [Console]::Out.Write(($r | ConvertTo-Json -Compress))`;
 
 /**
- * Hàm chạy PowerShell cho máy chủ: bất đồng bộ, hạn 20 giây (quá hạn thì tắt tiến trình). Trả { status, stdout, stderr, timedOut }.
+ * Hàm chạy PowerShell cho máy chủ: bất đồng bộ, hạn 60 giây (quá hạn thì tắt tiến trình). Trả { status, stdout, stderr, timedOut }.
  * start, timeoutMs để kiểm thử.
  */
 export function makePs({ start = startPs, timeoutMs = PS_TIMEOUT_MS } = {}) {

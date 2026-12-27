@@ -107,7 +107,7 @@ function Do-Cmd($c) {
     'thu-nho' { $n = 0; for ($i = 0; $i -lt 5; $i++) { $h = [E]::Find([string]$c.part); if ($h -eq [IntPtr]::Zero -or $h -eq $script:da) { break }; $script:da = $h; [void][E]::ShowWindow($h, 6); $n++; Start-Sleep -Milliseconds 400 }; return @{ n = $n } }
     'dong-thiet-lap' { $o = @(Get-Process -Name WWAHost, CloudExperienceHostBroker, UserOOBEBroker -ErrorAction SilentlyContinue); $t = @($o | ForEach-Object { $_.ProcessName }); $o | Stop-Process -Force -ErrorAction SilentlyContinue; return @{ dong = $t } }
     'len' { $h = [E]::Find([string]$c.part); $ok = $false; if ($h -ne [IntPtr]::Zero) { $r = New-Object E+RECT; [void][E]::GetWindowRect($h, [ref]$r); [void][E]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x43); Start-Sleep -Milliseconds 150; [E]::Click([int](($r.l + $r.r) / 2), [int](($r.t + $r.b) / 2)); Start-Sleep -Milliseconds 250; [void][E]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x13); $ok = ([E]::GetForegroundWindow() -eq $h) }; return @{ ok = $ok } }
-    'go' { foreach ($ch in ([string]$c.text).ToCharArray()) { [Windows.Forms.SendKeys]::SendWait([string]$ch); Start-Sleep -Milliseconds ([int]$c.gap) }; return @{ ok = $true } }
+    'go' { $ds = if ($c.text -is [string]) { ([string]$c.text).ToCharArray() } else { @($c.text) }; foreach ($ch in $ds) { [Windows.Forms.SendKeys]::SendWait([string]$ch); Start-Sleep -Milliseconds ([int]$c.gap) }; return @{ ok = $true } }
     'chup' {
       $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
       $x = $b.X; $y = $b.Y; $w = $b.Width; $h = $b.Height
@@ -315,10 +315,15 @@ export async function main(argv = process.argv.slice(2)) {
       const che = /NAN-NHAN/.test(fg.title || '') ? null : fg;
       // Máy Windows 11 ARM của GitHub mở sẵn màn thiết lập lần đầu, phủ kín màn hình: đóng nó (chỉ trên máy CI)
       const dong = che && process.env.CI ? await driver.call({ c: 'dong-thiet-lap' }) : null;
-      if (dong) await sleep(2500);
-      const up = await driver.call({ c: 'len', part: 'NAN-NHAN' });
-      await sleep(400);
-      fg = await driver.call({ c: 'truoc' });
+      let up = null;
+      for (let i = 0; i < 6; i++) {
+        if (dong) await sleep(i ? 5000 : 12000); // đóng xong thì Windows còn dựng lại màn nền, Start, Search một lúc
+        up = await driver.call({ c: 'len', part: 'NAN-NHAN' });
+        await sleep(400);
+        fg = await driver.call({ c: 'truoc' });
+        if (/NAN-NHAN/.test(fg.title || '') || !dong) break;
+        await driver.call({ c: 'go', text: ['{ESC}'], gap: 200 });
+      }
       return { ok: /NAN-NHAN/.test(fg.title || ''), info: { che, dong, len: up, truoc: fg.title } };
     });
 

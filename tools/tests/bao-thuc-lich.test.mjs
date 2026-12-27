@@ -301,7 +301,7 @@ test('schedulable: chỉ Windows, không .git, không --data riêng', () => {
   }
 });
 
-test('makePs: gom stdout, hạn 20 giây quá thì tắt tiến trình và báo timedOut; không chạy được thì status -1', async () => {
+test('makePs: gom stdout, quá hạn thì tắt tiến trình và báo timedOut; không chạy được thì status -1', async () => {
   const child = () => { const c = new EventEmitter(); c.stdout = new EventEmitter(); c.stderr = new EventEmitter(); c.kill = () => { c.killed = true; }; return c; };
   let c1;
   const p1 = makePs({ start: () => { c1 = child(); return c1; }, timeoutMs: 1000 })('x', { A: '1' });
