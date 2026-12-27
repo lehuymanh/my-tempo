@@ -1,0 +1,431 @@
+{
+ "v": 1,
+ "px": 240,
+ "cols": 8,
+ "con": {
+  "ket": {
+   "dang": {
+    "ring": {
+     "tep": "ket-ring.png",
+     "n": 18,
+     "vong": 909.09,
+     "tu": 0,
+     "lap": true,
+     "fps": 19.8,
+     "khep": 0.05,
+     "byte": 104973
+    },
+    "sleep": {
+     "tep": "ket-sleep.png",
+     "n": 29,
+     "vong": 3600,
+     "tu": 0,
+     "lap": true,
+     "fps": 8.06,
+     "khep": 0.0,
+     "byte": 113762
+    },
+    "cheer": {
+     "tep": "ket-cheer.png",
+     "n": 48,
+     "vong": 1400,
+     "tu": 26,
+     "lap": true,
+     "fps": 15.71,
+     "khep": 0.0,
+     "byte": 228389
+    },
+    "snooze": {
+     "tep": "ket-snooze.png",
+     "n": 27,
+     "vong": 3400,
+     "tu": 0,
+     "lap": true,
+     "fps": 7.94,
+     "khep": 0.0,
+     "byte": 107727
+    }
+   },
+   "nhac": "lonton",
+   "bpm": 132,
+   "b": 0.4545,
+   "ti_le": 0.8448
+  },
+  "mun": {
+   "dang": {
+    "ring": {
+     "tep": "mun-ring.png",
+     "n": 57,
+     "vong": 2857.14,
+     "tu": 0,
+     "lap": true,
+     "fps": 19.95,
+     "khep": 0.01,
+     "byte": 440514
+    },
+    "sleep": {
+     "tep": "mun-sleep.png",
+     "n": 40,
+     "vong": 5000,
+     "tu": 0,
+     "lap": true,
+     "fps": 8.0,
+     "khep": 0.0,
+     "byte": 232446
+    },
+    "cheer": {
+     "tep": "mun-cheer.png",
+     "n": 34,
+     "vong": 500,
+     "tu": 26,
+     "lap": true,
+     "fps": 16.0,
+     "khep": 0.0,
+     "byte": 195902
+    },
+    "snooze": {
+     "tep": "mun-snooze.png",
+     "n": 45,
+     "vong": 5600,
+     "tu": 0,
+     "lap": true,
+     "fps": 8.04,
+     "khep": 0.0,
+     "byte": 194529
+    }
+   },
+   "nhac": "phodem",
+   "bpm": 126,
+   "b": 0.4762,
+   "ti_le": 0.9873
+  },
+  "corgi": {
+   "dang": {
+    "ring": {
+     "tep": "corgi-ring.png",
+     "n": 58,
+     "vong": 2903.23,
+     "tu": 0,
+     "lap": true,
+     "fps": 19.98,
+     "khep": 0.047,
+     "byte": 256632
+    },
+    "sleep": {
+     "tep": "corgi-sleep.png",
+     "n": 46,
+     "vong": 5806.45,
+     "tu": 0,
+     "lap": true,
+     "fps": 7.92,
+     "khep": 0.0,
+     "byte": 155862
+    },
+    "cheer": {
+     "tep": "corgi-cheer.png",
+     "n": 59,
+     "vong": 2000,
+     "tu": 27,
+     "lap": true,
+     "fps": 16.0,
+     "khep": 0.0,
+     "byte": 180031
+    },
+    "snooze": {
+     "tep": "corgi-snooze.png",
+     "n": 48,
+     "vong": 6000,
+     "tu": 0,
+     "lap": true,
+     "fps": 8.0,
+     "khep": 0.262,
+     "byte": 180156
+    }
+   },
+   "nhac": "dieuhanh",
+   "bpm": 124,
+   "b": 0.4839,
+   "ti_le": 0.7573
+  },
+  "tho": {
+   "dang": {
+    "ring": {
+     "tep": "tho-ring.png",
+     "n": 32,
+     "vong": 1621.62,
+     "tu": 0,
+     "lap": true,
+     "fps": 19.73,
+     "khep": 0.187,
+     "byte": 169610
+    },
+    "sleep": {
+     "tep": "tho-sleep.png",
+     "n": 29,
+     "vong": 3600,
+     "tu": 0,
+     "lap": true,
+     "fps": 8.06,
+     "khep": 0.0,
+     "byte": 96398
+    },
+    "cheer": {
+     "tep": "tho-cheer.png",
+     "n": 53,
+     "vong": 1600,
+     "tu": 27,
+     "lap": true,
+     "fps": 16.25,
+     "khep": 0.0,
+     "byte": 180210
+    },
+    "snooze": {
+     "tep": "tho-snooze.png",
+     "n": 22,
+     "vong": 2800,
+     "tu": 0,
+     "lap": true,
+     "fps": 7.86,
+     "khep": 0.0,
+     "byte": 80930
+    }
+   },
+   "nhac": "vuon",
+   "bpm": 148,
+   "b": 0.4054,
+   "ti_le": 0.9035
+  },
+  "canhcut": {
+   "dang": {
+    "ring": {
+     "tep": "canhcut-ring.png",
+     "n": 15,
+     "vong": 740.74,
+     "tu": 0,
+     "lap": true,
+     "fps": 20.25,
+     "khep": 0.008,
+     "byte": 86655
+    },
+    "sleep": {
+     "tep": "canhcut-sleep.png",
+     "n": 24,
+     "vong": 3000,
+     "tu": 0,
+     "lap": true,
+     "fps": 8.0,
+     "khep": 0.161,
+     "byte": 102254
+    },
+    "cheer": {
+     "tep": "canhcut-cheer.png",
+     "n": 60,
+     "vong": 1400,
+     "tu": 38,
+     "lap": true,
+     "fps": 15.71,
+     "khep": 0.0,
+     "byte": 239043
+    },
+    "snooze": {
+     "tep": "canhcut-snooze.png",
+     "n": 20,
+     "vong": 2500,
+     "tu": 0,
+     "lap": true,
+     "fps": 8.0,
+     "khep": 0.0,
+     "byte": 78888
+    }
+   },
+   "nhac": "chuongtuyet",
+   "bpm": 162,
+   "b": 0.3704,
+   "ti_le": 0.975
+  },
+  "capy": {
+   "dang": {
+    "ring": {
+     "tep": "capy-ring.png",
+     "n": 52,
+     "vong": 2608.7,
+     "tu": 0,
+     "lap": true,
+     "fps": 19.93,
+     "khep": 0.029,
+     "byte": 198758
+    },
+    "sleep": {
+     "tep": "capy-sleep.png",
+     "n": 32,
+     "vong": 4000,
+     "tu": 0,
+     "lap": true,
+     "fps": 8.0,
+     "khep": 0.259,
+     "byte": 93519
+    },
+    "cheer": {
+     "tep": "capy-cheer.png",
+     "n": 60,
+     "vong": 2000,
+     "tu": 28,
+     "lap": true,
+     "fps": 16.0,
+     "khep": 0.0,
+     "byte": 142399
+    },
+    "snooze": {
+     "tep": "capy-snooze.png",
+     "n": 48,
+     "vong": 6000,
+     "tu": 0,
+     "lap": true,
+     "fps": 8.0,
+     "khep": 2.937,
+     "byte": 93453
+    }
+   },
+   "nhac": "suoiquyt",
+   "bpm": 92,
+   "b": 0.6522,
+   "ti_le": 0.8603
+  },
+  "ech": {
+   "dang": {
+    "ring": {
+     "tep": "ech-ring.png",
+     "n": 61,
+     "vong": 3050.85,
+     "tu": 0,
+     "lap": true,
+     "fps": 19.99,
+     "khep": 0.069,
+     "byte": 339157
+    },
+    "sleep": {
+     "tep": "ech-sleep.png",
+     "n": 29,
+     "vong": 3600,
+     "tu": 0,
+     "lap": true,
+     "fps": 8.06,
+     "khep": 0.0,
+     "byte": 89560
+    },
+    "cheer": {
+     "tep": "ech-cheer.png",
+     "n": 37,
+     "vong": 533.33,
+     "tu": 28,
+     "lap": true,
+     "fps": 16.88,
+     "khep": 0.0,
+     "byte": 169177
+    },
+    "snooze": {
+     "tep": "ech-snooze.png",
+     "n": 45,
+     "vong": 5600,
+     "tu": 0,
+     "lap": true,
+     "fps": 8.04,
+     "khep": 0.015,
+     "byte": 111180
+    }
+   },
+   "nhac": "daomua",
+   "bpm": 118,
+   "b": 0.5085,
+   "ti_le": 1.0
+  },
+  "gautruc": {
+   "dang": {
+    "ring": {
+     "tep": "gautruc-ring.png",
+     "n": 44,
+     "vong": 2222.22,
+     "tu": 0,
+     "lap": true,
+     "fps": 19.8,
+     "khep": 0.071,
+     "byte": 305275
+    },
+    "sleep": {
+     "tep": "gautruc-sleep.png",
+     "n": 45,
+     "vong": 5600,
+     "tu": 0,
+     "lap": true,
+     "fps": 8.04,
+     "khep": 0.0,
+     "byte": 224731
+    },
+    "cheer": {
+     "tep": "gautruc-cheer.png",
+     "n": 49,
+     "vong": 1400,
+     "tu": 27,
+     "lap": true,
+     "fps": 15.71,
+     "khep": 0.003,
+     "byte": 267906
+    },
+    "snooze": {
+     "tep": "gautruc-snooze.png",
+     "n": 27,
+     "vong": 3400,
+     "tu": 0,
+     "lap": true,
+     "fps": 7.94,
+     "khep": 0.0,
+     "byte": 147258
+    }
+   },
+   "nhac": "rungtre",
+   "bpm": 108,
+   "b": 0.5556,
+   "ti_le": 1.0
+  }
+ },
+ "fps": {
+  "ring": 20,
+  "sleep": 8,
+  "cheer": 16,
+  "snooze": 8
+ },
+ "nhac": {
+  "lonton": {
+   "bpm": 132,
+   "giay": 14.545
+  },
+  "phodem": {
+   "bpm": 126,
+   "giay": 15.238
+  },
+  "dieuhanh": {
+   "bpm": 124,
+   "giay": 15.484
+  },
+  "vuon": {
+   "bpm": 148,
+   "giay": 12.973
+  },
+  "chuongtuyet": {
+   "bpm": 162,
+   "giay": 17.778
+  },
+  "suoiquyt": {
+   "bpm": 92,
+   "giay": 20.87
+  },
+  "daomua": {
+   "bpm": 118,
+   "giay": 16.271
+  },
+  "rungtre": {
+   "bpm": 108,
+   "giay": 17.778
+  }
+ }
+}

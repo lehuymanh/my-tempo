@@ -9,6 +9,7 @@ trước khi phát hành. Lỗi đã biết của bộ cài: `docs/thu-nghiem/20
 | --- | --- | --- | --- |
 | 1. `npm run check` | Mọi PR (`kiem-tra.yml`) và trên máy người phát triển | Ubuntu, Windows | `tools/tests/install*.test.mjs`, `tools/tests/cai-dat-tinh-huong.test.mjs`; sau đó Windows chạy thật bốn test PowerShell, Thùng rác, tên 8.3, OCR (`NHIP_TEST_WINDOWS=1`), Ubuntu chạy `tools/ui-smoke.py` và `tools/features-e2e.py` |
 | 2. Máy thật trên GitHub Actions | PR vào main đổi phần cài đặt, đóng gói, máy chủ, Nói & Viết; hoặc chạy tay (`kiem-thu-cai-dat.yml`) | Windows Server 2022, 2025, Windows 11 ARM64; macOS 15, 26 (Apple Silicon), macOS 15 Intel | job `cai-dat`: `tools/install-e2e.mjs` (luồng chính); job `tinh-huong`: `tools/install-cases-e2e.mjs`; job `trinh-cai-mot-tep`: `tools/setup-e2e.mjs` |
+| 2b. Báo thức chạy thật | PR vào main đổi phần báo thức; hoặc chạy tay (`bao-thuc-windows.yml`) | Windows Server 2022, 2025, Windows 11 ARM64 | `tools/bao-thuc-e2e.mjs`: đặt lịch, reo, không cướp bàn phím, bấm nút, Học ngay, gỡ lịch. Máy không có loa nên không nghe được nhạc |
 | 3. Kiểm tay | Trước mỗi bản phát hành, trên máy người dùng thật | Windows 10, Windows 11, Mac Apple Silicon, Mac Intel | Danh sách cuối trang |
 
 Job `cai-dat` (luồng chính, mỗi máy): đóng gói, giải nén bằng công cụ của hệ điều hành, cài như nhấp đúp, mở bằng lối tắt hay
@@ -32,7 +33,9 @@ Ký hiệu: **tự động** (lớp 1 hoặc 2), **tay** (lớp 3), ▲ lỗi đ
 | Cài lần đầu bị dừng giữa chừng, chạy lại trình cài | tự động | tự động | `cai-dat-tinh-huong.test.mjs`, `cai-dat-sua-loi.test.mjs`, `tinh-huong cai-do` | Thư mục cài dở do trình cài 2.4.0 trở về trước để lại: trình gỡ nhận và gỡ được (PR #63), chạy lại trình cài cũng cài tiếp được |
 | Gỡ giữ dữ liệu, gỡ sạch (dữ liệu vào Thùng rác), cài lại | tự động | tự động | `cai-dat`; Nhip-Setup.exe: `trinh-cai-mot-tep` | Gỡ từ Cài đặt → Ứng dụng (Windows) |
 | Gỡ khi tệp đang bị khoá | tự động | không áp dụng | `trinh-cai-mot-tep` | |
+| Gỡ lịch báo thức khỏi Windows: sau khi tắt Nhịp, trước khi xoá tệp; cả khi thư mục cài không còn; chỉ lịch trỏ đúng thư mục này; dọn hồ sơ trình duyệt của báo thức | tự động | không áp dụng | `bao-thuc-lich.test.mjs` (Task Scheduler giả), `setup-iss.test.mjs`; Windows thật: `setup-e2e.mjs`, `install-e2e.mjs` đặt lịch thật rồi gỡ, kiểm không còn lịch | Cài đè và `--chi-tat` không gỡ lịch. Gỡ dở rồi mở Nhịp: lịch tự đặt lại. Chưa thử tay: ngôn ngữ Windows khác tiếng Anh |
 | Cổng 5180 đang bị chương trình khác giữ | tự động | tự động | `cai-dat-sua-loi.test.mjs` (máy chủ thật gặp cổng bận, trình mở thử cổng kế) | Mở Nhịp bằng lối tắt khi cổng 5180 bận: Nhịp tự dùng cổng kế (5181–5189), không đòi --port |
+| Báo thức học: tới giờ linh vật hiện ở góc phải dưới, bấm được nút, mở đúng trang | tự động | không áp dụng | `bao-thuc-windows.yml` | Nghe nhạc bằng loa thật; tài khoản thường; màn hình phóng 150–200 %, nhiều màn hình; máy ngủ rồi mở lại |
 | Tài khoản thường, không quyền quản trị | tự động | tự động | `tinh-huong khong-quan-tri` (tạo tài khoản thử thật) | Máy công ty có chính sách nhóm (GPO) chặn chạy `.cmd`, PowerShell |
 | Thư mục có dấu cách, chữ Việt (NFC và NFD) | tự động | tự động | `cai-dat-tinh-huong.test.mjs`; `cai-dat` windows-2025 (gói trong "Tải về thử"); `tinh-huong tai-ve` ("Người dùng thử/Nhịp") | Tên tài khoản Windows có dấu (`C:\Users\Nguyễn Văn Minh`) |
 | Ổ đĩa gần đầy | tự động | tự động | `tinh-huong o-nho` (ổ ảo 200 MB: diskpart, hdiutil) | Ổ C thật gần đầy khi cài Nói & Viết |

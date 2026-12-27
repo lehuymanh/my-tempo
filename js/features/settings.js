@@ -524,6 +524,8 @@
           </form>
         </section>
 
+        ${TA.alarm ? TA.alarm.section() : ''}
+
         <section class="settings-section" id="on-tap">
           <div><h2>Ôn tập</h2><p class="muted">FSRS-6 ước lượng khả năng nhớ của từng thẻ và hẹn ôn khi khả năng nhớ giảm tới mục tiêu. Giới hạn thẻ mới mỗi ngày giúp khối lượng ôn không dồn lên quá sức.</p></div>
           <form class="form-grid" data-form="review" novalidate>
@@ -564,6 +566,8 @@
             </div>
           </div>
         </section>
+
+        ${TA.linhVatUI ? TA.linhVatUI.settingsSection(state) : ''}
 
         <section class="settings-section" id="noi-dung">
           <div><h2>Nội dung lớp</h2><p class="muted">Bài học và bài tập do bạn (hoặc agent) thêm vào thư mục <code>content/</code>, được đóng gói thành <code>data/content.js</code> và đồng bộ khi mở ứng dụng.</p></div>
@@ -612,6 +616,7 @@
             <div class="cloud-backup-box card card--flat card--pad-sm stack" data-cloud-backup>
               ${cloudBackupBody()}
             </div>
+            ${TA.exit && TA.exit.available() ? html`<div class="row-wrap"><button type="button" class="btn" data-exit-open>${TA.icon('power')}Thoát Nhịp</button><span class="small muted">Sao lưu rồi mới tắt Nhịp.</span></div>` : ''}
             <hr style="margin:6px 0">
             <div class="row-wrap">
               ${TA.seed.hasSample(state)
@@ -637,6 +642,7 @@
       if (TA.sw && TA.sw.enabled && TA.swGrade && typeof TA.swGrade.mountSwSettings === 'function') {
         TA.swGrade.mountSwSettings(root.querySelector('[data-sw-ai-slot]'), root.querySelector('[data-sw-settings-slot]'), ctx);
       }
+      if (TA.alarm) TA.alarm.mount(root, ctx);
       ctx.on('click', '[data-ai-refresh]', () => { aiRows = null; updateAiSlot(); loadAiRows(updateAiSlot); });
       ctx.on('click', '[data-ai-apply]', async (e, b) => {
         b.disabled = true;
@@ -926,6 +932,7 @@
         if (TA.motion && typeof TA.motion.apply === 'function') TA.motion.apply(mode);
       });
 
+      if (TA.linhVatUI) TA.linhVatUI.mountSettings(root, ctx);
       ctx.on('click', '[data-action="resync"]', () => {
         let r;
         TA.store.update((s) => { r = TA.content.sync(s, window.TA_CONTENT, { force: true }); });

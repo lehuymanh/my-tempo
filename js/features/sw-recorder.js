@@ -401,8 +401,10 @@ registerProcessor("gate-recorder", GateRecorder);
     });
   }
 
+  const live = new Set(); // bộ ghi chưa đóng: recording() cho "Thoát Nhịp" biết có đang ghi âm không
   class Recorder {
     constructor({ mode = preferredCaptureMode() } = {}) {
+      live.add(this);
       this.mode = mode;
       this.ctx = null;
       this.stream = null;
@@ -642,6 +644,7 @@ registerProcessor("gate-recorder", GateRecorder);
     }
 
     close() {
+      live.delete(this);
       if (this._closed) return;
       this._closed = true;
       if (this._resumeTimer) { clearTimeout(this._resumeTimer); this._resumeTimer = null; }
@@ -675,5 +678,7 @@ registerProcessor("gate-recorder", GateRecorder);
     micLevelCheck,
     soundSettingsText,
     pageDiagnostics,
+    /** Có bộ ghi nào đang thu một câu (recordWindow chưa xong) không. */
+    recording: () => [...live].some((r) => !!r._pending),
   };
 })(window.TA);

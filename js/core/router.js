@@ -462,8 +462,17 @@
     } catch { return false; }
   }
 
+  /**
+   * Trang đang mở có phần soạn dở (ctx.guard trả lời nhắn) không: trả lời nhắn đó, hoặc null. Nút "Thoát Nhịp" (js/features/thoat.js)
+   * dùng để nói rõ trong câu hỏi; không đổi trạng thái nào.
+   */
+  function pendingGuard() {
+    if (!leaveGuard) return null;
+    try { return leaveGuard('/') || null; } catch { return null; }
+  }
+
   TA.router = {
-    start, navigate, render, refresh, isExamLocked,
+    start, navigate, render, refresh, isExamLocked, pendingGuard,
     setPageTop(fn) { pageTop = typeof fn === 'function' ? fn : null; },
     get current() { return current; },
     parseHash, focusKey, findByKey,

@@ -1,0 +1,143 @@
+.canhcut{--io:cubic-bezier(.77,0,.175,1);--ou:cubic-bezier(.23,1,.32,1);--si:cubic-bezier(.45,.05,.55,.95);--i:var(--si) infinite;--n:var(--b,.46s);--nn:calc(var(--n)*2);--z:1;
+--at:canhcut-tho 3.2s var(--i);--ae:canhcut-w 5.2s var(--i);--ai:canhcut-ng 5.4s var(--io) infinite;--aq:canhcut-w 3.2s -.5s var(--i);--al:canhcut-w 3.2s -.3s var(--i);--ar:canhcut-w 3.2s -2.3s var(--i);--a1:canhcut-w 2.6s var(--i);--a2:canhcut-w 2.6s -.7s var(--i);--ad:canhcut-w 1.6s var(--i);--ax:canhcut-ch 4.4s linear infinite;--aw:canhcut-cj 4.4s linear infinite}
+.canhcut .con g{transition:transform .42s var(--ou)}
+.canhcut .m,.canhcut .bg,.canhcut .tr{transform-origin:200px 346px}
+.canhcut .th,.canhcut .cn,.canhcut .d{transform-origin:200px 240px}
+.canhcut .cl,.canhcut .cr{transform-origin:144px 256px}
+.canhcut .fl,.canhcut .fr{transform-origin:172px 326px}
+.canhcut .k1,.canhcut .k2{transform-origin:170px 258px}
+.canhcut .m{animation:var(--am)}
+.canhcut .bg{animation:var(--ag)}
+.canhcut .t{transform-origin:200px 336px;animation:var(--at)}
+.canhcut .th{animation:var(--ah)}
+.canhcut .cn{animation:var(--ac)}
+.canhcut .d{animation:var(--ae)}
+.canhcut .cl{animation:var(--al)}
+.canhcut .cr{animation:var(--ar)}
+.canhcut .fl{animation:var(--af)}
+.canhcut .fr{animation:var(--aj)}
+.canhcut .dd{animation:var(--ad)}
+.canhcut .k1{animation:var(--a1)}
+.canhcut .k2{animation:var(--a2)}
+.canhcut .mt{animation:var(--ai)}
+.canhcut .mu{animation:var(--au)}
+.canhcut .qb{animation:var(--aq)}
+.canhcut .ch,.canhcut .eo{transform-origin:200px 199px}
+.canhcut .ch{animation:var(--ax)}
+.canhcut .ec{animation:var(--aw)}
+.canhcut .ml{transform-origin:200px 207px;transform:scale(.8,.2);animation:var(--ay)}
+.canhcut .ec,.canhcut .eh,.canhcut .em,.canhcut .mn,.canhcut .bb,.canhcut .kc,.canhcut .tr,.canhcut .mh,.canhcut .sg,.canhcut .zz,.canhcut .bt,.canhcut .bu,.canhcut .gm,.canhcut .b1{opacity:0}
+.canhcut .kc{transform:translateY(34px) scaleY(.6)}
+@keyframes canhcut-w{0%,100%{transform:rotate(calc(var(--k)*var(--z)*-1deg))}50%{transform:rotate(calc(var(--k)*var(--z)*1deg))}}
+@keyframes canhcut-tho{50%{transform:translateY(-1px) scale(1.022,.97)}}
+@keyframes canhcut-ng{20%,42%{transform:translate(-6px,1px)}56%,86%{transform:translate(7px,-1px)}}
+@keyframes canhcut-ch{24%,30%,40%{transform:none}25.9%,28.1%,35.9%,38.1%{transform:scale(1.06,.3);opacity:1}26%,28%,36%,38%{opacity:0}}
+@keyframes canhcut-cj{25.9%,28.1%,35.9%,38.1%{opacity:0}26%,28%,36%,38%{opacity:1}}
+.canhcut .a1{animation:canhcut-cq 9s var(--i)}
+.canhcut .a2{animation:canhcut-cq 7s -3s var(--i) reverse}
+.canhcut .a3{animation:canhcut-cq 5.6s -1.4s var(--i)}
+.canhcut .sa{animation:canhcut-sao 2.6s infinite}
+.canhcut .sb{animation:canhcut-sao 3.4s -1.5s infinite}
+.canhcut .s1{animation:canhcut-song 4.2s var(--i)}
+.canhcut .s2{animation:canhcut-song 5.4s -2s var(--i) reverse}
+.canhcut .t1{animation:canhcut-noi 4.6s var(--i)}
+.canhcut .t2{animation:canhcut-noi 3.8s -1.7s var(--i)}
+.canhcut .ty circle{animation:canhcut-roi var(--u,8s) linear var(--v,0s) infinite}
+@keyframes canhcut-cq{0%,100%{transform:translate(-14px,3px) scaleY(.94);opacity:.4}50%{transform:translate(16px,-4px) scaleY(1.06);opacity:.72}}
+@keyframes canhcut-sao{50%{opacity:.35}}
+@keyframes canhcut-song{0%,100%{transform:translate(-8px);opacity:.35}50%{transform:translate(9px);opacity:.85}}
+@keyframes canhcut-noi{50%{transform:translateY(5px) rotate(.5deg)}}
+@keyframes canhcut-roi{0%{transform:translateY(-10px)}25%{transform:translate(12px,95px)}50%{transform:translate(-4px,200px)}75%{transform:translate(10px,305px)}100%{transform:translate(-6px,412px)}}
+.canhcut[data-s=ring]{--z:2.2;--at:canhcut-ra var(--nn) infinite;--ag:canhcut-rb var(--nn) var(--i);--af:canhcut-rf var(--nn) var(--io) infinite;--aj:canhcut-rf var(--nn) var(--io) calc(var(--n)*-1) infinite;--al:canhcut-rl var(--nn) var(--io) infinite;--ar:canhcut-rl var(--nn) var(--io) calc(var(--n)*-1.5) infinite;--ae:canhcut-rg var(--nn) calc(var(--n)*-1.84) var(--i);--au:canhcut-w var(--nn) calc(var(--n)*-1.7) var(--i);--aq:canhcut-rq var(--n) calc(var(--n)*-.72) infinite;--a1:canhcut-w var(--nn) calc(var(--n)*-1.7) var(--i);--a2:canhcut-w var(--nn) calc(var(--n)*-1.5) var(--i);--ad:canhcut-w var(--n) var(--i);--ai:none;--ay:canhcut-rm var(--n) var(--io) infinite;--ax:canhcut-ch calc(var(--n)*8) linear infinite;--aw:canhcut-cj calc(var(--n)*8) linear infinite}
+.canhcut[data-s=ring] .eo{transform:scale(1.1)}
+.canhcut[data-s=ring] .b1,.canhcut[data-s=ring] .sg{opacity:1}
+.canhcut[data-s=ring] .b1{animation:canhcut-w var(--n) calc(var(--n)*-.84) var(--i)}
+.canhcut[data-s=ring] .cr .b1{animation-delay:calc(var(--n)*-.3)}
+.canhcut[data-s=ring] .q{animation:canhcut-w var(--n) var(--io) calc(var(--n)*-.7) infinite}
+.canhcut[data-s=ring] .cr .q{animation-delay:calc(var(--n)*-.15)}
+.canhcut[data-s=ring] .sg path{animation:canhcut-rs var(--n) calc(var(--n)*var(--v)) infinite}
+@keyframes canhcut-ra{0%,100%{transform:translate(-4px) rotate(-7deg) scale(1.07,.92);animation-timing-function:var(--ou)}25%{transform:translate(4px,-12px) rotate(-5deg) scale(.96,1.05);animation-timing-function:ease-in}50%{transform:translate(4px) rotate(7deg) scale(1.07,.92);animation-timing-function:var(--ou)}75%{transform:translate(-4px,-12px) rotate(5deg) scale(.96,1.05);animation-timing-function:ease-in}}
+@keyframes canhcut-rb{0%,100%{transform:translate(-4px) scale(1.05)}25%,75%{transform:scale(.9)}50%{transform:translate(4px) scale(1.05)}}
+@keyframes canhcut-rf{20%,82%{transform:none}50%{transform:translate(-10px,-10px) rotate(24deg)}}
+@keyframes canhcut-rl{0%,100%{transform:rotate(36deg)}8%{transform:rotate(28deg)}26%{transform:rotate(108deg)}34%{transform:rotate(98deg)}50%{transform:rotate(62deg)}58%{transform:rotate(52deg)}76%{transform:rotate(88deg)}83%{transform:rotate(80deg)}}
+@keyframes canhcut-rg{0%,100%{transform:translateY(4px) rotate(6deg)}25%,75%{transform:translateY(-4px)}50%{transform:translateY(4px) rotate(-6deg)}}
+@keyframes canhcut-rq{0%,100%{transform:translateY(4px) scale(1.17,.8);animation-timing-function:var(--ou)}45%{transform:translateY(-6px) scale(.92,1.15);animation-timing-function:ease-in}}
+@keyframes canhcut-rm{0%,100%{transform:scale(1.08,1.05)}45%,60%{transform:scale(.85,.3)}}
+@keyframes canhcut-rs{0%,90%,100%{opacity:0}20%{opacity:1}}
+.canhcut[data-s=sleep]{--aw:none;--ax:none;--at:canhcut-sn 3s var(--i);--ae:canhcut-sg 3s var(--i);--aq:canhcut-w 3s -.4s var(--i);--ad:none;--ai:none}
+.canhcut[data-s=sleep] .fl,.canhcut[data-s=sleep] .fr{transform:translate(-13px,1px) rotate(-12deg)}
+.canhcut[data-s=sleep] .zz,.canhcut[data-s=snooze] .zz,.canhcut[data-s=sleep] .ec,.canhcut[data-s=snooze] .ec,.canhcut[data-s=cheer] .eh,.canhcut[data-s=held] .em,.canhcut[data-s=held] .mn{opacity:1}
+.canhcut[data-s=sleep] .eo,.canhcut[data-s=snooze] .eo,.canhcut[data-s=cheer] .eo,.canhcut[data-s=held] .eo,.canhcut[data-s=snooze] .bk,.canhcut[data-s=held] .bk{opacity:0}
+.canhcut .zz g{transform-origin:304px 152px}
+.canhcut[data-s=sleep] .zz g,.canhcut[data-s=snooze] .zz g{animation:canhcut-z 3s linear var(--v) infinite}
+.canhcut[data-s=sleep] .bb{animation:canhcut-bb 3s var(--i)}
+@keyframes canhcut-sn{0%,100%{transform:translateY(7px) scale(1.03,.96)}45%{transform:translateY(5px) scale(1.075,.985)}}
+@keyframes canhcut-sg{0%,100%{transform:translateY(3px) rotate(2deg)}58%{transform:translate(5px,13px) rotate(12deg);animation-timing-function:var(--ou)}70%{transform:translateY(-1px) rotate(-2deg)}}
+@keyframes canhcut-z{0%{transform:translate(-8px,14px) scale(.45);opacity:0}18%,78%{opacity:1}50%{transform:translate(20px,-34px) scale(.85) rotate(8deg)}100%{transform:translate(34px,-94px) scale(1.25) rotate(-6deg);opacity:0}}
+@keyframes canhcut-bb{0%,100%{transform:scale(.25);opacity:1}50%{transform:scale(1.1)}58%{transform:scale(1);opacity:1}60%{transform:scale(1.35);opacity:0}80%{transform:scale(.1);opacity:0}}
+.canhcut[data-s=snooze]{--ax:none;--at:canhcut-zn 2.5s infinite;--ae:canhcut-zd 2.5s -2.4s var(--i);--aq:canhcut-zd 2.5s -2.3s var(--i);--ai:none;--al:none;--ar:none;--af:canhcut-rf 2.5s var(--io) infinite}
+.canhcut[data-s=snooze] .kc{opacity:1;transform:none;transition:transform .36s var(--ou),opacity .15s}
+.canhcut[data-s=snooze] .cl{transform:rotate(-46deg)}
+.canhcut[data-s=snooze] .cr{transform:rotate(-51deg)}
+.canhcut[data-s=snooze] .eo{animation:canhcut-ze 2.5s linear infinite}
+.canhcut[data-s=snooze] .ec{animation:canhcut-zc 2.5s linear infinite}
+.canhcut[data-s=snooze] .zz{animation:canhcut-zm 2.5s linear infinite}
+@keyframes canhcut-zm{0%,55%,100%{opacity:1}58%,82%{opacity:0}}
+@keyframes canhcut-zn{0%,8%,90%,100%{transform:scale(1.02,.98);animation-timing-function:cubic-bezier(.6,0,.8,.6)}54%{transform:rotate(15deg) scale(1.03,.96);animation-timing-function:var(--ou)}66%{transform:translateY(-9px) rotate(-6deg) scale(.96,1.06)}78%{transform:rotate(2deg) scale(1.04,.96)}}
+@keyframes canhcut-zd{8%{transform:none}54%{transform:translate(3px,6px) rotate(9deg);animation-timing-function:var(--ou)}68%{transform:translateY(-4px) rotate(-8deg)}82%{transform:rotate(2deg)}}
+@keyframes canhcut-ze{57%,80%{opacity:0}57.1%,79.9%{opacity:1}}
+@keyframes canhcut-zc{57%,80%{opacity:1}57.1%,79.9%{opacity:0}}
+.canhcut[data-s=cheer]{--aw:none;--ax:none;--am:canhcut-cm 1.6s both;--ag:canhcut-cb 1.6s both;--at:canhcut-tho 1.4s 1.6s var(--i);--al:canhcut-cl 1.55s both;--ar:canhcut-cl 1.52s .06s both;--ae:canhcut-cd 1.6s both;--ai:none;--aq:canhcut-cq2 1.6s both;--af:canhcut-cf 1.6s both;--aj:canhcut-cf 1.55s .04s both;--a1:canhcut-ck 1.6s both;--a2:canhcut-ck 1.55s .05s both}
+.canhcut[data-s=cheer] .cl,.canhcut[data-s=cheer] .cr{transform:rotate(102deg)}
+.canhcut[data-s=cheer] .tr{animation:canhcut-ct 1.6s both}
+.canhcut[data-s=cheer] .tw{animation:canhcut-w var(--v) 8}
+.canhcut[data-s=cheer] .ml{transform:scale(1.12)}
+.canhcut[data-s=cheer] .bt,.canhcut[data-s=cheer] .gm{opacity:1}
+.canhcut .bt circle{transform-box:fill-box;transform-origin:50% 50%}
+.canhcut[data-s=cheer] .bt circle{animation:canhcut-bt .56s var(--ou) var(--v) both}
+.canhcut .gm>*{transform-origin:200px 200px}
+.canhcut[data-s=cheer] .gm>*{animation:canhcut-gm .72s .88s both}
+@keyframes canhcut-cm{0%{animation-timing-function:var(--ou)}9%{transform:translate(4px) scale(1.16,.78);animation-timing-function:ease-out}18%{transform:translate(-44px,-42px) rotate(-6deg) scale(.92,1.12);animation-timing-function:ease-in}27%{transform:translate(-86px,-34px) rotate(66deg);opacity:1}27.1%,56%{opacity:0}56.1%{transform:translate(58px) scale(1.24,.66);opacity:1;animation-timing-function:var(--ou)}70%{transform:translate(20px,-34px) rotate(-5deg) scale(.92,1.09);animation-timing-function:ease-in}81%{transform:translate(2px) scale(1.15,.82);animation-timing-function:var(--ou)}89%{transform:translateY(-9px) scale(.96,1.05)}95%{transform:scale(1.04,.96)}}
+@keyframes canhcut-cb{9%{transform:none}18%{transform:translate(-44px) scale(.7)}28%{transform:translate(-60px) scale(1.4,1)}56%{transform:translate(58px) scale(1.3,1)}70%{transform:translate(20px) scale(.65)}81%{transform:none}}
+@keyframes canhcut-ct{0%,27%{transform:translate(-66px,-8px) rotate(6deg);opacity:0}27.1%{opacity:1}31%{transform:translate(-48px) scale(1.07,.86);animation-timing-function:linear}37%{transform:translate(-20px) scale(1.04,.98);animation-timing-function:ease-out}53%{transform:translate(50px)}56%{transform:translate(52px,-2px) rotate(-8deg) scale(.92,1.06);opacity:1}56.1%{opacity:0}}
+@keyframes canhcut-cl{0%{transform:none}9%,56%{transform:rotate(-20deg);animation-timing-function:var(--ou)}20%{transform:rotate(86deg)}27%{transform:rotate(55deg)}69%{transform:rotate(114deg)}79%{transform:rotate(66deg)}88%{transform:rotate(116deg)}95%{transform:rotate(94deg)}}
+@keyframes canhcut-cd{10%,56%{transform:translateY(8px) rotate(3deg)}20%{transform:translateY(-4px) rotate(-8deg)}70%{transform:translateY(-5px) rotate(7deg)}83%{transform:translateY(7px) rotate(-4deg)}92%{transform:translateY(-3px) rotate(3deg)}}
+@keyframes canhcut-cq2{11%,58%{transform:translateY(5px) scale(1.2,.76)}22%{transform:translateY(-6px) rotate(18deg) scale(.9,1.14)}72%{transform:translateY(-7px) rotate(-16deg) scale(.9,1.16)}85%{transform:translateY(5px) rotate(8deg) scale(1.16,.82)}93%{transform:translateY(-3px) rotate(-8deg)}}
+@keyframes canhcut-cf{10%,56%,82%{transform:none}20%{transform:translate(-4px,9px) rotate(20deg)}70%{transform:translate(-8px,11px) rotate(31deg)}}
+@keyframes canhcut-ck{12%,57%{transform:rotate(-10deg)}22%{transform:rotate(-34deg)}72%{transform:rotate(44deg)}85%{transform:rotate(-14deg)}94%{transform:rotate(9deg)}}
+@keyframes canhcut-bt{0%{transform:scale(.2);opacity:0}12%,60%{opacity:1}100%{transform:translate(var(--x),var(--y)) scale(.95);opacity:0}}
+@keyframes canhcut-gm{0%{transform:scale(.2);opacity:0;animation-timing-function:var(--ou)}8%,60%{opacity:1}60%{transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(1.35);animation-timing-function:ease-in}100%{transform:translate(var(--x),calc(var(--y) + 46px)) rotate(calc(var(--r)*1.4));opacity:0}}
+.canhcut[data-s=hop]{--z:2;--am:canhcut-ho .52s infinite;--ag:canhcut-hb .52s var(--i);--at:none;--ai:none;--ae:canhcut-hd .52s -.44s var(--i);--aq:canhcut-rq .52s -.42s infinite;--al:canhcut-hl .52s -.44s var(--i);--ar:canhcut-hl .52s -.49s var(--i);--a1:canhcut-hl .52s -.41s var(--i);--a2:canhcut-hl .52s -.36s var(--i);--ad:canhcut-w .52s -.4s var(--i);--af:canhcut-hf .52s var(--i);--aj:canhcut-hg .52s var(--i)}
+.canhcut[data-s=hop] .mt{transform:translate(9px,1px)}
+.canhcut[data-s=hop] .bk{transform:translate(6px)}
+.canhcut[data-s=hop] .ml{transform:scale(.95,.65)}
+@keyframes canhcut-ho{0%,100%{transform:rotate(3deg) scale(1.16,.82);animation-timing-function:var(--ou)}22%{transform:translateY(-18px) rotate(7deg) scale(.9,1.14);animation-timing-function:ease-out}46%{transform:translateY(-40px) rotate(5deg) scale(.98,1.03);animation-timing-function:ease-in}82%{transform:translateY(-5px) scale(.94,1.08);animation-timing-function:ease-out}}
+@keyframes canhcut-hb{46%{transform:scale(.62);opacity:.55}}
+@keyframes canhcut-hd{0%,100%{transform:translateY(6px) rotate(4deg)}30%{transform:translateY(3px) rotate(-3deg)}60%{transform:translateY(-4px) rotate(2deg)}}
+@keyframes canhcut-hl{0%,100%{transform:rotate(8deg)}55%{transform:rotate(70deg)}}
+@keyframes canhcut-hf{25%{transform:translate(-8px,6px) rotate(34deg)}60%{transform:translate(2px,4px) rotate(-14deg)}85%{transform:translate(5px,2px) rotate(-18deg)}}
+@keyframes canhcut-hg{22%{transform:translate(5px,8px) rotate(-22deg)}52%{transform:translate(-9px) rotate(26deg)}85%{transform:translate(-6px,3px) rotate(10deg)}}
+.canhcut[data-s=held]{--aw:none;--ax:none;--z:2;--am:canhcut-tm 1.3s var(--i);--at:none;--ah:canhcut-tt 1.3s -1.16s var(--i);--ac:canhcut-tn 1.3s -1.08s var(--i);--ae:none;--ai:none;--aq:none;--al:canhcut-w 1.3s -.4s var(--i);--ar:canhcut-w 1.3s -1s var(--i);--af:canhcut-w 1.3s -.34s var(--i);--aj:canhcut-w 1.3s -.86s var(--i);--a1:canhcut-w 1.3s -.36s var(--i);--a2:canhcut-w 1.3s -.22s var(--i)}
+.canhcut[data-s=held] .m{transform-origin:200px 110px}
+.canhcut[data-s=held] .bg{opacity:0}
+.canhcut[data-s=held] .t{transform:translateY(13px)}
+.canhcut[data-s=held] .mt{transform:translateY(5px)}
+.canhcut[data-s=held] .mu{transform:scale(.92,1.2)}
+.canhcut[data-s=held] .nd{animation:canhcut-td 2.6s var(--io) infinite}
+.canhcut[data-s=held] .mh{animation:canhcut-th 1.3s infinite}
+@keyframes canhcut-tm{0%,100%{transform:rotate(10deg) scale(.94)}50%{transform:rotate(-10deg) scale(.94)}}
+@keyframes canhcut-tt{0%,100%{transform:rotate(7deg) scale(.86,1.3)}50%{transform:rotate(-7deg) scale(.86,1.3)}}
+@keyframes canhcut-tn{0%,100%{transform:translateY(51px) rotate(7deg)}50%{transform:translateY(51px) rotate(-7deg)}}
+@keyframes canhcut-td{0%,30%,100%{transform:translate(-4px,2px)}42%,80%{transform:translate(4px,3px)}}
+@keyframes canhcut-th{0%{transform:translate(-6px,-6px) scale(.3);opacity:0}25%{transform:none}25%,70%{opacity:1}100%{transform:translate(8px,34px);opacity:0}}
+.canhcut[data-s=land]{--am:canhcut-lm .7s both;--ag:canhcut-lb .7s both;--at:none;--ai:none;--ae:canhcut-ld .7s both;--aq:canhcut-lq .7s both;--al:canhcut-ll .68s both;--ar:canhcut-ll .66s .04s both;--af:canhcut-lf .7s both;--aj:canhcut-lf .68s .02s both;--a1:canhcut-ll .67s .03s both;--a2:canhcut-ll .64s .06s both;--ax:canhcut-ch 4.4s linear -1.09s infinite;--aw:canhcut-cj 4.4s linear -1.09s infinite}
+.canhcut[data-s=land] .bu{opacity:1}
+.canhcut .bu g g{transform-origin:128px 346px}
+.canhcut[data-s=land] .bu g g{animation:canhcut-lu .6s var(--ou) both}
+@keyframes canhcut-lm{0%{transform:translateY(-10px) scale(.93,1.1);animation-timing-function:ease-in}10%{transform:scale(1.25,.72)}18%{transform:scale(1.22,.74);animation-timing-function:var(--ou)}40%{transform:translateY(-26px) scale(.9,1.14);animation-timing-function:ease-in}58%{transform:scale(1.1,.9)}76%{transform:translateY(-3px) scale(.97,1.03)}90%{transform:scale(1.015,.985)}}
+@keyframes canhcut-lb{0%,40%{transform:scale(.72);opacity:.6}10%,18%{transform:scale(1.24);opacity:1}58%{transform:none;opacity:1}}
+@keyframes canhcut-ld{0%{transform:translateY(-6px)}14%{transform:translateY(12px)}24%{transform:translateY(9px) rotate(-3deg)}46%{transform:translateY(-7px) rotate(5deg)}64%{transform:translateY(5px) rotate(-3deg)}}
+@keyframes canhcut-lq{0%{transform:translateY(-6px) scale(.9,1.16)}16%{transform:translateY(7px) scale(1.26,.7)}48%{transform:translateY(-9px) rotate(14deg) scale(.88,1.18)}68%{transform:translateY(4px) rotate(-10deg) scale(1.12,.88)}84%{transform:rotate(6deg)}}
+@keyframes canhcut-ll{0%{transform:rotate(86deg)}14%{transform:rotate(46deg)}24%{transform:rotate(25deg)}47%{transform:rotate(86deg)}67%{transform:rotate(-8deg)}85%{transform:rotate(9deg)}}
+@keyframes canhcut-lf{0%{transform:translateY(6px) rotate(18deg)}10%,20%{transform:translate(-10px) rotate(-6deg)}40%{transform:translate(-3px,9px) rotate(22deg)}58%{transform:none}}
+@keyframes canhcut-lu{0%{transform:scale(.3);opacity:0}12%{opacity:1}100%{transform:translate(-48px,-18px) scale(1.1);opacity:0}}

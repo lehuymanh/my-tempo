@@ -2,6 +2,39 @@
 
 Tất cả thay đổi đáng chú ý của **Nhịp — Sổ học TOEIC** được ghi lại tại đây.
 
+## [2.11.0] — 2026-12-27
+
+Bản này thêm một bạn đồng hành đi dạo trong Nhịp, báo thức học có nhạc trên Windows, nút Thoát Nhịp sao lưu xong mới tắt, và đổi màu màn Luyện cho dịu mắt.
+
+### Cần biết khi cập nhật
+- **Mở Nhịp lên sẽ thấy một con vật nhỏ đi dạo trên trang.** Không thích thì bấm chuột phải vào nó, chọn **Tắt linh vật**; bật lại ở Cài đặt → Linh vật.
+- **Báo thức học mặc định tắt.** Chỉ có trên Windows, bật ở Cài đặt → Báo thức học.
+- **Màn Luyện đề đổi sang màu của Nhịp** (nền kem, thanh xanh mòng két). Thi thật giữ nguyên màu như máy thi.
+
+### Linh vật đi dạo
+- Tám con để chọn: Két (vịt), Mun (mèo), Bơ (chó corgi), Bông (thỏ), Tuyết (cánh cụt), Bưởi (capybara), Cốm (ếch), Măng (gấu trúc). Nó đi và nhảy trên mép các thẻ của trang; cuộn thì theo thẻ.
+- **Kéo thả** nó sang chỗ khác để tập trung học: nó ngồi yên ở đó cho tới khi bạn chọn Đi dạo tiếp. Bấm vào nó để nghe tiếng kêu.
+- **Bấm chuột phải** (hoặc chạm giữ) để cho ngồi yên, cho ngủ, đổi con khác, ẩn tới ngày mai hoặc tắt hẳn. Cài đặt có đủ các lệnh đó, thêm cỡ và tiếng kêu.
+- Nó tự tránh nút bấm và ô gõ, và nấp hẳn khi Thi thật, trong phòng Nói & Viết, lúc ghi âm và khi in. Để chuyển động Nhẹ hoặc Tắt thì nó ngồi yên.
+- Không có điểm thưởng, không nhắc nhở, không trách.
+- **Muốn thêm con mới:** trợ lý AI nào cũng tạo được từ một bản mô tả ngắn, trong thư mục mã nguồn (`docs/agent/tao-linh-vat.md`).
+
+### Báo thức học (Windows)
+- **Tới giờ, linh vật hiện ở góc phải dưới màn hình** kèm một câu nhắc và nhạc, kể cả khi bạn đã đóng Nhịp. Nó không chen vào chỗ bạn đang gõ.
+- Bấm **Học ngay** để mở thẳng phần ôn nhanh, **10 phút nữa** để hoãn, ✕ để thôi hôm nay. Bấm nút loa hoặc bấm vào linh vật là tắt nhạc.
+- Chọn giờ, ngày trong tuần, linh vật, một trong tám bản nhạc (hoặc không nhạc), độ to và câu nhắc. Có **Nghe thử** và **Reo thử ngay**.
+- **Biết im lúc cần:** khi bạn đang thi, ghi âm, nghe băng, xem video, đang học, hoặc hôm nay đã học đủ. Màn hình đang chiếu toàn màn hình thì đợi.
+- Máy tắt hoặc đang ngủ thì không reo đúng giờ; mở máy lại trong khoảng một giờ thì linh vật vẫn hiện, không kèm nhạc.
+- Gỡ Nhịp là gỡ luôn lịch báo thức.
+
+### Nút Thoát Nhịp
+- **Khác → Thoát Nhịp** (cũng có ở Cài đặt → Dữ liệu và bảng lệnh Ctrl + K): lưu nốt phần đang gõ ở mọi cửa sổ Nhịp, sao lưu, rồi mới tắt. Xong thì ghi rõ đã sao lưu tệp nào, ở đâu.
+- Sao lưu hỏng thì Nhịp không tắt, nói lý do và hỏi bạn thử lại hay vẫn thoát. Đang chấm bài, soạn bài bằng AI hoặc gõ dở câu chép chính tả thì báo trước.
+- Hai cửa sổ cùng sửa một ghi chép: phần gõ dở ở cửa sổ kia được lưu thành bản riêng, không mất chữ.
+
+### Luyện đề
+- Màn Đáp án và Xem lại tô lại nền xanh, đỏ cho câu đúng, câu sai (bản trước bị mất màu này).
+
 ## [2.10.0] — 2026-12-26
 
 Bản này đổi phòng thi cho giống máy thi thật, thêm nhiều cách luyện và xem lại đề, đổi sang phông Be Vietnam Pro, và sửa hơn 150 lỗi tìm được khi thử từng trang trên máy Windows thật.

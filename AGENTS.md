@@ -1,30 +1,32 @@
 # AGENTS.md: Nhịp, sổ học TOEIC
 
-Bản đồ cho agent lập trình; chi tiết ở các quy trình được trỏ tới.
+Bản đồ cho agent; chi tiết ở quy trình được trỏ tới.
 
 ## Dự án
 
-- Web tĩnh, offline-first cho **một** người học TOEIC (`Nhip.cmd` → `tools/launch.mjs` → `tools/server.mjs`, http://127.0.0.1:5180, hoặc `index.html` `file://`). Mã là script cổ điển trong `window.TA` (không ES modules/framework).
+- Web tĩnh, offline-first, **một** người học TOEIC (`Nhip.cmd` → `tools/launch.mjs` → `tools/server.mjs`, http://127.0.0.1:5180, hoặc `index.html` `file://`). Mã là script cổ điển trong `window.TA` (không ES modules/framework).
 - **Nói & Viết**: bộ máy Python `engine/` chạy ngầm qua máy chủ (`Cai-dat-Noi-Viet.cmd`, macOS: `tools/mac/cai-noi-viet.sh`), chấm rubric qua MCP `toeic-speaking` (không có khi mở `file://`).
 - **Dữ liệu cá nhân**: ở `du-lieu/` (`nhip.db`, đính kèm, sao lưu, `noi-viet/`) hoặc trình duyệt (`file://`). **Agent không đọc/ghi `du-lieu/`** trừ khi người học yêu cầu rõ.
 - **Nội dung lớp**: `content/sessions/` → `npm run build` → `data/content.js`.
-- **Kế hoạch hiện hành duy nhất:** `docs/ke-hoach.md` (bảng Trạng thái); `docs/luu-tru/` chỉ để tra lịch sử, không làm theo.
+- **Kế hoạch hiện hành duy nhất:** `docs/ke-hoach.md` (bảng Trạng thái); `docs/luu-tru/` chỉ để tra, không làm theo.
 
 ## Quy trình
 
-- Thêm bài học, bài tập, từ vựng, đáp án: `docs/agent/them-bai-hoc.md` (Claude Code: `/them-bai-hoc`); đồng bộ: `docs/agent/dong-bo.md`.
+- Thêm bài học, bài tập, từ vựng, đáp án: `docs/agent/them-bai-hoc.md` (`/them-bai-hoc`); đồng bộ: `docs/agent/dong-bo.md`.
 - Chép chính tả & đề thi thử: `docs/agent/chep-chinh-ta.md`, `docs/agent/de-thi.md`.
+- Tạo linh vật mới: `docs/agent/tao-linh-vat.md` (`/tao-linh-vat`).
 - Nói & Viết (`engine/`): `docs/agent/noi-viet.md`.
 - Sửa mã ứng dụng (`js/`, `css/`, `index.html`): `docs/agent/sua-ma.md`.
 
 ## Lệnh chính
 
-Node ≥ 18, không thêm dependency. Đủ lệnh/cờ: `node tools/content.mjs help`. Tệp tạm đặt trong `.tmp/`.
+Node ≥ 18, không thêm dependency. Đủ lệnh: `node tools/content.mjs help`. Tệp tạm: `.tmp/`.
 
 - **Buổi học**: `node tools/content.mjs status`, `read <tệp> [--out .tmp/<tên>.md]`, `convert <tệp>`, `render <tệp>`, `verify <session-id>`, `new --date YYYY-MM-DD --title "…"`, `attach <session-id> <tệp…> [--no-resource]`.
 - **Đáp án & từ vựng**: `node tools/content.mjs answers <session-id> <exercise-id> <tệp-khoá> [--source tai-lieu|nguoi-hoc|tro-ly] [--overwrite]`, `explain <session-id> <exercise-id> --missing [--parts 5]` (lời giải, `docs/agent/de-thi.md` mục 10), `vocab <session-id> <tệp>`, `spell <session-id>`, `ipa <session-id>`, `dict <session-id> [--online]`, `node tools/content.mjs audio <session-id> [--dry-run]`, `node tools/content.mjs image <session-id> --auto`.
 - **Chép chính tả & đề thi**: `dictation` (`new`, `import`, `check`), `mock` (`new`, `import`, `fill`, `audio`, `cues`), `exam-pack`.
-- **Build & kiểm thử**: `npm run list`, `npm run validate`, `npm run build`. Lặp nhanh bằng test mục tiêu (`node --test tools/tests/<tệp>.test.mjs`); sửa mã thì kết thúc bằng `npm run check` (**bắt buộc**, `-- --engine` nếu sửa `engine/`); chỉ thêm nội dung thì `npm run build` và `verify`. Cuối cùng `clean`.
+- **Linh vật**: `node tools/linh-vat.mjs mo-ta --vi-du|tao <tệp.json> [--ra .tmp/…]|kiem|xem|bo`. (kho mã)
+- **Build & kiểm thử**: `npm run list`, `npm run validate`, `npm run build`. Lặp nhanh: test mục tiêu (`node --test tools/tests/<tệp>.test.mjs`); sửa mã thì kết thúc bằng `npm run check` (**bắt buộc**, `-- --engine` nếu sửa `engine/`); chỉ thêm nội dung thì `npm run build` và `verify`.
 - **Máy chủ & gói**: `node tools/server.mjs [--port 5180] [--data .tmp/du-lieu]`, `node tools/launch.mjs`, `node tools/serve.mjs`, `node tools/mcp-server.mjs`, `node tools/content.mjs setup-ai [--apply]`, `npm run package`, `node tools/install-e2e.mjs`.
 
 `answers`, `vocab` nhận `-`. Đường dẫn ngoài dự án cho `read`, `attach`, `answers`, `vocab` cần `--ngoai-du-an` (hỏi trước).
@@ -41,12 +43,12 @@ Node ≥ 18, không thêm dependency. Đủ lệnh/cờ: `node tools/content.mjs
 ## Ranh giới
 
 Luôn:
-- Trả lời người học bằng tiếng Việt (NFC); ngày `YYYY-MM-DD`; ưu tiên ngày người học nói ("hôm nay là …").
+- Trả lời người học bằng tiếng Việt (NFC); ngày `YYYY-MM-DD`, ưu tiên ngày người học nói ("hôm nay là …").
 
 Hỏi trước:
-- Sửa/xoá phần cũ `lesson.md` (chỉ thêm cuối nếu được phép), sửa đề đã có, đổi đáp án `tai-lieu`/`nguoi-hoc` (`tro-ly` được thay).
+- Sửa/xoá phần cũ `lesson.md` (chỉ thêm cuối nếu được), sửa đề đã có, đổi đáp án `tai-lieu`/`nguoi-hoc` (`tro-ly` được thay).
 - Xoá `content/_inbox/`, `tai-lieu/`; sửa `js/`, `css/` khi chỉ thêm nội dung; `setup-ai --apply`; lệnh mạng (`ipa`, `audio`, `image`, `dict --online`, qua `tools/lib/wikimedia.mjs`).
-- Thêm dependency (kể cả Python `engine/`, cấm GPL/LGPL/NC), bước build, dịch vụ mạng. Không hỏi được (`claude -p`, agent con): bỏ qua và ghi báo cáo.
+- Thêm dependency (kể cả Python `engine/`, cấm GPL/LGPL/NC), bước build, dịch vụ mạng. Không hỏi được (`claude -p`, agent con): bỏ qua, ghi báo cáo.
 
 Không bao giờ:
 - Sửa tay `data/content.js` hoặc đụng `du-lieu/`. Đổi tên thư mục buổi, `id` bài, `id` câu sau khi đã build (đổi ngày chỉ sửa `date`).
@@ -62,6 +64,6 @@ Không bao giờ:
 
 ## Đọc thêm
 
-- Đồng bộ & kiến trúc: `docs/agent/dong-bo.md`, `docs/ADR-001-kien-truc.md`, `docs/khoa-hoc-hoc-tap.md`.
-- Quyết định: `docs/ADR-005-tu-dien-chep-chinh-ta-de-thi.md`, `docs/ADR-006-gop-noi-viet.md`; kế hoạch cũ: `docs/luu-tru/README.md`.
+- Kiến trúc: `docs/agent/dong-bo.md`, `docs/ADR-001-kien-truc.md`, `docs/khoa-hoc-hoc-tap.md`.
+- Quyết định: `docs/ADR-005-tu-dien-chep-chinh-ta-de-thi.md`, `docs/ADR-006-gop-noi-viet.md`, `docs/ADR-008-linh-vat.md`.
 - Eval sau khi sửa `AGENTS.md`, `docs/agent/`, skill, `tools/`: `tools/evals/README.md`.

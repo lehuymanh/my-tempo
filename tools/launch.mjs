@@ -13,6 +13,8 @@
  *    chủ vẫn không mở được cổng (chương trình khác nghe mà không trả lời kịp, cổng Windows giữ riêng): thử cổng kế (startOnFreePort).
  * Lỗi: hộp thoại của hệ điều hành kèm vài dòng cuối nhật ký (tools/lib/dialog.mjs).
  * --khong-mo: không mở trình duyệt (kiểm thử). --tu-tat <giây>: chuyển cho máy chủ (kiểm thử dùng số nhỏ).
+ * --trang <tên>: mở thẳng một trang của Nhịp (báo thức dùng cho nút "Học ngay"). Chỉ nhận ba tên ở PAGES, tên lạ bị bỏ qua và mở
+ *   trang Hôm nay. Bấm đúp bị khoá chống trùng (bước 2) không được làm mất lần mở này: lượt đến sau chờ máy chủ sẵn sàng rồi tự mở trang.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -35,12 +37,19 @@ const SW_STATES = new Set(['missing', 'starting', 'ready', 'stopped', 'error', '
 const ALERT_MS = 10 * 60 * 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function parseArgs(argv) {
+/** Trang cho phép của --trang → phần "#…" nối vào địa chỉ Nhịp (đúng dạng router nhận: js/core/router.js parseHash). */
+export const PAGES = Object.freeze({ 'on-nhanh': '#/review?quick=1', 'hom-nay': '#/', 'bao-thuc': '#/settings#bao-thuc' });
+/** Phần "#…" của tên trang; '' khi không có hay tên lạ (không bao giờ ghép chữ người ngoài vào địa chỉ). */
+export const pageHash = (name) => (typeof name === 'string' && Object.hasOwn(PAGES, name) ? PAGES[name] : '');
+/** Chờ tối đa ngần này cho máy chủ sẵn sàng khi lượt --trang gặp khoá chống bấm đúp. */
+export const TRANG_WAIT_MS = 45000;
+
+export function parseArgs(argv) {
   const out = {};
   for (let i = 0; i < argv.length; i++) {
     const k = String(argv[i]).replace(/^--/, '');
     if (k === 'khong-mo') out[k] = true;
-    else if (k === 'tu-tat' || k === 'port') out[k] = argv[++i];
+    else if (k === 'tu-tat' || k === 'port' || k === 'trang') out[k] = argv[++i];
   }
   return out;
 }
@@ -276,14 +285,39 @@ function logTail(file, n = 8) {
   return readText(file).split(/\r?\n/).filter((l) => l && !/ExperimentalWarning|--trace-warnings/.test(l)).slice(-n).join('\n');
 }
 
+/**
+ * Lượt --trang gặp khoá chống bấm đúp: dò các cổng tới khi thấy Nhịp của thư mục này trả lời (tối đa waitMs) rồi mở đúng trang.
+ * probeFn/openFn/sleepFn/nowFn: chỗ cắm kiểm thử. Trả mã thoát (0: đã mở, 1: chờ hết hạn mà máy chủ vẫn chưa lên).
+ */
+export async function openWhenUp(hash, { ports = Array.from({ length: LAST_PORT - FIRST_PORT + 1 }, (_, i) => FIRST_PORT + i), probeFn = probe, openFn = openApp, sleepFn = sleep, nowFn = Date.now, waitMs = TRANG_WAIT_MS, token = readText(path.join(DATA, '.token')), saved = Number(readText(path.join(DATA, '.cong'))) || 0 } = {}) {
+  const order = [...new Set([saved, ...ports].filter(Boolean))];
+  const end = nowFn() + waitMs;
+  for (;;) {
+    for (const p of order) {
+      if (await probeFn(p, token, { timeoutMs: 1000 }) === 'nhip') {
+        openFn(`http://127.0.0.1:${p}/${hash}`);
+        console.log(`Nhịp đang chạy tại http://127.0.0.1:${p}/`);
+        return 0;
+      }
+    }
+    if (nowFn() >= end) { console.log('Nhịp chưa lên kịp, không mở trang.'); return 1; }
+    await sleepFn(500);
+  }
+}
+
 async function main() {
   // Mọi đường dẫn bên dưới là tuyệt đối (ROOT, DATA, process.execPath): rời thư mục cài ngay, để trình mở không giữ nó làm thư mục
   // làm việc (Windows không xoá được thư mục đang là cwd của một tiến trình)
   try { process.chdir(os.tmpdir()); } catch { /* bỏ qua */ }
   const a = parseArgs(process.argv.slice(2));
   fs.mkdirSync(path.join(DATA, 'nhat-ky'), { recursive: true });
+  const hash = pageHash(a.trang);
+  if (a.trang && !hash) console.log(`Trang "${String(a.trang).slice(0, 40)}" không có trong danh sách: mở trang Hôm nay.`);
   const lock = acquireLaunchLock(DATA);
   if (!lock.acquired) {
+    // Lần bấm trùng thường không cần mở gì (cửa sổ kia đang lên). Lượt --trang thì khác: người học vừa bấm "Học ngay" ở báo thức,
+    // lượt mở kia có thể là chính Nhịp đang khởi động, nên chờ máy chủ trả lời rồi mở đúng trang cho lượt này.
+    if (hash && !a['khong-mo']) return openWhenUp(hash);
     console.log('Nhịp đang được mở, bỏ qua lần bấm trùng.');
     return 0;
   }
@@ -306,7 +340,7 @@ async function main() {
         return 1;
       }
       if (s === 'nhip') {
-        if (!a['khong-mo']) openApp(`http://127.0.0.1:${p}/`);
+        if (!a['khong-mo']) openApp(`http://127.0.0.1:${p}/${hash}`);
         console.log(`Nhịp đang chạy tại http://127.0.0.1:${p}/`);
         return 0;
       }
@@ -343,7 +377,7 @@ async function main() {
     };
     const res = await startOnFreePort(order, from, { probe: (p) => probe(p, readText(path.join(DATA, '.token'))), start });
     if (res.state === 'nhip') {
-      if (!a['khong-mo']) openApp(`http://127.0.0.1:${res.port}/`);
+      if (!a['khong-mo']) openApp(`http://127.0.0.1:${res.port}/${hash}`);
       console.log(`Nhịp đang chạy tại http://127.0.0.1:${res.port}/`);
       return 0;
     }
@@ -358,7 +392,7 @@ async function main() {
     if (res.taken.length) console.log(`Cổng ${res.taken.join(', ')} đang bận: dùng cổng ${port}.`);
     child.unref();
     const url = `http://127.0.0.1:${port}/`;
-    if (!a['khong-mo']) openApp(url);
+    if (!a['khong-mo']) openApp(url + hash);
     console.log(`Đã mở Nhịp tại ${url} (tự tắt khi bạn đóng mọi trang Nhịp).`);
     return 0;
   } finally {

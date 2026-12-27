@@ -1,7 +1,7 @@
 /**
  * Trang "Nguồn và giấy phép" (#/nguon, đường dẫn giữ nguyên từ khi trang chỉ ghi công âm thanh và ảnh): ghi công bản ghi
  * và ảnh từ nguồn mở (vocab.audioCredit, vocab.imageCredit) mà nội dung lớp đưa vào, và nguồn của từ điển (lõi offline
- * data/tu-dien-loi.js, tra trực tuyến). Mở từ Cài đặt → Phát âm, Cài đặt → Từ điển, panel từ và bảng lệnh (Ctrl K).
+ * data/tu-dien-loi.js, tra trực tuyến) và của linh vật (nhạc, tiếng kêu, hình). Mở từ Cài đặt → Phát âm, Cài đặt → Từ điển, panel từ và bảng lệnh (Ctrl K).
  */
 (function (TA) {
   'use strict';
@@ -83,6 +83,14 @@
             ${sourceList(DICT_ONLINE)}
             <p class="small muted">Mỗi mục trong kết quả tra ghi rõ nguồn (WordNet, Wiktionary, Datamuse…). Từ điển chỉ để tham khảo: nghĩa, ví dụ của giáo viên giữ nguyên.</p>
           </section>
+          <section class="span-12 card" id="linh-vat-nguon">
+            <div class="card__head"><h2 class="card__title">${TA.icon('info')}Linh vật: hình, tiếng kêu, nhạc</h2><span class="card__hint">các con vật đi dạo và nhạc báo thức</span></div>
+            <ul class="credits">
+              <li><span class="credits__word">Nhạc cụ</span><span class="credits__text">bộ mẫu <a href="https://github.com/gleitz/midi-js-soundfonts" target="_blank" rel="noopener noreferrer">FluidR3 GM (Frank Wen)</a>, bản chuyển của gleitz/midi-js-soundfonts · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a></span></li>
+              <li><span class="credits__word">Tiếng kêu</span><span class="credits__text"><a href="https://bigsoundbank.com/" target="_blank" rel="noopener noreferrer">BigSoundBank</a>, giấy phép CC0, số hiệu 0276 (vịt), 1472, 1475, 1477 (mèo), 2954 (chó), 0819 (ếch), 0585 (lục lạc), 3331, 3332, 3335 (đồ chơi chút chít, dùng cho thỏ và gấu trúc). Tiếng Bưởi, tiếng bị nhấc lên, tiếng rơi: dựng bằng mã.</span></li>
+              <li><span class="credits__word">Giai điệu, hình vẽ</span><span class="credits__text">làm riêng cho Nhịp. Mã dựng nhạc nằm ở <code>docs/linh-vat/nguon-nhac/</code>.</span></li>
+            </ul>
+          </section>
           <section class="span-12 card" id="phong-chu">
             <div class="card__head"><h2 class="card__title">${TA.icon('info')}Phông chữ</h2><span class="card__hint">chữ của cả ứng dụng</span></div>
             <p class="small"><a href="https://github.com/bettergui/BeVietnamPro" target="_blank" rel="noopener noreferrer">Be Vietnam Pro</a> (Be Vietnam Pro Project Authors), theo giấy phép <a href="https://openfontlicense.org/" target="_blank" rel="noopener noreferrer">SIL OFL 1.1</a>. Tệp phông và nguyên văn giấy phép nằm trong thư mục <code>assets/fonts/</code> (tệp <code>OFL.txt</code>), ứng dụng không tải phông từ mạng.</p>
@@ -102,7 +110,7 @@
 
   TA.registry.command({
     id: 'credits', label: 'Nguồn và giấy phép', icon: 'info', group: 'Đi tới', order: 20,
-    keywords: 'ghi cong ban quyen giay phep nguon am thanh anh tu dien credit license wikimedia wordnet wiktionary',
+    keywords: 'ghi cong ban quyen giay phep nguon am thanh anh tu dien credit license wikimedia wordnet wiktionary linh vat nhac tieng keu',
     run: () => TA.router.navigate('/nguon'),
   });
 })(window.TA);

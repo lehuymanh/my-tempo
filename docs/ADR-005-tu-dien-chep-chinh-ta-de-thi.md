@@ -492,7 +492,7 @@ Danh sách rộng hơn: [github.com/topics/toeic](https://github.com/topics/toei
 | Kết quả | số câu đúng từng Part, **điểm quy đổi ước tính** (ghi rõ là ước tính), thời gian từng câu, câu sai dù chắc chắn (nếu bật đánh dấu "chắc chắn" trong chế độ Luyện), nút "Xem lại" (dùng lại màn quiz với giải thích, lời thoại), nút tạo lỗi sai hàng loạt vào Sổ lỗi sai theo Part |
 
 - Kết quả ghi vào bài: `correct`, `total`, `listening`, `reading` (quy đổi), `attempts[]` với `answers` như quiz, nên **biểu đồ Tiến độ, thống kê theo Part, sổ lỗi sai đều dùng được ngay**, không sửa thống kê.
-- Giao diện: thêm nhóm token `--exam-*` trong `css/tokens.css` (nền trắng, thanh xanh đậm, chữ to) và `css/exam.css`; vẫn một tệp token, hợp quy tắc hiện có.
+- Giao diện: thêm nhóm token `--exam-*` trong `css/tokens.css` (Thi thật: nền trắng, thanh xanh đậm, chữ to; Luyện đổi màu, xem *Đổi ngày 2026-12-26*) và `css/exam.css`; vẫn một tệp token, hợp quy tắc hiện có.
 - Phím: `A`–`D` chọn, `N`/`P` câu tiếp/trước, `M` đánh dấu, `R` màn Review, `Enter` xác nhận.
 
 **Đưa đề vào thuận tiện: ba đường, dùng song song.**
@@ -508,6 +508,10 @@ Danh sách rộng hơn: [github.com/topics/toeic](https://github.com/topics/toei
 - Chế độ Luyện có tốc độ băng, Tiến 5 giây, gạch loại đáp án (không vào điểm) và lời thoại mở ra sau khi chọn đáp án. Thi thật không có gì mới. Lặp đoạn A–B vẫn chỉ có ở Xem lại.
 - Lời giải người học sửa nằm ở lớp phủ `explainEdits` trong bản ghi bài của người học, không ghi vào nội dung lớp; đọc qua `TA.exam.explainOf`. Đồng bộ nội dung chỉ ghi đè trường nội dung nên lớp phủ còn nguyên (có bài kiểm).
 - Lời thoại do máy chép nằm ở lớp phủ `scriptDrafts`, không ghi vào `transcript`; `transcript` của đề luôn thắng. Trình duyệt chỉ gửi mã buổi, mã bài, mã câu; máy chủ tự tra tệp nghe và thời gian, chỉ trong `tai-lieu/`. Không tự tải mô hình.
+
+*Đổi ngày 2026-12-26:*
+
+- Chế độ Luyện giữ đúng bố cục phòng thi nhưng lấy màu của ứng dụng (nền kem, khung trắng, thanh xanh mòng két): `css/tokens.css` ghi đè nhóm `--exam-*` khi `.exam` có `data-exam="luyen"` (khối đặt ở `body` vì nền body cũng đọc `--exam-page`). Thi thật giữ nền trắng, thanh xanh đậm. Cùng lượt đó vòng tiêu điểm trên thanh trên được sửa đủ độ ưu tiên, đáp án đã gạch mờ 0,65 để đạt 4,5:1, và đồng hồ sắp hết giờ ở Luyện có viền sáng. `tools/tests/mau-man-luyen.test.mjs` tính tương phản từ `tokens.css` và canh đủ token.
 
 ### 3.4 Phương án
 

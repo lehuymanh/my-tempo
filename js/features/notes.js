@@ -711,6 +711,7 @@
 
       // keepDom: chữ đang gõ chỉ nằm trong ô, nên đổi ghi chú, lọc, tìm (cùng trang, khác query) cũng hỏi trước
       ctx.guard(() => (dirty ? {
+        exitSaves: true, // "Thoát Nhịp" (js/features/thoat.js) lưu nốt chữ đang viết qua 'exit:flush' bên dưới
         title: 'Chưa lưu nội dung',
         message: 'Bạn có thay đổi chưa lưu trong ghi chép. Rời trang mà không lưu?',
         confirmLabel: 'Rời trang',
@@ -1046,7 +1047,7 @@
         ctx.setQuery({ id: '', new: '', word: '' });
       });
 
-      const save = () => {
+      const save = ({ silent = false } = {}) => {
         const curNote = stored();
         const rawParts = partsHidden
           ? partsHidden.value
@@ -1081,20 +1082,22 @@
           return;
         }
         if (curId && contentOf(curNote) !== base) {
+          const rieng = () => write({ ...data, title: `${data.title.trim() || 'Ghi chép'} (bản thứ hai)`, sessionId: curNote.sessionId }, 'Đã lưu thành ghi chép riêng. Bản sửa ở cửa sổ kia vẫn còn.', { asNew: true });
+          // "Thoát Nhịp": máy chủ sắp tắt, không ai bấm được hộp hỏi, nên lưu thẳng thành bản riêng (không mất chữ nào)
+          if (silent) { rieng(); return; }
           TA.ui.confirm({
             title: 'Ghi chép này vừa được sửa ở cửa sổ khác',
             message: 'Bản sửa ở cửa sổ kia đã lưu. Lưu chữ bạn đang viết thành một ghi chép riêng để giữ cả hai bản?',
             confirmLabel: 'Lưu thành bản riêng', cancelLabel: 'Để sau',
-          }).then((ok) => {
-            if (!ok) return;
-            write({ ...data, title: `${data.title.trim() || 'Ghi chép'} (bản thứ hai)`, sessionId: curNote.sessionId }, 'Đã lưu thành ghi chép riêng. Bản sửa ở cửa sổ kia vẫn còn.', { asNew: true });
-          });
+          }).then((ok) => { if (ok) rieng(); });
           return;
         }
         write(data, data.kind === 'journal' ? 'Đã lưu nhật ký' : 'Đã lưu ghi chép');
       };
 
       form.addEventListener('submit', (e) => { e.preventDefault(); save(); });
+      // "Thoát Nhịp": lưu nốt chữ đang viết (cùng đường Lưu); chưa có chữ nào thì không làm gì
+      if (TA.bus) ctx.cleanup(TA.bus.on('exit:flush', () => { if (dirty) save({ silent: true }); }));
 
       const onKey = (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {

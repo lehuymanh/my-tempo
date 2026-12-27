@@ -17,7 +17,8 @@
  * - macOS: ~/Applications/Nhịp TOEIC.app (mở) và ~/Applications/Gỡ cài đặt Nhịp TOEIC.app (gỡ), có trong Launchpad, Spotlight.
  * - Chuyển dữ liệu TOEIC Grader cũ (%LOCALAPPDATA%\toeic-grader) sang du-lieu/noi-viet, một chiều, giữ bản gốc (ADR-006 Q9).
  *
- * Gỡ: tắt Nhịp đang chạy, gỡ lối tắt, mục Ứng dụng, ứng dụng macOS, rồi tệp ứng dụng (kể cả bộ máy Nói & Viết engine/.venv).
+ * Gỡ: tắt Nhịp đang chạy, gỡ lịch báo thức khỏi Windows (sau khi tắt Nhịp, TRƯỚC khi xoá tệp, cả khi thư mục cài không còn; chỉ lịch
+ *   trỏ đúng thư mục này; hỏng chỉ ghi một dòng), gỡ lối tắt, mục Ứng dụng, ứng dụng macOS, rồi tệp ứng dụng (kể cả bộ máy Nói & Viết engine/.venv).
  * - Mặc định giữ dữ liệu học trong thư mục cài (cài lại là thấy đủ như cũ).
  * - --hoi (nhấp đúp tệp gỡ, mục Ứng dụng, ứng dụng gỡ): hộp thoại chọn "giữ dữ liệu học", "gỡ sạch" hoặc "huỷ"; gỡ sạch thì
  *   dữ liệu học vào Thùng rác (khôi phục được), không xoá vĩnh viễn; không chuyển được thì giữ nguyên, báo lại.
@@ -747,6 +748,94 @@ foreach ($dir in $dirs) {
 }`);
 }
 
+// ---------- Lịch báo thức (Windows Task Scheduler) ----------
+// Viết thẳng ở đây vì SELF_FILES chỉ có bốn tệp: trình gỡ chạy từ bản sao ở %TEMP% không nạp được tools/lib/alarm-task.mjs.
+// Cùng luật với alarm-task.mjs và nhip-setup.ps1 -Viec GoBaoThuc (thiết kế luật 16): KHÔNG tính lại tên lịch; liệt kê các lịch có
+// tiền tố "Nhip TOEIC bao thuc", lấy thư mục đích của hành động (phần trước \tools\alarm.mjs), chuẩn hoá (chữ thường, dấu \,
+// bỏ dấu \ cuối, thêm dạng 8.3) rồi so với thư mục cài. Chỉ đọc thuộc tính đối tượng, không đọc chữ hiển thị của Windows.
+
+/** Tiền tố tên lịch báo thức; NHIP_TIEN_TO_BAO_THUC đổi được khi kiểm thử (không chạm lịch thật). */
+export const ALARM_PREFIX = 'Nhip TOEIC bao thuc';
+export const alarmPrefix = (env = process.env) => (/^[A-Za-z0-9 _.-]{1,60}$/.test(String(env.NHIP_TIEN_TO_BAO_THUC || '').trim()) ? String(env.NHIP_TIEN_TO_BAO_THUC).trim() : ALARM_PREFIX);
+
+const canonPath = (p) => String(p || '').replace(/\//g, '\\').replace(/\\+$/, '').normalize('NFC').toLowerCase();
+
+/** Thư mục cài mà hành động của một lịch trỏ tới (phần trước \tools\alarm.mjs trong cặp ngoặc kép); '' nếu không phải lịch của Nhịp. */
+export function alarmTarget(args) {
+  const m = /"([^"]*)\\tools\\alarm\.mjs"/i.exec(String(args || ''));
+  return m ? m[1] : '';
+}
+
+/** Trong danh sách lịch [{ name, path, args }], những lịch trỏ vào đúng thư mục cài `target` (short: dạng 8.3 của nó, nếu có). */
+export function alarmTasksFor(list, target, { short = '' } = {}) {
+  const want = new Set([canonPath(target), canonPath(short)].filter(Boolean));
+  return (Array.isArray(list) ? list : []).filter((t) => {
+    const root = canonPath(alarmTarget(t && t.args));
+    return !!root && want.has(root);
+  });
+}
+
+/** Hồ sơ trình duyệt riêng của báo thức (nhip-bao-thuc-<8 ký tự>) trong thư mục tạm: xoá, trả số thư mục đã xoá. */
+export function sweepAlarmProfiles(tmp = os.tmpdir(), { rm = (d) => fs.rmSync(d, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }) } = {}) {
+  let n = 0;
+  let names = [];
+  try { names = fs.readdirSync(tmp, { withFileTypes: true }); } catch { return 0; }
+  for (const e of names) {
+    if (!e.isDirectory() || !/^nhip-bao-thuc-[0-9a-z]{8}$/i.test(e.name)) continue;
+    try { rm(path.join(tmp, e.name)); n++; } catch { /* đang được trình duyệt giữ: để lại */ }
+  }
+  return n;
+}
+
+const ALARM_LIST_PS = `$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+$p = $env:NHIP_PREFIX
+$o = @()
+foreach ($t in @(Get-ScheduledTask -TaskName ($p + '*') -ErrorAction SilentlyContinue)) {
+  if (-not $t.TaskName.StartsWith($p, [StringComparison]::OrdinalIgnoreCase)) { continue }
+  $a = @($t.Actions)[0]
+  $o += [pscustomobject]@{ name = [string]$t.TaskName; path = [string]$t.TaskPath; args = [string]$a.Arguments }
+}
+[Console]::Out.Write((ConvertTo-Json -InputObject @($o) -Compress))`;
+
+const ALARM_REMOVE_PS = `$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+$n = 0
+$bad = 0
+foreach ($x in @(ConvertFrom-Json $env:NHIP_TASKS)) {
+  try { Unregister-ScheduledTask -TaskName $x.name -TaskPath $x.path -Confirm:$false; $n++ } catch { $bad++ }
+}
+[Console]::Out.Write((@{ removed = $n; failed = $bad } | ConvertTo-Json -Compress))`;
+
+/**
+ * Gỡ các lịch báo thức của thư mục cài `target` (Windows), rồi dọn hồ sơ trình duyệt của báo thức trong thư mục tạm. Làm SAU khi đã
+ * tắt Nhịp và TRƯỚC khi xoá tệp (lịch còn mà tệp đã mất là tệp reo vào thư mục xoá dở), cả khi thư mục cài không còn. Hỏng thì ghi
+ * một dòng, không ném lỗi: việc gỡ vẫn tiếp tục. Không đặt vào --chi-tat (lệnh đó cũng chạy khi cập nhật). run, short, tmp để kiểm thử.
+ * Trả { removed: [tên lịch], failed, profiles, error }.
+ */
+export function removeAlarmTasks(target, { win = isWin, run = powershell, short = shortPath, tmp = os.tmpdir(), env = process.env, log = console.log } = {}) {
+  const res = { removed: [], failed: 0, profiles: 0, error: '' };
+  if (!win) return res;
+  try {
+    const l = run(ALARM_LIST_PS, { NHIP_PREFIX: alarmPrefix(env) });
+    if (!l || l.status !== 0) throw new Error(psError(l && l.stderr));
+    const line = String(l.stdout || '').trim().split(/\r?\n/).pop() || '[]';
+    const mine = alarmTasksFor(JSON.parse(line), target, { short: short(target) });
+    if (!mine.length) return res;
+    const r = run(ALARM_REMOVE_PS, { NHIP_TASKS: JSON.stringify(mine.map((t) => ({ name: t.name, path: t.path }))) });
+    if (!r || r.status !== 0) throw new Error(psError(r && r.stderr));
+    const done = JSON.parse(String(r.stdout || '').trim().split(/\r?\n/).pop() || '{}');
+    res.failed = Number(done.failed) || 0;
+    res.removed = mine.slice(0, Number(done.removed) || 0).map((t) => t.name);
+    if (res.removed.length) { res.profiles = sweepAlarmProfiles(tmp); log(`  Đã gỡ ${res.removed.length} lịch báo thức.`); }
+    if (res.failed) { res.error = `${res.failed} lịch báo thức chưa gỡ được`; log(`▲ ${res.error}: mở Trình lập lịch của Windows, xoá lịch tên bắt đầu bằng "${alarmPrefix(env)}".`); }
+  } catch (e) {
+    res.error = e.message;
+    log(`▲ Chưa gỡ được lịch báo thức (${e.message}); việc gỡ vẫn tiếp tục.`);
+  }
+  return res;
+}
+
 /** Khoá mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng (của riêng người dùng, không cần quyền quản trị). NHIP_REG_KEY thay khoá (test). */
 export const regKey = (env = process.env) => env.NHIP_REG_KEY || 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\NhipTOEIC';
 
@@ -1010,7 +1099,9 @@ function openAfterInstall(target) {
   try { spawn(nodeAbs(target), [path.join(target, 'tools', 'launch.mjs')], { cwd: target, detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch { /* bỏ qua */ }
 }
 
-async function runUninstall(a, target) {
+/** deps (kiểm thử thứ tự): stop, leftovers, removeAlarm thay cho stopRunning, stopLeftoverProcesses, removeAlarmTasks. */
+export async function runUninstall(a, target, deps = {}) {
+  const { stop = stopRunning, leftovers = (isWin || isMac) ? stopLeftoverProcesses : null, removeAlarm = removeAlarmTasks } = deps;
   const ask = !!a.hoi && !a.yes;
   const icon = path.join(target, 'assets', 'nhip.ico');
   const refused = uninstallRefusal(target);
@@ -1022,6 +1113,8 @@ async function runUninstall(a, target) {
     }
     const sweptNote = swept.length ? ` Đã dọn ${swept.length} ứng dụng còn sót trong ${macAppsDir()}: ${swept.map((p) => path.basename(p)).join(', ')}.` : '';
     if (!fs.existsSync(target)) {
+      // Thư mục cài đã mất mà lịch báo thức còn trỏ vào nó: gỡ lịch (luật 16: cả nhánh này)
+      try { removeAlarm(target); } catch (e) { console.log(`▲ Chưa gỡ được lịch báo thức (${e.message}).`); }
       const msg = `Không thấy Nhịp ở ${target}.${sweptNote}`;
       console.log(msg);
       if (ask && swept.length) await alert(msg, { kind: 'info' });
@@ -1040,17 +1133,19 @@ async function runUninstall(a, target) {
     wipe = c === CLEAN; toTrash = wipe;
   }
 
-  const st = await stopRunning(target);
+  const st = await stop(target);
   if (st === 'ban-cu' || st === 'khong-tat-duoc') {
     const msg = runningMsg(st, 'gỡ lại');
     if (ask) await alert(msg, { kind: 'error' }); else console.log(`▲ ${msg}`);
     return 1;
   }
   if (st === 'da-tat') console.log('  Đã tắt Nhịp đang chạy.');
-  if (isWin || isMac) {
-    const left = stopLeftoverProcesses(target);
+  if (leftovers) {
+    const left = leftovers(target) || [];
     if (left.length) console.log(`  Đã tắt ${left.length} tiến trình còn sót của Nhịp.`);
   }
+  // Lịch báo thức: sau khi đã tắt Nhịp, TRƯỚC khi xoá tệp (báo thức không được reo vào thư mục xoá dở)
+  try { removeAlarm(target); } catch (e) { console.log(`▲ Chưa gỡ được lịch báo thức (${e.message}).`); }
 
   // "Gỡ sạch": lượt đầu giữ tệp gỡ lại (Go-cai-dat-Nhip.cmd, install.mjs…); lượt xoá dữ liệu xoá chúng và dấu nhận CUỐI CÙNG, và chỉ khi mọi thứ khác đã hết
   const n = uninstall(target, { keepRetry: wipe });

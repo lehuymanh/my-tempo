@@ -58,6 +58,13 @@
  *   yêu cầu ghi) → { ok, stages, words, files, backup, missing }: kiểm chặt gói (tools/lib/visual-dict-pack.mjs), dựng lại catalog.js từ JSON, giải vào
  *   tai-lieu/.vd-nhap-*, rồi đổi tên: tai-lieu/visual-toeic cũ → tai-lieu/visual-toeic.cu-<YYYYMMDD-HHMMSS> (giữ, không xoá), mới → visual-toeic.
  *   Lỗi: 400 (gói sai), 409 (đang nhập), 413, 507; không đổi gì.
+ * Báo thức học (tools/lib/alarm.mjs, docs/ADR-009-bao-thuc.md): GET /api/alarm[?check=1] → { ok, supported, reason, config, next, recent };
+ *   POST /api/alarm (phần cấu hình đổi; redo: true đặt lại lịch), /api/alarm/test (reo thử), /api/alarm/skip { day | null },
+ *   /api/alarm/today { day, done, busy, active, theme, motion } (tin từ trang). Chỉ main() truyền `alarm` (bộ đặt lịch Windows).
+ * GET|POST /api/exit (nút "Thoát Nhịp", tools/lib/exit.mjs; 404 khi máy chủ không nhận lệnh tắt): GET → { busy: { engine, ai }, exiting };
+ *   POST {force?} → sao lưu bắt buộc (CSDL Nhịp, CSDL Nói & Viết nếu có, thư mục đồng bộ nếu đã đặt) rồi mới tắt bằng đường onShutdown;
+ *   một lượt duy nhất cho mọi lời gọi. Sao lưu trên máy hỏng → 500 { failed } và KHÔNG tắt (force: true thì vẫn tắt); chỉ phần đồng bộ hỏng thì vẫn tắt.
+ *   SSE: exiting, exit-failed, bye { at, files, cloud, title } để mọi cửa sổ Nhịp hiện màn "Nhịp đã tắt".
  * Thiết kế và số đo: docs/ADR-003-nhip-v2.md (quyết định 3).
  */
 import http from 'node:http';
@@ -86,7 +93,9 @@ import { TYPES, isPublicPath, SECURITY_HEADERS, APP_CSP, allowedHosts, ACTIVE_MI
 import { renameAtomicSync } from './lib/fs-atomic.mjs';
 import { tokenCookie, cookieHeaderFor, LEGACY_COOKIE } from './lib/cookie.mjs';
 import { installPackage, sweepStale } from './lib/visual-dict-pack.mjs';
+import { createAlarmService } from './lib/alarm.mjs';
 import { readSyncConfig, writeSyncConfig, validateSyncDir, detectCloudDirs, runCloudBackup, backupErrorReason } from './lib/cloud-backup.mjs';
+import { createExit } from './lib/exit.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_PORT = 5180;
@@ -167,8 +176,9 @@ export const safeName = (s) => {
 // youtubeSetup: { findUv, run } thay cho dò uv và chạy uv thật của POST /api/sw-youtube-setup (test; tools/lib/youtube-setup.mjs)
 // aiCompose: { find, check, timeoutMs, model } thay cho Claude Code thật của nút "Nhờ AI soạn bài" (test; tools/lib/ai-compose.mjs)
 // onShutdown(): có thì POST /api/shutdown (đủ kiểm tra như mọi /api/*) gọi nó sau khi trả lời; main() truyền hàm tắt máy chủ.
+// exitOpts: { closeWindows(title), delayMs, graceMs } thay cho đóng cửa sổ ứng dụng thật và độ trễ trước khi tắt của /api/exit (test)
 // closeGraceMs: close() chờ các kết nối đang mở tự xong chừng này, quá thì cắt hết (server.closeAllConnections)
-export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null, aiCompose: aiOpts = {}, onShutdown = null, youtubeSetup: ytOpts = {}, closeGraceMs = 5000 } = {}) {
+export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-lieu'), port = DEFAULT_PORT, log = console.log, setupEnv = {}, words = null, upload = {}, dictNet = {}, engine: engineOpts = null, aiCompose: aiOpts = {}, onShutdown = null, youtubeSetup: ytOpts = {}, alarm = null, closeGraceMs = 5000, exitOpts = {} } = {}) {
   fs.mkdirSync(path.join(dataDir, 'tep'), { recursive: true });
   const limits = { ...LIMITS, ...(upload.limits || {}) };
   const free = upload.freeSpace || freeSpace;
@@ -280,6 +290,15 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (m !== contentMtime) { contentMtime = m; broadcast('content', { at: Date.now() }); }
   }, 1000);
   watcher.unref();
+
+  // ---------- Báo thức học (tools/lib/alarm.mjs): chỉ main() truyền `alarm`; không có thì supported: false, không đụng lịch thật ----------
+  const alarmSvc = createAlarmService({ alarm, dataDir, root, log });
+  alarmSvc.start().catch((e) => log(`[nhip] báo thức: ${e && e.message}`));
+  const exiter = createExit({
+    h, dataDir, root, engine, aiCompose, aiFind, log, broadcast,
+    endClients: () => { for (const res of clients) { try { res.end(); } catch { /* bỏ qua */ } } clients.clear(); },
+    onShutdown: typeof onShutdown === 'function' ? () => onShutdown('thoat') : null, ...exitOpts,
+  });
 
   // ---------- Tiện ích HTTP ----------
   const send = (res, status, body, headers = {}) => {
@@ -534,6 +553,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       }
       return engine.proxy(req, res, p.slice('/api/sw'.length) + url.search);
     }
+    if (p === '/api/health' && m === 'GET' && exiter.sealed()) return send(res, 503, { ok: false, exiting: true, error: 'Nhịp đang tắt' });
     if (p === '/api/health' && m === 'GET') return send(res, 200, { ok: true, app: APP_ID, rev: currentRev(h), empty: isEmpty(h), node: process.version });
     // Trình cài, trình gỡ, trình mở tắt Nhịp đang chạy ẩn (không còn cửa sổ để đóng): trả lời trước, rồi tắt như Ctrl+C
     if (p === '/api/shutdown' && m === 'POST') {
@@ -542,12 +562,20 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       setImmediate(() => onShutdown('api'));
       return undefined;
     }
+    if (p === '/api/exit' && (m === 'GET' || m === 'POST')) {
+      if (typeof onShutdown !== 'function') return fail(res, 404, 'máy chủ này không nhận lệnh tắt');
+      if (m === 'GET') return send(res, 200, await exiter.status());
+      const j = await readJson(req, 64 * 1024);
+      const out = await exiter.run({ force: !!(j && j.force === true) });
+      return send(res, out.status, out.body);
+    }
     if (p === '/api/state' && m === 'GET') {
       if (isEmpty(h)) return send(res, 200, { empty: true }, { 'X-Rev': String(currentRev(h)) });
       const t0 = performance.now();
       const { rev, body } = assembleState(h);
       return send(res, 200, body, { 'Content-Type': 'application/json; charset=utf-8', 'X-Rev': String(rev), 'Server-Timing': `db;dur=${(performance.now() - t0).toFixed(1)}` });
     }
+    if ((p === '/api/tx' || p === '/api/import') && m === 'POST' && exiter.sealed()) return fail(res, 503, 'Nhịp đang tắt, bản sao lưu đã chốt');
     if (p === '/api/tx' && m === 'POST') {
       const j = await readJson(req, MAX_TX_JSON);
       if (!j || typeof j !== 'object' || Array.isArray(j)) return fail(res, 400, 'thân yêu cầu phải là đối tượng {client, ops}');
@@ -612,6 +640,11 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       if (!out.ok) return send(res, 400, { ok: false, error: out.error, config });
       return send(res, 200, { ...out, config });
     }
+    if (p === '/api/alarm' && m === 'GET') return send(res, 200, await alarmSvc.get({ check: url.searchParams.get('check') === '1' }));
+    if (p === '/api/alarm' && m === 'POST') return send(res, 200, await alarmSvc.post(await readJson(req, 64 * 1024)));
+    if (p === '/api/alarm/test' && m === 'POST') return send(res, 200, await alarmSvc.test());
+    if (p === '/api/alarm/skip' && m === 'POST') return send(res, 200, await alarmSvc.skip(await readJson(req, 4 * 1024)));
+    if (p === '/api/alarm/today' && m === 'POST') return send(res, 200, alarmSvc.today(await readJson(req, 4 * 1024)));
     if (p === '/api/events' && m === 'GET') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
       res.write(`retry: 2000\nevent: hello\ndata: ${JSON.stringify({ rev: currentRev(h) })}\n\n`);
@@ -1244,7 +1277,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       // Đánh dấu chế độ máy chủ cho ứng dụng; cookie mã thông báo chỉ trang này nhận được
       // nhip-root: thư mục dự án, để Cài đặt → Trợ lý AI in cấu hình MCP đúng đường dẫn (chỉ trang cục bộ này thấy)
       const esc = (x) => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-      buf = Buffer.from(buf.toString('utf8').replace(/<head>/i, `<head>\n  <meta name="nhip-server" content="1">\n  <meta name="nhip-root" content="${esc(root)}">`), 'utf8');
+      buf = Buffer.from(buf.toString('utf8').replace(/<head>/i, `<head>\n  <meta name="nhip-server" content="1">\n  <meta name="nhip-root" content="${esc(root)}">${typeof onShutdown === 'function' ? '\n  <meta name="nhip-exit" content="1">' : ''}`), 'utf8');
       headers['Set-Cookie'] = cookieHeader;
       headers['Content-Security-Policy'] = APP_CSP;
       headers['X-Nhip-Server'] = '1';
@@ -1482,7 +1515,10 @@ async function main() {
     force: () => { try { app?.db.db.close(); } catch { /* đã đóng */ } dropPortFile(); },
   });
   try {
-    app = await createServer({ dataDir, port, engine: defaultCommand(ROOT) || { resolveCommand: () => defaultCommand(ROOT) }, onShutdown: () => stop('Nhận lệnh tắt: tắt Nhịp.') });
+    // Bộ đặt lịch Windows (tools/lib/alarm-task.mjs): không nạp được (bản chưa có tệp, lỗi cú pháp) thì Nhịp vẫn chạy, báo thức "chưa dùng được"
+    let alarm = null;
+    try { alarm = await import('./lib/alarm-task.mjs'); } catch (err) { if (err && err.code !== 'ERR_MODULE_NOT_FOUND') console.error(`Không nạp được bộ đặt lịch báo thức: ${err.message}`); }
+    app = await createServer({ dataDir, port, alarm, engine: defaultCommand(ROOT) || { resolveCommand: () => defaultCommand(ROOT) }, onShutdown: () => stop('Nhận lệnh tắt: tắt Nhịp.') });
   } catch (err) {
     console.error(err.message);
     process.exitCode = 1;

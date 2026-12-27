@@ -654,6 +654,7 @@
   function retryNow() {
     clearTimeout(retryTimer);
     retryTimer = null;
+    if (halted) return;
     if (unacked.length || tracker.pending()) TA.store.saveNow();
   }
 
@@ -720,9 +721,21 @@
   }
 
   // ---------- SSE: tab khác đổi dữ liệu, nội dung lớp đổi ----------
+  let sse = null, halted = false;
+  /**
+   * Máy chủ vừa tắt có chủ ý ("Thoát Nhịp"): đóng SSE, không tự nối lại, không báo "mất kết nối" hay lỗi lưu (js/features/thoat.js).
+   * Thao tác chưa gửi vẫn được cất vào hộp thư đi khi trang đóng, gửi lại lần mở sau.
+   */
+  api.halt = () => {
+    halted = true;
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    if (sse) { try { sse.close(); } catch { /* bỏ qua */ } sse = null; }
+  };
   function connect() {
-    if (typeof EventSource !== 'function') return;
+    if (typeof EventSource !== 'function' || halted) return;
     const es = new EventSource('/api/events');
+    sse = es;
     // Tab khác (hoặc trợ lý AI) vừa ghi. Còn thao tác chưa gửi thì catchUp đánh dấu và nạp lại ngay sau lần gửi kế
     // (bản ghi sau thắng), không bỏ sót thay đổi của nơi khác.
     const onRemote = (e) => {
@@ -734,7 +747,17 @@
     es.addEventListener('change', onRemote);
     es.addEventListener('hello', onRemote); // kết nối lại sau khi đứt: máy chủ báo rev hiện tại, đã tiến thì nạp lại
     es.addEventListener('content', () => TA.bus.emit('content:changed', { via: 'server' }));
+    // "Thoát Nhịp" ở một cửa sổ nào đó: mọi cửa sổ hiện tiến trình, rồi màn "Nhịp đã tắt"
+    for (const ev of ['exiting', 'exit-failed', 'bye']) {
+      es.addEventListener(ev, (e) => {
+        let d = {};
+        try { d = JSON.parse(e.data); } catch { /* bỏ qua */ }
+        if (ev === 'bye') api.halt();
+        TA.bus && TA.bus.emit('server:exit', { phase: ev, ...d });
+      });
+    }
     es.onerror = () => {
+      if (halted) return;
       if (!offline) {
         offline = true;
         TA.bus && TA.bus.emit('sync:state', { state: 'offline' });
