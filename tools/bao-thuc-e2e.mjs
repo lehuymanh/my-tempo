@@ -172,7 +172,8 @@ $f.Text = 'NAN-NHAN'; $f.Width = 700; $f.Height = 400; $f.StartPosition = 'Manua
 $t = New-Object Windows.Forms.TextBox; $t.Multiline = $true; $t.Dock = 'Fill'; $f.Controls.Add($t)
 $f.Add_Deactivate({ Add-Content -LiteralPath ($out + '.mat') -Value ([DateTimeOffset]::Now.ToUnixTimeMilliseconds()) })
 $t.Add_TextChanged({ [IO.File]::WriteAllText(($out + '.chu'), $t.Text) })
-$f.Add_Shown({ $f.Activate(); $t.Focus(); [IO.File]::WriteAllText(($out + '.san'), '1') })
+# Tien trinh PowerShell duoc mo an, nen lan hien dau cua form cung bi an: an roi hien lai moi thay that
+$f.Add_Shown({ $f.Hide(); $f.Show(); $f.Activate(); $t.Focus(); [IO.File]::WriteAllText(($out + '.san'), '1') })
 $tm = New-Object Windows.Forms.Timer; $tm.Interval = 200
 $tm.Add_Tick({ if (Test-Path ($out + '.dung')) { $f.Close() } }); $tm.Start()
 [Windows.Forms.Application]::Run($f)
