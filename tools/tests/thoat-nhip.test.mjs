@@ -340,6 +340,22 @@ test('Thoát Nhịp (giao diện): cửa sổ quan sát gặp "exiting" rồi "e
   assert.equal(TA.__ui.overlays.length, 2, 'không còn bị coi là đang chạy');
 });
 
+test('Thoát Nhịp (giao diện): "exit-failed" tới trước khi lưu nốt xong thì lưu nốt xong KHÔNG dựng lại màn phủ', async () => {
+  const TA = loadUi({ settle: () => sleep(30) });
+  TA.bus.emit('server:exit', { phase: 'exiting' });
+  await sleep(5);
+  TA.bus.emit('server:exit', { phase: 'exit-failed', failed: [] });
+  await sleep(60);
+  assert.ok(TA.__ui.overlays.every((o) => o.removed), 'không còn màn phủ nào treo');
+});
+
+test('Thoát Nhịp (giao diện): "bye" còn ô soạn dở (kể cả loại tự lưu khi thoát) thì giữ cảnh báo của trình duyệt', async () => {
+  const draft = loadUi({ router: { pendingGuard: () => ({ exitSaves: true }) } });
+  draft.bus.emit('server:exit', { phase: 'bye', files: [] });
+  await sleep(5);
+  assert.equal((draft.__ui.listeners.beforeunload || []).length, 0, 'lưu nốt không thành (hộp xung đột): chữ chưa lên máy chủ');
+});
+
 // ---------- Máy chủ: chờ lưu nốt, chốt sao lưu ----------
 test('POST /api/exit: chờ graceMs sau "exiting" nên thay đổi gửi tới trong khoảng đó vẫn nằm trong bản sao lưu', { skip: needSqlite }, async () => {
   const t = await boot({ graceMs: 400 });

@@ -25,7 +25,7 @@ Node ≥ 18, không thêm dependency. Đủ lệnh: `node tools/content.mjs help
 - **Buổi học**: `node tools/content.mjs status`, `read <tệp> [--out .tmp/<tên>.md]`, `convert <tệp>`, `render <tệp>`, `verify <session-id>`, `new --date YYYY-MM-DD --title "…"`, `attach <session-id> <tệp…> [--no-resource]`.
 - **Đáp án & từ vựng**: `node tools/content.mjs answers <session-id> <exercise-id> <tệp-khoá> [--source tai-lieu|nguoi-hoc|tro-ly] [--overwrite]`, `explain <session-id> <exercise-id> --missing [--parts 5]` (lời giải, `docs/agent/de-thi.md` mục 10), `vocab <session-id> <tệp>`, `spell <session-id>`, `ipa <session-id>`, `dict <session-id> [--online]`, `node tools/content.mjs audio <session-id> [--dry-run]`, `node tools/content.mjs image <session-id> --auto`.
 - **Chép chính tả & đề thi**: `dictation` (`new`, `import`, `check`), `mock` (`new`, `import`, `fill`, `audio`, `cues`), `exam-pack`.
-- **Linh vật**: `node tools/linh-vat.mjs mo-ta --vi-du|tao <tệp.json> [--ra .tmp/…]|kiem|xem|bo`.
+- **Linh vật**: `node tools/linh-vat.mjs mo-ta --vi-du|tao <tệp.json> [--ra .tmp/…]|kiem|xem|bo`. (kho mã)
 - **Build & kiểm thử**: `npm run list`, `npm run validate`, `npm run build`. Lặp nhanh: test mục tiêu (`node --test tools/tests/<tệp>.test.mjs`); sửa mã thì kết thúc bằng `npm run check` (**bắt buộc**, `-- --engine` nếu sửa `engine/`); chỉ thêm nội dung thì `npm run build` và `verify`.
 - **Máy chủ & gói**: `node tools/server.mjs [--port 5180] [--data .tmp/du-lieu]`, `node tools/launch.mjs`, `node tools/serve.mjs`, `node tools/mcp-server.mjs`, `node tools/content.mjs setup-ai [--apply]`, `npm run package`, `node tools/install-e2e.mjs`.
 
