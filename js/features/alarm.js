@@ -29,17 +29,9 @@
   const NO_TUNE = 'khong';
   const DEFAULT_TIME = '20:00';
 
-  // Dự phòng khi js/domain/linh-vat.js chưa nạp: mã, tên, loài, nhạc cặp. Danh sách thật là TA.linhVat.CON, TA.linhVat.NHAC.
-  const FALLBACK_CON = [
-    ['ket', 'Két', 'vịt mòng két', 'lonton'], ['mun', 'Mun', 'mèo mun', 'phodem'], ['corgi', 'Bơ', 'chó corgi', 'dieuhanh'], ['tho', 'Bông', 'thỏ', 'vuon'],
-    ['canhcut', 'Tuyết', 'cánh cụt', 'chuongtuyet'], ['capy', 'Bưởi', 'capybara', 'suoiquyt'], ['ech', 'Cốm', 'ếch', 'daomua'], ['gautruc', 'Măng', 'gấu trúc', 'rungtre'],
-  ].map(([ma, ten, loai, nhac]) => ({ ma, ten, loai, nhac }));
-  const FALLBACK_NHAC = [
-    ['lonton', 'Lon ton', 14.545, 132, 1], ['phodem', 'Phố đêm', 15.238, 126, 1], ['dieuhanh', 'Diễu hành', 15.484, 124, 1], ['vuon', 'Vườn cà rốt', 12.973, 148, 1],
-    ['chuongtuyet', 'Chuông tuyết', 17.778, 162, 1.5], ['suoiquyt', 'Suối quýt', 20.87, 92, 1], ['daomua', 'Đảo mưa', 16.271, 118, 1], ['rungtre', 'Rừng tre', 17.778, 108, 1],
-  ].map(([ma, ten, giay, bpm, nhun]) => ({ ma, ten, giay, bpm, nhun }));
-  const cons = () => (TA.linhVat && Array.isArray(TA.linhVat.CON) && TA.linhVat.CON.length ? TA.linhVat.CON : FALLBACK_CON);
-  const tunes = () => (TA.linhVat && Array.isArray(TA.linhVat.NHAC) && TA.linhVat.NHAC.length ? TA.linhVat.NHAC : FALLBACK_NHAC);
+  // Danh sách con và nhạc: assets/linh-vat/danh-sach.js (TA.dsLinhVat, nguồn duy nhất; js/domain/linh-vat.js dựng TA.linhVat.CON/NHAC từ đó).
+  const cons = () => (TA.linhVat && TA.linhVat.CON) || (TA.dsLinhVat && TA.dsLinhVat.con) || [];
+  const tunes = () => (TA.linhVat && TA.linhVat.NHAC) || (TA.dsLinhVat && TA.dsLinhVat.nhac) || [];
   const conOf = (ma) => cons().find((c) => c.ma === ma) || cons()[0];
   const tuneOf = (ma) => tunes().find((n) => n.ma === ma) || null;
 

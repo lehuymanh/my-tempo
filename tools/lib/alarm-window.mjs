@@ -22,6 +22,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { startPs } from './ps.mjs';
+import { maCon, maNhac } from './linh-vat-ds.mjs';
 
 /** Tiền tố tiêu đề cửa sổ: "Nhịp TOEIC: báo thức 20:00". */
 export const TITLE = 'Nhịp TOEIC: báo thức';
@@ -36,8 +37,8 @@ export const OPEN_WAIT_MS = 8000;
  */
 export const NHIP_WINDOW = Object.freeze({ part: '· Nhịp TOEIC', not: 'báo thức' });
 
-export const MASCOT_CODES = Object.freeze(['ket', 'mun', 'corgi', 'tho', 'canhcut', 'capy', 'ech', 'gautruc']);
-export const TUNE_CODES = Object.freeze(['lonton', 'phodem', 'dieuhanh', 'vuon', 'chuongtuyet', 'suoiquyt', 'daomua', 'rungtre']);
+export const MASCOT_CODES = Object.freeze(maCon());   // assets/linh-vat/danh-sach.json
+export const TUNE_CODES = Object.freeze(maNhac());
 export const POSES = Object.freeze(['ring', 'sleep', 'cheer', 'snooze']);
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -284,7 +285,7 @@ export function createWindowManager({
   let shown = defer();
   let notifyWait = null;
   let ack = null;
-  let last = { view: null, mascot: 'ket', tune: null, still: false };
+  let last = { view: null, mascot: MASCOT_CODES[0], tune: null, still: false };
 
   const winGone = (why, crash = false) => { if (!open || closing) return; open = false; emit({ type: 'dong', why, crash }); };
 

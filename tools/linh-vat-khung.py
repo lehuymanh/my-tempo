@@ -11,8 +11,9 @@ Công cụ này CHỈ chạy trên máy phát triển (Python + Playwright + Pil
 (tools/package.mjs DEV_ONLY). Chỉ chạy lại khi hình ở assets/linh-vat/hinh/ đổi; các khung đã dựng được commit.
 
     engine/.venv/bin/python tools/linh-vat-khung.py [--con ket,mun] [--dang ring,sleep] [--px 240] [--ra <thư mục>]
-                                                    [--chromium <đường dẫn>] [--kiem]
-    --kiem   không dựng: đọc khung.json và kiểm (đủ 8 con, đủ dáng, bảng nhạc, tệp có thật, tổng dung lượng, độ khép vòng lặp)
+                                                    [--goc <thư mục gốc>] [--chromium <đường dẫn>] [--kiem]
+    --goc    gốc chứa assets/linh-vat (danh-sach.json, hinh/); mặc định là kho này. `tools/linh-vat.mjs tao --ra …` dùng cờ này.
+    --kiem   không dựng: đọc khung.json và kiểm (đủ mọi con trong danh-sach.json, đủ dáng, bảng nhạc, tệp có thật, tổng dung lượng, độ khép vòng lặp)
 
 Cách dựng (mỗi con): nạp hình + CSS của con trong Chromium, đặt `data-s`, tạm dừng mọi hoạt ảnh CSS rồi chụp từng khung bằng cách đặt
 `currentTime`. Hoạt ảnh cảnh (.canh) và lớp che (.che) bị ẩn như trong thiết kế. Vòng lặp khép: chọn độ dài vòng L sao cho nhiều hoạt ảnh
@@ -31,7 +32,7 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 CON_DIR = os.path.join(ROOT, 'assets', 'linh-vat', 'hinh')
 OUT_DIR = os.path.join(ROOT, 'assets', 'bao-thuc', 'khung')
-MASCOTS = ['ket', 'mun', 'corgi', 'tho', 'canhcut', 'capy', 'ech', 'gautruc']
+MASCOTS = []            # điền từ assets/linh-vat/danh-sach.json (nguồn duy nhất của danh sách con), xem set_root()
 POSES = ['ring', 'sleep', 'cheer', 'snooze']
 COLS = 8
 # dáng → (fps, độ dài vòng tối thiểu/tối đa tính bằng ms, hoặc bội của một phách b)
@@ -41,14 +42,23 @@ MAX_TOTAL_BYTES = 6 * 1024 * 1024
 MARGIN = 3              # px chừa quanh hình khi thu nhỏ cho khỏi chạm mép
 
 
-def read_tunes():
-    """({ma con: (ma nhạc, bpm)}, {ma nhạc: {bpm, giay}}) từ js/domain/linh-vat.js (nguồn duy nhất của tám con và tám bản nhạc)."""
-    src = open(os.path.join(ROOT, 'js', 'domain', 'linh-vat.js'), encoding='utf8').read()
-    tune = {m.group(1): {'bpm': int(m.group(3)), 'giay': round(float(m.group(2)), 3)}
-            for m in re.finditer(r"\{ ma: '(\w+)', ten: '[^']*', ta: '[^']*', giay: ([\d.]+), bpm: (\d+)", src)}
-    out = {}
-    for m in re.finditer(r"\{ ma: '(\w+)', ten: '[^']*', loai: '[^']*', nhac: '(\w+)'", src):
-        out[m.group(1)] = (m.group(2), tune[m.group(2)]['bpm'])
+def set_root(goc):
+    """Đặt gốc (chứa assets/linh-vat/) cho CON_DIR, OUT_DIR và nạp danh sách con từ danh-sach.json."""
+    global CON_DIR, OUT_DIR, MASCOTS
+    CON_DIR = os.path.join(goc, 'assets', 'linh-vat', 'hinh')
+    OUT_DIR = os.path.join(goc, 'assets', 'bao-thuc', 'khung')
+    MASCOTS = [c['ma'] for c in read_ds(goc)['con']]
+
+
+def read_ds(goc=ROOT):
+    return json.load(open(os.path.join(goc, 'assets', 'linh-vat', 'danh-sach.json'), encoding='utf8'))
+
+
+def read_tunes(goc=ROOT):
+    """({ma con: (ma nhạc, bpm)}, {ma nhạc: {bpm, giay}}) từ assets/linh-vat/danh-sach.json (nguồn duy nhất của con và nhạc)."""
+    d = read_ds(goc)
+    tune = {n['ma']: {'bpm': int(n['bpm']), 'giay': round(float(n['giay']), 3)} for n in d['nhac']}
+    out = {c['ma']: (c['nhac'], tune[c['nhac']]['bpm']) for c in d['con']}
     return out, tune
 
 
@@ -186,6 +196,19 @@ def alpha_bbox(frames):
     return box
 
 
+def tim_chromium():
+    """Tìm Chromium có sẵn khi bản Playwright mặc định không có (vd. máy chỉ có một bản Chromium khác bản)."""
+    import glob
+    gocs = [os.environ.get('PLAYWRIGHT_BROWSERS_PATH', ''), os.path.expanduser('~/.cache/ms-playwright'),
+            os.path.expandvars(r'%LOCALAPPDATA%\ms-playwright'), os.path.expanduser('~/Library/Caches/ms-playwright')]
+    cands = []
+    for g in [x for x in gocs if x and os.path.isdir(x)]:
+        for pat in ('chromium-*/chrome-linux*/chrome', 'chromium/chrome-linux*/chrome', 'chromium-*/chrome-win*/chrome.exe',
+                    'chromium-*/chrome-mac*/Chromium.app/Contents/MacOS/Chromium'):
+            cands += sorted(glob.glob(os.path.join(g, pat)))
+    return cands[-1] if cands else ''
+
+
 def build_con(pw_browser, ma, tunes, px, out_dir, only_poses):
     from PIL import Image
     svg, css = load_con(ma)
@@ -256,12 +279,12 @@ def build_con(pw_browser, ma, tunes, px, out_dir, only_poses):
     return meta, total
 
 
-def check(out_dir):
+def check(out_dir, goc=ROOT, only=None):
     path = os.path.join(out_dir, 'khung.json')
     j = json.load(open(path, encoding='utf8'))
     errs = []
     total = 0
-    for ma in MASCOTS:
+    for ma in (only or [c['ma'] for c in read_ds(goc)['con']]):
         c = (j.get('con') or {}).get(ma)
         if not c:
             errs.append(f'thiếu con {ma}')
@@ -278,7 +301,7 @@ def check(out_dir):
             total += os.path.getsize(f)
             if d['khep'] > KHEP_MAX:
                 errs.append(f'{ma}-{pose} khép {d["khep"]} > {KHEP_MAX}')
-    if len(j.get('nhac') or {}) < 8:
+    if len(j.get('nhac') or {}) < len(read_ds(goc)['nhac']):
         errs.append('thiếu bảng nhạc (bpm, giay) trong khung.json')
     if total > MAX_TOTAL_BYTES:
         errs.append(f'tổng {total} byte > {MAX_TOTAL_BYTES}')
@@ -290,19 +313,23 @@ def check(out_dir):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--con', default=','.join(MASCOTS))
+    ap.add_argument('--con', default='')
     ap.add_argument('--dang', default='')
     ap.add_argument('--px', type=int, default=240)
-    ap.add_argument('--ra', default=OUT_DIR)
+    ap.add_argument('--goc', default=ROOT)
+    ap.add_argument('--ra', default='')
     ap.add_argument('--chromium', default=os.environ.get('NHIP_CHROMIUM', ''))
     ap.add_argument('--kiem', action='store_true')
     a = ap.parse_args()
+    goc = os.path.abspath(a.goc)
+    set_root(goc)
+    a.ra = a.ra or OUT_DIR
     if a.kiem:
-        return check(a.ra)
+        return check(a.ra, goc, [c for c in a.con.split(',') if c] or None)
     from playwright.sync_api import sync_playwright
     os.makedirs(a.ra, exist_ok=True)
-    tunes, nhac = read_tunes()
-    cons = [c for c in a.con.split(',') if c]
+    tunes, nhac = read_tunes(goc)
+    cons = [c for c in a.con.split(',') if c] or MASCOTS
     only = [d for d in a.dang.split(',') if d]
     jpath = os.path.join(a.ra, 'khung.json')
     j = json.load(open(jpath, encoding='utf8')) if os.path.isfile(jpath) else {}
@@ -311,7 +338,14 @@ def main():
         kw = {'args': ['--no-sandbox']}
         if a.chromium:
             kw['executable_path'] = a.chromium
-        br = p.chromium.launch(**kw)
+        try:
+            br = p.chromium.launch(**kw)
+        except Exception:
+            alt = tim_chromium()
+            if not alt or kw.get('executable_path'):
+                raise
+            kw['executable_path'] = alt
+            br = p.chromium.launch(**kw)
         for ma in cons:
             print(ma, flush=True)
             meta, _ = build_con(br, ma, tunes, a.px, a.ra, only)
@@ -325,7 +359,7 @@ def main():
     with open(jpath, 'w', encoding='utf8') as f:
         json.dump(j, f, ensure_ascii=False, indent=1)
         f.write('\n')
-    return check(a.ra)
+    return check(a.ra, goc, cons if a.con else None)
 
 
 if __name__ == '__main__':

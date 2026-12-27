@@ -111,3 +111,13 @@ vào linh vật". Đủ tám con vật; mở đầu là Két.
 - [x] `tools/tests/linh-vat.test.mjs` (domain, cài đặt, hình học, không điểm thưởng, tệp, gói cài).
 - [ ] Chưa ai nghe nhạc bằng tai ngoài người học; hình được soi bằng ảnh chụp, lúc chuyển giữa hai dáng có thể giật nhẹ.
 - [ ] Báo thức (luồng riêng) dùng lại `TA.linhVat.CON`, `TA.linhVat.NHAC`, `TA.linhVatUI.napCon`, `assets/linh-vat/nhac/`.
+
+## Bộ chuẩn tạo linh vật (`tools/linh-vat.mjs`)
+
+Thêm linh vật mới không cần vẽ tay hay sửa mã: một mô tả JSON → `node tools/linh-vat.mjs tao` sinh hình SVG + CSS, tiếng kêu `.wav` dựng bằng mã, mục trong danh sách và khung báo thức, rồi tự chạy cổng nghiệm thu 28 mục.
+
+- **Nguồn danh sách duy nhất:** `assets/linh-vat/danh-sach.json`; `danh-sach.js` sinh từ đó. `js/domain/linh-vat.js`, `store.js`, `alarm.js`, `tools/lib/alarm*.mjs` và `linh-vat-khung.py` đọc từ danh sách, không giữ bản sao.
+- **Bộ xương chuẩn:** 400 × 400, tám dáng, bàn chân ở 86 %; bộ phận có tham số, loài chọn sẵn (`mau_san`), cho model yếu ra con nhận ra được loài. Mã ở `tools/linh-vat/`.
+- **Cổng nghiệm thu** (`kiem`): kiểm tĩnh (an toàn, tiền tố, dung lượng, đủ dáng, sinh lại từng byte) và dựng thật bằng Chromium (chân 86 %, không chạm mép, cỡ cân, nền sáng và tối, không nháy quá 3 lần/giây, giảm chuyển động). Không có Chromium thì chỉ kiểm tĩnh và nói rõ.
+- **Không vào gói phát hành:** `tools/package.mjs` (`DEV_ONLY`) loại `tools/linh-vat*`; `linh-vat-ds.mjs` và `danh-sach.js` vẫn vào gói. Con do công cụ tạo gỡ bằng `bo`; con vẽ tay không gỡ được bằng công cụ.
+- **Quy trình cho agent:** `docs/agent/tao-linh-vat.md` (`/tao-linh-vat`). Thử bằng `--ra`; thêm vào sản phẩm chính thức phải hỏi người học. Test: `tools/tests/linh-vat-chuan.test.mjs`.

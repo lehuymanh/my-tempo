@@ -103,7 +103,7 @@
 .ket[data-s=sleep]{--t:3.6s;--x-ga:translateY(5px) scale(1.03,.95);--x-dau:translateY(12px);--x-tc:rotate(14deg) scaleY(.9);--dm:ket-s-dm;--tl:ket-s-tl}
 @keyframes ket-s-dm{0%,to{transform:rotate(-4deg);animation-timing-function:ease-in}46%{transform:translate(1px,11px) rotate(9deg);animation-timing-function:ease-out}57%{transform:translateY(-5px) rotate(-9deg)}70%{transform:translateY(1px) rotate(-2deg)}}
 @keyframes ket-s-tl{0%,to{transform:none}46%{transform:rotate(14deg)}55%{transform:rotate(-20deg)}64%{transform:rotate(12deg)}76%{transform:rotate(-4deg)}}
-.ket[data-s^=s] .zz path{transform-origin:0 0;animation:ket-z 3s linear var(--d) infinite}
+.ket[data-s^=s] .zz path{transform-origin:0 0;transform:translate(308px,100px);animation:ket-z 3s linear var(--d) infinite}
 .ket .zz path+path{--d:-1s}.ket .zz path+path+path{--d:-2s}
 @keyframes ket-z{0%{transform:translate(294px,150px) rotate(-12deg) scale(.4);opacity:0}14%{opacity:1}35%{transform:translate(316px,118px) rotate(8deg) scale(.8)}68%{transform:translate(308px,82px) rotate(-8deg) scale(1.15);opacity:1}to{transform:translate(332px,42px) rotate(10deg) scale(1.5);opacity:0}}
 .ket[data-s=snooze]{--x-ga:translateY(20px);--x-dau:translate(4px,17px) rotate(9deg);--x-tc:rotate(-10deg) scaleY(.92);--x-wr:rotate(92deg);--x-k:translateY(-12px);--lac:ket-z-lac;--dm:ket-ve;--tl:ket-long}

@@ -132,7 +132,7 @@ export function makeView({ cfg, today, due, now, silent, snoozed, lib, maxSnooze
     dueLabel: hm(due),
     lateLine: late ? lateLine(due, now) : '',
     silent: !!silent,
-    mascot: MASCOT_CODES.includes(cfg.mascot) ? cfg.mascot : 'ket',
+    mascot: MASCOT_CODES.includes(cfg.mascot) ? cfg.mascot : MASCOT_CODES[0],
     tune: TUNE_CODES.includes(cfg.tune) ? cfg.tune : null,
     volume: cfg.volume,
     gain: Number.isFinite(gain) ? gain : 0.1,

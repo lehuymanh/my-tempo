@@ -48,8 +48,11 @@ test('cleanConfig: rác thành cấu hình hợp lệ, không ném lỗi', () =>
   assert.equal(A.cleanConfig({ volume: 3 }).volume, 10);
   assert.equal(A.cleanConfig({ days: [] }).days.length, 7);
   assert.ok(Object.isFrozen(A.DEFAULTS));
-  assert.equal(A.MASCOTS.length, 8);
-  assert.equal(A.TUNES.length, 8);
+  // danh sách linh vật có thể dài thêm khi tạo con mới bằng tools/linh-vat.mjs: kiểm theo danh-sach.json, không gắn cứng số con
+  const ds = JSON.parse(fs.readFileSync(new URL('../../assets/linh-vat/danh-sach.json', import.meta.url), 'utf8'));
+  assert.deepEqual([...A.MASCOTS], ds.con.map((c) => c.ma));
+  assert.deepEqual([...A.TUNES], ds.nhac.map((n) => n.ma));
+  assert.ok(A.MASCOTS.length >= 8 && A.TUNES.length >= 8);
 });
 
 test('readConfig/writeConfig: tệp thiếu hay hỏng ra mặc định và không bị ghi đè', () => {

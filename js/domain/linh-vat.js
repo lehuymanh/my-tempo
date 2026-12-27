@@ -1,5 +1,5 @@
 /**
- * Linh vật đi dạo (docs/ADR-008-linh-vat.md): dữ liệu tám con, tám bản nhạc, chuẩn hoá cài đặt, quy tắc "Ẩn tới ngày mai" và
+ * Linh vật đi dạo (docs/ADR-008-linh-vat.md): danh sách con và nhạc (từ danh-sach.json), chuẩn hoá cài đặt, quy tắc "Ẩn tới ngày mai" và
  * hình học thuần (chọn mép, chọn chỗ đậu, bước vật lý). Không đụng DOM, không đọc giờ máy: chạy được trong Node (test) và
  * trình duyệt. Phần vẽ, kéo thả, menu nằm ở js/features/linh-vat.js (TA.linhVatUI).
  *
@@ -30,32 +30,16 @@
   const HEP = 720;
   const GRAVITY = 1900;
 
-  // Mã con, tên, loài, tả, nhạc báo thức (luồng Báo thức dùng lại danh sách này). Hình ở assets/linh-vat/hinh/<ma>.js.
-  const CON = Object.freeze([
-    { ma: 'ket', ten: 'Két', loai: 'vịt mòng két', nhac: 'lonton', ta: 'Vịt mòng két ngoài ao sen. Ồn ào nhất nhóm, kêu xong lại rúc đầu ngủ.' },
-    { ma: 'mun', ten: 'Mun', loai: 'mèo mun', nhac: 'phodem', ta: 'Mèo mun bên cửa sổ đêm. Tới giờ là gõ chân lên kính đòi học.' },
-    { ma: 'corgi', ten: 'Bơ', loai: 'chó corgi', nhac: 'dieuhanh', ta: 'Chó corgi lắc mông. Vui với mọi thứ, nhất là khi bạn mở bài.' },
-    { ma: 'tho', ten: 'Bông', loai: 'thỏ', nhac: 'vuon', ta: 'Thỏ đánh trống con trong vườn cà rốt.' },
-    { ma: 'canhcut', ten: 'Tuyết', loai: 'cánh cụt', nhac: 'chuongtuyet', ta: 'Cánh cụt quàng khăn, lắc chuông trên băng.' },
-    { ma: 'capy', ten: 'Bưởi', loai: 'capybara', nhac: 'suoiquyt', ta: 'Capybara ngâm suối nóng, quả quýt trên đầu. Không gì làm nó vội.' },
-    { ma: 'ech', ten: 'Cốm', loai: 'ếch', nhac: 'daomua', ta: 'Ếch gảy đàn trên lá sen sau mưa.' },
-    { ma: 'gautruc', ten: 'Măng', loai: 'gấu trúc', nhac: 'rungtre', ta: 'Gấu trúc gõ chuông tre, ngủ cũng ôm tre.' },
-  ].map(Object.freeze));
-
+  // Danh sách con và nhạc đến từ assets/linh-vat/danh-sach.json (bản sinh: assets/linh-vat/danh-sach.js, nạp trước tệp này).
+  // Không chép tay mã con ở đâu khác: thêm con bằng `node tools/linh-vat.mjs tao`. Hình ở assets/linh-vat/hinh/<ma>.js.
+  // Thiếu danh-sach.js (nạp lẻ trong test, công cụ) thì danh sách rỗng chứ không lỗi: ứng dụng luôn nạp tệp đó trước (index.html).
+  const DS = TA.dsLinhVat && Array.isArray(TA.dsLinhVat.con) && Array.isArray(TA.dsLinhVat.nhac) ? TA.dsLinhVat : { con: [], nhac: [], tieng_phu: ['nhac', 'dap'] };
+  const CON = Object.freeze(DS.con.map((c) => Object.freeze({ ...c })));
   // Nhạc (assets/linh-vat/nhac/<ma>.mp3): giay = độ dài một vòng lặp liền; nhun = số phách mỗi nhịp nhún của con vật
-  const NHAC = Object.freeze([
-    { ma: 'lonton', ten: 'Lon ton', ta: 'Huýt sáo, ghi-ta và vỗ tay. Nhạc của Két.', giay: 14.54546485260771, bpm: 132, nhun: 1 },
-    { ma: 'phodem', ten: 'Phố đêm', ta: 'Kèn clarinet lững thững, búng tay. Nhạc của Mun.', giay: 15.238095238095237, bpm: 126, nhun: 1 },
-    { ma: 'dieuhanh', ten: 'Diễu hành', ta: 'Sáo, kèn tuba và tiếng sủa. Nhạc của Bơ.', giay: 15.483877551020408, bpm: 124, nhun: 1 },
-    { ma: 'vuon', ten: 'Vườn cà rốt', ta: 'Đàn gõ nhún nhảy, chút chít. Nhạc của Bông.', giay: 12.97297052154195, bpm: 148, nhun: 1 },
-    { ma: 'chuongtuyet', ten: 'Chuông tuyết', ta: 'Nhạc ba bước, lấp lánh, có lục lạc. Nhạc của Tuyết.', giay: 17.77777777777778, bpm: 162, nhun: 1.5 },
-    { ma: 'suoiquyt', ten: 'Suối quýt', ta: 'Đàn tranh Nhật và nhịp chậm. Dịu nhất, nhạc của Bưởi.', giay: 20.86956916099773, bpm: 92, nhun: 1 },
-    { ma: 'daomua', ten: 'Đảo mưa', ta: 'Trống thép vùng đảo, ếch kêu chen. Nhạc của Cốm.', giay: 16.271179138321994, bpm: 118, nhun: 1 },
-    { ma: 'rungtre', ten: 'Rừng tre', ta: 'Sáo quạt, đàn ngón cái, tiếng gỗ. Nhạc của Măng.', giay: 17.77777777777778, bpm: 108, nhun: 1 },
-  ].map(Object.freeze));
+  const NHAC = Object.freeze(DS.nhac.map((n) => Object.freeze({ ...n })));
 
   /** Tiếng phụ ngoài tiếng kêu từng con: keu-nhac (bị nhấc lên), keu-dap (rơi mạnh). */
-  const TIENG_PHU = Object.freeze(['nhac', 'dap']);
+  const TIENG_PHU = Object.freeze((DS.tieng_phu || ['nhac', 'dap']).slice());
 
   /** Dáng của hình (data-s trên <svg class="thu">): đứng, reo, ngủ, báo lại, ăn mừng; ba dáng đi dạo: nhảy, bị nhấc, đáp. */
   const DANG = Object.freeze(['idle', 'ring', 'sleep', 'snooze', 'cheer', 'hop', 'held', 'land']);
@@ -65,9 +49,11 @@
   const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
   const conOf = (ma) => CON.find((c) => c.ma === ma) || null;
   const nhacOf = (ma) => NHAC.find((n) => n.ma === ma) || null;
+  /** Tên tệp tiếng (trong assets/linh-vat/keu/) cho một con, hoặc cho tiếng phụ ('nhac', 'dap'). */
+  const tiengTep = (ten) => { const c = conOf(ten); return c && c.keu ? c.keu : `keu-${ten}.mp3`; };
 
   function macDinh() {
-    return { bat: true, con: 'ket', co: CO.vua, keu: true, anToi: '' };
+    return { bat: true, con: CON.length ? CON[0].ma : 'ket', co: CO.vua, keu: true, anToi: '' };
   }
 
   /**
@@ -279,7 +265,7 @@
   }
 
   TA.linhVat = {
-    CO, CO_LIST, CHAN, HEP, GRAVITY, CON, NHAC, TIENG_PHU, DANG, conOf, nhacOf,
+    CO, CO_LIST, CHAN, HEP, GRAVITY, CON, NHAC, TIENG_PHU, DANG, conOf, nhacOf, tiengTep,
     macDinh, sach, anToiNgayMai, dangAn, dangHien, coThuc, cheDo,
     mepDuoi, chonCho, chonChoTrong, lechKhoiNut, diemTrongMep, diemDi, chonViec, nhay, buocBay, kepToaDo, sachViTri, menuMuc,
   };

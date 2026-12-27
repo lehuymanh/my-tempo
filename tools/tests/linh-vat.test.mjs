@@ -18,18 +18,22 @@ const ROOT = process.env.LINH_VAT_ROOT || path.resolve(HERE, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const { loadDomain, plain } = await import(pathToFileURL(path.join(ROOT, 'tools', 'lib', 'domain-loader.mjs')).href);
 
-const CORE = ['js/core/namespace.js', 'js/core/utils.js', 'js/core/events.js', 'js/core/store.js', 'js/domain/linh-vat.js'];
+const CORE = ['js/core/namespace.js', 'assets/linh-vat/danh-sach.js', 'js/core/utils.js', 'js/core/events.js', 'js/core/store.js', 'js/domain/linh-vat.js'];
 const TA = loadDomain(CORE, { root: ROOT });
 const LV = TA.linhVat;
-const MA = ['ket', 'mun', 'corgi', 'tho', 'canhcut', 'capy', 'ech', 'gautruc'];
+// Danh sách con là assets/linh-vat/danh-sach.json (nguồn duy nhất; con sinh bằng tools/linh-vat.mjs cũng nằm ở đó). Tám con vẽ tay là phần đầu.
+const DS = JSON.parse(read('assets/linh-vat/danh-sach.json'));
+const MA = DS.con.map((c) => c.ma);
+const RIENG = ['ket', 'mun', 'corgi', 'tho', 'canhcut', 'capy', 'ech', 'gautruc'];
 
-test('linh-vat: tám con đủ mã, tên, loài, tả, nhạc; tám bản nhạc có số liệu để phát vòng lặp', () => {
+test('linh-vat: mọi con trong danh-sach.json đủ mã, tên, loài, tả, nhạc; tám bản nhạc có số liệu để phát vòng lặp', () => {
   assert.deepEqual(plain(LV.CON.map((c) => c.ma)), MA);
+  assert.deepEqual(MA.slice(0, 8), RIENG, 'tám con vẽ tay đứng đầu danh sách (Két là mặc định)');
   for (const c of LV.CON) {
     assert.ok(c.ten && c.loai && c.ta && c.nhac, c.ma);
     assert.ok(LV.nhacOf(c.nhac), `${c.ma} có nhạc ${c.nhac}`);
   }
-  assert.equal(new Set(LV.CON.map((c) => c.nhac)).size, 8, 'mỗi con một bản nhạc riêng');
+  assert.equal(new Set(LV.CON.filter((c) => c.kieu === 'rieng').map((c) => c.nhac)).size, 8, 'mỗi con vẽ tay một bản nhạc riêng');
   assert.equal(LV.NHAC.length, 8);
   for (const n of LV.NHAC) {
     assert.ok(n.ten && n.ta && n.giay > 5 && n.bpm > 60 && n.nhun > 0, n.ma);
@@ -254,12 +258,12 @@ test('linh-vat: menu chuột phải đủ năm mục, mục đầu đổi theo t
 
 // ---------- Tệp ----------
 
-test('linh-vat: assets/linh-vat đủ hình, CSS, tiếng kêu, nhạc cho cả tám con', () => {
+test('linh-vat: assets/linh-vat đủ hình, CSS, tiếng kêu, nhạc cho mọi con trong danh sách', () => {
   const has = (rel) => fs.existsSync(path.join(ROOT, rel)) && fs.statSync(path.join(ROOT, rel)).size > 500;
   for (const ma of MA) {
     assert.ok(has(`assets/linh-vat/hinh/${ma}.js`), `${ma}.js`);
     assert.ok(has(`assets/linh-vat/hinh/${ma}.css`), `${ma}.css`);
-    assert.ok(has(`assets/linh-vat/keu/keu-${ma}.mp3`), `keu-${ma}.mp3`);
+    assert.ok(has(`assets/linh-vat/keu/${LV.conOf(ma).keu}`), `tiếng kêu ${LV.conOf(ma).keu}`);
     const js = read(`assets/linh-vat/hinh/${ma}.js`);
     assert.match(js, /\(window\.TA = window\.TA \|\| \{\}\)\.hinhLinhVat = window\.TA\.hinhLinhVat \|\| \{\};/, 'script cổ điển gán TA.hinhLinhVat');
     assert.ok(js.includes(`window.TA.hinhLinhVat[${JSON.stringify(ma)}] = "<svg class=\\"thu ${ma}\\"`), `${ma}: hình <svg class="thu ${ma}">`);
@@ -297,7 +301,7 @@ test('linh-vat: index.html nạp phần chung; hình và CSS từng con chỉ n�
   assert.match(html, /<link rel="stylesheet" href="css\/linh-vat\.css">/);
   assert.match(html, /<script src="js\/domain\/linh-vat\.js" defer><\/script>/);
   assert.match(html, /<script src="js\/features\/linh-vat\.js" defer><\/script>/);
-  assert.doesNotMatch(html, /assets\/linh-vat/, 'không nạp sẵn hình, nhạc, tiếng của linh vật');
+  assert.deepEqual(html.match(/assets\/linh-vat[^"']*/g), ['assets/linh-vat/danh-sach.js'], 'chỉ nạp sẵn danh sách; không nạp sẵn hình, nhạc, tiếng của linh vật');
   const srcs = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(srcs.indexOf('js/domain/linh-vat.js') < srcs.indexOf('data/content.js'), 'domain trước data/content.js');
   assert.ok(srcs.indexOf('js/features/linh-vat.js') > srcs.indexOf('data/content.js'));
