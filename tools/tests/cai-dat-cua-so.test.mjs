@@ -487,3 +487,67 @@ test('bộ nhớ trình duyệt gần đầy: hộp thư đi được ghi gọn 
     assert.equal(word(server, 'w-agenda').meaning, 'A sửa');
   } finally { B.dispose(); }
 });
+
+test('2 tab đang mở: A mất mạng giữ OWN_BOX, B lưu rev mới, A nối lại 3-way merge không ghi đè B', async () => {
+  const server = seedServer();
+  const storage = makeStorage();
+  const A = loadTab(server, { storage }), B = loadTab(server, { storage });
+  try {
+    await A.TA.store.init(); await B.TA.store.init();
+    server.offline = true;
+    edit(A, 'w-agenda', { meaning: 'A sửa nghĩa' });
+    await sleep(450);
+    assert.equal(boxKeys(storage).length, 1, 'A giữ hộp thư đi riêng');
+
+    server.offline = false;
+    edit(B, 'w-agenda', { note: 'B ghi chú' });
+    edit(B, 'w-vendor', { meaning: 'B sửa bên bán' });
+    await sleep(420);
+    const revAfterB = server.rev;
+    assert.ok(revAfterB > 1);
+
+    A.window.dispatch('online');
+    await sleep(100);
+    const agenda = word(server, 'w-agenda');
+    assert.equal(agenda.meaning, 'A sửa nghĩa', 'giữ phần sửa của A');
+    assert.equal(agenda.note, 'B ghi chú', '3-way merge giữ ghi chú của B');
+    assert.equal(word(server, 'w-vendor').meaning, 'B sửa bên bán', 'không ghi đè bản ghi B vừa sửa');
+    assert.deepEqual(boxKeys(storage), [], 'đã gửi và dọn hộp thư đi');
+  } finally { A.dispose(); B.dispose(); }
+});
+
+test('lỗi mạng tạm trong replayOutbox() không mất bases: nối lại vẫn 3-way merge với phần sửa mới của B', async () => {
+  const server = seedServer();
+  const storage = makeStorage();
+  const A = loadTab(server, { storage });
+  try {
+    await A.TA.store.init();
+    server.offline = true;
+    edit(A, 'w-agenda', { meaning: 'A sửa offline' });
+    await sleep(420);
+    A.window.dispatch('pagehide');
+    await sleep(30);
+  } finally { A.dispose(); }
+
+  // C mở trang lúc vẫn mất mạng: replayOutbox() lỗi mạng, gom vào OWN_BOX của C (phải giữ lại bases!)
+  const C = loadTab(server, { storage });
+  try {
+    await assert.rejects(() => C.TA.store.init());
+    const keys = boxKeys(storage);
+    assert.equal(keys.length, 1);
+    const ownBox = JSON.parse(storage.getItem(keys[0]));
+    assert.ok(ownBox.bases && ownBox.bases['vocab\u0001w-agenda'], 'OWN_BOX phải giữ bases sau khi replayOutbox lỗi');
+
+    // Trong lúc C chưa nối lại, máy chủ có thay đổi mới ở ô khác của cùng từ
+    server.offline = false;
+    const cur = word(server, 'w-agenda');
+    server.apply([{ op: 'put', coll: 'vocab', id: 'w-agenda', value: { ...cur, note: 'B sửa sau' } }]);
+
+    C.window.dispatch('online');
+    await sleep(100);
+    const got = word(server, 'w-agenda');
+    assert.equal(got.meaning, 'A sửa offline', 'phần sửa của hộp cũ vẫn được áp');
+    assert.equal(got.note, 'B sửa sau', '3-way merge giữ ô khác do B sửa nhờ bases còn nguyên');
+    assert.deepEqual(C.toasts, []);
+  } finally { C.dispose(); }
+});

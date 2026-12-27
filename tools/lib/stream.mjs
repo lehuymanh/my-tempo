@@ -1,22 +1,11 @@
 /**
- * Tệp lớn theo luồng cho máy chủ cục bộ (tools/server.mjs), 0 thư viện. Thiết kế: docs/luu-tru/ke-hoach-v3.md §2.1.
- *
- *  - sendFile: phục vụ tệp bằng luồng đọc (không đọc cả tệp vào bộ nhớ); Range một vùng → 206, vùng ngoài tệp → 416,
- *    nhiều vùng hoặc sai cú pháp → bỏ qua, gửi cả tệp (200); HEAD chỉ gửi đầu mục. Trình duyệt cần 206 để tua video.
- *  - receive: ghi thân yêu cầu vào tệp tạm ẩn `.<tên>.<16 hex>.part` ngay trong thư mục đích (đổi tên là nguyên tử),
- *    băm SHA-256 trong lúc ghi; quá trần → 413; client ngắt hoặc lỗi ghi → xoá tệp tạm.
- *  - createUploads: phiên tải lên chia khúc kiểu tus. Byte ở <thư mục>/<id>.part, thông tin ở <id>.json (cùng ổ với kho
- *    tệp). PATCH nối từng khúc khi Upload-Offset đúng bằng cỡ hiện có; HEAD trả offset để tiếp tục sau khi mạng ngắt;
- *    finish kiểm cỡ, băm (băm dần theo khúc, khởi động lại thì băm lại từ tệp) rồi giao cho nơi nhận (kho tệp, hộp thư).
- *    Tối đa `maxActive` phiên cùng nhận khúc (503 kèm Retry-After); phiên không hoạt động quá `ttl` bị dọn.
- *
- * Tệp tạm luôn bắt đầu bằng dấu chấm: `node tools/content.mjs status` (hộp thư) bỏ qua tệp ẩn, nên tệp đang tải dở
- * không bao giờ hiện trong hộp thư; kho tệp liệt kê từ bảng files nên cũng không thấy tệp tạm.
+ * Truyền tệp lớn theo luồng cho tools/server.mjs (0 thư viện): sendFile (Range 206/416), receive, writeJsonAtomic và createUploads (tus).
+ * Tệp tạm luôn bắt đầu bằng dấu chấm để status hộp thư bỏ qua.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { renameAtomicSync } from './fs-atomic.mjs';
+import { renameAtomicSync, writeAtomicSync } from './fs-atomic.mjs';
 import { pipeline } from 'node:stream/promises';
 
 const MB = 1024 * 1024;
@@ -220,16 +209,9 @@ export async function moveInto(src, dir, name) {
   }
 }
 
-/** Ghi JSON qua tệp tạm ẩn rồi đổi tên: người đọc không bao giờ thấy tệp ghi dở. */
+/** Ghi JSON qua tệp tạm ẩn rồi đổi tên nguyên tử. */
 export function writeJsonAtomic(file, data, space = 0) {
-  const tmp = path.join(path.dirname(file), tempName(path.basename(file)));
-  try {
-    fs.writeFileSync(tmp, JSON.stringify(data, null, space) + (space ? '\n' : ''), { flag: 'wx' });
-    renameAtomicSync(tmp, file);
-  } catch (e) {
-    fs.rmSync(tmp, { force: true });
-    throw e;
-  }
+  writeAtomicSync(file, JSON.stringify(data, null, space) + (space ? '\n' : ''));
 }
 
 /** Xoá tệp tạm (`.<tên>.<16 hex>.part`) cũ hơn `ttl` trong `dir` (máy chủ dừng đột ngột lúc đang nhận). Trả về số tệp đã xoá. */

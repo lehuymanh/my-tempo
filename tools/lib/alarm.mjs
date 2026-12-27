@@ -474,12 +474,15 @@ export function createAlarmService({ alarm = null, dataDir, root, log = () => {}
           if (res && res.name && res.name !== cfg0.task.name) await removeQuietly(res.name, root);
           cfg1 = { ...cfg1, on: false, task: { ...cfg1.task, name: '', fingerprint: '', state: 'error', error: failText(res && res.error), nextRunAt: null } };
         }
-      } else if (!cfg1.on && cfg0.on && sup.ok) {
-        const gone = (cfg0.task.state === 'ok' || cfg0.task.state === 'disabled' || cfg0.task.state === 'error') ? await removeQuietly(cfg0.task.name, cfg0.task.root) : { ok: true };
-        // Gỡ không được thì giữ tên lịch (start() và lần tắt sau thử lại) và nói thật, không báo "đã tắt" suông
-        cfg1 = gone.ok
-          ? { ...cfg1, task: { name: '', root: '', fingerprint: '', state: 'none', error: null, nextRunAt: null } }
-          : { ...cfg1, task: { ...cfg0.task, state: 'error', error: `Chưa gỡ được lịch trong Windows (${gone.error.replace(/[.。]+$/, '')}). Lịch này không reo vì báo thức đã tắt, Nhịp sẽ thử gỡ lại.`, nextRunAt: null } };
+      } else if (!cfg1.on && sup.ok) {
+        const canRemove = cfg0.task.state === 'ok' || cfg0.task.state === 'disabled' || cfg0.task.state === 'error';
+        if (cfg0.on || (cfg0.task.name && canRemove)) {
+          const gone = canRemove ? await removeQuietly(cfg0.task.name, cfg0.task.root) : { ok: true };
+          // Gỡ không được thì giữ tên lịch để start() và lần tắt sau thử lại.
+          cfg1 = gone.ok
+            ? { ...cfg1, task: { name: '', root: '', fingerprint: '', state: 'none', error: null, nextRunAt: null } }
+            : { ...cfg1, task: { ...cfg0.task, state: 'error', error: `Chưa gỡ được lịch trong Windows (${gone.error.replace(/[.。]+$/, '')}). Lịch này không reo vì báo thức đã tắt, Nhịp sẽ thử gỡ lại.`, nextRunAt: null } };
+        }
       }
       return view(writeConfig(dataDir, cfg1));
     });

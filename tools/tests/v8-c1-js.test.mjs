@@ -436,6 +436,35 @@ test('Lỗi 7a: TA.store.replace() trả Promise và reject khi replaceAll lỗi
   );
 });
 
+test('TA.store.replace() chế độ localStorage ném QuotaExceededError → reject và giữ state cũ; reset() đưa saveState về saved', async () => {
+  const { TA } = loadFiles([
+    'js/core/namespace.js', 'js/core/utils.js', 'js/core/events.js',
+    'js/core/storage.js', 'js/core/store.js',
+  ], { hasServerMeta: false });
+  let quotaFail = true;
+  TA.storage.main = {
+    name: 'localStorage',
+    key: 'nhip-toeic:data',
+    async load() { return { ...TA.store.defaults(), settings: { ...TA.store.defaults().settings, name: 'Cũ' } }; },
+    async save() {
+      if (quotaFail) { const e = new Error('QuotaExceededError'); e.name = 'QuotaExceededError'; throw e; }
+    },
+    bytes: () => 0,
+    async clear() {},
+  };
+  await TA.store.init();
+  assert.equal(TA.store.get().settings.name, 'Cũ');
+
+  const next = { ...TA.store.defaults(), settings: { ...TA.store.defaults().settings, name: 'Mới' } };
+  await assert.rejects(() => TA.store.replace(next), (e) => e && e.name === 'QuotaExceededError');
+  assert.equal(TA.store.get().settings.name, 'Cũ', 'lỗi QuotaExceededError phải giữ nguyên state cũ');
+  assert.equal(TA.store.saveState, 'error');
+
+  quotaFail = false;
+  await TA.store.reset();
+  assert.equal(TA.store.saveState, 'saved', 'reset() thành công phải đưa saveState về saved');
+});
+
 test('Lỗi 7b: remote.js xếp replaceAll/resetAll qua hàng đợi chain và không xoá unacked khi lỗi', async () => {
   const calls = [];
   let releaseTx = null;

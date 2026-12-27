@@ -1,7 +1,9 @@
 /**
- * Đổi tên tệp nguyên tử có thử lại trên Windows khi tệp đích tạm bị khoá (EBUSY/EPERM).
+ * Đổi tên và ghi tệp nguyên tử an toàn trên Windows (thử lại khi tệp đích tạm bị khoá EBUSY/EPERM).
  */
 import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
 
 const SLEEP_BUF = new Int32Array(new SharedArrayBuffer(4));
 
@@ -10,8 +12,8 @@ function sleepSync(ms) {
 }
 
 /**
- * Đổi tên nguyên tử một lần; thử lại ngắn khi tệp đích tạm bị khoá trên Windows (EBUSY/EPERM).
- * Không thử lại khi đích là thư mục (EPERM trên Windows khi ghi đè thư mục).
+ * Đổi tên nguyên tử; thử lại ngắn khi tệp đích tạm bị khoá trên Windows (EBUSY/EPERM).
+ * Không thử lại khi đích là thư mục (Windows trả EPERM khi ghi đè thư mục).
  */
 export function renameAtomicSync(src, dest, { retries = 4, delayMs = 40 } = {}) {
   let lastErr = null;
@@ -31,4 +33,20 @@ export function renameAtomicSync(src, dest, { retries = 4, delayMs = 40 } = {}) 
     }
   }
   throw lastErr;
+}
+
+/** Ghi qua tệp tạm ẩn cùng thư mục rồi đổi tên nguyên tử; lỗi thì xoá tệp tạm. */
+export function writeAtomicSync(file, data, opts) {
+  const dir = path.dirname(file);
+  fs.mkdirSync(dir, { recursive: true });
+  const base = path.basename(file).slice(0, 60);
+  const tmp = path.join(dir, `.${base}.${crypto.randomBytes(8).toString('hex')}.part`);
+  const writeOpts = typeof opts === 'string' ? { encoding: opts, flag: 'wx' } : { flag: 'wx', ...(opts || {}) };
+  try {
+    fs.writeFileSync(tmp, data, writeOpts);
+    renameAtomicSync(tmp, file);
+  } catch (err) {
+    try { fs.rmSync(tmp, { force: true }); } catch { /* bỏ qua */ }
+    throw err;
+  }
 }

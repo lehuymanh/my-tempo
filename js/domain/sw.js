@@ -173,9 +173,7 @@
     return /[.!?…:;]["'”’)\]]*$/.test(s) ? s : `${s}.`;
   }
 
-  /** P6.4: vài dòng độ trôi chảy dễ hiểu cho trang xem lại, kèm mức tham chiếu từ nghiên cứu
-   *  (Huang & Gráf: B2 khoảng 118 từ/phút, 14 lần ngắt/100 từ; C1 khoảng 142, 11). Không phải ngưỡng
-   *  ETS và không tự quyết điểm. Dưới 10 từ thì các tỉ lệ không đáng tin nên không hiện. */
+  /** Vài dòng độ trôi chảy cho trang xem lại (tham chiếu B2 ~118 từ/phút, C1 ~142). Dưới 10 từ thì bỏ qua. */
   function fluencyLines(summary) {
     const s = summary || {};
     if (!(Number(s.word_count) >= 10)) return [];
@@ -203,8 +201,7 @@
     return lines;
   }
 
-  /** P6.3: số từ của bài mẫu (đếm như bộ máy: "it's", "o'clock", số = một từ) và số giây nói
-   *  ở khoảng 118 từ/phút (người học B2). */
+  /** Số từ của bài mẫu và thời gian nói ước tính ở ~118 từ/phút (B2). */
   const SPOKEN_WORD = /[A-Za-z0-9]+(?:['’][A-Za-z]+)*/g;
   function modelAnswerInfo(text) {
     const words = (String(text == null ? '' : text).match(SPOKEN_WORD) || []).length;
@@ -509,11 +506,7 @@
 
   function formatDateTime(iso) {
     if (!iso) return '—';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return String(iso);
-    // Một kiểu cho cả Nhịp: dd/mm/yyyy hh:mm (năm đủ 4 chữ số, giờ 24 giờ), không dùng dateStyle vì nó ra "26/12/26" hay "26 thg 12, 2026"
-    const p2 = (n) => String(n).padStart(2, '0');
-    return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    return (TA.util && TA.util.fmtDateTime ? TA.util.fmtDateTime(iso) : '') || String(iso);
   }
 
   const WORD_CHAR = /[\p{L}\p{N}_]/u;
@@ -997,7 +990,7 @@
     return 'other';
   }
 
-  // Tệp cài bộ máy và lệnh tương ứng. Trình cài của Nhịp: uv bản ghim, kiểm SHA-256, không chạy script tải từ mạng (F-02).
+  // Tệp cài bộ máy và lệnh tương ứng (uv bản ghim, kiểm SHA-256).
   const ENGINE_INSTALL = Object.freeze({
     win: Object.freeze({ file: 'Cai-dat-Noi-Viet.cmd', cmd: '.\\Cai-dat-Noi-Viet.cmd --yes' }),
     mac: Object.freeze({ file: 'Cai-dat-Noi-Viet.command', cmd: 'bash ~/Nhip/Cai-dat-Noi-Viet.command' }),

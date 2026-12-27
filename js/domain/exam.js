@@ -1,36 +1,6 @@
 /**
- * Thi thử trên máy (#/exam/:id): máy trạng thái thuần của một lần thi, lưu trong `exercise.examRun` (dữ liệu của người
- * học; docs/luu-tru/ke-hoach-v3.md §2.2, §C1; ADR-005 §3.1, §3.3). Giao diện ở js/features/exam.js.
- *
- *   giới thiệu → directions(Part) → listening(câu) → directions(Part 5) → reading(câu) ⇄ review → confirm → kết quả
- *
- * Hàm chuyển trạng thái nhận run cũ, trả về run MỚI (không sửa đối số); `now` (ms, Date hoặc chuỗi ISO) do nơi gọi đưa
- * vào nên kiểm thử được với đồng hồ giả. Chỉ `finish` và `rescore` sửa state (gọi trong TA.store.update).
- *
- * examRun = {
- *   v: 1, startedAt: ISO, mode: 'that' (Thi thật) | 'luyen' (Luyện), untimed: Luyện không giới hạn giờ,
- *   parts: null (cả đề) hoặc ['5']… Part đang luyện; extra: số lần +5 phút; minutes: phút đồng hồ của lần này,
- *   section: 'listening' | 'reading', phase: 'directions' | 'listening' | 'reading' | 'review' | 'confirm' | 'partcheck',
- *   part: Part của màn đang hiện ('1'…'7'), idx: câu đang làm (chỉ số trong items(ex)),
- *   answers: { [qid]: { chosen: 0–3, at: ISO } }, marked: [qid] (Mark item for review, chỉ Reading),
- *   confident: [qid] (Luyện: "mình chắc chắn"), checked: [Part] (Luyện: Part đã xem đáp án, câu bị khoá),
- *   struck?: { [qid]: [chỉ số ô] } (Luyện: ô đáp án người học gạch loại để nhìn; không bao giờ vào điểm hay kết quả: finish() không đọc),
- *   deadlines: { reading: ISO | null } (hạn chót tuyệt đối, tải lại trang không cộng giờ), readingAt: ISO | null,
- *   audioAt: { i, t, gap? } | null (Listening: đoạn i của lịch phát, giây t; gap: đang nghỉ sau đoạn i),
- *   reviewFrom?, confirmFrom? (màn trước Review, hộp xác nhận), after? (đích sau màn đáp án một Part),
- *   listeningDone? (đề chỉ có Listening: băng đã hết, được nộp bài),
- *   predicted? (dự đoán % đúng), predictedScore? (dự đoán tổng điểm 10–990)
- * }
- * Lần thi xong thành một phần tử của `attempts` như bài làm quiz (answers kèm `correct`; câu bỏ trống: chosen -1),
- * thêm khối `exam` (chế độ, câu đánh dấu, thời gian Reading, điểm ước tính) — xem finish(). Lần làm từng câu (#/quiz) của
- * đề thi thử mang điểm ước tính trong khối `estimate` (recordEstimate). Mọi lần làm được giữ trong `attempts`, nên lịch sử
- * để so sánh (compare, scoreTimeline) đọc thẳng từ đó, không cần vùng dữ liệu riêng.
- *
- * Màn kết quả (C3, docs/luu-tru/ke-hoach-v3.md §C3): timing() (thời gian từng câu theo mốc chọn đáp án, câu trả lời phút cuối, câu
- * bỏ trống, thời gian phần đọc so với giới hạn), compare() (so với các lần trước của đề, và điểm thi thử theo thời gian).
- * Phòng thi tô câu băng đang đọc theo mốc (currentCue, playingIdxs). Đường mở bài dùng chung: routeFor(), examFirst().
- * Luyện: vào một màn của phần nghe bằng thao tác tay (Next, Back, bấm số câu, Tiếp tục sau màn đáp án Part) thì băng tới chỗ của
- * màn đó (screenPlace, navAudio), băng không kéo con trỏ về màn cũ; tải lại trang cũng vậy (resume).
+ * Máy trạng thái thuần của phòng thi thử (#/exam/:id), lưu trong `exercise.examRun`.
+ * Hàm chuyển nhận run cũ và trả run mới (không mutate); chỉ `finish` và `rescore` sửa `state`.
  */
 (function (TA) {
   'use strict';
@@ -173,8 +143,7 @@
     return Math.min(LETTERS.length, Math.max(1, n));
   }
 
-  /** Số câu theo phần thi và theo Part. */
-  /** parts như items(): bỏ trống = theo lần thi đang dở; null = cả đề (thẻ đề ở trang Đề & sách). */
+  /** Số câu theo phần thi và theo Part; scopeParts bỏ trống theo lần thi đang dở, null là cả đề. */
   function counts(ex, scopeParts) {
     const its = items(ex, scopeParts);
     const parts = {};
@@ -240,10 +209,7 @@
     return PRACTICE_SCOPES.find((s) => s.id === id) || PRACTICE_SCOPES[0];
   }
 
-  /**
-   * Luyện chọn nhiều Part (C3-02): các ô đánh dấu Part gộp thành một tập, không bắt người học chọn đúng một cụm có sẵn. Cùng luật với
-   * cleanParts: Part hợp lệ, tăng dần, không trùng; để trống hoặc đủ bảy Part thì null (cả đề).
-   */
+  /** Gộp các ô Part đã chọn thành tập hợp lệ (trống hoặc đủ 7 Part thì null). */
   const partsFromPick = (list) => cleanParts(Array.isArray(list) ? list : []);
 
   /** Phạm vi của biểu mẫu Luyện: có ô Part nào đánh dấu thì lấy tập đó; không thì theo nút chọn cụm, cả đề (mã `scopeId`). */
@@ -952,7 +918,7 @@
     return Number.isFinite(d) && d > 0 ? Math.min(to, Math.max(0, d - 0.5)) : to;
   }
 
-  // ---------- Dán lời thoại, chữ đề (C3-11) ----------
+  // ---------- Dán lời thoại, chữ đề ----------
   /**
    * Chỗ còn thiếu của đề: { transcript: [số câu Part 1–4 chưa có lời đọc, lời thoại], text: [số câu Part 3–7 chưa có chữ (không prompt, không
    * options)] }. Màn Xem lại chỉ mời dán chữ khi còn chỗ thiếu.
@@ -1382,27 +1348,9 @@
   const modeOf = (a) => (a && a.exam && typeof a.exam === 'object' ? (a.exam.mode === 'luyen' ? 'luyen' : 'that') : 'quiz');
 
   /**
-   * Điểm thi thử theo thời gian, cũ → mới. Mỗi lần làm có điểm ước tính (phòng thi; làm từng câu đề thi thử) là một mục; đề
-   * thi thử chỉ có điểm ghi tay (không lần làm nào có điểm ước tính) là một mục vào giữa ngày làm. Mục: { exId, title, at (ms),
-   * day, mode: 'that' | 'luyen' | 'quiz' | 'tay', listening, reading, total, attempt (lần làm; null với điểm ghi tay) }.
+   * Tổng quan lịch sử làm bài: trả { recent, total, summary, byPart, byTest, weekly, hot }.
+   * Mỗi lượt tính tối đa HISTORY_CAP_SECONDS (3 giờ) vào tổng thời gian.
    */
-  /**
-   * Tổng quan lịch sử làm bài (trang Tiến độ, khung "Lịch sử làm bài"): mọi lượt làm của mọi bài, ba cách xem → {
-   *   recent: lượt làm mới → cũ, tối đa `limit`: { exId, title, kind, at (ms), day, mode: 'that' | 'luyen' | 'quiz' | 'retry'
-   *           (làm lại câu sai) | 'paper' (ghi trên giấy), scope ('Cả đề', 'Part 5', 'Listening'…), correct, total, pct,
-   *           seconds, score (điểm ước tính L + R) | null, parts: { [Part]: { correct, total } }, href (mở lượt đó) | null },
-   *   total: tổng số lượt làm, summary: { days, runs, seconds (mỗi lượt tối đa 3 giờ), answered, correct, pct } của `days` ngày (câu theo byPart),
-   *   byPart: Part 1–7, chỉ lượt trong `days` ngày, bỏ làm lại câu sai và ghi trên giấy (không theo từng câu):
-   *           { part, runs, answered, correct, pct, last: { pct, day, title, href } | null, prev: pct của lượt trước đó | null,
-   *             avg: giây/câu (Part 5–7, đo ở phòng thi theo lúc chọn đáp án) | null, trend: [{ pct, day }] tối đa 12 lượt, cũ → mới },
-   *   byTest: mỗi bài có lượt làm (bỏ làm lại câu sai), lượt gần nhất trước: { exId, title, kind, runs, last (một mục như
-   *           recent), best: { pct, score }, seconds (tổng thời gian, mỗi lượt tối đa 3 giờ), href (phòng thi hoặc trang bài),
-   *           trend: [{ pct, day }] cũ → mới, tối đa 12 lượt có kết quả (đường xu hướng) },
-   *   weekly: 12 tuần gần nhất (bắt đầu thứ Hai): { start, runs, L, R } tỉ lệ đúng phần nghe, phần đọc | null,
-   *   hot: câu sai từ 2 lượt trở lên, tối đa 20: { exId, title, qid, no, part, done, wrong, lastWrong, day, href (xem lại câu) },
-   * }
-   */
-  /** Một lượt tính tối đa 3 giờ vào tổng thời gian: phòng thi, bài tập bỏ quên không nộp không làm phình số giờ luyện. */
   const HISTORY_CAP_SECONDS = 3 * 3600;
   const capped = (s) => Math.min(Number(s) || 0, HISTORY_CAP_SECONDS);
 
@@ -1552,6 +1500,10 @@
     return { recent: rows.slice(0, Math.max(0, limit)), total: rows.length, summary, byPart, byTest: [...tests.values()], weekly, hot };
   }
 
+  /**
+   * Điểm thi thử theo thời gian, cũ → mới (gồm lần làm có điểm ước tính và đề chỉ có điểm ghi tay).
+   * Mục: { exId, title, at (ms), day, mode: 'that' | 'luyen' | 'quiz' | 'tay', listening, reading, total, attempt }.
+   */
   function scoreTimeline(state) {
     const out = [];
     for (const e of state && Array.isArray(state.exercises) ? state.exercises : []) {
@@ -1948,11 +1900,7 @@
     return { ok: true, nos, listening, reading: nos.length - listening, parts, renumbered };
   }
 
-  /**
-   * Lời ngắn nói Thi thật và Luyện khác nhau chỗ nào, in trên thẻ đề (GY-NDR-2). Lời đầy đủ nằm ở màn giới thiệu phòng thi
-   * (js/features/exam.js, cạnh hai nút chọn chế độ): hai nơi phải cùng ý (băng nghe một lần, hết giờ tự nộp; Luyện được dừng, xem đáp án),
-   * test phong-thi-xem-lai kiểm. Đề không có phần nghe thì bỏ ý về băng.
-   */
+  /** Lời ngắn giải thích Thi thật và Luyện trên thẻ đề (khớp ý với màn giới thiệu phòng thi). */
   function modeHint(c) {
     const listen = !!(c && c.listening);
     return {
@@ -1961,7 +1909,7 @@
     };
   }
 
-  // ---------- Xem lại một lần thi: lọc câu, lưới câu (C3-04, C3-08) ----------
+  // ---------- Xem lại một lần thi: lọc câu, lưới câu ----------
   /**
    * Trạng thái của một câu trong lần thi (ans: attempt.answers): 'right' | 'wrong' | 'blank' (không chọn) | 'nokey' (đã chọn, đề chưa có đáp án
    * nên chưa chấm: không tô đúng hay sai). Cùng điều kiện với bộ lọc Sai và Bỏ trống của màn Xem lại.
@@ -1995,7 +1943,7 @@
     return (list || []).map((it) => ({ id: it.id, no: it.no, part: it.part, state: reviewState((ans || {})[it.id]), marked: marked.has(it.id) }));
   }
 
-  // ---------- Bản sửa giải thích của người học (C3-13) ----------
+  // ---------- Bản sửa giải thích của người học ----------
   /**
    * Lớp phủ: `ex.explainEdits = { [id câu]: { text, at } }` nằm TRONG bản ghi bài của người học (kho cục bộ, SQLite cột data), không bao giờ
    * ghi vào `q.explain`: nội dung lớp (content/sessions → data/content.js) chỉ do `node tools/content.mjs` và build sinh ra, ứng dụng không được ghi

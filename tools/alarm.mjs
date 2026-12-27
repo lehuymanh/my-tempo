@@ -339,6 +339,7 @@ export async function ringCycle(D) {
             throw new Stop('hoc', snoozed ? `Sau ${snoozed} lần báo lại` : '');
           }
           if (ev.nut === 'cai-dat') {
+            win.send({ c: 'doi-nhip', khop: NHIP_WINDOW.part, tru: NHIP_WINDOW.not });
             farewell(TEXT.opening, 'cheer');
             D.openApp('bao-thuc');
             await waitFor('nhip-hien', OPEN_WAIT_MS);

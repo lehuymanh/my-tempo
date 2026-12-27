@@ -1,15 +1,6 @@
 /**
- * Từ điển trong ứng dụng (docs/luu-tru/ke-hoach-v3.md §A1, §A2).
- *  - Lõi offline data/tu-dien-loi.js (tools/dict-build.mjs sinh, khoảng 3,6 MB; hình dữ liệu ở đầu tools/lib/dict-core.mjs):
- *    nạp lười bằng một thẻ <script> chèn vào trang lần đầu cần (ensureCore, khi mở panel từ), nên chạy cả khi mở bằng
- *    index.html (file://), không dùng fetch. Chưa nạp thì các hàm tra trả rỗng hoặc null ngay, không chờ.
- *  - Tra lõi: lookupCore, formsOf, familyOf, levelOf, pronOf như tools/lib/dict-core.mjs; fromCore dựng khối "dict" của thẻ
- *    từ lõi như mergeDict({ core }) của tools/lib/dict.mjs (TA.vocab.dictOf giữ nguyên).
- *  - Phiên âm (A2): tokenizeIpa, normalizeIpa, compareIpa, validateIpa, inflectIpa chép nguyên từ tools/lib/ipa.mjs;
- *    crossCheck như bản Node khi không có danh sách Wiktionary; checkIpa cho huy hiệu cạnh ô "Phiên âm" (đã kiểm chéo, một
- *    nguồn, xem lại kèm lý do), so với nhân chứng của lõi (CMUdict giọng Mỹ, Britfone giọng Anh).
- * Không gọi mạng: tra trực tuyến (Wiktionary, vi.wiktionary, Datamuse) đi qua máy chủ cục bộ (TA.wordTools.dict → /api/dict).
- * Sửa bên này thì sửa bên kia: các test "Từ điển: ứng dụng và Node …" trong tools/test.mjs so hai bên trên lõi thật.
+ * Từ điển offline trong ứng dụng (nạp lười bằng <script> để chạy cả file://) và chuẩn hoá/kiểm chéo IPA.
+ * Giữ khớp logic với tools/lib/dict-core.mjs, tools/lib/dict.mjs và tools/lib/ipa.mjs.
  */
 (function (TA) {
   'use strict';

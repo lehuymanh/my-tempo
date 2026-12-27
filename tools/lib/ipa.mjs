@@ -1,24 +1,6 @@
 /**
- * Phiên âm IPA tự động cho từ vựng (ADR-004 quyết định 1; ADR-005 §1.6 và docs/luu-tru/ke-hoach-v3.md §A2: phiên âm chuẩn xác).
- *
- * Nguồn chính: mục "Pronunciation" tiếng Anh trên Wiktionary (cùng trang mà lệnh audio đã đọc; 50 từ một yêu cầu):
- * có trọng âm, ghi rõ giọng (RP/UK, GA/US) và nhiều khi tách theo loại từ (record: danh từ /ˈrekɔːd/, động từ /rɪˈkɔːd/).
- *
- * Quy ước đích: kiểu Oxford Learner's (OALD), là kiểu sách TOEIC ở Việt Nam in và kiểu content/examples/ đang dùng
- * (/ˈkwɔːrtərli/, /hoʊst/). Phụ âm p b t d k g tʃ dʒ f v θ ð s z ʃ ʒ h m n ŋ l r j w. Nguyên âm Anh ɪ e æ ɒ ʌ ʊ ə iː ɑː ɔː uː
- * ɜː eɪ aɪ ɔɪ əʊ aʊ ɪə eə ʊə, Mỹ ɪ e æ ɑː ʌ ʊ ə iː ɔː uː ɜːr ər eɪ aɪ ɔɪ oʊ aʊ (ɪr er ʊr), yếu i u. Giữ dấu dài ở cả hai
- * giọng; ˈ ˌ đặt trước âm tiết; không dấu chấm âm tiết, âm vỗ, l tối, dấu nối; phụ âm âm tiết viết əl ən əm; âm tuỳ chọn
- * trong ngoặc mở thành dạng đầy đủ (riêng (r) của giọng Anh thì bỏ); từ một âm tiết không ghi trọng âm.
- *
- * Chuẩn hoá bằng bộ tách ký hiệu (tokenizeIpa, khớp dài nhất trên bảng ký hiệu cố định) rồi ánh xạ theo từng nguồn:
- * Wiktionary RP/GA (normalizeIpa), CMUdict ARPAbet (fromArpabet), Britfone (fromBritfone); hai nguồn sau đánh dấu
- * trọng âm trên nguyên âm nên được tách âm tiết theo khởi âm tối đa để đưa ˈ ˌ ra trước âm tiết.
- * Kiểm chéo (crossCheck): cách đọc Wiktionary (chọn theo từ loại) so với nhân chứng độc lập cùng giọng trong lõi từ
- * điển data/tu-dien-loi.js (CMUdict cho giọng Mỹ, Britfone cho giọng Anh): khớp thì "đã kiểm chéo", lệch thì gắn cờ
- * kèm lý do cụ thể, không có nhân chứng thì "một nguồn".
- *
- * Nguồn dự phòng offline: âm vị của giọng Microsoft trên máy (sapiToIpa), KHÔNG có trọng âm.
- * Mọi hàm ở đây là hàm thuần trên chuỗi (test không cần mạng).
+ * Chuẩn hoá và kiểm chéo phiên âm IPA theo quy ước Oxford Learner's (hàm thuần, không gọi mạng).
+ * Nguồn: Wiktionary RP/GA, CMUdict ARPAbet, Britfone và dự phòng offline SAPI (không trọng âm).
  */
 import { pronOf, inflectionIndex, coreKey, entryOf } from './dict-core.mjs';
 

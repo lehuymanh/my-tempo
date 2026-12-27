@@ -1,29 +1,6 @@
 /**
- * Bài nghe chép chính tả (bản dữ liệu 4): bản ghi trong state.dictations và các hàm thêm, sửa, xoá, ghi tiến độ.
- * Chấm từng từ, tách câu, xếp lịch ôn là mô-đun khác (docs/luu-tru/ke-hoach-v3.md §B1); tệp này chỉ giữ hình dữ liệu.
- *
- * Bản ghi:
- *   {
- *     id: 'd_…',                                   // U.uid('d')
- *     title: '…',
- *     sessionId: 'ses_…' | null,                   // buổi học (TA.sessions.dictationsOf)
- *     contentKey?: 'd:<thư mục buổi>:<id bài>', contentOwned?: true, contentHash?: '…',   // bài từ session.json (content-sync)
- *     source: { kind: 'content' | 'file' | 'youtube' | 'tts' },
- *     media: { kind: 'video' | 'audio' | 'tts',
- *              path?: 'tai-lieu/…' (hoặc content/examples/… của bài mẫu), fileId?: id kho tệp (TA.storage.files),
- *              videoId?: id YouTube 11 ký tự },
- *     segments: [{ i, start?, end?, text, speaker?, note?, confidence? }],
- *                 // i: chỉ số ổn định của câu (khoá của overrides, progress, focus); start, end tính bằng giây,
- *                 // bắt buộc trừ khi media.kind là 'tts' (giọng máy đọc, không có mốc); text giữ nguyên văn
- *     overrides: { [i]: { start?, end?, text? } },  // người học sửa mốc, chữ; `text` gốc không bao giờ bị sửa
- *     progress: { [i]: { tries, best, last, hints, lastAt, wrong: [từ] } },   // kết quả các lần chép câu i
- *     summary?: '…', focus?: [i, …], tags?: ['…'], level?: 'de' | 'vua' | 'kho',
- *     createdAt, updatedAt,
- *   }
- * Ai sở hữu: định nghĩa bài (title, media, segments, summary, focus, tags, level) là của nội dung lớp khi contentOwned
- * (content-sync ghi đè theo hash), của người học khi tự tạo; overrides và progress luôn là của người học.
- * Xoá bài của nội dung trong ứng dụng: gọi thêm TA.content.ignore(state, rec.contentKey) như với từ và bài tập,
- * để lần đồng bộ sau không thêm lại.
+ * Bài nghe chép chính tả (`state.dictations`): thêm, sửa, xoá, ghi tiến độ và lịch ôn câu.
+ * Định nghĩa bài thuộc nội dung lớp khi `contentOwned`; `overrides` và `progress` luôn thuộc người học.
  */
 (function (TA) {
   'use strict';
@@ -242,8 +219,6 @@
     return rec;
   }
 
-  /** Bài của một buổi học (theo id buổi). */
-
   const segOf = (rec, i) => {
     const n = Number(i);
     return rec && Number.isInteger(n) ? rec.segments.find((s) => s.i === n) || null : null;
@@ -303,11 +278,7 @@
     return cur;
   }
 
-  /**
-   * Câu đến lượt ôn chép (docs/luu-tru/ke-hoach-v3.md §B1): [{ dictation, i }] theo thứ tự bài, câu. Câu đã chép mà điểm cao nhất
-   * (`best`) dưới 0,8 đến hạn từ hôm sau lần chép gần nhất (`lastAt`); 0,8 đến dưới 0,95 thì sau 3 ngày; từ 0,95 là xong.
-   * Câu chưa chép lần nào không tính là đến hạn. Ngày tính theo giờ máy (như lịch ôn thẻ).
-   */
+  /** Câu đến lượt ôn chép: best < 0,8 ôn sau 1 ngày; 0,8–0,95 sau 3 ngày; ≥ 0,95 hoàn tất. */
   function dueSegments(state, today = U.todayISO()) {
     const LOW = 0.8, PASS = 0.95;
     const out = [];

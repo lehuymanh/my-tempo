@@ -15,9 +15,6 @@ export const GOC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 export const DS_JSON = path.join('assets', 'linh-vat', 'danh-sach.json');
 export const DS_JS = path.join('assets', 'linh-vat', 'danh-sach.js');
 
-/** Hai kiểu: "rieng" (vẽ tay, mỗi con một bộ class và keyframes) và "xuong" (sinh từ mô tả bằng tools/linh-vat.mjs). */
-export const KIEU = Object.freeze(['rieng', 'xuong']);
-
 /** Đọc danh sách (JSON) từ gốc `goc`. Ném lỗi có chữ nếu thiếu hoặc hỏng. */
 export function docDs(goc = GOC) {
   const f = path.join(goc, DS_JSON);

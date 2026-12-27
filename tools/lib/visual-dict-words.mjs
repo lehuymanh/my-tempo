@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildCatalogJs } from './visual-dict-pack.mjs';
 import { cleanFocus } from './oxford-geo.mjs';
+import { writeAtomicSync, renameAtomicSync } from './fs-atomic.mjs';
 
 const PREFIX = 'tai-lieu/visual-toeic';
 export const POS = Object.freeze(['n', 'v', 'adj', 'adv', 'prep', 'conj', 'phr']);
@@ -93,7 +94,7 @@ export function buildCatalog(root, { now = new Date() } = {}) {
         if (truthy(w.aliases)) entry.aliases = w.aliases.map(normWordKey);
         // Số của từ trên tranh (Oxford): người học dò đúng hình trên trang gốc, không cần cắt ảnh
         if (w.no != null && w.no !== '') entry.no = String(w.no);
-        // Toạ độ trỏ ảnh (Oxford, v8-3; khuôn ở tools/lib/oxford-geo.mjs): chép nguyên, ứng dụng làm sạch lại khi nạp
+        // Toạ độ trỏ ảnh (Oxford; khuôn ở tools/lib/oxford-geo.mjs): chép nguyên, ứng dụng làm sạch lại khi nạp
         if (Array.isArray(w.marks) && w.marks.length) entry.marks = w.marks;
         if (w.focus && typeof w.focus === 'object') entry.focus = w.focus;
         // Đúng vật của từ trong tranh 4800 có nhiều từ: đích của đường nối (khuôn như focus, luôn trên trang của từ)
@@ -150,10 +151,7 @@ export function writeCatalog(root, out, opts) {
   const cat = buildCatalog(root, opts);
   const dest = path.resolve(out || path.join(root, 'catalog.js'));
   const text = buildCatalogJs(cat);
-  fs.mkdirSync(path.dirname(dest), { recursive: true });
-  const tmp = `${dest}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, text, 'utf8');
-  fs.renameSync(tmp, dest);
+  writeAtomicSync(dest, text, 'utf8');
   return { out: dest, bytes: Buffer.byteLength(text), stages: cat.stages.length, pages: Object.keys(cat.pages).length, words: cat.words.length };
 }
 
@@ -410,7 +408,7 @@ export function mergeWords({ inDir, root, force = false, dryRun = false }) {
         fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
         tmps.push([tmp, dest]);
       }
-      for (const [tmp, dest] of tmps) { fs.renameSync(tmp, dest); written.push(dest); }
+      for (const [tmp, dest] of tmps) { renameAtomicSync(tmp, dest); written.push(dest); }
     } finally {
       for (const [tmp] of tmps) fs.rmSync(tmp, { force: true });
     }

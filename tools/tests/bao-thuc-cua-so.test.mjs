@@ -564,8 +564,15 @@ test('ringCycle: chuột phải "Báo lại 5 phút" dùng đúng 5 phút; "Cài
   assert.ok(gap >= 5 * MIN - 100 && gap <= 5 * MIN + 100, `chờ ${gap} ms`);
   clock = fakeClock(); lib = fakeLib(); win = fakeWin(clock);
   clock.after(3_000, () => win.emit({ type: 'nut', nut: 'cai-dat' }));
+  clock.after(4_000, () => win.emit({ type: 'nhip-hien' }));
+  const t0 = clock.t;
   const { opened } = await run(lib, win, clock);
   assert.deepEqual(opened, ['bao-thuc']);
+  const watch = win.cmds('doi-nhip')[0];
+  assert.ok(watch, 'bấm Cài đặt báo thức phải gửi lệnh doi-nhip');
+  assert.equal(watch.khop, NHIP_WINDOW.part);
+  assert.equal(watch.tru, NHIP_WINDOW.not);
+  assert.ok(clock.t - t0 < 6_000, 'đóng ngay khi thấy Nhịp, không treo 8 giây');
 });
 
 test('ringCycle: hết nhạc → bóng lời thu lại, linh vật ngủ; bấm vào linh vật hay tắt nhạc là có tương tác, 10 phút tính lại', async () => {

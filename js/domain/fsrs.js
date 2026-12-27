@@ -1,23 +1,6 @@
 /**
- * FSRS-6: lịch ôn mặc định của Nhịp (script cổ điển, 0 thư viện). Chuyển từ bản thử
- * docs/thu-nghiem/2026-09-25/fsrs/fsrs.js; 34 kiểm tra của bản thử chạy trong tools/tests/app-v2.test.mjs.
- *
- * Mô hình DSR: D (độ khó 1–10), S (độ ổn định, ngày: thời gian để R giảm từ 100% còn 90%),
- * R (xác suất nhớ lúc ôn). Công thức và 21 tham số mặc định theo wiki "The Algorithm"
- * (github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm), đối chiếu py-fsrs 6.3.2 (MIT),
- * ts-fsrs 5.4.2 (MIT) và fsrs-rs 6.6.2 (BSD-3-Clause) mà Anki 26.09 dùng. Không chép mã: viết lại từ công thức.
- *
- * Đăng ký: TA.srs.register('fsrs', { label, schedule(srs, grade, today, opts) }) (nạp tệp này ngay sau
- * js/domain/srs.js). schedule trả về { ...srs, due, interval, reps, last, lapses, seen, introduced, stability,
- * difficulty }; giữ nguyên ease để có thể quay lại SM-2.
- * opts: { w, retention = 0.9, maxInterval = 36500, fuzz = false, seed, sm2Retention = 0.9 } (optsOf(settings) cho w, retention).
- * Ngày là chuỗi 'YYYY-MM-DD' giờ địa phương như phần còn lại của ứng dụng; t = số ngày giữa hai lần ôn.
- *
- * Thêm so với bản thử:
- *  - memory / sameDay: trạng thái nhớ sau một lượt (SM-2 xếp lịch nhưng S, D vẫn được theo dõi; học lại cùng ngày);
- *  - withMemory / recall / convertAll: thẻ cũ chưa có S, D được tính từ nhật ký ôn (nếu đủ) hoặc từ ease và khoảng SM-2;
- *  - TA.store.onMigrate(3, …): bản dữ liệu 3 chuyển mọi thẻ đã ôn sang FSRS, giữ nguyên ngày đến hạn;
- *  - historyOf theo loại thẻ (k) và bỏ lượt "Luyện thêm" (x).
+ * Lịch ôn FSRS-6 (mặc định của Nhịp, đăng ký qua TA.srs.register('fsrs', …); 0 thư viện).
+ * Mô hình DSR (D, S, R) theo công thức wiki awesome-fsrs; giữ ease để chuyển lại SM-2 được.
  */
 (function (TA) {
   'use strict';

@@ -1,29 +1,9 @@
 /**
- * Trình cài, trình gỡ Nhịp (Windows: Cai-dat-Nhip.cmd, Go-cai-dat-Nhip.cmd; macOS: Cai-dat-Nhip.command, ứng dụng
- * "Gỡ cài đặt Nhịp TOEIC"):
+ * Trình cài / gỡ Nhịp (Cai-dat-Nhip.*, Go-cai-dat-Nhip.*):
  *   node tools/install.mjs [--target <thư mục>] [--no-shortcuts] [--no-open]
  *   node tools/install.mjs --uninstall [--target <thư mục>] [--hoi | --yes] [--xoa-du-lieu [--thung-rac]]
- *   node tools/install.mjs --chi-tat [--target <thư mục>]   (chỉ tắt Nhịp của thư mục cài này; mã thoát 0, 3, 4: xem stopOnly)
- *
- * Cài (cho riêng người dùng này, không cần quyền quản trị, không sửa PATH):
- * - Thư mục: Windows %LOCALAPPDATA%\Programs\Nhip; macOS, Linux ~/Nhip. Thư mục đã có tệp khác (không phải Nhịp) thì từ chối.
- * - Cài bản mới đè bản cũ: chép tệp ứng dụng, KHÔNG BAO GIỜ đụng dữ liệu học và tài liệu lớp (du-lieu/, content/sessions/,
- *   content/_inbox/, tai-lieu/); dựng lại data/content.js từ content/sessions/ của máy đó. Nhịp đang chạy thì tự tắt trước
- *   (POST /api/shutdown, như bấm tắt: dữ liệu đã lưu, trang đang mở tự gửi lại phần chưa lưu khi Nhịp mở lại).
- * - Tệp được chép theo nội dung (không kèm nhãn "tải từ Internet" của tệp zip), để hệ điều hành không hỏi lại mỗi lần mở.
- * - Dấu nhận bản cài .nhip-cai-dat.json: trình gỡ chỉ chạy trên thư mục có dấu này (hoặc đúng cấu trúc của Nhịp).
- * - Windows: lối tắt "Nhịp TOEIC" trên Desktop và Start Menu chạy tools\launch.mjs (không cửa sổ dòng lệnh ở lại); mục
- *   "Nhịp TOEIC" trong Cài đặt → Ứng dụng (một khoá của riêng người dùng: HKCU\…\Uninstall\NhipTOEIC) để gỡ như mọi ứng dụng.
- * - macOS: ~/Applications/Nhịp TOEIC.app (mở) và ~/Applications/Gỡ cài đặt Nhịp TOEIC.app (gỡ), có trong Launchpad, Spotlight.
- * - Chuyển dữ liệu TOEIC Grader cũ (%LOCALAPPDATA%\toeic-grader) sang du-lieu/noi-viet, một chiều, giữ bản gốc (ADR-006 Q9).
- *
- * Gỡ: tắt Nhịp đang chạy, gỡ lịch báo thức khỏi Windows (sau khi tắt Nhịp, TRƯỚC khi xoá tệp, cả khi thư mục cài không còn; chỉ lịch
- *   trỏ đúng thư mục này; hỏng chỉ ghi một dòng), gỡ lối tắt, mục Ứng dụng, ứng dụng macOS, rồi tệp ứng dụng (kể cả bộ máy Nói & Viết engine/.venv).
- * - Mặc định giữ dữ liệu học trong thư mục cài (cài lại là thấy đủ như cũ).
- * - --hoi (nhấp đúp tệp gỡ, mục Ứng dụng, ứng dụng gỡ): hộp thoại chọn "giữ dữ liệu học", "gỡ sạch" hoặc "huỷ"; gỡ sạch thì
- *   dữ liệu học vào Thùng rác (khôi phục được), không xoá vĩnh viễn; không chuyển được thì giữ nguyên, báo lại.
- * - --xoa-du-lieu: xoá cả dữ liệu học (vĩnh viễn; thêm --thung-rac để chuyển vào Thùng rác). --yes: không hỏi.
- * - Chỉ xoá tệp nằm trong thư mục cài, không đi theo liên kết tượng trưng ra ngoài; từ chối thư mục hệ thống, thư mục nhà.
+ *   node tools/install.mjs --chi-tat [--target <thư mục>]
+ * Cập nhật không đụng du-lieu/, content/sessions/, content/_inbox/, tai-lieu/.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -77,13 +57,7 @@ export function legacyGraderDir(env = process.env) {
 /** Mục cấp trên cùng của thư mục Grader cũ KHÔNG phải dữ liệu học: bộ nhớ đệm của nhà phát triển (dev-cache, hàng GB), nhật ký gọi MCP cuối. */
 const legacySkip = (name, isDir) => (isDir ? /(^|[-_.])cache$/i.test(name) : /^mcp_last_call\.json$/i.test(name));
 
-/**
- * Chuyển dữ liệu TOEIC Grader cũ sang <target>\du-lieu\noi-viet (ADR-006 Q9).
- * Chỉ sao chép một chiều khi chưa có dữ liệu đích; không xoá hay sửa bản gốc.
- * Bỏ qua (không sao chép): *-cache (dev-cache của nhà phát triển, có thể hàng GB), mcp_last_call.json, .tmp.
- * Giữ models/: engine đọc <dữ liệu>/models (runner.models_dir), có sẵn thì khỏi tải lại mô hình (chạy offline).
- * Trả { migrated, from, to, copied, bytes, skipped: [tên mục bỏ qua] }.
- */
+/** Chuyển một chiều dữ liệu TOEIC Grader cũ sang <target>\du-lieu\noi-viet (giữ bản gốc, bỏ cache). */
 export function migrateLegacyGraderData(target, { legacyDir = null, env = process.env } = {}) {
   const src = legacyDir ? path.resolve(legacyDir) : legacyGraderDir(env);
   const dest = path.join(target, 'du-lieu', 'noi-viet');
@@ -144,10 +118,6 @@ function listFiles(dir, base = dir, { links = false } = {}) {
   return out;
 }
 
-/**
- * Chép gói vào target. Tệp trong vùng dữ liệu người học: chỉ chép khi chưa có (README.md giữ chỗ).
- * data/content.js đã có (dựng từ bài của người học) thì giữ, dựng lại sau. Trả { copied, kept }.
- */
 /** Ngủ đồng bộ (trình cài chạy tuần tự, không có vòng sự kiện cần giữ). */
 const sleepSync = (ms) => { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch { /* bỏ qua */ } };
 
@@ -187,6 +157,7 @@ export function writeAtomic(to, data, { write, rename } = {}) {
   }
 }
 
+/** Chép gói vào target; giữ dữ liệu học và data/content.js đã có. Trả { copied, kept }. */
 export function copyApp(src, target, { write, rename } = {}) {
   let copied = 0, kept = 0;
   for (const r of listFiles(src)) {
