@@ -326,7 +326,9 @@ test('chữ Cài đặt và hướng dẫn nói đúng: linh vật ở góc ph�
   }
   assert.match(js, /linh vật hiện ở góc phải dưới màn hình, có bóng lời và nhạc/);
   assert.match(hd, /linh vật hiện ở góc phải dưới màn hình, có bóng lời và nhạc/);
-  for (const s of [js, hd]) assert.match(s, new RegExp(`trong khoảng ${mins} phút`));
+  // Hứa "khoảng một giờ": Windows chạy bù lịch lỡ có thể chậm 10 phút, nên mốc thật phải dài hơn lời hứa chừng ấy
+  for (const s of [js, hd]) assert.match(s, /trong khoảng một giờ/);
+  assert.ok(mins >= 60 + 10);
   assert.match(adr, new RegExp(`quá ${mins} phút \\(\x60MAX_LATE_MS\x60`));
 });
 
