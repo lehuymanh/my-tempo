@@ -711,6 +711,7 @@
 
       // keepDom: chữ đang gõ chỉ nằm trong ô, nên đổi ghi chú, lọc, tìm (cùng trang, khác query) cũng hỏi trước
       ctx.guard(() => (dirty ? {
+        exitSaves: true, // "Thoát Nhịp" (js/features/thoat.js) lưu nốt chữ đang viết qua 'exit:flush' bên dưới
         title: 'Chưa lưu nội dung',
         message: 'Bạn có thay đổi chưa lưu trong ghi chép. Rời trang mà không lưu?',
         confirmLabel: 'Rời trang',
@@ -1095,6 +1096,8 @@
       };
 
       form.addEventListener('submit', (e) => { e.preventDefault(); save(); });
+      // "Thoát Nhịp": lưu nốt chữ đang viết (cùng đường Lưu); chưa có chữ nào thì không làm gì
+      if (TA.bus) ctx.cleanup(TA.bus.on('exit:flush', () => { if (dirty) save(); }));
 
       const onKey = (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {

@@ -1119,3 +1119,41 @@ body:has(.exam.is-running) .toasts { bottom: 72px; }
   color: var(--warn);
   border-color: var(--warn);
 }
+
+/* ---------- Thoát Nhịp (js/features/thoat.js): màn phủ tiến trình, lỗi, "Nhịp đã tắt" ---------- */
+.exit-screen {
+  position: fixed; inset: 0; z-index: var(--z-palette);
+  display: grid; place-items: center; padding: var(--sp-4);
+  background: color-mix(in srgb, var(--bg) 96%, transparent);
+  animation: exit-in var(--dur-2) var(--ease-out);
+}
+@keyframes exit-in { from { opacity: 0; } }
+.exit-card {
+  width: min(460px, 100%);
+  display: flex; flex-direction: column; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-8) var(--sp-6);
+  border-radius: var(--r-lg); background: var(--surface);
+  box-shadow: var(--shadow-3), 0 0 0 1px var(--line);
+  text-align: center;
+}
+.exit-card__icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: var(--surface-2); color: var(--ink-2); }
+.exit-card__icon--ok { background: var(--accent-soft); color: var(--accent-text); }
+.exit-card__icon--warn { background: var(--danger-soft); color: var(--danger); }
+.exit-card__title { font-size: var(--fs-lg); font-weight: 600; outline: none; }
+.exit-card__text { color: var(--ink-2); font-size: var(--fs-sm); }
+.exit-card__fine { color: var(--ink-3); font-size: var(--fs-xs); min-height: 1em; }
+.exit-card__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); }
+.exit-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); align-items: flex-start; font-size: var(--fs-sm); color: var(--ink-3); }
+.exit-step { display: flex; align-items: center; gap: var(--sp-2); }
+.exit-step.is-done { color: var(--ink-2); }
+.exit-step.is-now { color: var(--ink); font-weight: 600; }
+.exit-step__mark { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--line-strong); color: var(--accent-text); }
+.exit-step.is-done .exit-step__mark { border-color: transparent; background: var(--accent-soft); }
+.exit-step.is-now .exit-step__mark { border-color: var(--accent); background: var(--accent); animation: exit-pulse 1.1s ease-in-out infinite alternate; }
+@keyframes exit-pulse { to { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .exit-step.is-now .exit-step__mark, .exit-screen { animation: none; } }
+:root[data-motion="off"] .exit-step.is-now .exit-step__mark, :root[data-motion="off"] .exit-screen { animation: none; }
+.exit-files, .exit-warn { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); text-align: left; max-width: 100%; }
+.exit-files li { overflow-wrap: anywhere; color: var(--ink-2); }
+.exit-warn li { color: var(--warn); overflow-wrap: anywhere; }
+:root[data-nhip-exited] .toasts { display: none; }

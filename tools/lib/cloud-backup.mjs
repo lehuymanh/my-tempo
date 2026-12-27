@@ -67,7 +67,7 @@ function hasSqliteHeader(filePath) {
  * Sao lưu tệp SQLite an toàn bằng VACUUM INTO (giữ đủ khung WAL, không bao giờ dùng copyFileSync trực tiếp lên .db/.sqlite3).
  * Trả true khi ghi xong vào tmpDest; trả false khi tệp nguồn không phải CSDL SQLite hợp lệ.
  */
-function vacuumSqliteFile(srcPath, tmpDest, log) {
+export function vacuumSqliteFile(srcPath, tmpDest, log) {
   if (!hasSqliteHeader(srcPath)) {
     try { log(`[nhip] bỏ qua sao lưu ${path.basename(srcPath)}: không phải tệp SQLite hợp lệ`); } catch { /* bỏ qua */ }
     return false;

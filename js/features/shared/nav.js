@@ -125,11 +125,14 @@
     { sep: true },
     { cmd: 'backup', icon: 'download', label: 'Xuất sao lưu' },
   ];
+  // Cuối menu, tách bằng một vạch; chỉ có khi mở bằng máy chủ nhận lệnh tắt (js/features/thoat.js)
+  const EXIT_ITEMS = [{ sep: true }, { cmd: 'exit', icon: 'power', label: 'Thoát Nhịp' }];
 
   function khacItems() {
     return [
       ...pagesOf('khac').map((p) => ({ href: `#${p.path}`, icon: p.nav.icon, label: p.nav.label, id: p.id })),
       ...EXTRAS,
+      ...(TA.exit && TA.exit.available() ? EXIT_ITEMS : []),
     ];
   }
 
