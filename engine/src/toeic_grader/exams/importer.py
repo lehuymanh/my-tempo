@@ -1,4 +1,4 @@
-"""Import sample-exam videos: upload or YouTube (PLAN_NEXT_PHASES §1).
+"""Import sample-exam videos: upload or YouTube.
 
 Everything lands in the user's exams folder as `<exams_dir>/<slug>/<slug>.<ext>` plus a
 `source.json`; nothing goes into the repository. PyAV (bundled with faster-whisper) is used to
@@ -8,7 +8,7 @@ encoder the app could use for that (libx264) is GPL, so unsupported codecs are r
 yt-dlp is optional (`uv sync --extra youtube`) and imported lazily. Option names below were
 checked against the installed yt-dlp 2026.11.23 (`yt_dlp/YoutubeDL.py` docstring):
   format, outtmpl, paths['home'], progress_hooks (dict: status, downloaded_bytes, total_bytes,
-  total_bytes_estimate), noplaylist, playlist_items (browser cookies are never read: P6.1),
+  total_bytes_estimate), noplaylist, playlist_items (browser cookies are never read),
   js_runtimes={"deno": {"path": ...}} (EJS challenge solver; yt-dlp-ejs is installed with the
   extra, so no remote_components are needed), logger, quiet, noprogress, retries,
   socket_timeout, overwrites, restrictfilenames; cancel by raising
@@ -591,7 +591,7 @@ def explain_youtube_error(message: str) -> tuple[str, str]:
 
     Kinds: login (age limit, bot check, private), network (no Internet), geo, unavailable,
     rate_limit, format, update (anything else: usually a yt-dlp that YouTube has outdated). The
-    app never reads browser cookies (P6.1), so a video that needs signing in cannot be imported.
+    app never reads browser cookies, so a video that needs signing in cannot be imported.
     """
     low = message.lower()
     login = "Video này cần đăng nhập YouTube mới xem được; Nhịp chỉ tải video công khai"
@@ -659,10 +659,10 @@ def download_youtube(
     """Download one video into `dest_dir` at "720" or "1080"; 1080 falls back to 720 with a warning.
 
     Links that are too long (over `max_minutes`) or still live are refused from YouTube's own
-    metadata through yt-dlp's `match_filter`, before anything is downloaded (P6.1).
+    metadata through yt-dlp's `match_filter`, before anything is downloaded.
 
     `ydl_factory(params)` must return a context manager with `extract_info(url, download=True)`;
-    the default builds a `yt_dlp.YoutubeDL`. Cookies are only passed to yt-dlp, never logged.
+    the default builds a `yt_dlp.YoutubeDL`. Browser cookies are never read or passed to yt-dlp.
     """
     url = parse_youtube_url(url)
     factory = ydl_factory or _real_factory
@@ -814,7 +814,7 @@ class JobInfo:
     title: str | None = None
     warnings: list[str] = field(default_factory=list)
     auto_marks: dict[str, Any] | None = None
-    writing: bool = False  # a TOEIC Writing video: becomes a Writing draft (PLAN_WRITING W7)
+    writing: bool = False  # a TOEIC Writing video: becomes a Writing draft
     error_kind: str | None = None  # explain_youtube_error kinds; "update": offer the updater
     cancel: threading.Event = field(default_factory=threading.Event)
 

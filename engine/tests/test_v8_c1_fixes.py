@@ -245,6 +245,50 @@ def test_loi_10d_mutual_exclusion_between_graders_and_delete(
             app.state.claude_code._jobs.pop(cc_job.job_id, None)
 
 
+def test_claude_code_grade_does_not_hold_grading_lock_during_ready_check(
+    cfg: AppConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sid = analyzed_session(cfg, questions=[1])
+    app = create_app(cfg, fake_transcriber())
+    c = TestClient(app, base_url=BASE, headers=ORIGIN)
+    lock_was_free = False
+
+    def spy_ready() -> list[str]:
+        nonlocal lock_was_free
+        lock = getattr(app.state, "grading_lock", None)
+        lock_was_free = lock is None or not lock.locked()
+        from toeic_grader.grading.claude_code import ClaudeCodeError
+
+        raise ClaudeCodeError("skip")
+
+    monkeypatch.setattr(app.state.claude_code, "ready_argv", spy_ready)
+    res = c.post("/api/claude-code/grade", json={"kind": "speaking", "session_id": sid})
+    assert res.status_code == 409
+    assert lock_was_free is True
+
+
+def test_exam_transcribe_rejects_non_finite_and_negative_segments(
+    cfg: AppConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    video_dir = cfg.paths.resolved_exams_dir / "v1"
+    video_dir.mkdir(parents=True)
+    (video_dir / "v1.mp4").write_bytes(b"0")
+    app = create_app(cfg, fake_transcriber())
+    c = TestClient(app, base_url=BASE, headers=ORIGIN)
+    for raw in (
+        '{"segments":[[-1, 2]]}',
+        '{"segments":[[NaN, 2]]}',
+        '{"segments":[[0, Infinity]]}',
+    ):
+        res = c.post(
+            "/api/exam/transcribe",
+            params={"id": "video:v1/v1.mp4"},
+            content=raw,
+            headers={**ORIGIN, "Content-Type": "application/json"},
+        )
+        assert res.status_code in (400, 422), (raw, res.status_code, res.text)
+
+
 def test_loi_10e_kokoro_unique_wav_part_and_lock_guards(
     cfg: AppConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:

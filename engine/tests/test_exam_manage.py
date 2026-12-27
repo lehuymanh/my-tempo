@@ -169,3 +169,14 @@ def test_trash_is_purged_after_a_week(config: AppConfig):
     assert manage.purge_trash(exams, now=now + timedelta(days=6)) == []
     assert manage.purge_trash(exams, now=now + timedelta(days=8)) == [out["token"]]
     assert not (exams / manage.TRASH_DIR / out["token"]).exists()
+
+
+def test_purge_trash_handles_naive_datetime(config: AppConfig):
+    exams = config.paths.resolved_exams_dir
+    vid = _video(exams)
+    out = manage.move_to_trash(exams, registry.find(exams, vid))
+    info_path = exams / manage.TRASH_DIR / out["token"] / manage.TRASH_INFO
+    info = json.loads(info_path.read_text("utf-8"))
+    info["deleted_at"] = "2020-01-01T00:00:00"
+    info_path.write_text(json.dumps(info), "utf-8")
+    assert manage.purge_trash(exams, now=datetime(2020, 1, 20, tzinfo=UTC)) == [out["token"]]

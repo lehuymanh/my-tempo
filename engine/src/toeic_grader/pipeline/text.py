@@ -1,6 +1,6 @@
 """Text normalisation shared by alignment, fluency, content checks and WER.
 
-Hand-written number/time normaliser: `num2words` is LGPL and is not used (PLAN_PHASE_2 §5).
+Hand-written number/time normaliser: `num2words` is LGPL and is not used.
 """
 
 from __future__ import annotations
@@ -126,7 +126,7 @@ _TIME_RE = re.compile(r"\b(\d{1,2}):(\d{2})\b")
 # Dotted forms only ("a.m.", "p. m."): plain "am" is usually the verb.
 _AMPM_RE = re.compile(r"\b([ap])\.\s?m\b\.?", re.IGNORECASE)
 _DIGIT_AMPM_RE = re.compile(r"\b(\d{1,2})(am|pm)\b", re.IGNORECASE)
-_MONEY_RE = re.compile(r"\$(\d+)(?:\.(\d{2}))?")
+_MONEY_RE = re.compile(r"\$(\d+(?:,\d{3})*)(?:\.(\d{2}))?")
 _PERCENT_RE = re.compile(r"(\d+)\s?%")
 _ORD_RE = re.compile(r"\b(\d+)(st|nd|rd|th)\b", re.IGNORECASE)
 _NUM_RE = re.compile(r"\b\d+(?:,\d{3})*\b")
@@ -139,7 +139,7 @@ def expand_numbers(text: str) -> str:
     text = _TIME_RE.sub(lambda m: _time_words(int(m.group(1)), int(m.group(2))), text)
 
     def money(m: re.Match[str]) -> str:
-        out = number_words(int(m.group(1))) + " dollars"
+        out = number_words(int(m.group(1).replace(",", ""))) + " dollars"
         if m.group(2) and int(m.group(2)):
             out += " " + number_words(int(m.group(2))) + " cents"
         return out

@@ -100,6 +100,31 @@ _ABBREVIATIONS = frozenset(
     }
 )
 
+_CONJUNCTIONS = frozenset(
+    {
+        "and",
+        "but",
+        "or",
+        "so",
+        "because",
+        "although",
+        "though",
+        "while",
+        "when",
+        "where",
+        "if",
+        "unless",
+        "until",
+        "since",
+        "before",
+        "after",
+        "however",
+        "therefore",
+        "which",
+        "that",
+    }
+)
+
 ALLOWED_TIMEDTEXT_HOSTS = frozenset(
     {
         "youtube.com",
@@ -602,20 +627,25 @@ def _normalize_word(
 
 
 def _is_sentence_end(word: str, next_word: str | None) -> bool:
-    core = word.rstrip("\"'”’)]}")
+    core = word.strip("\"'“‘”’()[]{}")
     if not core:
         return False
     if core.endswith(("?", "!")):
         return True
     if not core.endswith(".") or core.endswith(".."):
         return False
-    low = core.lower()
-    if low in _ABBREVIATIONS:
+    if core.lower() in _ABBREVIATIONS:
         return False
-    # Single-letter initial like "A." or decimal number fragment followed by a digit.
+    # Single-letter initial like "A.", decimal fragment, or numbered item like "1. First".
     if len(core) == 2 and core[0].isalpha():
         return False
-    return not (next_word and core[:-1].isdigit() and next_word[:1].isdigit())
+    stem = core[:-1]
+    if stem.isdigit():
+        if next_word and next_word[:1].isdigit():
+            return False
+        if len(stem) <= 2 and next_word and next_word[:1].isupper():
+            return False
+    return True
 
 
 def _build_sentence(words: list[dict[str, Any]]) -> dict[str, Any]:
@@ -670,22 +700,80 @@ def _should_drop_segment(
     )
 
 
+def _split_long_utterance(
+    words: list[dict[str, Any]],
+    *,
+    max_words: int,
+    max_dur_s: float,
+    soft_max: int,
+) -> list[list[dict[str, Any]]]:
+    n = len(words)
+    if n < 2:
+        return [words]
+    dur = float(words[-1]["end"]) - float(words[0]["start"])
+    over_dur = max_dur_s > 0 and dur > max_dur_s + 2.5
+    ends_sentence = _is_sentence_end(words[-1]["word"], None)
+    limit = soft_max if ends_sentence else max_words
+    over_words = max_words > 0 and n > limit
+    if not over_words and not over_dur:
+        return [words]
+
+    min_tail = 3 if n >= 8 else (2 if n >= 4 else 1)
+    best_i = n // 2
+    best_score = float("-inf")
+    for i in range(min_tail, n - min_tail + 1):
+        prev_w = words[i - 1]
+        next_w = words[i]
+        gap = float(next_w["start"]) - float(prev_w["end"])
+        score = min(120.0, 80.0 + (gap - 0.3) * 100.0) if gap >= 0.3 else 0.0
+        prev_raw = prev_w["word"].strip()
+        prev_core = prev_raw.rstrip("\"'”’)]}")
+        if prev_core.endswith((";", ":", "—", "–")) or prev_raw in ("—", "–", "--"):
+            score += 70.0
+        elif prev_core.endswith(","):
+            score += 50.0
+        next_token = next_w["word"].strip("\"'“‘”’()[]{}.,!?;:").lower()
+        if next_token in _CONJUNCTIONS:
+            score += 25.0
+        score -= abs(i - (n - i)) * 3.5
+        if score > best_score:
+            best_score = score
+            best_i = i
+
+    return [
+        *_split_long_utterance(
+            words[:best_i], max_words=max_words, max_dur_s=max_dur_s, soft_max=soft_max
+        ),
+        *_split_long_utterance(
+            words[best_i:], max_words=max_words, max_dur_s=max_dur_s, soft_max=soft_max
+        ),
+    ]
+
+
 def split_whisper_sentences(
     segments: list[dict[str, Any]],
     *,
     pause_s: float = 0.7,
     max_words: int = 22,
+    max_dur_s: float = 12.0,
 ) -> list[dict[str, Any]]:
-    """Filter common hallucinations and regroup Whisper words into dictation sentences."""
+    """Filter common hallucinations and regroup Whisper words into natural dictation sentences."""
     out: list[dict[str, Any]] = []
     current: list[dict[str, Any]] = []
     last_norm = ""
     repeat_count = 0
+    soft_max = min(40, max_words + max(3, round(max_words * 0.2))) if max_words > 0 else 0
+    hesitation_pause = max(1.5, pause_s * 2)
 
     def flush() -> None:
-        if current:
-            out.append(_build_sentence(list(current)))
-            current.clear()
+        if not current:
+            return
+        chunks = _split_long_utterance(
+            list(current), max_words=max_words, max_dur_s=max_dur_s, soft_max=soft_max
+        )
+        for chunk in chunks:
+            out.append(_build_sentence(chunk))
+        current.clear()
 
     # Collect items as either normalized word dicts or standalone text-only segments.
     items: list[tuple[str, dict[str, Any]]] = []
@@ -699,13 +787,13 @@ def split_whisper_sentences(
         ]
         seg_text = str(seg.get("text") or "").strip() or " ".join(w["word"] for w in seg_words)
         norm = re.sub(r"\s+", " ", seg_text.lower()).strip()
-        if norm and norm == last_norm:
-            repeat_count += 1
-        else:
-            last_norm = norm
-            repeat_count = 1
-        if _should_drop_segment(seg, seg_text, seg_words, last_norm, repeat_count):
+        next_repeat = repeat_count + 1 if norm and norm == last_norm else 1
+        if _should_drop_segment(seg, seg_text, seg_words, last_norm, next_repeat):
+            if norm and norm == last_norm:
+                repeat_count = next_repeat
             continue
+        last_norm = norm
+        repeat_count = next_repeat
         if seg_words:
             for w in seg_words:
                 items.append(("word", w))
@@ -724,7 +812,11 @@ def split_whisper_sentences(
             continue
         if current:
             gap = float(payload["start"]) - float(current[-1]["end"])
-            if gap >= pause_s or (max_words > 0 and len(current) >= max_words):
+            # Keep 1-2 word lead-ins ("Well,", "However,") attached across short hesitations.
+            is_lead_in = len(current) <= 2 and not _is_sentence_end(
+                current[-1]["word"], payload["word"]
+            )
+            if gap >= (hesitation_pause if is_lead_in else pause_s):
                 flush()
         current.append(payload)
         next_word = (
@@ -742,6 +834,10 @@ def split_whisper_sentences(
 _HOUR_END_RE = re.compile(r"\b(1[0-2]|[1-9])[?.,!]$")
 _MINUTES_AMPM_RE = re.compile(r"^([0-5]\d)\s*[ap]\.?\s?m\b\.?", re.IGNORECASE)
 _CLOCK_RE = re.compile(r"\b(1[0-2]|[1-9])[?.,!]?\s+([0-5]\d)(?=\s*[ap]\.?\s?m\b)", re.IGNORECASE)
+_MINUTE_ONLY_RE = re.compile(r"[0-5]\d")
+_MINUTE_AMPM_WORD_RE = re.compile(r"[0-5]\d[ap]\.?\s?m\b[?.,!]*", re.IGNORECASE)
+_AMPM_WORD_RE = re.compile(r"[ap]\.?\s?m\b", re.IGNORECASE)
+_HOUR_WORD_RE = re.compile(r"(1[0-2]|[1-9])[?.,!]?")
 
 
 def join_clock_times(segments: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -773,12 +869,9 @@ def join_clock_times(segments: list[dict[str, Any]]) -> list[dict[str, Any]]:
         src = list(seg.get("words", []))
         for i, w in enumerate(src):
             after = src[i + 1]["word"] if i + 1 < len(src) else ""
-            if (
-                words
-                and re.fullmatch(r"[0-5]\d", w["word"])
-                and re.match(r"[ap]\.?\s?m\b", after, re.IGNORECASE)
-                and re.fullmatch(r"(1[0-2]|[1-9])[?.,!]?", words[-1]["word"])
-            ):
+            stuck = bool(_MINUTE_AMPM_WORD_RE.fullmatch(w["word"]))
+            separate = bool(_MINUTE_ONLY_RE.fullmatch(w["word"]) and _AMPM_WORD_RE.match(after))
+            if words and (stuck or separate) and _HOUR_WORD_RE.fullmatch(words[-1]["word"]):
                 hour = words[-1]
                 words[-1] = {
                     **hour,
@@ -855,15 +948,22 @@ def transcribe_video_to_whisper_json(
         for s_idx, seg in enumerate(raw_segs):
             seg_start = round(float(seg.get("start", 0.0)), 3)
             seg_end = round(float(seg.get("end", seg_start)), 3)
-            seg_words: list[dict[str, Any]] = []
-            while word_idx < len(raw_words):
-                w = raw_words[word_idx]
-                mid = (w["start"] + w["end"]) / 2.0
-                if s_idx == len(raw_segs) - 1 or mid <= seg_end + 0.05:
-                    seg_words.append(w)
-                    word_idx += 1
-                else:
-                    break
+            if "words" in seg and seg["words"] is not None:
+                seg_words = [
+                    nw
+                    for raw_w in seg["words"]
+                    if (nw := _normalize_word(raw_w, seg_start, seg_end)) is not None
+                ]
+            else:
+                seg_words = []
+                while word_idx < len(raw_words):
+                    w = raw_words[word_idx]
+                    mid = (w["start"] + w["end"]) / 2.0
+                    if s_idx == len(raw_segs) - 1 or mid <= seg_end + 0.05:
+                        seg_words.append(w)
+                        word_idx += 1
+                    else:
+                        break
             text = str(seg.get("text") or "").strip() or " ".join(w["word"] for w in seg_words)
             item: dict[str, Any] = {
                 "start": seg_start,

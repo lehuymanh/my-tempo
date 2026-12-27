@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import tempfile
@@ -17,10 +18,11 @@ from toeic_grader.exams import importer, subtitles
 from toeic_grader.web.routes.common import _analysis, _CleanJsonRoute, _config
 
 router = APIRouter(route_class=_CleanJsonRoute)
+log = logging.getLogger(__name__)
 
 
 class DictationYoutubeBody(BaseModel):
-    # P6.1: forbid extra fields (cookies, cookiesfrombrowser, cookiefile -> HTTP 422).
+    # Forbid extra fields so cookie options are rejected with HTTP 422.
     model_config = ConfigDict(extra="forbid")
 
     url: str = Field(min_length=1, max_length=2000)
@@ -86,7 +88,13 @@ async def dictation_extract_subtitles(
 
         duration_s: float | None = None
         if mode in ("auto", "embedded"):
-            vtt, duration_s = await run_in_threadpool(subtitles.extract_embedded_vtt, tmp_path)
+            try:
+                vtt, duration_s = await run_in_threadpool(subtitles.extract_embedded_vtt, tmp_path)
+            except Exception as exc:
+                if mode == "embedded":
+                    raise
+                log.warning("embedded subtitle extraction failed (%s); falling back to whisper", type(exc).__name__)
+                vtt = None
             if vtt is not None:
                 return {
                     "source": "embedded",
@@ -96,6 +104,9 @@ async def dictation_extract_subtitles(
                 }
             if mode == "embedded":
                 raise HTTPException(404, "Video không có phụ đề nhúng.")
+
+        if await request.is_disconnected():
+            raise HTTPException(499, "Kết nối đã đóng trước khi tạo phụ đề.")
 
         analyzer = _analysis(request).analyzer
         whisper_data, whisper_dur = await run_in_threadpool(

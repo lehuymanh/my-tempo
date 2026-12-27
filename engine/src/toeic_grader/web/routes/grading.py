@@ -123,8 +123,19 @@ def claude_code_grade(request: Request, body: CodeGradeBody) -> dict[str, Any]:
     with _grading_lock(request):
         if active := _active_grader(request, body.kind, body.session_id):
             raise HTTPException(409, f"{active} đang chấm bài này, đợi xong rồi thử lại.")
+    # Run session checks and slow CLI probes (`--version`, `auth status`) outside _grading_lock.
+    try:
+        grader._check_session(body.kind, body.session_id)
+        argv = grader.ready_argv()
+    except SessionNotFound as exc:
+        raise HTTPException(404, "Không tìm thấy bài") from exc
+    except ClaudeCodeError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    with _grading_lock(request):
+        if active := _active_grader(request, body.kind, body.session_id):
+            raise HTTPException(409, f"{active} đang chấm bài này, đợi xong rồi thử lại.")
         try:
-            job_id = grader.submit(body.kind, body.session_id)
+            job_id = grader.submit(body.kind, body.session_id, argv=argv)
         except SessionNotFound as exc:
             raise HTTPException(404, "Không tìm thấy bài") from exc
         except ClaudeCodeError as exc:
