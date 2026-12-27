@@ -259,7 +259,7 @@ function loadAlarm({ extra = {}, info = null } = {}) {
     window, document, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, fetch,
     setInterval: (fn, ms) => { const h = { fn, ms, unref() {} }; intervals.push(h); return h; }, clearInterval: (h) => cleared.push(h), ...extra,
   });
-  for (const f of ['js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/events.js']) vm.runInContext(read(f), ctx, { filename: f });
+  for (const f of ['js/core/namespace.js', 'assets/linh-vat/danh-sach.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/events.js']) vm.runInContext(read(f), ctx, { filename: f });
   const TA = window.TA;
   TA.storage = { mode: 'server' };
   const commands = [];

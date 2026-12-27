@@ -422,3 +422,10 @@ test('Giao diện Sổ ghi chú & Nhật ký (#/notes): liên kết điều hư�
   for (const fn of cleanups) fn();
   assert.equal((docListeners.get('keydown') || []).length, 0);
 });
+
+test('Ghi chép: "Thoát Nhịp" (exit:flush) gặp xung đột thì lưu thẳng thành bản riêng, không mở hộp hỏi mà không ai bấm được', () => {
+  const src = read('js/features/notes.js');
+  assert.match(src, /exit:flush', \(\) => \{ if \(dirty\) save\(\{ silent: true \}\)/, 'móc thoát gọi save không hỏi');
+  const conflict = src.slice(src.indexOf('contentOf(curNote) !== base'));
+  assert.ok(conflict.indexOf('if (silent)') > -1 && conflict.indexOf('if (silent)') < conflict.indexOf('TA.ui.confirm'), 'silent rẽ nhánh trước hộp hỏi');
+});

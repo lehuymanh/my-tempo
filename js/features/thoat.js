@@ -182,7 +182,8 @@
     // Lời hỏi "rời trang?" của trình duyệt chỉ vô nghĩa khi mọi thứ ở cửa sổ này đã lên máy chủ: lưu nốt xong và không còn ô soạn dở
     // thì mới bỏ chặn; chưa lưu được thì để trình duyệt cảnh báo như thường (chữ đang gõ không mất im lặng)
     Promise.resolve().then(() => TA.store.settle()).then(() => {
-      if (localReasons().includes('draft')) return;
+      // Còn ô soạn dở dù đã lưu nốt (kể cả loại tự lưu khi thoát, ví dụ đang chờ hộp xung đột): chữ chưa lên máy chủ
+      try { if (TA.router.pendingGuard && TA.router.pendingGuard()) return; } catch { /* bỏ qua */ }
       try { window.addEventListener('beforeunload', (e) => e.stopImmediatePropagation(), true); } catch { /* bỏ qua */ }
     }, () => { /* chưa lưu được: giữ cảnh báo của trình duyệt */ });
     if (TA.remote && typeof TA.remote.halt === 'function') TA.remote.halt();
@@ -236,6 +237,7 @@
 
   // ---------- Luồng chính ----------
   let running = false;
+  let exitSeq = 0; // số thứ tự lượt "exiting" của cửa sổ quan sát
   let initiator = false; // cửa sổ này là nơi bấm thoát (cửa sổ khác chỉ quan sát qua SSE)
   async function api(method, body) {
     const r = await fetch('/api/exit', { method, headers: HEAD, credentials: 'same-origin', cache: 'no-store', ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -298,14 +300,17 @@
         // Cửa sổ quan sát (kể cả ở trình duyệt/hồ sơ khác, nơi BroadcastChannel không thông): lưu nốt phần đang gõ ngay,
         // máy chủ chờ vài trăm ms trước khi sao lưu
         running = true;
+        const luot = ++exitSeq;
         showProgress('luu');
         try { TA.bus.emit('exit:flush'); } catch { /* bỏ qua */ }
-        Promise.resolve().then(() => TA.store.settle()).then(() => { if (!byeShown && !initiator) showProgress('sao-luu'); }, () => { /* chưa lưu được: dữ liệu còn trong hộp thư đi */ });
+        // Lượt đã bị "exit-failed"/"bye" thay thế thì đừng dựng lại màn phủ (màn này không có nút, cửa sổ sẽ liệt)
+        Promise.resolve().then(() => TA.store.settle()).then(() => { if (luot === exitSeq && running && !byeShown && !initiator) showProgress('sao-luu'); }, () => { /* chưa lưu được: dữ liệu còn trong hộp thư đi */ });
       } else if (d.phase === 'exit-failed') {
+        exitSeq++;
         if (initiator && overlay && running && !byeShown) return; // cửa sổ bấm thoát tự xử lý lỗi của mình (màn lỗi có nút)
         unmount(); running = false; initiator = false;
         TA.ui.toast('Nhịp chưa tắt được vì sao lưu chưa xong. Dữ liệu vẫn nguyên.', { type: 'error', timeout: 8000 });
-      } else if (d.phase === 'bye') showBye(d);
+      } else if (d.phase === 'bye') { exitSeq++; showBye(d); }
     });
     doc.addEventListener('click', (e) => {
       const b = e.target && e.target.closest && e.target.closest('[data-exit-open]');

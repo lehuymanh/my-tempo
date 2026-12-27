@@ -51,7 +51,7 @@ vào linh vật". Đủ tám con vật; mở đầu là Két.
    - Cài đặt `state.settings.linhVat = { bat, con, co, keu, anToi }` (mặc định `{ true, 'ket', 116, true, '' }`), chuẩn hoá ở
      `js/core/store.js` cùng luật với `TA.linhVat.sach`; không đổi `SCHEMA`. Đi theo sao lưu, SQLite và đồng bộ hai cửa sổ như
      mọi cài đặt. Chỗ đã thả lưu theo máy ở `localStorage` khoá `nhip-toeic:linh-vat` (tỉ lệ khung nhìn), như vị trí nút tra từ.
-   - Gói cài đã gồm `assets/` (thêm khoảng 2,3 MB). Tám bản nhạc (`assets/linh-vat/nhac/`) và tiếng phụ đã chép sẵn cho
+   - Gói cài đã gồm `assets/` (thêm khoảng 7,9 MB chưa nén: linh vật 2,3 MB, khung hình báo thức 5,5 MB). Tám bản nhạc (`assets/linh-vat/nhac/`) và tiếng phụ đã chép sẵn cho
      tính năng Báo thức; linh vật đi dạo không phát nhạc.
 
 ## Options Considered

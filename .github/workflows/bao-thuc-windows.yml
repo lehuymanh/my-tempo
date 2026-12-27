@@ -11,6 +11,10 @@ on:
     paths:
       - 'tools/alarm.mjs'
       - 'tools/lib/alarm*'
+      - 'tools/lib/linh-vat-ds.mjs'
+      - 'tools/lib/stream.mjs'
+      - 'tools/lib/fs-atomic.mjs'
+      - 'assets/linh-vat/**'
       - 'tools/lib/ps.mjs'
       - 'tools/launch.mjs'
       - 'tools/bao-thuc-e2e.mjs'
