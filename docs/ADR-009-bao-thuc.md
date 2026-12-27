@@ -58,10 +58,10 @@ thoát mã 0 ngay. Tiến trình con giữ khoá `.alarm.lock`, đọc cấu hì
 `ringCycle` nhận mọi phụ thuộc qua tham số (đồng hồ, ngủ, cửa sổ, trạng thái Windows, nhật ký, mở Nhịp, khoá) nên được test bằng đồng hồ giả.
 Trần một lượt 2,5 giờ; thêm một đồng hồ canh ngoài cùng.
 
-Vòng reo:
+Vòng reo (máy bật lại muộn: quá 3 phút kể từ giờ hẹn thì reo muộn, không nhạc; quá 75 phút (`MAX_LATE_MS`, chừa chỗ cho Windows chạy bù chậm) kể từ giờ hẹn thì không reo, ghi `qua-muon`; 60 phút ở dưới là thời gian chờ và giữ của một vòng đã bắt đầu):
 
 1. Trước mỗi lần hiện hỏi `SHQueryUserNotificationState`: 1 (khoá máy) luôn chờ; 2, 3, 4, 7 (toàn màn hình, trình chiếu) chờ trừ khi bật
-   "Vẫn reo khi toàn màn hình". 30 giây hỏi một lần; hết bận thì hiện IM TIẾNG; quá 60 phút kể từ giờ hẹn thì thôi (`qua-muon`).
+   "Vẫn reo khi toàn màn hình". 30 giây hỏi một lần; hết bận thì hiện IM TIẾNG; quá 60 phút kể từ giờ hẹn mà vẫn bận thì thôi (`qua-muon`).
 2. Hiện cửa sổ: bóng lời (câu nhắc; dòng "Hẹn lúc 20:00, giờ là 20:14" khi muộn), nút **Học ngay**, nút phụ **10 phút nữa** (sau 3 lần là
    **Để mai**), ✕ = **Hôm nay thôi**, nút loa **Tắt nhạc**. Linh vật ở bên phải; bấm vào linh vật tắt nhạc, bấm lần nữa mở/thu bóng lời;
    kéo được; chuột phải: Học ngay, Báo lại 5/10/15 phút, Tắt nhạc, Hôm nay thôi, Cài đặt báo thức.

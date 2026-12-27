@@ -18,7 +18,7 @@ function loadAlarm({ storageMode = 'server', extra = {} } = {}) {
   for (const f of ['js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/events.js']) vm.runInContext(read(f), ctx, { filename: f });
   const TA = window.TA;
   TA.storage = { mode: storageMode };
-  TA.registry = { widget: (d) => widgets.push(d) };
+  TA.registry = { widget: (d) => widgets.push(d), command() {} };
   TA.icon = (n) => `<i data-i="${n}"></i>`;
   TA.views = { callout: (t, o) => TA.h.html`<div class="callout ${o && o.tone}">${t}</div>` };
   vm.runInContext(read('js/features/alarm.js'), ctx, { filename: 'js/features/alarm.js' });
@@ -41,13 +41,13 @@ test('logText: đủ kết quả, không đoán nguyên nhân khi lạ', () => {
   const due = new Date(2026, 11, 25, 20, 0).toISOString();
   const text = (result, kind = 'lich') => TA.alarm.h.logText({ due, kind, result });
   assert.deepEqual({ ...text('hoc') }, { when: '25/12 20:00', text: 'Bạn bấm Học ngay' });
-  for (const r of ['hoc', 'thoi', 'khong-bam', 'het-bao-lai', 'im-dang-ban', 'im-dang-hoc', 'im-hoc-du', 'im-bo-qua', 'qua-muon', 'loi']) {
+  for (const r of ['hoc', 'thoi', 'khong-bam', 'het-bao-lai', 'im-dang-ban', 'im-dang-hoc', 'im-hoc-du', 'im-bo-qua', 'qua-muon', 'loi', 'mo-cai-dat', 'bi-tat', 'nhuong', 'dong-cua-so', 'bo-qua-dang-reo']) {
     assert.ok(text(r).text.length > 8 && !/Có ghi chép nhưng/.test(text(r).text), r);
   }
   assert.equal(text('loi').text, 'Báo thức không hiện được');
   assert.match(text('hoc', 'thu').text, /^Thử: bạn bấm/);
   assert.match(text('lạ').text, /không rõ/);
-  for (const r of ['hoc', 'thoi', 'khong-bam', 'het-bao-lai', 'im-dang-ban', 'im-dang-hoc', 'im-hoc-du', 'im-bo-qua', 'qua-muon', 'loi']) {
+  for (const r of ['hoc', 'thoi', 'khong-bam', 'het-bao-lai', 'im-dang-ban', 'im-dang-hoc', 'im-hoc-du', 'im-bo-qua', 'qua-muon', 'loi', 'mo-cai-dat', 'bi-tat', 'nhuong', 'dong-cua-so', 'bo-qua-dang-reo']) {
     assert.ok(!/máy tắt|chuỗi|điểm|lỡ|trễ|lười/i.test(text(r).text), `${r}: không đoán là máy tắt, không trách`);
   }
 });
@@ -121,6 +121,14 @@ test('statusModel: không bao giờ báo "Đã đặt" khi Windows chưa nhận 
   assert.equal(m({ on: false, task: { state: 'none' } }).text, 'Báo thức đang tắt.');
   const err = m({ on: false, task: { state: 'error', error: 'Access is denied' } });
   assert.match(err.text, /Chưa đặt được nên báo thức sẽ không reo\. Windows báo: Access is denied/);
+  // lỗi đã có dấu chấm cuối thì không thành hai dấu chấm; lỗi tự bắt đầu bằng "Windows" thì không lặp chữ
+  const dot = m({ on: false, task: { state: 'error', error: 'Windows chưa nhận lịch (mã 0x80070005).' } }).text;
+  assert.ok(!/\.\./.test(dot) && !/Windows báo: Windows/.test(dot), dot);
+  assert.ok(dot.endsWith('(mã 0x80070005).'), dot);
+  // báo thức đã tắt mà gỡ lịch thất bại: nói đúng chuyện đó, không bảo "chưa đặt được"
+  const stuck = m({ on: false, task: { state: 'error', name: 'X', error: 'Chưa gỡ được lịch trong Windows (bị từ chối).' } });
+  assert.match(stuck.text, /^Chưa gỡ được lịch trong Windows/);
+  assert.ok(!/Chưa đặt được/.test(stuck.text));
   assert.deepEqual([...err.act], ['Thử lại', 'redo']);
   assert.deepEqual([...m({ on: true, task: { state: 'disabled' } }).act], ['Bật lại', 'redo']);
   const copy = m({ on: true, task: { state: 'copy', root: 'C:\\Nhip' } });

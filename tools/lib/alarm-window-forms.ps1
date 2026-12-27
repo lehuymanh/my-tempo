@@ -141,7 +141,7 @@ function Open-Form($c) {
   $script:f = $f; $script:ui = @{ cau = $cau; muon = $muon; nuts = $nuts }
   $f.Show()
   Place-Form
-  try { [Media.SystemSounds]::Asterisk.Play() } catch { }
+  if (-not [bool]$c.silent) { try { [Media.SystemSounds]::Asterisk.Play() } catch { } }
 }
 
 function Do-Cmd($c) {

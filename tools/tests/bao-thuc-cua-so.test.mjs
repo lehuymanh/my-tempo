@@ -651,13 +651,13 @@ test('ringCycle: cửa sổ không hiện được → loi kèm lý do; cửa s�
   clock = fakeClock(); lib = fakeLib(); win = fakeWin(clock);
   clock.after(5_000, () => win.emit({ type: 'dong', why: 'x' }));
   ({ r } = await run(lib, win, clock));
-  assert.equal(r.result, 'thoi');
+  assert.equal(r.result, 'dong-cua-so');
   clock = fakeClock(); lib = fakeLib(); win = fakeWin(clock);
   let yielded = false;
   clock.after(8_000, () => { yielded = true; });
   const lock = { beat() {}, yieldRequested: () => yielded };
   ({ r } = await run(lib, win, clock, { lock, kind: 'thu' }));
-  assert.equal(r.result, 'thoi');
+  assert.equal(r.result, 'nhuong');
   assert.match(r.detail, /Nhường chỗ/);
 });
 

@@ -23,6 +23,7 @@ import { backupTo, isEmpty, localISO } from './db.mjs';
 import { renameAtomicSync } from './fs-atomic.mjs';
 import { readSyncConfig, runCloudBackup, backupErrorReason, vacuumSqliteFile } from './cloud-backup.mjs';
 import { startPs } from './ps.mjs';
+import { clearTransient } from './alarm.mjs';
 
 export const KEEP = 14;
 const MAIN_RE = /^nhip-luc-thoat-\d{4}-\d{2}-\d{2}-\d{6}(?:-\d+)?\.db$/;
@@ -202,6 +203,8 @@ export function createExit({ h, dataDir, root, engine = null, aiCompose = null, 
     const body = { ok: true, at: at.toISOString(), title, files: r.files, cloud: r.cloud, empty: r.empty, skipped: r.failed };
     done = { status: 200, body };
     sealed = true;
+    // Phiên vừa đóng không còn đang thi hay đang học: xoá tin "bận", "đang học" để lịch Windows kế tiếp không bị im oan
+    try { clearTransient(dataDir); } catch { /* bỏ */ }
     broadcast('bye', body);
     setTimeout(() => endClients(), 50).unref?.();
     // Chờ các cửa sổ nhận 'bye' và đặt tiêu đề rồi mới tìm cửa sổ để đóng và tắt máy chủ

@@ -183,6 +183,7 @@ export function buildShowCmd(view, { frames, root, pose = 'ring' } = {}) {
     phu: view.snoozeLeft > 0 ? { id: 'lai', chu: TEXT.snooze(view.snoozeMin) } : { id: 'de-mai', chu: TEXT.tomorrow },
     thoi: TEXT.today,
     loa: TEXT.mute,
+    silent: !!view.silent || !view.tune,   // hộp WinForms dự phòng chỉ kêu khi lượt này có nhạc
     menu: menuItems({ snoozeLeft: view.snoozeLeft, playing }),
     theme: view.theme === 'dark' ? 'dark' : 'light',
     tinh: still,

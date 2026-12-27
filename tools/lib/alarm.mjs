@@ -176,12 +176,18 @@ export function readToday(dataDir) {
 /**
  * Ghi tin từ trang: { day, done, busy, active, theme, motion }. busy true → busyUntil = now + 90 giây, false → 0; active → activeAt = now.
  * Tin mang ngày cũ hơn ngày đã lưu (trang mở từ hôm qua) bị bỏ; sang ngày mới thì "học đủ", "đang bận", "đang học" đặt lại.
+ * Ngày không nằm trong khoảng hôm qua tới ngày mai theo đồng hồ máy chủ là ngày lạ (đồng hồ từng sai, pin CMOS hết, đổi múi giờ):
+ * ngày trong tin lạ thì dùng ngày của máy chủ, ngày đã lưu lạ thì bỏ, để một lần sai không nuốt tin của những ngày thật sau đó.
  */
 export function writeToday(dataDir, patch, now = Date.now()) {
   const ms = toMs(now);
   const p = isObj(patch) ? patch : {};
+  const near = (off) => dayOf(new Date(ms + off * 86_400_000));
+  const sane = (d) => !!d && d >= near(-1) && d <= near(1);
   let cur = readToday(dataDir);
-  const day = validDay(p.day) || cur.day || dayOf(ms);
+  if (cur.day && !sane(cur.day)) cur = { ...blankToday(), theme: cur.theme, motion: cur.motion };
+  const given = validDay(p.day);
+  const day = (sane(given) ? given : null) || cur.day || dayOf(ms);
   if (cur.day && day < cur.day) return cur;
   if (cur.day !== day) cur = { ...blankToday(), day, theme: cur.theme, motion: cur.motion };
   if (typeof p.done === 'boolean') cur.done = p.done;
@@ -191,6 +197,15 @@ export function writeToday(dataDir, patch, now = Date.now()) {
   if (['full', 'subtle', 'off'].includes(p.motion)) cur.motion = p.motion;
   writeJsonAtomic(path.join(dataDir, TODAY_NAME), cur);
   return cur;
+}
+
+/** Lúc Nhịp thoát: xoá "đang bận", "đang học" của phiên vừa đóng (giữ "học đủ" và giao diện) để lịch Windows không bị chặn oan. */
+export function clearTransient(dataDir) {
+  const cur = readToday(dataDir);
+  if (!cur.busyUntil && !cur.activeAt) return cur;
+  const next = { ...cur, busyUntil: 0, activeAt: 0 };
+  try { writeJsonAtomic(path.join(dataDir, TODAY_NAME), next); } catch { /* bỏ: không chặn việc thoát */ }
+  return next;
 }
 
 // ---------- Dấu reo thử ----------
@@ -403,9 +418,17 @@ export function createAlarmService({ alarm = null, dataDir, root, log = () => {}
     return { ok: true, supported: sup.ok, reason: sup.ok ? '' : sup.reason, platform, config: cfg, next: nd ? nd.toISOString() : null, recent: readLog(dataDir, 7), missed: missedOf(cfg) };
   }
 
+  /** Gỡ lịch, không ném lỗi. Trả { ok, error }: ok false khi Windows từ chối hoặc không trả lời (đã ghi log). */
   async function removeQuietly(name, rootOf) {
-    if (!alarm || typeof alarm.removeTask !== 'function' || !name) return;
-    try { await alarm.removeTask({ name, root: rootOf || root, ps }); } catch (e) { log(`[nhip] không gỡ được lịch báo thức cũ: ${failText(e)}`); }
+    if (!alarm || typeof alarm.removeTask !== 'function' || !name) return { ok: true };
+    let r;
+    try { r = await alarm.removeTask({ name, root: rootOf || root, ps }); } catch (e) { r = { ok: false, error: failText(e) }; }
+    if (r && r.ok === false) {
+      const error = failText(r.error);
+      log(`[nhip] không gỡ được lịch báo thức: ${error}`);
+      return { ok: false, error };
+    }
+    return { ok: true };
   }
 
   /** GET. check: hỏi Windows lịch còn không, có bị tắt tay không (chậm hơn một chút: chỉ trang Cài đặt hỏi, một lần). */
@@ -415,6 +438,7 @@ export function createAlarmService({ alarm = null, dataDir, root, log = () => {}
       try {
         const r = await alarm.readTask({ root, name: cfg.task.name, ps });
         const task = { ...cfg.task };
+        if (r && r.error) throw new Error(r.error); // Windows không trả lời (chậm, PowerShell hỏng): không kết luận gì, giữ trạng thái cũ
         if (!r || !r.exists) { task.state = 'error'; task.error = 'Windows không còn lịch báo thức này.'; }
         else if (r.enabled === false) { task.state = 'disabled'; task.error = null; }
         else { task.state = 'ok'; task.error = null; if (r.nextRunAt) task.nextRunAt = r.nextRunAt; }
@@ -444,12 +468,17 @@ export function createAlarmService({ alarm = null, dataDir, root, log = () => {}
         if (res && res.ok) {
           cfg1 = { ...cfg1, machine: machineId(), task: { name: String(res.name || ''), root, fingerprint: String(res.fingerprint || ''), state: 'ok', error: null, nextRunAt: res.nextRunAt || null } };
         } else {
+          // Windows có thể đã nhận lịch rồi mới báo lỗi (đọc lại không thấy lần chạy tới): gỡ cả lịch vừa đặt, không để mồ côi
           if (cfg0.task.name && cfg0.task.state === 'ok') await removeQuietly(cfg0.task.name, cfg0.task.root);
+          if (res && res.name && res.name !== cfg0.task.name) await removeQuietly(res.name, root);
           cfg1 = { ...cfg1, on: false, task: { ...cfg1.task, name: '', fingerprint: '', state: 'error', error: failText(res && res.error), nextRunAt: null } };
         }
       } else if (!cfg1.on && cfg0.on && sup.ok) {
-        if (cfg0.task.state === 'ok' || cfg0.task.state === 'disabled' || cfg0.task.state === 'error') await removeQuietly(cfg0.task.name, cfg0.task.root);
-        cfg1 = { ...cfg1, task: { name: '', root: '', fingerprint: '', state: 'none', error: null, nextRunAt: null } };
+        const gone = (cfg0.task.state === 'ok' || cfg0.task.state === 'disabled' || cfg0.task.state === 'error') ? await removeQuietly(cfg0.task.name, cfg0.task.root) : { ok: true };
+        // Gỡ không được thì giữ tên lịch (start() và lần tắt sau thử lại) và nói thật, không báo "đã tắt" suông
+        cfg1 = gone.ok
+          ? { ...cfg1, task: { name: '', root: '', fingerprint: '', state: 'none', error: null, nextRunAt: null } }
+          : { ...cfg1, task: { ...cfg0.task, state: 'error', error: `Chưa gỡ được lịch trong Windows (${gone.error.replace(/[.。]+$/, '')}). Lịch này không reo vì báo thức đã tắt, Nhịp sẽ thử gỡ lại.`, nextRunAt: null } };
       }
       return view(writeConfig(dataDir, cfg1));
     });

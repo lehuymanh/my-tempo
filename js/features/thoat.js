@@ -174,6 +174,7 @@
   function timeText(at) {
     try { return TA.util.fmtDateTime(at) || ''; } catch { return ''; }
   }
+  const alarmOn = () => { try { return !!(TA.alarm && typeof TA.alarm.isOn === 'function' && TA.alarm.isOn()); } catch { return false; } };
   function showBye(info) {
     if (byeShown) return;
     byeShown = true;
@@ -207,6 +208,7 @@
         <ul class="exit-files">${files}${lines}</ul>`}
       ${warn.length ? html`<ul class="exit-warn" role="alert">${warn.map((w) => html`<li>${w}</li>`)}</ul>` : ''}
       <p class="exit-card__text">Mở lại bằng biểu tượng <strong>Nhịp TOEIC</strong> (Desktop hoặc menu Start). Bạn đóng cửa sổ này được rồi.</p>
+      ${alarmOn() ? html`<p class="exit-card__text">Báo thức học vẫn reo đúng giờ khi Nhịp đã đóng.</p>` : ''}
       <div class="exit-card__actions">
         <button type="button" class="btn btn--primary" data-exit-reopen>${TA.icon('repeat')}Mở lại Nhịp</button>
       </div>
