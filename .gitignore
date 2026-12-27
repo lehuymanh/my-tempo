@@ -31,6 +31,8 @@ tools/tests/fixtures/*.private.json
 .claude/skills/*
 !.claude/skills/them-bai-hoc/
 .claude/skills/them-bai-hoc/.*
+!.claude/skills/tao-linh-vat/
+.claude/skills/tao-linh-vat/.*
 
 # Tệp của hệ điều hành và Office
 Thumbs.db
