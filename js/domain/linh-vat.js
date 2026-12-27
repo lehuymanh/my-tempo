@@ -10,6 +10,8 @@
  *   TA.linhVat.dangAn(cai, today?)                 true khi còn trong thời gian "Ẩn tới ngày mai"
  *   TA.linhVat.mepDuoi(meps, x, y)                 mép gần nhất bên dưới (x, y)
  *   TA.linhVat.chonCho(meps, p, rng, duocPhep)     chỗ đậu mới để nhảy tới (null nếu không có)
+ *   TA.linhVat.chonChoTrong(meps, p, duocPhep)     chỗ trống gần nhất (con vật đang đứng đè lên nút thì dời tới đó)
+ *   TA.linhVat.lechKhoiNut(p, c, r)                đè lên hình chữ nhật nút r thì trả { x } sát bên trái nút (nút tra từ), không thì null
  *   TA.linhVat.nhay(tu, den, g?)                   vận tốc đầu để nhảy theo đường cong tới một mép khác
  *   TA.linhVat.buocBay(p, dt, o)                   một bước vật lý (rơi, nhảy) và có chạm mép chưa
  *
@@ -58,6 +60,8 @@
   /** Dáng của hình (data-s trên <svg class="thu">): đứng, reo, ngủ, báo lại, ăn mừng; ba dáng đi dạo: nhảy, bị nhấc, đáp. */
   const DANG = Object.freeze(['idle', 'ring', 'sleep', 'snooze', 'cheer', 'hop', 'held', 'land']);
 
+  /** Năm nhỏ nhất của "Ẩn tới ngày mai": cùng giá trị ở js/core/store.js (anToi). */
+  const NAM_MIN = 1970;
   const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
   const conOf = (ma) => CON.find((c) => c.ma === ma) || null;
   const nhacOf = (ma) => NHAC.find((n) => n.ma === ma) || null;
@@ -86,6 +90,7 @@
   function isoThat(s) {
     if (typeof s !== 'string' || !ISO_RE.test(s)) return false;
     const [y, m, d] = s.split('-').map(Number);
+    if (y < NAM_MIN) return false;   // cùng luật với store.js: Date.UTC đổi năm 0..99 thành 1900..1999 nên không dùng để kiểm
     const t = new Date(Date.UTC(y, m - 1, d));
     return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
   }
@@ -153,6 +158,41 @@
       if (!duocPhep || duocPhep(m, x)) return { x, y: m.y, mep: m };
     }
     return null;
+  }
+
+  /**
+   * Chỗ trống gần nhất: lấy mẫu mỗi 44 px dọc từng mép (chừa lề như diemTrongMep), bỏ chỗ `duocPhep` từ chối, chọn chỗ gần p.x nhất;
+   * mép khác tầng phải trả thêm 90 để ưu tiên đi bộ trên mép đang đứng. → { x, y, mep } hoặc null.
+   */
+  function chonChoTrong(meps, p, duocPhep) {
+    let best = null;
+    for (const m of meps || []) {
+      const lo = diemTrongMep(m, 0);
+      const hi = diemTrongMep(m, 1);
+      const n = Math.max(1, Math.ceil((hi - lo) / 44));
+      for (let i = 0; i <= n; i += 1) {
+        const x = lo + ((hi - lo) * i) / n;
+        const cost = Math.abs(x - p.x) + (Math.abs(m.y - p.y) < 3 ? 0 : 90);
+        if (best && cost >= best.cost) continue;
+        if (duocPhep && !duocPhep(m, x)) continue;
+        best = { x, y: m.y, mep: m, cost };
+      }
+    }
+    return best ? { x: best.x, y: best.y, mep: best.mep } : null;
+  }
+
+  /**
+   * Con vật đứng tại chân p {x, y} cỡ c có đè lên hình chữ nhật nút r {x1, y1, x2, y2} không (vùng bắt chuột: 48 % bề ngang,
+   * từ 56 % chiều cao phía trên chân tới 2 % phía dưới, đệm 4 px)? Có thì trả { x } mới ở sát bên trái nút; không thì null.
+   */
+  function lechKhoiNut(p, c, r) {
+    const pad = 4;
+    const bx1 = p.x - c * 0.24;
+    const bx2 = p.x + c * 0.24;
+    const by1 = p.y - c * 0.56;
+    const by2 = p.y + c * 0.02;
+    if (bx2 < r.x1 - pad || bx1 > r.x2 + pad || by2 < r.y1 - pad || by1 > r.y2 + pad) return null;
+    return { x: r.x1 - pad - c * 0.24 - 2 };
   }
 
   /** x trong mép tại tỉ lệ t ∈ [0,1], chừa lề 34 px (mép hẹp thì lấy giữa). */
@@ -241,6 +281,6 @@
   TA.linhVat = {
     CO, CO_LIST, CHAN, HEP, GRAVITY, CON, NHAC, TIENG_PHU, DANG, conOf, nhacOf,
     macDinh, sach, anToiNgayMai, dangAn, dangHien, coThuc, cheDo,
-    mepDuoi, chonCho, diemTrongMep, diemDi, chonViec, nhay, buocBay, kepToaDo, sachViTri, menuMuc,
+    mepDuoi, chonCho, chonChoTrong, lechKhoiNut, diemTrongMep, diemDi, chonViec, nhay, buocBay, kepToaDo, sachViTri, menuMuc,
   };
 })(window.TA);

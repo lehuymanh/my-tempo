@@ -55,12 +55,16 @@ test('linh-vat: sach() giữ giá trị đúng, đưa giá trị lạ về mặc
   assert.deepEqual(plain(LV.sach({ bat: 'false', con: 'rong', co: 99, keu: 0, anToi: '2026-02-30' })), plain(LV.macDinh()));
   assert.equal(LV.sach({ co: '84' }).co, 84, 'cỡ lưu dạng chữ vẫn nhận');
   assert.equal(LV.sach({ anToi: 20261227 }).anToi, '');
+  for (const nam of ['0050-01-01', '0000-01-01', '0099-12-31', '1969-12-31']) assert.equal(LV.sach({ anToi: nam }).anToi, '', `${nam} không hợp lệ`);
+  for (const nam of ['1970-01-01', '9999-12-31']) assert.equal(LV.sach({ anToi: nam }).anToi, nam);
 });
 
 test('linh-vat: chuẩn hoá ở store.js (migrate/normalize) cho đúng kết quả như TA.linhVat.sach', () => {
   const cases = [
     undefined, null, {}, [], 'x', { bat: false }, { con: 'tho', co: 84 }, { co: 116.5 }, { con: 'gautruc', co: 150, keu: false, anToi: '2027-01-01' },
     { bat: 'true', con: 'Ket', co: '150', anToi: '2026-13-01' }, { anToi: '2028-02-29' }, { anToi: '2027-02-29' }, { keu: null },
+    // năm nhỏ: Date.UTC đổi 0..99 thành 1900..1999 nên hai bản từng khác nhau; cùng luật "năm từ 1970"
+    { anToi: '0050-01-01' }, { anToi: '0000-01-01' }, { anToi: '0099-12-31' }, { anToi: '1969-12-31' }, { anToi: '1970-01-01' }, { anToi: '9999-12-31' },
   ];
   for (const raw of cases) {
     const out = TA.store.migrate({ version: 4, settings: raw === undefined ? {} : { linhVat: raw } });
@@ -131,6 +135,43 @@ test('linh-vat: chonCho bỏ mép cùng độ cao, chừa lề, tôn trọng b�
   assert.ok(h.x >= hep.x1 && h.x <= hep.x2 + 40, 'mép hẹp hơn 68 px vẫn cho một điểm');
 });
 
+test('linh-vat: chonChoTrong chọn chỗ trống gần nhất, ưu tiên cùng mép, null khi không còn chỗ', () => {
+  const p = { x: 500, y: 760 };
+  const meps = [SAN, THE];
+  // mọi chỗ trống: chỗ gần p.x nhất trên cùng mép (cách không quá nửa bước lấy mẫu 44 px)
+  const gan = LV.chonChoTrong(meps, p, () => true);
+  assert.equal(gan.mep, SAN);
+  assert.ok(Math.abs(gan.x - 500) <= 22 + 1, `x=${gan.x}`);
+  // vùng 400..600 bị đè nút: dời ra khỏi vùng, vẫn trên sàn và gần nhất có thể
+  const tranh = LV.chonChoTrong(meps, p, (m, x) => !(x > 400 && x < 600));
+  assert.equal(tranh.mep, SAN);
+  assert.ok(tranh.x <= 400 || tranh.x >= 600);
+  assert.ok(Math.abs(tranh.x - 500) <= 100 + 44, `x=${tranh.x}`);
+  // cả sàn đều bị đè: sang thẻ (tầng khác chịu thêm chi phí nhưng vẫn là chỗ trống)
+  const sang = LV.chonChoTrong(meps, p, (m) => m !== SAN);
+  assert.equal(sang.mep, THE);
+  assert.equal(sang.y, THE.y);
+  assert.equal(LV.chonChoTrong(meps, p, () => false), null);
+  assert.equal(LV.chonChoTrong([], p, () => true), null);
+  const hep = LV.chonChoTrong([{ x1: 100, x2: 150, y: 500 }], p, () => true);
+  assert.ok(hep && hep.y === 500, 'mép hẹp hơn 68 px vẫn cho một điểm');
+});
+
+test('linh-vat: lechKhoiNut dạt sang trái khi vùng bắt chuột đè lên nút tra từ, nơi khác thì để yên', () => {
+  const nut = { x1: 1314, y1: 708, x2: 1354, y2: 748 };       // .mw-fab ở 1366 × 768
+  const c = 116;
+  // vùng bắt chuột = 48 % bề ngang, từ 56 % phía trên chân tới 2 % phía dưới
+  const dat = LV.lechKhoiNut({ x: 1330, y: 762 }, c, nut);
+  assert.ok(dat && dat.x + c * 0.24 < nut.x1, `x mới ${dat && dat.x} nằm bên trái nút`);
+  assert.ok(dat.x > nut.x1 - 80, 'chỉ dạt sát mép nút, không nhảy xa');
+  assert.ok(LV.lechKhoiNut({ x: 1360, y: 760 }, c, nut), 'thả ở góc dưới phải');
+  assert.ok(LV.lechKhoiNut({ x: 1366 - c * 0.3, y: 400 }, c, { x1: 1314, y1: 380, x2: 1354, y2: 420 }), 'nút ngang tầm thân');
+  assert.equal(LV.lechKhoiNut({ x: 800, y: 762 }, c, nut), null, 'xa nút');
+  assert.equal(LV.lechKhoiNut({ x: 1330, y: 400 }, c, nut), null, 'đứng trên thẻ cao hơn nút');
+  const sau = LV.lechKhoiNut({ x: 1330, y: 762 }, c, nut);
+  assert.equal(LV.lechKhoiNut({ x: sau.x, y: 762 }, c, nut), null, 'sau khi dạt không còn đè lên nút');
+});
+
 test('linh-vat: chonViec theo bảng tỉ lệ; chỉ nhảy khi có mép khác', () => {
   assert.equal(LV.chonViec(0.1, true), 'di');
   assert.equal(LV.chonViec(0.5, true), 'nhay');
@@ -174,6 +215,10 @@ test('linh-vat: buocBay mô phỏng rơi: tăng tốc, đáp trên thẻ, đáp 
   // đi lên thì không đáp (xuyên thẻ từ dưới lên)
   const len = LV.buocBay({ x: 300, y: 305, vx: 0, vy: -900 }, 1 / 60, o);
   assert.equal(len.ha, false);
+  // sát mép (trong sai số 2 px) mà đang bay lên mạnh: vẫn không đáp, chỉ rơi xuống mới đáp (điều kiện vy > 0)
+  const satMep = LV.buocBay({ x: 300, y: 301.5, vx: 0, vy: -300 }, 0.002, o);
+  assert.ok(satMep.vy < 0 && satMep.y >= THE.y, 'tình huống thử: đang lên và y1 chạm mép');
+  assert.equal(satMep.ha, false, 'bay lên sát mép không đáp');
   // bật tường
   const tuong = LV.buocBay({ x: 1360, y: 100, vx: 400, vy: 0 }, 0.05, o);
   assert.ok(tuong.lat && tuong.vx < 0 && tuong.x <= o.rong - o.c * 0.3);
@@ -311,4 +356,60 @@ test('js/features/linh-vat.js và alarm.js nạp hình đúng thư mục có th�
     assert.ok(duong.length >= 2, f);
     for (const d of duong) assert.ok(fs.existsSync(path.join(ROOT, d.replace(/[^/]*$/, ''))), `${f}: ${d}`);
   }
+});
+
+// ---------- Luật hành vi chỉ chạy được trên trình duyệt: kiểm bằng nguồn để phá mã ở đây thì test đỏ ----------
+// (kịch bản trình duyệt thật vẫn là kiểm chứng chính; phần này giữ các điều kiện then chốt không bị xoá lúc sửa mã)
+const bo = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+const thanHam = (src, ten) => {
+  const i = src.search(new RegExp(`function ${ten}\\(`));
+  assert.ok(i >= 0, `có hàm ${ten}`);
+  let sau = src.indexOf('{', i);
+  let d = 0;
+  for (let k = sau; k < src.length; k += 1) {
+    if (src[k] === '{') d += 1;
+    else if (src[k] === '}') { d -= 1; if (d === 0) return src.slice(sau, k + 1); }
+  }
+  throw new Error(`hàm ${ten} không đóng`);
+};
+
+test('linh-vat: nấp khi thi/ghi âm, huỷ lần nạp hình khi tắt, kiểm chỗ đứng sau khi trang đổi', () => {
+  const ui = bo(read('js/features/linh-vat.js'));
+  const cap = thanHam(ui, 'capNhat');
+  assert.match(cap, /khoaThi\(\)/, 'capNhat nấp khi isExamLocked / đang ghi âm');
+  assert.match(cap, /LV\.dangHien\(c\)\s*\|\|\s*khoaThi\(\)/, 'điều kiện nấp gộp cài đặt và phòng thi');
+  assert.match(cap, /!LV\.dangHien\(cai\(\)\)\s*\|\|\s*khoaThi\(\)/, 'nạp xong còn kiểm lại cài đặt và phòng thi (đua điều kiện)');
+  assert.match(cap, /henKiem\(\)/, 'trang đổi thì kiểm lại chỗ đứng');
+  assert.match(thanHam(ui, 'an'), /\+\+ui\.nap/, 'an() huỷ lần nạp đang chờ (trước cả khi thoát sớm vì chưa hiện)');
+  assert.match(thanHam(ui, 'libre'), /elementsFromPoint/, 'libre đo phần tử thật dưới thân con vật');
+  assert.match(thanHam(ui, 'kiemChoDau'), /libre\(P\.x, P\.y/, 'kiểm cả chỗ đang đứng, không chỉ chỗ tự chọn');
+  assert.match(thanHam(ui, 'kiemChoDau'), /P\.ngoi/, 'chỗ người học tự thả được giữ');
+  assert.match(thanHam(ui, 'theoDoi'), /theKhuat\(r\)/, 'theoDoi kiểm thẻ còn trong màn hình cả lúc đang đi');
+  assert.match(thanHam(ui, 'buoc'), /mepDangDi\(\)/, 'bước đi đo thẻ qua bộ nhớ 100 ms, không đọc bố cục mỗi khung hình');
+  assert.match(thanHam(ui, 'mepDangDi'), /theKhuat\(/, 'đang đi trên thẻ mà thẻ trôi khỏi màn hình thì rơi ngay');
+  assert.match(thanHam(ui, 'tranhNutTra'), /\.mw-fab/, 'tránh nút tra từ');
+  assert.match(thanHam(ui, 'danh'), /tranhNutTra\(\)/, 'đáp xuống (kể cả chỗ người học thả) thì tránh nút tra từ');
+  assert.match(thanHam(ui, 'snapXuong'), /tranhNutTra\(\)/, 'khôi phục chỗ đã nhớ cũng tránh nút tra từ');
+  assert.match(thanHam(ui, 'henNuaDem'), /setTimeout/, 'hẹn nửa đêm cho "Ẩn tới ngày mai"');
+  assert.match(thanHam(ui, 'napCon'), /hong\[ma\]/, 'tệp hình lỗi không thử lại mỗi lần đổi trang');
+  const gan = thanHam(ui, 'gan_');
+  assert.match(gan, /visibilitychange[\s\S]*cancelAnimationFrame\(raf\)/, 'tab ẩn thì dừng requestAnimationFrame');
+  assert.match(gan, /beforeprint/, 'nghe in');
+  const menu = thanHam(ui, 'moMenu');
+  assert.match(menu, /ngoaiTieuDiem/, 'menu đóng khi bảng lệnh/hộp thoại lấy tiêu điểm');
+});
+
+test('linh-vat: menu chuột phải không bị trình xử lý click chung của app ẩn (cảm ứng chạm giữ)', () => {
+  const app = bo(read('js/app.js'));
+  assert.match(app, /querySelectorAll\('\.menu:not\(\.linh-vat__menu\)'\)/, 'bindMenus bỏ qua menu linh vật');
+  assert.match(bo(read('js/features/linh-vat.js')), /'menu linh-vat__menu'/);
+});
+
+test('linh-vat: CSS giữ lớp dưới --z-overlay, chỉ thân nhận chuột, ẩn khi in', () => {
+  const css = bo(read('css/linh-vat.css'));
+  assert.match(css, /\.linh-vat\s*\{[^}]*z-index:\s*calc\(var\(--z-overlay\)\s*-\s*1\)/, 'lớp ngay dưới lớp phủ');
+  assert.doesNotMatch(css, /z-index:\s*\d{3,}/, 'không đặt z-index số lớn');
+  assert.match(css, /\.linh-vat\s*\{[^}]*pointer-events:\s*none/, 'vùng trong suốt không chặn bấm');
+  assert.match(css, /\.linh-vat__bat\s*\{[^}]*pointer-events:\s*auto/, 'chỉ thân nhận chuột');
+  assert.match(css, /@media print\s*\{[^}]*\.linh-vat[^}]*display:\s*none\s*!important/, 'ẩn khi in');
 });
