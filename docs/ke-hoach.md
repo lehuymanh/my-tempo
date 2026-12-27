@@ -44,16 +44,16 @@
 | Góp ý giao diện từ đợt thử người học mới | Mục 3 của báo cáo: màn đầu, Ghi chép, Chép chính tả, Đề & sách, Nói & Viết | #78 | Xong, đã gộp. Chưa làm: tách bước đầu trang tạo bài chép thành hai lối (tệp hoặc link, buổi học) |
 | Phòng thi giống máy thi thật; Từ điển Hình ảnh bỏ mũi tên thừa | Listening chia đôi, thanh dưới Review, Back, Next; sách 4800 chỉ sáng vật, Oxford chỉ vẽ đường ngắn và sạch | #78 | Xong, đã gộp |
 | CI theo sau | Bốn việc ở mục CI bên dưới | #78 | Xong, đã gộp; đường phát hành mới chưa chạy thật trên GitHub |
-| Màu màn Luyện | Phòng luyện đề giữ bố cục phòng thi nhưng lấy màu của Nhịp; Thi thật giữ nền trắng, thanh xanh đậm; tô lại màu câu đúng, sai ở Đáp án và Xem lại | | Xong, trong `2.11.0` |
-| Linh vật đi dạo | Tám con vật đi dạo trong Nhịp, kéo thả được, tắt trong Cài đặt hoặc chuột phải; nấp khi thi, ghi âm, in (`docs/ADR-008-linh-vat.md`) | | Xong, trong `2.11.0`; chưa thử trên màn cảm ứng thật |
-| Chuẩn tạo linh vật | Agent, model bất kỳ tạo được linh vật mới từ một bản mô tả ngắn, có cổng kiểm tự động (`docs/agent/tao-linh-vat.md`) | | Xong, trong `2.11.0` |
-| Nút Thoát Nhịp | Lưu nốt phần đang gõ ở mọi cửa sổ, sao lưu rồi mới tắt; sao lưu hỏng thì không tắt | | Xong, trong `2.11.0` |
-| Báo thức học | Tới giờ Windows cho linh vật hiện ở góc phải dưới màn hình kèm bóng lời và nhạc, kể cả khi Nhịp đang đóng; bản đầu chỉ có trên Windows (`docs/ADR-009-bao-thuc.md`) | | Xong, trong `2.11.0`; đã reo thật trên ba máy Windows của GitHub (`tools/bao-thuc-e2e.mjs`), chưa nghe nhạc trên máy có loa |
+| Màu màn Luyện | Phòng luyện đề giữ bố cục phòng thi nhưng lấy màu của Nhịp; Thi thật giữ nền trắng, thanh xanh đậm; tô lại màu câu đúng, sai ở Đáp án và Xem lại | #80 | Xong, trong `2.11.0` |
+| Linh vật đi dạo | Tám con vật đi dạo trong Nhịp, kéo thả được, tắt trong Cài đặt hoặc chuột phải; nấp khi thi, ghi âm, in (`docs/ADR-008-linh-vat.md`) | #80 | Xong, trong `2.11.0`; chưa thử trên màn cảm ứng thật |
+| Chuẩn tạo linh vật | Agent, model bất kỳ tạo được linh vật mới từ một bản mô tả ngắn, có cổng kiểm tự động (`docs/agent/tao-linh-vat.md`) | #80 | Xong, trong `2.11.0` |
+| Nút Thoát Nhịp | Lưu nốt phần đang gõ ở mọi cửa sổ, sao lưu rồi mới tắt; sao lưu hỏng thì không tắt | #80 | Xong, trong `2.11.0` |
+| Báo thức học | Tới giờ Windows cho linh vật hiện ở góc phải dưới màn hình kèm bóng lời và nhạc, kể cả khi Nhịp đang đóng; bản đầu chỉ có trên Windows (`docs/ADR-009-bao-thuc.md`) | #80 | Xong, trong `2.11.0`; đã reo thật trên ba máy Windows của GitHub (`tools/bao-thuc-e2e.mjs`), chưa nghe nhạc trên máy có loa |
 | Phát hành | `2.5.0` | #59 | Đã gắn tag `v2.5.0` |
 | Phát hành | `2.8.0` | | Đã phát hành (`v2.8.0`) |
 | Phát hành | `2.9.0` | #76 | Đã phát hành (`v2.9.0`) |
 | Phát hành | `2.10.0` | #79 | Người học duyệt gộp và phát hành ngày 26/12 (`v2.10.0`). Còn phải thử trên máy Windows thật: tự đánh dấu video của năm kênh, chép chính tả với YouTube (kể cả khi mạng đứt) |
-| Phát hành | `2.11.0` | | Người học duyệt gộp và phát hành ngày 27/12; chờ gộp vào `main` |
+| Phát hành | `2.11.0` | #80 | Người học duyệt gộp và phát hành ngày 27/12; chờ gộp vào `main` |
 
 ## Phiên bản đã phát hành
 

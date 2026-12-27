@@ -17,6 +17,7 @@ Bản này thêm một bạn đồng hành đi dạo trong Nhịp, báo thức h
 - **Bấm chuột phải** (hoặc chạm giữ) để cho ngồi yên, cho ngủ, đổi con khác, ẩn tới ngày mai hoặc tắt hẳn. Cài đặt có đủ các lệnh đó, thêm cỡ và tiếng kêu.
 - Nó tự tránh nút bấm và ô gõ, và nấp hẳn khi Thi thật, trong phòng Nói & Viết, lúc ghi âm và khi in. Để chuyển động Nhẹ hoặc Tắt thì nó ngồi yên.
 - Không có điểm thưởng, không nhắc nhở, không trách.
+- **Muốn thêm con mới:** trợ lý AI nào cũng tạo được từ một bản mô tả ngắn, trong thư mục mã nguồn (`docs/agent/tao-linh-vat.md`).
 
 ### Báo thức học (Windows)
 - **Tới giờ, linh vật hiện ở góc phải dưới màn hình** kèm một câu nhắc và nhạc, kể cả khi bạn đã đóng Nhịp. Nó không chen vào chỗ bạn đang gõ.
@@ -28,7 +29,8 @@ Bản này thêm một bạn đồng hành đi dạo trong Nhịp, báo thức h
 
 ### Nút Thoát Nhịp
 - **Khác → Thoát Nhịp** (cũng có ở Cài đặt → Dữ liệu và bảng lệnh Ctrl + K): lưu nốt phần đang gõ ở mọi cửa sổ Nhịp, sao lưu, rồi mới tắt. Xong thì ghi rõ đã sao lưu tệp nào, ở đâu.
-- Sao lưu hỏng thì Nhịp không tắt, nói lý do và hỏi bạn thử lại hay vẫn thoát. Đang chấm bài hoặc soạn bài bằng AI thì báo trước.
+- Sao lưu hỏng thì Nhịp không tắt, nói lý do và hỏi bạn thử lại hay vẫn thoát. Đang chấm bài, soạn bài bằng AI hoặc gõ dở câu chép chính tả thì báo trước.
+- Hai cửa sổ cùng sửa một ghi chép: phần gõ dở ở cửa sổ kia được lưu thành bản riêng, không mất chữ.
 
 ### Luyện đề
 - Màn Đáp án và Xem lại tô lại nền xanh, đỏ cho câu đúng, câu sai (bản trước bị mất màu này).

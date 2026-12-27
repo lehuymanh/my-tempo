@@ -280,6 +280,7 @@ test('Thoát Nhịp (giao diện): câu hỏi nói rõ thi thật, ghi âm, so�
   assert.match(q({ reasons: ['recording'], busy: {}, others: [] }).message, /đang ghi âm/i);
   assert.match(q({ reasons: ['draft'], busy: {}, others: [] }).message, /soạn dở.*Ở lại để lưu/i);
   assert.match(q({ reasons: ['draft-saved'], busy: {}, others: [] }).message, /lưu nốt/i);
+  assert.match(q({ reasons: ['typed'], busy: {}, others: [] }).message, /chép chính tả bạn đang gõ sẽ không được giữ/i);
   assert.match(q({ reasons: [], busy: { engine: true }, others: [] }).message, /Nói & Viết.*đang chạy/i);
   assert.match(q({ reasons: [], busy: { ai: true }, others: [] }).message, /AI.*đang chạy|đang soạn bài/i);
   const two = q({ reasons: [], busy: {}, others: [{ reasons: [] }] }).message;

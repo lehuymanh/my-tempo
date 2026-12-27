@@ -41,10 +41,15 @@
       const g = TA.router.pendingGuard && TA.router.pendingGuard();
       if (g) out.push(typeof g === 'object' && g.exitSaves ? 'draft-saved' : 'draft');
     } catch { /* bỏ qua */ }
+    try {
+      // Câu chép chính tả đang gõ chỉ nằm trong ô nhập, chưa bấm Kiểm tra thì không lưu vào đâu cả
+      const o = doc && doc.querySelector && doc.querySelector('textarea[data-typed]');
+      if (o && !o.readOnly && !o.disabled && String(o.value || '').trim()) out.push('typed');
+    } catch { /* bỏ qua */ }
     return out;
   }
 
-  const LABEL = { exam: 'đang thi thật', recording: 'đang ghi âm', draft: 'đang soạn dở', 'draft-saved': 'đang viết dở' };
+  const LABEL = { exam: 'đang thi thật', recording: 'đang ghi âm', draft: 'đang soạn dở', 'draft-saved': 'đang viết dở', typed: 'đang gõ câu chép chính tả' };
 
   /** Nội dung hộp hỏi: một câu chính, thêm câu cho từng tình huống có thật. */
   function question({ reasons = [], busy = {}, others = [] } = {}) {
@@ -53,6 +58,7 @@
     if (reasons.includes('recording')) parts.push('Bạn đang ghi âm; thoát lúc này sẽ bỏ lượt ghi đó.');
     if (reasons.includes('draft')) parts.push('Bạn đang soạn dở: phần chưa bấm Lưu ở trang này sẽ không được giữ. Bấm Ở lại để lưu trước.');
     if (reasons.includes('draft-saved')) parts.push('Chữ đang viết dở ở trang này sẽ được lưu nốt trước khi tắt.');
+    if (reasons.includes('typed')) parts.push('Câu chép chính tả bạn đang gõ sẽ không được giữ. Muốn giữ thì bấm Ở lại rồi kiểm tra câu đó trước.');
     if (busy.engine) parts.push('Bộ máy Nói & Viết đang chạy việc (chấm bài hoặc phân tích); thoát lúc này sẽ dừng việc đó.');
     if (busy.ai) parts.push('Trợ lý AI đang chạy việc soạn bài; thoát lúc này sẽ dừng việc đó.');
     if (others.length) {
