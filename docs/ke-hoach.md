@@ -3,7 +3,7 @@
 Đây là kế hoạch hiện hành duy nhất của Nhịp. Các kế hoạch cũ (v3 đến v7, P5, P6, kế hoạch của TOEIC Grader trước khi gộp, các prompt bàn giao) nằm ở `docs/luu-tru/` và `engine/docs/luu-tru/`, chỉ để tra lịch sử, không làm theo.
 
 - **Ngày lập:** 2026-12-16, sau bản phát hành `2.4.0` (2026-12-13).
-- **Bản mới nhất:** `2.10.0` (26/12/2026, tag `v2.10.0`, mục `2.10.0` của `CHANGELOG.md`). Bản sắp tới: chưa đặt số.
+- **Bản mới nhất:** `2.10.0` (26/12/2026, tag `v2.10.0`, mục `2.10.0` của `CHANGELOG.md`). Bản sắp tới: `2.11.0`.
 - **Vì sao có kế hoạch mới:** các bản `2.3.0` đến `2.4.0` có nhiều việc nằm ngoài kế hoạch v7 (trình cài một tệp, sách Oxford, gói đề zip, "Gặp lại trong đề", luyện theo Part), bảng phiên bản trong kế hoạch v7 không còn đúng, và repo có hơn 20 tệp kế hoạch cũ nên không ai biết tệp nào đang dùng.
 - **Cách giữ tệp này đúng:** việc mới chưa có trong kế hoạch thì thêm một dòng vào bảng Trạng thái trước khi làm; PR gộp xong thì sửa cột Trạng thái; phát hành xong thì thêm một dòng vào bảng Phiên bản. Không mở tệp kế hoạch thứ hai.
 
@@ -44,13 +44,16 @@
 | Góp ý giao diện từ đợt thử người học mới | Mục 3 của báo cáo: màn đầu, Ghi chép, Chép chính tả, Đề & sách, Nói & Viết | #78 | Xong, đã gộp. Chưa làm: tách bước đầu trang tạo bài chép thành hai lối (tệp hoặc link, buổi học) |
 | Phòng thi giống máy thi thật; Từ điển Hình ảnh bỏ mũi tên thừa | Listening chia đôi, thanh dưới Review, Back, Next; sách 4800 chỉ sáng vật, Oxford chỉ vẽ đường ngắn và sạch | #78 | Xong, đã gộp |
 | CI theo sau | Bốn việc ở mục CI bên dưới | #78 | Xong, đã gộp; đường phát hành mới chưa chạy thật trên GitHub |
-| Màu màn Luyện | Phòng luyện đề giữ bố cục phòng thi nhưng lấy màu của Nhịp; Thi thật giữ nền trắng, thanh xanh đậm | | Đang làm, cho bản sau `2.10.0` |
-| Linh vật đi dạo | Tám con vật đi dạo trong Nhịp, kéo thả được, tắt trong Cài đặt hoặc chuột phải; nấp khi thi, ghi âm, in (`docs/ADR-008-linh-vat.md`) | | Đang làm, cho bản sau `2.10.0` |
-| Báo thức học | Windows hẹn giờ mở một cửa sổ nhỏ có linh vật và nhạc, kể cả khi Nhịp đang đóng; bản đầu chỉ có trên Windows (`docs/ADR-009-bao-thuc.md`) | | Đang làm: thử cách mở cửa sổ trên Windows trước khi viết mã |
+| Màu màn Luyện | Phòng luyện đề giữ bố cục phòng thi nhưng lấy màu của Nhịp; Thi thật giữ nền trắng, thanh xanh đậm; tô lại màu câu đúng, sai ở Đáp án và Xem lại | | Xong, trong `2.11.0` |
+| Linh vật đi dạo | Tám con vật đi dạo trong Nhịp, kéo thả được, tắt trong Cài đặt hoặc chuột phải; nấp khi thi, ghi âm, in (`docs/ADR-008-linh-vat.md`) | | Xong, trong `2.11.0`; chưa thử trên màn cảm ứng thật |
+| Chuẩn tạo linh vật | Agent, model bất kỳ tạo được linh vật mới từ một bản mô tả ngắn, có cổng kiểm tự động (`docs/agent/tao-linh-vat.md`) | | Xong, trong `2.11.0` |
+| Nút Thoát Nhịp | Lưu nốt phần đang gõ ở mọi cửa sổ, sao lưu rồi mới tắt; sao lưu hỏng thì không tắt | | Xong, trong `2.11.0` |
+| Báo thức học | Tới giờ Windows cho linh vật hiện ở góc phải dưới màn hình kèm bóng lời và nhạc, kể cả khi Nhịp đang đóng; bản đầu chỉ có trên Windows (`docs/ADR-009-bao-thuc.md`) | | Xong, trong `2.11.0`; đã reo thật trên ba máy Windows của GitHub (`tools/bao-thuc-e2e.mjs`), chưa nghe nhạc trên máy có loa |
 | Phát hành | `2.5.0` | #59 | Đã gắn tag `v2.5.0` |
 | Phát hành | `2.8.0` | | Đã phát hành (`v2.8.0`) |
 | Phát hành | `2.9.0` | #76 | Đã phát hành (`v2.9.0`) |
 | Phát hành | `2.10.0` | #79 | Người học duyệt gộp và phát hành ngày 26/12 (`v2.10.0`). Còn phải thử trên máy Windows thật: tự đánh dấu video của năm kênh, chép chính tả với YouTube (kể cả khi mạng đứt) |
+| Phát hành | `2.11.0` | | Người học duyệt gộp và phát hành ngày 27/12; chờ gộp vào `main` |
 
 ## Phiên bản đã phát hành
 
@@ -70,6 +73,7 @@ Bảng này thay bảng phiên bản trong kế hoạch v7 (bảng đó ghi `2.3
 | `2.8.0` | 2026-12-24 | Phiên học đầu cho người mới; "Nhờ AI soạn bài", "Nhờ AI tìm đề"; gỡ bộ 400 từ; gộp hai chặng v8 của `main` | v8 |
 | `2.9.0` | 2026-12-25 | Sửa 43 lỗi từ đợt thử người học mới; sửa mindmap ngay trên sơ đồ; tên dễ hiểu trên màn hình; gói tải về gọn hơn | v8 |
 | `2.10.0` | 2026-12-26 | Phòng thi giống máy thi thật; lưới câu, sửa lời giải, máy chép lời thoại ở Xem lại; luyện nối tiếp nhiều đề Nói & Viết; Từ điển Hình ảnh bỏ mũi tên thừa; hỏi trước khi mất dữ liệu | v8 |
+| `2.11.0` | 2026-12-27 | Linh vật đi dạo; báo thức học trên Windows; nút Thoát Nhịp sao lưu trước khi tắt; màu màn Luyện | v8 |
 
 Ghi chú: gói đề zip và luyện theo Part được gộp trước tag `v2.4.0` nên có trong bản này, dù mục `2.4.0` của `CHANGELOG.md` không ghi riêng.
 
