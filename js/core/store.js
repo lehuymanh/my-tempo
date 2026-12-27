@@ -53,8 +53,8 @@
   // Mức hiệu ứng chuyển động (v7-5; giữ SCHEMA = 4, normalize() điền mặc định)
   const MOTION_MODES = ['full', 'subtle', 'off'];
   // Linh vật đi dạo (ADR-008; không đổi SCHEMA, normalize() điền mặc định). Cùng luật với TA.linhVat.sach (js/domain/linh-vat.js,
-  // tầng domain nên core không gọi được: test giữ hai bản khớp). Mã con là tám mã trong LINH_VAT_CON; chỗ đã thả ở localStorage.
-  const LINH_VAT_CON = ['ket', 'mun', 'corgi', 'tho', 'canhcut', 'capy', 'ech', 'gautruc'];
+  // tầng domain nên core không gọi được: test giữ hai bản khớp). Mã con lấy từ assets/linh-vat/danh-sach.js (TA.dsLinhVat, nạp trước tệp này); chỗ đã thả ở localStorage.
+  const linhVatCon = () => ((TA.dsLinhVat && TA.dsLinhVat.con) || []).map((c) => c.ma);
   const LINH_VAT_CO = [84, 116, 150];
 
   function defaultSettings() {
@@ -92,8 +92,8 @@
       notices: [],          // thông báo một lần còn chờ người học đọc (vd. 'fsrs')
       theme: 'light',       // 'light' | 'dark' | 'system' (mặc định sáng: dễ tập trung)
       motion: 'full',       // 'full' | 'subtle' | 'off' (hiệu ứng chuyển động, v7-5)
-      // Linh vật đi dạo: bật/tắt, con (tám mã), cỡ px (84 | 116 | 150), kêu khi chạm, "Ẩn tới ngày mai" (anToi: ngày hiện lại, '' = không ẩn)
-      linhVat: { bat: true, con: 'ket', co: 116, keu: true, anToi: '' },
+      // Linh vật đi dạo: bật/tắt, con (mã đầu danh sách), cỡ px (84 | 116 | 150), kêu khi chạm, "Ẩn tới ngày mai" (anToi: ngày hiện lại, '' = không ẩn)
+      linhVat: { bat: true, con: linhVatCon()[0] || 'ket', co: 116, keu: true, anToi: '' },
       lastBackupAt: null,
       onboarded: false,
     };
@@ -195,7 +195,7 @@
     const anToi = typeof lv.anToi === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(lv.anToi) && !Number.isNaN(Date.parse(lv.anToi)) && new Date(lv.anToi).toISOString().slice(0, 10) === lv.anToi ? lv.anToi : '';
     st.linhVat = {
       bat: bool(lv.bat, d.linhVat.bat),
-      con: LINH_VAT_CON.includes(lv.con) ? lv.con : d.linhVat.con,
+      con: linhVatCon().includes(lv.con) ? lv.con : d.linhVat.con,
       co: LINH_VAT_CO.includes(Number(lv.co)) ? Number(lv.co) : d.linhVat.co,
       keu: bool(lv.keu, d.linhVat.keu),
       anToi,

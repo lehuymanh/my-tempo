@@ -17,6 +17,7 @@ import crypto from 'node:crypto';
 import { spawn as spawnChild } from 'node:child_process';
 import { writeJsonAtomic, HttpError } from './stream.mjs';
 import { renameAtomicSync } from './fs-atomic.mjs';
+import { ds, maCon, maNhac } from './linh-vat-ds.mjs';
 
 export const CONFIG_NAME = '.alarm.json';
 export const TODAY_NAME = '.alarm-today.json';
@@ -24,9 +25,9 @@ export const TEST_NAME = '.alarm-test.json';
 export const LOCK_NAME = '.alarm.lock';
 export const LOG_FILE = 'nhat-ky/bao-thuc.jsonl';
 
-/** Mã linh vật và mã nhạc theo thứ tự cặp (con thứ i đi với nhạc thứ i). 'khong' là "không nhạc", không nằm trong TUNES. */
-export const MASCOTS = Object.freeze(['ket', 'mun', 'corgi', 'tho', 'canhcut', 'capy', 'ech', 'gautruc']);
-export const TUNES = Object.freeze(['lonton', 'phodem', 'dieuhanh', 'vuon', 'chuongtuyet', 'suoiquyt', 'daomua', 'rungtre']);
+/** Mã linh vật và mã nhạc theo assets/linh-vat/danh-sach.json (nguồn duy nhất). 'khong' là "không nhạc", không nằm trong TUNES. */
+export const MASCOTS = Object.freeze(maCon());
+export const TUNES = Object.freeze(maNhac());
 export const NO_TUNE = 'khong';
 export const MOTIONS = Object.freeze(['theo-nhip', 'full', 'subtle', 'off']);
 export const SNOOZES = Object.freeze([5, 10, 15]);
@@ -55,7 +56,7 @@ export const DEFAULT_LINES = Object.freeze([
 
 export const DEFAULTS = Object.freeze({
   v: 1, on: false, times: Object.freeze(['20:00']), days: Object.freeze([0, 1, 2, 3, 4, 5, 6]),
-  mascot: 'ket', motion: 'theo-nhip', tune: 'lonton', volume: 55, snoozeMin: 10, lines: Object.freeze([]),
+  mascot: ds().con[0].ma, motion: 'theo-nhip', tune: ds().nhac[0].ma, volume: 55, snoozeMin: 10, lines: Object.freeze([]),
   skipWhenDone: true, ringFullscreen: false, skipDay: null, changedAt: null, machine: null,
   task: Object.freeze({ name: '', root: '', fingerprint: '', state: 'none', error: null, nextRunAt: null }),
 });

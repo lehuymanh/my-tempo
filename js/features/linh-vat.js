@@ -4,7 +4,7 @@
  * thuần ở js/domain/linh-vat.js (TA.linhVat); tệp này lo DOM, kéo thả, menu, tiếng, mục Cài đặt (TA.linhVatUI).
  *
  *   TA.linhVatUI.settingsSection(state)    mục "Linh vật" của Cài đặt (id linh-vat, sau mục Giao diện)
- *   TA.linhVatUI.mountSettings(root, ctx)  gắn sự kiện của mục đó, nạp đủ tám con khi mục gần hiện ra
+ *   TA.linhVatUI.mountSettings(root, ctx)  gắn sự kiện của mục đó, nạp đủ các con khi mục gần hiện ra
  *   TA.linhVatUI.hanhDong(id)              ngoi | ngu | doi | an | tat (cùng các lệnh của menu chuột phải)
  *   TA.linhVatUI.napCon(ma)                nạp hình + CSS của một con (Promise<chuỗi SVG | null>), chỉ nạp khi cần
  *
@@ -385,7 +385,7 @@
     if (luKeu[ten] && now - luKeu[ten] < 350) return;
     luKeu[ten] = now;
     try {
-      const a = new Audio(`${DIR}keu/keu-${ten}.mp3`);
+      const a = new Audio(`${DIR}keu/${LV.tiengTep(ten)}`);
       a.volume = to;
       const p = a.play();
       if (p && typeof p.catch === 'function') p.catch(() => { /* chưa được phát: bỏ qua */ });
@@ -815,7 +815,7 @@
       setTimeout(() => { if (s.isConnected) dat(s, 'idle'); }, 2200);
     });
 
-    // Tám con: nạp hình và CSS khi mục này gần hiện ra (không nạp lúc mở Nhịp)
+    // Mọi con trong danh sách: nạp hình và CSS khi mục này gần hiện ra (không nạp lúc mở Nhịp)
     let napXong = false;
     const napTatCa = () => {
       if (napXong) return;

@@ -84,7 +84,7 @@
             <p class="small muted">Mỗi mục trong kết quả tra ghi rõ nguồn (WordNet, Wiktionary, Datamuse…). Từ điển chỉ để tham khảo: nghĩa, ví dụ của giáo viên giữ nguyên.</p>
           </section>
           <section class="span-12 card" id="linh-vat-nguon">
-            <div class="card__head"><h2 class="card__title">${TA.icon('info')}Linh vật: hình, tiếng kêu, nhạc</h2><span class="card__hint">tám con vật đi dạo và nhạc báo thức</span></div>
+            <div class="card__head"><h2 class="card__title">${TA.icon('info')}Linh vật: hình, tiếng kêu, nhạc</h2><span class="card__hint">các con vật đi dạo và nhạc báo thức</span></div>
             <ul class="credits">
               <li><span class="credits__word">Nhạc cụ</span><span class="credits__text">bộ mẫu <a href="https://github.com/gleitz/midi-js-soundfonts" target="_blank" rel="noopener noreferrer">FluidR3 GM (Frank Wen)</a>, bản chuyển của gleitz/midi-js-soundfonts · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a></span></li>
               <li><span class="credits__word">Tiếng kêu</span><span class="credits__text"><a href="https://bigsoundbank.com/" target="_blank" rel="noopener noreferrer">BigSoundBank</a>, giấy phép CC0, số hiệu 0276 (vịt), 1472, 1475, 1477 (mèo), 2954 (chó), 0819 (ếch), 0585 (lục lạc), 3331, 3332, 3335 (đồ chơi chút chít, dùng cho thỏ và gấu trúc). Tiếng Bưởi, tiếng bị nhấc lên, tiếng rơi: dựng bằng mã.</span></li>

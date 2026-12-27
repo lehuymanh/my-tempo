@@ -1484,7 +1484,7 @@ test('index.html nạp đủ mọi tệp js/ theo thứ tự tầng: core → do
   assert.deepEqual([...js].sort(), walk('js').sort(), 'mỗi tệp js/ phải có đúng một <script> trong index.html');
   const rank = (f) => {
     if (f === 'js/boot.js') return -0.5; // chạy đồng bộ trước mọi tầng (chủ đề, phông chữ), không phụ thuộc TA
-    if (f.startsWith('js/core/')) return 0;
+    if (f.startsWith('js/core/') || f === 'assets/linh-vat/danh-sach.js') return 0;   // danh sách linh vật: dữ liệu sinh, nạp ngay sau namespace
     if (f.startsWith('js/domain/')) return 1;
     if (f === 'data/content.js') return 2;
     if (f.startsWith('js/features/')) return 3;
@@ -1496,6 +1496,7 @@ test('index.html nạp đủ mọi tệp js/ theo thứ tự tầng: core → do
   assert.equal(srcs.filter((f) => f === 'data/content.js').length, 1);
   assert.equal(srcs[0], 'js/boot.js');
   assert.equal(srcs[1], 'js/core/namespace.js');
+  assert.equal(srcs[2], 'assets/linh-vat/danh-sach.js', 'danh sách linh vật nạp ngay sau namespace, trước core/store.js');
   // CSP của máy chủ (tools/lib/public.mjs APP_CSP) không cho script nội tuyến: không <script> không src, không on…="…"
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i, 'không có <script> nội tuyến trong index.html');
   assert.doesNotMatch(html, /<[a-z][^>]*\son[a-z]+\s*=/i, 'không có thuộc tính sự kiện nội tuyến trong index.html');

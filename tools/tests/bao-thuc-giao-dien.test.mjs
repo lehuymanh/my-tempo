@@ -15,7 +15,7 @@ function loadAlarm({ storageMode = 'server', extra = {} } = {}) {
   const widgets = [];
   const window = { addEventListener() {}, TA_CONTENT: null };
   const ctx = vm.createContext({ window, console, Intl, Date, Math, JSON, URL, URLSearchParams, setTimeout, clearTimeout, setInterval, clearInterval, fetch: async () => { throw new Error('không mạng'); }, ...extra });
-  for (const f of ['js/core/namespace.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/events.js']) vm.runInContext(read(f), ctx, { filename: f });
+  for (const f of ['js/core/namespace.js', 'assets/linh-vat/danh-sach.js', 'js/core/utils.js', 'js/core/html.js', 'js/core/events.js']) vm.runInContext(read(f), ctx, { filename: f });
   const TA = window.TA;
   TA.storage = { mode: storageMode };
   TA.registry = { widget: (d) => widgets.push(d) };
