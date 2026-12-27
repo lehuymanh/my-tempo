@@ -1,18 +1,17 @@
 /**
- * Dựng tiếng kêu mới bằng mã (không tải gì, không dependency): tệp WAV 16-bit đơn kênh 22,05 kHz, vài trăm mili giây.
- * Sáu kiểu: chiu (chíu chít, vài tiếng cao rất ngắn), cuc (cúc cúc, ba tiếng ngắn), meo (kêu trượt lên rồi xuống), tu (kèn,
- * như voi), gru (ủn ỉn, tiếng trầm có nhiễu), boc (ộp, bọt nước). `cao` là tần số cơ bản (Hz) trong khoảng 200–2400.
- * Thuần và tất định (nhiễu từ bộ sinh số cố định): cùng (kiểu, cao) cho ra đúng từng byte.
+ * Tổng hợp tiếng kêu bằng mã (không tải ngoài, tất định): WAV 16-bit đơn kênh 22,05 kHz.
+ * Sáu kiểu: chiu, cuc, meo, tu, gru, boc. `cao` là tần số cơ bản (Hz) trong 200–2400.
  */
 
 const SR = 22050;
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 - 0.5; }; }
 
-/** Cộng một nốt: tần số trượt từ f0 tới f1, bao biên độ ADSR đơn giản, vài hoạ âm (h: danh sách biên độ), rung (Hz, độ sâu). */
+/** Cộng một nốt với trượt tần số, hoạ âm, rung nhẹ và bao ADSR mượt (không click). */
 function not(buf, t0, dur, f0, f1, o = {}) {
   const h = o.h || [1, 0.4, 0.2];
-  const att = o.att ?? 0.01; const rel = o.rel ?? dur * 0.5;
+  const att = Math.max(0.004, o.att ?? 0.01);
+  const rel = Math.max(0.01, o.rel ?? dur * 0.5);
   const vib = o.vib || [0, 0];
   const start = Math.floor(t0 * SR); const len = Math.floor(dur * SR);
   let ph = 0;
@@ -22,8 +21,9 @@ function not(buf, t0, dur, f0, f1, o = {}) {
     ph += (2 * Math.PI * f) / SR;
     let v = 0;
     for (let k = 0; k < h.length; k += 1) v += h[k] * Math.sin(ph * (k + 1));
-    const env = Math.min(1, t / att) * Math.min(1, Math.max(0, (dur - t) / rel)) ** 1.3;
-    buf[start + i] += v * env * (o.amp ?? 1);
+    const a = t < att ? 0.5 - 0.5 * Math.cos((Math.PI * t) / att) : 1;
+    const r = dur - t < rel ? Math.max(0, (dur - t) / rel) ** 1.6 : 1;
+    buf[start + i] += v * a * r * (o.amp ?? 1);
   }
 }
 
@@ -58,6 +58,14 @@ export function dungTieng({ kieu, cao }) {
       break;
     default: // chiu
       for (let i = 0; i < 3; i += 1) not(buf, 0.02 + i * 0.12, 0.08, F, F * 1.5, { h: [1, 0.25, 0.1], att: 0.004, rel: 0.05, amp: 1 - i * 0.12 });
+  }
+  // Lọc thông thấp một cực dịu để cắt chói mà vẫn giữ màu âm từng kiểu
+  const fc = Math.min(6200, Math.max(1400, F * (kieu === 'gru' ? 2.4 : 4.2)));
+  const alpha = 1 - Math.exp((-2 * Math.PI * fc) / SR);
+  let lp = 0;
+  for (let i = 0; i < buf.length; i += 1) {
+    lp += alpha * (buf[i] - lp);
+    buf[i] = lp;
   }
   let end = buf.length;
   while (end > 0 && Math.abs(buf[end - 1]) < 1e-4) end -= 1;

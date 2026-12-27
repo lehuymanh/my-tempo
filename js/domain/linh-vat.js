@@ -1,22 +1,6 @@
 /**
- * Linh vật đi dạo (docs/ADR-008-linh-vat.md): danh sách con và nhạc (từ danh-sach.json), chuẩn hoá cài đặt, quy tắc "Ẩn tới ngày mai" và
- * hình học thuần (chọn mép, chọn chỗ đậu, bước vật lý). Không đụng DOM, không đọc giờ máy: chạy được trong Node (test) và
- * trình duyệt. Phần vẽ, kéo thả, menu nằm ở js/features/linh-vat.js (TA.linhVatUI).
- *
- *   TA.linhVat.CON / NHAC / CO                     danh sách con, nhạc, ba cỡ (px)
- *   TA.linhVat.macDinh()                           { bat: true, con: 'ket', co: 116, keu: true, anToi: '' }
- *   TA.linhVat.sach(raw)                           đưa cài đặt về giá trị hợp lệ (giữ giá trị đúng)
- *   TA.linhVat.anToiNgayMai(today?)                ngày mai theo ngày của Nhịp (YYYY-MM-DD)
- *   TA.linhVat.dangAn(cai, today?)                 true khi còn trong thời gian "Ẩn tới ngày mai"
- *   TA.linhVat.mepDuoi(meps, x, y)                 mép gần nhất bên dưới (x, y)
- *   TA.linhVat.chonCho(meps, p, rng, duocPhep)     chỗ đậu mới để nhảy tới (null nếu không có)
- *   TA.linhVat.chonChoTrong(meps, p, duocPhep)     chỗ trống gần nhất (con vật đang đứng đè lên nút thì dời tới đó)
- *   TA.linhVat.lechKhoiNut(p, c, r)                đè lên hình chữ nhật nút r thì trả { x } sát bên trái nút (nút tra từ), không thì null
- *   TA.linhVat.nhay(tu, den, g?)                   vận tốc đầu để nhảy theo đường cong tới một mép khác
- *   TA.linhVat.buocBay(p, dt, o)                   một bước vật lý (rơi, nhảy) và có chạm mép chưa
- *
- * Mép (mep): { x1, x2, y, el?, san? } toạ độ khung nhìn (viewport); `san` là mép dưới cùng, `el` là thẻ thật của trang.
- * Linh vật không có điểm thưởng, huy hiệu hay lời trách: không có hàm nào ở đây đếm hay đo việc học.
+ * Linh vật đi dạo (docs/ADR-008-linh-vat.md): dữ liệu chung từ danh-sach.json, cài đặt chuẩn hoá,
+ * 5 hành động và hình học thuần (chọn mép, chỗ đậu, bước vật lý). Không đụng DOM hay dữ liệu học.
  */
 (function (TA) {
   'use strict';
@@ -44,12 +28,20 @@
   /** Dáng của hình (data-s trên <svg class="thu">): đứng, reo, ngủ, báo lại, ăn mừng; ba dáng đi dạo: nhảy, bị nhấc, đáp. */
   const DANG = Object.freeze(['idle', 'ring', 'sleep', 'snooze', 'cheer', 'hop', 'held', 'land']);
 
-  /** Năm nhỏ nhất của "Ẩn tới ngày mai": cùng giá trị ở js/core/store.js (anToi). */
-  const NAM_MIN = 1970;
+  /** 5 hành động dùng chung cho mọi linh vật (vẽ tay và con tạo bằng tools/linh-vat.mjs). */
+  const HANH_DONG = Object.freeze([
+    Object.freeze({ id: 'dao', ten: 'Đi dạo & nhảy', moTa: 'Đi bước ngắn hoặc nhảy sang thẻ khác.' }),
+    Object.freeze({ id: 'bieu-dien', ten: 'Biểu diễn', moTa: 'Dáng biểu diễn cùng đạo cụ và nhịp nhún.' }),
+    Object.freeze({ id: 'mung', ten: 'Ăn mừng', moTa: 'Bật nhảy vui với tia lấp lánh.' }),
+    Object.freeze({ id: 'dua', ten: 'Đùa nghịch', moTa: 'Nhún đôi, ngó nghiêng rồi xoay tinh nghịch.' }),
+    Object.freeze({ id: 'ngu', ten: 'Ngủ trưa', moTa: 'Ngủ gật rồi cuộn tròn thở nhẹ.' }),
+  ]);
+
+  const NAM_MIN = 1970; // khớp js/core/store.js: Date.UTC đổi năm 0..99 thành 1900..1999
   const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
   const conOf = (ma) => CON.find((c) => c.ma === ma) || null;
   const nhacOf = (ma) => NHAC.find((n) => n.ma === ma) || null;
-  /** Tên tệp tiếng (trong assets/linh-vat/keu/) cho một con, hoặc cho tiếng phụ ('nhac', 'dap'). */
+  const hanhDongOf = (id) => HANH_DONG.find((a) => a.id === id) || null;
   const tiengTep = (ten) => { const c = conOf(ten); return c && c.keu ? c.keu : `keu-${ten}.mp3`; };
 
   function macDinh() {
@@ -193,10 +185,15 @@
     return m.x1 + 30 + Math.min(1, Math.max(0, t)) * room;
   }
 
-  /**
-   * Việc kế tiếp khi đang rảnh, theo r ∈ [0,1): đi bộ (44 %) · nhảy sang mép khác (34 %, chỉ khi có mép khác) · đứng nghỉ (12 %)
-   * · ăn mừng (6 %) · ngủ gật (4 %).
-   */
+  /** Chọn 1 trong 5 hành động theo r ∈ [0,1): dao 42% · bieu-dien 18% · mung 14% · dua 16% · ngu 10%. */
+  function chonHanhDong(r, coMepKhac) {
+    if (r < 0.42) return 'dao';
+    if (r < 0.6) return 'bieu-dien';
+    if (r < 0.74) return 'mung';
+    if (r < 0.9) return 'dua';
+    return 'ngu';
+  }
+
   function chonViec(r, coMepKhac) {
     if (r < 0.44) return 'di';
     if (r < 0.78 && coMepKhac) return 'nhay';
@@ -265,8 +262,10 @@
   }
 
   TA.linhVat = {
-    CO, CO_LIST, CHAN, HEP, GRAVITY, CON, NHAC, TIENG_PHU, DANG, conOf, nhacOf, tiengTep,
+    CO, CO_LIST, CHAN, HEP, GRAVITY, CON, NHAC, TIENG_PHU, DANG, HANH_DONG,
+    conOf, nhacOf, hanhDongOf, tiengTep,
     macDinh, sach, anToiNgayMai, dangAn, dangHien, coThuc, cheDo,
-    mepDuoi, chonCho, chonChoTrong, lechKhoiNut, diemTrongMep, diemDi, chonViec, nhay, buocBay, kepToaDo, sachViTri, menuMuc,
+    mepDuoi, chonCho, chonChoTrong, lechKhoiNut, diemTrongMep, diemDi,
+    chonViec, chonHanhDong, nhay, buocBay, kepToaDo, sachViTri, menuMuc,
   };
 })(window.TA);
