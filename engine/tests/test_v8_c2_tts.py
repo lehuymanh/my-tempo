@@ -1,15 +1,12 @@
-"""Nhịp 1 Chặng 2 v8: bộ test ĐỎ cho phần Python của "Phát âm Từ vựng".
+"""Kiểm thử Python cho phát âm từ vựng: Kokoro TTS, phonemize, check-word.
 
-- `tts/kokoro.py`: cache SHA-256 theo `(variant, voice_id)` (đổi US <-> UK không băm lại ONNX),
-  cache bị xoá khi `unload()` / `delete_model()`, session factory đặt `intra_op_num_threads`,
-  `_download_worker` làm ấm model sau khi tải (an toàn khi lỗi).
+- `tts/kokoro.py`: cache SHA-256 theo `(variant, voice_id)` (đổi US <-> UK không băm lại ONNX;
+  giữ cache qua `unload()`, xác minh lại khi tệp đổi hoặc sau `delete_model()`), session factory
+  đặt `intra_op_num_threads`, `_download_worker` làm ấm model sau khi tải (an toàn khi lỗi).
 - `tts/phonemize.py`: số thứ tự >= 21 và chữ hoa (`21st`, `3RD`), viết tắt (`KPI`, `FAQ`...).
 - `POST /api/pronunciation/check-word` (multipart: `word` + `audio` WAV 16 kHz mono):
   engine key / Origin, kiểm tra đầu vào, trần 413, kết quả theo từng âm vị khi có model 5-PA,
   `status: "phoneme_model_missing"` khi chưa có model. 0 gọi mạng ngoài.
-
-Hợp đồng bộ máy âm vị trong test: `app.state.analysis.analyzer.phones` (và/hoặc `app.state.phones`)
-là một `PhoneEngine` (hoặc đối tượng có `available()`, `problem`, `logits(audio)`).
 """
 
 from __future__ import annotations
@@ -481,9 +478,7 @@ def test_check_word_without_the_phone_model_still_answers_offline(
     assert not no_network
 
 
-def test_check_word_safe_ipa_short_wav_and_multiword(
-    tmp_path: Path, no_network: list[str]
-) -> None:
+def test_check_word_safe_ipa_short_wav_and_multiword(tmp_path: Path, no_network: list[str]) -> None:
     # Non-ARPAbet heard symbol (e.g. "ɾ") must not raise KeyError / HTTP 500.
     phones = _FakePhoneEngine([("ɾ", 3), ("ɪ", 3), ("ŋ", 3), ("k", 3)])
     client = _client(_config(tmp_path), phones)

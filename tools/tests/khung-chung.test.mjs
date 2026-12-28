@@ -1,8 +1,5 @@
 /**
- * khung-chung: lưới giữ tiêu điểm (js/core/focus-keep.js) và các điểm bố cục đo bằng trình duyệt thật.
- *  - giao-dien-9: Tab ra khỏi cuối trang không bị kéo ngược vào khung đề.
- *  - danh-moc-6: bấm chuột vào nút rồi nút mất đi thì tiêu điểm KHÔNG nhảy sang nút cùng khoá (Space sau đó không bấm nhầm).
- *  - Các ca cũ: bàn phím bấm nút rồi trang vẽ lại thì tiêu điểm về đúng nút, hoặc khung gần nhất.
+ * Lưới giữ tiêu điểm (focus-keep.js) và bố cục chung trên trình duyệt thật (Tab cuối trang, không nhảy tiêu điểm khi bấm chuột).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

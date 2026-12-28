@@ -1,19 +1,5 @@
-"""Kiểm chứng giao diện mặc định của Nhịp bằng Playwright 1-shot (engine/.venv).
-
-Chạy nhanh & tiết kiệm token gấp ~6–30x so với CLI tương tác từng bước:
-  engine/.venv/Scripts/python.exe tools/ui-smoke.py
-  engine/.venv/Scripts/python.exe tools/ui-smoke.py --file-mode
-  engine/.venv/Scripts/python.exe tools/ui-smoke.py --routes "#/,#/progress,#/vocab,#/mistakes" --file-mode
-
-Khởi động tạm `node tools/server.mjs --data .tmp/ui-smoke-data --port <port>` (trừ khi truyền --url),
-quét ma trận 12+1 màn hình (+ Zoom 150% và 200% trên 1366x768) x sáng/tối x 3 mức motion (full, subtle, off) kiểm:
-  - 0 lỗi console / pageerror / HTTP >= 400
-  - 0 tràn ngang (scrollWidth <= innerWidth)
-  - CLS < 0.05 trên từng route (PerformanceObserver layout-shift, bỏ qua hadRecentInput)
-  - 0 yêu cầu mạng ngoài dự kiến (ngoài Google Fonts trong index.html)
-  - tuỳ chọn kiểm thêm chế độ mở trực tiếp file:// (--file-mode)
-và in một dòng JSON gọn duy nhất; tự tắt server và dọn dữ liệu tạm trong finally.
-"""
+"""Kiểm nhanh giao diện qua Playwright 1-shot (console/pageerror/HTTP, tràn ngang, CLS < 0.05, mạng lạ, file://); in 1 dòng JSON.
+Dùng: engine/.venv/Scripts/python.exe tools/ui-smoke.py [--url URL] [--routes ...] [--file-mode]."""
 
 from __future__ import annotations
 

@@ -1,17 +1,5 @@
-"""Bấm MỌI nút, liên kết, ô nhập của các màn hình đã khai trong một tệp JSON và ghi lại nút nào chết, nút nào gây lỗi.
-
-  engine/.venv/Scripts/python.exe tools/nut-bam-e2e.py --man-hinh <tệp.json> --ra .tmp/nut-bam
-      [--goi <thư mục Nhịp>] [--du-lieu <thư mục dữ liệu mẫu>] [--rong 1366x768] [--nen light|dark]
-      [--mang co|mat-internet] [--tho 4] [--cap 1] [--chi <mã,mã>]
-  engine/.venv/Scripts/python.exe tools/nut-bam-e2e.py --tu-kiem
-
-Mỗi màn hình: { "ma", "mang", "dia_chi", "buoc": [mã JavaScript chạy trước khi quét], "cap": 3 }. Mỗi lần bấm mở một phiên trình duyệt mới
-trên dữ liệu sạch (chép từ --du-lieu; không có thì trống), nên nút trước không làm bẩn nút sau. Phần hiện ra sau khi bấm (hộp thoại, menu,
-bước kế trên cùng địa chỉ) được quét tiếp tới "cap" tầng. Không bấm: nút gọi YouTube, cài công cụ, chấm bằng Claude (KHONG_BAM), liên kết ra ngoài.
-
-"Có phản hồi" là khi có ít nhất một thay đổi KHÔNG tự xảy ra lúc đứng yên: trang, địa chỉ, tiêu điểm, yêu cầu mạng, âm thanh, chép, tải tệp, hộp chọn tệp.
-Ghi <ra>/nut.json (mỗi nút một bản ghi) và <ra>/anh/. Không nằm trong npm run check. Trình duyệt: biến NHIP_E2E_CHROMIUM như tools/ui-smoke.py.
-"""
+"""Quét và bấm thử mọi nút, liên kết, ô nhập theo cấu hình màn hình JSON (bỏ qua KHONG_BAM); ghi <ra>/nut.json và <ra>/anh/.
+Dùng: engine/.venv/Scripts/python.exe tools/nut-bam-e2e.py --man-hinh <tệp.json> --ra .tmp/nut-bam [--goi|--du-lieu|--rong|--nen|--mang|--tho|--cap|--chi] | --tu-kiem."""
 
 from __future__ import annotations
 

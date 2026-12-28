@@ -22,7 +22,7 @@ from toeic_grader.exams.timings import QUESTIONS, STANDARD
 MAX_SUMMARY_POINTS = 3  # overall_strengths / top_priorities (SPEC 11)
 MAX_ALTERNATIVE_PHRASES = 3
 
-# P6.3: a model answer must fit the response time. Planned at about 118 words a minute (CEFR B2
+# A model answer must fit the response time. Planned at about 118 words a minute (CEFR B2
 # learners, research average) with a second or two to spare; the maximum allows a faster
 # speaker (about 135-140 words a minute). Keys are the response time in seconds:
 # (target low, target high, maximum).
@@ -249,7 +249,7 @@ def _score_errors(q: int, task: str, scores: list[Any]) -> list[str]:
 def validate_writing_grade(
     q: int, task: str, max_score: int, grade: Any, answer: str | None = None
 ) -> list[str]:
-    """Problems with a TOEIC Writing grade for question `q` (PLAN_WRITING §3.4).
+    """Problems with a TOEIC Writing grade for question `q`.
 
     `answer`: the learner's text; with it every quote must come from it (the app highlights
     the quote in the answer)."""

@@ -1,15 +1,4 @@
-/**
- * Báo thức học (docs/ADR-009-bao-thuc.md): mục Cài đặt "Báo thức học" (#/settings#bao-thuc), tin trạng thái gửi cho máy chủ
- * (/api/alarm/today: đang bận, đang học, học đủ) và hai dòng nhắc ở trang Hôm nay.
- *
- *   TA.alarm.section()              → HTML mục Cài đặt (settings.js gọi khi vẽ trang)
- *   TA.alarm.mount(root, ctx)       → gắn sự kiện, đọc cấu hình từ máy chủ (settings.js gọi trong mount)
- *   TA.alarm.h                      → hàm thuần để kiểm thử (whenText, logText, suggestTime, pairTune, …)
- *
- * Đổi là lưu ngay, gom các lần đổi trong 0,8 giây (không dùng saveForm). Lịch Windows là của từng máy nên cấu hình nằm ở
- * du-lieu/.alarm.json do máy chủ giữ, không vào state.settings. Mở bằng file:// hoặc không phải Windows thì mục chỉ có một câu.
- * Trang chỉ gửi tin cho máy chủ khi báo thức đang bật: không bật thì không có gì rời trang.
- */
+/** Báo thức học (#/settings#bao-thuc): lưu ngay ở máy chủ (du-lieu/.alarm.json), gửi trạng thái /api/alarm/today khi đang bật. */
 (function (TA) {
   'use strict';
 
@@ -106,8 +95,9 @@
 
   // ---------- Trạng thái ----------
   const isServer = () => !!(TA.storage && TA.storage.mode === 'server') && typeof fetch === 'function';
+  const MAX_FLUSH_RETRIES = 4;
   const S = {
-    info: null, patch: {}, timer: 0, inflight: null, again: false, taskBusy: false, netError: '',
+    info: null, patch: {}, timer: 0, inflight: null, again: false, taskBusy: false, failCount: 0, netError: '',
     el: null, ctx: null, loading: null, testing: false, testNote: '', ask: false, heard: '', askTimer: 0,
     audio: null, audioTimer: 0, playing: false, armed: false,
   };
@@ -147,6 +137,7 @@
   const TASK_KEYS = ['on', 'times', 'days'];
   function queue(patch, { now = false } = {}) {
     Object.assign(S.patch, patch);
+    S.failCount = 0;
     if (S.timer) clearTimeout(S.timer);
     S.timer = 0;
     if (TASK_KEYS.some((k) => k in patch)) S.taskBusy = true;
@@ -160,21 +151,30 @@
     const sent = S.patch;
     S.patch = {};
     S.again = false;
+    let failed = false;
     S.inflight = call('/api/alarm', sent);
     try {
       const j = await S.inflight;
       S.netError = '';
+      S.failCount = 0;
       const keep = { ...S.patch };
       setInfo(j);
       S.patch = keep;
     } catch (e) {
+      failed = true;
+      S.failCount += 1;
       S.netError = e.message;
       S.patch = { ...sent, ...S.patch };
       S.taskBusy = false;
     } finally {
       S.inflight = null;
     }
-    if (S.again || Object.keys(S.patch).length) { S.again = false; if (!S.timer) S.timer = setTimeout(flush, 50); } else S.taskBusy = false;
+    const more = S.again || Object.keys(S.patch).length;
+    S.again = false;
+    if (more && (!failed || S.failCount <= MAX_FLUSH_RETRIES)) {
+      const wait = failed ? Math.min(8000, 500 * (2 ** (S.failCount - 1))) : 50;
+      if (!S.timer) S.timer = setTimeout(flush, wait);
+    } else if (!more) S.taskBusy = false;
     if (S.el && S.el.isConnected) { syncControls(); paintStatus(); paintRecent(); }
   }
 
@@ -655,12 +655,14 @@
     function wrapGlobals() {
       if (R.wrapped || typeof HTMLMediaElement === 'undefined') return;
       R.wrapped = true;
-      // Âm thanh tạo bằng new Audio() không nằm trong trang nên không có sự kiện nổi lên document: bắt ở play()
+      // new Audio() ngoài DOM không bubble sự kiện lên document nên bắt tại play().
       const orig = HTMLMediaElement.prototype.play;
+      const boundMedia = new WeakSet();
       HTMLMediaElement.prototype.play = function play(...args) {
         try {
-          if (!R.media.has(this)) {
-            R.media.add(this);
+          R.media.add(this);
+          if (!boundMedia.has(this)) {
+            boundMedia.add(this);
             const done = () => { R.media.delete(this); evaluate(); };
             this.addEventListener('pause', done);
             this.addEventListener('ended', done);

@@ -1,4 +1,4 @@
-"""`toeic-speaking` MCP server (SPEC 8, PLAN_PHASE_3).
+"""`toeic-speaking` MCP server.
 
 Stateless: every tool takes `session_id`, `learner_id` or `exam_id`. It reads and writes the same
 SQLite database and data folder as the web app. Heavy libraries (faster-whisper, librosa, numpy,
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import math
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from importlib import resources
@@ -32,7 +33,7 @@ from pydantic import BaseModel, Field, WithJsonSchema
 from toeic_grader import __version__
 from toeic_grader.config import AppConfig
 from toeic_grader.exams import registry
-from toeic_grader.exams.common import ExamError, ValidationReport, load_schema
+from toeic_grader.exams.common import ExamError, ValidationReport, load_schema, safe_child
 from toeic_grader.exams.timings import QUESTIONS, STANDARD
 from toeic_grader.exams.writing import SPEC as WRITING_SPEC
 from toeic_grader.grading.report import render_report
@@ -660,7 +661,7 @@ def build_server(config: AppConfig) -> MCPServer:
             raise ToolError(str(exc)) from exc
         return SummarySaved(**res)
 
-    # --- TOEIC Writing (docs/luu-tru/PLAN_WRITING.md W3) ------------------------------------------
+    # --- TOEIC Writing -------------------------------------------------------------------------
 
     def writing_or_error(session_id: str) -> dict[str, Any]:
         try:
@@ -842,26 +843,87 @@ def build_server(config: AppConfig) -> MCPServer:
         of a page. Copy the test's English text exactly. Returns what is still wrong (saved
         anyway); ready=true means the learner can take the test."""
         from toeic_grader.exams import manage, writing_import  # numpy: keep startup light
+        from toeic_grader.exams.split_exam import encode_png
 
         entry = writing_exam(exam_id)
         if manage.is_builtin(entry):
             raise ToolError("This is the app's built-in sample test; it cannot be changed.")
         pictures: dict[str, str] = {}
-        fixed = []
+        fixed: list[dict[str, Any]] = []
+        pending: list[tuple[int, str, list[float]]] = []
         try:
-            for item in items:
-                image = item.get("image") if isinstance(item, dict) else None
-                if isinstance(image, dict):
-                    q = int(item.get("q", 0))
-                    crop = [float(v) for v in image.get("crop") or [0, 0, 1, 1]]
-                    name = writing_import.crop_picture(
-                        entry.folder, q, str(image.get("source", "")), crop
-                    )
-                    item = {**item, "image": name}
-                    pictures[f"Q{q}"] = name
-                fixed.append(item)
             old = writing_import.raw_pack(entry.folder)
-            report = writing_import.save_pack(entry.folder, {**old, "title": title, "items": fixed})
+            if not isinstance(items, list):
+                raise ValueError("items must be a list")
+            for idx, item in enumerate(items):
+                if not isinstance(item, dict):
+                    raise ValueError(f"item {idx + 1} must be an object")
+                image = item.get("image")
+                if isinstance(image, dict):
+                    raw_q = item.get("q")
+                    if (
+                        isinstance(raw_q, bool)
+                        or not isinstance(raw_q, int)
+                        or raw_q not in range(1, 6)
+                    ):
+                        raise ValueError(f"crop q must be 1-5, got {raw_q!r}")
+                    source = str(image.get("source", ""))
+                    src_path = safe_child(entry.folder, source)
+                    if src_path is None or not src_path.is_file():
+                        raise ExamError(f"Không có ảnh {source} trong đề")
+                    raw_crop = image.get("crop")
+                    crop = [float(v) for v in (raw_crop if raw_crop is not None else [0, 0, 1, 1])]
+                    if (
+                        len(crop) != 4
+                        or not all(math.isfinite(v) for v in crop)
+                        or not 0 <= crop[0] < crop[2] <= 1
+                        or not 0 <= crop[1] < crop[3] <= 1
+                    ):
+                        raise ExamError("crop phải là [trái, trên, phải, dưới], mỗi số từ 0 đến 1")
+                    name = f"q{raw_q}.png"
+                    pending.append((raw_q, source, crop))
+                    item = {**item, "image": name}
+                    pictures[f"Q{raw_q}"] = name
+                fixed.append(item)
+
+            # Decode and encode every crop before modifying any q*.png on disk.
+            import numpy as np
+
+            rendered: list[tuple[Path, bytes]] = []
+            for q, source, box in pending:
+                src_path = safe_child(entry.folder, source)
+                assert src_path is not None
+                rgb = writing_import.read_rgb(src_path)
+                h, w, _ = rgb.shape
+                part = rgb[
+                    int(box[1] * h) : max(int(box[3] * h), int(box[1] * h) + 1),
+                    int(box[0] * w) : max(int(box[2] * w), int(box[0] * w) + 1),
+                ]
+                png = encode_png(np.ascontiguousarray(part))
+                if (
+                    len(png) > writing_import.MAX_FILE_BYTES
+                    or writing_import.image_ext(png) != "png"
+                ):
+                    raise ExamError("Ảnh phải là PNG và nhỏ hơn 25 MB")
+                rendered.append((entry.folder / f"q{q}.png", png))
+
+            backups: dict[Path, bytes | None] = {}
+            try:
+                for path, png in rendered:
+                    if path not in backups:
+                        backups[path] = path.read_bytes() if path.is_file() else None
+                    path.write_bytes(png)
+                report = writing_import.save_pack(
+                    entry.folder, {**old, "title": title, "items": fixed}
+                )
+            except Exception:
+                for path, orig in backups.items():
+                    with contextlib.suppress(OSError):
+                        if orig is None:
+                            path.unlink(missing_ok=True)
+                        else:
+                            path.write_bytes(orig)
+                raise
         except (ExamError, ValueError, TypeError) as exc:
             raise ToolError(f"Nothing saved: {exc}") from exc
         return WritingExamSaved(
@@ -875,7 +937,7 @@ def build_server(config: AppConfig) -> MCPServer:
         rows = grades.learner_history(learner_id, limit)
         return LearnerHistory(learner_id=learner_id, sessions=[HistoryRow(**r) for r in rows])
 
-    # --- video exam tools (PLAN_PHASE_3 §8, decision B) ----------------------------------
+    # --- video exam tools ------------------------------------------------------------------
 
     def video_entry(exam_id: str) -> registry.ExamEntry:
         try:
@@ -1012,14 +1074,14 @@ def build_server(config: AppConfig) -> MCPServer:
         written on an error. A video that already has marks is replaced only with replace=true,
         and then prompt texts, images and teacher-review segments already saved are kept."""
         from toeic_grader.exams.auto_apply import check_and_save, countdown_adjustments
-        from toeic_grader.exams.timing import timing_lock, timing_path_for
+        from toeic_grader.exams.timing import timing_file_lock, timing_path_for
 
         entry = video_entry(exam_id)
         video = entry.video
         assert video is not None
         path = timing_path_for(video)
-        # One read-modify-write: a rename or auto split that lands in between must not be lost
-        with timing_lock:
+        # One read-modify-write across processes so concurrent saves are not lost.
+        with timing_file_lock(path):
             old: dict[str, Any] = {}
             if path.is_file():
                 if not replace:
@@ -1072,15 +1134,21 @@ def build_server(config: AppConfig) -> MCPServer:
         """Write prompt texts for one question of a video exam: reference_text (Q1-2 passage),
         question_text, context (Q5-7), document_text (Q8), sample_answer_text. Copy on-screen
         text verbatim; only the given keys change; an empty string removes a key."""
-        from toeic_grader.exams.timing import timing_lock, validate_timing_data, write_timing
+        from toeic_grader.exams.timing import (
+            timing_file_lock,
+            timing_path_for,
+            validate_timing_data,
+            write_timing,
+        )
 
         check_q(q)
         bad = [k for k in text if k not in TEXT_KEYS]
         if bad:
             raise ToolError(f"Unknown text keys {bad}; allowed: {list(TEXT_KEYS)}")
         entry = video_entry(exam_id)
-        # One read-modify-write: a rename or auto split that lands in between must not be lost
-        with timing_lock:
+        assert entry.video is not None
+        # One read-modify-write across processes so concurrent saves are not lost.
+        with timing_file_lock(timing_path_for(entry.video)):
             data = timing_data(entry)
             item = next((i for i in data["items"] if int(i["q"]) == q), None)
             if item is None:

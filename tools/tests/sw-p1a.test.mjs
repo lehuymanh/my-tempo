@@ -1,20 +1,4 @@
-/**
- * Bộ kiểm thử Chặng P1a (G5c + G5d) — Phòng luyện Speaking/Writing, Lịch sử,
- * Màn xem chấm điểm rubric, Chấm bài AI (Claude Code / MCP / API ẩn mặc định) & Cài đặt:
- *   - js/core/sw.js: keepalive + giữ nguyên lớp bảo mật (X-Nhip, same-origin, chặn header cấm);
- *   - js/domain/sw.js: countWords, writingSectionsFor, countdownPlan, parseQuestionsParam,
- *     formatTimer, formatDuration, highlightQuotes, normalizeAttempt, prompt chấm MCP;
- *   - js/features/sw-recorder.js: encodeWavBuffer/encodeWav (16 kHz mono 16-bit PCM),
- *     resampleTo16k, countCaptureGlitches, speechLevelDbfs, micError;
- *   - Đăng ký trang & tab: sw-speaking-practice, sw-writing-practice (focus=true),
- *     sw-review, sw-writing-review, tab 'attempts' (order 20);
- *   - js/features/sw-attempts.js: mergeAttempts, filterAttempts, groupAttemptsByExam,
- *     examFilterOptions, attemptRoute;
- *   - js/features/sw-writing-practice.js: lưu/khôi phục/xoá nháp cục bộ + ctx.guard;
- *   - js/features/sw-grade.js + settings.js: API ẩn mặc định (Q7), bật/tắt lưu localStorage,
- *     giao diện cài đặt #noi-viet và #tro-ly;
- *   - Kiểm tra tĩnh bảo mật & Q4/Q6/Q7 trên toàn bộ tệp sw*.js và css/sw.css.
- */
+/** Kiểm thử phòng luyện Speaking/Writing, lịch sử bài làm, chấm điểm rubric, bộ ghi âm và cài đặt Nói & Viết. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -525,7 +509,7 @@ test('settings.js: chứa khe MCP toeic-speaking trong #tro-ly và mục #noi-vi
 });
 
 // ============================================================================
-// 8. Kiểm tra tĩnh bảo mật & quy chuẩn (Q4, Q6, Q7, không raw HTML, không lộ khoá)
+// 8. Kiểm tra tĩnh bảo mật & quy chuẩn (không raw HTML, không lộ khoá)
 // ============================================================================
 
 test('tĩnh (Q4, Q6, bảo mật): mọi tệp sw*.js không chứa YouTube, raw() hay khoá bí mật; phòng thi tĩnh', () => {
@@ -548,7 +532,7 @@ test('tĩnh (Q4, Q6, bảo mật): mọi tệp sw*.js không chứa YouTube, raw
     assert.doesNotMatch(src, /X-Engine-Key/i, `${rel} không được tự gửi X-Engine-Key từ trình duyệt`);
   }
 
-  // Q4: Phòng thi tĩnh không có animation entrance
+  // Phòng thi tĩnh không có animation entrance
   const swCss = fs.readFileSync(path.join(ROOT, 'css/sw.css'), 'utf8');
   assert.match(swCss, /\.page:has\(>\s*\.sw-room\)\s*\{[^}]*animation:\s*none;/);
 });

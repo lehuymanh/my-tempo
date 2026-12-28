@@ -1,19 +1,4 @@
-/**
- * Trang "Tạo đề thi thử" (#/mock/new): người học tự dựng một đề TOEIC đầy đủ cho phòng thi (#/exam), không cần
- * trợ lý. Bốn bước: 1 Thông tin (tên, ngày, nguồn, phần thi) · 2 Chọn tệp (kéo thả MP3 một hoặc nhiều, PDF đề in, ảnh) · 3 Đáp án
- * (dán khoá, xem lưới câu) · 4 Tạo đề → POST /api/mock (tools/lib/mock.mjs createMock: cùng lõi với `node tools/content.mjs mock new`).
- *
- * Phần thi: Cả đề, Chỉ Listening, Chỉ Reading, hoặc Mini test (100 câu, khoảng 60 phút); đề có cấu trúc riêng thì ghi dải câu (số câu của đề
- * gốc 200 câu, TA.exam.parseCau: một mã với `mock new --cau`) và số phút phần Reading.
- * Bảng đề tự soạn (CSV, XLSX theo mẫu docs/mau/de-thi.csv, Aiken, GIFT) thả ở bước 2 như các tệp khác: gửi vào hộp thư rồi POST /api/mock với
- * role "table" (máy chủ gọi importMock, cùng lõi với `mock import`); số câu, Part, đáp án, chữ đề theo bảng, nên phần thi và dải câu ở bước 1
- * không dùng. Máy chủ đọc thử (dryRun) ngay khi bảng gửi xong: số câu đọc được hoặc từng lỗi hiện dưới danh sách tệp.
- * Chỉ làm được khi mở bằng Nhip.cmd (máy chủ cục bộ ghi tệp, đóng gói đề); mở bằng index.html (file://) thì hiện thẻ giải thích và
- * dòng lệnh tương đương. Tệp gửi vào content/_inbox/<ngày>/ bằng TA.upload (tiến độ, huỷ, tệp lớn chia khúc) rồi API nhận theo
- * đường dẫn; `name` là tên gốc của người học (hộp thư thêm -2 khi trùng tên, mà tên quyết định cách xếp tệp nghe).
- * Xếp tệp nghe, ảnh theo tên bằng TA.exam.arrangeAudio / arrangeImages (cùng mã với máy chủ: bảng ở bước 2 là đúng thứ sẽ tạo);
- * xem trước ở bước 3, 4 là dryRun của chính API đó (một bộ đọc khoá duy nhất, ở máy chủ).
- */
+/** Trang "Tạo đề thi thử" (#/mock/new, chỉ máy chủ): 4 bước dựng đề qua POST /api/mock (hoặc role "table"), dùng chung sắp tệp và dryRun với CLI. */
 (function (TA) {
   'use strict';
 

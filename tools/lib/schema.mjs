@@ -1,9 +1,4 @@
-/**
- * Trình kiểm tra JSON Schema tối giản (tập con draft 2020-12), không phụ thuộc thư viện.
- * Hỗ trợ: type (kể cả mảng kiểu), required, properties, additionalProperties:false,
- * enum, pattern, minLength, maxLength, minimum, maximum, items, minItems, maxItems, uniqueItems.
- * Thông báo lỗi kèm cách sửa: giá trị được phép, dạng đúng, tên trường gần giống.
- */
+/** Trình kiểm JSON Schema tối giản (tập con draft 2020-12, không thư viện ngoài); lỗi kèm gợi ý trường gần giống. */
 
 const SCHEMA_HINT = 'xem content/schema/session.schema.json hoặc các mẫu trong content/examples/';
 
@@ -45,7 +40,8 @@ export function shape(s, depth = 0) {
         const req = s.required || [];
         if (depth > 1 || !req.length) return '{ … }';
         const more = Object.keys(s.properties || {}).length > req.length ? ', …' : '';
-        return `{ ${req.map((k) => `"${k}": ${shape((s.properties || {})[k], depth + 1)}`).join(', ')}${more} }`;
+        const props = s.properties || {};
+        return `{ ${req.map((k) => `"${k}": ${shape(Object.hasOwn(props, k) ? props[k] : undefined, depth + 1)}`).join(', ')}${more} }`;
       }
       case 'string': {
         const p = s.pattern && patternHint(s.pattern);
@@ -79,7 +75,7 @@ function distance(a, b) {
 }
 
 function suggest(key, allowed) {
-  if (ALIASES[key] && allowed.includes(ALIASES[key])) return ALIASES[key];
+  if (Object.hasOwn(ALIASES, key) && allowed.includes(ALIASES[key])) return ALIASES[key];
   const low = key.toLowerCase();
   let best = '', bestD = Infinity;
   for (const k of allowed) {
@@ -128,14 +124,16 @@ export function validate(schema, value, path = '') {
   }
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     for (const key of schema.required || []) {
-      if (!(key in value)) err(`thiếu trường bắt buộc "${key}"`);
+      if (!Object.hasOwn(value, key)) err(`thiếu trường bắt buộc "${key}"`);
     }
     const props = schema.properties || {};
     for (const [k, v] of Object.entries(value)) {
-      if (props[k]) errors.push(...validate(props[k], v, `${path}/${k}`));
+      if (Object.hasOwn(props, k)) errors.push(...validate(props[k], v, `${path}/${k}`));
       else if (schema.additionalProperties === false) {
         const s = suggest(k, Object.keys(props));
         err(`trường không hợp lệ "${k}"${s ? ` (có phải "${s}"?)` : ''}; ${SCHEMA_HINT}`);
+      } else if (k === '__proto__' || k === 'constructor' || k === 'prototype') {
+        err(`trường không được phép "${k}"`);
       }
     }
   }

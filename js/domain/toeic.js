@@ -1,8 +1,4 @@
-/**
- * Siêu dữ liệu đề TOEIC Listening & Reading (ETS, 2022 — Examinee Handbook).
- * 200 câu: Listening 100 câu (~45 phút), Reading 100 câu (75 phút).
- * Mỗi phần 5–495 điểm, bước 5; tổng 10–990.
- */
+/** Siêu dữ liệu đề TOEIC Listening & Reading (200 câu: L 100/~45p, R 100/75p; mỗi phần 5–495, tổng 10–990). */
 (function (TA) {
   'use strict';
 

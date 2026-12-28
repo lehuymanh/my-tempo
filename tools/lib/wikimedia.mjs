@@ -1,15 +1,6 @@
 /**
- * Truy cập mạng của lệnh audio, image, ipa và dict (ADR-003 quyết định 2 và 6; docs/luu-tru/ke-hoach-v3.md §A1): Wiktionary
- * (bản ghi phát âm, phiên âm, nghĩa), vi.wiktionary (nghĩa tiếng Việt), Datamuse (đồng nghĩa, collocation), Wikimedia
- * Commons (giấy phép, tác giả, tệp), Openverse (ảnh dự phòng). Không phụ thuộc thư viện.
- *
- * - Mọi yêu cầu đi qua MỘT hàm fetch tiêm được: createClient({ fetch }). Test dùng fetch giả, không bao giờ ra mạng.
- * - Header chỉ có User-Agent chung và Accept (requestHeaders). KHÔNG BAO GIỜ đưa email, tên người, tên máy hay dữ
- *   liệu cá nhân nào vào header, URL hay nội dung yêu cầu; tools/tests/media.test.mjs quét đoạn dựng header.
- * - Tối đa 10 yêu cầu/phút: hai yêu cầu cách nhau ≥ 6 giây; theo Retry-After; lỗi mạng thì ném NetError để lệnh
- *   dừng gọn và giữ phần đã tải.
- * - Chỉ gọi https tới ALLOWED_HOSTS; chuyển hướng cũng phải về các máy đó.
- * - Chỉ nhận giấy phép PD, CC0, CC BY, CC BY-SA (mọi phiên bản).
+ * Client HTTP HTTPS duy nhất cho Wiktionary, Wikimedia Commons, Openverse, Wikidata, Datamuse (không thư viện ngoài).
+ * Giới hạn ≥ 6s/yêu cầu (ALLOWED_HOSTS, cả redirect), User-Agent chung không chứa dữ liệu cá nhân, chỉ nhận PD/CC0/CC BY(-SA).
  */
 
 export const USER_AGENT = 'NhipToeic/1.0 (cong cu hoc ca nhan)';

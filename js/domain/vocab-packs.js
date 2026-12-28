@@ -1,8 +1,4 @@
-/**
- * Bộ từ theo sách của người học: dựng từ dữ liệu sách tự có trên máy (TA.visualDict), không đi kèm Nhịp.
- * Nhịp không phát hành danh sách từ nào trích từ sách (docs/ke-hoach.md, mục "Không làm").
- * Dữ liệu tĩnh không gọi mạng; IPA trống được bổ sung từ lõi `data/tu-dien-loi.js` (TA.dict).
- */
+/** Bộ từ dựng từ dữ liệu sách cục bộ của người học (TA.visualDict); bổ sung IPA trống từ TA.dict. */
 (function (TA) {
   'use strict';
 

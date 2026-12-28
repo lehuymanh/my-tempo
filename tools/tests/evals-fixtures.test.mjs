@@ -1,8 +1,5 @@
 /**
- * Fixture của eval S13 (video-phu-de) và S15 (dien-dict), sinh bởi tools/evals/make-fixtures-dictation.mjs và make-fixtures-dict.mjs:
- * sinh lại đúng từng byte, đúng hình dạng mà bộ chấm và README nêu (WAV im lặng 5 giây 16 kHz, SRT 12 cue có một cặp cue chồng lấn,
- * `_meta.json` đúng dạng trang "Gửi tài liệu" ghi), và buổi mẫu của S15 đúng giả định (20 từ đều có trong lõi từ điển offline).
- * Bản sao eval (tools/evals/grade.mjs setup) cố ý không có tools/evals/: các test này bỏ qua.
+ * Fixture eval S13 và S15: sinh tất định đúng định dạng (WAV 5 s, SRT 12 cue, _meta.json, buổi mẫu từ điển); bỏ qua nếu thiếu tools/evals/.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

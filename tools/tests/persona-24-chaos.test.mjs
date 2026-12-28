@@ -1,13 +1,4 @@
-/**
- * Bộ kiểm thử 24 Persona & Chaos (P01–P24):
- * - Mạng 3G / Offline / Outbox / 401 (P01–P04)
- * - Người lớn tuổi bấm đúp / thao tác lặp nhanh (P05–P07)
- * - Đa tab / Tranh chấp / visibilitychange / 409 (P08–P10)
- * - Mất điện / Tải lại trang / Backup nguyên tử (P11–P13)
- * - Bay sang Tây / Lùi ngày / Thang đo 0..1 (P14–P16)
- * - Dữ liệu cực đoan: Emoji surrogate pairs / 20k ký tự / 0-byte / XSS (P17–P20)
- * - Bảo mật: Symlink-Junction / Host-Origin / X-Nhip-Cookie / Path Traversal (P21–P24)
- */
+/** Bộ kiểm thử 24 kịch bản biên (mạng lỗi, bấm đúp, đa tab, mất điện, lùi ngày, dữ liệu lớn, bảo mật). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -236,6 +227,8 @@ test('P08 Persona mở 2 tab cùng lúc: server từ chối ghi sai bảng & /ap
     assert.ok(j2.rev > j1.rev, 'rev tăng đơn điệu giữa 2 tab');
     const st = await (await s.req('/api/state')).json();
     assert.equal(st.vocab.length, 2, 'cả 2 từ từ tab A và tab B đều được giữ');
+    const bad = await s.write('/api/tx', { client: 'tab-B', ops: [{ op: 'put', coll: 'bang_la', id: 'x', value: { id: 'x' } }] });
+    assert.ok(bad.status >= 400 && bad.status < 500, `server phải từ chối bảng lạ (nhận ${bad.status})`);
   } finally { await s.close(); }
 });
 
@@ -306,12 +299,24 @@ test('P12 Persona mất điện / ổ đầy khi sao lưu SQLite: giữ nguyên 
 
 test('P13 Persona rút điện khi đang ghi JSON: writeJSON ghi tệp tạm rồi đổi tên nguyên tử', () => {
   const dir = tmp('nhip-p13-');
+  const calls = [];
+  const origWrite = fs.writeFileSync;
+  const origRename = fs.renameSync;
+  fs.writeFileSync = function (f, ...a) { calls.push(['w', String(f)]); return origWrite.call(this, f, ...a); };
+  fs.renameSync = function (a, b) { calls.push(['r', String(a), String(b)]); return origRename.call(this, a, b); };
   try {
     const file = path.join(dir, 'state.json');
     writeJSON(file, { ok: true, count: 42 });
+    assert.ok(!calls.some((c) => c[0] === 'w' && c[1] === file), 'không ghi trực tiếp vào tệp đích');
+    const mv = calls.find((c) => c[0] === 'r' && c[2] === file);
+    assert.ok(mv && path.dirname(mv[1]) === dir, 'phải ghi tệp tạm cùng thư mục rồi đổi tên');
     assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { ok: true, count: 42 });
     assert.deepEqual(fs.readdirSync(dir), ['state.json']);
-  } finally { rm(dir); }
+  } finally {
+    fs.writeFileSync = origWrite;
+    fs.renameSync = origRename;
+    rm(dir);
+  }
 });
 
 // ---------- Bay sang Tây / Lùi ngày / Thang đo 0..1 (P14–P16) ----------
@@ -401,9 +406,11 @@ test('P20 Persona kẻ tấn công chèn XSS: TA.h.html và TA.markdown.render t
   ];
   for (const p of payloads) {
     const h = String(env.TA.h.html`<div title="${p}">${p}</div>`);
-    assert.doesNotMatch(h, /<script|<img\s+src=x|href="javascript:/i, `TA.h.html phải escape: ${p}`);
+    assert.doesNotMatch(h, /<script|<img\s+src=x|href="javascript:|" onmouseover=/i, `TA.h.html phải escape: ${p}`);
+    assert.doesNotMatch(h.replace(/="[^"]*"/g, '=""'), /<[^>]*\s+on\w+\s*=/i, `TA.h.html không được lọt thuộc tính sự kiện: ${p}`);
     const m = String(env.TA.markdown.render(p));
     assert.doesNotMatch(m, /<script|<img\s+src=x|href="javascript:/i, `TA.markdown.render phải vô hiệu hoá XSS: ${p}`);
+    assert.doesNotMatch(m.replace(/="[^"]*"/g, '=""'), /<[^>]*\s+on\w+\s*=/i, `TA.markdown.render không được lọt thuộc tính sự kiện: ${p}`);
   }
 });
 

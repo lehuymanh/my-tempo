@@ -1,8 +1,5 @@
 /**
- * POST /api/mock/fill (C3-11): dán chữ của đề (đề Part 3–7, lời đọc Part 1–2, lời thoại Part 3–4, đoạn văn Part 6–7) vào đề thi thử đã dựng.
- * Cùng lõi với `node tools/content.mjs mock fill` (tools/lib/mock.mjs fillMock); chỉ nhận CHỮ dán vào (không đọc tệp), không bao giờ ghi
- * đè chữ đã có, không bao giờ đụng đáp án. Qua đúng lớp bảo vệ của /api/mock: Host, Origin, cookie, X-Nhip, Content-Type JSON, trần cỡ thân.
- * Máy chủ tạm trên bản sao tạm của dự án, cổng ngẫu nhiên.
+ * POST /api/mock/fill: dán chữ đề/lời thoại/đoạn văn vào đề thi thử đã dựng, qua đủ lớp bảo vệ cục bộ (không ghi đè, không đổi đáp án).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

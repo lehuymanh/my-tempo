@@ -432,7 +432,7 @@ test('10. css/sw.css: sửa selector chết .sw-room, đóng băng chuyển đ�
   assert.ok(propOf(sw, '.sw-room', 'gap'), '.sw-room phải đặt gap');
   assert.equal(propOf(sw, '.sw-room--writing', 'max-width'), '1120px', '.sw-room--writing phải đặt max-width: 1120px');
 
-  // Q4: đóng băng animation & transition cho mọi phần tử con trong .sw-room
+  // Đóng băng animation & transition cho mọi phần tử con trong .sw-room
   assert.match(String(propOf(sw, '.sw-room *', 'animation') || ''), /^none\s*!important$/i, '.sw-room * phải đặt animation: none !important (Q4)');
   assert.match(String(propOf(sw, '.sw-room *', 'transition') || ''), /^none\s*!important$/i, '.sw-room * phải đặt transition: none !important (Q4)');
 

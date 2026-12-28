@@ -1,11 +1,4 @@
-/**
- * Màn xem lại & chấm điểm rubric Writing (#/sw/writing-review/:id):
- * - Tổng kết bài viết, nút nộp bổ sung nếu bài đóng dở giữa chừng, khoảng điểm 0–200,
- *   việc nên luyện nhất, điểm mạnh, kế hoạch 7 ngày.
- * - Khối chấm điểm TA.swGrade (Claude Code tự động, MCP toeic-speaking, Claude API nếu bật).
- * - Chi tiết từng câu 1–8: đề bài (tranh + 2 từ / email / câu luận), bài viết có tô sáng các đoạn trích lỗi an toàn qua TA.sw.highlightQuotes,
- *   số đo khách quan (số từ, số câu, từ cho sẵn, mục tiêu 300 từ), điểm rubric, nhận xét, bài đã sửa lỗi và bài mẫu.
- */
+/** Màn xem lại & chấm điểm rubric Writing (#/sw/writing-review/:id): tổng kết bài viết, TA.swGrade và chi tiết câu 1–8. */
 (function (TA) {
   'use strict';
 

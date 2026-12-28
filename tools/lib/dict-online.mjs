@@ -1,10 +1,4 @@
-/**
- * Tra trực tuyến cho khối "dict" (docs/luu-tru/ke-hoach-v3.md §A1): Wiktionary tiếng Anh, vi.wiktionary (50 trang một yêu cầu)
- * và Datamuse (đồng nghĩa, trái nghĩa, collocation có điểm) qua máy khách của tools/lib/wikimedia.mjs (danh sách máy chủ
- * cho phép, header chung không có dữ liệu cá nhân; chỉ gửi đúng từ tiếng Anh cần tra).
- * GỌI MẠNG: ứng dụng chỉ gọi khi người học bấm "Tra trực tuyến" hoặc bật trong Cài đặt; lệnh dict --online và công cụ MCP
- * online: true chỉ khi người học đồng ý.
- */
+/** Tra từ điển trực tuyến (Wiktionary EN/VI, Datamuse) qua client wikimedia.mjs; chỉ chạy khi người học đồng ý. */
 import path from 'node:path';
 import { wiktionaryPages, viWiktionaryPages, datamuseWords, createClient, fixtureFetch, NetError, DATAMUSE_KEY_PARAM } from './wikimedia.mjs';
 import { parseWiktionaryEntry, parseViWiktionary, fromDatamuse } from './dict.mjs';
@@ -14,12 +8,7 @@ import { ROOT } from './dict-core.mjs';
 /** Kết quả trực tuyến còn hạn bao lâu (ngày): quá hạn thì tra lại. */
 export const CACHE_DAYS = 180;
 
-/**
- * Tệp khoá API Datamuse của người học (docs/luu-tru/ke-hoach-v3.md mục 10, quyết định 10): du-lieu/.datamuse-key. Từ 1/1/2027 Datamuse bắt
- * buộc khoá; tới hết 2026 không cần (không có tệp thì không gửi khoá). Máy chủ Nhip.cmd đọc tệp trong thư mục dữ liệu của nó
- * (--data), lệnh dict và công cụ MCP đọc tệp ở đây (du-lieu/ của dự án). Tệp nằm trong du-lieu/ nên không đưa vào kho mã, không
- * vào gói Windows; agent không đọc tệp này, chỉ công cụ đọc và gửi khoá tới api.datamuse.com.
- */
+/** Tệp khoá API Datamuse của người học (du-lieu/.datamuse-key, chỉ đọc để gửi tới api.datamuse.com, không vào kho mã/gói). */
 export const DATAMUSE_KEY_FILE = path.join(ROOT, 'du-lieu', '.datamuse-key');
 const DATAMUSE_KEY_RE = /^[A-Za-z0-9._\x7e+/-]{8,200}={0,2}$/;
 const DATAMUSE_PARAM_RE = /^[A-Za-z][A-Za-z0-9_]{0,15}$/;

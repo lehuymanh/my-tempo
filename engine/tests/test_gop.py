@@ -1,4 +1,4 @@
-"""Phase 5-PA PA2: phone alignment, GOP, normal variants and flagging, on synthetic model output."""
+"""Phone alignment, GOP, normal variants and flagging, on synthetic model output."""
 
 from __future__ import annotations
 
@@ -146,7 +146,7 @@ def test_r_between_vowels_is_still_required():
 
 
 def test_failed_second_pass_keeps_the_first_alignment(monkeypatch):
-    """C4-05: when realigning with the chosen variants fails, the first pass still counts."""
+    """When realigning with the chosen variants fails, the first pass still counts."""
     real_viterbi, real_units = gop._viterbi, gop._units
     state = {"units_calls": 0, "second_pass_tried": False}
 

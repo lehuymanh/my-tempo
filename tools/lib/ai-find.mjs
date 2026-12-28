@@ -1,12 +1,6 @@
 /**
- * Nút "Nhờ AI tìm đề" (trang Gửi tài liệu, dành cho người chưa có tài liệu): Claude Code của người học tìm trên web và gợi ý đề
- * luyện. Nhịp chỉ đưa liên kết: không tải đề, không phát hành đề nào.
- *
- * - Claude chỉ có WebSearch: không đọc ghi tệp, không chạy lệnh, không có máy chủ MCP nào, không mở trang.
- * - Chỉ gửi phần muốn luyện và mức điểm, chọn từ danh sách cố định (NEEDS, LEVELS): không có chữ tự do, không có dữ liệu học.
- * - Kết quả do AI viết không được tin ngay, vetSuggestions kiểm lại bằng mã: liên kết phải có thật trong kết quả tìm kiếm; bản chép
- *   nhận ra được là của sách đang bán thì bỏ; "chính thức" chỉ khi đúng tên miền của đơn vị ra đề; trang chia sẻ tệp luôn là
- *   "chưa rõ nguồn". Đề sưu tầm không rõ bản quyền vẫn được gợi ý, có nhãn (quyết định của chủ dự án, docs/ke-hoach.md).
+ * Nút "Nhờ AI tìm đề": gọi Claude Code chỉ với WebSearch (không công cụ tệp/lệnh/MCP), chỉ gửi lựa chọn cố định (NEEDS, LEVELS).
+ * `vetSuggestions` kiểm lại URL, loại bản sao sách đang bán và gắn nhãn nguồn.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';

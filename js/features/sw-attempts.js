@@ -1,10 +1,4 @@
-/**
- * Tab Lịch sử bài làm Nói & Viết (#/sw?tab=attempts):
- * - Hợp nhất danh sách Speaking (GET /sessions) và Writing (GET /writing/sessions).
- * - Lọc theo loại (Speaking/Writing), trạng thái (Đã chấm / Chờ chấm / Đang phân tích / Đang làm), theo đề, tìm kiếm;
- *   hỗ trợ xem nhóm theo ngày (TA.sw.groupAttemptsByDay) hoặc nhóm theo đề.
- * - Nạp điểm rubric nền cho các lượt đã chấm mà không chặn vẽ lần đầu; xoá có xác nhận TA.ui.confirm.
- */
+/** Tab Lịch sử bài làm Nói & Viết (#/sw?tab=attempts): gộp Speaking/Writing, lọc, nhóm theo ngày/đề và nạp điểm nền. */
 (function (TA) {
   'use strict';
 
@@ -358,7 +352,7 @@
     // lượt đang nạp dở không gọi lại khi danh sách vẽ lại giữa chừng.
     const SCORE_BATCH = 15;
     const scoreInflight = new Set();
-    let scoreWarnShown = false; // P1-3: báo lỗi nạp điểm một lần mỗi lần gắn trang, không spam
+    let scoreWarnShown = false; // báo lỗi nạp điểm một lần mỗi lần gắn trang, không lặp.
     async function hydrateScores(list) {
       const graded = list.filter((a) => a.statusInfo.id === 'graded'
         && !scoreCache.has(scoreKey(a)) && !scoreInflight.has(scoreKey(a)));
@@ -387,7 +381,7 @@
               const badgeSlot = [...root.querySelectorAll('[data-sw-attempt-score]')].find((el) => el.dataset.swAttemptScore === key);
               if (badgeSlot) badgeSlot.innerHTML = String(renderScoreBadge(a, scoreObj));
             }
-          } catch { failedCount += 1; } finally { // P1-3: đếm lỗi thay vì nuốt im lặng
+          } catch { failedCount += 1; } finally { // đếm lỗi thay vì bỏ qua im lặng.
             scoreInflight.delete(key);
           }
         }));

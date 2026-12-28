@@ -1,13 +1,4 @@
-/**
- * Ảnh người học tự thêm cho từ vựng: thu nhỏ còn khoảng 320 px (WebP; trình duyệt không xuất được WebP thì JPEG)
- * bằng canvas, lưu trong IndexedDB (TA.storage.files); từ vựng chỉ giữ id tệp (item.imageFile).
- * Không bao giờ ghi dữ liệu ảnh vào state (localStorage).
- *
- *   await TA.media.setImage(itemId, file)   // thêm hoặc thay ảnh, xoá tệp cũ
- *   await TA.media.clearImage(itemId)
- *   TA.media.hydrate(root)                  // hiện img[data-file] (IndexedDB), ẩn img[data-media] tệp lỗi
- *   TA.media.bindPicker({ scope, zone, input, onFile })  // chọn tệp, kéo thả, dán Ctrl V
- */
+/** Ảnh người học tự thêm cho từ vựng (TA.media): thu nhỏ ~320 px lưu IndexedDB, state chỉ giữ item.imageFile. */
 (function (TA) {
   'use strict';
 

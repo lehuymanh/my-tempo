@@ -1,13 +1,7 @@
 #!/usr/bin/env node
 /**
- * npm run check: build (kiểm tra + ghi data/content.js) rồi chạy toàn bộ test, in gọn.
- * Dòng cuối luôn là tóm tắt build (số buổi, từ, bài, câu, lưu ý) và test (đạt, trượt, bỏ qua),
- * nên đọc phần cuối là đủ. Build lỗi thì không chạy test; test trượt thì in chi tiết phần trượt.
- * Bộ máy Nói & Viết (engine/, Python): chạy thêm pytest khi engine/ có thay đổi chưa commit, khi gõ
- * `npm run check -- --engine`, hoặc trên CI (biến CI); không thì dòng cuối ghi "engine: không đổi" (kế hoạch v4, G4).
- * Cùng lúc chạy ruff (lint + định dạng) của engine/: lỗi ruff làm check trượt như test trượt.
- * Bản cài (gói phát hành không kèm bài kiểm thử): chỉ build và kiểm tra nội dung.
- * Xem từng test: npm test. Mã thoát: 0 đạt · 1 không đạt.
+ * npm run check: build data/content.js rồi chạy test; thêm pytest + ruff cho engine/ khi đổi hoặc truyền --engine (hoặc trên CI).
+ * Mã thoát: 0 đạt · 1 không đạt.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -72,11 +66,7 @@ export function engineDecision({ hasEngine, force, changed, python }) {
 /** Lệnh uv cài nhóm dev (pytest, ruff) vào engine/.venv mà giữ nguyên gói đã có (--inexact: không gỡ yt-dlp của --extra youtube). */
 export const DEV_SYNC_ARGS = Object.freeze(['sync', '--locked', '--inexact', '--group', 'dev']);
 
-/**
- * engine/.venv cài bằng Cai-dat-Noi-Viet.cmd (uv sync --no-dev) không có pytest, ruff (F-06). hasDev: venv đã có cả hai;
- * uv: đường tới uv hoặc null. → { ok: true } (chạy luôn), { sync: true } (cài nhóm dev bằng uv rồi chạy) hoặc
- * { fail: true, note } (không tự cài được: hướng dẫn cài tay).
- */
+/** Venv cài qua uv sync --no-dev thiếu pytest/ruff; tự cài nhóm dev nếu có uv, ngược lại hướng dẫn cài tay. */
 export function devPlan({ hasDev, uv }) {
   if (hasDev) return { ok: true };
   if (uv) return { sync: true };

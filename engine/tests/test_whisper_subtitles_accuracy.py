@@ -1,4 +1,4 @@
-"""Red tests (Step 1) — Contract 3 (v2.7.1): Whisper dictation accuracy & subtitle pipeline.
+"""Whisper dictation accuracy and subtitle pipeline tests.
 
 Covers:
   - AsrEngine.transcribe() (Speaking) stays unchanged

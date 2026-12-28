@@ -1,5 +1,5 @@
 """Grading through the learner's Claude Code
-(docs/luu-tru/PLAN_0_8_AUTOGRADE_DUOLINGO.md A3), with a
+(with a
 fake `claude` CLI (tests/fake_claude.py): no network and no Claude plan used."""
 
 from __future__ import annotations
@@ -94,7 +94,7 @@ def _failed_job(config, log, monkeypatch, mode: str) -> dict:
 
 
 def test_running_out_of_time_is_named(config, log, monkeypatch):
-    """C4-11: a run cut off by the time limit says so, not just "stopped half way"."""
+    """A run cut off by the time limit says so, not just "stopped half way"."""
     monkeypatch.setattr(claude_code, "TIMEOUT_S", 1)
     error = _failed_job(config, log, monkeypatch, "hang")["error"]
     assert "quá thời gian" in error and "Đã lưu 0/2 câu" in error

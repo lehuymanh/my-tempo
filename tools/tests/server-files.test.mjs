@@ -1,11 +1,4 @@
-/**
- * Máy chủ cục bộ: tệp lớn theo luồng (tools/server.mjs, tools/lib/stream.mjs; docs/luu-tru/ke-hoach-v3.md §2.1).
- * Range cho tệp tĩnh và /api/files/:id (206 đầu, cuối, hậu tố; 416; HEAD; nhiều vùng → 200); tải lên không đệm
- * (ghi dần ra đĩa, SHA-256 khớp, RSS không phình, tệp tạm không bao giờ được liệt kê); tải lên chia khúc kiểu tus (tạo,
- * PATCH, HEAD, 409, finish vào kho tệp hoặc hộp thư, huỷ, tối đa 2 phiên cùng nhận, dọn phiên cũ); trần 413, ổ đầy 507;
- * bảo vệ như mọi API ghi. TA.upload (js/core/upload.js) chạy trong vm với XMLHttpRequest giả nối vào máy chủ thật:
- * gửi một lần, chia khúc 16 MB, tiếp tục sau khi đứt mạng, huỷ. Trang "Gửi tài liệu" vẽ được ở cả hai cách mở.
- */
+/** Kiểm thử máy chủ tệp lớn theo luồng: Range 206/416, tải lên không đệm, tải chia khúc, trần 413 và TA.upload. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

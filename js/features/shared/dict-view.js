@@ -1,17 +1,4 @@
-/**
- * Giao diện từ điển. Chỉ trả SafeHTML; panel từ (js/features/shared/forms.js) gắn sự kiện.
- *  - results(r): thẻ kết quả "Tra từ điển" dưới ô "Từ": nghĩa theo từ loại (chọn một nghĩa để điền từ loại và nghĩa), dạng
- *    từ, họ từ, đồng nghĩa, trái nghĩa, "Đi với" (cụm từ hay đi kèm, có thanh điểm), ví dụ ("Dùng ví dụ này"), mức độ, phiên
- *    âm đối chiếu; nút "Tra trực tuyến" khi mở bằng Nhip.cmd; nút "Merriam-Webster" (js/features/mw.js).
- *  - block(card): khối "Từ điển" ở chi tiết từ, đọc card.dict; mỗi mục có nhãn nguồn; kèm hàng nút "Merriam-Webster" cho từ đó
- *    (chưa có card.dict thì chỉ có hàng này).
- *  - ipaBadge(check): huy hiệu kiểm chéo phiên âm cạnh ô "Phiên âm": đã kiểm chéo (xanh), một nguồn (xám), xem lại (vàng,
- *    kèm lý do).
- *  - senseOf(s), planSense(s, cur, auto): hai hàm thuần cho việc chọn nghĩa (forms.js gọi, không đụng trang). Lõi trên máy
- *    chỉ có nghĩa tiếng Anh (WordNet): nghĩa chỉ có tiếng Anh mang nhãn "tiếng Anh" trong danh sách, và khi chọn thì chỉ điền
- *    vào ô "Nghĩa" đang trống, không bao giờ thay chữ đã có.
- * Chữ của từ điển chỉ đi qua html`` (tự escape). Giấy phép từng nguồn: trang Nguồn (#/nguon), data/tu-dien-loi.NOTICE.md.
- */
+/** Giao diện từ điển (TA.dictView, chỉ trả SafeHTML): results, block, ipaBadge, senseOf, planSense; chữ luôn escape qua html``. */
 (function (TA) {
   'use strict';
 
@@ -75,11 +62,7 @@
     </div>`;
   }
 
-  /**
-   * Định nghĩa học tập có cấu trúc chuẩn TOEIC (data/tu-dien-hoc-tap.js):
-   * gom chặt Từ loại → Nhãn lĩnh vực → Nghĩa Việt sắc gọn → Giải thích 1 câu → Ví dụ song ngữ EN–VI ngay bên dưới,
-   * kèm nút Ẩn/Hiện ví dụ để tự ôn, mục Cụm từ & cấu trúc có nghĩa Việt, và hộp Lưu ý sử dụng.
-   */
+  /** Khối định nghĩa học tập có cấu trúc chuẩn TOEIC (nhãn lĩnh vực, nghĩa Việt, ví dụ song ngữ ẩn/hiện, cụm từ, lưu ý). */
   function learnerSection(learner, { actions = false } = {}) {
     if (!learner) return '';
     const groups = [];
@@ -163,16 +146,7 @@
     return { text: vi || en, en: !vi && !!en };
   }
 
-  /**
-   * Chọn một nghĩa thì điền gì. s: nghĩa đã chọn; cur: { meaning, pos } đang trong form; auto: lần điền tự động trước
-   * ({ meaning, en, pos }: chữ vừa điền từ từ điển, en = chữ đó là nghĩa tiếng Anh).
-   *  - Ô Nghĩa trống thì điền; còn đúng chữ vừa điền tự động (người học chưa sửa) thì thay không cần hỏi, trừ khi chữ đó là
-   *    nghĩa tiếng Việt mà nghĩa mới chỉ có tiếng Anh (không đổi nghĩa tiếng Việt lấy nghĩa tiếng Anh).
-   *  - Nghĩa chỉ có tiếng Anh không bao giờ thay chữ đã có, kể cả khi hỏi (keepMeaning: giữ nguyên ô Nghĩa).
-   *  - Nghĩa tiếng Việt muốn thay chữ người học đã gõ thì phải hỏi (askMeaning).
-   *  - Từ loại: trống hoặc vừa điền tự động thì điền; người học đã chọn loại khác thì hỏi (askPos).
-   * → { value, en, fillMeaning, askMeaning, keepMeaning, fillPos, askPos }
-   */
+  /** Quyết định điền ô Nghĩa/Từ loại khi chọn nghĩa: nghĩa chỉ có tiếng Anh không bao giờ đè chữ sẵn có; sửa tay phải hỏi. */
   function planSense(s, cur = {}, auto = {}) {
     const { text: value, en } = senseOf(s);
     const meaning = String(cur.meaning || '').trim();
@@ -245,11 +219,7 @@
     return html`<p class="dict-aside">Phiên âm đối chiếu: ${part(pr.us, 'Mỹ', 'cmudict')}${pr.us.length && pr.uk.length ? ' · ' : ''}${part(pr.uk, 'Anh', 'britfone')}</p>`;
   }
 
-  /**
-   * Thẻ kết quả tra từ điển. r: { word, core, merged, online, cached } của TA.wordTools.dict. canOnline: hiện nút "Tra trực
-   * tuyến" (mở bằng Nhip.cmd và chưa có phần trực tuyến). Sự kiện (forms.js): data-dict-sense (chọn nghĩa), data-dict-example,
-   * data-dict-colloc, data-dict-note, data-dict-online, data-dict-close, data-go-credits.
-   */
+  /** Thẻ kết quả tra từ điển (TA.wordTools.dict); forms.js gắn sự kiện data-dict-*. */
   function results(r, { canOnline = false } = {}) {
     const d = r && r.merged;
     const learner = r && r.learner;

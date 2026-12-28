@@ -1,12 +1,4 @@
-/**
- * Sửa mindmap ngay trên hình vẽ trong Studio Sơ đồ (mermaid-studio.js): bấm để chọn, bấm đúp để sửa chữ, kéo để chuyển chỗ,
- * bàn phím, hoàn tác. Mã Mermaid là dữ liệu duy nhất: mỗi thao tác đọc mã thành cây (TA.mindmapEdit), sửa, viết lại mã.
- *
- *   const canvas = TA.mindmapCanvas.attach({ dlg, stage, scrollers, tools, live, sample, onCode(code) })
- *   sample: mã mẫu mặc định khi mở Studio; từ mẫu chưa ai sửa sang mã người học đưa vào thì không ghi bước hoàn tác
- *   canvas.draw(code) → true nếu là mindmap (đã vẽ bản sửa được), false để nơi gọi tự vẽ
- *   TA.mindmapCanvas.toolsHtml()   hàng nút, đặt vào phần tử `tools`
- */
+/** Sửa mindmap trực tiếp trong Studio Sơ đồ (TA.mindmapCanvas); mã Mermaid là nguồn dữ liệu duy nhất. */
 (function (TA) {
   'use strict';
 

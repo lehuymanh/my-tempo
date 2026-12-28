@@ -1,6 +1,4 @@
-/* ==========================================================================
-   Trang Nói & Viết (#/sw) — chỉ dùng biến từ css/tokens.css
-   ========================================================================== */
+/* Trang Nói & Viết (#/sw): chỉ dùng biến từ css/tokens.css. */
 
 .sw-body {
   gap: var(--sp-5);
@@ -2347,9 +2345,7 @@
   gap: var(--sp-2);
 }
 
-/* ==========================================================================
-   Trang đánh mốc video trực quan (#/sw/marker/:id)
-   ========================================================================== */
+/* Trang đánh mốc video trực quan (#/sw/marker/:id) */
 .sw-mk-page {
   display: flex;
   flex-direction: column;

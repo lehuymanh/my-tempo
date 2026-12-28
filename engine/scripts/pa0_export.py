@@ -1,7 +1,7 @@
-"""Phase 5-PA, step PA0: export the wav2vec2 phone models to ONNX (fp32) and INT8.
+"""Export the wav2vec2 phone models to ONNX (fp32) and INT8.
 
 INT8 is dynamic quantisation of the matrix multiplications only; the convolutional feature encoder
-stays fp32 (PLAN_NEXT_PHASES §3.5). Needs the `pa` dependency group (torch, transformers, onnx).
+stays fp32. Needs the `pa` dependency group (torch, transformers, onnx).
 Run: uv run --no-sync python scripts/pa0_export.py [--cache DIR]
 """
 

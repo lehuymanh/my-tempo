@@ -28,7 +28,7 @@ from toeic_grader.exams.timing import (
     SOURCE_NAME,
     TIMING_SUFFIX,
     VIDEO_SUFFIXES,
-    timing_lock,
+    timing_file_lock,
     timing_path_for,
 )
 from toeic_grader.exams.video_tools import assets_dir
@@ -112,7 +112,7 @@ def rename(entry: ExamEntry, title: str) -> str:
                     "Đề chưa được đánh dấu chỗ bắt đầu câu. Đánh dấu trước rồi đổi tên.", 409
                 )
             path, missing_ok = source, True
-    with timing_lock:  # a background auto split may be merging into the same timing file
+    with timing_file_lock(path):  # a background auto split may be merging into the same file
         data: Any = {}
         if not (missing_ok and not path.exists()):
             try:
@@ -198,12 +198,31 @@ def restore(exams_dir: Path, token: str) -> dict[str, Any]:
     name (nothing is overwritten). Returns {exam_id, title, renamed}."""
     dest, info = _trash_entry(exams_dir, token)
     root = exams_dir.resolve()
+    dest_root = dest.resolve()
     moves: list[tuple[Path, Path]] = []
     try:
-        for item in info.get("items", []):
-            source = dest / str(item["name"])
-            original = (exams_dir / str(item["from"])).resolve()
-            if root not in original.parents or not source.exists():
+        items = info.get("items", [])
+        if not isinstance(items, list):
+            raise ManageRejected("Dữ liệu thùng rác bị hỏng, không khôi phục được", 409)
+        for item in items:
+            name = item["name"]
+            rel_from = item["from"]
+            if (
+                not isinstance(name, str)
+                or not name
+                or name in (".", "..")
+                or "/" in name
+                or "\\" in name
+                or "\x00" in name
+                or Path(name).name != name
+                or not isinstance(rel_from, str)
+                or not rel_from
+                or "\x00" in rel_from
+            ):
+                raise ManageRejected("Dữ liệu thùng rác bị hỏng, không khôi phục được", 409)
+            source = (dest / name).resolve()
+            original = (exams_dir / rel_from).resolve()
+            if source.parent != dest_root or root not in original.parents or not source.exists():
                 raise ManageRejected("Dữ liệu thùng rác bị hỏng, không khôi phục được", 409)
             moves.append((source, original))
     except (KeyError, TypeError, AttributeError) as exc:

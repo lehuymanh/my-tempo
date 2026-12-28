@@ -1,4 +1,4 @@
-"""Phase 5-PA PA4: phone flags on the review page API and the "Âm này đúng" feedback."""
+"""Phone flags on the review page API and the "Âm này đúng" feedback."""
 
 from __future__ import annotations
 

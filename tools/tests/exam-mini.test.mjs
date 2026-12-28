@@ -1,8 +1,5 @@
 /**
- * Mini test 100 câu (Nghe 50 + Đọc 50, `mock new --parts mini`) và đề có số câu khác 200 trong phòng thi: đề dựng bằng createMock đi đủ
- * đường như thật (session.json → validator → compile → đồng bộ vào ứng dụng), rồi kiểm máy trạng thái TA.exam (số câu theo phần, màn
- * Part 3–4 ba câu một, đồng hồ đếm ngược theo exam.timing.reading), trang #/exam/:id (giới thiệu, phiếu trả lời, Review, kết quả với điểm
- * ước tính quy theo tỉ lệ có ghi rõ) và làm lại từng câu ở #/quiz không hỏng vì số câu không liền nhau.
+ * Mini test 100 câu và đề khác 200 câu: từ createMock → validate → build → đồng bộ tới TA.exam, trang #/exam/:id và #/quiz.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,11 +41,7 @@ const T = load();
 const X = T.exam;
 const KEY = (nos) => nos.map((no) => `${no} ${T.toeic.partOfNo(no) === '2' ? 'B' : 'C'}`).join('\n');
 
-/**
- * Dựng đề bằng lệnh `mock new` trong bản sao tạm của dự án (kèm PDF làm đề in: phiếu trả lời, và bốn băng theo Part khi đề có câu nghe),
- * kiểm bằng `validate` (0 lỗi), `build`, rồi đồng bộ data/content.js vào một state trống của ứng dụng: đúng đường người học đi.
- * args: cờ thêm của mock new (--parts mini, --cau …, --doc-phut …); key: chữ khoá (không có: đề chưa có đáp án); audio: false khi đề không có câu nghe.
- */
+/** Dựng đề tạm bằng `mock new`, validate/build và đồng bộ content.js vào state ứng dụng. */
 function mockApp(args, { key = '', audio = true } = {}) {
   const p = tmpProject('nhip-mini-');
   const cli = cliAt(p.root);

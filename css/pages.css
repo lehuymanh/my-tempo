@@ -1,6 +1,4 @@
-/* ==========================================================================
-   Pages — bố cục riêng của từng trang
-   ========================================================================== */
+/* Pages: bố cục riêng từng trang. */
 
 /* ---------- Trang chủ ---------- */
 .hero {
@@ -2294,9 +2292,7 @@ dialog.mm-lightbox-dialog::backdrop {
   .word { content-visibility: visible; }
 }
 
-/* ==========================================================================
-   Mistake Drill, Ghi chú 1 dòng, Audio Loop A–B, CSV/Anki & bộ từ theo sách
-   ========================================================================== */
+/* Mistake Drill, Ghi chú 1 dòng, Audio Loop A–B, CSV/Anki & bộ từ theo sách */
 
 /* Mistake Drill */
 .drill-card { display: grid; gap: var(--sp-4); }
@@ -2506,9 +2502,7 @@ dialog.mm-lightbox-dialog::backdrop {
   .quick-note__input { flex: 1 1 180px; }
 }
 
-/* ==========================================================================
-   Tiến độ 4 kỹ năng, ROI Coach, Weekly Digest & Passive->Active
-   ========================================================================== */
+/* Tiến độ 4 kỹ năng, ROI Coach, Weekly Digest & Passive->Active */
 
 /* Trang chủ: ROI Coach & 4 kỹ năng gọn */
 .roi-grid {
@@ -2783,9 +2777,7 @@ dialog.mm-lightbox-dialog::backdrop {
   .sw-target-chip__meaning { max-width: 120px; }
 }
 
-/* ==========================================================================
-   Từ điển Hình ảnh 4800 TOEIC (#/visual-dict) & ảnh minh hoạ sách trong thẻ
-   ========================================================================== */
+/* Từ điển Hình ảnh (#/visual-dict) & ảnh minh hoạ sách trong thẻ */
 .vd-bar {
   display: flex;
   flex-direction: column;
@@ -3693,4 +3685,4 @@ dialog.mm-lightbox-dialog::backdrop {
 .hist-part__max { font-size: var(--fs-sm); font-weight: 500; color: var(--ink-3); margin-left: 2px; }
 .sw-overview { display: flex; flex-direction: column; gap: var(--sp-4); }
 .sw-ov-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--sp-4); }
-.dict-shadow--inline { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--sp-2); } /* gy-chep-2: khung Đọc theo một câu, dưới kết quả */
+.dict-shadow--inline { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--sp-2); } /* Khung Đọc theo một câu, dưới kết quả */

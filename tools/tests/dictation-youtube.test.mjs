@@ -1,10 +1,5 @@
 /**
- * YouTube nhúng cho bài chép chính tả (docs/luu-tru/ke-hoach-v3.md §B3): mã video từ địa chỉ người học dán (TA.dictations.youtubeId), bảng
- * "Show transcript" (TA.subtitles.fromPaste, detect), trình phát nhúng điều khiển bằng postMessage (js/features/dictation-youtube.js)
- * với cửa sổ, iframe, đồng hồ giả: bắt tay "listening", infoDelivery, dừng ở cuối câu, bỏ tin sai nguồn gốc hoặc sai iframe, báo lỗi
- * sau thời gian chờ, gỡ listener khi huỷ, giữ iframe qua lần vẽ lại (moveBefore); không tạo iframe khi chưa đồng ý hoặc mở bằng
- * index.html. Trang #/dictation/:id và #/dictation/new với bài YouTube (vm, không DOM thật); Cài đặt; validator, đồng bộ nội dung;
- * lệnh dictation import --youtube, check, verify trên bản sao tạm. Không gọi mạng: mọi tin của "trình phát" là tin giả.
+ * YouTube nhúng cho bài chép chính tả: youtubeId, bảng "Show transcript", trình phát postMessage giả, trang #/dictation/:id và lệnh CLI.
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';

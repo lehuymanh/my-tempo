@@ -1,32 +1,6 @@
 /**
- * Lệnh `node tools/content.mjs dictation …` (docs/luu-tru/ke-hoach-v3.md §B1, quy trình: docs/agent/chep-chinh-ta.md).
- *
- *   dictation new <session-id> --from <exercise-id> [--group 10] [--tach-khoang-lang] [--duration <giây>] [--dry-run] [--overwrite]
- *   dictation import <session-id> <video|âm thanh> <phụ-đề|-> [--group 10] [--min-words 3] [--select 1,3-5] [--offset -0.4]
- *                    [--fps 23.976] [--duration <giây>] [--title "…"] [--slug <tên>] [--no-copy] [--dry-run] [--json] [--ngoai-du-an]   (docs/luu-tru/ke-hoach-v3.md §B2)
- *   dictation import <session-id> --youtube <địa chỉ|mã video> <lời-thoại|-> [cùng các cờ]   (§B3: chỉ lưu mã video, không có tệp)
- *   dictation check <session-id>
- *
- * new: dựng `dictations[]` trong session.json từ `transcript` và tệp nghe của một bài nghe (Part 1–2: mỗi câu một bài, mỗi lượt đọc
- * một câu chép; Part 3–4: mỗi đoạn một bài, lời thoại chung tách theo lượt nói và câu). Mốc câu nội suy theo độ dài chữ trên
- * thời lượng tệp (đọc đầu WAV, MP3 Xing/VBRI hoặc bitrate, MP4, FLAC; không đọc được thì cần --duration). --tach-khoang-lang:
- * giải mã ra PCM (WAV đọc thẳng; tệp khác qua ffmpeg nếu có, không thì WinRT MediaTranscoder trên Windows) rồi đặt mốc theo
- * khoảng lặng. Lõi tách câu, chấm, tách khoảng lặng là CHÍNH mã của ứng dụng (js/domain/dictation-engine.js) nạp qua
- * tools/lib/domain-loader.mjs. Đọc lại session.json ngay trước khi ghi; không bao giờ sửa bài chép đã có trừ khi --overwrite.
- *
- * import: video hoặc âm thanh + tệp phụ đề (SRT, VTT, ASS, TTML, SBV, json3, srv1/srv3, Whisper, LRC, SAMI, MicroDVD…) hoặc
- * lời thoại qua stdin (`-`) → bài chép chính tả. Cùng bộ phân tích với ứng dụng và MCP (js/domain/subtitles.js, TA.subtitles).
- * Chép phương tiện vào tai-lieu/<id>/video/ (hoặc audio/), phụ đề gốc vào tai-lieu/<id>/phu-de/ (để `verify` đối chiếu), tên
- * ASCII; ghi dictations[] với id ổn định ct-<tên>-<k>: chạy lại không tạo trùng và không bao giờ ghi đè bài đã có (kể cả `text`).
- * Cờ (cue chồng lấn, câu > 20 s, phụ đề rút gọn, chữ không phải tiếng Anh, [inaudible]…) in ra bảng và ghi vào `flags` của buổi.
- * Tệp ngoài dự án cần --ngoai-du-an như `attach`; không gọi mạng, không gửi tệp đi đâu.
- * --youtube (B3): video YouTube thay cho tệp; chỉ mã video (TA.dictations.youtubeId, cùng mã với ứng dụng) vào "media": { "videoId" },
- * "source": "youtube"; lời thoại người học dán ("Show transcript", SRT, VTT…) vẫn chép vào phu-de/ cho `verify`. Không tải gì từ YouTube.
- *
- * check: mốc tăng dần, không chồng lấn quá 0,2 s, tệp phương tiện có thật, và (khi đọc được thời lượng: WAV, MP3, MP4, MOV,
- * FLAC, WebM, MKV) không có mốc vượt thời lượng.
- *
- * Giải mã: decodePcm(file, { root, ffmpeg, run, spawn, windows }) → { samples, sampleRate, via } | { skip: lý do }.
+ * CLI `node tools/content.mjs dictation new|import|check …` (tạo/nhập từ âm thanh, video, phụ đề hoặc mã YouTube; không tải video YouTube).
+ * Lõi tách câu, chấm, tách khoảng lặng nạp từ js/domain/ qua domain-loader.mjs; không ghi đè bài đã có trừ --overwrite.
  */
 import fs from 'node:fs';
 import os from 'node:os';

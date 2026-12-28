@@ -1,8 +1,4 @@
-/**
- * Bảng màu theo vai và phép tính màu đậm nhạt cho bộ dựng linh vật (tools/linh-vat.mjs).
- * Vai: chinh (lông chính), phu (lông phụ: hoa văn, chân, mặt sau tai), bung (bụng, mõm sáng), nhan (điểm nhấn: khăn, nơ, mỏ, hoa),
- * vien (nét viền), ma (má hồng), mat (mắt), la (lá). Chỉ cần "chinh"; các vai còn lại tự tính. Mọi phép tính thuần, không ngẫu nhiên.
- */
+/** Bảng màu theo vai cho bộ dựng linh vật (chỉ cần `chinh`; vai khác tự tính đậm/nhạt tất định). */
 
 const HEX3 = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i;
 const HEX6 = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;

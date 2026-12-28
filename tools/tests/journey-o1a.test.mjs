@@ -1,5 +1,5 @@
 /**
- * O1a — Điều hướng hành trình 6 mục, Bản đồ Hành trình, 4 Mạch Nation, Nếu–Thì & nhịp 5 phút.
+ * Điều hướng 5 nhóm, Bản đồ Hành trình, 4 Mạch Nation, Nếu–Thì và nhịp 5 phút.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -61,7 +61,7 @@ function load(extra = FEATURES, { inject = null } = {}) {
   return window.TA;
 }
 
-test('Điều hướng (O1a, nhóm lại ở v8-5): 5 nhóm, mỗi trang có mục thuộc đúng một nhóm; Lịch, Sổ lỗi sai, Gửi tài liệu không còn nằm sau ⋯', () => {
+test('Điều hướng: 5 nhóm, mỗi trang có mục thuộc đúng một nhóm; Lịch, Sổ lỗi sai, Gửi tài liệu không còn nằm sau ⋯', () => {
   const TA = load();
   assert.deepEqual(clone(TA.nav.sections().map((s) => s.label)), ['Hôm nay', 'Luyện', 'Kho', 'Tiến độ', 'Khác']);
   const bySection = (id) => clone(TA.nav.pagesOf(id).map((p) => p.id));

@@ -1,8 +1,5 @@
 /**
- * Thư viện bộ phận có tham số của bộ dựng linh vật: thân, đầu, tai, mắt, mõm, đuôi, tay (cánh, vây), chân, hoa văn, phụ kiện, hiệu ứng.
- * Mỗi hàm nhận ngữ cảnh X { mt, L (bố cục), C (bảng màu), ma, defs[], id(tên) } và trả về chuỗi SVG. Tô hai lớp như tám con vẽ tay:
- * lớp dưới đậm có viền, lớp trên sáng dịch lên trái, cắt theo hình, thêm điểm sáng. Mọi tên lớp (class) dùng chung cho mọi con để
- * chuyen-dong.mjs điều khiển được.
+ * Thư viện bộ phận SVG có tham số (tô hai lớp, cắt theo hình). Dùng chung tên lớp với chuyen-dong.mjs.
  */
 import { n, muot, KHUNG } from './xuong.mjs';
 import { bienBoPhan } from './svg-an-toan.mjs';
@@ -88,11 +85,12 @@ export function ve_tai(X) {
 function mat1(X, dang, co) {
   const { C } = X;
   const hl = (cx, cy, r, op = 1) => `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="#fff"${op < 1 ? ` opacity="${op}"` : ''}/>`;
+  const iris = (cx, cy, rx, ry) => `<ellipse cx="${n(cx)}" cy="${n(cy)}" rx="${n(rx)}" ry="${n(ry)}" fill="${C.nhanL}" opacity=".42"/>`;
   switch (dang) {
     case 'hat': return `<g transform="scale(${n(co)})"><circle r="7.6" fill="${C.mat}"/>${hl(2.4, -2.6, 2.7)}</g>`;
-    case 'oval': return `<g transform="scale(${n(co)})"><ellipse rx="10.5" ry="15" fill="${C.mat}"/>${hl(3.6, -6, 4.6)}${hl(-3.2, 6.2, 2.1, 0.9)}</g>`;
-    case 'to': return `<g transform="scale(${n(co)})"><circle r="19" fill="#fffdf5" stroke="${C.vien}" stroke-width="3.2"/><circle cx="1.5" cy="2" r="11.5" fill="${C.mat}"/>${hl(5.4, -3, 4.6)}${hl(-2.4, 6.6, 2, 0.9)}</g>`;
-    default: return `<g transform="scale(${n(co)})"><circle r="13.5" fill="${C.mat}"/>${hl(4.6, -5, 5.2)}${hl(-4.2, 5.4, 2.4, 0.9)}</g>`;
+    case 'oval': return `<g transform="scale(${n(co)})"><ellipse rx="10.5" ry="15" fill="${C.mat}"/>${iris(0, 7.6, 6.2, 4.2)}${hl(3.6, -6, 4.8)}${hl(-3.2, 6.2, 2.2, 0.92)}${hl(4.8, 1.5, 1.2, 0.85)}</g>`;
+    case 'to': return `<g transform="scale(${n(co)})"><circle r="19" fill="#fffdf5" stroke="${C.vien}" stroke-width="3.2"/><circle cx="1.5" cy="2" r="11.5" fill="${C.mat}"/>${iris(1.5, 7.2, 6.8, 3.6)}${hl(5.4, -3, 4.8)}${hl(-2.4, 6.6, 2.1, 0.92)}${hl(6.2, 3.5, 1.2, 0.85)}</g>`;
+    default: return `<g transform="scale(${n(co)})"><circle r="13.5" fill="${C.mat}"/>${iris(0, 6.6, 7.4, 4.2)}${hl(4.6, -5, 5.4)}${hl(-4.2, 5.4, 2.5, 0.92)}${hl(5.8, 1.8, 1.3, 0.85)}</g>`;
   }
 }
 
@@ -118,7 +116,9 @@ export function ve_ma(X) {
   const { L, C, mt } = X;
   const x = L.mat.dx + 26 * mt.mat.co;
   const y = L.mat.y + 19 * mt.mat.co;
-  return `<g class="mh">${elip(200 - x, y, 13, 8, C.ma, { op: '.72' })}${elip(200 + x, y, 13, 8, C.ma, { op: '.72' })}</g>`;
+  const lx = 200 - x; const rx = 200 + x;
+  const ticks = `M${f(lx - 4, y + 2)}l2.5 -4M${f(lx + 3, y + 2)}l2.5 -4M${f(rx - 4, y + 2)}l2.5 -4M${f(rx + 3, y + 2)}l2.5 -4`;
+  return `<g class="mh">${elip(lx, y, 13.5, 8.2, C.ma, { op: '.76' })}${elip(rx, y, 13.5, 8.2, C.ma, { op: '.76' })}${net(ticks, C.maL, 1.8, { op: '.85' })}</g>`;
 }
 
 // ---------- Mõm ----------
@@ -363,7 +363,7 @@ export function ve_phu_kien_co(X) {
     const cy = ny + 14;
     const w = 'M0 0C-14 -17 -36 -15 -36 0C-36 15 -14 17 0 0Z';
     s += `<g class="pk"><g transform="translate(${f(200, cy)})">${hinh(X, 'noT', w, 'nhan', { hi: [-24, -4, 8, 3, 10], sw: 3.4 })}<g transform="scale(-1 1)">${hinh(X, 'noP', w, 'nhan', { hi: [-24, -4, 8, 3, 10], sw: 3.4 })}</g>`
-      + `${hinh(X, 'noK', 'M-9 -8Q0 -12 9 -8L10 7Q0 11 -10 7Z', 'nhan', { sw: 3.2, hi: [-3, -3, 3, 2, 0] })}</g></g>`;
+      + `${hinh(X, 'noK', 'M-9 -8Q0 -12 9 -8L10 7Q0 11 -10 7Z', 'nhan', { sw: 3.2, hi: [-3, -3, 3, 2, 0] })}<circle cx="-3" cy="-3.5" r="2" fill="#fff" opacity=".65"/></g></g>`;
   }
   return s;
 }
@@ -394,12 +394,12 @@ export function ve_phu_kien_dau(X) {
     const x = 200 + D.w(0.2) * 0.62; const y = D.y(0.16);
     let p = '';
     for (let i = 0; i < 5; i += 1) { const a = (Math.PI * 2 * i) / 5 - Math.PI / 2; p += `<circle cx="${n(x + 10.5 * Math.cos(a))}" cy="${n(y + 10.5 * Math.sin(a))}" r="8.2" fill="${C.nhan}" stroke="${C.vien}" stroke-width="2.6"/>`; }
-    s += `<g class="pk">${p}<circle cx="${n(x)}" cy="${n(y)}" r="6" fill="#ffe27a" stroke="${C.vien}" stroke-width="2.4"/></g>`;
+    s += `<g class="pk">${p}<circle cx="${n(x)}" cy="${n(y)}" r="6" fill="#ffe27a" stroke="${C.vien}" stroke-width="2.4"/><circle cx="${n(x - 2)}" cy="${n(y - 2)}" r="2" fill="#fff" opacity=".82"/></g>`;
   }
   if (pk.includes('la')) {
     const y = D.top + 6;
     const la = 'M0 0C-18 -4 -30 -16 -30 -34C-12 -34 -2 -22 0 0Z';
-    s += `<g class="pk"><g transform="translate(200 ${n(y)})">${hinh(X, 'laT', la, 'la', { sw: 3.2, hi: [-18, -22, 3, 8, 40] })}<g transform="scale(-1 1)">${hinh(X, 'laP', la, 'la', { sw: 3.2, hi: [-18, -22, 3, 8, 40] })}</g></g></g>`;
+    s += `<g class="pk"><g transform="translate(200 ${n(y)})">${hinh(X, 'laT', la, 'la', { sw: 3.2, hi: [-18, -22, 3, 8, 40] })}<g transform="scale(-1 1)">${hinh(X, 'laP', la, 'la', { sw: 3.2, hi: [-18, -22, 3, 8, 40] })}</g><circle cx="-18" cy="-21" r="2.6" fill="#fff" opacity=".78"/></g></g>`;
   }
   if (mt.bo_phan_rieng.phu_kien) s += `<g class="pk">${bienBoPhan(mt.bo_phan_rieng.phu_kien, C)}</g>`;
   if (mt.bo_phan_rieng.hoa_van) s += bienBoPhan(mt.bo_phan_rieng.hoa_van, C);

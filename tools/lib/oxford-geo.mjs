@@ -1,17 +1,4 @@
-/**
- * Toạ độ "trỏ ảnh" của sách Oxford (v8-3): số in cạnh hình trên tranh (`marks`) và vùng tranh của từ (`focus`).
- *
- * Khuôn trong data/stage-NN.json và catalog.js (mỗi mục từ, đều tuỳ chọn):
- *   marks: [{ x, y, page? }]           chấm tâm con số trên tranh; x, y chuẩn hoá 0–1 theo ảnh trang (gốc trên trái)
- *   focus: { x, y, w, h, page? }       khung chữ nhật của hình liên quan, chuẩn hoá 0–1; ứng dụng cắt bằng CSS lúc hiển thị,
- *                                      không bao giờ ghi thành tệp ảnh
- *   page = số trang catalog (1000 + trang in) khi số/hình nằm ở trang đối diện; bỏ trống = trang của chính từ đó.
- * Bản chép từng trang (work/oxford/trang/bNNN.json) dùng cùng khuôn nhưng ghi `bookPage` (trang in) thay cho `page`;
- * oxford-merge đổi sang `page`. Chỉ nhận trang của từ hoặc trang liền kề (±1).
- *
- * Cùng luật với cleanMarks/cleanFocus trong js/domain/visual-dict.js (test tools/tests/oxford-v8-3.test.mjs so hai bên).
- * Không đọc ảnh, không gọi mạng.
- */
+/** Toạ độ marks/focus chuẩn hoá 0–1 của từ điển hình ảnh Oxford (khớp cleanMarks/cleanFocus trong js/domain/visual-dict.js). */
 
 const EPS = 1e-6;
 const round = (n) => Math.round(n * 10000) / 10000;

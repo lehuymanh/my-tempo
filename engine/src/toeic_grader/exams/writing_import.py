@@ -1,5 +1,4 @@
-"""Add a TOEIC Writing test from a Word file, a PDF, pictures of the paper (PLAN_WRITING §3.2)
-or a test video (W7: one picture per screen).
+"""Add a TOEIC Writing test from a Word file, a PDF, pictures of the paper, or a test video.
 
 The uploaded files are read into "blocks" (text and pictures in reading order) and kept under
 `<pack>/sources/` with `sources.json`. A first draft of writing.json is guessed from that text: the
@@ -336,7 +335,7 @@ def import_files(
 def import_video(
     exams_dir: Path, video: Path, title: str, source: str, max_minutes: float = 60.0
 ) -> tuple[str, ValidationReport]:
-    """Make a Writing draft from a test video (W7): one picture per screen. Nothing is guessed:
+    """Make a Writing draft from a test video: one picture per screen. Nothing is guessed:
     the first screens are directions, so Claude or the learner picks the question screens."""
     frames = video_frames(video, max_minutes)
     if not frames:
@@ -376,7 +375,7 @@ def _create_draft(
     return folder.name, validate_writing(folder)[0]
 
 
-# --- video (W7) -----------------------------------------------------------------------------
+# --- video ----------------------------------------------------------------------------------
 
 FRAME_STEP_S = 2.0
 FRAME_WIDTH = 1280

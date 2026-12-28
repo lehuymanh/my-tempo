@@ -1,26 +1,6 @@
 #!/usr/bin/env python3
-"""Dựng khung hình linh vật cho cửa sổ báo thức (docs/ADR-009-bao-thuc.md).
-
-Cửa sổ báo thức là cửa sổ WPF (tools/lib/alarm-window.mjs) không vẽ được SVG + CSS của linh vật, nên hình được dựng sẵn thành
-chuỗi khung PNG trong suốt, xếp thành một tấm (sprite sheet) cho mỗi con mỗi dáng:
-
-    assets/bao-thuc/khung/<ma>-<dang>.png   (ring, sleep, cheer, snooze; 256 màu; px × px mỗi khung; xếp theo hàng, `cols` cột)
-    assets/bao-thuc/khung/khung.json        (px, cols, b lúc dựng, từng con từng dáng: n, vong, lap, tu, khep)
-
-Công cụ này CHỈ chạy trên máy phát triển (Python + Playwright + Pillow trong engine/.venv), không vào gói phát hành
-(tools/package.mjs DEV_ONLY). Chỉ chạy lại khi hình ở assets/linh-vat/hinh/ đổi; các khung đã dựng được commit.
-
-    engine/.venv/bin/python tools/linh-vat-khung.py [--con ket,mun] [--dang ring,sleep] [--px 240] [--ra <thư mục>]
-                                                    [--goc <thư mục gốc>] [--chromium <đường dẫn>] [--kiem]
-    --goc    gốc chứa assets/linh-vat (danh-sach.json, hinh/); mặc định là kho này. `tools/linh-vat.mjs tao --ra …` dùng cờ này.
-    --kiem   không dựng: đọc khung.json và kiểm (đủ mọi con trong danh-sach.json, đủ dáng, bảng nhạc, tệp có thật, tổng dung lượng, độ khép vòng lặp)
-
-Cách dựng (mỗi con): nạp hình + CSS của con trong Chromium, đặt `data-s`, tạm dừng mọi hoạt ảnh CSS rồi chụp từng khung bằng cách đặt
-`currentTime`. Hoạt ảnh cảnh (.canh) và lớp che (.che) bị ẩn như trong thiết kế. Vòng lặp khép: chọn độ dài vòng L sao cho nhiều hoạt ảnh
-chia hết L nhất, hoạt ảnh lệch nhịp được chỉnh nhẹ thời lượng cho chia hết (không quá 30 %), hoạt ảnh quá chậm thì đứng yên; sau đó đo độ lệch
-giữa khung "kế tiếp" (t = L) và khung đầu (`khep`, trung bình 0-255) và từ chối nếu quá ngưỡng. Khung nào chạm mép (cánh Két khi nhảy)
-thì thu nhỏ cả con cho vừa, cùng một tỉ lệ cho mọi dáng để đổi dáng không bị nhảy cỡ.
-"""
+"""Dựng tấm khung PNG (sprite sheet) và khung.json cho linh vật cửa sổ báo thức WPF (chỉ máy dev, Playwright + Pillow).
+Dùng: engine/.venv/bin/python tools/linh-vat-khung.py [--con ...] [--dang ...] [--px 240] [--ra dir] [--goc dir] [--chromium path] [--kiem]."""
 import argparse
 import io
 import json

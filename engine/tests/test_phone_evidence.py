@@ -1,4 +1,4 @@
-"""Phase 5-PA PA3: phone-level evidence inside the analysis (fake model output, no download)."""
+"""Phone-level evidence inside the analysis (fake model output, no download)."""
 
 from __future__ import annotations
 

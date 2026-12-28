@@ -1,9 +1,4 @@
-/**
- * Ổn định máy chủ và công cụ (tools/server.mjs, tools/lib/*): sao lưu không xoá bản tốt khi lỗi, nhập dữ liệu từ chối khi
- * không sao lưu được, tắt không treo vì kết nối dở, Ctrl+C lần hai tắt ngay, sao lưu đồng bộ lỗi không thử lại mỗi /api/tx,
- * tệp sinh ra ghi nguyên tử, tiến trình chính tả EPIPE không làm sập máy chủ, chuyển tiếp tới bộ máy treo trả 504,
- * tên _meta.json trong hộp thư được giữ cho ghi chú.
- */
+/** Kiểm thử ổn định máy chủ và công cụ: sao lưu an toàn, đóng êm, ghi nguyên tử, EPIPE chính tả, timeout proxy. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -39,7 +34,16 @@ async function startServer(opts = {}) {
   const probe = (await import('node:net')).createServer();
   const port = await new Promise((r) => probe.listen(0, '127.0.0.1', () => { const p = probe.address().port; probe.close(() => r(p)); }));
   const app = await srv.createServer({ root, dataDir: path.join(dir, 'du-lieu'), port, log: () => {}, ...opts });
-  await new Promise((r) => app.server.listen(port, '127.0.0.1', r));
+  try {
+    await new Promise((resolve, reject) => {
+      app.server.once('error', reject);
+      app.server.listen(port, '127.0.0.1', resolve);
+    });
+  } catch (err) {
+    await app.close().catch(() => {});
+    rm(dir);
+    throw err;
+  }
   const base = `http://127.0.0.1:${port}`;
   const cookie = ((await fetch(`${base}/`)).headers.get('set-cookie') || '').split(';')[0];
   const req = (p, o = {}) => fetch(base + p, { ...o, headers: { Cookie: cookie, ...(o.headers || {}) } });
@@ -112,17 +116,23 @@ test('Hộp thư: tệp tên _meta.json không đè lên tệp ghi chú của ng
 
 test('close(): kết nối còn đang gửi dở không giữ máy chủ mãi (closeAllConnections sau thời gian chờ)', { skip, timeout: 20000 }, async () => {
   const s = await startServer({ closeGraceMs: 200 });
+  let r = null;
+  let closed = false;
   try {
     // PUT nói 1000 byte nhưng chỉ gửi 10: yêu cầu còn đang chạy, server.close() một mình chờ tới requestTimeout (30 phút)
-    const r = http.request({ host: '127.0.0.1', port: s.port, method: 'PUT', path: '/api/files/treo', headers: { Cookie: s.cookie, 'X-Nhip': '1', 'Content-Type': 'application/pdf', 'Content-Length': '1000', 'X-File-Name': 'a.pdf' } });
+    r = http.request({ host: '127.0.0.1', port: s.port, method: 'PUT', path: '/api/files/treo', headers: { Cookie: s.cookie, 'X-Nhip': '1', 'Content-Type': 'application/pdf', 'Content-Length': '1000', 'X-File-Name': 'a.pdf' } });
     r.on('error', () => { /* máy chủ cắt kết nối: đúng ý */ });
     r.write(Buffer.alloc(10));
     await new Promise((res) => setTimeout(res, 200));
     const t0 = Date.now();
     await s.app.close();
+    closed = true;
     assert.ok(Date.now() - t0 < 5000, `tắt trong ${Date.now() - t0} ms`);
-    r.destroy();
-  } finally { rm(s.dir); }
+  } finally {
+    if (r) r.destroy();
+    if (!closed) await s.app.close();
+    rm(s.dir);
+  }
 });
 
 test('createStopper: tắt một lần; tín hiệu lần hai khi đang tắt dở thì đóng CSDL rồi thoát ngay', { skip }, async () => {
@@ -248,7 +258,7 @@ test('Bộ máy Nói & Viết: yêu cầu chuyển tiếp mà bộ máy im lặn
     assert.match((await r.json()).error, /không trả lời/);
     assert.ok(Date.now() - t0 < 5000);
   } finally {
-    front.close();
+    if (front.listening) await new Promise((resolve) => front.close(resolve));
     await eng.stop();
   }
 });

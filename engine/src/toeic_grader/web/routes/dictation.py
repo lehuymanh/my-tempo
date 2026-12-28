@@ -93,7 +93,10 @@ async def dictation_extract_subtitles(
             except Exception as exc:
                 if mode == "embedded":
                     raise
-                log.warning("embedded subtitle extraction failed (%s); falling back to whisper", type(exc).__name__)
+                log.warning(
+                    "embedded subtitle extraction failed (%s); falling back to whisper",
+                    type(exc).__name__,
+                )
                 vtt = None
             if vtt is not None:
                 return {

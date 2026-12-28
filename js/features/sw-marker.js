@@ -1,10 +1,4 @@
-/**
- * Trang đánh mốc video trực quan (#/sw/marker/:id):
- * - Phát video kèm khung che đồng hồ (timer_mask), thanh timeline tổng quan & phóng to kéo thả cạnh,
- * - Chỉnh mốc 11 câu (play, sample_answer, teacher_review, prep_video_start, reading_video_start),
- * - Gợi ý mốc từ tiếng bíp, tách đề (ảnh & chữ), chụp khung hình, chép lời Whisper, xuất gói đề,
- * - Hoàn tác / làm lại (Ctrl+Z / Ctrl+Y), tự lưu debounce 700 ms, phím tắt 0 hoạt ảnh.
- */
+/** Trang đánh mốc video trực quan (#/sw/marker/:id): timeline, khung che đồng hồ, tách đề, hoàn tác/làm lại và tự lưu. */
 (function (TA) {
   'use strict';
 
@@ -561,11 +555,7 @@
         }
       }
 
-      /**
-       * Ngay trước khi ghi: đọc lại tệp và nhận vào bản nháp ảnh/chữ/tên mà tệp có thêm kể từ lần cuối trang đọc hoặc ghi
-       * (tách đề chạy ở thư viện hay sau khi nhập video, MCP, đổi tên ở thư viện). Ô người học đã sửa hoặc xoá thì giữ.
-       * Không đọc lại được thì thôi, vẫn lưu như trước.
-       */
+      /** Trước khi ghi: đọc lại tệp và gộp ảnh/chữ/tên mới mà không đè ô người học đã sửa hoặc xoá. */
       async function adoptLatest() {
         let res;
         try {
@@ -621,11 +611,7 @@
         scheduleSave();
       }
 
-      /**
-       * Đổi số giây lúc ô vừa mất con trỏ (Tab, bấm sang ô khác): bản nháp đổi ngay, còn phần vẽ lại để sau lượt xử lý.
-       * Sự kiện change chạy khi trình duyệt chưa đặt con trỏ sang ô kế, đổi giao diện lúc đó làm lưới giữ tiêu điểm
-       * (core/focus-keep.js) thấy con trỏ ở <body> và kéo nó về ô cũ, nên số gõ tiếp rơi nhầm ô.
-       */
+      /** Đổi số giây sau blur: trì hoãn render để trình duyệt đặt con trỏ sang ô kế trước khi focus-keep chạy. */
       function applyDraftChangeAfterBlur(nextDraft) {
         if (!nextDraft) return;
         history.push(draft);
@@ -1720,6 +1706,7 @@
       }
 
       const onKeyDown = (ev) => {
+        if (typeof document.querySelector === 'function' && document.querySelector('.panel, .dialog[open], .palette')) return;
         if (ev.key === 'Tab') keyboardNav = true;
         if ((ev.ctrlKey || ev.metaKey) && !ev.altKey) {
           const k = String(ev.key || '').toLowerCase();
@@ -1941,7 +1928,7 @@
       // Bản dở còn lại trên máy là phần chưa lưu được vào đề (lưu được thì đã xoá). Khác bản đã lưu thì lấy lại, nói một dòng.
       function restoreLocalDraft(fallbackTitle) {
         const rec = readLocal();
-        if (!rec) return;
+        if (!rec) return false;
         let restored = null;
         try {
           restored = M.createDraft(structure, M.buildTimingPayload(rec.draft), (rec.draft && rec.draft.title) || fallbackTitle);
@@ -1949,14 +1936,14 @@
         } catch { restored = null; }
         if (!restored || M.draftSignature(restored) === savedSig) {
           try { localStorage.removeItem(localKey()); } catch { /* bỏ qua */ }
-          return;
+          return false;
         }
         lastAt = Number(rec.at) || 0;
         // Tệp đã đổi từ lúc giữ bản dở (tách đề, đổi tên, sửa ở nơi khác): lấy lại ngay sẽ đè lên phần mới, nên hỏi
         if (typeof rec.from === 'string' && rec.from !== savedSig) {
           pendingDraft = { rec, restored };
           showRestoreLine(String(html`<span>Có bản đánh dấu dở của lần trước, nhưng đề đã được sửa ở nơi khác từ lúc đó. Chưa tự lấy lại để khỏi đè lên phần mới.</span> <button type="button" class="btn btn--ghost btn--sm" data-mk-take-draft>Lấy lại bản dở</button> <button type="button" class="btn btn--ghost btn--sm" data-mk-discard-draft>Bỏ bản dở</button>`), false);
-          return;
+          return true;
         }
         history.push(draft);   // hoàn tác trở về bản đã lưu
         draft = restored;
@@ -1965,6 +1952,7 @@
         announceRestored();
         scheduleSave();   // giữ lại dưới tên cửa sổ này
         saveNow();        // đủ 11 câu thì lưu luôn; chưa đủ thì nói đang giữ trên máy
+        return true;
       }
 
       function showRestoreLine(markup, remember) {
@@ -2045,10 +2033,10 @@
           setSaveStatus('Chưa có chỗ bắt đầu câu', 'warn');
         }
 
-        restoreLocalDraft(fallbackTitle);
+        const restoredLocal = restoreLocalDraft(fallbackTitle);
         updateNeed(M.validateDraft(draft, structure));
 
-        if (ctx.query && ctx.query.suggest === '1' && !(existing && existing.exists)) {
+        if (ctx.query && ctx.query.suggest === '1' && !(existing && existing.exists) && !restoredLocal) {
           runSuggest();
         }
       }).catch((err) => {

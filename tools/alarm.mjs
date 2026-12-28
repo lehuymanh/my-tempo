@@ -1,19 +1,7 @@
 #!/usr/bin/env node
 /**
- * Tiến trình báo thức (docs/ADR-009-bao-thuc.md). Lịch Windows gọi tệp này tới giờ hẹn (qua conhost --headless để không có cửa sổ đen):
- *   node tools/alarm.mjs [--thu] [--data <thư mục>]
- *
- * 1. Tiến trình đầu gọi chính nó với --con (tách hẳn, ẩn, thư mục làm việc là thư mục tạm) rồi thoát mã 0 ngay, để Windows coi lượt
- *    chạy xong còn tiến trình con tự sống tiếp (đã thử trên Windows Server 2022, 2025 và Windows 11).
- * 2. Tiến trình con: giữ khoá .alarm.lock (hai lượt không cùng reo; lượt thật giành chỗ lượt thử) → đọc cấu hình → decide() của
- *    tools/lib/alarm.mjs → vòng reo (ringCycle): chờ Windows hết bận, hiện cửa sổ (tools/lib/alarm-window.mjs: thông báo nhỏ ở góc phải
- *    dưới, linh vật và bóng lời, vẽ bằng WPF), chờ người học bấm, báo lại tối đa 3 lần. Hết nhạc (60 giây): bóng lời thu lại, linh vật ngủ
- *    ở góc. 10 phút không ai bấm: tự báo lại một lần; vẫn không thì linh vật ngủ im ở góc tới hết 60 phút kể từ giờ hẹn.
- *    Ghi một dòng vào nhat-ky/bao-thuc.jsonl khi xong; chi tiết kỹ thuật và mọi lỗi (kèm lý do) vào nhat-ky/bao-thuc.log.
- *
- * ringCycle nhận mọi phụ thuộc qua tham số (đồng hồ, ngủ, cửa sổ, trạng thái Windows, nhật ký, mở Nhịp, khoá) nên test bằng đồng hồ
- * giả được mọi tình huống (tools/tests/bao-thuc-cua-so.test.mjs). Tiến trình không bao giờ treo mãi: trần HARD_CAP_MS (2 giờ rưỡi),
- * thêm một đồng hồ canh ngoài cùng ép thoát nếu vòng reo bị kẹt.
+ * Tiến trình báo thức gọi từ Task Scheduler Windows: `node tools/alarm.mjs [--thu] [--data <dir>]`.
+ * Tiến trình đầu tách `--con` chạy nền (cwd tạm) rồi thoát 0; con giữ `.alarm.lock`, chạy ringCycle và ghi nhật ký.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -65,12 +53,7 @@ export function makeLogger(dataDir, { now = Date.now, fsm = fs, maxBytes = 200 *
 
 const isAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
-/**
- * Khoá .alarm.lock { pid, kind, at }. Hai lượt không cùng reo: lượt đến sau thoát. Ngoại lệ: lượt thật (lich) tới khi lượt thử (thu)
- * đang chạy thì ghi .alarm.lock.nhuong rồi chờ lượt thử tự đóng (nó thấy tệp trong một nhịp), và lấy chỗ.
- * Khoá quá FRESH_MS không được ghi lại, hay chủ đã chết, coi như bỏ.
- * Trả { ok, reason?, beat(), release(), yieldRequested() }.
- */
+/** Khoá .alarm.lock; lượt thật (lich) ghi .nhuong để giành chỗ lượt thử (thu); khoá quá FRESH_MS hay chủ chết bị thu hồi. */
 export async function acquireLock({ dataDir, lockName = '.alarm.lock', kind, now = Date.now, pid = process.pid, alive = isAlive, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), yieldWaitMs = 10_000, fsm = fs } = {}) {
   const file = path.join(dataDir, lockName);
   const nhuong = `${file}.nhuong`;
@@ -97,6 +80,10 @@ export async function acquireLock({ dataDir, lockName = '.alarm.lock', kind, now
     lost: () => !mine(),
   });
   let asked = false;
+  let staleRetries = 0;
+  let yieldRetries = 0;
+  const maxStaleRetries = 10;
+  const maxYieldRetries = Math.ceil(Math.max(0, yieldWaitMs) / 250) + 10;
   const end = now() + yieldWaitMs;
   for (;;) {
     try {
@@ -107,8 +94,15 @@ export async function acquireLock({ dataDir, lockName = '.alarm.lock', kind, now
       if (e.code !== 'EEXIST') return { ok: false, reason: `Không tạo được khoá: ${e.message}`, beat() {}, release() {}, yieldRequested: () => false };
     }
     const cur = read();
-    if (!fresh(cur)) { try { fsm.rmSync(file, { force: true }); } catch { /* lượt khác vừa dọn */ } continue; }
-    if (kind === 'lich' && cur.info && cur.info.kind === 'thu' && now() < end) {
+    if (!fresh(cur)) {
+      if (++staleRetries > maxStaleRetries) {
+        return { ok: false, reason: 'Không xoá được khoá cũ để tạo khoá mới', beat() {}, release() {}, yieldRequested: () => false };
+      }
+      try { fsm.rmSync(file, { force: true }); } catch { /* lượt khác vừa dọn */ }
+      if (staleRetries > 1) await sleep(50);
+      continue;
+    }
+    if (kind === 'lich' && cur.info && cur.info.kind === 'thu' && now() < end && ++yieldRetries <= maxYieldRetries) {
       if (!asked) { asked = true; try { fsm.writeFileSync(nhuong, JSON.stringify({ pid, at: now() })); } catch { /* bỏ */ } }
       await sleep(250);
       continue;
@@ -152,19 +146,7 @@ class Stop extends Error {
   constructor(result, detail = '') { super(`${result}: ${detail}`); this.result = result; this.detail = detail; }
 }
 
-/**
- * Một lượt báo thức, từ quyết định tới khi đóng cửa sổ. Phụ thuộc (D):
- *   lib       tools/lib/alarm.mjs (hoặc bản giả đúng hợp đồng)
- *   dataDir   thư mục dữ liệu (kiểm thử dùng thư mục tạm)
- *   kind      'lich' | 'thu'
- *   now()     mili giây; sleep(ms) → Promise   (đồng hồ thật hoặc giả)
- *   win       quản lý cửa sổ (tools/lib/alarm-window.mjs): onEvent, prepare?, show, close, send, notifyState
- *   notifyState() → số của SHQueryUserNotificationState
- *   openApp(trang)  mở Nhịp ('on-nhanh', 'bao-thuc')
- *   lock?     { beat(), yieldRequested() }
- *   log(msg)  nhật ký chữ
- * Trả { rang, result, detail }. Lỗi bất ngờ → result 'loi' kèm lý do, không ném ra ngoài.
- */
+/** Một lượt báo thức (nhận đồng hồ, ngủ, cửa sổ, khoá qua D để test giả); lỗi bất ngờ trả result 'loi'. */
 export async function ringCycle(D) {
   const { lib, dataDir, kind, win, now, sleep, log } = D;
   const startedAt = now();
@@ -426,8 +408,25 @@ export function noteLockBusy({ lib, dataDir, now = Date.now, reason = '' } = {})
 
 /** Tiến trình đầu: gọi chính nó với --con rồi thoát ngay. Trả mã thoát. */
 export function forkChild(argv, { root = ROOT, spawnFn = spawn, log = () => {}, script = fileURLToPath(import.meta.url) } = {}) {
+  // Chuẩn hoá --data thành đường dẫn tuyệt đối trước khi đổi cwd sang thư mục tạm
+  const childArgs = [];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = String(argv[i]);
+    if (arg === '--con') continue;
+    if (arg === '--data' && i + 1 < argv.length) {
+      const val = String(argv[++i]);
+      childArgs.push('--data', val && !path.isAbsolute(val) ? path.resolve(val) : val);
+      continue;
+    }
+    if (arg.startsWith('--data=')) {
+      const val = arg.slice('--data='.length);
+      childArgs.push(`--data=${val && !path.isAbsolute(val) ? path.resolve(val) : val}`);
+      continue;
+    }
+    childArgs.push(arg);
+  }
   try {
-    const c = spawnFn(process.execPath, [script, '--con', ...argv.filter((a) => a !== '--con')], { detached: true, stdio: 'ignore', windowsHide: true, cwd: os.tmpdir() });
+    const c = spawnFn(process.execPath, [script, '--con', ...childArgs], { detached: true, stdio: 'ignore', windowsHide: true, cwd: os.tmpdir() });
     c.once?.('error', (e) => log(`Không tách được tiến trình báo thức: ${e.message}`));
     c.unref?.();
     return 0;

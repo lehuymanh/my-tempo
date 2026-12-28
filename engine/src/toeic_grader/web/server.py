@@ -146,7 +146,7 @@ def run_engine(
     with that port. The key comes from the environment, never the command line.
     exit_on_stdin_close: Nhịp's server holds the other end of stdin, so end of input means it
     exited or died; the engine then shuts down instead of living on as an orphan."""
-    key = os.environ.get(ENGINE_KEY_ENV, "")
+    key = os.environ.pop(ENGINE_KEY_ENV, "")
     if len(key) < MIN_KEY_CHARS:
         raise ValueError(f"{ENGINE_KEY_ENV} must hold a key of at least {MIN_KEY_CHARS} characters")
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

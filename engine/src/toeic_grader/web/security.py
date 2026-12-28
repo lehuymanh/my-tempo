@@ -1,4 +1,4 @@
-"""ASGI middleware enforcing SPEC §14.2: only same-origin requests to a loopback host.
+"""ASGI middleware enforcing same-origin requests to a loopback host.
 
 - Host must be 127.0.0.1:<port> or localhost:<port> (blocks DNS-rebinding attacks).
 - If an Origin header is present it must be one of those origins.
@@ -61,6 +61,8 @@ class EngineOnlyMiddleware:
     server, so it is refused."""
 
     def __init__(self, app: ASGIApp, port: int, key: str) -> None:
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("engine_key không được rỗng")
         self.app = app
         self.allowed_hosts = {f"{name}:{port}" for name in LOOPBACK_NAMES}
         self.key = key.encode()
@@ -70,11 +72,16 @@ class EngineOnlyMiddleware:
             await self.app(scope, receive, send)
             return
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
+        supplied = headers.get(KEY_HEADER, "")
         if headers.get("host", "") not in self.allowed_hosts:
             await _deny(send, 403, "host không hợp lệ")
         elif "origin" in headers:
             await _deny(send, 403, "trình duyệt không gọi thẳng bộ máy")
-        elif not hmac.compare_digest(headers.get(KEY_HEADER, "").encode(), self.key):
+        elif (
+            not self.key.strip()
+            or not supplied
+            or not hmac.compare_digest(supplied.encode(), self.key)
+        ):
             await _deny(send, 401, "thiếu khoá")
         else:
             await self.app(scope, receive, send)

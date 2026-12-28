@@ -37,52 +37,63 @@ function tree(root) {
 test('Gói đề rồi nhập vào thư mục khác; tệp lạ và đường dẫn sai bị từ chối', async () => {
   const src = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-de-src-'));
   const dst = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-de-dst-'));
-  const zip = path.join(src, 'goi.zip');
-  const built = tree(src);
-  const packed = await packExam({ sessionDir: built.sessionDir, mediaDir: built.mediaDir, out: zip });
-  assert.equal(packed.files, 2);
-  assert.equal(packed.questions, 1);
-  const installed = await installExamPack(zip, { root: dst });
-  assert.equal(installed.id, built.id);
-  assert.equal(fs.readFileSync(path.join(dst, 'tai-lieu', built.id, 'q01.wav')).equals(wav), true);
-  assert.ok(fs.existsSync(path.join(dst, 'content', 'sessions', built.id, 'lesson.md')));
-  const again = await installExamPack(zip, { root: dst });
-  assert.ok(again.backup && again.backup.startsWith('_cu-'));
-  assert.ok(fs.existsSync(path.join(dst, 'content', 'sessions', again.backup, 'session.json')));
   const badDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-de-bad-'));
-  const bad = tree(badDir);
-  const json = JSON.parse(fs.readFileSync(path.join(bad.sessionDir, 'session.json'), 'utf8'));
-  json.exercises[0].questions[0].audio = 'tai-lieu/khac/q01.wav';
-  fs.writeFileSync(path.join(bad.sessionDir, 'session.json'), JSON.stringify(json));
-  await assert.rejects(() => packExam({ sessionDir: bad.sessionDir, mediaDir: bad.mediaDir, out: path.join(badDir, 'x.zip') }), /không thuộc buổi/);
+  try {
+    const zip = path.join(src, 'goi.zip');
+    const built = tree(src);
+    const packed = await packExam({ sessionDir: built.sessionDir, mediaDir: built.mediaDir, out: zip });
+    assert.equal(packed.files, 2);
+    assert.equal(packed.questions, 1);
+    const installed = await installExamPack(zip, { root: dst });
+    assert.equal(installed.id, built.id);
+    assert.equal(fs.readFileSync(path.join(dst, 'tai-lieu', built.id, 'q01.wav')).equals(wav), true);
+    assert.ok(fs.existsSync(path.join(dst, 'content', 'sessions', built.id, 'lesson.md')));
+    const again = await installExamPack(zip, { root: dst });
+    assert.ok(again.backup && again.backup.startsWith('_cu-'));
+    assert.ok(fs.existsSync(path.join(dst, 'content', 'sessions', again.backup, 'session.json')));
+    const bad = tree(badDir);
+    const json = JSON.parse(fs.readFileSync(path.join(bad.sessionDir, 'session.json'), 'utf8'));
+    json.exercises[0].questions[0].audio = 'tai-lieu/khac/q01.wav';
+    fs.writeFileSync(path.join(bad.sessionDir, 'session.json'), JSON.stringify(json));
+    await assert.rejects(() => packExam({ sessionDir: bad.sessionDir, mediaDir: bad.mediaDir, out: path.join(badDir, 'x.zip') }), /không thuộc buổi/);
+  } finally {
+    fs.rmSync(src, { recursive: true, force: true });
+    fs.rmSync(dst, { recursive: true, force: true });
+    fs.rmSync(badDir, { recursive: true, force: true });
+  }
 });
 
 test('Đề làm trên đề in PDF: gói mang theo PDF bài đang dùng, bỏ tệp chỉ để tham khảo, nhập lại được', async () => {
   const src = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-de-pdf-'));
   const dst = fs.mkdtempSync(path.join(os.tmpdir(), 'nhip-de-pdf2-'));
-  const { id, sessionDir, mediaDir } = tree(src);
-  const pdf = Buffer.from('%PDF-1.4\n%%EOF\n');
-  for (const f of ['de.pdf', 'ca-cuon.pdf']) fs.writeFileSync(path.join(mediaDir, f), pdf);
-  fs.copyFileSync(path.join(mediaDir, 'q01.wav'), path.join(mediaDir, 'chep.wav'));
-  fs.writeFileSync(path.join(mediaDir, 'khoa.txt'), '101. A');
-  const file = path.join(sessionDir, 'session.json');
-  const json = JSON.parse(fs.readFileSync(file, 'utf8'));
-  json.exercises[0].exam = { paper: `tai-lieu/${id}/de.pdf` };
-  json.dictations = [{ id: 'chep', title: 'Chép', media: { audio: `tai-lieu/${id}/chep.wav` } }];
-  json.resources = ['de.pdf', 'chep.wav', 'ca-cuon.pdf', 'khoa.txt'].map((f) => ({ label: f, url: `tai-lieu/${id}/${f}` })).concat({ label: 'web', url: 'https://example.com/a.pdf' });
-  fs.writeFileSync(file, JSON.stringify(json));
-  const zip = path.join(src, 'goi.zip');
-  const r = await packExam({ sessionDir, mediaDir, out: zip });
-  assert.equal(r.files, 4);
-  assert.deepEqual(r.skipped, ['ca-cuon.pdf', 'khoa.txt']);
-  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).resources.length, 5, 'buổi trên máy giữ nguyên');
-  await installExamPack(zip, { root: dst });
-  assert.ok(fs.readFileSync(path.join(dst, 'tai-lieu', id, 'de.pdf')).equals(pdf));
-  assert.ok(!fs.existsSync(path.join(dst, 'tai-lieu', id, 'ca-cuon.pdf')));
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dst, 'content', 'sessions', id, 'session.json'), 'utf8')).resources.map((x) => x.label), ['de.pdf', 'chep.wav', 'web']);
-  // Tệp đội lốt PDF vẫn bị từ chối
-  fs.writeFileSync(path.join(mediaDir, 'de.pdf'), '<html>');
-  await assert.rejects(() => packExam({ sessionDir, mediaDir, out: zip }), /de\.pdf không đúng loại/);
+  try {
+    const { id, sessionDir, mediaDir } = tree(src);
+    const pdf = Buffer.from('%PDF-1.4\n%%EOF\n');
+    for (const f of ['de.pdf', 'ca-cuon.pdf']) fs.writeFileSync(path.join(mediaDir, f), pdf);
+    fs.copyFileSync(path.join(mediaDir, 'q01.wav'), path.join(mediaDir, 'chep.wav'));
+    fs.writeFileSync(path.join(mediaDir, 'khoa.txt'), '101. A');
+    const file = path.join(sessionDir, 'session.json');
+    const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+    json.exercises[0].exam = { paper: `tai-lieu/${id}/de.pdf` };
+    json.dictations = [{ id: 'chep', title: 'Chép', media: { audio: `tai-lieu/${id}/chep.wav` } }];
+    json.resources = ['de.pdf', 'chep.wav', 'ca-cuon.pdf', 'khoa.txt'].map((f) => ({ label: f, url: `tai-lieu/${id}/${f}` })).concat({ label: 'web', url: 'https://example.com/a.pdf' });
+    fs.writeFileSync(file, JSON.stringify(json));
+    const zip = path.join(src, 'goi.zip');
+    const r = await packExam({ sessionDir, mediaDir, out: zip });
+    assert.equal(r.files, 4);
+    assert.deepEqual(r.skipped, ['ca-cuon.pdf', 'khoa.txt']);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).resources.length, 5, 'buổi trên máy giữ nguyên');
+    await installExamPack(zip, { root: dst });
+    assert.ok(fs.readFileSync(path.join(dst, 'tai-lieu', id, 'de.pdf')).equals(pdf));
+    assert.ok(!fs.existsSync(path.join(dst, 'tai-lieu', id, 'ca-cuon.pdf')));
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dst, 'content', 'sessions', id, 'session.json'), 'utf8')).resources.map((x) => x.label), ['de.pdf', 'chep.wav', 'web']);
+    // Tệp đội lốt PDF vẫn bị từ chối
+    fs.writeFileSync(path.join(mediaDir, 'de.pdf'), '<html>');
+    await assert.rejects(() => packExam({ sessionDir, mediaDir, out: zip }), /de\.pdf không đúng loại/);
+  } finally {
+    fs.rmSync(src, { recursive: true, force: true });
+    fs.rmSync(dst, { recursive: true, force: true });
+  }
 });
 
 test('Nhập lại gói vào buổi đã có: giữ lời giải, lời thoại, đáp án máy có mà gói để trống; gói khác đáp án thì gói thắng và có đếm', async () => {

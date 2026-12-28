@@ -1,20 +1,7 @@
 #!/usr/bin/env node
 /**
- * Trình mở Nhịp: biểu tượng "Nhịp TOEIC" (lối tắt Desktop, Start Menu trên Windows; ứng dụng trong Launchpad trên macOS) và
- * Nhip.cmd gọi tệp này. Bấm là mở, không cửa sổ dòng lệnh nào ở lại.
- *   node tools/launch.mjs [--khong-mo] [--tu-tat <giây>] [--port <cổng>]
- *
- * 1. Nhịp của thư mục này đang chạy (cổng trong du-lieu/.cong, /api/health trả lời với mã thông báo du-lieu/.token): chỉ mở
- *    cửa sổ Nhịp (Edge/Chrome chế độ ứng dụng; không có thì trình duyệt mặc định; tệp du-lieu/.mo-bang-tab: luôn thẻ thường).
- * 2. Chưa chạy: chạy `tools/server.mjs --tu-tat` ẩn, tách khỏi trình mở (nhật ký du-lieu/nhat-ky/may-chu.log), chờ máy chủ
- *    trả lời, mở trình duyệt, thoát. Máy chủ tự tắt khi không còn trang Nhịp nào mở (tools/server.mjs AUTO_EXIT_S giây) và
- *    bộ máy Nói & Viết rảnh, nên không chạy mãi.
- * 3. Cổng 5180 đang bị chương trình khác (hay một bản Nhịp khác) dùng: dùng cổng trống tiếp theo, tới 5189. Dò thấy trống mà máy
- *    chủ vẫn không mở được cổng (chương trình khác nghe mà không trả lời kịp, cổng Windows giữ riêng): thử cổng kế (startOnFreePort).
- * Lỗi: hộp thoại của hệ điều hành kèm vài dòng cuối nhật ký (tools/lib/dialog.mjs).
- * --khong-mo: không mở trình duyệt (kiểm thử). --tu-tat <giây>: chuyển cho máy chủ (kiểm thử dùng số nhỏ).
- * --trang <tên>: mở thẳng một trang của Nhịp (báo thức dùng cho nút "Học ngay"). Chỉ nhận ba tên ở PAGES, tên lạ bị bỏ qua và mở
- *   trang Hôm nay. Bấm đúp bị khoá chống trùng (bước 2) không được làm mất lần mở này: lượt đến sau chờ máy chủ sẵn sàng rồi tự mở trang.
+ * Trình mở Nhịp (nền không cửa sổ dòng lệnh): tái dùng máy chủ đang chạy qua du-lieu/.cong + .token, hoặc mở `server.mjs --tu-tat` ở cổng trống 5180–5189.
+ * Dùng: `node tools/launch.mjs [--khong-mo] [--tu-tat <giây>] [--port <cổng>] [--trang <tên>]`.
  */
 import fs from 'node:fs';
 import os from 'node:os';

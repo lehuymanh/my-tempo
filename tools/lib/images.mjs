@@ -1,13 +1,4 @@
-/**
- * Lệnh image (ADR-003 quyết định 6, ADR-004 quyết định 3): ảnh cho mặt sau thẻ của từ cụ thể. Nguồn: Wikimedia Commons
- * (ảnh thu nhỏ 330 px), Openverse làm dự phòng (chỉ cc0, pdm, by, by-sa). Không bao giờ dùng Unsplash.
- * - listImages: tìm khái niệm của từ trên Wikidata theo từ tiếng Anh VÀ nghĩa tiếng Việt, đưa ảnh đại diện (P18) của khái
- *   niệm lên đầu, xếp hạng và bỏ ảnh không an toàn (tools/lib/image-pick.mjs). Không tải ảnh.
- * - pickImage: tải ảnh thu nhỏ đã chọn vào tai-lieu/tu-vung/img/, kiểm tra cấu trúc và cỡ (< 80 KB), XOÁ siêu dữ liệu
- *   (EXIF có GPS, XMP, chú thích), ghi công vào tai-lieu/tu-vung/_nguon.json, đặt image và imageCredit.
- * - autoImages (--auto): tự chọn khi chắc chắn (khái niệm khớp nghĩa, ảnh đại diện sạch); còn lại để người chọn.
- * - reviewSheet (--xem): tải ảnh ứng viên vào .tmp/xem-anh/ và ghép bảng ảnh đánh số để người học hoặc trợ lý AI xem rồi chọn.
- */
+/** Tìm, xếp hạng, tải ảnh thu nhỏ Wikimedia Commons/Openverse (xoá siêu dữ liệu EXIF/XMP, < 80 KB) và ghi công _nguon.json. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, readJSON, writeJSON, fold, localToday, wordProblem } from './content.mjs';

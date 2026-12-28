@@ -1,14 +1,6 @@
 /**
- * Báo thức học: lõi dùng chung cho máy chủ Nhịp (API /api/alarm*), lịch Windows (tools/lib/alarm-task.mjs) và cửa sổ báo thức
- * (tools/alarm.mjs). Hợp đồng ở docs/ADR-009-bao-thuc.md. Không đụng Windows ở đây: chỉ đọc, ghi tệp trong <dataDir>, tính giờ và
- * quyết định "có reo không". Mọi hàm nhận `now` (mili giây hoặc Date) để kiểm thử bằng đồng hồ giả; ngày giờ theo giờ máy.
- *
- * Tệp trong <dataDir> (không vào sao lưu JSON, không đổi theo khôi phục: lịch Windows là của từng máy):
- *   .alarm.json        cấu hình; chỉ máy chủ ghi (báo thức chỉ đọc)
- *   .alarm-today.json  tin từ trang: ngày, học đủ chưa, đang bận tới lúc nào, thao tác gần nhất, giao diện
- *   .alarm-test.json   dấu "reo thử" (máy chủ ghi, báo thức xoá; quá 60 giây coi như không có)
- *   .alarm.lock        ai đang reo (báo thức ghi lại mỗi 5 giây; quá 30 giây coi như bỏ)
- *   nhat-ky/bao-thuc.jsonl  200 lần gần nhất
+ * Lõi báo thức học dùng chung (thuần tệp/giờ trong <dataDir>, không đụng Windows; mọi hàm nhận `now` để test giả).
+ * Tệp: .alarm.json, .alarm-today.json, .alarm-test.json, .alarm.lock, nhat-ky/bao-thuc.jsonl.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -27,6 +19,7 @@ export const LOG_FILE = 'nhat-ky/bao-thuc.jsonl';
 
 /** Mã linh vật và mã nhạc theo assets/linh-vat/danh-sach.json (nguồn duy nhất). 'khong' là "không nhạc", không nằm trong TUNES. */
 export const MASCOTS = Object.freeze(maCon());
+const DOI_MA = Object.freeze({ ...(ds().doi_ma && typeof ds().doi_ma === 'object' ? ds().doi_ma : {}) });
 export const TUNES = Object.freeze(maNhac());
 export const NO_TUNE = 'khong';
 export const MOTIONS = Object.freeze(['theo-nhip', 'full', 'subtle', 'off']);
@@ -103,12 +96,13 @@ export function cleanConfig(raw) {
   const vol = Number(r.volume);
   const lines = (Array.isArray(r.lines) ? r.lines : []).map(cleanLine).filter(Boolean).slice(0, 5);
   const t = isObj(r.task) ? r.task : {};
+  const mascot = typeof r.mascot === 'string' && DOI_MA[r.mascot] ? DOI_MA[r.mascot] : r.mascot;
   return {
     v: 1,
     on: r.on === true,
     times: times.length ? times : [...DEFAULTS.times],
     days: days.length ? days : [...DEFAULTS.days],
-    mascot: MASCOTS.includes(r.mascot) ? r.mascot : DEFAULTS.mascot,
+    mascot: MASCOTS.includes(mascot) ? mascot : DEFAULTS.mascot,
     motion: MOTIONS.includes(r.motion) ? r.motion : DEFAULTS.motion,
     tune: TUNES.includes(r.tune) || r.tune === NO_TUNE ? r.tune : DEFAULTS.tune,
     volume: Number.isFinite(vol) && typeof r.volume !== 'boolean' && r.volume !== null && r.volume !== '' ? Math.max(10, Math.min(100, Math.round(vol))) : DEFAULTS.volume,

@@ -1,26 +1,4 @@
-/**
- * Đối chiếu nguồn và kiểm cấu trúc cho session.json (lệnh verify). Không phụ thuộc thư viện.
- *
- *   buildCorpus(nguồn)                      → corpus: mỗi đoạn chữ của một trang một mục (đã chuẩn hoá, có "bộ khung")
- *   verifySession(session, corpus, tuỳ chọn) → { errors, flags, info, counts }
- *
- * Nguồn: [{ file, page, label, kind: 'text' | 'transcript' | 'ocr' | 'subtitle', texts: [chữ…], tables: [[ô…]…], hidden, mode }]
- *   text: lớp chữ (PDF, DOCX, XLSX, PPTX, TXT) · transcript: bản AI chép từ ảnh (.tmp/transcribe) · ocr: chữ OCR Windows ·
- *   subtitle: phụ đề của video (mỗi cue một dòng; tools/lib/dictation.mjs subtitleSource): dictations[].segments[].text phải khớp nguyên văn.
- *
- * Mỗi đề, lựa chọn, câu trong đoạn văn, từ, câu ví dụ AI ghi vào session.json phải tìm thấy trong nguồn:
- *   - nguyên văn sau chuẩn hoá (NFC, nháy, gạch ngang, kiểu chỗ trống, dấu Markdown), hoặc
- *   - "bộ khung" (chỉ chữ và số: khác dấu câu, xuống dòng, gạch nối cuối dòng vẫn khớp), hoặc
- *   - gần đúng ≤ 10% (bỏ dấu) với nguồn OCR, kèm so từng từ tiếng Anh.
- * Lựa chọn được tìm trong đúng vùng của câu (từ "101." tới số câu kế tiếp) và phải đứng sau đúng chữ cái (A)–(D).
- * Từ vựng: nghĩa, loại từ, phiên âm so với hàng của từ đó trong bảng/danh sách của tài liệu.
- * Lời thoại (questions[].transcript: lời đọc "(A) …" Part 1–2, lượt nói Part 3–4): từng dòng phải có nguyên văn (cùng cách chuẩn hoá
- * như trên: khoảng trắng, xuống dòng, nháy cong) trong MỘT tệp gốc nào đó của buổi, kể cả tệp đính kèm bằng `attach --no-resource`;
- * nhãn đầu dòng ("(A)", "W-Br:") không buộc giống tệp gốc. Các câu cùng một khối dùng chung một lời thoại nên mỗi bản chỉ kiểm một lần.
- * Buổi có tệp gốc mà không thấy lời thoại thì ▲ kèm cách sửa (đính kèm bản lời thoại, hoặc chép lại đúng nguyên văn).
- * Cấu trúc (lỗi): số câu liên tục (thiếu câu có trong tài liệu), Part 2 có 3 lựa chọn và Part khác 4, đề Part 5 có ___,
- * mỗi câu Part 6 có "(n) ___" trong đoạn văn, khoá trong tài liệu có câu mà bài thiếu, đáp án "tai-lieu" trùng khoá.
- */
+/** Đối chiếu nguồn và kiểm cấu trúc cho session.json (`buildCorpus`, `verifySession`): đề, lựa chọn, lời thoại, từ vựng phải khớp tệp gốc. */
 import { parseAnswerKey, posOf, LETTERS } from './content.mjs';
 
 // ---------- Chuẩn hoá ----------

@@ -1,8 +1,5 @@
 /**
- * Nhịp v2, phía ứng dụng: phát âm (TA.speech), FSRS-6 (js/domain/fsrs.js), thẻ thêm, ảnh, đồng bộ trường mới.
- * Nạp js/core + js/domain vào ngữ cảnh vm giả lập `window` như tools/test.mjs (không cần trình duyệt).
- * Phần FSRS chạy đủ 34 kiểm tra của docs/thu-nghiem/2026-09-25/fsrs/harness.mjs trên bản đã chuyển vào dự án:
- * 28 bộ số kiểm thử chính thức (ts-fsrs, py-fsrs, fsrs-rs), 5 kiểm tra tính chất, 1 kiểm tra tích hợp với srs.js thật.
+ * Phát âm (TA.speech), FSRS-6 (34 ca chuẩn), thẻ thêm, ảnh và đồng bộ trường mới trong ngữ cảnh vm.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

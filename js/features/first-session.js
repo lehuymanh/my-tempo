@@ -1,8 +1,4 @@
-/**
- * Trang "Bắt đầu" (#/bat-dau): phiên học đầu, khoảng 5 phút (js/domain/first-session.js).
- *   1. ba câu hỏi, câu nào cũng bỏ qua được → 2. 8 câu Part 5 ở phòng làm bài (#/quiz/:id) → 3. kết quả (js/features/quiz.js)
- *   → 4. 5 từ → 5. "Bạn đã có tài liệu chưa?".
- */
+/** Trang "Bắt đầu" (#/bat-dau): phiên học đầu 5 phút (3 câu hỏi → 8 câu Part 5 → kết quả → 5 từ → nạp tài liệu). */
 (function (TA) {
   'use strict';
 

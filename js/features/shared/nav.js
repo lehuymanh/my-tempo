@@ -1,24 +1,4 @@
-/**
- * Nhóm điều hướng: Hôm nay · Luyện · Kho · Tiến độ · Khác.
- *
- * Mỗi trang có mục điều hướng khai báo nhóm của nó ở nav.section (xem js/core/registry.js); nhãn trùng tiêu đề trang
- * (một trang một tên). Trang con không có mục riêng (làm bài, phòng thi, buổi học…) được gắn vào trang cha qua nav.also,
- * để thanh điều hướng vẫn sáng đúng nhóm. Đường cũ của một trang (vd. #/practice) khai báo aliasOf.
- *
- *   TA.nav.sections()              các nhóm theo thứ tự
- *   TA.nav.pagesOf(id)             các trang của nhóm
- *   TA.nav.ownerOf(pageId)         trang có mục điều hướng đại diện cho trang đang mở (chính nó, trang cha, trang gốc)
- *   TA.nav.sectionOf(pageId)       nhóm của trang đang mở
- *   TA.nav.entry(id)               đường dẫn mở khi bấm tên nhóm (trang đầu của nhóm)
- *   TA.nav.badge(page, state)      số trên mục (đã nhớ đệm, xem dưới)
- *   TA.nav.invalidate()            dữ liệu vừa đổi: tính lại số ở lần hỏi sau
- *   TA.nav.subnav(page, state)     thanh các trang cùng nhóm, đặt đầu trang (app.js qua TA.router.setPageTop)
- *   TA.nav.reveal(bar)             màn hẹp: cuộn thanh đó tới trang đang mở (app.js gọi sau mỗi lần vẽ trang)
- *   TA.nav.khacItems()             mục của menu Khác: trang của nhóm Khác, rồi hướng dẫn và sao lưu
- *
- * Số trên mục (thẻ cần ôn, lỗi chưa sửa…) tính từ cả kho dữ liệu, nên nhớ đệm theo phiên bản dữ liệu và ngày: vẽ lại
- * điều hướng khi chuyển trang không tính lại; app.js gọi invalidate() khi dữ liệu đổi (gõ chữ thì gom lại rồi mới gọi).
- */
+/** Nhóm điều hướng (Hôm nay · Luyện · Kho · Tiến độ · Khác, TA.nav); cache số trên mục theo phiên bản store và ngày. */
 (function (TA) {
   'use strict';
 

@@ -1,4 +1,4 @@
-"""Draft timing marks for a sample-exam video from its beeps (PLAN_NEXT_PHASES §1.2, step 5).
+"""Draft timing marks for a sample-exam video from its beeps.
 
 Sample-exam videos signal the start of each answer (and often the start of preparation) with a
 short pure tone. This module finds those tones in the video's audio, keeps the most frequent tone
@@ -43,12 +43,8 @@ MIN_BEEP_S = 0.1
 MAX_BEEP_S = 2.0
 FREQ_CLUSTER_HZ = 50.0
 MIN_CLUSTER_EVENTS = 4
-# A preparation beep may come up to this long after the standard preparation before the answer
-# beep. Measured on real videos: a start-of-preparation beep sat 48.01 and 48.20 s before the
-# answer beep of a 45 s preparation (the video adds a moment of its own after the countdown, and
-# some videos also put a beep about 3 s before the answer beep, when the preparation runs out).
-# If this were tighter, the start beep would be refused and the end-of-preparation beep taken as
-# the start, so the exam page would show about twice the standard preparation.
+# Real videos may place the prep start beep up to ~3 s after the standard countdown length
+# (measured 48.01-48.20 s for 45 s prep); slack avoids falling back to the end-of-prep beep.
 PREP_GAP_SLACK_S = 5.0
 LONG_PREP_S = 30  # questions with at least this much preparation may have a preparation beep
 # The real "reading time" beep of Q8 has another beep 45-50 s after it (reading time is over);

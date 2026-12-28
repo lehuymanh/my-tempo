@@ -7,11 +7,15 @@ sample answer and the teacher's review, is skipped during the exam. `sample_answ
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 import shutil
 import subprocess
 import threading
+import time
 import unicodedata
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -54,7 +58,7 @@ class VideoExam:
 
 @dataclass(frozen=True)
 class CountdownPlan:
-    """How a countdown that starts inside the video is completed (PLAN_PHASE_2 §12).
+    """How a countdown that starts inside the video is completed.
 
     The video shows `shown_s` seconds of countdown (from the mark to the end of its segment).
     If that is shorter than the standard, the app freezes the video and counts `topup_s` more;
@@ -119,15 +123,66 @@ def timing_path_for(video: Path) -> Path:
     return video.with_name(video.stem + TIMING_SUFFIX)
 
 
-# Serialises in-process writers of timing files (API save, auto marks, the auto split's
-# read-modify-write). Re-entrant: the auto split saves through check_and_save while holding it.
+# Serialises in-process writers of timing files; re-entrant per thread.
 timing_lock = threading.RLock()
+_held_file_locks = threading.local()
+TIMING_LOCK_TIMEOUT_S = 10.0
+TIMING_LOCK_STALE_S = 60.0
+
+
+@contextlib.contextmanager
+def timing_file_lock(
+    target: Path,
+    *,
+    timeout_s: float = TIMING_LOCK_TIMEOUT_S,
+    stale_s: float = TIMING_LOCK_STALE_S,
+) -> Iterator[None]:
+    """Cross-process lock (atomic O_CREAT|O_EXCL dot-lock) layered on `timing_lock`."""
+    lock_path = target.with_name(f".{target.name}.lock").resolve()
+    with timing_lock:
+        held: dict[Path, int] = getattr(_held_file_locks, "counts", {})
+        if not hasattr(_held_file_locks, "counts"):
+            _held_file_locks.counts = held
+        if lock_path in held:
+            held[lock_path] += 1
+            try:
+                yield
+            finally:
+                held[lock_path] -= 1
+            return
+        if not lock_path.parent.is_dir():
+            yield
+            return
+        deadline = time.monotonic() + timeout_s
+        fd: int | None = None
+        while fd is None:
+            try:
+                fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(fd, f"{os.getpid()} {time.time()}".encode("ascii"))
+            except FileExistsError:
+                with contextlib.suppress(OSError):
+                    if time.time() - lock_path.stat().st_mtime > stale_s:
+                        lock_path.unlink(missing_ok=True)
+                        continue
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"Không lấy được khoá tệp {lock_path.name}") from None
+                time.sleep(0.02)
+        held[lock_path] = 1
+        try:
+            yield
+        finally:
+            held.pop(lock_path, None)
+            with contextlib.suppress(OSError):
+                os.close(fd)
+            with contextlib.suppress(OSError):
+                lock_path.unlink(missing_ok=True)
 
 
 def write_timing(video: Path, data: dict[str, Any]) -> None:
     """Atomically write the timing file of `video`."""
-    with timing_lock:
-        write_json_atomic(timing_path_for(video), data)
+    path = timing_path_for(video)
+    with timing_file_lock(path):
+        write_json_atomic(path, data)
 
 
 def _duration_with_pyav(video: Path) -> float | None:

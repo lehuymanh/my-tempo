@@ -1,4 +1,4 @@
-"""Grading through the Claude API (SPEC 9, PLAN_WRITING W6) with a fake SDK client: no network,
+"""Grading through the Claude API with a fake SDK client: no network,
 and an in-memory keyring so the real Windows Credential Manager is never touched."""
 
 from __future__ import annotations

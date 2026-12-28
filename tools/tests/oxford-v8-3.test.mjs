@@ -1,13 +1,4 @@
-/**
- * v8-3 "Oxford trỏ ảnh" (lô 0, chỉ mã): toạ độ số trên tranh (marks) và vùng tranh (focus) của sách Oxford.
- *   1. khuôn + làm sạch: tools/lib/oxford-geo.mjs và js/domain/visual-dict.js cùng luật;
- *   2. kiểm tự động: mỗi số có chấm, không chấm mồ côi, vùng chứa chấm, bảng độ phủ (checkGeo, oxford-check.mjs);
- *   3. gộp (oxford-merge) đổi trang in sang trang catalog, catalog (Node) chép marks/focus;
- *   4. trang sách: nút số trên tranh, chọn từ khoanh số, Tấm lọc đỏ ẩn danh sách, công cụ lấy toạ độ không lưu gì;
- *   5. mặt sau thẻ ôn: đúng mục nguồn (vdRefs, nhãn sách), đúng tên sách, khung vùng tranh cắt bằng CSS;
- *   6. nhập bộ sách thứ hai gộp nghĩa vào thẻ đã có thay vì bỏ qua; nhãn "Nhập Phần", tên Phần; nhãn câu ví dụ trung thực.
- * Mọi dữ liệu là trang giả tự đặt (apple, banana…), không có chữ, ảnh hay toạ độ của sách thật.
- */
+/** Kiểm thử toạ độ số và vùng tranh (marks/focus) cho sách Từ điển hình ảnh, dùng dữ liệu giả. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

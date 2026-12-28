@@ -1,13 +1,6 @@
 /**
- * Cài, mở, gỡ đơn giản (bấm biểu tượng, máy chủ tự tắt, gỡ có hộp thoại), tools/install.mjs, tools/launch.mjs, tools/server.mjs:
- * - Máy chủ --tu-tat: tự tắt khi không còn trang Nhịp nào mở, không yêu cầu nào đang xử lý, và bộ máy Nói & Viết rảnh (watchIdle).
- * - POST /api/shutdown: qua đủ kiểm tra như mọi /api/* (cookie, X-Nhip, Origin); chỉ máy chủ của main() (có onShutdown) nhận.
- * - Trình mở nhận ra đúng Nhịp của thư mục mình (mã thông báo), cổng có chương trình khác, cổng trống.
- * - Trình cài/gỡ: không gỡ thư mục hệ thống, thư mục nhà, kho mã nguồn (.git), thư mục không có dấu nhận bản cài; không cài vào
- *   thư mục đang có tệp khác; gỡ sạch chuyển dữ liệu học vào Thùng rác, Thùng rác lỗi thì trả dữ liệu về nguyên chỗ; hộp thoại
- *   chọn "Huỷ" thì không gỡ gì; ứng dụng macOS chỉ gỡ đúng ứng dụng của Nhịp, của đúng thư mục cài.
- * - writeZip ghi quyền thực thi (tệp .command của gói macOS).
- * - Windows: mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng (khoá thử HKCU:\Software\NhipKiemThu, không đụng khoá thật).
+ * Cài, mở, gỡ Nhịp (install.mjs, launch.mjs, server.mjs): tự tắt khi rảnh, /api/shutdown, dò cổng,
+ * bảo vệ thư mục cài/gỡ, Thùng rác khi gỡ sạch, writeZip và mục Ứng dụng Windows.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -406,7 +399,11 @@ async function lockFile(file) {
   const { spawn } = await import('node:child_process');
   const ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
     `$s = [IO.File]::Open('${file.replace(/'/g, "''")}', 'Open', 'Read', 'None'); Write-Host READY; Start-Sleep -Seconds 120`], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-  await new Promise((res, rej) => { ps.stdout.on('data', (d) => { if (String(d).includes('READY')) res(); }); ps.once('exit', () => rej(new Error('khoá thất bại'))); setTimeout(() => rej(new Error('hết giờ khoá')), 20000); });
+  await new Promise((res, rej) => {
+    const timer = setTimeout(() => rej(new Error('hết giờ khoá')), 20000);
+    ps.stdout.on('data', (d) => { if (String(d).includes('READY')) { clearTimeout(timer); res(); } });
+    ps.once('exit', () => { clearTimeout(timer); rej(new Error('khoá thất bại')); });
+  });
   return ps;
 }
 

@@ -1,15 +1,6 @@
 /**
- * Lỗi tìm được khi chạy thử đầu cuối trong trình duyệt thật (Chromium; Nhip.cmd và index.html) cho chép chính tả từ video,
- * từ điển, phòng thi và trang Tạo đề thi thử (docs/luu-tru/ke-hoach-v3.md mục 0.2, việc 1b). Mỗi test dưới đây tái hiện đúng một lỗi đã sửa:
- *   - Phòng thi, Luyện, phiếu trả lời: Next, Back, bấm số câu trong phần nghe không tua băng (js/features/exam.js withAudio, nay theo
- *     quy tắc chung TA.exam.navAudio cho cả ba kiểu băng: tools/tests/exam-nav-audio.test.mjs).
- *   - Chép chính tả: bấm X ở lượt ôn mở từ "Ôn ngay" (?on=1) khi chưa kiểm tra câu nào không thoát được (js/features/dictation.js).
- *   - Cài đặt ở 375 px cuộn ngang vì cột lưới 1fr co không nổi (css/pages.css).
- *   - Tên lớp dict-card, dict-note trùng giữa css/dict.css và css/dictation.css: thẻ từ điển và thẻ chép chính tả mang kiểu của nhau.
- *   - Chế độ tối: từ sai, chữ đã gõ trong kết quả chép chính tả thiếu tương phản (css/dictation.css).
- *   - Chế độ tối: nút "Finish test" của phòng thi khi rê chuột thiếu tương phản (css/exam.css).
- *   - Rê chuột: nút "Xoá" của chi tiết từ (tối, 4,48:1) và nút "Xoá buổi học" (sáng, 4,41:1) thiếu tương phản (css/tokens.css, --danger).
- *   - Chế độ máy chủ: lưới an toàn của js/core/remote.js báo nhầm "đổi ngoài store.update" khi thay đổi hợp lệ còn chờ gửi.
+ * Hồi quy các lỗi giao diện/tương phản và đồng bộ đã sửa: tua băng Luyện, thoát lượt ôn chép, Cài đặt 375 px,
+ * trùng lớp CSS dict-card/dict-note, tương phản chế độ tối/nút Xoá và lưới an toàn remote.js.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

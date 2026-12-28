@@ -1,10 +1,4 @@
-/**
- * Màn xem lại & chấm điểm rubric Speaking (#/sw/review/:id):
- * - Tổng kết phiên, khoảng điểm 0–200 & cấp ETS, việc nên luyện nhất, kế hoạch 7 ngày.
- * - Khối chấm điểm TA.swGrade (Claude Code tự động, MCP toeic-speaking, Claude API nếu bật).
- * - Chi tiết từng câu 1–11: nghe bản ghi qua thanh phát dính đáy, đề bài, lời nhận dạng bấm được từng từ, số đo trôi chảy/phát âm,
- *   phản hồi âm vị ("Âm này đúng" / hoàn tác qua /phone-feedback), điểm rubric theo tiêu chí, nhận xét kèm mốc giây tua thẳng, bài mẫu và phân tích lại.
- */
+/** Màn xem lại & chấm điểm rubric Speaking (#/sw/review/:id): tổng kết phiên, TA.swGrade và chi tiết câu 1–11. */
 (function (TA) {
   'use strict';
 
@@ -921,8 +915,7 @@
 
       async function refresh() {
         if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
-        // P1-9: chỉ nhánh phiên chính ném lỗi (để vòng poll thử lại); nhánh phân tích/điểm lỗi thoáng qua
-        // thì giữ dữ liệu cũ thay vì làm sập cả vùng tổng kết
+        // Chỉ nhánh phiên chính ném lỗi để poll thử lại; lỗi thoáng qua ở nhánh phân tích/điểm thì giữ dữ liệu cũ.
         const [ses, an, gr, fb, sc, asrNow] = await Promise.all([
           TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}`),
           TA.sw.api.get(`/sessions/${encodeURIComponent(sessionId)}/analysis`).catch(() => null),
@@ -964,7 +957,7 @@
         if (queue.running !== null || (Array.isArray(queue.queued) && queue.queued.length > 0)) {
           schedulePoll(3000);
         } else if (!an) {
-          schedulePoll(8000); // P1-9: nhánh phân tích vừa lỗi thoáng qua — thử lại thay vì kẹt ở "Đang phân tích…"
+          schedulePoll(8000); // thử lại khi nhánh phân tích lỗi thoáng qua, tránh kẹt ở "Đang phân tích…".
         }
       }
 

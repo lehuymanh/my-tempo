@@ -1,9 +1,6 @@
 /**
- * Cổng nghiệm thu, phần tĩnh (không cần trình duyệt): đọc tệp hình và CSS của một con rồi kiểm
- *   an toàn (không script, on…=, liên kết ngoài, @import, url() trong CSS; chỉ tham chiếu #id trong SVG),
- *   tiền tố (id, class gốc, mọi bộ chọn, keyframes theo mã), dung lượng, đủ dáng (bộ chọn data-s phủ mọi dáng), đủ lớp, nhãn trợ năng,
- *   khớp danh sách và tệp đi kèm, và với con xuong: sinh lại đúng từng byte từ mô tả, ring chạy theo --b, hop 0,52 giây.
- * Mỗi kiểm trả { id, ten, ok, mot, canh? }. canh: true = chỉ cảnh báo, không làm hỏng cổng.
+ * Cổng nghiệm thu tĩnh (không cần trình duyệt): an toàn SVG/CSS, tiền tố, dung lượng, đủ dáng/lớp/nhãn, khớp danh sách.
+ * Con xuong kiểm thêm: sinh lại khớp từng byte, ring theo --b, hop 0.52s. canh: true là cảnh báo.
  */
 import fs from 'node:fs';
 import path from 'node:path';

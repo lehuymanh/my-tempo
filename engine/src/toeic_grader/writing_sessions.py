@@ -1,5 +1,5 @@
 """TOEIC Writing practice sessions
-(docs/luu-tru/PLAN_WRITING.md W1): create, autosave answers, finish.
+(create, autosave answers, finish).
 
 Disk layout: <data_dir>/writing_sessions/<session_id>/
     exam.json   snapshot of the writing.json used (the test may later be edited or deleted)
@@ -69,7 +69,7 @@ class WritingStore:
     def create(
         self, entry: ExamEntry, pack: WritingPack, questions: list[int] | None = None
     ) -> str:
-        """`questions`: practise only these (PLAN_0_7_PRACTICE); None means the whole test."""
+        """`questions`: practise only these; None means the whole test."""
         qs = pick_questions(list(SPEC), questions)
         session_id = _new_session_id()
         folder = self._dir(session_id)
@@ -190,7 +190,7 @@ class WritingStore:
             "summary": self.summary(session_id),
         }
 
-    # --- grades (PLAN_WRITING W3) ------------------------------------------------------------
+    # --- grades ------------------------------------------------------------------------------
 
     def grades(self, session_id: str) -> dict[int, dict[str, Any]]:
         conn = self._connect()

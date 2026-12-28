@@ -1,14 +1,14 @@
-"""Engine mode (ADR-006, docs/luu-tru/ke-hoach-v4-gop-noi-viet.md G2): the app runs behind Nhịp's
-server,
-JSON API only, every request needs the per-run key, browsers are refused."""
+"""Engine mode (ADR-006): the app runs behind Nhịp's server, JSON API only, per-run key required."""
 
 from __future__ import annotations
 
 import json
 import os
+import queue
 import secrets
 import subprocess
 import sys
+import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -74,6 +74,35 @@ def _engine_env(tmp_path: Path, key: str | None) -> dict[str, str]:
     return env
 
 
+def _read_ready_line(proc: subprocess.Popen[str], timeout_s: float = 30.0) -> dict[str, object]:
+    assert proc.stdout is not None
+    q: queue.Queue[str] = queue.Queue(maxsize=1)
+
+    def _reader() -> None:
+        assert proc.stdout is not None
+        q.put(proc.stdout.readline())
+
+    threading.Thread(target=_reader, daemon=True).start()
+    try:
+        line = q.get(timeout=timeout_s)
+    except queue.Empty as exc:
+        raise TimeoutError(f"engine did not emit ready line within {timeout_s}s") from exc
+    if not line:
+        stderr = proc.stderr.read() if proc.stderr is not None else ""
+        raise AssertionError(f"engine exited before ready (code={proc.poll()}): {stderr}")
+    return json.loads(line)
+
+
+def _stop_proc(proc: subprocess.Popen[str]) -> None:
+    if proc.poll() is None:
+        proc.kill()
+    try:
+        proc.communicate(timeout=10)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=10)
+
+
 def test_serve_engine_prints_its_port_and_answers_only_with_the_key(tmp_path):
     proc = subprocess.Popen(
         [sys.executable, "-m", "toeic_grader.cli.app", "serve", "--engine"],
@@ -85,8 +114,7 @@ def test_serve_engine_prints_its_port_and_answers_only_with_the_key(tmp_path):
         encoding="utf-8",
     )
     try:
-        assert proc.stdout is not None
-        ready = json.loads(proc.stdout.readline())
+        ready = _read_ready_line(proc)
         assert ready["engine"] == "ready" and ready["port"] > 0
         url = f"http://127.0.0.1:{ready['port']}/api/health"
         req = urllib.request.Request(url, headers={"X-Engine-Key": KEY})
@@ -96,8 +124,7 @@ def test_serve_engine_prints_its_port_and_answers_only_with_the_key(tmp_path):
             urllib.request.urlopen(url, timeout=10)
         assert refused.value.code == 401
     finally:
-        proc.kill()
-        proc.wait(timeout=10)
+        _stop_proc(proc)
 
 
 def test_serve_engine_refuses_to_start_without_a_long_key(tmp_path):
@@ -133,12 +160,10 @@ def test_serve_engine_exits_when_its_parent_closes_stdin(tmp_path):
         encoding="utf-8",
     )
     try:
-        assert proc.stdout is not None and proc.stdin is not None
-        assert json.loads(proc.stdout.readline())["engine"] == "ready"
+        assert proc.stdin is not None
+        assert _read_ready_line(proc)["engine"] == "ready"
         assert proc.poll() is None  # stays up while the parent's end of stdin is open
         proc.stdin.close()  # what the OS does when Nhịp's server exits or dies
         assert proc.wait(timeout=20) == 0
     finally:
-        if proc.poll() is None:
-            proc.kill()
-            proc.wait(timeout=10)
+        _stop_proc(proc)

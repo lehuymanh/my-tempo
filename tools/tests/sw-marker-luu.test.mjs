@@ -1,7 +1,4 @@
-/**
- * Đánh dấu chỗ bắt đầu câu (sw-marker.js): rà phần "lỗi 20" của docs/ke-hoach-v8-hoan-thien-toan-dien.md mục 1.2.
- *   - Sửa thêm trong lúc một lần lưu đang chạy thì trang vẫn "chưa lưu" (chặn rời trang), không báo đã lưu hết.
- */
+/** Kiểm thử trang đánh dấu chỗ bắt đầu câu: sửa thêm trong khi đang lưu vẫn giữ trạng thái chưa lưu. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -233,10 +233,7 @@
   async function errorDetail(r) {
     try { const j = await r.json(); return j && typeof j.error === 'string' ? j.error.slice(0, 160) : ''; } catch { return ''; }
   }
-  /**
-   * Nhập sao lưu, xoá dữ liệu là việc một lần, không được cất để tự gửi lại: lời báo lỗi nói đúng như vậy (không hứa "tự gửi khi
-   * kết nối lại" như lúc lưu thay đổi thường), kèm việc cần làm; dữ liệu hiện tại còn nguyên.
-   */
+  /** Lỗi cho thao tác một lần (nhập/xoá): không hứa tự gửi lại khi kết nối lại. */
   function bulkError(err, verb) {
     if (!err || typeof err !== 'object') return err;
     const again = verb === 'nhập' ? 'nhập lại' : 'xoá lại';
@@ -266,9 +263,19 @@
   }
   const fingerprint = (coll, rec) => { try { seen.set(`${coll}\u0001${rec.id}`, fnv(JSON.stringify(rec))); } catch { /* bỏ qua */ } };
 
-  async function fetchState() {
-    const r = await fetch('/api/state', { headers: { 'X-Nhip': '1' }, cache: 'no-store', credentials: 'same-origin' });
+  async function fetchState(retried = false) {
+    let r;
+    try {
+      r = await fetch('/api/state', { headers: { 'X-Nhip': '1' }, cache: 'no-store', credentials: 'same-origin' });
+    } catch (err) {
+      offline = true;
+      const e = new Error(`mất kết nối: ${err.message}`);
+      e.userMessage = 'Mất kết nối với máy chủ Nhịp (Nhịp đã tắt?). Bấm biểu tượng Nhịp TOEIC để mở lại rồi tải lại trang (F5); dữ liệu trên máy chủ không bị ghi đè.';
+      throw e;
+    }
+    if (r.status === 401 && !retried && await reauth()) return fetchState(true);
     if (!r.ok) throw httpError(r, 'tải dữ liệu');
+    offline = false;
     const text = await r.text();
     return { rev: Number(r.headers.get('X-Rev')) || 0, chars: text.length, data: JSON.parse(text) };
   }
@@ -282,8 +289,14 @@
       lastChars = s.chars;
       return s.data && s.data.empty ? null : s.data;
     },
-    /** Sau init: CSDL trống, hoặc vừa nâng schema/chuẩn hoá khác bản đã lưu → ghi cả khối một lần. */
-    async ready(state, { loaded } = {}) {
+    /** Không ghi đè CSDL khi tải lỗi; chỉ replaceAll khi CSDL trống hoặc nâng schema từ dữ liệu thật. */
+    async ready(state, { loaded, loadFailed, error } = {}) {
+      if (loadFailed) {
+        const e = error || new Error('Không tải được dữ liệu từ máy chủ Nhịp.');
+        if (!e.userMessage) e.userMessage = 'Không tải được dữ liệu từ máy chủ Nhịp. Dữ liệu trên máy chủ không bị ghi đè; hãy kiểm tra kết nối rồi tải lại trang (F5).';
+        TA.bus && TA.bus.emit('sync:state', { state: 'offline' });
+        throw e;
+      }
       TA.store.setTracker(tracker);
       if (!loaded || loaded.version !== state.version) await main.replaceAll(state);
       started = true;
@@ -315,10 +328,7 @@
       chain = p.catch(() => {});
       return p;
     },
-    /**
-     * Cài đặt → Xoá dữ liệu: máy chủ xoá dữ liệu học, tệp đính kèm, và tuỳ chọn bài Nói & Viết (sw), bản sao lưu (backups)
-     * trong một yêu cầu (POST /api/reset); books: sách Từ điển Hình ảnh đã nhập; content: bài học, bộ đề đã thêm. Trả về phản hồi của máy chủ: { removed, safetyBackup, notRemoved }.
-     */
+    /** Cài đặt → Xoá dữ liệu qua POST /api/reset; trả { removed, safetyBackup, notRemoved }. */
     resetAll(state, { sw = false, backups = false, books = false, content = false } = {}) {
       queuedFull += 1;
       const p = chain.then(async () => {
@@ -435,11 +445,7 @@
   // ---------- Gộp phần sửa của nhiều cửa sổ (hộp thư đi) ----------
   const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  /**
-   * Gộp ba chiều một giá trị: base = lúc chưa ai sửa, a = phần sửa của hộp thư đi, b = dữ liệu đang có trên máy chủ. Ô chỉ một bên
-   * đổi thì lấy bên đó; đối tượng thì gộp từng ô con; cả hai cùng đổi một ô khác nhau thì giữ b (không đè dữ liệu đã có) và ghi
-   * ô đó vào conflicts (lost: phần của hộp thư đi bị thay).
-   */
+  /** Gộp 3 chiều: ô cùng đổi thì giữ b (dữ liệu máy chủ) và ghi vào conflicts. */
   function merge3(base, a, b, where, conflicts) {
     if (same(a, b)) return b;
     if (same(b, base)) return a;
@@ -510,11 +516,7 @@
     setTimeout(() => { try { TA.ui && TA.ui.toast && TA.ui.toast(msg, { type: 'info', timeout: 12000 }); } catch { /* chưa có giao diện */ } }, 0);
   }
 
-  /**
-   * Gửi một hộp thư đi. Trả { failed, retryOps }; ctx.applied: số thao tác các hộp trước đã gửi (làm rev tăng, không phải do người khác).
-   * Máy chủ chưa ai đổi: gửi nguyên. Đã có thay đổi khác (cửa sổ khác, hộp trước): xét từng bản ghi, nếu hộp có ghi bản ghi gốc (bases)
-   * thì gộp ô khác nhau, ô cùng đổi thì giữ bản trên máy chủ và cất phần của hộp; không có bản gốc thì như cũ: giữ bản mới hơn, cất, báo.
-   */
+  /** Gửi lại một hộp thư đi; nếu máy chủ đã tiến rev thì gộp từng bản ghi theo bases, xung đột giữ bản máy chủ. */
   async function replayBox(box, baseRev0, ctx) {
     const baseRev = baseRev0 + ctx.applied;
     let retryOps = box.ops;   // lỗi mạng thì thử lại đúng các thao tác này (máy chủ mới hơn: chỉ phần an toàn)
@@ -534,13 +536,15 @@
           await send(retryOps, serverRev);
           return { failed: false };
         }
-        // Máy chủ đã có bản ghi mới hơn từ phiên/tab khác: không phát lại put/del/setLog đè mù. Xét từng bản ghi (lần sửa cuối).
-        const lastOf = new Map(box.ops.map((o) => [`${o.coll}\u0001${o.id}`, o]));
+        // Máy chủ đã tiến rev: gộp từng bản ghi (lần sửa cuối), giữ setLog (lọc theo thẻ còn sống) và append.
+        const lastOf = new Map(box.ops.filter((o) => o && o.coll !== 'reviewLog').map((o) => [`${o.coll}\u0001${o.id}`, o]));
         const find = (o) => (o.coll === 'daily' ? (now.daily || {})[o.id] : o.coll === 'meta' ? now[o.id] : (now[o.coll] || []).find((x) => x && x.id === o.id));
-        const out = [], unsaved = [];
+        const out = [], unsaved = [], appends = [];
+        let lastSetLog = null;
         for (const o of box.ops) {
           if (!o) continue;
-          if (o.op === 'append' && o.coll === 'reviewLog') { out.push(o); continue; }
+          if (o.op === 'append' && o.coll === 'reviewLog') { appends.push(o); continue; }
+          if (o.op === 'setLog' && o.coll === 'reviewLog') { lastSetLog = o; continue; }
           if (o.op !== 'put' || lastOf.get(`${o.coll}\u0001${o.id}`) !== o || (o.coll === 'meta' && o.id === 'meta')) continue;
           const cur = find(o);
           if (same(cur, o.value)) continue;
@@ -557,6 +561,13 @@
           if (!same(value, cur)) out.push({ ...o, value });
           for (const c of lost) ctx.conflicts.push({ coll: o.coll, id: o.id, ...c });
         }
+        if (lastSetLog) {
+          const live = new Set((now.vocab || []).filter((v) => v && v.id != null).map((v) => String(v.id)));
+          for (const o of out) if (o.op === 'put' && o.coll === 'vocab' && o.value && o.value.id != null) live.add(String(o.value.id));
+          const values = (Array.isArray(lastSetLog.values) ? lastSetLog.values : []).filter((r) => r && r.c != null && live.has(String(r.c)));
+          out.push({ op: 'setLog', coll: 'reviewLog', values });
+        }
+        out.push(...appends);
         // Xoá (del) khi máy chủ đã có thay đổi khác: không rõ bản ghi có được sửa ở nơi khác không nên không xoá; còn bản ghi thì cất lại
         for (const o of box.ops) if (o && o.op === 'del' && lastOf.get(`${o.coll}\u0001${o.id}`) === o && find(o) !== undefined) unsaved.push(o);
         if (unsaved.length) {

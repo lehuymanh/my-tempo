@@ -109,7 +109,7 @@ def test_grading_flow_and_regrade(config):
         rows = conn.execute("SELECT q FROM grade_history").fetchall()
     finally:
         conn.close()
-    assert [r["q"] for r in rows] == [5]
+    assert sorted(r["q"] for r in rows) == [5, 6]
     store.save_summary(sid, valid_summary())
     history = store.learner_history("default")
     assert history[0]["raw_total"] == 27 and history[0]["item_points"][5] == 3
@@ -122,7 +122,7 @@ def test_grading_flow_and_regrade(config):
 
 
 def test_learner_history_uses_one_connection(config, monkeypatch):
-    """C4-06: listing the history must not open a connection per session and per read."""
+    """Listing the history must not open a connection per session and per read."""
     store = GradeStore(config)
     sid = analyzed_session(config)
     for q in range(1, 12):
@@ -193,7 +193,7 @@ def test_grades_endpoint_for_the_review_page(config):
     store.save_summary(sid, valid_summary([2]))
     data = client.get(f"/api/sessions/{sid}/grades").json()
     assert [g["q"] for g in data["grades"]] == list(range(1, 12))
-    # P6.3: the review page shows the alternative phrases; older grades have none.
+    # The review page shows the alternative phrases; older grades have none.
     assert data["grades"][6]["alternative_phrases"] == [alt]
     assert data["grades"][0]["alternative_phrases"] == []
     assert data["grades"][1]["needs_review"] is True
@@ -237,7 +237,7 @@ def test_bad_question_picks_are_refused(config):
             store.create(entry, registry.load(entry), bad)
 
 
-# --- P6.3: model answers that fit the speaking time ------------------------------------------
+# --- model answers that fit the speaking time ----------------------------------------------
 
 
 def _words(n: int) -> str:
@@ -328,7 +328,7 @@ def test_api_grader_schema_stays_structured_output_friendly():
     assert "alternative_phrases" not in schema["required"]
 
 
-# ---- v7-1 / C4-09: quotes must be in the transcript, timestamps inside the recording ----------
+# ---- Quotes must be in the transcript, timestamps inside the recording ----------------------
 
 EVIDENCE = {
     "asr": {"text": "I don't know, uh, the Harbor Hotel is near the station."},

@@ -292,7 +292,7 @@ def test_progress_is_reported(jobs):
 
 
 def test_no_browser_cookies_are_ever_read(jobs):
-    """P6.1: the app never offers to read browser cookies (privacy): no option, no parameter."""
+    """The app never offers to read browser cookies (privacy): no option, no parameter."""
     import inspect
 
     mgr, factory = jobs
@@ -467,7 +467,7 @@ def test_download_error_is_explained_in_vietnamese(tmp_path: Path):
     ],
 )
 def test_youtube_errors_have_a_kind_and_no_cookie_advice(raw, kind):
-    """P6.1: the page shows "Cập nhật trình tải YouTube" only for errors an update can fix."""
+    """The page shows "Cập nhật trình tải YouTube" only for errors an update can fix."""
     message, got = importer.explain_youtube_error(raw)
     assert got == kind
     assert "cookie" not in message.lower()
@@ -511,7 +511,7 @@ def test_rejected_download_becomes_error(tmp_path: Path):
 
 @pytest.mark.parametrize("quality", ["720", "1080"])
 def test_too_long_video_is_refused_before_downloading(tmp_path: Path, quality: str):
-    """P6.1: a 3-hour link is refused from YouTube's own duration, not after a full download."""
+    """A 3-hour link is refused from YouTube's own duration, not after a full download."""
     factory = video_gen.FakeYdlFactory(meta={"duration": 3 * 3600})
     mgr = ImportJobs(tmp_path / "exams", max_minutes=60, ydl_factory=factory)
     info = _wait_for(mgr, mgr.submit(WATCH, quality), "error")
@@ -556,7 +556,7 @@ def test_clean_incoming(tmp_path: Path):
 
 
 def test_writing_video_becomes_a_writing_draft(jobs):
-    """PLAN_WRITING W7: a YouTube Writing video is turned into pictures; the video is not kept."""
+    """A YouTube Writing video is turned into pictures; the video is not kept."""
     mgr, _ = jobs
     job_id = mgr.submit(WATCH, "fast", writing=True)
     done = _wait_for(mgr, job_id, "done")

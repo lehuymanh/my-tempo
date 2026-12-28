@@ -1,4 +1,4 @@
-"""Build `dist/toeic-speaking.mcpb` (MCP Bundle for Claude Desktop), PLAN_PHASE_3 §9.
+"""Build `dist/toeic-speaking.mcpb` (MCP Bundle for Claude Desktop).
 
 The bundle uses `server.type = "uv"`: Claude Desktop installs the dependencies listed in the
 bundle's own pyproject.toml. That file lists only what the MCP server needs (mcp, pydantic,

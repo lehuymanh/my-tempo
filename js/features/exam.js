@@ -1,22 +1,4 @@
-/**
- * Phòng thi trên máy: #/exam/:exerciseId (chế độ tập trung). Giao diện của TA.exam (js/domain/exam.js); theo các điểm
- * đã xác nhận về bài thi máy của IIG/ETS (ADR-005 §3.1): Listening chạy theo băng, không quay lại; Reading đếm ngược,
- * Back/Next, "Mark item for review" góc dưới trái, màn Review, Finish test, tự nộp khi hết giờ.
- *
- *  - Giới thiệu: số câu, thời gian, chọn Thi thật / Luyện, dự đoán điểm; thi dở thì Tiếp tục, Nộp ngay hoặc Huỷ.
- *    Luyện thêm phạm vi (cả đề, cụm Part, từng Part) và giờ: chuẩn thi thật, cộng thêm từng 5 phút, hoặc không giới hạn.
- *  - Directions từng Part → Listening (Part 1 ảnh + A–D, Part 2 A–C, Part 3–4 ba câu một màn) → Reading (Part 6–7
- *    chia đôi màn: đoạn văn trái cuộn riêng) → Review → hộp xác nhận "N câu chưa trả lời · còn mm:ss" → kết quả.
- *  - Phiếu trả lời (đề có exam.paper): trái là đề PDF/ảnh, phải là lưới tô đáp án (375 px: ngăn kéo).
- *  - Kết quả: đúng theo Part, điểm quy đổi ƯỚC TÍNH (tắt được), thời gian mỗi câu Reading; "Xem lại" (?view=review).
- *    Thời gian từng câu theo Part, câu trả lời phút cuối, câu bỏ trống, phần đọc so với giới hạn (TA.exam.timing); so với
- *    lần trước của đề và điểm thi thử theo thời gian (TA.exam.compare). Tính một lần khi mở màn kết quả, ghi nhớ (resultStats).
- *  - Băng có mốc (cues) hoặc tệp theo câu: câu băng đang đọc được tô (data-playing, TA.exam.playingIdxs), phiếu trả lời cuộn
- *    tới câu đó; chỉ để nhìn, không đổi câu đang làm hay luật Thi thật.
- * Mỗi lựa chọn lưu ngay vào exercise.examRun ({ quiet: true }), tải lại trang vẫn tiếp tục. Trình phát âm thanh nằm ngoài
- * vùng vẽ lại (new Audio()), nên đổi màn không làm băng dừng hay phát lại từ đầu; vị trí nghe lưu mỗi 5 giây.
- * Phím: A–D hoặc 1–4 chọn · N, → câu sau · P, ← câu trước (Reading) · M đánh dấu · R Review · Enter xác nhận · Esc đóng.
- */
+/** Phòng thi trên máy (#/exam/:exerciseId, TA.exam): Thi thật / Luyện, phiếu trả lời, kết quả và Xem lại. */
 (function (TA) {
   'use strict';
 
@@ -296,15 +278,7 @@
     return html`<span class="exam-status" data-exam-status>${TA.icon('headphones')}<span data-exam-status-text>${statusText()}</span></span>`;
   }
 
-  /**
-   * Luyện (hoặc luật cho dừng băng): Dừng/Phát tiếp, Nghe lại màn này, Lùi 5 giây ở thanh dưới (giữa), không chen vào thanh trên của
-   * màn thi thật: luôn thấy được khi đang nghe, kể cả ở màn hẹp khi phiếu trả lời đóng thành ngăn kéo; chỉ một chỗ nên màn rộng không lặp. Màn đáp án Part, băng đã
-   * hết, lỗi tệp, chờ bấm phát tiếp: không có.
-   */
-  /**
-   * Luyện nghe: ba tốc độ (X.RATES). Không dùng thanh tốc độ chung hay lặp A–B vì lịch phát theo câu có khoảng nghỉ hẹn giờ.
-   * và đổi tệp, lặp một đoạn sẽ lệch lịch. Thi thật không có (băng luôn tốc độ thường).
-   */
+  /** Luyện nghe: tốc độ băng (X.RATES); không dùng thanh tốc độ chung vì lịch phát theo câu có hẹn giờ. */
   function rateView() {
     const speeds = X.RATES;
     return html`<span class="exam-rates" role="group" aria-label="Tốc độ băng">${speeds.map((r) => html`<button type="button" class="exam-btn exam-btn--audio exam-rate" data-audio-rate="${r}" aria-pressed="${String(ui.rate === r)}">${String(r).replace('.', ',')}×</button>`)}</span>`;
@@ -403,10 +377,7 @@
     </section>`;
   }
 
-  /**
-   * Luyện nghe: lời thoại của câu, thu gọn, chỉ có sau khi câu đó đã có đáp án (C3-05). Không có chữ nào của lời thoại trong trang khi chưa
-   * chọn: chỗ trống [data-script-slot] được mở tại chỗ khi chọn (patchRun). Thi thật, Reading, câu không có lời thoại: không có chỗ.
-   */
+  /** Luyện nghe: lời thoại thu gọn, chỉ hiện sau khi câu (hoặc cả cụm Part 3–4) đã chọn đáp án. */
   function liveScript(q, no) { return scriptBlock(q, no, null, { open: false }); }
   /**
    * mates: các câu cùng màn với câu it (Part 3–4: ba câu một đoạn hội thoại). Lời thoại của cả đoạn chỉ mở khi mọi câu của màn đã có đáp án,
@@ -462,11 +433,7 @@
     </section>`;
   }
 
-  /**
-   * Phần nghe, hai khung như màn thi thật. Trái: một dòng chỉ dẫn rồi ảnh Part 1 hoặc hình của cụm Part 3–4
-   * (gọn trong khung, giữ tỉ lệ). Phải: số câu và các ô A–D xếp dọc (Part 3–4: ba câu của cụm, khung cuộn riêng). Câu không có hình
-   * (Part 3–4 chỉ chữ) không để nửa trái trống: một cột giữa, chỉ dẫn ở đầu.
-   */
+  /** Phần nghe: khung trái hiển thị hình Part 1 hoặc hình cụm Part 3–4; không có hình thì dùng một cột giữa. */
   function listeningView(ex, run, its, plan, playing = new Set()) {
     const group = X.screenIdxs(its, run.idx).map((i) => its[i]);
     const first = group[0];
@@ -626,10 +593,7 @@
     return j < i ? list[j].no : null;
   };
 
-  /**
-   * Số câu đầu của chuỗi câu liền nhau cùng một đoạn văn (Part 6, 7) đứng trước câu i, không thì null (C3-09). Cùng cách với sameScriptAs:
-   * đoạn văn in một lần ở đầu cụm (mở sẵn), các câu sau chỉ ghi "Cùng đoạn văn với câu N".
-   */
+  /** Số câu đầu của chuỗi câu liền nhau dùng chung đoạn văn (Part 6–7), không thì null. */
   const samePassageAs = (list, i) => {
     const p = list[i].q.passage;
     let j = i;
@@ -637,10 +601,7 @@
     return j < i ? list[j].no : null;
   };
 
-  /**
-   * Khối giải thích của một câu đã có đáp án (C3-13): lời của người học (ex.explainEdits, nguồn "Bạn sửa") thắng lời gốc của lớp, lời gốc
-   * không bị ghi đè. Chỉ ở Xem lại (review) mới có nút sửa; đáp án sau mỗi Part của Luyện chỉ đọc. Bọc trong [data-explain] để vẽ lại riêng khối này.
-   */
+  /** Khối giải thích sau khi có đáp án: bản của người học (ex.explainEdits) ưu tiên hơn lời gốc; chỉ sửa được ở Xem lại. */
   function explainBlock(ex, q, review) {
     const why = X.explainOf(ex, q);
     return html`${why.text ? html`<div class="prose small exam-answer__why" data-sel-ctx>${TA.markdown.render(why.text)}</div>` : ''}
@@ -841,10 +802,7 @@
     return t.tape ? `${n} câu · nghe theo băng + đọc ${t.standard} phút` : `${n} câu · ${t.standard} phút`;
   }
 
-  /**
-   * Phạm vi luyện (C3-02): Đề và Cụm là nút chọn một; "Từng Part" là ô đánh dấu, chọn vài Part tuỳ ý (vd. Part 2 và 5). Đánh dấu một Part
-   * thì bỏ nút chọn Đề, Cụm và ngược lại (mount); một Part lẻ từ thẻ đề (?scope=5) đánh dấu sẵn ô Part đó.
-   */
+  /** Phạm vi luyện: Đề/Cụm chọn một, từng Part chọn nhiều; đổi nhóm này thì bỏ chọn nhóm kia. */
   function practiceScope(ex, counts, picked = 'all') {
     const open = openScopes(counts);
     const hit = open.find((s) => s.id === picked);
@@ -1206,11 +1164,7 @@
     </div>`;
   }
 
-  /**
-   * Dán lời thoại hoặc chữ của đề (C3-11): ở cuối Xem lại, chỉ khi chạy bằng máy chủ (ghi được vào content/), đề đến từ nội dung lớp
-   * (có buổi, có mã bài) và còn thiếu lời thoại hay chữ. Gửi POST /api/mock/fill (cùng lõi `mock fill`): chỉ chữ dán, không ghi đè,
-   * không đụng đáp án. Giải thích từng câu không điền hàng loạt ở đây: sửa từng câu bằng nút "Sửa giải thích" (C3-13).
-   */
+  /** Hộp dán lời thoại/chữ đề ở cuối Xem lại (chỉ máy chủ, đề nội dung lớp còn thiếu); không ghi đè hay đụng đáp án. */
   const FILL_MAX = 1900000; // máy chủ nhận tối đa 2 MB cả thân yêu cầu
   function fillBox(ex) {
     if (!(TA.remote && TA.remote.enabled) || !X.contentRef(ex)) return '';
@@ -1348,7 +1302,7 @@
       };
       ctx.cleanup(closeReviewReplay);
       ctx.on('click', '[data-filter]', (e, b) => ctx.setQuery({ filter: b.dataset.filter === 'all' ? '' : b.dataset.filter }));
-      // Sửa giải thích tại chỗ (C3-13): lưu lặng lẽ (không vẽ lại cả danh sách 200 câu), chỉ vẽ lại khối của câu đó
+      // Sửa giải thích tại chỗ: lưu lặng lẽ và chỉ vẽ lại khối của câu đó.
       const qOf = (id) => (get().questions || []).find((x) => x.id === id);
       const noOf = (id) => { const it = X.items(get(), null).find((x) => x.id === id); return it ? it.no : ''; };
       const slotOf = (el) => el.closest('[data-explain]');
@@ -1365,7 +1319,7 @@
         const dirtyFill = () => [...root.querySelectorAll('[data-fill-text]')].some((t) => String(t.value || '').trim());
         // Tải lại, đóng tab khi còn giải thích hay chữ dán chưa lưu: trình duyệt hỏi (ctx.guard chỉ chặn đi trang trong ứng dụng)
         if (typeof window.addEventListener === 'function') {
-          const onUnload = (e) => { if (dirtyExplain() || dirtyFill()) { e.preventDefault(); e.returnValue = ''; } };
+          const onUnload = (e) => { if (dirtyExplain() || (TA.examTranscribe && TA.examTranscribe.dirty(root)) || dirtyFill()) { e.preventDefault(); e.returnValue = ''; } };
           window.addEventListener('beforeunload', onUnload);
           ctx.cleanup(() => window.removeEventListener('beforeunload', onUnload));
         }
@@ -1425,7 +1379,7 @@
         else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); t.form.requestSubmit(); }
       });
       if (TA.examTranscribe && root.querySelector('.exam-answers')) TA.examTranscribe.bind(ctx, { root, get, exId });
-      // Dán lời thoại, chữ đề (C3-11): Xem trước (dryRun) và Điền vào đề; kết quả báo tại chỗ, dòng ▲ là chỗ cần đối chiếu
+      // Dán lời thoại, chữ đề: xem trước (dryRun) và điền vào đề qua /api/mock/fill.
       const runFill = async (form, dryRun) => {
         const out = form.querySelector('[data-fill-out]');
         const say = (lines) => { out.hidden = false; out.innerHTML = String(html`${lines.map((l) => html`<p class="small${String(l).startsWith('▲') ? '' : ' muted'}">${l}</p>`)}`); };
@@ -1609,7 +1563,10 @@
       if (run0 && !ui.attached) {
         // Hết giờ khi vắng mặt (Thi thật): nộp ngay (sau lần vẽ này)
         const r = X.resume(ex0, Date.now());
-        if (r && r.autoSubmit) setTimeout(() => doFinish({ auto: true }), 0);
+        if (r && r.autoSubmit) {
+          const autoTimer = setTimeout(() => { if (get() && get().examRun) doFinish({ auto: true }); }, 0);
+          ctx.cleanup(() => clearTimeout(autoTimer));
+        }
         return;
       }
       if (!run0) { if (player.active(exId)) player.destroy(); return; }
@@ -1751,12 +1708,7 @@
         if (status) status.textContent = statusText();
         if (scroll && sheet && first) first.scrollIntoView({ block: 'nearest' });
       };
-      /**
-       * Luyện: vào một màn của phần nghe bằng thao tác tay (Next, Back, bấm số câu, Tiếp tục sau màn đáp án Part; replay: "Nghe lại
-       * màn này") → băng tới chỗ của màn (TA.exam.navAudio; băng đang dừng thì chỉ đặt chỗ, mount phát tiếp khi màn cần phát); băng
-       * không kéo con trỏ về màn cũ (ui.hold). Trả về run kèm vị trí nghe mới để lưu cùng lúc (tải lại trang tiếp tục đúng chỗ).
-       * Thi thật, lỗi tệp, băng đã hết: run giữ nguyên.
-       */
+      /** Luyện: đồng bộ vị trí băng theo thao tác chuyển màn thủ công (TA.exam.navAudio) và giữ vùng ui.hold. */
       const withAudio = (prev, next, opts) => {
         if (!plan || ui.audioError || !player.active(exId)) return next;
         const nav = X.navAudio(prev, next, get(), plan, player.position(), opts);
@@ -1921,6 +1873,7 @@
       // 1 phút (vùng thông báo); hết giờ tự nộp chỉ ở Reading Thi thật (X.tick không bao giờ tự nộp phần nghe)
       if (run.section === 'reading' || (run.deadlines && run.deadlines.listening)) {
         let timer = null;
+        let autoTimer = 0;
         const tickUI = () => {
           const ex = get();
           const r = ex && ex.examRun;
@@ -1931,12 +1884,14 @@
           if (box) box.classList.toggle('is-warn', !!t.warn);
           if (t.remaining != null && t.remaining > 60 && t.remaining <= 300 && !ui.warned[5]) { ui.warned[5] = true; announce(`Còn ${Math.ceil(t.remaining / 60)} phút`); }
           if (t.remaining != null && t.remaining > 0 && t.remaining <= 60 && !ui.warned[1]) { ui.warned[1] = true; announce('Còn 1 phút'); }
-          if (t.autoSubmit) { clearInterval(timer); setTimeout(() => doFinish({ auto: true }), 0); }
-          else if (t.expired && !ui.warned[0]) { ui.warned[0] = true; announce('Hết giờ. Chế độ Luyện: bạn vẫn làm tiếp được rồi nộp bài.'); }
+          if (t.autoSubmit) {
+            if (timer) { clearInterval(timer); timer = null; }
+            if (!autoTimer) autoTimer = setTimeout(() => { autoTimer = 0; if (get() && get().examRun) doFinish({ auto: true }); }, 0);
+          } else if (t.expired && !ui.warned[0]) { ui.warned[0] = true; announce('Hết giờ. Chế độ Luyện: bạn vẫn làm tiếp được rồi nộp bài.'); }
         };
         tickUI();
-        timer = setInterval(tickUI, 1000);
-        ctx.cleanup(() => clearInterval(timer));
+        if (!autoTimer) timer = setInterval(tickUI, 1000);
+        ctx.cleanup(() => { if (timer) clearInterval(timer); if (autoTimer) clearTimeout(autoTimer); });
       }
 
       // Băng nghe: một trình phát cho cả phần Listening, sống qua các lần vẽ lại

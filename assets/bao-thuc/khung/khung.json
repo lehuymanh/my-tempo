@@ -12,8 +12,8 @@
      "tu": 0,
      "lap": true,
      "fps": 19.8,
-     "khep": 0.05,
-     "byte": 104973
+     "khep": 0.356,
+     "byte": 118547
     },
     "sleep": {
      "tep": "ket-sleep.png",
@@ -22,8 +22,8 @@
      "tu": 0,
      "lap": true,
      "fps": 8.06,
-     "khep": 0.0,
-     "byte": 113762
+     "khep": 0.146,
+     "byte": 127903
     },
     "cheer": {
      "tep": "ket-cheer.png",
@@ -33,7 +33,7 @@
      "lap": true,
      "fps": 15.71,
      "khep": 0.0,
-     "byte": 228389
+     "byte": 256674
     },
     "snooze": {
      "tep": "ket-snooze.png",
@@ -43,7 +43,7 @@
      "lap": true,
      "fps": 7.94,
      "khep": 0.0,
-     "byte": 107727
+     "byte": 121610
     }
    },
    "nhac": "lonton",
@@ -60,8 +60,8 @@
      "tu": 0,
      "lap": true,
      "fps": 19.95,
-     "khep": 0.01,
-     "byte": 440514
+     "khep": 0.057,
+     "byte": 451471
     },
     "sleep": {
      "tep": "mun-sleep.png",
@@ -70,8 +70,8 @@
      "tu": 0,
      "lap": true,
      "fps": 8.0,
-     "khep": 0.0,
-     "byte": 232446
+     "khep": 0.147,
+     "byte": 233667
     },
     "cheer": {
      "tep": "mun-cheer.png",
@@ -80,8 +80,8 @@
      "tu": 26,
      "lap": true,
      "fps": 16.0,
-     "khep": 0.0,
-     "byte": 195902
+     "khep": 0.059,
+     "byte": 201621
     },
     "snooze": {
      "tep": "mun-snooze.png",
@@ -91,7 +91,7 @@
      "lap": true,
      "fps": 8.04,
      "khep": 0.0,
-     "byte": 194529
+     "byte": 194451
     }
    },
    "nhac": "phodem",
@@ -108,8 +108,8 @@
      "tu": 0,
      "lap": true,
      "fps": 19.98,
-     "khep": 0.047,
-     "byte": 256632
+     "khep": 0.061,
+     "byte": 287713
     },
     "sleep": {
      "tep": "corgi-sleep.png",
@@ -118,8 +118,8 @@
      "tu": 0,
      "lap": true,
      "fps": 7.92,
-     "khep": 0.0,
-     "byte": 155862
+     "khep": 0.308,
+     "byte": 178774
     },
     "cheer": {
      "tep": "corgi-cheer.png",
@@ -129,7 +129,7 @@
      "lap": true,
      "fps": 16.0,
      "khep": 0.0,
-     "byte": 180031
+     "byte": 202096
     },
     "snooze": {
      "tep": "corgi-snooze.png",
@@ -138,8 +138,8 @@
      "tu": 0,
      "lap": true,
      "fps": 8.0,
-     "khep": 0.262,
-     "byte": 180156
+     "khep": 0.0,
+     "byte": 192827
     }
    },
    "nhac": "dieuhanh",
@@ -156,8 +156,8 @@
      "tu": 0,
      "lap": true,
      "fps": 19.73,
-     "khep": 0.187,
-     "byte": 169610
+     "khep": 0.188,
+     "byte": 173999
     },
     "sleep": {
      "tep": "tho-sleep.png",
@@ -166,8 +166,8 @@
      "tu": 0,
      "lap": true,
      "fps": 8.06,
-     "khep": 0.0,
-     "byte": 96398
+     "khep": 0.085,
+     "byte": 97898
     },
     "cheer": {
      "tep": "tho-cheer.png",
@@ -177,7 +177,7 @@
      "lap": true,
      "fps": 16.25,
      "khep": 0.0,
-     "byte": 180210
+     "byte": 182034
     },
     "snooze": {
      "tep": "tho-snooze.png",
@@ -186,8 +186,8 @@
      "tu": 0,
      "lap": true,
      "fps": 7.86,
-     "khep": 0.0,
-     "byte": 80930
+     "khep": 0.194,
+     "byte": 81332
     }
    },
    "nhac": "vuon",
@@ -204,8 +204,8 @@
      "tu": 0,
      "lap": true,
      "fps": 20.25,
-     "khep": 0.008,
-     "byte": 86655
+     "khep": 0.007,
+     "byte": 97703
     },
     "sleep": {
      "tep": "canhcut-sleep.png",
@@ -214,8 +214,8 @@
      "tu": 0,
      "lap": true,
      "fps": 8.0,
-     "khep": 0.161,
-     "byte": 102254
+     "khep": 0.19,
+     "byte": 113521
     },
     "cheer": {
      "tep": "canhcut-cheer.png",
@@ -225,7 +225,7 @@
      "lap": true,
      "fps": 15.71,
      "khep": 0.0,
-     "byte": 239043
+     "byte": 263921
     },
     "snooze": {
      "tep": "canhcut-snooze.png",
@@ -234,8 +234,8 @@
      "tu": 0,
      "lap": true,
      "fps": 8.0,
-     "khep": 0.0,
-     "byte": 78888
+     "khep": 0.087,
+     "byte": 86517
     }
    },
    "nhac": "chuongtuyet",
@@ -252,8 +252,8 @@
      "tu": 0,
      "lap": true,
      "fps": 19.93,
-     "khep": 0.029,
-     "byte": 198758
+     "khep": 0.028,
+     "byte": 228300
     },
     "sleep": {
      "tep": "capy-sleep.png",
@@ -262,8 +262,8 @@
      "tu": 0,
      "lap": true,
      "fps": 8.0,
-     "khep": 0.259,
-     "byte": 93519
+     "khep": 0.269,
+     "byte": 108443
     },
     "cheer": {
      "tep": "capy-cheer.png",
@@ -273,7 +273,7 @@
      "lap": true,
      "fps": 16.0,
      "khep": 0.0,
-     "byte": 142399
+     "byte": 160092
     },
     "snooze": {
      "tep": "capy-snooze.png",
@@ -282,8 +282,8 @@
      "tu": 0,
      "lap": true,
      "fps": 8.0,
-     "khep": 2.937,
-     "byte": 93453
+     "khep": 0.0,
+     "byte": 108883
     }
    },
    "nhac": "suoiquyt",
@@ -300,8 +300,8 @@
      "tu": 0,
      "lap": true,
      "fps": 19.99,
-     "khep": 0.069,
-     "byte": 339157
+     "khep": 0.074,
+     "byte": 360584
     },
     "sleep": {
      "tep": "ech-sleep.png",
@@ -310,8 +310,8 @@
      "tu": 0,
      "lap": true,
      "fps": 8.06,
-     "khep": 0.0,
-     "byte": 89560
+     "khep": 0.268,
+     "byte": 94760
     },
     "cheer": {
      "tep": "ech-cheer.png",
@@ -321,7 +321,7 @@
      "lap": true,
      "fps": 16.88,
      "khep": 0.0,
-     "byte": 169177
+     "byte": 176787
     },
     "snooze": {
      "tep": "ech-snooze.png",
@@ -330,8 +330,8 @@
      "tu": 0,
      "lap": true,
      "fps": 8.04,
-     "khep": 0.015,
-     "byte": 111180
+     "khep": 0.0,
+     "byte": 118698
     }
    },
    "nhac": "daomua",
@@ -339,47 +339,47 @@
    "b": 0.5085,
    "ti_le": 1.0
   },
-  "gautruc": {
+  "gaunau": {
    "dang": {
     "ring": {
-     "tep": "gautruc-ring.png",
+     "tep": "gaunau-ring.png",
      "n": 44,
      "vong": 2222.22,
      "tu": 0,
      "lap": true,
      "fps": 19.8,
-     "khep": 0.071,
-     "byte": 305275
+     "khep": 0.031,
+     "byte": 299837
     },
     "sleep": {
-     "tep": "gautruc-sleep.png",
+     "tep": "gaunau-sleep.png",
      "n": 45,
      "vong": 5600,
      "tu": 0,
      "lap": true,
      "fps": 8.04,
-     "khep": 0.0,
-     "byte": 224731
+     "khep": 0.298,
+     "byte": 218446
     },
     "cheer": {
-     "tep": "gautruc-cheer.png",
+     "tep": "gaunau-cheer.png",
      "n": 49,
      "vong": 1400,
      "tu": 27,
      "lap": true,
      "fps": 15.71,
-     "khep": 0.003,
-     "byte": 267906
+     "khep": 0.0,
+     "byte": 268461
     },
     "snooze": {
-     "tep": "gautruc-snooze.png",
+     "tep": "gaunau-snooze.png",
      "n": 27,
      "vong": 3400,
      "tu": 0,
      "lap": true,
      "fps": 7.94,
      "khep": 0.0,
-     "byte": 147258
+     "byte": 136114
     }
    },
    "nhac": "rungtre",

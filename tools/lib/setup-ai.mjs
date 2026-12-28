@@ -1,14 +1,4 @@
-/**
- * Tự cài máy chủ MCP `nhip` cho các trợ lý AI trên máy (Claude Desktop, Codex): tìm tệp cấu hình, GỘP thêm mục
- * "nhip" (giữ nguyên mọi mục khác), sao lưu tệp cũ cạnh nó trước khi ghi. Claude Code, Cursor, VS Code dùng cấu hình
- * có sẵn trong thư mục dự án (.mcp.json, .cursor/mcp.json, .vscode/mcp.json), không cần sửa gì ngoài dự án.
- *
- *   plan({ root })  → [{ id, label, file, status: 'missing'|'ok'|'stale'|'error', detail }]   (chỉ đọc)
- *   apply({ root }) → như plan, kèm { changed, backup } cho tệp đã ghi
- *
- * Tệp cấu hình hỏng (JSON sai) thì KHÔNG ghi, báo lỗi để người học tự xem.
- * Lệnh: node tools/content.mjs setup-ai [--apply]; trong ứng dụng: Cài đặt → Trợ lý AI → Tự cài (mở bằng Nhip.cmd).
- */
+/** Tự gộp cấu hình MCP `nhip` cho Claude Desktop/Codex (sao lưu tệp cũ; từ chối ghi nếu JSON hỏng). */
 import fs from 'node:fs';
 import os from 'node:os';
 import { writeAtomicSync } from './fs-atomic.mjs';

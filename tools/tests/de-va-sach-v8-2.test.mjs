@@ -1,8 +1,5 @@
 /**
- * v8-2 Đề & sách: một trang thay Bài tập (#/de-sach, đường cũ #/practice vẫn mở), nút "+ Thêm" gom mọi cách đưa đề vào,
- * ba tab, thẻ đề (Thi thật, Luyện theo Part, Xem lại lần cuối, Lỗi của đề này), màn giới thiệu chọn sẵn chế độ từ nút trên thẻ,
- * danh sách lần thi bấm được, Sổ lỗi sai lọc theo đề và "Mở bài" tới đúng câu, ô điểm khoá với đề phòng thi tự chấm,
- * lối tắt vào đề ở trang chủ, gói .zip tự nhận ra đề hay sách, lỗi nhập gói bằng lời thường. Dữ liệu đều là bài mẫu hoặc tự đặt.
+ * Trang Đề & sách (#/de-sach, giữ đường cũ #/practice): thẻ đề, lọc lỗi theo đề, gói .zip và thông báo lỗi nhập gói bằng lời thường.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -128,7 +125,9 @@ test('Lỗi nhập gói đề bằng lời thường: tệp lạ trong gói, đ�
   assert.match(r.text, /Đề trong gói có lỗi nên chưa vào sổ được; đề cũ trên máy vẫn nguyên/);
   assert.match(E('gói đề không dùng được: zip bị hỏng').text, /Tệp zip bị hỏng hoặc chép chưa hết/);
   assert.match(E('gói đề không dùng được: thiếu nhip-goi-de.json').text, /không phải gói đề của Nhịp/);
-  for (const m of ['PDF', 'build', 'zip', 'goi']) assert.doesNotMatch(E(m).text, /—/);
+  for (const [m, code] of [['lỗi dựng', 'build'], ['zip bị hỏng'], ['thiếu nhip-goi-de.json'], ['mục lạ a'], ['quá lớn'], ['ổ đĩa không đủ chỗ']]) {
+    assert.doesNotMatch(E(m, code).text, /—/);
+  }
   // Máy chủ đánh dấu lỗi dựng đề để giao diện nói đúng
   assert.match(read('tools/lib/exam-pack.mjs'), /code = 'BUILD_FAILED'/);
   assert.match(read('tools/server.mjs'), /e\.code === 'BUILD_FAILED' \? \{ body: \{ code: 'build' \} \}/);

@@ -1,7 +1,4 @@
-/**
- * Lõi của `tao` và `bo`: kiểm mô tả, sinh hình, ghi tệp, cập nhật danh sách, dựng khung báo thức, chạy kiem, dựng ảnh xem.
- * Mọi đường dẫn tính từ `goc` (mặc định kho này; --ra đặt thư mục khác để thử mà không đụng sản phẩm).
- */
+/** Lõi của `tao`/`bo`; mọi đường dẫn tính từ `goc` (--ra trỏ sang thư mục thử, không đụng kho). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { docDs, ghiDs, GOC, DS_JSON } from '../lib/linh-vat-ds.mjs';

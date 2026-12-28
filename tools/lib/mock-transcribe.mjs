@@ -1,12 +1,6 @@
 /**
- * "Nhờ máy chép lời thoại" (C3-12): từ mã buổi, mã bài, mã câu tìm ra tệp nghe và khoảng thời gian cần chép, ĐỌC TỪ NỘI DUNG của đề
- * (content/sessions/<buổi>/session.json), đúng cách phòng thi tìm đoạn băng của một câu (TA.exam.listeningPlan, replaySegment: nút
- * "Nghe lại"). Trình duyệt không bao giờ gửi đường dẫn hay thời gian. Tệp phải nằm trong tai-lieu/ của dự án: chặn "..", đường tuyệt đối,
- * content/examples, và liên kết tượng trưng trỏ ra ngoài (so đường dẫn thật).
- *
- * resolveClip({ root, sessionId, exerciseId, questionId })
- *   → { file: đường dẫn thật (tuyệt đối), rel: "tai-lieu/…", start, end | null, qid, no, part, qids: các câu cùng cụm (cùng lời thoại) }
- * Lỗi: MockError { status, code }: no_question 404, not_listening 422, has_transcript 409, no_clip 422, outside 400, missing 404.
+ * Tra tệp nghe và khoảng thời gian cần chép lời thoại từ session.json (trình duyệt không gửi đường dẫn/thời gian).
+ * Chặn "..", đường dẫn tuyệt đối, content/examples và symlink trỏ ra ngoài tai-lieu/.
  */
 import fs from 'node:fs';
 import path from 'node:path';

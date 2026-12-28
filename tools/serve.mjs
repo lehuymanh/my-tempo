@@ -1,11 +1,7 @@
 #!/usr/bin/env node
 /**
- * Máy chủ tĩnh cho phát triển (không bắt buộc — ứng dụng chạy được bằng cách mở index.html).
- * Tắt cache để luôn thấy mã mới nhất.   node tools/serve.mjs [cổng]   (mặc định 5173)
- *
- * Chỉ nghe 127.0.0.1 và chỉ phục vụ phần công khai của dự án, cùng danh sách với máy chủ thật (tools/lib/public.mjs):
- * không bao giờ du-lieu/, .tmp/, tools/, content/sessions/, .claude/, .git/. Host phải là 127.0.0.1/localhost đúng cổng
- * (421), để trang lạ đổi DNS về 127.0.0.1 (DNS rebinding) không đọc được gì (docs/bao-cao-pentest-2026-12-10.md F-01).
+ * Máy chủ tĩnh phát triển (chỉ nghe 127.0.0.1, kiểm Host chống DNS rebinding, lọc theo tools/lib/public.mjs).
+ * Dùng: node tools/serve.mjs [cổng]   (mặc định 5173)
  */
 import http from 'node:http';
 import fs from 'node:fs';

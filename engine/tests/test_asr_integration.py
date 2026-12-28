@@ -13,11 +13,9 @@ from toeic_grader.pipeline.runner import models_dir
 pytestmark = pytest.mark.asr
 
 
-def test_real_model_runs_on_cpu() -> None:
+def test_real_model_runs_on_cpu(monkeypatch: pytest.MonkeyPatch) -> None:
     # Use the real data dir so the downloaded model is reused.
-    import os
-
-    os.environ.pop("TOEIC_DATA_DIR", None)
+    monkeypatch.delenv("TOEIC_DATA_DIR", raising=False)
     cfg = AppConfig()
     engine = AsrEngine(cfg.asr, models_dir(cfg), unload_after_idle_s=0)
     load_s = engine.ensure_loaded()

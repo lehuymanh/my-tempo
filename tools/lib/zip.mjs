@@ -1,9 +1,4 @@
-/**
- * Đọc và ghi tệp ZIP tối giản (đủ cho .docx), không phụ thuộc thư viện.
- *
- *   readZip(buf)       → Map<tên, Buffer>   dựa vào thư mục trung tâm; hỗ trợ stored (0) và deflate (8); có trần giải nén
- *   writeZip(entries)  → Buffer              entries: [{ name, data: Buffer | string, mode? }], nén deflate; mode: quyền Unix
- */
+/** Đọc/ghi ZIP tối giản (stored/deflate, có trần giải nén và kiểm CRC-32 khi khác 0); không thư viện ngoài. */
 import zlib from 'node:zlib';
 
 const SIG_LOCAL = 0x04034b50;
@@ -54,7 +49,7 @@ export function parseCentralDir(cd, count, { onError = (msg) => new Error(msg) }
     const extraLen = cd.readUInt16LE(p + 30);
     const commentLen = cd.readUInt16LE(p + 32);
     const localOffset = cd.readUInt32LE(p + 42);
-    if (p + 46 + nameLen > cd.length) throw onError('thư mục trung tâm của ZIP bị hỏng');
+    if (p + 46 + nameLen + extraLen + commentLen > cd.length) throw onError('thư mục trung tâm của ZIP bị hỏng');
     const name = cd.toString('utf8', p + 46, p + 46 + nameLen);
     if (!name.endsWith('/')) entries.push({ name, flags, method, crc, size, compSize, offset: localOffset });
     p += 46 + nameLen + extraLen + commentLen;
@@ -78,12 +73,7 @@ export function scanZip(buf) {
 }
 
 const MB = 1024 * 1024;
-/**
- * Trần giải nén (DOCX, XLSX, PPTX do người khác soạn): "zip bomb" nén 1 GB số 0 vào 1 MB (deflate tới ~1000:1) làm lệnh
- * read, verify ngốn vài GB bộ nhớ rồi treo hoặc chết. total: tổng cỡ đã khai của mọi mục; ratio: mục lớn hơn ratioFrom
- * mà nén mạnh hơn ratio:1 bị coi là bom (tệp thật: XML ~10–30:1, ảnh, âm thanh ~1:1). Cỡ giải nén thật không được vượt
- * cỡ khai trong thư mục trung tâm (maxOutputLength), nên khai nhỏ để lách trần cũng không qua.
- */
+/** Trần giải nén chống zip bomb (tổng cỡ khai, tỉ lệ nén > ratio cho mục > ratioFrom); cỡ thật khớp cỡ khai trong CD. */
 export const ZIP_LIMITS = Object.freeze({ total: 1024 * MB, ratio: 200, ratioFrom: 64 * MB });
 const mbText = (n) => `${Math.round(n / MB)} MB`;
 
@@ -95,43 +85,41 @@ export function readZip(buf, { limits = ZIP_LIMITS } = {}) {
   const count = buf.readUInt16LE(end + 10);
   const cdOffset = buf.readUInt32LE(end + 16);
   if (count === 0xffff || cdOffset === 0xffffffff) throw new Error('tệp ZIP64 chưa được hỗ trợ');
-  const out = new Map();
-  let p = cdOffset;
+  if (cdOffset > buf.length) throw new Error('thư mục trung tâm của ZIP bị hỏng');
+  const entries = parseCentralDir(buf.subarray(cdOffset), count);
+  // Kiểm tổng cỡ khai báo trước khi giải nén từng mục để chặn zip bomb nhiều mục
   let total = 0;
-  for (let n = 0; n < count; n++) {
-    if (p + 46 > buf.length || buf.readUInt32LE(p) !== SIG_CENTRAL) throw new Error('thư mục trung tâm của ZIP bị hỏng');
-    const flags = buf.readUInt16LE(p + 8);
-    const method = buf.readUInt16LE(p + 10);
-    const compSize = buf.readUInt32LE(p + 20);
-    const size = buf.readUInt32LE(p + 24);
-    const nameLen = buf.readUInt16LE(p + 28);
-    const extraLen = buf.readUInt16LE(p + 30);
-    const commentLen = buf.readUInt16LE(p + 32);
-    const localOffset = buf.readUInt32LE(p + 42);
-    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
-    p += 46 + nameLen + extraLen + commentLen;
-    if (name.endsWith('/')) continue; // thư mục
-    if (flags & 1) throw new Error(`"${name}" được mã hoá (tệp có mật khẩu)`);
-    total += size;
+  for (const e of entries) {
+    if (e.flags & 1) throw new Error(`"${e.name}" được mã hoá (tệp có mật khẩu)`);
+    total += e.size;
     if (total > limits.total) throw new Error(`ZIP giải nén ra hơn ${mbText(limits.total)}: tệp quá lớn để đọc, hoặc là "zip bomb"`);
+  }
+  const out = new Map();
+  for (const { name, method, crc, compSize, size, offset: localOffset } of entries) {
     if (method === 8 && size > limits.ratioFrom && size > compSize * limits.ratio) {
       throw new Error(`mục "${name}" nén ${mbText(size)} vào ${Math.ceil(compSize / 1024)} KB: không phải tài liệu thật ("zip bomb"), không giải nén`);
     }
     if (localOffset + 30 > buf.length || buf.readUInt32LE(localOffset) !== SIG_LOCAL) throw new Error(`đầu mục "${name}" trong ZIP bị hỏng`);
     // Kích thước lấy từ thư mục trung tâm: đầu mục cục bộ có thể ghi 0 (cờ data descriptor)
     const start = localOffset + 30 + buf.readUInt16LE(localOffset + 26) + buf.readUInt16LE(localOffset + 28);
+    if (start + compSize > buf.length) throw new Error(`mục "${name}" trong ZIP bị cắt cụt`);
     const raw = buf.subarray(start, start + compSize);
     if (raw.length !== compSize) throw new Error(`mục "${name}" trong ZIP bị cắt cụt`);
-    if (method === 0) out.set(name, Buffer.from(raw));
-    else if (method === 8) {
-      let data;
+    let data;
+    if (method === 0) {
+      if (compSize !== size) throw new Error(`mục "${name}" lưu nguyên (stored) nhưng cỡ nén (${compSize}) khác cỡ giải nén (${size})`);
+      data = Buffer.from(raw);
+    } else if (method === 8) {
       try { data = zlib.inflateRawSync(raw, { maxOutputLength: Math.max(1, size) }); } catch (e) {
         if (e.code === 'ERR_BUFFER_TOO_LARGE') throw new Error(`mục "${name}" giải nén ra nhiều hơn cỡ đã khai (${size} byte): ZIP hỏng hoặc là "zip bomb"`);
         throw e;
       }
-      out.set(name, data);
-    }
-    else throw new Error(`mục "${name}" dùng kiểu nén ${method} chưa được hỗ trợ`);
+      if (size === 0 && data.length > 0) throw new Error(`mục "${name}" khai 0 byte nhưng giải nén ra ${data.length} byte: ZIP hỏng hoặc là "zip bomb"`);
+      if (data.length !== size) throw new Error(`mục "${name}" giải nén ra ${data.length} byte, khác cỡ đã khai (${size} byte): ZIP hỏng`);
+    } else throw new Error(`mục "${name}" dùng kiểu nén ${method} chưa được hỗ trợ`);
+    // Kiểm CRC-32 khi khác 0 (giữ tương thích rawZip không ghi CRC trong test)
+    if (crc !== 0 && crc32(data) !== crc) throw new Error(`mục "${name}" sai mã kiểm CRC-32: tệp ZIP bị hỏng`);
+    out.set(name, data);
   }
   return out;
 }

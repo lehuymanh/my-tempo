@@ -1,12 +1,6 @@
 /**
- * Kiểm chặt đoạn SVG riêng ("bo_phan_rieng") do agent khác viết. Chỉ chấp nhận một danh sách thẻ, thuộc tính và giá trị hẹp;
- * đoạn được đọc bằng bộ phân tích riêng rồi GHI LẠI từ cây đã kiểm (không bao giờ chép nguyên văn), nên không còn chỗ cho
- * <script>, on…=, liên kết ngoài, @import, url(), thực thể (&…;), CDATA hay chú thích.
- *
- * Được dùng: g, path, circle, ellipse, rect, line, polyline, polygon.
- * Màu (fill, stroke): none, #rgb, #rrggbb, hoặc tên vai kèm bậc: chinh, phu, bung, nhan, vien, ma, mat, la; thêm "-d" (đậm) hoặc "-l" (nhạt),
- * vd. fill="chinh-d". Tên vai được thay bằng màu thật khi dựng hình, nên đoạn riêng tự theo bảng màu của con.
- * Toạ độ: số trong [-200, 600]. Tối đa 40 phần tử, sâu 4 cấp, 6000 ký tự.
+ * Kiểm chặt và ghi lại SVG riêng (`bo_phan_rieng`) từ AST (không chép nguyên văn): cấm script, on…=, href, url(), thực thể, CDATA.
+ * Tối đa 40 phần tử, sâu 4 cấp, 6000 ký tự, toạ độ [-200, 600].
  */
 
 export const THE_CHO_PHEP = Object.freeze(['g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon']);

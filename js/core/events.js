@@ -1,8 +1,4 @@
-/**
- * Bus sự kiện tối giản — giao tiếp lỏng giữa các mô-đun.
- *   TA.bus.on('store:change', fn) → hàm huỷ
- *   TA.bus.emit('store:change', payload)
- */
+/** Bus sự kiện tối giản: TA.bus.on(event, fn) trả hàm huỷ; emit(event, payload). */
 (function (TA) {
   'use strict';
 

@@ -1,32 +1,5 @@
 /**
- * Lõi từ điển offline phía Node (docs/luu-tru/ke-hoach-v3.md §A1): đọc data/tu-dien-loi.js (do tools/dict-build.mjs sinh) và tra.
- * Cùng hình dữ liệu và cùng cách tra với js/domain/dict.js trong ứng dụng (test "Từ điển: ứng dụng và Node tra giống nhau").
- *
- * Tệp: `window.TA_DICT_CORE = {…};` (JSON rút gọn, một dòng; khoá ngắn để nhẹ):
- *   {
- *     v: 1,                                  phiên bản hình dữ liệu
- *     src: { oewn: '2024', … },              nguồn và phiên bản (chi tiết, giấy phép: data/tu-dien-loi.NOTICE.md)
- *     n: { lemmas, forms, family, pron, … }, số đếm
- *     w: {                                   lemma viết thường → mục từ
- *       "record": {
- *         p:  ["n", "v", "adj"],             từ loại (n v adj adv prep conj phr, như "pos" của thẻ)
- *         f:  { pl, s, pa, pp, ing, cmp, sup, x: [biến thể], u: 1 },
- *                                            dạng biến đổi: số nhiều, ngôi 3 số ít, quá khứ, phân từ II (bỏ khi bằng
- *                                            quá khứ), -ing, so sánh hơn, nhất; x: dạng phụ (foci, criterions); u: 1 danh
- *                                            từ không đếm được (information); nguồn 2of12id/AGID, thiếu thì WordNet .exc
- *         fa: [["recorder", "n"], …],        họ từ (liên kết phái sinh của WordNet, cùng gốc ≥ 4 chữ hoặc hậu tố quen), ≤ 8
- *         sy: ["document", …],               đồng nghĩa (cùng synset, theo số lần gắn nghĩa cntlist), ≤ 8
- *         an: ["…"],                         trái nghĩa (WordNet), ≤ 6
- *         g:  { n: ["…", "…"], v: [ … ] },   định nghĩa tiếng Anh, 2 nghĩa đầu mỗi từ loại, ≤ 120 ký tự
- *         x:  ["…"],                         câu ví dụ ngắn của WordNet, ≤ 2
- *         l:  { c: "A2", gb: 1090, t, ng, b, nw }, mức CEFR (CEFR-J, Octanove), hạng tần suất Google Books, hạng TSL,
- *                                            NGSL, BSL, NAWL (khi có danh sách)
- *         pr: { us: ["ˈrekərd", …], uk: ["ˈrekɔːd", …] }  phiên âm nhân chứng theo quy ước đích (CMUdict cho giọng Mỹ,
- *                                            Britfone cho giọng Anh; không có dấu / /)
- *       }
- *     }
- *   }
- * Trường nào trống thì không ghi. Dạng biến đổi tra ngược (went → go) dựng khi nạp, không lưu trong tệp.
+ * Lõi từ điển offline phía Node: đọc data/tu-dien-loi.js và tra (khớp js/domain/dict.js; ngược dạng biến đổi dựng khi nạp).
  */
 import fs from 'node:fs';
 import path from 'node:path';

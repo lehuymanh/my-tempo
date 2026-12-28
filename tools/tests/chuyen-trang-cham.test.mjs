@@ -1,7 +1,5 @@
 /**
- * Chuyển trang không được chờ hiệu ứng: trình duyệt chỉ gọi hàm đổi trang của document.startViewTransition sau khi chụp xong khung
- * hình cũ. Máy vẽ chậm thì trang cũ đứng im suốt lúc chờ (nghi là lý do một lượt CI trên macOS 26 không thấy trang mới sau 0,5 giây).
- * Chạy bằng Chromium thật, mở index.html trực tiếp; không có trình duyệt thì tự bỏ qua.
+ * Chuyển trang không chờ startViewTransition khi máy vẽ chậm; kiểm trên Chromium thật, bỏ qua nếu thiếu trình duyệt.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

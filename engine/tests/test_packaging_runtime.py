@@ -1,4 +1,4 @@
-"""Runtime pieces added for the Windows installer (docs/luu-tru/PLAN_PACKAGING.md)."""
+"""Runtime pieces added for the Windows installer."""
 
 from __future__ import annotations
 

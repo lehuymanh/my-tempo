@@ -1,12 +1,4 @@
-/**
- * Test đỏ (Nhịp 1) — Hợp đồng 2 (Frontend): Sửa lỗi Speaking video (luyện từng câu & cả bài).
- * Kiểm tra:
- *   - Helper thuần trên TA.swSpeaking: shouldMuteVideo, sanitizePlaySegments, singleQuestionReadingPlan.
- *   - Checkbox màn bắt đầu data-sw-sp-mute-visual (mặc định checked) & nút thanh trên data-sw-sp-mute-toggle.
- *   - Tự tắt tiếng ở câu nhìn đề (Q1–4) & pha reading/prep/response khi bật muteVisualTasks.
- *   - Video ngắn hơn chuẩn ETS: đóng băng khung đề (videoEl.pause(), videoEl.muted = true) & đếm bù đủ chuẩn.
- *   - Luyện lẻ Q9–10 không phát nhầm cuối câu trước; sanitizePlaySegments chặn lấn sample_answer/teacher_review.
- */
+/** Kiểm thử sửa lỗi Speaking video: tắt tiếng câu nhìn đề, đóng băng khung hình, lọc đoạn phát luyện lẻ. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

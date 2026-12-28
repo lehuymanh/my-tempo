@@ -68,12 +68,9 @@ WINDOWS_RESERVED = frozenset(
         *(f"lpt{i}" for i in range(1, 10)),
     }
 )
-# The updater (Nhịp's tools/lib/youtube-setup.mjs, only when the learner clicks) runs in engine/:
-#   uv sync --inexact --no-dev --extra youtube --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs
-# Picture only (H.264 first, then any mp4 codec) up to the chosen height, and sound only, merged
-# by remux_av (stream copy, no ffmpeg). YouTube no longer serves a progressive file (picture and
-# sound together, format 18) for most videos (checked 2026-12-18 on five TOEIC Speaking channels),
-# so the old 360p "fast" choice failed every time; only 720p and 1080p are offered.
+# Updater (tools/lib/youtube-setup.mjs): uv sync --no-dev --extra youtube
+# --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs.
+# Progressive 360p (format 18) is largely gone on YouTube; fetch H.264/mp4 video + audio and remux.
 QUALITIES = ("720", "1080")
 # Values from older pages and MCP clients.
 LEGACY_QUALITY = {"fast": "720", "best": "1080"}
@@ -693,6 +690,7 @@ def download_youtube(
             on_progress("downloading", frac, done, total)
 
         params: dict[str, Any] = {
+            "ignoreconfig": True,
             "format": fmt,
             "outtmpl": {"default": f"{stem}.%(ext)s"},
             "paths": {"home": str(dest_dir)},

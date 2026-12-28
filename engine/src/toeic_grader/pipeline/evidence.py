@@ -1,4 +1,4 @@
-"""Run all stages for one answer and assemble evidence/q<n>.json (PLAN_PHASE_2 §2-3)."""
+"""Run all stages for one answer and assemble evidence/q<n>.json."""
 
 from __future__ import annotations
 
@@ -306,7 +306,7 @@ def analyze_answer(
     item = prompt_item(item, mode)
     q = int(item["q"])
     resp_s = float(item["resp_s"])
-    # Browser-side problems seen while recording (PLAN_PHASE_2 §13.2).
+    # Browser-side problems seen while recording.
     flags: list[str] = [f for f in (upload_flags or []) if f in ("timer_lag", "tab_hidden")]
     limits = list(BASE_LIMITS)
     if "timer_lag" in flags:
@@ -460,7 +460,7 @@ def analyze_answer(
             st,
             cfg.intonation,
         )
-    pron["phone_level"] = _phone_level(phones, cfg, raw[start:], asr["words"], offset, timer)
+    pron["phone_level"] = _phone_level(phones, cfg, raw[start:], words, offset, timer)
     if pron["phone_level"]["status"] == "ok":
         from toeic_grader.pronunciation.engine import LIMIT, MODEL_LABEL
 

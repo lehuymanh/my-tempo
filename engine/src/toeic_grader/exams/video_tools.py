@@ -1,4 +1,4 @@
-"""Turn a marked sample video into practice material (PLAN_PHASE_2 §10).
+"""Turn a marked sample video into practice material.
 
 Everything stays in the user's exams folder: captured frames, draft transcripts and exported
 test packs are copies of the user's own video and never go into the repository.
@@ -209,6 +209,16 @@ def _pack_id(stem: str) -> str:
     return f"{clean[:50]}-pack"
 
 
+def _resolve_exam_image(video_dir: Path, q: int, image: Any) -> Path:
+    if not isinstance(image, str) or not image or "\x00" in image:
+        raise ExamError(f"Đường dẫn ảnh câu {q} không hợp lệ")
+    root = video_dir.resolve()
+    path = (video_dir / image).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise ExamError(f"Ảnh câu {q} không hợp lệ hoặc nằm ngoài thư mục đề")
+    return path
+
+
 def export_pack(video: Path, exams_dir: Path) -> tuple[Path, ValidationReport]:
     """Write <exams_dir>/<video>-pack/ with manifest.json, images and question audio.
 
@@ -237,6 +247,10 @@ def export_pack(video: Path, exams_dir: Path) -> tuple[Path, ValidationReport]:
             report.error("xuất gói đề", m)
         raise ExamError("Chưa đủ nội dung để xuất gói đề", report)
 
+    image_paths: dict[int, Path] = {}
+    for q in FRAME_QUESTIONS:
+        image_paths[q] = _resolve_exam_image(video.parent, q, items_by_q[q]["image"])
+
     target = exams_dir / _pack_id(video.stem)
     tmp = target.with_name(f".{target.name}.new")  # dot folders are skipped by the exam list
     old = target.with_name(f".{target.name}.old")
@@ -255,7 +269,7 @@ def export_pack(video: Path, exams_dir: Path) -> tuple[Path, ValidationReport]:
         if spec.task == "read_aloud":
             entry["reference_text"] = text["reference_text"]
         if spec.task == "describe_picture":
-            shutil.copy2(video.parent / item["image"], tmp / f"q{q}.png")
+            shutil.copy2(image_paths[q], tmp / f"q{q}.png")
             entry["image"] = f"q{q}.png"
         if spec.task in ("respond_questions", "respond_info", "express_opinion"):
             entry["question_text"] = text["question_text"]
@@ -266,7 +280,7 @@ def export_pack(video: Path, exams_dir: Path) -> tuple[Path, ValidationReport]:
         if spec.task == "respond_questions" and text.get("context"):
             entry["context"] = text["context"]
         if q == 8:
-            shutil.copy2(video.parent / items_by_q[8]["image"], tmp / "q8_document.png")
+            shutil.copy2(image_paths[8], tmp / "q8_document.png")
             entry["document_image"] = "q8_document.png"
         out_items.append(entry)
     manifest = {

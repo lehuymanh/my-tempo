@@ -1,33 +1,6 @@
 /**
- * Trình cài một tệp cho Windows: script Inno Setup (.iss) của `Nhip-Setup-<phiên bản>.exe`, dựng bằng
- * `npm run package -- --setup` (tools/package.mjs → buildSetup). Thay cho cách giải nén zip rồi nhấp đúp Cai-dat-Nhip.cmd.
- *
- * - Cài theo người dùng, không cần quyền quản trị (PrivilegesRequired=lowest), vào %LOCALAPPDATA%\Programs\Nhip, kèm
- *   runtime\node.exe. Lối tắt "Nhịp TOEIC" (Start Menu, Desktop tuỳ chọn) chạy runtime\node.exe tools\launch.mjs như
- *   install.mjs; mục "Nhịp TOEIC" trong Cài đặt → Ứng dụng là của Inno (HKCU\…\Uninstall\{AppId}_is1). Giao diện tiếng Việt:
- *   engine/scripts/installer/Vietnamese.isl (dùng chung với trình cài Nói & Viết) + [Messages] riêng của Nhịp bên dưới.
- * - Tắt Nhịp đang chạy (trước khi cài đè, trước khi gỡ) ở MỘT chỗ: tools\install.mjs --chi-tat (POST /api/shutdown rồi tắt
- *   tiến trình còn sót, so cả đường dẫn 8.3), như trình cài zip, macOS. Cài đè: install.mjs của bản MỚI (bản cũ có thể chưa có
- *   --chi-tat) cùng các mô-đun nó nạp (SELF_FILES) được giải ra {tmp}\nhip-tat, chạy bằng runtime\node.exe đang cài (không có
- *   thì node.exe của gói). Gỡ: runtime\node.exe và tools\install.mjs trong thư mục cài (cùng bản với trình gỡ).
- * - Cài đè: trước khi chép, tắt Nhịp của đúng thư mục cài, xoá thư mục mã cũ (js, css, tools…) để không sót tệp của bản trước; KHÔNG BAO GIỜ đụng du-lieu\,
- *   content\sessions\, content\_inbox\, tai-lieu\ (tệp README giữ chỗ chỉ chép khi chưa có, data\content.js cũng vậy). Xong
- *   chạy tools\install.mjs tại chỗ (--no-shortcuts --no-open): ghi dấu nhận bản cài, chuyển dữ liệu TOEIC Grader cũ, dựng lại
- *   data\content.js từ bài học của máy, trỏ MCP tới Node kèm gói. Bản cài từ zip ở cùng thư mục: gỡ mục Ứng dụng cũ (NhipTOEIC)
- *   và Go-cai-dat-Nhip.cmd, để còn đúng một cách gỡ.
- * - Gỡ: hộp thoại "Gỡ, giữ dữ liệu học" / "Gỡ sạch (dữ liệu học vào Thùng rác)" / Huỷ (không hẹn giờ: hết giờ là bấm nút mặc
- *   định, có thể mất dữ liệu học). Rồi chạy lại chính trình gỡ ở chế độ /SILENT với lựa chọn đó: Inno chỉ hỏi "có chắc gỡ"
- *   SAU InitializeUninstall, mà việc xoá phải làm TRONG InitializeUninstall (chỉ ở đó mới huỷ được cả lượt gỡ). Lượt chạy lại:
- *   tắt Nhịp + tiến trình còn sót (install.mjs --chi-tat), gỡ lịch báo thức khỏi Windows (nhip-setup.ps1 -Viec GoBaoThuc: sau khi tắt
- *   Nhịp, trước khi xoá tệp, cả khi thư mục cài không còn; hỏng chỉ ghi nhật ký), xoá tệp ứng dụng (kể cả engine\.venv của Nói & Viết), giữ dữ liệu học và dấu nhận bản cài.
- *   Còn tệp không xoá được (bị khoá) thì báo đúng tệp đó và trả False: Inno huỷ lượt gỡ nên mục Ứng dụng, lối tắt, unins000.exe
- *   còn nguyên, khởi động lại máy rồi gỡ lại được. Gỡ sạch: sau khi tệp ứng dụng đã hết mới gom dữ liệu học vào một thư mục rồi
- *   chuyển vào Thùng rác (lỗi thì trả về chỗ cũ, báo lại, không xoá gì).
- * - Tham số dòng lệnh của unins000.exe: /SILENT hoặc /VERYSILENT (gỡ, giữ dữ liệu học, không hỏi); thêm /CHEDO=sach để gỡ
- *   sạch (dữ liệu học vào Thùng rác). /HOI=1 chỉ dùng nội bộ (lượt chạy lại sau hộp thoại: hiện báo cáo cuối).
- * - Mã thoát của unins000.exe khác 0 khi lượt gỡ bị huỷ (còn tệp, không tắt được Nhịp): kiểm thử tự động dựa vào đó.
- *
- * Chưa ký số: Windows SmartScreen cảnh báo (More info → Run anyway). Chi phí, lựa chọn: docs/trinh-cai-mot-tep.md.
+ * Sinh script Inno Setup (.iss) cho trình cài một tệp Windows (`npm run package -- --setup`); không ghi đè dữ liệu người học.
+ * Gỡ giữ/sạch dữ liệu học chạy qua /SILENT (tắt Nhịp, gỡ lịch báo thức trước khi xoá tệp; lỗi khoá tệp thì huỷ gỡ).
  */
 import fs from 'node:fs';
 import path from 'node:path';

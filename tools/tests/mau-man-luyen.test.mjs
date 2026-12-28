@@ -1,9 +1,5 @@
 /**
- * Màu màn Luyện (ADR-005 §3.3, đổi ngày 2026-12-26): Luyện giữ bố cục phòng thi nhưng lấy màu của ứng dụng (nền kem, thanh xanh mòng két),
- * Thi thật giữ nền trắng và thanh xanh đậm. Quyết định giữ nguyên ở đây:
- *  - Khối `body:has(.exam[data-exam="luyen"])` trong css/tokens.css ghi đè cả nhóm --exam-*; Thi thật không có khối nào nên không đổi.
- *  - Tương phản tính từ chính css/tokens.css, cả sáng và tối (khối ghi đè được tính lại theo token của từng chế độ).
- *  - Mọi token màu --exam-* của :root phải có trong khối Luyện (thêm token mới mà quên thì màu cũ rò lại).
+ * Màu màn Luyện (`body:has(.exam[data-exam="luyen"])`): phủ đủ token --exam-* và đạt tương phản sáng/tối; Thi thật giữ nguyên.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

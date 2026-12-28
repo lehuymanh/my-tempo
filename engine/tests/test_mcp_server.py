@@ -1,4 +1,4 @@
-"""MCP server `toeic-speaking` (SPEC 8, PLAN_PHASE_3 §10), driven in memory with `mcp.Client`."""
+"""MCP server `toeic-speaking`, driven in memory with `mcp.Client`."""
 
 from __future__ import annotations
 
@@ -311,7 +311,7 @@ async def test_video_frame_without_marks(config):
 
 
 async def test_writing_grading_flow(config):
-    """PLAN_WRITING W3: Claude reads a submitted Writing test (with the pictures) and grades it."""
+    """Claude reads a submitted Writing test (with the pictures) and grades it."""
     import shutil
     from importlib import resources
 
@@ -384,7 +384,7 @@ async def test_writing_grading_flow(config):
 
 
 async def test_claude_fills_an_imported_writing_draft(config):
-    """PLAN_WRITING W4: Claude reads the imported files and saves the eight questions."""
+    """Claude reads the imported files and saves the eight questions."""
     import json as _json
     from importlib import resources
 

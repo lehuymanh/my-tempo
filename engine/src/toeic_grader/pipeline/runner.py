@@ -1,4 +1,4 @@
-"""Background analysis queue: one worker thread, one shared ASR model (PLAN_PHASE_2 §1)."""
+"""Background analysis queue: one worker thread, one shared ASR model."""
 
 from __future__ import annotations
 
@@ -56,7 +56,8 @@ def models_dir(cfg: AppConfig) -> Path:
     root = bundle_root()
     if cfg.asr.models_dir is not None or root is None:
         return user_dir
-    cache_name = "models--" + MODEL_REPOS[cfg.asr.model].replace("/", "--")
+    repo = MODEL_REPOS.get(cfg.asr.model, cfg.asr.model)
+    cache_name = "models--" + repo.replace("/", "--")
     bundled = root / "models"
     if not (user_dir / cache_name).is_dir() and (bundled / cache_name).is_dir():
         return bundled
@@ -64,7 +65,7 @@ def models_dir(cfg: AppConfig) -> Path:
 
 
 def lower_process_priority() -> None:
-    """Leave CPU to the browser that may be recording the next answer (PLAN_PHASE_2 §13.3)."""
+    """Leave CPU to the browser that may be recording the next answer."""
     try:
         if sys.platform == "win32":
             import ctypes
@@ -154,7 +155,7 @@ class Analyzer:
             if errors:
                 raise AnalysisError("evidence không qua schema: " + "; ".join(errors[:5]))
             if self._take(session_id, q, wav) != take:
-                # Re-recorded while this ran: the queue analyzes the new take (P6 lỗi 9).
+                # Re-recorded while this ran: the queue analyzes the new take.
                 raise StaleRecording(f"{session_id} q{q} được ghi lại trong lúc phân tích")
             rel = f"evidence/q{q}.json"
             out = folder / rel

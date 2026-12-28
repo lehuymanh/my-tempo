@@ -1,9 +1,5 @@
 /**
- * An toàn dữ liệu của trình cài/gỡ (v2.3.1):
- * 1. Thùng rác Windows: Windows có thể xoá VĨNH VIỄN mà vẫn báo thành công (quá sức chứa, ổ NukeOnDelete, đường dẫn quá dài).
- *    dialog.mjs kiểm trước (recycleVerdict, unsafe) và kiểm sau (nuked); trashUserData trả dữ liệu về chỗ cũ khi unsafe.
- *    Chạy được trên mọi hệ điều hành qua _seam; một bài chạy thật trên Windows khi NHIP_TEST_WINDOWS=1 (chỉ đụng một thư mục tạm).
- * 2. migrateLegacyGraderData: không chép dev-cache (hàng GB) và mcp_last_call.json; chép dữ liệu thật và models/.
+ * An toàn dữ liệu khi cài/gỡ: kiểm tra Thùng rác Windows qua _seam (và chạy thật khi NHIP_TEST_WINDOWS=1) và migrateLegacyGraderData.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

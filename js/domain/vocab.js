@@ -233,7 +233,10 @@
    */
   const isHeaderRow = (cells) => new Set(cells.map((c) => VOCAB_COLUMNS.get(headerKey(c))).filter(Boolean)).size >= 2;
   /** "noun", "(v)", "v.", "Động từ" → "n" / "v" …; không phải loại từ → ''. */
-  const posOf = (c) => POS_NAMES[U.fold(c).replace(/[()[\].]/g, ' ').replace(/\s+/g, ' ').trim()] || '';
+  const posOf = (c) => {
+    const k = U.fold(c).replace(/[()[\].]/g, ' ').replace(/\s+/g, ' ').trim();
+    return Object.hasOwn(POS_NAMES, k) ? POS_NAMES[k] : '';
+  };
   // Ký tự chỉ có trong phiên âm IPA (ə ɪ ʊ ˈ ː θ ŋ …): ô không có dấu / … / vẫn được nhận là phiên âm
   const IPA_CHAR = /[æðθŋɐ-ʯʰ-˿]/;
   const isIpaCell = (c) => /^(\/[^/]+\/|\[[^\]]+\])$/.test(c) || (IPA_CHAR.test(c) && /^[a-zæðθŋɐ-ʯʰ-˿.\s-]+$/i.test(c));
@@ -544,7 +547,7 @@
       const mSep = line.match(/^#separator\s*:\s*(.+)$/i);
       if (mSep) {
         const v = mSep[1].trim().toLowerCase();
-        sepFromMeta = ANKI_SEPS[v] || (v === '\\t' ? '\t' : v.length === 1 ? v : '');
+        sepFromMeta = (Object.hasOwn(ANKI_SEPS, v) ? ANKI_SEPS[v] : '') || (v === '\\t' ? '\t' : v.length === 1 ? v : '');
       }
       const mHtml = line.match(/^#html\s*:\s*(true|false)/i);
       if (mHtml) ankiHtml = mHtml[1].toLowerCase() === 'true';
@@ -804,7 +807,7 @@
   /** Ghi các trường của contentMedia lên thẻ: trường nguồn không còn thì xoá khỏi thẻ. */
   function applyMedia(card, media) {
     for (const k of MEDIA_KEYS) {
-      if (media && k in media) card[k] = media[k];
+      if (media && Object.hasOwn(media, k)) card[k] = media[k];
       else delete card[k];
     }
     return card;

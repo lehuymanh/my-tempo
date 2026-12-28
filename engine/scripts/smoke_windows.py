@@ -1,5 +1,4 @@
-"""Smoke-test the Windows installer as a fresh machine would see it
-(docs/luu-tru/PLAN_PACKAGING.md §8).
+"""Smoke-test the Windows installer as a fresh machine would see it.
 
     uv run python scripts/smoke_windows.py dist/TOEIC-Speaking-Setup-<version>.exe
 
@@ -271,7 +270,7 @@ def smoke(setup: Path) -> None:
                 raise SmokeError(f"q1 transcript looks wrong: {transcript!r}")
             step(f"q{q}: {transcript[:70]!r}")
         step(f"analysis of {len(ANSWERS)} answers took {time.perf_counter() - t0:.0f} s")
-        for q in ANSWERS:  # Phase 5-PA: the bundled phone model ran and was accepted
+        for q in ANSWERS:  # the bundled phone model ran and was accepted
             ev_file = data_dir / "sessions" / sid / "evidence" / f"q{q}.json"
             level = json.loads(ev_file.read_text("utf-8"))["pronunciation"]["phone_level"]
             if level["status"] != "ok":

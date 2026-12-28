@@ -1,4 +1,4 @@
-"""Video -> practice material tools (PLAN_PHASE_2 §10)."""
+"""Video -> practice material tools."""
 
 from __future__ import annotations
 

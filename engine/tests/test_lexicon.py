@@ -1,4 +1,4 @@
-"""Phase 5-PA PA1: canonical phones from the CMU dictionary and the phone model's symbols."""
+"""Canonical phones from the CMU dictionary and the phone model's symbols."""
 
 from __future__ import annotations
 

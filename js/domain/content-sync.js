@@ -1,30 +1,6 @@
 /**
- * Đồng bộ “nội dung lớp” (thư mục content/, biên dịch thành data/content.js → window.TA_CONTENT)
- * vào dữ liệu cá nhân trong trình duyệt.
- *
- * Quy tắc sở hữu (không bao giờ mất dữ liệu người học):
- *  - Nội dung sở hữu: tiêu đề, ngày/giờ, Part, tài liệu buổi học (session.material),
- *    thông tin từ vựng (nghĩa, ví dụ…), đề bài tập (câu hỏi, đáp án, hạn nộp).
- *  - Người học sở hữu: ghi chú, tự đánh giá, “ghi thêm” bài học, tiến độ ôn (srs),
- *    kết quả bài tập, sổ lỗi sai, trạng thái buổi học.
- *  - Mục bị người học xoá được ghi vào state.contentIgnore và không được thêm lại. Xoá buổi
- *    thì từ và bài còn giữ của buổi vẫn nhận cập nhật (vd. đáp án đến sau).
- *  - Sửa `date` của buổi: từ và bài chưa bị người học đổi ngày chuyển theo buổi; buổi trống sẵn có ở
- *    ngày mới (vd. tạo từ lịch lớp) được gộp vào, buổi đã có dữ liệu thì giữ (ngày đó có hai buổi).
- *  - Mỗi mục mang `hash`; chỉ cập nhật khi nội dung nguồn thay đổi.
- *  - Thẻ/bài do người học tự tạo (hoặc thẻ mẫu) không bao giờ bị nội dung lớp chiếm.
- *  - Mục do đồng bộ tạo có `contentOwned`; khi khoá biến mất khỏi buổi (sửa chính tả từ,
- *    đổi id bài) mà người học chưa đụng tới thì được gỡ. Đã ôn/đã làm thì giữ lại.
- *  - Trường mới (bản 3): từ `audio`, `audioCredit`, `image`, `imageCredit`, `emoji`, `family`; bài `origin`
- *    ('tai-lieu' | 'tro-ly'); buổi `flags` ([{ where, why }]) đều do nội dung sở hữu. Ảnh người học tự thêm
- *    (`imageFile`) và lịch thẻ thêm (`cards`) là của người học.
- *  - Bản 4: từ `dict`, `ipa2`, `ipa2Source` và bài `exam` do nội dung sở hữu (nguồn bỏ thì gỡ); riêng `dict` do người
- *    học tra ("Tra từ điển" trên thẻ của lớp) thì giữ khi nguồn không có `dict` (như `note`): thẻ mang `contentDict` khi
- *    `dict` của nó do nội dung ghi (nguồn bỏ thì gỡ), không có cờ này là `dict` của người học (nguồn có `dict` thì nguồn
- *    thắng và đặt lại cờ; TA.vocab.update gỡ cờ khi người học đặt `dict` mới). Lần thi dở
- *    `examRun` của người học. Bài chép chính tả (`dictations`, khoá d:<thư mục>:<id>) tạo bằng TA.dictations;
- *    nguồn đổi thì thay tên, tệp, câu, tóm tắt, câu trọng tâm, nhãn, độ khó, giữ `progress` và `overrides` (bỏ
- *    mục của câu không còn); gỡ như bài tập khi khoá biến mất và người học chưa chép, chưa sửa mốc.
+ * Đồng bộ nội dung lớp (data/content.js → window.TA_CONTENT) vào state, giữ nguyên tiến độ/ghi chú của người học.
+ * `contentDict` đánh dấu `dict` do nội dung ghi (người học tra từ điển thì bỏ cờ); `contentIgnore` chặn thêm lại mục đã xoá.
  */
 (function (TA) {
   'use strict';
@@ -355,8 +331,7 @@
     // Thẻ người học đã thêm ảnh riêng (imageFile) cũng là đã đụng tới: giữ lại
     state.vocab = state.vocab.filter((c) => !(c.contentOwned && stale(c)
       && !(c.srs && (c.srs.reps || c.srs.last)) && !(c.note || '').trim() && !c.imageFile));
-    // Bài có contentKey luôn do đồng bộ tạo (kể cả dữ liệu cũ chưa có cờ contentOwned); bài đang thi dở (examRun)
-    // hay đang làm dở quiz (quizRun, P0-1) là đã đụng tới: không bị dọn khi nội dung đổi
+    // Bài có contentKey luôn do đồng bộ tạo; bài đang thi dở (examRun) hoặc làm dở quiz (quizRun) thì giữ lại.
     state.exercises = state.exercises.filter((e) => !(stale(e) && e.status === 'todo' && !e.examRun && !e.quizRun
       && !(e.attempts || []).length && !(e.mistakes || []).length
       && e.correct == null && e.predicted == null && e.minutes == null && !(e.note || '').trim()));

@@ -1,10 +1,4 @@
-/**
- * Khối "Nhờ AI soạn bài" của trang Gửi tài liệu (#/tai-len, js/features/upload.js): máy chủ chạy Claude Code của chính người học
- * để đọc tệp trong hộp thư và thêm bài vào buổi (GET|POST /api/ai-soan, POST /api/ai-soan/dung; tools/lib/ai-compose.mjs).
- * - Nội dung tệp được gửi tới Claude: hỏi đồng ý lần đầu (settings.ai.composeConsent), nút luôn ghi rõ điều này.
- * - Lượt soạn chạy ở máy chủ: rời trang rồi quay lại vẫn thấy tiến độ, báo cáo.
- * TA.aiCompose: { call(url, body?) (dùng chung với upload-find.js), card(ctx, { date, inbox }), mount(root, ctx, { date(), refresh() }) }
- */
+/** Khối "Nhờ AI soạn bài" (#/tai-len, /api/ai-soan): chạy Claude Code trên tệp hộp thư sau khi hỏi đồng ý lần đầu. */
 (function (TA) {
   'use strict';
 

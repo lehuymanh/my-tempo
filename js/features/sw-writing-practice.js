@@ -1,9 +1,4 @@
-/**
- * Phòng luyện TOEIC Writing (#/sw/writing/:id/practice):
- * - Đồng hồ theo phần chuẩn ETS: Q1–5 chung 8 phút (tự chia tỷ lệ 96 s/câu khi luyện lẻ), Q6 10 phút, Q7 10 phút, Q8 30 phút.
- * - Đếm từ trực tiếp, thanh công cụ Copy/Cut/Paste/Undo/Redo chuẩn bài thi máy, lưu nháp cục bộ (localStorage) + tự lưu về bộ máy Python mỗi 5 giây.
- * - Bảo vệ rời trang qua ctx.guard và beforeunload, gửi bản lưu cuối qua pagehide (keepalive), nộp bài POST /writing/sessions/:id/finish → #/sw/writing-review/:id.
- */
+/** Phòng luyện TOEIC Writing (#/sw/writing/:id/practice): đồng hồ ETS, lưu nháp cục bộ + máy chủ mỗi 5 s và bảo vệ rời trang. */
 (function (TA) {
   'use strict';
 
@@ -23,11 +18,7 @@
   // Theo ký tự Unicode như bộ máy: không cắt đôi một emoji
   const trimToLimit = (text) => Array.from(String(text || '')).slice(0, MAX_ANSWER_CHARS).join('');
 
-  /**
-   * Vì sao một câu chưa lưu được: 'gone' (bài làm đã bị xoá, 404), 'submitted' (đã nộp ở nơi khác),
-   * 'too-long' (quá 20.000 ký tự), 'invalid' (bộ máy từ chối dữ liệu) hoặc 'retry' (lỗi kết nối, bộ máy
-   * đang khởi động… thử lại có thể được). Chỉ 'retry' mới đáng để bấm "Lưu lại".
-   */
+  /** Phân loại lỗi lưu ('gone'|'submitted'|'too-long'|'invalid'|'retry'); chỉ 'retry' nên thử lại. */
   function saveProblem(err, text) {
     if (charCount(text) > MAX_ANSWER_CHARS) return 'too-long';
     const status = Number(err && err.status) || 0;
@@ -443,7 +434,7 @@
       window.addEventListener('beforeunload', onBeforeUnload);
       window.addEventListener('pagehide', onPageHide);
 
-      // P1-8: tab khác vừa ghi nháp cùng đề → cảnh báo, tránh hai tab ghi đè lên nhau trong im lặng
+      // Cảnh báo khi tab khác vừa ghi nháp cùng đề để tránh ghi đè im lặng.
       let draftWarnAt = 0;
       const onDraftStorage = (e) => {
         if (!alive || !e || e.key !== draftKey(examId)) return;

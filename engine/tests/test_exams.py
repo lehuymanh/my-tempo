@@ -272,7 +272,7 @@ def test_timing_without_title_uses_the_kept_title_and_a_saved_title_wins(tmp_pat
     assert registry.discover(exams)[0].title == "Tên đã đổi"
 
 
-# --- countdown top-up for truncated sample videos (PLAN_PHASE_2 §12) -------------------
+# --- countdown top-up for truncated sample videos ------------------------------------------
 
 
 def test_countdown_plan_topup_exact_cut_none():

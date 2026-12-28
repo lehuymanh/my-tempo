@@ -1,7 +1,5 @@
 /**
- * luyen-diem, phòng thi (vm, <audio> giả): băng theo câu.
- *   - luyen-chep-4: hết Part ở Luyện thì băng của Part sau đứng im trong màn đáp án, phát khi bấm Tiếp tục.
- *   - luyen-chep-7: Lùi, Tiến 5 giây có ở đề tệp theo câu và chạy trong tệp đang phát; đang nghỉ giữa hai tệp thì không làm gì.
+ * Phòng thi băng theo câu (vm, <audio> giả): dừng băng Part sau ở màn đáp án và Lùi/Tiến 5 giây trong tệp đang phát.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

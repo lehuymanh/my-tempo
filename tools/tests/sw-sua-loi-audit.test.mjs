@@ -158,7 +158,7 @@ test('2. Tải bản ghi Speaking lỗi: nút "Thử tải lại" gửi lại đ
   assert.match(src, /const send = \(\) => uploadWithRetry\(\(\) => uploadSpeakingItem\(sessionId, q, mainBlob, tailBlob, meta\)\);\s*const upload = send\(\);\s*upload\.retry = send;/);
   const block = src.slice(src.indexOf('let pending = uploads.filter'), src.indexOf('/finish`'));
   assert.match(block, /data-sw-sp-retry-upload/);
-  // P0-3 (2026-12-20): bản ghi dở nay lưu tạm vào IndexedDB nên tải lại trang KHÔNG mất —
+  // Bản ghi dở lưu tạm vào IndexedDB nên tải lại trang không mất
   // câu cảnh báo cũ "Đừng đóng hay tải lại trang" đã được thay bằng thông báo bản ghi đã lưu tạm trên máy
   assert.match(block, /lưu tạm trên máy/);
   assert.match(block, /recorder\.close\(\)/, 'đã ghi xong thì tắt mic trong lúc chờ');

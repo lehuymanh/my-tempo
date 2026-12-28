@@ -1,7 +1,5 @@
 /**
- * Mọi tên biểu tượng dùng trong js/ đều có trong bảng PATHS của js/core/icons.js.
- * Tên lạ không báo lỗi: TA.icon() lặng lẽ vẽ biểu tượng "info", nên một lỗi gõ tên chỉ hiện thành hình sai.
- * Quét: TA.icon('tên'…) (kể cả biểu thức ba ngôi) và thuộc tính icon: 'tên'.
+ * Mọi tên biểu tượng dùng trong js/ (`TA.icon` và thuộc tính `icon:`) đều tồn tại trong PATHS của js/core/icons.js.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

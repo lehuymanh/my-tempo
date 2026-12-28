@@ -1,20 +1,4 @@
-/**
- * Chuyển .docx thành Markdown gọn cho agent đọc, không phụ thuộc thư viện.
- *
- *   docxToMarkdown(buf, { mediaDir, hidden }) → { markdown, media, warnings, hidden, embedded }
- *
- * Tiêu đề (Heading 1–3) → # … ###; danh sách (w:numPr) → "1." / "-" theo numbering.xml (kể cả lvlOverride và
- * kiểu danh sách numStyleLink); bảng → | a | b |; chữ đậm **x**, nghiêng *x*, gạch chân <u>x</u>, tô sáng ==x==
- * (cả nền ô bảng và nền đoạn), gạch ngang ~~x~~, chữ màu {màu đỏ: x} (trừ màu phủ ≥ 60% chữ: đó là màu chữ của
- * tài liệu, không phải dấu đáp án); chỗ trống gạch chân (khoảng trắng/tab)
- * hoặc tab có đường dẫn (leader) → ___; ký hiệu chèn (w:sym) → →, ✓, ☑ …; chữ khoanh tròn (trường EQ) → ==(A)==;
- * trường HYPERLINK → [chữ](url); ảnh → [hình: tên] (trích vào mediaDir nếu có); SmartArt → danh sách;
- * phần nhúng w:altChunk (HTML, MHT, chữ, docx) đọc như nội dung thường.
- * Đầu trang, chân trang, chú thích, nhận xét: in ở cuối dưới "## (Đầu trang)", "## (Chú thích)"…; trong bài
- * có dấu [chú thích 1], [nhận xét 0] ở chỗ tương ứng.
- * Bỏ qua: chữ ẩn (chỉ đếm, trả về hidden; hidden: true thì in dạng {ẩn: …}), phần đã xoá (track changes).
- * warnings: điều agent cần biết (chữ màu có thể là đáp án, phần nhúng chưa đọc được).
- */
+/** Chuyển .docx thành Markdown (tiêu đề, bảng, danh sách, định dạng, màu khác màu chữ chính, ảnh, SmartArt, w:altChunk, header/footer/comments); không thư viện ngoài. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { readZip } from './zip.mjs';
@@ -126,23 +110,28 @@ function chooseAlt(node) {
   return kid(node, 'mc:Choice') || kid(node, 'mc:Fallback') || { children: [] };
 }
 
+const MAX_XML_DEPTH = 200;
+const MAX_ALTCHUNK_DEPTH = 5;
+
 /** Mọi phần tử tên name bên dưới node; không đi vào phần tử tên stop (vd. hộp chữ, đọc riêng). */
-function findAll(node, name, out = [], stop = '') {
+function findAll(node, name, out = [], stop = '', depth = 0) {
+  if (!node || depth > MAX_XML_DEPTH) return out;
   for (const c of node.children) {
     if (!isEl(c)) continue;
     if (c.name === name) { out.push(c); continue; }
     if (c.name === stop) continue;
-    findAll(c.name === 'mc:AlternateContent' ? chooseAlt(c) : c, name, out, stop);
+    findAll(c.name === 'mc:AlternateContent' ? chooseAlt(c) : c, name, out, stop, depth + 1);
   }
   return out;
 }
 
-function textOf(node, names = ['w:t', 'm:t', 'a:t']) {
+function textOf(node, names = ['w:t', 'm:t', 'a:t'], depth = 0) {
+  if (!node || depth > MAX_XML_DEPTH) return '';
   let s = '';
   for (const c of node.children) {
     if (!isEl(c)) continue;
     if (names.includes(c.name)) s += strings(c);
-    else s += textOf(c, names);
+    else s += textOf(c, names, depth + 1);
   }
   return s;
 }
@@ -408,16 +397,20 @@ function image(ctx, rid) {
  * thư mục không được ghi đè ảnh của DOCX thứ nhất). Tệp giống hệt từng byte thì dùng lại tên đó.
  */
 function mediaName(ctx, target) {
-  const first = posix.basename(target).replace(/[^\w.-]+/g, '-') || 'hinh';
+  const clean = posix.basename(String(target || '').replace(/\\/g, '/')).replace(/[^\w.-]+/g, '-').replace(/^\.+/, '');
+  const first = !clean || clean === '.' || clean === '..' ? 'hinh' : clean;
   const ext = posix.extname(first), base = first.slice(0, first.length - ext.length);
   const used = new Set(ctx.media.values());
   const data = ctx.files.get(target);
+  const rootDir = ctx.mediaDir ? path.resolve(ctx.mediaDir) : '';
   for (let k = 1; ; k++) {
     const name = k === 1 ? first : `${base}-${k}${ext}`;
     if (used.has(name)) continue;
     if (!ctx.mediaDir) return name;
+    const dest = path.resolve(rootDir, name);
+    if (!dest.startsWith(rootDir + path.sep)) continue;
     let old;
-    try { old = fs.readFileSync(path.join(ctx.mediaDir, name)); } catch (e) {
+    try { old = fs.readFileSync(dest); } catch (e) {
       if (e.code === 'ENOENT') return name; // chưa có tệp này
       throw e;
     }
@@ -452,7 +445,8 @@ function run(r, ctx, segs, base) {
   if (fmt.c && fmt.c === ctx.bodyColor) fmt.c = '';
   if (fmt.c && chars) ctx.stats.colored++;
   const push = (text) => segs.push({ text, fmt });
-  const visit = (children) => {
+  const visit = (children, depth = 0) => {
+    if (depth > MAX_XML_DEPTH) return;
     for (const c of children) {
       if (!isEl(c)) continue;
       switch (c.name) {
@@ -468,7 +462,7 @@ function run(r, ctx, segs, base) {
         case 'w:footnoteReference': segs.push({ raw: `[chú thích ${c.attrs['w:id']}]` }); break;
         case 'w:endnoteReference': segs.push({ raw: `[chú thích cuối ${c.attrs['w:id']}]` }); break;
         case 'w:commentReference': segs.push({ raw: `[nhận xét ${c.attrs['w:id']}]` }); break;
-        case 'mc:AlternateContent': visit(chooseAlt(c).children); break;
+        case 'mc:AlternateContent': visit(chooseAlt(c).children, depth + 1); break;
         case 'w:drawing': case 'w:pict': case 'w:object': {
           // Ảnh nằm trong hộp chữ được đọc cùng hộp chữ, không lấy ở đây (tránh in hai lần)
           for (const b of findAll(c, 'a:blip', [], 'w:txbxContent')) segs.push({ raw: image(ctx, b.attrs['r:embed'] || b.attrs['r:link']) });
@@ -534,14 +528,15 @@ function resolveFields(segs) {
   return out;
 }
 
-function inline(children, ctx, segs, base) {
+function inline(children, ctx, segs, base, depth = 0) {
+  if (depth > MAX_XML_DEPTH) return;
   for (const c of children) {
     if (!isEl(c)) continue;
     switch (c.name) {
       case 'w:r': run(c, ctx, segs, base); break;
       case 'w:hyperlink': {
         const sub = [];
-        inline(c.children, ctx, sub, base);
+        inline(c.children, ctx, sub, base, depth + 1);
         const res = resolveFields(sub);
         const rel = ctx.rels.get(c.attrs['r:id']);
         const inner = tidy(render(res, { noUnderline: true }));
@@ -551,16 +546,16 @@ function inline(children, ctx, segs, base) {
       }
       case 'w:fldSimple': {
         const sub = [];
-        inline(c.children, ctx, sub, base);
+        inline(c.children, ctx, sub, base, depth + 1);
         const res = resolveFields(sub);
         segs.push(...fieldResult(String(c.attrs['w:instr'] || ''), res.length ? res : null));
         break;
       }
       case 'w:ins': case 'w:moveTo': case 'w:smartTag': case 'w:customXml':
       case 'w:sdtContent': case 'w:dir': case 'w:bdo':
-        inline(c.children, ctx, segs, base); break;
-      case 'w:sdt': inline((kid(c, 'w:sdtContent') || { children: [] }).children, ctx, segs, base); break;
-      case 'mc:AlternateContent': inline(chooseAlt(c).children, ctx, segs, base); break;
+        inline(c.children, ctx, segs, base, depth + 1); break;
+      case 'w:sdt': inline((kid(c, 'w:sdtContent') || { children: [] }).children, ctx, segs, base, depth + 1); break;
+      case 'mc:AlternateContent': inline(chooseAlt(c).children, ctx, segs, base, depth + 1); break;
       case 'm:oMath': case 'm:oMathPara': segs.push({ text: textOf(c, ['m:t']), fmt: {} }); break;
       default: break; // w:del, w:moveFrom, w:pPr, bookmark… bỏ qua
     }
@@ -661,21 +656,23 @@ function paragraph(p, ctx) {
   return { text: indent + marker + ' ' + text.split('\n').join('\n' + pad), list: numId };
 }
 
-function rowsOf(tbl) {
+function rowsOf(tbl, depth = 0) {
+  if (depth > MAX_XML_DEPTH) return [];
   const out = [];
   for (const c of tbl.children) {
     if (!isEl(c)) continue;
     if (c.name === 'w:tr') out.push(c);
-    else if (['w:sdt', 'w:sdtContent', 'w:customXml', 'w:ins'].includes(c.name)) out.push(...rowsOf(c));
+    else if (['w:sdt', 'w:sdtContent', 'w:customXml', 'w:ins'].includes(c.name)) out.push(...rowsOf(c, depth + 1));
   }
   return out;
 }
-function cellsOf(tr) {
+function cellsOf(tr, depth = 0) {
+  if (depth > MAX_XML_DEPTH) return [];
   const out = [];
   for (const c of tr.children) {
     if (!isEl(c)) continue;
     if (c.name === 'w:tc') out.push(c);
-    else if (['w:sdt', 'w:sdtContent', 'w:customXml', 'w:ins'].includes(c.name)) out.push(...cellsOf(c));
+    else if (['w:sdt', 'w:sdtContent', 'w:customXml', 'w:ins'].includes(c.name)) out.push(...cellsOf(c, depth + 1));
   }
   return out;
 }
@@ -760,7 +757,12 @@ function altChunk(c, ctx) {
   if (data) {
     const ext = posix.extname(r.target).toLowerCase();
     try {
-      if (data.length > 4 && data.readUInt32LE(0) === 0x04034b50) text = docxToMarkdown(data).markdown;
+      if (data.length > 4 && data.readUInt32LE(0) === 0x04034b50) {
+        if ((ctx.depth || 0) >= MAX_ALTCHUNK_DEPTH) {
+          ctx.stats.warnings.push(`Phần nhúng (altChunk) ${name} lồng quá sâu, đã bỏ qua`);
+          text = '';
+        } else text = docxToMarkdown(data, { _depth: (ctx.depth || 0) + 1 }).markdown;
+      }
       else if (ext === '.mht' || ext === '.mhtml') text = htmlText(mhtHtml(data));
       else if (ext === '.htm' || ext === '.html' || ext === '.xhtml') text = htmlText(data.toString('utf8'));
       else if (ext === '.txt') text = data.toString('utf8');
@@ -773,7 +775,8 @@ function altChunk(c, ctx) {
   return text.split(/\n{2,}/).map((t) => t.trim()).filter(Boolean).map((t) => ({ text: t }));
 }
 
-function blocks(children, ctx) {
+function blocks(children, ctx, depth = 0) {
+  if (depth > MAX_XML_DEPTH) return [];
   const out = [];
   const flush = () => { if (ctx.pending.length) { out.push(...ctx.pending); ctx.pending = []; } };
   for (const c of children) {
@@ -791,9 +794,9 @@ function blocks(children, ctx) {
         break;
       }
       case 'w:altChunk': out.push(...altChunk(c, ctx)); break;
-      case 'w:sdt': out.push(...blocks((kid(c, 'w:sdtContent') || { children: [] }).children, ctx)); break;
-      case 'w:customXml': case 'w:ins': case 'w:moveTo': out.push(...blocks(c.children, ctx)); break;
-      case 'mc:AlternateContent': out.push(...blocks(chooseAlt(c).children, ctx)); break;
+      case 'w:sdt': out.push(...blocks((kid(c, 'w:sdtContent') || { children: [] }).children, ctx, depth + 1)); break;
+      case 'w:customXml': case 'w:ins': case 'w:moveTo': out.push(...blocks(c.children, ctx, depth + 1)); break;
+      case 'mc:AlternateContent': out.push(...blocks(chooseAlt(c).children, ctx, depth + 1)); break;
       default: break;
     }
   }
@@ -846,7 +849,7 @@ export function isOle(buf) {
   return buf.length >= 8 && buf.readUInt32BE(0) === 0xd0cf11e0 && buf.readUInt32BE(4) === 0xa1b11ae1;
 }
 
-export function docxToMarkdown(buf, { mediaDir, hidden = false } = {}) {
+export function docxToMarkdown(buf, { mediaDir, hidden = false, _depth = 0 } = {}) {
   if (!Buffer.isBuffer(buf)) buf = Buffer.from(buf);
   if (isOle(buf)) {
     throw new Error('đây là tệp Office cũ (Word .doc, Excel .xls, PowerPoint .ppt) hoặc tệp có mật khẩu; '
@@ -886,6 +889,7 @@ export function docxToMarkdown(buf, { mediaDir, hidden = false } = {}) {
     cellHl: false,
     leaderTabs: false,
     showHidden: !!hidden,
+    depth: _depth,
     bodyColor, // màu chữ của cả tài liệu: không đánh dấu {màu …}
     // dùng chung cho mọi bản sao của ctx; chars, colorChars: số ký tự (không tính khoảng trắng), tổng và theo tên màu
     stats: { hidden: 0, colored: 0, chars: 0, colorChars: {}, embedded: false, warnings: [] },
@@ -911,11 +915,14 @@ export function docxToMarkdown(buf, { mediaDir, hidden = false } = {}) {
 
   const media = [...ctx.media.values()];
   if (mediaDir && media.length) {
-    fs.mkdirSync(mediaDir, { recursive: true });
+    const mediaRoot = path.resolve(mediaDir);
+    fs.mkdirSync(mediaRoot, { recursive: true });
     for (const [part, name] of ctx.media) {
       const data = files.get(part);
+      const dest = path.resolve(mediaRoot, name);
+      if (!dest.startsWith(mediaRoot + path.sep)) continue;
       // flag 'wx': không bao giờ ghi đè; tệp đã có ở đây thì mediaName đã xác nhận giống hệt từng byte
-      if (data && !fs.existsSync(path.join(mediaDir, name))) fs.writeFileSync(path.join(mediaDir, name), data, { flag: 'wx' });
+      if (data && !fs.existsSync(dest)) fs.writeFileSync(dest, data, { flag: 'wx' });
     }
   }
   return { markdown: markdown ? markdown + '\n' : '', media, warnings: ctx.stats.warnings, hidden: ctx.stats.hidden, embedded: ctx.stats.embedded };

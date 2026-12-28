@@ -1,7 +1,5 @@
 /**
- * Cổng nghiệm thu, phần dựng thật: đo bằng Chromium (tools/linh-vat/dung.py) rồi so với ngưỡng. Ngưỡng lấy từ số đo thật của tám con vẽ tay
- * (chân 347–355, cao 259–292 px, phủ 21–31 %, khác dáng ≥ 6,5 %, tương phản viền ≥ 88 % điểm đạt 1,5:1, chuyển 0 lần nháy/giây…),
- * làm tròn về phía chặt hơn một chút chứ không nới tuỳ tiện. Một con đạt khi mọi kiểm đạt.
+ * Cổng nghiệm thu phần dựng thật (Chromium qua dung.py). Ngưỡng lấy từ số đo tám con vẽ tay, làm chặt hơn.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,7 +18,7 @@ export const NGUONG = Object.freeze({
   mat_lo: 80,       // điểm ảnh của mắt ở khung 400 px (đo: 194 trở lên; lúc còn lỗi: 0–23)
   khep: 3,                     // độ lệch vòng lặp khung báo thức (0–255), cùng ngưỡng với tools/linh-vat-khung.py
 });
-// snooze của Bưởi và Măng chìm xuống dưới khung (nước, tre che ở cảnh nền): chỉ con xuong phải trọn khung ở snooze
+// snooze của Bưởi và Mật chìm xuống dưới khung (nước, mật che ở cảnh nền): chỉ con xuong phải trọn khung ở snooze
 const POSE_MEP = (kieu) => (kieu === 'xuong' ? ['idle', 'ring', 'sleep', 'snooze', 'hop', 'held'] : ['idle', 'ring', 'sleep', 'hop', 'held']);
 
 const kt = (id, ten, ok, mot, canh = false) => ({ id, ten, ok, mot, canh });

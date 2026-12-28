@@ -1,8 +1,5 @@
 /**
- * Băng theo Part (`exam.listening.tapes`, docs/luu-tru/ke-hoach-v3.md §C2): lịch phát TA.exam.listeningPlan, tự chuyển màn theo mốc từng
- * băng (tapeFollow), tải lại giữa băng, nghe lại khi xem lại (Luyện); trình phát nối băng liền nhau; trang thi hiện đúng cách nghe;
- * schema và validator (mỗi Part tối đa một băng, mốc tăng dần, câu thuộc đúng Part, tệp có thật, quy ước directions-N);
- * hai dạng cũ (một tệp liền, tệp theo câu) không đổi.
+ * Băng nghe theo Part (`exam.listening.tapes`): lịch phát, tự chuyển màn (tapeFollow), trình phát nối băng, schema và validator.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

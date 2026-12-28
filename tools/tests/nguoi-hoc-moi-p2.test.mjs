@@ -77,7 +77,7 @@ test('M8: flowchart hỏng thì nói dòng nào sai và không cho lưu; mã đ�
 test('M8: thẻ sơ đồ trong ghi chép báo dòng sai thay vì lặng lẽ vẽ thiếu', () => {
   const TA = load([...CORE, 'js/domain/mermaid-lite.js']);
   const out = String(TA.markdown.render('```mermaid\nflowchart TD\n A[x] --> B[y\n```'));
-  assert.match(out, /md-mermaid__error[^<]*Dòng 2 chưa đúng: thiếu dấu \]|Dòng 2 chưa đúng: thiếu dấu \]/);
+  assert.match(out, /<div class="md-mermaid__error">Dòng 2 chưa đúng: thiếu dấu \][^<]*<\/div>/);
   assert.doesNotMatch(String(TA.markdown.render('```mermaid\nflowchart TD\n A[x] --> B[y]\n```')), /md-mermaid__error/);
 });
 

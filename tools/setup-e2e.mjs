@@ -1,26 +1,4 @@
-/**
- * Kiểm thử trình cài một tệp trên Windows thật (Nhip-Setup-<bản>.exe của `npm run package -- --setup`):
- *   node tools/setup-e2e.mjs --exe <Nhip-Setup….exe> [--dir <thư mục cài thử>] [--giao-dien] [--khong-go-sach]
- *
- * Các bước (mỗi bước một dòng ✔ hoặc ✖; trượt một bước thì dừng, mã thoát 1):
- *  1. Cài im lặng vào --dir (mặc định thư mục tạm, KHÔNG BAO GIỜ là %LOCALAPPDATA%\Programs\Nhip): có runtime\node.exe, dấu nhận
- *     bản cài, mục Cài đặt → Ứng dụng của Inno, lối tắt Start Menu; không có Cai-dat-Nhip.cmd, Go-cai-dat-Nhip.cmd của gói zip.
- *  2. Mở Nhịp (tools\launch.mjs --khong-mo), máy chủ trả lời /api/health; ghi một ít "dữ liệu học" giả.
- *  3. Cài đè khi Nhịp đang chạy: trình cài tự tắt Nhịp (POST /api/shutdown), dữ liệu học còn nguyên.
- *  4. Mở lại, khoá một tệp ứng dụng bằng tiến trình khác (FileShare.None), gỡ im lặng: phải báo chưa xong (mã thoát khác 0),
- *     Nhịp đã tắt, mục Ứng dụng, lối tắt, unins000.exe còn nguyên để gỡ lại.
- *  5. Thả khoá, gỡ lại: mã 0, mục Ứng dụng, lối tắt, tệp ứng dụng đã hết; dữ liệu học và dấu nhận bản cài còn.
- *  6. Cài lại: thấy dữ liệu học cũ. Gỡ sạch (/CHEDO=sach): dữ liệu học vào Thùng rác, thư mục cài mất (--khong-go-sach: bỏ qua
- *     bước này và gỡ giữ dữ liệu).
- *  Lịch báo thức: trước bước 4 và trước bước 5 đặt một lịch Windows THẬT của bản cài thử (tools/lib/alarm-task.mjs, tên băm từ thư
- *     mục thử nên không đụng lịch của bản cài thật) cùng một hồ sơ trình duyệt giả của báo thức trong %TEMP%; trình gỡ phải gỡ lịch
- *     (cả khi lượt gỡ bị huỷ vì tệp khoá: lịch gỡ sau khi tắt Nhịp, TRƯỚC khi xoá tệp) và dọn hồ sơ, không động tới lịch khác.
- *  --giao-dien: gỡ bằng đường của người học (không /SILENT): bấm "Gỡ, giữ dữ liệu học" trong hộp thoại bằng UI Automation rồi
- *     đóng báo cáo cuối; kiểm cùng các điều như bước 5.
- *
- * Dùng bản thử (--setup-thu: "Nhịp TOEIC (thử)", AppId riêng) trên máy có bản cài thật, để lối tắt và mục Ứng dụng thật không bị
- * đụng. Máy CI sạch thì dùng bản thật.
- */
+/** Kiểm thử E2E trình cài Nhip-Setup-*.exe trên Windows thật (cài im lặng, cài đè, gỡ khi khoá tệp, gỡ giữ/sạch, lịch báo thức). Dùng: `node tools/setup-e2e.mjs --exe <exe> [--dir dir] [--giao-dien] [--khong-go-sach]`. */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

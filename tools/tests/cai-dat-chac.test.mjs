@@ -1,12 +1,6 @@
 /**
- * Cài đặt chắc chắn (2.5):
- * - MỘT chỗ tìm và tắt Nhịp đang chạy: tools/install.mjs --chi-tat (trình cài, trình gỡ Nhip-Setup.exe gọi; trình cài zip, macOS,
- *   --uninstall dùng cùng stopRunning, stopLeftoverProcesses). Mã thoát 0, 3, 4; so cả đường dẫn 8.3; không đụng chính mình và
- *   tiến trình cha (trình gỡ unins000.exe nằm ngay trong thư mục cài). install.mjs chạy được từ bản sao (SELF_FILES).
- * - Cookie đăng nhập tên theo cổng: hai Nhịp ở hai cổng không đá nhau ra; tên cũ vẫn được nhận.
- * - tools/server.mjs --data <thư mục khác> không nhận Nhịp mặc định ở cổng đó là mình.
- * - Cập nhật xoá tệp mã của bản trước mà gói mới không còn (zip, macOS), chỉ trong danh sách thư mục mã, không đụng dữ liệu học.
- * Mọi tiến trình con chạy với biến môi trường tối thiểu (PATH là một thư mục rỗng, HOME tạm), không mạng ngoài máy.
+ * Cài đặt chắc chắn: install.mjs --chi-tat, cookie theo cổng, cô lập server --data và dọn tệp mã cũ khi cập nhật.
+ * Tiến trình con chạy với môi trường tối thiểu, không gọi mạng ngoài máy.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

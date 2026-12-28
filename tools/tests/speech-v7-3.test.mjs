@@ -1,6 +1,4 @@
-/**
- * Phát âm tự nhiên v7-3 (Tầng 1 Web Speech xếp hạng giọng Natural + Tầng 2 Kokoro-82M ONNX offline qua sw.js & settings.js).
- */
+/** Kiểm thử phát âm tự nhiên: xếp hạng giọng Web Speech và Kokoro-82M offline qua sw.js & settings.js. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

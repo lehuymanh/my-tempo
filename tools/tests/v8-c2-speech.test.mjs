@@ -1,23 +1,4 @@
-/**
- * Nhịp 1 Chặng 2 v8 — Bộ test ĐỎ cho "Hoàn thiện Phát âm trong Từ vựng":
- *   - Lỗi 12: visual-dict.js (bấm [data-vd-speak] không lỗi TA.speech.speak, truyền slowSpeed/accent,
- *             dialog zoom dọn sạch khi mở lại/rời trang, onKey & #vd-search chặn khi IME/dialog[open],
- *             không rerender kép sau TA.store.update, có nút chọn giọng US/UK trực tiếp).
- *   - Lỗi 13: speech.js + ui.js + store.js + settings.js + dict.js:
- *             (a) say() phát bản ghi người thật & Kokoro neural tức thì (< 150 ms) không chờ loadVoices() 1,5 s;
- *             (b) nút "Nghe chậm": một cơ chế của 2.7.2 (settings.speech.slowSpeed, mặc định 0,9) có thêm mức 0,75× và 0,85×;
- *                 settings.speechSlowRate của bản thử v8 được chuyển sang slowSpeed; TA.ui.speakFrom() dùng slowSpeed();
- *             (c) play() & playWord() tồn tại; prefetch() tải trước Blob URL không gọi stop()/không phát tiếng;
- *             (d) accentsAvailable() & env() tính cả Kokoro ready; neuralStatus() gộp gọi song song;
- *                 tryNeural() thu hồi Blob URL khi playFile lỗi/huỷ; resetNeuralCache() vô hiệu hoá probe đang bay;
- *             (e) settings.js có tuỳ chọn 0,75× / 0,85× / 0,9× và cleanup không rò rỉ poll 800 ms;
- *             (f) dict.js sessionExamples() chỉ lấy status === 'done', đọc q.prompt & ex.passages[].text.
- *   - UI US/UK & Tập phát âm offline:
- *             (a) Nút chọn US/UK trực tiếp trên review.js, vocab.js/views.js, shared/dict-view.js, visual-dict.js;
- *                 review.js gọi TA.speech.prefetch cho thẻ đang ôn và thẻ kế tiếp;
- *             (b) shared/word-pronounce.js tồn tại, nạp trong index.html, xuất TA.wordPronounce,
- *                 gọi /pronunciation/check-word qua TA.sw.api.post offline (0 gọi mạng ngoài, báo rõ ở file://).
- */
+/** Kiểm thử phát âm trong Từ vựng, Từ điển hình ảnh, cài đặt tốc độ chậm và kiểm tra phát âm offline. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -344,17 +325,22 @@ test('Lỗi 12a: visual-dict [data-vd-speak] gọi phát âm thành công, khôn
   const { TA, page } = loadVisualDictEnv();
   const root = makeEl('div');
   const mctx = makeCtx(root);
-  const speakCalls = [];
-  TA.ui.speak = async (text, opts) => { speakCalls.push({ text, opts }); return { ok: true }; };
-  TA.speech.playWord = async (text, opts) => { speakCalls.push({ text, opts }); return { ok: true }; };
-  TA.speech.say = async (text, opts) => { speakCalls.push({ text, opts }); return { ok: true }; };
+  const uiSpeakCalls = [];
+  const playWordCalls = [];
+  const sayCalls = [];
+  TA.ui.speak = async (text, opts) => { uiSpeakCalls.push({ text, opts }); return { ok: true }; };
+  TA.speech.playWord = async (text, opts) => { playWordCalls.push({ text, opts }); return { ok: true }; };
+  TA.speech.say = async (text, opts) => { sayCalls.push({ text, opts }); return { ok: true }; };
+  TA.speech.speak = () => { throw new Error('không được gọi TA.speech.speak'); };
 
   page.mount(root, mctx);
   await assert.doesNotReject(() => mctx.trigger('click', '[data-vd-speak]', makeEl('button', { dataset: { vdSpeak: 'curb', slow: '1', accent: 'uk' } })));
-  assert.equal(speakCalls.length, 1, 'phải gọi phát âm 1 lần');
-  assert.equal(speakCalls[0].text, 'curb');
-  assert.equal(speakCalls[0].opts.accent, 'uk');
-  assert.equal(speakCalls[0].opts.speed, 0.9, 'khi data-slow="1" phải truyền slowSpeed() (mặc định 0,9)');
+  assert.equal(uiSpeakCalls.length, 1, 'phải gọi TA.ui.speak đúng 1 lần');
+  assert.equal(playWordCalls.length, 0, 'không gọi thẳng TA.speech.playWord');
+  assert.equal(sayCalls.length, 0, 'không gọi thẳng TA.speech.say');
+  assert.equal(uiSpeakCalls[0].text, 'curb');
+  assert.equal(uiSpeakCalls[0].opts.accent, 'uk');
+  assert.equal(uiSpeakCalls[0].opts.speed, 0.9, 'khi data-slow="1" phải truyền slowSpeed() (mặc định 0,9)');
 });
 
 test('Lỗi 12b: visual-dict dialog zoom được dọn sạch khi mở lại và khi rời trang (ctx.cleanup)', async () => {

@@ -1,9 +1,5 @@
 /**
- * Lược đồ mô tả linh vật (đầu vào của `node tools/linh-vat.mjs tao`): mọi lựa chọn, giá trị mặc định, chuẩn hoá, kiểm tra và câu lỗi
- * nói rõ sửa gì (kèm giá trị gần đúng nhất). Một nguồn duy nhất: `mo-ta` in lược đồ từ bảng LUOC_DO này, `tao` kiểm bằng chính nó.
- *
- * Khoá và giá trị liệt kê đều là chữ thường không dấu, nối bằng gạch dưới (vd. "mo_vit"). Công cụ nhận cả "Mỏ vịt", "mỏ vịt" và
- * chuẩn hoá về "mo_vit" (báo lại trong canh_bao); sai hẳn thì báo giá trị gần đúng nhất.
+ * Lược đồ mô tả linh vật (một nguồn chung cho `mo-ta` và `tao`): chuẩn hoá khoá/giá trị về chữ thường không dấu gạch dưới và báo lỗi kèm gợi ý gần nhất.
  */
 import { TEN_MAU, parseMau, toHex, sang } from './mau.mjs';
 import { LOP_CLASS } from './xuong.mjs';

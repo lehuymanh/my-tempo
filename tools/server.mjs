@@ -1,9 +1,5 @@
 #!/usr/bin/env node
-/**
- * Máy chủ cục bộ của Nhịp (http://127.0.0.1:<cổng>/, SQLite du-lieu/nhip.db qua node:sqlite, 0 thư viện).
- * Chỉ nghe 127.0.0.1; kiểm Host, Origin, cookie nhip_token_<cổng> (HttpOnly, SameSite=Strict) và header X-Nhip: 1 cho yêu cầu ghi.
- * Chạy: node tools/server.mjs [--port 5180] [--data du-lieu] [--open]  (xem API trong hàm api() bên dưới; gói sách Từ điển Hình ảnh trần 300 MB).
- */
+/** Máy chủ cục bộ Nhịp (127.0.0.1, SQLite node:sqlite, kiểm Host/Origin/cookie/X-Nhip): `node tools/server.mjs [--port 5180] [--data du-lieu] [--open]`. */
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -289,27 +285,33 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     if (!still) fs.rmSync(path.join(tepDir, m.sha256), { force: true });
     return true;
   }
+  // Loại MIME hợp lệ (không CR/LF hay ký tự điều khiển) để tránh chèn header / lỗi 500 khi trả tệp
+  const MIME_RE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*(?:\s*;\s*[a-z0-9_.+-]+=(?:"[^"\r\n\\]*"|[a-z0-9_.+-]+))*$/i;
+  const isSafeMime = (raw) => {
+    if (typeof raw !== 'string') return false;
+    const s = raw.trim();
+    return s.length > 0 && s.length <= 100 && !/[\u0000-\u001f\u007f]/.test(s) && MIME_RE.test(s);
+  };
+  const safeMime = (raw) => (isSafeMime(raw) ? raw.trim() : 'application/octet-stream');
   function upsertFile(meta, size, sha) {
     h.db.prepare(`INSERT INTO files (id, name, type, size, sha256, added_at) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET name = excluded.name, type = excluded.type, size = excluded.size, sha256 = excluded.sha256, added_at = excluded.added_at`)
-      .run(String(meta.id), safeName(meta.name), String(meta.type || 'application/octet-stream').slice(0, 100), size, sha, String(meta.addedAt || new Date().toISOString()));
+      .run(String(meta.id), safeName(meta.name), safeMime(meta.type), size, sha, String(meta.addedAt || new Date().toISOString()));
     return fileMeta(String(meta.id));
   }
-  // Tệp trong sao lưu JSON (base64, đã ở trong bộ nhớ): ghi qua tệp tạm rồi đổi tên
-  function putFile(meta, buf) {
-    const sha = crypto.createHash('sha256').update(buf).digest('hex');
+  function writeBlobIfMissing(sha, buf, createdBlobs = null) {
     const dest = path.join(tepDir, sha);
-    if (!fs.existsSync(dest)) {
-      const tmp = path.join(tepDir, tempName());
-      try {
-        fs.writeFileSync(tmp, buf, { flag: 'wx' });
-        renameAtomicSync(tmp, dest);
-      } catch (e) {
-        fs.rmSync(tmp, { force: true });
-        throw e;
-      }
+    if (fs.existsSync(dest)) return dest;
+    const tmp = path.join(tepDir, tempName());
+    try {
+      fs.writeFileSync(tmp, buf, { flag: 'wx' });
+      renameAtomicSync(tmp, dest);
+      if (createdBlobs) createdBlobs.push(dest);
+      return dest;
+    } catch (e) {
+      fs.rmSync(tmp, { force: true });
+      throw e;
     }
-    return upsertFile(meta, buf.length, sha);
   }
   // Tệp đã nhận đủ (tệp tạm trong du-lieu/tep/, cùng ổ) → du-lieu/tep/<sha256>, trùng nội dung thì bỏ bản mới. Chạy liền
   // một mạch (không await) nên không xen được với DELETE: không có tệp mồ côi, không có bản ghi trỏ vào tệp vừa bị xoá.
@@ -345,17 +347,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     }
     return n;
   }
-  /**
-   * POST /api/reset {client, data, sw?, backups?, books?, content?}: data là trạng thái mặc định của ứng dụng (TA.store.defaults()).
-   * Luôn xoá: dữ liệu học trong nhip.db, tệp đính kèm, ảnh từ vựng (du-lieu/tep/), bộ đệm tra từ điển.
-   * sw: thêm bài Nói & Viết (du-lieu/noi-viet/: bản ghi âm, bài viết, điểm, đề tự thêm; giữ config.toml và model; đề mẫu được
-   *   bộ máy cài lại khi khởi động). backups: thêm bản sao lưu trong du-lieu/sao-luu/. Giữ sao lưu thì ghi trước một bản
-   *   nhip-truoc-khi-xoa-…db để lỡ tay còn khôi phục được; không ghi được bản đó thì không xoá gì (500).
-   * books: thêm sách Từ điển Hình ảnh đã nhập (tai-lieu/visual-toeic, các bản cũ visual-toeic.cu-*, thư mục nhập dở .vd-nhap-*).
-   * content: thêm bài học, bộ đề đã thêm vào sổ (content/sessions/*, tai-lieu/* trừ README.md và sách), rồi dựng lại data/content.js.
-   *   Bản mã nguồn (có .git) từ chối content (400): nội dung lớp ở đó là của dự án.
-   * Bản sao lưu trong thư mục đồng bộ (OneDrive…) và bản xuất .json người học đã tải về không bị đụng tới.
-   */
+  /** POST /api/reset: xoá dữ liệu học/tệp/đệm; tuỳ chọn xoá sw, backups, books, content (chặn content khi có .git; ghi bản sao lưu an toàn trước nếu giữ backups). */
   async function resetAll(req, res) {
     const j = await readJson(req, MAX_RESET_JSON);
     const data = j && j.data;
@@ -456,6 +448,10 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
     const p = url.pathname, m = req.method;
     const write = m !== 'GET' && m !== 'HEAD';
     if (write && req.headers['x-nhip'] !== '1') return fail(res, 403, 'thiếu X-Nhip');
+    // Sau khi bắt đầu thoát, chặn mọi route ghi (trừ dừng tác vụ AI, /api/exit, /api/shutdown) để bản sao lưu chốt khớp CSDL
+    if (write && exiter.sealed() && p !== '/api/shutdown' && p !== '/api/exit' && p !== '/api/ai-soan/dung' && p !== '/api/ai-tim/dung') {
+      return fail(res, 503, 'Nhịp đang tắt, bản sao lưu đã chốt');
+    }
     if (p === '/api/sw-status' && m === 'GET') {
       // Không bật lại bộ máy khi đang xoá dữ liệu (tệp CSDL đang bị xoá) hay khi máy chủ đang tắt
       if (!youtubeSetup.status().running && !resetting && !closing) engine.probe?.();
@@ -508,7 +504,6 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       const { rev, body } = assembleState(h);
       return send(res, 200, body, { 'Content-Type': 'application/json; charset=utf-8', 'X-Rev': String(rev), 'Server-Timing': `db;dur=${(performance.now() - t0).toFixed(1)}` });
     }
-    if ((p === '/api/tx' || p === '/api/import') && m === 'POST' && exiter.sealed()) return fail(res, 503, 'Nhịp đang tắt, bản sao lưu đã chốt');
     if (p === '/api/tx' && m === 'POST') {
       const j = await readJson(req, MAX_TX_JSON);
       if (!j || typeof j !== 'object' || Array.isArray(j)) return fail(res, 400, 'thân yêu cầu phải là đối tượng {client, ops}');
@@ -523,18 +518,37 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       const j = await readJson(req);
       const data = j && j.app === APP_ID && j.data ? j.data : j && j.data ? j.data : j;
       if (!data || typeof data !== 'object' || !Array.isArray(data.sessions) || !Array.isArray(data.vocab)) return fail(res, 400, 'không phải dữ liệu Nhịp');
-      // Nhập thay TOÀN BỘ dữ liệu: không có bản sao lưu của dữ liệu hiện có thì không nhập (không có đường lui)
+      // Kiểm MIME và chuẩn bị tệp đính kèm trước khi thay DB để lỗi ghi/định dạng không để dữ liệu lệch
+      const staged = [];
+      for (const f of Array.isArray(j.files) ? j.files : []) {
+        if (!(f && f.id != null && FILE_ID_RE.test(String(f.id)) && typeof f.data === 'string')) continue;
+        if (f.type !== undefined && f.type !== null && (typeof f.type !== 'string' || (f.type.trim() !== '' && !isSafeMime(f.type)))) {
+          return fail(res, 400, 'loại tệp (MIME) trong sao lưu không hợp lệ');
+        }
+        const buf = Buffer.from(f.data.replace(/^data:[^,]*,/, ''), 'base64');
+        const sha = crypto.createHash('sha256').update(buf).digest('hex');
+        staged.push({ meta: f, buf, sha });
+      }
       if (!isEmpty(h) && !preImportBackup()) {
         return fail(res, 500, `Không sao lưu được dữ liệu hiện có vào du-lieu/sao-luu/ nên chưa nhập gì: ${backupError.reason}. Hãy xử lý rồi thử lại.`);
       }
-      const n = importState(h, data, { client: String(j.client || 'import') });
-      let files = 0;
-      for (const f of Array.isArray(j.files) ? j.files : []) {
-        if (f && f.id != null && FILE_ID_RE.test(String(f.id)) && typeof f.data === 'string') { putFile(f, Buffer.from(f.data.replace(/^data:[^,]*,/, ''), 'base64')); files++; }
+      const createdBlobs = [];
+      try {
+        for (const item of staged) writeBlobIfMissing(item.sha, item.buf, createdBlobs);
+        const n = importState(h, data, { client: String(j.client || 'import') });
+        let files = 0;
+        for (const item of staged) { upsertFile(item.meta, item.buf.length, item.sha); files++; }
+        const rev = currentRev(h);
+        broadcast('change', { rev, client: j.client || null, full: true });
+        return send(res, 200, { ok: true, rev, records: n, files });
+      } catch (e) {
+        for (const dest of createdBlobs) {
+          const sha = path.basename(dest);
+          const still = h.db.prepare('SELECT 1 FROM files WHERE sha256 = ? LIMIT 1').get(sha);
+          if (!still) { try { fs.rmSync(dest, { force: true }); } catch { /* bỏ qua */ } }
+        }
+        throw e;
       }
-      const rev = currentRev(h);
-      broadcast('change', { rev, client: j.client || null, full: true });
-      return send(res, 200, { ok: true, rev, records: n, files });
     }
     if (p === '/api/reset' && m === 'POST') return resetAll(req, res);
     if (p === '/api/export' && m === 'GET') {
@@ -594,9 +608,9 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
         const meta = fileMeta(id);
         if (!meta) return fail(res, 404, 'không có tệp');
         // Chỉ loại "trơ" mới mở thẳng; HTML, SVG… tải về, và mọi tệp chạy trong sandbox (không đọc được cookie, API)
-        const viewable = /^(application\/pdf|image\/(png|jpeg|gif|webp|avif|bmp)|audio\/[\w.+-]+|video\/[\w.+-]+|text\/plain)(;|$)/i.test(meta.type || '');
-        // Theo luồng, có Range: video lớn tua được (trình duyệt cần 206), máy chủ không nạp cả tệp vào bộ nhớ
-        const sent = await sendFile(req, res, path.join(tepDir, meta.sha256), { 'Content-Type': viewable ? meta.type : 'application/octet-stream', 'Content-Disposition': `${viewable ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(meta.name)}`, 'Content-Security-Policy': 'sandbox', ...SECURITY_HEADERS });
+        const mime = safeMime(meta.type);
+        const viewable = /^(application\/pdf|image\/(png|jpeg|gif|webp|avif|bmp)|audio\/[\w.+-]+|video\/[\w.+-]+|text\/plain)(;|$)/i.test(mime);
+        const sent = await sendFile(req, res, path.join(tepDir, meta.sha256), { 'Content-Type': viewable ? mime : 'application/octet-stream', 'Content-Disposition': `${viewable ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(meta.name)}`, 'Content-Security-Policy': 'sandbox', ...SECURITY_HEADERS });
         return sent ? undefined : fail(res, 404, 'không có tệp');
       }
       if (m === 'PUT') {
@@ -1198,7 +1212,7 @@ export async function createServer({ root = ROOT, dataDir = path.join(ROOT, 'du-
       // Đánh dấu chế độ máy chủ cho ứng dụng; cookie mã thông báo chỉ trang này nhận được
       // nhip-root: thư mục dự án, để Cài đặt → Trợ lý AI in cấu hình MCP đúng đường dẫn (chỉ trang cục bộ này thấy)
       const esc = (x) => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-      buf = Buffer.from(buf.toString('utf8').replace(/<head>/i, `<head>\n  <meta name="nhip-server" content="1">\n  <meta name="nhip-root" content="${esc(root)}">${typeof onShutdown === 'function' ? '\n  <meta name="nhip-exit" content="1">' : ''}`), 'utf8');
+      buf = Buffer.from(buf.toString('utf8').replace(/<head>/i, () => `<head>\n  <meta name="nhip-server" content="1">\n  <meta name="nhip-root" content="${esc(root)}">${typeof onShutdown === 'function' ? '\n  <meta name="nhip-exit" content="1">' : ''}`), 'utf8');
       headers['Set-Cookie'] = cookieHeader;
       headers['Content-Security-Policy'] = APP_CSP;
       headers['X-Nhip-Server'] = '1';
@@ -1326,11 +1340,7 @@ export function watchIdle(app, { idleMs = AUTO_EXIT_S * 1000, everyMs = 2000, bu
   return () => clearInterval(timer);
 }
 
-/**
- * Tắt một lần: stop(why) gọi close() rồi exit(0); gọi lại (lệnh tắt, tự tắt, tín hiệu) trả cùng lời hứa, không đóng hai lần.
- * signal(): cho SIGINT, SIGTERM, SIGHUP; đến lần hai khi close() còn treo thì force() (đóng CSDL) rồi exit(1) ngay, vì
- * máy chủ đã bắt tín hiệu nên Ctrl+C mặc định của Node không còn giết được tiến trình.
- */
+/** Tắt một lần; signal() lần 2 khi close() treo thì force() và exit(1) ngay. */
 export function createStopper({ close, force = () => {}, exit = (code) => process.exit(code), log = console.log }) {
   let stopping = null;
   const stop = (why) => (stopping ||= (async () => {
@@ -1445,10 +1455,16 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  app.server.on('error', (err) => {
+  app.server.on('error', async (err) => {
     const f = listenFailure(err, port);
     console.error(f.text);
-    // Chưa mở được cổng: đóng CSDL vừa mở rồi thoát (trình mở thử cổng kế với cùng thư mục dữ liệu)
+    // Dừng engine con và đóng CSDL trước khi thoát để không bỏ tiến trình mồ côi khi cổng bận/bị chặn
+    try {
+      await Promise.race([
+        Promise.resolve().then(() => app.engine.stop()),
+        new Promise((r) => setTimeout(r, 3000)),
+      ]);
+    } catch { /* đã dừng */ }
     try { app.db.db.close(); } catch { /* đã đóng */ }
     process.exit(f.exit);
   });

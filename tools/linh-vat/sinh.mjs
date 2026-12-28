@@ -1,7 +1,4 @@
-/**
- * Dựng hình linh vật từ mô tả đã kiểm: một chuỗi SVG (lớp canh, con, che) và một CSS (bộ chuyển động chung). Thuần, không ngẫu nhiên,
- * không đọc đồng hồ: cùng mô tả cho ra đúng từng byte.
- */
+/** Dựng SVG (canh, con, che) và CSS tất định từ mô tả đã kiểm: cùng đầu vào luôn khớp từng byte. */
 import { bangMau } from './mau.mjs';
 import { boCuc, n } from './xuong.mjs';
 import { canh as veCanh } from './canh.mjs';

@@ -1,10 +1,6 @@
 /**
- * Từ điển Hình ảnh "4800 Visual TOEIC Words" (docs/luu-tru/ke-hoach-v6.md §2).
- *  - Dữ liệu & ảnh trích từ PDF lưu cục bộ ở tai-lieu/visual-toeic/ (đã .gitignore, không vào gói phát hành).
- *  - Nạp lười tai-lieu/visual-toeic/catalog.js bằng thẻ <script async> giống TA.dict.ensureCore, nên chạy đồng nhất
- *    trên cả Nhip.cmd (http://127.0.0.1) lẫn mở trực tiếp index.html (file://), không bị lỗi CORS.
- *  - Nếu máy chưa tạo tai-lieu/visual-toeic/catalog.js, ensure() trả null êm ái (không văng lỗi lặp) và mọi hàm tra
- *    trả null/[] ngay để ứng dụng hoạt động bình thường.
+ * Từ điển Hình ảnh cục bộ (tai-lieu/visual-toeic/catalog.js, nạp lười bằng <script async> để chạy cả file://).
+ * Khi chưa có catalog, ensure() trả null êm ái và các hàm tra trả null/[].
  */
 (function (TA) {
   'use strict';
@@ -123,14 +119,7 @@
     return [...out];
   }
 
-  // ---------- Toạ độ trỏ ảnh (Oxford, v8-3) ----------
-  /*
-   * Mỗi mục từ có thể có (đều tuỳ chọn, catalog hiện nay chưa có thì mọi thứ dưới đây trả rỗng):
-   *   marks: [{ x, y, page? }]      chấm tâm con số in trên tranh, x/y chuẩn hoá 0–1 theo ảnh trang (gốc trên trái)
-   *   focus: { x, y, w, h, page? }  khung hình liên quan, chuẩn hoá 0–1; chỉ cắt bằng CSS lúc hiển thị, không thành tệp ảnh
-   *   page: trang catalog khi số/hình nằm ở trang đối diện (chỉ nhận trang của từ hoặc ±1).
-   * Luật làm sạch giống tools/lib/oxford-geo.mjs (bản Node cho công cụ dựng và kiểm): mục sai khuôn bị bỏ, không văng lỗi.
-   */
+  // ---------- Toạ độ trỏ ảnh (tuỳ chọn, chuẩn hoá 0–1; cùng luật làm sạch với tools/lib/oxford-geo.mjs) ----------
   const GEO_EPS = 1e-6;
   const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
   const in01 = (v) => v >= -GEO_EPS && v <= 1 + GEO_EPS;

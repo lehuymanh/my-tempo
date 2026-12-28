@@ -1,7 +1,4 @@
-/**
- * v8-1 Giọng đọc nhanh (js/core/speech.js): Kokoro không chờ danh sách giọng hệ điều hành, đoạn dài phát theo câu,
- * bấm sang thẻ khác thì bỏ lượt cũ, tải trước thẻ kế tiếp, nhờ bộ máy nạp sẵn mô hình khi chưa nạp.
- */
+/** Kiểm thử giọng đọc nhanh (js/core/speech.js): phát theo câu, huỷ lượt cũ, tải trước và nạp sẵn mô hình. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

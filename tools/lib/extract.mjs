@@ -1,19 +1,4 @@
-/**
- * Định dạng trích xuất chung `nhip-extraction/0.1`: mỗi tệp nguồn một bản, do CHƯƠNG TRÌNH tạo trước mọi bước AI.
- *
- *   detectKind(buf, tên)                  → 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'ole' | 'text' | 'image' | 'audio' | 'zip' | 'unknown'
- *   extractBuffer(buf, { name, file, mediaDir, hidden }) → bản trích xuất (xem dưới), ném Error (lời tiếng Việt) nếu không đọc được
- *   extractFile(tệp, { root, cache, … })  → như trên, đọc/ghi bản lưu .tmp/extract/<sha8>-<tên>.json (cache: true ghi bản lưu, 'read' chỉ đọc)
- *   pageCorpus(bản trích xuất)            → [{ page, label, texts: [chữ…], hidden }] dùng để đối chiếu nguồn (verify)
- *
- * Bản trích xuất:
- *   { contract, source: { file, name, sha256, bytes, kind }, tool,
- *     pages: [{ page, label, textLayer, hidden, text, modes?, blocks: [{ id, type, text | cells, origin }], flags }],
- *     tables: [{ pages, rows }], flags: [{ code, detail, page? }], markdown, media }
- * `markdown` là đúng chữ lệnh read in ra. Cờ (code): NO_TEXT_LAYER, LEGACY_VN_ENCODING, REPLACEMENT_CHAR, BLANK_SPLIT,
- * LINE_END_HYPHEN, TWO_COLUMNS, HIDDEN_SHEET, HIDDEN_SLIDE, HIDDEN_TEXT, DOCX_WARNING, XLSX_WARNING, PPTX_WARNING, NFD_TEXT,
- * NO_TABLE (cả tệp PDF: máy chỉ có pdftotext bản Poppler, không dựng được bảng; chữ vẫn đọc được, trang hai cột nhận ra bằng -layout: TWO_COLUMNS).
- */
+/** Trích xuất tài liệu chung `nhip-extraction/0.1` (`detectKind`, `extractBuffer`, `extractFile`, `pageCorpus`) kèm cờ cảnh báo. */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';

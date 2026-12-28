@@ -1,10 +1,4 @@
-/**
- * Phiên học đầu cho người mới (#/bat-dau, js/features/first-session.js): 8 câu Part 5 tự soạn (TA.seed.QUIZ), rồi 5 từ lấy từ chính
- * các câu đó. Không cần mạng, tài liệu hay AI.
- *  - Bài là một bài tập thường (`firstSession: true`): phòng làm bài lưu lượt dở, chấm, ghi sổ lỗi sai như mọi bài khác.
- *  - Bước đang ở suy từ dữ liệu (stage), không lưu riêng: thoát lúc nào, mở lại cũng đúng chỗ.
- *  - kind 'self' nên không vào điểm thi thử, điểm ước tính.
- */
+/** Phiên học đầu offline (#/bat-dau): 8 câu Part 5 tự soạn (kind 'self') và 5 từ vựng đi kèm; bước hiện tại suy từ state. */
 (function (TA) {
   'use strict';
 

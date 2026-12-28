@@ -1,9 +1,4 @@
-/**
- * Tạo bài chép chính tả từ video (hoặc âm thanh) + phụ đề hoặc YouTube: #/dictation/new.
- * Bốn bước: tệp/YouTube → phụ đề & tuỳ chọn → chọn nhóm, nghe thử, sửa/gộp/bỏ câu → đặt tên & tạo bài.
- * Dùng chung TA.subtitles với CLI `dictation import` và MCP nhip_create_dictation; không gọi mạng ra ngoài máy này.
- * Chế độ máy chủ (Nhip.cmd): tệp vào kho tệp (/api/files/<id>); file://: lưu IndexedDB.
- */
+/** Tạo bài chép chính tả từ video/âm thanh + phụ đề hoặc YouTube (#/dictation/new), dùng chung TA.subtitles. */
 (function (TA) {
   'use strict';
 
@@ -56,11 +51,7 @@
   const slugOf = (s) => U.fold(String(s || '')).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36) || 'chep-chinh-ta';
 
   // ---------- Trạng thái (giữ qua các lần vẽ lại và khi rời trang rồi quay lại) ----------
-  /**
-   * Bước 1–4; media (tệp đã chọn, hoặc { kind: 'youtube', videoId } của video YouTube), sub (nguồn phụ đề đã đọc), analysis
-   * (TA.subtitles.analyze), selected (số nhóm), edits (chữ gốc → chữ sửa); source: thẻ đang mở ở bước 1 ('file' | 'youtube'),
-   * ytInput, ytError: ô dán địa chỉ YouTube.
-   */
+  /** Trạng thái 4 bước; edits khoá theo S.segKey(s) để không ghi đè các câu trùng chữ. */
   const fresh = () => ({
     step: 1, source: 'file', media: null, mediaError: '', ytInput: '', ytError: '', sub: null, subError: '', pasteText: '', opts: { ...DEFAULTS },
     analysis: null, setCount: 0, selected: new Set(), open: new Set(), edits: new Map(), fixes: [], editing: null, asr: undefined, title: '', autoTitle: '', sessionId: '', busy: null,
@@ -512,15 +503,20 @@
     w.selected = new Set(on && w.analysis ? w.analysis.sets.map((s) => s.k) : []);
     refresh();
   }
-  /** Chữ sửa cho câu có chữ gốc `orig`; rỗng hoặc trùng bản gốc thì bỏ sửa. Chữ gốc (text) không bao giờ đổi. */
-  function editText(orig, text) {
+  /** Chữ sửa cho câu `target` (đối tượng câu hoặc chuỗi chữ gốc cũ); rỗng hoặc trùng gốc thì bỏ sửa. */
+  function editText(target, text) {
     const w = st();
+    const isSeg = target && typeof target === 'object';
+    const seg = isSeg ? target : (w.analysis && w.analysis.segments.find((x) => x.text === target || S.segKey(x) === target));
+    const orig = isSeg ? target.text : (seg ? seg.text : String(target ?? ''));
+    const key = seg ? S.segKey(seg) : String(target ?? '');
     const t = String(text ?? '').replace(/\s+/g, ' ').trim();
-    if (!t || t === orig) w.edits.delete(orig); else w.edits.set(orig, t.slice(0, 400));
+    if (!t || t === orig) w.edits.delete(key); else w.edits.set(key, t.slice(0, 400));
     w.editing = null;
     refresh();
   }
-  const shownText = (s) => { const w = st(); return w.edits.get(s.text) || s.text; };
+  const editOf = (w, s) => w.edits.get(S.segKey(s));
+  const shownText = (s) => { const w = st(); return editOf(w, s) || s.text; };
 
   /** Phân tích lại sau khi gộp, bỏ câu; nhóm đang xem vẫn mở. at: thứ tự câu trong cả tệp. */
   function refit(at) {
@@ -540,7 +536,11 @@
     const segs = w.analysis ? w.analysis.segments : [];
     const a = segs[at], b = segs[at + 1];
     if (!a || !b) return false;
-    if (w.edits.has(a.text) || w.edits.has(b.text)) w.edits.set(`${a.text} ${b.text}`, `${shownText(a)} ${shownText(b)}`.slice(0, 400));
+    const ka = S.segKey(a), kb = S.segKey(b);
+    if (w.edits.has(ka) || w.edits.has(kb)) {
+      const merged = { ...a, text: `${a.text} ${b.text}`, ...(b.cueTo != null ? { cueTo: b.cueTo } : {}) };
+      w.edits.set(S.segKey(merged), `${shownText(a)} ${shownText(b)}`.slice(0, 400));
+    }
     w.fixes.push({ op: 'join', key: S.segKey(a) });
     refit(at);
     announce(`Đã gộp câu ${at + 1} với câu sau`);
@@ -680,7 +680,7 @@
         ...(s.speaker ? { speaker: s.speaker } : {}), ...(typeof s.confidence === 'number' ? { confidence: s.confidence } : {}),
       }));
       const overrides = {};
-      for (const s of set.segments) if (w.edits.has(s.text)) overrides[s.i] = { text: w.edits.get(s.text) };
+      for (const s of set.segments) { const ed = editOf(w, s); if (ed) overrides[s.i] = { text: ed }; }
       return { k: set.k, title: (a.sets.length > 1 ? `${base} · phần ${set.k}/${a.sets.length}` : base).slice(0, 120), set, segments, overrides };
     });
   }
@@ -793,7 +793,7 @@
       title, ...(yt ? { youtube: { videoId: w.media.videoId, url: YT() ? YT().watchUrl(w.media.videoId) : `https://www.youtube.com/watch?v=${w.media.videoId}` } }
         : { media: { name: w.media.name, kind: w.media.kind, seconds: w.media.duration } }),
       subtitle: { name: w.sub.src.name, format: w.sub.loaded ? w.sub.loaded.format : null, encoding: w.sub.loaded ? w.sub.loaded.encoding : null },
-      options: { ...w.opts }, groups: items.map((it) => ({ k: it.k, title: it.title, level: it.set.difficulty.label, sentences: it.set.segments.map((s) => ({ ...s, ...(w.edits.has(s.text) ? { learnerEdit: w.edits.get(s.text) } : {}) })) })),
+      options: { ...w.opts }, groups: items.map((it) => ({ k: it.k, title: it.title, level: it.set.difficulty.label, sentences: it.set.segments.map((s) => { const ed = editOf(w, s); return { ...s, ...(ed ? { learnerEdit: ed } : {}) }; }) })),
     };
     const subFile = w.sub.src.file || makeFile([w.sub.src.text], w.sub.src.fromAuto ? w.sub.src.name : 'phu-de-dan.txt', 'text/plain');
     const jsonFile = makeFile([JSON.stringify(payload, null, 2)], `${slugOf(title)}-cau.json`, 'application/json');
@@ -1104,7 +1104,7 @@
   function sentenceRow(set, s, j) {
     const w = st();
     const key = `${set.k}:${j}`;
-    const edited = w.edits.has(s.text);
+    const edited = w.edits.has(S.segKey(s));
     const editing = w.editing === key;
     const flags = (s.flags || []).filter((f) => f !== 'gap');
     return html`<li class="dict-new__sent">
@@ -1201,7 +1201,7 @@
         <label class="field__label" for="dn-session">Gắn vào buổi học (tuỳ chọn)</label>
         <select class="input" id="dn-session" data-session>${sessionOptions(ctx.state)}</select>
       </div>
-      <p class="small">Sẽ tạo <strong>${n} bài chép</strong> (${sentences} câu) từ <span class="truncate">${w.media.name}</span>${w.edits.size ? `, ${w.edits.size} câu có chữ bạn sửa (bản gốc vẫn giữ)` : ''}.</p>
+      <p class="small">Sẽ tạo <strong>${n} bài chép</strong> (${sentences} câu) từ <span class="truncate">${w.media.name}</span>${items.reduce((x, it) => x + Object.keys(it.overrides).length, 0) ? `, ${items.reduce((x, it) => x + Object.keys(it.overrides).length, 0)} câu có chữ bạn sửa (bản gốc vẫn giữ)` : ''}.</p>
       ${w.error ? V.callout(w.error, { icon: 'alert', tone: 'warn' }) : ''}
       ${busy ? html`<div data-progress>${V.meter(busy.loaded, busy.total || 1, { thin: true, label: busy.what === 'assist' ? 'Tiến độ gửi cho trợ lý' : 'Tiến độ lưu tệp' })}
         <p class="xs muted" style="margin-top:6px"><span data-progress-text>${busy.what === 'assist' ? 'Đang gửi cho trợ lý…' : 'Đang lưu tệp…'}</span>
@@ -1338,14 +1338,14 @@
       ctx.on('click', '[data-edit-save]', (e, b) => {
         const { s } = find(b.dataset.editSave);
         const t = root.querySelector(`[data-edit-input="${b.dataset.editSave}"]`);
-        if (s && t) editText(s.text, t.value);
+        if (s && t) editText(s, t.value);
       });
       ctx.on('click', '[data-edit-reset]', (e, b) => {
         const { s } = find(b.dataset.editReset);
         if (!s) return;
-        const old = st().edits.get(s.text);
-        editText(s.text, '');
-        if (old) TA.ui.toast('Đã dùng lại chữ gốc', { type: 'info', action: { label: 'Hoàn tác', run: () => editText(s.text, old) } });
+        const old = st().edits.get(S.segKey(s));
+        editText(s, '');
+        if (old) TA.ui.toast('Đã dùng lại chữ gốc', { type: 'info', action: { label: 'Hoàn tác', run: () => editText(s, old) } });
       });
       ctx.on('input', '[data-title]', (e, el) => { st().title = el.value; });
       ctx.on('change', '[data-session]', (e, el) => { st().sessionId = el.value; });

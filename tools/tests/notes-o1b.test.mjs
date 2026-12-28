@@ -342,7 +342,7 @@ test('Giao diện Sổ ghi chú & Nhật ký (#/notes): liên kết điều hư�
   const { TA, document, docListeners } = load();
   const html = read('index.html');
   assert.match(html, /id="menu-add"[\s\S]*data-cmd="new-journal"[\s\S]*data-cmd="new-note"/);
-  // v8-5: Ghi chú nằm trong nhóm Kho của thanh điều hướng (không còn menu ⋯)
+  // Ghi chú nằm trong nhóm Kho của thanh điều hướng (không còn menu ⋯)
   assert.equal(TA.registry.pages().find((p) => p.id === 'notes').nav.section, 'kho');
 
   const s = TA.store.defaults();

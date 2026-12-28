@@ -1,14 +1,4 @@
-/**
- * Bộ kiểm thử hồi quy Chặng P2 (Nhịp học hằng ngày):
- *   1. P2.1 Mistake Drill (TA.exercises): mistakeDrillEligible, mistakeDrillQueue,
- *      recordMistakeDrill (đúng 2 ngày khác nhau -> fixed, cùng ngày không cộng đúp, sai -> reset), applyMistakes;
- *   2. P2.2 TA.notes (ref) & TA.selCard / TA.quickNote: cleanRef, upsertByRef, findByRef,
- *      kiểm tra nguồn selection-card.js (TA.mw.locked(), TA.selCard.placePill, không chạy khi Thi thật);
- *   3. P2.3 Nhập CSV/TSV/Anki (TA.vocab: parseDelimited, mapDelimitedRows, importRows skip/fill)
- *      (bộ từ theo sách của người học: vocab-packs.test.mjs);
- *   4. P2.4 Audio Loop A–B (TA.audioLoop) & Bất biến phòng thi Thi thật (Q4) trên js/features/exam.js;
- *   5. Tương thích SQLite (tools/lib/db.mjs, không tăng SCHEMA): giữ nguyên drillStreak/drillLastAt/drillCount và notes.ref.
- */
+/** Kiểm thử hồi quy nhịp học hằng ngày: luyện lỗi sai, ghi chú tham chiếu, nhập CSV/Anki, lặp audio A–B và SQLite. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -520,7 +510,7 @@ test('P2.3 TA.vocab.mapDelimitedRows & importRows: skipHeader và duplicateMode 
 });
 
 // ============================================================================
-// 4. P2.4 Audio Loop A–B (TA.audioLoop) & Bất biến phòng thi Thi thật (Q4)
+// 4. Audio Loop A–B (TA.audioLoop) & bất biến phòng thi Thi thật
 // ============================================================================
 
 test('P2.4 TA.audioLoop: SPEEDS, normalizeRate, clampAB, shouldWrap & fmtTime', () => {

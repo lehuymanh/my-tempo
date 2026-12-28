@@ -1,14 +1,6 @@
 /**
- * Nút "Nhờ AI soạn bài" (trang Gửi tài liệu): chạy Claude Code của chính người học (`claude -p`, gói Claude của họ) để đọc tài liệu
- * trong hộp thư và thêm bài vào buổi học. Cùng cách với "Chấm tự động" (engine/src/toeic_grader/grading/claude_code.py).
- *
- * Tài liệu có thể do người khác soạn (đề sưu tầm), nên giới hạn nằm trong mã, không nằm trong lời nhắc:
- * - `--tools ""`: không có công cụ sẵn nào của Claude Code (không chạy lệnh, không đọc ghi tệp, không vào mạng);
- * - `--strict-mcp-config`: chỉ máy chủ nhip với cờ --soan-bai, tức COMPOSE_TOOLS, và chỉ đọc được đúng các tệp người học đồng ý gửi;
- * - `--permission-mode dontAsk`: việc ngoài danh sách bị từ chối, không treo chờ hỏi;
- * - chạy trong thư mục tạm trống, `--setting-sources project`: không nạp hook, plugin, CLAUDE.md của người học;
- * - bỏ ANTHROPIC_API_KEY khỏi môi trường: luôn dùng gói đã đăng nhập, không dùng khoá tính phí.
- * Nội dung tài liệu được gửi tới Claude (Anthropic): chỉ chạy khi yêu cầu có consent: true.
+ * Nút "Nhờ AI soạn bài": chạy `claude -p` (gói của người học, bỏ ANTHROPIC_API_KEY, chỉ cần consent: true).
+ * Khoá trong mã: `--tools ""`, `--strict-mcp-config` (--soan-bai), `--permission-mode dontAsk`, cwd tạm trống.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';

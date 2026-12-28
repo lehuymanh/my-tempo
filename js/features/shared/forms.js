@@ -24,11 +24,7 @@
     </label>`;
   }
 
-  /**
-   * Hộp sửa chỉ ghi ô người học đã đổi để cửa sổ lưu sau không xoá phần sửa của cửa sổ lưu trước.
-   * Ô không có trong init (do hộp tính, như giọng còn lại, kết quả tra từ điển) chỉ ghi khi khác bản đang lưu.
-   * conflicts: ô người học đổi mà bản đang lưu cũng đã đổi (so với base, bản ghi lúc mở hộp) sang giá trị khác ở nơi khác (cần hỏi).
-   */
+  /** Chỉ ghi các ô người học đã đổi; conflicts liệt kê ô cũng bị đổi ở nơi khác so với base. */
   function editPatch(v, init, live, base = init) {
     const norm = (x) => JSON.stringify(x === undefined || x === null ? '' : x);
     const patch = {}, conflicts = [];
@@ -83,11 +79,7 @@
       : 'Từ này chưa có nghĩa tiếng Việt và ví dụ chuẩn TOEIC (kho ví dụ chuẩn chưa nạp được). Phần dưới là tra cứu tham khảo.';
   }
 
-  /**
-   * Esc hoặc bấm nền mờ khi panel còn chữ gõ dở (dirty() đúng): hỏi trước khi bỏ; nút Đóng, Huỷ vẫn đóng ngay.
-   * Chặn ở pha capture, trước trình nghe của TA.ui.panel (Esc: panel bỏ qua phím đã preventDefault; nền: dừng click ở
-   * document trước khi tới nền). Trả hàm gỡ trình nghe, gọi trong onClose của panel.
-   */
+  /** Hỏi xác nhận trước khi Esc/bấm nền đóng panel còn chữ gõ dở; trả hàm gỡ trình nghe. */
   function askClose(el, api, { dirty, message }) {
     const prev = el.previousElementSibling;
     const overlay = prev && prev.classList.contains('overlay') ? prev : null;
@@ -109,7 +101,9 @@
       if (ok && el.isConnected) api.close();
     };
     const onKeyCap = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || !el.isConnected || (!asking && (doc.querySelector('dialog[open]') || !dirty()))) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || !el.isConnected) return;
+      if (doc.querySelector('.dialog[open], dialog[open]')) return;
+      if (!asking && !dirty()) return;
       e.preventDefault();
       ask();
     };

@@ -1,7 +1,4 @@
-/**
- * Tìm Python (có Playwright, Pillow) và Chromium để dựng khung, đo và xem; gọi tools/linh-vat/dung.py và tools/linh-vat-khung.py.
- * Không có thì trả null và công cụ vẫn sinh hình, kiểm tĩnh, nói rõ phần chưa kiểm.
- */
+/** Dò Python (Playwright + Pillow) và Chromium để gọi dung.py/linh-vat-khung.py; thiếu thì trả { py: null, vi }. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

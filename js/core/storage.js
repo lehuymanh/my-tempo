@@ -1,12 +1,4 @@
-/**
- * Lớp lưu trữ.
- *
- * TA.storage.main  — adapter cho dữ liệu JSON chính. Giao diện async:
- *                    load() → object|null, save(obj), bytes(), clear()
- *                    Mặc định: localStorage. Muốn đổi (IndexedDB, đồng bộ…) chỉ cần
- *                    thay đối tượng này bằng adapter cùng giao diện.
- * TA.storage.files — kho tệp đính kèm (PDF, ảnh, audio) trong IndexedDB.
- */
+/** Lớp lưu trữ: TA.storage.main (mặc định localStorage, server ghi đè bởi remote.js) và TA.storage.files (IndexedDB). */
 (function (TA) {
   'use strict';
 

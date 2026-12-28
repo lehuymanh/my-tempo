@@ -1,4 +1,4 @@
-"""Phase 5-PA, step PA0: fetch the models and the speechocean762 set for measurements.
+"""Fetch the phone models and the speechocean762 set for measurements.
 
 Everything goes to <dev cache> (default %LOCALAPPDATA%/toeic-grader/dev-cache), never into the repo.
 Run: uv run --no-sync python scripts/pa0_download.py [--cache DIR]

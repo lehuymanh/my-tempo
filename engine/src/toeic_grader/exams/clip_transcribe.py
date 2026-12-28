@@ -1,4 +1,4 @@
-"""Draft transcript of one listening clip of a mock exam (C3-12).
+"""Draft transcript of one listening clip of a mock exam.
 
 The page asks for a clip of an audio file the learner already has in `tai-lieu/`; this module cuts
 the clip, checks it, and runs the speech model that is *already on the machine*. It never

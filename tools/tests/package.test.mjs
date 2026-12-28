@@ -400,7 +400,7 @@ test('Cai-dat-Noi-Viet.cmd: ASCII, CRLF, rem an toàn, kiểm engine\\pyproject.
   assert.ok(rems.length >= 1);
   for (const l of rems) assert.ok(!/[%&|<>^()]/.test(l.replace(/^\s*rem/i, '')), `dòng rem có ký tự đặc biệt: ${l}`);
   assert.match(cmd, /if not exist "engine\\pyproject\.toml"/);
-  // F-02 (báo cáo pentest): không chạy script tải từ mạng (irm | iex); uv bản ghim, kiểm SHA-256 trước khi giải nén
+  // Không chạy script tải từ mạng (irm | iex); uv bản ghim, kiểm SHA-256 trước khi giải nén
   assert.doesNotMatch(cmd, /\|\s*iex\b|install\.ps1/i);
   assert.match(cmd, /set "UV_VERSION=\d+\.\d+\.\d+"/);
   assert.match(cmd, /set "UV_SHA256=[0-9a-f]{64}"/);

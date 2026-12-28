@@ -1,4 +1,4 @@
-"""Fluency evidence from word timestamps and VAD silences (SPEC §7.4, PLAN_PHASE_2 §2.4)."""
+"""Fluency evidence from word timestamps and VAD silences."""
 
 from __future__ import annotations
 
@@ -10,6 +10,19 @@ from toeic_grader.pipeline.text import CLAUSE_STARTERS, ends_clause
 from toeic_grader.pipeline.words import Token, content_tokens
 
 CORRECTION_MARKERS = (("i", "mean"), ("sorry",), ("no", "i"), ("i", "meant"))
+
+
+def _merged_duration(intervals: list[tuple[float, float]]) -> float:
+    """Total covered time of possibly overlapping (start, end) intervals."""
+    merged: list[list[float]] = []
+    for lo, hi in sorted(intervals):
+        if hi <= lo:
+            continue
+        if merged and lo <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], hi)
+        else:
+            merged.append([lo, hi])
+    return sum(hi - lo for lo, hi in merged)
 
 
 def place_pauses(
@@ -34,10 +47,13 @@ def place_pauses(
         return []
     out: list[dict[str, Any]] = []
     at: dict[int, dict[str, Any]] = {}
+    at_intervals: dict[int, list[tuple[float, float]]] = {}
     for s in silences:
         if s["dur"] < min_pause_s or s["end"] <= first or s["start"] >= last:
             continue
-        lo, hi = s["start"], s["end"]
+        lo, hi = max(first, s["start"]), min(last, s["end"])
+        if hi - lo < min_pause_s:
+            continue
         mid = (lo + hi) / 2
 
         def distance(
@@ -48,13 +64,14 @@ def place_pauses(
 
         i, _ = min(bounds, key=distance)
         if i in at:
-            # A breath or click split one pause into two silences at the same boundary: keep one
-            # pause, with the silent time of both (the noise between them is not a pause).
+            # A breath or click split one pause: keep one pause and deduplicate any overlap.
             p = at[i]
+            at_intervals[i].append((lo, hi))
             p["start"], p["end"] = min(p["start"], lo), max(p["end"], hi)
-            p["dur"] = round(p["dur"] + s["dur"], 4)
+            p["dur"] = round(_merged_duration(at_intervals[i]), 4)
             continue
-        at[i] = {"start": lo, "end": hi, "dur": s["dur"], "after_token": i}
+        at_intervals[i] = [(lo, hi)]
+        at[i] = {"start": lo, "end": hi, "dur": round(hi - lo, 4), "after_token": i}
         out.append(at[i])
     return out
 
@@ -100,7 +117,7 @@ def stray_word_indices(
     min_silence_s: float,
     speech_bounds: tuple[float | None, float | None] | None = None,
 ) -> set[int]:
-    """ASR words at the very start or end that sit inside a VAD silence (P6 lỗi 16).
+    """ASR words at the very start or end that sit inside a VAD silence.
 
     Whisper sometimes writes "You" or "Thank you" in a silent stretch; counting such a word
     stretches the speaking span to the end of the window and halves the speech rate. Only up to
@@ -160,9 +177,18 @@ def fluency_evidence(
             "articulation_rate_sps": None,
         }
     pauses = place_pauses(tokens, silences, cfg.run_pause_s)
-    span = max(1e-6, tokens[-1].end - tokens[0].start)
-    pause_total = sum(p["dur"] for p in pauses)
-    phonation = max(1e-6, span - pause_total)
+    first, last = tokens[0].start, tokens[-1].end
+    span = max(1e-6, last - first)
+    clamped_silences = [
+        (max(first, s["start"]), min(last, s["end"]))
+        for s in silences
+        if s["dur"] >= cfg.run_pause_s
+        and s["end"] > first
+        and s["start"] < last
+        and min(last, s["end"]) - max(first, s["start"]) >= cfg.run_pause_s
+    ]
+    pause_total = min(span, _merged_duration(clamped_silences))
+    phonation = max(0.0, span - pause_total)
     syl, dict_cov = count_syllables([t.text for t in content])
 
     # Runs: content words between pauses >= run_pause_s.
@@ -200,7 +226,7 @@ def fluency_evidence(
         "syllable_dictionary_coverage": round(dict_cov, 3),
         "speaking_span_s": round(span, 3),
         "speech_rate_wpm": round(len(content) / span * 60, 1),
-        "articulation_rate_sps": round(syl / phonation, 2),
+        "articulation_rate_sps": round(syl / phonation, 2) if phonation > 1e-6 else None,
         "mean_length_of_run_words": round(sum(runs) / len(runs), 2) if runs else None,
         "longest_run_words": max(runs) if runs else None,
         "phonation_time_ratio": round(phonation / span, 3),

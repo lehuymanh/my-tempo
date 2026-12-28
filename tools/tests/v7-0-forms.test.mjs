@@ -1,12 +1,4 @@
-/**
- * v7-0 (docs/luu-tru/ke-hoach-v7.md §2.1 #5–6, §2.2, §2.3): không mất chữ đang nhập, nhãn trung thực, "Tìm ảnh" dễ thấy.
- * - Panel "Nhập nhiều từ" (TA.forms.bulkVocab): Esc / bấm nền khi đã dán chữ thì hỏi trước (askClose dùng chung với "Thêm từ").
- * - #/tai-len: ô "Ghi chú cho trợ lý" còn nguyên sau khi trang vẽ lại.
- * - Form Thêm từ: nút "Tìm ảnh" cạnh "Tra từ điển" (ngoài mục "Thêm chi tiết" đang gấp); tra offline nói rõ phạm vi từ điển
- *   học tập (số từ lấy từ data/tu-dien-hoc-tap.js); lỗi mạng khi tìm ảnh, tra trực tuyến báo tiếng Việt, gợi ý thử lại.
- * - Nhãn trung thực: hộp bộ từ nói rõ sách là của người học, Nhịp không kèm sẵn bộ từ nào.
- * Nạp js/ vào ngữ cảnh vm như tools/tests/dict-app.test.mjs; DOM giả tối thiểu, không trình duyệt, không gọi mạng.
- */
+/** Kiểm thử form Thêm/Nhập nhiều từ, trang gửi tài liệu và nút Tìm ảnh trong vm (DOM giả, không gọi mạng). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

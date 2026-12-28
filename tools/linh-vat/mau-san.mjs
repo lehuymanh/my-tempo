@@ -1,7 +1,4 @@
-/**
- * Loài chọn sẵn (`"mau_san": "cao"`): mô tả điền sẵn dáng, màu, bộ phận để model yếu nhất cũng ra linh vật nhận ra được loài.
- * Mọi khoá khác trong mô tả của người dùng ghi đè lên (trộn sâu). Chỉ có hình dáng và màu; mã, tên, loài, tả vẫn do người dùng viết.
- */
+/** Loài chọn sẵn (`mau_san`): chỉ điền dáng, màu, bộ phận; các khoá khác trong mô tả ghi đè sâu. */
 export const MAU_SAN = {
   cao: { ten: 'cáo đỏ', mo_ta: {
     than: { dang: 'bau' }, dau: { dang: 'nhon', co: 1.02 }, tai: { dang: 'nhon', co: 1.05, mau: 'chinh', trong: 'phu' }, mat: { dang: 'tron' },

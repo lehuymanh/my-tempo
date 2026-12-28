@@ -1,17 +1,4 @@
-/**
- * Làm bài trong ứng dụng: #/quiz/:exerciseId
- * Dành cho bài tập có `questions` (thường do agent thêm từ content/).
- *  - Dự đoán % đúng trước khi làm (luyện tự đánh giá)
- *  - Chọn đáp án + đánh dấu “mình chắc chắn” → kiểm tra → phản hồi & giải thích ngay
- *  - Kết thúc: lưu kết quả, tự thêm câu sai vào sổ lỗi sai (kèm mức tự tin)
- *  - “Làm lại câu sai”: câu đúng lần này được đánh dấu “đã sửa”
- *  - “Chấm lại theo đáp án mới”: khi đáp án đến sau, đổi hoặc bị rút lại, chấm lại lần làm gần nhất;
- *    lỗi không còn sai theo đáp án mới được gỡ khỏi sổ lỗi sai
- *  - Lượt làm dở tự lưu vào bài (`e.quizRun`) sau mỗi thao tác, tải lại vẫn tiếp tục được
- *  - Đề thi thử (kind 'mock') làm từng câu: lần làm chính cập nhật điểm quy đổi ước tính như phòng thi
- *    (TA.exam.recordEstimate: khối `estimate` của lần làm, listening, reading của bài cho Tiến độ)
- * Phím: A–D hoặc 1–4 chọn · S bật “chắc chắn” · Enter kiểm tra / câu tiếp
- */
+/** Phòng làm bài câu hỏi (#/quiz/:exerciseId): tự lưu lượt dở vào e.quizRun, chấm lại và đồng bộ sổ lỗi sai. */
 (function (TA) {
   'use strict';
 

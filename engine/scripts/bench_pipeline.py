@@ -1,4 +1,4 @@
-"""Measure pipeline time per stage and peak RAM on one recorded session (PLAN_PHASE_2 §0).
+"""Measure pipeline time per stage and peak RAM on one recorded session.
 
     uv run python scripts/bench_pipeline.py <session_id> [--model small] [--config copy.toml]
 

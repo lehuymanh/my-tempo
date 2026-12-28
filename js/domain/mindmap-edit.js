@@ -1,18 +1,4 @@
-/**
- * Sửa mindmap theo cây thay vì theo chữ (Studio Sơ đồ, js/features/shared/mindmap-canvas.js). Hàm thuần, không đụng DOM.
- *
- * Mỗi ô có đường dẫn từ gốc: '' là gốc, '0' là nhánh đầu, '0.2' là ý con thứ ba của nhánh đầu; trùng với data-mm-node trên
- * hình vẽ (TA.mermaidLite.render(code, { edit: true })). Các hàm sửa đổi thẳng `tree` và trả đường dẫn của ô nên chọn tiếp,
- * null khi thao tác không hợp lệ (cây giữ nguyên).
- *
- *   TA.mindmapEdit = {
- *     parse(code) → tree | null, build(tree) → code, at(tree, path),
- *     add(tree, path, 'child'|'sibling', label), rename(tree, path, label) → boolean, remove(tree, path),
- *     move(tree, from, toParent, index), shift(tree, path, 'up'|'down'|'in'|'out'),
- *     dropAt(boxes, x, y, from) → { kind: 'child'|'before'|'after', path, parent, index } | null,
- *     count(node),   // số ô trong nhánh, tính cả ô đó
- *   }
- */
+/** Hàm thuần sửa cây mindmap theo đường dẫn ('', '0', '0.2'… khớp data-mm-node); thao tác sai trả null và giữ nguyên cây. */
 (function (TA) {
   'use strict';
 

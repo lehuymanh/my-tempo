@@ -1,13 +1,4 @@
-/**
- * Chuyển động 3 mức ('full' | 'subtle' | 'off'), luôn tôn trọng prefers-reduced-motion: reduce.
- *   TA.motion.LEVELS
- *   TA.motion.apply('full' | 'subtle' | 'off')
- *   TA.motion.level() / isFull() / reduced()
- *   TA.motion.scrollBehavior()   // 'smooth' | 'auto' cho cuộn do người học bấm trong trang
- *   TA.motion.pulse(el, 'is-pop', 260)
- *   TA.motion.stagger(root, '[data-widget]')
- *   TA.motion.countUp(el, to, { duration: 220, suffix: '' })
- */
+/** Điều khiển chuyển động 3 mức ('full' | 'subtle' | 'off'), luôn tôn trọng prefers-reduced-motion. */
 (function (TA) {
   'use strict';
 

@@ -1,4 +1,4 @@
-"""Phase 5-PA, step PA2: calibrate the flagging threshold on speechocean762 and check it.
+"""Calibrate the flagging threshold on speechocean762 and check it.
 
 Calibration uses adult speakers of the *train* split; the check uses adult speakers of the *test*
 split, so the numbers reported are not tuned on the data they are measured on. Both use the app's

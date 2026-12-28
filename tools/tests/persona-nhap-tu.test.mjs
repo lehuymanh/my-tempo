@@ -1,14 +1,4 @@
-/**
- * Kiểm thử thăm dò theo persona (nhập từ vựng), 2026-12-10: các lỗi đã xác minh của Sổ từ vựng khi nhập từ.
- *   W1-V2. "Nhập nhiều từ" bỏ số thứ tự và ký hiệu đầu dòng của Word ("(1)", "1/", "·", ""); ô bảng tính Excel có
- *          ngoặc kép được bỏ ngoặc ngoài, '""' thành '"', ô có xuống dòng (Alt+Enter) không bị tách thành dòng rác.
- *          App (js/domain/vocab.js parseBulk) và CLI (tools/lib/content.mjs parseVocabLines) phải đọc giống nhau.
- *   W4-V5. Sổ lớn (10.000 từ): kiểm từ trùng của "Nhập nhiều từ" dùng một chỉ mục (TA.vocab.wordKeys), không quét cả sổ
- *          cho mỗi dòng (trước đây 5.000 dòng × 10.000 từ đứng trang 7 s).
- *   W3-V4, W3-V5, W3-V7 cần DOM thật (form Sửa từ, gõ IME): kiểm bằng Playwright (.tmp/fix-vocab-input/repro.py);
- *          ở đây chỉ canh mã nguồn.
- * Chạy trong vm, không cần trình duyệt.
- */
+/** Kiểm thử nhập nhiều từ trong vm: parseBulk khớp parseVocabLines và kiểm trùng nhanh trên sổ lớn. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

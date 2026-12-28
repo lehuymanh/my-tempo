@@ -1,10 +1,4 @@
-/**
- * Khối chấm điểm Nói & Viết dùng chung cho Speaking review, Writing review và trang Cài đặt:
- *  - Chấm tự động qua Claude Code (tiến độ từng câu, nút Dừng, nêu rõ dữ liệu gửi đi);
- *  - Chấm qua MCP toeic-speaking (sao chép lời nhắn chuẩn cho Claude Desktop / Claude Code, nút kiểm tra lại điểm);
- *  - Chấm qua Claude API trả phí (ẩn mặc định theo Q7, chỉ hiện khi người học bật trong Cài đặt);
- *  - Mục Cài đặt: kết nối MCP toeic-speaking với Claude Desktop, nơi lưu dữ liệu (mở thư mục trên Windows), khoá Claude API (Windows Credential Manager, không bao giờ lưu chữ thường).
- */
+/** Khối chấm điểm Nói & Viết dùng chung (Claude Code, MCP toeic-speaking, Claude API nếu bật) và cấu hình ở Cài đặt. */
 (function (TA) {
   'use strict';
 
@@ -108,11 +102,7 @@
   /**
    * Gắn khối chấm điểm vào một phần tử DOM trong trang xem lại Speaking hoặc Writing.
    */
-  /**
-   * Dựng khối chấm điểm trong `container` (một lần cho mỗi trang). Trả về { update({ gradedCount }), destroy() }:
-   * trang xem lại giữ nguyên phần tử này qua các lần vẽ lại để lượt chấm tự động đang chạy, thanh tiến độ
-   * và thông báo lỗi của nó không bị xoá.
-   */
+  /** Dựng khối chấm điểm một lần cho trang (giữ DOM qua các lần vẽ lại để tiến độ/lỗi không mất); trả { update, destroy }. */
   function mountGradeBlock(container, { kind, sessionId, totalCount = 0, gradedCount = 0, ctx, onDone, showApi = isApiEnabled(), blocked = '' }) {
     if (!container) return null;
     let alive = true;
@@ -195,7 +185,7 @@
         desktopStatus.innerHTML = String(html`Claude Desktop chưa kết nối <code>toeic-speaking</code>. <a href="#/settings#tro-ly">Kết nối trong Cài đặt</a>.`);
       }
     }).catch(() => {
-      // P1-2: lỗi mạng không xoá trắng trạng thái — báo rõ để người học biết vì sao
+      // Lỗi mạng: giữ nguyên thông báo lỗi thay vì xoá trắng trạng thái.
       if (desktopStatus) {
         desktopStatus.className = 'xs sw-error-text';
         desktopStatus.textContent = 'Không kiểm tra được trạng thái kết nối Claude Desktop (mất kết nối tới bộ máy?). Tải lại trang để thử lại.';
@@ -309,7 +299,7 @@
         });
       }
     }).catch(() => {
-      // P1-2: lỗi mạng không làm biến mất cả khối chấm tự động — hiện lỗi ngay trong khối
+      // Lỗi mạng: hiện lỗi ngay trong khối thay vì ẩn cả khối chấm tự động.
       if (alive && autoBox) {
         autoBox.hidden = false;
         autoBox.innerHTML = String(html`

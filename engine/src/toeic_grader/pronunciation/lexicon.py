@@ -1,4 +1,4 @@
-"""Canonical phones of what was said, from the CMU Pronouncing Dictionary (PLAN_PHASE_5PA PA1).
+"""Canonical phones of what was said, from the CMU Pronouncing Dictionary.
 
 Nothing is guessed (the project rule for speech-to-text applies here too): a word gets phones only
 when the dictionary has it. Every other word is kept with a reason and is "not measured":

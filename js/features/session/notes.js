@@ -1,8 +1,4 @@
-/**
- * Tab “Ghi chú” — mẫu Cornell: câu hỏi gợi ý | ghi chú | tóm tắt.
- * Chế độ tự kiểm tra (?quiz=1) che ghi chú để người học nhớ lại từ câu gợi ý
- * (retrieval practice), rồi ghi nhận lần tự kiểm tra theo lịch 1 → 3 → 7 → 21 ngày.
- */
+/** Tab “Ghi chú” mẫu Cornell: gợi ý, ghi chú, tóm tắt; chế độ ?quiz=1 che ghi chú và lên lịch tự kiểm tra 1→3→7→21 ngày. */
 (function (TA) {
   'use strict';
 

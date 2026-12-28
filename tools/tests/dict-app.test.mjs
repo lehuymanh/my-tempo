@@ -1,9 +1,6 @@
 /**
- * Từ điển trong ứng dụng (docs/luu-tru/ke-hoach-v3.md §A1, §A2): js/domain/dict.js (TA.dict: nạp lười lõi bằng thẻ <script>, tra lõi,
- * khối dict từ lõi, kiểm chéo phiên âm), TA.vocab (inflections dùng lõi đã nạp, add giữ ipa2/dict, familyFor), giao diện
- * (js/features/shared/dict-view.js, nhãn mức độ trong views.js, TA.wordTools.dict), Cài đặt → Từ điển, trang Nguồn.
- * Hàm nào chép từ phía Node thì so với bản Node (tools/lib/dict-core.mjs, dict.mjs, ipa.mjs) trên lõi thật
- * data/tu-dien-loi.js. Nạp js/ vào ngữ cảnh vm như tools/test.mjs; không cần trình duyệt, không gọi mạng.
+ * Từ điển trong ứng dụng (TA.dict, TA.vocab, dict-view, Cài đặt → Từ điển, trang Nguồn).
+ * So hàm chép từ Node trên lõi thật data/tu-dien-loi.js; chạy trong vm, không cần trình duyệt hay mạng.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -623,4 +620,10 @@ test('Trang "Nguồn và giấy phép" (#/nguon, đường dẫn giữ nguyên):
   assert.ok(links.length >= 3, `có ít nhất ba liên kết tới #/nguon (panel từ, Cài đặt → Phát âm, Cài đặt → Từ điển): ${links.length}`);
   for (const [f, t] of links) assert.equal(t, NAME, `liên kết #/nguon trong ${f}`);
   assert.ok(read('huong-dan.html').includes(`<span class="ui">${NAME}</span>`), 'hướng dẫn nhắc đúng tên trang');
+});
+
+test('TA.vocab.normPos: từ trùng tên thuộc tính Object.prototype trả chuỗi rỗng', () => {
+  const { TA } = loadApp();
+  assert.equal(TA.vocab.normPos('constructor'), '');
+  assert.equal(TA.vocab.normPos('toString'), '');
 });

@@ -1,10 +1,4 @@
-/**
- * v7-0 (docs/luu-tru/ke-hoach-v7.md 2.4): lời nhắn "Sao chép lời nhắn" bảo Claude gọi tool get_grading_guide
- * đầu tiên, để quy tắc chấm (grader_system.md, grade_writing.md) đến được người chấm; không còn câu
- * "Làm theo prompt grade_… của server" (Claude Desktop không có cách lấy prompt MCP).
- * Dòng đích "đã chấm: […], chỉ chấm phần còn lại" do bộ máy dựng (grading_prompt, engine/tests/test_v7_0.py):
- * lời nhắn chỉ cần chuyển session_id cho get_grading_guide.
- */
+/** Kiểm thử lời nhắn chấm bài: hướng dẫn gọi công cụ get_grading_guide kèm session_id thay vì prompt MCP. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

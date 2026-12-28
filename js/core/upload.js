@@ -1,30 +1,4 @@
-/**
- * Tải tệp lên máy chủ Nhịp (chế độ máy chủ: mở bằng Nhip.cmd) có tiến độ, huỷ được; tệp lớn chia khúc, tiếp tục được.
- *
- *   TA.upload.send(file, { target: 'files' | 'inbox', date, note, kind, title, id, addedAt, name, type, onProgress(loaded, total), onResume(offset, total), signal })
- *     → Promise<JSON của máy chủ>
- *       name, type: tên và kiểu gửi đi khi `file` không tự có (Blob dựng từ dữ liệu, như khi khôi phục sao lưu: không có .name,
- *       có thể không có .type); không đưa thì lấy file.name, file.type.
- *       target 'files' (mặc định, kho tệp du-lieu/tep/): { ok, id, name, type, size, sha256, addedAt } như PUT /api/files/<id>;
- *       target 'inbox' (content/_inbox/<date>/, ghi chú `note`; `kind` 'dictation' + `title` đánh dấu gói chép chính tả): { ok, file } như POST /api/inbox.
- *
- * Tệp ≤ 16 MB: một yêu cầu tới đường dẫn có sẵn. Lớn hơn: kiểu tus (tools/server.mjs): POST /api/upload tạo phiên →
- * PATCH từng khúc 16 MB (File.slice) kèm Upload-Offset → POST /api/upload/<id>/finish. Một khúc lỗi mạng: hỏi HEAD
- * xem máy chủ đã nhận tới đâu rồi gửi tiếp từ đó (một lần mỗi khúc); máy chủ bận (503, đã có 2 tệp đang tải): chờ
- * Retry-After rồi gửi lại; huỷ bằng `signal` (AbortController): lỗi tên 'AbortError', phiên trên máy chủ bị xoá.
- * Trần như máy chủ: 4 GB cho âm thanh, video; 200 MB cho tệp khác (limitFor).
- *
- * Tiếp tục sau khi tải lại trang: máy chủ giữ phiên dở 24 giờ, nên mã phiên được nhớ trong localStorage (khoá
- * nhip-toeic:uploads) theo dấu vân tay của lần gửi: tên, cỡ, lastModified của tệp và đích gửi (hộp thư: ngày, ghi chú,
- * kind, title; kho tệp: chỉ kho; Blob không có lastModified thì không nhớ). Người học chọn lại đúng tệp đó: HEAD /api/upload/<id>
- * cho biết máy chủ nhận tới đâu (`onResume(offset, total)` báo cho giao diện) và gửi tiếp từ đó; phiên hết hạn hoặc đã bị dọn
- * (404), hay máy chủ khai cỡ khác thì gửi lại từ đầu. Xong, huỷ hoặc máy chủ từ chối thì quên; mất kết nối thì giữ. Phiên tiếp
- * tục giữ `id`, `addedAt` đã khai ở lần đầu: dùng `id` trong kết quả trả về. localStorage hỏng hoặc bị chặn: bỏ qua, vẫn gửi được.
- *
- * Dùng XMLHttpRequest vì cần upload.onprogress: fetch với thân luồng chỉ chạy trên HTTP/2, mà máy chủ cục bộ là HTTP/1.1
- * (trình duyệt báo ERR_H2_OR_QUIC_REQUIRED). Mở bằng index.html (file://) hoặc không có XMLHttpRequest (test trong vm):
- * available() trả false, send() báo lỗi rõ ràng; nạp tệp này không làm gì cả.
- */
+/** Tải tệp lên máy chủ bằng XMLHttpRequest (fetch upload stream không chạy trên HTTP/1.1): ≤16 MB gửi 1 lần, lớn hơn chia khúc resumable (localStorage). */
 (function (TA) {
   'use strict';
 

@@ -1,8 +1,4 @@
-/**
- * Từ vựng — nhóm theo ngày (“từ mới mỗi hôm”), tìm kiếm không dấu, lọc theo trạng thái.
- * URL: #/vocab?q=&status=new|learning|mature|relearn|due&n=400
- * Chỉ vẽ `n` thẻ mới nhất (mặc định PAGE) để trang vẫn nhanh khi sổ có hàng nghìn từ.
- */
+/** Trang Từ vựng (#/vocab): nhóm theo ngày, tìm không dấu, lọc trạng thái; vẽ phân trang theo `n` để giữ mượt. */
 (function (TA) {
   'use strict';
 

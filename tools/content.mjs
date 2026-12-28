@@ -907,7 +907,20 @@ function cmdExplain(a) {
     const md = explainWorklist(exercises[i], { parts });
     const n = (md.match(/^### /gm) || []).length;
     if (a.out && a.out !== true) {
-      const out = path.resolve(String(a.out));
+      const rawOut = String(a.out);
+      if (rawOut.includes('\0')) { console.error(red('--out không hợp lệ')); return 1; }
+      const out = path.resolve(rawOut);
+      const realOut = realPath(out);
+      if (!a['ngoai-du-an']) {
+        if (isInside(realOut, path.join(REAL_ROOT, 'du-lieu'))) {
+          console.error(red('--out nằm trong du-lieu/ (dữ liệu cá nhân): không ghi. Truyền --ngoai-du-an chỉ khi người học yêu cầu rõ.'));
+          return 1;
+        }
+        if (!isInside(realOut, REAL_ROOT)) {
+          console.error(red(`--out nằm ngoài dự án (${rawOut}). Chỉ ghi trong dự án (vd. --out .tmp/thieu-loi-giai.md), hoặc truyền --ngoai-du-an khi người học yêu cầu rõ.`));
+          return 1;
+        }
+      }
       fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, `${md}\n`);
       console.log(`${green('✔')} ${n} câu còn thiếu lời giải → ${shown(out)}`);

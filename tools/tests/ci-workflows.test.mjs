@@ -1,11 +1,5 @@
 /**
- * Quy tắc của .github/workflows (không chạy được trên GitHub từ máy phát triển, nên khoá bằng chữ):
- *  - ci-2: test chạy thật trên Windows (NHIP_TEST_WINDOWS) chỉ bật ở một bước riêng của chân Windows, không ở cấp job/workflow
- *    (đặt rộng sẽ đổi hành vi của `npm run check` ở dong-goi-windows.yml);
- *  - ci-3: chân Ubuntu của kiem-tra.yml chạy ui-smoke.py và features-e2e.py sau khi chép bài mẫu và build;
- *  - ci-4: phát hành bản đóng gói chỉ chạy khi macOS đã đạt ở đúng cây tệp (hoặc người dùng chủ động bỏ qua), quyền ghi
- *    chỉ ở job phát hành, và đường "tạo bản phát hành trên trang Releases rồi workflow gắn tệp" còn nguyên.
- * Không có trình đọc YAML trong kho (không thêm dependency): tách job theo thụt lề.
+ * Kiểm tra cấu trúc .github/workflows (giới hạn biến NHIP_TEST_WINDOWS, bước UI smoke/e2e và cổng phát hành).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

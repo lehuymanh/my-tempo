@@ -1,7 +1,5 @@
 /**
- * Lời thoại do máy chép (C3-12), phần dữ liệu: lớp phủ `ex.scriptDrafts[qid] = { text, checked, at }` nằm trong bản ghi bài của người
- * học (như ex.explainEdits), không bao giờ ghi vào q.transcript. Lời thoại thật của đề luôn thắng; chữ máy chép không bao giờ được coi là
- * lời thoại của tài liệu (nhãn "Máy chép" cho tới khi người học bấm "Đã nghe lại, đúng rồi"). Một cụm Part 3–4 dùng chung một lời thoại.
+ * Lời thoại máy chép (`ex.scriptDrafts[qid]`): lưu tách khỏi `q.transcript`, ưu tiên lời thoại đề và dùng chung cho cụm Part 3–4.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

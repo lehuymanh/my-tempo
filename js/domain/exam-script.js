@@ -1,15 +1,4 @@
-/**
- * Lời thoại do máy chép cho đề nghe (C3-12, "Nhờ máy chép lời thoại" ở màn Xem lại). Phần dữ liệu, thuần.
- *
- * Lớp phủ: `ex.scriptDrafts = { [id câu]: { text, checked, at } }` nằm TRONG bản ghi bài của người học (như ex.explainEdits ở
- * js/domain/exam.js), không bao giờ ghi vào `q.transcript`: nội dung lớp chỉ do `node tools/content.mjs` và build sinh ra. Không thêm vùng
- * dữ liệu gốc nên không đổi SCHEMA, makeTracker hay tools/lib/db.mjs.
- *   - Lời thoại thật của đề (q.transcript) LUÔN thắng: có nó thì bản nháp bị bỏ qua (không xoá, không hiện).
- *   - checked = false: nhãn "Máy chép, có thể sai tên riêng và số"; true (người học bấm "Đã nghe lại, đúng rồi"): nhãn "Bạn đã kiểm".
- *     Chữ máy chép không bao giờ được coi là lời thoại của tài liệu, kể cả khi đã kiểm.
- *   - Một cụm câu cùng màn (Part 3–4: thường ba câu hỏi về một đoạn hội thoại) dùng chung một bản: ghi, sửa, kiểm, xoá áp cho cả cụm.
- * Giao diện: js/features/exam-transcribe.js; đường máy chủ: POST /api/mock/transcribe (tools/lib/mock-transcribe.mjs).
- */
+/** Lời thoại nháp do máy chép cho đề nghe, lưu ở ex.scriptDrafts (q.transcript thật luôn thắng; không sửa content/schema). */
 (function (TA) {
   'use strict';
   const X = TA.exam;

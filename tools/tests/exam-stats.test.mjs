@@ -1,12 +1,5 @@
 /**
- * Hoàn thiện phòng thi, phía ứng dụng (docs/luu-tru/ke-hoach-v3.md §C3, mục 0.2 dòng 9):
- *  - câu băng đang đọc theo mốc (TA.exam.currentCue, playingIdxs), tô trên phiếu trả lời và màn ba câu, không đổi luật Thi thật;
- *  - thời gian một lần thi ở màn kết quả (TA.exam.timing: theo Part, câu lâu nhất, câu trả lời phút cuối, câu bỏ trống,
- *    phần đọc so với giới hạn), so với các lần trước (TA.exam.compare, scoreTimeline: cùng đề, các đề khác, điểm ghi tay),
- *    tính một lần rồi ghi nhớ;
- *  - đường mở bài dùng chung (TA.exam.routeFor, examFirst) ở trang chủ, Ctrl K, Sổ lỗi sai, Bài tập, tab Bài tập của buổi,
- *    bảng kết quả của bài, thông báo đáp án mới;
- *  - làm đề thi thử từng câu ở #/quiz cập nhật điểm ước tính (TA.exam.recordEstimate), "Chấm lại theo đáp án mới" tính lại.
+ * Hoàn thiện phòng thi: câu đang phát theo mốc, thời gian/so sánh lần thi, đường mở bài dùng chung và ghi điểm ước tính.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

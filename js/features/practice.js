@@ -1,10 +1,4 @@
-/**
- * Đề & sách (thay trang Bài tập trên thanh điều hướng): ba tab Đề thi · Bài tập buổi học · Sách, một nút "+ Thêm" cho mọi cách đưa đề,
- * sách vào sổ (dựng đề từ tệp, bảng đề, gói .zip tự nhận ra đề hay sách, nhờ trợ lý, ghi điểm bài làm trên giấy).
- * URL: #/de-sach?tab=de|bai|sach (#/practice cũ vẫn mở trang này); tab bai nhận thêm status=todo|done&scope=5&kind=homework.
- * Mỗi đề là một thẻ: Thi thật, Luyện theo Part (mở màn giới thiệu của phòng thi với chế độ, phạm vi chọn sẵn), Xem lại lần cuối, lỗi
- * chưa sửa (mở Sổ lỗi sai lọc theo đề), menu ⋯ (xuất gói, sửa, xoá). Buổi học không bắt buộc với đề: thẻ không hỏi buổi nào.
- */
+/** Trang Đề & sách (#/de-sach?tab=de|bai|sach, alias #/practice): quản lý đề thi, bài tập buổi học và sách. */
 (function (TA) {
   'use strict';
 

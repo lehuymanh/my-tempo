@@ -1,7 +1,5 @@
 /**
- * P1-10: mốc thời điểm sửa lỗi `mistake.fixedAt` (ISO) — ghi khi lỗi được đánh dấu đã sửa
- * (làm lại đúng trong applyMistakes, drill đủ 2 ngày trong recordMistakeDrill, tick tay trong form/Sổ lỗi sai),
- * giữ nguyên mốc cũ khi vẫn đúng, và xoá mốc khi lỗi sai lại. Bản ghi cũ không có field → null, không vỡ.
+ * Mốc thời điểm sửa lỗi `mistake.fixedAt` (ISO): ghi khi sửa xong, giữ nguyên khi đúng tiếp, xoá khi sai lại; bản cũ mặc định null.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

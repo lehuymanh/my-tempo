@@ -1,13 +1,4 @@
-/**
- * Trang xem lại Speaking và Writing, đo bằng trình duyệt thật (Chromium + Playwright), phản hồi của bộ máy giả:
- *   - xem-lai-1: chữ, dấu tích, mức điểm đang gõ dở không mất khi trang tự cập nhật, khi lưu câu khác, phân tích lại,
- *     thêm thẻ từ; rời trang hay vẽ lại khi còn phần chưa lưu thì hỏi trước.
- *   - xem-lai-2: mức gợi ý đi theo dấu tích tới khi người học tự chọn; "Cần luyện lại" do app tích cũng đi theo.
- *   - xem-lai-4/6/7 và phong-video-13: đề video không tranh không chữ có nút Xem lại đề; video hay ảnh đã mất thì nói rõ;
- *     phát đoạn mẫu thì dừng bản ghi và ngược lại; nhiều đoạn phát lần lượt.
- *   - giao-dien-3/14: ảnh đề giữ tỉ lệ, hàng câu có mũi tên.
- * Không có Chromium thì bỏ qua.
- */
+/** Kiểm thử trang xem lại Speaking/Writing bằng Chromium + Playwright với bộ máy giả (bỏ qua nếu thiếu Chromium). */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -34,14 +25,18 @@ let media = null;
 function makeMedia() {
   if (media !== null) return media;
   media = false;
+  let dir = '';
   try {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xem-lai-media-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xem-lai-media-'));
     const run = (args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: 'ignore', timeout: 20000 });
     run(['-f', 'lavfi', '-i', 'color=c=blue:s=64x48:d=1', '-c:v', 'libvpx', '-an', path.join(dir, 'v.webm')]);
     run(['-f', 'lavfi', '-i', 'color=c=red:s=960x640', '-frames:v', '1', path.join(dir, 'p.png')]);
     media = { video: fs.readFileSync(path.join(dir, 'v.webm')), png: fs.readFileSync(path.join(dir, 'p.png')) };
-    fs.rmSync(dir, { recursive: true, force: true });
-  } catch { media = false; }
+  } catch {
+    media = false;
+  } finally {
+    if (dir) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
   return media;
 }
 const skipMedia = canRun && makeMedia() ? false : 'không có Chromium hoặc ffmpeg';
@@ -70,9 +65,16 @@ async function setup() {
 }
 
 after(async () => {
-  try { if (browser) await browser.close(); } catch { /* ignore */ }
-  try { if (server && server.close) await server.close(); } catch { /* ignore */ }
-  try { if (tmp) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 }); } catch { /* ignore */ }
+  const errs = [];
+  const run = async (fn) => { try { await fn(); } catch (err) { errs.push(err); } };
+  if (browser) await run(() => browser.close());
+  if (server && server.close) await run(() => server.close());
+  if (tmp) await run(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
+  browser = null;
+  server = null;
+  tmp = '';
+  if (errs.length === 1) throw errs[0];
+  if (errs.length > 1) throw new AggregateError(errs, 'Lỗi khi dọn dẹp xem-lai-tu-ra');
 });
 
 const ITEMS = [

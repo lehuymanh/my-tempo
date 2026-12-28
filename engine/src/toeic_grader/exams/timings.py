@@ -1,4 +1,4 @@
-"""Official TOEIC Speaking structure (SPEC §3). Single source of truth for server and UI."""
+"""Official TOEIC Speaking structure. Single source of truth for server and UI."""
 
 from __future__ import annotations
 

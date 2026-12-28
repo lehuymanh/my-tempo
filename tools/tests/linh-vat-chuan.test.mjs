@@ -1,12 +1,4 @@
-/**
- * linh-vat-chuan: chuẩn tạo linh vật tự động (tools/linh-vat.mjs, tools/linh-vat/, assets/linh-vat/danh-sach.json).
- *  - Một nguồn danh sách: danh-sach.js sinh đúng từ danh-sach.json; domain, store, alarm, alarm-window, khung báo thức đều đọc từ đó.
- *  - Lược đồ: mo-ta in đủ khoá, ví dụ đều hợp lệ; thông báo lỗi nói rõ sửa gì (giá trị gần đúng nhất).
- *  - SVG riêng ("bo_phan_rieng") bị kiểm chặt: không script, on…=, liên kết, url(), style, thực thể.
- *  - tao sinh lại đúng từng byte; mọi loài chọn sẵn qua cổng kiểm tĩnh; sửa tay thì cổng kiểm bắt; bo gỡ sạch; thư mục thử không đụng sản phẩm.
- *  - Công cụ không vào gói (DEV_ONLY) nhưng danh-sach.js và tools/lib/linh-vat-ds.mjs thì có.
- * Phần dựng thật (Chromium: khung báo thức, đo, ảnh xem) chạy khi đặt LINH_VAT_DONG=1 và máy có Python + Playwright; mặc định bỏ qua cho nhanh.
- */
+/** Kiểm thử chuẩn tạo linh vật tự động. Đặt LINH_VAT_DONG=1 (cần Python + Playwright) để chạy thêm ca dựng thật. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -59,7 +51,7 @@ test('danh sách: danh-sach.js sinh đúng từng byte từ danh-sach.json; json
   assert.equal(read('assets/linh-vat/danh-sach.js'), sinhDsJs(DS));
   assert.equal(read('assets/linh-vat/danh-sach.json'), dinhDangDs(DS));
   assert.equal(DS.con.length, 8 + DS.con.filter((c) => c.kieu === 'xuong').length);
-  assert.deepEqual(DS.con.slice(0, 8).map((c) => c.ma), ['ket', 'mun', 'corgi', 'tho', 'canhcut', 'capy', 'ech', 'gautruc']);
+  assert.deepEqual(DS.con.slice(0, 8).map((c) => c.ma), ['ket', 'mun', 'corgi', 'tho', 'canhcut', 'capy', 'ech', 'gaunau']);
   for (const c of DS.con) {
     for (const k of ['ma', 'ten', 'loai', 'ta', 'nhac', 'keu', 'kieu', 'nhan', 've', 'giay_phep', 'mat']) assert.ok(c[k], `${c.ma}.${k}`);
     assert.ok(['rieng', 'xuong'].includes(c.kieu), c.ma);
@@ -93,7 +85,7 @@ test('danh sách: domain, store, báo thức (Node và trình duyệt), khung b�
   // không còn danh sách mã chép tay ở bất kỳ nơi nào đọc nó
   for (const f of ['js/domain/linh-vat.js', 'js/core/store.js', 'js/features/alarm.js', 'tools/lib/alarm.mjs', 'tools/lib/alarm-window.mjs', 'tools/alarm.mjs', 'tools/linh-vat-khung.py']) {
     const src = read(f);
-    assert.doesNotMatch(src, /['"]gautruc['"]/, `${f}: còn danh sách mã chép tay`);
+    assert.doesNotMatch(src, /['"]gaunau['"]/, `${f}: còn danh sách mã chép tay`);
     assert.doesNotMatch(src, /['"]chuongtuyet['"]/, `${f}: còn danh sách nhạc chép tay`);
     assert.doesNotMatch(src, /tám con/i, `${f}: còn chữ "tám con" cứng`);
   }

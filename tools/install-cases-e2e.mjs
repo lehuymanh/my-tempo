@@ -1,30 +1,5 @@
 #!/usr/bin/env node
-/**
- * Bộ cài Nhịp trong các tình huống khó của máy thật, bổ sung cho tools/install-e2e.mjs (luồng chính: cài, mở, cập nhật, gỡ).
- * Danh sách đầy đủ, phần tự động và phần kiểm tay: docs/kiem-thu-cai-dat.md.
- *
- *   node tools/install-cases-e2e.mjs [--ci] [--work <thư mục>] [--ban-cu <mã nguồn bản phát hành trước>] [--chi a,b] [--report <tệp.md>]
- *
- * Tình huống (mã dùng cho --chi):
- *   tai-ve          gói tải từ mạng (Windows: Zone.Identifier; macOS: com.apple.quarantine), giải nén vào thư mục có dấu cách và chữ
- *                   Việt, cài vào "Người dùng thử/Nhịp"; bản cài không mang dấu tải về; mở bằng lối tắt (Windows) hay ứng dụng (macOS)
- *   node-cu         gói không kèm Node.js, trên PATH là Node.js 16 cũ: trình cài không dùng nó, tự tải Node.js 24 (kiểm SHA-256);
- *                   lối tắt, ứng dụng trỏ vào runtime của bản cài
- *   node-cmd        Windows: "node" đầu PATH là node.cmd (tệp bọc), không phải node.exe (CAI-5, đã sửa ở PR #60)
- *   nang-cap        cài bản phát hành trước (--ban-cu), học (ghi dữ liệu qua /api/tx, thêm tài liệu, bài học), cập nhật lên bản
- *                   này bằng trình cài thật: dữ liệu còn, máy chủ mới đọc được cơ sở dữ liệu cũ
- *   cai-do          lần cài đầu bị dừng giữa chừng rồi chạy lại trình cài (CAI-1, đã sửa ở PR #60)
- *   o-nho           ổ đĩa gần đầy (ổ ảo nhỏ: Windows diskpart, macOS hdiutil): trình cài báo rõ; dọn chỗ rồi cài lại được (CAI-2, đã sửa ở PR #60)
- *   proxy           mạng qua proxy (macOS: HTTPS_PROXY; Windows: proxy hệ thống): tải Node.js qua proxy; proxy chặn thì báo lỗi mạng rõ
- *   khong-quan-tri  tài khoản thường (không quản trị) cài, mở, gỡ được, không cần mật khẩu quản trị
- *   noi-viet-chip   máy chưa hỗ trợ Nói & Viết (Windows ARM64, Mac Intel, macOS < 14): trình cài Nói & Viết từ chối ngay, nói rõ
- *                   lý do, không để bộ máy cài dở; Nhịp vẫn mở được
- * Mặc định (an toàn trên máy thật): chỉ đụng <work> (lối tắt, ứng dụng macOS, mục Ứng dụng giả qua NHIP_LNK_DIRS, NHIP_MAC_APPS,
- * NHIP_REG_KEY); bỏ qua tình huống phải đổi máy. Windows: chế độ này không tạo lối tắt, vì install.mjs tạo lối tắt ở Desktop
- * và Start Menu thật, không theo NHIP_LNK_DIRS (ghi chú CAI-6). --ci (chỉ khi CI=true, máy dùng một lần): thêm tình huống tạo tài khoản thử,
- * ổ đĩa ảo, đổi proxy hệ thống, và trả lại như cũ khi xong.
- * Lỗi đã biết báo ▲, không làm lượt chạy trượt; khi bước đó đạt, bảng ghi "có vẻ đã sửa" để bỏ khỏi danh sách KNOWN.
- */
+/** Kiểm thử E2E các tình huống khó của bộ cài (tai-ve, node-cu, node-cmd, nang-cap, cai-do, o-nho, proxy, khong-quan-tri, noi-viet-chip). Dùng: `node tools/install-cases-e2e.mjs [--ci] [--work dir] [--ban-cu dir] [--chi a,b] [--report tệp.md]`. */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

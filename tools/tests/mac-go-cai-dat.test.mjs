@@ -1,11 +1,5 @@
 /**
- * Cài và gỡ trên macOS, kiểm được từ Windows/Linux (không có máy Mac):
- * - dialog.mjs: nhánh macOS tôn trọng timeoutMs (quá hạn: trả nút mặc định, không hỏi trên dòng lệnh); alert chuyển timeoutMs.
- * - install.mjs: parsePs/leftoverPids (đường dẫn kiểu macOS, Nhip2 không dính Nhip), killTree POSIX, macAppPointsTo/removeMacApps
- *   (thư mục cài đã mất: chỉ dọn ứng dụng trỏ đúng nó), nodeFor chỉ nhận node chạy được, LSMinimumSystemVersion 13.5.
- * - tools/mac/cai-dat.sh chạy thật bằng bash (Git Bash trên Windows) với curl, uname, sw_vers, shasum, sysctl giả đặt đầu PATH:
- *   sai SHA, node không chạy, macOS cũ, Rosetta, thiếu quyền thư mục. cai-noi-viet.sh: cú pháp và các bước kiểm lỗi.
- *   Phần chỉ có trên máy Mac thật (osascript, lsregister, Gatekeeper, ps của macOS) không kiểm được ở đây.
+ * Cài và gỡ trên macOS (kiểm được từ Windows/Linux): timeoutMs hộp thoại, parsePs/removeMacApps và script cai-dat.sh với công cụ giả.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

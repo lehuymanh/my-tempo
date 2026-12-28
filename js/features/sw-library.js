@@ -216,11 +216,7 @@
     if (tasks.ytBg) { clearTimeout(tasks.ytBg.timer); tasks.ytBg = null; }
   }
 
-  /**
-   * Lượt tải YouTube còn chạy mà panel thư viện không hiện (người học sang trang khác): theo dõi ở cấp module và báo bằng toast
-   * khi xong, như tải tệp lên. Chỉ dừng khi lượt tải kết thúc (xong, lỗi, huỷ) hoặc panel gắn lại và tự theo dõi tiếp.
-   * silentLost: lúc mở trang, lượt tải cũ đã mất (bộ máy khởi động lại) thì lặng lẽ bỏ, không báo.
-   */
+  /** Theo dõi lượt tải YouTube nền khi panel thư viện đóng; silentLost bỏ qua lượt tải cũ bị mất lúc mở trang. */
   function watchYtBackground(jobId, { silentLost = false } = {}) {
     if (!jobId || !TA.sw || !TA.sw.enabled) return;
     if (tasks.ytBg && tasks.ytBg.jobId === jobId) return;
@@ -1932,7 +1928,7 @@
       const examId = btn.dataset.swDelete;
       const exam = state.exams.find((x) => x.id === examId);
       const title = (exam && exam.title) || examId;
-      // Hỏi trước khi xoá (P0-2): bấm nhầm là mất đề khỏi thư viện
+      // Hỏi xác nhận trước khi xoá đề khỏi thư viện.
       const ok = await TA.ui.confirm({
         title: 'Xoá đề khỏi thư viện?',
         message: deleteExamMessage({ ...(exam || {}), title }),

@@ -1,8 +1,4 @@
-/**
- * Thành phần giao diện dùng chung: toast, panel trượt, hộp xác nhận,
- * đọc form + kiểm tra hợp lệ, đọc phát âm (Web Speech),
- * thông báo cho trình đọc màn hình (announce).
- */
+/** Thành phần giao diện dùng chung: toast, panel trượt, hộp xác nhận, đọc form, phát âm và announce. */
 (function (TA) {
   'use strict';
 
@@ -27,7 +23,7 @@
     const type = opts.type || 'ok';
     const iconName = type === 'error' ? 'alert' : type === 'info' ? 'info' : 'check';
     const duration = opts.timeout || (opts.action ? 6000 : 2800);
-    // GY-NV-2: thông báo hiện lâu hoặc báo lỗi có nút đóng, để không che khu chọn tệp suốt cả chục giây
+    // Thông báo lỗi hoặc hiện lâu luôn có nút đóng để không che vùng thao tác
     const closable = type === 'error' || duration > 4000;
     const el = toElement(html`<div class="toast toast--${type}">${TA.icon(iconName)}<span>${message}</span>${opts.action ? html`<button type="button" data-toast-action>${opts.action.label}</button>` : ''}${closable ? html`<button type="button" class="toast__close" aria-label="Đóng thông báo">${TA.icon('x')}</button>` : ''}</div>`);
     host().appendChild(el);
@@ -233,8 +229,7 @@
           </div>
         </dialog>`);
       document.body.appendChild(dlg);
-      // Hộp hỏi không sống lâu hơn trang của nó: Back/Forward sang trang khác thì coi như "Huỷ" (W3-V8).
-      // Vẽ lại cùng trang (đồng bộ, đổi query) thì giữ nguyên.
+      // Hộp hỏi tự đóng khi rời sang trang khác; vẽ lại cùng trang (query/sync) thì giữ nguyên.
       const path0 = TA.router && TA.router.current ? TA.router.current.path : null;
       let done = false, off = null;
       const finish = (v) => {

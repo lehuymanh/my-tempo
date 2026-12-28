@@ -1,10 +1,5 @@
 /**
- * Tra nhanh Merriam-Webster (js/features/mw.js, css/mw.css): từ tra và địa chỉ (làm sạch, mã hoá, từ chối chữ không phải
- * tiếng Anh, quá dài), cửa sổ nhỏ (tên, kích thước, dùng lại, bị chặn thì lùi về liên kết và toast), nút nổi (kéo thả, bám mép,
- * nhớ vị trí, localStorage bị chặn), ô tra, từ tra gần đây, biểu tượng cạnh chữ bôi đen, phím tắt Alt M, lệnh Ctrl K, cài đặt
- * settings.mw (mặc định, chuẩn hoá, tắt thì không vẽ nút), ẩn khi thi thật, nút ở thẻ từ điển và chi tiết từ, CSS và hướng dẫn.
- * Nạp js/ vào ngữ cảnh vm với DOM giả tối thiểu (cây phần tử, sự kiện nổi bọt và bắt, bộ chọn đơn giản, đồng hồ giả), như các
- * test trang khác; không cần trình duyệt, không gọi mạng. Kiểm bằng Chromium thật làm riêng (tài liệu ghi ở báo cáo bàn giao).
+ * Tra nhanh Merriam-Webster (mw.js, mw.css): làm sạch từ, mở cửa sổ nhỏ, nút nổi kéo thả, cài đặt và ẩn khi thi thật trong vm.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,8 +1,4 @@
-/**
- * Bộ ghi âm chuẩn 16 kHz mono cho phòng luyện TOEIC Speaking (#/sw/speaking/:id):
- * dùng AudioWorklet (nạp qua Blob URL để giữ script cổ điển & không thêm tệp rời khỏi index.html),
- * có chặn đuôi tiếng bíp (Goertzel 1000 Hz), đếm mẫu chính xác, tiếng bíp Web Audio và mã hoá WAV 16-bit PCM.
- */
+/** Bộ ghi âm 16 kHz mono (AudioWorklet qua Blob URL) có chặn đuôi bíp Goertzel 1000 Hz và mã hoá WAV 16-bit PCM. */
 (function (TA) {
   'use strict';
 

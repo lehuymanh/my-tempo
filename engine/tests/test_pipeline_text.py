@@ -162,7 +162,7 @@ def test_video_without_text_is_weak() -> None:
 
 
 def test_video_text_is_merged_into_item() -> None:
-    """C4-01: with a video exam the prompt text sits in item["text"]; the checks must see it."""
+    """With a video exam the prompt text sits in item["text"]; the checks must see it."""
     from toeic_grader.pipeline.content import prompt_item
 
     opinion = {"task": "express_opinion", "text": {"question_text": "Do you like trains?"}}
@@ -200,7 +200,7 @@ def test_uk_spelling_normalised() -> None:
 
 
 def test_two_silences_at_one_boundary_are_one_pause_with_both_durations() -> None:
-    """P6.4: a breath splits one pause into two VAD silences at the same word boundary; the
+    """A breath splits one pause into two VAD silences at the same word boundary; the
     second used to be dropped, so pause time and pause_ratio came out too low."""
     from toeic_grader.pipeline.fluency import place_pauses
 
@@ -217,7 +217,7 @@ def test_two_silences_at_one_boundary_are_one_pause_with_both_durations() -> Non
 
 
 def test_fluency_rates_per_100_words_and_per_minute() -> None:
-    """P6.4: the rates that research ties to fluency (pauses per 100 words and per minute,
+    """The rates that research ties to fluency (pauses per 100 words and per minute,
     fillers per minute, phonation time ratio, pauses at clause ends vs. mid-clause)."""
     words = [
         w("I", 0.0, 0.2),
@@ -245,7 +245,7 @@ def test_fluency_rates_per_100_words_and_per_minute() -> None:
 
 
 def test_fluency_reference_levels_are_documented() -> None:
-    """P6.4: speech rate and pause rate carry research reference levels (not ETS cut-offs)."""
+    """Speech rate and pause rate carry research reference levels (not ETS cut-offs)."""
     from toeic_grader.pipeline.evidence import METRIC_DEFINITIONS
 
     for key in ("speech_rate_wpm", "pauses_per_100_words"):
@@ -262,7 +262,7 @@ def test_fluency_reference_levels_are_documented() -> None:
 
 
 def test_hallucinated_word_in_the_final_silence_is_left_out_of_fluency() -> None:
-    """P6 lỗi 16 (found grading a real answer): Whisper wrote "You" in the silent end of a
+    """Whisper wrote "You" in the silent end of a
     60-second answer; the speaking span ran to 59 s and the speech rate halved."""
     text = "I like small companies a lot because I learn many things there."
     words = [w(t, 1.2 + 0.4 * i, 1.5 + 0.4 * i) for i, t in enumerate(text.split())]
@@ -294,7 +294,7 @@ def test_a_real_late_sentence_is_not_dropped() -> None:
 
 
 def test_silence_outside_the_speech_does_not_inflate_articulation_rate() -> None:
-    """C4-03 (bug 17): long silence before the first and after the last word is not a pause, so
+    """Long silence before the first and after the last word is not a pause, so
     the phonation time never collapses and articulation_rate_sps stays a human rate."""
     words = [w("I", 3.0, 3.2), w("like", 3.2, 3.5), w("trains", 3.5, 4.1), w("very", 4.2, 4.5)]
     silences = [

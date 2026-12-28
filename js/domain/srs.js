@@ -1,23 +1,6 @@
 /**
- * Ôn tập ngắt quãng (spaced repetition).
- *
- * Thuật toán mặc định: FSRS-6 (js/domain/fsrs.js, đăng ký qua register). SM-2 (Wozniak, 1990) vẫn chọn được
- * trong Cài đặt: hệ số dễ khởi đầu 2,5, tối thiểu 1,3; khoảng 1 ngày → 6 ngày → khoảng trước × hệ số dễ;
- * trả lời sai thì học lại từ đầu, giữ nguyên hệ số dễ. Bốn mức Quên/Khó/Được/Dễ ánh xạ sang q = 1/3/4/5.
- * Hệ số thưởng “Dễ” 1,3 theo tuỳ chọn mặc định của Anki (Anki manual, Deck options).
- * Chế độ 2 nút (mặc định): Quên = 1, Nhớ = 3 (Được), như lời khuyên dùng FSRS chỉ với Again/Good.
- *
- * Mở rộng: TA.srs.register('fsrs', { label, schedule(srs, grade, today, opts) })
- *   schedule phải trả về { ...srs, due, interval, reps, last, lapses, seen, introduced } (các trường riêng như stability được thêm vào),
- *   vì isNew/isDue/isMature/forecast đọc reps, last, due, interval. opts = TA.fsrs.optsOf(settings): { w, retention }.
- *
- * Thẻ của một từ: thẻ chính Anh → Việt (item.srs) và tối đa một thẻ thêm theo settings.extraCard
- * ('rev' Việt → Anh, 'listen' nghe → nghĩa, 'cloze' điền từ vào câu ví dụ, 'forms' dạng từ), lịch riêng ở
- * item.cards[kind]. Thẻ thêm vào hàng đợi sau lần nhớ được đầu tiên của thẻ chính (reps > 0), không cùng ngày.
- * Mục hàng đợi: thẻ chính là chính đối tượng từ vựng; thẻ thêm là bản sao { ...item, kind, key, srs }.
- *
- * Nhật ký ôn (state.reviewLog, tối đa LOG_CAP lượt): { t (ms), c (id từ), g (điểm 1–4), i (khoảng mới), p (khoảng cũ),
- * r (1 = học lại trong lượt), k? (loại thẻ thêm), x? (1 = "Luyện thêm", không tính vào trạng thái nhớ) }.
+ * Ôn tập ngắt quãng: FSRS-6 mặc định (fsrs.js) hoặc SM-2; thẻ thêm lưu ở `item.cards[kind]` (chỉ vào hàng đợi khi reps > 0).
+ * Nhật ký ôn (tối đa LOG_CAP): { t, c, g, i, p, r, k?, x? }.
  */
 (function (TA) {
   'use strict';

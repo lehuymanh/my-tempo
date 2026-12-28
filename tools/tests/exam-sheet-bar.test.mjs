@@ -1,9 +1,5 @@
 /**
- * Phòng thi, kiểu phiếu trả lời: thanh công cụ luôn đúng câu hiện tại (js/features/exam.js: patchCurrent vẽ lại thanh từ barView).
- * Trên phiếu, con trỏ đổi mà không vẽ lại cả trang (phím A–D tô đáp án rồi tự sang câu sau, bấm số câu trên phiếu, băng chuyển câu),
- * nên trước đây thanh công cụ giữ nguyên: nút Back chỉ hiện (hoặc mất) sau một lần vẽ lại trang. Kiểm trong vm: thanh vẽ lại sau mỗi
- * lần con trỏ đổi, không vẽ lại cả trang, và giống hệt phần đầu của một lần vẽ đầy đủ ở cùng trạng thái. Back, Next, Review nằm ở thanh dưới
- * (.exam-foot, như màn thi thật): cũng vẽ lại tại chỗ cùng lúc.
+ * Phòng thi phiếu trả lời: thanh công cụ và thanh dưới vẽ lại tại chỗ khi đổi con trỏ (patchCurrent / barView).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

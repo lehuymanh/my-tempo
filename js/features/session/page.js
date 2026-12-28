@@ -1,8 +1,4 @@
-/**
- * Trang một buổi học: #/session/:id?tab=lesson
- * Các tab là “session section” đăng ký qua TA.registry.sessionSection (xem các tệp cùng thư mục).
- * Ô nhập có [data-field="notes.main"] được tự lưu (không vẽ lại trang).
- */
+/** Trang buổi học (#/session/:id?tab=lesson): nạp các tab qua TA.registry.sessionSection, tự lưu ô [data-field]. */
 (function (TA) {
   'use strict';
 

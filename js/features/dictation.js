@@ -1,11 +1,4 @@
-/**
- * Nghe chép chính tả:
- *   #/dictation          danh sách mọi bài chép, câu đến lượt ôn
- *   #/dictation/:id?i=   màn giới thiệu → chép từng câu (tập trung) → kết quả; "Đọc theo" (shadowing); "Đánh dấu câu"
- * Lõi chấm, tách câu, gợi ý, lịch trong lượt: TA.dictation (js/domain/dictation-engine.js); bản ghi, tiến độ: TA.dictations.
- * Chữ gốc (`text`) không bao giờ bị sửa: mốc và chữ tự sửa vào overrides.
- * Mở bằng index.html (file://): phát bằng <audio>/<video>, không fetch; YouTube nhúng chỉ chạy qua Nhip.cmd (dictation-youtube.js).
- */
+/** Nghe chép chính tả (#/dictation, #/dictation/:id): giữ nguyên chữ gốc, mọi chỉnh sửa mốc/chữ vào overrides. */
 (function (TA) {
   'use strict';
 
@@ -121,11 +114,7 @@
     retry() { return this.yt ? this.yt.retry() : false; },
     /** Thời gian hiện tại, tạm dừng, thời lượng, sự kiện timeupdate: phần tử <audio>/<video>, hoặc giao diện tương tự của YouTube. */
     media() { return this.el || (this.yt ? this.yt.media : null); },
-    /**
-     * Nguồn từ kho tệp: mở bằng Nhip.cmd thì /api/files/<id> (máy chủ hỗ trợ Range); mở bằng index.html thì URL của blob trong
-     * IndexedDB. Không đặt type: trình duyệt tự nhận từ nội dung (video/x-matroska, video/quicktime không có trong canPlayType).
-     * Trả về true khi đã có nguồn; play() chờ kết quả này.
-     */
+    /** Gắn nguồn từ /api/files/<id> (máy chủ) hoặc IndexedDB (file://); không đặt type để trình duyệt tự nhận định dạng. */
     async attachFile(rec, el) {
       const id = rec.media.fileId;
       if (TA.storage && TA.storage.mode === 'server') { el.src = `/api/files/${encodeURIComponent(id)}`; return true; }
@@ -1354,6 +1343,7 @@
     ctx.cleanup(clearAutoplay);
 
     const onKey = (e) => {
+      if (e.repeat) return;
       if (!run || run.id !== rec.id || run.phase !== 'seg') return;
       if (document.querySelector('.panel, .dialog[open], .palette')) return;
       const inInput = e.target === input;
@@ -1775,6 +1765,7 @@
     ctx.on('click', '[data-shadow-next]', () => move(1));
 
     const onKey = (e) => {
+      if (e.repeat) return;
       if (!run || run.id !== rec.id || run.phase !== 'shadow') return;
       if (typeof document !== 'undefined' && document.querySelector && document.querySelector('.panel, .dialog[open], .palette')) return;
       if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
@@ -1878,11 +1869,12 @@
     });
 
     const onKey = (e) => {
+      if (e.repeat) return;
       if (!run || run.id !== rec.id || run.phase !== 'mark' || !el) return;
       if (document.querySelector('.panel, .dialog[open], .palette')) return;
-      if (e.target.closest('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === ' ' || e.code === 'Space') {
-        if (e.target.closest('button, a')) e.target.blur();
+        if (e.target && e.target.closest && e.target.closest('button, a, summary, [role="button"]')) return;
         e.preventDefault();
         const t = Math.round(el.currentTime * 1000) / 1000;
         if (run.marks.length < segs.length) {

@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 from toeic_grader.exams.common import ExamError, ValidationReport
 from toeic_grader.exams.timing import (
     countdown_plan,
-    timing_lock,
+    timing_file_lock,
     timing_path_for,
     validate_timing_data,
     write_timing,
@@ -262,8 +262,9 @@ def auto_mark(video: Path, *, title: str | None = None, save: bool = True) -> Au
             f"Bạn xem lại trước câu {first}."
         )
         return result
-    with timing_lock:  # a file saved between the check and the write must not be overwritten
-        exists = timing_path_for(video).is_file()
+    timing_path = timing_path_for(video)
+    with timing_file_lock(timing_path):  # do not overwrite a file saved between check and write
+        exists = timing_path.is_file()
         report, saved = check_and_save(video, result.draft, save=save and not exists)  # type: ignore[arg-type]
     result.errors, result.warnings = list(report.errors), list(report.warnings)
     if not report.ok:

@@ -495,7 +495,7 @@
         if (id && id !== activeTabId) mountTab(id, { syncUrl: true });
       });
       ctx.on('keydown', '[data-sw-tabs]', (e) => {
-        // P1-11: đủ ArrowLeft/Right + Home/End theo chuẩn tablist
+        // Hỗ trợ ArrowLeft/Right và Home/End theo chuẩn tablist.
         if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
         const btns = [...body.querySelectorAll('[data-sw-tab]')];
         if (!btns.length) return;

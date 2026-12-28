@@ -1,20 +1,6 @@
 /**
- * "Thoát Nhịp": sao lưu bắt buộc rồi mới tắt máy chủ (POST /api/exit, GET /api/exit). Tách khỏi server.mjs để gọn và test riêng.
- *
- *   createExit({ h, dataDir, root, engine, aiCompose, aiFind, broadcast, endClients, onShutdown, closeWindows, log, delayMs, graceMs })
- *     → { status(), run({ force }), sealed() }
- *
- * status(): { busy: { engine, ai } } (cùng cách nhận biết bận với watchIdle của --tu-tat).
- * run({ force }): MỘT lượt duy nhất cho mọi lời gọi (hai lần bấm, hai cửa sổ cùng bấm trả cùng một kết quả):
- *   1. báo mọi cửa sổ qua SSE 'exiting', rồi chờ graceMs (400 ms) để mọi cửa sổ (cả cửa sổ ở trình duyệt/hồ sơ khác không nối
- *      được BroadcastChannel) lưu nốt phần đang gõ qua /api/tx;
- *   2. sao lưu: CSDL Nhịp, CSDL Nói & Viết (nếu có) vào du-lieu/sao-luu/ (bản "lúc thoát", giữ 14 bản mỗi loại, KHÔNG ghi đè bản
- *      hằng ngày), và thư mục đồng bộ đám mây nếu đã đặt (runCloudBackup force);
- *   3. phần trên máy hỏng (và không force) → KHÔNG tắt: { status: 500, body: { ok: false, failed: [{ part, error }], error } }, báo
- *      SSE 'exit-failed'; chỉ phần đám mây hỏng thì vẫn tắt, nói rõ trong kết quả;
- *   4. xong: sealed() = true: /api/health trả 503 (exiting) và /api/tx, /api/import bị từ chối 503 cho tới lúc tắt (bản "lúc thoát"
- *      không bị lệch với CSDL, nút "Mở lại Nhịp" không nhầm máy chủ sắp tắt là còn sống); SSE 'bye' (giờ sao lưu, tệp ở đâu, tiêu đề cửa sổ có mã ngẫu nhiên), trả lời, rồi sau delayMs đóng cửa sổ ứng dụng
- *      (Windows: closeWindows(title)) và gọi onShutdown('thoat') (đường tắt máy chủ sẵn có).
+ * "Thoát Nhịp" (GET/POST /api/exit): báo SSE 'exiting', chờ graceMs, sao lưu bắt buộc (nhip.db, noi-viet nếu có, đồng bộ đám mây).
+ * Sao lưu cục bộ hỏng (không force) thì huỷ tắt; thành công thì `sealed() = true` (503 các route ghi), báo 'bye', đóng cửa sổ và gọi onShutdown.
  */
 import fs from 'node:fs';
 import path from 'node:path';

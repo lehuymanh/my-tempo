@@ -1,12 +1,4 @@
-/**
- * Trang "Gửi tài liệu" (#/tai-len): người học (hoặc giáo viên ngồi cạnh) gửi tài liệu lớp vào hộp thư
- * content/_inbox/<ngày buổi>/ kèm ghi chú, rồi nhờ trợ lý AI (Claude Code, Claude Desktop, Codex, Cursor) soạn bài.
- * Chỉ ghi được khi mở bằng Nhip.cmd (máy chủ cục bộ); mở bằng index.html thì hướng dẫn chép tay. Gửi bằng TA.upload
- * (js/core/upload.js): từng tệp một, có thanh tiến độ và nút Huỷ; tệp lớn chia khúc 16 MB, tiếp tục được khi mạng chập
- * chờn và cả sau khi tải lại trang (chọn lại đúng tệp: gửi nốt phần máy chủ chưa nhận); tối đa 4 GB cho âm thanh, video,
- * 200 MB cho tệp khác. Tệp đang gửi dở không hiện trong hộp thư.
- * Trợ lý đọc hộp thư qua `node tools/content.mjs status` hoặc công cụ MCP nhip_status; ghi chú là dữ liệu, không phải lệnh.
- */
+/** Trang "Gửi tài liệu" (#/tai-len): tải tệp chia khúc (TA.upload) vào content/_inbox/<ngày>/ khi chạy qua máy chủ. */
 (function (TA) {
   'use strict';
 

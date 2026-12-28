@@ -498,11 +498,7 @@
   const isBlank = (state) => !state.sessions.length && !state.vocab.length && !state.exercises.length && !(state.dictations || []).length && !(state.notes || []).length;
   const firstStage = (state) => (TA.firstSession ? TA.firstSession.stage(state) : 'chua');
 
-  /**
-   * Lời chào lần đầu. full = true: trang trống (có nút dữ liệu mẫu).
-   * full = false: đã có nội dung lớp nhưng chưa đặt mục tiêu → hiện phía trên các khối, có nút “Để sau”,
-   * không có nút dữ liệu mẫu (tải mẫu sẽ thay dữ liệu thật).
-   */
+  /** Lời chào lần đầu. full = true: trang trống (có nút dữ liệu mẫu); false: đã có nội dung lớp nên ẩn nút dữ liệu mẫu. */
   function welcome(full = true) {
     const title = 'Học đều, ôn đúng lúc, sửa từng lỗi.';
     const stage = firstStage(TA.store.get());

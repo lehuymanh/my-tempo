@@ -377,6 +377,10 @@ def export_video_pack(request: Request, id: Annotated[str, Query()]) -> dict[str
     except ExamError as exc:
         detail = {"message": str(exc), "errors": exc.report.errors if exc.report else []}
         raise HTTPException(422, detail) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Video chưa có file mốc thời gian (.timing.json)") from exc
+    except (UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(400, "File mốc thời gian bị hỏng hoặc thiếu câu") from exc
     title = None
     with contextlib.suppress(OSError, ValueError, AttributeError):
         title = json.loads((target / "manifest.json").read_text("utf-8")).get("title")

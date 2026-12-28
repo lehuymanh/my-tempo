@@ -1,4 +1,4 @@
-"""Content checks for Q8-10 against `expected_facts` (PLAN_PHASE_2 §2.7)."""
+"""Content checks for Q8-10 against `expected_facts`."""
 
 from __future__ import annotations
 

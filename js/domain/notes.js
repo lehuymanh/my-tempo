@@ -1,12 +1,4 @@
-/**
- * Ghi chú & Nhật ký tiếng Anh liên kết từ vựng FSRS (Chặng O1b).
- *   TA.notes.add(state, data) / update / remove / get / sorted / search
- *   TA.notes.cleanRef(raw) / refKey(ref) / findByRef(state, ref) / upsertByRef(state, ref, text, opts)
- *   TA.notes.dailyPrompt(date, offset)
- *   TA.notes.suggestWords(state, { today, limit, exclude })
- *   TA.notes.matchUsedWords(text, words)
- *   TA.notes.cleanSelection(raw) / extractSentence(fullText, selected)
- */
+/** Ghi chú & nhật ký viết tiếng Anh liên kết từ vựng FSRS (upsert theo ref, gợi ý từ, khớp từ đã dùng). */
 (function (TA) {
   'use strict';
 

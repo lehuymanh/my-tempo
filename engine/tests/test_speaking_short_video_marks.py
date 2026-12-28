@@ -1,13 +1,7 @@
-"""Red tests (Step 1) — Contract 2 (Backend): Short-sample Speaking video auto-marks & trimming.
+"""Short-sample Speaking video auto-marks: `_gap_score()` and `suggest_marks()`.
 
-Covers:
-  - _gap_score(): accepts shorter sample-answer gaps (e.g. 20s/45s on Q1-2, 35s/60s on Q11)
-    down to max(5.0, 0.3 * resp_s) instead of penalizing with BAD_GAP.
-  - suggest_marks(): when resp.end is None and speaker finishes early, bounds the answer window
-    using next question's beep + trailing silence, marks sample_answer, keeps play disjoint from
-    sample_answer, and never drifts subsequent questions.
-  - auto_apply.trim_prompt_starts(): keeps Q2-11 play start past the previous sample_answer end
-    and valid under validate_timing_data.
+Covers shorter sample-answer gaps (down to max(5.0, 0.3 * resp_s)) and bounding answer windows
+when resp.end is None without overlapping the next question or drifting.
 """
 
 from __future__ import annotations

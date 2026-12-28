@@ -1,4 +1,4 @@
-"""Split a marked sample-exam video into its parts (docs/luu-tru/PLAN_SPLIT_EXAM.md §3, step 2).
+"""Split a marked sample-exam video into its parts.
 
 From the marks of each question this fills, in one go, what the marker page could only do one
 button at a time:
@@ -96,7 +96,7 @@ def grab_frame(video: Path, t: float, max_width: int | None = None) -> np.ndarra
         return rgb
 
 
-# Cropping the picture (Q3-4) / document (Q8) out of the frame (PLAN_VIDEO_FIDELITY §2). The
+# Cropping the picture (Q3-4) / document (Q8) out of the frame. The
 # "screen background" is the per-pixel median of the countdown frames of the text-only questions:
 # the title bar, logo and clock box are the same there, while the text moves. Measured on two
 # sample-exam videos (1080p and 360p): pictures cover 31-37 % of the frame, documents 28-41 %.

@@ -1,24 +1,22 @@
-/**
- * Đọc .xlsx thành Markdown, không phụ thuộc thư viện (dùng readZip và parseXml có sẵn).
- *
- *   xlsxToMarkdown(buf) → { sheets: [{ name, hidden, state, rows, merges, formulas, hiddenRows, hiddenCols }], markdown, warnings }
- *     rows: [[{ ref, text, v, mergedFrom? } | null …] …]   (hàng trống bị bỏ; text là giá trị đã định dạng như Excel hiện)
- *
- * Chữ dùng chung (sharedStrings, kể cả chữ nhiều định dạng; bỏ phiên âm rPh), chữ trong ô (inlineStr), công thức (lấy
- * giá trị đã tính), đúng/sai, lỗi (#N/A), ngày (hệ 1900 và 1904, định dạng dựng sẵn và tự đặt), phần trăm, số thập phân.
- * Ô gộp: gộp dọc chép giá trị xuống mọi hàng (hàng nào cũng đủ ô); hàng chỉ có một ô gộp ngang là tiêu đề, in ngoài bảng.
- * Sheet ẩn, hàng ẩn, cột ẩn được báo trong warnings (có thể là khoá cũ hay nháp của giáo viên).
- */
+/** Đọc .xlsx thành Markdown (sharedStrings, inlineStr, giá trị công thức, ngày 1900/1904, ô gộp dọc/ngang, báo sheet/hàng/cột ẩn); không thư viện ngoài. */
 import path from 'node:path';
 import { readZip } from './zip.mjs';
 import { parseXml } from './docx.mjs';
 
+const MAX_ROWS = 100_000;
+const MAX_COLS = 1024;
+const MAX_CELLS = 500_000;
+const MAX_XML_DEPTH = 200;
 const ln = (n) => n.slice(n.indexOf(':') + 1); // tên không tiền tố: x:c, c đều là c
 const els = (node) => (node && node.children ? node.children.filter((c) => typeof c === 'object') : []);
 const kid = (node, name) => els(node).find((c) => ln(c.name) === name);
 const kids = (node, name) => els(node).filter((c) => ln(c.name) === name);
-const all = (node, name, out = []) => { for (const c of els(node)) { if (ln(c.name) === name) out.push(c); all(c, name, out); } return out; };
-const text = (node) => (node && node.children ? node.children.map((c) => (typeof c === 'string' ? c : text(c))).join('') : '');
+const all = (node, name, out = [], depth = 0) => {
+  if (depth > MAX_XML_DEPTH) return out;
+  for (const c of els(node)) { if (ln(c.name) === name) out.push(c); all(c, name, out, depth + 1); }
+  return out;
+};
+const text = (node, depth = 0) => (depth <= MAX_XML_DEPTH && node && node.children ? node.children.map((c) => (typeof c === 'string' ? c : text(c, depth + 1))).join('') : '');
 /** Chữ của <si>/<is>: <t> hoặc các đoạn <r><t>; bỏ phiên âm <rPh>. */
 const richText = (node) => kids(node, 't').map(text).join('') + kids(node, 'r').map((r) => kids(r, 't').map(text).join('')).join('');
 const colNum = (ref) => [...ref.replace(/[^A-Z]/gi, '').toUpperCase()].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
@@ -95,14 +93,26 @@ export function xlsxToMarkdown(buf, { limits } = {}) {
     const hidden = state === 'hidden' || state === 'veryHidden';
     if (!ws) { warnings.push(`sheet "${name}": không đọc được (có thể là biểu đồ hoặc macro)`); continue; }
     if (hidden) warnings.push(`sheet "${name}" đang ẩn${state === 'veryHidden' ? ' (ẩn sâu)' : ''}: có thể là khoá cũ hoặc nháp của giáo viên; không dùng khi chưa hỏi người học`);
-    const grid = new Map(); // "r,c" → ô
-    let hiddenRows = 0, formulas = 0, errors = 0, uncalculated = 0, r = 0;
+    const byRow = new Map(); // r → Map(c → ô)
+    let hiddenRows = 0, formulas = 0, errors = 0, uncalculated = 0, r = 0, cellCount = 0, maxC = 0;
+    const setCell = (rr, cc, cell) => {
+      if (rr < 1 || cc < 1 || rr > MAX_ROWS || cc > MAX_COLS) throw new Error(`sheet "${name}": vùng ô vượt giới hạn (tối đa ${MAX_ROWS} hàng × ${MAX_COLS} cột)`);
+      let rm = byRow.get(rr);
+      if (!rm) { rm = new Map(); byRow.set(rr, rm); }
+      if (!rm.has(cc)) {
+        if (++cellCount > MAX_CELLS) throw new Error(`sheet "${name}": quá nhiều ô (tối đa ${MAX_CELLS} ô)`);
+      }
+      rm.set(cc, cell);
+      if (cc > maxC) maxC = cc;
+    };
+    const getCell = (rr, cc) => byRow.get(rr)?.get(cc);
     for (const row of all(ws, 'row')) {
       r = rowNum(row.attrs.r || '') || r + 1;
       if (on(row.attrs.hidden)) hiddenRows++;
       let c = 0;
       for (const cellNode of kids(row, 'c')) {
         const ref = cellNode.attrs.r || `${colName(c + 1)}${r}`;
+        if (ref.length > 16) throw new Error(`sheet "${name}": địa chỉ ô không hợp lệ "${ref.slice(0, 24)}"`);
         c = colNum(ref) || c + 1;
         const t = cellNode.attrs.t || 'n';
         const vNode = kid(cellNode, 'v');
@@ -117,28 +127,34 @@ export function xlsxToMarkdown(buf, { limits } = {}) {
         else if (t === 'd') out = v.slice(0, 10);
         else out = v === '' ? '' : formatNumber(Number(v), fmtOf(cellNode.attrs.s), date1904);
         out = String(out).normalize('NFC');
-        if (out.trim() !== '') grid.set(`${r},${c}`, { ref, text: out, v: t === 'n' && v !== '' ? Number(v) : out });
+        if (out.trim() !== '') setCell(r, c, { ref, text: out, v: t === 'n' && v !== '' ? Number(v) : out });
       }
     }
     const merges = all(ws, 'mergeCell').map((m) => m.attrs.ref).filter(Boolean);
+    let expandedMerges = 0;
     for (const m of merges) {
       const [a, b = a] = m.split(':');
-      const top = grid.get(`${rowNum(a)},${colNum(a)}`);
-      if (!top || colNum(a) !== colNum(b)) continue; // gộp ngang: giữ một ô (tiêu đề)
-      for (let rr = rowNum(a) + 1; rr <= rowNum(b); rr++) grid.set(`${rr},${colNum(a)}`, { ref: `${colName(colNum(a))}${rr}`, text: top.text, v: top.v, mergedFrom: a });
+      if (a.length > 16 || b.length > 16) continue;
+      const r1 = rowNum(a), c1 = colNum(a), r2 = rowNum(b), c2 = colNum(b);
+      if (r1 < 1 || c1 < 1 || r2 < r1 || c2 < c1) continue;
+      if (r2 > MAX_ROWS || c2 > MAX_COLS) throw new Error(`sheet "${name}": ô gộp "${m}" vượt giới hạn (${MAX_ROWS} hàng × ${MAX_COLS} cột)`);
+      const top = getCell(r1, c1);
+      if (!top || c1 !== c2) continue; // gộp ngang: giữ một ô (tiêu đề)
+      expandedMerges += r2 - r1;
+      if (expandedMerges > MAX_CELLS) throw new Error(`sheet "${name}": quá nhiều ô gộp dọc (tối đa ${MAX_CELLS} ô)`);
+      for (let rr = r1 + 1; rr <= r2; rr++) setCell(rr, c1, { ref: `${colName(c1)}${rr}`, text: top.text, v: top.v, mergedFrom: a });
     }
     const hiddenCols = all(ws, 'col').filter((col) => on(col.attrs.hidden)).map((col) => (col.attrs.min === col.attrs.max ? colName(Number(col.attrs.min)) : `${colName(Number(col.attrs.min))}–${colName(Number(col.attrs.max))}`));
     if (hiddenRows) warnings.push(`sheet "${name}": ${hiddenRows} hàng ẩn (vẫn được in ra; hỏi người học có dùng không)`);
     if (hiddenCols.length) warnings.push(`sheet "${name}": cột ẩn ${hiddenCols.join(', ')} (vẫn được in ra; hỏi người học có dùng không)`);
     if (errors) warnings.push(`sheet "${name}": ${errors} ô lỗi công thức (#N/A, #REF!…)`);
     if (uncalculated) warnings.push(`sheet "${name}": ${uncalculated} ô công thức chưa có giá trị đã tính: mở bằng Excel, lưu lại rồi đọc lại`);
-    const keys = [...grid.keys()].map((k) => k.split(',').map(Number));
-    const maxR = Math.max(0, ...keys.map((k) => k[0])), maxC = Math.max(0, ...keys.map((k) => k[1]));
-    const rows = [];
-    for (let rr = 1; rr <= maxR; rr++) {
-      const row = Array.from({ length: maxC }, (_, i) => grid.get(`${rr},${i + 1}`) || null);
-      if (row.some(Boolean)) rows.push(row);
-    }
+    if (byRow.size * maxC > MAX_CELLS * 4) throw new Error(`sheet "${name}": bảng quá thưa và rộng (${byRow.size} hàng × ${maxC} cột)`);
+    const rowIds = [...byRow.keys()].sort((a, b) => a - b);
+    const rows = rowIds.map((rr) => {
+      const rm = byRow.get(rr);
+      return Array.from({ length: maxC }, (_, i) => rm.get(i + 1) || null);
+    });
     sheets.push({ name, hidden, state, rows, merges, formulas, hiddenRows, hiddenCols });
   }
   return { sheets, markdown: sheetsMarkdown(sheets), warnings };
@@ -155,7 +171,8 @@ export function sheetsMarkdown(sheets) {
     const filled = (r) => r.filter(Boolean);
     // Hàng của bảng: có ít nhất một nửa số ô của hàng nhiều ô nhất (và ≥ 2). Hàng ít ô ở đầu/cuối sheet
     // ("Ngày học: 13/10/2026", tiêu đề, ghi chú) in thành dòng chữ, không thành hàng tiêu đề của bảng
-    const most = Math.max(...sh.rows.map((r) => filled(r).length));
+    let most = 0;
+    for (const r of sh.rows) { const k = filled(r).length; if (k > most) most = k; }
     const multi = sh.rows.map((r) => filled(r).length >= Math.max(2, Math.ceil(most / 2)));
     const first = multi.indexOf(true), last = multi.lastIndexOf(true);
     const isMergedTitle = (r) => filled(r).length === 1 && sh.merges.some((m) => m.startsWith(`${filled(r)[0].ref}:`) && colNum(m.split(':')[0]) !== colNum(m.split(':')[1] || ''));

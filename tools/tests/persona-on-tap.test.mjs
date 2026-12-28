@@ -1,17 +1,4 @@
-/**
- * Kiểm thử thăm dò theo persona (bác Sáu, Hằng, Phong, Trang, Đạt, bà Tư), 2026-12-10: giới hạn ôn mỗi ngày,
- * tồn đọng quá hạn, thời gian học và tổng kết tuần.
- *   W2-V1. "Lượt ôn tối đa mỗi ngày" trừ lượt đã ôn hôm nay (trước đây chỉ là cỡ hàng đợi, tồn đọng nạp lại mãi).
- *   W2-V2. Màn "Xong lượt ôn": ngày mai tính cả thẻ quá hạn còn lại; dừng sớm thì mời ôn tiếp.
- *   W2-V3. Gợi ý ROI "srs-due": số thẻ và số phút khớp hàng đợi thật của #/review.
- *   W2-V7, W4-V6. "Thời gian" của lượt ôn là tổng thời gian từng thẻ (tối đa 60 s, không âm), không phải đồng hồ tường.
- *   W3-V3. Bấm ba lần vào nút chấm không chấm thẻ kế tiếp chưa thấy (bỏ qua cú bấm e.detail > 1).
- *   W4-V7. Nhập hàng loạt từ không thành hàng nghìn phút học.
- *   W2-S3. Tổng kết tuần đếm mọi ngày có Nói & Viết (recentDays), không chỉ 5 lượt mới nhất.
- *   W2-S7. Dòng Nói & Viết của bản tóm tắt không lặp số lượt.
- *   W4-V4. Mở thẳng index.html (sổ trống): trang chủ nói rõ đây là bộ dữ liệu riêng.
- * Chạy trong vm, không cần trình duyệt.
- */
+/** Kiểm thử ôn tập và thống kê trong vm: giới hạn mỗi ngày, tồn đọng, ROI, thời gian học và tổng kết tuần. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

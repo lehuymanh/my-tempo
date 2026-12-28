@@ -40,6 +40,10 @@
   const MOTION_MODES = ['full', 'subtle', 'off'];
   // Linh vật: khớp TA.linhVat.sach (js/domain/linh-vat.js); mã con lấy từ TA.dsLinhVat.
   const linhVatCon = () => ((TA.dsLinhVat && TA.dsLinhVat.con) || []).map((c) => c.ma);
+  const linhVatDoiMa = (ma) => {
+    const m = TA.dsLinhVat && TA.dsLinhVat.doi_ma;
+    return typeof ma === 'string' && m && typeof m[ma] === 'string' ? m[ma] : ma;
+  };
   const LINH_VAT_CO = [84, 116, 150];
 
   function defaultSettings() {
@@ -108,7 +112,7 @@
     st.gradeButtons = Number(st.gradeButtons) === 4 ? 4 : 2;
     if (!EXTRA_CARDS.includes(st.extraCard)) st.extraCard = d.extraCard;
     const sp = st.speech && typeof st.speech === 'object' ? st.speech : {};
-    // speechSlowRate: tên trường cũ của bản thử v8 trên nhánh main; giữ lựa chọn đó rồi bỏ trường
+    // speechSlowRate: tên trường cũ trước đây; giữ lựa chọn rồi xoá trường
     const slow = [sp.slowSpeed, st.speechSlowRate].map(Number).find((v) => SLOW_SPEEDS.includes(v));
     delete st.speechSlowRate;
     const ds = defaultSpeech();
@@ -169,10 +173,11 @@
     st.targetWriting = cleanSWTarget(st.targetWriting, d.targetWriting);
     if (!MOTION_MODES.includes(st.motion)) st.motion = d.motion;
     const lv = obj(st.linhVat);
+    const lvCon = linhVatDoiMa(lv.con);
     const anToi = typeof lv.anToi === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(lv.anToi) && Number(lv.anToi.slice(0, 4)) >= 1970 && !Number.isNaN(Date.parse(lv.anToi)) && new Date(lv.anToi).toISOString().slice(0, 10) === lv.anToi ? lv.anToi : '';
     st.linhVat = {
       bat: bool(lv.bat, d.linhVat.bat),
-      con: linhVatCon().includes(lv.con) ? lv.con : d.linhVat.con,
+      con: linhVatCon().includes(lvCon) ? lvCon : d.linhVat.con,
       co: LINH_VAT_CO.includes(Number(lv.co)) ? Number(lv.co) : d.linhVat.co,
       keu: bool(lv.keu, d.linhVat.keu),
       anToi,
@@ -298,10 +303,7 @@
   };
   const persist = TA.util.debounce(persistNow, 350);
 
-  /**
-   * Lưu nốt MỌI thay đổi và CHỜ nơi lưu (máy chủ) nhận xong; ném lỗi (có userMessage) nếu chưa lưu được. Dùng trước khi tắt
-   * ("Thoát Nhịp", js/features/thoat.js): 'store:flush' cho ô đang gõ ghi trước, rồi gửi hết hàng chờ, kể cả phần lần trước gửi lỗi.
-   */
+  /** Lưu hết thay đổi (phát 'store:flush' trước) và chờ nơi lưu nhận xong; ném lỗi có userMessage nếu thất bại. */
   async function settle() {
     persist.cancel();
     TA.bus.emit('store:flush');
@@ -316,30 +318,34 @@
 
   async function init() {
     let data = null;
+    let loadFailed = false;
+    let loadError = null;
     corrupt = null;
     try {
       data = await TA.storage.main.load();
     } catch (err) {
+      loadFailed = true;
+      loadError = err;
       console.error('[store] load failed', err);
-      // Cất bản hỏng sang khoá riêng để còn cứu được, rồi bắt đầu với dữ liệu trống.
-      // Sự kiện phát ra trước khi app.js kịp nghe (bus không giữ sự kiện cũ), nên ghi nhớ
-      // lại để app.js hỏi qua corrupted() sau init.
-      corrupt = { key: null, at: new Date().toISOString() };
-      try {
-        const rawData = localStorage.getItem(TA.storage.main.key);
-        if (rawData) {
-          const key = `${TA.storage.main.key}:hong-${Date.now()}`;
-          localStorage.setItem(key, rawData);
-          corrupt.key = key;
-        }
-      } catch { /* bỏ qua: bộ nhớ đầy vẫn phải khởi động được */ }
-      TA.bus.emit('store:corrupt', corrupt);
+      // Cất bản hỏng localStorage để cứu lại; phát store:corrupt và lưu lại cho app.js đọc sau init.
+      if (TA.storage.main.name !== 'server') {
+        corrupt = { key: null, at: new Date().toISOString() };
+        try {
+          const rawData = localStorage.getItem(TA.storage.main.key);
+          if (rawData) {
+            const key = `${TA.storage.main.key}:hong-${Date.now()}`;
+            localStorage.setItem(key, rawData);
+            corrupt.key = key;
+          }
+        } catch { /* bộ nhớ đầy vẫn phải khởi động được */ }
+        TA.bus.emit('store:corrupt', corrupt);
+      }
     }
     state = data ? migrate(data) : defaults();
     mutGen = 0;
     savedGen = 0;
-    // Chế độ máy chủ: lần đầu (CSDL trống) hoặc vừa nâng schema thì ghi cả khối; rồi bắt đầu theo dõi
-    if (typeof TA.storage.main.ready === 'function') await TA.storage.main.ready(state, { loaded: data });
+    // Chế độ máy chủ: không ghi đè CSDL khi loadFailed; chỉ ghi cả khối khi trống hoặc nâng schema.
+    if (typeof TA.storage.main.ready === 'function') await TA.storage.main.ready(state, { loaded: data, loadFailed, error: loadError });
 
     if (!listenersBound) {
       listenersBound = true;

@@ -1,8 +1,4 @@
-/**
- * Trang #/sw/practice: danh sách đề đã chọn ở thư viện để luyện lần lượt (xem js/domain/sw-queue.js).
- * Hiện thứ tự, đề đang làm, đề đã nộp; đổi thứ tự và bỏ đề được. Phòng luyện Speaking / Writing đọc cùng danh sách
- * (qua TA.swQueue) để hiện "Đề 2 trên 5" và nút "Sang đề tiếp theo" sau khi nộp.
- */
+/** Trang #/sw/practice: danh sách đề đã chọn luyện lần lượt (TA.swQueue), dùng chung giữa thư viện và phòng luyện. */
 (function (TA) {
   'use strict';
 
@@ -191,11 +187,7 @@
       </section>`;
   }
 
-  /**
-   * Vừa nộp xong một đề trong danh sách: ghi "đã nộp" và thay màn hình bằng thẻ "Sang đề tiếp theo" / "Dừng ở đây".
-   * Không tự chuyển đề (micro và đồng hồ chạy ngay khi vào phòng); người học bấm mới sang.
-   * Trước khi sang, đối chiếu thư viện: đề đã xoá hoặc chưa sẵn sàng thì bỏ qua và báo ngay trên thẻ.
-   */
+  /** Sau khi nộp một đề trong danh sách: hiện thẻ xác nhận trước khi sang đề tiếp theo (đối chiếu thư viện). */
   function finish({ examId, sessionId, stageEl, reviewHref }) {
     let q = Q.load();
     if (!q || !Q.positionOf(q, examId) || !stageEl) return false;

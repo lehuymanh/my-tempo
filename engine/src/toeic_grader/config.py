@@ -63,13 +63,13 @@ class AsrConfig(_Section):
 
 
 class FluencyConfig(_Section):
-    # Provisional, uncalibrated thresholds (SPEC §7.4).
+    # Provisional, uncalibrated thresholds.
     run_pause_s: float = Field(default=0.25, gt=0)
     long_pause_s: float = Field(default=1.0, gt=0)
 
 
 class SignalConfig(_Section):
-    # Provisional, uncalibrated thresholds (SPEC §7.1).
+    # Provisional, uncalibrated thresholds.
     too_quiet_dbfs: float = -45.0
     clipping_ratio: float = Field(default=0.001, ge=0, le=1)
     noisy_snr_db: float = 15.0
@@ -98,7 +98,7 @@ class IntonationConfig(_Section):
 
 
 class PipelineConfig(_Section):
-    # "immediate": analyse each answer right after upload (SPEC §4 default).
+    # "immediate": analyse each answer right after upload.
     # "after_submit": wait until the exam is submitted (slow machines, noisy fans).
     run: Literal["immediate", "after_submit"] = "immediate"
     unload_after_idle_s: float = Field(default=300.0, ge=0)

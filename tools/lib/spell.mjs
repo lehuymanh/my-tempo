@@ -1,12 +1,4 @@
-/**
- * Kiểm tra chính tả từ tiếng Anh bằng bộ kiểm tra có sẵn của Windows (Spell Checking API, ISpellCheckerFactory, có từ
- * Windows 8): offline, không cần Office, không gửi gì ra ngoài. Máy khác Windows: available=false, lệnh bỏ qua.
- *
- * - checkWords(texts): chạy một lần (CLI: vocab, spell, verify); phần C# được biên dịch một lần rồi giữ trong thư mục tạm.
- * - createSpellWorker(): một tiến trình PowerShell sống lâu cho máy chủ Nhịp (GET /api/spell), mỗi lần hỏi ~vài chục ms;
- *   tự tắt sau khi rảnh.
- * Kết quả: Map text → [{ word, suggestions: [...] }] (mảng rỗng: không có lỗi).
- */
+/** Kiểm tra chính tả tiếng Anh offline qua Windows Spell Checking API (`checkWords` 1 lần, `createSpellWorker` PowerShell giữ phiên). */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

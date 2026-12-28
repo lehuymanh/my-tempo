@@ -1,8 +1,4 @@
-/**
- * Trang "Nguồn và giấy phép" (#/nguon, đường dẫn giữ nguyên từ khi trang chỉ ghi công âm thanh và ảnh): ghi công bản ghi
- * và ảnh từ nguồn mở (vocab.audioCredit, vocab.imageCredit) mà nội dung lớp đưa vào, và nguồn của từ điển (lõi offline
- * data/tu-dien-loi.js, tra trực tuyến) và của linh vật (nhạc, tiếng kêu, hình). Mở từ Cài đặt → Phát âm, Cài đặt → Từ điển, panel từ và bảng lệnh (Ctrl K).
- */
+/** Trang "Nguồn và giấy phép" (#/nguon): ghi công âm thanh, ảnh, từ điển và linh vật. */
 (function (TA) {
   'use strict';
 
@@ -87,7 +83,7 @@
             <div class="card__head"><h2 class="card__title">${TA.icon('info')}Linh vật: hình, tiếng kêu, nhạc</h2><span class="card__hint">các con vật đi dạo và nhạc báo thức</span></div>
             <ul class="credits">
               <li><span class="credits__word">Nhạc cụ</span><span class="credits__text">bộ mẫu <a href="https://github.com/gleitz/midi-js-soundfonts" target="_blank" rel="noopener noreferrer">FluidR3 GM (Frank Wen)</a>, bản chuyển của gleitz/midi-js-soundfonts · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a></span></li>
-              <li><span class="credits__word">Tiếng kêu</span><span class="credits__text"><a href="https://bigsoundbank.com/" target="_blank" rel="noopener noreferrer">BigSoundBank</a>, giấy phép CC0, số hiệu 0276 (vịt), 1472, 1475, 1477 (mèo), 2954 (chó), 0819 (ếch), 0585 (lục lạc), 3331, 3332, 3335 (đồ chơi chút chít, dùng cho thỏ và gấu trúc). Tiếng Bưởi, tiếng bị nhấc lên, tiếng rơi: dựng bằng mã.</span></li>
+              <li><span class="credits__word">Tiếng kêu</span><span class="credits__text"><a href="https://bigsoundbank.com/" target="_blank" rel="noopener noreferrer">BigSoundBank</a>, giấy phép CC0, số hiệu 0276 (vịt), 1472, 1475, 1477 (mèo), 2954 (chó), 0819 (ếch), 0585 (lục lạc), 3331, 3332, 3335 (đồ chơi chút chít, dùng cho thỏ). Tiếng Bưởi, Mật, tiếng bị nhấc lên, tiếng rơi: dựng bằng mã.</span></li>
               <li><span class="credits__word">Giai điệu, hình vẽ</span><span class="credits__text">làm riêng cho Nhịp. Mã dựng nhạc nằm ở <code>docs/linh-vat/nguon-nhac/</code>.</span></li>
             </ul>
           </section>

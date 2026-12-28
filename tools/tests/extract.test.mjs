@@ -1,11 +1,5 @@
 /**
- * Bóc tách có kiểm chứng: bộ đề vàng v2 (tools/evals/fixtures/v2/, đề tự soạn, sinh bởi tools/evals/make-fixtures-v2.mjs).
- * Ngưỡng (docs/ADR-003-nhip-v2.md, quyết định 1): tệp có chữ chép đúng 100% đề, lựa chọn, chỗ trống, khoá, ô bảng;
- * đối chiếu nguồn không báo nhầm trên bản đúng và bắt mọi lỗi cài vào; hai lần đọc (OCR ↔ bản chép) bắt số, chữ cái, từ
- * tiếng Anh khác. Test cần pdftotext bỏ qua khi máy không có; test cần bảng dựng lại (chế độ -table, chỉ có ở pdftotext bản xpdf của Git for
- * Windows) bỏ qua khi máy chỉ có bản Poppler, còn việc đọc chữ chạy được với cả hai (read dùng đường lùi không bảng, kèm cờ NO_TABLE;
- * trang hai cột nhận ra bằng -layout và ghép cột trái trước cột phải: mergeColumns, thử bằng bản bố cục dựng sẵn và bằng PDF dựng tại chỗ);
- * test cần PowerShell/Office chỉ chạy khi NHIP_TEST_WINDOWS=1.
+ * Bóc tách tài liệu và đối chiếu nguồn trên bộ fixture vàng; tự bỏ qua các bài cần pdftotext hoặc PowerShell/Office khi thiếu.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
